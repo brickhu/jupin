@@ -226,14 +226,6 @@
 > **jeff** 负责工程架构与 coding。流程：老板拍板 → jobs 改 prd → lead 落 plan → jeff 实现 →
 > jobs 验收「代码与文档是否一致」。⚠️ 任务只进本文件；文档只回答「是什么 / 为什么」。
 
-- [ ] **B98** **文档整改（jobs）**：按「先说真话 → 消重复 → 归档」三批整改产品文档 ——
-  prd §5.2 改「确认才上榜」· §7.2b 锐评收敛两处 · §7.3 整节重写（删 old→new 层叠）·
-  §7.7 四来源 + 三档价 · §6 新增「已做过、后整体废除」唯一清单；
-  `docs/README.md` 重写为唯一文档索引；6 份设计/实验稿移入 `docs/archive/` + banner + 重定向桩；
-  payment 状态改「代码已实现」+ prod 事实；validation 收敛 P1–P4；domain-model 加历史快照 banner。
-  **做完的标志**：`pnpm check:docs` 绿；全仓「已实施」不再命中已废机制；prd 内与代码相反的事实陈述为 0。
-  ✅ jobs 已改完，待 commit。
-
 - [ ] **B99** **AI 锐评收敛到 2 处（JP1）**：删 `pages/arena` 的锐评块（`arena.wxml:102–112`）、
   `arena.ts` 的 `remark` 数据、`remark.test.ts` 改成断言「arena 不再渲染锐评」；保留出分面板 + 竞技档案。
   **做完的标志**：arena grep 不到 `remark` /「AI 锐评」；miniprogram build + test 绿。
@@ -891,6 +883,14 @@
   ⚠️ 补的那几轮**不许**动面板可见性（否则会把用户正看着的面板关掉）。
   **做完的标志**：本机实测「提交 → 看见分数」不含锐评耗时；锐评在随后的轮询里出现在面板上；
   `pnpm check` 绿（`SubmitResponse` 两端 schema/类型双向比对不许漂移）。
+
+- [x] **B98** **文档整改（jobs）**：按「先说真话 → 消重复 → 归档」三批整改产品文档 ——
+  prd §5.2 改「确认才上榜」· §7.2b 锐评收敛两处 · §7.3 整节重写（删 old→new 层叠）·
+  §7.7 四来源 + 三档价 · §6 新增「已做过、后整体废除」唯一清单；
+  `docs/README.md` 重写为唯一文档索引；6 份设计/实验稿移入 `docs/archive/` + banner + 重定向桩；
+  payment 状态改「代码已实现」+ prod 事实；validation 收敛 P1–P4；domain-model 加历史快照 banner。
+  **做完的标志**：`pnpm check:docs` 绿；全仓「已实施」不再命中已废机制；prd 内与代码相反的事实陈述为 0。
+  ✅ jobs 已改完，待 commit。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
