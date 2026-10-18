@@ -1,4 +1,4 @@
-# docs —— 调研、实验与归档
+# docs —— 调研、设计、实验与归档
 
 > **项目入口在根目录 [AGENTS.md](../AGENTS.md)。**
 > 业务与需求见 [prd.md](../prd.md) · 技术决策见 [spec.md](../spec.md) ·
@@ -8,14 +8,22 @@
 ⚠️ **本目录里的文档都不承担「现状」和「任务状态」**：
 它们记的是**当时的调研结论、方案、与走过的弯路**。
 - 「现在到底什么行为」→ 代码注释；
-- 「做没做、做到哪了」→ [plan.md](../plan.md)（唯一任务来源）。
-设计稿里的「待定 / 待确认 / 清单」是**写作当时的快照**，不一致时以 plan.md 为准。
+- 「做没做、做到哪了」→ [plan.md](../plan.md)（唯一任务来源）；
+- **文档本身的角色 / 是否现行 → 就是本文下面这几张表**（唯一来源）。
+  归档文件顶部的 banner 只是防误读标记，不是第二份状态。
+
+**分层规矩**：
+- `design/` **只放尚未实施、或外部步骤未完成的设计**；已实施的产品规则收进 [prd.md](../prd.md)，设计过程归档。
+- `experiments/` **只放未执行的实验**；执行完结论进 prd / plan，原文归档。
+- `research/` 是**证据**，永远不承担「现状」。
+- `archive/` 是**历史**，不参与 `pnpm check:docs`。
+- 新增文档：开头写清「角色 + 日期 + 与谁是什么关系」，并登记进本文件。
 
 ---
 
 ## 目录
 
-### research/ —— 调研与评估
+### research/ —— 调研与评估（证据，不是现状）
 
 | 文件 | 内容 | 关键结论 |
 |---|---|---|
@@ -31,24 +39,31 @@
 | [miniprogram-api-constraints.md](research/miniprogram-api-constraints.md) | **微信小程序 API 硬约束（官方文档核实）** | ⚠️ frameSize 单位 KB 且须整数 · sampleRate PC 不支持 · Worker 最大并发 1 |
 | [cloud-hosting-constraints.md](research/cloud-hosting-constraints.md) | **微信云托管约束**（部署方案） | ⭐ CallContainer 免域名免备案 · ⚠️ **音频必须走对象存储直传**（请求体有大小限制） |
 | [styling-decision.md](research/styling-decision.md) | 样式方案选型（StyleX / Tailwind / UnoCSS） | ⭐ 选 UnoCSS + preset-weapp —— **WXML 调不了 JS，CSS-in-JS 全部出局** · ⚠️ 变体分隔符必须是 `__` |
-| [rewarded-ad-channel.md](research/rewarded-ad-channel.md) | **看视频广告换能量**（激励视频选型 / 流量主门槛 / 服务端验证 / 单位经济与保本线） | ⚠️ **现在开不了**：流量主要累计 UV ≥ 1000 + 备案认证 · ⭐ 建议 **1 点/次、日限 2–3 次、只在余额不足时给入口** · ❓ 虚拟支付与广告并存须先问官方 |
+| [rewarded-ad-channel.md](research/rewarded-ad-channel.md) | **看视频广告换能量**（激励视频选型 / 流量主门槛 / 服务端验证 / 单位经济与保本线） | ⚠️ 准入：流量主要累计 UV ≥ 1000 + 备案认证 · ⚠️ 文中「日限 2–3 次、只在余额不足时给入口」**未被采纳**；现行口径见 [prd §7.7](../prd.md)（1 点/次、能量页固定入口、不自设日限） |
 | [skyline-evaluation.md](research/skyline-evaluation.md) | **Skyline 渲染引擎评估**（官方文档核实） | ⭐ 现在不切、但按它的 WXSS 子集写 · ⚠️ **不开 AB 实验线上仍走 WebView** · ⚠️ 不支持 `*`/属性选择器/inline 布局/sticky/多层 shadow |
 | [douyin-platform-research.md](research/douyin-platform-research.md) | **抖音平台调研**（能力 / 支付 / 类目 / 收费形态 / 迁移成本，官方文档核实 + ❓待核实清单） | ⭐ 技术可行（2–4 人月）· ⭐ **iOS 可付但要攒资格**（钻石兑换：工具行业、上架 ≥90 天、信用分 ≥80）· ⭐ **1 钻 = ¥0.1**、平台技术服务费 **1%** · ⚠️ 担保支付已下线，走通用交易系统 · ❓ **"娱乐工具-测评"暂未开放**，类目归属是头号阻塞项 |
 | [douyin-rewarded-ad.md](research/douyin-rewarded-ad.md) | **抖音小程序流量主（激励广告）收益调研**（准入 / 广告类型 / 结算 / 收益水位 / 与微信对照） | ⭐ 门槛远低于微信：企业主体**已上线即可申请**（个人主体 DAU ≥ 50）· ⭐ 自然月结算、每月 10 日前出结算单、**有 OpenAPI 可查收入** · ❓ **eCPM 与官方分成比例均无公开数据**，须上线后自行反推 · 能量定价逻辑可直接复用微信侧结论 |
+| [ise-response-fields.md](research/ise-response-fields.md) | 讯飞 ISE 返回字段清单（实测 XML 逐节点） | 现行依据：引擎适配层的字段口径 |
+| [scoring-standard.md](research/scoring-standard.md) | 打分标准（校准后）：参照系与权重推导 | 现行依据：五维 / 总分口径的来源 |
+| [recorder-output-formats.md](research/recorder-output-formats.md) | 录音 API：**文件 ≠ 帧**（格式可不同、只有文件会上传） | 现行依据：服务端 `normalizeAudio` 的设计来源 |
+| [icon-evaluation.md](research/icon-evaluation.md) | 图标方案选型（CSS mask + Iconify） | 现行决策（文中旧成长值/解冻卡示例已在 2026-10 修正） |
+| [ondevice-kws-spike.md](research/ondevice-kws-spike.md) | 逐词实时标注的 KWS 可行性 spike | ⚠️ **未采纳**：实时逐词跟随已整体下线，仅留证据 |
+| [录音上传第三方合规调研](微信小程序-录音上传第三方-合规调研.md) | 录音 + 上传第三方服务的合规依据（授权 / 类目 / 隐私） | 现行参考：录音授权、类目资质与隐私口径的官方原文 |
 
-### design/ —— 设计稿
+### design/ —— 设计稿（**只放尚未实施、或外部步骤未完成的设计**）
 
 | 文件 | 内容 | 状态 |
 |---|---|---|
-| [growth-and-energy.md](design/growth-and-energy.md) | **用户成长体系**（自我超越 / 坚持不懈 / 人中翘楚）+ **能量值**（替换等级徽章与每日挑战次数） | ✅ 已实施（§11 的冲突清单已过时，见 plan.md B5） |
-| [reward-system.md](design/reward-system.md) | **奖励系统**（解冻卡 / 能量点的发放规则、触发器枚举、一个发放接口、幂等键） | ✅ 已实施 |
-| [payment-and-purchase.md](design/payment-and-purchase.md) | **购买与支付**（能量包商品 / 小程序虚拟支付 / 发货推送 / 对账退款 / pages/me/energy） | ⏳ 待确认（待拍板项见 plan.md A2–A5） |
+| [payment-and-purchase.md](design/payment-and-purchase.md) | **购买与支付**（能量包商品 / 虚拟支付 / 发货推送 / 对账退款 / 开通清单） | **代码已实现**（含 `pages/me/energy`）；外部开通 / 退款 / iOS 简称待确认。价格档位以 [prd §7.7](../prd.md) 为准 |
+| [growth-and-energy.md](design/growth-and-energy.md) | 重定向桩 —— 成长体系与能量（历史设计） | **已归档** → [archive/design/growth-and-energy.md](archive/design/growth-and-energy.md) |
+| [reward-system.md](design/reward-system.md) | 重定向桩 —— 奖励 / 解冻卡（历史设计） | **已归档** → [archive/design/reward-system.md](archive/design/reward-system.md) |
+| [reading/SPEC.md](design/reading/SPEC.md) | 重定向桩 —— 已删除的 `pages/reading` 施工规格 | **已归档** → [archive/design/reading/SPEC.md](archive/design/reading/SPEC.md) |
 
 ### experiments/ —— 待执行的实验
 
 | 文件 | 内容 | 状态 |
 |---|---|---|
-| [validation-experiment.md](experiments/validation-experiment.md) | **合并验证实验方案** — 一次采集回答 6 个问题 | ⏳ **待做，动手前的必经步骤** |
+| [validation-experiment.md](experiments/validation-experiment.md) | **合并验证实验** — 回答 **P1–P4** 四个产品问题 | ⏳ **待做，动手前的必经步骤**；T1–T6 已完成并归档 |
 
 ### probes/ —— 探针脚本
 
@@ -56,18 +71,26 @@
 |---|---|
 | [probe-ise-stream.cjs](probes/probe-ise-stream.cjs) | 验证讯飞 ISE 流式行为的探针。改音频路径与文本即可验证任何假设 |
 
-### archive/ —— 已废弃
+### archive/ —— 已归档（历史，不参与文档检查）
 
-⚠️ **以下全部是 v1 设计的文档，已被推翻，仅作历史参考。**
+⚠️ **以下全部是历史文档，已被推翻或已被取代，仅作参考。**
+每份文件开头都有 banner（日期 + 替代文档）。
 
-| 文件 | 废弃原因 |
-|---|---|
-| product.md · mvp-spec.md · scoring-system.md | D/Q/E/P 积分体系、能力分曲线已被推翻 |
-| tech-stack.md · architecture.md | SolidJS + Azure 技术栈已推翻 |
-| deploy-aliyun.md | 部署方案已改为微信云托管 |
-| growth.md | 增长策略待重做 |
-| ise-integration-plan.md | 当年 ISE 对接记录（部分经验仍有参考价值） |
-| v2-product-spec.md | 已拆分为 prd.md + spec.md |
+| 文件 | 原位置 | 归档原因 |
+|---|---|---|
+| [design/growth-and-energy.md](archive/design/growth-and-energy.md) | design/ | 三维成长值 / 等级徽章整体废除；能量部分已被 prd §7.7 取代 |
+| [design/reward-system.md](archive/design/reward-system.md) | design/ | 解冻卡整体作废（改为花能量补签） |
+| [design/reading/SPEC.md](archive/design/reading/SPEC.md) | design/reading/ | `pages/reading` 已整体删除；Figma 配置只留 AGENTS.md |
+| [experiments/validation-experiment-2026-09.md](archive/experiments/validation-experiment-2026-09.md) | experiments/ | 旧版（4 产品 + 6 技术）；现行版只保留 P1–P4 |
+| [experiments/device-selftest-runbook.md](archive/experiments/device-selftest-runbook.md) | experiments/ | T1–T6 已完成（2026-09-15 真机验证） |
+| [experiments/dtw-alignment-feasibility.md](archive/experiments/dtw-alignment-feasibility.md) | experiments/ | DTW / MFCC 方案已整体下线，结论不采纳 |
+| [experiments/submit-loop-verification.md](archive/experiments/submit-loop-verification.md) | experiments/ | 一次性验证记录；端点与流程已多次变更 |
+| [product.md](archive/product.md) · [mvp-spec.md](archive/mvp-spec.md) · [scoring-system.md](archive/scoring-system.md) | 根 | v1 的 D/Q/E/P 积分体系、能力分曲线已被推翻 |
+| [tech-stack.md](archive/tech-stack.md) · [architecture.md](archive/architecture.md) | 根 | SolidJS + Azure 技术栈已推翻 |
+| [deploy-aliyun.md](archive/deploy-aliyun.md) | 根 | 部署方案已改为微信云托管 |
+| [growth.md](archive/growth.md) | 根 | 增长策略待重做 |
+| [ise-integration-plan.md](archive/ise-integration-plan.md) | 根 | 当年 ISE 对接记录（部分经验仍有参考价值） |
+| [v2-product-spec.md](archive/v2-product-spec.md) | 根 | 已拆分为 prd.md + spec.md |
 
 ---
 

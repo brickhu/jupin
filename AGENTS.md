@@ -18,7 +18,7 @@
 > ⭐ **现行的四样**：**能量**（额度）· **饼干**（货币）· **连战天数**（习惯）· **攻克**（句子层面的目标）。
 > 「我积累了什么」这三样加起来就是全部，**没有第三个成长维度**。
 > 字段与规则以代码为准（[schema.ts](apps/server/src/db/schema.ts) · [types/api.ts](packages/shared/src/types/api.ts)）；
-> ⚠️ [docs/design/growth-and-energy.md](docs/design/growth-and-energy.md) **是旧设计稿，记的是上面 ② 那套已废除的口径** —— 读它之前先对代码。
+> ⚠️ [docs/archive/design/growth-and-energy.md](docs/archive/design/growth-and-energy.md) **是旧设计稿，记的是上面 ② 那套已废除的口径** —— 读它之前先对代码。
 
 > ⚠️ 定位文案的唯一来源是 [packages/shared/src/brand.ts](packages/shared/src/brand.ts)。
 
@@ -40,7 +40,7 @@
 
 > ⚠️⚠️ 这一节是**为了一个反复犯的错**加的：多次被问"读一下设计稿"，我每次都答
 >    「Figma 要登录、是 SPA、读不到」，然后去要截图 —— 而**权限早就配好了**。
->    配置只在 `docs/design/reading/SPEC.md` 里（那份文档后来还被标成"已废弃"），
+>    配置只在 `docs/archive/design/reading/SPEC.md` 里（那份文档后来还被标成"已废弃"），
 >    等于把它埋了。**先看这里，再去要图。**
 
 | 项 | 值 |
@@ -179,7 +179,7 @@ curl -sS -H "X-Figma-Token: $TOKEN" \
 
 
 docs/ 子目录：[research/](docs/README.md)（引擎横评 · ISE 实测 · 端侧能力 · 内容生产 · 平台选型 · 样式选型）·
-[design/](docs/design/growth-and-energy.md)（成长与能量 · 奖励/解冻卡 · 支付）·
+[design/](docs/README.md)（尚未实施 / 外部未完成的设计 —— 现行只有支付）·
 [experiments/](docs/experiments/validation-experiment.md)（合并验证实验）·
 [probes/](docs/probes/probe-ise-stream.cjs) · archive/（v1 废弃）。
 

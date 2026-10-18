@@ -176,7 +176,7 @@ Skyline 是 WebView 之外的另一套渲染引擎。架构差异：
 | 滚动全部改 `scroll-view` | 且要 `type="list"`；离屏节点不渲染会影响 `boundingClientRect` |
 | 线上生效依赖 AB 实验 | 不配就一直走 WebView —— 容易白干 |
 | PC 端不支持 | 自动 fallback，可接受 |
-| 真机调试不支持 | ⚠️ 对本项目**特别痛**：`docs/experiments/device-selftest-runbook.md` 整套音频验证依赖真机 |
+| 真机调试不支持 | ⚠️ 对本项目**特别痛**：`docs/archive/experiments/device-selftest-runbook.md` 整套音频验证依赖真机 |
 
 ### 3. 建议
 

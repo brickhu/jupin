@@ -219,6 +219,55 @@
 > 与 B2 同类：又一条**不花钱补能量**的路。调研（接入条件 / 单位经济 / 官方红线原文）见
 > [docs/research/rewarded-ad-channel.md](docs/research/rewarded-ad-channel.md)。
 
+### B4. 文档治理 + jobs / jeff 分工（2026-10-18 定）
+
+> **分工（用户 2026-10-18 定）**：产品文档（`prd.md` · `docs/design` · `docs/experiments` · `docs/README.md`）
+> 由 **jobs** 管理与验收；工程文档（`AGENTS.md` / `plan.md` / `spec.md`）由 **lead** 写；
+> **jeff** 负责工程架构与 coding。流程：老板拍板 → jobs 改 prd → lead 落 plan → jeff 实现 →
+> jobs 验收「代码与文档是否一致」。⚠️ 任务只进本文件；文档只回答「是什么 / 为什么」。
+
+- [ ] **B98** **文档整改（jobs）**：按「先说真话 → 消重复 → 归档」三批整改产品文档 ——
+  prd §5.2 改「确认才上榜」· §7.2b 锐评收敛两处 · §7.3 整节重写（删 old→new 层叠）·
+  §7.7 四来源 + 三档价 · §6 新增「已做过、后整体废除」唯一清单；
+  `docs/README.md` 重写为唯一文档索引；6 份设计/实验稿移入 `docs/archive/` + banner + 重定向桩；
+  payment 状态改「代码已实现」+ prod 事实；validation 收敛 P1–P4；domain-model 加历史快照 banner。
+  **做完的标志**：`pnpm check:docs` 绿；全仓「已实施」不再命中已废机制；prd 内与代码相反的事实陈述为 0。
+  ✅ jobs 已改完，待 commit。
+
+- [ ] **B99** **AI 锐评收敛到 2 处（JP1）**：删 `pages/arena` 的锐评块（`arena.wxml:102–112`）、
+  `arena.ts` 的 `remark` 数据、`remark.test.ts` 改成断言「arena 不再渲染锐评」；保留出分面板 + 竞技档案。
+  **做完的标志**：arena grep 不到 `remark` /「AI 锐评」；miniprogram build + test 绿。
+
+- [ ] **B100** **难度标签 + 一句「为什么是这句」（JP2）**：服务端 `TodayPick` 加 `why`
+  （new / same-level / unread / fallback）+ 纯函数出四种理由文案（`shared`，带单测）；
+  `GET /api/articles/today` 响应加 `reason`（匿名也给），同步 `openapi/schemas.ts` + `types/api.ts`（40 项双向比对）；
+  客户端 `arena-card` 句子上方加难度 chip、今日卡参与区下方加理由行；index / arena / browse 补 `difficulty`。
+  **做完的标志**：首页今日卡有难度 + 理由；列表/详情有难度无理由；typecheck/test/build 绿。
+
+- [ ] **B101** **饼干「再高 X 分就能攻克」（JP3）**：`participate-flow` 把 `cookies.passLine` 传进面板；
+  `score-panel` 加 `passLine`，`earned === 0` 时用 shared 的 `pointsToConquer` 显示「再高 N 分就能攻克」
+  （0.1 粒度向上取整）。**做完的标志**：34.8 / 线 85 → 51；已攻克只显示「+N 🍪」；`cookies` 缺失整块不渲染；单测绿。
+
+- [ ] **B102** **海报 tag 上限统一 6（JP5）**：`services/coach.ts` 提示词 + 注释、`participation.wxml` 注释里的
+  「≤4」统一到「≤6」（解析上限本来就是 6）。**做完的标志**：三处一致；相关测试绿。
+
+- [ ] **B103** **被采纳那份同源（JP4，待拍板）**：同分再挑战时 `adopted`（≥ 前高）与 `bestSubmissionId`
+  （同分取先到）可能指向不同份 ⇒ 档案出现「录音/明细是新的、批语还是旧的」。
+  方案 A：加 `participations.adopted_submission_id`（迁移 0072）+ 回填；方案 B：改成严格 `>`。
+  **做完的标志**：同分再挑战后档案的明细/录音/批语同源；榜单同分顺序不变；`rebuildParticipations` 兼容。
+
+- [ ] **B104** **文档治理收尾（JP6，暂缓）**：删 3 个重定向桩（growth / reward / reading-SPEC）+
+  `tools/check-docs.mjs` 的 DOCS 列表移除两条 + `docs/README.md` 表格更新 + AGENTS/plan 引用改 `docs/archive/`。
+  ⚠️ **暂缓理由**：桩里没有事实、不会腐烂；删它要同步改 4 处引用，等文档稳定后一次做。
+
+- [ ] **B105** **修 CI 红：`/api/users` 孤儿接口**：`api-contract-guard.test.ts` 断言 spec 每条路径都有客户端在用
+  （或显式登记为服务端专用），而 `/api/users` 零消费。二选一：① 删路由 + service + schema + types + AGENTS 描述；
+  ② 若确实要保留，在测试里显式登记并写清理由。**做完的标志**：`pnpm test` 全绿、CI dev/main 绿。
+
+- [ ] **B106** **AGENTS.md / spec.md 事实性重写（lead）**：`deploy.yml` 已不存在、`COPY content` 已删、
+  `pages/reading` / `pages/challenge` 已删、`leaderboards/growth` 已删、`unfreeze` 已改名 `makeup`、
+  spec 的「竞技场 ⊃ participations」旧结构。**做完的标志**：全仓 grep 不再命中这些过期描述；`pnpm check:docs` 绿。
+
 ### C. 上线 / 运维
 
 - [ ] **C1** dev / prod 跑迁移 **0031–0034** —— 内容是「清库 + id 缩到 16 位 + 删冗余列」；跑完靠 `SEED_ON_START` 重灌种子并上传新音频。⚠️ 推 `dev` 会自动触发（AUTO_MIGRATE + SEED_ON_START）
