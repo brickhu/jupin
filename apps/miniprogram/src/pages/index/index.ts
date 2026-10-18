@@ -1,5 +1,6 @@
 import { BRAND, formatScore, startButtonLabel } from '@jushuo/shared'
 import type {
+  ArticleLevel,
   ArticleTheme,
   MeResponse,
   ArticleCard,
@@ -73,6 +74,13 @@ interface CardView {
   audio: { full: string; kind: 'cloud' | 'http' } | null
   /** 标准音时长（毫秒）—— null = 算不出来 ⇒ 只显示按钮、不显示时长（格式由 audio-button 统一） */
   durationMs: number | null
+  /** ⭐ 难度档位（prd §7.1：卡片正文上方那枚 chip）；null = 老内容没难度 ⇒ 不画 */
+  difficulty: ArticleLevel | null
+  /**
+   * ⭐⭐ **「为什么是这一句」**（prd §7.1）—— 只有**今日卡**有；
+   *    最新上线 / 其它列表卡不传，所以它们只有难度、没有理由行。
+   */
+  reason?: string
   /**
    * 按钮下方那行：'你已经参与 3 次挑战 · 最高得分 86' / '还未参与挑战'。
    *
@@ -319,6 +327,14 @@ Page({
    *    cachedLatestCards），不往页面上带。
    */
   cards: null as { today: ArticleCard | null; latest: ArticleCard[] } | null,
+
+  /**
+   * ⭐ 今日卡的**理由**（服务端渲染好的那句人话，prd §7.1）。
+   * ⚠️ 与卡片数据分开存：理由来自响应信封（今天卡才有），
+   *    而卡片是 ArticleCard —— 后者要跟着 `latest` 一起走同一套 toView。
+   * ⚠️ 会话内不重问（`cards.today` 命中时直接用这个值），所以它必须和卡片一起活着。
+   */
+  todayReason: '',
 
   /** store 退订函数 */
   unsubStore: null as (() => void) | null,
@@ -665,6 +681,8 @@ Page({
     const cached = me.cachedToday()
     if (cached) {
       this.cards = { today: cached.item, latest: this.cards?.latest ?? [] }
+      /** ⭐ 理由与卡片同源（缓存里那一份是完整的 TodayArticleResponse） */
+      this.todayReason = cached.reason
       this.setData({ todayLoading: false, todayError: '' })
       this.render()
       /** ⚠️ 参与状态照常补（幂等、并发去重在 lib 里）—— 缓存只省掉"选哪一句"那次请求 */
@@ -679,6 +697,8 @@ Page({
       me.applyToday(t)
       if (this.gone) return
       this.cards = { today: t.item, latest: this.cards?.latest ?? [] }
+      /** ⭐ 服务端渲染好的理由（prd §7.1）—— 与卡片一起画 */
+      this.todayReason = t.reason
       this.setData({ todayLoading: false })
       this.render()
       // ⭐ 再拉这一屏句子的参与状态；到了写 store 并重画（并发去重在 lib 里做）
@@ -749,7 +769,11 @@ Page({
      *    很可能正好是刚上线的最新那一句 —— 不剔首页就会出现两张一模一样的卡。
      *    ⚠️ `c.today` 可能还没有，过滤条件必须容忍它（否则读 `.articleId` 就抛）。
      */
-    const today = c.today ? this.toView(c.today, true) : null
+    /**
+     * ⭐ 今日卡 = 视图 + **理由**（prd §7.1；只有这一张卡有）。
+     * ⚠️ 理由不放进 `cards`（那是 ArticleCard 原始数据），它是响应信封上的字段。
+     */
+    const today = c.today ? { ...this.toView(c.today, true), reason: this.todayReason } : null
     this.setData({
       statusMode,
       stats: statusMode === 'data' ? statsOf(st.userInfo, st.userInfo?.streak ?? null) : null,
@@ -838,6 +862,8 @@ Page({
       header: true,
       text: card.text,
       translation: card.translation,
+      /** ⭐ 难度 chip（prd §7.1）—— 列表也画；null 时卡片不渲染那一枚 */
+      difficulty: card.difficulty,
       stat: statText(stats?.participantCount ?? 0),
       joined,
       audio: card.audio ? { full: card.audio.full, kind: card.audio.kind } : null,

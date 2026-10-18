@@ -52,20 +52,31 @@
   </view>
 
   <!--
-    ⭐ 「lg」：**逐词渲染** —— 只为了「点一下某个词，听它怎么念」（prd §7.2）。
-    ⚠️ 排法与朗读页**同一套**：外层 flex-wrap + 每个词一个 text，
-       **词与词之间靠"词自己带一个空格"**（text 保留空格），不靠 margin。
-       （并列 text 在小程序里会被当块排 —— 那个问题由外层 flex 容器解决，见 reading.wxml）
-    ⚠️ 「catchtap」（不是 bindtap）：点词是"I want to hear this word"，
-       不该顺手把用户送进详情页。
-    ⚠️ 「sm」 不切词（列表里点词的意义不大，还多一次解析）—— 整段照旧。
+    ⭐ **难度 chip + 正文**（prd §7.1：每张句子卡都带这枚标签，画在正文**上方**）。
+    ⚠️ 没有难度（老内容 / 认不出）⇒ 整枚不画，不补默认话术。
+    ⚠️ lg / sm 都画：列表里也该一眼看出这句难不难。
+    ⚠️ chip 与正文**包在同一块里**（而不是让 chip 单独占根节点 flex 的一格）——
+       根节点的 gap 是 32rpx，chip 独立成块会让「头部 → 正文」凭空多出一格间距。
   -->
-  <view wx:if="{{resolved === 'lg'}}" class="flex flex-wrap">
-    <text wx:for="{{words}}" wx:key="index" data-w="{{item}}" catchtap="onWord"
-          class="leading-[1.5] text-40rpx mr-1">{{item}}</text>
-  </view>
-  <view wx:else class="flex items-start" bindtap="onOpen">
-    <text class="leading-[1.5] flex-1 text-28rpx">{{entry.text}}</text>
+  <view class="ac-sentence">
+    <text wx:if="{{difficultyText}}" class="ac-diff">{{difficultyText}}</text>
+
+    <!--
+      ⭐ 「lg」：**逐词渲染** —— 只为了「点一下某个词，听它怎么念」（prd §7.2）。
+      ⚠️ 排法与朗读页**同一套**：外层 flex-wrap + 每个词一个 text，
+         **词与词之间靠"词自己带一个空格"**（text 保留空格），不靠 margin。
+         （并列 text 在小程序里会被当块排 —— 那个问题由外层 flex 容器解决，见 reading.wxml）
+      ⚠️ 「catchtap」（不是 bindtap）：点词是"I want to hear this word"，
+         不该顺手把用户送进详情页。
+      ⚠️ 「sm」 不切词（列表里点词的意义不大，还多一次解析）—— 整段照旧。
+    -->
+    <view wx:if="{{resolved === 'lg'}}" class="flex flex-wrap">
+      <text wx:for="{{words}}" wx:key="index" data-w="{{item}}" catchtap="onWord"
+            class="leading-[1.5] text-40rpx mr-1">{{item}}</text>
+    </view>
+    <view wx:else class="flex items-start" bindtap="onOpen">
+      <text class="leading-[1.5] flex-1 text-28rpx">{{entry.text}}</text>
+    </view>
   </view>
 
   <!-- ⭐ 译文：**两种尺寸都显示**（prd §7.2，2026-10 定；旧口径 list 无译文，作废） -->
@@ -113,4 +124,11 @@
                 bind:mic="onMic" bind:redo="onRedo" bind:confirm="onConfirm"
                 bind:panel="onScorePanel" bind:play="onPlayRecord" bind:record="onOpenRecord" />
   </view>
+
+  <!--
+    ⭐⭐ **「为什么是这一句」**（prd §7.1）—— 只有**今日挑战**那张卡传了 reason，
+       画在参与区下方。文案是服务端渲染好的一句人话（≤20 字），卡片不拼字。
+    ⚠️ 列表 / 详情卡不传 ⇒ 这一行不出现（详情页只多一枚难度 chip）。
+  -->
+  <text wx:if="{{entry.reason}}" class="ac-reason">{{entry.reason}}</text>
 </view>

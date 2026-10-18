@@ -1,5 +1,5 @@
-import type { ArticleTheme } from '@jushuo/shared'
-import { resolveTheme } from '@jushuo/shared'
+import type { ArticleLevel, ArticleTheme } from '@jushuo/shared'
+import { LEVEL_LABEL, resolveTheme } from '@jushuo/shared'
 
 /**
  * ⭐ 金句卡片 —— 首页（今日 / 历史）与竞技场的句子卡共用。
@@ -27,10 +27,20 @@ interface Entry {
   durationMs?: number
   stat?: string
   /**
-   * ⚠️ 这里原来有一个 `note`（今日卡那行「为什么给你推这一句」，来自服务端 reason）——
-   *    2026-09 删掉（用户：那是选取规则 = 工作备注，不该给用户看）。
-   *    字段与渲染都删了：留着"永远为空的备注位"只会诱人再往里塞一句话。
+   * ⭐ **难度档位**（prd §7.1：每张句子卡都带这枚标签）—— 画在正文上方。
+   * ⚠️ null = 老内容没有难度 ⇒ **不画**（不补默认话术）。
+   * ⚠️ 它来自 ArticleCard / 页面拼的视图；`sm`（列表）与 `lg`（今日 / 详情）都画。
    */
+  difficulty?: ArticleLevel | null
+  /**
+   * ⭐⭐ **「为什么是这一句」**（prd §7.1）—— 只给**今日挑战**那张卡（featured）用，
+   *    画在参与区下方。
+   *
+   * ⚠️ 别把它当成"工程备注"删掉：2026-09 删过一版（那时服务端给的是**选取规则原文**）；
+   *    现在服务端给的是**渲染好的一句人话**（≤20 字、四种之一，见 shared 的 todayReasonOf），
+   *    是 prd 明确要求显示在卡上的。详情页 / 列表卡不传它，所以也不会多出一行。
+   */
+  reason?: string
   action?: string
   hint?: string
   /**
@@ -130,6 +140,8 @@ Component({
      *    —— 这与朗读页的排法一致（见 reading.wxml 那段长注释）。
      */
     words: [] as string[],
+    /** ⭐ 难度标签（'初级' / '中级' / …）；空串 = 没有难度 ⇒ 不画那枚 chip */
+    difficultyText: '',
   },
 
   observers: {
@@ -139,10 +151,13 @@ Component({
       const size = this.data.size === 'lg' || this.data.size === 'sm'
         ? this.data.size
         : this.data.mode === 'featured' ? 'lg' : 'sm'
+      /** ⚠️ 认不出的难度（null / 越界）一律不画 —— 卡片上不猜档位 */
+      const lv = entry?.difficulty
       this.setData({
         bg: t.background,
         fg: t.foreground,
         resolved: size,
+        difficultyText: typeof lv === 'number' && LEVEL_LABEL[lv] ? LEVEL_LABEL[lv] : '',
         // ⚠️ 切词只在 lg 上做（sm 不点词，省一次解析）
         words: size === 'lg' ? splitWords(entry?.text ?? '') : [],
       })

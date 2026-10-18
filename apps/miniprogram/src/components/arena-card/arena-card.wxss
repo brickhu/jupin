@@ -63,3 +63,39 @@
   color: currentColor;
   opacity: 0.5;
 }
+
+/**
+ * ⭐ **难度 chip + 正文**的包裹块（prd §7.1）—— chip 在正文上方，两者间距比卡内四块更紧。
+ * ⚠️ chip 必须**和正文包在一起**：让它单独成为根节点 flex 的一格，会多吃一个 32rpx 的 gap。
+ */
+.ac-sentence {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+/**
+ * ⭐ 难度 chip —— 22rpx 文字、currentColor 20% 底（跟随主题前景色）。
+ * ⚠️ 背景走与卡片边框同一套**降级**：先 rgba、再 color-mix，且**同一属性名**
+ *    （不认 color-mix 的引擎丢的是那一条声明，不是整条背景 —— 见 .ac-card 的说明）。
+ */
+.ac-diff {
+  align-self: flex-start;
+  font-size: 22rpx;
+  line-height: 1;
+  padding: 6rpx 14rpx;
+  border-radius: 8rpx;
+  color: currentColor;
+  opacity: 0.8;
+  background: rgba(128, 128, 128, 0.2);
+  background: color-mix(in srgb, currentColor 20%, transparent);
+}
+
+/** ⭐ 今日卡的理由行（「这是你熟悉的中级」）—— 只有 featured 那张传 reason 时才画 */
+.ac-reason {
+  font-size: 22rpx;
+  line-height: 1.4;
+  color: currentColor;
+  opacity: 0.5;
+  text-align: center;
+}

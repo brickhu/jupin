@@ -1,6 +1,6 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
 import { eq } from 'drizzle-orm'
-import { normalizeLevel, normalizeTags, plainWordsOf, today } from '@jushuo/shared'
+import { normalizeLevel, normalizeTags, plainWordsOf, today, todayReasonOf } from '@jushuo/shared'
 import type { ArticleCard, ArticleDetail, StandardAudio } from '@jushuo/shared'
 import { db } from '../db'
 import { articles } from '../db/schema'
@@ -149,8 +149,9 @@ articlesRoutes.openapi(latestCardsRoute, async (c) => {
  *    用户 2026-09 定的口径：句子归谁由 uid 决定；「这个 uid 在这句上的战绩」是**另一件事**，
  *    拆到鉴权接口 `GET /api/user/participation/{articleId}`。
  *
- * ⚠️ 返回 `{ date, item }`：`item` 是**纯句子数据**（标准 ArticleCard）；`date` 是
- *    服务端的今天，**只用于端侧按天做缓存失效**（这张卡跨天就不能再当"今日挑战"画）。
+ * ⚠️ 返回 `{ date, item, reason }`：`item` 是**纯句子数据**（标准 ArticleCard）；`date` 是
+ *    服务端的今天，**只用于端侧按天做缓存失效**（这张卡跨天就不能再当"今日挑战"画）；
+ *    `reason` 是「为什么是这一句」的一句人话（≤20 字，四种之一，匿名也给）。
  *    ⚠️ 它**不是**"这次挑战记哪一天"的依据 —— 归属由服务端在受理提交时决定
  *    （`POST /api/user/submissions`，缺省 = 它的今天）。
  *
@@ -170,7 +171,8 @@ const todayArticleRoute = createRoute({
   description:
     '⚠️ 可以不传 uid（匿名/未登录）：**默认初级档**，在该档句子里**随机**挑一条，' +
     '参与人数多的更容易被抽中；**不写任何用户行**。\n\n' +
-    '返回 `{ date, item }`：`item` 是标准 ArticleCard（纯句子数据），`date` 是服务端的今天（供端侧按天缓存）。\n\n' +
+    '返回 `{ date, item, reason }`：`item` 是标准 ArticleCard（纯句子数据），`date` 是服务端的今天（供端侧按天缓存），' +
+    '`reason` 是「为什么是这一句」的一句人话（≤20 字，匿名也给）。\n\n' +
     '⚠️ 与「最新上线」是两个接口：这条按 uid（或匿名随机）、有 uid 时 24 小时换一次；' +
     '那条对所有人一样、按上线时间倒序。\n\n' +
     '⚠️ 「我今天在这句上的战绩」不在这里，走 GET /api/user/participation/{articleId}。',
@@ -187,7 +189,7 @@ const todayArticleRoute = createRoute({
   responses: {
     200: {
       content: { 'application/json': { schema: TodayArticleResponseSchema } },
-      description: '今日推荐卡片（标准 ArticleCard）',
+      description: '今日推荐卡片（标准 ArticleCard + 一句理由）',
     },
     400: errorResponse('uid 存在但不是非负整数'),
     500: errorResponse('推荐的句子不存在（并发删库 —— 理论上不会发生）'),
@@ -212,8 +214,26 @@ articlesRoutes.openapi(todayArticleRoute, async (c) => {
   //    而且"同档同句"的取模要所有人算出来一样，更不能让端侧传日期
   const date = today()
 
-  const pickedId =
-    uid > 0 ? (await recommendToday(uid, date))?.articleId : await pickAnonymousArticle(date)
+  /**
+   * ⭐⭐ **为什么是这一句**（prd §7.1）—— 端侧把它当今日卡上那行小字。
+   *   · 有 uid：用推荐结果里的 `why`（四种来源之一，见 services/recommend.ts）；
+   *   · 匿名：游客没有参与记录 ⇒ 等同"新用户"，说「先从初级开始」
+   *     （匿名本来就会被放进**初级档**，见 pickAnonymousArticle）。
+   * ⚠️ 文案由 shared 的 `todayReasonOf()` 统一渲染（≤20 字的人话）——
+   *    路由**不拼字**，端侧也不拼，避免两处文案漂移。
+   */
+  let pickedId: string | null
+  let reason: string
+  if (uid > 0) {
+    const pick = await recommendToday(uid, date)
+    pickedId = pick?.articleId ?? null
+    reason = pick
+      ? todayReasonOf({ why: pick.why, level: pick.level, myLevel: pick.myLevel })
+      : ''
+  } else {
+    pickedId = await pickAnonymousArticle(date)
+    reason = todayReasonOf({ why: 'new', level: 0, myLevel: 0 })
+  }
   if (!pickedId) {
     // ⚠️ 与 /api/articles 同一条口径：句库为空是**部署问题**，
     //    报成"今天没有推荐"会让排查方向完全跑偏
@@ -245,8 +265,9 @@ articlesRoutes.openapi(todayArticleRoute, async (c) => {
    * ⚠️ 带 `date`（服务端的今天）—— 与 `/latest` 同一条口径：**只供端侧按天做缓存失效**。
    *    ⚠️ 它不是"这次挑战记哪一天"的依据：那个由服务端在**受理提交时**决定
    *    （`POST /api/user/submissions`，缺省就是它的今天）。
+   * ⭐ `reason` = 「为什么是这一句」那行小字（prd §7.1），匿名也有。
    */
-  return c.json({ ok: true, data: { date, item: card } }, 200)
+  return c.json({ ok: true, data: { date, item: card, reason } }, 200)
 })
 
 /**

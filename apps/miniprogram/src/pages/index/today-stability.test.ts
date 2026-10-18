@@ -51,4 +51,17 @@ describe('今日卡的稳定性', () => {
     const early = body.slice(pin, fetch)
     expect((early.match(/\breturn\b/g) ?? []).length, '命中缓存后没 return ⇒ 照样会再问一次').toBeGreaterThanOrEqual(2)
   })
+
+  /**
+   * ⭐ **今日卡的理由**（prd §7.1 / plan B100）—— 来自响应信封的 `reason`。
+   * ⚠️ 两条路都要带上它：缓存命中（cached.reason）与网络返回（t.reason）——
+   *    否则冷启动首屏那张卡会缺一行理由。
+   */
+  it('⭐ 理由行：缓存与网络两条路都把 reason 存进 todayReason', () => {
+    const body = bodyOf('loadToday')
+    expect(body.includes('this.todayReason = cached.reason'), '缓存命中时没带理由').toBe(true)
+    expect(body.includes('this.todayReason = t.reason'), '网络返回时没带理由').toBe(true)
+    const render = SRC.slice(SRC.indexOf('  render()'), SRC.indexOf('\n  },', SRC.indexOf('  render()')))
+    expect(render.includes('reason: this.todayReason'), 'render 没把理由拼进今日卡').toBe(true)
+  })
 })

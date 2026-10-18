@@ -209,9 +209,19 @@ export const LatestCardsResponseSchema = okEnvelope(
  * ⚠️ 这里刻意**没有** myLevel / level / levelBasis / myBest / myAttempts：
  *    前三项是工程备注（用户 2026-09 明确不要），后两项走
  *    `GET /api/user/participation/{articleId}`。
+ *    ⭐ 但 **`reason` 在**（prd §7.1）：它是渲染好的一句人话（≤20 字）、四种之一，
+ *      不是内部规则原文；匿名调用同样给。
  */
 export const TodayArticleResponseSchema = okEnvelope(
-  z.object({ date: z.string(), item: ArticleCardSchema }).openapi('TodayArticleResponse'),
+  z
+    .object({
+      date: z.string(),
+      item: ArticleCardSchema,
+      reason: z
+        .string()
+        .openapi({ description: '为什么是这一句（≤20 字的人话：新用户 / 同档 / 未读优先 / 兜底换档）' }),
+    })
+    .openapi('TodayArticleResponse'),
 )
 
 /* ---------- 我的：挑战记录 / 参与场次 / 能量 ---------- */

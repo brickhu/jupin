@@ -93,6 +93,46 @@ describe('句子卡的排版（Figma 539:860）', () => {
   })
 
   /**
+   * ⭐⭐ **难度 chip + 今日卡的理由行**（prd §7.1 / plan B100）。
+   *
+   * - 难度 chip 在**正文上方**，22rpx、currentColor 20% 底 —— **列表 / 详情都有**；
+   * - 理由行只在**今日卡**（传了 `entry.reason` 时），画在**参与区下方**；
+   *   详情 / 列表不传 ⇒ 不会多出一行。
+   */
+  it('⭐⭐ 难度 chip 在正文上方、22rpx、currentColor 20% 底（带降级）', () => {
+    expect(WXML.includes('ac-diff'), '找不到难度 chip').toBe(true)
+    expect(WXML.includes('{{difficultyText}}'), 'chip 没画出来').toBe(true)
+    /** chip 必须在正文（逐词 text）之前 */
+    const chipAt = WXML.indexOf('ac-diff')
+    const wordsAt = WXML.indexOf('wx:for="{{words}}"')
+    expect(chipAt).toBeGreaterThan(-1)
+    expect(wordsAt).toBeGreaterThan(-1)
+    expect(chipAt, '难度 chip 不在正文上方').toBeLessThan(wordsAt)
+    const diffRule = /\.ac-diff\s*\{([^}]*)\}/.exec(WXSS)?.[1] ?? ''
+    expect(diffRule.includes('font-size: 22rpx'), 'chip 不是 22rpx').toBe(true)
+    expect(
+      diffRule.includes('background: color-mix(in srgb, currentColor 20%, transparent)'),
+      'chip 底色不是 currentColor 20%',
+    ).toBe(true)
+    /** ⚠️ color-mix 前面必须有同属性降级（wxss-color-mix.test.ts 也会拦） */
+    expect(
+      /background: rgba\(128, 128, 128, 0\.2\);\s*\n\s*background: color-mix/.test(diffRule),
+      'chip 的 color-mix 没有同属性降级 ⇒ 老引擎上整个底色消失',
+    ).toBe(true)
+    expect(TS.includes('LEVEL_LABEL'), '难度文案没走 shared 的 LEVEL_LABEL').toBe(true)
+  })
+
+  it('⭐ 理由行只在今日卡：渲染 entry.reason，且位于参与区下方', () => {
+    expect(TS.includes('reason?: string'), 'Entry 没声明 reason').toBe(true)
+    expect(WXML.includes('wx:if="{{entry.reason}}"'), '理由行没有"没有就不渲染"的处理').toBe(true)
+    const reasonAt = WXML.indexOf('entry.reason')
+    const recordAt = WXML.indexOf('btn-record')
+    expect(reasonAt).toBeGreaterThan(-1)
+    expect(recordAt).toBeGreaterThan(-1)
+    expect(reasonAt, '理由行应在参与区下方').toBeGreaterThan(recordAt)
+  })
+
+  /**
    * ⭐⭐ 守的是**"参与过"只有一处表达**（用户 2026-10-15 定：角标去掉）。
    *
    * ⚠️⚠️ 它原来有两处：**.ac-check 右下角的小勾** + 现在这条**边框浓度**。

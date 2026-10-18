@@ -1,5 +1,5 @@
 import { formatScore, startButtonLabel } from '@jushuo/shared'
-import type { ArticleTheme, StandardAudio } from '@jushuo/shared'
+import type { ArticleLevel, ArticleTheme, StandardAudio } from '@jushuo/shared'
 
 import {
   fetchArticleParticipations,
@@ -62,6 +62,8 @@ Page({
       text: string
       translation: string
       theme: ArticleTheme | null
+      /** ⭐ 难度档位（卡片正文上方那枚 chip，prd §7.1）；null = 老内容没难度 ⇒ 不画 */
+      difficulty: ArticleLevel | null
       audio: StandardAudio | null
       durationMs: number | null
       /** ⭐ 「立即朗读，参与挑战」/「重新朗读，再次冲榜」——来自 startButtonLabel，与 today 卡同一份 */
@@ -214,6 +216,8 @@ Page({
         text: d.text,
         translation: d.translation,
         theme: d.theme,
+        /** ⭐ 难度 chip（prd §7.1）：详情页只有难度、**没有理由行**（理由只属于今日卡） */
+        difficulty: d.difficulty,
         audio: d.audio,
         // ⚠️ durationMs 必须**单独**给：arena-card 的 audio-button 读的是 entry.durationMs
         durationMs: d.audio ? d.audio.durationMs : null,

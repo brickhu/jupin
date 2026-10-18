@@ -893,12 +893,21 @@ export interface ArticleCard {
  *
  * ⚠️ 别再加回 `myLevel` / `level` / `levelBasis` / `myBest` / `myAttempts`：
  *    前三项是**工程备注**（用户明确不要），后两项已经在 participation 接口里。
+ *    ⭐ `reason` 是**例外、且是本接口的一部分**（prd §7.1 明说要显示在今日卡上）——
+ *      它是已经**渲染好的一句人话**（≤20 字），不是内部规则原文；四种来源见
+ *      `TodayReasonWhy`（`packages/shared/src/today-reason.ts`）。
  */
 export interface TodayArticleResponse {
   /** 服务端认定的「今天」—— **只用于端侧按天缓存失效** */
   date: string
   /** 那一句（**纯句子数据**，见 ArticleCard 的头注释） */
   item: ArticleCard
+  /**
+   * ⭐ **「为什么是这一句」** —— 今日挑战卡上那行小字（prd §7.1）。
+   * ⚠️ 已渲染的人话（≤20 字），四种之一：新用户 / 同档 / 未读优先 / 兜底换档。
+   *    匿名调用也给（游客同样要看到一句理由）。
+   */
+  reason: string
 }
 
 /**

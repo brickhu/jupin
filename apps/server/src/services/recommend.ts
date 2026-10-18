@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, lt } from 'drizzle-orm'
 import { dayNumber, dayStartUtc, normalizeLevel } from '@jushuo/shared'
-import type { ArticleLevel } from '@jushuo/shared'
+import type { ArticleLevel, TodayReasonWhy } from '@jushuo/shared'
 import { db } from '../db'
 import { articles, participations, users } from '../db/schema'
 import { hasContent } from './content'
@@ -67,8 +67,14 @@ const TROUBLE_WORDS_LIMIT = 30
 export interface MyLevel {
   /** 我的水平档（0 初级 / 1 中级 / 2 高级 / 3 专家） */
   level: ArticleLevel
-  /** 这个档位是怎么来的（人话，卡片可以直接显示，也便于排查） */
+  /** 这个档位是怎么来的（人话，只供排查；**不给用户看**，见 TodayPick.why） */
   basis: string
+  /**
+   * ⭐ **新用户**：一条参与记录都没有 —— 首页理由要说「先从初级开始」（prd §7.1）。
+   * ⚠️ 只有"确实没有任何参与记录"才是 true；有记录但难度认不出来（老内容）
+   *    不算新用户 —— 那是内容缺口，不是这个人没来过。
+   */
+  isNew: boolean
 }
 
 /**
@@ -242,7 +248,7 @@ export async function myLevelOf(
     .where(eq(participations.userId, userId))
 
   if (rows.length === 0) {
-    return { level: 0, basis: '还没有参与记录 —— 从初级开始' }
+    return { level: 0, basis: '还没有参与记录 —— 从初级开始', isNew: true }
   }
 
   /** 每档：练过的句子数 / 过了线的句子数 */
@@ -256,7 +262,8 @@ export async function myLevelOf(
   }
 
   /** 基准档（升档那两条）—— ⚠️ 算完还要过一遍降档，见下面 */
-  let base: MyLevel | null = null
+  /** ⚠️ 这里不带 isNew：它只在"一条记录都没有"那一支为 true（见上面的提早 return） */
+  let base: { level: ArticleLevel; basis: string } | null = null
 
   // ① 最高的、过了线的那一档
   for (const lv of DESC_LEVELS) {
@@ -287,7 +294,7 @@ export async function myLevelOf(
   }
 
   // ③ 有参与记录但难度都认不出来（老内容）⇒ 兜底初级
-  if (!base) return { level: 0, basis: '参与过的句子没有难度信息 —— 先按初级' }
+  if (!base) return { level: 0, basis: '参与过的句子没有难度信息 —— 先按初级', isNew: false }
 
   /**
    * ⭐⭐ **降档**（2026-10-15 加）：档位原来**只会升不会降** ⇒ 断档半年回来的人、
@@ -303,7 +310,7 @@ export async function myLevelOf(
     lastAt,
     now,
   })
-  return demote ?? base
+  return demote ? { ...demote, isNew: false } : { ...base, isNew: false }
 }
 
 export interface TodayPick {
@@ -312,14 +319,22 @@ export interface TodayPick {
   level: ArticleLevel
   /** 我原本的档位 */
   myLevel: ArticleLevel
-  /** 档位是怎么来的 */
+  /** 档位是怎么来的（人话，**只供排查**；给用户看的是 why → 路由渲染成 reason） */
   levelBasis: string
   /**
-   * ⚠️ 这里原来有一个 `reason`（"为什么是这一句"）—— **2026-09 删掉**：
-   *    它承载的是下面的**选取规则**，而那是给改代码的人看的工程备注，
-   *    不该出现在界面上（用户口径：「你这些信息不应该展示给用户」）。
-   *    规则留在本文件顶部那段说明里。
+   * ⭐ **为什么是这一句** —— 四种来源之一（prd §7.1）：
+   *   · `new`        新用户（一条参与记录都没有）
+   *   · `same-level` 同档同句（正常情况）
+   *   · `unread`     未读优先真正挪过句（默认那句"窗口开始前读过"）
+   *   · `fallback`   该档没有句子 ⇒ 就近换档
+   *
+   * ⚠️ 路由用 `todayReasonOf()` 把它渲染成人话（≤20 字）给端侧 ——
+   *    本文件**不拼文案**（文案是产品口径，在 shared 的纯函数里、有单测）。
+   * ⚠️ 窗口内**已分配**的那一句再次请求时（★①），`unread` 无法从库里复原
+   *    （它取决于"分配那一刻"的未读状态）⇒ 那一路按 `new` / `fallback` / `same-level`
+   *    三选一诚实给出；句子本身仍然固定不变。
    */
+  why: TodayReasonWhy
 }
 
 /** 该档的句子，顺序**必须稳定**（按 id）—— 取模结果不能让查询计划改变 */
@@ -415,12 +430,19 @@ export async function recommendToday(
         .where(and(eq(articles.id, assigned.articleId), eq(articles.isActive, true)))
         .limit(1)
       if (stillThere) {
+        const level = normalizeLevel(stillThere.difficulty) ?? me.level
         return {
           articleId: stillThere.id,
           // ⚠️ 实际档位以**这一句自己的难度**为准（分配时可能发生过兜底换档）
-          level: normalizeLevel(stillThere.difficulty) ?? me.level,
+          level,
           myLevel: me.level,
           levelBasis: me.basis,
+          /**
+           * ⚠️ 窗口内再次请求：`unread` **无法复原**（它取决于分配那一刻的未读状态），
+           *    所以这里诚实退到 new / fallback / same-level 三种之一 ——
+           *    句子本身仍然固定不变，变的只是这行理由的**归类**。
+           */
+          why: me.isNew ? 'new' : level !== me.level ? 'fallback' : 'same-level',
         }
       }
     }
@@ -440,6 +462,8 @@ export async function recommendToday(
     }
   }
   if (pool.length === 0) return null
+  /** ⭐ 兜底换档有没有发生（理由要如实说；见 TodayPick.why） */
+  const fellBack = level !== me.level
 
   /**
    * ⭐⭐ **① 用上"这一档普遍读不好的词"**（用户 2026-10-15 定：让推荐更懂这个人）。
@@ -472,7 +496,8 @@ export async function recommendToday(
 
   // ★ ③ 同档同句：**窗口起始日**的天号取模（不是当前时刻，见上面的说明）
   let pickId = pool[((dayNumber(date) % pool.length) + pool.length) % pool.length] as string
-  let why = ''
+  /** 规则 ④ 真的把句子挪走了吗（理由要说「这句你还没读过」） */
+  let movedToUnread = false
 
   /**
    * ★ ④ 未读优先 —— 判据是「**这个窗口开始之前**读过的」，
@@ -505,6 +530,7 @@ export async function recommendToday(
     const fresh = pool.filter((id) => !read.has(id))
     if (fresh.length > 0) {
       pickId = fresh[((dayNumber(date) % fresh.length) + fresh.length) % fresh.length] as string
+      movedToUnread = true
     } else {
       // ★ ⑤ 整档都读过了 → 挑**放得最久**的那句（不是随机，也不是从头再来）
       let oldest = pickId
@@ -521,15 +547,23 @@ export async function recommendToday(
   }
 
   /**
-   * ⚠️⚠️ 这里原来会拼一句 `reason`（「这一句在你当前的 24 小时窗口里是固定的 ——
-   *    窗口内不会换」/「这一档你都读过了 —— 挑了放得最久的那句」/…），
-   *    端侧把它当卡片上那行小字显示 —— **那全是选取规则，是工程备注，不是给用户看的话**
-   *    （用户 2026-09：「你这些信息不应该展示给用户，它是你的工作备注」）。
+   * ⭐⭐ **理由归类**（prd §7.1）—— 只给 `why`，文案由路由用 shared 的
+   *    `todayReasonOf()` 渲染（≤20 字的人话）。优先级 = 先发生的事先说：
+   *      ① 兜底换档（实际档 ≠ 我的档）⇒ 说清"哪档没句子"
+   *      ② 新用户 ⇒ 「先从初级开始」
+   *      ③ 规则 ④ 真的挪过句 ⇒ 「这句你还没读过」
+   *      ④ 其余 ⇒ 「这是你熟悉的{难度}」
    *
-   *    ⇒ 整段删掉，不再往外给 `reason`。选取规则留在上面的注释里（那才是它该在的地方），
-   *      卡片上因此少一行小字 —— 今日挑战那张卡的头部本来就已经说了这是今天要读的句子。
-   *    ⚠️ 别为了"看着空"再补一句场面话：那是同一个错误的软版本。
+   * ⚠️ **不再拼"选取规则原文"**（2026-09 用户否掉过）—— 这里只说用户关心的那句人话；
+   *    规则细节留在上面那几段注释里（那才是它们该在的地方）。
    */
+  const why: TodayReasonWhy = fellBack
+    ? 'fallback'
+    : me.isNew
+      ? 'new'
+      : movedToUnread
+        ? 'unread'
+        : 'same-level'
 
   /**
    * ★ ⑥ 落库 —— 这是「同一个窗口内不再变」的唯一依据。
@@ -548,6 +582,7 @@ export async function recommendToday(
     level,
     myLevel: me.level,
     levelBasis: me.basis,
+    why,
   }
 }
 
