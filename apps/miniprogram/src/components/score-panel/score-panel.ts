@@ -2,6 +2,7 @@ import { formatScore } from '@jushuo/shared'
 import type { ScoreParts } from '@jushuo/shared'
 
 import { partHint, renderParts, type DimensionView } from '../../lib/score-parts'
+import { cookieNoteOf } from '../../lib/cookie-note'
 import { renderWordColors } from '../../lib/word-colors'
 
 /**
@@ -11,9 +12,13 @@ import { renderWordColors } from '../../lib/word-colors'
  *
  * | | **更新** | **保留** |
  * |---|---|---|
- * | 分数色 | 绿 | 橙 |
- * | 胶囊 | 「更新战绩: 前高 → 新分」 | 「保留战绩: 前高」（**不显示本次分**） |
- * | 下句 | 「超越前高 {新−前高} 分，🍪 +N」 | 「本次未能超越」 |
+ * | 分数色 | 绿 | **绿**（稿里两态都是绿的，保留态不是橙色） |
+ * | 胶囊 | 「更新战绩: 前高 → 新分」 | 「保留最佳战绩: 前高」（**只写前高、不写本次分**） |
+ * | 下句 | 「超越前高 {新−前高} 分」/「第一份战绩」 + 饼干小字 | 「这次发挥不如之前，继续加油」 |
+ *
+ * ⭐ **饼干小字**（`lib/cookie-note.ts`，prd §7.6）挂在「更新」那句尾巴上：
+ *    拿到（earned > 0）⇒「，🍪 + N」；没拿到 ⇒「，再高 N 分就能攻克」（**永不出现「0 🍪」**）。
+ *    ⚠️ 它要服务端的 `cookies.passLine`（攻克线）才能算差值，缺了就整块不写。
  *
  * ⭐ **其余完全一样** —— 尤其是**五维与逐词高亮两态都要有**：
  *    设计稿里"保留"那张漏画了逐词，那是设计稿不严谨（用户明确过）。
@@ -58,6 +63,12 @@ Component({
     words: { type: Array, value: [] },
     /** 这一把的饼干（< 0 = 不给这个字段，整行不渲染） */
     cookies: { type: Number, value: -1 },
+    /**
+     * ⭐ 攻克线（服务端 `CookieAwardView.passLine` = `max(85, 这句的历史最好)`）。
+     * ⚠️ 只在「没拿到饼干」时用来算「再高 N 分就能攻克」；`< 0` = 服务端没给 ⇒ 不写那句
+     *    （缺了它就算不出差值，宁可不写也不编一个数）。
+     */
+    passLine: { type: Number, value: -1 },
     /** AI 教练的一句话（可能没有） */
     aiComment: { type: String, value: '' },
     /** 这一把录音多长（毫秒）—— 头部那格显示成 00:23（稿 12px） */
@@ -80,12 +91,22 @@ Component({
   },
 
   observers: {
-    'state, score, previousBest, parts, text, words, cookies, durationMs'() {
+    'state, score, previousBest, parts, text, words, cookies, durationMs, passLine'() {
       const state = this.data.state === 'keep' ? 'keep' : 'update'
       const score = Number(this.data.score) || 0
       const prev = Number(this.data.previousBest)
       const hasPrev = prev >= 0
       const parts = this.data.parts as ScoreParts | undefined
+      /**
+       * ⭐ 饼干小字（prd §7.6）：拿到 → 「，🍪 + N」；没拿到 → 「，再高 N 分就能攻克」；
+       *    服务端没给 cookies（-1）→ 空串（整块不渲染）。
+       * ⚠️ 差值只能用 `pointsToConquer()`（0.1 粒度向上取整），这里不自己算。
+       */
+      const cookieNote = cookieNoteOf(
+        Number(this.data.cookies),
+        score,
+        Number(this.data.passLine),
+      )
 
       const total = Math.max(0, Math.floor((Number(this.data.durationMs) || 0) / 1000))
       const mm = Math.floor(total / 60)
@@ -114,8 +135,8 @@ Component({
         subText:
           state === 'update'
             ? hasPrev
-              ? '超越前高' + deltaText(score - prev) + '分' + this.cookieSuffix()
-              : '第一份战绩' + this.cookieSuffix()
+              ? '超越前高' + deltaText(score - prev) + '分' + cookieNote
+              : '第一份战绩' + cookieNote
             : '这次发挥不如之前，继续加油',
         dims: renderParts(parts),
         hint: partHint(parts),
@@ -129,11 +150,6 @@ Component({
   },
 
   methods: {
-    /** ⚠️ 饼干为 0 / 没有这个字段时**不画 「+0」** —— 屏幕上永远不出现"0 🍪"（prd §7.6） */
-    cookieSuffix(): string {
-      const c = Number(this.data.cookies)
-      return c > 0 ? '，🍪 + ' + c : ''
-    },
     /** 去结果页看完整明细（分项 / 逐词 / 榜单） */
     onDetail() {
       this.triggerEvent('detail')

@@ -138,6 +138,11 @@ Component({
     panelText: '',
     panelWords: [] as unknown[],
     panelCookies: -1,
+    /**
+     * ⭐ 这一把的**攻克线**（服务端 `cookies.passLine` = max(85, 这句的历史最好)）。
+     * ⚠️ 只在没拿到饼干时用来算「再高 N 分就能攻克」；`-1` = 没有这个字段 ⇒ 面板不写那句。
+     */
+    panelPassLine: -1,
     /** 这一把录音的时长（面板头部显示成 00:23） */
     panelDurationMs: 0,
     /**
@@ -729,7 +734,7 @@ Component({
         parts?: unknown
         text?: string
         words?: unknown[]
-        cookies?: { earned?: number }
+        cookies?: { earned?: number; passLine?: number }
         previousBest?: number | null
         /** 这段录音多长（毫秒）—— 参与区那颗试听显示成 00:33 */
         durationMs?: number
@@ -764,6 +769,9 @@ Component({
         panelWords: result.words ?? [],
         /** ⚠️ 没有 cookies 字段就传 -1（= 不给这个字段，整块不渲染），绝不补 0 */
         panelCookies: result.cookies ? result.cookies.earned : -1,
+        /** ⭐ 攻克线（算「再高 N 分就能攻克」用）；没有这个字段同样传 -1 */
+        panelPassLine:
+          result.cookies && typeof result.cookies.passLine === 'number' ? result.cookies.passLine : -1,
         panelDurationMs: this.data.scratch.pendingDurationMs || this.data.scratch.cache?.durationMs || 0,
         /** ⭐ 这一把的锐评（拿不到就是空串 ⇒ 面板不渲染那一格） */
         panelComment: result.aiComment ?? '',

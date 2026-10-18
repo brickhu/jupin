@@ -1091,7 +1091,8 @@ export interface CookieView {
  * ⚠️ 与 `CookieView` 分工不同：这个回答「**这一次**赚了多少」，
  *    那个回答「我一共多少」。把累计值摆到结果页会是 +1240 这种数。
  * ⚠️ `passLine` 是给端侧算「还差 X 分」用的：
- *    `差 = passLine + 1 − 本次得分`（`pointsToConquer()`）。
+ *    差 = `ceil(passLine + 0.1 − 本次得分)`（`pointsToConquer()` 的 0.1 粒度向上取整）。
+ *    判据是**严格大于**攻克线，而分数带一位小数 ⇒ 要跨过的是 `passLine + 0.1`，不是 +1。
  *    **屏幕上永远不出现「0 🍪」** —— 没攻克时显示"还差 X 分"，那是邀请，不是判决。
  */
 export interface CookieAwardView {

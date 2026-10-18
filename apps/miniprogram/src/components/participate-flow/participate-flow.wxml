@@ -18,7 +18,8 @@
 -->
 <score-panel wx:if="{{panelVisible}}" state="{{panelState}}" score="{{panelScore}}"
              previousBest="{{panelPrev}}" parts="{{panelParts}}" text="{{panelText}}"
-             words="{{panelWords}}" cookies="{{panelCookies}}" durationMs="{{panelDurationMs}}"
+             words="{{panelWords}}" cookies="{{panelCookies}}" passLine="{{panelPassLine}}"
+             durationMs="{{panelDurationMs}}"
              aiComment="{{panelComment}}"
              bind:detail="onPanelDetail" bind:confirm="onPanelConfirm" />
 
