@@ -366,7 +366,7 @@ export const ParticipationRecordSchema = z
     bestTag: z
       .string()
       .nullable()
-      .openapi({ description: '同一次调用产出的海报标签（≤4 字）；缺失就是 null' }),
+      .openapi({ description: '同一次调用产出的海报标签（≤6 字）；缺失就是 null' }),
   })
   .openapi('ParticipationRecord')
 

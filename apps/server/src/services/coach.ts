@@ -64,7 +64,7 @@ export interface CoachFacts {
 export interface CoachFeedback {
   comment: string
   /**
-   * ⭐ **海报标签**（≤4 字）—— 一个能当大字标题的短标签（"气场全无"/"Siri 附体"/"硅谷 VP"）。
+   * ⭐ **海报标签**（≤6 字）—— 一个能当大字标题的短标签（"气场全无"/"Siri 附体"/"硅谷 VP"）。
    * ⚠️ 它**只用于展示**（分享卡 / 档案页），不进任何结算。
    */
   tag: string
@@ -177,7 +177,7 @@ function buildPrompt(f: CoachFacts): string {
     ...lines,
     '',
     '请基于以上数据输出 JSON（不要多余文字）：',
-    '{"comment": "一条 40-' + COMMENT_MAX + ' 字的锐评", "tag": "不超过 4 个字的标签"}',
+    '{"comment": "一条 40-' + COMMENT_MAX + ' 字的锐评", "tag": "不超过 ' + TAG_MAX + ' 个字的标签"}',
     '',
     '要求：',
     '1. comment 是一条**锐评**：像懂行的朋友在群里点评 —— ⭐⭐ **必须幽默、有梗、有画面**，**可以毒舌**（用户 2026-10-15：「关键是要写到幽默有趣，甚至可以毒舌」）；',
@@ -260,14 +260,15 @@ export function parseCoachReply(raw: string): CoachFeedback | null {
   if (cleaned.length < COMMENT_MIN) return null
 
   /**
-   * ⭐ **海报标签**（≤4 字）—— 净化规则同锐评，另外：
+   * ⭐ **海报标签**（≤6 字）—— 净化规则同锐评，另外：
    * ⚠️ 它**缺失不算失败**：标签只是"锦上添花"，没有它锐评照样能用
    *    （为它整条作废等于让一个可选字段把主内容顶掉）。
    */
   const rawTag = String(obj.tag ?? '').replace(/[「」『』“”"'、，。！？；：,.!?;:\s]/g, '')
   /**
    * ⚠️⚠️ **超长就丢掉，不截断** —— 真机实测：模型写"摸鱼式宣读"（5 字），
-   *    截成 4 字得到"摸鱼式宣"，不成词，比没有更糟（与"锐评不能切在半句上"同一条道理）。
+   *    若按更早的 4 字上限截断会得到"摸鱼式宣"，不成词，比没有更糟
+   *    （与"锐评不能切在半句上"同一条道理；上限已放宽到 6，但截断这条路永远不走）。
    */
   const tag = rawTag.length <= TAG_MAX ? rawTag : ''
 
