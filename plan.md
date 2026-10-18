@@ -226,23 +226,6 @@
 > **jeff** 负责工程架构与 coding。流程：老板拍板 → jobs 改 prd → lead 落 plan → jeff 实现 →
 > jobs 验收「代码与文档是否一致」。⚠️ 任务只进本文件；文档只回答「是什么 / 为什么」。
 
-- [ ] **B99** **AI 锐评收敛到 2 处（JP1）**：删 `pages/arena` 的锐评块（`arena.wxml:102–112`）、
-  `arena.ts` 的 `remark` 数据、`remark.test.ts` 改成断言「arena 不再渲染锐评」；保留出分面板 + 竞技档案。
-  **做完的标志**：arena grep 不到 `remark` /「AI 锐评」；miniprogram build + test 绿。
-
-- [ ] **B100** **难度标签 + 一句「为什么是这句」（JP2）**：服务端 `TodayPick` 加 `why`
-  （new / same-level / unread / fallback）+ 纯函数出四种理由文案（`shared`，带单测）；
-  `GET /api/articles/today` 响应加 `reason`（匿名也给），同步 `openapi/schemas.ts` + `types/api.ts`（40 项双向比对）；
-  客户端 `arena-card` 句子上方加难度 chip、今日卡参与区下方加理由行；index / arena / browse 补 `difficulty`。
-  **做完的标志**：首页今日卡有难度 + 理由；列表/详情有难度无理由；typecheck/test/build 绿。
-
-- [ ] **B101** **饼干「再高 X 分就能攻克」（JP3）**：`participate-flow` 把 `cookies.passLine` 传进面板；
-  `score-panel` 加 `passLine`，`earned === 0` 时用 shared 的 `pointsToConquer` 显示「再高 N 分就能攻克」
-  （0.1 粒度向上取整）。**做完的标志**：34.8 / 线 85 → 51；已攻克只显示「+N 🍪」；`cookies` 缺失整块不渲染；单测绿。
-
-- [ ] **B102** **海报 tag 上限统一 6（JP5）**：`services/coach.ts` 提示词 + 注释、`participation.wxml` 注释里的
-  「≤4」统一到「≤6」（解析上限本来就是 6）。**做完的标志**：三处一致；相关测试绿。
-
 - [ ] **B103** **被采纳那份同源（JP4，待拍板）**：同分再挑战时 `adopted`（≥ 前高）与 `bestSubmissionId`
   （同分取先到）可能指向不同份 ⇒ 档案出现「录音/明细是新的、批语还是旧的」。
   方案 A：加 `participations.adopted_submission_id`（迁移 0072）+ 回填；方案 B：改成严格 `>`。
@@ -251,10 +234,6 @@
 - [ ] **B104** **文档治理收尾（JP6，暂缓）**：删 3 个重定向桩（growth / reward / reading-SPEC）+
   `tools/check-docs.mjs` 的 DOCS 列表移除两条 + `docs/README.md` 表格更新 + AGENTS/plan 引用改 `docs/archive/`。
   ⚠️ **暂缓理由**：桩里没有事实、不会腐烂；删它要同步改 4 处引用，等文档稳定后一次做。
-
-- [ ] **B105** **修 CI 红：`/api/users` 孤儿接口**：`api-contract-guard.test.ts` 断言 spec 每条路径都有客户端在用
-  （或显式登记为服务端专用），而 `/api/users` 零消费。二选一：① 删路由 + service + schema + types + AGENTS 描述；
-  ② 若确实要保留，在测试里显式登记并写清理由。**做完的标志**：`pnpm test` 全绿、CI dev/main 绿。
 
 - [ ] **B106** **AGENTS.md / spec.md 事实性重写（lead）**：`deploy.yml` 已不存在、`COPY content` 已删、
   `pages/reading` / `pages/challenge` 已删、`leaderboards/growth` 已删、`unfreeze` 已改名 `makeup`、
@@ -891,6 +870,27 @@
   payment 状态改「代码已实现」+ prod 事实；validation 收敛 P1–P4；domain-model 加历史快照 banner。
   **做完的标志**：`pnpm check:docs` 绿；全仓「已实施」不再命中已废机制；prd 内与代码相反的事实陈述为 0。
   ✅ jobs 已改完，待 commit。
+
+- [x] **B99** **AI 锐评收敛到 2 处（JP1）**：删 `pages/arena` 的锐评块（`arena.wxml:102–112`）、
+  `arena.ts` 的 `remark` 数据、`remark.test.ts` 改成断言「arena 不再渲染锐评」；保留出分面板 + 竞技档案。
+  **做完的标志**：arena grep 不到 `remark` /「AI 锐评」；miniprogram build + test 绿。
+
+- [x] **B100** **难度标签 + 一句「为什么是这句」（JP2）**：服务端 `TodayPick` 加 `why`
+  （new / same-level / unread / fallback）+ 纯函数出四种理由文案（`shared`，带单测）；
+  `GET /api/articles/today` 响应加 `reason`（匿名也给），同步 `openapi/schemas.ts` + `types/api.ts`（40 项双向比对）；
+  客户端 `arena-card` 句子上方加难度 chip、今日卡参与区下方加理由行；index / arena / browse 补 `difficulty`。
+  **做完的标志**：首页今日卡有难度 + 理由；列表/详情有难度无理由；typecheck/test/build 绿。
+
+- [x] **B101** **饼干「再高 X 分就能攻克」（JP3）**：`participate-flow` 把 `cookies.passLine` 传进面板；
+  `score-panel` 加 `passLine`，`earned === 0` 时用 shared 的 `pointsToConquer` 显示「再高 N 分就能攻克」
+  （0.1 粒度向上取整）。**做完的标志**：34.8 / 线 85 → 51；已攻克只显示「+N 🍪」；`cookies` 缺失整块不渲染；单测绿。
+
+- [x] **B102** **海报 tag 上限统一 6（JP5）**：`services/coach.ts` 提示词 + 注释、`participation.wxml` 注释里的
+  「≤4」统一到「≤6」（解析上限本来就是 6）。**做完的标志**：三处一致；相关测试绿。
+
+- [x] **B105** **修 CI 红：`/api/users` 孤儿接口**：`api-contract-guard.test.ts` 断言 spec 每条路径都有客户端在用
+  （或显式登记为服务端专用），而 `/api/users` 零消费。二选一：① 删路由 + service + schema + types + AGENTS 描述；
+  ② 若确实要保留，在测试里显式登记并写清理由。**做完的标志**：`pnpm test` 全绿、CI dev/main 绿。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
