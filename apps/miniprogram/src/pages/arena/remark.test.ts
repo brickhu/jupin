@@ -5,19 +5,22 @@ const WXML = readFileSync(new URL('./arena.wxml', import.meta.url), 'utf-8')
 const TS = readFileSync(new URL('./arena.ts', import.meta.url), 'utf-8')
 
 /**
- * ⭐⭐ 守的是**AI 锐评要在竞技场页看得见**（prd §7.2b，用户 2026-10-15）。
+ * ⭐⭐ 守的是**竞技场页不再展示批语**（prd §7.2b，2026-10-18 收敛）。
  *
- * ⚠️⚠️ 这段文本在此之前**存了但谁也看不到**（显示它的 `pages/reading` 已删），
- *    所以"生成"和"展示"两件事必须一起守 —— 只做前者等于什么都没有。
+ * 批语只有两处：
+ *   · 出分面板（`components/score-panel`）—— 这一把的批语；
+ *   · 竞技档案页（`pages/participation`）—— 被采纳那把的批语。
+ * 本页原来也画一条 `record.bestComment`（与档案页完全同源）—— 同一件事两处，
+ * 已删。⚠️ 这条测试是**反向守门**：谁把这块加回来，这里就红。
  */
-describe('竞技场页的 AI 锐评', () => {
-  it('⭐⭐ 有锐评才渲染，没有整块不出（空框看起来像坏了）', () => {
-    expect(WXML.includes('wx:if="{{remark}}"'), '渲染判据不对 ⇒ 没有锐评时会留一个空框').toBe(true)
-    expect(WXML.includes('{{remark}}'), '锐评没画出来').toBe(true)
+describe('竞技场页不再展示批语（只在出分面板 + 竞技档案两处）', () => {
+  it('⭐⭐ arena.wxml 里没有批语块', () => {
+    expect(WXML.includes('remark'), 'arena.wxml 里又出现了 remark').toBe(false)
+    expect(WXML.includes('AI 锐评'), 'arena.wxml 里又挂了一块 AI 锐评').toBe(false)
   })
 
-  it('⭐⭐ 数据来自"这一句上我最好那一把"（= 参与记录的 bestComment）', () => {
-    expect(TS.includes('record?.bestComment'), '没从参与记录取 bestComment').toBe(true)
-    expect(TS.includes('remark:'), 'data 里没有 remark').toBe(true)
+  it('⭐⭐ arena.ts 里没有 remark 数据、也不再取 bestComment', () => {
+    expect(TS.includes('remark'), 'arena.ts 里又出现了 remark').toBe(false)
+    expect(TS.includes('bestComment'), 'arena.ts 又从参与记录取最佳批语了').toBe(false)
   })
 })
