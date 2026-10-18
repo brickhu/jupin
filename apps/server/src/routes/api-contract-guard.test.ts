@@ -143,14 +143,19 @@ describe('接口契约 —— 两个客户端调的路径都在 spec 里', () =>
     const spec = await buildSpecPaths()
     const used = new Set(clientPaths().map((c) => normalize(c.literal)))
     /**
-     * ⚠️ 这几个**故意没有客户端**（列出来是为了让"新增死接口"必须显式登记）：
+     * ⚠️ **显式登记的无端侧调用接口** —— 它们确实没有客户端在调，但有明确的存在理由。
+     *    登记这一步是刻意的：新增"没有消费者的接口"必须在这里写清理由，否则测试会红。
      *    · `/media/*`        —— 由 <audio src> 直接播，不走 client.ts 的 request()
      *    · `/api/pay/notify` —— 支付平台回调
      *    · `/api/auth/session` —— 只在刷新 session_key 时按需调（client 里是拼出来的）
      *    · `/health`、`/api/openapi.json`、`/api/docs` —— 运维/文档自身
      *    · `/api/cron/sweep` —— **定时触发器**打的（微信云托管），调用方不是端侧
+     *    · `/api/users` —— **公开用户目录**，2026-09 用户明确要求保留：
+     *      它是"有哪些用户"这一问的出口，端侧目前没有入口，但对外（运营 / 未来页面）要用；
+     *      且它是**唯一公开返回 energy 的接口**（见 AGENTS.md 的数据模型一节）。
+     *      ⇒ 不是死接口，不许为了这条测试删掉它。
      */
-    const serverOnly = [
+    const explicitlyNoClient = [
       '/media',
       '/api/pay/notify',
       '/api/auth/session',
@@ -158,12 +163,16 @@ describe('接口契约 —— 两个客户端调的路径都在 spec 里', () =>
       '/api/openapi.json',
       '/api/docs',
       '/api/cron/sweep',
+      '/api/users',
     ]
     const orphans = [...spec].filter((p) => {
-      if (serverOnly.some((s) => p === s || p.startsWith(s + '/'))) return false
+      if (explicitlyNoClient.some((s) => p === s || p.startsWith(s + '/'))) return false
       return ![...used].some((u) => p === u || u.startsWith(p + '/') || p.startsWith(u + '/'))
     })
-    expect(orphans, '这些接口没有任何客户端在用（要么删掉，要么在上面登记为服务端专用）：\n' + orphans.join('\n')).toEqual([])
+    expect(
+      orphans,
+      '这些接口没有任何客户端在用（要么删掉，要么在上面显式登记为无端侧调用并写清理由）：\n' + orphans.join('\n'),
+    ).toEqual([])
   })
 })
 
