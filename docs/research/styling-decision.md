@@ -14,6 +14,57 @@ UnoCSS 走的是另一条路：**构建期扫源码 → 生成静态 WXSS**。�
 
 ---
 
+## ⭐⭐ 用法定调：原子优先（2026-10-19 用户拍板）
+
+> 用户原话：「我发现这个项目的设计，大部分你都没采用 unocss 的原子 CSS，这个做法很不推荐。」
+> ⇒ **新写 / 改动的 UI 一律用原子类**；组件 WXSS 只留「原子类表达不了」的部分。
+> ⚠️ **存量不动**：现有组件仍是本标准生效前的手写语义类，**不做专门重写**；
+> 但改到哪个组件，就把改动到的那一块换成原子类 —— 不再往里加新的语义类。
+
+### 必须
+
+1. **模板里只写原子类 / shortcut**。不再新增 `.xx-card` / `.xx-title` 这类组件语义类：
+   一个类只在一个元素上用一次，它就不该存在（直接写成一串工具类）。
+   要复用就进 `uno.config.mjs` 的 `shortcuts`（构建期展开），**不要**写进 `app.wxss`。
+2. **组件 WXML 用工具类时，`<组件>.json` 必须有 `"styleIsolation": "apply-shared"`。**
+   组件默认样式隔离，`app.wxss` 里的 `uno.wxss` **进不去** —— 缺了它，工具类**静默不生效**
+   （不报错、不警告）。反过来：没开 `apply-shared` 的组件，模板里只许写它自己 WXSS 定义的类。
+3. **动画集中到 `uno.config.mjs`**：keyframes 进 `preflights`、`animate-*` 进 `rules`，
+   组件只用 `animate-*` 类；不再每个组件各写一段 `@keyframes`。
+4. **状态用条件类名**：`{{on ? 'opacity-100' : 'opacity-0'}}` + `transition-* duration-* ease-*`；
+   `hover-class` 也直接写工具类（`hover-class="opacity-60"`）。
+5. **颜色走 token 类**（`text-page-on` / `bg-surface` / `border-...`）；token 类没有的用
+   `text-[color:var(--tk-...)]`。**不许写死 hex** —— 写死的色值不会跟着深色模式翻。
+
+### WXSS 只允许这五类（新增前先对照）
+
+| # | 例外 | 为什么原子类表达不了 |
+|---|---|---|
+| ① | `ui-button` 的 `--ub-*` / `--btn-*` 变量机 | 变体是「读不到就回退」的变量解析链，且对外要能被祖先上的 `--btn-bg` 覆盖 |
+| ② | `color-mix()` + **同属性降级声明**（`arena-card` 的边框 / 难度 chip） | 需要同一个属性连续两条声明（老引擎丢后一条），工具类只能出一条 |
+| ③ | `ui-icon` 的 `:host` | 宿主选择器，不是类名 |
+| ④ | `constant()` / `env()` 的 safe-area 双声明 | 同样需要同一个属性两条兜底 |
+| ⑤ | 原生 `<button>` 等平台默认皮肤重置 | 改的是平台默认样式的选择器 / 伪元素；`after__border-none` 能表达时仍用工具类 |
+
+⚠️ 例外处必须**用注释写明属于哪一类**；归不进这五类的 WXSS 就是新债。
+
+### 取值换算（差 2rpx 就是视觉 bug）
+
+- 间距 1 单位 = **8rpx**：`p-4` = 32rpx、`gap-2` = 16rpx；不是 8 的倍数用任意值 `p-[28rpx]`。
+- `w-*` / `h-*` 是 **1:1 的 rpx**（`w-96` = 96rpx）—— 和间距刻度不是一回事。
+- 字号直接写 `text-24rpx`（preset 支持 rpx 后缀）；行高 `leading-[1.4]` / `leading-none`。
+  字号不要用 `text-sm` 这类预设刻度（它和稿子的 px 不一定对得上）。
+- 圆角：`rounded-lg` = 32rpx、`rounded-full`；非刻度用 `rounded-[20rpx]`。
+- 边框：`border-2` = 2rpx、`border-[1rpx]`；方向前缀 `border-t/b/l/r-`。
+
+### 存量（本轮不重写）
+
+手写语义类集中在**组件层**（各组件 `.wxss`；`ui-button` 那份属例外①，保留），
+页面层只剩 `streak` / `participation` / `profile` / `arena` / `energy` 五个文件还有少量规则。
+改动时逐块替换，不专门开重写任务。
+
+---
+
 ## 核实状态说明
 
 | 结论 | 来源 |
@@ -136,9 +187,11 @@ spacing / fontSize / borderRadius 已经由 preset rpx 化，**不需要重复�
 | 要做的事 | 写在哪 | 当前状态 |
 |---|---|---|
 | 设计 token（颜色 / 间距 / 字号 / 圆角） | `theme` | 见上表 |
-| 现有工具类表达不了的新原子类 | `rules` | 空（**944 条全部来自 preset**） |
-| 一串工具类打包成语义类 | `shortcuts` | 空 —— 故意不加，现在还没有稳定的组件词汇 |
-| 全局基础样式 | `preflights` 或 `src/app.wxss` | `page {}` 留在 app.wxss（约定俗成的位置） |
+| 现有工具类表达不了的新原子类 | `rules` | 空（规则全部来自 preset） |
+| 一串工具类打包成组合类 | `shortcuts` | `card` + 按钮的 `ub-*`（构建期展开成普通原子类） |
+| 浅 / 暗主题变量 | `preflights` | `--tk-*` 变量（浅色一份 + 暗色一份，自动切换） |
+| 动画 keyframes / `animate-*` | `preflights`（keyframes）+ `rules` | 标准要求（见上「原子优先」第 3 条）；现有动画仍散在组件 WXSS 里（存量） |
+| 全局基线 | `src/app.wxss` | 只留 `page {}` + 两条 `@import` |
 
 ⚠️ **不要手写工具类 WXSS**。中间地带（「这组属性我想复用」）的正确归属是 `shortcuts`，
 不是 `.my-class { ... }`。
@@ -235,16 +288,18 @@ WXSS 不支持 `\[` `\]` `\.` 这类转义选择器，所以 `unocss-preset-weap
    旧版 preset 会 ×2 转成 rpx，v66 不转了。对阴影来说不随屏宽缩放其实更合理，**保留现状**。
 3. **刻度**：间距 1 单位 = 8rpx = 4px 等效（`p-4` → `padding: 32rpx`），与现有手写 WXSS 同刻度。
    `w-*` / `h-*` 是 1:1 的 rpx（`w-128` → `128rpx`）。
-4. **页面级 WXSS 已全部删除**。两个页面的 `.wxss` 合并进 WXML 上的工具类，`app.wxss` 只留 `page {}` 基线。
-   原因：页面 WXSS 加载在 `app.wxss` 之后，**两个页面对同名类写不同定义时会互相"意外生效"** ——
-   迁移前 `selftest.wxss` 就重新定义了 `.card` 和 `.btn-primary`，和首页长得完全不一样，而 `app.wxss` 里那份是死代码。
+4. **页面级样式写在模板上，不建页面语义类**。页面 WXSS 加载在 `app.wxss` 之后，
+   **两个页面对同名类写不同定义时会互相「意外生效」**（历史事故：同一个 `.card`
+   在两个页面长得完全不一样，而 `app.wxss` 里那份是死代码）。
+   ⚠️ 现状：大部分页面文件只剩注释；`streak` / `participation` / `profile` / `arena` / `energy`
+   五个文件还有少量手写残留（存量，未迁）。
 
 ---
 
 ## 可复现
 
 ```bash
-pnpm --filter @jushuo/miniprogram test    # 23 个测试
+pnpm --filter @jushuo/miniprogram test
 pnpm --filter @jushuo/miniprogram build   # 产出 dist/uno.wxss + 改写 dist/**/*.wxml 类名
 ```
 
@@ -253,12 +308,12 @@ pnpm --filter @jushuo/miniprogram build   # 产出 dist/uno.wxss + 改写 dist/*
 
 ---
 
-## 当前状态
+## 当前状态（2026-10-19）
 
 - ✅ 已接入构建链路（含 `--watch` 下 wxml/wxss/json/ts 变更自动重同步）
-- ✅ `app.wxss` 已 `@import "./uno.wxss"`，只保留 `page {}` 基线
-- ✅ **两个页面已迁移**（index / selftest），页面级 wxss 已删除
-- ✅ 三道构建期守卫生效；实测 `dist` 内 **104 个引用类名 / 108 个定义**全部对得上
-- ✅ 迁移按 **Skyline 子集**写（不用 `:hover` / 属性选择器 / inline 布局 / 多层 shadow）
-- ✅ 灰阶已**收敛成 4 级语义 token**（`ink` / `body` / `muted` / `faint`）+ `page` / `line`，
-  页面里只剩 3 个一次性任意值（`bg-[#bbb]` 禁用态、`text-[#b08a3e]`/`bg-[#fdf8ee]` 提示条）
+- ✅ `app.wxss` 只留 `page {}` 基线 + `@import "./uno.wxss"` / `"./icons.wxss"`
+- ✅ **页面模板基本全用原子类**（index / browse / tags / challenges / cookies 等页面 wxss 只剩注释）
+- ⚠️ **组件层仍是手写语义类为主** —— 本标准生效前的存量，按「存量不动」**本轮不重写**
+- ✅ 三道构建期守卫生效（`assertWxssSafe` / `assertClassesResolve` / `assertNoModernSyntax`）
+- ✅ 迁移按 **Skyline 子集**写（不用 `:hover` / 属性选择器 / 多层 shadow）
+- ✅ 主题 token 唯一来源是 `uno.config.mjs` 的 `theme`；浅 / 暗两套由 preflights 导成 `--tk-*` 变量

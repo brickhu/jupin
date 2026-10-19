@@ -1,9 +1,8 @@
 /*
  * ⭐ 骨架占位区的样式。
  *
- * ⚠️ 全部写在这里、**不用 UnoCSS 工具类**：自定义组件默认样式隔离，
- *    app.wxss 里的工具类进不来（见 profile-form.json 那段说明）——
- *    写了 bg-white 这类类名会一条都不生效，而且不报错。
+ * ⚠️ **存量**：本文件是「原子优先」标准生效前的手写语义类（未迁移）——
+ *    现行标准见 docs/research/styling-decision.md 的「用法定调」。
  *
  * ⚠️ 动画只动 background-position（合成层友好）：小程序里
  *    改 width/height 的骨架动画会明显掉帧，滚动时尤其明显。

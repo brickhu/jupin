@@ -453,6 +453,11 @@ UnoCSS 走「构建期扫源码 → 静态 WXSS」，运行时零开销。`uno.c
 ⚠️ 两个静默失效的坑：① 变体分隔符是 `__`（写 `hover__bg-gray-100`，**不是** `hover:bg-gray-100`，也别用 BEM 的 `block__element`）；
 ② UnoCSS 66 输出 CSS Color 4，产物必须过 `downgradeColorSyntax()`，否则老 WebView 整条颜色声明丢弃。
 间距刻度：1 单位 = 8rpx（`p-4` → `32rpx`）。
+**⭐ 标准是「原子优先」**：新写 / 改动的 UI 一律用工具类，WXSS 只留五类原子类表达不了的例外
+（`ui-button` 的变量机 / `color-mix` 同属性降级 / `:host` / safe-area 双声明 / 平台默认皮肤重置）——
+规则与取值换算见 [docs/research/styling-decision.md](docs/research/styling-decision.md) 的「用法定调」。
+⚠️ 存量组件仍是手写语义类（**本轮不重写**，改到哪块换哪块）；
+⚠️ 组件模板用工具类时，它的 `.json` 必须有 `styleIsolation: "apply-shared"`，否则工具类**静默不生效**。
 
 **⚠️⚠️ WXML 注释只活在源码里，产物里一条不剩**：小程序编译器对 WXML 注释的处理**不是删掉**——
 它可能留成文本节点/空白节点，于是注释里写给工程自己的话（「本轮先不做」「别加回来」）会有机会**显示在页面上**。

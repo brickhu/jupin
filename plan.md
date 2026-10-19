@@ -239,6 +239,15 @@
   `pages/reading` / `pages/challenge` 已删、`leaderboards/growth` 已删、`unfreeze` 已改名 `makeup`、
   spec 的「竞技场 ⊃ participations」旧结构。**做完的标志**：全仓 grep 不再命中这些过期描述；`pnpm check:docs` 绿。
 
+- [ ] **B107** **样式标准定为「原子优先」（用户 2026-10-19：「大部分你都没采用 unocss 的原子 CSS，这个做法很不推荐」）**：
+  `docs/research/styling-decision.md` 增加「用法定调」——新写 / 改动的 UI 一律用 UnoCSS 工具类；
+  WXSS 只留五类原子类表达不了的例外（`ui-button` 变量机 / `color-mix` 同属性降级 / `:host` /
+  safe-area 双声明 / 平台默认皮肤重置）；动画收进 `uno.config.mjs`；组件用工具类必须有
+  `styleIsolation: "apply-shared"`；取值换算（1 单位 = 8rpx、`w-*` 是 1:1 rpx）。`AGENTS.md` 样式一节指向它。
+  ⚠️ **存量不动**（用户同批决定）：现有组件的手写语义类**不做专门重写**，只规定「改到哪块换哪块」；
+  四个仍在讲「刻意不用工具类」的组件注释（`nav-bar` / `user-sheet` / `skeleton` / `boot-overlay`）改成「存量」说明。
+  **做完的标志**：两份文档口径一致且指向同一处；`pnpm check:docs` 绿；代码只改注释、无视觉改动。
+
 ### C. 上线 / 运维
 
 - [ ] **C1** dev / prod 跑迁移 **0031–0034** —— 内容是「清库 + id 缩到 16 位 + 删冗余列」；跑完靠 `SEED_ON_START` 重灌种子并上传新音频。⚠️ 推 `dev` 会自动触发（AUTO_MIGRATE + SEED_ON_START）
