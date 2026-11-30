@@ -4,7 +4,8 @@
 #    云托管里对应「部署发布 → 目标目录」留空（等价于根目录），
 #    对应 CLI 的 --targetDir=. ，对应 debug.config.json 的 buildDir: ""。
 #    因为 pnpm workspace 必须能看到 pnpm-workspace.yaml / pnpm-lock.yaml / packages/shared。
-#    云托管的「DockerFile 文件」填：apps/server/Dockerfile
+#    云托管控制台的「Dockerfile 路径」填：Dockerfile（相对代码包根目录；
+#    CLI 部署时由 --dockerfile Dockerfile + --targetDir 代码包根 决定）
 #
 # ⚠️ 运行阶段**没有 node_modules**：产物是 esbuild 打的单文件 bundle
 #    （见 apps/server/build.mjs）。镜像小、冷启动快，
