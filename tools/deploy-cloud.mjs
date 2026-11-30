@@ -375,10 +375,20 @@ function buildAndPushImage(tag) {
 
 // ---- 1. 读回当前服务配置（关键：保住 MySQL 连接信息）----
 console.log(`· 读取 ${target} / ${SERVICE} 当前配置…`)
-const rawConfig = wxcloud(['service:config', 'read', '-e', envId, '-s', SERVICE])
-// 输出首行是 CLI 版本横幅，其后才是 JSON
-const jsonStart = rawConfig.indexOf('{')
-const current = JSON.parse(rawConfig.slice(jsonStart))
+/**
+ * ⚠️ 新环境**首次部署时服务还不存在** —— `service:config read` 会直接报
+ *    `ResourceNotFound, Server not found`。那不是错误，是"还没建"：
+ *    按空配置继续，由后面的 `run:deploy` 用这个服务名创建服务并发布第一个版本。
+ */
+let current = {}
+try {
+  const rawConfig = wxcloud(['service:config', 'read', '-e', envId, '-s', SERVICE])
+  // 输出首行是 CLI 版本横幅，其后才是 JSON
+  const jsonStart = rawConfig.indexOf('{')
+  current = JSON.parse(rawConfig.slice(jsonStart))
+} catch (err) {
+  console.log('   ⚠️ 服务还不存在（首次部署）—— 按空配置继续，由 run:deploy 创建')
+}
 const currentParams = current.envParams ? JSON.parse(current.envParams) : {}
 
 // ---- 2. 合并环境变量 ----
