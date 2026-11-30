@@ -73,12 +73,12 @@ describe('出分面板的结构（Figma 588:1791 / 588:1814）', () => {
     expect(/Number\.isInteger\(r\) \? String\(r\)/.test(TS), 'deltaText 没去尾零').toBe(true)
   })
 
-  it('⭐⭐ 五维下面要有 AI 锐评那一格（图上画在那儿），且拿不到就不渲染', () => {
+  it('⭐⭐ 出分面板里**不再有**一句话点评（AI 锐评已下线）', () => {
     const wxml = readFileSync(new URL('./score-panel.wxml', import.meta.url), 'utf-8')
-    expect(wxml.includes('wx:if="{{aiComment}}"'), '锐评没按"没有就不渲染"处理').toBe(true)
-    expect(wxml.includes('{{aiComment}}'), '锐评没画出来').toBe(true)
+    expect(wxml.includes('aiComment'), '出分面板又把 aiComment 画回来了').toBe(false)
+    expect(wxml.includes('sp-comment'), '锐评那一格的样式类又出现了').toBe(false)
     const flow = readFileSync(new URL('../participate-flow/participate-flow.wxml', import.meta.url), 'utf-8')
-    expect(flow.includes('aiComment="{{panelComment}}"'), '流程没把它传进面板').toBe(true)
+    expect(flow.includes('aiComment'), '参与流程又把 aiComment 传回面板了').toBe(false)
   })
 
   /**

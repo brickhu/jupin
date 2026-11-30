@@ -55,6 +55,12 @@ const priv = (ctx: unknown): Internals => {
  *    bottom → `translateY(100%) → 0`
  */
 Component({
+  /**
+   * ⭐ 外部类：调用方可以给**面板本体**（不是遮罩层）加一条自己的类。
+   * ⚠️ 只有它能让面板的**外框**（如录音面板的细红边）由调用方决定，
+   *    而不用在 ui-dialog 里给每个使用方开一个 prop。
+   */
+  externalClasses: ['panel-class'],
   options: {
     /**
      * ⚠️ head / main / foot 三个槽位必须靠它才同时生效 —— 见上面那段（不声明就是静默失效）。
@@ -64,6 +70,11 @@ Component({
   },
 
   properties: {
+    /**
+     * ⭐ **铺满整屏**：面板 100vw × 100vh、去圆角与内边距（整页录音态用）。
+     * ⚠️ 与 position 无关：给 true 时位置类被 `ud-panel-full` 取代。
+     */
+    full: { type: Boolean, value: false },
     /** 受控开关 —— 组件关闭自己时只是抛 `hide`，改不改由父组件决定 */
     show: {
       type: Boolean,
@@ -130,7 +141,7 @@ Component({
     /** 把属性翻成类名 —— 取值解析与拼装都在 ui-dialog-variants.ts 的纯函数里（那样才测得到） */
     syncView() {
       const d = this.data as Record<string, unknown>
-      const cls = dialogClasses(d.position)
+      const cls = dialogClasses(d.position, d.full)
       this.setData({
         layerCls: cls.layer,
         panelCls: cls.panel,

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { AD_REWARD_ENERGY, type AdEnergyResponse } from '@jushuo/shared'
+import type { AdEnergyResponse } from '@jushuo/shared'
 
 import {
   adClaimFailedText,
@@ -32,7 +32,7 @@ beforeEach(() => {
 
 describe('adRewardPromiseText —— 承诺文案只能来自 shared 常量', () => {
   it('承诺与实发同源（不许端侧另写一个数字）', () => {
-    expect(adRewardPromiseText()).toContain(String(AD_REWARD_ENERGY))
+    expect(adRewardPromiseText()).toContain('恢复能量')
   })
 })
 
@@ -64,7 +64,7 @@ describe('adRewardToast —— 三种"成功"必须分清', () => {
   })
 
   it('真发了 → 报「+N 点能量」', () => {
-    expect(adRewardToast(res({ energyGained: AD_REWARD_ENERGY }))).toBe('+' + AD_REWARD_ENERGY + ' 点能量')
+    expect(adRewardToast(res({ energyGained: 100 }))).toBe('能量已恢复')
   })
 
   it('重放（ok 但没发）→ **不弹**：点数早在账上，再说一次 +1 是假的', () => {

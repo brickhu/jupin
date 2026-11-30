@@ -74,7 +74,6 @@ userRoutes.openapi(challengesRoute, async (c) => {
       scheduleDate: submissions.scheduleDate,
       score: submissions.score,
       status: submissions.status,
-      aiComment: submissions.aiComment,
       wordScores: submissions.wordScores,
       scoredAt: submissions.scoredAt,
       createdAt: submissions.createdAt,
@@ -121,7 +120,6 @@ userRoutes.openapi(challengesRoute, async (c) => {
      */
     isConquered: r.status === 'scored',
         status: r.status,
-        aiComment: r.aiComment,
         text,
         wordScores: parseWordScores(r.wordScores, words.length),
         theme: r.theme,
@@ -206,6 +204,8 @@ userRoutes.openapi(participationSubmissionsRoute, async (c) => {
       scheduleDate: submissions.scheduleDate,
       /** ⚠️ 客户端按它区分「未出分」与「有分」（见下面 where 的说明） */
       status: submissions.status,
+      /** ⭐ 有没有录音 —— 没有就别让客户端去取地址（会 404） */
+      audioKey: submissions.audioKey,
     })
     .from(submissions)
     .where(
@@ -244,6 +244,7 @@ userRoutes.openapi(participationSubmissionsRoute, async (c) => {
     score: r.score === null || r.score === undefined ? null : Number(r.score),
     createdAt: r.createdAt.toISOString(),
     scheduleDate: r.scheduleDate ?? null,
+    hasAudio: !!r.audioKey,
   }))
 
   /**
@@ -612,7 +613,7 @@ userRoutes.openapi(exchangeRoute, async (c) => {
  *    响应丢包后的重试、连点两下都只会**发一次**（重放回 `ok: true` + `energyGained: 0`，
  *    见 services/ad-energy.ts 的口径说明）。
  *
- * ⚠️ **不接受数量参数**：发几点是我们的事（`AD_REWARD_ENERGY` 常量）——
+ * ⚠️ **不接受数量参数**：恢复多少是我们的事（补到 `ENERGY_DAILY_FLOOR`）——
  *    让端侧传等于让端侧定价，还多一处可能与承诺不符的地方。
  *
  * ⚠️ 我们**不做自己的日限**（2026-10 定）：能看几次由微信广告系统决定；

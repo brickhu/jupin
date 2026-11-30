@@ -13,25 +13,7 @@
      以后面板内部任何要滚动的东西（更长的菜单、公告）都会被一起挡住。
      做成兄弟之后各管各的：遮罩挡滚动，面板只挡住自己的点击。
 -->
-<view class="us-layer" wx:if="{{mounted}}">
-  <view class="us-mask {{entered ? 'us-mask-on' : ''}}" bindtap="onClose" catchtouchmove="noop"></view>
-
-  <!--
-    ⚠️ 面板自己也要 catchtouchmove：
-      遮罩上那道拦截只在**手指落在遮罩上**时生效，落在面板上根本不经过遮罩 ——
-      结果就是「面板开着，底下的页面还能被拖着滚」。
-    ⚠️ 面板以后要有**可滚动内容**时，这里不能再无脑 catch
-      （那样内容就滚不动了）—— 要改成"没滚到边界时才拦"。
-      遮罩和面板做成兄弟而不是父子，就是为了留这条路。
-    ⚠️ style 只在**拖动期间**有值（见 ts 里的 panelStyle），平时是空串，
-      位置完全交给 .us-panel / .us-panel-on 两个类。
-  -->
-  <view class="us-panel {{entered ? 'us-panel-on' : ''}}" style="{{panelStyle}}" catchtap="noop" catchtouchmove="noop">
-    <!-- 抓手：**点一下**收起；**按住往下拖**也能收起（拖过阈值才算，见 ts） -->
-    <view class="us-grab" bindtap="onClose"
-          bindtouchstart="onGrabStart" bindtouchmove="onGrabMove"
-          bindtouchend="onGrabEnd" bindtouchcancel="onGrabEnd"></view>
-
+<bottom-sheet show="{{show}}" bind:close="onClose">
     <!-- ⭐ 整块可点 = 补 / 改头像和昵称（没起过名字走加入页，否则走修改资料页） -->
     <view class="us-head" bindtap="onEditProfile" hover-class="us-head-hover">
       <!-- ⚠️ 没配过头像就画占位图，理由见 nav-bar.wxml 里那段说明 -->
@@ -82,6 +64,4 @@
         <ui-icon class="us-menu-arrow" name="mdi:chevron-right" />
       </view>
     </view>
-  </view>
-</view>
-
+</bottom-sheet>

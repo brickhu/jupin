@@ -4,15 +4,17 @@ import { normalizeLevel, normalizeTags } from '@jushuo/shared'
 import type { ArticleDetail, StandardAudio } from '@jushuo/shared'
 import { db } from '../db'
 import { articles } from '../db/schema'
-import { loadArticleContent } from '../services/content'
+import { loadArticleContent, readStaticFile } from '../services/content'
 import { listArticleParticipations } from '../services/article-participations'
 import { clampLimit, MAX_ARTICLE_LIMIT } from '../services/article-list'
 import { standardAudioOf } from '../services/standard-audio-meta'
+import { getStorage } from '../storage'
 import type { Variables } from '../middleware/auth'
 import { defaultHook } from '../openapi'
 import {
   ArticleDetailSchema,
   ArticleParticipationsResponseSchema,
+  ArticleTimingSchema,
   errorResponse,
 } from '../openapi/schemas'
 
@@ -142,6 +144,67 @@ const articleDetailRoute = createRoute({
     theme: article.theme,
   }
   return c.json({ ok: true, data: detail }, 200)
+})
+
+/**
+ * ⭐ **标准音的逐词时间戳**（`GET /api/article/{id}/timing`）—— 原声逐词高亮用。
+ *
+ * ⚠️ 数据来自生成标准音那一步（`tools/dump-audio-timings.ts` 把 FishAudio 的对齐
+ *    落成 `content/audio/<id>.json`）；本机读盘、云端读对象存储，与音频同源。
+ * ⚠️ 没有这个文件（老内容 / 还没跑）⇒ **404**，客户端退回"按时长估算"的高亮。
+ */
+const articleTimingRoute = createRoute({
+  method: 'get',
+  path: '/{id}/timing',
+  tags: ['句库'],
+  summary: '标准音的逐词时间戳（原声逐词高亮）',
+  request: { params: z.object({ id: z.string() }) },
+  responses: {
+    200: {
+      content: { 'application/json': { schema: ArticleTimingSchema } },
+      description: '成功',
+    },
+    404: errorResponse('这句还没有逐词时间戳'),
+  },
+})
+
+articleRoutes.openapi(articleTimingRoute, async (c) => {
+  const id = c.req.param('id')
+  const key = 'content/audio/' + id + '.json'
+  let bytes = await readStaticFile(key)
+  if (!bytes) {
+    try {
+      bytes = await getStorage().get(key)
+    } catch {
+      bytes = null
+    }
+  }
+  if (!bytes) return c.json({ ok: false, error: '这句还没有逐词时间戳' }, 404)
+
+  try {
+    const parsed = JSON.parse(Buffer.from(bytes).toString('utf8')) as { items?: unknown }
+    const raw = Array.isArray(parsed.items) ? parsed.items : []
+    const items = raw
+      .map((it) => {
+        const o = it as { startMs?: unknown; endMs?: unknown }
+        return { startMs: Number(o.startMs), endMs: Number(o.endMs) }
+      })
+      .filter((it) => Number.isFinite(it.startMs) && Number.isFinite(it.endMs) && it.endMs > it.startMs)
+    if (items.length === 0) throw new Error('empty')
+    /** 响度包络（可选）：有就带上，客户端据此让底部光跟着声音明暗 */
+    const frameMs = Number((parsed as { frameMs?: unknown }).frameMs)
+    const rawLevels = (parsed as { levels?: unknown }).levels
+    const levels = Array.isArray(rawLevels)
+      ? rawLevels.map((v) => Number(v)).filter((v) => Number.isFinite(v) && v >= 0 && v <= 1)
+      : []
+    const data =
+      levels.length > 0 && Number.isFinite(frameMs) && frameMs > 0
+        ? { items, frameMs, levels }
+        : { items }
+    return c.json({ ok: true, data }, 200)
+  } catch {
+    return c.json({ ok: false, error: '逐词时间戳格式不对' }, 404)
+  }
 })
 
 /**

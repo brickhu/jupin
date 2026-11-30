@@ -1,0 +1,23 @@
+/*
+ * 原生 button 的默认样式全部压掉：块级宽度 / 14px 内边距 / auto 外边距 / 2.55 行高 / ::after 边框。
+ * 规格与页面里那排动作一致：32px（64rpx）圆形 ghost、图标 16px（32rpx）。
+ */
+.sh {
+  width: 64rpx !important;
+  height: 64rpx !important;
+  min-width: 64rpx !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  line-height: 1 !important;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 9999rpx !important;
+  box-sizing: border-box;
+  overflow: visible !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.sh::after { border: none; }
+.sh-ic { font-size: 32rpx; opacity: 0.72; }

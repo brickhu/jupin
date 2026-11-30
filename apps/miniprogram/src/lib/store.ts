@@ -330,7 +330,7 @@ function persist(): void {
     /**
      * ⚠️⚠️ **参与记录也不落 storage** —— 判据与上面三条同一条：**值会变**。
      *    而它变得比统计**更勤**（每次确认都变），B82/B83 之后上面还挂了
-     *    `pendingSubmissionId` / `aiSummary` / `weakPoints` / `audio`。
+     *    `pendingSubmissionId` / `weakPoints` / `audio`。
      *
      * ⚠️ 落盘的症状是**离线/清库之后界面还在说旧战绩**：
      *    服务端已经一条参与都没有了，卡片照样画着上一次的分数与录音入口 ——

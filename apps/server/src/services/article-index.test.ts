@@ -22,13 +22,14 @@ describe('indexOfContent', () => {
   it('没写 / 认不出 ⇒ null（绝不补默认档位）', () => {
     expect(indexOfContent(ID, { id: ID }).difficulty).toBeNull()
     expect(indexOfContent(ID, { id: ID, difficulty: 'expert' }).difficulty).toBeNull()
-    // ⚠️ 4 不是四档之一 —— 认不出就是 null，不是「夹到 3」
-    expect(indexOfContent(ID, { id: ID, difficulty: 4 }).difficulty).toBeNull()
+    // ⚠️ 6 不是六档之一 —— 认不出就是 null，不是「夹到 5」
+    expect(indexOfContent(ID, { id: ID, difficulty: 6 }).difficulty).toBeNull()
   })
 
   it('旧正文的 easy/medium/hard 也要能进索引（正文可能比代码旧）', () => {
-    expect(indexOfContent(ID, { id: ID, difficulty: 'easy' }).difficulty).toBe(0)
-    expect(indexOfContent(ID, { id: ID, difficulty: 'hard' }).difficulty).toBe(2)
+    // ⚠️ 旧三档对应 CEFR 的 A2 / B1 / B2（老内容的「初级」其实是初高中词汇）
+    expect(indexOfContent(ID, { id: ID, difficulty: 'easy' }).difficulty).toBe(1)
+    expect(indexOfContent(ID, { id: ID, difficulty: 'hard' }).difficulty).toBe(3)
   })
 
   it('标签过规范化：去空、去重、保序、限个数', () => {

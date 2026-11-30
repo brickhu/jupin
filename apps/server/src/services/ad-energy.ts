@@ -1,5 +1,5 @@
 import { and, desc, eq } from 'drizzle-orm'
-import { AD_REWARD_ENERGY, type AdEnergyResponse } from '@jushuo/shared'
+import { ENERGY_DAILY_FLOOR, type AdEnergyResponse } from '@jushuo/shared'
 
 import { db, type Executor } from '../db'
 import { energyLedger, users } from '../db/schema'
@@ -117,7 +117,7 @@ async function alreadyGranted(ex: Executor, userId: number, requestId: string): 
  *    ③ 最后才发。
  *
  * @param requestId 客户端**按一次动作**生成（见小程序 lib/request-id.ts）。⚠️ 不接受数量参数：
- *                  发多少点是我们的事（`AD_REWARD_ENERGY`），让端侧传等于让它定价。
+ *                  补多少是我们的事（补到 `ENERGY_DAILY_FLOOR`），让端侧传等于让它定价。
  */
 export async function grantAdEnergy(
   userId: number,
@@ -149,10 +149,15 @@ export async function grantAdEnergy(
       return { ok: false, energyGained: 0, energy: row.energy, reason: 'too-soon' as const }
     }
 
-    /** ③ 发 —— 幂等键就是 (reason, refType, refId=requestId, user) */
+    /**
+     * ③ 发 —— **补到满（100%）**，不是加固定点数（用户 2026-11-29 定：
+     *    "点击观看广告恢复能量"）。幂等键就是 (reason, refType, refId=requestId, user)。
+     */
+    const amount = Math.max(0, ENERGY_DAILY_FLOOR - row.energy)
+    if (amount === 0) return { ok: true, energyGained: 0, energy: row.energy }
     const granted = await addEnergy(tx, {
       userId,
-      amount: AD_REWARD_ENERGY,
+      amount,
       reason: ENERGY_REASON.adReward,
       refType: AD_REWARD_REF_TYPE,
       refId: requestId,
@@ -169,6 +174,6 @@ export async function grantAdEnergy(
      *    那个函数会先跑一次「每日补足」（一次写），在别人的事务里再开写不合适；
      *    而 `addEnergy` 正是按 `energy + amount` 写的，这里算出来与库里一致。
      */
-    return { ok: true, energyGained: AD_REWARD_ENERGY, energy: row.energy + AD_REWARD_ENERGY }
+    return { ok: true, energyGained: amount, energy: row.energy + amount }
   })
 }

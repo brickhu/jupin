@@ -1,198 +1,217 @@
-<!-- ⚠️ padding-top 由 navTop 给（= 导航栏总高 + 12），这里**不要再写 pt-3** ——
-     两者相加会多让出 12px。见 lib/nav.ts。 -->
-<view class="px-3 pb-[60rpx] bg-page min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
+<template name="dock-meta">
+  <view wx:if="{{dockPeopleText}}" class="dock-meta" data-i="{{active}}" catchtap="onOpenBoard">
+    <view wx:if="{{dockAvatars.length > 0}}" class="dm-stack">
+      <image wx:for="{{dockAvatars}}" wx:for-item="a" wx:key="*this" class="dm-av" src="{{a}}" mode="aspectFill" />
+    </view>
+    <text wx:if="{{dockPeopleText}}" class="dock-people">{{dockPeopleText}}</text>
+    <ui-icon wx:if="{{dockPeopleText}}" class="dock-chev" name="mdi:chevron-right" />
+  </view>
+</template>
 
-  <!-- ⭐ 启动遮罩：身份解析出结果之前整页盖住（见 components/boot-overlay） -->
+<view class="feed">
   <boot-overlay />
 
-  <!-- ⭐ 统一的自定义导航栏：左侧头像（点头像拉开全局用户面板），中间是品牌名 -->
-  <!-- ⚠️ id="nav" 是页面 onPageScroll 找到它的方式（见 lib/nav.ts），三页统一 -->
-  <nav-bar id="nav" title="{{brand.name}}" left="avatar" />
+  <nav-bar id="nav" title="{{navTitle}}" dropdown="{{true}}" left="avatar" bind:titleTap="onOpenCategory" />
 
-  <!-- ══ 块 ⓪：连战提醒 ═══════════════════════════════════════
-       ⭐ 放在**最上面**（prd §7.8.1）：断档这件事的价值随时间衰减，
-          用户打开的第一眼看不到，就等于没提醒。
-       ⚠️ 分级由 lib/streak-nudge.ts 判好（WXML 只画）：
-            today / gap1 → 一行轻提示（gap1 带【去补签】）
-            gap2         → 卡片（升级一次，但仍不打断）
-            gap3         → **不在这里画**：走原生弹窗（最强打断，只配给最后一天）
-            restart      → 引导卡（⚠️ 不说失败，见下）
-       ⚠️ 即使只断 1 天也不用红色 —— 红是"判错"的颜色（结果页那些红块），
-          而这里只是"该回来读一句了"。 -->
-
-  <!-- 今天还没读 / 断 1 天：一行就够 -->
-  <view class="flex items-center px-1 mb-2"
-        wx:if="{{nudge.level === 'today' || nudge.level === 'gap1'}}">
-    <text class="text-24rpx text-warning flex-1 leading-[1.5]">{{nudge.title}} · {{nudge.note}}</text>
-    <text class="text-24rpx text-accent ml-2 shrink-0" wx:if="{{nudge.action}}"
-          bindtap="onOpenStreak" hover-class="active__opacity-60">{{nudge.action}} ›</text>
-  </view>
-
-  <!-- 断 2 天：升级成卡片 -->
-  <view class="card p-4 mb-3 border-warning" wx:elif="{{nudge.level === 'gap2'}}">
-    <text class="text-28rpx font-medium text-page-on">{{nudge.title}}</text>
-    <text class="text-24rpx text-page-on_85 block mt-1.5 leading-[1.6]">{{nudge.note}}</text>
-    <view class="mt-3 text-center py-[20rpx] rounded-full bg-accent text-white text-28rpx font-medium"
-          bindtap="onOpenStreak" hover-class="active__opacity-60">去补签</view>
-  </view>
-
-  <!-- ⚠️⚠️ 断 ≥4 天：**不报失败**。说成"重新开始"，并把"最长的还在"摆出来 ——
-       那是在用户已经难过的时候，唯一还能给的东西（prd §7.8）。 -->
-  <view class="card p-4 mb-3" wx:elif="{{nudge.level === 'restart'}}">
-    <view class="flex items-center">
-      <text class="text-32rpx">🌱</text>
-      <text class="text-28rpx font-medium text-page-on ml-2">{{nudge.title}}</text>
-    </view>
-    <text class="text-24rpx text-page-on_65 block mt-1.5 leading-[1.6]">{{nudge.note}}</text>
-  </view>
-
-  <!-- ══ 块 ①：我的状态卡 ═══════════════════════════════════
-       ⚠️⚠️ 数据**只来自全局 store**（GET /api/user/me 的结果），本页不为它单独发请求。
-          四态见 index.ts 的 data.statusMode / render()：
-            · loading  —— 身份还没解析完 ⇒ 骨架
-            · data     —— 有用户 ⇒ 三格数字（参与场次 / 挑战回合 / 连战天数）
-            · unjoined —— 服务端明确说库里没有我这一行 ⇒ 「未加入」+ 加入
-            · unknown  —— 问不到（断网）⇒ 「重新连接」（**绝不画「未加入」**）
-       ⚠️ 三格各自可点：参与场次 → 句子粒度；挑战回合 → 提交粒度；连战天数 → 日历。 -->
-  <skeleton wx:if="{{statusMode === 'loading'}}" variant="stats" />
-
-  <view wx:else
-        class="card py-3.5 mb-3 flex items-center box-border min-h-[144rpx]">
-    <block wx:if="{{statusMode === 'data' && stats}}">
-      <!-- ⚠️ 第一格是**参与场次**：拿到过分数的去重句子数（一句 = 一个竞技场 = 一场）。 -->
-      <view class="flex-1 text-center" bindtap="onOpenParticipations" hover-class="active__opacity-60">
-        <view class="flex items-baseline justify-center">
-          <text class="text-40rpx font-bold text-page-on">{{stats.conqueredCount}}</text>
-          <text class="text-24rpx text-page-on_50 ml-1">场</text>
+  <swiper wx:if="{{slides.length > 0}}" class="feed-swiper" vertical="{{true}}" circular="{{false}}"
+          current="{{active}}" duration="260" disable-touch="{{overlay === 'submitting'}}"
+          bindchange="onSwiperChange">
+    <swiper-item wx:for="{{slides}}" wx:key="key">
+      <!-- ⭐ 原生信息流广告屏：滑几个出一屏，直接划走即可（只渲染当前屏，避免预加载虚曝光） -->
+      <view wx:if="{{item.kind === 'ad'}}" class="sl sl-ad" style="padding-top:{{navTop}}px">
+        <view class="ad-box">
+          <ad-custom wx:if="{{index === active}}" unit-id="{{adFeedUnitId}}" />
         </view>
-        <text class="text-22rpx text-page-on_50 block mt-1.5">参与场次 ›</text>
+      </view>
+      <view wx:else class="sl" style="background:{{item.bg}};color:{{item.fg}};padding-top:{{navTop}}px"
+            data-i="{{index}}" bindtap="onSlideTap">
+        <!-- ⭐ 原声播放期间：整屏一层很淡的呼吸光（跟着"在放声音"这件事脉动，不代表真实振幅） -->
+        <view class="pulse {{playingId === item.articleId || playingMine === item.articleId ? 'pulse-on' : ''}}"></view>
+        <view class="sl-body">
+          <view class="sl-words">
+            <view wx:for="{{item.parts}}" wx:for-item="p" wx:key="index" class="sl-token"
+                  style="font-size:{{item.fontRpx}}rpx">
+              <text wx:if="{{p.lead}}" class="sl-punct">{{p.lead}}</text>
+              <text wx:if="{{p.word}}"
+                    class="sl-word {{activeWordId === item.articleId && activeWord === index ? 'sl-word-on' : ''}}"
+                    data-wi="{{index}}" catchtap="onWordTap">{{p.word}}</text>
+              <text wx:if="{{p.trail}}" class="sl-punct">{{p.trail}}</text>
+            </view>
+          </view>
+          <text wx:if="{{item.translation}}" class="sl-trans"
+                style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">{{item.translation}}</text>
+
+          <!-- ⭐ 译文下面一排：播放原声 / 收藏 / 详情 / 分享 -->
+          <view class="sl-actions" style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">
+            <button class="act" catchtap="onActionPlay">
+              <ui-icon class="act-ic {{playingId === item.articleId ? 'act-on' : ''}}" name="local:sound-mute" />
+            </button>
+            <button class="act" data-i="{{index}}" catchtap="onActionFav">
+              <ui-icon class="act-ic {{item.fav ? 'act-fav' : ''}}"
+                       name="{{item.fav ? 'local:favirite-fill' : 'local:favarite-outline'}}" />
+            </button>
+            <button class="act" data-i="{{index}}" catchtap="onActionDetail">
+              <ui-icon class="act-ic" name="local:info" />
+            </button>
+            <share />
+          </view>
+        </view>
+
+      </view>
+    </swiper-item>
+  </swiper>
+
+  <!-- ⭐ 原声播放时：页面底部的多色渐变呼吸光（参考设计：紫/绿/蓝） -->
+  <view class="np-glow {{playingId !== '' && !paused ? 'np-glow-on' : ''}} {{npBreath ? 'np-glow-breath' : ''}}"
+        style="--np-opacity:{{npLevel}};--np-c1:{{glowColors[0]}};--np-c2:{{glowColors[1]}};--np-c3:{{glowColors[2]}}"></view>
+
+  <view wx:if="{{slides.length > 0 && overlay === '' && !onAd}}" class="dock {{dockAnim ? 'dock-in' : ''}}">
+    <view wx:if="{{!dockJoined}}" class="cta" style="background:{{dockFg}};color:{{dockBg}}" bindtap="onRecord">
+      <ui-icon class="cta-ic" name="material-symbols:mic-outline" />
+      <text class="cta-t">点击录音，开始朗读</text>
+    </view>
+    <!-- ⭐ 已参与：一颗白色胶囊（✓ + 分数 + 名次），点它弹战绩面板 -->
+    <view wx:else class="bar" bindtap="onOpenJoined">
+      <view class="bar-left">
+        <view class="bar-check"><ui-icon class="bar-check-ic" name="mdi:check" /></view>
+        <text class="bar-score">{{dockScoreText}}</text>
+      </view>
+      <view class="bar-right">
+        <text class="bar-rank">{{dockRankText}}</text>
+        <ui-icon class="bar-chev" name="mdi:chevron-right" />
+      </view>
+    </view>
+
+    <!-- ⭐ 难度 + 参与人数：固定在操作按钮下方 -->
+    <template is="dock-meta" data="{{active, dockAvatars, dockPeopleText}}" />
+  </view>
+
+  <view wx:if="{{loadingFeed && slides.length === 0}}" class="state">
+    <text class="state-t">正在取句子…</text>
+  </view>
+  <view wx:elif="{{slides.length === 0}}" class="state">
+    <text class="state-t">{{feedError || '句库里还没有句子'}}</text>
+    <view class="state-btn" bindtap="onRetryFeed">重试</view>
+    <view wx:if="{{lockedId}}" class="state-link" bindtap="onUnlock">看今日推荐</view>
+  </view>
+
+  <view wx:if="{{overlay === 'recorded'}}" class="ov" style="color:{{activeFg}}">
+    <view class="ov-foot">
+      <!-- 照设计稿 3.pages/index/recorded：× 描边 48 · 中间灰胶囊（波形+时长）195 · ✓ 绿实心 48 -->
+      <view class="ov-x" style="border-color:var(--tk-primary,#2b142c);color:var(--tk-primary,#2b142c)"
+            bindtap="onOverlayDiscard">
+        <ui-icon class="ov-ic" name="mdi:close" />
+      </view>
+      <view class="ov-pill" bindtap="onOverlayPlay">
+        <view class="ov-wave">
+          <view class="ov-bar" style="height:10rpx"></view>
+          <view class="ov-bar" style="height:18rpx"></view>
+          <view class="ov-bar" style="height:26rpx"></view>
+          <view class="ov-bar" style="height:18rpx"></view>
+          <view class="ov-bar" style="height:10rpx"></view>
+        </view>
+        <text class="ov-dur">{{overlayDur}}</text>
+      </view>
+      <view class="ov-ok" bindtap="onOverlaySubmit">
+        <ui-icon class="ov-ic" name="mdi:check" />
+      </view>
+    </view>
+    <!-- ⭐ 已录态（× / 时长 / ✓）下方同样显示难度 + 参与人数 -->
+    <template is="dock-meta" data="{{active, dockAvatars, dockPeopleText}}" />
+  </view>
+
+  <view wx:if="{{overlay === 'submitting'}}" class="sub">
+    <view class="sub-card">
+      <view class="sub-spin"></view>
+      <text class="sub-t">口语测评中</text>
+    </view>
+  </view>
+
+  <!-- ⭐ 已参与胶囊 → 战绩面板（设计图右侧）：讯飞四维 + 逐词 + 重新朗读 -->
+  <!-- ⭐ 与用户面板共用同一个底部抽屉组件（bottom-sheet）；show 驱动滑入滑出，不能加 wx:if -->
+  <bottom-sheet show="{{joinedPanel.visible}}" bind:close="onCloseJoined">
+    <view class="jp">
+      <view class="jp-head">
+        <view class="jp-play" bindtap="onJoinedPlay">
+          <view class="jp-wave">
+            <view class="jp-wbar" style="height:14rpx"></view>
+            <view class="jp-wbar" style="height:24rpx"></view>
+            <view class="jp-wbar" style="height:34rpx"></view>
+            <view class="jp-wbar" style="height:24rpx"></view>
+            <view class="jp-wbar" style="height:14rpx"></view>
+          </view>
+          <text class="jp-dur">{{joinedPanel.durationText || '--:--'}}</text>
+        </view>
+        <view class="jp-pos" data-i="{{active}}" catchtap="onOpenBoard">
+          <text class="jp-pos-t">{{joinedPanel.rankText}}</text>
+          <ui-icon class="jp-chev" name="mdi:chevron-right" />
+        </view>
       </view>
 
-      <view class="w-[1rpx] h-[56rpx] bg-surface-strong"></view>
-
-      <!-- ⚠️ 第二格是**挑战回合**（一共打了几次分）—— 过程量，与「参与场次」分开看。 -->
-      <view class="flex-1 text-center" bindtap="onOpenChallenges" hover-class="active__opacity-60">
-        <view class="flex items-baseline justify-center">
-          <text class="text-40rpx font-bold text-page-on">{{stats.challengedRounds}}</text>
-          <text class="text-24rpx text-page-on_50 ml-1">次</text>
+      <!-- ⭐ 分数 + 讯飞四维装在一块灰卡里（稿里头部与卡片之间没有分隔线） -->
+      <view class="jp-card">
+        <view class="jp-big">
+          <text class="jp-big-int">{{joinedPanel.scoreInt || '—'}}</text>
+          <text wx:if="{{joinedPanel.scoreDec}}" class="jp-big-dec">{{joinedPanel.scoreDec}}</text>
         </view>
-        <text class="text-22rpx text-page-on_50 block mt-1.5">挑战回合 ›</text>
+        <view class="jp-dims">
+          <view class="jp-dim" wx:for="{{joinedPanel.dims}}" wx:key="label">
+            <text class="jp-dim-t">{{item.label}}</text>
+            <view class="jp-bar"><view class="jp-bar-in" style="width:{{item.pct}}%"></view></view>
+          </view>
+        </view>
       </view>
 
-      <view class="w-[1rpx] h-[56rpx] bg-surface-strong"></view>
-
-      <view class="flex-1 text-center" bindtap="onOpenStreak" hover-class="active__opacity-60">
-        <view class="flex items-baseline justify-center">
-          <text class="text-40rpx font-bold text-page-on">{{stats.streakDays}}</text>
-          <text class="text-24rpx text-page-on_50 ml-1">天</text>
-        </view>
-        <text class="text-22rpx text-page-on_50 block mt-1.5">连战天数 ›</text>
+      <view class="jp-sentence">
+        <text wx:for="{{joinedPanel.wordViews}}" wx:key="i" class="jp-word {{item.cls}}">{{item.text}}</text>
       </view>
-    </block>
 
-    <!-- ⚠️⚠️ 「问不到」与「未加入」是**两件事**，绝不能画成同一个样子：
-         前者是"不知道库里有没有我"，后者是"服务端说没有"。把断网画成「未加入」，
-         有账号的老用户会以为账号没了（B31 定下的）。 -->
-    <view wx:elif="{{statusMode === 'unknown'}}" class="flex-1 flex items-center justify-center px-2">
-      <text class="text-24rpx text-page-on_65">连不上服务器</text>
-      <view class="ml-3 shrink-0 px-4 py-[10rpx] rounded-full bg-accent text-white text-24rpx"
-            bindtap="onReconnect" hover-class="active__opacity-60">重新连接</view>
+      <view class="jp-cta" bindtap="onRerecord">
+        <ui-icon class="jp-cta-ic" name="material-symbols:mic-outline" />
+        <text class="jp-cta-t">重新录音，再次挑战</text>
+      </view>
+
+      <button class="jp-invite" open-type="share">
+        <ui-icon class="jp-invite-ic" name="local:share" />
+        <text>分享战绩</text>
+      </button>
     </view>
+  </bottom-sheet>
 
-    <!-- ⭐ 未加入：同一张卡、同一个高度（见下面 onJoin 的说明） -->
-    <view wx:else class="flex-1 flex items-center justify-center px-2">
-      <text class="text-24rpx text-page-on_65">{{brand.pitch}}</text>
-      <view class="ml-3 shrink-0 px-4 py-[10rpx] rounded-full bg-accent text-white text-24rpx"
-            bindtap="onJoin" hover-class="active__opacity-60">加入</view>
+  <!-- ⭐ 分类选择（导航标题下拉）：全部 + 标签名录 -->
+  <ui-dialog wx:if="{{catVisible}}" show="{{true}}" position="bottom" bare bind:hide="onCloseCategory">
+    <view class="cat">
+      <text class="cat-title">选择分类</text>
+      <scroll-view scroll-y class="cat-list">
+        <view class="cat-row {{category === '' ? 'cat-on' : ''}}" data-tag="" bindtap="onPickCategory">
+          <text class="cat-name">全部</text>
+        </view>
+        <view wx:for="{{cats}}" wx:key="tag" wx:for-item="c"
+              class="cat-row {{category === c.tag ? 'cat-on' : ''}}" data-tag="{{c.tag}}" bindtap="onPickCategory">
+          <text class="cat-name">{{c.tag}}</text>
+          <text class="cat-count">{{c.count}}</text>
+        </view>
+        <view wx:if="{{catLoading}}" class="cat-row cat-dim"><text class="cat-name">正在加载分类…</text></view>
+      </scroll-view>
     </view>
-  </view>
+  </ui-dialog>
 
-  <!-- ══ 块 ②：今日挑战 ═════════════════════════════════════
-       ⚠️ 标题是**必须**的：卡片上没有日期，所以"这是今天要读的那句"只能由它说。
-       ⚠️ 靠左，与「最新上线」「荣誉榜」同一档字号 + 同一处缩进（三个分组标题是一对）。 -->
-  <text class="text-28rpx font-semibold text-page-on block px-1 pt-1 pb-2">今日挑战</text>
-
-  <skeleton wx:if="{{todayLoading}}" variant="card" />
-
-  <!-- ⚠️ 错误只在本块**没有内容**时占位；有缓存卡就照常画（刷新失败不该让内容消失） -->
-  <view wx:elif="{{todayError && !today}}" class="card p-5">
-    <text class="text-28rpx text-error block leading-[1.6]">{{todayError}}</text>
-    <view class="mt-3">
-      <ui-button variant="fill" color="accent" size="md" roundness="full" width="full"
-                 bind:press="onRetryToday">重试</ui-button>
+  <ui-dialog wx:if="{{wordSheet.visible}}" show="{{true}}" position="bottom" bare bind:hide="onWordClose">
+    <view class="ws">
+      <view class="ws-top">
+        <text class="ws-word">{{wordSheet.text}}</text>
+        <view class="ws-speak" bindtap="onWordSpeak">
+          <ui-icon class="ws-speak-ic" name="mdi:play" />
+        </view>
+      </view>
+      <text wx:if="{{wordSheet.ipa}}" class="ws-ipa">{{wordSheet.ipa}}</text>
+      <text class="ws-meaning">{{wordSheet.meaning}}</text>
+      <text wx:if="{{wordSheet.tip}}" class="ws-tip">{{wordSheet.tip}}</text>
+      <view class="ws-close" bindtap="onWordClose">关闭</view>
     </view>
-  </view>
+  </ui-dialog>
 
-  <!-- ⭐ 今日推荐 = arena-card 的 featured 形态（主题色 + currentColor 分层）
-       ⚠️ 参与状态（已参与描边 / 按钮文案 / 按钮下那行）全部来自 store 的 participation，
-          写入方是 lib/participation（GET /api/user/participation/{articleId}）。 -->
-  <!--
-    ⭐⭐ 今日卡 = **原地参与**（prd §7.2，2026-10 定）：
-       参与区由 btn-record 画，状态由 participate-flow 拼，动作**全部由那一层转进来** ——
-       这张卡（和这个页面）不认识录音、不认识能量、也不认识出分面板。
-    ⚠️ showRecord 必须显式打开：状态没算好、事件没接好之前不许画那颗按钮。
-  -->
-  <arena-card wx:elif="{{today}}" mode="featured" entry="{{today}}"
-              playing="{{playingArticle === today.articleId}}"
-              loading="{{loadingArticle === today.articleId}}"
-              showRecord="{{true}}" state="{{flowState}}" score="{{flowScore}}" recordDurationMs="{{flowDuration}}"
-              bind:open="onOpenDetail" bind:play="onPlayAudio"
-              bind:mic="onCardMic" bind:redo="onCardRedo"
-              bind:confirm="onCardConfirm" bind:panel="onCardPanel"
-              bind:playRecord="onCardPlay"
-              bind:record="onCardRecord" bind:word="onWord" />
-
-  <!-- ══ 块 ③：最新上线 ══════════════════════════════════════
-       ⚠️ 这一段列的是句库里按上线时间（articles.published_at）倒序的最新几句。
-       ⚠️ 卡片**不挂药丸、也不挂按钮**（一串同构卡片每张挂按钮会变成按钮墙），
-          但**参与状态照拉**（用户 2026-09 口径：所有句子列表都走
-          /api/user/participation/{id}）—— list 形态用 joined 画一圈描边，
-          不占位、也不跟句子抢眼。 -->
-  <view class="pt-6 pb-2 px-1" wx:if="{{latestLoading || latest.length > 0}}">
-    <view class="flex items-center">
-      <text class="text-28rpx font-semibold text-page-on flex-1">最新上线</text>
-      <!-- ⭐ 去浏览句库（公开页）：按标签 / 难度翻整个句库，入口就挂在这一段的标题右边 ——
-           这里列的是"最新几句"，想看更多自然往这儿点。 -->
-      <text class="text-24rpx text-accent" bindtap="onOpenBrowse">浏览句库 ›</text>
-    </view>
-  </view>
-
-  <skeleton wx:if="{{latestLoading}}" variant="list" rows="3" />
-
-  <view wx:elif="{{latestError && latest.length === 0}}" class="card p-5">
-    <text class="text-28rpx text-error block leading-[1.6]">{{latestError}}</text>
-    <view class="mt-3">
-      <ui-button variant="fill" color="accent" size="md" roundness="full" width="full"
-                 bind:press="onRetryLatest">重试</ui-button>
-    </view>
-  </view>
-
-  <!-- ⭐ 最新上线卡片**整张就是一个入口**，没有按钮：一串同构卡片每张挂按钮会变成按钮墙。 -->
-  <arena-card wx:for="{{latest}}" wx:key="articleId" mode="list" entry="{{item}}"
-              playing="{{playingArticle === item.articleId}}"
-              loading="{{loadingArticle === item.articleId}}"
-              bind:open="onOpenDetail" bind:play="onPlayAudio" />
-
-  <!-- ⭐ 这一串之后跟一个**去看全部标签**的入口（用户 2026-09 要求）：
-       上面是"最近上了哪几句"，看完自然想知道"句库按主题都有哪些" ——
-       标签名录就是那个目录，从它点进具体标签再落到浏览页。
-       ⚠️ 只在真有卡片时画（空列表下面挂"看全部标签"会显得这一屏坏了）。 -->
-  <view class="card mt-3 py-[26rpx] flex items-center justify-center"
-        wx:if="{{latest.length > 0}}"
-        bindtap="onOpenTags" hover-class="active__opacity-60">
-    <ui-icon class="text-28rpx text-accent shrink-0 mr-1" name="mdi:tag-outline" />
-    <text class="text-26rpx text-accent">看全部标签</text>
-  </view>
-
+  <participate-flow id="flow" articleId="{{flowArticleId}}" text="{{flowText}}"
+                    stdDurationMs="{{flowStdMs}}" bestScore="{{flowBest}}"
+                    bind:state="onFlowState" bind:settled="onFlowSettled" />
 </view>
-
-<!--
-  ⭐⭐ **参与流程**（prd §7.2）—— 录音面板 / 能量面板 / 出分面板 / 本地提示**都在它里面**。
-  ⚠️ 页面只做两件事：放这一个组件 + 点麦时调它的 open()（见 index.ts 的 onCardMic）。
--->
-<participate-flow id="flow"
-                  articleId="{{today.articleId}}"
-                  text="{{today.text}}"
-                  stdDurationMs="{{today.durationMs}}"
-                  bestScore="{{today.bestScore}}"
-                  bind:state="onFlowState" bind:settled="onFlowSettled" />

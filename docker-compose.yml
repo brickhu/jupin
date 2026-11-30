@@ -51,6 +51,10 @@ services:
       - /app/node_modules
       - /app/apps/server/node_modules
       - /app/packages/shared/node_modules
+      # ⭐ 本地对象存储（标准音 / 用户录音）放**命名卷**里，不落在宿主机目录：
+      #    环境是 Docker 的，数据也跟着卷走；`pnpm dev:docker:reset` 会把它一起清掉。
+      #    ⚠️ 首次切换要把宿主机 .uploads 的内容灌进卷里（见 AGENTS.md 的 docker:audio 一行）。
+      - uploads:/app/.uploads
     environment:
       DATABASE_URL: mysql://jushuo:dev@db:3306/jushuo
       # ⚠️ 刻意**不在这里设 ENGINE / STORAGE** —— 它们由根目录 .env.local 决定
@@ -67,3 +71,4 @@ services:
 
 volumes:
   mysqldata:
+  uploads:

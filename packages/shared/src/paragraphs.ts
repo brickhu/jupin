@@ -19,3 +19,28 @@ export function splitParagraphs(input: string): string[] {
     .map((p) => p.replace(/\s+/g, ' ').trim())
     .filter((p) => p !== '')
 }
+
+/**
+ * ⭐ **去掉句尾的作者署名** —— `… Just like everyone else.—Margaret Mead` → `… else.`
+ *
+ * ⚠️ 判据必须收紧，否则会误伤正常句子里的破折号从句：
+ *    · 只有**句末**、破折号（— / – / --/ ~）后面、**大写开头**的 1–5 个词才算署名；
+ *    · 去掉之后**至少还剩 3 个词**（"Hi — Bob" 这种整句就是署名的，不动）；
+ *    · 署名本身不超过 40 个字符（再长更像正常的破折号内容）。
+ * ⚠️ 它是**内容规范化**，不是纠错 —— 在 `splitParagraphs` 之后、算 `articleId` 之前调用。
+ */
+export function stripAttribution(input: string): string {
+  const text = String(input ?? '').trim()
+  if (text === '') return text
+
+  const m = /\s*(?:—|–|--|~)\s*(?:by\s+)?([A-Z][A-Za-z.''’-]*(?:\s+[A-Z][A-Za-z.''’-]*){0,4})\s*$/.exec(text)
+  if (!m) return text
+
+  const name = m[1] ?? ''
+  if (name.length === 0 || name.length > 40) return text
+
+  const cut = text.slice(0, m.index).trim()
+  /** ⚠️ 去掉后太短 ⇒ 不像是"句子 + 署名"，更像整句只有这个名字 */
+  if (cut.split(/\s+/).filter(Boolean).length < 3) return text
+  return cut
+}

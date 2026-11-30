@@ -38,6 +38,10 @@
     "material-symbols/play-arrow": "<path fill=\"currentColor\" d=\"M8 19V5l11 7z\"/>",
     "material-symbols/check": "<path fill=\"currentColor\" d=\"m9.55 18l-5.7-5.7l1.425-1.425L9.55 15.15l9.175-9.175L20.15 7.4z\"/>",
     "material-symbols/progress-activity-sharp": "<path fill=\"currentColor\" d=\"M8.125 21.213q-1.825-.788-3.187-2.15t-2.15-3.188T2 11.988t.788-3.875t2.15-3.175t3.187-2.15T12 2v2Q8.675 4 6.337 6.338T4 12t2.338 5.663T12 20t5.663-2.337T20 12h2q0 2.05-.788 3.875t-2.15 3.188t-3.175 2.15t-3.875.787t-3.887-.787\"/>",
-    "material-symbols/arrow-forward-ios": "<path fill=\"currentColor\" d=\"M8.025 22L6.25 20.225L14.475 12L6.25 3.775L8.025 2l10 10z\"/>"
+    "material-symbols/arrow-forward-ios": "<path fill=\"currentColor\" d=\"M8.025 22L6.25 20.225L14.475 12L6.25 3.775L8.025 2l10 10z\"/>",
+    "mdi/bookmark-outline": "<path fill=\"currentColor\" d=\"m17 18l-5-2.18L7 18V5h10m0-2H7a2 2 0 0 0-2 2v16l7-3l7 3V5a2 2 0 0 0-2-2\"/>",
+    "mdi/bookmark": "<path fill=\"currentColor\" d=\"M17 3H7a2 2 0 0 0-2 2v16l7-3l7 3V5a2 2 0 0 0-2-2\"/>",
+    "mdi/information-outline": "<path fill=\"currentColor\" d=\"M11 9h2V7h-2m1 13c-4.41 0-8-3.59-8-8s3.59-8 8-8s8 3.59 8 8s-3.59 8-8 8m0-18A10 10 0 0 0 2 12a10 10 0 0 0 10 10a10 10 0 0 0 10-10A10 10 0 0 0 12 2m-1 15h2v-6h-2z\"/>",
+    "mdi/tray-arrow-up": "<path fill=\"currentColor\" d=\"M2 12h2v5h16v-5h2v5c0 1.11-.89 2-2 2H4a2 2 0 0 1-2-2zM12 2L6.46 7.46l1.42 1.42L11 5.75V15h2V5.75l3.13 3.13l1.42-1.43z\"/>"
   }
 }

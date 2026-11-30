@@ -28,7 +28,7 @@
     </scroll-view>
 
     <!-- 难度：与 shared 的 LEVEL_ORDER / LEVEL_LABEL 一一对应（不另写映射） -->
-    <view class="flex items-center mt-3 pt-3 border-t-[1rpx] border-t-solid border-t-line">
+    <view class="flex flex-wrap items-center mt-3 pt-3 border-t-[1rpx] border-t-solid border-t-line">
       <view class="shrink-0 px-3 py-[10rpx] mr-2 rounded-full text-24rpx {{level === null ? 'bg-accent text-white' : 'text-page-on_85 bg-surface-strong'}}"
             data-level="{{null}}" bindtap="onPickLevel">全部难度</view>
       <view wx:for="{{levels}}" wx:key="level"

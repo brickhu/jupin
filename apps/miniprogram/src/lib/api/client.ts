@@ -21,6 +21,7 @@ import type {
   ClaimCookiesResponse,
   ExchangeResponse,
   AdEnergyResponse,
+  ArticleTimingResponse,
   FavoritesResponse,
   ParticipationSubmissionsResponse,
   ShopGoodsResponse,
@@ -838,6 +839,14 @@ export interface ArticleLibraryQuery {
  * ⚠️ 排序由服务端定死（文章数降序 → 标签升序），端侧**不要**再排。
  * ⚠️ 搜索在端侧做：标签总量是几十个，本地过滤更快，也不用为每个输入字符发请求。
  */
+/**
+ * ⭐ 标准音的逐词时间戳（原声逐词高亮用）。
+ * ⚠️ 没有这个文件时接口回 404 —— 调用方要**优雅退回**（按词长估算），不能把播放拦下。
+ */
+export function fetchArticleTiming(id: string): Promise<ArticleTimingResponse> {
+  return request<ArticleTimingResponse>('/api/article/' + encodeURIComponent(id) + '/timing')
+}
+
 export function fetchTags(): Promise<TagsResponse> {
   return request<TagsResponse>('/api/tags')
 }
@@ -863,7 +872,7 @@ export function fetchArticleLibrary(q: ArticleLibraryQuery = {}): Promise<Articl
  *    这个给「今天适合读哪一句」（按 uid 的参与记录分场，见 services/recommend.ts）。
  *
  * ⚠️⚠️ **uid 可省略**：本地有 uid 就带上（按我的难度档选句，窗口内固定）；
- *    没有就**不带** —— 服务端按匿名给：**初级档**里**随机 + 按参与人数加权**挑一条。
+ *    没有就**不带** —— 服务端按匿名给：**A1 档**里**随机 + 按参与人数加权**挑一条。
  *    游客的首页也要有这张卡（老接口 `/api/user/today` 是鉴权的，未登录直接 401、卡片永远空着）。
  * ⚠️ 返回 `{ item }`：`item` 是**纯句子数据**（**不带日期** —— 句子类响应一律不带日期，
  *    归哪一天由服务端在受理提交时决定，见 submitReading 的说明）。

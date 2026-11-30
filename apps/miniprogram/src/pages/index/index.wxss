@@ -1,6 +1,499 @@
-/**
- * 首页自己的手写样式**已清空**：
- *   · 卡片本体、圆形播放按钮、已参与描边 → 全部搬进 components/arena-card（含主题配色）
- *   · 其余一律用 UnoCSS 工具类写在 WXML 上
- * 保留这个文件只为了让「首页 = 卡片页」这件事有个落点，别再加样式。
+/*
+ * 单页滑屏（prd §7.1）—— 一屏一句，整屏主题色。
+ * ⚠️ 本页的配色一律走 slide 上的 inline background/color（来自 resolveTheme），
+ *    页面自己不写死主题色；固定色只有两个：成功绿（✓）与提交中那张白卡。
  */
+.feed { height: 100vh; overflow: hidden; background: var(--tk-page, #ffffff); }
+.feed-swiper { height: 100vh; width: 100%; }
+/* ⚠️ 每一屏必须自己占满整屏：只靠 height:100% 时，某些真机上 swiper-item 的高度
+   会退化成内容高度 —— 表现就是"只有按在文字上才能拖，空白处拖不动"。 */
+.feed-swiper swiper-item { height: 100%; }
+
+.sl {
+  position: relative;
+  height: 100vh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ⭐ 广告屏：系统底色 + 居中一块原生广告（划走即可） */
+.sl-ad {
+  background: var(--tk-page, #ffffff);
+  color: var(--tk-page-on, #131311);
+  align-items: stretch;
+  justify-content: flex-start;
+  padding-left: 32rpx;
+  padding-right: 32rpx;
+}
+.ad-box { width: 100%; margin-top: 80rpx; }
+
+/*
+ * ⭐ 原声播放时整屏的呼吸光 —— 很淡的白色径向渐变，1.8s 一个来回。
+ * ⚠️ 它只表示"正在放声音"，**不代表真实振幅**（InnerAudioContext 拿不到分析数据）；
+ *    播放一停就摘掉类，动画随之消失。
+ */
+.pulse {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 0;
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(120% 70% at 50% 32%, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0) 66%);
+  transition: opacity 240ms ease;
+}
+.pulse-on { animation: sl-pulse 1.8s ease-in-out infinite; }
+@keyframes sl-pulse {
+  0%, 100% { opacity: 0.12; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(1.03); }
+}
+
+/*
+ * ⭐ 正文**顶对齐**（固定的顶边距），不随内容长短上下浮动。
+ * ⚠️ 底部留一截给绝对定位的按钮 —— 否则长句子会钻到按钮底下。
+ */
+.sl-body {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 80rpx 56rpx 180rpx;
+  box-sizing: border-box;
+}
+
+/* 英文正文：逐词渲染（点词查释义），衬线体；词间靠 margin（<text> 会吃掉尾随空格） */
+.sl-words { display: flex; flex-wrap: wrap; }
+/* 每个「词 + 紧跟的标点」是一组：组之间不再额外留间距 —— 词与词的呼吸感由单词自身
+   的 0.2em 左右内边距提供（一组右边 + 下一组左边 = 0.4em，高亮块之间不会贴在一起） */
+.sl-token {
+  display: inline-flex;
+  align-items: baseline;
+}
+.sl-word {
+  font-family: Georgia, 'Times New Roman', 'Songti SC', 'Noto Serif SC', serif;
+  line-height: 1.34;
+  font-weight: 400;
+  /* 高亮块：左右 0.15em 内边距 + 0.4em 圆角（em 跟着三档字号一起缩放） */
+  padding: 0 0.15em;
+  border-radius: 0.4em;
+  transition: background-color 140ms ease;
+}
+/* 标点单独一块、紧贴单词、**不参与高亮** */
+.sl-punct {
+  font-family: Georgia, 'Times New Roman', 'Songti SC', 'Noto Serif SC', serif;
+  line-height: 1.34;
+  font-weight: 400;
+}
+.sl-trans { margin-top: 40rpx; font-size: 28rpx; line-height: 1.7; opacity: 0.66; }
+
+/* ⭐ 译文下面那排动作（播放原声 / 收藏 / 详情 / 分享）
+ *    四个都是 <button>（分享必须带 open-type="share"）—— 所以统一在这里把这套
+ *    原生按钮的默认样式压掉：块级宽度 / 14px 内边距 / auto 外边距 / 2.55 行高 / ::after 边框。
+ *    规格：固定 32px（64rpx）圆形 ghost 按钮 · 图标 16px（32rpx）· gap 8px（16rpx） */
+.sl-actions { margin: 32rpx 0 0 -16rpx; display: flex; align-items: center; gap: 16rpx; }
+.act {
+  width: 64rpx !important;
+  height: 64rpx !important;
+  min-width: 64rpx !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border-radius: 9999rpx;
+  background: transparent !important;
+  border: none !important;
+  box-sizing: border-box;
+  line-height: 1 !important;
+  display: flex; align-items: center; justify-content: center;
+  flex: none;
+  overflow: visible !important;
+  color: var(--tk-page-on, #131311);
+}
+.act::after { border: none; }
+.act-ic { font-size: 32rpx; opacity: 0.72; }
+.act-fav { opacity: 1; color: var(--tk-primary, #2b142c); }
+/* ⭐ 播放中：喇叭呼吸 —— 只做透明度 */
+.act-on {
+  opacity: 1;
+  animation: act-breathe 1.2s ease-in-out infinite;
+}
+@keyframes act-breathe {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+
+/* ⭐ 按钮钉在屏幕底部：内容多长都不影响它的位置 */
+/*
+ * ⭐ 底部 dock —— 位置固定，**不跟着 swiper 滑走**（换屏时只有句子在动）。
+ *    换屏 / 状态变化时给它挂一次 dock-in，让按钮"换"得有个交代。
+ */
+.dock {
+  position: fixed;
+  left: 56rpx;
+  right: 56rpx;
+  bottom: calc(40rpx + env(safe-area-inset-bottom));
+  z-index: 90;
+}
+.dock-in { animation: dock-in 240ms ease-out; }
+@keyframes dock-in {
+  from { opacity: 0; transform: translateY(16rpx) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.cta {
+  height: 104rpx;
+  border-radius: 999rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+}
+.cta-ic { font-size: 36rpx; }
+.cta-t { font-size: 30rpx; font-weight: 500; }
+
+/*
+ * 已参与横条 —— 尺寸照 Figma 「6.pages/index/joined」的 Frame 23（1px = 2rpx）：
+ *   整行 337×48 · 间距 16 · 白胶囊 272×48（r9999 · 描边 1 · pad12）· 深紫圆钮 48×48（icon 20）
+ *   ⇒ rpx：行高 96 · 间距 32 · 胶囊高 96 · 圆钮 96 · 图标 40 · 分数 28/400 · 名次 24
+ * ⚠️ 颜色**不跟主题前景色**：设计稿里胶囊一直白底、描边与文字是 primary(#2b142c)，
+ *    圆钮是 primary 实心 + 白图标。主题只管背景色。
+ */
+.bar {
+  height: 96rpx;
+  border-radius: 999rpx;
+  border: 2rpx solid rgba(43, 20, 44, 0.08);
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24rpx;
+  box-shadow: 0 6rpx 24rpx rgba(43, 20, 44, 0.06);
+}
+.bar-left { display: flex; align-items: center; gap: 16rpx; }
+/* ⭐ 左侧绿勾圆（设计图） */
+.bar-check {
+  width: 48rpx; height: 48rpx;
+  border-radius: 999rpx;
+  background: #21b99b;
+  color: #ffffff;
+  display: flex; align-items: center; justify-content: center;
+}
+.bar-check-ic { font-size: 28rpx; }
+.bar-score { font-size: 28rpx; font-weight: 500; color: var(--tk-page-on, #131311); }
+.bar-right { display: flex; align-items: center; gap: 8rpx; color: var(--tk-page-on, #131311); }
+.bar-rank { font-size: 24rpx; opacity: 0.8; }
+.bar-chev { font-size: 24rpx; opacity: 0.6; }
+
+.state {
+  position: fixed;
+  left: 0; right: 0; top: 0; bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 32rpx;
+}
+.state-t { font-size: 28rpx; color: rgba(19, 19, 17, 0.6); }
+.state-link { font-size: 26rpx; color: var(--tk-accent, #ef7203); }
+.state-btn {
+  padding: 16rpx 48rpx;
+  border-radius: 999rpx;
+  background: #2b142c;
+  color: #ffffff;
+  font-size: 28rpx;
+}
+
+/* ── 已录待提交（整页）── */
+/*
+ * ⭐ 已录态**只盖住底部那一排按钮**，其余部分透传 —— 这样这一屏仍然能往上滑。
+ * ⚠️ 正文与 meta 行由底下那一屏自己画（同一句，不重复渲染两份），
+ *    所以这里没有背景、没有 body，只有一个固定在底部的按钮条。
+ * ⚠️ pointer-events: none 是"能滑动"的关键：整屏一层会吃掉 swiper 的滑动手势。
+ */
+.ov {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 95;
+  box-sizing: border-box;
+  padding: 0 56rpx calc(40rpx + env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+.ov-foot {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 37rpx;
+}
+/* × 与 ✓ 都是 48px = 96rpx；中间胶囊 195px，flex 吃掉剩余宽度 */
+.ov-x {
+  width: 96rpx; height: 96rpx;
+  border-radius: 999rpx;
+  border: 2rpx solid currentColor;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.ov-pill {
+  flex: 1;
+  height: 96rpx;
+  border-radius: 999rpx;
+  background: var(--tk-surface, #f6f6f6);
+  color: var(--tk-primary, #2b142c);
+  display: flex; align-items: center; justify-content: center;
+  gap: 16rpx;
+}
+.ov-wave { display: flex; align-items: center; gap: 4rpx; height: 40rpx; }
+.ov-bar { width: 4rpx; border-radius: 2rpx; background: currentColor; }
+.ov-ok {
+  width: 96rpx; height: 96rpx;
+  border-radius: 999rpx;
+  background: #21b99b;
+  color: #ffffff;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.ov-ic { font-size: 40rpx; }
+.ov-dur { font-size: 28rpx; }
+
+/* ── 提交中（整页压灰 + 白卡）── */
+.sub {
+  position: fixed;
+  left: 0; right: 0; top: 0; bottom: 0;
+  z-index: 500;
+  background: rgba(0, 0, 0, 0.18);
+  display: flex; align-items: center; justify-content: center;
+}
+.sub-card {
+  width: 360rpx;
+  padding: 56rpx 24rpx;
+  border-radius: 24rpx;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24rpx;
+}
+.sub-spin {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 999rpx;
+  border: 6rpx solid rgba(33, 185, 155, 0.25);
+  border-top-color: #21b99b;
+  animation: sub-rot 0.9s linear infinite;
+}
+@keyframes sub-rot { to { transform: rotate(360deg); } }
+.sub-t { font-size: 28rpx; color: #131311; }
+
+/* ── 点词释义（底部弹层）── */
+.ws { display: flex; flex-direction: column; gap: 16rpx; }
+.ws-top { display: flex; align-items: center; justify-content: space-between; }
+.ws-word {
+  font-family: Georgia, 'Times New Roman', 'Songti SC', serif;
+  font-size: 56rpx;
+  line-height: 1.2;
+  color: var(--tk-page-on, #131311);
+}
+.ws-speak {
+  width: 64rpx; height: 64rpx;
+  border-radius: 999rpx;
+  background: var(--tk-surface-strong, #e2e2e2);
+  display: flex; align-items: center; justify-content: center;
+}
+.ws-speak-ic { font-size: 32rpx; }
+.ws-ipa { font-size: 26rpx; line-height: 1.4; color: var(--tk-page-on-50, rgba(19,19,17,.5)); }
+.ws-meaning { font-size: 30rpx; line-height: 1.5; color: var(--tk-page-on, #131311); }
+.ws-tip { font-size: 24rpx; line-height: 1.5; color: var(--tk-page-on-50, rgba(19,19,17,.5)); }
+.ws-close {
+  margin-top: 8rpx;
+  height: 88rpx;
+  border-radius: 999rpx;
+  background: var(--tk-primary, #2b142c);
+  color: #ffffff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 28rpx;
+}
+
+/* ── 分类选择（底部浮层）── */
+.cat { display: flex; flex-direction: column; gap: 16rpx; }
+.cat-title { font-size: 26rpx; color: var(--tk-page-on-50, rgba(19,19,17,.5)); }
+/* scroll-view 的 scroll-y 需要一个确定高度（max-height 在部分基础库下不滚） */
+.cat-list { height: 56vh; }
+.cat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24rpx 8rpx;
+  border-bottom: 2rpx solid var(--tk-surface-strong, #e2e2e2);
+}
+.cat-name { font-size: 30rpx; color: var(--tk-page-on, #131311); }
+.cat-count { font-size: 24rpx; color: var(--tk-page-on-50, rgba(19,19,17,.5)); }
+.cat-on .cat-name { color: var(--tk-accent, #ef7203); font-weight: 600; }
+.cat-dim .cat-name { color: var(--tk-page-on-50, rgba(19,19,17,.5)); }
+
+/* ⭐ 原声读到这个词：一块柔和的高亮底 */
+.sl-word-on { background: rgba(255, 255, 255, 0.72); }
+
+/* ⭐ 操作按钮下方：难度 + 参与人数 */
+.dm-stack { display: flex; align-items: center; }
+.dm-av {
+  width: 32rpx; height: 32rpx;
+  border-radius: 999rpx;
+  border: 2rpx solid var(--tk-page, #ffffff);
+  /* 每个头像向左压 4px（8rpx） */
+  margin-left: -8rpx;
+}
+.dm-av:first-child { margin-left: 0; }
+.dock-meta {
+  /* 已录态它挂在 .ov（pointer-events:none）里，必须自己重新打开命中 */
+  pointer-events: auto;
+  margin-top: 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* 头像堆栈与后面文字之间 8px（16rpx） */
+  gap: 16rpx;
+}
+.dock-people { font-size: 24rpx; opacity: 0.6; }
+.dock-chev { font-size: 24rpx; opacity: 0.5; }
+
+/* ── 已参与战绩面板（底部）──
+ * 尺寸照 Figma 新稿（1195 那批里「重新录音，再次挑战」那张）：
+ *   面板内容宽 349 · 段间距 16 · 头部 32 · 灰卡 88（pad 24 / r8）· 句子 100 · 两个按钮各 48。
+ *   1px = 2rpx。
+ */
+.jp {
+  display: flex;
+  flex-direction: column;
+  gap: 32rpx;
+  /* 抽屉外壳（bottom-sheet）只给左右 padding；上下间距由内容自己给 */
+  padding: 16rpx 0 16rpx;
+}
+
+/* 头部：波形 + 时长（fs12） · 名次（fs14） */
+.jp-head { display: flex; align-items: center; justify-content: space-between; height: 64rpx; }
+.jp-play { display: flex; align-items: center; gap: 16rpx; }
+.jp-wave { display: flex; align-items: center; gap: 4rpx; height: 40rpx; }
+.jp-wbar { width: 4rpx; border-radius: 2rpx; background: var(--tk-page-on, #131311); opacity: 0.55; }
+.jp-dur { font-size: 24rpx; line-height: 1; color: var(--tk-page-on, #131311); }
+.jp-pos { display: flex; align-items: center; gap: 8rpx; font-size: 28rpx; color: var(--tk-page-on, #131311); }
+.jp-pos-t { font-size: 28rpx; }
+.jp-chev { font-size: 32rpx; opacity: 0.75; }
+
+/* 灰卡：分数 + 四维（pad 24px = 48rpx，r 8px = 16rpx） */
+.jp-card {
+  display: flex;
+  align-items: center;
+  gap: 32rpx;
+  padding: 48rpx;
+  border-radius: 16rpx;
+  background: var(--tk-surface, #f6f6f6);
+}
+.jp-big {
+  flex: none;
+  display: flex;
+  /* ⭐ 小数与整数**顶对齐**（不是基线）：设计稿里 .7 的顶与 98 的顶齐平 */
+  align-items: flex-start;
+  color: #21b99b;
+  font-variant-numeric: tabular-nums;
+}
+.jp-big-int { font-size: 72rpx; line-height: 72rpx; font-weight: 400; }
+/* ⭐ 小数点后的小一号（设计稿：整数大、小数小） */
+.jp-big-dec { font-size: 32rpx; line-height: 32rpx; font-weight: 400; }
+.jp-dims {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  /* ⭐ 分值列表整体**右对齐**（条的右端贴齐灰卡右边距） */
+  justify-content: flex-end;
+  gap: 16rpx 24rpx;
+}
+/* ⚠️ 每格 180rpx（两列 + 24rpx 间距 = 384rpx）—— 再宽就会被挤成一列。
+   分数实际占的宽度约 160rpx（4 位数字），卡内可用宽度 ≈ 396rpx。 */
+.jp-dim { width: 180rpx; height: 32rpx; display: flex; align-items: center; gap: 12rpx; }
+.jp-dim-t { font-size: 24rpx; color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5)); white-space: nowrap; }
+.jp-bar { flex: 1; height: 16rpx; border-radius: 9999rpx; background: rgba(43, 20, 44, 0.08); overflow: hidden; }
+.jp-bar-in { height: 100%; border-radius: 9999rpx; background: #ef9a3a; }
+
+/* 逐词：fs 24px（48rpx）· 行高 32px（64rpx） */
+.jp-sentence { display: flex; flex-wrap: wrap; }
+.jp-word {
+  font-family: Georgia, 'Times New Roman', 'Songti SC', serif;
+  font-size: 48rpx;
+  line-height: 64rpx;
+  /* ⚠️ 词块自己带左右 padding（稿里 word 实例是 4px 内边距）——
+     只靠 margin 会给一种"单词粘在一起"的观感。 */
+  padding: 0 8rpx;
+}
+
+/* 两个按钮：48px（96rpx）高、全圆、图标 20px（40rpx）、文字 14px（28rpx） */
+.jp-cta {
+  height: 96rpx;
+  border-radius: 9999rpx;
+  background: var(--tk-primary, #2b142c);
+  color: #ffffff;
+  display: flex; align-items: center; justify-content: center; gap: 16rpx;
+}
+.jp-cta-ic { font-size: 40rpx; }
+.jp-cta-t { font-size: 28rpx; }
+
+/* 邀请：与上面那颗深色 CTA **同宽**（整行拉通） */
+.jp-invite {
+  /* ⚠️ 原生 button 的默认宽度/外边距会把它缩成"随内容"，和上面那颗 CTA 不齐 —— 硬拉通 */
+  width: 100% !important;
+  align-self: stretch;
+  height: 96rpx;
+  margin: 0;
+  padding: 0 32rpx;
+  border: none;
+  border-radius: 9999rpx;
+  background: var(--tk-surface, #f6f6f6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16rpx;
+  font-size: 28rpx;
+  line-height: 1;
+  color: var(--tk-page-on, #131311);
+  box-sizing: border-box;
+}
+.jp-invite::after { border: none; }
+.jp-invite-ic { font-size: 40rpx; opacity: 0.85; flex: none; }
+/* ⚠️ 文字不许折行（稿里那处折成两行是 mock 的宽度问题，不照抄） */
+.jp-invite text { white-space: nowrap; }
+
+/* ⭐ 原声播放时的底部多色渐变光：紫 / 绿 / 蓝三团（颜色由 JS 按当前卡背景算），贴在底边、向上淡出。
+ *    ⚠️ 只在播放时淡入；呼吸用 opacity 的 keyframes —— 不做缩放，避免边缘抖动。
+ *    ⚠️ pointer-events: none，且 z-index 低于 dock（90）/ 覆盖层（95），不挡操作。 */
+.np-glow {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 44vh;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 420ms ease;
+  /* ⭐ 三团颜色由 JS 按当前卡背景算好（--np-c1/2/3）；兜底是原来那组紫绿蓝 */
+  background:
+    radial-gradient(55% 90% at 16% 100%, var(--np-c1, rgba(188, 166, 255, 0.6)), transparent 72%),
+    radial-gradient(60% 95% at 48% 100%, var(--np-c2, rgba(140, 226, 192, 0.5)), transparent 72%),
+    radial-gradient(55% 90% at 84% 100%, var(--np-c3, rgba(150, 192, 255, 0.55)), transparent 72%);
+  filter: blur(18rpx);
+}
+.np-glow-on {
+  /* ⭐ 亮度由响度包络驱动（--np-opacity 由 JS 每 ~40ms 写一次）；过渡做平滑 */
+  opacity: var(--np-opacity, 0.8);
+  transition: opacity 90ms linear;
+}
+/* ⚠️ 没有响度包络的老句子：退回慢慢的呼吸动画 */
+.np-glow-on.np-glow-breath {
+  animation: np-glow-breathe 2.8s ease-in-out infinite;
+}
+@keyframes np-glow-breathe {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}

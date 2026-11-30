@@ -6,7 +6,7 @@
  */
 
 .pf-card {
-  background: #ffffff;
+  background: var(--tk-surface, #f6f6f6);
   border-radius: 20rpx;
   overflow: hidden;
 }

@@ -10,11 +10,11 @@ import {
 } from './cookies'
 
 describe('cookieBaseOf —— 难度基准', () => {
-  it('初级 10 / 中级 20 / 高级 30 / 专家 40', () => {
-    expect([0, 1, 2, 3].map((l) => cookieBaseOf(l as 0 | 1 | 2 | 3))).toEqual([10, 20, 30, 40])
+  it('A1 10 / A2 20 / B1 30 / B2 40 / C1 50 / C2 60', () => {
+    expect([0, 1, 2, 3, 4, 5].map((l) => cookieBaseOf(l as 0 | 1 | 2 | 3 | 4 | 5))).toEqual([10, 20, 30, 40, 50, 60])
   })
 
-  it('⚠️ 难度未知（老内容 / null）按初级兜底 —— 不报错，也不给 0', () => {
+  it('⚠️ 难度未知（老内容 / null）按 A1 兜底 —— 不报错，也不给 0', () => {
     expect(cookieBaseOf(null)).toBe(10)
     expect(cookieBaseOf(undefined)).toBe(10)
   })
@@ -77,18 +77,18 @@ describe('cookieAwardOf —— 攻克才给饼干', () => {
     expect(cookieAwardOf({ ...base, score: 80, bestInSentence: 60 }).earned).toBe(0)
   })
 
-  it('难度基准参与计算：专家句 × 100% = 40', () => {
+  it('难度基准参与计算：B2 句 × 100% = 40', () => {
     expect(cookieAwardOf({ ...base, difficulty: 3, score: 90, bestInSentence: null }).earned).toBe(40)
   })
 
-  it('名次系数参与计算：专家 × 10% = 4', () => {
+  it('名次系数参与计算：B2 × 10% = 4', () => {
     expect(
       cookieAwardOf({ ...base, difficulty: 3, score: 90, bestInSentence: null, percentile: 0.95 })
         .earned,
     ).toBe(4)
   })
 
-  it('⚠️ 名次差到 10% 时不为 0 —— 圆整后是 1（初级 10 × 0.1）', () => {
+  it('⚠️ 名次差到 10% 时不为 0 —— 圆整后是 1（A1 10 × 0.1）', () => {
     expect(
       cookieAwardOf({ ...base, difficulty: 0, score: 90, bestInSentence: null, percentile: 0.95 })
         .earned,

@@ -1,7 +1,19 @@
 import { plainWordsOf } from '@jushuo/shared'
 
-import { confirmSubmission, fetchEnergy, fetchSubmissionAudio, fetchSubmissionStatus, submitReading } from '../../lib/api/client'
+import { fetchArticleContent } from '../../lib/content'
+
+import {
+  ApiError,
+  claimAdEnergy,
+  confirmSubmission,
+  fetchSubmissionAudio,
+  fetchSubmissionStatus,
+  submitReading,
+} from '../../lib/api/client'
+import { adRewardToast } from '../../lib/ad-energy'
+import { showRewardedAd } from '../../lib/rewarded-ad'
 import { newAttemptId, uploadAudio } from '../../lib/api/upload'
+import { newRequestId } from '../../lib/request-id'
 import { playAudioUrl, stopAudio } from '../../lib/audio/play'
 import {
   clearParticipate,
@@ -47,18 +59,15 @@ interface Scratch {
   resultOf: string
   /** 已经自动弹过面板的 submissionId */
   popped: string
-  /** 这一轮轮询是「进页面补问」吗（= 不自动弹面板） */
-  silent: boolean
   /** 这一把录音的时长（服务端结果里给的，比本地缓存准） */
   pendingDurationMs: number
+  /**
+   * ⭐ 这一把录音的**波形质量**（录音器在 done 里给的）：净说话时长 / 峰值。
+   * ⚠️ 只在当前会话里有意义（从缓存恢复的录音拿不到）⇒ 拿不到就只按时长判。
+   */
+  quality: { voicedMs: number; peakRms: number } | null
   pollTimer: ReturnType<typeof setInterval> | null
   pollCount: number
-  /**
-   * ⭐ **为「等批语」额外问了几轮**（见 COMMENT_WAIT_MAX）。
-   * ⚠️ 与 `pollCount` 分开计：出分那一次已经用掉一次轮询了，
-   *    而"分数还没出来"与"分数出来了、批语还在写"是两件事。
-   */
-  commentWaits: number
   /**
    * ⭐ 战绩**刚被刷新**、正等着新的 bestScore 回来做数字滚动（见 rollScore）。
    * ⚠️ 它只由 `onPanelConfirm` 置上 —— 别的路径（换页、普通广播）不该触发滚动。
@@ -93,16 +102,6 @@ const ROLL_FRAME_MS = 16
 const POLL_MS = 1500
 /** 最多问这么多次（之后不再自动问；用户可以手动重试，状态仍在，见 prd） */
 const POLL_MAX = 80
-/**
- * ⭐⭐ **出分之后，为等那条 AI 批语再问几轮**（prd §7.2b：分数先出、批语随后补）。
- *
- * ⚠️ 为什么要有这个数：服务端出分**不等**模型了（`services/scoring.ts` 现在先翻 `scored`，
- *    批语由其后的 `attachCoachRemark` 补写）⇒ 拿到的第一份结果里**常常还没有批语**。
- *    不问的话，用户在这一屏上永远看不到它（要退出再进、靠"进页面补问"才有）。
- * ⚠️ 8 轮 × 1.5 秒 ≈ 12 秒：比模型自己的超时（12 秒）只多一点点 ——
- *    等不到就是这次没有批语，不再赖着轮询（服务端给 `aiCommentPending` 才问）。
- */
-const COMMENT_WAIT_MAX = 8
 /** 录音短于这个时长直接判"没读"（绝对下限；再和标准音比一次） */
 const MIN_RECORD_MS = 1500
 
@@ -121,11 +120,11 @@ Component({
   data: {
     // ── 录音面板 ──
     recorderVisible: false,
-    // ── 能量面板 ──
-    energyVisible: false,
-    energyPhase: 'precheck' as 'precheck' | 'ask',
-    cost: 0,
-    balance: 0,
+    /**
+     * 录音面板的逐词音标（`{ text, ipa }[]`）—— 打开面板时**异步**取（有会话缓存）。
+     * ⚠️ 拿不到就空数组：面板退回整句纯文本，录音照常开始。
+     */
+    recWords: [] as Array<{ text: string; ipa: string }>,
     // ── 粗筛/错误提示（本地小面板，不是组件：它只属于这条流程）──
     notice: '',
     noticeVisible: false,
@@ -145,13 +144,6 @@ Component({
     panelPassLine: -1,
     /** 这一把录音的时长（面板头部显示成 00:23） */
     panelDurationMs: 0,
-    /**
-     * ⭐⭐ **这一把的 AI 锐评**（prd §7.2b）。
-     * ⚠️ 服务端**不等**它：出分那一刻它常常还没写好（见 services/scoring.ts 的
-     *    `attachCoachRemark`）⇒ 面板先弹、批语随后由轮询补进来（`patchPanelComment`）。
-     * ⚠️ 空串 = 这次没有批语（没配大模型 / 那次调用失败）⇒ 面板里那一格不渲染。
-     */
-    panelComment: '',
     /**
      * ⭐ 词数 —— 录音面板的**静音自停**要用它。
      * ⚠️⚠️ 必须由**正文**兜底算出来：`autoStopAfter` 的第一条就是 `wordCount <= 0 ⇒ false`，
@@ -177,11 +169,10 @@ Component({
       resultOf: '',
       /** 这一把的结果面板已经自动弹过了吗 —— 避免每次进页面都弹一次 */
       popped: '',
-      silent: false,
       pendingDurationMs: 0,
+      quality: null,
       pollTimer: null,
       pollCount: 0,
-      commentWaits: 0,
       awaitRoll: false,
       prevBest: null,
       rollToken: 0,
@@ -191,7 +182,14 @@ Component({
   observers: {
     /** 换句子 ⇒ 重新拼一次状态（首页会在多张卡之间切换） */
     'articleId, bestScore'() {
-      this.setData({ wordCount: plainWordsOf(this.data.text ?? '').length })
+      // 换句子 ⇒ 上一句的音标立刻作废（否则新句子上会挂着旧词的音标）
+      this.setData({ wordCount: plainWordsOf(this.data.text ?? '').length, recWords: [] })
+      /**
+       * ⚠️ **提前**取词表（不等点麦）：打开面板那一刻才发请求的话，
+       *    前几百毫秒的录音面板是没有音标的（看起来像"音标没做出来"）。
+       *    这里在句子切换时就拉一次，点麦时通常已经命中会话缓存。
+       */
+      void this.loadRecWords()
       /**
        * ⭐⭐ **战绩刷新 ⇒ 数字滚上去**（用户 2026-10-15 定：点更新、弹窗关掉之后，
        *    卡片上那个战绩数字要有数字动画）。
@@ -295,10 +293,11 @@ Component({
 
       /** 有在路上的提交 ⇒ 接着问（可能上次离开时还没出分） */
       /**
-       * ⚠️ 这一次是「**进来补问**」（不是用户刚提交）⇒ `silent`：
-       *    把状态补对就够了，**不要**自动弹面板 —— 用户没在等它。
+       * ⚠️ 进页面时补问上一次没结清的那一把 —— 照常轮询。
+       *    结果一到就弹面板（见 applyResult 的说明）：新首页没有「分数 + ›」那个入口，
+       *    不弹的话用户永远确认不了这一把。
        */
-      if (pending && !cache?.confirmed && this.data.state === 'checking') this.startPoll(true)
+      if (pending && !cache?.confirmed && this.data.state === 'checking') this.startPoll()
     },
 
     /**
@@ -306,13 +305,19 @@ Component({
      * ⚠️ 一起给**我那段录音的时长** —— 参与区那颗试听要显示成 00:33（设计稿 539:871）。
      *    优先用"这把结果里的时长"（服务端记录的），否则用本地缓存里那段录音的。
      */
-    emitState(state: RecordState, score: number | null) {
+    emitState(state: RecordState, score: number | null, fresh = false) {
       const durationMs = this.data.scratch.pendingDurationMs || this.data.scratch.cache?.durationMs || 0
       this.triggerEvent('state', {
         articleId: this.data.articleId,
         state,
         score: score === null ? -1 : score,
         durationMs,
+        /**
+         * ⭐ `fresh` = **这一次**提交刚发生在当前会话里（用户刚点完 ✓）。
+         * ⚠️ 进页面时"补问上一次没结清的那一把"是 checking 但 fresh=false ——
+         *    首页据此**不**弹整页「口语测评中」（那个 loading 只属于刚提交的那一下）。
+         */
+        fresh,
       })
     },
 
@@ -386,6 +391,29 @@ Component({
       /** ⚠️ 已经有一段没提交的录音时不重录（那是"重录"那条路，见 onRedo） */
       if (cache && cache.audioPath && !cache.submissionId) return
       this.setData({ recorderVisible: true })
+      /** ⚠️ 不 await：录音**立刻开始**，音标晚几百毫秒出现即可（缓存命中时是同步的） */
+      void this.loadRecWords()
+    },
+
+    /**
+     * 取这一句的词表（音标）—— 走 `fetchArticleContent` 的会话缓存：
+     * 从竞技场页进来的通常已缓存，首页则是一次详情请求。
+     * ⚠️ 失败静默：音标没有就不显示，绝不拦住录音。
+     */
+    async loadRecWords() {
+      const id = this.data.articleId
+      if (!id) return
+      try {
+        const detail = await fetchArticleContent(id)
+        // 期间换了句子 / 关了面板 ⇒ 丢掉这次结果
+        if (this.data.articleId !== id) return
+        const words = (detail.words ?? [])
+          .map((w) => ({ text: String(w.text ?? ''), ipa: String(w.ipa ?? '') }))
+          .filter((w) => w.text !== '')
+        this.setData({ recWords: words })
+      } catch {
+        /* 音标是锦上添花：拿不到就退回整句纯文本 */
+      }
     },
 
     /** `recoded` 的 ↺ —— 重录：丢掉旧那段再录（⚠️ 幂等键也跟着换新，因为文件变了） */
@@ -470,8 +498,19 @@ Component({
     },
 
     // ── ② 录完 ────────────────────────────────────────────────
-    onRecorderDone(e: WechatMiniprogram.CustomEvent<{ audioPath: string; durationMs: number }>) {
+    onRecorderDone(
+      e: WechatMiniprogram.CustomEvent<{
+        audioPath: string
+        durationMs: number
+        voicedMs?: number
+        peakRms?: number
+      }>,
+    ) {
       const { audioPath, durationMs } = e.detail
+      this.data.scratch.quality = {
+        voicedMs: Number(e.detail.voicedMs) || 0,
+        peakRms: Number(e.detail.peakRms) || 0,
+      }
       const articleId = this.data.articleId
       if (!articleId || !audioPath) return
 
@@ -523,9 +562,16 @@ Component({
      */
     precheck(recordedMs: number): boolean {
       const std = Number(this.data.stdDurationMs)
-      if (recordedMs < MIN_RECORD_MS) {
-        this.showNotice('这次只录到 ' + Math.round(recordedMs / 1000) + ' 秒，太短了 —— 请完整读一遍')
+      /** ⭐ 不合格一律走**系统弹窗**（用户 2026-11-29 定），不再用页面里那块小面板 */
+      const fail = (reason: string): false => {
+        /** ⭐ 系统浮层也要先停声音（用户 2026-11-30 定的原则） */
+        stopAudio()
+        wx.showModal({ title: '不合格', content: reason, showCancel: false, confirmText: '重新朗读' })
         return false
+      }
+
+      if (recordedMs < MIN_RECORD_MS) {
+        return fail('这次只录到 ' + Math.round(recordedMs / 1000) + ' 秒，太短了 —— 请完整读一遍')
       }
       /**
        * ⚠️ 与标准音比用的是**宽**阈值（0.6）：
@@ -533,8 +579,20 @@ Component({
        *    拿不到真正的开口时刻 ⇒ 卡太紧会把正常的快读拦下来。
        */
       if (std > 2000 && recordedMs < std * 0.6) {
-        this.showNotice('好像没读完，建议重新读一遍')
-        return false
+        return fail('好像没读完，建议重新读一遍')
+      }
+      /**
+       * ⭐ **波形粗筛**（录音器在 done 里给的净说话时长 / 峰值）：
+       *    · 大部分是静音 ⇒ 没有开口 / 麦克风没收到声音；
+       *    · 峰值太低 ⇒ 距离太远或麦克风被挡。
+       * ⚠️ 拿不到质量（从缓存恢复的那段）就只按时长判 —— 不能凭默认值判"不合格"。
+       */
+      const q = this.data.scratch.quality
+      if (q && q.voicedMs > 0 && recordedMs > 2000 && q.voicedMs < recordedMs * 0.25) {
+        return fail('这段录音大部分是静音 —— 请靠近麦克风，完整读一遍')
+      }
+      if (q && q.peakRms > 0 && q.peakRms < 0.005) {
+        return fail('几乎没有收到声音 —— 检查麦克风后重新读一遍')
       }
       return true
     },
@@ -544,7 +602,7 @@ Component({
       const cache = this.data.scratch.cache
       if (!cache || !cache.audioPath) return
       if (!this.precheck(cache.durationMs)) return
-      this.openEnergy()
+      void this.startSubmit()
     },
 
     showNotice(message: string) {
@@ -554,55 +612,52 @@ Component({
       this.setData({ noticeVisible: false })
     },
 
-    // ── ④ 能量面板 ────────────────────────────────────────────
     /**
-     * ⚠️ 余额**问服务端要**（`fetchEnergy` 顺带做当天补足）——
-     *    端侧绝不自己算余额，那是第二份真相。
+     * ⭐⭐ **提交**（本地粗筛通过之后）—— 先切 `checking`，再做上传。
+     * ⚠️ 能量不再有确认面板：服务端**静默扣 20%**，扣不动（不足 20%）才回 429，
+     *    那时再弹「看广告恢复」（见 promptEnergy）。
      */
-    async openEnergy() {
-      this.setData({ energyVisible: true, energyPhase: 'precheck' })
-      try {
-        const r = await fetchEnergy()
-        this.setData({ energyPhase: 'ask', cost: r.perChallenge, balance: r.energy })
-      } catch {
-        /**
-         * ⚠️ 权威检查没做完（连不上 / 身份过期）⇒ **不摆一个没有出口的弹窗**：
-         *    关掉它，在页面上挂一句人话 —— 用户此刻要做的是"检查网络、再点一次"。
-         */
-        this.setData({ energyVisible: false })
-        this.showNotice('没连上服务器，再点一次')
-      }
-    },
-
-    /** 取消 ⇒ 面板关掉，入口**停在 recoded**（录音还在、状态不变） */
-    onEnergyCancel() {
-      this.setData({ energyVisible: false })
-    },
-
-    onEnergyGo() {
-      this.setData({ energyVisible: false })
-      wx.navigateTo({ url: '/pages/me/energy/energy' })
-    },
-
-    /**
-     * ⭐⭐ **能量面板点「确认」** —— 先切 `checking`，再做上传。
-     *
-     * ⚠️⚠️ 上传是**几秒级**的动作（音频要进对象存储），而 `checking` 才是"这一把已经在路上"
-     *    该有的样子。原来是在 `submit()` 里等"上传 + 受理"都回来了才 `restore()`
-     *    ⇒ 那几秒卡片**还停在 `recoded`**：界面上什么都不像在处理，
-     *    而 **✓ 还在**（用户可以再点一次 ⇒ 重复提交同一段音频）。
-     *    ⚠️ 切成 `checking` 之后那颗 ✓ 就不再渲染（设计稿里 `checking` 是「试听 + 转圈」）
-     *      ⇒ **重复提交在结构上就不可能发生**，不用再加一把锁。
-     */
-    async onEnergyConfirm() {
-      this.setData({ energyVisible: false })
-      /** ⚠️ 没有可提交的东西就什么都别切（否则会永远停在转圈上） */
+    async startSubmit() {
       const cache = this.data.scratch.cache
       if (this.data.articleId && cache && cache.audioPath) {
         this.setData({ state: 'checking' })
-        this.emitState('checking', null)
+        this.emitState('checking', null, true)
       }
       await this.submit()
+    },
+
+    /**
+     * ⭐ **能量用完** ⇒ 系统弹窗 → 看激励视频 → 补到满 → toast「能量已恢复」。
+     * ⚠️ 服务端验不了"真看完了"，这里只认 `onClose.isEnded === true`（官方红线）。
+     * ⚠️ 没看完 = 不发奖；补发失败要说出来（承诺了不发是违规）。
+     */
+    async promptEnergy() {
+      /** ⭐ 系统浮层也要先停声音（用户 2026-11-30 定的原则） */
+      stopAudio()
+      const go = await new Promise<boolean>((resolve) => {
+        wx.showModal({
+          title: '能量消耗完了',
+          content: '点击观看广告恢复能量',
+          confirmText: '看广告',
+          cancelText: '取消',
+          success: (r) => resolve(r.confirm === true),
+          fail: () => resolve(false),
+        })
+      })
+      if (!go) return
+      const ad = await showRewardedAd()
+      if (!ad.ok) {
+        this.showNotice(ad.errorText || '广告加载失败，稍后再试')
+        return
+      }
+      if (!ad.ended) return
+      try {
+        const res = await claimAdEnergy(newRequestId('ad'))
+        const text = adRewardToast(res)
+        if (text) wx.showToast({ title: text, icon: 'none' })
+      } catch {
+        wx.showToast({ title: '能量恢复没成功，稍后再试', icon: 'none' })
+      }
     },
 
     // ── ⑤ 上传 + 提交 + 轮询 ──────────────────────────────────
@@ -628,31 +683,30 @@ Component({
         this.data.scratch.popped = ''
         /** ⭐ 已有 result（幂等命中，例如同一段音频重发）⇒ 直接进 scored，不必轮询 */
         if (res.result) this.data.scratch.resultOf = res.submissionId
-        if (res.status === 'scored' && res.result) this.applyResult(res, true)
+        if (res.status === 'scored' && res.result) this.applyResult(res)
         this.restore()
         if (res.status !== 'scored') this.startPoll()
       } catch (err) {
         /**
-         * ⚠️⚠️ **失败要退回 `recoded`** —— 进来时已经把状态切到 `checking` 了（见 onEnergyConfirm），
+         * ⚠️⚠️ **失败要退回 `recoded`** —— 进来时已经把状态切到 `checking` 了，
          *    不退回就会**永远停在转圈上**，而那段录音明明还在本地。
          *    `restore()` 按缓存重拼：有 `audioPath`、没有 `submissionId` ⇒ `recoded` ✅
          *    （用户可以再点一次 ✓ 重试，不必重录）。
          */
         this.restore()
+        /** ⭐ 能量不足 ⇒ 弹「看广告恢复」，不是一句普通的提交失败 */
+        if (err instanceof ApiError && err.code === 'ENERGY_EXHAUSTED') {
+          void this.promptEnergy()
+          return
+        }
         this.showNotice((err as Error).message || '提交失败，请重试')
       }
     },
 
-    /**
-     * 开始轮询这一把的结果。
-     * @param silent `true` = **进页面补问**（用户没在等它）⇒ 出分时**不**自动弹面板。
-     *   ⚠️ 只有"用户刚点确认提交"那一次才允许自动弹 —— 否则每次进页面都会弹一遍。
-     */
-    startPoll(silent = false) {
-      this.data.scratch.silent = silent
+    /** 开始轮询这一把的结果（出分就弹面板，见 applyResult 的说明） */
+    startPoll() {
       this.stopPoll()
       this.data.scratch.pollCount = 0
-      this.data.scratch.commentWaits = 0
       this.data.scratch.pollTimer = setInterval(() => {
         void this.pollOnce()
       }, POLL_MS)
@@ -683,29 +737,12 @@ Component({
           return
         }
         /**
-         * ⭐⭐ **分数与批语是分两趟到的**（prd §7.2b：分数先出、批语随后补）——
-         *    服务端翻 `scored` 时不等模型，所以这一趟里 `aiComment` **通常还没有**。
-         *    ⇒ 不能一拿到 `scored` 就 `stopPoll`，否则用户在这一屏上永远看不到批语
-         *      （要退出再进、靠"进页面补问"才有）。
+         * ⚠️ 出分即完成：**不再为「AI 批语」多问几轮**（那一格已从面板删掉，见 prd §7.2b 的现状）。
+         *    分数一到就落进面板、然后停轮询。
          */
-        const result = r.result as { aiComment?: string; aiCommentPending?: boolean } | undefined
-        const first = this.data.scratch.resultOf !== r.submissionId
         this.data.scratch.resultOf = r.submissionId
-        if (r.result) {
-          /** 第一趟：整包落进面板（该弹就弹）；后续几趟：**只补批语那一格** */
-          if (first) this.applyResult(r, !this.data.scratch.silent)
-          else if (result?.aiComment) this.patchPanelComment(result.aiComment)
-        }
+        if (r.result) this.applyResult(r)
         this.restore()
-        /** ⭐ 服务端说"批语还在写" ⇒ 再问几轮（上限 COMMENT_WAIT_MAX）；否则到此为止 */
-        if (
-          result?.aiCommentPending &&
-          !result.aiComment &&
-          this.data.scratch.commentWaits < COMMENT_WAIT_MAX
-        ) {
-          this.data.scratch.commentWaits += 1
-          return
-        }
         this.stopPoll()
       } catch {
         /** ⚠️ 一次问不到不算失败（网络抖一下很正常）—— 下一次接着问 */
@@ -713,22 +750,10 @@ Component({
     },
 
     /**
-     * ⭐ **迟到的批语补进面板**（prd §7.2b：分数先出、批语随后补）。
-     *
-     * ⚠️⚠️ 只动 `panelComment` 这一格：**绝不许动 `panelVisible`** ——
-     *    `applyResult` 里那个字段是按"这一趟该不该弹面板"算出来的，
-     *    补批语时再算一次会把**用户正看着的面板关掉**。
-     */
-    patchPanelComment(comment: string) {
-      if (!comment) return
-      this.setData({ panelComment: comment })
-    },
-
-    /**
      * ⭐ 出分：入口**立刻**变 `scored`（`restore()` 拼出来的），
      *    而面板**只有当这条流程还在这一页上时才弹**（prd：面板弹出与按钮状态**不耦合**）。
      */
-    applyResult(r: { result?: unknown; submissionId: string }, pop = true) {
+    applyResult(r: { result?: unknown; submissionId: string }) {
       const result = r.result as {
         score: number
         parts?: unknown
@@ -738,8 +763,6 @@ Component({
         previousBest?: number | null
         /** 这段录音多长（毫秒）—— 参与区那颗试听显示成 00:33 */
         durationMs?: number
-        /** ⭐ 这一把的 AI 锐评（prd §7.2b）—— 出分那一刻常常还没有，由轮询补（见 pollOnce） */
-        aiComment?: string
       }
       const prevRaw = result.previousBest
       const hasPrev = typeof prevRaw === 'number' && prevRaw >= 0
@@ -752,12 +775,11 @@ Component({
         this.data.scratch.pendingDurationMs = result.durationMs
       }
       /**
-       * ⚠️ **面板弹不弹，与"入口变 scored"是两件事**（prd §7.2：这两者不耦合）。
-       *    `pop` 为 false 的情形只有一种：**进页面补问**（用户没在等它，弹出来会莫名其妙）。
-       *    ⚠️ 同一把**只自动弹一次**（`popped`）—— 否则每次轮询/每次进页面都弹一遍。
-       *    用户想再看：点卡片上的分数/›（`onOpenPanel`）。
+       * ⭐ **出分就弹面板**（不管是刚提交的，还是进页面补问到的）。
+       * ⚠️ 为什么补问也要弹：新首页没有「分数 + ›」那个入口，不弹用户就没法确认这一把。
+       * ⚠️ 同一把**只自动弹一次**（`popped`）—— 否则每次轮询/每次进页面都弹一遍。
        */
-      const shouldPop = pop && this.data.scratch.popped !== r.submissionId
+      const shouldPop = this.data.scratch.popped !== r.submissionId
       if (shouldPop) this.data.scratch.popped = r.submissionId
       this.setData({
         panelVisible: shouldPop,
@@ -773,8 +795,6 @@ Component({
         panelPassLine:
           result.cookies && typeof result.cookies.passLine === 'number' ? result.cookies.passLine : -1,
         panelDurationMs: this.data.scratch.pendingDurationMs || this.data.scratch.cache?.durationMs || 0,
-        /** ⭐ 这一把的锐评（拿不到就是空串 ⇒ 面板不渲染那一格） */
-        panelComment: result.aiComment ?? '',
       })
     },
 

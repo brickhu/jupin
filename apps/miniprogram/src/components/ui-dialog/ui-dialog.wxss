@@ -105,6 +105,24 @@
 }
 
 /*
+ * ⭐ full：铺满整屏（整页录音态）。
+ * ⚠️ 选择器带「.ud-panel」（0-2-0）⇒ 压过「.ud-panel-center」（0-1-0），
+ *    不依赖样式表加载顺序。
+ */
+.ud-panel.ud-panel-full {
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  min-height: 100vh;
+  border-radius: 0;
+  padding: 0;
+  transform: none;
+}
+.ud-panel.ud-panel-full.ud-on {
+  transform: none;
+}
+
+/*
  * bottom：100vw 贴底 + 从下往上滑出。
  * ⚠️ 宽度用 left/right 都贴 0 表达（等价 100vw，且不依赖 vw 单位）。
  * ⚠️ 圆角只留上面两个：贴着屏幕底边时，下面两个圆角会把页面底色从角上漏出来。
@@ -152,3 +170,10 @@
 .ud-foot {
   flex-shrink: 0;
 }
+
+/*
+ * ⚠️ **外部类占位** —— 真正的样式由调用方给（「externalClasses: ['panel-class']「，
+ *    例如录音面板的细红边）。这条空规则只为让构建期的「WXML 类名必须有定义」检查通过：
+ *    那个检查看的是静态 WXSS，而外部类是**运行时**由父组件注入的。
+ */
+.panel-class {}

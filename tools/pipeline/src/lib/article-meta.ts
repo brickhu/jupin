@@ -6,7 +6,7 @@
  *    不是给用户的三个量 —— 用户看到的是一枚徽章 + 一句「朗读建议及收益」。
  *    但**判据分要记进正文 JSON（scores）**（2026-09 用户补充）：这样档位能被代码验算。
  *
- * ⚠️ **算术归代码**：模型给三个 1–5 的分，`difficultyFromScores`（shared/level.ts）
+ * ⚠️ **算术归代码**：模型给三个 1–6 的分，`difficultyFromScores`（shared/level.ts）
  *    按 (5×词汇 + 3×发音 + 2×长度)/10 算档位。模型也输出 difficulty，但**代码算的说了算** ——
  *    让 LLM 自己算加权，它总有几个算错，而错了以后正文里的档位就和它自己给的分对不上，
  *    这种「静默算错」除了一个较真的测试没人会发现。
@@ -16,7 +16,7 @@
  *
  * ⚠️ 判据**只由 LLM 给** —— 「脚本先算特征再交给模型」那条路已废弃（2026-09）。
  *    ⚠️ **锚点样本是必须的，别省**：实测踩过 —— 只给四档文字描述时，8 句重判有 7 句上移、
- *    5 句挤在「高级」（天花板效应）；加上每档一句参照样本才散开。
+ *    5 句挤在「B2」（天花板效应）；加上每档一句参照样本才散开。
  *
  * ⚠️⚠️ **纠错与 id**：id = sha256(text)，所以纠错**必须在生成之前定稿** ——
  *    这里返回的 text 就是最终正文；一旦生成完再改一个字，那就是另一条内容，
@@ -28,7 +28,6 @@
 
 import {
   difficultyFromScores,
-  lengthLevelOf,
   normalizeLevel,
   normalizeScores,
   normalizeTags,
@@ -44,7 +43,7 @@ export interface ArticleCandidate {
   /** ⭐ **纠错后的正文** —— 它会成为正文，并据此算 id（见文件头） */
   text: string
   translation: string
-  /** ⭐ 朗读难度档位（0 初级 / 1 中级 / 2 高级 / 3 专家）—— 由 scores 按公式算出，不是模型报的 */
+  /** ⭐ 朗读难度档位（CEFR：0 A1 / 1 A2 / 2 B1 / 3 B2 / 4 C1 / 5 C2）—— 由 scores 按公式算出，不是模型报的 */
   difficulty: ArticleLevel | null
   /**
    * ⭐ 三个判据分 [词汇, 发音, 长度] —— 与 difficulty 一起进正文 JSON。
@@ -100,16 +99,21 @@ const SYSTEM = `你是「句拼」的英语朗读内容编辑。用户给你 N �
   · ⚠️ 修完的 text 会**直接作为正文并据此算 id** —— 每一处改动都必须是你确信的错。
   · 提示：dict_lookup 查不到的词，往往就是拼错/粘错的词。
 
-【第二件事：定难度】先给三个判据各打 1–5 分（词拿不准就用 dict_lookup 查），
+【第二件事：定难度】先给三个判据各打 **1–6** 分（= CEFR A1–C2 六档），
 再按公式合成**一个档位**。⚠️ 三个分和那个档位**都要写进 JSON**（见最后的【输出】）——
 分是你的判据，档位是结论，两者会一起被记下来核对。
 
-① 词汇及句式复杂度（权重 5）
-   L1 小学词汇　L2 初高中词汇　L3 大学四级　L4 六级·考研·雅思6.5　L5 GRE·托福·学术
+① 词汇及句式复杂度（权重 5）—— 对应 CEFR 六档：
+   L1 A1 基础日常（小学高频：I / like / coffee）
+   L2 A2 高频日常（初高中：predict / invent / ordinary）
+   L3 B1 常见话题（大学四级：access / reliable / critical / requires）
+   L4 B2 抽象与专业（六级·考研·雅思6.5：adapt / landscape / competitors / innovation）
+   L5 C1 学术与低频（GRE·托福·学术：assumption / rational / profound / subconscious）
+   L6 C2 近母语（文学/古语/生僻：whence / hitherto / 莎剧式句法、密集典故）
 
    ⚠️⚠️ **算法（别只凭印象拍一个数）**：把句子里的**实词**逐个定档（跳过 the / of / it
    这类功能词），再取**平均分上取整** —— **不是**取最难的那个词，**也不是**取中位数。
-   例：5 个实词 = 3/1/1/1/1 ⇒ 平均 1.4 ⇒ **2 分**；= 4/4/4/2/3 ⇒ 平均 3.4 ⇒ **4 分**。
+   例：5 个实词 = 3/1/1/1/1 ⇒ 平均 1.4 ⇒ **2 分**；= 5/5/5/3/4 ⇒ 平均 4.4 ⇒ **5 分**。
 
    ⚠️⚠️ **逐词定档以你自己的词汇判断为准** —— 你比词表更懂「这个词对中文学习者难不难」。
    （实测过：让词典的 tag / 词频来定档，反而更不准 —— 它的高档位噪声很大，
@@ -118,21 +122,21 @@ const SYSTEM = `你是「句拼」的英语朗读内容编辑。用户给你 N �
    ⚠️ **dict_lookup 只是核实工具，不是判档依据**：
      · 只在你**真的不确定**一个词、或怀疑它是生僻 / 超纲词时才查；
      · 查回来**别拿 tag 当档位**，collins / bnc 同理 —— **词频高 ≠ 中国人觉得它简单**；
-     · **你认识的词就是简单词**，哪怕词典给它 gre；你不认识、觉得晦涩的才往 4–5 放。
+     · **你认识的词就是简单词**，哪怕词典给它 gre；你不认识、觉得晦涩的才往 4–6 放。
    ⚠️ 两个容易看走眼的方向：
      · **别被长相骗**：unreasoning / unjustified / nameless 是 un- / -less 加常见词，
        构词透明 —— 但也**不能因此把整句压到 1**，它们确实让这句话读起来更重；
      · **别看漏真正的硬词**：paralyze（生僻）、sophistication（长而抽象）这类，
        一眼扫过去很容易当成普通词。（拿不准就查一下，但**档位由你定**。）
 
-   ⚠️ 参考（这一维的 1–5 长什么样，定完逐词档后回头比一眼）：
-     1–2：**全是常用词** —— "I like coffee." / "Don't count the days, make the days count."
+   ⚠️ 参考（这一维的 1–6 长什么样，定完逐词档后回头比一眼）：
+     1  ：**全是最高频词** —— "I like coffee." / "Don't count the days…"
+     2  ：常用词 + 一个稍正式的词 —— predict / invent / ordinary
      3  ：混着几个四级词，但都常见 —— access / reliable / requires / critical
      4  ：**一串**六级·考研词 —— adapt / technological / landscape / competitors / embrace / innovation
      5  ：**一串** GRE·托福·学术词 —— assumption / rational / profound / subconscious / intervene
-     ⚠️ 平均分**天然**照顾了「难词占多大比例」这件事，**别再手动往高或往低偏**：
-       满句常用词、只夹一个生僻词的**长句**（FDR 那句），平均下来仍在 2；
-       而**只有三个实词**、其中一个还是 GRE 词的短句，平均就会被顶到 4。
+     6  ：**近母语** —— 文学/古语/生僻词密集，或句法本身是莎剧式的（正常现代英语极少到这里）
+     ⚠️ 平均分**天然**照顾了「难词占多大比例」这件事 —— **别再手动往高或往低偏**。
        ⇒ 逐词定档之后**老实取平均**，不要因为「只有一个难词」就手下留情。
    ⚠️ 但**一个词就足以让句子卡住** —— 这是朗读产品：卡住用户的那个词要写进 advice。
 
@@ -145,6 +149,7 @@ const SYSTEM = `你是「句拼」的英语朗读内容编辑。用户给你 N �
      L4  "The world is like a mirror: Frown at it and it frowns at you; smile, and it smiles too."
                                                             词尾辅音丛密集（/rld/ /nz/ /lz/）+ r 与 l 相邻
      L5  "The sixth sick sheikh's sixth sheep is sick."       /s/ /ʃ/ /θ/ 在短句里反复切换（绕口令式）
+     L6  上面那种绕口 **且** 句子很长（>150 字符），或三种以上易混音素在同一句里交替出现
    数难点的口径（看**数量**，不是看有没有）：
      A 词尾辅音丛：-sks / -sts / -cts / -lms / -nths / -rld / -nz / -lz …
      B 音素反复切换：/s/ 与 /ʃ/ 交替、/θ/ 与 /s/ 连续出现
@@ -152,49 +157,53 @@ const SYSTEM = `你是「句拼」的英语朗读内容编辑。用户给你 N �
      D 必须连读 / 弱读 / 失爆才自然的地方（每处算一处）
      E 不认识的词、重音难猜的多音节词（每个算一处）
      0 处 ⇒ L1；1–2 处 ⇒ L2；3–4 处 ⇒ L3；5–6 处 ⇒ L4；≥7 处或出现 B ⇒ L5
+     ⚠️ L6 还要**同时**满足：≥10 处，**或**（出现 B 且句子 >150 字符）。正常内容极少到 6。
    ⚠️ **不算难点**：功能词 the / this / that 的 /ð/（英语句句都有，是基本功）、句子短、
      主题是名言哲理、单个的 /r/ 或 /l/（只有两者对立时才按 C 算）。
 
   ③ 句子长度（权重 2）——**按字符串长度判**（不是词数、也不用数呼吸群）
-     ⚠️ 我给你每一段时**已经把长度算好写在段号后面**（「长度 N 字符」），直接用那个数。
-     ⚠️ 字符串长度 = 这段正文的字符数（含空格与标点）—— 它是**可数的事实**，不是估计。
-        L1 ≤50　　L2 51–90　　L3 91–140　　L4 141–190　　L5 >190
-     ⚠️ 为什么不再按词数（用户 2026-09 的意见）：朗读的难不在"几个词"，而在"多长"。
-        真实对照：16 词 / 153 字符 / 1 个呼吸群的句子，一口气要读 48 拍，
-        按词数却落在"短句"档 —— 而按长度它是 L4。
+     ⚠️ 段号后面给了**字符数**（「长度 N 字符」）—— 那是**事实**；
+        **档位由你判**，我们不替你定这一维（三个判据全部由你给分）。
+     ⚠️ 字符串长度 = 这段正文的字符数（含空格与标点），照下面的表落档：
+        L1 ≤50　　L2 51–90　　L3 91–140　　L4 141–190　　L5 191–250　　L6 >250
+     ⚠️ 边界就是边界：50 → L1、51 → L2；90 → L2、91 → L3；250 → L5、251 → L6。
+        别估、别四舍五入到相邻档。
+     ⚠️ 为什么按字符数而不是词数（用户 2026-09 的意见）：朗读的难不在"几个词"，而在"多长"。
 
 【定档锚点】⭐ 判完之后把你的结果和下面这几句**比一比** —— 它们是**基准**：
 如果三个分算出来的档位和这张表不一致，就**回头调三个分**（**以这张表为准**，
 它比你的算术更权威）。同一档的最终 difficulty 必须一致：
-  0 初级：「The best way to predict the future is to invent it.」　　　　　（词汇 2）
-          「Don't count the days, make the days count.」　　　　　　　　　（词汇 1）
-  1 中级：「Although the internet has made it easier than ever to access information,
-            finding reliable sources requires a high level of critical thinking.」（词汇 3）
-          「The only thing we have to fear is fear itself, nameless, unreasoning,
-            unjustified terror which paralyzes needed efforts.」　　　　　　（词汇 3）
-  2 高级：「Companies that fail to adapt to the rapidly changing technological landscape
-            risk being left behind by competitors who are quicker to embrace innovation.」（词汇 4）
-  3 专家：「The assumption that human behavior is governed entirely by rational choice ignores
-            the profound influence of subconscious emotions, which often drive decisions long
-            before logic has had the chance to intervene.」　　　　　　　　（词汇 5）
+  0 A1：「I like coffee.」　　　　　　　　　　　　　　　　　　（词汇 1）
+        「Don't count the days, make the days count.」　　　　（词汇 1）
+  1 A2：「The best way to predict the future is to invent it.」（词汇 2）
+  2 B1：「Although the internet has made it easier than ever to access information,
+          finding reliable sources requires a high level of critical thinking.」（词汇 3）
+        「The only thing we have to fear is fear itself, nameless, unreasoning,
+          unjustified terror which paralyzes needed efforts.」　　　　　（词汇 3）
+  3 B2：「Companies that fail to adapt to the rapidly changing technological landscape
+          risk being left behind by competitors who are quicker to embrace innovation.」（词汇 4）
+  4 C1：「The assumption that human behavior is governed entirely by rational choice ignores
+          the profound influence of subconscious emotions, which often drive decisions long
+          before logic has had the chance to intervene.」　　　　　　　（词汇 5）
+  5 C2：正常现代英语**极少**到这一档 —— 只有文学/古语/生僻词密集的句子才给（词汇 6）。
   ⚠️ 括号里给的是**词汇档**（发音与长度你按自己的口径判），三个分算出来的档位必须落对上。
-  ⚠️ FDR 那句（中级的第二句）：**词汇别给 5** —— unreasoning / unjustified 是 un- + 常用词，
+  ⚠️ FDR 那句（B1 的第二句）：**词汇别给 5** —— unreasoning / unjustified 是 un- + 常用词，
      构词透明；但也**别压到 1–2**：nameless / unreasoning / unjustified / paralyzes 叠在一起，
-     确实比「The world is like a mirror…」那种句子重 —— **词汇 3**，最后落中级。
+     确实比「The world is like a mirror…」那种句子重 —— **词汇 3**，最后落 B1。
 
 【合成档位】把三个分**原样写进 scores**（顺序固定：词汇、发音、长度），再写难度：
-   score = (5 × 词汇 + 3 × 发音 + 2 × 长度) / 10   （落在 1–5）
-   ⚠️ 档位 = 把 score **四舍五入到整数**，然后：1–2 → 初级 │ 3 → 中级 │ 4 → 高级 │ 5 → 专家
-      （切分点是 2.5 / 3.5 / 4.5。⚠️ 别记成「3 分就是高级」——
-       词汇 2（高中）的句子，光靠发音 5 顶多到 3.2 → 还是**中级**，这是用户定的口径。）
-   ⚠️ scores **三个都要给**，各是 1–5 的整数 —— 它是你的判据，会被记下来核对。
+   score = (5 × 词汇 + 3 × 发音 + 2 × 长度) / 10   （落在 1–6）
+   ⚠️ 档位 = 把 score **四舍五入到整数**，然后：1 A1 │ 2 A2 │ 3 B1 │ 4 B2 │ 5 C1 │ 6 C2
+      （切分点是 1.5 / 2.5 / 3.5 / 4.5 / 5.5。⚠️ 别记成「3 分就是 B2」——
+       词汇 2（A2）的句子，光靠发音 6 顶多到 3.6 → 还是 B1，这是用户定的口径。）
+   ⚠️ scores **三个都要给**，各是 1–6 的整数 —— 它是你的判据，会被记下来核对。
       给不出某个分就说明你还没想清楚：回头再看一遍那一维的口径。
 
 【两个必须避开的典型错判】
   · **词汇简单但极难念**（绕口令 "She sells seashells by the seashore…"）：
-    ① 只有 L1，但 ② 是 L5 ⇒ 不能因为词简单就判初级。
+    ① 只有 L1，但 ② 是 L5 ⇒ 不能因为词简单就判 A1。
   · **词汇很难但念起来顺**（"The utilization of sophisticated methodologies…"）：
-    别被长词骗成「专家」—— ② 不高时，档位主要由 ① 决定。
+    别被长词骗成 C2 —— ② 不高时，档位主要由 ① 决定。
 
 【challenge · 挑战宣言】给用户看的**第一句**，**不超过 18 字**。
   ⚠️⚠️ 它有**两个用途**：竞技场里当第一句（后面接 advice），
@@ -203,13 +212,13 @@ const SYSTEM = `你是「句拼」的英语朗读内容编辑。用户给你 N �
      ⇒ 所以它必须**能独立成立**（脱离句子也看得懂）、**不带末尾标点**（标题带句号很难看）。
 
   ⭐ **结构固定两小句：判决 + 依据**（用户 2026-09 定）：
-    · **高级 / 专家** → 判决"硬"，依据用**上限证据**（连母语者都吃力）：
+    · **B2 及以上（B2 / C1 / C2）** → 判决"硬"，依据用**上限证据**（连母语者都吃力）：
       「这句是真硬，母语者都读不顺」
       「这串词得放慢半拍，母语者也容易绊」
-    · **初级 / 中级** → 判决"看着简单"，依据用**反差证据**（读顺依然不简单）：
+    · **A1–B1** → 判决"看着简单"，依据用**反差证据**（读顺依然不简单）：
       「这句话像儿歌，读顺依然不简单」
       「看着像大白话，嘴上不一定顺」
-  ⚠️⚠️ 依据**必须与 difficulty 一致**：初级句写"母语者都读不顺"就是吹 ——
+  ⚠️⚠️ 依据**必须与 difficulty 一致**：A1–B1 的句子写"母语者都读不顺"就是吹 ——
      用户念完立刻看到分数，被当场打脸比不夸更伤。
   ⚠️ **不许出现水平标签**（"相当于初中水平"）和**泄气话**（"词都很常见"）：
      宣言的职责是**认账它难**，不是替用户宣布"没什么好挑战的"。
@@ -230,11 +239,11 @@ const SYSTEM = `你是「句拼」的英语朗读内容编辑。用户给你 N �
   ⚠️ 收益只描述**这一次张口**，不描述**以后水平**：
      "一气呵成" ✅　"口语暴涨""秒变地道""直逼母语者水平" ❌
      （用户读完立刻会看到自己的分数，这种话当场被打脸。）
-  ⚠️ 不许出现**水平标签**（小学 / 初中 / 高中 / 四级 / 六级 / 考研 / GRE / "X 级水平"）。
+  ⚠️ 不许出现**水平标签**（小学 / 初中 / 高中 / 四级 / 六级 / 考研 / GRE / A1–C2 / "X 级水平"）。
   ⚠️⚠️ **开场白必须跟档位一致**（用户 2026-09 定的，而且是**硬要求**）：
-     · **高级 / 专家** → **可以安抚**："别怕，真难的就这几点…"
+     · **B2 及以上** → **可以安抚**："别怕，真难的就这几点…"
        （挑战宣言刚认账它硬，安抚才成立）；
-     · **初级 / 中级** → **开场必须就是"别轻敌"这一类提醒**，不是"别怕"，也不是中性开场：
+     · **A1–B1** → **开场必须就是"别轻敌"这一类提醒**，不是"别怕"，也不是中性开场：
        「几个坑不要忽略：…」「别轻敌，坑就这几处…」「别被它骗了，真难的就两个音…」
        ⚠️⚠️ 这一档**不许写"别怕"** —— 宣言刚说"像儿歌"，紧接着"别怕"自相矛盾：
          本来就没东西好怕，用户会觉得你在糊弄他。
@@ -324,18 +333,15 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
 
   // 带上段号再交给模型 —— 回来的 index 是「对回哪一段」的唯一依据
   /**
-   * ⚠️ 段号后附上**长度**（字符数）与它按同一映射对应的档 ——
-   *    这是"句子长度"那条判据的输入：长度是**可数的事实**（`text.length`），
-   *    但**档位仍由模型输出**（用户 2026-09："统一由模型判，输出"）。
-   *    ⚠️ 模型给的值若与长度不符（判错/漏填），由 `normalizeScores` 那侧兜住 ——
-   *       判据的**唯一实现**在 `packages/shared/src/breath.ts` 的 `lengthLevelOf`。
+   * ⚠️ 段号后只附**字符数**（`text.length`，可数的事实）—— **不附档位**。
+   *    三个判据（词汇 / 发音 / 长度）**全部由模型判**；长度这一维把字符数喂进去、
+   *    由模型照提示词里的表落 L1–L6。代码只做加权算术（`difficultyFromScores`），
+   *    **不替模型定任何一维的档**。
    */
   const numbered = paragraphs
     .map((p, i) => {
       const n = p.length
-      return (
-        '【第 ' + (i + 1) + ' 段】（长度 ' + n + ' 字符 · 对应 L' + lengthLevelOf(p) + '）' + p
-      )
+      return '【第 ' + (i + 1) + ' 段】（长度 ' + n + ' 字符）' + p
     })
     .join('\n\n')
   const raw = await chatJsonWithTools<{ articles?: unknown }>(

@@ -511,17 +511,6 @@ for (const k of XPAY_KEYS) {
   }
 }
 
-/**
- * ⭐ AI 教练用的大模型（出「点评 + 提升建议」）。
- * ⚠️ 三个都只在**有值**时写入 —— 没配 = 这个功能在云端整个关掉，
- *    不产生任何费用（每次提交都要调一次，属于要花钱的能力）。
- * ⚠️ 三个必须**一起**带上：只给 key 不给 baseUrl/model 会退到代码里的默认
- *    （DeepSeek 与 **deepseek-flash**，见 services/coach.ts），可能不是你想用的那个。
- */
-for (const k of ['LLM_API_KEY', 'LLM_BASE_URL', 'LLM_MODEL']) {
-  if (process.env[k]) params[k] = process.env[k]
-}
-
 // ⭐ 小程序凭据同上：**只在有值时写**，否则会把服务上已有的值抹掉
 for (const k of WX_KEYS) {
   if (process.env[k]) params[k] = process.env[k]
@@ -605,10 +594,10 @@ console.log('· 环境变量（值已隐去）：')
  * ⭐⭐ **明确"不是秘密"的键** —— 只有这几个可以在日志里明文出现 ✓
  *
  * ⚠️ **其余一律当秘密** ✗ —— 黑名单天生会漏：`ADMIN_TOKEN` 就不含 PASSWORD/SECRET/KEY ✗
- * ⚠️ 连 `MYSQL_ADDRESS` / `LLM_BASE_URL` 都不放进白名单 —— 它们是基础设施细节 ✓
+ * ⚠️ 连 `MYSQL_ADDRESS` 都不放进白名单 —— 它也是基础设施细节 ✓
  * ⭐ 两处共用（下面这段日志 dump ✓ + 调用 CLI 前的 `::add-mask::` ✓）⇒ 不会各自漂移 ✓
  */
-const PUBLIC_KEYS = new Set(['NODE_ENV', 'PORT', 'ENGINE', 'MOCK_SCORE', 'AUTO_MIGRATE', 'STORAGE', 'LLM_MODEL'])
+const PUBLIC_KEYS = new Set(['NODE_ENV', 'PORT', 'ENGINE', 'MOCK_SCORE', 'AUTO_MIGRATE', 'STORAGE'])
 
 for (const k of Object.keys(params).sort()) {
   /**
@@ -620,8 +609,8 @@ for (const k of Object.keys(params).sort()) {
    *
    * ⭐ 黑名单的根本问题：**新增一个 env 时，没人会记得回来改这里** ✗
    * ⇒ 反过来：**不认识的键一律当秘密** ✓ 新增 env 不需要动这段 ✓
-   * ⚠️ 白名单里只放**明确不是秘密**的：跑在什么模式、什么引擎、哪个模型 ✓
-   *    连 `MYSQL_ADDRESS` / `LLM_BASE_URL` 都不放 —— 它们是基础设施细节 ✓
+   * ⚠️ 白名单里只放**明确不是秘密**的：跑在什么模式、什么引擎、哪种存储 ✓
+   *    连 `MYSQL_ADDRESS` 都不放 —— 它也是基础设施细节 ✓
    */
   const hidden = !PUBLIC_KEYS.has(k)
   console.log(`    ${k} = ${hidden ? '***' : params[k]}`)
@@ -734,16 +723,15 @@ if (remark) argv.push('--remark', remark)
 if (detach) argv.push('--detach')
 
 /**
- * ⚠️⚠️ **给 GitHub Actions 加掩码 —— 这才是 LLM_API_KEY 泄漏的真正修法** ✗
+ * ⚠️⚠️ **给 GitHub Actions 加掩码 —— 这才是密钥泄漏的真正修法** ✗
  *
- * ## 问题（2026-10-08 用户发现，我先前修错了地方）
+ * ## 问题
  *
- * 我原来只改了**自己这段 dump** 的掩码 ✓ —— ⚠️ **但真正的泄漏在 `wxcloud` CLI 的输出里** ✗：
+ * 自己脚本里的 dump 可以掩码 ✓ —— ⚠️ **但真正的泄漏在 `wxcloud` CLI 的输出里** ✗：
  *
- *     │ 服务参数 │ {"NODE_ENV":"production",...,"TOKEN_SECRET":"***","LLM_API_KEY":"sk-xxxx",...}
- *                                                                       ↑ ⚠️ CLI 只掩它认得的 TOKEN_SECRET ✗
+ *     │ 服务参数 │ {"NODE_ENV":"production",...,"TOKEN_SECRET":"***", …其余密钥… }
+ *                                                                  ↑ ⚠️ CLI 只掩它认得的那几个 ✗
  *
- * 实测：`LLM_API_KEY` 的**真实值**在 run 37790010864 里出现 3 次、37796923494 里 1 次 ✗
  * ⚠️ CLI 是外部程序，**我们改不了它** ✗
  *
  * ## 修法：让 GitHub 自己去掩码

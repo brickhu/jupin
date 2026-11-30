@@ -1,13 +1,14 @@
 {
   "usingComponents": {
     "nav-bar": "/components/nav-bar/nav-bar",
-    "arena-card": "/components/arena-card/arena-card",
-    "ui-button": "/components/ui-button/ui-button",
-    "participate-flow": "/components/participate-flow/participate-flow"
+    "ui-icon": "/components/ui-icon/ui-icon",
+    "participate-flow": "/components/participate-flow/participate-flow",
+    "boot-overlay": "/components/boot-overlay/boot-overlay",
+    "ui-dialog": "/components/ui-dialog/ui-dialog",
+    "share": "/components/share/share",
+    "bottom-sheet": "/components/bottom-sheet/bottom-sheet"
   },
   "navigationBarTitleText": "句拼",
-  "enablePullDownRefresh": true,
-  "backgroundTextStyle": "dark",
   "enableShareAppMessage": true,
   "enableShareTimeline": true
 }

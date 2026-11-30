@@ -76,9 +76,9 @@ import type {
 
 /* ---------- 基础 ---------- */
 
-/** 难度四档：0 初级 / 1 中级 / 2 高级 / 3 专家（见 shared/level.ts） */
+/** 难度 CEFR 六档：0 A1 / 1 A2 / 2 B1 / 3 B2 / 4 C1 / 5 C2（见 shared/level.ts） */
 export const ArticleLevelSchema = z
-  .union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)])
+  .union([z.literal(0), z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)])
   .openapi('ArticleLevel')
 
 /** 视觉主题（背景/前景/配图）；老内容为 null ⇒ 端侧按 id 复算 */
@@ -202,7 +202,7 @@ export const LatestCardsResponseSchema = okEnvelope(
  *    `item` 是**纯句子数据**（标准 ArticleCard）。
  *    ⚠️ 它不是"这次挑战记哪一天"的依据（那个由服务端在受理提交时决定）。
  *
- * ⚠️ 匿名（不带 uid / uid=0）时：**默认初级档**，在该档句子里**随机**挑一条、
+ * ⚠️ 匿名（不带 uid / uid=0）时：**默认 A1 档**，在该档句子里**随机**挑一条、
  *    **参与人数多的更容易被抽中**，且**不写任何用户行**。
  *    带 uid 时按那个人的 24 小时窗口 + 难度档，确定性选句。
  *
@@ -245,7 +245,6 @@ export const ChallengeRecordSchema = z
     score: z.number().nullable(),
     isConquered: z.boolean(),
     status: z.string(),
-    aiComment: z.string().nullable(),
     text: z.string(),
     wordScores: z.array(ChallengeWordScoreSchema).nullable(),
     theme: ArticleThemeSchema.nullable(),
@@ -307,7 +306,7 @@ export const ScorePartsSchema = z
   })
   .openapi('ScoreParts')
 
-/** ⭐ 一个薄弱词（累计的结构化事实；`aiSummary` 才是模型说的话） */
+/** ⭐ 一个薄弱词（累计的结构化事实） */
 export const WeakPointSchema = z
   .object({
     word: z.string(),
@@ -353,20 +352,10 @@ export const ParticipationRecordSchema = z
     weakPoints: z.array(WeakPointSchema).openapi({
       description: '累计薄弱词汇 —— **结构化事实**（由 submissions 聚合），不是 AI 说的',
     }),
-    aiSummary: z.string().nullable().openapi({ description: 'AI 总结（LLM 产物，逐轮更新）' }),
-    summaryState: z.enum(['pending', 'ready', 'failed']).nullable(),
     pendingSubmissionId: z
       .string()
       .nullable()
       .openapi({ description: '这一句上待确认的那份成绩单（放服务端 ⇒ 换设备也能看见）' }),
-    bestComment: z
-      .string()
-      .nullable()
-      .openapi({ description: '这一句上"我最好那一把"的 AI 锐评（40–70 字；没有就是 null）' }),
-    bestTag: z
-      .string()
-      .nullable()
-      .openapi({ description: '同一次调用产出的海报标签（≤6 字）；缺失就是 null' }),
   })
   .openapi('ParticipationRecord')
 
@@ -398,6 +387,7 @@ export const ParticipationSubmissionItemSchema = z
     seq: z.number().int(),
     createdAt: z.string(),
     scheduleDate: z.string().nullable(),
+    hasAudio: z.boolean(),
   })
   .openapi('ParticipationSubmissionItem')
 
@@ -549,9 +539,6 @@ export const LeaderboardRowSchema = z
 export const SubmitResponseSchema = z
   .object({
     score: z.number(),
-    aiComment: z.string().optional(),
-    /** ⭐ 批语还在写（分数先出、批语随后补）—— 端侧据此多问几轮，见 shared 的 SubmitResponse */
-    aiCommentPending: z.boolean().optional(),
     parts: ScorePartsSchema.optional(),
     text: z.string().optional(),
     durationMs: z.number().optional(),
@@ -728,6 +715,15 @@ export const ProfileUpdateResponseSchema = okEnvelope(
 /* ---------- 句库详情 / 参与记录 ---------- */
 
 /** ⭐ 句子详情（**全量**）—— 阅读页要的那一份（含词级数据） */
+export const ArticleTimingSchema = okEnvelope(
+  z.object({
+    items: z.array(z.object({ startMs: z.number(), endMs: z.number() })),
+    /** 响度包络（0–1）+ 每格毫秒数；老句子没有就是缺省 */
+    frameMs: z.number().optional(),
+    levels: z.array(z.number()).optional(),
+  }),
+)
+
 export const ArticleDetailSchema = okEnvelope(
   z
     .object({
@@ -831,7 +827,7 @@ export const AdminArticleRowSchema = z
     standardAudio: z.string().nullable(),
     theme: ArticleThemeSchema.nullable(),
     createdAt: z.string(),
-    /** 难度档（0–3），内容生产期写下 */
+    /** 难度档（0–5，CEFR），内容生产期写下 */
     difficulty: z.number().int().nullable(),
   })
   .openapi('AdminArticleRow')

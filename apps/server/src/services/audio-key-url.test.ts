@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { assertAudioUrlMatchesKey } from './audio-key'
 
-const BUCKET = '6465-dev-0go66cfz212d3d83-1258596499'
+const BUCKET = '6465-dev-d9gwooc6u41c18bd0-1258596499'
 const REGION = 'ap-shanghai'
 const KEY = 'audio/1/42/1789444196592.pcm'
 const HOST = `${BUCKET}.cos.${REGION}.myqcloud.com`

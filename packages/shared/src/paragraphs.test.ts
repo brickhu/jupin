@@ -1,3 +1,4 @@
+import { stripAttribution } from './paragraphs'
 import { describe, expect, it } from 'vitest'
 import { splitParagraphs } from './paragraphs'
 
@@ -31,5 +32,36 @@ describe('splitParagraphs —— 拆分是确定性的，段数 = 条数', () =>
 
   it('不做纠错、不动标点与大小写 —— 那是 LLM 那一步的事', () => {
     expect(splitParagraphs('frown at itand it frowns.')).toEqual(['frown at itand it frowns.'])
+  })
+})
+
+describe('stripAttribution', () => {
+  it('去掉句末的作者署名（破折号紧跟、无空格）', () => {
+    expect(stripAttribution('Always remember that you are absolutely unique. Just like everyone else.—Margaret Mead')).toBe(
+      'Always remember that you are absolutely unique. Just like everyone else.',
+    )
+  })
+
+  it('有空格 / en dash / 波浪号 / 双连字符 / by 都认', () => {
+    expect(stripAttribution('Read more books. — Maya Angelou')).toBe('Read more books.')
+    expect(stripAttribution('Read more books. – Maya Angelou')).toBe('Read more books.')
+    expect(stripAttribution('Read more books. ~ Anonymous')).toBe('Read more books.')
+    expect(stripAttribution('Read more books. -- Someone')).toBe('Read more books.')
+    expect(stripAttribution('Read more books. — by Maya Angelou')).toBe('Read more books.')
+  })
+
+  it('正常句子里的破折号不误伤', () => {
+    const s = 'He paused — and then he left the room quietly.'
+    expect(stripAttribution(s)).toBe(s)
+  })
+
+  it('去掉后太短就不动（整句可能就是个署名）', () => {
+    const s = 'Hi — Bob'
+    expect(stripAttribution(s)).toBe(s)
+  })
+
+  it('没有署名原样返回', () => {
+    const s = 'The best way to predict the future is to invent it.'
+    expect(stripAttribution(s)).toBe(s)
   })
 })

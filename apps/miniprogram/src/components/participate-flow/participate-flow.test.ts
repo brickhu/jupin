@@ -53,14 +53,11 @@ describe('参与流程 —— 没出分之前不许显示分数', () => {
     ).toBe(true)
   })
 
-  it('⚠️ 只有"用户刚提交"那一次才自动弹面板（进页面补问不弹）', () => {
+  it('⭐ 出分就弹面板（补问到的也要弹）—— 新首页没有「分数 + ›」入口', () => {
+    expect(SRC.includes('applyResult(r)'), '轮询出分没弹面板 ⇒ 用户永远确认不了这一把').toBe(true)
     expect(
-      SRC.includes('startPoll(true)'),
-      '进页面补问没有走 silent ⇒ 每次进页面都会自动弹一次结果面板',
-    ).toBe(true)
-    expect(
-      SRC.includes('!this.data.scratch.silent'),
-      '轮询没有按 silent 决定弹不弹',
+      SRC.includes("emitState('checking', null, true)"),
+      '刚提交的 checking 没带 fresh ⇒ 进页面补问也会弹整页「口语测评中」',
     ).toBe(true)
   })
 
@@ -130,12 +127,13 @@ describe('参与流程 —— 没出分之前不许显示分数', () => {
     ).toBe(false)
     expect(doneBody.includes('showNotice('), '录音刚落完就弹提示 ⇒ 同上').toBe(false)
 
-    // 而 ✓ 那一条必须有
+    // 而 ✓ 那一条必须有：粗筛通过才提交（现在没有能量面板这一道了）
     const okAt = SRC.indexOf('onConfirm()')
-    const okBody = SRC.slice(okAt, SRC.indexOf('showNotice(', okAt))
-    expect(okBody.includes('precheck('), '✓ 之后没做粗筛 ⇒ 短录音会白花能量').toBe(true)
-    // 顺序：粗筛必须在 energy-tips **之前**（不花能量）
-    expect(okBody.indexOf('precheck(')).toBeLessThan(okBody.indexOf('openEnergy('))
+    const okBody = SRC.slice(okAt, SRC.indexOf('\n    },', okAt))
+    expect(okBody.includes('precheck('), '✓ 之后没做粗筛 ⇒ 不合格的录音会白提交').toBe(true)
+    expect(okBody.indexOf('precheck('), '必须**先**粗筛再提交').toBeLessThan(okBody.indexOf('startSubmit('))
+    // 不合格改走系统弹窗（wx.showModal），页面里那块小面板只留给别的提示
+    expect(SRC.includes("title: '不合格'"), '不合格没有系统弹窗').toBe(true)
   })
 
   /**
@@ -168,7 +166,9 @@ describe('参与流程 —— 没出分之前不许显示分数', () => {
     const card = readFileSync(SRC_DIR + 'components/arena-card/arena-card.wxml', 'utf-8')
     expect(card.includes('bind:play="onPlayRecord"'), '卡片没接 btn-record 的 play').toBe(true)
     // 两个宿主都把 playRecord 接到流程上
-    for (const host of ['pages/index/index.wxml', 'pages/arena/arena.wxml']) {
+    // ⚠️ 只剩竞技场这一个宿主：首页已改成单页滑屏（prd §7.1），那一屏的试听由
+    //    「已录待提交」整页覆盖态的按钮直接调流程，不再经 arena-card 转发。
+    for (const host of ['pages/arena/arena.wxml']) {
       const wxml = readFileSync(SRC_DIR + host, 'utf-8')
       expect(wxml.includes('bind:playRecord="onCardPlay"'), host + ' 没绑 playRecord ⇒ 点了没反应').toBe(true)
     }
@@ -200,11 +200,12 @@ describe('参与流程 —— 没出分之前不许显示分数', () => {
     expect(card.includes('bind:record="onOpenRecord"'), '卡片没接 btn-record 的 record').toBe(true)
 
     // ③ 两个宿主：绑定 + 落点是档案页
-    for (const host of ['pages/index/index.wxml', 'pages/arena/arena.wxml']) {
+    // ⚠️ 只剩竞技场：首页改单页滑屏后不再挂 arena-card（见上一条的说明）。
+    for (const host of ['pages/arena/arena.wxml']) {
       const wxml = readFileSync(DIR + host, 'utf-8')
       expect(wxml.includes('bind:record="onCardRecord"'), host + ' 没绑 record ⇒ 点了没反应').toBe(true)
     }
-    for (const host of ['pages/index/index.ts', 'pages/arena/arena.ts']) {
+    for (const host of ['pages/arena/arena.ts']) {
       const ts = readFileSync(DIR + host, 'utf-8')
       expect(ts.includes('ROUTES.participationDetail.url'), host + ' 的落点不是竞技档案页').toBe(true)
       expect(ts.includes('goPublic('), host + ' 没走公开页通道（档案页是公开的）').toBe(true)
@@ -272,9 +273,9 @@ describe('参与流程 —— 没出分之前不许显示分数', () => {
    *    ⭐ 切成 `checking` 之后那颗 ✓ 不再渲染（设计稿：`checking` = 试听 + 转圈）
    *      ⇒ 重复提交**结构上**就不可能，不需要另加锁。
    */
-  it('⭐⭐ 确认能量后立刻切 checking（在调 submit 之前）', () => {
-    const i = SRC.indexOf('async onEnergyConfirm()')
-    expect(i, '找不到 onEnergyConfirm').toBeGreaterThan(-1)
+  it('⭐⭐ 提交前立刻切 checking（在调 submit 之前）', () => {
+    const i = SRC.indexOf('async startSubmit()')
+    expect(i, '找不到 startSubmit').toBeGreaterThan(-1)
     /**
      * ⚠️⚠️ **取方法体要按同缩进的结尾 `},` 收**，不能 `slice(i, indexOf('async submit()'))` ——
      *    `submit()` 在文件里排在 `onEnergyConfirm()` **前面**，那个 indexOf 会命中**别处**

@@ -17,7 +17,12 @@ const strip = (src: string) =>
 const read = (p: string) => strip(readFileSync(new URL(p, import.meta.url), 'utf-8'))
 
 /** 这一族组件（用户面板 + 挂着它的顶栏）—— 颜色都该走 token，不再写死 */
-const FILES = ['user-sheet/user-sheet.wxss', 'nav-bar/nav-bar.wxss'] as const
+const FILES = [
+  'user-sheet/user-sheet.wxss',
+  'nav-bar/nav-bar.wxss',
+  /* ⭐ 面板外壳（底色 / 圆角 / 抓手）已抽到共用组件 bottom-sheet */
+  'bottom-sheet/bottom-sheet.wxss',
+] as const
 const SRC = FILES.map((f) => ({ f, code: read(f) }))
 
 /**
@@ -51,15 +56,18 @@ describe('用户面板的颜色：全部走 token', () => {
       for (const legacy of ['#4f46e5', '#f3f2ff', '#eeecfd']) {
         expect(code.includes(legacy), f + '：又用回了废弃的 brand 色 ' + legacy + '（应用 accent）').toBe(false)
       }
-      expect(code.includes('var(--tk-accent'), f + '：强调色没走 accent').toBe(true)
+      /* ⚠️ 强调色只在「有强调元素」的组件里要求；bottom-sheet 只负责外壳 */
+      if (!f.startsWith('bottom-sheet/')) {
+        expect(code.includes('var(--tk-accent'), f + '：强调色没走 accent').toBe(true)
+      }
     }
   })
 
   it('⭐⭐ 必须真的用上 page / page.on（用户点名要的两个）', () => {
-    for (const { f, code } of SRC) {
-      expect(code.includes('var(--tk-page,'), f + '：底色没走 page token').toBe(true)
-      expect(code.includes('var(--tk-page-on,'), f + '：文字没走 page.on token').toBe(true)
-    }
+    /* ⚠️ 底色在 bottom-sheet、文字在 user-sheet / nav-bar —— 分开在两处，按**整体**校验 */
+    const combined = SRC.map((x) => x.code).join('\n')
+    expect(combined.includes('var(--tk-page,'), '底色没走 page token').toBe(true)
+    expect(combined.includes('var(--tk-page-on,'), '文字没走 page.on token').toBe(true)
   })
 
   it('⚠️ 写 token 时都要带兜底值（token 没生成时不能整条声明失效）', () => {

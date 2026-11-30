@@ -43,6 +43,16 @@ const BASE_CLASS = 'ui-icon'
  * ⚠️ 两个集合里**同名的图标**会撞类名 —— 撞了脚本会报错，那时再显式起个别名。
  */
 const ICONS = [
+  /**
+   * ⭐ **本地图标**（不走 Iconify）：`file` 指向 `tools/iconfont/local/` 下的 SVG。
+   *    用它的场景：设计稿给的是一个 Iconify 里没有的定制字形。
+   *    ⚠️ body 直接取 <svg> 里的内容、viewBox 取 SVG 自己的 —— 不需要另写数字。
+   */
+  { name: 'local:sound-mute', file: 'sound-mute.svg', use: '句子屏 播放原声（图标来自 .icons.json）' },
+  { name: 'local:favarite-outline', file: 'favarite-outline.svg', use: '句子屏 收藏（未收藏）' },
+  { name: 'local:favirite-fill', file: 'favirite-fill.svg', use: '句子屏 收藏（已收藏）' },
+  { name: 'local:info', file: 'info.svg', use: '句子屏 详情' },
+  { name: 'local:share', file: 'share.svg', use: '句子屏 分享' },
   { name: 'mdi:play', use: '卡片/结果页 播放' },
   { name: 'mdi:loading', use: '音频按钮 loading（旋转的弧）' },
   { name: 'mdi:stop', use: '金句卡 停止' },
@@ -81,6 +91,21 @@ const ICONS = [
   //    · ⚡ ❄️      能量 / 解冻卡（「我手上有什么」的语义标记，不是控件）
   //    · 🔥 ⚡ 🎙️ 🎯 连战页 / 能量页大图、两个空态插画
 ]
+
+const LOCAL_DIR = resolve(HERE, 'local')
+
+/** 读本地图标的 body 与画布尺寸（`file` 指向 local/ 下的 svg） */
+function loadLocal(icon) {
+  if (!icon.file) return null
+  const svg = readFileSync(resolve(LOCAL_DIR, icon.file), 'utf8')
+  const body = svg.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '')
+  const vb = /viewBox="0 0 (\d+) (\d+)"/.exec(svg)
+  const grid = vb ? Number(vb[1]) : Number((/width="(\d+)"/.exec(svg) ?? [])[1] ?? 0)
+  if (!grid) throw new Error('本地图标缺少 viewBox / width：' + icon.file)
+  return { body, grid }
+}
+
+const LOCAL = new Map(ICONS.filter((i) => i.file).map((i) => [i.name, loadLocal(i)]))
 
 const setOf = (name) => name.split(':')[0]
 const mdOf = (name) => name.split(':').slice(1).join(':')
@@ -132,11 +157,12 @@ function readCache() {
 /** 补缺：**按集合**分组请求（一次只能问一个集合），并把该集合的画布记下来（拼 SVG 的 viewBox 要用） */
 async function loadIconData() {
   const cache = readCache()
-  const sets = [...new Set(ICONS.map((i) => setOf(i.name)))]
+  const remote = ICONS.filter((i) => !i.file)
+  const sets = [...new Set(remote.map((i) => setOf(i.name)))]
 
   let changed = false
   for (const set of sets) {
-    const wanted = ICONS.filter((i) => setOf(i.name) === set).map((i) => mdOf(i.name))
+    const wanted = remote.filter((i) => setOf(i.name) === set).map((i) => mdOf(i.name))
     const missing = wanted.filter((md) => !cache.icons[`${set}/${md}`])
     const needGrid = !cache.grids[set]
     if (missing.length === 0 && !needGrid) continue
@@ -194,10 +220,17 @@ function svgOf(body, grid) {
 const dataUri = (svg) => 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64')
 
 function renderWxss(cache, glyphs) {
-  const sets = [...new Set(glyphs.map((g) => setOf(g.name)))].join(' / ')
+  const sets = [
+    ...new Set(glyphs.filter((g) => !g.file).map((g) => setOf(g.name))),
+  ].join(' / ')
+  const hasLocal = glyphs.some((g) => g.file)
   const out = []
   out.push('/* ⚠️ 自动生成，请勿手改 —— 重新生成：node tools/iconfont/build.mjs */')
-  out.push(`/* 图标来自 Iconify（https://iconify.design）的 ${sets} 集合，每个图标一条 CSS mask。 */`)
+  out.push(
+    `/* 图标来自 Iconify（https://iconify.design）的 ${sets} 集合` +
+      (hasLocal ? ' + tools/iconfont/local/ 下的定制字形' : '') +
+      '，每个图标一条 CSS mask。 */',
+  )
   out.push('')
   out.push('/*')
   out.push(' * 基础：1em × 1em 的盒子，用 mask 剪出图标，颜色吃 currentColor。')
@@ -219,7 +252,10 @@ function renderWxss(cache, glyphs) {
   out.push('}')
   out.push('')
   for (const g of glyphs) {
-    const uri = dataUri(svgOf(cache.icons[`${setOf(g.name)}/${mdOf(g.name)}`], cache.grids[setOf(g.name)]))
+    const local = LOCAL.get(g.name)
+    const uri = dataUri(
+      local ? svgOf(local.body, local.grid) : svgOf(cache.icons[`${setOf(g.name)}/${mdOf(g.name)}`], cache.grids[setOf(g.name)]),
+    )
     out.push(`/* ${g.use}（${g.name}） */`)
     out.push(`.${BASE_CLASS}-${g.cls} {`)
     out.push(`  -webkit-mask-image: url("${uri}");`)
@@ -310,7 +346,10 @@ const glyphs = ICONS.map((icon) => ({ ...icon, cls: clsOf(icon) }))
 rmSync(SVG_OUT, { recursive: true, force: true })
 mkdirSync(SVG_OUT, { recursive: true })
 for (const g of glyphs) {
-  const svg = svgOf(cache.icons[`${setOf(g.name)}/${mdOf(g.name)}`], cache.grids[setOf(g.name)])
+  const local = LOCAL.get(g.name)
+  const svg = local
+    ? svgOf(local.body, local.grid)
+    : svgOf(cache.icons[`${setOf(g.name)}/${mdOf(g.name)}`], cache.grids[setOf(g.name)])
   writeFileSync(resolve(SVG_OUT, g.cls + '.svg'), svg + '\n')
 }
 

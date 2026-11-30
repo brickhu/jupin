@@ -1,0 +1,17 @@
+<!--
+  ⭐ **底部抽屉**（全站共用）—— 用户面板与「已参与」战绩面板都挂它。
+  ⚠️ 遮罩和面板是**兄弟**，不是父子：遮罩上 catchtouchmove 挡底下的页面滚，
+     面板自己也要 catch —— 手指落在面板上时根本不经过遮罩。
+     做成兄弟之后，以后面板里要放可滚动内容时还有一条活路（见 user-sheet 里的说明）。
+  ⚠️ 抓手：点一下收起；按住往下拖过阈值也收起。
+-->
+<view class="bs-layer" wx:if="{{mounted}}">
+  <view class="bs-mask {{entered ? 'bs-mask-on' : ''}}" bindtap="onMaskTap" catchtouchmove="noop"></view>
+
+  <view class="bs-panel {{entered ? 'bs-panel-on' : ''}}" style="{{topStyle}}{{panelStyle}}" catchtap="noop" catchtouchmove="noop">
+    <view wx:if="{{grab}}" class="bs-grab" bindtap="onClose"
+          bindtouchstart="onGrabStart" bindtouchmove="onGrabMove"
+          bindtouchend="onGrabEnd" bindtouchcancel="onGrabEnd"></view>
+    <slot />
+  </view>
+</view>

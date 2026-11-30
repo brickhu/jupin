@@ -69,8 +69,6 @@ Component({
      *    （缺了它就算不出差值，宁可不写也不编一个数）。
      */
     passLine: { type: Number, value: -1 },
-    /** AI 教练的一句话（可能没有） */
-    aiComment: { type: String, value: '' },
     /** 这一把录音多长（毫秒）—— 头部那格显示成 00:23（稿 12px） */
     durationMs: { type: Number, value: 0 },
   },

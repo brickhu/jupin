@@ -19,7 +19,8 @@
  *    写的「bg-page」类。两处不一致时，页面看到的底色是**这里**这个值 —— 改色必须同时改两处。
  */
 page {
-  background: #ffffff; /* theme.colors.page.DEFAULT */
+  /* ⭐ 纯 CSS 主题：变量由 uno.wxss 在 「@media (prefers-color-scheme: dark)」 里整组覆盖 */
+  background: var(--tk-page, #ffffff);
   font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
-  color: #131311; /* theme.colors.page.on */
+  color: var(--tk-page-on, #131311);
 }

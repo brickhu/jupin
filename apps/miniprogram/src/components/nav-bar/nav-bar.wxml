@@ -38,7 +38,10 @@
       <ui-icon wx:else class="nv-glyph nv-glyph-back" name="mdi:chevron-left" />
     </view>
 
-    <text class="nv-title">{{title}}</text>
+    <view class="nv-title-wrap" bindtap="onTitleTap">
+      <text class="nv-title">{{title}}</text>
+      <view wx:if="{{dropdown}}" class="nv-caret"></view>
+    </view>
 
     <view class="nv-side" style="width:{{sideWidth}}px;"></view>
   </view>

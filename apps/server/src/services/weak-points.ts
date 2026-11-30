@@ -6,8 +6,7 @@ import { WORD_GREEN_LINE, type WeakPoint, type WordScore } from '@jushuo/shared'
  * ## 它是什么、不是什么
  *
  * · 是**事实**：由 submissions 的逐词分算出来，确定性、可重算、可解释（哪个词、几次、最低多少）。
- * · **不是** AI 说的话 —— 那是另一个字段（`participations.ai_summary`，见 services/summary.ts）。
- *   两者分开存，才可能"只重算事实、不动文本"，也才看得出哪些结论是模型下的。
+ * · **不是** AI 说的话 —— AI 文案已整体下线（2026-11），这里只有事实。
  *
  * ## 累计规则
  *

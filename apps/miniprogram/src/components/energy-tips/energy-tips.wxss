@@ -13,7 +13,7 @@
 }
 /* ⚠️ 稿里文案在**大字上面**、且居中；它比卡片窄 ⇒ 居中要自己给（不是 flex 的默认行为） */
 .et-ink { color: var(--tk-page-on, #111111); text-align: center; }
-.et-sub { color: var(--tk-page-on_65, rgba(17, 17, 17, 0.65)); }
+.et-sub { color: var(--tk-page-on-65, rgba(19, 19, 17, 0.65)); }
 
 /* 稿 64px/400 —— ⚡ 是文字的一部分，不是图标 */
 .et-big {

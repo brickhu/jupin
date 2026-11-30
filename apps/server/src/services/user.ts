@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { ENERGY_DAILY_FLOOR } from '@jushuo/shared'
 import { eq } from 'drizzle-orm'
 import { db } from '../db'
 import { users } from '../db/schema'
@@ -8,13 +9,13 @@ import { ENERGY_REASON, grantEnergy } from './energy'
 export type User = typeof users.$inferSelect
 
 /**
- * ⭐ 本地联调账号直接发一大笔能量 —— 远到用不完。
+ * ⭐ 本地联调补到**满**（能量的上限就是 `ENERGY_DAILY_FLOOR`，单位是百分比）。
  *
- * ⚠️ 以前这里发的是**会员**（每天 50 次额度）。额度整体换成能量之后，
- *    "发会员"这条路不通了：能量是**余额**，不是身份。
- *    不发的话本地只有 3 点，读一次扣 2 点 —— 什么都测不了。
+ * ⚠️ 不能补到 >100：那已经越过产品上限，"扣 20%" 的效果会被这个补满逻辑盖掉，
+ *    本地就测不出扣费与"能量用完"的弹窗。
+ * ⚠️ 默认**关**（见下面 `devEnergyTopUpEnabled`）—— 想要无限测再显式开。
  */
-const DEV_ENERGY = 9999
+const DEV_ENERGY = ENERGY_DAILY_FLOOR
 
 /**
  * 这是不是一个「本地联调环境」—— 是的话，账号补满能量。

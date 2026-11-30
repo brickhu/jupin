@@ -7,8 +7,9 @@
   width: 64rpx;
   height: 64rpx;
   border-radius: 9999rpx;
-  background: var(--tk-primary, #2b142c);
-  color: #ffffff;
+  /* ⚠️ 明暗都可见：浅色下是「深底白字」，暗色下反过来（primary 两套都是深紫，不能当底） */
+  background: var(--tk-page-on, #131311);
+  color: var(--tk-page, #ffffff);
   display: flex;
   align-items: center;
   justify-content: center;

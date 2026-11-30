@@ -91,15 +91,14 @@ function toWords(text: string, scores: ChallengeWordScore[] | null): RowWord[] {
  * ⚠️ ⚠️ 优先用**逐词结果**自己说，而不是 AI 点评：
  *    逐词结果是引擎的原始判定，和上面那些绿字/红字是**同一份数据** ——
  *    用户看到「3 个词读错或漏读」就能在句子里数出那 3 个红词。
- *    AI 点评是另一套话术（「韵律偏弱停顿偏多」），说不到具体的词上。
- * ⚠️ 只有老成绩没有逐词结果时才退回 AI 点评，两样都没有就只显示分数。
+ * ⚠️ 老成绩没有逐词结果时只显示分数（AI 点评已整体下线）。
  * ⚠️ 用词与绿线共用常量：说「读得不准」的那一档就是没到绿线的那些词。
  */
 function verdictOf(r: ChallengeRecord): string {
   if (r.status === 'failed') return '这次检测没有通过'
   if (r.score === null) return '还在检测中'
   const ws = r.wordScores
-  if (!ws || ws.length === 0) return r.aiComment ?? ''
+  if (!ws || ws.length === 0) return ''
 
   const missed = ws.filter((w) => w.dp !== 'normal').length
   if (missed > 0) return missed + ' 个词读错或漏读'

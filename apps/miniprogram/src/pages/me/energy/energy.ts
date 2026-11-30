@@ -1,4 +1,4 @@
-import { AD_REWARD_ENERGY, COOKIES_PER_ENERGY, energyFromCookies } from '@jushuo/shared'
+import { COOKIES_PER_ENERGY, energyFromCookies } from '@jushuo/shared'
 import type { AdEnergyResponse, EnergyLedgerItem, ShopGoodsItem } from '@jushuo/shared'
 import { explainXpayError } from '@jushuo/shared'
 
@@ -213,11 +213,6 @@ Page({
      *    否则就是官方明禁的「播放后未下发所承诺的奖励」。
      */
     adNote: adRewardPromiseText(),
-    /**
-     * 按钮上的点数 —— ⚠️ 同样来自 shared 常量（**不写死 1**）：按钮是承诺最显眼的地方，
-     *    它和实发不一致就是那条二级违规（见 ad-energy.ts 的文件头）。
-     */
-    adPoints: AD_REWARD_ENERGY,
     /** 正在看 / 正在发奖 —— 两个阶段都要禁用按钮（防连点） */
     adRewarding: false,
     /**

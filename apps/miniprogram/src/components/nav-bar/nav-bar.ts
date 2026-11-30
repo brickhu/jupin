@@ -58,6 +58,8 @@ Component({
      *   'auto'   —— 其余页面：按页面栈深度自动决定（回首页 / 返回）
      */
     left: { type: String, value: 'auto' },
+    /** 标题后面要不要画下拉箭头（点了抛 `titleTap`）——首页切分类用 */
+    dropdown: { type: Boolean, value: false },
   },
 
   data: {
@@ -174,6 +176,11 @@ Component({
         // ⚠️ 换址期间用户可能又换了头像，回来的是旧地址就别覆盖了
         if (priv(this).avatarFileId === fileId) this.setData({ avatarSrc: url })
       })
+    },
+
+    /** 标题区点击（只有 dropdown 时才往外抛） */
+    onTitleTap() {
+      if (this.data.dropdown) this.triggerEvent('titleTap')
     },
 
     onLeftTap() {

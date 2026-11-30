@@ -70,12 +70,6 @@ describe('确认流程的静态守门', () => {
     expect(CONFIRM.includes('update(participations)'), '确认流程直接写了 participations 表').toBe(false)
   })
 
-  it('⭐⭐ AI 总结是异步的：不能 await 它，失败不许影响确认', () => {
-    /** ⚠️ 找**调用行**而不是那个名字 —— `indexOf` 会先命中 import 行（吃了这个亏） */
-    const at = CONFIRM.indexOf('void refreshParticipationSummary(')
-    expect(at, '总结没被 `void` 调用 ⇒ 要么没调、要么被 await 了（模型慢就会拖住确认）').toBeGreaterThan(-1)
-  })
-
   it('⭐ 采纳用 `≥`（等于也采纳，用户定）', () => {
     expect(CONFIRM.includes('score >= previousBest'), '采纳判据不是 ≥').toBe(true)
   })

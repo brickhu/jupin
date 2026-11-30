@@ -75,10 +75,17 @@ export interface DialogClasses {
  *    就必须在**每个** setData 的地方重新算一次类名 —— 漏一处就永远不放大。
  *    （遮罩与面板用的是同一个表达式，两处不会走散。）
  */
-export function dialogClasses(position: unknown): DialogClasses {
+export function dialogClasses(position: unknown, full?: unknown): DialogClasses {
   const center = normalizePosition(position) === 'center'
+  /**
+   * ⭐ 铺满整屏（prd §7.1 的整页录音态）：宽度/高度/圆角/内边距全部由 `.ud-panel-full` 接管。
+   * ⚠️ 必须走这里，**不能用外部类**（`panel-class`）—— 外部类的样式要由父组件的 WXSS 提供，
+   *    而父组件（recorder）的样式**进不了** ui-dialog 的样式隔离；实测表现就是"类名挂上了、
+   *    一点没生效"（面板还是 390 宽的居中卡）。
+   */
+  const mode = full === true ? 'ud-panel-full' : center ? 'ud-panel-center' : 'ud-panel-bottom'
   return {
     layer: center ? 'ud-layer ud-layer-center' : 'ud-layer',
-    panel: 'ud-panel ' + (center ? 'ud-panel-center' : 'ud-panel-bottom'),
+    panel: 'ud-panel ' + mode,
   }
 }

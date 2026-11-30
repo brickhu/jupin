@@ -10,6 +10,11 @@
  *    不同集合的 id 空间独立，只写后半段会含糊。
  */
 export const ICON_NAMES = [
+  'local:sound-mute', // 句子屏 播放原声（图标来自 .icons.json）
+  'local:favarite-outline', // 句子屏 收藏（未收藏）
+  'local:favirite-fill', // 句子屏 收藏（已收藏）
+  'local:info', // 句子屏 详情
+  'local:share', // 句子屏 分享
   'mdi:play', // 卡片/结果页 播放
   'mdi:loading', // 音频按钮 loading（旋转的弧）
   'mdi:stop', // 金句卡 停止
@@ -43,7 +48,7 @@ export type IconName = (typeof ICON_NAMES)[number]
  * ⭐ 存在的理由：类名**不总是**"冒号后面那一段"—— 写了别名的图标不是。
  *    测试拿它与 `icons.wxss` 里真实定义的类名逐一对账。
  */
-export const ICON_CLASSES = ['play', 'loading', 'stop', 'chevron-right', 'chevron-left', 'share-variant', 'heart-outline', 'home', 'target', 'clipboard-text-outline', 'fire', 'bell-outline', 'check', 'ms-mic', 'ms-undo', 'ms-play', 'ms-check', 'ms-loading', 'ms-arrow', 'magnify', 'close', 'tag-outline', 'favorite-line', 'favorite-solid'] as const
+export const ICON_CLASSES = ['sound-mute', 'favarite-outline', 'favirite-fill', 'info', 'share', 'play', 'loading', 'stop', 'chevron-right', 'chevron-left', 'share-variant', 'heart-outline', 'home', 'target', 'clipboard-text-outline', 'fire', 'bell-outline', 'check', 'ms-mic', 'ms-undo', 'ms-play', 'ms-check', 'ms-loading', 'ms-arrow', 'magnify', 'close', 'tag-outline', 'favorite-line', 'favorite-solid'] as const
 
 /** ⭐ 只有**写了别名**的图标才出现在这里；没写的就是冒号后面那一段 */
 const CLASS_SUFFIX: Readonly<Record<string, string>> = {

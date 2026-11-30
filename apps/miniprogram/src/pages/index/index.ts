@@ -1,1071 +1,1388 @@
-import { BRAND, formatScore, startButtonLabel } from '@jushuo/shared'
-import type {
-  ArticleLevel,
-  ArticleTheme,
-  MeResponse,
-  ArticleCard,
-  ParticipationRecord,
-  StreakView,
-} from '@jushuo/shared'
-import { fetchLatestCards, fetchToday } from '../../lib/api/client'
-import { attachAvatarSrc } from '../../lib/cloud-file'
+import { BRAND, formatScore, plainWordsOf, resolveTheme } from '@jushuo/shared'
+import type { ArticleCard, ArticleTheme } from '@jushuo/shared'
+
+import {
+  fetchArticleLibrary,
+  fetchArticleTiming,
+  fetchArticleParticipations,
+  fetchFavorited,
+  fetchParticipationSubmissions,
+  fetchSubmissionAudio,
+  fetchSubmissionStatus,
+  fetchTags,
+  fetchToday,
+  setFavorite,
+} from '../../lib/api/client'
 import { ensureLocalAudio } from '../../lib/audio/standard'
-import { playAudioUrl, stopAudio } from '../../lib/audio/play'
-import { openChallengesPage, openParticipationsPage, openStreakPage } from '../../lib/challenges'
-import { refreshMe } from '../../lib/join'
-import { ensureStats } from '../../lib/stats'
-import { streakNudgeOf } from '../../lib/streak-nudge'
-import type { StreakNudge } from '../../lib/streak-nudge'
-import { ensureParticipation, loadParticipation, refreshParticipation } from '../../lib/participation'
-import { navPadTop, notifyNavScroll } from '../../lib/nav'
-import { ROUTES, go, goPublic } from '../../lib/route'
-import { AUTH_RETRY_HINT, ensureAuthed, isAuthed, retryAuth } from '../../lib/auth'
+import { pauseAudio, playbackTime, playAudioUrl, resumeAudio, stopAudio } from '../../lib/audio/play'
+import { AD_FEED_UNIT_ID } from '../../config'
+import { AUTH_RETRY_HINT, ensureAuthed } from '../../lib/auth'
+import { fetchArticleContent } from '../../lib/content'
 import { speak } from '../../lib/audio/tts'
+import { renderWordColors } from '../../lib/word-colors'
+import { attachAvatarSrc } from '../../lib/cloud-file'
+import { navPadTop } from '../../lib/nav'
+import { ensureParticipation, refreshParticipation } from '../../lib/participation'
+import { ensureStats } from '../../lib/stats'
+import { ROUTES, goPublic } from '../../lib/route'
 import type { RecordState } from '../../lib/record-state'
-import type { SessionState } from '../../lib/store'
 import * as me from '../../lib/store'
 
 /**
- * ⭐ 分享卡片图 —— **代码包里**的一张固定图（5:4，微信分享卡的标准比例）。
+ * ⭐⭐ **单页滑屏（一屏一句）** —— prd §7.1。
  *
- * ⚠️ 必须显式给图，不能让微信自己截屏：不带 imageUrl 时它截的是**用户当时看到的**
- *    那一屏（滚到哪截到哪），同一张活动在不同人那里长得完全不一样。
- * ⚠️ 打包用的是 **JPEG**：源图 content/misc/share_picture_home.png 是 417KB 的 PNG，
- *    但它**完全不透明**（没必要用 PNG），而主包上限 2MB —— 转 JPEG 后 74KB，视觉无差。
+ * 首页 = 竖向 swiper：一屏就是一句的完整形态（整屏主题色 + 大字），往上滑换下一句。
+ * 底部那一格是**六态**里属于"这一屏"的两态（idle / joined）；
+ * recording / recorded / submitting 是**整页覆盖**（录音面板仍由 participate-flow 的弹层承担，
+ * 这是本轮已知的差异，见 plan B109）。
+ *
+ * ## 数据从哪来
+ *   · 第一屏 = `GET /api/articles/today`（每日推荐，24 小时窗口不变）
+ *   · 其余   = `GET /api/articles`（未读优先 → 上线时间），滑到底续下一页
+ *   · 参与状态 / 统计**一律走 store**（`lib/participation`、`lib/stats`），页面不自己存一份。
+ *
+ * ## ⚠️ 为什么用 swiper 而不是 scroll-view + 吸附
+ * 竖向 swiper 自带"一屏一格"的手感与回弹，且 `disable-touch` 能在录音态整页锁住滑动。
+ * 代价是**所有子项都在渲染树里** —— 所以这里只放轻量文本，重的东西（录音 canvas）在弹层里。
  */
-const SHARE_IMAGE = '/assets/share-home.jpg'
 
-/** 列表里一张卡片的**展示视图** —— 文案在 TS 里拼好，WXML 只负责画。 */
-
-
-interface CardView {
-  /** ⭐ 我在这句上的**战绩**（< 0 = 没参与过）—— 传给参与流程拼状态用 */
-  bestScore?: number
+/** 一屏的展示视图 —— 文案在 TS 里拼好，WXML 只负责画 */
+interface Slide {
+  /** 'story' = 一句；'ad' = 原生信息流广告屏（没有参与/录音/点词） */
+  kind: 'story' | 'ad'
+  /** swiper 的稳定 key（广告屏用 ad-<n>） */
+  key: string
   articleId: string
-  /** ⭐ 视觉主题（arena-card 用它上色；老内容为 null ⇒ 品牌色兜底） */
-  theme: ArticleTheme | null
-  /** 画不画卡片头（播放/人数/箭头）—— 今日与最新上线画，竞技场的句子卡不画 */
-  header: boolean
   text: string
+  /** 逐词拆开（点词查释义用；与引擎的逐词下标同一套切法） */
+  words: string[]
+  /** 词块自身左右内边距（0.2em）换算成 rpx —— 译文/播放行要跟着它缩进才对得齐 */
+  insetRpx: number
+  /** 我收藏过这一句吗（异步补；没拉到 = false） */
+  fav: boolean
+  /**
+   * ⭐ **词与标点分开**的渲染数据（下标与 `words` 一一对应）。
+   *    `lead`/`trail` = 词前 / 词后的标点，单独渲染成 inline-block ——
+   *    句号、逗号不应该跟着被高亮，也不该进点词查询。
+   */
+  parts: { lead: string; word: string; trail: string }[]
   translation: string
-  /**
-   * '23 人参与' —— 空场次留空（见 statText）。
-   *
-   * ⚠️ 只剩「有多少人」了，**不再带我的成绩**：
-   *    · 我的参与状态由按钮下方那行说（今天那张卡），
-   *    · 我的最好成绩属于榜单，在详情页。
-   *    卡片头这行只回答一个问题：这个竞技场有多大。
-   */
-  stat: string
-  /**
-   * ⭐ 我参与过这一句（拿到过分）—— 卡片加一圈品牌色描边。
-   *
-   * ⚠️ 最新上线卡片刻意**没有**「已参与」药丸（一串同构卡片每张挂个药丸会变成药丸墙），
-   *    但「哪几句我读过」是这一页最有用的一条信息 ⇒ 用描边说：不占位、不跟句子抢眼。
-   * ⚠️ 判据与 action 一致（myBest !== null）：参与过 = **拿到过分**，
-   *    不用 myAttempts（打分失败那一次不算参与）。
-   */
-  joined: boolean
-  /**
-   * ⭐ 标准音的可播引用（null = 这一句没有标准音 ⇒ 不渲染播放按钮）。
-   * ⚠️ 端侧不拼地址：full 的形态由 kind 决定（云存储 fileID / 服务端路径），
-   *    两条路的解释在 lib/audio/standard.ts 里统一处理。
-   */
+  /** CEFR 标签；'' = 没难度（不画那一枚） */
+  bg: string
+  fg: string
   audio: { full: string; kind: 'cloud' | 'http' } | null
-  /** 标准音时长（毫秒）—— null = 算不出来 ⇒ 只显示按钮、不显示时长（格式由 audio-button 统一） */
-  durationMs: number | null
-  /** ⭐ 难度档位（prd §7.1：卡片正文上方那枚 chip）；null = 老内容没难度 ⇒ 不画 */
-  difficulty: ArticleLevel | null
-  /**
-   * ⭐⭐ **「为什么是这一句」**（prd §7.1）—— 只有**今日卡**有；
-   *    最新上线 / 其它列表卡不传，所以它们只有难度、没有理由行。
-   */
-  reason?: string
-  /**
-   * 按钮下方那行：'你已经参与 3 次挑战 · 最高得分 86' / '还未参与挑战'。
-   *
-   * ⚠️ **只有今天那一张卡片有按钮，所以也只有它有这行** —— 最新上线卡片整张就是入口。
-   * ⚠️ 它和按钮文案不算重复：按钮说的是「点下去会发生什么」（重新朗读），
-   *    这一行说的是「你已经来过几次、最好多少分」—— 这两件事按钮都表达不了。
-   */
-  hint: string
-  /**
-   * 主按钮文案：'立即朗读，参与挑战' / '重新朗读，再次冲榜'。
-   * ⚠️ 来自 @jushuo/shared 的 startButtonLabel —— 和竞技场页共用同一份，
-   *    两处各写一份字符串必然漂移。
-   */
-  action: string
+  durationMs: number
+  participantsText: string
+  /** 正文按长度挑字号（短句可以很大，长句必须收） */
+  fontRpx: number
+  joined: boolean
+  score: number
+  scoreText: string
+  rank: number
+  rankText: string
 }
 
-/**
- * 首页 = 每日挑战列表。
- *
- * ⭐ 整页只有一件事：把「今天读什么、最近上线了什么」列清楚。
- *    今天那一张在最上面、字号最大，下面那串是最近上线的句子。
- *
- * ⚠️ 两段列表各自有标题（「今日挑战」「最新上线」）：
- *    今天那一张虽然位置最上，用户仍需要一个词确认它是「今天」；
- *    下面是一串同构卡片，更需要一个词说明它们是什么。
- *
- * ⚠️ 入口也只有今天那一张有按钮。最新上线卡片整张可点 → 详情页，
- *    榜单和重读都在那里 —— 每张都挂按钮会让整页变成一片按钮墙。
- *
- * ⚠️ 按钮文案随「参与过没有」变（立即朗读，参与挑战 / 重新朗读，再次冲榜），
- *    且**与竞技场页共用同一份实现**（@jushuo/shared 的 startButtonLabel）——
- *    同一个状态在两个页面上必须长成同一句话。
- *
- * ⚠️ **首页不放标准音的播放按钮**：这一页是「扫一眼今天读什么」的地方，
- *    要听句子去朗读页（那里有喇叭和逐词发音）。
- *    而且卡片上的音频控件和「点卡片进详情」是同一片区域，两个 tap 目标必然互相误触。
- *
- * ⚠️ 日期一律由**服务端**给（见 @jushuo/shared/day.ts）。
- *    手机时钟可以随便改；让本地算今天，必然出现「本地显示已打卡、服务端不认」。
- *
- * ⚠️ 这一页曾经是脚手架自检页（后端连接面板 + Worker 音频算法自检 + 真机自检入口）。
- *    它们作为**产品**是错的：用户打开小程序看到的应该是今天要读的句子，
- *    而不是一张给开发者看的诊断表。诊断能力留在服务端 /health（部署工具用它），
- *    页面这里只在真的连不上时给一句人话 + 重试。
- */
-/**
- * 「23 人参与，你已挑战 2 次」。
- *
- * ⚠️ 只回答一个问题：**这个竞技场有多大**。
- *    最高分不显示（那是别人的成绩，扫列表时改变不了你的决定，还会把目光
- *    从「我读没读」上引开）；我的成绩也不显示（那是榜单的事，在详情页）。
- *
- * ⚠️ 没人参与时**什么都不说**，不要替它找话：
- *    「还没有人挑战，来做第一个」看着像鼓励，其实是在**替用户操心**。
- *
- * ⚠️ 写成**纯函数**而不是页面方法：它的输入只有一个数字，
- *    与页面实例无关，这样才好单独测。
- */
-/** 状态卡上的三个数 */
-interface StatsView {
-  /**
-   * ⭐ 参与场次：**拿到过分数**的去重句子数（一句 = 一个竞技场 = 一场）。
-   *
-   * ⚠️⚠️ 字段名还叫 conqueredCount（服务端的口径就是它），但**显示叫「参与场次」**：
-   *    85 分那条攻克线废除之后，「攻克」就等于「参与并且拿到分」——
-   *    两个说法指的是同一个数，那就用更直白的那个。
-   *    ⛔ 不要为了「凑出两个不同的数」去改口径：这一格数句子、
-   *       下一格（挑战回合）数提交次数，两个数天然就不一样，
-   *       读十次才读完一句是很正常的事。
-   */
-  conqueredCount: number
-  /** 挑战回合：一共打了几次分（**过程量**，读得多就大） */
-  challengedRounds: number
-  /** 连战天数 */
-  streakDays: number
-}
+/** 一次拉多少句喂给 feed */
+const PAGE_SIZE = 20
+
+/** ⭐ 每滑过几句插一屏广告（用户 2026-11-29：滑几个就出一个，可以略过） */
+const AD_EVERY = 6
 
 /**
- * ⭐ 拼出状态卡上的三个数。
- *
- * ⚠️ 三个数**要么一起出现，要么都不出现**：
- *    「参与场次」和「挑战回合」来自 profile（/me），「连战天数」来自 streak。
- *    只拿到一半就渲染，会出现「0 场 · 20 次 · 1 天」这种自相矛盾的一行 ——
- *    而用户看到的是「我的记录是不是坏了」。
- *    ⇒ 没有 profile 就整张卡不画（见 data.stats 的说明）。
- *
- * ⚠️⚠️ 这里的判据是**登录** —— 服务端认识我，也就是 users 里已经有我这一行。
- *    **不是**「我起名字了没有」。这两个判断曾经被合成一个（原来是 !profile?.nickname），
- *    代价很实在：
- *
- *      openid 是 wx.login 静默拿到的，但它只解决「你是谁」（授权层）；
- *      用户有没有进我们的业务库是另一回事 —— 那是服务端按 openid
- *      取或建出 users 那一行时才发生的（见 middleware/auth.ts）。
- *      于是「有账号、有成绩、只是没起名字」的人会被这条判成新人，
- *      状态卡直接消失 —— 而他明明有记录。
- *
- *    ⇒ profile 非空 = 服务端认过我 = 我有账号 → 该显示就显示。
- *      三个数都是 0 也是**真实的 0**（注册了但还没读过），不是记录丢了 ——
- *      那正是「先注册、再谈业务数据」的意义。
- *
- * ⚠️ 写成纯函数：输入只有两个对象，与页面实例无关，好单测。
+ * ⭐ 把一个词拆成「前标点 / 词 / 后标点」—— 渲染时标点单独一块。
+ * ⚠️ 只把**词首/词尾**的标点拆出去；词内的撇号（Don't）与连字符保留在词里
+ *    （那是拼写的一部分，不是句子标点）。
+ * ⚠️ 纯标点的 token（比如破折号）会得到空 word —— 它不参与点词/高亮。
  */
-function statsOf(userInfo: MeResponse | null, streak: StreakView | null): StatsView | null {
-  // ⚠️ 没有 userInfo = 还没跟服务端确认过身份（真正的「没登录」）→ 整张卡不画。
-  if (!userInfo) return null
+function splitWord(t: string): { lead: string; word: string; trail: string } {
+  const m = /^([^A-Za-z0-9']*)([\s\S]*?)([^A-Za-z0-9']*)$/.exec(t)
+  if (!m) return { lead: '', word: t, trail: '' }
+  return { lead: m[1] ?? '', word: m[2] ?? '', trail: m[3] ?? '' }
+}
+
+/** 广告屏的占位结构（不参与任何句子状态） */
+function adSlide(n: number): Slide {
   return {
-    conqueredCount: userInfo.conqueredCount,
-    challengedRounds: userInfo.challengedRounds,
-    streakDays: streak?.streakDays ?? 0,
+    kind: 'ad',
+    key: 'ad-' + n,
+    articleId: '',
+    text: '',
+    words: [],
+    parts: [],
+    insetRpx: 0,
+    fav: false,
+    translation: '',
+    bg: '#ffffff',
+    fg: '#131311',
+    audio: null,
+    durationMs: 0,
+    participantsText: '',
+    fontRpx: 0,
+    joined: false,
+    score: -1,
+    scoreText: '',
+    rank: 0,
+    rankText: '',
   }
 }
 
-function statText(participantCount: number): string {
-  return participantCount === 0 ? '' : participantCount + ' 人参与'
+/** participate-flow 对外暴露的那几个方法（页面通过 selectComponent 调） */
+interface FlowHandle {
+  open(): void
+  onRedo(): void
+  onConfirm(): void
+  playRecording(): Promise<void>
+}
+
+function themeOf(card: ArticleCard): ArticleTheme {
+  return resolveTheme(card.theme, card.articleId)
 }
 
 /**
- * 按钮下方那行：「你已经参与 N 次挑战 · 最高得分 M」。
+ * ⭐ 由当前卡的背景色算三团「搭配色」—— 底部渐变光用。
  *
- * ⚠️⚠️ 这里的「最高得分」是**我自己的最好成绩**，不是全场最高分。
- *    它紧跟在「你已参与 N 次」后面，两句话的主语必须是同一个（我）——
- *    换成全场最高分就成了「别人的成绩」，而那是榜单的事，在详情页里。
- *
- * ⚠️ 数据来自 `GET /api/user/participation/{articleId}`（存进 store，见 lib/participation）。
- *
- * ⚠️⚠️ **三种状态必须分开**（这正是 `loaded` 存在的理由）：
- *    · 还没拉到（!loaded）→ **什么都不说** —— 编一句"还未参与挑战"是在替服务端下结论；
- *    · 拉到了、确实没参与（record === null）→ 「还未参与挑战」；
- *    · 参与过 → 「你已经参与 N 次…」。
- *
- * ⚠️ 没参与时**绝不写「最高得分 0」** —— 那读起来像"我去读过、拿了 0 分"，
- *    而 0 分是合法成绩，两者不能混。有次数但没成绩（未出分那种）时只说次数。
- *
- * ⚠️ 写成**纯函数**：输入只有参与状态一个对象，与页面实例无关，好单测。
+ * ⚠️ 规则（类比 + 一个补色，不是随机彩虹）：
+ *   · 两个类似色（背景色相 ∓30° / ±45°）负责和底色融在一起；
+ *   · 第三团用**补色**（+180°）做一点对比，否则整团光会像底色的一层污渍。
+ *   · 饱和度抬高、明度压在 0.72–0.86：背景是浅粉彩色，光要比它「亮一点点」才看得见。
+ * ⚠️ 背景不是 #rrggbb（主题可能是渐变/命名色）⇒ 退回一组中性色，不抛错。
  */
-function hintOf(mine: { loaded: boolean; record: ParticipationRecord | null }): string {
-  if (!mine.loaded) return ''
-  const record = mine.record
-  if (!record) return '还未参与挑战'
-  const times = '你已经参与 ' + record.attempts + ' 次挑战'
-  const best = record.bestScore
-  if (best === null || best === undefined) return times
-  // ⚠️ 分值全站统一一位小数（formatScore）
-  return times + ' · 最高得分 ' + formatScore(best)
+function glowPaletteOf(bg: string): string[] {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(bg ?? '').trim())
+  const fallback = ['rgba(188,166,255,0.55)', 'rgba(140,226,192,0.5)', 'rgba(150,192,255,0.55)']
+  if (!m || !m[1]) return fallback
+
+  const n = parseInt(m[1], 16)
+  const r = ((n >> 16) & 255) / 255
+  const g = ((n >> 8) & 255) / 255
+  const b = (n & 255) / 255
+
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  const l = (max + min) / 2
+  const d = max - min
+  const sat = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1))
+  let hue = 0
+  if (d !== 0) {
+    if (max === r) hue = ((g - b) / d) % 6
+    else if (max === g) hue = (b - r) / d + 2
+    else hue = (r - g) / d + 4
+    hue *= 60
+    if (hue < 0) hue += 360
+  }
+
+  /** 浅底上要提饱和；深底（明度低）提亮，别让光变成一团黑 */
+  const s2 = Math.max(0.5, Math.min(0.85, sat + 0.35))
+  const l2 = Math.max(0.72, Math.min(0.86, l < 0.4 ? 0.8 : l))
+
+  const css = (h: number, sa: number, li: number, a: number): string => {
+    const hh = ((h % 360) + 360) % 360
+    const c0 = (1 - Math.abs(2 * li - 1)) * sa
+    const x = c0 * (1 - Math.abs(((hh / 60) % 2) - 1))
+    const mm = li - c0 / 2
+    const seg = Math.floor(hh / 60) % 6
+    const rgb = [
+      [c0, x, 0],
+      [x, c0, 0],
+      [0, c0, x],
+      [0, x, c0],
+      [x, 0, c0],
+      [c0, 0, x],
+    ][seg] as [number, number, number]
+    const to255 = (v: number): number => Math.round((v + mm) * 255)
+    return 'rgba(' + to255(rgb[0]) + ',' + to255(rgb[1]) + ',' + to255(rgb[2]) + ',' + a + ')'
+  }
+
+  return [css(hue - 30, s2, l2, 0.55), css(hue + 45, s2, l2, 0.5), css(hue + 180, s2 * 0.9, l2, 0.5)]
+}
+
+/**
+ * ⭐ 分数拆成「整数 / 小数」两段（小数小一号，照设计稿）。
+ * ⚠️ `formatScore` 会给 "—"（没有分）—— 那种情况整段塞进整数位，不做拆分。
+ */
+function scoreParts(text: string): { scoreInt: string; scoreDec: string } {
+  const t = String(text ?? '')
+  const dot = t.indexOf('.')
+  if (dot < 0) return { scoreInt: t, scoreDec: '' }
+  return { scoreInt: t.slice(0, dot), scoreDec: t.slice(dot) }
+}
+
+/** 分项进度条宽度（0–100）；非数就当 0，别把 NaN 写进 style */
+function clampPct(v: number): number {
+  const n = Number(v)
+  return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 0
+}
+
+function mmss(ms: number): string {
+  const total = Math.max(0, Math.floor((Number(ms) || 0) / 1000))
+  const mm = Math.floor(total / 60)
+  const ss = total % 60
+  return (mm < 10 ? '0' : '') + mm + ':' + (ss < 10 ? '0' : '') + ss
 }
 
 Page({
   data: {
-    /** ⭐ 定位文案来自 @jushuo/shared/brand.ts —— 不要在页面里另抄一份 */
     brand: BRAND,
-
-    /**
-     * 根节点要让开的上边距（px）—— 自定义导航栏是浮层，不占文档流。
-     * ⚠️ 值只能来自 lib/nav.ts：改一个数就三页一起改，不会有一页漏掉。
-     */
     navTop: 0,
-
+    slides: [] as Slide[],
+    active: 0,
+    /** 正在播 / 正在取音的那一句的**标准音** */
+    playingId: '',
+    loadingId: '',
     /**
-     * ⭐⭐ 三块**数据区各自**的加载态（用户 2026-09 定：分块异步 + 共用骨架）。
-     *
-     * ⚠️⚠️ 不再用整页一个 loading：四块（状态卡 / 今日卡 / 最新卡片 / 排行榜）
-     *    到达时间不同，整页白会让人以为整页坏了；分块骨架才能让
-     *    **"还没到"**（骨架）与 **"到了就是空的"**（空态）看起来不一样。
-     * ⚠️ 状态卡**没有自己的请求** —— 它读全局 store 的 userInfo，
-     *    所以它的"加载中"由 `statusMode` 表达（见 render()）。
+     * 正在播 / 正在取音的那一句的**我的录音**（joined 横条左边那颗）。
+     * ⚠️ 与标准音是**两个独立状态**：一次只响一路，但界面上各管各的图标 ——
+     *    否则点「听原声」会把「听我读的」也点亮（用户 2026-11-28 报的）。
      */
-    latestLoading: true,
-    latestError: '',
-    todayLoading: true,
-    todayError: '',
-
+    playingMine: '',
+    loadingMine: '',
     /**
-     * ⭐ 状态卡的三种形态（用户 2026-09 定）：
-     *    · 'loading'  —— 身份还没解析完（store.session === 'pending'）⇒ 骨架
-     *    · 'data'     —— 有用户（store.userInfo 非空）⇒ 三格数字
-     *    · 'unknown'  —— 问不到（断网 / 后端没起来）⇒ 「重新连接」，**不画「未加入」**
-     *    · 'unjoined' —— 服务端明确说库里没有我这一行 ⇒ 「未加入」+ 加入按钮
-     * ⚠️⚠️ 'unknown' 与 'unjoined' 绝不能合并：前者是"不知道"，后者是"确定没有" ——
-     *    把断网画成"你还没加入"，有账号的老用户会以为账号没了。
+     * 整页覆盖态：'' = 不盖；'recorded' = 已录待提交；'submitting' = 提交中。
+     * ⚠️ recording 由 participate-flow 的弹层承担（本轮差异）。
      */
-    statusMode: 'loading' as 'loading' | 'data' | 'unknown' | 'unjoined',
-
-    /**
-     * ⭐ 「开始挑战」正在确认身份（见 onStart）—— 那几秒里把按钮写成「确认中…」。
-     * ⚠️ 必须有这个反馈：本机没身份时那一次静默登录可能等几秒，
-     *    期间按钮毫无变化，用户只会以为点了没反应，然后连点。
-     */
-    starting: false,
-
-    /**
-     * ⭐ 状态卡上的三个数。
-     *
-     * ⚠️ 拿不到时是 null（整张卡不渲染），**不是**三个 0 ——
-     *    对刚打开的老用户来说，「0 句 / 0 次」是**错的**，
-     *    而错的数字比没有数字更糟：他会以为记录丢了。
-     */
-    stats: null as StatsView | null,
-    /**
-     * ⭐ 连战提醒（prd §7.8.1）—— 分五级，由 lib/streak-nudge.ts 判好。
-     * ⚠️ 'today'/'gap1' 画一行、'gap2' 画卡片、'gap3' 弹窗、'restart' 画引导。
-     */
-    nudge: { level: 'none', title: '', note: '', action: '', gapDays: 0, cost: 0 } as StreakNudge,
-    today: null as CardView | null,
-    /** 参与区当前是哪一态 / 显示哪个分（由 participate-flow 的 state 事件回传） */
+    overlay: '' as '' | 'recorded' | 'submitting',
+    /** 覆盖态要用的样式（跟着当前那一屏的主题走） */
+    activeBg: '#ffffff',
+    activeFg: '#131311',
+    /** 当前这一屏的句子内容（覆盖态要画同一句） */
+    activeId: '',
+    activeText: '',
+    activeTrans: '',
+    activeParticipants: '',
+    activeStdMs: 0,
+    activeBest: -1,
+    /** 传给 participate-flow 的那几个入参（显式字段，别在 WXML 里算下标） */
+    flowArticleId: '',
+    flowText: '',
+    flowStdMs: 0,
+    flowBest: -1,
+    overlayDur: '00:00',
+    overlayScore: -1,
+    /** 当前这一句的流程状态（participate-flow 回传） */
     flowState: 'try' as RecordState,
     flowScore: -1,
-    /** 我那段录音的时长（参与区试听显示 00:33 用） */
     flowDuration: 0,
-    /** ⭐ 最新上线：句库按上线时间倒序的最新几句（服务端给，端侧只剔掉今日重复的那句） */
-    latest: [] as CardView[],
-    /** 成长榜里没头像时用它（与 nav-bar / arena 榜同一张本地占位图） */
-    avatarPlaceholder: '/assets/avatar-placeholder.png',
+    loadingFeed: true,
+    feedError: '',
+    hasMore: true,
+    /** 身份确认中（点胶囊那一下可能等几秒，不能让按钮毫无变化） */
+    starting: false,
+    /** 底部固定 dock：跟着当前这一屏变，换屏时播一次入场动画 */
+    dockJoined: false,
+    /** 操作按钮下方那一行：难度 + 参与人数 */
+    dockPeopleText: '',
+    /** 底部「28 人参与」前面那摞头像（前 4 个） */
+    dockAvatars: [] as string[],
+    dockScoreText: '',
+    dockRankText: '',
+    dockFg: '#131311',
+    dockBg: '#ffffff',
+    dockAnim: false,
+    /** 点词释义的底部弹层 */
+    wordSheet: { visible: false, text: '', ipa: '', meaning: '', tip: '' },
     /**
-     * ⭐ 正在播的是哪一句（articleId）。空串 = 没在播。
-     *
-     * ⚠️ 用 **articleId** 而不是「第几张卡」：7 天里大概率好几天是同一句，
-     *    按卡片记的话，点一张卡播的却是另一张卡的按钮亮着。
+     * ⭐ 带 `?articleId=` 进来时的锁定句（分享链接 / 外部跳转用）。
+     *    非空 ⇒ 只放这一屏，不加载推荐流，也不让滑走。
      */
-    playingArticle: '',
+    lockedId: '',
+    /** 原生信息流广告位（空 = 不插广告） */
+    adFeedUnitId: AD_FEED_UNIT_ID,
+    /** 底部渐变光的亮度（0–1，来自响度包络）；没有包络时用呼吸动画兜底 */
+    npLevel: 0.8,
+    /** 底部渐变光的三团颜色（由当前卡背景色算出来） */
+    glowColors: ['rgba(188,166,255,0.55)', 'rgba(140,226,192,0.5)', 'rgba(150,192,255,0.55)'],
+    npBreath: true,
+    /** ⭐ 原声是否**暂停**（保留位置，再点从暂停处继续） */
+    paused: false,
+    /** 当前停在一屏广告上（底部 dock / 自动播原声都要让开） */
+    onAd: false,
+    /** ⭐ 原声播放时的逐词高亮：当前读到第几个词（-1 = 没有） */
+    activeWordId: '',
+    activeWord: -1,
     /**
-     * ⭐ 正在**取音**的是哪一句（还没出声）。与 playingArticle 分开：
-     *    取地址 + 落本地的那段窗口显示 spinner，而不是让它看起来已经在播。
+     * ⭐ 点「已参与」那颗胶囊弹出的战绩面板（设计图右侧）。
+     *    ⚠️ 数据来自这一句**最好那把**的提交结果（words / dimensions / durationMs），
+     *       所以打开时要拉一次；拉不到就只显示分数和名次，不编造分项。
      */
-    loadingArticle: '',
+    joinedPanel: {
+      visible: false,
+      loading: false,
+      /** 分数拆成整数 / 小数两段（小数要小一号） */
+      scoreInt: '',
+      scoreDec: '',
+      rankText: '',
+      durationText: '',
+      dims: [] as { label: string; pct: number }[],
+      wordViews: [] as { i: number; text: string; cls: string }[],
+    },
+    /** ⭐ 当前分类（空 = 全部）；标题跟着它走 */
+    category: '',
+    navTitle: BRAND.name as string,
+    /** 分类选择浮层 */
+    catVisible: false,
+    catLoading: false,
+    cats: [] as { tag: string; count: number }[],
+    /**
+     * ⭐ 本会话里刚提交、还在等结果（只由"刚点 ✓"置上）。
+     *    与"进页面补问上一次"分开：后者也是 checking，但**不该**弹整页 loading。
+     */
+    submitting: false,
   },
 
-  /** 请求是否在途 —— 只用来挡并发，不参与任何业务判断 */
-  requesting: false,
+  /** 分页游标 + 已见 id（去重）+ 订阅句柄（不在 data 里，不需要渲染） */
+  scratch: {
+    offset: 0,
+    seen: {} as Record<string, true>,
+    unsub: null as null | (() => void),
+    destroyed: false,
+    /** 续页在飞（连划到尾部时别打两次） */
+    loadingMore: false,
+    /** 每句"我的录音"地址缓存（拿过一次就不再问） */
+    mineSrc: {} as Record<string, string>,
+    /** dock 上一次的签名（句子 + 状态 + 分数）：真的变了才播动画 */
+    dockSig: '',
+    /** 逐词高亮的计时器与代次（换句/停播时靠它打断） */
+    karaokeTimer: null as ReturnType<typeof setInterval> | null,
+    karaokeToken: 0,
+    /** 每句的逐词时间戳 + 响度包络（拿过一次就记住；null = 这句没有） */
+    timing: {} as Record<string, { starts: number[]; frameMs: number; levels: number[] } | null>,
+    /** 每句收藏状态（异步拉过就记住） */
+    fav: {} as Record<string, boolean>,
+    /** 每句**最新 5 个**参与者的头像（底部头像堆叠用） */
+    avatars: {} as Record<string, string[]>,
+    /** 这一句我最好那把**有没有录音**（没有就别去取地址，接口会 404） */
+    canPlayMine: {} as Record<string, boolean>,
+    /** 这一批句子的原始卡片（同步 store 时要拿 text/theme 等不变字段） */
+    cards: [] as ArticleCard[],
+  },
 
-  /**
-   * 服务端给的**卡片原始数据**（句子、人数…）。
-   * ⚠️ 与 store 里的「我的参与记录」分开存：
-   *    卡片内容来自接口、只有拉到才有；参与记录来自 store、随时都在。
-   *    渲染 = 这两份拼起来（见 render()），所以**参与状态一变就能立刻重画**，
-   *    不需要先把整张列表重新拉一遍。
-   */
-  /**
-   * ⚠️ `today` **可空**：公开列表接口（`/api/articles/latest`）**不返回它**
-   *    （2026-09 随 `schedules` 表一起删）—— 今日那一句只由公开推荐接口
-   *    `GET /api/articles/today` 给（可匿名调用）。首屏先只画 `latest`，今日卡等推荐回来再填。
-   *
-   * ⚠️ 卡片里**没有日期**：挑战归哪一天由服务端在受理提交时决定。
-   *    响应信封上那个 `date` 只用来判"缓存是不是今天的"（见 store 的 cachedToday /
-   *    cachedLatestCards），不往页面上带。
-   */
-  cards: null as { today: ArticleCard | null; latest: ArticleCard[] } | null,
-
-  /**
-   * ⭐ 今日卡的**理由**（服务端渲染好的那句人话，prd §7.1）。
-   * ⚠️ 与卡片数据分开存：理由来自响应信封（今天卡才有），
-   *    而卡片是 ArticleCard —— 后者要跟着 `latest` 一起走同一套 toView。
-   * ⚠️ 会话内不重问（`cards.today` 命中时直接用这个值），所以它必须和卡片一起活着。
-   */
-  todayReason: '',
-
-  /** store 退订函数 */
-  unsubStore: null as (() => void) | null,
-
-  /**
-   * ⚠️ 断 3 天那个弹窗**一次会话只弹一次**。
-   *    不加这个守卫的话：store 每次广播（读完一句、拉完统计…）都会重画，
-   *    而重画就会再弹一次 ⇒ 用户被反复打断，最后学会无视它。
-   *    ⚠️ 放在实例上而不是 data：它不该参与 setData，也不该被缓存进本地。
-   */
-  nudged3: false,
-
-  /**
-   * 上一次见到的身份状态 —— 用来把"该补一次参与状态"钉在**状态跃迁**上，
-   * 而不是"每次广播"（那会自激，见 onLoad 里订阅那段说明）。
-   */
-  lastSession: 'pending' as SessionState,
-
-  /**
-   * 页面已销毁 —— 「开始挑战」里那次确认身份是异步的（见 onStart），
-   * 回来时页面可能已经没了（用户跳走 / 退出）。判活用，别往销毁的页面上写。
-   */
-  gone: false,
-
-  onLoad() {
-    // ⚠️ 在 onLoad 里取：它赶得上首帧渲染，不会先顶到状态栏再跳下来
+  onLoad(options?: Record<string, string | undefined>) {
+    this.scratch.unsub = me.subscribe(() => this.syncSlides())
     this.setData({ navTop: navPadTop() })
+    /** ⭐ 首页支持 `?articleId=`（锁定到这一句）；没有参数就是正常的推荐流 */
+    const lockedId = typeof options?.articleId === 'string' ? options.articleId : ''
+    if (lockedId) {
+      this.setData({ lockedId })
+      void this.loadLocked(lockedId)
+      return
+    }
+    void this.loadFirst()
+  },
 
-    /**
-     * ⭐ 打开右上角「转发 / 分享到朋友圈」菜单（与 pages/profile 同一套）。
-     * ⚠️ 菜单只是入口，真正决定分享内容的是 onShareAppMessage / onShareTimeline；
-     *    不调它、也不开页面 json 的 enableShareAppMessage，右上角就没有「转发」。
-     */
-    wx.showShareMenu?.({ menus: ['shareAppMessage', 'shareTimeline'] })
+  /**
+   * ⭐ **带 `?articleId=` 进入**：把这一句放到**第一屏**，后面照常接推荐流
+   *    （用户 2026-11-29 定：进来要停在这一句，但上下滑动照样能刷别的 —— 跟抖音一样）。
+   * ⚠️ 用详情接口（`fetchArticleContent`，会话缓存）而不是句库查询 ——
+   *    按 id 取单句只有详情这一条路。
+   * ⚠️ 拿不到（句子下架 / id 写错）⇒ 给"看今日推荐"的出口，别把人锁在一张错误卡上。
+   * ⚠️ 推荐流拉失败**不影响**这一句：至少把指定的那句显示出来。
+   */
+  async loadLocked(articleId: string) {
+    this.setData({ loadingFeed: true, feedError: '' })
+    let locked: ArticleCard
+    try {
+      const d = await fetchArticleContent(articleId)
+      locked = {
+        articleId: d.id,
+        text: d.text,
+        translation: d.translation,
+        difficulty: d.difficulty,
+        tags: d.tags,
+        audio: d.audio,
+        theme: d.theme,
+      }
+    } catch (err) {
+      this.setData({ loadingFeed: false, feedError: (err as Error).message || '这一句打不开' })
+      return
+    }
 
-    /**
-     * ⭐ 订阅全局「我的记录」：朗读页打完分写进去，这里立刻重画。
-     *    ⚠️ 这是「提交完返回首页不更新」的根治手段 ——
-     *       它不依赖 onShow 的时机，也不要求首页还在页面栈里。
-     *
-     * ⚠️⚠️⚠️ **回调里绝不取数**（2026-09 真实踩过，无限请求 `/api/stats/*`）：
-     *    这里原来还调了 `fillCardData()`，而它调的 `ensureStats` **每次都重新拉**、
-     *    且写完 store 就 `commit` ⇒ 广播 → 回调 → 再拉 → 再广播 …… 一条自激风暴。
-     *    （`ensureParticipation` 有 `loaded` 短路所以那一半没事，统计那一半没有。）
-     *    ⇒ 订阅只负责**重画**；取数一律由明确的加载路径负责（onLoad / onShow / 卡片刷新）。
-     *
-     * ⚠️ 唯一需要的"补一次"是**身份刚解析出来**那一次：卡片与 `/me` 是两条并发线，
-     *    卡片先回来时那次参与状态拉取会因为"还不知道我是谁"而空转（见 fillCardData）。
-     *    ⇒ 判据是 **session 变了**，不是"广播了" —— 这样它一辈子只可能多跑一次。
-     */
-    this.unsubStore = me.subscribe((s) => {
-      this.render()
-      if (this.lastSession !== s.session) {
-        this.lastSession = s.session
-        if (s.session === 'ready') this.fillCardData()
+    const cards: ArticleCard[] = [locked]
+    try {
+      const today = await fetchToday()
+      if (today?.item) cards.push(today.item)
+    } catch {
+      /* 推荐挂了不影响指定的那一句 */
+    }
+    try {
+      const list = await fetchArticleLibrary({ limit: PAGE_SIZE })
+      cards.push(...list.items)
+      this.scratch.offset = list.items.length
+      this.setData({ hasMore: this.scratch.offset < list.total })
+    } catch {
+      this.setData({ hasMore: false })
+    }
+
+    this.scratch.seen = {}
+    this.scratch.cards = []
+    this.appendCards(cards)
+    this.setData({ active: 0, loadingFeed: false })
+    void this.fill()
+  },
+
+  // ── 分类（导航标题下拉）──────────────────────────────────────
+  /** 打开分类浮层（第一次打开才拉标签名录） */
+  async onOpenCategory() {
+    this.stopAllSound()
+    this.setData({ catVisible: true })
+    if (this.data.cats.length > 0 || this.data.catLoading) return
+    this.setData({ catLoading: true })
+    try {
+      const r = await fetchTags()
+      this.setData({ cats: r.items.map((t) => ({ tag: t.tag, count: t.count })) })
+    } catch {
+      /* 拉不到就先只给「全部」—— 不拦住浮层 */
+    } finally {
+      this.setData({ catLoading: false })
+    }
+  },
+
+  onCloseCategory() {
+    this.setData({ catVisible: false })
+  },
+
+  /**
+   * ⭐ 选一个分类 ⇒ 标题变成分类名，整条 feed 只放这个标签的句子。
+   * ⚠️ 分类切换会清掉 `?articleId=` 的锁定（那是"看某一句"，与"看某个分类"互斥）。
+   */
+  onPickCategory(e: WechatMiniprogram.TouchEvent) {
+    const tag = String(e.currentTarget.dataset.tag ?? '')
+    if (tag === this.data.category) {
+      this.setData({ catVisible: false })
+      return
+    }
+    /** 换分类要重载整条 feed ⇒ 先停声音 */
+    this.stopAllSound()
+    this.setData({
+      category: tag,
+      navTitle: tag || BRAND.name,
+      catVisible: false,
+      lockedId: '',
+      feedError: '',
+      active: 0,
+    })
+    this.resetFeed()
+    void this.loadFirst()
+  },
+
+  /** 换分类时把已加载的句子清空（否则新旧混在一条 feed 里） */
+  resetFeed() {
+    this.scratch.seen = {}
+    this.scratch.cards = []
+    this.scratch.offset = 0
+    this.scratch.dockSig = ''
+    this.setData({ hasMore: true, slides: [] })
+  },
+
+  /** 锁定失败时的出口：退回正常的推荐流 */
+  onUnlock() {
+    this.stopAllSound()
+    this.setData({ lockedId: '', feedError: '' })
+    this.scratch.seen = {}
+    this.scratch.cards = []
+    this.syncSlides()
+    void this.loadFirst()
+  },
+
+  /** 锁定模式下的重试 */
+  onRetryFeed() {
+    if (this.data.lockedId) void this.loadLocked(this.data.lockedId)
+    else void this.loadFirst()
+  },
+
+  onUnload() {
+    this.scratch.destroyed = true
+    this.scratch.unsub?.()
+    this.scratch.unsub = null
+    stopAudio()
+  },
+
+  onShow() {
+    /** 从加入页 / 档案页回来 ⇒ 先把 store 的结论画上，再补一次附近几屏 */
+    this.syncSlides()
+    void this.fill()
+  },
+
+  onHide() {
+    stopAudio()
+    this.setData({ playingId: '' })
+  },
+
+  // ── 取数 ────────────────────────────────────────────────────
+  async loadFirst() {
+    /** 锁定模式下不走推荐流 */
+    if (this.data.lockedId) return
+    this.setData({ loadingFeed: true, feedError: '' })
+    const cards: ArticleCard[] = []
+    /** ⚠️ 有分类时不塞「今日推荐」—— 那一句不保证属于这个分类 */
+    if (!this.data.category) {
+      try {
+        const today = await fetchToday()
+        if (today?.item) cards.push(today.item)
+      } catch {
+        /* 今日推荐挂了不影响 feed —— 下面还有句库 */
+      }
+    }
+    try {
+      const list = await fetchArticleLibrary({
+        limit: PAGE_SIZE,
+        ...(this.data.category ? { tags: this.data.category } : {}),
+      })
+      for (const c of list.items) cards.push(c)
+      this.scratch.offset = list.items.length
+      this.setData({ hasMore: this.scratch.offset < list.total })
+    } catch (err) {
+      if (cards.length === 0) {
+        this.setData({ loadingFeed: false, feedError: (err as Error).message || '没连上服务器' })
+        return
+      }
+    }
+    this.appendCards(cards)
+    this.setData({ loadingFeed: false })
+    void this.fill()
+  },
+
+  async loadMore() {
+    if (!this.data.hasMore || this.data.loadingFeed || this.scratch.loadingMore) return
+    this.scratch.loadingMore = true
+    try {
+      const list = await fetchArticleLibrary({
+        limit: PAGE_SIZE,
+        offset: this.scratch.offset,
+        ...(this.data.category ? { tags: this.data.category } : {}),
+      })
+      this.scratch.offset += list.items.length
+      this.setData({ hasMore: this.scratch.offset < list.total })
+      this.appendCards(list.items)
+      void this.fill()
+    } catch {
+      /* 续页失败不打扰：滑到下一屏还能再试一次（onSwiperChange 会再触发） */
+    } finally {
+      this.scratch.loadingMore = false
+    }
+  },
+
+  /** 追加卡片（去重）并重算视图 */
+  appendCards(cards: ArticleCard[]) {
+    if (this.scratch.destroyed) return
+    for (const c of cards) {
+      if (!c?.articleId || this.scratch.seen[c.articleId]) continue
+      this.scratch.seen[c.articleId] = true
+      this.scratch.cards.push(c)
+    }
+    this.syncSlides()
+  },
+
+  /** 把 store 的参与记录 / 统计灌进每一屏 */
+  syncSlides() {
+    if (this.scratch.destroyed) return
+    const storySlides: Slide[] = this.scratch.cards.map((card: ArticleCard) => {
+      const theme = themeOf(card)
+      const mine = me.participationOf(card.articleId)
+      const stats = me.getArticleStats(card.articleId)
+      const record = mine.record
+      const best = record ? Number(record.bestScore) : -1
+      const fontRpx = card.text.length <= 60 ? 76 : card.text.length <= 96 ? 66 : 56
+      /**
+       * ⭐ 「N 人读过」**拉到过就画，0 也画**（用户 2026-11-28 定：没人读就显示 0 人读过）。
+       * ⚠️ 但「还没拉到」与「确实是 0」必须分开：没有记录、也没有统计时写空串，
+       *    不能拿默认值 0 冒充结论（那正是本仓库反复踩的那条）。
+       */
+      const countKnown = !!record || stats !== null
+      const count = record?.participantCount ?? stats?.participantCount ?? 0
+      return {
+        kind: 'story' as const,
+        key: card.articleId,
+        articleId: card.articleId,
+        text: card.text,
+        words: plainWordsOf(card.text),
+        parts: plainWordsOf(card.text).map(splitWord),
+        insetRpx: Math.round(fontRpx * 0.15),
+        fav: this.scratch.fav[card.articleId] === true,
+        translation: card.translation,
+        bg: theme.background,
+        fg: theme.foreground,
+        audio: card.audio ? { full: card.audio.full, kind: card.audio.kind } : null,
+        durationMs: card.audio?.durationMs ?? 0,
+        participantsText: countKnown ? count + ' 人读过' : '',
+        fontRpx,
+        joined: !!record,
+        score: best,
+        scoreText: best >= 0 ? formatScore(best) : '',
+        rank: record?.rank ?? 0,
+        rankText: record && count > 0 ? '位列 ' + record.rank + '/' + count : '',
       }
     })
-
     /**
-     * ⭐ 先用**上次那一屏卡片**把首屏画出来，再照常去刷新。
-     *
-     * ⚠️ 为什么：云托管缩容到 0 之后，第一次请求要硬等 9~25 秒
-     *    （见 client.ts 的 LAUNCH_BUDGET_MS）。那段时间不该是一片空白 ——
-     *    卡片内容本身一天只变一次，把上次那一屏先画出来几乎总是对的。
-     * ⚠️ 跨天的缓存会被 cachedLatestCards() 丢掉（见它的说明），
-     *    所以这里拿到的要么是当天的、要么是 null。
+     * ⭐ 每 `AD_EVERY` 句插一屏广告（用户 2026-11-29 定：滑几个出一屏，可以略过）。
+     * ⚠️ 广告位 id 没配就不插 —— 不画空白屏。
+     * ⚠️ 只在"句子之间"插，不插在最后一句之后。
      */
-    const cached = me.cachedLatestCards()
-    /** ⭐ 今日卡也有自己的缓存（按响应里的 `date` 判过期）——冷启动时它才是首屏主角 */
-    const cachedToday = me.cachedToday()
-    if (cached || cachedToday) {
-      this.cards = { today: cachedToday?.item ?? null, latest: cached?.items ?? [] }
-      /**
-       * ⚠️ 有缓存的那几块**直接算已加载**（骨架不闪）：缓存是"上一次已经拿到的数据"，
-       *    先把它画出来，再照常去刷新 —— 骨架只代表"从没有过数据"。
-       */
-      this.setData({ latestLoading: !cached, todayLoading: !cachedToday })
-      this.render()
-      // ⭐ 缓存里的这一屏也要补参与状态（身份可能还没解析完，见 fillCardData）
-      this.fillCardData()
+    let slides: Slide[] = storySlides
+    if (this.data.adFeedUnitId) {
+      slides = []
+      storySlides.forEach((s, i) => {
+        slides.push(s)
+        if ((i + 1) % AD_EVERY === 0 && i + 1 < storySlides.length) slides.push(adSlide(i))
+      })
     }
 
+    const active = Math.min(this.data.active, Math.max(0, slides.length - 1))
+    const cur = slides[active]
+    this.setData({
+      slides,
+      active,
+      activeBg: cur ? cur.bg : '#ffffff',
+      activeFg: cur ? cur.fg : '#131311',
+      activeId: cur ? cur.articleId : '',
+      activeText: cur ? cur.text : '',
+      activeTrans: cur ? cur.translation : '',
+      activeParticipants: cur ? cur.participantsText : '',
+      activeStdMs: cur ? cur.durationMs : 0,
+      activeBest: cur && cur.score >= 0 ? cur.score : -1,
+      flowArticleId: cur ? cur.articleId : '',
+      flowText: cur ? cur.text : '',
+      flowStdMs: cur ? cur.durationMs : 0,
+      flowBest: cur ? cur.score : -1,
+    })
+    this.applyDock(cur)
+  },
+
+  /**
+   * ⭐ 底部 dock 的展示状态（固定位置，不跟着 swiper 滑走）。
+   * ⚠️ 只有"真的换了一套"（句子 / 参与状态 / 分数）才播入场动画 ——
+   *    store 的普通广播（人数刷新）不该让按钮抖一下。
+   */
+  applyDock(cur: Slide | null | undefined) {
+    const isAd = cur?.kind === 'ad'
+    const sig = isAd || !cur ? 'ad|' + this.data.active : cur.articleId + '|' + cur.joined + '|' + cur.scoreText
+    const changed = sig !== this.scratch.dockSig
+    this.scratch.dockSig = sig
+    this.setData({
+      onAd: isAd,
+      dockJoined: cur && cur.kind === 'story' ? cur.joined : false,
+      dockPeopleText: cur && cur.kind === 'story' ? cur.participantsText : '',
+      dockAvatars: cur && cur.kind === 'story' ? (this.scratch.avatars[cur.articleId] ?? []) : [],
+      glowColors: cur && cur.kind === 'story' ? glowPaletteOf(cur.bg) : this.data.glowColors,
+      dockScoreText: cur ? cur.scoreText : '',
+      dockRankText: cur ? cur.rankText : '',
+      dockFg: cur ? cur.fg : '#131311',
+      dockBg: cur ? cur.bg : '#ffffff',
+    })
+    if (changed) this.playDockAnim()
     /**
-     * ⚠️ 三块是**并发**写的，谁都可能先回来（`loadToday` 可能早于 `loadLatest`）——
-     *    所以这个容器必须先存在，不能等某一块的响应去创建它。
+     * ⭐ 当前句的收藏状态 / 参与者头像（缓存里有就不发请求）。
+     * ⚠️ 必须在这里触发：初始进页、换屏、store 广播都会经过 applyDock，
+     *    而头像/收藏是**异步补**的 —— 单独写一处调用就会漏掉某条路径。
      */
-    if (!this.cards) this.cards = { today: null, latest: [] }
+    if (cur && cur.kind === 'story') void this.warmActive()
+  },
 
-    void this.load()
+  /** 重新触发一次入场动画（先摘类、下一帧再挂上） */
+  playDockAnim() {
+    this.setData({ dockAnim: false })
+    setTimeout(() => {
+      if (!this.scratch.destroyed) this.setData({ dockAnim: true })
+    }, 20)
   },
 
   /**
-   * 回到这一页时**无条件**重拉一次。
-   *
-   * ⚠️ 两条路都要有，它们互相兜底：
-   *    · 订阅（store）—— 负责「不用发请求就立刻更新」，但它依赖回调真的跑通；
-   *    · onShow + 重拉 —— 负责「无论如何，回到这一页时数据是服务端的」，
-   *      它不依赖任何本地状态。
-   *    只留前者的话，订阅一旦出问题（异常被吞、页面实例错位），
-   *    页面就**永远不更新**且毫无痕迹 —— 这个坑本项目已经踩过。
+   * 补拉参与状态与统计（store 广播会触发 syncSlides）。
+   * ⚠️ 只拉**当前屏附近** 5 句：一屏一句的 feed 可以很长，一次把 20+ 句的参与状态全打出去
+   *    就是一次并发风暴（`ensureParticipation` 自己限 4，但那只是单个批次的限）。
    */
-  onShow() {
-    void this.load()
+  async fill() {
+    const start = Math.max(0, this.data.active - 1)
+    const ids = this.scratch.cards.slice(start, start + 5).map((c: ArticleCard) => c.articleId)
+    if (ids.length === 0) return
+    await Promise.all([ensureParticipation(ids), ensureStats(ids)])
   },
 
-  /**
-   * ⭐ 状态卡上的**三个**数字各自是一个入口：
-   *    「参与场次」→ 参与场次列表（一句一张卡）
-   *    「挑战回合」→ 我的挑战（一次提交一条）
-   *    「连战天数」→ 连战记录（见下面的 onOpenStreak）
-   *
-   * ⚠️ 前两者是**不同粒度**：一个是「句子」，一个是「提交」——
-   *    所以是两个页面，不是一个页面的两个筛选。
-   * ⚠️ 这里不再判「登录了没有」：没登录（服务端不认识我）时整条状态卡根本不渲染，
-   *    见 statsOf —— 点不到就没有可点的东西，判据只留一处，免得两处打架。
-   */
-  /**
-   * 状态条上那个「加入」—— 进补昵称 / 头像那一页。
-   *
-   * ⚠️ 它**不是登录**：账号（openid）是静默拿到的，不点也照样能读能存分，
-   *    这一页只决定「榜上显示成什么」（同 lib/join.ts 的说明）。
-   */
-  onJoin() {
+  // ── 滑屏 ────────────────────────────────────────────────────
+  onSwiperChange(e: WechatMiniprogram.CustomEvent<{ current: number }>) {
+    const active = e.detail.current
+    this.setData({ active })
+    /** ⚠️ 换屏必须停掉上一屏的标准音：不停就是"划过去了还在念上一句" */
+    stopAudio()
+    this.stopKaraoke()
+    this.setData({ playingId: '', paused: false })
+    const cur = this.data.slides[active]
+    /** ⭐ 滑到广告屏：停原声、不自动播、不拉数据、不绑句子流程 */
+    if (cur?.kind === 'ad') {
+      this.setData({ onAd: true, flowArticleId: '', dockJoined: false, submitting: false })
+      return
+    }
+    if (cur) {
+      this.setData({ onAd: false })
+      this.setData({
+        activeBg: cur.bg,
+        activeFg: cur.fg,
+        activeId: cur.articleId,
+        activeText: cur.text,
+        activeTrans: cur.translation,
+        activeParticipants: cur.participantsText,
+        activeStdMs: cur.durationMs,
+        activeBest: cur.score >= 0 ? cur.score : -1,
+        flowArticleId: cur.articleId,
+        flowText: cur.text,
+        flowStdMs: cur.durationMs,
+        flowBest: cur.score,
+      })
+      this.applyDock(cur)
+    }
     /**
-     * ⚠️ 这一颗是**用户明确要加入** ⇒ 用 retryAuth()：先再确认一次身份
-     *    （可能只是启动那次没问到），确实还没加入就跳加入页 ——
-     *    那时候跳是对的，因为他自己就是要去做这件事（见 lib/auth 的说明）。
+     * ⚠️⚠️ **不要在这里清覆盖态** —— 清掉会把"这一句有未提交的录音"的提示一起抹掉
+     *    （用户 2026-11-28 报的：录完没提交，滑走再回来，已录态消失了）。
+     *    覆盖态由 participate-flow 在新的一句 restore 之后回传：
+     *    · 新的一句有缓存录音 ⇒ state=recoded ⇒ 覆盖态出来
+     *    · 没有 ⇒ state=try/retry ⇒ 覆盖态自然为空
+     *    ⇒ 这里的顺序问题很隐蔽：setData 会把新 articleId 传给子组件，
+     *      子组件的 observer **可能同步**回传 state，随后那句 resetOverlay 又把它清掉。
      */
-    void retryAuth()
+    /** 快到底了就续页 */
+    if (active >= this.data.slides.length - 3) void this.loadMore()
+    if (cur?.articleId) void this.fill()
+    /** 换到别的句子了：上一句的"刚提交"不该再控制本屏 */
+    this.setData({ submitting: false })
+    /**
+     * ⭐ **滑到新的一屏 ⇒ 自动播这一句的标准音**（用户 2026-11-28 定）。
+     * ⚠️ 放在最后：前面刚 `stopAudio()` 过，这里开始的是**新一句**，不会和上一句叠在一起。
+     * ⚠️ 没有标准音的句子（audio 为 null）自动跳过 —— playSlide 里自己会 return。
+     */
+    void this.playSlide(active)
   },
 
-  onOpenParticipations() {
-    openParticipationsPage()
-  },
-
-  onOpenChallenges() {
-    openChallengesPage()
+  // ── 标准音 ──────────────────────────────────────────────────
+  /**
+   * ⭐ **点这一屏的空白处 = 播 / 停原声**（用户 2026-11-29 定）。
+   * ⚠️ 点词（catchtap）、点播放钮（catchtap）都不会冒泡到这里。
+   * ⚠️ 正在播的那一句再点一次 ⇒ 停（`stopAudio` 复位；播放器没有 pause 语义）。
+   */
+  async onSlideTap(e: WechatMiniprogram.TouchEvent) {
+    await this.togglePlay(Number(e.currentTarget.dataset.i))
   },
 
   /**
-   * 连战记录（日历 + 领奖）。
-   *
-   * ⚠️ 首页上有**两处**指向它，同一个处理器：状态卡第三格「连战天数」、
-   *    以及下面那张连战卡。它们回答的是同一个问题的两种问法 ——
-   *    「我连了几天」—— 点哪一处去的地方当然该是同一个。
+   * ⭐ 暂停时把高亮**冻结在当前词**上：用音频真实位置算一次词下标，再停计时器（保留高亮）。
+   * ⚠️ 只是"停表"——不能清 `activeWord`，否则用户看不出自己停在哪儿。
    */
-  /**
-   * ⭐ 卡片上的圆形播放按钮：播这一句的标准音。
-   *
-   * ⚠️⚠️ 它是**独立的一小块热区**，WXML 那边用 catchtap 吃掉事件 ——
-   *    不 catch 的话会冒泡到整张卡片，变成「点播放却进了详情页」。
-   *    （这正是这个入口当初没做的原因，见 ArticleCard.audio 的注释。）
-   * ⚠️ 再点一次 = 停：同一句的按钮就是开关，不需要额外的停止控件。
-   * ⚠️ 走**和朗读页同一条**取音路径（ensureLocalAudio 优先本地），
-   *    所以同一句第二次点会是秒出声。
-   */
-  async onPlayAudio(e: WechatMiniprogram.CustomEvent<{
-    articleId: string
-    audio: { full: string; kind: 'cloud' | 'http' } | null
-  }>) {
-    const articleId = e.detail.articleId ?? ''
-    const full = e.detail.audio?.full
-    if (!articleId || !full) return
+  freezeKaraokeAt(slide: Slide) {
+    const env = this.scratch.timing[slide.articleId]
+    if (env && env.starts.length === slide.words.length) {
+      const t = playbackTime() * 1000
+      let idx = -1
+      for (let i = 0; i < env.starts.length; i++) {
+        if (t >= (env.starts[i] ?? 0)) idx = i
+      }
+      this.setData({ activeWordId: slide.articleId, activeWord: idx })
+    }
+    this.stopKaraoke(true)
+  },
 
-    // 再点一次 → 停（stopAudio 是全局唯一那个播放器）
-    if (this.data.playingArticle === articleId) {
+  /**
+   * ⭐ 播 / 暂停 / 继续（点句子空白处、点动作排那颗喇叭都走这里）。
+   *
+   * ⚠️ **暂停不是停止**：`pauseAudio()` 保留播放位置，再点一次 `resumeAudio()` 从原处继续。
+   *    停止只发生在换屏 / 弹浮层 / 跳页（那些地方会复位）。
+   * ⚠️ 恢复时重新起逐词高亮：计时器按 `playbackTime()`（音频真实位置）走，
+   *    所以从暂停处接上仍然对齐。
+   */
+  async togglePlay(index: number) {
+    const slide = this.data.slides[index]
+    if (!slide || slide.kind !== 'story') return
+    if (this.data.playingId === slide.articleId) {
+      if (this.data.paused) {
+        resumeAudio()
+        this.setData({ paused: false })
+        this.startKaraoke(slide, this.scratch.timing[slide.articleId] ?? null)
+        return
+      }
+      pauseAudio()
+      this.freezeKaraokeAt(slide)
+      this.setData({ paused: true })
+      return
+    }
+    await this.playSlide(index)
+  },
+
+  async playSlide(index: number) {
+    const slide = this.data.slides[index]
+    const full = slide?.audio?.full
+    if (!slide || !full) return
+    const id = slide.articleId
+    if (this.data.playingId === id) {
       stopAudio()
-      this.setData({ playingArticle: '' })
+      this.stopKaraoke()
+      this.setData({ playingId: '' })
       return
     }
-    // ⚠️ 取音途中再点同一句 = 取消：还没出声，停不下来，只能别再播（见下面那道检查）
-    if (this.data.loadingArticle === articleId) {
-      this.setData({ loadingArticle: '' })
+    if (this.data.loadingId === id) {
+      this.setData({ loadingId: '' })
       return
     }
-
-    const kind = e.detail.audio?.kind === 'cloud' ? 'cloud' : 'http'
-    // ⚠️ 先点亮 loading 再取音：取音这一步在弱网下要等一下，
-    //    不给反馈的话用户会以为没点上，然后连点好几下。
-    this.setData({ loadingArticle: articleId, playingArticle: '' })
+    this.setData({ loadingId: id, playingId: '' })
     try {
-      const src = await ensureLocalAudio(full, kind)
+      /** ⭐ 取音与逐词时间戳并行；时间戳拿不到也不影响播放（高亮退回估算） */
+      const [src, env] = await Promise.all([
+        ensureLocalAudio(full, slide.audio!.kind),
+        this.ensureTiming(id),
+      ])
       if (!src) throw new Error('拿不到标准音')
-      // ⚠️ 等待期间用户可能取消了 / 点了另一句 —— 那就别再出声
-      if (this.data.loadingArticle !== articleId) return
-      this.setData({ loadingArticle: '', playingArticle: articleId })
+      if (this.data.loadingId !== id) return
+      /** ⭐ 有响度包络 ⇒ 底部光跟着声音走；没有 ⇒ 退回呼吸动画 */
+      this.setData({
+        loadingId: '',
+        playingId: id,
+        playingMine: '',
+        paused: false,
+        npBreath: !(env && env.levels.length > 0),
+      })
+      this.startKaraoke(slide, env)
+      /**
+       * ⚠️⚠️ `playAudioUrl` 的 Promise 在 **canplay（开始出声）** 就 resolve 了，
+       *    不是"播完" —— 所以这里**不能**在 await 之后收高亮（那等于刚亮就灭）。
+       *    收尾只走两处：① 下面的 onEnded 回调；② catch。
+       */
       await playAudioUrl(src, '标准音', () => {
-        // ⚠️ 只在「还是这一句在播」时清掉标记：用户可能在播放期间点了另一句
-        if (this.data.playingArticle === articleId) this.setData({ playingArticle: '' })
+        this.stopKaraoke()
+        if (this.data.playingId === id) this.setData({ playingId: '', paused: false })
       })
     } catch (err) {
-      if (this.data.loadingArticle === articleId) this.setData({ loadingArticle: '' })
+      this.stopKaraoke()
+      if (this.data.loadingId === id) this.setData({ loadingId: '' })
       wx.showToast({ title: (err as Error).message || '播放失败', icon: 'none' })
     }
   },
 
-  onOpenStreak() {
-    openStreakPage()
-  },
-
-  /** 下拉刷新 —— 万一还有没覆盖到的时机，用户至少有个手动出口 */
-  onPullDownRefresh() {
-    void this.load().finally(() => wx.stopPullDownRefresh())
-  },
-
   /**
-   * 页面滚动 → 导航栏（白底什么时候出现，见 lib/nav.ts 的 navSolidFrom）。
+   * ⭐⭐ **逐词高亮（跟读效果）** —— 原声播放期间把"现在读到哪个词"标出来。
    *
-   * ⚠️ 必须由页面来转这一手：小程序里**只有页面**有 onPageScroll，
-   *    组件没有这个生命周期，而 fixed 的导航栏自己不动、也观察不到页面在滚。
+   * ⚠️ 标准音**没有逐词时间戳**（生成时只存了 mp3 与总时长），所以这里按
+   *    "词长 + 标点停顿"把总时长**均摊**成每词一段，再用 60ms 的定时器跟着走。
+   *    它不是精确对齐（会有半拍误差），但读起来是"视线跟着声音走"的感觉。
+   * ⚠️ 要精确到词，得在生成标准音时把 Fish 的对齐数据一起存下来 —— 那是另一件事。
    */
-  onPageScroll(e: WechatMiniprogram.Page.IPageScrollOption) {
-    notifyNavScroll(this, e.scrollTop)
-  },
-
   /**
-   * ⭐ 转发给好友 —— 卡片图是 SHARE_IMAGE（见文件头），落地页就是首页本身。
-   * ⚠️ 文案只从 brand.ts 取（BRAND.pitch），不在这里另写一句 ——
-   *    同一句定位散着写必然漂移，见 brand.ts 的说明。
-   * ⚠️ 首页不带参数，所以 path 写死、也没有要带过去的状态。
+   * 取这一句的逐词时间戳（ms，与 words 对齐）。
+   * ⚠️ 失败缓存成 null：同一句不会再问第二次，高亮退回估算。
    */
-  onShareAppMessage() {
-    return { title: BRAND.pitch, path: '/pages/index/index', imageUrl: SHARE_IMAGE }
-  },
-
-  /**
-   * ⭐ 分享到朋友圈 —— 与转发同一张图、同一句文案。
-   * ⚠️ 朋友圈这条**不能用 path**（永远是当前页），参数只能走 query；
-   *    首页没有参数，所以连 query 都不用给。
-   */
-  onShareTimeline() {
-    return { title: BRAND.pitch, imageUrl: SHARE_IMAGE }
-  },
-
-  onUnload() {
-    // ⚠️ 必须退订：不退的话页面销毁后回调还在跑，里面一句 setData 就报错
-    this.unsubStore?.()
-    this.unsubStore = null
-    // ⚠️ 还有一件异步的事在做：「开始挑战」里那次确认身份（见 onStart）——
-    //    它回来时页面可能已经没了，那句 setData 会被拦在 gone 上
-    this.gone = true
-  },
-
-  /**
-   * ⭐⭐ 首屏加载 —— **三块各自独立**（用户 2026-09 定：分块异步 + 共用骨架）。
-   *
-   * ⚠️⚠️ 为什么不再是一个大 load()：四块的到达时间完全不同（当天推荐要现算、
-   *    榜单最重、最新上线最快）。合成一个 try 的后果是**最慢的那块决定整页**，
-   *    而且任何一块失败都会把整页打成错误页 —— 榜单挂了不该让人看不见今天读哪句。
-   *    ⇒ 每块自己负责 loading / error，失败**只影响自己那一块**。
-   *
-   * ⚠️ 并发仍用一个 requesting 挡：onLoad 与 onShow 在启动时会前后脚触发，
-   *    不挡就会把三块各打两遍。
-   */
-  async load() {
-    if (this.requesting) return
-    this.requesting = true
+  async ensureTiming(
+    articleId: string,
+  ): Promise<{ starts: number[]; frameMs: number; levels: number[] } | null> {
+    const hit = this.scratch.timing[articleId]
+    if (hit !== undefined) return hit
     try {
-      // ⚠️ 三块**并发**跑、互不 await：谁先回来谁先画（各自 setData）
-      await Promise.all([this.loadLatest(), this.loadToday()])
-    } finally {
-      this.requesting = false
+      const r = await fetchArticleTiming(articleId)
+      const env = {
+        starts: r.items.map((it) => it.startMs),
+        frameMs: Number(r.frameMs) || 0,
+        levels: Array.isArray(r.levels) ? r.levels : [],
+      }
+      this.scratch.timing[articleId] = env
+      return env
+    } catch {
+      this.scratch.timing[articleId] = null
+      return null
     }
   },
 
-  /**
-   * 块 ③：最新上线（公开接口 `GET /api/articles/latest`）。
-   *
-   * ⚠️ 顺带刷一次「我是谁」：状态卡那两个累计数只有 `/me` 有，而它们刚在朗读页变过。
-   *    不 await、失败只警告（它供的是状态卡，不该拖住列表这一块）。
-   */
-  async loadLatest() {
-    if (this.gone) return
-    this.setData({ latestError: '' })
-    // ⚠️ 已经有内容时不回到骨架 —— 刷新是「就地换数字」，不是「整块白一下」
-    if (!(this.cards && this.cards.latest.length > 0)) this.setData({ latestLoading: true })
-    try {
-      const d = await fetchLatestCards()
-      // ⭐ 先把公开内容写进 store（广播给所有页面），再本地重画一次
-      me.applyLatestCards(d)
-      /**
-       * ⚠️⚠️ **服务端可能比端侧旧** —— 这里必须容错，不能直接 `d.items.map()`。
-       *
-       *    真实事故（2026-09-28 真机预览）：服务端把那个列表字段改过名
-       *    （`history` → `latest`，后来又并成 `items`），而 dev 云托管上
-       *    还跑着旧版本 —— 旧包里根本没有端侧要读的那个字段。
-       *    于是 `d.latest.map(...)` 当场抛 **「undefined is not an object」**：
-       *      · 报错信息里一个字都没提字段名与版本，看着像我们自己的代码坏了；
-       *      · 开发者工具里一切正常（它打的是本机 Docker，那份是当前代码），
-       *        只有真机（打云托管 dev）才炸 —— 极易被误判成「真机特有问题」。
-       *    ⇒ 端侧发版与服务端发版是**两条独立的节奏**，端侧对新增字段一律当**可选**，
-       *      缺了就少一段列表，页面照常可用。
-       */
-      const latest = d.items ?? []
-      this.cards = { today: this.cards?.today ?? null, latest }
-      if (this.gone) return
-      this.setData({ latestLoading: false })
-      this.render()
-      // ⭐ 列表出来之后再拉这一屏的参与状态（用户 2026-09 口径：所有列表都走这条）
-      this.fillCardData()
-    } catch (err) {
-      if (this.gone) return
-      this.setData({ latestLoading: false, latestError: this.explainError(err) })
-    }
-    // ⚠️ 资料只是让状态卡更新，不该拖住列表：不 await，回来自己重画
-    void refreshMe().then(() => this.render())
-  },
+  startKaraoke(
+    slide: Slide,
+    env?: { starts: number[]; frameMs: number; levels: number[] } | null,
+  ) {
+    this.stopKaraoke()
+    const words = slide.words
+    const duration = Number(slide.durationMs) || 0
+    if (words.length === 0 || duration <= 0) return
 
-  /**
-   * 块 ②：今日卡（公开接口 `GET /api/articles/today?uid=`）+ **这一句的参与状态**。
-   *
-   * ⚠️⚠️ 参与状态按用户 2026-09 的口径走 **`GET /api/user/participation/{articleId}`**
-   *    （不再是列表接口 + arena-records 融合），拉到之后存进**全局 store**
-   *    （见 lib/participation 与 store 的 applyParticipation），页面只负责拉完重画。
-   */
-  async loadToday() {
-    if (this.gone) return
     /**
-     * ⭐⭐ **今日卡一天只定一次**（用户 2026-10-15：「在单次 app 打开的生命周期内，
-     *     以及单个自然日内应该是固定的」）。
-     *
-     * ⚠️⚠️ 原来这里**每次都问服务端**（首屏 / onShow / 下拉 / 重试都会走到），
-     *    而服务端对**匿名**用户是「初级档里**随机** + 按参与人数加权挑一条」
-     *    （见 lib/api/client.ts 的 fetchToday 与 services/recommend.ts）——
-     *    ⇒ 问一次换一句，卡片当然老变。
-     *    ⭐ 而 store 里**一直有按天缓存**（`cachedToday()`：服务端 `date` 与今天一致才给）
-     *      —— 这里从来没查过它。现在先查缓存：**有今天这一张就直接用、不再问**。
-     *    ⚠️ 登录之后不再重挑：这一句就是"今天这一句"，中途换掉比不个性化更糟
-     *      （要按难度档重挑是**明天**的事）。
+     * ⭐ 有逐词时间戳就用**真实时间点**（生成标准音时 FishAudio 的对齐数据）；
+     *    没有才退回"按词长均摊"。两者长度必须一致，否则宁可估算。
      */
-    /**
-     * ⚠️⚠️ **先把"这一次 app 打开期间"钉死**：`this.cards.today` 有值就直接用。
-     *    `cachedToday()` 的判据是「服务端 `date` == **本地**自然日」
-     *    （见 store 的说明），而服务端跑在容器里、多半是 **UTC** ——
-     *    于是每天有一段（CST 的 00:00–08:00）两边**对不上**，缓存判据失效 ⇒ 又去问
-     *    ⇒ 匿名用户又被随机换一句。会话内的这一层不依赖任何日期比较，稳。
-     */
-    if (this.cards?.today) {
-      this.setData({ todayLoading: false, todayError: '' })
-      this.render()
-      this.fillCardData()
+    if (env && env.starts.length === words.length) {
+      const token = ++this.scratch.karaokeToken
+      this.setData({ activeWordId: slide.articleId, activeWord: -1 })
+      this.scratch.karaokeTimer = setInterval(() => {
+        if (this.scratch.karaokeToken !== token) return
+        /** ⭐ 用**音频真实进度**（不是墙钟）—— 暂停再继续时高亮才对得上 */
+        const t = playbackTime() * 1000
+        let idx = -1
+        for (let i = 0; i < env.starts.length; i++) {
+          if (t >= (env.starts[i] ?? 0)) idx = i
+        }
+        const patch: Record<string, unknown> = {}
+        if (idx !== this.data.activeWord) patch.activeWord = idx
+        /**
+         * ⭐ 响度包络：按**真实播放进度**查格（不是按我们自己的计时器，
+         *    避免取音/启动延迟让光和声音错位）。只在变化明显时才 setData。
+         */
+        if (env.levels.length > 0 && env.frameMs > 0) {
+          const li = Math.floor((playbackTime() * 1000) / env.frameMs)
+          const lv = Math.max(0, Math.min(1, Number(env.levels[li] ?? 0)))
+          const next = Math.round((0.22 + lv * 0.78) * 100) / 100
+          if (Math.abs(next - this.data.npLevel) >= 0.03) patch.npLevel = next
+        }
+        if (Object.keys(patch).length > 0) this.setData(patch)
+        if (t > duration + 200) this.stopKaraoke()
+      }, 40)
       return
     }
-    const cached = me.cachedToday()
-    if (cached) {
-      this.cards = { today: cached.item, latest: this.cards?.latest ?? [] }
-      /** ⭐ 理由与卡片同源（缓存里那一份是完整的 TodayArticleResponse） */
-      this.todayReason = cached.reason
-      this.setData({ todayLoading: false, todayError: '' })
-      this.render()
-      /** ⚠️ 参与状态照常补（幂等、并发去重在 lib 里）—— 缓存只省掉"选哪一句"那次请求 */
-      this.fillCardData()
-      return
+
+    /** 每个词的权重：字母数 + 词尾标点的停顿 */
+    const weights = words.map((w) => {
+      const letters = w.replace(/[^A-Za-z']/g, '').length
+      const pause = /[,.!?;:]$/.test(w) ? 3 : 0
+      return Math.max(1, letters) + pause
+    })
+    const total = weights.reduce((a, b) => a + b, 0)
+    const starts: number[] = []
+    let acc = 0
+    for (const w of weights) {
+      starts.push((acc / total) * duration)
+      acc += w
     }
-    this.setData({ todayError: '' })
-    if (!this.cards?.today) this.setData({ todayLoading: true })
+
+    const token = ++this.scratch.karaokeToken
+    const t0 = Date.now()
+    this.setData({ activeWordId: slide.articleId, activeWord: -1 })
+    this.scratch.karaokeTimer = setInterval(() => {
+      if (this.scratch.karaokeToken !== token) return
+      const t = Date.now() - t0
+      let idx = -1
+      for (let i = 0; i < starts.length; i++) {
+        if (t >= (starts[i] ?? 0)) idx = i
+      }
+      if (idx !== this.data.activeWord) this.setData({ activeWord: idx })
+      if (t > duration + 200) this.stopKaraoke()
+    }, 60)
+  },
+
+  /**
+   * ⭐⭐ **只要页面上要出现浮层 / 跳新页面，先把声音停干净**（用户 2026-11-30 定的原则）。
+   *    覆盖三路：标准音（含还在取音的那一路）、我自己的录音回放、逐词高亮计时器。
+   * ⚠️ 清 `loadingId` 是为了掐掉"取音回来才开始播"的那一路 —— 只 `stopAudio()`
+   *    挡不住它（它还没开始播）。
+   */
+  stopAllSound() {
+    this.setData({ loadingId: '', playingId: '', playingMine: '', paused: false })
+    stopAudio()
+    this.stopKaraoke()
+  },
+
+  stopKaraoke(keepWord = false) {
+    this.scratch.karaokeToken++
+    if (this.scratch.karaokeTimer !== null) {
+      clearInterval(this.scratch.karaokeTimer)
+      this.scratch.karaokeTimer = null
+    }
+    /** ⭐ `keepWord = true`：暂停时**保留**当前词的高亮（那是"停在哪"的唯一视觉线索） */
+    if (!keepWord && (this.data.activeWord !== -1 || this.data.activeWordId !== '')) {
+      this.setData({ activeWord: -1, activeWordId: '' })
+    }
+  },
+
+  // ── 参与（六态）─────────────────────────────────────────────
+  /** 这一屏当前那句 */
+  activeSlide(): Slide | null {
+    const s = this.data.slides[this.data.active]
+    return s && s.kind === 'story' ? s : null
+  },
+
+  /** 胶囊 / 圆钮 ⇒ 开录音（先确认身份，未加入就去加入页） */
+  async onRecord() {
+    const slide = this.activeSlide()
+    if (!slide || this.data.starting) return
+    /**
+     * ⚠️⚠️ **按下录音的那一刻就先掐掉原声**（用户 2026-11-29 定）。
+     *    不能等 participate-flow 去开录音面板 —— 中间还隔着一次 `ensureAuthed()`，
+     *    原声会一直响；更糟的是"正在取音"那一路：取完回来会在录音开始后才出声。
+     *    ⇒ 先把两路状态清掉（`loadingId` 清了，`playSlide` 的续跑会自己放弃）+ 停播。
+     *    录音面板里的「嘟」在它自己的 begin() 里、紧随这次停止之后响。
+     */
+    this.setData({ loadingId: '', playingId: '' })
+    stopAudio()
+    this.setData({ starting: true })
     try {
-      const t = await fetchToday()
-      // ⭐ 存进 store：它同时是**冷启动首屏缓存**（按 t.date 判过期，见 cachedToday）
-      me.applyToday(t)
-      if (this.gone) return
-      this.cards = { today: t.item, latest: this.cards?.latest ?? [] }
-      /** ⭐ 服务端渲染好的理由（prd §7.1）—— 与卡片一起画 */
-      this.todayReason = t.reason
-      this.setData({ todayLoading: false })
-      this.render()
-      // ⭐ 再拉这一屏句子的参与状态；到了写 store 并重画（并发去重在 lib 里做）
-      this.fillCardData()
-    } catch (err) {
-      if (this.gone) return
-      this.setData({ todayLoading: false, todayError: this.explainError(err) })
-    }
-  },
-
-  /**
-   * ⭐⭐ 把**这一屏句子**的两份"我的/全场"数据补上 —— **幂等、可反复调**。
-   *
-   *   · 我的参与状态（`lib/participation` → `/api/user/participation/{id}`，写 store）
-   *   · 全场参与统计（`lib/stats` → `/api/stats/participation` + `/api/stats/favorite-count`，写 store）
-   *
-   * ⚠️⚠️ 为什么需要它（真实竞态）：身份解析（`/me`）与卡片列表是两条并发网络线，
-   *    **卡片可能先回来**。那一刻 `store.session` 还是 'pending'，`ensureParticipation`
-   *    按规矩什么都不写（不知道我是谁，不能替我下"没参与"的结论）——
-   *    于是卡片上的「已参与」描边 / 按钮文案会一直停在默认态，直到用户手动下拉刷新。
-   *    ⇒ 每次 store 广播（身份解析完、打完分…）都补问一次。
-   *
-   * ⚠️ 两份**分开拉、各自写 store**：参与状态按用户（鉴权）、统计是公开聚合，
-   *    失败互不影响。统计那边**每次都重新拉**（活数，不能缓存住）。
-   */
-  fillCardData() {
-    const ids: string[] = []
-    if (this.cards?.today) ids.push(this.cards.today.articleId)
-    for (const x of this.cards?.latest ?? []) ids.push(x.articleId)
-    if (ids.length === 0) return
-    // ⚠️ 判活：这批请求可能在页面销毁之后才回来，别往销毁的页面上 setData
-    void ensureParticipation(ids).then(() => {
-      if (!this.gone) this.render()
-    })
-    // ⚠️ 一次拿齐这一屏的**全部统计**（参与 + 收藏）：两条接口都是按 ids 批量、
-    //    形状一样，所以合成一次调用（见 lib/stats.ts）。读完靠 store 广播重画。
-    void ensureStats(ids).then(() => {
-      if (!this.gone) this.render()
-    })
-  },
-
-
-  /**
-   * 重画 —— 把「服务端卡片」与「store 里的我的参与状态」拼成展示视图。
-   *
-   * ⭐ 所有与「我」有关的字段（已参与 / 已挑战几次 / 按钮文案）**只从 store 取**，
-   *    不再读卡片上那份 —— 否则同一个事实会有两个来源，
-   *    而它们更新时机不同，必然出现「卡片说没参与、store 说有」。
-   */
-  render() {
-    const c = this.cards ?? { today: null, latest: [] }
-    const st = me.getState()
-    /**
-     * ⭐⭐ 状态卡的形态由**全局 store**决定（用户 2026-09 定：空用户 = 未加入，
-     *    有用户 = 用户数据）。四态见 data.statusMode 的说明。
-     * ⚠️ 与导航栏那一格用**同一个判据**（store 的 hasJoined / session）——
-     *    两处各判一套必然出现「导航栏说没加入、状态卡却在显示 0 场」。
-     */
-    const statusMode: 'data' | 'unjoined' | 'loading' | 'unknown' = st.userInfo
-      ? 'data'
-      : st.session === 'ready'
-        ? 'unjoined'
-        : st.session === 'pending'
-          ? 'loading'
-          : 'unknown'
-    /**
-     * ⚠️ 最新上线里要剔掉**今日推荐命中**的那一句：推荐是从同一句库里选的，
-     *    很可能正好是刚上线的最新那一句 —— 不剔首页就会出现两张一模一样的卡。
-     *    ⚠️ `c.today` 可能还没有，过滤条件必须容忍它（否则读 `.articleId` 就抛）。
-     */
-    /**
-     * ⭐ 今日卡 = 视图 + **理由**（prd §7.1；只有这一张卡有）。
-     * ⚠️ 理由不放进 `cards`（那是 ArticleCard 原始数据），它是响应信封上的字段。
-     */
-    const today = c.today ? { ...this.toView(c.today, true), reason: this.todayReason } : null
-    this.setData({
-      statusMode,
-      stats: statusMode === 'data' ? statsOf(st.userInfo, st.userInfo?.streak ?? null) : null,
-      nudge: this.nudgeOf(st.userInfo ?? null),
-      today,
-      /**
-       * ⚠️ `?? []` 不是多余的：c 可能来自**上次启动落下的缓存**，
-       *    而那份缓存是更早的端侧版本写的（那时这个字段还叫 history）——
-       *    少了这层兜底，首页会在「读取缓存」这条路上白屏，且毫无线索。
-       */
-      latest: (c.latest ?? [])
-        .filter((x) => !c.today || x.articleId !== c.today.articleId)
-        .map((x) => this.toView(x, true)),
-    })
-  },
-
-  /**
-   * ⭐ 连战提醒该到哪一级（prd §7.8.1）。
-   *
-   * ⚠️ 判断全在 lib/streak-nudge.ts 的纯函数里 —— 这里只负责取数。
-   */
-  nudgeOf(userInfo: MeResponse | null): StreakNudge {
-    const streak = userInfo?.streak
-    if (!streak) return { level: 'none', title: '', note: '', action: '', gapDays: 0, cost: 0 }
-    const nudge = streakNudgeOf(streak.makeup, streak.readToday, streak.streakBest)
-    /**
-     * ⚠️⚠️ 弹窗**一次会话只弹一次**（`nudged3` 这个实例字段）。
-     *    不加这个守卫的话：store 每次广播（读完一句、拉完统计…）都会重画，
-     *    而重画就会再弹一次 ⇒ 用户被反复打断，最后学会无视它。
-     *    ⚠️ 用实例字段而不是 data：它不该参与 setData，也不该被缓存。
-     */
-    if (nudge.level === 'gap3' && !this.nudged3) {
-      this.nudged3 = true
-      // ⚠️ 延到下一帧：render 里 setData 之后再弹，避免和首屏渲染抢
-      setTimeout(() => this.showGap3Modal(nudge), 0)
-    }
-    return nudge
-  },
-
-  /**
-   * ⚠️ 用**原生弹窗**而不是自绘：这是这一套里唯一一处"最强的打断"，
-   *    而它只配给**真的最后机会**（断 3 天，明天就补不了了）。
-   *    原生弹窗在被打断这件事上是最有效的，而且不需要新组件。
-   */
-  showGap3Modal(n: StreakNudge) {
-    wx.showModal({
-      title: n.title,
-      content: n.note,
-      confirmText: '去补签',
-      cancelText: '今天再说',
-      success: (r) => {
-        if (r.confirm) void this.onOpenStreak()
-      },
-    })
-  },
-
-  /**
-   * 卡片 → 展示视图。
-   *
-   * ⚠️ 这里**没有日期**（2026-09 统一）：挑战归哪一天由服务端在受理提交时决定，
-   *    端侧不再把它从响应里搬运到朗读页。
-   *
-   * @param withParticipation 要不要带「我参没参与」。**今日卡与最新上线都带**
-   *   （用户 2026-09 口径：所有句子列表都拉 `/api/user/participation/{id}`）——
-   *   list 形态的 arena-card 用 `joined` 画那圈「读过」的描边（没有药丸、也不占位），
-   *   所以列表卡片同样需要它，不能只给今日卡。
-   */
-  toView(card: ArticleCard, withParticipation: boolean): CardView {
-    // ⭐ 「我」的部分一律来自全局 store（写入方是 lib/participation）
-    const mine = withParticipation ? me.participationOf(card.articleId) : null
-    /**
-     * ⚠️ 参与过 = **这一句上有一条参与记录**（服务端按 (我, 这一句) 存的）。
-     *    `mine.loaded === false`（还没拉到）时按"未参与"画 —— 但那只是默认值，
-     *    拉回来会重画（见 hintOf 对"没拉到"的处理：不编结论性的文案）。
-     */
-    const joined = !!mine?.record
-    /**
-     * ⚠️⚠️ 「N 人参与」**不在卡片上**（用户 2026-09 定：L1 解耦）——
-     *    它来自 `GET /api/stats/participation`，见 lib/stats 与 store 的 articleStats / articleFavoriteCounts。
-     *    没拉到就按 0 画（= 那行字不出现），拉到之后 store 广播会重画。
-     */
-    const stats = me.getArticleStats(card.articleId)
-    return {
-      articleId: card.articleId,
-      theme: card.theme,
-      header: true,
-      text: card.text,
-      translation: card.translation,
-      /** ⭐ 难度 chip（prd §7.1）—— 列表也画；null 时卡片不渲染那一枚 */
-      difficulty: card.difficulty,
-      stat: statText(stats?.participantCount ?? 0),
-      joined,
-      audio: card.audio ? { full: card.audio.full, kind: card.audio.kind } : null,
-      durationMs: card.audio ? card.audio.durationMs : null,
-      hint: mine ? hintOf(mine) : '',
-      /** ⭐ 战绩交给参与流程去拼状态（卡片自己不判状态，见 lib/record-state） */
-      bestScore: mine?.record ? Number(mine.record.bestScore) : -1,
-      // ⚠️ 正在确认身份（见 onStart）时按钮换一句 —— 那几秒不能毫无反馈
-      action: this.data.starting ? '确认中…' : startButtonLabel(joined),
-    }
-  },
-
-
-  /** 下拉刷新 / 整页重试：三块一起重来 */
-  onRetry() {
-    void this.load()
-  },
-
-  // ── ⭐⭐ 参与流程（prd §7.2）—— 页面**一行录音/提交代码都没有**，全在 participate-flow 里 ──
-
-  /** 流程回传状态 ⇒ 喂给卡片的参与区（卡片不自己算状态） */
-  onFlowState(e: WechatMiniprogram.CustomEvent<{ state: RecordState; score: number; durationMs: number }>) {
-    this.setData({
-      flowState: e.detail.state,
-      flowScore: e.detail.score,
-      flowDuration: e.detail.durationMs || 0,
-    })
-  },
-
-  /** 确认之后（战绩已更新）⇒ 重拉参与记录，让卡片上的战绩跟着变 */
-  onFlowSettled() {
-    const id = this.data.today?.articleId
-    if (id) void refreshParticipation(id)
-  },
-
-  /**
-   * ⭐ 点麦 —— **先过身份检查，再弹录音面板**（用户 2026-10 定：身份检查统一走 ensureAuthed，
-   *    且**点麦时就要过** —— 否则用户费劲录完、点了 ✓ 才发现没身份，那段录音白录）。
-   */
-  async onCardMic() {
-    if (!isAuthed()) {
       const auth = await ensureAuthed()
-      // ⚠️ 'not-joined' 时 ensureAuthed 已经把人带去加入页；'unknown' 才给提示
-      if (auth === 'unknown') wx.showToast({ title: AUTH_RETRY_HINT, icon: 'none', duration: 2500 })
-      if (auth !== 'joined') return
+      if (auth !== 'joined') {
+        if (auth === 'unknown') wx.showToast({ title: AUTH_RETRY_HINT, icon: 'none' })
+        else if (auth === 'not-joined') goPublic(ROUTES.join.url)
+        return
+      }
+      this.flow()?.open()
+    } finally {
+      if (!this.scratch.destroyed) this.setData({ starting: false })
     }
-    this.flow()?.open()
-  },
-  onCardRedo() {
-    this.flow()?.onRedo()
-  },
-  onCardConfirm() {
-    this.flow()?.onConfirm()
-  },
-  /** 点卡片上的分数/› —— 再开一次出分面板（可反复，直到确认） */
-  onCardPanel() {
-    this.flow()?.onOpenPanel()
   },
 
   /**
-   * ⭐ 点参与区那组「波形 + 战绩分」—— **进这一句的竞技档案**（`pages/participation?id=`）。
-   *
-   * ⚠️⚠️ participationId 是**服务端派生的地址**（`sha256(userId:articleId)` 前 24 位），
-   *    端侧**算不出来**（要 sha256）⇒ 只能从 store 里那一份参与记录上取它的 `id`。
-   * ⚠️ 没有记录就不跳（`retry` 态必然有，但别在这里假设）。
-   * ⚠️ 档案页是**公开页** ⇒ 走 `goPublic`（与榜单点一行同一个落点与同一条路）。
+   * ⭐ 点句子里的某个词 ⇒ 底部弹层给释义。
+   * 释义来自这一句自带的词表（`ArticleWordItem.meaning`，内容生成时从 ECDICT 挑的"这句里的意思"），
+   * 不是外部词典 API —— 句子屏点词不该依赖外网，而且"这句里什么意思"才是用户要的。
+   * ⚠️ 词表是**详情**里的（列表不带词表）⇒ 第一次点才拉，之后走会话缓存。
    */
-  onCardRecord() {
-    const articleId = this.data.today?.articleId
-    const rec = articleId ? me.participationOf(articleId).record : null
-    if (rec) goPublic(ROUTES.participationDetail.url + '?id=' + rec.id)
+  async onWordTap(e: WechatMiniprogram.TouchEvent) {
+    const wi = Number(e.currentTarget.dataset.wi)
+    const slide = this.activeSlide()
+    const raw = slide?.words[wi] ?? ''
+    if (!slide || !raw) return
+    const clean = raw.replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '') || raw
+    /** 浮层要出来了 ⇒ 先停声音 */
+    this.stopAllSound()
+    this.setData({ wordSheet: { visible: true, text: clean, ipa: '', meaning: '查询中…', tip: '' } })
+    try {
+      const detail = await fetchArticleContent(slide.articleId)
+      const w = detail.words?.[wi]
+      if (w) {
+        this.setData({
+          wordSheet: {
+            visible: true,
+            text: clean,
+            ipa: w.ipa || '',
+            meaning: w.meaning || '这个词在这句里没有释义',
+            tip: w.tip || '',
+          },
+        })
+      } else {
+        this.setData({ wordSheet: { visible: true, text: clean, ipa: '', meaning: '词库里没有这个词', tip: '' } })
+      }
+    } catch {
+      this.setData({ wordSheet: { visible: true, text: clean, ipa: '', meaning: '没连上服务器，再点一次', tip: '' } })
+    }
   },
 
-  /** ⭐ 参与区中间那格 `▶ 00:33` —— 试听**我自己的录音**（放哪一份由流程决定） */
-  onCardPlay() {
-    void this.flow()?.playRecording()
+  onWordClose() {
+    this.setData({ 'wordSheet.visible': false })
   },
 
-  /**
-   * ⭐ **点词发音**（`lg` 卡，prd §7.2）—— 词典式**孤立读音**（"这个词怎么念"），
-   *    ⚠️ 与整句标准音**刻意不同**（那是"这句话怎么念"），见 lib/audio/tts.ts。
-   * ⚠️ 插件没添加时 `speak` 会抛 —— 把原因**直接显示出来**（而不是静默无声）：
-   *    平台侧要加「微信同声传译」插件，光在 app.json 里声明不算授权。
-   */
-  onWord(e: WechatMiniprogram.CustomEvent<{ word: string }>) {
-    const w = (e.detail?.word ?? '').trim()
+  /** 弹层里那颗喇叭：孤立读音（微信同声传译插件，不是整句标准音） */
+  onWordSpeak() {
+    const w = this.data.wordSheet.text
     if (!w) return
     void speak(w).catch((err: Error) => {
       wx.showToast({ title: err?.message || '这个词的发音取不到', icon: 'none', duration: 2500 })
     })
   },
 
-  /** 取参与流程组件（⚠️ 只在这一处 select，别每处都写一遍 id） */
-  flow(): {
-    open(): void
-    onRedo(): void
-    onConfirm(): void
-    onOpenPanel(): void
-    playRecording(): void
-  } | null {
-    return (this.selectComponent('#flow') as never) ?? null
-  },
-
-  /** 块 ③ 自己的重试（最新上线的错误卡上那颗按钮） */
-  /** ⭐ 去浏览句库（公开页）—— 「最新上线」那一段标题右边的入口 */
-  onOpenBrowse() {
-    goPublic(ROUTES.browse.url)
-  },
-
-  /** ⭐ 去看全部标签（公开页）—— 「最新上线」那串卡片底下的入口 */
-  onOpenTags() {
-    goPublic(ROUTES.tags.url)
-  },
-
-  onRetryLatest() {
-    void this.loadLatest()
-  },
-
-  /** 块 ② 自己的重试 */
-  onRetryToday() {
-    void this.loadToday()
+  // ── 句子屏的四个动作（播放原声 / 收藏 / 详情 / 分享）────────────
+  /** ⭐ 播 / 停原声（与点句子空白处同一条路） */
+  onActionPlay() {
+    void this.togglePlay(this.data.active)
   },
 
   /**
-   * 状态卡「重新连接」——**只再问一次「我是谁」**，问到"未加入"就画未加入。
-   * ⚠️ 刻意**不跳加入页**：这一格表达的可能是"断网了再试一次"，
-   *    而加入是用户自己的另一个动作（导航栏那一格才是明确要加入）。
+   * ⭐ 收藏：先改界面再发请求（失败翻回来）—— 与竞技场页同一套口径。
+   * ⚠️ 收藏与参与是两件事（没读过也能收藏），所以状态独立拉、独立存。
    */
-  onReconnect() {
-    void refreshMe().then(() => this.render())
+  async onActionFav(e: WechatMiniprogram.TouchEvent) {
+    const index = Number(e.currentTarget.dataset.i)
+    const slide = this.data.slides[index]
+    if (!slide || slide.kind !== 'story') return
+    const id = slide.articleId
+    const want = !(this.scratch.fav[id] === true)
+    this.scratch.fav[id] = want
+    this.setData({ ['slides[' + index + '].fav']: want })
+    try {
+      await setFavorite(id, want)
+    } catch (err) {
+      this.scratch.fav[id] = !want
+      this.setData({ ['slides[' + index + '].fav']: !want })
+      wx.showToast({ title: (err as Error).message || '收藏没成功', icon: 'none' })
+    }
+  },
+
+  /** ⭐ 详情 ⇒ 竞技场页（一句的全部：榜单 / 我的战绩 / 收藏） */
+  onActionDetail(e: WechatMiniprogram.TouchEvent) {
+    const index = Number(e.currentTarget.dataset.i)
+    const slide = this.data.slides[index]
+    if (!slide) return
+    /** 跳新页面 ⇒ 先停声音 */
+    this.stopAllSound()
+    goPublic(ROUTES.arena.url + '?articleId=' + slide.articleId)
+  },
+
+  /** 把「收藏 / 头像」这两个异步数据补到当前句（缓存里有就不再问） */
+  warmActive() {
+    const slide = this.activeSlide()
+    if (!slide) return
+    const id = slide.articleId
+
+    if (this.scratch.fav[id] === undefined) {
+      void fetchFavorited(id)
+        .then((on) => {
+          this.scratch.fav[id] = on
+          const idx = this.data.slides.findIndex((s) => s.articleId === id)
+          if (idx >= 0) this.setData({ ['slides[' + idx + '].fav']: on })
+        })
+        .catch(() => {})
+    }
+
+    if (this.scratch.avatars[id] === undefined) {
+      void fetchArticleParticipations(id, { sort: 'time', limit: 5 })
+        .then((r) => attachAvatarSrc(r.items))
+        .then((rows) => {
+          /**
+           * ⚠️ 服务端给的是**云存储 fileID**，必须换址之后才能塞进 <image src>；
+           *    没头像 / 换址失败的人退回本地占位图 —— 头像堆叠不能因为一个人没头像就整排消失。
+           */
+          const list = rows
+            .map((it) => it.avatarSrc || '/assets/avatar-placeholder.png')
+            .slice(0, 5)
+          this.scratch.avatars[id] = list
+          if (this.data.activeId === id) this.setData({ dockAvatars: list })
+        })
+        .catch(() => {})
+    }
+  },
+
+  // ── 已参与胶囊 → 战绩面板 ─────────────────────────────────
+  /**
+   * ⭐ 打开战绩面板：分数/名次来自参与记录，**分项与逐词**来自这一句最好那把提交结果。
+   * ⚠️ 分项是讯飞原始的四维（标准度/准确度/流利度/完整度），不是我们加权后的五项。
+   */
+  async onOpenJoined() {
+    const slide = this.activeSlide()
+    if (!slide) return
+    /** 浮层要出来了 ⇒ 先停声音 */
+    this.stopAllSound()
+    const record = me.participationOf(slide.articleId).record
+    const rankText =
+      record && record.participantCount > 0
+        ? '位列 ' + record.rank + '/' + record.participantCount
+        : ''
+    this.setData({
+      joinedPanel: {
+        visible: true,
+        loading: true,
+        ...scoreParts(record ? formatScore(Number(record.bestScore)) : ''),
+        rankText,
+        durationText: '',
+        dims: [],
+        wordViews: [],
+      },
+    })
+
+    try {
+      const list = await fetchParticipationSubmissions(slide.articleId)
+      const best = list.items
+        .filter((it) => it.status === 'scored' && it.score !== null)
+        .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))[0]
+      if (!best) {
+        this.setData({ 'joinedPanel.loading': false })
+        return
+      }
+      const st = await fetchSubmissionStatus(best.submissionId)
+      const r = st.result
+      if (!r) {
+        this.setData({ 'joinedPanel.loading': false })
+        return
+      }
+      const d = r.dimensions
+      const dims = d
+        ? [
+            { label: '标准度', pct: clampPct(d.standard) },
+            { label: '准确度', pct: clampPct(d.accuracy) },
+            { label: '流利度', pct: clampPct(d.fluency) },
+            { label: '完整度', pct: clampPct(d.integrity) },
+          ]
+        : []
+      const wordViews = renderWordColors(slide.text, r.words ?? []).map((w, i) => ({
+        i,
+        text: w.text,
+        cls: w.cls,
+      }))
+      this.setData({
+        joinedPanel: {
+          visible: true,
+          loading: false,
+          ...scoreParts(formatScore(r.score)),
+          rankText: r.rank > 0 ? '位列 ' + r.rank + '/' + r.participantCount : rankText,
+          durationText: mmss(r.durationMs ?? 0),
+          dims,
+          wordViews,
+        },
+      })
+      /**
+       * ⭐ 面板一打开就自动播这一把我自己的录音（用户 2026-11-30 定）。
+       * ⚠️ 只有这一把**还有录音**时才发请求 —— 否则 `/api/challenge/:sid/audio` 会 404。
+       */
+      this.scratch.canPlayMine[slide.articleId] = best.hasAudio
+      if (best.hasAudio) void this.playMyRecording(slide.articleId, best.submissionId)
+    } catch {
+      this.setData({ 'joinedPanel.loading': false })
+    }
+  },
+
+  onCloseJoined() {
+    this.setData({ 'joinedPanel.visible': false })
   },
 
   /**
-   * 把底层错误翻译成**用户能动手**的一句话（带 code 的那层分流）。
-   * ⚠️ 不展示技术细节（那些在服务端 /health 里）—— 页面上的技术细节只会让人更困惑。
+   * 播某一把已经提交的录音（面板打开时自动调一次；`onJoinedPlay` 里也复用它）。
+   * ⚠️ 与标准音共用全局播放器 ⇒ 先 `stopAudio()`；`playingMine` 驱动图标与背景呼吸光。
    */
-  explainError(err: unknown): string {
-    const e = err as { code?: string; message?: string }
+  async playMyRecording(articleId: string, submissionId: string) {
+    this.stopAllSound()
+    try {
+      const r = await fetchSubmissionAudio(submissionId)
+      const src = r.audio?.src
+      if (!src) return
+      this.scratch.mineSrc[articleId] = src
+      this.setData({ playingMine: articleId })
+      await playAudioUrl(src, '我的录音', () => {
+        if (this.data.playingMine === articleId) this.setData({ playingMine: '' })
+      })
+    } catch {
+      /* 播不出来就算了，面板本身照常看 */
+    }
+  },
+
+  /**
+   * ⭐ 面板头部那格：播**这一句上我读得最好的那一把**录音（不是刚录的临时文件）。
+   * ⚠️ 与标准音共用全局播放器 ⇒ 播之前先 `stopAudio()`；图标状态走 `playingMine`，
+   *    这样背景的呼吸光也能跟上。
+   */
+  async onJoinedPlay() {
+    const slide = this.activeSlide()
+    if (!slide) return
+    const id = slide.articleId
+    if (this.scratch.canPlayMine[id] === false) {
+      wx.showToast({ title: '这一把没有录音', icon: 'none' })
+      return
+    }
+    if (this.data.playingMine === id) {
+      stopAudio()
+      this.setData({ playingMine: '' })
+      return
+    }
+    if (this.data.loadingMine === id) return
+    this.setData({ loadingMine: id, playingMine: '', playingId: '' })
+    try {
+      let src = this.scratch.mineSrc[id]
+      if (!src) {
+        const list = await fetchParticipationSubmissions(id)
+        const scored = list.items.filter((it) => it.status === 'scored' && it.score !== null)
+        if (scored.length === 0) throw new Error('这句还没有出过分的录音')
+        scored.sort((a, b) => (b.score as number) - (a.score as number) || b.seq - a.seq)
+        const best = scored[0]
+        if (!best) throw new Error('这句还没有出过分的录音')
+        const r = await fetchSubmissionAudio(best.submissionId)
+        const got = r.audio?.src
+        if (!got) throw new Error('这句的录音已经不在了')
+        src = got
+        this.scratch.mineSrc[id] = src
+      }
+      if (this.data.loadingMine !== id) return
+      this.setData({ loadingMine: '', playingMine: id })
+      await playAudioUrl(src, '我的录音', () => {
+        if (this.data.playingMine === id) this.setData({ playingMine: '' })
+      })
+    } catch (err) {
+      if (this.data.loadingMine === id) this.setData({ loadingMine: '' })
+      wx.showToast({ title: (err as Error).message || '录音播不出来', icon: 'none' })
+    }
+  },
+
+  /** 「重新朗读，再次挑战」⇒ 收面板、开录音弹窗（同一个参与流程） */
+  onRerecord() {
+    this.setData({ 'joinedPanel.visible': false })
+    this.stopAllSound()
+    this.flow()?.open()
+  },
+
+  /** 点横条右侧的名次 ⇒ 看这一句的榜（榜单浮层还没做，先落到竞技场页） */
+  onOpenBoard(e: WechatMiniprogram.TouchEvent) {
+    const index = Number(e.currentTarget.dataset.i)
+    const slide = this.data.slides[index]
+    if (!slide) return
+    /** 跳新页面 ⇒ 先停声音 */
+    this.stopAllSound()
+    goPublic(ROUTES.arena.url + '?articleId=' + slide.articleId)
+  },
+
+  /** 流程回传状态 ⇒ 决定整页覆盖态 */
+  onFlowState(
+    e: WechatMiniprogram.CustomEvent<{
+      articleId: string
+      state: RecordState
+      score: number
+      durationMs: number
+      fresh?: boolean
+    }>,
+  ) {
+    const { articleId, state, score, durationMs, fresh } = e.detail
+    if (!articleId || articleId !== this.data.flowArticleId) return
+    this.setData({ flowState: state, flowScore: score, flowDuration: durationMs || 0 })
     /**
-     * ⚠️⚠️ 冷启动（云托管缩容到 0）**不是网络故障**，不能说成「连不上服务器」——
-     *    那会让人去查手机网络，而真正要做的是等平台把实例拉起来（或再点一次重试）。
-     *    client 已经把这种情况标成 ApiError.code = 'COLD_START'。
+     * ⭐ 出分（`scored`、结果浮层还开着）时，底部**仍然保留「已录」那一排**
+     *    （× / 试听 / ✓，设计稿 3.pages/index/recorded）—— 用户 2026-11-29 定。
+     *    ⚠️ 它被结果浮层的遮罩盖住、点不到；确认之后流程回传 retry/joined，才切到 dock。
      */
-    if (e?.code === 'COLD_START') {
-      return '服务正在唤醒（云托管缩容后首次打开约需 30 秒），点「重试」'
-    }
-    return this.explain(e?.message || String(err))
-  },
-
-  explain(msg: string): string {
-    if (msg.includes('COLD_START')) {
-      return '服务正在启动（云托管冷启动约 6 秒），再点一次「重试」就好。'
-    }
-    if (/fail|timeout|超时/i.test(msg)) {
-      return '连不上服务器。检查网络后再重试。'
-    }
-    return msg
-  },
-
-/**
-   * 点卡片 → 挑战详情。
-   *
-   * ⚠️ 与卡片上那个按钮刻意分工：
-   *    · 按钮 = 直接开读（老用户的高频路径，少一次跳转）
-   *    · 卡片主体 = 看详情（榜单、名次、再决定读不读）
-   *    两个入口指向不同页面，所以卡片右侧放了一个「›」提示可点开，
-   *    否则「点哪儿都一样」的错觉会让人以为自己点错了。
-   */
-  onOpenDetail(e: WechatMiniprogram.CustomEvent<{ articleId: string }>) {
     /**
-     * ⚠️⚠️ 竞技场按**句子**寻址，不按日期：
-     *    日期只是「编辑精选的容器」，同一句会被排到很多天 ——
-     *    按日期进等于把「这一句的榜单」绑在某一天上，而那件事从来没成立过。
+     * ⚠️⚠️ 整页「口语测评中」只给**刚提交的那一把**（fresh）看。
+     *    进页面时补问上一次没结清的那一把也是 checking，但它不该一打开就盖住整屏
+     *    （用户 2026-11-29 报的："每次打开页面都在显示正在口语评测"）。
      */
-    // ⭐ articleId 是内容 hash（字符串）—— 原样取，**不再 Number()**
-    const articleId = e.detail.articleId ?? ''
-    if (!articleId) return
-    goPublic(ROUTES.arena.url + '?article=' + articleId)
+    if (state === 'checking' && fresh) this.setData({ submitting: true })
+    if (state !== 'checking') this.setData({ submitting: false })
+    const overlay: '' | 'recorded' | 'submitting' =
+      state === 'recoded' || state === 'scored'
+        ? 'recorded'
+        : state === 'checking' && this.data.submitting
+          ? 'submitting'
+          : ''
+    this.setData({
+      overlay,
+      overlayDur: mmss(durationMs || 0),
+      overlayScore: score > 0 ? score : -1,
+    })
+  },
+
+  /** 确认之后 ⇒ 重拉这一句的参与记录（横条上的分数/名次要跟着变） */
+  onFlowSettled() {
+    const slide = this.activeSlide()
+    if (!slide) return
+    delete this.scratch.mineSrc[slide.articleId]
+    void refreshParticipation(slide.articleId)
+  },
+
+  // ── 已录覆盖态上的三个动作 ──────────────────────────────────
+  onOverlayDiscard() {
+    this.flow()?.onRedo()
+  },
+  /**
+   * ⭐ 已录态中间那颗「波形 + 时长」= 播**我自己刚录的**那一段。
+   * ⚠️⚠️ 先把原声彻底停干净（页面自己的那一路）再播：
+   *    · 可能正在播 ⇒ `stopAudio()` 停掉；
+   *    · 可能还在**取音**（还没出声）⇒ 必须清掉 `loadingId`，否则取音回来会在我这段之后
+   *      才开始播原声，把用户的录音盖掉（"点了播放，先听到自己，然后被原声打断"）。
+   */
+  onOverlayPlay() {
+    this.setData({ loadingId: '', playingId: '' })
+    stopAudio()
+    void this.flow()?.playRecording()
+  },
+  onOverlaySubmit() {
+    this.flow()?.onConfirm()
+  },
+
+  /** 子组件实例（participate-flow 的公开方法） */
+  flow(): FlowHandle | null {
+    const cmp = this.selectComponent('#flow')
+    return (cmp as unknown as FlowHandle) ?? null
   },
 
   /**
-   * ⭐⭐ 开始 / 再次挑战 —— 先过**身份那一关**，再跳朗读页（用户 2026-09 定）。
-   *
-   * ⚠️⚠️ 为什么这里必须拦：
-   *    本机没身份 = **服务端库里没有我这一行**（`userInfo === null`）。那时用户
-   *    读得再认真，成绩也**没有归属** —— 分数、榜单、成长值全挂在 user_id 上：
-   *      · 录音上传路径 `audio/{句子id}/{uid}/…` 里的 uid 非法，上传必失败；
-   *      · 就算传上去了，那条提交也不属于任何人。
-   *    ⇒ "让他先读、提交时再说"是错的：他会花 20 秒读一遍、再等上传，然后一无所获。
-   *
-   * ⚠️⚠️ **这里不再"顺手注册"**（2026-09 用户定：注册不能做成自动的）。
-   *    以前 ensureAuthed() 会静默登录一次，而那一步在服务端会**建行** ——
-   *    于是"点开始挑战"就等于"替你注册了"。现在没身份只会**跳加入页**，
-   *    建行只发生在那一页按下「确认加入」时（见 profile-form 的 register 模式）。
-   *
-   * ⚠️ 拦的**不是**"起没起名字"（昵称/头像）：那件事随时能补、也不影响成绩归属
-   *    （见 pages/join 与 lib/auth.ts 的说明）。
+   * ⭐ 分享：**分享当前这一句**（带 `articleId`），点开的人直接停在这一句上；
+   *    没有句子（空态）才退回品牌分享。
+   * ⚠️ 路径参数与「锁定首句」是同一个入口，见 onLoad。
    */
-  /**
-   * ⚠️ **旧的「开始挑战」已删**（2026-10）：它原来是"跳朗读页"的唯一出口，
-   *    而朗读页整体废弃、参与改成**首页原地弹录音面板**（见 onCardMic / participate-flow）。
-   *    ⚠️ 顺带删掉的理由：卡片只在 `showRecord` 为 false 时才画旧 CTA，
-   *       而首页那张卡已经开了 `showRecord` ⇒ 这个方法**永远不会被调到**。
-   */
+  onShareAppMessage() {
+    /** 分享面板是系统浮层 ⇒ 先停声音 */
+    this.stopAllSound()
+    const slide = this.activeSlide()
+    if (slide) {
+      return { title: slide.text, path: '/pages/index/index?articleId=' + slide.articleId }
+    }
+    return { title: BRAND.name + ' · 每天读一句，AI 给你打分', path: '/pages/index/index' }
+  },
 })

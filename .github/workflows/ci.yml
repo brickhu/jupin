@@ -29,10 +29,10 @@
 #
 #  ## ⚠️ 顺带的好处：CI 里不再需要任何 secret
 #
-#  ⚠️⚠️ 之前 CI 的 env 块里有 MYSQL_PASSWORD / ADMIN_TOKEN / LLM_API_KEY …
+#  ⚠️⚠️ 之前 CI 的 env 块里有 MYSQL_PASSWORD / ADMIN_TOKEN 等密钥 …
 #     ⇒ 而 `wxcloud` CLI 会把**整个 envParamsJson 打进日志** ✗
-#     ⇒ ⭐ `LLM_API_KEY` 就这么泄漏了 4 次 ✓（GitHub 自动掩码只覆盖 `secrets.*` 注入的 ✓
-#        而 LLM_* 当时不在 secrets 里 ✗）
+#     ⇒ ⭐ 密钥就这么泄漏过（GitHub 自动掩码只覆盖 `secrets.*` 注入的 ✓
+#        而当时它们不在 secrets 里 ✗）
 #  ⇒ ⭐ **摘掉部署 = 摘掉整个泄漏面** ✓✓
 #     ⚠️ `tools/deploy-cloud.mjs` 保留（本机手动部署用 ✓ 它读本地 .env ✓
 #        并带 `::add-mask::` 兜底 ✓）

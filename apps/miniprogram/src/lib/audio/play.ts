@@ -64,6 +64,15 @@ function clearStopTimer(): void {
   }
 }
 
+/**
+ * ⭐ 当前播放进度（秒）—— 底部渐变光要靠它去查响度包络。
+ * ⚠️ 没在播 / 还没 canplay 时是 0（不要拿它当"播到哪了"的权威，只当参考）。
+ */
+export function playbackTime(): number {
+  const t = context().currentTime
+  return Number.isFinite(t) && t > 0 ? t : 0
+}
+
 function context(): WechatMiniprogram.InnerAudioContext {
   if (!audio) {
     audio = wx.createInnerAudioContext()
@@ -231,6 +240,27 @@ export function stopCues(): void {
     } catch {
       /* 没在播时 stop 也可能抛，忽略 */
     }
+  }
+}
+
+/**
+ * ⭐ **暂停**（保留播放位置）—— 再次 `resumeAudio()` 会从暂停处继续。
+ * ⚠️ 不动 `generation`：这一路播放仍然是"当前这一代"，回调不会失效。
+ */
+export function pauseAudio(): void {
+  try {
+    audio?.pause()
+  } catch {
+    /* 没在播时 pause 也可能抛，忽略 */
+  }
+}
+
+/** ⭐ 从暂停处继续播放 */
+export function resumeAudio(): void {
+  try {
+    audio?.play()
+  } catch {
+    /* 没有可继续的音频时忽略 */
   }
 }
 

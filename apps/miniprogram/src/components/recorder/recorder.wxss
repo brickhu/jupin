@@ -1,38 +1,28 @@
 /*
- * ⭐ 录音面板 —— 尺寸照 Figma 583:1727（1px = 2rpx）。见 recorder.wxml 的说明。
- * ⚠️ 稿里这块是**白底 + 红系**（红点 / 计时 / 描边 / 停止钮），不是深色底。
- * ⚠️ 宽度按稿子的**占比**给：稿 366 画在 390 宽的页里 ⇒ 704rpx（750 × 366/390）。
- */
-/*
- * ⚠️ **外框（遮罩 / 居中 / 出入场 / 卡片本色与圆角）一律由 ui-dialog 提供** ——
- *    本文件只写「录音面板里怎么排」，外加**高度**：
- *    稿里卡片是 726rpx，而这里只负责「面板里面」，所以要减掉 ui-dialog 面板自己的上下 padding
- *    （--tk-space-lg = 48rpx × 2）⇒ 630rpx。⚠️ 那个 token 改了，这个数也要跟着改。
+ * ⭐ 录音面板 —— **底部抽屉**（遮罩 / 圆角 / 出入场由 ui-dialog 的 bottom 位置提供）。
+ * ⚠️ 1px = 2rpx（与 ui-dialog / energy-tips 同一把尺）。
+ *
+ * ⚠️⚠️ 底色由 ui-dialog 给（bg-page）⇒ 这里的字必须用「--tk-page-on」，
+ *    不能用「--tk-primary」：primary 在明暗两套里都是深紫，暗色下 = 深字贴深底、看不见。
  */
 .rc-body {
   display: flex;
   flex-direction: column;
-  min-height: 630rpx;
+  /* 高度由 bottom-sheet 的固定顶边（top/bottom:0）决定 —— 这里只管填满 */
+  flex: 1;
+  min-height: 0;
+  padding: 24rpx 0 16rpx;
 }
 
-/* 句子（稿 20px/400 · ink = 我们的 primary） */
-.rc-sentence {
-  font-size: 40rpx;
-  line-height: 1.5;
-  font-weight: 400;
-  color: var(--tk-primary, #2b142c);
-}
-
-/* 红点 + 「录音中，请朗读」 */
+/* ① 顶行：红点（左）· 状态（右） */
 .rc-head {
   display: flex;
   align-items: center;
-  gap: 24rpx;
-  margin-top: 34rpx;
+  justify-content: space-between;
 }
 .rc-dot {
-  width: 34rpx;    /* 稿 17 */
-  height: 34rpx;
+  width: 28rpx;
+  height: 28rpx;
   border-radius: 9999rpx;
   background: var(--tk-error, #ff4c4c);
   animation: rc-pulse 1.1s ease-in-out infinite;
@@ -41,46 +31,74 @@
   0%, 100% { opacity: 1; }
   50% { opacity: 0.25; }
 }
-.rc-ink { color: var(--tk-primary, #2b142c); }
-.rc-t12 { font-size: 24rpx; line-height: 1.4; }
+.rc-status {
+  font-size: 24rpx;
+  line-height: 1.4;
+  color: var(--tk-page-on-65, rgba(19, 19, 17, 0.65));
+}
 
-/*
- * 胶囊（稿：317×48 · 描边 1px 红 · r36 · pad12 · SPACE_BETWEEN）
- * ⚠️ 「margin-top: auto」 把它顶到面板底部 —— 稿里句子与它之间是一大片空白。
- */
+/* ② 句子区 —— 衬线体，左对齐 */
+.rc-sentence-wrap {
+  margin-top: 40rpx;
+  /* ⭐ 高度固定之后，句子长了就**在句子里滚**，胶囊始终钉在底部 */
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.rc-sentence {
+  font-family: Georgia, 'Times New Roman', 'Songti SC', serif;
+  font-size: 48rpx;
+  line-height: 1.35;
+  font-weight: 400;
+  color: var(--tk-page-on, #131311);
+}
+
+/* 逐词：一个词一列（词在上、音标在下），整段自然换行 */
+.rc-words {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  column-gap: 28rpx;
+  row-gap: 20rpx;
+}
+.rc-word {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.rc-word-text {
+  font-family: Georgia, 'Times New Roman', 'Songti SC', serif;
+  font-size: 48rpx;
+  line-height: 1.2;
+  color: var(--tk-page-on, #131311);
+}
+.rc-word-ipa {
+  margin-top: 6rpx;
+  font-size: 24rpx;
+  line-height: 1.2;
+  color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5));
+}
+
+/* ③ 胶囊：贴底 · 浅底 · 全圆 */
 .rc-pill {
   margin-top: auto;
   height: 96rpx;
-  padding: 0 24rpx;
-  border: 2rpx solid var(--tk-error, #ff4c4c);
-  border-radius: 72rpx;
+  padding: 0 20rpx 0 28rpx;
+  border-radius: 9999rpx;
+  background: var(--tk-surface, #f6f6f6);
   display: flex;
   align-items: center;
   justify-content: space-between;
   box-sizing: border-box;
 }
 
-/* 计时（稿 14px · 红） */
 .rc-time {
   font-size: 28rpx;
   line-height: 1;
-  color: var(--tk-error, #ff4c4c);
+  color: var(--tk-page-on, #131311);
   font-variant-numeric: tabular-nums;
 }
 
-/*
- * ⚠️ **操作说明那一行**（见 wxml 的说明）：它是"这个界面怎么用"的唯一来源，
- *    尺寸比正文小一档、颜色弱化 —— 但**必须看得见**。
- */
-.rc-hint {
-  margin-top: 16rpx;
-  font-size: 24rpx;
-  line-height: 1.4;
-  text-align: center;
-  color: var(--tk-primary_50, rgba(43, 20, 44, 0.5));
-}
-
-/* 波形（稿 weave 62×24 · 柱色 ink） */
 .rc-wavebox {
   width: 124rpx;
   height: 48rpx;
@@ -88,10 +106,9 @@
   align-items: center;
   justify-content: center;
 }
-.rc-wave { width: 124rpx; height: 48rpx; }
-/* 还没收到能解码的帧 —— 只留一条中线（绝不摆假波形） */
+.rc-wave { width: 160rpx; height: 48rpx; }
 .rc-midline {
-  width: 124rpx;
+  width: 160rpx;
   height: 2rpx;
-  background: var(--tk-primary_50, rgba(43, 20, 44, 0.5));
+  background: var(--tk-page-on-50, rgba(19, 19, 17, 0.5));
 }

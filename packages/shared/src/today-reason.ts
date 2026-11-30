@@ -8,7 +8,7 @@ import type { ArticleLevel } from './types/content'
  *
  * | why | 文案 |
  * |---|---|
- * | `new` | 「先从初级开始」 |
+ * | `new` | 「先从 A1 开始」 |
  * | `same-level` | 「这是你熟悉的{难度}」 |
  * | `unread` | 「这句你还没读过」 |
  * | `fallback` | 「{目标档}今天没句子，先读这句{实际档}」 |
@@ -40,7 +40,7 @@ export function todayReasonOf(input: TodayReasonInput): string {
   const same = '这是你熟悉的' + LEVEL_LABEL[input.level]
   switch (input.why) {
     case 'new':
-      return '先从初级开始'
+      return '先从 A1 开始'
     case 'unread':
       return '这句你还没读过'
     case 'fallback':

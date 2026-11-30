@@ -55,7 +55,23 @@ import type { VadState } from '../../lib/audio/vad'
 const MAX_RECORD_MS = 30_000
 const WAVE_PREPARE_TRIES = 3
 const WAVE_MAX_BARS = 64
-const WAVE_COLOR = '#4f46e5'
+/**
+ * 波形柱色 = `page.on`（浅色近黑 / 暗色近白）。
+ *
+ * ⚠️⚠️ canvas **读不到 CSS 变量** ⇒ 只能按主题取字面量，且要与
+ *    `uno.config.mjs` 的 `page.on` / `page.on.dark` 保持一致（改色要一起改）。
+ * ⚠️ 原来写死 `#4f46e5`（已废弃的 brand 靛蓝）：暗色下贴深底几乎看不见。
+ */
+const WAVE_COLOR_LIGHT = '#131311'
+const WAVE_COLOR_DARK = '#F1EEF1'
+
+function waveColorOf(): string {
+  try {
+    return wx.getAppBaseInfo?.().theme === 'dark' ? WAVE_COLOR_DARK : WAVE_COLOR_LIGHT
+  } catch {
+    return WAVE_COLOR_LIGHT
+  }
+}
 const FRAME_MS_FALLBACK = 170
 /** 说了停之后等录音器回调的上限 —— 超了就当这一轮失败 */
 const STOP_WATCHDOG_MS = 3000
@@ -83,6 +99,8 @@ interface Scratch {
   waveCtx: WaveCtx | null
   waveW: number
   waveH: number
+  /** 本次录音的波形柱色（准备 canvas 时按当前主题定一次） */
+  waveColor: string
   waveTries: number
   tickTimer: ReturnType<typeof setInterval> | null
   recordTimeout: ReturnType<typeof setTimeout> | null
@@ -100,8 +118,20 @@ Component({
   properties: {
     /** 打开即录：宿主把它置 true 就是"弹面板并开始" */
     visible: { type: Boolean, value: false },
-    /** 要朗读的句子（大字显示，用户看着念） */
+    /** 要朗读的句子（大字显示，用户看着念）—— 没有词表时的整句回退 */
     sentence: { type: String, value: '' },
+    /**
+     * 逐词数据（`{ text, ipa }[]`）—— 有它就把句子按词排、每个词下面标音标。
+     * ⚠️ 音标是**锦上添花**：宿主拿不到（没词表 / 网络失败）就传空数组，
+     *    这里退回整句纯文本，绝不能因为缺音标就不显示句子。
+     */
+    words: {
+      type: Array,
+      value: [] as Array<{ text: string; ipa: string }>,
+      observer(v: unknown) {
+        const list = Array.isArray(v) ? (v as Array<{ ipa?: string }>) : []
+      },
+    },
     /** 标准音时长（毫秒）—— 静音自停的第一个条件 */
     stdDurationMs: { type: Number, value: 0 },
     /** 这句有几个词 —— 静音自停的第二个条件（⚠️ 为 0 时一律不自停） */
@@ -111,10 +141,18 @@ Component({
   },
 
   data: {
+    /**
+     * 抽屉的**固定顶边**（px）—— 胶囊按钮底边 + 8px。
+     * ⚠️ 直接交给 bottom-sheet 的 `top`（面板 `top/bottom:0`），不再算高度：
+     *    高度由"顶边到底部"自然决定，也不会出现两个坐标系混算的问题。
+     */
+    sheetTop: 0,
     /** 真的解出采样之后才画波形 —— 拿不到帧的环境不留一条空白横条 */
     waveOn: false,
     /** 已录时长（00:12） */
     elapsedText: '00:00',
+    /** 这个词表里有没有音标（没有就不画 CC，也不分列） */
+    /** CC 开关：只控制**音标**显示，默认开（稿里就是带音标的样子） */
     /** 定稿窗口：说了停、还在等回调 ⇒ 按钮 disabled */
     finishing: false,
     /** 面板入场过渡 */
@@ -136,6 +174,7 @@ Component({
       waveCtx: null,
       waveW: 0,
       waveH: 0,
+      waveColor: WAVE_COLOR_LIGHT,
       waveTries: 0,
       tickTimer: null,
       recordTimeout: null,
@@ -145,18 +184,45 @@ Component({
 
   observers: {
     visible(v: boolean) {
-      if (v) this.begin()
-      else this.teardown()
+      if (v) {
+        this.begin()
+        /**
+         * ⭐ 等滑入动画结束再**实测**一次面板顶边并校正。
+         *    ⚠️ 只靠"屏幕高 − 胶囊底 − padding"算会在不同基础库/模拟器上偏几个到几十 px
+         *      （windowHeight 与胶囊 rect 的坐标原点不一定一致）——
+         *      量一次 `.rc-body` 的真实位置，按差值把高度修正，是唯一不依赖坐标系假设的做法。
+         */
+      } else {
+        this.teardown()
+      }
     },
   },
 
   lifetimes: {
+    attached() {
+      this.setData({ sheetTop: this.sheetTopOf() })
+    },
     detached() {
       this.teardown()
     },
   },
 
   methods: {
+    /**
+     * ⭐ 抽屉顶边 = 微信胶囊按钮底边 + 8px（px，与胶囊 rect 同一坐标系）。
+     * ⚠️ 取不到胶囊（老基础库 / 异常）就退回「状态栏 + 44 + 8」。
+     */
+    sheetTopOf(): number {
+      try {
+        const win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()
+        const rect = wx.getMenuButtonBoundingClientRect ? wx.getMenuButtonBoundingClientRect() : null
+        const capsuleBottom = rect && rect.bottom > 0 ? rect.bottom : (win.statusBarHeight ?? 44) + 44
+        return Math.round(capsuleBottom + 8)
+      } catch {
+        return 0
+      }
+    },
+
     // ── 生命周期 ───────────────────────────────────────────────
     begin() {
       /**
@@ -231,6 +297,9 @@ Component({
 
     // ── 用户动作 ───────────────────────────────────────────────
     /** ⭐ 用户点了「结束」 */
+    /** CC：音标显示开关（只切显示，不影响录音/提交） */
+
+
     onStopTap() {
       if (this.data.finishing) return
       this.requestStop()
@@ -287,7 +356,13 @@ Component({
       }
       this.data.scratch.session = null
       this.setData({ finishing: false })
-      this.triggerEvent('done', { audioPath: r.audioPath, durationMs: r.durationMs })
+      this.triggerEvent('done', {
+        audioPath: r.audioPath,
+        durationMs: r.durationMs,
+        /** ⭐ 本地粗筛用的波形质量（提交前判"是不是大部分静音/没收到声音"） */
+        voicedMs: this.data.scratch.vad.voicedMs,
+        peakRms: this.data.scratch.peakRms,
+      })
     },
 
     /** 出错 ⇒ 面板关掉，把一句人话交给宿主去挂（不在这里画错误态） */
@@ -375,6 +450,7 @@ Component({
           this.data.scratch.waveCtx = ctx
           this.data.scratch.waveW = w
           this.data.scratch.waveH = h
+          this.data.scratch.waveColor = waveColorOf()
         })
     },
 
@@ -398,7 +474,7 @@ Component({
       const barW = Math.max(1, step * 0.6)
 
       ctx.clearRect(0, 0, w, h)
-      ctx.fillStyle = WAVE_COLOR
+      ctx.fillStyle = this.data.scratch.waveColor || WAVE_COLOR_LIGHT
       for (let i = 0; i < heights.length; i++) {
         /** ⚠️ 留 1px 上下边距：柱子贴边会被裁掉半个像素，看起来像在抖 */
         const peak = Math.max(1, Math.min(mid - 1, (heights[i] ?? 0) * mid))

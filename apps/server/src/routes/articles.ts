@@ -42,7 +42,7 @@ const MAX_LATEST = 50
  *
  * 参数口径（写进 OpenAPI，端侧照它拼）：
  *   · `tags`       逗号分隔，**任一命中**（OR）；空 = 不筛。例：`?tags=励志,旅行`
- *   · `difficulty` 逗号分隔的档位（0 初级 / 1 中级 / 2 高级 / 3 专家），**任一命中**；空 = 不筛
+ *   · `difficulty` 逗号分隔的档位（0 A1 / 1 A2 / 2 B1 / 3 B2 / 4 C1 / 5 C2），**任一命中**；空 = 不筛
  *   · `sort`       `date`（默认，上线时间倒序）| `participants`（参与人数倒序）
  *   · `limit`      1..100，默认 **50**
  *
@@ -143,7 +143,7 @@ articlesRoutes.openapi(latestCardsRoute, async (c) => {
  *      · **带了 uid**：走 recommendToday —— 24 小时窗口 + **这个人的难度档**，
  *        确定性、窗口内**原样返回**同一句（users.today_article_id），
  *        所以"读完回首页卡片变成另一句"那个 bug 不会再发生；
- *      · **没带 uid（匿名 / 未登录）**：走 pickAnonymousArticle —— **初级档**里
+ *      · **没带 uid（匿名 / 未登录）**：走 pickAnonymousArticle —— **A1 档**里
  *        **随机 + 按参与人数加权**挑一条（越热闹越容易被抽中），
  *        且**一个用户行都不写**（没有"这个人"，就没有窗口可谈）。
  *    用户 2026-09 定的口径：句子归谁由 uid 决定；「这个 uid 在这句上的战绩」是**另一件事**，
@@ -167,9 +167,9 @@ const todayArticleRoute = createRoute({
   method: 'get',
   path: '/today',
   tags: ['句库'],
-  summary: '今天读哪一句（带 uid 按此人档位；不带 uid = 初级档随机偏热门）',
+  summary: '今天读哪一句（带 uid 按此人档位；不带 uid = A1 档随机偏热门）',
   description:
-    '⚠️ 可以不传 uid（匿名/未登录）：**默认初级档**，在该档句子里**随机**挑一条，' +
+    '⚠️ 可以不传 uid（匿名/未登录）：**默认 A1 档**，在该档句子里**随机**挑一条，' +
     '参与人数多的更容易被抽中；**不写任何用户行**。\n\n' +
     '返回 `{ date, item, reason }`：`item` 是标准 ArticleCard（纯句子数据），`date` 是服务端的今天（供端侧按天缓存），' +
     '`reason` 是「为什么是这一句」的一句人话（≤20 字，匿名也给）。\n\n' +
@@ -201,7 +201,7 @@ articlesRoutes.openapi(todayArticleRoute, async (c) => {
   /**
    * ⚠️⚠️ **两种选法，别合并**（用户 2026-09 定）：
    *   · 有 uid：走 recommendToday —— 24 小时窗口 + **这个人的难度档**，确定性、窗口内固定；
-   *   · 无 uid（或 uid=0）：走 pickAnonymousArticle —— **初级档**里**按天确定 + 按参与人数加权**
+   *   · 无 uid（或 uid=0）：走 pickAnonymousArticle —— **A1 档**里**按天确定 + 按参与人数加权**
    *     挑一条，且**一个用户行都不写**（没有"这个人"，就没有窗口可谈）。
    *   ⚠️ "按天确定"是 2026-10-15 定的（用户：「今日挑战在单个自然日内应该是固定的」）：
    *     原来每次调用**随机** ⇒ 游客刷新一次就换一句，卡片"老变"。
@@ -217,8 +217,8 @@ articlesRoutes.openapi(todayArticleRoute, async (c) => {
   /**
    * ⭐⭐ **为什么是这一句**（prd §7.1）—— 端侧把它当今日卡上那行小字。
    *   · 有 uid：用推荐结果里的 `why`（四种来源之一，见 services/recommend.ts）；
-   *   · 匿名：游客没有参与记录 ⇒ 等同"新用户"，说「先从初级开始」
-   *     （匿名本来就会被放进**初级档**，见 pickAnonymousArticle）。
+   *   · 匿名：游客没有参与记录 ⇒ 等同"新用户"，说「先从 A1 开始」
+   *     （匿名本来就会被放进**A1 档**，见 pickAnonymousArticle）。
    * ⚠️ 文案由 shared 的 `todayReasonOf()` 统一渲染（≤20 字的人话）——
    *    路由**不拼字**，端侧也不拼，避免两处文案漂移。
    */

@@ -46,6 +46,7 @@ import { parseRange } from '../../apps/server/src/lib/http-range'
  *    类型仍按包名走 tsconfig 的 `paths`（见下面其它 import），两条路都通。
  */
 import { articleIdOf } from '../../packages/shared/src/article-id'
+import { stripAttribution } from '../../packages/shared/src/paragraphs'
 import { produceStandardAudio } from '../pipeline/src/lib/audio-assets'
 import { gradeArticles } from '../pipeline/src/lib/article-meta'
 import { buildWordInfo } from '../pipeline/src/lib/word-info'
@@ -955,7 +956,12 @@ async function runSplit(job: Job, text: string): Promise<void> {
   // ⚠️ 拆分是**代码按空行**做的（shared 的 splitParagraphs，确定性）——
   //    模型只负责纠错 + 四项元数据，见 spec.md 第九节
   job.step = 'LLM：纠错 + 难度 / 标签（分段由代码按空行做）'
-  const list = await gradeArticles(text)
+  /**
+   * ⭐ LLM 之后再**确定性地**去掉句尾的作者署名（`… else.—Margaret Mead`）。
+   *    放在这里而不是 prompt 里：署名形式很固定，代码比模型稳；而且它在算 articleId 之前，
+   *    所以落库的正文与 id 一致。
+   */
+  const list = (await gradeArticles(text)).map((c) => ({ ...c, text: stripAttribution(c.text) }))
   const items: SplitItem[] = []
   const seen = new Set<string>()
   /**

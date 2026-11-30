@@ -1,7 +1,8 @@
 /*
  * ⭐ 出分面板 —— 尺寸照 Figma 588:1791 / 588:1814（1px = 2rpx）。
- * ⚠️ 它落在**白/浅色**浮层上，用页面默认色（不是卡片主题色）：
- *    ink = primary（稿 #2b132c = 我们的 primary）· 分数 = success（稿 #20b99a = 我们的 success）。
+ * ⚠️ 它落在 **ui-dialog 的 page 底色**上（不是卡片主题色）：
+ *    ink = 「page.on」（浅色近黑 / 暗色近白）· 分数 = success。
+ *    ⚠️ 不能用 「--tk-primary」 当字色：primary 明暗都是深紫，暗色下深字贴深底会看不见。
  */
 /*
  * ⚠️ **外框（遮罩 / 居中 / 出入场 / 卡片本色与圆角）一律由 ui-dialog 提供** ——
@@ -17,7 +18,7 @@
 
 /* 波形 = 5 根矩形（稿 2 宽 · 高 8/16/24/16/8 · gap2） */
 .sp-wave { display: flex; align-items: center; gap: 4rpx; height: 48rpx; }
-.sp-bar { width: 4rpx; border-radius: 2rpx; background: var(--tk-primary, #2b142c); }
+.sp-bar { width: 4rpx; border-radius: 2rpx; background: var(--tk-page-on, #131311); }
 
 /* 稿 20px/400 · success */
 .sp-score {
@@ -30,7 +31,7 @@
 /* ② 句子（稿 20px/400 · ink）；点它是"看完整明细"的入口 */
 .sp-sentence {
   margin-top: 36rpx;
-  color: var(--tk-primary, #2b142c);
+  color: var(--tk-page-on, #131311);
 }
 
 /* ③ 五个分项色块（稿 57×54 · gap12 · r8 · pad8 · 上标签 12px 下分数 14px） */
@@ -54,17 +55,6 @@
   color: var(--tk-primary, #2b142c);
 }
 
-/*
- * ⭐⭐ ③.5 AI 锐评（prd §7.2b；用户 2026-10-15 给的图上画在五维与按钮之间）
- * ⚠️ 14px 左对齐、行高 1.6 —— 它是"一段话"，不是标签，所以不居中。
- */
-.sp-comment {
-  display: block;
-  margin-top: 32rpx;
-  font-size: 28rpx;
-  line-height: 1.6;
-  color: var(--tk-primary, #2b142c);
-}
 
 /* ④ 战绩胶囊（稿 331×40 · 实心 ink · r36）—— ⭐ 它就是「确认」这一步 */
 .sp-record {
@@ -85,7 +75,7 @@
   font-size: 28rpx;
   line-height: 2.2;
   text-align: center;
-  color: var(--tk-primary, #2b142c);
+  color: var(--tk-page-on, #131311);
 }
 
 .sp-t12 { font-size: 24rpx; line-height: 1.4; }

@@ -28,7 +28,6 @@ import unoConfig, {
   escapeWxml,
   makeEscapeMap,
 } from './uno.config.mjs'
-import { buildDarkCss } from './dark-mode.mjs'
 import { lintDuplicateLine, lintMultilineText, lintWxSource } from './wxss-lint.mjs'
 import { missingHandlers } from './wxml-handlers.mjs'
 
@@ -359,26 +358,16 @@ async function buildUnoCss() {
   const { css, matched } = await unoGen.generate(source, { preflights: true })
 
   /**
-   * ⭐ 暗色：构建期**自动补**反向色（见 dark-mode.mjs）——
-   *    扫产出的每条颜色声明，凡命中「某个 token 的浅色值」且该 token 有不同暗色值，
-   *    就往 `@media (prefers-color-scheme: dark)` 里补一条同选择器、换暗色的规则。
-   *    ⇒ WXML 里一个类名都不用多写，也没有「忘了加 dark:」这回事。
-   * ⚠️ 必须在 downgradeColorSyntax **之前** —— 本步产出的仍是 CSS Color 4 写法，
-   *    要和 UnoCSS 产物一起过那一道降级（否则老 WebView 整条声明丢弃）。
+   * ⭐ 暗色：**不需要在这里补任何规则** —— 颜色工具类的值已经是 `var(--tk-*)`，
+   *    浅/暗两套只在 uno.config.mjs 的 preflights 里各写一次（媒体查询覆盖变量）。
+   * ⚠️ 仍然要在 downgradeColorSyntax 之前完成（UnoCSS 产物本身可能是 Color 4 写法）。
    */
-  const dark = buildDarkCss(css, unoConfig.theme.colors)
-
-  // ⚠️ 必须降级颜色语法，否则老 WebView 会把整条颜色声明丢掉（见 uno.config.mjs）
-  const out = downgradeColorSyntax(css + (dark.css ? '\n' + dark.css : ''))
+  const out = downgradeColorSyntax(css)
   assertWxssSafe(out) // ⚠️ 产物不合规直接让构建失败，别留到真机上才发现
   await writeFile(UNO_OUT, out, 'utf8')
 
   console.log(
-    `[uno] ${files.length} 个源文件 → ${matched.size} 个候选 → uno.wxss ${(out.length / 1024).toFixed(1)} KiB` +
-      (dark.tokens
-        ? `｜暗色 ${dark.count} 条规则 / ${dark.tokens} 个 token` +
-          (dark.skipped.length ? `（跳过 ${dark.skipped.length} 组：${dark.skipped.join('、')}）` : '')
-        : '｜暗色：无可用色对'),
+    `[uno] ${files.length} 个源文件 → ${matched.size} 个候选 → uno.wxss ${(out.length / 1024).toFixed(1)} KiB`,
   )
   return makeEscapeMap(matched)
 }

@@ -3,13 +3,9 @@
   ⚠️ 宿主页面只需要放这一个组件 + 点麦时调 open()，页面里没有一行录音/提交代码。
 -->
 <!-- ① 录音面板：打开即录，结束两条路（点红钮 / 读完静音自停） -->
-<recorder visible="{{recorderVisible}}" sentence="{{text}}" stdDurationMs="{{stdDurationMs}}"
+<recorder visible="{{recorderVisible}}" sentence="{{text}}" words="{{recWords}}" stdDurationMs="{{stdDurationMs}}"
           wordCount="{{wordCount}}"
           bind:done="onRecorderDone" bind:fail="onRecorderFail" />
-
-<!-- ② 能量面板：点 ✓ 之后、漏读粗筛之后才弹 -->
-<energy-tips wx:if="{{energyVisible}}" phase="{{energyPhase}}" cost="{{cost}}" balance="{{balance}}"
-             bind:cancel="onEnergyCancel" bind:confirm="onEnergyConfirm" bind:goEnergy="onEnergyGo" />
 
 <!--
   ③ 出分面板（更新 / 保留两态）
@@ -20,7 +16,6 @@
              previousBest="{{panelPrev}}" parts="{{panelParts}}" text="{{panelText}}"
              words="{{panelWords}}" cookies="{{panelCookies}}" passLine="{{panelPassLine}}"
              durationMs="{{panelDurationMs}}"
-             aiComment="{{panelComment}}"
              bind:detail="onPanelDetail" bind:confirm="onPanelConfirm" />
 
 <!--

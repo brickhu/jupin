@@ -13,9 +13,10 @@
   border-radius: 9999rpx;
   /* ⚠️ 描边胶囊（不是实心）：页面底部已经有「重新朗读，再次挑战」那颗实心主按钮，
      两颗实心并排会让用户不知道该点哪个 —— 邀请是**次要动作**。 */
-  background: #ffffff;
-  border: 2rpx solid #4f46e5;
-  color: #4f46e5;
+  /* ⚠️ 走 token：底色/描边/字都要跟着明暗翻（写死白色在暗色下是一张白纸） */
+  background: var(--tk-surface, #f6f6f6);
+  border: 2rpx solid var(--tk-page-on, #131311);
+  color: var(--tk-page-on, #131311);
   display: flex;
   align-items: center;
   justify-content: center;

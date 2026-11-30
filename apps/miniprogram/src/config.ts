@@ -231,3 +231,10 @@ export const TARGET =
  *    届时这里要改（值见 prd §7.7 与 docs/research/rewarded-ad-channel.md）。
  */
 export const AD_UNIT_ID = 'adunit-04750c1a391e3d72'
+
+/**
+ * ⭐ **原生信息流广告位**（`<ad-custom>`，视频/图文由流量主后台的广告位类型决定）。
+ * ⚠️ 与激励视频的 `AD_UNIT_ID` **不是同一个**：要在流量主后台另建一个「原生模板」广告位。
+ * ⚠️ 留空 = 不插广告（本地 / 未开通流量主时不会画出空白屏）。
+ */
+export const AD_FEED_UNIT_ID = ''

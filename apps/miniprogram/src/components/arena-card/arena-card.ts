@@ -140,7 +140,7 @@ Component({
      *    —— 这与朗读页的排法一致（见 reading.wxml 那段长注释）。
      */
     words: [] as string[],
-    /** ⭐ 难度标签（'初级' / '中级' / …）；空串 = 没有难度 ⇒ 不画那枚 chip */
+    /** ⭐ 难度标签（'A1' / 'A2' / … CEFR 六档）；空串 = 没有难度 ⇒ 不画那枚 chip */
     difficultyText: '',
   },
 

@@ -135,24 +135,6 @@ export interface SubmitResponse {
   /** 云端权威分 0–100 */
   score: number
   /**
-   * ⭐⭐ **AI 锐评**（prd §7.2b）：40–70 字、有观点有画面的一条点评
-   *    （例：「这一句连读绝了，有硅谷高管内味儿…唯一的缺点就是 accept 吞音了」）。
-   * ⚠️ 可能没有：没配大模型、或调用失败 —— 端侧据此**整块不渲染**，
-   *    而不是显示一个空框（见 services/coach.ts）。
-   * ⚠️ 它**不是**评分报告，也**不**给逐条练法（讯飞自己的反馈报告已经很全面）。
-   */
-  aiComment?: string
-  /**
-   * ⭐⭐ **批语还在写**（prd §7.2b：分数先出、批语随后补）。
-   *
-   * ⚠️ 它是给轮询用的信号，不是给界面看的：端侧拿到 `scored` 之后若看到它，
-   *    就**再多问几轮**（`participate-flow` 的 COMMENT_WAIT_MAX），
-   *    把迟到的 `aiComment` 补进正开着的结果面板。
-   * ⚠️ 为真时**不代表一定有批语**（模型可能失败/超时）—— 问满几轮就放弃，
-   *    界面照旧"没有就不渲染那一格"。
-   */
-  aiCommentPending?: boolean
-  /**
    * ⭐ **我们自己那套打分的分项明细** —— 结果页的「评分详情」显示的就是它。
    *
    * ⚠️ 不要拿引擎那四维（accuracy/fluency/standard/integrity）当详情：
@@ -689,6 +671,26 @@ export interface StandardAudio extends AudioRef {
  *    与 StandardAudio / SubmissionAudioResponse.audio 同一个约定。
  * ⚠️ 难度、challenge 与 advice 用 `| null`：正文里没写（老 JSON）就是 null，**不补默认值**。
  */
+/**
+ * ⭐ **标准音的逐词时间戳**（毫秒，与 `plainWordsOf(text)` 一一对应）——
+ *   原声播放时按它逐词高亮（发音对齐来自 FishAudio 合成时返回的 alignment）。
+ */
+export interface ArticleTiming {
+  startMs: number
+  endMs: number
+}
+
+/** `GET /api/article/{id}/timing` 的响应 */
+export interface ArticleTimingResponse {
+  items: ArticleTiming[]
+  /**
+   * ⭐ 响度包络：每 `frameMs` 毫秒一格，0–1（按 95 分位归一化）。
+   *    原声播放时底部的多色渐变光按它明暗。
+   */
+  frameMs?: number
+  levels?: number[]
+}
+
 export interface ArticleDetail {
   id: string
   text: string
@@ -696,7 +698,7 @@ export interface ArticleDetail {
   words: ArticleWordItem[]
   /** ⭐ 词间连读标注（与 words 一一对应；`links[i]` 描述 words[i] 与 words[i+1] 之间；"" = 不连） */
   links: string[]
-  /** ⭐ 难度档位（初级 / 中级 / 高级 / 专家）—— 由词汇/发音/长度三个判据分合成 */
+  /** ⭐ 难度档位（CEFR：A1 / A2 / B1 / B2 / C1 / C2）—— 由词汇/发音/长度三个判据分合成 */
   difficulty: ArticleLevel | null
   /**
    * ⭐ **给用户看的第一句：挑战宣言** —— 判决 + 依据（如「这句是真硬，母语者都读不顺」）。
@@ -806,7 +808,11 @@ export interface ParticipationSubmissionItem {
   createdAt: string
   /** 这次挑战属于哪一天（点进竞技场要用；老记录可能没有） */
   scheduleDate: string | null
-  /** 别人能不能听到这段录音 */
+  /**
+   * ⭐ 这一把**还有没有录音**（音频被清掉 / 老数据没有 key ⇒ false）。
+   *    ⚠️ 客户端据此决定要不要去取音频地址 —— 没录音还去取，接口会 404（控制台红一片）。
+   */
+  hasAudio: boolean
 }
 
 /** `GET /api/user/participation/{articleId}/submissions` 的响应 */
@@ -884,7 +890,7 @@ export interface ArticleCard {
  *
  * 接口口径（用户 2026-09 定）：
  *   · **只收 0 个或 1 个 uid**，公开可读（`/api/articles/*` 本来就是公开前缀）；
- *   · **uid 可省略（匿名 / 未登录）**：**默认初级档**，在该档句子里**随机**挑一条、
+ *   · **uid 可省略（匿名 / 未登录）**：**默认 A1 档**，在该档句子里**随机**挑一条、
  *     **参与人数多的更容易被抽中**，且**不写任何用户行** —— 首页对游客也要画得出那张卡；
  *   · 带 uid 时选句口径见 services/recommend.ts：以 uid 为单位、每 24 小时换一次，
  *     分配落在 users.today_article_id / today_assigned_at 上，窗口内**原样返回**；
@@ -1251,8 +1257,6 @@ export interface ChallengeRecord {
   isConquered: boolean
   /** scoring / scored / failed */
   status: string
-  /** AI 锐评（40–70 字；有没有取决于当时配没配大模型 —— 见 prd §7.2b） */
-  aiComment: string | null
   /** 句子原文 —— 列表里靠它认出「这是哪一句」 */
   text: string
   /**
@@ -1297,9 +1301,7 @@ export interface SubmissionAudioResponse {
 /**
  * ⭐ **一个薄弱词**（竞技档案上**累计**的结构化事实）。
  *
- * ⚠️⚠️ 这是**事实**，不是 AI 说的 —— 由 submissions 的逐词分聚合而来（确定性、可重算）。
- *    AI 写的那段人话是另一个字段（`aiSummary`）。两者分开存，
- *    才可能"只重算事实、不动文本"，也才看得出哪些是模型说的。
+ * ⚠️⚠️ 这是**事实** —— 由 submissions 的逐词分聚合而来（确定性、可重算）。
  */
 export interface WeakPoint {
   /** 词（含标点，与 `words[].text` 同一套切法） */
@@ -1373,10 +1375,6 @@ export interface ParticipationRecord {
   scoreParts: ScoreParts | null
   /** ⭐ 累计薄弱词汇（**结构化事实**，由 submissions 聚合；不是 AI 说的） */
   weakPoints: WeakPoint[]
-  /** ⭐ AI 总结（LLM 产物，逐轮更新；没生成出来就是 null） */
-  aiSummary: string | null
-  /** ⭐ AI 总结的状态：`pending` 正在生成 / `ready` 好了 / `failed` 失败（下次读取时补） */
-  summaryState: 'pending' | 'ready' | 'failed' | null
   /**
    * ⭐⭐ 这一句上**待确认**的那份成绩单（没有就是 null）。
    *
@@ -1386,20 +1384,6 @@ export interface ParticipationRecord {
    *    派生出来则永远是对的（首句也对），而且跨设备照样看得见（状态在服务端）。
    */
   pendingSubmissionId: string | null
-  /**
-   * ⭐⭐ **这一句上"我最好那一把"的 AI 锐评**（prd §7.2b）。
-   *
-   * ⚠️ 取的是 `best_submission_id` 那条提交的 `ai_comment` = **战绩那把**的锐评，
-   *    竞技场页「我的参与」显示它（那一块讲的就是"我在这句上的战绩"）。
-   * ⚠️ 拿不到（没配密钥 / 模型失败 / 老数据）就是 **null** ⇒ 端侧**整块不渲染**。
-   */
-  bestComment: string | null
-  /**
-   * ⭐ **海报标签**（≤6 字）—— 分享卡上的大字（"气场全无"/"Siri 附体"）。
-   * ⚠️ 与 `bestComment` 是**同一次模型调用**的两半；JSON 里没有 `tag` 时它是 null
-   *    （标签缺失**不影响**锐评）。
-   */
-  bestTag: string | null
 }
 
 export interface ParticipationsResponse {

@@ -9,13 +9,13 @@ import type { ArticleLevel } from './types/content'
  * 这些断言是产品口径：改文案必须同时改 prd。
  */
 describe('今日推荐的理由文案', () => {
-  it('新用户：「先从初级开始」', () => {
-    expect(todayReasonOf({ why: 'new', level: 0, myLevel: 0 })).toBe('先从初级开始')
+  it('新用户：「先从 A1 开始」', () => {
+    expect(todayReasonOf({ why: 'new', level: 0, myLevel: 0 })).toBe('先从 A1 开始')
   })
 
   it('同档：「这是你熟悉的{难度}」', () => {
-    expect(todayReasonOf({ why: 'same-level', level: 1, myLevel: 1 })).toBe('这是你熟悉的中级')
-    expect(todayReasonOf({ why: 'same-level', level: 3, myLevel: 3 })).toBe('这是你熟悉的专家')
+    expect(todayReasonOf({ why: 'same-level', level: 2, myLevel: 2 })).toBe('这是你熟悉的B1')
+    expect(todayReasonOf({ why: 'same-level', level: 5, myLevel: 5 })).toBe('这是你熟悉的C2')
   })
 
   it('未读优先：「这句你还没读过」', () => {
@@ -24,20 +24,20 @@ describe('今日推荐的理由文案', () => {
 
   it('兜底换档：说清目标档与实际档', () => {
     expect(todayReasonOf({ why: 'fallback', level: 0, myLevel: 1 })).toBe(
-      '中级今天没句子，先读这句初级',
+      'A2今天没句子，先读这句A1',
     )
-    expect(todayReasonOf({ why: 'fallback', level: 2, myLevel: 3 })).toBe(
-      '专家今天没句子，先读这句高级',
+    expect(todayReasonOf({ why: 'fallback', level: 2, myLevel: 4 })).toBe(
+      'C1今天没句子，先读这句B1',
     )
   })
 
   it('⚠️ fallback 却同档（数据不一致）⇒ 退回同档文案，不说自相矛盾的话', () => {
-    expect(todayReasonOf({ why: 'fallback', level: 1, myLevel: 1 })).toBe('这是你熟悉的中级')
+    expect(todayReasonOf({ why: 'fallback', level: 1, myLevel: 1 })).toBe('这是你熟悉的A2')
   })
 
   it('⭐⭐ 四种文案、四档组合都 ≤20 字（prd 硬约束）', () => {
     const whys: TodayReasonWhy[] = ['new', 'same-level', 'unread', 'fallback']
-    const levels: ArticleLevel[] = [0, 1, 2, 3]
+    const levels: ArticleLevel[] = [0, 1, 2, 3, 4, 5]
     for (const why of whys) {
       for (const level of levels) {
         for (const myLevel of levels) {

@@ -26,7 +26,14 @@ describe('录音流程的浮层统一走 ui-dialog', () => {
     it(`⭐⭐ ${p.name}：外框交给 ui-dialog，自己不再写 layer/mask/card`, () => {
       const wxml = read(p.dir + '/' + p.dir + '.wxml')
       const wxss = read(p.dir + '/' + p.dir + '.wxss')
-      expect(wxml.includes('<ui-dialog'), '没有用 ui-dialog 包外框').toBe(true)
+      /**
+       * ⚠️ 录音面板 2026-11-30 起和用户面板共用 `bottom-sheet`；其余浮层仍是 ui-dialog。
+       *    共同点不变：**外框只能来自共享组件**，不许自己写 layer/mask/card。
+       */
+      expect(
+        wxml.includes('<ui-dialog') || wxml.includes('<bottom-sheet'),
+        '没有用共享的弹窗容器（ui-dialog / bottom-sheet）包外框',
+      ).toBe(true)
       for (const cls of ['layer', 'mask', 'card']) {
         expect(wxss.includes('.' + p.prefix + '-' + cls), `又自己写了一份 .${p.prefix}-${cls}`).toBe(false)
       }

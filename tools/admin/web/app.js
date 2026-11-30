@@ -599,7 +599,7 @@ function pick(field, serverValue) {
 }
 
 /**
- * 当前生效的三个判据分（编辑中的优先）；不是完整的 1–5 三元组就是 null。
+ * 当前生效的三个判据分（编辑中的优先）；不是完整的 1–6 三元组就是 null。
  * ⚠️ 三个分是**一组**：改其中一档时另外两档沿用当前值（见 openInlineEditor 的 s1/s2/s3）。
  */
 function curScores() {
@@ -831,7 +831,7 @@ function openInlineEditor(field) {
   }
 
   /**
-   * ⭐ 判据分（1–5）—— 三行各自可改，**没有「未定」**：档位是算出来的，
+   * ⭐ 判据分（1–6）—— 三行各自可改，**没有「未定」**：档位是算出来的，
    *    缺一个分就没有档位，所以选项里不能有「空」。
    *    ⚠️ 改的是**整组**：只回传被改的那一档，另外两档沿用当前值（见 curScores）。
    */
@@ -1223,14 +1223,14 @@ function openCreate() {
  *    所以这里没有 openEdit。
  */
 /**
- * ⭐ 填一个**判据分**下拉（1–5）—— 没有「未定」：档位由分数算出，缺一分就没档位。
- * ⚠️ 刻度与文案（"1 分"…"5 分"）只在这里；标签映射走 levelLabel（服务端下发）。
+ * ⭐ 填一个**判据分**下拉（1–6，与 CEFR 六档对应）—— 没有「未定」：档位由分数算出，缺一分就没档位。
+ * ⚠️ 刻度与文案（"1 分"…"6 分"）只在这里；标签映射走 levelLabel（服务端下发）。
  */
 function scoreSelect(value) {
   const sel = document.createElement("select")
   // ⚠️ 不要写成 `[1,2,3,4,5].forEach(...)` 紧跟在赋值后面：ASI 不补分号，
   //    会被解析成 sel.appendChild(...)[1,2,3,4,5]（下标访问 + 逗号运算符）。
-  const scores = [1, 2, 3, 4, 5]
+  const scores = [1, 2, 3, 4, 5, 6]
   scores.forEach(function (n) {
     const o = document.createElement("option")
     o.value = String(n)
@@ -1356,7 +1356,7 @@ function candidateRow(it) {
     return lb
   }
   /**
-   * ⭐ 三个判据分（1–5），右边的档位是**实时算出来的** —— 用的权重与阈值
+   * ⭐ 三个判据分（1–6），右边的档位是**实时算出来的** —— 用的权重与阈值
    *    就是服务端下发的那一份（入库时服务端还会再算一次，两处同源）。
    *    ⚠️ 没有「未定」：档位由这三个分算出，缺一个就没档位，选项里就不能有空。
    */
@@ -1431,7 +1431,7 @@ function collectCandidates() {
     out.push({
       text: li.querySelector(".cand-text").value.trim(),
       translation: li.querySelector(".cand-tr").value.trim(),
-      // ⚠️ 三个下拉都没有空选项 ⇒ 这里恒是 1–5 的三个整数
+      // ⚠️ 三个下拉都没有空选项 ⇒ 这里恒是 1–6 的三个整数
       scores: [1, 2, 3].map(function (_, i) { return Number(li.querySelector(".cand-s" + (i + 1)).value) }),
       tags: parseTags(li.querySelector(".cand-tags").value),
       challenge: li.querySelector(".cand-challenge").value.trim(),

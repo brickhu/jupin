@@ -41,6 +41,7 @@
 | [styling-decision.md](research/styling-decision.md) | 样式方案选型（StyleX / Tailwind / UnoCSS） | ⭐ 选 UnoCSS + preset-weapp —— **WXML 调不了 JS，CSS-in-JS 全部出局** · ⚠️ 变体分隔符必须是 `__` |
 | [rewarded-ad-channel.md](research/rewarded-ad-channel.md) | **看视频广告换能量**（激励视频选型 / 流量主门槛 / 服务端验证 / 单位经济与保本线） | ⚠️ 准入：流量主要累计 UV ≥ 1000 + 备案认证 · ⚠️ 文中「日限 2–3 次、只在余额不足时给入口」**未被采纳**；现行口径见 [prd §7.7](../prd.md)（1 点/次、能量页固定入口、不自设日限） |
 | [duolingo-energy.md](research/duolingo-energy.md) | **多邻国能量/生命机制调研**（2026 现行：移动 Energy / 网页 Hearts；25 点/日、每题 1 点、订阅无限） | 调研证据（2026-10-23）；对句拼的建议是「**练习本地免费、检测收费** + 同句复检/攻克单次判据」，**未落 prd** |
+| [product-redesign-eval-2026-10.md](research/product-redesign-eval-2026-10.md) | **产品重定义评估**（攻克单句状态 / 场景句库与勋章 / 周期报告 / 「其它不变」边界） | 有条件通过：先统一「攻克」语义并校准 N，再做周期报告 A/B，最后用 8–12 句专题试点；**30/50 句受内容供给与榜单密度制约，暂缓** |
 | [skyline-evaluation.md](research/skyline-evaluation.md) | **Skyline 渲染引擎评估**（官方文档核实） | ⭐ 现在不切、但按它的 WXSS 子集写 · ⚠️ **不开 AB 实验线上仍走 WebView** · ⚠️ 不支持 `*`/属性选择器/inline 布局/sticky/多层 shadow |
 | [douyin-platform-research.md](research/douyin-platform-research.md) | **抖音平台调研**（能力 / 支付 / 类目 / 收费形态 / 迁移成本，官方文档核实 + ❓待核实清单） | ⭐ 技术可行（2–4 人月）· ⭐ **iOS 可付但要攒资格**（钻石兑换：工具行业、上架 ≥90 天、信用分 ≥80）· ⭐ **1 钻 = ¥0.1**、平台技术服务费 **1%** · ⚠️ 担保支付已下线，走通用交易系统 · ❓ **"娱乐工具-测评"暂未开放**，类目归属是头号阻塞项 |
 | [douyin-rewarded-ad.md](research/douyin-rewarded-ad.md) | **抖音小程序流量主（激励广告）收益调研**（准入 / 广告类型 / 结算 / 收益水位 / 与微信对照） | ⭐ 门槛远低于微信：企业主体**已上线即可申请**（个人主体 DAU ≥ 50）· ⭐ 自然月结算、每月 10 日前出结算单、**有 OpenAPI 可查收入** · ❓ **eCPM 与官方分成比例均无公开数据**，须上线后自行反推 · 能量定价逻辑可直接复用微信侧结论 |

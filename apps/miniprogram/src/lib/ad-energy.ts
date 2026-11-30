@@ -1,4 +1,4 @@
-import { AD_REWARD_ENERGY, type AdEnergyResponse } from '@jushuo/shared'
+import type { AdEnergyResponse } from '@jushuo/shared'
 
 /**
  * ⭐ 「看激励视频补能量」的**纯逻辑** —— 文案与错误码映射（规格 prd §7.7）。
@@ -7,14 +7,14 @@ import { AD_REWARD_ENERGY, type AdEnergyResponse } from '@jushuo/shared'
  *    （没有 `Page` 全局），所以凡是**能被判断对错**的东西都放在这里 ——
  *    尤其是错误码映射，它决定用户看到的是"没有广告"还是"小程序坏了"。
  *
- * ⚠️⚠️ 端侧**承诺**的点数只能来自 `AD_REWARD_ENERGY`：
- *    《小程序流量主行为规范》把「激励视频广告播放后未下发所承诺的奖励」列为二级违规
- *    ⇒ 承诺与实发必须同源，不许在这里另写一个 1。
+ * ⭐ 承诺：看完一条完整的激励视频 ⇒ **能量恢复到满（100%）**。
+ *    ⚠️ 承诺与实发必须同源（服务端也是补到 `ENERGY_DAILY_FLOOR`），
+ *       否则就是官方明禁的「播放后未下发所承诺的奖励」。
  */
 
-/** 发几点 —— 按钮上的承诺文案用它（见文件头：承诺与实发必须同源） */
+/** 按钮上的承诺文案 */
 export function adRewardPromiseText(): string {
-  return '观看完整视频可得 ' + AD_REWARD_ENERGY + ' 点能量'
+  return '观看完整视频可恢复能量'
 }
 
 /**
@@ -47,15 +47,15 @@ export function adErrorText(errCode?: number): string {
  * 发奖结果 → toast 文案。
  *
  * ⚠️ 三种结果分得很清楚（见 `AdEnergyResponse` 的说明）：
- *    · 真发了         → `+1 点能量`
- *    · **重放**       → `null`（**不弹**）：点数早在账上了，再说一次 "+1" 是假的
+ *    · 真补了         → 「能量已恢复」
+ *    · **重放 / 已满** → `null`（**不弹**）：已经在账上了，再说一次是假的
  *    · 太近 / 失败    → 各自一句话
  *
  * ⚠️ `ok === false` 走 toast 而不是静默：用户刚看完一条广告，
  *    让他毫无反馈地回到页面是最糟的处理（他只会以为功能坏了）。
  */
 export function adRewardToast(res: AdEnergyResponse): string | null {
-  if (res.ok && res.energyGained > 0) return '+' + res.energyGained + ' 点能量'
+  if (res.ok && res.energyGained > 0) return '能量已恢复'
   if (res.ok) return null
   if (res.reason === 'too-soon') return '慢一点，稍后再试'
   return '暂时没拿到能量，稍后再试'

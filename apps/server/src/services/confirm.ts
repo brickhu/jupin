@@ -7,7 +7,6 @@ import { claimCookies, readCookies } from './cookies'
 import { applyConfirmation, syncParticipation } from './participations'
 import { getBestExcluding } from './leaderboard'
 import { mergeWeakPoints, weakPointsOf } from './weak-points'
-import { refreshParticipationSummary, summaryEnabled } from './summary'
 import type { CookieView, WeakPoint, WordScore } from '@jushuo/shared'
 
 /**
@@ -145,7 +144,7 @@ export async function confirmSubmission(
    * ⑦ **竞技档案的状态列**（prd §7.2）：
    *   · 被采纳 ⇒ **分数明细 / 录音换成这一份**（分数本身由 ⑥ 的聚合给出）
    *   · 没采纳 ⇒ 这三样**都不动**（只进不退）
-   *   · **两条路都要**：薄弱词累计 · 总结转为待生成
+   *   · **两条路都要**：薄弱词累计
    *     （"待确认指针"是**读时派生**的 —— 这一步把它标成确认之后，它自然就不再是那条）
    */
   await applyConfirmation({
@@ -153,7 +152,6 @@ export async function confirmSubmission(
     articleId: row.articleId,
     weakPoints,
     adopted,
-    summaryEnabled: summaryEnabled(),
     scoreParts: row.scoreParts,
     audioKey: row.audioKey,
     audioUrl: row.audioUrl,
@@ -162,18 +160,6 @@ export async function confirmSubmission(
 
   // ⑧ 语音清理：只留参与记录指着的那一份（没被采纳的那份就在这里被删）
   const audioPurged = await purgeSupersededAudio(userId, row.articleId)
-
-  /**
-   * ⑨ ⭐ **AI 总结异步补**（逐轮更新）—— 复用 coach 的模型通道。
-   *
-   * ⚠️⚠️ **不 await、失败不影响这次确认**：分数/次数/薄弱词/录音上面都已经定下来了，
-   *    总结只是文案。模型慢/挂了不该让用户看到"确认失败"（同 coach.ts 的纪律）。
-   * ⚠️ 状态先写 `pending`，由 summary 服务改成 `ready` / `failed` ——
-   *    这样"卡在 pending"一眼能看出是没跑完，而不是"没这个功能"。
-   */
-  void refreshParticipationSummary(userId, row.articleId).catch((err: unknown) => {
-    console.warn('[summary] 生成失败（不影响确认）：' + (err as Error).message)
-  })
 
   return {
     confirmed: true,

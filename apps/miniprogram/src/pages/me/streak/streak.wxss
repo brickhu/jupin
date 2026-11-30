@@ -52,7 +52,7 @@
  *    整个月的高度就会随"今天在哪一行"变来变去。
  */
 .streak-day-today {
-  box-shadow: 0 0 0 3rpx #4f46e5;
+  box-shadow: 0 0 0 3rpx var(--tk-accent, #EF7203);
 }
 
 /* 图例的小色块 —— 复用上面两个颜色，保证和图例说的是一回事 */

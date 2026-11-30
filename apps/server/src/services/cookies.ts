@@ -38,7 +38,7 @@ const MAX_SCORE = sql<number | null>`MAX(${submissions.score})`
  *
  * ⚠️ `articles.difficulty` 是**派生列**（由判据分算出来），直接读即可，
  *    不要在这里重算 `difficultyFromScores` —— 那会多出第二份算法。
- * ⚠️ 它是 nullable 的（老内容没有判据分）⇒ 交给 `cookieBaseOf` 按初级兜底。
+ * ⚠️ 它是 nullable 的（老内容没有判据分）⇒ 交给 `cookieBaseOf` 按 A1 兜底。
  */
 export async function difficultyOf(
   articleId: string,

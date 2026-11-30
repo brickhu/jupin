@@ -27,7 +27,7 @@ import { transformSelector } from 'unplugin-transform-class/utils'
  *   ⚠️ 提成模块级常量（而不是写在 export default 里）是为了让下面的 preflights
  *      能读到它，把色值导成 CSS 变量给手写 WXSS 用（见 preflights 的说明）。
  */
-const theme = {
+const rawTheme = {
     colors: {
       primary: {
         DEFAULT: '#2B142C', // 主色默认
@@ -141,6 +141,32 @@ const theme = {
     },
   }
 
+/**
+ * ⭐⭐ **UnoCSS 的 theme 色值直接指向 CSS 变量**（`var(--tk-*)`），而不是写死 hex。
+ *
+ * 这样只有一处「浅色/深色」来源：preflights 里 `page` 上的一整组变量 +
+ * `@media (prefers-color-scheme: dark)` 的整组覆盖。
+ * ⇒ `bg-page` / `text-page-on` / `card` 这些工具类产物里只有 `var(--tk-page)`，
+ *   **不存在第二份按类名复制的深色规则**（以前的 dark-mode.mjs 已删除）。
+ *
+ * ⚠️ 透明度后缀（`text-page-on_65` 这类）不能用变量合成 alpha ——
+ *    `rgba(var(--x), .65)` 里的 `--x` 是 hex，拼不出合法颜色。
+ *    所以这三个组合类在下面用 shortcut 显式指向 preflights 预先算好的
+ *    `--tk-page-on-50/65/85`（浅暗各一份，媒体查询里一起翻）。
+ */
+function colorsToVars(node, path = []) {
+  if (typeof node === 'string') return 'var(--tk-' + path.join('-') + ')'
+  if (!node || typeof node !== 'object') return node
+  const out = {}
+  for (const key of Object.keys(node)) {
+    const childPath = key === 'DEFAULT' || key === 'dark' ? path : [...path, key]
+    out[key] = colorsToVars(node[key], childPath)
+  }
+  return out
+}
+
+const theme = { ...rawTheme, colors: colorsToVars(rawTheme.colors) }
+
 export default {
   presets: [presetWeapp()],
   separators: '__',
@@ -163,7 +189,7 @@ export default {
   preflights: [
     {
       getCSS: () => {
-        const colors = theme.colors
+        const colors = rawTheme.colors
         const light = new Map()
         const dark = new Map()
 
@@ -239,13 +265,18 @@ export default {
          *   ⚠️ 浅色与暗色**各算一份** —— 禁用态也要跟着暗色走。
          */
         const deriveAlpha = (map) => {
+          /** 需要的透明度档：50 = 禁用态；65 / 85 = 正文的弱化层级（与 text-page-on_65/85 对齐） */
+          const ALPHAS = [50, 65, 85]
           for (const [name, hex] of [...map.entries()]) {
             if ((name.match(/-/g) || []).length !== 3) continue // 只对基色（--tk-<组>）
             const rgb = hexToRgb(hex)
-            if (rgb) map.set(name + '-50', `rgba(${rgb.join(',')},0.5)`)
             const onHex = map.get(name + '-on')
             const onRgb = onHex && hexToRgb(onHex)
-            if (onRgb) map.set(name + '-on-50', `rgba(${onRgb.join(',')},0.5)`)
+            for (const a of ALPHAS) {
+              const alpha = (a / 100).toFixed(2)
+              if (rgb) map.set(name + '-' + a, `rgba(${rgb.join(',')},${alpha})`)
+              if (onRgb) map.set(name + '-on-' + a, `rgba(${onRgb.join(',')},${alpha})`)
+            }
           }
         }
         deriveAlpha(light)
@@ -309,7 +340,14 @@ export default {
   ],
 
   shortcuts: {
+    /* 卡片底色/边框：`bg-surface` / `border-surface-strong` 现在都是 `var(--tk-*)`，
+       随 preflights 的媒体查询整组翻转，不需要在 shortcut 里特殊处理。 */
     card: 'bg-surface rounded-2.5 border-2 border-solid border-surface-strong',
+
+    /* ⚠️ 带透明度后缀的三个组合类：变量是 hex，拼不出 alpha ⇒ 直接吃预计算变量 */
+    'text-page-on_50': 'text-[color:var(--tk-page-on-50)]',
+    'text-page-on_65': 'text-[color:var(--tk-page-on-65)]',
+    'text-page-on_85': 'text-[color:var(--tk-page-on-85)]',
 
     /* ══════════════════════════════════════════════════════════════
      * ⭐⭐ 按钮的四组维度 —— **从 token 生成**，不在组件 WXSS 里手抄。

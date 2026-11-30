@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, lt } from 'drizzle-orm'
-import { dayNumber, dayStartUtc, normalizeLevel } from '@jushuo/shared'
+import { LEVEL_LABEL, dayNumber, dayStartUtc, normalizeLevel } from '@jushuo/shared'
 import type { ArticleLevel, TodayReasonWhy } from '@jushuo/shared'
 import { db } from '../db'
 import { articles, participations, users } from '../db/schema'
@@ -18,7 +18,7 @@ import { getArenaStatsBatch } from './leaderboard'
  * ⭐ 四条规则（用户 2026-09 定），**顺序就是优先级**：
  *
  *   ① **先定我的档位**（levelOf）：最近参与的句子都在哪一档，就推哪一档。
- *      长期在专家场的人不会被推回初级 —— 这正是旧轮转最鸡肋的地方。
+ *      长期在 C2 的人不会被推回 A1 —— 这正是旧轮转最鸡肋的地方。
  *   ② **同档同句**：同一档位的用户当天拿到**同一句**。不能完全千人千面 ——
  *      每个人的句子都不一样的话，就没有"竞技场"了（榜单会散成一人一张）。
  *   ③ **未读优先**（只算**今天之前**读过的）：如果这一档今天那句我**以前**参与过，
@@ -65,12 +65,12 @@ const DEMOTE_LOW_RUN = 3
 const TROUBLE_WORDS_LIMIT = 30
 
 export interface MyLevel {
-  /** 我的水平档（0 初级 / 1 中级 / 2 高级 / 3 专家） */
+  /** 我的水平档（0 A1 / 1 A2 / 2 B1 / 3 B2 / 4 C1 / 5 C2） */
   level: ArticleLevel
   /** 这个档位是怎么来的（人话，只供排查；**不给用户看**，见 TodayPick.why） */
   basis: string
   /**
-   * ⭐ **新用户**：一条参与记录都没有 —— 首页理由要说「先从初级开始」（prd §7.1）。
+   * ⭐ **新用户**：一条参与记录都没有 —— 首页理由要说「先从 A1 开始」（prd §7.1）。
    * ⚠️ 只有"确实没有任何参与记录"才是 true；有记录但难度认不出来（老内容）
    *    不算新用户 —— 那是内容缺口，不是这个人没来过。
    */
@@ -78,17 +78,13 @@ export interface MyLevel {
 }
 
 /**
- * ⚠️ 档位文案（"初级/中级/高级/专家"）—— **本文件内部在用**（下面拼推荐理由）。
- *    ⚠️ 它和 `@jushuo/shared` 的 `LEVEL_LABEL` 是**同值两份**，但这里删不掉：
- *       本文件是纯逻辑（服务端算完给一句话），而那份是给界面用的。
- *       两者要一起改 —— 或者今后把这里也换成 import 那份。
- * ⚠️ 这里原来还有一个 `levelLabelOf()`（把档位转文案）—— 2026-09 删除：
- *    全仓库零调用（是个多余的 export）。
+ * ⭐ 档位文案直接用 `@jushuo/shared` 的 `LEVEL_LABEL`（A1…C2）——
+ *    这里**不再留第二份映射**（曾经有一份同值的 `LABEL`，与界面那份各改各的）。
+ *    拼推荐理由时只用它，保证服务端算出来的那句话与界面徽章一致。
  */
-const LABEL: Record<ArticleLevel, string> = { 0: '初级', 1: '中级', 2: '高级', 3: '专家' }
 
 /** 高 → 低，找"最高的那一档"时用 */
-const DESC_LEVELS: ArticleLevel[] = [3, 2, 1, 0]
+const DESC_LEVELS: ArticleLevel[] = [5, 4, 3, 2, 1, 0]
 
 /**
  * ⭐⭐ 定我的**英文水平**。
@@ -98,12 +94,12 @@ const DESC_LEVELS: ArticleLevel[] = [3, 2, 1, 0]
  *     ❌ 不是「你最近老在哪个场练，就推哪个场」—— 那只是"最近去过哪儿"。
  *     ✅ 看的是**成绩单**：某一档拿到过 MASTERY_COUNT 句 MASTERY_SCORE 分以上，
  *        那一档就是你的英文水平。
- *        例：在高级场有过两次 >85 的成绩 ⇒ **高级用户**（与他在那儿读过几次无关）。
+ *        例：在 B2 场有过两次 >85 的成绩 ⇒ **B2 用户**（与他在那儿读过几次无关）。
  *
  * 判定顺序：
  *   ① 从高往低扫，**最高的那一档**里"过了的句子数"够 ⇒ 就是它
  *   ② 一档都没过 ⇒ 退到**你练过的最高档**（你至少在那儿练，但还没证明）
- *   ③ 什么都没练过 ⇒ 初级（新用户）
+ *   ③ 什么都没练过 ⇒ A1（新用户）
  *
  * ⚠️ 用参与记录（rather than 逐条 submissions）是有意的：一人一句一行，
  *    "两句 ≥85"比"两条成绩 ≥85"更严 —— 重读同一句凑不出水平。
@@ -117,7 +113,7 @@ const DESC_LEVELS: ArticleLevel[] = [3, 2, 1, 0]
  *
  * ⚠️ 只看**当前这一档内**的成绩（别的档读了不算 —— 与"未读优先只看本档池子"同一条口径）。
  * ⚠️ 降一档就停（不是"降到能读动为止"）：一次只降一档，下一轮还能再判。
- * ⚠️ 到初级（0）就不再降。
+ * ⚠️ 到 A1（0）就不再降。
  * ⚠️ 断档时**不要求**有本档记录：刚升上来就没再来的也一样该降。
  */
 export function demoteOf(input: {
@@ -143,7 +139,7 @@ export function demoteOf(input: {
     return {
       level: (level - 1) as ArticleLevel,
       basis:
-        '距上次参与已经 ' + gapDays + ' 天 —— 先回' + LABEL[(level - 1) as ArticleLevel] +
+        '距上次参与已经 ' + gapDays + ' 天 —— 先回' + LEVEL_LABEL[(level - 1) as ArticleLevel] +
         '场找回手感（连战也保得住）',
     }
   }
@@ -155,8 +151,8 @@ export function demoteOf(input: {
     return {
       level: (level - 1) as ArticleLevel,
       basis:
-        LABEL[level] + '场最近 ' + DEMOTE_LOW_RUN + ' 句都没到 ' + DEMOTE_LOW_SCORE +
-        ' 分 —— 先回' + LABEL[(level - 1) as ArticleLevel] + '场',
+        LEVEL_LABEL[level] + '场最近 ' + DEMOTE_LOW_RUN + ' 句都没到 ' + DEMOTE_LOW_SCORE +
+        ' 分 —— 先回' + LEVEL_LABEL[(level - 1) as ArticleLevel] + '场',
     }
   }
   return null
@@ -248,7 +244,7 @@ export async function myLevelOf(
     .where(eq(participations.userId, userId))
 
   if (rows.length === 0) {
-    return { level: 0, basis: '还没有参与记录 —— 从初级开始', isNew: true }
+    return { level: 0, basis: '还没有参与记录 —— 从 A1 开始', isNew: true }
   }
 
   /** 每档：练过的句子数 / 过了线的句子数 */
@@ -271,7 +267,7 @@ export async function myLevelOf(
     if (n >= MASTERY_COUNT) {
       base = {
         level: lv,
-        basis: '在' + LABEL[lv] + '场有 ' + n + ' 句拿到 ' + MASTERY_SCORE + ' 分以上 —— 你的水平在这一档',
+        basis: '在' + LEVEL_LABEL[lv] + '场有 ' + n + ' 句拿到 ' + MASTERY_SCORE + ' 分以上 —— 你的水平在这一档',
       }
       break
     }
@@ -286,15 +282,15 @@ export async function myLevelOf(
           level: lv,
           basis:
             '还没有哪一档拿到 ' + MASTERY_COUNT + ' 句 ' + MASTERY_SCORE + ' 分以上 —— ' +
-            '先按你练过的最高档（' + LABEL[lv] + '，' + n + ' 句）',
+            '先按你练过的最高档（' + LEVEL_LABEL[lv] + '，' + n + ' 句）',
         }
         break
       }
     }
   }
 
-  // ③ 有参与记录但难度都认不出来（老内容）⇒ 兜底初级
-  if (!base) return { level: 0, basis: '参与过的句子没有难度信息 —— 先按初级', isNew: false }
+  // ③ 有参与记录但难度都认不出来（老内容）⇒ 兜底 A1
+  if (!base) return { level: 0, basis: '参与过的句子没有难度信息 —— 先按 A1', isNew: false }
 
   /**
    * ⭐⭐ **降档**（2026-10-15 加）：档位原来**只会升不会降** ⇒ 断档半年回来的人、
@@ -348,7 +344,7 @@ async function bandOf(lv: ArticleLevel, database: Database): Promise<string[]> {
 }
 
 /**
- * 就近换档：距离近的先试；同距离**先往下**（别把初级用户扔进专家场）。
+ * 就近换档：距离近的先试；同距离**先往下**（别把 A1 用户扔进 C2 场）。
  * ⚠️ 内容没铺满时这条会被频繁走到 —— 所以 level / myLevel 必须如实反映它。
  */
 function neighborLevels(lv: ArticleLevel): ArticleLevel[] {
@@ -359,7 +355,7 @@ function neighborLevels(lv: ArticleLevel): ArticleLevel[] {
       const da = Math.abs(a - lv)
       const db2 = Math.abs(b - lv)
       if (da !== db2) return da - db2
-      // 同距离先试**数值小**的（= 更简单那一档）：宁可降一点，也别把初级用户扔进专家场
+      // 同距离先试**数值小**的（= 更简单那一档）：宁可降一点，也别把 A1 用户扔进 C2 场
       return a - b
     })
 }
@@ -550,7 +546,7 @@ export async function recommendToday(
    * ⭐⭐ **理由归类**（prd §7.1）—— 只给 `why`，文案由路由用 shared 的
    *    `todayReasonOf()` 渲染（≤20 字的人话）。优先级 = 先发生的事先说：
    *      ① 兜底换档（实际档 ≠ 我的档）⇒ 说清"哪档没句子"
-   *      ② 新用户 ⇒ 「先从初级开始」
+   *      ② 新用户 ⇒ 「先从 A1 开始」
    *      ③ 规则 ④ 真的挪过句 ⇒ 「这句你还没读过」
    *      ④ 其余 ⇒ 「这是你熟悉的{难度}」
    *
@@ -638,7 +634,7 @@ export function weightedPick<T>(
  * ⭐⭐ **匿名推荐**（未登录 / 无 uid）—— 首页对游客也要有一张"今日"卡。
  *
  * 口径（用户 2026-09 定）：
- *   · **默认初级档**（0）—— 游客没有画像，从最简单那一档开始；
+ *   · **默认 A1 档**（0）—— 游客没有画像，从 A1 那一档开始；
  *   · 在该档**有正文**的句子里**随机**挑一条；
  *   · 且**参与人数多的更容易被挑中** —— 越热闹的场子越可能被游客看到
  *     （卡片上那行"N 人参与"也更好看）。
@@ -652,14 +648,14 @@ export function weightedPick<T>(
  * ⚠️ 权重 = 参与人数（与卡片上"N 人参与"**同源**，都来自 getArenaStatsBatch）。
  * ⚠️ 只从**有正文**的行里挑：给一张点进去空白的卡比不给更糟。
  *
- * @returns 初级档一句都没有（内容没铺到那一档 / 句库为空）时 null，调用方按部署问题报 503
+ * @returns A1 档一句都没有（内容没铺到那一档 / 句库为空）时 null，调用方按部署问题报 503
  */
 export async function pickAnonymousArticle(
   /** **服务端的今天**（`shared/day.ts` 的 `today()`）—— 抽样的种子，只用来"按天确定" */
   date: string,
   database: Database = db,
 ): Promise<string | null> {
-  // ① 初级档 + 有正文 —— 顺序按 id，保证"等概率"那一支抽样的集合是稳定的
+  // ① A1 档 + 有正文 —— 顺序按 id，保证"等概率"那一支抽样的集合是稳定的
   const rows = await database
     .select({ id: articles.id, text: articles.text })
     .from(articles)

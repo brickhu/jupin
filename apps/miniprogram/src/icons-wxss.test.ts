@@ -57,14 +57,22 @@ describe('生成的图标样式（src/icons.wxss）', () => {
       const name = nameList[i] as string
       const cls = classList[i] as string
       const set = name.split(':')[0] as string
-      const grid = CACHE.grids[set]
+      /**
+       * ⚠️ `local:*` 是**本地定制字形**（`tools/iconfont/local/`），不在 Iconify 缓存里 ——
+       *    它的画布由那个 SVG 自己决定，所以这里只校验"是一个正方形 viewBox"，
+       *    不拿 Iconify 集合的画布去比。
+       */
+      const isLocal = set === 'local'
+      const grid = isLocal ? null : CACHE.grids[set]
       const uris = masks.get(cls) ?? []
       // -webkit- 与标准属性各一条，内容必须相同
       if (uris.length !== 2 || uris[0] !== uris[1]) bad.push(`${cls}: mask 条数/内容不一致`)
       for (const uri of uris) {
         const svg = Buffer.from(uri.split('base64,')[1] as string, 'base64').toString('utf8')
         if (!svg.startsWith('<svg')) bad.push(`${cls}: 解出来不是 svg`)
-        if (!svg.includes(`viewBox="0 0 ${grid} ${grid}"`)) {
+        if (isLocal) {
+          if (!/viewBox="0 0 (\d+) \1"/.test(svg)) bad.push(`${cls}: 本地图标的 viewBox 不是正方形`)
+        } else if (!svg.includes(`viewBox="0 0 ${grid} ${grid}"`)) {
           bad.push(`${cls}: viewBox 不是 ${set} 的画布 ${grid}（会把图标裁掉/放大）`)
         }
         // mask 只看不透明度，颜色写死纯黑最确定

@@ -19,13 +19,13 @@
   <!--
     ⚠️ 基础样式三条按需求写在**这里**（组件 WXSS 引用不到 UnoCSS 类名，但 WXML 能）：
        bg-page（页面底色）· text-page-on（页面通用字色）· rounded-lg（圆角 32rpx）
-       ⚠️ 这三个 token 的浅 / 暗两版由 dark-mode.mjs 构建期自动反向，不用写 dark 变体。
+       ⚠️ 这三个 token 的浅 / 暗两版由 app.wxss 的 「--tk-*」 变量在媒体查询里整组切换。
     ⚠️ 面板上的 catchtap 挡的是**底下那个页面**：面板与遮罩是兄弟，点面板不会冒泡到遮罩
        （"点内容把自己关了"本来就不会发生）—— 但它会一路冒到页面根节点上。
     ⚠️ catchtouchmove 是挡"面板开着、底下的页面还能被拖着滚"；它会连带挡住 main 里的滚动，
        将来 main 真要有滚动内容，就改成"没滚到边界时才拦"（见 ui-dialog.ts 的 noop）。
   -->
-  <view class="{{panelCls}} bg-page text-page-on rounded-lg {{entered ? 'ud-on' : ''}}"
+  <view class="{{panelCls}} bg-page text-page-on rounded-lg panel-class {{entered ? 'ud-on' : ''}}"
         catchtap="noop" catchtouchmove="noop">
 
     <!--

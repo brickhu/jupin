@@ -26,7 +26,7 @@ export const COOKIE_PASS_LINE = WORD_GREEN_LINE
 /**
  * ⭐ 难度基准，按 `ArticleLevel` 下标取： **初级 10 / 中级 20 / 高级 30 / 专家 40**。
  */
-export const COOKIE_BASE: readonly number[] = [10, 20, 30, 40]
+export const COOKIE_BASE: readonly number[] = [10, 20, 30, 40, 50, 60]
 
 /**
  * ⭐ **样本不足这个数时一律按满额**（= 名次前 10%）。

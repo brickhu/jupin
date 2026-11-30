@@ -367,6 +367,9 @@ git switch main && git merge dev && git push && git switch dev   # 合主线
 | `pnpm check` | 上面三样 + **文档检查**（`pnpm check:docs`）+ **plan 闭环检查**（`plan:status --strict`） |
 | `pnpm plan:status` / `pnpm plan:sync` | 打印任务 vs git 证据 / 按 git 回写 plan.md 的 checkbox（**唯一会改 plan.md 的模式**） |
 | `pnpm dev:docker` | 起 db + api（`docker compose --profile full up -d --build`，自动迁移 + 种子） |
+| `pnpm docker:envelope` | 给标准音算**响度包络**（`content/audio/<id>.json` 里加 `frameMs`/`levels`）：原声播放时底部渐变光的明暗跟它走。 |
+| `pnpm docker:timing` | 在 api 容器里把**标准音的逐词时间戳**落成 `content/audio/<id>.json`（原声逐词高亮用；走 Fish 磁盘缓存，已生成过的不花钱）。 |
+| `pnpm docker:audio` / `:apply` | 在 **api 容器里**对账标准音：`docker compose exec` 跑 `tools/generate-standard-audio.ts`（默认只报告，`--apply` 才调用 FishAudio 生成，**按量计费**）。⚠️ 内容工具链的依赖已经装进开发镜像（`Dockerfile.development` 多了 `tools/pipeline/package.json`），宿主机不需要 node_modules / macOS `say`。 |
 | `pnpm dev:docker:logs` / `:ps` / `:down` / `:reset` | 跟日志 / 看状态 / 停 / 推倒重来（删卷重建） |
 | `pnpm dev:mp` / `pnpm dev` | 小程序 esbuild --watch / 本机直跑后端（配合 `pnpm db:up`） |
 | `pnpm --filter @jushuo/miniprogram build` | 构建小程序产物 → `dist/`。⚠️⚠️ **必须走 `build-atomic.mjs`**（先建到 `dist.tmp`，成功才同步进 `dist/`）——
@@ -603,7 +606,7 @@ admin（本机那台）把活干完：LLM 出内容字段 + fish 出整句标准
   以 **24 小时**为单位（`users.today_article_id` + `users.today_assigned_at`）、
   **按这个用户的难度档**推荐一句（`services/recommend.ts`），返回 `{ date, item }` ——
   `item` 是**纯句子数据**（标准 ArticleCard）；`date` 是服务端的今天，**只用于端侧按天缓存**。
-  ⚠️ 匿名（不带 uid / uid=0）：**初级档里随机 + 按参与人数加权**挑一条，且**不写任何用户行**。
+  ⚠️ 匿名（不带 uid / uid=0）：**A1 档里随机 + 按参与人数加权**挑一条，且**不写任何用户行**。
   ⚠️ 它**不在 `/api/user/*` 下**（2026-09 改）：公开可读，所以游客首页也有今日卡。
   ⭐ 「我今天在这句上的战绩」是**另一件事** → `GET /api/user/participation/{articleId}`
   （鉴权，返回 ParticipationRecord；**没参与过 data 为 null**）。
@@ -665,6 +668,16 @@ pnpm dev:mp           # 3. 小程序 esbuild --watch
 ```
 之后用**微信开发者工具**打开 `apps/miniprogram`（`miniprogramRoot` 指向 `dist/`）。容器自动完成迁移 → 种子（幂等）→ 启动，无需单独跑 `db:migrate` / `seed`。
 `pnpm dev:docker:logs` / `:ps` / `:down` / `:reset` 跟日志 / 看状态 / 停 / 推倒重来。
+
+
+⭐ **本地对象存储是一个命名卷 `jushuo_uploads`**（挂到容器的 `/app/.uploads`）：
+标准音、用户录音都在卷里，`pnpm dev:docker:reset` 会把它一起删掉。
+⚠️ 从"宿主机目录"切过来的环境要灌一次（一次性）：
+
+```bash
+docker volume create jushuo_uploads
+docker run --rm -v jushuo_uploads:/to -v "$PWD/.uploads:/from:ro" alpine sh -c "cp -a /from/. /to/"
+```
 
 **宿主机直跑**（要打断点调后端时，容器化牺牲的正是 attach 调试）：`pnpm db:up && pnpm dev`。
 
@@ -774,7 +787,7 @@ node tools/dev-unlock.mjs --user <id>   # 只解锁某一个
 | 项 | 值 |
 |---|---|
 | AppID | `wxc0418392e9116a01` |
-| 环境 | dev = `dev-0go66cfz212d3d83` ／ prod = `prod-9gjwc01kcd98d6d1` |
+| 环境 | dev = `dev-d9gwooc6u41c18bd0` ／ prod = `prod-9gjwc01kcd98d6d1` |
 | 服务名 | **`jupin`**（`MP_CLOUD_SERVICE`；写错报 `-601031`） |
 | 公网域名(dev) | `https://jupin-219743-12-1258596499.sh.run.tcloudbase.com`（前缀跟服务名走，旧的 `jushuo-…` 已 404） |
 | 数据库 | 云托管 MySQL，内网 `MYSQL_ADDRESS`（`10.x.x.x:3306`） |
@@ -987,7 +1000,7 @@ DATABASE_URL='mysql://root:<密码>@<外网地址>/jushuo' \
 | 环境 | 谁在用 | API 通道 | 云托管环境 | 服务 |
 |---|---|---|---|---|
 | **local** | 模拟器 | `wx.request` → `http://localhost:8899` | dev（仅对象存储） | 本机 Docker |
-| **dev** | 真机调试 / 预览 / 体验版 | `wx.cloud.callContainer` | `dev-0go66cfz212d3d83` | `jupin` |
+| **dev** | 真机调试 / 预览 / 体验版 | `wx.cloud.callContainer` | `dev-d9gwooc6u41c18bd0` | `jupin` |
 | **prod** | 正式版（release） | `wx.cloud.callContainer` | `prod-9gjwc01kcd98d6d1` | `jupin` |
 
 分流不用手改：`wx.getDeviceInfo().platform`（`devtools`/`ios`/`android`）+ `wx.getAccountInfoSync().miniProgram.envVersion`（`develop`/`trial`/`release`）→
@@ -1074,7 +1087,7 @@ dev / prod 各有自己的 MySQL 与对象存储桶，互不可见。**不要在
 **改规格 / 副本数**：
 ```bash
 # ⚠️⚠️ 别裸跑：`service:config read/update` 会把**整套 envParams 明文**回显出来（2026-10-09 实际漏过一次）
-./node_modules/.bin/wxcloud service:config update -e dev-0go66cfz212d3d83 -s jupin \
+./node_modules/.bin/wxcloud service:config update -e dev-d9gwooc6u41c18bd0 -s jupin \
   -c 1 -m 2 -n 0 -x 5 --cpuThreshold 60 -l stdout --noConfirm
 ```
 - 改配置会**自动发布一个新版本**（沿用最后一次版本的代码，不用手动重部）；发布中再改会得到 `ResourceInUse`。

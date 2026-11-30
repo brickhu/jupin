@@ -461,17 +461,6 @@ export interface ParticipationRecordSource {
    */
   articleText?: string | null
   theme: ArticleTheme | null
-  /**
-   * ⭐⭐ **被采纳那份成绩单上的 AI 锐评**（prd §7.2b）。
-   *
-   * ⚠️ 锐评**本来是写在成绩单上的**（`submissions.ai_comment`，针对那一次录音，
-   *    像考完试老师在卷子后面写的一句话）；**只有超越前高、被采纳的那一份**
-   *    才整份写进战绩档案 ⇒ 所以这里取 `best_submission_id` 那份的批语。
-   * ⚠️ 拿不到（没配密钥 / 模型失败 / 老数据）就是 null ⇒ 端侧**整块不渲染**。
-   */
-  bestComment?: string | null
-  /** ⭐ 海报标签（≤6 字；分享卡用，缺了不影响锐评） */
-  bestTag?: string | null
   // ── ⭐⭐ 竞技档案（2026-10-15，见 prd §7.2）────────────────────────────
   /** 被采纳那一份的五维明细（JSON 文本） */
   scoreParts?: string | null
@@ -480,9 +469,6 @@ export interface ParticipationRecordSource {
   audioDurationMs?: number | null
   /** 累计薄弱词汇（JSON 文本） */
   weakPoints?: string | null
-  /** AI 总结（LLM 产物）与它的状态 */
-  aiSummary?: string | null
-  summaryState?: string | null
   /**
    * 这一句上**待确认**的成绩单 —— ⚠️ **读时派生**（见 shared 的说明），不是这一行的列。
    * 由两个读取函数各自查一次塞进来。
@@ -538,16 +524,7 @@ export function toParticipationRecord(
         ? { url: row.audioUrl, durationMs: Number(row.audioDurationMs ?? 0) }
         : null,
     weakPoints: parseJson<WeakPoint[]>(row.weakPoints) ?? [],
-    aiSummary: row.aiSummary ?? null,
-    summaryState: (row.summaryState as ParticipationRecord['summaryState']) ?? null,
     pendingSubmissionId: row.pendingSubmissionId ?? null,
-    /**
-     * ⭐⭐ **战绩那把的 AI 锐评**（prd §7.2b）—— 竞技场页「我的参与」显示它。
-     * ⚠️ null = 没有（没配密钥 / 模型失败 / 老数据 / 那次没生成）⇒ 端侧整块不渲染。
-     */
-    bestComment: row.bestComment ?? null,
-    /** ⭐ 海报标签（≤6 字）—— 与 bestComment 同源同一次调用；没有就不显示 */
-    bestTag: row.bestTag ?? null,
   }
 }
 
@@ -560,7 +537,7 @@ export function toParticipationRecord(
  * 规则（用户 2026-10-15 定）：
  *   · **采纳**（分 ≥ 前高）⇒ 分数明细 / 录音**换成这一份**；
  *   · **没采纳** ⇒ 这三样**一个字都不动**（只进不退）；
- *   · **两条路都**：薄弱词累计 · 总结转为待生成（总结由 services/summary.ts 异步补）。
+ *   · **两条路都**：薄弱词累计。
  *
  * ⚠️ 分数本身（bestScore）不在这里写 —— 它是**派生列**，由 `syncParticipation` 从
  *    "已确认的 submissions"聚合出来（见 upsertOne），两处都写就成了两份真相。
@@ -571,8 +548,6 @@ export async function applyConfirmation(
     articleId: string
     weakPoints: WeakPoint[]
     adopted: boolean
-    /** ⭐ AI 总结这个功能开了吗 —— 没开就**不写** `pending`（否则界面一直"生成中"） */
-    summaryEnabled: boolean
     scoreParts: string | null
     audioKey: string | null
     audioUrl: string | null
@@ -584,7 +559,6 @@ export async function applyConfirmation(
     .update(participations)
     .set({
       weakPoints: args.weakPoints,
-      summaryState: args.summaryEnabled ? 'pending' : null,
       ...(args.adopted
         ? {
             scoreParts: args.scoreParts,
@@ -597,24 +571,6 @@ export async function applyConfirmation(
     .where(and(eq(participations.userId, args.userId), eq(participations.articleId, args.articleId)))
 }
 
-/**
- * ⭐ **写回 AI 总结**（`services/summary.ts` 生成完之后调它）。
- *
- * ⚠️ 同样必须在这里：`participations` 的唯一写入方是本文件（`domain-write-guard` 机器守着）。
- * ⚠️ `summary = null` ⇒ 状态落 `failed`（**不是** ready）：界面上"这段总结没生成出来"
- *    与"生成了一段空的"必须能分开。
- */
-export async function saveAiSummary(
-  userId: number,
-  articleId: string,
-  summary: string | null,
-  database: Database = db,
-): Promise<void> {
-  await database
-    .update(participations)
-    .set({ aiSummary: summary, summaryState: summary ? 'ready' : 'failed' })
-    .where(and(eq(participations.userId, userId), eq(participations.articleId, articleId)))
-}
 
 /**
  * ⭐ **这一句上待确认的那份成绩单**（读时派生，见 shared 的 ParticipationRecord 说明）。
@@ -678,15 +634,9 @@ export async function participationRecordById(
       /** ⚠️ 只用于"词表快照为空"时的兜底原文（不落库，见 toParticipationRecord） */
       articleText: articles.text,
       theme: articles.theme,
-      /** ⭐ 战绩那把的锐评（见 ParticipationRecordSource.bestComment） */
-      bestComment: submissions.aiComment,
-      /** ⭐ 海报标签（≤6 字；同样的两份数据，见 bestComment） */
-      bestTag: submissions.aiTag,
     })
     .from(participations)
     .innerJoin(articles, eq(articles.id, participations.articleId))
-    // ⚠️ leftJoin：老数据 / 没配密钥时 best_submission_id 指向的那条可能没有锐评
-    .leftJoin(submissions, eq(submissions.id, participations.bestSubmissionId))
     .where(eq(participations.id, participationId))
     .limit(1)
 
@@ -728,14 +678,9 @@ export async function participationRecordOf(
       /** ⚠️ 只用于"词表快照为空"时的兜底原文（不落库，见 toParticipationRecord） */
       articleText: articles.text,
       theme: articles.theme,
-      /** ⭐ 战绩那把的锐评（见 ParticipationRecordSource.bestComment） */
-      bestComment: submissions.aiComment,
-      /** ⭐ 海报标签（≤6 字；同样的两份数据，见 bestComment） */
-      bestTag: submissions.aiTag,
     })
     .from(participations)
     .innerJoin(articles, eq(articles.id, participations.articleId))
-    .leftJoin(submissions, eq(submissions.id, participations.bestSubmissionId))
     // ⚠️ 必须同时限 userId 与 articleId（见 routes/participation-scope.test.ts）：
     //    只按 articleId 查会把**别人**的那一行当成"我的"
     .where(and(eq(participations.userId, userId), eq(participations.articleId, articleId)))

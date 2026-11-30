@@ -37,6 +37,7 @@ const item = (
   seq,
   createdAt,
   scheduleDate,
+  hasAudio: true,
 })
 
 describe('historyRowsOf —— 朗读页的历史挑战列表', () => {

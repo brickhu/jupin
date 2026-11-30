@@ -498,6 +498,27 @@
       "when": 1792080261697,
       "tag": "0071_dashing_marvel_zombies",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "5",
+      "when": 1795215000000,
+      "tag": "0072_difficulty_cefr",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "5",
+      "when": 1795300000000,
+      "tag": "0073_drop_ai_comment",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "5",
+      "when": 1795305000000,
+      "tag": "0074_drop_ai_summary",
+      "breakpoints": true
     }
   ]
 }

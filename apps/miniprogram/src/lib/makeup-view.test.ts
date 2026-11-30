@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MakeupState } from '@jushuo/shared'
+import { ENERGY_PER_CHALLENGE } from '@jushuo/shared'
 import { NO_MAKEUP, makeupViewOf } from './makeup-view'
 
 /**
@@ -11,7 +12,7 @@ const ready = (over: Partial<MakeupState> = {}): MakeupState => ({
   ok: true,
   gapDays: 1,
   cost: 3,
-  totalCost: 5,
+  totalCost: 3 + ENERGY_PER_CHALLENGE,
   ...over,
 })
 
@@ -21,10 +22,10 @@ describe('能补的那一档', () => {
   })
 
   it('⭐⭐ 账目必须是**总账**（补签 + 今天读的那一句），不能只说补签的价钱', () => {
-    const v = makeupViewOf(ready({ cost: 3, totalCost: 5 }), 100)
+    const v = makeupViewOf(ready({ cost: 3 }), 100)
     expect(v.note).toContain('补签 3 点')
-    expect(v.note, '必须把"今天还要读一句"也写进去').toContain('今天读一句 2 点')
-    expect(v.note).toContain('＝ 5 点')
+    expect(v.note, '必须把"今天还要读一句"也写进去').toContain('今天读一句 ' + ENERGY_PER_CHALLENGE + ' 点')
+    expect(v.note).toContain('＝ ' + (3 + ENERGY_PER_CHALLENGE) + ' 点')
   })
 
   it('余额够 ⇒ 可以点，按钮是「补签」', () => {

@@ -27,7 +27,7 @@ import * as me from '../../../lib/store'
 interface Row {
   articleId: string
   text: string
-  /** '高级' / '中级' / …；老内容没有难度就是空串（不补默认档位） */
+  /** 'B2' / 'B1' / …（CEFR）；老内容没有难度就是空串（不补默认档位） */
   levelText: string
   /** '名言 · 哲理' */
   tagsText: string

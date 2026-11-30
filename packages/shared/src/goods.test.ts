@@ -96,12 +96,15 @@ describe('商品档位', () => {
     }
   })
 
-  /** 商品文案里的「够读 N 句」是算出来的，算错了没人会发现 —— 钉死它 */
-  it('副标题里的句数与点数一致（一次挑战 = 一句 = 2 点）', () => {
+  /**
+   * 商品文案里的百分比是算出来的，写错了没人会发现 —— 钉死它。
+   * ⚠️ 能量是**百分比**（0–100），每次提交扣 20 ⇒ 商品写「＋N% 能量」。
+   */
+  it('副标题里的百分比与商品点数一致（1 点 = 1%）', () => {
     for (const g of ENERGY_PACKS) {
-      const m = /够读\s*(\d+)\s*句/.exec(g.subtitle)
-      expect(m, g.code + ' 的副标题没有写「够读 N 句」').not.toBeNull()
-      expect(Number(m?.[1]), g.code).toBe(g.amount / ENERGY_PER_CHALLENGE)
+      const m = /＋(\d+)%\s*能量/.exec(g.subtitle)
+      expect(m, g.code + ' 的副标题没有写「＋N% 能量」').not.toBeNull()
+      expect(Number(m?.[1]), g.code).toBe(g.amount)
     }
   })
 })

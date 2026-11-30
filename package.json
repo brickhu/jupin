@@ -45,7 +45,11 @@
     "db:info:prod": "node tools/cloud-db-info.mjs prod",
     "deploy:dev": "node tools/deploy-cloud.mjs dev",
     "deploy:prod": "node tools/deploy-cloud.mjs prod",
-    "recordings:prune": "tsx apps/server/scripts/prune-recordings.ts"
+    "recordings:prune": "tsx apps/server/scripts/prune-recordings.ts",
+    "docker:audio": "docker compose exec -T -e FISH_PROXY_URL=socks5://host.docker.internal:1081 api npx tsx tools/generate-standard-audio.ts",
+    "docker:audio:apply": "docker compose exec -T -e FISH_PROXY_URL=socks5://host.docker.internal:1081 api npx tsx tools/generate-standard-audio.ts --apply",
+    "docker:timing": "docker compose exec -T api npx tsx tools/dump-audio-timings.ts --apply",
+    "docker:envelope": "docker compose exec -T api npx tsx tools/dump-audio-envelopes.ts --apply"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

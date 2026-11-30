@@ -414,7 +414,7 @@ submissionsRoutes.openapi(submitRoute, async (c) => {
         ok: false,
         code: 'ENERGY_EXHAUSTED',
         energy: await readEnergy(userId),
-        error: '能量不够了 —— 明天会补到 3 点，也可以充值',
+        error: '能量消耗完了 —— 看一段广告就能恢复',
       },
       429,
     )
@@ -574,12 +574,11 @@ const submissionConfirmRoute = createRoute({
     '  ② 写 `submissions.confirmed_at` —— 档案**只由已确认的提交撑起来**，\n' +
     '     所以"出分但没确认"的那把**不进战绩、不进榜单**；\n' +
     '  ③ **更新档案**：分 ≥ 前高 ⇒ **采纳**（分数/明细/录音换成这一份）；\n' +
-    '     分 < 前高 ⇒ 这三样**保留**。⚠️ **两条路都**累计挑战次数、累加薄弱词汇、重生成 AI 总结；\n' +
+    '     分 < 前高 ⇒ 这三样**保留**。⚠️ **两条路都**累计挑战次数、累加薄弱词汇；\n' +
     '  ④ 清掉除"档案里那一份"以外的语音（**永不确认 ⇒ 永不清理**）。\n\n' +
     '⚠️ 出分之后**不自动确认** —— 用户可以忽略面板甚至关掉小程序，\n' +
     '   所以"这把算不算数"必须由这一次调用说了算。\n' +
-    '⚠️ **AI 总结是异步的**（`participations.summary_state`：pending → ready/failed）：\n' +
-    '   模型慢或挂了**不影响这次确认** —— 分数/次数/薄弱词在第 ③ 步就已经定下来了。\n' +
+    '⚠️ **不调用任何模型**：分数/次数/薄弱词在 ③ 就已经定下来了，确认本身是纯数据库操作。\n' +
     '⚠️ 重复调用安全：不重复记账、不刷新确认时间。',
   security: [{ userToken: [] }],
   request: { params: z.object({ id: z.string() }) },
