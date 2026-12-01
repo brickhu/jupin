@@ -71,6 +71,8 @@ export interface Synthesis {
   cached: boolean
   /** 本次用的音色（清单要记它，否则换音色后没人知道音频是谁念的） */
   voiceId: string
+  /** 本次用的表达前缀（`[warm, ...]`）；空 = 没加标签 */
+  lead: string | null
   /** 「这份音频是怎么来的」指纹 —— 落进 content/audio/manifest.json，见 fingerprintOf */
   fingerprint: string
 }
@@ -287,12 +289,23 @@ function stitchAlignments(groups: Alignment[]): Alignment {
  *    离线兜底用）靠它认出「这不是我的产物，别覆盖」—— 否则改一句正文再跑
  *    content:audio，全库音色就会被悄悄换掉一部分。
  */
-export function fingerprintOf(text: string, model: string, voiceId: string): string {
-  return `fish:${model}:${voiceId}:${createHash('sha1').update(text).digest('hex').slice(0, 16)}`
+export function fingerprintOf(
+  text: string,
+  model: string,
+  voiceId: string,
+  lead: string | null = null,
+): string {
+  /**
+   * ⚠️⚠️ 表达必须进指纹与缓存键（2026-12）：它改的是**同一个 text 念出来的声音**。
+   *    不带的话，改一档表达会**静默命中旧 mp3** —— 界面上点了、听了还是旧念法，
+   *    没有任何报错（和换音色那次是同一个病）。
+   */
+  const tag = lead ? `:${createHash('sha1').update(lead).digest('hex').slice(0, 8)}` : ''
+  return `fish:${model}:${voiceId}${tag}:${createHash('sha1').update(text).digest('hex').slice(0, 16)}`
 }
 
-function cacheKeyOf(text: string, model: string, voiceId: string): string {
-  return createHash('sha1').update(`${model}\n${voiceId}\n${text}`).digest('hex')
+function cacheKeyOf(text: string, model: string, voiceId: string, lead: string | null): string {
+  return createHash('sha1').update(`${model}\n${voiceId}\n${lead ?? ''}\n${text}`).digest('hex')
 }
 
 /**
@@ -303,12 +316,20 @@ function cacheKeyOf(text: string, model: string, voiceId: string): string {
  */
 export async function synthesize(
   text: string,
-  opts: { cache?: boolean } = {},
+  opts: { cache?: boolean; lead?: string | null } = {},
 ): Promise<Synthesis> {
   const env = readEnv()
   const useCache = opts.cache ?? true
-  const key = cacheKeyOf(text, env.model, env.voiceId)
-  const fingerprint = fingerprintOf(text, env.model, env.voiceId)
+  /**
+   * ⭐ **表达前缀**（`[warm, encouraging]` 这类）—— 只加在**发给引擎的那份文本**前面：
+   *    · 它**不是正文**：正文改一个字就是另一句（id = 正文 hash），所以绝不能写进 text；
+   *    · 实测（2026-12，`/v1/tts/stream/with-timestamp`）：标签**不发音、也不进 alignment**
+   *      —— 返回的 segment 数与正文词数逐项相等，所以下面的对齐仍按**原句**做。
+   * ⚠️ 万一某个模型开始把标签当正文念，对齐会在 alignToWords 里**直接抛**（不会静默错位）。
+   */
+  const lead = (opts.lead ?? '').trim() || null
+  const key = cacheKeyOf(text, env.model, env.voiceId, lead)
+  const fingerprint = fingerprintOf(text, env.model, env.voiceId, lead)
   const audioPath = resolve(CACHE_DIR, `${key}.mp3`)
   const alignPath = resolve(CACHE_DIR, `${key}.json`)
 
@@ -319,11 +340,12 @@ export async function synthesize(
       text,
       cached: true,
       voiceId: env.voiceId,
+      lead,
       fingerprint,
     }
   }
 
-  const raw = await requestSse(env, text)
+  const raw = await requestSse(env, text, lead)
   const { audio, alignment } = parseSse(raw)
   /**
    * ⭐ 落缓存 / 返回的都是**对齐到本地词**的版本（一个词一段）：
@@ -341,7 +363,7 @@ export async function synthesize(
   await writeFile(audioPath, audio)
   await writeFile(alignPath, JSON.stringify(aligned, null, 2))
 
-  return { audio, alignment: aligned, text, cached: false, voiceId: env.voiceId, fingerprint }
+  return { audio, alignment: aligned, text, cached: false, voiceId: env.voiceId, lead, fingerprint }
 }
 
 /**
@@ -362,10 +384,11 @@ function normalizeProxy(raw: string): string {
 }
 
 /** 真正的网络调用 —— 只有这一处碰网 */
-function requestSse(env: FishEnv, text: string): Promise<string> {
+function requestSse(env: FishEnv, text: string, lead: string | null): Promise<string> {
   const url = new URL(`${env.baseUrl}/v1/tts/stream/with-timestamp`)
   // ⚠️ reference_id = 音色（见文件头的 DEFAULT_VOICE_ID）；不传就是「对方的默认音色」
-  const body = JSON.stringify({ text, reference_id: env.voiceId })
+  // ⚠️ lead 只是**前缀**：正文一个字都不动（它要参与对齐校验与 id 计算）
+  const body = JSON.stringify({ text: lead ? `${lead} ${text}` : text, reference_id: env.voiceId })
 
   // ⚠️ Node 的 fetch 不认 socks5，所以走 node:https + agent
   const agent = env.proxy ? new SocksProxyAgent(normalizeProxy(env.proxy)) : undefined

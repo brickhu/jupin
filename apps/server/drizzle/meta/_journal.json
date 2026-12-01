@@ -519,6 +519,13 @@
       "when": 1795305000000,
       "tag": "0074_drop_ai_summary",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "5",
+      "when": 1796154701892,
+      "tag": "0075_article_delivery",
+      "breakpoints": true
     }
   ]
 }

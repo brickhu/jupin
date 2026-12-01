@@ -74,6 +74,8 @@ const state = {
   editWords: [],
   /** 详情页里「改了但还没提交」的字段（也会写进 localStorage 草稿） */
   pending: {},
+  /** ⭐ 念法档位选项（服务端下发，前端不硬编码枚举） */
+  deliveryOptions: [],
   editorMode: "create",
   playingId: null,
   busy: false,
@@ -690,6 +692,12 @@ function renderDetailValues(d) {
   /** ⭐ 给用户看的「朗读建议及收益」—— 运营就是照它审的（"读者读了会不会想张嘴"） */
   $("#dt-challenge").textContent = pick("challenge", d.challenge) || "—"
   $("#dt-advice").textContent = pick("advice", d.advice) || "—"
+  /**
+   * ⭐ 念法（表达档位）—— **只影响标准音**，不改文案。
+   *    ⚠️ 空 = 不加标签（老内容就是这样），显示成一个可看懂的词，而不是空白。
+   */
+  const dv = pick("delivery", d.delivery)
+  $("#dt-delivery").textContent = dv ? deliveryLabel(d, dv) : "（不加标签）"
   $("#dt-published").textContent = fmtTime(pick("publishedAt", d.publishedAt))
 
   /**
@@ -875,6 +883,24 @@ function openInlineEditor(field) {
     return
   }
 
+  if (field === "delivery") {
+    /**
+     * ⭐ 念法：受控七档 + 一个「不加标签」。
+     *    ⚠️ 选项来自服务端（d.deliveryOptions）—— 前端不硬编码一份枚举。
+     *    ⚠️ 改完**不会自动换声音**：要点右边的 🔊 重新生成（省得改着玩也花钱）。
+     */
+    const opts = [{ v: "", t: "（不加标签）" }].concat(
+      (d.deliveryOptions || []).map(function (o) { return { v: o.value, t: o.label + "（" + o.hint + "）" } }),
+    )
+    startInlineEdit(
+      $("#dt-delivery"),
+      selectInput(opts, pick("delivery", d.delivery) || ""),
+      function (el) { return el.value || null },
+      function (v) { setPending("delivery", v) },
+    )
+    return
+  }
+
   if (field === "isActive") {
     const live = pick("isActive", d.isActive === true || d.isActive === 1)
     startInlineEdit(
@@ -896,8 +922,48 @@ function openInlineEditor(field) {
 }
 
 document.querySelectorAll("#view-detail .edit-icon").forEach(function (btn) {
-  btn.addEventListener("click", function () { openInlineEditor(btn.getAttribute("data-field")) })
+  const field = btn.getAttribute("data-field")
+  if (!field) return
+  btn.addEventListener("click", function () { openInlineEditor(field) })
 })
+
+/**
+ * ⭐ 按**当前库里**的念法重新生成这一句的标准音。
+ *
+ * ⚠️ 为什么不自动触发：TTS 是唯一按量花钱的一步（每次都要真调引擎）。
+ * ⚠️ 必须**先保存**再点：接口读的是库里那一行（不是页面上还没提交的草稿）。
+ */
+const regenBtn = $("#dt-regen-audio")
+if (regenBtn) {
+  regenBtn.addEventListener("click", async function () {
+    const d = state.detail
+    if (!d || state.busy) return
+    if (Object.prototype.hasOwnProperty.call(state.pending, "delivery")) {
+      toast("先把念法保存（点底部「更新」）再重新生成", true)
+      return
+    }
+    if (!confirm("按当前念法重新生成《" + (d.text || "").slice(0, 24) + "…》的标准音？\n会真的调用一次 TTS（计费）。")) return
+    state.busy = true
+    regenBtn.disabled = true
+    try {
+      const r = await api("/api/articles/" + d.id + "/audio", { method: "POST" })
+      toast("已重新生成" + (r.durationMs ? "（" + (r.durationMs / 1000).toFixed(1) + "s）" : ""))
+      await loadDetail(d.id)
+      loadList()
+    } catch (e) {
+      toast(e.message, true)
+    } finally {
+      state.busy = false
+      regenBtn.disabled = false
+    }
+  })
+}
+
+/** 念法档位的中文名（选项由服务端下发；认不出就原样显示 key） */
+function deliveryLabel(d, v) {
+  const hit = (d.deliveryOptions || []).filter(function (o) { return o.value === v })[0]
+  return hit ? hit.label : v
+}
 
 /**
  * 把所有**改过的**字段合成**一个** PUT。
@@ -926,6 +992,7 @@ async function updateArticle() {
   if (has("challenge")) body.challenge = p.challenge
   if (has("advice")) body.advice = p.advice
   if (has("tags")) body.tags = p.tags
+  if (has("delivery")) body.delivery = p.delivery
   if (has("isActive")) body.publish = p.isActive
   if (has("words")) body.words = p.words
   try {
@@ -1381,6 +1448,16 @@ function candidateRow(it) {
   tags.className = "cand-tags grow"
   tags.value = (it.tags || []).join(" ")
   row.appendChild(mk("标签", tags))
+  /**
+   * ⭐ 念法（表达档位）：这条标准音该怎么念。
+   *    ⚠️ 选项来自服务端（`/api/split` 的 deliveryOptions），与详情页同一份枚举。
+   */
+  const dOpts = [{ v: "", t: "念法：不加" }].concat(
+    (state.deliveryOptions || []).map(function (o) { return { v: o.value, t: o.label } }),
+  )
+  const dv = selectInput(dOpts, it.delivery || "")
+  dv.className = "cand-delivery"
+  row.appendChild(mk("念法", dv))
   li.appendChild(row)
 
   const challenge = document.createElement("input")
@@ -1412,6 +1489,7 @@ function candidateRow(it) {
 
 function renderCandidates(result) {
   const items = (result && result.items) || []
+  if (result && Array.isArray(result.deliveryOptions)) state.deliveryOptions = result.deliveryOptions
   const box = $("#ed-candidates")
   box.textContent = ""
   items.forEach(function (it) { box.appendChild(candidateRow(it)) })
@@ -1434,6 +1512,7 @@ function collectCandidates() {
       // ⚠️ 三个下拉都没有空选项 ⇒ 这里恒是 1–6 的三个整数
       scores: [1, 2, 3].map(function (_, i) { return Number(li.querySelector(".cand-s" + (i + 1)).value) }),
       tags: parseTags(li.querySelector(".cand-tags").value),
+      delivery: li.querySelector(".cand-delivery").value || null,
       challenge: li.querySelector(".cand-challenge").value.trim(),
     advice: li.querySelector(".cand-advice").value.trim(),
       /**

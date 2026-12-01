@@ -1,3 +1,4 @@
+import type { ArticleDelivery } from '../delivery'
 /**
  * ⭐ 一段标准音的引用。
  *
@@ -74,8 +75,7 @@ export interface ArticleContent {
    *    内容一改就是新文章（老提交/排期仍指向老正文）。
    *    口径的唯一定义在 tools/pipeline/src/lib/article-id.ts（articleIdOf）。
    */
-  id: string
-  /** 句子原文 —— 评分的参考文本 */
+  id: string  /** 句子原文 —— 评分的参考文本 */
   text: string
   translation: string
   /**
@@ -149,6 +149,17 @@ export interface ArticleContent {
    *    所以它进这份 JSON（真相），而不是单开一列。
    */
   advice?: string
+  /**
+   * ⭐ **这句该怎么念** —— 标准音的表达档位（`calm` / `warm` / …）。
+   *
+   * ⚠️ 它描述的是**念法**，不是文案：给 TTS 用（合成时作为前置指令），不展示给用户，
+   *    也不进公开 API（见 delivery.ts 的说明）。
+   * ⚠️ 可选且**不补默认值**：老正文 / 认不出的值 = 没有标签，合成出来就是不带情绪的念法
+   *    （= 这一列出现之前的行为，不会把老内容"念坏"）。
+   * ⚠️ 改它**允许原地更新**（它是正文的附属，不是正文）：与 challenge / advice 同类，
+   *    改完要**重新合成这句的标准音**，否则音频还是上一档的念法。
+   */
+  delivery?: ArticleDelivery
   /**
    * ⭐ 主题 / 朗读特征标签（自由文本，顺序即重要程度）。
    *

@@ -285,6 +285,28 @@
   `pages/reading` / `pages/challenge` 已删、`leaderboards/growth` 已删、`unfreeze` 已改名 `makeup`、
   spec 的「竞技场 ⊃ participations」旧结构。**做完的标志**：全仓 grep 不再命中这些过期描述；`pnpm check:docs` 绿。
 
+- [ ] **B113** **标准音按句意念（delivery 进内容工作流，prd §8.1）**：原来 fish 只发
+  `{ text, reference_id }` —— **一个表达标签都没有**，所以是生硬的裸念。已做：
+  ① `articles.delivery`（迁移 0075）+ shared 的七档枚举 `delivery.ts`（`normalizeDelivery` 认不出就是 null）；
+  ② LLM 在纠错/定级那一次调用里**按句意**给一档（选项由 shared 枚举生成，不手写第二份）；
+  ③ `synthesize(text, { lead })`：标签只加在**发给引擎的那份文本**前面，
+     对齐仍按**原句**做（实测：标签不发音、不进 alignment，返回段数 = 原句词数）；
+  ④ 缓存键与清单指纹**包含标签** —— 改一档会真的重新合成，不会静默命中旧 mp3；
+  ⑤ 管理台：候选列表可改档、详情页可改档 + **单句「重新生成」**（`POST /api/articles/:id/audio`）；
+  ⑥ 补音工具（`pnpm docker:audio`）也读档位，修音频不会把情绪抹平。
+  **做完的标志**：新生成的内容都带 delivery；改一档后 🔊 重生成，声音真的变；`pnpm check` 绿。
+
+- [ ] **B114** **现存 19 句回填 delivery + 重生成标准音**：B113 只让**新内容**带档位，
+  库里已有的 19 句仍是 NULL（= 照旧裸念）。做法：用同一套 LLM 口径给这 19 句各定一档 →
+  写进库 → 逐句 🔊 重生成（约 ¥0.02，会覆盖对象存储里的同 key 音频，注意 CDN 缓存）。
+  **做完的标志**：`select count(*) from articles where delivery is null` = 0；每句时长与原版差 < 5%
+  （氛围层不做，就不会有尾巴问题）。
+
+- [ ] **B115** **氛围层（BGM）—— 暂缓（用户 2026-12：「先不慌做」）**：prd §8.1 已写清三条硬约束
+  （不许拉长时长 / 只做极轻一层 / 不许换音色来源）。真做的时候：BGM 按**表达档位复用**
+  （七档 ↔ 七条床，不是每句一首）+ 本机 ffmpeg 侧链压限混好再走 admin 上传。
+  **做完的标志**：档位 ↔ 床的映射定稿、混音脚本进流水线、端侧无需改接口。
+
 ### C. 上线 / 运维
 
 - [ ] **C1** dev / prod 跑迁移 **0031–0034** —— 内容是「清库 + id 缩到 16 位 + 删冗余列」；跑完靠 `SEED_ON_START` 重灌种子并上传新音频。⚠️ 推 `dev` 会自动触发（AUTO_MIGRATE + SEED_ON_START）

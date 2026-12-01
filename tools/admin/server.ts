@@ -65,6 +65,7 @@ import {
   weightedScoreOf,
 } from '../../packages/shared/src/level'
 import { normalizeTags } from '../../packages/shared/src/tags'
+import { deliveryOptions, normalizeDelivery } from '../../packages/shared/src/delivery'
 import { addDays, isValidDay, today } from '../../packages/shared/src/day'
 
 const HERE = fileURLToPath(new URL('.', import.meta.url))
@@ -576,6 +577,8 @@ const ID_HEX = '[0-9a-f]{' + ARTICLE_ID_LENGTH + '}'
  *   这样历史脏行至少能被**打开、看清、删掉**。
  */
 const RE_ARTICLE = new RegExp('^/api/articles/([A-Za-z0-9_-]{4,64})$')
+/** ⭐ 单句「重新生成标准音」（`POST /api/articles/<id>/audio`）—— 改了念法档位之后用 */
+const RE_REGEN_AUDIO = new RegExp('^/api/articles/([A-Za-z0-9_-]{4,64})/audio$')
 const RE_AUDIO = new RegExp('^/api/audio/(' + ID_HEX + ')\\.mp3$')
 
 /* ================================================================
@@ -876,6 +879,8 @@ async function upsertArticle(
     challenge: string
     advice: string
     tags: string[]
+    /** ⭐ 念法档位（只喂 TTS）；不传 = 保持库里现状 */
+    delivery?: string | null
     /** 不传 = 保持库里现状（与旧实现同语义） */
     publish?: boolean
     words?: ArticleWordItem[]
@@ -893,6 +898,7 @@ async function upsertArticle(
     challenge: input.challenge,
     advice: input.advice,
     tags: input.tags,
+    ...(input.delivery !== undefined ? { delivery: input.delivery } : {}),
     ...(input.words ? { words: input.words, links: input.links ?? [] } : {}),
     // ⚠️ 库里没有这一行时，服务端会按这个值建行；没有它服务端默认建**草稿**
     isActive: publish,
@@ -939,6 +945,8 @@ interface IngestResult {
   challenge: string
   advice: string
   tags: string[]
+  /** ⭐ 念法档位（界面上可改；null = 不加标签） */
+  delivery: string | null
   status: 'done' | 'skipped' | 'failed'
   error?: string
 }
@@ -998,7 +1006,12 @@ async function runSplit(job: Job, text: string): Promise<void> {
   }
   job.step = '完成'
   job.status = 'done'
-  job.result = { items, existsCount: items.filter((i) => i.exists).length }
+  job.result = {
+    items,
+    existsCount: items.filter((i) => i.exists).length,
+    /** ⭐ 表达档位的下拉选项（前端不硬编码枚举，见 shared/delivery.ts） */
+    deliveryOptions: deliveryOptions(),
+  }
 }
 
 /**
@@ -1022,7 +1035,7 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
   const base = (it: SplitItem): Omit<IngestResult, 'status' | 'error'> => ({
     id: it.id, text: it.text, translation: it.translation,
     difficulty: it.difficulty ?? -1, scores: it.scores,
-    challenge: it.challenge, advice: it.advice, tags: it.tags,
+    challenge: it.challenge, advice: it.advice, tags: it.tags, delivery: it.delivery,
   })
 
   // ① 落正文
@@ -1087,7 +1100,10 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
   for (const p of prepared) {
     try {
       // ⚠️ 只合成整句：逐词音频与时间戳随「点词改走微信 TTS」一起删掉了
-      const prod = await produceStandardAudio(p.it.id, p.it.text, { force: true })
+      const prod = await produceStandardAudio(p.it.id, p.it.text, {
+        force: true,
+        delivery: p.it.delivery,
+      })
       job.log.push('🔊 ' + p.it.id + '  ' + prod.alignment.audioDuration.toFixed(2) + 's / ' +
         prod.wordCount + ' 个词')
       ok.push({ p, prod })
@@ -1115,6 +1131,7 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
         id: p.it.id, text: p.it.text, translation: p.it.translation,
         scores: p.it.scores!,
         challenge: p.it.challenge, advice: p.it.advice, tags: p.it.tags, publish: false,
+        delivery: p.it.delivery,
         // ⚠️ 词表必须一起写：它原来靠"第①步写文件"带进去，文件没了就得显式传
         words: p.words, links: p.links,
       })
@@ -1478,6 +1495,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
        */
       challenge: typeof c?.challenge === 'string' ? c.challenge : null,
       advice: typeof c?.advice === 'string' ? c.advice : null,
+      /** ⭐ 念法档位 —— 详情页可改；改完要重新生成这句的标准音才听得出来 */
+      delivery: typeof row.delivery === 'string' ? row.delivery : null,
       /** ⭐ 详情页也要显示发布时间（列表里有，详情里没有会很奇怪） */
       publishedAt: typeof row.publishedAt === 'string' ? row.publishedAt : null,
       /**
@@ -1504,6 +1523,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
        *    没有它们页面会把档位显示成「未定」（前端不硬编码映射与公式，见 app.js）。
        */
       levelLabels: LEVEL_LABEL,
+      /** ⭐ 念法档位的下拉选项（中文名 + 念法说明）—— 前端不硬编码一份枚举 */
+      deliveryOptions: deliveryOptions(),
       difficultyWeights: DIFFICULTY_WEIGHTS,
       difficultyBands: DIFFICULTY_BANDS,
     })
@@ -1525,6 +1546,40 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         return fail(res, r.error ?? '删除失败', r.refs ? 409 : 400, r.refs ? { refs: r.refs } : undefined)
       }
       return ok(res, { id, refs: r.refs })
+    } catch (e) {
+      return fail(res, (e as Error).message, 500)
+    }
+  }
+
+  /**
+   * ---- 重新生成这一句的标准音 ----
+   *
+   * ⚠️ 为什么必须有这个入口：`delivery`（念法）是**只喂 TTS 的列** —— 在详情页改了它，
+   *    不同步重合成，用户听到的还是上一档（"改了但没反应"）。
+   * ⚠️ 只重跑**这一句**：`produceStandardAudio` 带 force，缓存键含档位，会真的重新请求引擎。
+   * ⚠️ 顺序：先合成到本机 → 再走 `/api/admin/articles/:id/audio` 上传对象存储
+   *    （服务端不转码，见标准音服务的说明）。
+   */
+  const regenAudio = RE_REGEN_AUDIO.exec(path)
+  if (regenAudio && req.method === 'POST') {
+    const id = regenAudio[1]!
+    const row = await fetchArticle(S.env, id)
+    if (!row) return fail(res, '句库没有这一条', 404)
+    const text = typeof row.text === 'string' ? row.text : ''
+    if (!text) return fail(res, '这条还没有正文，没法生成标准音', 400)
+    try {
+      const prod = await produceStandardAudio(id, text, {
+        force: true,
+        delivery: typeof row.delivery === 'string' ? row.delivery : null,
+      })
+      const bytes = await readFile(prod.audioPath)
+      const up = await adminApiUploadAudio(S.env, id, bytes)
+      if (!up.ok) return fail(res, '音频上传失败：' + (up.error ?? '未知原因'), 502)
+      return ok(res, {
+        id,
+        durationMs: Math.round(prod.alignment.audioDuration * 1000),
+        delivery: typeof row.delivery === 'string' ? row.delivery : null,
+      })
     } catch (e) {
       return fail(res, (e as Error).message, 500)
     }
@@ -1555,6 +1610,13 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       typeof b.challenge === 'string' ? b.challenge.trim() : (typeof c.challenge === 'string' ? c.challenge : '')
     const advice = typeof b.advice === 'string' ? b.advice.trim() : (typeof c.advice === 'string' ? c.advice : '')
     const tags = normalizeTags(b.tags ?? c.tags)
+    /**
+     * ⭐ 念法档位：可手改（它是"这句该怎么念"，运营最清楚）。
+     * ⚠️ 认不出 = null（不加标签）；不传就沿用库里旧值 —— 保存译文不该把念法弄丢。
+     * ⚠️ 改完**要重新生成这句的标准音**，否则音频还是上一档（见上面的 /audio 接口）。
+     */
+    const delivery =
+      b.delivery !== undefined ? normalizeDelivery(b.delivery) : normalizeDelivery(c.delivery)
 
     /**
      * ⭐ 词表：**人工修正**用（对话框里改音标 / 句重音 / 音节 / 释义 / 技巧）。
@@ -1590,6 +1652,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       challenge,
       advice,
       tags,
+      delivery,
       publish: b.publish === undefined ? undefined : b.publish === true,
       words: words,
       links: links,

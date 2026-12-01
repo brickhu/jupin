@@ -27,13 +27,22 @@
  */
 
 import {
+  ARTICLE_DELIVERIES,
+  DELIVERY_HINT,
+  DELIVERY_LABEL,
   difficultyFromScores,
+  normalizeDelivery,
   normalizeLevel,
   normalizeScores,
   normalizeTags,
   splitParagraphs,
 } from '@jushuo/shared'
-import type { ArticleLevel, ArticleWordItem, DifficultyScores } from '@jushuo/shared'
+import type {
+  ArticleDelivery,
+  ArticleLevel,
+  ArticleWordItem,
+  DifficultyScores,
+} from '@jushuo/shared'
 import { buildWordInfo } from './word-info'
 import { DICT_TOOL } from './ecdict'
 import { chatJsonWithTools } from './llm'
@@ -68,6 +77,14 @@ export interface ArticleCandidate {
   meanings: Array<{ w: string; m: string }>
   tags: string[]
   /**
+   * ⭐ **这句该怎么念**（标准音的表达档位，七档受控枚举）。
+   *
+   * ⚠️ 它决定 TTS 合成出来的**声音**（语气 / 节奏 / 停顿），不改文案、不展示给用户。
+   * ⚠️ 由 LLM 按**句意**给（同一次调用），运营可改 —— 改完要重生成这句的标准音。
+   * ⚠️ 认不出就是 null（= 不加标签），不补默认档。
+   */
+  delivery: ArticleDelivery | null
+  /**
    * 给用户看的**第一句**：挑战宣言（判决 + 依据）。
    * ⚠️ 它还兼作小程序分享卡标题 —— 客户端会拼成「朗读挑战:」+ challenge，所以有**硬字数上限**。
    */
@@ -75,6 +92,14 @@ export interface ArticleCandidate {
   /** 给用户看的**第二句**：朗读建议（把挑战框小）。两句会被拼成一段显示。 */
   advice: string
 }
+
+/**
+ * ⭐ 表达档位的**选项清单**（从 shared 的枚举生成，不手写第二份）——
+ *    模型看到的就是库里合法的七档，加档只需改 shared/delivery.ts。
+ */
+const DELIVERY_BLOCK = ARTICLE_DELIVERIES.map(
+  (d) => `  · ${d} ${DELIVERY_LABEL[d]} —— ${DELIVERY_HINT[d]}`,
+).join('\n')
 
 const SYSTEM = `你是「句拼」的英语朗读内容编辑。用户给你 N 段英文（**已经按空行拆好**，每段带编号【第 N 段】）。
 **一段就是一条朗读单元：不要切分、不要合并。** 你要为每一段产出：纠错后的正文、译文、
@@ -289,6 +314,14 @@ const SYSTEM = `你是「句拼」的英语朗读内容编辑。用户给你 N �
   · 6–14 个字，说人话，不要「释义：」这种前缀；
   · 同一个词在一段里出现两次只写一条（按词形给，不按位置）。
 
+【念法】给每一段选一个 delivery（**这句话该用哪种态度念**），只能从这七档里选一个：
+${DELIVERY_BLOCK}
+⚠️ 按**句意**选，不是按标点选：宣言 / 呼吁 → firm；安慰 / 鼓励 → warm；
+   思辨 / 留白 → thoughtful；轻松俏皮 → bright 或 wry；庄重 / 抒情 → awe；
+   其余平实陈述 → calm。
+⚠️ 它是**朗读态度**，不是表演：感叹号不等于激动，问号不等于疑惑。
+⚠️ 只写英文 key（如 "warm"），不要写中文名、不要自己造词。
+
 【输出】只输出 JSON，不要任何解释。
 ⚠️ articles 的**条数必须等于输入段数**，每条带 index（第几段，从 1 开始）。
 ⚠️ **不要写 scores 的解释、不要写其他字段**（多写的会被丢掉）：
@@ -296,6 +329,7 @@ const SYSTEM = `你是「句拼」的英语朗读内容编辑。用户给你 N �
   "articles": [
     { "index": 1, "text": "纠错后的英文", "translation": "自然口语化的中文（别用直译腔）",
       "scores": [4, 2, 3], "difficulty": 2, "tags": ["主题", "体裁"],
+      "delivery": "firm",
       "challenge": "这句是真硬，母语者都读不顺",
       "advice": "别怕，真难的就三点：fear itself 连成一口气、结尾的 -rts 收住、name 那几个都是熟词；三点顺了，一开口就是那个味儿。",
       "words": [ { "w": "sophistication", "m": "精致、考究（此句指格调）" } ] }
@@ -375,6 +409,7 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
         links: fallback.links,
         meanings: [],
         tags: [],
+        delivery: null,
         challenge: '',
         advice: '',
       }
@@ -403,6 +438,8 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
       links: info.links,
       meanings: listMeanings(a.words),
       tags: normalizeTags(a.tags),
+      // ⚠️ 认不出 / 没给 = null（不加标签）—— 不补默认档
+      delivery: normalizeDelivery(a.delivery),
       challenge: String(a.challenge ?? '').trim(),
       advice: String(a.advice ?? '').trim(),
     }

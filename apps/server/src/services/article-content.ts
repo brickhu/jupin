@@ -1,8 +1,10 @@
 import {
   difficultyFromScores,
+  normalizeDelivery,
   normalizeScores,
   normalizeTags,
   type ArticleContent,
+  type ArticleDelivery,
   type ArticleLevel,
   type ArticleWordItem,
   type DifficultyScores,
@@ -34,6 +36,8 @@ export interface ArticleContentColumns {
   scores: DifficultyScores | null
   challenge: string | null
   advice: string | null
+  /** ⭐ 念法档位（只喂 TTS；可空 = 不加标签） */
+  delivery: ArticleDelivery | null
   tags: string[]
   difficulty: ArticleLevel | null
 }
@@ -47,6 +51,7 @@ export function contentColumnsOf(c: {
   scores?: unknown
   challenge?: string | null
   advice?: string | null
+  delivery?: unknown
   tags?: unknown
 }): ArticleContentColumns {
   const scores = normalizeScores(c.scores) ?? null
@@ -58,6 +63,8 @@ export function contentColumnsOf(c: {
     scores,
     challenge: (c.challenge ?? '')?.toString().trim() || null,
     advice: (c.advice ?? '')?.toString().trim() || null,
+    // ⚠️ 认不出就是 null（= 不加标签），绝不补一个默认档位
+    delivery: normalizeDelivery(c.delivery),
     tags: normalizeTags(c.tags),
     // ⚠️ 规矩①：难度由判据分算。没有判据分就是 null —— **绝不补默认档位**
     difficulty: scores ? difficultyFromScores(scores) : null,
@@ -74,6 +81,7 @@ export function columnsFromArticleContent(c: ArticleContent): ArticleContentColu
     scores: c.scores,
     challenge: c.challenge ?? null,
     advice: c.advice ?? null,
+    delivery: c.delivery,
     tags: c.tags,
   })
 }
