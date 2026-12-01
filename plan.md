@@ -285,17 +285,6 @@
   `pages/reading` / `pages/challenge` 已删、`leaderboards/growth` 已删、`unfreeze` 已改名 `makeup`、
   spec 的「竞技场 ⊃ participations」旧结构。**做完的标志**：全仓 grep 不再命中这些过期描述；`pnpm check:docs` 绿。
 
-- [ ] **B113** **标准音按句意念（delivery 进内容工作流，prd §8.1）**：原来 fish 只发
-  `{ text, reference_id }` —— **一个表达标签都没有**，所以是生硬的裸念。已做：
-  ① `articles.delivery`（迁移 0075）+ shared 的七档枚举 `delivery.ts`（`normalizeDelivery` 认不出就是 null）；
-  ② LLM 在纠错/定级那一次调用里**按句意**给一档（选项由 shared 枚举生成，不手写第二份）；
-  ③ `synthesize(text, { lead })`：标签只加在**发给引擎的那份文本**前面，
-     对齐仍按**原句**做（实测：标签不发音、不进 alignment，返回段数 = 原句词数）；
-  ④ 缓存键与清单指纹**包含标签** —— 改一档会真的重新合成，不会静默命中旧 mp3；
-  ⑤ 管理台：候选列表可改档、详情页可改档 + **单句「重新生成」**（`POST /api/articles/:id/audio`）；
-  ⑥ 补音工具（`pnpm docker:audio`）也读档位，修音频不会把情绪抹平。
-  **做完的标志**：新生成的内容都带 delivery；改一档后 🔊 重生成，声音真的变；`pnpm check` 绿。
-
 - [ ] **B114** **现存 19 句回填 delivery + 重生成标准音**：B113 只让**新内容**带档位，
   库里已有的 19 句仍是 NULL（= 照旧裸念）。做法：用同一套 LLM 口径给这 19 句各定一档 →
   写进库 → 逐句 🔊 重生成（约 ¥0.02，会覆盖对象存储里的同 key 音频，注意 CDN 缓存）。
@@ -968,6 +957,17 @@
   ⚠️ **存量不动**（用户同批决定）：现有组件的手写语义类**不做专门重写**，只规定「改到哪块换哪块」；
   四个仍在讲「刻意不用工具类」的组件注释（`nav-bar` / `user-sheet` / `skeleton` / `boot-overlay`）改成「存量」说明。
   **做完的标志**：两份文档口径一致且指向同一处；`pnpm check:docs` 绿；代码只改注释、无视觉改动。
+
+- [x] **B113** **标准音按句意念（delivery 进内容工作流，prd §8.1）**：原来 fish 只发
+  `{ text, reference_id }` —— **一个表达标签都没有**，所以是生硬的裸念。已做：
+  ① `articles.delivery`（迁移 0075）+ shared 的七档枚举 `delivery.ts`（`normalizeDelivery` 认不出就是 null）；
+  ② LLM 在纠错/定级那一次调用里**按句意**给一档（选项由 shared 枚举生成，不手写第二份）；
+  ③ `synthesize(text, { lead })`：标签只加在**发给引擎的那份文本**前面，
+     对齐仍按**原句**做（实测：标签不发音、不进 alignment，返回段数 = 原句词数）；
+  ④ 缓存键与清单指纹**包含标签** —— 改一档会真的重新合成，不会静默命中旧 mp3；
+  ⑤ 管理台：候选列表可改档、详情页可改档 + **单句「重新生成」**（`POST /api/articles/:id/audio`）；
+  ⑥ 补音工具（`pnpm docker:audio`）也读档位，修音频不会把情绪抹平。
+  **做完的标志**：新生成的内容都带 delivery；改一档后 🔊 重生成，声音真的变；`pnpm check` 绿。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
