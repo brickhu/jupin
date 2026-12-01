@@ -45,49 +45,39 @@ describe('cookiePercentileOf —— 名次分位', () => {
 describe('computeCookies —— 快照 + 记账依据', () => {
   const base = { score: 90, difficulty: 1 as const, highestInSentence: null }
 
-  it('⭐ 首读一个中级句、满分位 ⇒ 20 块，依据里带上 passLine / base / rankFactor', () => {
+  it('⭐ 新句 = round(分数 × 难度系数)；依据里带上 passLine / base / rankFactor', () => {
     const c = computeCookies({ ...base, snapshot: [] })
-    expect(c.earned).toBe(20)
+    expect(c.earned).toBe(54) // A2 0.6 × 90
     expect(c.passLine).toBe(85)
-    expect(c.meta).toMatchObject({ passLine: 85, base: 20, rankFactor: 1, sampleSize: 1, percentile: 0 })
+    expect(c.meta).toMatchObject({ passLine: 85, base: 60, rankFactor: 1, sampleSize: 1, percentile: 0 })
   })
 
-  it('⚠️ 样本刚好到 10 人才开始按分位 —— ⚠️ 分母**含本人**，所以是「8 个别人」而不是「9 个」', () => {
-    // 8 个别人 + 我 = 9 人 ⇒ 不足 10 ⇒ 满额
-    const sn8 = Array.from({ length: 8 }, () => 99) // 都比我高（分位很差），但仍拿满额
-    const c8 = computeCookies({ ...base, snapshot: sn8 })
-    expect(c8.meta.sampleSize).toBe(9)
-    expect(c8.rankFactor).toBe(1)
-
-    // 9 个别人 + 我 = 10 人 ⇒ **正好到线** ⇒ 开始按分位（这批人都比我高 ⇒ 掉到最低档）
-    const sn9 = Array.from({ length: 9 }, () => 99)
-    const c9 = computeCookies({ ...base, snapshot: sn9 })
-    expect(c9.meta.sampleSize).toBe(10)
-    expect(c9.rankFactor).toBeLessThan(1)
-  })
-
-  it('⭐ 85.0 是"没过"—— 严格大于才算攻克', () => {
-    expect(computeCookies({ ...base, score: 85, snapshot: [] }).earned).toBe(0)
-    expect(computeCookies({ ...base, score: 85.1, snapshot: [] }).earned).toBe(20)
-  })
-
-  it('⭐ 攻克线被个人最好抬高；最好分低于 85 时线仍是 85', () => {
+  it('重录 = round(max(本次 − 前高, 0) × 系数)', () => {
     expect(computeCookies({ ...base, score: 90, highestInSentence: 90, snapshot: [] }).earned).toBe(0)
-    expect(computeCookies({ ...base, score: 91, highestInSentence: 90, snapshot: [] }).earned).toBe(20)
-    expect(computeCookies({ ...base, score: 86, highestInSentence: 60, snapshot: [] }).passLine).toBe(85)
+    expect(computeCookies({ ...base, score: 91, highestInSentence: 90, snapshot: [] }).earned).toBe(1) // 0.6 → 1
+    expect(computeCookies({ ...base, score: 100, highestInSentence: 80, snapshot: [] }).earned).toBe(12) // 20 × 0.6
+  })
+
+  it('⭐⭐ 名次不再参与发放：样本再多、分位再差，同样分数拿同样的饼干', () => {
+    const many = Array.from({ length: 20 }, () => 99)
+    const c = computeCookies({ ...base, snapshot: many })
+    expect(c.rankFactor).toBe(1)
+    expect(c.earned).toBe(54)
   })
 
   it('⚠️ 没攻克时 passLine 照样回给端侧 —— 「还差 X 分」全靠它', () => {
     const c = computeCookies({ ...base, score: 80, snapshot: [] })
-    expect(c.earned).toBe(0)
+    expect(c.passLine).toBe(85)
     expect(pointsToConquer(80, c.passLine)).toBe(6)
   })
 
-  it('难度未知（老内容）按初级兜底，不报错也不给 0', () => {
-    expect(computeCookies({ ...base, difficulty: null, snapshot: [] }).base).toBe(10)
+  it('难度未知（老内容）按 A1 0.5 兜底，不报错也不给 0', () => {
+    const c = computeCookies({ ...base, difficulty: null, snapshot: [] })
+    expect(c.base).toBe(50)
+    expect(c.earned).toBe(45) // 90 × 0.5
   })
 
-  it('依据里的 percentile / sampleSize 与分位函数同源（不是各算一遍）', () => {
+  it('依据里的 percentile / sampleSize 与分位函数同源（只是不再参与数额）', () => {
     const snapshot = [95, 92, 88]
     const c = computeCookies({ ...base, snapshot })
     const p = cookiePercentileOf(base.score, snapshot)

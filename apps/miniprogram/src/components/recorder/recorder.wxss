@@ -46,7 +46,7 @@
   overflow-y: auto;
 }
 .rc-sentence {
-  font-family: Georgia, 'Times New Roman', 'Songti SC', serif;
+  font-family: 'JupinSerif', Georgia, 'Times New Roman', 'Songti SC', serif;
   font-size: 48rpx;
   line-height: 1.35;
   font-weight: 400;
@@ -67,7 +67,7 @@
   align-items: center;
 }
 .rc-word-text {
-  font-family: Georgia, 'Times New Roman', 'Songti SC', serif;
+  font-family: 'JupinSerif', Georgia, 'Times New Roman', 'Songti SC', serif;
   font-size: 48rpx;
   line-height: 1.2;
   color: var(--tk-page-on, #131311);

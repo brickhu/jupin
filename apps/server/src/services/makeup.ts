@@ -1,10 +1,10 @@
 import type { MakeupBlockReason, MakeupFailureReason, MakeupResponse } from '@jushuo/shared'
-import { ENERGY_PER_CHALLENGE, makeupEligibilityOf, today as dayOf } from '@jushuo/shared'
+import { makeupEligibilityOf, makeupTotalCostOf, today as dayOf } from '@jushuo/shared'
 import { eq } from 'drizzle-orm'
 
 import { db } from '../db'
 import { users } from '../db/schema'
-import { ENERGY_REASON, spendEnergy, topUpEnergy } from './energy'
+import { spendCookies } from './cookies'
 import { shiftLastReadDate, stateOf, streakView } from './streak'
 import type { User } from './user'
 
@@ -50,12 +50,6 @@ type MakeupFailure = MakeupFailureReason
 export async function makeUpStreak(userId: number, now: Date = new Date()): Promise<MakeupResult> {
   const today = dayOf(now)
 
-  /**
-   * ⚠️ 先把每日保底补上再判断 —— 否则一个余额 0 的老用户会被判"能量不够"，
-   *    而他其实**有**今天的 3 点保底。
-   */
-  await topUpEnergy(userId, now)
-
   return db.transaction(async (tx) => {
     // 行锁：与 recordRead 抢同一行时按顺序来，避免"补到一半又被读掉了"
     const [row] = await tx.select().from(users).where(eq(users.id, userId)).for('update').limit(1)
@@ -75,13 +69,13 @@ export async function makeUpStreak(userId: number, now: Date = new Date()): Prom
      *   ⚠️ 它是 `topUpEnergy` 之后的值（那个调用在事务**之前**），所以是最新的。
      */
     const fail = (reason: MakeupFailure, gapDays: number, cost: number): MakeupResult => {
-      const energy = row ? (row as User).energy : 0
+      const cookies = row ? (row as User).cookies : 0
       return {
         ok: false,
         gapDays,
         cost,
-        totalCost: cost + ENERGY_PER_CHALLENGE,
-        shortfall: reason === 'not-enough-energy' ? Math.max(0, cost - energy) : 0,
+        totalCost: makeupTotalCostOf(gapDays),
+        shortfall: reason === 'not-enough-cookies' ? Math.max(0, cost - cookies) : 0,
         streak: row ? streakView(stateOf(row as User), today) : streakView({ streakDays: 0, streakBest: 0, lastReadDate: null }, today),
         reason,
       }
@@ -96,10 +90,10 @@ export async function makeUpStreak(userId: number, now: Date = new Date()): Prom
       return fail(eligibility.reason as MakeupBlockReason, eligibility.gapDays, eligibility.cost)
     }
 
-    const spent = await spendEnergy(tx, {
+    const spent = await spendCookies(tx, {
       userId,
       amount: eligibility.cost,
-      reason: ENERGY_REASON.makeup,
+      reason: 'streak_makeup',
       refType: 'day',
       // ⚠️ refId 用**今天**：一天只能补一次。用 gapDays 的话，
       //    今天补 1 天、明天还能给同一个缺口再补一次。
@@ -107,14 +101,14 @@ export async function makeUpStreak(userId: number, now: Date = new Date()): Prom
     })
 
     /**
-     * ⚠️ 'duplicate' 也报 not-enough-energy？不 —— 那是**另一件事**。
+     * ⚠️ 'duplicate' 也报 not-enough-cookies？不 —— 那是**另一件事**。
      *    它意味着"今天已经补过了"，而 eligibility 本该在补过之后就说不能补了
      *    （lastReadDate 已经推到了昨天 ⇒ gap 变 0 ⇒ no-gap）。
      *    真走到这里说明中间有并发；报 no-gap 比报"能量不够"诚实。
      */
     if (spent === 'duplicate') return fail('no-gap', eligibility.gapDays, eligibility.cost)
     if (spent === 'insufficient') {
-      return fail('not-enough-energy', eligibility.gapDays, eligibility.cost)
+      return fail('not-enough-cookies', eligibility.gapDays, eligibility.cost)
     }
 
     /**
@@ -131,7 +125,7 @@ export async function makeUpStreak(userId: number, now: Date = new Date()): Prom
       ok: true,
       gapDays: eligibility.gapDays,
       cost: eligibility.cost,
-      totalCost: eligibility.cost + ENERGY_PER_CHALLENGE,
+      totalCost: makeupTotalCostOf(eligibility.gapDays),
       shortfall: 0,
       streak: streakView(stateOf(after), today),
     }

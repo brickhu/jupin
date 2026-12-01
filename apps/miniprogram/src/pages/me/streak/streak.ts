@@ -117,7 +117,7 @@ Page({
          * ⚠️ 能量取全局 store 那份（补签要显示"还差几点"）。
          *    store 会在 refreshMe 之后广播，所以补签完这里会拿到新余额。
          */
-        makeupView: makeupViewOf(data.makeup, getState().userInfo?.energy ?? 0),
+        makeupView: makeupViewOf(data.makeup, getState().userInfo?.cookies?.balance ?? 0),
       })
     } catch (err) {
       // ⚠️ 失败时保留已经画出来的日历 —— 拉不到新的不该把看到的也清掉
@@ -141,7 +141,7 @@ Page({
       const r = await makeUpStreak()
       if (r.ok) {
         wx.showToast({ title: '补上了！今天读一句就接上', icon: 'none' })
-        // ⚠️ 余额变了（扣了能量）⇒ 刷新全局那份，导航栏/用户面板一起跟上
+        // ⚠️ 余额变了（扣了饼干）⇒ 刷新全局那份，导航栏/用户面板一起跟上
         await refreshMe()
       } else {
         wx.showToast({ title: this.makeupFailText(r), icon: 'none' })

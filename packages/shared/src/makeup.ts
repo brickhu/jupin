@@ -23,7 +23,7 @@ import type { StreakState } from './streak'
  *    过失的成本要 > 正常消耗的成本，否则"断一天再补"就比"天天读"划算，纪律作废。
  *    改它之前先看 `ENERGY_PER_CHALLENGE`。
  */
-export const ENERGY_PER_MAKEUP_DAY = 3
+export const COOKIES_PER_MAKEUP_DAY = 500
 
 /**
  * ⭐ 最多能补几天。
@@ -47,7 +47,12 @@ export const MAX_MAKEUP_DAYS = 3
  */
 export function makeupCostOf(gapDays: number): number {
   if (!Number.isFinite(gapDays) || gapDays <= 0) return 0
-  return ENERGY_PER_MAKEUP_DAY * Math.min(Math.floor(gapDays), MAX_MAKEUP_DAYS)
+  const d = Math.min(Math.floor(gapDays), MAX_MAKEUP_DAYS)
+  /**
+   * ⭐ 梯级价（用户 2026-12-01 定）：500 × 天数 + 500 × (天数 − 1)
+   *   · 1 天 = 500 · 2 天 = 1500 · 3 天 = 2500
+   */
+  return COOKIES_PER_MAKEUP_DAY * d + COOKIES_PER_MAKEUP_DAY * (d - 1)
 }
 
 /** 补不了的原因 —— 端侧据此说一句**能行动**的话，而不是"补签失败" */
@@ -138,6 +143,11 @@ export function makeupEligibilityOf(state: StreakState, today: string): MakeupEl
  * ⚠️ 而"当天必须读"**不是额外要求、是逻辑必然**：今天不读，今天本身就是新缺口
  *    （见 makeupEligibilityOf 的说明）。
  */
-export function makeupTotalCostOf(gapDays: number, energyPerChallenge: number): number {
-  return makeupCostOf(gapDays) + energyPerChallenge
+/**
+ * ⭐ 补签当天的总账 = 补签本身（饼干）。
+ * ⚠️ 用户 2026-12-01 定：补签只花饼干，不再叠加「当天还要读一句」的能量 ——
+ *    那一笔属于挑战，结算时另有提示，混进补签价里会让价格看起来对不上。
+ */
+export function makeupTotalCostOf(gapDays: number): number {
+  return makeupCostOf(gapDays)
 }

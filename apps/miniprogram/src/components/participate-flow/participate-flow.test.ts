@@ -145,7 +145,8 @@ describe('参与流程 —— 没出分之前不许显示分数', () => {
    * ⚠️ 播之前必须先 `stopAudio()`：它与**标准音**是两路声音，同时响用户分不清在放哪一段。
    */
   it('⭐⭐ playRecording：先停标准音，再按"提交没提交"选那一份', () => {
-    const at = SRC.indexOf('async playRecording()')
+    const m = /async playRecording\(/.exec(SRC)
+    const at = m ? m.index : -1
     expect(at, '找不到 playRecording').toBeGreaterThan(-1)
     const body = SRC.slice(at, SRC.indexOf('// ── ② 录完', at))
 
@@ -295,7 +296,7 @@ describe('参与流程 —— 没出分之前不许显示分数', () => {
     const at = body.indexOf('} catch (err)')
     expect(at, 'submit 没有 catch？').toBeGreaterThan(-1)
     expect(
-      body.slice(at).includes('this.restore()'),
+      body.slice(at).includes('this.restore('),
       '失败没退回 ⇒ 状态留在 checking，用户看不到"可以重试"',
     ).toBe(true)
   })

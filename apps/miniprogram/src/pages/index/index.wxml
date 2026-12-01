@@ -1,5 +1,5 @@
 <template name="dock-meta">
-  <view wx:if="{{dockPeopleText}}" class="dock-meta" data-i="{{active}}" catchtap="onOpenBoard">
+  <view wx:if="{{dockPeopleText}}" class="dock-meta" style="color:{{dockFg}}" data-i="{{active}}" catchtap="onOpenBoard">
     <view wx:if="{{dockAvatars.length > 0}}" class="dm-stack">
       <image wx:for="{{dockAvatars}}" wx:for-item="a" wx:key="*this" class="dm-av" src="{{a}}" mode="aspectFill" />
     </view>
@@ -11,10 +11,25 @@
 <view class="feed">
   <boot-overlay />
 
-  <nav-bar id="nav" title="{{navTitle}}" dropdown="{{true}}" left="avatar" bind:titleTap="onOpenCategory" />
+  <nav-bar wx:if="{{phase === 'idle'}}" id="nav" title="{{navTitle}}" dropdown="{{true}}" left="avatar"
+             ring-pct="{{energyPct}}" streak-text="{{streakText}}"
+             title-style="color:{{activeFg}}" bind:titleTap="onOpenCategory" />
+  <view wx:else class="rc-head" style="padding-top:{{rcHeadTop}}px;height:{{rcHeadH}}px">
+    <view class="rc-head-in" catchtap="onRecPlayTap">
+      <view wx:if="{{phase === 'recording'}}" class="rc-dot"></view>
+      <view wx:else class="rc-wav">
+        <view class="rc-wbar" style="height:12rpx"></view>
+        <view class="rc-wbar" style="height:24rpx"></view>
+        <view class="rc-wbar" style="height:36rpx"></view>
+        <view class="rc-wbar" style="height:24rpx"></view>
+        <view class="rc-wbar" style="height:12rpx"></view>
+      </view>
+      <text class="rc-time">{{recTimeText}}</text>
+    </view>
+  </view>
 
-  <swiper wx:if="{{slides.length > 0}}" class="feed-swiper" vertical="{{true}}" circular="{{false}}"
-          current="{{active}}" duration="260" disable-touch="{{overlay === 'submitting'}}"
+  <swiper wx:if="{{slides.length > 0 && feedReady}}" class="feed-swiper" vertical="{{true}}" circular="{{false}}"
+          current="{{active}}" duration="260" disable-touch="{{phase !== 'idle'}}"
           bindchange="onSwiperChange">
     <swiper-item wx:for="{{slides}}" wx:key="key">
       <!-- ⭐ 原生信息流广告屏：滑几个出一屏，直接划走即可（只渲染当前屏，避免预加载虚曝光） -->
@@ -23,26 +38,46 @@
           <ad-custom wx:if="{{index === active}}" unit-id="{{adFeedUnitId}}" />
         </view>
       </view>
-      <view wx:else class="sl" style="background:{{item.bg}};color:{{item.fg}};padding-top:{{navTop}}px"
+      <view wx:else class="sl" style="background:{{phase === 'idle' ? item.bg : 'var(--tk-page, #ffffff)'}};color:{{phase === 'idle' ? item.fg : 'var(--tk-page-on, #131311)'}};padding-top:{{navTop}}px"
             data-i="{{index}}" bindtap="onSlideTap">
         <!-- ⭐ 原声播放期间：整屏一层很淡的呼吸光（跟着"在放声音"这件事脉动，不代表真实振幅） -->
         <view class="pulse {{playingId === item.articleId || playingMine === item.articleId ? 'pulse-on' : ''}}"></view>
-        <view class="sl-body">
-          <view class="sl-words">
+        <view class="sl-body" style="padding-top:{{item.bodyTopRpx}}rpx">
+          <view class="sl-words {{phase === 'checking' ? 'sl-words-dim' : ''}}">
             <view wx:for="{{item.parts}}" wx:for-item="p" wx:key="index" class="sl-token"
                   style="font-size:{{item.fontRpx}}rpx">
               <text wx:if="{{p.lead}}" class="sl-punct">{{p.lead}}</text>
               <text wx:if="{{p.word}}"
-                    class="sl-word {{activeWordId === item.articleId && activeWord === index ? 'sl-word-on' : ''}}"
+                    class="sl-word {{activeWordId === item.articleId && activeWord === index ? 'sl-word-on' : ''}} {{phase === 'checked' && item.articleId === checkArticleId ? checkWordCls[index] : ''}}"
                     data-wi="{{index}}" catchtap="onWordTap">{{p.word}}</text>
               <text wx:if="{{p.trail}}" class="sl-punct">{{p.trail}}</text>
             </view>
           </view>
-          <text wx:if="{{item.translation}}" class="sl-trans"
+          <!--
+            ⭐ 出分卡**跟在词块后面**（用户 2026-12-01 定）。
+            ⚠️ 此前它钉在屏幕最底部，正文结束到卡片之间空着一大片，
+               读完句子眼睛还要往下跑一趟。
+            ⚠️ 确认按钮**不搬**：它得压过 .swipe-block 那层拦截（z-index 96 > 91），
+               搬进正文就会被那层吞掉点击。
+          -->
+          <view wx:if="{{phase === 'checked' && item.articleId === checkArticleId}}" class="rc-card-gap">
+            <score-card score="{{checkScoreText}}" dims="{{checkDims}}" />
+          </view>
+          <text wx:if="{{phase === 'checked' && item.articleId === checkArticleId && checkHint}}"
+                class="rc-hint">{{checkHint}}</text>
+          <text wx:if="{{phase === 'idle' && item.translation}}" class="sl-trans"
                 style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">{{item.translation}}</text>
+          <!--
+            ⭐ IPA 占用译文的位置（整句音标，不逐词）。
+            ⚠️ 元素常驻、用 opacity + max-height 过渡：checking 时要**渐隐并收掉高度**，
+               如果直接 wx:if 摘掉就没有动画，还会让下面的内容跳一下。
+          -->
+          <text wx:if="{{activeIpa}}"
+                class="sl-trans sl-ipa {{phase === 'recording' || phase === 'recorded' ? 'ipa-on' : 'ipa-off'}}"
+                style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">{{activeIpa}}</text>
 
           <!-- ⭐ 译文下面一排：播放原声 / 收藏 / 详情 / 分享 -->
-          <view class="sl-actions" style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">
+          <view wx:if="{{phase === 'idle'}}" class="sl-actions" style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">
             <button class="act" catchtap="onActionPlay">
               <ui-icon class="act-ic {{playingId === item.articleId ? 'act-on' : ''}}" name="local:sound-mute" />
             </button>
@@ -53,6 +88,9 @@
             <button class="act" data-i="{{index}}" catchtap="onActionDetail">
               <ui-icon class="act-ic" name="local:info" />
             </button>
+            <button class="act" data-i="{{index}}" catchtap="onOpenBoard">
+              <ui-icon class="act-ic" name="local:leaderboard" />
+            </button>
             <share />
           </view>
         </view>
@@ -61,70 +99,71 @@
     </swiper-item>
   </swiper>
 
+  <!--
+    ⭐ 录音/已录/检测/出分四态：盖一层透明拦截层，彻底禁掉换屏。
+    ⚠️ 「disable-touch」在部分基础库上不生效（实测仍能划），所以用 catchtouchmove 兜底。
+  -->
+  <!-- ⚠️ checked 态不盖拦截层：句子要能点词（滑动仍由 disable-touch 挡） -->
+  <!-- ⭐ 录音中：底部多重渐变光，亮度跟说话强度（recLevel）走；模拟器无麦克风 ⇒ 不显示 -->
+  <view wx:if="{{phase === 'recording' && recLevel > 0.02}}" class="rec-glow" style="--rec-level:{{recLevel}}"></view>
+
+  <view wx:if="{{phase !== 'idle' && phase !== 'checked'}}" class="swipe-block" catchtouchmove="noop" catchtap="noop"></view>
+
   <!-- ⭐ 原声播放时：页面底部的多色渐变呼吸光（参考设计：紫/绿/蓝） -->
   <view class="np-glow {{playingId !== '' && !paused ? 'np-glow-on' : ''}} {{npBreath ? 'np-glow-breath' : ''}}"
         style="--np-opacity:{{npLevel}};--np-c1:{{glowColors[0]}};--np-c2:{{glowColors[1]}};--np-c3:{{glowColors[2]}}"></view>
 
-  <view wx:if="{{slides.length > 0 && overlay === '' && !onAd}}" class="dock {{dockAnim ? 'dock-in' : ''}}">
-    <view wx:if="{{!dockJoined}}" class="cta" style="background:{{dockFg}};color:{{dockBg}}" bindtap="onRecord">
+  <view wx:if="{{slides.length > 0 && !onAd && phase === 'idle'}}" class="dock {{dockAnim ? 'dock-in' : ''}}"
+        style="color:{{dockFg}};--dock-bg:{{dockBg}}">
+    <!-- ⭐ 句子状态还没就绪：先画一颗圆角骨架（带渐变），避免按钮连续闪变 -->
+    <view wx:if="{{dockLoading}}" class="dock-skeleton"></view>
+    <view wx:elif="{{!dockJoined && !dockPendingText}}" class="cta" style="background:{{dockFg}};color:{{dockBg}}" bindtap="onRecord">
       <ui-icon class="cta-ic" name="material-symbols:mic-outline" />
       <text class="cta-t">点击录音，开始朗读</text>
     </view>
-    <!-- ⭐ 已参与：一颗白色胶囊（✓ + 分数 + 名次），点它弹战绩面板 -->
-    <view wx:else class="bar" bindtap="onOpenJoined">
+    <!-- ⭐ 上次出分后没确认就退出 ⇒ 回来停在浏览态，底部是这颗「待确认测评」胶囊 -->
+    <view wx:elif="{{dockPendingText}}" class="bar bar-pending" bindtap="onOpenPending">
       <view class="bar-left">
-        <view class="bar-check"><ui-icon class="bar-check-ic" name="mdi:check" /></view>
-        <text class="bar-score">{{dockScoreText}}</text>
+        <ui-icon class="bar-pending-ic" name="local:ai" />
+        <text class="bar-label">待确认测评：</text>
+        <text class="bar-score">{{dockPendingText}}</text>
       </view>
       <view class="bar-right">
-        <text class="bar-rank">{{dockRankText}}</text>
-        <ui-icon class="bar-chev" name="mdi:chevron-right" />
+        <ui-icon class="bar-pending-check" name="local:checked-outline" />
+      </view>
+    </view>
+    <!-- ⭐ 已参与：战绩胶囊 + 右侧快捷重录（用户 2026-12-01 定） -->
+    <view wx:else class="dock-joined">
+      <view class="bar" bindtap="onOpenJoined">
+        <view class="bar-left">
+          <ui-icon class="bar-check-ic" name="local:checked" />
+          <text class="bar-label">最佳战绩：</text>
+          <text class="bar-score">{{dockScoreText}}</text>
+        </view>
+        <view class="bar-right">
+          <text class="bar-rank-num">{{dockRankNum}}</text>
+          <text class="bar-rank-total">{{dockRankTotal}}</text>
+          <ui-icon class="bar-chev" name="mdi:chevron-right" />
+        </view>
+      </view>
+      <view class="dock-mic" catchtap="onRerecord">
+        <ui-icon class="dock-mic-ic" name="material-symbols:mic-outline" />
       </view>
     </view>
 
     <!-- ⭐ 难度 + 参与人数：固定在操作按钮下方 -->
-    <template is="dock-meta" data="{{active, dockAvatars, dockPeopleText}}" />
+    <template is="dock-meta" data="{{active, dockAvatars, dockPeopleText, dockFg}}" />
   </view>
 
-  <view wx:if="{{loadingFeed && slides.length === 0}}" class="state">
-    <text class="state-t">正在取句子…</text>
+  <!-- ⭐ 首屏加载：spinner + 文案（夜间模式用 --tk-page-on，即 UnoCSS 的 foreground） -->
+  <view wx:if="{{!feedReady}}" class="boot-load">
+    <ui-icon class="boot-spin" name="local:spinner" />
+    <text class="boot-load-t">句子正在加载中</text>
   </view>
   <view wx:elif="{{slides.length === 0}}" class="state">
     <text class="state-t">{{feedError || '句库里还没有句子'}}</text>
     <view class="state-btn" bindtap="onRetryFeed">重试</view>
     <view wx:if="{{lockedId}}" class="state-link" bindtap="onUnlock">看今日推荐</view>
-  </view>
-
-  <view wx:if="{{overlay === 'recorded'}}" class="ov" style="color:{{activeFg}}">
-    <view class="ov-foot">
-      <!-- 照设计稿 3.pages/index/recorded：× 描边 48 · 中间灰胶囊（波形+时长）195 · ✓ 绿实心 48 -->
-      <view class="ov-x" style="border-color:var(--tk-primary,#2b142c);color:var(--tk-primary,#2b142c)"
-            bindtap="onOverlayDiscard">
-        <ui-icon class="ov-ic" name="mdi:close" />
-      </view>
-      <view class="ov-pill" bindtap="onOverlayPlay">
-        <view class="ov-wave">
-          <view class="ov-bar" style="height:10rpx"></view>
-          <view class="ov-bar" style="height:18rpx"></view>
-          <view class="ov-bar" style="height:26rpx"></view>
-          <view class="ov-bar" style="height:18rpx"></view>
-          <view class="ov-bar" style="height:10rpx"></view>
-        </view>
-        <text class="ov-dur">{{overlayDur}}</text>
-      </view>
-      <view class="ov-ok" bindtap="onOverlaySubmit">
-        <ui-icon class="ov-ic" name="mdi:check" />
-      </view>
-    </view>
-    <!-- ⭐ 已录态（× / 时长 / ✓）下方同样显示难度 + 参与人数 -->
-    <template is="dock-meta" data="{{active, dockAvatars, dockPeopleText}}" />
-  </view>
-
-  <view wx:if="{{overlay === 'submitting'}}" class="sub">
-    <view class="sub-card">
-      <view class="sub-spin"></view>
-      <text class="sub-t">口语测评中</text>
-    </view>
   </view>
 
   <!-- ⭐ 已参与胶囊 → 战绩面板（设计图右侧）：讯飞四维 + 逐词 + 重新朗读 -->
@@ -149,18 +188,7 @@
       </view>
 
       <!-- ⭐ 分数 + 讯飞四维装在一块灰卡里（稿里头部与卡片之间没有分隔线） -->
-      <view class="jp-card">
-        <view class="jp-big">
-          <text class="jp-big-int">{{joinedPanel.scoreInt || '—'}}</text>
-          <text wx:if="{{joinedPanel.scoreDec}}" class="jp-big-dec">{{joinedPanel.scoreDec}}</text>
-        </view>
-        <view class="jp-dims">
-          <view class="jp-dim" wx:for="{{joinedPanel.dims}}" wx:key="label">
-            <text class="jp-dim-t">{{item.label}}</text>
-            <view class="jp-bar"><view class="jp-bar-in" style="width:{{item.pct}}%"></view></view>
-          </view>
-        </view>
-      </view>
+      <score-card score="{{joinedPanel.scoreText}}" dims="{{joinedPanel.dims}}" />
 
       <view class="jp-sentence">
         <text wx:for="{{joinedPanel.wordViews}}" wx:key="i" class="jp-word {{item.cls}}">{{item.text}}</text>
@@ -211,7 +239,89 @@
     </view>
   </ui-dialog>
 
+  <!-- ⭐ 排行榜：遮罩 + 固定白色面板（transform / opacity 过渡）—— 不展示任何语音 -->
+  <view class="bd-mask {{board.visible ? 'bd-mask-on' : ''}}" bindtap="onCloseBoard"></view>
+  <view class="bd-panel {{board.visible ? 'bd-panel-on' : ''}}">
+    <view class="bd" style="height:{{boardH > 0 ? boardH : 600}}px">
+      <view class="bd-head">
+        <view class="bd-title">
+          <ui-icon class="bd-title-ic" name="local:leaderboard" />
+          <text>排行榜</text>
+        </view>
+        <view class="bd-close" catchtap="onCloseBoard">
+          <ui-icon class="bd-close-ic" name="mdi:close" />
+        </view>
+      </view>
+      <view wx:if="{{board.summary}}" class="bd-summary">{{board.summary}}</view>
+      <scroll-view scroll-y class="bd-list">
+        <view wx:for="{{board.rows}}" wx:key="rank" class="bd-row"
+              data-pid="{{item.participationId}}" catchtap="onOpenParticipation">
+          <text class="bd-rank {{item.rankCls}}">{{item.rank}}</text>
+          <image class="bd-ava" src="{{item.avatar}}" mode="aspectFill" />
+          <view class="bd-name-wrap">
+            <text class="bd-name {{item.isMe ? 'bd-name-me' : ''}}">{{item.nickname}}</text>
+            <text wx:if="{{item.isMe}}" class="bd-me">（你）</text>
+          </view>
+          <text class="bd-time">{{item.timeText}}</text>
+          <text class="bd-score {{item.scoreCls}}">{{item.scoreText}}</text>
+          <ui-icon class="bd-chev" name="mdi:chevron-right" />
+        </view>
+      </scroll-view>
+      <view wx:if="{{board.footer}}" class="bd-foot">{{board.footer}}</view>
+    </view>
+  </view>
+
+  <!-- ⭐ checked 态点词：底部抽屉展示讯飞的逐词结果（复用用户面板容器） -->
+  <bottom-sheet show="{{checkWordSheet.visible}}" bind:close="onCheckWordClose">
+    <view class="cws">
+      <view class="cws-head">
+        <text class="cws-word">{{checkWordSheet.word}}</text>
+        <text wx:if="{{checkWordSheet.ipa}}" class="cws-ipa">{{checkWordSheet.ipa}}</text>
+      </view>
+      <view class="cws-row">
+        <text class="cws-score {{checkWordSheet.levelClass}}">{{checkWordSheet.score >= 0 ? checkWordSheet.score : '—'}}</text>
+        <text class="cws-dp">{{checkWordSheet.dp}}</text>
+        <text wx:if="{{checkWordSheet.stress}}" class="cws-stress">{{checkWordSheet.stress}}</text>
+      </view>
+      <text wx:if="{{checkWordSheet.meaning}}" class="cws-meaning">{{checkWordSheet.meaning}}</text>
+    </view>
+  </bottom-sheet>
+
   <participate-flow id="flow" articleId="{{flowArticleId}}" text="{{flowText}}"
-                    stdDurationMs="{{flowStdMs}}" bestScore="{{flowBest}}"
-                    bind:state="onFlowState" bind:settled="onFlowSettled" />
+                    stdDurationMs="{{flowStdMs}}" bestScore="{{flowBest}}" inline="{{true}}"
+                    bind:state="onFlowState" bind:settled="onFlowSettled" bind:detail="onFlowDetail"
+                    bind:recordstart="onRecStarted" bind:recordlevel="onRecLevel" bind:discarded="onRecDiscarded" bind:recordfail="onRecFail" />
+
+  <!-- ⭐ 录音→检测四态的底部操作区（用户 2026-12-01 定） -->
+  <view wx:if="{{phase !== 'idle'}}" class="rc-bottom">
+    <block wx:if="{{phase === 'recording'}}">
+      <view class="rc-stop" bindtap="onRecStop">
+        <ui-icon class="rc-stop-ic" name="local:stop-fill" />
+        <text>结束录音</text>
+      </view>
+      <text class="rc-hint">录音中，朗读完句子自动结束</text>
+    </block>
+    <block wx:elif="{{phase === 'recorded'}}">
+      <view class="rc-row">
+        <view class="rc-del" catchtap="onRecDiscard"><ui-icon class="rc-del-ic" name="mdi:close" /></view>
+        <view class="rc-submit" bindtap="onRecSubmit">
+          <ui-icon class="rc-submit-ic" name="local:yes" />
+          <text>提交检测口语</text>
+        </view>
+        <view class="rc-redo" catchtap="onRecRedo">
+          <ui-icon class="rc-redo-ic" name="mdi:reload" />
+        </view>
+      </view>
+      <text class="rc-hint">提交检测将消耗20%能量</text>
+    </block>
+    <block wx:elif="{{phase === 'checking'}}">
+      <view class="rc-check"><ui-icon class="rc-check-ic rc-spin" name="local:spinner" /><text>口语检测中...</text></view>
+      <text class="rc-hint">{{checkEnergyText || '本次检测消耗20%能量'}}</text>
+    </block>
+    <block wx:else>
+      <!-- ⭐ 分数卡 + 提示已经搬到正文里（跟在词块后面）；这里只留确认与名次 -->
+      <view class="rc-confirm" bindtap="onCheckConfirm">{{checkBtn}}</view>
+      <text class="rc-rank">{{dockRankText}}</text>
+    </block>
+  </view>
 </view>

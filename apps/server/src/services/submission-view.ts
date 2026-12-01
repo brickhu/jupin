@@ -44,11 +44,14 @@ export async function describe(
   const confirmed = row.confirmedAt !== null
 
   if (row.status === 'failed') {
+    const raw = row.failReason ?? ''
+    const infra = raw.startsWith('[infra] ')
     return {
       submissionId,
       status: 'failed',
       confirmed,
-      error: row.failReason ?? '这段录音检测失败，请重录',
+      error: infra ? raw.slice('[infra] '.length) : raw || '这段录音检测失败，请重录',
+      failKind: infra ? 'infra' : 'invalid',
     }
   }
   if (row.status !== 'scored' || row.score === null) {

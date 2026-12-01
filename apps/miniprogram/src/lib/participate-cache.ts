@@ -85,3 +85,44 @@ export function clearParticipate(articleId: string): void {
     /* 同上：清不掉不影响功能 */
   }
 }
+
+/**
+ * ⭐ **启动时清掉"还没提交"的录音缓存**（用户 2026-12-01 定）。
+ *
+ * 录音中 / 录完但没提交 ⇒ 这段录音、这个状态**都不该跨启动保留**：
+ * 下次打开小程序必须回到默认的句子展示，而不是「已录」。
+ *
+ * ⚠️ 只清没有 `submissionId` 的：已提交/正在评测/已出分的那一把在服务端，
+ *    必须留着，用户回来才能继续确认战绩。
+ * ⚠️ 放在 app.onLaunch：页面 onUnload 只在正常退出时跑，强杀/崩溃不会触发。
+ */
+export function clearUnsubmittedParticipates(): void {
+  try {
+    const { keys } = wx.getStorageInfoSync()
+    for (const key of keys) {
+      if (!key.startsWith(KEY_PREFIX)) continue
+      let v: Partial<ParticipateCache> | null = null
+      try {
+        const raw = wx.getStorageSync(key) as Partial<ParticipateCache> | string
+        v = typeof raw === 'string' ? (JSON.parse(raw) as Partial<ParticipateCache>) : raw
+      } catch {
+        v = null
+      }
+      if (!v || (typeof v.submissionId === 'string' && v.submissionId !== '')) continue
+      if (typeof v.audioPath === 'string' && v.audioPath !== '') {
+        try {
+          wx.getFileSystemManager().unlink({ filePath: v.audioPath, fail: () => {} })
+        } catch {
+          /* 文件可能已经不在了 */
+        }
+      }
+      try {
+        wx.removeStorageSync(key)
+      } catch {
+        /* 删不掉也不影响：下面 flow 不会把无 submissionId 的当已录 */
+      }
+    }
+  } catch {
+    /* storage 读不到就跳过（不阻断启动） */
+  }
+}

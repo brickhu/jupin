@@ -1,4 +1,3 @@
-import { ENERGY_PER_CHALLENGE } from '@jushuo/shared'
 import type { MakeupState } from '@jushuo/shared'
 
 /**
@@ -47,7 +46,7 @@ export const NO_MAKEUP: MakeupView = {
  * @param makeup 服务端下发的补签状态（⚠️ 端侧**算不出来**，见 services/streak.ts）
  * @param energy 当前能量余额（只在算"还差几点"时用）
  */
-export function makeupViewOf(makeup: MakeupState | undefined, energy: number): MakeupView {
+export function makeupViewOf(makeup: MakeupState | undefined, cookies: number): MakeupView {
   // 还没拿到服务端那份（或本来就没断档）⇒ 整块不出现
   if (!makeup) return NO_MAKEUP
 
@@ -56,7 +55,7 @@ export function makeupViewOf(makeup: MakeupState | undefined, energy: number): M
      * ⚠️ 缺口 = `cost − 余额`。端侧算这个是因为**余额就在手上**；
      *    而"能不能补"仍然只信服务端（缺口要看 lastReadDate，那个字段不下发）。
      */
-    const short = makeup.cost - energy
+    const short = makeup.cost - cookies
     return {
       kind: 'ready',
       title: '连断了 ' + makeup.gapDays + ' 天',
@@ -64,16 +63,10 @@ export function makeupViewOf(makeup: MakeupState | undefined, energy: number): M
        * ⚠️⚠️ 必须是**总账**：用户看到"补签 3 点"会以为花 3 点就够了，
        *    而当天他还得读一句（再 2 点）。只说补签的价钱 = 让界面骗人。
        */
-      note:
-        '补签 ' +
-        makeup.cost +
-        ' 点 ＋ 今天读一句 ' +
-        ENERGY_PER_CHALLENGE +
-        ' 点 ＝ ' +
-        makeup.totalCost +
-        ' 点（补完今天读一句就接上了）',
-      short: short > 0 ? '还差 ' + short + ' 点能量 —— 吃饼干（40 块换 1 点）或者充值' : '',
-      button: short > 0 ? '能量不够' : '补签',
+      /** ⭐ 补签只花饼干（用户 2026-12-01 定）：价钱直接摆出来 */
+      note: '补签 ' + makeup.cost + ' 饼干（补完今天读一句就接上了）',
+      short: short > 0 ? '还差 ' + short + ' 块饼干' : '',
+      button: short > 0 ? '饼干不够' : '补签',
       // ⚠️ 不够就不让点：点下去必然失败，那是白白让他受一次挫
       canPress: short <= 0,
     }

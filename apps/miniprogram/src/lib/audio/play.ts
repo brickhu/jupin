@@ -19,6 +19,9 @@
  *    第二样更阴：症状出现在**另一次播放**上，而原因在上一次。
  */
 
+import { BASE_URL } from '../../config'
+import { resolveCloudFileUrl } from '../cloud-file'
+
 /** 拿不到 onPlay / onError 时的兜底：不能让调用方永远挂着 */
 const PLAY_TIMEOUT_MS = 4_000
 
@@ -106,6 +109,25 @@ export function playAudioUrl(
   segment?: PlaySegment,
 ): Promise<void> {
   if (!src) return Promise.reject(new Error('没有音频源'))
+  /**
+   * ⭐⭐ **云存储 fileID 必须先换址**：`InnerAudioContext.src` 只认 http(s)，
+   *    直接把 `cloud://…` 塞进去会**静默不播**（canplay 不来、也不报错）。
+   *    ⚠️ 换址是异步的 ⇒ 先把这条链路走完，再进正常播放流程。
+   */
+  if (/^cloud:\/\//.test(src)) {
+    return resolveCloudFileUrl(src).then((url) => {
+      if (!url) throw new Error('音频地址获取失败')
+      return playAudioUrl(url, what, onEnded, segment)
+    })
+  }
+  /**
+   * ⚠️⚠️ 相对路径（本机模式服务端回的 `/media/recording/:id`）必须补上 API 基地址：
+   *    `InnerAudioContext` 会把它当成**本地文件**去读，报 `readFile:fail no such file`。
+   */
+  if (src.startsWith('/')) {
+    const base = String(BASE_URL || '').replace(/\/+$/, '')
+    if (base) src = base + src
+  }
   const a = context()
   // ⚠️ 先清上一次的「到点停」（见文件头：不清会掐断**这次**播放）
   clearStopTimer()
@@ -335,28 +357,60 @@ const CUE_VOLUME: Record<string, number> = {
  * ⭐ 播放一个提示音
  * ⚠️ 换音源时才重设 `src` ✓ —— 见上面那段（⭐ 这条是修"没声音"的关键 ✓）
  */
-function playCue(src: string): void {
-  try {
-    let a = cues.get(src)
-    if (!a) {
-      a = wx.createInnerAudioContext()
-      a.volume = CUE_VOLUME[src] ?? 0.7
-      a.src = src
-      a.onError((err) => {
-        console.warn('[play] 提示音播放失败（' + src + '）：' + JSON.stringify(err ?? null).slice(0, 120))
-      })
-      cues.set(src, a)
+/** 提示音播完的兜底等待（音频回调不来 / 被系统掐了也要能往下走） */
+const CUE_FALLBACK_MS = 600
+
+/**
+ * ⭐ 播一条提示音，**返回一个在它播完时 resolve 的 Promise**。
+ * ⚠️ 录音开始前必须等它响完再开麦 —— 否则"嘟"会被录进用户的录音里
+ *    （麦克风就在旁边，这不是"有点吵"，是直接污染录音）。
+ */
+function playCue(src: string): Promise<void> {
+  return new Promise<void>((resolve) => {
+    let a: WechatMiniprogram.InnerAudioContext | undefined
+    try {
+      a = cues.get(src)
+      if (!a) {
+        a = wx.createInnerAudioContext()
+        a.volume = CUE_VOLUME[src] ?? 0.7
+        a.src = src
+        a.onError((err) => {
+          console.warn('[play] 提示音播放失败（' + src + '）：' + JSON.stringify(err ?? null).slice(0, 120))
+        })
+        cues.set(src, a)
+      }
+      const ctx = a
+      let settled = false
+      const finish = (): void => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        try {
+          ctx.offEnded(finish)
+        } catch {
+          /* 摘不掉也不影响结果 */
+        }
+        resolve()
+      }
+      const timer = setTimeout(finish, CUE_FALLBACK_MS)
+      try {
+        ctx.offEnded()
+      } catch {
+        /* noop */
+      }
+      ctx.onEnded(finish)
+      // ⚠️ 连续触发时（⭐ 比如"叮"刚响完用户又点了开始 ✓）要重头播，不要叠加
+      ctx.stop()
+      ctx.play()
+    } catch (err) {
+      console.warn('[play] 提示音起不来：' + JSON.stringify(err ?? null).slice(0, 120))
+      resolve()
     }
-    // ⚠️ 连续触发时（⭐ 比如"叮"刚响完用户又点了开始 ✓）要重头播，不要叠加
-    a.stop()
-    a.play()
-  } catch (err) {
-    console.warn('[play] 提示音起不来：' + JSON.stringify(err ?? null).slice(0, 120))
-  }
+  })
 }
-/** ⭐ 录音**开始**：「嘟」（⭐ 低沉、短促 ⇒ 像"麦克风开了"✓） */
-export function playBeep(): void {
-  playCue('/assets/beep.wav')
+/** ⭐ 录音**开始**：「嘟」（⭐ 低沉、短促 ⇒ 像"麦克风开了"✓）—— resolve 时它已经响完 */
+export function playBeep(): Promise<void> {
+  return playCue('/assets/beep.wav')
 }
 /** ⭐ 录音**结束**：「叮」（⭐ 清脆、带泛音 ⇒ 像"收到了"✓） */
 export function playDing(): void {

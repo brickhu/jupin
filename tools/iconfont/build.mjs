@@ -52,7 +52,14 @@ const ICONS = [
   { name: 'local:favarite-outline', file: 'favarite-outline.svg', use: '句子屏 收藏（未收藏）' },
   { name: 'local:favirite-fill', file: 'favirite-fill.svg', use: '句子屏 收藏（已收藏）' },
   { name: 'local:info', file: 'info.svg', use: '句子屏 详情' },
+  { name: 'local:checked', file: 'checked.svg', use: '已参与胶囊/战绩 已完成（图标来自 .icons.json）' },
+  { name: 'local:spinner', file: 'spinner.svg', use: '进行中旋转指示（口语检测中等；图标来自 .icons.json）' },
   { name: 'local:share', file: 'share.svg', use: '句子屏 分享' },
+  { name: 'local:leaderboard', file: 'leaderboard.svg', use: '句子屏 排行榜（图标来自 .icons.json）' },
+  { name: 'local:stop-fill', file: 'stop.svg', use: '录音中「结束录音」（图标来自 .icons.json，避免与 mdi:stop 撞名）' },
+  { name: 'local:yes', file: 'yes.svg', use: '已录态「提交检测口语」（图标来自 .icons.json）' },
+  { name: 'local:ai', file: 'ai.svg', use: '待确认测评胶囊左侧（AI；图标来自 .icons.json）' },
+  { name: 'local:checked-outline', file: 'checked-outline.svg', use: '待确认测评胶囊右侧（空心勾；图标来自 .icons.json）' },
   { name: 'mdi:play', use: '卡片/结果页 播放' },
   { name: 'mdi:loading', use: '音频按钮 loading（旋转的弧）' },
   { name: 'mdi:stop', use: '金句卡 停止' },
@@ -66,6 +73,7 @@ const ICONS = [
   { name: 'mdi:fire', use: '用户面板菜单 连战记录' },
   { name: 'mdi:bell-outline', use: '用户面板 通知' },
   { name: 'mdi:check', use: '金句卡 已参与角标（右下角圆形勾）' },
+  { name: 'mdi:reload', use: '已录态 重录（右侧圆形按钮）' },
   // ⭐ 2026-10 加：句子卡的参与区（prd §7.2）
   // ⭐⭐ 参与区（btn-record）按**设计稿字形原名**补齐（Figma 539:871，2026-10-15）。
   //    ⚠️ 设计稿用的就是 Iconify 的 `material-symbols:*` 那一套 ⇒ **直接写原名**，

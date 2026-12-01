@@ -91,6 +91,8 @@ interface Scratch {
   stopSent: boolean
   startedAt: number
   lastFrameAt: number
+  /** 上一次把音量抛给宿主的时间（节流用） */
+  lastLevelAt: number
   /** 见过的最强 RMS（静音阈值跟着它走） */
   peakRms: number
   vad: VadState
@@ -138,6 +140,8 @@ Component({
     wordCount: { type: Number, value: 0 },
     /** 开始前响一声"嘟"（⚠️ 只跟用户点击走，自动接续不响） */
     beep: { type: Boolean, value: true },
+    /** ⭐ 是否画自己的面板：false = 只录音（页面把四态 UI 画在外面） */
+    chrome: { type: Boolean, value: true },
   },
 
   data: {
@@ -167,6 +171,8 @@ Component({
       stopSent: false,
       startedAt: 0,
       lastFrameAt: 0,
+    /** 上一次把音量抛给宿主的时间（节流用） */
+    lastLevelAt: 0,
       peakRms: 0,
       vad: { ...VAD_STATE_ZERO },
       waveGain: { ...WAVE_GAIN_ZERO },
@@ -224,14 +230,26 @@ Component({
     },
 
     // ── 生命周期 ───────────────────────────────────────────────
-    begin() {
+    async begin() {
       /**
-       * ⚠️⚠️ **先全停，再"嘟"，最后开麦** —— 顺序是唯一正确的那一种（见文件头第 1 条）。
+       * ⚠️⚠️ **先全停，再"嘟"，等它响完，最后开麦** —— 顺序是唯一正确的那一种（见文件头第 1 条）。
        * ⚠️ 必须放在最前面（在 await 麦克风授权之前）：声音要在用户按下的**那一刻**就停，
        *    否则那几百毫秒还在往麦克风里灌。
+       * ⚠️⚠️ **必须等"嘟"播完再起会话**：麦克风就在旁边，边响边录会把提示音直接录进
+       *    用户的录音（转写/评分都会带上这声"嘟"）。
        */
       this.stopAllAudio()
-      if (this.data.beep) playBeep()
+      if (this.data.beep) {
+        await playBeep()
+        /**
+         * ⚠️⚠️ 「嘟」播完 ≠ 扬声器立刻静音：onEnded 之后还有几十~一两百毫秒的余音
+         *    （真机实测），这时开麦就会把"嘟"的尾巴录进这一段的开头。
+         *    ⇒ 固定再等一小段，宁可少录 200ms 的静音，也不要污染录音。
+         */
+        await new Promise<void>((resolve) => setTimeout(resolve, 200))
+      }
+      /** 等提示音这几百毫秒里，用户可能已经把面板关了 ⇒ 不要再开麦 */
+      if (!this.data.visible) return
 
       this.reset()
       this.setData({ finishing: false, waveOn: false, elapsedText: '00:00' })
@@ -245,6 +263,8 @@ Component({
       })
       this.data.scratch.session = session
       session.start()
+      /** ⭐ 麦克风真正开了 ⇒ 通知宿主（页面据此切到「录音中」态） */
+      this.triggerEvent('started')
 
       // ⭐ 计时显示（只影响"看得见"，不影响录音）
       this.data.scratch.tickTimer = setInterval(() => {
@@ -403,6 +423,15 @@ Component({
       /** ⭐ 先更新"见过的最大 RMS"，再用它算阈值（见文件头第 3 条） */
       const rms = rmsOf(samples)
       this.data.scratch.peakRms = advancePeakRms(this.data.scratch.peakRms, rms)
+      /**
+       * ⭐ 把**说话强度**透给宿主（底部渐变光跟着音量亮）：约 80ms 一次。
+       *    ⚠️ 模拟器没有麦克风 ⇒ 永远没有帧 ⇒ 宿主那边 recLevel 恒为 0 ⇒ 光自然不显示。
+       */
+      if (now - this.data.scratch.lastLevelAt >= 80) {
+        this.data.scratch.lastLevelAt = now
+        const lv = Math.max(0, Math.min(1, rms * 8))
+        this.triggerEvent('level', { v: lv })
+      }
       const kind = classifyChunk(samples, silenceThresholdOf(this.data.scratch.peakRms))
       this.data.scratch.vad = advanceVad(this.data.scratch.vad, kind, frameMs)
 

@@ -18,6 +18,8 @@
   align-items: center;
   justify-content: center;
   flex: none;
+  /* ⚠️ 原生 button 默认会带自己的 color；不写就继承不到首页句子的 fg */
+  color: inherit;
 }
 .sh::after { border: none; }
 .sh-ic { font-size: 32rpx; opacity: 0.72; }

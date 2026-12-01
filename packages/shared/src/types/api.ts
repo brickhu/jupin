@@ -119,6 +119,12 @@ export interface SubmissionStatusResponse {
   /** ⚠️ 只在 status === 'failed' 时存在 */
   error?: string
   /**
+   * 失败性质（只在 status === 'failed' 时存在）：
+   *   · `invalid` = 引擎判无效（音频里没读出有效语音）⇒ 端侧直接回句子浏览态
+   *   · `infra`   = 我们这边的问题（读音频/网络/解析）⇒ 端侧退回「已录」让用户重试
+   */
+  failKind?: 'invalid' | 'infra'
+  /**
    * ⭐ **这一句（article）我一共攒了多少饼干**（用户 2026-10 定）。
    *
    * ⚠️ 口径是「这一句」不是「这一局」：同一句话会在**不同的参与**里被反复挑战，
@@ -346,7 +352,7 @@ export interface EnergyResponse {
  *    · already-read-today ⇒ 今天已经读过了（缺口要在读**之前**补）
  *    · no-gap             ⇒ 没断档，不用补
  *    · too-long           ⇒ 断太久，**说成"重新开始"而不是失败**
- *    · not-enough-energy  ⇒ 配合 `shortfall` 指向"吃饼干 / 充值"
+ *    · not-enough-cookies  ⇒ 配合 `shortfall` 指向"吃饼干 / 充值"
  *    混成一句"补签失败"等于什么都没告诉用户。
  */
 export interface MakeupResponse {
@@ -363,7 +369,7 @@ export interface MakeupResponse {
    */
   totalCost: number
   /**
-   * ⭐ **还差几点能量**（只在 `not-enough-energy` 时有意义）。
+   * ⭐ **还差几点能量**（只在 `not-enough-cookies` 时有意义）。
    * ⚠️ 没有它，用户只知道"不够"，不知道"还差多少" → 也没法决定要不要去吃饼干。
    */
   shortfall: number
@@ -461,7 +467,7 @@ export type MakeupFailureReason =
   | 'already-read-today'
   | 'no-gap'
   | 'too-long'
-  | 'not-enough-energy'
+  | 'not-enough-cookies'
 
 /**
  * ⭐ **领取这一把饼干的响应**（用户 2026-10 定：点开结果之后才入账）。

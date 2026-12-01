@@ -15,7 +15,9 @@ const WXSS = readFileSync(new URL('./recorder.wxss', import.meta.url), 'utf-8')
  * 直接 `indexOf('onDone(')` 会先命中回调对象里的 `onDone: (r) => …`。
  */
 function methodBody(name: string): string {
-  const at = TS.indexOf('\n    ' + name + '(')
+  /** ⚠️ 允许 `async`：begin 现在要 await「嘟」播完（见那条测试的说明） */
+  const m = new RegExp('\\n    (?:async )?' + name + '\\(').exec(TS)
+  const at = m ? m.index : -1
   expect(at, '找不到方法 ' + name + '（它是不是被改名了？）').toBeGreaterThan(-1)
   const end = TS.indexOf('\n    },', at)
   return TS.slice(at, end === -1 ? undefined : end)

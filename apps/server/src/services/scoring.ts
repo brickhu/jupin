@@ -424,7 +424,15 @@ export async function markScoringFailed(submissionId: string, reason: string): P
      */
     const [row] = await db
       .update(submissions)
-      .set({ status: 'failed', failReason: reason.slice(0, 255) })
+      .set({
+        status: 'failed',
+        /**
+         * ⚠️ 失败性质编码在 reason 里（`[infra] ` 前缀），不新增列：
+         *    端侧要据此分流（invalid 直接回浏览态 / infra 退回已录）。
+         *    ⚠️ 前缀是**唯一**的判据，别在别处再匹配文案。
+         */
+        failReason: (kind === 'infra' ? '[infra] ' : '') + reason.slice(0, 247),
+      })
       .where(and(eq(submissions.id, submissionId), eq(submissions.status, 'scoring')))
     if ((row as unknown as { affectedRows?: number })?.affectedRows !== 1) return
     const [failed] = await db.select().from(submissions).where(eq(submissions.id, submissionId)).limit(1)

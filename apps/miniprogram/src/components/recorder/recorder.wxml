@@ -5,7 +5,7 @@
   ⚠️⚠️ 逐词音标（words[] 的 text + ipa）由宿主喂进来：
      有词表 ⇒ 每个词一列（词在上、音标在下）；没有 ⇒ 退回整句纯文本。
 -->
-<bottom-sheet show="{{visible}}" grab="{{false}}" closable="{{false}}" top="{{sheetTop}}">
+<bottom-sheet wx:if="{{chrome}}" show="{{visible}}" grab="{{false}}" closable="{{false}}" top="{{sheetTop}}">
   <view class="rc-body">
     <!-- ① 顶行：红点（左）· 状态（右） -->
     <view class="rc-head">

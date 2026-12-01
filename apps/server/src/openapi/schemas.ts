@@ -476,7 +476,7 @@ export const MakeupStateSchema = z
     cost: z.number().int().openapi({ description: '补签本身要花几点能量' }),
     totalCost: z.number().int().openapi({ description: '当天总共要几点（补签 + 还要读的那一句）' }),
     reason: z
-      .enum(['already-read-today', 'no-gap', 'too-long', 'not-enough-energy'])
+      .enum(['already-read-today', 'no-gap', 'too-long', 'not-enough-cookies'])
       .optional()
       .openapi({ description: 'ok=false 时说明为什么（⚠️ 只有这四个值）' }),
   })
@@ -579,6 +579,8 @@ export const SubmissionStatusResponseSchema = okEnvelope(
       result: SubmitResponseSchema.optional(),
       /** 只在 failed 时存在 */
       error: z.string().optional(),
+      /** 失败性质：invalid = 引擎判无效；infra = 我们这边的问题 */
+      failKind: z.enum(['invalid', 'infra']).optional(),
     sentenceCookies: z.number().int().optional().openapi({ description: '⭐ 这一句总共攒了多少饼干（只算已领取的）' }),
     })
     .openapi('SubmissionStatusResponse'),
@@ -643,7 +645,7 @@ export const MakeupResponseSchema = okEnvelope(
       cost: z.number().int(),
       /** 当天总共要几点（补签 + 还要读的那一句） */
       totalCost: z.number().int(),
-      /** 还差几点能量（只在 not-enough-energy 时有意义） */
+      /** 还差几点能量（只在 not-enough-cookies 时有意义） */
       shortfall: z.number().int(),
       streak: StreakViewSchema,
       /**
@@ -651,7 +653,7 @@ export const MakeupResponseSchema = okEnvelope(
        *    端侧也能对它做穷尽判断 —— 一个只写 `string` 的字段等于没文档。
        */
       reason: z
-        .enum(['already-read-today', 'no-gap', 'too-long', 'not-enough-energy'])
+        .enum(['already-read-today', 'no-gap', 'too-long', 'not-enough-cookies'])
         .optional(),
     })
     .openapi('MakeupResponse'),

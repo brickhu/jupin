@@ -54,7 +54,7 @@ export function streakView(state: StreakState, date: string = today()): StreakVi
       ok: mk.ok,
       gapDays: mk.gapDays,
       cost: mk.cost,
-      totalCost: makeupTotalCostOf(mk.gapDays, ENERGY_PER_CHALLENGE),
+      totalCost: makeupTotalCostOf(mk.gapDays),
       // ⚠️ 只有补不了的时候才带 reason —— ok 时带上去会让端侧多一个要判的分支
       ...(mk.ok ? {} : { reason: mk.reason }),
     },

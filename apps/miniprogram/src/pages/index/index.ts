@@ -1,4 +1,6 @@
-import { BRAND, formatScore, plainWordsOf, resolveTheme } from '@jushuo/shared'
+import { BRAND, alignWordScores, formatScore, plainWordsOf, resolveTheme } from '@jushuo/shared'
+import { renderParts } from '../../lib/score-parts'
+import { renderWordColors } from '../../lib/word-colors'
 import type { ArticleCard, ArticleTheme } from '@jushuo/shared'
 
 import {
@@ -16,10 +18,10 @@ import {
 import { ensureLocalAudio } from '../../lib/audio/standard'
 import { pauseAudio, playbackTime, playAudioUrl, resumeAudio, stopAudio } from '../../lib/audio/play'
 import { AD_FEED_UNIT_ID } from '../../config'
-import { AUTH_RETRY_HINT, ensureAuthed } from '../../lib/auth'
+import { AUTH_RETRY_HINT, ensureAuthed, refreshMe } from '../../lib/auth'
 import { fetchArticleContent } from '../../lib/content'
+import { preloadAudio, preloadAudioNow } from '../../lib/audio/preload'
 import { speak } from '../../lib/audio/tts'
-import { renderWordColors } from '../../lib/word-colors'
 import { attachAvatarSrc } from '../../lib/cloud-file'
 import { navPadTop } from '../../lib/nav'
 import { ensureParticipation, refreshParticipation } from '../../lib/participation'
@@ -56,8 +58,10 @@ interface Slide {
   text: string
   /** 逐词拆开（点词查释义用；与引擎的逐词下标同一套切法） */
   words: string[]
-  /** 词块自身左右内边距（0.2em）换算成 rpx —— 译文/播放行要跟着它缩进才对得齐 */
+  /** 词块自身左右内边距（0.15em）换算成 rpx —— 译文/播放行要跟着它缩进才对得齐 */
   insetRpx: number
+  /** 句子顶部留白（rpx）—— **跟着字号走**：字大留白大、字小留白小 */
+  bodyTopRpx: number
   /** 我收藏过这一句吗（异步补；没拉到 = false） */
   fav: boolean
   /**
@@ -110,6 +114,7 @@ function adSlide(n: number): Slide {
     words: [],
     parts: [],
     insetRpx: 0,
+    bodyTopRpx: 0,
     fav: false,
     translation: '',
     bg: '#ffffff',
@@ -131,7 +136,27 @@ interface FlowHandle {
   open(): void
   onRedo(): void
   onConfirm(): void
+  onPanelConfirm(): void
+  stopRecording(): void
   playRecording(): Promise<void>
+}
+
+/** 榜单里的「9天前」——按服务端的参与时间算，不做时区换算（只做粗略展示） */
+function relTimeText(iso?: string | null): string {
+  if (!iso) return ''
+  const t = new Date(iso).getTime()
+  if (!Number.isFinite(t)) return ''
+  const diff = Date.now() - t
+  const min = Math.floor(diff / 60000)
+  if (min < 1) return '刚刚'
+  if (min < 60) return min + '分钟前'
+  const hr = Math.floor(min / 60)
+  if (hr < 24) return hr + '小时前'
+  const day = Math.floor(hr / 24)
+  if (day < 30) return day + '天前'
+  const mon = Math.floor(day / 30)
+  if (mon < 12) return mon + '个月前'
+  return Math.floor(mon / 12) + '年前'
 }
 
 function themeOf(card: ArticleCard): ArticleTheme {
@@ -224,6 +249,13 @@ Page({
   data: {
     brand: BRAND,
     navTop: 0,
+    /** 录音状态行：与微信胶囊按钮**垂直居中对齐**（top / height 取自胶囊 rect） */
+    rcHeadTop: 0,
+    rcHeadH: 44,
+    /** 排行榜抽屉的固定顶边（胶囊底边 + 8px） */
+    boardTop: 0,
+    /** 排行榜抽屉的**固定高度**（px）—— 顶边到屏幕底部，内容自己滚动 */
+    boardH: 0,
     slides: [] as Slide[],
     active: 0,
     /** 正在播 / 正在取音的那一句的**标准音** */
@@ -275,11 +307,16 @@ Page({
     dockAvatars: [] as string[],
     dockScoreText: '',
     dockRankText: '',
+    /** 「位列」拆成三段：名次数加粗、其余 50% 透明 */
+    dockRankNum: '',
+    dockRankTotal: '',
     dockFg: '#131311',
     dockBg: '#ffffff',
     dockAnim: false,
     /** 点词释义的底部弹层 */
     wordSheet: { visible: false, text: '', ipa: '', meaning: '', tip: '' },
+    /** checked 态：点词弹层（讯飞逐词结果） */
+    checkWordSheet: { visible: false, word: '', ipa: '', meaning: '', score: -1, dp: '', stress: '', levelClass: '' },
     /**
      * ⭐ 带 `?articleId=` 进来时的锁定句（分享链接 / 外部跳转用）。
      *    非空 ⇒ 只放这一屏，不加载推荐流，也不让滑走。
@@ -307,7 +344,8 @@ Page({
     joinedPanel: {
       visible: false,
       loading: false,
-      /** 分数拆成整数 / 小数两段（小数要小一号） */
+      /** 分数：整段给 score-card（组件内部拆整数/小数） */
+      scoreText: '',
       scoreInt: '',
       scoreDec: '',
       rankText: '',
@@ -327,6 +365,76 @@ Page({
      *    与"进页面补问上一次"分开：后者也是 checking，但**不该**弹整页 loading。
      */
     submitting: false,
+    /**
+     * ⭐ 录音→检测四态（用户 2026-12-01 定）：
+     *   idle → recording（点录音）→ recorded（录完）→ checking（提交）→ checked（出分）
+     * ⚠️ 状态只在**当前页面生命周期**里有效：卸载时丢弃未提交的录音（见 onUnload）。
+     */
+    phase: 'idle' as 'idle' | 'recording' | 'recorded' | 'checking' | 'checked',
+    /**
+     * ⭐ 排行榜（当前页展开的底部抽屉）—— 不展示任何用户语音（用户 2026-12-01 定）。
+     */
+    board: {
+      visible: false,
+      loading: false,
+      summary: '',
+      rows: [] as {
+        rank: number
+        participationId: string
+        nickname: string
+        avatar: string
+        timeText: string
+        scoreText: string
+        scoreCls: string
+        rankCls: string
+        isMe: boolean
+      }[],
+      footer: '',
+    },
+    /** 导航头像外圈的能量环（0–100） */
+    energyPct: 0,
+    /** 头像旁小字：连战天数（如 `5🔥`） */
+    streakText: '',
+    /**
+     * ⭐ 首屏是否就绪（第一批列表 + S1 的音频都好了才放行滑屏）。
+     *    未就绪时显示「spinner + 句子正在加载中」。
+     */
+    feedReady: false,
+    /** 录音中：当前说话强度（0–1，来自麦克风帧；模拟器无帧 ⇒ 恒 0 ⇒ 不画光） */
+    recLevel: 0,
+    /** 录音计时（mm:ss） */
+    recTimeText: '00:00',
+    /**
+     * ⭐ 底部按钮的**状态是否已就绪**（参与记录 + flow 恢复都到齐）。
+     *    未就绪时先画骨架，避免「录音按钮 → 最佳战绩 → 待确认」连续闪变。
+     */
+    dockLoading: true,
+    /**
+     * ⭐ 「待确认测评」胶囊上的分数（空 = 不显示）。
+     *    上次出分后没点确认就退出 ⇒ 下次回来停在句子浏览态，
+     *    底部换成这颗胶囊（点它才进 checked 面板）。
+     */
+    dockPendingText: '',
+    /** checking 态的备注：消耗 + 剩余能量（提交后从 /me 读到新的余额） */
+    checkEnergyText: '',
+    /** 出分卡：这一把的分 / 前高 / 四维 / 是否超越 */
+    checkScore: -1,
+    checkScoreText: '',
+    checkPrev: -1,
+    checkDims: [] as { key: string; label: string; value: string; pct: number }[],
+    checkUpdate: false,
+    checkBtn: '',
+    checkHint: '',
+    /**
+     * ⭐ 出分态：这份分数属于**哪一句**（`articleId`）—— 分数卡与逐词上色都按它过滤。
+     * ⚠️ 不能用「现在是不是 checked」当代替：swiper 里所有屏都在，不过滤会让
+     *    每一屏都冒出一张分数卡（补问上一次出分时尤其明显）。
+     */
+    checkArticleId: '',
+    /** ⭐ 出分态：逐词上色的类，下标与当前这句 `parts` 一一对应；空数组 = 不上色 */
+    checkWordCls: [] as string[],
+    /** 录音/已录态：整句 IPA（放在译文的位置） */
+    activeIpa: '',
   },
 
   /** 分页游标 + 已见 id（去重）+ 订阅句柄（不在 data 里，不需要渲染） */
@@ -348,8 +456,38 @@ Page({
     timing: {} as Record<string, { starts: number[]; frameMs: number; levels: number[] } | null>,
     /** 每句收藏状态（异步拉过就记住） */
     fav: {} as Record<string, boolean>,
-    /** 每句**最新 5 个**参与者的头像（底部头像堆叠用） */
-    avatars: {} as Record<string, string[]>,
+    /** 每句**最新 5 个**参与者的头像（带抓取时间；超过 TTL 会重拉） */
+    avatars: {} as Record<string, { at: number; list: string[] }>,
+    /** 录音计时器（页面级四态的计时显示） */
+    recTimer: null as ReturnType<typeof setInterval> | null,
+    recStartedAt: 0,
+    /** 抹除确认框是否已经开着（防重入） */
+    discardModalOpen: false,
+    /** 正在「重录」：清掉旧录音到新录音开始之间，忽略 try 的状态回退 */
+    redoPending: false,
+    /** 播放序号：stopAllSound 时自增，作废在飞的取音 */
+    soundSeq: 0,
+    /** 能量环正在做数值动画（期间不接受 store 的直接覆盖） */
+    animatingEnergy: false,
+    energyTimer: null as ReturnType<typeof setInterval> | null,
+    /**
+     * ⭐ 正在滑屏（用户手指在 swiper 上）。
+     *    ⚠️ 这期间**禁止** syncSlides 去 setData(`active`/`slides`)：
+     *       音频、参与状态的回包会让 setData 重刷 swiper，而 current 还绑着 active
+     *       ⇒ swiper 被拽回旧屏 → 又触发 change → 反复横跳的死循环（真机实测）。
+     */
+    swiping: false,
+    swipeTimer: null as ReturnType<typeof setTimeout> | null,
+    /** 滑屏期间被挡下的那次同步，等手指抬起后补一次 */
+    pendingSync: false,
+    /** flow 已经为哪些句子报过（非 checking 的）状态 —— 就绪判据之一 */
+    flowStates: {} as Record<string, true>,
+    /** 骨架兜底计时器（状态一直不齐也不能永远骨架） */
+    dockSkeletonTimer: null as ReturnType<typeof setTimeout> | null,
+    /** checked 态这一把的逐词分数（点词弹层用） */
+    checkWordScores: [] as { word?: string; score: number; dp?: string }[],
+    /** 窗口尺寸缓存（算字号用，避免每张卡都取一次） */
+    win: undefined as WechatMiniprogram.WindowInfo | WechatMiniprogram.SystemInfo | undefined,
     /** 这一句我最好那把**有没有录音**（没有就别去取地址，接口会 404） */
     canPlayMine: {} as Record<string, boolean>,
     /** 这一批句子的原始卡片（同步 store 时要拿 text/theme 等不变字段） */
@@ -358,7 +496,45 @@ Page({
 
   onLoad(options?: Record<string, string | undefined>) {
     this.scratch.unsub = me.subscribe(() => this.syncSlides())
-    this.setData({ navTop: navPadTop() })
+    let rcHeadTop = 0
+    let rcHeadH = 44
+    try {
+      const rect = wx.getMenuButtonBoundingClientRect ? wx.getMenuButtonBoundingClientRect() : null
+      if (rect && rect.height > 0 && rect.top > 0) {
+        rcHeadTop = rect.top
+        rcHeadH = rect.height
+      }
+    } catch {
+      /* 取不到就用 navTop-44 / 44 的兜底 */
+    }
+    let boardTop = 0
+    try {
+      const cap = wx.getMenuButtonBoundingClientRect ? wx.getMenuButtonBoundingClientRect() : null
+      if (cap && cap.bottom > 0) boardTop = Math.round(cap.bottom + 8)
+    } catch {
+      /* 取不到就用 0 */
+    }
+    /** 排行榜抽屉固定高度：顶边 → 屏幕底部（扣掉安全区），不再依赖内容多高 */
+    let boardH = 0
+    try {
+      const win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()
+      const safeBottom = win.safeArea ? Math.max(0, win.windowHeight - win.safeArea.bottom) : 0
+      boardH = Math.max(480, Math.round(win.windowHeight - boardTop - safeBottom))
+    } catch {
+      boardH = 0
+    }
+    const navTop = navPadTop()
+    /**
+     * ⚠️ 胶囊 rect 在部分环境返回 0（模拟器/老基础库）—— 高度为 0 会把状态行裁没，
+     *    所以 top/height 都做兜底。
+     */
+    this.setData({
+      boardTop,
+      boardH,
+      navTop,
+      rcHeadTop: rcHeadTop > 0 ? rcHeadTop : Math.max(0, navTop - 44),
+      rcHeadH: rcHeadH > 0 ? rcHeadH : 44,
+    })
     /** ⭐ 首页支持 `?articleId=`（锁定到这一句）；没有参数就是正常的推荐流 */
     const lockedId = typeof options?.articleId === 'string' ? options.articleId : ''
     if (lockedId) {
@@ -392,7 +568,7 @@ Page({
         theme: d.theme,
       }
     } catch (err) {
-      this.setData({ loadingFeed: false, feedError: (err as Error).message || '这一句打不开' })
+      this.setData({ loadingFeed: false, feedError: (err as Error).message || '这一句打不开', feedReady: true })
       return
     }
 
@@ -417,6 +593,7 @@ Page({
     this.appendCards(cards)
     this.setData({ active: 0, loadingFeed: false })
     void this.fill()
+    await this.ensureFeedReady()
   },
 
   // ── 分类（导航标题下拉）──────────────────────────────────────
@@ -494,10 +671,22 @@ Page({
     this.scratch.unsub?.()
     this.scratch.unsub = null
     stopAudio()
+    this.stopRecTimer()
+    /**
+     * ⭐ 录音状态**不跨页面生命周期**（用户 2026-12-01 定）：
+     *    异常退出页面时，把这一段没提交的录音（缓存 + 本地文件）一起丢掉，
+     *    下次进来回到默认的句子卡片，而不是「已录」。
+     * ⚠️ 只丢"还没提交"的（recording/recorded）；已提交、正在评测的那一把在服务端，
+     *    缓存里是 submissionId，丢了反而看不到结果。
+     */
+    if (this.data.phase === 'recording' || this.data.phase === 'recorded') {
+      this.flow()?.discardRecording()
+    }
   },
 
   onShow() {
     /** 从加入页 / 档案页回来 ⇒ 先把 store 的结论画上，再补一次附近几屏 */
+    this.syncNavState()
     this.syncSlides()
     void this.fill()
   },
@@ -532,13 +721,33 @@ Page({
       this.setData({ hasMore: this.scratch.offset < list.total })
     } catch (err) {
       if (cards.length === 0) {
-        this.setData({ loadingFeed: false, feedError: (err as Error).message || '没连上服务器' })
+        /** 首屏彻底失败：放行去显示错误态，不能一直停在加载中 */
+        this.setData({ loadingFeed: false, feedError: (err as Error).message || '没连上服务器', feedReady: true })
         return
       }
     }
     this.appendCards(cards)
     this.setData({ loadingFeed: false })
     void this.fill()
+    await this.ensureFeedReady()
+  },
+
+  /**
+   * ⭐ 首屏放行：等 S1 的标准音预加载完成（最多 8s，失败也放行）。
+   *    ⚠️ 先出滑屏、声音后到的话，用户会在"还没声"的句子上滑走，体验很差。
+   */
+  async ensureFeedReady() {
+    if (this.data.feedReady) return
+    const first = this.data.slides[0]
+    if (first && first.kind === 'story' && first.audio?.full) {
+      /** ⚠️ 音频预热最多等 3s：网络/云存储卡住时不能把用户永远挡在加载页 */
+      await Promise.race([
+        preloadAudioNow(first.audio.full),
+        new Promise<void>((resolve) => setTimeout(resolve, 3000)),
+      ])
+    }
+    if (this.scratch.destroyed) return
+    this.setData({ feedReady: true })
   },
 
   async loadMore() {
@@ -575,13 +784,26 @@ Page({
   /** 把 store 的参与记录 / 统计灌进每一屏 */
   syncSlides() {
     if (this.scratch.destroyed) return
+    /**
+     * ⚠️⚠️ 滑屏期间不许重算 slides / 重写 active —— 见 scratch.swiping 的说明。
+     *    记下来，等滑屏结束后补一次。
+     */
+    if (this.scratch.swiping) {
+      this.scratch.pendingSync = true
+      return
+    }
     const storySlides: Slide[] = this.scratch.cards.map((card: ArticleCard) => {
       const theme = themeOf(card)
       const mine = me.participationOf(card.articleId)
       const stats = me.getArticleStats(card.articleId)
       const record = mine.record
       const best = record ? Number(record.bestScore) : -1
-      const fontRpx = card.text.length <= 60 ? 76 : card.text.length <= 96 ? 66 : 56
+      /**
+       * 字号按正文字符数分四档（1px = 2rpx）：
+       *   ≤60 → 76rpx（38px）· ≤96 → 66rpx（33px）· ≤150 → 56rpx（28px）
+       *   **>150 → 40rpx（20px）** —— 最长的档，再长也不继续缩。
+       */
+      const fontRpx = this.fontRpxFor(card.text)
       /**
        * ⭐ 「N 人读过」**拉到过就画，0 也画**（用户 2026-11-28 定：没人读就显示 0 人读过）。
        * ⚠️ 但「还没拉到」与「确实是 0」必须分开：没有记录、也没有统计时写空串，
@@ -597,6 +819,7 @@ Page({
         words: plainWordsOf(card.text),
         parts: plainWordsOf(card.text).map(splitWord),
         insetRpx: Math.round(fontRpx * 0.15),
+        bodyTopRpx: Math.round(fontRpx * 0.8),
         fav: this.scratch.fav[card.articleId] === true,
         translation: card.translation,
         bg: theme.background,
@@ -645,6 +868,43 @@ Page({
       flowBest: cur ? cur.score : -1,
     })
     this.applyDock(cur)
+    /** 参与记录可能刚刚到齐 ⇒ 撤骨架 */
+    this.checkDockReady()
+    /** ⭐ 首屏也预热下一句的标准音（切屏时 onSwiperChange 会继续接力） */
+    const nextSlide = slides[this.data.active + 1]
+    if (nextSlide && nextSlide.kind === 'story') preloadAudio(nextSlide.audio?.full)
+  },
+
+  /**
+   * ⭐ **按「目标行高」反推字号**：让英文词块稳定占 36–45vh（目标 40.5vh）。
+   *
+   * 用户的表述：**字号 = 容器宽度 ÷ 每行字符数**。
+   *   每行字符数本身又取决于字号（字宽 ≈ 0.5em），所以联立：
+   *   blockHeight ≈ lines × fontPx × 1.35，lines ≈ len / (availW / (fontPx × 0.5))
+   *   ⇒ fontPx² ≈ (targetH × availW) / (len × 0.5 × 1.35)
+   *   ⇒ fontPx = availW / charsPerLine，其中 charsPerLine 由目标行高解出。
+   *
+   * ⚠️ **纯公式、不做渲染后测量**：字号的唯一来源就是这里，
+   *    所以滑动时不会出现"先渲染、再量、再改"的跳动。
+   * ⚠️ 字号夹在 40–96rpx：太短句封顶（真的填满要 150rpx+，会破坏设计），
+   *    太长句保底 40rpx（再压就不可读）。
+   */
+  fontRpxFor(text: string): number {
+    let win: WechatMiniprogram.WindowInfo | WechatMiniprogram.SystemInfo
+    try {
+      win = this.scratch.win ?? (this.scratch.win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync())
+    } catch {
+      return 66
+    }
+    /** 目标 38vh（36–45 的中间偏下）：给译文 / 操作行 / 底部胶囊留出空间，避免压住 */
+    const targetH = win.windowHeight * 0.38
+    /** 左右各 56rpx（≈ 58px）内边距后的可用宽度 */
+    const textW = Math.max(120, win.windowWidth - 70)
+    const len = Math.max(8, text.length)
+    const px = Math.sqrt((targetH * textW) / (len * 0.5 * 1.35))
+    const rpx = Math.round(px * (750 / win.windowWidth))
+    /** 上限 32px（64rpx）、下限 20px（40rpx）—— 用户 2026-12-01 定 */
+    return Math.max(40, Math.min(64, rpx))
   },
 
   /**
@@ -661,10 +921,18 @@ Page({
       onAd: isAd,
       dockJoined: cur && cur.kind === 'story' ? cur.joined : false,
       dockPeopleText: cur && cur.kind === 'story' ? cur.participantsText : '',
-      dockAvatars: cur && cur.kind === 'story' ? (this.scratch.avatars[cur.articleId] ?? []) : [],
+      dockAvatars: cur && cur.kind === 'story' ? (this.scratch.avatars[cur.articleId]?.list ?? []) : [],
       glowColors: cur && cur.kind === 'story' ? glowPaletteOf(cur.bg) : this.data.glowColors,
       dockScoreText: cur ? cur.scoreText : '',
       dockRankText: cur ? cur.rankText : '',
+      dockRankNum: (() => {
+        const m = /位列 (\d+)\/(\d+)/.exec(cur?.rankText || '')
+        return m ? m[1] : ''
+      })(),
+      dockRankTotal: (() => {
+        const m = /位列 (\d+)\/(\d+)/.exec(cur?.rankText || '')
+        return m ? '/' + m[2] : ''
+      })(),
       dockFg: cur ? cur.fg : '#131311',
       dockBg: cur ? cur.bg : '#ffffff',
     })
@@ -700,11 +968,23 @@ Page({
   // ── 滑屏 ────────────────────────────────────────────────────
   onSwiperChange(e: WechatMiniprogram.CustomEvent<{ current: number }>) {
     const active = e.detail.current
+    /** ⭐ 标记「滑动中」：同步逻辑在手指抬起前一律让路（见 syncSlides 的守卫） */
+    this.scratch.swiping = true
+    if (this.scratch.swipeTimer !== null) clearTimeout(this.scratch.swipeTimer)
+    this.scratch.swipeTimer = setTimeout(() => {
+      this.scratch.swipeTimer = null
+      this.scratch.swiping = false
+      if (this.scratch.pendingSync) {
+        this.scratch.pendingSync = false
+        this.syncSlides()
+      }
+    }, 320)
     this.setData({ active })
     /** ⚠️ 换屏必须停掉上一屏的标准音：不停就是"划过去了还在念上一句" */
     stopAudio()
     this.stopKaraoke()
-    this.setData({ playingId: '', paused: false })
+    this.setData({ playingId: '', paused: false, activeIpa: '', dockPendingText: '', dockLoading: true })
+    this.armDockSkeleton()
     const cur = this.data.slides[active]
     /** ⭐ 滑到广告屏：停原声、不自动播、不拉数据、不绑句子流程 */
     if (cur?.kind === 'ad') {
@@ -738,6 +1018,9 @@ Page({
      *    ⇒ 这里的顺序问题很隐蔽：setData 会把新 articleId 传给子组件，
      *      子组件的 observer **可能同步**回传 state，随后那句 resetOverlay 又把它清掉。
      */
+    /** ⭐ 预加载下一句的标准音（S1 时暖 S2，S2 时暖 S3…） */
+    const next = this.data.slides[active + 1]
+    if (next && next.kind === 'story') preloadAudio(next.audio?.full)
     /** 快到底了就续页 */
     if (active >= this.data.slides.length - 3) void this.loadMore()
     if (cur?.articleId) void this.fill()
@@ -963,6 +1246,8 @@ Page({
    *    挡不住它（它还没开始播）。
    */
   stopAllSound() {
+    /** ⭐ 自增序号：作废"正在取音、还没出声"的那一路（否则它会在新录音开始后才响） */
+    this.scratch.soundSeq++
     this.setData({ loadingId: '', playingId: '', playingMine: '', paused: false })
     stopAudio()
     this.stopKaraoke()
@@ -998,8 +1283,11 @@ Page({
      *    ⇒ 先把两路状态清掉（`loadingId` 清了，`playSlide` 的续跑会自己放弃）+ 停播。
      *    录音面板里的「嘟」在它自己的 begin() 里、紧随这次停止之后响。
      */
-    this.setData({ loadingId: '', playingId: '' })
-    stopAudio()
+    /**
+     * ⭐ 进入录音前必须**连逐词高亮一起停**：
+     *    只停播放器的话，卡拉 OK 的定时器还在跑 —— 录音界面上词块会继续跳。
+     */
+    this.stopAllSound()
     this.setData({ starting: true })
     try {
       const auth = await ensureAuthed()
@@ -1008,6 +1296,13 @@ Page({
         else if (auth === 'not-joined') goPublic(ROUTES.join.url)
         return
       }
+      /**
+       * ⭐ 鉴权一过就乐观切「录音中」：麦克风真正打开前还有「嘟」+余音等待，
+       *    不提前切会先看到浏览态闪一下（用户 2026-12-01 报的）。
+       */
+      this.scratch.redoPending = true
+      this.startRecTimer()
+      this.setData({ phase: 'recording' })
       this.flow()?.open()
     } finally {
       if (!this.scratch.destroyed) this.setData({ starting: false })
@@ -1021,6 +1316,11 @@ Page({
    * ⚠️ 词表是**详情**里的（列表不带词表）⇒ 第一次点才拉，之后走会话缓存。
    */
   async onWordTap(e: WechatMiniprogram.TouchEvent) {
+    /** ⭐ checked 态点词 = 看这一词的讯飞结果（走底部抽屉），不是空闲态的词典 */
+    if (this.data.phase === 'checked') {
+      void this.onCheckWordTap(e)
+      return
+    }
     const wi = Number(e.currentTarget.dataset.wi)
     const slide = this.activeSlide()
     const raw = slide?.words[wi] ?? ''
@@ -1100,8 +1400,8 @@ Page({
     goPublic(ROUTES.arena.url + '?articleId=' + slide.articleId)
   },
 
-  /** 把「收藏 / 头像」这两个异步数据补到当前句（缓存里有就不再问） */
-  warmActive() {
+  /** 把「收藏 / 头像」这两个异步数据补到当前句（缓存里有就不再问；`forceAvatars` 强制重拉头像） */
+  warmActive(forceAvatars = false) {
     const slide = this.activeSlide()
     if (!slide) return
     const id = slide.articleId
@@ -1116,7 +1416,12 @@ Page({
         .catch(() => {})
     }
 
-    if (this.scratch.avatars[id] === undefined) {
+    /**
+     * ⚠️ 头像缓存设 **60 秒 TTL**：别人在你之后也提交了，滑回来时不能永远显示旧的那 5 个。
+     *    自己的提交走 `forceAvatars`（确认之后立刻重拉）。
+     */
+    const cached = this.scratch.avatars[id]
+    if (forceAvatars || !cached || Date.now() - cached.at > 60_000) {
       void fetchArticleParticipations(id, { sort: 'time', limit: 5 })
         .then((r) => attachAvatarSrc(r.items))
         .then((rows) => {
@@ -1127,7 +1432,7 @@ Page({
           const list = rows
             .map((it) => it.avatarSrc || '/assets/avatar-placeholder.png')
             .slice(0, 5)
-          this.scratch.avatars[id] = list
+          this.scratch.avatars[id] = { at: Date.now(), list }
           if (this.data.activeId === id) this.setData({ dockAvatars: list })
         })
         .catch(() => {})
@@ -1153,6 +1458,7 @@ Page({
       joinedPanel: {
         visible: true,
         loading: true,
+        scoreText: record ? formatScore(Number(record.bestScore)) : '',
         ...scoreParts(record ? formatScore(Number(record.bestScore)) : ''),
         rankText,
         durationText: '',
@@ -1195,6 +1501,7 @@ Page({
           visible: true,
           loading: false,
           ...scoreParts(formatScore(r.score)),
+          scoreText: formatScore(r.score),
           rankText: r.rank > 0 ? '位列 ' + r.rank + '/' + r.participantCount : rankText,
           durationText: mmss(r.durationMs ?? 0),
           dims,
@@ -1214,6 +1521,11 @@ Page({
 
   onCloseJoined() {
     this.setData({ 'joinedPanel.visible': false })
+    /**
+     * ⭐ 面板一关就停掉自动播放的「我的录音」（用户 2026-12-01 定）：
+     *    否则抽屉已经收起，声音还在响，用户找不到它在哪。
+     */
+    this.stopAllSound()
   },
 
   /**
@@ -1222,8 +1534,11 @@ Page({
    */
   async playMyRecording(articleId: string, submissionId: string) {
     this.stopAllSound()
+    const seq = ++this.scratch.soundSeq
     try {
       const r = await fetchSubmissionAudio(submissionId)
+      /** ⚠️ 取音期间已经开始新录音/关了面板 ⇒ 不能再出声 */
+      if (seq !== this.scratch.soundSeq) return
       const src = r.audio?.src
       if (!src) return
       this.scratch.mineSrc[articleId] = src
@@ -1286,17 +1601,94 @@ Page({
   onRerecord() {
     this.setData({ 'joinedPanel.visible': false })
     this.stopAllSound()
+    /** ⭐ 同样乐观切到 recording，避免"已参与 → 浏览态闪一下 → 录音" */
+    this.scratch.redoPending = true
+    this.startRecTimer()
+    this.setData({ phase: 'recording' })
     this.flow()?.open()
   },
 
-  /** 点横条右侧的名次 ⇒ 看这一句的榜（榜单浮层还没做，先落到竞技场页） */
-  onOpenBoard(e: WechatMiniprogram.TouchEvent) {
-    const index = Number(e.currentTarget.dataset.i)
-    const slide = this.data.slides[index]
+  /** ⭐ 点「排行榜」/名次 ⇒ 在当前页展开排行榜抽屉（不展示语音） */
+  async onOpenBoard() {
+    const slide = this.activeSlide()
     if (!slide) return
-    /** 跳新页面 ⇒ 先停声音 */
     this.stopAllSound()
-    goPublic(ROUTES.arena.url + '?articleId=' + slide.articleId)
+    this.setData({ 'board.visible': true, 'board.loading': true, 'board.rows': [], 'board.summary': '', 'board.footer': '' })
+    try {
+      type Row = {
+        rank: number
+        participationId: string
+        userId: number
+        nickname: string
+        avatarUrl?: string | null
+        bestScore: number
+        lastAt?: string
+      }
+      const r = await fetchArticleParticipations(slide.articleId, { sort: 'score', limit: 100 })
+      const rows = (await attachAvatarSrc(r.items as never)) as unknown as Row[]
+      const scores = rows.map((x) => Number(x.bestScore)).sort((a, b) => a - b)
+      const n = scores.length
+      const max = n > 0 ? scores[n - 1]! : 0
+      const min = n > 0 ? scores[0]! : 0
+      const median = n === 0 ? 0 : n % 2 === 1 ? scores[(n - 1) / 2]! : (scores[n / 2 - 1]! + scores[n / 2]!) / 2
+      const meUser = me.getState().userInfo as { id?: number } | null
+      const myId = meUser ? Number(meUser.id) : 0
+      const myRow = rows.find((x) => Number(x.userId) === myId)
+      const myIdx = myRow ? rows.indexOf(myRow) : -1
+      const above = myIdx > 0 ? rows[myIdx - 1] : null
+      this.setData({
+        board: {
+          visible: true,
+          loading: false,
+          summary:
+            r.total +
+            '人参与，最高分' +
+            formatScore(Number(max)) +
+            '，最低分' +
+            formatScore(Number(min)) +
+            '，中位分' +
+            formatScore(Number(median)),
+          rows: rows.map((x) => {
+            const score = Number(x.bestScore)
+            return {
+              rank: x.rank,
+              participationId: x.participationId,
+              nickname: x.nickname,
+              avatar: (x as unknown as { avatarSrc?: string }).avatarSrc || '/assets/avatar-placeholder.png',
+              timeText: relTimeText(x.lastAt),
+              scoreText: formatScore(score),
+              scoreCls: score >= 90 ? 'bd-a' : score >= 80 ? 'bd-b' : score >= 60 ? 'bd-c' : 'bd-d',
+              rankCls: x.rank === 1 ? 'bd-r1' : x.rank === 2 ? 'bd-r2' : x.rank === 3 ? 'bd-r3' : '',
+              isMe: Number(x.userId) === myId,
+            }
+          }),
+          footer: !myRow
+            ? '还没有你的成绩，读一遍就能上榜'
+            : myRow.rank === 1
+              ? '你的最佳得分' + formatScore(Number(myRow.bestScore)) + '，目前位列第 1'
+              : '你的最佳得分' +
+                formatScore(Number(myRow.bestScore)) +
+                '，位列第' +
+                myRow.rank +
+                '，提升' +
+                formatScore(Math.max(0, Number(above?.bestScore ?? 0) - Number(myRow.bestScore))) +
+                '分超越前者',
+        },
+      })
+    } catch {
+      this.setData({ 'board.loading': false })
+      wx.showToast({ title: '榜单加载失败', icon: 'none' })
+    }
+  },
+  onCloseBoard() {
+    this.setData({ 'board.visible': false })
+  },
+  /** 点榜单的一行 ⇒ 看 TA 在这一句上的竞技档案（公开页，不含语音） */
+  onOpenParticipation(e: WechatMiniprogram.TouchEvent) {
+    const pid = String(e.currentTarget.dataset.pid || '')
+    if (!pid) return
+    stopAudio()
+    goPublic(ROUTES.participationDetail.url + '?id=' + encodeURIComponent(pid))
   },
 
   /** 流程回传状态 ⇒ 决定整页覆盖态 */
@@ -1311,6 +1703,14 @@ Page({
   ) {
     const { articleId, state, score, durationMs, fresh } = e.detail
     if (!articleId || articleId !== this.data.flowArticleId) return
+    /**
+     * ⭐ 只有「非 checking」才知道这一句最终该显示什么（checking 之后还会变 scored）
+     *    ⇒ 用这些状态作为底部就绪的判据，避免骨架一撤又闪成别的按钮。
+     */
+    if (state !== 'checking') {
+      this.scratch.flowStates[articleId] = true
+      this.checkDockReady()
+    }
     this.setData({ flowState: state, flowScore: score, flowDuration: durationMs || 0 })
     /**
      * ⭐ 出分（`scored`、结果浮层还开着）时，底部**仍然保留「已录」那一排**
@@ -1324,25 +1724,408 @@ Page({
      */
     if (state === 'checking' && fresh) this.setData({ submitting: true })
     if (state !== 'checking') this.setData({ submitting: false })
-    const overlay: '' | 'recorded' | 'submitting' =
-      state === 'recoded' || state === 'scored'
-        ? 'recorded'
-        : state === 'checking' && this.data.submitting
-          ? 'submitting'
-          : ''
-    this.setData({
-      overlay,
-      overlayDur: mmss(durationMs || 0),
-      overlayScore: score > 0 ? score : -1,
-    })
+    /**
+     * ⭐ 端侧状态 → 页面四态：
+     *   recoded  = 录完了（可以提交）→ recorded
+     *   checking = 刚提交、正在评测 → checking（补问上一次的那种不算，fresh 才算）
+     *   scored   = 出分 → checked
+     *   try/retry = 没录 / 语音不达标 → idle
+     */
+    /**
+     * ⭐ 时长以 flow 回传的 `durationMs` 为准（服务端/缓存里的真实录音长度）：
+     *    页面计时器只负责「录音中」的实时显示，异常中断时可能停在 00:00，
+     *    而这里拿到的是这一段录音的真实时长。
+     */
+    if (durationMs > 0) this.setData({ recTimeText: mmss(durationMs) })
+    if (state === 'recoded') {
+      this.stopRecTimer()
+      this.setData({ phase: 'recorded' })
+    } else if (state === 'checking' && fresh) {
+      this.setData({ phase: 'checking' })
+      void this.loadCheckingEnergy()
+    } else if (state === 'scored') {
+      if (fresh) {
+        /** ⭐ 本会话刚提交、刚出分 ⇒ **自动进 checked** */
+        this.setData({ phase: 'checked', dockPendingText: '' })
+      } else if (this.data.phase !== 'checked') {
+        /**
+         * ⭐ 上次没确认的那一把（本次会话不是「刚出分」）：
+         *    **不自动进 checked**，留在句子浏览态，底部换成「待确认测评」胶囊。
+         *    ⚠️ 已经在 checked 时忽略重复的非 fresh 事件，不能把用户踢回浏览态。
+         */
+        this.setData({ phase: 'idle', dockPendingText: this.data.checkScoreText })
+      }
+    } else if (state === 'try' || state === 'retry') {
+      /**
+       * ⚠️⚠️ **重录途中会先丢弃旧录音**（flow 回到 try）—— 这一下绝不能把 phase 拽回 idle，
+       *    否则就是用户报的「recorded → 浏览态闪一下 → recording」。
+       */
+      if (this.scratch.redoPending) return
+      this.stopRecTimer()
+      /** 回到默认态：把上一次出分的逐词染色一起清掉 */
+      this.setData({ phase: 'idle', checkArticleId: '', checkWordCls: [], dockPendingText: '' })
+    }
+    /**
+     * ⚠️ 旧的 recorded/submitting 浮层已经由四态（phase）接管 —— 这里**不再**写 `overlay`。
+     *    之前它停在 'recorded' 会把底部 dock 的 `overlay === ''` 判假 ⇒ 底部整块消失（用户报的）。
+     */
+    this.setData({ overlay: '' })
   },
 
-  /** 确认之后 ⇒ 重拉这一句的参与记录（横条上的分数/名次要跟着变） */
-  onFlowSettled() {
+  /**
+   * 确认之后 ⇒ 重拉这一句的参与记录（横条上的分数/名次要跟着变）。
+   * ⚠️ 头像堆叠也要一起失效重拉：它是按「最新 5 个参与者」取的，确认后多了一个人，
+   *    但缓存里还是上一次的 5 个 ⇒ 表现为"N 人参与变了、头像没变"。
+   */
+  onFlowSettled(e?: WechatMiniprogram.CustomEvent<{ articleId?: string; earned?: number }>) {
+    this.stopRecTimer()
+    /** ⭐ 确认后回到句子滑屏：上一次出分的**逐词上色必须去掉**（否则卡片回到默认态却仍是绿/橙字） */
+    this.setData({ phase: 'idle', checkArticleId: '', checkWordCls: [], dockPendingText: '' })
     const slide = this.activeSlide()
     if (!slide) return
     delete this.scratch.mineSrc[slide.articleId]
-    void refreshParticipation(slide.articleId)
+    void refreshParticipation(slide.articleId).finally(() => {
+      /** ⚠️ 强制重拉、但**先不删缓存** —— 删了会在新头像回来前闪一下空 */
+      void this.warmActive(true)
+    })
+    /** ⭐ 回到浏览态后提示这一把赚到的饼干（用户 2026-12-01 定） */
+    const earned = Number(e?.detail?.earned ?? 0)
+    if (earned > 0) wx.showToast({ title: '+' + earned + '🍪', icon: 'none' })
+    /**
+     * ⭐ 能量环动效：确认后能量被扣，重新读回余额并逐帧过渡
+     *    （`animatingEnergy` 期间不让 store 广播直接覆盖，否则会跳变）。
+     */
+    const before = this.data.energyPct
+    this.scratch.animatingEnergy = true
+    void refreshMe()
+      .catch(() => {})
+      .finally(() => {
+        const user = me.getState().userInfo as { energy?: number } | null
+        const after = typeof user?.energy === 'number' ? user.energy : before
+        this.syncNavState()
+        this.animateEnergy(after)
+      })
+  },
+
+  /** ⭐ 把 store 里的能量/连战同步到导航（动画期间不覆盖能量值） */
+  syncNavState() {
+    const user = me.getState().userInfo as { energy?: number; streak?: { streakDays?: number } } | null
+    const pct = typeof user?.energy === 'number' ? Math.max(0, Math.min(100, Math.round(user.energy))) : 0
+    const streak = Number(user?.streak?.streakDays ?? 0)
+    this.setData({
+      ...(this.scratch.animatingEnergy ? {} : { energyPct: pct }),
+      streakText: streak > 0 ? streak + '🔥' : '',
+    })
+  },
+
+  /** ⭐ 能量环动效：从当前值逐帧过渡到目标值（checked 确认后调） */
+  animateEnergy(to: number) {
+    const target = Math.max(0, Math.min(100, Math.round(to)))
+    if (this.scratch.energyTimer !== null) clearInterval(this.scratch.energyTimer)
+    const from = this.data.energyPct
+    if (from === target) return
+    const steps = 14
+    const stepMs = 28
+    let i = 0
+    this.scratch.animatingEnergy = true
+    this.scratch.energyTimer = setInterval(() => {
+      i += 1
+      const v = Math.round(from + ((target - from) * i) / steps)
+      this.setData({ energyPct: v })
+      if (i >= steps) {
+        if (this.scratch.energyTimer !== null) clearInterval(this.scratch.energyTimer)
+        this.scratch.energyTimer = null
+        this.scratch.animatingEnergy = false
+      }
+    }, stepMs)
+  },
+
+  /** 底部状态是否齐了：参与记录已拉到 + flow 报过这一句的最终状态 */
+  checkDockReady() {
+    if (!this.data.dockLoading) return
+    const slide = this.activeSlide()
+    if (!slide) return
+    const { loaded } = me.participationOf(slide.articleId)
+    if (loaded && this.scratch.flowStates[slide.articleId]) {
+      this.clearDockSkeletonTimer()
+      this.setData({ dockLoading: false })
+    }
+  },
+  /** 骨架兜底：最多 2s，宁可先显示按钮也不一直骨架 */
+  armDockSkeleton() {
+    this.clearDockSkeletonTimer()
+    this.scratch.dockSkeletonTimer = setTimeout(() => {
+      this.scratch.dockSkeletonTimer = null
+      this.setData({ dockLoading: false })
+    }, 2000)
+  },
+  clearDockSkeletonTimer() {
+    if (this.scratch.dockSkeletonTimer !== null) {
+      clearTimeout(this.scratch.dockSkeletonTimer)
+      this.scratch.dockSkeletonTimer = null
+    }
+  },
+
+  /** ⭐ 点「待确认测评」胶囊 ⇒ 进 checked 面板（数据来自之前的 detail 事件） */
+  onOpenPending() {
+    if (this.data.checkScore < 0) {
+      wx.showToast({ title: '还在检测中，请稍候', icon: 'none' })
+      return
+    }
+    this.setData({ phase: 'checked', dockPendingText: '' })
+  },
+
+  /** checked 态点词：底部抽屉展示讯飞的逐词结果（分 + 诊断 + 音标/释义） */
+  async onCheckWordTap(e: WechatMiniprogram.TouchEvent) {
+    const wi = Number(e.currentTarget.dataset.wi)
+    const slide = this.activeSlide()
+    if (!slide) return
+    const scores = this.scratch.checkWordScores
+    /** ⚠️ 引擎词表可能与正文字数不一致（多读/漏读）⇒ 必须用对齐表，不能按下标硬套 */
+    const align = alignWordScores(
+      slide.text,
+      scores.map((s: { word?: string }) => s.word ?? ''),
+    )
+    const at = align[wi]
+    const hit = at === null || at === undefined ? null : scores[at]
+    let ipa = ''
+    let meaning = ''
+    let stress = ''
+    try {
+      const detail = await fetchArticleContent(slide.articleId)
+      const w = detail.words?.[wi]
+      if (w) {
+        ipa = w.ipa || ''
+        meaning = w.meaning || ''
+        /** ⭐ 句重音：1 重读 / 0 普通 / -1 弱读（词表里按句算的） */
+        stress = w.stress === 1 ? '重读' : w.stress === -1 ? '弱读' : '普通'
+      }
+    } catch {
+      /* 没词表就只显示分数 */
+    }
+    const dpLabel: Record<string, string> = {
+      normal: '发音正常',
+      omission: '漏读',
+      insertion: '多读',
+      repetition: '重复读',
+      mispronunciation: '发音不准',
+    }
+    const score = hit ? Math.round(hit.score) : -1
+    this.setData({
+      checkWordSheet: {
+        visible: true,
+        word: slide.words[wi] ?? '',
+        ipa,
+        meaning,
+        score,
+        dp: hit ? dpLabel[hit.dp ?? 'normal'] ?? '' : '没有这一词的评分',
+        stress,
+        levelClass: score < 0 ? '' : score >= 80 ? 'cws-score-ok' : 'cws-score-warn',
+      },
+    })
+  },
+  onCheckWordClose() {
+    this.setData({ 'checkWordSheet.visible': false })
+  },
+
+  /** 空处理器：给拦截层吞掉触摸事件用 */
+  noop() {},
+
+  // ── 录音→检测四态（页面自绘） ───────────────────────────────
+  /** 开始/刷新录音计时 */
+  startRecTimer() {
+    this.stopRecTimer()
+    this.scratch.recStartedAt = Date.now()
+    this.setData({ recTimeText: '00:00' })
+    this.scratch.recTimer = setInterval(() => {
+      const secs = Math.floor((Date.now() - this.scratch.recStartedAt) / 1000)
+      const mm = String(Math.floor(secs / 60)).padStart(2, '0')
+      const ss = String(secs % 60).padStart(2, '0')
+      this.setData({ recTimeText: mm + ':' + ss })
+    }, 200)
+  },
+  stopRecTimer() {
+    if (this.scratch.recTimer !== null) {
+      clearInterval(this.scratch.recTimer)
+      this.scratch.recTimer = null
+    }
+  },
+  /** 提交后：读回新的能量余额，画「本次检测消耗20%能量，剩余N%」 */
+  async loadCheckingEnergy() {
+    try {
+      await refreshMe()
+    } catch {
+      /* 问不到就只显示消耗，不编余额 */
+    }
+    const e = me.getState().userInfo?.energy
+    const pct = typeof e === 'number' ? Math.max(0, Math.min(100, Math.round(e))) : null
+    this.setData({
+      checkEnergyText: pct === null ? '本次检测消耗20%能量' : '本次检测消耗20%能量，剩余' + pct + '%',
+    })
+  },
+
+  /** 录音音量（0–1）⇒ 驱动底部多重渐变光 */
+  onRecLevel(e: WechatMiniprogram.CustomEvent<{ v: number }>) {
+    const v = Number(e.detail?.v) || 0
+    this.setData({ recLevel: v })
+  },
+
+  /** 录音失败（麦克风没开/权限等）⇒ 复位乐观切过去的「录音中」 */
+  onRecFail() {
+    this.scratch.redoPending = false
+    this.stopRecTimer()
+    this.setData({ phase: 'idle' })
+  },
+
+  /** 录音真正开始（麦克风已开）⇒ 切「录音中」并起计时 */
+  onRecStarted() {
+    this.scratch.redoPending = false
+    this.startRecTimer()
+    /** ⭐ 新的一把 ⇒ 上一把的逐词颜色作废（否则一开录还挂着上次的红绿） */
+    this.setData({ phase: 'recording', checkArticleId: '', checkWordCls: [], checkEnergyText: '' })
+    void this.loadIpa()
+  },
+  /**
+   * ⭐ 整句 IPA —— 录音 / 已录态显示在**译文的位置**（用户 2026-12-01 定：不做逐词标注）。
+   * 词表来自句子详情（会话级缓存），拼起来就是整句音标。
+   */
+  async loadIpa() {
+    const slide = this.activeSlide()
+    if (!slide) return
+    try {
+      const detail = await fetchArticleContent(slide.articleId)
+      const ipa = (detail.words ?? [])
+        .map((w) => w.ipa)
+        .filter((x) => !!x)
+        .join(' ')
+      this.setData({ activeIpa: ipa ? '/' + ipa + '/' : '' })
+    } catch {
+      this.setData({ activeIpa: '' })
+    }
+  },
+  /**
+   * ⭐ 顶部「波形 + 时长」＝ 播放/暂停**用户自己的录音**（用户 2026-12-01 定）。
+   *    · 录音中不响应（正在录，不能放）；
+   *    · 正在放 ⇒ 再点一次停掉；
+   *    · `playingMine` 驱动图标状态，播完自动复位。
+   */
+  onRecPlayTap() {
+    if (this.data.phase === 'recording') return
+    const slide = this.activeSlide()
+    if (!slide) return
+    const id = slide.articleId
+    if (this.data.playingMine === id) {
+      this.stopAllSound()
+      return
+    }
+    this.setData({ playingMine: id })
+    void this.flow()
+      ?.playRecording(() => {
+        if (this.data.playingMine === id) this.setData({ playingMine: '' })
+      })
+      .catch(() => {
+        if (this.data.playingMine === id) this.setData({ playingMine: '' })
+      })
+  },
+
+  /** 状态 1：结束录音（用户手动停） */
+  onRecStop() {
+    this.flow()?.stopRecording()
+  },
+  /** 状态 2：× 删除这一段录音 ⇒ 回到 idle */
+  onRecDiscard() {
+    /**
+     * ⚠️ 确认框由 flow 统一弹（onRedo）—— 页面**不再自己弹**，否则会叠两个。
+     *    确认后 flow 丢弃录音并抛 `discarded`，宿主再 toast。
+     */
+    this.stopAllSound()
+    this.flow()?.onRedo()
+  },
+  /** flow 确认丢弃之后：toast 提示（状态由 flow 的 restore 驱动回浏览态） */
+  onRecDiscarded() {
+    this.stopRecTimer()
+    this.setData({ checkArticleId: '', checkWordCls: [], dockPendingText: '' })
+    wx.showToast({ title: '录音已清除', icon: 'none' })
+  },
+
+    /**
+   * 状态 2：右侧「重录」——清掉当前录音并**直接开始新的一次录音**。
+   * ⚠️ 清完会短暂经过 try 状态：用 redoPending 挡住那一下，避免 phase 闪回浏览态。
+   */
+  onRecRedo() {
+    this.stopAllSound()
+    this.scratch.redoPending = true
+    this.startRecTimer()
+    this.setData({ phase: 'recording' })
+    this.flow()?.restartRecording()
+  },
+  /** 状态 2：提交检测 */
+  onRecSubmit() {
+    this.flow()?.onConfirm()
+  },
+  /** 状态 4：确认/保留战绩 ⇒ 回到 idle（结算由 flow 完成） */
+  onCheckConfirm() {
+    this.flow()?.onPanelConfirm()
+  },
+  /** flow 透出这一把的分数/前高/四维 ⇒ 画分数卡 */
+  onFlowDetail(
+    e: WechatMiniprogram.CustomEvent<{
+      score: number
+      prev: number
+      parts: unknown
+      dimensions: unknown
+      words: unknown[]
+      text: string
+      state: 'update' | 'keep'
+    }>,
+  ) {
+    const { score, prev, parts, dimensions, words, state } = e.detail
+    /**
+     * ⭐ 分数卡用**讯飞的四维**（准确度 / 流利度 / 标准度 / 完整度）；
+     *    老成绩没有 dimensions 时退回我们自己的五项，绝不补 0。
+     */
+    const dimMeta: { key: 'accuracy' | 'fluency' | 'standard' | 'integrity'; label: string }[] = [
+      { key: 'standard', label: '标准度' },
+      { key: 'accuracy', label: '准确度' },
+      { key: 'fluency', label: '流利度' },
+      { key: 'integrity', label: '完整度' },
+    ]
+    const dims = dimensions
+      ? dimMeta.map(({ key, label }) => {
+          const v = (dimensions as Record<string, number>)[key] ?? 0
+          return { key, label, value: formatScore(v), pct: Math.max(0, Math.min(100, Math.round(v))) }
+        })
+      : renderParts(parts as never).map((d) => ({
+          key: d.key,
+          label: d.label,
+          value: d.value,
+          pct: Math.round(d.pct),
+        }))
+    /**
+     * ⭐ 逐词上色：**这一把的**分数画在**这一句**的正文上。
+     *    出分卡搬到词块后面之后，阅读顺序是「读过的句子逐词染色 → 分数卡」，
+     *    颜色必须和卡片是同一份分数（同一次 `applyResult`），不能另起一次请求。
+     * ⚠️ 对齐用 `slide.text`，不用事件里的 `text`：正文的 `parts` 就是从 `slide.text`
+     *    切出来的，两边取同一个字符串，下标才对得上。
+     * ⚠️ 只给**分数所属的那一句**上色：补问上一次出分时当前屏可能已经换了句子，
+     *    按 `active` 硬套会把整句染成别人的颜色。
+     */
+    const slide = this.activeSlide()
+    const ownArticle = !!slide && slide.articleId === this.data.flowArticleId
+    const wordCls =
+      ownArticle && Array.isArray(words) ? renderWordColors(slide.text, words as never).map((w) => w.cls) : []
+    this.scratch.checkWordScores = Array.isArray(words) ? (words as { word?: string; score: number; dp?: string }[]) : []
+    this.setData({
+      checkScore: score,
+      checkScoreText: formatScore(score),
+      checkPrev: prev,
+      checkArticleId: ownArticle ? slide.articleId : '',
+      checkWordCls: wordCls,
+      checkDims: dims,
+      checkUpdate: state === 'update',
+      checkBtn: '确认最佳战绩 ' + formatScore(state === 'update' ? score : prev),
+      checkHint: state === 'update' ? '' : '本次朗读未突破前高' + formatScore(prev),
+    })
   },
 
   // ── 已录覆盖态上的三个动作 ──────────────────────────────────

@@ -1,0 +1,12 @@
+<view class="sc-card">
+  <view class="sc-big">
+    <text class="sc-int">{{scoreInt}}</text>
+    <text wx:if="{{scoreDec}}" class="sc-dec">{{scoreDec}}</text>
+  </view>
+  <view class="sc-dims">
+    <view class="sc-dim" wx:for="{{dims}}" wx:key="label">
+      <text class="sc-dim-t">{{item.label}}</text>
+      <view class="sc-bar"><view class="sc-bar-in" style="width:{{item.pct}}%"></view></view>
+    </view>
+  </view>
+</view>

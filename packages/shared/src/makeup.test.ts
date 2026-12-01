@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { addDays } from './day'
 import {
-  ENERGY_PER_MAKEUP_DAY,
+  COOKIES_PER_MAKEUP_DAY,
   MAX_MAKEUP_DAYS,
   makeupCostOf,
   makeupEligibilityOf,
@@ -17,13 +17,13 @@ const readDaysAgo = (n: number): StreakState => ({
   lastReadDate: addDays(TODAY, -n),
 })
 
-describe('makeupCostOf —— 等差 3 / 6 / 9', () => {
-  it('1 天 3 / 2 天 6 / 3 天 9', () => {
-    expect([1, 2, 3].map(makeupCostOf)).toEqual([3, 6, 9])
+describe('makeupCostOf —— 梯级 500 / 1500 / 2500', () => {
+  it('1 天 500 / 2 天 1500 / 3 天 2500', () => {
+    expect([1, 2, 3].map(makeupCostOf)).toEqual([500, 1500, 2500])
   })
 
-  it('⚠️ 每天 3 点 —— 必须大于「读一句」的 2 点，否则纪律作废', () => {
-    expect(ENERGY_PER_MAKEUP_DAY).toBeGreaterThan(2)
+  it('单日基准 = 500 饼干', () => {
+    expect(COOKIES_PER_MAKEUP_DAY).toBe(500)
   })
 
   it('没断档（0 / 负数 / 脏数据）⇒ 0', () => {
@@ -33,8 +33,8 @@ describe('makeupCostOf —— 等差 3 / 6 / 9', () => {
   })
 
   it('⚠️ 超过上限的天数**被夹到上限**，不是线性增长（3 天以上不涨价）', () => {
-    expect(makeupCostOf(4)).toBe(9)
-    expect(makeupCostOf(100)).toBe(9 * 1) // ENERGY_PER_MAKEUP_DAY * MAX_MAKEUP_DAYS
+    expect(makeupCostOf(4)).toBe(2500)
+    expect(makeupCostOf(100)).toBe(2500)
   })
 })
 
@@ -43,14 +43,14 @@ describe('makeupEligibilityOf —— 什么时候能补', () => {
     const e = makeupEligibilityOf(readDaysAgo(2), TODAY)
     expect(e.ok).toBe(true)
     expect(e.gapDays).toBe(1)
-    expect(e.cost).toBe(3)
+    expect(e.cost).toBe(500)
   })
 
   it('⭐ 断 3 天（上限）⇒ 能补，9 点', () => {
     const e = makeupEligibilityOf(readDaysAgo(4), TODAY)
     expect(e.ok).toBe(true)
     expect(e.gapDays).toBe(3)
-    expect(e.cost).toBe(9)
+    expect(e.cost).toBe(2500)
   })
 
   it('⚠️ 断 4 天 ⇒ too-long（只能重来，端侧要说成"新的开始"）', () => {
@@ -116,13 +116,8 @@ describe('⭐ 补完之后的状态 —— 补签本身不加天数', () => {
 })
 
 describe('makeupTotalCostOf —— 补签当天的总账', () => {
-  it('⚠️ 补签 + 当天读的那一句，两笔都要摆在明处', () => {
-    expect(makeupTotalCostOf(1, 2)).toBe(5)
-    expect(makeupTotalCostOf(3, 2)).toBe(11)
-  })
-
-  it('⚠️ 缺口 = 总数 − 每日保底 —— 这个数是端侧要告诉用户"还差多少"的', () => {
-    expect(makeupTotalCostOf(1, 2) - 3).toBe(2)
-    expect(makeupTotalCostOf(3, 2) - 3).toBe(8)
+  it('只算补签本身（饼干），不再叠加当天读一句的能量', () => {
+    expect(makeupTotalCostOf(1)).toBe(500)
+    expect(makeupTotalCostOf(3)).toBe(2500)
   })
 })

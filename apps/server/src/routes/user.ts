@@ -531,7 +531,7 @@ userRoutes.openapi(energyRoute, async (c) => {
  *
  * ⚠️ 失败有两种**完全不同**的原因，端侧要分开说：
  *    · 连战那边：今天已读 / 没断档 / 断太久（`too-long` ⇒ 说成"重新开始"，别说失败）
- *    · 能量那边：`not-enough-energy` ⇒ 带上 `shortfall`，指向"吃饼干 / 充值"
+ *    · 能量那边：`not-enough-cookies` ⇒ 带上 `shortfall`，指向"吃饼干 / 充值"
  */
 /**
  * ⭐⭐ **吃饼干补充能量** —— 40 块换 1 点（`COOKIES_PER_ENERGY`）。

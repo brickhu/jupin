@@ -30,7 +30,14 @@
              ⚠️⚠️ unknown 绝不能画成「加入」：那等于告诉一个有记录的人"你还没加入"
                 （他会以为账号没了）。点它是重试一次身份确认。 -->
         <view wx:if="{{sessionPending}}" class="nv-spinner"></view>
-        <image wx:elif="{{joined}}" class="nv-avatar" src="{{avatarSrc || avatarPlaceholder}}" mode="aspectFill"></image>
+        <block wx:elif="{{joined}}">
+          <view class="nv-ava-wrap">
+            <!-- ⭐ 头像外圈 = 能量余额（环形进度条） -->
+            <image wx:if="{{ringSrc}}" class="nv-ring-img" src="{{ringSrc}}" mode="aspectFit" />
+            <image class="nv-avatar" src="{{avatarSrc || avatarPlaceholder}}" mode="aspectFill"></image>
+          </view>
+          <text wx:if="{{streakText}}" class="nv-streak">{{streakText}}</text>
+        </block>
         <view wx:elif="{{sessionUnknown}}" class="nv-login">{{joinBusy ? '连接中' : '重新连接'}}</view>
         <view wx:else class="nv-login">{{joinBusy ? '加入中' : '加入'}}</view>
       </block>
@@ -38,7 +45,7 @@
       <ui-icon wx:else class="nv-glyph nv-glyph-back" name="mdi:chevron-left" />
     </view>
 
-    <view class="nv-title-wrap" bindtap="onTitleTap">
+    <view class="nv-title-wrap" style="{{titleStyle}}" bindtap="onTitleTap">
       <text class="nv-title">{{title}}</text>
       <view wx:if="{{dropdown}}" class="nv-caret"></view>
     </view>

@@ -3,6 +3,7 @@ import { BUILD_TIME, CLOUD_ENV_ID, ENV, TARGET } from './config'
 import { login, markCloudInit } from './lib/api/client'
 import { refreshMe } from './lib/join'
 import { hydrate, hasJoined, markSessionUnknown } from './lib/store'
+import { clearUnsubmittedParticipates } from './lib/participate-cache'
 import type { MeState } from './lib/store'
 
 /**
@@ -39,6 +40,12 @@ App({
      *    于是来回怀疑代码。这一行把「构建时刻 + 打到哪儿」摆在控制台最前面。
      */
     console.log(`[app] 构建于 ${BUILD_TIME} · 环境 ${ENV} · ${TARGET}`)
+
+    /**
+     * ⭐ 录音中 / 录完未提交 ⇒ 不跨启动保留（用户 2026-12-01 定）：
+     *    先把上次残留下来的"未提交录音缓存"清掉，再 hydrate。
+     */
+    clearUnsubmittedParticipates()
 
     // ⭐ 先把上次的「我的参与记录 / streak」读回来 —— 首页首帧就有数据，不必先白一下。
     //    ⚠️ 它只是缓存：各页面照常会向服务端刷一遍，以服务端为准。

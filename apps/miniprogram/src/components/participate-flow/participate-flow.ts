@@ -1,4 +1,4 @@
-import { plainWordsOf } from '@jushuo/shared'
+import { ENERGY_PER_CHALLENGE, plainWordsOf } from '@jushuo/shared'
 
 import { fetchArticleContent } from '../../lib/content'
 
@@ -21,6 +21,8 @@ import {
   saveParticipate,
   type ParticipateCache,
 } from '../../lib/participate-cache'
+import { refreshMe } from '../../lib/auth'
+import { getState } from '../../lib/store'
 import { displayScoreOf, recordStateOf, type PendingSubmission, type RecordState } from '../../lib/record-state'
 
 /**
@@ -75,6 +77,14 @@ interface Scratch {
   awaitRoll: boolean
   /** 上一次看到的战绩分（用来判断"这次真的刷新了吗"） */
   prevBest: number | null
+  /** 提交在飞（上传/评分中）—— 期间 bestScore 的抖动**不许**把状态拉回 recoded */
+  submitting: boolean
+  /** 本会话刚提交（出分要自动进 checked，而不是只给待确认胶囊） */
+  justSubmitted: boolean
+  /** 抹除确认框是否开着（防重入） */
+  confirmOpen: boolean
+  /** 播放序号（作废在飞的取音） */
+  playSeq: number
   /** 滚动动画的会话令牌 —— 换句子/重录时把在跑的那一段打断（见 rollScore） */
   rollToken: number
 }
@@ -115,6 +125,11 @@ Component({
     stdDurationMs: { type: Number, value: 0 },
     /** 服务端参与记录里的战绩分（< 0 = 明确没参与过）—— 由宿主从 store 传进来 */
     bestScore: { type: Number, value: -1 },
+    /**
+     * ⭐ 内联模式：录音/出分**不画自己的浮层**，改由宿主页面画整屏四态。
+     *    首页用 true；竞技场详情页仍用 false（浮层）。
+     */
+    inline: { type: Boolean, value: false },
   },
 
   data: {
@@ -176,6 +191,16 @@ Component({
       awaitRoll: false,
       prevBest: null,
       rollToken: 0,
+      submitting: false,
+      /** 抹除确认框是否开着（防重入） */
+      confirmOpen: false,
+      /** 播放序号：开始新录音/丢弃时自增 ⇒ 在飞的取音回来也不再播 */
+      playSeq: 0,
+      /**
+       * ⭐ 这一把是**本会话刚提交**的（用户还在页面上）——
+       *    出分时要自动进 checked；上次退出遗留的那把则只显示「待确认测评」胶囊。
+       */
+      justSubmitted: false,
     } as Scratch,
   },
 
@@ -190,6 +215,13 @@ Component({
        *    这里在句子切换时就拉一次，点麦时通常已经命中会话缓存。
        */
       void this.loadRecWords()
+      /**
+       * ⚠️⚠️ 提交在飞时，页面的参与状态刷新会把 `bestScore` 短暂改一下 ⇒
+       *    这个观察者会调 `restore()`，而此刻缓存里**还没有 submissionId**
+       *    ⇒ 状态被拉回 recoded（就是「checking 闪一下变 recorded」的根因）。
+       *    ⇒ 提交期间直接忽略这次观察者。
+       */
+      if (this.data.scratch.submitting) return
       /**
        * ⭐⭐ **战绩刷新 ⇒ 数字滚上去**（用户 2026-10-15 定：点更新、弹窗关掉之后，
        *    卡片上那个战绩数字要有数字动画）。
@@ -222,14 +254,14 @@ Component({
         return
       }
       this.data.scratch.awaitRoll = false
-      this.restore()
+      this.restore('best')
     },
   },
 
   lifetimes: {
     attached() {
       this.setData({ wordCount: plainWordsOf(this.data.text ?? '').length })
-      this.restore()
+      this.restore('attach')
     },
     detached() {
       this.stopPoll()
@@ -243,7 +275,7 @@ Component({
      * ⚠️ 每一处会改变状态的地方（录完 / 提交 / 出分 / 确认）都要调它 ——
      *    状态是**拼**出来的，不是一步步改出来的（改出来就会漏一条路径）。
      */
-    restore() {
+    restore(why = '') {
       const articleId = this.data.articleId
       if (!articleId) return
       const cache = loadParticipate(articleId)
@@ -289,7 +321,10 @@ Component({
 
       this.setData({ state, score: score === null ? -1 : score })
       this.noteBest(bestScore)
-      this.emitState(state, score)
+      /** ⭐ 本会话刚提交、现在出分了 ⇒ fresh=true（页面据此自动进 checked） */
+      const freshScored = state === 'scored' && this.data.scratch.justSubmitted
+      if (freshScored) this.data.scratch.justSubmitted = false
+      this.emitState(state, score, freshScored)
 
       /** 有在路上的提交 ⇒ 接着问（可能上次离开时还没出分） */
       /**
@@ -393,6 +428,13 @@ Component({
       this.setData({ recorderVisible: true })
       /** ⚠️ 不 await：录音**立刻开始**，音标晚几百毫秒出现即可（缓存命中时是同步的） */
       void this.loadRecWords()
+      /**
+       * ⚠️⚠️ 提交在飞时，页面的参与状态刷新会把 `bestScore` 短暂改一下 ⇒
+       *    这个观察者会调 `restore()`，而此刻缓存里**还没有 submissionId**
+       *    ⇒ 状态被拉回 recoded（就是「checking 闪一下变 recorded」的根因）。
+       *    ⇒ 提交期间直接忽略这次观察者。
+       */
+      if (this.data.scratch.submitting) return
     },
 
     /**
@@ -416,6 +458,18 @@ Component({
       }
     },
 
+    /**
+     * ⭐ 宿主「重录」按钮：**清掉当前录音并立刻开始新的一次录音**（不弹确认框）。
+     * ⚠️ 与 onRedo 的区别：onRedo 是"放弃回浏览态"，这里是"清掉→直接重录"。
+     */
+    restartRecording() {
+      /** ⚠️ 开新录音前作废所有在飞的播放 */
+      this.data.scratch.playSeq++
+      /** ⚠️ 重录不弹「录音已清除」toast ⇒ 丢弃时静默（notify=false） */
+      this.discardRecording(false)
+      this.open()
+    },
+
     /** `recoded` 的 ↺ —— 重录：丢掉旧那段再录（⚠️ 幂等键也跟着换新，因为文件变了） */
     onRedo() {
       const articleId = this.data.articleId
@@ -425,12 +479,18 @@ Component({
        *    `checking` 那一段已经交上去在云里算了，丢弃它没有意义 —— 谁调都不许。
        */
       if (this.data.state !== 'recoded') return
+      /** ⚠️ 防重入：确认框开着时再点不叠第二个 */
+      if (this.data.scratch.confirmOpen) return
+      this.data.scratch.confirmOpen = true
 
       wx.showModal({
         title: '抹除录音',
         content: '你确认抹除掉刚才录制的这一段语音吗？',
         confirmText: '确认',
         cancelText: '取消',
+        complete: () => {
+          this.data.scratch.confirmOpen = false
+        },
         success: (r) => {
           if (r.confirm) this.discardRecording()
         },
@@ -449,8 +509,23 @@ Component({
      * ⚠️ 服务端那一行**不动**：`scored` 放弃之后它永远停在未确认、音频也不清理
      *    —— 这正是 prd §7.2「永不确认 ⇒ 永远停在 scored」。这里清的只是**本机这一份**。
      */
-    discardRecording() {
+    discardRecording(notify = true) {
       const articleId = this.data.articleId
+      this.data.scratch.playSeq++
+      /** ⭐ 通知宿主：录音已清除（宿主据此 toast）；重录这种"立刻再录"的场景不提示 */
+      if (notify) this.triggerEvent('discarded')
+      /**
+       * ⚠️ 本地那段录音文件也要删 —— 只清缓存不删文件，用户手机里会留一堆
+       *    "已经不要了的录音"（尤其是异常退出页面时连缓存都没了、文件还在）。
+       */
+      const audioPath = this.data.scratch.cache?.audioPath
+      if (audioPath) {
+        try {
+          wx.getFileSystemManager().unlink({ filePath: audioPath, fail: () => {} })
+        } catch {
+          /* 文件可能已被系统清掉 */
+        }
+      }
       if (articleId) clearParticipate(articleId)
       this.data.scratch.cache = null
       this.data.scratch.pendingScore = null
@@ -473,23 +548,27 @@ Component({
      * ⚠️ 播之前先 `stopAudio()`：它和**标准音**是两路声音，同时响不只吵 ——
      *    用户根本分不清现在放的是"标准音"还是"我刚才读的"。
      */
-    async playRecording() {
+    async playRecording(onEnded?: () => void) {
       const cache = this.data.scratch.cache
       if (!cache) return
+      /** ⭐ 记下这一次播放的序号：取音(1s)期间用户可能已经开始新录音 */
+      const seq = ++this.data.scratch.playSeq
       stopAudio()
       try {
         if (cache.audioPath && !cache.submissionId) {
-          await playAudioUrl(cache.audioPath, '我的录音')
+          await playAudioUrl(cache.audioPath, '我的录音', onEnded)
           return
         }
         if (cache.submissionId) {
           const r = await fetchSubmissionAudio(cache.submissionId)
+          /** ⚠️ 取音回来时已经开始新录音 / 已丢弃 ⇒ 绝对不能再出声（否则被麦克风录进去） */
+          if (seq !== this.data.scratch.playSeq) return
           const src = r.audio?.src
           if (!src) {
             this.showNotice('这一段的录音已经不在了')
             return
           }
-          await playAudioUrl(src, '我的录音')
+          await playAudioUrl(src, '我的录音', onEnded)
         }
       } catch (err) {
         /** ⚠️ 播不出来就说一句（本地文件可能已被系统清掉）—— 不要静默 */
@@ -507,10 +586,18 @@ Component({
       }>,
     ) {
       const { audioPath, durationMs } = e.detail
+      /**
+       * ⚠️⚠️ **新录音落地 ⇒ 立刻停掉上一把的轮询**。
+       *    否则：这一把提交失败回到 recoded 的同时，上一把的轮询把旧结果顶上来
+       *    ⇒ 用户看到「checking 闪一下 → recorded → 几秒后 checked」。
+       */
+      this.stopPoll()
       this.data.scratch.quality = {
         voicedMs: Number(e.detail.voicedMs) || 0,
         peakRms: Number(e.detail.peakRms) || 0,
       }
+      /** 新录一把 ⇒ 之前那一次「刚提交」的标记作废 */
+      this.data.scratch.justSubmitted = false
       const articleId = this.data.articleId
       if (!articleId || !audioPath) return
 
@@ -528,7 +615,7 @@ Component({
       saveParticipate(articleId, cache)
       this.data.scratch.cache = cache
       this.setData({ recorderVisible: false })
-      this.restore()
+      this.restore('done')
 
       /**
        * ⚠️⚠️ **"录完"就是"录完"，这里不许做任何判定**。
@@ -541,6 +628,8 @@ Component({
     },
 
     onRecorderFail(e: WechatMiniprogram.CustomEvent<{ message?: string }>) {
+      /** ⭐ 麦克风/录音失败 ⇒ 通知宿主复位"录音中"的乐观状态 */
+      this.triggerEvent('recordfail')
       this.setData({ recorderVisible: false })
       this.showNotice(e.detail?.message || '录音失败，请重试')
     },
@@ -598,10 +687,46 @@ Component({
     },
 
     // ── ③ 提交（`recoded` 的 ✓）────────────────────────────────
-    onConfirm() {
+    /** 录音音量 ⇒ 内联模式转给宿主（页面画底部渐变光） */
+    onRecLevel(e: WechatMiniprogram.CustomEvent<{ v: number }>) {
+      if (this.data.inline) this.triggerEvent('recordlevel', { v: e.detail.v })
+    },
+
+    /** 录音真正开始 ⇒ 内联模式转给宿主（页面切「录音中」态） */
+    onRecStarted() {
+      if (this.data.inline) this.triggerEvent('recordstart')
+    },
+
+    /** 宿主页面手动结束录音（内联四态里那颗「结束录音」） */
+    stopRecording() {
+      const rec = this.selectComponent('#rec') as { requestStop?: () => void } | null
+      rec?.requestStop?.()
+    },
+
+    async onConfirm() {
       const cache = this.data.scratch.cache
       if (!cache || !cache.audioPath) return
+      /** ① 本地粗筛：时长 / 波形（见 precheck） */
       if (!this.precheck(cache.durationMs)) return
+      /** ①.5 先刷新一次余额：本地能量预检必须用**最新**值，不能用几秒前的 store */
+      try {
+        await refreshMe()
+      } catch {
+        /* 问不到就沿用 store 里的值 */
+      }
+      /**
+       * ② 本地能量预检：**不够就别进 checking**。
+       *    ⚠️ 不预检的话，服务端 429 回来后 `restore()` 会把状态退回 `recoded`，
+       *       用户看到的就是「checking → recorded」闪一下（本次的 bug）。
+       *    ⚠️ 问不到余额（null）就放行 —— 交给服务端判，不猜。
+       */
+      const energy = getState().userInfo?.energy
+      if (typeof energy === 'number' && energy < ENERGY_PER_CHALLENGE) {
+        stopAudio()
+        void this.promptEnergy()
+        return
+      }
+      /** ③ 全部通过 ⇒ 才进 checking */
       void this.startSubmit()
     },
 
@@ -618,6 +743,8 @@ Component({
      *    那时再弹「看广告恢复」（见 promptEnergy）。
      */
     async startSubmit() {
+      this.data.scratch.submitting = true
+      this.data.scratch.justSubmitted = true
       const cache = this.data.scratch.cache
       if (this.data.articleId && cache && cache.audioPath) {
         this.setData({ state: 'checking' })
@@ -684,7 +811,8 @@ Component({
         /** ⭐ 已有 result（幂等命中，例如同一段音频重发）⇒ 直接进 scored，不必轮询 */
         if (res.result) this.data.scratch.resultOf = res.submissionId
         if (res.status === 'scored' && res.result) this.applyResult(res)
-        this.restore()
+        this.restore('ok')
+        this.data.scratch.submitting = false
         if (res.status !== 'scored') this.startPoll()
       } catch (err) {
         /**
@@ -693,7 +821,8 @@ Component({
          *    `restore()` 按缓存重拼：有 `audioPath`、没有 `submissionId` ⇒ `recoded` ✅
          *    （用户可以再点一次 ✓ 重试，不必重录）。
          */
-        this.restore()
+        this.data.scratch.submitting = false
+        this.restore('fail')
         /** ⭐ 能量不足 ⇒ 弹「看广告恢复」，不是一句普通的提交失败 */
         if (err instanceof ApiError && err.code === 'ENERGY_EXHAUSTED') {
           void this.promptEnergy()
@@ -727,13 +856,23 @@ Component({
         const r = await fetchSubmissionStatus(cache.submissionId)
         if (r.status === 'scoring') return
         if (r.status === 'failed') {
-          /** ⚠️ 失败不占状态：清掉 submissionId 之后回到 recoded（录音还在，可以再试） */
           this.stopPoll()
+          /**
+           * ⭐ 失败分两种（用户 2026-12-01 定）：
+           *   · `invalid`（引擎判无效，录音里没读出有效语音）⇒ **直接回句子浏览态**，
+           *     清掉这段录音（它本来就不合格，留着只会让用户重复提交同一段）。
+           *   · `infra`（我们这边读音频/网络/解析失败）⇒ 退回 `recoded`（录音还在，重试一次）。
+           */
+          if (r.failKind === 'invalid') {
+            this.discardRecording()
+            wx.showToast({ title: '句子检测不合法', icon: 'none' })
+            return
+          }
           const next: ParticipateCache = { ...cache, submissionId: '' }
           saveParticipate(this.data.articleId, next)
           this.data.scratch.cache = next
           this.restore()
-          this.showNotice(r.error || '检测失败，可以再试一次')
+          wx.showToast({ title: '检测失败，重试一次', icon: 'none' })
           return
         }
         /**
@@ -753,12 +892,25 @@ Component({
      * ⭐ 出分：入口**立刻**变 `scored`（`restore()` 拼出来的），
      *    而面板**只有当这条流程还在这一页上时才弹**（prd：面板弹出与按钮状态**不耦合**）。
      */
-    applyResult(r: { result?: unknown; submissionId: string }) {
+    applyResult(r: {
+      result?: {
+        score?: number
+        parts?: unknown
+        dimensions?: unknown
+        text?: string
+        words?: { word?: string; score: number; dp?: string }[]
+        cookies?: { earned?: number; passLine?: number }
+        previousBest?: number | null
+        durationMs?: number
+      }
+      submissionId: string
+    }) {
       const result = r.result as {
         score: number
         parts?: unknown
+        dimensions?: unknown
         text?: string
-        words?: unknown[]
+        words?: { word?: string; score: number; dp?: string }[]
         cookies?: { earned?: number; passLine?: number }
         previousBest?: number | null
         /** 这段录音多长（毫秒）—— 参与区那颗试听显示成 00:33 */
@@ -796,6 +948,23 @@ Component({
           result.cookies && typeof result.cookies.passLine === 'number' ? result.cookies.passLine : -1,
         panelDurationMs: this.data.scratch.pendingDurationMs || this.data.scratch.cache?.durationMs || 0,
       })
+      /** 内联模式：把这一把的分/前高/四维透给宿主，页面自己画分数卡 */
+      if (this.data.inline) {
+        /**
+         * ⭐ `words` / `text` 一起透出去 —— 首页要拿它给**正文那一句**逐词上色。
+         * ⚠️ 面板里那份 `panelWords` 不能借：卡片搬进正文之后，上色和面板是两个渲染口，
+         *    借过来就等于"同一份分数在两处各算一遍"，迟早漂。
+         */
+        this.triggerEvent('detail', {
+          score: result.score,
+          prev,
+          parts: result.parts ?? null,
+          dimensions: result.dimensions ?? null,
+          words: result.words ?? [],
+          text: result.text ?? '',
+          state,
+        })
+      }
     },
 
     /** 关掉面板（忽略）⇒ 状态**仍是 scored**，点分数/› 可以再开（见 onOpenPanel） */
@@ -846,7 +1015,11 @@ Component({
        *    ⚠️ 必须在 `settled` **之前**：事件是同步派发的，置晚了就错过那一次。
        */
       this.data.scratch.awaitRoll = true
-      this.triggerEvent('settled', { articleId: this.data.articleId })
+      /**
+       * ⭐ 带上这一把赚到的饼干（端侧只在确认那一刻 toast「+N🍪」）——
+       *    `panelCookies` 是服务端结算给的快照，-1 = 这次没有这个字段。
+       */
+      this.triggerEvent('settled', { articleId: this.data.articleId, earned: this.data.panelCookies })
       this.restore()
     },
 

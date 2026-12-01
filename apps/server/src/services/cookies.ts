@@ -296,6 +296,53 @@ export async function grantCookies(
 }
 
 /**
+ * ⭐⭐ **出账**：扣饼干 + 记一笔负流水。⚠️ 必须在调用方的事务里跑。
+ *    用途：花饼干补连胜（用户 2026-12-01 定）。
+ * @returns 'ok' | 'insufficient'（余额不够）| 'duplicate'（同一笔已经扣过）
+ */
+export async function spendCookies(
+  tx: Executor,
+  input: { userId: number; amount: number; reason: string; refType: string; refId: string },
+): Promise<'ok' | 'insufficient' | 'duplicate'> {
+  if (input.amount <= 0) return 'ok'
+  const [dup] = await tx
+    .select({ id: cookieLedger.id })
+    .from(cookieLedger)
+    .where(
+      and(
+        eq(cookieLedger.reason, input.reason),
+        eq(cookieLedger.refType, input.refType),
+        eq(cookieLedger.refId, input.refId),
+        eq(cookieLedger.userId, input.userId),
+      ),
+    )
+    .limit(1)
+  if (dup) return 'duplicate'
+
+  const [locked] = await tx
+    .select({ cookies: users.cookies })
+    .from(users)
+    .where(eq(users.id, input.userId))
+    .for('update')
+    .limit(1)
+  if (!locked) return 'insufficient'
+  if (locked.cookies < input.amount) return 'insufficient'
+
+  await tx
+    .update(users)
+    .set({ cookies: sql`${users.cookies} - ${input.amount}` })
+    .where(eq(users.id, input.userId))
+  await tx.insert(cookieLedger).values({
+    userId: input.userId,
+    delta: -input.amount,
+    reason: input.reason,
+    refType: input.refType,
+    refId: input.refId,
+  })
+  return 'ok'
+}
+
+/**
  * ⭐⭐ **领取这一把的饼干**（用户 2026-10 定：改成"点了那颗按钮才发放"）。
  *
  * ## 为什么发放要跟"看到结果"绑在一起

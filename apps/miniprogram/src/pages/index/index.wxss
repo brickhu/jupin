@@ -16,6 +16,8 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  /* ⭐ 句子主题 ⇄ 系统默认（录音/检测/出分）的底色与文字色做过渡（用户 2026-12-01 定） */
+  transition: background-color 280ms ease, color 280ms ease;
 }
 
 /* ⭐ 广告屏：系统底色 + 居中一块原生广告（划走即可） */
@@ -62,7 +64,10 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  padding: 80rpx 56rpx 180rpx;
+  /* ⚠️ 顶部留白不写死：由内联 padding-top 按字号给（字大留白大、字小留白小）
+     ⚠️ 底部必须**让开底部 dock**（bar 104rpx + meta ≈ 80rpx + 底距 40rpx ≈ 224rpx），
+        180rpx 会让操作行被胶囊压住 */
+  padding: 0 56rpx 260rpx;
   box-sizing: border-box;
 }
 
@@ -75,7 +80,7 @@
   align-items: baseline;
 }
 .sl-word {
-  font-family: Georgia, 'Times New Roman', 'Songti SC', 'Noto Serif SC', serif;
+  font-family: 'JupinSerif', Georgia, 'Times New Roman', 'Songti SC', 'Noto Serif SC', serif;
   line-height: 1.34;
   font-weight: 400;
   /* 高亮块：左右 0.15em 内边距 + 0.4em 圆角（em 跟着三档字号一起缩放） */
@@ -85,9 +90,11 @@
 }
 /* 标点单独一块、紧贴单词、**不参与高亮** */
 .sl-punct {
-  font-family: Georgia, 'Times New Roman', 'Songti SC', 'Noto Serif SC', serif;
+  font-family: 'JupinSerif', Georgia, 'Times New Roman', 'Songti SC', 'Noto Serif SC', serif;
   line-height: 1.34;
   font-weight: 400;
+  /* ⭐ 标点统一压到 50% 透明度（用户 2026-12-01 定）—— 让文字先被看到 */
+  opacity: 0.5;
 }
 .sl-trans { margin-top: 40rpx; font-size: 28rpx; line-height: 1.7; opacity: 0.66; }
 
@@ -110,7 +117,8 @@
   display: flex; align-items: center; justify-content: center;
   flex: none;
   overflow: visible !important;
-  color: var(--tk-page-on, #131311);
+  /* ⭐ 跟着句子的 fg（.sl 上内联的颜色）——暗色模式下不能翻成白色 */
+  color: inherit;
 }
 .act::after { border: none; }
 .act-ic { font-size: 32rpx; opacity: 0.72; }
@@ -161,30 +169,31 @@
  *    圆钮是 primary 实心 + 白图标。主题只管背景色。
  */
 .bar {
-  height: 96rpx;
+  /* ⭐ 与底部 CTA 同高（.cta 是 104rpx）——两个按钮换着出现，高度必须一致 */
+  height: 104rpx;
   border-radius: 999rpx;
-  border: 2rpx solid rgba(43, 20, 44, 0.08);
-  background: #ffffff;
+  /* ⭐ 镂空：透明底 + 前景色描边（currentColor = 句子 fg，见 .dock 上的内联 style） */
+  border: 2rpx solid currentColor;
+  background: transparent;
+  backdrop-filter: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 24rpx;
-  box-shadow: 0 6rpx 24rpx rgba(43, 20, 44, 0.06);
 }
 .bar-left { display: flex; align-items: center; gap: 16rpx; }
-/* ⭐ 左侧绿勾圆（设计图） */
-.bar-check {
-  width: 48rpx; height: 48rpx;
-  border-radius: 999rpx;
-  background: #21b99b;
-  color: #ffffff;
-  display: flex; align-items: center; justify-content: center;
-}
-.bar-check-ic { font-size: 28rpx; }
-.bar-score { font-size: 28rpx; font-weight: 500; color: var(--tk-page-on, #131311); }
-.bar-right { display: flex; align-items: center; gap: 8rpx; color: var(--tk-page-on, #131311); }
-.bar-rank { font-size: 24rpx; opacity: 0.8; }
-.bar-chev { font-size: 24rpx; opacity: 0.6; }
+/* ⭐ 左侧完成图标：直接用 <checked>，颜色跟随前景色（不再画绿底圆） */
+.bar-check-ic { font-size: 48rpx; color: inherit; }
+.bar-left { display: flex; align-items: center; gap: 0; }
+.bar-label { margin-left: 16rpx; font-size: 28rpx; opacity: 0.5; }
+.bar-score { margin-left: 0; font-size: 28rpx; font-weight: 700; color: inherit; }
+.bar-right { display: flex; align-items: center; gap: 4rpx; color: inherit; }
+/* ⭐ 统一字号：说明 / 分数 / 位列 / 排名 / 总数，全部 28rpx */
+.bar-rank-pre { font-size: 28rpx; opacity: 0.5; }
+.bar-rank-num { font-size: 28rpx; font-weight: 700; }
+.bar-rank-total { font-size: 28rpx; opacity: 0.5; }
+/* ⭐ 右侧箭头 16×16px（32rpx） */
+.bar-chev { width: 32rpx; height: 32rpx; font-size: 32rpx; line-height: 32rpx; opacity: 0.6; }
 
 .state {
   position: fixed;
@@ -240,8 +249,12 @@
   flex: 1;
   height: 96rpx;
   border-radius: 999rpx;
-  background: var(--tk-surface, #f6f6f6);
-  color: var(--tk-primary, #2b142c);
+  /* ⭐ 镂空：透明底 + **前景色描边**（currentColor = 句子 fg），
+     暗色模式下原来的 surface 会变黑、和 primary 的深紫糊成一团黑。 */
+  background: transparent;
+  border: 2rpx solid currentColor;
+  box-sizing: border-box;
+  color: inherit;
   display: flex; align-items: center; justify-content: center;
   gap: 16rpx;
 }
@@ -291,7 +304,7 @@
 .ws { display: flex; flex-direction: column; gap: 16rpx; }
 .ws-top { display: flex; align-items: center; justify-content: space-between; }
 .ws-word {
-  font-family: Georgia, 'Times New Roman', 'Songti SC', serif;
+  font-family: 'JupinSerif', Georgia, 'Times New Roman', 'Songti SC', serif;
   font-size: 56rpx;
   line-height: 1.2;
   color: var(--tk-page-on, #131311);
@@ -341,7 +354,9 @@
 .dm-av {
   width: 32rpx; height: 32rpx;
   border-radius: 999rpx;
-  border: 2rpx solid var(--tk-page, #ffffff);
+  /* ⭐ 头像边线 = 句子的 theme 背景色（不是页面 token：暗色下 --tk-page 是深色，
+     看起来就会像"前景色"的边框） */
+  border: 2rpx solid var(--dock-bg, #ffffff);
   /* 每个头像向左压 4px（8rpx） */
   margin-left: -8rpx;
 }
@@ -383,50 +398,8 @@
 .jp-chev { font-size: 32rpx; opacity: 0.75; }
 
 /* 灰卡：分数 + 四维（pad 24px = 48rpx，r 8px = 16rpx） */
-.jp-card {
-  display: flex;
-  align-items: center;
-  gap: 32rpx;
-  padding: 48rpx;
-  border-radius: 16rpx;
-  background: var(--tk-surface, #f6f6f6);
-}
-.jp-big {
-  flex: none;
-  display: flex;
-  /* ⭐ 小数与整数**顶对齐**（不是基线）：设计稿里 .7 的顶与 98 的顶齐平 */
-  align-items: flex-start;
-  color: #21b99b;
-  font-variant-numeric: tabular-nums;
-}
-.jp-big-int { font-size: 72rpx; line-height: 72rpx; font-weight: 400; }
-/* ⭐ 小数点后的小一号（设计稿：整数大、小数小） */
-.jp-big-dec { font-size: 32rpx; line-height: 32rpx; font-weight: 400; }
-.jp-dims {
-  flex: 1;
-  display: flex;
-  flex-wrap: wrap;
-  /* ⭐ 分值列表整体**右对齐**（条的右端贴齐灰卡右边距） */
-  justify-content: flex-end;
-  gap: 16rpx 24rpx;
-}
 /* ⚠️ 每格 180rpx（两列 + 24rpx 间距 = 384rpx）—— 再宽就会被挤成一列。
    分数实际占的宽度约 160rpx（4 位数字），卡内可用宽度 ≈ 396rpx。 */
-.jp-dim { width: 180rpx; height: 32rpx; display: flex; align-items: center; gap: 12rpx; }
-.jp-dim-t { font-size: 24rpx; color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5)); white-space: nowrap; }
-.jp-bar { flex: 1; height: 16rpx; border-radius: 9999rpx; background: rgba(43, 20, 44, 0.08); overflow: hidden; }
-.jp-bar-in { height: 100%; border-radius: 9999rpx; background: #ef9a3a; }
-
-/* 逐词：fs 24px（48rpx）· 行高 32px（64rpx） */
-.jp-sentence { display: flex; flex-wrap: wrap; }
-.jp-word {
-  font-family: Georgia, 'Times New Roman', 'Songti SC', serif;
-  font-size: 48rpx;
-  line-height: 64rpx;
-  /* ⚠️ 词块自己带左右 padding（稿里 word 实例是 4px 内边距）——
-     只靠 margin 会给一种"单词粘在一起"的观感。 */
-  padding: 0 8rpx;
-}
 
 /* 两个按钮：48px（96rpx）高、全圆、图标 20px（40rpx）、文字 14px（28rpx） */
 .jp-cta {
@@ -497,3 +470,338 @@
   0%, 100% { opacity: 0.5; }
   50% { opacity: 1; }
 }
+
+/* ══════════════════════════════════════════════════════════════
+   录音 → 检测 四态（用户 2026-12-01 定）
+   ⚠️ 主题：recording/recorded/checking/checked 一律用系统默认
+      （--tk-page / --tk-page-on），不跟句子的主题色走。
+   ══════════════════════════════════════════════════════════════ */
+.rc-head {
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  z-index: 92;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  /* ⭐ 和导航条头像同一列，再往右 8px（用户 2026-12-01 定） */
+  padding-left: 48rpx;
+  pointer-events: none;
+}
+.rc-head-in {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  color: var(--tk-page-on, #131311);
+  /* ⭐ 波形+时长是「播放/暂停我的录音」的按钮：外层整行仍穿透，只有这块接管点击 */
+  pointer-events: auto;
+}
+.rc-dot {
+  width: 20rpx; height: 20rpx;
+  border-radius: 999rpx;
+  background: #ef4444;
+}
+.rc-wav { display: flex; align-items: center; gap: 4rpx; height: 36rpx; }
+.rc-wbar { width: 4rpx; border-radius: 2rpx; background: currentColor; }
+.rc-time { font-size: 28rpx; font-variant-numeric: tabular-nums; }
+
+.rc-bottom {
+  position: fixed;
+  left: 56rpx; right: 56rpx;
+  bottom: calc(48rpx + env(safe-area-inset-bottom));
+  z-index: 96;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--tk-page-on, #131311);
+}
+.rc-hint {
+  margin-top: 20rpx;
+  font-size: 22rpx;
+  opacity: 0.55;
+  text-align: center;
+}
+/* ① 录音中：整宽红钮 */
+.rc-stop {
+  width: 100%;
+  height: 96rpx;
+  border-radius: 9999rpx;
+  background: #ef4444;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  font-size: 30rpx;
+  font-weight: 500;
+}
+.rc-stop-ic { width: 32rpx; height: 32rpx; font-size: 32rpx; line-height: 32rpx; }
+/* ② 已录：× + 提交 */
+.rc-row { width: 100%; display: flex; align-items: center; gap: 24rpx; }
+.rc-del {
+  width: 96rpx; height: 96rpx;
+  border-radius: 999rpx;
+  border: 2rpx solid currentColor;
+  display: flex; align-items: center; justify-content: center;
+  flex: none;
+}
+.rc-redo {
+  width: 96rpx; height: 96rpx;
+  border-radius: 999rpx;
+  border: 2rpx solid currentColor;
+  display: flex; align-items: center; justify-content: center;
+  flex: none;
+}
+.rc-redo-ic { width: 40rpx; height: 40rpx; font-size: 40rpx; line-height: 40rpx; }
+.rc-del-ic { font-size: 40rpx; color: inherit; }
+.rc-submit {
+  flex: 1;
+  height: 96rpx;
+  border-radius: 9999rpx;
+  background: #2fbf71;
+  color: #ffffff;
+  display: flex; align-items: center; justify-content: center;
+  gap: 12rpx;
+  font-size: 30rpx;
+  font-weight: 500;
+}
+.rc-submit-ic { width: 32rpx; height: 32rpx; font-size: 32rpx; line-height: 32rpx; }
+/* ③ 检测中：浅绿进度条 */
+.rc-check {
+  width: 100%;
+  height: 96rpx;
+  border-radius: 9999rpx;
+  background: rgba(47, 191, 113, 0.18);
+  color: #1f8f52;
+  display: flex; align-items: center; justify-content: center;
+  gap: 12rpx;
+  font-size: 28rpx;
+}
+.rc-check-ic { font-size: 32rpx; }
+/* ④ 出分：灰卡 + 四维 + 按钮 */
+.rc-rank { margin-top: 16rpx; font-size: 22rpx; opacity: 0.55; }
+@keyframes sl-scan {
+  /**
+   * ⚠️⚠️ mask-position 的百分比是相对 **(容器宽 − 蒙版宽)** 算的：
+   *    蒙版是 200% ⇒ 只有 0%..100% 这一段能保证「蒙版始终完整盖住文字」。
+   *    之前写成 0% → **-100%** ⇒ 蒙版被推到文字右边 ⇒ 整块文字没有蒙版 = 透明，
+   *    看起来就是一个白块从左扫到右。
+   *    方向：100%（带子在左）→ 0%（带子在右）= 从左到右扫。
+   */
+  0% { -webkit-mask-position: 100% 0; }
+  100% { -webkit-mask-position: 0% 0; }
+}
+
+.sl-ipa {
+  font-family: 'JupinSerif', Georgia, serif;
+  letter-spacing: 0.02em;
+  /* ⭐ 渐隐 + 收高度（checking 时用） */
+  overflow: hidden;
+  max-height: 240rpx;
+  transition: opacity 220ms ease, max-height 220ms ease, margin-top 220ms ease;
+}
+.sl-ipa.ipa-on { opacity: 1; }
+.sl-ipa.ipa-off { opacity: 0; max-height: 0; margin-top: 0; }
+
+/* 四态期间盖住整屏，吞掉滑动（z 低于顶部状态行 92 / 底部操作区 96） */
+.swipe-block { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 91; background: transparent; }
+
+/* 检测中：按钮里的 spinner 旋转 */
+.rc-spin { animation: rc-spin 0.9s linear infinite; }
+@keyframes rc-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+.jp-sentence { display: flex; flex-wrap: wrap; }
+.jp-word {
+  font-family: 'JupinSerif', Georgia, 'Times New Roman', 'Songti SC', serif;
+  font-size: 48rpx;
+  line-height: 64rpx;
+  /* ⚠️ 词块自己带左右 padding（稿里 word 实例是 4px 内边距）——
+     只靠 margin 会给一种"单词粘在一起"的观感。 */
+  padding: 0 8rpx;
+}
+.rc-confirm {
+  margin-top: 20rpx;
+  width: 100%;
+  height: 96rpx;
+  border-radius: 9999rpx;
+  background: var(--tk-primary, #2b142c);
+  color: var(--tk-primary-on, #ffffff);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 30rpx;
+  font-weight: 500;
+}
+.sl-words-dim {
+  opacity: 0.5;
+  /**
+   * ⚠️⚠️ 蒙版必须**始终完整盖住词块**：尺寸 200%，位移只走 0% → -100%。
+   *    之前 250% 且跑到 -60%，两端会露出没有蒙版的区域 ⇒ 整块文字瞬间透明，
+   *    看起来就是「阶段性白屏」。
+   *    梯度首尾也压到 0.2 黑：即使位置有微小误差，也不会掉到全透明。
+   */
+  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.2) 25%, #000 50%, rgba(0, 0, 0, 0.2) 75%);
+  -webkit-mask-size: 200% 100%;
+  -webkit-mask-repeat: no-repeat;
+  animation: sl-scan 1.6s linear infinite;
+}
+
+/* 出分卡与词块的间距：固定 1rem（用户 2026-12-01 定，不随字号变） */
+.rc-card-gap { margin-top: 1rem; }
+
+/* checked 态点词抽屉 */
+.cws { padding: 8rpx 0 40rpx; display: flex; flex-direction: column; gap: 24rpx; }
+.cws-head { display: flex; align-items: baseline; gap: 16rpx; }
+.cws-word {
+  font-family: 'JupinSerif', Georgia, 'Times New Roman', 'Songti SC', serif;
+  font-size: 56rpx;
+  color: var(--tk-page-on, #131311);
+}
+.cws-ipa { font-family: 'JupinSerif', Georgia, serif; font-size: 28rpx; color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5)); }
+.cws-row { display: flex; align-items: baseline; gap: 20rpx; }
+.cws-score { font-size: 72rpx; font-weight: 400; color: var(--tk-page-on, #131311); }
+.cws-score-ok { color: #21b99b; }
+.cws-score-warn { color: #f59e0b; }
+.cws-score-bad { color: #f59e0b; }
+.cws-dp { font-size: 28rpx; color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5)); }
+.cws-stress {
+  font-size: 22rpx;
+  padding: 4rpx 14rpx;
+  border-radius: 9999rpx;
+  color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5));
+  border: 2rpx solid var(--tk-line, rgba(19, 19, 17, 0.12));
+}
+.cws-meaning { font-size: 28rpx; line-height: 1.7; color: var(--tk-page-on, #131311); opacity: 0.8; }
+
+/* 「待确认测评」胶囊：与最佳战绩胶囊同尺寸，左 AI 图标 + 右空心勾 */
+.bar-pending { box-sizing: border-box; }
+/* 已参与：胶囊 + 右侧圆形重录按钮 */
+.dock-joined { display: flex; align-items: center; gap: 24rpx; }
+.dock-joined .bar { flex: 1; }
+.dock-mic {
+  /* 与左侧胶囊同高（.bar 是 104rpx） */
+  width: 104rpx; height: 104rpx;
+  border-radius: 9999rpx;
+  background: var(--tk-primary, #2b142c);
+  color: var(--tk-primary-on, #ffffff);
+  display: flex; align-items: center; justify-content: center;
+  flex: none;
+}
+.dock-mic-ic { width: 40rpx; height: 40rpx; font-size: 40rpx; line-height: 40rpx; }
+.bar-pending-ic { width: 44rpx; height: 44rpx; font-size: 44rpx; flex: none; }
+.bar-pending-check { width: 40rpx; height: 40rpx; font-size: 40rpx; flex: none; }
+
+/* 底部按钮状态未就绪时的骨架：圆角条 + 渐变扫过（不依赖 mask） */
+.dock-skeleton {
+  width: 100%;
+  height: 104rpx;
+  border-radius: 9999rpx;
+  background: linear-gradient(
+    90deg,
+    rgba(19, 19, 17, 0.06) 25%,
+    rgba(19, 19, 17, 0.12) 50%,
+    rgba(19, 19, 17, 0.06) 75%
+  );
+  background-size: 200% 100%;
+  animation: dock-shimmer 1.2s linear infinite;
+}
+@keyframes dock-shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
+/*
+ * 录音中：底部多重渐变光，亮度/缩放跟随麦克风强度（--rec-level 由页面 setData 给 0–1）。
+ * ⚠️ 模拟器没有麦克风 ⇒ 不会收到音量 ⇒ recLevel=0 ⇒ 这一层根本不渲染。
+ */
+.rec-glow {
+  position: fixed;
+  left: -12%;
+  right: -12%;
+  bottom: -12vh;
+  height: 46vh;
+  z-index: 90;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 80% at 28% 100%, rgba(188, 166, 255, 0.7), rgba(188, 166, 255, 0) 70%),
+    radial-gradient(55% 75% at 72% 100%, rgba(140, 226, 192, 0.62), rgba(140, 226, 192, 0) 72%),
+    radial-gradient(50% 70% at 50% 100%, rgba(150, 192, 255, 0.62), rgba(150, 192, 255, 0) 75%);
+  opacity: var(--rec-level, 0);
+  transform: scale(calc(0.92 + var(--rec-level, 0) * 0.12));
+  transition: opacity 80ms linear, transform 80ms linear;
+  filter: blur(20rpx);
+}
+
+/* ══════════ 排行榜抽屉（当前页展开；不展示语音） ══════════ */
+.bd {
+  display: flex;
+  flex-direction: column;
+  /* ⭐ 固定高度（由页面按「胶囊底边+8px → 屏幕底部」算好，内联给） */
+  box-sizing: border-box;
+}
+.bd-head { display: flex; align-items: center; justify-content: space-between; padding: 32rpx 0 24rpx; }
+.bd-title { display: flex; align-items: center; gap: 16rpx; font-size: 40rpx; font-weight: 600; color: var(--tk-page-on, #131311); }
+.bd-title-ic { width: 44rpx; height: 44rpx; font-size: 44rpx; }
+.bd-close { width: 64rpx; height: 64rpx; display: flex; align-items: center; justify-content: center; }
+.bd-close-ic { width: 40rpx; height: 40rpx; font-size: 40rpx; color: var(--tk-page-on, #131311); }
+.bd-summary {
+  padding: 18rpx 0;
+  border-top: 2rpx solid var(--tk-line, rgba(19,19,17,0.08));
+  border-bottom: 2rpx solid var(--tk-line, rgba(19,19,17,0.08));
+  text-align: center; font-size: 22rpx; color: var(--tk-page-on-50, rgba(19,19,17,0.5));
+}
+.bd-list { flex: 1; height: 0; }
+.bd-row { display: flex; align-items: center; height: 80rpx; gap: 16rpx; }
+.bd-rank { width: 36rpx; flex: none; font-size: 24rpx; color: var(--tk-page-on-50, rgba(19,19,17,0.5)); text-align: center; }
+.bd-r1 { color: #21b99b; }
+.bd-r2 { color: #8b5cf6; }
+.bd-r3 { color: #f59e0b; }
+.bd-ava { width: 48rpx; height: 48rpx; border-radius: 9999rpx; flex: none; background: var(--tk-surface, #f6f6f6); }
+.bd-name-wrap { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8rpx; }
+.bd-name { font-size: 28rpx; color: var(--tk-page-on, #131311); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bd-name-me { color: #21b99b; }
+.bd-me { font-size: 24rpx; color: var(--tk-page-on-50, rgba(19,19,17,0.5)); }
+.bd-time { flex: none; font-size: 22rpx; color: var(--tk-page-on-50, rgba(19,19,17,0.5)); }
+.bd-score { flex: none; width: 96rpx; text-align: right; font-size: 30rpx; font-weight: 700; }
+.bd-a { color: #21b99b; }
+.bd-b { color: #8b5cf6; }
+.bd-c { color: #f59e0b; }
+.bd-d { color: #9a8c3a; }
+.bd-chev { width: 26rpx; height: 26rpx; font-size: 26rpx; flex: none; color: var(--tk-page-on, #131311); opacity: 0.5; }
+.bd-foot {
+  margin-top: 16rpx; padding-top: 24rpx;
+  border-top: 2rpx solid var(--tk-line, rgba(19,19,17,0.08));
+  text-align: center; font-size: 24rpx; color: var(--tk-page-on-50, rgba(19,19,17,0.5));
+}
+
+/* ══════════ 排行榜：遮罩 + 固定白色面板（用户 2026-12-01 定） ══════════ */
+.bd-mask {
+  position: fixed; left: 0; right: 0; top: 0; bottom: 0;
+  background: rgba(0, 0, 0, 0.45);
+  opacity: 0; pointer-events: none;
+  transition: opacity 220ms ease;
+  z-index: 200;
+}
+.bd-mask-on { opacity: 1; pointer-events: auto; }
+.bd-panel {
+  position: fixed; left: 0; right: 0; bottom: 0;
+  z-index: 201;
+  background: var(--tk-page, #ffffff);
+  border-radius: 32rpx 32rpx 0 0;
+  transform: translateY(100%);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 260ms ease, opacity 260ms ease;
+}
+.bd-panel-on { transform: translateY(0); opacity: 1; pointer-events: auto; }
+.bd { display: flex; flex-direction: column; box-sizing: border-box; padding: 0 40rpx calc(16rpx + env(safe-area-inset-bottom)); }
+
+/* ⭐ 首屏加载（等第一批列表 + S1 音频） */
+.boot-load {
+  position: fixed; left: 0; right: 0; top: 0; bottom: 0;
+  z-index: 60;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 24rpx;
+  background: var(--tk-page, #ffffff);
+  color: var(--tk-page-on, #131311);
+}
+.boot-spin { width: 48rpx; height: 48rpx; font-size: 48rpx; animation: boot-spin 0.9s linear infinite; }
+.boot-load-t { font-size: 28rpx; color: var(--tk-page-on, #131311); }
+@keyframes boot-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }

@@ -56,53 +56,35 @@ describe('cookieRankFactor —— 名次分位 → 系数', () => {
   })
 })
 
-describe('cookieAwardOf —— 攻克才给饼干', () => {
-  const base = { difficulty: 1 as const, percentile: 0, sampleSize: 100 }
+describe('cookieAwardOf —— 分数 × 难度系数', () => {
+  const base = { difficulty: 2 as const, percentile: 0, sampleSize: 0 }
 
-  it('⭐ 首次攻克（没有历史最好）⇒ 只要 > 85 就给', () => {
-    expect(cookieAwardOf({ ...base, score: 86, bestInSentence: null }).earned).toBe(20)
+  it('新句：round(score × 难度系数)', () => {
+    expect(cookieAwardOf({ ...base, score: 80, bestInSentence: null }).earned).toBe(56) // B1 0.7
+    expect(cookieAwardOf({ ...base, difficulty: 0, score: 90, bestInSentence: null }).earned).toBe(45) // A1 0.5
+    expect(cookieAwardOf({ ...base, difficulty: 5, score: 80, bestInSentence: null }).earned).toBe(80) // C2 1.0
+    expect(cookieAwardOf({ ...base, difficulty: 1, score: 33, bestInSentence: null }).earned).toBe(20) // A2 0.6 → 19.8
   })
 
-  it('⭐⭐ **严格大于**：正好 85 不算攻克', () => {
-    expect(cookieAwardOf({ ...base, score: 85, bestInSentence: null }).earned).toBe(0)
+  it('重录：max(score − 前高, 0) × 难度系数', () => {
+    expect(cookieAwardOf({ ...base, score: 88, bestInSentence: 80 }).earned).toBe(6) // 8 × 0.7 = 5.6
+    expect(cookieAwardOf({ ...base, score: 80, bestInSentence: 80 }).earned).toBe(0)
+    expect(cookieAwardOf({ ...base, score: 75, bestInSentence: 80 }).earned).toBe(0)
   })
 
-  it('⭐ 攻克线随个人最好抬高：最好 90 ⇒ 91 才给', () => {
-    expect(cookieAwardOf({ ...base, score: 90, bestInSentence: 90 }).earned).toBe(0)
-    expect(cookieAwardOf({ ...base, score: 91, bestInSentence: 90 }).earned).toBe(20)
+  it('难度未知（老内容 / null）按 A1 0.5', () => {
+    expect(cookieAwardOf({ ...base, difficulty: null, score: 80, bestInSentence: null }).earned).toBe(40)
   })
 
-  it('⭐ 最好分低于 85 时，线仍然是 85（不会被拉低）', () => {
-    expect(cookieAwardOf({ ...base, score: 86, bestInSentence: 60 }).passLine).toBe(COOKIE_PASS_LINE)
-    expect(cookieAwardOf({ ...base, score: 80, bestInSentence: 60 }).earned).toBe(0)
+  it('⚠️ 脏数据不抛：分数/前高非数字都当 0', () => {
+    expect(cookieAwardOf({ ...base, score: Number.NaN, bestInSentence: null }).earned).toBe(0)
+    expect(cookieAwardOf({ ...base, score: 90, bestInSentence: Number.NaN }).earned).toBeGreaterThan(0)
   })
 
-  it('难度基准参与计算：B2 句 × 100% = 40', () => {
-    expect(cookieAwardOf({ ...base, difficulty: 3, score: 90, bestInSentence: null }).earned).toBe(40)
-  })
-
-  it('名次系数参与计算：B2 × 10% = 4', () => {
-    expect(
-      cookieAwardOf({ ...base, difficulty: 3, score: 90, bestInSentence: null, percentile: 0.95 })
-        .earned,
-    ).toBe(4)
-  })
-
-  it('⚠️ 名次差到 10% 时不为 0 —— 圆整后是 1（A1 10 × 0.1）', () => {
-    expect(
-      cookieAwardOf({ ...base, difficulty: 0, score: 90, bestInSentence: null, percentile: 0.95 })
-        .earned,
-    ).toBe(1)
-  })
-
-  it('passLine / base / rankFactor 都回给端侧（明细要能解释"为什么是这个数"）', () => {
-    const a = cookieAwardOf({ ...base, score: 92, bestInSentence: 88, difficulty: 2 })
-    expect(a).toEqual({ earned: 30, passLine: 88, base: 30, rankFactor: 1 })
-  })
-
-  it('⚠️ 脏数据不抛：best 是 NaN / 负数都当"没有历史"', () => {
-    expect(cookieAwardOf({ ...base, score: 86, bestInSentence: Number.NaN }).passLine).toBe(85)
-    expect(cookieAwardOf({ ...base, score: 86, bestInSentence: -5 }).passLine).toBe(85)
+  it('rankFactor 恒 1、base = 系数 × 100（明细可解释）', () => {
+    const a = cookieAwardOf({ ...base, difficulty: 3, score: 90, bestInSentence: null })
+    expect(a.rankFactor).toBe(1)
+    expect(a.base).toBe(80)
   })
 })
 

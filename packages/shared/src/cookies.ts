@@ -144,17 +144,33 @@ export interface CookieAward {
  *    可以无限重复拿。
  */
 export function cookieAwardOf(input: CookieAwardInput): CookieAward {
-  const base = cookieBaseOf(input.difficulty)
+  /**
+   * ⭐⭐ 饼干发放（用户 2026-12-01 定）—— 只看**分数 × 难度系数**，不再有排名系数：
+   *   · 新句：earned = round(score × factor)
+   *   · 重录：earned = round(max(score − 我在这句的历史最好, 0) × factor)
+   *   · factor：A1 0.5 / A2 0.6 / B1 0.7 / B2 0.8 / C1 0.9 / C2 1.0
+   * ⚠️ "新句"只有一个判据：`bestInSentence` 为 null（这句上没有任何已确认的成绩）。
+   */
+  const factors: Record<number, number> = { 0: 0.5, 1: 0.6, 2: 0.7, 3: 0.8, 4: 0.9, 5: 1 }
+  const level = Number(input.difficulty ?? 0)
+  const factor = factors[Number.isFinite(level) ? level : 0] ?? 0.5
   const best = Number.isFinite(input.bestInSentence ?? NaN)
     ? Math.max(0, Number(input.bestInSentence))
     : 0
-  const passLine = Math.max(COOKIE_PASS_LINE, best)
-  const rankFactor = cookieRankFactor(input.percentile, input.sampleSize)
-
-  const earned = input.score > passLine ? Math.round(base * rankFactor) : 0
-  return { earned, passLine, base, rankFactor }
+  const isNew = input.bestInSentence === null || input.bestInSentence === undefined
+  const score = Math.max(0, Number(input.score) || 0)
+  const earned = isNew
+    ? Math.round(score * factor)
+    : Math.round(Math.max(score - best, 0) * factor)
+  return {
+    earned,
+    /** ⚠️ 攻克线保留给旧 UI（"还差 N 分"），不再参与发放 */
+    passLine: Math.max(COOKIE_PASS_LINE, best),
+    /** 难度系数 ×100（明细里解释"为什么是这个数"用） */
+    base: Math.round(factor * 100),
+    rankFactor: 1,
+  }
 }
-
 /**
  * ⭐ **距离攻克还差多少分** —— 给「没拿到时不显示 0，改显示还差多少」用（prd §7.6）。
  *

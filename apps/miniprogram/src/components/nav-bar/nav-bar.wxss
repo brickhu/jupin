@@ -63,7 +63,9 @@
 .nv-title {
   font-size: 32rpx;
   font-weight: 600;
-  color: var(--tk-page-on, #131311);
+  /* ⚠️ 必须是 inherit：首页会用 title-style 把「句子 fg」写在 .nv-title-wrap 上，
+     这里再写死一个 color 就把那个覆盖掉了（暗色下标题又会变白） */
+  color: inherit;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -143,4 +145,26 @@
   border-right: 8rpx solid transparent;
   border-top: 10rpx solid currentColor;
   opacity: 0.8;
+}
+
+/* ⭐ 首页：头像 + 能量环 + 连战小字 */
+.nv-ava-wrap { position: relative; width: 72rpx; height: 72rpx; display: flex; align-items: center; justify-content: center; flex: none; }
+.nv-ring {
+  position: absolute; left: 0; top: 0;
+  width: 72rpx; height: 72rpx;
+  border-radius: 50%;
+  -webkit-mask: radial-gradient(circle, transparent 0 78%, #000 78% 100%);
+  mask: radial-gradient(circle, transparent 0 78%, #000 78% 100%);
+  transition: none;
+}
+.nv-ava-wrap .nv-avatar { width: 60rpx; height: 60rpx; position: relative; z-index: 1; }
+.nv-streak { margin-left: 8rpx; font-size: 22rpx; color: var(--tk-page-on, #131311); opacity: 0.75; white-space: nowrap; }
+
+/* ⭐ 头像外圈的能量环（base64 SVG 图片，兼容性优于 conic-gradient） */
+.nv-ring-img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 72rpx;
+  height: 72rpx;
 }
