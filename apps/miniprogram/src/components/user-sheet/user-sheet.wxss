@@ -1,29 +1,13 @@
 /**
- * ⚠️ **存量**：和 nav-bar.wxss 一样，是标准生效前的手写语义类（未迁移）——
- *    现行标准与改动方式见那个文件顶部的说明 / docs/research/styling-decision.md。
+ * 用户面板（设计稿：1. pages/index/userpanner，用户 2026-12-02 定）。
+ * 结构：头像+昵称+编辑 / 通知铃铛 → 三张卡 → 菜单。
+ * ⚠️ 存量手写语义类（标准生效前的那批），改动方式见 docs/research/styling-decision.md。
  */
 
 .us-head {
   display: flex;
   align-items: center;
-  padding: 20rpx 0 28rpx;
-}
-
-/* 整块可点 —— 加个按下反馈，不然"修改"两个字看起来像装饰 */
-.us-head-hover {
-  opacity: 0.6;
-}
-
-/* 改头像 / 改昵称的入口。放在最右边，不抢昵称的位置 */
-.us-edit {
-  margin-left: auto;
-  flex-shrink: 0;
-  padding: 8rpx 20rpx;
-  border-radius: 999rpx;
-  /* ⚠️ 强调色一律走 accent（写死的靛蓝属于已废弃的 brand，见 uno.config 的说明） */
-  background: var(--tk-accent-soft, rgba(239, 114, 3, 0.08));
-  color: var(--tk-accent, #ef7203);
-  font-size: 22rpx;
+  padding: 20rpx 0 32rpx;
 }
 
 .us-avatar {
@@ -34,14 +18,16 @@
   flex-shrink: 0;
 }
 
-.us-idcol {
+.us-namecol {
   flex: 1;
   margin-left: 24rpx;
-  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  min-width: 0;
 }
 
 .us-name {
-  display: block;
   font-size: 34rpx;
   font-weight: 600;
   color: var(--tk-page-on, #131311);
@@ -50,72 +36,132 @@
   text-overflow: ellipsis;
 }
 
-/* ⭐ 名字下面那一行：能量与饼干**并列**（2026-10 加饼干入口）。
-   ⚠️ 用 flex 而不是两段 inline：小程序里 block 元素并排要靠 flex 才稳，
-      而且分隔符那条竖线也要跟着基线对齐。 */
-.us-subs {
+.us-pencil {
+  width: 32rpx;
+  height: 32rpx;
+  font-size: 32rpx;
+  color: var(--tk-page-on, #131311);
+  opacity: 0.55;
+  flex: none;
+}
+
+.us-bell {
   display: flex;
   align-items: center;
-  margin-top: 8rpx;
+  gap: 8rpx;
+  flex: none;
+  padding: 8rpx;
 }
 
-.us-sub {
-  font-size: 24rpx;
-  /* ⚠️ "淡一点的正文"用 page.on 加透明度（没有单独的 muted token，见 uno.config 的废弃说明） */
+.us-bell-n {
+  font-size: 28rpx;
   color: var(--tk-page-on, #131311);
-  opacity: 0.6;
+  opacity: 0.75;
 }
 
-/* ⚠️ 分隔符给一点左右间距 —— 贴着数字会看成"数字的一部分"（比如 20| 🍪）。 */
-.us-sub-sep {
+.us-bell-ic {
+  width: 36rpx;
+  height: 36rpx;
+  font-size: 36rpx;
+  color: var(--tk-page-on, #131311);
+}
+
+/* ── 三张卡 ─────────────────────────────────────────── */
+.us-stats {
+  display: flex;
+  gap: 16rpx;
+  margin-bottom: 24rpx;
+}
+
+.us-stat {
+  flex: 1;
+  min-width: 0;
+  padding: 20rpx 20rpx 16rpx;
+  border-radius: 16rpx;
+  background: var(--tk-surface, #f6f6f6);
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.us-stat-hover { opacity: 0.75; }
+
+.us-stat-k {
   font-size: 22rpx;
+  color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5));
+}
+
+.us-stat-vrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8rpx;
+}
+
+.us-stat-v {
+  font-size: 32rpx;
+  font-weight: 600;
   color: var(--tk-page-on, #131311);
-  opacity: 0.35;
-  margin: 0 14rpx;
+  white-space: nowrap;
 }
 
-/* ⚠️ 这两段现在**都可点**（分别进能量页 / 饼干页），所以按下要给反馈 ——
-   而父级 us-head 的 hover 反馈是整块变的，分不出点的是哪一段。
-   这一条只让被点的那一段自己变。 */
-.us-sub-hover {
-  opacity: 0.6;
+.us-stat-ring {
+  width: 40rpx;
+  height: 40rpx;
+  flex: none;
 }
 
-/* ⭐ 菜单 —— 一行一个入口。
-   ⚠️ 这里原来是一整张「等级徽章」阶梯（.us-sec / .us-scroll / .us-item* / .us-foot*），
-      已按产品要求整体去掉：拉开面板是来找入口的，不是来读等级表的。 */
+.us-stat-emoji {
+  font-size: 32rpx;
+  line-height: 1;
+  flex: none;
+}
+
+/* ── 菜单 ───────────────────────────────────────────── */
 .us-menu {
-  margin-top: 8rpx;
-  border-top: 1rpx solid var(--tk-line, #f0f0f0);
+  /* 第一条上面不画线：它是头部的收尾，画了会像多出一截 */
 }
 
 .us-menu-item {
   display: flex;
   align-items: center;
-  padding: 26rpx 0;
-  border-bottom: 1rpx solid var(--tk-line, #f0f0f0);
+  height: 104rpx;
+  border-bottom: 2rpx solid var(--tk-line, rgba(19, 19, 17, 0.08));
 }
 
-.us-menu-hover {
-  opacity: 0.55;
+.us-menu-hover { opacity: 0.6; }
+
+/* 最后一条不画底边：列表到此结束，留一条线像还有下一项 */
+.us-menu-item-last {
+  border-bottom: none;
 }
 
 .us-menu-icon {
-  width: 48rpx;
-  font-size: 30rpx;
-  flex-shrink: 0;
+  width: 36rpx;
+  height: 36rpx;
+  font-size: 36rpx;
+  color: var(--tk-page-on, #131311);
+  flex: none;
 }
 
 .us-menu-label {
   flex: 1;
-  font-size: 28rpx;
+  margin-left: 20rpx;
+  font-size: 30rpx;
   color: var(--tk-page-on, #131311);
 }
 
-/* 右箭头：让「这一行可以点」这件事不用猜 */
+.us-menu-count {
+  font-size: 28rpx;
+  color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5));
+  margin-right: 8rpx;
+}
+
 .us-menu-arrow {
-  flex-shrink: 0;
-  font-size: 32rpx;
+  width: 28rpx;
+  height: 28rpx;
+  font-size: 28rpx;
   color: var(--tk-page-on, #131311);
-  opacity: 0.4;
+  opacity: 0.5;
+  flex: none;
 }

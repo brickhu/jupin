@@ -14,54 +14,52 @@
      做成兄弟之后各管各的：遮罩挡滚动，面板只挡住自己的点击。
 -->
 <bottom-sheet show="{{show}}" bind:close="onClose">
-    <!-- ⭐ 整块可点 = 补 / 改头像和昵称（没起过名字走加入页，否则走修改资料页） -->
-    <view class="us-head" bindtap="onEditProfile" hover-class="us-head-hover">
-      <!-- ⚠️ 没配过头像就画占位图，理由见 nav-bar.wxml 里那段说明 -->
-      <image class="us-avatar" src="{{avatarSrc || avatarPlaceholder}}" mode="aspectFill" />
-      <view class="us-idcol">
-        <text class="us-name">{{nickname}}</text>
-        <!-- ⭐ 名字下面这一行 = **手上能动用的两样东西**，并列：能量与饼干。
-             ⚠️ 它们是一类：都回答「我现在能做什么」——
-                能量决定还能挑战几次（也能补签），饼干能换成能量。
-             ⚠️ 连续天数不在这里（它在首页的状态卡、「我的主页」，以及菜单里的
-                「连战记录」）。
-             ⚠️ 2026-10 之前这里还有「❄️ 解冻卡 N 张」—— 解冻卡已整体作废（prd §7.8）。 -->
-        <!--
-          ⚠️⚠️ 两段都各自用 **catchtap** 接点击：
-              外面整块 us-head 是「改资料」，用 bindtap 的话点它们会连带跳去改资料；
-              catch 阻止冒泡，父级那个 bindtap 就不会触发。
-          ⚠️ 只写 emoji + 数字 + ›（不写「能量」「饼干」两个词）：
-              这两个符号在全站已经是它们各自的固定符号，而这一行要塞两样东西，
-              带上词就挤成两行 —— 那比"少一个词"更难认。
-        -->
-        <view class="us-subs">
-          <text class="us-sub" catchtap="onOpenEnergy" hover-class="us-sub-hover">⚡ {{energy}} ›</text>
-          <text class="us-sub-sep">|</text>
-          <text class="us-sub" catchtap="onOpenCookies" hover-class="us-sub-hover">🍪 {{cookies.balance}} ›</text>
-        </view>
-      </view>
-      <text class="us-edit">{{named ? '修改' : '设置'}}</text>
+  <!-- ⭐ 头部：头像 + 昵称 + 编辑；右侧是通知铃铛（用户 2026-12-02 定，按设计稿） -->
+  <view class="us-head">
+    <image class="us-avatar" src="{{avatarSrc || avatarPlaceholder}}" mode="aspectFill" bindtap="onEditProfile" />
+    <view class="us-namecol" bindtap="onEditProfile">
+      <text class="us-name">{{nickname}}</text>
+      <ui-icon class="us-pencil" name="mdi:pencil-outline" />
     </view>
+    <view class="us-bell" catchtap="onNotice">
+      <text class="us-bell-n">{{noticeCount}}</text>
+      <ui-icon class="us-bell-ic" name="mdi:bell-outline" />
+    </view>
+  </view>
 
-    <!-- ⚠️ 这里原来有一排数字（三个成长值 → 后来是饼干的两个位置），已按产品要求去掉：
-         **它和名字下面那行重复** —— 那一行已经有「🍪 可用」了，
-         而"累计获得"该在「我的饼干」页里看（那一页有余额卡 + 流水，才是它的正位置）。
-         ⚠️ 顺手记下这一排的更早形态：它放过「连续 / 历史最长 / 解冻卡 / 能量」，
-         那些各自搬去了首页状态卡 / 名字下面那行 —— 面板的职责是**找入口**，不是读数。 -->
-
-    <!-- ⭐ 菜单 —— 面板的职责是**找入口**，不是读数。
-         ⚠️ 这里原来是一整张「等级徽章」阶梯（ladder），已按产品要求去掉。
-         ⚠️⚠️ 别把"读数"搬回来：这里先后放过「连续 / 历史最长 / 解冻卡 / 能量」、
-            三个成长值、饼干的两个位置 —— 全部被去掉了。**三维成长值已整体废弃。**
-         菜单项就是下面这些页面入口（参与场次 / 我的收藏 / 我的挑战 / 连战记录 /
-         我的主页 / 通知），每一项都必须是**现成的**页面 ——
-         放一个「敬请期待」，用户下次就学会不再相信这个菜单了。 -->
-    <view class="us-menu">
-      <view class="us-menu-item" wx:for="{{menu}}" wx:key="key"
-            data-key="{{item.key}}" bindtap="onMenuTap" hover-class="us-menu-hover">
-        <ui-icon class="us-menu-icon" name="{{item.icon}}" />
-        <text class="us-menu-label">{{item.label}}</text>
-        <ui-icon class="us-menu-arrow" name="mdi:chevron-right" />
+  <!-- ⭐ 三张卡：能量 / 饼干 / 连战（点它们去各自的详情页） -->
+  <view class="us-stats">
+    <view class="us-stat" catchtap="onOpenEnergy" hover-class="us-stat-hover">
+      <text class="us-stat-k">能量</text>
+      <view class="us-stat-vrow">
+        <text class="us-stat-v">{{energy}}%</text>
+        <image class="us-stat-ring" src="{{energyRing}}" mode="aspectFit" />
       </view>
     </view>
+    <view class="us-stat" catchtap="onOpenCookies" hover-class="us-stat-hover">
+      <text class="us-stat-k">饼干</text>
+      <view class="us-stat-vrow">
+        <text class="us-stat-v">{{cookies.balance}}块</text>
+        <text class="us-stat-emoji">🍪</text>
+      </view>
+    </view>
+    <view class="us-stat" catchtap="onOpenStreak" hover-class="us-stat-hover">
+      <text class="us-stat-k">连战</text>
+      <view class="us-stat-vrow">
+        <text class="us-stat-v">{{streakDays}}天</text>
+        <text class="us-stat-emoji">🔥</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- ⭐ 菜单：入口 + 右侧数字（数字为 undefined 时不显示） -->
+  <view class="us-menu">
+    <view class="us-menu-item {{index === menu.length - 1 ? 'us-menu-item-last' : ''}}" wx:for="{{menu}}" wx:key="key"
+          data-key="{{item.key}}" bindtap="onMenuTap" hover-class="us-menu-hover">
+      <ui-icon class="us-menu-icon" name="{{item.icon}}" />
+      <text class="us-menu-label">{{item.label}}</text>
+      <text wx:if="{{item.count >= 0}}" class="us-menu-count">{{item.count}}</text>
+      <ui-icon class="us-menu-arrow" name="mdi:chevron-right" />
+    </view>
+  </view>
 </bottom-sheet>

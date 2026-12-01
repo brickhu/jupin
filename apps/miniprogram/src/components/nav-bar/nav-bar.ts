@@ -48,40 +48,7 @@ const priv = (ctx: unknown): Internals & AvatarHolder => {
  *    （点了再确认一次身份），加入之后才是头像（点了拉用户面板）。
  *    判据见 store 的 hasJoined —— **与有没有起昵称无关**。
  */
-/** 极简 base64（只处理 ASCII：我们的 SVG 里全是 ASCII） */
-function b64(input: string): string {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
-  let out = ''
-  for (let i = 0; i < input.length; i += 3) {
-    const c1 = input.charCodeAt(i)
-    const c2 = input.charCodeAt(i + 1)
-    const c3 = input.charCodeAt(i + 2)
-    const n = (c1 << 16) | ((Number.isNaN(c2) ? 0 : c2) << 8) | (Number.isNaN(c3) ? 0 : c3)
-    out += chars.charAt((n >> 18) & 63) + chars.charAt((n >> 12) & 63)
-    out += Number.isNaN(c2) ? '=' : chars.charAt((n >> 6) & 63)
-    out += Number.isNaN(c3) ? '=' : chars.charAt(n & 63)
-  }
-  return out
-}
-
-/**
- * ⭐ 能量环 —— 用 **base64 SVG 图片**画，不用 conic-gradient：
- *    WeChat 的 WebView 对 conic-gradient / mask 的支持不稳定（真机实测画不出来）。
- *    SVG 的 stroke-dasharray 按百分比截断，<image> 渲染，兼容性最好。
- */
-function ringSvgDataUri(pct: number): string {
-  const p = Math.max(0, Math.min(100, Math.round(pct)))
-  const r = 30
-  const c = 2 * Math.PI * r
-  const dash = (p / 100) * c
-  const svg =
-    '<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">' +
-    '<circle cx="36" cy="36" r="30" fill="none" stroke="rgba(43,20,44,0.14)" stroke-width="6"/>' +
-    '<circle cx="36" cy="36" r="30" fill="none" stroke="#2b142c" stroke-width="6" ' +
-    'stroke-linecap="round" stroke-dasharray="' + dash.toFixed(2) + ' ' + c.toFixed(2) + '" ' +
-    'transform="rotate(-90 36 36)"/></svg>'
-  return 'data:image/svg+xml;base64,' + b64(svg)
-}
+import { ringDataUri } from '../../lib/ring'
 
 Component({
   properties: {
@@ -101,7 +68,7 @@ Component({
       type: Number,
       value: -1,
       observer(v: number) {
-        this.setData({ ringSrc: v >= 0 ? ringSvgDataUri(v) : '' })
+        this.setData({ ringSrc: v >= 0 ? ringDataUri(v) : '' })
       },
     },
     /** ⭐ 头像右边的小字（如 `5🔥` = 连战天数） */

@@ -1,0 +1,42 @@
+/**
+ * ⭐ 能量环的 data URI —— 用 **base64 SVG 图片**画，不用 conic-gradient：
+ *    WeChat 的 WebView 对 conic-gradient / mask 的支持不稳定（真机实测画不出来）。
+ *    SVG 的 stroke-dasharray 按百分比截断，<image> 渲染，兼容性最好。
+ *
+ * ⚠️ 只处理 ASCII（我们的 SVG 里全是 ASCII），所以这里用极简 base64，
+ *    不依赖 btoa / wx.arrayBufferToBase64。
+ */
+function b64(input: string): string {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+  let out = ''
+  for (let i = 0; i < input.length; i += 3) {
+    const c1 = input.charCodeAt(i)
+    const c2 = input.charCodeAt(i + 1)
+    const c3 = input.charCodeAt(i + 2)
+    const n = (c1 << 16) | ((Number.isNaN(c2) ? 0 : c2) << 8) | (Number.isNaN(c3) ? 0 : c3)
+    out += chars.charAt((n >> 18) & 63) + chars.charAt((n >> 12) & 63)
+    out += Number.isNaN(c2) ? '=' : chars.charAt((n >> 6) & 63)
+    out += Number.isNaN(c3) ? '=' : chars.charAt(n & 63)
+  }
+  return out
+}
+
+/**
+ * @param pct   0–100
+ * @param color 进度弧的颜色（底环固定为同色 14% 透明）
+ * @param size  viewBox 边长（默认 72；显示尺寸由 WXSS 决定）
+ */
+export function ringDataUri(pct: number, color = '#2b142c', size = 72): string {
+  const p = Math.max(0, Math.min(100, Math.round(pct)))
+  const stroke = 6
+  const r = size / 2 - stroke
+  const c = 2 * Math.PI * r
+  const dash = (p / 100) * c
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '">' +
+    '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="' + color + '" stroke-opacity="0.14" stroke-width="' + stroke + '"/>' +
+    '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="' + color + '" stroke-width="' + stroke + '" ' +
+    'stroke-linecap="round" stroke-dasharray="' + dash.toFixed(2) + ' ' + c.toFixed(2) + '" ' +
+    'transform="rotate(-90 ' + size / 2 + ' ' + size / 2 + ')"/></svg>'
+  return 'data:image/svg+xml;base64,' + b64(svg)
+}

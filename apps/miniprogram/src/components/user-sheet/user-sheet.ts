@@ -1,6 +1,6 @@
 import type { StreakView } from '@jushuo/shared'
 
-import { fetchMe } from '../../lib/api/client'
+import { fetchMe, listFavorites } from '../../lib/api/client'
 import { openJoinPage, openProfilePage } from '../../lib/join'
 import { resolveCloudFileUrl } from '../../lib/cloud-file'
 import {
@@ -13,6 +13,7 @@ import {
   openStreakPage,
 } from '../../lib/challenges'
 import * as me from '../../lib/store'
+import { ringDataUri } from '../../lib/ring'
 
 /**
  * 组件实例上的**私有字段**（不参与渲染）。
@@ -46,19 +47,11 @@ const priv = (ctx: unknown): Internals => {
  *    只有一处，不在页面里手写字体类名。
  */
 const MENU = [
-    { key: 'participations', icon: 'mdi:target', label: '参与场次' },
-    // ⭐ 收藏排在「参与场次」后面：都是「我收藏/我参与过的东西」这一类的入口
-    // ⚠️ 用**星**（clarity:favorite-line）而不是心：用户 2026-09 定的口径是
-    //    「收藏 = clarity 的 favorite」，而 Clarity 的 favorite 画的是**五角星**。
-    //    这里原来挂 mdi:heart-outline（心）—— 同一个概念在一处是星、一处是心，说不通。
-    { key: 'collection', icon: 'clarity:favorite-line', label: '我的收藏' },
+    { key: 'participations', icon: 'mdi:book-open-outline', label: '读过的句子' },
+    { key: 'collection', icon: 'clarity:favorite-line', label: '收藏的句子' },
     { key: 'challenges', icon: 'mdi:clipboard-text-outline', label: '我的挑战' },
-    // ⭐ 连战记录排在这三个战绩入口的最后：它和它们是同一类 ——
-    //    「我走到哪了」。⚠️ 别把它塞进「我的主页」里面当二级入口：
-    //    那一页是**给别人看**的（对外展示），连战日历只给自己看。
     { key: 'streak', icon: 'mdi:fire', label: '连战记录' },
-    { key: 'home', icon: 'mdi:home', label: '我的主页' },
-    { key: 'notice', icon: 'mdi:bell-outline', label: '通知' },
+    { key: 'home', icon: 'mdi:home', label: '个人主页' },
   ] as const
 
 Component({
@@ -104,7 +97,16 @@ Component({
      *    ⚠️ 直接把名字交给 <ui-icon name="…"> 渲染 —— wxml 拿不到 TS 函数，
      *      所以这里不能存"类名"，只能存名字。
      */
-    menu: MENU,
+    menu: MENU as unknown as { key: string; icon: string; label: string; count?: number }[],
+    /** ⭐ 三张卡与菜单的数字（全部来自 store / 收藏接口） */
+    challengedCount: 0,
+    challengedRounds: 0,
+    streakDays: 0,
+    favoritesCount: 0,
+    /** 通知数（还没有通知系统，恒 0） */
+    noticeCount: 0,
+    /** 能量环的 SVG data URI */
+    energyRing: '',
   },
 
   lifetimes: {
@@ -138,6 +140,22 @@ Component({
         conqueredCount: p?.conqueredCount ?? 0,
         energy: p?.energy ?? 0,
         cookies: p?.cookies ?? { total: 0, balance: 0 },
+        challengedCount: p?.challengedCount ?? 0,
+        challengedRounds: p?.challengedRounds ?? 0,
+        streakDays: p?.streak?.streakDays ?? 0,
+        energyRing: ringDataUri(p?.energy ?? 0, '#2b142c'),
+      })
+      /** ⭐ 菜单右侧的数字：按 key 填，避免在 WXML 里写分支 */
+      this.setData({
+        menu: MENU.map((m) => {
+          const countMap: Record<string, number> = {
+            participations: p?.challengedCount ?? 0,
+            collection: this.data.favoritesCount,
+            challenges: p?.challengedRounds ?? 0,
+            streak: p?.streak?.streakDays ?? 0,
+          }
+          return { ...m, count: countMap[m.key] }
+        }),
       })
 
       // ⚠️ 库里存的是 cloud:// fileID，不能直接给 <image src> —— 先换成临时地址。
@@ -162,6 +180,14 @@ Component({
         me.applyProfile(await fetchMe())
       } catch (err) {
         console.warn('[user-sheet] 刷新用户资料失败：' + (err as Error).message)
+      }
+      /** ⭐ 收藏数：菜单要显示「收藏的句子 N」；失败就沿用上次的数字 */
+      try {
+        const r = await listFavorites()
+        this.setData({ favoritesCount: r.items.length })
+        this.refreshView()
+      } catch {
+        /* 拉不到就不显示数字，不影响面板 */
       }
     },
 
@@ -241,6 +267,17 @@ Component({
     onOpenCookies() {
       this.triggerEvent('close')
       openCookiesPage()
+    },
+
+    /** ⭐ 连战卡 → 连战记录页 */
+    onOpenStreak() {
+      this.triggerEvent('close')
+      openStreakPage()
+    },
+
+    /** 右上角铃铛 —— 通知系统还没做，先诚实说一句 */
+    onNotice() {
+      wx.showToast({ title: '暂无通知', icon: 'none' })
     },
 
     onClose() {
