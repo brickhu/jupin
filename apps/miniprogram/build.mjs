@@ -127,7 +127,17 @@ if (missing.length > 0) {
  *      复制几份无所谓；有状态的复制几份就是几个世界。
  */
 /** 有状态、必须全局唯一的那几个模块（源码路径，不带扩展名） */
-const SHARED_STATEFUL = [resolve(SRC, 'lib/store'), resolve(SRC, 'lib/api/client')]
+const SHARED_STATEFUL = [
+  resolve(SRC, 'lib/store'),
+  resolve(SRC, 'lib/api/client'),
+  /**
+   * ⭐ `focus-article` 是「回首页并锁定那一句」的一次性投递箱 —— 它**跨页面**：
+   *    列表页写、首页读。不外置的话就是两份 module state：
+   *    列表页把 id 塞进自己那份、首页读自己那份（永远是 null）——
+   *    表现正是「能跳回首页，但没停到那一句」（用户 2026-12 实测）。
+   */
+  resolve(SRC, 'lib/focus-article'),
+]
 
 /** 递归列出目录下所有 .js 产物 */
 function walkJs(dir) {
@@ -563,6 +573,8 @@ function assertSharedModulesExternal() {
   const shared = [
     ['store', ['arenaOf', 'applyProfile', 'getState']],
     ['api/client', ['submitReading', 'fetchMe']],
+    // ⚠️ 一次性投递箱也跨页面（列表页写、首页读），被内联就是两份，锁定永远不生效
+    ['focus-article', ['takeFocusArticle', 'setFocusArticle']],
   ]
   const problems = []
 
