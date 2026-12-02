@@ -405,15 +405,17 @@ const params = {
   // 容器启动时跑迁移 + 自举建库。⚠️ 多副本时关掉（会并发迁移），本项目副本数为 1
   AUTO_MIGRATE: 'true',
   /**
-   * ⭐ 云上 Dockerfile 的 CMD 不 seed，不开这个 dev 环境就是空句库（真机朗读页读不到正文）。
+   * ⛔ **部署不灌库**（2026-12 用户定）。
    *
-   * ⚠️⚠️ **必须先看环境变量**：`.github/workflows/deploy.yml` 会把仓库变量
-   *    `vars.SEED_ON_START` 传进来，用来做"prod 首次部署灌一次种子"。
-   *    这里原来是硬编码 `target === 'dev' ? 'true' : 'false'` ⇒ 那个 Variable
-   *    从来没有被读过，**prod 首次部署灌种子这条路是假的**（文档与 workflow 注释都以为它生效）。
-   * ⚠️ 缺省仍然是"dev 开 / prod 关"：prod 每次冷启动都灌种子既慢又没必要。
+   * 句库只由**管理台 / 后台接口**写入；部署过程不许往库里塞内容 ——
+   * 否则一次冷启动就可能把运营改过的东西顶掉，或者在一个"刚清完库"的环境里
+   * 悄悄灌回一批老句子，而部署日志看不出发生过这件事。
+   *
+   * ⚠️ 这里**显式写 false**（不是省略）：云托管的环境变量是**持久**的，
+   *    省略等于沿用上一次部署的值（以前 dev 是 true）—— 那就不是"关掉"了。
+   * ⚠️ 本地开发不受影响：本机容器走 entrypoint 的 `pnpm seed`（那是**开发**动作，不是部署）。
    */
-  SEED_ON_START: process.env.SEED_ON_START ?? (target === 'dev' ? 'true' : 'false'),
+  SEED_ON_START: 'false',
   // 深度自检（/health?deep=1）：只在 dev 开 —— 它会真的调微信开放接口和对象存储
   DIAG_ENABLED: target === 'dev' ? 'true' : 'false',
   // --reset 时删库重建；否则明确关掉，避免误删

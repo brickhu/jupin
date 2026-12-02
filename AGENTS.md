@@ -322,7 +322,7 @@ fix(plan C3): prod 建库后迁移 0031 才跑得通
 
 ### 合并与发布
 
-`dev` / `main` 是 **push 即部署**（带 `AUTO_MIGRATE`，dev 还有 `SEED_ON_START`）—— 所以**合并即发布**。
+`dev` / `main` 是 **push 即部署**（带 `AUTO_MIGRATE`；**部署不灌库**，见 §4.5）—— 所以**合并即发布**。
 > ⚠️ 2026-09 实况：**CI 那条路当时产不出版本**（push 到 dev 没有新版本），
 > 期间一直用 `pnpm deploy:dev` 手动发布；这条待查（见 plan C9）。
 > ⚠️ 另外 `pnpm deploy:prod --reset` 已被**硬拦**（它会 DROP 生产库，而部署带 `--noConfirm`）。
@@ -800,7 +800,7 @@ node tools/dev-unlock.mjs --user <id>   # 只解锁某一个
 |---|---|---|---|
 | 1 | dev 服务已部署且在跑 | `curl <dev域名>/health` 返回 200 | `pnpm deploy:dev` |
 | 2 | 表结构是新版 | `existingTables` 里有 **`articles`**；还是 `arenas`/`arena_entries` 即停在旧 schema | `pnpm deploy:dev --reset` |
-| 3 | 句库不为空 | `articleCount` 不为 0 / null | `SEED_ON_START=true`（deploy 工具已带上） |
+| 3 | 句库不为空 | `articleCount` 不为 0 / null | **部署不灌库**（2026-12 定）：句库只由管理台写入 → 先跑 `pnpm admin` 建内容 |
 | 4 | 正文文件在镜像里 | `/health?deep=1` 的 `content.ok` = true 且 **`missingCount` 为空** | Dockerfile 已 `COPY content` |
 | 5 | ⚠️「开放接口服务」已开启 | `/health?deep=1` 的 `storage.auth` = `ok` | ⛔ 只能在控制台点（见下） |
 
@@ -822,7 +822,7 @@ node tools/dev-unlock.mjs --user <id>   # 只解锁某一个
 ⭐ 判据 ① 更有信息量（区分「sidecar 不在」与「sidecar 在但请求没匹配」）。两个易混失败：**404 + 空 body + 无 seqid + DNS 是公网 IP** = 完全没被接管；`errcode: 85107` = 走通了但**路径不在白名单**。
 `@wxcloud/cli` 没有任何云调用命令，这一步没有命令行途径。
 
-**为什么句库靠 `SEED_ON_START` 而不是 `pnpm seed:cloud`**：云上 `Dockerfile` 的 `CMD` 只有 `node index.mjs`，不像本地开发镜像自动 seed；而 `seed:cloud` 走数据库外网地址，要先在控制台开公网入口。`SEED_ON_START` 让容器启动时自己灌（幂等 upsert）。
+**部署不灌库**（2026-12 用户定）：`SEED_ON_START` 在部署脚本里**显式写成 `false`**，句库只由**管理台 / 后台接口**写入。理由：容器冷启动时偷偷灌一批老句子，会把运营改过的内容顶掉，而且部署日志里看不出来。本地开发不受影响（本机容器走 entrypoint 的 `pnpm seed`，那是开发动作）。
 
 ### ⚠️ 七条实测踩出来的坑
 
@@ -927,7 +927,7 @@ wxcloud run:deploy --libraryImage ${IMAGE_TAG} --containerPort=3000 --envId=${WX
 
 不用手抄，一条命令搬上去：`node tools/gh-secrets.mjs dev`（只列，不打印值）· `… dev --apply` · `… prod --apply`（需先 `gh auth login`）。
 环境级建议用 GitHub **Environment**（建 `dev` / `prod`）承载；可给 `prod` 配 **Required reviewers**，让「合并到 main」变成点一下确认。
-另有一个 **Variable**（不是 Secret）`SEED_ON_START`：`true` 时云端启动灌种子；**prod 首次部署必须开一次**，否则句库是空的。
+另一个 **Variable**（不是 Secret）`SEED_ON_START`：**已作废**（2026-12 起部署不灌库，脚本里写死 `false`）。句库用管理台建。
 
 > ⚠️ 2026-09 修：这个 Variable 原来**从来没被读过** —— `tools/deploy-cloud.mjs` 里硬编码
 > `target === 'dev' ? 'true' : 'false'`，于是"prod 首灌"这条路其实是假的（会带空句库上线）。
