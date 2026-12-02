@@ -279,8 +279,21 @@ export const articles = mysqlTable('articles', {
    *    ⇒ 现在这一列**没有任何读写方**，留着只是为了让第一个迁移别顺手把它删掉。
    */
   content: json('content'),
-  /** 标准发音 MP3 地址 */
+  /**
+   * ⭐ **通用标准音**（老句库那条）—— 没有口音概念。
+   *
+   * ⚠️⚠️ **这一列不许删**（2026-12 用户定）：老句库不重生成，只剩它；
+   *    端侧回退链的最后一步就是它（prd §8.2）。删了老句子整片没声音。
+   */
   standardAudio: varchar('standard_audio', { length: 512 }),
+  /** ⭐ 美音标准音（新内容）—— key 形如 `content/audio/{id}.us.mp3` */
+  standardAudioUs: varchar('standard_audio_us', { length: 512 }),
+  /** ⭐ 英音标准音（新内容）—— key 形如 `content/audio/{id}.uk.mp3` */
+  standardAudioUk: varchar('standard_audio_uk', { length: 512 }),
+  /** 美音时长（毫秒）—— 与 standard_audio_ms 同理：写入那一刻量一次 */
+  standardAudioMsUs: int('standard_audio_ms_us'),
+  /** 英音时长（毫秒） */
+  standardAudioMsUk: int('standard_audio_ms_uk'),
   /**
    * ⭐⭐ **标准音的时长（毫秒）** —— 阅读页顶行那个 `00:23`。
    *
