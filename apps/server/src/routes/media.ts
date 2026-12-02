@@ -63,10 +63,14 @@ const mediaArticleAudioRoute = createRoute({
 })
 
 mediaRoutes.openapi(mediaArticleAudioRoute, async (c) => {
-  // 形如 <articleId>.mp3 —— articleId 是内容 hash（sha256 十六进制）
-  const m = /^([0-9a-f]+)\.mp3$/.exec(c.req.param('file'))
+  /**
+   * 形如 `<articleId>.mp3`（美音）或 `<articleId>.uk.mp3`（英音）——
+   * articleId 是内容 hash（sha256 十六进制）。
+   * ⚠️ 美音沿用老的 `.mp3`：老句库那条音频就是美音（迁移 0078 只改了列名，没动文件）。
+   */
+  const m = /^([0-9a-f]+)(\.uk)?\.mp3$/.exec(c.req.param('file'))
   if (!m) return c.json({ ok: false, error: '音频不存在' }, 404)
-  return serveAudio(c, `content/audio/${m[1]}.mp3`)
+  return serveAudio(c, m[2] ? `content/audio/${m[1]}.uk.mp3` : `content/audio/${m[1]}.mp3`)
 })
 
 /**

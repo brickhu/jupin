@@ -118,7 +118,10 @@ adminRoutes.openapi(adminListRoute, async (c) => {
       links: articles.links,
       isActive: articles.isActive,
       publishedAt: articles.publishedAt,
-      standardAudio: articles.standardAudio,
+      standardAudioUs: articles.standardAudioUs,
+      standardAudioUk: articles.standardAudioUk,
+      standardAudioMsUs: articles.standardAudioMsUs,
+      standardAudioMsUk: articles.standardAudioMsUk,
       theme: articles.theme,
       createdAt: articles.createdAt,
     })
@@ -396,6 +399,15 @@ adminRoutes.openapi(adminAudioRoute, async (c) => {
   }
   const file = form.get('file')
   if (!(file instanceof File)) return c.json({ ok: false, error: '缺少 file 字段' }, 400)
+  /**
+   * ⭐ 口音：`us`（默认，老内容那条）或 `uk`。
+   * ⚠️ 认不出的**拒收**而不是猜 —— 猜错会把英音写进美音列，而且没有任何报错。
+   */
+  const accentRaw = String(form.get('accent') ?? 'us').trim().toLowerCase()
+  if (accentRaw !== 'us' && accentRaw !== 'uk') {
+    return c.json({ ok: false, error: `accent 只能是 us / uk（拿到 ${accentRaw}）` }, 400)
+  }
+  const accent = accentRaw as 'us' | 'uk'
 
   const bytes = new Uint8Array(await file.arrayBuffer())
   /**
@@ -411,9 +423,9 @@ adminRoutes.openapi(adminAudioRoute, async (c) => {
 
   try {
     // ⚠️ 写对象存储 + 记 standard_audio 都归 services/standard-audio.ts（唯一写入方）
-    const { audioKey } = await storeStandardAudio(id, bytes)
-    console.log(`[admin] 标准音已上传 id=${id}（${bytes.byteLength} 字节 → ${audioKey}）`)
-    return c.json({ ok: true, data: { id, audioKey, bytes: bytes.byteLength } }, 200)
+    const { audioKey } = await storeStandardAudio(id, bytes, accent)
+    console.log(`[admin] 标准音已上传 id=${id} accent=${accent}（${bytes.byteLength} 字节 → ${audioKey}）`)
+    return c.json({ ok: true, data: { id, accent, audioKey, bytes: bytes.byteLength } }, 200)
   } catch (err) {
     console.error('[admin] 标准音写入失败：' + (err as Error).message)
     return c.json({ ok: false, error: '标准音写入失败：' + (err as Error).message }, 500)

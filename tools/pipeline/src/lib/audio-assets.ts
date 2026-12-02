@@ -22,7 +22,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { promisify } from 'node:util'
 
-import { contentPathOf, plainWordsOf } from '@jushuo/shared'
+import { contentPathOf, plainWordsOf, type Accent } from '@jushuo/shared'
 import { ROOT } from '../../../env.mjs'
 import type { Alignment } from './fishaudio'
 import { synthesizeQwen, voiceOfAccent } from './qwen-tts'
@@ -53,6 +53,15 @@ export interface ProduceResult {
 
 function audioPathOf(articleId: string, suffix = '.mp3'): string {
   return resolve(OUT, `${articleId}${suffix}`)
+}
+
+/**
+ * ⭐ 落盘路径按口音分开：美音沿用 `{id}.mp3`（老句库那条就是美音），英音 `{id}.uk.mp3`。
+ * ⚠️ 与 `audioKeyOf(id, accent)` 必须**逐字一致** —— 它们一个是盘上路径、一个是对象存储 key，
+ *    而这个仓库把两者当同一个字符串用（见 standard-audio 的 audioKeyOf 注释）。
+ */
+function audioPathOfAccent(articleId: string, accent: Accent): string {
+  return audioPathOf(articleId, accent === 'uk' ? '.uk.mp3' : '.mp3')
 }
 
 /**
@@ -96,11 +105,12 @@ async function transcode(src: string, dst: string): Promise<void> {
 export async function produceStandardAudio(
   articleId: string,
   text: string,
-  opts: { force?: boolean; instruction?: string | null } = {},
+  opts: { force?: boolean; instruction?: string | null; accent?: Accent } = {},
 ): Promise<ProduceResult> {
-  const fullPath = audioPathOf(articleId)
+  const accent = opts.accent ?? 'us'
+  const fullPath = audioPathOfAccent(articleId, accent)
   const words = plainWordsOf(text)
-  const voice = voiceOfAccent('us')
+  const voice = voiceOfAccent(accent)
 
   if (!opts.force && existsSync(fullPath)) {
     // 对齐信息从缓存里取回（连读否决要用它）

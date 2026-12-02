@@ -28,6 +28,9 @@ import { mp3DurationMs } from './mp3-duration'
 /** 对象存储里的前缀 —— 与 content/ 下的目录结构一一对应 */
 const KEY_PREFIX = 'content/audio'
 
+/** 标准音的口音（老句库那条算美音） */
+export type AudioAccent = 'us' | 'uk'
+
 /** 这篇文章的标准音在对象存储里的 key */
 /**
  * ⭐ **存一条标准音**：写对象存储 → 把 key 记进 `articles.standard_audio`。
@@ -41,8 +44,9 @@ const KEY_PREFIX = 'content/audio'
 export async function storeStandardAudio(
   articleId: string,
   bytes: Uint8Array,
+  accent: AudioAccent = 'us',
 ): Promise<{ audioKey: string }> {
-  const key = audioKeyOf(articleId)
+  const key = audioKeyOf(articleId, accent)
   await getStorage().put(key, bytes)
   /**
    * ⭐⭐ **时长在这里量一次、存进库** —— 这一刻我们手里就有字节 ✓
@@ -53,7 +57,11 @@ export async function storeStandardAudio(
   const ms = mp3DurationMs(Buffer.from(bytes))
   await db
     .update(articles)
-    .set({ standardAudio: key, standardAudioMs: ms })
+    .set(
+      accent === 'uk'
+        ? { standardAudioUk: key, standardAudioMsUk: ms }
+        : { standardAudioUs: key, standardAudioMsUs: ms },
+    )
     .where(eq(articles.id, articleId))
   return { audioKey: key }
 }
@@ -70,10 +78,11 @@ export async function storeStandardAudio(
 export function localStandardAudioKey(
   articleId: string,
   opts: { root?: string | null; exists?: (abs: string) => boolean } = {},
+  accent: AudioAccent = 'us',
 ): string | null {
   const root = opts.root === undefined ? resolveStaticRoot() : opts.root
   if (!root) return null
-  const key = audioKeyOf(articleId)
+  const key = audioKeyOf(articleId, accent)
   const hit = (opts.exists ?? existsSync)(resolve(root, key))
   return hit ? key : null
 }
@@ -94,18 +103,37 @@ export function localStandardAudioKey(
  */
 export async function attachLocalStandardAudio(articleId: string): Promise<string | null> {
   if (env.STORAGE !== 'local') return null
-  const key = localStandardAudioKey(articleId)
-  if (!key) return null
-  // ⚠️ 只补空值：绝不覆盖运营/部署已经写过的 key
-  await db
-    .update(articles)
-    .set({ standardAudio: key })
-    .where(and(eq(articles.id, articleId), isNull(articles.standardAudio)))
-  return key
+  /**
+   * ⭐ 两种口音各自挂（盘上有哪条挂哪条）。
+   * ⚠️ 只补空值：绝不覆盖运营/部署已经写过的 key。
+   */
+  let attached: string | null = null
+  for (const accent of ['us', 'uk'] as const) {
+    const key = localStandardAudioKey(articleId, {}, accent)
+    if (!key) continue
+    await db
+      .update(articles)
+      .set(accent === 'uk' ? { standardAudioUk: key } : { standardAudioUs: key })
+      .where(
+        and(
+          eq(articles.id, articleId),
+          isNull(accent === 'uk' ? articles.standardAudioUk : articles.standardAudioUs),
+        ),
+      )
+    attached = attached ?? key
+  }
+  return attached
 }
 
-export function audioKeyOf(articleId: string): string {
-  return `${KEY_PREFIX}/${articleId}.mp3`
+/**
+ * ⭐ 对象存储 key = 盘上相对路径（同一处实现，见 audioRefOf 的注释）。
+ *
+ * ⚠️ **美音沿用老的 `{id}.mp3`**：老句库那条音频就是美音（迁移 0078 直接改名），
+ *    不重命名文件 —— 否则要么全库重跑，要么老内容整片没声音。
+ * ⚠️ 英音是 `{id}.uk.mp3`。
+ */
+export function audioKeyOf(articleId: string, accent: AudioAccent = 'us'): string {
+  return accent === 'uk' ? `${KEY_PREFIX}/${articleId}.uk.mp3` : `${KEY_PREFIX}/${articleId}.mp3`
 }
 
 /**
@@ -129,7 +157,7 @@ export function fileIdOf(key: string): string | null {
  *    不是漏了 —— 如果哪天又冒出 `w{i}.mp3`，那是某个旧路径没清掉。
  */
 function filesOf(articleId: string): string[] {
-  return [`${articleId}.mp3`]
+  return [`${articleId}.mp3`, `${articleId}.uk.mp3`]
 }
 
 /**
@@ -151,13 +179,18 @@ function filesOf(articleId: string): string[] {
  *    InnerAudioContext 不带 Authorization 头，挂鉴权路由下必然 401。
  *    见 routes/media.ts 的注释。
  */
-export function audioRefOf(article: { id: string; standardAudio: string | null }):
+export function audioRefOf(
+  article: { id: string; standardAudioUs: string | null; standardAudioUk: string | null },
+  accent: AudioAccent = 'us',
+):
   | { full: string; kind: 'cloud' | 'http' }
   | null {
-  if (!article.standardAudio) return null
-  const httpRef = { full: `/media/articles/${article.id}.mp3`, kind: 'http' as const }
+  const key = accent === 'uk' ? article.standardAudioUk : article.standardAudioUs
+  if (!key) return null
+  const file = key.slice(key.lastIndexOf('/') + 1)
+  const httpRef = { full: `/media/articles/${file}`, kind: 'http' as const }
   if (env.STORAGE === 'local') return httpRef
-  const cloud = fileIdOf(audioKeyOf(article.id))
+  const cloud = fileIdOf(key)
   return cloud ? { full: cloud, kind: 'cloud' } : httpRef
 }
 
@@ -280,8 +313,8 @@ export async function seedStandardAudio(
       }
 
       // ⭐ 把 key 记进库 —— /api/articles/:id/content 要靠它拼 fileID
-      if (row.standardAudio !== audioKeyOf(row.id)) {
-        await db.update(articles).set({ standardAudio: audioKeyOf(row.id) }).where(eq(articles.id, row.id))
+      if (row.standardAudioUs !== audioKeyOf(row.id)) {
+        await db.update(articles).set({ standardAudioUs: audioKeyOf(row.id) }).where(eq(articles.id, row.id))
       }
     } catch (err) {
       const msg = describeError(err)
@@ -325,7 +358,7 @@ export async function probeStandardAudio(sample = 3): Promise<Record<string, unk
     const ref = audioRefOf(row)
     items.push({
       id: row.id,
-      dbColumn: row.standardAudio ?? '(空 —— 接口不会返回 audio，客户端连按钮都不渲染)',
+      dbColumn: row.standardAudioUs ?? '(空 —— 接口不会返回 audio，客户端连按钮都不渲染)',
       fileInBucket: exists,
       clientRef: ref ? ref.kind + (ref.kind === 'cloud' ? '（免域名，走 wx.cloud.downloadFile）' : '') : '(null)',
     })
@@ -335,7 +368,7 @@ export async function probeStandardAudio(sample = 3): Promise<Record<string, unk
   const [configured] = await db
     .select({ n: count() })
     .from(articles)
-    .where(isNotNull(articles.standardAudio))
+    .where(and(isNotNull(articles.standardAudioUs), isNotNull(articles.standardAudioUk)))
 
   return {
     articles: Number(total?.n ?? 0),

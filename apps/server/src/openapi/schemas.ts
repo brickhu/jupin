@@ -831,7 +831,8 @@ export const AdminArticleRowSchema = z
     /** ISO 时间串（DB 是 datetime，序列化后是字符串） */
     publishedAt: z.string().nullable(),
     /** 对象存储里的标准音 key（不是可播地址） */
-    standardAudio: z.string().nullable(),
+    standardAudioUs: z.string().nullable(),
+    standardAudioUk: z.string().nullable(),
     theme: ArticleThemeSchema.nullable(),
     createdAt: z.string(),
     /** 难度档（0–5，CEFR），内容生产期写下 */

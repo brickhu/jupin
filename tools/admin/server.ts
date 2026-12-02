@@ -307,7 +307,12 @@ async function fetchArticle(mode: Mode, id: string): Promise<Record<string, unkn
 }
 
 /** 调一次 `/api/admin/*`：multipart 传音频 */
-async function adminApiUploadAudio(mode: Mode, id: string, bytes: Uint8Array): Promise<AdminApiResult> {
+async function adminApiUploadAudio(
+  mode: Mode,
+  id: string,
+  bytes: Uint8Array,
+  accent: 'us' | 'uk' = 'us',
+): Promise<AdminApiResult> {
   const base = serverUrlOf(mode)
   const token = varsOf(mode).ADMIN_TOKEN
   if (!base) throw new Error('.env.' + mode + ' 里没有 ADMIN_API_URL')
@@ -316,7 +321,9 @@ async function adminApiUploadAudio(mode: Mode, id: string, bytes: Uint8Array): P
   const form = new FormData()
   // ⚠️ 不写 `BlobPart` 这种 DOM 类型（这个 tsconfig 里没有 DOM lib）：
   //    直接喂 Uint8Array 即可，Node 的 Blob 接受它
-  form.append('file', new Blob([bytes], { type: 'audio/mpeg' }), id + '.mp3')
+  form.append('file', new Blob([bytes], { type: 'audio/mpeg' }), id + (accent === 'uk' ? '.uk' : '') + '.mp3')
+  // ⭐ 口音：服务端按它决定写 standard_audio_us 还是 standard_audio_uk
+  form.append('accent', accent)
   const res = await fetch(base + '/api/admin/articles/' + id + '/audio', {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + token },
@@ -1096,16 +1103,30 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
    *    ⚠️ 原来只 `ok.push(p)` ✗ ⇒ ⚠️ **`prod.audioPath` 被丢掉了** ✓
    *    ⇒ ⭐ 而第③步之后正需要那个路径去上传对象存储 ✓
    */
-  const ok: Array<{ p: (typeof prepared)[number]; prod: Awaited<ReturnType<typeof produceStandardAudio>> }> = []
+  const ok: Array<{
+    p: (typeof prepared)[number]
+    /** 两种口音各一份（美音 Betty / 英音 Eric），共用同一条 instruction */
+    prod: Record<'us' | 'uk', Awaited<ReturnType<typeof produceStandardAudio>>>
+  }> = []
   for (const p of prepared) {
     try {
       // ⚠️ 只合成整句：逐词音频与时间戳随「点词改走微信 TTS」一起删掉了
-      const prod = await produceStandardAudio(p.it.id, p.it.text, {
-        force: true,
-        instruction: p.it.instruction,
-      })
-      job.log.push('🔊 ' + p.it.id + '  ' + prod.alignment.audioDuration.toFixed(2) + 's / ' +
-        prod.wordCount + ' 个词')
+      const prod = {
+        us: await produceStandardAudio(p.it.id, p.it.text, {
+          force: true,
+          instruction: p.it.instruction,
+          accent: 'us',
+        }),
+        uk: await produceStandardAudio(p.it.id, p.it.text, {
+          force: true,
+          instruction: p.it.instruction,
+          accent: 'uk',
+        }),
+      }
+      job.log.push(
+        '🔊 ' + p.it.id + '  美音 ' + prod.us.alignment.audioDuration.toFixed(2) + 's / ' +
+          '英音 ' + prod.uk.alignment.audioDuration.toFixed(2) + 's / ' + prod.us.wordCount + ' 个词',
+      )
       ok.push({ p, prod })
     } catch (err) {
       /**
@@ -1153,12 +1174,14 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
        *       ⭐ 只记日志，⭐ 让人看得见、可以重传 ✓
        */
       try {
-        const bytes = await readFile(prod.audioPath)
-        const up = await adminApiUploadAudio(mode, p.it.id, bytes)
-        if (up.ok) {
-          job.log.push('☁️ 已上传对象存储：' + p.it.id)
-        } else {
-          job.log.push('⚠️ 音频上传失败（正文已入库，可重传）：' + p.it.id + '  ' + (up.error ?? ''))
+        for (const accent of ['us', 'uk'] as const) {
+          const bytes = await readFile(prod[accent].audioPath)
+          const up = await adminApiUploadAudio(mode, p.it.id, bytes, accent)
+          if (up.ok) {
+            job.log.push('☁️ 已上传对象存储（' + accent + '）：' + p.it.id)
+          } else {
+            job.log.push('⚠️ 音频上传失败（' + accent + '，正文已入库，可重传）：' + p.it.id + '  ' + (up.error ?? ''))
+          }
         }
       } catch (err) {
         job.log.push('⚠️ 音频上传异常（正文已入库，可重传）：' + p.it.id + '  ' + (err as Error).message)
@@ -1568,18 +1591,16 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const text = typeof row.text === 'string' ? row.text : ''
     if (!text) return fail(res, '这条还没有正文，没法生成标准音', 400)
     try {
-      const prod = await produceStandardAudio(id, text, {
-        force: true,
-        instruction: typeof row.instruction === 'string' ? row.instruction : null,
-      })
-      const bytes = await readFile(prod.audioPath)
-      const up = await adminApiUploadAudio(S.env, id, bytes)
-      if (!up.ok) return fail(res, '音频上传失败：' + (up.error ?? '未知原因'), 502)
-      return ok(res, {
-        id,
-        durationMs: Math.round(prod.alignment.audioDuration * 1000),
-        instruction: typeof row.instruction === 'string' ? row.instruction : null,
-      })
+      const instruction = typeof row.instruction === 'string' ? row.instruction : null
+      const out: Array<{ accent: 'us' | 'uk'; durationMs: number }> = []
+      for (const accent of ['us', 'uk'] as const) {
+        const prod = await produceStandardAudio(id, text, { force: true, instruction, accent })
+        const bytes = await readFile(prod.audioPath)
+        const up = await adminApiUploadAudio(S.env, id, bytes, accent)
+        if (!up.ok) return fail(res, accent + ' 音频上传失败：' + (up.error ?? '未知原因'), 502)
+        out.push({ accent, durationMs: Math.round(prod.alignment.audioDuration * 1000) })
+      }
+      return ok(res, { id, accents: out, instruction })
     } catch (e) {
       return fail(res, (e as Error).message, 500)
     }

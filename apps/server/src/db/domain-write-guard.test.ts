@@ -184,7 +184,11 @@ const COLUMN_OWNERS: Record<string, Record<string, string[]>> = {
     // 难度派生列：schema 注释要求「只由 syncArticleIndex 物化」（docs 1.8）
     difficulty: [P.articleIndex],
     // 标准音是否「分发得出去」：standard-audio 上传成功后写（docs 1.1）
-    standard_audio: [P.standardAudio],
+    // ⚠️ 2026-12 起按口音分两列（美音/英音），写入仍只归 standard-audio 这一个服务
+    standard_audio_us: [P.standardAudio],
+    standard_audio_uk: [P.standardAudio],
+    standard_audio_ms_us: [P.standardAudio],
+    standard_audio_ms_uk: [P.standardAudio],
     /**
      * ⚠️ 发布面（上线状态 / 发布时间 / 主题）。
      *

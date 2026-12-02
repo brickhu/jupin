@@ -280,36 +280,18 @@ export const articles = mysqlTable('articles', {
    */
   content: json('content'),
   /**
-   * ⭐ **通用标准音**（老句库那条）—— 没有口音概念。
+   * ⭐ **美音标准音**。
    *
-   * ⚠️⚠️ **这一列不许删**（2026-12 用户定）：老句库不重生成，只剩它；
-   *    端侧回退链的最后一步就是它（prd §8.2）。删了老句子整片没声音。
+   * ⚠️⚠️ 老句库（2026-12 之前生成的）那条音频**就是美音** —— 迁移 0078 直接把它改名到这一列，
+   *    所以这条列上既有老内容也有新内容。不重生成（用户定），端侧靠双口音回退兜住（prd §8.2）。
    */
-  standardAudio: varchar('standard_audio', { length: 512 }),
-  /** ⭐ 美音标准音（新内容）—— key 形如 `content/audio/{id}.us.mp3` */
   standardAudioUs: varchar('standard_audio_us', { length: 512 }),
   /** ⭐ 英音标准音（新内容）—— key 形如 `content/audio/{id}.uk.mp3` */
   standardAudioUk: varchar('standard_audio_uk', { length: 512 }),
-  /** 美音时长（毫秒）—— 与 standard_audio_ms 同理：写入那一刻量一次 */
+  /** 美音时长（毫秒）—— 写入那一刻量一次（同 standard_audio_ms 的规矩） */
   standardAudioMsUs: int('standard_audio_ms_us'),
   /** 英音时长（毫秒） */
   standardAudioMsUk: int('standard_audio_ms_uk'),
-  /**
-   * ⭐⭐ **标准音的时长（毫秒）** —— 阅读页顶行那个 `00:23`。
-   *
-   * ## ⚠️⚠️ 为什么要存这一列，而不是每次去读音频文件现算
-   *
-   * 原来是 `standardAudioMs()` 读 `content/audio/<id>.mp3` 现算 ✗ —— 那有两个毛病：
-   *   ① **它让 `content/` 成了生产运行时的依赖** ✗ —— 而 `content/` 是个遗留目录 ✓
-   *      （句子在库 ✓ 音频在对象存储 ✓ 它早该没了 ✓）
-   *   ② 每次冷启动都要**读一遍文件 + 解析 mp3 头** ✗ —— 而这是**元数据** ✓
-   *      它在**写入的那一刻**就知道（admin 上传音频时手里就有字节 ✓）
-   *
-   * ⭐ 所以：**写的时候量一次、存起来** ✓ 读的时候零成本 ✓
-   * ⚠️ 可空：老内容没有这一列的值（见 backfill 脚本 ✓）——
-   *    读不到时**退回**读文件（本机联调仍然照常 ✓）而**不是**显示成 0 ✗
-   */
-  standardAudioMs: int('standard_audio_ms'),
   /**
    * ⭐ 视觉主题 —— { image, background, foreground }（见 shared 的 ArticleTheme）。
    * ⚠️ 整份可空：老内容没有主题，端侧退回默认配色。

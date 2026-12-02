@@ -1,7 +1,7 @@
 import { readStaticFile, staticFileStamp } from './content'
 import { getStorage } from '../storage'
 import { mp3DurationMs } from './mp3-duration'
-import { audioKeyOf, audioRefOf } from './standard-audio'
+import { audioKeyOf, audioRefOf, type AudioAccent } from './standard-audio'
 
 /**
  * ⭐ 标准音的**时长** —— 卡片上要显示「这一段多长」。
@@ -56,15 +56,19 @@ async function readFromStorage(key: string): Promise<Buffer | null> {
   }
 }
 
-export async function standardAudioMs(articleId: string): Promise<number | null> {
-  const key = audioKeyOf(articleId)
+export async function standardAudioMs(
+  articleId: string,
+  accent: AudioAccent = 'us',
+): Promise<number | null> {
+  const key = audioKeyOf(articleId, accent)
   /**
    * ⚠️⚠️ **缓存键不能只靠 `staticFileStamp`** ✗ —— 盘上没有那个文件时它是 `null` ✓
    *    而 `content/` 已经不在仓库里了 ✗ ⇒ ⚠️ 永远 miss ⇒ ⭐ 每个请求都重下一次音频 ✗✗
    * ⭐ 用对象存储的 key 当戳（⭐ 音频极少变 ✓ 变了换 key ✓）
    */
   const stamp = (await staticFileStamp(key)) ?? 'store:' + key
-  const hit = cache.get(articleId)
+  const cacheKey = articleId + ':' + accent
+  const hit = cache.get(cacheKey)
   if (hit && hit.stamp === stamp) return hit.ms
 
   let value: number | null = null
@@ -92,7 +96,7 @@ export async function standardAudioMs(articleId: string): Promise<number | null>
   } catch (err) {
     console.warn('[audio] 读标准音算时长失败（articleId=' + articleId + '）：' + (err as Error).message)
   }
-  cache.set(articleId, { stamp, ms: value })
+  cache.set(cacheKey, { stamp, ms: value })
   return value
 }
 
@@ -103,11 +107,18 @@ export async function standardAudioMs(articleId: string): Promise<number | null>
  */
 export async function standardAudioOf(article: {
   id: string
-  standardAudio: string | null
-  /** ⭐ 时长已经在库里（admin 上传音频时量好存下的 ✓ 见 0063 迁移） */
-  standardAudioMs?: number | null
+  standardAudioUs: string | null
+  standardAudioUk: string | null
+  /** ⭐ 时长已经在库里（admin 上传音频时量好存下的） */
+  standardAudioMsUs?: number | null
+  standardAudioMsUk?: number | null
 }): Promise<{ full: string; kind: 'cloud' | 'http'; durationMs: number | null } | null> {
-  const ref = audioRefOf(article)
+  /**
+   * ⭐ **美音优先，缺了就拿英音**（prd §8.2：库里只有一种口音就用那唯一的一种）。
+   * ⚠️ 当前阶段端侧还没有口音偏好（B118 未做），所以这里固定按美音 → 英音回退。
+   */
+  const accent: AudioAccent = article.standardAudioUs ? 'us' : 'uk'
+  const ref = audioRefOf(article, accent)
   if (!ref) return null
   /**
    * ⭐⭐ **优先用库里那一列** —— 它是**写入时**量好的元数据 ✓ 零成本 ✓
@@ -115,7 +126,8 @@ export async function standardAudioOf(article: {
    *    那条路依赖 `content/audio/` ✗ 而那个目录**已经不在生产镜像里** ✓
    *    ⇒ 没回填过的老内容会显示成"没有时长" ✓（不是 0 ✓ 见下面 standardAudioMs 的说明）
    */
-  const stored = article.standardAudioMs
-  const durationMs = typeof stored === 'number' && stored > 0 ? stored : await standardAudioMs(article.id)
+  const stored = accent === 'uk' ? article.standardAudioMsUk : article.standardAudioMsUs
+  const durationMs =
+    typeof stored === 'number' && stored > 0 ? stored : await standardAudioMs(article.id, accent)
   return { full: ref.full, kind: ref.kind, durationMs }
 }

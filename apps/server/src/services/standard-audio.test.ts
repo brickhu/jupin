@@ -20,21 +20,21 @@ describe('audioRefOf', () => {
     // （.env.local 里有 WX_CLOUD_ENV_ID / COS_BUCKET，云上那两个键由 .env.dev/prod 给）
     env.STORAGE = 'local'
     const id = 'a'.repeat(64)
-    expect(audioRefOf({ id, standardAudio: 'content/audio/' + id + '.mp3' })).toEqual({
+    expect(audioRefOf({ id, standardAudioUs: 'content/audio/' + id + '.mp3', standardAudioUk: null })).toEqual({
       full: '/media/articles/' + id + '.mp3',
       kind: 'http',
     })
   })
 
   it('standard_audio 为空 ⇒ null（客户端据此隐藏播放入口，而不是给一个点了 404 的按钮）', () => {
-    expect(audioRefOf({ id: 'a'.repeat(64), standardAudio: null })).toBe(null)
-    expect(audioRefOf({ id: 'a'.repeat(64), standardAudio: '' })).toBe(null)
+    expect(audioRefOf({ id: 'a'.repeat(64), standardAudioUs: null, standardAudioUk: null })).toBe(null)
+    expect(audioRefOf({ id: 'a'.repeat(64), standardAudioUs: '', standardAudioUk: null })).toBe(null)
   })
 
   it('云托管（STORAGE=wxcloud）给 fileID；云环境变量缺失时退回服务端路径', () => {
     env.STORAGE = 'wxcloud'
     const id = 'b'.repeat(64)
-    const ref = audioRefOf({ id, standardAudio: 'content/audio/' + id + '.mp3' })
+    const ref = audioRefOf({ id, standardAudioUs: 'content/audio/' + id + '.mp3', standardAudioUk: null })
     if (env.WX_CLOUD_ENV_ID && env.COS_BUCKET) {
       expect(ref).toEqual({
         full: 'cloud://' + env.WX_CLOUD_ENV_ID + '.' + env.COS_BUCKET + '/content/audio/' + id + '.mp3',

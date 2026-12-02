@@ -53,7 +53,7 @@ describe.skipIf(!hasAudio)('standardAudioOf —— 可播引用 + 时长（阅�
     const file = readdirSync(dir).find((f) => f.endsWith('.mp3')) as string
     const id = file.replace(/\.mp3$/, '')
 
-    const audio = await standardAudioOf({ id, standardAudio: `content/audio/${id}.mp3` })
+    const audio = await standardAudioOf({ id, standardAudioUs: `content/audio/${id}.mp3`, standardAudioUk: null })
     expect(audio, '标准音列有值却拿不到引用 —— 先看 audioRefOf 的判据').not.toBeNull()
     expect(typeof audio?.full).toBe('string')
     expect(['cloud', 'http']).toContain(audio?.kind)
@@ -62,7 +62,7 @@ describe.skipIf(!hasAudio)('standardAudioOf —— 可播引用 + 时长（阅�
   })
 
   it('没有标准音时是 null（客户端据此隐藏播放入口，而不是给个点了 404 的按钮）', async () => {
-    expect(await standardAudioOf({ id: '99999', standardAudio: null })).toBeNull()
+    expect(await standardAudioOf({ id: '99999', standardAudioUs: null, standardAudioUk: null })).toBeNull()
   })
 })
 
@@ -72,24 +72,24 @@ describe('⭐ standardAudioOf：优先用库里的时长（0063 之后）', () =
    *    （上面那两组要真音频才能测 ✓ 所以 skipIf ✓ 而这一组不能再依赖它 ✗）
    */
   it('⭐ 库里有时长 ⇒ 直接用，不去碰文件', async () => {
-    const a = await standardAudioOf({ id: 'deadbeefdeadbeef', standardAudio: 'cloud://x/y.mp3', standardAudioMs: 23_400 })
+    const a = await standardAudioOf({ id: 'deadbeefdeadbeef', standardAudioUs: 'cloud://x/y.mp3', standardAudioUk: null, standardAudioMsUs: 23_400 })
     expect(a).not.toBeNull()
     expect(a!.durationMs).toBe(23_400)
   })
 
   it('⚠️ 库里是 0 ⇒ 当成"不知道"，**不要**原样显示成 0 毫秒', async () => {
     // ⚠️ 0 和"不知道"是两件事（迁移把没回填的行留成 NULL ✓ 但防一手 0 ✓）
-    const a = await standardAudioOf({ id: 'deadbeefdeadbeef', standardAudio: 'cloud://x/y.mp3', standardAudioMs: 0 })
+    const a = await standardAudioOf({ id: 'deadbeefdeadbeef', standardAudioUs: 'cloud://x/y.mp3', standardAudioUk: null, standardAudioMsUs: 0 })
     // 库里是 0 ⇒ 退回读文件 ⇒ 这个 id 没有音频文件 ⇒ null（而不是 0 ✓）
     expect(a!.durationMs).not.toBe(0)
   })
 
   it('⚠️ 库里没有这一列（老行）⇒ 退回读文件；文件也没有 ⇒ null', async () => {
-    const a = await standardAudioOf({ id: 'deadbeefdeadbeef', standardAudio: 'cloud://x/y.mp3' })
+    const a = await standardAudioOf({ id: 'deadbeefdeadbeef', standardAudioUs: 'cloud://x/y.mp3', standardAudioUk: null })
     expect(a!.durationMs).toBeNull()
   })
 
   it('没有标准音时整体返回 null（客户端据此不渲染播放入口 ✓）', async () => {
-    expect(await standardAudioOf({ id: 'x', standardAudio: null, standardAudioMs: 1000 })).toBeNull()
+    expect(await standardAudioOf({ id: 'x', standardAudioUs: null, standardAudioUk: null })).toBeNull()
   })
 })

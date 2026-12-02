@@ -236,7 +236,7 @@ export async function seedArticles(): Promise<number> {
    */
   if (process.env.STORAGE === 'local') {
     const { attachLocalStandardAudio } = await import('../services/standard-audio')
-    const rows = await db.select({ id: articles.id }).from(articles).where(isNull(articles.standardAudio))
+    const rows = await db.select({ id: articles.id }).from(articles).where(isNull(articles.standardAudioUs))
     for (const a of rows) await attachLocalStandardAudio(a.id)
   }
 

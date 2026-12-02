@@ -270,7 +270,8 @@ export async function queryArticleCards(q: ArticleQuery): Promise<ArticleQueryRe
       // ⚠️ text 必须选出来：`hasContent()` 的判据就是它（"这句有没有正文"）
       text: articles.text,
       theme: articles.theme,
-      standardAudio: articles.standardAudio,
+      standardAudioUs: articles.standardAudioUs,
+      standardAudioUk: articles.standardAudioUk,
       // ⚠️ tags 也要选出来 —— 标签筛选在内存里做（理由见上面的说明）
       tags: articles.tags,
       publishedAt: articles.publishedAt,
@@ -288,7 +289,8 @@ export async function queryArticleCards(q: ArticleQuery): Promise<ArticleQueryRe
   const candidates = matched.map((r) => ({
     articleId: r.id,
     theme: r.theme,
-    standardAudio: r.standardAudio,
+    standardAudioUs: r.standardAudioUs,
+    standardAudioUk: r.standardAudioUk,
     publishedAt: r.publishedAt,
     createdAt: r.createdAt,
   }))
@@ -325,7 +327,7 @@ export async function queryArticleCards(q: ArticleQuery): Promise<ArticleQueryRe
       // ⚠️ 内容可能比代码旧 ⇒ 一律过规范化，认不出就是 null / []，**不补默认档位**
       difficulty: normalizeLevel(content?.difficulty),
       tags: normalizeTags(content?.tags),
-      audio: await standardAudioOf({ id: src.id, standardAudio: src.standardAudio }),
+      audio: await standardAudioOf({ id: src.id, standardAudioUs: src.standardAudioUs, standardAudioUk: src.standardAudioUk }),
       theme: src.theme,
     })
   }

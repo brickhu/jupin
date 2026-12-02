@@ -540,6 +540,13 @@
       "when": 1796187968155,
       "tag": "0077_accent_audio",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "5",
+      "when": 1796188460888,
+      "tag": "0078_audio_accent_rename",
+      "breakpoints": true
     }
   ]
 }

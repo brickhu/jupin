@@ -28,9 +28,13 @@ const force = process.argv.includes('--force')
 
 /** ⚠️ 只处理"有标准音但那列还空着"的行 —— 没标准音的本来就该空 ✓ */
 const rows = await db
-  .select({ id: articles.id, standardAudio: articles.standardAudio, ms: articles.standardAudioMs })
+  .select({ id: articles.id, standardAudio: articles.standardAudioUs, ms: articles.standardAudioMsUs })
   .from(articles)
-  .where(force ? sql`${articles.standardAudio} is not null` : or(isNull(articles.standardAudioMs), eq(articles.standardAudioMs, 0)))
+  .where(
+    force
+      ? sql`${articles.standardAudioUs} is not null`
+      : or(isNull(articles.standardAudioMsUs), eq(articles.standardAudioMsUs, 0)),
+  )
 
 console.log(`[backfill] 待处理 ${rows.length} 条${force ? '（--force：全部重量）' : ''}`)
 
@@ -56,7 +60,7 @@ for (const row of rows) {
     unparsable++
     continue
   }
-  await db.update(articles).set({ standardAudioMs: ms }).where(eq(articles.id, row.id))
+  await db.update(articles).set({ standardAudioMsUs: ms }).where(eq(articles.id, row.id))
   ok++
   console.log(`  ✓ ${row.id} → ${ms}ms`)
 }
