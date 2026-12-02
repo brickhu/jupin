@@ -46,7 +46,6 @@ export const ROUTES = {
   join: { url: '/pages/join/join', route: 'pages/join/join' },
   profileEdit: { url: '/pages/me/edit-user/edit-user', route: 'pages/me/edit-user/edit-user' },
   profileHome: { url: '/pages/profile/profile', route: 'pages/profile/profile' },
-  challenges: { url: '/pages/me/challenges/challenges', route: 'pages/me/challenges/challenges' },
   participations: {
     url: '/pages/me/participations/participations',
     route: 'pages/me/participations/participations',

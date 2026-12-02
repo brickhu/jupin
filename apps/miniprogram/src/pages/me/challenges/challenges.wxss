@@ -1,5 +1,0 @@
-/**
- * 「我的挑战」自己的手写样式**已清空**：
- *   · 每一行 = components/submission-card 的 bar 形态（播放按钮 / 单行渐隐 / 主题配色）
- *   · 其余一律用 UnoCSS 工具类写在 WXML 上
- */

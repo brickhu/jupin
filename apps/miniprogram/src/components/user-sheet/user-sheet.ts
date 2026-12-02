@@ -4,7 +4,6 @@ import { fetchMe, listFavorites } from '../../lib/api/client'
 import { openJoinPage, openProfilePage } from '../../lib/join'
 import { resolveCloudFileUrl } from '../../lib/cloud-file'
 import {
-  openChallengesPage,
   openCollectionPage,
   openCookiesPage,
   openEnergyPage,
@@ -49,8 +48,6 @@ const priv = (ctx: unknown): Internals => {
 const MENU = [
     { key: 'participations', icon: 'mdi:book-open-outline', label: '读过的句子' },
     { key: 'collection', icon: 'clarity:favorite-line', label: '收藏的句子' },
-    { key: 'challenges', icon: 'mdi:clipboard-text-outline', label: '我的挑战' },
-    { key: 'streak', icon: 'mdi:fire', label: '连战记录' },
     { key: 'home', icon: 'mdi:home', label: '个人主页' },
   ] as const
 
@@ -217,20 +214,12 @@ Component({
       const key = (e.currentTarget.dataset as { key?: string }).key
       this.triggerEvent('close')
 
-      if (key === 'challenges') {
-        openChallengesPage()
-        return
-      }
       if (key === 'participations') {
         openParticipationsPage()
         return
       }
       if (key === 'collection') {
         openCollectionPage()
-        return
-      }
-      if (key === 'streak') {
-        openStreakPage()
         return
       }
       if (key === 'home') {

@@ -4,7 +4,6 @@
     "pages/arena/arena",
     "pages/join/join",
     "pages/me/edit-user/edit-user",
-    "pages/me/challenges/challenges",
     "pages/me/participations/participations",
     "pages/me/collection/collection",
     "pages/me/streak/streak",

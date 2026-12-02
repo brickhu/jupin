@@ -15,7 +15,6 @@
 import { go, goOnce, goPublic } from './route'
 
 /** 「我的挑战」列表页 */
-const CHALLENGES_PAGE = '/pages/me/challenges/challenges'
 /**
  * ⭐ **成绩单没有自己的展示页**（用户 2026-10-15 定：submission 不支持分享，
  *    "成绩单的展示页直接干掉"）—— 唯一对外的东西是**竞技档案**，
@@ -84,7 +83,7 @@ const PARTICIPATIONS_PAGE = '/pages/me/participations/participations'
 /** 页面栈里那一页的 route 写法（无斜杠） */
 const PARTICIPATIONS_ROUTE = 'pages/me/participations/participations'
 
-/** 打开「参与场次」—— 与 openChallengesPage 同一套去重逻辑（别压两层同样的页） */
+/** 打开「参与场次」—— 同一套去重逻辑（别压两层同样的页） */
 export function openParticipationsPage(): void {
   void goOnce(PARTICIPATIONS_PAGE, PARTICIPATIONS_ROUTE)
 }
@@ -97,12 +96,6 @@ export function openCollectionPage(): void {
   void goOnce(COLLECTION_PAGE, COLLECTION_ROUTE)
 }
 
-/** 页面栈里那一页的 route 写法（无斜杠）—— 判断「是不是已经在这一页了」 */
-const CHALLENGES_ROUTE = 'pages/me/challenges/challenges'
-
-export function openChallengesPage(): void {
-  void goOnce(CHALLENGES_PAGE, CHALLENGES_ROUTE)
-}
 
 /**
  * ⭐ 跳到**挑战结果页** —— 一次挑战的全部分数，本人与从分享链接进来的人看的是同一屏。

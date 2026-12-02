@@ -307,6 +307,12 @@
   传 `loading`，就绪后切 `unplay`；失败回 `unplay` 可重试（**不许停在永远转的 spinner**）。
   **做完的标志**：首次进首页 / 弱网时，按钮先转圈再变成喇叭；点转圈中的按钮不会静默无反应。
 
+- [ ] **B123** **用户面板去掉「我的挑战 / 连战记录」入口，删掉我的挑战列表页（2026-12 用户定）**：
+  `user-sheet` 菜单只留 读过的句子 / 收藏的句子 / 个人主页；`pages/me/challenges` 整页删除
+  （app.json、`ROUTES.challenges`、`openChallengesPage` 一并清掉，别留死引用）。
+  连战**页**保留（面板上的连战卡仍可点进去），只是菜单入口去掉。
+  **做完的标志**：面板只有三项；构建产物里没有 `pages/me/challenges`；`pnpm check` 绿。
+
 ### C. 上线 / 运维
 
 - [ ] **C1** dev / prod 跑迁移 **0031–0034** —— 内容是「清库 + id 缩到 16 位 + 删冗余列」；跑完靠 `SEED_ON_START` 重灌种子并上传新音频。⚠️ 推 `dev` 会自动触发（AUTO_MIGRATE + SEED_ON_START）
