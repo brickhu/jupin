@@ -27,22 +27,15 @@
  */
 
 import {
-  ARTICLE_DELIVERIES,
-  DELIVERY_HINT,
-  DELIVERY_LABEL,
+  INSTRUCTION_MAX,
   difficultyFromScores,
-  normalizeDelivery,
+  normalizeInstruction,
   normalizeLevel,
   normalizeScores,
   normalizeTags,
   splitParagraphs,
 } from '@jushuo/shared'
-import type {
-  ArticleDelivery,
-  ArticleLevel,
-  ArticleWordItem,
-  DifficultyScores,
-} from '@jushuo/shared'
+import type { ArticleLevel, ArticleWordItem, DifficultyScores } from '@jushuo/shared'
 import { buildWordInfo } from './word-info'
 import { DICT_TOOL } from './ecdict'
 import { chatJsonWithTools } from './llm'
@@ -77,13 +70,13 @@ export interface ArticleCandidate {
   meanings: Array<{ w: string; m: string }>
   tags: string[]
   /**
-   * ⭐ **这句该怎么念**（标准音的表达档位，七档受控枚举）。
+   * ⭐ **这句该怎么念** —— 一句给 TTS 的自然语言指令（≤100 字符）。
    *
-   * ⚠️ 它决定 TTS 合成出来的**声音**（语气 / 节奏 / 停顿），不改文案、不展示给用户。
-   * ⚠️ 由 LLM 按**句意**给（同一次调用），运营可改 —— 改完要重生成这句的标准音。
-   * ⚠️ 认不出就是 null（= 不加标签），不补默认档。
+   * ⚠️ 它决定合成出来的**声音**（情绪 / 语速 / 停顿），不改文案、不展示给用户。
+   * ⚠️ 由 LLM 按**句意**写（同一次调用），运营可改 —— 改完要重生成这句的标准音。
+   * ⚠️ 不合法（超长 / 写了口音或人设）就是 null（= 中性朗读），不补默认值。
    */
-  delivery: ArticleDelivery | null
+  instruction: string | null
   /**
    * 给用户看的**第一句**：挑战宣言（判决 + 依据）。
    * ⚠️ 它还兼作小程序分享卡标题 —— 客户端会拼成「朗读挑战:」+ challenge，所以有**硬字数上限**。
@@ -92,14 +85,6 @@ export interface ArticleCandidate {
   /** 给用户看的**第二句**：朗读建议（把挑战框小）。两句会被拼成一段显示。 */
   advice: string
 }
-
-/**
- * ⭐ 表达档位的**选项清单**（从 shared 的枚举生成，不手写第二份）——
- *    模型看到的就是库里合法的七档，加档只需改 shared/delivery.ts。
- */
-const DELIVERY_BLOCK = ARTICLE_DELIVERIES.map(
-  (d) => `  · ${d} ${DELIVERY_LABEL[d]} —— ${DELIVERY_HINT[d]}`,
-).join('\n')
 
 const SYSTEM = `你是「句拼」的英语朗读内容编辑。用户给你 N 段英文（**已经按空行拆好**，每段带编号【第 N 段】）。
 **一段就是一条朗读单元：不要切分、不要合并。** 你要为每一段产出：纠错后的正文、译文、
@@ -314,13 +299,15 @@ const SYSTEM = `你是「句拼」的英语朗读内容编辑。用户给你 N �
   · 6–14 个字，说人话，不要「释义：」这种前缀；
   · 同一个词在一段里出现两次只写一条（按词形给，不按位置）。
 
-【念法】给每一段选一个 delivery（**这句话该用哪种态度念**），只能从这七档里选一个：
-${DELIVERY_BLOCK}
-⚠️ 按**句意**选，不是按标点选：宣言 / 呼吁 → firm；安慰 / 鼓励 → warm；
-   思辨 / 留白 → thoughtful；轻松俏皮 → bright 或 wry；庄重 / 抒情 → awe；
-   其余平实陈述 → calm。
-⚠️ 它是**朗读态度**，不是表演：感叹号不等于激动，问号不等于疑惑。
-⚠️ 只写英文 key（如 "warm"），不要写中文名、不要自己造词。
+【念法】给每一段写一条 **instruction**（**这句话该怎么念**），英文，**≤ ${INSTRUCTION_MAX} 个字符**：
+  · 只写三件事：**情绪、语速、停顿/重音**；可以给一个很小的画面感（"as if sharing a secret"）；
+  · **不写口音/语种/音色**（American / British / accent / male / female 一律不许）——
+    口音由音色决定；
+  · **不写人设或背景故事**（"你是一位 19 世纪贵族"这种一律不许），也**不许表演腔**
+    （大笑 / 耳语 / 尖叫 / 哭腔）；
+  · 读者是中国英语学习者：念得**清楚、可模仿**，可以有起伏，但不能把词读变形；
+  · **按句意选情绪，别默认 calm**；同一批里相邻的句子不要撞同一个开头。
+⚠️ 长度会校验：超过 ${INSTRUCTION_MAX} 字符或撞黑名单的那条会被丢弃（= 这句没有指令）。
 
 【输出】只输出 JSON，不要任何解释。
 ⚠️ articles 的**条数必须等于输入段数**，每条带 index（第几段，从 1 开始）。
@@ -329,7 +316,7 @@ ${DELIVERY_BLOCK}
   "articles": [
     { "index": 1, "text": "纠错后的英文", "translation": "自然口语化的中文（别用直译腔）",
       "scores": [4, 2, 3], "difficulty": 2, "tags": ["主题", "体裁"],
-      "delivery": "firm",
+      "instruction": "Confident and forward-looking, slight pause after 'future', stress 'invent'.",
       "challenge": "这句是真硬，母语者都读不顺",
       "advice": "别怕，真难的就三点：fear itself 连成一口气、结尾的 -rts 收住、name 那几个都是熟词；三点顺了，一开口就是那个味儿。",
       "words": [ { "w": "sophistication", "m": "精致、考究（此句指格调）" } ] }
@@ -409,7 +396,7 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
         links: fallback.links,
         meanings: [],
         tags: [],
-        delivery: null,
+        instruction: null,
         challenge: '',
         advice: '',
       }
@@ -438,8 +425,8 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
       links: info.links,
       meanings: listMeanings(a.words),
       tags: normalizeTags(a.tags),
-      // ⚠️ 认不出 / 没给 = null（不加标签）—— 不补默认档
-      delivery: normalizeDelivery(a.delivery),
+      // ⚠️ 没给 / 超长 / 撞黑名单 = null（中性朗读）—— 不补默认值
+      instruction: normalizeInstruction(a.instruction),
       challenge: String(a.challenge ?? '').trim(),
       advice: String(a.advice ?? '').trim(),
     }

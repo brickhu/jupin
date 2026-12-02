@@ -526,6 +526,13 @@
       "when": 1796154701892,
       "tag": "0075_article_delivery",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "5",
+      "when": 1796187586328,
+      "tag": "0076_article_instruction",
+      "breakpoints": true
     }
   ]
 }

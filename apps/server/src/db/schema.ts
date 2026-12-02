@@ -252,15 +252,16 @@ export const articles = mysqlTable('articles', {
   /** ⭐ **朗读建议**（给用户看的第二句，接在 challenge 后面） */
   advice: text('advice'),
   /**
-   * ⭐ **这句该怎么念**（表达档位，`calm` / `warm` / …，枚举见 shared 的 delivery.ts）。
+   * ⭐ **这句该怎么念** —— 一句自然语言指令（≤100 字符，规则见 shared/instruction.ts）。
    *
-   * ⚠️ 它不是文案、不展示给用户：**只喂给 TTS**（合成时当前置指令），
-   *    决定这句标准音是"平实的念"还是"带一点笑意"。
-   * ⚠️ 可空：老内容没有这一档，也不补默认 —— 空着就是不加标签（= 这一列之前的行为）。
+   * ⚠️ 它不是文案、不展示给用户：**只喂给 TTS**（合成时作为 `instruction` 参数），
+   *    决定这句标准音是"平实地念"还是"带一点鼓励的笑意"。
+   * ⚠️ 可空：老内容没有指令，也不补默认 —— 空着就是不加指令（中性朗读）。
    * ⚠️ 改它**不需要换句子**（附属列，和 challenge / advice 一样可原地更新），
    *    但要**重新合成这句的标准音**才听得出来。
+   * ⚠️ 两个口音（英/美）**共用这一条指令**，差别只在音色（prd §8.2）。
    */
-  delivery: varchar('delivery', { length: 16 }),
+  instruction: varchar('instruction', { length: 200 }),
   /**
    * ⭐ **词表**（`ArticleWordItem[]`，朗读页逐词显示与点按的全部数据）——
    * 结构与顺序都属于内容：`words[i]` 与正文里第 i 个词对齐。

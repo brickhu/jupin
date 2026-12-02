@@ -33,8 +33,7 @@ import { resolve } from 'node:path'
 const { loadEnv } = (await import('./env.mjs')) as { loadEnv: (mode?: string) => void }
 loadEnv('local')
 
-import { leadOfDelivery } from './pipeline/src/lib/delivery-lead'
-import { synthesize } from './pipeline/src/lib/fishaudio'
+import { synthesizeQwen, voiceOfAccent } from './pipeline/src/lib/qwen-tts'
 
 const BASE = process.env.AUDIO_BASE_URL ?? 'http://localhost:3000'
 /** 管理接口的令牌 —— 只有它能读到 `delivery`（那是**只喂 TTS** 的列，公开接口不带） */
@@ -66,20 +65,20 @@ async function playable(url: string): Promise<boolean> {
 }
 
 /**
- * ⭐ 这一句的念法档位 —— 补音也要按它念，否则「修一次音频 = 把情绪抹平」。
+ * ⭐ 这一句的念法指令 —— 补音也要按它念，否则「修一次音频 = 把情绪抹平」。
  *
- * ⚠️ 走**管理接口**读（公开接口刻意不带 delivery）；没有令牌 / 读不到就给 null
- *    （= 不加标签，与这一列出现之前的行为一致）——补音不该因为读不到档位就失败。
+ * ⚠️ 走**管理接口**读（公开接口刻意不带 instruction）；没有令牌 / 读不到就给 null
+ *    （= 中性朗读）——补音不该因为读不到指令就失败。
  */
-async function deliveryOf(articleId: string): Promise<string | null> {
+async function instructionOf(articleId: string): Promise<string | null> {
   if (!ADMIN_TOKEN) return null
   try {
     const res = await fetch(BASE + '/api/admin/articles/' + articleId, {
       headers: { Authorization: 'Bearer ' + ADMIN_TOKEN },
     })
     if (!res.ok) return null
-    const j = (await res.json()) as { data?: { delivery?: string | null } }
-    return typeof j.data?.delivery === 'string' ? j.data.delivery : null
+    const j = (await res.json()) as { data?: { instruction?: string | null } }
+    return typeof j.data?.instruction === 'string' ? j.data.instruction : null
   } catch {
     return null
   }
@@ -105,7 +104,10 @@ async function main(): Promise<void> {
   let failed = 0
   for (const card of missing) {
     try {
-      const out = await synthesize(card.text, { lead: leadOfDelivery(await deliveryOf(card.articleId)) })
+      const out = await synthesizeQwen(card.text, {
+        voice: voiceOfAccent('us'),
+        instruction: await instructionOf(card.articleId),
+      })
       const key = 'content/audio/' + card.articleId + '.mp3'
       const file = resolve(UPLOADS, key)
       await mkdir(resolve(UPLOADS, 'content/audio'), { recursive: true })

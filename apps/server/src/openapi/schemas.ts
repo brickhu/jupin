@@ -819,12 +819,10 @@ export const AdminArticleRowSchema = z
     challenge: z.string().nullable(),
     advice: z.string().nullable(),
     /**
-     * ⭐ 念法档位（`calm` / `warm` / …，见 shared 的 delivery.ts）——
+     * ⭐ 念法指令（一句自然语言，≤100 字符，见 shared 的 instruction.ts）——
      * **只喂 TTS**，不展示给用户，所以公开接口（ArticleDetail / ArticleCard）不带它。
-     * ⚠️ 这里用 `z.string()` 而不是枚举：库里有历史值 / 手改过的值时，
-     *    接口不该因为一个认不出的档位而 500（客户端按"认不出 = 没有"处理）。
      */
-    delivery: z.string().nullable(),
+    instruction: z.string().nullable(),
     tags: z.array(z.string()).nullable(),
     words: z.array(ArticleWordItemSchema).nullable(),
     links: z.array(z.string()).nullable(),

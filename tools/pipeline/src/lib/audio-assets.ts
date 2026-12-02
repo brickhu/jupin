@@ -24,8 +24,8 @@ import { promisify } from 'node:util'
 
 import { contentPathOf, plainWordsOf } from '@jushuo/shared'
 import { ROOT } from '../../../env.mjs'
-import { leadOfDelivery } from './delivery-lead'
-import { synthesize, type Alignment } from './fishaudio'
+import type { Alignment } from './fishaudio'
+import { synthesizeQwen, voiceOfAccent } from './qwen-tts'
 
 const run = promisify(execFile)
 
@@ -89,22 +89,22 @@ async function transcode(src: string, dst: string): Promise<void> {
  * 为一条句子产出标准音（整句 mp3）。
  *
  * @param opts.force - 默认 false：整句音频已在盘上就跳过（可断点续跑）
- * @param opts.delivery - ⭐ 这句该怎么念（`articles.delivery`）。空 / 认不出 = 不加标签。
- *        ⚠️ 它进**缓存键与清单指纹**（见 fishaudio 的 cacheKeyOf / fingerprintOf）：
- *        改一档表达后重跑会**真的重新合成**，而不是命中旧 mp3。
+ * @param opts.instruction - ⭐ 这句该怎么念（`articles.instruction`）。空 = 中性朗读。
+ *        ⚠️ 它进**缓存键与清单指纹**（见 qwen-tts 的 cacheKeyOf / fingerprintOf）：
+ *        改了指令重跑会**真的重新合成**，而不是命中旧 mp3。
  */
 export async function produceStandardAudio(
   articleId: string,
   text: string,
-  opts: { force?: boolean; delivery?: string | null } = {},
+  opts: { force?: boolean; instruction?: string | null } = {},
 ): Promise<ProduceResult> {
   const fullPath = audioPathOf(articleId)
   const words = plainWordsOf(text)
-  const lead = leadOfDelivery(opts.delivery)
+  const voice = voiceOfAccent('us')
 
   if (!opts.force && existsSync(fullPath)) {
     // 对齐信息从缓存里取回（连读否决要用它）
-    const cached = await synthesize(text, { cache: true, lead })
+    const cached = await synthesizeQwen(text, { voice, instruction: opts.instruction, cache: true })
     return {
       articleId,
       audioPath: fullPath,
@@ -114,7 +114,7 @@ export async function produceStandardAudio(
     }
   }
 
-  const synth = await synthesize(text, { lead })
+  const synth = await synthesizeQwen(text, { voice, instruction: opts.instruction })
   const { audio, alignment } = synth
 
   // 整句：先写临时文件再转码，避免半截文件被当成成品

@@ -74,8 +74,8 @@ const state = {
   editWords: [],
   /** 详情页里「改了但还没提交」的字段（也会写进 localStorage 草稿） */
   pending: {},
-  /** ⭐ 念法档位选项（服务端下发，前端不硬编码枚举） */
-  deliveryOptions: [],
+  /** ⭐ 念法指令的长度上限（服务端下发，前端不硬编码） */
+  instructionMax: 100,
   editorMode: "create",
   playingId: null,
   busy: false,
@@ -693,11 +693,11 @@ function renderDetailValues(d) {
   $("#dt-challenge").textContent = pick("challenge", d.challenge) || "—"
   $("#dt-advice").textContent = pick("advice", d.advice) || "—"
   /**
-   * ⭐ 念法（表达档位）—— **只影响标准音**，不改文案。
-   *    ⚠️ 空 = 不加标签（老内容就是这样），显示成一个可看懂的词，而不是空白。
+   * ⭐ 念法（一句自然语言指令）—— **只影响标准音**，不改文案。
+   *    ⚠️ 空 = 中性朗读（老内容就是这样），显示成一个可看懂的词，而不是空白。
    */
-  const dv = pick("delivery", d.delivery)
-  $("#dt-delivery").textContent = dv ? deliveryLabel(d, dv) : "（不加标签）"
+  const ins = pick("instruction", d.instruction)
+  $("#dt-instruction").textContent = ins ? String(ins) : "（未设置 · 中性朗读）"
   $("#dt-published").textContent = fmtTime(pick("publishedAt", d.publishedAt))
 
   /**
@@ -796,10 +796,12 @@ function startInlineEdit(valueEl, input, read, commit) {
   if (input.select) input.select()
 }
 
-function textInput(value) {
+function textInput(value, opt) {
   const i = document.createElement("input")
   i.type = "text"
   i.value = value
+  if (opt && opt.placeholder) i.placeholder = opt.placeholder
+  if (opt && opt.maxLength) i.maxLength = opt.maxLength
   return i
 }
 
@@ -883,20 +885,23 @@ function openInlineEditor(field) {
     return
   }
 
-  if (field === "delivery") {
+  if (field === "instruction") {
     /**
-     * ⭐ 念法：受控七档 + 一个「不加标签」。
-     *    ⚠️ 选项来自服务端（d.deliveryOptions）—— 前端不硬编码一份枚举。
+     * ⭐ 念法 = 一句自然语言指令（≤100 字符）。
+     *    ⚠️ 长度上限来自服务端（d.instructionMax），前端不硬编码。
      *    ⚠️ 改完**不会自动换声音**：要点右边的 🔊 重新生成（省得改着玩也花钱）。
+     *    ⚠️ 留空 = 中性朗读，不是错误。
      */
-    const opts = [{ v: "", t: "（不加标签）" }].concat(
-      (d.deliveryOptions || []).map(function (o) { return { v: o.value, t: o.label + "（" + o.hint + "）" } }),
-    )
+    const max = Number(d.instructionMax) || 100
+    const inp = textInput(pick("instruction", d.instruction) || "", {
+      placeholder: "如：Calm and warm, slight pause after 'days,', stress 'count'.",
+      maxLength: max,
+    })
     startInlineEdit(
-      $("#dt-delivery"),
-      selectInput(opts, pick("delivery", d.delivery) || ""),
-      function (el) { return el.value || null },
-      function (v) { setPending("delivery", v) },
+      $("#dt-instruction"),
+      inp,
+      function (el) { return el.value.trim() || null },
+      function (v) { setPending("instruction", v) },
     )
     return
   }
@@ -938,7 +943,7 @@ if (regenBtn) {
   regenBtn.addEventListener("click", async function () {
     const d = state.detail
     if (!d || state.busy) return
-    if (Object.prototype.hasOwnProperty.call(state.pending, "delivery")) {
+    if (Object.prototype.hasOwnProperty.call(state.pending, "instruction")) {
       toast("先把念法保存（点底部「更新」）再重新生成", true)
       return
     }
@@ -959,11 +964,7 @@ if (regenBtn) {
   })
 }
 
-/** 念法档位的中文名（选项由服务端下发；认不出就原样显示 key） */
-function deliveryLabel(d, v) {
-  const hit = (d.deliveryOptions || []).filter(function (o) { return o.value === v })[0]
-  return hit ? hit.label : v
-}
+
 
 /**
  * 把所有**改过的**字段合成**一个** PUT。
@@ -992,7 +993,7 @@ async function updateArticle() {
   if (has("challenge")) body.challenge = p.challenge
   if (has("advice")) body.advice = p.advice
   if (has("tags")) body.tags = p.tags
-  if (has("delivery")) body.delivery = p.delivery
+  if (has("instruction")) body.instruction = p.instruction
   if (has("isActive")) body.publish = p.isActive
   if (has("words")) body.words = p.words
   try {
@@ -1449,15 +1450,16 @@ function candidateRow(it) {
   tags.value = (it.tags || []).join(" ")
   row.appendChild(mk("标签", tags))
   /**
-   * ⭐ 念法（表达档位）：这条标准音该怎么念。
-   *    ⚠️ 选项来自服务端（`/api/split` 的 deliveryOptions），与详情页同一份枚举。
+   * ⭐ 念法：一句自然语言指令（≤100 字符），英音/美音两个版本共用。
+   *    ⚠️ 长度上限来自服务端（`/api/split` 的 instructionMax）。
    */
-  const dOpts = [{ v: "", t: "念法：不加" }].concat(
-    (state.deliveryOptions || []).map(function (o) { return { v: o.value, t: o.label } }),
-  )
-  const dv = selectInput(dOpts, it.delivery || "")
-  dv.className = "cand-delivery"
-  row.appendChild(mk("念法", dv))
+  const ins = document.createElement("input")
+  ins.type = "text"
+  ins.className = "cand-instruction"
+  ins.maxLength = Number(state.instructionMax) || 100
+  ins.value = it.instruction || ""
+  ins.placeholder = "念法指令（≤100 字符）：Calm and warm, slight pause after 'days,'…"
+  row.appendChild(mk("念法", ins))
   li.appendChild(row)
 
   const challenge = document.createElement("input")
@@ -1489,7 +1491,7 @@ function candidateRow(it) {
 
 function renderCandidates(result) {
   const items = (result && result.items) || []
-  if (result && Array.isArray(result.deliveryOptions)) state.deliveryOptions = result.deliveryOptions
+  if (result && Number(result.instructionMax)) state.instructionMax = Number(result.instructionMax)
   const box = $("#ed-candidates")
   box.textContent = ""
   items.forEach(function (it) { box.appendChild(candidateRow(it)) })
@@ -1512,7 +1514,7 @@ function collectCandidates() {
       // ⚠️ 三个下拉都没有空选项 ⇒ 这里恒是 1–6 的三个整数
       scores: [1, 2, 3].map(function (_, i) { return Number(li.querySelector(".cand-s" + (i + 1)).value) }),
       tags: parseTags(li.querySelector(".cand-tags").value),
-      delivery: li.querySelector(".cand-delivery").value || null,
+      instruction: li.querySelector(".cand-instruction").value.trim() || null,
       challenge: li.querySelector(".cand-challenge").value.trim(),
     advice: li.querySelector(".cand-advice").value.trim(),
       /**
