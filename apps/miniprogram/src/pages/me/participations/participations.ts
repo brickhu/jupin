@@ -3,7 +3,7 @@ import type { ParticipationRecord } from '@jushuo/shared'
 
 import { fetchParticipations } from '../../../lib/api/client'
 import { navPadTop, notifyNavScroll } from '../../../lib/nav'
-import { ROUTES, go } from '../../../lib/route'
+import { backToHome } from '../../../lib/route'
 import * as me from '../../../lib/store'
 
 /**
@@ -112,7 +112,10 @@ Page({
     const row = this.data.rows[i]
     if (!row) return
 
-    /** ⭐ 落点是**详情页**（arena 就是那一页，2026-10：朗读页已废弃）—— 在那里原地参与 */
-    void go(ROUTES.arena.url + '?id=' + encodeURIComponent(row.articleId))
+    /**
+     * ⭐ **回首页并锁到那一句**（用户 2026-12 定）—— 不再压一层竞技场页。
+     *    用户在「我读过的」里点一条，想看的是"这一句在首页那张卡上长什么样"。
+     */
+    backToHome(row.articleId)
   },
 })

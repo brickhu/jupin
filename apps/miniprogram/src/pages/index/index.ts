@@ -20,6 +20,7 @@ import { pauseAudio, playbackTime, playAudioUrl, resumeAudio, stopAudio } from '
 import { AD_FEED_UNIT_ID } from '../../config'
 import { AUTH_RETRY_HINT, ensureAuthed, refreshMe } from '../../lib/auth'
 import { fetchArticleContent } from '../../lib/content'
+import { takeFocusArticle } from '../../lib/focus-article'
 import { preloadAudio, preloadAudioNow } from '../../lib/audio/preload'
 import { speak } from '../../lib/audio/tts'
 import { attachAvatarSrc } from '../../lib/cloud-file'
@@ -689,6 +690,12 @@ Page({
     this.syncNavState()
     this.syncSlides()
     void this.fill()
+    /**
+     * ⭐ 从「我读过的 / 我收藏的」点一条回来：**锁到那一句**（用户 2026-12 定）。
+     * ⚠️ 一次性投递（take 即清）：再切回来不会再跳。
+     */
+    const focusId = takeFocusArticle()
+    if (focusId) void this.loadLocked(focusId)
   },
 
   onHide() {

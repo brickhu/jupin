@@ -5,7 +5,7 @@ import { listFavorites, setFavorite } from '../../../lib/api/client'
 import { ensureParticipation } from '../../../lib/participation'
 import { navPadTop, notifyNavScroll } from '../../../lib/nav'
 import { noteMyFavoriteToggle } from '../../../lib/stats'
-import { ROUTES, goPublic } from '../../../lib/route'
+import { backToHome } from '../../../lib/route'
 import * as me from '../../../lib/store'
 
 /**
@@ -147,13 +147,18 @@ Page({
    */
   noop() {},
 
-  /** 点一张卡 → 按**句子**寻址的竞技场（收藏与日期无关） */
+  /**
+   * 点一张卡 → ⭐ **回首页并锁到那一句**（用户 2026-12 定）。
+   *
+   * ⚠️ 以前是再压一层竞技场页（`goPublic(ROUTES.arena…)`）—— 那样从收藏点进去、
+   *    返回时回到收藏，用户还得再滑回首页那一句，路径是反的。
+   * ⚠️ 首页不一定要从「我的」进来：`backToHome` 会自己找栈里的首页，找不到就 reLaunch。
+   */
   onOpen(e: WechatMiniprogram.BaseEvent) {
     const i = Number((e.currentTarget.dataset as { i?: number }).i)
     const row = this.data.rows[i]
     if (!row) return
-    // ⚠️ 竞技场是**公开页**（陌生人也能看榜），所以走 goPublic 而不是带守卫的 go
-    goPublic(ROUTES.arena.url + '?article=' + encodeURIComponent(row.articleId))
+    backToHome(row.articleId)
   },
 
   /**

@@ -1,4 +1,5 @@
 import { ensureAuthed } from './auth'
+import { setFocusArticle } from './focus-article'
 
 /**
  * ⭐⭐⭐ **全站唯一的跳页入口**（用户 2026-09 定）。
@@ -105,6 +106,27 @@ export async function replace(url: string): Promise<boolean> {
   }
   wx.redirectTo({ url, fail: () => wx.reLaunch({ url }) })
   return true
+}
+
+/**
+ * ⭐ **回到首页**（可顺带把首页锁到某一句）—— 「我读过的 / 我收藏的」点一条就走这里。
+ *
+ * ⚠️ 为什么不用 `go(HOME_URL)`：那会**再压一层**首页（栈里两份，返回要按两次），
+ *    而用户要的是"从这里退回去、落到那一句"。
+ * ⚠️ 首页不一定在栈里（从分享 / 冷启动直接进列表）—— 那就 `reLaunch` 兜底。
+ * ⚠️ 锁定是**一次性投递**（见 lib/focus-article）：首页 `onShow` 消费后即清。
+ */
+export function backToHome(articleId?: string | null): void {
+  if (articleId) setFocusArticle(articleId)
+  const pages = getCurrentPages()
+  const idx = pages.findIndex((p) => p.route === ROUTES.home.route)
+  const delta = idx >= 0 ? pages.length - 1 - idx : 0
+  if (delta > 0) {
+    wx.navigateBack({ delta, fail: () => wx.reLaunch({ url: HOME_URL }) })
+    return
+  }
+  // 已经在首页（delta = 0）：不用退，交给首页 onShow 自己去锁定
+  if (idx < 0) wx.reLaunch({ url: HOME_URL })
 }
 
 /**
