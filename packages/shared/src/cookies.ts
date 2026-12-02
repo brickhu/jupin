@@ -48,7 +48,7 @@ export const COOKIE_RANK_MIN_SAMPLE = 10
 /** ⭐ 分数的最小步长（一位小数）—— 所有"还差多少分"的计算都以它为粒度 */
 export const SCORE_STEP = 0.1
 
-export const COOKIES_PER_ENERGY = 40
+export const COOKIES_PER_ENERGY = 10
 
 /**
  * ⭐ 这些饼干能换几点能量（向下取整）。

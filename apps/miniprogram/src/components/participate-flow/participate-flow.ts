@@ -4,14 +4,11 @@ import { fetchArticleContent } from '../../lib/content'
 
 import {
   ApiError,
-  claimAdEnergy,
   confirmSubmission,
   fetchSubmissionAudio,
   fetchSubmissionStatus,
   submitReading,
 } from '../../lib/api/client'
-import { adRewardToast } from '../../lib/ad-energy'
-import { showRewardedAd } from '../../lib/rewarded-ad'
 import { newAttemptId, uploadAudio } from '../../lib/api/upload'
 import { newRequestId } from '../../lib/request-id'
 import { playAudioUrl, stopAudio } from '../../lib/audio/play'
@@ -22,6 +19,7 @@ import {
   type ParticipateCache,
 } from '../../lib/participate-cache'
 import { refreshMe } from '../../lib/auth'
+import { openEnergyPage } from '../../lib/challenges'
 import { getState } from '../../lib/store'
 import { displayScoreOf, recordStateOf, type PendingSubmission, type RecordState } from '../../lib/record-state'
 
@@ -762,37 +760,25 @@ Component({
     },
 
     /**
-     * ⭐ **能量用完** ⇒ 系统弹窗 → 看激励视频 → 补到满 → toast「能量已恢复」。
-     * ⚠️ 服务端验不了"真看完了"，这里只认 `onClose.isEnded === true`（官方红线）。
-     * ⚠️ 没看完 = 不发奖；补发失败要说出来（承诺了不发是违规）。
+     * ⭐ **能量不足** ⇒ 系统弹窗「取消 | 补充能量」；确认后**跳能量页**
+     *    （用户 2026-12-02 定：补充的两条路 —— 饼干兑换 / 看广告 +10% —— 都在那一页）。
+     *    ⚠️ 这里不再直接放广告：广告与兑换要摆在一起让用户选，而不是"只有一条路"。
      */
     async promptEnergy() {
       /** ⭐ 系统浮层也要先停声音（用户 2026-11-30 定的原则） */
       stopAudio()
       const go = await new Promise<boolean>((resolve) => {
         wx.showModal({
-          title: '能量消耗完了',
-          content: '点击观看广告恢复能量',
-          confirmText: '看广告',
+          title: '能量不足',
+          content: '每次检测需要 20% 能量。去补充能量后再提交。',
+          confirmText: '补充能量',
           cancelText: '取消',
           success: (r) => resolve(r.confirm === true),
           fail: () => resolve(false),
         })
       })
       if (!go) return
-      const ad = await showRewardedAd()
-      if (!ad.ok) {
-        this.showNotice(ad.errorText || '广告加载失败，稍后再试')
-        return
-      }
-      if (!ad.ended) return
-      try {
-        const res = await claimAdEnergy(newRequestId('ad'))
-        const text = adRewardToast(res)
-        if (text) wx.showToast({ title: text, icon: 'none' })
-      } catch {
-        wx.showToast({ title: '能量恢复没成功，稍后再试', icon: 'none' })
-      }
+      openEnergyPage()
     },
 
     // ── ⑤ 上传 + 提交 + 轮询 ──────────────────────────────────

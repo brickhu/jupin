@@ -1,3 +1,4 @@
+import { AD_ENERGY_REWARD } from '@jushuo/shared'
 import type { AdEnergyResponse } from '@jushuo/shared'
 
 /**
@@ -7,14 +8,14 @@ import type { AdEnergyResponse } from '@jushuo/shared'
  *    （没有 `Page` 全局），所以凡是**能被判断对错**的东西都放在这里 ——
  *    尤其是错误码映射，它决定用户看到的是"没有广告"还是"小程序坏了"。
  *
- * ⭐ 承诺：看完一条完整的激励视频 ⇒ **能量恢复到满（100%）**。
- *    ⚠️ 承诺与实发必须同源（服务端也是补到 `ENERGY_DAILY_FLOOR`），
+ * ⭐ 承诺：看完一条完整的激励视频 ⇒ **补 10% 能量**（`AD_ENERGY_REWARD`）。
+ *    ⚠️ 承诺与实发必须同源（服务端也按同一个常量发），
  *       否则就是官方明禁的「播放后未下发所承诺的奖励」。
  */
 
 /** 按钮上的承诺文案 */
 export function adRewardPromiseText(): string {
-  return '观看完整视频可恢复能量'
+  return '观看完整视频可补 ' + AD_ENERGY_REWARD + '% 能量'
 }
 
 /**

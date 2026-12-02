@@ -254,6 +254,12 @@ export const ENERGY_DAILY_FLOOR = 100
 export const ENERGY_PER_CHALLENGE = 20
 
 /**
+ * ⭐ **看一条激励视频补多少能量**（百分比）。
+ * ⚠️ 承诺与实发必须同源：服务端按它发，客户端文案也按它写。
+ */
+export const AD_ENERGY_REWARD = 10
+
+/**
  * ⭐ 充值的最小单位。
  * ⚠️ **只有购买有起步单位**；发放没有最小刻度 —— 1 点就是有意义的。
  * ⚠️ 只对**自己造档位**的场合有意义（比如运营手工发）；真实档位见 ENERGY_PACKS。

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { AD_ENERGY_REWARD } from '@jushuo/shared'
 import type { AdEnergyResponse } from '@jushuo/shared'
 
 import {
@@ -31,8 +32,9 @@ beforeEach(() => {
 })
 
 describe('adRewardPromiseText —— 承诺文案只能来自 shared 常量', () => {
-  it('承诺与实发同源（不许端侧另写一个数字）', () => {
-    expect(adRewardPromiseText()).toContain('恢复能量')
+  it('承诺与实发同源（文案里的数字来自 shared 常量 AD_ENERGY_REWARD）', () => {
+    expect(adRewardPromiseText()).toContain(String(AD_ENERGY_REWARD) + '%')
+    expect(adRewardPromiseText()).toContain('能量')
   })
 })
 

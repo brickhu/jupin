@@ -1,5 +1,5 @@
 import { and, desc, eq } from 'drizzle-orm'
-import { ENERGY_DAILY_FLOOR, type AdEnergyResponse } from '@jushuo/shared'
+import { AD_ENERGY_REWARD, ENERGY_DAILY_FLOOR, type AdEnergyResponse } from '@jushuo/shared'
 
 import { db, type Executor } from '../db'
 import { energyLedger, users } from '../db/schema'
@@ -150,10 +150,10 @@ export async function grantAdEnergy(
     }
 
     /**
-     * ③ 发 —— **补到满（100%）**，不是加固定点数（用户 2026-11-29 定：
-     *    "点击观看广告恢复能量"）。幂等键就是 (reason, refType, refId=requestId, user)。
+     * ③ 发 —— **+10% 能量**（用户 2026-12-02 定，用户看一次广告补一口，不是补满）。
+     *    幂等键就是 (reason, refType, refId=requestId, user)。
      */
-    const amount = Math.max(0, ENERGY_DAILY_FLOOR - row.energy)
+    const amount = Math.max(0, Math.min(AD_ENERGY_REWARD, ENERGY_DAILY_FLOOR - row.energy))
     if (amount === 0) return { ok: true, energyGained: 0, energy: row.energy }
     const granted = await addEnergy(tx, {
       userId,

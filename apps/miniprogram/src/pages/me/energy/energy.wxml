@@ -21,11 +21,11 @@
     <view class="flex-1">
       <view class="flex items-baseline">
         <text class="text-72rpx font-bold text-page-on leading-[1]">{{energy}}</text>
-        <text class="text-24rpx text-page-on_50 ml-2">点</text>
+        <text class="text-24rpx text-page-on_50 ml-2">%</text>
       </view>
       <!-- ⚠️ 两个数都由服务端给（perChallenge / dailyFloor），端侧不写死 2 和 3 -->
-      <text class="text-22rpx text-page-on_50 block mt-3">每次挑战消耗 {{perChallenge}} 点</text>
-      <text class="text-22rpx text-page-on_50 block mt-1">每天补到 {{dailyFloor}} 点（用不完不会清零）</text>
+      <text class="text-22rpx text-page-on_50 block mt-3">每次挑战消耗 {{perChallenge}}%</text>
+      <text class="text-22rpx text-page-on_50 block mt-1">每天补到 {{dailyFloor}}%（用不完不会清零）</text>
     </view>
     <text class="text-120rpx leading-[1]">⚡</text>
   </view>
@@ -41,7 +41,7 @@
       <text class="text-32rpx">🍪</text>
       <view class="flex-1 ml-2">
         <text class="text-28rpx text-page-on font-medium">吃饼干补充能量</text>
-        <text class="text-22rpx text-page-on_50 block mt-0.5">{{cookiesPerEnergy}} 块 🍪 = 1 点能量</text>
+        <text class="text-22rpx text-page-on_50 block mt-0.5">{{cookiesPerEnergy}} 块 🍪 = 1% 能量</text>
       </view>
       <text class="text-32rpx font-bold text-page-on">{{cookieBalance}}</text>
     </view>
@@ -49,7 +49,7 @@
     <view class="mt-3 text-center py-[22rpx] rounded-full text-28rpx font-medium {{cookieEnergy > 0 && !exchanging ? 'bg-accent text-white' : 'bg-surface-strong text-page-on_50'}}"
           bindtap="onExchange" hover-class="{{cookieEnergy > 0 ? 'active__opacity-60' : ''}}">
       <block wx:if="{{exchanging}}">兑换中…</block>
-      <block wx:elif="{{cookieEnergy > 0}}">换 {{cookieEnergy}} 点能量</block>
+      <block wx:elif="{{cookieEnergy > 0}}">换 {{cookieEnergy}}% 能量</block>
       <block wx:else>再攒攒（还差 {{cookiesPerEnergy - cookieBalance}} 块）</block>
     </view>
 
