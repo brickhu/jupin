@@ -285,16 +285,35 @@
   `pages/reading` / `pages/challenge` 已删、`leaderboards/growth` 已删、`unfreeze` 已改名 `makeup`、
   spec 的「竞技场 ⊃ participations」旧结构。**做完的标志**：全仓 grep 不再命中这些过期描述；`pnpm check:docs` 绿。
 
-- [ ] **B114** **现存 19 句回填 delivery + 重生成标准音**：B113 只让**新内容**带档位，
-  库里已有的 19 句仍是 NULL（= 照旧裸念）。做法：用同一套 LLM 口径给这 19 句各定一档 →
-  写进库 → 逐句 🔊 重生成（约 ¥0.02，会覆盖对象存储里的同 key 音频，注意 CDN 缓存）。
-  **做完的标志**：`select count(*) from articles where delivery is null` = 0；每句时长与原版差 < 5%
-  （氛围层不做，就不会有尾巴问题）。
+- [ ] **B116** **标准音引擎切到 Qwen + `instruction` 表达（prd §8.1）**：`delivery` 七档枚举换成
+  **LLM 按句意写的一句指令**（≤100 字符、只写情绪/语速/停顿、**不写口音/语种/人设**）。
+  做法：① 在 `tools/pipeline/src/lib/` 下新增 Qwen provider（DashScope WS：`qwen-audio-3.1-tts-flash` +
+  `word_timestamp_enabled` + `instruction`）；② `articles.delivery` → `articles.instruction`（迁移）；
+  ③ LLM 在纠错/定级那一次调用里一起产出；④ 缓存键/清单指纹含 **instruction + voice**；
+  ⑤ 管理台可改、可单句重生成（复用 B113 的 `/audio` 接口）。
+  ⚠️ **行内标签 `[excited]` 不许用**：实测它会让 `words[]` 时间戳退化成**等分**（见调研），
+  而 `instruction` 的时间戳是真实的。
+  **做完的标志**：19 句都有 instruction；`alignToWords` 全过；同一句加/不加 instruction 时长与听感确有差别。
 
-- [ ] **B115** **氛围层（BGM）—— 暂缓（用户 2026-12：「先不慌做」）**：prd §8.1 已写清三条硬约束
-  （不许拉长时长 / 只做极轻一层 / 不许换音色来源）。真做的时候：BGM 按**表达档位复用**
-  （七档 ↔ 七条床，不是每句一首）+ 本机 ffmpeg 侧链压限混好再走 admin 上传。
-  **做完的标志**：档位 ↔ 床的映射定稿、混音脚本进流水线、端侧无需改接口。
+- [ ] **B117** **双口音标准音：英音 + 美音各一条（prd §8.2）**：每句生成两条 mp3，
+  同一句**共用一条 instruction**，差别只在音色（英/美音色各固定一个）。
+  做法：① `standard_audio` 拆成 `standard_audio_us` / `standard_audio_uk`（迁移）+
+  对应的 `*_ms`；② `audioKeyOf(id, accent)`；③ 上传/对账/`manifest` 都按口音；
+  ④ admin 一次生成两条、任一条失败要如实报（不许只传一条就当成功）。
+  **做完的标志**：库内每句两条 key 都能播；只有一条时接口如实标出可用口音（不回退成沉默）。
+
+- [ ] **B118** **端侧口音偏好（`users.accent`）**：用户自己选练英音还是美音。
+  做法：① `users.accent`（`us`/`uk`，默认 `us`）+ 设置页；② `/api/user/me` 下发；
+  ③ 详情/卡片/时间戳接口按 `accent` 取那一条（缺了回退另一条）；④ 端侧 store 的
+  详情缓存 key 要带 accent（否则切口音后听到旧的）。
+  **做完的标志**：设置切到 `uk` 后，列表、朗读页、原声逐词时间轴全部换成英音；
+  切回来立刻变美音；评分结果不受影响（评分只吃文本）。
+
+- [ ] **B114** **现存 19 句回填 instruction + 双口音重生成**（依赖 B116/B117）：这批还停在
+  旧的 Fish 单音色、无指令状态。做完 B116/B117 后一次性重生成两条（成本 < ¥0.05）。
+  ⚠️ 会覆盖对象存储里的同 key 音频，注意 CDN 缓存。
+  **做完的标志**：`articles.instruction is null` = 0；每句两条音频时长与原版差 < 15%
+  （instruction 会改变语速，别拿 5% 卡）。
 
 ### C. 上线 / 运维
 
