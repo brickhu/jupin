@@ -16,9 +16,12 @@ const strip = (src: string) =>
 
 const read = (p: string) => strip(readFileSync(new URL(p, import.meta.url), 'utf-8'))
 
-/** 这一族组件（用户面板 + 挂着它的顶栏）—— 颜色都该走 token，不再写死 */
+/**
+ * 这一族组件（挂着用户面板的顶栏 + 面板外壳）—— 颜色都该走 token，不再写死。
+ * ⚠️ 用户面板本身**已改成 UnoCSS 原子类**（颜色由 uno.config 的 token 生成），
+ *    没有自己的 wxss 了 —— 这里只守还用手写 WXSS 的那两个。
+ */
 const FILES = [
-  'user-sheet/user-sheet.wxss',
   'nav-bar/nav-bar.wxss',
   /* ⭐ 面板外壳（底色 / 圆角 / 抓手）已抽到共用组件 bottom-sheet */
   'bottom-sheet/bottom-sheet.wxss',

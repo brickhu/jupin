@@ -11,6 +11,7 @@
  */
 export const ICON_NAMES = [
   'local:sound-mute', // 句子屏 播放原声（图标来自 .icons.json）
+  'local:user-voice', // 用户声音播放（<user-voice> 组件；图标来自 .icons.json）
   'local:favarite-outline', // 句子屏 收藏（未收藏）
   'local:favirite-fill', // 句子屏 收藏（已收藏）
   'local:info', // 句子屏 详情
@@ -31,12 +32,14 @@ export const ICON_NAMES = [
   'mdi:heart-outline', // 结果页 点赞
   'mdi:home', // 导航栏 / 用户面板 我的主页
   'mdi:target', // 用户面板 参与场次
-  'mdi:clipboard-text-outline', // 用户面板 · 学习报告（占位）
+  'mdi:clipboard-text-outline', // 用户面板 我的挑战
   'mdi:fire', // 用户面板菜单 连战记录
   'mdi:bell-outline', // 用户面板 通知
   'mdi:check', // 金句卡 已参与角标（右下角圆形勾）
   'mdi:reload', // 已录态 重录（右侧圆形按钮）
   'mdi:pencil-outline', // 用户面板 昵称旁的「修改资料」铅笔
+  'mdi:book-open-outline', // 用户面板 菜单「读过的句子」
+  'mdi:volume-high', // 读过的句子卡片 录音时长前的喇叭
   'material-symbols:mic-outline', // 参与区 try/retry · 麦克风 20×20
   'material-symbols:undo', // 参与区 recoded/checking/scored · 重录（↺）14×14
   'material-symbols:play-arrow', // 参与区 三态共用 · 试听我的录音 14×14
@@ -57,7 +60,7 @@ export type IconName = (typeof ICON_NAMES)[number]
  * ⭐ 存在的理由：类名**不总是**"冒号后面那一段"—— 写了别名的图标不是。
  *    测试拿它与 `icons.wxss` 里真实定义的类名逐一对账。
  */
-export const ICON_CLASSES = ['sound-mute', 'favarite-outline', 'favirite-fill', 'info', 'checked', 'spinner', 'share', 'leaderboard', 'stop-fill', 'yes', 'ai', 'checked-outline', 'play', 'loading', 'stop', 'chevron-right', 'chevron-left', 'share-variant', 'heart-outline', 'home', 'target', 'clipboard-text-outline', 'fire', 'bell-outline', 'check', 'reload', 'pencil-outline', 'ms-mic', 'ms-undo', 'ms-play', 'ms-check', 'ms-loading', 'ms-arrow', 'magnify', 'close', 'tag-outline', 'favorite-line', 'favorite-solid'] as const
+export const ICON_CLASSES = ['sound-mute', 'user-voice', 'favarite-outline', 'favirite-fill', 'info', 'checked', 'spinner', 'share', 'leaderboard', 'stop-fill', 'yes', 'ai', 'checked-outline', 'play', 'loading', 'stop', 'chevron-right', 'chevron-left', 'share-variant', 'heart-outline', 'home', 'target', 'clipboard-text-outline', 'fire', 'bell-outline', 'check', 'reload', 'pencil-outline', 'book-open-outline', 'volume-high', 'ms-mic', 'ms-undo', 'ms-play', 'ms-check', 'ms-loading', 'ms-arrow', 'magnify', 'close', 'tag-outline', 'favorite-line', 'favorite-solid'] as const
 
 /** ⭐ 只有**写了别名**的图标才出现在这里；没写的就是冒号后面那一段 */
 const CLASS_SUFFIX: Readonly<Record<string, string>> = {

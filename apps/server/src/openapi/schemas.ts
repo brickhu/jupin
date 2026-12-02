@@ -349,6 +349,31 @@ export const ParticipationRecordSchema = z
       .nullable()
       .openapi({ description: '被采纳的那份录音（一律公开）；没有就是 null' }),
     scoreParts: ScorePartsSchema.nullable(),
+    /** ⭐ 四维（被采纳那一份；老数据 / 引擎没给就是 null） */
+    dimensions: z
+      .object({
+        accuracy: z.number(),
+        fluency: z.number(),
+        standard: z.number(),
+        integrity: z.number(),
+      })
+      .nullable(),
+    /** ⭐ 被采纳那份提交的 id（播放钮取音用） */
+    bestSubmissionId: z.string(),
+    /** ⭐ 被采纳录音的时长（毫秒；0 = 没有） */
+    bestDurationMs: z.number().int(),
+    /** ⭐ 被采纳那份的逐词分（卡片逐词上色用） */
+    wordScores: z
+      .array(
+        z.object({
+          word: z.string(),
+          score: z.number(),
+          dp: z.enum(['normal', 'omission', 'insertion', 'repetition', 'mispronunciation']),
+          startMs: z.number(),
+          endMs: z.number(),
+        }),
+      )
+      .nullable(),
     weakPoints: z.array(WeakPointSchema).openapi({
       description: '累计薄弱词汇 —— **结构化事实**（由 submissions 聚合），不是 AI 说的',
     }),

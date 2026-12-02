@@ -13,6 +13,11 @@ Component({
     score: { type: String, value: '—' },
     /** 维度：{ label, pct }[]（pct = 0–100） */
     dims: { type: Array, value: [] },
+    /**
+     * ⭐ bare：去掉自带的背景与内边距（只给「已放在有底色/内边距的卡片里」的场景用，
+     *    目前只有「读过的句子」列表卡片；别处仍用默认那块灰卡）。
+     */
+    bare: { type: Boolean, value: false },
   },
   data: {
     scoreInt: '—',

@@ -350,9 +350,28 @@ userRoutes.openapi(participationsRoute, async (c) => {
         id: participations.id,
         /** ⭐ 这一句累计赚到的饼干（这条参与下已出分 submissions 的 cookies_earned 之和） */
         cookies: participations.cookies,
+        /**
+         * ⭐ 被采纳那一份的五维明细 / 录音时长 —— 参与列表的卡片要画四根维度条 + 时长。
+         * ⚠️ 与单条参与记录（`participationRecordOf`）同源，都是这三列。
+         */
+        scoreParts: participations.scoreParts,
+        audioUrl: participations.audioUrl,
+        audioDurationMs: participations.audioDurationMs,
+        /**
+         * ⭐ 被采纳那份的四维 —— 卡片上那四根条（准确/流利/标准/完整）。
+         * ⚠️ 它只在 submissions 上（参与行不冗余存）；按 best_submission_id 一条 join 取回。
+         */
+        bestDimensions: submissions.dimensions,
+        /** ⭐ 被采纳那份提交的 id（端侧 recording-player 按它取音） */
+        bestSubmissionId: participations.bestSubmissionId,
+        /** ⭐ 被采纳那份的逐词分（端侧卡片要给句子逐词上色） */
+        bestWordScores: submissions.wordScores,
+        /** ⭐ 录音时长（毫秒）—— 本地存储没有 audio_url，时长要单独给 */
+        bestDurationMs: participations.audioDurationMs,
     })
     .from(participations)
     .innerJoin(articles, eq(articles.id, participations.articleId))
+    .innerJoin(submissions, eq(submissions.id, participations.bestSubmissionId))
     .where(eq(participations.userId, userId))
     .orderBy(desc(participations.lastAt))
 

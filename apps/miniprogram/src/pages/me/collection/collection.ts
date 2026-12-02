@@ -1,4 +1,4 @@
-import { LEVEL_LABEL, formatScore, normalizeLevel } from '@jushuo/shared'
+import { LEVEL_LABEL, formatScore, normalizeLevel, resolveTheme } from '@jushuo/shared'
 import type { FavoriteItem } from '@jushuo/shared'
 
 import { listFavorites, setFavorite } from '../../../lib/api/client'
@@ -27,14 +27,10 @@ import * as me from '../../../lib/store'
 interface Row {
   articleId: string
   text: string
-  /** 'B2' / 'B1' / …（CEFR）；老内容没有难度就是空串（不补默认档位） */
-  levelText: string
-  /** '名言 · 哲理' */
-  tagsText: string
-  /** '09-25 收藏' */
-  favoritedText: string
-  /** '已读 3 次 · 最高 88.0' / '还没读过' / '…'（还没拉到） */
-  mineText: string
+  translation: string
+  /** ⭐ 主题底色 / 字色（设计稿：每张卡按句子主题着色） */
+  bg: string
+  fg: string
 }
 
 /** '2026-09-25T…' → '09-25'（列表里年份是噪声，当年的收藏一眼就懂） */
@@ -43,28 +39,14 @@ function shortDate(iso: string): string {
   return m ? m[2] + '-' + m[3] : ''
 }
 
-/**
- * 「我的战绩」那一行的**三态**（与首页 hintOf 同一套口径）：
- *   · 还没拉到（!loaded）→ '…' —— **不写「还没读过」**：那是替服务端下结论；
- *   · 服务端明确说没参与   → '还没读过'；
- *   · 参与过               → '已读 N 次 · 最高 X'。
- */
-function mineTextOf(articleId: string): string {
-  const p = me.participationOf(articleId)
-  if (!p.loaded) return '…'
-  if (!p.record) return '还没读过'
-  return '已读 ' + p.record.attempts + ' 次 · 最高 ' + formatScore(p.record.bestScore)
-}
-
 function toRow(r: FavoriteItem): Row {
-  const lv = normalizeLevel(r.difficulty)
+  const theme = resolveTheme(r.theme, r.articleId)
   return {
     articleId: r.articleId,
     text: r.text,
-    levelText: lv === null ? '' : LEVEL_LABEL[lv],
-    tagsText: (r.tags ?? []).join(' · '),
-    favoritedText: shortDate(r.favoritedAt) + ' 收藏',
-    mineText: mineTextOf(r.articleId),
+    translation: r.translation,
+    bg: theme.background,
+    fg: theme.foreground,
   }
 }
 

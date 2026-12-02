@@ -1,3 +1,4 @@
+import { ringDataUri } from '../../lib/ring'
 import { resolveCloudFileUrl } from '../../lib/cloud-file'
 import { refreshMe, retryAuth } from '../../lib/auth'
 import { openJoinPage } from '../../lib/join'
@@ -48,7 +49,6 @@ const priv = (ctx: unknown): Internals & AvatarHolder => {
  *    （点了再确认一次身份），加入之后才是头像（点了拉用户面板）。
  *    判据见 store 的 hasJoined —— **与有没有起昵称无关**。
  */
-import { ringDataUri } from '../../lib/ring'
 
 Component({
   properties: {
@@ -68,7 +68,7 @@ Component({
       type: Number,
       value: -1,
       observer(v: number) {
-        this.setData({ ringSrc: v >= 0 ? ringDataUri(v) : '' })
+        this.setData({ ringSrc: v >= 0 ? ringDataUri(v, '#8b5cf6') : '' })
       },
     },
     /** ⭐ 头像右边的小字（如 `5🔥` = 连战天数） */
@@ -103,8 +103,6 @@ Component({
     sessionUnknown: false,
     /** 头像的**可显示地址**（库里存的是 cloud:// fileID，要先换一次） */
     avatarSrc: '',
-    /** 能量环的 SVG data URI（由 ringPct 生成） */
-    ringSrc: '',
     /**
      * 没配头像时画的那张图 —— 打包在本地，不走网络。
      * ⚠️ 不用「昵称首字」兜底：首字和头像回答的是同一个问题（"这是我吗"），
@@ -158,6 +156,39 @@ Component({
   },
 
   methods: {
+    /** ⚠️ 环形进度用 canvas（真机不渲染 SVG data URI、也不支持 conic-gradient） */
+    drawRing() {
+      this.createSelectorQuery()
+        .select('#nvRing')
+        .boundingClientRect((rect) => {
+          const box = rect as WechatMiniprogram.BoundingClientRectCallbackResult | null
+          const size = Number(box?.width ?? 0)
+          if (!size) return
+          const ctx = wx.createCanvasContext('nvRing', this)
+          const cx = size / 2
+          const cy = size / 2
+          const lw = Math.max(2, size * 0.09)
+          const r = size / 2 - lw / 2
+          ctx.clearRect(0, 0, size, size)
+          ctx.beginPath()
+          ctx.arc(cx, cy, r, 0, Math.PI * 2)
+          ctx.setStrokeStyle('rgba(139, 92, 246, 0.14)')
+          ctx.setLineWidth(lw)
+          ctx.stroke()
+          const pct = Math.max(0, Math.min(100, Number(this.data.ringPct) || 0))
+          if (pct > 0) {
+            ctx.beginPath()
+            ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * pct) / 100)
+            ctx.setStrokeStyle('#8b5cf6')
+            ctx.setLineWidth(lw)
+            ctx.setLineCap('round')
+            ctx.stroke()
+          }
+          ctx.draw()
+        })
+        .exec()
+    },
+
     /** 左侧该显示什么 */
     resolveLeft(): 'avatar' | 'home' | 'back' {
       if (this.data.left === 'avatar') return 'avatar'

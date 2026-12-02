@@ -5,6 +5,8 @@
   "usingComponents": {
     "nav-bar": "/components/nav-bar/nav-bar",
     "ui-icon": "/components/ui-icon/ui-icon",
-    "ui-button": "/components/ui-button/ui-button"
+    "ui-button": "/components/ui-button/ui-button",
+    "score-card": "/components/score-card/score-card",
+    "user-voice": "/components/user-voice/user-voice"
   }
 }

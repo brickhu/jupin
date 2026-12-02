@@ -48,16 +48,18 @@ const priv = (ctx: unknown): Internals => {
 const MENU = [
     { key: 'participations', icon: 'mdi:book-open-outline', label: '读过的句子' },
     { key: 'collection', icon: 'clarity:favorite-line', label: '收藏的句子' },
-    { key: 'home', icon: 'mdi:home', label: '个人主页' },
     /**
      * ⭐ 学习报告 —— **先占位、暂不可点**（用户 2026-12 定）。
      * ⚠️ `soon: true` 的条目在界面上是**禁用样式**，点了给一句"敬请期待"，
      *    而不是静默无反应（后者会被当成"按钮坏了"）。
      */
     { key: 'report', icon: 'mdi:clipboard-text-outline', label: '学习报告', soon: true },
+    /** ⭐ 个人主页永远排最后（设计稿顺序：读过的 / 收藏的 / 学习报告 / 个人主页） */
+    { key: 'home', icon: 'mdi:home', label: '个人主页' },
   ] as const
 
 Component({
+  options: { styleIsolation: 'apply-shared' },
   properties: {
     show: {
       type: Boolean,
@@ -73,6 +75,8 @@ Component({
   },
 
   data: {
+    /** ⭐ 构建标记：排查"真机看到的是旧包"用（每次构建更新这里） */
+    buildStamp: '12-02 18:05',
     nickname: '未设置昵称',
     /** 有没有起过名字 —— 决定点进去的是「补资料」还是「修改资料」 */
     named: false,
@@ -108,7 +112,9 @@ Component({
     favoritesCount: 0,
     /** 通知数（还没有通知系统，恒 0） */
     noticeCount: 0,
-    /** 能量环的 SVG data URI */
+    /** 能量百分比 */
+    energyPct: 0,
+    /** 能量环（SVG data URI）：黑色环一直能渲染，这里只是把颜色换成紫色 */
     energyRing: '',
   },
 
@@ -146,7 +152,8 @@ Component({
         challengedCount: p?.challengedCount ?? 0,
         challengedRounds: p?.challengedRounds ?? 0,
         streakDays: p?.streak?.streakDays ?? 0,
-        energyRing: ringDataUri(p?.energy ?? 0, '#2b142c'),
+        energyPct: Math.max(0, Math.min(100, Math.round(p?.energy ?? 0))),
+        energyRing: ringDataUri(p?.energy ?? 0, '#8b5cf6'),
       })
       /** ⭐ 菜单右侧的数字：按 key 填，避免在 WXML 里写分支 */
       this.setData({
@@ -165,11 +172,12 @@ Component({
       //    换址期间用户可能又换了头像，回来的是旧地址就不覆盖（比 fileID）。
       const fileId = p?.avatarUrl ?? ''
       const self = priv(this)
-      if (!fileId || fileId === self.avatarFileId) return
-      self.avatarFileId = fileId
-      void resolveCloudFileUrl(fileId).then((url) => {
-        if (priv(this).avatarFileId === fileId) this.setData({ avatarSrc: url })
-      })
+      if (fileId && fileId !== self.avatarFileId) {
+        self.avatarFileId = fileId
+        void resolveCloudFileUrl(fileId).then((url) => {
+          if (priv(this).avatarFileId === fileId) this.setData({ avatarSrc: url })
+        })
+      }
     },
 
     /**
@@ -212,6 +220,10 @@ Component({
       else openJoinPage()
     },
 
+    /**
+     * ⭐ 用 canvas 画能量环（紫色进度 + 同色 14% 底环）。
+     * ⚠️ 不用 SVG data URI / conic-gradient：前者真机 <image> 不渲染，后者 WeChat WebView 不支持。
+     */
     /**
      * ⭐ 菜单点击。
      * ⚠️ 先收面板再跳：面板盖在页面上，不收的话返回时它还开着。

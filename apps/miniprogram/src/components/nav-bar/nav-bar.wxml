@@ -33,6 +33,8 @@
         <block wx:elif="{{joined}}">
           <view class="nv-ava-wrap">
             <!-- ⭐ 头像外圈 = 能量余额（环形进度条） -->
+            <!-- ⭐ 能量环：24 个绝对定位点（canvas / SVG / conic 在真机上都不稳） -->
+            <!-- ⭐ 能量环：SVG data URI（之前那个黑色环，只换颜色） -->
             <image wx:if="{{ringSrc}}" class="nv-ring-img" src="{{ringSrc}}" mode="aspectFit" />
             <image class="nv-avatar" src="{{avatarSrc || avatarPlaceholder}}" mode="aspectFill"></image>
           </view>

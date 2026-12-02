@@ -2,6 +2,6 @@
   "component": true,
   "styleIsolation": "apply-shared",
   "usingComponents": {
-    "recording-player": "/components/recording-player/recording-player"
+    "user-voice": "/components/user-voice/user-voice"
   }
 }

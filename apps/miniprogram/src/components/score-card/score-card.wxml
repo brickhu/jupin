@@ -1,4 +1,4 @@
-<view class="sc-card">
+<view class="sc-card {{bare ? 'sc-bare' : ''}}">
   <view class="sc-big">
     <text class="sc-int">{{scoreInt}}</text>
     <text wx:if="{{scoreDec}}" class="sc-dec">{{scoreDec}}</text>

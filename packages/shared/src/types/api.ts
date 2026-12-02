@@ -1379,6 +1379,14 @@ export interface ParticipationRecord {
   audio: { url: string; durationMs: number } | null
   /** ⭐ 五维明细（被采纳那一份的；与 `SubmitResponse.parts` 同形） */
   scoreParts: ScoreParts | null
+  /** ⭐ 四维明细（准确/流利/标准/完整；被采纳那一份的，老数据没有就是 null） */
+  dimensions: ScoreDimensions | null
+  /** ⭐ 被采纳那份提交的 id —— 列表里的播放钮按它取音（recording-player） */
+  bestSubmissionId: string
+  /** ⭐ 被采纳那份的逐词分（卡片逐词上色用；老数据没有就是 null） */
+  wordScores: WordScore[] | null
+  /** ⭐ 被采纳录音的时长（毫秒；0 = 没有）。本地存储没有 audio.url，但时长有 */
+  bestDurationMs: number
   /** ⭐ 累计薄弱词汇（**结构化事实**，由 submissions 聚合；不是 AI 说的） */
   weakPoints: WeakPoint[]
   /**

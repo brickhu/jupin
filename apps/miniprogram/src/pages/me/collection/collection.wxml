@@ -9,7 +9,7 @@
 
   <!-- ⭐ 启动遮罩：身份解析完成前整页盖住（见 components/boot-overlay） -->
   <boot-overlay />
-  <nav-bar id="nav" title="我的收藏" />
+  <nav-bar id="nav" title="收藏的句子" />
 
   <!-- ── 加载中 ────────────────────────────────────────────── -->
   <view class="card p-5" wx:if="{{loading}}">
@@ -40,27 +40,16 @@
       <text class="text-24rpx text-accent ml-2" bindtap="onRetry">重试</text>
     </view>
 
-    <view class="card p-4 mb-3" wx:for="{{rows}}" wx:key="articleId"
-          data-i="{{index}}" bindtap="onOpen">
-
-      <!-- 难度 + 标签（都没有就整行不渲染，不留空行） -->
-      <view class="flex items-center mb-2" wx:if="{{item.levelText || item.tagsText}}">
-        <text class="text-22rpx text-accent border border-solid border-accent rounded-1 px-1.5 py-[2rpx] mr-2" wx:if="{{item.levelText}}">{{item.levelText}}</text>
-        <text class="text-22rpx text-page-on_50">{{item.tagsText}}</text>
-      </view>
-
-      <text class="text-32rpx leading-[1.5] text-page-on block">{{item.text}}</text>
-
-      <!-- 底部：左「收藏时间 + 我的战绩」，右「取消收藏」 -->
-      <view class="flex items-end mt-3 pt-3 border-t-[1rpx] border-t-solid border-t-line">
-        <view class="flex-1">
-          <text class="text-22rpx text-page-on_50 block">{{item.favoritedText}}</text>
-          <text class="text-24rpx text-page-on_65 block mt-1">{{item.mineText}}</text>
-        </view>
-        <!-- ⚠️ catchtap 兜一道：按钮的 press 已经由 ui-button 截住，这里再防一层冒泡到卡片 -->
-        <view catchtap="noop">
-          <ui-button size="sm" variant="ghost" color="primary" data-i="{{index}}" bind:press="onRemove">取消收藏</ui-button>
-        </view>
+    <!-- ⭐ 一张卡 = 一句（设计稿 pages/favorite/index）：主题底色 + 原文 + 译文 -->
+    <view class="relative rounded-2.5 p-3 mb-2.5 box-border" wx:for="{{rows}}" wx:key="articleId"
+          data-i="{{index}}" bindtap="onOpen"
+          style="background:{{item.bg}};color:{{item.fg}}">
+      <text class="block text-30rpx leading-[1.45]">{{item.text}}</text>
+      <text class="block mt-2 text-22rpx leading-[1.45] opacity-55" wx:if="{{item.translation}}">{{item.translation}}</text>
+      <!-- 取消收藏：保持可点，但不抢正文的视觉 -->
+      <view class="absolute right-2.5 top-2.5 w-[88rpx] h-[88rpx] flex items-center justify-center opacity-35"
+            catchtap="onRemove" data-i="{{index}}">
+        <ui-icon class="text-30rpx" name="clarity:favorite-solid" />
       </view>
     </view>
   </block>

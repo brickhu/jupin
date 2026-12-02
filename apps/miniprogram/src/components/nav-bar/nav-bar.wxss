@@ -168,3 +168,12 @@
   width: 72rpx;
   height: 72rpx;
 }
+
+/* ⭐ 能量环点阵容器（每个点绝对定位，角度由内联 transform 给） */
+.nv-ring-dots {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 72rpx;
+  height: 72rpx;
+}

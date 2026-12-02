@@ -9,7 +9,6 @@ import {
   fetchArticleParticipations,
   fetchFavorited,
   fetchParticipationSubmissions,
-  fetchSubmissionAudio,
   fetchSubmissionStatus,
   fetchTags,
   fetchToday,
@@ -268,7 +267,6 @@ Page({
      *    否则点「听原声」会把「听我读的」也点亮（用户 2026-11-28 报的）。
      */
     playingMine: '',
-    loadingMine: '',
     /**
      * 整页覆盖态：'' = 不盖；'recorded' = 已录待提交；'submitting' = 提交中。
      * ⚠️ recording 由 participate-flow 的弹层承担（本轮差异）。
@@ -353,6 +351,10 @@ Page({
       durationText: '',
       dims: [] as { label: string; pct: number }[],
       wordViews: [] as { i: number; text: string; cls: string }[],
+      /** ⭐ 用户声音播放（user-voice）要的被采纳提交与时长 */
+      submissionId: '',
+      durMs: 0,
+      hasAudio: false,
     },
     /** ⭐ 当前分类（空 = 全部）；标题跟着它走 */
     category: '',
@@ -392,6 +394,10 @@ Page({
       }[],
       footer: '',
     },
+    /** ⭐ 顶部「用户声音」按钮的来源（本机录音 / 已提交那一段）与时长 */
+    voiceSrc: '',
+    voiceSubmissionId: '',
+    voiceDurMs: 0,
     /** 导航头像外圈的能量环（0–100） */
     energyPct: 0,
     /** 头像旁小字：连战天数（如 `5🔥`） */
@@ -447,7 +453,6 @@ Page({
     /** 续页在飞（连划到尾部时别打两次） */
     loadingMore: false,
     /** 每句"我的录音"地址缓存（拿过一次就不再问） */
-    mineSrc: {} as Record<string, string>,
     /** dock 上一次的签名（句子 + 状态 + 分数）：真的变了才播动画 */
     dockSig: '',
     /** 逐词高亮的计时器与代次（换句/停播时靠它打断） */
@@ -490,12 +495,18 @@ Page({
     /** 窗口尺寸缓存（算字号用，避免每张卡都取一次） */
     win: undefined as WechatMiniprogram.WindowInfo | WechatMiniprogram.SystemInfo | undefined,
     /** 这一句我最好那把**有没有录音**（没有就别去取地址，接口会 404） */
-    canPlayMine: {} as Record<string, boolean>,
     /** 这一批句子的原始卡片（同步 store 时要拿 text/theme 等不变字段） */
     cards: [] as ArticleCard[],
   },
 
   onLoad(options?: Record<string, string | undefined>) {
+    /**
+     * ⚠️ 首屏硬兜底：无论列表/音频/身份卡在哪一步，**最多 8s** 必须撤掉
+     *    「句子正在加载中」，让用户看到内容或错误态 —— 不能永远停在那句话上。
+     */
+    setTimeout(() => {
+      if (!this.scratch.destroyed && !this.data.feedReady) this.setData({ feedReady: true })
+    }, 8000)
     this.scratch.unsub = me.subscribe(() => this.syncSlides())
     let rcHeadTop = 0
     let rcHeadH = 44
@@ -595,6 +606,11 @@ Page({
     this.setData({ active: 0, loadingFeed: false })
     void this.fill()
     await this.ensureFeedReady()
+    /**
+     * ⭐ 从「读过的 / 收藏的」列表点进来（`?articleId=` 锁定）⇒ **自动播这一句的原声**：
+     *    用户点的那一条，进来最想先听一遍标准音（用户 2026-12-02 定）。
+     */
+    if (!this.scratch.destroyed) void this.playSlide(0)
   },
 
   // ── 分类（导航标题下拉）──────────────────────────────────────
@@ -745,16 +761,20 @@ Page({
    */
   async ensureFeedReady() {
     if (this.data.feedReady) return
-    const first = this.data.slides[0]
-    if (first && first.kind === 'story' && first.audio?.full) {
-      /** ⚠️ 音频预热最多等 3s：网络/云存储卡住时不能把用户永远挡在加载页 */
-      await Promise.race([
-        preloadAudioNow(first.audio.full),
-        new Promise<void>((resolve) => setTimeout(resolve, 3000)),
-      ])
+    try {
+      const first = this.data.slides[0]
+      if (first && first.kind === 'story' && first.audio?.full) {
+        /** ⚠️ 音频预热最多等 3s：网络/云存储卡住时不能把用户永远挡在加载页 */
+        await Promise.race([
+          preloadAudioNow(first.audio.full),
+          new Promise<void>((resolve) => setTimeout(resolve, 3000)),
+        ])
+      }
+    } catch {
+      /* 预热失败不拦首屏 */
+    } finally {
+      if (!this.scratch.destroyed) this.setData({ feedReady: true })
     }
-    if (this.scratch.destroyed) return
-    this.setData({ feedReady: true })
   },
 
   async loadMore() {
@@ -1471,6 +1491,10 @@ Page({
         durationText: '',
         dims: [],
         wordViews: [],
+        /** ⭐ 用户声音播放（user-voice 组件）要的被采纳提交与时长 */
+        submissionId: '',
+        durMs: 0,
+        hasAudio: false,
       },
     })
 
@@ -1513,14 +1537,15 @@ Page({
           durationText: mmss(r.durationMs ?? 0),
           dims,
           wordViews,
+          /**
+           * ⭐ 顶部声音按钮统一用 `<user-voice>`（图标来自 .icons.json）——
+           *    它自己管取音/播/停；**不再**由面板自动播（否则组件状态与声音对不上）。
+           */
+          submissionId: best.submissionId,
+          durMs: Number(r.durationMs ?? 0),
+          hasAudio: best.hasAudio,
         },
       })
-      /**
-       * ⭐ 面板一打开就自动播这一把我自己的录音（用户 2026-11-30 定）。
-       * ⚠️ 只有这一把**还有录音**时才发请求 —— 否则 `/api/challenge/:sid/audio` 会 404。
-       */
-      this.scratch.canPlayMine[slide.articleId] = best.hasAudio
-      if (best.hasAudio) void this.playMyRecording(slide.articleId, best.submissionId)
     } catch {
       this.setData({ 'joinedPanel.loading': false })
     }
@@ -1533,75 +1558,6 @@ Page({
      *    否则抽屉已经收起，声音还在响，用户找不到它在哪。
      */
     this.stopAllSound()
-  },
-
-  /**
-   * 播某一把已经提交的录音（面板打开时自动调一次；`onJoinedPlay` 里也复用它）。
-   * ⚠️ 与标准音共用全局播放器 ⇒ 先 `stopAudio()`；`playingMine` 驱动图标与背景呼吸光。
-   */
-  async playMyRecording(articleId: string, submissionId: string) {
-    this.stopAllSound()
-    const seq = ++this.scratch.soundSeq
-    try {
-      const r = await fetchSubmissionAudio(submissionId)
-      /** ⚠️ 取音期间已经开始新录音/关了面板 ⇒ 不能再出声 */
-      if (seq !== this.scratch.soundSeq) return
-      const src = r.audio?.src
-      if (!src) return
-      this.scratch.mineSrc[articleId] = src
-      this.setData({ playingMine: articleId })
-      await playAudioUrl(src, '我的录音', () => {
-        if (this.data.playingMine === articleId) this.setData({ playingMine: '' })
-      })
-    } catch {
-      /* 播不出来就算了，面板本身照常看 */
-    }
-  },
-
-  /**
-   * ⭐ 面板头部那格：播**这一句上我读得最好的那一把**录音（不是刚录的临时文件）。
-   * ⚠️ 与标准音共用全局播放器 ⇒ 播之前先 `stopAudio()`；图标状态走 `playingMine`，
-   *    这样背景的呼吸光也能跟上。
-   */
-  async onJoinedPlay() {
-    const slide = this.activeSlide()
-    if (!slide) return
-    const id = slide.articleId
-    if (this.scratch.canPlayMine[id] === false) {
-      wx.showToast({ title: '这一把没有录音', icon: 'none' })
-      return
-    }
-    if (this.data.playingMine === id) {
-      stopAudio()
-      this.setData({ playingMine: '' })
-      return
-    }
-    if (this.data.loadingMine === id) return
-    this.setData({ loadingMine: id, playingMine: '', playingId: '' })
-    try {
-      let src = this.scratch.mineSrc[id]
-      if (!src) {
-        const list = await fetchParticipationSubmissions(id)
-        const scored = list.items.filter((it) => it.status === 'scored' && it.score !== null)
-        if (scored.length === 0) throw new Error('这句还没有出过分的录音')
-        scored.sort((a, b) => (b.score as number) - (a.score as number) || b.seq - a.seq)
-        const best = scored[0]
-        if (!best) throw new Error('这句还没有出过分的录音')
-        const r = await fetchSubmissionAudio(best.submissionId)
-        const got = r.audio?.src
-        if (!got) throw new Error('这句的录音已经不在了')
-        src = got
-        this.scratch.mineSrc[id] = src
-      }
-      if (this.data.loadingMine !== id) return
-      this.setData({ loadingMine: '', playingMine: id })
-      await playAudioUrl(src, '我的录音', () => {
-        if (this.data.playingMine === id) this.setData({ playingMine: '' })
-      })
-    } catch (err) {
-      if (this.data.loadingMine === id) this.setData({ loadingMine: '' })
-      wx.showToast({ title: (err as Error).message || '录音播不出来', icon: 'none' })
-    }
   },
 
   /** 「重新朗读，再次挑战」⇒ 收面板、开录音弹窗（同一个参与流程） */
@@ -1699,6 +1655,17 @@ Page({
   },
 
   /** 流程回传状态 ⇒ 决定整页覆盖态 */
+  /** 顶部声音按钮的播放状态 ⇒ 整屏呼吸光（playingMine） */
+  onVoicePlaying(e: WechatMiniprogram.CustomEvent<{ playing?: boolean }>) {
+    const slide = this.activeSlide()
+    const id = e.detail?.playing && slide ? slide.articleId : ''
+    this.setData({ playingMine: id })
+  },
+
+  onVoiceError(e: WechatMiniprogram.CustomEvent<{ message?: string }>) {
+    wx.showToast({ title: e.detail?.message || '这段录音播不出来', icon: 'none' })
+  },
+
   onFlowState(
     e: WechatMiniprogram.CustomEvent<{
       articleId: string
@@ -1710,6 +1677,9 @@ Page({
   ) {
     const { articleId, state, score, durationMs, fresh } = e.detail
     if (!articleId || articleId !== this.data.flowArticleId) return
+    /** ⭐ 顶部「用户声音」按钮：本机录音 / 已提交那一段 + 时长（flow 是最新来源） */
+    const v = this.flow()?.voiceInfo()
+    if (v) this.setData({ voiceSrc: v.src, voiceSubmissionId: v.submissionId, voiceDurMs: v.durationMs })
     /**
      * ⭐ 只有「非 checking」才知道这一句最终该显示什么（checking 之后还会变 scored）
      *    ⇒ 用这些状态作为底部就绪的判据，避免骨架一撤又闪成别的按钮。
@@ -1790,7 +1760,6 @@ Page({
     this.setData({ phase: 'idle', checkArticleId: '', checkWordCls: [], dockPendingText: '' })
     const slide = this.activeSlide()
     if (!slide) return
-    delete this.scratch.mineSrc[slide.articleId]
     void refreshParticipation(slide.articleId).finally(() => {
       /** ⚠️ 强制重拉、但**先不删缓存** —— 删了会在新头像回来前闪一下空 */
       void this.warmActive(true)
@@ -2016,25 +1985,6 @@ Page({
    *    · 正在放 ⇒ 再点一次停掉；
    *    · `playingMine` 驱动图标状态，播完自动复位。
    */
-  onRecPlayTap() {
-    if (this.data.phase === 'recording') return
-    const slide = this.activeSlide()
-    if (!slide) return
-    const id = slide.articleId
-    if (this.data.playingMine === id) {
-      this.stopAllSound()
-      return
-    }
-    this.setData({ playingMine: id })
-    void this.flow()
-      ?.playRecording(() => {
-        if (this.data.playingMine === id) this.setData({ playingMine: '' })
-      })
-      .catch(() => {
-        if (this.data.playingMine === id) this.setData({ playingMine: '' })
-      })
-  },
-
   /** 状态 1：结束录音（用户手动停） */
   onRecStop() {
     this.flow()?.stopRecording()

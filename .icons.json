@@ -58,10 +58,13 @@
     },
     "checked-outline": {
       "body": "<g fill=\"none\"><g fill=\"none\"><path d=\"M8 12.5L11 15.5L16 9.5\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke=\"currentColor\"/><path d=\"M22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12Z\" stroke-width=\"2\" stroke=\"currentColor\"/></g></g>"
+    },
+    "user-voice": {
+      "body": "<g fill=\"none\"><g fill=\"none\"><path d=\"M13 2V22H11V2H13ZM9 5V19H7V5H9ZM17 6V18H15V6H17ZM5 9V15H3V9H5ZM21 9V15H19V9H21Z\" fill=\"currentColor\"/></g></g>"
     }
   },
-  "lastModified": 1796117047,
-  "updatedAt": "2026-12-01T09:24:07.454Z",
+  "lastModified": 1796202808,
+  "updatedAt": "2026-12-02T09:13:28.204Z",
   "metadata": {
     "play": {
       "rule": "播放按钮",
@@ -384,6 +387,18 @@
       "license": "unknown",
       "createdAt": "2026-12-01T09:22:59.185Z",
       "updatedAt": "2026-12-01T09:24:07.454Z",
+      "version": 1,
+      "pushed": 1
+    },
+    "user-voice": {
+      "rule": "用于播放「用户自己的录音」（本机刚录的那段 / 已提交的存档），是 <user-voice> 组件的图标：无圆底、无描边，裸图标 + 时长。不用于标准音/原声播放（那是 sound-mute），也不做普通按钮/收藏。",
+      "signature": "1.000::path|M11,0 L11,20 L9,20 L9,0 L11,0 Z|||||||||currentColor||||||;path|M7,3 L7,17 L5,17 L5,3 L7,3 Z|||||||||currentColor||||||;path|M15,4 L15,16 L13,16 L13,4 L15,4 Z|||||||||currentColor||||||;path|M3,7 L3,13 L1,13 L1,7 L3,7 Z|||||||||currentColor||||||;path|M19,7 L19,13 L17,13 L17,7 L19,7 Z|||||||||currentColor||||||",
+      "scannedAt": "2026-12-02T08:06:40.259Z",
+      "hash": "sha256:adaec948a2612f9829ecd6a8157bbe8b6c0bd6c9f3453fbf6577a7ecc6fcac0e",
+      "source": "pasted-svg",
+      "license": "unknown",
+      "createdAt": "2026-12-02T08:06:39.972Z",
+      "updatedAt": "2026-12-02T09:13:28.204Z",
       "version": 1,
       "pushed": 1
     }

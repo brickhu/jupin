@@ -8,6 +8,11 @@
   box-sizing: border-box;
   width: 100%;
 }
+.sc-bare {
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+}
 .sc-big {
   flex: none;
   display: flex;

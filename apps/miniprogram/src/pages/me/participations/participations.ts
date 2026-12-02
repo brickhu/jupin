@@ -2,6 +2,7 @@ import { formatScore } from '@jushuo/shared'
 import type { ParticipationRecord } from '@jushuo/shared'
 
 import { fetchParticipations } from '../../../lib/api/client'
+import { renderWordColors } from '../../../lib/word-colors'
 import { navPadTop, notifyNavScroll } from '../../../lib/nav'
 import { backToHome } from '../../../lib/route'
 import * as me from '../../../lib/store'
@@ -19,33 +20,87 @@ import * as me from '../../../lib/store'
  *      而"再读一遍"在竞技场里还要多点一次。
 
 /** 列表里一行（显示形态与接口字段分开：WXML 里没法算） */
+/** rich-text 的节点形状（见页面 wxml 的 rich-text 说明） */
+interface RichNode {
+  name: string
+  attrs?: { style?: string }
+  children?: { type: 'text'; text: string }[]
+}
+
 interface Row {
   articleId: string
-  text: string
-  /** '5 次' */
-  attemptsText: string
-  /** '88.0' / '64.0' */
-  bestText: string
-  worstText: string
-  /** '9 / 32' —— 名次带参与人数：只写「第 9」在 9 人的场和 900 人的场是两件事 */
+  /** 逐词着色后的整句（rich-text 节点） */
+  rich: RichNode[]
+  /** 最高分（score-card 自己拆整数/小数） */
+  scoreText: string
+  /** 四根维度条（score-card 的入参形状：{ label, pct }，pct = 0–100） */
+  dims: { label: string; pct: number }[]
+  /** 被采纳那份提交 id（user-voice 按它取音） */
+  submissionId: string
+  /** 有没有可播的录音（没有就不画播放钮） */
+  hasAudio: boolean
+  /** 录音时长（ms），给 user-voice 显示 00:23 */
+  audioMs: number
+  /** '2 / 34' */
   rankText: string
 }
 
 function toRow(r: ParticipationRecord): Row {
+  const scoreText = formatScore(r.bestScore)
+  /**
+   * ⭐ 四维来自**被采纳那份提交**（`dimensions`）；老数据没有就是空数组（不画假条）。
+   * ⚠️ 四维的刻度是 0–1（见 shared 的 ScoreDimensions 与 score-card 的用法）。
+   */
+  const d = r.dimensions
+  /**
+   * ⚠️⚠️ 刻度是 **0–100**（讯飞 dimensions 直接给百分数，如 72.5），不是 0–1 ——
+   *    原来按 0–1 去 clamp，全部被压成 100% ⇒ 四根条一样长（用户 2026-12-02 报）。
+   *    这里两种刻度都兼容：≤1 当比例，>1 当百分数。
+   */
+  const pctOf = (v: number): number => {
+    const n = Number(v)
+    if (!Number.isFinite(n)) return 0
+    const p = n <= 1 ? n * 100 : n
+    return Math.round(Math.max(0, Math.min(100, p)))
+  }
+  const dims: { label: string; pct: number }[] = d
+    ? [
+        { label: '准确度', pct: pctOf(d.accuracy) },
+        { label: '流利度', pct: pctOf(d.fluency) },
+        { label: '标准度', pct: pctOf(d.standard) },
+        { label: '完整度', pct: pctOf(d.integrity) },
+      ]
+    : []
+  const text = r.text ?? r.words.map((w) => w.text).join(' ')
+  /**
+   * ⭐ 逐词上色复用 `renderWordColors`（与结果弹窗、评测详情同一套判据与对齐）。
+   * ⚠️ 没有逐词分（老数据 / 未采纳）时全部 cls 为空 ⇒ 继承当前色，不猜。
+   */
+  /**
+   * ⚠️⚠️ 用 **rich-text 节点**而不是「一堆内联 <text>」：
+   *    内联元素之间没有空白字符时**不产生换行机会**，整句会溢出卡片（真机实测）。
+   *    这里每个词带上尾随空格 ⇒ 正常换行；颜色用内联 style（rich-text 支持）。
+   */
+  const COLOR: Record<string, string> = { 'text-success': '#21b99b', 'text-warning': '#f08a24' }
+  const rich: RichNode[] = renderWordColors(text, r.wordScores ?? []).map((w) => ({
+    name: 'span',
+    attrs: { style: COLOR[w.cls] ? 'color:' + COLOR[w.cls] : '' },
+    children: [{ type: 'text', text: w.text + ' ' }],
+  }))
   return {
     articleId: r.articleId,
+    rich,
+    scoreText,
+    dims,
+    submissionId: r.bestSubmissionId,
     /**
-     * ⚠️⚠️ **原文由端侧从词表快照拼出来**（2026-09 改）：
-     *    接口不再给 `text` 列 —— `words[].text` 含标点，用空格拼起来就是原句（只归一空白）。
-     *    这样服务端只存一份（词表），历史仍然自足。
-     * ⚠️ 例外：`text` 字段**存在时优先用它** —— 那是快照为空（内容缺口）时的兜底原文，
-     *    此时 words 是空数组、拼出来会是空串。
+     * ⚠️ 不能拿 `r.audio` 判：本地存储只写 `audio_key`（audio.url 恒 null），
+     *    但录音其实存在、`user-voice` 可以按 submissionId 取到。
+     *    ⇒ 只要被采纳的那份提交在，就画播放钮；取不到音由组件抛 error。
      */
-    text: r.text ?? r.words.map((w) => w.text).join(' '),
-    attemptsText: r.attempts + ' 次',
-    bestText: formatScore(r.bestScore),
-    worstText: formatScore(r.worstScore),
-    rankText: r.rank + ' / ' + r.participantCount,
+    hasAudio: !!r.bestSubmissionId,
+    audioMs: Number(r.bestDurationMs ?? 0),
+    rankText: r.rank + '/' + r.participantCount,
   }
 }
 
@@ -97,6 +152,11 @@ Page({
 
   onRetry() {
     void this.load()
+  },
+
+  /** 录音取不到 / 播放失败 —— 组件只抛事实，怎么说是这一页的事 */
+  onAudioError(e: WechatMiniprogram.CustomEvent<{ message?: string }>) {
+    wx.showToast({ title: e.detail?.message || '播放失败', icon: 'none' })
   },
 
   /**

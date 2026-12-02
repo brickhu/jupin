@@ -548,6 +548,19 @@ Component({
      * ⚠️ 播之前先 `stopAudio()`：它和**标准音**是两路声音，同时响不只吵 ——
      *    用户根本分不清现在放的是"标准音"还是"我刚才读的"。
      */
+    /**
+     * ⭐ 顶部「用户声音」按钮要的信息：本机录音优先（刚录完这一段），
+     *    其次已提交的那一段（重进页面后仍可播）。
+     */
+    voiceInfo(): { src: string; submissionId: string; durationMs: number } {
+      const c = this.data.scratch.cache
+      return {
+        src: c?.audioPath ?? '',
+        submissionId: c?.submissionId ?? '',
+        durationMs: Number(c?.durationMs ?? 0) || 0,
+      }
+    },
+
     async playRecording(onEnded?: () => void) {
       const cache = this.data.scratch.cache
       if (!cache) return

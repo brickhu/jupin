@@ -15,7 +15,7 @@
 
   <!-- ⭐ 启动遮罩：身份解析完成前整页盖住（见 components/boot-overlay） -->
   <boot-overlay />
-  <nav-bar id="nav" title="参与场次" />
+  <nav-bar id="nav" title="读过的句子" />
 
   <!-- ── 加载中 ────────────────────────────────────────────── -->
   <view class="card p-5" wx:if="{{loading}}">
@@ -44,34 +44,26 @@
       <text class="text-24rpx text-accent ml-2" bindtap="onRetry">重试</text>
     </view>
 
-    <!-- ⚠️ 卡片是**竖向两段**：上段「句子 + 箭头」，下段「四个数」。
-         别把两段塞进同一个 flex 行里 —— 那样四个数会挤在句子右边当第三列。 -->
-    <view class="card p-4 mb-3" wx:for="{{rows}}" wx:key="articleId"
+    <!-- ⭐ 一张卡 = 一句（设计稿 pages/readed/index）：分数 + 四维条 + 句子 + 时长/名次 -->
+    <view class="bg-surface rounded-2.5 p-4 mb-3" wx:for="{{rows}}" wx:key="articleId"
           data-i="{{index}}" bindtap="onOpen">
 
-      <view class="flex items-start">
-        <text class="text-32rpx leading-[1.5] text-page-on flex-1">{{item.text}}</text>
-        <!-- 箭头是「整张卡可点」的唯一提示 -->
-        <ui-icon class="text-32rpx text-page-on_50 ml-2 shrink-0 leading-[1.2]" name="mdi:chevron-right" />
-      </view>
+      <!-- ⭐ 分数 + 四维：复用 score-card（只有这里去掉它自带的底色/内边距） -->
+      <score-card bare score="{{item.scoreText}}" dims="{{item.dims}}" />
 
-      <!-- 四个数：挑战 / 最高 / 位列 / 最低 -->
-      <view class="flex mt-3 pt-3 border-t-[1rpx] border-t-solid border-t-line">
-        <view class="flex-1">
-          <text class="text-22rpx text-page-on_50 block">挑战</text>
-          <text class="text-30rpx font-semibold text-page-on">{{item.attemptsText}}</text>
+      <rich-text class="block my-2 text-30rpx leading-[1.5] text-page-on"
+                 style="font-size:30rpx;line-height:1.5;color:var(--tk-page-on,#131311)"
+                 nodes="{{item.rich}}" />
+
+      <view class="flex items-center justify-between pt-2 border-t-2 border-t-solid border-t-surface-strong">
+        <view class="flex items-center gap-1">
+          <!-- ⭐ 用户声音播放 = 统一组件 user-voice（icon.json 的波形图标 + 时长） -->
+          <user-voice wx:if="{{item.hasAudio}}" showDuration durationMs="{{item.audioMs}}"
+                      submissionId="{{item.submissionId}}" bind:error="onAudioError" />
         </view>
-        <view class="flex-1">
-          <text class="text-22rpx text-page-on_50 block">最高</text>
-          <text class="text-34rpx font-bold text-accent">{{item.bestText}}</text>
-        </view>
-        <view class="flex-1">
-          <text class="text-22rpx text-page-on_50 block">位列</text>
-          <text class="text-30rpx font-semibold text-page-on">{{item.rankText}}</text>
-        </view>
-        <view class="flex-1">
-          <text class="text-22rpx text-page-on_50 block">最低</text>
-          <text class="text-30rpx font-semibold text-page-on_65">{{item.worstText}}</text>
+        <view class="flex items-center gap-1">
+          <text class="text-26rpx text-page-on">{{item.rankText}}</text>
+          <ui-icon class="text-26rpx opacity-50" name="mdi:chevron-right" />
         </view>
       </view>
     </view>

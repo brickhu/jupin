@@ -2,6 +2,7 @@ import { and, asc, count, desc, eq, isNull, max, min, or, sum } from 'drizzle-or
 
 import { db } from '../db'
 import { participationIdOf } from '@jushuo/shared'
+import type { ScoreDimensions, WordScore } from '@jushuo/shared'
 import type { ArticleTheme, ArticleWordItem, ParticipationRecord, ScoreParts, WeakPoint } from '@jushuo/shared'
 import { countedAsRecord } from './record-rule'
 import { getRank } from './leaderboard'
@@ -450,6 +451,14 @@ export interface ParticipationRecordSource {
   lastAt: Date | string
   /** 词表**快照**（同时是原文的来源：`words[].text` 拼起来就是原句） */
   words: unknown
+  /** ⭐ 被采纳那份的四维（submissions.dimensions 的 JSON 文本） */
+  bestDimensions?: string | null
+  /** ⭐ 被采纳那份提交的 id（端侧播放录音要它） */
+  bestSubmissionId?: string
+  /** ⭐ 被采纳那份的逐词分（JSON 文本） */
+  bestWordScores?: string | null
+  /** ⭐ 录音时长（毫秒） */
+  bestDurationMs?: number | null
   /** ⭐ 对外地址（派生值，见 participationIdOf） */
   id: string
   /** 连读标注**快照**（与 words 一一对应；老记录没有 ⇒ 空数组） */
@@ -525,6 +534,14 @@ export function toParticipationRecord(
         : null,
     weakPoints: parseJson<WeakPoint[]>(row.weakPoints) ?? [],
     pendingSubmissionId: row.pendingSubmissionId ?? null,
+    /** ⭐ 被采纳那份的四维（老数据 / 引擎没给就是 null） */
+    dimensions: parseJson<ScoreDimensions>(row.bestDimensions),
+    /** ⭐ 被采纳那份提交的 id —— 播放录音用它（recording-player 按它取音） */
+    bestSubmissionId: row.bestSubmissionId ?? '',
+    /** ⭐ 被采纳那份的逐词分 —— 卡片给句子逐词上色 */
+    wordScores: parseJson<WordScore[]>(row.bestWordScores),
+    /** ⭐ 录音时长 —— 本地存储没有 audio_url，播放时长单独下发 */
+    bestDurationMs: Number(row.bestDurationMs ?? 0),
   }
 }
 

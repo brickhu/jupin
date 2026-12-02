@@ -7,7 +7,8 @@
     "ui-dialog": "/components/ui-dialog/ui-dialog",
     "share": "/components/share/share",
     "bottom-sheet": "/components/bottom-sheet/bottom-sheet",
-    "score-card": "/components/score-card/score-card"
+    "score-card": "/components/score-card/score-card",
+    "user-voice": "/components/user-voice/user-voice"
   },
   "navigationBarTitleText": "句拼",
   "enableShareAppMessage": true,

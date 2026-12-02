@@ -15,52 +15,54 @@
 -->
 <bottom-sheet show="{{show}}" bind:close="onClose">
   <!-- ⭐ 头部：头像 + 昵称 + 编辑；右侧是通知铃铛（用户 2026-12-02 定，按设计稿） -->
-  <view class="us-head">
-    <image class="us-avatar" src="{{avatarSrc || avatarPlaceholder}}" mode="aspectFill" bindtap="onEditProfile" />
-    <view class="us-namecol" bindtap="onEditProfile">
-      <text class="us-name">{{nickname}}</text>
-      <ui-icon class="us-pencil" name="mdi:pencil-outline" />
+  <view class="flex items-center pt-2.5 pb-4">
+    <image class="w-[96rpx] h-[96rpx] rounded-full bg-surface shrink-0" src="{{avatarSrc || avatarPlaceholder}}" mode="aspectFill" bindtap="onEditProfile" />
+    <view class="flex-1 ml-3 flex items-center gap-1.5 min-w-0" bindtap="onEditProfile">
+      <text class="text-[34rpx] font-600 text-page-on overflow-hidden whitespace-nowrap text-ellipsis">{{nickname}}</text>
+      <ui-icon class="text-[32rpx] text-page-on opacity-55 shrink-0" name="mdi:pencil-outline" />
     </view>
-    <view class="us-bell" catchtap="onNotice">
-      <text class="us-bell-n">{{noticeCount}}</text>
-      <ui-icon class="us-bell-ic" name="mdi:bell-outline" />
+    <view class="flex items-center gap-1 shrink-0 p-1" catchtap="onNotice">
+      <text class="text-[28rpx] text-page-on opacity-75">{{noticeCount}}</text>
+      <ui-icon class="text-[36rpx] text-page-on" name="mdi:bell-outline" />
     </view>
   </view>
 
   <!-- ⭐ 三张卡：能量 / 饼干 / 连战（点它们去各自的详情页） -->
-  <view class="us-stats">
-    <view class="us-stat" catchtap="onOpenEnergy" hover-class="us-stat-hover">
-      <text class="us-stat-k">能量</text>
-      <view class="us-stat-vrow">
-        <text class="us-stat-v">{{energy}}%</text>
-        <image class="us-stat-ring" src="{{energyRing}}" mode="aspectFit" />
+  <view class="flex gap-2 mb-3">
+    <view class="flex-1 min-w-0 p-2.5 pb-2 rounded-2 bg-surface flex flex-col gap-1.5" catchtap="onOpenEnergy">
+      <text class="text-[22rpx] text-page-on_50">能量</text>
+      <view class="flex items-center justify-between gap-1">
+        <text class="text-[32rpx] font-600 text-page-on whitespace-nowrap">{{energy}}%</text>
+        <image style="width:40rpx;height:40rpx" class="shrink-0 mr-1" src="{{energyRing}}" mode="aspectFit" />
       </view>
     </view>
-    <view class="us-stat" catchtap="onOpenCookies" hover-class="us-stat-hover">
-      <text class="us-stat-k">饼干</text>
-      <view class="us-stat-vrow">
-        <text class="us-stat-v">{{cookies.balance}}块</text>
-        <text class="us-stat-emoji">🍪</text>
+    <view class="flex-1 min-w-0 p-2.5 pb-2 rounded-2 bg-surface flex flex-col gap-1.5" catchtap="onOpenCookies">
+      <text class="text-[22rpx] text-page-on_50">饼干</text>
+      <view class="flex items-center justify-between gap-1">
+        <text class="text-[32rpx] font-600 text-page-on whitespace-nowrap">{{cookies.balance}}块</text>
+        <text class="text-[32rpx] leading-none shrink-0">🍪</text>
       </view>
     </view>
-    <view class="us-stat" catchtap="onOpenStreak" hover-class="us-stat-hover">
-      <text class="us-stat-k">连战</text>
-      <view class="us-stat-vrow">
-        <text class="us-stat-v">{{streakDays}}天</text>
-        <text class="us-stat-emoji">🔥</text>
+    <view class="flex-1 min-w-0 p-2.5 pb-2 rounded-2 bg-surface flex flex-col gap-1.5" catchtap="onOpenStreak">
+      <text class="text-[22rpx] text-page-on_50">连战</text>
+      <view class="flex items-center justify-between gap-1">
+        <text class="text-[32rpx] font-600 text-page-on whitespace-nowrap">{{streakDays}}天</text>
+        <text class="text-[32rpx] leading-none shrink-0">🔥</text>
       </view>
     </view>
   </view>
 
   <!-- ⭐ 菜单：入口 + 右侧数字（数字为 undefined 时不显示） -->
-  <view class="us-menu">
-    <view class="us-menu-item {{index === menu.length - 1 ? 'us-menu-item-last' : ''}} {{item.soon ? 'us-menu-item-soon' : ''}}" wx:for="{{menu}}" wx:key="key"
-          data-key="{{item.key}}" bindtap="onMenuTap" hover-class="us-menu-hover">
-      <ui-icon class="us-menu-icon" name="{{item.icon}}" />
-      <text class="us-menu-label">{{item.label}}</text>
-      <text wx:if="{{item.count >= 0}}" class="us-menu-count">{{item.count}}</text>
-      <text wx:if="{{item.soon}}" class="us-menu-soon">敬请期待</text>
-      <ui-icon wx:if="{{!item.soon}}" class="us-menu-arrow" name="mdi:chevron-right" />
+  <view>
+    <view class="flex items-center h-[104rpx] {{index === menu.length - 1 ? 'border-b-0' : 'border-b-2 border-b-solid border-b-surface-strong'}}"
+          wx:for="{{menu}}" wx:key="key"
+          data-key="{{item.key}}" bindtap="onMenuTap" hover-class="opacity-60">
+      <ui-icon class="text-[36rpx] text-page-on shrink-0" name="{{item.icon}}" />
+      <text class="flex-1 ml-2.5 text-[30rpx] text-page-on">{{item.label}}</text>
+      <text wx:if="{{item.count >= 0}}" class="text-[28rpx] text-page-on_50 mr-1">{{item.count}}</text>
+      <ui-icon class="text-[28rpx] text-page-on opacity-50 shrink-0" name="mdi:chevron-right" />
     </view>
   </view>
+
+  <text class="block text-center text-[20rpx] text-page-on opacity-30 mt-2">构建 {{buildStamp}}</text>
 </bottom-sheet>

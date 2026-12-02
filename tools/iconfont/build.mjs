@@ -49,6 +49,7 @@ const ICONS = [
    *    ⚠️ body 直接取 <svg> 里的内容、viewBox 取 SVG 自己的 —— 不需要另写数字。
    */
   { name: 'local:sound-mute', file: 'sound-mute.svg', use: '句子屏 播放原声（图标来自 .icons.json）' },
+  { name: 'local:user-voice', file: 'user-voice.svg', use: '用户声音播放（<user-voice> 组件；图标来自 .icons.json）' },
   { name: 'local:favarite-outline', file: 'favarite-outline.svg', use: '句子屏 收藏（未收藏）' },
   { name: 'local:favirite-fill', file: 'favirite-fill.svg', use: '句子屏 收藏（已收藏）' },
   { name: 'local:info', file: 'info.svg', use: '句子屏 详情' },
@@ -75,6 +76,8 @@ const ICONS = [
   { name: 'mdi:check', use: '金句卡 已参与角标（右下角圆形勾）' },
   { name: 'mdi:reload', use: '已录态 重录（右侧圆形按钮）' },
   { name: 'mdi:pencil-outline', use: '用户面板 昵称旁的「修改资料」铅笔' },
+  { name: 'mdi:book-open-outline', use: '用户面板 菜单「读过的句子」' },
+  { name: 'mdi:volume-high', use: '读过的句子卡片 录音时长前的喇叭' },
   // ⭐ 2026-10 加：句子卡的参与区（prd §7.2）
   // ⭐⭐ 参与区（btn-record）按**设计稿字形原名**补齐（Figma 539:871，2026-10-15）。
   //    ⚠️ 设计稿用的就是 Iconify 的 `material-symbols:*` 那一套 ⇒ **直接写原名**，

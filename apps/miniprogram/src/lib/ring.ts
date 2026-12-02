@@ -28,13 +28,14 @@ function b64(input: string): string {
  */
 export function ringDataUri(pct: number, color = '#2b142c', size = 72): string {
   const p = Math.max(0, Math.min(100, Math.round(pct)))
-  const stroke = 6
+  /** ⚠️ 环宽按画布比例给：显示尺寸 20px 时 6 单位只剩 1.7px，几乎看不见 */
+  const stroke = Math.max(6, Math.round(size * 0.11))
   const r = size / 2 - stroke
   const c = 2 * Math.PI * r
   const dash = (p / 100) * c
   const svg =
     '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '">' +
-    '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="' + color + '" stroke-opacity="0.14" stroke-width="' + stroke + '"/>' +
+    '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="' + color + '" stroke-opacity="0.22" stroke-width="' + stroke + '"/>' +
     '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="' + color + '" stroke-width="' + stroke + '" ' +
     'stroke-linecap="round" stroke-dasharray="' + dash.toFixed(2) + ' ' + c.toFixed(2) + '" ' +
     'transform="rotate(-90 ' + size / 2 + ' ' + size / 2 + ')"/></svg>'

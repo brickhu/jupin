@@ -15,16 +15,15 @@
              ring-pct="{{energyPct}}" streak-text="{{streakText}}"
              title-style="color:{{activeFg}}" bind:titleTap="onOpenCategory" />
   <view wx:else class="rc-head" style="padding-top:{{rcHeadTop}}px;height:{{rcHeadH}}px">
-    <view class="rc-head-in" catchtap="onRecPlayTap">
-      <view wx:if="{{phase === 'recording'}}" class="rc-dot"></view>
-      <view wx:else class="rc-wav">
-        <view class="rc-wbar" style="height:12rpx"></view>
-        <view class="rc-wbar" style="height:24rpx"></view>
-        <view class="rc-wbar" style="height:36rpx"></view>
-        <view class="rc-wbar" style="height:24rpx"></view>
-        <view class="rc-wbar" style="height:12rpx"></view>
-      </view>
-      <text class="rc-time">{{recTimeText}}</text>
+    <view class="rc-head-in">
+      <!-- 录音中：红点 + 计时 -->
+      <block wx:if="{{phase === 'recording'}}">
+        <view class="rc-dot"></view>
+        <text class="rc-time">{{recTimeText}}</text>
+      </block>
+      <!-- recorded / checking / checked：统一用 user-voice（播放/停止/时长） -->
+      <user-voice wx:else src="{{voiceSrc}}" submissionId="{{voiceSubmissionId}}" durationMs="{{voiceDurMs}}"
+                  bind:playing="onVoicePlaying" bind:error="onVoiceError" />
     </view>
   </view>
 
@@ -171,16 +170,10 @@
   <bottom-sheet show="{{joinedPanel.visible}}" bind:close="onCloseJoined">
     <view class="jp">
       <view class="jp-head">
-        <view class="jp-play" bindtap="onJoinedPlay">
-          <view class="jp-wave">
-            <view class="jp-wbar" style="height:14rpx"></view>
-            <view class="jp-wbar" style="height:24rpx"></view>
-            <view class="jp-wbar" style="height:34rpx"></view>
-            <view class="jp-wbar" style="height:24rpx"></view>
-            <view class="jp-wbar" style="height:14rpx"></view>
-          </view>
-          <text class="jp-dur">{{joinedPanel.durationText || '--:--'}}</text>
-        </view>
+        <!-- ⭐ 用户声音：统一组件 user-voice（icon.json 的波形图标，无圆形描边） -->
+        <user-voice wx:if="{{joinedPanel.hasAudio}}" showDuration
+                    submissionId="{{joinedPanel.submissionId}}" durationMs="{{joinedPanel.durMs}}"
+                    bind:error="onVoiceError" />
         <view class="jp-pos" data-i="{{active}}" catchtap="onOpenBoard">
           <text class="jp-pos-t">{{joinedPanel.rankText}}</text>
           <ui-icon class="jp-chev" name="mdi:chevron-right" />
