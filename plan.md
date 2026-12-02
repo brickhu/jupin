@@ -285,16 +285,6 @@
   `pages/reading` / `pages/challenge` 已删、`leaderboards/growth` 已删、`unfreeze` 已改名 `makeup`、
   spec 的「竞技场 ⊃ participations」旧结构。**做完的标志**：全仓 grep 不再命中这些过期描述；`pnpm check:docs` 绿。
 
-- [ ] **B116** **标准音引擎切到 Qwen + `instruction` 表达（prd §8.1）**：`delivery` 七档枚举换成
-  **LLM 按句意写的一句指令**（≤100 字符、只写情绪/语速/停顿、**不写口音/语种/人设**）。
-  做法：① 在 `tools/pipeline/src/lib/` 下新增 Qwen provider（DashScope WS：`qwen-audio-3.1-tts-flash` +
-  `word_timestamp_enabled` + `instruction`）；② `articles.delivery` → `articles.instruction`（迁移）；
-  ③ LLM 在纠错/定级那一次调用里一起产出；④ 缓存键/清单指纹含 **instruction + voice**；
-  ⑤ 管理台可改、可单句重生成（复用 B113 的 `/audio` 接口）。
-  ⚠️ **行内标签 `[excited]` 不许用**：实测它会让 `words[]` 时间戳退化成**等分**（见调研），
-  而 `instruction` 的时间戳是真实的。
-  **做完的标志**：19 句都有 instruction；`alignToWords` 全过；同一句加/不加 instruction 时长与听感确有差别。
-
 - [ ] **B117** **双口音标准音：英音 + 美音各一条（prd §8.2）**：每句生成两条 mp3，
   同一句**共用一条 instruction**，差别只在音色（英/美音色各固定一个）。
   做法：① `standard_audio` 拆成 `standard_audio_us` / `standard_audio_uk`（迁移）+
@@ -987,6 +977,16 @@
   ⑤ 管理台：候选列表可改档、详情页可改档 + **单句「重新生成」**（`POST /api/articles/:id/audio`）；
   ⑥ 补音工具（`pnpm docker:audio`）也读档位，修音频不会把情绪抹平。
   **做完的标志**：新生成的内容都带 delivery；改一档后 🔊 重生成，声音真的变；`pnpm check` 绿。
+
+- [x] **B116** **标准音引擎切到 Qwen + `instruction` 表达（prd §8.1）**：`delivery` 七档枚举换成
+  **LLM 按句意写的一句指令**（≤100 字符、只写情绪/语速/停顿、**不写口音/语种/人设**）。
+  做法：① 在 `tools/pipeline/src/lib/` 下新增 Qwen provider（DashScope WS：`qwen-audio-3.1-tts-flash` +
+  `word_timestamp_enabled` + `instruction`）；② `articles.delivery` → `articles.instruction`（迁移）；
+  ③ LLM 在纠错/定级那一次调用里一起产出；④ 缓存键/清单指纹含 **instruction + voice**；
+  ⑤ 管理台可改、可单句重生成（复用 B113 的 `/audio` 接口）。
+  ⚠️ **行内标签 `[excited]` 不许用**：实测它会让 `words[]` 时间戳退化成**等分**（见调研），
+  而 `instruction` 的时间戳是真实的。
+  **做完的标志**：19 句都有 instruction；`alignToWords` 全过；同一句加/不加 instruction 时长与听感确有差别。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
