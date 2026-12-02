@@ -15,8 +15,8 @@
 >   `SubmitResponse` 不再下发；不要在任何响应里找 `growth`）；
 > ③ **解冻卡 —— 整体作废**（2026-10：改成**花能量补签**，见 prd §7.8，`freeze_count` 那列同批删除）。
 >
-> ⭐ **现行的四样**：**能量**（额度）· **饼干**（货币）· **连战天数**（习惯）· **攻克**（句子层面的目标）。
-> 「我积累了什么」这三样加起来就是全部，**没有第三个成长维度**。
+> ⭐ **现行的三样**：**能量**（额度）· **饼干**（货币）· **连战天数**（习惯）。
+> 「我积累了什么」就是这些，**没有第三个成长维度**。
 > 字段与规则以代码为准（[schema.ts](apps/server/src/db/schema.ts) · [types/api.ts](packages/shared/src/types/api.ts)）；
 > ⚠️ [docs/archive/design/growth-and-energy.md](docs/archive/design/growth-and-energy.md) **是旧设计稿，记的是上面 ② 那套已废除的口径** —— 读它之前先对代码。
 

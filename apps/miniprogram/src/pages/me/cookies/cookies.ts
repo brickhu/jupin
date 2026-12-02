@@ -1,4 +1,5 @@
 import { COOKIES_PER_ENERGY } from '@jushuo/shared'
+import { LEVEL_LABEL, normalizeLevel } from '@jushuo/shared'
 import type { CookieLedgerItem } from '@jushuo/shared'
 
 import { fetchCookies } from '../../../lib/api/client'
@@ -32,9 +33,16 @@ import { agoText } from '../../../lib/time'
  *    加一种 reason 不该逼着端侧发版（与能量页那条规矩一样）。
  */
 const REASON_TEXT: Record<string, string> = {
-  conquer: '攻克句子',
-  exchange: '换能量',
+  streak_makeup: '解冻连战天数',
+  exchange: '补充能量',
   admin: '运营调整',
+}
+
+/** 朗读得分的行：新句 / 重读 + 难度（「挑战新句 · A2」） */
+function conquerLabel(item: CookieLedgerItem): string {
+  const lv = normalizeLevel(item.difficulty ?? null)
+  const level = lv === null ? '' : ' · ' + LEVEL_LABEL[lv]
+  return (item.isNew === false ? '重读挑战' : '挑战新句') + level
 }
 
 interface LedgerRow {
@@ -59,13 +67,8 @@ function toRow(item: CookieLedgerItem): LedgerRow {
   const at = item.achievedAt ?? item.createdAt
   return {
     id: item.id,
-    /**
-     * ⭐ 攻克那一行把**分数**也带上：「攻克句子 · 90 分」——
-     *    用户能自己核对"为什么给了"（≥85 才给），这是这套规则唯一的解释成本。
-     */
-    label:
-      (REASON_TEXT[item.reason] ?? '奖励') +
-      (item.score === undefined ? '' : ' · ' + item.score + ' 分'),
+    /** ⭐ 文案与设计稿对齐：挑战新句/重读挑战 + 难度；补签/换能量各自成词 */
+    label: item.reason === 'conquer' ? conquerLabel(item) : (REASON_TEXT[item.reason] ?? '奖励'),
     // ⚠️ 出账用**减号**（−，U+2212）而不是连字符：它和数字同宽，右对齐时才不歪
     deltaText: (income ? '+' : '−') + Math.abs(item.delta),
     timeText: agoText(at),

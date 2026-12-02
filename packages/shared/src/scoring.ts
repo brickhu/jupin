@@ -24,17 +24,25 @@
 import { WORD_GREEN_LINE, WORD_RED_LINE } from './constants/index'
 
 /** 权重 —— 改这里就是改标准，别在别处再抄一份 */
+/**
+ * ⚠️ 2026-12-02 按用户反馈重标定：**错词必须压倒一切**。
+ *    旧口径（韵律 0.35 / 短板 0.30 / 准确 0.15）会出现「错词更多、分反而更高」——
+ *    因为韵律与整句节奏把个别错误盖过去了。现在：
+ *    · 词准确度（含 dp 严重度加权）0.30 + 短板 0.25 ⇒ 词错直接进总分；
+ *    · 韵律降到 0.20，只保留「像不像人话」的区分度；
+ *    · 另有一条**硬上限** score ≤ 词准确度 + 12（见 scoreSentence）。
+ */
 export const SCORE_WEIGHTS = {
-  /** 韵律/标准度：最能区分「像不像人话」 */
-  prosody: 0.35,
-  /** 发音短板：绿词比 + 最差的那个词 */
-  weakness: 0.3,
-  /** 发音准确：引擎 accuracy + 音节检错率 */
-  accuracy: 0.15,
+  /** 韵律/标准度：仍参与，但不再主导 */
+  prosody: 0.2,
+  /** 发音短板：绿词比 + 最差的那个词（按 dp 折扣后） */
+  weakness: 0.25,
+  /** 发音准确：引擎 accuracy 四成 + 词级准确度六成 */
+  accuracy: 0.3,
   /** 流利：引擎 fluency + 自算的长停顿 */
   fluency: 0.15,
   /** 完整：只占一点点，主要靠门槛（见 GATE_INCOMPLETE） */
-  completeness: 0.05,
+  completeness: 0.1,
 } as const
 
 /** 有漏读/替换等硬错误时的封顶分 —— 句子没读完整，谈不上「说得好」 */
@@ -77,6 +85,12 @@ export interface ScoreBreakdown {
   accuracy: number
   fluency: number
   completeness: number
+  /**
+   * ⭐ **读准率**（绿词占比，0–100）—— 用户 2026-12-02 的问题暴露了
+   *    「完整度」几乎恒为 100（正常读完就是满的），没有区分度；
+   *    读准率才是每个用户都不同的那一项。
+   */
+  wordCorrect: number
   /** 被门槛压下来的原因（空数组 = 没触发） */
   gates: string[]
 }
@@ -113,19 +127,36 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
   const green = scores.filter((v) => v >= WORD_GREEN_LINE).length
   const greenRatio = green / scores.length
   const worst = Math.min(...scores)
+  /**
+   * ⭐⭐ **词准确度（按 dp 严重度加权）** —— 用户 2026-12-02 反馈「错词多反而分高」的修法：
+   *    引擎的词级分对错读常常掉得很少（predict 读成 protect 也有 70 分），
+   *    只取平均就会被「多读对几个词」抵消。这里按错误类型直接打折：
+   *    · 漏读 = 0（这个位置根本没发出音）
+   *    · 增读 / 重复 / 错读 = 原分 × 0.5–0.65
+   *    再把 dp 错误比例从短板里扣，保证「错得越多、分越低」。
+   */
+  const SEVERITY: Record<string, number> = { omission: 0, insertion: 0.5, repetition: 0.65, mispronunciation: 0.6 }
+  const adjusted = words.map((w, i) => {
+    const dp = w.dp
+    return dp && dp !== 'normal' ? (scores[i] as number) * (SEVERITY[dp] ?? 0.6) : (scores[i] as number)
+  })
+  const wordAccuracy = adjusted.reduce((a, b) => a + b, 0) / adjusted.length
+  const worstAdjusted = Math.min(...adjusted)
 
   // ---- ① 韵律（35%）：引擎的 standard。⚠️ 音高起伏（pitch）还没接，见文档 ----
   const prosody = clamp100(signals.standard ?? mean)
 
-  // ---- ② 发音短板（30%）：绿词比一半 + 最差词一半 ----
-  const weakness = clamp100(0.5 * (greenRatio * 100) + 0.5 * worst)
+  // ---- ② 发音短板（25%）：绿词比一半 + 最差词（折扣后）一半，再按错词比例扣 ----
+  const badCount = words.filter((w) => w.dp !== undefined && w.dp !== 'normal').length
+  const badRatio = badCount / words.length
+  const weakness = clamp100(0.5 * (greenRatio * 100) + 0.5 * worstAdjusted - 40 * badRatio)
 
-  // ---- ③ 发音准确（15%）：accuracy 七成 + 音节没读错的比率三成 ----
+  // ---- ③ 发音准确（30%）：引擎 accuracy 四成 + **词级准确度**六成（音节检错再兜一点） ----
   const syllOk =
     signals.syllableErrorRate === undefined ? undefined : clamp100(100 - signals.syllableErrorRate * 100)
-  const accuracy = clamp100(
-    syllOk === undefined ? (signals.accuracy ?? mean) : 0.7 * (signals.accuracy ?? mean) + 0.3 * syllOk,
-  )
+  const engineAcc = signals.accuracy ?? mean
+  const accMixed = 0.4 * engineAcc + 0.6 * wordAccuracy
+  const accuracy = clamp100(syllOk === undefined ? accMixed : 0.85 * accMixed + 0.15 * syllOk)
 
   // ---- ④ 流利（15%）：fluency 七成 + 停顿三成 ----
   const gapPenalty = Math.min(
@@ -144,16 +175,30 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
     SCORE_WEIGHTS.fluency * fluency +
     SCORE_WEIGHTS.completeness * completeness
 
-  /**
-   * ⭐ 门槛：有硬错误（漏读/增读/回读/替换）就封顶。
-   * ⚠️ 这是「读得准不准」这条主线的兜底 —— 允许「平均分高但读错了一个词」拿到高分，
-   *    等于告诉用户读错词不要紧（实测：把 predict 读成 protect，引擎的词级分只掉一点点）。
-   */
   const gates: string[] = []
+  /**
+   * ⭐⭐ **硬上限：总分 ≤ 词准确度 + 12**（用户 2026-12-02 定）。
+   *    这是「错词多不可能反超」的最后一道保险：即使韵律/流利再高，
+   *    也不能把一句读错一半的话抬到「读得准」的分数之上。
+   */
+  if (score > wordAccuracy + 12) {
+    score = wordAccuracy + 12
+    gates.push('词准确度 ' + round1(wordAccuracy) + '，总分封顶 +12')
+  }
+  /**
+   * ⭐ 门槛：有硬错误（漏读/增读/回读/替换）就整体封顶。
+   */
   const hardErrors = words.filter((w) => w.dp !== undefined && w.dp !== 'normal').length
-  if (hardErrors > 0 && score > GATE_INCOMPLETE) {
-    score = GATE_INCOMPLETE
-    gates.push('有 ' + hardErrors + ' 个词读错/漏读，封顶 ' + GATE_INCOMPLETE)
+  if (hardErrors > 0) {
+    /**
+     * ⚠️ 封顶分**随错词数递减**（每多一个错词再降 4 分，最低 40）：
+     *    固定封 79 会让"错 1 个"和"错 5 个"拿到同一个分 —— 那正是用户说的"分不准"。
+     */
+    const cap = Math.max(40, GATE_INCOMPLETE - 4 * (hardErrors - 1))
+    if (score > cap) {
+      score = cap
+      gates.push('有 ' + hardErrors + ' 个词读错/漏读，封顶 ' + round1(cap))
+    }
   }
 
   return {
@@ -163,6 +208,8 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
     accuracy: round1(accuracy),
     fluency: round1(fluency),
     completeness: round1(completeness),
+    /** ⭐ 读准率（绿词占比）—— 展示用，不参与加权 */
+    wordCorrect: round1(greenRatio * 100),
     gates,
   }
 }

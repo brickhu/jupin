@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
-  COOKIE_PASS_LINE,
   COOKIE_RANK_MIN_SAMPLE,
   cookieAwardOf,
   cookieBaseOf,
   cookieRankFactor,
-  pointsToConquer,
   resultFormOf,
 } from './cookies'
 
@@ -66,8 +64,8 @@ describe('cookieAwardOf —— 分数 × 难度系数', () => {
     expect(cookieAwardOf({ ...base, difficulty: 1, score: 33, bestInSentence: null }).earned).toBe(20) // A2 0.6 → 19.8
   })
 
-  it('重录：max(score − 前高, 0) × 难度系数', () => {
-    expect(cookieAwardOf({ ...base, score: 88, bestInSentence: 80 }).earned).toBe(6) // 8 × 0.7 = 5.6
+  it('重读：没超过前高 = 0；超过了 = round(本次分数 × 系数)', () => {
+    expect(cookieAwardOf({ ...base, score: 88, bestInSentence: 80 }).earned).toBe(62) // 88 × 0.7
     expect(cookieAwardOf({ ...base, score: 80, bestInSentence: 80 }).earned).toBe(0)
     expect(cookieAwardOf({ ...base, score: 75, bestInSentence: 80 }).earned).toBe(0)
   })
@@ -88,131 +86,44 @@ describe('cookieAwardOf —— 分数 × 难度系数', () => {
   })
 })
 
-describe('pointsToConquer —— 「还差多少分」（屏幕上永不出现 0 🍪）', () => {
-  it('差 1 分', () => {
-    expect(pointsToConquer(84, 85)).toBe(2) // 85.1-84=1.1 ⇒ 2
-    expect(pointsToConquer(85, 85)).toBe(1)
+describe('resultFormOf —— 只看前高（没有「85 分攻克线」）', () => {
+  it('⭐ 首次读 · 拿到饼干 ⇒ 本句开分 +N', () => {
+    const r = resultFormOf({ score: 99.2, earned: 8, previousBest: null })
+    expect(r.form).toBe('first')
+    expect(r.text).toBe('本句开分，+8 🍪')
   })
 
-  it('已经过了线 ⇒ 0（调用方据此改显示 +N）', () => {
-    expect(pointsToConquer(86, 85)).toBe(0)
+  it('首次读 · 没拿到 ⇒ 鼓励再读一遍，不提任何分数线', () => {
+    const r = resultFormOf({ score: 34.8, earned: 0, previousBest: null })
+    expect(r.form).toBe('first')
+    expect(r.text).not.toContain('攻克')
+    expect(r.text).not.toContain('85')
   })
 
-  it('⚠️ 分数带小数时**向上取整**（屏幕上不该出现「还差 51.2 分」）', () => {
-    // 85 + 1 - 34.8 = 51.2 ⇒ 52。说 51 的话 34.8 + 51 = 85.8 仍在线下 ⇒ 那句邀请是假的
-    // 85.1 - 34.8 = 50.3 ⇒ 51（34.8 + 51 = 85.8 > 85 ✓ 真的跨过去了）
-    expect(pointsToConquer(34.8, 85)).toBe(51)
-    expect(pointsToConquer(84.5, 85)).toBe(1)
-    // ⚠️ 整数进来必须原样出去，不能被 ceil 改动
-    expect(pointsToConquer(83, 85)).toBe(3)
-    expect(Number.isInteger(pointsToConquer(71.3, 85))).toBe(true)
-  })
-
-  it('⭐ 攻克线是个人最好时同理（最好 90、这次 88 ⇒ 差 3）', () => {
-    expect(pointsToConquer(88, 90)).toBe(3)
-  })
-})
-
-/**
- * ⭐⭐ 结果弹窗的四种形态（2026-10 定的 alert1–alert4）。
- *
- * ⚠️ 这四条测试盯的是**文案与判据的对应关系**，不是"函数能跑"：
- *    最容易写错的是 c 与 d —— 它们都只在"已经攻克过"的前提下才成立，
- *    而写错了屏幕上看不出来（照样显示一句话），只有用户会觉得莫名其妙。
- */
-describe('resultFormOf —— 六条口径（用户 2026-10 定）', () => {
-  const PASS = 85
-
-  it('① 首次 · 攻克 ⇒「攻克本句，+N 🍪」', () => {
-    const r = resultFormOf({ score: 99.2, conquered: true, earned: 8, previousBest: null })
-    expect(r.form).toBe('first-pass')
-    expect(r.text).toBe('攻克本句，+8 🍪')
-  })
-
-  it('② 首次 · 没攻克 ⇒「还差N分攻克本句」', () => {
-    // 85.1 - 34.8 = 50.3 ⇒ 51
-    const r = resultFormOf({ score: 34.8, conquered: false, earned: 0, previousBest: null })
-    expect(r.form).toBe('first-short')
-    expect(r.text).toBe('还差51分攻克本句')
-  })
-
-  it('③ 非首次 · 超前高且过线 ⇒「超越前高，+N 🍪」', () => {
-    const r = resultFormOf({ score: 94.7, conquered: true, earned: 9, previousBest: 90 })
+  it('⭐ 超过前高 ⇒ 超越前高 +N', () => {
+    const r = resultFormOf({ score: 94.7, earned: 9, previousBest: 90 })
     expect(r.form).toBe('beat-record')
     expect(r.text).toBe('超越前高，+9 🍪')
   })
 
-  it('④ 非首次 · 超前高但没过线 ⇒ 两件事一起说', () => {
-    // design 的 alert2 就是这个位置：前高 78，这次 80（超前高、仍 <85）
-    // 85.1 - 80 = 5.1 ⇒ 6
-    const r = resultFormOf({ score: 80, conquered: false, earned: 0, previousBest: 78 })
-    expect(r.form).toBe('beat-record-short')
-    expect(r.text).toBe('超越前高，还差6分攻克本句')
-  })
-
-  it('⑥ 非首次 · 过线但没超前高 ⇒「还差N分突破前高」', () => {
-    // 前高 92，这次 91（过线 85 ✓，没超前高）—— 92.1 - 91 = 1.1 ⇒ 2
-    const r = resultFormOf({ score: 91, conquered: false, earned: 0, previousBest: 92 })
-    expect(r.form).toBe('short-of-record-pass')
-    expect(r.text).toBe('还差2分突破前高')
-  })
-
-  it('⑦ 非首次 · 没超前高也没过线 ⇒ 加一句鼓励', () => {
-    // 前高 70，这次 60：70.1 - 60 = 10.1 ⇒ 11
-    const r = resultFormOf({ score: 60, conquered: false, earned: 0, previousBest: 70 })
-    expect(r.form).toBe('short-of-record-short')
-    expect(r.text).toBe('差11分突破前高，继续加油')
-  })
-
-  it('⚠️⚠️ 截图那个 bug：68.1 分、前高 82.6 ⇒【绝不能】说"超越前高"', () => {
-    // 68.1 < 82.6 且 < 85 ⇒ 没攻克、也没超前高 ⇒ 第⑦条
-    // ⚠️ 它当时显示成「超越前高，+0 🍪」是因为调用方把 isConquered 当成了"攻克"
-    //    （那个字段其实是"打完分了"✗）；测试从这一层盯住"没攻克就绝不会走 b/c 之外的分支"
-    const r = resultFormOf({ score: 68.1, conquered: false, earned: 0, previousBest: 82.6 })
-    expect(r.form).toBe('short-of-record-short')
-    expect(r.text).not.toContain('超越前高')
+  it('差 N 分突破前高（跨过前高要 0.1，向上取整）', () => {
     // 82.6 + 0.1 - 68.1 = 14.6 ⇒ 15
-    expect(r.text).toBe('差15分突破前高，继续加油')
+    expect(resultFormOf({ score: 68.1, earned: 0, previousBest: 82.6 }).text).toBe('差15分突破前高')
+    // 正好追平前高 ⇒ 还要 1 分
+    expect(resultFormOf({ score: 92, earned: 0, previousBest: 92 }).text).toBe('差1分突破前高')
   })
 
-  it('⚠️ 攻克了才可能出现「+N 🍪」，且 N 一定 > 0（不存在「+0 🍪」）', () => {
-    for (const c of [
-      { score: 68.1, conquered: false, earned: 0, previousBest: 82.6 },
-      { score: 40, conquered: false, earned: 0, previousBest: null },
-      { score: 91, conquered: false, earned: 0, previousBest: 92 },
-    ]) {
-      const r = resultFormOf(c)
-      expect(r.text).not.toContain('+0')
-      expect(r.text).not.toContain('🍪')
-    }
-  })
-
-  it('⚠️ 文案里不出现「0 🍪」（屏幕上永远不出现它）', () => {
+  it('⚠️ 屏幕文案里不出现「+0」、也不出现「攻克」/「85」', () => {
     const cases = [
-      { score: 99, conquered: true, earned: 8, previousBest: null },
-      { score: 40, conquered: false, earned: 0, previousBest: null },
-      { score: 95, conquered: true, earned: 5, previousBest: 94 },
-      { score: 80, conquered: false, earned: 0, previousBest: 78 },
-      { score: 91, conquered: false, earned: 0, previousBest: 92 },
-      { score: 60, conquered: false, earned: 0, previousBest: 70 },
+      { score: 40, earned: 0, previousBest: null },
+      { score: 91, earned: 0, previousBest: 92 },
+      { score: 60, earned: 0, previousBest: 70 },
     ]
-    for (const c of cases) expect(resultFormOf(c).text).not.toContain('0 🍪')
-  })
-
-  it('⚠️ 非首次绝不出现「攻克本句」四个字单独打头（那是首次的说法）', () => {
-    // ③④ 说的是"超越前高"，⑥⑦ 说的是"突破前高" —— 都不会退回"攻克本句，+N"
-    for (const c of [
-      { score: 95, conquered: true, earned: 5, previousBest: 90 },
-      { score: 80, conquered: false, earned: 0, previousBest: 78 },
-      { score: 91, conquered: false, earned: 0, previousBest: 92 },
-      { score: 60, conquered: false, earned: 0, previousBest: 70 },
-    ]) {
-      expect(resultFormOf(c).text.startsWith('攻克本句')).toBe(false)
+    for (const c of cases) {
+      const t = resultFormOf(c).text
+      expect(t).not.toContain('+0')
+      expect(t).not.toContain('攻克')
+      expect(t).not.toContain('85')
     }
-  })
-
-  it('⚠️「差N分」永远是正数（边界上也不能变成 0 分）', () => {
-    // 正好追平前高 ⇒ 还要再高 0.1 才算突破
-    expect(resultFormOf({ score: 92, conquered: false, earned: 0, previousBest: 92 }).text).toBe('还差1分突破前高')
   })
 })

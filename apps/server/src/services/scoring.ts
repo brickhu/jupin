@@ -367,7 +367,7 @@ void previousBest
     console.log(
       '[scoring] 结算 id=' + submissionId +
         ' streak=' + settled.streakDays +
-        ' cookies=' + settled.cookies.earned + '(line ' + settled.cookies.passLine + ')' +
+        ' cookies=' + settled.cookies.earned +
         ' rewards=' + settled.rewards.length,
     )
   }

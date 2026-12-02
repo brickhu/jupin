@@ -807,3 +807,26 @@
 .boot-spin { width: 48rpx; height: 48rpx; font-size: 48rpx; animation: boot-spin 0.9s linear infinite; }
 .boot-load-t { font-size: 28rpx; color: var(--tk-page-on, #131311); }
 @keyframes boot-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+/* ⭐ 词卡里的「读不准的音」+ A/B 试听 */
+.cws-phones {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-top: 16rpx;
+}
+.cws-phones-label {
+  font-size: 24rpx;
+  color: var(--tk-page-on-65, rgba(19, 19, 17, 0.65));
+}
+.cws-phone {
+  font-size: 26rpx;
+  color: var(--tk-warning, #fbcA58);
+  font-weight: 600;
+}
+.cws-actions {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 20rpx;
+}

@@ -17,8 +17,7 @@ import { renderWordColors } from '../../lib/word-colors'
  * | 下句 | 「超越前高 {新−前高} 分」/「第一份战绩」 + 饼干小字 | 「这次发挥不如之前，继续加油」 |
  *
  * ⭐ **饼干小字**（`lib/cookie-note.ts`，prd §7.6）挂在「更新」那句尾巴上：
- *    拿到（earned > 0）⇒「，🍪 + N」；没拿到 ⇒「，再高 N 分就能攻克」（**永不出现「0 🍪」**）。
- *    ⚠️ 它要服务端的 `cookies.passLine`（攻克线）才能算差值，缺了就整块不写。
+ *    拿到（earned > 0）⇒「，🍪 + N」；没拿到 ⇒ 整块不渲染（**永不出现「0 🍪」**）。
  *
  * ⭐ **其余完全一样** —— 尤其是**五维与逐词高亮两态都要有**：
  *    设计稿里"保留"那张漏画了逐词，那是设计稿不严谨（用户明确过）。
@@ -63,12 +62,6 @@ Component({
     words: { type: Array, value: [] },
     /** 这一把的饼干（< 0 = 不给这个字段，整行不渲染） */
     cookies: { type: Number, value: -1 },
-    /**
-     * ⭐ 攻克线（服务端 `CookieAwardView.passLine` = `max(85, 这句的历史最好)`）。
-     * ⚠️ 只在「没拿到饼干」时用来算「再高 N 分就能攻克」；`< 0` = 服务端没给 ⇒ 不写那句
-     *    （缺了它就算不出差值，宁可不写也不编一个数）。
-     */
-    passLine: { type: Number, value: -1 },
     /** 这一把录音多长（毫秒）—— 头部那格显示成 00:23（稿 12px） */
     durationMs: { type: Number, value: 0 },
   },
@@ -89,22 +82,17 @@ Component({
   },
 
   observers: {
-    'state, score, previousBest, parts, text, words, cookies, durationMs, passLine'() {
+    'state, score, previousBest, parts, text, words, cookies, durationMs'() {
       const state = this.data.state === 'keep' ? 'keep' : 'update'
       const score = Number(this.data.score) || 0
       const prev = Number(this.data.previousBest)
       const hasPrev = prev >= 0
       const parts = this.data.parts as ScoreParts | undefined
       /**
-       * ⭐ 饼干小字（prd §7.6）：拿到 → 「，🍪 + N」；没拿到 → 「，再高 N 分就能攻克」；
-       *    服务端没给 cookies（-1）→ 空串（整块不渲染）。
-       * ⚠️ 差值只能用 `pointsToConquer()`（0.1 粒度向上取整），这里不自己算。
+       * ⭐ 饼干小字：拿到 → 「，🍪 + N」；没拿到 → 空串（不出现「0 🍪」）。
+       * ⚠️ 没有「85 分攻克线」的概念了（用户 2026-12-02 定）。
        */
-      const cookieNote = cookieNoteOf(
-        Number(this.data.cookies),
-        score,
-        Number(this.data.passLine),
-      )
+      const cookieNote = cookieNoteOf(Number(this.data.cookies))
 
       const total = Math.max(0, Math.floor((Number(this.data.durationMs) || 0) / 1000))
       const mm = Math.floor(total / 60)

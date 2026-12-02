@@ -15,7 +15,7 @@ import {
  * ⚠️ 这里的每一条都是**产品口径**，不是数值精度：
  *    写错了不会报错，只会让所有人的分悄悄变一个样，而排行全靠它。
  */
-const w = (score: number, dp?: 'omission') => ({ score, ...(dp ? { dp } : {}) })
+const w = (score: number, dp?: 'omission' | 'mispronunciation' | 'insertion' | 'repetition') => ({ score, ...(dp ? { dp } : {}) })
 const same = (score: number, n: number) => Array.from({ length: n }, () => w(score))
 
 describe('scoreSentence —— 校准后的总分', () => {
@@ -28,10 +28,32 @@ describe('scoreSentence —— 校准后的总分', () => {
     expect(r?.score).toBe(100)
   })
 
-  it('⭐⭐ 权重里韵律最重（这是校准实验的结论）', () => {
-    expect(SCORE_WEIGHTS.prosody).toBeGreaterThan(SCORE_WEIGHTS.accuracy)
-    expect(SCORE_WEIGHTS.prosody).toBeGreaterThan(SCORE_WEIGHTS.fluency)
-    expect(SCORE_WEIGHTS.prosody).toBeGreaterThan(SCORE_WEIGHTS.completeness)
+  it('⭐⭐ 权重里**词准确度**最重（2026-12-02 重标定：错词压倒一切）', () => {
+    expect(SCORE_WEIGHTS.accuracy).toBeGreaterThan(SCORE_WEIGHTS.prosody)
+    expect(SCORE_WEIGHTS.accuracy).toBeGreaterThan(SCORE_WEIGHTS.fluency)
+    expect(SCORE_WEIGHTS.accuracy + SCORE_WEIGHTS.weakness).toBeGreaterThan(SCORE_WEIGHTS.prosody + 0.1)
+  })
+
+  it('⭐⭐ 错词越多，分一定越低（同一组引擎四维）', () => {
+    const dims = { accuracy: 95, fluency: 95, standard: 95, integrity: 100 }
+    const clean = scoreSentence(same(90, 10), dims)
+    const oneBad = scoreSentence([...same(90, 9), w(90, 'mispronunciation')], dims)
+    const twoBad = scoreSentence([...same(90, 8), w(90, 'mispronunciation'), w(90, 'mispronunciation')], dims)
+    expect((oneBad as any).score).toBeLessThan((clean as any).score)
+    expect((twoBad as any).score).toBeLessThan((oneBad as any).score)
+  })
+
+  it('⭐⭐ 漏读一定比错读低（漏读 = 这个位置没发音）', () => {
+    const dims = { accuracy: 90, fluency: 90, standard: 90, integrity: 100 }
+    const mis = scoreSentence([...same(90, 9), w(90, 'mispronunciation')], dims)
+    const om = scoreSentence([...same(90, 9), w(90, 'omission')], dims)
+    expect((om as any).score).toBeLessThan((mis as any).score)
+  })
+
+  it('⭐⭐ 硬上限：总分不能超过「词准确度 + 12」', () => {
+    // 词都很差（60）但引擎四维满分 ⇒ 不能拿到 90+
+    const r = scoreSentence(same(60, 10), { accuracy: 100, fluency: 100, standard: 100, integrity: 100 })
+    expect(r?.score).toBeLessThanOrEqual(72)
   })
 
   it('⭐ 词级看的是**最差的那个词**：只把一个词读砸，短板分就掉下来', () => {

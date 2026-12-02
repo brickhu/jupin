@@ -276,6 +276,16 @@
         <text class="cws-dp">{{checkWordSheet.dp}}</text>
         <text wx:if="{{checkWordSheet.stress}}" class="cws-stress">{{checkWordSheet.stress}}</text>
       </view>
+      <!-- ⭐ 读不准的具体音素（引擎检出时才有；这是「错在哪」的答案） -->
+      <view wx:if="{{checkWordSheet.badPhones.length}}" class="cws-phones">
+        <text class="cws-phones-label">读不准的音</text>
+        <text wx:for="{{checkWordSheet.badPhones}}" wx:key="*this" class="cws-phone">/{{item}}/</text>
+      </view>
+      <!-- ⭐ A/B 试听：我这一遍 vs 标准 —— 光看分数不知道差在哪，听一下最直接 -->
+      <view class="cws-actions">
+        <ui-button size="sm" variant="ghost" bind:press="onWordPlayMine">听我这一遍</ui-button>
+        <ui-button size="sm" variant="ghost" bind:press="onWordPlayStd">听标准</ui-button>
+      </view>
       <text wx:if="{{checkWordSheet.meaning}}" class="cws-meaning">{{checkWordSheet.meaning}}</text>
     </view>
   </bottom-sheet>

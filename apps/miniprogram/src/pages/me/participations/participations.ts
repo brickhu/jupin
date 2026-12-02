@@ -2,6 +2,7 @@ import { formatScore } from '@jushuo/shared'
 import type { ParticipationRecord } from '@jushuo/shared'
 
 import { fetchParticipations } from '../../../lib/api/client'
+import { renderParts } from '../../../lib/score-parts'
 import { renderWordColors } from '../../../lib/word-colors'
 import { navPadTop, notifyNavScroll } from '../../../lib/nav'
 import { backToHome } from '../../../lib/route'
@@ -48,14 +49,8 @@ interface Row {
 function toRow(r: ParticipationRecord): Row {
   const scoreText = formatScore(r.bestScore)
   /**
-   * ⭐ 四维来自**被采纳那份提交**（`dimensions`）；老数据没有就是空数组（不画假条）。
-   * ⚠️ 四维的刻度是 0–1（见 shared 的 ScoreDimensions 与 score-card 的用法）。
-   */
-  const d = r.dimensions
-  /**
-   * ⚠️⚠️ 刻度是 **0–100**（讯飞 dimensions 直接给百分数，如 72.5），不是 0–1 ——
-   *    原来按 0–1 去 clamp，全部被压成 100% ⇒ 四根条一样长（用户 2026-12-02 报）。
-   *    这里两种刻度都兼容：≤1 当比例，>1 当百分数。
+   * ⭐ 分项用**我们自己的五项**（与最终分同一定义，用户 2026-12-02 定）；
+   *    老成绩没有 scoreParts 时退回讯飞四维（历史数据不重算）。
    */
   const pctOf = (v: number): number => {
     const n = Number(v)
@@ -63,14 +58,19 @@ function toRow(r: ParticipationRecord): Row {
     const p = n <= 1 ? n * 100 : n
     return Math.round(Math.max(0, Math.min(100, p)))
   }
-  const dims: { label: string; pct: number }[] = d
-    ? [
-        { label: '准确度', pct: pctOf(d.accuracy) },
-        { label: '流利度', pct: pctOf(d.fluency) },
-        { label: '标准度', pct: pctOf(d.standard) },
-        { label: '完整度', pct: pctOf(d.integrity) },
-      ]
-    : []
+  const partsView = renderParts(r.scoreParts ?? null)
+  const d = r.dimensions
+  const dims: { label: string; pct: number }[] =
+    partsView.length > 0
+      ? partsView.map((v) => ({ label: v.label, pct: Math.round(v.pct) }))
+      : d
+        ? [
+            { label: '准确度', pct: pctOf(d.accuracy) },
+            { label: '流利度', pct: pctOf(d.fluency) },
+            { label: '标准度', pct: pctOf(d.standard) },
+            { label: '完整度', pct: pctOf(d.integrity) },
+          ]
+        : []
   const text = r.text ?? r.words.map((w) => w.text).join(' ')
   /**
    * ⭐ 逐词上色复用 `renderWordColors`（与结果弹窗、评测详情同一套判据与对齐）。

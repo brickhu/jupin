@@ -9,6 +9,7 @@ import {
   fetchArticleParticipations,
   fetchFavorited,
   fetchParticipationSubmissions,
+  fetchSubmissionAudio,
   fetchSubmissionStatus,
   fetchTags,
   fetchToday,
@@ -315,7 +316,23 @@ Page({
     /** 点词释义的底部弹层 */
     wordSheet: { visible: false, text: '', ipa: '', meaning: '', tip: '' },
     /** checked 态：点词弹层（讯飞逐词结果） */
-    checkWordSheet: { visible: false, word: '', ipa: '', meaning: '', score: -1, dp: '', stress: '', levelClass: '' },
+    checkWordSheet: {
+      visible: false,
+      word: '',
+      ipa: '',
+      meaning: '',
+      score: -1,
+      dp: '',
+      stress: '',
+      levelClass: '',
+      /** ⭐ 读不准的具体音素（如 /θ/ /s/）—— 引擎检出时才有 */
+      badPhones: [] as string[],
+      /** 这个词在**我这一遍录音**里的起止（毫秒），用于「听我这一遍」 */
+      startMs: 0,
+      endMs: 0,
+    },
+    /** 刚出分那一把的提交 id（播放「我这一遍」的录音用） */
+    checkSubmissionId: '',
     /**
      * ⭐ 带 `?articleId=` 进来时的锁定句（分享链接 / 外部跳转用）。
      *    非空 ⇒ 只放这一屏，不加载推荐流，也不让滑走。
@@ -1381,6 +1398,38 @@ Page({
     this.setData({ 'wordSheet.visible': false })
   },
 
+  /**
+   * ⭐ 「听我这一遍」—— 只播**这个词**在我录音里的那一段（按词级时间戳切片）。
+   *    与「听标准」并排，用户才能真正听出差别在哪（用户 2026-12-02 的诉求：
+   *    只知道这个词错了，不知道错在哪）。
+   */
+  async onWordPlayMine() {
+    const { submissionId, startMs, endMs } = { submissionId: this.data.checkSubmissionId, startMs: this.data.checkWordSheet.startMs, endMs: this.data.checkWordSheet.endMs }
+    if (!submissionId || !(endMs > startMs)) {
+      wx.showToast({ title: '这一遍没有分段录音', icon: 'none' })
+      return
+    }
+    try {
+      const r = await fetchSubmissionAudio(submissionId)
+      const src = r.audio?.src
+      if (!src) throw new Error('录音已经不在了')
+      this.stopAllSound()
+      await playAudioUrl(src, '我的发音', () => {}, { startMs, endMs })
+    } catch (err) {
+      wx.showToast({ title: (err as Error).message || '放不出来', icon: 'none' })
+    }
+  },
+
+  /** ⭐ 「听标准」—— 这个词的示范读音（微信同声传译 TTS，与词卡那颗喇叭同一条路） */
+  onWordPlayStd() {
+    const w = this.data.checkWordSheet.word
+    if (!w) return
+    void speak(w).catch((err: Error) => {
+      wx.showToast({ title: err?.message || '取不到这个词的发音', icon: 'none', duration: 2500 })
+    })
+  },
+
+
   /** 弹层里那颗喇叭：孤立读音（微信同声传译插件，不是整句标准音） */
   onWordSpeak() {
     const w = this.data.wordSheet.text
@@ -1513,15 +1562,21 @@ Page({
         this.setData({ 'joinedPanel.loading': false })
         return
       }
-      const d = r.dimensions
-      const dims = d
-        ? [
-            { label: '标准度', pct: clampPct(d.standard) },
-            { label: '准确度', pct: clampPct(d.accuracy) },
-            { label: '流利度', pct: clampPct(d.fluency) },
-            { label: '完整度', pct: clampPct(d.integrity) },
-          ]
-        : []
+      /**
+       * ⭐ 用**我们自己的五项**（与最终分同一定义，用户 2026-12-02 定）；
+       *    老成绩没有 parts 时退回讯飞四维（历史数据不重算）。
+       */
+      const partsView = renderParts((r.parts ?? null) as never)
+      const dimsOut = partsView.length > 0
+        ? partsView.map((v) => ({ label: v.label, pct: Math.round(v.pct) }))
+        : r.dimensions
+          ? [
+              { label: '标准度', pct: clampPct(r.dimensions.standard) },
+              { label: '准确度', pct: clampPct(r.dimensions.accuracy) },
+              { label: '流利度', pct: clampPct(r.dimensions.fluency) },
+              { label: '完整度', pct: clampPct(r.dimensions.integrity) },
+            ]
+          : []
       const wordViews = renderWordColors(slide.text, r.words ?? []).map((w, i) => ({
         i,
         text: w.text,
@@ -1535,7 +1590,7 @@ Page({
           scoreText: formatScore(r.score),
           rankText: r.rank > 0 ? '位列 ' + r.rank + '/' + r.participantCount : rankText,
           durationText: mmss(r.durationMs ?? 0),
-          dims,
+          dims: dimsOut,
           wordViews,
           /**
            * ⭐ 顶部声音按钮统一用 `<user-voice>`（图标来自 .icons.json）——
@@ -1897,6 +1952,9 @@ Page({
         dp: hit ? dpLabel[hit.dp ?? 'normal'] ?? '' : '没有这一词的评分',
         stress,
         levelClass: score < 0 ? '' : score >= 80 ? 'cws-score-ok' : 'cws-score-warn',
+        badPhones: hit && Array.isArray((hit as { badPhones?: string[] }).badPhones) ? ((hit as { badPhones?: string[] }).badPhones as string[]) : [],
+        startMs: hit ? Number((hit as { startMs?: number }).startMs ?? 0) : 0,
+        endMs: hit ? Number((hit as { endMs?: number }).endMs ?? 0) : 0,
       },
     })
   },
@@ -2027,6 +2085,7 @@ Page({
   /** flow 透出这一把的分数/前高/四维 ⇒ 画分数卡 */
   onFlowDetail(
     e: WechatMiniprogram.CustomEvent<{
+      submissionId?: string
       score: number
       prev: number
       parts: unknown
@@ -2036,28 +2095,18 @@ Page({
       state: 'update' | 'keep'
     }>,
   ) {
-    const { score, prev, parts, dimensions, words, state } = e.detail
+    const { score, prev, parts, words, state, submissionId } = e.detail
     /**
-     * ⭐ 分数卡用**讯飞的四维**（准确度 / 流利度 / 标准度 / 完整度）；
-     *    老成绩没有 dimensions 时退回我们自己的五项，绝不补 0。
+     * ⭐ 分数卡用**我们自己算的五项**（韵律 / 短板 / 准确 / 流利 / 完整）——
+     *    与最终分同一套定义（用户 2026-12-02 定）；讯飞的 dimensions 只进快照，不再上屏。
      */
-    const dimMeta: { key: 'accuracy' | 'fluency' | 'standard' | 'integrity'; label: string }[] = [
-      { key: 'standard', label: '标准度' },
-      { key: 'accuracy', label: '准确度' },
-      { key: 'fluency', label: '流利度' },
-      { key: 'integrity', label: '完整度' },
-    ]
-    const dims = dimensions
-      ? dimMeta.map(({ key, label }) => {
-          const v = (dimensions as Record<string, number>)[key] ?? 0
-          return { key, label, value: formatScore(v), pct: Math.max(0, Math.min(100, Math.round(v))) }
-        })
-      : renderParts(parts as never).map((d) => ({
-          key: d.key,
-          label: d.label,
-          value: d.value,
-          pct: Math.round(d.pct),
-        }))
+    this.setData({ checkSubmissionId: submissionId ?? '' })
+    const dims = renderParts(parts as never).map((d) => ({
+      key: d.key,
+      label: d.label,
+      value: d.value,
+      pct: Math.round(d.pct),
+    }))
     /**
      * ⭐ 逐词上色：**这一把的**分数画在**这一句**的正文上。
      *    出分卡搬到词块后面之后，阅读顺序是「读过的句子逐词染色 → 分数卡」，

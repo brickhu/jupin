@@ -284,12 +284,11 @@ export const CookieViewSchema = z
 
 /**
  * ⭐ 这一把赚到的饼干 —— 结果页那一行。
- * ⚠️ `passLine` 是给端侧算「还差 X 分」的（`差 = passLine + 1 − score`）。
+ * ⚠️ 没有「85 分攻克线」（用户 2026-12-02 定）：只有分数 × 难度系数 / 前高差。
  */
 export const CookieAwardViewSchema = z
   .object({
     earned: z.number().int(),
-    passLine: z.number().int(),
     base: z.number().int(),
     rankFactor: z.number(),
   })
@@ -302,6 +301,8 @@ export const ScorePartsSchema = z
     accuracy: z.number(),
     fluency: z.number(),
     completeness: z.number(),
+    /** ⭐ 读准率（绿词占比，0–100） */
+    wordCorrect: z.number(),
     gates: z.array(z.string()),
   })
   .openapi('ScoreParts')
@@ -463,6 +464,8 @@ export const WordScoreSchema = z
     dp: z.enum(['normal', 'omission', 'insertion', 'repetition', 'mispronunciation']),
     startMs: z.number(),
     endMs: z.number(),
+    /** ⭐ 读不准的具体音素（引擎检出时才有） */
+    badPhones: z.array(z.string()).optional(),
   })
   .openapi('WordScore')
 
@@ -1022,6 +1025,8 @@ export const CookieLedgerItemSchema = z
       .optional()
       .openapi({ description: '⭐ 成就发生的时刻（只有 conquer 有）—— 补跑结算时会与 createdAt 差很远' }),
     score: z.number().optional().openapi({ description: '⭐ 那一次的得分（只有 conquer 有）' }),
+    difficulty: ArticleLevelSchema.optional().openapi({ description: '⭐ 这一句的难度（只有 conquer 有）' }),
+    isNew: z.boolean().optional().openapi({ description: '⭐ 新句 / 重读（只有 conquer 有）' }),
   })
   .openapi('CookieLedgerItem')
 

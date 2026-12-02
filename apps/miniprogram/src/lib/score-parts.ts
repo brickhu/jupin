@@ -11,14 +11,25 @@ import type { ScoreParts } from '@jushuo/shared'
  *    两份各写一遍必然漂：一处改了阈值、另一处没改，用户会看到同一个分数两种颜色。
  */
 
-/** 五个分项的键与中文名 —— 顺序就是展示顺序 */
-export type PartKey = 'prosody' | 'weakness' | 'accuracy' | 'fluency' | 'completeness'
+/**
+ * ⭐ 展示的四项（用户 2026-12-02 定：**不要「咬字」那一项**）。
+ *    ⚠️ 算分内部仍是五项（咬字/weakness 参与总分），但界面只给四项：
+ *       **发音 = accuracy 与 weakness 按权重合成**（0.55 / 0.45），
+ *       所以「发音」这一条既反映硬错，也反映"多数词读得怎么样"。
+ */
+export type PartKey = 'prosody' | 'accuracy' | 'fluency' | 'completeness' | 'wordCorrect'
 
+/**
+ * ⭐ 前三项固定；第四项**按数据动态**：
+ *    · 有 `wordCorrect`（新成绩）⇒ 「读准」（绿词占比，每个用户都不同）
+ *    · 老成绩没有它        ⇒ 退回「完整」（老口径的快照，不重算）
+ *    ⚠️ 完整度对正常读完的人几乎恒为 100，没有区分度（用户 2026-12-02 指出）。
+ */
 export const PART_META: { key: PartKey; label: string }[] = [
   { key: 'prosody', label: '语调' },
-  { key: 'weakness', label: '咬字' },
   { key: 'accuracy', label: '发音' },
   { key: 'fluency', label: '流利' },
+  { key: 'wordCorrect', label: '读准' },
   { key: 'completeness', label: '完整' },
 ]
 
@@ -42,18 +53,27 @@ export interface DimensionView {
  */
 export function renderParts(p?: ScoreParts | null): DimensionView[] {
   if (!p) return []
-  return PART_META.map(({ key, label }) => {
-    const v = p[key]
-    const level = v < WORD_RED_LINE ? 'bad' : v < WORD_GREEN_LINE ? 'warn' : 'ok'
-    return {
-      key,
-      label,
-      value: formatScore(v),
-      pct: Math.max(0, Math.min(100, v)),
-      textCls: 'text-' + level,
-      barCls: 'bg-' + level,
-    }
-  })
+  const hasWordCorrect = typeof (p as { wordCorrect?: number }).wordCorrect === 'number'
+  return PART_META.filter((m) => (m.key === 'wordCorrect' ? hasWordCorrect : m.key !== 'completeness' || !hasWordCorrect)).map(
+    ({ key, label }) => {
+      /** 发音这一条是 accuracy + weakness 的合成（见 PART_META 的说明） */
+      const v =
+        key === 'accuracy'
+          ? 0.55 * p.accuracy + 0.45 * p.weakness
+          : key === 'wordCorrect'
+            ? ((p as { wordCorrect?: number }).wordCorrect as number)
+            : (p[key as keyof ScoreParts] as number)
+      const level = v < WORD_RED_LINE ? 'bad' : v < WORD_GREEN_LINE ? 'warn' : 'ok'
+      return {
+        key,
+        label,
+        value: formatScore(v),
+        pct: Math.max(0, Math.min(100, v)),
+        textCls: 'text-' + level,
+        barCls: 'bg-' + level,
+      }
+    },
+  )
 }
 
 /** 给五个数字配一句「所以呢」—— 说出最拖后腿的那一项（完整度优先） */

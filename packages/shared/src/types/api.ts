@@ -14,6 +14,12 @@ export interface WordScore {
   dp: 'normal' | 'omission' | 'insertion' | 'repetition' | 'mispronunciation'
   startMs: number
   endMs: number
+  /**
+   * ⭐ **读不准的音素**（讯飞 `phone.gwpp < -4` 的那些）。
+   * ⚠️ 只有引擎真的检出错音时才有这个字段；没有 = 没检出，**不是**"全对"。
+   * 结果页的「错在哪」就靠它：/θ/、/s/ 这类具体音素。
+   */
+  badPhones?: string[]
 }
 
 /**
@@ -516,6 +522,10 @@ export interface CookieLedgerItem {
   achievedAt?: string
   /** ⭐ 那一次的得分（只有 `conquer` 有）—— 摆出来，用户能自己核对"为什么给了" */
   score?: number
+  /** ⭐ 这一句的难度（只有 `conquer` 有）—— 流水行显示「挑战新句 · A2」 */
+  difficulty?: ArticleLevel
+  /** ⭐ 这一把是不是**这句上的第一次**成绩（新句 / 重读） */
+  isNew?: boolean
 }
 
 /** ⭐ 饼干页的数据：两个位置的余额 + 流水（分页） */
@@ -1098,23 +1108,19 @@ export interface CookieView {
 }
 
 /**
- * ⭐ **这一把赚到的饼干** —— 结果页那一行（规格：prd §7.6）。
+ * ⭐ **这一把赚到的饼干** —— 结果页那一行。
  *
  * ⚠️ 与 `CookieView` 分工不同：这个回答「**这一次**赚了多少」，
- *    那个回答「我一共多少」。把累计值摆到结果页会是 +1240 这种数。
- * ⚠️ `passLine` 是给端侧算「还差 X 分」用的：
- *    差 = `ceil(passLine + 0.1 − 本次得分)`（`pointsToConquer()` 的 0.1 粒度向上取整）。
- *    判据是**严格大于**攻克线，而分数带一位小数 ⇒ 要跨过的是 `passLine + 0.1`，不是 +1。
- *    **屏幕上永远不出现「0 🍪」** —— 没攻克时显示"还差 X 分"，那是邀请，不是判决。
+ *    那个回答「我一共多少」。
+ * ⚠️ 没有「85 分攻克线」这个概念（用户 2026-12-02 定）：发放只看
+ *    `分数 × 难度系数`（新句）或 `max(本次 − 前高, 0) × 系数`（重录）。
  */
 export interface CookieAwardView {
-  /** 这一把赚到的饼干（**0 = 没攻克**） */
+  /** 这一把赚到的饼干（0 = 没有新增） */
   earned: number
-  /** 攻克线 = max(85, 我在这句的历史最好分) */
-  passLine: number
-  /** 难度基准（10/20/30/40）—— 明细里解释"为什么是这个数" */
+  /** 难度系数 ×100 —— 明细里解释"为什么是这个数" */
   base: number
-  /** 生效的名次系数（0.1–1.0） */
+  /** 生效的名次系数（现在恒为 1） */
   rankFactor: number
 }
 

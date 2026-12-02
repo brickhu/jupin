@@ -152,11 +152,6 @@ Component({
     panelText: '',
     panelWords: [] as unknown[],
     panelCookies: -1,
-    /**
-     * ⭐ 这一把的**攻克线**（服务端 `cookies.passLine` = max(85, 这句的历史最好)）。
-     * ⚠️ 只在没拿到饼干时用来算「再高 N 分就能攻克」；`-1` = 没有这个字段 ⇒ 面板不写那句。
-     */
-    panelPassLine: -1,
     /** 这一把录音的时长（面板头部显示成 00:23） */
     panelDurationMs: 0,
     /**
@@ -956,9 +951,6 @@ Component({
         panelWords: result.words ?? [],
         /** ⚠️ 没有 cookies 字段就传 -1（= 不给这个字段，整块不渲染），绝不补 0 */
         panelCookies: result.cookies ? result.cookies.earned : -1,
-        /** ⭐ 攻克线（算「再高 N 分就能攻克」用）；没有这个字段同样传 -1 */
-        panelPassLine:
-          result.cookies && typeof result.cookies.passLine === 'number' ? result.cookies.passLine : -1,
         panelDurationMs: this.data.scratch.pendingDurationMs || this.data.scratch.cache?.durationMs || 0,
       })
       /** 内联模式：把这一把的分/前高/四维透给宿主，页面自己画分数卡 */
@@ -969,6 +961,7 @@ Component({
          *    借过来就等于"同一份分数在两处各算一遍"，迟早漂。
          */
         this.triggerEvent('detail', {
+          submissionId: (result as { submissionId?: string }).submissionId ?? '',
           score: result.score,
           prev,
           parts: result.parts ?? null,

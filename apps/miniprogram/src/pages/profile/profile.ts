@@ -53,7 +53,7 @@ function toCookieRows(cookies: CookieView | undefined): CookieRow[] {
       icon: '🍪',
       name: '累计获得',
       value: String(c.total),
-      blurb: '攻克一句就赚一次，**只增不减** —— 它是你的进步线（花饼干不会让它变小）',
+      blurb: '读一句并确认成绩就赚一次，**只增不减** —— 它是你的进步线（花饼干不会让它变小）',
     },
     {
       key: 'balance',

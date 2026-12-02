@@ -81,18 +81,11 @@ describe('出分面板的结构（Figma 588:1791 / 588:1814）', () => {
     expect(flow.includes('aiComment'), '参与流程又把 aiComment 传回面板了').toBe(false)
   })
 
-  /**
-   * ⭐⭐ **没拿到饼干时那句「再高 N 分就能攻克」**（prd §7.6 / plan B101）。
-   *
-   * ⚠️ 它要求服务端的 `cookies.passLine`（攻克线）传进来；差值必须走
-   *    shared 的 `pointsToConquer()`（0.1 粒度向上取整），不能在这里自己减。
-   * 逻辑本身的断言在 `lib/cookie-note.test.ts`（纯函数），这里只守接线。
-   */
-  it('⭐⭐ 饼干小字要拿到 passLine，且差额只走 lib/cookie-note（不自己算）', () => {
+  it('⭐ 饼干小字只走 lib/cookie-note（不再有攻克线/passLine）', () => {
     expect(TS.includes('cookieNoteOf'), '面板没走 cookie-note 那句').toBe(true)
-    expect(TS.includes('passLine'), '面板没声明/使用 passLine').toBe(true)
+    expect(TS.includes('passLine'), '面板还在用 passLine（那条线已经没有了）').toBe(false)
     expect(TS.includes('cookieSuffix'), '旧的 cookieSuffix 还留着（两处口径会漂）').toBe(false)
     const flow = readFileSync(new URL('../participate-flow/participate-flow.wxml', import.meta.url), 'utf-8')
-    expect(flow.includes('passLine="{{panelPassLine}}"'), '流程没把 passLine 传进面板').toBe(true)
+    expect(flow.includes('panelPassLine'), '流程还在传 passLine（那条线已经没有了）').toBe(false)
   })
 })

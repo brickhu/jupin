@@ -1,64 +1,47 @@
-<view class="px-3 pb-[60rpx] bg-page min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
+<view class="px-5 pb-[60rpx] bg-page min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
 
   <!-- ⭐ 启动遮罩：身份解析完成前整页盖住（见 components/boot-overlay） -->
   <boot-overlay />
-  <nav-bar id="nav" title="我的饼干" />
+  <nav-bar id="nav" title="饼干" />
 
-  <!-- ── ① 余额卡 ─────────────────────────────────────────────
-       ⭐ **两个数都在这一张卡上**（prd §7.6）：
-            · 大字 = 可用（能花多少）
-            · 小字 = 累计获得（**只增**，花饼干也不会让它变小）
-       ⚠️⚠️ 只给"可用"的话，换过一次能量就看起来像**退步**（损失厌恶）；
-          而"累计获得"才是那条只增的进步线 —— 它才是"我在变好"的证据。
-       ⚠️ 右侧放 🍪 而不是加个图标组件：这个 emoji 就是它的符号，
-          而"全站只有一个符号"本身是口径的一部分。 -->
-  <view class="card p-5 flex items-center">
-    <view class="flex-1">
-      <view class="flex items-baseline">
-        <text class="text-72rpx font-bold text-page-on leading-[1]">{{balance}}</text>
-        <text class="text-24rpx text-page-on_50 ml-2">块</text>
-      </view>
-      <text class="text-22rpx text-page-on_50 block mt-3">累计获得 {{total}} 块（只增不减）</text>
-      <text class="text-22rpx text-page-on_50 block mt-1">{{cookiesPerEnergy}} 块 = 1 点能量</text>
+  <!-- ── ① 余额卡（设计稿 pages/cookies/index）──────────────────
+       上：余额 + 🍪；中间一条分隔线；下：说明 + 帮助图标 -->
+  <view class="bg-surface rounded-3 p-5">
+    <text class="text-26rpx text-page-on_50">余额</text>
+    <view class="flex items-center justify-between mt-1">
+      <text class="text-80rpx font-bold text-page-on leading-[1]">{{balance}}</text>
+      <text class="text-88rpx leading-[1]">🍪</text>
     </view>
-    <text class="text-120rpx leading-[1]">🍪</text>
+    <view class="h-[2rpx] bg-surface-strong mt-4"></view>
+    <view class="flex items-center gap-2 mt-3">
+      <text class="text-26rpx text-page-on_50 flex-1 leading-[1.6]">饼干通过朗读句子获得，可用于连胜补签，能量补给。</text>
+      <ui-icon class="text-40rpx text-page-on_65 shrink-0" name="local:info" />
+    </view>
   </view>
 
-  <!-- ── ② 去换能量 ───────────────────────────────────────────
-       ⚠️ 只在**够换 1 点**时才出现：不够就是白跑一趟，
-          而一个点了没反应的按钮比没有按钮更糟。 -->
-  <view class="card p-4 mt-3 flex items-center" wx:if="{{balance >= cookiesPerEnergy}}"
-        bindtap="onOpenEnergy" hover-class="active__opacity-60">
-    <text class="text-28rpx text-page-on flex-1">吃饼干补充能量</text>
-    <text class="text-24rpx text-accent">去换 ›</text>
+  <!-- ── ② 流水（设计稿：无卡片容器，列表直接铺在页面上）───── -->
+  <text class="block text-30rpx text-page-on_50 mt-7 mb-2">流水</text>
+
+  <view class="flex items-start justify-between py-5 border-b-[1rpx] border-b-solid border-b-line" wx:for="{{rows}}" wx:key="id">
+    <view class="flex-1 min-w-0">
+      <text class="text-32rpx text-page-on">{{item.label}}</text>
+      <text class="text-26rpx text-page-on_50 block mt-1">{{item.timeText}}</text>
+    </view>
+    <text class="text-32rpx font-medium {{item.income ? 'text-success' : 'text-error'}}">{{item.deltaText}}</text>
   </view>
 
-  <!-- ── ③ 流水 ─────────────────────────────────────────────── -->
-  <view class="card p-4 mt-3">
-    <text class="text-28rpx font-medium text-page-on">饼干流水</text>
+  <!-- 空态：说清"怎么才会有"，而不是只说"没有" -->
+  <text class="text-24rpx text-page-on_50 block py-8 text-center" wx:if="{{!loading && rows.length === 0}}">还没有流水 —— 读一句并确认成绩就会有</text>
 
-    <view class="flex items-center py-3 border-b-[1rpx] border-b-solid border-b-line" wx:for="{{rows}}" wx:key="id">
-      <view class="flex-1">
-        <text class="text-28rpx text-page-on">{{item.label}}</text>
-        <text class="text-22rpx text-page-on_50 block mt-0.5">{{item.timeText}}</text>
-      </view>
-      <!-- ⚠️ 颜色跟着**方向**走（入账绿 / 出账灰），不是跟着位置 -->
-      <text class="text-30rpx font-medium {{item.income ? 'text-success' : 'text-page-on_65'}}">{{item.deltaText}}</text>
-    </view>
+  <!-- 加载中（首屏） -->
+  <view class="py-8 text-center" wx:if="{{loading}}">
+    <text class="text-24rpx text-page-on_50">加载中…</text>
+  </view>
 
-    <!-- 空态：说清"怎么才会有"，而不是只说"没有" -->
-    <text class="text-24rpx text-page-on_50 block py-6 text-center" wx:if="{{!loading && rows.length === 0}}">还没有流水 —— 攻克一句就会有</text>
-
-    <!-- 加载中（首屏）—— 骨架比"空白 + 转圈"稳 -->
-    <view class="py-6 text-center" wx:if="{{loading}}">
-      <text class="text-24rpx text-page-on_50">加载中…</text>
-    </view>
-
-    <!-- 还有更早的 -->
-    <view class="mt-3 text-center py-[18rpx] rounded-full bg-surface-strong text-page-on_50 text-26rpx"
-          wx:if="{{hasMore}}" bindtap="onMore" hover-class="active__opacity-60">
-      {{loadingMore ? '加载中…' : '加载更早的'}}
-    </view>
+  <!-- 还有更早的 -->
+  <view class="mt-4 text-center py-[20rpx] rounded-full bg-surface text-page-on_50 text-26rpx"
+        wx:if="{{hasMore}}" bindtap="onMore" hover-class="active__opacity-60">
+    {{loadingMore ? '加载中…' : '加载更早的'}}
   </view>
 
   <!-- ── 连不上 ────────────────────────────────────────────── -->

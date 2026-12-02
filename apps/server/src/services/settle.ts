@@ -164,7 +164,6 @@ async function settleInner(userId: number, submissionId: string): Promise<Settle
     streakDelta: read.delta,
     cookies: {
       earned: cookies.earned,
-      passLine: cookies.passLine,
       base: cookies.base,
       rankFactor: cookies.rankFactor,
     },

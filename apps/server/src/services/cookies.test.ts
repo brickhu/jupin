@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { COOKIE_RANK_MIN_SAMPLE, pointsToConquer } from '@jushuo/shared'
+import { COOKIE_RANK_MIN_SAMPLE } from '@jushuo/shared'
 
 import { cookiePercentileOf, computeCookies } from './cookies'
 
@@ -45,17 +45,16 @@ describe('cookiePercentileOf —— 名次分位', () => {
 describe('computeCookies —— 快照 + 记账依据', () => {
   const base = { score: 90, difficulty: 1 as const, highestInSentence: null }
 
-  it('⭐ 新句 = round(分数 × 难度系数)；依据里带上 passLine / base / rankFactor', () => {
+  it('⭐ 新句 = round(分数 × 难度系数)；依据里只留 base / rankFactor', () => {
     const c = computeCookies({ ...base, snapshot: [] })
     expect(c.earned).toBe(54) // A2 0.6 × 90
-    expect(c.passLine).toBe(85)
-    expect(c.meta).toMatchObject({ passLine: 85, base: 60, rankFactor: 1, sampleSize: 1, percentile: 0 })
+    expect(c.meta).toMatchObject({ base: 60, rankFactor: 1, sampleSize: 1, percentile: 0 })
   })
 
-  it('重录 = round(max(本次 − 前高, 0) × 系数)', () => {
+  it('重读：没超前高 = 0；超前高 = round(本次分数 × 系数)', () => {
     expect(computeCookies({ ...base, score: 90, highestInSentence: 90, snapshot: [] }).earned).toBe(0)
-    expect(computeCookies({ ...base, score: 91, highestInSentence: 90, snapshot: [] }).earned).toBe(1) // 0.6 → 1
-    expect(computeCookies({ ...base, score: 100, highestInSentence: 80, snapshot: [] }).earned).toBe(12) // 20 × 0.6
+    expect(computeCookies({ ...base, score: 91, highestInSentence: 90, snapshot: [] }).earned).toBe(55) // 91 × 0.6
+    expect(computeCookies({ ...base, score: 100, highestInSentence: 80, snapshot: [] }).earned).toBe(60) // 100 × 0.6
   })
 
   it('⭐⭐ 名次不再参与发放：样本再多、分位再差，同样分数拿同样的饼干', () => {
@@ -63,12 +62,6 @@ describe('computeCookies —— 快照 + 记账依据', () => {
     const c = computeCookies({ ...base, snapshot: many })
     expect(c.rankFactor).toBe(1)
     expect(c.earned).toBe(54)
-  })
-
-  it('⚠️ 没攻克时 passLine 照样回给端侧 —— 「还差 X 分」全靠它', () => {
-    const c = computeCookies({ ...base, score: 80, snapshot: [] })
-    expect(c.passLine).toBe(85)
-    expect(pointsToConquer(80, c.passLine)).toBe(6)
   })
 
   it('难度未知（老内容）按 A1 0.5 兜底，不报错也不给 0', () => {

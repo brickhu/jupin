@@ -1,7 +1,6 @@
 import { countedAsRecord } from './record-rule'
 import { and, desc, eq, lt, ne, sql } from 'drizzle-orm'
 import {
-  COOKIE_PASS_LINE,
   COOKIES_PER_ENERGY,
   cookieAwardOf,
   energyFromCookies,
@@ -173,10 +172,8 @@ export function computeCookies(input: {
   return {
     ...award,
     meta: {
-      // ⭐ 结果页要的两件事，全靠这几个数：
-      //    「还差 X 分」需要 passLine；「为什么是这个数」需要 base / rankFactor
+      // ⭐ 「为什么是这个数」需要 base / rankFactor
       bestInSentence: input.highestInSentence,
-      passLine: award.passLine,
       difficulty: input.difficulty ?? null,
       base: award.base,
       rankFactor: award.rankFactor,
@@ -192,6 +189,16 @@ export interface CookieTotals {
   total: number
   /** 可用余额：`users.cookies`（缓存，真相在流水里） */
   balance: number
+}
+
+/** cookie_meta → 这一把是不是新句（bestInSentence 为 null） */
+function isNewOf(metaText: string): boolean {
+  try {
+    const m = JSON.parse(metaText) as { bestInSentence?: number | null }
+    return m.bestInSentence === null || m.bestInSentence === undefined
+  } catch {
+    return false
+  }
 }
 
 /**
@@ -427,12 +434,8 @@ function num(v: unknown): number | null {
 }
 
 /**
- * ⭐ 把一条 submission 的快照还原成接口形状 —— 端侧只用它做两件事：
- *    · 显示 `+N 🍪`（`earned > 0` 时）；
- *    · 显示「还差 X 分」（`pointsToConquer(score, passLine)`）。
- *
- * ⚠️ `passLine` 兜底成 `COOKIE_PASS_LINE`（85）而不是 0：
- *    依据丢了的时候，"还差多少"宁可算得保守一点，也不要显示成"已经攻克但没给饼干"。
+ * ⭐ 把一条 submission 的快照还原成接口形状 —— 端侧只用它显示 `+N 🍪`。
+ * ⚠️ 没有「85 分攻克线」这个概念：快照里只留 base / rankFactor。
  */
 export function cookieAwardViewOf(row: {
   cookiesEarned: number | null
@@ -441,7 +444,6 @@ export function cookieAwardViewOf(row: {
   const meta = parseCookieMeta(row.cookieMeta)
   return {
     earned: row.cookiesEarned ?? 0,
-    passLine: num(meta.passLine) ?? COOKIE_PASS_LINE,
     base: num(meta.base) ?? 0,
     rankFactor: num(meta.rankFactor) ?? 1,
   }
@@ -630,9 +632,14 @@ export async function readCookieLedger(
       /** 只有 refType='submission' 的行才接得上 */
       achievedAt: submissions.createdAt,
       score: submissions.score,
+      /** ⭐ 这句的难度（流水行要显示「挑战新句 · A2」） */
+      difficulty: articles.difficulty,
+      /** ⭐ 这一把是不是新句（cookie_meta.bestInSentence === null） */
+      cookieMeta: submissions.cookieMeta,
     })
     .from(cookieLedger)
     .leftJoin(submissions, eq(submissions.id, cookieLedger.refId))
+    .leftJoin(articles, eq(articles.id, submissions.articleId))
     .where(
       before === null
         ? eq(cookieLedger.userId, userId)
@@ -653,6 +660,10 @@ export async function readCookieLedger(
       // ⚠️ 没有对应提交（换能量 / 运营）时不给这两个键，而不是给 null —— 见契约里的说明
       ...(r.achievedAt ? { achievedAt: r.achievedAt.toISOString() } : {}),
       ...(r.score === null || r.score === undefined ? {} : { score: Number(r.score) }),
+      /** ⭐ 难度（只有朗读得分有）—— 流水行显示「挑战新句 · A2」 */
+      ...(r.difficulty ? { difficulty: r.difficulty as ArticleLevel } : {}),
+      /** ⭐ 新句 / 重读：cookie_meta.bestInSentence 为 null 就是新句 */
+      ...(r.cookieMeta ? { isNew: isNewOf(r.cookieMeta) } : {}),
     })),
     nextBefore: rows.length === limit ? (rows[rows.length - 1]?.id ?? null) : null,
   }
