@@ -31,7 +31,7 @@ export const ICON_NAMES = [
   'mdi:heart-outline', // 结果页 点赞
   'mdi:home', // 导航栏 / 用户面板 我的主页
   'mdi:target', // 用户面板 参与场次
-  'mdi:clipboard-text-outline', // 用户面板 我的挑战
+  'mdi:clipboard-text-outline', // 用户面板 · 学习报告（占位）
   'mdi:fire', // 用户面板菜单 连战记录
   'mdi:bell-outline', // 用户面板 通知
   'mdi:check', // 金句卡 已参与角标（右下角圆形勾）

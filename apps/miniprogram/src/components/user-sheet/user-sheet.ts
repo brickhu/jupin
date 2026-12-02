@@ -49,6 +49,12 @@ const MENU = [
     { key: 'participations', icon: 'mdi:book-open-outline', label: '读过的句子' },
     { key: 'collection', icon: 'clarity:favorite-line', label: '收藏的句子' },
     { key: 'home', icon: 'mdi:home', label: '个人主页' },
+    /**
+     * ⭐ 学习报告 —— **先占位、暂不可点**（用户 2026-12 定）。
+     * ⚠️ `soon: true` 的条目在界面上是**禁用样式**，点了给一句"敬请期待"，
+     *    而不是静默无反应（后者会被当成"按钮坏了"）。
+     */
+    { key: 'report', icon: 'mdi:clipboard-text-outline', label: '学习报告', soon: true },
   ] as const
 
 Component({
@@ -224,6 +230,11 @@ Component({
       }
       if (key === 'home') {
         openProfileHomePage()
+        return
+      }
+      if (key === 'report') {
+        // ⚠️ 还没做 —— 明说，不要静默无反应
+        wx.showToast({ title: '学习报告 还在做，敬请期待', icon: 'none', duration: 1800 })
         return
       }
       // ⚠️ 「通知」还没有页面 —— 说清楚，而不是点了没反应

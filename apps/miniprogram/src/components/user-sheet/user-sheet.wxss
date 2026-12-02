@@ -130,6 +130,9 @@
 }
 
 .us-menu-hover { opacity: 0.6; }
+/** ⭐ 暂不可点的条目（学习报告）—— 整行压暗 + 右侧写「敬请期待」，不画箭头 */
+.us-menu-item-soon { opacity: 0.45; }
+.us-menu-soon { font-size: 24rpx; margin-left: auto; }
 
 /* 最后一条不画底边：列表到此结束，留一条线像还有下一项 */
 .us-menu-item-last {

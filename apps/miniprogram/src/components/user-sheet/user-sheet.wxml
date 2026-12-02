@@ -54,12 +54,13 @@
 
   <!-- ⭐ 菜单：入口 + 右侧数字（数字为 undefined 时不显示） -->
   <view class="us-menu">
-    <view class="us-menu-item {{index === menu.length - 1 ? 'us-menu-item-last' : ''}}" wx:for="{{menu}}" wx:key="key"
+    <view class="us-menu-item {{index === menu.length - 1 ? 'us-menu-item-last' : ''}} {{item.soon ? 'us-menu-item-soon' : ''}}" wx:for="{{menu}}" wx:key="key"
           data-key="{{item.key}}" bindtap="onMenuTap" hover-class="us-menu-hover">
       <ui-icon class="us-menu-icon" name="{{item.icon}}" />
       <text class="us-menu-label">{{item.label}}</text>
       <text wx:if="{{item.count >= 0}}" class="us-menu-count">{{item.count}}</text>
-      <ui-icon class="us-menu-arrow" name="mdi:chevron-right" />
+      <text wx:if="{{item.soon}}" class="us-menu-soon">敬请期待</text>
+      <ui-icon wx:if="{{!item.soon}}" class="us-menu-arrow" name="mdi:chevron-right" />
     </view>
   </view>
 </bottom-sheet>
