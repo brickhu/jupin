@@ -285,13 +285,6 @@
   `pages/reading` / `pages/challenge` 已删、`leaderboards/growth` 已删、`unfreeze` 已改名 `makeup`、
   spec 的「竞技场 ⊃ participations」旧结构。**做完的标志**：全仓 grep 不再命中这些过期描述；`pnpm check:docs` 绿。
 
-- [ ] **B117** **双口音标准音：英音 + 美音各一条（prd §8.2）**：每句生成两条 mp3，
-  同一句**共用一条 instruction**，差别只在音色（英/美音色各固定一个）。
-  做法：① `standard_audio` 拆成 `standard_audio_us` / `standard_audio_uk`（迁移）+
-  对应的 `*_ms`；② `audioKeyOf(id, accent)`；③ 上传/对账/`manifest` 都按口音；
-  ④ admin 一次生成两条、任一条失败要如实报（不许只传一条就当成功）。
-  **做完的标志**：库内每句两条 key 都能播；只有一条时接口如实标出可用口音（不回退成沉默）。
-
 - [ ] **B118** **端侧口音偏好（`users.accent`）**：用户自己选练英音还是美音。
   做法：① `users.accent`（`us`/`uk`，默认 `us`）+ 设置页；② `/api/user/me` 下发；
   ③ 详情/卡片/时间戳接口按 `accent` 取那一条（缺了回退另一条）；④ 端侧 store 的
@@ -985,6 +978,13 @@
   ⚠️ **行内标签 `[excited]` 不许用**：实测它会让 `words[]` 时间戳退化成**等分**（见调研），
   而 `instruction` 的时间戳是真实的。
   **做完的标志**：19 句都有 instruction；`alignToWords` 全过；同一句加/不加 instruction 时长与听感确有差别。
+
+- [x] **B117** **双口音标准音：英音 + 美音各一条（prd §8.2）**：每句生成两条 mp3，
+  同一句**共用一条 instruction**，差别只在音色（英/美音色各固定一个）。
+  做法：① `standard_audio` 拆成 `standard_audio_us` / `standard_audio_uk`（迁移）+
+  对应的 `*_ms`；② `audioKeyOf(id, accent)`；③ 上传/对账/`manifest` 都按口音；
+  ④ admin 一次生成两条、任一条失败要如实报（不许只传一条就当成功）。
+  **做完的标志**：库内每句两条 key 都能播；只有一条时接口如实标出可用口音（不回退成沉默）。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
