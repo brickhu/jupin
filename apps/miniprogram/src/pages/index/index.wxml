@@ -21,9 +21,14 @@
         <view class="rc-dot"></view>
         <text class="rc-time">{{recTimeText}}</text>
       </block>
-      <!-- recorded / checking / checked：统一用 user-voice（播放/停止/时长） -->
-      <user-voice wx:else src="{{voiceSrc}}" submissionId="{{voiceSubmissionId}}" durationMs="{{voiceDurMs}}"
+      <!-- recorded / checking：刚录的那一段 -->
+      <user-voice wx:elif="{{phase !== 'pb'}}" src="{{voiceSrc}}" submissionId="{{voiceSubmissionId}}" durationMs="{{voiceDurMs}}"
                   bind:playing="onVoicePlaying" bind:error="onVoiceError" />
+      <!-- ⭐ pb：用**已确认的那一份提交** + 这一把的时长（本地文件确认后已清掉） -->
+      <block wx:else>
+        <user-voice submissionId="{{checkSubmissionId}}" bind:playing="onVoicePlaying" bind:error="onVoiceError" />
+        <text class="rc-time">{{checkPanelDur}}</text>
+      </block>
     </view>
   </view>
 
@@ -42,12 +47,12 @@
         <!-- ⭐ 原声播放期间：整屏一层很淡的呼吸光（跟着"在放声音"这件事脉动，不代表真实振幅） -->
         <view class="pulse {{playingId === item.articleId || playingMine === item.articleId ? 'pulse-on' : ''}}"></view>
         <view class="sl-body" style="padding-top:{{item.bodyTopRpx}}rpx">
-          <view class="sl-words {{phase === 'checking' ? 'sl-words-dim' : ''}}">
+          <view class="sl-words {{phase === 'checking' ? 'sl-words-dim' : ''}} {{phase === 'checking' && !checkPanel.visible ? 'sl-words-scan' : ''}}">
             <view wx:for="{{item.parts}}" wx:for-item="p" wx:key="index" class="sl-token"
                   style="font-size:{{item.fontRpx}}rpx">
               <text wx:if="{{p.lead}}" class="sl-punct">{{p.lead}}</text>
               <text wx:if="{{p.word}}"
-                    class="sl-word {{activeWordId === item.articleId && activeWord === index ? 'sl-word-on' : ''}} {{phase === 'checked' && item.articleId === checkArticleId ? checkWordCls[index] : ''}}"
+                    class="sl-word {{activeWordId === item.articleId && activeWord === index ? 'sl-word-on' : ''}} {{phase === 'pb' && item.articleId === checkArticleId ? checkWordCls[index] : ''}}"
                     data-wi="{{index}}" catchtap="onWordTap">{{p.word}}</text>
               <text wx:if="{{p.trail}}" class="sl-punct">{{p.trail}}</text>
             </view>
@@ -59,11 +64,10 @@
             ⚠️ 确认按钮**不搬**：它得压过 .swipe-block 那层拦截（z-index 96 > 91），
                搬进正文就会被那层吞掉点击。
           -->
-          <view wx:if="{{phase === 'checked' && item.articleId === checkArticleId}}" class="rc-card-gap">
+          <view wx:if="{{phase === 'pb' && item.articleId === checkArticleId}}" class="rc-card-gap">
             <score-card score="{{checkScoreText}}" dims="{{checkDims}}" />
           </view>
-          <text wx:if="{{phase === 'checked' && item.articleId === checkArticleId && checkHint}}"
-                class="rc-hint">{{checkHint}}</text>
+
           <text wx:if="{{phase === 'idle' && item.translation}}" class="sl-trans"
                 style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">{{item.translation}}</text>
           <!--
@@ -106,7 +110,7 @@
   <!-- ⭐ 录音中：底部多重渐变光，亮度跟说话强度（recLevel）走；模拟器无麦克风 ⇒ 不显示 -->
   <view wx:if="{{phase === 'recording' && recLevel > 0.02}}" class="rec-glow" style="--rec-level:{{recLevel}}"></view>
 
-  <view wx:if="{{phase !== 'idle' && phase !== 'checked'}}" class="swipe-block" catchtouchmove="noop" catchtap="noop"></view>
+  <view wx:if="{{phase !== 'idle'}}" class="swipe-block" catchtouchmove="noop" catchtap="noop"></view>
 
   <!-- ⭐ 原声播放时：页面底部的多色渐变呼吸光（参考设计：紫/绿/蓝） -->
   <view class="np-glow {{playingId !== '' && !paused ? 'np-glow-on' : ''}} {{npBreath ? 'np-glow-breath' : ''}}"
@@ -133,7 +137,7 @@
     </view>
     <!-- ⭐ 已参与：战绩胶囊 + 右侧快捷重录（用户 2026-12-01 定） -->
     <view wx:else class="dock-joined">
-      <view class="bar" bindtap="onOpenJoined">
+      <view class="bar" bindtap="onOpenPb">
         <view class="bar-left">
           <ui-icon class="bar-check-ic" name="local:checked" />
           <text class="bar-label">最佳战绩：</text>
@@ -164,6 +168,13 @@
     <view class="state-btn" bindtap="onRetryFeed">重试</view>
     <view wx:if="{{lockedId}}" class="state-link" bindtap="onUnlock">看今日推荐</view>
   </view>
+
+  <!-- ⭐ 待确认出分面板（设计稿 3.pages/index/unconfirm）：从底部滑上来 -->
+  <check-sheet show="{{checkPanel.visible}}" score-text="{{checkScoreText}}"
+               prev-text="{{checkPrev >= 0 ? checkPrev : ''}}"
+               dur-text="{{checkPanelDur}}" dims="{{checkDims}}" word-views="{{checkPanelViews}}"
+               btn-text="{{checkPanelBtn}}" hint="{{checkHint}}"
+               bind:confirm="onCheckConfirm" bind:close="onCheckConfirmClose" />
 
   <!-- ⭐ 已参与胶囊 → 战绩面板（设计图右侧）：讯飞四维 + 逐词 + 重新朗读 -->
   <!-- ⭐ 与用户面板共用同一个底部抽屉组件（bottom-sheet）；show 驱动滑入滑出，不能加 wx:if -->
@@ -321,10 +332,21 @@
       <view class="rc-check"><ui-icon class="rc-check-ic rc-spin" name="local:spinner" /><text>口语检测中...</text></view>
       <text class="rc-hint">{{checkEnergyText || '本次检测消耗20%能量'}}</text>
     </block>
-    <block wx:else>
-      <!-- ⭐ 分数卡 + 提示已经搬到正文里（跟在词块后面）；这里只留确认与名次 -->
-      <view class="rc-confirm" bindtap="onCheckConfirm">{{checkBtn}}</view>
-      <text class="rc-rank">{{dockRankText}}</text>
+    <block wx:elif="{{phase === 'pb'}}">
+      <!-- ⭐ pb 态（最佳战绩页）：返回 / 重读挑战 / 分享 -->
+      <view class="flex items-center gap-3 w-full">
+        <view class="rc-pb-side" catchtap="onPbBack" hover-class="active__opacity-60">
+          <ui-icon class="text-[40rpx] text-page-on" name="mdi:chevron-left" />
+        </view>
+        <view class="rc-pb-main" catchtap="onPbRerecord" hover-class="active__opacity-60">
+          <ui-icon class="text-[36rpx]" name="mdi:reload" />
+          <text>重读挑战</text>
+        </view>
+        <view class="rc-pb-side" catchtap="onPbSharePlaceholder" hover-class="active__opacity-60">
+          <ui-icon class="text-[40rpx] text-page-on" name="local:share" />
+        </view>
+      </view>
+      <text class="rc-hint">{{pbRankText}}</text>
     </block>
   </view>
 </view>

@@ -948,8 +948,12 @@ Component({
          */
         this.triggerEvent('detail', {
           submissionId: (result as { submissionId?: string }).submissionId ?? '',
+          /** ⭐ 是不是**本会话刚提交**的这一把（只有它会自动弹待确认面板） */
+          fresh: !!this.data.scratch.justSubmitted,
           score: result.score,
           prev,
+          durationMs: result.durationMs ?? 0,
+          gapToPrev: (result as { gapToPrev?: number | null }).gapToPrev ?? null,
           parts: result.parts ?? null,
           dimensions: result.dimensions ?? null,
           words: result.words ?? [],

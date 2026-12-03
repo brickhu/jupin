@@ -695,9 +695,21 @@ export async function participationRecordOf(
       /** ⚠️ 只用于"词表快照为空"时的兜底原文（不落库，见 toParticipationRecord） */
       articleText: articles.text,
       theme: articles.theme,
+      /**
+       * ⭐ **被采纳那一份的全部档案**（与列表路由同源）——
+       *    pb 态要"按最佳战绩"重画分数 / 分项 / 逐词 / 录音时长：
+       *    少任何一列都会让确认后的 pb 退回成"刚确认的那一把"。
+       */
+      scoreParts: participations.scoreParts,
+      audioUrl: participations.audioUrl,
+      audioDurationMs: participations.audioDurationMs,
+      bestSubmissionId: participations.bestSubmissionId,
+      bestWordScores: submissions.wordScores,
+      bestDimensions: submissions.dimensions,
     })
     .from(participations)
     .innerJoin(articles, eq(articles.id, participations.articleId))
+    .innerJoin(submissions, eq(submissions.id, participations.bestSubmissionId))
     // ⚠️ 必须同时限 userId 与 articleId（见 routes/participation-scope.test.ts）：
     //    只按 articleId 查会把**别人**的那一行当成"我的"
     .where(and(eq(participations.userId, userId), eq(participations.articleId, articleId)))

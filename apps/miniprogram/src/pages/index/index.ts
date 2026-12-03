@@ -333,6 +333,20 @@ Page({
     },
     /** 刚出分那一把的提交 id（播放「我这一遍」的录音用） */
     checkSubmissionId: '',
+    /** ⭐ 待确认出分面板（底部滑入，覆盖在当前状态上） */
+    checkPanel: { visible: false },
+    /** 面板主按钮文案：「更新战绩：85.9 → 98.9」/「保留战绩：98.9」 */
+    checkPanelBtn: '',
+    /** 面板里的逐词着色（与正文分开，正文在面板背后） */
+    checkPanelViews: [] as { i: number; text: string; cls: string }[],
+    /** 面板头部时长 */
+    checkPanelDur: '',
+    /** 这一把录音时长（毫秒）—— pb 顶部声音按钮显示 00:23 */
+    checkDurMs: 0,
+    /** pb 态的一句提示（位列 / 距前一位还差几分） */
+    pbRankText: '',
+    /** 距离前一位还差几分（出分时服务端给） */
+    gapToPrev: 0,
     /**
      * ⭐ 带 `?articleId=` 进来时的锁定句（分享链接 / 外部跳转用）。
      *    非空 ⇒ 只放这一屏，不加载推荐流，也不让滑走。
@@ -390,7 +404,7 @@ Page({
      *   idle → recording（点录音）→ recorded（录完）→ checking（提交）→ checked（出分）
      * ⚠️ 状态只在**当前页面生命周期**里有效：卸载时丢弃未提交的录音（见 onUnload）。
      */
-    phase: 'idle' as 'idle' | 'recording' | 'recorded' | 'checking' | 'checked',
+    phase: 'idle' as 'idle' | 'recording' | 'recorded' | 'checking' | 'pb',
     /**
      * ⭐ 排行榜（当前页展开的底部抽屉）—— 不展示任何用户语音（用户 2026-12-01 定）。
      */
@@ -446,8 +460,6 @@ Page({
     checkScoreText: '',
     checkPrev: -1,
     checkDims: [] as { key: string; label: string; value: string; pct: number }[],
-    checkUpdate: false,
-    checkBtn: '',
     checkHint: '',
     /**
      * ⭐ 出分态：这份分数属于**哪一句**（`articleId`）—— 分数卡与逐词上色都按它过滤。
@@ -490,6 +502,11 @@ Page({
     redoPending: false,
     /** 播放序号：stopAllSound 时自增，作废在飞的取音 */
     soundSeq: 0,
+    /**
+     * ⭐ 确认后**留在 pb 态**（用户 2026-12-03 定）。
+     *    flow 确认完会 restore 一次，那次会抛 try/retry ⇒ 不加这个标记会被拽回浏览态。
+     */
+    pbHold: false,
     /** 能量环正在做数值动画（期间不接受 store 的直接覆盖） */
     animatingEnergy: false,
     energyTimer: null as ReturnType<typeof setInterval> | null,
@@ -522,7 +539,7 @@ Page({
      *    「句子正在加载中」，让用户看到内容或错误态 —— 不能永远停在那句话上。
      */
     setTimeout(() => {
-      if (!this.scratch.destroyed && !this.data.feedReady) this.setData({ feedReady: true })
+      if (this.scratch && !this.scratch.destroyed && !this.data.feedReady) this.setData({ feedReady: true })
     }, 8000)
     this.scratch.unsub = me.subscribe(() => this.syncSlides())
     let rcHeadTop = 0
@@ -627,7 +644,7 @@ Page({
      * ⭐ 从「读过的 / 收藏的」列表点进来（`?articleId=` 锁定）⇒ **自动播这一句的原声**：
      *    用户点的那一条，进来最想先听一遍标准音（用户 2026-12-02 定）。
      */
-    if (!this.scratch.destroyed) void this.playSlide(0)
+    if (this.scratch && !this.scratch.destroyed) void this.playSlide(0)
   },
 
   // ── 分类（导航标题下拉）──────────────────────────────────────
@@ -790,7 +807,7 @@ Page({
     } catch {
       /* 预热失败不拦首屏 */
     } finally {
-      if (!this.scratch.destroyed) this.setData({ feedReady: true })
+      if (this.scratch && !this.scratch.destroyed) this.setData({ feedReady: true })
     }
   },
 
@@ -816,7 +833,7 @@ Page({
 
   /** 追加卡片（去重）并重算视图 */
   appendCards(cards: ArticleCard[]) {
-    if (this.scratch.destroyed) return
+    if (!this.scratch || this.scratch.destroyed) return
     for (const c of cards) {
       if (!c?.articleId || this.scratch.seen[c.articleId]) continue
       this.scratch.seen[c.articleId] = true
@@ -827,7 +844,7 @@ Page({
 
   /** 把 store 的参与记录 / 统计灌进每一屏 */
   syncSlides() {
-    if (this.scratch.destroyed) return
+    if (!this.scratch || this.scratch.destroyed) return
     /**
      * ⚠️⚠️ 滑屏期间不许重算 slides / 重写 active —— 见 scratch.swiping 的说明。
      *    记下来，等滑屏结束后补一次。
@@ -993,7 +1010,7 @@ Page({
   playDockAnim() {
     this.setData({ dockAnim: false })
     setTimeout(() => {
-      if (!this.scratch.destroyed) this.setData({ dockAnim: true })
+      if (this.scratch && !this.scratch.destroyed) this.setData({ dockAnim: true })
     }, 20)
   },
 
@@ -1349,7 +1366,7 @@ Page({
       this.setData({ phase: 'recording' })
       this.flow()?.open()
     } finally {
-      if (!this.scratch.destroyed) this.setData({ starting: false })
+      if (this.scratch && !this.scratch.destroyed) this.setData({ starting: false })
     }
   },
 
@@ -1361,7 +1378,7 @@ Page({
    */
   async onWordTap(e: WechatMiniprogram.TouchEvent) {
     /** ⭐ checked 态点词 = 看这一词的讯飞结果（走底部抽屉），不是空闲态的词典 */
-    if (this.data.phase === 'checked') {
+    if (this.data.phase === 'pb') {
       void this.onCheckWordTap(e)
       return
     }
@@ -1777,13 +1794,13 @@ Page({
       void this.loadCheckingEnergy()
     } else if (state === 'scored') {
       if (fresh) {
-        /** ⭐ 本会话刚提交、刚出分 ⇒ **自动进 checked** */
-        this.setData({ phase: 'checked', dockPendingText: '' })
-      } else if (this.data.phase !== 'checked') {
+        /** ⭐ 刚出分：由 onFlowDetail（fresh=true）切 pb + 弹面板，这里只清待确认胶囊 */
+        this.setData({ dockPendingText: '' })
+      } else if (this.data.phase !== 'pb') {
         /**
          * ⭐ 上次没确认的那一把（本次会话不是「刚出分」）：
-         *    **不自动进 checked**，留在句子浏览态，底部换成「待确认测评」胶囊。
-         *    ⚠️ 已经在 checked 时忽略重复的非 fresh 事件，不能把用户踢回浏览态。
+         *    留在句子浏览态，底部换成「待确认测评」胶囊。
+         *    ⚠️ 已经在 pb 时忽略重复的非 fresh 事件，不能把用户踢回浏览态。
          */
         this.setData({ phase: 'idle', dockPendingText: this.data.checkScoreText })
       }
@@ -1792,7 +1809,7 @@ Page({
        * ⚠️⚠️ **重录途中会先丢弃旧录音**（flow 回到 try）—— 这一下绝不能把 phase 拽回 idle，
        *    否则就是用户报的「recorded → 浏览态闪一下 → recording」。
        */
-      if (this.scratch.redoPending) return
+      if (this.scratch.redoPending || this.scratch.pbHold) return
       this.stopRecTimer()
       /** 回到默认态：把上一次出分的逐词染色一起清掉 */
       this.setData({ phase: 'idle', checkArticleId: '', checkWordCls: [], dockPendingText: '' })
@@ -1811,13 +1828,23 @@ Page({
    */
   onFlowSettled(e?: WechatMiniprogram.CustomEvent<{ articleId?: string; earned?: number }>) {
     this.stopRecTimer()
-    /** ⭐ 确认后回到句子滑屏：上一次出分的**逐词上色必须去掉**（否则卡片回到默认态却仍是绿/橙字） */
-    this.setData({ phase: 'idle', checkArticleId: '', checkWordCls: [], dockPendingText: '' })
+    /**
+     * ⭐ 确认（更新 / 保留）⇒ **收起面板、留在 pb 态**（用户 2026-12-03 定）：
+     *    pb 是"我的最佳战绩"页，正文的逐词上色与分数卡都保留。
+     */
+    this.setData({ phase: 'pb', checkPanel: { visible: false }, dockPendingText: '' })
     const slide = this.activeSlide()
     if (!slide) return
     void refreshParticipation(slide.articleId).finally(() => {
       /** ⚠️ 强制重拉、但**先不删缓存** —— 删了会在新头像回来前闪一下空 */
       void this.warmActive(true)
+      /** ⭐ pb 展示的是记录里的**最佳战绩**（待确认那把可能只是"保留"） */
+      this.applyPbFromRecord(slide.articleId)
+      /** ⭐ pb 的一句提示：位列 + 距离前一位还差几分 */
+      const rec = me.participationOf(slide.articleId).record
+      const rank = rec && rec.participantCount > 0 ? '位列第 ' + rec.rank + '/' + rec.participantCount : ''
+      const gap = Number(this.data.gapToPrev) || 0
+      this.setData({ pbRankText: rank + (rank && gap > 0 ? '，距离前一位还差 ' + formatScore(gap) + ' 分' : '') })
     })
     /** ⭐ 回到浏览态后提示这一把赚到的饼干（用户 2026-12-01 定） */
     const earned = Number(e?.detail?.earned ?? 0)
@@ -1897,13 +1924,147 @@ Page({
     }
   },
 
-  /** ⭐ 点「待确认测评」胶囊 ⇒ 进 checked 面板（数据来自之前的 detail 事件） */
-  onOpenPending() {
-    if (this.data.checkScore < 0) {
-      wx.showToast({ title: '还在检测中，请稍候', icon: 'none' })
+  /**
+   * ⭐ 句子页底部「最佳战绩」胶囊 ⇒ 进入 **pb 态**（用户 2026-12-03 定）。
+   *    内存里已有这一句的成绩就直接用；否则拉这一句最好的那次提交再拼。
+   */
+  async onOpenPb() {
+    const slide = this.activeSlide()
+    if (!slide) return
+    if (this.data.checkScore >= 0 && this.data.checkArticleId === slide.articleId && this.data.checkPanelBtn) {
+      this.setData({ phase: 'pb', checkPanel: { visible: false } })
+      this.updatePbRank(slide.articleId)
       return
     }
-    this.setData({ phase: 'checked', dockPendingText: '' })
+    wx.showLoading({ title: '加载中', mask: true })
+    try {
+      const list = await fetchParticipationSubmissions(slide.articleId)
+      const best = list.items
+        .filter((it) => it.status === 'scored' && it.score !== null)
+        .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))[0]
+      if (!best) {
+        wx.showToast({ title: '还没有战绩', icon: 'none' })
+        return
+      }
+      const st = await fetchSubmissionStatus(best.submissionId)
+      if (!st.result) {
+        wx.showToast({ title: '成绩还没出来', icon: 'none' })
+        return
+      }
+      this.setData({ checkSubmissionId: best.submissionId })
+      this.applyDetailFromResult(st.result)
+      this.setData({ phase: 'pb', checkPanel: { visible: false } })
+      this.updatePbRank(slide.articleId)
+    } catch (err) {
+      wx.showToast({ title: (err as Error).message || '加载失败', icon: 'none' })
+    } finally {
+      wx.hideLoading()
+    }
+  },
+
+  /**
+   * ⭐ **pb 显示的是「最佳战绩」，不是刚确认的那一把**（用户 2026-12-03 报的 bug）：
+   *    待确认的那一把可能是"保留"（低于前高）⇒ 确认后 pb 必须回到记录里的 bestScore，
+   *    连同被采纳那份的四项 / 逐词 / 录音时长一起换回去。
+   */
+  applyPbFromRecord(articleId: string) {
+    const rec = me.participationOf(articleId).record
+    if (!rec) return
+    const slide = this.activeSlide()
+    const dims = renderParts(rec.scoreParts ?? null).map((d) => ({
+      key: d.key,
+      label: d.label,
+      value: d.value,
+      pct: Math.round(d.pct),
+    }))
+    const wordCls =
+      slide && slide.articleId === articleId
+        ? renderWordColors(slide.text, (rec.wordScores ?? []) as never).map((w) => w.cls)
+        : this.data.checkWordCls
+    const panelViews =
+      slide && slide.articleId === articleId
+        ? renderWordColors(slide.text, (rec.wordScores ?? []) as never).map((w) => ({ i: w.i, text: w.text, cls: w.cls }))
+        : this.data.checkPanelViews
+    this.setData({
+      checkScore: Number(rec.bestScore),
+      checkScoreText: formatScore(Number(rec.bestScore)),
+      checkDims: dims.length > 0 ? dims : this.data.checkDims,
+      checkWordCls: wordCls,
+      checkPanelViews: panelViews,
+      checkSubmissionId: rec.bestSubmissionId || this.data.checkSubmissionId,
+      checkDurMs: Number(rec.bestDurationMs ?? this.data.checkDurMs),
+      checkPanelDur: mmss(Number(rec.bestDurationMs ?? this.data.checkDurMs)),
+      checkArticleId: articleId,
+    })
+  },
+
+  /** pb 底部那句：位列第 N/M，距离前一位还差 X 分 */
+  updatePbRank(articleId: string) {
+    const rec = me.participationOf(articleId).record
+    const rank = rec && rec.participantCount > 0 ? '位列第 ' + rec.rank + '/' + rec.participantCount : ''
+    const gap = Number(this.data.gapToPrev) || 0
+    this.setData({ pbRankText: rank + (rank && gap > 0 ? '，距离前一位还差 ' + formatScore(gap) + ' 分' : '') })
+  },
+
+  /**
+   * ⭐ 点「待确认测评」胶囊 ⇒ 打开待确认面板（数据来自当前这一句待确认的提交）。
+   *    ⚠️ 回到页面时 detail 事件可能还没到 ⇒ 这里**主动拉一次**那次提交的状态；
+   *      拉不到就提示"还在检测中"。
+   */
+  async onOpenPending() {
+    const slide = this.activeSlide()
+    if (!slide) return
+    const rec = me.participationOf(slide.articleId).record
+    const sid = rec?.pendingSubmissionId
+    if (!sid) {
+      wx.showToast({ title: '没有待确认的成绩', icon: 'none' })
+      return
+    }
+    wx.showLoading({ title: '加载中', mask: true })
+    try {
+      const st = await fetchSubmissionStatus(sid)
+      const r = st.result
+      if (!r) {
+        wx.showToast({ title: '还在检测中，请稍候', icon: 'none' })
+        return
+      }
+      this.setData({ checkSubmissionId: sid })
+      this.applyDetailFromResult(r)
+      /** ⚠️ 面板盖在**当前状态**上（浏览态），确认后才切 pb */
+      this.setData({ dockPendingText: '', checkPanel: { visible: true } })
+    } catch (err) {
+      wx.showToast({ title: (err as Error).message || '加载失败', icon: 'none' })
+    } finally {
+      wx.hideLoading()
+    }
+  },
+
+  /** 把一份 SubmitResponse 变成面板/正文要的数据（detail 事件与待确认入口共用） */
+  applyDetailFromResult(r: {
+    score: number
+    previousBest?: number | null
+    gapToPrev?: number | null
+    durationMs?: number | null
+    parts?: unknown
+    words?: { word?: string; score: number; dp?: string; startMs?: number; endMs?: number }[]
+    dimensions?: unknown
+  }) {
+    const slide = this.activeSlide()
+    const prev = typeof r.previousBest === 'number' ? r.previousBest : -1
+    const state: 'update' | 'keep' = prev >= 0 && r.score > prev ? 'update' : r.previousBest === null ? 'update' : 'keep'
+    this.onFlowDetail({
+      detail: {
+        score: r.score,
+        prev,
+        durationMs: r.durationMs ?? 0,
+        gapToPrev: r.gapToPrev ?? null,
+        parts: r.parts ?? null,
+        dimensions: r.dimensions ?? null,
+        words: (r.words ?? []) as unknown[],
+        text: slide?.text ?? '',
+        state,
+      },
+    } as unknown as WechatMiniprogram.CustomEvent<never>)
   },
 
   /** checked 态点词：底部抽屉展示讯飞的逐词结果（分 + 诊断 + 音标/释义） */
@@ -2080,14 +2241,49 @@ Page({
   },
   /** 状态 4：确认/保留战绩 ⇒ 回到 idle（结算由 flow 完成） */
   onCheckConfirm() {
+    /** ⭐ 确认完要**留在 pb**：flow 的 restore 会抛 try/retry，用这个标记挡住 */
+    this.scratch.pbHold = true
     this.flow()?.onPanelConfirm()
   },
+  /** 面板被取消（遮罩/返回）⇒ 收起面板，仍留在 pb 态（战绩已经算数） */
+  onCheckConfirmClose() {
+    this.setData({ checkPanel: { visible: false } })
+  },
+
+  /** pb 态左键：回句子浏览态 */
+  onPbBack() {
+    this.stopAllSound()
+    this.scratch.pbHold = false
+    this.setData({ phase: 'idle', checkArticleId: '', checkWordCls: [], checkPanel: { visible: false }, checkHint: '', pbRankText: '' })
+  },
+
+  /**
+   * pb 态右键：**分享占位**（用户 2026-12-03 定：这里后面是一个分享提示层，
+   * 让用户选「截图分享 / 转发」，先不接系统转发）。
+   */
+  onPbSharePlaceholder() {
+    wx.showToast({ title: '分享功能即将上线', icon: 'none' })
+  },
+
+  /** pb 态中间键：直接重录（乐观切 recording，见 onRerecord 的说明） */
+  onPbRerecord() {
+    this.stopAllSound()
+    this.scratch.pbHold = false
+    this.scratch.redoPending = true
+    this.startRecTimer()
+    this.setData({ phase: 'recording', checkPanel: { visible: false } })
+    this.flow()?.open()
+  },
+
   /** flow 透出这一把的分数/前高/四维 ⇒ 画分数卡 */
   onFlowDetail(
     e: WechatMiniprogram.CustomEvent<{
       submissionId?: string
+      fresh?: boolean
       score: number
       prev: number
+      durationMs?: number
+      gapToPrev?: number | null
       parts: unknown
       dimensions: unknown
       words: unknown[]
@@ -2095,7 +2291,9 @@ Page({
       state: 'update' | 'keep'
     }>,
   ) {
-    const { score, prev, parts, words, state, submissionId } = e.detail
+    const d = e.detail
+    const { score, prev, parts, words, state, submissionId } = d
+    const fresh = d.fresh === true
     /**
      * ⭐ 分数卡用**我们自己算的五项**（韵律 / 短板 / 准确 / 流利 / 完整）——
      *    与最终分同一套定义（用户 2026-12-02 定）；讯飞的 dimensions 只进快照，不再上屏。
@@ -2121,6 +2319,15 @@ Page({
     const wordCls =
       ownArticle && Array.isArray(words) ? renderWordColors(slide.text, words as never).map((w) => w.cls) : []
     this.scratch.checkWordScores = Array.isArray(words) ? (words as { word?: string; score: number; dp?: string }[]) : []
+    const prevKnown = Number.isFinite(prev) && prev >= 0
+    const panelBtn =
+      state === 'update'
+        ? '更新战绩：' + (prevKnown ? formatScore(prev) + ' → ' : '') + formatScore(score)
+        : '保留战绩：' + formatScore(prevKnown ? prev : score)
+    const panelViews =
+      ownArticle && Array.isArray(words)
+        ? renderWordColors(slide.text, words as never).map((w) => ({ i: w.i, text: w.text, cls: w.cls }))
+        : []
     this.setData({
       checkScore: score,
       checkScoreText: formatScore(score),
@@ -2128,10 +2335,20 @@ Page({
       checkArticleId: ownArticle ? slide.articleId : '',
       checkWordCls: wordCls,
       checkDims: dims,
-      checkUpdate: state === 'update',
-      checkBtn: '确认最佳战绩 ' + formatScore(state === 'update' ? score : prev),
       checkHint: state === 'update' ? '' : '本次朗读未突破前高' + formatScore(prev),
+      checkPanelBtn: panelBtn,
+      checkPanelViews: panelViews,
+      checkPanelDur: mmss(Number((e.detail as { durationMs?: number }).durationMs ?? 0)),
+      checkDurMs: Number((e.detail as { durationMs?: number }).durationMs ?? 0),
+      gapToPrev: Number((d as { gapToPrev?: number | null }).gapToPrev ?? 0),
     })
+    /**
+     * ⭐ **只有本会话刚出分**才自动弹面板；**phase 不动** ——
+     *    checking 的句子页（灰化 + 检测中）继续在面板背后，确认后才切 pb
+     *    （用户 2026-12-03 明确的口径）。
+     *    补问到的旧成绩只在浏览态留「待确认测评」胶囊。
+     */
+    if (fresh) this.setData({ checkPanel: { visible: true }, dockPendingText: '' })
   },
 
   // ── 已录覆盖态上的三个动作 ──────────────────────────────────

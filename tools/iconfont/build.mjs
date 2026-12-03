@@ -77,6 +77,7 @@ const ICONS = [
   { name: 'mdi:reload', use: '已录态 重录（右侧圆形按钮）' },
   { name: 'mdi:pencil-outline', use: '用户面板 昵称旁的「修改资料」铅笔' },
   { name: 'mdi:book-open-outline', use: '用户面板 菜单「读过的句子」' },
+  { name: 'mdi:star-four-points-outline', use: '待确认出分面板 头部闪光图标' },
   { name: 'mdi:volume-high', use: '读过的句子卡片 录音时长前的喇叭' },
   // ⭐ 2026-10 加：句子卡的参与区（prd §7.2）
   // ⭐⭐ 参与区（btn-record）按**设计稿字形原名**补齐（Figma 539:871，2026-10-15）。

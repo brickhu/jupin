@@ -1,0 +1,9 @@
+{
+  "component": true,
+  "styleIsolation": "apply-shared",
+  "usingComponents": {
+    "bottom-sheet": "/components/bottom-sheet/bottom-sheet",
+    "score-card": "/components/score-card/score-card",
+    "ui-icon": "/components/ui-icon/ui-icon"
+  }
+}

@@ -509,7 +509,8 @@
 .rc-bottom {
   position: fixed;
   left: 56rpx; right: 56rpx;
-  bottom: calc(48rpx + env(safe-area-inset-bottom));
+  /* ⭐ 与浏览台底栏（.dock）同一个底部偏移与左右边距 —— 状态切换时按钮不跳位 */
+  bottom: calc(40rpx + env(safe-area-inset-bottom));
   z-index: 96;
   display: flex;
   flex-direction: column;
@@ -633,10 +634,15 @@
 }
 .sl-words-dim {
   opacity: 0.5;
+}
+/**
+ * ⭐ 检测中的扫光只加在「.sl-words-dim」之上（分开两个类）：
+ *    出分面板一弹出来，扫光必须**停**—— 背后的句子只是"灰着等确认"，
+ *    继续扫会让人以为还在检测。
+ */
+.sl-words-scan {
   /**
    * ⚠️⚠️ 蒙版必须**始终完整盖住词块**：尺寸 200%，位移只走 0% → -100%。
-   *    之前 250% 且跑到 -60%，两端会露出没有蒙版的区域 ⇒ 整块文字瞬间透明，
-   *    看起来就是「阶段性白屏」。
    *    梯度首尾也压到 0.2 黑：即使位置有微小误差，也不会掉到全透明。
    */
   -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.2) 25%, #000 50%, rgba(0, 0, 0, 0.2) 75%);
@@ -829,4 +835,34 @@
   display: flex;
   gap: 16rpx;
   margin-top: 20rpx;
+}
+
+/* ⭐ pb 态（最佳战绩页）底部三颗按钮 —— 与浏览台按钮同高（104rpx） */
+.rc-pb-side {
+  width: 104rpx;
+  height: 104rpx;
+  border-radius: 9999rpx;
+  border: 2rpx solid var(--tk-page-on, #131311);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  box-sizing: border-box;
+}
+/* button 自带的边框/间距要清掉，否则和左边的 view 不一样大 */
+.rc-pb-side::after { border: none; }
+.rc-pb-main {
+  flex: 1;
+  height: 104rpx;
+  border-radius: 9999rpx;
+  background: var(--tk-primary, #2b142c);
+  color: var(--tk-primary-on, #ffffff);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  font-size: 30rpx;
 }
