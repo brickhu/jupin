@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, lt } from 'drizzle-orm'
 import { LEVEL_LABEL, dayNumber, dayStartUtc, normalizeLevel } from '@jushuo/shared'
 import type { ArticleLevel, TodayReasonWhy } from '@jushuo/shared'
 import { db } from '../db'
+import { confirmedParticipation } from './participation-filter'
 import { articles, participations, users } from '../db/schema'
 import { hasContent } from './content'
 import { getArenaStatsBatch } from './leaderboard'
@@ -184,6 +185,7 @@ export async function tierTroubleWords(
     .innerJoin(articles, eq(articles.id, participations.articleId))
     .where(
       and(
+        confirmedParticipation,
         eq(articles.difficulty, level),
         lt(participations.lastAt, dayStartUtc(date)),
       ),
@@ -241,7 +243,7 @@ export async function myLevelOf(
     })
     .from(participations)
     .innerJoin(articles, eq(articles.id, participations.articleId))
-    .where(eq(participations.userId, userId))
+    .where(and(confirmedParticipation, eq(participations.userId, userId)))
 
   if (rows.length === 0) {
     return { level: 0, basis: '还没有参与记录 —— 从 A1 开始', isNew: true }
@@ -514,6 +516,7 @@ export async function recommendToday(
     .from(participations)
     .where(
       and(
+        confirmedParticipation,
         eq(participations.userId, userId),
         inArray(participations.articleId, pool),
         // ⚠️ date 是窗口起始日；它的 UTC 起点就是窗口开始的自然日边界

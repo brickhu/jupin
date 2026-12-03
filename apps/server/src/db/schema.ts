@@ -829,18 +829,47 @@ export const participations = mysqlTable('participations', {
    */
   weakPoints: json('weak_points').$type<WeakPoint[]>(),
   /**
+   * ⭐⭐ **词汇积分表**（用户 2026-12-03 定）：按**词形**累计每一次确认的成绩单。
+   *    `{ word: { sum, count } }` → 读到的是平均分 `sum / count`。
+   *    ⚠️ 只做累加，不做覆盖：练得越多，平均值越可信。
+   */
+  wordStats: json('word_stats').$type<Record<string, { sum: number; count: number }>>(),
+  /**
+   * ⭐ **错误分布**：按**音素**累加读错次数（如 `{ "θ": 7, "s": 3 }`）。
+   *    来源是每份成绩单的 `wordScores[].badPhones`；只加不减。
+   */
+  errorStats: json('error_stats').$type<Record<string, number>>(),
+  /**
+   * ⭐ 用户**确认那一刻**的名次与参与人数 —— 用来算「距上次参与，名次前进/后退多少」。
+   *    ⚠️ 只留最近一次（用户 2026-12-03 定），不做历史快照。
+   */
+  lastRank: int('last_rank'),
+  lastRankCount: int('last_rank_count'),
+  /**
+   * ⭐⭐ **参与状态**（用户 2026-12-03 定）：
+   *    · `pending`   —— 已提交、待确认：**不进榜单**、不算参与人数；
+   *    · `confirmed` —— 已确认：进榜单（所有读路径只认这个状态）。
+   *    ⚠️ 行在**第一次提交**时创建（三态共用一行），确认后转 confirmed。
+   */
+  status: varchar('status', { length: 16 }).notNull().default('confirmed'),
+  /**
+   * ⭐ 待确认的 submission（提交时写、确认时清空）。
+   *    ⚠️ 与 `pendingSubmissionOf()` 的派生结果必须一致；派生用于兜底与重建。
+   */
+  pendingSubmissionId: varchar('pending_submission_id', { length: SUBMISSION_ID_LENGTH }),
+  /**
    * ⭐ **对比标准**：我的最高分挑战。
    * ⚠️ 并列时取**先达到该分数**的那条 —— 榜单的同分先后就是按它排的。
    */
-  bestSubmissionId: varchar('best_submission_id', { length: SUBMISSION_ID_LENGTH })
-    .notNull()
-    .references(() => submissions.id),
+  bestSubmissionId: varchar('best_submission_id', { length: SUBMISSION_ID_LENGTH }).references(
+    () => submissions.id,
+  ),
   /**
    * 首次达到 bestScore 的时刻（= bestSubmission 的 created_at）。
    * ⚠️ 冗余这一列是为了让它**能直接排序** —— 榜单的主查询因此不再需要 GROUP BY / join。
    *    不变量：reachedAt 必须等于 bestSubmissionId 那一条的 created_at（重建会保证）。
    */
-  reachedAt: datetime('reached_at', { mode: 'date', fsp: 3 }).notNull(),
+  reachedAt: datetime('reached_at', { mode: 'date', fsp: 3 }),
 }, (t) => [
   /** ⭐ 一人一场一行 —— 这条主键就是「参与记录」的定义 */
   primaryKey({ columns: [t.userId, t.articleId] }),

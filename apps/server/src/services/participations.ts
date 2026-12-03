@@ -6,6 +6,7 @@ import type { ScoreDimensions, WordScore } from '@jushuo/shared'
 import type { ArticleTheme, ArticleWordItem, ParticipationRecord, ScoreParts, WeakPoint } from '@jushuo/shared'
 import { countedAsRecord } from './record-rule'
 import { getRank } from './leaderboard'
+import { confirmedParticipation } from './participation-filter'
 
 import { articles, participations, submissions } from '../db/schema'
 
@@ -331,8 +332,9 @@ export async function rebuildParticipations(
       worstScore: String(r.worstScore),
       firstAt: r.firstAt.toISOString(),
       lastAt: r.lastAt.toISOString(),
-      bestSubmissionId: String(r.bestSubmissionId),
-      reachedAt: r.reachedAt.toISOString(),
+      bestSubmissionId: r.bestSubmissionId ?? '',
+      /** ⚠️ 待确认的行没有 reachedAt（bestSubmissionId 也为 null）—— 对账时按空串 */
+      reachedAt: r.reachedAt ? r.reachedAt.toISOString() : '',
       words: JSON.stringify(r.words ?? null),
       links: JSON.stringify(r.links ?? null),
     })
@@ -454,7 +456,7 @@ export interface ParticipationRecordSource {
   /** ⭐ 被采纳那份的四维（submissions.dimensions 的 JSON 文本） */
   bestDimensions?: string | null
   /** ⭐ 被采纳那份提交的 id（端侧播放录音要它） */
-  bestSubmissionId?: string
+  bestSubmissionId?: string | null
   /** ⭐ 被采纳那份的逐词分（JSON 文本） */
   bestWordScores?: string | null
   /** ⭐ 录音时长（毫秒） */
@@ -483,6 +485,7 @@ export interface ParticipationRecordSource {
    * 由两个读取函数各自查一次塞进来。
    */
   pendingSubmissionId?: string | null
+  pendingScore?: number | null
 }
 
 /** 参与行 + 名次 → ParticipationRecord（两个接口唯一的映射入口） */
@@ -534,6 +537,7 @@ export function toParticipationRecord(
         : null,
     weakPoints: parseJson<WeakPoint[]>(row.weakPoints) ?? [],
     pendingSubmissionId: row.pendingSubmissionId ?? null,
+    pendingScore: row.pendingScore ?? null,
     /** ⭐ 被采纳那份的四维（老数据 / 引擎没给就是 null） */
     dimensions: parseJson<ScoreDimensions>(row.bestDimensions),
     /** ⭐ 被采纳那份提交的 id —— 播放录音用它（recording-player 按它取音） */
@@ -596,9 +600,93 @@ export async function applyConfirmation(
  * ⚠️ 那个 `status='scored'` 不能少：`scoring` 的还没出分（没有可确认的东西），
  *    `failed` 的更不算 —— 它们都不该在界面上显示成"你有一份没提交的成绩单"。
  */
-export async function pendingSubmissionOf(userId: number, articleId: string): Promise<string | null> {
+/**
+ * ⭐⭐ **第一次提交时建参与行**（用户 2026-12-03 定）—— 三态共用一行：
+ *    `status='pending'` + `pendingSubmissionId`；已有行只更新待确认指针（不碰最佳成绩）。
+ *
+ * ⚠️ 唯一写入方规则：`participations` 只允许本文件写（见 db/domain-write-guard.test.ts）。
+ * ⚠️ 与路由的「锁能量 + 落 submission」在**同一个事务**里，保证不会出现"有提交无参与行"。
+ */
+export async function ensurePendingParticipation(
+  database: Database,
+  userId: number,
+  articleId: string,
+  submissionId: string,
+): Promise<void> {
+  const now = new Date()
+  await database
+    .insert(participations)
+    .values({
+      id: participationIdOf(userId, articleId),
+      userId,
+      articleId,
+      attempts: 0,
+      bestScore: '0.0',
+      worstScore: '0.0',
+      cookies: 0,
+      firstAt: now,
+      lastAt: now,
+      weakPoints: null,
+      bestSubmissionId: null,
+      reachedAt: null,
+      status: 'pending',
+      pendingSubmissionId: submissionId,
+    })
+    .onDuplicateKeyUpdate({ set: { pendingSubmissionId: submissionId } })
+}
+
+/**
+ * ⭐ 确认时的**统计聚合**（用户 2026-12-03 定）：
+ *    · 词汇积分表（按词形累加 sum/count）、错误分布（按音素累加）、
+ *    · 记下确认那一刻的名次与人数、清空 pending 指针、status 转 confirmed。
+ * ⚠️ 调用方必须保证「本次确认是第一次」（否则会重复累加）。
+ */
+export async function recordConfirmationStats(
+  userId: number,
+  articleId: string,
+  wordScores: WordScore[],
+): Promise<void> {
   const [row] = await db
-    .select({ id: submissions.id })
+    .select({ wordStats: participations.wordStats, errorStats: participations.errorStats })
+    .from(participations)
+    .where(and(eq(participations.userId, userId), eq(participations.articleId, articleId)))
+    .limit(1)
+  if (!row) return
+
+  const wordStats: Record<string, { sum: number; count: number }> = { ...(row.wordStats ?? {}) }
+  const errorStats: Record<string, number> = { ...(row.errorStats ?? {}) }
+  for (const w of wordScores) {
+    const key = String(w.word ?? '').trim()
+    if (key) {
+      const cur = wordStats[key] ?? { sum: 0, count: 0 }
+      wordStats[key] = { sum: cur.sum + Number(w.score ?? 0), count: cur.count + 1 }
+    }
+    for (const phone of w.badPhones ?? []) {
+      const p = String(phone ?? '').trim()
+      if (p) errorStats[p] = (errorStats[p] ?? 0) + 1
+    }
+  }
+
+  const rank = await getRank(articleId, userId)
+  await db
+    .update(participations)
+    .set({
+      wordStats,
+      errorStats,
+      lastRank: rank.rank,
+      lastRankCount: rank.participantCount,
+      pendingSubmissionId: null,
+      status: 'confirmed',
+    })
+    .where(and(eq(participations.userId, userId), eq(participations.articleId, articleId)))
+}
+
+export async function pendingSubmissionOf(
+  userId: number,
+  articleId: string,
+): Promise<{ id: string; score: number | null } | null> {
+  const [row] = await db
+    .select({ id: submissions.id, score: submissions.score })
     .from(submissions)
     .where(
       and(
@@ -610,7 +698,13 @@ export async function pendingSubmissionOf(userId: number, articleId: string): Pr
     )
     .orderBy(desc(submissions.createdAt))
     .limit(1)
-  return row?.id ?? null
+  return row ? { id: row.id, score: row.score === null ? null : Number(row.score) } : null
+}
+
+/** 把「待确认」指针与分数塞进记录源（两个读取口共用，别各查一次） */
+async function withPending<T extends { userId: number; articleId: string }>(row: T) {
+  const p = await pendingSubmissionOf(row.userId, row.articleId)
+  return { ...row, pendingSubmissionId: p?.id ?? null, pendingScore: p?.score ?? null }
 }
 
 /**
@@ -654,7 +748,7 @@ export async function participationRecordById(
     })
     .from(participations)
     .innerJoin(articles, eq(articles.id, participations.articleId))
-    .where(eq(participations.id, participationId))
+    .where(and(confirmedParticipation, eq(participations.id, participationId)))
     .limit(1)
 
   if (!row) return null
@@ -663,7 +757,7 @@ export async function participationRecordById(
    *    每个读取口各查一次，两条路才给同一个答案。
    */
   return toParticipationRecord(
-    { ...row, pendingSubmissionId: await pendingSubmissionOf(row.userId, row.articleId) },
+    await withPending(row),
     await getRank(row.articleId, row.userId),
   )
 }
@@ -683,6 +777,7 @@ export async function participationRecordOf(
   const [row] = await db
     .select({
       id: participations.id,
+      userId: participations.userId,
       articleId: participations.articleId,
       attempts: participations.attempts,
       best: participations.bestScore,
@@ -710,15 +805,12 @@ export async function participationRecordOf(
     })
     .from(participations)
     .innerJoin(articles, eq(articles.id, participations.articleId))
-    .innerJoin(submissions, eq(submissions.id, participations.bestSubmissionId))
+    .leftJoin(submissions, eq(submissions.id, participations.bestSubmissionId))
     // ⚠️ 必须同时限 userId 与 articleId（见 routes/participation-scope.test.ts）：
     //    只按 articleId 查会把**别人**的那一行当成"我的"
     .where(and(eq(participations.userId, userId), eq(participations.articleId, articleId)))
     .limit(1)
 
   if (!row) return null
-  return toParticipationRecord(
-    { ...row, pendingSubmissionId: await pendingSubmissionOf(userId, articleId) },
-    await getRank(articleId, userId),
-  )
+  return toParticipationRecord(await withPending(row), await getRank(articleId, userId))
 }

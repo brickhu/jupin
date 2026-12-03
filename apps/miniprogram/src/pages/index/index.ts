@@ -82,6 +82,9 @@ interface Slide {
   /** 正文按长度挑字号（短句可以很大，长句必须收） */
   fontRpx: number
   joined: boolean
+  /** ⭐ 有待确认成绩（三态里的「战绩待确认」） */
+  pending: boolean
+  pendingScore: number
   score: number
   scoreText: string
   rank: number
@@ -126,6 +129,8 @@ function adSlide(n: number): Slide {
     participantsText: '',
     fontRpx: 0,
     joined: false,
+    pending: false,
+    pendingScore: 0,
     score: -1,
     scoreText: '',
     rank: 0,
@@ -890,7 +895,10 @@ Page({
         durationMs: card.audio?.durationMs ?? 0,
         participantsText: countKnown ? count + ' 人读过' : '',
         fontRpx,
-        joined: !!record,
+        /** ⚠️ 只有**确认过**（有 bestSubmissionId）才算「已参与」—— 三态见 prd */
+        joined: !!record && !!record.bestSubmissionId,
+        pending: !!record?.pendingSubmissionId,
+        pendingScore: record?.pendingScore ?? 0,
         score: best,
         scoreText: best >= 0 ? formatScore(best) : '',
         rank: record?.rank ?? 0,
@@ -986,6 +994,10 @@ Page({
       dockAvatars: cur && cur.kind === 'story' ? (this.scratch.avatars[cur.articleId]?.list ?? []) : [],
       glowColors: cur && cur.kind === 'story' ? glowPaletteOf(cur.bg) : this.data.glowColors,
       dockScoreText: cur ? cur.scoreText : '',
+      dockPendingText:
+        cur && cur.kind === 'story' && cur.pending
+          ? formatScore(cur.pendingScore)
+          : '',
       dockRankText: cur ? cur.rankText : '',
       dockRankNum: (() => {
         const m = /位列 (\d+)\/(\d+)/.exec(cur?.rankText || '')

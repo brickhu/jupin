@@ -1,5 +1,6 @@
 import { and, count, eq } from 'drizzle-orm'
 import { db } from '../db'
+import { confirmedParticipation } from './participation-filter'
 import { participations } from '../db/schema'
 
 /**
@@ -18,6 +19,6 @@ export async function getTotalConquered(userId: number): Promise<number> {
   const [row] = await db
     .select({ n: count() })
     .from(participations)
-    .where(eq(participations.userId, userId))
+    .where(and(confirmedParticipation, eq(participations.userId, userId)))
   return Number(row?.n ?? 0)
 }

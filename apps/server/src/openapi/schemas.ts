@@ -382,6 +382,10 @@ export const ParticipationRecordSchema = z
       .string()
       .nullable()
       .openapi({ description: '这一句上待确认的那份成绩单（放服务端 ⇒ 换设备也能看见）' }),
+    pendingScore: z
+      .number()
+      .nullable()
+      .openapi({ description: '待确认那一把的分数（null = 没有 / 还没出分）' }),
   })
   .openapi('ParticipationRecord')
 

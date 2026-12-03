@@ -1415,6 +1415,8 @@ export interface ParticipationRecord {
    *    派生出来则永远是对的（首句也对），而且跨设备照样看得见（状态在服务端）。
    */
   pendingSubmissionId: string | null
+  /** ⭐ 待确认那一把的分数（null = 没有 / 还没出分） */
+  pendingScore: number | null
 }
 
 export interface ParticipationsResponse {

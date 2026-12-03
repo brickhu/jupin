@@ -10,6 +10,7 @@ import type {
   WordScore,
 } from '@jushuo/shared'
 import { db } from '../db'
+import { ensurePendingParticipation } from '../services/participations'
 import { articles, submissions, users } from '../db/schema'
 import { participationIdOf } from '@jushuo/shared'
 import { env } from '../env'
@@ -375,6 +376,14 @@ submissionsRoutes.openapi(submitRoute, async (c) => {
          *    "同值更新算 0 行"行为，让 2 变成 0，又把判据搞坏。
          */
         .onDuplicateKeyUpdate({ set: { id: sql`id` } })
+
+    /**
+     * ⭐⭐ **参与行从这里开始存在**（用户 2026-12-03 定）：
+     *    第一次提交就建行、标 `status='pending'` + `pendingSubmissionId`，
+     *    这样前端三态（未参与 / 已参与 / 战绩待确认）只读一条参与记录即可。
+     *    ⚠️ 交给 participations.ts 的唯一写入方（所有权规则，见 domain-write-guard）。
+     */
+    await ensurePendingParticipation(tx as unknown as typeof db, userId, articleId as string, submissionId)
 
     // ---- 5. ⭐ 落「打分中」的行，然后**不等它** ----
     //

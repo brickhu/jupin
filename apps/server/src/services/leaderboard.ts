@@ -1,4 +1,5 @@
 import { countedAsRecord } from './record-rule'
+import { confirmedParticipation } from './participation-filter'
 import { and, asc, count, desc, eq, gt, lt, max, min, ne, or, sql, type SQL } from 'drizzle-orm'
 import type { LeaderboardRow } from '@jushuo/shared'
 import { db } from '../db'
@@ -65,7 +66,7 @@ export async function getMyBest(articleId: string, userId: number): Promise<numb
   const [row] = await db
     .select({ best: participations.bestScore })
     .from(participations)
-    .where(and(eq(participations.articleId, articleId), eq(participations.userId, userId)))
+    .where(and(confirmedParticipation, eq(participations.articleId, articleId), eq(participations.userId, userId)))
     .limit(1)
   return row?.best === undefined || row?.best === null ? null : Number(row.best)
 }
@@ -142,14 +143,15 @@ export async function getRank(articleId: string, userId: number): Promise<RankIn
   const [mine] = await db
     .select({ best: participations.bestScore, reachedAt: participations.reachedAt })
     .from(participations)
-    .where(and(eq(participations.articleId, articleId), eq(participations.userId, userId)))
+    .where(and(confirmedParticipation, eq(participations.articleId, articleId), eq(participations.userId, userId)))
     .limit(1)
   if (!mine) return { rank: 0, participantCount: 0, beatenCount: 0, gapToPrev: null }
 
   // ⚠️ DECIMAL 读回来是字符串；比较时用 toFixed(1) 归一成 decimal(5,1) 的写法，
   //    免得 '78.5' 与 78.5 在 SQL 里出现意料之外的形态
   const myBest = Number(mine.best).toFixed(1)
-  const myReached = mine.reachedAt
+  /** ⚠️ 已确认的行一定有 reachedAt（没确认的行被 confirmedParticipation 排除了） */
+  const myReached = mine.reachedAt as Date
 
   const [row] = await db
     .select({
@@ -158,7 +160,7 @@ export async function getRank(articleId: string, userId: number): Promise<RankIn
       total: count(),
     })
     .from(participations)
-    .where(eq(participations.articleId, articleId))
+    .where(and(confirmedParticipation, eq(participations.articleId, articleId)))
 
   const better = Number(row?.better ?? 0)
   const total = Number(row?.total ?? 0)
@@ -171,7 +173,7 @@ export async function getRank(articleId: string, userId: number): Promise<RankIn
   const [prev] = await db
     .select({ score: participations.bestScore })
     .from(participations)
-    .where(and(eq(participations.articleId, articleId), aheadOfMe(myBest, myReached, userId)))
+    .where(and(confirmedParticipation, eq(participations.articleId, articleId), aheadOfMe(myBest, myReached, userId)))
     .orderBy(asc(participations.bestScore), desc(participations.reachedAt), desc(participations.userId))
     .limit(1)
 
@@ -214,7 +216,7 @@ export async function getTopLeaderboard(
     })
     .from(participations)
     .leftJoin(users, eq(users.id, participations.userId))
-    .where(eq(participations.articleId, articleId))
+    .where(and(confirmedParticipation, eq(participations.articleId, articleId)))
     // ⚠️ 三个键都要给：只给前两个的话，同分同刻的行顺序由 MySQL 决定，
     //    列表里显示的名次（按 index 数）会和 getRank 算出来的对不上
     .orderBy(
@@ -254,12 +256,13 @@ export async function getLeaderboardAround(
   const [mine] = await db
     .select({ best: participations.bestScore, reachedAt: participations.reachedAt })
     .from(participations)
-    .where(and(eq(participations.articleId, articleId), eq(participations.userId, userId)))
+    .where(and(confirmedParticipation, eq(participations.articleId, articleId), eq(participations.userId, userId)))
     .limit(1)
   if (!mine) return []
 
   const myBest = Number(mine.best).toFixed(1)
-  const myReached = mine.reachedAt
+  /** ⚠️ 已确认的行一定有 reachedAt（没确认的行被 confirmedParticipation 排除了） */
+  const myReached = mine.reachedAt as Date
 
   /**
    * ⚠️⚠️ 上下两侧必须用**与 getRank 完全相同的全序**（不是只比分数）。
@@ -277,7 +280,7 @@ export async function getLeaderboardAround(
     })
     .from(participations)
     .leftJoin(users, eq(users.id, participations.userId))
-    .where(and(eq(participations.articleId, articleId), aheadOfMe(myBest, myReached, userId)))
+    .where(and(confirmedParticipation, eq(participations.articleId, articleId), aheadOfMe(myBest, myReached, userId)))
     // 离我最近的两条 = 全序**反过来**取前两条
     .orderBy(asc(participations.bestScore), desc(participations.reachedAt), desc(participations.userId))
     .limit(2)
@@ -292,7 +295,7 @@ export async function getLeaderboardAround(
     })
     .from(participations)
     .leftJoin(users, eq(users.id, participations.userId))
-    .where(and(eq(participations.articleId, articleId), behindMe(myBest, myReached, userId)))
+    .where(and(confirmedParticipation, eq(participations.articleId, articleId), behindMe(myBest, myReached, userId)))
     .orderBy(desc(participations.bestScore), asc(participations.reachedAt), asc(participations.userId))
     .limit(2)
 
@@ -309,7 +312,7 @@ export async function getLeaderboardAround(
   const [mineRow] = await db
     .select({ participationId: participations.id })
     .from(participations)
-    .where(and(eq(participations.articleId, articleId), eq(participations.userId, userId)))
+    .where(and(confirmedParticipation, eq(participations.articleId, articleId), eq(participations.userId, userId)))
     .limit(1)
 
   const ordered = [
@@ -389,7 +392,7 @@ export async function getArenaStatsBatch(
         low: min(participations.bestScore),
       })
       .from(participations)
-      .where(inIds)
+      .where(and(confirmedParticipation, inIds))
       .groupBy(participations.articleId),
     db
       .select({
@@ -398,7 +401,7 @@ export async function getArenaStatsBatch(
         attempts: participations.attempts,
       })
       .from(participations)
-      .where(and(inIds, eq(participations.userId, userId))),
+      .where(and(confirmedParticipation, inIds, eq(participations.userId, userId))),
   ])
 
   for (const row of totals) {

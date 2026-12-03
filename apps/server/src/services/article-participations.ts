@@ -1,7 +1,8 @@
-import { asc, count, desc, eq, inArray, max, min, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, max, min, sql } from 'drizzle-orm'
 import type { ArticleParticipationRow, ArticleStats } from '@jushuo/shared'
 
 import { db } from '../db'
+import { confirmedParticipation } from './participation-filter'
 import { participations, users } from '../db/schema'
 
 /**
@@ -62,14 +63,14 @@ export async function listArticleParticipations(
       })
       .from(participations)
       .leftJoin(users, eq(users.id, participations.userId))
-      .where(eq(participations.articleId, articleId))
+      .where(and(confirmedParticipation, eq(participations.articleId, articleId)))
       .orderBy(...orderBy)
       .limit(opts.limit)
       .offset(opts.offset),
     db
       .select({ n: count() })
       .from(participations)
-      .where(eq(participations.articleId, articleId)),
+      .where(and(confirmedParticipation, eq(participations.articleId, articleId))),
   ])
 
   const items: ArticleParticipationRow[] = rows.map((r) => ({
@@ -116,7 +117,7 @@ export async function listArticleStats(articleIds: string[]): Promise<ArticleSta
       low: min(participations.bestScore),
     })
     .from(participations)
-    .where(inArray(participations.articleId, ids))
+    .where(and(confirmedParticipation, inArray(participations.articleId, ids)))
     .groupBy(participations.articleId)
 
   const byId = new Map(rows.map((r) => [r.articleId, r]))

@@ -1,6 +1,7 @@
-import { count, eq } from 'drizzle-orm'
+import { and, count, eq } from 'drizzle-orm'
 
 import { db } from '../db'
+import { confirmedParticipation } from './participation-filter'
 import { articles, favorites, participations, submissions } from '../db/schema'
 
 /**
@@ -34,7 +35,7 @@ export interface ArticleRefs {
 /** 这条句子被多少用户数据引用（删除前告诉人"有这些历史，它们会留着"） */
 export async function articleRefsOf(articleId: string): Promise<ArticleRefs> {
   const [s] = await db.select({ n: count() }).from(submissions).where(eq(submissions.articleId, articleId))
-  const [p] = await db.select({ n: count() }).from(participations).where(eq(participations.articleId, articleId))
+  const [p] = await db.select({ n: count() }).from(participations).where(and(confirmedParticipation, eq(participations.articleId, articleId)))
   const [f] = await db.select({ n: count() }).from(favorites).where(eq(favorites.articleId, articleId))
   return {
     submissions: Number(s?.n ?? 0),

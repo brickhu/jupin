@@ -3,6 +3,7 @@ import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
 import { normalizeLevel, normalizeTags } from '@jushuo/shared'
 import type { FavoriteItem, FavoritesResponse } from '@jushuo/shared'
 import { db } from '../db'
+import { confirmedParticipation } from '../services/participation-filter'
 import { articles, participations } from '../db/schema'
 import type { Variables } from '../middleware/auth'
 import { loadArticleContent } from '../services/content'
@@ -138,7 +139,7 @@ favoritesRoutes.openapi(favoriteListRoute, async (c) => {
         attempts: participations.attempts,
       })
       .from(participations)
-      .where(and(eq(participations.userId, userId), inArray(participations.articleId, ids))),
+      .where(and(confirmedParticipation, eq(participations.userId, userId), inArray(participations.articleId, ids))),
   ])
   const meta = new Map(metaRows.map((r) => [r.id, r]))
   const mine = new Map(mineRows.map((r) => [r.articleId, r]))

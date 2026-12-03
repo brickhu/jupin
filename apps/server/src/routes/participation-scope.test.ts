@@ -54,7 +54,7 @@ const ARENA_WIDE_ALLOWED: Array<{ file: string; nth: number; why: string }> = [
   },
   {
     file: 'services/participations.ts',
-    nth: 2,
+    nth: 3,
     why:
       'participationRecordById：按**地址**取一行（公开的参与详情 `GET /api/participation/{id}`）。' +
       '⚠️ 它刻意只按 id 查 —— 那个地址本身就是 (user_id, article_id) 的派生值（见 db/schema.ts 与迁移 0057），' +

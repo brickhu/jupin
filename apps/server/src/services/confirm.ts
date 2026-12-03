@@ -4,8 +4,8 @@ import { getStorage } from '../storage'
 import { db } from '../db'
 import { participations, submissions } from '../db/schema'
 import { claimCookies, readCookies } from './cookies'
-import { applyConfirmation, syncParticipation } from './participations'
-import { getBestExcluding } from './leaderboard'
+import { applyConfirmation, recordConfirmationStats, syncParticipation } from './participations'
+import { getBestExcluding, getRank } from './leaderboard'
 import { mergeWeakPoints, weakPointsOf } from './weak-points'
 import type { CookieView, WeakPoint, WordScore } from '@jushuo/shared'
 
@@ -115,10 +115,12 @@ export async function confirmSubmission(
    * ⚠️ `confirmed_at IS NULL` 这个条件让它**幂等** —— 重复确认不会把时间往后推
    *    （"第一次确认为准"，与 claim 的重复领取同口径）。
    */
-  await db
+  const marked = await db
     .update(submissions)
     .set({ confirmedAt: new Date() })
     .where(and(eq(submissions.id, submissionId), isNull(submissions.confirmedAt)))
+  /** ⚠️ 只有**本次真的标记成功**才累加统计 —— 否则重复确认会把同一份成绩单算两次 */
+  const freshConfirm = Number((marked as unknown as { affectedRows?: number })?.affectedRows ?? 0) > 0
 
   /**
    * ⑤ **薄弱词汇累计**：`新的 = 老的 + 这份成绩单的`（合并，不是覆盖）。
@@ -157,6 +159,15 @@ export async function confirmSubmission(
     audioUrl: row.audioUrl,
     audioDurationMs: row.audioDurationMs,
   })
+
+  /**
+   * ⑦.5 ⭐ **词汇积分表 / 错误分布 / 名次快照**（用户 2026-12-03 定）：
+   *   · wordStats：按词形累加 `sum += score, count += 1`（读时 avg = sum/count）；
+   *   · errorStats：按音素累加读错次数（`badPhones` 每个 +1）；
+   *   · lastRank：确认那一刻的名次与人数（用来算「距上次参与名次变化」）；
+   *   · 顺手把 `pendingSubmissionId` 清掉、`status` 转 confirmed（三态从此进「已参与」）。
+   */
+  if (freshConfirm) await recordConfirmationStats(userId, row.articleId, parseWordScores(row.wordScores))
 
   // ⑧ 语音清理：只留参与记录指着的那一份（没被采纳的那份就在这里被删）
   const audioPurged = await purgeSupersededAudio(userId, row.articleId)
