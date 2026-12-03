@@ -109,6 +109,9 @@ const PAGE_SIZE = 20
  */
 const MAX_CARDS = 60
 
+/** ⭐ 滑屏时顶栏/底部按钮开始淡出的位移阈值（px）——过了这个量就整段做一个 100%→0% 动画 */
+const CHROME_FADE_PX = 80
+
 /** ⭐ 每滑过几句插一屏广告（用户 2026-11-29：滑几个就出一个，可以略过） */
 const AD_EVERY = 6
 
@@ -528,11 +531,8 @@ Page({
   scratch: {
     offset: 0,
     seen: {} as Record<string, true>,
-    /** ⭐ 滑屏淡出的节流时间戳 */
-    chromeAt: 0,
-    /** ⭐ 拖拽起点（px） */
-    dragX: 0,
-    dragY: 0,
+    /** ⭐ 这一次手势里顶栏/底部按钮是否已经淡出过（防止重复触发动画） */
+    chromeFaded: false,
     /** ⭐ 落屏后恢复透明度的兜底定时器 */
     chromeTimer: null as ReturnType<typeof setTimeout> | null,
     viewTimer: null as ReturnType<typeof setTimeout> | null,
@@ -1184,12 +1184,7 @@ Page({
 
   // ── 滑屏 ────────────────────────────────────────────────────
   /** ⭐ 手指一碰 swiper 就标记「滑动中」（bindchange 要等 current 变了才来，来不及挡 store 广播） */
-  onFeedTouchStart(e?: WechatMiniprogram.TouchEvent) {
-    const t = e?.touches?.[0]
-    this.scratch.dragX = Number(t?.clientX ?? 0)
-    this.scratch.dragY = Number(t?.clientY ?? 0)
-    /** ⭐ 拖拽中透明度要**即时**跟手，不能走 220ms 过渡 */
-    this.setData({ chromeAnim: false })
+  onFeedTouchStart() {
     if (this.scratch.chromeTimer !== null) {
       clearTimeout(this.scratch.chromeTimer)
       this.scratch.chromeTimer = null
@@ -1207,27 +1202,25 @@ Page({
   },
 
   /**
-   * ⭐⭐ **拖拽过程中让顶栏 / 底部按钮跟着位移淡出**（用户 2026-12-04 定）。
+   * ⭐⭐ **滑屏时的顶栏 / 底部按钮：过阈值就做一次整段淡出**（用户 2026-12-04 定）。
    *
-   * ⚠️⚠️ 驱动来源是 swiper 的 **transition 事件**（`e.detail.dy` = 手指/内容位移），
-   *    **不是 touchmove**：swiper 是原生组件，会自己吃掉滑动手势，
-   *    bindtouchmove 在真机上基本收不到（所以上一版"没生效"）。
-   *    transition 在滑动过程中持续触发，正好用来做"跟手透明度"。
+   * 口径（不是"跟手连续变化"）：
+   *    ① 拖动位移超过 `CHROME_FADE_PX` ⇒ 触发**一次** 100% → 0% 的过渡（之后不再重复）；
+   *    ② 用户松手回弹到原句 或 落到新句、且新句容器**回到原位**后 ⇒ 0% → 100% 过渡；
+   *    ③ 没到阈值 ⇒ 什么都不动。
+   *
+   * ⚠️ 驱动来源是 swiper 的 **transition 事件**（`e.detail.dy`）——
+   *    原生 swiper 会吃掉 touchmove，真机上那个事件收不到；
+   *    transition 在滑动过程中持续触发，正好用来判断"有没有过阈值"。
    */
   onFeedTransition(e: WechatMiniprogram.CustomEvent<{ dy?: number; dx?: number }>) {
     const dy = Math.abs(Number(e.detail?.dy ?? 0))
     const dx = Math.abs(Number(e.detail?.dx ?? 0))
-    if (dy < 8 || dy <= dx) return
-    const now = Date.now()
-    if (now - this.scratch.chromeAt < 16) return
-    this.scratch.chromeAt = now
-    /** 一整屏高度的 32% 视为"拖满了"（再大也没有意义，最多到 0） */
-    const h = Number(this.scratch.win?.windowHeight ?? 0) || 640
-    const p = Math.min(1, dy / (h * 0.32))
-    const next = Math.max(0, Math.min(1, 1 - p))
-    if (this.data.chromeAnim) this.setData({ chromeAnim: false })
-    if (Math.abs(next - this.data.chromeOpacity) < 0.03) return
-    this.setData({ chromeOpacity: next })
+    if (dy < CHROME_FADE_PX || dy <= dx) return
+    if (this.scratch.chromeFaded) return
+    this.scratch.chromeFaded = true
+    /** 过渡开着才会"动画"过去；否则是瞬间跳 */
+    this.setData({ chromeAnim: true, chromeOpacity: 0 })
   },
 
   /** ⭐ 打滑后把顶栏/底部按钮淡回 100%（落屏时调用；另有 450ms 兜底） */
@@ -1236,10 +1229,12 @@ Page({
       clearTimeout(this.scratch.chromeTimer)
       this.scratch.chromeTimer = null
     }
-    if (this.data.chromeOpacity >= 1) {
+    if (!this.scratch.chromeFaded) {
       this.setData({ chromeAnim: true })
       return
     }
+    /** ⭐ 回弹 / 落屏 ⇒ 0% → 100% 过渡，并清掉"已淡出"标记，下一次手势可以再触发 */
+    this.scratch.chromeFaded = false
     this.setData({ chromeAnim: true, chromeOpacity: 1 })
   },
 
