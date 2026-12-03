@@ -393,8 +393,12 @@ Page({
     onAd: false,
     /** ⭐ 当前停在收尾屏（全部浏览完）—— dock 也不出现 */
     onEnding: false,
-    /** ⭐ 顶栏 / 底部按钮区的透明度：滑屏时跟手淡出，落屏后淡回 100% */
-    chromeOpacity: 1,
+    /**
+     * ⭐ 顶栏 / 底部按钮区的透明度。
+     *    · 首屏从 0 开始：加载完成后 0% → 100% 过渡进来（用户 2026-12-04 定）；
+     *    · 滑屏时跟手淡出，落屏后再淡回 100%。
+     */
+    chromeOpacity: 0,
     /** ⭐ 透明度是否走过渡（拖拽中 false，落屏后 true） */
     chromeAnim: true,
     /**
@@ -598,7 +602,10 @@ Page({
      *    「句子正在加载中」，让用户看到内容或错误态 —— 不能永远停在那句话上。
      */
     setTimeout(() => {
-      if (this.scratch && !this.scratch.destroyed && !this.data.feedReady) this.setData({ feedReady: true })
+      if (this.scratch && !this.scratch.destroyed && !this.data.feedReady) {
+        /** ⭐ 兜底放行时也要把顶栏/底部按钮淡进来（否则一直透明） */
+        this.setData({ feedReady: true, chromeAnim: true, chromeOpacity: 1 })
+      }
     }, 8000)
     /**
      * ⭐ 把**本机记住的「刷过的句子」**灌进 `seen`：
@@ -847,7 +854,13 @@ Page({
     } catch (err) {
       if (cards.length === 0) {
         /** 首屏彻底失败：放行去显示错误态，不能一直停在加载中 */
-        this.setData({ loadingFeed: false, feedError: (err as Error).message || '没连上服务器', feedReady: true })
+        this.setData({
+          loadingFeed: false,
+          feedError: (err as Error).message || '没连上服务器',
+          feedReady: true,
+          chromeAnim: true,
+          chromeOpacity: 1,
+        })
         return
       }
     }
@@ -886,7 +899,11 @@ Page({
     } catch {
       /* 预热失败不拦首屏 */
     } finally {
-      if (this.scratch && !this.scratch.destroyed) this.setData({ feedReady: true })
+      if (this.scratch && !this.scratch.destroyed) {
+        this.setData({ feedReady: true })
+        /** ⭐ 首屏就绪：顶栏 / 底部按钮 0% → 100% 淡入 */
+        this.setData({ chromeAnim: true, chromeOpacity: 1 })
+      }
     }
   },
 
@@ -1190,24 +1207,25 @@ Page({
   },
 
   /**
-   * ⭐⭐ **滑屏时顶栏 / 底部按钮跟着位移淡出**（用户 2026-12-04 定）：
-   *    上（下）滑的位移越大，透明度越接近 0；落屏后（animationfinish）再淡回 100%。
-   *    ⚠️ 只认**竖直**方向（横向位移更大时不动）；
-   *    ⚠️ 节流 ~30fps，避免每帧 setData 卡顿。
+   * ⭐⭐ **拖拽过程中让顶栏 / 底部按钮跟着位移淡出**（用户 2026-12-04 定）。
+   *
+   * ⚠️⚠️ 驱动来源是 swiper 的 **transition 事件**（`e.detail.dy` = 手指/内容位移），
+   *    **不是 touchmove**：swiper 是原生组件，会自己吃掉滑动手势，
+   *    bindtouchmove 在真机上基本收不到（所以上一版"没生效"）。
+   *    transition 在滑动过程中持续触发，正好用来做"跟手透明度"。
    */
-  onFeedTouchMove(e: WechatMiniprogram.TouchEvent) {
-    const t = e.touches?.[0]
-    if (!t) return
-    const dx = Math.abs(Number(t.clientX) - this.scratch.dragX)
-    const dy = Math.abs(Number(t.clientY) - this.scratch.dragY)
+  onFeedTransition(e: WechatMiniprogram.CustomEvent<{ dy?: number; dx?: number }>) {
+    const dy = Math.abs(Number(e.detail?.dy ?? 0))
+    const dx = Math.abs(Number(e.detail?.dx ?? 0))
     if (dy < 8 || dy <= dx) return
     const now = Date.now()
-    if (now - this.scratch.chromeAt < 33) return
+    if (now - this.scratch.chromeAt < 16) return
     this.scratch.chromeAt = now
     /** 一整屏高度的 32% 视为"拖满了"（再大也没有意义，最多到 0） */
     const h = Number(this.scratch.win?.windowHeight ?? 0) || 640
     const p = Math.min(1, dy / (h * 0.32))
     const next = Math.max(0, Math.min(1, 1 - p))
+    if (this.data.chromeAnim) this.setData({ chromeAnim: false })
     if (Math.abs(next - this.data.chromeOpacity) < 0.03) return
     this.setData({ chromeOpacity: next })
   },
