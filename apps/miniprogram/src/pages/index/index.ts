@@ -1205,7 +1205,13 @@ Page({
       if (this.data.paused) {
         resumeAudio()
         this.setData({ paused: false })
-        this.startKaraoke(slide, this.scratch.timing[slide.articleId] ?? null)
+        /**
+         * ⭐ 继续播放：把**暂停点**传进去，逐词高亮从那里接着走
+         *    （否则 estimate 分支会从第一个词重新开始 —— 用户 2026-12-03 报的）。
+         */
+        this.startKaraoke(slide, this.scratch.timing[slide.articleId] ?? null, {
+          fromMs: playbackTime() * 1000,
+        })
         return
       }
       pauseAudio()
@@ -1321,6 +1327,7 @@ Page({
   startKaraoke(
     slide: Slide,
     env?: { starts: number[]; frameMs: number; levels: number[] } | null,
+    opts: { fromMs?: number } = {},
   ) {
     this.stopKaraoke()
     const words = slide.words
@@ -1331,9 +1338,25 @@ Page({
      * ⭐ 有逐词时间戳就用**真实时间点**（生成标准音时 FishAudio 的对齐数据）；
      *    没有才退回"按词长均摊"。两者长度必须一致，否则宁可估算。
      */
+    /**
+     * ⭐⭐ **从当前播放位置起算**（用户 2026-12-03 定）：
+     *    暂停后继续播放时，逐词高亮必须从暂停处接着走，不能从第一个词重新开始。
+     *    `playbackTime()` 是音频的真实进度 —— 暂停时它停在暂停点、重新开始时从那里继续，
+     *    所以**播放与暂停用同一套起点**：不写死 0，也不写死 `-1`（那会闪一下全暗）。
+     */
+    const posMs = Math.max(0, opts.fromMs ?? 0)
+    /** 按当前进度算出"已读到第几个词"，用它作为初始值（暂停恢复时不会从 0 重来） */
+    const idxAt = (starts: number[]): number => {
+      let idx = -1
+      for (let i = 0; i < starts.length; i++) {
+        if (posMs >= (starts[i] ?? 0)) idx = i
+      }
+      return idx
+    }
+
     if (env && env.starts.length === words.length) {
       const token = ++this.scratch.karaokeToken
-      this.setData({ activeWordId: slide.articleId, activeWord: -1 })
+      this.setData({ activeWordId: slide.articleId, activeWord: idxAt(env.starts) })
       this.scratch.karaokeTimer = setInterval(() => {
         if (this.scratch.karaokeToken !== token) return
         /** ⭐ 用**音频真实进度**（不是墙钟）—— 暂停再继续时高亮才对得上 */
@@ -1375,8 +1398,9 @@ Page({
     }
 
     const token = ++this.scratch.karaokeToken
-    const t0 = Date.now()
-    this.setData({ activeWordId: slide.articleId, activeWord: -1 })
+    /** ⚠️ 起点往回拨 `posMs`：估算计时器也要"从暂停处接着走" */
+    const t0 = Date.now() - posMs
+    this.setData({ activeWordId: slide.articleId, activeWord: idxAt(starts) })
     this.scratch.karaokeTimer = setInterval(() => {
       if (this.scratch.karaokeToken !== token) return
       const t = Date.now() - t0
