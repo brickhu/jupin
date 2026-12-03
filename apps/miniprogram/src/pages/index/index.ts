@@ -2429,7 +2429,17 @@ Page({
     this.setData({ checkPanelBusy: true })
     try {
       const res = await confirmSubmission(sid)
-      this.setData({ checkPanelBusy: false, checkPanel: { visible: false } })
+      /**
+       * ⭐ 确认成功 ⇒ **收起面板 + 切 pb**（用户 2026-12-04 定）：
+       *    ⚠️ 必须在这里显式切 —— 面板可能是从 `checking` 的背后弹出的，
+       *       不切的话关掉面板后底部还停在「口语检测中」。
+       */
+      this.setData({
+        checkPanelBusy: false,
+        checkPanel: { visible: false },
+        phase: 'pb',
+        dockPendingText: '',
+      })
       /** ⚠️ 让 flow 把本地缓存清掉（它可能还认为这一把待确认） */
       this.flow()?.onConfirmedExternally()
       if (slide) {
@@ -2455,9 +2465,13 @@ Page({
           this.syncNavState()
           this.animateEnergy(after)
         })
-    } catch (err) {
+    } catch {
+      /**
+       * ⭐ 失败 ⇒ **面板不关**、按钮恢复可点，只给一句提示（用户 2026-12-04 定）。
+       *    ⚠️ 保持面板 = 让用户能直接再点一次，不用重新走一遍待确认入口。
+       */
       this.setData({ checkPanelBusy: false })
-      wx.showToast({ title: (err as Error).message || '确认没成功，再点一次', icon: 'none' })
+      wx.showToast({ title: '更新战绩失败', icon: 'none' })
     }
   },
   /** 面板被取消（遮罩/返回）⇒ 收起面板，仍留在 pb 态（战绩已经算数） */
