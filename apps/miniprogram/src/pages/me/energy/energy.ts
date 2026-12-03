@@ -388,6 +388,11 @@ Page({
    */
   onAdReward() {
     if (this.data.adRewarding) return
+    /** ⭐ 能量已经满了 ⇒ 没什么可补的，直接不给看（按钮本身也是禁用态） */
+    if (Number(this.data.energy) >= (Number(this.data.dailyFloor) || 100)) {
+      wx.showToast({ title: '能量已经是满的', icon: 'none' })
+      return
+    }
     const ad = ensureRewardedAd()
     if (!ad) {
       wx.showToast({ title: '当前微信版本暂不支持广告，升级微信后再试', icon: 'none' })
