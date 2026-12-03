@@ -1252,9 +1252,7 @@ Page({
     const id = slide.articleId
     if (this.data.playingId === id) {
       stopAudio()
-      /** ⚠️ 同上：高亮与 playingId 一次清掉，避免闪一帧 50% */
-      this.stopKaraoke(true)
-      this.setData({ playingId: '', paused: false, activeWord: -1, activeWordId: '' })
+      this.finishPlayback(id)
       return
     }
     if (this.data.loadingId === id) {
@@ -1289,17 +1287,7 @@ Page({
        *    不是"播完" —— 所以这里**不能**在 await 之后收高亮（那等于刚亮就灭）。
        *    收尾只走两处：① 下面的 onEnded 回调；② catch。
        */
-      await playAudioUrl(src, '标准音', () => {
-        /**
-         * ⚠️ 收尾必须**一次 setData** 同时清 `playingId` 与 `activeWord`：
-         *    先清高亮、后清 playingId 的话，中间会渲染出一帧「还在播 + activeWord=-1」
-         *    ⇒ 全部词闪一下 50%（用户 2026-12-03 报的）。
-         */
-        this.stopKaraoke(true)
-        if (this.data.playingId === id) {
-          this.setData({ playingId: '', paused: false, activeWord: -1, activeWordId: '' })
-        }
-      })
+      await playAudioUrl(src, '标准音', () => this.finishPlayback(id))
     } catch (err) {
       this.stopKaraoke()
       if (this.data.loadingId === id) this.setData({ loadingId: '' })
@@ -1409,7 +1397,7 @@ Page({
           if (Math.abs(next - this.data.npLevel) >= 0.03) patch.npLevel = next
         }
         if (Object.keys(patch).length > 0) this.setData(patch)
-        if (t > duration + 200) this.stopKaraoke()
+        if (t > duration + 200) this.finishPlayback(slide.articleId)
       }, 40)
       return
     }
@@ -1440,7 +1428,7 @@ Page({
         if (t >= (starts[i] ?? 0)) idx = i
       }
       if (idx !== this.data.activeWord) this.setData({ activeWord: idx })
-      if (t > duration + 200) this.stopKaraoke()
+      if (t > duration + 200) this.finishPlayback(slide.articleId)
     }, 60)
   },
 
@@ -1456,6 +1444,22 @@ Page({
     this.setData({ loadingId: '', playingId: '', playingMine: '', paused: false })
     stopAudio()
     this.stopKaraoke()
+  },
+
+  /**
+   * ⭐⭐ **播放结束的统一收尾**（用户 2026-12-04 定）。
+   *
+   * ⚠️⚠️ 必须**一次 setData** 同时清 `playingId` 与 `activeWord`：
+   *    先 `stopKaraoke()`（把 activeWord 清成 -1）再清 playingId 的话，
+   *    中间会渲染出一帧「还在播 + 没有任何词读过」⇒ 全部词闪一下 50%，
+   *    下一帧才整体变 100%（用户反复报的那个"播完闪一下"）。
+   * ⚠️ 计时器到结尾时也走这里：它比音频的 onEnded 早几十毫秒，
+   *    如果在那里单独清高亮，就会在 playingId 还在时闪一帧 50%。
+   */
+  finishPlayback(articleId: string) {
+    this.stopKaraoke(true)
+    if (this.data.playingId !== articleId) return
+    this.setData({ playingId: '', paused: false, activeWord: -1, activeWordId: '' })
   },
 
   stopKaraoke(keepWord = false) {
