@@ -180,7 +180,7 @@
   <check-sheet show="{{checkPanel.visible}}" score-text="{{checkScoreText}}"
                prev-text="{{checkPrev >= 0 ? checkPrev : ''}}"
                dur-text="{{checkPanelDur}}" dims="{{checkDims}}" word-views="{{checkPanelViews}}"
-               btn-text="{{checkPanelBtn}}" hint="{{checkHint}}"
+               btn-text="{{checkPanelBtn}}" hint="{{checkHint}}" busy="{{checkPanelBusy}}"
                bind:confirm="onCheckConfirm" bind:close="onCheckConfirmClose" />
 
   <!-- ⭐ 已参与胶囊 → 战绩面板（设计图右侧）：讯飞四维 + 逐词 + 重新朗读 -->

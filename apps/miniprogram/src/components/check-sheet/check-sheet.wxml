@@ -21,10 +21,12 @@
     </view>
 
     <!-- 主按钮：更新 / 保留 -->
-    <view class="mt-8 rounded-full bg-primary text-primary-on flex items-center justify-center h-[96rpx]"
+    <!-- ⭐ 确认按钮：请求在飞 ⇒ 置灰 + 转圈，避免重复提交 -->
+    <view class="mt-8 rounded-full bg-primary text-primary-on flex items-center justify-center h-[96rpx] {{busy ? 'opacity-60' : ''}}"
           bindtap="onConfirm">
-      <ui-icon class="text-[36rpx] mr-2" name="local:checked-outline" />
-      <text class="text-[30rpx]">{{btnText}}</text>
+      <view wx:if="{{busy}}" class="cs-spin"></view>
+      <ui-icon wx:else class="text-[36rpx] mr-2" name="local:checked-outline" />
+      <text class="text-[30rpx] {{busy ? 'ml-2' : ''}}">{{busy ? '正在更新战绩…' : btnText}}</text>
     </view>
 
     <text wx:if="{{hint}}" class="block mt-4 text-center text-[24rpx] text-page-on_50">{{hint}}</text>

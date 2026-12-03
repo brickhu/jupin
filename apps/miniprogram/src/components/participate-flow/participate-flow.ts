@@ -963,6 +963,23 @@ Component({
       }
     },
 
+    /**
+     * ⭐ 宿主**自己**把这一把确认了（待确认入口拿到的 submissionId 不在 flow 的缓存里）——
+     *    这里只负责清本地缓存与覆盖态，不发请求。
+     */
+    onConfirmedExternally() {
+      const articleId = this.data.articleId
+      this.data.scratch.playSeq++
+      clearParticipate(articleId)
+      this.data.scratch.cache = null
+      this.data.scratch.pendingScore = null
+      this.data.scratch.resultOf = ''
+      this.data.scratch.pendingDurationMs = 0
+      this.data.scratch.popped = ''
+      this.setData({ panelVisible: false, recorderVisible: false })
+      this.restore()
+    },
+
     /** 关掉面板（忽略）⇒ 状态**仍是 scored**，点分数/› 可以再开（见 onOpenPanel） */
     onPanelClose() {
       this.setData({ panelVisible: false })

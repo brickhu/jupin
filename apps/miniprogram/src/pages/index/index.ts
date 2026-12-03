@@ -10,6 +10,7 @@ import {
   fetchFavorited,
   fetchParticipationSubmissions,
   fetchSubmissionAudio,
+  confirmSubmission,
   fetchSubmissionStatus,
   fetchTags,
   fetchToday,
@@ -371,6 +372,8 @@ Page({
     /** ⭐ 原声播放时的逐词高亮：当前读到第几个词（-1 = 没有） */
     activeWordId: '',
     activeWord: -1,
+    /** ⭐ 待确认面板的确认按钮正在请求 */
+    checkPanelBusy: false,
     /** ⭐ 当前屏的标准音还在取（显示系统底色 + 居中 spinner） */
     slideLoading: false,
     /** ⭐ 音频没就绪时锁住滑动（只在动画结束后置上，避免中途切断手势造成回弹） */
@@ -2402,10 +2405,56 @@ Page({
     this.flow()?.onConfirm()
   },
   /** 状态 4：确认/保留战绩 ⇒ 回到 idle（结算由 flow 完成） */
-  onCheckConfirm() {
+  /**
+   * ⭐⭐ **确认 = 页面自己发请求**（用户 2026-12-03 定）：
+   *    点头立刻置灰 + 转圈 → 调 confirm → 成功后收起面板、重画 pb、toast 饼干；
+   *    失败则恢复按钮并提示。
+   *    ⚠️ 不走 flow 的 onPanelConfirm：待确认入口是页面自己取的状态，
+   *      flow 的缓存里可能没有这一把（那样点了会"没反应"）。
+   */
+  async onCheckConfirm() {
+    if (this.data.checkPanelBusy) return
+    const sid = this.data.checkSubmissionId
+    if (!sid) {
+      wx.showToast({ title: '没有可确认的成绩', icon: 'none' })
+      return
+    }
     /** ⭐ 确认完要**留在 pb**：flow 的 restore 会抛 try/retry，用这个标记挡住 */
     this.scratch.pbHold = true
-    this.flow()?.onPanelConfirm()
+    this.setData({ checkPanelBusy: true })
+    try {
+      const res = await confirmSubmission(sid)
+      this.setData({ checkPanelBusy: false, checkPanel: { visible: false } })
+      /** ⚠️ 让 flow 把本地缓存清掉（它可能还认为这一把待确认） */
+      this.flow()?.onConfirmedExternally()
+      const slide = this.activeSlide()
+      if (slide) {
+        await refreshParticipation(slide.articleId)
+        const rec = me.participationOf(slide.articleId).record
+        if (rec) {
+          this.applyRecordToPb(rec, slide.articleId)
+          this.updatePbRank(slide.articleId)
+          void this.resolvePbVoiceSrc(rec.bestSubmissionId ?? '')
+        }
+      }
+      /** ⭐ 饼干到账提示 */
+      const earned = Number(res.claimed ?? 0)
+      if (earned > 0) wx.showToast({ title: '+' + earned + '🍪', icon: 'none' })
+      /** ⭐ 能量动画（与确认后的旧路径一致） */
+      const before = this.data.energyPct
+      this.scratch.animatingEnergy = true
+      void refreshMe()
+        .catch(() => {})
+        .finally(() => {
+          const user = me.getState().userInfo as { energy?: number } | null
+          const after = typeof user?.energy === 'number' ? user.energy : before
+          this.syncNavState()
+          this.animateEnergy(after)
+        })
+    } catch (err) {
+      this.setData({ checkPanelBusy: false })
+      wx.showToast({ title: (err as Error).message || '确认没成功，再点一次', icon: 'none' })
+    }
   },
   /** 面板被取消（遮罩/返回）⇒ 收起面板，仍留在 pb 态（战绩已经算数） */
   onCheckConfirmClose() {

@@ -23,10 +23,14 @@ Component({
     btnText: { type: String, value: '更新战绩' },
     /** 按钮下面的说明 */
     hint: { type: String, value: '' },
+    /** ⭐ 正在提交确认：按钮置灰 + 转圈 */
+    busy: { type: Boolean, value: false },
   },
   data: {},
   methods: {
     onConfirm() {
+      /** ⚠️ 请求在飞时忽略重复点击（确认是写操作，双击会发两次） */
+      if (this.data.busy) return
       this.triggerEvent('confirm')
     },
     onClose() {
