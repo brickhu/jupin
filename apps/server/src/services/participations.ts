@@ -6,6 +6,7 @@ import type { ScoreDimensions, WordScore } from '@jushuo/shared'
 import type { ArticleTheme, ArticleWordItem, ParticipationRecord, ScoreParts, WeakPoint } from '@jushuo/shared'
 import { countedAsRecord } from './record-rule'
 import { getRank } from './leaderboard'
+import { playbackRefOf } from './recording'
 import { confirmedParticipation } from './participation-filter'
 
 import { articles, participations, submissions } from '../db/schema'
@@ -797,6 +798,8 @@ export async function participationRecordOf(
        */
       scoreParts: participations.scoreParts,
       audioUrl: participations.audioUrl,
+      /** ⭐ 被采纳那份的 audioKey —— 用来现场解析出**可播地址**（见下方 attachPlayableAudio） */
+      bestAudioKey: submissions.audioKey,
       /** ⚠️ 映射函数读的是 bestDurationMs（记录里的字段名），这里按名取，别让时长恒为 0 */
       bestDurationMs: participations.audioDurationMs,
       bestSubmissionId: participations.bestSubmissionId,
@@ -812,5 +815,27 @@ export async function participationRecordOf(
     .limit(1)
 
   if (!row) return null
-  return toParticipationRecord(await withPending(row), await getRank(articleId, userId))
+  const record = toParticipationRecord(await withPending(row), await getRank(articleId, userId))
+  /** ⭐ 把「录音」换成**可播地址**（服务端现场解析，客户端直接用，不用再拿 submissionId 去换） */
+  record.audio = await playableAudioOf(row.bestSubmissionId, row.bestAudioKey, record.bestDurationMs)
+  return record
+}
+
+/**
+ * ⭐⭐ 参与记录里的录音 = **可播地址**。
+ *
+ * ⚠️ 落库的 `audio_url` 不可靠：本地存储时它恒为 null（只有 audioKey），
+ *    云端还可能是会过期的临时地址 —— 所以统一走 `playbackRefOf` **现场解析**：
+ *    · 云存储 → fileID（客户端播放器会换成临时地址）
+ *    · 本地   → `/media/recording/<sid>`（客户端播放器会补基地址）
+ * ⚠️ 解析不出来（文件已被清）⇒ null，客户端只显示时长、不给播。
+ */
+async function playableAudioOf(
+  bestSubmissionId: string | null | undefined,
+  bestAudioKey: string | null | undefined,
+  durationMs: number,
+): Promise<{ url: string; durationMs: number } | null> {
+  if (!bestSubmissionId || !bestAudioKey) return null
+  const ref = await playbackRefOf(bestSubmissionId, bestAudioKey)
+  return ref ? { url: ref.src, durationMs } : null
 }

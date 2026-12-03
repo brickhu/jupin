@@ -15,8 +15,8 @@
       <!-- recorded / checking：刚录的那一段 -->
       <user-voice wx:elif="{{phase !== 'pb'}}" src="{{voiceSrc}}" submissionId="{{voiceSubmissionId}}" durationMs="{{voiceDurMs}}"
                   bind:playing="onVoicePlaying" bind:error="onVoiceError" />
-      <!-- ⭐ pb：与 recorded / checking 同一个 user-voice 组件（按 submissionId 取音 + 时长） -->
-      <user-voice wx:else submissionId="{{checkSubmissionId}}" durationMs="{{checkDurMs}}"
+      <!-- ⭐ pb：与 recorded / checking 同一个 user-voice 组件；地址来自**参与记录** -->
+      <user-voice wx:else src="{{checkAudioSrc}}" submissionId="{{checkSubmissionId}}" durationMs="{{checkDurMs}}"
                   bind:playing="onVoicePlaying" bind:error="onVoiceError" />
     </view>
   </view>

@@ -376,6 +376,8 @@ Page({
     /** ⭐ 原声播放时的逐词高亮：当前读到第几个词（-1 = 没有） */
     activeWordId: '',
     activeWord: -1,
+    /** ⭐ pb 顶部录音的可播地址（**来自参与记录**，服务端已解析好） */
+    checkAudioSrc: '',
     /** ⭐ 待确认面板的确认按钮正在请求 */
     checkPanelBusy: false,
     /** ⭐ 当前屏的标准音还在取（显示系统底色 + 居中 spinner） */
@@ -2164,6 +2166,7 @@ Page({
       wordScores?: { word?: string; score: number; dp?: string }[] | null
       bestSubmissionId?: string
       bestDurationMs?: number
+      audio?: { url: string; durationMs: number } | null
     },
     articleId: string,
   ) {
@@ -2185,6 +2188,8 @@ Page({
       ...(dims.length > 0 ? { checkDims: dims } : {}),
       ...(views.length > 0 ? { checkPanelViews: views, checkWordCls: views.map((v) => v.cls) } : {}),
       checkSubmissionId: rec.bestSubmissionId ?? '',
+      /** ⭐ 录音地址直接用参与记录里的可播地址（不再拿 submissionId 去换） */
+      checkAudioSrc: rec.audio?.url ?? '',
       checkDurMs: Number(rec.bestDurationMs ?? 0),
       checkPanelDur: mmss(Number(rec.bestDurationMs ?? 0)),
     })
