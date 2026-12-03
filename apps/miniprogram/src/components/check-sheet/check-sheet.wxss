@@ -10,3 +10,12 @@
   animation: cs-spin 0.9s linear infinite;
 }
 @keyframes cs-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+/* ⭐ 关闭按钮：右侧 44rpx 图标，外扩一圈点击热区 */
+.cs-close {
+  padding: 8rpx;
+  margin: -8rpx -8rpx -8rpx 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}

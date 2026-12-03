@@ -34,6 +34,8 @@ Component({
       this.triggerEvent('confirm')
     },
     onClose() {
+      /** ⚠️ 确认请求在飞时关闭不可用（避免"请求还在跑、面板已经没了"） */
+      if (this.data.busy) return
       this.triggerEvent('close')
     },
     noop() {},

@@ -2474,9 +2474,36 @@ Page({
       wx.showToast({ title: '更新战绩失败', icon: 'none' })
     }
   },
-  /** 面板被取消（遮罩/返回）⇒ 收起面板，仍留在 pb 态（战绩已经算数） */
+  /**
+   * ⭐ 关闭待确认面板（用户 2026-12-04 定）：
+   *    收起面板 → 回**浏览态**，底部胶囊变成「待确认测评：<分数>」。
+   *    ⚠️ 关闭 ≠ 确认：这一把仍在服务端待确认，胶囊点开还能再确认。
+   *    ⚠️ 确认请求在飞时不可关（按钮侧已挡，这里再兜一层）。
+   */
   onCheckConfirmClose() {
-    this.setData({ checkPanel: { visible: false } })
+    if (this.data.checkPanelBusy) return
+    const slide = this.activeSlide()
+    this.setData({
+      checkPanel: { visible: false },
+      checkPanelBusy: false,
+      phase: 'idle',
+      dockPendingText: this.data.checkScoreText,
+      checkArticleId: '',
+      checkWordCls: [],
+    })
+    /** 拉一次记录：胶囊以记录里的 pendingScore 为准（同时让三态与面板重开都对齐） */
+    if (slide) {
+      void refreshParticipation(slide.articleId).then(() => {
+        const rec = me.participationOf(slide.articleId).record
+        if (this.data.phase !== 'idle') return
+        if (rec?.pendingSubmissionId) {
+          this.setData({
+            dockPendingText:
+              typeof rec.pendingScore === 'number' ? formatScore(rec.pendingScore) : this.data.dockPendingText,
+          })
+        }
+      })
+    }
   },
 
   /** pb 态左键：回句子浏览态 */

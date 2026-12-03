@@ -1,12 +1,14 @@
 <!-- ⭐ 待确认出分面板（设计稿 3.pages/index/unconfirm） -->
 <bottom-sheet show="{{show}}" grab="{{false}}" closable="{{false}}" bind:close="onClose">
   <view class="pb-8">
-    <!-- 头部：左 = 闪光图标；右 = 时长 + 波形 -->
+    <!-- 标题条：左 = 闪光图标 + 「口语测评」；右 = 关闭（请求在飞时不可点） -->
     <view class="flex items-center justify-between mb-4">
-      <ui-icon class="text-[40rpx] text-page-on opacity-70" name="mdi:star-four-points-outline" />
       <view class="flex items-center gap-2">
-        <text class="text-[26rpx] text-page-on">{{durText}}</text>
-        <ui-icon class="text-[32rpx] text-page-on opacity-70" name="local:user-voice" />
+        <ui-icon class="text-[40rpx] text-page-on opacity-70" name="mdi:star-four-points-outline" />
+        <text class="text-[32rpx] font-medium text-page-on">口语测评</text>
+      </view>
+      <view class="cs-close {{busy ? 'opacity-40' : ''}}" catchtap="onClose">
+        <ui-icon class="text-[44rpx] text-page-on" name="mdi:close" />
       </view>
     </view>
 
