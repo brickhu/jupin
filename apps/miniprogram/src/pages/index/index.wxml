@@ -163,6 +163,8 @@
       </view>
     </view>
 
+    <!-- ⭐ 底部提示（原来放头像堆叠的位置）：50% 透明度 -->
+    <text class="dock-hint">上下滑动切换句子</text>
   </view>
 
   <!-- ⭐ 首屏加载：spinner + 文案（夜间模式用 --tk-page-on，即 UnoCSS 的 foreground） -->

@@ -884,3 +884,12 @@
   gap: 12rpx;
   font-size: 30rpx;
 }
+
+/* ⭐ 底部提示：「上下滑动切换句子」—— 放在原来头像堆叠的位置，50% 透明度 */
+.dock-hint {
+  display: block;
+  margin-top: 16rpx;
+  text-align: center;
+  font-size: 24rpx;
+  opacity: 0.5;
+}
