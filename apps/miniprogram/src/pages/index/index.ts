@@ -52,8 +52,8 @@ import * as me from '../../lib/store'
 
 /** 一屏的展示视图 —— 文案在 TS 里拼好，WXML 只负责画 */
 interface Slide {
-  /** 'story' = 一句；'ad' = 原生信息流广告屏（没有参与/录音/点词） */
-  kind: 'story' | 'ad'
+  /** 'story' = 一句；'ad' = 广告屏；'ending' = 全部浏览完的收尾屏（放标签列表） */
+  kind: 'story' | 'ad' | 'ending'
   /** swiper 的稳定 key（广告屏用 ad-<n>） */
   key: string
   articleId: string
@@ -93,6 +93,8 @@ interface Slide {
   scoreText: string
   rank: number
   rankText: string
+  /** ⭐ 收尾屏用的标签名录（其余屏为空数组） */
+  tagItems: { tag: string; count: number }[]
 }
 
 /** 一次拉多少句喂给 feed */
@@ -141,7 +143,13 @@ function adSlide(n: number): Slide {
     scoreText: '',
     rank: 0,
     rankText: '',
+    tagItems: [],
   }
+}
+
+/** ⭐ 收尾屏：全部读完之后停在这里，给一份标签列表（点一个去该分类继续读） */
+function endingSlide(tags: { tag: string; count: number }[]): Slide {
+  return { ...adSlide(0), kind: 'ending', key: 'ending', tagItems: tags }
 }
 
 /** participate-flow 对外暴露的那几个方法（页面通过 selectComponent 调） */
@@ -372,7 +380,10 @@ Page({
     /** ⭐ 原声是否**暂停**（保留位置，再点从暂停处继续） */
     paused: false,
     /** 当前停在一屏广告上（底部 dock / 自动播原声都要让开） */
+    /** 当前停在一屏广告上（底部 dock / 自动播原声都要让开） */
     onAd: false,
+    /** ⭐ 当前停在收尾屏（全部浏览完）—— dock 也不出现 */
+    onEnding: false,
     /** ⭐ 原声播放时的逐词高亮：当前读到第几个词（-1 = 没有） */
     activeWordId: '',
     activeWord: -1,
@@ -537,12 +548,8 @@ Page({
     swiping: false,
     /** ⭐ swiper 的真实 current（bindchange 回传）—— 算 slides 时用它，不用可能滞后的 data.active */
     swiperIdx: 0,
-    /** ⭐ 手指按下时的 Y（判断"往上滑"） */
-    touchStartY: 0,
-    /** ⭐ 手指按下时停在哪一屏（判断这次手势是不是">从最后一屏往外滑"） */
-    touchStartIdx: -1,
-    /** ⭐ 上一次「句子浏览完了」提示的时间（节流，避免连续滑一直弹） */
-    endToastAt: 0,
+    /** ⭐ 收尾屏的标签是否在拉取中 */
+    tagsLoading: false,
     swipeTimer: null as ReturnType<typeof setTimeout> | null,
     /** 滑屏期间被挡下的那次同步，等手指抬起后补一次 */
     pendingSync: false,
@@ -936,6 +943,7 @@ Page({
         scoreText: best >= 0 ? formatScore(best) : '',
         rank: record?.rank ?? 0,
         rankText: record && count > 0 ? '位列 ' + record.rank + '/' + count : '',
+        tagItems: [],
       }
     })
     /**
@@ -950,6 +958,15 @@ Page({
         slides.push(s)
         if ((i + 1) % AD_EVERY === 0 && i + 1 < storySlides.length) slides.push(adSlide(i))
       })
+    }
+    /**
+     * ⭐ **全部浏览完** ⇒ 末尾加一屏收尾屏（标签列表）。
+     * ⚠️ 只在 `hasMore === false` 时加：还有下一页时不该让用户看到"结束"。
+     * ⚠️ 标签还没拉到时先拉一次再重算（拉失败就只显示标题，不拦住）。
+     */
+    if (!this.data.hasMore && storySlides.length > 0) {
+      if (this.data.cats.length === 0) void this.loadTagsForEnding()
+      slides.push(endingSlide(this.data.cats))
     }
 
     /** ⚠️ 用 swiper 回传的真实下标：拖拽期间 data.active 可能还是旧的 —— 用它算会把屏弹回去 */
@@ -1009,6 +1026,22 @@ Page({
     const rpx = Math.round(px * (750 / win.windowWidth))
     /** 上限 32px（64rpx）、下限 20px（40rpx）—— 用户 2026-12-01 定 */
     return Math.max(40, Math.min(64, rpx))
+  },
+
+  /** ⭐ 收尾屏的标签名录（复用分类浮层那份数据；拉一次就够） */
+  async loadTagsForEnding() {
+    if (this.scratch.tagsLoading) return
+    this.scratch.tagsLoading = true
+    try {
+      const r = await fetchTags()
+      this.setData({ cats: r.items.map((t) => ({ tag: t.tag, count: t.count })) })
+      /** 目录到了 ⇒ 重算一次，把标签塞进收尾屏 */
+      this.syncSlides()
+    } catch {
+      /* 拉不到就只显示"浏览完了"标题 */
+    } finally {
+      this.scratch.tagsLoading = false
+    }
   },
 
   /**
@@ -1073,10 +1106,7 @@ Page({
 
   // ── 滑屏 ────────────────────────────────────────────────────
   /** ⭐ 手指一碰 swiper 就标记「滑动中」（bindchange 要等 current 变了才来，来不及挡 store 广播） */
-  onFeedTouchStart(e?: WechatMiniprogram.TouchEvent) {
-    /** ⭐ 记下起点 Y：抬手时用来判断"是不是往上滑"（见 onFeedTouchEnd） */
-    this.scratch.touchStartY = Number(e?.touches?.[0]?.clientY ?? 0)
-    this.scratch.touchStartIdx = this.data.active
+  onFeedTouchStart() {
     this.scratch.swiping = true
     if (this.scratch.swipeTimer !== null) clearTimeout(this.scratch.swipeTimer)
     this.scratch.swipeTimer = setTimeout(() => {
@@ -1087,31 +1117,6 @@ Page({
         this.syncSlides()
       }
     }, 320)
-  },
-
-  /**
-   * ⭐ 手指抬起：如果**已经是最后一屏、且没有更多了**，再往上滑就提示「句子浏览完了」。
-   * ⚠️ 只认「明显的向上滑」（位移 > 40px），点击/轻触不弹；
-   *    2 秒节流，避免用户连续扒拉时反复弹。
-   */
-  onFeedTouchEnd(e: WechatMiniprogram.TouchEvent) {
-    const endY = Number(e.changedTouches?.[0]?.clientY ?? 0)
-    const startY = this.scratch.touchStartY
-    this.scratch.touchStartY = 0
-    if (!startY || !endY) return
-    /** 往上滑 = 结束位置比开始更靠上 */
-    if (startY - endY < 40) return
-    if (this.data.hasMore) return
-    /**
-     * ⚠️⚠️ 判据是「**这次手势从最后一屏开始**」，不是"抬手时正好在最后一屏"：
-     *    从倒数第二屏往上滑到最后一屏时，`active` 在抬手前后可能已经变成最后一屏
-     *    ⇒ 用抬手时的 active 判会误弹（用户要的是**在最后一屏再往外滑**才提示）。
-     */
-    if (this.scratch.touchStartIdx !== this.data.slides.length - 1) return
-    const now = Date.now()
-    if (now - this.scratch.endToastAt < 2000) return
-    this.scratch.endToastAt = now
-    wx.showToast({ title: '句子浏览完了', icon: 'none', duration: 1500 })
   },
 
   /** ⭐ swiper 动画结束 = 这一次滑动真的落定了（比固定延时可靠） */
@@ -1169,9 +1174,24 @@ Page({
     const cur = this.data.slides[active]
     /** ⭐ 滑到广告屏：停原声、不自动播、不拉数据、不绑句子流程 */
     if (cur?.kind === 'ad') {
-      this.setData({ onAd: true, flowArticleId: '', dockJoined: false, submitting: false })
+      this.setData({ onAd: true, onEnding: false, flowArticleId: '', dockJoined: false, submitting: false })
       return
     }
+    /** ⭐ 滑到收尾屏：不播放、不拉数据、底部 dock 也不出现（再往上滑没有内容了） */
+    if (cur?.kind === 'ending') {
+      this.setData({
+        onAd: false,
+        onEnding: true,
+        flowArticleId: '',
+        dockJoined: false,
+        dockPendingText: '',
+        activeId: '',
+        activeBg: 'var(--tk-page, #ffffff)',
+        activeFg: 'var(--tk-page-on, #131311)',
+      } as never)
+      return
+    }
+    this.setData({ onEnding: false })
     if (cur) {
       this.setData({ onAd: false })
       this.setData({

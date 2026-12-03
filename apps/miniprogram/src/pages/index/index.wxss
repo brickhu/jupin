@@ -893,3 +893,47 @@
   font-size: 24rpx;
   opacity: 0.5;
 }
+
+/* ⭐ 收尾屏：全部浏览完 —— 标签列表 */
+.sl-end {
+  background: var(--tk-page, #ffffff);
+  color: var(--tk-page-on, #131311);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.end-body {
+  width: 100%;
+  padding: 0 56rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.end-title {
+  font-family: 'JupinSerif', Georgia, serif;
+  font-size: 56rpx;
+  font-weight: 400;
+}
+.end-sub {
+  margin-top: 16rpx;
+  font-size: 26rpx;
+  opacity: 0.5;
+}
+.end-tags {
+  margin-top: 48rpx;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 20rpx;
+}
+.end-tag {
+  padding: 14rpx 28rpx;
+  border-radius: 999rpx;
+  border: 2rpx solid currentColor;
+  font-size: 26rpx;
+  opacity: 0.75;
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+.end-tag-n { font-size: 22rpx; opacity: 0.5; }

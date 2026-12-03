@@ -23,12 +23,27 @@
 
   <swiper wx:if="{{slides.length > 0 && feedReady}}" class="feed-swiper" vertical="{{true}}" circular="{{false}}"
           duration="260" disable-touch="{{phase !== 'idle' || lockSwipe}}"
-          bindtouchstart="onFeedTouchStart" bindtouchend="onFeedTouchEnd" bindchange="onSwiperChange" bindanimationfinish="onSwiperAnimFinish">
+          bindtouchstart="onFeedTouchStart" bindchange="onSwiperChange" bindanimationfinish="onSwiperAnimFinish">
     <swiper-item wx:for="{{slides}}" wx:key="key">
       <!-- ⭐ 原生信息流广告屏：滑几个出一屏，直接划走即可（只渲染当前屏，避免预加载虚曝光） -->
       <view wx:if="{{item.kind === 'ad'}}" class="sl sl-ad" style="padding-top:{{navTop}}px">
         <view class="ad-box">
           <ad-custom wx:if="{{index === active}}" unit-id="{{adFeedUnitId}}" />
+        </view>
+      </view>
+      <!-- ⭐ 收尾屏：全部浏览完 —— 给一份标签列表，点一个换分类继续读 -->
+      <view wx:elif="{{item.kind === 'ending'}}" class="sl sl-end" style="padding-top:{{navTop}}px">
+        <view class="end-body">
+          <text class="end-title">句子浏览完了</text>
+          <text class="end-sub">换个分类，继续读</text>
+          <view class="end-tags">
+            <view class="end-tag" data-tag="" catchtap="onPickCategory">全部</view>
+            <view wx:for="{{item.tagItems}}" wx:key="tag" class="end-tag"
+                  data-tag="{{item.tag}}" catchtap="onPickCategory">
+              <text>{{item.tag}}</text>
+              <text class="end-tag-n">{{item.count}}</text>
+            </view>
+          </view>
         </view>
       </view>
       <view wx:else class="sl" style="background:{{phase === 'idle' && !(index === active && slideLoading) ? item.bg : 'var(--tk-page, #ffffff)'}};color:{{phase === 'idle' && !(index === active && slideLoading) ? item.fg : 'var(--tk-page-on, #131311)'}};padding-top:{{navTop}}px"
@@ -119,7 +134,7 @@
   <view class="np-glow {{playingId !== '' && !paused ? 'np-glow-on' : ''}} {{npBreath ? 'np-glow-breath' : ''}}"
         style="--np-opacity:{{npLevel}};--np-c1:{{glowColors[0]}};--np-c2:{{glowColors[1]}};--np-c3:{{glowColors[2]}}"></view>
 
-  <view wx:if="{{slides.length > 0 && !onAd && phase === 'idle' && !slideLoading}}" class="dock {{dockAnim ? 'dock-in' : ''}}"
+  <view wx:if="{{slides.length > 0 && !onAd && !onEnding && phase === 'idle' && !slideLoading}}" class="dock {{dockAnim ? 'dock-in' : ''}}"
         style="color:{{dockFg}};--dock-bg:{{dockBg}}">
     <!-- ⭐ 句子状态还没就绪：先画一颗圆角骨架（带渐变），避免按钮连续闪变 -->
     <view wx:if="{{dockLoading}}" class="dock-skeleton"></view>
