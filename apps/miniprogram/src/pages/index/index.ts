@@ -1297,12 +1297,15 @@ Page({
        *    就已经算"读过"，表现为切到新句时第一个词先变亮（用户 2026-12-04 报的）。
        *    收尾仍然只走 onEnded 回调（`finishPlayback`）。
        */
+      /** ⚠️ 真正调播放前再校验一次：换屏会让这一路的 seq 失效（不会再出声） */
+      if (seq !== this.scratch.soundSeq || this.data.loadingId !== id) return
       await playAudioUrl(src, '标准音', () => this.finishPlayback(id))
-      /** 期间被停掉 / 换了句子 ⇒ 不要再起高亮（并且把这一路的声音停掉） */
-      if (seq !== this.scratch.soundSeq || this.data.playingId !== id) {
-        stopAudio()
-        return
-      }
+      /**
+       * 期间被停掉 / 换了句子 ⇒ 只放弃起高亮。
+       * ⚠️ **不要在这里 stopAudio()**：换屏后可能已经有新的播放接管，
+       *    这里再停一次会把新那一句的声音也掐掉（高亮在跑、声音却没了 = 脱节）。
+       */
+      if (seq !== this.scratch.soundSeq || this.data.playingId !== id) return
       this.startKaraoke(slide, env)
       /** ⭐ 正在播这一句 ⇒ 顺手把**下一句**的标准音取到本地（用户 2026-12-03 定）：
        *  滑过去时 `hasLocalAudio` 命中，不再出现 loading。 */
@@ -1441,7 +1444,13 @@ Page({
     this.setData({ activeWordId: slide.articleId, activeWord: idxAt(starts) })
     this.scratch.karaokeTimer = setInterval(() => {
       if (this.scratch.karaokeToken !== token) return
-      const t = Date.now() - t0
+      /**
+       * ⚠️ 优先用**音频真实进度**：墙钟会因为取音/起播延迟、缓冲、暂停而漂移，
+       *    一旦漂了，逐词高亮就和声音脱节（用户 2026-12-04 报的"中断回来就脱节"）。
+       *    `playbackTime()` 在暂停时停在原位，所以它同时适配暂停/继续。
+       */
+      const played = playbackTime() * 1000
+      const t = played > 0 ? played : Date.now() - t0
       let idx = -1
       for (let i = 0; i < starts.length; i++) {
         if (t >= (starts[i] ?? 0)) idx = i
