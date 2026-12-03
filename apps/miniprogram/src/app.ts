@@ -3,6 +3,7 @@ import { BUILD_TIME, CLOUD_ENV_ID, ENV, TARGET } from './config'
 import { login, markCloudInit } from './lib/api/client'
 import { refreshMe } from './lib/join'
 import { hydrate, hasJoined, markSessionUnknown } from './lib/store'
+import { warmCues } from './lib/audio/play'
 import { clearUnsubmittedParticipates } from './lib/participate-cache'
 import type { MeState } from './lib/store'
 
@@ -40,6 +41,8 @@ App({
      *    于是来回怀疑代码。这一行把「构建时刻 + 打到哪儿」摆在控制台最前面。
      */
     console.log(`[app] 构建于 ${BUILD_TIME} · 环境 ${ENV} · ${TARGET}`)
+    /** ⭐ 预热「嘟 / 叮」的音频上下文（首次创建要一两百毫秒，不能让它拖慢开麦） */
+    warmCues()
 
     /**
      * ⭐ 录音中 / 录完未提交 ⇒ 不跨启动保留（用户 2026-12-01 定）：

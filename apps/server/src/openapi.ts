@@ -1,6 +1,6 @@
 import { OpenAPIHono } from '@hono/zod-openapi'
 import type { Hook } from '@hono/zod-openapi'
-import { swaggerUI } from '@hono/swagger-ui'
+import { apiDocsHtml } from './docs-page'
 
 import type { Variables } from './middleware/auth'
 
@@ -103,5 +103,6 @@ export function mountOpenApiDocs(app: ReturnType<typeof createApp>): void {
     ],
   })
 
-  app.get('/api/docs', swaggerUI({ url: '/api/openapi.json' }))
+  /** ⚠️ 自托管页面：Swagger UI 依赖 jsdelivr，国内常打不开（见 docs-page.ts） */
+  app.get('/api/docs', (c) => c.html(apiDocsHtml()))
 }

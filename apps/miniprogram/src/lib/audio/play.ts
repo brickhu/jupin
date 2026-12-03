@@ -358,7 +358,7 @@ const CUE_VOLUME: Record<string, number> = {
  * ⚠️ 换音源时才重设 `src` ✓ —— 见上面那段（⭐ 这条是修"没声音"的关键 ✓）
  */
 /** 提示音播完的兜底等待（音频回调不来 / 被系统掐了也要能往下走） */
-const CUE_FALLBACK_MS = 600
+const CUE_FALLBACK_MS = 350
 
 /**
  * ⭐ 播一条提示音，**返回一个在它播完时 resolve 的 Promise**。
@@ -408,6 +408,28 @@ function playCue(src: string): Promise<void> {
     }
   })
 }
+/**
+ * ⭐ **预热提示音**：先把 InnerAudioContext 建好（创建 + 设 src 在真机上要一两百毫秒），
+ *    否则第一次「嘟」会晚于点击 —— 录音跟着它晚起，用户就等于被截掉开头。
+ *    ⚠️ 只建上下文、不播。
+ */
+export function warmCues(): void {
+  for (const src of ['/assets/beep.wav', '/assets/ding.wav'] as const) {
+    try {
+      if (cues.has(src)) continue
+      const a = wx.createInnerAudioContext()
+      a.volume = CUE_VOLUME[src] ?? 0.7
+      a.src = src
+      a.onError((err) => {
+        console.warn('[play] 提示音预热失败（' + src + '）：' + JSON.stringify(err ?? null).slice(0, 120))
+      })
+      cues.set(src, a)
+    } catch {
+      /* 建不出来就算了，播放时再建 */
+    }
+  }
+}
+
 /** ⭐ 录音**开始**：「嘟」（⭐ 低沉、短促 ⇒ 像"麦克风开了"✓）—— resolve 时它已经响完 */
 export function playBeep(): Promise<void> {
   return playCue('/assets/beep.wav')

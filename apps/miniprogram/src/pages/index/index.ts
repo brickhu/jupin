@@ -19,7 +19,7 @@ import {
 import { ensureLocalAudio } from '../../lib/audio/standard'
 import { pauseAudio, playbackTime, playAudioUrl, resumeAudio, stopAudio } from '../../lib/audio/play'
 import { AD_FEED_UNIT_ID } from '../../config'
-import { AUTH_RETRY_HINT, ensureAuthed, refreshMe } from '../../lib/auth'
+import { AUTH_RETRY_HINT, ensureAuthed, isAuthed, refreshMe } from '../../lib/auth'
 import { fetchArticleContent } from '../../lib/content'
 import { takeFocusArticle } from '../../lib/focus-article'
 import { preloadAudio, preloadAudioNow } from '../../lib/audio/preload'
@@ -1351,6 +1351,20 @@ Page({
      */
     this.stopAllSound()
     this.setData({ starting: true })
+    /**
+     * ⭐⭐ **已经登录（绝大多数情况）：一下都不等** ——
+     *    点下按钮就切 recording、开面板、响「嘟」、开麦。
+     *    ⚠️ 不再先 `await ensureAuthed()`：那一下在冷启动/长静默后会是一次网络往返，
+     *       用户体感就是「点了之后半天才开始录」（用户 2026-12-03 报的）。
+     *    未登录的罕见情况才走下面那条异步鉴权（那时本来就要跳「加入」）。
+     */
+    if (isAuthed()) {
+      this.scratch.redoPending = true
+      this.startRecTimer()
+      this.setData({ phase: 'recording', starting: false })
+      this.flow()?.open()
+      return
+    }
     try {
       const auth = await ensureAuthed()
       if (auth !== 'joined') {
