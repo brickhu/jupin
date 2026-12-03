@@ -539,6 +539,8 @@ Page({
     swiperIdx: 0,
     /** ⭐ 手指按下时的 Y（判断"往上滑"） */
     touchStartY: 0,
+    /** ⭐ 手指按下时停在哪一屏（判断这次手势是不是">从最后一屏往外滑"） */
+    touchStartIdx: -1,
     /** ⭐ 上一次「句子浏览完了」提示的时间（节流，避免连续滑一直弹） */
     endToastAt: 0,
     swipeTimer: null as ReturnType<typeof setTimeout> | null,
@@ -1074,6 +1076,7 @@ Page({
   onFeedTouchStart(e?: WechatMiniprogram.TouchEvent) {
     /** ⭐ 记下起点 Y：抬手时用来判断"是不是往上滑"（见 onFeedTouchEnd） */
     this.scratch.touchStartY = Number(e?.touches?.[0]?.clientY ?? 0)
+    this.scratch.touchStartIdx = this.data.active
     this.scratch.swiping = true
     if (this.scratch.swipeTimer !== null) clearTimeout(this.scratch.swipeTimer)
     this.scratch.swipeTimer = setTimeout(() => {
@@ -1099,7 +1102,12 @@ Page({
     /** 往上滑 = 结束位置比开始更靠上 */
     if (startY - endY < 40) return
     if (this.data.hasMore) return
-    if (this.data.active < this.data.slides.length - 1) return
+    /**
+     * ⚠️⚠️ 判据是「**这次手势从最后一屏开始**」，不是"抬手时正好在最后一屏"：
+     *    从倒数第二屏往上滑到最后一屏时，`active` 在抬手前后可能已经变成最后一屏
+     *    ⇒ 用抬手时的 active 判会误弹（用户要的是**在最后一屏再往外滑**才提示）。
+     */
+    if (this.scratch.touchStartIdx !== this.data.slides.length - 1) return
     const now = Date.now()
     if (now - this.scratch.endToastAt < 2000) return
     this.scratch.endToastAt = now
