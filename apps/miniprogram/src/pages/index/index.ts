@@ -100,6 +100,14 @@ interface Slide {
 /** 一次拉多少句喂给 feed */
 const PAGE_SIZE = 20
 
+/**
+ * ⭐⭐ **feed 的窗口上限**（用户 2026-12-04 定：无限列表不能把内存吃满）。
+ *    swiper 会把**所有**子项都渲染在树里 ⇒ 卡片无限增长 = 内存/渲染成本无限增长。
+ *    超过这个数就从**队首**丢掉最老的（最近读过的这 60 句一定还在窗口里）。
+ *    ⚠️ 丢掉只会影响"往上翻得更远"，不影响向后浏览——前者本来就不是主路径。
+ */
+const MAX_CARDS = 60
+
 /** ⭐ 每滑过几句插一屏广告（用户 2026-11-29：滑几个就出一个，可以略过） */
 const AD_EVERY = 6
 
@@ -384,6 +392,11 @@ Page({
     onAd: false,
     /** ⭐ 当前停在收尾屏（全部浏览完）—— dock 也不出现 */
     onEnding: false,
+    /**
+     * ⭐ 只在**裁剪窗口**时改变的 swiper 目标下标（其余时候不动）。
+     *    ⚠️ 不要把它和用户滑动联动：那样每次 setData 都会把 swiper 拽回去（横跳）。
+     */
+    swiperJump: 0,
     /** ⭐ 原声播放时的逐词高亮：当前读到第几个词（-1 = 没有） */
     activeWordId: '',
     activeWord: -1,
@@ -670,7 +683,7 @@ Page({
     this.scratch.seen = {}
     this.scratch.cards = []
     this.appendCards(cards)
-    this.setData({ active: 0, loadingFeed: false })
+    this.setData({ active: 0, swiperJump: 0, loadingFeed: false })
     void this.fill()
     await this.ensureFeedReady()
     /**
@@ -720,6 +733,7 @@ Page({
       lockedId: '',
       feedError: '',
       active: 0,
+      swiperJump: 0,
     })
     this.resetFeed()
     void this.loadFirst()
@@ -897,6 +911,23 @@ Page({
       this.scratch.pendingSync = true
       return
     }
+    /**
+     * ⭐ **内存护栏**：只在浏览态、且卡片数超限时从队首丢最老的。
+     *    ⚠️ 不掉正在看的那一句：丢掉后按 articleId 重新定位 active。
+     *    ⚠️ 录音/检测等覆盖态期间不动（那会把屏幕从用户脚下抽走）。
+     */
+    const activeArticle = this.data.slides[this.data.active]?.articleId ?? ''
+    let trimmed = false
+    if (this.data.phase === 'idle' && this.scratch.cards.length > MAX_CARDS) {
+      const dropped = this.scratch.cards.slice(0, this.scratch.cards.length - MAX_CARDS)
+      this.scratch.cards.splice(0, dropped.length)
+      /** ⭐ 同时释放这一批的**逐句缓存**（时间戳包络 / 头像）—— 它们比文本占得更多 */
+      for (const c of dropped) {
+        delete this.scratch.timing[c.articleId]
+        delete this.scratch.avatars[c.articleId]
+      }
+      trimmed = true
+    }
     const storySlides: Slide[] = this.scratch.cards.map((card: ArticleCard) => {
       const theme = themeOf(card)
       const mine = me.participationOf(card.articleId)
@@ -970,11 +1001,20 @@ Page({
     }
 
     /** ⚠️ 用 swiper 回传的真实下标：拖拽期间 data.active 可能还是旧的 —— 用它算会把屏弹回去 */
-    const active = Math.min(this.scratch.swiperIdx, Math.max(0, slides.length - 1))
+    let active = Math.min(this.scratch.swiperIdx, Math.max(0, slides.length - 1))
+    let jump: number | null = null
+    if (trimmed) {
+      const idx = activeArticle ? slides.findIndex((x) => x.kind === 'story' && x.articleId === activeArticle) : -1
+      active = idx >= 0 ? idx : Math.min(this.data.active, Math.max(0, slides.length - 1))
+      this.scratch.swiperIdx = active
+      jump = active
+    }
     const cur = slides[active]
     this.setData({
       slides,
       active,
+      /** ⚠️ 只有裁剪时才改它（见 data 里的说明） */
+      ...(jump === null ? {} : { swiperJump: jump }),
       activeBg: cur ? cur.bg : '#ffffff',
       activeFg: cur ? cur.fg : '#131311',
       activeId: cur ? cur.articleId : '',

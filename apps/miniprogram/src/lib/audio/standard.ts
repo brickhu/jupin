@@ -31,8 +31,13 @@ import { BASE_URL, CLOUD_ENV_ID } from '../../config'
 
 /** 音频身份 → 远端可播地址（getTempFileURL 换来的，约两小时有效） */
 const urlCache = new Map<string, string>()
-/** 音频身份 → **本地临时文件路径**（本次会话内一直可用） */
+/**
+ * 音频身份 → **本地临时文件路径**（本次会话内一直可用）。
+ * ⚠️ 有上限：无限列表会把每一句的音频都留在缓存里（`localCache` 本身只存路径，
+ *    但会话级 Map 不该无界增长）。超出就按插入顺序丢最老的 —— 删掉的最多再下一次。
+ */
 const localCache = new Map<string, string>()
+const LOCAL_CACHE_MAX = 30
 /** 进行中的下载：同一个身份不重复下（预拉取和用户点击会撞在一起） */
 const inflight = new Map<string, Promise<string>>()
 
@@ -89,6 +94,15 @@ async function resolveCloudUrl(fileId: string): Promise<string> {
  *
  * 调用方只管拿结果去播 —— 本地还是远端由这里决定，播放那侧不需要知道。
  */
+/** 超出上限时丢掉最早进来的那些（Map 保持插入顺序） */
+function evictLocalCache(): void {
+  while (localCache.size > LOCAL_CACHE_MAX) {
+    const oldest = localCache.keys().next().value
+    if (oldest === undefined) break
+    localCache.delete(oldest)
+  }
+}
+
 /**
  * ⭐ 这一条标准音**本地已缓存**吗（同步判断）。
  * ⚠️ 只用于"要不要先画 loading"这种体验判断：缓存命中就别闪一下 spinner。
@@ -123,6 +137,7 @@ export async function ensureLocalAudio(
       const path = await downloadToLocal(src, kind)
       if (path) {
         localCache.set(key, path)
+        evictLocalCache()
         return path
       }
     } catch (err) {
