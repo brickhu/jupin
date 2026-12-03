@@ -88,11 +88,8 @@
                 class="sl-trans sl-ipa {{phase === 'recording' || phase === 'recorded' ? 'ipa-on' : 'ipa-off'}}"
                 style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">{{activeIpa}}</text>
 
-          <!-- ⭐ 译文下面一排：播放原声 / 收藏 / 详情 / 分享 -->
+          <!-- ⭐ 译文下面一排：收藏 / 榜单 / 分享（⛔ 播放原声那颗已去掉：点空白处即可播/停） -->
           <view wx:if="{{phase === 'idle'}}" class="sl-actions" style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">
-            <button class="act" catchtap="onActionPlay">
-              <ui-icon class="act-ic {{playingId === item.articleId ? 'act-on' : ''}}" name="local:sound-mute" />
-            </button>
             <button class="act" data-i="{{index}}" catchtap="onActionFav">
               <ui-icon class="act-ic {{item.fav ? 'act-fav' : ''}}"
                        name="{{item.fav ? 'local:favirite-fill' : 'local:favarite-outline'}}" />

@@ -124,10 +124,6 @@
 .act-ic { font-size: 32rpx; opacity: 0.72; }
 .act-fav { opacity: 1; color: var(--tk-primary, #2b142c); }
 /* ⭐ 播放中：喇叭呼吸 —— 只做透明度 */
-.act-on {
-  opacity: 1;
-  animation: act-breathe 1.2s ease-in-out infinite;
-}
 @keyframes act-breathe {
   0%, 100% { opacity: 0.45; }
   50% { opacity: 1; }
