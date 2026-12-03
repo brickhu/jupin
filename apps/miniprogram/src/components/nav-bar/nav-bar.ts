@@ -52,6 +52,13 @@ const priv = (ctx: unknown): Internals & AvatarHolder => {
 
 Component({
   properties: {
+    /**
+     * ⭐ 整条导航的透明度（0–1）—— 首页滑屏时跟着手指淡出/淡入（用户 2026-12-04 定）。
+     * ⚠️ 只加 opacity（不改 transform/filter）：那会成为包含块，用户面板就盖不住整屏了。
+     */
+    opacity: { type: Number, value: 1 },
+    /** ⭐ 透明度是否走过渡（拖拽中要即时跟随，松手后才过渡） */
+    anim: { type: Boolean, value: true },
     /** 中间标题 */
     title: { type: String, value: '' },
     /**

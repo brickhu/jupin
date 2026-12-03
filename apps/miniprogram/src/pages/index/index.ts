@@ -393,6 +393,10 @@ Page({
     onAd: false,
     /** ⭐ 当前停在收尾屏（全部浏览完）—— dock 也不出现 */
     onEnding: false,
+    /** ⭐ 顶栏 / 底部按钮区的透明度：滑屏时跟手淡出，落屏后淡回 100% */
+    chromeOpacity: 1,
+    /** ⭐ 透明度是否走过渡（拖拽中 false，落屏后 true） */
+    chromeAnim: true,
     /**
      * ⭐ 只在**裁剪窗口**时改变的 swiper 目标下标（其余时候不动）。
      *    ⚠️ 不要把它和用户滑动联动：那样每次 setData 都会把 swiper 拽回去（横跳）。
@@ -520,7 +524,13 @@ Page({
   scratch: {
     offset: 0,
     seen: {} as Record<string, true>,
-    /** ⭐ 停留计时器：停在某句 700ms 以上才算刷过（见 onSwiperChange） */
+    /** ⭐ 滑屏淡出的节流时间戳 */
+    chromeAt: 0,
+    /** ⭐ 拖拽起点（px） */
+    dragX: 0,
+    dragY: 0,
+    /** ⭐ 落屏后恢复透明度的兜底定时器 */
+    chromeTimer: null as ReturnType<typeof setTimeout> | null,
     viewTimer: null as ReturnType<typeof setTimeout> | null,
     unsub: null as null | (() => void),
     destroyed: false,
@@ -1157,7 +1167,16 @@ Page({
 
   // ── 滑屏 ────────────────────────────────────────────────────
   /** ⭐ 手指一碰 swiper 就标记「滑动中」（bindchange 要等 current 变了才来，来不及挡 store 广播） */
-  onFeedTouchStart() {
+  onFeedTouchStart(e?: WechatMiniprogram.TouchEvent) {
+    const t = e?.touches?.[0]
+    this.scratch.dragX = Number(t?.clientX ?? 0)
+    this.scratch.dragY = Number(t?.clientY ?? 0)
+    /** ⭐ 拖拽中透明度要**即时**跟手，不能走 220ms 过渡 */
+    this.setData({ chromeAnim: false })
+    if (this.scratch.chromeTimer !== null) {
+      clearTimeout(this.scratch.chromeTimer)
+      this.scratch.chromeTimer = null
+    }
     this.scratch.swiping = true
     if (this.scratch.swipeTimer !== null) clearTimeout(this.scratch.swipeTimer)
     this.scratch.swipeTimer = setTimeout(() => {
@@ -1170,8 +1189,46 @@ Page({
     }, 320)
   },
 
+  /**
+   * ⭐⭐ **滑屏时顶栏 / 底部按钮跟着位移淡出**（用户 2026-12-04 定）：
+   *    上（下）滑的位移越大，透明度越接近 0；落屏后（animationfinish）再淡回 100%。
+   *    ⚠️ 只认**竖直**方向（横向位移更大时不动）；
+   *    ⚠️ 节流 ~30fps，避免每帧 setData 卡顿。
+   */
+  onFeedTouchMove(e: WechatMiniprogram.TouchEvent) {
+    const t = e.touches?.[0]
+    if (!t) return
+    const dx = Math.abs(Number(t.clientX) - this.scratch.dragX)
+    const dy = Math.abs(Number(t.clientY) - this.scratch.dragY)
+    if (dy < 8 || dy <= dx) return
+    const now = Date.now()
+    if (now - this.scratch.chromeAt < 33) return
+    this.scratch.chromeAt = now
+    /** 一整屏高度的 32% 视为"拖满了"（再大也没有意义，最多到 0） */
+    const h = Number(this.scratch.win?.windowHeight ?? 0) || 640
+    const p = Math.min(1, dy / (h * 0.32))
+    const next = Math.max(0, Math.min(1, 1 - p))
+    if (Math.abs(next - this.data.chromeOpacity) < 0.03) return
+    this.setData({ chromeOpacity: next })
+  },
+
+  /** ⭐ 打滑后把顶栏/底部按钮淡回 100%（落屏时调用；另有 450ms 兜底） */
+  restoreChrome() {
+    if (this.scratch.chromeTimer !== null) {
+      clearTimeout(this.scratch.chromeTimer)
+      this.scratch.chromeTimer = null
+    }
+    if (this.data.chromeOpacity >= 1) {
+      this.setData({ chromeAnim: true })
+      return
+    }
+    this.setData({ chromeAnim: true, chromeOpacity: 1 })
+  },
+
   /** ⭐ swiper 动画结束 = 这一次滑动真的落定了（比固定延时可靠） */
   onSwiperAnimFinish() {
+    /** ⭐ 落屏 ⇒ 顶栏 / 底部按钮从当前透明度淡回 100% */
+    this.restoreChrome()
     if (this.scratch.swipeTimer !== null) clearTimeout(this.scratch.swipeTimer)
     this.scratch.swipeTimer = null
     this.scratch.swiping = false
@@ -1185,6 +1242,15 @@ Page({
       this.scratch.pendingSync = false
       this.syncSlides()
     }
+  },
+
+  /** ⭐ 抬手后 450ms 兜底恢复（改屏失败 / 手势被吞时不至于一直透明） */
+  onFeedTouchEnd() {
+    if (this.scratch.chromeTimer !== null) clearTimeout(this.scratch.chromeTimer)
+    this.scratch.chromeTimer = setTimeout(() => {
+      this.scratch.chromeTimer = null
+      this.restoreChrome()
+    }, 450)
   },
 
   onSwiperChange(e: WechatMiniprogram.CustomEvent<{ current: number }>) {

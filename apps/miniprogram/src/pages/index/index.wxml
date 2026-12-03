@@ -3,6 +3,7 @@
   <boot-overlay />
 
   <nav-bar wx:if="{{phase === 'idle'}}" id="nav" title="{{navTitle}}" dropdown="{{true}}" left="avatar"
+             opacity="{{chromeOpacity}}" anim="{{chromeAnim}}"
              ring-pct="{{energyPct}}" streak-text="{{streakText}}"
              title-style="color:{{activeFg}}" bind:titleTap="onOpenCategory" />
   <view wx:else class="rc-head" style="padding-top:{{rcHeadTop}}px;height:{{rcHeadH}}px">
@@ -23,7 +24,7 @@
 
   <swiper wx:if="{{slides.length > 0 && feedReady}}" class="feed-swiper" vertical="{{true}}" circular="{{false}}"
           duration="260" current="{{swiperJump}}" disable-touch="{{phase !== 'idle' || lockSwipe}}"
-          bindtouchstart="onFeedTouchStart" bindchange="onSwiperChange" bindanimationfinish="onSwiperAnimFinish">
+          bindtouchstart="onFeedTouchStart" bindtouchmove="onFeedTouchMove" bindtouchend="onFeedTouchEnd" bindchange="onSwiperChange" bindanimationfinish="onSwiperAnimFinish">
     <swiper-item wx:for="{{slides}}" wx:key="key">
       <!-- ⭐ 原生信息流广告屏：滑几个出一屏，直接划走即可（只渲染当前屏，避免预加载虚曝光） -->
       <view wx:if="{{item.kind === 'ad'}}" class="sl sl-ad" style="padding-top:{{navTop}}px">
@@ -135,7 +136,7 @@
         style="--np-opacity:{{npLevel}};--np-c1:{{glowColors[0]}};--np-c2:{{glowColors[1]}};--np-c3:{{glowColors[2]}}"></view>
 
   <view wx:if="{{slides.length > 0 && !onAd && !onEnding && phase === 'idle' && !slideLoading}}" class="dock {{dockAnim ? 'dock-in' : ''}}"
-        style="color:{{dockFg}};--dock-bg:{{dockBg}}">
+        style="color:{{dockFg}};--dock-bg:{{dockBg}};opacity:{{chromeOpacity}};transition:{{chromeAnim ? 'opacity 220ms ease' : 'none'}}">
     <!-- ⭐ 句子状态还没就绪：先画一颗圆角骨架（带渐变），避免按钮连续闪变 -->
     <view wx:if="{{dockLoading}}" class="dock-skeleton"></view>
     <view wx:elif="{{!dockJoined && !dockPendingText}}" class="cta" style="background:{{dockFg}};color:{{dockBg}}" bindtap="onRecord">
