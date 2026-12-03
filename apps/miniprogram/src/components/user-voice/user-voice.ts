@@ -4,6 +4,18 @@ import { fetchSubmissionAudio } from '../../lib/api/client'
 import { isAudioPlaying, pauseAudio, playAudioUrl, playbackTime, resumeAudio, stopAudio } from '../../lib/audio/play'
 
 /**
+ * ⭐ **播放进度文本**：和 `formatDuration` 的差别只有一个 —— 0 返回 `00:00`。
+ *    `formatDuration(0)` 返回空串（"没有时长"的语义），直接用在计时器上当起点
+ *    会让播放刚开始那一瞬**时长区域变空白**（用户 2026-12-04 报的）。
+ */
+function progressText(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000))
+  const m = Math.floor(total / 60)
+  const sec = total % 60
+  return String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0')
+}
+
+/**
  * ⭐⭐ **用户声音播放条** —— 全站用户录音的播放按钮统一用它。
  *
  * 两路来源（同一颗钮）：
@@ -77,7 +89,7 @@ Component({
           this.triggerEvent('playing', { playing: false })
           return
         }
-        const text = formatDuration(Math.max(0, playbackTime()) * 1000)
+        const text = progressText(Math.max(0, playbackTime()) * 1000)
         if (text !== this.data.durationText) this.setData({ durationText: text })
       }, 200)
     },
@@ -140,7 +152,7 @@ Component({
           this.setData({ state: 'unplay', durationText: this.totalText() })
           this.triggerEvent('playing', { playing: false })
         })
-        this.setData({ state: 'playing', durationText: formatDuration(0) })
+        this.setData({ state: 'playing', durationText: progressText(0) })
         this.startTick()
         this.triggerEvent('playing', { playing: true })
       } catch {
