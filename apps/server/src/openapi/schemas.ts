@@ -677,7 +677,7 @@ export const ExchangeResponseSchema = okEnvelope(
       cookies: CookieViewSchema.openapi({ description: '换完之后的两个数（端侧别自己加减）' }),
       energy: z.number().int().openapi({ description: '换完之后的能量余额' }),
       reason: z
-        .enum(['not-enough-cookies'])
+        .enum(['not-enough-cookies', 'energy-full'])
         .optional()
         .openapi({ description: '换不成的原因（ok=false 时才有）' }),
     })

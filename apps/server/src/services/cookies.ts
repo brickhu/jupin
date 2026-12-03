@@ -2,6 +2,7 @@ import { countedAsRecord } from './record-rule'
 import { and, desc, eq, lt, ne, sql } from 'drizzle-orm'
 import {
   COOKIES_PER_ENERGY,
+  ENERGY_DAILY_FLOOR,
   cookieAwardOf,
   energyFromCookies,
   type ArticleLevel,
@@ -532,22 +533,33 @@ export async function exchangeCookiesForEnergy(
       .limit(1)
 
     const cookies = row?.cookies ?? 0
-    const gained = energyFromCookies(cookies)
+    const energyNow = row?.energy ?? 0
+    /**
+     * ⭐⭐ **一次补满**（用户 2026-12-04 定）：
+     *    目标是补到 `ENERGY_DAILY_FLOOR`（100%），而不是"把饼干尽量换成能量"。
+     *    · 已经满了 ⇒ 没什么可补，直接回 energy-full；
+     *    · 饼干不够补满 ⇒ 换不了（端侧据此把按钮置灰，不会"换一半"）。
+     *    ⚠️ 为什么不是"有多少换多少"：那样用户每次都要自己算差多少，
+     *      而这里**缺的点数 × 单价**是确定的，按钮上直接写清楚就行。
+     */
+    const missing = Math.max(0, ENERGY_DAILY_FLOOR - energyNow)
+    const totals = await readCookies(userId, tx)
+    if (missing <= 0) {
+      return { ok: false, energyGained: 0, cookiesSpent: 0, cookies: totals, energy: energyNow, reason: 'energy-full' }
+    }
 
-    // 不够换 1 点 ⇒ 什么都不做（⚠️ 不报错，让端侧说"再攒攒"）
-    if (gained <= 0) {
-      const totals = await readCookies(userId, tx)
+    const spent = missing * COOKIES_PER_ENERGY
+    if (cookies < spent) {
       return {
         ok: false,
         energyGained: 0,
         cookiesSpent: 0,
         cookies: totals,
-        energy: row?.energy ?? 0,
+        energy: energyNow,
         reason: 'not-enough-cookies',
       }
     }
-
-    const spent = gained * COOKIES_PER_ENERGY
+    const gained = missing
 
     // ① 扣饼干（余额 + 流水）
     await tx.update(users).set({ cookies: cookies - spent }).where(eq(users.id, userId))
@@ -579,7 +591,6 @@ export async function exchangeCookiesForEnergy(
       refId: requestId,
     })
 
-    const totals = await readCookies(userId, tx)
     return {
       ok: true,
       energyGained: gained,

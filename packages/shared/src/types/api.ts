@@ -432,8 +432,10 @@ export interface ExchangeResponse {
 
 /** 换不成的原因 */
 export type ExchangeFailureReason =
-  /** 饼干不够换 1 点（< 40 块） */
+  /** 饼干不够把能量补满（要补满到 100%，缺多少块就换不了） */
   | 'not-enough-cookies'
+  /** 能量已经满了，没什么可补的 */
+  | 'energy-full'
 
 /**
  * ⭐ **看激励视频补能量的结果**（`POST /api/user/ad-energy`）。

@@ -1,4 +1,4 @@
-import { COOKIES_PER_ENERGY, energyFromCookies } from '@jushuo/shared'
+import { COOKIES_PER_ENERGY } from '@jushuo/shared'
 import type { AdEnergyResponse, EnergyLedgerItem, ShopGoodsItem } from '@jushuo/shared'
 import { explainXpayError } from '@jushuo/shared'
 
@@ -188,9 +188,13 @@ Page({
      * ⚠️ 余额取自全局 store（它在 refreshMe 之后广播），端侧**不自己算余额**。
      */
     cookieBalance: 0,
-    /** 这些饼干能换几点（= floor(余额 / 40)，shared 的纯函数算的） */
-    cookieEnergy: 0,
-    /** 换 1 点要几块 —— 从 shared 拿，端侧不写死 40 */
+    /** ⭐ 还差多少点能量补满（0 = 已满） */
+    cookieNeed: 0,
+    /** ⭐ 补满需要的饼干数（缺的点数 × 单价） */
+    cookieCost: 0,
+    /** ⭐ 现在能不能换（补满 & 饼干够） */
+    cookieCanExchange: false,
+    /** 换 1% 要几块 —— 从 shared 拿，端侧不写死 */
     cookiesPerEnergy: COOKIES_PER_ENERGY,
     exchanging: false,
 
@@ -274,7 +278,21 @@ Page({
    */
   cookieData() {
     const balance = getState().userInfo?.cookies?.balance ?? 0
-    return { cookieBalance: balance, cookieEnergy: energyFromCookies(balance) }
+    /**
+     * ⭐⭐ **一次补满**（用户 2026-12-04 定）：
+     *    目标是把能量补到 `dailyFloor`（100%），不是把饼干换成尽可能多的能量。
+     *    · 已满 ⇒ 没什么可换；
+     *    · 饼干不够补满 ⇒ 按钮置灰（不做"换一半"）。
+     */
+    const floor = Number(this.data.dailyFloor) || 100
+    const missing = Math.max(0, floor - Number(this.data.energy || 0))
+    const cost = missing * COOKIES_PER_ENERGY
+    return {
+      cookieBalance: balance,
+      cookieNeed: missing,
+      cookieCost: cost,
+      cookieCanExchange: missing > 0 && balance >= cost,
+    }
   },
 
   /**
@@ -287,21 +305,24 @@ Page({
    * ⚠️ 换不成服务端也回 200，所以这里要自己看 `ok` 再说人话 —— 不会抛。
    */
   async onExchange() {
-    if (this.data.exchanging || this.data.cookieEnergy <= 0) return
+    if (this.data.exchanging || !this.data.cookieCanExchange) return
     this.setData({ exchanging: true })
     // ⚠️ 在动作开始时就定下来，之后的重试都用它（幂等的前提）
     const requestId = newRequestId('exchange')
     try {
       const r = await exchangeCookies(requestId)
       if (r.ok) {
-        wx.showToast({ title: '换到 ' + r.energyGained + ' 点能量', icon: 'none' })
+        wx.showToast({ title: '能量已补满', icon: 'none' })
         /**
          * ⚠️ 余额变了（饼干变少、能量变多）⇒ 刷新全局那份 ——
          *    导航栏 / 用户面板 / 连战页都读它，只刷本页会出现两处数字不一样。
          */
         await refreshMe()
       } else {
-        wx.showToast({ title: '饼干不够换 1 点（要 ' + this.data.cookiesPerEnergy + ' 块）', icon: 'none' })
+        wx.showToast({
+          title: r.reason === 'energy-full' ? '能量已经是满的' : '饼干不够补满（要 ' + this.data.cookieCost + ' 块）',
+          icon: 'none',
+        })
       }
       await this.load()
     } catch (err) {

@@ -257,7 +257,7 @@ export const ENERGY_PER_CHALLENGE = 20
  * ⭐ **看一条激励视频补多少能量**（百分比）。
  * ⚠️ 承诺与实发必须同源：服务端按它发，客户端文案也按它写。
  */
-export const AD_ENERGY_REWARD = 10
+export const AD_ENERGY_REWARD = 20
 
 /**
  * ⭐ 充值的最小单位。
