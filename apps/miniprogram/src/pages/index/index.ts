@@ -1293,8 +1293,19 @@ Page({
       await playAudioUrl(src, '标准音', () => this.finishPlayback(id))
       /** 期间被停掉 / 换了句子 ⇒ 放弃（不要在这里 stopAudio，会误杀新播放） */
       if (seq !== this.scratch.soundSeq) return
-      /** 超时兜底：播放器没有真的开始 ⇒ 什么都不改（保持 100% 的未播放态） */
-      if (playbackTime() <= 0) {
+      /**
+       * ⚠️⚠️ 判据要**等一下**再取：
+       *    `onPlay` 刚触发的那一瞬间，播放器进度还可能是 0 —— 立刻判 `<= 0` 会把
+       *    「其实已经开始播」误判成没播，直接 return ⇒ 声音有、逐词高亮丢了（用户 2026-12-04 报的）。
+       *    这里最多等 ~400ms 看进度是否走起来；真的没走才放弃。
+       */
+      let started = playbackTime() > 0
+      for (let i = 0; !started && i < 8; i++) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 50))
+        if (seq !== this.scratch.soundSeq) return
+        started = playbackTime() > 0
+      }
+      if (!started) {
         console.warn('[audio] 播放未真正开始（自动播放可能被系统拦截）')
         return
       }
