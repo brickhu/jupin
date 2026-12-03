@@ -2,7 +2,6 @@ import type {
   ApiResult,
   ArticleParticipationsResponse,
   ArticleStatsResponse,
-  ChallengesResponse,
   TagsResponse,
   EnergyResponse,
   MeResponse,
@@ -13,7 +12,6 @@ import type {
   UserProfileResponse,
   ArticleFavoriteCountsResponse,
   FavoritedResponse,
-  ChallengeShareResponse,
   ArticleListResponse,
   LatestCardsResponse,
   MakeupResponse,
@@ -1017,9 +1015,6 @@ export function makeUpStreak(): Promise<MakeupResponse> {
  * ⚠️ 它和 /api/user/me 一样属于「启动路径」—— 从用户面板点进来，
  *    冷启动时同样会等，所以给同一份宽预算。
  */
-export function fetchChallenges(): Promise<ChallengesResponse> {
-  return request<ChallengesResponse>('/api/user/challenges', { budgetMs: LAUNCH_BUDGET_MS })
-}
 
 /**
  * ⭐ 参与场次（一句 = 一场，最近参与的在前）。
@@ -1401,9 +1396,6 @@ export function fetchSubmissionStatus(submissionId: string): Promise<SubmissionS
  *    ⭐ 录音地址**无条件给** —— 从挑战详情分享卡片进来的都能听（链接即凭据）。
  * ⚠️ 路径不在 /api/user 下面：那条路径上全是鉴权中间件（见服务端 routes/public.ts）。
  */
-export function fetchSubmissionShare(submissionId: string): Promise<ChallengeShareResponse> {
-  return request<ChallengeShareResponse>('/api/challenge/' + submissionId)
-}
 
 /**
  * ⭐ **个人主页** —— 按用户 id 取一份，公开路径、不需要登录。

@@ -1223,76 +1223,7 @@ export interface UserProfileResponse {
  * ⚠️ 它**不是** SubmitResponse：列表只要够认出「这是哪一次」+ 一眼看到分数，
  *    把榜单、逐词明细也带上会让响应大好几倍，而列表根本不用。
  */
-/**
- * ⭐ 列表里一条的**逐词结果** —— 只要够把那一行的句子重新上色。
- *
- * ⚠️ 刻意不是完整的 WordScore：起始/结束时间、坏音素都是点开详情才有用的东西，
- *    而列表是一次几十条地返回 —— 带上它们等于把整个详情包乘上条数。
- * ⚠️ score 是**原始分**（不四舍五入）：标绿的判据与结果屏共用同一个数，
- *    这里先舍一次，两边就会在 84.96 这种边界上一个绿一个灰。
- */
-export interface ChallengeWordScore {
-  /**
-   * 引擎认定的那个词 —— **对齐要用它**（见 alignWordScores）。
-   * ⚠️ 不能省：引擎词表可能比原文多一个插入词（把别的音读成了词），
-   *    少了它就只剩「按下标硬套」这条路，而那会让颜色整体错位。
-   */
-  word: string
-  score: number
-  /** 引擎的读音判定；不是 'normal' 一律标红（与结果屏同一条口径） */
-  dp: string
-}
 
-/**
- * ⭐ 分享出去的「一次挑战结果」—— GET /api/challenge/:sid（**不需要登录**）。
- *
- * ⚠️ 它是给别人看的：拿到链接的人可能没有账号、也没读过这句。
- *    所以这里只放**公开信息**：分数、分项、逐词、榜单、这条录音是否公开；
- *    录音地址只在 isPublic 时给（成绩永远进榜，公开与否只管**声音**）。
- */
-/**
- * ⭐⭐ 「一次挑战」的公开数据 —— 按**提交 id** 取一份
- *    （GET /api/challenge/:sid，不需要登录）。
- *
- * ⚠️ 与 UserProfileResponse 是同一个模型：**一份数据人人（包括本人）都一样**，
- *    「谁在看」不改变服务端给什么 —— 只有出分了才有这一份。
- *      · 录音 —— **无条件返回**（链接即凭据；从挑战详情分享卡片进来的都能听）
- *      · owner.id —— 端侧拿它跟自己的 id 比，决定「是不是本人」（标题 / 开关 / 按钮）
- */
-export interface ChallengeShareResponse {
-  /** 这条挑战是谁读的；id 用于端侧判断 owner */
-  owner: { id: number; nickname: string; avatarUrl: string | null }
-  /** 与本人看到的 result 同构（同一处 describe() 产出）—— **只有 status='scored' 才有** */
-  result: SubmitResponse
-  /** 这段录音的可播地址 —— 出分了就返回，不看 isPublic；没有录音时为 null */
-  audio: SubmissionAudioRef | null
-  /** 提交时刻（ISO）—— 分享页只显示到分钟 */
-  at: string
-}
-
-export interface ChallengeRecord {
-  submissionId: string
-  articleId: string
-  /** 这次挑战归属哪一天（老数据可能为空） */
-  scheduleDate: string | null
-  /** 0–100，一位小数；没打完分时为空 */
-  score: number | null
-  isConquered: boolean
-  /** scoring / scored / failed */
-  status: string
-  /** 句子原文 —— 列表里靠它认出「这是哪一句」 */
-  text: string
-  /**
-   * 逐词结果，下标与 text 切出来的词一一对应。
-   * ⚠️ 老成绩没有这一列（或条数对不上）时是 null ——
-   *    那时列表退回**不标色**的整句，而不是猜着上色。
-   */
-  wordScores: ChallengeWordScore[] | null
-  /** ⭐ 这一句的视觉主题（bar 卡用它上色） */
-  theme: ArticleTheme | null
-  /** 时间（ISO 字符串），列表按它倒序 */
-  at: string
-}
 
 /**
  * ⭐ 一段**用户录音**的可播地址 —— 与 AudioRef 同构，只是字段名叫 src 而不是 full。
@@ -1423,9 +1354,6 @@ export interface ParticipationsResponse {
   items: ParticipationRecord[]
 }
 
-export interface ChallengesResponse {
-  items: ChallengeRecord[]
-}
 /**
  * ⭐ 提交被拒的**业务分支**（429，但不是"错误"，是规则）。
  *

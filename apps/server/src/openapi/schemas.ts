@@ -14,10 +14,7 @@ import type {
   ParticipationSubmissionItem,
   ParticipationSubmissionsResponse,
   ArticleWordItem,
-  ChallengeRecord,
-  ChallengeShareResponse,
   SubmissionAudioResponse,
-  ChallengesResponse,
   EnergyLedgerItem,
   EnergyResponse,
   MakeupResponse,
@@ -226,31 +223,10 @@ export const TodayArticleResponseSchema = okEnvelope(
 
 /* ---------- 我的：挑战记录 / 参与场次 / 能量 ---------- */
 
-/** 挑战记录里的逐词结果（⚠️ `dp` 在 shared 里是 string，不是五值联合） */
-export const ChallengeWordScoreSchema = z
-  .object({ word: z.string(), score: z.number(), dp: z.string() })
-  .openapi('ChallengeWordScore')
-
 /** 用户录音的可播地址（与 AudioRef 同构，字段名叫 src） */
 export const SubmissionAudioRefSchema = z
   .object({ kind: z.enum(['cloud', 'http']), src: z.string() })
   .openapi('SubmissionAudioRef')
-
-/** ⭐ 「我的挑战」一条（一次提交一行） */
-export const ChallengeRecordSchema = z
-  .object({
-    submissionId: z.string(),
-    articleId: z.string(),
-    scheduleDate: z.string().nullable(),
-    score: z.number().nullable(),
-    isConquered: z.boolean(),
-    status: z.string(),
-    text: z.string(),
-    wordScores: z.array(ChallengeWordScoreSchema).nullable(),
-    theme: ArticleThemeSchema.nullable(),
-    at: z.string(),
-  })
-  .openapi('ChallengeRecord')
 
 /**
  * 词级数据（音标 / 释义 / 音节）—— 与运行时的 WordScore 是两回事。
@@ -388,10 +364,6 @@ export const ParticipationRecordSchema = z
       .openapi({ description: '待确认那一把的分数（null = 没有 / 还没出分）' }),
   })
   .openapi('ParticipationRecord')
-
-export const ChallengeRecordListSchema = okEnvelope(
-  z.object({ items: z.array(ChallengeRecordSchema) }).openapi('ChallengesResponse'),
-)
 
 export const ParticipationRecordListSchema = okEnvelope(
   z.object({ items: z.array(ParticipationRecordSchema) }).openapi('ParticipationsResponse'),
@@ -1087,23 +1059,6 @@ export const ShopOrderResponseSchema = okEnvelope(
     .openapi('ShopOrderResponse'),
 )
 
-/** ⭐ 分享出去的「一次挑战结果」（`GET /api/challenge/:sid`）—— **链接即凭据**，无需登录 */
-export const ChallengeShareResponseSchema = okEnvelope(
-  z
-    .object({
-      owner: z.object({
-        id: z.number().int(),
-        nickname: z.string(),
-        avatarUrl: z.string().nullable(),
-      }),
-      result: SubmitResponseSchema,
-      /** null = 这段音频不在了（或作者关了公开） */
-      audio: SubmissionAudioRefSchema.nullable(),
-      at: z.string(),
-    })
-    .openapi('ChallengeShareResponse'),
-)
-
 /** ⭐ 单取一段录音的可播地址（`GET /api/challenge/:sid/audio`）—— audio 为 null = 音频不在了 */
 export const SubmissionAudioResponseSchema = okEnvelope(
   z.object({ audio: SubmissionAudioRefSchema.nullable() }).openapi('SubmissionAudioResponse'),
@@ -1162,11 +1117,6 @@ type _DimsParity = Equal<z.infer<typeof ScoreDimensionsSchema>, ScoreDimensions>
 type _PartsParity = Equal<z.infer<typeof ScorePartsSchema>, ScoreParts>
 type _StreakParity = Equal<z.infer<typeof StreakDeltaSchema>, StreakDelta>
 type _RowParity = Equal<z.infer<typeof LeaderboardRowSchema>, LeaderboardRow>
-type _ChallengeParity = Equal<z.infer<typeof ChallengeRecordSchema>, ChallengeRecord>
-type _ChallengesParity = Equal<
-  z.infer<typeof ChallengeRecordListSchema>['data'],
-  ChallengesResponse
->
 type _ParticipationParity = Equal<z.infer<typeof ParticipationRecordSchema>, ParticipationRecord>
 type _ParticipationsParity = Equal<
   z.infer<typeof ParticipationRecordListSchema>['data'],
@@ -1226,10 +1176,6 @@ type _GoodsItemParity = Equal<z.infer<typeof ShopGoodsItemSchema>, ShopGoodsItem
 type _GoodsResParity = Equal<z.infer<typeof ShopGoodsResponseSchema>['data'], ShopGoodsResponse>
 type _PayDataParity = Equal<z.infer<typeof VirtualPayDataSchema>, VirtualPayData>
 type _OrderParity = Equal<z.infer<typeof ShopOrderResponseSchema>['data'], ShopOrderResponse>
-type _ShareParity = Equal<
-  z.infer<typeof ChallengeShareResponseSchema>['data'],
-  ChallengeShareResponse
->
 type _FavItemParity = Equal<z.infer<typeof FavoriteItemSchema>, FavoriteItem>
 type _FavResParity = Equal<
   z.infer<typeof FavoriteListResponseSchema>['data'],
@@ -1266,8 +1212,6 @@ const _parityChecks: [
   _PartsParity,
   _StreakParity,
   _RowParity,
-  _ChallengeParity,
-  _ChallengesParity,
   _ParticipationParity,
   _ParticipationsParity,
   _LedgerParity,
@@ -1300,12 +1244,11 @@ const _parityChecks: [
   _GoodsResParity,
   _PayDataParity,
   _OrderParity,
-  _ShareParity,
   _FavItemParity,
   _FavResParity,
   _IsFavParity,
   _FavCountItemParity,
   _FavCountsParity,
   _SubAudioParity,
-] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true]
+] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true]
 void _parityChecks

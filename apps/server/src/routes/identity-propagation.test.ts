@@ -8,8 +8,8 @@ import { describe, expect, it } from 'vitest'
  * 这一类缺陷很难在测试里跑出来（都要并发/多用户/公开链接才能看见），
  * 但它们在源码里各有**一个必须成立的形状**。三条都是真实发生过的：
  *
- *   ① 分享页把**拥有者**当观众传给 describe ⇒ 任何访客看到的榜上都有一行写着「你」
- *      （那是别人的成绩）。「按谁算名次」与「谁是观众」必须是两个参数。
+ *   ① （已下线）公开分享页 `/api/challenge/{sid}` 已删除；其中"按谁算名次 / 谁是观众"
+ *      必须分开的那条教训，仍由 ③ 的 labelUserId 判据守着。
  *   ② （已下线）成长榜挂在公开前缀上，却读 `c.get('userId')` ⇒ 拿到的一直是 undefined。
  *      成长榜已随三维成长值下线；这条留在这里是因为它**教过一次**：
  *      "挂错中间件"这种错不会崩、只会静默地让功能半死。
@@ -21,17 +21,6 @@ const SRV = new URL('../', import.meta.url).pathname
 const read = (p: string) => fs.readFileSync(path.join(SRV, p), 'utf8')
 
 describe('身份的传递', () => {
-  it('① 分享页：观众不是本人时，传给 describe 的观众 id 必须是 0', () => {
-    const src = read('routes/public.ts')
-    expect(src, 'public.ts 必须自己认一次观众（公开路由没有鉴权中间件）').toContain('viewerIsOwner')
-    // ⚠️ 关键形状：`? row.userId : 0` —— 非本人时给 0（榜单里永不自命中）
-    expect(
-      /viewerIsOwner\([^)]*\)\s*\?\s*row\.userId\s*:\s*0/.test(src),
-      'public.ts 里没看到"是本人就传拥有者 id、否则传 0"—— 传别的值会把别人的成绩标成「你」',
-    ).toBe(true)
-    expect(src, 'describe 必须收到第三个参数（观众）').toMatch(/describe\(row\.userId,\s*sid,\s*viewerUserId\)/)
-  })
-
   it('① 榜心与标签是两个参数（否则分享页必然错标「你」）', () => {
     const src = read('services/leaderboard.ts')
     expect(src, 'getLeaderboardAround 必须有 labelUserId 参数').toContain('labelUserId: number = userId')
