@@ -1,3 +1,4 @@
+declare const __MP_BUILD_TIME__: string
 import type { StreakView } from '@jushuo/shared'
 
 import { fetchMe, listFavorites } from '../../lib/api/client'
@@ -76,7 +77,7 @@ Component({
 
   data: {
     /** ⭐ 构建标记：排查"真机看到的是旧包"用（每次构建更新这里） */
-    buildStamp: '12-02 18:05',
+    buildStamp: __MP_BUILD_TIME__,
     nickname: '未设置昵称',
     /** 有没有起过名字 —— 决定点进去的是「补资料」还是「修改资料」 */
     named: false,

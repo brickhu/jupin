@@ -1,3 +1,4 @@
+declare const __MP_BUILD_TIME__: string
 import { BRAND, alignWordScores, formatScore, plainWordsOf, resolveTheme } from '@jushuo/shared'
 import { renderParts } from '../../lib/score-parts'
 import { renderWordColors } from '../../lib/word-colors'
@@ -1838,8 +1839,12 @@ Page({
     void refreshParticipation(slide.articleId).finally(() => {
       /** ⚠️ 强制重拉、但**先不删缓存** —— 删了会在新头像回来前闪一下空 */
       void this.warmActive(true)
-      /** ⭐ pb 展示的是记录里的**最佳战绩**（待确认那把可能只是"保留"） */
-      this.applyPbFromRecord(slide.articleId)
+      /** ⭐ pb 展示的是**最佳战绩**（待确认那把可能只是"保留"）—— 记录单源 */
+      const rec2 = me.participationOf(slide.articleId).record
+      if (rec2) {
+        this.applyRecordToPb(rec2, slide.articleId)
+        if (rec2.bestSubmissionId) void this.playBestRecording(rec2.bestSubmissionId)
+      }
       /** ⭐ pb 的一句提示：位列 + 距离前一位还差几分 */
       const rec = me.participationOf(slide.articleId).record
       const rank = rec && rec.participantCount > 0 ? '位列第 ' + rec.rank + '/' + rec.participantCount : ''
@@ -1928,33 +1933,42 @@ Page({
    * ⭐ 句子页底部「最佳战绩」胶囊 ⇒ 进入 **pb 态**（用户 2026-12-03 定）。
    *    内存里已有这一句的成绩就直接用；否则拉这一句最好的那次提交再拼。
    */
+  /**
+   * ⭐ 句子页「最佳战绩」胶囊 ⇒ pb 态。
+   *
+   * ⭐⭐ **唯一数据源：这一句的参与记录**（GET /api/user/participation/{articleId}）。
+   *    记录里已经带齐 pb 要的全部东西：最佳分 / 四项 / 逐词 / 时长 / 名次 /
+   *    以及 `bestSubmissionId`（被采纳、录音被保留的那一份）。
+   *    录音按这个 id 走「单取一段录音」接口 —— 与旧战绩面板自动播放同一条路。
+   *    ⚠️ 不要再拉「提交列表 / status」：那是第二套真相。
+   */
   async onOpenPb() {
     const slide = this.activeSlide()
     if (!slide) return
-    if (this.data.checkScore >= 0 && this.data.checkArticleId === slide.articleId && this.data.checkPanelBtn) {
+    const articleId = slide.articleId
+
+    /** 内存里已有这一句的记录且带音频 id ⇒ 直接进 */
+    const cached = me.participationOf(articleId).record
+    if (cached && cached.bestSubmissionId) {
+      this.applyRecordToPb(cached, articleId)
       this.setData({ phase: 'pb', checkPanel: { visible: false } })
-      this.updatePbRank(slide.articleId)
+      this.updatePbRank(articleId)
+      void this.playBestRecording(cached.bestSubmissionId)
       return
     }
+
     wx.showLoading({ title: '加载中', mask: true })
     try {
-      const list = await fetchParticipationSubmissions(slide.articleId)
-      const best = list.items
-        .filter((it) => it.status === 'scored' && it.score !== null)
-        .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))[0]
-      if (!best) {
-        wx.showToast({ title: '还没有战绩', icon: 'none' })
+      await refreshParticipation(articleId)
+      const rec = me.participationOf(articleId).record
+      if (!rec) {
+        wx.showToast({ title: '这一句还没有战绩', icon: 'none' })
         return
       }
-      const st = await fetchSubmissionStatus(best.submissionId)
-      if (!st.result) {
-        wx.showToast({ title: '成绩还没出来', icon: 'none' })
-        return
-      }
-      this.setData({ checkSubmissionId: best.submissionId })
-      this.applyDetailFromResult(st.result)
+      this.applyRecordToPb(rec, articleId)
       this.setData({ phase: 'pb', checkPanel: { visible: false } })
-      this.updatePbRank(slide.articleId)
+      this.updatePbRank(articleId)
+      if (rec.bestSubmissionId) void this.playBestRecording(rec.bestSubmissionId)
     } catch (err) {
       wx.showToast({ title: (err as Error).message || '加载失败', icon: 'none' })
     } finally {
@@ -1963,39 +1977,57 @@ Page({
   },
 
   /**
-   * ⭐ **pb 显示的是「最佳战绩」，不是刚确认的那一把**（用户 2026-12-03 报的 bug）：
-   *    待确认的那一把可能是"保留"（低于前高）⇒ 确认后 pb 必须回到记录里的 bestScore，
-   *    连同被采纳那份的四项 / 逐词 / 录音时长一起换回去。
+   * 参与记录 → pb 要的数据（分数 / 四项 / 逐词 / 时长 / 播放用的提交 id）。
+   * ⚠️ 字段全部来自记录，不在这里另取任何接口。
    */
-  applyPbFromRecord(articleId: string) {
-    const rec = me.participationOf(articleId).record
-    if (!rec) return
+  applyRecordToPb(
+    rec: {
+      bestScore: number
+      scoreParts?: unknown
+      wordScores?: { word?: string; score: number; dp?: string }[] | null
+      bestSubmissionId?: string
+      bestDurationMs?: number
+    },
+    articleId: string,
+  ) {
     const slide = this.activeSlide()
-    const dims = renderParts(rec.scoreParts ?? null).map((d) => ({
+    const dims = renderParts((rec.scoreParts ?? null) as never).map((d) => ({
       key: d.key,
       label: d.label,
       value: d.value,
       pct: Math.round(d.pct),
     }))
-    const wordCls =
-      slide && slide.articleId === articleId
-        ? renderWordColors(slide.text, (rec.wordScores ?? []) as never).map((w) => w.cls)
-        : this.data.checkWordCls
-    const panelViews =
+    const views =
       slide && slide.articleId === articleId
         ? renderWordColors(slide.text, (rec.wordScores ?? []) as never).map((w) => ({ i: w.i, text: w.text, cls: w.cls }))
-        : this.data.checkPanelViews
+        : []
     this.setData({
+      checkArticleId: articleId,
       checkScore: Number(rec.bestScore),
       checkScoreText: formatScore(Number(rec.bestScore)),
-      checkDims: dims.length > 0 ? dims : this.data.checkDims,
-      checkWordCls: wordCls,
-      checkPanelViews: panelViews,
-      checkSubmissionId: rec.bestSubmissionId || this.data.checkSubmissionId,
-      checkDurMs: Number(rec.bestDurationMs ?? this.data.checkDurMs),
-      checkPanelDur: mmss(Number(rec.bestDurationMs ?? this.data.checkDurMs)),
-      checkArticleId: articleId,
+      ...(dims.length > 0 ? { checkDims: dims } : {}),
+      ...(views.length > 0 ? { checkPanelViews: views, checkWordCls: views.map((v) => v.cls) } : {}),
+      checkSubmissionId: rec.bestSubmissionId ?? '',
+      checkDurMs: Number(rec.bestDurationMs ?? 0),
+      checkPanelDur: mmss(Number(rec.bestDurationMs ?? 0)),
     })
+  },
+
+  /** ⭐ 播最佳那份录音（按参与记录给的 `bestSubmissionId`） */
+  async playBestRecording(submissionId: string) {
+    try {
+      const r = await fetchSubmissionAudio(submissionId)
+      const src = r.audio?.src
+      if (!src) {
+        wx.showToast({ title: '这段录音已经不在了', icon: 'none' })
+        return
+      }
+      stopAudio()
+      this.setData({ playingMine: this.activeSlide()?.articleId ?? '' })
+      await playAudioUrl(src, '最佳战绩', () => this.setData({ playingMine: '' }))
+    } catch (err) {
+      wx.showToast({ title: (err as Error).message || '这段录音播不出来', icon: 'none' })
+    }
   },
 
   /** pb 底部那句：位列第 N/M，距离前一位还差 X 分 */
@@ -2255,6 +2287,13 @@ Page({
     this.stopAllSound()
     this.scratch.pbHold = false
     this.setData({ phase: 'idle', checkArticleId: '', checkWordCls: [], checkPanel: { visible: false }, checkHint: '', pbRankText: '' })
+  },
+
+  /** ⭐ pb 顶部：播最佳那份录音（id 来自参与记录） */
+  onPbVoiceTap() {
+    const sid = this.data.checkSubmissionId
+    if (!sid) return
+    void this.playBestRecording(sid)
   },
 
   /**

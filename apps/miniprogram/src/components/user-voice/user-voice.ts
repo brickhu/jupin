@@ -62,7 +62,11 @@ Component({
       if (this.data.state === 'loading') return
       const src = this.data.src
       const submissionId = this.data.submissionId
-      if (!src && !submissionId) return
+      /** ⚠️ 没有音源就**明说**（静默返回在真机上看起来就是"点了没反应"） */
+      if (!src && !submissionId) {
+        this.triggerEvent('error', { message: '没有录音地址' })
+        return
+      }
 
       this.setData({ state: 'loading' })
       try {
@@ -73,6 +77,7 @@ Component({
         }
         if (!url) {
           this.setData({ state: 'unplay' })
+          this.triggerEvent('error', { message: '这段录音已经不在了' })
           return
         }
         await playAudioUrl(url, '我的录音', () => {

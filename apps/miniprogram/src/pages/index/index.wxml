@@ -24,10 +24,16 @@
       <!-- recorded / checking：刚录的那一段 -->
       <user-voice wx:elif="{{phase !== 'pb'}}" src="{{voiceSrc}}" submissionId="{{voiceSubmissionId}}" durationMs="{{voiceDurMs}}"
                   bind:playing="onVoicePlaying" bind:error="onVoiceError" />
-      <!-- ⭐ pb：用**已确认的那一份提交** + 这一把的时长（本地文件确认后已清掉） -->
+      <!-- ⭐ pb：有音源才可点；没有时只显示图标与时长（不报错） -->
       <block wx:else>
-        <user-voice submissionId="{{checkSubmissionId}}" bind:playing="onVoicePlaying" bind:error="onVoiceError" />
-        <text class="rc-time">{{checkPanelDur}}</text>
+        <view wx:if="{{checkSubmissionId}}" class="flex items-center gap-2" catchtap="onPbVoiceTap" hover-class="active__opacity-60">
+          <ui-icon class="text-[32rpx] text-page-on" name="local:user-voice" />
+          <text class="rc-time">{{checkPanelDur}}</text>
+        </view>
+        <view wx:else class="flex items-center gap-2">
+          <ui-icon class="text-[32rpx] text-page-on" name="local:user-voice" />
+          <text class="rc-time">{{checkPanelDur}}</text>
+        </view>
       </block>
     </view>
   </view>
