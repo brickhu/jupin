@@ -89,6 +89,15 @@ async function resolveCloudUrl(fileId: string): Promise<string> {
  *
  * 调用方只管拿结果去播 —— 本地还是远端由这里决定，播放那侧不需要知道。
  */
+/**
+ * ⭐ 这一条标准音**本地已缓存**吗（同步判断）。
+ * ⚠️ 只用于"要不要先画 loading"这种体验判断：缓存命中就别闪一下 spinner。
+ */
+export function hasLocalAudio(src: string | null | undefined, kind: 'cloud' | 'http'): boolean {
+  if (!src) return false
+  return localCache.has(keyOf(src, kind))
+}
+
 export async function ensureLocalAudio(
   src: string | null | undefined,
   kind: 'cloud' | 'http',

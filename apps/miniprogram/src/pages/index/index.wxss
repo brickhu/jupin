@@ -73,6 +73,23 @@
 
 /* 英文正文：逐词渲染（点词查释义），衬线体；词间靠 margin（<text> 会吃掉尾随空格） */
 .sl-words { display: flex; flex-wrap: wrap; }
+/* ⭐ 主题色过渡：加载完成时从系统底色渐变到句子自己的 theme（用户 2026-12-03 定） */
+.sl { transition: background-color 260ms ease, color 260ms ease; }
+.sl-load {
+  position: absolute;
+  left: 0; right: 0; top: 0; bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sl-load-spin {
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 999rpx;
+  border: 3rpx solid currentColor;
+  border-top-color: transparent;
+  opacity: 0.5;
+}
 /* 每个「词 + 紧跟的标点」是一组：组之间不再额外留间距 —— 词与词的呼吸感由单词自身
    的 0.2em 左右内边距提供（一组右边 + 下一组左边 = 0.4em，高亮块之间不会贴在一起） */
 .sl-token {

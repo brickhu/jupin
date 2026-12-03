@@ -15,7 +15,7 @@ import {
   fetchToday,
   setFavorite,
 } from '../../lib/api/client'
-import { ensureLocalAudio } from '../../lib/audio/standard'
+import { ensureLocalAudio, hasLocalAudio } from '../../lib/audio/standard'
 import { pauseAudio, playbackTime, playAudioUrl, resumeAudio, stopAudio } from '../../lib/audio/play'
 import { AD_FEED_UNIT_ID } from '../../config'
 import { AUTH_RETRY_HINT, ensureAuthed, isAuthed, refreshMe } from '../../lib/auth'
@@ -371,6 +371,10 @@ Page({
     /** ⭐ 原声播放时的逐词高亮：当前读到第几个词（-1 = 没有） */
     activeWordId: '',
     activeWord: -1,
+    /** ⭐ 当前屏的标准音还在取（显示系统底色 + 居中 spinner） */
+    slideLoading: false,
+    /** ⭐ 音频没就绪时锁住滑动（只在动画结束后置上，避免中途切断手势造成回弹） */
+    lockSwipe: false,
     /**
      * ⭐ 点「已参与」那颗胶囊弹出的战绩面板（设计图右侧）。
      *    ⚠️ 数据来自这一句**最好那把**的提交结果（words / dimensions / durationMs），
@@ -793,6 +797,9 @@ Page({
     this.appendCards(cards)
     this.setData({ loadingFeed: false })
     void this.fill()
+    /** ⭐ 首屏也在"音频未就绪"里：系统底色 + spinner，取到音后再渐变到句子主题 */
+    const firstAudio = this.data.slides[0]?.audio
+    if (firstAudio?.full && !hasLocalAudio(firstAudio.full, firstAudio.kind)) this.setData({ slideLoading: true })
     await this.ensureFeedReady()
     /**
      * ⭐ **进入首屏就自动播第一句的标准音**（用户 2026-12-03 定）。
@@ -1069,6 +1076,12 @@ Page({
     if (this.scratch.swipeTimer !== null) clearTimeout(this.scratch.swipeTimer)
     this.scratch.swipeTimer = null
     this.scratch.swiping = false
+    /**
+     * ⭐ 音频还没就绪 ⇒ 上锁：下一次滑动被 disable-touch 挡住。
+     *    ⚠️ 必须等动画结束再上锁 —— 在滑动过程中改 disable-touch 会把这次手势切断，
+     *       表现就是"滑到一半被弹回前一屏"（真机横跳的根源）。
+     */
+    if (this.data.slideLoading) this.setData({ lockSwipe: true })
     if (this.scratch.pendingSync) {
       this.scratch.pendingSync = false
       this.syncSlides()
@@ -1091,6 +1104,11 @@ Page({
       }
     }, 320)
     this.setData({ active })
+    /** ⭐ 新的一屏：先按"音频未就绪"渲染（系统底色 + spinner），等 playSlide 拿到音再放行 */
+    const audio = this.data.slides[active]?.audio
+    /** ⚠️ 已缓存的音频不必闪一下 spinner */
+    const needAudio = !!audio?.full && !hasLocalAudio(audio.full, audio.kind)
+    this.setData({ slideLoading: needAudio, lockSwipe: false })
     /** ⚠️ 换屏必须停掉上一屏的标准音：不停就是"划过去了还在念上一句" */
     stopAudio()
     this.stopKaraoke()
@@ -1201,7 +1219,10 @@ Page({
   async playSlide(index: number, opts: { silent?: boolean } = {}) {
     const slide = this.data.slides[index]
     const full = slide?.audio?.full
-    if (!slide || !full) return
+    if (!slide || !full) {
+      if (this.data.slideLoading) this.setData({ slideLoading: false, lockSwipe: false })
+      return
+    }
     const id = slide.articleId
     if (this.data.playingId === id) {
       stopAudio()
@@ -1222,6 +1243,8 @@ Page({
       ])
       if (!src) throw new Error('拿不到标准音')
       if (this.data.loadingId !== id) return
+      /** ⭐ 音频就绪 ⇒ 收起 spinner、主题渐变过去、解锁滑动 */
+      this.setData({ slideLoading: false, lockSwipe: false })
       /** ⭐ 有响度包络 ⇒ 底部光跟着声音走；没有 ⇒ 退回呼吸动画 */
       this.setData({
         loadingId: '',
@@ -1243,6 +1266,8 @@ Page({
     } catch (err) {
       this.stopKaraoke()
       if (this.data.loadingId === id) this.setData({ loadingId: '' })
+      /** ⭐ 取音失败也要放行：收起 spinner、解锁（否则这一屏永远转圈/滑不动） */
+      this.setData({ slideLoading: false, lockSwipe: false })
       /**
        * ⚠️ 首屏自动播失败**不弹 toast**：用户还没操作，弹出来只是噪音
        *    （点一下屏幕重试即可；失败原因写控制台）。

@@ -37,7 +37,7 @@
   </view>
 
   <swiper wx:if="{{slides.length > 0 && feedReady}}" class="feed-swiper" vertical="{{true}}" circular="{{false}}"
-          current="{{active}}" duration="260" disable-touch="{{phase !== 'idle' || loadingId !== ''}}"
+          duration="260" disable-touch="{{phase !== 'idle' || lockSwipe}}"
           bindtouchstart="onFeedTouchStart" bindchange="onSwiperChange" bindanimationfinish="onSwiperAnimFinish">
     <swiper-item wx:for="{{slides}}" wx:key="key">
       <!-- ⭐ 原生信息流广告屏：滑几个出一屏，直接划走即可（只渲染当前屏，避免预加载虚曝光） -->
@@ -46,11 +46,15 @@
           <ad-custom wx:if="{{index === active}}" unit-id="{{adFeedUnitId}}" />
         </view>
       </view>
-      <view wx:else class="sl" style="background:{{phase === 'idle' ? item.bg : 'var(--tk-page, #ffffff)'}};color:{{phase === 'idle' ? item.fg : 'var(--tk-page-on, #131311)'}};padding-top:{{navTop}}px"
+      <view wx:else class="sl" style="background:{{phase === 'idle' && !(index === active && slideLoading) ? item.bg : 'var(--tk-page, #ffffff)'}};color:{{phase === 'idle' && !(index === active && slideLoading) ? item.fg : 'var(--tk-page-on, #131311)'}};padding-top:{{navTop}}px"
             data-i="{{index}}" bindtap="onSlideTap">
+        <!-- ⭐ 这一屏的标准音还在取 ⇒ 空空的系统底色 + 居中转圈（用户 2026-12-03 定） -->
+        <view wx:if="{{index === active && slideLoading}}" class="sl-load">
+          <view class="sl-load-spin rc-spin"></view>
+        </view>
         <!-- ⭐ 原声播放期间：整屏一层很淡的呼吸光（跟着"在放声音"这件事脉动，不代表真实振幅） -->
         <view class="pulse {{playingId === item.articleId || playingMine === item.articleId ? 'pulse-on' : ''}}"></view>
-        <view class="sl-body" style="padding-top:{{item.bodyTopRpx}}rpx">
+        <view wx:if="{{!(index === active && slideLoading)}}" class="sl-body" style="padding-top:{{item.bodyTopRpx}}rpx">
           <view class="sl-words {{phase === 'checking' ? 'sl-words-dim' : ''}} {{phase === 'checking' && !checkPanel.visible ? 'sl-words-scan' : ''}}">
             <view wx:for="{{item.parts}}" wx:for-item="p" wx:key="index" class="sl-token"
                   style="font-size:{{item.fontRpx}}rpx">
@@ -89,7 +93,7 @@
                 style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">{{activeIpa}}</text>
 
           <!-- ⭐ 译文下面一排：收藏 / 榜单 / 分享（⛔ 播放原声那颗已去掉：点空白处即可播/停） -->
-          <view wx:if="{{phase === 'idle'}}" class="sl-actions" style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">
+          <view wx:if="{{phase === 'idle' && !(index === active && slideLoading)}}" class="sl-actions" style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">
             <button class="act" data-i="{{index}}" catchtap="onActionFav">
               <ui-icon class="act-ic {{item.fav ? 'act-fav' : ''}}"
                        name="{{item.fav ? 'local:favirite-fill' : 'local:favarite-outline'}}" />
@@ -119,7 +123,7 @@
   <view class="np-glow {{playingId !== '' && !paused ? 'np-glow-on' : ''}} {{npBreath ? 'np-glow-breath' : ''}}"
         style="--np-opacity:{{npLevel}};--np-c1:{{glowColors[0]}};--np-c2:{{glowColors[1]}};--np-c3:{{glowColors[2]}}"></view>
 
-  <view wx:if="{{slides.length > 0 && !onAd && phase === 'idle'}}" class="dock {{dockAnim ? 'dock-in' : ''}}"
+  <view wx:if="{{slides.length > 0 && !onAd && phase === 'idle' && !slideLoading}}" class="dock {{dockAnim ? 'dock-in' : ''}}"
         style="color:{{dockFg}};--dock-bg:{{dockBg}}">
     <!-- ⭐ 句子状态还没就绪：先画一颗圆角骨架（带渐变），避免按钮连续闪变 -->
     <view wx:if="{{dockLoading}}" class="dock-skeleton"></view>
