@@ -83,7 +83,7 @@ export function apiDocsHtml(): string {
 
       var list = document.getElementById('list');
       var q = document.getElementById('q');
-      var lastQuery = '';
+      var lastQuery = null;  // ⚠️ 初值不能是 ''：首次 render() 会因"查询没变"直接 return
 
       function bodyOf(op) {
         var parts = [];
