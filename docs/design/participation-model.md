@@ -1,169 +1,133 @@
-# 参与模型改造评估（Submission 永久留痕 / Participation 持成绩单与统计）
+# 参与模型改造评估（Submission 留痕 / Participation 只存指针与聚合）
 
-> 状态：**评估稿，未实施**。用户口径（2026-12-03，第二版）：
-> ① **最佳战绩的成绩单原封不动保留**（分数 / 四项 / 讯飞四维 / 逐词 / 时长 / 音频）；
-> ② **submission 永久保留**，含讯飞返回的**原始报文**；confirm 后只删「非最佳」的语音文件；
-> ③ **未确认的 submission 永久保留** —— 前端的三态（未参与 / 已参与 / 战绩待确认）需要它；
-> ④ 最佳成绩单与「历史测试表现」是两个概念：历史表现只需要**统计**（分数序列 / 易错词），
->    不需要把每一次的完整成绩单再做一份。
-
----
-
-## 1. 与第一版评估的差异（上一版作废的点）
-
-| 上一版 | 现在 |
-|---|---|
-| confirm 后删 submission 行 | ❌ 不删：**永久保留**（含 engine_raw） |
-| 未确认 submission 7 天回收 | ❌ **永久保留**（三态里的「待确认」） |
-| 删 `best_submission_id` | ✅ 保留（音频指针；行永久存在，指针不会悬空） |
-| 删 `pending_submission_id` | ✅ 派生查询（该用户该句最新一条未确认的 scored） |
-| 只留最佳音频 | ✅ 仍成立：**非最佳录音在 confirm 时删除文件、行内的 audio_key 置空** |
+> 状态：**评估稿，未实施**。用户口径（2026-12-03，第三版）：
+> ① **submission 全量保留**；录音可删；**不存模型原始报文** —— 落库的是我们**自己标准**的成绩单
+>    （未来的模型通过适配层接入，不改变存储形状）；
+> ② **participation 不存序列历史**（分数曲线、维度趋势等），需要时按 id 查 submissions 现算；
+> ③ **易错词 = 词汇积分表**：同一个词每次的得分累加 ÷ 次数 = 平均表现；
+> ④ **错误分布 = 累加计数**（如 /θ/ 读错一次 +1）；
+> ⑤ 语速/时长趋势、练习节奏不存；
+> ⑥ 记录**参与更新那一刻的排名**，用它和当前排名算「距上次参与的名次变化」。
 
 ---
 
-## 2. 目标模型
+## 1. 目标模型
 
-### 2.1 Submission = 一次评测（永久留痕，音频按规则清理）
+### 1.1 Submission = 一次评测（永久留痕）
 
-```
-POST /api/user/submissions
-  status: scoring → scored | failed
-  engine_raw: 讯飞原始返回（全量）
-  audio_key: 存在直到 confirm；confirm 后：
-      · 被采纳（成为最佳）→ 保留
-      · 未采纳             → 删除文件 + audio_key 置空
-      · 未确认             → 永久保留（待确认态可回放）
-  confirmed_at: 确认时刻（null = 待确认）
-```
+- 永久保留行；**只存我们标准化的成绩单**，不存引擎原始报文；
+- 引擎接入走适配层（`engines/`），未来换模型只改适配层；
+- 音频：提交时保留；confirm 成为最佳 → 保留；confirm 未超最佳 → 删文件、`audio_key=null`；未确认 → 保留；
+- 新增 `confirmed_at`（null = 待确认）。
 
-- 行永不删除；`engine_raw` 留作审计 / 重算依据。
-- 排行榜不使用 submission（用 participation.bestScore）。
-
-### 2.2 Participation = 用户在某句上的参与（成绩单 + 统计）
+存储字段（= 我们的标准成绩单）：
 
 ```
-GET /api/user/participation/{articleId}
-{
-  best: {                         // ⭐ 原封不动的最佳成绩单（快照，读时不跨表）
-    score, parts, dimensions, wordScores, durationMs, at,
-    submissionId,                 // 播放用（音频在该 submission 上）
-    audio: { url, durationMs }
-  },
-  pending: {                      // 待确认（派生：最新一条未确认 scored）
-    submissionId, score, parts, dimensions, wordScores, durationMs,
-    audio: { url, durationMs }, at
-  } | null,
-  stats: {
-    attempts,                     // 确认过的次数
-    scores: [{ v, at, adopted }], // 历史得分序列（学习报告曲线）
-    weakWords: [{ word, errors, lastAt }]   // 易错词 Top 50
-  },
-  rank, participantCount, cookies, words, links, firstAt, lastAt
-}
+submissionId, userId, articleId, participationId, status(scoring|scored|failed),
+score, parts{语调/咬字/发音/流利/完整},
+wordScores[{word, score, dp, startMs, endMs, badPhones[]}],
+text, durationMs, audio{key,duration}, scheduleDate, createdAt, confirmedAt
 ```
 
-- `best` 是**快照**：写死在 participation 上，不随 submission 表变化。
-- `stats` 在每次 confirm 时增量更新（来源仍是 submission 行，可随时重建）。
+> ⚠️ 引擎的 accuracy/fluency/standard/integrity 四维**不再落库**（那是引擎口径，不是我们的标准；展示已改用我们的 parts）。
 
-### 2.3 音频生命周期
+### 1.2 Participation = 参与行（指针 + 聚合，不存序列）
 
-| 时刻 | 动作 |
+```
+id, userId, articleId,
+words, links,   // 句子快照
+attempts,       // 已确认次数
+bestScore,      // 排行榜排序用的冗余列
+bestSubmissionId,   // 最佳成绩单（原封不动，读 submissions）
+pendingSubmissionId,// 待确认（提交时写、confirm 时清）
+wordStats,      // JSON: { word: { sum, count } }  → 读时 avg = sum / count
+errorStats,     // JSON: { phone: count }            → 例：{ "θ": 7, "s": 3 }
+lastRank,       // confirm 那一刻的名次
+lastRankCount,  // 那一刻的参与人数（比例才有意义）
+cookies, firstAt, lastAt
+```
+
+- **不存**：分数序列、维度趋势、时长趋势、练习节奏 —— 全部从 submissions 现算；
+- **不存** best_card 副本：`bestSubmissionId` 指向的行永久存在，读时 join 即可（行不会消失）。
+- 排名变化：`lastRank`（上次确认时） vs 当前排名 → 「名次前进/后退 N」。
+
+### 1.3 三态（由同一行 + 指针表达）
+
+| 状态 | 判据 |
 |---|---|
-| 提交 | 写存储 + submission.audio_key |
-| 判失败（failed） | 删文件 + audio_key 置空（行保留） |
-| confirm：成为最佳 | **保留**文件，participation.best 指向它 |
-| confirm：未超最佳 | **删文件** + audio_key 置空（行保留） |
-| 未确认 | **永久保留**（待确认可回放） |
-| 新提交顶掉旧待确认 | 旧待确认的音频删掉、`confirmed_at` 保持 null 但标记 superseded（见开放问题） |
+| 未参与 | 没有 participation 行 |
+| 战绩待确认 | 有行 且 `pendingSubmissionId != null` |
+| 已参与 | 有行 且 `bestSubmissionId != null` |
 
 ---
 
-## 3. 数据模型
+## 2. 统计口径（按报告需求定义）
 
-### 3.1 `submissions`（永久）
-
-现有列保留，新增：
-
-| 列 | 说明 |
-|---|---|
-| `engine_raw` JSON | 讯飞原始返回（原样落库；体积约 2–10KB/条） |
-| `confirmed_at` datetime | 确认时刻；null = 待确认 |
-
-已有：score / parts / dimensions / word_scores / text / audio_key / audio_url / audio_duration_ms / schedule_date / created_at。
-`audio_key` 可空（确认后非最佳的行置空）。
-
-### 3.2 `participations`（持久）
-
-新增：
-
-| 列 | 类型 | 说明 |
+| 报告区块 | 计算方式 | 存储 |
 |---|---|---|
-| `best_card` | JSON | **最佳成绩单快照**：score/parts/dimensions/wordScores/durationMs/at/submissionId |
-| `stats_scores` | JSON `[{v, at, adopted}]` | 历史得分序列（学习报告） |
-| `stats_weak` | JSON `[{word, errors, lastAt}]` | 易错词（Top 50） |
+| 练习次数 | `attempts` | participation |
+| 最高分 / 平均分 / 最近一次 / 首次提升 | 查该参与下已确认 submissions 的 score | 现算 |
+| 分数曲线 | submissions（at + score） | 现算 |
+| 维度趋势 | submissions.parts | 现算 |
+| **易错词** | 每个词的历史平均分 = `sum/count`（词级成绩累加表） | participation.wordStats |
+| **错误分布** | 音素读错累加：`{ "θ": 7, "s": 3 }` | participation.errorStats |
+| 名次变化 | `lastRank` vs 当前 rank | participation |
+| 最佳成绩单 | bestSubmissionId → submissions | join |
 
-保留：`best_score`、`best_submission_id`（音频指针）、`attempts`、`cookies`、`words`、`links`、`first_at`、`last_at`。
-删除：`pending_submission_id`（改为派生：`SELECT … WHERE user=? AND article=? AND status='scored' AND confirmed_at IS NULL ORDER BY created_at DESC LIMIT 1`）。
-
-> ⚠️ 现在 `score_parts / audio_key / audio_url / audio_duration_ms / best_submission_id` 这些列可以继续存在（best_card 是快照），也可以收敛 —— 建议保留列、以 `best_card` 为唯一读取口径，最后再删重复列。
+> wordStats 的来源：每次 confirm 时把这一把的 `wordScores` 累加进 `wordStats`：`sum += score, count += 1`。
+> errorStats 的来源：每次 confirm 时把 `badPhones`（或 dp 判定出的错音）逐个 `+1`。
 
 ---
 
-## 4. 接口改造清单
+## 3. 接口改造清单
 
-### 4.1 保留
-
-- `POST /api/user/submissions`、`GET /api/user/submissions/{sid}`（轮询）
-- `POST /api/user/submissions/{sid}/confirm` → **返回确认后的 participation 视图**
-- `GET /api/user/participation/{articleId}` → 2.2 的完整视图（best / pending / stats）
-- `GET /api/user/participations`（列表用 best + stats 摘要）
-- `GET /api/participation/{id}`（公开参与页；不含 pending）
-- `GET /api/user/participation/{articleId}/submissions`（**保留**：行永久存在，「读过的句子」逐次列表仍可用）
-
-### 4.2 调整
+### 3.1 保留 / 调整
 
 | 接口 | 变化 |
 |---|---|
-| `GET /api/challenge/{sid}`（状态） | 保留（轮询在建行后立即用）；待确认展示改为走 participation.pending |
-| `GET /api/challenge/{sid}/audio` | **改为鉴权 + 归属校验**（`/api/user/submissions/{sid}/audio`），不再公开按 id 取音 |
-| `/media/recording/{id}` | 仅供本地联调，不进文档 |
+| `POST /api/user/submissions` | 不变（返回 submissionId + status） |
+| `GET /api/user/submissions/{sid}` | 不变（轮询在飞的那把） |
+| `POST /api/user/submissions/{sid}/confirm` | 返回确认后的 participation 视图；同时累加 wordStats / errorStats、写 lastRank |
+| `GET /api/user/participation/{articleId}` | **完整视图**：best（join bestSubmissionId）/ pending（join pendingSubmissionId）/ wordStats 平均值 / errorStats / lastRank / rank / attempts |
+| `GET /api/user/participations` | 列表摘要（best 分、次数、lastRank） |
+| `GET /api/participation/{id}`（公开） | 同上（不含 pending） |
+| `GET /api/user/participation/{articleId}/submissions` | **保留**（读过的句子 / 学习报告明细） |
 
-### 4.3 新增
+### 3.2 新增
 
-- （可选）`GET /api/user/participation/{articleId}/report` —— 学习报告专用聚合（分数曲线 + 易错词 + 次数）。数据已经在参与视图里，先不加。
+- `GET /api/user/participation/{articleId}/report` —— 学习报告聚合：分数曲线、维度趋势、易错词（按平均分排序）、错误分布、名次变化。一次返回（内部查 submissions）。
 
----
+### 3.3 调整音频入口
 
-## 5. 迁移步骤
-
-1. **加列**：submissions 加 `engine_raw` / `confirmed_at`；participations 加 `best_card` / `stats_scores` / `stats_weak`。
-2. **回填**：从现有 submissions 计算 best_card、stats_scores、stats_weak（只读，不删）。
-3. **confirm 双写**：确认时写新列 + 置 `confirmed_at`。
-4. **端侧切读**：pb / 面板 / 读过的句子 / 学习报告改读新视图。
-5. **音频清理（单独发布）**：对已确认且非最佳的 submission 删文件、`audio_key=null`（可 dry-run 统计体积）。
-6. **删除旧列**：`pending_submission_id` 与重复的快照列（最后一步，确认端侧不再读）。
-
-每步可独立发布；第 5 步不可逆，先备份 + dry-run。
+- `/api/challenge/{sid}/audio`（公开）→ 改为鉴权 + 归属校验：`GET /api/user/submissions/{sid}/audio`；
+- `/media/recording/{id}` 仅本地联调，不进文档。
 
 ---
 
-## 6. 影响面
+## 4. 迁移步骤
+
+1. **加列**：submissions 加 `confirmed_at`；participations 加 `word_stats` / `error_stats` / `last_rank` / `last_rank_count`；保留 `pending_submission_id`（已有则复用）。
+2. **回填聚合**：从现有 submissions 算 word_stats / error_stats / last_rank（只读）。
+3. **confirm 双写**：确认时累加聚合 + 写 lastRank + 置 confirmedAt。
+4. **端侧切读**：pb / 面板切换读 participation（best/pending 内嵌）。
+5. **音频清理（单独发布）**：已确认非最佳的行删文件、`audio_key=null`（dry-run 统计体积）。
+6. **删冗余列**：`best_card` 不新增；确认旧的 `score_parts` / dimensions 等重复列可下线。
+
+---
+
+## 5. 影响与风险
 
 | 面 | 影响 |
 |---|---|
 | 排行榜 / 连战 / 饼干 / 能量 | 不变 |
-| pb / 待确认面板 | 各 1 次请求；音频地址内嵌；不再调 status（用 pending 字段） |
-| 读过的句子 | 数据源不变（submissions 永久），逐次逐词照旧 |
-| 学习报告 | 有 `stats.scores` / `stats.weakWords`，无需逐次成绩单 |
-| 存储 | 音频：只保留「最佳 + 未确认」；数据库：submissions 永久增长（engine_raw 2–10KB/条） |
-| 安全 | 音频接口改为鉴权 + 归属，去掉公开枚举面 |
+| pb / 待确认面板 | 各 1 次请求，音频内嵌，不再调 status |
+| 学习报告 | 走 `/report`，数据来自 submissions + 聚合 |
+| 存储 | 数据库：submissions 永久（仅我们标准字段，无 raw）；对象存储：只留最佳 + 未确认 |
+| 引擎替换 | 适配层归一化；存储形状不变 |
 
-## 7. 开放问题（需要拍板）
+开放问题：
 
-1. **新提交顶掉旧待确认**：旧待确认那条怎么处理？
-   - A. 标记 `superseded`，音频删除、行保留（推荐：行留痕，音频不重复）；
-   - B. 永久保留音频（存储会随反复放弃而增长）；
-   - C. 直接删除旧行（破坏“永久留痕”口径）。
-2. **`engine_raw` 长期体积**：永久保留，接受增长（估算：日活 × 次数 × 5KB）。要不要给「超过 1 年的行」只留 `engine_raw` 压缩版/摘要？
-3. **`best_card` 与 submissions 的重复**：写快照是为了读时一表返回；如果以后要“重算历史最佳”，以哪边为准？建议：**submissions 为真相，best_card 是缓存**（可重建）。
-4. **stats 的精度**：`weakWords` 记错次与最近时间够不够？是否还要「每次的错词集合」（体积大，默认不要）。
+1. **wordStats 的键**：按词形（text）还是按 lemma（run/running 是否合并）？建议按词形。
+2. **errorStats 的键**：按音素（/θ/）还是按词？建议按音素（用户口径是「th 发不准 +1」）。
+3. **lastRank 与 participantCount 是否需要历史**：只留最近一次（够算名次变化），还是要每次确认的快照？（默认只留最近一次）
+4. **新提交顶掉旧待确认**：旧那条音频删除、行保留并标 superseded？
