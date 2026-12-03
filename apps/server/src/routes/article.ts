@@ -14,7 +14,6 @@ import { defaultHook } from '../openapi'
 import {
   ArticleDetailSchema,
   ArticleParticipationsResponseSchema,
-  ArticleTimingSchema,
   errorResponse,
 } from '../openapi/schemas'
 
@@ -193,26 +192,6 @@ async function readArticleTiming(id: string): Promise<{
   }
 }
 
-const articleTimingRoute = createRoute({
-  method: 'get',
-  path: '/{id}/timing',
-  tags: ['句库'],
-  summary: '标准音的逐词时间戳（原声逐词高亮）',
-  request: { params: z.object({ id: z.string() }) },
-  responses: {
-    200: {
-      content: { 'application/json': { schema: ArticleTimingSchema } },
-      description: '成功',
-    },
-    404: errorResponse('这句还没有逐词时间戳'),
-  },
-})
-
-articleRoutes.openapi(articleTimingRoute, async (c) => {
-  const timing = await readArticleTiming(c.req.param('id'))
-  if (!timing) return c.json({ ok: false, error: '这句还没有逐词时间戳' }, 404)
-  return c.json({ ok: true, data: timing }, 200)
-})
 
 
 /**

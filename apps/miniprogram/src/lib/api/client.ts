@@ -21,7 +21,6 @@ import type {
   ClaimCookiesResponse,
   ExchangeResponse,
   AdEnergyResponse,
-  ArticleTimingResponse,
   FavoritesResponse,
   ParticipationSubmissionsResponse,
   ShopGoodsResponse,
@@ -843,9 +842,6 @@ export interface ArticleLibraryQuery {
  * ⭐ 标准音的逐词时间戳（原声逐词高亮用）。
  * ⚠️ 没有这个文件时接口回 404 —— 调用方要**优雅退回**（按词长估算），不能把播放拦下。
  */
-export function fetchArticleTiming(id: string): Promise<ArticleTimingResponse> {
-  return request<ArticleTimingResponse>('/api/article/' + encodeURIComponent(id) + '/timing')
-}
 
 export function fetchTags(): Promise<TagsResponse> {
   return request<TagsResponse>('/api/tags')

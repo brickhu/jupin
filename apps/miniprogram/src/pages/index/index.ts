@@ -6,7 +6,6 @@ import type { ArticleCard, ArticleTheme } from '@jushuo/shared'
 
 import {
   fetchArticleLibrary,
-  fetchArticleTiming,
   fetchArticleParticipations,
   fetchFavorited,
   fetchParticipationSubmissions,
@@ -1243,19 +1242,12 @@ Page({
       this.scratch.timing[articleId] = env
       return env
     }
-    try {
-      const r = await fetchArticleTiming(articleId)
-      const env = {
-        starts: r.items.map((it) => it.startMs),
-        frameMs: Number(r.frameMs) || 0,
-        levels: Array.isArray(r.levels) ? r.levels : [],
-      }
-      this.scratch.timing[articleId] = env
-      return env
-    } catch {
-      this.scratch.timing[articleId] = null
-      return null
-    }
+    /**
+     * ⭐ 时间戳只在**句子详情**里（`audio.timing`）—— 详情没拉到就等下一次播放再取，
+     *    高亮先按"按时长估算"走。用户 2026-12-03 定：不再为它单开接口。
+     */
+    this.scratch.timing[articleId] = null
+    return null
   },
 
   startKaraoke(

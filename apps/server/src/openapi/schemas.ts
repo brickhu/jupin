@@ -760,15 +760,6 @@ export const ArticleAudioDetailSchema = StandardAudioSchema.extend({
     .nullable(),
 }).openapi('ArticleAudioDetail')
 
-export const ArticleTimingSchema = okEnvelope(
-  z.object({
-    items: z.array(z.object({ startMs: z.number(), endMs: z.number() })),
-    /** 响度包络（0–1）+ 每格毫秒数；老句子没有就是缺省 */
-    frameMs: z.number().optional(),
-    levels: z.array(z.number()).optional(),
-  }),
-)
-
 export const ArticleDetailSchema = okEnvelope(
   z
     .object({
