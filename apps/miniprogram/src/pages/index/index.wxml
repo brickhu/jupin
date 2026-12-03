@@ -37,8 +37,8 @@
   </view>
 
   <swiper wx:if="{{slides.length > 0 && feedReady}}" class="feed-swiper" vertical="{{true}}" circular="{{false}}"
-          current="{{active}}" duration="260" disable-touch="{{phase !== 'idle'}}"
-          bindchange="onSwiperChange">
+          current="{{active}}" duration="260" disable-touch="{{phase !== 'idle' || loadingId !== ''}}"
+          bindtouchstart="onFeedTouchStart" bindchange="onSwiperChange" bindanimationfinish="onSwiperAnimFinish">
     <swiper-item wx:for="{{slides}}" wx:key="key">
       <!-- ⭐ 原生信息流广告屏：滑几个出一屏，直接划走即可（只渲染当前屏，避免预加载虚曝光） -->
       <view wx:if="{{item.kind === 'ad'}}" class="sl sl-ad" style="padding-top:{{navTop}}px">

@@ -522,6 +522,8 @@ Page({
      *       ⇒ swiper 被拽回旧屏 → 又触发 change → 反复横跳的死循环（真机实测）。
      */
     swiping: false,
+    /** ⭐ swiper 的真实 current（bindchange 回传）—— 算 slides 时用它，不用可能滞后的 data.active */
+    swiperIdx: 0,
     swipeTimer: null as ReturnType<typeof setTimeout> | null,
     /** 滑屏期间被挡下的那次同步，等手指抬起后补一次 */
     pendingSync: false,
@@ -918,7 +920,8 @@ Page({
       })
     }
 
-    const active = Math.min(this.data.active, Math.max(0, slides.length - 1))
+    /** ⚠️ 用 swiper 回传的真实下标：拖拽期间 data.active 可能还是旧的 —— 用它算会把屏弹回去 */
+    const active = Math.min(this.scratch.swiperIdx, Math.max(0, slides.length - 1))
     const cur = slides[active]
     this.setData({
       slides,
@@ -1039,8 +1042,35 @@ Page({
   },
 
   // ── 滑屏 ────────────────────────────────────────────────────
+  /** ⭐ 手指一碰 swiper 就标记「滑动中」（bindchange 要等 current 变了才来，来不及挡 store 广播） */
+  onFeedTouchStart() {
+    this.scratch.swiping = true
+    if (this.scratch.swipeTimer !== null) clearTimeout(this.scratch.swipeTimer)
+    this.scratch.swipeTimer = setTimeout(() => {
+      this.scratch.swipeTimer = null
+      this.scratch.swiping = false
+      if (this.scratch.pendingSync) {
+        this.scratch.pendingSync = false
+        this.syncSlides()
+      }
+    }, 320)
+  },
+
+  /** ⭐ swiper 动画结束 = 这一次滑动真的落定了（比固定延时可靠） */
+  onSwiperAnimFinish() {
+    if (this.scratch.swipeTimer !== null) clearTimeout(this.scratch.swipeTimer)
+    this.scratch.swipeTimer = null
+    this.scratch.swiping = false
+    if (this.scratch.pendingSync) {
+      this.scratch.pendingSync = false
+      this.syncSlides()
+    }
+  },
+
   onSwiperChange(e: WechatMiniprogram.CustomEvent<{ current: number }>) {
     const active = e.detail.current
+    /** ⭐ 记下 swiper 的真实下标（syncSlides 用它算 active） */
+    this.scratch.swiperIdx = active
     /** ⭐ 标记「滑动中」：同步逻辑在手指抬起前一律让路（见 syncSlides 的守卫） */
     this.scratch.swiping = true
     if (this.scratch.swipeTimer !== null) clearTimeout(this.scratch.swipeTimer)
