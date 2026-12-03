@@ -1278,16 +1278,20 @@ Page({
         paused: false,
         npBreath: !(env && env.levels.length > 0),
       })
+      /**
+       * ⚠️⚠️ **等音频真的开始出声（canplay）再起逐词跟随**：
+       *    `playAudioUrl` 的 Promise 在开始出声时 resolve，不是播完。
+       *    如果在此之前就启动计时器，时间会从 0 跑起来 —— 第一个词在**还没出声**时
+       *    就已经算"读过"，表现为切到新句时第一个词先变亮（用户 2026-12-04 报的）。
+       *    收尾仍然只走 onEnded 回调（`finishPlayback`）。
+       */
+      await playAudioUrl(src, '标准音', () => this.finishPlayback(id))
+      /** 期间被停掉 / 换了句子 ⇒ 不要再起高亮 */
+      if (this.data.playingId !== id) return
       this.startKaraoke(slide, env)
       /** ⭐ 正在播这一句 ⇒ 顺手把**下一句**的标准音取到本地（用户 2026-12-03 定）：
        *  滑过去时 `hasLocalAudio` 命中，不再出现 loading。 */
       this.prefetchNextSlide()
-      /**
-       * ⚠️⚠️ `playAudioUrl` 的 Promise 在 **canplay（开始出声）** 就 resolve 了，
-       *    不是"播完" —— 所以这里**不能**在 await 之后收高亮（那等于刚亮就灭）。
-       *    收尾只走两处：① 下面的 onEnded 回调；② catch。
-       */
-      await playAudioUrl(src, '标准音', () => this.finishPlayback(id))
     } catch (err) {
       this.stopKaraoke()
       if (this.data.loadingId === id) this.setData({ loadingId: '' })
