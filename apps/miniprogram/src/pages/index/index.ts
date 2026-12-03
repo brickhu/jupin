@@ -2529,6 +2529,18 @@ Page({
     this.setData({ 'checkWordSheet.visible': false })
   },
 
+  /**
+   * ⭐ 覆盖态（recorded / checking / pb）点**空白区域** = 顶栏那颗用户录音按钮的播放/暂停
+   *    （用户 2026-12-04 定：空白区点击等价于点顶部图标）。
+   * ⚠️ 只在这三态生效；录音中/浏览态点空白各有别的含义（录音态由流程吞掉）。
+   */
+  onBlankTap() {
+    const phase = this.data.phase
+    if (phase !== 'recorded' && phase !== 'checking' && phase !== 'pb') return
+    const voice = this.selectComponent('#voice') as { onTap?: () => void } | null
+    voice?.onTap?.()
+  },
+
   /** 空处理器：给拦截层吞掉触摸事件用 */
   noop() {},
 

@@ -1,7 +1,7 @@
 import { formatDuration } from '@jushuo/shared'
 
 import { fetchSubmissionAudio } from '../../lib/api/client'
-import { playAudioUrl, stopAudio } from '../../lib/audio/play'
+import { playAudioUrl, playbackTime, stopAudio } from '../../lib/audio/play'
 
 /**
  * ⭐⭐ **用户声音播放条** —— 全站用户录音的播放按钮统一用它。
@@ -32,6 +32,12 @@ Component({
   data: {
     state: 'unplay' as 'unplay' | 'loading' | 'playing',
     durationText: '',
+    /**
+     * ⭐ 播放中跟随进度的计时器。
+     * ⚠️ 放 data 里只是"有个类型明确的家"：小程序的 Component 不接受顶层自定义字段；
+     *    这里从不 setData 它，只直接读写，不会触发渲染。
+     */
+    tickTimer: null as ReturnType<typeof setInterval> | null,
   },
 
   observers: {
@@ -47,7 +53,35 @@ Component({
   },
 
   methods: {
+    /** ⭐ 总时长（停止时的显示） */
+    totalText(): string {
+      const v = Number(this.data.durationMs)
+      return v > 0 ? formatDuration(v) : ''
+    },
+
+    /** ⭐ 播放中：把时长数字换成**当前播放进度**（用户 2026-12-04 定） */
+    startTick() {
+      this.stopTick()
+      this.data.tickTimer = setInterval(() => {
+        if (this.data.state !== 'playing') return
+        const sec = playbackTime()
+        if (!(sec > 0)) return
+        const text = formatDuration(sec * 1000)
+        if (text !== this.data.durationText) this.setData({ durationText: text })
+      }, 200)
+    },
+
+    stopTick() {
+      if (this.data.tickTimer !== null) {
+        clearInterval(this.data.tickTimer)
+        this.data.tickTimer = null
+      }
+    },
+
     stop() {
+      this.stopTick()
+      /** ⚠️ 停下后时长**恢复成总时长**，不要停在播放到一半的数字上 */
+      this.setData({ durationText: this.totalText() })
       stopAudio()
       if (this.data.state !== 'unplay') this.setData({ state: 'unplay' })
     },
@@ -81,10 +115,12 @@ Component({
           return
         }
         await playAudioUrl(url, '我的录音', () => {
-          this.setData({ state: 'unplay' })
+          this.stopTick()
+          this.setData({ state: 'unplay', durationText: this.totalText() })
           this.triggerEvent('playing', { playing: false })
         })
-        this.setData({ state: 'playing' })
+        this.setData({ state: 'playing', durationText: formatDuration(playbackTime() * 1000) })
+        this.startTick()
         this.triggerEvent('playing', { playing: true })
       } catch {
         this.setData({ state: 'unplay' })

@@ -14,10 +14,10 @@
         <text class="rc-time">{{recTimeText}}</text>
       </block>
       <!-- recorded / checking：刚录的那一段 -->
-      <user-voice wx:elif="{{phase !== 'pb'}}" src="{{voiceSrc}}" submissionId="{{voiceSubmissionId}}" durationMs="{{voiceDurMs}}"
+      <user-voice wx:elif="{{phase !== 'pb'}}" id="voice" src="{{voiceSrc}}" submissionId="{{voiceSubmissionId}}" durationMs="{{voiceDurMs}}"
                   bind:playing="onVoicePlaying" bind:error="onVoiceError" />
       <!-- ⭐ pb：与 recorded / checking 同一个 user-voice 组件；地址来自**参与记录** -->
-      <user-voice wx:else src="{{checkAudioSrc}}" submissionId="{{checkSubmissionId}}" durationMs="{{checkDurMs}}"
+      <user-voice wx:else id="voice" src="{{checkAudioSrc}}" submissionId="{{checkSubmissionId}}" durationMs="{{checkDurMs}}"
                   bind:playing="onVoicePlaying" bind:error="onVoiceError" />
     </view>
   </view>
@@ -129,7 +129,7 @@
   <!-- ⭐ 录音中：底部多重渐变光，亮度跟说话强度（recLevel）走；模拟器无麦克风 ⇒ 不显示 -->
   <view wx:if="{{phase === 'recording' && recLevel > 0.02}}" class="rec-glow" style="--rec-level:{{recLevel}}"></view>
 
-  <view wx:if="{{phase !== 'idle'}}" class="swipe-block" catchtouchmove="noop" catchtap="noop"></view>
+  <view wx:if="{{phase !== 'idle'}}" class="swipe-block" catchtouchmove="noop" bindtap="onBlankTap"></view>
 
   <!-- ⭐ 原声播放时：页面底部的多色渐变呼吸光（参考设计：紫/绿/蓝） -->
   <view class="np-glow {{playingId !== '' && !paused ? 'np-glow-on' : ''}} {{npBreath ? 'np-glow-breath' : ''}}"
