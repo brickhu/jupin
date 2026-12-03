@@ -1,0 +1,8 @@
+/* ⭐ 播放中：图标闪烁（用户 2026-12-03 定：播放时按钮要有明显状态） */
+.uv-blink {
+  animation: uv-blink 0.9s steps(2, start) infinite;
+}
+@keyframes uv-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.2; }
+}

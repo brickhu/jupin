@@ -1833,6 +1833,7 @@ Page({
      * ⭐ 确认（更新 / 保留）⇒ **收起面板、留在 pb 态**（用户 2026-12-03 定）：
      *    pb 是"我的最佳战绩"页，正文的逐词上色与分数卡都保留。
      */
+    this.stopAllSound()
     this.setData({ phase: 'pb', checkPanel: { visible: false }, dockPendingText: '' })
     const slide = this.activeSlide()
     if (!slide) return
@@ -1843,7 +1844,7 @@ Page({
       const rec2 = me.participationOf(slide.articleId).record
       if (rec2) {
         this.applyRecordToPb(rec2, slide.articleId)
-        if (rec2.bestSubmissionId) void this.playBestRecording(rec2.bestSubmissionId)
+        void this.resolvePbVoiceSrc(rec2.bestSubmissionId ?? '')
       }
       /** ⭐ pb 的一句提示：位列 + 距离前一位还差几分 */
       const rec = me.participationOf(slide.articleId).record
@@ -1942,38 +1943,43 @@ Page({
    *    录音按这个 id 走「单取一段录音」接口 —— 与旧战绩面板自动播放同一条路。
    *    ⚠️ 不要再拉「提交列表 / status」：那是第二套真相。
    */
+  /**
+   * ⭐ 句子页「最佳战绩」胶囊 ⇒ pb 态。
+   *
+   * ⭐⭐ **唯一数据源：这一句的参与记录**（GET /api/user/participation/{articleId}）。
+   *    录音地址按记录里的 `bestSubmissionId` 换成可播 src，交给 `user-voice` 组件
+   *    （与 recorded / checking 同一个组件、同一套参数；**不自动播**）。
+   *    ⚠️ 不要再拉「提交列表 / status」：那是第二套真相。
+   */
   async onOpenPb() {
     const slide = this.activeSlide()
     if (!slide) return
     const articleId = slide.articleId
 
-    /** 内存里已有这一句的记录且带音频 id ⇒ 直接进 */
-    const cached = me.participationOf(articleId).record
-    if (cached && cached.bestSubmissionId) {
-      this.applyRecordToPb(cached, articleId)
-      this.setData({ phase: 'pb', checkPanel: { visible: false } })
-      this.updatePbRank(articleId)
-      void this.playBestRecording(cached.bestSubmissionId)
+    let rec = me.participationOf(articleId).record
+    if (!rec) {
+      wx.showLoading({ title: '加载中', mask: true })
+      try {
+        await refreshParticipation(articleId)
+        rec = me.participationOf(articleId).record
+      } catch (err) {
+        wx.showToast({ title: (err as Error).message || '加载失败', icon: 'none' })
+        return
+      } finally {
+        wx.hideLoading()
+      }
+    }
+    if (!rec) {
+      wx.showToast({ title: '这一句还没有战绩', icon: 'none' })
       return
     }
-
-    wx.showLoading({ title: '加载中', mask: true })
-    try {
-      await refreshParticipation(articleId)
-      const rec = me.participationOf(articleId).record
-      if (!rec) {
-        wx.showToast({ title: '这一句还没有战绩', icon: 'none' })
-        return
-      }
-      this.applyRecordToPb(rec, articleId)
-      this.setData({ phase: 'pb', checkPanel: { visible: false } })
-      this.updatePbRank(articleId)
-      if (rec.bestSubmissionId) void this.playBestRecording(rec.bestSubmissionId)
-    } catch (err) {
-      wx.showToast({ title: (err as Error).message || '加载失败', icon: 'none' })
-    } finally {
-      wx.hideLoading()
-    }
+    /** ① 进 pb 先停掉浏览态的原声 */
+    this.stopAllSound()
+    this.applyRecordToPb(rec, articleId)
+    this.setData({ phase: 'pb', checkPanel: { visible: false }, pbVoiceSrc: '' })
+    this.updatePbRank(articleId)
+    /** ② 地址就绪后交给 user-voice（**不自动播**） */
+    void this.resolvePbVoiceSrc(rec.bestSubmissionId ?? '')
   },
 
   /**
@@ -2013,20 +2019,17 @@ Page({
     })
   },
 
-  /** ⭐ 播最佳那份录音（按参与记录给的 `bestSubmissionId`） */
-  async playBestRecording(submissionId: string) {
+  /** ⭐ 把最佳那份提交换成可播地址（只取地址，**不播**） */
+  async resolvePbVoiceSrc(submissionId: string) {
+    if (!submissionId) {
+      this.setData({ pbVoiceSrc: '' })
+      return
+    }
     try {
       const r = await fetchSubmissionAudio(submissionId)
-      const src = r.audio?.src
-      if (!src) {
-        wx.showToast({ title: '这段录音已经不在了', icon: 'none' })
-        return
-      }
-      stopAudio()
-      this.setData({ playingMine: this.activeSlide()?.articleId ?? '' })
-      await playAudioUrl(src, '最佳战绩', () => this.setData({ playingMine: '' }))
-    } catch (err) {
-      wx.showToast({ title: (err as Error).message || '这段录音播不出来', icon: 'none' })
+      this.setData({ pbVoiceSrc: r.audio?.src ?? '' })
+    } catch {
+      this.setData({ pbVoiceSrc: '' })
     }
   },
 
@@ -2286,14 +2289,7 @@ Page({
   onPbBack() {
     this.stopAllSound()
     this.scratch.pbHold = false
-    this.setData({ phase: 'idle', checkArticleId: '', checkWordCls: [], checkPanel: { visible: false }, checkHint: '', pbRankText: '' })
-  },
-
-  /** ⭐ pb 顶部：播最佳那份录音（id 来自参与记录） */
-  onPbVoiceTap() {
-    const sid = this.data.checkSubmissionId
-    if (!sid) return
-    void this.playBestRecording(sid)
+    this.setData({ pbVoiceSrc: '', phase: 'idle', checkArticleId: '', checkWordCls: [], checkPanel: { visible: false }, checkHint: '', pbRankText: '' })
   },
 
   /**

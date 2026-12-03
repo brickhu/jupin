@@ -702,7 +702,8 @@ export async function participationRecordOf(
        */
       scoreParts: participations.scoreParts,
       audioUrl: participations.audioUrl,
-      audioDurationMs: participations.audioDurationMs,
+      /** ⚠️ 映射函数读的是 bestDurationMs（记录里的字段名），这里按名取，别让时长恒为 0 */
+      bestDurationMs: participations.audioDurationMs,
       bestSubmissionId: participations.bestSubmissionId,
       bestWordScores: submissions.wordScores,
       bestDimensions: submissions.dimensions,

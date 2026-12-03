@@ -1,5 +1,5 @@
 <!-- ⭐ 用户声音播放条（图标来自 .icons.json 的 <user-voice>，无圆形描边） -->
 <view class="inline-flex items-center gap-1" catchtap="onTap">
-  <ui-icon class="text-[34rpx] {{state === 'playing' ? 'text-accent' : ''}}" name="local:user-voice" />
+  <ui-icon class="text-[34rpx] {{state === 'playing' ? 'text-accent uv-blink' : ''}}" name="local:user-voice" />
   <text wx:if="{{durationText}}" class="text-[22rpx] opacity-55">{{durationText}}</text>
 </view>
