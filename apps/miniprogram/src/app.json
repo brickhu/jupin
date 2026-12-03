@@ -11,9 +11,7 @@
     "pages/me/cookies/cookies",
     "pages/profile/profile",
     "pages/participation/participation",
-    "pages/ui-kit/ui-kit",
-    "pages/tags/tags",
-    "pages/browse/browse"
+    "pages/ui-kit/ui-kit"
   ],
   "window": {
     "navigationStyle": "custom",

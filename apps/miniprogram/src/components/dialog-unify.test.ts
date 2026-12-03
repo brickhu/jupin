@@ -16,7 +16,6 @@ const read = (p: string) => readFileSync(new URL(p, DIR), 'utf-8')
  *    wxml 里必须出现 `<ui-dialog`。
  */
 const PANELS = [
-  { name: '能量面板', dir: 'energy-tips', prefix: 'et' },
   { name: '出分面板', dir: 'score-panel', prefix: 'sp' },
   { name: '录音面板', dir: 'recorder', prefix: 'rc' },
 ] as const
