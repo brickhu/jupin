@@ -1116,10 +1116,19 @@ Page({
     /** ⚠️ 已缓存的音频不必闪一下 spinner */
     const needAudio = !!audio?.full && !hasLocalAudio(audio.full, audio.kind) && !isAudioLoading(audio.full, audio.kind)
     this.setData({ slideLoading: needAudio, lockSwipe: false })
-    /** ⚠️ 换屏必须停掉上一屏的标准音：不停就是"划过去了还在念上一句" */
+    /**
+     * ⚠️⚠️ **换屏 = 播放被中断**（用户 2026-12-04 报的漏掉的情况）：
+     *    要同时处理三件事，否则会出现"划过去了还在念上一句 / 上一句的高亮还在跑"：
+     *    ① `soundSeq++` 作废**还在取音**的那一路（它 await 回来会 setData 到旧 id 上）；
+     *    ② 停播 + 一次 setData 清掉播放态与高亮（避免闪一帧 50%）；
+     *    ③ 清 `loadingId`。
+     */
+    this.scratch.soundSeq++
+    const prevId = this.data.activeId
     stopAudio()
-    this.stopKaraoke()
-    this.setData({ playingId: '', paused: false, activeIpa: '', dockPendingText: '', dockLoading: true })
+    this.stopKaraoke(true)
+    this.setData({ loadingId: '', playingId: '', paused: false, activeWord: -1, activeWordId: '', activeIpa: '', dockPendingText: '', dockLoading: true })
+    if (prevId) void prevId
     this.armDockSkeleton()
     const cur = this.data.slides[active]
     /** ⭐ 滑到广告屏：停原声、不自动播、不拉数据、不绑句子流程 */
@@ -1259,6 +1268,8 @@ Page({
       this.setData({ loadingId: '' })
       return
     }
+    /** ⭐ 这一次播放的序号：换屏 / 停声都会 ++，旧的那一路据此放弃（见 onSwiperChange） */
+    const seq = ++this.scratch.soundSeq
     this.setData({ loadingId: id, playingId: '' })
     try {
       /** ⭐ 取音与逐词时间戳并行；时间戳拿不到也不影响播放（高亮退回估算） */
@@ -1267,7 +1278,8 @@ Page({
         this.ensureTiming(id),
       ])
       if (!src) throw new Error('拿不到标准音')
-      if (this.data.loadingId !== id) return
+      /** ⚠️ 取音期间换了屏 / 被停掉 ⇒ 直接放弃（否则会在这里把旧句子播起来） */
+      if (seq !== this.scratch.soundSeq || this.data.loadingId !== id) return
       /** ⭐ 音频就绪 ⇒ 收起 spinner、主题渐变过去、解锁滑动 */
       this.setData({ slideLoading: false, lockSwipe: false })
       /** ⭐ 有响度包络 ⇒ 底部光跟着声音走；没有 ⇒ 退回呼吸动画 */
@@ -1286,8 +1298,11 @@ Page({
        *    收尾仍然只走 onEnded 回调（`finishPlayback`）。
        */
       await playAudioUrl(src, '标准音', () => this.finishPlayback(id))
-      /** 期间被停掉 / 换了句子 ⇒ 不要再起高亮 */
-      if (this.data.playingId !== id) return
+      /** 期间被停掉 / 换了句子 ⇒ 不要再起高亮（并且把这一路的声音停掉） */
+      if (seq !== this.scratch.soundSeq || this.data.playingId !== id) {
+        stopAudio()
+        return
+      }
       this.startKaraoke(slide, env)
       /** ⭐ 正在播这一句 ⇒ 顺手把**下一句**的标准音取到本地（用户 2026-12-03 定）：
        *  滑过去时 `hasLocalAudio` 命中，不再出现 loading。 */
