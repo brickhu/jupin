@@ -1,7 +1,7 @@
 import { formatDuration } from '@jushuo/shared'
 
 import { fetchSubmissionAudio } from '../../lib/api/client'
-import { playAudioUrl, stopAudio } from '../../lib/audio/play'
+import { isAudioPlaying, pauseAudio, playAudioUrl, playbackTime, resumeAudio, stopAudio } from '../../lib/audio/play'
 
 /**
  * ⭐⭐ **用户声音播放条** —— 全站用户录音的播放按钮统一用它。
@@ -30,8 +30,11 @@ Component({
   },
 
   data: {
-    state: 'unplay' as 'unplay' | 'loading' | 'playing',
+    /** unplay = 没在播（显示总时长）；playing = 正在播；paused = 暂停（显示暂停处） */
+    state: 'unplay' as 'unplay' | 'loading' | 'playing' | 'paused',
     durationText: '',
+    /** ⭐ 播放计时器（放 data 只因 Component 不接受顶层自定义字段；从不 setData 它） */
+    tickTimer: null as ReturnType<typeof setInterval> | null,
   },
 
   observers: {
@@ -48,18 +51,65 @@ Component({
 
   methods: {
     /**
-     * ⭐ 时长**始终显示总时长**（用户 2026-12-04 定：不要在播放时重置成 00:00）。
-     *    播放中只让图标闪烁表示"正在播"，数字不跟着进度跳。
+     * ⭐⭐ 时长显示规则（用户 2026-12-04 定）：
+     *    · **停止态**：总时长（如 00:08）；
+     *    · **播放中**：播放计时器（00:00 → 00:01 → …）；
+     *    · **暂停**：停在暂停处（如 00:03）；
+     *    · **播完 / 被外部停掉**：回到总时长。
      */
+    totalText(): string {
+      const v = Number(this.data.durationMs)
+      return v > 0 ? formatDuration(v) : ''
+    },
+
+    /** ⭐ 播放计时器：每 200ms 把时长换成当前播放位置 */
+    startTick() {
+      this.stopTick()
+      this.data.tickTimer = setInterval(() => {
+        if (this.data.state !== 'playing') return
+        /**
+         * ⚠️ 被**外部**停掉（页面切屏 / 打开浮层会调 stopAllSound）时，
+         *    播放器已经不在出声了但组件不知道 ⇒ 这里自查一次，回到停止态、显示总时长。
+         */
+        if (!isAudioPlaying()) {
+          this.stopTick()
+          this.setData({ state: 'unplay', durationText: this.totalText() })
+          this.triggerEvent('playing', { playing: false })
+          return
+        }
+        const text = formatDuration(Math.max(0, playbackTime()) * 1000)
+        if (text !== this.data.durationText) this.setData({ durationText: text })
+      }, 200)
+    },
+
+    stopTick() {
+      if (this.data.tickTimer !== null) {
+        clearInterval(this.data.tickTimer)
+        this.data.tickTimer = null
+      }
+    },
+
     stop() {
+      this.stopTick()
       stopAudio()
-      if (this.data.state !== 'unplay') this.setData({ state: 'unplay' })
+      this.setData({ state: 'unplay', durationText: this.totalText() })
     },
 
     async onTap() {
-      // 再点一次 = 停
+      // 播放中再点 = **暂停**（停在当前位置，时长停在暂停处）
       if (this.data.state === 'playing') {
-        this.stop()
+        pauseAudio()
+        this.stopTick()
+        this.setData({ state: 'paused' })
+        this.triggerEvent('playing', { playing: false })
+        return
+      }
+      // 暂停中再点 = **继续**（从暂停处接着播，计时器接着走）
+      if (this.data.state === 'paused') {
+        resumeAudio()
+        this.setData({ state: 'playing' })
+        this.startTick()
+        this.triggerEvent('playing', { playing: true })
         return
       }
       // 取音途中再点 = 忽略（还没出声）
@@ -85,10 +135,13 @@ Component({
           return
         }
         await playAudioUrl(url, '我的录音', () => {
-          this.setData({ state: 'unplay' })
+          /** ⭐ 播完：回到停止态，时长恢复总时长 */
+          this.stopTick()
+          this.setData({ state: 'unplay', durationText: this.totalText() })
           this.triggerEvent('playing', { playing: false })
         })
-        this.setData({ state: 'playing' })
+        this.setData({ state: 'playing', durationText: formatDuration(0) })
+        this.startTick()
         this.triggerEvent('playing', { playing: true })
       } catch {
         this.setData({ state: 'unplay' })

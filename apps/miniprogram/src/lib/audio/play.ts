@@ -277,6 +277,11 @@ export function pauseAudio(): void {
   }
 }
 
+/** ⭐ 播放器当前是否在出声（被外部 stop 之后，暂停/播放状态都要据此复位） */
+export function isAudioPlaying(): boolean {
+  return !!audio && audio.paused === false
+}
+
 /** ⭐ 从暂停处继续播放 */
 export function resumeAudio(): void {
   try {
