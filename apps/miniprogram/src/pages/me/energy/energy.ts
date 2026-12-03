@@ -248,12 +248,14 @@ Page({
     this.setData({ error: '' })
     try {
       const [energy, shop] = await Promise.all([fetchEnergy(), fetchShopGoods()])
+      /** ⭐ 先按**这次拿到的**能量算兑换信息（不能读 this.data 里上一次的值） */
+      const cookie = this.cookieData(energy.energy, energy.dailyFloor)
       this.setData({
         loading: false,
-        ...this.cookieData(),
         energy: energy.energy,
         perChallenge: energy.perChallenge,
         dailyFloor: energy.dailyFloor,
+        ...cookie,
         rows: energy.items.map(toRow),
         hasMore: energy.nextBefore !== null,
         goods: shop.items.map((g) => ({
@@ -276,7 +278,7 @@ Page({
    * ⚠️ 端侧**不自己记余额**：`/me` 是唯一的来源（兑换成功后 refreshMe 会广播，
    *    这里重算一遍就自动跟上了）。自己维护一份必然漂移。
    */
-  cookieData() {
+  cookieData(energyNow?: number, floorNow?: number) {
     const balance = getState().userInfo?.cookies?.balance ?? 0
     /**
      * ⭐⭐ **一次补满**（用户 2026-12-04 定）：
@@ -284,8 +286,13 @@ Page({
      *    · 已满 ⇒ 没什么可换；
      *    · 饼干不够补满 ⇒ 按钮置灰（不做"换一半"）。
      */
-    const floor = Number(this.data.dailyFloor) || 100
-    const missing = Math.max(0, floor - Number(this.data.energy || 0))
+    /**
+     * ⚠️⚠️ 能量/上限**必须由调用方传进来**：`load()` 里如果先撒这个、再 setData 能量，
+     *    算出来的就是**上一次**的能量 —— 表现是"能量已经 100% 了，按钮还写着补满（消耗 N 块）"
+     *    （用户 2026-12-04 报的）。
+     */
+    const floor = Number(floorNow ?? this.data.dailyFloor) || 100
+    const missing = Math.max(0, floor - Number(energyNow ?? this.data.energy ?? 0))
     const cost = missing * COOKIES_PER_ENERGY
     return {
       cookieBalance: balance,
