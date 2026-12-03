@@ -22,6 +22,7 @@ import { AD_FEED_UNIT_ID } from '../../config'
 import { AUTH_RETRY_HINT, ensureAuthed, isAuthed, refreshMe } from '../../lib/auth'
 import { fetchArticleContent } from '../../lib/content'
 import { takeFocusArticle } from '../../lib/focus-article'
+import { flushSeen, markArticleSeen, seenArticleIds } from '../../lib/feed-seen'
 import { preloadAudio, preloadAudioNow } from '../../lib/audio/preload'
 import { speak } from '../../lib/audio/tts'
 import { attachAvatarSrc } from '../../lib/cloud-file'
@@ -519,6 +520,8 @@ Page({
   scratch: {
     offset: 0,
     seen: {} as Record<string, true>,
+    /** ⭐ 停留计时器：停在某句 700ms 以上才算刷过（见 onSwiperChange） */
+    viewTimer: null as ReturnType<typeof setTimeout> | null,
     unsub: null as null | (() => void),
     destroyed: false,
     /** 续页在飞（连划到尾部时别打两次） */
@@ -587,6 +590,12 @@ Page({
     setTimeout(() => {
       if (this.scratch && !this.scratch.destroyed && !this.data.feedReady) this.setData({ feedReady: true })
     }, 8000)
+    /**
+     * ⭐ 把**本机记住的「刷过的句子」**灌进 `seen`：
+     *    · appendCards 据此去重（刷过的不会再插回来）；
+     *    · 窗口裁剪（MAX_CARDS）只丢内存里的卡片，不丢这份记录。
+     */
+    this.scratch.seen = seenArticleIds()
     this.scratch.unsub = me.subscribe(() => this.syncSlides())
     let rcHeadTop = 0
     let rcHeadH = 44
@@ -765,6 +774,7 @@ Page({
   },
 
   onUnload() {
+    flushSeen()
     this.scratch.destroyed = true
     this.scratch.unsub?.()
     this.scratch.unsub = null
@@ -796,6 +806,7 @@ Page({
   },
 
   onHide() {
+    flushSeen()
     stopAudio()
     this.setData({ playingId: '' })
   },
@@ -1232,6 +1243,18 @@ Page({
       return
     }
     this.setData({ onEnding: false })
+    /**
+     * ⭐ 记「刷过」：停在这一屏 700ms 以上才算（快速滑过不算），只记 articleId；
+     *    写入由 lib/feed-seen 节流到 1.5s。
+     */
+    if (this.scratch.viewTimer !== null) clearTimeout(this.scratch.viewTimer)
+    if (cur?.kind === 'story' && cur.articleId) {
+      const seenId = cur.articleId
+      this.scratch.viewTimer = setTimeout(() => {
+        this.scratch.viewTimer = null
+        markArticleSeen(seenId)
+      }, 700)
+    }
     if (cur) {
       this.setData({ onAd: false })
       this.setData({
