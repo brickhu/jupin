@@ -1,12 +1,3 @@
-<template name="dock-meta">
-  <view wx:if="{{dockPeopleText}}" class="dock-meta" style="color:{{dockFg}}" data-i="{{active}}" catchtap="onOpenBoard">
-    <view wx:if="{{dockAvatars.length > 0}}" class="dm-stack">
-      <image wx:for="{{dockAvatars}}" wx:for-item="a" wx:key="*this" class="dm-av" src="{{a}}" mode="aspectFill" />
-    </view>
-    <text wx:if="{{dockPeopleText}}" class="dock-people">{{dockPeopleText}}</text>
-    <ui-icon wx:if="{{dockPeopleText}}" class="dock-chev" name="mdi:chevron-right" />
-  </view>
-</template>
 
 <view class="feed">
   <boot-overlay />
@@ -93,15 +84,26 @@
                 style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">{{activeIpa}}</text>
 
           <!-- ⭐ 译文下面一排：收藏 / 榜单 / 分享（⛔ 播放原声那颗已去掉：点空白处即可播/停） -->
-          <view wx:if="{{phase === 'idle' && !(index === active && slideLoading)}}" class="sl-actions" style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">
-            <button class="act" data-i="{{index}}" catchtap="onActionFav">
-              <ui-icon class="act-ic {{item.fav ? 'act-fav' : ''}}"
-                       name="{{item.fav ? 'local:favirite-fill' : 'local:favarite-outline'}}" />
-            </button>
-            <button class="act" data-i="{{index}}" catchtap="onOpenBoard">
-              <ui-icon class="act-ic" name="local:leaderboard" />
-            </button>
-            <share />
+          <!--
+            ⭐ 译文下面一行（用户 2026-12-04 定）：
+               左 = 头像堆叠 + 「N 人朗读」+ ›（点开排行榜）
+               右 = 收藏 / 分享（去掉了排行榜图标 —— 排行榜改由左边这行进入）
+          -->
+          <view wx:if="{{phase === 'idle' && !(index === active && slideLoading)}}" class="sl-foot" style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">
+            <view class="sl-people" data-i="{{index}}" catchtap="onOpenBoard">
+              <view wx:if="{{item.avatars.length > 0}}" class="sl-stack">
+                <image wx:for="{{item.avatars}}" wx:for-item="a" wx:key="*this" class="sl-ava" src="{{a}}" mode="aspectFill" />
+              </view>
+              <text class="sl-people-t">{{item.peopleText}}</text>
+              <ui-icon class="sl-people-chev" name="mdi:chevron-right" />
+            </view>
+            <view class="sl-acts">
+              <button class="act" data-i="{{index}}" catchtap="onActionFav">
+                <ui-icon class="act-ic {{item.fav ? 'act-fav' : ''}}"
+                         name="{{item.fav ? 'local:favirite-fill' : 'local:favarite-outline'}}" />
+              </button>
+              <share />
+            </view>
           </view>
         </view>
 
@@ -161,8 +163,6 @@
       </view>
     </view>
 
-    <!-- ⭐ 难度 + 参与人数：固定在操作按钮下方 -->
-    <template is="dock-meta" data="{{active, dockAvatars, dockPeopleText, dockFg}}" />
   </view>
 
   <!-- ⭐ 首屏加载：spinner + 文案（夜间模式用 --tk-page-on，即 UnoCSS 的 foreground） -->

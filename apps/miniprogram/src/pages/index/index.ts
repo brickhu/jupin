@@ -85,6 +85,10 @@ interface Slide {
   /** ⭐ 有待确认成绩（三态里的「战绩待确认」） */
   pending: boolean
   pendingScore: number
+  /** ⭐ 参与者头像（最多 5 个，译文下面那行左侧堆叠） */
+  avatars: string[]
+  /** ⭐ 「N 人朗读」文案（空 = 还没拉到人数） */
+  peopleText: string
   score: number
   scoreText: string
   rank: number
@@ -131,6 +135,8 @@ function adSlide(n: number): Slide {
     joined: false,
     pending: false,
     pendingScore: 0,
+    avatars: [],
+    peopleText: '',
     score: -1,
     scoreText: '',
     rank: 0,
@@ -308,9 +314,7 @@ Page({
     /** 底部固定 dock：跟着当前这一屏变，换屏时播一次入场动画 */
     dockJoined: false,
     /** 操作按钮下方那一行：难度 + 参与人数 */
-    dockPeopleText: '',
     /** 底部「28 人参与」前面那摞头像（前 4 个） */
-    dockAvatars: [] as string[],
     dockScoreText: '',
     dockRankText: '',
     /** 「位列」拆成三段：名次数加粗、其余 50% 透明 */
@@ -912,7 +916,9 @@ Page({
         fg: theme.foreground,
         audio: card.audio ? { full: card.audio.full, kind: card.audio.kind } : null,
         durationMs: card.audio?.durationMs ?? 0,
-        participantsText: countKnown ? count + ' 人读过' : '',
+        participantsText: countKnown ? count + ' 人朗读' : '',
+        avatars: this.scratch.avatars[card.articleId]?.list ?? [],
+        peopleText: countKnown ? count + ' 人朗读' : '',
         fontRpx,
         /** ⚠️ 只有**确认过**（有 bestSubmissionId）才算「已参与」—— 三态见 prd */
         joined: !!record && !!record.bestSubmissionId,
@@ -1010,8 +1016,6 @@ Page({
     this.setData({
       onAd: isAd,
       dockJoined: cur && cur.kind === 'story' ? cur.joined : false,
-      dockPeopleText: cur && cur.kind === 'story' ? cur.participantsText : '',
-      dockAvatars: cur && cur.kind === 'story' ? (this.scratch.avatars[cur.articleId]?.list ?? []) : [],
       glowColors: cur && cur.kind === 'story' ? glowPaletteOf(cur.bg) : this.data.glowColors,
       dockScoreText: cur ? cur.scoreText : '',
       dockPendingText:
@@ -1665,7 +1669,7 @@ Page({
             .map((it) => it.avatarSrc || '/assets/avatar-placeholder.png')
             .slice(0, 5)
           this.scratch.avatars[id] = { at: Date.now(), list }
-          if (this.data.activeId === id) this.setData({ dockAvatars: list })
+          if (this.data.activeId === id) this.syncSlides()
         })
         .catch(() => {})
     }

@@ -366,29 +366,33 @@
 .sl-word-dim { opacity: 0.5; }
 
 /* ⭐ 操作按钮下方：难度 + 参与人数 */
-.dm-stack { display: flex; align-items: center; }
-.dm-av {
-  width: 32rpx; height: 32rpx;
-  border-radius: 999rpx;
-  /* ⭐ 头像边线 = 句子的 theme 背景色（不是页面 token：暗色下 --tk-page 是深色，
-     看起来就会像"前景色"的边框） */
-  border: 2rpx solid var(--dock-bg, #ffffff);
-  /* 每个头像向左压 4px（8rpx） */
-  margin-left: -8rpx;
-}
-.dm-av:first-child { margin-left: 0; }
-.dock-meta {
-  /* 已录态它挂在 .ov（pointer-events:none）里，必须自己重新打开命中 */
-  pointer-events: auto;
-  margin-top: 24rpx;
+/* ⭐ 译文下面一行：左 = 头像堆叠 + 「N 人朗读」+ ›；右 = 收藏 / 分享 */
+.sl-foot {
+  margin-top: 20rpx;
   display: flex;
   align-items: center;
-  justify-content: center;
-  /* 头像堆栈与后面文字之间 8px（16rpx） */
-  gap: 16rpx;
+  justify-content: space-between;
 }
-.dock-people { font-size: 24rpx; opacity: 0.6; }
-.dock-chev { font-size: 24rpx; opacity: 0.5; }
+.sl-people {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  min-width: 0;
+}
+.sl-stack { display: flex; align-items: center; }
+.sl-ava {
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 999rpx;
+  margin-left: -10rpx;
+  border: 2rpx solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.2);
+}
+.sl-ava:first-child { margin-left: 0; }
+.sl-people-t { font-size: 24rpx; opacity: 0.6; }
+.sl-people-chev { font-size: 24rpx; opacity: 0.5; }
+.sl-acts { display: flex; align-items: center; gap: 8rpx; }
+
 
 /* ── 已参与战绩面板（底部）──
  * 尺寸照 Figma 新稿（1195 那批里「重新录音，再次挑战」那张）：
