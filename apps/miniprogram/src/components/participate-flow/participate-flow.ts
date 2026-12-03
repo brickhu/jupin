@@ -947,7 +947,8 @@ Component({
          *    借过来就等于"同一份分数在两处各算一遍"，迟早漂。
          */
         this.triggerEvent('detail', {
-          submissionId: (result as { submissionId?: string }).submissionId ?? '',
+          /** ⚠️ submissionId 在**状态对象**上（SubmitResponse 里没有它）—— 别从 result 里取空 */
+          submissionId: r.submissionId,
           /** ⭐ 是不是**本会话刚提交**的这一把（只有它会自动弹待确认面板） */
           fresh: !!this.data.scratch.justSubmitted,
           score: result.score,

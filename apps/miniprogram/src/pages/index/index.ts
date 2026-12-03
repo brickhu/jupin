@@ -2194,7 +2194,7 @@ Page({
         return
       }
       this.setData({ checkSubmissionId: sid })
-      this.applyDetailFromResult(r)
+      this.applyDetailFromResult({ ...r, submissionId: sid })
       /** ⚠️ 面板盖在**当前状态**上（浏览态），确认后才切 pb */
       this.setData({ dockPendingText: '', checkPanel: { visible: true } })
     } catch (err) {
@@ -2206,6 +2206,7 @@ Page({
 
   /** 把一份 SubmitResponse 变成面板/正文要的数据（detail 事件与待确认入口共用） */
   applyDetailFromResult(r: {
+    submissionId?: string
     score: number
     previousBest?: number | null
     gapToPrev?: number | null
@@ -2414,7 +2415,11 @@ Page({
    */
   async onCheckConfirm() {
     if (this.data.checkPanelBusy) return
-    const sid = this.data.checkSubmissionId
+    /** ⚠️ 兜底：面板可能是从「待确认」入口开的，而记录里就存着那个 submissionId */
+    const slide = this.activeSlide()
+    const sid =
+      this.data.checkSubmissionId ||
+      (slide ? (me.participationOf(slide.articleId).record?.pendingSubmissionId ?? '') : '')
     if (!sid) {
       wx.showToast({ title: '没有可确认的成绩', icon: 'none' })
       return
@@ -2427,7 +2432,6 @@ Page({
       this.setData({ checkPanelBusy: false, checkPanel: { visible: false } })
       /** ⚠️ 让 flow 把本地缓存清掉（它可能还认为这一把待确认） */
       this.flow()?.onConfirmedExternally()
-      const slide = this.activeSlide()
       if (slide) {
         await refreshParticipation(slide.articleId)
         const rec = me.participationOf(slide.articleId).record
@@ -2509,7 +2513,8 @@ Page({
      * ⭐ 分数卡用**我们自己算的五项**（韵律 / 短板 / 准确 / 流利 / 完整）——
      *    与最终分同一套定义（用户 2026-12-02 定）；讯飞的 dimensions 只进快照，不再上屏。
      */
-    this.setData({ checkSubmissionId: submissionId ?? '' })
+    /** ⚠️ 只有**拿到 id** 才覆盖：页面先 setData 的那一个不能被空值抹掉 */
+    if (submissionId) this.setData({ checkSubmissionId: submissionId })
     const dims = renderParts(parts as never).map((d) => ({
       key: d.key,
       label: d.label,
