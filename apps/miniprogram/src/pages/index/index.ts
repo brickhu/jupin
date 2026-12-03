@@ -15,7 +15,7 @@ import {
   fetchToday,
   setFavorite,
 } from '../../lib/api/client'
-import { ensureLocalAudio, hasLocalAudio } from '../../lib/audio/standard'
+import { ensureLocalAudio, hasLocalAudio, isAudioLoading } from '../../lib/audio/standard'
 import { pauseAudio, playbackTime, playAudioUrl, resumeAudio, stopAudio } from '../../lib/audio/play'
 import { AD_FEED_UNIT_ID } from '../../config'
 import { AUTH_RETRY_HINT, ensureAuthed, isAuthed, refreshMe } from '../../lib/auth'
@@ -1107,7 +1107,7 @@ Page({
     /** ⭐ 新的一屏：先按"音频未就绪"渲染（系统底色 + spinner），等 playSlide 拿到音再放行 */
     const audio = this.data.slides[active]?.audio
     /** ⚠️ 已缓存的音频不必闪一下 spinner */
-    const needAudio = !!audio?.full && !hasLocalAudio(audio.full, audio.kind)
+    const needAudio = !!audio?.full && !hasLocalAudio(audio.full, audio.kind) && !isAudioLoading(audio.full, audio.kind)
     this.setData({ slideLoading: needAudio, lockSwipe: false })
     /** ⚠️ 换屏必须停掉上一屏的标准音：不停就是"划过去了还在念上一句" */
     stopAudio()
@@ -1161,6 +1161,8 @@ Page({
      * ⚠️ 没有标准音的句子（audio 为 null）自动跳过 —— playSlide 里自己会 return。
      */
     void this.playSlide(active)
+    /** ⭐ 这一句没有标准音 / 播放被跳过时也要预热下一句（inflight 去重，重复调用无副作用） */
+    this.prefetchNextSlide()
   },
 
   // ── 标准音 ──────────────────────────────────────────────────
@@ -1222,6 +1224,17 @@ Page({
     await this.playSlide(index)
   },
 
+  /** ⭐ 预取下一屏的标准音到本地缓存（播放当前句时调用）—— 滑过去就不出现 loading */
+  prefetchNextSlide() {
+    const next = this.data.slides[this.data.active + 1]
+    if (!next || next.kind !== 'story') return
+    const audio = next.audio
+    if (!audio?.full) return
+    void ensureLocalAudio(audio.full, audio.kind).catch(() => {
+      /* 预取失败不影响当前播放；滑过去时再走一次 loading */
+    })
+  },
+
   async playSlide(index: number, opts: { silent?: boolean } = {}) {
     const slide = this.data.slides[index]
     const full = slide?.audio?.full
@@ -1232,8 +1245,9 @@ Page({
     const id = slide.articleId
     if (this.data.playingId === id) {
       stopAudio()
-      this.stopKaraoke()
-      this.setData({ playingId: '' })
+      /** ⚠️ 同上：高亮与 playingId 一次清掉，避免闪一帧 50% */
+      this.stopKaraoke(true)
+      this.setData({ playingId: '', paused: false, activeWord: -1, activeWordId: '' })
       return
     }
     if (this.data.loadingId === id) {
@@ -1260,14 +1274,24 @@ Page({
         npBreath: !(env && env.levels.length > 0),
       })
       this.startKaraoke(slide, env)
+      /** ⭐ 正在播这一句 ⇒ 顺手把**下一句**的标准音取到本地（用户 2026-12-03 定）：
+       *  滑过去时 `hasLocalAudio` 命中，不再出现 loading。 */
+      this.prefetchNextSlide()
       /**
        * ⚠️⚠️ `playAudioUrl` 的 Promise 在 **canplay（开始出声）** 就 resolve 了，
        *    不是"播完" —— 所以这里**不能**在 await 之后收高亮（那等于刚亮就灭）。
        *    收尾只走两处：① 下面的 onEnded 回调；② catch。
        */
       await playAudioUrl(src, '标准音', () => {
-        this.stopKaraoke()
-        if (this.data.playingId === id) this.setData({ playingId: '', paused: false })
+        /**
+         * ⚠️ 收尾必须**一次 setData** 同时清 `playingId` 与 `activeWord`：
+         *    先清高亮、后清 playingId 的话，中间会渲染出一帧「还在播 + activeWord=-1」
+         *    ⇒ 全部词闪一下 50%（用户 2026-12-03 报的）。
+         */
+        this.stopKaraoke(true)
+        if (this.data.playingId === id) {
+          this.setData({ playingId: '', paused: false, activeWord: -1, activeWordId: '' })
+        }
       })
     } catch (err) {
       this.stopKaraoke()

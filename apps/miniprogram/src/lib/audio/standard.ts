@@ -98,6 +98,12 @@ export function hasLocalAudio(src: string | null | undefined, kind: 'cloud' | 'h
   return localCache.has(keyOf(src, kind))
 }
 
+/** ⭐ 这一条标准音正在下载吗（预取刚发起、用户就滑过来了 —— 别闪 spinner） */
+export function isAudioLoading(src: string | null | undefined, kind: 'cloud' | 'http'): boolean {
+  if (!src) return false
+  return inflight.has(keyOf(src, kind))
+}
+
 export async function ensureLocalAudio(
   src: string | null | undefined,
   kind: 'cloud' | 'http',
