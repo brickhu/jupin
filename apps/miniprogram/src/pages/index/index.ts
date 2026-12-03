@@ -1297,7 +1297,7 @@ Page({
      */
     void this.playSlide(active)
     /** ⭐ 这一句没有标准音 / 播放被跳过时也要预热下一句（inflight 去重，重复调用无副作用） */
-    this.prefetchNextSlide()
+    this.prefetchNeighbors()
   },
 
   // ── 标准音 ──────────────────────────────────────────────────
@@ -1359,15 +1359,25 @@ Page({
     await this.playSlide(index)
   },
 
-  /** ⭐ 预取下一屏的标准音到本地缓存（播放当前句时调用）—— 滑过去就不出现 loading */
-  prefetchNextSlide() {
-    const next = this.data.slides[this.data.active + 1]
-    if (!next || next.kind !== 'story') return
-    const audio = next.audio
-    if (!audio?.full) return
-    void ensureLocalAudio(audio.full, audio.kind).catch(() => {
-      /* 预取失败不影响当前播放；滑过去时再走一次 loading */
-    })
+  /**
+   * ⭐ **预取相邻两句的标准音**（用户 2026-12-04 定）：
+   *    · 下一屏：往前滑能立刻出声，不出现 loading；
+   *    · **上一屏**：用户可能往回滑，而本地音频缓存有 LRU 上限（30 条）——
+   *      被清掉的那一条要能重新热起来，否则回去又要等。
+   *    ⚠️ 已经缓存 / 正在下载的都跳过（`ensureLocalAudio` 内部也去重，这里只是省调用）。
+   */
+  prefetchNeighbors() {
+    const at = this.data.active
+    for (const idx of [at + 1, at - 1]) {
+      const s = this.data.slides[idx]
+      if (!s || s.kind !== 'story') continue
+      const audio = s.audio
+      if (!audio?.full) continue
+      if (hasLocalAudio(audio.full, audio.kind) || isAudioLoading(audio.full, audio.kind)) continue
+      void ensureLocalAudio(audio.full, audio.kind).catch(() => {
+        /* 预取失败不影响当前播放；滑过去时再走一次 loading */
+      })
+    }
   },
 
   async playSlide(index: number, opts: { silent?: boolean } = {}) {
@@ -1435,7 +1445,7 @@ Page({
         npBreath: !(env && env.levels.length > 0),
       })
       this.startKaraoke(slide, env)
-      this.prefetchNextSlide()
+      this.prefetchNeighbors()
     } catch (err) {
       this.stopKaraoke()
       if (this.data.loadingId === id) this.setData({ loadingId: '' })
