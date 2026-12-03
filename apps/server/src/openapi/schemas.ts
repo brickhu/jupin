@@ -745,6 +745,17 @@ export const ProfileUpdateResponseSchema = okEnvelope(
 /* ---------- 句库详情 / 参与记录 ---------- */
 
 /** ⭐ 句子详情（**全量**）—— 阅读页要的那一份（含词级数据） */
+/** 详情里的标准音：引用 + 时长 + 逐词时间戳（可空 = 老内容还没对齐） */
+export const ArticleAudioDetailSchema = StandardAudioSchema.extend({
+  timing: z
+    .object({
+      items: z.array(z.object({ startMs: z.number(), endMs: z.number() })),
+      frameMs: z.number().optional(),
+      levels: z.array(z.number()).optional(),
+    })
+    .nullable(),
+}).openapi('ArticleAudioDetail')
+
 export const ArticleTimingSchema = okEnvelope(
   z.object({
     items: z.array(z.object({ startMs: z.number(), endMs: z.number() })),
@@ -766,7 +777,7 @@ export const ArticleDetailSchema = okEnvelope(
       challenge: z.string().nullable(),
       advice: z.string().nullable(),
       tags: z.array(z.string()),
-      audio: StandardAudioSchema.nullable(),
+      audio: ArticleAudioDetailSchema.nullable(),
       theme: ArticleThemeSchema.nullable(),
     })
     .openapi('ArticleDetail'),

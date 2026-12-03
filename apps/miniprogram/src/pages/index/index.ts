@@ -1215,6 +1215,22 @@ Page({
   ): Promise<{ starts: number[]; frameMs: number; levels: number[] } | null> {
     const hit = this.scratch.timing[articleId]
     if (hit !== undefined) return hit
+    /**
+     * ⭐ 先从**句子详情**里取（2026-12-03 起时间戳并入详情，见 ArticleAudioDetail）；
+     *    详情是会话级缓存，通常已经拉到，等于零请求。
+     *    老服务端 / 老内容没带时，才退回单独的时间戳接口。
+     */
+    const detail = me.getArticleDetail(articleId)
+    const inline = detail?.audio?.timing
+    if (inline) {
+      const env = {
+        starts: inline.items.map((it: { startMs: number }) => it.startMs),
+        frameMs: Number(inline.frameMs) || 0,
+        levels: Array.isArray(inline.levels) ? inline.levels : [],
+      }
+      this.scratch.timing[articleId] = env
+      return env
+    }
     try {
       const r = await fetchArticleTiming(articleId)
       const env = {

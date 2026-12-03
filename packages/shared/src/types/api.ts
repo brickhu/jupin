@@ -664,6 +664,17 @@ export interface StandardAudio extends AudioRef {
   durationMs: number | null
 }
 
+/**
+ * ⭐ 详情里的标准音：音频引用 + 时长 + **逐词时间戳 / 响度包络**。
+ *
+ * ⚠️ 时间戳**并入详情**（用户 2026-12-03 定）：它和正文同生命周期、体积很小
+ *    （一句话约 0.5–1.2KB），没必要再开一条接口多跑一次往返。
+ *    `timing` 为 null = 老内容还没生成对齐文件（客户端退回按时长估算高亮）。
+ */
+export interface ArticleAudioDetail extends StandardAudio {
+  timing: ArticleTimingResponse | null
+}
+
 
 /**
  * ⭐ 详情里那一段标准音 —— 比卡片上的 StandardAudio 多一份**逐词音频地址**。
@@ -735,7 +746,7 @@ export interface ArticleDetail {
    * ⚠️ durationMs 可能是 null（算不出来）—— 那时端侧**只显示按钮、不显示时长**，
    *    不能显示 00:00（那看着像音频坏了）。
    */
-  audio: StandardAudio | null
+  audio: ArticleAudioDetail | null
   theme: ArticleTheme | null
 }
 

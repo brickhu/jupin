@@ -1,7 +1,7 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
 import { eq } from 'drizzle-orm'
 import { normalizeLevel, normalizeTags } from '@jushuo/shared'
-import type { ArticleDetail, StandardAudio } from '@jushuo/shared'
+import type { ArticleAudioDetail, ArticleDetail, StandardAudio } from '@jushuo/shared'
 import { db } from '../db'
 import { articles } from '../db/schema'
 import { loadArticleContent, readStaticFile } from '../services/content'
@@ -117,7 +117,10 @@ const articleDetailRoute = createRoute({
    *    点词播放改走微信 TTS。逐词音频从来没有独立文件，是服务端从整句切出来的；
    *    现在正文里也没有时间戳了（见 types/content.ts 的 ArticleWordItem）。
    */
-  const audio: StandardAudio | null = await standardAudioOf(article)
+  const baseAudio: StandardAudio | null = await standardAudioOf(article)
+  /** ⭐ 逐词时间戳并入详情（体积很小，见 shared 的 ArticleAudioDetail 说明） */
+  const timing = await readArticleTiming(content.id)
+  const audio: ArticleAudioDetail | null = baseAudio ? { ...baseAudio, timing } : null
 
   /**
    * ⚠️⚠️ **逐个字段列出**，不再 `{ ...content }`。
@@ -153,6 +156,43 @@ const articleDetailRoute = createRoute({
  *    落成 `content/audio/<id>.json`）；本机读盘、云端读对象存储，与音频同源。
  * ⚠️ 没有这个文件（老内容 / 还没跑）⇒ **404**，客户端退回"按时长估算"的高亮。
  */
+/** ⭐ 读标准音的逐词时间戳（内容侧文件；没有就 null）—— 详情与 /timing 共用这一份 */
+async function readArticleTiming(id: string): Promise<{
+  items: { startMs: number; endMs: number }[]
+  frameMs?: number
+  levels?: number[]
+} | null> {
+  const key = 'content/audio/' + id + '.json'
+  let bytes = await readStaticFile(key)
+  if (!bytes) {
+    try {
+      bytes = await getStorage().get(key)
+    } catch {
+      bytes = null
+    }
+  }
+  if (!bytes) return null
+  try {
+    const parsed = JSON.parse(Buffer.from(bytes).toString('utf8')) as { items?: unknown; frameMs?: unknown; levels?: unknown }
+    const raw = Array.isArray(parsed.items) ? parsed.items : []
+    const items = raw
+      .map((it) => {
+        const o = it as { startMs?: unknown; endMs?: unknown }
+        return { startMs: Number(o.startMs), endMs: Number(o.endMs) }
+      })
+      .filter((it) => Number.isFinite(it.startMs) && Number.isFinite(it.endMs) && it.endMs > it.startMs)
+    if (items.length === 0) return null
+    const frameMs = Number(parsed.frameMs)
+    const rawLevels = parsed.levels
+    const levels = Array.isArray(rawLevels)
+      ? rawLevels.map((v) => Number(v)).filter((v) => Number.isFinite(v) && v >= 0 && v <= 1)
+      : []
+    return levels.length > 0 && Number.isFinite(frameMs) && frameMs > 0 ? { items, frameMs, levels } : { items }
+  } catch {
+    return null
+  }
+}
+
 const articleTimingRoute = createRoute({
   method: 'get',
   path: '/{id}/timing',
@@ -169,43 +209,11 @@ const articleTimingRoute = createRoute({
 })
 
 articleRoutes.openapi(articleTimingRoute, async (c) => {
-  const id = c.req.param('id')
-  const key = 'content/audio/' + id + '.json'
-  let bytes = await readStaticFile(key)
-  if (!bytes) {
-    try {
-      bytes = await getStorage().get(key)
-    } catch {
-      bytes = null
-    }
-  }
-  if (!bytes) return c.json({ ok: false, error: '这句还没有逐词时间戳' }, 404)
-
-  try {
-    const parsed = JSON.parse(Buffer.from(bytes).toString('utf8')) as { items?: unknown }
-    const raw = Array.isArray(parsed.items) ? parsed.items : []
-    const items = raw
-      .map((it) => {
-        const o = it as { startMs?: unknown; endMs?: unknown }
-        return { startMs: Number(o.startMs), endMs: Number(o.endMs) }
-      })
-      .filter((it) => Number.isFinite(it.startMs) && Number.isFinite(it.endMs) && it.endMs > it.startMs)
-    if (items.length === 0) throw new Error('empty')
-    /** 响度包络（可选）：有就带上，客户端据此让底部光跟着声音明暗 */
-    const frameMs = Number((parsed as { frameMs?: unknown }).frameMs)
-    const rawLevels = (parsed as { levels?: unknown }).levels
-    const levels = Array.isArray(rawLevels)
-      ? rawLevels.map((v) => Number(v)).filter((v) => Number.isFinite(v) && v >= 0 && v <= 1)
-      : []
-    const data =
-      levels.length > 0 && Number.isFinite(frameMs) && frameMs > 0
-        ? { items, frameMs, levels }
-        : { items }
-    return c.json({ ok: true, data }, 200)
-  } catch {
-    return c.json({ ok: false, error: '逐词时间戳格式不对' }, 404)
-  }
+  const timing = await readArticleTiming(c.req.param('id'))
+  if (!timing) return c.json({ ok: false, error: '这句还没有逐词时间戳' }, 404)
+  return c.json({ ok: true, data: timing }, 200)
 })
+
 
 /**
  * ⭐ **参与者 / 榜单**（`GET /api/article/{id}/participations`）。
