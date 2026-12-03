@@ -55,8 +55,13 @@
             <view wx:for="{{item.parts}}" wx:for-item="p" wx:key="index" class="sl-token"
                   style="font-size:{{item.fontRpx}}rpx">
               <text wx:if="{{p.lead}}" class="sl-punct">{{p.lead}}</text>
+              <!--
+                ⭐ 播放中的透明度：读过的词 100%、还没读到的 50%（用户 2026-12-03 定）。
+                · 播放中 / 暂停中才这样做；播完（activeWord 复位）⇒ 全部 100%
+                · 暂停时 activeWord 冻结在"读到哪"，所以暂停后读过的仍是 100%
+              -->
               <text wx:if="{{p.word}}"
-                    class="sl-word {{activeWordId === item.articleId && activeWord === index ? 'sl-word-on' : ''}} {{phase === 'pb' && item.articleId === checkArticleId ? checkWordCls[index] : ''}}"
+                    class="sl-word {{(playingId === item.articleId || (paused && activeWordId === item.articleId)) && index > activeWord ? 'sl-word-dim' : ''}} {{phase === 'pb' && item.articleId === checkArticleId ? checkWordCls[index] : ''}}"
                     data-wi="{{index}}" catchtap="onWordTap">{{p.word}}</text>
               <text wx:if="{{p.trail}}" class="sl-punct">{{p.trail}}</text>
             </view>

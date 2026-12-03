@@ -83,10 +83,10 @@
   font-family: 'JupinSerif', Georgia, 'Times New Roman', 'Songti SC', 'Noto Serif SC', serif;
   line-height: 1.34;
   font-weight: 400;
-  /* 高亮块：左右 0.15em 内边距 + 0.4em 圆角（em 跟着三档字号一起缩放） */
+  /* 左右 0.15em 内边距（em 跟着三档字号一起缩放） */
   padding: 0 0.15em;
-  border-radius: 0.4em;
-  transition: background-color 140ms ease;
+  /* ⭐ 播放时的"读没读到"用透明度表达（用户 2026-12-03 定），不再有背景色块 */
+  transition: opacity 140ms ease;
 }
 /* 标点单独一块、紧贴单词、**不参与高亮** */
 .sl-punct {
@@ -349,7 +349,8 @@
 .cat-dim .cat-name { color: var(--tk-page-on-50, rgba(19,19,17,.5)); }
 
 /* ⭐ 原声读到这个词：一块柔和的高亮底 */
-.sl-word-on { background: rgba(255, 255, 255, 0.72); }
+/* ⭐ 还没读到的词（播放中 / 暂停中）：50% 透明度 */
+.sl-word-dim { opacity: 0.5; }
 
 /* ⭐ 操作按钮下方：难度 + 参与人数 */
 .dm-stack { display: flex; align-items: center; }
