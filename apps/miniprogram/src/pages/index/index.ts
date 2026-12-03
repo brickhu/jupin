@@ -110,7 +110,7 @@ const PAGE_SIZE = 20
 const MAX_CARDS = 60
 
 /** ⭐ 滑屏时顶栏/底部按钮开始淡出的位移阈值（px）——过了这个量就整段做一个 100%→0% 动画 */
-const CHROME_FADE_PX = 80
+const CHROME_FADE_PX = 40
 
 /** ⭐ 每滑过几句插一屏广告（用户 2026-11-29：滑几个就出一个，可以略过） */
 const AD_EVERY = 6
