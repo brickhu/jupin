@@ -2017,7 +2017,6 @@ Page({
       const rec2 = me.participationOf(slide.articleId).record
       if (rec2) {
         this.applyRecordToPb(rec2, slide.articleId)
-        void this.resolvePbVoiceSrc(rec2.bestSubmissionId ?? '')
       }
       /** ⭐ pb 的一句提示：位列 + 距离前一位还差几分 */
       const rec = me.participationOf(slide.articleId).record
@@ -2149,10 +2148,9 @@ Page({
     /** ① 进 pb 先停掉浏览态的原声 */
     this.stopAllSound()
     this.applyRecordToPb(rec, articleId)
-    this.setData({ phase: 'pb', checkPanel: { visible: false }, pbVoiceSrc: '' })
+    this.setData({ phase: 'pb', checkPanel: { visible: false } })
     this.updatePbRank(articleId)
     /** ② 地址就绪后交给 user-voice（**不自动播**） */
-    void this.resolvePbVoiceSrc(rec.bestSubmissionId ?? '')
   },
 
   /**
@@ -2192,19 +2190,7 @@ Page({
     })
   },
 
-  /** ⭐ 把最佳那份提交换成可播地址（只取地址，**不播**） */
-  async resolvePbVoiceSrc(submissionId: string) {
-    if (!submissionId) {
-      this.setData({ pbVoiceSrc: '' })
-      return
-    }
-    try {
-      const r = await fetchSubmissionAudio(submissionId)
-      this.setData({ pbVoiceSrc: r.audio?.src ?? '' })
-    } catch {
-      this.setData({ pbVoiceSrc: '' })
-    }
-  },
+
 
   /** pb 底部那句：位列第 N/M，距离前一位还差 X 分 */
   updatePbRank(articleId: string) {
@@ -2491,7 +2477,6 @@ Page({
         if (rec) {
           this.applyRecordToPb(rec, slide.articleId)
           this.updatePbRank(slide.articleId)
-          void this.resolvePbVoiceSrc(rec.bestSubmissionId ?? '')
         }
       }
       /** ⭐ 饼干到账提示 */
@@ -2553,7 +2538,7 @@ Page({
   onPbBack() {
     this.stopAllSound()
     this.scratch.pbHold = false
-    this.setData({ pbVoiceSrc: '', phase: 'idle', checkArticleId: '', checkWordCls: [], checkPanel: { visible: false }, checkHint: '', pbRankText: '' })
+    this.setData({ phase: 'idle', checkArticleId: '', checkWordCls: [], checkPanel: { visible: false }, checkHint: '', pbRankText: '' })
   },
 
   /**
