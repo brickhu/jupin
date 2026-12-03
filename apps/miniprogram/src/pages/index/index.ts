@@ -1306,6 +1306,18 @@ Page({
        *    这里再停一次会把新那一句的声音也掐掉（高亮在跑、声音却没了 = 脱节）。
        */
       if (seq !== this.scratch.soundSeq || this.data.playingId !== id) return
+      /**
+       * ⚠️⚠️ **确认真的开始出声了**：
+       *    `playAudioUrl` 有超时兜底（onPlay / onError 都没来时也 resolve）。
+       *    那种情况下如果照常起逐词跟随，就会停在「playingId 已置 + activeWord=-1」
+       *    ⇒ 整屏词块 50%、却一点声音都没有（用户 2026-12-04 报的默认态）。
+       *    判据：播放器进度 > 0 才算真的在播；否则回滚成"未播放"。
+       */
+      if (playbackTime() <= 0) {
+        console.warn('[audio] 播放未真正开始（自动播放可能被系统拦截）')
+        this.setData({ playingId: '', paused: false, activeWord: -1, activeWordId: '' })
+        return
+      }
       this.startKaraoke(slide, env)
       /** ⭐ 正在播这一句 ⇒ 顺手把**下一句**的标准音取到本地（用户 2026-12-03 定）：
        *  滑过去时 `hasLocalAudio` 命中，不再出现 loading。 */
