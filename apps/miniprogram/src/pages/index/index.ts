@@ -537,6 +537,10 @@ Page({
     swiping: false,
     /** ⭐ swiper 的真实 current（bindchange 回传）—— 算 slides 时用它，不用可能滞后的 data.active */
     swiperIdx: 0,
+    /** ⭐ 手指按下时的 Y（判断"往上滑"） */
+    touchStartY: 0,
+    /** ⭐ 上一次「句子浏览完了」提示的时间（节流，避免连续滑一直弹） */
+    endToastAt: 0,
     swipeTimer: null as ReturnType<typeof setTimeout> | null,
     /** 滑屏期间被挡下的那次同步，等手指抬起后补一次 */
     pendingSync: false,
@@ -1067,7 +1071,9 @@ Page({
 
   // ── 滑屏 ────────────────────────────────────────────────────
   /** ⭐ 手指一碰 swiper 就标记「滑动中」（bindchange 要等 current 变了才来，来不及挡 store 广播） */
-  onFeedTouchStart() {
+  onFeedTouchStart(e?: WechatMiniprogram.TouchEvent) {
+    /** ⭐ 记下起点 Y：抬手时用来判断"是不是往上滑"（见 onFeedTouchEnd） */
+    this.scratch.touchStartY = Number(e?.touches?.[0]?.clientY ?? 0)
     this.scratch.swiping = true
     if (this.scratch.swipeTimer !== null) clearTimeout(this.scratch.swipeTimer)
     this.scratch.swipeTimer = setTimeout(() => {
@@ -1078,6 +1084,26 @@ Page({
         this.syncSlides()
       }
     }, 320)
+  },
+
+  /**
+   * ⭐ 手指抬起：如果**已经是最后一屏、且没有更多了**，再往上滑就提示「句子浏览完了」。
+   * ⚠️ 只认「明显的向上滑」（位移 > 40px），点击/轻触不弹；
+   *    2 秒节流，避免用户连续扒拉时反复弹。
+   */
+  onFeedTouchEnd(e: WechatMiniprogram.TouchEvent) {
+    const endY = Number(e.changedTouches?.[0]?.clientY ?? 0)
+    const startY = this.scratch.touchStartY
+    this.scratch.touchStartY = 0
+    if (!startY || !endY) return
+    /** 往上滑 = 结束位置比开始更靠上 */
+    if (startY - endY < 40) return
+    if (this.data.hasMore) return
+    if (this.data.active < this.data.slides.length - 1) return
+    const now = Date.now()
+    if (now - this.scratch.endToastAt < 2000) return
+    this.scratch.endToastAt = now
+    wx.showToast({ title: '句子浏览完了', icon: 'none', duration: 1500 })
   },
 
   /** ⭐ swiper 动画结束 = 这一次滑动真的落定了（比固定延时可靠） */
