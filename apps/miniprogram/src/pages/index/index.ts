@@ -794,6 +794,14 @@ Page({
     this.setData({ loadingFeed: false })
     void this.fill()
     await this.ensureFeedReady()
+    /**
+     * ⭐ **进入首屏就自动播第一句的标准音**（用户 2026-12-03 定）。
+     * ⚠️ 只播一次（`autoplayed`）；失败静默 —— 用户还没操作，不该被 toast 打断。
+     */
+    if (this.scratch && !this.scratch.destroyed && !this.scratch.autoplayed) {
+      this.scratch.autoplayed = true
+      void this.playSlide(0, { silent: true })
+    }
   },
 
   /**
@@ -1190,7 +1198,7 @@ Page({
     await this.playSlide(index)
   },
 
-  async playSlide(index: number) {
+  async playSlide(index: number, opts: { silent?: boolean } = {}) {
     const slide = this.data.slides[index]
     const full = slide?.audio?.full
     if (!slide || !full) return
@@ -1235,7 +1243,12 @@ Page({
     } catch (err) {
       this.stopKaraoke()
       if (this.data.loadingId === id) this.setData({ loadingId: '' })
-      wx.showToast({ title: (err as Error).message || '播放失败', icon: 'none' })
+      /**
+       * ⚠️ 首屏自动播失败**不弹 toast**：用户还没操作，弹出来只是噪音
+       *    （点一下屏幕重试即可；失败原因写控制台）。
+       */
+      if (opts.silent) console.warn('[audio] 首屏自动播放失败：' + ((err as Error).message || ''))
+      else wx.showToast({ title: (err as Error).message || '播放失败', icon: 'none' })
     }
   },
 
