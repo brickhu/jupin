@@ -1281,46 +1281,30 @@ Page({
       /** ⚠️ 取音期间换了屏 / 被停掉 ⇒ 直接放弃（否则会在这里把旧句子播起来） */
       if (seq !== this.scratch.soundSeq || this.data.loadingId !== id) return
       /** ⭐ 音频就绪 ⇒ 收起 spinner、主题渐变过去、解锁滑动 */
-      this.setData({ slideLoading: false, lockSwipe: false })
-      /** ⭐ 有响度包络 ⇒ 底部光跟着声音走；没有 ⇒ 退回呼吸动画 */
+      this.setData({ loadingId: '', slideLoading: false, lockSwipe: false })
+      /** ⚠️ 真正调播放前再校验一次：换屏会让这一路的 seq 失效（不会再出声） */
+      if (seq !== this.scratch.soundSeq) return
+      /**
+       * ⚠️⚠️ **等音频真的出声（onPlay）之后才把 UI 切到"正在播"**：
+       *    `playingId` 一旦置上，词块就会按"正在播 + 一个词没读到"渲染成 50%。
+       *    如果播放没起来（自动播放被拦 / 超时兜底），就会永远停在 50% 且没有声音
+       *    （用户 2026-12-04 报的）。所以 `playingId` 只在确认出声之后才设。
+       */
+      await playAudioUrl(src, '标准音', () => this.finishPlayback(id))
+      /** 期间被停掉 / 换了句子 ⇒ 放弃（不要在这里 stopAudio，会误杀新播放） */
+      if (seq !== this.scratch.soundSeq) return
+      /** 超时兜底：播放器没有真的开始 ⇒ 什么都不改（保持 100% 的未播放态） */
+      if (playbackTime() <= 0) {
+        console.warn('[audio] 播放未真正开始（自动播放可能被系统拦截）')
+        return
+      }
       this.setData({
-        loadingId: '',
         playingId: id,
         playingMine: '',
         paused: false,
         npBreath: !(env && env.levels.length > 0),
       })
-      /**
-       * ⚠️⚠️ **等音频真的开始出声（canplay）再起逐词跟随**：
-       *    `playAudioUrl` 的 Promise 在开始出声时 resolve，不是播完。
-       *    如果在此之前就启动计时器，时间会从 0 跑起来 —— 第一个词在**还没出声**时
-       *    就已经算"读过"，表现为切到新句时第一个词先变亮（用户 2026-12-04 报的）。
-       *    收尾仍然只走 onEnded 回调（`finishPlayback`）。
-       */
-      /** ⚠️ 真正调播放前再校验一次：换屏会让这一路的 seq 失效（不会再出声） */
-      if (seq !== this.scratch.soundSeq || this.data.loadingId !== id) return
-      await playAudioUrl(src, '标准音', () => this.finishPlayback(id))
-      /**
-       * 期间被停掉 / 换了句子 ⇒ 只放弃起高亮。
-       * ⚠️ **不要在这里 stopAudio()**：换屏后可能已经有新的播放接管，
-       *    这里再停一次会把新那一句的声音也掐掉（高亮在跑、声音却没了 = 脱节）。
-       */
-      if (seq !== this.scratch.soundSeq || this.data.playingId !== id) return
-      /**
-       * ⚠️⚠️ **确认真的开始出声了**：
-       *    `playAudioUrl` 有超时兜底（onPlay / onError 都没来时也 resolve）。
-       *    那种情况下如果照常起逐词跟随，就会停在「playingId 已置 + activeWord=-1」
-       *    ⇒ 整屏词块 50%、却一点声音都没有（用户 2026-12-04 报的默认态）。
-       *    判据：播放器进度 > 0 才算真的在播；否则回滚成"未播放"。
-       */
-      if (playbackTime() <= 0) {
-        console.warn('[audio] 播放未真正开始（自动播放可能被系统拦截）')
-        this.setData({ playingId: '', paused: false, activeWord: -1, activeWordId: '' })
-        return
-      }
       this.startKaraoke(slide, env)
-      /** ⭐ 正在播这一句 ⇒ 顺手把**下一句**的标准音取到本地（用户 2026-12-03 定）：
-       *  滑过去时 `hasLocalAudio` 命中，不再出现 loading。 */
       this.prefetchNextSlide()
     } catch (err) {
       this.stopKaraoke()
