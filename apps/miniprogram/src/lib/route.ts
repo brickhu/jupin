@@ -18,7 +18,6 @@ import { setFocusArticle } from './focus-article'
  * ⚠️ 不受保护的页（**故意**列在这里，别顺手加进去）：
  *   · `/pages/join/join`      —— 它就是"没账号"时的去处，拦它 = 死循环；
  *   · `/pages/index/index`    —— 首页公开（服务端那侧也刻意不加鉴权，见 index.ts 的说明）；
- *   · `/pages/arena/arena`    —— 竞技场按句子寻址、对陌生人可见，匿名也能看榜；
  *   · `/pages/profile/profile`     —— 别人（以及我自己）的成绩墙，公开。
  *   这几者里凡是**真的要写数据**的动作（收藏、提交、改资料），在动作那一处单独要身份 ——
  *   门禁画在"动作"上，而不是画在"页面"上，这样匿名浏览永远打得开。
@@ -53,16 +52,6 @@ export const ROUTES = {
   collection: { url: '/pages/me/collection/collection', route: 'pages/me/collection/collection' },
   streak: { url: '/pages/me/streak/streak', route: 'pages/me/streak/streak' },
   energy: { url: '/pages/me/energy/energy', route: 'pages/me/energy/energy' },
-  arena: { url: '/pages/arena/arena', route: 'pages/arena/arena' },
-  /** ⭐ 浏览句库（公开）：顶部切标签 / 难度，下面无限滚动 */
-  /**
-   * ⭐ 一条参与记录的**详情**（公开；地址 = participations.id）—— 从榜单点进来。
-   * ⚠️ 键名带 Detail：上面那个 `participations` 是「我的参与场次」**列表**，只差一个 s。
-   */
-  participationDetail: {
-    url: '/pages/participation/participation',
-    route: 'pages/participation/participation',
-  },
 } as const
 
 /** 加入页 —— 认不出身份时统一落到这里（用户 2026-09 定的去处） */

@@ -218,7 +218,7 @@ describe('ensureParticipation —— 列表批量版（所有句子列表都走�
     const { readFileSync } = await import('node:fs')
     const { fileURLToPath } = await import('node:url')
     const DIR = fileURLToPath(new URL('../', import.meta.url))
-    for (const host of ['pages/index/index.ts', 'pages/arena/arena.ts']) {
+    for (const host of ['pages/index/index.ts']) {
       const ts = readFileSync(DIR + host, 'utf-8')
       expect(ts.includes('refreshParticipation'), host + ' 的战绩刷新走了"已拉过就不问"那条路').toBe(true)
     }

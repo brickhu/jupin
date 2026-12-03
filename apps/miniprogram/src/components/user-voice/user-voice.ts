@@ -12,7 +12,7 @@ import { playAudioUrl, stopAudio } from '../../lib/audio/play'
  *
  * ⚠️ 为什么把「播放/停止/取音/时长」收在一个组件里：首页的 recorded / checking / checked
  *    三个态顶部都是**同一颗按钮**，各写一遍必然分叉（时长格式、播放状态、失败说法）。
- * ⚠️ 外观用现成的 `audio-button`（描边=没播、实心=在响、加载中转圈），本组件只加时长。
+ * ⚠️ 图标来自 .icons.json 的 <user-voice>；播放中闪烁，本组件只加时长。
  * ⚠️ 全站共用一个播放器（lib/audio/play.ts）：同时只可能响一段。
  */
 Component({

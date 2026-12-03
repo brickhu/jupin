@@ -92,9 +92,6 @@
               <ui-icon class="act-ic {{item.fav ? 'act-fav' : ''}}"
                        name="{{item.fav ? 'local:favirite-fill' : 'local:favarite-outline'}}" />
             </button>
-            <button class="act" data-i="{{index}}" catchtap="onActionDetail">
-              <ui-icon class="act-ic" name="local:info" />
-            </button>
             <button class="act" data-i="{{index}}" catchtap="onOpenBoard">
               <ui-icon class="act-ic" name="local:leaderboard" />
             </button>
@@ -262,8 +259,7 @@
       </view>
       <view wx:if="{{board.summary}}" class="bd-summary">{{board.summary}}</view>
       <scroll-view scroll-y class="bd-list">
-        <view wx:for="{{board.rows}}" wx:key="rank" class="bd-row"
-              data-pid="{{item.participationId}}" catchtap="onOpenParticipation">
+        <view wx:for="{{board.rows}}" wx:key="rank" class="bd-row">
           <text class="bd-rank {{item.rankCls}}">{{item.rank}}</text>
           <image class="bd-ava" src="{{item.avatar}}" mode="aspectFill" />
           <view class="bd-name-wrap">
@@ -272,7 +268,6 @@
           </view>
           <text class="bd-time">{{item.timeText}}</text>
           <text class="bd-score {{item.scoreCls}}">{{item.scoreText}}</text>
-          <ui-icon class="bd-chev" name="mdi:chevron-right" />
         </view>
       </scroll-view>
       <view wx:if="{{board.footer}}" class="bd-foot">{{board.footer}}</view>

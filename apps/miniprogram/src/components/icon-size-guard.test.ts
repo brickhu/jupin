@@ -47,18 +47,4 @@ describe('图标尺寸的写法', () => {
     expect(bad, '图标尺寸要写 font-size（ui-icon 内部是 1em）：').toEqual([])
   })
 
-  it('⭐⭐ 宿主节点必须 font-size + line-height: 1 + display: flex（三者缺一都会偏）', () => {
-    const src = readFileSync(DIR + 'btn-record/btn-record.wxss', 'utf-8')
-    for (const name of ['br-i12', 'br-i14', 'br-i20', 'br-i24']) {
-      const rule = new RegExp('\\.' + name + '\\s*\\{([^}]*)\\}').exec(src)?.[1] ?? ''
-      expect(rule.includes('font-size'), '.' + name + ' 少了 font-size（尺寸要走字号）').toBe(true)
-      expect(rule.includes('line-height: 1'), '.' + name + ' 少了 line-height: 1').toBe(true)
-      /**
-       * ⚠️⚠️ 这条最容易被省：里面那个 `.ui-icon` 是 `inline-block` +
-       *    `vertical-align: -0.125em`（图标字体惯例）⇒ 它贴基线、**偏上 0.125em**，
-       *    行盒也比 1em 高一点。宿主不做 flex 容器的话，外层怎么居中它都偏上。
-       */
-      expect(rule.includes('display: flex'), '.' + name + ' 的宿主不是 flex ⇒ 图标会贴基线偏上').toBe(true)
-    }
-  })
 })

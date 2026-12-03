@@ -23,7 +23,7 @@ import { iconClassOf, isIconName } from '../../lib/icon-names'
  *
  * ⚠️⚠️ `apply-shared` 不能去掉：`.ui-icon` 与 `.ui-icon-*` 定义在 app.wxss（icons.wxss）里，
  *    默认的 isolated 组件**拿不到全局类**，表现是图标整个不显示（且不报错）。
- *    同理见 components/audio-button（那里也写着这条）。
+
  */
 Component({
   options: { styleIsolation: 'apply-shared' },

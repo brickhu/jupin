@@ -1,7 +1,6 @@
 {
   "pages": [
     "pages/index/index",
-    "pages/arena/arena",
     "pages/join/join",
     "pages/me/edit-user/edit-user",
     "pages/me/participations/participations",
@@ -10,7 +9,6 @@
     "pages/me/energy/energy",
     "pages/me/cookies/cookies",
     "pages/profile/profile",
-    "pages/participation/participation",
     "pages/ui-kit/ui-kit"
   ],
   "window": {

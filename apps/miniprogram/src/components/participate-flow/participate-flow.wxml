@@ -16,7 +16,7 @@
              previousBest="{{panelPrev}}" parts="{{panelParts}}" text="{{panelText}}"
              words="{{panelWords}}" cookies="{{panelCookies}}"
              durationMs="{{panelDurationMs}}"
-             bind:detail="onPanelDetail" bind:confirm="onPanelConfirm" />
+             bind:confirm="onPanelConfirm" />
 
 <!--
   ④ 本地提示（漏读粗筛不通过 / 录音失败 / 提交失败）——「面板提示」而不是 toast：

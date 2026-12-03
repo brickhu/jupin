@@ -28,7 +28,7 @@ import { displayScoreOf, recordStateOf, type PendingSubmission, type RecordState
  *
  * ## 为什么要它
  *
- * 首页的 `lg` 卡要**原地参与**，详情页（`pages/arena`）也要在**同一句**上参与 ——
+ * 首页的 `lg` 卡要**原地参与**，所有出分与成绩展示都在首页的弹层里 ——
  * 两条路的流程**一模一样**：弹 recorder → 漏读粗筛 → energy-tips → 提交轮询 → 出分面板 → 确认。
  * ⭐ 各写一份必然长歪（而且"确认才结算"这种口径错一处就是数据问题）⇒ **编排只此一处**。
  *
@@ -468,7 +468,7 @@ Component({
       const articleId = this.data.articleId
       if (!articleId) return
       /**
-       * ⚠️ `↺` 只在 `recoded` 出现（见 btn-record），但这里是**流程自己的不变量**：
+       * ⚠️ `↺` 只在 `recoded` 出现，但这里是**流程自己的不变量**：
        *    `checking` 那一段已经交上去在云里算了，丢弃它没有意义 —— 谁调都不许。
        */
       if (this.data.state !== 'recoded') return
@@ -1017,14 +1017,6 @@ Component({
        */
       this.triggerEvent('settled', { articleId: this.data.articleId, earned: this.data.panelCookies })
       this.restore()
-    },
-
-    /** 去结果页看完整明细（分项 / 逐词 / 榜单） */
-    onPanelDetail() {
-      const cache = this.data.scratch.cache
-      if (!cache || !cache.submissionId) return
-      /** ⚠️ 成绩单**没有**自己的展示页（用户 2026-10-15 定）⇒ 去看这句的竞技档案 */
-      wx.navigateTo({ url: '/pages/arena/arena?articleId=' + this.data.articleId })
     },
 
     // ── 内部状态 ──────────────────────────────────────────────

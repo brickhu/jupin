@@ -26,7 +26,7 @@ import type { ArticleTheme } from '@jushuo/shared'
  *
  * ⚠️⚠️ `ui-button.json` 里的 **`"styleIsolation": "apply-shared"` 不能删** ——
  *    实测（2026-09）：不写它，按钮里的图标画出来是**空的**（文字正常）。
- *    仓库里另外两个用到 app.wxss 里图标的组件（arena-card / audio-button）也都写着它。
+ *    （用到 app.wxss 里图标的组件都写着这一条。）
  *    别只按"看起来无关"就删掉，那是踩过一次的坑。
  *
  * ⚠️ 图标走项目自带的 **CSS mask 图标**（Iconify 数据 → icons.wxss，见 tools/iconfont/build.mjs）——

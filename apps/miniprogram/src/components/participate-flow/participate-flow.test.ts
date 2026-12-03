@@ -136,14 +136,6 @@ describe('参与流程 —— 没出分之前不许显示分数', () => {
     expect(SRC.includes("title: '不合格'"), '不合格没有系统弹窗').toBe(true)
   })
 
-  /**
-   * ⭐⭐ 试听「我自己的录音」（参与区中间那格 `▶ 00:33`）。
-   *
-   * ⚠️ 两段音频**取哪一份，看这一把走到哪一步**：
-   *    · 还没提交（recoded）⇒ 播**本机**那一段（不必去服务端转一圈）
-   *    · 已提交（checking / scored）⇒ 播**服务端存档**的那一份（本机那份可能已被清掉）
-   * ⚠️ 播之前必须先 `stopAudio()`：它与**标准音**是两路声音，同时响用户分不清在放哪一段。
-   */
   it('⭐⭐ playRecording：先停标准音，再按"提交没提交"选那一份', () => {
     const m = /async playRecording\(/.exec(SRC)
     const at = m ? m.index : -1
@@ -159,59 +151,7 @@ describe('参与流程 —— 没出分之前不许显示分数', () => {
     expect(body.includes('fetchSubmissionAudio'), '没走"服务端存档那一份"').toBe(true)
   })
 
-  it('⭐ 试听是通的：btn-record → 卡片 → 宿主 → 流程（这条链断过）', async () => {
-    const { readFileSync } = await import('node:fs')
-    const { fileURLToPath } = await import('node:url')
-    const SRC_DIR = fileURLToPath(new URL('../../', import.meta.url))
-    // 卡片把 btn-record 的 play 转成 playRecord
-    const card = readFileSync(SRC_DIR + 'components/arena-card/arena-card.wxml', 'utf-8')
-    expect(card.includes('bind:play="onPlayRecord"'), '卡片没接 btn-record 的 play').toBe(true)
-    // 两个宿主都把 playRecord 接到流程上
-    // ⚠️ 只剩竞技场这一个宿主：首页已改成单页滑屏（prd §7.1），那一屏的试听由
-    //    「已录待提交」整页覆盖态的按钮直接调流程，不再经 arena-card 转发。
-    for (const host of ['pages/arena/arena.wxml']) {
-      const wxml = readFileSync(SRC_DIR + host, 'utf-8')
-      expect(wxml.includes('bind:playRecord="onCardPlay"'), host + ' 没绑 playRecord ⇒ 点了没反应').toBe(true)
-    }
-  })
 
-  /**
-   * ⭐ 点「波形 + 战绩分」（`retry` 态）→ **进竞技档案页**。
-   *
-   * ⚠️⚠️ 这条链跨四个文件（组件 → 卡片 → 宿主 → 导航），**断一节就点了没反应**，
-   *    而编译/测试全绿 —— 试听那条就是这么断过一次的（B77）。
-   * ⚠️ 落点必须是 `pages/participation`（**独立**的档案页），
-   *    不是个人主页：主页回答"这个人积累了什么"，档案回答"他在这**一句**上表现如何"。
-   */
-  it('⭐⭐ 战绩那一组能点进竞技档案（四个文件一条链）', async () => {
-    const { readFileSync } = await import('node:fs')
-    const { fileURLToPath } = await import('node:url')
-    const DIR = fileURLToPath(new URL('../../', import.meta.url))
-
-    // ① btn-record：那一组可点，且报出 record
-    const btn = readFileSync(DIR + 'components/btn-record/btn-record.wxml', 'utf-8')
-    expect(/class="br-score"[^>]*bindtap="onOpenRecord"/.test(btn), 'btn-record 里那组不可点').toBe(true)
-    expect(
-      readFileSync(DIR + 'components/btn-record/btn-record.ts', 'utf-8').includes("triggerEvent('record')"),
-      'btn-record 没报 record 事件',
-    ).toBe(true)
-
-    // ② 卡片：接住并转发
-    const card = readFileSync(DIR + 'components/arena-card/arena-card.wxml', 'utf-8')
-    expect(card.includes('bind:record="onOpenRecord"'), '卡片没接 btn-record 的 record').toBe(true)
-
-    // ③ 两个宿主：绑定 + 落点是档案页
-    // ⚠️ 只剩竞技场：首页改单页滑屏后不再挂 arena-card（见上一条的说明）。
-    for (const host of ['pages/arena/arena.wxml']) {
-      const wxml = readFileSync(DIR + host, 'utf-8')
-      expect(wxml.includes('bind:record="onCardRecord"'), host + ' 没绑 record ⇒ 点了没反应').toBe(true)
-    }
-    for (const host of ['pages/arena/arena.ts']) {
-      const ts = readFileSync(DIR + host, 'utf-8')
-      expect(ts.includes('ROUTES.participationDetail.url'), host + ' 的落点不是竞技档案页').toBe(true)
-      expect(ts.includes('goPublic('), host + ' 没走公开页通道（档案页是公开的）').toBe(true)
-    }
-  })
 
   /**
    * ⭐⭐ **战绩刷新时的数字滚动**（用户 2026-10-15 定：点更新、弹窗关掉之后，
@@ -256,16 +196,7 @@ describe('参与流程 —— 没出分之前不许显示分数', () => {
     expect(SRC.includes('Math.random()'), '又变成随机数字了 —— 要的是照搬那份滚动').toBe(false)
   })
 
-  it('⭐⭐ 卡片画的是格式化后的文本（不许直接画原始数字）', async () => {
-    const { readFileSync } = await import('node:fs')
-    const { fileURLToPath } = await import('node:url')
-    const DIR = fileURLToPath(new URL('../../', import.meta.url))
-    const wxml = readFileSync(DIR + 'components/btn-record/btn-record.wxml', 'utf-8')
-    expect(/\{\{score\}\}/.test(wxml), 'wxml 里又直接画 {{score}} 了 ⇒ 浮点会原样显示').toBe(false)
-    expect(wxml.includes('{{scoreText}}'), 'wxml 没走格式化后的文本').toBe(true)
-  })
-
-  /**
+    /**
    * ⭐⭐ **点能量面板的「确认」⇒ 立刻切 `checking`，不许等上传**（用户 2026-10-15 报的）。
    *
    * ⚠️⚠️ 上传是**几秒级**的（音频进对象存储）。原来是在 `submit()` 里等"上传 + 受理"

@@ -1518,16 +1518,6 @@ Page({
     }
   },
 
-  /** ⭐ 详情 ⇒ 竞技场页（一句的全部：榜单 / 我的战绩 / 收藏） */
-  onActionDetail(e: WechatMiniprogram.TouchEvent) {
-    const index = Number(e.currentTarget.dataset.i)
-    const slide = this.data.slides[index]
-    if (!slide) return
-    /** 跳新页面 ⇒ 先停声音 */
-    this.stopAllSound()
-    goPublic(ROUTES.arena.url + '?articleId=' + slide.articleId)
-  },
-
   /** 把「收藏 / 头像」这两个异步数据补到当前句（缓存里有就不再问；`forceAvatars` 强制重拉头像） */
   warmActive(forceAvatars = false) {
     const slide = this.activeSlide()
@@ -1753,14 +1743,6 @@ Page({
   onCloseBoard() {
     this.setData({ 'board.visible': false })
   },
-  /** 点榜单的一行 ⇒ 看 TA 在这一句上的竞技档案（公开页，不含语音） */
-  onOpenParticipation(e: WechatMiniprogram.TouchEvent) {
-    const pid = String(e.currentTarget.dataset.pid || '')
-    if (!pid) return
-    stopAudio()
-    goPublic(ROUTES.participationDetail.url + '?id=' + encodeURIComponent(pid))
-  },
-
   /** 流程回传状态 ⇒ 决定整页覆盖态 */
   /** 顶部声音按钮的播放状态 ⇒ 整屏呼吸光（playingMine） */
   onVoicePlaying(e: WechatMiniprogram.CustomEvent<{ playing?: boolean }>) {
