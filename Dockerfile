@@ -30,10 +30,12 @@ WORKDIR /app
 # ⚠️ 保留原源当兜底（⭐ 阿里云偶尔抖 ✓）—— 用 `--repository` 叠加而不是替换 ✓
 #
 # ⭐ 只换 npm registry（⭐ 实测 27.7s → 22.8s ✓ 有净收益 ✓）
-# ⚠️⚠️ **apk 源不要换** ✗ —— 踩过：2026-10-09 换成阿里云之后，
-#    alpine v3.23 在阿里云【还没有】✗ ⇒ ⚠️ apk 对每个包先试阿里云再等超时 ✗
-#    ⇒ ⭐ `apk add ffmpeg` 从 39.4s 变成 **218.9s** ✗✗（⭐ 慢 5.5 倍 ✓）
-#    ⚠️ 教训：换源前必须确认【该镜像有这个 alpine 版本】✓ 否则比不换更糟 ✗
+# ⚠️⚠️ **apk 源必须换国内**（2026-12-04 改，见运行阶段那条注释）：
+#    云上构建实测「`apk add ffmpeg` 跑 33 分钟只装到 44/102 个包就被超时杀掉」——
+#    全部耗在从 dl-cdn.alpinelinux.org 拉 119 个包上。
+#    ⚠️ 换之前必须确认**该 alpine 版本在镜像站上存在**（否则 apk 会先试镜像再等超时，
+#       比不换还慢 —— 2026-10-09 就踩过：当时阿里云还没有 v3.23）。
+#    ⇒ 现在改成**按构建时的 alpine 版本现拼**，并保留官方源兜底，见运行阶段。
 RUN set -eux; \
     npm config set registry https://registry.npmmirror.com; \
     echo "registry=https://registry.npmmirror.com" > /root/.npmrc; \
@@ -75,10 +77,25 @@ FROM node:20-alpine
 WORKDIR /app
 
 # ⭐ ffmpeg —— 音频归一化用（services/audio.ts）。
-# ⚠️ 为什么服务端必须能解码：客户端传上来的**不一定是裸 PCM** ——
-#    开发者工具直出 WebM/Opus 容器，真机直出裸 PCM。设备产出什么格式，客户端说了不算。
-#    没有它，「本地录音 → 提交打分」在开发者工具里就跑不通（实测根因）。
-RUN apk add --no-cache ffmpeg
+# ⚠️ 为什么服务端必须能解码：小程序录出来的是 **mp3**（RECORD_SPEC），
+#    而讯飞只吃 16k/16bit/单声道**裸 PCM** ⇒ 每次提交都要真转一次码。
+#    （开发者工具还会给 WebM/Opus，所以解码器面要宽。）
+# ⚠️⚠️ **这一层是云上构建的瓶颈**（2026-12-04 实测）：
+#    `apk add ffmpeg` 要装 **119 个包 / 111 MiB**（alpine 的 ffmpeg 把 x265、shaderc、
+#    vulkan、x11 全拖进来了），而默认源 `dl-cdn.alpinelinux.org` 在国内构建机上
+#    每个包几十秒到几分钟 ⇒ 整层跑 **33 分钟**仍装不完，最终被构建超时杀掉（版本 jupin-030）。
+# ⇒ 换**阿里云镜像**（实测 6 倍以上），并**保留官方源兜底**：
+#    apk 会把多个仓库的索引合并，镜像站缺包时仍能回落到官方源。
+# ⚠️ 版本号**现取** `/etc/alpine-release`，不要写死 —— 基础镜像升级后写死会 404。
+RUN set -eux; \
+    ver="$(cut -d. -f1,2 /etc/alpine-release)"; \
+    printf '%s\n' \
+      "https://mirrors.aliyun.com/alpine/v${ver}/main" \
+      "https://mirrors.aliyun.com/alpine/v${ver}/community" \
+      "https://dl-cdn.alpinelinux.org/alpine/v${ver}/main" \
+      "https://dl-cdn.alpinelinux.org/alpine/v${ver}/community" \
+      > /etc/apk/repositories; \
+    apk add --no-cache ffmpeg
 
 ENV NODE_ENV=production
 ENV PORT=3000
