@@ -110,7 +110,15 @@
    * ⚠️ 时长只改这一处；播放推进的粒度是 100ms，超过它太多会显得黏。
    */
   opacity: 1;
-  transition: opacity 300ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  transform: scale(1);
+  /**
+   * ⭐ 读到某个词 ⇒ 从"未读"态回到常态，做渐变（用户 2026-12-04 定）：
+   *    opacity 0.1 → 1、scale 1 → 1（未读态带过放大，回落在这里）。
+   * ⚠️ transform 必须有过渡，否则从 scale(1.05) 回来会瞬间缩。
+   */
+  transition:
+    opacity 300ms cubic-bezier(0.22, 0.61, 0.36, 1),
+    transform 300ms cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 /* 标点单独一块、紧贴单词、**不参与高亮** */
 .sl-punct {
@@ -370,7 +378,32 @@
 
 /* ⭐ 原声读到这个词：一块柔和的高亮底 */
 /* ⭐ 还没读到的词（播放中 / 暂停中）：50% 透明度 */
-.sl-word-dim { opacity: 0.5; }
+/**
+ * ⭐ 还没读到的词：**10% 透明度 + 一次"放大再回落"的入场**
+ *    (scale 1, opacity .5) → (scale 1.05, opacity .1) → (scale 1, opacity .1)
+ *    （用户 2026-12-04 定；此前是静止的 .5）
+ * ⚠️ 用 animation 而不是 transition：三帧里有一帧是"中途放大再收回"，
+ *    transition 只能在起止两点之间插值，做不出这个过冲。
+ * ⚠️ both：动画结束后停在最后一帧，否则会闪回 .5 再被 transition 接走。
+ */
+.sl-word-dim {
+  opacity: 0.1;
+  animation: sl-word-dim-in 260ms cubic-bezier(0.34, 1.2, 0.64, 1) both;
+}
+@keyframes sl-word-dim-in {
+  0% {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+  45% {
+    opacity: 0.1;
+    transform: scale(1.05);
+  }
+  100% {
+    opacity: 0.1;
+    transform: scale(1);
+  }
+}
 
 /* ⭐ 操作按钮下方：难度 + 参与人数 */
 /* ⭐ 译文下面一行：左 = 头像堆叠 + 「N 人朗读」+ ›；右 = 收藏 / 分享 */
