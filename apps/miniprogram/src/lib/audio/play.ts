@@ -194,9 +194,15 @@ export function playAudioUrl(
 
   return new Promise<void>((resolve, reject) => {
     let settled = false
+    /** ⚠️ 兜底确认定时器：不论哪条路先 settle，都必须停掉它 */
+    let confirmTimer: ReturnType<typeof setInterval> | null = null
     const settle = (fn: () => void) => {
       if (settled) return
       settled = true
+      if (confirmTimer !== null) {
+        clearInterval(confirmTimer)
+        confirmTimer = null
+      }
       fn()
     }
 
@@ -221,14 +227,7 @@ export function playAudioUrl(
        *    于是新的一句会从上一句停下的位置起播。
        * ⚠️ `startTime = 0` 只在"全新一次播放"生效；播放器已经 load 过时得靠 `seek(0)`。
        */
-      if (!segment) {
-        try {
-          a.startTime = 0
-          a.seek(0)
-        } catch {
-          /* seek 在个别版本/时机上会抛，忽略：下面的超时兜底仍会 play */
-        }
-      }
+      if (!segment) a.startTime = 0
       try {
         a.play()
       } catch {
@@ -263,25 +262,15 @@ export function playAudioUrl(
      *    点中间那个词时能听到一段明显的前缀（"She sells…" 里点 "shells" 会先听到 She）。
      * ⚠️ 不播时也要复位成 0，否则会沿用上一次的起点。
      */
+    /**
+     * ⚠️ **顺序按文档来**：`stop()`（复位到 0）→ `startTime = 0` → `src` → `play()`
+     *    ⚠️ 不在 canplay 之前调 `seek()`：文档里 `seek` 是"跳到指定位置"，
+     *      在音频还没就绪时调，真机上会让这首**播不出来**（返回上一句就失效）。
+     */
     a.startTime = segment ? segment.startMs / 1000 : 0
-    /** ⭐ 换 src 之前先把位置归零（暂停态换源时位置会被带过去） */
-    if (!segment) {
-      try {
-        a.seek(0)
-      } catch {
-        /* ignore */
-      }
-    }
     a.src = src
+    /** ⭐ 只有标准音这一个播放器维护 activeSrc；提示音是另一套实例，绝不能写它 */
     activeSrc = src
-    /** ⭐ 换完再归零一次：个别机型是"赋值那一刻才保留旧位置"的 */
-    if (!segment) {
-      try {
-        a.seek(0)
-      } catch {
-        /* ignore */
-      }
-    }
     // ⚠️ 兜底：部分机型不触发 canplay
     setTimeout(() => {
       try {
@@ -290,8 +279,24 @@ export function playAudioUrl(
         /* ignore */
       }
     }, 300)
+    /**
+     * ⚠️ **兜底确认"真的在播"**：`onPlay` 在部分机型（尤其是**同一条重播**、
+     *    返回上一句再播）不会触发 ⇒ 调用方一直 await，`playingId` 与逐词高亮都不会启动。
+     * ⇒ 轮询两个文档字段：`paused === false` 且 `currentTime > 0` 也算播起来了。
+     */
+    confirmTimer = setInterval(() => {
+      let playingNow = false
+      try {
+        playingNow = a.paused === false && Number(a.currentTime) > 0
+      } catch {
+        /* 读不到就继续等 */
+      }
+      if (!playingNow) return
+      settle(() => resolve())
+    }, 100)
     // ⚠️ 兜底：万一 onPlay / onError 都不来，别让调用方永远挂着
     setTimeout(() => settle(resolve), PLAY_TIMEOUT_MS)
+
   })
 }
 
@@ -398,10 +403,10 @@ export function stopAndResetAudio(): void {
     /* 没在播时 stop 也可能抛 */
   }
   try {
+    /** 文档：`stop()` 会把播放位置复位到 0，不需要再 seek */
     a.startTime = 0
-    a.seek(0)
   } catch {
-    /* seek 在个别版本/时机上会抛，忽略 */
+    /* 个别版本会抛，忽略 */
   }
 }
 
@@ -494,7 +499,6 @@ function playCue(src: string): Promise<void> {
         a = wx.createInnerAudioContext()
         a.volume = CUE_VOLUME[src] ?? 0.7
         a.src = src
-    activeSrc = src
         a.onError((err) => {
           console.warn('[play] 提示音播放失败（' + src + '）：' + JSON.stringify(err ?? null).slice(0, 120))
         })
@@ -541,7 +545,6 @@ export function warmCues(): void {
       const a = wx.createInnerAudioContext()
       a.volume = CUE_VOLUME[src] ?? 0.7
       a.src = src
-    activeSrc = src
       a.onError((err) => {
         console.warn('[play] 提示音预热失败（' + src + '）：' + JSON.stringify(err ?? null).slice(0, 120))
       })
