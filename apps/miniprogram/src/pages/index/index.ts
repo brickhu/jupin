@@ -1825,6 +1825,7 @@ Page({
      * `activeWord = count - 1`（没有任何下标大于它）。
      * ⚠️ 不能留 -1：那会让**每一个词**都进 50%。
      */
+    ;(this.scratch as unknown as { awTrace?: string }).awTrace = ''
     this.setData({ activeWord: words.length - 1, activeWordId: slide.articleId })
   },
 
@@ -1881,11 +1882,18 @@ Page({
     if (Object.keys(patch).length > 0) this.setData(patch)
     /** 诊断条（定位完删） */
     {
+      /** ⭐ 轨迹：aw 每次变化记一个字符 —— 一张截图就能看出它动没动、动到哪 */
+      const sc = this.scratch as unknown as { awTrace?: string }
+      const last = (sc.awTrace ?? '').slice(-1)
+      const ch = idx < 0 ? 'x' : idx.toString(36)
+      if (ch !== last && sc.awTrace !== undefined && sc.awTrace.length < 24) sc.awTrace += ch
       const dbg =
         't=' + Math.round(t * 1000) + ' d=' + (p.duration || 0).toFixed(1) +
-        ' n=' + hl.count + ' aw=' + this.data.activeWord +
+        ' n=' + hl.count + ' aw=' + idx +
         ' play=' + (isAudioPlaying() ? 'Y' : 'N') +
-        ' s=' + (/^https?:/i.test(live) ? 'REMOTE' : 'local')
+        ' pz=' + (this.data.paused ? 'Y' : 'N') +
+        ' pid=' + (this.data.playingId ? 'Y' : 'N') +
+        ' tr=' + (sc.awTrace ?? '')
       if (this.data.npDebug !== dbg) this.setData({ npDebug: dbg })
     }
 
