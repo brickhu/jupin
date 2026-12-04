@@ -669,8 +669,19 @@ Page({
      */
     setTimeout(() => {
       if (this.scratch && !this.scratch.destroyed && !this.data.feedReady) {
-        /** ⭐ 兜底放行时也要把顶栏/底部按钮淡进来（否则一直透明） */
-        this.setData({ feedReady: true, chromeAnim: true, chromeOpacity: 1 })
+        /**
+         * ⚠️⚠️ **兜底放行时必须说真话**：原来只撤加载态、不给 `feedError`，
+         *    于是空态会显示默认那句「句库里还没有句子」——
+         *    而真实情况往往是**请求还在路上 / 卡住了**（用户 2026-12-04 报的就是它）。
+         *    ⇒ 还在加载 ⇒ 说"加载超时，点重试"；真的加载完且没句子 ⇒ 才说句库空。
+         */
+        const stillLoading = this.data.loadingFeed
+        this.setData({
+          feedReady: true,
+          chromeAnim: true,
+          chromeOpacity: 1,
+          ...(stillLoading ? { feedError: '加载超时，点重试', loadingFeed: false } : {}),
+        })
       }
     }, 8000)
     /**
