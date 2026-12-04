@@ -568,6 +568,8 @@ Page({
     pausedAtIdx: -1,
     /** ⭐ 翻屏已发生、等动画结束后再开播（见 onSwiperAnimFinish） */
     pendingPlay: false,
+    /** ⭐ "待建落点表"的日志只打一次 */
+    highlightSkipLogged: false,
     /** ⭐ 上一次收到 onTimeUpdate 的时刻（看门狗据此判断"事件是不是没来"） */
     lastProgressAt: 0,
     /** ⭐ 高亮看门狗定时器 */
@@ -1772,7 +1774,7 @@ Page({
   startKaraoke(
     slide: Slide,
     env?: { starts: number[]; frameMs: number; levels: number[] } | null,
-    opts: { fromMs?: number } = {},
+    opts: { fromMs?: number; durationMs?: number } = {},
   ) {
     const words = slide.words
     /**
@@ -1787,7 +1789,8 @@ Page({
      */
     const realDur = Math.round(currentAudioDuration() * 1000)
     const cardDur = Number(slide.durationMs) || 0
-    const duration = cardDur > 0 ? cardDur : realDur
+    const passedDur = Math.round(opts.durationMs ?? 0)
+    const duration = cardDur > 0 ? cardDur : passedDur > 0 ? passedDur : realDur
     if (words.length === 0) {
       this.scratch.highlight = null
       return
@@ -1795,10 +1798,17 @@ Page({
     const hasEnv = !!env && env.starts.length === words.length
     if (!hasEnv && duration <= 0) {
       /** 既没有逐词时间戳、也拿不到时长 ⇒ 只能放弃（并留一条诊断） */
-      console.log(
-        '[karaoke] skip article=' + slide.articleId.slice(0, 8) +
-          ' words=' + words.length + ' cardDur=' + cardDur + ' playerDur=' + realDur,
-      )
+      /**
+       * ⚠️ **不永久放弃**：这一帧拿不到时长，不代表后面拿不到 ——
+       *    `tickHighlight` 会在收到第一个 `duration > 0` 的进度事件时**现场补建**。
+       */
+      if (!this.scratch.highlightSkipLogged) {
+        this.scratch.highlightSkipLogged = true
+        console.log(
+          '[karaoke] 待建 article=' + slide.articleId.slice(0, 8) +
+            ' words=' + words.length + ' cardDur=' + cardDur + ' playerDur=' + realDur,
+        )
+      }
       this.scratch.highlight = null
       return
     }
@@ -1881,19 +1891,26 @@ Page({
    * ⚠️ url 不相等 ⇒ **一个词都不该 50%**，并且要把已画的清掉（否则会留着上一句的半透）。
    */
   tickHighlight(p: { currentTime: number; duration: number }) {
-    const h = this.scratch.highlight
-    if (!h) {
-      if (this.data.npDebug !== 'no-track') {
-        this.setData({ npDebug: 'no-track' })
-        wx.showToast({ title: 'no-track', icon: 'none', duration: 3000 })
+    let h = this.scratch.highlight
+    /**
+     * ⭐⭐ **没有落点表 ⇒ 用这次事件里的 duration 现场补建**（用户 2026-12-04 定位到的 no-track）。
+     *
+     * ⚠️ 起播那一刻 `slide.durationMs` 与播放器 `duration` **都可能还是 0**
+     *    （卡片没量过时长 + 播放器刚 load），那时建不出落点表；
+     *    但 `onTimeUpdate` 随后会带着真实 duration 来 —— 就在这里补。
+     */
+    if (!h && this.data.playingId) {
+      const slide = this.data.slides.find((x) => x.articleId === this.data.playingId)
+      if (slide && p.duration > 0) {
+        this.startKaraoke(slide, this.scratch.timing[slide.articleId] ?? null, {
+          durationMs: Math.round(p.duration * 1000),
+        })
+        h = this.scratch.highlight
       }
-      return
     }
+    if (!h) return
     if (this.data.playingId !== h.articleId) {
-      if (this.data.npDebug !== 'id-mismatch') {
-        this.setData({ npDebug: 'id-mismatch' })
-        wx.showToast({ title: 'id-mismatch', icon: 'none', duration: 3000 })
-      }
+      if (this.data.npDebug !== 'id-mismatch') this.setData({ npDebug: 'id-mismatch' })
       return
     }
 
@@ -1901,7 +1918,6 @@ Page({
     const live = currentAudioSrc()
     if (!live || !h.src || live !== h.src) {
       const dbg = 'src-mismatch live=' + (live ? 'y' : 'n') + ' h=' + (h.src ? 'y' : 'n')
-      wx.showToast({ title: dbg, icon: 'none', duration: 3000 })
       if (this.data.npDebug !== dbg) this.setData({ npDebug: dbg })
       if (this.data.npDims.length > 0) this.setData({ npDims: [] })
       return
@@ -1926,11 +1942,6 @@ Page({
         ' n=' + h.count + ' dim=' + dims.filter(Boolean).length +
         ' play=' + (isAudioPlaying() ? 'Y' : 'N')
       if (this.data.npDebug !== dbg) this.setData({ npDebug: dbg })
-      /** ⚠️ 临时：toast 浮在所有原生组件之上，确保看得见（定位完删） */
-      if (!h.toasted) {
-        h.toasted = true
-        wx.showToast({ title: dbg, icon: 'none', duration: 4000 })
-      }
     }
     if (dims.length !== this.data.npDims.length || dims.some((d: boolean, i: number) => d !== this.data.npDims[i])) {
       this.setData({ npDims: dims })
