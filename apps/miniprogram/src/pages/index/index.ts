@@ -1494,6 +1494,23 @@ Page({
     }
   },
 
+  /**
+   * ⭐ 等这一次播放的**第一个真实进度**（毫秒）；等不到返回 null。
+   *
+   * ⚠️ 为什么需要它：`onPlay` ≠ 「喇叭已经出声」。有些机型 onPlay 之后还有几百毫秒
+   *    才真正输出，而这段时间如果已经开始算高亮，词块会先整体变暗一下。
+   * ⚠️ 上限 600ms：`currentTime` 在个别机型上永远读 0，不能在这里把播放卡死。
+   */
+  async waitFirstProgress(id: string, seq: number): Promise<number | null> {
+    for (let i = 0; i < 12; i++) {
+      const t = playbackTime() * 1000
+      if (t > 0) return t
+      if (seq !== this.scratch.soundSeq || this.data.playingId !== id) return 0
+      await new Promise<void>((resolve) => setTimeout(resolve, 50))
+    }
+    return null
+  },
+
   async playSlide(index: number, opts: { silent?: boolean } = {}) {
     const slide = this.data.slides[index]
     const full = slide?.audio?.full
@@ -1551,7 +1568,25 @@ Page({
         paused: false,
         npBreath: !(env && env.levels.length > 0),
       })
-      this.startKaraoke(slide, env)
+      /**
+       * ⭐⭐ **高亮等「真实播放进度」出现后再起**（用户 2026-12-04 报的"声音没到、高亮先跑"）。
+       *
+       * ⚠️ `onPlay` 只保证"播放器开始播了"，**不保证喇叭已经出声**（部分机型
+       *    onPlay 早于实际输出，几百毫秒）。这段时间里如果已经进"播放中"，
+       *    词块会按 `activeWord = -1` 全部变暗 ⇒ 看起来"高亮先跑了一步"。
+       * ⚠️ 也不能死等：`currentTime` 在个别机型上**永远读 0**（见 startKaraoke 的说明）。
+       *    ⇒ 等第一次 > 0 的进度（最多 600ms）；等不到就用墙钟起，并且**之后不再换时钟**，
+       *      否则中途换源会让高亮往回跳（"回归原位重新开始"）。
+       */
+      const firstAt = await this.waitFirstProgress(id, seq)
+      /** 期间换了屏 / 被停下（playingId 被清）⇒ 不要给一个已经不在播的句子起高亮 */
+      if (seq !== this.scratch.soundSeq || this.data.playingId !== id) return
+      if (firstAt === null) {
+        /** 等不到进度：从 0 起，走墙钟（startKaraoke 内部会锁死时钟源） */
+        this.startKaraoke(slide, env, { lockWallClock: true })
+      } else {
+        this.startKaraoke(slide, env, { fromMs: firstAt })
+      }
       this.prefetchNeighbors()
     } catch (err) {
       this.stopKaraoke()
@@ -1611,7 +1646,7 @@ Page({
   startKaraoke(
     slide: Slide,
     env?: { starts: number[]; frameMs: number; levels: number[] } | null,
-    opts: { fromMs?: number } = {},
+    opts: { fromMs?: number; lockWallClock?: boolean } = {},
   ) {
     this.stopKaraoke()
     const words = slide.words
@@ -1647,11 +1682,23 @@ Page({
        *    高亮一动不动。所以备一条墙钟：读得到进度就用进度，读不到就用墙钟推。
        */
       const t0 = Date.now() - posMs
+      /**
+       * ⚠️⚠️ **时钟源一旦选定就不再切换**：中途从墙钟切到真实进度会让 `t` 往回跳
+       *    （真实进度比墙钟小），高亮就会"退回原位重新开始"（用户 2026-12-04 报的闪一下）。
+       *    · 读得到进度 ⇒ 用进度；
+       *    · 读不到（个别机型恒为 0）⇒ 用墙钟，且**本次播放一直用墙钟**。
+       */
+      let useWall = opts.lockWallClock === true || playbackTime() <= 0
+      /** ⭐ 时间轴只进不退：任何来源的抖动都不许让高亮倒退 */
+      let lastT = posMs
       this.scratch.karaokeTimer = setInterval(() => {
         if (this.scratch.karaokeToken !== token) return
-        /** ⭐ 优先用**音频真实进度**（暂停再继续才准）；读不到退回墙钟 */
         const clock = playbackTime() * 1000
-        const t = clock > 0 ? clock : Date.now() - t0
+        /** 进度一旦可读且有推进 ⇒ 切到进度（只切一次，且不会倒退：见下面的单调约束） */
+        if (useWall && clock > 0 && clock >= lastT) useWall = false
+        const raw = useWall || clock <= 0 ? Date.now() - t0 : clock
+        const t = Math.max(lastT, raw)
+        lastT = t
         let idx = -1
         for (let i = 0; i < env.starts.length; i++) {
           if (t >= (env.starts[i] ?? 0)) idx = i
