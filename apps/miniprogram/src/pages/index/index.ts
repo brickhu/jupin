@@ -1844,31 +1844,31 @@ Page({
     /** ① 播放器里装的必须还是这一条 */
     const live = currentAudioSrc()
     if (!live || !hl.src || live !== hl.src) {
-      if (this.data.npDims.length > 0) this.setData({ npDims: [] })
       return
     }
 
     const t = Math.max(0, p.currentTime)
-    /** ② 每个词的落点（秒）：有真实时间戳用毫秒，没有就用 比例 × duration */
-    const dims: boolean[] =
-      hl.starts !== null
-        ? hl.starts.map((ms: number) => t * 1000 < ms + 1)
-        : p.duration > 0
-          ? hl.fracs.map((f: number) => t < f * p.duration)
-          : []
-
-    /** ③ 只在变化时 setData */
-    if (
-      dims.length !== this.data.npDims.length ||
-      dims.some((d: boolean, i: number) => d !== this.data.npDims[i])
-    ) {
-      this.setData({ npDims: dims })
+    /**
+     * ② 算「读到第几个词」——`activeWord` 之前（含）的词 100%，之后的 50%。
+     *
+     * ⚠️ 视图层用 `index > activeWord` 判断，**不用数组下标**：
+     *    `{{npDims[index]}}` 这种写法真机上不生效（试过，一片都不变色）。
+     */
+    let idx = -1
+    if (hl.starts !== null) {
+      for (let i = 0; i < hl.starts.length; i++) if (t * 1000 >= hl.starts[i]) idx = i
+    } else if (p.duration > 0) {
+      for (let i = 0; i < hl.fracs.length; i++) if (t >= hl.fracs[i] * p.duration) idx = i
     }
+    const patch: Record<string, unknown> = {}
+    if (idx !== this.data.activeWord) patch.activeWord = idx
+    if (hl.articleId !== this.data.activeWordId) patch.activeWordId = hl.articleId
+    if (Object.keys(patch).length > 0) this.setData(patch)
     /** 诊断条（定位完删） */
     {
       const dbg =
         't=' + Math.round(t * 1000) + ' d=' + (p.duration || 0).toFixed(1) +
-        ' n=' + hl.count + ' dim=' + dims.filter(Boolean).length +
+        ' n=' + hl.count + ' aw=' + this.data.activeWord +
         ' play=' + (isAudioPlaying() ? 'Y' : 'N') +
         ' s=' + (/^https?:/i.test(live) ? 'REMOTE' : 'local')
       if (this.data.npDebug !== dbg) this.setData({ npDebug: dbg })
