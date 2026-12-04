@@ -76,6 +76,38 @@ export function playbackTime(): number {
   return Number.isFinite(t) && t > 0 ? t : 0
 }
 
+/**
+ * ⭐⭐ **播放进度订阅**（2026-12-04 定）—— 逐词高亮**只认播放器自己报的进度**。
+ *
+ * ⚠️⚠️ 为什么要把这件事收在这里：以前页面用「定时器 + 墙钟估算 + 中途切换时钟源」
+ *    去猜播到哪了，结果就是「声音没到高亮先跑」「出声那刻高亮往回跳」这类问题。
+ *    `InnerAudioContext` 本身就持续抛 `onTimeUpdate`（带 currentTime / duration），
+ *    直接用它就不存在"猜"和"换源"。
+ *
+ * ⚠️ 只注册一次（同一个单例实例反复 `onTimeUpdate` 会叠加回调）。
+ * ⚠️ 页面卸载时不用反注册：回调里会先看 `playingId` 是不是当前这句，不匹配直接忽略。
+ */
+export interface AudioProgress {
+  /** 秒 */
+  currentTime: number
+  /** 秒；canplay 之前可能为 0 */
+  duration: number
+}
+
+let progressHandler: ((p: AudioProgress) => void) | null = null
+let progressBound = false
+
+export function setAudioProgressHandler(cb: (p: AudioProgress) => void): void {
+  progressHandler = cb
+  if (progressBound) return
+  progressBound = true
+  const a = context()
+  a.onTimeUpdate(() => {
+    if (!progressHandler) return
+    progressHandler({ currentTime: Number(a.currentTime) || 0, duration: Number(a.duration) || 0 })
+  })
+}
+
 function context(): WechatMiniprogram.InnerAudioContext {
   if (!audio) {
     audio = wx.createInnerAudioContext()

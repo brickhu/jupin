@@ -17,7 +17,7 @@ import {
   setFavorite,
 } from '../../lib/api/client'
 import { ensureLocalAudio, hasLocalAudio, isAudioLoading } from '../../lib/audio/standard'
-import { pauseAudio, playbackTime, playAudioUrl, resumeAudio, stopAudio } from '../../lib/audio/play'
+import { pauseAudio, playbackTime, playAudioUrl, resumeAudio, setAudioProgressHandler, stopAudio } from '../../lib/audio/play'
 import { AD_FEED_UNIT_ID } from '../../config'
 import { AUTH_RETRY_HINT, ensureAuthed, isAuthed, refreshMe } from '../../lib/auth'
 import { fetchArticleContent } from '../../lib/content'
@@ -545,9 +545,19 @@ Page({
     /** 每句"我的录音"地址缓存（拿过一次就不再问） */
     /** dock 上一次的签名（句子 + 状态 + 分数）：真的变了才播动画 */
     dockSig: '',
-    /** 逐词高亮的计时器与代次（换句/停播时靠它打断） */
-    karaokeTimer: null as ReturnType<typeof setInterval> | null,
-    karaokeToken: 0,
+    /**
+     * ⭐ **逐词高亮的「落点表」**（2026-12-04 起由播放器的 onTimeUpdate 驱动）。
+     * `starts[i]` = 第 i 个词在音频里的落点（毫秒）；`null` = 这一屏不参与高亮。
+     * ⚠️ 以前这里是 `karaokeTimer` + `karaokeToken`（定时器那套），已整体删除。
+     */
+    highlight: null as null | {
+      articleId: string
+      starts: number[]
+      count: number
+      levels: number[]
+      frameMs: number
+      durationMs: number
+    },
     /** 每句的逐词时间戳 + 响度包络（拿过一次就记住；null = 这句没有） */
     timing: {} as Record<string, { starts: number[]; frameMs: number; levels: number[] } | null>,
     /** 每句收藏状态（异步拉过就记住） */
@@ -599,6 +609,13 @@ Page({
   },
 
   onLoad(options?: Record<string, string | undefined>) {
+    /**
+     * ⭐⭐ **逐词高亮只认播放器自己报的进度**（2026-12-04 定）。
+     *
+     * ⚠️ 挂一次就够（播放器是单例，回调里会先校验 `playingId` 是不是当前这句，
+     *    所以换屏、试听录音、点词发音这些都不会串进来）。
+     */
+    setAudioProgressHandler((p) => this.tickHighlight(p))
     /**
      * ⚠️ 首屏硬兜底：无论列表/音频/身份卡在哪一步，**最多 8s** 必须撤掉
      *    「句子正在加载中」，让用户看到内容或错误态 —— 不能永远停在那句话上。
@@ -1494,23 +1511,6 @@ Page({
     }
   },
 
-  /**
-   * ⭐ 等这一次播放的**第一个真实进度**（毫秒）；等不到返回 null。
-   *
-   * ⚠️ 为什么需要它：`onPlay` ≠ 「喇叭已经出声」。有些机型 onPlay 之后还有几百毫秒
-   *    才真正输出，而这段时间如果已经开始算高亮，词块会先整体变暗一下。
-   * ⚠️ 上限 600ms：`currentTime` 在个别机型上永远读 0，不能在这里把播放卡死。
-   */
-  async waitFirstProgress(id: string, seq: number): Promise<number | null> {
-    for (let i = 0; i < 12; i++) {
-      const t = playbackTime() * 1000
-      if (t > 0) return t
-      if (seq !== this.scratch.soundSeq || this.data.playingId !== id) return 0
-      await new Promise<void>((resolve) => setTimeout(resolve, 50))
-    }
-    return null
-  },
-
   async playSlide(index: number, opts: { silent?: boolean } = {}) {
     const slide = this.data.slides[index]
     const full = slide?.audio?.full
@@ -1569,24 +1569,15 @@ Page({
         npBreath: !(env && env.levels.length > 0),
       })
       /**
-       * ⭐⭐ **高亮等「真实播放进度」出现后再起**（用户 2026-12-04 报的"声音没到、高亮先跑"）。
+       * ⭐⭐ **起播瞬间就把高亮挂上，之后完全交给播放器的 onTimeUpdate**（2026-12-04 定）。
        *
-       * ⚠️ `onPlay` 只保证"播放器开始播了"，**不保证喇叭已经出声**（部分机型
-       *    onPlay 早于实际输出，几百毫秒）。这段时间里如果已经进"播放中"，
-       *    词块会按 `activeWord = -1` 全部变暗 ⇒ 看起来"高亮先跑了一步"。
-       * ⚠️ 也不能死等：`currentTime` 在个别机型上**永远读 0**（见 startKaraoke 的说明）。
-       *    ⇒ 等第一次 > 0 的进度（最多 600ms）；等不到就用墙钟起，并且**之后不再换时钟**，
-       *      否则中途换源会让高亮往回跳（"回归原位重新开始"）。
+       * ⚠️ 不需要等"第一个进度"了：那是在用定时器猜播放位置时留下的补丁。
+       *    现在 `currentTime == 0` 就判"全部半透"、进度推到哪里就亮到哪里
+       *    （见 tickHighlight），所以起播那一刻挂上就是对的。
+       * ⚠️ 不在 setData(playingId) 之后再等：等待期间没有任何进度事件被消费，
+       *    反而会错过开头那几个词。
        */
-      const firstAt = await this.waitFirstProgress(id, seq)
-      /** 期间换了屏 / 被停下（playingId 被清）⇒ 不要给一个已经不在播的句子起高亮 */
-      if (seq !== this.scratch.soundSeq || this.data.playingId !== id) return
-      if (firstAt === null) {
-        /** 等不到进度：从 0 起，走墙钟（startKaraoke 内部会锁死时钟源） */
-        this.startKaraoke(slide, env, { lockWallClock: true })
-      } else {
-        this.startKaraoke(slide, env, { fromMs: firstAt })
-      }
+      this.startKaraoke(slide, env)
       this.prefetchNeighbors()
     } catch (err) {
       this.stopKaraoke()
@@ -1643,118 +1634,97 @@ Page({
     return null
   },
 
+  /**
+   * ⭐⭐ **逐词高亮：数据准备 + 判据**（2026-12-04 重写，**不再用定时器**）。
+   *
+   * 口径（用户 2026-12-04 定）：
+   *   · `currentTime == 0`            ⇒ 全部词半透（`activeWord = -1`）
+   *   · `0 < currentTime < duration`  ⇒ 落点 `<= currentTime` 的词高亮，之后半透
+   *   · `currentTime >= duration`     ⇒ 全部高亮
+   *
+   * ⚠️⚠️ **驱动源只有播放器的 `onTimeUpdate`**（见 lib/audio/play.ts 的
+   *    `setAudioProgressHandler`）—— 这里只算「每个词的落点时间」，
+   *    真正的"现在读到哪"在 `tickHighlight` 里按 `currentTime` 判。
+   *    以前那套「定时器 + 墙钟 + 中途换时钟源」正是"高亮先跑 / 往回跳"的来源。
+   */
   startKaraoke(
     slide: Slide,
     env?: { starts: number[]; frameMs: number; levels: number[] } | null,
-    opts: { fromMs?: number; lockWallClock?: boolean } = {},
+    opts: { fromMs?: number } = {},
   ) {
-    this.stopKaraoke()
     const words = slide.words
     const duration = Number(slide.durationMs) || 0
-    if (words.length === 0 || duration <= 0) return
-
-    /**
-     * ⭐ 有逐词时间戳就用**真实时间点**（生成标准音时 FishAudio 的对齐数据）；
-     *    没有才退回"按词长均摊"。两者长度必须一致，否则宁可估算。
-     */
-    /**
-     * ⭐⭐ **从当前播放位置起算**（用户 2026-12-03 定）：
-     *    暂停后继续播放时，逐词高亮必须从暂停处接着走，不能从第一个词重新开始。
-     *    `playbackTime()` 是音频的真实进度 —— 暂停时它停在暂停点、重新开始时从那里继续，
-     *    所以**播放与暂停用同一套起点**：不写死 0，也不写死 `-1`（那会闪一下全暗）。
-     */
-    const posMs = Math.max(0, opts.fromMs ?? 0)
-    /** 按当前进度算出"已读到第几个词"，用它作为初始值（暂停恢复时不会从 0 重来） */
-    const idxAt = (starts: number[]): number => {
-      let idx = -1
-      for (let i = 0; i < starts.length; i++) {
-        if (posMs >= (starts[i] ?? 0)) idx = i
-      }
-      return idx
-    }
-
-    if (env && env.starts.length === words.length) {
-      const token = ++this.scratch.karaokeToken
-      this.setData({ activeWordId: slide.articleId, activeWord: idxAt(env.starts) })
-      /**
-       * ⚠️ **墙钟起点**：`playbackTime()` 在部分机型上**恒为 0**（本地临时文件、
-       *    某些 Android WebView）⇒ 只读它会让 `t` 永远是 0、`idx` 永远是 -1、
-       *    高亮一动不动。所以备一条墙钟：读得到进度就用进度，读不到就用墙钟推。
-       */
-      const t0 = Date.now() - posMs
-      /**
-       * ⚠️⚠️ **时钟源一旦选定就不再切换**：中途从墙钟切到真实进度会让 `t` 往回跳
-       *    （真实进度比墙钟小），高亮就会"退回原位重新开始"（用户 2026-12-04 报的闪一下）。
-       *    · 读得到进度 ⇒ 用进度；
-       *    · 读不到（个别机型恒为 0）⇒ 用墙钟，且**本次播放一直用墙钟**。
-       */
-      let useWall = opts.lockWallClock === true || playbackTime() <= 0
-      /** ⭐ 时间轴只进不退：任何来源的抖动都不许让高亮倒退 */
-      let lastT = posMs
-      this.scratch.karaokeTimer = setInterval(() => {
-        if (this.scratch.karaokeToken !== token) return
-        const clock = playbackTime() * 1000
-        /** 进度一旦可读且有推进 ⇒ 切到进度（只切一次，且不会倒退：见下面的单调约束） */
-        if (useWall && clock > 0 && clock >= lastT) useWall = false
-        const raw = useWall || clock <= 0 ? Date.now() - t0 : clock
-        const t = Math.max(lastT, raw)
-        lastT = t
-        let idx = -1
-        for (let i = 0; i < env.starts.length; i++) {
-          if (t >= (env.starts[i] ?? 0)) idx = i
-        }
-        const patch: Record<string, unknown> = {}
-        if (idx !== this.data.activeWord) patch.activeWord = idx
-        /**
-         * ⭐ 响度包络：按**真实播放进度**查格（不是按我们自己的计时器，
-         *    避免取音/启动延迟让光和声音错位）。只在变化明显时才 setData。
-         */
-        if (env.levels.length > 0 && env.frameMs > 0 && clock > 0) {
-          const li = Math.floor(clock / env.frameMs)
-          const lv = Math.max(0, Math.min(1, Number(env.levels[li] ?? 0)))
-          const next = Math.round((0.22 + lv * 0.78) * 100) / 100
-          if (Math.abs(next - this.data.npLevel) >= 0.03) patch.npLevel = next
-        }
-        if (Object.keys(patch).length > 0) this.setData(patch)
-        if (t > duration + 200) this.finishPlayback(slide.articleId)
-      }, 40)
+    if (words.length === 0 || duration <= 0) {
+      this.scratch.highlight = null
       return
     }
+    /** 有逐词时间戳就用真实的；没有就按「词长 + 标点停顿」均摊出每个词的落点 */
+    let starts: number[]
+    if (env && env.starts.length === words.length) {
+      starts = env.starts
+    } else {
+      const weights = words.map((w) => {
+        const letters = w.replace(/[^A-Za-z']/g, '').length
+        const pause = /[,.!?;:]$/.test(w) ? 3 : 0
+        return Math.max(1, letters) + pause
+      })
+      const total = weights.reduce((a, b) => a + b, 0)
+      starts = []
+      let acc = 0
+      for (const w of weights) {
+        starts.push((acc / total) * duration)
+        acc += w
+      }
+    }
+    this.scratch.highlight = {
+      articleId: slide.articleId,
+      starts,
+      count: words.length,
+      levels: env?.levels ?? [],
+      frameMs: env?.frameMs ?? 0,
+      durationMs: duration,
+    }
+    /** ⭐ 起播瞬间 `currentTime` 还是 0 ⇒ 从这里算出的就是"全部半透" */
+    const fromMs = Math.max(0, opts.fromMs ?? 0)
+    let idx = -1
+    for (let i = 0; i < starts.length; i++) if (fromMs >= (starts[i] ?? 0)) idx = i
+    this.setData({ activeWordId: slide.articleId, activeWord: idx })
+  },
 
-    /** 每个词的权重：字母数 + 词尾标点的停顿 */
-    const weights = words.map((w) => {
-      const letters = w.replace(/[^A-Za-z']/g, '').length
-      const pause = /[,.!?;:]$/.test(w) ? 3 : 0
-      return Math.max(1, letters) + pause
-    })
-    const total = weights.reduce((a, b) => a + b, 0)
-    const starts: number[] = []
-    let acc = 0
-    for (const w of weights) {
-      starts.push((acc / total) * duration)
-      acc += w
+  /**
+   * ⭐⭐ **播放器报一次进度 ⇒ 推进一次高亮**（`onTimeUpdate` 回调）。
+   *
+   * ⚠️ 判据全部来自播放器：`duration` 到了就是"全部高亮"，`currentTime` 就是落点。
+   *    不插值、不估算、不换时钟源 —— 报多少算多少。
+   * ⚠️ 只在"当前这句正在播"时才动，避免别的播放（试听我的录音 / 点词发音）串进来。
+   */
+  tickHighlight(p: { currentTime: number; duration: number }) {
+    const h = this.scratch.highlight
+    if (!h) return
+    if (this.data.playingId !== h.articleId) return
+
+    const dur = p.duration > 0 ? p.duration : h.durationMs / 1000
+    const t = p.currentTime * 1000
+    /** 播完 ⇒ 全部高亮；起播 ⇒ 全部半透；中间按落点判 */
+    const ended = dur > 0 && p.currentTime >= dur - 0.05
+    let idx = -1
+    if (ended) {
+      idx = h.count - 1
+    } else {
+      for (let i = 0; i < h.starts.length; i++) if (t >= (h.starts[i] ?? 0)) idx = i
     }
 
-    const token = ++this.scratch.karaokeToken
-    /** ⚠️ 起点往回拨 `posMs`：估算计时器也要"从暂停处接着走" */
-    const t0 = Date.now() - posMs
-    this.setData({ activeWordId: slide.articleId, activeWord: idxAt(starts) })
-    this.scratch.karaokeTimer = setInterval(() => {
-      if (this.scratch.karaokeToken !== token) return
-      /**
-       * ⚠️ 优先用**音频真实进度**：墙钟会因为取音/起播延迟、缓冲、暂停而漂移，
-       *    一旦漂了，逐词高亮就和声音脱节（用户 2026-12-04 报的"中断回来就脱节"）。
-       *    `playbackTime()` 在暂停时停在原位，所以它同时适配暂停/继续。
-       */
-      const played = playbackTime() * 1000
-      const t = played > 0 ? played : Date.now() - t0
-      let idx = -1
-      for (let i = 0; i < starts.length; i++) {
-        if (t >= (starts[i] ?? 0)) idx = i
-      }
-      if (idx !== this.data.activeWord) this.setData({ activeWord: idx })
-      if (t > duration + 200) this.finishPlayback(slide.articleId)
-    }, 60)
+    const patch: Record<string, unknown> = {}
+    if (idx !== this.data.activeWord) patch.activeWord = idx
+    /** 响度包络也按同一个 currentTime 查格（不另起计时器） */
+    if (h.levels.length > 0 && h.frameMs > 0 && p.currentTime > 0) {
+      const li = Math.floor(t / h.frameMs)
+      const lv = Math.max(0, Math.min(1, Number(h.levels[li] ?? 0)))
+      const next = Math.round((0.22 + lv * 0.78) * 100) / 100
+      if (Math.abs(next - this.data.npLevel) >= 0.03) patch.npLevel = next
+    }
+    if (Object.keys(patch).length > 0) this.setData(patch)
+    if (ended) this.finishPlayback(h.articleId)
   },
 
   /**
@@ -1787,13 +1757,14 @@ Page({
     this.setData({ playingId: '', paused: false, activeWord: -1, activeWordId: '' })
   },
 
+  /**
+   * ⭐ 停掉逐词高亮。
+   * ⚠️ 2026-12-04 起**没有定时器**了（改由播放器的 onTimeUpdate 驱动）——
+   *    这里只清「这一句的落点表」和（可选）高亮状态。
+   * ⚠️ `keepWord = true`：暂停时**保留**当前词的高亮（那是"停在哪"的唯一视觉线索）。
+   */
   stopKaraoke(keepWord = false) {
-    this.scratch.karaokeToken++
-    if (this.scratch.karaokeTimer !== null) {
-      clearInterval(this.scratch.karaokeTimer)
-      this.scratch.karaokeTimer = null
-    }
-    /** ⭐ `keepWord = true`：暂停时**保留**当前词的高亮（那是"停在哪"的唯一视觉线索） */
+    this.scratch.highlight = null
     if (!keepWord && (this.data.activeWord !== -1 || this.data.activeWordId !== '')) {
       this.setData({ activeWord: -1, activeWordId: '' })
     }
