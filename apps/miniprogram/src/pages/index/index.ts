@@ -557,6 +557,8 @@ Page({
     destroyed: false,
     /** 续页在飞（连划到尾部时别打两次） */
     loadingMore: false,
+    /** 首屏在飞（重试连点 / 换分类并发时别打两次） */
+    loadingFirst: false,
     /** 每句"我的录音"地址缓存（拿过一次就不再问） */
     /** dock 上一次的签名（句子 + 状态 + 分数）：真的变了才播动画 */
     dockSig: '',
@@ -909,6 +911,17 @@ Page({
   async loadFirst() {
     /** 锁定模式下不走推荐流 */
     if (this.data.lockedId) return
+    /**
+     * ⚠️ **重入保护**：重试按钮能连点、换分类也会走这条 ——
+     *    不加的话两次加载的卡片会叠在一起（同一句出现两遍）。
+     */
+    if (this.scratch.loadingFirst) return
+    this.scratch.loadingFirst = true
+    /**
+     * ⚠️ **重新加载 = 清空重来**：不 reset 的话，重试/换分类会把新一页**追加**到旧卡片后面。
+     *    清空的是页面里的 `cards` 与这一轮的 `seen`，**不动** storage 里那份浏览记录。
+     */
+    this.resetFeed()
     this.setData({ loadingFeed: true, feedError: '' })
     const cards: ArticleCard[] = []
     /** ⚠️ 有分类时不塞「今日推荐」—— 那一句不保证属于这个分类 */
@@ -940,6 +953,8 @@ Page({
         })
         return
       }
+    } finally {
+      this.scratch.loadingFirst = false
     }
     /** ⚠️ 首屏不去重（见 appendCards 的说明）：宁可重复，也不能空屏 */
     this.appendCards(cards, { force: true })
@@ -996,7 +1011,14 @@ Page({
       })
       this.scratch.offset += list.items.length
       this.setData({ hasMore: this.scratch.offset < list.total })
-      this.appendCards(list.items)
+      /**
+       * ⚠️⚠️ **一整页都被"刷过的"去重掉 ⇒ 强制加进去**。
+       *    否则：`offset` 往前走了、`hasMore` 还是 true、屏幕上一张新卡都没有 ——
+       *    用户会一直滑，永远滑不出内容，而且**没有任何报错**。
+       *    （与首屏同一个道理：去重只防"同一句插两遍"，不许把内容吞掉。）
+       */
+      const added = this.appendCards(list.items)
+      if (added === 0 && list.items.length > 0) this.appendCards(list.items, { force: true })
       void this.fill()
       this.scratch.loadMoreRetried = false
     } catch {
@@ -1033,15 +1055,18 @@ Page({
    * ⇒ **首屏永远不去重**：宁可让用户再看到刷过的句子，也不能给他一个空屏。
    *   翻页（loadMore）仍然去重，那里才是它真正的用武之地。
    */
-  appendCards(cards: ArticleCard[], opts: { force?: boolean } = {}) {
-    if (!this.scratch || this.scratch.destroyed) return
+  appendCards(cards: ArticleCard[], opts: { force?: boolean } = {}): number {
+    if (!this.scratch || this.scratch.destroyed) return 0
+    let added = 0
     for (const c of cards) {
       if (!c?.articleId) continue
       if (!opts.force && this.scratch.seen[c.articleId]) continue
       this.scratch.seen[c.articleId] = true
       this.scratch.cards.push(c)
+      added++
     }
     this.syncSlides()
+    return added
   },
 
   /** 把 store 的参与记录 / 统计灌进每一屏 */
