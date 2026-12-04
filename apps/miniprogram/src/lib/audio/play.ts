@@ -93,6 +93,41 @@ export function currentAudioSrc(): string {
   return activeSrc
 }
 
+/**
+ * ⭐⭐ **换一条音频 → 换一个播放器实例**（2026-12-04 定）。
+ *
+ * ⚠️⚠️ 为什么不信"同一个实例能重置"：`stop()` / `startTime = 0` / `seek(0)` 这三样
+ *    在真机上组合起来**不可靠** —— 实测过两种相反的坏结果：
+ *      · 上一句停在 0.05s，下一句**从 0.05s 起播**；
+ *      · 在 canplay 之前 `seek(0)`，那一句干脆**播不出来**。
+ *    ⇒ 每次换来源就 `destroy()` 旧实例、`create()` 新实例：
+ *      `currentTime` / `duration` / `startTime` 全是**全新的默认值**，
+ *      这正是"由于 url 改变，currentTime 与 duration 应该重置"的直接实现。
+ * ⚠️ 必须 destroy（不是丢弃引用）：小程序对同时存在的 InnerAudioContext 有数量上限，
+ *    只丢引用会一个个累积，到第七八个就**静默不播**。
+ * ⚠️ 新的实例要重新挂 `onTimeUpdate`（见 `setAudioProgressHandler`）。
+ */
+function freshContext(): WechatMiniprogram.InnerAudioContext {
+  if (audio) {
+    try {
+      audio.stop()
+    } catch {
+      /* 已经不在播 */
+    }
+    try {
+      audio.destroy()
+    } catch {
+      /* 个别版本 destroy 会抛，忽略 */
+    }
+    audio = null
+    progressBound = false
+  }
+  const a = context()
+  /** 进度回调重新挂到新实例上（老实例已经销毁） */
+  if (progressHandler) bindProgress(a)
+  return a
+}
+
 export function playbackTime(): number {
   const t = context().currentTime
   return Number.isFinite(t) && t > 0 ? t : 0
@@ -123,7 +158,10 @@ export function setAudioProgressHandler(cb: (p: AudioProgress) => void): void {
   progressHandler = cb
   if (progressBound) return
   progressBound = true
-  const a = context()
+  bindProgress(context())
+}
+
+function bindProgress(a: WechatMiniprogram.InnerAudioContext): void {
   a.onTimeUpdate(() => {
     if (!progressHandler) return
     progressHandler({ currentTime: Number(a.currentTime) || 0, duration: Number(a.duration) || 0 })
@@ -182,7 +220,11 @@ export function playAudioUrl(
     const base = String(BASE_URL || '').replace(/\/+$/, '')
     if (base) src = base + src
   }
-  const a = context()
+  /**
+   * ⭐ **整条播放且来源换了 ⇒ 换一个全新实例**（见 freshContext 的说明）。
+   * ⚠️ 区间播放（点词）沿用当前实例：它刚播完同一个文件，位置还在里面。
+   */
+  const a = !segment && activeSrc !== src ? freshContext() : context()
   // ⚠️ 先清上一次的「到点停」（见文件头：不清会掐断**这次**播放）
   clearStopTimer()
   /**
