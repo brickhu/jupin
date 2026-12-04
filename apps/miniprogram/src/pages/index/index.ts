@@ -2847,8 +2847,13 @@ Page({
     if (!slide) return
     try {
       const detail = await fetchArticleContent(slide.articleId)
+      /**
+       * ⚠️ 词表里**每个词的 `ipa` 自带一对斜杠**（如 `/ðə/`），
+       *    所以必须先**剥掉**再拼，最后整句只包一对 ——
+       *    否则会出现「//ðə/ /pɹɪˈsɪpɪtəs/ … /」（用户 2026-12-04 报的那个）。
+       */
       const ipa = (detail.words ?? [])
-        .map((w) => w.ipa)
+        .map((w) => String(w.ipa ?? '').replace(/^\/+|\/+$/g, '').trim())
         .filter((x) => !!x)
         .join(' ')
       this.setData({ activeIpa: ipa ? '/' + ipa + '/' : '' })
