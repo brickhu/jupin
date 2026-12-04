@@ -1819,7 +1819,13 @@ Page({
       logged: false,
       toasted: false,
     }
-    this.setData({ npDims: [] })
+    /**
+     * ⭐ **起播瞬间 = currentTime 还是 0 ⇒ 所有词 100%**。
+     * 视图判据是 `index > activeWord`，所以"全 100%"要写成
+     * `activeWord = count - 1`（没有任何下标大于它）。
+     * ⚠️ 不能留 -1：那会让**每一个词**都进 50%。
+     */
+    this.setData({ activeWord: words.length - 1, activeWordId: slide.articleId })
   },
 
   /**
@@ -1854,11 +1860,20 @@ Page({
      * ⚠️ 视图层用 `index > activeWord` 判断，**不用数组下标**：
      *    `{{npDims[index]}}` 这种写法真机上不生效（试过，一片都不变色）。
      */
-    let idx = -1
-    if (hl.starts !== null) {
-      for (let i = 0; i < hl.starts.length; i++) if (t * 1000 >= hl.starts[i]) idx = i
-    } else if (p.duration > 0) {
-      for (let i = 0; i < hl.fracs.length; i++) if (t >= hl.fracs[i] * p.duration) idx = i
+    /**
+     * ⭐ **默认"全部 100%"**（`activeWord = count-1`），只有两个条件都满足才算下标：
+     *    ① `currentTime > 0`（还是 0 = 一个字都没读 ⇒ 全 100%）
+     *    ② 落点算得出来（有逐词时间戳，或播放器已报到 duration）
+     */
+    let idx = hl.count - 1
+    if (t > 0) {
+      if (hl.starts !== null) {
+        idx = -1
+        for (let i = 0; i < hl.starts.length; i++) if (t * 1000 >= hl.starts[i]) idx = i
+      } else if (p.duration > 0) {
+        idx = -1
+        for (let i = 0; i < hl.fracs.length; i++) if (t >= hl.fracs[i] * p.duration) idx = i
+      }
     }
     const patch: Record<string, unknown> = {}
     if (idx !== this.data.activeWord) patch.activeWord = idx
