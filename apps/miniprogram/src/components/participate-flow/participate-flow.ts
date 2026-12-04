@@ -859,7 +859,18 @@ Component({
            */
           if (r.failKind === 'invalid') {
             this.discardRecording()
-            wx.showToast({ title: '句子检测不合法', icon: 'none' })
+            /**
+             * ⭐ 按**错误码**给不同提示（2026-12-04 定）。
+             * ⚠️ 不要按 error 文案匹配 —— 文案改一个字规则就静默失效。
+             * ⚠️ `CONTENT_MISMATCH` 的说法要留余地：真人读得差也可能撞上这条，
+             *    说「没听清」比说「你读错了」不伤人。
+             */
+            const hint: Record<string, string> = {
+              VOICE_NOT_DETECTED: '没检测到有效朗读，请重读一次',
+              AUDIO_QUALITY_LOW: '环境太吵，换个安静的地方再读',
+              CONTENT_MISMATCH: '这次没听清你读的是这句，对照原文重读',
+            }
+            wx.showToast({ title: hint[r.code ?? ''] ?? '句子检测不合法', icon: 'none' })
             return
           }
           const next: ParticipateCache = { ...cache, submissionId: '' }

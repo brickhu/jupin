@@ -585,6 +585,13 @@ export const SubmissionStatusResponseSchema = okEnvelope(
       error: z.string().optional(),
       /** 失败性质：invalid = 引擎判无效；infra = 我们这边的问题 */
       failKind: z.enum(['invalid', 'infra']).optional(),
+      /**
+       * ⭐ 细分错误码（只在 failed 且 failKind='invalid' 时可能有）：
+       * VOICE_NOT_DETECTED（没检测到朗读）/ AUDIO_QUALITY_LOW（环境太吵）/
+       * CONTENT_MISMATCH（内容与原文不符）。端侧按它给不同提示。
+       */
+      code: z.string().optional(),
+
     sentenceCookies: z.number().int().optional().openapi({ description: '⭐ 这一句总共攒了多少饼干（只算已领取的）' }),
     })
     .openapi('SubmissionStatusResponse'),

@@ -131,6 +131,13 @@ export interface SubmissionStatusResponse {
    */
   failKind?: 'invalid' | 'infra'
   /**
+   * ⭐ 细分错误码（只在 `failKind === 'invalid'` 时可能有）：
+   *   `VOICE_NOT_DETECTED` / `AUDIO_QUALITY_LOW` / `CONTENT_MISMATCH`
+   * ⚠️ 端侧按它给**不同的提示**（环境太吵 / 没听清 / 没检测到朗读），
+   *    不要拿 error 文案去匹配。
+   */
+  code?: string
+  /**
    * ⭐ **这一句（article）我一共攒了多少饼干**（用户 2026-10 定）。
    *
    * ⚠️ 口径是「这一句」不是「这一局」：同一句话会在**不同的参与**里被反复挑战，

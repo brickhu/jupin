@@ -244,9 +244,24 @@ export function parseIseXml(xml: string): ScoreResult {
   const paper = sentence?.rec_paper?.read_chapter ?? sentence?.rec_paper?.read_sentence
   if (!paper) throw new Error('讯飞 ISE 返回格式异常：缺少 rec_paper')
 
+  /**
+   * ⭐⭐ **两类"引擎判无效"都要拦在这里**（2026-12-04 定：无效不出分、不进成绩）：
+   *
+   *   · `is_rejected = true` —— 讯飞判「乱读」（完全读的不是这句 / 没读出话）
+   *   · `except_info ≠ 0`   —— 音质问题。实测码表：
+   *       28680 = 信噪比 < 1.7（环境太吵）
+   *       28709 = 信噪比 < 0.7（吵到没法评）
+   *
+   * ⚠️ 两者都**不是**低分，是"这次不算" —— 端侧按 code 给不同的提示。
+   * ⚠️ 用**类型**而不是普通 Error：它决定这一次的失败性质（见 EngineRejectedError）。
+   */
   const isRejected = String(paper['@_is_rejected']) === 'true'
-  /** ⚠️ 用**类型**而不是普通 Error：它决定这一次**扣不扣能量**（见 EngineRejectedError） */
-  if (isRejected) throw new EngineRejectedError('未检测到有效语音，请重新朗读')
+  if (isRejected) throw new EngineRejectedError('未检测到有效朗读', 'VOICE_NOT_DETECTED')
+
+  const exceptInfo = String(paper['@_except_info'] ?? '0')
+  if (exceptInfo !== '0') {
+    throw new EngineRejectedError('环境太吵，换个安静的地方再读', 'AUDIO_QUALITY_LOW')
+  }
 
   const total = Number(paper['@_total_score'])
 

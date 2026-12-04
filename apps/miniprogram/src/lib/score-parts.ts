@@ -17,19 +17,24 @@ import type { ScoreParts } from '@jushuo/shared'
  *       **发音 = accuracy 与 weakness 按权重合成**（0.55 / 0.45），
  *       所以「发音」这一条既反映硬错，也反映"多数词读得怎么样"。
  */
-export type PartKey = 'prosody' | 'accuracy' | 'fluency' | 'completeness' | 'wordCorrect'
+export type PartKey = 'accuracy' | 'prosody' | 'fluency' | 'completeness'
 
 /**
- * ⭐ 前三项固定；第四项**按数据动态**：
- *    · 有 `wordCorrect`（新成绩）⇒ 「读准」（绿词占比，每个用户都不同）
- *    · 老成绩没有它        ⇒ 退回「完整」（老口径的快照，不重算）
- *    ⚠️ 完整度对正常读完的人几乎恒为 100，没有区分度（用户 2026-12-02 指出）。
+ * ⭐ **四个维度（2026-12-04 定：直接取引擎的四维，按行业权重累计）**
+ *
+ *   准确 = accuracy_score   每个词读得准不准
+ *   语调 = standard_score   重音 / 连读 / 语调
+ *   流利 = fluency_score    是否一气呵成
+ *   完整 = integrity_score  读全了没有
+ *
+ * ⚠️ 顺序固定，**第四项不再随数据换**（以前有 `wordCorrect` 就换成「读准」，
+ *    导致同一屏老记录显示「完整」、新记录显示「读准」—— 两种语义并存）。
+ * ⚠️ 「准确」也不再和「短板」合成：短板那一套（最差词 / 绿词率）只进诊断，不进分。
  */
 export const PART_META: { key: PartKey; label: string }[] = [
+  { key: 'accuracy', label: '准确' },
   { key: 'prosody', label: '语调' },
-  { key: 'accuracy', label: '发音' },
   { key: 'fluency', label: '流利' },
-  { key: 'wordCorrect', label: '读准' },
   { key: 'completeness', label: '完整' },
 ]
 
@@ -53,38 +58,28 @@ export interface DimensionView {
  */
 export function renderParts(p?: ScoreParts | null): DimensionView[] {
   if (!p) return []
-  const hasWordCorrect = typeof (p as { wordCorrect?: number }).wordCorrect === 'number'
-  return PART_META.filter((m) => (m.key === 'wordCorrect' ? hasWordCorrect : m.key !== 'completeness' || !hasWordCorrect)).map(
-    ({ key, label }) => {
-      /** 发音这一条是 accuracy + weakness 的合成（见 PART_META 的说明） */
-      const v =
-        key === 'accuracy'
-          ? 0.55 * p.accuracy + 0.45 * p.weakness
-          : key === 'wordCorrect'
-            ? ((p as { wordCorrect?: number }).wordCorrect as number)
-            : (p[key as keyof ScoreParts] as number)
-      const level = v < WORD_RED_LINE ? 'bad' : v < WORD_GREEN_LINE ? 'warn' : 'ok'
-      return {
-        key,
-        label,
-        value: formatScore(v),
-        pct: Math.max(0, Math.min(100, v)),
-        textCls: 'text-' + level,
-        barCls: 'bg-' + level,
-      }
-    },
-  )
+  return PART_META.map(({ key, label }) => {
+    const v = p[key] as number
+    const level = v < WORD_RED_LINE ? 'bad' : v < WORD_GREEN_LINE ? 'warn' : 'ok'
+    return {
+      key,
+      label,
+      value: formatScore(v),
+      pct: Math.max(0, Math.min(100, v)),
+      textCls: 'text-' + level,
+      barCls: 'bg-' + level,
+    }
+  })
 }
 
-/** 给五个数字配一句「所以呢」—— 说出最拖后腿的那一项（完整度优先） */
+/** 给四个分数配一句「所以呢」—— 说出最拖后腿的那一维 */
 export function partHint(p?: ScoreParts | null): string {
   if (!p) return ''
-  if (p.completeness < 90) return '这次有漏读或读成了别的词 —— 先把整句读完，再谈发音'
   const items = [
-    { v: p.prosody, text: '语调偏平：重音和升降调还没出来，听着像在念字' },
-    { v: p.weakness, text: '咬字不匀：大部分词清楚，但有几个词明显没读准' },
     { v: p.accuracy, text: '发音有硬伤：有几个音素不对，跟着音标单独纠' },
+    { v: p.prosody, text: '语调偏平：重音和升降调还没出来，听着像在念字' },
     { v: p.fluency, text: '流利度偏低：词与词之间卡顿多，先顺下来再求准' },
+    { v: p.completeness, text: '这次有漏读或读成了别的词 —— 先把整句读完，再谈发音' },
   ]
   const worst = items.reduce((a, b) => (b.v < a.v ? b : a))
   return worst.v < WORD_GREEN_LINE ? worst.text : ''

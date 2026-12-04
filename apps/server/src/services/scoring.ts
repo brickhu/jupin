@@ -1,5 +1,5 @@
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
-import { scoreSentence, speechGaps } from '@jushuo/shared'
+import { checkValidity, scoreSentence, speechGaps } from '@jushuo/shared'
 import type { StreakDelta } from '@jushuo/shared'
 import { db } from '../db'
 import { articles, submissions, users } from '../db/schema'
@@ -198,7 +198,8 @@ export async function runScoring(submissionId: string): Promise<void> {
        *    （按文案匹配的话，改一个字规则就静默失效 —— 见 fail() 上那段说明）。
        */
       const kind = err instanceof EngineRejectedError ? 'invalid' : 'infra'
-      return fail(submissionId, (err as Error).message, kind)
+      const code = err instanceof EngineRejectedError ? err.code : undefined
+      return fail(submissionId, (err as Error).message, kind, code)
     }
 
     /**
@@ -212,6 +213,22 @@ export async function runScoring(submissionId: string): Promise<void> {
      */
     const words = result.words ?? []
     const gaps = speechGaps(words)
+
+    /**
+     * ⭐⭐ **内容有效性**（2026-12-04 定）—— 在打分**之前**判「这次算不算一次朗读」。
+     *
+     * 判据：完整度 < 80% 且 读准率 < 50%（见 @jushuo/shared 的 checkValidity）。
+     * 实测：参考「don't count the days, let days count!」读成「don't count 你妈的 …」时，
+     *      讯飞给完整 57.1 / 读准 25，旧口径算出 49 分 —— 这类必须**不出分**。
+     * ⚠️ 引擎侧的两种无效（乱读 / 信噪比太低）更早就在 xfyun.ts 抛掉了，走不到这里。
+     */
+    const invalid = checkValidity(words, {
+      ...(result.dimensions ?? {}),
+      ...(result.syllableErrorRate === undefined ? {} : { syllableErrorRate: result.syllableErrorRate }),
+    })
+    if (invalid) {
+      return fail(submissionId, '读的内容与原文不符，请对照原文重读', 'invalid', invalid)
+    }
     const breakdown = scoreSentence(words, {
       ...(result.dimensions ?? {}),
       ...(result.syllableErrorRate === undefined ? {} : { syllableErrorRate: result.syllableErrorRate }),
@@ -407,7 +424,12 @@ export async function markScoringFailed(submissionId: string, reason: string): P
  *    该不该计入防刷 —— 业务规则挂在文案上，改一个字（比如去掉"的"）防刷就
  *    **静默失效**，而且没有任何测试会发现。现在由**抛错的地方**显式说明它是哪一种。
  */
-  async function fail(submissionId: string, reason: string, kind: 'invalid' | 'infra' = 'invalid'): Promise<void> {
+  async function fail(
+    submissionId: string,
+    reason: string,
+    kind: 'invalid' | 'infra' = 'invalid',
+    code?: string,
+  ): Promise<void> {
     console.warn(`[scoring] 失败 id=${submissionId}: ${reason}`)
 
     /**
@@ -431,7 +453,9 @@ export async function markScoringFailed(submissionId: string, reason: string): P
          *    端侧要据此分流（invalid 直接回浏览态 / infra 退回已录）。
          *    ⚠️ 前缀是**唯一**的判据，别在别处再匹配文案。
          */
-        failReason: (kind === 'infra' ? '[infra] ' : '') + reason.slice(0, 247),
+        failReason:
+          (kind === 'infra' ? '[infra] ' : code ? `[invalid:${code}] ` : '[invalid] ') +
+          reason.slice(0, 200),
       })
       .where(and(eq(submissions.id, submissionId), eq(submissions.status, 'scoring')))
     if ((row as unknown as { affectedRows?: number })?.affectedRows !== 1) return

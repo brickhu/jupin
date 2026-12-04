@@ -44,14 +44,29 @@ export async function describe(
   const confirmed = row.confirmedAt !== null
 
   if (row.status === 'failed') {
+    /**
+     * ⭐ 失败性质编码在 `failReason` 前缀里（不新增列）：
+     *   `[infra] …`              我们这边的问题（读音频/网络/解析）
+     *   `[invalid:CODE] …`       引擎判无效，CODE 是细分错误码
+     *   `[invalid] …`            老数据（没有码）
+     * ⚠️ 前缀是**唯一**判据，别在别处匹配文案。
+     */
     const raw = row.failReason ?? ''
     const infra = raw.startsWith('[infra] ')
+    const invalid = /^\[invalid(?::([A-Z_]+))?\]\s*/.exec(raw)
+    const code = invalid?.[1]
+    const body = infra
+      ? raw.slice('[infra] '.length)
+      : invalid
+        ? raw.slice(invalid[0].length)
+        : raw
     return {
       submissionId,
       status: 'failed',
       confirmed,
-      error: infra ? raw.slice('[infra] '.length) : raw || '这段录音检测失败，请重录',
+      error: body || '这段录音检测失败，请重录',
       failKind: infra ? 'infra' : 'invalid',
+      ...(code ? { code } : {}),
     }
   }
   if (row.status !== 'scored' || row.score === null) {

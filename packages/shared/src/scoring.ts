@@ -23,30 +23,31 @@
  */
 import { WORD_GREEN_LINE, WORD_RED_LINE } from './constants/index'
 
-/** 权重 —— 改这里就是改标准，别在别处再抄一份 */
 /**
- * ⚠️ 2026-12-02 按用户反馈重标定：**错词必须压倒一切**。
- *    旧口径（韵律 0.35 / 短板 0.30 / 准确 0.15）会出现「错词更多、分反而更高」——
- *    因为韵律与整句节奏把个别错误盖过去了。现在：
- *    · 词准确度（含 dp 严重度加权）0.30 + 短板 0.25 ⇒ 词错直接进总分；
- *    · 韵律降到 0.20，只保留「像不像人话」的区分度；
- *    · 另有一条**硬上限** score ≤ 词准确度 + 12（见 scoreSentence）。
+ * ⭐ 四维权重（2026-12-04 定）—— **四个数直接取引擎的，只在这里定比例**。
+ *
+ * 依据（行业惯例 + 我们自己的校准实验，见 docs/research/scoring-standard.md）：
+ *   · 雅思口语四维各 25%；Azure / PTE 这类朗读测评里「准确 + 流利」是主体，
+ *     「自然度（Prosody）」单列 20–25%；
+ *   · 朗读场景下**准确**最客观、最可复核，给它 40%。
+ *
+ * ⚠️⚠️ 2026-12-04 之前那份「韵律 0.20 / 短板 0.25 / 准确 0.30 …」已经作废：
+ *    它把同一个信号（词级分 + dp）汇总了三次（引擎 accuracy、我们的词级平均、
+ *    短板里的最差词），属于重复计扣。现在**每个信号只出现一次**。
+ * ⚠️ 封顶（`总分 ≤ 词准确度 + 12` 与错词递减封顶）也一并取消 ——
+ *    「乱读 / 中英混读」改由**有效性拦截**处理（见 checkValidity），不再靠扣分。
  */
 export const SCORE_WEIGHTS = {
-  /** 韵律/标准度：仍参与，但不再主导 */
-  prosody: 0.2,
-  /** 发音短板：绿词比 + 最差的那个词（按 dp 折扣后） */
-  weakness: 0.25,
-  /** 发音准确：引擎 accuracy 四成 + 词级准确度六成 */
-  accuracy: 0.3,
-  /** 流利：引擎 fluency + 自算的长停顿 */
-  fluency: 0.15,
-  /** 完整：只占一点点，主要靠门槛（见 GATE_INCOMPLETE） */
+  /** 准确 = 引擎 accuracy_score（每个词读得准不准） */
+  accuracy: 0.4,
+  /** 语调 = 引擎 standard_score（重音 / 连读 / 语调的混合量） */
+  prosody: 0.25,
+  /** 流利 = 引擎 fluency_score（是否一气呵成） */
+  fluency: 0.25,
+  /** 完整 = 引擎 integrity_score（读全了没有） */
   completeness: 0.1,
 } as const
 
-/** 有漏读/替换等硬错误时的封顶分 —— 句子没读完整，谈不上「说得好」 */
-export const GATE_INCOMPLETE = 79
 /** 判定「长停顿」的阈值（毫秒）—— 单个句子内部，词间超过它就是一次卡顿 */
 const LONG_GAP_MS = 400
 
@@ -126,92 +127,215 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
   const mean = scores.reduce((a, b) => a + b, 0) / scores.length
   const green = scores.filter((v) => v >= WORD_GREEN_LINE).length
   const greenRatio = green / scores.length
-  const worst = Math.min(...scores)
+
   /**
-   * ⭐⭐ **词准确度（按 dp 严重度加权）** —— 用户 2026-12-02 反馈「错词多反而分高」的修法：
-   *    引擎的词级分对错读常常掉得很少（predict 读成 protect 也有 70 分），
-   *    只取平均就会被「多读对几个词」抵消。这里按错误类型直接打折：
-   *    · 漏读 = 0（这个位置根本没发出音）
-   *    · 增读 / 重复 / 错读 = 原分 × 0.5–0.65
-   *    再把 dp 错误比例从短板里扣，保证「错得越多、分越低」。
+   * ⭐ 四个维度**直接取引擎的数**，不再二次汇总。
+   *
+   * 缺某个字段时退回词级均值 —— 那是「引擎没给这一维」的兜底，
+   * 不是「给 0 分」（0 分会被理解成「这一维烂到底」）。
    */
-  const SEVERITY: Record<string, number> = { omission: 0, insertion: 0.5, repetition: 0.65, mispronunciation: 0.6 }
-  const adjusted = words.map((w, i) => {
-    const dp = w.dp
-    return dp && dp !== 'normal' ? (scores[i] as number) * (SEVERITY[dp] ?? 0.6) : (scores[i] as number)
-  })
-  const wordAccuracy = adjusted.reduce((a, b) => a + b, 0) / adjusted.length
-  const worstAdjusted = Math.min(...adjusted)
-
-  // ---- ① 韵律（35%）：引擎的 standard。⚠️ 音高起伏（pitch）还没接，见文档 ----
+  const accuracy = clamp100(signals.accuracy ?? mean)
   const prosody = clamp100(signals.standard ?? mean)
-
-  // ---- ② 发音短板（25%）：绿词比一半 + 最差词（折扣后）一半，再按错词比例扣 ----
-  const badCount = words.filter((w) => w.dp !== undefined && w.dp !== 'normal').length
-  const badRatio = badCount / words.length
-  const weakness = clamp100(0.5 * (greenRatio * 100) + 0.5 * worstAdjusted - 40 * badRatio)
-
-  // ---- ③ 发音准确（30%）：引擎 accuracy 四成 + **词级准确度**六成（音节检错再兜一点） ----
-  const syllOk =
-    signals.syllableErrorRate === undefined ? undefined : clamp100(100 - signals.syllableErrorRate * 100)
-  const engineAcc = signals.accuracy ?? mean
-  const accMixed = 0.4 * engineAcc + 0.6 * wordAccuracy
-  const accuracy = clamp100(syllOk === undefined ? accMixed : 0.85 * accMixed + 0.15 * syllOk)
-
-  // ---- ④ 流利（15%）：fluency 七成 + 停顿三成 ----
-  const gapPenalty = Math.min(
-    40,
-    10 * (signals.longGapCount ?? 0) + Math.max(0, (signals.longestGapMs ?? 0) - LONG_GAP_MS) / 50,
-  )
-  const fluency = clamp100(0.7 * (signals.fluency ?? mean) + 0.3 * (100 - gapPenalty))
-
-  // ---- ⑤ 完整（5%）----
+  const fluency = clamp100(signals.fluency ?? mean)
   const completeness = clamp100(signals.integrity ?? 100)
 
-  let score =
-    SCORE_WEIGHTS.prosody * prosody +
-    SCORE_WEIGHTS.weakness * weakness +
+  const score = clamp100(
     SCORE_WEIGHTS.accuracy * accuracy +
-    SCORE_WEIGHTS.fluency * fluency +
-    SCORE_WEIGHTS.completeness * completeness
-
-  const gates: string[] = []
-  /**
-   * ⭐⭐ **硬上限：总分 ≤ 词准确度 + 12**（用户 2026-12-02 定）。
-   *    这是「错词多不可能反超」的最后一道保险：即使韵律/流利再高，
-   *    也不能把一句读错一半的话抬到「读得准」的分数之上。
-   */
-  if (score > wordAccuracy + 12) {
-    score = wordAccuracy + 12
-    gates.push('词准确度 ' + round1(wordAccuracy) + '，总分封顶 +12')
-  }
-  /**
-   * ⭐ 门槛：有硬错误（漏读/增读/回读/替换）就整体封顶。
-   */
-  const hardErrors = words.filter((w) => w.dp !== undefined && w.dp !== 'normal').length
-  if (hardErrors > 0) {
-    /**
-     * ⚠️ 封顶分**随错词数递减**（每多一个错词再降 4 分，最低 40）：
-     *    固定封 79 会让"错 1 个"和"错 5 个"拿到同一个分 —— 那正是用户说的"分不准"。
-     */
-    const cap = Math.max(40, GATE_INCOMPLETE - 4 * (hardErrors - 1))
-    if (score > cap) {
-      score = cap
-      gates.push('有 ' + hardErrors + ' 个词读错/漏读，封顶 ' + round1(cap))
-    }
-  }
+      SCORE_WEIGHTS.prosody * prosody +
+      SCORE_WEIGHTS.fluency * fluency +
+      SCORE_WEIGHTS.completeness * completeness,
+  )
 
   return {
-    score: round1(clamp100(score)),
+    score: round1(score),
     prosody: round1(prosody),
-    weakness: round1(weakness),
     accuracy: round1(accuracy),
     fluency: round1(fluency),
     completeness: round1(completeness),
-    /** ⭐ 读准率（绿词占比）—— 展示用，不参与加权 */
+    /** ⭐ 最差的那个词 —— **只给诊断用**，不参与加权（避免和 accuracy 重复计扣） */
+    weakness: round1(Math.min(...scores)),
+    /** ⭐ 读准率（绿词占比）—— 只给诊断/展示用 */
     wordCorrect: round1(greenRatio * 100),
-    gates,
+    gates: [],
   }
+}
+
+/**
+ * ⭐⭐ **有效性判定**（2026-12-04 定）—— 判「这次算不算一次朗读」，在**打分之前**。
+ *
+ * 判据只有一条：**完整度 < 80% 且 读准率 < 50%** ⇒ 这不是在读这句话。
+ * 实测依据（docs/design/speaking-assessment.md §4.1）：
+ *   参考「don't count the days, let days count!」，音频读成「don't count 你妈的 let 那一天」，
+ *   讯飞 complete 57.1 / 读准 25 ⇒ 旧口径给 49 分。这类必须**不出分**。
+ *
+ * ⚠️ 为什么是「且」不是「或」：只用完整度会冤枉口音重的人（词没被识别 ≠ 没读），
+ *    只用读准率会冤枉读得慢但读全的人。两个都低才说明读的不是这句。
+ * ⚠️ 另外两种无效由**引擎侧**判：`is_rejected`（乱读/没声音）、
+ *    `except_info ≠ 0`（信噪比太低），它们更早返回，见 engines/xfyun.ts。
+ */
+export type InvalidCode = 'CONTENT_MISMATCH'
+
+export function checkValidity(words: ScorableWord[], signals: SentenceSignals = {}): InvalidCode | null {
+  if (words.length === 0) return 'CONTENT_MISMATCH'
+  const complete = signals.integrity === undefined ? 100 : signals.integrity
+  const scores = words.map((w) => (Number.isFinite(w.score) ? w.score : 0))
+  const greenRatio = scores.filter((v) => v >= WORD_GREEN_LINE).length / scores.length
+  if (complete < 80 && greenRatio * 100 < 50) return 'CONTENT_MISMATCH'
+  return null
+}
+
+/** 诊断要用的词 —— 比 ScorableWord 多几个**给人看**的字段 */
+export interface DiagnosableWord extends ScorableWord {
+  word: string
+  badPhones?: string[]
+  startMs?: number
+  endMs?: number
+}
+
+/**
+ * 一条诊断：**现象 + 证据 + 怎么改**。
+ * ⚠️ 三条都必须有证据（哪个词 / 哪个音 / 多少毫秒）——
+ *    没有证据的诊断就是鸡汤，用户第二次就不信了。
+ */
+export interface Diagnosis {
+  code: string
+  title: string
+  evidence: string
+  advice: string
+}
+
+/** 展示诊断的最大条数 —— 多了用户不看 */
+const MAX_DIAGNOSIS = 3
+
+/**
+ * ⭐ 诊断（**规则生成，不调模型**）—— 按「影响从大到小」取前 3 条。
+ *
+ * ⚠️ 这里**只读已经发生的事实**（词分、dp、音素、停顿、四维分），
+ *    不做任何推测。将来接 LLM 也是把这里的结果喂过去写话术，
+ *    而不是让模型自己判断哪里读错了。
+ */
+export function diagnose(
+  words: DiagnosableWord[],
+  signals: SentenceSignals = {},
+  parts: Pick<ScoreBreakdown, 'prosody' | 'accuracy'> = { prosody: 100, accuracy: 100 },
+): Diagnosis[] {
+  const out: Diagnosis[] = []
+  const named = (list: DiagnosableWord[]) => list.slice(0, 3).map((w) => w.word).join('、')
+  const bad = (dp: string) => words.filter((w) => w.dp === dp)
+
+  const omissions = bad('omission')
+  if (omissions.length) {
+    out.push({
+      code: 'OMISSION',
+      title: `漏读了 ${omissions.length} 个词`,
+      evidence: named(omissions),
+      advice: '跟着标准音把这几个词补读一遍，先求读完再求读好',
+    })
+  }
+
+  const wrong = bad('mispronunciation')
+  if (wrong.length) {
+    out.push({
+      code: 'WRONG_WORD',
+      title: `${wrong.length} 个词读成了别的词`,
+      evidence: wrong.slice(0, 3).map((w) => `${w.word} ${Math.round(w.score)} 分`).join('、'),
+      advice: '单独跟着音标纠这几个词，注意词尾不要吞掉',
+    })
+  }
+
+  const inserted = bad('insertion')
+  if (inserted.length) {
+    out.push({
+      code: 'INSERTION',
+      title: `多读了 ${inserted.length} 个词`,
+      evidence: named(inserted),
+      advice: '对照原文读，不要加词',
+    })
+  }
+
+  const repeated = bad('repetition')
+  if (repeated.length) {
+    out.push({
+      code: 'REPETITION',
+      title: `重复读了 ${repeated.length} 次`,
+      evidence: named(repeated),
+      advice: '一句读完再回读，中途卡住宁可停一下也不要重复',
+    })
+  }
+
+  /** 最差的词（只在这一条里出现，不参与算分） */
+  const scored = words.filter((w) => (w.dp ?? 'normal') === 'normal' && Number.isFinite(w.score))
+  const worst = scored.reduce<DiagnosableWord | null>((a, b) => (a === null || b.score < a.score ? b : a), null)
+  if (worst && worst.score < 60) {
+    out.push({
+      code: 'WORST_WORD',
+      title: `「${worst.word}」最拖后腿`,
+      evidence: `${Math.round(worst.score)} 分${worst.badPhones?.length ? `，读不准的音 ${worst.badPhones.map((p) => '/' + p + '/').join(' ')}` : ''}`,
+      advice: '单独练这个词，听标准音跟读三遍',
+    })
+  }
+
+  /**
+   * ⭐ 读不准的音素 —— **不要求词分低于 60**。
+   *    「the 78 分」听起来还行，但它的 /ə/ 确实不对，这才是可行动的信息。
+   *    ⚠️ 同一条里最多带两个词，多了用户不看。
+   */
+  const withPhones = scored.filter((w) => (w.badPhones?.length ?? 0) > 0)
+  if (withPhones.length) {
+    out.push({
+      code: 'BAD_PHONE',
+      title: withPhones.length === 1 ? `「${withPhones[0]?.word}」有音读不准` : `${withPhones.length} 个词有音读不准`,
+      evidence: withPhones
+        .slice(0, 2)
+        .map((w) => `${w.word}（${(w.badPhones ?? []).map((p) => '/' + p + '/').join(' ')}）`)
+        .join('、'),
+      advice: '按音标单独练这几个音，跟读时慢一点、把口型做足',
+    })
+  }
+
+  /** 长停顿：要说清「在哪个词之后停的」，否则用户无从改起 */
+  if ((signals.longestGapMs ?? 0) > LONG_GAP_MS) {
+    let worstGap = 0
+    let after = ''
+    for (let i = 1; i < words.length; i++) {
+      const prev = words[i - 1]
+      const cur = words[i]
+      if (prev?.endMs === undefined || cur?.startMs === undefined) continue
+      const gap = cur.startMs - prev.endMs
+      if (gap > worstGap) {
+        worstGap = gap
+        after = prev.word
+      }
+    }
+    if (after) {
+      out.push({
+        code: 'LONG_GAP',
+        title: `在「${after}」后面停了一下`,
+        evidence: `停了 ${Math.round(worstGap)} 毫秒`,
+        advice: '按意群停顿，词与词之间不要断开',
+      })
+    }
+  }
+
+  if (parts.prosody < 70) {
+    out.push({
+      code: 'FLAT_PROSODY',
+      title: '语调偏平',
+      evidence: `语调 ${formatScore(parts.prosody)} 分`,
+      advice: '重音落在实词上，句末自然降下来，不要一路平着念',
+    })
+  }
+
+  if (parts.accuracy < 70) {
+    out.push({
+      code: 'LOW_ACCURACY',
+      title: '发音有硬伤',
+      evidence: `准确 ${formatScore(parts.accuracy)} 分`,
+      advice: '先把每个词读准，再求流利',
+    })
+  }
+
+  return out.slice(0, MAX_DIAGNOSIS)
 }
 
 /**

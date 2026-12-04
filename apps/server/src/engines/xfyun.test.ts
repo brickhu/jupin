@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { audioFrames, buildBusinessParams, parseIseXml } from './xfyun'
+import { EngineRejectedError } from './types'
 
 /**
  * ⚠️⚠️ 这份 fixture 的**结构是从真实返回里逐字抄下来的**（apps/server/scripts/dump-ise-xml.ts
@@ -124,9 +125,26 @@ describe('parseIseXml —— 用真实返回结构做回归', () => {
     expect(() => parseIseXml(weird)).toThrow(/分制异常/)
   })
 
-  it('is_rejected="true" → 报「未检测到有效语音」', () => {
+  it('⭐ is_rejected="true" → 抛「无效朗读」，且带错误码', () => {
     const rejected = REAL_XML.replace('is_rejected="false"', 'is_rejected="true"')
-    expect(() => parseIseXml(rejected)).toThrow(/未检测到有效语音/)
+    expect(() => parseIseXml(rejected)).toThrow(/未检测到有效朗读/)
+    try {
+      parseIseXml(rejected)
+    } catch (err) {
+      expect(err).toBeInstanceOf(EngineRejectedError)
+      expect((err as EngineRejectedError).code).toBe('VOICE_NOT_DETECTED')
+    }
+  })
+
+  it('⭐⭐ except_info ≠ 0（信噪比太低）→ 音质错误码，且不是当低分处理', () => {
+    const noisy = REAL_XML.replace('except_info="0"', 'except_info="28680"')
+    expect(() => parseIseXml(noisy)).toThrow(/环境太吵/)
+    try {
+      parseIseXml(noisy)
+    } catch (err) {
+      expect(err).toBeInstanceOf(EngineRejectedError)
+      expect((err as EngineRejectedError).code).toBe('AUDIO_QUALITY_LOW')
+    }
   })
 
   it('结构不对（没有 rec_paper）→ 明确报错', () => {

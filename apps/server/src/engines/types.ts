@@ -85,8 +85,18 @@ export interface ScoreEngine {
  *    这条纪律在 services/scoring.ts 的 `fail()` 上已经为"防刷计数"写过一次，别再犯。
  */
 export class EngineRejectedError extends Error {
-  constructor(message: string) {
+  /**
+   * ⭐ 细分原因（给端侧分流用的错误码）：
+   *   · `VOICE_NOT_DETECTED` —— 讯飞 `is_rejected`（乱读 / 没声音 / 读的不是这句）
+   *   · `AUDIO_QUALITY_LOW`  —— 讯飞 `except_info ≠ 0`（信噪比太低等音质问题）
+   */
+  readonly code: EngineInvalidCode
+
+  constructor(message: string, code: EngineInvalidCode = 'VOICE_NOT_DETECTED') {
     super(message)
     this.name = 'EngineRejectedError'
+    this.code = code
   }
 }
+
+export type EngineInvalidCode = 'VOICE_NOT_DETECTED' | 'AUDIO_QUALITY_LOW'
