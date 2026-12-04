@@ -900,8 +900,13 @@ Component({
           wx.showToast({ title: (err as Error).message || '这条录音没通过检测', icon: 'none' })
           return
         }
+        /**
+         * ⭐ **第 3 步：提交接口本身失败**（网络 / 服务端不可用）——
+         *    切回 `recorded`，**toast** 一句"提交失败，请重试"（用户 2026-12-04 定）。
+         *    ⚠️ 这时服务端**没拿到引擎结果 ⇒ 没扣能量**，所以让用户直接重试是安全的。
+         */
         this.restore('fail')
-        this.showNotice((err as Error).message || '提交失败，请重试')
+        wx.showToast({ title: '提交失败，请重试', icon: 'none' })
       }
     },
 

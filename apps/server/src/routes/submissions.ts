@@ -15,9 +15,9 @@ import { articles, submissions, users } from '../db/schema'
 import { participationIdOf } from '@jushuo/shared'
 import { env } from '../env'
 import { assertAudioKeyOwnedBy, assertAudioUrlMatchesKey, makeSubmissionId } from '../services/audio-key'
-import { releaseChallengeEnergy, holdChallengeEnergyIn, readEnergy } from '../services/energy'
+import { releaseChallengeEnergy, holdChallengeEnergy, readEnergy } from '../services/energy'
 import { getBestExcluding, getLeaderboardAround, getRank } from '../services/leaderboard'
-import { claimStaleScoring, computeSubmission, finalizeScored, markScoringFailed, readInvalidToday, recordInvalidSubmission, MAX_SCORING_ATTEMPTS, runScoring } from '../services/scoring'
+import { claimStaleScoring, computeSubmission, finalizeScored, markScoringFailed, MAX_SCORING_ATTEMPTS, runScoring } from '../services/scoring'
 import { EngineRejectedError } from '../engines/types'
 import { sentenceCookiesOf } from '../services/cookies'
 import { confirmSubmission } from '../services/confirm'
@@ -334,25 +334,22 @@ submissionsRoutes.openapi(submitRoute, async (c) => {
    *    并发下仍以事务里的 `holdChallengeEnergyIn` 为准。
    */
   /**
-   * ⭐⭐ **无效提交的防刷闸门**（2026-12-04 补）。
+   * ⭐⭐ **能量：只有「拿到引擎结果」才扣**（用户 2026-12-04 定的最终口径）。
    *
-   * 无效判定发生在锁能量**之前** ⇒ 无效**不扣能量**（用户没拿到成绩，不该付费）。
-   * 但每撞一次我们就真调了一次讯飞 —— 完全免费就能被无限刷。
-   * ⇒ 当天连撞到上限就先拒掉，**连讯飞都不调**。
-   * ⚠️ 放在 `computeSubmission` 之前：被拦的人不该再花我们一次引擎钱。
+   * ```
+   * 本地/服务端预检 → 调讯飞 → 拿到结果（有效 or 无效）→ **扣能量** → 出成绩单 or 错误码
+   *                           └─ 调用本身失败（网络/读音频/归一化）→ **不扣**，让用户重试
+   * ```
+   *
+   * 所以「无效」也是要扣的：我们确实调了讯飞、也拿到了它的一次评测结果。
+   * （这条顺手解决了「无效免费无限刷」—— 不需要再另设「一天 N 次」的闸门。）
+   *
+   * ⚠️ 先做一次**只读**的余额预检：否则「没能量的人」也能白嫖一次讯飞评测。
+   *    真正的扣在拿到引擎结果之后（下面的 `holdChallengeEnergy`）。
+   * ⚠️ 能量账本按 `submissionId` 记，而它由 `attemptId` 派生、**落行之前就存在** ——
+   *    所以「扣了能量但没有 submissions 行」是合法状态（无效提交正是这种）。
+   * ⚠️ 余额不够 ⇒ **429 + ENERGY_EXHAUSTED**（业务规则，不是「请求写错了」）。
    */
-  const invalidToday = await readInvalidToday(userId)
-  if (invalidToday.blocked) {
-    return c.json(
-      {
-        ok: false,
-        code: 'TOO_MANY_INVALID',
-        error: '今天有太多次录音不合法，明天再来',
-      },
-      429,
-    )
-  }
-
   const energyNow = await readEnergy(userId)
   if (energyNow <= 0) {
     return c.json(
@@ -366,62 +363,65 @@ submissionsRoutes.openapi(submitRoute, async (c) => {
     )
   }
 
-  let computed
+  /**
+   * ⭐ **先算分**（只读，不写库）：读音频 → 归一化 → 讯飞 → 算成绩单 → 判合法性。
+   * 两种失败在这里分开：
+   *   · `EngineRejectedError` —— 引擎**答了**（判这段音频无效）⇒ 仍然要扣能量
+   *   · 其它（infra）        —— **没拿到评测结果** ⇒ 不扣，让用户重试
+   */
+  let computed: Awaited<ReturnType<typeof computeSubmission>> | null = null
+  let engineRejected: { code: string; message: string } | null = null
   try {
     computed = await computeSubmission({ articleId, audioKey, audioUrl: audioUrl ?? null })
   } catch (err) {
-    /**
-     * ⚠️ 按**类型**分流，不按文案（文案改一个字规则就静默失效）。
-     * · 引擎答了、判无效（乱读 / 信噪比太低）⇒ 400 + 具体 code
-     * · 我们这边的问题（读音频 / 归一化 / 网络）⇒ 500，用户重试即可
-     */
     if (err instanceof EngineRejectedError) {
-      // ⭐ 引擎判无效：**不扣能量**，但记一次（防刷闸门，见 readInvalidToday）
-      await recordInvalidSubmission(userId).catch(() => {})
-      return c.json({ ok: false, code: err.code, error: err.message }, 400)
+      engineRejected = { code: err.code, message: err.message }
+    } else {
+      console.error('[submissions] 检测失败 id=' + submissionId + '：' + (err as Error).message)
+      return c.json({ ok: false, error: '提交失败，请重试' }, 500)
     }
-    console.error('[submissions] 检测失败 id=' + submissionId + '：' + (err as Error).message)
-    return c.json({ ok: false, error: '检测服务暂时不可用，请稍后重试' }, 500)
   }
+
+  /**
+   * ⭐⭐ **扣能量**（引擎答了才算）—— 有效、无效都扣。
+   * ⚠️ 这一步放在引擎之后，所以「能量掉了但检测失败」不会再出现；
+   *    失败（余额在预检之后被并发用掉）时只能回 429，用户重试即可。
+   */
+  const charged = await holdChallengeEnergy(userId, submissionId)
+  if (!charged) {
+    return c.json(
+      {
+        ok: false,
+        code: 'ENERGY_EXHAUSTED',
+        energy: await readEnergy(userId),
+        error: '能量消耗完了 —— 看一段广告就能恢复',
+      },
+      429,
+    )
+  }
+
+  if (engineRejected) {
+    return c.json({ ok: false, code: engineRejected.code, error: engineRejected.message }, 400)
+  }
+  if (!computed) return c.json({ ok: false, error: '提交失败，请重试' }, 500)
   if (computed.invalid) {
-    // ⭐ 内容不符：同上 —— 不扣能量，但记一次
-    await recordInvalidSubmission(userId).catch(() => {})
     return c.json(
       { ok: false, code: computed.invalid, error: '这次没听清你读的是这句，对照原文重读' },
       400,
     )
   }
 
-  // ---- 5. ⭐ 能量锁：受理时先把这次挑战要花的能量占住 ----
-  //
-  // ⚠️ 顺序：**幂等检查在前（第 2 步）、锁在后**。反过来的话，用户「重试」
-  //    同一段音频会被多锁一次 —— 而他只是想再发一次。
-  //
-  // ⚠️ **结算不在这里**：成功/失败由 services/scoring.ts 在引擎返回后结算
-  //    （成功实扣、失败退回，见 services/energy.ts 的说明）。这里只负责「占住」，
-  //    这样并发提交不可能把同一份能量用两遍。
-  //
-  // ⚠️ 拒绝是 **429 + 明确 code**，不是 400：它是**业务规则**，不是「请求写错了」。
-  //    客户端要据此给出可行动的提示，而不是一句「请求失败」。
   /**
-   * ⭐⭐ **锁能量 + 落行 = 一个事务**（用户 2026-10-15 定：「事务绑死」）。
+   * ⭐ **落行 + 建参与行 = 一个事务**。
    *
-   * ⚠️⚠️ 为什么要原子：顺序本来是 ① 锁 → ② 落行，而 ② 抛异常时 ① 那笔
-   *    `challenge_hold` 会**泄漏**在能量账本里 —— 用户看到"提交失败"，账上却照样少了 2 点。
-   *    （真实发生过：schema 少一列 ⇒ 每次提交都 500，而**每次都扣**。）
-   *    ⇒ 放进同一个事务之后，② 一抛异常，① **自动回滚** —— 事务回退，等于这一把没发生。
-   *
-   * ⚠️ 事务**只圈受理**，不圈引擎调用：引擎要 10–20 秒，而 `callContainer` 的超时上限是 15 秒
-   *    ⇒ 受理必须毫秒级返回（见下面 `void runScoring`）。
-   *    ⇒ 「**调用成功即计费**」那条规矩落在**结算**那一步（services/scoring.ts 的 kind 分类）。
+   * ⚠️ 能量**不在这里**：它已经在上面「拿到引擎结果」那一步扣过了（且不可回滚）。
+   *    这里之所以还要事务，是因为「submissions 行」与「participations 的 pending 行」
+   *    必须一起出现 —— 只有一条会画出"有战绩但没有记录"或反之的半截状态。
+   * ⚠️ 落行失败时要**退能量**（引擎已经扣过了）—— 见下面的 catch。
    */
-  let locked = false
   let inserted: unknown = null
   try {
     inserted = await db.transaction(async (tx) => {
-      locked = await holdChallengeEnergyIn(tx, userId, submissionId)
-      // ⚠️ 不够就整块回滚（= 什么都没发生），调用方据此回 429
-      if (!locked) return null
       return tx
         .insert(submissions)
         .values({
@@ -501,20 +501,6 @@ submissionsRoutes.openapi(submitRoute, async (c) => {
      */
     await releaseChallengeEnergy(userId, submissionId).catch(() => {})
     return c.json({ ok: false, error: '提交没能落库，请再试一次' }, 500)
-  }
-
-  // ⚠️ 能量不够：拒绝是 **429 + 明确 code**，不是 400 —— 它是**业务规则**，不是「请求写错了」。
-  //    客户端要据此给出可行动的提示，而不是一句「请求失败」。
-  if (!locked) {
-    return c.json(
-      {
-        ok: false,
-        code: 'ENERGY_EXHAUSTED',
-        energy: await readEnergy(userId),
-        error: '能量消耗完了 —— 看一段广告就能恢复',
-      },
-      429,
-    )
   }
 
       /**

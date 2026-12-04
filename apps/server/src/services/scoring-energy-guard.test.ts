@@ -72,12 +72,36 @@ describe('能量计费分界 —— 引擎答了扣、没触达退', () => {
     ).toBe(true)
   })
 
-  it('受理那一步是**一个事务**（锁能量 + 落行原子）', () => {
+  /**
+   * ⭐⭐ 受理链路的**新口径**（用户 2026-12-04 定）：
+   *
+   *     本地/服务端预检 → 调讯飞 → **拿到结果（有效 or 无效）→ 扣能量**
+   *                                └─ 调用本身失败 ⇒ **不扣**，让用户重试
+   *
+   * ⇒ 无效也扣（我们确实调了、也拿到了结果），infra 不扣。
+   */
+  it('⭐⭐ 受理：能量在**拿到引擎结果之后**才扣', () => {
     const ROUTE = readFileSync(new URL('../routes/submissions.ts', import.meta.url), 'utf-8')
-    const txAt = ROUTE.indexOf('db.transaction(async (tx) => {')
-    expect(txAt, '受理没有事务').toBeGreaterThan(-1)
-    const body = ROUTE.slice(txAt, txAt + 700)
-    expect(body.includes('holdChallengeEnergyIn(tx'), '锁能量没走事务内的版本').toBe(true)
-    expect(body.includes('.insert(submissions)'), '落行不在同一个事务里').toBe(true)
+    const computeAt = ROUTE.indexOf('await computeSubmission(')
+    const holdAt = ROUTE.indexOf('await holdChallengeEnergy(')
+    expect(computeAt, '找不到 computeSubmission 调用').toBeGreaterThan(-1)
+    expect(holdAt, '找不到 holdChallengeEnergy 调用').toBeGreaterThan(-1)
+    expect(holdAt, '能量在调引擎之前就扣了 ⇒ 没拿到结果也扣，与口径相反').toBeGreaterThan(computeAt)
+  })
+
+  it('⭐⭐ 调用本身失败（infra）⇒ 不扣能量', () => {
+    const ROUTE = readFileSync(new URL('../routes/submissions.ts', import.meta.url), 'utf-8')
+    const at = ROUTE.indexOf("error: '提交失败，请重试' }, 500)")
+    expect(at, 'infra 分支不见了').toBeGreaterThan(-1)
+    const branch = ROUTE.slice(Math.max(0, at - 600), at)
+    expect(branch.includes('holdChallengeEnergy('), 'infra 分支里出现了扣能量 ⇒ 没拿到结果却扣了').toBe(false)
+  })
+
+  it('⭐ 能量不再和落行绑在一个事务里（那套"锁能量+落行原子"已作废）', () => {
+    const ROUTE = readFileSync(new URL('../routes/submissions.ts', import.meta.url), 'utf-8')
+    expect(
+      ROUTE.includes('holdChallengeEnergyIn(tx'),
+      '落行事务里还在锁能量 ⇒ 顺序又退回"先扣后调"',
+    ).toBe(false)
   })
 })
