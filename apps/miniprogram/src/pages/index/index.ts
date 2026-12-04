@@ -17,7 +17,7 @@ import {
   setFavorite,
 } from '../../lib/api/client'
 import { ensureLocalAudio, hasLocalAudio, isAudioLoading } from '../../lib/audio/standard'
-import { currentAudioSrc, pauseAudio, playbackTime, playAudioUrl, resumeAudio, setAudioProgressHandler, stopAudio } from '../../lib/audio/play'
+import { currentAudioSrc, pauseAudio, playbackTime, playAudioUrl, resumeAudio, setAudioProgressHandler, stopAndResetAudio, stopAudio } from '../../lib/audio/play'
 import { AD_FEED_UNIT_ID } from '../../config'
 import { AUTH_RETRY_HINT, ensureAuthed, isAuthed, refreshMe } from '../../lib/auth'
 import { fetchArticleContent } from '../../lib/content'
@@ -559,6 +559,10 @@ Page({
      * 回弹要接着播；真的翻页则作废（那一屏会整体 stop + 换 src）。
      */
     pausedBySwipe: false,
+    /** ⭐ 手势暂停时停在哪一句（下标）—— 回弹续播只认这一句 */
+    pausedAtIdx: -1,
+    /** ⭐ 翻屏已发生、等动画结束后再开播（见 onSwiperAnimFinish） */
+    pendingPlay: false,
     /**
      * ⭐ **逐词高亮的「落点表」**（2026-12-04 起由播放器的 onTimeUpdate 驱动）。
      * `starts[i]` = 第 i 个词在音频里的落点（毫秒）；`null` = 这一屏不参与高亮。
@@ -1281,6 +1285,8 @@ Page({
       pauseAudio()
       this.setData({ paused: true })
       this.scratch.pausedBySwipe = true
+      /** ⭐ 记下"在哪一句上停的"——换页之后绝不允许再续播它（用户第 2 条） */
+      this.scratch.pausedAtIdx = this.data.active
     }
   },
 
@@ -1311,7 +1317,11 @@ Page({
      */
     if (this.scratch.pausedBySwipe) {
       this.scratch.pausedBySwipe = false
-      if (this.data.playingId && this.data.paused) {
+      /**
+       * ⭐ **只有"还在同一句上"才续播**：真的翻页了就不许把上一句放起来
+       *    （用户 2026-12-04 报的"翻到第二句，却听见上一句从 0.05s 接着播"）。
+       */
+      if (this.data.active === this.scratch.pausedAtIdx && this.data.playingId && this.data.paused) {
         resumeAudio()
         this.setData({ paused: false })
         const slide = this.data.slides[this.data.active]
@@ -1320,7 +1330,19 @@ Page({
             fromMs: playbackTime() * 1000,
           })
         }
+        return
       }
+    }
+    /**
+     * ⭐⭐ **翻屏动画结束 ⇒ 才播下一句**（用户 2026-12-04 定）。
+     * ⚠️ 与 `onSwiperChange` 里那个"暂停 + 重置"是一对：
+     *    那边负责把上一句停干净，这边负责在新画面落定后开播。
+     */
+    if (this.scratch.pendingPlay) {
+      this.scratch.pendingPlay = false
+      void this.playSlide(this.data.active)
+      /** ⭐ 这一句没有标准音 / 被跳过时也要预热下一句（inflight 去重，无副作用） */
+      this.prefetchNeighbors()
     }
     if (this.scratch.swipeTimer !== null) clearTimeout(this.scratch.swipeTimer)
     this.scratch.swipeTimer = null
@@ -1384,7 +1406,12 @@ Page({
      * ⚠️ 已缓存（`hasLocalAudio`）时仍然不闪 spinner —— 相邻预取让大多情况走这一支。
      */
     const needAudio = !!audio?.full && !hasLocalAudio(audio.full, audio.kind)
-    this.setData({ slideLoading: needAudio, lockSwipe: needAudio })
+    /**
+     * ⚠️ 这里**只显示 spinner，不动 `lockSwipe`**：`change` 触发时滑动动画还在跑，
+     *    此刻改 `disable-touch` 会把这次手势切断（"滑到一半弹回去"的老问题）。
+     *    锁滑动放到 `onSwiperAnimFinish`（那时动画已经结束）。
+     */
+    this.setData({ slideLoading: needAudio, lockSwipe: false })
     /**
      * ⚠️⚠️ **换屏 = 播放被中断**（用户 2026-12-04 报的漏掉的情况）：
      *    要同时处理三件事，否则会出现"划过去了还在念上一句 / 上一句的高亮还在跑"：
@@ -1477,13 +1504,13 @@ Page({
     /** 换到别的句子了：上一句的"刚提交"不该再控制本屏 */
     this.setData({ submitting: false })
     /**
-     * ⭐ **滑到新的一屏 ⇒ 自动播这一句的标准音**（用户 2026-11-28 定）。
-     * ⚠️ 放在最后：前面刚 `stopAudio()` 过，这里开始的是**新一句**，不会和上一句叠在一起。
-     * ⚠️ 没有标准音的句子（audio 为 null）自动跳过 —— playSlide 里自己会 return。
+     * ⭐⭐ **不在 change 里开播 —— 等翻屏动画结束再播**（用户 2026-12-04 定）。
+     *
+     * ⚠️ `change` 在下标一切换就触发，此时 swiper 还在做 260ms 的翻页动画；
+     *    在这时开播会出现「画面还在飞、声音已经起」的错位。
+     * ⇒ 这里只打一个标记，真正开播放在 `onSwiperAnimFinish`。
      */
-    void this.playSlide(active)
-    /** ⭐ 这一句没有标准音 / 播放被跳过时也要预热下一句（inflight 去重，重复调用无副作用） */
-    this.prefetchNeighbors()
+    this.scratch.pendingPlay = true
   },
 
   // ── 标准音 ──────────────────────────────────────────────────

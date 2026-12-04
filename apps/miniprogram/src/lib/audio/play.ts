@@ -202,6 +202,21 @@ export function playAudioUrl(
        *    ⚠️ 不加这一句，`stop()` 之后它照样会播出来 ✓✓
        */
       if (myGen !== generation) return
+      /**
+       * ⭐⭐ **整条播放前显式归零**（用户 2026-12-04 报的"上一句停在 0.05s，
+       *    换到第二句居然从 0.05s 开始播"）。
+       * ⚠️ 换 src 在部分机型（尤其是**暂停态**下换）不会重置 `currentTime`，
+       *    于是新的一句会从上一句停下的位置起播。
+       * ⚠️ `startTime = 0` 只在"全新一次播放"生效；播放器已经 load 过时得靠 `seek(0)`。
+       */
+      if (!segment) {
+        try {
+          a.startTime = 0
+          a.seek(0)
+        } catch {
+          /* seek 在个别版本/时机上会抛，忽略：下面的超时兜底仍会 play */
+        }
+      }
       try {
         a.play()
       } catch {
@@ -237,7 +252,23 @@ export function playAudioUrl(
      * ⚠️ 不播时也要复位成 0，否则会沿用上一次的起点。
      */
     a.startTime = segment ? segment.startMs / 1000 : 0
+    /** ⭐ 换 src 之前先把位置归零（暂停态换源时位置会被带过去） */
+    if (!segment) {
+      try {
+        a.seek(0)
+      } catch {
+        /* ignore */
+      }
+    }
     a.src = src
+    /** ⭐ 换完再归零一次：个别机型是"赋值那一刻才保留旧位置"的 */
+    if (!segment) {
+      try {
+        a.seek(0)
+      } catch {
+        /* ignore */
+      }
+    }
     // ⚠️ 兜底：部分机型不触发 canplay
     setTimeout(() => {
       try {
@@ -330,6 +361,33 @@ export function resumeAudio(): void {
     audio?.play()
   } catch {
     /* 没有可继续的音频时忽略 */
+  }
+}
+
+/**
+ * ⭐⭐ **翻屏时用：停掉前一句，并把 url 与 currentTime 一起重置**（用户 2026-12-04 定）。
+ *
+ * ⚠️ 为什么不能只调 `stopAudio()`：`stop()` 在部分机型 + **暂停态**下不会把
+ *    `currentTime` 归零 —— 于是下一句会从上一句停下的位置起播（实测 0.05s）。
+ *    ⇒ 这里显式 `seek(0)` + `startTime = 0`，再把回调代次 +1（旧的一路彻底作废）。
+ * ⚠️ 不在这里赋新 src：新的一句由 `playAudioUrl` 设（它自己会再归零一次），
+ *    这里只保证"播放器里不留上一句的播放位置"。
+ */
+export function stopAndResetAudio(): void {
+  clearStopTimer()
+  generation++
+  const a = audio
+  if (!a) return
+  try {
+    a.stop()
+  } catch {
+    /* 没在播时 stop 也可能抛 */
+  }
+  try {
+    a.startTime = 0
+    a.seek(0)
+  } catch {
+    /* seek 在个别版本/时机上会抛，忽略 */
   }
 }
 
