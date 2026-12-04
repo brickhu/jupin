@@ -1820,12 +1820,14 @@ Page({
       durationMs: 0,
     }
     /**
-     * ⭐ **起播瞬间 = currentTime 还是 0 ⇒ 所有词 100%**。
-     * 视图判据是 `index > activeWord`，所以"全 100%"要写成
-     * `activeWord = count - 1`（没有任何下标大于它）。
-     * ⚠️ 不能留 -1：那会让**每一个词**都进 50%。
+     * ⭐ **起播瞬间 = currentTime 还是 0 ⇒ 所有词 100%，且不触发"点亮"动画**。
+     * 视图判据：`index > activeWord` ⇒ 未读；`index === activeWord` ⇒ 刚读到（弹一下）。
+     * ⇒ "还没开始"用**哨兵值 count**（没有词等于它）：
+     *    `index < activeWord` 成立 ⇒ 谁都不带那两个类 ⇒ 全部保持基础态 100%。
+     * ⚠️ 不能用 count-1：那样**最后一个词**会被当成"刚读到"而弹一下。
+     * ⚠️ 不能用 -1：那样**每一个词**都会进未读态（50%）。
      */
-    this.setData({ activeWord: words.length - 1, activeWordId: slide.articleId })
+    this.setData({ activeWord: words.length, activeWordId: slide.articleId })
     this.armHighlightWatchdog()
   },
 
@@ -1869,11 +1871,11 @@ Page({
      *    `{{npDims[index]}}` 这种写法真机上不生效（试过，一片都不变色）。
      */
     /**
-     * ⭐ **默认"全部 100%"**（`activeWord = count-1`），只有两个条件都满足才算下标：
-     *    ① `currentTime > 0`（还是 0 = 一个字都没读 ⇒ 全 100%）
+     * ⭐ **默认"全部 100% 且不弹"**（`activeWord = count`，哨兵），两个条件都满足才算下标：
+     *    ① `currentTime > 0`（还是 0 = 一个字都没读）
      *    ② 落点算得出来（有逐词时间戳，或播放器已报到 duration）
      */
-    let idx = hl.count - 1
+    let idx = hl.count
     if (t > 0) {
       if (hl.starts !== null) {
         idx = -1

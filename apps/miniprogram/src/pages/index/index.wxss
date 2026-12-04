@@ -379,28 +379,38 @@
 /* ⭐ 原声读到这个词：一块柔和的高亮底 */
 /* ⭐ 还没读到的词（播放中 / 暂停中）：50% 透明度 */
 /**
- * ⭐ 还没读到的词：**10% 透明度 + 一次"放大再回落"的入场**
- *    (scale 1, opacity .5) → (scale 1.05, opacity .1) → (scale 1, opacity .1)
- *    （用户 2026-12-04 定；此前是静止的 .5）
- * ⚠️ 用 animation 而不是 transition：三帧里有一帧是"中途放大再收回"，
- *    transition 只能在起止两点之间插值，做不出这个过冲。
- * ⚠️ both：动画结束后停在最后一帧，否则会闪回 .5 再被 transition 接走。
+ * ⭐ 还没读到的词：**50% 透明度**（静止态）。
+ * ⚠️ 过渡只做透明度：它只是"还没轮到"，不该有额外动作抢注意力。
  */
 .sl-word-dim {
-  opacity: 0.1;
-  animation: sl-word-dim-in 260ms cubic-bezier(0.34, 1.2, 0.64, 1) both;
+  opacity: 0.5;
+  transition: opacity 260ms cubic-bezier(0.22, 0.61, 0.36, 1);
 }
-@keyframes sl-word-dim-in {
+
+/**
+ * ⭐ **读到这个词的那一下**（用户 2026-12-04 定）：
+ *     (scale 1,   opacity 0.5)   —— 它上一帧还是未读
+ *  →  (scale 1.05, opacity 1)    —— 弹一下、同时变实
+ *  →  (scale 1,    opacity 1)    —— 落回原位、保持全实
+ * ⚠️ 用 animation 而不是 transition：中间那一帧是"放大后再收回"，
+ *    transition 只能在起止两点间插值，做不出过冲。
+ * ⚠️ both：结束后停在最后一帧（scale 1 / opacity 1），不会闪回。
+ * ⚠️ 这个类只挂在**当前这个词**上（index === activeWord），读完即摘 ⇒ 只弹一次。
+ */
+.sl-word-read {
+  animation: sl-word-read-in 260ms cubic-bezier(0.34, 1.2, 0.64, 1) both;
+}
+@keyframes sl-word-read-in {
   0% {
     opacity: 0.5;
     transform: scale(1);
   }
   45% {
-    opacity: 0.1;
+    opacity: 1;
     transform: scale(1.05);
   }
   100% {
-    opacity: 0.1;
+    opacity: 1;
     transform: scale(1);
   }
 }
