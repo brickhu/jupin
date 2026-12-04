@@ -133,7 +133,9 @@ describe('参与流程 —— 没出分之前不许显示分数', () => {
     expect(okBody.includes('precheck('), '✓ 之后没做粗筛 ⇒ 不合格的录音会白提交').toBe(true)
     expect(okBody.indexOf('precheck('), '必须**先**粗筛再提交').toBeLessThan(okBody.indexOf('startSubmit('))
     // 不合格改走系统弹窗（wx.showModal），页面里那块小面板只留给别的提示
-    expect(SRC.includes("title: '不合格'"), '不合格没有系统弹窗').toBe(true)
+    // ⚠️ 2026-12-04 换了文案：标题「录音不合法，无法检测」，按钮「取消 / 抹除录音」
+    expect(SRC.includes("title: '录音不合法，无法检测'"), '不合格没有系统弹窗').toBe(true)
+    expect(SRC.includes("confirmText: '抹除录音'"), '弹窗少了「抹除录音」').toBe(true)
   })
 
   it('⭐⭐ playRecording：先停标准音，再按"提交没提交"选那一份', () => {

@@ -661,13 +661,36 @@ Component({
      *    精确到词的漏读反馈归**出分面板**（引擎逐词 `dp` + 完整维度 + 逐词标色）。
      * ⚠️ 判据拿不到（没标准音时长）时**一律放行** —— 宁可不拦，也不猜。
      */
+    /**
+     * ⭐⭐ **录音不合法 → 微信标准弹窗**（用户 2026-12-04 定）。
+     *
+     * 两种触发共用这一个入口：
+     *   · 提交前的**本地预检**不过（太短 / 没声音）；
+     *   · 本地缓存里已经有**服务端给的不合法标记**（同一条不许再送检）。
+     *
+     * 按钮只有两个：**取消**（留着录音，用户自己决定） / **抹除录音**
+     * （清掉本机这段 + 回句子浏览态）。⚠️ 不给"重新朗读"——
+     * 那颗钮本来就在 `recoded` 态的界面上，弹窗里再放一遍是重复入口。
+     */
+    promptInvalidRecording(reason: string) {
+      /** ⭐ 系统浮层也要先停声音（用户 2026-11-30 定的原则） */
+      stopAudio()
+      wx.showModal({
+        title: '录音不合法，无法检测',
+        content: reason,
+        cancelText: '取消',
+        confirmText: '抹除录音',
+        success: (r) => {
+          if (r.confirm) this.discardRecording()
+        },
+      })
+    },
+
     precheck(recordedMs: number): boolean {
       const std = Number(this.data.stdDurationMs)
       /** ⭐ 不合格一律走**系统弹窗**（用户 2026-11-29 定），不再用页面里那块小面板 */
       const fail = (reason: string): false => {
-        /** ⭐ 系统浮层也要先停声音（用户 2026-11-30 定的原则） */
-        stopAudio()
-        wx.showModal({ title: '不合格', content: reason, showCancel: false, confirmText: '重新朗读' })
+        this.promptInvalidRecording(reason)
         return false
       }
 
@@ -727,7 +750,7 @@ Component({
        * ⚠️ 重录会重建整个 cache，标记自然失效（见 onRecStop 里新建的 cache）。
        */
       if (cache.invalidCode) {
-        wx.showToast({ title: cache.invalidMessage || '这条录音不合法，请重录', icon: 'none' })
+        this.promptInvalidRecording(cache.invalidMessage || '这条录音没通过检测')
         return
       }
       /** ① 本地粗筛：时长 / 波形（见 precheck） */
@@ -870,10 +893,11 @@ Component({
           this.data.scratch.cache = next
           this.restore()
           /**
-           * ⚠️ 用**面板提示**而不是 toast：用户要看清「这条为什么不算数 + 下一步干什么」，
-           *    而 toast 一闪就没了（与漏读粗筛不通过同一个处理方式）。
+           * ⚠️ 这里用 **toast**（用户 2026-12-04 定）：错误码只说明"这一次不算"，
+           *    用户下一步要么重录、要么再点一次 ✓（那时才弹"抹除录音"的标准弹窗）。
+           *    面板提示留给"需要用户做决定"的场合。
            */
-          this.showNotice((err as Error).message || '这条录音没通过检测，请重录一次')
+          wx.showToast({ title: (err as Error).message || '这条录音没通过检测', icon: 'none' })
           return
         }
         this.restore('fail')
