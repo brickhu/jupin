@@ -11,8 +11,26 @@
  * ⭐ 顺带的好处：运行镜像不需要 node_modules、不需要 pnpm，
  *   体积从几百 MB 降到几十 MB，云托管冷启动（缩容到 0 后首次请求）更快。
  */
+import { execSync } from 'node:child_process'
 import { rm } from 'node:fs/promises'
 import { build } from 'esbuild'
+
+/**
+ * ⭐ **构建指纹**（2026-12-04 加）—— 烤进产物，`/health` 回显。
+ *
+ * ⚠️ 为什么必须有：云上的部署是**控制台流水线**在跑（`ci.yml` 明确不部署），
+ *    从仓库这边看不到它到底发没发、发的是哪个提交。
+ *    以前判断"部署成功没有"只能靠猜 —— 现在 `GET /health` 直接告诉你
+ *    `build.sha` 与 `build.at`：对不上就是没发成功，一眼就能看出来。
+ */
+const sha = (() => {
+  try {
+    return execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim()
+  } catch {
+    return 'unknown'
+  }
+})()
+const builtAt = new Date().toISOString()
 
 await rm('dist', { recursive: true, force: true })
 
@@ -26,6 +44,10 @@ const result = await build({
   sourcemap: true,
   minify: false,
   metafile: true,
+  define: {
+    __BUILD_SHA__: JSON.stringify(sha),
+    __BUILD_AT__: JSON.stringify(builtAt),
+  },
   // ⚠️ 不外部化任何 npm 包：连 node_modules 都不需要进镜像。
   //    CJS 依赖内部的 require() 靠 createRequire 兜住。
   banner: {
@@ -38,4 +60,4 @@ const result = await build({
 })
 
 const bytes = Object.values(result.metafile.outputs)[0]?.bytes ?? 0
-console.log(`✅ dist/index.mjs  ${(bytes / 1024 / 1024).toFixed(2)} MB`)
+console.log(`✅ dist/index.mjs  ${(bytes / 1024 / 1024).toFixed(2)} MB   构建 ${sha} @ ${builtAt}`)

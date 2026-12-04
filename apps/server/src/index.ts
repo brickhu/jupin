@@ -50,6 +50,17 @@ app.use('*', cors({
  *     前端看到的「连不上后端」和真实网络状况完全无关，排查被带偏了很久。
  *     教训：信封只有一种，不要为任何端点破例。
  */
+/**
+ * ⭐ 构建指纹（由 `apps/server/build.mjs` 的 `define` 烤进来）。
+ * ⚠️ 用 `typeof` 兜住：本机 `tsx watch` 直接跑源码时这两个标识符**不存在**，
+ *   直接引用会 ReferenceError。esbuild 构建时 `typeof __BUILD_SHA__` 会被替换成
+ *   `typeof "abc"`（恒为 'string'），所以两条路都安全。
+ */
+declare const __BUILD_SHA__: string
+declare const __BUILD_AT__: string
+const BUILD_SHA = typeof __BUILD_SHA__ === 'undefined' ? 'dev' : __BUILD_SHA__
+const BUILD_AT = typeof __BUILD_AT__ === 'undefined' ? '' : __BUILD_AT__
+
 app.get('/health', async (c) => {
   // ⭐ 实时探一次库：dbState 只是启动时的结果，数据库后来挂了它不会变。
   //    带 2.5s 超时，保证探针本身够快。
@@ -68,6 +79,12 @@ app.get('/health', async (c) => {
       status: 'ok',
       engine: env.ENGINE,
       node: process.version,
+      /**
+       * ⭐ **这一份到底是哪次构建**（2026-12-04 加）。
+       * `at` 是构建时刻、`sha` 是提交短哈希、`uptimeSec` 是进程活了多久。
+       * 三者合起来能回答"部署成功没有"：sha 对不上 = 没发；uptimeSec 很小 = 刚重启过。
+       */
+      build: { sha: BUILD_SHA, at: BUILD_AT, uptimeSec: Math.round(process.uptime()) },
       // 连接串打码后回显，用来核对 MYSQL_* 有没有解析对
       database: maskDatabaseUrl(env.DATABASE_URL),
       /** 启动时建立的连接状态 */
