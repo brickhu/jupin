@@ -1863,21 +1863,37 @@ Page({
    *    不读 `InnerAudioContext.src`（那个属性实测会读回空串）。
    * ⚠️ 不做估算、不换时钟源、不单调修正 —— 播放器报多少就是多少。
    */
+  /**
+   * ⭐⭐ **每收到一次播放进度，就重算「哪些词还该是 50%」**。
+   *
+   * 判据（用户 2026-12-04 定，就这一条）：
+   *
+   *     url 相等  且  currentTime < 该词的 startedAt + 1ms   ⇒ 该词 50%
+   *     其余一律 100%
+   *
+   * ⚠️ `url` 用 `currentAudioSrc()`（我们自己记的最后一次设进去的地址）；
+   *    不读 `InnerAudioContext.src` —— 那个属性实测会读回空串。
+   * ⚠️ url 不相等 ⇒ **一个词都不该 50%**，并且要把已画的清掉（否则会留着上一句的半透）。
+   */
   tickHighlight(p: { currentTime: number; duration: number }) {
     const h = this.scratch.highlight
     if (!h) return
-    /** ① 这一句是不是正在播 */
     if (this.data.playingId !== h.articleId) return
-    /** ② 播放器里装的必须还是这一句的音频 */
-    const live = currentAudioSrc()
-    if (h.src && live && live !== h.src) return
 
-    const t = Math.max(0, p.currentTime * 1000)
-    /** ③ 逐词判：currentTime < 该词时间戳 ⇒ 还没读到 ⇒ 50% */
-    const dims: boolean[] = h.starts.map((s: number) => t < s)
+    /** ① url 必须相等（含"两边都非空"）—— 不等就清空，谁都不 50% */
+    const live = currentAudioSrc()
+    if (!live || !h.src || live !== h.src) {
+      if (this.data.npDims.length > 0) this.setData({ npDims: [] })
+      return
+    }
+
+    /** ② 毫秒对齐，+1ms 是给浮点误差留的余量 */
+    const t: number = Math.max(0, p.currentTime * 1000)
+    const dims: boolean[] = h.starts.map((s: number) => t < s + 1)
     if (dims.length !== this.data.npDims.length || dims.some((d: boolean, i: number) => d !== this.data.npDims[i])) {
       this.setData({ npDims: dims })
     }
+
     /** 响度包络（同样只按播放器报的进度查格） */
     if (h.levels.length > 0 && h.frameMs > 0 && p.currentTime > 0) {
       const li = Math.floor(t / h.frameMs)
@@ -1885,7 +1901,8 @@ Page({
       const next = Math.round((0.22 + lv * 0.78) * 100) / 100
       if (Math.abs(next - this.data.npLevel) >= 0.03) this.setData({ npLevel: next })
     }
-    /** 播到结尾 ⇒ 收尾（下一帧起 npDims 清空，词块自然全部 100%） */
+
+    /** 播到结尾 ⇒ 收尾（下一帧起 npDims 清空，词块全部 100%） */
     const dur = p.duration > 0 ? p.duration : h.durationMs / 1000
     if (dur > 0 && p.currentTime >= dur - 0.05) this.finishPlayback(h.articleId)
   },
