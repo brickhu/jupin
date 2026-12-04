@@ -530,6 +530,8 @@ Page({
   /** 分页游标 + 已见 id（去重）+ 订阅句柄（不在 data 里，不需要渲染） */
   scratch: {
     offset: 0,
+    /** ⭐ 续页失败是否已经自动重试过一次（避免网络真断时堆请求） */
+    loadMoreRetried: false,
     seen: {} as Record<string, true>,
     /** ⭐ 这一次手势里顶栏/底部按钮是否已经淡出过（防止重复触发动画） */
     chromeFaded: false,
@@ -920,8 +922,23 @@ Page({
       this.setData({ hasMore: this.scratch.offset < list.total })
       this.appendCards(list.items)
       void this.fill()
+      this.scratch.loadMoreRetried = false
     } catch {
-      /* 续页失败不打扰：滑到下一屏还能再试一次（onSwiperChange 会再触发） */
+      /**
+       * ⭐⭐ **续页失败要自己重试一次**（用户 2026-12-04 报「经常加载不出来句子」）。
+       *
+       * ⚠️ 原来这里是纯静默：失败就当没发生，只能*再滑一屏*才会重试。
+       *    真机网络抖一下 ⇒ 用户已经滑到底、前面没有内容、也没有任何"重试"入口
+       *    ⇒ 表现就是"卡在最后一句，怎么滑都没有新句子"。
+       * ⚠️ 只自动重试**一次**：反复失败多半是网络真断了，继续重试只会堆请求；
+       *    这一次仍然失败就等用户下一次滑到底（那时会再走一遍）。
+       */
+      if (!this.scratch.loadMoreRetried) {
+        this.scratch.loadMoreRetried = true
+        await new Promise<void>((resolve) => setTimeout(resolve, 600))
+        this.scratch.loadingMore = false
+        void this.loadMore()
+      }
     } finally {
       this.scratch.loadingMore = false
     }
@@ -1257,13 +1274,22 @@ Page({
     }
   },
 
-  /** ⭐ 抬手后 450ms 兜底恢复（改屏失败 / 手势被吞时不至于一直透明） */
+  /**
+   * ⭐ 抬手后**兜底**恢复（改屏失败 / 手势被吞时不至于一直透明）。
+   *
+   * ⚠️⚠️ **必须比 swiper 的滑动动画长得多**（用户 2026-12-04 报的"顶栏闪现"）：
+   *    兜底原来是 450ms，而真机上「滑屏动画 260ms + `onSwiperChange` 里那一大坨 setData」
+   *    经常排到 450ms 之后才结束 —— 于是兜底先到、用**上一句的颜色**把顶栏淡回来，
+   *    等 `animationfinish` 真正触发时才换成新句子的颜色 ⇒ 眼睛看到的就是
+   *    「前一句的顶栏闪一下，然后又变成第二句的」。
+   *    ⇒ 提到 1200ms：正常情况永远由 `animationfinish` 收尾，兜底只在真的卡死时救场。
+   */
   onFeedTouchEnd() {
     if (this.scratch.chromeTimer !== null) clearTimeout(this.scratch.chromeTimer)
     this.scratch.chromeTimer = setTimeout(() => {
       this.scratch.chromeTimer = null
       this.restoreChrome()
-    }, 450)
+    }, 1200)
   },
 
   onSwiperChange(e: WechatMiniprogram.CustomEvent<{ current: number }>) {
@@ -1284,9 +1310,18 @@ Page({
     this.setData({ active })
     /** ⭐ 新的一屏：先按"音频未就绪"渲染（系统底色 + spinner），等 playSlide 拿到音再放行 */
     const audio = this.data.slides[active]?.audio
-    /** ⚠️ 已缓存的音频不必闪一下 spinner */
-    const needAudio = !!audio?.full && !hasLocalAudio(audio.full, audio.kind) && !isAudioLoading(audio.full, audio.kind)
-    this.setData({ slideLoading: needAudio, lockSwipe: false })
+    /**
+     * ⭐⭐ **判据只看"下完了没有"**（用户 2026-12-04 报：滑过去要等 5–10 秒才出声，
+     *    而且这期间**没有 loading**）。
+     *
+     * ⚠️⚠️ 以前这里还排除了 `isAudioLoading(...)` —— 意思是"正在预加载就不算未就绪"。
+     *    那是错的：预加载只是**开始下载**，5–10 秒的等待恰恰发生在这一段，
+     *    于是 spinner 被藏起来，用户面对一片静止的句子不知道在等什么。
+     *    ⇒ 只要**还没落到本地**，就是未就绪，就转圈 + 锁滑动。
+     * ⚠️ 已缓存（`hasLocalAudio`）时仍然不闪 spinner —— 相邻预取让大多情况走这一支。
+     */
+    const needAudio = !!audio?.full && !hasLocalAudio(audio.full, audio.kind)
+    this.setData({ slideLoading: needAudio, lockSwipe: needAudio })
     /**
      * ⚠️⚠️ **换屏 = 播放被中断**（用户 2026-12-04 报的漏掉的情况）：
      *    要同时处理三件事，否则会出现"划过去了还在念上一句 / 上一句的高亮还在跑"：
@@ -1502,21 +1537,14 @@ Page({
       /** 期间被停掉 / 换了句子 ⇒ 放弃（不要在这里 stopAudio，会误杀新播放） */
       if (seq !== this.scratch.soundSeq) return
       /**
-       * ⚠️⚠️ 判据要**等一下**再取：
-       *    `onPlay` 刚触发的那一瞬间，播放器进度还可能是 0 —— 立刻判 `<= 0` 会把
-       *    「其实已经开始播」误判成没播，直接 return ⇒ 声音有、逐词高亮丢了（用户 2026-12-04 报的）。
-       *    这里最多等 ~400ms 看进度是否走起来；真的没走才放弃。
+       * ⭐⭐ **`playAudioUrl` 的 resolve 就是 `onPlay` 本身** —— 它已经是"真的出声了"的证据。
+       *
+       * ⚠️⚠️ 以前这里还要再等 `playbackTime() > 0` 才算开始，那是**错的**：
+       *    部分真机（尤其本地临时文件 / 某些 Android WebView）`currentTime` 会一直读回 0，
+       *    于是这里等满 400ms 后 return ⇒ **声音已经在放，但 `playingId` 没置上、
+       *    逐词高亮从没启动**（用户 2026-12-04 报的"有声没高亮"就是这条）。
+       *    ⇒ 判据只留 `onPlay`；进度读数不可靠这件事由**高亮计时器**自己兜（见 startKaraoke）。
        */
-      let started = playbackTime() > 0
-      for (let i = 0; !started && i < 8; i++) {
-        await new Promise<void>((resolve) => setTimeout(resolve, 50))
-        if (seq !== this.scratch.soundSeq) return
-        started = playbackTime() > 0
-      }
-      if (!started) {
-        console.warn('[audio] 播放未真正开始（自动播放可能被系统拦截）')
-        return
-      }
       this.setData({
         playingId: id,
         playingMine: '',
@@ -1613,10 +1641,17 @@ Page({
     if (env && env.starts.length === words.length) {
       const token = ++this.scratch.karaokeToken
       this.setData({ activeWordId: slide.articleId, activeWord: idxAt(env.starts) })
+      /**
+       * ⚠️ **墙钟起点**：`playbackTime()` 在部分机型上**恒为 0**（本地临时文件、
+       *    某些 Android WebView）⇒ 只读它会让 `t` 永远是 0、`idx` 永远是 -1、
+       *    高亮一动不动。所以备一条墙钟：读得到进度就用进度，读不到就用墙钟推。
+       */
+      const t0 = Date.now() - posMs
       this.scratch.karaokeTimer = setInterval(() => {
         if (this.scratch.karaokeToken !== token) return
-        /** ⭐ 用**音频真实进度**（不是墙钟）—— 暂停再继续时高亮才对得上 */
-        const t = playbackTime() * 1000
+        /** ⭐ 优先用**音频真实进度**（暂停再继续才准）；读不到退回墙钟 */
+        const clock = playbackTime() * 1000
+        const t = clock > 0 ? clock : Date.now() - t0
         let idx = -1
         for (let i = 0; i < env.starts.length; i++) {
           if (t >= (env.starts[i] ?? 0)) idx = i
@@ -1627,8 +1662,8 @@ Page({
          * ⭐ 响度包络：按**真实播放进度**查格（不是按我们自己的计时器，
          *    避免取音/启动延迟让光和声音错位）。只在变化明显时才 setData。
          */
-        if (env.levels.length > 0 && env.frameMs > 0) {
-          const li = Math.floor((playbackTime() * 1000) / env.frameMs)
+        if (env.levels.length > 0 && env.frameMs > 0 && clock > 0) {
+          const li = Math.floor(clock / env.frameMs)
           const lv = Math.max(0, Math.min(1, Number(env.levels[li] ?? 0)))
           const next = Math.round((0.22 + lv * 0.78) * 100) / 100
           if (Math.abs(next - this.data.npLevel) >= 0.03) patch.npLevel = next
