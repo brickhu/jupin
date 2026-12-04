@@ -141,7 +141,7 @@
     <view wx:if="{{dockLoading}}" class="dock-skeleton"></view>
     <view wx:elif="{{!dockJoined && !dockPendingText}}" class="cta" style="background:{{dockFg}};color:{{dockBg}}" bindtap="onRecord">
       <ui-icon class="cta-ic" name="material-symbols:mic-outline" />
-      <text class="cta-t">点击录音，开始朗读</text>
+      <text class="cta-t">点击录音，朗读挑战</text>
     </view>
     <!-- ⭐ 上次出分后没确认就退出 ⇒ 回来停在浏览态，底部是这颗「待确认测评」胶囊 -->
     <view wx:elif="{{dockPendingText}}" class="bar bar-pending" bindtap="onOpenPending">
