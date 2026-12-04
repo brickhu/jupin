@@ -17,7 +17,7 @@ import {
   setFavorite,
 } from '../../lib/api/client'
 import { ensureLocalAudio, hasLocalAudio, isAudioLoading } from '../../lib/audio/standard'
-import { currentAudioDuration, currentAudioSrc, pauseAudio, playbackTime, playAudioUrl, resumeAudio, setAudioProgressHandler, stopAndResetAudio, stopAudio } from '../../lib/audio/play'
+import { currentAudioDuration, currentAudioSrc, isAudioPlaying, pauseAudio, playbackTime, playAudioUrl, resumeAudio, setAudioProgressHandler, stopAndResetAudio, stopAudio } from '../../lib/audio/play'
 import { AD_FEED_UNIT_ID } from '../../config'
 import { AUTH_RETRY_HINT, ensureAuthed, isAuthed, refreshMe } from '../../lib/auth'
 import { fetchArticleContent } from '../../lib/content'
@@ -1903,7 +1903,10 @@ Page({
     {
       const dbg =
         't=' + Math.round(t) + ' d=' + (p.duration || 0).toFixed(1) +
-        ' n=' + h.count + ' dim=' + dims.filter(Boolean).length
+        ' n=' + h.count + ' dim=' + dims.filter(Boolean).length +
+        ' play=' + (isAudioPlaying() ? 'Y' : 'N') +
+        ' run=' + (this.data.playingId ? 'Y' : 'N') +
+        ' pause=' + (this.data.paused ? 'Y' : 'N')
       if (this.data.npDebug !== dbg) this.setData({ npDebug: dbg })
     }
     if (dims.length !== this.data.npDims.length || dims.some((d: boolean, i: number) => d !== this.data.npDims[i])) {
