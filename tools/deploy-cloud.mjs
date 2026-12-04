@@ -416,15 +416,6 @@ const params = {
    * ⚠️ 本地开发不受影响：本机容器走 entrypoint 的 `pnpm seed`（那是**开发**动作，不是部署）。
    */
   SEED_ON_START: 'false',
-  /**
-   * ⭐ **一次性运维开关**：回填 `articles.standard_audio_ms_us/uk`。
-   *
-   * ⚠️ 为什么必须由部署脚本传：这个脚本**不是把 .env 全量推给服务**，只显式列关键键
-   *    —— 漏在这里的症状是"本机配了、云上却是 0"（`ADMIN_TOKEN` / `SEED_ON_START` 各踩过一次）。
-   * ⚠️ 默认 false。要用一次就 `BACKFILL_AUDIO_MS=true pnpm deploy:dev`，跑完再正常部署一次撤回
-   *    （云托管的环境变量是**持久**的，不显式写回 false 会一直是 true）。
-   */
-  BACKFILL_AUDIO_MS: process.env.BACKFILL_AUDIO_MS === 'true' ? 'true' : 'false',
   // 深度自检（/health?deep=1）：只在 dev 开 —— 它会真的调微信开放接口和对象存储
   DIAG_ENABLED: target === 'dev' ? 'true' : 'false',
   // --reset 时删库重建；否则明确关掉，避免误删

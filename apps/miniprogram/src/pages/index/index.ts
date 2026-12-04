@@ -568,29 +568,30 @@ Page({
     pausedAtIdx: -1,
     /** ⭐ 翻屏已发生、等动画结束后再开播（见 onSwiperAnimFinish） */
     pendingPlay: false,
-    /** ⭐ "待建落点表"的日志只打一次 */
-    highlightSkipLogged: false,
     /** ⭐ 上一次收到 onTimeUpdate 的时刻（看门狗据此判断"事件是不是没来"） */
     lastProgressAt: 0,
     /** ⭐ 高亮看门狗定时器 */
-    highlightTimer: null as ReturnType<typeof setInterval> | null,
+    hlTimer: null as ReturnType<typeof setInterval> | null,
     /**
-     * ⭐ **逐词高亮的「落点表」**（2026-12-04 起由播放器的 onTimeUpdate 驱动）。
-     * `starts[i]` = 第 i 个词在音频里的落点（毫秒）；`null` = 这一屏不参与高亮。
-     * ⚠️ 以前这里是 `karaokeTimer` + `karaokeToken`（定时器那套），已整体删除。
+     * ⭐ **这一句的词块边界**（逐词高亮用）。
+     *
+     * · `starts` = 逐词时间戳（毫秒）；为 `null` 时用 `fracs`（0–1 的相对落点）
+     * · 判据只有一条：`currentTime < 落点 × (duration)` ⇒ 这个词 50%
+     * · `src` 用来确认"播放器里装的还是这一条"
+     *
+     * ⚠️ 不需要时长数据、不需要预建表：`duration` 由播放器在播放时报上来。
      */
-    highlight: null as null | {
+    hl: null as null | {
       articleId: string
-      starts: number[]
+      src: string
+      starts: number[] | null
+      fracs: number[]
       count: number
       levels: number[]
       frameMs: number
       durationMs: number
-      /** ⭐ 墙钟兜底的锚点（起播时刻；读不到进度时用它推进） */
       startedAt: number
-      /** ⭐ 只打一次诊断日志 */
       logged: boolean
-      /** ⭐ 只弹一次诊断 toast */
       toasted: boolean
     },
     /** 每句的逐词时间戳 + 响度包络（拿过一次就记住；null = 这句没有） */
@@ -1346,9 +1347,7 @@ Page({
         this.setData({ paused: false })
         const slide = this.data.slides[this.data.active]
         if (slide) {
-          this.startKaraoke(slide, this.scratch.timing[slide.articleId] ?? null, {
-            fromMs: playbackTime() * 1000,
-          })
+          this.startKaraoke(slide, this.scratch.timing[slide.articleId] ?? null)
         }
         return
       }
@@ -1579,9 +1578,7 @@ Page({
          * ⭐ 继续播放：把**暂停点**传进去，逐词高亮从那里接着走
          *    （否则 estimate 分支会从第一个词重新开始 —— 用户 2026-12-03 报的）。
          */
-        this.startKaraoke(slide, this.scratch.timing[slide.articleId] ?? null, {
-          fromMs: playbackTime() * 1000,
-        })
+        this.startKaraoke(slide, this.scratch.timing[slide.articleId] ?? null)
         return
       }
       pauseAudio()
@@ -1620,8 +1617,8 @@ Page({
    */
   armHighlightWatchdog() {
     this.stopHighlightWatchdog()
-    this.scratch.highlightTimer = setInterval(() => {
-      if (!this.scratch.highlight || !this.data.playingId) return
+    this.scratch.hlTimer = setInterval(() => {
+      if (!this.scratch.hl || !this.data.playingId) return
       /** 事件正常（1 秒内来过）就不插手 */
       if (Date.now() - this.scratch.lastProgressAt < 1000) return
       this.tickHighlight({ currentTime: playbackTime(), duration: currentAudioDuration() })
@@ -1629,9 +1626,9 @@ Page({
   },
 
   stopHighlightWatchdog() {
-    if (this.scratch.highlightTimer !== null) {
-      clearInterval(this.scratch.highlightTimer)
-      this.scratch.highlightTimer = null
+    if (this.scratch.hlTimer !== null) {
+      clearInterval(this.scratch.hlTimer)
+      this.scratch.hlTimer = null
     }
   },
 
@@ -1771,195 +1768,122 @@ Page({
    *    真正的"现在读到哪"在 `tickHighlight` 里按 `currentTime` 判。
    *    以前那套「定时器 + 墙钟 + 中途换时钟源」正是"高亮先跑 / 往回跳"的来源。
    */
+  /**
+   * ⭐⭐ **准备这一句的「词块边界」**——只用三样东西：
+   *    ① `slide.words`（词）
+   *    ② 有逐词时间戳（`env.starts`）就用**毫秒**边界
+   *    ③ 没有就退成**比例边界**（0–1），播放时再乘播放器自己的 `duration`
+   *
+   * ⚠️ 不再需要"卡片时长 / 服务端时长 / 落点表补建"那一套：
+   *    比例边界 × `InnerAudioContext.duration` 就是绝对时间，
+   *    而 `duration` 播放器迟早会给 —— 它到之前一个词都不半透就是了。
+   */
   startKaraoke(
     slide: Slide,
     env?: { starts: number[]; frameMs: number; levels: number[] } | null,
-    opts: { fromMs?: number; durationMs?: number } = {},
   ) {
     const words = slide.words
-    /**
-     * ⭐⭐ **时长不能只信 `slide.durationMs`**（2026-12-04 真机的"第二句高亮失效"）。
-     *
-     * ⚠️ `ArticleCard.audio.durationMs` **允许为 null**（老内容在迁移前入库、
-     *    库里没量过时长）⇒ `slide.durationMs` 就成了 0 ⇒ 原来那句
-     *    `if (words.length === 0 || duration <= 0) return` 直接把它挡掉：
-     *    声音照样播，但**落点表根本没建**，高亮一次都不亮。
-     *    （第一句是"今日推荐"，通常新内容、有时长；后面句库里就有老内容。）
-     * ⇒ 依次退回：① 逐词时间戳自带的总长 ② 播放器报的 duration。
-     */
-    const realDur = Math.round(currentAudioDuration() * 1000)
-    const cardDur = Number(slide.durationMs) || 0
-    const passedDur = Math.round(opts.durationMs ?? 0)
-    const duration = cardDur > 0 ? cardDur : passedDur > 0 ? passedDur : realDur
     if (words.length === 0) {
-      this.scratch.highlight = null
+      this.scratch.hl = null
       return
     }
-    const hasEnv = !!env && env.starts.length === words.length
-    if (!hasEnv && duration <= 0) {
-      /** 既没有逐词时间戳、也拿不到时长 ⇒ 只能放弃（并留一条诊断） */
-      /**
-       * ⚠️ **不永久放弃**：这一帧拿不到时长，不代表后面拿不到 ——
-       *    `tickHighlight` 会在收到第一个 `duration > 0` 的进度事件时**现场补建**。
-       */
-      if (!this.scratch.highlightSkipLogged) {
-        this.scratch.highlightSkipLogged = true
-        console.log(
-          '[karaoke] 待建 article=' + slide.articleId.slice(0, 8) +
-            ' words=' + words.length + ' cardDur=' + cardDur + ' playerDur=' + realDur,
-        )
-      }
-      this.scratch.highlight = null
-      return
+    const hasReal = !!env && env.starts.length === words.length
+    /**
+     * 比例边界：按「字母数 + 词尾标点停顿」权重均摊 —— 只是每个词的**相对落点**（0–1），
+     * 与音频多长无关，所以不需要任何时长数据。
+     */
+    const weights = words.map((w: string) => {
+      const letters = w.replace(/[^A-Za-z']/g, '').length
+      const pause = /[,.!?;:]$/.test(w) ? 3 : 0
+      return Math.max(1, letters) + pause
+    })
+    const total = weights.reduce((a: number, b: number) => a + b, 0)
+    const fracs: number[] = []
+    let acc = 0
+    for (const w of weights) {
+      fracs.push(acc / total)
+      acc += w
     }
-    /** 有逐词时间戳就用真实的；没有就按「词长 + 标点停顿」均摊出每个词的落点 */
-    let starts: number[]
-    if (hasEnv) {
-      starts = env!.starts
-    } else {
-      const weights = words.map((w) => {
-        const letters = w.replace(/[^A-Za-z']/g, '').length
-        const pause = /[,.!?;:]$/.test(w) ? 3 : 0
-        return Math.max(1, letters) + pause
-      })
-      const total = weights.reduce((a, b) => a + b, 0)
-      starts = []
-      let acc = 0
-      for (const w of weights) {
-        starts.push((acc / total) * duration)
-        acc += w
-      }
-    }
-    this.scratch.highlight = {
+    this.scratch.hl = {
       articleId: slide.articleId,
-      /**
-       * ⭐ **播放器里装的到底是不是这一句** —— 判据比的是解析后的 http(s) 地址
-       * （`article.audio.full` 是 `cloud://` fileID，和播放器里的不是同一个字符串）。
-       */
+      /** 播放器里装的必须还是这一条（换页后自动不匹配 ⇒ 谁都不半透） */
       src: currentAudioSrc(),
-      starts,
+      /** 毫秒边界（有逐词时间戳时），否则 null ⇒ 用比例边界 */
+      starts: hasReal ? env!.starts : null,
+      fracs,
       count: words.length,
       levels: env?.levels ?? [],
       frameMs: env?.frameMs ?? 0,
-      /** 播放器/卡片都没给时长时，用"最后一个落点 + 半个词"兜底（只影响 ended 判定） */
-      durationMs: duration > 0 ? duration : (starts[starts.length - 1] ?? 0) + 400,
-      /** ⭐ 墙钟兜底的锚点：起播时刻（只在读不到进度时用） */
-      startedAt: Date.now() - Math.max(0, opts.fromMs ?? 0),
+      durationMs: 0,
+      startedAt: Date.now(),
       logged: false,
       toasted: false,
     }
-    /** 起播那一刻还没读到任何词 ⇒ 视图先清空（全部 100%），下一帧按 currentTime 算 */
     this.setData({ npDims: [] })
-    /** ⭐ 起播瞬间 `currentTime` 还是 0 ⇒ 从这里算出的就是"全部半透" */
-    const fromMs = Math.max(0, opts.fromMs ?? 0)
-    let idx = -1
-    for (let i = 0; i < starts.length; i++) if (fromMs >= (starts[i] ?? 0)) idx = i
-    this.setData({ activeWordId: slide.articleId, activeWord: idx })
-    /** ⭐ 事件不来时的兜底通道（见 armHighlightWatchdog） */
-    this.armHighlightWatchdog()
   },
 
   /**
-   * ⭐⭐ **播放器报一次进度 ⇒ 推进一次高亮**（`onTimeUpdate` 回调）。
-   *
-   * ⚠️ 判据全部来自播放器：`duration` 到了就是"全部高亮"，`currentTime` 就是落点。
-   *    不插值、不估算、不换时钟源 —— 报多少算多少。
-   * ⚠️ 只在"当前这句正在播"时才动，避免别的播放（试听我的录音 / 点词发音）串进来。
-   */
-  /**
-   * ⭐⭐ **播放器报一次进度 ⇒ 重算每个词该不该 50%**（`onTimeUpdate` 回调）。
-   *
-   * 规则只有一条（用户 2026-12-04 定）：
+   * ⭐⭐ **每收到一次播放进度，就用播放器自己的数算一遍每个词该不该 50%**。
    *
    *     默认全部 100%；
-   *     只有「播放器里装的正是这一句的音频」且「currentTime < 该词的时间戳」⇒ 这个词 50%
+   *     url 相等 且 currentTime < 该词的落点  ⇒ 这个词 50%
    *
-   * ⚠️ "播放器里装的是哪一条"用 `currentAudioSrc()`（我们自己记的、可靠的），
-   *    不读 `InnerAudioContext.src`（那个属性实测会读回空串）。
-   * ⚠️ 不做估算、不换时钟源、不单调修正 —— 播放器报多少就是多少。
-   */
-  /**
-   * ⭐⭐ **每收到一次播放进度，就重算「哪些词还该是 50%」**。
+   * 落点怎么来：
+   *   · 有逐词时间戳 ⇒ 直接用毫秒边界；
+   *   · 没有          ⇒ 比例边界 × **播放器报的 duration**（`InnerAudioContext.duration`）。
    *
-   * 判据（用户 2026-12-04 定，就这一条）：
-   *
-   *     url 相等  且  currentTime < 该词的 startedAt + 1ms   ⇒ 该词 50%
-   *     其余一律 100%
-   *
-   * ⚠️ `url` 用 `currentAudioSrc()`（我们自己记的最后一次设进去的地址）；
-   *    不读 `InnerAudioContext.src` —— 那个属性实测会读回空串。
-   * ⚠️ url 不相等 ⇒ **一个词都不该 50%**，并且要把已画的清掉（否则会留着上一句的半透）。
+   * ⚠️ 不需要任何服务端字段、不需要预建表、不需要卡片时长：
+   *    `duration` 播放器迟早会报，报到之前一个词都不半透。
+   * ⚠️ url 不相等（换页 / 停播）⇒ 清空，谁都不 50%。
    */
   tickHighlight(p: { currentTime: number; duration: number }) {
-    let h = this.scratch.highlight
-    /**
-     * ⭐⭐ **没有落点表 ⇒ 用这次事件里的 duration 现场补建**（用户 2026-12-04 定位到的 no-track）。
-     *
-     * ⚠️ 起播那一刻 `slide.durationMs` 与播放器 `duration` **都可能还是 0**
-     *    （卡片没量过时长 + 播放器刚 load），那时建不出落点表；
-     *    但 `onTimeUpdate` 随后会带着真实 duration 来 —— 就在这里补。
-     */
-    if (!h && this.data.playingId) {
-      const slide = this.data.slides.find((x) => x.articleId === this.data.playingId)
-      if (slide && p.duration > 0) {
-        this.startKaraoke(slide, this.scratch.timing[slide.articleId] ?? null, {
-          durationMs: Math.round(p.duration * 1000),
-        })
-        h = this.scratch.highlight
-      }
-    }
-    if (!h) return
-    if (this.data.playingId !== h.articleId) {
-      if (this.data.npDebug !== 'id-mismatch') this.setData({ npDebug: 'id-mismatch' })
-      return
-    }
+    const hl = this.scratch.hl
+    if (!hl) return
+    if (this.data.playingId !== hl.articleId) return
 
-    /** ① url 必须相等（含"两边都非空"）—— 不等就清空，谁都不 50% */
+    /** ① 播放器里装的必须还是这一条 */
     const live = currentAudioSrc()
-    if (!live || !h.src || live !== h.src) {
-      const dbg = 'src-mismatch live=' + (live ? 'y' : 'n') + ' h=' + (h.src ? 'y' : 'n')
-      if (this.data.npDebug !== dbg) this.setData({ npDebug: dbg })
+    if (!live || !hl.src || live !== hl.src) {
       if (this.data.npDims.length > 0) this.setData({ npDims: [] })
       return
     }
 
-    /**
-     * ⭐⭐ **播放器没在响 ⇔ 一个词都不该 50%**（除非用户是主动暂停，那种要"冻结在一词上"）。
-     * ⚠️ 真机上出现过"换到第二句后全部词停在 50% 再也不动"（用户 2026-12-04 报的"全黑"）：
-     *    那说明播放器其实没起来（或已被停），而 npDims 还留着上一帧——这里直接兜掉。
-     */
-    if (!isAudioPlaying() && !this.data.paused) {
-      if (this.data.npDims.length > 0) this.setData({ npDims: [] })
-      return
-    }
+    const t = Math.max(0, p.currentTime)
+    /** ② 每个词的落点（秒）：有真实时间戳用毫秒，没有就用 比例 × duration */
+    const dims: boolean[] =
+      hl.starts !== null
+        ? hl.starts.map((ms: number) => t * 1000 < ms + 1)
+        : p.duration > 0
+          ? hl.fracs.map((f: number) => t < f * p.duration)
+          : []
 
-    /** ② 毫秒对齐，+1ms 是给浮点误差留的余量 */
-    const t: number = Math.max(0, p.currentTime * 1000)
-    const dims: boolean[] = h.starts.map((s: number) => t < s + 1)
-    {
-      const dbg =
-        't=' + Math.round(t) + ' d=' + (p.duration || 0).toFixed(1) +
-        ' n=' + h.count + ' dim=' + dims.filter(Boolean).length +
-        ' play=' + (isAudioPlaying() ? 'Y' : 'N') +
-        /** ⭐ 播的是本地文件还是远端流 —— 远端流要等元数据才有时长，正是"一半才亮"的来源 */
-        ' s=' + (/^https?:/i.test(currentAudioSrc()) ? 'REMOTE' : 'local')
-      if (this.data.npDebug !== dbg) this.setData({ npDebug: dbg })
-    }
-    if (dims.length !== this.data.npDims.length || dims.some((d: boolean, i: number) => d !== this.data.npDims[i])) {
+    /** ③ 只在变化时 setData */
+    if (
+      dims.length !== this.data.npDims.length ||
+      dims.some((d: boolean, i: number) => d !== this.data.npDims[i])
+    ) {
       this.setData({ npDims: dims })
     }
+    /** 诊断条（定位完删） */
+    {
+      const dbg =
+        't=' + Math.round(t * 1000) + ' d=' + (p.duration || 0).toFixed(1) +
+        ' n=' + hl.count + ' dim=' + dims.filter(Boolean).length +
+        ' play=' + (isAudioPlaying() ? 'Y' : 'N') +
+        ' s=' + (/^https?:/i.test(live) ? 'REMOTE' : 'local')
+      if (this.data.npDebug !== dbg) this.setData({ npDebug: dbg })
+    }
 
-    /** 响度包络（同样只按播放器报的进度查格） */
-    if (h.levels.length > 0 && h.frameMs > 0 && p.currentTime > 0) {
-      const li = Math.floor(t / h.frameMs)
-      const lv = Math.max(0, Math.min(1, Number(h.levels[li] ?? 0)))
+    /** ④ 响度包络：同一个 currentTime 查格 */
+    if (hl.levels.length > 0 && hl.frameMs > 0 && p.duration > 0) {
+      const li = Math.floor((t * 1000) / hl.frameMs)
+      const lv = Math.max(0, Math.min(1, Number(hl.levels[li] ?? 0)))
       const next = Math.round((0.22 + lv * 0.78) * 100) / 100
       if (Math.abs(next - this.data.npLevel) >= 0.03) this.setData({ npLevel: next })
     }
 
-    /** 播到结尾 ⇒ 收尾（下一帧起 npDims 清空，词块全部 100%） */
-    const dur = p.duration > 0 ? p.duration : h.durationMs / 1000
-    if (dur > 0 && p.currentTime >= dur - 0.05) this.finishPlayback(h.articleId)
+    /** ⑤ 播到结尾 ⇒ 收尾（下一帧 npDims 清空，全部 100%） */
+    if (p.duration > 0 && p.currentTime >= p.duration - 0.05) this.finishPlayback(hl.articleId)
   },
 
   /**
@@ -1999,7 +1923,7 @@ Page({
    * ⚠️ `keepWord = true`：暂停时**保留**当前词的高亮（那是"停在哪"的唯一视觉线索）。
    */
   stopKaraoke(keepWord = false) {
-    this.scratch.highlight = null
+    this.scratch.hl = null
     this.stopHighlightWatchdog()
     /** ⭐ 没有"这一句"了 ⇒ 视图清空，词块回到 100% */
     if (this.data.npDims.length > 0) this.setData({ npDims: [] })

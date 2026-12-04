@@ -339,7 +339,7 @@ const EXEMPTIONS: Exemption[] = [
   },
   {
     audit: '—',
-    file: 'apps/server/src/services/backfill-audio-ms.ts',
+    file: 'apps/server/scripts/backfill-audio-ms.ts',
     tables: ['articles'],
     why: '一次性回填：把标准音时长写进 articles.standard_audio_ms（0063 新增的列）。⚠️ 它只写这一列、只补空值 ✓ 而且从对象存储读音频（不读遗留的 content/ ✓）。⭐ 为什么是一次性的：新内容的时长在 admin 上传那一刻就写好了（services/standard-audio.ts 的 storeStandardAudio ✓）—— 只有 0063 之前入库的行需要补 ✓',
   },

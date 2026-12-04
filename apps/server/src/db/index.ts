@@ -497,23 +497,6 @@ export async function initDatabase(): Promise<void> {
     console.error('[db] 商品目录初始化失败（不影响服务启动）：', (err as Error).message)
   }
 
-  /**
-   * ⭐ **一次性运维开关：回填标准音时长**（`BACKFILL_AUDIO_MS=true`）。
-   *
-   * ⚠️ 云托管容器**没有 exec 通道**，命令行那条路（`audio:backfill`）只能在本地跑；
-   *    而这一列缺值 ⇒ 卡片下发的 `audio.durationMs` 为 null
-   *    ⇒ 客户端逐词高亮没有时长可用 ⇒ 表现为「播到一半才开始亮」。
-   * ⚠️ 跑完就把开关撤掉（每次启动都会遍历一遍空值行，量小但没必要常开）。
-   */
-  if (env.BACKFILL_AUDIO_MS) {
-    try {
-      const { backfillAudioMs } = await import('../services/backfill-audio-ms')
-      await backfillAudioMs()
-    } catch (err) {
-      console.error('[db] 回填音频时长失败：', (err as Error).message)
-    }
-  }
-
   if (!env.AUTO_MIGRATE) {
     console.log('[db] AUTO_MIGRATE 未开启，跳过迁移')
     return
