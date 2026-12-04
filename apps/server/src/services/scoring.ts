@@ -10,6 +10,7 @@ import { getEngine } from '../engines'
 import { EngineRejectedError } from '../engines/types'
 import { getStorage } from '../storage'
 import { trackInvalid } from './submission'
+import { MAX_INVALID_PER_DAY } from '@jushuo/shared'
 import { releaseChallengeEnergy } from './energy'
 import { settle } from './settle'
 import { loadArticleRefText } from './content'
@@ -477,6 +478,54 @@ void previousBest
  * ⚠️ 导出给路由用 —— 「重跑次数用尽」是路由发现的，但它得走同一套收尾逻辑。
  */
 /**
+ * ⭐⭐ **无效提交的防刷闸门**（`MAX_INVALID_PER_DAY`）。
+ *
+ * 为什么必须有：**无效的提交不扣能量**（判定发生在锁能量之前 —— 用户没拿到成绩，
+ * 不该为它付费）。但每撞一次我们就真金白银调了一次讯飞 ⇒ 完全免费的话，
+ * 「随便传一段静音」可以无限刷我们的引擎账单。
+ * ⇒ 计次，连撞到上限当天就不受理（判据与 prd 的「无效提交」一节一致）。
+ *
+ * ⚠️ 只在**引擎判无效 / 内容不符**时计；读音频失败、网络异常**不计**
+ *    —— 那是我们的问题，不该罚用户。
+ * ⚠️ 日期用 UTC 的 `YYYY-MM-DD`（与 fail() 原来那段同一口径），换口径会让
+ *    "今天"在跨零点时不一致。
+ */
+function todayUtc(now: Date = new Date()): string {
+  return now.toISOString().slice(0, 10)
+}
+
+/** 今天已经无效了几次 / 是否已被封停（**只读**，提交前先问它，避免白调一次讯飞） */
+export async function readInvalidToday(userId: number): Promise<{ count: number; blocked: boolean }> {
+  const [u] = await db
+    .select({ c: users.invalidCount, d: users.invalidDate })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1)
+  if (!u) return { count: 0, blocked: false }
+  const day = todayUtc()
+  const count = u.d === day ? u.c : 0
+  return { count, blocked: count >= MAX_INVALID_PER_DAY }
+}
+
+/** 记一次无效提交，返回计数与是否已到封停线 */
+export async function recordInvalidSubmission(userId: number): Promise<{ count: number; blocked: boolean }> {
+  const [u] = await db
+    .select({ c: users.invalidCount, d: users.invalidDate })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1)
+  if (!u) return { count: 0, blocked: false }
+  const day = todayUtc()
+  const next = trackInvalid(u.c, u.d, day)
+  await db
+    .update(users)
+    .set({ invalidCount: next.count, invalidDate: day })
+    .where(eq(users.id, userId))
+  if (next.blocked) console.warn(`[scoring] 当日无效提交超限 user=${userId}`)
+  return next
+}
+
+/**
  * ⭐ **清掉过期的「无效提交」行**（2026-12-04 定）—— `submissions` 的删除只允许在这里。
  *
  * 为什么无效的行要先留着再删，而不是判出来就删：
@@ -629,18 +678,9 @@ export async function markScoringFailed(submissionId: string, reason: string): P
       .catch((e: Error) => console.warn('[scoring] 删除无效音频失败:', e.message))
   }
 
-  // ⭐ 无效提交计数（防刷）—— 复用原来同步版本的行为：
-  //    连续读不出有效语音就当天封停，否则「随便传个静音」是免费的。
-  //    ⚠️ 只在**引擎判无效**时计，读音频失败（网络/对象存储）不计 ——
-  //       那是我们的问题，不该罚用户。
+  // ⭐ 无效提交计数（防刷）—— 判据见 recordInvalidSubmission 的说明。
   if (failed && kind === 'invalid') {
-    const [u] = await db.select().from(users).where(eq(users.id, failed.userId)).limit(1)
-    if (u) {
-      const day = new Date().toISOString().slice(0, 10)
-      const { count, blocked } = trackInvalid(u.invalidCount, u.invalidDate, day)
-      await db.update(users).set({ invalidCount: count, invalidDate: day }).where(eq(users.id, u.id))
-      if (blocked) console.warn(`[scoring] 当日无效提交超限 user=${u.id}`)
-    }
+    await recordInvalidSubmission(failed.userId)
   }
 }
 

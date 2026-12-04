@@ -17,7 +17,7 @@ import { env } from '../env'
 import { assertAudioKeyOwnedBy, assertAudioUrlMatchesKey, makeSubmissionId } from '../services/audio-key'
 import { releaseChallengeEnergy, holdChallengeEnergyIn, readEnergy } from '../services/energy'
 import { getBestExcluding, getLeaderboardAround, getRank } from '../services/leaderboard'
-import { claimStaleScoring, computeSubmission, finalizeScored, markScoringFailed, MAX_SCORING_ATTEMPTS, runScoring } from '../services/scoring'
+import { claimStaleScoring, computeSubmission, finalizeScored, markScoringFailed, readInvalidToday, recordInvalidSubmission, MAX_SCORING_ATTEMPTS, runScoring } from '../services/scoring'
 import { EngineRejectedError } from '../engines/types'
 import { sentenceCookiesOf } from '../services/cookies'
 import { confirmSubmission } from '../services/confirm'
@@ -333,6 +333,26 @@ submissionsRoutes.openapi(submitRoute, async (c) => {
    * ⚠️ 用完**不再扣**：能量是在下面的事务里才真正锁住的，这里只是「够不够」的快照；
    *    并发下仍以事务里的 `holdChallengeEnergyIn` 为准。
    */
+  /**
+   * ⭐⭐ **无效提交的防刷闸门**（2026-12-04 补）。
+   *
+   * 无效判定发生在锁能量**之前** ⇒ 无效**不扣能量**（用户没拿到成绩，不该付费）。
+   * 但每撞一次我们就真调了一次讯飞 —— 完全免费就能被无限刷。
+   * ⇒ 当天连撞到上限就先拒掉，**连讯飞都不调**。
+   * ⚠️ 放在 `computeSubmission` 之前：被拦的人不该再花我们一次引擎钱。
+   */
+  const invalidToday = await readInvalidToday(userId)
+  if (invalidToday.blocked) {
+    return c.json(
+      {
+        ok: false,
+        code: 'TOO_MANY_INVALID',
+        error: '今天有太多次录音不合法，明天再来',
+      },
+      429,
+    )
+  }
+
   const energyNow = await readEnergy(userId)
   if (energyNow <= 0) {
     return c.json(
@@ -356,12 +376,16 @@ submissionsRoutes.openapi(submitRoute, async (c) => {
      * · 我们这边的问题（读音频 / 归一化 / 网络）⇒ 500，用户重试即可
      */
     if (err instanceof EngineRejectedError) {
+      // ⭐ 引擎判无效：**不扣能量**，但记一次（防刷闸门，见 readInvalidToday）
+      await recordInvalidSubmission(userId).catch(() => {})
       return c.json({ ok: false, code: err.code, error: err.message }, 400)
     }
     console.error('[submissions] 检测失败 id=' + submissionId + '：' + (err as Error).message)
     return c.json({ ok: false, error: '检测服务暂时不可用，请稍后重试' }, 500)
   }
   if (computed.invalid) {
+    // ⭐ 内容不符：同上 —— 不扣能量，但记一次
+    await recordInvalidSubmission(userId).catch(() => {})
     return c.json(
       { ok: false, code: computed.invalid, error: '这次没听清你读的是这句，对照原文重读' },
       400,
