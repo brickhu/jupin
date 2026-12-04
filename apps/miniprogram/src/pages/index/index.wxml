@@ -49,10 +49,6 @@
       </view>
       <view wx:else class="sl" style="background:{{phase === 'idle' && !(index === active && slideLoading) ? item.bg : 'var(--tk-page, #ffffff)'}};color:{{phase === 'idle' && !(index === active && slideLoading) ? item.fg : 'var(--tk-page-on, #131311)'}};padding-top:{{navTop}}px"
             data-i="{{index}}" bindtap="onSlideTap">
-        <!-- ⚠️ 临时诊断（定位逐词高亮用）：定位完删 -->
-        <view wx:if="{{index === active}}" style="position:relative;z-index:99;text-align:center;padding-top:8rpx">
-          <text style="display:inline-block;padding:8rpx 24rpx;border-radius:12rpx;background:#ff0000;color:#ffffff;font-size:24rpx;line-height:34rpx">{{npDebug}}</text>
-        </view>
         <!-- ⭐ 这一屏的标准音还在取 ⇒ 空空的系统底色 + 居中转圈（用户 2026-12-03 定） -->
         <view wx:if="{{index === active && slideLoading}}" class="sl-load">
           <view class="sl-load-spin rc-spin"></view>

@@ -424,8 +424,6 @@ Page({
      *    这里直接给**每个词一个布尔值**，视图不做任何计算。换页/停播清空 ⇒ 全部 100%。
      */
     npDims: [] as boolean[],
-    /** ⚠️ 临时诊断显示（定位"高亮不亮"用，定位完删） */
-    npDebug: 'init' as string,
     /** ⭐ pb 顶部录音的可播地址（**来自参与记录**，服务端已解析好） */
     checkAudioSrc: '',
     /** ⭐ 待确认面板的确认按钮正在请求 */
@@ -1820,8 +1818,6 @@ Page({
       levels: env?.levels ?? [],
       frameMs: env?.frameMs ?? 0,
       durationMs: 0,
-      logged: false,
-      toasted: false,
     }
     /**
      * ⭐ **起播瞬间 = currentTime 还是 0 ⇒ 所有词 100%**。
@@ -1829,7 +1825,6 @@ Page({
      * `activeWord = count - 1`（没有任何下标大于它）。
      * ⚠️ 不能留 -1：那会让**每一个词**都进 50%。
      */
-    ;(this.scratch as unknown as { awTrace?: string }).awTrace = ''
     this.setData({ activeWord: words.length - 1, activeWordId: slide.articleId })
     this.armHighlightWatchdog()
   },
@@ -1892,24 +1887,6 @@ Page({
     if (idx !== this.data.activeWord) patch.activeWord = idx
     if (hl.articleId !== this.data.activeWordId) patch.activeWordId = hl.articleId
     if (Object.keys(patch).length > 0) this.setData(patch)
-    /** 诊断条（定位完删） */
-    {
-      /** ⭐ 轨迹：aw 每次变化记一个字符 —— 一张截图就能看出它动没动、动到哪 */
-      const sc = this.scratch as unknown as { awTrace?: string }
-      const last = (sc.awTrace ?? '').slice(-1)
-      const ch = idx < 0 ? 'x' : idx.toString(36)
-      if (ch !== last && sc.awTrace !== undefined && sc.awTrace.length < 24) sc.awTrace += ch
-      const dbg =
-        't=' + Math.round(t * 1000) + ' d=' + (p.duration || 0).toFixed(1) +
-        ' n=' + hl.count + ' aw=' + idx +
-        ' play=' + (isAudioPlaying() ? 'Y' : 'N') +
-        ' t=' + t.toFixed(1) +
-        ' pz=' + (this.data.paused ? 'Y' : 'N') +
-        ' pid=' + (this.data.playingId ? 'Y' : 'N') +
-        ' tr=' + (sc.awTrace ?? '')
-      if (this.data.npDebug !== dbg) this.setData({ npDebug: dbg })
-    }
-
     /** ④ 响度包络：同一个 currentTime 查格 */
     if (hl.levels.length > 0 && hl.frameMs > 0 && p.duration > 0) {
       const li = Math.floor((t * 1000) / hl.frameMs)
