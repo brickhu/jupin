@@ -56,7 +56,7 @@
         <!-- ⭐ 原声播放期间：整屏一层很淡的呼吸光（跟着"在放声音"这件事脉动，不代表真实振幅） -->
         <view class="pulse {{playingId === item.articleId || playingMine === item.articleId ? 'pulse-on' : ''}}"></view>
         <view wx:if="{{!(index === active && slideLoading)}}" class="sl-body" style="padding-top:{{item.bodyTopRpx}}rpx">
-          <view class="sl-words {{phase === 'checking' ? 'sl-words-dim' : ''}} {{phase === 'checking' && !checkPanel.visible ? 'sl-words-scan' : ''}}">
+          <view class="sl-words {{phase === 'checking' ? 'sl-words-dim' : ''}} {{phase === 'checking' && !checkPanel.visible ? 'sl-words-scan' : ''}} {{npBuffering && phase === 'idle' ? 'sl-words-buffering' : ''}}">
             <view wx:for="{{item.parts}}" wx:for-item="p" wx:key="index" class="sl-token"
                   style="font-size:{{item.fontRpx}}rpx">
               <text wx:if="{{p.lead}}" class="sl-punct">{{p.lead}}</text>
@@ -66,7 +66,7 @@
                 · 暂停时 activeWord 冻结在"读到哪"，所以暂停后读过的仍是 100%
               -->
               <text wx:if="{{p.word}}"
-                    class="sl-word {{playingId === item.articleId && !paused && index > activeWord ? 'sl-word-dim' : ''}} {{playingId === item.articleId && !paused && index === activeWord ? 'sl-word-read' : ''}} {{phase === 'pb' && item.articleId === checkArticleId ? checkWordCls[index] : ''}}"
+                    class="sl-word {{playingId === item.articleId && !paused && !npBuffering && index > activeWord ? 'sl-word-dim' : ''}} {{playingId === item.articleId && !paused && !npBuffering && index === activeWord ? 'sl-word-read' : ''}} {{phase === 'pb' && item.articleId === checkArticleId ? checkWordCls[index] : ''}}"
                     data-wi="{{index}}" catchtap="onWordTap">{{p.word}}</text>
               <text wx:if="{{p.trail}}" class="sl-punct">{{p.trail}}</text>
             </view>

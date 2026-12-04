@@ -23,7 +23,7 @@ import { BASE_URL } from '../../config'
 import { resolveCloudFileUrl } from '../cloud-file'
 
 /** 拿不到 onPlay / onError 时的兜底：不能让调用方永远挂着 */
-const PLAY_TIMEOUT_MS = 4_000
+const PLAY_TIMEOUT_MS = 10_000
 
 /** 唯一那个播放器实例 —— 模块级，跨页面复用 */
 let audio: WechatMiniprogram.InnerAudioContext | null = null
@@ -77,6 +77,31 @@ function clearStopTimer(): void {
  *    才允许用它的 currentTime 决定这一句的词块样式（用户 2026-12-04 定）。
  * ⚠️ 不能拿 `article.audio.full` 比 —— 那是 `cloud://` fileID，播放器里装的是解析后的 url。
  */
+/**
+ * ⭐ **已缓冲到哪一秒**（`InnerAudioContext.buffered`，只读）。
+ *
+ * 官方语义：「仅保证当前播放时间点到此时间点内容已缓冲」。
+ * ⚠️ 它是**秒**，不是字节/百分比；和 `duration` 比才知道是不是整条都下完了。
+ * ⚠️ 本地文件通常一开始就等于 `duration`；**边下边播**时它才慢慢长。
+ */
+export function currentAudioBuffered(): number {
+  const b = Number(audio?.buffered)
+  return Number.isFinite(b) && b > 0 ? b : 0
+}
+
+/** ⭐ 是否整条都已缓冲（拿不到 duration 时一律认为没好，让调用方等） */
+export function isFullyBuffered(): boolean {
+  const d = currentAudioDuration()
+  if (d <= 0) return false
+  return currentAudioBuffered() >= d - 0.05
+}
+
+let bufferingHandler: ((b: boolean) => void) | null = null
+/** ⭐ 订阅"正在等缓冲"这个状态（页面据此给词块加呼吸动画） */
+export function setBufferingHandler(cb: (b: boolean) => void): void {
+  bufferingHandler = cb
+}
+
 export function currentAudioDuration(): number {
   const d = Number(audio?.duration)
   return Number.isFinite(d) && d > 0 ? d : 0
@@ -256,6 +281,7 @@ export function playAudioUrl(
     a.offEnded?.()
 
     a.onCanplay(() => {
+      /* ⚠️ 起播统一走 startWhenBuffered（见下面的说明） */
       /**
        * ⚠️⚠️ **对不上号就别出声** ✗（⭐ 2026-10-10 加 ✓）
        *    ⭐ 这正是"用户在取音期间点了录音"的那个窗口 ✓ ——
@@ -315,11 +341,7 @@ export function playAudioUrl(
     activeSrc = src
     // ⚠️ 兜底：部分机型不触发 canplay
     setTimeout(() => {
-      try {
-        a.play()
-      } catch {
-        /* ignore */
-      }
+      startWhenBuffered(a, () => myGen === generation)
     }, 300)
     /**
      * ⚠️ **兜底确认"真的在播"**：`onPlay` 在部分机型（尤其是**同一条重播**、
@@ -340,6 +362,42 @@ export function playAudioUrl(
     setTimeout(() => settle(resolve), PLAY_TIMEOUT_MS)
 
   })
+}
+
+/**
+ * ⭐⭐ **整条缓冲完再播**（用户 2026-12-04 定）。
+ *
+ * 官方语义：`buffered` = 「仅保证当前播放时间点到此时间点内容已缓冲」。
+ * 它小于 `duration` ⇒ **后面那截还没下来**，这时候播会在中途卡一下，
+ * 而逐词高亮的"读到哪"也会和声音对不上。
+ *
+ * ⇒ 没下完就**不播**：每 100ms 看一次，直到 `buffered >= duration`。
+ *   期间通过 `bufferingHandler` 通知页面（词块做 50%↔100% 呼吸）。
+ *
+ * ⚠️ 必须有上限（8s）：远端流可能永远到不了"全缓冲"，不能把用户永远挡在这里。
+ * ⚠️ `alive()` 用来判"这一路还需不需要播"（换页/停播时代次已变 ⇒ 放弃）。
+ */
+function startWhenBuffered(a: WechatMiniprogram.InnerAudioContext, alive: () => boolean): void {
+  let waited = 0
+  const tick = (): void => {
+    if (!alive()) {
+      bufferingHandler?.(false)
+      return
+    }
+    if (isFullyBuffered() || waited >= 8000) {
+      bufferingHandler?.(false)
+      try {
+        a.play()
+      } catch {
+        /* 交给调用方的超时兜底 */
+      }
+      return
+    }
+    if (bufferingHandler) bufferingHandler(true)
+    waited += 100
+    setTimeout(tick, 100)
+  }
+  tick()
 }
 
 /**
@@ -436,6 +494,7 @@ export function resumeAudio(): void {
 export function stopAndResetAudio(): void {
   clearStopTimer()
   activeSrc = ''
+  bufferingHandler?.(false)
   generation++
   const a = audio
   if (!a) return
@@ -462,6 +521,7 @@ export function stopAndResetAudio(): void {
 export function stopAudio(): void {
   clearStopTimer()
   activeSrc = ''
+  bufferingHandler?.(false)
   /**
    * ⭐⭐ **先把代次 +1** ✗（⭐ 2026-10-10 加 ✓）——
    *    ⚠️ 顺序要紧：⭐ 必须**在 `stop()` 之前** ✓

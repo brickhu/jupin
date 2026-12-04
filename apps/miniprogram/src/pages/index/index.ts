@@ -17,7 +17,7 @@ import {
   setFavorite,
 } from '../../lib/api/client'
 import { ensureLocalAudio, hasLocalAudio, isAudioLoading } from '../../lib/audio/standard'
-import { currentAudioDuration, currentAudioSrc, isAudioPlaying, pauseAudio, playbackTime, playAudioUrl, resumeAudio, setAudioProgressHandler, stopAndResetAudio, stopAudio } from '../../lib/audio/play'
+import { currentAudioDuration, currentAudioSrc, isAudioPlaying, pauseAudio, playbackTime, playAudioUrl, resumeAudio, setAudioProgressHandler, setBufferingHandler, stopAndResetAudio, stopAudio } from '../../lib/audio/play'
 import { AD_FEED_UNIT_ID } from '../../config'
 import { AUTH_RETRY_HINT, ensureAuthed, isAuthed, refreshMe } from '../../lib/auth'
 import { fetchArticleContent } from '../../lib/content'
@@ -424,6 +424,8 @@ Page({
      *    这里直接给**每个词一个布尔值**，视图不做任何计算。换页/停播清空 ⇒ 全部 100%。
      */
     npDims: [] as boolean[],
+    /** ⭐ 正在等整条缓冲完（词块做呼吸，且不置灰） */
+    npBuffering: false,
     /** ⭐ pb 顶部录音的可播地址（**来自参与记录**，服务端已解析好） */
     checkAudioSrc: '',
     /** ⭐ 待确认面板的确认按钮正在请求 */
@@ -651,6 +653,14 @@ Page({
     setAudioProgressHandler((p) => {
       this.scratch.lastProgressAt = Date.now()
       this.tickHighlight(p)
+    })
+    /**
+     * ⭐ **缓冲中**：整块词区做 50%↔100% 呼吸，且**不进入逐词置灰**
+     *    （还没下完就置灰，会和"读到哪"混在一起，看不出到底是在等还是没读到）。
+     */
+    setBufferingHandler((b) => {
+      if (this.scratch.destroyed) return
+      if (this.data.npBuffering !== b) this.setData({ npBuffering: b })
     })
     /**
      * ⚠️ 首屏硬兜底：无论列表/音频/身份卡在哪一步，**最多 8s** 必须撤掉
