@@ -145,8 +145,6 @@ Component({
      */
     recWords: [] as Array<{ text: string; ipa: string }>,
     // ── 粗筛/错误提示（本地小面板，不是组件：它只属于这条流程）──
-    notice: '',
-    noticeVisible: false,
     // ── 出分面板 ──
     panelVisible: false,
     panelState: 'update' as 'update' | 'keep',
@@ -741,6 +739,24 @@ Component({
     async onConfirm() {
       const cache = this.data.scratch.cache
       if (!cache || !cache.audioPath) return
+
+      /**
+       * ⭐⭐ **第一件事：门禁**（用户 2026-12-04 定 —— 门禁永远发生在门外）。
+       *
+       * 判据就一条：**状态还没动**。此刻既没切 `checking`、也没上传、也没扣能量；
+       * 未加入 ⇒ 直接拦下（`ensureAuthed` 自己把人送到加入页），点一下什么都没发生。
+       *
+       * ⚠️ 全站唯一的拦截点就是这里，且只认 `lib/auth` 的 `ensureAuthed()`
+       *    —— 不要在某个函数深处再写一套判断：那不叫门禁，那叫"进门之后被赶出来"。
+       * ⚠️ 也不能放到录音那一步：录音是纯本地动作，不该拦。
+       */
+      const auth = await ensureAuthed()
+      if (auth !== 'joined') {
+        if (auth === 'unknown') wx.showToast({ title: AUTH_RETRY_HINT, icon: 'none' })
+        /** 'not-joined' ⇒ 已经送去加入页了，这里什么都不用做 */
+        return
+      }
+
       /**
        * ⭐⭐ **本地拦截：这条录音已经被服务端判过非法**（2026-12-04 定）。
        *
@@ -777,11 +793,22 @@ Component({
       void this.startSubmit()
     },
 
+    /**
+     * ⭐ **本地提示统一用微信原生弹窗**（用户 2026-12-04 定）。
+     *
+     * ⚠️ 不要为每一种提示各发明一套面板：原生弹窗**自带**遮罩、层级、无障碍与
+     *    系统的"知道了"，而且在任何页面栈位置都不会被别的层盖住。
+     *    自绘的那套只该留在**真的要长得不一样**的地方（比如成绩卡），提示不算。
+     * ⚠️ `showCancel: false`：这是"告知"，不是"选择"——
+     *    带取消按钮会让人以为可以撤销，其实只是关掉。
+     */
     showNotice(message: string) {
-      this.setData({ notice: message, noticeVisible: true })
-    },
-    onNoticeClose() {
-      this.setData({ noticeVisible: false })
+      wx.showModal({
+        title: '提示',
+        content: message,
+        showCancel: false,
+        confirmText: '知道了',
+      })
     },
 
     /**
@@ -827,20 +854,6 @@ Component({
       const { articleId } = this.data
       const cache = this.data.scratch.cache
       if (!articleId || !cache || !cache.audioPath) return
-      /**
-       * ⭐⭐ **全站唯一的用户拦截点就在这里**（用户 2026-12-04 定）。
-       *
-       * 为什么是提交、不是录音：录音是纯本地动作（麦克风 + 本地分析），
-       * 而提交要写服务端数据 —— 只有这里需要"库里必须有我这一行"。
-       * ⚠️ 用 `lib/auth` 的 `ensureAuthed()`，不要在这再写一套判断：
-       *    它已经按"已加入 / 未加入（自己跳加入页）/ 问不到（提示重试）"分好三种结局。
-       */
-      const auth = await ensureAuthed()
-      if (auth !== 'joined') {
-        if (auth === 'unknown') wx.showToast({ title: AUTH_RETRY_HINT, icon: 'none' })
-        /** 'not-joined' ⇒ ensureAuthed 已经把用户送到「加入」页了，这里什么都不用做 */
-        return
-      }
 
       try {
         const up = await uploadAudio(cache.audioPath, { articleId, attemptId: cache.attemptId })
