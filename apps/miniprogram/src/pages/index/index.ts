@@ -17,7 +17,7 @@ import {
   setFavorite,
 } from '../../lib/api/client'
 import { ensureLocalAudio, hasLocalAudio, isAudioLoading } from '../../lib/audio/standard'
-import { currentAudioSrc, pauseAudio, playbackTime, playAudioUrl, resumeAudio, setAudioProgressHandler, stopAndResetAudio, stopAudio } from '../../lib/audio/play'
+import { currentAudioDuration, currentAudioSrc, pauseAudio, playbackTime, playAudioUrl, resumeAudio, setAudioProgressHandler, stopAndResetAudio, stopAudio } from '../../lib/audio/play'
 import { AD_FEED_UNIT_ID } from '../../config'
 import { AUTH_RETRY_HINT, ensureAuthed, isAuthed, refreshMe } from '../../lib/auth'
 import { fetchArticleContent } from '../../lib/content'
@@ -563,6 +563,10 @@ Page({
     pausedAtIdx: -1,
     /** ⭐ 翻屏已发生、等动画结束后再开播（见 onSwiperAnimFinish） */
     pendingPlay: false,
+    /** ⭐ 上一次收到 onTimeUpdate 的时刻（看门狗据此判断"事件是不是没来"） */
+    lastProgressAt: 0,
+    /** ⭐ 高亮看门狗定时器 */
+    highlightTimer: null as ReturnType<typeof setInterval> | null,
     /**
      * ⭐ **逐词高亮的「落点表」**（2026-12-04 起由播放器的 onTimeUpdate 驱动）。
      * `starts[i]` = 第 i 个词在音频里的落点（毫秒）；`null` = 这一屏不参与高亮。
@@ -575,6 +579,8 @@ Page({
       levels: number[]
       frameMs: number
       durationMs: number
+      /** ⭐ 墙钟兜底的锚点（起播时刻；读不到进度时用它推进） */
+      startedAt: number
     },
     /** 每句的逐词时间戳 + 响度包络（拿过一次就记住；null = 这句没有） */
     timing: {} as Record<string, { starts: number[]; frameMs: number; levels: number[] } | null>,
@@ -633,7 +639,10 @@ Page({
      * ⚠️ 挂一次就够（播放器是单例，回调里会先校验 `playingId` 是不是当前这句，
      *    所以换屏、试听录音、点词发音这些都不会串进来）。
      */
-    setAudioProgressHandler((p) => this.tickHighlight(p))
+    setAudioProgressHandler((p) => {
+      this.scratch.lastProgressAt = Date.now()
+      this.tickHighlight(p)
+    })
     /**
      * ⚠️ 首屏硬兜底：无论列表/音频/身份卡在哪一步，**最多 8s** 必须撤掉
      *    「句子正在加载中」，让用户看到内容或错误态 —— 不能永远停在那句话上。
@@ -1593,6 +1602,28 @@ Page({
     }
   },
 
+  /**
+   * ⭐ **进度看门狗**：如果 `onTimeUpdate` 超时没来，就主动问播放器一次
+   * （读不到 currentTime 时 tickHighlight 内部会退回墙钟）。
+   * ⚠️ 只在"正在播"时跑，停播/换页会清掉。
+   */
+  armHighlightWatchdog() {
+    this.stopHighlightWatchdog()
+    this.scratch.highlightTimer = setInterval(() => {
+      if (!this.scratch.highlight || !this.data.playingId) return
+      /** 事件正常（1 秒内来过）就不插手 */
+      if (Date.now() - this.scratch.lastProgressAt < 1000) return
+      this.tickHighlight({ currentTime: playbackTime(), duration: currentAudioDuration() })
+    }, 250)
+  },
+
+  stopHighlightWatchdog() {
+    if (this.scratch.highlightTimer !== null) {
+      clearInterval(this.scratch.highlightTimer)
+      this.scratch.highlightTimer = null
+    }
+  },
+
   async playSlide(index: number, opts: { silent?: boolean } = {}) {
     const slide = this.data.slides[index]
     const full = slide?.audio?.full
@@ -1770,6 +1801,8 @@ Page({
       levels: env?.levels ?? [],
       frameMs: env?.frameMs ?? 0,
       durationMs: duration,
+      /** ⭐ 墙钟兜底的锚点：起播时刻（只在读不到进度时用） */
+      startedAt: Date.now() - Math.max(0, opts.fromMs ?? 0),
     }
     /** 把落点表交给视图层：词块样式按它 + `npMs` 直接算，不再依赖全局的 activeWord */
     this.setData({ npStarts: starts, npArticle: slide.articleId, npMs: 0 })
@@ -1778,6 +1811,8 @@ Page({
     let idx = -1
     for (let i = 0; i < starts.length; i++) if (fromMs >= (starts[i] ?? 0)) idx = i
     this.setData({ activeWordId: slide.articleId, activeWord: idx })
+    /** ⭐ 事件不来时的兜底通道（见 armHighlightWatchdog） */
+    this.armHighlightWatchdog()
   },
 
   /**
@@ -1805,7 +1840,19 @@ Page({
     if (liveSrc && h.src && liveSrc !== h.src) return
 
     const dur = p.duration > 0 ? p.duration : h.durationMs / 1000
-    const t = p.currentTime * 1000
+    /**
+     * ⭐⭐ **时间轴单调 + 墙钟兜底**（2026-12-04 第二次真机反馈后加）：
+     *
+     *  · 首选：事件里的 `currentTime`（播放器自己报的）；
+     *  · 它读不到（部分机型恒为 0 / 事件不来）⇒ **墙钟**推进；
+     *  · 无论哪条来源，`npMs` **只增不减** —— 所以不会出现上次那种"往回跳"。
+     *
+     * ⚠️ 为什么不干脆只等事件：真机上它确实可能不来（这次就是），
+     *    而"高亮完全不亮"比"差半拍"严重得多。
+     */
+    const clockMs = p.currentTime * 1000
+    const wallMs = h.startedAt > 0 ? Date.now() - h.startedAt : 0
+    const t = Math.max(this.data.npMs, clockMs > 0 ? clockMs : wallMs)
     /** 播完 ⇒ 全部高亮；起播 ⇒ 全部半透；中间按落点判 */
     const ended = dur > 0 && p.currentTime >= dur - 0.05
     let idx = -1
@@ -1869,6 +1916,7 @@ Page({
    */
   stopKaraoke(keepWord = false) {
     this.scratch.highlight = null
+    this.stopHighlightWatchdog()
     /** ⭐ 没有"这一句"了 ⇒ 视图层依据清零，词块回到 100% */
     if (this.data.npArticle !== '' || this.data.npMs !== 0) {
       this.setData({ npMs: 0, npStarts: [], npArticle: '' })

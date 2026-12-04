@@ -77,6 +77,11 @@ function clearStopTimer(): void {
  *    才允许用它的 currentTime 决定这一句的词块样式（用户 2026-12-04 定）。
  * ⚠️ 不能拿 `article.audio.full` 比 —— 那是 `cloud://` fileID，播放器里装的是解析后的 url。
  */
+export function currentAudioDuration(): number {
+  const d = Number(audio?.duration)
+  return Number.isFinite(d) && d > 0 ? d : 0
+}
+
 export function currentAudioSrc(): string {
   return String(audio?.src ?? '')
 }
