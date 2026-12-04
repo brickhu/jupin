@@ -1768,15 +1768,37 @@ Page({
     opts: { fromMs?: number } = {},
   ) {
     const words = slide.words
-    const duration = Number(slide.durationMs) || 0
-    if (words.length === 0 || duration <= 0) {
+    /**
+     * ⭐⭐ **时长不能只信 `slide.durationMs`**（2026-12-04 真机的"第二句高亮失效"）。
+     *
+     * ⚠️ `ArticleCard.audio.durationMs` **允许为 null**（老内容在迁移前入库、
+     *    库里没量过时长）⇒ `slide.durationMs` 就成了 0 ⇒ 原来那句
+     *    `if (words.length === 0 || duration <= 0) return` 直接把它挡掉：
+     *    声音照样播，但**落点表根本没建**，高亮一次都不亮。
+     *    （第一句是"今日推荐"，通常新内容、有时长；后面句库里就有老内容。）
+     * ⇒ 依次退回：① 逐词时间戳自带的总长 ② 播放器报的 duration。
+     */
+    const realDur = Math.round(currentAudioDuration() * 1000)
+    const cardDur = Number(slide.durationMs) || 0
+    const duration = cardDur > 0 ? cardDur : realDur
+    if (words.length === 0) {
+      this.scratch.highlight = null
+      return
+    }
+    const hasEnv = !!env && env.starts.length === words.length
+    if (!hasEnv && duration <= 0) {
+      /** 既没有逐词时间戳、也拿不到时长 ⇒ 只能放弃（并留一条诊断） */
+      console.log(
+        '[karaoke] skip article=' + slide.articleId.slice(0, 8) +
+          ' words=' + words.length + ' cardDur=' + cardDur + ' playerDur=' + realDur,
+      )
       this.scratch.highlight = null
       return
     }
     /** 有逐词时间戳就用真实的；没有就按「词长 + 标点停顿」均摊出每个词的落点 */
     let starts: number[]
-    if (env && env.starts.length === words.length) {
-      starts = env.starts
+    if (hasEnv) {
+      starts = env!.starts
     } else {
       const weights = words.map((w) => {
         const letters = w.replace(/[^A-Za-z']/g, '').length
@@ -1802,7 +1824,8 @@ Page({
       count: words.length,
       levels: env?.levels ?? [],
       frameMs: env?.frameMs ?? 0,
-      durationMs: duration,
+      /** 播放器/卡片都没给时长时，用"最后一个落点 + 半个词"兜底（只影响 ended 判定） */
+      durationMs: duration > 0 ? duration : (starts[starts.length - 1] ?? 0) + 400,
       /** ⭐ 墙钟兜底的锚点：起播时刻（只在读不到进度时用） */
       startedAt: Date.now() - Math.max(0, opts.fromMs ?? 0),
       logged: false,
