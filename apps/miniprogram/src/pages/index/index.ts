@@ -941,7 +941,8 @@ Page({
         return
       }
     }
-    this.appendCards(cards)
+    /** ⚠️ 首屏不去重（见 appendCards 的说明）：宁可重复，也不能空屏 */
+    this.appendCards(cards, { force: true })
     this.setData({ loadingFeed: false })
     void this.fill()
     /** ⭐ 首屏也在"音频未就绪"里：系统底色 + spinner，取到音后再渐变到句子主题 */
@@ -1019,11 +1020,24 @@ Page({
     }
   },
 
-  /** 追加卡片（去重）并重算视图 */
-  appendCards(cards: ArticleCard[]) {
+  /**
+   * 追加卡片并重算视图。
+   *
+   * ⚠️⚠️ **`force = true`：不去重**（首屏专用，用户 2026-12-04 报的"本地也加载不出来句子"）。
+   *
+   * `scratch.seen` 是**持久化**的「刷过的句子」（`lib/feed-seen`）。它原本只用来防止
+   * 翻页时把同一句插第二遍 —— 但它同样会把**首屏**过滤干净：
+   * 本地句库只有 19 句，用户来回刷过几轮之后，首屏那 20 条**全部**命中 seen ⇒
+   * `cards` 空 ⇒ 界面显示「句库里还没有句子」，而服务端明明 200 / 10ms 返回了数据。
+   *
+   * ⇒ **首屏永远不去重**：宁可让用户再看到刷过的句子，也不能给他一个空屏。
+   *   翻页（loadMore）仍然去重，那里才是它真正的用武之地。
+   */
+  appendCards(cards: ArticleCard[], opts: { force?: boolean } = {}) {
     if (!this.scratch || this.scratch.destroyed) return
     for (const c of cards) {
-      if (!c?.articleId || this.scratch.seen[c.articleId]) continue
+      if (!c?.articleId) continue
+      if (!opts.force && this.scratch.seen[c.articleId]) continue
       this.scratch.seen[c.articleId] = true
       this.scratch.cards.push(c)
     }
