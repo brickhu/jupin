@@ -82,8 +82,15 @@ export function currentAudioDuration(): number {
   return Number.isFinite(d) && d > 0 ? d : 0
 }
 
+/**
+ * ⚠️⚠️ **不要读 `audio.src`**：那个属性在部分机型/时机读回来是空串（实测），
+ *    用它做"这是哪一句"的判据会把正常播放判成"不是这一句"。
+ *    ⇒ 这里自己记**我们最后一次设进去的地址**，它才是可靠的。
+ */
+let activeSrc = ''
+
 export function currentAudioSrc(): string {
-  return String(audio?.src ?? '')
+  return activeSrc
 }
 
 export function playbackTime(): number {
@@ -266,6 +273,7 @@ export function playAudioUrl(
       }
     }
     a.src = src
+    activeSrc = src
     /** ⭐ 换完再归零一次：个别机型是"赋值那一刻才保留旧位置"的 */
     if (!segment) {
       try {
@@ -380,6 +388,7 @@ export function resumeAudio(): void {
  */
 export function stopAndResetAudio(): void {
   clearStopTimer()
+  activeSrc = ''
   generation++
   const a = audio
   if (!a) return
@@ -405,6 +414,7 @@ export function stopAndResetAudio(): void {
  */
 export function stopAudio(): void {
   clearStopTimer()
+  activeSrc = ''
   /**
    * ⭐⭐ **先把代次 +1** ✗（⭐ 2026-10-10 加 ✓）——
    *    ⚠️ 顺序要紧：⭐ 必须**在 `stop()` 之前** ✓
@@ -484,6 +494,7 @@ function playCue(src: string): Promise<void> {
         a = wx.createInnerAudioContext()
         a.volume = CUE_VOLUME[src] ?? 0.7
         a.src = src
+    activeSrc = src
         a.onError((err) => {
           console.warn('[play] 提示音播放失败（' + src + '）：' + JSON.stringify(err ?? null).slice(0, 120))
         })
@@ -530,6 +541,7 @@ export function warmCues(): void {
       const a = wx.createInnerAudioContext()
       a.volume = CUE_VOLUME[src] ?? 0.7
       a.src = src
+    activeSrc = src
       a.onError((err) => {
         console.warn('[play] 提示音预热失败（' + src + '）：' + JSON.stringify(err ?? null).slice(0, 120))
       })

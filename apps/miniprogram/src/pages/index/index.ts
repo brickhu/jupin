@@ -418,9 +418,12 @@ Page({
      * ⚠️ 换页那一刻必须**立刻**把它们清空（`npMs = 0`）—— 否则第二页会拿上一句的进度
      *    去判词块（用户报的"没有重置 currentTime"）。
      */
-    npMs: 0,
-    npStarts: [] as number[],
-    npArticle: '',
+    /**
+     * ⭐⭐ **词块样式的唯一依据**（用户 2026-12-04 定）：
+     *    默认全部 100%；只有「播放器装的正是这一句」且「currentTime < 该词时间戳」⇒ 该词 50%。
+     *    这里直接给**每个词一个布尔值**，视图不做任何计算。换页/停播清空 ⇒ 全部 100%。
+     */
+    npDims: [] as boolean[],
     /** ⭐ pb 顶部录音的可播地址（**来自参与记录**，服务端已解析好） */
     checkAudioSrc: '',
     /** ⭐ 待确认面板的确认按钮正在请求 */
@@ -1439,7 +1442,7 @@ Page({
      *    ⚠️ 与下面的 `stopAudio()` 是一对：stop 让播放器 currentTime 归零，
      *      这里让**视图层**的依据同步归零（视图不读播放器，读的是 npMs）。
      */
-    this.setData({ npMs: 0, npStarts: [], npArticle: '' })
+    this.setData({ npDims: [] })
     const prevId = this.data.activeId
     stopAudio()
     this.stopKaraoke(true)
@@ -1830,8 +1833,8 @@ Page({
       startedAt: Date.now() - Math.max(0, opts.fromMs ?? 0),
       logged: false,
     }
-    /** 把落点表交给视图层：词块样式按它 + `npMs` 直接算，不再依赖全局的 activeWord */
-    this.setData({ npStarts: starts, npArticle: slide.articleId, npMs: 0 })
+    /** 起播那一刻还没读到任何词 ⇒ 视图先清空（全部 100%），下一帧按 currentTime 算 */
+    this.setData({ npDims: [] })
     /** ⭐ 起播瞬间 `currentTime` 还是 0 ⇒ 从这里算出的就是"全部半透" */
     const fromMs = Math.max(0, opts.fromMs ?? 0)
     let idx = -1
@@ -1848,63 +1851,43 @@ Page({
    *    不插值、不估算、不换时钟源 —— 报多少算多少。
    * ⚠️ 只在"当前这句正在播"时才动，避免别的播放（试听我的录音 / 点词发音）串进来。
    */
+  /**
+   * ⭐⭐ **播放器报一次进度 ⇒ 重算每个词该不该 50%**（`onTimeUpdate` 回调）。
+   *
+   * 规则只有一条（用户 2026-12-04 定）：
+   *
+   *     默认全部 100%；
+   *     只有「播放器里装的正是这一句的音频」且「currentTime < 该词的时间戳」⇒ 这个词 50%
+   *
+   * ⚠️ "播放器里装的是哪一条"用 `currentAudioSrc()`（我们自己记的、可靠的），
+   *    不读 `InnerAudioContext.src`（那个属性实测会读回空串）。
+   * ⚠️ 不做估算、不换时钟源、不单调修正 —— 播放器报多少就是多少。
+   */
   tickHighlight(p: { currentTime: number; duration: number }) {
     const h = this.scratch.highlight
     if (!h) return
+    /** ① 这一句是不是正在播 */
     if (this.data.playingId !== h.articleId) return
-    const dur = p.duration > 0 ? p.duration : h.durationMs / 1000
-    /**
-     * ⭐⭐ **时间轴单调 + 墙钟兜底**（2026-12-04 第二次真机反馈后加）：
-     *
-     *  · 首选：事件里的 `currentTime`（播放器自己报的）；
-     *  · 它读不到（部分机型恒为 0 / 事件不来）⇒ **墙钟**推进；
-     *  · 无论哪条来源，`npMs` **只增不减** —— 所以不会出现上次那种"往回跳"。
-     *
-     * ⚠️ 为什么不干脆只等事件：真机上它确实可能不来（这次就是），
-     *    而"高亮完全不亮"比"差半拍"严重得多。
-     */
-    const clockMs = p.currentTime * 1000
-    const wallMs = h.startedAt > 0 ? Date.now() - h.startedAt : 0
-    /**
-     * ⚠️ 临时诊断（用户 2026-12-04 第三次报"高亮不亮"）：这句只打**每句第一次**，
-     *    用来确认"事件到底来不来、currentTime 是不是 0、落点表长度对不对"。
-     *    定位完就删。
-     */
-    if (!h.logged) {
-      h.logged = true
-      console.log(
-        '[karaoke] 首帧 article=' + h.articleId.slice(0, 8) +
-          ' currentTime=' + p.currentTime +
-          ' duration=' + p.duration +
-          ' starts=' + JSON.stringify(h.starts.slice(0, 4)) +
-          ' count=' + h.count +
-          ' playingId=' + (this.data.playingId || '').slice(0, 8),
-      )
-    }
-    const t = Math.max(this.data.npMs, clockMs > 0 ? clockMs : wallMs)
-    /** 播完 ⇒ 全部高亮；起播 ⇒ 全部半透；中间按落点判 */
-    const ended = dur > 0 && p.currentTime >= dur - 0.05
-    let idx = -1
-    if (ended) {
-      idx = h.count - 1
-    } else {
-      for (let i = 0; i < h.starts.length; i++) if (t >= (h.starts[i] ?? 0)) idx = i
-    }
+    /** ② 播放器里装的必须还是这一句的音频 */
+    const live = currentAudioSrc()
+    if (h.src && live && live !== h.src) return
 
-    const patch: Record<string, unknown> = {}
-    if (idx !== this.data.activeWord) patch.activeWord = idx
-    /** ⭐ 视图层的唯一依据：这一句的当前进度（毫秒）。没变化就不 setData */
-    const ms = Math.round(t)
-    if (ms !== this.data.npMs) patch.npMs = ms
-    /** 响度包络也按同一个 currentTime 查格（不另起计时器） */
+    const t = Math.max(0, p.currentTime * 1000)
+    /** ③ 逐词判：currentTime < 该词时间戳 ⇒ 还没读到 ⇒ 50% */
+    const dims: boolean[] = h.starts.map((s: number) => t < s)
+    if (dims.length !== this.data.npDims.length || dims.some((d: boolean, i: number) => d !== this.data.npDims[i])) {
+      this.setData({ npDims: dims })
+    }
+    /** 响度包络（同样只按播放器报的进度查格） */
     if (h.levels.length > 0 && h.frameMs > 0 && p.currentTime > 0) {
       const li = Math.floor(t / h.frameMs)
       const lv = Math.max(0, Math.min(1, Number(h.levels[li] ?? 0)))
       const next = Math.round((0.22 + lv * 0.78) * 100) / 100
-      if (Math.abs(next - this.data.npLevel) >= 0.03) patch.npLevel = next
+      if (Math.abs(next - this.data.npLevel) >= 0.03) this.setData({ npLevel: next })
     }
-    if (Object.keys(patch).length > 0) this.setData(patch)
-    if (ended) this.finishPlayback(h.articleId)
+    /** 播到结尾 ⇒ 收尾（下一帧起 npDims 清空，词块自然全部 100%） */
+    const dur = p.duration > 0 ? p.duration : h.durationMs / 1000
+    if (dur > 0 && p.currentTime >= dur - 0.05) this.finishPlayback(h.articleId)
   },
 
   /**
@@ -1946,10 +1929,8 @@ Page({
   stopKaraoke(keepWord = false) {
     this.scratch.highlight = null
     this.stopHighlightWatchdog()
-    /** ⭐ 没有"这一句"了 ⇒ 视图层依据清零，词块回到 100% */
-    if (this.data.npArticle !== '' || this.data.npMs !== 0) {
-      this.setData({ npMs: 0, npStarts: [], npArticle: '' })
-    }
+    /** ⭐ 没有"这一句"了 ⇒ 视图清空，词块回到 100% */
+    if (this.data.npDims.length > 0) this.setData({ npDims: [] })
     if (!keepWord && (this.data.activeWord !== -1 || this.data.activeWordId !== '')) {
       this.setData({ activeWord: -1, activeWordId: '' })
     }
