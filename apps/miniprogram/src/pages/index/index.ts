@@ -1793,10 +1793,16 @@ Page({
     if (this.data.playingId !== h.articleId) return
     /**
      * ⭐⭐ **身份校验：播放器里装的必须还是这一句的音频**（用户 2026-12-04 定）。
-     *    ⚠️ 换页后播放器已经 stop + 换 src，旧音频的进度事件不该再影响新句子；
-     *      这条判据让"上一句的 currentTime"根本进不来。
+     *    ⚠️ 换页后播放器已经 stop + 换 src，旧音频的进度事件不该再影响新句子。
+     *
+     * ⚠️⚠️ **两边都非空才比**：`InnerAudioContext.src` 在部分机型/时机读回来是空串
+     *    （挂载时能读到、播放中变成 ''）—— 用 `!==` 硬比会让**每一条进度事件**
+     *    都被判成"不是这一句"，表现为**逐词高亮完全不亮**（2026-12-04 真机踩到）。
+     *    真正的隔离其实已经由上面的 `playingId` 保证（换页时它被清空），
+     *    这里只在读取可靠时补一道。
      */
-    if (currentAudioSrc() !== h.src) return
+    const liveSrc = currentAudioSrc()
+    if (liveSrc && h.src && liveSrc !== h.src) return
 
     const dur = p.duration > 0 ? p.duration : h.durationMs / 1000
     const t = p.currentTime * 1000
