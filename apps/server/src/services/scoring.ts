@@ -403,6 +403,27 @@ void previousBest
  * 判失败：写状态、删音频（音频只在失败时删；成功永久保留）。
  * ⚠️ 导出给路由用 —— 「重跑次数用尽」是路由发现的，但它得走同一套收尾逻辑。
  */
+/**
+ * ⭐ **清掉过期的「无效提交」行**（2026-12-04 定）—— `submissions` 的删除只允许在这里。
+ *
+ * 为什么无效的行要先留着再删，而不是判出来就删：
+ *   无效是在**异步评分**里才判出来的，而客户端要靠行上的 `failReason` 拿到**错误码**
+ *   （决定 toast 说什么）。删早了客户端只会拿到 404。
+ *   它真正被需要的窗口只有**几秒**（客户端拿到失败就停轮询、清本地录音）。
+ *
+ * ⚠️ 只删 `status='failed'`：`scored` 是成绩，任何情况下都不许在这里删。
+ * ⚠️ 删行不影响任何统计 —— 参与 / 榜单 / 连战全部只认 `scored`。
+ *
+ * @param cutoffMs 早于这个时间戳（毫秒）的失败行会被删掉
+ * @returns 删掉的条数
+ */
+export async function purgeFailedSubmissions(cutoffMs: number): Promise<number> {
+  const [res] = await db
+    .delete(submissions)
+    .where(and(eq(submissions.status, 'failed'), lt(submissions.createdAt, new Date(cutoffMs))))
+  return (res as unknown as { affectedRows?: number })?.affectedRows ?? 0
+}
+
 export async function markScoringFailed(submissionId: string, reason: string): Promise<void> {
   /**
    * ⚠️⚠️ **kind 必须是 `'infra'`**（2026-09 定，别退回默认值）：

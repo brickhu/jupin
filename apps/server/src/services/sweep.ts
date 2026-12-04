@@ -2,7 +2,7 @@ import { and, desc, eq, isNull, lt, or } from 'drizzle-orm'
 
 import { db } from '../db'
 import { submissions } from '../db/schema'
-import { markScoringFailed } from './scoring'
+import { markScoringFailed, purgeFailedSubmissions } from './scoring'
 import { settle } from './settle'
 
 /**
@@ -44,7 +44,22 @@ export interface SweepResult {
   failed: number
   /** 补跑结算的条数 */
   resettled: number
+  /** 清掉的「无效提交」行数（见 ③） */
+  purged: number
 }
+
+/**
+ * ⭐ **无效提交的行保留多久**（2026-12-04 定）。
+ *
+ * 为什么不是"判无效就删"：无效是在**异步评分**里才判出来的，
+ * 而客户端要靠行上的 `failReason` 拿到错误码（决定提示语）。删早了它就只能拿到 404。
+ *
+ * 为什么是 1 小时：客户端拿到失败后**立刻停止轮询**并清掉本地录音，
+ * 真正需要这条行的窗口只有**几秒**。1 小时是给"断网/切后台回来再问一次"留的余量。
+ * ⚠️ 超过这个窗口它就不再是"记录"，而是一条没人能读到的垃圾行 ——
+ *    还会让「我的挑战」这类按时间倒序的查询多扫一堆废数据。
+ */
+const FAILED_TTL_MS = 60 * 60 * 1000
 
 /**
  * 跑一次兜底清扫。
@@ -53,10 +68,10 @@ export interface SweepResult {
  */
 export async function sweepStaleSubmissions(force = false): Promise<SweepResult> {
   const now = Date.now()
-  if (!force && now - lastSweepAt < THROTTLE_MS) return { failed: 0, resettled: 0 }
+  if (!force && now - lastSweepAt < THROTTLE_MS) return { failed: 0, resettled: 0, purged: 0 }
   lastSweepAt = now
 
-  const result: SweepResult = { failed: 0, resettled: 0 }
+  const result: SweepResult = { failed: 0, resettled: 0, purged: 0 }
   const staleBefore = new Date(now - STALE_MS)
 
   /**
@@ -124,6 +139,21 @@ export async function sweepStaleSubmissions(force = false): Promise<SweepResult>
     }
   } catch (err) {
     console.warn('[sweep] 补跑结算失败：' + (err as Error).message)
+  }
+
+  /**
+   * ---- ③ 清掉过期的「无效提交」行（2026-12-04 定）----
+   *
+   * 无效（乱读 / 环境太吵 / 内容不符）判出来时**行要先留着** —— 客户端靠它拿错误码；
+   * 但留久了就是垃圾：不计参与、不进榜单、没有任何一处会读它。
+   * ⚠️ 真正的删除放在 `services/scoring.ts`（submissions 的写入口在那里，
+   *    见 domain-write-guard.test.ts 的所有权表）—— 这里只负责"什么时候清"。
+   */
+  try {
+    result.purged = await purgeFailedSubmissions(now - FAILED_TTL_MS)
+    if (result.purged > 0) console.log('[sweep] 清掉过期的无效提交 ' + result.purged + ' 条')
+  } catch (err) {
+    console.warn('[sweep] 清理无效提交失败：' + (err as Error).message)
   }
 
   return result

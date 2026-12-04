@@ -857,20 +857,20 @@ Component({
            *     清掉这段录音（它本来就不合格，留着只会让用户重复提交同一段）。
            *   · `infra`（我们这边读音频/网络/解析失败）⇒ 退回 `recoded`（录音还在，重试一次）。
            */
+          /**
+           * ⭐⭐ **服务端返回错误码 ⇒ 一律回句子浏览态**（用户 2026-12-04 定）。
+           *
+           * 三件事一起做，缺一件都会留下"已经不要了的残留"：
+           *   ① `discardRecording()`：清本机缓存 + 删本地录音文件 + 停轮询 + 回浏览态
+           *      （它内部会 `clearParticipate` + `unlink`，所以不需要在这里再补）；
+           *   ② 台面切回**句子浏览态**（`restore()` 在没有缓存时就是这个态）；
+           *   ③ toast 用**服务端给的文案**（`r.error`）—— 不同错误码说不同的话，
+           *      不要在这里再写一份文案表（两份必然漂）。
+           * ⚠️ `infra` 不走这里：那是我们这边的问题（网络/解析），退回已录让用户重试更合理。
+           */
           if (r.failKind === 'invalid') {
             this.discardRecording()
-            /**
-             * ⭐ 按**错误码**给不同提示（2026-12-04 定）。
-             * ⚠️ 不要按 error 文案匹配 —— 文案改一个字规则就静默失效。
-             * ⚠️ `CONTENT_MISMATCH` 的说法要留余地：真人读得差也可能撞上这条，
-             *    说「没听清」比说「你读错了」不伤人。
-             */
-            const hint: Record<string, string> = {
-              VOICE_NOT_DETECTED: '没检测到有效朗读，请重读一次',
-              AUDIO_QUALITY_LOW: '环境太吵，换个安静的地方再读',
-              CONTENT_MISMATCH: '这次没听清你读的是这句，对照原文重读',
-            }
-            wx.showToast({ title: hint[r.code ?? ''] ?? '句子检测不合法', icon: 'none' })
+            wx.showToast({ title: r.error || '句子检测不合法', icon: 'none' })
             return
           }
           const next: ParticipateCache = { ...cache, submissionId: '' }
