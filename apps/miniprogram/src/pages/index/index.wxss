@@ -3,7 +3,18 @@
  * ⚠️ 本页的配色一律走 slide 上的 inline background/color（来自 resolveTheme），
  *    页面自己不写死主题色；固定色只有两个：成功绿（✓）与提交中那张白卡。
  */
-.feed { height: 100vh; overflow: hidden; background: var(--tk-page, #ffffff); }
+.feed {
+  height: 100vh;
+  overflow: hidden;
+  background: var(--tk-page, #ffffff);
+  /**
+   * ⭐ **底部胶囊的唯一高度定义**（用户 2026-12-05 定）：
+   *    浏览态 / 录音 / 已录 / 检测 / 出分 —— 五个状态的按钮区
+   *    **位置、高度、宽度、左右边距完全一致**，切状态时按钮不许跳位。
+   * ⚠️ 要改高度只改这一处（各态都是 var(--dock-h)）。
+   */
+  --dock-h: 104rpx;
+}
 .feed-swiper { height: 100vh; width: 100%; }
 /* ⚠️ 每一屏必须自己占满整屏：只靠 height:100% 时，某些真机上 swiper-item 的高度
    会退化成内容高度 —— 表现就是"只有按在文字上才能拖，空白处拖不动"。 */
@@ -583,16 +594,25 @@
   align-items: center;
   color: var(--tk-page-on, #131311);
 }
+/*
+ * ⭐ 底部备注（四态共用一套尺寸，用户 2026-12-05 定）：
+ *    · 自身高度 16px（line-height: 32rpx）
+ *    · 与上方胶囊的纵向间距 12px（24rpx）
+ *    · 字号 12px（24rpx）
+ * ⚠️ 以前浏览态是 24rpx/16rpx、四态是 22rpx/20rpx —— 同一个位置两套数字，
+ *    切状态时字会**跳一下**。
+ */
 .rc-hint {
-  margin-top: 20rpx;
-  font-size: 22rpx;
-  opacity: 0.55;
+  margin-top: 24rpx;
+  font-size: 24rpx;
+  line-height: 32rpx;
+  opacity: 0.5;
   text-align: center;
 }
 /* ① 录音中：整宽红钮 */
 .rc-stop {
   width: 100%;
-  height: 96rpx;
+  height: var(--dock-h, 104rpx);
   border-radius: 9999rpx;
   background: #ef4444;
   color: #ffffff;
@@ -607,14 +627,14 @@
 /* ② 已录：× + 提交 */
 .rc-row { width: 100%; display: flex; align-items: center; gap: 24rpx; }
 .rc-del {
-  width: 96rpx; height: 96rpx;
+  width: var(--dock-h, 104rpx); height: var(--dock-h, 104rpx);
   border-radius: 999rpx;
   border: 2rpx solid currentColor;
   display: flex; align-items: center; justify-content: center;
   flex: none;
 }
 .rc-redo {
-  width: 96rpx; height: 96rpx;
+  width: var(--dock-h, 104rpx); height: var(--dock-h, 104rpx);
   border-radius: 999rpx;
   border: 2rpx solid currentColor;
   display: flex; align-items: center; justify-content: center;
@@ -624,7 +644,7 @@
 .rc-del-ic { font-size: 40rpx; color: inherit; }
 .rc-submit {
   flex: 1;
-  height: 96rpx;
+  height: var(--dock-h, 104rpx);
   border-radius: 9999rpx;
   background: #2fbf71;
   color: #ffffff;
@@ -637,7 +657,7 @@
 /* ③ 检测中：浅绿进度条 */
 .rc-check {
   width: 100%;
-  height: 96rpx;
+  height: var(--dock-h, 104rpx);
   border-radius: 9999rpx;
   background: rgba(47, 191, 113, 0.18);
   color: #1f8f52;
@@ -954,11 +974,13 @@
 }
 
 /* ⭐ 底部提示：「上下滑动切换句子」—— 放在原来头像堆叠的位置，50% 透明度 */
+/* ⭐ 浏览态的同一行备注：尺寸与四态的 .rc-hint 完全一致（见上） */
 .dock-hint {
   display: block;
-  margin-top: 16rpx;
+  margin-top: 24rpx;
   text-align: center;
   font-size: 24rpx;
+  line-height: 32rpx;
   opacity: 0.5;
 }
 
