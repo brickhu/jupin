@@ -230,19 +230,6 @@
   ⇒ **做完的标志**：真机走通「点麦 → 录 → 自动停 → 关面板 → recoded」。
 
 
-- [ ] **B126** **评分口径 v2：四维直接取引擎 + 三道有效性拦截**（用户 2026-12-04 定）
-  ⭐ 四维改成**准确 / 语调 / 流利 / 完整**，全部**直接取讯飞的四个数**
-  （`accuracy` / `standard` / `fluency` / `integrity`），权重 **40 / 25 / 25 / 10**；
-  「短板」整个取消（它把同一个信号汇总了三次 = 重复计扣，用户指出）；
-  封顶（`总分 ≤ 词准确度+12` 与错词递减封顶）一并取消。
-  ⭐ **三道拦截**（判「这次算不算朗读」，在打分之前）：`is_rejected` → `VOICE_NOT_DETECTED`；
-  `except_info ≠ 0` → `AUDIO_QUALITY_LOW`；完整 < 80% 且读准 < 50% → `CONTENT_MISMATCH`。
-  实测：中英混读（完整 57.1 / 读准 25）旧口径给 49 分，这类必须**不出分**。
-  ⭐ 诊断改成**规则生成**（不漏读/读错/多读/重复/最差词/音素/停顿/语调/准确，最多 3 条，每条挂证据）。
-  ⭐ `failReason` 编码 `[invalid:CODE]`，轮询响应加 `code`，端侧按码给不同提示。
-  ⇒ **做完的标志**：新分 = 40/25/25/10 加权；混读样例判 `CONTENT_MISMATCH` 不出分；
-     四维标签是「准确/语调/流利/完整」且不再随数据换项；`pnpm check` 全绿。
-
 ### B2. 饼干 / 补签 / 提醒（2026-10 定，口径见 prd §7.6–7.8.1）
 
 > ⚠️⚠️ **改了 schema 之后必须重跑迁移**（2026-10 踩过）：
@@ -326,7 +313,6 @@
 - [ ] **C2** dev 临时开 **MySQL 外网地址** —— 才能从本机灌种子；灌完可关
 - [ ] **C3** **prod 的 `jushuo` 库还不存在**（`Unknown database`）—— 先建库再谈迁移
 - [ ] **C4** 小程序开发者工具**清一次 Storage 缓存** —— 里面可能还留着旧的 64 位 id
-- [ ] **B125** **接口结构化梳理（进行中）**：把「一次评测 / 一句的战绩 / 音频」收敛成**统一形状 + 单一来源**，清掉这轮暴露出的三套真相（participation record / submissions list / status 各自一套字段名）。目标：①「一次评测」只有一个 schema（`SubmissionView`：score/parts/wordScores/audio{src,durationMs}/status/previousBest/gapToPrev/rank），`POST /api/user/submissions`、`GET /api/user/submissions/{id}`、`GET /api/user/participation/{articleId}/submissions` 全部返回它；②「我的这一句」只有一个接口（`GET /api/user/participation/{articleId}` = best(SubmissionView) + pending(SubmissionView|null) + rank/attempts/weakPoints），pb 与待确认面板都只读它；③ 音频内嵌进 `SubmissionView.audio.src`（服务端解析好），客户端不再自己拼 `/api/challenge/{sid}/audio`；④ 路径与命名统一（article 单数=一条 / articles 复数=集合；参与记录统一在 `/api/user/participation*`）。**做完的标志**：客户端 pb / 面板 / 读过的句子三个页面都不再调用 status 与 audio 两个接口；`api-contract-guard` 与 `Equal<>` 全绿；prd §7.2 与 openapi 同步。⭐ 评估稿（数据模型 / 废弃接口 / 迁移 6 步 / 风险）见 [docs/design/participation-model.md](docs/design/participation-model.md)，**待用户拍板后动代码**。
 - [ ] **C5** 清理旧对象存储 key（64 位 id 那批）—— 上线后它们成为孤儿
 - [ ] **C6** **产品验证实验**：真人录音回答 5 个产品问题 —— ①朗读难度是否真影响拿分难度 ②分数分布→门槛标定 ③重口音识别率 ④竞技场长度与重录意愿 ⑤词级诊断准不准。需要讯飞密钥 + 4–6 位朗读者；方案见 docs/experiments/validation-experiment.md。⚠️ **方案级风险**：若 ①「朗读难度不影响拿分难度」成立，则「按难度分层」在产品里没有依据 —— 难度需要重新定位（可能动摇它的存在本身）
 - [ ] **C21** **「dev 部署链路」修好之后要验的那一步**（用户 2026-09-29 报「admin 连 dev，两条句子删不掉」）：⚠️ 根因不在那两句 —— CI 从 `4458c44` 起每次 push 都死在 `pnpm install --frozen-lockfile`（`ERR_PNPM_OUTDATED_LOCKFILE … not up to date with tools/admin/package.json`），dev 云上因此一直停在 `3f67ad6`（CI run 74 / `jupin-090`），**C17 的 `DELETE /api/admin/articles/:id` 从没上去过** ⇒ 管理台连 dev 点删除一律纯文本 `HTTP 404`（同域 `GET/PUT/POST /api/admin/*` 都是 JSON、`DELETE /api/user/favorites/:id` 回 401 JSON ⇒ 不是网关拦 DELETE、也不是令牌问题）。**已做**：本地 commit `61f1442` 只补 lockfile 里 `tools/admin` 的 `@jushuo/shared`，并在 `/tmp` 干净副本按 CI 顺序预验 `install --frozen-lockfile` / `typecheck` / `test` 全绿 —— **只差 push**。**做完的标志**：push `dev` → CI 绿 → 云上 `DELETE /api/admin/articles/<id>` 回 JSON（不再是纯文本 404）→ 删掉 `zzdev653288`（早期非哈希 id 的重复行）与 `855299deffa0c8bd`（同一正文的规范哈希行，= `sha256(text)[:16]`）→ `GET /api/admin/articles?ids=…` 两条都查不到。⚠️ 若 DELETE 回 **409**，是它挂着用户历史（成绩 / 参与 / 收藏）：按规矩改「下架」，并把三个引用数摊开。⚠️ 别用 `node tools/deploy-cloud.mjs dev` 手动发 —— 那个脚本发的是**工作区**，会把别的会话的半成品（当时有 20+ 个未提交文件）一起带上；`push → CI` 才只发已提交的内容。
@@ -1034,6 +1020,21 @@
   `soon: true` → 整行压暗、右侧写「敬请期待」、不画箭头；点了给一句 toast
   （**不许静默无反应**）。真实页面另开任务。
   **做完的标志**：面板出现「学习报告」但灰着；点它只弹提示、不跳页。
+
+- [x] **B125** **接口结构化梳理（进行中）**：把「一次评测 / 一句的战绩 / 音频」收敛成**统一形状 + 单一来源**，清掉这轮暴露出的三套真相（participation record / submissions list / status 各自一套字段名）。目标：①「一次评测」只有一个 schema（`SubmissionView`：score/parts/wordScores/audio{src,durationMs}/status/previousBest/gapToPrev/rank），`POST /api/user/submissions`、`GET /api/user/submissions/{id}`、`GET /api/user/participation/{articleId}/submissions` 全部返回它；②「我的这一句」只有一个接口（`GET /api/user/participation/{articleId}` = best(SubmissionView) + pending(SubmissionView|null) + rank/attempts/weakPoints），pb 与待确认面板都只读它；③ 音频内嵌进 `SubmissionView.audio.src`（服务端解析好），客户端不再自己拼 `/api/challenge/{sid}/audio`；④ 路径与命名统一（article 单数=一条 / articles 复数=集合；参与记录统一在 `/api/user/participation*`）。**做完的标志**：客户端 pb / 面板 / 读过的句子三个页面都不再调用 status 与 audio 两个接口；`api-contract-guard` 与 `Equal<>` 全绿；prd §7.2 与 openapi 同步。⭐ 评估稿（数据模型 / 废弃接口 / 迁移 6 步 / 风险）见 [docs/design/participation-model.md](docs/design/participation-model.md)，**待用户拍板后动代码**。
+
+- [x] **B126** **评分口径 v2：四维直接取引擎 + 三道有效性拦截**（用户 2026-12-04 定）
+  ⭐ 四维改成**准确 / 语调 / 流利 / 完整**，全部**直接取讯飞的四个数**
+  （`accuracy` / `standard` / `fluency` / `integrity`），权重 **40 / 25 / 25 / 10**；
+  「短板」整个取消（它把同一个信号汇总了三次 = 重复计扣，用户指出）；
+  封顶（`总分 ≤ 词准确度+12` 与错词递减封顶）一并取消。
+  ⭐ **三道拦截**（判「这次算不算朗读」，在打分之前）：`is_rejected` → `VOICE_NOT_DETECTED`；
+  `except_info ≠ 0` → `AUDIO_QUALITY_LOW`；完整 < 80% 且读准 < 50% → `CONTENT_MISMATCH`。
+  实测：中英混读（完整 57.1 / 读准 25）旧口径给 49 分，这类必须**不出分**。
+  ⭐ 诊断改成**规则生成**（不漏读/读错/多读/重复/最差词/音素/停顿/语调/准确，最多 3 条，每条挂证据）。
+  ⭐ `failReason` 编码 `[invalid:CODE]`，轮询响应加 `code`，端侧按码给不同提示。
+  ⇒ **做完的标志**：新分 = 40/25/25/10 加权；混读样例判 `CONTENT_MISMATCH` 不出分；
+     四维标签是「准确/语调/流利/完整」且不再随数据换项；`pnpm check` 全绿。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
