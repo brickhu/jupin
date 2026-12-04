@@ -718,6 +718,18 @@ Component({
     async onConfirm() {
       const cache = this.data.scratch.cache
       if (!cache || !cache.audioPath) return
+      /**
+       * ⭐⭐ **本地拦截：这条录音已经被服务端判过非法**（2026-12-04 定）。
+       *
+       * 录音仍然留着（用户可以听、可以重录），但**同一条不许再提交** ——
+       * 再发一次也只是同一段音频再烧一次讯飞的钱，结果还是同一个错误。
+       * ⇒ 直接 toast 当时那句话，**一个网络请求都不发**。
+       * ⚠️ 重录会重建整个 cache，标记自然失效（见 onRecStop 里新建的 cache）。
+       */
+      if (cache.invalidCode) {
+        wx.showToast({ title: cache.invalidMessage || '这条录音不合法，请重录', icon: 'none' })
+        return
+      }
       /** ① 本地粗筛：时长 / 波形（见 precheck） */
       if (!this.precheck(cache.durationMs)) return
       /** ①.5 先刷新一次余额：本地能量预检必须用**最新**值，不能用几秒前的 store */
@@ -837,8 +849,31 @@ Component({
          *    所以本地也必须清干净，否则用户会拿着一份"已经不算数"的录音反复提交。
          */
         if (err instanceof ApiError && INVALID_CODES.includes(err.code ?? '')) {
-          this.discardRecording()
-          wx.showToast({ title: (err as Error).message || '句子检测不合法', icon: 'none' })
+          /**
+           * ⭐⭐ **保留录音，只给它打一个"判非法"的标记，然后回到 `recoded`**
+           *    （用户 2026-12-04 定）。
+           *
+           * 为什么不是直接清掉回浏览态：那段录音是用户刚读的，**直接抹掉很粗暴**——
+           *    他可能想再听一遍自己哪儿读成了那样，或者想确认自己没白读。
+           *    留着的代价只有一个：**同一条不许再提交**（onConfirm 里本地拦）。
+           *
+           * ⚠️ 服务端这时**一行都没写**（同步链路在建行之前就返回 400），
+           *    所以这里清掉 `submissionId` 是如实的 —— 本来就没有那一把。
+           */
+          const next: ParticipateCache = {
+            ...cache,
+            submissionId: '',
+            invalidCode: err.code,
+            invalidMessage: (err as Error).message,
+          }
+          saveParticipate(this.data.articleId, next)
+          this.data.scratch.cache = next
+          this.restore()
+          /**
+           * ⚠️ 用**面板提示**而不是 toast：用户要看清「这条为什么不算数 + 下一步干什么」，
+           *    而 toast 一闪就没了（与漏读粗筛不通过同一个处理方式）。
+           */
+          this.showNotice((err as Error).message || '这条录音没通过检测，请重录一次')
           return
         }
         this.restore('fail')

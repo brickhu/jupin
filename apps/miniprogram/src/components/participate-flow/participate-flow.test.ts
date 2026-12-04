@@ -232,3 +232,44 @@ describe('参与流程 —— 没出分之前不许显示分数', () => {
     ).toBe(true)
   })
 })
+
+/**
+ * ⭐⭐ 服务端判「这次不算朗读」之后的端侧纪律（用户 2026-12-04 定）。
+ *
+ *   · **录音留着**，只打一个「已判非法」的标记，状态回 `recoded`；
+ *   · **同一条不许再提交** —— ✓ 先看标记，命中就本地拦下，一个请求都不发。
+ *
+ * ⚠️ 为什么不是直接清掉回浏览态：那段录音是用户刚读的，直接抹掉很粗暴；
+ *    而留着的唯一代价是"别让它再被提交一次"，那就在本地拦。
+ */
+describe('判非法之后 —— 留录音、打标记、本地拦', () => {
+  it('⭐ ✓ 之前先看 invalidCode：命中就早退，不往下走提交', () => {
+    const i = SRC.indexOf('async onConfirm()')
+    expect(i, '找不到 onConfirm').toBeGreaterThan(-1)
+    const body = SRC.slice(i, SRC.indexOf('\n    },', i))
+    const guard = body.indexOf('cache.invalidCode')
+    const precheck = body.indexOf('this.precheck(')
+    expect(guard, 'onConfirm 里没有 invalidCode 本地拦截').toBeGreaterThan(-1)
+    expect(guard, '拦截必须在粗筛/请求之前').toBeLessThan(precheck)
+  })
+
+  it('⭐⭐ 判非法**不许** discardRecording（录音要留着），只写标记', () => {
+    const i = SRC.indexOf('async submit()')
+    const body = SRC.slice(i, SRC.indexOf('\n    },\n', i))
+    const at = body.indexOf('INVALID_CODES')
+    expect(at, '没有按 INVALID_CODES 分流').toBeGreaterThan(-1)
+    const branch = body.slice(at, at + 1200)
+    expect(branch.includes('invalidCode:'), '没写 invalidCode 标记').toBe(true)
+    expect(
+      branch.includes('discardRecording'),
+      '判非法不许清掉录音（用户要能再听一遍自己读成什么样）',
+    ).toBe(false)
+  })
+
+  it('⭐ 新录一把会重建 cache ⇒ 标记自然失效（漏了它会一辈子提交不上去）', () => {
+    const i = SRC.indexOf('const cache: ParticipateCache = {')
+    expect(i, '找不到录制完成时新建 cache 的地方').toBeGreaterThan(-1)
+    const body = SRC.slice(i, SRC.indexOf('}', i))
+    expect(body.includes('invalidCode'), '新建 cache 里不该带 invalidCode（要默认清空）').toBe(false)
+  })
+})

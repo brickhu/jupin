@@ -34,6 +34,19 @@ export interface ParticipateCache {
   submissionId: string
   /** 服务端说的"这一把确认了吗" —— ⚠️ 缓存一份只为**离线时**别把界面画错，**不作判据** */
   confirmed: boolean
+  /**
+   * ⭐⭐ **这段录音已经被服务端判过非法**（2026-12-04 定）。
+   *
+   * 判非法的错误码（`VOICE_NOT_DETECTED` / `AUDIO_QUALITY_LOW` / `CONTENT_MISMATCH`）
+   * 来自**同步提交**的 400 —— 那时服务端**一行都没写**。
+   * 录音本身仍然留着（用户可能想听一遍自己读成什么样），但**同一条不许再提交**：
+   * 再点 ✓ 直接本地拦下，不再请求服务端（否则就是同一段音频反复烧讯飞的钱）。
+   *
+   * ⚠️ 它跟着 `attemptId` 走：**新录一把会重建整个 cache**，标记自然失效。
+   */
+  invalidCode?: string
+  /** 判非法时服务端给的那句话（原样展示，不在端侧再写一份文案表） */
+  invalidMessage?: string
 }
 
 function keyOf(articleId: string): string {
@@ -57,6 +70,10 @@ export function loadParticipate(articleId: string): ParticipateCache | null {
       attemptId: typeof v.attemptId === 'string' ? v.attemptId : '',
       submissionId: typeof v.submissionId === 'string' ? v.submissionId : '',
       confirmed: v.confirmed === true,
+      ...(typeof v.invalidCode === 'string' && v.invalidCode ? { invalidCode: v.invalidCode } : {}),
+      ...(typeof v.invalidMessage === 'string' && v.invalidMessage
+        ? { invalidMessage: v.invalidMessage }
+        : {}),
     }
   } catch {
     return null
