@@ -373,7 +373,11 @@ function startWhenBuffered(
   alive: () => boolean,
   gate: boolean,
 ): void {
-  if (!gate) {
+  /**
+   * ⚠️⚠️ **`buffered` 读不到（<= 0）时不阻断**：这个字段在本地文件和部分机型上恒为 0，
+   *    拿它当闸门只会把播放卡死。**只有它明确小于 duration 时才值得等**。
+   */
+  if (!gate || currentAudioBuffered() <= 0) {
     bufferingHandler?.(false)
     try {
       a.play()
