@@ -18,7 +18,7 @@ import {
 } from '../../lib/api/client'
 import { ensureLocalAudio, hasLocalAudio, isAudioLoading } from '../../lib/audio/standard'
 import { currentAudioDuration, currentAudioSrc, isAudioPlaying, pauseAudio, playbackTime, playAudioUrl, resumeAudio, setAudioProgressHandler, setBufferingHandler, stopAndResetAudio, stopAudio } from '../../lib/audio/play'
-import { AD_FEED_UNIT_ID } from '../../config'
+import { AD_FEED_UNIT_ID, ENV } from '../../config'
 import { refreshMe } from '../../lib/auth'
 import { fetchArticleContent } from '../../lib/content'
 import { takeFocusArticle } from '../../lib/focus-article'
@@ -423,6 +423,8 @@ Page({
      *    这里直接给**每个词一个布尔值**，视图不做任何计算。换页/停播清空 ⇒ 全部 100%。
      */
     npDims: [] as boolean[],
+    /** 当前连的环境（空态里显示 —— 「句库是空的」与「连错环境」在这里一眼可分） */
+    envName: ENV as string,
     /** ⭐ 正在等整条缓冲完（词块做呼吸，且不置灰） */
     npBuffering: false,
     /** ⭐ pb 顶部录音的可播地址（**来自参与记录**，服务端已解析好） */

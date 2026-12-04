@@ -184,6 +184,8 @@
   </view>
   <view wx:elif="{{slides.length === 0}}" class="state">
     <text class="state-t">{{feedError || '句库里还没有句子'}}</text>
+    <!-- 连的是哪个环境 —— 「句库是空的」与「连错了环境」在这里一眼可分 -->
+    <text class="state-t" style="font-size:22rpx;opacity:.55;margin-top:8rpx">当前环境：{{envName}}</text>
     <view class="state-btn" bindtap="onRetryFeed">重试</view>
     <view wx:if="{{lockedId}}" class="state-link" bindtap="onUnlock">看今日推荐</view>
   </view>
