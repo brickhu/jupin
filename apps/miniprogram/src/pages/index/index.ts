@@ -546,6 +546,11 @@ Page({
     /** dock 上一次的签名（句子 + 状态 + 分数）：真的变了才播动画 */
     dockSig: '',
     /**
+     * ⭐ **手势过阈值时已经把原声暂停了**（用户 2026-12-04 定）。
+     * 回弹要接着播；真的翻页则作废（那一屏会整体 stop + 换 src）。
+     */
+    pausedBySwipe: false,
+    /**
      * ⭐ **逐词高亮的「落点表」**（2026-12-04 起由播放器的 onTimeUpdate 驱动）。
      * `starts[i]` = 第 i 个词在音频里的落点（毫秒）；`null` = 这一屏不参与高亮。
      * ⚠️ 以前这里是 `karaokeTimer` + `karaokeToken`（定时器那套），已整体删除。
@@ -1255,6 +1260,19 @@ Page({
     this.scratch.chromeFaded = true
     /** 过渡开着才会"动画"过去；否则是瞬间跳 */
     this.setData({ chromeAnim: true, chromeOpacity: 0 })
+    /**
+     * ⭐⭐ **过阈值 = 用户真的在换页了 ⇒ 先把原声暂停**（用户 2026-12-04 定）。
+     *
+     * `pause()` 只停输出、**保留 `currentTime`**：
+     *   · 回弹到原来那句 ⇒ 从这一刻继续播（见 onSwiperAnimFinish）
+     *   · 真的翻过去     ⇒ onSwiperChange 里 stop + 换 src（播放器自己重置到 0）
+     * ⚠️ 不在这里 `stop()`：stop 会把位置清零，回弹就接不上了。
+     */
+    if (this.data.playingId && !this.data.paused) {
+      pauseAudio()
+      this.setData({ paused: true })
+      this.scratch.pausedBySwipe = true
+    }
   },
 
   /** ⭐ 打滑后把顶栏/底部按钮淡回 100%（落屏时调用；另有 450ms 兜底） */
@@ -1276,6 +1294,25 @@ Page({
   onSwiperAnimFinish() {
     /** ⭐ 落屏 ⇒ 顶栏 / 底部按钮从当前透明度淡回 100% */
     this.restoreChrome()
+    /**
+     * ⭐⭐ **回弹到原来那句 ⇒ 从暂停处继续播**（用户 2026-12-04 定）。
+     * ⚠️ 判据是 `playingId` 还在原地（换页时 onSwiperChange 已经把它清空 + stop 了），
+     *    所以这里只可能命中"滑了一半又弹回来"这一种情况。
+     * ⚠️ 高亮跟着 `currentTime` 续上（`fromMs` 取播放器当前进度）。
+     */
+    if (this.scratch.pausedBySwipe) {
+      this.scratch.pausedBySwipe = false
+      if (this.data.playingId && this.data.paused) {
+        resumeAudio()
+        this.setData({ paused: false })
+        const slide = this.data.slides[this.data.active]
+        if (slide) {
+          this.startKaraoke(slide, this.scratch.timing[slide.articleId] ?? null, {
+            fromMs: playbackTime() * 1000,
+          })
+        }
+      }
+    }
     if (this.scratch.swipeTimer !== null) clearTimeout(this.scratch.swipeTimer)
     this.scratch.swipeTimer = null
     this.scratch.swiping = false
@@ -1347,6 +1384,8 @@ Page({
      *    ③ 清 `loadingId`。
      */
     this.scratch.soundSeq++
+    /** ⭐ 真的翻页了：手势暂停的标记作废（这一屏马上整体 stop） */
+    this.scratch.pausedBySwipe = false
     const prevId = this.data.activeId
     stopAudio()
     this.stopKaraoke(true)
