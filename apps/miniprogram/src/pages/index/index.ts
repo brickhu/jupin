@@ -1940,7 +1940,9 @@ Page({
       const dbg =
         't=' + Math.round(t) + ' d=' + (p.duration || 0).toFixed(1) +
         ' n=' + h.count + ' dim=' + dims.filter(Boolean).length +
-        ' play=' + (isAudioPlaying() ? 'Y' : 'N')
+        ' play=' + (isAudioPlaying() ? 'Y' : 'N') +
+        /** ⭐ 播的是本地文件还是远端流 —— 远端流要等元数据才有时长，正是"一半才亮"的来源 */
+        ' s=' + (/^https?:/i.test(currentAudioSrc()) ? 'REMOTE' : 'local')
       if (this.data.npDebug !== dbg) this.setData({ npDebug: dbg })
     }
     if (dims.length !== this.data.npDims.length || dims.some((d: boolean, i: number) => d !== this.data.npDims[i])) {
