@@ -581,6 +581,8 @@ Page({
       durationMs: number
       /** ⭐ 墙钟兜底的锚点（起播时刻；读不到进度时用它推进） */
       startedAt: number
+      /** ⭐ 只打一次诊断日志 */
+      logged: boolean
     },
     /** 每句的逐词时间戳 + 响度包络（拿过一次就记住；null = 这句没有） */
     timing: {} as Record<string, { starts: number[]; frameMs: number; levels: number[] } | null>,
@@ -1803,6 +1805,7 @@ Page({
       durationMs: duration,
       /** ⭐ 墙钟兜底的锚点：起播时刻（只在读不到进度时用） */
       startedAt: Date.now() - Math.max(0, opts.fromMs ?? 0),
+      logged: false,
     }
     /** 把落点表交给视图层：词块样式按它 + `npMs` 直接算，不再依赖全局的 activeWord */
     this.setData({ npStarts: starts, npArticle: slide.articleId, npMs: 0 })
@@ -1826,19 +1829,6 @@ Page({
     const h = this.scratch.highlight
     if (!h) return
     if (this.data.playingId !== h.articleId) return
-    /**
-     * ⭐⭐ **身份校验：播放器里装的必须还是这一句的音频**（用户 2026-12-04 定）。
-     *    ⚠️ 换页后播放器已经 stop + 换 src，旧音频的进度事件不该再影响新句子。
-     *
-     * ⚠️⚠️ **两边都非空才比**：`InnerAudioContext.src` 在部分机型/时机读回来是空串
-     *    （挂载时能读到、播放中变成 ''）—— 用 `!==` 硬比会让**每一条进度事件**
-     *    都被判成"不是这一句"，表现为**逐词高亮完全不亮**（2026-12-04 真机踩到）。
-     *    真正的隔离其实已经由上面的 `playingId` 保证（换页时它被清空），
-     *    这里只在读取可靠时补一道。
-     */
-    const liveSrc = currentAudioSrc()
-    if (liveSrc && h.src && liveSrc !== h.src) return
-
     const dur = p.duration > 0 ? p.duration : h.durationMs / 1000
     /**
      * ⭐⭐ **时间轴单调 + 墙钟兜底**（2026-12-04 第二次真机反馈后加）：
@@ -1852,6 +1842,22 @@ Page({
      */
     const clockMs = p.currentTime * 1000
     const wallMs = h.startedAt > 0 ? Date.now() - h.startedAt : 0
+    /**
+     * ⚠️ 临时诊断（用户 2026-12-04 第三次报"高亮不亮"）：这句只打**每句第一次**，
+     *    用来确认"事件到底来不来、currentTime 是不是 0、落点表长度对不对"。
+     *    定位完就删。
+     */
+    if (!h.logged) {
+      h.logged = true
+      console.log(
+        '[karaoke] 首帧 article=' + h.articleId.slice(0, 8) +
+          ' currentTime=' + p.currentTime +
+          ' duration=' + p.duration +
+          ' starts=' + JSON.stringify(h.starts.slice(0, 4)) +
+          ' count=' + h.count +
+          ' playingId=' + (this.data.playingId || '').slice(0, 8),
+      )
+    }
     const t = Math.max(this.data.npMs, clockMs > 0 ? clockMs : wallMs)
     /** 播完 ⇒ 全部高亮；起播 ⇒ 全部半透；中间按落点判 */
     const ended = dur > 0 && p.currentTime >= dur - 0.05
