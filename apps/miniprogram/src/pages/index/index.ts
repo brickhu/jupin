@@ -425,7 +425,7 @@ Page({
      */
     npDims: [] as boolean[],
     /** ⚠️ 临时诊断显示（定位"高亮不亮"用，定位完删） */
-    npDebug: '' as string,
+    npDebug: 'init' as string,
     /** ⭐ pb 顶部录音的可播地址（**来自参与记录**，服务端已解析好） */
     checkAudioSrc: '',
     /** ⭐ 待确认面板的确认按钮正在请求 */
