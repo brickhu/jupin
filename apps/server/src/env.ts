@@ -245,6 +245,8 @@ const schema = z.object({
    * ⚠️ 只在开发环境开（deploy-cloud.mjs 只给 dev 带上）。
    */
   SEED_ON_START: boolEnv(false),
+  /** ⭐ 启动时回填标准音时长（一次性运维开关，跑完就撤） */
+  BACKFILL_AUDIO_MS: boolEnv(false),
   /**
    * 是否开放深度自检（/health?deep=1）。
    * ⚠️ 默认关闭：深度自检会真的去调一次微信开放接口 + 一次对象存储，
@@ -342,6 +344,7 @@ const FALLBACK: Env = {
   MIGRATIONS_DIR: 'drizzle',
   AUTO_MIGRATE: false,
   SEED_ON_START: false,
+  BACKFILL_AUDIO_MS: false,
   DIAG_ENABLED: false,
   DEV_ENERGY_TOPUP: false,
   SCHEMA_RESET: false,
