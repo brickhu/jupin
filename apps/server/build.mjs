@@ -59,5 +59,16 @@ const result = await build({
   logLevel: 'info',
 })
 
-const bytes = Object.values(result.metafile.outputs)[0]?.bytes ?? 0
-console.log(`✅ dist/index.mjs  ${(bytes / 1024 / 1024).toFixed(2)} MB   构建 ${sha} @ ${builtAt}`)
+/**
+ * ⚠️ 必须**按文件名挑**那个 .mjs：`metafile.outputs` 里同时有 `index.mjs` 和
+ *    `index.mjs.map`，取 `[0]` 拿到的可能是 **sourcemap（5 MB）** ——
+ *    那样打出来的日志会虚报接近一倍（真踩过：一直显示 5.03 MB，实际 2.5 MB）。
+ */
+const outputs = result.metafile.outputs
+const jsEntry = Object.entries(outputs).find(([f]) => f.endsWith('.mjs'))
+const mapEntry = Object.entries(outputs).find(([f]) => f.endsWith('.map'))
+const mb = (n) => (n / 1024 / 1024).toFixed(2)
+console.log(
+  `✅ dist/index.mjs  ${mb(jsEntry?.[1].bytes ?? 0)} MB` +
+    `（sourcemap ${mb(mapEntry?.[1].bytes ?? 0)} MB）  构建 ${sha} @ ${builtAt}`,
+)
