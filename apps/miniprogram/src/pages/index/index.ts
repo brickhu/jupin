@@ -588,6 +588,8 @@ Page({
       startedAt: number
       /** ⭐ 只打一次诊断日志 */
       logged: boolean
+      /** ⭐ 只弹一次诊断 toast */
+      toasted: boolean
     },
     /** 每句的逐词时间戳 + 响度包络（拿过一次就记住；null = 这句没有） */
     timing: {} as Record<string, { starts: number[]; frameMs: number; levels: number[] } | null>,
@@ -1834,6 +1836,7 @@ Page({
       /** ⭐ 墙钟兜底的锚点：起播时刻（只在读不到进度时用） */
       startedAt: Date.now() - Math.max(0, opts.fromMs ?? 0),
       logged: false,
+      toasted: false,
     }
     /** 起播那一刻还没读到任何词 ⇒ 视图先清空（全部 100%），下一帧按 currentTime 算 */
     this.setData({ npDims: [] })
@@ -1880,11 +1883,17 @@ Page({
   tickHighlight(p: { currentTime: number; duration: number }) {
     const h = this.scratch.highlight
     if (!h) {
-      if (this.data.npDebug !== 'no-track') this.setData({ npDebug: 'no-track' })
+      if (this.data.npDebug !== 'no-track') {
+        this.setData({ npDebug: 'no-track' })
+        wx.showToast({ title: 'no-track', icon: 'none', duration: 3000 })
+      }
       return
     }
     if (this.data.playingId !== h.articleId) {
-      if (this.data.npDebug !== 'id-mismatch') this.setData({ npDebug: 'id-mismatch' })
+      if (this.data.npDebug !== 'id-mismatch') {
+        this.setData({ npDebug: 'id-mismatch' })
+        wx.showToast({ title: 'id-mismatch', icon: 'none', duration: 3000 })
+      }
       return
     }
 
@@ -1892,6 +1901,7 @@ Page({
     const live = currentAudioSrc()
     if (!live || !h.src || live !== h.src) {
       const dbg = 'src-mismatch live=' + (live ? 'y' : 'n') + ' h=' + (h.src ? 'y' : 'n')
+      wx.showToast({ title: dbg, icon: 'none', duration: 3000 })
       if (this.data.npDebug !== dbg) this.setData({ npDebug: dbg })
       if (this.data.npDims.length > 0) this.setData({ npDims: [] })
       return
@@ -1914,10 +1924,13 @@ Page({
       const dbg =
         't=' + Math.round(t) + ' d=' + (p.duration || 0).toFixed(1) +
         ' n=' + h.count + ' dim=' + dims.filter(Boolean).length +
-        ' play=' + (isAudioPlaying() ? 'Y' : 'N') +
-        ' run=' + (this.data.playingId ? 'Y' : 'N') +
-        ' pause=' + (this.data.paused ? 'Y' : 'N')
+        ' play=' + (isAudioPlaying() ? 'Y' : 'N')
       if (this.data.npDebug !== dbg) this.setData({ npDebug: dbg })
+      /** ⚠️ 临时：toast 浮在所有原生组件之上，确保看得见（定位完删） */
+      if (!h.toasted) {
+        h.toasted = true
+        wx.showToast({ title: dbg, icon: 'none', duration: 4000 })
+      }
     }
     if (dims.length !== this.data.npDims.length || dims.some((d: boolean, i: number) => d !== this.data.npDims[i])) {
       this.setData({ npDims: dims })
