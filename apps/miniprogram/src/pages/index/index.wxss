@@ -182,11 +182,11 @@
   left: 56rpx;
   right: 56rpx;
   /**
-   * ⭐ 底部整体位置（用户 2026-12-05 定：往下移 16px = 32rpx）。
+   * ⭐ 底部整体位置（用户 2026-12-05 定：从 20px 下移到 12px，即**下移 8px**）。
    * ⚠️ 改这里必须同步 .rc-bottom —— 那一处是同一块按钮区在其它四态的版本，
    *    两边不一致就会"切状态时按钮跳一下"。
    */
-  bottom: calc(8rpx + env(safe-area-inset-bottom));
+  bottom: calc(24rpx + env(safe-area-inset-bottom));
   z-index: 90;
 }
 .dock-in { animation: dock-in 240ms ease-out; }
@@ -592,8 +592,8 @@
   position: fixed;
   left: 56rpx; right: 56rpx;
   /* ⭐ 与浏览台底栏（.dock）同一个底部偏移与左右边距 —— 状态切换时按钮不跳位
-     ⚠️ 改 .dock 的 bottom 必须同步这里（用户 2026-12-05：整体下移 16px） */
-  bottom: calc(8rpx + env(safe-area-inset-bottom));
+     ⚠️ 改 .dock 的 bottom 必须同步这里（用户 2026-12-05：整体下移 8px） */
+  bottom: calc(24rpx + env(safe-area-inset-bottom));
   z-index: 96;
   display: flex;
   flex-direction: column;
