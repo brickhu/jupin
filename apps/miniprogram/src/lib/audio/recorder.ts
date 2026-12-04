@@ -95,7 +95,7 @@ export class Recorder {
 
   /** @internal 模块级监听器转发过来的错误事件 */
   handleError(err: WechatMiniprogram.GeneralCallbackResult): void {
-    this.cb.onError?.(new Error(err.errMsg))
+    this.cb.onError?.(new Error(recorderErrorText(err.errMsg)))
   }
   /**
    * ⭐ 收到一帧，**原样**交给上层。
@@ -185,4 +185,24 @@ export class Recorder {
   dispose(): void {
     if (active === this) active = null
   }
+}
+
+/**
+ * ⭐ **录音错误 → 给用户看的一句话**。
+ *
+ * ⚠️⚠️ 原来直接把 `err.errMsg` 抛给界面，于是用户会看到
+ *    `operateRecorder:fail:access denied` 这种**英文原始错误**（用户 2026-12-04 报的
+ *    「Access 错误的弹层」）。这类文案既看不懂，也没告诉他该做什么。
+ * ⚠️ 只在**认得出**的时候改写；认不出就保留原文 —— 至少开发者还能从 toast 里看到线索。
+ */
+export function recorderErrorText(errMsg?: string): string {
+  const m = String(errMsg ?? '')
+  const low = m.toLowerCase()
+  /** 麦克风权限：最常见的"点了没反应" */
+  if (low.includes('auth') || low.includes('permission') || low.includes('access') || low.includes('deny')) {
+    return '需要麦克风权限：请在「设置」里允许后重试'
+  }
+  if (low.includes('busy') || low.includes('occupied')) return '麦克风正被别的应用占用，稍后再试'
+  if (low.includes('cancel')) return '录音已取消'
+  return m || '录音失败，请重试'
 }

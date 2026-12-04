@@ -19,7 +19,7 @@ import {
 import { ensureLocalAudio, hasLocalAudio, isAudioLoading } from '../../lib/audio/standard'
 import { currentAudioDuration, currentAudioSrc, isAudioPlaying, pauseAudio, playbackTime, playAudioUrl, resumeAudio, setAudioProgressHandler, setBufferingHandler, stopAndResetAudio, stopAudio } from '../../lib/audio/play'
 import { AD_FEED_UNIT_ID } from '../../config'
-import { AUTH_RETRY_HINT, ensureAuthed, isAuthed, refreshMe } from '../../lib/auth'
+import { refreshMe } from '../../lib/auth'
 import { fetchArticleContent } from '../../lib/content'
 import { takeFocusArticle } from '../../lib/focus-article'
 import { flushSeen, markArticleSeen, seenArticleIds } from '../../lib/feed-seen'
@@ -29,7 +29,6 @@ import { attachAvatarSrc } from '../../lib/cloud-file'
 import { navPadTop } from '../../lib/nav'
 import { ensureParticipation, refreshParticipation } from '../../lib/participation'
 import { ensureStats } from '../../lib/stats'
-import { ROUTES, goPublic } from '../../lib/route'
 import type { RecordState } from '../../lib/record-state'
 import * as me from '../../lib/store'
 
@@ -1964,55 +1963,30 @@ Page({
     return s && s.kind === 'story' ? s : null
   },
 
-  /** 胶囊 / 圆钮 ⇒ 开录音（先确认身份，未加入就去加入页） */
-  async onRecord() {
+  /**
+   * 胶囊 / 圆钮 ⇒ **直接开录音**。
+   *
+   * ⚠️⚠️ **录音不做用户拦截**（用户 2026-12-04 定）：
+   *    录音是免费的本地动作（麦克风 + 本地分析，不花服务端任何资源），
+   *    在这里拦一次"你还没加入"只会把还没有账号的人挡在门外，
+   *    而他想做的第一件事往往就是**先读一句试试**。
+   *    ⇒ 唯一的拦截点在**提交**（`participate-flow.submit()` 里那一次 `ensureAuthed()`），
+   *      那是真的会写服务端数据的动作。
+   * ⚠️ 不要在别处再加第二个拦截点 —— 全站只有 `lib/auth` 的 `ensureAuthed()` 一份。
+   */
+  onRecord() {
     const slide = this.activeSlide()
     if (!slide || this.data.starting) return
     /**
-     * ⚠️⚠️ **按下录音的那一刻就先掐掉原声**（用户 2026-11-29 定）。
-     *    不能等 participate-flow 去开录音面板 —— 中间还隔着一次 `ensureAuthed()`，
-     *    原声会一直响；更糟的是"正在取音"那一路：取完回来会在录音开始后才出声。
-     *    ⇒ 先把两路状态清掉（`loadingId` 清了，`playSlide` 的续跑会自己放弃）+ 停播。
-     *    录音面板里的「嘟」在它自己的 begin() 里、紧随这次停止之后响。
-     */
-    /**
-     * ⭐ 进入录音前必须**连逐词高亮一起停**：
-     *    只停播放器的话，卡拉 OK 的定时器还在跑 —— 录音界面上词块会继续跳。
+     * ⚠️⚠️ **按下录音的那一刻就先掐掉原声**（用户 2026-11-29 定）：
+     *    先停播 + 清掉"正在取音"的那一路，否则它们会在录音开始后才出声。
+     * ⭐ 连逐词高亮一起停（只停播放器的话词块还在跳）。
      */
     this.stopAllSound()
-    this.setData({ starting: true })
-    /**
-     * ⭐⭐ **已经登录（绝大多数情况）：一下都不等** ——
-     *    点下按钮就切 recording、开面板、响「嘟」、开麦。
-     *    ⚠️ 不再先 `await ensureAuthed()`：那一下在冷启动/长静默后会是一次网络往返，
-     *       用户体感就是「点了之后半天才开始录」（用户 2026-12-03 报的）。
-     *    未登录的罕见情况才走下面那条异步鉴权（那时本来就要跳「加入」）。
-     */
-    if (isAuthed()) {
-      this.scratch.redoPending = true
-      this.startRecTimer()
-      this.setData({ phase: 'recording', starting: false })
-      this.flow()?.open()
-      return
-    }
-    try {
-      const auth = await ensureAuthed()
-      if (auth !== 'joined') {
-        if (auth === 'unknown') wx.showToast({ title: AUTH_RETRY_HINT, icon: 'none' })
-        else if (auth === 'not-joined') goPublic(ROUTES.join.url)
-        return
-      }
-      /**
-       * ⭐ 鉴权一过就乐观切「录音中」：麦克风真正打开前还有「嘟」+余音等待，
-       *    不提前切会先看到浏览态闪一下（用户 2026-12-01 报的）。
-       */
-      this.scratch.redoPending = true
-      this.startRecTimer()
-      this.setData({ phase: 'recording' })
-      this.flow()?.open()
-    } finally {
-      if (this.scratch && !this.scratch.destroyed) this.setData({ starting: false })
-    }
+    this.scratch.redoPending = true
+    this.startRecTimer()
+    this.setData({ phase: 'recording', starting: false })
+    this.flow()?.open()
   },
 
   /**

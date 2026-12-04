@@ -18,7 +18,7 @@ import {
   saveParticipate,
   type ParticipateCache,
 } from '../../lib/participate-cache'
-import { refreshMe } from '../../lib/auth'
+import { AUTH_RETRY_HINT, ensureAuthed, refreshMe } from '../../lib/auth'
 import { openEnergyPage } from '../../lib/challenges'
 import { getState } from '../../lib/store'
 import { displayScoreOf, recordStateOf, type PendingSubmission, type RecordState } from '../../lib/record-state'
@@ -827,6 +827,20 @@ Component({
       const { articleId } = this.data
       const cache = this.data.scratch.cache
       if (!articleId || !cache || !cache.audioPath) return
+      /**
+       * ⭐⭐ **全站唯一的用户拦截点就在这里**（用户 2026-12-04 定）。
+       *
+       * 为什么是提交、不是录音：录音是纯本地动作（麦克风 + 本地分析），
+       * 而提交要写服务端数据 —— 只有这里需要"库里必须有我这一行"。
+       * ⚠️ 用 `lib/auth` 的 `ensureAuthed()`，不要在这再写一套判断：
+       *    它已经按"已加入 / 未加入（自己跳加入页）/ 问不到（提示重试）"分好三种结局。
+       */
+      const auth = await ensureAuthed()
+      if (auth !== 'joined') {
+        if (auth === 'unknown') wx.showToast({ title: AUTH_RETRY_HINT, icon: 'none' })
+        /** 'not-joined' ⇒ ensureAuthed 已经把用户送到「加入」页了，这里什么都不用做 */
+        return
+      }
 
       try {
         const up = await uploadAudio(cache.audioPath, { articleId, attemptId: cache.attemptId })
