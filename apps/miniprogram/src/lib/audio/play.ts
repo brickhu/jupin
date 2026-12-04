@@ -288,19 +288,9 @@ export function playAudioUrl(
        *    ⚠️ 不加这一句，`stop()` 之后它照样会播出来 ✓✓
        */
       if (myGen !== generation) return
-      /**
-       * ⭐⭐ **整条播放前显式归零**（用户 2026-12-04 报的"上一句停在 0.05s，
-       *    换到第二句居然从 0.05s 开始播"）。
-       * ⚠️ 换 src 在部分机型（尤其是**暂停态**下换）不会重置 `currentTime`，
-       *    于是新的一句会从上一句停下的位置起播。
-       * ⚠️ `startTime = 0` 只在"全新一次播放"生效；播放器已经 load 过时得靠 `seek(0)`。
-       */
       if (!segment) a.startTime = 0
-      try {
-        a.play()
-      } catch {
-        // 交给下面的超时兜底
-      }
+      /** ⭐ 起播统一走 startWhenBuffered：本地文件立即播、远端流等缓冲完 */
+      startWhenBuffered(a, () => myGen === generation, /^https?:/i.test(src))
     })
     a.onPlay(() => {
       // ⭐ 真的出声了 —— 区间播放从这里开始计时
@@ -341,7 +331,7 @@ export function playAudioUrl(
     activeSrc = src
     // ⚠️ 兜底：部分机型不触发 canplay
     setTimeout(() => {
-      startWhenBuffered(a, () => myGen === generation)
+      startWhenBuffered(a, () => myGen === generation, /^https?:/i.test(src))
     }, 300)
     /**
      * ⚠️ **兜底确认"真的在播"**：`onPlay` 在部分机型（尤其是**同一条重播**、
@@ -365,26 +355,40 @@ export function playAudioUrl(
 }
 
 /**
- * ⭐⭐ **整条缓冲完再播**（用户 2026-12-04 定）。
+ * ⭐⭐ **远端流：整条缓冲完再播；本地文件：立即播**（用户 2026-12-04 定）。
  *
  * 官方语义：`buffered` = 「仅保证当前播放时间点到此时间点内容已缓冲」。
- * 它小于 `duration` ⇒ **后面那截还没下来**，这时候播会在中途卡一下，
- * 而逐词高亮的"读到哪"也会和声音对不上。
  *
- * ⇒ 没下完就**不播**：每 100ms 看一次，直到 `buffered >= duration`。
- *   期间通过 `bufferingHandler` 通知页面（词块做 50%↔100% 呼吸）。
+ * ⚠️⚠️ **只对远端 url 做这个判断**：
+ *    标准音在播之前已经被 `ensureLocalAudio` 落到本地临时文件，
+ *    而**本地文件的 `buffered` 在真机上经常读回 0 / 永远小于 duration** ⇒
+ *    拿它当闸门会把每一句都挡在这里（表现为"一直呼吸、几分钟不出声"）。
+ *    本地文件本来就是完整的，没有任何等待的必要。
  *
- * ⚠️ 必须有上限（8s）：远端流可能永远到不了"全缓冲"，不能把用户永远挡在这里。
- * ⚠️ `alive()` 用来判"这一路还需不需要播"（换页/停播时代次已变 ⇒ 放弃）。
+ * ⚠️ 上限 4s，且**无论哪条分支退出都要把呼吸清掉** —— 不能让页面停在动画里。
+ * ⚠️ `alive()` 判断这一路还需不需要播（换页/停播时代次已变 ⇒ 放弃）。
  */
-function startWhenBuffered(a: WechatMiniprogram.InnerAudioContext, alive: () => boolean): void {
+function startWhenBuffered(
+  a: WechatMiniprogram.InnerAudioContext,
+  alive: () => boolean,
+  gate: boolean,
+): void {
+  if (!gate) {
+    bufferingHandler?.(false)
+    try {
+      a.play()
+    } catch {
+      /* 交给调用方的超时兜底 */
+    }
+    return
+  }
   let waited = 0
   const tick = (): void => {
     if (!alive()) {
       bufferingHandler?.(false)
       return
     }
-    if (isFullyBuffered() || waited >= 8000) {
+    if (isFullyBuffered() || waited >= 4000) {
       bufferingHandler?.(false)
       try {
         a.play()
@@ -393,7 +397,7 @@ function startWhenBuffered(a: WechatMiniprogram.InnerAudioContext, alive: () => 
       }
       return
     }
-    if (bufferingHandler) bufferingHandler(true)
+    bufferingHandler?.(true)
     waited += 100
     setTimeout(tick, 100)
   }

@@ -1454,7 +1454,7 @@ Page({
      *    ⚠️ 与下面的 `stopAudio()` 是一对：stop 让播放器 currentTime 归零，
      *      这里让**视图层**的依据同步归零（视图不读播放器，读的是 npMs）。
      */
-    this.setData({ npDims: [] })
+    this.setData({ npDims: [], npBuffering: false })
     const prevId = this.data.activeId
     stopAudio()
     this.stopKaraoke(true)
