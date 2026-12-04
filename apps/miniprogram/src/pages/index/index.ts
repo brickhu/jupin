@@ -1897,6 +1897,16 @@ Page({
       return
     }
 
+    /**
+     * ⭐⭐ **播放器没在响 ⇔ 一个词都不该 50%**（除非用户是主动暂停，那种要"冻结在一词上"）。
+     * ⚠️ 真机上出现过"换到第二句后全部词停在 50% 再也不动"（用户 2026-12-04 报的"全黑"）：
+     *    那说明播放器其实没起来（或已被停），而 npDims 还留着上一帧——这里直接兜掉。
+     */
+    if (!isAudioPlaying() && !this.data.paused) {
+      if (this.data.npDims.length > 0) this.setData({ npDims: [] })
+      return
+    }
+
     /** ② 毫秒对齐，+1ms 是给浮点误差留的余量 */
     const t: number = Math.max(0, p.currentTime * 1000)
     const dims: boolean[] = h.starts.map((s: number) => t < s + 1)
