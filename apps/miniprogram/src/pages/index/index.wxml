@@ -22,6 +22,8 @@
     </view>
   </view>
 
+  <!-- ⚠️ 临时诊断（定位逐词高亮用）：定位完删 -->
+  <view style="position:fixed;left:8rpx;top:0;z-index:9999;font-size:20rpx;color:#f00;background:rgba(255,255,255,.8)">{{npDebug}}</view>
   <swiper wx:if="{{slides.length > 0 && feedReady}}" class="feed-swiper" vertical="{{true}}" circular="{{false}}"
           duration="260" current="{{swiperJump}}" disable-touch="{{phase !== 'idle' || lockSwipe}}"
           bindtouchstart="onFeedTouchStart" bindtransition="onFeedTransition" bindtouchend="onFeedTouchEnd" bindchange="onSwiperChange" bindanimationfinish="onSwiperAnimFinish">

@@ -424,6 +424,8 @@ Page({
      *    这里直接给**每个词一个布尔值**，视图不做任何计算。换页/停播清空 ⇒ 全部 100%。
      */
     npDims: [] as boolean[],
+    /** ⚠️ 临时诊断显示（定位"高亮不亮"用，定位完删） */
+    npDebug: '' as string,
     /** ⭐ pb 顶部录音的可播地址（**来自参与记录**，服务端已解析好） */
     checkAudioSrc: '',
     /** ⭐ 待确认面板的确认按钮正在请求 */
@@ -1877,12 +1879,20 @@ Page({
    */
   tickHighlight(p: { currentTime: number; duration: number }) {
     const h = this.scratch.highlight
-    if (!h) return
-    if (this.data.playingId !== h.articleId) return
+    if (!h) {
+      if (this.data.npDebug !== 'no-track') this.setData({ npDebug: 'no-track' })
+      return
+    }
+    if (this.data.playingId !== h.articleId) {
+      if (this.data.npDebug !== 'id-mismatch') this.setData({ npDebug: 'id-mismatch' })
+      return
+    }
 
     /** ① url 必须相等（含"两边都非空"）—— 不等就清空，谁都不 50% */
     const live = currentAudioSrc()
     if (!live || !h.src || live !== h.src) {
+      const dbg = 'src-mismatch live=' + (live ? 'y' : 'n') + ' h=' + (h.src ? 'y' : 'n')
+      if (this.data.npDebug !== dbg) this.setData({ npDebug: dbg })
       if (this.data.npDims.length > 0) this.setData({ npDims: [] })
       return
     }
@@ -1890,6 +1900,12 @@ Page({
     /** ② 毫秒对齐，+1ms 是给浮点误差留的余量 */
     const t: number = Math.max(0, p.currentTime * 1000)
     const dims: boolean[] = h.starts.map((s: number) => t < s + 1)
+    {
+      const dbg =
+        't=' + Math.round(t) + ' d=' + (p.duration || 0).toFixed(1) +
+        ' n=' + h.count + ' dim=' + dims.filter(Boolean).length
+      if (this.data.npDebug !== dbg) this.setData({ npDebug: dbg })
+    }
     if (dims.length !== this.data.npDims.length || dims.some((d: boolean, i: number) => d !== this.data.npDims[i])) {
       this.setData({ npDims: dims })
     }
