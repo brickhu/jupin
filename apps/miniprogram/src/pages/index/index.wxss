@@ -569,7 +569,8 @@
 }
 .rc-wav { display: flex; align-items: center; gap: 4rpx; height: 36rpx; }
 .rc-wbar { width: 4rpx; border-radius: 2rpx; background: currentColor; }
-.rc-time { font-size: 28rpx; font-variant-numeric: tabular-nums; }
+/* ⭐ 录音计时：12px（24rpx），与录音条里的时长数字统一 */
+.rc-time { font-size: 24rpx; font-variant-numeric: tabular-nums; }
 
 .rc-bottom {
   position: fixed;

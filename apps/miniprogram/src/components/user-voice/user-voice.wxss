@@ -6,3 +6,17 @@
   0%, 100% { opacity: 1; }
   50% { opacity: 0.2; }
 }
+
+/* ⭐ 录音条的两个尺寸（用户 2026-12-04 定：图标 16px、数字 12px）
+   ⚠️ 图标是 1em 的方块，所以这里给字号就等于给尺寸。 */
+.uv-ic {
+  font-size: 32rpx;
+}
+.uv-time {
+  font-size: 24rpx;
+  opacity: 0.55;
+}
+/* 播放中：图标用主题强调色 */
+.uv-playing {
+  color: var(--tk-accent, #ef7203);
+}
