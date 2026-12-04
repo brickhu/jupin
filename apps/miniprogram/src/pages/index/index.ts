@@ -590,9 +590,6 @@ Page({
       levels: number[]
       frameMs: number
       durationMs: number
-      startedAt: number
-      /** ⭐ 墙钟兜底的游标：上一次算出来的秒数（暂停/恢复靠它接上） */
-      lastT: number
       logged: boolean
       toasted: boolean
     },
@@ -1350,12 +1347,6 @@ Page({
         const slide = this.data.slides[this.data.active]
         if (slide) {
           this.startKaraoke(slide, this.scratch.timing[slide.articleId] ?? null)
-          /** ⭐ 墙钟从暂停点接上（本机 currentTime 恒 0，只能靠这个） */
-          const hl = this.scratch.hl
-          if (hl) {
-            hl.lastT = playbackTime() > 0 ? playbackTime() : this.scratch.hl?.lastT ?? 0
-            hl.startedAt = Date.now() - hl.lastT * 1000
-          }
         }
         return
       }
@@ -1623,14 +1614,20 @@ Page({
    * （读不到 currentTime 时 tickHighlight 内部会退回墙钟）。
    * ⚠️ 只在"正在播"时跑，停播/换页会清掉。
    */
+  /**
+   * ⭐ **逐词高亮的时钟：100ms 轮询 `playbackTime()`**。
+   *
+   * ⚠️⚠️ 不能只靠 `onTimeUpdate`：真机上它**只来一次**（`currentTime = 0`），
+   *    之后再不来 ⇒ 高亮永远不动。轮询 `InnerAudioContext.currentTime` 才是可靠的那条路
+   *    （这个字段本身是好的，问题在事件不来）。
+   * ⚠️ 暂停时不推进（否则位置会跑）；停播由 `stopKaraoke` 清定时器。
+   */
   armHighlightWatchdog() {
     this.stopHighlightWatchdog()
     this.scratch.hlTimer = setInterval(() => {
       if (!this.scratch.hl || !this.data.playingId || this.data.paused) return
-      /** 事件正常（1 秒内来过）就不插手 */
-      if (Date.now() - this.scratch.lastProgressAt < 1000) return
       this.tickHighlight({ currentTime: playbackTime(), duration: currentAudioDuration() })
-    }, 250)
+    }, 100)
   },
 
   stopHighlightWatchdog() {
@@ -1823,8 +1820,6 @@ Page({
       levels: env?.levels ?? [],
       frameMs: env?.frameMs ?? 0,
       durationMs: 0,
-      startedAt: Date.now(),
-      lastT: 0,
       logged: false,
       toasted: false,
     }
@@ -1836,6 +1831,7 @@ Page({
      */
     ;(this.scratch as unknown as { awTrace?: string }).awTrace = ''
     this.setData({ activeWord: words.length - 1, activeWordId: slide.articleId })
+    this.armHighlightWatchdog()
   },
 
   /**
@@ -1856,7 +1852,7 @@ Page({
     const hl = this.scratch.hl
     if (!hl) return
     if (this.data.playingId !== hl.articleId) return
-    /** ⭐ 暂停时**不推进**：墙钟会继续跑，不停的话暂停期间高亮还在走 */
+    /** ⭐ 暂停时不推进（位置冻结） */
     if (this.data.paused) return
 
     /** ① 播放器里装的必须还是这一条 */
@@ -1866,17 +1862,11 @@ Page({
     }
 
     /**
-     * ⭐⭐ **时钟：播放器报的 currentTime 优先，读不到就用墙钟**（用户 2026-12-04 真机实测：
-     *    这台设备 `InnerAudioContext.currentTime` **恒为 0**，而 `duration` 是正常的 6.4s）。
-     *
-     * ⚠️ 只认播放器的读数 ⇒ 一个词都不会变（`t` 永远是 0）。
-     * ⚠️ 单调：取 `max(上次, 本次)`，所以中途换源也不会往回跳
-     *    （用户报的"高亮回归原位"就是往回跳造成的）。
+     * ⭐ 时钟只有一个来源：`InnerAudioContext.currentTime`。
+     * ⚠️ 不是从 `onTimeUpdate` 事件里拿的（它在真机上只来一次），
+     *    而是由 `armHighlightWatchdog` 每 100ms 主动读 `playbackTime()`。
      */
-    const wallT = hl.startedAt > 0 ? (Date.now() - hl.startedAt) / 1000 : hl.lastT
-    const rawT = p.currentTime > 0 ? p.currentTime : wallT
-    const t = Math.max(hl.lastT, rawT)
-    hl.lastT = t
+    const t = Math.max(0, p.currentTime)
     /**
      * ② 算「读到第几个词」——`activeWord` 之前（含）的词 100%，之后的 50%。
      *
@@ -1913,7 +1903,7 @@ Page({
         't=' + Math.round(t * 1000) + ' d=' + (p.duration || 0).toFixed(1) +
         ' n=' + hl.count + ' aw=' + idx +
         ' play=' + (isAudioPlaying() ? 'Y' : 'N') +
-        ' w=' + t.toFixed(1) +
+        ' t=' + t.toFixed(1) +
         ' pz=' + (this.data.paused ? 'Y' : 'N') +
         ' pid=' + (this.data.playingId ? 'Y' : 'N') +
         ' tr=' + (sc.awTrace ?? '')
