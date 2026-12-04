@@ -1,6 +1,8 @@
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
 import { checkValidity, scoreSentence, speechGaps } from '@jushuo/shared'
+import type { InvalidCode, ScoreBreakdown } from '@jushuo/shared'
 import type { StreakDelta } from '@jushuo/shared'
+import type { ScoreResult } from '../engines/types'
 import { db } from '../db'
 import { articles, submissions, users } from '../db/schema'
 import { env } from '../env'
@@ -106,6 +108,262 @@ function startHeartbeat(submissionId: string): () => void {
 }
 
 /**
+ * ⭐⭐ **算一次分数 —— 只读不写**（2026-12-04 定）。
+ *
+ * 为什么要把「算」从 `runScoring` 里拆出来：**无效的提交不该留下任何记录**。
+ * 旧链路是「先落一行 scoring，再异步打分，判无效再删」，而删与不删都是一次
+ * 状态迁移 —— 用户 2026-12-04 指出这不对。
+ * 现在提交是**同步**的：先算（本函数，不碰数据库里的 submissions），
+ * 算出「这次不合法」就直接回 400，一行都不写；算出「合法」才落库。
+ *
+ * ⚠️ 它**只依赖入参**（句子 / 音频 key / 签名地址），不依赖 submissions 行 ——
+ *    所以路由可以在建行之前调用它。
+ * ⚠️ 会抛：`EngineRejectedError`（引擎判无效：乱读 / 信噪比太低）或普通 Error
+ *    （文章不在库 / 读音频失败 / 归一化失败）。调用方按**类型**分流，别按文案。
+ * ⚠️ `mark` 是调用方的分段计时器，这里只负责往里写时间戳。
+ */
+export interface ComputedSubmission {
+  result: ScoreResult
+  breakdown: ScoreBreakdown | null
+  /** 最终分（词级缺失时退回引擎总分） */
+  score: number
+  /** 内容有效性判定：非 null = 这次不该出分 */
+  invalid: InvalidCode | null
+  audioBytes: number
+  audioDurationMs: number
+  pcmForArchive: Uint8Array | null
+}
+
+export async function computeSubmission(input: {
+  articleId: string
+  audioKey: string | null
+  audioUrl: string | null
+  mark?: { start: number; audioRead: number; normalized: number; engineDone: number }
+}): Promise<ComputedSubmission> {
+  const { articleId, audioKey, audioUrl } = input
+  const mark = input.mark ?? { start: Date.now(), audioRead: 0, normalized: 0, engineDone: 0 }
+
+const [article] = await db.select().from(articles).where(eq(articles.id, articleId)).limit(1)
+/** ⚠️ 句子不在库里是**我们的问题** ⇒ infra（不扣用户） */
+if (!article) throw new Error('文章不存在')
+
+// ---- 读音频 ----
+// ⚠️ 顺序：先试客户端给的带签名地址，再退回对象存储。
+//    签名地址会过期，所以**两条都要试**，只试一条会在大约一小时后突然开始失败。
+let audio: Uint8Array | null = null
+let readError = ''
+if (audioUrl) {
+  try {
+    audio = await downloadSigned(audioUrl)
+  } catch (err) {
+    readError = (err as Error).message
+  }
+}
+if (!audio) {
+  try {
+    audio = await getStorage().get(audioKey ?? '')
+  } catch (err) {
+    readError = readError ? `${readError}；对象存储：${(err as Error).message}` : (err as Error).message
+  }
+}
+if (!audio) throw new Error(`读取音频失败: ${readError}`)
+mark.audioRead = Date.now()
+
+// ---- 归一化 + 评测 ----
+let audioBytes = audio.byteLength
+let audioDurationMs = Math.round((audio.byteLength / PCM_BYTES_PER_SEC) * 1000)
+/** 归一化后的 16k PCM —— 打分用它，打完之后再拿它编一份 mp3 存档 */
+let pcmForArchive: Uint8Array | null = null
+let result
+
+try {
+  // ⭐⭐ 归一化 —— 客户端传上来的**不一定是裸 PCM**：同一份代码，
+  //    开发者工具直出 WebM/Opus 容器（实测 8.82 秒、过零率 0.156 = 标准语音），
+  //    真机直出无头裸 PCM。设备产出什么格式，客户端说了不算，
+  //    所以只能在服务端（唯一装得起解码器的地方）统一。
+  const normalized = await normalizeAudio(audio)
+  // ⭐ 留着给打完分之后存档用（见下面 archiveRecording）——
+  //    编 mp3 要用**解码后的** PCM，而不是上传上来的那份原始字节。
+  pcmForArchive = normalized.pcm
+  if (normalized.transcoded) {
+    console.log(
+      `[scoring] 音频归一化 ${normalized.container} ${audio.byteLength} 字节` +
+        ` → 16k PCM ${normalized.pcm.byteLength} 字节`,
+    )
+  }
+  // ⚠️ 归一化后字节数变了，这两个字段必须**一起**改：
+  //    WebM 8.8 秒才 143KB，解码成 PCM 是 282KB —— 只改一个就会让时长与字节数互相矛盾。
+  audioBytes = normalized.pcm.byteLength
+  audioDurationMs = Math.round((normalized.pcm.byteLength / PCM_BYTES_PER_SEC) * 1000)
+  mark.normalized = Date.now()
+
+  const refText = await loadArticleRefText(article.id)
+  result = await getEngine().score({ refText, audio: normalized.pcm })
+  mark.engineDone = Date.now()
+} catch (err) {
+  /**
+   * ⭐⭐ **计费分界就在这里**（用户 2026-10-15 定：「成功调用了讯飞检测 ⇒
+   *    不管它反馈什么，都扣除；事务失败 ⇒ 回退」）。
+   *
+   *    · `EngineRejectedError` = 引擎**答了**（说这段音频没读出有效语音）
+   *      ⇒ `invalid` ⇒ **扣**（我们真的调了引擎、也真的付了钱）
+   *    · 其它（音频归一化失败 / 读正文失败 / 网络 / 引擎格式异常）
+   *      ⇒ `infra` ⇒ **退回**（这一把等于没发生）
+   *
+   * ⚠️⚠️ 这个 try 里**混着两种性质**的失败，所以判据必须是**类型**，不能是文案
+   *    （按文案匹配的话，改一个字规则就静默失效 —— 见 fail() 上那段说明）。
+   */
+  // ⚠️ 这里**不吞**：调用方（路由 or runScoring）按类型决定是 400 还是判失败。
+  throw err
+}
+
+/**
+ * ⭐ 总分按**校准后的权重**算（见 @jushuo/shared 的 scoring.ts 与
+ *    docs/research/scoring-standard.md）—— 权重来自「母语级 TTS vs 真实录音」的实测差距，
+ *    不是拍的：韵律 0.35 / 发音短板 0.30 / 准确 0.15 / 流利 0.15 / 完整 0.05。
+ *
+ * ⚠️ 词级数据缺失时退回引擎总分，而不是记 0 分：
+ *    「这次没拿到词级数据」和「我读了一整句全错」是两件事，
+ *    后者会让用户莫名其妙丢一次机会。
+ */
+const words = result.words ?? []
+const gaps = speechGaps(words)
+
+/**
+ * ⭐⭐ **内容有效性**（2026-12-04 定）—— 在打分**之前**判「这次算不算一次朗读」。
+ *
+ * 判据：完整度 < 80% 且 读准率 < 50%（见 @jushuo/shared 的 checkValidity）。
+ * 实测：参考「don't count the days, let days count!」读成「don't count 你妈的 …」时，
+ *      讯飞给完整 57.1 / 读准 25，旧口径算出 49 分 —— 这类必须**不出分**。
+ * ⚠️ 引擎侧的两种无效（乱读 / 信噪比太低）更早就在 xfyun.ts 抛掉了，走不到这里。
+ */
+const invalid = checkValidity(words, {
+  ...(result.dimensions ?? {}),
+  ...(result.syllableErrorRate === undefined ? {} : { syllableErrorRate: result.syllableErrorRate }),
+})
+// ⚠️ 不在这里判失败：调用方决定（同步链路直接 400，异步链路落 failed）。
+const breakdown = scoreSentence(words, {
+  ...(result.dimensions ?? {}),
+  ...(result.syllableErrorRate === undefined ? {} : { syllableErrorRate: result.syllableErrorRate }),
+  longGapCount: gaps.longGapCount,
+  longestGapMs: gaps.longestGapMs,
+})
+const score = breakdown?.score ?? Math.round(result.total)
+if (!breakdown) {
+  console.warn('[scoring] 这次返回没有词级数据，退回引擎总分 ' + score)
+}
+
+
+  return { result, breakdown, score, invalid, audioBytes, audioDurationMs, pcmForArchive }
+}
+
+/**
+ * ⭐⭐ **把已经算好的分数落成"成绩"** —— 参与记录 / 存档 / 结算都在这里。
+ *
+ * ⚠️ 它假设**行已经存在且已经是 `scored`**（同步链路在建行时就写好了分数，
+ *    异步链路是 `runScoring` 先 UPDATE 再调它）。
+ * ⚠️ 顺序不能动：`settle` 必须在分数落库之后（它要拿这个分跟历史比），
+ *    `syncParticipation` 必须是派生索引的最后一步。
+ */
+export async function finalizeScored(input: {
+  userId: number
+  articleId: string
+  submissionId: string
+  audioKey: string | null
+  pcmForArchive: Uint8Array | null
+}): Promise<void> {
+  const { userId, articleId, submissionId, audioKey, pcmForArchive } = input
+
+  /**
+   * ⭐ **分段耗时**（唯一一处"这次为什么慢"的证据）—— 讯飞那一段是花钱的，
+   *   所以它单独一格；读音频/归一化在云上是两趟网 + 一个 ffmpeg。
+   * ⚠️ 这一行**必须在翻 scored 之后**：它就是"用户等到分数"的那一刻。
+   */
+  /**
+   * ⭐⭐ **参与记录跟着结算一起更新**（唯一写入方见 services/participations.ts）。
+   *
+   * ⚠️ 位置：分数已经落库**之后**。它是派生索引 —— 这一步失败不该让一条已经成立的
+   *    成绩变成 failed（所以整块 try 住、只 warn），对账/重建能把它补回来。
+   * ⚠️ 传的是 (userId, articleId)：参与的单位是**句子**（一句 = 一个竞技场），
+   *    不是"这次提交"—— 一次挑战只更新那一行参与。
+   */
+  try {
+    await syncParticipation(userId, articleId)
+  } catch (err) {
+    console.warn(
+      '[scoring] 参与记录没跟上（可重建）id=' + submissionId + '：' + (err as Error).message,
+    )
+  }
+
+  /**
+   * ⭐⭐ 存档：把这次录音转成 mp3 存下来，删掉原件。
+   *
+   * ⚠️ 位置在「分数已经落库」**之后**：存档是省存储的动作，
+   *    它失败不该影响任何一条已经成立的成绩（所以整块 try 住、只 warn）。
+   * ⚠️ 用**归一化后的 PCM** 编码（上传上来的可能是 PCM、也可能是 WebM）。
+   * ⚠️ 重跑时会重新读一次 audioKey —— 那时它已经指向 mp3 了，
+   *    解码出来照样能打分（只会有极微小的差别，而这种情况极少发生）。
+   * ⚠️ 换 key 之后 audioUrl（客户端上传时给的签名地址）就作废了，一并清掉：
+   *    留着它，下次重跑会先去试那个已经指向**被删掉的原件**的地址。
+   */
+  if (pcmForArchive) {
+    try {
+      const stored = await archiveRecording(audioKey ?? '', pcmForArchive)
+      if (stored) {
+        await db
+          .update(submissions)
+          .set({ audioKey: stored, audioUrl: null })
+          .where(eq(submissions.id, submissionId))
+      }
+    } catch (err) {
+      console.warn(
+        '[scoring] 录音存档失败（保留原件）id=' + submissionId + '：' + (err as Error).message,
+      )
+    }
+  }
+
+  // ---- 无效提交计数归零 ----
+  //
+  // ⚠️ 原来这里还顺手写 next_free_at（24 小时滚动冷却）。
+  //    冷却已经下线，改成「每句额度 + 固定间隔」—— 额度是**从 submissions 现算**的，
+  //    不需要在 users 上再存一个会漂移的副本（那正是原来那套的两个真相）。
+  //    这里只剩「这次是有效提交，把无效计数清零」。
+  await db.update(users).set({ invalidCount: 0 }).where(eq(users.id, userId))
+
+  // ---- ⭐ Streak：今天读了一句 ----
+  //
+  // ⚠️ 位置很关键：**必须在「真实打分成功」之后**。
+  //    放到受理那一步会让「音频读不出来 / 引擎拒绝」也算作今天读过 ——
+  //    streak 一旦能靠失败拿到，它就不再代表任何东西。
+  //
+  // ⚠️⚠️ 而「是哪一天」用的是 **submissions.created_at（受理那一刻）**，
+  //    不是打分完成的时刻，也**不是** challenge_date：
+  //
+  //      · challenge_date 是「首页那张列表上的哪一格」，用户可以对**往日**的挑战
+  //        点「再次挑战」，那时它是个过去的日期 —— 拿它记 streak，
+  //        等于允许用户回到过去补签，或者反过来把今天的读记成上周的。
+  //        **streak 与首页的日期列表无关。**
+  //
+  //      · 也不能用「此刻」（today()）：受理和打分完成之间隔着 10–20 秒，
+  //        跨零点时会把一次 23:59 的提交记到第二天；
+  //        更糟的是打分被接管重跑时，可能已经过去好几个小时、甚至跨天。
+  //        用户「实际提交的时间」是受理那一刻，它不随时间流逝而改变。
+  // ⭐⭐ 打分成功之后的**唯一结算入口**：streak + 三个成长指标 + 奖励规则，
+//    全在 services/settle.ts 里（轮询 / 重放 / 接管都不结算）。
+//    ⚠️ 位置必须在「分数已经落库」之后 —— 成长值要拿这个分去跟历史比。
+const settled = await settle(userId, submissionId)
+if (settled) {
+  console.log(
+    '[scoring] 结算 id=' + submissionId +
+      ' streak=' + settled.streakDays +
+      ' cookies=' + settled.cookies.earned +
+      ' rewards=' + settled.rewards.length,
+  )
+}
+
+}
+
+/**
  * 执行一次打分。**幂等**：只有状态还是 scoring 时才干活，被打完的直接返回。
  *
  * ⚠️ 这个函数**永远不抛**：它跑在后台（POST 不 await 它），
@@ -127,120 +385,27 @@ export async function runScoring(submissionId: string): Promise<void> {
 
     const { userId, articleId, audioKey, audioUrl } = row
 
-    const [article] = await db.select().from(articles).where(eq(articles.id, articleId)).limit(1)
-    /** ⚠️ 句子不在库里是**我们的问题** ⇒ infra（不扣用户） */
-    if (!article) return fail(submissionId, '文章不存在', 'infra')
-
-    // ---- 读音频 ----
-    // ⚠️ 顺序：先试客户端给的带签名地址，再退回对象存储。
-    //    签名地址会过期，所以**两条都要试**，只试一条会在大约一小时后突然开始失败。
-    let audio: Uint8Array | null = null
-    let readError = ''
-    if (audioUrl) {
-      try {
-        audio = await downloadSigned(audioUrl)
-      } catch (err) {
-        readError = (err as Error).message
-      }
-    }
-    if (!audio) {
-      try {
-        audio = await getStorage().get(audioKey ?? '')
-      } catch (err) {
-        readError = readError ? `${readError}；对象存储：${(err as Error).message}` : (err as Error).message
-      }
-    }
-    if (!audio) return fail(submissionId, `读取音频失败: ${readError}`, 'infra')
-    mark.audioRead = Date.now()
-
-    // ---- 归一化 + 评测 ----
-    let audioBytes = audio.byteLength
-    let audioDurationMs = Math.round((audio.byteLength / PCM_BYTES_PER_SEC) * 1000)
-    /** 归一化后的 16k PCM —— 打分用它，打完之后再拿它编一份 mp3 存档 */
-    let pcmForArchive: Uint8Array | null = null
-    let result
-
+    /**
+     * ⭐⭐ 「算」在 `computeSubmission` 里（只读不写）——这里只负责**把它落到行上**。
+     * ⚠️ 异步链路仍然保留：接管 / 重试 / 兜底清扫都走它（那条路上行已经存在了）。
+     */
+    let computed: ComputedSubmission
     try {
-      // ⭐⭐ 归一化 —— 客户端传上来的**不一定是裸 PCM**：同一份代码，
-      //    开发者工具直出 WebM/Opus 容器（实测 8.82 秒、过零率 0.156 = 标准语音），
-      //    真机直出无头裸 PCM。设备产出什么格式，客户端说了不算，
-      //    所以只能在服务端（唯一装得起解码器的地方）统一。
-      const normalized = await normalizeAudio(audio)
-      // ⭐ 留着给打完分之后存档用（见下面 archiveRecording）——
-      //    编 mp3 要用**解码后的** PCM，而不是上传上来的那份原始字节。
-      pcmForArchive = normalized.pcm
-      if (normalized.transcoded) {
-        console.log(
-          `[scoring] 音频归一化 id=${submissionId} ${normalized.container} ${audio.byteLength} 字节` +
-            ` → 16k PCM ${normalized.pcm.byteLength} 字节`,
-        )
-      }
-      // ⚠️ 归一化后字节数变了，这两个字段必须**一起**改：
-      //    WebM 8.8 秒才 143KB，解码成 PCM 是 282KB —— 只改一个就会让时长与字节数互相矛盾。
-      audioBytes = normalized.pcm.byteLength
-      audioDurationMs = Math.round((normalized.pcm.byteLength / PCM_BYTES_PER_SEC) * 1000)
-      mark.normalized = Date.now()
-
-      const refText = await loadArticleRefText(article.id)
-      result = await getEngine().score({ refText, audio: normalized.pcm })
-      mark.engineDone = Date.now()
+      computed = await computeSubmission({ articleId, audioKey, audioUrl, mark })
     } catch (err) {
       /**
-       * ⭐⭐ **计费分界就在这里**（用户 2026-10-15 定：「成功调用了讯飞检测 ⇒
-       *    不管它反馈什么，都扣除；事务失败 ⇒ 回退」）。
-       *
-       *    · `EngineRejectedError` = 引擎**答了**（说这段音频没读出有效语音）
-       *      ⇒ `invalid` ⇒ **扣**（我们真的调了引擎、也真的付了钱）
-       *    · 其它（音频归一化失败 / 读正文失败 / 网络 / 引擎格式异常）
-       *      ⇒ `infra` ⇒ **退回**（这一把等于没发生）
-       *
-       * ⚠️⚠️ 这个 try 里**混着两种性质**的失败，所以判据必须是**类型**，不能是文案
-       *    （按文案匹配的话，改一个字规则就静默失效 —— 见 fail() 上那段说明）。
+       * 计费分界与以前一致：
+       *   · `EngineRejectedError`（引擎答了、判这段音频无效）⇒ invalid
+       *   · 其它（读音频 / 归一化 / 网络 / 解析）⇒ infra
        */
       const kind = err instanceof EngineRejectedError ? 'invalid' : 'infra'
       const code = err instanceof EngineRejectedError ? err.code : undefined
       return fail(submissionId, (err as Error).message, kind, code)
     }
-
-    /**
-     * ⭐ 总分按**校准后的权重**算（见 @jushuo/shared 的 scoring.ts 与
-     *    docs/research/scoring-standard.md）—— 权重来自「母语级 TTS vs 真实录音」的实测差距，
-     *    不是拍的：韵律 0.35 / 发音短板 0.30 / 准确 0.15 / 流利 0.15 / 完整 0.05。
-     *
-     * ⚠️ 词级数据缺失时退回引擎总分，而不是记 0 分：
-     *    「这次没拿到词级数据」和「我读了一整句全错」是两件事，
-     *    后者会让用户莫名其妙丢一次机会。
-     */
-    const words = result.words ?? []
-    const gaps = speechGaps(words)
-
-    /**
-     * ⭐⭐ **内容有效性**（2026-12-04 定）—— 在打分**之前**判「这次算不算一次朗读」。
-     *
-     * 判据：完整度 < 80% 且 读准率 < 50%（见 @jushuo/shared 的 checkValidity）。
-     * 实测：参考「don't count the days, let days count!」读成「don't count 你妈的 …」时，
-     *      讯飞给完整 57.1 / 读准 25，旧口径算出 49 分 —— 这类必须**不出分**。
-     * ⚠️ 引擎侧的两种无效（乱读 / 信噪比太低）更早就在 xfyun.ts 抛掉了，走不到这里。
-     */
-    const invalid = checkValidity(words, {
-      ...(result.dimensions ?? {}),
-      ...(result.syllableErrorRate === undefined ? {} : { syllableErrorRate: result.syllableErrorRate }),
-    })
-    if (invalid) {
-      return fail(submissionId, '读的内容与原文不符，请对照原文重读', 'invalid', invalid)
+    if (computed.invalid) {
+      return fail(submissionId, '读的内容与原文不符，请对照原文重读', 'invalid', computed.invalid)
     }
-    const breakdown = scoreSentence(words, {
-      ...(result.dimensions ?? {}),
-      ...(result.syllableErrorRate === undefined ? {} : { syllableErrorRate: result.syllableErrorRate }),
-      longGapCount: gaps.longGapCount,
-      longestGapMs: gaps.longestGapMs,
-    })
-    const score = breakdown?.score ?? Math.round(result.total)
-    if (!breakdown) {
-      console.warn('[scoring] 这次返回没有词级数据，退回引擎总分 ' + score + ' id=' + submissionId)
-    } else if (breakdown.gates.length > 0) {
-      console.log('[scoring] id=' + submissionId + ' 触发门槛：' + breakdown.gates.join('；'))
-    }
+    const { result, breakdown, score, audioBytes, audioDurationMs, pcmForArchive } = computed
 
     /**
      * ⚠️⚠️ 这里曾经写一个 submissions.is_conquered 标记，并用它数出
@@ -294,102 +459,10 @@ void previousBest
     }
 
     /**
-     * ⭐ **分段耗时**（唯一一处"这次为什么慢"的证据）—— 讯飞那一段是花钱的，
-     *   所以它单独一格；读音频/归一化在云上是两趟网 + 一个 ffmpeg。
-     * ⚠️ 这一行**必须在翻 scored 之后**：它就是"用户等到分数"的那一刻。
+     * ⭐ 落成成绩（参与记录 / 存档 / 结算）—— 与同步链路共用同一个入口。
      */
-    console.log(
-      '[scoring] 耗时 id=' + submissionId +
-        ' 读音频=' + (mark.audioRead - mark.start) + 'ms' +
-        ' 归一化=' + (mark.normalized - mark.audioRead) + 'ms' +
-        ' 讯飞=' + (mark.engineDone - mark.normalized) + 'ms' +
-        ' 落库=' + (Date.now() - mark.engineDone) + 'ms' +
-        '',
-    )
+    await finalizeScored({ userId, articleId, submissionId, audioKey, pcmForArchive })
 
-    /**
-     * ⭐⭐ **参与记录跟着结算一起更新**（唯一写入方见 services/participations.ts）。
-     *
-     * ⚠️ 位置：分数已经落库**之后**。它是派生索引 —— 这一步失败不该让一条已经成立的
-     *    成绩变成 failed（所以整块 try 住、只 warn），对账/重建能把它补回来。
-     * ⚠️ 传的是 (userId, articleId)：参与的单位是**句子**（一句 = 一个竞技场），
-     *    不是"这次提交"—— 一次挑战只更新那一行参与。
-     */
-    try {
-      await syncParticipation(userId, articleId)
-    } catch (err) {
-      console.warn(
-        '[scoring] 参与记录没跟上（可重建）id=' + submissionId + '：' + (err as Error).message,
-      )
-    }
-
-    /**
-     * ⭐⭐ 存档：把这次录音转成 mp3 存下来，删掉原件。
-     *
-     * ⚠️ 位置在「分数已经落库」**之后**：存档是省存储的动作，
-     *    它失败不该影响任何一条已经成立的成绩（所以整块 try 住、只 warn）。
-     * ⚠️ 用**归一化后的 PCM** 编码（上传上来的可能是 PCM、也可能是 WebM）。
-     * ⚠️ 重跑时会重新读一次 audioKey —— 那时它已经指向 mp3 了，
-     *    解码出来照样能打分（只会有极微小的差别，而这种情况极少发生）。
-     * ⚠️ 换 key 之后 audioUrl（客户端上传时给的签名地址）就作废了，一并清掉：
-     *    留着它，下次重跑会先去试那个已经指向**被删掉的原件**的地址。
-     */
-    if (pcmForArchive) {
-      try {
-        const stored = await archiveRecording(audioKey ?? '', pcmForArchive)
-        if (stored) {
-          await db
-            .update(submissions)
-            .set({ audioKey: stored, audioUrl: null })
-            .where(eq(submissions.id, submissionId))
-        }
-      } catch (err) {
-        console.warn(
-          '[scoring] 录音存档失败（保留原件）id=' + submissionId + '：' + (err as Error).message,
-        )
-      }
-    }
-
-    // ---- 无效提交计数归零 ----
-    //
-    // ⚠️ 原来这里还顺手写 next_free_at（24 小时滚动冷却）。
-    //    冷却已经下线，改成「每句额度 + 固定间隔」—— 额度是**从 submissions 现算**的，
-    //    不需要在 users 上再存一个会漂移的副本（那正是原来那套的两个真相）。
-    //    这里只剩「这次是有效提交，把无效计数清零」。
-    await db.update(users).set({ invalidCount: 0 }).where(eq(users.id, userId))
-
-    // ---- ⭐ Streak：今天读了一句 ----
-    //
-    // ⚠️ 位置很关键：**必须在「真实打分成功」之后**。
-    //    放到受理那一步会让「音频读不出来 / 引擎拒绝」也算作今天读过 ——
-    //    streak 一旦能靠失败拿到，它就不再代表任何东西。
-    //
-    // ⚠️⚠️ 而「是哪一天」用的是 **submissions.created_at（受理那一刻）**，
-    //    不是打分完成的时刻，也**不是** challenge_date：
-    //
-    //      · challenge_date 是「首页那张列表上的哪一格」，用户可以对**往日**的挑战
-    //        点「再次挑战」，那时它是个过去的日期 —— 拿它记 streak，
-    //        等于允许用户回到过去补签，或者反过来把今天的读记成上周的。
-    //        **streak 与首页的日期列表无关。**
-    //
-    //      · 也不能用「此刻」（today()）：受理和打分完成之间隔着 10–20 秒，
-    //        跨零点时会把一次 23:59 的提交记到第二天；
-    //        更糟的是打分被接管重跑时，可能已经过去好几个小时、甚至跨天。
-    //        用户「实际提交的时间」是受理那一刻，它不随时间流逝而改变。
-    // ⭐⭐ 打分成功之后的**唯一结算入口**：streak + 三个成长指标 + 奖励规则，
-  //    全在 services/settle.ts 里（轮询 / 重放 / 接管都不结算）。
-  //    ⚠️ 位置必须在「分数已经落库」之后 —— 成长值要拿这个分去跟历史比。
-  const settled = await settle(userId, submissionId)
-  if (settled) {
-    console.log(
-      '[scoring] 结算 id=' + submissionId +
-        ' streak=' + settled.streakDays +
-        ' cookies=' + settled.cookies.earned +
-        ' rewards=' + settled.rewards.length,
-    )
-  }
-
-    console.log(`[scoring] 完成 id=${submissionId} score=${score}`)
   } catch (err) {
     // ⚠️ 兜底：后台任务抛出去就是 unhandledRejection，会把容器带崩
     console.error(`[scoring] 未预期异常 id=${submissionId}:`, (err as Error).message)

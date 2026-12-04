@@ -24,6 +24,12 @@ import { getState } from '../../lib/store'
 import { displayScoreOf, recordStateOf, type PendingSubmission, type RecordState } from '../../lib/record-state'
 
 /**
+ * ⭐ 服务端判「这次不算朗读」的三个错误码（与 `engines/types.ts` + `checkValidity` 对齐）。
+ * ⚠️ 它们都是**400**、都**没写库** ⇒ 端侧统一处理：回浏览态 + 清本地录音。
+ */
+const INVALID_CODES = ['VOICE_NOT_DETECTED', 'AUDIO_QUALITY_LOW', 'CONTENT_MISMATCH']
+
+/**
  * ⭐⭐ **participate-flow —— 一次"参与"的完整编排**（prd §7.2，用户 2026-10 定）。
  *
  * ## 为什么要它
@@ -816,12 +822,26 @@ Component({
          *    （用户可以再点一次 ✓ 重试，不必重录）。
          */
         this.data.scratch.submitting = false
-        this.restore('fail')
         /** ⭐ 能量不足 ⇒ 弹「看广告恢复」，不是一句普通的提交失败 */
         if (err instanceof ApiError && err.code === 'ENERGY_EXHAUSTED') {
+          this.restore('fail')
           void this.promptEnergy()
           return
         }
+        /**
+         * ⭐⭐ **服务端判「这次不算朗读」⇒ 一律回句子浏览态**（用户 2026-12-04 定）。
+         *
+         * 三个错误码都是同一处理：清本地缓存 + 删本地录音 + 停轮询 + 回浏览态，
+         * 再 toast 服务端给的文案。⚠️ 不要按文案匹配 —— 按 `code` 分流。
+         * ⚠️ 这时**服务端一行都没写**（同步链路在建行之前就返回了），
+         *    所以本地也必须清干净，否则用户会拿着一份"已经不算数"的录音反复提交。
+         */
+        if (err instanceof ApiError && INVALID_CODES.includes(err.code ?? '')) {
+          this.discardRecording()
+          wx.showToast({ title: (err as Error).message || '句子检测不合法', icon: 'none' })
+          return
+        }
+        this.restore('fail')
         this.showNotice((err as Error).message || '提交失败，请重试')
       }
     },

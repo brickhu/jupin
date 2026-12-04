@@ -17,7 +17,8 @@ import { env } from '../env'
 import { assertAudioKeyOwnedBy, assertAudioUrlMatchesKey, makeSubmissionId } from '../services/audio-key'
 import { releaseChallengeEnergy, holdChallengeEnergyIn, readEnergy } from '../services/energy'
 import { getBestExcluding, getLeaderboardAround, getRank } from '../services/leaderboard'
-import { claimStaleScoring, markScoringFailed, MAX_SCORING_ATTEMPTS, runScoring } from '../services/scoring'
+import { claimStaleScoring, computeSubmission, finalizeScored, markScoringFailed, MAX_SCORING_ATTEMPTS, runScoring } from '../services/scoring'
+import { EngineRejectedError } from '../engines/types'
 import { sentenceCookiesOf } from '../services/cookies'
 import { confirmSubmission } from '../services/confirm'
 import { describe } from '../services/submission-view'
@@ -314,6 +315,59 @@ submissionsRoutes.openapi(submitRoute, async (c) => {
   }
   const submissionId = makeSubmissionId(attemptId)
 
+  /**
+   * ⭐⭐ **先算分，再决定要不要落库**（用户 2026-12-04 定）。
+   *
+   * 旧链路是「先写一行 `scoring` → 异步打分 → 判无效再删」。用户指出这不对：
+   * **无效的提交根本不该留下任何记录**。于是顺序改成：
+   *
+   *     读音频 → 归一化 → 讯飞 → 算成绩单 → 判合法性
+   *                                          ├─ 不合法 / 引擎拒收 → 400 + code，一行不写
+   *                                          └─ 合法 → 才锁能量 + 落行（已经是 scored）
+   *
+   * ⚠️ 实测引擎只要 0.4–0.6 秒（2.6s 与 6s 音频都是），整条链路 1–2 秒，
+   *    远低于 `callContainer` 的 15 秒上限 —— 同步是可行的。
+   *    （旧注释里「引擎要 10–20 秒」是**帧按实时节奏喂**那个版本的结论，早已不成立。）
+   * ⚠️ 先读一次能量余额（只读，极小开销）再调讯飞：否则「没能量的人」也能白嫖一次
+   *    讯飞评测 —— 每调一次都是真花钱。
+   * ⚠️ 用完**不再扣**：能量是在下面的事务里才真正锁住的，这里只是「够不够」的快照；
+   *    并发下仍以事务里的 `holdChallengeEnergyIn` 为准。
+   */
+  const energyNow = await readEnergy(userId)
+  if (energyNow <= 0) {
+    return c.json(
+      {
+        ok: false,
+        code: 'ENERGY_EXHAUSTED',
+        energy: energyNow,
+        error: '能量消耗完了 —— 看一段广告就能恢复',
+      },
+      429,
+    )
+  }
+
+  let computed
+  try {
+    computed = await computeSubmission({ articleId, audioKey, audioUrl: audioUrl ?? null })
+  } catch (err) {
+    /**
+     * ⚠️ 按**类型**分流，不按文案（文案改一个字规则就静默失效）。
+     * · 引擎答了、判无效（乱读 / 信噪比太低）⇒ 400 + 具体 code
+     * · 我们这边的问题（读音频 / 归一化 / 网络）⇒ 500，用户重试即可
+     */
+    if (err instanceof EngineRejectedError) {
+      return c.json({ ok: false, code: err.code, error: err.message }, 400)
+    }
+    console.error('[submissions] 检测失败 id=' + submissionId + '：' + (err as Error).message)
+    return c.json({ ok: false, error: '检测服务暂时不可用，请稍后重试' }, 500)
+  }
+  if (computed.invalid) {
+    return c.json(
+      { ok: false, code: computed.invalid, error: '这次没听清你读的是这句，对照原文重读' },
+      400,
+    )
+  }
+
   // ---- 5. ⭐ 能量锁：受理时先把这次挑战要花的能量占住 ----
   //
   // ⚠️ 顺序：**幂等检查在前（第 2 步）、锁在后**。反过来的话，用户「重试」
@@ -363,12 +417,22 @@ submissionsRoutes.openapi(submitRoute, async (c) => {
           engine: env.ENGINE,
           // ⭐ 幂等键落库（见 db/schema.ts）—— 打分过程会改写 audioKey，但这一列永不变
           attemptId,
-          status: 'scoring',
-          heartbeatAt: new Date(),
+          /**
+           * ⭐⭐ **落行即出分**（2026-12-04 定）：分数在事务之前就算好了，
+           *    所以这一行一出生就是 `scored` —— 没有 `scoring` 这个中间态，
+           *    也就没有「先建行后判定」那个洞。
+           */
+          status: 'scored',
+          energyState: 'charged',
+          score: computed.score.toFixed(1),
+          audioBytes: computed.audioBytes,
+          audioDurationMs: computed.audioDurationMs,
+          wordScores: computed.result.words ? JSON.stringify(computed.result.words) : null,
+          dimensions: computed.result.dimensions ? JSON.stringify(computed.result.dimensions) : null,
+          scoreParts: computed.breakdown ? JSON.stringify(computed.breakdown) : null,
+          scoredAt: new Date(),
           attempts: 1,
           scheduleDate,
-          // ⭐ 已锁住 2 点，等打分返回再结算（见 services/energy.ts）
-          energyState: 'held',
         })
         /**
          * ⚠️ 幂等自赋值（**不改任何业务列**）：只为了拿到**可靠的 affectedRows**。
@@ -442,13 +506,32 @@ submissionsRoutes.openapi(submitRoute, async (c) => {
         return c.json({ ok: false, error: '提交没能落库，请再试一次' }, 500)
       }
 
-  // ⭐ 立刻开跑，但**不 await** —— 受理必须毫秒级返回，
-  //   否则又回到了「一个请求装不下一次打分」的老问题。
-  void runScoring(submissionId)
+  /**
+   * ⭐ 参与记录 / 存档 / 结算 —— 与异步链路共用同一个入口。
+   * ⚠️ 整块 try 住：这些是**派生**动作，失败不该让一条已经成立的成绩变成失败
+   *    （对账 / 重建能补回来），所以只 warn。
+   */
+  try {
+    await finalizeScored({
+      userId,
+      articleId,
+      submissionId,
+      audioKey,
+      pcmForArchive: computed.pcmForArchive,
+    })
+  } catch (err) {
+    console.warn('[submissions] 收尾失败（成绩已成立）id=' + submissionId + '：' + (err as Error).message)
+  }
 
-  console.log('[submissions] 已受理 id=' + submissionId + ' user=' + userId + ' article=' + articleId)
-  // ⚠️ 刚受理：还没出分，自然也谈不上「确认」
-  return c.json({ ok: true, data: { submissionId, status: 'scoring' as const, confirmed: false } }, 202)
+  console.log(
+    '[submissions] 已出分 id=' + submissionId + ' user=' + userId + ' article=' + articleId + ' score=' + computed.score,
+  )
+  /**
+   * ⭐ 直接返回**成绩单**（不再 202 + 轮询）：客户端拿到 `status='scored'` 就能落面板。
+   * ⚠️ 用 `describe()` 拼响应，和轮询那支**同一份**形状 —— 客户端只有一条读法。
+   */
+  const status = await describe(userId, submissionId)
+  return c.json({ ok: true, data: status ?? { submissionId, status: 'failed' as const, confirmed: false } }, 200)
 })
 
 /**
