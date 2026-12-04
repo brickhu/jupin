@@ -71,6 +71,16 @@ function clearStopTimer(): void {
  * ⭐ 当前播放进度（秒）—— 底部渐变光要靠它去查响度包络。
  * ⚠️ 没在播 / 还没 canplay 时是 0（不要拿它当"播到哪了"的权威，只当参考）。
  */
+/**
+ * ⭐ **播放器当前装着的那条音频的地址**（已解析过的 http(s)）。
+ * ⚠️ 词块高亮要用它做**身份校验**：只有"播放器里装的确实是这一句"时，
+ *    才允许用它的 currentTime 决定这一句的词块样式（用户 2026-12-04 定）。
+ * ⚠️ 不能拿 `article.audio.full` 比 —— 那是 `cloud://` fileID，播放器里装的是解析后的 url。
+ */
+export function currentAudioSrc(): string {
+  return String(audio?.src ?? '')
+}
+
 export function playbackTime(): number {
   const t = context().currentTime
   return Number.isFinite(t) && t > 0 ? t : 0

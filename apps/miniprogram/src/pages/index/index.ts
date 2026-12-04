@@ -17,7 +17,7 @@ import {
   setFavorite,
 } from '../../lib/api/client'
 import { ensureLocalAudio, hasLocalAudio, isAudioLoading } from '../../lib/audio/standard'
-import { pauseAudio, playbackTime, playAudioUrl, resumeAudio, setAudioProgressHandler, stopAudio } from '../../lib/audio/play'
+import { currentAudioSrc, pauseAudio, playbackTime, playAudioUrl, resumeAudio, setAudioProgressHandler, stopAudio } from '../../lib/audio/play'
 import { AD_FEED_UNIT_ID } from '../../config'
 import { AUTH_RETRY_HINT, ensureAuthed, isAuthed, refreshMe } from '../../lib/auth'
 import { fetchArticleContent } from '../../lib/content'
@@ -412,6 +412,15 @@ Page({
     /** ⭐ 原声播放时的逐词高亮：当前读到第几个词（-1 = 没有） */
     activeWordId: '',
     activeWord: -1,
+    /**
+     * ⭐⭐ **词块样式的判据（用户 2026-12-04 定）**：
+     *     `npArticle === item.articleId && npMs > 0 && npMs < 该词的落点` ⇒ 半透，否则一律 100%。
+     * ⚠️ 换页那一刻必须**立刻**把它们清空（`npMs = 0`）—— 否则第二页会拿上一句的进度
+     *    去判词块（用户报的"没有重置 currentTime"）。
+     */
+    npMs: 0,
+    npStarts: [] as number[],
+    npArticle: '',
     /** ⭐ pb 顶部录音的可播地址（**来自参与记录**，服务端已解析好） */
     checkAudioSrc: '',
     /** ⭐ 待确认面板的确认按钮正在请求 */
@@ -1386,6 +1395,13 @@ Page({
     this.scratch.soundSeq++
     /** ⭐ 真的翻页了：手势暂停的标记作废（这一屏马上整体 stop） */
     this.scratch.pausedBySwipe = false
+    /**
+     * ⭐⭐ **翻页触发的那一刻就把这一句的时间轴清零**（用户 2026-12-04 定）：
+     *    不然第二页会拿上一句的 `currentTime` 去判词块。
+     *    ⚠️ 与下面的 `stopAudio()` 是一对：stop 让播放器 currentTime 归零，
+     *      这里让**视图层**的依据同步归零（视图不读播放器，读的是 npMs）。
+     */
+    this.setData({ npMs: 0, npStarts: [], npArticle: '' })
     const prevId = this.data.activeId
     stopAudio()
     this.stopKaraoke(true)
@@ -1717,12 +1733,19 @@ Page({
     }
     this.scratch.highlight = {
       articleId: slide.articleId,
+      /**
+       * ⭐ **播放器里装的到底是不是这一句** —— 判据比的是解析后的 http(s) 地址
+       * （`article.audio.full` 是 `cloud://` fileID，和播放器里的不是同一个字符串）。
+       */
+      src: currentAudioSrc(),
       starts,
       count: words.length,
       levels: env?.levels ?? [],
       frameMs: env?.frameMs ?? 0,
       durationMs: duration,
     }
+    /** 把落点表交给视图层：词块样式按它 + `npMs` 直接算，不再依赖全局的 activeWord */
+    this.setData({ npStarts: starts, npArticle: slide.articleId, npMs: 0 })
     /** ⭐ 起播瞬间 `currentTime` 还是 0 ⇒ 从这里算出的就是"全部半透" */
     const fromMs = Math.max(0, opts.fromMs ?? 0)
     let idx = -1
@@ -1741,6 +1764,12 @@ Page({
     const h = this.scratch.highlight
     if (!h) return
     if (this.data.playingId !== h.articleId) return
+    /**
+     * ⭐⭐ **身份校验：播放器里装的必须还是这一句的音频**（用户 2026-12-04 定）。
+     *    ⚠️ 换页后播放器已经 stop + 换 src，旧音频的进度事件不该再影响新句子；
+     *      这条判据让"上一句的 currentTime"根本进不来。
+     */
+    if (currentAudioSrc() !== h.src) return
 
     const dur = p.duration > 0 ? p.duration : h.durationMs / 1000
     const t = p.currentTime * 1000
@@ -1755,6 +1784,9 @@ Page({
 
     const patch: Record<string, unknown> = {}
     if (idx !== this.data.activeWord) patch.activeWord = idx
+    /** ⭐ 视图层的唯一依据：这一句的当前进度（毫秒）。没变化就不 setData */
+    const ms = Math.round(t)
+    if (ms !== this.data.npMs) patch.npMs = ms
     /** 响度包络也按同一个 currentTime 查格（不另起计时器） */
     if (h.levels.length > 0 && h.frameMs > 0 && p.currentTime > 0) {
       const li = Math.floor(t / h.frameMs)
@@ -1804,6 +1836,10 @@ Page({
    */
   stopKaraoke(keepWord = false) {
     this.scratch.highlight = null
+    /** ⭐ 没有"这一句"了 ⇒ 视图层依据清零，词块回到 100% */
+    if (this.data.npArticle !== '' || this.data.npMs !== 0) {
+      this.setData({ npMs: 0, npStarts: [], npArticle: '' })
+    }
     if (!keepWord && (this.data.activeWord !== -1 || this.data.activeWordId !== '')) {
       this.setData({ activeWord: -1, activeWordId: '' })
     }
