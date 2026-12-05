@@ -1655,6 +1655,14 @@ Page({
     const ids = this.scratch.cards.slice(start, start + 5).map((c: ArticleCard) => c.articleId)
     if (ids.length === 0) return
     await Promise.all([ensureParticipation(ids), ensureStats(ids)])
+    /**
+     * ⚠️⚠️ **取回后必须自己再算一次**（用户 2026-12-06：回刷句子参与状态丢了）。
+     *    store 广播确实会调 syncSlides，但它可能被"滑动中"守卫挡下（`pendingSync`），
+     *    而那个补算只挂在手势计时器上 —— 计时器早跑完的话这次广播就**永远丢了**。
+     *    ⇒ 这里直接补一次，保证"数据到了界面就更新"，不依赖别人。
+     */
+    if (!this.scratch || this.scratch.destroyed) return
+    this.syncSlides()
   },
 
   // ── 滑屏 ────────────────────────────────────────────────────
