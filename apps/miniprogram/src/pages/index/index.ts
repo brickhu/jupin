@@ -1068,16 +1068,21 @@ Page({
     }
     void this.fill()
     /** ⭐ 首屏也在"音频未就绪"里：系统底色 + spinner，取到音后再渐变到句子主题 */
-    const firstAudio = this.data.slides[0]?.audio
+    const firstAudio = this.data.slides[this.data.active]?.audio
     if (firstAudio?.full && !hasLocalAudio(firstAudio.full, firstAudio.kind)) this.setData({ slideLoading: true })
     await this.ensureFeedReady()
     /**
-     * ⭐ **进入首屏就自动播第一句的标准音**（用户 2026-12-03 定）。
+     * ⭐ **进入首屏就自动播当前这一屏的标准音**（用户 2026-12-03 定）。
+     *
+     * ⚠️⚠️ 播的是 `this.data.active`，**不是 0**（用户 2026-12-05 报「播放 A 句、
+     *    首页显示的是 B」）：冷启动会先铺上次的队列（旧条目在前），
+     *    再把落点跳到新批次首条 —— 那时 `slides[0]` 是**旧队列的第一句**，
+     *    拿它去播就会出现"画面是 A、声音是 B"。
      * ⚠️ 只播一次（`autoplayed`）；失败静默 —— 用户还没操作，不该被 toast 打断。
      */
     if (this.scratch && !this.scratch.destroyed && !this.scratch.autoplayed) {
       this.scratch.autoplayed = true
-      void this.playSlide(0, { silent: true })
+      void this.playSlide(this.data.active, { silent: true })
     }
   },
 
@@ -1088,7 +1093,12 @@ Page({
   async ensureFeedReady() {
     if (this.data.feedReady) return
     try {
-      const first = this.data.slides[0]
+      /**
+       * ⚠️ 预热的是**当前这一屏**（`active`），不是 `slides[0]`：
+       *    冷启动会先铺旧队列再跳到新批次首条，`slides[0]` 是旧队列的第一句 ——
+       *    预热它等于让用户等一段根本不会播的音频。
+       */
+      const first = this.data.slides[this.data.active]
       if (first && first.kind === 'story' && first.audio?.full) {
         /** ⚠️ 音频预热最多等 3s：网络/云存储卡住时不能把用户永远挡在加载页 */
         await Promise.race([
