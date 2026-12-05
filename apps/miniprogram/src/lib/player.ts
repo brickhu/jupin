@@ -123,8 +123,30 @@ function emit(patch: Partial<PlayerState>): void {
   }
 }
 
+/**
+ * ⭐⭐ **切后台 / 回前台：播放器自己处理**（用户 2026-12-05 定）。
+ *
+ * ⚠️ 这些事件是 **App 级**的，和页面无关 —— 所以放在播放器里，
+ *    任何页面都不需要写 `onHide` 里的暂停代码，也不会漏。
+ * ⚠️ 只在**第一次订阅**时注册（订阅 = 有人在用播放器），
+ *    这样单测 import 这个模块时不会去碰 `wx`。
+ * ⚠️ 只恢复**自动暂停**：用户自己点的暂停，回前台不该自己响（见 `pausedBy`）。
+ */
+let appLifecycleBound = false
+function bindAppLifecycle(): void {
+  if (appLifecycleBound) return
+  appLifecycleBound = true
+  try {
+    if (typeof wx.onAppHide === 'function') wx.onAppHide(() => autoPause())
+    if (typeof wx.onAppShow === 'function') wx.onAppShow(() => autoResume())
+  } catch {
+    /* 老基础库没有这两个 API：退化成"页面自己调"，不影响主流程 */
+  }
+}
+
 /** 订阅播放器状态；返回取消订阅的函数 */
 export function subscribePlayer(fn: (s: PlayerState) => void): () => void {
+  bindAppLifecycle()
   listeners.add(fn)
   fn(state)
   return () => listeners.delete(fn)
