@@ -383,8 +383,6 @@ function newScratch() {
       recTimer: null as ReturnType<typeof setInterval> | null,
       /** ⭐ 渐变光的 40ms 节拍器（跟随响度包络，见 startGlowTicker） */
       glowTimer: null as ReturnType<typeof setInterval> | null,
-      /** ⭐ 整页 loading 的迟滞定时器（见 schedulePlayerLoading） */
-      loadingTimer: null as ReturnType<typeof setTimeout> | null,
       recStartedAt: 0,
       /** 抹除确认框是否已经开着（防重入） */
       discardModalOpen: false,
@@ -589,13 +587,6 @@ Page({
      */
     /** 当前连的环境（空态里显示 —— 「句库是空的」与「连错环境」在这里一眼可分） */
     envName: ENV as string,
-    /**
-     * ⭐ **"音频还在路上"** —— 只由**播放器状态**推出来（loading / buffering）。
-     * ⚠️ 不要用 `npBuffering` / `slideLoading` 这些辅助标志来驱动整页 loading：
-     *    它们是"某一段逻辑的中间态"，一旦有分支没清就会永久卡住
-     *    （用户 2026-12-05 截图：声音已经在放，页面还停在「句子正在加载中」）。
-     */
-    playerLoading: false,
     /** ⭐ 列表侧是否还在加载（与 playLoading 分开，只用于文案区分） */
     feedLoading: true,
     /**
@@ -741,7 +732,7 @@ Page({
       patch.playingId = st.status === 'playing' || st.status === 'paused' ? st.articleId : ''
       /**
        * ⚠️⚠️ **这里不能 setData**（用户 2026-12-05 的坑）：
-       *    后面还会往 `patch` 里补 `playerLoading` / `npLevel` / `slideLoading` 等，
+       *    后面还会往 `patch` 里补 `npLevel` / `slideLoading` 等，
        *    提前发出去等于**后半段全丢**（表现：loading 卡住、渐变光不动）。
        * ⇒ 所有字段都算完，末尾一次 setData。
        */
@@ -766,17 +757,12 @@ Page({
        * ⚠️ `playing` 时顺手把 `slideLoading` / `npBuffering` 清掉 ——
        *    它们是辅助标志，任何一个没清都会让页面永远停在 loading（已踩）。
        */
-      /**
-       * ⭐⭐ **音频加载态要"迟滞"一下**（用户 2026-12-05：滑到第二屏，句子已经显示出来
-       *    却又闪一下 loading）。
-       *
-       * 原因：换屏时播放器必然经过 `loading`（几百毫秒），整页 loading 跟着它闪一下。
-       * ⇒ **持续时间超过 350ms 才显示整页 loading**；一结束立刻撤。
-       *    真正慢的情况（网络差）照样会显示，只是不再"闪"。
-       */
-      const playerLoading = st.status === 'loading' || st.status === 'buffering'
       console.info('[player] ' + st.status + ' article=' + st.articleId + ' pos=' + st.positionMs + ' err=' + st.error)
-      this.schedulePlayerLoading(playerLoading)
+      /**
+       * ⭐ 整页 loading **不跟音频走**（用户 2026-12-05 定案）：
+       *    换屏时**这一屏自己**就是 loading 屏（系统底色 + 转圈），
+       *    音频就绪后正文淡入、底色过渡到主题（见 WXML 的 .sl-load 与 .sl-body-in）。
+       */
       /** ⚠️ 两种 loading 分开显示：一张截图就能看出卡在"列表"还是"音频" */
       patch.feedLoading = !this.data.feedReady || this.data.loadingFeed
       if (st.status === 'playing' || st.status === 'paused') {
@@ -802,10 +788,6 @@ Page({
         this.startGlowTicker(st.articleId)
       } else {
         this.stopGlowTicker()
-      if (this.scratch.loadingTimer !== null) {
-        clearTimeout(this.scratch.loadingTimer)
-        this.scratch.loadingTimer = null
-      }
       }
       /** ⭐ 所有字段算完，**一次** setData（见上面那条说明） */
       this.setData(patch)
@@ -1678,27 +1660,6 @@ Page({
       /** ⭐ 记下"在哪一句上停的"——换页之后绝不允许再续播它 */
       this.scratch.pausedAtIdx = this.data.active
     }
-  },
-
-  /**
-   * ⭐ **整页 loading 的迟滞**：真正慢才显示，一闪而过的不显示。
-   * ⚠️ 350ms 是个经验值：低于它的等待用户几乎察觉不到，而高于它的（取音/网络）
-   *    必须给反馈，否则用户不知道在等什么。
-   */
-  schedulePlayerLoading(on: boolean): void {
-    if (!on) {
-      if (this.scratch.loadingTimer !== null) {
-        clearTimeout(this.scratch.loadingTimer)
-        this.scratch.loadingTimer = null
-      }
-      if (this.data.playerLoading) this.setData({ playerLoading: false })
-      return
-    }
-    if (this.data.playerLoading || this.scratch.loadingTimer !== null) return
-    this.scratch.loadingTimer = setTimeout(() => {
-      this.scratch.loadingTimer = null
-      if (!this.scratch.destroyed) this.setData({ playerLoading: true })
-    }, 350)
   },
 
   /** 渐变光节拍器：40ms 读一次响度包络（只读内存，不发请求） */

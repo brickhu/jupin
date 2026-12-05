@@ -51,7 +51,8 @@
         </view>
         <!-- ⭐ 原声播放期间：整屏一层很淡的呼吸光（跟着"在放声音"这件事脉动，不代表真实振幅） -->
         <view class="pulse {{playingId === item.articleId || playingMine === item.articleId ? 'pulse-on' : ''}}"></view>
-        <view wx:if="{{!(index === active && slideLoading)}}" class="sl-body" style="padding-top:{{item.bodyTopRpx}}rpx">
+        <!-- ⭐ 正文淡入：loading 屏 → 句子，内容从 0% 过渡到 100%（配合底色过渡到主题） -->
+        <view wx:if="{{!(index === active && slideLoading)}}" class="sl-body sl-body-in" style="padding-top:{{item.bodyTopRpx}}rpx">
           <view class="sl-words {{phase === 'checking' ? 'sl-words-dim' : ''}} {{phase === 'checking' && !checkPanel.visible ? 'sl-words-scan' : ''}} {{npBuffering && phase === 'idle' ? 'sl-words-buffering' : ''}}">
             <view wx:for="{{item.parts}}" wx:for-item="p" wx:key="index" class="sl-token"
                   style="font-size:{{item.fontRpx}}rpx">
@@ -204,10 +205,16 @@
     「播放列表在加载」与「当前这一句的原声还在缓冲」都显示同一块 loading，
     不再各画各的（以前缓冲时是一层呼吸、加载时是另一层 spinner，看起来像两件事）。
   -->
-  <view wx:if="{{!feedReady || loadingFeed || playerLoading}}" class="boot-load">
+  <!--
+    ⭐ 整页 loading **只**用于"首屏列表还没来"。
+    ⚠️ 音频加载不再走这里（用户 2026-12-05 的定案）：
+       换屏时**这一屏自己**就是 loading 屏 —— 系统底色 + 转圈，
+       音频就绪后再把正文淡入（0→100%）并把底色过渡到句子主题。
+       这样不会出现"句子已经显示出来又被一层遮罩盖住"的闪。
+  -->
+  <view wx:if="{{!feedReady || loadingFeed}}" class="boot-load">
     <ui-icon class="boot-spin" name="local:spinner" />
-    <!-- ⚠️ 两种原因分开写：列表没来 vs 音频还在路上 —— 一眼能看出卡在哪一边 -->
-    <text class="boot-load-t">{{!feedReady || loadingFeed ? '句子正在加载中' : '原声加载中…'}}</text>
+    <text class="boot-load-t">句子正在加载中</text>
   </view>
   <view wx:elif="{{slides.length === 0}}" class="state">
     <text class="state-t">{{feedError || '句库里还没有句子'}}</text>
