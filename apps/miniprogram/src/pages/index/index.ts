@@ -236,9 +236,16 @@ function glowPaletteOf(bg: string): string[] {
     if (hue < 0) hue += 360
   }
 
-  /** 浅底上要提饱和；深底（明度低）提亮，别让光变成一团黑 */
-  const s2 = Math.max(0.5, Math.min(0.85, sat + 0.35))
-  const l2 = Math.max(0.72, Math.min(0.86, l < 0.4 ? 0.8 : l))
+  /**
+   * ⭐⭐ **对比度是"看不看得见"的关键**（用户 2026-12-05：还是不够明显）。
+   *
+   * ⚠️ 原来的取色是"和卡片同色系 + 高明度（0.72–0.86）"—— 在浅色卡上
+   *    那团光与背景几乎同明度，无论 alpha 调多高都只是"一片朦胧"，看不出是光。
+   * ⇒ 现在**压低明度、拉高饱和**：光比底色更深更艳，才真的能看见形状；
+   *    深色卡（l < 0.4）反过来提亮，保证在任何卡上都有对比。
+   */
+  const s2 = Math.max(0.72, Math.min(0.98, sat + 0.45))
+  const l2 = l < 0.4 ? Math.max(0.72, Math.min(0.86, l + 0.28)) : Math.max(0.5, Math.min(0.62, l - 0.14))
 
   const css = (h: number, sa: number, li: number, a: number): string => {
     const hh = ((h % 360) + 360) % 360
@@ -262,7 +269,10 @@ function glowPaletteOf(bg: string): string[] {
    * ⭐ alpha 从 0.5 提到 0.85：这团光在**浅色卡**上原来几乎和底色同色，
    *    用户 2026-12-05 反馈"看不到"。现在三团都够亮，靠 opacity 的变化做起伏。
    */
-  return [css(hue - 30, s2, l2, 0.85), css(hue + 45, s2, l2, 0.8), css(hue + 180, s2 * 0.95, l2, 0.82)]
+  /**
+   * ⚠️ 色相也拉开：三团分别是"偏冷 / 偏暖 / 补色"，否则同色系三团糊成一片。
+   */
+  return [css(hue - 70, s2, l2, 0.92), css(hue + 80, s2, l2, 0.88), css(hue + 200, s2 * 0.95, l2, 0.9)]
 }
 
 /**

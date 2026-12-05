@@ -530,7 +530,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  height: 52vh;
+  height: 58vh;
   z-index: 2;
   pointer-events: none;
   opacity: 0;
@@ -540,12 +540,19 @@
     radial-gradient(55% 90% at 16% 100%, var(--np-c1, rgba(188, 166, 255, 0.6)), transparent 72%),
     radial-gradient(60% 95% at 48% 100%, var(--np-c2, rgba(140, 226, 192, 0.5)), transparent 72%),
     radial-gradient(55% 90% at 84% 100%, var(--np-c3, rgba(150, 192, 255, 0.55)), transparent 72%);
-  filter: blur(18rpx);
+  /* ⚠️ 模糊别太重：18rpx 会把形状糊成一片底色（用户 2026-12-05） */
+  filter: blur(12rpx);
 }
 .np-glow-on {
-  /* ⭐ 亮度由响度包络驱动（--np-opacity 由 JS 每 ~40ms 写一次）；过渡做平滑 */
-  opacity: var(--np-opacity, 0.8);
+  /* ⭐ 亮度由响度包络驱动（--np-opacity 由播放器状态每 100ms 写一次）；过渡做平滑 */
+  opacity: var(--np-opacity, 0.6);
   transition: opacity 90ms linear;
+  /* ⭐ 再叠一层很慢的横向漂移：只靠 opacity 起伏仍然像"背景色变化"，不像光在动 */
+  animation: np-glow-drift 7s ease-in-out infinite;
+}
+@keyframes np-glow-drift {
+  0%, 100% { transform: translateX(-3%) scaleY(1); }
+  50% { transform: translateX(3%) scaleY(1.06); }
 }
 /* ⚠️ 没有响度包络的老句子：退回慢慢的呼吸动画 */
 .np-glow-on.np-glow-breath {
