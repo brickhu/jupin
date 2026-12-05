@@ -301,6 +301,11 @@ export function playAudioUrl(
     })
     a.onError((err) => {
       clearStopTimer()
+      /**
+       * ⚠️ **失败时也要把"缓冲中"关掉**：`startWhenBuffered` 打开过呼吸提示，
+       *    失败就再没人关 ⇒ 页面永远停在「句子正在加载中」（用户 2026-12-05 截图）。
+       */
+      bufferingHandler?.(false)
       settle(() => {
         // ⚠️ 把 errCode 也带上 —— errMsg 有时很含糊，errCode 才分得清
         //    是「文件不存在」「格式不支持」还是「解码失败」

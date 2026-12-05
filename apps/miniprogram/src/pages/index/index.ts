@@ -573,6 +573,13 @@ Page({
     /** 当前连的环境（空态里显示 —— 「句库是空的」与「连错环境」在这里一眼可分） */
     envName: ENV as string,
     /**
+     * ⭐ **"音频还在路上"** —— 只由**播放器状态**推出来（loading / buffering）。
+     * ⚠️ 不要用 `npBuffering` / `slideLoading` 这些辅助标志来驱动整页 loading：
+     *    它们是"某一段逻辑的中间态"，一旦有分支没清就会永久卡住
+     *    （用户 2026-12-05 截图：声音已经在放，页面还停在「句子正在加载中」）。
+     */
+    playerLoading: false,
+    /**
      * ⭐ **原声加载/播放失败的人话原因**（空 = 正常）。
      * ⚠️ 与 `feedError`（句库列表拉不到）是两件事：一个是"没有句子"，一个是"有句子但没声音"。
      */
@@ -728,6 +735,18 @@ Page({
       if ((st.status === 'playing' || st.status === 'paused') && st.articleId && st.articleId !== shownId) {
         const idx = this.data.slides.findIndex((x) => x.kind === 'story' && x.articleId === st.articleId)
         if (idx >= 0) this.jumpTo(idx)
+      }
+      /**
+       * ⭐⭐ **页面 loading 只认播放器状态**（用户 2026-12-05 定）。
+       *    loading / buffering = 还在路上；playing / paused = 已经有声音了。
+       * ⚠️ `playing` 时顺手把 `slideLoading` / `npBuffering` 清掉 ——
+       *    它们是辅助标志，任何一个没清都会让页面永远停在 loading（已踩）。
+       */
+      const playerLoading = st.status === 'loading' || st.status === 'buffering'
+      patch.playerLoading = playerLoading
+      if (st.status === 'playing' || st.status === 'paused') {
+        patch.slideLoading = false
+        patch.npBuffering = false
       }
       /** ⭐ 音频失败 = 界面上要有的状态（不是只写 console） */
       const audioError = st.status === 'error' ? st.error || '原声加载失败' : ''

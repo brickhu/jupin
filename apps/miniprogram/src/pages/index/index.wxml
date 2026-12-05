@@ -196,7 +196,7 @@
     「播放列表在加载」与「当前这一句的原声还在缓冲」都显示同一块 loading，
     不再各画各的（以前缓冲时是一层呼吸、加载时是另一层 spinner，看起来像两件事）。
   -->
-  <view wx:if="{{!feedReady || loadingFeed || slideLoading || npBuffering}}" class="boot-load">
+  <view wx:if="{{!feedReady || loadingFeed || playerLoading}}" class="boot-load">
     <ui-icon class="boot-spin" name="local:spinner" />
     <text class="boot-load-t">句子正在加载中</text>
   </view>
