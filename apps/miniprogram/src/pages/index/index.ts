@@ -831,7 +831,7 @@ Page({
     this.scratch.seen = {}
     this.scratch.cards = []
     this.appendCards(cards)
-    this.setData({ active: 0, swiperJump: 0, loadingFeed: false })
+    this.jumpTo(0, { loadingFeed: false })
     void this.fill()
     await this.ensureFeedReady()
     /**
@@ -881,8 +881,6 @@ Page({
       catVisible: false,
       lockedId: '',
       feedError: '',
-      active: 0,
-      swiperJump: 0,
     })
     this.resetFeed()
     void this.loadFirst()
@@ -894,7 +892,15 @@ Page({
     this.scratch.cards = []
     this.scratch.offset = 0
     this.scratch.dockSig = ''
-    this.setData({ hasMore: true, slides: [] })
+    /**
+     * ⚠️ **swiper 的真实下标也要归零**：`syncSlides` 用的是 `scratch.swiperIdx`，
+     *    只清 cards 不清它，下一次同步会把 active 算回旧下标（屏幕与声音错位）。
+     */
+    this.scratch.swiperIdx = 0
+    this.scratch.playlistSeed = ''
+    this.scratch.playlistCursor = ''
+    this.scratch.playlistNext = null
+    this.setData({ hasMore: true, slides: [], active: 0, swiperJump: 0 })
   },
 
   /** 锁定失败时的出口：退回正常的推荐流 */
@@ -994,8 +1000,7 @@ Page({
    * ⚠️ 保存的是"最近一批的起点"，不是队尾 —— 队尾是刚取到的、用户还没看的。
    */
   onBackToLatest() {
-    const at = Math.min(this.scratch.latestIdx, Math.max(0, this.data.slides.length - 1))
-    this.setData({ active: at, swiperJump: at, backLatest: false })
+    this.jumpTo(this.scratch.latestIdx, { backLatest: false })
   },
 
   // ── 取数 ────────────────────────────────────────────────────
@@ -1062,8 +1067,7 @@ Page({
     /** ⭐ 冷启动：落在**新批次的第一条**（旧队列在上面，可往上滑回看） */
     this.scratch.latestIdx = base
     if (this.scratch.restoredHead > 0) {
-      const at = Math.min(this.data.slides.length - 1, this.scratch.restoredHead)
-      this.setData({ active: at, swiperJump: at })
+      this.jumpTo(this.scratch.restoredHead)
       this.scratch.restoredHead = 0
     }
     void this.fill()
@@ -1391,6 +1395,22 @@ Page({
    * ⚠️ 只有"真的换了一套"（句子 / 参与状态 / 分数）才播入场动画 ——
    *    store 的普通广播（人数刷新）不该让按钮抖一下。
    */
+  /**
+   * ⭐⭐ **跳屏的唯一入口**（用户 2026-12-05 报"播放 A、显示 B"）。
+   *
+   * ⚠️⚠️ 三个状态必须**同时**改：
+   *    · `active`（视图层判据）
+   *    · `swiperJump`（swiper 的 `current`，真正让屏幕动）
+   *    · `scratch.swiperIdx`（`syncSlides` 算 active 用的"真实下标"）
+   *    只改前两个的话，下一次 `syncSlides()`（appendCards / store 广播都会触发）
+   *    会用**旧的 swiperIdx** 把 active 算回去 ⇒ 屏幕停在一句、声音在另一句。
+   */
+  jumpTo(index: number, extra: Record<string, unknown> = {}): void {
+    const at = Math.max(0, Math.min(index, Math.max(0, this.data.slides.length - 1)))
+    this.scratch.swiperIdx = at
+    this.setData({ active: at, swiperJump: at, ...extra })
+  },
+
   applyDock(cur: Slide | null | undefined) {
     const isAd = cur?.kind === 'ad'
     const sig = isAd || !cur ? 'ad|' + this.data.active : cur.articleId + '|' + cur.joined + '|' + cur.scoreText
