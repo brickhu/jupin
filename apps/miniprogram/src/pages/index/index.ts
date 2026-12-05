@@ -321,8 +321,6 @@ function newScratch() {
       slideAtId: '',
       /** ⭐ 进入当前屏的时刻（毫秒） */
       slideAt: 0,
-      /** ⭐ 滑动锁的兜底解锁定时器（见 lockSwipeForAudio） */
-      swipeUnlockTimer: null as ReturnType<typeof setTimeout> | null,
       /** 播放器状态订阅的取消函数 */
       unsubPlayer: null as null | (() => void),
       /** 每句"我的录音"地址缓存（拿过一次就不再问） */
@@ -571,6 +569,11 @@ Page({
     envName: ENV as string,
     /** ⭐ 是否显示「回到最新」（往上滑出去几屏之后出现） */
     backLatest: false,
+    /** ⚠️ 临时诊断（定位"无法滑屏"，问题解决后删） */
+    debug: true,
+    dbgIdx: -1,
+    dbgTouch: 0,
+    dbgChange: 0,
     /** ⭐ 正在等整条缓冲完（词块做呼吸，且不置灰） */
     npBuffering: false,
     /** ⭐ pb 顶部录音的可播地址（**来自参与记录**，服务端已解析好） */
@@ -580,7 +583,6 @@ Page({
     /** ⭐ 当前屏的标准音还在取（显示系统底色 + 居中 spinner） */
     slideLoading: false,
     /** ⭐ 音频没就绪时锁住滑动（只在动画结束后置上，避免中途切断手势造成回弹） */
-    lockSwipe: false,
     /**
      * ⭐ 点「已参与」那颗胶囊弹出的战绩面板（设计图右侧）。
      *    ⚠️ 数据来自这一句**最好那把**的提交结果（words / dimensions / durationMs），
@@ -1019,7 +1021,21 @@ Page({
      * ⚠️ **重新加载 = 清空重来**：不 reset 的话，重试/换分类会把新一页**追加**到旧卡片后面。
      *    清空的是页面里的 `cards` 与这一轮的 `seen`，**不动** storage 里那份浏览记录。
      */
+    /**
+     * ⭐⭐ **先保住"上一轮的队列"再清空**（用户 2026-12-05："无法滑屏切换"）。
+     *
+     * ⚠️⚠️ `resetFeed()` 会把 `scratch.cards` 清空，而冷启动时那里面正是
+     *    `onLoad` 刚从本地快照恢复的旧队列。清完之后 `restoredHead`（旧队列条数）
+     *    还留着 ⇒ 落点 `jumpTo(restoredHead)` **越界**、被夹到最后屏 ⇒
+     *    `circular=false` 的 swiper 在最后一屏**往下滑不动**，用户看到的就是"滑屏失效"。
+     * ⇒ 顺序：先取出旧队列 → resetFeed → 放回去 → 再追加新批次 → 落点才是合法下标。
+     */
+    const restored = this.scratch.restoredHead > 0 ? this.scratch.cards.slice() : []
     this.resetFeed()
+    if (restored.length > 0) {
+      this.scratch.cards = restored
+      this.scratch.restoredHead = restored.length
+    }
     this.setData({ loadingFeed: true, feedError: '' })
     /**
      * ⭐⭐ **数据源换成播放列表**（用户 2026-12-05 定）。
@@ -1408,7 +1424,12 @@ Page({
    *    会用**旧的 swiperIdx** 把 active 算回去 ⇒ 屏幕停在一句、声音在另一句。
    */
   jumpTo(index: number, extra: Record<string, unknown> = {}): void {
-    const at = Math.max(0, Math.min(index, Math.max(0, this.data.slides.length - 1)))
+    const last = Math.max(0, this.data.slides.length - 1)
+    /**
+     * ⚠️ 越界（slides 比预期少）时落到**第一屏**：落到最后一屏的话，
+     *    `circular=false` 的 swiper 往下滑不动，看起来就是"滑屏失效"。
+     */
+    const at = index > last ? 0 : Math.max(0, index)
     this.scratch.swiperIdx = at
     this.setData({ active: at, swiperJump: at, ...extra })
   },
@@ -1479,6 +1500,7 @@ Page({
   // ── 滑屏 ────────────────────────────────────────────────────
   /** ⭐ 手指一碰 swiper 就标记「滑动中」（bindchange 要等 current 变了才来，来不及挡 store 广播） */
   onFeedTouchStart() {
+    if (this.data.debug) this.setData({ dbgTouch: this.data.dbgTouch + 1 })
     if (this.scratch.chromeTimer !== null) {
       clearTimeout(this.scratch.chromeTimer)
       this.scratch.chromeTimer = null
@@ -1591,38 +1613,10 @@ Page({
      *    ⚠️ 必须等动画结束再上锁 —— 在滑动过程中改 disable-touch 会把这次手势切断，
      *       表现就是"滑到一半被弹回前一屏"（真机横跳的根源）。
      */
-    if (this.data.slideLoading) this.lockSwipeForAudio()
     if (this.scratch.pendingSync) {
       this.scratch.pendingSync = false
       this.syncSlides()
     }
-  },
-
-  /**
-   * ⭐⭐ **音频没就绪时锁一次滑动 —— 但必须自带解锁兜底**（用户 2026-12-05：
-   *    「无法滑屏切换了」）。
-   *
-   * ⚠️⚠️ `lockSwipe` 只由 `playSlide` 的成功/异常路径清掉。而它有**两条提前 return**
-   *    （"已经在放这一句" / "这一句正在取音"）不会清 ⇒ 一旦撞上，滑动就被永久禁用，
-   *    用户只能杀进程。⇒ 上锁的同时挂一个 3 秒兜底：宁可让用户滑到还没就绪的句子，
-   *    也不能把滑动整个锁死。
-   */
-  /** 解锁滑动（顺带清掉兜底定时器，避免它稍后又跑一次） */
-  unlockSwipe(): void {
-    if (this.scratch.swipeUnlockTimer !== null) {
-      clearTimeout(this.scratch.swipeUnlockTimer)
-      this.scratch.swipeUnlockTimer = null
-    }
-    if (this.data.lockSwipe) this.setData({ lockSwipe: false })
-  },
-
-  lockSwipeForAudio(): void {
-    this.setData({ lockSwipe: true })
-    if (this.scratch.swipeUnlockTimer !== null) clearTimeout(this.scratch.swipeUnlockTimer)
-    this.scratch.swipeUnlockTimer = setTimeout(() => {
-      this.scratch.swipeUnlockTimer = null
-      if (this.data.lockSwipe) this.setData({ lockSwipe: false })
-    }, 3000)
   },
 
   /**
@@ -1657,6 +1651,7 @@ Page({
     this.scratch.slideAt = Date.now()
     /** ⭐ 记下 swiper 的真实下标（syncSlides 用它算 active） */
     this.scratch.swiperIdx = active
+    if (this.data.debug) this.setData({ dbgIdx: active, dbgChange: this.data.dbgChange + 1 })
     /** ⭐ 标记「滑动中」：同步逻辑在手指抬起前一律让路（见 syncSlides 的守卫） */
     this.scratch.swiping = true
     if (this.scratch.swipeTimer !== null) clearTimeout(this.scratch.swipeTimer)
@@ -1687,16 +1682,19 @@ Page({
      * ⚠️⚠️ 以前这里还排除了 `isAudioLoading(...)` —— 意思是"正在预加载就不算未就绪"。
      *    那是错的：预加载只是**开始下载**，5–10 秒的等待恰恰发生在这一段，
      *    于是 spinner 被藏起来，用户面对一片静止的句子不知道在等什么。
-     *    ⇒ 只要**还没落到本地**，就是未就绪，就转圈 + 锁滑动。
+     *    ⇒ 只要**还没落到本地**，就是未就绪，就转圈（**不锁滑动**）。
      * ⚠️ 已缓存（`hasLocalAudio`）时仍然不闪 spinner —— 相邻预取让大多情况走这一支。
      */
     const needAudio = !!audio?.full && !hasLocalAudio(audio.full, audio.kind)
     /**
-     * ⚠️ 这里**只显示 spinner，不动 `lockSwipe`**：`change` 触发时滑动动画还在跑，
-     *    此刻改 `disable-touch` 会把这次手势切断（"滑到一半弹回去"的老问题）。
-     *    锁滑动放到 `onSwiperAnimFinish`（那时动画已经结束）。
+     * ⚠️⚠️ **这里只显示 spinner，绝不因此禁滑**（用户 2026-12-05 第 N 次报"滑不动"）。
+     *
+     *    以前的 `lockSwipe` 想在"音频没就绪"时挡住滑动，结果它一旦没被清掉就把
+     *    整个滑屏弄死（`disable-touch` 是全局开关）。现在**彻底删掉这条机制**：
+     *    音频没就绪就转圈，用户想滑就滑 —— 滑走时下面的 `soundSeq++` 会作废那一路取音，
+     *    不会出现"人走了声音才来"。
      */
-    this.setData({ slideLoading: needAudio, lockSwipe: false })
+    this.setData({ slideLoading: needAudio })
     /**
      * ⚠️⚠️ **换屏 = 播放被中断**（用户 2026-12-04 报的漏掉的情况）：
      *    要同时处理三件事，否则会出现"划过去了还在念上一句 / 上一句的高亮还在跑"：
@@ -1901,20 +1899,17 @@ Page({
     const slide = this.data.slides[index]
     const full = slide?.audio?.full
     if (!slide || !full) {
-      if (this.data.slideLoading) this.unlockSwipe()
-      return
+        return
     }
     const id = slide.articleId
     /** 已经在放这一句 ⇒ 当作"停"（点一下正在播的那句） */
     if (playerState().articleId === id && playerState().status === 'playing') {
       stopPlayer()
       /** ⚠️ 这条提前 return 也必须解锁，否则滑动会被永久禁用 */
-      if (this.data.lockSwipe) this.setData({ lockSwipe: false })
       return
     }
     if (this.data.loadingId === id) {
       this.setData({ loadingId: '' })
-      if (this.data.lockSwipe) this.setData({ lockSwipe: false })
       return
     }
     const seq = ++this.scratch.soundSeq
@@ -1924,7 +1919,6 @@ Page({
       if (!src) throw new Error('拿不到标准音')
       if (seq !== this.scratch.soundSeq || this.data.loadingId !== id) return
       this.setData({ loadingId: '', slideLoading: false })
-      this.unlockSwipe()
       if (seq !== this.scratch.soundSeq) return
       await playTrack({
         articleId: id,
@@ -1940,7 +1934,6 @@ Page({
     } catch (err) {
       if (this.data.loadingId === id) this.setData({ loadingId: '' })
       this.setData({ slideLoading: false })
-      this.unlockSwipe()
       if (opts.silent) console.warn('[audio] 首屏自动播放失败：' + ((err as Error).message || ''))
       else wx.showToast({ title: (err as Error).message || '播放失败', icon: 'none' })
     }

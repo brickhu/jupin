@@ -22,8 +22,13 @@
     </view>
   </view>
 
+  <!-- ⚠️ 临时诊断条（定位"无法滑屏"用，问题解决后删） -->
+  <view wx:if="{{debug}}" class="dbg-bar">
+    phase={{phase}} slides={{slides.length}} active={{active}} jump={{swiperJump}} idx={{dbgIdx}} ts={{dbgTouch}} chg={{dbgChange}} load={{slideLoading ? 1 : 0}}
+  </view>
+
   <swiper wx:if="{{slides.length > 0 && feedReady}}" class="feed-swiper" vertical="{{true}}" circular="{{false}}"
-          duration="260" current="{{swiperJump}}" disable-touch="{{phase !== 'idle' || lockSwipe}}"
+          duration="260" current="{{swiperJump}}" disable-touch="{{phase !== 'idle'}}"
           bindtouchstart="onFeedTouchStart" bindtransition="onFeedTransition" bindtouchend="onFeedTouchEnd" bindchange="onSwiperChange" bindanimationfinish="onSwiperAnimFinish">
     <swiper-item wx:for="{{slides}}" wx:key="key">
       <!-- ⭐ 原生信息流广告屏：滑几个出一屏，直接划走即可（只渲染当前屏，避免预加载虚曝光） -->

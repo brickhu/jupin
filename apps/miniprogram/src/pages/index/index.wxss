@@ -1008,3 +1008,17 @@
   /* ⚠️ 图标名单里只有 left/right，转 90° 当作"向下" */
   transform: rotate(90deg);
 }
+
+/* ⚠️ 临时诊断条（定位"无法滑屏"） */
+.dbg-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 88rpx;
+  z-index: 200;
+  padding: 6rpx 16rpx;
+  font-size: 20rpx;
+  line-height: 1.4;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.72);
+}
