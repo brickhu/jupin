@@ -137,13 +137,16 @@
   <view class="np-glow {{playingId !== '' && !paused ? 'np-glow-on' : ''}} {{npBreath ? 'np-glow-breath' : ''}}"
         style="--np-opacity:{{npLevel}};--np-c1:{{glowColors[0]}};--np-c2:{{glowColors[1]}};--np-c3:{{glowColors[2]}}">
     <!--
-      ⭐ 三团光**沿同一个圆环公转**（用户 2026-12-05）：每团外面套一个"轨道"，
-         轨道绕共同圆心旋转，光团被推到半径上 ⇒ 看起来就是三颗星在同一个圆上转。
-      ⚠️ 三个轨道周期/方向/相位都不同，所以它们不会保持固定队形。
+      ⭐⭐ 三团光在**三维空间里绕同一个中心转**（用户 2026-12-05）：
+         外层给透视（perspective），每个轨道绕自己的轴 rotate3d，
+         光团被推到半径上 —— 转到前面时变大变亮、转到后面时变小变暗。
+      ⚠️ 三个轨道的轴向（倾斜角）不同 ⇒ 是三条**交错的立体轨道**，不是同一个平面圆。
     -->
-    <view class="np-orbit np-orbit-1"><view class="np-blob np-blob-1"></view></view>
-    <view class="np-orbit np-orbit-2"><view class="np-blob np-blob-2"></view></view>
-    <view class="np-orbit np-orbit-3"><view class="np-blob np-blob-3"></view></view>
+    <view class="np-scene">
+      <view class="np-orbit np-orbit-1"><view class="np-blob np-blob-1"></view></view>
+      <view class="np-orbit np-orbit-2"><view class="np-blob np-blob-2"></view></view>
+      <view class="np-orbit np-orbit-3"><view class="np-blob np-blob-3"></view></view>
+    </view>
   </view>
 
   <view wx:if="{{slides.length > 0 && !onEnding && phase === 'idle' && !slideLoading}}" class="dock"

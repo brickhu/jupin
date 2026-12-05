@@ -560,43 +560,71 @@
  * ⚠️ 之前三团是同一元素上的三条 radial-gradient ⇒ 只能整体平移，看起来像一张图在挪。
  */
 /*
- * ⭐⭐ **公转轨道**（用户 2026-12-05：三团光围着同一个圆环转）。
+ * ⭐⭐ **三维轨道**（用户 2026-12-05：三团光在一个三维空间里绕同一个中心转）。
  *
- * 做法：轨道是一个**零尺寸**的锚点，放在共同圆心；
- *     它自己 rotate，光团被 translateY(-R) 推到半径上 ⇒ 光团就沿圆周走。
- * ⚠️ 三个轨道周期 14s / 19s / 23s、方向一正一反、相位错开
- *    —— 三团既不同步、也不会周期性排成一条直线。
+ * 结构：scene（透视）→ orbit（绕自己的轴转）→ blob（被推到半径上）。
+ * ⚠️ 透视是关键：光团转到 +Z（靠前）会**变大**、转到 -Z（靠后）会**变小**，
+ *    那才是"立体"的观感；只做平面圆环看起来仍然是一张图在转。
+ * ⚠️ 三条轨道各自的倾斜角不同（rotateX/rotateZ 组合）⇒ 交错的三条立体轨道。
  */
-.np-orbit {
+.np-scene {
   position: absolute;
   left: 50%;
   top: 58%;
   width: 0;
   height: 0;
-  animation: np-orbit-spin linear infinite;
+  perspective: 700rpx;
+  perspective-origin: 50% 50%;
 }
-.np-orbit-1 { animation-duration: 14s; }
-.np-orbit-2 { animation-duration: 19s; animation-direction: reverse; animation-delay: -5s; }
-.np-orbit-3 { animation-duration: 23s; animation-delay: -11s; }
-@keyframes np-orbit-spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-/* 光团本体：圆形 + 径向渐隐；位置由轨道旋转带出来 */
-.np-blob {
+.np-orbit {
   position: absolute;
-  width: 44vw;
-  height: 44vw;
   left: 0;
   top: 0;
-  margin-left: -22vw;
-  margin-top: -22vw;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+}
+/* 轨道 1：绕 Y 轴（水平圆环，前后穿行） */
+.np-orbit-1 {
+  animation: np-orbit-y 13s linear infinite;
+}
+/* 轨道 2：绕 Y 轴但反向 + 倾斜（另一条交错轨道） */
+.np-orbit-2 {
+  transform: rotateZ(18deg);
+  animation: np-orbit-y 19s linear infinite reverse;
+  animation-delay: -6s;
+}
+/* 轨道 3：绕 X 轴（竖直圆环，上下穿行） */
+.np-orbit-3 {
+  transform: rotateZ(-14deg);
+  animation: np-orbit-x 23s linear infinite;
+  animation-delay: -9s;
+}
+@keyframes np-orbit-y {
+  from { transform: rotateY(0deg); }
+  to { transform: rotateY(360deg); }
+}
+@keyframes np-orbit-x {
+  from { transform: rotateX(0deg); }
+  to { transform: rotateX(360deg); }
+}
+
+/*
+ * 光团本体：圆心在容器原点，用 translate(-50%,-50%) 对齐，再推到半径上。
+ * ⚠️ 半径写在 translateZ 上：这样"绕行"发生在三维空间里，透视会自带近大远小。
+ */
+.np-blob {
+  position: absolute;
+  width: 34vw;
+  height: 34vw;
+  left: 0;
+  top: 0;
+  margin-left: -17vw;
+  margin-top: -17vw;
   border-radius: 50%;
-  filter: blur(36rpx);
-  will-change: transform;
-  /* ⚠️ 半径 24vw：再大就转到句子区去了，再小就挤在底部一条 */
-  transform: translateY(-24vw);
+  filter: blur(30rpx);
+  will-change: transform, opacity;
+  transform: translateZ(-22vw);
 }
 .np-blob-1 {
   background: radial-gradient(closest-side, var(--np-c1, rgba(168, 140, 255, 0.9)), transparent 90%);
