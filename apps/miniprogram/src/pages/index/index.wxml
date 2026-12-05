@@ -66,7 +66,7 @@
                 · 暂停时 activeWord 冻结在"读到哪"，所以暂停后读过的仍是 100%
               -->
               <text wx:if="{{p.word}}"
-                    class="sl-word {{playingId === item.articleId && !paused && !npBuffering && index > activeWord ? 'sl-word-dim' : ''}} {{playingId === item.articleId && !paused && !npBuffering && index === activeWord ? 'sl-word-read' : ''}} {{phase === 'pb' && item.articleId === checkArticleId ? checkWordCls[index] : ''}}"
+                    class="sl-word {{playingId === item.articleId && !npBuffering && index > activeWord ? 'sl-word-dim' : ''}} {{playingId === item.articleId && !paused && !npBuffering && index === activeWord ? 'sl-word-read' : ''}} {{phase === 'pb' && item.articleId === checkArticleId ? checkWordCls[index] : ''}}"
                     data-wi="{{index}}" catchtap="onWordTap">{{p.word}}</text>
               <text wx:if="{{p.trail}}" class="sl-punct">{{p.trail}}</text>
             </view>
