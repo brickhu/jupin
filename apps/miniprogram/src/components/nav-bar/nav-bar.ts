@@ -1,3 +1,4 @@
+import * as overlayPause from '../../lib/overlay-pause'
 import { ringDataUri } from '../../lib/ring'
 import { resolveCloudFileUrl } from '../../lib/cloud-file'
 import { refreshMe, retryAuth } from '../../lib/auth'
@@ -126,6 +127,8 @@ Component({
 
     /** 用户面板开着没有 */
     sheetOpen: false,
+    /** ⭐ 是否已登记"面板盖着"（与 lib/overlay-pause 配对） */
+    sheetCounted: false,
 
     /** 正在判定「已经加入过、还是新人」—— 只用来挡住连点，别让两次判定各弹一个层 */
     joinBusy: false,
@@ -269,11 +272,14 @@ Component({
         }
         this.setData({ sheetOpen: true })
         /**
-         * ⭐ **告诉宿主"用户面板开了"**（用户 2026-12-05：点头像不暂停）。
-         * ⚠️ 面板是**组件内部**的，页面根本不知道它开着 ⇒ 以前点开面板声音照放。
-         *    统一口径是"任何浮层都先挂起原声"，所以这里必须抛事件。
+         * ⭐ **面板是浮层 ⇒ 自己登记"盖着"**（用户 2026-12-05：点头像不暂停）。
+         * ⚠️ 面板在组件内部，页面看不见它 —— 以前靠宿主绑事件，漏一个就没人管。
+         * ⇒ 组件自己调全局登记处（lib/overlay-pause），宿主什么都不用写。
          */
-        this.triggerEvent('sheet', { open: true })
+        if (!this.data.sheetCounted) {
+          this.setData({ sheetCounted: true })
+          overlayPause.overlayShown()
+        }
         return
       }
       // ⚠️ navigateBack 也可能失败（页面栈被别处清过），失败时不能什么都不做 ——
@@ -325,8 +331,11 @@ Component({
 
     onSheetClose() {
       this.setData({ sheetOpen: false })
-      /** ⭐ 关掉面板 ⇒ 告诉宿主恢复原声（与上面的 sheet open 成对） */
-      this.triggerEvent('sheet', { open: false })
+      /** ⭐ 关掉面板 ⇒ 注销"盖着"，原声从原处继续（与上面成对） */
+      if (this.data.sheetCounted) {
+        this.setData({ sheetCounted: false })
+        overlayPause.overlayHidden()
+      }
     },
   },
 })

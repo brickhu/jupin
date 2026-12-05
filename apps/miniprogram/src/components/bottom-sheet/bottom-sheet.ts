@@ -1,3 +1,4 @@
+import * as overlayPause from '../../lib/overlay-pause'
 /**
  * ⭐ **底部抽屉（全站共用）** —— 用户面板 / 已参与战绩面板都挂它。
  *
@@ -40,6 +41,18 @@ Component({
       value: false,
       observer(v: boolean) {
         this.toggle(v)
+        /**
+         * ⭐ **浮层开/关 ⇒ 原声挂起/恢复**（全局登记处，见 lib/overlay-pause.ts）。
+         * ⚠️ 放在**外壳组件**里，所有用 bottom-sheet 的浮层都自动生效 ——
+         *    不用每个宿主页面记得补一行（用户面板漏过一次）。
+         */
+        if (v && !this.data.overlayCounted) {
+          this.setData({ overlayCounted: true })
+          overlayPause.overlayShown()
+        } else if (!v && this.data.overlayCounted) {
+          this.setData({ overlayCounted: false })
+          overlayPause.overlayHidden()
+        }
       },
     },
     /** 顶部灰色拖拽块（用户面板要；录音面板不要） */
@@ -57,6 +70,8 @@ Component({
   },
 
   data: {
+    /** ⭐ 是否已经登记过"浮层盖着"（与 lib/overlay-pause 配对用） */
+    overlayCounted: false,
     mounted: false,
     entered: false,
     /** 拖动时的内联 transform；平时是空串（位置交给 CSS 类） */

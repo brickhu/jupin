@@ -5,8 +5,7 @@
   <nav-bar wx:if="{{phase === 'idle'}}" id="nav" title="{{navTitle}}" dropdown="{{true}}" left="avatar"
              opacity="{{chromeOpacity}}" anim="{{chromeAnim}}"
              ring-pct="{{energyPct}}" streak-text="{{streakText}}"
-             title-style="color:{{activeFg}}" bind:titleTap="onOpenCategory"
-             bind:sheet="onNavSheet" />
+             title-style="color:{{activeFg}}" bind:titleTap="onOpenCategory" />
   <view wx:else class="rc-head" style="padding-top:{{rcHeadTop}}px;height:{{rcHeadH}}px">
     <view class="rc-head-in">
       <!-- 录音中：红点 + 计时 -->
