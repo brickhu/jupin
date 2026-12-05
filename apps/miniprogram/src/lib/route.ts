@@ -45,6 +45,8 @@ export const ROUTES = {
   join: { url: '/pages/join/join', route: 'pages/join/join' },
   profileEdit: { url: '/pages/me/edit-user/edit-user', route: 'pages/me/edit-user/edit-user' },
   profileHome: { url: '/pages/profile/profile', route: 'pages/profile/profile' },
+  /** ⭐ 排行榜（独立页；首页点「N 人朗读」/名次进来） */
+  leaderboard: { url: '/pages/leaderboard/leaderboard', route: 'pages/leaderboard/leaderboard' },
   participations: {
     url: '/pages/me/participations/participations',
     route: 'pages/me/participations/participations',

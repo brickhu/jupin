@@ -29,6 +29,8 @@ import { dictAudioUrl, markDictWordKnown } from '../../lib/audio/dict-audio'
 import { lookupWord } from '../../lib/api/dict'
 import { attachAvatarSrc } from '../../lib/cloud-file'
 import { navPadTop } from '../../lib/nav'
+import { ROUTES, go } from '../../lib/route'
+import { relTimeText } from '../../lib/time-text'
 import { ensureParticipation, refreshParticipation } from '../../lib/participation'
 import { ensureStats } from '../../lib/stats'
 import type { RecordState } from '../../lib/record-state'
@@ -175,24 +177,6 @@ interface FlowHandle {
   playRecording(): Promise<void>
 }
 
-/** 榜单里的「9天前」——按服务端的参与时间算，不做时区换算（只做粗略展示） */
-function relTimeText(iso?: string | null): string {
-  if (!iso) return ''
-  const t = new Date(iso).getTime()
-  if (!Number.isFinite(t)) return ''
-  const diff = Date.now() - t
-  const min = Math.floor(diff / 60000)
-  if (min < 1) return '刚刚'
-  if (min < 60) return min + '分钟前'
-  const hr = Math.floor(min / 60)
-  if (hr < 24) return hr + '小时前'
-  const day = Math.floor(hr / 24)
-  if (day < 30) return day + '天前'
-  const mon = Math.floor(day / 30)
-  if (mon < 12) return mon + '个月前'
-  return Math.floor(mon / 12) + '年前'
-}
-
 function themeOf(card: ArticleCard): ArticleTheme {
   return resolveTheme(card.theme, card.articleId)
 }
@@ -287,9 +271,7 @@ Page({
     rcHeadTop: 0,
     rcHeadH: 44,
     /** 排行榜抽屉的固定顶边（胶囊底边 + 8px） */
-    boardTop: 0,
     /** 排行榜抽屉的**固定高度**（px）—— 顶边到屏幕底部，内容自己滚动 */
-    boardH: 0,
     slides: [] as Slide[],
     active: 0,
     /** 正在播 / 正在取音的那一句的**标准音** */
@@ -491,26 +473,6 @@ Page({
      * ⚠️ 状态只在**当前页面生命周期**里有效：卸载时丢弃未提交的录音（见 onUnload）。
      */
     phase: 'idle' as 'idle' | 'recording' | 'recorded' | 'checking' | 'pb',
-    /**
-     * ⭐ 排行榜（当前页展开的底部抽屉）—— 不展示任何用户语音（用户 2026-12-01 定）。
-     */
-    board: {
-      visible: false,
-      loading: false,
-      summary: '',
-      rows: [] as {
-        rank: number
-        participationId: string
-        nickname: string
-        avatar: string
-        timeText: string
-        scoreText: string
-        scoreCls: string
-        rankCls: string
-        isMe: boolean
-      }[],
-      footer: '',
-    },
     /** ⭐ 顶部「用户声音」按钮的来源（本机录音 / 已提交那一段）与时长 */
     voiceSrc: '',
     voiceSubmissionId: '',
@@ -721,30 +683,12 @@ Page({
     } catch {
       /* 取不到就用 navTop-44 / 44 的兜底 */
     }
-    let boardTop = 0
-    try {
-      const cap = wx.getMenuButtonBoundingClientRect ? wx.getMenuButtonBoundingClientRect() : null
-      if (cap && cap.bottom > 0) boardTop = Math.round(cap.bottom + 8)
-    } catch {
-      /* 取不到就用 0 */
-    }
-    /** 排行榜抽屉固定高度：顶边 → 屏幕底部（扣掉安全区），不再依赖内容多高 */
-    let boardH = 0
-    try {
-      const win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()
-      const safeBottom = win.safeArea ? Math.max(0, win.windowHeight - win.safeArea.bottom) : 0
-      boardH = Math.max(480, Math.round(win.windowHeight - boardTop - safeBottom))
-    } catch {
-      boardH = 0
-    }
     const navTop = navPadTop()
     /**
      * ⚠️ 胶囊 rect 在部分环境返回 0（模拟器/老基础库）—— 高度为 0 会把状态行裁没，
      *    所以 top/height 都做兜底。
      */
     this.setData({
-      boardTop,
-      boardH,
       navTop,
       rcHeadTop: rcHeadTop > 0 ? rcHeadTop : Math.max(0, navTop - 44),
       rcHeadH: rcHeadH > 0 ? rcHeadH : 44,
@@ -2438,81 +2382,19 @@ Page({
     this.flow()?.open()
   },
 
-  /** ⭐ 点「排行榜」/名次 ⇒ 在当前页展开排行榜抽屉（不展示语音） */
-  async onOpenBoard() {
+  /**
+   * ⭐ 点「N 人朗读」/名次 ⇒ **跳独立页**（用户 2026-12-05：抽屉改成独立页面）。
+   *
+   * ⚠️ 原来这里就地拉 100 条、在首页展开抽屉：遮住句子、也分享不出去。
+   *    现在只做一件事：带上 articleId 跳过去，取数与排版都在那一页里。
+   */
+  onOpenBoard() {
     const slide = this.activeSlide()
     if (!slide) return
     this.stopAllSound()
-    this.setData({ 'board.visible': true, 'board.loading': true, 'board.rows': [], 'board.summary': '', 'board.footer': '' })
-    try {
-      type Row = {
-        rank: number
-        participationId: string
-        userId: number
-        nickname: string
-        avatarUrl?: string | null
-        bestScore: number
-        lastAt?: string
-      }
-      const r = await fetchArticleParticipations(slide.articleId, { sort: 'score', limit: 100 })
-      const rows = (await attachAvatarSrc(r.items as never)) as unknown as Row[]
-      const scores = rows.map((x) => Number(x.bestScore)).sort((a, b) => a - b)
-      const n = scores.length
-      const max = n > 0 ? scores[n - 1]! : 0
-      const min = n > 0 ? scores[0]! : 0
-      const median = n === 0 ? 0 : n % 2 === 1 ? scores[(n - 1) / 2]! : (scores[n / 2 - 1]! + scores[n / 2]!) / 2
-      const meUser = me.getState().userInfo as { id?: number } | null
-      const myId = meUser ? Number(meUser.id) : 0
-      const myRow = rows.find((x) => Number(x.userId) === myId)
-      const myIdx = myRow ? rows.indexOf(myRow) : -1
-      const above = myIdx > 0 ? rows[myIdx - 1] : null
-      this.setData({
-        board: {
-          visible: true,
-          loading: false,
-          summary:
-            r.total +
-            '人参与，最高分' +
-            formatScore(Number(max)) +
-            '，最低分' +
-            formatScore(Number(min)) +
-            '，中位分' +
-            formatScore(Number(median)),
-          rows: rows.map((x) => {
-            const score = Number(x.bestScore)
-            return {
-              rank: x.rank,
-              participationId: x.participationId,
-              nickname: x.nickname,
-              avatar: (x as unknown as { avatarSrc?: string }).avatarSrc || '/assets/avatar-placeholder.png',
-              timeText: relTimeText(x.lastAt),
-              scoreText: formatScore(score),
-              scoreCls: score >= 90 ? 'bd-a' : score >= 80 ? 'bd-b' : score >= 60 ? 'bd-c' : 'bd-d',
-              rankCls: x.rank === 1 ? 'bd-r1' : x.rank === 2 ? 'bd-r2' : x.rank === 3 ? 'bd-r3' : '',
-              isMe: Number(x.userId) === myId,
-            }
-          }),
-          footer: !myRow
-            ? '还没有你的成绩，读一遍就能上榜'
-            : myRow.rank === 1
-              ? '你的最佳得分' + formatScore(Number(myRow.bestScore)) + '，目前位列第 1'
-              : '你的最佳得分' +
-                formatScore(Number(myRow.bestScore)) +
-                '，位列第' +
-                myRow.rank +
-                '，提升' +
-                formatScore(Math.max(0, Number(above?.bestScore ?? 0) - Number(myRow.bestScore))) +
-                '分超越前者',
-        },
-      })
-    } catch {
-      this.setData({ 'board.loading': false })
-      wx.showToast({ title: '榜单加载失败', icon: 'none' })
-    }
+    void go(ROUTES.leaderboard.url + '?articleId=' + encodeURIComponent(slide.articleId))
   },
-  onCloseBoard() {
-    this.setData({ 'board.visible': false })
-  },
+
   /** 流程回传状态 ⇒ 决定整页覆盖态 */
   /** 顶部声音按钮的播放状态 ⇒ 整屏呼吸光（playingMine） */
   onVoicePlaying(e: WechatMiniprogram.CustomEvent<{ playing?: boolean }>) {

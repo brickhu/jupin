@@ -281,36 +281,6 @@
     </view>
   </ui-dialog>
 
-  <!-- ⭐ 排行榜：遮罩 + 固定白色面板（transform / opacity 过渡）—— 不展示任何语音 -->
-  <view class="bd-mask {{board.visible ? 'bd-mask-on' : ''}}" bindtap="onCloseBoard"></view>
-  <view class="bd-panel {{board.visible ? 'bd-panel-on' : ''}}">
-    <view class="bd" style="height:{{boardH > 0 ? boardH : 600}}px">
-      <view class="bd-head">
-        <view class="bd-title">
-          <ui-icon class="bd-title-ic" name="local:leaderboard" />
-          <text>排行榜</text>
-        </view>
-        <view class="bd-close" catchtap="onCloseBoard">
-          <ui-icon class="bd-close-ic" name="mdi:close" />
-        </view>
-      </view>
-      <view wx:if="{{board.summary}}" class="bd-summary">{{board.summary}}</view>
-      <scroll-view scroll-y class="bd-list">
-        <view wx:for="{{board.rows}}" wx:key="rank" class="bd-row">
-          <text class="bd-rank {{item.rankCls}}">{{item.rank}}</text>
-          <image class="bd-ava" src="{{item.avatar}}" mode="aspectFill" />
-          <view class="bd-name-wrap">
-            <text class="bd-name {{item.isMe ? 'bd-name-me' : ''}}">{{item.nickname}}</text>
-            <text wx:if="{{item.isMe}}" class="bd-me">（你）</text>
-          </view>
-          <text class="bd-time">{{item.timeText}}</text>
-          <text class="bd-score {{item.scoreCls}}">{{item.scoreText}}</text>
-        </view>
-      </scroll-view>
-      <view wx:if="{{board.footer}}" class="bd-foot">{{board.footer}}</view>
-    </view>
-  </view>
-
   <!-- ⭐ checked 态点词：底部抽屉展示讯飞的逐词结果（复用用户面板容器） -->
   <bottom-sheet show="{{checkWordSheet.visible}}" bind:close="onCheckWordClose">
     <view class="cws">

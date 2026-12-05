@@ -860,68 +860,8 @@
 }
 
 /* ══════════ 排行榜抽屉（当前页展开；不展示语音） ══════════ */
-.bd {
-  display: flex;
-  flex-direction: column;
-  /* ⭐ 固定高度（由页面按「胶囊底边+8px → 屏幕底部」算好，内联给） */
-  box-sizing: border-box;
-}
-.bd-head { display: flex; align-items: center; justify-content: space-between; padding: 32rpx 0 24rpx; }
-.bd-title { display: flex; align-items: center; gap: 16rpx; font-size: 40rpx; font-weight: 600; color: var(--tk-page-on, #131311); }
-.bd-title-ic { width: 44rpx; height: 44rpx; font-size: 44rpx; }
-.bd-close { width: 64rpx; height: 64rpx; display: flex; align-items: center; justify-content: center; }
-.bd-close-ic { width: 40rpx; height: 40rpx; font-size: 40rpx; color: var(--tk-page-on, #131311); }
-.bd-summary {
-  padding: 18rpx 0;
-  border-top: 2rpx solid var(--tk-line, rgba(19,19,17,0.08));
-  border-bottom: 2rpx solid var(--tk-line, rgba(19,19,17,0.08));
-  text-align: center; font-size: 22rpx; color: var(--tk-page-on-50, rgba(19,19,17,0.5));
-}
-.bd-list { flex: 1; height: 0; }
-.bd-row { display: flex; align-items: center; height: 80rpx; gap: 16rpx; }
-.bd-rank { width: 36rpx; flex: none; font-size: 24rpx; color: var(--tk-page-on-50, rgba(19,19,17,0.5)); text-align: center; }
-.bd-r1 { color: #21b99b; }
-.bd-r2 { color: #8b5cf6; }
-.bd-r3 { color: #f59e0b; }
-.bd-ava { width: 48rpx; height: 48rpx; border-radius: 9999rpx; flex: none; background: var(--tk-surface, #f6f6f6); }
-.bd-name-wrap { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8rpx; }
-.bd-name { font-size: 28rpx; color: var(--tk-page-on, #131311); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.bd-name-me { color: #21b99b; }
-.bd-me { font-size: 24rpx; color: var(--tk-page-on-50, rgba(19,19,17,0.5)); }
-.bd-time { flex: none; font-size: 22rpx; color: var(--tk-page-on-50, rgba(19,19,17,0.5)); }
-.bd-score { flex: none; width: 96rpx; text-align: right; font-size: 30rpx; font-weight: 700; }
-.bd-a { color: #21b99b; }
-.bd-b { color: #8b5cf6; }
-.bd-c { color: #f59e0b; }
-.bd-d { color: #9a8c3a; }
-.bd-chev { width: 26rpx; height: 26rpx; font-size: 26rpx; flex: none; color: var(--tk-page-on, #131311); opacity: 0.5; }
-.bd-foot {
-  margin-top: 16rpx; padding-top: 24rpx;
-  border-top: 2rpx solid var(--tk-line, rgba(19,19,17,0.08));
-  text-align: center; font-size: 24rpx; color: var(--tk-page-on-50, rgba(19,19,17,0.5));
-}
 
 /* ══════════ 排行榜：遮罩 + 固定白色面板（用户 2026-12-01 定） ══════════ */
-.bd-mask {
-  position: fixed; left: 0; right: 0; top: 0; bottom: 0;
-  background: rgba(0, 0, 0, 0.45);
-  opacity: 0; pointer-events: none;
-  transition: opacity 220ms ease;
-  z-index: 200;
-}
-.bd-mask-on { opacity: 1; pointer-events: auto; }
-.bd-panel {
-  position: fixed; left: 0; right: 0; bottom: 0;
-  z-index: 201;
-  background: var(--tk-page, #ffffff);
-  border-radius: 32rpx 32rpx 0 0;
-  transform: translateY(100%);
-  opacity: 0;
-  pointer-events: none;
-  transition: transform 260ms ease, opacity 260ms ease;
-}
-.bd-panel-on { transform: translateY(0); opacity: 1; pointer-events: auto; }
-.bd { display: flex; flex-direction: column; box-sizing: border-box; padding: 0 40rpx calc(16rpx + env(safe-area-inset-bottom)); }
 
 /* ⭐ 首屏加载（等第一批列表 + S1 音频） */
 .boot-load {

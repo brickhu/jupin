@@ -1,0 +1,46 @@
+<!--
+  ⭐ 排行榜（独立页，用户 2026-12-05 定）—— 原来它是首页里的一个抽屉，
+     现在改成独立页面：内容与抽屉一致（概要 / 名次列表 / 我的那一句），
+     但可以分享、可以返回、不遮住句子。
+
+  ⚠️ 行不跳"竞技档案页"（那一页已下线）：点一行去**那个人的主页**。
+-->
+<view class="lb-page" style="padding-top:{{navTop}}px">
+  <nav-bar id="nav" title="排行榜" />
+
+  <!-- 概要：29人参与，最高分99.9，最低分45.4，中位分60.9 -->
+  <view wx:if="{{summary}}" class="lb-summary">{{summary}}</view>
+
+  <!-- 加载中 -->
+  <view wx:if="{{loading}}" class="lb-state">
+    <text class="lb-state-t">正在取榜单…</text>
+  </view>
+
+  <!-- 加载失败 -->
+  <view wx:elif="{{error}}" class="lb-state">
+    <text class="lb-state-t">{{error}}</text>
+    <view class="lb-retry" bindtap="onRetry">重试</view>
+  </view>
+
+  <!-- 一句人话都没有 -->
+  <view wx:elif="{{rows.length === 0}}" class="lb-state">
+    <text class="lb-state-t">还没有人在这句上留下成绩</text>
+  </view>
+
+  <scroll-view wx:else scroll-y class="lb-list">
+    <view wx:for="{{rows}}" wx:key="rank" class="lb-row" data-u="{{item.userId}}" bindtap="onTapRow">
+      <text class="lb-rank {{item.rankCls}}">{{item.rank}}</text>
+      <image class="lb-ava" src="{{item.avatar}}" mode="aspectFill" />
+      <view class="lb-name-wrap">
+        <text class="lb-name {{item.isMe ? 'lb-name-me' : ''}}">{{item.nickname}}</text>
+        <text wx:if="{{item.isMe}}" class="lb-me">（你）</text>
+      </view>
+      <text class="lb-time">{{item.timeText}}</text>
+      <text class="lb-score {{item.scoreCls}}">{{item.scoreText}}</text>
+      <ui-icon class="lb-chev" name="mdi:chevron-right" />
+    </view>
+  </scroll-view>
+
+  <!-- 我那一句：最佳得分 / 名次 / 还差几分 -->
+  <view wx:if="{{footer}}" class="lb-foot">{{footer}}</view>
+</view>

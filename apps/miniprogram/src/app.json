@@ -9,6 +9,7 @@
     "pages/me/energy/energy",
     "pages/me/cookies/cookies",
     "pages/profile/profile",
+    "pages/leaderboard/leaderboard",
     "pages/ui-kit/ui-kit"
   ],
   "window": {
