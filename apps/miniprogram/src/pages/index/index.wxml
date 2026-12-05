@@ -22,11 +22,6 @@
     </view>
   </view>
 
-  <!-- ⚠️ 临时诊断条（定位"无法滑屏"用，问题解决后删） -->
-  <view wx:if="{{debug}}" class="dbg-bar">
-    phase={{phase}} slides={{slides.length}} active={{active}} jump={{swiperJump}} idx={{dbgIdx}} ts={{dbgTouch}} chg={{dbgChange}} load={{slideLoading ? 1 : 0}}
-  </view>
-
   <swiper wx:if="{{slides.length > 0 && feedReady}}" class="feed-swiper" vertical="{{true}}" circular="{{false}}"
           duration="260" current="{{swiperJump}}" disable-touch="{{phase !== 'idle'}}"
           bindtouchstart="onFeedTouchStart" bindtransition="onFeedTransition" bindtouchend="onFeedTouchEnd" bindchange="onSwiperChange" bindanimationfinish="onSwiperAnimFinish">

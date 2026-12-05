@@ -569,11 +569,6 @@ Page({
     envName: ENV as string,
     /** ⭐ 是否显示「回到最新」（往上滑出去几屏之后出现） */
     backLatest: false,
-    /** ⚠️ 临时诊断（定位"无法滑屏"，问题解决后删） */
-    debug: true,
-    dbgIdx: -1,
-    dbgTouch: 0,
-    dbgChange: 0,
     /** ⭐ 正在等整条缓冲完（词块做呼吸，且不置灰） */
     npBuffering: false,
     /** ⭐ pb 顶部录音的可播地址（**来自参与记录**，服务端已解析好） */
@@ -1518,7 +1513,6 @@ Page({
   // ── 滑屏 ────────────────────────────────────────────────────
   /** ⭐ 手指一碰 swiper 就标记「滑动中」（bindchange 要等 current 变了才来，来不及挡 store 广播） */
   onFeedTouchStart() {
-    if (this.data.debug) this.setData({ dbgTouch: this.data.dbgTouch + 1 })
     if (this.scratch.chromeTimer !== null) {
       clearTimeout(this.scratch.chromeTimer)
       this.scratch.chromeTimer = null
@@ -1669,7 +1663,6 @@ Page({
     this.scratch.slideAt = Date.now()
     /** ⭐ 记下 swiper 的真实下标（syncSlides 用它算 active） */
     this.scratch.swiperIdx = active
-    if (this.data.debug) this.setData({ dbgIdx: active, dbgChange: this.data.dbgChange + 1 })
     /** ⭐ 标记「滑动中」：同步逻辑在手指抬起前一律让路（见 syncSlides 的守卫） */
     this.scratch.swiping = true
     if (this.scratch.swipeTimer !== null) clearTimeout(this.scratch.swipeTimer)
