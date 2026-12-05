@@ -1150,6 +1150,12 @@ Page({
       (c: ArticleCard) => c?.articleId && !this.scratch.cards.some((x: ArticleCard) => x.articleId === c.articleId),
     )
     this.appendCards(fresh.length > 0 ? fresh : cards, { force: true })
+    /**
+     * ⚠️⚠️ **加载完了必须把 `loadingFeed` 关掉**（用户 2026-12-05：声音在播、页面还在
+     *    「句子正在加载中」）。列表侧加载的标志只有这里能收尾：
+     *    开了不关，整页 loading 就会永远挂着，而句子/声音其实一切都正常。
+     */
+    this.setData({ loadingFeed: false })
     void this.fill()
     /** ⭐ 首屏也在"音频未就绪"里：系统底色 + spinner，取到音后再渐变到句子主题 */
     const firstAudio = this.data.slides[this.data.active]?.audio
