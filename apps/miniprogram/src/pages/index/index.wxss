@@ -32,15 +32,6 @@
 }
 
 /* ⭐ 广告屏：系统底色 + 居中一块原生广告（划走即可） */
-.sl-ad {
-  background: var(--tk-page, #ffffff);
-  color: var(--tk-page-on, #131311);
-  align-items: stretch;
-  justify-content: flex-start;
-  padding-left: 32rpx;
-  padding-right: 32rpx;
-}
-.ad-box { width: 100%; margin-top: 80rpx; }
 
 /*
  * ⭐ 原声播放时整屏的呼吸光 —— 很淡的白色径向渐变，1.8s 一个来回。

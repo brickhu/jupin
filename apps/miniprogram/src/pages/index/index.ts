@@ -19,7 +19,7 @@ import {
 } from '../../lib/api/client'
 import { ensureLocalAudio, hasLocalAudio, isAudioLoading } from '../../lib/audio/standard'
 import { currentAudioDuration, currentAudioSrc, playbackTime, playAudioUrl, setBufferingHandler, stopAndResetAudio, stopAudio } from '../../lib/audio/play'
-import { AD_FEED_UNIT_ID, ENV } from '../../config'
+import { ENV } from '../../config'
 import { refreshMe } from '../../lib/auth'
 import { fetchArticleContent } from '../../lib/content'
 import { takeFocusArticle } from '../../lib/focus-article'
@@ -74,8 +74,8 @@ import * as me from '../../lib/store'
 
 /** 一屏的展示视图 —— 文案在 TS 里拼好，WXML 只负责画 */
 interface Slide {
-  /** 'story' = 一句；'ad' = 广告屏；'ending' = 全部浏览完的收尾屏（放标签列表） */
-  kind: 'story' | 'ad' | 'ending'
+  /** 'story' = 一句；'ending' = 全部浏览完的收尾屏（放标签列表） */
+  kind: 'story' | 'ending'
   /** swiper 的稳定 key（广告屏用 ad-<n>） */
   key: string
   articleId: string
@@ -133,9 +133,6 @@ const MAX_CARDS = 60
 /** ⭐ 滑屏时顶栏/底部按钮开始淡出的位移阈值（px）——过了这个量就整段做一个 100%→0% 动画 */
 const CHROME_FADE_PX = 40
 
-/** ⭐ 每滑过几句插一屏广告（用户 2026-11-29：滑几个就出一个，可以略过） */
-const AD_EVERY = 6
-
 /**
  * ⭐ 把一个词拆成「前标点 / 词 / 后标点」—— 渲染时标点单独一块。
  * ⚠️ 只把**词首/词尾**的标点拆出去；词内的撇号（Don't）与连字符保留在词里
@@ -148,11 +145,17 @@ function splitWord(t: string): { lead: string; word: string; trail: string } {
   return { lead: m[1] ?? '', word: m[2] ?? '', trail: m[3] ?? '' }
 }
 
-/** 广告屏的占位结构（不参与任何句子状态） */
-function adSlide(n: number): Slide {
+/**
+ * ⭐ 空白屏基座（收尾屏用；**广告屏已删除**）。
+ *
+ * ⚠️ 广告位（`<ad-custom>`）在本地/大多数场景下都拉不到素材，只留下一屏空白 ——
+ *    用户 2026-12-05 定：**整块信息流广告逻辑删掉**，别留"空屏等着填"。
+ *    （激励视频广告是另一条链路，在能量页，与这里无关。）
+ */
+function blankSlide(): Slide {
   return {
-    kind: 'ad',
-    key: 'ad-' + n,
+    kind: 'ending',
+    key: '',
     articleId: '',
     text: '',
     words: [],
@@ -182,7 +185,7 @@ function adSlide(n: number): Slide {
 
 /** ⭐ 收尾屏：全部读完之后停在这里，给一份标签列表（点一个去该分类继续读） */
 function endingSlide(tags: { tag: string; count: number }[]): Slide {
-  return { ...adSlide(0), kind: 'ending', key: 'ending', tagItems: tags }
+  return { ...blankSlide(), kind: 'ending', key: 'ending', tagItems: tags }
 }
 
 /** participate-flow 对外暴露的那几个方法（页面通过 selectComponent 调） */
@@ -525,7 +528,6 @@ Page({
      */
     lockedId: '',
     /** 原生信息流广告位（空 = 不插广告） */
-    adFeedUnitId: AD_FEED_UNIT_ID,
     /** 底部渐变光的亮度（0–1，来自响度包络）；没有包络时用呼吸动画兜底 */
     npLevel: 0.8,
     /** 底部渐变光的三团颜色（由当前卡背景色算出来） */
@@ -535,7 +537,6 @@ Page({
     paused: false,
     /** 当前停在一屏广告上（底部 dock / 自动播原声都要让开） */
     /** 当前停在一屏广告上（底部 dock / 自动播原声都要让开） */
-    onAd: false,
     /** ⭐ 当前停在收尾屏（全部浏览完）—— dock 也不出现 */
     onEnding: false,
     /**
@@ -1345,19 +1346,8 @@ Page({
         tagItems: [],
       }
     })
-    /**
-     * ⭐ 每 `AD_EVERY` 句插一屏广告（用户 2026-11-29 定：滑几个出一屏，可以略过）。
-     * ⚠️ 广告位 id 没配就不插 —— 不画空白屏。
-     * ⚠️ 只在"句子之间"插，不插在最后一句之后。
-     */
-    let slides: Slide[] = storySlides
-    if (this.data.adFeedUnitId) {
-      slides = []
-      storySlides.forEach((s, i) => {
-        slides.push(s)
-        if ((i + 1) % AD_EVERY === 0 && i + 1 < storySlides.length) slides.push(adSlide(i))
-      })
-    }
+    /** ⭐ 句子屏（广告屏已删除，现在只有句子与收尾屏） */
+    const slides: Slide[] = storySlides
     /**
      * ⭐ **全部浏览完** ⇒ 末尾加一屏收尾屏（标签列表）。
      * ⚠️ 只在 `hasMore === false` 时加：还有下一页时不该让用户看到"结束"。
@@ -1481,12 +1471,10 @@ Page({
   },
 
   applyDock(cur: Slide | null | undefined) {
-    const isAd = cur?.kind === 'ad'
-    const sig = isAd || !cur ? 'ad|' + this.data.active : cur.articleId + '|' + cur.joined + '|' + cur.scoreText
+    const sig = !cur ? 'none|' + this.data.active : cur.articleId + '|' + cur.joined + '|' + cur.scoreText
     const changed = sig !== this.scratch.dockSig
     this.scratch.dockSig = sig
     this.setData({
-      onAd: isAd,
       dockJoined: cur && cur.kind === 'story' ? cur.joined : false,
       glowColors: cur && cur.kind === 'story' ? glowPaletteOf(cur.bg) : this.data.glowColors,
       dockScoreText: cur ? cur.scoreText : '',
@@ -1771,16 +1759,10 @@ Page({
     if (stoppingId) void stoppingId
     this.armDockSkeleton()
     const cur = this.data.slides[active]
-    /** ⭐ 滑到广告屏：停原声、不自动播、不拉数据、不绑句子流程 */
-    if (cur?.kind === 'ad') {
-      this.setData({ onAd: true, onEnding: false, flowArticleId: '', dockJoined: false, submitting: false })
-      return
-    }
     /** ⭐ 滑到收尾屏：不播放、不拉数据、底部 dock 也不出现（再往上滑没有内容了） */
     if (cur?.kind === 'ending') {
       this.setData({
-        onAd: false,
-        onEnding: true,
+            onEnding: true,
         flowArticleId: '',
         dockJoined: false,
         dockPendingText: '',
@@ -1807,7 +1789,6 @@ Page({
       }, 700)
     }
     if (cur) {
-      this.setData({ onAd: false })
       this.setData({
         activeBg: cur.bg,
         activeFg: cur.fg,
