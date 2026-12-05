@@ -1044,6 +1044,30 @@ export interface ArticleParticipationsResponse {
  *    ⚠️ 「这次挑战记哪一天」不靠这些 date —— 归属由服务端在受理提交时决定
  *    （`POST /api/user/submissions` 的 `scheduleDate`，缺省就是它的今天）。
  */
+/**
+ * ⭐⭐ **播放列表的一段**（`GET /api/playlist`）—— 首页"下一首刷什么"。
+ *
+ * ⚠️ 与 `ArticleListResponse` 的区别：这里的分页地址是**游标**（`nextCursor`），不是 offset。
+ *    游标里带着"快照时间"，所以同一个 seed 内翻页**不会串页**（新上线的句子不会挤进来）。
+ * ⚠️ `nextCursor === null` = 这一类/这个分类**已经到底**（分类浏览下的"读完了"）。
+ */
+export interface PlaylistResponse {
+  items: ArticleCard[]
+  /** 快照标识：同一个 seed 内顺序可复现；端侧缓存队列时存它 */
+  seed: string
+  /** 本批的最后位置（下次带上它） */
+  cursor: string
+  /** null = 到底 */
+  nextCursor: string | null
+  /** 这一轮候选池的总数（用于判断"还有多少"） */
+  total: number
+}
+
+/** `POST /api/user/article-views` 的响应 —— 只回写入条数 */
+export interface ViewReportResponse {
+  recorded: number
+}
+
 export interface ArticleListResponse {
   /** 命中的句子（正文读不到的已剔除；顺序由请求的 `sort` 决定） */
   items: ArticleCard[]

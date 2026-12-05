@@ -1,5 +1,7 @@
 import type {
   ApiResult,
+  PlaylistResponse,
+  ViewReportResponse,
   ArticleParticipationsResponse,
   ArticleStatsResponse,
   TagsResponse,
@@ -872,6 +874,40 @@ export function fetchArticleLibrary(q: ArticleLibraryQuery = {}): Promise<Articl
  *    归哪一天由服务端在受理提交时决定，见 submitReading 的说明）。
  * ⚠️ 首页**不 await 它**（拿不到就少一张今日卡，其余照常画 —— 卡片不能空着整页）。
  */
+/**
+ * ⭐⭐ **播放列表**（`GET /api/playlist`）—— 首页的下一批句子。
+ *
+ * ⚠️ 分页用 **cursor**（不是 offset）：同一个 `seed` 内顺序固定，翻页不串页。
+ * ⚠️ 同一会话里 `seed` 必须**保持不变**（换 seed = 换一批，见首页的冷启动逻辑）。
+ */
+export function fetchPlaylist(q: {
+  seed: string
+  cursor?: string
+  limit?: number
+  tag?: string
+  lockId?: string
+}): Promise<PlaylistResponse> {
+  const params: string[] = ['seed=' + encodeURIComponent(q.seed)]
+  if (q.cursor) params.push('cursor=' + encodeURIComponent(q.cursor))
+  if (q.limit) params.push('limit=' + String(q.limit))
+  if (q.tag) params.push('tag=' + encodeURIComponent(q.tag))
+  if (q.lockId) params.push('lockId=' + encodeURIComponent(q.lockId))
+  return request<PlaylistResponse>('/api/playlist?' + params.join('&'))
+}
+
+/**
+ * ⭐ **上报「刷到 / 读完」**（鉴权）—— 下一次补货的推荐就靠它。
+ *
+ * ⚠️ 带 score = 读完了（会重算复习间隔）；只带 articleId = 只是刷到。
+ * ⚠️ 失败静默：上报是**优化**，不该打断浏览（调用方 catch 掉）。
+ */
+export function reportArticleViews(items: { articleId: string; score?: number }[]): Promise<ViewReportResponse> {
+  return request<ViewReportResponse>('/api/user/article-views', {
+    method: 'POST',
+    data: { items },
+  })
+}
+
 export function fetchToday(): Promise<TodayArticleResponse> {
   const uid = getUserId()
   const q = uid > 0 ? '?uid=' + uid : ''

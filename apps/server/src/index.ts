@@ -15,6 +15,7 @@ import { articlesRoutes } from './routes/articles'
 import { submissionsRoutes } from './routes/submissions'
 import { uploadsRoutes } from './routes/uploads'
 import { userRoutes } from './routes/user'
+import { playlistRoutes, userPlaylistRoutes } from './routes/playlist'
 import { mediaRoutes } from './routes/media'
 import { cronRoutes } from './routes/cron'
 import { challengeRoutes, profileRoutes } from './routes/public'
@@ -251,6 +252,17 @@ app.use('/api/user/*', async (c, next) => {
 app.route('/api/admin', adminRoutes)
 
 app.route('/api/articles', articlesRoutes)
+/**
+ * ⭐⭐ **播放列表**（`GET /api/playlist`）—— 首页"下一首刷什么"。
+ * ⚠️ **公开但认身份**：用 `optionalAuthMiddleware` 而不是 authMiddleware ——
+ *    游客也要能刷（产品规则：未注册只读），只是没有个性化。
+ * ⚠️ `POST /api/user/article-views`（上报刷到/读完）**必须**有身份，
+ *    挂在鉴权命名空间里（见下 `userPlaylistRoutes`）。
+ */
+app.use('/api/playlist', optionalAuthMiddleware)
+app.route('/', playlistRoutes)
+/** ⚠️ `/api/user/*` 的鉴权已在上面全局挂过（见「所有 /api/user 都要身份」那段），这里不重复挂。 */
+app.route('/', userPlaylistRoutes)
 /**
  * ⭐⭐ **用户目录**（`/api/users`，复数）—— 公开接口。
  *

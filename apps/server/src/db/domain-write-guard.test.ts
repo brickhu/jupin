@@ -73,6 +73,10 @@ const P = {
   goods: 'apps/server/src/services/goods.ts',
   order: 'apps/server/src/services/order.ts',
   admin: 'tools/admin/server.ts',
+  /** ⭐ 刷到/读过（播放列表的个性化数据源） */
+  articleViews: 'apps/server/src/services/article-views.ts',
+  /** ⭐ 能力等级（A1–C2，由成绩推） */
+  userLevel: 'apps/server/src/services/user-level.ts',
 } as const
 
 interface TableRule {
@@ -96,6 +100,14 @@ const TABLE_OWNERS: Record<string, TableRule> = {
   favorites: {
     owners: [P.favorites, P.articleDelete],
     note: 'setFavorite；article-delete 在删句子时清掉引用',
+  },
+  /**
+   * ⭐ **刷到/读过**：播放列表的个性化数据（曝光次数 / 复习间隔 / 成绩）。
+   * 唯一写入方是 services/article-views.ts（提交结算与客户端上报都走它）。
+   */
+  article_views: {
+    owners: [P.articleViews],
+    note: 'recordArticleViews（曝光 + 读完 + 重算复习间隔）',
   },
   // 每日排期：轮转与运营排期都走同一模块（docs 1.7 的两套之一）
   goods: { owners: [P.goods], note: 'services/goods.ts' },
@@ -153,6 +165,8 @@ const COLUMN_OWNERS: Record<string, Record<string, string[]>> = {
     streak_days: [P.streak],
     streak_best: [P.streak],
     last_read_date: [P.streak],
+    // ⭐ 能力等级（A1–C2）：由成绩推，只在 services/user-level.ts 里写
+    level: [P.userLevel],
     // 身份（docs：建号 = 打开即登录）
     openid: [P.userService],
     // 登录态：只有两处换 code 时顺手落库（routes/auth.ts 的 login/session 与 routes/shop.ts 下单前刷新）

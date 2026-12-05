@@ -1259,3 +1259,20 @@ const _parityChecks: [
   _SubAudioParity,
 ] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true]
 void _parityChecks
+
+/**
+ * ⭐ **播放列表**（`GET /api/playlist`）—— 个性化队列的一段。
+ * `nextCursor` 为 null = 这个分类/池子已经到底（分类模式下的"读完了"）。
+ */
+export const PlaylistResponseSchema = okEnvelope(
+  z.object({
+    items: z.array(ArticleCardSchema),
+    seed: z.string(),
+    cursor: z.string(),
+    nextCursor: z.string().nullable(),
+    total: z.number(),
+  }),
+)
+
+/** ⭐ 上报刷到/读完的响应（只回写入条数，不回内容） */
+export const ViewReportResponseSchema = okEnvelope(z.object({ recorded: z.number() }))

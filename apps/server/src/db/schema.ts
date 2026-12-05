@@ -63,6 +63,15 @@ export const users = mysqlTable('users', {
   /** 账号状态：normal | banned | deleted（防刷只有「当日暂停」是不够的，需要长期维度） */
   status: varchar('status', { length: 16 }).notNull().default('normal'),
 
+  /**
+   * ⭐⭐ **能力等级**（1=A1 … 6=C2）—— 播放列表做"难度匹配"的唯一输入。
+   *
+   * ⚠️ 由**真实成绩**推出来，不让用户选：取"该难度上平均分最接近 82"的那一档
+   *    （见 services/user-level.ts）。样本不足时给 2（A2）。
+   * ⚠️ 存成列而不是每次算：播放列表每次补货都要读它，join 一次 participations 太贵。
+   */
+  level: int('level').notNull().default(2),
+
   /** ⭐ 冗余会员到期时间 —— 「是不是会员」是热判断，不值得每次 join subscriptions */
   memberUntil: datetime('member_until', { mode: 'date', fsp: 3 }),
 
@@ -728,6 +737,44 @@ export const submissions = mysqlTable('submissions', {
  * ⚠️ 口径与 conquest 一致：**只算 status = scored 的挑战** ——
  *    「音频读不出来 / 引擎判无效」那几次不算参与（否则会出现「你已挑战 3 次」却只有一条成绩）。
  */
+/**
+ * ⭐⭐ **「这个用户刷到过/读过这句」** —— 播放列表的个性化全靠它。
+ *
+ * 为什么单独一张表，而不是从 `submissions` 反推：
+ *   · **刷到 ≠ 读过**：只看了一眼没录音也是一次曝光，而提交记录里没有这种；
+ *   · 曝光次数是**新内容扶持**的依据（曝光多了就停止加成）；
+ *   · 复习调度（艾宾浩斯）要独立的 `due_at`，它是派生值，不该混进业务表。
+ *
+ * ⚠️ 主键是 `(user_id, article_id)`：一个用户对一句只有一行，反复刷到就更新。
+ * ⚠️ `(user_id, due_at)` 要有索引 —— 复习池按"到期"取。
+ */
+export const articleViews = mysqlTable(
+  'article_views',
+  {
+    userId: int('user_id').notNull(),
+    articleId: varchar('article_id', { length: ARTICLE_ID_LENGTH }).notNull(),
+    /** ⭐ 第一次刷到的时刻 */
+    firstSeenAt: datetime('first_seen_at', { mode: 'date', fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+    /** ⭐ 最近一次刷到（"30 天内刷过"的时间窗判据） */
+    lastSeenAt: datetime('last_seen_at', { mode: 'date', fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+    /** ⭐ 曝光次数（新内容扶持衰减用） */
+    impressions: int('impressions').notNull().default(0),
+    /** ⭐ 读过几次（真的提交了，不只是刷到） */
+    readCount: int('read_count').notNull().default(0),
+    /** 最近一次成绩；-1 = 没读过 */
+    lastScore: int('last_score').notNull().default(-1),
+    bestScore: int('best_score').notNull().default(-1),
+    /** ⭐ 当前复习间隔（天）与到期时刻 —— 艾宾浩斯的两个状态 */
+    intervalDays: int('interval_days').notNull().default(1),
+    dueAt: datetime('due_at', { mode: 'date', fsp: 3 }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.articleId] }),
+    index('article_views_due_idx').on(t.userId, t.dueAt),
+    index('article_views_seen_idx').on(t.userId, t.lastSeenAt),
+  ],
+)
+
 export const participations = mysqlTable('participations', {
   /**
    * ⭐⭐ **这一行的公开地址**：`id = sha256(userId + ':' + articleId)` 的前 24 位十六进制。

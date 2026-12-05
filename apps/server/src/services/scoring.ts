@@ -297,6 +297,38 @@ export async function finalizeScored(input: {
   }
 
   /**
+   * ⭐⭐ **两个推荐维度的数据跟着结算一起更新**（用户 2026-12-05 定）。
+   *
+   *   ① `users.level`：由"各难度上的平均分"推出来的能力档（A1–C2），
+   *      播放列表的"难度匹配"读它；
+   *   ② `article_views`：这一句"读过了 + 得了多少分" ⇒ 艾宾浩斯的复习间隔；
+   *      **不在提交链路之外单独记**，否则"读过"和"刷到"会分成两套口径。
+   *
+   * ⚠️ 两件都**失败不影响结算**：它们只是推荐输入，不是成绩本身。
+   */
+  try {
+    const { refreshUserLevel } = await import('./user-level')
+    await refreshUserLevel(userId)
+  } catch (err) {
+    console.warn('[scoring] 能力等级没更新（不影响成绩）：' + (err as Error).message)
+  }
+  try {
+    /** ⚠️ 成绩从**刚落的这一行**读（`finalizeScored` 拿不到分数本身） */
+    const [row] = await db
+      .select({ score: submissions.score })
+      .from(submissions)
+      .where(eq(submissions.id, submissionId))
+      .limit(1)
+    const raw = Number(row?.score)
+    if (Number.isFinite(raw) && raw > 0) {
+      const { recordArticleViews } = await import('./article-views')
+      await recordArticleViews(userId, [{ articleId, score: Math.round(raw) }])
+    }
+  } catch (err) {
+    console.warn('[scoring] 复习记录没跟上（不影响成绩）：' + (err as Error).message)
+  }
+
+  /**
    * ⭐⭐ 存档：把这次录音转成 mp3 存下来，删掉原件。
    *
    * ⚠️ 位置在「分数已经落库」**之后**：存档是省存储的动作，
