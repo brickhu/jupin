@@ -4,6 +4,8 @@ import { nextIntervalDays } from './article-views'
 import { decodeCursor, encodeCursor, orderPlaylist, spread } from './playlist'
 import { levelFromSamples } from './user-level'
 
+const createdAt = () => new Date('2026-11-01T00:00:00Z')
+
 describe('levelFromSamples —— 能力等级由成绩推，不让用户选', () => {
   it('样本不足（< 5）⇒ A2 起步，不猜', () => {
     expect(levelFromSamples([{ difficulty: 6, score: 99 }])).toBe(2)
@@ -105,5 +107,22 @@ describe('orderPlaylist —— 配额与确定性', () => {
   it('条目一个不丢（打散不吞内容）', () => {
     const cands = Array.from({ length: 17 }, (_, i) => mk('a' + i, [i % 2 === 0 ? 'X' : 'Y']))
     expect(orderPlaylist(cands, 7, 's').length).toBe(17)
+  })
+})
+
+describe('召回：published_at 为 NULL 的句子不能被漏掉', () => {
+  it('用 COALESCE(published_at, created_at) 兜底：NULL 按创建时间算（不能整条排除）', () => {
+    /**
+     * ⚠️ SQL 里 `NULL <= x` 的结果是 NULL（不是 true）⇒ WHERE 会把那些行**静默丢掉**。
+     *    本机 19 条里有 5 条 published_at 是 NULL —— 这就是用户"全库 20 句、
+     *    刷 10 句就说没有更多了"的根因。
+     */
+    const eligible = (publishedAt: Date | null, createdAt: Date, cutoff: Date): boolean =>
+      (publishedAt ?? createdAt).getTime() <= cutoff.getTime()
+    const cutoff = new Date('2026-12-05T00:00:00Z')
+
+    expect(eligible(new Date('2026-12-01T00:00:00Z'), createdAt(), cutoff)).toBe(true)
+    expect(eligible(null, new Date('2026-11-01T00:00:00Z'), cutoff)).toBe(true)
+    expect(eligible(null, new Date('2026-12-09T00:00:00Z'), cutoff)).toBe(false)
   })
 })

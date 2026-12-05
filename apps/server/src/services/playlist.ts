@@ -153,7 +153,14 @@ export async function recallCandidates(q: {
   cutoff: number
 }): Promise<Candidate[]> {
   const cutoffDate = new Date(q.cutoff)
-  const base = and(eq(articles.isActive, true), lte(articles.publishedAt, cutoffDate))
+  /**
+   * ⚠️⚠️ **`published_at` 可能是 NULL**（老内容 / 管理台补录），而 SQL 里
+   *    `NULL <= x` 的结果是 NULL（不是 true）⇒ 那些句子会被整条排除。
+   *    实测本机 19 条里有 5 条是 NULL：用户刷到 10 句就被告知"没有更多了"。
+   * ⇒ 用 `COALESCE(published_at, created_at)` 兜底：没有上线时间的按创建时间算。
+   */
+  const publishedLike = sql`COALESCE(${articles.publishedAt}, ${articles.createdAt})`
+  const base = and(eq(articles.isActive, true), lte(publishedLike, cutoffDate))
 
   const cols = {
     id: articles.id,
@@ -168,7 +175,12 @@ export async function recallCandidates(q: {
   }
 
   /** ① 新内容池 */
-  const freshRows = await db.select(cols).from(articles).where(base).orderBy(desc(articles.publishedAt)).limit(RECALL_LIMIT)
+  const freshRows = await db
+    .select(cols)
+    .from(articles)
+    .where(base)
+    .orderBy(desc(sql`COALESCE(${articles.publishedAt}, ${articles.createdAt})`))
+    .limit(RECALL_LIMIT)
 
   /** ② 高热度池：按参与人数 */
   /**
