@@ -2141,14 +2141,41 @@ Page({
     const full = slide?.audio?.full
     if (slide && full && wi >= 0) {
       try {
-        const env = await this.ensureTiming(slide.articleId)
-        const starts = env?.starts
-        if (starts && starts.length === slide.words.length && wi < starts.length) {
-          const startMs = starts[wi] ?? 0
-          const endMs = wi + 1 < starts.length ? (starts[wi + 1] ?? startMs + 600) : startMs + 600
+        /**
+         * ⚠️⚠️ **时间戳要现取一次详情**，不能用 `ensureTiming` 的缓存：
+         *    那个缓存只读 store 里"已经拉过"的详情，第一次点词时通常**还没拉过**
+         *    ⇒ 直接返回 null ⇒ 没有切片 ⇒ 落到插件（而插件没配 ⇒ 点了没声音）。
+         *    详情本身是会话级缓存，重复调用不会多一次网络。
+         */
+        const detail = await fetchArticleContent(slide.articleId)
+        const items = detail.audio?.timing?.items
+        const starts = items && items.length > 0 ? items.map((it) => it.startMs) : null
+        /**
+         * ⚠️⚠️ **条数对不上时也要能出声**（实测真实存在：老时间戳文件是 13 条，
+         *    而 `plainWordsOf` 现在是 14 个词 —— 切词规则改过一次，老文件没重算）。
+         *    这时按**等分**估一段：听到的仍是"这个词附近"的声音，而不是完全没有。
+         */
+        const n = slide.words.length
+        let seg: { startMs: number; endMs: number } | null = null
+        if (starts && wi < n) {
+          if (starts.length === n) {
+            const startMs = starts[wi] ?? 0
+            const endMs = wi + 1 < n ? (starts[wi + 1] ?? startMs + 600) : startMs + 600
+            seg = { startMs, endMs }
+          } else {
+            const durMs = Number(slide.durationMs) || Math.round(currentAudioDuration() * 1000)
+            if (durMs > 0) {
+              seg = {
+                startMs: Math.round((wi / n) * durMs),
+                endMs: Math.round(((wi + 1) / n) * durMs),
+              }
+            }
+          }
+        }
+        if (seg) {
           const src = await ensureLocalAudio(full, slide.audio!.kind)
           if (src) {
-            await playAudioUrl(src, '这个词', () => {}, { startMs, endMs })
+            await playAudioUrl(src, '这个词', () => {}, seg)
             return
           }
         }
