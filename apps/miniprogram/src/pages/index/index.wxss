@@ -1071,3 +1071,42 @@
 .audio-fail-t { font-size: 24rpx; font-weight: 500; }
 .audio-fail-d { flex: 1; font-size: 20rpx; opacity: 0.7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .audio-fail-btn { font-size: 24rpx; font-weight: 600; text-decoration: underline; }
+
+/*
+ * ⭐⭐ 分数滚动（纯 CSS，用户 2026-12-06）。
+ *
+ * 每一位是一列 0–9 的竖条，窗口只露一格：
+ *   .roll-col   高度 = 1em，overflow hidden（只露一格）
+ *   .roll-strip 竖排 0..9，translateY(-N em) 决定现在显示哪个数字
+ *   transition 一开，数字变化就变成"滚上去"，不需要 JS 逐帧插值。
+ *
+ * ⚠️ 行高必须与 height: 1em 严格一致，否则滚到目标后会出现半格错位。
+ * ⚠️ 过渡曲线用 cubic-bezier(.22,1,.36,1)（先快后慢），比 linear 更像机械里程表。
+ */
+.roll {
+  display: inline-flex;
+  align-items: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+.roll-col {
+  display: inline-block;
+  height: 1em;
+  overflow: hidden;
+  line-height: 1;
+}
+.roll-strip {
+  display: flex;
+  flex-direction: column;
+  line-height: 1;
+  will-change: transform;
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.roll-cell {
+  height: 1em;
+  line-height: 1;
+  text-align: center;
+}
+.roll-dot {
+  line-height: 1;
+  padding: 0 1rpx;
+}

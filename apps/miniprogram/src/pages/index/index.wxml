@@ -174,7 +174,34 @@
         <view class="bar-left">
           <ui-icon class="bar-check-ic" name="local:checked" />
           <text class="bar-label">最佳战绩：</text>
-          <text class="bar-score">{{dockScoreText}}</text>
+          <!--
+            ⭐ 分数用**纯 CSS 滚动**（用户 2026-12-06：JS 逐帧插值太生硬）：
+               每一位是一列 0–9 的竖条，靠 translateY + transition 滚到目标数字，
+               JS 只负责"现在是几"，不做逐帧 setData。
+          -->
+          <view class="bar-score roll">
+            <view wx:if="{{dockScore.h >= 0}}" class="roll-col">
+              <view class="roll-strip" style="transform:translateY(-{{dockScore.h}}em)">
+                <text wx:for="{{rollDigits}}" wx:key="*this" class="roll-cell">{{item}}</text>
+              </view>
+            </view>
+            <view wx:if="{{dockScore.t >= 0}}" class="roll-col">
+              <view class="roll-strip" style="transform:translateY(-{{dockScore.t}}em)">
+                <text wx:for="{{rollDigits}}" wx:key="*this" class="roll-cell">{{item}}</text>
+              </view>
+            </view>
+            <view class="roll-col">
+              <view class="roll-strip" style="transform:translateY(-{{dockScore.o}}em)">
+                <text wx:for="{{rollDigits}}" wx:key="*this" class="roll-cell">{{item}}</text>
+              </view>
+            </view>
+            <text wx:if="{{dockScore.showDot}}" class="roll-dot">.</text>
+            <view class="roll-col">
+              <view class="roll-strip" style="transform:translateY(-{{dockScore.d}}em)">
+                <text wx:for="{{rollDigits}}" wx:key="*this" class="roll-cell">{{item}}</text>
+              </view>
+            </view>
+          </view>
         </view>
         <view class="bar-right">
           <text class="bar-rank-num">{{dockRankNum}}</text>

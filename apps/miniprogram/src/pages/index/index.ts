@@ -371,10 +371,6 @@ function newScratch() {
       avatars: {} as Record<string, { at: number; list: string[] }>,
       /** 录音计时器（页面级四态的计时显示） */
       recTimer: null as ReturnType<typeof setInterval> | null,
-      /** ⭐ 底部胶囊分数：滚动到的当前值 / 目标文本 / 滚动定时器（见 syncDockScore） */
-      dockScoreValue: 0,
-      dockScoreTarget: '',
-      dockScoreTimer: null as ReturnType<typeof setInterval> | null,
       recStartedAt: 0,
       /** 抹除确认框是否已经开着（防重入） */
       discardModalOpen: false,
@@ -474,6 +470,14 @@ Page({
     /** 操作按钮下方那一行：难度 + 参与人数 */
     /** 底部「28 人参与」前面那摞头像（前 4 个） */
     dockScoreText: '',
+    /**
+     * ⭐ 分数滚动（纯 CSS）：每一位的目标数字。
+     * `h/t` 为 -1 表示"这一位不显示"（比如 9.8 没有十位/百位）。
+     * `d` 是十分位；`showDot` 控制小数点。
+     */
+    dockScore: { h: -1, t: -1, o: 0, d: 0, showDot: true },
+    /** ⭐ 0–9 的竖条内容（静态常量，WXML 里 `wx:for` 用） */
+    rollDigits: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'],
     dockRankText: '',
     /** 「位列」拆成三段：名次数加粗、其余 50% 透明 */
     dockRankNum: '',
@@ -1684,53 +1688,47 @@ Page({
   },
 
   /**
-   * ⭐⭐ **底部胶囊里的分数做"数字滚动"**（用户 2026-12-06）。
+   * ⭐⭐ **底部胶囊里的分数滚动**（用户 2026-12-06）。
    *
-   * 口径：分数**改变**和**出现**本质是同一件事 —— 从当前值滚到目标值
-   * （出现时从 0 滚到 N）。所以只写一个入口，两处场景都走它。
+   * ⚠️⚠️ 第一版是 JS 每 16ms 插值 setData —— 用户评价"很生硬"，而且那是**逐帧跨层通信**，
+   *    真机上会掉帧。现在改成**纯 CSS**：
+   *    · 每一位渲染一列 0–9 的竖条（`.roll-strip`），窗口只露一格；
+   *    · 这里只把"目标数字"写进 data，CSS 用 `translateY(-N em)` + `transition` 滚过去；
+   *    · 整个过程**零逐帧 setData**，由合成层自己跑，顺滑且不吃主线程。
    *
-   * ⚠️ 只在**目标值变了**时启动（`applyDock` 每次同步都会调，不能每帧重启动画）。
-   * ⚠️ 小程序里**没有**全局 `requestAnimationFrame`（那是 canvas/worker 的能力），
-   *    所以用 16ms 定时器；结束/卸载时清掉，避免后台还在刷 setData。
-   * ⚠️ 结束后必须**写回精确值**（滚动是插值，最后一位小数由格式化给出）。
+   * 口径：改变与出现仍是同一件事 —— 首次出现从 0 滚到 N（初始 data 就是 0）。
+   * 没有分数（未参与 / 广告屏）⇒ 整体隐藏（`dockScoreText` 清空，roll 不渲染）。
    */
   syncDockScore(text: string): void {
     const target = Number(text)
     if (!text || !Number.isFinite(target)) {
-      /** 没有分数（未参与 / 广告屏）⇒ 直接清空，不做动画 */
-      if (this.scratch.dockScoreTimer !== null) {
-        clearInterval(this.scratch.dockScoreTimer)
-        this.scratch.dockScoreTimer = null
-      }
-      this.scratch.dockScoreValue = 0
-      this.scratch.dockScoreTarget = ''
       if (this.data.dockScoreText !== '') this.setData({ dockScoreText: '' })
       return
     }
-    if (this.scratch.dockScoreTarget === text) return
-    this.scratch.dockScoreTarget = text
+    /** 0–100，一位小数（与 formatScore 的展示口径一致） */
+    const v = Math.max(0, Math.min(100, target))
+    const tenths = Math.round(v * 10)
+    const intPart = Math.floor(tenths / 10)
+    const d = tenths % 10
+    const o = intPart % 10
+    const t = Math.floor(intPart / 10) % 10
+    const h = Math.floor(intPart / 100) % 10
 
-    const from = this.scratch.dockScoreValue
-    /** 起点：第一次出现时从 0 滚（"出现"也要有过程感） */
-    const start = Number.isFinite(from) ? from : 0
-    const duration = 620
-    const startedAt = Date.now()
-    const easeOut = (t: number): number => 1 - Math.pow(1 - t, 3)
-
-    if (this.scratch.dockScoreTimer !== null) clearInterval(this.scratch.dockScoreTimer)
-    this.scratch.dockScoreTimer = setInterval(() => {
-      if (this.scratch.destroyed) return
-      const t = Math.min(1, (Date.now() - startedAt) / duration)
-      const v = start + (target - start) * easeOut(t)
-      this.setData({ dockScoreText: formatScore(v) })
-      if (t >= 1) {
-        if (this.scratch.dockScoreTimer !== null) clearInterval(this.scratch.dockScoreTimer)
-        this.scratch.dockScoreTimer = null
-        this.scratch.dockScoreValue = target
-        /** ⚠️ 收尾写**精确值**：插值到不了最后一位小数 */
-        this.setData({ dockScoreText: formatScore(target) })
-      }
-    }, 16)
+    const next = {
+      /** -1 = 这一位不显示（避免 "09.8" 这种前导零） */
+      h: h > 0 ? h : -1,
+      t: h > 0 || t > 0 ? t : -1,
+      o,
+      d,
+      showDot: true,
+    }
+    const prev = this.data.dockScore
+    /** ⚠️ 只有真的变了才 setData（applyDock 每次同步都会调到这里） */
+    if (prev.h === next.h && prev.t === next.t && prev.o === next.o && prev.d === next.d) {
+      if (this.data.dockScoreText !== text) this.setData({ dockScoreText: text })
+      return
+    }
+    this.setData({ dockScore: next, dockScoreText: text })
   },
 
   /** ⭐ 打滑后把顶栏/底部按钮淡回 100%（落屏时调用；另有 450ms 兜底） */
