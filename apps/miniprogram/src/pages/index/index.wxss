@@ -530,18 +530,23 @@
   left: 0;
   right: 0;
   bottom: 0;
-  height: 58vh;
+  /**
+   * ⭐ 高度收到 34vh：原来 58vh 会爬到译文/按钮区，看起来像"整屏换了个底色"，
+   *    而设计意图是**底部一团光**（用户 2026-12-05：高度范围太大）。
+   */
+  height: 34vh;
   z-index: 2;
   pointer-events: none;
   opacity: 0;
   transition: opacity 420ms ease;
   /* ⭐ 三团颜色由 JS 按当前卡背景算好（--np-c1/2/3）；兜底是原来那组紫绿蓝 */
   background:
-    radial-gradient(55% 90% at 16% 100%, var(--np-c1, rgba(188, 166, 255, 0.6)), transparent 72%),
-    radial-gradient(60% 95% at 48% 100%, var(--np-c2, rgba(140, 226, 192, 0.5)), transparent 72%),
-    radial-gradient(55% 90% at 84% 100%, var(--np-c3, rgba(150, 192, 255, 0.55)), transparent 72%);
-  /* ⚠️ 模糊别太重：18rpx 会把形状糊成一片底色（用户 2026-12-05） */
-  filter: blur(12rpx);
+    /* ⚠️ 每个色块的渐隐拉到 90%：收得太急就是"三个色斑"，不是光（用户：模糊不够） */
+    radial-gradient(42% 78% at 18% 108%, var(--np-c1, rgba(168, 140, 255, 0.9)), transparent 90%),
+    radial-gradient(46% 84% at 50% 112%, var(--np-c2, rgba(96, 214, 168, 0.85)), transparent 90%),
+    radial-gradient(42% 78% at 82% 108%, var(--np-c3, rgba(110, 170, 255, 0.88)), transparent 90%);
+  /* ⚠️ 模糊加大到 36rpx（12rpx 时还能看出边缘） */
+  filter: blur(36rpx);
 }
 .np-glow-on {
   /* ⭐ 亮度由响度包络驱动（--np-opacity 由播放器状态每 100ms 写一次）；过渡做平滑 */
@@ -551,8 +556,9 @@
   animation: np-glow-drift 7s ease-in-out infinite;
 }
 @keyframes np-glow-drift {
-  0%, 100% { transform: translateX(-3%) scaleY(1); }
-  50% { transform: translateX(3%) scaleY(1.06); }
+  /* ⚠️ 漂移幅度收小：高度降下来后，3% 的位移已经够"在动"了 */
+  0%, 100% { transform: translateX(-2%) scaleY(1); }
+  50% { transform: translateX(2%) scaleY(1.04); }
 }
 /* ⚠️ 没有响度包络的老句子：退回慢慢的呼吸动画 */
 .np-glow-on.np-glow-breath {
