@@ -26,6 +26,7 @@ import { flushSeen, markArticleSeen, seenArticleIds } from '../../lib/feed-seen'
 import { preloadAudio, preloadAudioNow } from '../../lib/audio/preload'
 import { speak } from '../../lib/audio/tts'
 import { dictAudioUrl, markDictWordKnown } from '../../lib/audio/dict-audio'
+import { lookupMeaning } from '../../lib/api/dict'
 import { attachAvatarSrc } from '../../lib/cloud-file'
 import { navPadTop } from '../../lib/nav'
 import { ensureParticipation, refreshParticipation } from '../../lib/participation'
@@ -2081,16 +2082,29 @@ Page({
       const detail = await fetchArticleContent(slide.articleId)
       const w = detail.words?.[wi]
       if (w) {
+        /**
+         * ⭐ 词表里的 `meaning` **可能为空**（虚词常见：that / you / are / always）——
+         *    那一步内容是生成时用 ECDICT 烘的，功能词没填释义。
+         * ⇒ 先把它显示成"查询中…"，再用词典兜底补一条中文释义（见 lib/api/dict）。
+         */
+        const hasOwn = !!(w.meaning && w.meaning.trim())
         this.setData({
           wordSheet: {
             visible: true,
             text: clean,
             ipa: w.ipa || '',
-            meaning: w.meaning || '这个词在这句里没有释义',
+            meaning: hasOwn ? w.meaning : '查询中…',
             tip: w.tip || '',
             wi,
           },
         })
+        if (!hasOwn) {
+          void lookupMeaning(clean).then((m) => {
+            /** ⚠️ 期间用户可能已经关了 / 换了词 ⇒ 只更新还停在同一个词上的那一次 */
+            if (!this.data.wordSheet.visible || this.data.wordSheet.text !== clean) return
+            this.setData({ 'wordSheet.meaning': m || '这个词在这句里没有释义' })
+          })
+        }
       } else {
         this.setData({ wordSheet: { visible: true, text: clean, ipa: '', meaning: '词库里没有这个词', tip: '', wi } })
       }
