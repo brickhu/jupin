@@ -131,13 +131,6 @@ const SHARED_STATEFUL = [
   resolve(SRC, 'lib/store'),
   resolve(SRC, 'lib/api/client'),
   /**
-   * ⭐ `focus-article` 是「回首页并锁定那一句」的一次性投递箱 —— 它**跨页面**：
-   *    列表页写、首页读。不外置的话就是两份 module state：
-   *    列表页把 id 塞进自己那份、首页读自己那份（永远是 null）——
-   *    表现正是「能跳回首页，但没停到那一句」（用户 2026-12 实测）。
-   */
-  resolve(SRC, 'lib/focus-article'),
-  /**
    * ⭐⭐⭐ **播放器及其下层必须是"一份"**（用户 2026-12-05：「全局控制不了，
    *    展开用户面板没有暂停」）。
    *
@@ -590,8 +583,13 @@ function assertSharedModulesExternal() {
   const shared = [
     ['store', ['arenaOf', 'applyProfile', 'getState']],
     ['api/client', ['submitReading', 'fetchMe']],
-    // ⚠️ 一次性投递箱也跨页面（列表页写、首页读），被内联就是两份，锁定永远不生效
-    ['focus-article', ['takeFocusArticle', 'setFocusArticle']],
+    /**
+     * ⚠️ 播放器与它的下层必须只有一份（用户 2026-12-05「全局控制不了」）：
+     *    被内联时 `nav-bar` 调用的 `enterOverlay()` 作用在它自己那份播放器上，
+     *    首页那份收不到 ⇒ 浮层开着、声音照放，而类型检查/构建/测试全绿。
+     */
+    ['player', ['enterOverlay', 'pauseByUser', 'playTrack']],
+    ['audio/play', ['createInnerAudioContext']],
   ]
   const problems = []
 

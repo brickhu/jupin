@@ -1,5 +1,4 @@
 import { ensureAuthed } from './auth'
-import { setFocusArticle } from './focus-article'
 
 /**
  * ⭐⭐⭐ **全站唯一的跳页入口**（用户 2026-09 定）。
@@ -96,24 +95,27 @@ export async function replace(url: string): Promise<boolean> {
 }
 
 /**
- * ⭐ **回到首页**（可顺带把首页锁到某一句）—— 「我读过的 / 我收藏的」点一条就走这里。
+ * ⭐⭐ **回到首页，并把首页锁到某一句**（「我读过的 / 我收藏的」点一条走这里）。
  *
- * ⚠️ 为什么不用 `go(HOME_URL)`：那会**再压一层**首页（栈里两份，返回要按两次），
- *    而用户要的是"从这里退回去、落到那一句"。
- * ⚠️ 首页不一定在栈里（从分享 / 冷启动直接进列表）—— 那就 `reLaunch` 兜底。
- * ⚠️ 锁定是**一次性投递**（见 lib/focus-article）：首页 `onShow` 消费后即清。
+ * ## 做法：一条**带参数的 URL**
+ *
+ *   `/pages/index/index?articleId=<id>`
+ *
+ * ⚠️⚠️ 这里**不用**"内存投递 + 返回时消费"那套（曾经用过，见 git 历史）：
+ *    · `navigateBack` **没法给上一页传参**，于是只能搞个一次性投递箱；
+ *    · 而首页不在栈里时会 `reLaunch` ⇒ 新实例 `onLoad` 与 `onShow` 抢着加载，
+ *      投递被 `loadFirst` 的 `resetFeed()` 冲掉 —— "点了收藏里的句子却停在推荐流第一句"。
+ * ⇒ 锁定就是**重新打开首页并带上 articleId**：`onLoad` 读参数、直接 `loadLocked`，
+ *    一条链路，没有并发，也不需要任何跨页面状态。
+ *
+ * ⚠️ 用 `reLaunch` 而不是 `navigateBack`：既然要重建这一屏，就把栈也整理干净
+ *    （用户点的是"回首页看这一句"，不是"退回去再滑"）。
  */
 export function backToHome(articleId?: string | null): void {
-  if (articleId) setFocusArticle(articleId)
-  const pages = getCurrentPages()
-  const idx = pages.findIndex((p) => p.route === ROUTES.home.route)
-  const delta = idx >= 0 ? pages.length - 1 - idx : 0
-  if (delta > 0) {
-    wx.navigateBack({ delta, fail: () => wx.reLaunch({ url: HOME_URL }) })
-    return
-  }
-  // 已经在首页（delta = 0）：不用退，交给首页 onShow 自己去锁定
-  if (idx < 0) wx.reLaunch({ url: HOME_URL })
+  const url = articleId
+    ? HOME_URL + '?articleId=' + encodeURIComponent(articleId)
+    : HOME_URL
+  wx.reLaunch({ url })
 }
 
 /**

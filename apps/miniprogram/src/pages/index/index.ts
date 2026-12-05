@@ -22,7 +22,6 @@ import { currentAudioDuration, currentAudioSrc, playbackTime, playAudioUrl, setB
 import { ENV } from '../../config'
 import { refreshMe } from '../../lib/auth'
 import { fetchArticleContent } from '../../lib/content'
-import { peekFocusArticle, takeFocusArticle } from '../../lib/focus-article'
 import { flushSeen, markArticleSeen, seenArticleIds } from '../../lib/feed-seen'
 import { preloadAudio, preloadAudioNow } from '../../lib/audio/preload'
 import { speak } from '../../lib/audio/tts'
@@ -822,15 +821,7 @@ Page({
       void this.loadLocked(lockedId)
       return
     }
-    /**
-     * ⭐⭐ **有"锁定某一句"的投递时，onLoad 不要自己加载推荐流**（用户 2026-12-05）。
-     *
-     * ⚠️ `backToHome` 在首页不在栈里时会 `reLaunch` ⇒ 新实例 `onLoad` + `onShow`。
-     *    若 onLoad 也去 `loadFirst`，它的 `resetFeed()` 会把 `onShow` → `loadLocked`
-     *    刚铺好的卡片清掉，结果"点了收藏里的句子，回来停在推荐流第一句"。
-     * ⇒ 有投递就跳过，交给 `onShow` 消费。
-     */
-    if (!peekFocusArticle()) void this.loadFirst()
+    void this.loadFirst()
   },
 
   /**
@@ -1024,17 +1015,6 @@ Page({
     this.syncNavState()
     this.syncSlides()
     void this.fill()
-    /**
-     * ⭐ 从「我读过的 / 我收藏的」点一条回来：**锁到那一句**（用户 2026-12 定）。
-     * ⚠️ 一次性投递（take 即清）：再切回来不会再跳。
-     */
-    const focusId = takeFocusArticle()
-    console.info('[focus] onShow 取到锁定 id = ' + (focusId || '(无)'))
-    if (focusId) {
-      /** ⭐ 记进 `lockedId`：`loadFirst` 会因此直接返回，避免两条链路打架 */
-      this.setData({ lockedId: focusId })
-      void this.loadLocked(focusId)
-    }
   },
 
   onHide() {
