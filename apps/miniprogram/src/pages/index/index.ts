@@ -214,7 +214,7 @@ function themeOf(card: ArticleCard): ArticleTheme {
  */
 function glowPaletteOf(bg: string): string[] {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(bg ?? '').trim())
-  const fallback = ['rgba(188,166,255,0.55)', 'rgba(140,226,192,0.5)', 'rgba(150,192,255,0.55)']
+  const fallback = ['rgba(168,140,255,0.9)', 'rgba(96,214,168,0.85)', 'rgba(110,170,255,0.88)']
   if (!m || !m[1]) return fallback
 
   const n = parseInt(m[1], 16)
@@ -258,7 +258,11 @@ function glowPaletteOf(bg: string): string[] {
     return 'rgba(' + to255(rgb[0]) + ',' + to255(rgb[1]) + ',' + to255(rgb[2]) + ',' + a + ')'
   }
 
-  return [css(hue - 30, s2, l2, 0.55), css(hue + 45, s2, l2, 0.5), css(hue + 180, s2 * 0.9, l2, 0.5)]
+  /**
+   * ⭐ alpha 从 0.5 提到 0.85：这团光在**浅色卡**上原来几乎和底色同色，
+   *    用户 2026-12-05 反馈"看不到"。现在三团都够亮，靠 opacity 的变化做起伏。
+   */
+  return [css(hue - 30, s2, l2, 0.85), css(hue + 45, s2, l2, 0.8), css(hue + 180, s2 * 0.95, l2, 0.82)]
 }
 
 /**
@@ -528,9 +532,9 @@ Page({
     lockedId: '',
     /** 原生信息流广告位（空 = 不插广告） */
     /** 底部渐变光的亮度（0–1，来自响度包络）；没有包络时用呼吸动画兜底 */
-    npLevel: 0.8,
+    npLevel: 0.55,
     /** 底部渐变光的三团颜色（由当前卡背景色算出来） */
-    glowColors: ['rgba(188,166,255,0.55)', 'rgba(140,226,192,0.5)', 'rgba(150,192,255,0.55)'],
+    glowColors: ['rgba(168,140,255,0.9)', 'rgba(96,214,168,0.85)', 'rgba(110,170,255,0.88)'],
     npBreath: true,
     /** ⭐ 原声是否**暂停**（保留位置，再点从暂停处继续） */
     paused: false,
@@ -721,7 +725,12 @@ Page({
       }
       /** 只有"这一句"才点亮；别的句子/空状态一律清掉（词块回到 100%） */
       patch.playingId = st.status === 'playing' || st.status === 'paused' ? st.articleId : ''
-      this.setData(patch)
+      /**
+       * ⚠️⚠️ **这里不能 setData**（用户 2026-12-05 的坑）：
+       *    后面还会往 `patch` 里补 `playerLoading` / `npLevel` / `slideLoading` 等，
+       *    提前发出去等于**后半段全丢**（表现：loading 卡住、渐变光不动）。
+       * ⇒ 所有字段都算完，末尾一次 setData。
+       */
       /**
        * ⭐⭐ **播放器的曲目 = 屏幕上显示的句子**（用户 2026-12-05 定：
        *    「播放的音频决定字幕和 theme」）。
@@ -755,6 +764,26 @@ Page({
       /** ⭐ 音频失败 = 界面上要有的状态（不是只写 console） */
       const audioError = st.status === 'error' ? st.error || '原声加载失败' : ''
       if (this.data.audioError !== audioError) this.setData({ audioError })
+      /**
+       * ⭐⭐ **底部渐变光跟着响度走**（用户 2026-12-05：动画不明显、范围太小）。
+       *
+       * ⚠️ 之前 `npLevel` 只有初值 0.8、**从来没有更新过** —— 那团光其实是静止的，
+       *    看起来当然"看不到"。
+       * ⚠️ 包络（`timing.levels`）是按帧存的：用播放位置反查当前帧，
+       *    再映射到 **0.3 → 1.0**（原来的范围只有 0.8 一个值）。
+       */
+      if (st.status === 'playing' && st.articleId) {
+        const env = this.scratch.timing[st.articleId]
+        if (env && env.frameMs > 0 && env.levels.length > 0) {
+          const idx = Math.min(env.levels.length - 1, Math.max(0, Math.floor(st.positionMs / env.frameMs)))
+          const lv = Math.max(0, Math.min(1, Number(env.levels[idx]) || 0))
+          /** 保留两位小数：0.7899999 这种值写进 style 只是噪音 */
+          patch.npLevel = Math.round((0.3 + 0.7 * lv) * 100) / 100
+          patch.npBreath = false
+        }
+      }
+      /** ⭐ 所有字段算完，**一次** setData（见上面那条说明） */
+      this.setData(patch)
       /** ⭐ 播放/暂停直接驱动顶栏与底部按钮的透明度（用户 2026-12-05 定） */
       this.applyChrome()
     })

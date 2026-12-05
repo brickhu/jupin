@@ -530,7 +530,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  height: 44vh;
+  height: 52vh;
   z-index: 2;
   pointer-events: none;
   opacity: 0;
@@ -552,7 +552,8 @@
   animation: np-glow-breathe 2.8s ease-in-out infinite;
 }
 @keyframes np-glow-breathe {
-  0%, 100% { opacity: 0.5; }
+  /* ⚠️ 幅度放大到 0.3→1：原来 0.5→1 在浅色卡上几乎看不出来（用户 2026-12-05） */
+  0%, 100% { opacity: 0.3; }
   50% { opacity: 1; }
 }
 
