@@ -1,32 +1,83 @@
 /**
- * ⭐ **词义兜底查询** —— 词表里 `meaning` 为空时，现查一条中文释义。
+ * ⭐ **词典**：查一个词的完整信息（音标 / 全部义项 / 双语例句），并**本地缓存**。
  *
- * ## 为什么需要
+ * ## 用哪个接口
  *
- * 释义本来在**内容生成时**用 ECDICT 烘进词表（`ArticleWordItem.meaning`）。
- * 但实测本地句库：**IPA 都有，虚词（that / you / are / always）的 meaning 是空的** ——
- * 生成那一步没给功能词填释义，于是点词面板上是一片空白。
+ * `https://dict.youdao.com/jsonapi?q=<word>` —— 实测 200 / JSON / **无需 key**，
+ * 一次给全：`ec.word[0].usphone|ukphone`（音标）、`trs[].tr[].l.i[]`（义项）、
+ * `blng_sents_part['sentence-pair'][]`（双语例句）。
  *
- * ## 为什么是这一个接口
+ * ⚠️ 为什么不用 `suggest`：那个只给一条**被截断**的 `explain`（末尾就是 "..."），
+ *    而用户要的是"完整展示"。
+ * ⚠️ 单次响应约 90KB（gzip 后小得多），所以**必须缓存**：同一个词只拉一次。
  *
- * 实测（2026-12-05）：
- *   · 有道 `dict.youdao.com/suggest` ✅ 200 / JSON / **无需 key**，返回中文释义
- *     （`data.entries[0].explain`，形如「det. 那，那个；那，那种」）；
- *   · Free Dictionary API ❌ 只有**英文**释义，且音频已经不可用；
- *   · ECDICT 要在端侧查表，76 万词条（几十 MB）—— 小程序装不下。
+ * ## 缓存
+ *
+ * 两级：模块内存（本次运行）→ Storage（跨启动），键 `jushuo.dict.v1`。
+ * · 按**词**存，上限 300 词（超了丢最早写的 —— obj key 顺序即写入顺序）；
+ * · 有效期 30 天（词典义不会天天变，但也不能永久留）；
+ * · 存的是**解析后的结构**，不是原始 JSON（原始那份 90KB，存 300 个就是 27MB）。
  *
  * ⚠️⚠️ **必须配 `request` 合法域名**：小程序后台 → 开发设置 → 服务器域名 →
  *    **request 合法域名** 加 `https://dict.youdao.com`。
- *    （发音那条加的是 **downloadFile** 那一栏，同一个域，一次配两栏就都通了。）
- *
- * ⚠️ 这是**兜底**，不是主路径：绝大多数词在词表里就有释义，不该为一句释义多跑一次网络。
- *    返回的释义是**词典义**（不是"这句里的意思"）—— 所以只在没有语境义时才用它补。
+ *    （发音走 downloadFile 栏，同一个域，两栏都要加。）
  */
 
-/** 词 → 释义（同一次运行内缓存；空串表示查过但没有，不重复查） */
-const cache = new Map<string, string>()
+export interface DictSentence {
+  en: string
+  zh: string
+}
 
-/** 只留字母/连字符（词典查的是词形，不带标点） */
+export interface DictEntry {
+  /** 美音 / 英音（词典给的音标，不带斜杠） */
+  usphone: string
+  ukphone: string
+  /** 全部义项，每条形如「v. 回想起，记得；记起…」 */
+  senses: string[]
+  /** 双语例句（最多 3 条） */
+  sents: DictSentence[]
+  /** 写入时间（ms）—— 过期判断用 */
+  at: number
+}
+
+const STORAGE_KEY = 'jushuo.dict.v1'
+/** 缓存上限：300 词 ≈ 每个 1–2KB，几百 KB 以内 */
+const MAX_WORDS = 300
+/** 有效期：30 天 */
+const TTL_MS = 30 * 24 * 60 * 60 * 1000
+/** 例句最多取几条（再多卡片就太长了） */
+const MAX_SENTS = 3
+
+/** 本次运行的内存缓存（避免每次读 storage） */
+let mem: Record<string, DictEntry> | null = null
+
+function load(): Record<string, DictEntry> {
+  if (mem) return mem
+  try {
+    const raw = wx.getStorageSync(STORAGE_KEY) as Record<string, DictEntry> | string | undefined
+    mem =
+      typeof raw === 'string'
+        ? ((JSON.parse(raw) as Record<string, DictEntry>) ?? {})
+        : ((raw as Record<string, DictEntry>) ?? {})
+  } catch {
+    mem = {}
+  }
+  return mem
+}
+
+function save(): void {
+  if (!mem) return
+  try {
+    /** 超上限就丢最早写进来的（对象 key 顺序 = 写入顺序） */
+    const keys = Object.keys(mem)
+    for (const k of keys.slice(0, Math.max(0, keys.length - MAX_WORDS))) delete mem[k]
+    wx.setStorageSync(STORAGE_KEY, mem)
+  } catch {
+    /* 存储满了不该影响查词 */
+  }
+}
+
+/** 只留字母/连字符（词典查的是词形） */
 function cleanWord(raw: string): string {
   return String(raw ?? '')
     .replace(/[^A-Za-z'-]/g, '')
@@ -34,70 +85,101 @@ function cleanWord(raw: string): string {
     .toLowerCase()
 }
 
-/**
- * 把词典的长释义压到**卡片能放的一行**。
- * ⚠️ 只取前两条义项（'；' 或 ';' 分隔）——「det. 那，那个；那，那种；…」后面全是重复。
- * ⚠️ 去掉词性前缀（`det.` `pron.` `adv.`）：面板上已经显示音标，词性对用户是噪音。
- */
-export function shortMeaning(explain: string): string {
-  const body = String(explain ?? '')
-    .replace(/^[a-z]+\.\s*/i, '')
-    .trim()
-  const senses = body
-    .split(/[；;]/)
-    .map((x) => x.trim())
-    .filter(Boolean)
-  const picked = senses.slice(0, 2).join('；')
-  const text = picked || body
-  return text.length > 40 ? text.slice(0, 40) + '…' : text
+/** 从 jsonapi 的响应里抽出我们要的三样（结构见文件头） */
+export function parseDictEntry(json: unknown): DictEntry | null {
+  const d = json as {
+    ec?: { word?: { usphone?: string; ukphone?: string; trs?: { tr?: { l?: { i?: string[] } }[] }[] }[] }
+    blng_sents_part?: { 'sentence-pair'?: { sentence?: string; 'sentence-translation'?: string }[] }
+  }
+  const w = d?.ec?.word?.[0]
+  if (!w) return null
+  const senses: string[] = []
+  for (const tr of w.trs ?? []) {
+    for (const one of tr.tr ?? []) {
+      for (const line of one.l?.i ?? []) {
+        /**
+         * ⭐ **按「；」拆成逐条义项**：词典给的是「v. 回想起，记得；记起，忆起…」一整串，
+         *    拆开之后每行一条，卡片里才读得动（内容一条都不丢）。
+         */
+        for (const part of String(line ?? '').split(/[；;]/)) {
+          const t = part.trim()
+          if (t) senses.push(t)
+        }
+      }
+    }
+  }
+  const sents: DictSentence[] = []
+  for (const s of d?.blng_sents_part?.['sentence-pair'] ?? []) {
+    const en = String(s?.sentence ?? '').trim()
+    const zh = String(s?.['sentence-translation'] ?? '').trim()
+    if (en && zh) sents.push({ en, zh })
+    if (sents.length >= MAX_SENTS) break
+  }
+  if (senses.length === 0 && sents.length === 0) return null
+  return {
+    usphone: String(w.usphone ?? '').trim(),
+    ukphone: String(w.ukphone ?? '').trim(),
+    senses,
+    sents,
+    at: Date.now(),
+  }
 }
 
 /**
- * 查一个词的中文释义；查不到 / 超时 / 没配域名都返回空串（调用方回落到原文案）。
- * ⚠️ 自带 4 秒超时：词典慢不能把词卡一直挂在"查询中…"。
+ * 查一个词。命中缓存直接返回（**不发网络**）；否则拉 jsonapi 并写入缓存。
+ * 失败返回 `null`（调用方显示"查不到"），**不抛**。
  */
-export function lookupMeaning(raw: string): Promise<string> {
+export function lookupWord(raw: string): Promise<DictEntry | null> {
   const word = cleanWord(raw)
-  if (!word) return Promise.resolve('')
-  const hit = cache.get(word)
-  if (hit !== undefined) return Promise.resolve(hit)
+  if (!word) return Promise.resolve(null)
 
-  return new Promise<string>((resolve) => {
+  const store = load()
+  const hit = store[word]
+  if (hit && Date.now() - hit.at < TTL_MS) return Promise.resolve(hit)
+
+  return new Promise<DictEntry | null>((resolve) => {
     let settled = false
-    const done = (v: string): void => {
+    const done = (v: DictEntry | null): void => {
       if (settled) return
       settled = true
-      cache.set(word, v)
       resolve(v)
     }
-    const timer = setTimeout(() => done(''), 4000)
+    const timer = setTimeout(() => done(null), 6000)
     try {
       wx.request({
-        url: 'https://dict.youdao.com/suggest?num=1&doctype=json&le=en&q=' + encodeURIComponent(word),
-        timeout: 4000,
+        url: 'https://dict.youdao.com/jsonapi?q=' + encodeURIComponent(word),
+        timeout: 6000,
         success: (res) => {
           clearTimeout(timer)
-          const data = res.data as { data?: { entries?: { explain?: string }[] } } | string
-          let explain = ''
-          if (typeof data === 'string') {
+          let body = res.data as unknown
+          if (typeof body === 'string') {
             try {
-              explain = (JSON.parse(data) as { data?: { entries?: { explain?: string }[] } }).data?.entries?.[0]?.explain ?? ''
+              body = JSON.parse(body)
             } catch {
-              explain = ''
+              done(null)
+              return
             }
-          } else {
-            explain = data?.data?.entries?.[0]?.explain ?? ''
           }
-          done(explain ? shortMeaning(explain) : '')
+          const entry = parseDictEntry(body)
+          if (entry) {
+            store[word] = entry
+            save()
+          }
+          done(entry)
         },
         fail: () => {
           clearTimeout(timer)
-          done('')
+          done(null)
         },
       })
     } catch {
       clearTimeout(timer)
-      done('')
+      done(null)
     }
   })
+}
+
+/** 已缓存的词条数（自检/调试用） */
+export function dictCacheSize(): number {
+  return Object.keys(load()).length
 }

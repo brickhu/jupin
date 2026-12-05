@@ -26,7 +26,7 @@ import { flushSeen, markArticleSeen, seenArticleIds } from '../../lib/feed-seen'
 import { preloadAudio, preloadAudioNow } from '../../lib/audio/preload'
 import { speak } from '../../lib/audio/tts'
 import { dictAudioUrl, markDictWordKnown } from '../../lib/audio/dict-audio'
-import { lookupMeaning } from '../../lib/api/dict'
+import { lookupWord } from '../../lib/api/dict'
 import { attachAvatarSrc } from '../../lib/cloud-file'
 import { navPadTop } from '../../lib/nav'
 import { ensureParticipation, refreshParticipation } from '../../lib/participation'
@@ -346,7 +346,19 @@ Page({
     dockAnim: false,
     /** 点词释义的底部弹层 */
     /** ⚠️ `wi` = 这个词在句子里的下标（算标准音那一段要用它） */
-    wordSheet: { visible: false, text: '', ipa: '', meaning: '', tip: '', wi: -1 },
+    /**
+     * 词卡：`meaning` 保留一句话（兼容老展示），`dict` 是**完整词典信息**
+     * （音标 / 全部义项 / 双语例句，见 lib/api/dict）。
+     */
+    wordSheet: {
+      visible: false,
+      text: '',
+      ipa: '',
+      meaning: '',
+      tip: '',
+      wi: -1,
+      dict: { usphone: '', ukphone: '', senses: [] as string[], sents: [] as { en: string; zh: string }[], loaded: false },
+    },
     /** checked 态：点词弹层（讯飞逐词结果） */
     checkWordSheet: {
       visible: false,
@@ -2077,7 +2089,17 @@ Page({
     const clean = raw.replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '') || raw
     /** 浮层要出来了 ⇒ 先停声音 */
     this.stopAllSound()
-    this.setData({ wordSheet: { visible: true, text: clean, ipa: '', meaning: '查询中…', tip: '', wi } })
+    this.setData({
+      wordSheet: {
+        visible: true,
+        text: clean,
+        ipa: '',
+        meaning: '查询中…',
+        tip: '',
+        wi,
+        dict: { usphone: '', ukphone: '', senses: [], sents: [], loaded: false },
+      },
+    })
     try {
       const detail = await fetchArticleContent(slide.articleId)
       const w = detail.words?.[wi]
@@ -2098,18 +2120,53 @@ Page({
             meaning: '查询中…',
             tip: w.tip || '',
             wi,
+            dict: { usphone: '', ukphone: '', senses: [], sents: [], loaded: false },
           },
         })
-        void lookupMeaning(clean).then((m) => {
+        void lookupWord(clean).then((entry) => {
           /** ⚠️ 期间用户可能已经关了 / 换了词 ⇒ 只更新还停在同一个词上的那一次 */
           if (!this.data.wordSheet.visible || this.data.wordSheet.text !== clean) return
-          this.setData({ 'wordSheet.meaning': m || '词典里没有这个词的释义' })
+          if (!entry) {
+            this.setData({ 'wordSheet.meaning': '词典里没有这个词的信息' })
+            return
+          }
+          this.setData({
+            'wordSheet.meaning': entry.senses[0] ?? '',
+            'wordSheet.ipa': w.ipa || (entry.usphone ? '/' + entry.usphone + '/' : ''),
+            'wordSheet.dict': {
+              usphone: entry.usphone,
+              ukphone: entry.ukphone,
+              senses: entry.senses,
+              sents: entry.sents,
+              loaded: true,
+            },
+          })
         })
       } else {
-        this.setData({ wordSheet: { visible: true, text: clean, ipa: '', meaning: '词库里没有这个词', tip: '', wi } })
+        this.setData({
+        wordSheet: {
+          visible: true,
+          text: clean,
+          ipa: '',
+          meaning: '词库里没有这个词',
+          tip: '',
+          wi,
+          dict: { usphone: '', ukphone: '', senses: [], sents: [], loaded: false },
+        },
+      })
       }
     } catch {
-      this.setData({ wordSheet: { visible: true, text: clean, ipa: '', meaning: '没连上服务器，再点一次', tip: '', wi } })
+      this.setData({
+        wordSheet: {
+          visible: true,
+          text: clean,
+          ipa: '',
+          meaning: '没连上服务器，再点一次',
+          tip: '',
+          wi,
+          dict: { usphone: '', ukphone: '', senses: [], sents: [], loaded: false },
+        },
+      })
     }
   },
 
@@ -2899,9 +2956,9 @@ Page({
     })
     /** ⭐ 释义走词典（与浏览态词卡同一条：见 lib/api/dict） */
     const word = slide.words[wi] ?? ''
-    void lookupMeaning(word).then((m) => {
+    void lookupWord(word).then((entry) => {
       if (!this.data.checkWordSheet.visible || this.data.checkWordSheet.word !== word) return
-      this.setData({ 'checkWordSheet.meaning': m || '词典里没有这个词的释义' })
+      this.setData({ 'checkWordSheet.meaning': entry?.senses?.[0] ?? '词典里没有这个词的信息' })
     })
   },
   onCheckWordClose() {

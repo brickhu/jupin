@@ -364,6 +364,16 @@
 .ws-speak-ic { font-size: 32rpx; }
 .ws-ipa { font-size: 26rpx; line-height: 1.4; color: var(--tk-page-on-50, rgba(19,19,17,.5)); }
 .ws-meaning { font-size: 30rpx; line-height: 1.5; color: var(--tk-page-on, #131311); }
+/* ⭐ 完整词典信息块（音标 / 义项 / 例句） */
+.ws-dict { display: flex; flex-direction: column; gap: 12rpx; max-height: 46vh; }
+.ws-phon { display: flex; gap: 20rpx; }
+.ws-phon-item { font-size: 24rpx; color: var(--tk-page-on-50, rgba(19,19,17,.5)); }
+.ws-senses { display: flex; flex-direction: column; gap: 6rpx; }
+.ws-sense { font-size: 28rpx; line-height: 1.5; color: var(--tk-page-on, #131311); }
+.ws-sents { display: flex; flex-direction: column; gap: 10rpx; margin-top: 4rpx; }
+.ws-sent { display: flex; flex-direction: column; gap: 2rpx; }
+.ws-sent-en { font-size: 26rpx; line-height: 1.45; color: var(--tk-page-on, #131311); }
+.ws-sent-zh { font-size: 24rpx; line-height: 1.45; color: var(--tk-page-on-50, rgba(19,19,17,.5)); }
 .ws-tip { font-size: 24rpx; line-height: 1.5; color: var(--tk-page-on-50, rgba(19,19,17,.5)); }
 .ws-close {
   margin-top: 8rpx;

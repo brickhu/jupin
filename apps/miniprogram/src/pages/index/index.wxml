@@ -258,7 +258,24 @@
         </view>
       </view>
       <text wx:if="{{wordSheet.ipa}}" class="ws-ipa">{{wordSheet.ipa}}</text>
-      <text class="ws-meaning">{{wordSheet.meaning}}</text>
+      <!-- ⭐ 完整词典信息：全部义项 + 双语例句（用户 2026-12-05 定） -->
+      <scroll-view wx:if="{{wordSheet.dict.loaded}}" scroll-y class="ws-dict">
+        <view wx:if="{{wordSheet.dict.usphone || wordSheet.dict.ukphone}}" class="ws-phon">
+          <text wx:if="{{wordSheet.dict.usphone}}" class="ws-phon-item">美 /{{wordSheet.dict.usphone}}/</text>
+          <text wx:if="{{wordSheet.dict.ukphone}}" class="ws-phon-item">英 /{{wordSheet.dict.ukphone}}/</text>
+        </view>
+        <view class="ws-senses">
+          <text wx:for="{{wordSheet.dict.senses}}" wx:key="index" class="ws-sense">{{item}}</text>
+        </view>
+        <view wx:if="{{wordSheet.dict.sents.length > 0}}" class="ws-sents">
+          <view wx:for="{{wordSheet.dict.sents}}" wx:key="index" class="ws-sent">
+            <text class="ws-sent-en">{{item.en}}</text>
+            <text class="ws-sent-zh">{{item.zh}}</text>
+          </view>
+        </view>
+      </scroll-view>
+      <!-- 词典没拿到时的兜底一句话 -->
+      <text wx:else class="ws-meaning">{{wordSheet.meaning}}</text>
       <text wx:if="{{wordSheet.tip}}" class="ws-tip">{{wordSheet.tip}}</text>
       <view class="ws-close" bindtap="onWordClose">关闭</view>
     </view>
