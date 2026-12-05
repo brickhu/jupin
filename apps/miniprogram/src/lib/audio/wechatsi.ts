@@ -53,7 +53,23 @@ export function getPlugin<T>(): T | null {
      *       （⭐ 两边不一致时**编译期**就报错 ✓ 不靠人记得 ✓）
      */
     return requirePlugin('WechatSI') as T
-  } catch {
+  } catch (e) {
+    /**
+     * ⚠️ **把底层原因打出来一次**（只打一次，别每次点词都刷屏）。
+     *
+     * 这里吞掉异常是对的（调用方要给用户一句人话），但**吞掉原因**会让排查只能靠猜：
+     * 同样是"插件没生效"，原因可能是「没在服务市场安装」「版本对不上」
+     * 「个人主体不支持该插件」—— 三者处理方式完全不同。
+     * ⚠️ 企业主体也必须从**微信服务市场**安装（`fuwu.weixin.qq.com`），
+     *    在「设置 → 插件管理」里搜是搜不到的。
+     */
+    if (!pluginErrorLogged) {
+      pluginErrorLogged = true
+      console.warn('[plugin] 取不到 WechatSI：' + ((e as Error)?.message || String(e)))
+    }
     return null
   }
 }
+
+/** 底层失败原因只打一次（见 getPlugin 的 catch） */
+let pluginErrorLogged = false
