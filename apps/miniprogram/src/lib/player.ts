@@ -88,6 +88,8 @@ export interface PlayerState {
    *    表现就是"光不跟声音动"（用户 2026-12-05 真机反馈）。
    */
   level: number
+  /** ⭐ 这一句有没有响度包络（没有就只能用呼吸动画，别画成一条静止的暗光） */
+  hasEnvelope: boolean
 }
 
 const IDLE: PlayerState = {
@@ -99,6 +101,7 @@ const IDLE: PlayerState = {
   pausedBy: '',
   error: '',
   level: 0,
+  hasEnvelope: false,
 }
 
 let state: PlayerState = { ...IDLE }
@@ -287,7 +290,7 @@ export async function playTrack(t: Track, opts: { positionMs?: number } = {}): P
    *    提前起算会把位置算快（高亮与光都跑在声音前面）。
    */
   resetClock(from)
-  emit({ status: 'playing', positionMs: from })
+  emit({ status: 'playing', positionMs: from, hasEnvelope: t.frameMs > 0 && t.levels.length > 0 })
   startTicker()
   /** ⭐ 真的出声了才计播放量（`onPlay` 的 resolve 就是"出声"本身） */
   trackPlay(t.articleId)

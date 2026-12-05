@@ -760,6 +760,7 @@ Page({
         ' article=' + st.articleId +
         ' pos=' + st.positionMs +
         ' lv=' + st.level.toFixed(2) +
+        ' env=' + (st.hasEnvelope ? 1 : 0) +
         ' err=' + st.error,
       )
       /**
@@ -782,9 +783,14 @@ Page({
        *    但换屏/命中缓存等路径下那条缓存可能没有 ⇒ 永远读不到 ⇒ "光不跟声音动"。
        */
       if (st.status === 'playing') {
-        if (this.data.npBreath !== false) this.setData({ npBreath: false })
-        /** 0.25 → 1，并对响度开方（语音包络峰值尖，线性映射大部分时间偏暗） */
-        patch.npLevel = Math.round((0.25 + 0.75 * Math.sqrt(Math.max(0, Math.min(1, st.level)))) * 100) / 100
+        /**
+         * ⚠️⚠️ **没有包络就别画"跟着响度走"的静态暗光**（用户 2026-12-05：光不生效）。
+         *    很多句子没有生成响度包络（`content/audio/<id>.json` 缺 levels），
+         *    那时 `level` 恒为 0 ⇒ 光停在最暗的一档，看起来就是"不动"。
+         * ⇒ 没有包络 ⇒ 交给呼吸动画（`np-glow-breath`，0.3→1 循环），至少是"在动"的。
+         */
+        patch.npBreath = !st.hasEnvelope
+        patch.npLevel = Math.round((0.35 + 0.65 * Math.sqrt(Math.max(0, Math.min(1, st.level)))) * 100) / 100
       }
       /** ⭐ 所有字段算完，**一次** setData（见上面那条说明） */
       this.setData(patch)
