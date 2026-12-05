@@ -1661,6 +1661,37 @@ Page({
   },
 
   /**
+   * ⭐ **这一句的逐词时间戳 + 响度包络**（拿过一次就记住；`null` = 这句没有）。
+   *
+   * ⚠️ 时间戳并入**句子详情**（`audio.timing`），详情本身是会话级缓存，
+   *    所以同一个词通常一次网络都不用再发。
+   * ⚠️ 失败也缓存成 `null`：同一句不会再问第二次（高亮退回等分估算）。
+   */
+  async ensureTiming(
+    articleId: string,
+  ): Promise<{ starts: number[]; frameMs: number; levels: number[] } | null> {
+    const hit = this.scratch.timing[articleId]
+    if (hit !== undefined) return hit
+    try {
+      const detail = await fetchArticleContent(articleId)
+      const t = detail.audio?.timing
+      const env =
+        t && Array.isArray(t.items) && t.items.length > 0
+          ? {
+              starts: t.items.map((it) => it.startMs),
+              frameMs: Number(t.frameMs) || 0,
+              levels: Array.isArray(t.levels) ? t.levels : [],
+            }
+          : null
+      this.scratch.timing[articleId] = env
+      return env
+    } catch {
+      this.scratch.timing[articleId] = null
+      return null
+    }
+  },
+
+  /**
    * ⭐ **播放 / 暂停这一屏的原声** —— 页面对播放器只做两件事：`playTrack` / `pauseByUser`。
    *
    * ⚠️ 页面上**不再持有** playingId / paused / activeWord 的真相：
