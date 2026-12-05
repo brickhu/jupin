@@ -2183,11 +2183,29 @@ Page({
    */
   async playWordAudio(wi: number, rawWord: string): Promise<void> {
     const word = String(rawWord ?? '')
-    const slide = this.activeSlide()
     if (!word) return
     this.stopAllSound()
 
-    /** ① 标准音切片 */
+    /**
+     * ⭐⭐ **① 词典发音优先**（用户 2026-12-05 定）。
+     *
+     * 词卡上的喇叭 = "这个**词**怎么念" ⇒ 就该用词典给的那条读音。
+     * ⚠️ 之前顺序是「标准音切片 → 词典」，于是点喇叭听到的是**这句里那一段**
+     *    （连读/弱读、甚至有上下文噪音），用户明确要求改成从有道拉。
+     */
+    const dictUrl = dictAudioUrl(word, 1)
+    if (dictUrl) {
+      try {
+        await playAudioUrl(dictUrl, '词典发音', () => {})
+        markDictWordKnown(word)
+        return
+      } catch {
+        /* 词典没这条 / 网络 / 白名单 ⇒ 下一步 */
+      }
+    }
+
+    /** ② 标准音切片（离线；句中读音，作为没有词典音频时的替代） */
+    const slide = this.activeSlide()
     const full = slide?.audio?.full
     if (slide && full && wi >= 0) {
       try {
@@ -2221,25 +2239,11 @@ Page({
       }
     }
 
-    /** ② 词典发音 */
-    const dictUrl = dictAudioUrl(word, 1)
-    if (dictUrl) {
-      try {
-        await playAudioUrl(dictUrl, '词典发音', () => {})
-        markDictWordKnown(word)
-        return
-      } catch {
-        /* 生僻词 / 白名单没配 ⇒ 下一步 */
-      }
-    }
-
     /**
      * ③ 插件兜底。
      *
      * ⚠️⚠️ **`speak()` 只负责"合成并返回可播路径"，它自己不出声！**
-     *    原来这里写的是 `await speak(word)` 就结束 —— 合成成功了、地址也拿到了，
-     *    然后**丢掉**：插件明明装了、配额也够，用户听到的却永远是静音。
-     *    ⇒ 必须再走一次共用播放器。
+     *    必须再走一次共用播放器。
      */
     const file = await speak(word)
     if (file) await playAudioUrl(file, '插件发音', () => {})
