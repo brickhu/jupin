@@ -890,6 +890,17 @@ Page({
   },
 
   // ── 分类（导航标题下拉）──────────────────────────────────────
+  /**
+   * ⭐ **用户面板（导航栏头像）开了/关了**（用户 2026-12-05：点头像不暂停）。
+   *
+   * ⚠️ 那个面板是 `nav-bar` **组件内部**的浮层，页面看不见它 ——
+   *    所以由组件抛事件，这里按"浮层"统一处理：开 ⇒ 挂起原声，关 ⇒ 从原处继续。
+   */
+  onNavSheet(e: WechatMiniprogram.CustomEvent<{ open?: boolean }>) {
+    if (e.detail?.open) this.suspendSentence('overlay')
+    else this.resumeSentence('overlay')
+  },
+
   /** 打开分类浮层（第一次打开才拉标签名录） */
   async onOpenCategory() {
     this.suspendSentence('overlay')

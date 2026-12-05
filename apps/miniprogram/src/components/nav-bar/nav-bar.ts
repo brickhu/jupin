@@ -268,6 +268,12 @@ Component({
           return
         }
         this.setData({ sheetOpen: true })
+        /**
+         * ⭐ **告诉宿主"用户面板开了"**（用户 2026-12-05：点头像不暂停）。
+         * ⚠️ 面板是**组件内部**的，页面根本不知道它开着 ⇒ 以前点开面板声音照放。
+         *    统一口径是"任何浮层都先挂起原声"，所以这里必须抛事件。
+         */
+        this.triggerEvent('sheet', { open: true })
         return
       }
       // ⚠️ navigateBack 也可能失败（页面栈被别处清过），失败时不能什么都不做 ——
@@ -319,6 +325,8 @@ Component({
 
     onSheetClose() {
       this.setData({ sheetOpen: false })
+      /** ⭐ 关掉面板 ⇒ 告诉宿主恢复原声（与上面的 sheet open 成对） */
+      this.triggerEvent('sheet', { open: false })
     },
   },
 })
