@@ -297,6 +297,27 @@ function newScratch() {
       loadingMore: false,
       /** 首屏在飞（重试连点 / 换分类并发时别打两次） */
       loadingFirst: false,
+      /**
+       * ⭐⭐ **播放列表 / 队列**（用户 2026-12-05 定）。
+       * ⚠️ 这些字段必须在**工厂里**声明：漏了就是运行时
+       *    `Cannot read properties of undefined (reading 'push')`（滑动时踩过）。
+       */
+      /** 本次会话的推荐 seed（同会话不变 = 翻页不漂移；冷启动换新 = 每次一批新句） */
+      playlistSeed: '',
+      /** 当前批次的游标（补货用） */
+      playlistCursor: '',
+      /** 下一批游标；null = 到底 */
+      playlistNext: null as string | null,
+      /** 冷启动时铺上的旧队列条数（新批次接在它后面，落点也用它） */
+      restoredHead: 0,
+      /** 最近一批新句在队列里的起点（「回到最新」跳这里） */
+      latestIdx: 0,
+      /** 还没上报的"刷到"（攒一批再发，别每屏一次请求） */
+      pendingViews: [] as string[],
+      /** ⭐ 首屏自动播是否已经试过一次（只试一次，失败也不重试） */
+      autoplayed: false,
+      /** 播放器状态订阅的取消函数 */
+      unsubPlayer: null as null | (() => void),
       /** 每句"我的录音"地址缓存（拿过一次就不再问） */
       /** dock 上一次的签名（句子 + 状态 + 分数）：真的变了才播动画 */
       dockSig: '',
