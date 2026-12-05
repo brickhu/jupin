@@ -371,6 +371,10 @@ function newScratch() {
       avatars: {} as Record<string, { at: number; list: string[] }>,
       /** 录音计时器（页面级四态的计时显示） */
       recTimer: null as ReturnType<typeof setInterval> | null,
+      /** ⭐ 底部胶囊分数：滚动到的当前值 / 目标文本 / 滚动定时器（见 syncDockScore） */
+      dockScoreValue: 0,
+      dockScoreTarget: '',
+      dockScoreTimer: null as ReturnType<typeof setInterval> | null,
       recStartedAt: 0,
       /** 抹除确认框是否已经开着（防重入） */
       discardModalOpen: false,
@@ -1564,7 +1568,7 @@ Page({
     this.setData({
       dockJoined: cur && cur.kind === 'story' ? cur.joined : false,
       glowColors: cur && cur.kind === 'story' ? glowPaletteOf(cur.bg) : this.data.glowColors,
-      dockScoreText: cur ? cur.scoreText : '',
+      /** ⚠️ 真正的文本由 `syncDockScore()` 做数字滚动（这里不直接写，避免一帧跳变） */
       dockPendingText:
         cur && cur.kind === 'story' && cur.pending
           ? formatScore(cur.pendingScore)
@@ -1581,6 +1585,8 @@ Page({
       dockFg: cur ? cur.fg : '#131311',
       dockBg: cur ? cur.bg : '#ffffff',
     })
+    /** ⭐ 分数文本：变化时做数字滚动（0 → N 也走这条路，所以"出现"也有动画） */
+    this.syncDockScore(cur && cur.kind === 'story' ? cur.scoreText : '')
     /**
      * ⭐⭐ **骨架必有兜底**（用户 2026-12-05 报「底部按钮像加载被阻塞」）。
      *
@@ -1675,6 +1681,56 @@ Page({
   applyChrome(): void {
     const opacity = this.scratch.chromeFaded ? 0 : 1
     if (this.data.chromeOpacity !== opacity) this.setData({ chromeOpacity: opacity })
+  },
+
+  /**
+   * ⭐⭐ **底部胶囊里的分数做"数字滚动"**（用户 2026-12-06）。
+   *
+   * 口径：分数**改变**和**出现**本质是同一件事 —— 从当前值滚到目标值
+   * （出现时从 0 滚到 N）。所以只写一个入口，两处场景都走它。
+   *
+   * ⚠️ 只在**目标值变了**时启动（`applyDock` 每次同步都会调，不能每帧重启动画）。
+   * ⚠️ 小程序里**没有**全局 `requestAnimationFrame`（那是 canvas/worker 的能力），
+   *    所以用 16ms 定时器；结束/卸载时清掉，避免后台还在刷 setData。
+   * ⚠️ 结束后必须**写回精确值**（滚动是插值，最后一位小数由格式化给出）。
+   */
+  syncDockScore(text: string): void {
+    const target = Number(text)
+    if (!text || !Number.isFinite(target)) {
+      /** 没有分数（未参与 / 广告屏）⇒ 直接清空，不做动画 */
+      if (this.scratch.dockScoreTimer !== null) {
+        clearInterval(this.scratch.dockScoreTimer)
+        this.scratch.dockScoreTimer = null
+      }
+      this.scratch.dockScoreValue = 0
+      this.scratch.dockScoreTarget = ''
+      if (this.data.dockScoreText !== '') this.setData({ dockScoreText: '' })
+      return
+    }
+    if (this.scratch.dockScoreTarget === text) return
+    this.scratch.dockScoreTarget = text
+
+    const from = this.scratch.dockScoreValue
+    /** 起点：第一次出现时从 0 滚（"出现"也要有过程感） */
+    const start = Number.isFinite(from) ? from : 0
+    const duration = 620
+    const startedAt = Date.now()
+    const easeOut = (t: number): number => 1 - Math.pow(1 - t, 3)
+
+    if (this.scratch.dockScoreTimer !== null) clearInterval(this.scratch.dockScoreTimer)
+    this.scratch.dockScoreTimer = setInterval(() => {
+      if (this.scratch.destroyed) return
+      const t = Math.min(1, (Date.now() - startedAt) / duration)
+      const v = start + (target - start) * easeOut(t)
+      this.setData({ dockScoreText: formatScore(v) })
+      if (t >= 1) {
+        if (this.scratch.dockScoreTimer !== null) clearInterval(this.scratch.dockScoreTimer)
+        this.scratch.dockScoreTimer = null
+        this.scratch.dockScoreValue = target
+        /** ⚠️ 收尾写**精确值**：插值到不了最后一位小数 */
+        this.setData({ dockScoreText: formatScore(target) })
+      }
+    }, 16)
   },
 
   /** ⭐ 打滑后把顶栏/底部按钮淡回 100%（落屏时调用；另有 450ms 兜底） */
