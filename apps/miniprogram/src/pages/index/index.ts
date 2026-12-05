@@ -263,6 +263,111 @@ function mmss(ms: number): string {
   return (mm < 10 ? '0' : '') + mm + ':' + (ss < 10 ? '0' : '') + ss
 }
 
+function newScratch() {
+  return {
+      offset: 0,
+      /** ⭐ 续页失败是否已经自动重试过一次（避免网络真断时堆请求） */
+      loadMoreRetried: false,
+      seen: {} as Record<string, true>,
+      /** ⭐ 这一次手势里顶栏/底部按钮是否已经淡出过（防止重复触发动画） */
+      chromeFaded: false,
+      /** ⭐ 落屏后恢复透明度的兜底定时器 */
+      chromeTimer: null as ReturnType<typeof setTimeout> | null,
+      viewTimer: null as ReturnType<typeof setTimeout> | null,
+      unsub: null as null | (() => void),
+      destroyed: false,
+      /** 续页在飞（连划到尾部时别打两次） */
+      loadingMore: false,
+      /** 首屏在飞（重试连点 / 换分类并发时别打两次） */
+      loadingFirst: false,
+      /** 每句"我的录音"地址缓存（拿过一次就不再问） */
+      /** dock 上一次的签名（句子 + 状态 + 分数）：真的变了才播动画 */
+      dockSig: '',
+      /**
+       * ⭐ **手势过阈值时已经把原声暂停了**（用户 2026-12-04 定）。
+       * 回弹要接着播；真的翻页则作废（那一屏会整体 stop + 换 src）。
+       */
+      pausedBySwipe: false,
+      /** ⭐ 手势暂停时停在哪一句（下标）—— 回弹续播只认这一句 */
+      pausedAtIdx: -1,
+      /** ⭐ 翻屏已发生、等动画结束后再开播（见 onSwiperAnimFinish） */
+      pendingPlay: false,
+      /** ⭐ 上一次收到 onTimeUpdate 的时刻（看门狗据此判断"事件是不是没来"） */
+      lastProgressAt: 0,
+      /** ⭐ 高亮看门狗定时器 */
+      hlTimer: null as ReturnType<typeof setInterval> | null,
+      /**
+       * ⭐ **这一句的词块边界**（逐词高亮用）。
+       *
+       * · `starts` = 逐词时间戳（毫秒）；为 `null` 时用 `fracs`（0–1 的相对落点）
+       * · 判据只有一条：`currentTime < 落点 × (duration)` ⇒ 这个词 50%
+       * · `src` 用来确认"播放器里装的还是这一条"
+       *
+       * ⚠️ 不需要时长数据、不需要预建表：`duration` 由播放器在播放时报上来。
+       */
+      hl: null as null | {
+        articleId: string
+        src: string
+        starts: number[] | null
+        fracs: number[]
+        count: number
+        levels: number[]
+        frameMs: number
+        durationMs: number
+        logged: boolean
+        toasted: boolean
+      },
+      /** 每句的逐词时间戳 + 响度包络（拿过一次就记住；null = 这句没有） */
+      timing: {} as Record<string, { starts: number[]; frameMs: number; levels: number[] } | null>,
+      /** 每句收藏状态（异步拉过就记住） */
+      fav: {} as Record<string, boolean>,
+      /** 每句**最新 5 个**参与者的头像（带抓取时间；超过 TTL 会重拉） */
+      avatars: {} as Record<string, { at: number; list: string[] }>,
+      /** 录音计时器（页面级四态的计时显示） */
+      recTimer: null as ReturnType<typeof setInterval> | null,
+      recStartedAt: 0,
+      /** 抹除确认框是否已经开着（防重入） */
+      discardModalOpen: false,
+      /** 正在「重录」：清掉旧录音到新录音开始之间，忽略 try 的状态回退 */
+      redoPending: false,
+      /** 播放序号：stopAllSound 时自增，作废在飞的取音 */
+      soundSeq: 0,
+      /**
+       * ⭐ 确认后**留在 pb 态**（用户 2026-12-03 定）。
+       *    flow 确认完会 restore 一次，那次会抛 try/retry ⇒ 不加这个标记会被拽回浏览态。
+       */
+      pbHold: false,
+      /** 能量环正在做数值动画（期间不接受 store 的直接覆盖） */
+      animatingEnergy: false,
+      energyTimer: null as ReturnType<typeof setInterval> | null,
+      /**
+       * ⭐ 正在滑屏（用户手指在 swiper 上）。
+       *    ⚠️ 这期间**禁止** syncSlides 去 setData(`active`/`slides`)：
+       *       音频、参与状态的回包会让 setData 重刷 swiper，而 current 还绑着 active
+       *       ⇒ swiper 被拽回旧屏 → 又触发 change → 反复横跳的死循环（真机实测）。
+       */
+      swiping: false,
+      /** ⭐ swiper 的真实 current（bindchange 回传）—— 算 slides 时用它，不用可能滞后的 data.active */
+      swiperIdx: 0,
+      /** ⭐ 收尾屏的标签是否在拉取中 */
+      tagsLoading: false,
+      swipeTimer: null as ReturnType<typeof setTimeout> | null,
+      /** 滑屏期间被挡下的那次同步，等手指抬起后补一次 */
+      pendingSync: false,
+      /** flow 已经为哪些句子报过（非 checking 的）状态 —— 就绪判据之一 */
+      flowStates: {} as Record<string, true>,
+      /** 骨架兜底计时器（状态一直不齐也不能永远骨架） */
+      dockSkeletonTimer: null as ReturnType<typeof setTimeout> | null,
+      /** checked 态这一把的逐词分数（点词弹层用） */
+      checkWordScores: [] as { word?: string; score: number; dp?: string }[],
+      /** 窗口尺寸缓存（算字号用，避免每张卡都取一次） */
+      win: undefined as WechatMiniprogram.WindowInfo | WechatMiniprogram.SystemInfo | undefined,
+      /** 这一句我最好那把**有没有录音**（没有就别去取地址，接口会 404） */
+      /** 这一批句子的原始卡片（同步 store 时要拿 text/theme 等不变字段） */
+      cards: [] as ArticleCard[],
+  }
+}
+
 Page({
   data: {
     brand: BRAND,
@@ -521,111 +626,22 @@ Page({
     activeIpa: '',
   },
 
-  /** 分页游标 + 已见 id（去重）+ 订阅句柄（不在 data 里，不需要渲染） */
-  scratch: {
-    offset: 0,
-    /** ⭐ 续页失败是否已经自动重试过一次（避免网络真断时堆请求） */
-    loadMoreRetried: false,
-    seen: {} as Record<string, true>,
-    /** ⭐ 这一次手势里顶栏/底部按钮是否已经淡出过（防止重复触发动画） */
-    chromeFaded: false,
-    /** ⭐ 落屏后恢复透明度的兜底定时器 */
-    chromeTimer: null as ReturnType<typeof setTimeout> | null,
-    viewTimer: null as ReturnType<typeof setTimeout> | null,
-    unsub: null as null | (() => void),
-    destroyed: false,
-    /** 续页在飞（连划到尾部时别打两次） */
-    loadingMore: false,
-    /** 首屏在飞（重试连点 / 换分类并发时别打两次） */
-    loadingFirst: false,
-    /** 每句"我的录音"地址缓存（拿过一次就不再问） */
-    /** dock 上一次的签名（句子 + 状态 + 分数）：真的变了才播动画 */
-    dockSig: '',
-    /**
-     * ⭐ **手势过阈值时已经把原声暂停了**（用户 2026-12-04 定）。
-     * 回弹要接着播；真的翻页则作废（那一屏会整体 stop + 换 src）。
-     */
-    pausedBySwipe: false,
-    /** ⭐ 手势暂停时停在哪一句（下标）—— 回弹续播只认这一句 */
-    pausedAtIdx: -1,
-    /** ⭐ 翻屏已发生、等动画结束后再开播（见 onSwiperAnimFinish） */
-    pendingPlay: false,
-    /** ⭐ 上一次收到 onTimeUpdate 的时刻（看门狗据此判断"事件是不是没来"） */
-    lastProgressAt: 0,
-    /** ⭐ 高亮看门狗定时器 */
-    hlTimer: null as ReturnType<typeof setInterval> | null,
-    /**
-     * ⭐ **这一句的词块边界**（逐词高亮用）。
-     *
-     * · `starts` = 逐词时间戳（毫秒）；为 `null` 时用 `fracs`（0–1 的相对落点）
-     * · 判据只有一条：`currentTime < 落点 × (duration)` ⇒ 这个词 50%
-     * · `src` 用来确认"播放器里装的还是这一条"
-     *
-     * ⚠️ 不需要时长数据、不需要预建表：`duration` 由播放器在播放时报上来。
-     */
-    hl: null as null | {
-      articleId: string
-      src: string
-      starts: number[] | null
-      fracs: number[]
-      count: number
-      levels: number[]
-      frameMs: number
-      durationMs: number
-      logged: boolean
-      toasted: boolean
-    },
-    /** 每句的逐词时间戳 + 响度包络（拿过一次就记住；null = 这句没有） */
-    timing: {} as Record<string, { starts: number[]; frameMs: number; levels: number[] } | null>,
-    /** 每句收藏状态（异步拉过就记住） */
-    fav: {} as Record<string, boolean>,
-    /** 每句**最新 5 个**参与者的头像（带抓取时间；超过 TTL 会重拉） */
-    avatars: {} as Record<string, { at: number; list: string[] }>,
-    /** 录音计时器（页面级四态的计时显示） */
-    recTimer: null as ReturnType<typeof setInterval> | null,
-    recStartedAt: 0,
-    /** 抹除确认框是否已经开着（防重入） */
-    discardModalOpen: false,
-    /** 正在「重录」：清掉旧录音到新录音开始之间，忽略 try 的状态回退 */
-    redoPending: false,
-    /** 播放序号：stopAllSound 时自增，作废在飞的取音 */
-    soundSeq: 0,
-    /**
-     * ⭐ 确认后**留在 pb 态**（用户 2026-12-03 定）。
-     *    flow 确认完会 restore 一次，那次会抛 try/retry ⇒ 不加这个标记会被拽回浏览态。
-     */
-    pbHold: false,
-    /** 能量环正在做数值动画（期间不接受 store 的直接覆盖） */
-    animatingEnergy: false,
-    energyTimer: null as ReturnType<typeof setInterval> | null,
-    /**
-     * ⭐ 正在滑屏（用户手指在 swiper 上）。
-     *    ⚠️ 这期间**禁止** syncSlides 去 setData(`active`/`slides`)：
-     *       音频、参与状态的回包会让 setData 重刷 swiper，而 current 还绑着 active
-     *       ⇒ swiper 被拽回旧屏 → 又触发 change → 反复横跳的死循环（真机实测）。
-     */
-    swiping: false,
-    /** ⭐ swiper 的真实 current（bindchange 回传）—— 算 slides 时用它，不用可能滞后的 data.active */
-    swiperIdx: 0,
-    /** ⭐ 收尾屏的标签是否在拉取中 */
-    tagsLoading: false,
-    swipeTimer: null as ReturnType<typeof setTimeout> | null,
-    /** 滑屏期间被挡下的那次同步，等手指抬起后补一次 */
-    pendingSync: false,
-    /** flow 已经为哪些句子报过（非 checking 的）状态 —— 就绪判据之一 */
-    flowStates: {} as Record<string, true>,
-    /** 骨架兜底计时器（状态一直不齐也不能永远骨架） */
-    dockSkeletonTimer: null as ReturnType<typeof setTimeout> | null,
-    /** checked 态这一把的逐词分数（点词弹层用） */
-    checkWordScores: [] as { word?: string; score: number; dp?: string }[],
-    /** 窗口尺寸缓存（算字号用，避免每张卡都取一次） */
-    win: undefined as WechatMiniprogram.WindowInfo | WechatMiniprogram.SystemInfo | undefined,
-    /** 这一句我最好那把**有没有录音**（没有就别去取地址，接口会 404） */
-    /** 这一批句子的原始卡片（同步 store 时要拿 text/theme 等不变字段） */
-    cards: [] as ArticleCard[],
-  },
+/**
+ * ⭐⭐ **每个页面实例一份 scratch**（`Page({…})` 上的对象是**实例之间共享**的，见下）。
+ *
+ * ⚠️⚠️ 为什么必须是工厂：以前 `scratch` 直接写在 `Page({...})` 的配置里 ——
+ *    那个对象**在多个页面实例之间是同一个引用**。于是：
+ *      · 离开首页时 `onUnload` 把 `scratch.destroyed = true`；
+ *      · 再进来（比如从排行榜返回）新实例拿到**同一个对象**，`destroyed` 还是 true；
+ *      · `syncSlides` / `appendCards` 里的 `if (destroyed) return` 全部命中
+ *        ⇒ **一句都加载不出来**，而且不报错；
+ *      · 旧实例卸载时那个对象可能已被换掉 ⇒ `Cannot set properties of undefined`。
+ *    ⇒ 每次 `onLoad` 调一次这个函数，实例之间彻底隔离。
+ */
 
   onLoad(options?: Record<string, string | undefined>) {
+    /** ⭐ 每个实例一份 scratch（见 newScratch 的说明：配置上的对象是共享的） */
+    this.scratch = newScratch()
     /**
      * ⭐⭐ **逐词高亮只认播放器自己报的进度**（2026-12-04 定）。
      *
@@ -832,9 +848,16 @@ Page({
 
   onUnload() {
     flushSeen()
-    this.scratch.destroyed = true
-    this.scratch.unsub?.()
-    this.scratch.unsub = null
+    /**
+     * ⚠️ `scratch` 可能还不存在（`onLoad` 没跑完就被卸载，或老实例）——
+     *    以前这里裸写 `this.scratch.destroyed = true`，直接抛
+     *    `Cannot set properties of undefined`，后面的清理全被跳过（声音还在响）。
+     */
+    if (this.scratch) {
+      this.scratch.destroyed = true
+      this.scratch.unsub?.()
+      this.scratch.unsub = null
+    }
     stopAudio()
     this.stopRecTimer()
     /**
