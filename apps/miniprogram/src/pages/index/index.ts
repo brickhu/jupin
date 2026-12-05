@@ -2057,6 +2057,18 @@ Page({
       void this.onCheckWordTap(e)
       return
     }
+    /**
+     * ⭐ **原声正在播时，点词不弹面板**（用户 2026-12-05 定）。
+     *
+     * 理由：播放中词块本来就跟着声音在变色，这时候点词弹出一张卡会把视线从
+     * "读到哪了"拽走；而用户此刻想要的其实是**停/继续播放**（点空白处）。
+     * ⚠️ 只挡"正在播"（`!paused`）：暂停后仍可点词查释义。
+     * ⚠️ 这里**不要**顺手把它转发成"暂停"—— 点词的语义是"查这个词"，
+     *    没弹面板已经足够，再改变播放状态会让"我点了一下怎么停了"更困惑。
+     */
+    const playingSlide = this.activeSlide()
+    if (playingSlide && this.data.playingId === playingSlide.articleId && !this.data.paused) return
+
     const wi = Number(e.currentTarget.dataset.wi)
     const slide = this.activeSlide()
     const raw = slide?.words[wi] ?? ''
