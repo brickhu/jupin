@@ -25,6 +25,7 @@ import { takeFocusArticle } from '../../lib/focus-article'
 import { flushSeen, markArticleSeen, seenArticleIds } from '../../lib/feed-seen'
 import { preloadAudio, preloadAudioNow } from '../../lib/audio/preload'
 import { speak } from '../../lib/audio/tts'
+import { dictAudioUrl, markDictWordKnown } from '../../lib/audio/dict-audio'
 import { attachAvatarSrc } from '../../lib/cloud-file'
 import { navPadTop } from '../../lib/nav'
 import { ensureParticipation, refreshParticipation } from '../../lib/participation'
@@ -348,6 +349,8 @@ Page({
     /** checked 态：点词弹层（讯飞逐词结果） */
     checkWordSheet: {
       visible: false,
+      /** ⚠️ 这个词在句子里的下标（算标准音那一段要用它） */
+      wi: -1,
       word: '',
       ipa: '',
       meaning: '',
@@ -2110,51 +2113,28 @@ Page({
     }
   },
 
-  /** ⭐ 「听标准」—— 这个词的示范读音（微信同声传译 TTS，与词卡那颗喇叭同一条路） */
-  onWordPlayStd() {
-    const w = this.data.checkWordSheet.word
-    if (!w) return
-    void speak(w).catch((err: Error) => {
-      wx.showToast({ title: err?.message || '取不到这个词的发音', icon: 'none', duration: 2500 })
-    })
-  },
-
-
   /**
-   * ⭐ **弹层里那颗喇叭：先切标准音里"这个词那一段"，插件只作兜底**。
+   * ⭐⭐ **一个词的发音**，三个来源按顺序退（两处词卡共用这一条路）。
    *
-   * ⚠️⚠️ 顺序是有讲究的（用户 2026-12-05 报"点词没声音"）：
-   *    ① **标准音切片**：零外部依赖 —— 音频本来就在本地（`ensureLocalAudio`），
-   *       时间戳来自句子的 `timing`（`ensureTiming`）。而且听到的是**句中的读音**
-   *       （连读/弱读都对），比词典式孤立读音更贴近"这句话怎么念"。
-   *    ② 回退 **微信同声传译**：只在没有时间戳 / 没有标准音时才走它。
-   *       它需要公众平台添加插件（代码之外的一次性配置），
-   *       而那条配置没做时的症状正是"点了没声音"。
+   *   ① **标准音里这个词那一段**（离线，句中读音；`timing` 有就用，条数不等就等分估）
+   *   ② **词典发音**（有道 dictvoice，孤立读音；需 downloadFile 白名单含 dict.youdao.com）
+   *   ③ **微信同声传译**（最后兜底；它要求公众平台添加插件）
+   *
+   * ⚠️ 三处都失败才报错 —— 而且报的是"最后一步"的原因。
    */
-  async onWordSpeak() {
-    const { text: w, wi } = this.data.wordSheet
+  async playWordAudio(wi: number, rawWord: string): Promise<void> {
+    const word = String(rawWord ?? '')
     const slide = this.activeSlide()
-    if (!w) return
+    if (!word) return
     this.stopAllSound()
 
-    /** ① 标准音里这个词那一段 */
+    /** ① 标准音切片 */
     const full = slide?.audio?.full
     if (slide && full && wi >= 0) {
       try {
-        /**
-         * ⚠️⚠️ **时间戳要现取一次详情**，不能用 `ensureTiming` 的缓存：
-         *    那个缓存只读 store 里"已经拉过"的详情，第一次点词时通常**还没拉过**
-         *    ⇒ 直接返回 null ⇒ 没有切片 ⇒ 落到插件（而插件没配 ⇒ 点了没声音）。
-         *    详情本身是会话级缓存，重复调用不会多一次网络。
-         */
         const detail = await fetchArticleContent(slide.articleId)
         const items = detail.audio?.timing?.items
         const starts = items && items.length > 0 ? items.map((it) => it.startMs) : null
-        /**
-         * ⚠️⚠️ **条数对不上时也要能出声**（实测真实存在：老时间戳文件是 13 条，
-         *    而 `plainWordsOf` 现在是 14 个词 —— 切词规则改过一次，老文件没重算）。
-         *    这时按**等分**估一段：听到的仍是"这个词附近"的声音，而不是完全没有。
-         */
         const n = slide.words.length
         let seg: { startMs: number; endMs: number } | null = null
         if (starts && wi < n) {
@@ -2163,12 +2143,10 @@ Page({
             const endMs = wi + 1 < n ? (starts[wi + 1] ?? startMs + 600) : startMs + 600
             seg = { startMs, endMs }
           } else {
+            /** ⚠️ 条数对不上（老时间戳文件没重算）⇒ 等分估一段，别直接没声音 */
             const durMs = Number(slide.durationMs) || Math.round(currentAudioDuration() * 1000)
             if (durMs > 0) {
-              seg = {
-                startMs: Math.round((wi / n) * durMs),
-                endMs: Math.round(((wi + 1) / n) * durMs),
-              }
+              seg = { startMs: Math.round((wi / n) * durMs), endMs: Math.round(((wi + 1) / n) * durMs) }
             }
           }
         }
@@ -2180,12 +2158,39 @@ Page({
           }
         }
       } catch {
-        /* 切不出来就落到插件那条路 */
+        /* 切不出来 ⇒ 下一步 */
       }
     }
 
-    /** ② 兜底：词典式孤立读音 */
-    void speak(w).catch((err: Error) => {
+    /** ② 词典发音 */
+    const dictUrl = dictAudioUrl(word, 1)
+    if (dictUrl) {
+      try {
+        await playAudioUrl(dictUrl, '词典发音', () => {})
+        markDictWordKnown(word)
+        return
+      } catch {
+        /* 生僻词 / 白名单没配 ⇒ 下一步 */
+      }
+    }
+
+    /** ③ 插件兜底 */
+    await speak(word)
+  },
+
+  /** ⭐ 「听标准」—— 与词卡那颗喇叭**同一条链路**（别各写一套） */
+  onWordPlayStd() {
+    const { word, wi } = this.data.checkWordSheet
+    void this.playWordAudio(wi, word).catch((err: Error) => {
+      wx.showToast({ title: err?.message || '取不到这个词的发音', icon: 'none', duration: 2500 })
+    })
+  },
+
+
+  /** 弹层里那颗喇叭：一个词的发音（见 playWordAudio 的三级来源） */
+  onWordSpeak() {
+    const { text: w, wi } = this.data.wordSheet
+    void this.playWordAudio(wi, w).catch((err: Error) => {
       wx.showToast({ title: err?.message || '这个词的发音取不到', icon: 'none', duration: 2500 })
     })
   },
@@ -2841,6 +2846,7 @@ Page({
     this.setData({
       checkWordSheet: {
         visible: true,
+        wi,
         word: slide.words[wi] ?? '',
         ipa,
         meaning,

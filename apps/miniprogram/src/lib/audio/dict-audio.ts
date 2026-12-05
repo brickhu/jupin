@@ -1,0 +1,55 @@
+/**
+ * ⭐ **词典发音**（点词时"这个词怎么念"）—— 走有道的公开发音接口。
+ *
+ *     https://dict.youdao.com/dictvoice?audio=<word>&type=1   美音
+ *     https://dict.youdao.com/dictvoice?audio=<word>&type=2   英音
+ *
+ * ## 为什么是它
+ *
+ * 实测过三个候选（2026-12-05）：
+ *   · **有道 dictvoice** ✅ 200 / `audio/mpeg` / 10–11KB，**无需 key**，常用词覆盖好；
+ *   · Free Dictionary API（dictionaryapi.dev）❌ 元数据能取到，音频 URL 返回 403/404；
+ *   · 维基词典（Wikimedia）❌ 连接被重置，且素材多为 **OGG** —— 小程序 iOS 不支持。
+ *   · ECDICT（本项目已在用于 IPA/释义）**没有音频**，只有音标与义项。
+ *
+ * ## ⚠️⚠️ 必须配的一个平台项
+ *
+ * 小程序 → 详情 → 开发设置 → **服务器域名 → downloadFile 合法域名** 里加
+ * **`https://dict.youdao.com`**。
+ *   · 开发者工具勾了「不校验合法域名」时**不用配**，所以本机看着是好的；
+ *   · **真机不校验这一项的话，请求直接失败**（症状又是"点了没声音"）。
+ *   · 我们用的是 `InnerAudioContext.src`（等于下载后播），所以归 **downloadFile** 那一栏。
+ *
+ * ⚠️ 这个文件**只管"拿到能播的地址"**，播放仍由 `lib/audio/play.ts` 那个单例负责
+ *    （共用播放器、代次守卫、区间播放都在那边，不要在这里再建一个 InnerAudioContext）。
+ */
+
+/** 口音：1 = 美音，2 = 英音（与用户 2026-12 的"美音优先"口径一致） */
+export type DictAccent = 1 | 2
+
+/** 常用词才缓存"可用"结论；查不到的词不缓存（下次还可能查得到） */
+const known = new Set<string>()
+
+/** 去掉标点/大小写，只留词典能查的形 */
+export function dictWordOf(raw: string): string {
+  return String(raw ?? '')
+    .replace(/[^A-Za-z'-]/g, '')
+    .trim()
+    .toLowerCase()
+}
+
+export function dictAudioUrl(word: string, accent: DictAccent = 1): string {
+  const w = dictWordOf(word)
+  if (!w) return ''
+  return 'https://dict.youdao.com/dictvoice?audio=' + encodeURIComponent(w) + '&type=' + accent
+}
+
+/** 这个词刚才有没有成功播过（用来决定下次要不要还试词典） */
+export function isDictWordKnown(word: string): boolean {
+  return known.has(dictWordOf(word))
+}
+
+export function markDictWordKnown(word: string): void {
+  const w = dictWordOf(word)
+  if (w) known.add(w)
+}
