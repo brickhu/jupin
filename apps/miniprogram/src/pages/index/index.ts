@@ -743,14 +743,6 @@ Page({
        * ⚠️ `playing` 时顺手把 `slideLoading` / `npBuffering` 清掉 ——
        *    它们是辅助标志，任何一个没清都会让页面永远停在 loading（已踩）。
        */
-      console.info(
-        '[player] ' + st.status +
-        ' article=' + st.articleId +
-        ' pos=' + st.positionMs +
-        ' lv=' + st.level.toFixed(2) +
-        ' env=' + (st.hasEnvelope ? 1 : 0) +
-        ' err=' + st.error,
-      )
       /**
        * ⭐ 整页 loading **不跟音频走**（用户 2026-12-05 定案）：
        *    换屏时**这一屏自己**就是 loading 屏（系统底色 + 转圈），
