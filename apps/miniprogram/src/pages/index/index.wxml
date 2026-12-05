@@ -198,7 +198,8 @@
   -->
   <view wx:if="{{!feedReady || loadingFeed || playerLoading}}" class="boot-load">
     <ui-icon class="boot-spin" name="local:spinner" />
-    <text class="boot-load-t">句子正在加载中</text>
+    <!-- ⚠️ 两种原因分开写：列表没来 vs 音频还在路上 —— 一眼能看出卡在哪一边 -->
+    <text class="boot-load-t">{{!feedReady || loadingFeed ? '句子正在加载中' : '原声加载中…'}}</text>
   </view>
   <view wx:elif="{{slides.length === 0}}" class="state">
     <text class="state-t">{{feedError || '句库里还没有句子'}}</text>

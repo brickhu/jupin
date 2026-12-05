@@ -579,6 +579,8 @@ Page({
      *    （用户 2026-12-05 截图：声音已经在放，页面还停在「句子正在加载中」）。
      */
     playerLoading: false,
+    /** ⭐ 列表侧是否还在加载（与 playLoading 分开，只用于文案区分） */
+    feedLoading: true,
     /**
      * ⭐ **原声加载/播放失败的人话原因**（空 = 正常）。
      * ⚠️ 与 `feedError`（句库列表拉不到）是两件事：一个是"没有句子"，一个是"有句子但没声音"。
@@ -743,7 +745,10 @@ Page({
        *    它们是辅助标志，任何一个没清都会让页面永远停在 loading（已踩）。
        */
       const playerLoading = st.status === 'loading' || st.status === 'buffering'
+      console.info('[player] ' + st.status + ' article=' + st.articleId + ' pos=' + st.positionMs + ' err=' + st.error)
       patch.playerLoading = playerLoading
+      /** ⚠️ 两种 loading 分开显示：一张截图就能看出卡在"列表"还是"音频" */
+      patch.feedLoading = !this.data.feedReady || this.data.loadingFeed
       if (st.status === 'playing' || st.status === 'paused') {
         patch.slideLoading = false
         patch.npBuffering = false
