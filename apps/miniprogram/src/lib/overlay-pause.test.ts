@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
- * ⭐ 浮层登记的计数必须**成对**：多记一次就会"关掉面板后还一直暂停"，
- * 少记一次就是"面板开着却在放声音"（用户面板漏过那次）。
+ * ⭐ 浮层登记的计数必须**成对**：多记一次说明某个组件漏了 hidden / 重复 shown。
+ * ⚠️ 关掉浮层**不恢复原声**（用户 2026-12-05 定）：这里只断言"盖上来时暂停"，
+ *    `overlayHidden()` 不碰播放 —— 恢复只能由用户点句子空白处。
  */
 vi.mock('./player', () => {
   const calls: string[] = []
   return {
     calls,
-    enterOverlay: () => calls.push('enter'),
-    leaveOverlay: () => calls.push('leave'),
+    pause: () => calls.push('pause'),
   }
 })
 
@@ -18,25 +18,28 @@ describe('overlay-pause —— 全局浮层计数', () => {
     vi.resetModules()
   })
 
-  it('显示/隐藏成对：计数回到 0，且 enter/leave 各一次', async () => {
+  it('显示/隐藏成对：计数回到 0；显示时暂停、隐藏时不动播放', async () => {
     const mod = await import('./overlay-pause')
     const player = (await import('./player')) as unknown as { calls: string[] }
     player.calls.length = 0
 
     mod.overlayShown()
     expect(mod.overlayCount()).toBe(1)
+    expect(player.calls).toEqual(['pause'])
+
     mod.overlayHidden()
     expect(mod.overlayCount()).toBe(0)
-    expect(player.calls).toEqual(['enter', 'leave'])
+    /** ⚠️ 隐藏不能有第二个调用 —— 自动恢复已被彻底删掉 */
+    expect(player.calls).toEqual(['pause'])
   })
 
-  it('多扣一次不会把计数扣成负数（否则会错误地提前恢复）', async () => {
+  it('多扣一次不会把计数扣成负数', async () => {
     const mod = await import('./overlay-pause')
     mod.overlayHidden()
     expect(mod.overlayCount()).toBe(0)
   })
 
-  it('两层浮层嵌套：只在最后一层关掉时才 leave', async () => {
+  it('两层浮层嵌套：每次 shown 都确保暂停，hidden 只减计数', async () => {
     const mod = await import('./overlay-pause')
     const player = (await import('./player')) as unknown as { calls: string[] }
     player.calls.length = 0
@@ -44,9 +47,12 @@ describe('overlay-pause —— 全局浮层计数', () => {
     mod.overlayShown()
     mod.overlayShown()
     expect(mod.overlayCount()).toBe(2)
+    expect(player.calls).toEqual(['pause', 'pause'])
+
     mod.overlayHidden()
-    expect(player.calls).toEqual(['enter', 'enter', 'leave'])
+    expect(player.calls).toEqual(['pause', 'pause'])
     mod.overlayHidden()
-    expect(player.calls).toEqual(['enter', 'enter', 'leave', 'leave'])
+    expect(mod.overlayCount()).toBe(0)
+    expect(player.calls).toEqual(['pause', 'pause'])
   })
 })

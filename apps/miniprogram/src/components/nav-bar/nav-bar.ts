@@ -8,6 +8,8 @@ import * as me from '../../lib/store'
 
 /** 首页路径 —— 回首页 / 返回失败时的兜底，只在这里写一次 */
 const HOME_URL = '/pages/index/index'
+/** ⭐ 顶栏双击的判定窗口（ms）—— 单击标题要等它，双击才能成立 */
+const DOUBLE_TAP_MS = 260
 
 /**
  * 组件实例上的**私有字段**（不参与渲染）。
@@ -19,6 +21,10 @@ const HOME_URL = '/pages/index/index'
  */
 interface Internals {
   unsub: (() => void) | null
+  /** 标题区单击的延时（双击判定用） */
+  titleTapTimer: ReturnType<typeof setTimeout> | null
+  /** 顶栏空白 / 状态栏上一次点击的时刻（双击判定用） */
+  lastBlankTapAt: number
 }
 
 /** 组件实例上另外那个私有字段：当前已换址的 fileID（避免换址回来覆盖了新头像） */
@@ -31,6 +37,8 @@ const priv = (ctx: unknown): Internals & AvatarHolder => {
   const p = ctx as Internals & AvatarHolder
   if (p.unsub === undefined) p.unsub = null
   if (p.avatarFileId === undefined) p.avatarFileId = ''
+  if (p.titleTapTimer === undefined) p.titleTapTimer = null
+  if (p.lastBlankTapAt === undefined) p.lastBlankTapAt = 0
   return p
 }
 
@@ -149,8 +157,14 @@ Component({
     },
     detached() {
       // ⚠️ 必须退订：不退的话组件销毁后回调还在跑，里面一句 setData 就报错
-      priv(this).unsub?.()
-      priv(this).unsub = null
+      const p = priv(this)
+      p.unsub?.()
+      p.unsub = null
+      // ⚠️ 双击判定用的延时也要撤：否则组件销毁后还会 triggerEvent
+      if (p.titleTapTimer !== null) {
+        clearTimeout(p.titleTapTimer)
+        p.titleTapTimer = null
+      }
     },
   },
 
@@ -242,9 +256,42 @@ Component({
       })
     },
 
-    /** 标题区点击（只有 dropdown 时才往外抛） */
+    /**
+     * 标题区点击（只有 dropdown 时才往外抛）。
+     *
+     * ⭐⭐ **单击要等一个双击窗口**（用户 2026-12-05 定）：
+     *    顶栏双击 = 回到最新，而标题区也是顶栏的一部分。
+     *    不等的话第一次点击就先把分类面板打开了，第二次点击落在面板遮罩上，
+     *    双击永远不成立。
+     */
     onTitleTap() {
-      if (this.data.dropdown) this.triggerEvent('titleTap')
+      if (!this.data.dropdown) return
+      const p = priv(this)
+      if (p.titleTapTimer !== null) {
+        clearTimeout(p.titleTapTimer)
+        p.titleTapTimer = null
+        this.triggerEvent('barDoubleTap')
+        return
+      }
+      p.titleTapTimer = setTimeout(() => {
+        p.titleTapTimer = null
+        this.triggerEvent('titleTap')
+      }, DOUBLE_TAP_MS)
+    },
+
+    /**
+     * ⭐ 顶栏空白区 / 状态栏点击：**双击**才有效（回到最新），单击什么都不做。
+     * ⚠️ 与标题区分开：标题单击有动作，必须延时判定；空白区没有单击动作，直接数两下。
+     */
+    onBarBlankTap() {
+      const p = priv(this)
+      const now = Date.now()
+      if (now - p.lastBlankTapAt < DOUBLE_TAP_MS) {
+        p.lastBlankTapAt = 0
+        this.triggerEvent('barDoubleTap')
+        return
+      }
+      p.lastBlankTapAt = now
     },
 
     onLeftTap() {

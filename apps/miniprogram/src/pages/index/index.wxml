@@ -5,7 +5,8 @@
   <nav-bar wx:if="{{phase === 'idle'}}" id="nav" title="{{navTitle}}" dropdown="{{true}}" left="avatar"
              opacity="{{chromeOpacity}}" anim="{{chromeAnim}}"
              ring-pct="{{energyPct}}" streak-text="{{streakText}}"
-             title-style="color:{{activeFg}}" bind:titleTap="onOpenCategory" />
+             title-style="color:{{activeFg}}" bind:titleTap="onOpenCategory"
+             bind:barDoubleTap="onBackToLatest" />
   <view wx:else class="rc-head" style="padding-top:{{rcHeadTop}}px;height:{{rcHeadH}}px">
     <view class="rc-head-in">
       <!-- 录音中：红点 + 计时 -->
@@ -193,12 +194,12 @@
     <text class="audio-fail-btn">重试</text>
   </view>
 
-  <!-- ⭐ 「回到最新」：往上滑出去几屏之后出现（无限队列里否则回不到新句） -->
-  <view wx:if="{{backLatest && phase === 'idle'}}" class="back-latest" bindtap="onBackToLatest">
-    <!-- ⚠️ 图标名单里没有 chevron-down（只有 left/right），用 right 转 90° 得到向下 -->
-    <ui-icon class="back-latest-ic" name="mdi:chevron-right" />
-    <text>回到最新</text>
-  </view>
+  <!--
+    -- 给改代码的人 --
+    「回到最新」浮动按钮已去掉（用户 2026-12-05 定）。
+    现在双击**顶部状态条 / 顶栏**（含标题区）回到最近一批新句的起点，
+    见 nav-bar 的 barDoubleTap 与首页的 onBackToLatest。
+  -->
 
   <!--
     ⭐⭐ **统一的加载态**（用户 2026-12-05 定）：

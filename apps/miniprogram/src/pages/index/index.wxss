@@ -1042,32 +1042,6 @@
 }
 .end-tag-n { font-size: 22rpx; opacity: 0.5; }
 
-/* ⭐ 「回到最新」浮动按钮：只在往上滑出新批次之后出现 */
-.back-latest {
-  position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: calc(180rpx + env(safe-area-inset-bottom));
-  z-index: 95;
-  display: inline-flex;
-  align-items: center;
-  gap: 6rpx;
-  padding: 12rpx 28rpx;
-  border-radius: 999rpx;
-  background: var(--tk-primary, #2b142c);
-  color: var(--tk-primary-on, #ffffff);
-  font-size: 24rpx;
-  box-shadow: 0 8rpx 24rpx rgba(0, 0, 0, 0.18);
-}
-.back-latest-ic {
-  width: 28rpx;
-  height: 28rpx;
-  font-size: 28rpx;
-  /* ⚠️ 图标名单里只有 left/right，转 90° 当作"向下" */
-  transform: rotate(90deg);
-}
-
-
 /*
  * ⭐ 原声加载失败条：浮在底部按钮区上方。
  * ⚠️ 不要用 fixed 铺满 —— 句子要照常可见、可读。

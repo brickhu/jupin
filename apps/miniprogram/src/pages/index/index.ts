@@ -26,22 +26,17 @@ import { flushSeen, markArticleSeen, seenArticleIds } from '../../lib/feed-seen'
 import { preloadAudio, preloadAudioNow } from '../../lib/audio/preload'
 import { speak } from '../../lib/audio/tts'
 import {
-  autoPause,
-  autoResume,
-  enterOverlay,
-  leaveOverlay,
-  pauseByUser,
-  pauseForGesture,
+  hasTrack,
+  pause,
   playerDurationMs,
   playerState,
   playTrack,
   resumeByUser,
-  resumeFromGesture,
-  hasTrack,
   retryTrack,
   stop as stopPlayer,
   subscribePlayer,
 } from '../../lib/player'
+import { overlayHidden, overlayShown } from '../../lib/overlay-pause'
 import { dictAudioUrl, markDictWordKnown } from '../../lib/audio/dict-audio'
 import { lookupWord } from '../../lib/api/dict'
 import { attachAvatarSrc } from '../../lib/cloud-file'
@@ -327,9 +322,11 @@ function newScratch() {
       playlistCursor: '',
       /** 下一批游标；null = 到底 */
       playlistNext: null as string | null,
-      /** 冷启动时铺上的旧队列条数（新批次接在它后面，落点也用它） */
-      /** 最近一批新句在队列里的起点（「回到最新」跳这里） */
-      latestIdx: 0,
+      /**
+       * ⭐ **最近一批新句的第一句**（`articleId`）—— 双击顶栏回到这里。
+       * ⚠️ 用 id 不用下标：窗口裁剪会丢掉队首，下标会跟着漂。
+       */
+      latestId: '',
       /** 还没上报的"刷到"（攒一批再发，别每屏一次请求） */
       pendingViews: [] as string[],
       /** ⭐ 首屏自动播是否已经试过一次（只试一次，失败也不重试） */
@@ -343,13 +340,6 @@ function newScratch() {
       /** 每句"我的录音"地址缓存（拿过一次就不再问） */
       /** dock 上一次的签名（句子 + 状态 + 分数）：真的变了才播动画 */
       dockSig: '',
-      /**
-       * ⭐ **手势过阈值时已经把原声暂停了**（用户 2026-12-04 定）。
-       * 回弹要接着播；真的翻页则作废（那一屏会整体 stop + 换 src）。
-       */
-      pausedBySwipe: false,
-      /** ⭐ 手势暂停时停在哪一句（下标）—— 回弹续播只认这一句 */
-      pausedAtIdx: -1,
       /** ⭐ 翻屏已发生、等动画结束后再开播（见 onSwiperAnimFinish） */
       pendingPlay: false,
       /**
@@ -598,8 +588,6 @@ Page({
     poolTotal: 0,
     /** ⭐ 队列里有几句（去重后）—— 与 `poolTotal` 对不上就是补货/去重的问题 */
     queueCount: 0,
-    /** ⭐ 是否显示「回到最新」（往上滑出去几屏之后出现） */
-    backLatest: false,
     /** ⭐ 正在等整条缓冲完（词块做呼吸，且不置灰） */
     npBuffering: false,
     /** ⭐ pb 顶部录音的可播地址（**来自参与记录**，服务端已解析好） */
@@ -921,7 +909,8 @@ Page({
 
     this.scratch.seen = {}
     this.scratch.cards = []
-    this.appendCards(cards)
+    const batch = this.appendCards(cards)
+    this.scratch.latestId = batch.firstId
     this.jumpTo(0, { loadingFeed: false })
     void this.fill()
     await this.ensureFeedReady()
@@ -935,7 +924,7 @@ Page({
   // ── 分类（导航标题下拉）──────────────────────────────────────
   /** 打开分类浮层（第一次打开才拉标签名录） */
   async onOpenCategory() {
-    this.suspendSentence('overlay')
+    overlayShown()
     this.setData({ catVisible: true })
     if (this.data.cats.length > 0 || this.data.catLoading) return
     this.setData({ catLoading: true })
@@ -951,7 +940,7 @@ Page({
 
   onCloseCategory() {
     this.setData({ catVisible: false })
-    this.resumeSentence('overlay')
+    overlayHidden()
   },
 
   /**
@@ -962,6 +951,7 @@ Page({
     const tag = String(e.currentTarget.dataset.tag ?? '')
     if (tag === this.data.category) {
       this.setData({ catVisible: false })
+      overlayHidden()
       return
     }
     /** 换分类要重载整条 feed ⇒ 先停声音 */
@@ -973,6 +963,7 @@ Page({
       lockedId: '',
       feedError: '',
     })
+    overlayHidden()
     this.resetFeed()
     void this.loadFirst()
   },
@@ -991,6 +982,7 @@ Page({
     this.scratch.playlistSeed = ''
     this.scratch.playlistCursor = ''
     this.scratch.playlistNext = null
+    this.scratch.latestId = ''
     this.setData({ hasMore: true, slides: [], active: 0, swiperJump: 0 })
   },
 
@@ -1001,6 +993,7 @@ Page({
     this.setData({ lockedId: '', feedError: '' })
     this.scratch.seen = {}
     this.scratch.cards = []
+    this.scratch.latestId = ''
     this.syncSlides()
     void this.loadFirst()
   },
@@ -1053,8 +1046,10 @@ Page({
   },
 
   onShow() {
-    /** ⭐ 从二级页回来 ⇒ 把挂起的原声从原处接上（用户 2026-12-05 定） */
-    this.resumeSentence('page')
+    /**
+     * ⚠️ **回来不自动续播**（用户 2026-12-05 定）：
+     *    离开时原声已暂停，回到本页仍停在暂停处；继续播放只能由用户点句子空白处。
+     */
     /** 从加入页 / 档案页回来 ⇒ 先把 store 的结论画上，再补一次附近几屏 */
     this.syncNavState()
     this.syncSlides()
@@ -1066,17 +1061,13 @@ Page({
     void this.flushViews()
     void flushBehaviors()
     /**
-     * ⭐ **离开本页 = 挂起，不是停掉**（用户 2026-12-05 定）：
-     *    回来（`onShow`）时从那句停下的位置继续播。
-     * ⚠️ 切后台也走这里 —— 后台继续出声是不对的，挂起正好。
-     */
-    /**
-     * ⭐ 离开本页 = **自动暂停**（`pausedBy: 'auto'`），回来时 `onShow` 自动恢复。
-     * ⚠️ 不要在这里直接 `pauseAudio()`：绕过播放器会让状态停在 `playing`，
-     *    恢复入口就再也不会触发。**页面只对播放器说话**。
+     * ⭐ **离开本页 = 暂停，不是停掉**（用户 2026-12-05 定）：
+     *    位置保留，回到本页时仍停在暂停处；**不会自动续播** —— 恢复只能点句子空白处。
+     * ⚠️ 切后台也走这里 —— 后台继续出声是不对的。
+     * ⚠️ 不要在这里直接 `pauseAudio()`：绕过播放器会让状态停在 `playing`。
      * ⚠️ 也不要清 `playingId`：它决定"这一句是不是当前这句"，词块的灰白全靠它。
      */
-    this.suspendSentence('page')
+    pause()
   },
 
   /**
@@ -1094,11 +1085,17 @@ Page({
   },
 
   /**
-   * ⭐ **回到最新**：跳回最近一批新句的第一条。
-   * ⚠️ 保存的是"最近一批的起点"，不是队尾 —— 队尾是刚取到的、用户还没看的。
+   * ⭐ **回到最新**：双击顶部状态条 / 顶栏（含标题区）触发；浮动按钮已去掉。
+   * ⚠️ 只认**最近一批新句的第一句**（`latestId`），且只在当前在它之前时才跳 ——
+   *    已经在最新或更后面就不动，否则会把用户往回拽。
+   * ⚠️ 用 id 找下标而不是记下标：窗口裁剪（MAX_CARDS）会丢掉队首，旧下标会漂。
    */
   onBackToLatest() {
-    this.jumpTo(this.scratch.latestIdx, { backLatest: false })
+    const id = this.scratch.latestId
+    if (!id) return
+    const at = this.data.slides.findIndex((s) => s.kind === 'story' && s.articleId === id)
+    if (at <= 0 || this.data.active >= at) return
+    this.jumpTo(at)
   },
 
   // ── 取数 ────────────────────────────────────────────────────
@@ -1182,11 +1179,12 @@ Page({
      * ⚠️ **新批次要与已铺上的旧队列去重**（同一句不能在队列里出现两次）；
      *    但"一整批都被去重"时必须强制加 —— 宁可重复，也不能空屏（见 appendCards）。
      */
-    const base = this.scratch.cards.length
     const fresh = cards.filter(
       (c: ArticleCard) => c?.articleId && !this.scratch.cards.some((x: ArticleCard) => x.articleId === c.articleId),
     )
-    this.appendCards(fresh.length > 0 ? fresh : cards, { force: true })
+    const batch = this.appendCards(fresh.length > 0 ? fresh : cards, { force: true })
+    /** ⭐ 这一批的第一句 = 「回到最新」的落点（用 id，裁剪后下标会漂） */
+    this.scratch.latestId = batch.firstId
     /**
      * ⚠️⚠️ **加载完了必须把 `loadingFeed` 关掉**（用户 2026-12-05：声音在播、页面还在
      *    「句子正在加载中」）。列表侧加载的标志只有这里能收尾：
@@ -1259,6 +1257,8 @@ Page({
        */
       let addedTotal = 0
       let rounds = 0
+      /** ⭐ 这一轮补货里**第一句真正加进来的** = 「回到最新」的落点（多轮时取第一轮） */
+      let latestNewId = ''
       while (rounds < 4) {
         rounds++
         const page = await fetchPlaylist({
@@ -1269,15 +1269,15 @@ Page({
         })
         this.scratch.playlistCursor = page.cursor
         this.scratch.playlistNext = page.nextCursor
-        const base = this.scratch.cards.length
-        const added = this.appendCards(page.items)
-        addedTotal += added
-        if (added > 0) this.scratch.latestIdx = base
+        const batch = this.appendCards(page.items)
+        addedTotal += batch.added
+        if (batch.added > 0 && !latestNewId) latestNewId = batch.firstId
         const exhausted = page.nextCursor === null
         this.setData({ hasMore: !exhausted, poolTotal: page.total })
         /** 到底了 / 已经补进足够多（≥6 条）⇒ 停，保持"小批量"的手感 */
         if (exhausted || addedTotal >= 6) break
       }
+      if (latestNewId) this.scratch.latestId = latestNewId
       void this.fill()
       this.scratch.loadMoreRetried = false
     } catch {
@@ -1313,16 +1313,21 @@ Page({
    *
    * ⇒ **首屏永远不去重**：宁可让用户再看到刷过的句子，也不能给他一个空屏。
    *   翻页（loadMore）仍然去重，那里才是它真正的用武之地。
+   *
+   * ⭐ 返回 `firstId` = **这一批真正加进去的第一句**：`syncSlides()` 可能已经裁剪了队首，
+   *    调用方按 `cards[base]` 取下标会取错；在追加过程中抓 id 才不受裁剪影响。
    */
-  appendCards(cards: ArticleCard[], opts: { force?: boolean } = {}): number {
-    if (!this.scratch || this.scratch.destroyed) return 0
+  appendCards(cards: ArticleCard[], opts: { force?: boolean } = {}): { added: number; firstId: string } {
+    if (!this.scratch || this.scratch.destroyed) return { added: 0, firstId: '' }
     let added = 0
+    let firstId = ''
     /** ⚠️ 队列里已有的 articleId：**任何 force 都不许重复插入**（重复 = wx:key 撞车 + 同一句出现两遍） */
     const inQueue = new Set(this.scratch.cards.map((c: ArticleCard) => c.articleId))
     for (const c of cards) {
       if (!c?.articleId) continue
       if (inQueue.has(c.articleId)) continue
       if (!opts.force && this.scratch.seen[c.articleId]) continue
+      if (!firstId) firstId = c.articleId
       this.scratch.seen[c.articleId] = true
       this.scratch.cards.push(c)
       inQueue.add(c.articleId)
@@ -1336,7 +1341,7 @@ Page({
      *    用户看到的就是"打开不自动播语音"，而卡片过一会儿又被别的路径补出来。
      */
     this.syncSlides()
-    return added
+    return { added, firstId }
   },
 
   /** 把 store 的参与记录 / 统计灌进每一屏 */
@@ -1646,22 +1651,13 @@ Page({
     /**
      * ⭐⭐ **过阈值 = 用户真的在换页了 ⇒ 先把原声暂停**（用户 2026-12-04 定）。
      *
-     * `pause()` 只停输出、**保留 `currentTime`**：
-     *   · 回弹到原来那句 ⇒ 从这一刻继续播（见 onSwiperAnimFinish）
-     *   · 真的翻过去     ⇒ onSwiperChange 里 stop + 换 src（播放器自己重置到 0）
-     * ⚠️ 不在这里 `stop()`：stop 会把位置清零，回弹就接不上了。
+     * `pause()` 只停输出、**保留 `currentTime`**：真的翻过去时 onSwiperChange 会
+     * stop + 换 src；回弹到原句也**不会自动续播**（用户 2026-12-05 定）——
+     * 恢复只能点句子空白处。
+     * ⚠️ 必须走播放器（`pause()`），不能直接 `pauseAudio()`：
+     *    直接 pause 的话播放器状态还停在 `playing`，界面与声音就对不上。
      */
-    /**
-     * ⚠️⚠️ **必须走播放器**（`pauseForGesture`），不能直接 `pauseAudio()`：
-     *    直接 pause 的话播放器状态还停在 `playing`，回弹时恢复入口根本不触发
-     *    ⇒ 表现就是"拖到 40px 回弹后不能继续播放"（用户 2026-12-05 报的）。
-     */
-    if (this.data.playingId && !this.data.paused) {
-      pauseForGesture()
-      this.scratch.pausedBySwipe = true
-      /** ⭐ 记下"在哪一句上停的"——换页之后绝不允许再续播它 */
-      this.scratch.pausedAtIdx = this.data.active
-    }
+    pause()
   },
 
   /**
@@ -1698,26 +1694,11 @@ Page({
     /** ⭐ 落屏 ⇒ 顶栏 / 底部按钮从当前透明度淡回 100% */
     this.restoreChrome()
     /**
-     * ⭐⭐ **回弹到原来那句 ⇒ 从暂停处继续播**（用户 2026-12-04 定）。
-     * ⚠️ 判据是 `playingId` 还在原地（换页时 onSwiperChange 已经把它清空 + stop 了），
-     *    所以这里只可能命中"滑了一半又弹回来"这一种情况。
-     * ⚠️ 高亮跟着 `currentTime` 续上（`fromMs` 取播放器当前进度）。
-     */
-    if (this.scratch.pausedBySwipe) {
-      this.scratch.pausedBySwipe = false
-      /**
-       * ⭐ **只有"还在同一句上"才续播**：真的翻页了就不许把上一句放起来
-       *    （用户 2026-12-04 报的"翻到第二句，却听见上一句从 0.05s 接着播"）。
-       */
-      if (this.data.active === this.scratch.pausedAtIdx && this.data.playingId && this.data.paused) {
-        resumeFromGesture()
-        return
-      }
-    }
-    /**
      * ⭐⭐ **翻屏动画结束 ⇒ 才播下一句**（用户 2026-12-04 定）。
      * ⚠️ 与 `onSwiperChange` 里那个"暂停 + 重置"是一对：
      *    那边负责把上一句停干净，这边负责在新画面落定后开播。
+     * ⚠️ 回弹到原句**不续播**（用户 2026-12-05 定）：那一次走了 `pause()`，
+     *    恢复只能由用户点句子空白处。
      */
     if (this.scratch.pendingPlay) {
       this.scratch.pendingPlay = false
@@ -1792,8 +1773,6 @@ Page({
        *    同步写等于告诉 swiper"这就是当前页"，它不会再跟我们抢。
        */
       swiperJump: active,
-      /** ⭐ 往上滑出去几屏就给「回到最新」（只在真的有过新批次时才有意义） */
-      backLatest: this.scratch.latestIdx > 0 && active < this.scratch.latestIdx - 2,
     })
     /** ⭐ 这一屏的进入时刻（停留时长从这里算） */
     if (this.data.activeId !== this.scratch.slideAtId) {
@@ -1830,8 +1809,6 @@ Page({
      *    ③ 清 `loadingId`。
      */
     this.scratch.soundSeq++
-    /** ⭐ 真的翻页了：手势暂停的标记作废（这一屏马上整体 stop） */
-    this.scratch.pausedBySwipe = false
     /**
      * ⭐⭐ **翻页触发的那一刻就把这一句的时间轴清零**（用户 2026-12-04 定）：
      *    不然第二页会拿上一句的 `currentTime` 去判词块。
@@ -1932,8 +1909,8 @@ Page({
    * ⭐ 播 / 暂停 / 继续（点句子空白处、点动作排那颗喇叭都走这里）。
    *
    * ⚠️ 三种情况都只是对**全局播放器**说话，页面不再自己维护播放态：
-   *    · 正在播这一句 ⇒ `pauseByUser()`（保留位置，"唱到哪"冻结）；
-   *    · 暂停中这一句 ⇒ `resumeByUser()`（从原处继续）；
+   *    · 正在播这一句 ⇒ `pause()`（保留位置，"唱到哪"冻结）；
+   *    · 暂停中这一句 ⇒ `resumeByUser()`（**唯一恢复入口**，从原处继续）；
    *    · 别的句子 ⇒ `playSlide()`（换曲目）。
    */
   async togglePlay(index: number) {
@@ -1948,7 +1925,7 @@ Page({
       if (ps.status === 'playing') {
         /** ⭐ 暂停时把"这一段播了多久"带上（累计播放时长靠它） */
         if (ps.positionMs > 0) trackPause(ps.articleId, ps.positionMs)
-        pauseByUser()
+        pause()
         return
       }
     }
@@ -2008,7 +1985,7 @@ Page({
   },
 
   /**
-   * ⭐ **播放 / 暂停这一屏的原声** —— 页面对播放器只做两件事：`playTrack` / `pauseByUser`。
+   * ⭐ **播放 / 暂停这一屏的原声** —— 页面对播放器只做两件事：`playTrack` / `pause`。
    *
    * ⚠️ 页面上**不再持有** playingId / paused / activeWord 的真相：
    *    它们全部来自 `lib/player` 的状态，页面只是把状态镜像到 data 给 WXML 用。
@@ -2057,24 +2034,6 @@ Page({
       if (opts.silent) console.warn('[audio] 首屏自动播放失败：' + ((err as Error).message || ''))
       else wx.showToast({ title: (err as Error).message || '播放失败', icon: 'none' })
     }
-  },
-
-  /**
-   * ⭐⭐ **挂起 / 恢复 = 对全局播放器说话**（用户 2026-12-05 定）。
-   *
-   * ⚠️ 页面不再判断"谁暂停的""暂停到哪"——那些都在 `lib/player` 里：
-   *    · 浮层：`enterOverlay()` / `leaveOverlay()`（可嵌套，最后一个关掉才恢复）；
-   *    · 跳页 / 切后台：`autoPause()` / `autoResume()`。
-   * ⚠️ 只有**自动暂停**会被自动恢复；用户自己点的暂停（`pauseByUser`）不会。
-   */
-  suspendSentence(reason: 'overlay' | 'page'): void {
-    if (reason === 'overlay') enterOverlay()
-    else autoPause()
-  },
-
-  resumeSentence(reason: 'overlay' | 'page'): void {
-    if (reason === 'overlay') leaveOverlay()
-    else autoResume()
   },
 
   /**
@@ -2163,8 +2122,8 @@ Page({
     const raw = slide?.words[wi] ?? ''
     if (!slide || !raw) return
     const clean = raw.replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '') || raw
-    /** 浮层要出来了 ⇒ **挂起**（关闭后从原处继续，不是停掉） */
-    this.suspendSentence('overlay')
+    /** 浮层要出来了 ⇒ **暂停**（关掉后不自动续播，恢复只能点句子空白处） */
+    overlayShown()
     this.setData({
       wordSheet: {
         visible: true,
@@ -2224,7 +2183,7 @@ Page({
 
   onWordClose() {
     this.setData({ 'wordSheet.visible': false })
-    this.resumeSentence('overlay')
+    overlayHidden()
   },
 
   /**
@@ -2501,16 +2460,14 @@ Page({
   onCloseJoined() {
     this.setData({ 'joinedPanel.visible': false })
     /**
-     * ⭐ 面板一关就停掉自动播放的「我的录音」（用户 2026-12-01 定）：
+     * ⭐ 面板一关就停掉「我的录音」那一路（用户 2026-12-01 定）：
      *    否则抽屉已经收起，声音还在响，用户找不到它在哪。
-     * ⚠️ `stopAllSound()` 会把句子原声的"播放中"状态一起清掉 —— 所以这里**先记下来**
-     *    再恢复：面板打开前那句原声正在播的话，关掉面板后应当从原处接着播。
+     * ⚠️ 只停「我的录音」；**不要** `stopAllSound()` —— 它会把句子原声的 `playingId`
+     *    一起清掉，词块灰白与"这一句是不是当前曲目"就丢了。
+     * ⚠️ 关面板**不会**自动恢复句子原声（用户 2026-12-05 定）：恢复只能点句子空白处。
      */
-    /** ⚠️ 只停「我的录音」那一路；**不要** `stopAllSound()` ——
-     *    它会把 `playingId` 一起清掉，随后就没法从原处恢复句子原声了。 */
     stopAudio()
     this.setData({ playingMine: '', paused: this.data.paused })
-    /** ⚠️ 恢复也交给 bottom-sheet 的观察者（它关的时候会注销"盖着"） */
   },
 
   /** 「重新朗读，再次挑战」⇒ 收面板、开录音弹窗（同一个参与流程） */
@@ -2533,8 +2490,8 @@ Page({
   onOpenBoard() {
     const slide = this.activeSlide()
     if (!slide) return
-    /** 跳二级页 ⇒ 挂起（回来时 `onShow` 会接着播） */
-    this.suspendSentence('page')
+    /** 跳二级页 ⇒ 暂停；回来**不自动续播**（恢复只能点句子空白处） */
+    pause()
     void go(ROUTES.leaderboard.url + '?articleId=' + encodeURIComponent(slide.articleId))
   },
 

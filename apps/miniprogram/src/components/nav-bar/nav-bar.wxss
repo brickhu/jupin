@@ -38,6 +38,19 @@
   border-bottom-color: var(--tk-line, #f0f0f0);
 }
 
+/**
+ * ⭐ 状态栏那一条的透明命中区（双击 = 回到最新，见 nav-bar.ts 的 onBarBlankTap）。
+ * ⚠️ 只占状态栏高度（inline height），绝不盖住下面的头像 / 标题。
+ * ⚠️ 必须绝对定位：它是 padding-top 撑出来的那一段，放进 .nv-row 会占掉导航内容的高度。
+ */
+.nv-status-hit {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1;
+}
+
 .nv-row {
   display: flex;
   align-items: center;

@@ -12,6 +12,12 @@
      我们既碰不到它也藏不掉它，只能让开同样的宽度 —— 标题才是**真正**居中的。
 -->
 <view class="nv-root {{solid ? 'nv-root-solid' : ''}}" style="padding-top:{{statusBarHeight}}px;height:{{barHeight}}px;opacity:{{opacity}};transition:{{anim ? 'opacity 220ms ease' : 'none'}};">
+  <!--
+    -- 给改代码的人 --
+    状态栏那一条的透明命中区：双击 = 回到最新（首页用；见 nav-bar.ts 的 onBarBlankTap）。
+    ⚠️ 只覆盖状态栏高度，不挡下面的头像 / 标题。
+  -->
+  <view class="nv-status-hit" style="height:{{statusBarHeight}}px" catchtap="onBarBlankTap"></view>
   <view class="nv-row">
     <view class="nv-side" style="width:{{sideWidth}}px;" bindtap="onLeftTap" hover-class="nv-hover">
       <!--
@@ -52,7 +58,8 @@
       <view wx:if="{{dropdown}}" class="nv-caret"></view>
     </view>
 
-    <view class="nv-side" style="width:{{sideWidth}}px;"></view>
+    <!-- 右侧留白：与左侧等宽，同时兼作双击「回到最新」的命中区 -->
+    <view class="nv-side" style="width:{{sideWidth}}px;" bindtap="onBarBlankTap"></view>
   </view>
 </view>
 

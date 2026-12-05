@@ -22,9 +22,8 @@
  *
  * · `paused` 与 `idle` 的区别是**位置还在**：暂停保留 `positionMs`，
  *   停止清零 —— 歌词视图据此决定"保留灰白"还是"全部回实"。
- * · **谁暂停的**记在 `pausedBy` 里：`'auto'`（切页/浮层）只被 `autoResume()` 恢复、
- *   `'gesture'`（滑动过阈值）只被 `resumeFromGesture()` 恢复、
- *   `'user'`（用户点的）**任何自动入口都不会把它播起来**。
+ * · **恢复只有一个入口**：`resumeByUser()`（用户点句子空白处）。
+ *   切页 / 浮层 / 切后台 / 滑动过阈值都只会**暂停**，**一律不自动续播**（用户 2026-12-05 定）。
  */
 
 import { trackComplete, trackPlay } from './behaviors'
@@ -67,15 +66,6 @@ export interface PlayerState {
   /** 这一句的词数（视图判据需要） */
   words: number
   /**
-   * ⭐ **谁暂停的**（只有对应的恢复入口才会把它接着播）：
-   *   · `'user'`    用户点的暂停 —— 页面切回来**不该**自动响；
-   *   · `'auto'`    浮层 / 二级页 / 切后台 —— 回到本页或关掉浮层时恢复；
-   *   · `'gesture'` 滑动过阈值（顶栏隐藏）—— **回弹到原句**才恢复，翻页则丢弃。
-   * ⚠️ 之前用一个布尔 `autoPaused` 表达，手势暂停只能绕过播放器直接 pause，
-   *    于是播放器状态还停在 playing、回弹时恢复入口根本不触发（用户 2026-12-05 报的）。
-   */
-  pausedBy: '' | 'user' | 'auto' | 'gesture'
-  /**
    * ⭐ **音频加载/播放失败时的人话原因**（`error` 状态下才有值）。
    * ⚠️ 失败必须在**界面上**有状态，不能只写 console：用户听到的是"没声音"，
    *    而 console 他看不到。这是 `status === 'error'` 存在的唯一理由。
@@ -98,7 +88,6 @@ const IDLE: PlayerState = {
   positionMs: 0,
   wordIndex: -1,
   words: 0,
-  pausedBy: '',
   error: '',
   level: 0,
   hasEnvelope: false,
@@ -107,8 +96,6 @@ const IDLE: PlayerState = {
 let state: PlayerState = { ...IDLE }
 let track: Track | null = null
 let ticker: ReturnType<typeof setInterval> | null = null
-/** 浮层嵌套计数：>0 表示有浮层盖着，恢复要等最后一个关掉 */
-let overlayDepth = 0
 const listeners = new Set<(s: PlayerState) => void>()
 
 function emit(patch: Partial<PlayerState>): void {
@@ -119,7 +106,6 @@ function emit(patch: Partial<PlayerState>): void {
     next.positionMs === state.positionMs &&
     next.wordIndex === state.wordIndex &&
     next.words === state.words &&
-    next.pausedBy === state.pausedBy &&
     next.error === state.error &&
     /**
      * ⭐ 响度单独判断：**变化够大就要 emit**（原来把条件写进"全部相等"那一串里，
@@ -141,23 +127,22 @@ function emit(patch: Partial<PlayerState>): void {
 }
 
 /**
- * ⭐⭐ **切后台 / 回前台：播放器自己处理**（用户 2026-12-05 定）。
+ * ⭐⭐ **切后台 = 暂停；回前台不自动恢复**（用户 2026-12-05 定）。
  *
  * ⚠️ 这些事件是 **App 级**的，和页面无关 —— 所以放在播放器里，
  *    任何页面都不需要写 `onHide` 里的暂停代码，也不会漏。
  * ⚠️ 只在**第一次订阅**时注册（订阅 = 有人在用播放器），
  *    这样单测 import 这个模块时不会去碰 `wx`。
- * ⚠️ 只恢复**自动暂停**：用户自己点的暂停，回前台不该自己响（见 `pausedBy`）。
+ * ⚠️ 不要注册 `onAppShow` 去恢复：恢复只能由用户点句子空白处触发。
  */
 let appLifecycleBound = false
 function bindAppLifecycle(): void {
   if (appLifecycleBound) return
   appLifecycleBound = true
   try {
-    if (typeof wx.onAppHide === 'function') wx.onAppHide(() => autoPause())
-    if (typeof wx.onAppShow === 'function') wx.onAppShow(() => autoResume())
+    if (typeof wx.onAppHide === 'function') wx.onAppHide(() => pause())
   } catch {
-    /* 老基础库没有这两个 API：退化成"页面自己调"，不影响主流程 */
+    /* 老基础库没有这个 API：退化成"页面自己调"，不影响主流程 */
   }
 }
 
@@ -261,7 +246,7 @@ export async function playTrack(t: Track, opts: { positionMs?: number } = {}): P
   stopAudio()
   track = t
   const from = Math.max(0, Math.round(opts.positionMs ?? 0))
-  emit({ status: 'loading', articleId: t.articleId, positionMs: from, wordIndex: -1, words: t.words, pausedBy: '', error: '' })
+  emit({ status: 'loading', articleId: t.articleId, positionMs: from, wordIndex: -1, words: t.words, error: '' })
   try {
     await playAudioUrl(
       t.src,
@@ -281,7 +266,7 @@ export async function playTrack(t: Track, opts: { positionMs?: number } = {}): P
     stopTicker()
     stopAudio()
     const msg = (err as Error)?.message || '音频加载失败'
-    emit({ status: 'error', error: msg, pausedBy: '' })
+    emit({ status: 'error', error: msg })
     return
   }
   if (!track || track.articleId !== t.articleId) return
@@ -296,41 +281,17 @@ export async function playTrack(t: Track, opts: { positionMs?: number } = {}): P
   trackPlay(t.articleId)
 }
 
-/** 用户主动暂停（点在播的那一句）：**不会被页面切回来自动恢复** */
-export function pauseByUser(): void {
-  if (state.status !== 'playing') return
-  pauseAudio()
-  stopTicker()
-  emit({ status: 'paused', pausedBy: 'user' })
-}
-
-/** **手势暂停**：滑动过了顶栏隐藏的阈值。回弹到原句时由 `resumeFromGesture()` 恢复。 */
-export function pauseForGesture(): void {
-  if (state.status !== 'playing') return
-  pauseAudio()
-  stopTicker()
-  emit({ status: 'paused', pausedBy: 'gesture' })
-}
-
-/** 手势回弹到原句 ⇒ 从原处继续（只认手势暂停，用户自己的暂停不动它） */
-export function resumeFromGesture(): void {
-  if (state.status !== 'paused' || state.pausedBy !== 'gesture') return
-  resumeAudio()
-  emit({ status: 'playing', pausedBy: '' })
-  startTicker()
-}
-
 /**
- * **自动暂停**：浮层 / 二级页 / 离开前台。
+ * ⭐ **暂停**（保留播放位置）—— 用户点空白、浮层打开、切页、切后台、滑动过阈值都走这里。
  *
- * ⚠️ 只有这种暂停会被 `autoResume()` 恢复 —— 用户自己点的暂停，页面切回来时不自动播。
+ * ⚠️ 播放器**没有任何自动恢复入口**：继续播放只能由用户点句子空白处（`resumeByUser`）。
+ *    「暂停」与「停止」的区别仍然只有位置：暂停保留 `positionMs`，停止清零。
  */
-export function autoPause(): void {
-  if (state.status === 'playing') {
-    pauseAudio()
-    stopTicker()
-    emit({ status: 'paused', pausedBy: 'auto' })
-  }
+export function pause(): void {
+  if (state.status !== 'playing') return
+  pauseAudio()
+  stopTicker()
+  emit({ status: 'paused' })
 }
 
 /**
@@ -350,20 +311,11 @@ export function hasTrack(): boolean {
   return track !== null
 }
 
-/** 用户主动恢复（再点一下那句）：不看 `pausedBy` 是哪一类 */
+/** ⭐ **唯一恢复入口**：用户点句子空白处。 */
 export function resumeByUser(): void {
   if (state.status !== 'paused') return
   resumeAudio()
-  emit({ status: 'playing', pausedBy: '' })
-  startTicker()
-}
-
-/** 自动恢复（返回本页 / 关掉最后一个浮层时） */
-export function autoResume(): void {
-  if (state.status !== 'paused' || state.pausedBy !== 'auto') return
-  if (overlayDepth > 0) return
-  resumeAudio()
-  emit({ status: 'playing', pausedBy: '' })
+  emit({ status: 'playing' })
   startTicker()
 }
 
@@ -372,7 +324,6 @@ export function stop(): void {
   stopTicker()
   stopAudio()
   track = null
-  overlayDepth = 0
   state = { ...IDLE }
   for (const fn of listeners) {
     try {
@@ -381,24 +332,6 @@ export function stop(): void {
       /* ignore */
     }
   }
-}
-
-/** 浮层打开（可嵌套）：第一次进浮层时自动暂停 */
-export function enterOverlay(): void {
-  overlayDepth++
-  autoPause()
-}
-
-/** 浮层关闭：最后一个关掉时自动恢复 */
-export function leaveOverlay(): void {
-  /**
-   * ⚠️ **没有被 enter 过的 leave 不能触发恢复**：同一个面板可能"关闭按钮 + bind:hide"
-   *    各调一次（双路径），计数会一路减到负数，于是别的浮层还开着就恢复了。
-   * ⇒ 只在计数真的从 >0 减到 0 时恢复。
-   */
-  if (overlayDepth <= 0) return
-  overlayDepth--
-  if (overlayDepth === 0) autoResume()
 }
 
 /** 这一句是不是当前曲目 */
