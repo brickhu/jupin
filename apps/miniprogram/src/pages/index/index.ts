@@ -896,10 +896,15 @@ Page({
      * ⚠️ 切后台也走这里 —— 后台继续出声是不对的，挂起正好。
      */
     this.suspendSentence('page')
-    if (!this.scratch.suspendReason) {
-      /** 没在播（或用户自己暂停的）⇒ 该停的照旧停 */
-      stopAudio()
-      this.setData({ playingId: '' })
+    /**
+     * ⚠️⚠️ **这里绝不能清 `playingId`**（用户 2026-12-05 又踩到）：
+     *    `playingId` 是"这一句是不是当前这句"，词块「读到哪」的灰白全靠它。
+     *    清掉 = 把所有词变回全实（看起来就是"跳个页面全黑了"），而且回来也没得继续。
+     * ⇒ 离开只做一件事：**让声音停下来**（paused）；播放态原样保留。
+     */
+    if (isAudioPlaying()) {
+      pauseAudio()
+      this.setData({ paused: true })
     }
   },
 
@@ -1986,6 +1991,8 @@ Page({
     if (this.scratch.suspendReason !== reason) return
     this.scratch.suspendReason = ''
     if (!this.data.paused) return
+    /** ⭐ 暂停时冻结的"读到第几个词"——恢复时原样保留，别让它闪一帧全实 */
+    const frozenWord = this.data.activeWord
     const slide = this.activeSlide()
     const at = this.scratch.suspendAtMs
     this.scratch.suspendAtMs = 0
@@ -2012,6 +2019,8 @@ Page({
         )
         if (this.data.playingId !== slide.articleId) return
         this.startKaraoke(slide, this.scratch.timing[slide.articleId] ?? null)
+        /** ⭐ `startKaraoke` 会把 activeWord 重置成"还没开始"的哨兵 —— 恢复时要复原 */
+        if (frozenWord >= 0) this.setData({ activeWord: frozenWord })
       } catch {
         /* 恢复失败就当没播过（不弹错，用户还能再点一下） */
       }
