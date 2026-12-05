@@ -81,6 +81,13 @@ export interface PlayerState {
    *    而 console 他看不到。这是 `status === 'error'` 存在的唯一理由。
    */
   error: string
+  /**
+   * ⭐ **当前这一帧的响度（0..1）** —— 由包络（`track.levels`）按播放位置反查。
+   * ⚠️ 为什么放在播放器里：位置只有它知道；页面自己起一个 40ms 定时器去读，
+   *    一旦 `scratch.timing` 里没有这条（换屏/缓存命中路径不同）就永远读不到，
+   *    表现就是"光不跟声音动"（用户 2026-12-05 真机反馈）。
+   */
+  level: number
 }
 
 const IDLE: PlayerState = {
@@ -91,6 +98,7 @@ const IDLE: PlayerState = {
   words: 0,
   pausedBy: '',
   error: '',
+  level: 0,
 }
 
 let state: PlayerState = { ...IDLE }
@@ -109,7 +117,8 @@ function emit(patch: Partial<PlayerState>): void {
     next.wordIndex === state.wordIndex &&
     next.words === state.words &&
     next.pausedBy === state.pausedBy &&
-    next.error === state.error
+    next.error === state.error &&
+    Math.abs(next.level - state.level) >= 0.02
   ) {
     return
   }
@@ -185,14 +194,20 @@ function startTicker(): void {
     } else if (track.durationMs > 0) {
       idx = Math.min(n - 1, Math.floor((ms / track.durationMs) * n))
     }
+    /** ⭐ 响度：按当前帧反查包络（没有包络就是 0，页面会退回呼吸动画） */
+    let level = 0
+    if (track.frameMs > 0 && track.levels.length > 0) {
+      const fi = Math.min(track.levels.length - 1, Math.max(0, Math.floor(ms / track.frameMs)))
+      level = Math.max(0, Math.min(1, Number(track.levels[fi]) || 0))
+    }
     const done = track.durationMs > 0 && ms >= track.durationMs - 60
-    emit({ positionMs: ms, wordIndex: done ? n : idx })
+    emit({ positionMs: ms, wordIndex: done ? n : idx, level })
     if (done) {
       /** ⭐ 播到结尾 = 完播（完播率的分子）。只有自然播完才算，手动停不算 */
       trackComplete(track.articleId)
       stop()
     }
-  }, 100)
+  }, 50)
 }
 
 /**

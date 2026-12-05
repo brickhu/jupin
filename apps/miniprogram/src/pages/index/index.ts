@@ -381,8 +381,6 @@ function newScratch() {
       avatars: {} as Record<string, { at: number; list: string[] }>,
       /** 录音计时器（页面级四态的计时显示） */
       recTimer: null as ReturnType<typeof setInterval> | null,
-      /** ⭐ 渐变光的 40ms 节拍器（跟随响度包络，见 startGlowTicker） */
-      glowTimer: null as ReturnType<typeof setInterval> | null,
       recStartedAt: 0,
       /** 抹除确认框是否已经开着（防重入） */
       discardModalOpen: false,
@@ -757,7 +755,13 @@ Page({
        * ⚠️ `playing` 时顺手把 `slideLoading` / `npBuffering` 清掉 ——
        *    它们是辅助标志，任何一个没清都会让页面永远停在 loading（已踩）。
        */
-      console.info('[player] ' + st.status + ' article=' + st.articleId + ' pos=' + st.positionMs + ' err=' + st.error)
+      console.info(
+        '[player] ' + st.status +
+        ' article=' + st.articleId +
+        ' pos=' + st.positionMs +
+        ' lv=' + st.level.toFixed(2) +
+        ' err=' + st.error,
+      )
       /**
        * ⭐ 整页 loading **不跟音频走**（用户 2026-12-05 定案）：
        *    换屏时**这一屏自己**就是 loading 屏（系统底色 + 转圈），
@@ -773,21 +777,14 @@ Page({
       const audioError = st.status === 'error' ? st.error || '原声加载失败' : ''
       if (this.data.audioError !== audioError) this.setData({ audioError })
       /**
-       * ⭐⭐ **底部渐变光跟着响度走**（用户 2026-12-05：动画不明显、范围太小）。
-       *
-       * ⚠️ 之前 `npLevel` 只有初值 0.8、**从来没有更新过** —— 那团光其实是静止的，
-       *    看起来当然"看不到"。
-       * ⚠️ 包络（`timing.levels`）是按帧存的：用播放位置反查当前帧，
-       *    再映射到 **0.3 → 1.0**（原来的范围只有 0.8 一个值）。
+       * ⭐⭐ **渐变光跟拍**：响度由**播放器**按播放位置从包络里取（见 lib/player 的 ticker），
+       *    页面只做映射。⚠️ 以前页面自己起 40ms 定时器读 `scratch.timing`，
+       *    但换屏/命中缓存等路径下那条缓存可能没有 ⇒ 永远读不到 ⇒ "光不跟声音动"。
        */
-      /**
-       * ⭐ **渐变光跟拍**：播放器每 100ms 才 emit 一次（10fps），那个频率看着像"没在动"。
-       *    ⇒ 播放中用 40ms 自己的节拍器读同一份包络（`timing.levels` + 播放位置）。
-       */
-      if (st.status === 'playing' && st.articleId) {
-        this.startGlowTicker(st.articleId)
-      } else {
-        this.stopGlowTicker()
+      if (st.status === 'playing') {
+        if (this.data.npBreath !== false) this.setData({ npBreath: false })
+        /** 0.25 → 1，并对响度开方（语音包络峰值尖，线性映射大部分时间偏暗） */
+        patch.npLevel = Math.round((0.25 + 0.75 * Math.sqrt(Math.max(0, Math.min(1, st.level)))) * 100) / 100
       }
       /** ⭐ 所有字段算完，**一次** setData（见上面那条说明） */
       this.setData(patch)
@@ -1034,7 +1031,6 @@ Page({
       this.scratch.unsub = null
       this.scratch.unsubPlayer?.()
       this.scratch.unsubPlayer = null
-      this.stopGlowTicker()
     }
     stopAudio()
     this.stopRecTimer()
@@ -1659,38 +1655,6 @@ Page({
       this.scratch.pausedBySwipe = true
       /** ⭐ 记下"在哪一句上停的"——换页之后绝不允许再续播它 */
       this.scratch.pausedAtIdx = this.data.active
-    }
-  },
-
-  /** 渐变光节拍器：40ms 读一次响度包络（只读内存，不发请求） */
-  startGlowTicker(articleId: string): void {
-    const env = this.scratch.timing[articleId]
-    if (!env || env.frameMs <= 0 || env.levels.length === 0) {
-      /** 没有包络 ⇒ 走呼吸动画（`npBreath`） */
-      if (!this.data.npBreath) this.setData({ npBreath: true })
-      return
-    }
-    if (this.data.npBreath) this.setData({ npBreath: false })
-    if (this.scratch.glowTimer !== null) return
-    this.scratch.glowTimer = setInterval(() => {
-      if (this.scratch.destroyed) return
-      const st = playerState()
-      if (st.status !== 'playing' || st.articleId !== articleId) return
-      const idx = Math.min(env.levels.length - 1, Math.max(0, Math.floor(st.positionMs / env.frameMs)))
-      const lv = Math.max(0, Math.min(1, Number(env.levels[idx]) || 0))
-      /**
-       * ⚠️ 映射到 **0.25 → 1**，并对 lv 开方：语音包络的峰值很尖，
-       *    线性映射会让大部分时间都停在暗处（看起来像"没跟随"）。
-       */
-      const next = Math.round((0.25 + 0.75 * Math.sqrt(lv)) * 100) / 100
-      if (Math.abs(next - this.data.npLevel) >= 0.02) this.setData({ npLevel: next })
-    }, 40)
-  },
-
-  stopGlowTicker(): void {
-    if (this.scratch.glowTimer !== null) {
-      clearInterval(this.scratch.glowTimer)
-      this.scratch.glowTimer = null
     }
   },
 
