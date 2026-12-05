@@ -58,9 +58,12 @@ for (const f of files) {
       headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token },
       body: JSON.stringify(raw),
     })
-    if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + (await res.text()).slice(0, 120))
+    const body = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + JSON.stringify(body).slice(0, 160))
     ok++
-    console.log(`  ✓ ${id}`)
+    /** ⭐ 服务端把入库后的词数回给我们：就是"确实写进去了"的证据 */
+    const back = Number(body?.readBack ?? 0)
+    console.log(`  ✓ ${id} 入库 ${back} 词`)
   } catch (err) {
     fail++
     console.log(`  ✗ ${id} ${err.message}`)

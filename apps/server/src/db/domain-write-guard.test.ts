@@ -78,6 +78,8 @@ const P = {
   userLevel: 'apps/server/src/services/user-level.ts',
   /** ⭐ 行为事件（播放量 / 完播率 / 停留） */
   articleEvents: 'apps/server/src/services/article-events.ts',
+  /** ⭐ 逐词时间戳 / 响度包络（articles.timing） */
+  articleTiming: 'apps/server/src/services/article-timing.ts',
 } as const
 
 interface TableRule {
@@ -199,6 +201,10 @@ const COLUMN_OWNERS: Record<string, Record<string, string[]>> = {
   articles: {
     // 难度派生列：schema 注释要求「只由 syncArticleIndex 物化」（docs 1.8）
     difficulty: [P.articleIndex],
+    /**
+     * ⭐ 逐词时间戳/响度包络：只由 article-timing.ts 写（列优先于对象存储）。
+     */
+    timing: [P.articleTiming],
     /**
      * ⭐ 播放量（全站、**不去重**）：只由 article-events 按 `play` 事件累加。
      * ⚠️ 它是冗余计数，真相在 `article_events` 里 —— 重算也只能走同一个服务。

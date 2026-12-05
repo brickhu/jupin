@@ -298,6 +298,17 @@ export const articles = mysqlTable('articles', {
    */
   theme: json('theme').$type<ArticleTheme>(),
   /**
+   * ⭐⭐ **逐词时间戳 + 响度包络**（`{ items, frameMs, levels }`）。
+   *
+   * ⚠️⚠️ 为什么进库而不是放对象存储（用户 2026-12-05）：
+   *    这份 JSON 每句只有 1–2 KB，而对象存储那条路在云上**写进去了却读回 0 字节**
+   *    （实测：`put` 成功、`get` 拿到空 body）—— 逐词高亮与底部渐变光全部依赖它，
+   *    一旦拿不到就退化成"估算"和"不跟拍"。
+   *    ⇒ 放列里：一次 UPDATE 就生效，读详情时同一行带出来，没有第二个存放点。
+   */
+  timing: json('timing').$type<{ items: { startMs: number; endMs: number }[]; frameMs?: number; levels?: number[] }>(),
+
+  /**
    * ⭐⭐ **播放量**（全站累计，**不去重**）—— 用户 2026-12-05 定。
    *
    * 口径：**点一次播放 = +1**（连播两遍算两次，与抖音/Spotify 一致）。

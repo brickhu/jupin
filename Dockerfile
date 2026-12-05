@@ -80,22 +80,29 @@ WORKDIR /app
 # ⚠️ 为什么服务端必须能解码：小程序录出来的是 **mp3**（RECORD_SPEC），
 #    而讯飞只吃 16k/16bit/单声道**裸 PCM** ⇒ 每次提交都要真转一次码。
 #    （开发者工具还会给 WebM/Opus，所以解码器面要宽。）
-# ⚠️⚠️ **这一层是云上构建的瓶颈**（2026-12-04 实测）：
-#    `apk add ffmpeg` 要装 **119 个包 / 111 MiB**（alpine 的 ffmpeg 把 x265、shaderc、
-#    vulkan、x11 全拖进来了），而默认源 `dl-cdn.alpinelinux.org` 在国内构建机上
-#    每个包几十秒到几分钟 ⇒ 整层跑 **33 分钟**仍装不完，最终被构建超时杀掉（版本 jupin-030）。
-# ⇒ 换**阿里云镜像**（实测 6 倍以上），并**保留官方源兜底**：
-#    apk 会把多个仓库的索引合并，镜像站缺包时仍能回落到官方源。
+#
+# ⚠️⚠️ **这一层是云上构建最脆的地方**（两次真事故）：
+#    · 官方源 `dl-cdn.alpinelinux.org`：国内构建机每包几十秒 ⇒ 33 分钟超时（jupin-030）；
+#    · 只写阿里云：2026-12-05 云上构建直接 `exit code: 1`（连不到/缺包），**整次部署失败**。
+#    ⇒ 现在**逐个源试**，任一成功即走：腾讯云（云托管就在腾讯云内，命中率最高）
+#      → 阿里云 → 华为云 → 官方源。每个源单独 `apk update`，失败就换下一个。
 # ⚠️ 版本号**现取** `/etc/alpine-release`，不要写死 —— 基础镜像升级后写死会 404。
 RUN set -eux; \
     ver="$(cut -d. -f1,2 /etc/alpine-release)"; \
-    printf '%s\n' \
-      "https://mirrors.aliyun.com/alpine/v${ver}/main" \
-      "https://mirrors.aliyun.com/alpine/v${ver}/community" \
-      "https://dl-cdn.alpinelinux.org/alpine/v${ver}/main" \
-      "https://dl-cdn.alpinelinux.org/alpine/v${ver}/community" \
-      > /etc/apk/repositories; \
-    apk add --no-cache ffmpeg
+    ok=0; \
+    for host in \
+        "https://mirrors.cloud.tencent.com/alpine" \
+        "https://mirrors.aliyun.com/alpine" \
+        "https://repo.huaweicloud.com/alpine" \
+        "https://dl-cdn.alpinelinux.org/alpine" \
+    ; do \
+      echo "== 尝试源: $host =="; \
+      printf '%s\n' "$host/v${ver}/main" "$host/v${ver}/community" > /etc/apk/repositories; \
+      if apk update && apk add --no-cache ffmpeg; then ok=1; break; fi; \
+      echo "== 源失败，换下一个: $host =="; \
+      rm -rf /var/cache/apk/*; \
+    done; \
+    test "$ok" = "1"
 
 ENV NODE_ENV=production
 ENV PORT=3000

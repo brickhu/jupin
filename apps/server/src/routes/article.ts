@@ -1,3 +1,5 @@
+import { normalizeTiming, timingOf } from '../services/article-timing'
+import type { ArticleTiming } from '../services/article-timing'
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
 import { eq } from 'drizzle-orm'
 import { normalizeLevel, normalizeTags } from '@jushuo/shared'
@@ -118,7 +120,7 @@ const articleDetailRoute = createRoute({
    */
   const baseAudio: StandardAudio | null = await standardAudioOf(article)
   /** ⭐ 逐词时间戳并入详情（体积很小，见 shared 的 ArticleAudioDetail 说明） */
-  const timing = await readArticleTiming(content.id)
+  const timing = await readArticleTiming(content.id, (article as { timing?: unknown }).timing)
   const audio: ArticleAudioDetail | null = baseAudio ? { ...baseAudio, timing } : null
 
   /**
@@ -155,12 +157,18 @@ const articleDetailRoute = createRoute({
  *    落成 `content/audio/<id>.json`）；本机读盘、云端读对象存储，与音频同源。
  * ⚠️ 没有这个文件（老内容 / 还没跑）⇒ **404**，客户端退回"按时长估算"的高亮。
  */
-/** ⭐ 读标准音的逐词时间戳（内容侧文件；没有就 null）—— 详情与 /timing 共用这一份 */
-async function readArticleTiming(id: string): Promise<{
-  items: { startMs: number; endMs: number }[]
-  frameMs?: number
-  levels?: number[]
-} | null> {
+/**
+ * ⭐ 读这一句的逐词时间戳 / 响度包络 —— **仓库列优先，内容文件兜底**。
+ *
+ * ⚠️⚠️ 为什么列优先（用户 2026-12-05）：对象存储那条路在云上"写进去了读回 0 字节"，
+ *    而云端镜像里又没有 `content/` —— 结果 `audio.timing` 恒为 null，
+ *    真机上逐词高亮只能估算、渐变光完全不跟拍，且**没有任何报错**。
+ *    现在主存 `articles.timing`（1–2KB/句），文件只作为老数据的兜底。
+ */
+async function readArticleTiming(id: string, column?: unknown): Promise<ArticleTiming | null> {
+  const fromColumn = timingOf(column)
+  if (fromColumn) return fromColumn
+
   const key = 'content/audio/' + id + '.json'
   let bytes = await readStaticFile(key)
   if (!bytes) {
@@ -172,27 +180,11 @@ async function readArticleTiming(id: string): Promise<{
   }
   if (!bytes) return null
   try {
-    const parsed = JSON.parse(Buffer.from(bytes).toString('utf8')) as { items?: unknown; frameMs?: unknown; levels?: unknown }
-    const raw = Array.isArray(parsed.items) ? parsed.items : []
-    const items = raw
-      .map((it) => {
-        const o = it as { startMs?: unknown; endMs?: unknown }
-        return { startMs: Number(o.startMs), endMs: Number(o.endMs) }
-      })
-      .filter((it) => Number.isFinite(it.startMs) && Number.isFinite(it.endMs) && it.endMs > it.startMs)
-    if (items.length === 0) return null
-    const frameMs = Number(parsed.frameMs)
-    const rawLevels = parsed.levels
-    const levels = Array.isArray(rawLevels)
-      ? rawLevels.map((v) => Number(v)).filter((v) => Number.isFinite(v) && v >= 0 && v <= 1)
-      : []
-    return levels.length > 0 && Number.isFinite(frameMs) && frameMs > 0 ? { items, frameMs, levels } : { items }
+    return normalizeTiming(JSON.parse(Buffer.from(bytes).toString('utf8')))
   } catch {
     return null
   }
 }
-
-
 
 /**
  * ⭐ **参与者 / 榜单**（`GET /api/article/{id}/participations`）。

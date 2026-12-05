@@ -7,7 +7,7 @@ import { db } from '../db'
 import { articles } from '../db/schema'
 import { env } from '../env'
 import { ArticleTextImmutableError, contentColumnsOf, saveArticleContent } from '../services/article-content'
-import { getStorage } from '../storage'
+import { saveArticleTiming } from '../services/article-timing'
 import { attachLocalStandardAudio } from '../services/standard-audio'
 import { articleRefsOf, deleteArticle } from '../services/article-delete'
 import { storeStandardAudio } from '../services/standard-audio'
@@ -390,7 +390,6 @@ const adminTimingRoute = createRoute({
   responses: {
     200: { content: { 'application/json': { schema: AdminAudioUploadResponseSchema } }, description: '成功' },
     400: errorResponse('items 为空 / 时间戳非法'),
-    500: errorResponse('写对象存储失败'),
   },
 })
 
@@ -402,23 +401,18 @@ adminRoutes.openapi(adminTimingRoute, async (c) => {
   )
   if (items.length === 0) return c.json({ ok: false, error: 'items 为空（至少一条合法时间戳）' }, 400)
 
-  const payload: { items: { startMs: number; endMs: number }[]; frameMs?: number; levels?: number[] } = { items }
-  const frameMs = Number(body.frameMs)
-  const levels = (body.levels ?? []).map(Number).filter((v) => Number.isFinite(v) && v >= 0 && v <= 1)
-  if (levels.length > 0 && Number.isFinite(frameMs) && frameMs > 0) {
-    payload.frameMs = frameMs
-    payload.levels = levels
-  }
-
-  const key = 'content/audio/' + id + '.json'
-  try {
-    await getStorage().put(key, new TextEncoder().encode(JSON.stringify(payload)))
-    console.log(`[admin] 时间戳已上传 id=${id}（${items.length} 词 / ${payload.levels?.length ?? 0} 帧）`)
-    return c.json({ ok: true, data: { id, accent: 'us', audioKey: key, bytes: items.length } }, 200)
-  } catch (err) {
-    console.error('[admin] 时间戳写入失败：' + (err as Error).message)
-    return c.json({ ok: false, error: '时间戳写入失败：' + (err as Error).message }, 500)
-  }
+  const timing = await saveArticleTiming(id, body)
+  if (!timing) return c.json({ ok: false, error: 'items 为空（至少一条合法时间戳）' }, 400)
+  console.log(`[admin] 时间戳已入库 id=${id}（${timing.items.length} 词 / ${timing.levels?.length ?? 0} 帧）`)
+  return c.json(
+    {
+      ok: true,
+      data: { id, accent: 'us', audioKey: 'articles.timing', bytes: timing.items.length },
+      readBack: timing.items.length,
+      readError: '',
+    } as never,
+    200,
+  )
 })
 
 /**
