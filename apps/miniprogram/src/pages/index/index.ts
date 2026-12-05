@@ -343,7 +343,8 @@ Page({
     dockBg: '#ffffff',
     dockAnim: false,
     /** 点词释义的底部弹层 */
-    wordSheet: { visible: false, text: '', ipa: '', meaning: '', tip: '' },
+    /** ⚠️ `wi` = 这个词在句子里的下标（算标准音那一段要用它） */
+    wordSheet: { visible: false, text: '', ipa: '', meaning: '', tip: '', wi: -1 },
     /** checked 态：点词弹层（讯飞逐词结果） */
     checkWordSheet: {
       visible: false,
@@ -2060,7 +2061,7 @@ Page({
     const clean = raw.replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '') || raw
     /** 浮层要出来了 ⇒ 先停声音 */
     this.stopAllSound()
-    this.setData({ wordSheet: { visible: true, text: clean, ipa: '', meaning: '查询中…', tip: '' } })
+    this.setData({ wordSheet: { visible: true, text: clean, ipa: '', meaning: '查询中…', tip: '', wi } })
     try {
       const detail = await fetchArticleContent(slide.articleId)
       const w = detail.words?.[wi]
@@ -2072,13 +2073,14 @@ Page({
             ipa: w.ipa || '',
             meaning: w.meaning || '这个词在这句里没有释义',
             tip: w.tip || '',
+            wi,
           },
         })
       } else {
-        this.setData({ wordSheet: { visible: true, text: clean, ipa: '', meaning: '词库里没有这个词', tip: '' } })
+        this.setData({ wordSheet: { visible: true, text: clean, ipa: '', meaning: '词库里没有这个词', tip: '', wi } })
       }
     } catch {
-      this.setData({ wordSheet: { visible: true, text: clean, ipa: '', meaning: '没连上服务器，再点一次', tip: '' } })
+      this.setData({ wordSheet: { visible: true, text: clean, ipa: '', meaning: '没连上服务器，再点一次', tip: '', wi } })
     }
   },
 
@@ -2118,10 +2120,44 @@ Page({
   },
 
 
-  /** 弹层里那颗喇叭：孤立读音（微信同声传译插件，不是整句标准音） */
-  onWordSpeak() {
-    const w = this.data.wordSheet.text
+  /**
+   * ⭐ **弹层里那颗喇叭：先切标准音里"这个词那一段"，插件只作兜底**。
+   *
+   * ⚠️⚠️ 顺序是有讲究的（用户 2026-12-05 报"点词没声音"）：
+   *    ① **标准音切片**：零外部依赖 —— 音频本来就在本地（`ensureLocalAudio`），
+   *       时间戳来自句子的 `timing`（`ensureTiming`）。而且听到的是**句中的读音**
+   *       （连读/弱读都对），比词典式孤立读音更贴近"这句话怎么念"。
+   *    ② 回退 **微信同声传译**：只在没有时间戳 / 没有标准音时才走它。
+   *       它需要公众平台添加插件（代码之外的一次性配置），
+   *       而那条配置没做时的症状正是"点了没声音"。
+   */
+  async onWordSpeak() {
+    const { text: w, wi } = this.data.wordSheet
+    const slide = this.activeSlide()
     if (!w) return
+    this.stopAllSound()
+
+    /** ① 标准音里这个词那一段 */
+    const full = slide?.audio?.full
+    if (slide && full && wi >= 0) {
+      try {
+        const env = await this.ensureTiming(slide.articleId)
+        const starts = env?.starts
+        if (starts && starts.length === slide.words.length && wi < starts.length) {
+          const startMs = starts[wi] ?? 0
+          const endMs = wi + 1 < starts.length ? (starts[wi + 1] ?? startMs + 600) : startMs + 600
+          const src = await ensureLocalAudio(full, slide.audio!.kind)
+          if (src) {
+            await playAudioUrl(src, '这个词', () => {}, { startMs, endMs })
+            return
+          }
+        }
+      } catch {
+        /* 切不出来就落到插件那条路 */
+      }
+    }
+
+    /** ② 兜底：词典式孤立读音 */
     void speak(w).catch((err: Error) => {
       wx.showToast({ title: err?.message || '这个词的发音取不到', icon: 'none', duration: 2500 })
     })
