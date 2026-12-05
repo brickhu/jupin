@@ -127,9 +127,17 @@
 
   <view wx:if="{{phase !== 'idle'}}" class="swipe-block" catchtouchmove="noop" bindtap="onBlankTap"></view>
 
-  <!-- ⭐ 原声播放时：页面底部的多色渐变呼吸光（参考设计：紫/绿/蓝） -->
+  <!--
+    ⭐⭐ 原声播放时：底部的三团光（用户 2026-12-05：三团各自要有"自运动"）。
+    ⚠️ 原来是**一个**元素挂三团径向渐变 —— 只能整体漂移，三团永远同步，像一张图在平移。
+    ⇒ 拆成三个独立元素，各自有周期/方向/相位都不同的动画；包络亮度仍由外层统一驱动。
+  -->
   <view class="np-glow {{playingId !== '' && !paused ? 'np-glow-on' : ''}} {{npBreath ? 'np-glow-breath' : ''}}"
-        style="--np-opacity:{{npLevel}};--np-c1:{{glowColors[0]}};--np-c2:{{glowColors[1]}};--np-c3:{{glowColors[2]}}"></view>
+        style="--np-opacity:{{npLevel}};--np-c1:{{glowColors[0]}};--np-c2:{{glowColors[1]}};--np-c3:{{glowColors[2]}}">
+    <view class="np-blob np-blob-1"></view>
+    <view class="np-blob np-blob-2"></view>
+    <view class="np-blob np-blob-3"></view>
+  </view>
 
   <view wx:if="{{slides.length > 0 && !onEnding && phase === 'idle' && !slideLoading}}" class="dock"
         style="color:{{dockFg}};--dock-bg:{{dockBg}};opacity:{{chromeOpacity}}">
