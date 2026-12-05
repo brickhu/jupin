@@ -7,6 +7,7 @@ import { db } from '../db'
 import { articles } from '../db/schema'
 import { env } from '../env'
 import { ArticleTextImmutableError, contentColumnsOf, saveArticleContent } from '../services/article-content'
+import { getStorage } from '../storage'
 import { attachLocalStandardAudio } from '../services/standard-audio'
 import { articleRefsOf, deleteArticle } from '../services/article-delete'
 import { storeStandardAudio } from '../services/standard-audio'
@@ -355,6 +356,69 @@ adminRoutes.openapi(adminDeleteRoute, async (c) => {
   }
   console.log(`[admin] 删除句子 id=${id}（无任何用户数据）`)
   return c.json({ ok: true, data: { id, refs } }, 200)
+})
+
+/**
+ * ⭐⭐ **上传逐词时间戳 + 响度包络**（`content/audio/<id>.json`）。
+ *
+ * ⚠️⚠️ 这条接口是为一个真实的缺失补的（用户 2026-12-05）：
+ *    标准音（mp3）走 `/articles/{id}/audio` 进对象存储，但**时间戳/包络那份 JSON
+ *    从来没有被传到云端** —— 云端详情接口 `audio.timing` 一直是 null。
+ *    表现：真机上逐词高亮只能"按时长估算"、底部渐变光完全没有响度数据（不跟拍）。
+ *    ⚠️ 而本机（读盘 `content/audio/`）一切正常 ⇒ 典型的"本地好、云端没同步"。
+ */
+const adminTimingRoute = createRoute({
+  method: 'post',
+  path: '/articles/{id}/timing',
+  tags: ['内容管理'],
+  summary: '上传这一句的逐词时间戳 / 响度包络（JSON）',
+  security: [{ adminToken: [] }],
+  request: {
+    params: z.object({ id: z.string() }),
+    body: {
+      content: {
+        'application/json': {
+          schema: z.object({
+            items: z.array(z.object({ startMs: z.number(), endMs: z.number() })),
+            frameMs: z.number().optional(),
+            levels: z.array(z.number()).optional(),
+          }),
+        },
+      },
+    },
+  },
+  responses: {
+    200: { content: { 'application/json': { schema: AdminAudioUploadResponseSchema } }, description: '成功' },
+    400: errorResponse('items 为空 / 时间戳非法'),
+    500: errorResponse('写对象存储失败'),
+  },
+})
+
+adminRoutes.openapi(adminTimingRoute, async (c) => {
+  const id = c.req.param('id')
+  const body = c.req.valid('json')
+  const items = (body.items ?? []).filter(
+    (it) => Number.isFinite(it.startMs) && Number.isFinite(it.endMs) && it.endMs > it.startMs,
+  )
+  if (items.length === 0) return c.json({ ok: false, error: 'items 为空（至少一条合法时间戳）' }, 400)
+
+  const payload: { items: { startMs: number; endMs: number }[]; frameMs?: number; levels?: number[] } = { items }
+  const frameMs = Number(body.frameMs)
+  const levels = (body.levels ?? []).map(Number).filter((v) => Number.isFinite(v) && v >= 0 && v <= 1)
+  if (levels.length > 0 && Number.isFinite(frameMs) && frameMs > 0) {
+    payload.frameMs = frameMs
+    payload.levels = levels
+  }
+
+  const key = 'content/audio/' + id + '.json'
+  try {
+    await getStorage().put(key, new TextEncoder().encode(JSON.stringify(payload)))
+    console.log(`[admin] 时间戳已上传 id=${id}（${items.length} 词 / ${payload.levels?.length ?? 0} 帧）`)
+    return c.json({ ok: true, data: { id, accent: 'us', audioKey: key, bytes: items.length } }, 200)
+  } catch (err) {
+    console.error('[admin] 时间戳写入失败：' + (err as Error).message)
+    return c.json({ ok: false, error: '时间戳写入失败：' + (err as Error).message }, 500)
+  }
 })
 
 /**
