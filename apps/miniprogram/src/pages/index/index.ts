@@ -321,6 +321,8 @@ function newScratch() {
       slideAtId: '',
       /** ⭐ 进入当前屏的时刻（毫秒） */
       slideAt: 0,
+      /** ⭐ 滑动锁的兜底解锁定时器（见 lockSwipeForAudio） */
+      swipeUnlockTimer: null as ReturnType<typeof setTimeout> | null,
       /** 播放器状态订阅的取消函数 */
       unsubPlayer: null as null | (() => void),
       /** 每句"我的录音"地址缓存（拿过一次就不再问） */
@@ -1589,11 +1591,38 @@ Page({
      *    ⚠️ 必须等动画结束再上锁 —— 在滑动过程中改 disable-touch 会把这次手势切断，
      *       表现就是"滑到一半被弹回前一屏"（真机横跳的根源）。
      */
-    if (this.data.slideLoading) this.setData({ lockSwipe: true })
+    if (this.data.slideLoading) this.lockSwipeForAudio()
     if (this.scratch.pendingSync) {
       this.scratch.pendingSync = false
       this.syncSlides()
     }
+  },
+
+  /**
+   * ⭐⭐ **音频没就绪时锁一次滑动 —— 但必须自带解锁兜底**（用户 2026-12-05：
+   *    「无法滑屏切换了」）。
+   *
+   * ⚠️⚠️ `lockSwipe` 只由 `playSlide` 的成功/异常路径清掉。而它有**两条提前 return**
+   *    （"已经在放这一句" / "这一句正在取音"）不会清 ⇒ 一旦撞上，滑动就被永久禁用，
+   *    用户只能杀进程。⇒ 上锁的同时挂一个 3 秒兜底：宁可让用户滑到还没就绪的句子，
+   *    也不能把滑动整个锁死。
+   */
+  /** 解锁滑动（顺带清掉兜底定时器，避免它稍后又跑一次） */
+  unlockSwipe(): void {
+    if (this.scratch.swipeUnlockTimer !== null) {
+      clearTimeout(this.scratch.swipeUnlockTimer)
+      this.scratch.swipeUnlockTimer = null
+    }
+    if (this.data.lockSwipe) this.setData({ lockSwipe: false })
+  },
+
+  lockSwipeForAudio(): void {
+    this.setData({ lockSwipe: true })
+    if (this.scratch.swipeUnlockTimer !== null) clearTimeout(this.scratch.swipeUnlockTimer)
+    this.scratch.swipeUnlockTimer = setTimeout(() => {
+      this.scratch.swipeUnlockTimer = null
+      if (this.data.lockSwipe) this.setData({ lockSwipe: false })
+    }, 3000)
   },
 
   /**
@@ -1872,17 +1901,20 @@ Page({
     const slide = this.data.slides[index]
     const full = slide?.audio?.full
     if (!slide || !full) {
-      if (this.data.slideLoading) this.setData({ slideLoading: false, lockSwipe: false })
+      if (this.data.slideLoading) this.unlockSwipe()
       return
     }
     const id = slide.articleId
     /** 已经在放这一句 ⇒ 当作"停"（点一下正在播的那句） */
     if (playerState().articleId === id && playerState().status === 'playing') {
       stopPlayer()
+      /** ⚠️ 这条提前 return 也必须解锁，否则滑动会被永久禁用 */
+      if (this.data.lockSwipe) this.setData({ lockSwipe: false })
       return
     }
     if (this.data.loadingId === id) {
       this.setData({ loadingId: '' })
+      if (this.data.lockSwipe) this.setData({ lockSwipe: false })
       return
     }
     const seq = ++this.scratch.soundSeq
@@ -1891,7 +1923,8 @@ Page({
       const [src, env] = await Promise.all([ensureLocalAudio(full, slide.audio!.kind), this.ensureTiming(id)])
       if (!src) throw new Error('拿不到标准音')
       if (seq !== this.scratch.soundSeq || this.data.loadingId !== id) return
-      this.setData({ loadingId: '', slideLoading: false, lockSwipe: false })
+      this.setData({ loadingId: '', slideLoading: false })
+      this.unlockSwipe()
       if (seq !== this.scratch.soundSeq) return
       await playTrack({
         articleId: id,
@@ -1906,7 +1939,8 @@ Page({
       this.prefetchNeighbors()
     } catch (err) {
       if (this.data.loadingId === id) this.setData({ loadingId: '' })
-      this.setData({ slideLoading: false, lockSwipe: false })
+      this.setData({ slideLoading: false })
+      this.unlockSwipe()
       if (opts.silent) console.warn('[audio] 首屏自动播放失败：' + ((err as Error).message || ''))
       else wx.showToast({ title: (err as Error).message || '播放失败', icon: 'none' })
     }
