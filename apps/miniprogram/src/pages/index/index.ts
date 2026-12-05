@@ -567,6 +567,10 @@ Page({
      */
     /** 当前连的环境（空态里显示 —— 「句库是空的」与「连错环境」在这里一眼可分） */
     envName: ENV as string,
+    /** ⭐ 候选池总数（服务端给的 `total`）—— 结束屏用它说明"库里有几句" */
+    poolTotal: 0,
+    /** ⭐ 队列里有几句（去重后）—— 与 `poolTotal` 对不上就是补货/去重的问题 */
+    queueCount: 0,
     /** ⭐ 是否显示「回到最新」（往上滑出去几屏之后出现） */
     backLatest: false,
     /** ⭐ 正在等整条缓冲完（词块做呼吸，且不置灰） */
@@ -1075,6 +1079,7 @@ Page({
       }
       this.scratch.playlistCursor = cursor ?? page.cursor
       this.scratch.playlistNext = next
+      this.setData({ poolTotal: page.total })
       /** ⚠️ `nextCursor === null` = 这个分类/池子**到底了**（分类浏览下的"读完了"） */
       this.setData({ hasMore: next !== null })
     } catch (err) {
@@ -1186,7 +1191,7 @@ Page({
         addedTotal += added
         if (added > 0) this.scratch.latestIdx = base
         const exhausted = page.nextCursor === null
-        this.setData({ hasMore: !exhausted })
+        this.setData({ hasMore: !exhausted, poolTotal: page.total })
         /** 到底了 / 已经补进足够多（≥6 条）⇒ 停，保持"小批量"的手感 */
         if (exhausted || addedTotal >= 6) break
       }
@@ -1391,6 +1396,8 @@ Page({
       flowStdMs: cur ? cur.durationMs : 0,
       flowBest: cur ? cur.score : -1,
     })
+    /** ⭐ 队列实际给了几句（去重后）—— 结束屏与 poolTotal 对照，能一眼看出漏没漏 */
+    if (this.data.queueCount !== uniqueCards.length) this.setData({ queueCount: uniqueCards.length })
     this.applyDock(cur)
     /** 参与记录可能刚刚到齐 ⇒ 撤骨架 */
     this.checkDockReady()
@@ -1815,7 +1822,6 @@ Page({
         flowStdMs: cur.durationMs,
         flowBest: cur.score,
       })
-      this.applyDock(cur)
     }
     /**
      * ⚠️⚠️ **不要在这里清覆盖态** —— 清掉会把"这一句有未提交的录音"的提示一起抹掉

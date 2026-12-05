@@ -36,6 +36,8 @@
       <view wx:elif="{{item.kind === 'ending'}}" class="sl sl-end" style="padding-top:{{navTop}}px">
         <view class="end-body">
           <text class="end-title">句子浏览完了</text>
+          <!-- ⭐ 把"库里有几句 / 给了几句"写出来：短一截时一眼能看出是数据问题还是渲染问题 -->
+          <text class="end-sub">本库 {{poolTotal}} 句，本次给你 {{queueCount}} 句</text>
           <text class="end-sub">换个分类，继续读</text>
           <view class="end-tags">
             <view class="end-tag" data-tag="" catchtap="onPickCategory">全部</view>
