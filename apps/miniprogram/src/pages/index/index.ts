@@ -38,6 +38,8 @@ import {
   playTrack,
   resumeByUser,
   resumeFromGesture,
+  hasTrack,
+  retryTrack,
   stop as stopPlayer,
   subscribePlayer,
 } from '../../lib/player'
@@ -570,6 +572,11 @@ Page({
      */
     /** 当前连的环境（空态里显示 —— 「句库是空的」与「连错环境」在这里一眼可分） */
     envName: ENV as string,
+    /**
+     * ⭐ **原声加载/播放失败的人话原因**（空 = 正常）。
+     * ⚠️ 与 `feedError`（句库列表拉不到）是两件事：一个是"没有句子"，一个是"有句子但没声音"。
+     */
+    audioError: '',
     /** ⭐ 首屏失败的具体原因（小字）；大标题固定是「句库加载失败」 */
     feedDetail: '',
     /** ⭐ 候选池总数（服务端给的 `total`）—— 结束屏用它说明"库里有几句" */
@@ -722,6 +729,9 @@ Page({
         const idx = this.data.slides.findIndex((x) => x.kind === 'story' && x.articleId === st.articleId)
         if (idx >= 0) this.jumpTo(idx)
       }
+      /** ⭐ 音频失败 = 界面上要有的状态（不是只写 console） */
+      const audioError = st.status === 'error' ? st.error || '原声加载失败' : ''
+      if (this.data.audioError !== audioError) this.setData({ audioError })
       /** ⭐ 播放/暂停直接驱动顶栏与底部按钮的透明度（用户 2026-12-05 定） */
       this.applyChrome()
     })
@@ -926,6 +936,19 @@ Page({
     this.scratch.cards = []
     this.syncSlides()
     void this.loadFirst()
+  },
+
+  /**
+   * ⭐ **原声加载失败 ⇒ 重试**（用户 2026-12-05 定：一切由音频事件驱动界面）。
+   * ⚠️ 曲目信息还在播放器里，所以这里不需要重新取列表，直接让播放器再播一次。
+   */
+  async onAudioRetry() {
+    if (!hasTrack()) {
+      /** 曲目都没了（比如刚换屏就被清掉）⇒ 退回"重播当前这一屏" */
+      await this.playSlide(this.data.active, { silent: true })
+      return
+    }
+    await retryTrack()
   },
 
   /** 锁定模式下的重试 */
@@ -1943,7 +1966,8 @@ Page({
       return
     }
     const seq = ++this.scratch.soundSeq
-    this.setData({ loadingId: id })
+    /** 重新开始取音 ⇒ 先清掉上一次的失败提示 */
+    this.setData({ loadingId: id, audioError: '' })
     try {
       const [src, env] = await Promise.all([ensureLocalAudio(full, slide.audio!.kind), this.ensureTiming(id)])
       if (!src) throw new Error('拿不到标准音')

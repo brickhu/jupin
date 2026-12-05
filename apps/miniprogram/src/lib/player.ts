@@ -37,7 +37,7 @@ import {
   stopAudio,
 } from './audio/play'
 
-export type PlayerStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'buffering'
+export type PlayerStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'buffering' | 'error'
 
 export interface Track {
   articleId: string
@@ -75,6 +75,12 @@ export interface PlayerState {
    *    于是播放器状态还停在 playing、回弹时恢复入口根本不触发（用户 2026-12-05 报的）。
    */
   pausedBy: '' | 'user' | 'auto' | 'gesture'
+  /**
+   * ⭐ **音频加载/播放失败时的人话原因**（`error` 状态下才有值）。
+   * ⚠️ 失败必须在**界面上**有状态，不能只写 console：用户听到的是"没声音"，
+   *    而 console 他看不到。这是 `status === 'error'` 存在的唯一理由。
+   */
+  error: string
 }
 
 const IDLE: PlayerState = {
@@ -84,6 +90,7 @@ const IDLE: PlayerState = {
   wordIndex: -1,
   words: 0,
   pausedBy: '',
+  error: '',
 }
 
 let state: PlayerState = { ...IDLE }
@@ -101,7 +108,8 @@ function emit(patch: Partial<PlayerState>): void {
     next.positionMs === state.positionMs &&
     next.wordIndex === state.wordIndex &&
     next.words === state.words &&
-    next.pausedBy === state.pausedBy
+    next.pausedBy === state.pausedBy &&
+    next.error === state.error
   ) {
     return
   }
@@ -174,7 +182,7 @@ export async function playTrack(t: Track, opts: { positionMs?: number } = {}): P
   stopAudio()
   track = t
   const from = Math.max(0, Math.round(opts.positionMs ?? 0))
-  emit({ status: 'loading', articleId: t.articleId, positionMs: from, wordIndex: -1, words: t.words, pausedBy: '' })
+  emit({ status: 'loading', articleId: t.articleId, positionMs: from, wordIndex: -1, words: t.words, pausedBy: '', error: '' })
   try {
     await playAudioUrl(
       t.src,
@@ -182,9 +190,20 @@ export async function playTrack(t: Track, opts: { positionMs?: number } = {}): P
       () => stop(),
       from > 0 ? { startMs: from, endMs: t.durationMs > 0 ? t.durationMs : from + 600_000 } : undefined,
     )
-  } catch {
-    stop()
-    throw new Error('播放失败')
+  } catch (err) {
+    /**
+     * ⭐⭐ **失败 = 一个正式状态**（用户 2026-12-05 问：「加载失败考虑了没有」）。
+     *
+     * ⚠️ 以前失败只 throw 给页面，页面在"自动播"那条路上**只写了 console.warn** ——
+     *    用户看到的就是"打开没声音，也没有任何提示"。
+     * ⇒ 现在进 `error` 状态：界面据此画「原声加载失败 · 重试」，
+     *    **曲目保留**（`track` 不清），重试不必重新取音。
+     */
+    stopTicker()
+    stopAudio()
+    const msg = (err as Error)?.message || '音频加载失败'
+    emit({ status: 'error', error: msg, pausedBy: '' })
+    return
   }
   if (!track || track.articleId !== t.articleId) return
   emit({ status: 'playing', positionMs: from })
@@ -228,6 +247,23 @@ export function autoPause(): void {
     stopTicker()
     emit({ status: 'paused', pausedBy: 'auto' })
   }
+}
+
+/**
+ * ⭐ **重试当前曲目**（`error` 状态下由界面上的「重试」调用）。
+ *
+ * ⚠️ 曲目信息（src / 词时间戳 / 时长）还在，所以重试只是"再播一次"，
+ *    不需要页面重新取列表。⚠️ 没有曲目就什么都不做（返回 false）。
+ */
+export async function retryTrack(): Promise<boolean> {
+  if (!track) return false
+  await playTrack(track)
+  return true
+}
+
+/** 当前失败的曲目（界面「重试」要知道有没有可重试的东西） */
+export function hasTrack(): boolean {
+  return track !== null
 }
 
 /** 用户主动恢复（再点一下那句）：不看 `pausedBy` 是哪一类 */

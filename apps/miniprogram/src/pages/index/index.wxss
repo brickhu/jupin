@@ -1002,3 +1002,25 @@
   transform: rotate(90deg);
 }
 
+
+/*
+ * ⭐ 原声加载失败条：浮在底部按钮区上方。
+ * ⚠️ 不要用 fixed 铺满 —— 句子要照常可见、可读。
+ */
+.audio-fail {
+  position: fixed;
+  left: 56rpx;
+  right: 56rpx;
+  bottom: calc(160rpx + env(safe-area-inset-bottom));
+  z-index: 96;
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding: 16rpx 24rpx;
+  border-radius: 20rpx;
+  background: rgba(19, 19, 17, 0.86);
+  color: #ffffff;
+}
+.audio-fail-t { font-size: 24rpx; font-weight: 500; }
+.audio-fail-d { flex: 1; font-size: 20rpx; opacity: 0.7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.audio-fail-btn { font-size: 24rpx; font-weight: 600; text-decoration: underline; }

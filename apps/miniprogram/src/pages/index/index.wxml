@@ -173,6 +173,17 @@
     <text class="dock-hint">上下滑动切换句子</text>
   </view>
 
+  <!--
+    ⭐⭐ **原声加载失败**（用户 2026-12-05 定：一切由音频事件驱动界面）。
+    ⚠️ 与「句库加载失败」是两件事：这里有句子、只是没声音 —— 所以句子照常显示，
+       只在底部按钮区上方浮一条「原声加载失败 · 重试」。
+  -->
+  <view wx:if="{{audioError && phase === 'idle'}}" class="audio-fail" bindtap="onAudioRetry">
+    <text class="audio-fail-t">原声加载失败</text>
+    <text class="audio-fail-d">{{audioError}}</text>
+    <text class="audio-fail-btn">重试</text>
+  </view>
+
   <!-- ⭐ 「回到最新」：往上滑出去几屏之后出现（无限队列里否则回不到新句） -->
   <view wx:if="{{backLatest && phase === 'idle'}}" class="back-latest" bindtap="onBackToLatest">
     <!-- ⚠️ 图标名单里没有 chevron-down（只有 left/right），用 right 转 90° 得到向下 -->
