@@ -770,7 +770,14 @@ Page({
          * ⇒ 没有包络 ⇒ 交给呼吸动画（`np-glow-breath`，0.3→1 循环），至少是"在动"的。
          */
         patch.npBreath = !st.hasEnvelope
-        patch.npLevel = Math.round((0.35 + 0.65 * Math.sqrt(Math.max(0, Math.min(1, st.level)))) * 100) / 100
+        /**
+         * ⭐ **响度 0 ⇒ 透明度 0**（用户 2026-12-05 定）：
+         *    静音/停顿处那团光应当**完全消失**，而不是留一个最小值在那儿亮着。
+         * ⚠️ 仍然开方（`sqrt`）而不是线性：语音包络的峰值很尖，
+         *    线性映射会让一句话里大部分时间都几乎看不见光。
+         *    ⚠️ 开方后 0 仍然是 0 —— 满足"响度 0 ⇒ 0%"。
+         */
+        patch.npLevel = Math.round(Math.sqrt(Math.max(0, Math.min(1, st.level))) * 100) / 100
       }
       /** ⭐ 所有字段算完，**一次** setData（见上面那条说明） */
       this.setData(patch)
