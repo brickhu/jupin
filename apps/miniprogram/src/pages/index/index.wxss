@@ -685,6 +685,16 @@
  *    切状态时字会**跳一下**。
  */
 .rc-hint {
+  /**
+   * ⭐⭐ **空文本也要占住这一行**（用户 2026-12-06）：
+   *    底部区是"按钮 + 备注"两段，.rc-bottom 固定在底部 ⇒
+   *    备注晚到时整块会长高、按钮被顶上去（pb 态最明显：名次文案是异步来的）。
+   *    ⇒ display: block + min-height 让这一行**永远占位**，
+   *      文字晚到只是"淡入"，按钮不再跳。
+   * ⚠️ text 默认是 inline，min-height 对它无效，必须显式 block。
+   */
+  display: block;
+  min-height: 32rpx;
   margin-top: 24rpx;
   font-size: 24rpx;
   line-height: 32rpx;
@@ -999,6 +1009,8 @@
 /* ⭐ 浏览态的同一行备注：尺寸与四态的 .rc-hint 完全一致（见上） */
 .dock-hint {
   display: block;
+  /* ⚠️ 与 .rc-hint 用同一组尺寸：切状态时按钮不跳位（含空文本占位） */
+  min-height: 32rpx;
   margin-top: 24rpx;
   text-align: center;
   font-size: 24rpx;
