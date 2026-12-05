@@ -2123,11 +2123,12 @@ Page({
             dict: { usphone: '', ukphone: '', senses: [], sents: [], loaded: false },
           },
         })
-        void lookupWord(clean).then((entry) => {
+        void lookupWord(clean).then(({ entry, error }) => {
           /** ⚠️ 期间用户可能已经关了 / 换了词 ⇒ 只更新还停在同一个词上的那一次 */
           if (!this.data.wordSheet.visible || this.data.wordSheet.text !== clean) return
           if (!entry) {
-            this.setData({ 'wordSheet.meaning': '词典里没有这个词的信息' })
+            /** ⭐ 失败原因**直接写在卡上**：域名/网络/解析 三种一眼可分，不用再猜 */
+            this.setData({ 'wordSheet.meaning': '词典没取到：' + (error || '未知原因') })
             return
           }
           this.setData({
@@ -2956,9 +2957,11 @@ Page({
     })
     /** ⭐ 释义走词典（与浏览态词卡同一条：见 lib/api/dict） */
     const word = slide.words[wi] ?? ''
-    void lookupWord(word).then((entry) => {
+    void lookupWord(word).then(({ entry, error }) => {
       if (!this.data.checkWordSheet.visible || this.data.checkWordSheet.word !== word) return
-      this.setData({ 'checkWordSheet.meaning': entry?.senses?.[0] ?? '词典里没有这个词的信息' })
+      this.setData({
+        'checkWordSheet.meaning': entry?.senses?.[0] ?? '词典没取到：' + (error || '未知原因'),
+      })
     })
   },
   onCheckWordClose() {

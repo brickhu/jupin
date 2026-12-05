@@ -127,24 +127,27 @@ export function parseDictEntry(json: unknown): DictEntry | null {
 
 /**
  * 查一个词。命中缓存直接返回（**不发网络**）；否则拉 jsonapi 并写入缓存。
- * 失败返回 `null`（调用方显示"查不到"），**不抛**。
+ *
+ * ⚠️ **失败要带原因**：`error` 是给界面的（也可能是给排查的）那句话 ——
+ *    "没展示"分不清是域名没配、网络断了、还是解析失败，而这三种处理方式不同。
+ *    `wx.request` 的 `fail` 里 `errMsg` 会明说 `url not in domain list` 这类。
  */
-export function lookupWord(raw: string): Promise<DictEntry | null> {
+export function lookupWord(raw: string): Promise<{ entry: DictEntry | null; error?: string }> {
   const word = cleanWord(raw)
-  if (!word) return Promise.resolve(null)
+  if (!word) return Promise.resolve({ entry: null, error: '空词' })
 
   const store = load()
   const hit = store[word]
-  if (hit && Date.now() - hit.at < TTL_MS) return Promise.resolve(hit)
+  if (hit && Date.now() - hit.at < TTL_MS) return Promise.resolve({ entry: hit })
 
-  return new Promise<DictEntry | null>((resolve) => {
+  return new Promise<{ entry: DictEntry | null; error?: string }>((resolve) => {
     let settled = false
-    const done = (v: DictEntry | null): void => {
+    const done = (v: DictEntry | null, error?: string): void => {
       if (settled) return
       settled = true
-      resolve(v)
+      resolve({ entry: v, error })
     }
-    const timer = setTimeout(() => done(null), 6000)
+    const timer = setTimeout(() => done(null, '请求超时'), 6000)
     try {
       wx.request({
         url: 'https://dict.youdao.com/jsonapi?q=' + encodeURIComponent(word),
@@ -156,7 +159,7 @@ export function lookupWord(raw: string): Promise<DictEntry | null> {
             try {
               body = JSON.parse(body)
             } catch {
-              done(null)
+              done(null, '返回的不是 JSON')
               return
             }
           }
@@ -165,16 +168,16 @@ export function lookupWord(raw: string): Promise<DictEntry | null> {
             store[word] = entry
             save()
           }
-          done(entry)
+          done(entry, entry ? undefined : '词典里查不到这个词')
         },
-        fail: () => {
+        fail: (err) => {
           clearTimeout(timer)
-          done(null)
+          done(null, String((err as { errMsg?: string })?.errMsg ?? '请求失败'))
         },
       })
-    } catch {
+    } catch (e) {
       clearTimeout(timer)
-      done(null)
+      done(null, (e as Error)?.message ?? '请求异常')
     }
   })
 }
