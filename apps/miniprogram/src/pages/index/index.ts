@@ -46,7 +46,7 @@ import { lookupWord } from '../../lib/api/dict'
 import { attachAvatarSrc } from '../../lib/cloud-file'
 import { navPadTop } from '../../lib/nav'
 import { ROUTES, go } from '../../lib/route'
-import { loadQueue, newSeed, saveQueue } from '../../lib/playlist-queue'
+import { newSeed } from '../../lib/playlist-queue'
 import { flushBehaviors, trackPause, trackSkip } from '../../lib/behaviors'
 import { relTimeText } from '../../lib/time-text'
 import { ensureParticipation, refreshParticipation } from '../../lib/participation'
@@ -313,7 +313,6 @@ function newScratch() {
       /** 下一批游标；null = 到底 */
       playlistNext: null as string | null,
       /** 冷启动时铺上的旧队列条数（新批次接在它后面，落点也用它） */
-      restoredHead: 0,
       /** 最近一批新句在队列里的起点（「回到最新」跳这里） */
       latestIdx: 0,
       /** 还没上报的"刷到"（攒一批再发，别每屏一次请求） */
@@ -687,16 +686,6 @@ Page({
     /** ⭐ 每个实例一份 scratch（见 newScratch 的说明：配置上的对象是共享的） */
     this.scratch = newScratch()
     /**
-     * ⭐ **本地优先**（用户 2026-12-05 定）：先把上次的队列铺上（零等待），
-     *    再按**新的 seed** 追加一批新句 —— **只追加、不替换**。
-     * ⚠️ 旧队列只保留 40 条（回看够用），新批次接在它后面，落点在新批次首条。
-     */
-    const saved = loadQueue()
-    if (saved) {
-      this.scratch.cards = saved.cards.slice()
-      this.scratch.restoredHead = saved.cards.length
-    }
-    /**
      * ⭐⭐ **本页只是全局播放器的一个视图**（用户 2026-12-05 定）。
      *
      * 播放态（playing / paused / 唱到第几个词）全部由 `lib/player` 持有；
@@ -1021,23 +1010,6 @@ Page({
      * ⚠️ **重新加载 = 清空重来**：不 reset 的话，重试/换分类会把新一页**追加**到旧卡片后面。
      *    清空的是页面里的 `cards` 与这一轮的 `seen`，**不动** storage 里那份浏览记录。
      */
-    /**
-     * ⭐⭐ **先保住"上一轮的队列"再清空**（用户 2026-12-05："无法滑屏切换"）。
-     *
-     * ⚠️⚠️ `resetFeed()` 会把 `scratch.cards` 清空，而冷启动时那里面正是
-     *    `onLoad` 刚从本地快照恢复的旧队列。清完之后 `restoredHead`（旧队列条数）
-     *    还留着 ⇒ 落点 `jumpTo(restoredHead)` **越界**、被夹到最后屏 ⇒
-     *    `circular=false` 的 swiper 在最后一屏**往下滑不动**，用户看到的就是"滑屏失效"。
-     * ⇒ 顺序：先取出旧队列 → resetFeed → 放回去 → 再追加新批次 → 落点才是合法下标。
-     */
-    const restored = this.scratch.restoredHead > 0 ? this.scratch.cards.slice() : []
-    this.resetFeed()
-    if (restored.length > 0) {
-      this.scratch.cards = restored
-      this.scratch.restoredHead = restored.length
-      /** ⚠️ 必须同步标进 `seen`：否则补货去重看不到它们，同一句会被再加一次（wx:key 撞车） */
-      for (const c of restored) this.scratch.seen[c.articleId] = true
-    }
     this.setData({ loadingFeed: true, feedError: '' })
     /**
      * ⭐⭐ **数据源换成播放列表**（用户 2026-12-05 定）。
@@ -1105,12 +1077,6 @@ Page({
       (c: ArticleCard) => c?.articleId && !this.scratch.cards.some((x: ArticleCard) => x.articleId === c.articleId),
     )
     this.appendCards(fresh.length > 0 ? fresh : cards, { force: true })
-    this.setData({ loadingFeed: false })
-    /** ⭐ 冷启动：落在**新批次的第一条**（旧队列在上面，可往上滑回看） */
-    if (this.scratch.restoredHead > 0) {
-      this.jumpTo(this.scratch.restoredHead)
-      this.scratch.restoredHead = 0
-    }
     void this.fill()
     /** ⭐ 首屏也在"音频未就绪"里：系统底色 + spinner，取到音后再渐变到句子主题 */
     const firstAudio = this.data.slides[this.data.active]?.audio
@@ -1246,13 +1212,6 @@ Page({
       inQueue.add(c.articleId)
       added++
     }
-    this.syncSlides()
-    /** ⭐ 队列变了就落盘（下次冷启动先铺它） */
-    saveQueue({
-      cards: this.scratch.cards,
-      seed: this.scratch.playlistSeed,
-      cursor: this.scratch.playlistCursor,
-    })
     return added
   },
 
