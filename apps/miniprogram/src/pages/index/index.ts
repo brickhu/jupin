@@ -17,7 +17,7 @@ import {
   setFavorite,
 } from '../../lib/api/client'
 import { ensureLocalAudio, hasLocalAudio, isAudioLoading } from '../../lib/audio/standard'
-import { currentAudioDuration, currentAudioSrc, isAudioPlaying, pauseAudio, playbackTime, playAudioUrl, resumeAudio, setAudioProgressHandler, setBufferingHandler, stopAndResetAudio, stopAudio } from '../../lib/audio/play'
+import { currentAudioDuration, currentAudioSrc, isAudioPlaying, pauseAudio, playbackTime, playAudioUrl, setBufferingHandler, stopAndResetAudio, stopAudio } from '../../lib/audio/play'
 import { AD_FEED_UNIT_ID, ENV } from '../../config'
 import { refreshMe } from '../../lib/auth'
 import { fetchArticleContent } from '../../lib/content'
@@ -25,6 +25,19 @@ import { takeFocusArticle } from '../../lib/focus-article'
 import { flushSeen, markArticleSeen, seenArticleIds } from '../../lib/feed-seen'
 import { preloadAudio, preloadAudioNow } from '../../lib/audio/preload'
 import { speak } from '../../lib/audio/tts'
+import {
+  autoPause,
+  autoResume,
+  enterOverlay,
+  leaveOverlay,
+  pauseByUser,
+  playerDurationMs,
+  playerState,
+  playTrack,
+  resumeByUser,
+  stop as stopPlayer,
+  subscribePlayer,
+} from '../../lib/player'
 import { dictAudioUrl, markDictWordKnown } from '../../lib/audio/dict-audio'
 import { lookupWord } from '../../lib/api/dict'
 import { attachAvatarSrc } from '../../lib/cloud-file'
@@ -292,10 +305,6 @@ function newScratch() {
       pausedAtIdx: -1,
       /** ⭐ 翻屏已发生、等动画结束后再开播（见 onSwiperAnimFinish） */
       pendingPlay: false,
-      /** ⭐ 上一次收到 onTimeUpdate 的时刻（看门狗据此判断"事件是不是没来"） */
-      lastProgressAt: 0,
-      /** ⭐ 高亮看门狗定时器 */
-      hlTimer: null as ReturnType<typeof setInterval> | null,
       /**
        * ⭐ **这一句的词块边界**（逐词高亮用）。
        *
@@ -526,7 +535,6 @@ Page({
      *    默认全部 100%；只有「播放器装的正是这一句」且「currentTime < 该词时间戳」⇒ 该词 50%。
      *    这里直接给**每个词一个布尔值**，视图不做任何计算。换页/停播清空 ⇒ 全部 100%。
      */
-    npDims: [] as boolean[],
     /** 当前连的环境（空态里显示 —— 「句库是空的」与「连错环境」在这里一眼可分） */
     envName: ENV as string,
     /** ⭐ 正在等整条缓冲完（词块做呼吸，且不置灰） */
@@ -643,14 +651,22 @@ Page({
     /** ⭐ 每个实例一份 scratch（见 newScratch 的说明：配置上的对象是共享的） */
     this.scratch = newScratch()
     /**
-     * ⭐⭐ **逐词高亮只认播放器自己报的进度**（2026-12-04 定）。
+     * ⭐⭐ **本页只是全局播放器的一个视图**（用户 2026-12-05 定）。
      *
-     * ⚠️ 挂一次就够（播放器是单例，回调里会先校验 `playingId` 是不是当前这句，
-     *    所以换屏、试听录音、点词发音这些都不会串进来）。
+     * 播放态（playing / paused / 唱到第几个词）全部由 `lib/player` 持有；
+     * 这里只做一件事件：**把状态镜像到 data** 供 WXML 渲染歌词。
+     * ⚠️ 不再自己去读 `onTimeUpdate` / 起定时器 —— 那两套正是"跳页全实""暂停变停止"的来源。
      */
-    setAudioProgressHandler((p) => {
-      this.scratch.lastProgressAt = Date.now()
-      this.tickHighlight(p)
+    this.scratch.unsubPlayer = subscribePlayer((st) => {
+      if (this.scratch.destroyed) return
+      const playing = st.status === 'playing' || st.status === 'paused' || st.status === 'loading'
+      const patch: Record<string, unknown> = {
+        activeWord: st.words > 0 && st.status !== 'idle' ? st.wordIndex : -1,
+        paused: st.status === 'paused',
+      }
+      /** 只有"这一句"才点亮；别的句子/空状态一律清掉（词块回到 100%） */
+      patch.playingId = st.status === 'playing' || st.status === 'paused' ? st.articleId : ''
+      this.setData(patch)
     })
     /**
      * ⭐ **缓冲中**：整块词区做 50%↔100% 呼吸，且**不进入逐词置灰**
@@ -858,6 +874,8 @@ Page({
       this.scratch.destroyed = true
       this.scratch.unsub?.()
       this.scratch.unsub = null
+      this.scratch.unsubPlayer?.()
+      this.scratch.unsubPlayer = null
     }
     stopAudio()
     this.stopRecTimer()
@@ -1402,12 +1420,7 @@ Page({
        *    （用户 2026-12-04 报的"翻到第二句，却听见上一句从 0.05s 接着播"）。
        */
       if (this.data.active === this.scratch.pausedAtIdx && this.data.playingId && this.data.paused) {
-        resumeAudio()
-        this.setData({ paused: false })
-        const slide = this.data.slides[this.data.active]
-        if (slide) {
-          this.startKaraoke(slide, this.scratch.timing[slide.articleId] ?? null)
-        }
+        resumeByUser()
         return
       }
     }
@@ -1506,11 +1519,11 @@ Page({
      *    ⚠️ 与下面的 `stopAudio()` 是一对：stop 让播放器 currentTime 归零，
      *      这里让**视图层**的依据同步归零（视图不读播放器，读的是 npMs）。
      */
-    this.setData({ npDims: [], npBuffering: false })
+    this.setData({ npBuffering: false, loadingId: '', activeIpa: '', dockPendingText: '', dockLoading: true })
     const prevId = this.data.activeId
-    stopAudio()
-    this.stopKaraoke(true)
-    this.setData({ loadingId: '', playingId: '', paused: false, activeWord: -1, activeWordId: '', activeIpa: '', dockPendingText: '', dockLoading: true })
+    stopAndResetAudio()
+    /** ⭐ 换句 = 停（词块回 100% 由播放器状态订阅负责） */
+    stopPlayer()
     if (prevId) void prevId
     this.armDockSkeleton()
     const cur = this.data.slides[active]
@@ -1602,48 +1615,26 @@ Page({
   },
 
   /**
-   * ⭐ 暂停时把高亮**冻结在当前词**上：用音频真实位置算一次词下标，再停计时器（保留高亮）。
-   * ⚠️ 只是"停表"——不能清 `activeWord`，否则用户看不出自己停在哪儿。
-   */
-  freezeKaraokeAt(slide: Slide) {
-    const env = this.scratch.timing[slide.articleId]
-    if (env && env.starts.length === slide.words.length) {
-      const t = playbackTime() * 1000
-      let idx = -1
-      for (let i = 0; i < env.starts.length; i++) {
-        if (t >= (env.starts[i] ?? 0)) idx = i
-      }
-      this.setData({ activeWordId: slide.articleId, activeWord: idx })
-    }
-    this.stopKaraoke(true)
-  },
-
-  /**
    * ⭐ 播 / 暂停 / 继续（点句子空白处、点动作排那颗喇叭都走这里）。
    *
-   * ⚠️ **暂停不是停止**：`pauseAudio()` 保留播放位置，再点一次 `resumeAudio()` 从原处继续。
-   *    停止只发生在换屏 / 弹浮层 / 跳页（那些地方会复位）。
-   * ⚠️ 恢复时重新起逐词高亮：计时器按 `playbackTime()`（音频真实位置）走，
-   *    所以从暂停处接上仍然对齐。
+   * ⚠️ 三种情况都只是对**全局播放器**说话，页面不再自己维护播放态：
+   *    · 正在播这一句 ⇒ `pauseByUser()`（保留位置，"唱到哪"冻结）；
+   *    · 暂停中这一句 ⇒ `resumeByUser()`（从原处继续）；
+   *    · 别的句子 ⇒ `playSlide()`（换曲目）。
    */
   async togglePlay(index: number) {
     const slide = this.data.slides[index]
     if (!slide || slide.kind !== 'story') return
-    if (this.data.playingId === slide.articleId) {
-      if (this.data.paused) {
-        resumeAudio()
-        this.setData({ paused: false })
-        /**
-         * ⭐ 继续播放：把**暂停点**传进去，逐词高亮从那里接着走
-         *    （否则 estimate 分支会从第一个词重新开始 —— 用户 2026-12-03 报的）。
-         */
-        this.startKaraoke(slide, this.scratch.timing[slide.articleId] ?? null)
+    const ps = playerState()
+    if (ps.articleId === slide.articleId) {
+      if (ps.status === 'paused') {
+        resumeByUser()
         return
       }
-      pauseAudio()
-      this.freezeKaraokeAt(slide)
-      this.setData({ paused: true })
-      return
+      if (ps.status === 'playing') {
+        pauseByUser()
+        return
+      }
     }
     await this.playSlide(index)
   },
@@ -1670,33 +1661,12 @@ Page({
   },
 
   /**
-   * ⭐ **进度看门狗**：如果 `onTimeUpdate` 超时没来，就主动问播放器一次
-   * （读不到 currentTime 时 tickHighlight 内部会退回墙钟）。
-   * ⚠️ 只在"正在播"时跑，停播/换页会清掉。
-   */
-  /**
-   * ⭐ **逐词高亮的时钟：100ms 轮询 `playbackTime()`**。
+   * ⭐ **播放 / 暂停这一屏的原声** —— 页面对播放器只做两件事：`playTrack` / `pauseByUser`。
    *
-   * ⚠️⚠️ 不能只靠 `onTimeUpdate`：真机上它**只来一次**（`currentTime = 0`），
-   *    之后再不来 ⇒ 高亮永远不动。轮询 `InnerAudioContext.currentTime` 才是可靠的那条路
-   *    （这个字段本身是好的，问题在事件不来）。
-   * ⚠️ 暂停时不推进（否则位置会跑）；停播由 `stopKaraoke` 清定时器。
+   * ⚠️ 页面上**不再持有** playingId / paused / activeWord 的真相：
+   *    它们全部来自 `lib/player` 的状态，页面只是把状态镜像到 data 给 WXML 用。
+   *    ⇒ 浮层、二级页、录音流程都调同一个播放器，不需要各自补规则。
    */
-  armHighlightWatchdog() {
-    this.stopHighlightWatchdog()
-    this.scratch.hlTimer = setInterval(() => {
-      if (!this.scratch.hl || !this.data.playingId || this.data.paused) return
-      this.tickHighlight({ currentTime: playbackTime(), duration: currentAudioDuration() })
-    }, 100)
-  },
-
-  stopHighlightWatchdog() {
-    if (this.scratch.hlTimer !== null) {
-      clearInterval(this.scratch.hlTimer)
-      this.scratch.hlTimer = null
-    }
-  },
-
   async playSlide(index: number, opts: { silent?: boolean } = {}) {
     const slide = this.data.slides[index]
     const full = slide?.audio?.full
@@ -1705,326 +1675,58 @@ Page({
       return
     }
     const id = slide.articleId
-    if (this.data.playingId === id) {
-      stopAudio()
-      this.finishPlayback(id)
+    /** 已经在放这一句 ⇒ 当作"停"（点一下正在播的那句） */
+    if (playerState().articleId === id && playerState().status === 'playing') {
+      stopPlayer()
       return
     }
     if (this.data.loadingId === id) {
       this.setData({ loadingId: '' })
       return
     }
-    /** ⭐ 这一次播放的序号：换屏 / 停声都会 ++，旧的那一路据此放弃（见 onSwiperChange） */
     const seq = ++this.scratch.soundSeq
-    this.setData({ loadingId: id, playingId: '' })
+    this.setData({ loadingId: id })
     try {
-      /** ⭐ 取音与逐词时间戳并行；时间戳拿不到也不影响播放（高亮退回估算） */
-      const [src, env] = await Promise.all([
-        ensureLocalAudio(full, slide.audio!.kind),
-        this.ensureTiming(id),
-      ])
+      const [src, env] = await Promise.all([ensureLocalAudio(full, slide.audio!.kind), this.ensureTiming(id)])
       if (!src) throw new Error('拿不到标准音')
-      /** ⚠️ 取音期间换了屏 / 被停掉 ⇒ 直接放弃（否则会在这里把旧句子播起来） */
       if (seq !== this.scratch.soundSeq || this.data.loadingId !== id) return
-      /** ⭐ 音频就绪 ⇒ 收起 spinner、主题渐变过去、解锁滑动 */
       this.setData({ loadingId: '', slideLoading: false, lockSwipe: false })
-      /** ⚠️ 真正调播放前再校验一次：换屏会让这一路的 seq 失效（不会再出声） */
       if (seq !== this.scratch.soundSeq) return
-      /**
-       * ⚠️⚠️ **等音频真的出声（onPlay）之后才把 UI 切到"正在播"**：
-       *    `playingId` 一旦置上，词块就会按"正在播 + 一个词没读到"渲染成 50%。
-       *    如果播放没起来（自动播放被拦 / 超时兜底），就会永远停在 50% 且没有声音
-       *    （用户 2026-12-04 报的）。所以 `playingId` 只在确认出声之后才设。
-       */
-      await playAudioUrl(src, '标准音', () => this.finishPlayback(id))
-      /** 期间被停掉 / 换了句子 ⇒ 放弃（不要在这里 stopAudio，会误杀新播放） */
-      if (seq !== this.scratch.soundSeq) return
-      /**
-       * ⭐⭐ **`playAudioUrl` 的 resolve 就是 `onPlay` 本身** —— 它已经是"真的出声了"的证据。
-       *
-       * ⚠️⚠️ 以前这里还要再等 `playbackTime() > 0` 才算开始，那是**错的**：
-       *    部分真机（尤其本地临时文件 / 某些 Android WebView）`currentTime` 会一直读回 0，
-       *    于是这里等满 400ms 后 return ⇒ **声音已经在放，但 `playingId` 没置上、
-       *    逐词高亮从没启动**（用户 2026-12-04 报的"有声没高亮"就是这条）。
-       *    ⇒ 判据只留 `onPlay`；进度读数不可靠这件事由**高亮计时器**自己兜（见 startKaraoke）。
-       */
-      this.setData({
-        playingId: id,
-        playingMine: '',
-        paused: false,
-        npBreath: !(env && env.levels.length > 0),
+      await playTrack({
+        articleId: id,
+        src,
+        starts: env?.starts ?? null,
+        words: slide.words.length,
+        durationMs: Number(slide.durationMs) || playerDurationMs(),
+        levels: env?.levels ?? [],
+        frameMs: env?.frameMs ?? 0,
       })
-      /**
-       * ⭐⭐ **起播瞬间就把高亮挂上，之后完全交给播放器的 onTimeUpdate**（2026-12-04 定）。
-       *
-       * ⚠️ 不需要等"第一个进度"了：那是在用定时器猜播放位置时留下的补丁。
-       *    现在 `currentTime == 0` 就判"全部半透"、进度推到哪里就亮到哪里
-       *    （见 tickHighlight），所以起播那一刻挂上就是对的。
-       * ⚠️ 不在 setData(playingId) 之后再等：等待期间没有任何进度事件被消费，
-       *    反而会错过开头那几个词。
-       */
-      this.startKaraoke(slide, env)
+      this.setData({ playingMine: '', npBreath: !(env && env.levels.length > 0) })
       this.prefetchNeighbors()
     } catch (err) {
-      this.stopKaraoke()
       if (this.data.loadingId === id) this.setData({ loadingId: '' })
-      /** ⭐ 取音失败也要放行：收起 spinner、解锁（否则这一屏永远转圈/滑不动） */
       this.setData({ slideLoading: false, lockSwipe: false })
-      /**
-       * ⚠️ 首屏自动播失败**不弹 toast**：用户还没操作，弹出来只是噪音
-       *    （点一下屏幕重试即可；失败原因写控制台）。
-       */
       if (opts.silent) console.warn('[audio] 首屏自动播放失败：' + ((err as Error).message || ''))
       else wx.showToast({ title: (err as Error).message || '播放失败', icon: 'none' })
     }
   },
 
   /**
-   * ⭐⭐ **逐词高亮（跟读效果）** —— 原声播放期间把"现在读到哪个词"标出来。
+   * ⭐⭐ **挂起 / 恢复 = 对全局播放器说话**（用户 2026-12-05 定）。
    *
-   * ⚠️ 标准音**没有逐词时间戳**（生成时只存了 mp3 与总时长），所以这里按
-   *    "词长 + 标点停顿"把总时长**均摊**成每词一段，再用 60ms 的定时器跟着走。
-   *    它不是精确对齐（会有半拍误差），但读起来是"视线跟着声音走"的感觉。
-   * ⚠️ 要精确到词，得在生成标准音时把 Fish 的对齐数据一起存下来 —— 那是另一件事。
-   */
-  /**
-   * 取这一句的逐词时间戳（ms，与 words 对齐）。
-   * ⚠️ 失败缓存成 null：同一句不会再问第二次，高亮退回估算。
-   */
-  async ensureTiming(
-    articleId: string,
-  ): Promise<{ starts: number[]; frameMs: number; levels: number[] } | null> {
-    const hit = this.scratch.timing[articleId]
-    if (hit !== undefined) return hit
-    /**
-     * ⭐ 先从**句子详情**里取（2026-12-03 起时间戳并入详情，见 ArticleAudioDetail）；
-     *    详情是会话级缓存，通常已经拉到，等于零请求。
-     *    老服务端 / 老内容没带时，才退回单独的时间戳接口。
-     */
-    const detail = me.getArticleDetail(articleId)
-    const inline = detail?.audio?.timing
-    if (inline) {
-      const env = {
-        starts: inline.items.map((it: { startMs: number }) => it.startMs),
-        frameMs: Number(inline.frameMs) || 0,
-        levels: Array.isArray(inline.levels) ? inline.levels : [],
-      }
-      this.scratch.timing[articleId] = env
-      return env
-    }
-    /**
-     * ⭐ 时间戳只在**句子详情**里（`audio.timing`）—— 详情没拉到就等下一次播放再取，
-     *    高亮先按"按时长估算"走。用户 2026-12-03 定：不再为它单开接口。
-     */
-    this.scratch.timing[articleId] = null
-    return null
-  },
-
-  /**
-   * ⭐⭐ **逐词高亮：数据准备 + 判据**（2026-12-04 重写，**不再用定时器**）。
-   *
-   * 口径（用户 2026-12-04 定）：
-   *   · `currentTime == 0`            ⇒ 全部词半透（`activeWord = -1`）
-   *   · `0 < currentTime < duration`  ⇒ 落点 `<= currentTime` 的词高亮，之后半透
-   *   · `currentTime >= duration`     ⇒ 全部高亮
-   *
-   * ⚠️⚠️ **驱动源只有播放器的 `onTimeUpdate`**（见 lib/audio/play.ts 的
-   *    `setAudioProgressHandler`）—— 这里只算「每个词的落点时间」，
-   *    真正的"现在读到哪"在 `tickHighlight` 里按 `currentTime` 判。
-   *    以前那套「定时器 + 墙钟 + 中途换时钟源」正是"高亮先跑 / 往回跳"的来源。
-   */
-  /**
-   * ⭐⭐ **准备这一句的「词块边界」**——只用三样东西：
-   *    ① `slide.words`（词）
-   *    ② 有逐词时间戳（`env.starts`）就用**毫秒**边界
-   *    ③ 没有就退成**比例边界**（0–1），播放时再乘播放器自己的 `duration`
-   *
-   * ⚠️ 不再需要"卡片时长 / 服务端时长 / 落点表补建"那一套：
-   *    比例边界 × `InnerAudioContext.duration` 就是绝对时间，
-   *    而 `duration` 播放器迟早会给 —— 它到之前一个词都不半透就是了。
-   */
-  startKaraoke(
-    slide: Slide,
-    env?: { starts: number[]; frameMs: number; levels: number[] } | null,
-  ) {
-    const words = slide.words
-    if (words.length === 0) {
-      this.scratch.hl = null
-      return
-    }
-    const hasReal = !!env && env.starts.length === words.length
-    /**
-     * 比例边界：按「字母数 + 词尾标点停顿」权重均摊 —— 只是每个词的**相对落点**（0–1），
-     * 与音频多长无关，所以不需要任何时长数据。
-     */
-    const weights = words.map((w: string) => {
-      const letters = w.replace(/[^A-Za-z']/g, '').length
-      const pause = /[,.!?;:]$/.test(w) ? 3 : 0
-      return Math.max(1, letters) + pause
-    })
-    const total = weights.reduce((a: number, b: number) => a + b, 0)
-    const fracs: number[] = []
-    let acc = 0
-    for (const w of weights) {
-      fracs.push(acc / total)
-      acc += w
-    }
-    this.scratch.hl = {
-      articleId: slide.articleId,
-      /** 播放器里装的必须还是这一条（换页后自动不匹配 ⇒ 谁都不半透） */
-      src: currentAudioSrc(),
-      /** 毫秒边界（有逐词时间戳时），否则 null ⇒ 用比例边界 */
-      starts: hasReal ? env!.starts : null,
-      fracs,
-      count: words.length,
-      levels: env?.levels ?? [],
-      frameMs: env?.frameMs ?? 0,
-      durationMs: 0,
-    }
-    /**
-     * ⭐ **起播瞬间 = currentTime 还是 0 ⇒ 所有词 100%，且不触发"点亮"动画**。
-     * 视图判据：`index > activeWord` ⇒ 未读；`index === activeWord` ⇒ 刚读到（弹一下）。
-     * ⇒ "还没开始"用**哨兵值 count**（没有词等于它）：
-     *    `index < activeWord` 成立 ⇒ 谁都不带那两个类 ⇒ 全部保持基础态 100%。
-     * ⚠️ 不能用 count-1：那样**最后一个词**会被当成"刚读到"而弹一下。
-     * ⚠️ 不能用 -1：那样**每一个词**都会进未读态（50%）。
-     */
-    this.setData({ activeWord: words.length, activeWordId: slide.articleId })
-    this.armHighlightWatchdog()
-  },
-
-  /**
-   * ⭐⭐ **每收到一次播放进度，就用播放器自己的数算一遍每个词该不该 50%**。
-   *
-   *     默认全部 100%；
-   *     url 相等 且 currentTime < 该词的落点  ⇒ 这个词 50%
-   *
-   * 落点怎么来：
-   *   · 有逐词时间戳 ⇒ 直接用毫秒边界；
-   *   · 没有          ⇒ 比例边界 × **播放器报的 duration**（`InnerAudioContext.duration`）。
-   *
-   * ⚠️ 不需要任何服务端字段、不需要预建表、不需要卡片时长：
-   *    `duration` 播放器迟早会报，报到之前一个词都不半透。
-   * ⚠️ url 不相等（换页 / 停播）⇒ 清空，谁都不 50%。
-   */
-  tickHighlight(p: { currentTime: number; duration: number }) {
-    const hl = this.scratch.hl
-    if (!hl) return
-    if (this.data.playingId !== hl.articleId) return
-    /** ⭐ 暂停时不推进（位置冻结） */
-    if (this.data.paused) return
-
-    /** ① 播放器里装的必须还是这一条 */
-    const live = currentAudioSrc()
-    if (!live || !hl.src || live !== hl.src) {
-      return
-    }
-
-    /**
-     * ⭐ 时钟只有一个来源：`InnerAudioContext.currentTime`。
-     * ⚠️ 不是从 `onTimeUpdate` 事件里拿的（它在真机上只来一次），
-     *    而是由 `armHighlightWatchdog` 每 100ms 主动读 `playbackTime()`。
-     */
-    const t = Math.max(0, p.currentTime)
-    /**
-     * ② 算「读到第几个词」——`activeWord` 之前（含）的词 100%，之后的 50%。
-     *
-     * ⚠️ 视图层用 `index > activeWord` 判断，**不用数组下标**：
-     *    `{{npDims[index]}}` 这种写法真机上不生效（试过，一片都不变色）。
-     */
-    /**
-     * ⭐ **默认"全部 100% 且不弹"**（`activeWord = count`，哨兵），两个条件都满足才算下标：
-     *    ① `currentTime > 0`（还是 0 = 一个字都没读）
-     *    ② 落点算得出来（有逐词时间戳，或播放器已报到 duration）
-     */
-    let idx = hl.count
-    if (t > 0) {
-      if (hl.starts !== null) {
-        idx = -1
-        for (let i = 0; i < hl.starts.length; i++) if (t * 1000 >= hl.starts[i]) idx = i
-      } else if (p.duration > 0) {
-        idx = -1
-        for (let i = 0; i < hl.fracs.length; i++) if (t >= hl.fracs[i] * p.duration) idx = i
-      }
-    }
-    const patch: Record<string, unknown> = {}
-    if (idx !== this.data.activeWord) patch.activeWord = idx
-    if (hl.articleId !== this.data.activeWordId) patch.activeWordId = hl.articleId
-    if (Object.keys(patch).length > 0) this.setData(patch)
-    /** ④ 响度包络：同一个 currentTime 查格 */
-    if (hl.levels.length > 0 && hl.frameMs > 0 && p.duration > 0) {
-      const li = Math.floor((t * 1000) / hl.frameMs)
-      const lv = Math.max(0, Math.min(1, Number(hl.levels[li] ?? 0)))
-      const next = Math.round((0.22 + lv * 0.78) * 100) / 100
-      if (Math.abs(next - this.data.npLevel) >= 0.03) this.setData({ npLevel: next })
-    }
-
-    /** ⑤ 播到结尾 ⇒ 收尾（下一帧 npDims 清空，全部 100%） */
-    if (p.duration > 0 && p.currentTime >= p.duration - 0.05) this.finishPlayback(hl.articleId)
-  },
-
-  /**
-   * ⭐⭐ **句子原声的挂起 / 恢复（唯一入口）** —— 用户 2026-12-05 定。
-   *
-   * 规则：
-   *   · **打开页面内浮层**（词卡 / 分类 / 战绩 / 待确认面板）⇒ 挂起，关闭后**从原处继续**；
-   *   · **跳二级页 / 离开前台** ⇒ 挂起，回到本页后**从原处继续**；
-   *   · **切换状态**（录音 / 检测 / 出分）与**切换句子** ⇒ 仍然 `stopAllSound()`（不恢复）。
-   * ⚠️ 挂起 ≠ 停止：`pause()` 保留 `currentTime`，恢复时从那一刻接着播（高亮也从那里接）。
-   * ⚠️ 只有"我们挂起的"才自动恢复：用户自己点了暂停时 `suspendReason` 还是 `''`，
-   *    关掉浮层不会自己响起来（那是最容易被骂的行为）。
+   * ⚠️ 页面不再判断"谁暂停的""暂停到哪"——那些都在 `lib/player` 里：
+   *    · 浮层：`enterOverlay()` / `leaveOverlay()`（可嵌套，最后一个关掉才恢复）；
+   *    · 跳页 / 切后台：`autoPause()` / `autoResume()`。
+   * ⚠️ 只有**自动暂停**会被自动恢复；用户自己点的暂停（`pauseByUser`）不会。
    */
   suspendSentence(reason: 'overlay' | 'page'): void {
-    if (this.scratch.suspendReason) return
-    const slide = this.activeSlide()
-    if (!slide) return
-    /** 没在播 / 已经被用户暂停 ⇒ 什么都不做（别把用户的暂停也当成我们的） */
-    if (this.data.playingId !== slide.articleId || this.data.paused) return
-    pauseAudio()
-    this.setData({ paused: true })
-    this.scratch.suspendReason = reason
-    /** ⭐ 记下暂停位置：浮层里可能播别的声音（我的录音 / 词典发音）把播放器抢走 */
-    this.scratch.suspendAtMs = Math.round(playbackTime() * 1000)
+    if (reason === 'overlay') enterOverlay()
+    else autoPause()
   },
 
   resumeSentence(reason: 'overlay' | 'page'): void {
-    if (this.scratch.suspendReason !== reason) return
-    this.scratch.suspendReason = ''
-    if (!this.data.paused) return
-    /** ⭐ 暂停时冻结的"读到第几个词"——恢复时原样保留，别让它闪一帧全实 */
-    const frozenWord = this.data.activeWord
-    const slide = this.activeSlide()
-    const at = this.scratch.suspendAtMs
-    this.scratch.suspendAtMs = 0
-
-    /**
-     * ⚠️⚠️ **播放器可能已经被别的声音抢走**（浮层里播过「我的录音」或词典发音）——
-     *    那时 `resumeAudio()` 续的是**别人的那一段**，靠不住。
-     *    ⇒ 从"挂起时记下的位置"**重放这一句**，最稳；本地文件重放几乎零成本。
-     */
-    void (async () => {
-      const full = slide?.audio?.full
-      if (!slide || !full) return
-      try {
-        const src = await ensureLocalAudio(full, slide.audio!.kind)
-        if (!src) return
-        /** 期间用户又暂停/又换了句子 ⇒ 放弃这次恢复 */
-        if (this.scratch.suspendReason || this.data.playingId !== slide.articleId) return
-        this.setData({ playingId: slide.articleId, paused: false })
-        await playAudioUrl(
-          src,
-          '标准音',
-          () => this.finishPlayback(slide.articleId),
-          at > 0 ? { startMs: at, endMs: at + 600_000 } : undefined,
-        )
-        if (this.data.playingId !== slide.articleId) return
-        this.startKaraoke(slide, this.scratch.timing[slide.articleId] ?? null)
-        /** ⭐ `startKaraoke` 会把 activeWord 重置成"还没开始"的哨兵 —— 恢复时要复原 */
-        if (frozenWord >= 0) this.setData({ activeWord: frozenWord })
-      } catch {
-        /* 恢复失败就当没播过（不弹错，用户还能再点一下） */
-      }
-    })()
+    if (reason === 'overlay') leaveOverlay()
+    else autoResume()
   },
 
   /**
@@ -2036,41 +1738,19 @@ Page({
   stopAllSound() {
     /** ⭐ 自增序号：作废"正在取音、还没出声"的那一路（否则它会在新录音开始后才响） */
     this.scratch.soundSeq++
-    this.setData({ loadingId: '', playingId: '', playingMine: '', paused: false })
-    stopAudio()
-    this.stopKaraoke()
+    this.setData({ loadingId: '', playingMine: '' })
+    stopPlayer()
   },
 
   /**
-   * ⭐⭐ **播放结束的统一收尾**（用户 2026-12-04 定）。
+   * ⭐ 播放结束的统一收尾 —— 现在只剩一句话：**让播放器停**。
    *
-   * ⚠️⚠️ 必须**一次 setData** 同时清 `playingId` 与 `activeWord`：
-   *    先 `stopKaraoke()`（把 activeWord 清成 -1）再清 playingId 的话，
-   *    中间会渲染出一帧「还在播 + 没有任何词读过」⇒ 全部词闪一下 50%，
-   *    下一帧才整体变 100%（用户反复报的那个"播完闪一下"）。
-   * ⚠️ 计时器到结尾时也走这里：它比音频的 onEnded 早几十毫秒，
-   *    如果在那里单独清高亮，就会在 playingId 还在时闪一帧 50%。
+   * ⚠️ `playingId` / `paused` / `activeWord` 的清理由播放器状态订阅统一做
+   *    （页面不再自己逐个清，那正是"一闪一帧全实"的来源）。
    */
-  finishPlayback(articleId: string) {
-    this.stopKaraoke(true)
-    if (this.data.playingId !== articleId) return
-    this.setData({ playingId: '', paused: false, activeWord: -1, activeWordId: '' })
-  },
-
-  /**
-   * ⭐ 停掉逐词高亮。
-   * ⚠️ 2026-12-04 起**没有定时器**了（改由播放器的 onTimeUpdate 驱动）——
-   *    这里只清「这一句的落点表」和（可选）高亮状态。
-   * ⚠️ `keepWord = true`：暂停时**保留**当前词的高亮（那是"停在哪"的唯一视觉线索）。
-   */
-  stopKaraoke(keepWord = false) {
-    this.scratch.hl = null
-    this.stopHighlightWatchdog()
-    /** ⭐ 没有"这一句"了 ⇒ 视图清空，词块回到 100% */
-    if (this.data.npDims.length > 0) this.setData({ npDims: [] })
-    if (!keepWord && (this.data.activeWord !== -1 || this.data.activeWordId !== '')) {
-      this.setData({ activeWord: -1, activeWordId: '' })
-    }
+  finishPlayback(articleId: string): void {
+    if (playerState().articleId !== articleId) return
+    stopPlayer()
   },
 
   // ── 参与（六态）─────────────────────────────────────────────
