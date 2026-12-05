@@ -925,7 +925,12 @@ Page({
      * ⭐ 从「读过的 / 收藏的」列表点进来（`?articleId=` 锁定）⇒ **自动播这一句的原声**：
      *    用户点的那一条，进来最想先听一遍标准音（用户 2026-12-02 定）。
      */
-    if (this.scratch && !this.scratch.destroyed) void this.playSlide(0)
+    if (this.scratch && !this.scratch.destroyed) {
+      /** ⚠️ 同上：界面展示完再开声 */
+      void (async () => {
+        if (await this.waitUiShown()) void this.playSlide(0, { silent: true })
+      })()
+    }
   },
 
   // ── 分类（导航标题下拉）──────────────────────────────────────
@@ -1214,7 +1219,13 @@ Page({
      */
     if (this.scratch && !this.scratch.destroyed && !this.scratch.autoplayed) {
       this.scratch.autoplayed = true
-      void this.playSlide(this.data.active, { silent: true })
+      /**
+       * ⚠️ **界面先展示完，再开声**（用户 2026-12-06）：
+       *    按钮/顶栏是 220ms 淡入、正文 260ms —— 先出声会"声音抢在界面之前"。
+       */
+      void (async () => {
+        if (await this.waitUiShown()) void this.playSlide(this.data.active, { silent: true })
+      })()
     }
   },
 
@@ -1222,6 +1233,33 @@ Page({
    * ⭐ 首屏放行：等 S1 的标准音预加载完成（最多 8s，失败也放行）。
    *    ⚠️ 先出滑屏、声音后到的话，用户会在"还没声"的句子上滑走，体验很差。
    */
+  /**
+   * ⭐⭐ **等界面真的"展示完"再开声**（用户 2026-12-06）。
+   *
+   * 口径：底部按钮 / 顶栏是 `opacity 220ms` 过渡进来的，正文是 260ms 淡入 ——
+   *    一进页面就出声的话，声音会抢在按钮出现之前，用户看到的是"先有声音、后出界面"。
+   *
+   * ⚠️ 判据用**实际状态**而不是固定延时：等待 `chromeOpacity === 1` 且当前屏
+   *    不是 loading 态；最多等 1.2s（异常情况下不能把播放一直卡住）。
+   * ⚠️ 每 50ms 轮询一次，等待期间用户如果换了屏/离开页面，直接放弃（不硬播）。
+   */
+  async waitUiShown(): Promise<boolean> {
+    const startedAt = Date.now()
+    while (Date.now() - startedAt < 1200) {
+      if (!this.scratch || this.scratch.destroyed) return false
+      const ready =
+        this.data.chromeOpacity >= 1 &&
+        this.data.feedReady &&
+        !this.data.slideLoading &&
+        this.data.phase === 'idle' &&
+        this.data.slides.length > 0
+      if (ready) return true
+      await new Promise<void>((r) => setTimeout(r, 50))
+    }
+    /** 超时也别把播放锁死：按当前状态放行（真的没好，playSlide 自己会失败并给状态） */
+    return !this.scratch?.destroyed
+  },
+
   async ensureFeedReady() {
     if (this.data.feedReady) return
     try {
