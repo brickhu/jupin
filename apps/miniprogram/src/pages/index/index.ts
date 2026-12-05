@@ -1035,6 +1035,8 @@ Page({
     if (restored.length > 0) {
       this.scratch.cards = restored
       this.scratch.restoredHead = restored.length
+      /** ⚠️ 必须同步标进 `seen`：否则补货去重看不到它们，同一句会被再加一次（wx:key 撞车） */
+      for (const c of restored) this.scratch.seen[c.articleId] = true
     }
     this.setData({ loadingFeed: true, feedError: '' })
     /**
@@ -1207,11 +1209,15 @@ Page({
   appendCards(cards: ArticleCard[], opts: { force?: boolean } = {}): number {
     if (!this.scratch || this.scratch.destroyed) return 0
     let added = 0
+    /** ⚠️ 队列里已有的 articleId：**任何 force 都不许重复插入**（重复 = wx:key 撞车 + 同一句出现两遍） */
+    const inQueue = new Set(this.scratch.cards.map((c: ArticleCard) => c.articleId))
     for (const c of cards) {
       if (!c?.articleId) continue
+      if (inQueue.has(c.articleId)) continue
       if (!opts.force && this.scratch.seen[c.articleId]) continue
       this.scratch.seen[c.articleId] = true
       this.scratch.cards.push(c)
+      inQueue.add(c.articleId)
       added++
     }
     this.syncSlides()
@@ -1240,11 +1246,24 @@ Page({
      *    ⚠️ 不掉正在看的那一句：丢掉后按 articleId 重新定位 active。
      *    ⚠️ 录音/检测等覆盖态期间不动（那会把屏幕从用户脚下抽走）。
      */
+    /**
+     * ⚠️ **兜底去重**：`wx:key` 用的是 articleId，重复会报
+     *    「Do not set same key … in wx:key」且渲染可能错乱。
+     *    正常路径不会重复（见 appendCards），这里再挡一次 —— 渲染层不该被数据脏污染。
+     */
+    const seenIds = new Set<string>()
+    const uniqueCards = this.scratch.cards.filter((c: ArticleCard) => {
+      if (!c?.articleId || seenIds.has(c.articleId)) return false
+      seenIds.add(c.articleId)
+      return true
+    })
     const activeArticle = this.data.slides[this.data.active]?.articleId ?? ''
     let trimmed = false
-    if (this.data.phase === 'idle' && this.scratch.cards.length > MAX_CARDS) {
-      const dropped = this.scratch.cards.slice(0, this.scratch.cards.length - MAX_CARDS)
-      this.scratch.cards.splice(0, dropped.length)
+    if (this.data.phase === 'idle' && uniqueCards.length > MAX_CARDS) {
+      const dropped = uniqueCards.slice(0, uniqueCards.length - MAX_CARDS)
+      /** ⚠️ 按 articleId 丢，不按下标 —— 万一 cards 里有重复，下标会错位 */
+      const dropIds = new Set(dropped.map((c: ArticleCard) => c.articleId))
+      this.scratch.cards = this.scratch.cards.filter((c: ArticleCard) => !dropIds.has(c.articleId))
       /** ⭐ 同时释放这一批的**逐句缓存**（时间戳包络 / 头像）—— 它们比文本占得更多 */
       for (const c of dropped) {
         delete this.scratch.timing[c.articleId]
@@ -1252,7 +1271,7 @@ Page({
       }
       trimmed = true
     }
-    const storySlides: Slide[] = this.scratch.cards.map((card: ArticleCard) => {
+    const storySlides: Slide[] = uniqueCards.map((card: ArticleCard) => {
       const theme = themeOf(card)
       const mine = me.participationOf(card.articleId)
       const stats = me.getArticleStats(card.articleId)
