@@ -118,7 +118,12 @@ function emit(patch: Partial<PlayerState>): void {
     next.words === state.words &&
     next.pausedBy === state.pausedBy &&
     next.error === state.error &&
-    Math.abs(next.level - state.level) >= 0.02
+    /**
+     * ⭐ 响度单独判断：**变化够大就要 emit**（原来把条件写进"全部相等"那一串里，
+     *    逻辑正好反了 —— 只有"level 变了 ≥0.02 且其它都没变"时才 return，
+     *    于是真机上响度从头到尾没再更新，光只抖了第一下）。其余字段没变、level 也没大变化才不发。
+     */
+    Math.abs(next.level - state.level) < 0.02
   ) {
     return
   }
@@ -179,12 +184,46 @@ function stopTicker(): void {
  *    另一条 `onTimeUpdate` 事件在真机上**只来一次**，依赖它会让歌词停在开头。
  * ⚠️ 暂停时不推进 —— 位置冻结，"唱到哪"就停在哪。
  */
+/**
+ * ⭐⭐ **位置时钟**（用户 2026-12-05：真机上光只抖一下就不动了）。
+ *
+ * ⚠️ 部分机型 `InnerAudioContext.currentTime` 会在起播后**停住不再增长**
+ *    （同 `onTimeUpdate` 只来一次那个老问题）。位置一停 ⇒ 逐词高亮与响度包络全冻住，
+ *    而声音其实一直在放。
+ * ⇒ 用"**墙钟兜底**"：只要这一次读到的 `currentTime` 没有比上次更大，
+ *    就按经过的毫秒自己往前走；一旦读到真实的更大值，立刻以真实值为准。
+ */
+let clockMs = 0
+let clockAudioMs = -1
+let clockAt = 0
+
+function resetClock(fromMs = 0): void {
+  clockMs = Math.max(0, Math.round(fromMs))
+  clockAudioMs = -1
+  clockAt = Date.now()
+}
+
+/** 当前播放位置（毫秒）—— 真实值优先，读不到就按墙钟推进 */
+function currentMs(): number {
+  const now = Date.now()
+  const raw = Math.round(playbackTime() * 1000)
+  if (raw > clockAudioMs) {
+    clockAudioMs = raw
+    clockMs = raw
+  } else if (clockAt > 0) {
+    clockMs += now - clockAt
+  }
+  clockAt = now
+  return clockMs
+}
+
 function startTicker(): void {
   stopTicker()
   ticker = setInterval(() => {
     if (!track || state.status !== 'playing') return
-    const ms = Math.round(playbackTime() * 1000)
-    if (ms <= state.positionMs) return
+    const ms = currentMs()
+    /** ⚠️ 只在"真的往回跳"时才挡（暂停后原地不动不该丢高亮；墙钟是单调的，这里几乎不会命中） */
+    if (ms + 1 < state.positionMs) return
     let idx = state.wordIndex
     const n = track.words
     /** 有逐词时间戳就用它；条数对不上（老时间戳文件）⇒ 等分估 */
@@ -243,6 +282,11 @@ export async function playTrack(t: Track, opts: { positionMs?: number } = {}): P
     return
   }
   if (!track || track.articleId !== t.articleId) return
+  /**
+   * ⚠️ 墙钟要**从真正出声那一刻**起算：取音/缓冲可能花几百毫秒，
+   *    提前起算会把位置算快（高亮与光都跑在声音前面）。
+   */
+  resetClock(from)
   emit({ status: 'playing', positionMs: from })
   startTicker()
   /** ⭐ 真的出声了才计播放量（`onPlay` 的 resolve 就是"出声"本身） */
