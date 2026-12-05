@@ -6,6 +6,8 @@ import type { ArticleCard, ArticleTheme } from '@jushuo/shared'
 
 import {
   fetchArticleLibrary,
+  fetchPlaylist,
+  reportArticleViews,
   fetchArticleParticipations,
   fetchFavorited,
   fetchParticipationSubmissions,
@@ -45,6 +47,7 @@ import { lookupWord } from '../../lib/api/dict'
 import { attachAvatarSrc } from '../../lib/cloud-file'
 import { navPadTop } from '../../lib/nav'
 import { ROUTES, go } from '../../lib/route'
+import { loadQueue, newSeed, saveQueue } from '../../lib/playlist-queue'
 import { relTimeText } from '../../lib/time-text'
 import { ensureParticipation, refreshParticipation } from '../../lib/participation'
 import { ensureStats } from '../../lib/stats'
@@ -539,6 +542,8 @@ Page({
      */
     /** 当前连的环境（空态里显示 —— 「句库是空的」与「连错环境」在这里一眼可分） */
     envName: ENV as string,
+    /** ⭐ 是否显示「回到最新」（往上滑出去几屏之后出现） */
+    backLatest: false,
     /** ⭐ 正在等整条缓冲完（词块做呼吸，且不置灰） */
     npBuffering: false,
     /** ⭐ pb 顶部录音的可播地址（**来自参与记录**，服务端已解析好） */
@@ -652,6 +657,16 @@ Page({
   onLoad(options?: Record<string, string | undefined>) {
     /** ⭐ 每个实例一份 scratch（见 newScratch 的说明：配置上的对象是共享的） */
     this.scratch = newScratch()
+    /**
+     * ⭐ **本地优先**（用户 2026-12-05 定）：先把上次的队列铺上（零等待），
+     *    再按**新的 seed** 追加一批新句 —— **只追加、不替换**。
+     * ⚠️ 旧队列只保留 40 条（回看够用），新批次接在它后面，落点在新批次首条。
+     */
+    const saved = loadQueue()
+    if (saved) {
+      this.scratch.cards = saved.cards.slice()
+      this.scratch.restoredHead = saved.cards.length
+    }
     /**
      * ⭐⭐ **本页只是全局播放器的一个视图**（用户 2026-12-05 定）。
      *
@@ -910,6 +925,7 @@ Page({
 
   onHide() {
     flushSeen()
+    void this.flushViews()
     /**
      * ⭐ **离开本页 = 挂起，不是停掉**（用户 2026-12-05 定）：
      *    回来（`onShow`）时从那句停下的位置继续播。
@@ -922,6 +938,29 @@ Page({
      * ⚠️ 也不要清 `playingId`：它决定"这一句是不是当前这句"，词块的灰白全靠它。
      */
     this.suspendSentence('page')
+  },
+
+  /**
+   * ⭐ **把攒下的"刷到"批量上报**（服务端据此算未读 / 复习 / 下一批推荐）。
+   * ⚠️ 失败静默：上报是优化，不该打断浏览；攒的批次直接丢掉（下次再报新的）。
+   */
+  async flushViews(): Promise<void> {
+    const ids = this.scratch.pendingViews.splice(0, this.scratch.pendingViews.length)
+    if (ids.length === 0) return
+    try {
+      await reportArticleViews(ids.map((articleId: string) => ({ articleId })))
+    } catch {
+      /* 静默 */
+    }
+  },
+
+  /**
+   * ⭐ **回到最新**：跳回最近一批新句的第一条。
+   * ⚠️ 保存的是"最近一批的起点"，不是队尾 —— 队尾是刚取到的、用户还没看的。
+   */
+  onBackToLatest() {
+    const at = Math.min(this.scratch.latestIdx, Math.max(0, this.data.slides.length - 1))
+    this.setData({ active: at, swiperJump: at, backLatest: false })
   },
 
   // ── 取数 ────────────────────────────────────────────────────
@@ -940,42 +979,58 @@ Page({
      */
     this.resetFeed()
     this.setData({ loadingFeed: true, feedError: '' })
+    /**
+     * ⭐⭐ **数据源换成播放列表**（用户 2026-12-05 定）。
+     *
+     * ⚠️ 一次只要 **10 条**，不预取一大串：滑到剩 3 条时再补（见 loadMore），
+     *    这样用户"刚滑过去的那几下反馈"能进下一批（抖音/汽水就是这么补货的）。
+     * ⚠️ 冷启动**换新 seed** ⇒ 每次打开是新的一批；同一会话内 seed 不变 ⇒ 翻页不漂移。
+     * ⚠️ 分类浏览 = 召回层硬过滤（`tag`），不混入别的分类，也不做"相似标签放宽"。
+     */
+    if (!this.scratch.playlistSeed) this.scratch.playlistSeed = newSeed()
+    const seed = this.scratch.playlistSeed
     const cards: ArticleCard[] = []
-    /** ⚠️ 有分类时不塞「今日推荐」—— 那一句不保证属于这个分类 */
-    if (!this.data.category) {
-      try {
-        const today = await fetchToday()
-        if (today?.item) cards.push(today.item)
-      } catch {
-        /* 今日推荐挂了不影响 feed —— 下面还有句库 */
-      }
-    }
     try {
-      const list = await fetchArticleLibrary({
-        limit: PAGE_SIZE,
-        ...(this.data.category ? { tags: this.data.category } : {}),
+      const page = await fetchPlaylist({
+        seed,
+        limit: 10,
+        ...(this.data.category ? { tag: this.data.category } : {}),
       })
-      for (const c of list.items) cards.push(c)
-      this.scratch.offset = list.items.length
-      this.setData({ hasMore: this.scratch.offset < list.total })
+      for (const c of page.items) cards.push(c)
+      this.scratch.playlistCursor = page.cursor
+      /** ⚠️ `nextCursor === null` = 这个分类/池子**到底了**（分类浏览下的"读完了"） */
+      this.setData({ hasMore: page.nextCursor !== null })
+      this.scratch.playlistNext = page.nextCursor
     } catch (err) {
-      if (cards.length === 0) {
-        /** 首屏彻底失败：放行去显示错误态，不能一直停在加载中 */
-        this.setData({
-          loadingFeed: false,
-          feedError: (err as Error).message || '没连上服务器',
-          feedReady: true,
-          chromeAnim: true,
-          chromeOpacity: 1,
-        })
-        return
-      }
+      /** 首屏彻底失败：放行去显示错误态，不能一直停在加载中 */
+      this.setData({
+        loadingFeed: false,
+        feedError: (err as Error).message || '没连上服务器',
+        feedReady: true,
+        chromeAnim: true,
+        chromeOpacity: 1,
+      })
+      return
     } finally {
       this.scratch.loadingFirst = false
     }
-    /** ⚠️ 首屏不去重（见 appendCards 的说明）：宁可重复，也不能空屏 */
-    this.appendCards(cards, { force: true })
+    /**
+     * ⚠️ **新批次要与已铺上的旧队列去重**（同一句不能在队列里出现两次）；
+     *    但"一整批都被去重"时必须强制加 —— 宁可重复，也不能空屏（见 appendCards）。
+     */
+    const base = this.scratch.cards.length
+    const fresh = cards.filter(
+      (c: ArticleCard) => c?.articleId && !this.scratch.cards.some((x: ArticleCard) => x.articleId === c.articleId),
+    )
+    this.appendCards(fresh.length > 0 ? fresh : cards, { force: true })
     this.setData({ loadingFeed: false })
+    /** ⭐ 冷启动：落在**新批次的第一条**（旧队列在上面，可往上滑回看） */
+    this.scratch.latestIdx = base
+    if (this.scratch.restoredHead > 0) {
+      const at = Math.min(this.data.slides.length - 1, this.scratch.restoredHead)
+      this.setData({ active: at, swiperJump: at })
+      this.scratch.restoredHead = 0
+    }
     void this.fill()
     /** ⭐ 首屏也在"音频未就绪"里：系统底色 + spinner，取到音后再渐变到句子主题 */
     const firstAudio = this.data.slides[0]?.audio
@@ -1021,20 +1076,30 @@ Page({
     if (!this.data.hasMore || this.data.loadingFeed || this.scratch.loadingMore) return
     this.scratch.loadingMore = true
     try {
-      const list = await fetchArticleLibrary({
-        limit: PAGE_SIZE,
-        offset: this.scratch.offset,
-        ...(this.data.category ? { tags: this.data.category } : {}),
+      /**
+       * ⭐ **补货走播放列表**（每批 10 条，游标分页）——
+       *    带的是**同一个 seed**（同一会话顺序稳定，翻页不会串页）与上一次的 cursor。
+       */
+      const page = await fetchPlaylist({
+        seed: this.scratch.playlistSeed,
+        cursor: this.scratch.playlistCursor,
+        limit: 10,
+        ...(this.data.category ? { tag: this.data.category } : {}),
       })
-      this.scratch.offset += list.items.length
-      this.setData({ hasMore: this.scratch.offset < list.total })
+      const list = { items: page.items, total: page.total }
+      this.scratch.playlistCursor = page.cursor
+      this.scratch.playlistNext = page.nextCursor
+      /** ⚠️ `nextCursor === null` = 这个分类到底了（分类浏览下的"读完了"） */
+      this.setData({ hasMore: page.nextCursor !== null })
       /**
        * ⚠️⚠️ **一整页都被"刷过的"去重掉 ⇒ 强制加进去**。
        *    否则：`offset` 往前走了、`hasMore` 还是 true、屏幕上一张新卡都没有 ——
        *    用户会一直滑，永远滑不出内容，而且**没有任何报错**。
        *    （与首屏同一个道理：去重只防"同一句插两遍"，不许把内容吞掉。）
        */
+      const base = this.scratch.cards.length
       const added = this.appendCards(list.items)
+      if (added > 0) this.scratch.latestIdx = base
       if (added === 0 && list.items.length > 0) this.appendCards(list.items, { force: true })
       void this.fill()
       this.scratch.loadMoreRetried = false
@@ -1083,6 +1148,12 @@ Page({
       added++
     }
     this.syncSlides()
+    /** ⭐ 队列变了就落盘（下次冷启动先铺它） */
+    saveQueue({
+      cards: this.scratch.cards,
+      seed: this.scratch.playlistSeed,
+      cursor: this.scratch.playlistCursor,
+    })
     return added
   },
 
@@ -1485,7 +1556,11 @@ Page({
         this.syncSlides()
       }
     }, 320)
-    this.setData({ active })
+    this.setData({
+      active,
+      /** ⭐ 往上滑出去 3 屏以上就给「回到最新」（无限队列里回不到"最新"是很常见的抱怨） */
+      backLatest: active < this.scratch.latestIdx - 3,
+    })
     /** ⭐ 新的一屏：先按"音频未就绪"渲染（系统底色 + spinner），等 playSlide 拿到音再放行 */
     const audio = this.data.slides[active]?.audio
     /**
@@ -1559,6 +1634,9 @@ Page({
       this.scratch.viewTimer = setTimeout(() => {
         this.scratch.viewTimer = null
         markArticleSeen(seenId)
+        /** ⭐ 攒起来批量上报（服务端据此算"未读"与下一批推荐） */
+        this.scratch.pendingViews.push(seenId)
+        if (this.scratch.pendingViews.length >= 8) void this.flushViews()
       }, 700)
     }
     if (cur) {

@@ -177,6 +177,13 @@
     <text class="dock-hint">上下滑动切换句子</text>
   </view>
 
+  <!-- ⭐ 「回到最新」：往上滑出去几屏之后出现（无限队列里否则回不到新句） -->
+  <view wx:if="{{backLatest && phase === 'idle'}}" class="back-latest" bindtap="onBackToLatest">
+    <!-- ⚠️ 图标名单里没有 chevron-down（只有 left/right），用 right 转 90° 得到向下 -->
+    <ui-icon class="back-latest-ic" name="mdi:chevron-right" />
+    <text>回到最新</text>
+  </view>
+
   <!-- ⭐ 首屏加载：spinner + 文案（夜间模式用 --tk-page-on，即 UnoCSS 的 foreground） -->
   <view wx:if="{{!feedReady}}" class="boot-load">
     <ui-icon class="boot-spin" name="local:spinner" />
