@@ -794,7 +794,12 @@ Page({
       }
       /** ⭐ 所有字段算完，**一次** setData（见上面那条说明） */
       this.setData(patch)
-      /** ⭐ 播放/暂停直接驱动顶栏与底部按钮的透明度（用户 2026-12-05 定） */
+      /**
+       * ⭐ **play 事件 ⇒ 顶栏 / 底部一定显示**（用户 2026-12-05 定）：
+       *    手滑淡出之后只要声音起来了，就把它拉回 100%；
+       *    已经 100% 的话这一步没有任何视觉变化。
+       */
+      if (st.status === 'playing') this.scratch.chromeFaded = false
       this.applyChrome()
     })
     /**
@@ -1662,19 +1667,18 @@ Page({
   /**
    * ⭐⭐ **顶栏 / 底部按钮的透明度只在这里算**（用户 2026-12-05 定）。
    *
-   * 口径：
-   *   · 音频**播放中** ⇒ 100%；
-   *   · 音频**暂停** ⇒ 0%；
-   *   · 还没开始播（`idle`，首屏加载中）⇒ 100%（别让打开就是一片空）；
-   *   · 滑动手势过了阈值 ⇒ 0%（滑完 `restoreChrome` 会按播放状态再算一次）。
+   * 口径（**只有两个来源**）：
+   *   · **滑动手势过 40px** ⇒ 0%（滑完 `restoreChrome` 再算回 100%）；
+   *   · **播放器的 play 事件** ⇒ 100%（已经 100% 时视觉上无变化）。
    *
+   * ⚠️⚠️ **暂停不再隐藏它们**（用户 2026-12-05 纠正）：
+   *    上一版把"暂停 ⇒ 0%"也写进来了 ⇒ 单击暂停时头部/底部一起消失，
+   *    而用户点暂停只是想停声音，不是想把界面收起来。
    * ⚠️⚠️ 透明度**只有一个来源**：不要在内联 style 里再写一条 transition、
    *    也不要再挂一个会动 opacity 的入场动画 —— 两条同时跑真机就会闪缩（已踩）。
    */
   applyChrome(): void {
-    const st = playerState()
-    const hidden = this.scratch.chromeFaded || st.status === 'paused'
-    const opacity = hidden ? 0 : 1
+    const opacity = this.scratch.chromeFaded ? 0 : 1
     if (this.data.chromeOpacity !== opacity) this.setData({ chromeOpacity: opacity })
   },
 
@@ -1684,7 +1688,7 @@ Page({
       clearTimeout(this.scratch.chromeTimer)
       this.scratch.chromeTimer = null
     }
-    /** ⭐ 回弹 / 落屏 ⇒ 清掉"已淡出"标记，再按**播放状态**算回该有的透明度 */
+    /** ⭐ 回弹 / 落屏 ⇒ 清掉"已淡出"标记（透明度唯一来源就是它） */
     this.scratch.chromeFaded = false
     this.applyChrome()
   },
