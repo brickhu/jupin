@@ -1314,7 +1314,18 @@ Page({
         })
         this.scratch.playlistCursor = page.cursor
         this.scratch.playlistNext = page.nextCursor
-        const batch = this.appendCards(page.items)
+        /**
+         * ⚠️⚠️ **补货必须 `force`**（用户 2026-12-06：dev 全库 34 句，只能刷到 20）。
+         *
+         * 不加 force 时，`appendCards` 会用 `scratch.seen`（**本机记住的"刷过的句子"**，
+         * 落 storage、跨会话还在）过滤 —— 老用户本机早就把大部分句子记成"刷过"了，
+         * 于是补货批次几乎全被跳过：`added` 一直是 0 ⇒ 循环跑完、候选池也到底
+         * ⇒ `hasMore=false`、队列停在首屏那 20 条 ⇒ 结束屏写"本库 34 句，本次给你 20 句"。
+         *
+         * ⚠️ `force` 只绕过 `seen`，**不绕过"已在队列里"**（inQueue 照样去重）——
+         *    所以既能把老句子补进来，也不会让同一句在一条流里出现两次。
+         */
+        const batch = this.appendCards(page.items, { force: true })
         addedTotal += batch.added
         if (batch.added > 0 && !latestNewId) latestNewId = batch.firstId
         const exhausted = page.nextCursor === null
