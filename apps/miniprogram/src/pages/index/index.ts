@@ -2083,28 +2083,28 @@ Page({
       const w = detail.words?.[wi]
       if (w) {
         /**
-         * ⭐ 词表里的 `meaning` **可能为空**（虚词常见：that / you / are / always）——
-         *    那一步内容是生成时用 ECDICT 烘的，功能词没填释义。
-         * ⇒ 先把它显示成"查询中…"，再用词典兜底补一条中文释义（见 lib/api/dict）。
+         * ⭐⭐ **释义一律查词典**（用户 2026-12-05 定）。
+         *
+         * ⚠️ 不再用词表里那份 `meaning`：那是生成内容时烘进去的"这句里的意思"，
+         *    对虚词经常是空的（that / you / are / always），而且它回答的是
+         *    "在这句里什么意思"，不是用户点开词卡想要的"这个词是什么意思"。
+         * ⇒ 词卡统一显示**词典义**（有道 suggest，见 lib/api/dict）。
          */
-        const hasOwn = !!(w.meaning && w.meaning.trim())
         this.setData({
           wordSheet: {
             visible: true,
             text: clean,
             ipa: w.ipa || '',
-            meaning: hasOwn ? w.meaning : '查询中…',
+            meaning: '查询中…',
             tip: w.tip || '',
             wi,
           },
         })
-        if (!hasOwn) {
-          void lookupMeaning(clean).then((m) => {
-            /** ⚠️ 期间用户可能已经关了 / 换了词 ⇒ 只更新还停在同一个词上的那一次 */
-            if (!this.data.wordSheet.visible || this.data.wordSheet.text !== clean) return
-            this.setData({ 'wordSheet.meaning': m || '这个词在这句里没有释义' })
-          })
-        }
+        void lookupMeaning(clean).then((m) => {
+          /** ⚠️ 期间用户可能已经关了 / 换了词 ⇒ 只更新还停在同一个词上的那一次 */
+          if (!this.data.wordSheet.visible || this.data.wordSheet.text !== clean) return
+          this.setData({ 'wordSheet.meaning': m || '词典里没有这个词的释义' })
+        })
       } else {
         this.setData({ wordSheet: { visible: true, text: clean, ipa: '', meaning: '词库里没有这个词', tip: '', wi } })
       }
@@ -2862,7 +2862,11 @@ Page({
       const w = detail.words?.[wi]
       if (w) {
         ipa = w.ipa || ''
-        meaning = w.meaning || ''
+        /**
+         * ⚠️ **释义不用词表那份**（用户 2026-12-05 定：要词典义，不要"这句里的意思"）。
+         *    下面在 setData 之后异步查一次词典补上；这里先留空。
+         */
+        meaning = ''
         /** ⭐ 句重音：1 重读 / 0 普通 / -1 弱读（词表里按句算的） */
         stress = w.stress === 1 ? '重读' : w.stress === -1 ? '弱读' : '普通'
       }
@@ -2883,7 +2887,7 @@ Page({
         wi,
         word: slide.words[wi] ?? '',
         ipa,
-        meaning,
+        meaning: meaning || '查询中…',
         score,
         dp: hit ? dpLabel[hit.dp ?? 'normal'] ?? '' : '没有这一词的评分',
         stress,
@@ -2892,6 +2896,12 @@ Page({
         startMs: hit ? Number((hit as { startMs?: number }).startMs ?? 0) : 0,
         endMs: hit ? Number((hit as { endMs?: number }).endMs ?? 0) : 0,
       },
+    })
+    /** ⭐ 释义走词典（与浏览态词卡同一条：见 lib/api/dict） */
+    const word = slide.words[wi] ?? ''
+    void lookupMeaning(word).then((m) => {
+      if (!this.data.checkWordSheet.visible || this.data.checkWordSheet.word !== word) return
+      this.setData({ 'checkWordSheet.meaning': m || '词典里没有这个词的释义' })
     })
   },
   onCheckWordClose() {
