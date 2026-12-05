@@ -194,7 +194,8 @@
     <!-- 连的是哪个环境 —— 「句库是空的」与「连错了环境」在这里一眼可分 -->
     <text class="state-t" style="font-size:22rpx;opacity:.55;margin-top:8rpx">当前环境：{{envName}}</text>
     <view class="state-btn" bindtap="onRetryFeed">重试</view>
-    <view wx:if="{{lockedId}}" class="state-link" bindtap="onUnlock">看今日推荐</view>
+    <!-- ⭐ 锁定模式（从收藏/读过点进来）失败时的出口：回到正常推荐流 -->
+    <view wx:if="{{lockedId}}" class="state-link" bindtap="onUnlock">回到推荐</view>
   </view>
 
   <!-- ⭐ 待确认出分面板（设计稿 3.pages/index/unconfirm）：从底部滑上来 -->

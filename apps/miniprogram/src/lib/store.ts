@@ -57,7 +57,6 @@ import type {
   ParticipationRecord,
   ProfileUpdateResponse,
   LatestCardsResponse,
-  TodayArticleResponse,
   StreakDelta,
   StreakView,
 } from '@jushuo/shared'
@@ -100,14 +99,6 @@ export interface MeState {
    * ⚠️ 用它之前**必须按 `date` 校验**（见 cachedLatestCards）：跨天的列表是错的。
    */
   latestCards: LatestCardsResponse | null
-  /**
-   * ⭐ 上一次拿到的**今日挑战卡** —— 同样只为冷启动首屏。
-   *
-   * ⚠️ 没有它的话，冷启动那 9~25 秒里首页最上面那张卡是**空的**（只有下面的
-   *    「最新上线」有缓存），而它恰恰是这一页的主角。
-   * ⚠️ 同样按 `date` 校验（见 cachedToday）：跨天不能再把昨天那句当"今日挑战"。
-   */
-  today: TodayArticleResponse | null
   /**
    * ⭐⭐ articleId → 我在那一句上的**参与记录**（`GET /api/user/participation/{articleId}` 的原始返回）。
    *
@@ -178,7 +169,6 @@ function emptyState(): MeState {
     userInfo: null,
     session: 'pending',
     latestCards: null,
-    today: null,
     participation: {},
     articleDetail: {},
     articleStats: {},
@@ -364,8 +354,6 @@ export function hydrate(): void {
       state = {
         userInfo: raw.userInfo ?? null,
         latestCards: raw.latestCards ?? null,
-        // ⚠️ 老缓存里没有它（那时还没缓存今日卡）⇒ null，首屏少一次秒开，不会解错
-        today: raw.today ?? null,
         /**
          * ⚠️⚠️ **永远是空的** —— 参与记录不落 storage（见 persist 的说明）。
          *    旧缓存里可能还留着一份**清库前的**战绩：读了它，冷启动首帧就会画错的分数
@@ -438,16 +426,6 @@ export function applyLatestCards(res: LatestCardsResponse): void {
 }
 
 /**
- * 用「今天读哪一句」（**公开**，`GET /api/articles/today`）的返回值刷新。
- *
- * ⚠️ 和 applyLatestCards 一样，**只存公开内容 + date**（date 用来判缓存过期）。
- *    它不碰 participation / userInfo —— 「我在这句上的战绩」另有写入方。
- */
-export function applyToday(res: TodayArticleResponse): void {
-  commit({ ...state, today: res })
-}
-
-/**
  * ⭐ 冷启动首屏用：把上次那一屏列表取回来 —— **只在服务端说还是同一天时**。
  *
  * ⚠️⚠️ 跨天一律返回 null：缓存里存的是**那一天**的列表，
@@ -458,17 +436,6 @@ export function applyToday(res: TodayArticleResponse): void {
 export function cachedLatestCards(): LatestCardsResponse | null {
   const s = state.latestCards
   return s && s.date === today() ? s : null
-}
-
-/**
- * ⭐ 冷启动首屏用：把上次那张**今日挑战卡**取回来 —— 同样只在 `date` 还是今天时。
- *
- * ⚠️ 没有它的话，冷启动那 9~25 秒里首页最上面那张卡是空的（下面「最新上线」反而有）。
- * ⚠️ 跨天一律 null：今日卡是有"哪一天"含义的，昨天那张不能当今天的画。
- */
-export function cachedToday(): TodayArticleResponse | null {
-  const t = state.today
-  return t && t.date === today() ? t : null
 }
 
 /**

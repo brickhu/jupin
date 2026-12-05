@@ -46,7 +46,6 @@ import type {
   StreakView,
   SubmissionStatusResponse,
   SubmitResponse,
-  TodayArticleResponse,
   TokenResponse,
   UserListResponse,
   UserSummary,
@@ -1106,10 +1105,7 @@ type _LatestParity = Equal<
   z.infer<typeof LatestCardsResponseSchema>['data'],
   LatestCardsResponse
 >
-type _TodayArticleParity = Equal<
-  z.infer<typeof TodayArticleResponseSchema>['data'],
-  TodayArticleResponse
->
+
 type _ParticipationOneParity = Equal<
   z.infer<typeof ParticipationRecordResponseSchema>['data'],
   ParticipationRecord | null
@@ -1210,7 +1206,6 @@ const _parityChecks: [
   _TagsResponseParity,
   _ArticleListParity,
   _LatestParity,
-  _TodayArticleParity,
   _ParticipationOneParity,
   _SubmitParity,
   _StatusParity,
@@ -1257,7 +1252,7 @@ const _parityChecks: [
   _FavCountItemParity,
   _FavCountsParity,
   _SubAudioParity,
-] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true]
+] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true]
 void _parityChecks
 
 /**

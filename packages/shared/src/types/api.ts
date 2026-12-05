@@ -915,42 +915,7 @@ export interface ArticleCard {
   theme: ArticleTheme | null
 }
 
-/**
- * ⭐⭐ **今日推荐**（`GET /api/articles/today?uid=<id>`）—— 「今天适合读哪一句」。
- *
- * ⚠️⚠️ **它带 `date`**（服务端的今天）：这条是"今天的"接口，端侧拿它**做缓存失效**
- *    （跨天就不能再拿上次那张卡当"今日挑战"画出来）。
- *    ⚠️ 与**通用查询** `GET /api/articles` 的区别就在这里：那条与"今天"无关，所以没有 date。
- *    ⚠️ 但 `date` **不是**"这次挑战记哪一天"的依据 —— 归属由服务端在受理提交时决定
- *    （`POST /api/user/submissions`，见 `scheduleDate`）。
- *
- * 接口口径（用户 2026-09 定）：
- *   · **只收 0 个或 1 个 uid**，公开可读（`/api/articles/*` 本来就是公开前缀）；
- *   · **uid 可省略（匿名 / 未登录）**：**默认 A1 档**，在该档句子里**随机**挑一条、
- *     **参与人数多的更容易被抽中**，且**不写任何用户行** —— 首页对游客也要画得出那张卡；
- *   · 带 uid 时选句口径见 services/recommend.ts：以 uid 为单位、每 24 小时换一次，
- *     分配落在 users.today_article_id / today_assigned_at 上，窗口内**原样返回**；
- *   · 「我今天在这句上的战绩」是**另一件事**，拆到鉴权接口
- *     `GET /api/user/participation/{articleId}`（返回 ParticipationRecord，没参与过为 null）。
- *
- * ⚠️ 别再加回 `myLevel` / `level` / `levelBasis` / `myBest` / `myAttempts`：
- *    前三项是**工程备注**（用户明确不要），后两项已经在 participation 接口里。
- *    ⭐ `reason` 是**例外、且是本接口的一部分**（prd §7.1 明说要显示在今日卡上）——
- *      它是已经**渲染好的一句人话**（≤20 字），不是内部规则原文；四种来源见
- *      `TodayReasonWhy`（`packages/shared/src/today-reason.ts`）。
- */
-export interface TodayArticleResponse {
-  /** 服务端认定的「今天」—— **只用于端侧按天缓存失效** */
-  date: string
-  /** 那一句（**纯句子数据**，见 ArticleCard 的头注释） */
-  item: ArticleCard
-  /**
-   * ⭐ **「为什么是这一句」** —— 今日挑战卡上那行小字（prd §7.1）。
-   * ⚠️ 已渲染的人话（≤20 字），四种之一：新用户 / 同档 / 未读优先 / 兜底换档。
-   *    匿名调用也给（游客同样要看到一句理由）。
-   */
-  reason: string
-}
+
 
 /**
  * ⭐⭐ **一句的参与统计**（`GET /api/participations/stats?ids=a,b,c`，公开）。

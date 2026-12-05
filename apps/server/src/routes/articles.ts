@@ -13,7 +13,6 @@ import {
   parseList,
   queryArticleCards,
 } from '../services/article-list'
-import { pickAnonymousArticle, recommendToday } from '../services/recommend'
 import { fileIdOf } from '../services/standard-audio'
 import { standardAudioOf } from '../services/standard-audio-meta'
 import type { Variables } from '../middleware/auth'
@@ -136,139 +135,17 @@ articlesRoutes.openapi(latestCardsRoute, async (c) => {
 })
 
 /**
- * ⭐⭐ **今日推荐** —— 「今天适合读哪一句」。
+ * ⭐⭐ **今日推荐已删除**（用户 2026-12-05 定）。
  *
- * ⚠️⚠️ **它收 0 个或 1 个 uid**（`?uid=`，**可省略**），公开可读 ——
- *    `/api/articles/*` 本来就没有鉴权中间件。
- *      · **带了 uid**：走 recommendToday —— 24 小时窗口 + **这个人的难度档**，
- *        确定性、窗口内**原样返回**同一句（users.today_article_id），
- *        所以"读完回首页卡片变成另一句"那个 bug 不会再发生；
- *      · **没带 uid（匿名 / 未登录）**：走 pickAnonymousArticle —— **A1 档**里
- *        **随机 + 按参与人数加权**挑一条（越热闹越容易被抽中），
- *        且**一个用户行都不写**（没有"这个人"，就没有窗口可谈）。
- *    用户 2026-09 定的口径：句子归谁由 uid 决定；「这个 uid 在这句上的战绩」是**另一件事**，
- *    拆到鉴权接口 `GET /api/user/participation/{articleId}`。
+ * 原来这里是 `GET /api/articles/today?uid=`：一天一句、按人群难度档推荐。
+ * 它和"个性化播放列表"是**两套推荐并存** —— 而现在只有一条管线：
+ * `GET /api/playlist`（三路召回 + 六项打分 + 配额重排，见 services/playlist.ts）。
  *
- * ⚠️ 返回 `{ date, item, reason }`：`item` 是**纯句子数据**（标准 ArticleCard）；`date` 是
- *    服务端的今天，**只用于端侧按天做缓存失效**（这张卡跨天就不能再当"今日挑战"画）；
- *    `reason` 是「为什么是这一句」的一句人话（≤20 字，四种之一，匿名也给）。
- *    ⚠️ 它**不是**"这次挑战记哪一天"的依据 —— 归属由服务端在受理提交时决定
- *    （`POST /api/user/submissions`，缺省 = 它的今天）。
- *
- * ⚠️⚠️ **注册顺序要害**：它必须排在下面的 `/{id}` **之前**。Hono 对同前缀是**按注册顺序**
- *    匹配的（实测：先注册 `/{id}` 的话，`/today` 会被当成 id="today" 的详情请求）。
- *    ⇒ 别把这段挪到详情路由后面。
- *
- * ⚠️ 带 uid 时它会**写库**（首次分配时落 users.today_article_id）—— 公开接口也不例外。
- *    但分配是确定性的（按窗口起始日取模 + 窗口内固定），重复调用不会改变结果。
- *    匿名那一支是**纯只读**的。
+ * ⇒ 这条路由、`TodayArticleResponse` schema、`users.today_article_id` /
+ *   `today_assigned_at` 两列、以及端侧的 `fetchToday()` 一并删掉。
+ * ⚠️ 别再把它加回来：需要"今天读哪句"的地方，应该表达成
+ *   "按某个 seed 取播放列表的第一条"，而不是第二套推荐。
  */
-const todayArticleRoute = createRoute({
-  method: 'get',
-  path: '/today',
-  tags: ['句库'],
-  summary: '今天读哪一句（带 uid 按此人档位；不带 uid = A1 档随机偏热门）',
-  description:
-    '⚠️ 可以不传 uid（匿名/未登录）：**默认 A1 档**，在该档句子里**随机**挑一条，' +
-    '参与人数多的更容易被抽中；**不写任何用户行**。\n\n' +
-    '返回 `{ date, item, reason }`：`item` 是标准 ArticleCard（纯句子数据），`date` 是服务端的今天（供端侧按天缓存），' +
-    '`reason` 是「为什么是这一句」的一句人话（≤20 字，匿名也给）。\n\n' +
-    '⚠️ 与「最新上线」是两个接口：这条按 uid（或匿名随机）、有 uid 时 24 小时换一次；' +
-    '那条对所有人一样、按上线时间倒序。\n\n' +
-    '⚠️ 「我今天在这句上的战绩」不在这里，走 GET /api/user/participation/{articleId}。',
-  request: {
-    query: z.object({
-      /**
-       * ⚠️ **可省略**：不传 = 匿名（uid 0）。
-       * `.nonnegative()` 让显式的 `?uid=0` 也等价于匿名 —— 端侧在未登录时
-       * 要么不带这个参数、要么带 0，两种写法都得能用。
-       */
-      uid: z.coerce.number().int().nonnegative().optional(),
-    }),
-  },
-  responses: {
-    200: {
-      content: { 'application/json': { schema: TodayArticleResponseSchema } },
-      description: '今日推荐卡片（标准 ArticleCard + 一句理由）',
-    },
-    400: errorResponse('uid 存在但不是非负整数'),
-    500: errorResponse('推荐的句子不存在（并发删库 —— 理论上不会发生）'),
-    503: errorResponse('句库为空（部署问题：检查 SEED_ON_START 是否生效）'),
-  },
-})
-
-articlesRoutes.openapi(todayArticleRoute, async (c) => {
-  /**
-   * ⚠️⚠️ **两种选法，别合并**（用户 2026-09 定）：
-   *   · 有 uid：走 recommendToday —— 24 小时窗口 + **这个人的难度档**，确定性、窗口内固定；
-   *   · 无 uid（或 uid=0）：走 pickAnonymousArticle —— **A1 档**里**按天确定 + 按参与人数加权**
-   *     挑一条，且**一个用户行都不写**（没有"这个人"，就没有窗口可谈）。
-   *   ⚠️ "按天确定"是 2026-10-15 定的（用户：「今日挑战在单个自然日内应该是固定的」）：
-   *     原来每次调用**随机** ⇒ 游客刷新一次就换一句，卡片"老变"。
-   *     现在用服务端当天的天号当种子 —— 同一天同一句、跨天才换，"偏热门"的意图保留。
-   *   ⚠️ 更早还试过把匿名也当成 recommendToday(0)（按窗口起始日取模）—— 那条会把匿名
-   *     绑上"窗口"概念（而匿名没有用户行、没有窗口可谈），已改掉。
-   */
-  const uid = c.req.valid('query').uid ?? 0
-  // ⚠️ 日期一律取服务端的（客户端时钟可改，见 shared/day.ts）——
-  //    而且"同档同句"的取模要所有人算出来一样，更不能让端侧传日期
-  const date = today()
-
-  /**
-   * ⭐⭐ **为什么是这一句**（prd §7.1）—— 端侧把它当今日卡上那行小字。
-   *   · 有 uid：用推荐结果里的 `why`（四种来源之一，见 services/recommend.ts）；
-   *   · 匿名：游客没有参与记录 ⇒ 等同"新用户"，说「先从 A1 开始」
-   *     （匿名本来就会被放进**A1 档**，见 pickAnonymousArticle）。
-   * ⚠️ 文案由 shared 的 `todayReasonOf()` 统一渲染（≤20 字的人话）——
-   *    路由**不拼字**，端侧也不拼，避免两处文案漂移。
-   */
-  let pickedId: string | null
-  let reason: string
-  if (uid > 0) {
-    const pick = await recommendToday(uid, date)
-    pickedId = pick?.articleId ?? null
-    reason = pick
-      ? todayReasonOf({ why: pick.why, level: pick.level, myLevel: pick.myLevel })
-      : ''
-  } else {
-    pickedId = await pickAnonymousArticle(date)
-    reason = todayReasonOf({ why: 'new', level: 0, myLevel: 0 })
-  }
-  if (!pickedId) {
-    // ⚠️ 与 /api/articles 同一条口径：句库为空是**部署问题**，
-    //    报成"今天没有推荐"会让排查方向完全跑偏
-    return c.json({ ok: false, error: '句库为空：没有可用的句子（检查 SEED_ON_START 是否生效）' }, 503)
-  }
-
-  const [article] = await db.select().from(articles).where(eq(articles.id, pickedId)).limit(1)
-  if (!article) {
-    // 选句是从 articles 里选的，查不到只可能是并发删库 —— 明确报错
-    return c.json({ ok: false, error: '推荐的句子不存在：' + pickedId }, 500)
-  }
-
-  const content = await loadArticleContent(pickedId)
-  const audio = await standardAudioOf(article)
-
-  /** ⚠️ **纯句子数据** —— date / isToday 这类上下文不在卡片上（见 ArticleCard 的头注释） */
-  const card: ArticleCard = {
-    articleId: article.id,
-    text: content?.text ?? '',
-    translation: content?.translation ?? '',
-    // ⚠️ 老内容可能没有难度 / 标签 ⇒ 一律过规范化，认不出就是 null / []
-    difficulty: normalizeLevel(content?.difficulty),
-    tags: normalizeTags(content?.tags),
-    audio,
-    theme: article.theme,
-  }
-
-  /**
-   * ⚠️ 带 `date`（服务端的今天）—— 与 `/latest` 同一条口径：**只供端侧按天做缓存失效**。
-   *    ⚠️ 它不是"这次挑战记哪一天"的依据：那个由服务端在**受理提交时**决定
-   *    （`POST /api/user/submissions`，缺省就是它的今天）。
-   * ⭐ `reason` = 「为什么是这一句」那行小字（prd §7.1），匿名也有。
-   */
-  return c.json({ ok: true, data: { date, item: card, reason } }, 200)
-})
 
 /**
  * ⚠️⚠️ 句子**详情**（`GET /api/articles/{id}`）2026-09 **搬走了**：

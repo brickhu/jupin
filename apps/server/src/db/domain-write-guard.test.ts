@@ -69,7 +69,6 @@ const P = {
   shopRoute: 'apps/server/src/routes/shop.ts',
   settle: 'apps/server/src/services/settle.ts',
   rewards: 'apps/server/src/services/rewards.ts',
-  recommend: 'apps/server/src/services/recommend.ts',
   goods: 'apps/server/src/services/goods.ts',
   order: 'apps/server/src/services/order.ts',
   admin: 'tools/admin/server.ts',
@@ -134,7 +133,6 @@ const TABLE_OWNERS: Record<string, TableRule> = {
       P.streak,
       P.settle,
       P.rewards,
-      P.recommend,
       P.scoring,
     ],
     note: '按列分工，见 COLUMN_OWNERS；表级只兜底没登记的列',
@@ -181,9 +179,6 @@ const COLUMN_OWNERS: Record<string, Record<string, string[]>> = {
      */
     cookies: [P.cookies],
     // 发卡记账位：grantReward 成功后由 rewards 推进（docs 1.4 / 1.10）
-    // 今日推荐 24 小时窗口：recommendToday 落库（docs 1.7）
-    today_article_id: [P.recommend],
-    today_assigned_at: [P.recommend],
     // 无效提交计数（防刷）
     invalid_count: [P.scoring],
     invalid_date: [P.scoring],

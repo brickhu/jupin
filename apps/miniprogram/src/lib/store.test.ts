@@ -212,23 +212,6 @@ describe('cachedLatestCards —— 冷启动首屏的缓存（跨天必须丢掉
   })
 })
 
-describe('cachedToday —— 今日挑战卡的首屏缓存（同样按 date 判过期）', () => {
-  it('同一天能把上次那张卡取回来', () => {
-    const res = { date: today(), item: { articleId: '3' } } as never
-    store.applyToday(res)
-    expect(store.cachedToday()).toEqual(res)
-  })
-
-  it('⚠️ 跨天一律 null —— 昨天那句不能当今天的「今日挑战」', () => {
-    store.applyToday({ date: '2000-01-01', item: { articleId: '3' } } as never)
-    expect(store.cachedToday()).toBeNull()
-  })
-
-  it('从没拿到过也是 null', () => {
-    expect(store.cachedToday()).toBeNull()
-  })
-})
-
 describe('参与状态（participation）—— 按句子存 /api/user/participation 的返回', () => {
   /** 造一条参与记录（只填这组用例关心的字段） */
   const record = (attempts = 2, bestScore: number | null = 88) =>

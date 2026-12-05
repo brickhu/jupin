@@ -15,7 +15,6 @@ import {
   confirmSubmission,
   fetchSubmissionStatus,
   fetchTags,
-  fetchToday,
   setFavorite,
 } from '../../lib/api/client'
 import { ensureLocalAudio, hasLocalAudio, isAudioLoading } from '../../lib/audio/standard'
@@ -780,17 +779,25 @@ Page({
     }
 
     const cards: ArticleCard[] = [locked]
+    /**
+     * ⭐⭐ **指定句打开 = 用 `lockId` 生成一条围绕它的队列**（用户 2026-12-05 定）。
+     *
+     * ⚠️ 不再"今日推荐 + 最新上线"拼一条（那是两套推荐并存的做法）：
+     *    现在只有一条管线 —— 播放列表；`lockId` 保证点进来那一句**置顶且不移位**。
+     * ⚠️ 新 seed：这属于"换了一条队列"，与上一次浏览的队列无关。
+     */
+    this.scratch.playlistSeed = newSeed()
     try {
-      const today = await fetchToday()
-      if (today?.item) cards.push(today.item)
-    } catch {
-      /* 推荐挂了不影响指定的那一句 */
-    }
-    try {
-      const list = await fetchArticleLibrary({ limit: PAGE_SIZE })
-      cards.push(...list.items)
-      this.scratch.offset = list.items.length
-      this.setData({ hasMore: this.scratch.offset < list.total })
+      const page = await fetchPlaylist({
+        seed: this.scratch.playlistSeed,
+        limit: 10,
+        lockId: articleId,
+        ...(this.data.category ? { tag: this.data.category } : {}),
+      })
+      for (const c of page.items) if (c.articleId !== articleId) cards.push(c)
+      this.scratch.playlistCursor = page.cursor
+      this.scratch.playlistNext = page.nextCursor
+      this.setData({ hasMore: page.nextCursor !== null })
     } catch {
       this.setData({ hasMore: false })
     }
@@ -865,6 +872,7 @@ Page({
   },
 
   /** 锁定失败时的出口：退回正常的推荐流 */
+  /** ⭐ 从"锁定某一句"退回到正常推荐流（不再是"看今日推荐"—— 今日推荐已删） */
   onUnlock() {
     this.stopAllSound()
     this.setData({ lockedId: '', feedError: '' })
