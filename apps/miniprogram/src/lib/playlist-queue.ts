@@ -17,8 +17,17 @@
 import type { ArticleCard } from '@jushuo/shared'
 
 const KEY = 'jushuo.playlist.queue.v1'
-/** 恢复上限：太多会把冷启动拖慢 */
+/** 落盘上限：太多会把冷启动拖慢 */
 const MAX_KEEP = 40
+/**
+ * ⭐⭐ **冷启动时只恢复"最后几条"当回看历史**（用户 2026-12-05：每次打开都是同一句）。
+ *
+ * ⚠️ 为什么不是整条恢复：`loadFirst` 的落点是"新批次的第一条"，
+ *    而新批次要与已恢复的队列去重。整条恢复时，句库一旦被刷完（或本地只剩十几条），
+ *    新批次**全被去重掉** ⇒ 落点越界 ⇒ 退回第一屏 ⇒ **每次都停在旧队列的第一句**。
+ * ⇒ 只留一小截历史（够往上滑回看），其余交给新批次 —— 每次打开落点都落在真正的新内容上。
+ */
+const RESTORE_TAIL = 5
 /** 超过这个时间就不恢复了（内容与推荐都旧了） */
 const TTL_MS = 24 * 60 * 60 * 1000
 
@@ -50,7 +59,11 @@ export function loadQueue(): SavedQueue | null {
     const q = typeof raw === 'string' ? (JSON.parse(raw) as SavedQueue) : raw
     if (!q || !Array.isArray(q.cards) || q.cards.length === 0) return null
     if (!q.at || Date.now() - q.at > TTL_MS) return null
-    return q
+    /**
+     * ⚠️ 只返回**最后几条**：落盘的是整段队列（最多 40），但那不适合整段铺回来
+     *    （见 RESTORE_TAIL）。这一截只用于"往上滑能回看刚才那句"。
+     */
+    return { ...q, cards: q.cards.slice(-RESTORE_TAIL) }
   } catch {
     return null
   }
