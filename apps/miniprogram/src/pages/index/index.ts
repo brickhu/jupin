@@ -778,7 +778,7 @@ Page({
   // ── 分类（导航标题下拉）──────────────────────────────────────
   /** 打开分类浮层（第一次打开才拉标签名录） */
   async onOpenCategory() {
-    this.stopAllSound()
+    this.suspendSentence('overlay')
     this.setData({ catVisible: true })
     if (this.data.cats.length > 0 || this.data.catLoading) return
     this.setData({ catLoading: true })
@@ -794,6 +794,7 @@ Page({
 
   onCloseCategory() {
     this.setData({ catVisible: false })
+    this.resumeSentence('overlay')
   },
 
   /**
@@ -873,6 +874,8 @@ Page({
   },
 
   onShow() {
+    /** ⭐ 从二级页回来 ⇒ 把挂起的原声从原处接上（用户 2026-12-05 定） */
+    this.resumeSentence('page')
     /** 从加入页 / 档案页回来 ⇒ 先把 store 的结论画上，再补一次附近几屏 */
     this.syncNavState()
     this.syncSlides()
@@ -887,8 +890,17 @@ Page({
 
   onHide() {
     flushSeen()
-    stopAudio()
-    this.setData({ playingId: '' })
+    /**
+     * ⭐ **离开本页 = 挂起，不是停掉**（用户 2026-12-05 定）：
+     *    回来（`onShow`）时从那句停下的位置继续播。
+     * ⚠️ 切后台也走这里 —— 后台继续出声是不对的，挂起正好。
+     */
+    this.suspendSentence('page')
+    if (!this.scratch.suspendReason) {
+      /** 没在播（或用户自己暂停的）⇒ 该停的照旧停 */
+      stopAudio()
+      this.setData({ playingId: '' })
+    }
   },
 
   // ── 取数 ────────────────────────────────────────────────────
@@ -1947,6 +1959,66 @@ Page({
   },
 
   /**
+   * ⭐⭐ **句子原声的挂起 / 恢复（唯一入口）** —— 用户 2026-12-05 定。
+   *
+   * 规则：
+   *   · **打开页面内浮层**（词卡 / 分类 / 战绩 / 待确认面板）⇒ 挂起，关闭后**从原处继续**；
+   *   · **跳二级页 / 离开前台** ⇒ 挂起，回到本页后**从原处继续**；
+   *   · **切换状态**（录音 / 检测 / 出分）与**切换句子** ⇒ 仍然 `stopAllSound()`（不恢复）。
+   * ⚠️ 挂起 ≠ 停止：`pause()` 保留 `currentTime`，恢复时从那一刻接着播（高亮也从那里接）。
+   * ⚠️ 只有"我们挂起的"才自动恢复：用户自己点了暂停时 `suspendReason` 还是 `''`，
+   *    关掉浮层不会自己响起来（那是最容易被骂的行为）。
+   */
+  suspendSentence(reason: 'overlay' | 'page'): void {
+    if (this.scratch.suspendReason) return
+    const slide = this.activeSlide()
+    if (!slide) return
+    /** 没在播 / 已经被用户暂停 ⇒ 什么都不做（别把用户的暂停也当成我们的） */
+    if (this.data.playingId !== slide.articleId || this.data.paused) return
+    pauseAudio()
+    this.setData({ paused: true })
+    this.scratch.suspendReason = reason
+    /** ⭐ 记下暂停位置：浮层里可能播别的声音（我的录音 / 词典发音）把播放器抢走 */
+    this.scratch.suspendAtMs = Math.round(playbackTime() * 1000)
+  },
+
+  resumeSentence(reason: 'overlay' | 'page'): void {
+    if (this.scratch.suspendReason !== reason) return
+    this.scratch.suspendReason = ''
+    if (!this.data.paused) return
+    const slide = this.activeSlide()
+    const at = this.scratch.suspendAtMs
+    this.scratch.suspendAtMs = 0
+
+    /**
+     * ⚠️⚠️ **播放器可能已经被别的声音抢走**（浮层里播过「我的录音」或词典发音）——
+     *    那时 `resumeAudio()` 续的是**别人的那一段**，靠不住。
+     *    ⇒ 从"挂起时记下的位置"**重放这一句**，最稳；本地文件重放几乎零成本。
+     */
+    void (async () => {
+      const full = slide?.audio?.full
+      if (!slide || !full) return
+      try {
+        const src = await ensureLocalAudio(full, slide.audio!.kind)
+        if (!src) return
+        /** 期间用户又暂停/又换了句子 ⇒ 放弃这次恢复 */
+        if (this.scratch.suspendReason || this.data.playingId !== slide.articleId) return
+        this.setData({ playingId: slide.articleId, paused: false })
+        await playAudioUrl(
+          src,
+          '标准音',
+          () => this.finishPlayback(slide.articleId),
+          at > 0 ? { startMs: at, endMs: at + 600_000 } : undefined,
+        )
+        if (this.data.playingId !== slide.articleId) return
+        this.startKaraoke(slide, this.scratch.timing[slide.articleId] ?? null)
+      } catch {
+        /* 恢复失败就当没播过（不弹错，用户还能再点一下） */
+      }
+    })()
+  },
+
+  /**
    * ⭐⭐ **只要页面上要出现浮层 / 跳新页面，先把声音停干净**（用户 2026-11-30 定的原则）。
    *    覆盖三路：标准音（含还在取音的那一路）、我自己的录音回放、逐词高亮计时器。
    * ⚠️ 清 `loadingId` 是为了掐掉"取音回来才开始播"的那一路 —— 只 `stopAudio()`
@@ -2054,8 +2126,8 @@ Page({
     const raw = slide?.words[wi] ?? ''
     if (!slide || !raw) return
     const clean = raw.replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '') || raw
-    /** 浮层要出来了 ⇒ 先停声音 */
-    this.stopAllSound()
+    /** 浮层要出来了 ⇒ **挂起**（关闭后从原处继续，不是停掉） */
+    this.suspendSentence('overlay')
     this.setData({
       wordSheet: {
         visible: true,
@@ -2115,6 +2187,7 @@ Page({
 
   onWordClose() {
     this.setData({ 'wordSheet.visible': false })
+    this.resumeSentence('overlay')
   },
 
   /**
@@ -2302,8 +2375,8 @@ Page({
   async onOpenJoined() {
     const slide = this.activeSlide()
     if (!slide) return
-    /** 浮层要出来了 ⇒ 先停声音 */
-    this.stopAllSound()
+    /** 浮层要出来了 ⇒ **挂起**（关闭时从原处继续，见 suspendSentence 的规则） */
+    this.suspendSentence('overlay')
     const record = me.participationOf(slide.articleId).record
     const rankText =
       record && record.participantCount > 0
@@ -2390,8 +2463,14 @@ Page({
     /**
      * ⭐ 面板一关就停掉自动播放的「我的录音」（用户 2026-12-01 定）：
      *    否则抽屉已经收起，声音还在响，用户找不到它在哪。
+     * ⚠️ `stopAllSound()` 会把句子原声的"播放中"状态一起清掉 —— 所以这里**先记下来**
+     *    再恢复：面板打开前那句原声正在播的话，关掉面板后应当从原处接着播。
      */
-    this.stopAllSound()
+    /** ⚠️ 只停「我的录音」那一路；**不要** `stopAllSound()` ——
+     *    它会把 `playingId` 一起清掉，随后就没法从原处恢复句子原声了。 */
+    stopAudio()
+    this.setData({ playingMine: '', paused: this.data.paused })
+    this.resumeSentence('overlay')
   },
 
   /** 「重新朗读，再次挑战」⇒ 收面板、开录音弹窗（同一个参与流程） */
@@ -2414,7 +2493,8 @@ Page({
   onOpenBoard() {
     const slide = this.activeSlide()
     if (!slide) return
-    this.stopAllSound()
+    /** 跳二级页 ⇒ 挂起（回来时 `onShow` 会接着播） */
+    this.suspendSentence('page')
     void go(ROUTES.leaderboard.url + '?articleId=' + encodeURIComponent(slide.articleId))
   },
 
