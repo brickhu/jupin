@@ -1051,11 +1051,32 @@ Page({
         limit: 10,
         ...(this.data.category ? { tag: this.data.category } : {}),
       })
-      for (const c of page.items) cards.push(c)
-      this.scratch.playlistCursor = page.cursor
+      /**
+       * ⭐ 首屏也"补够为止"：第一批里可能有几句与**恢复的历史**重复（会被去重），
+       *    `nextCursor` 却已经往前走了 —— 只取一批的话首屏就短一截。
+       * ⚠️ 上限 3 轮（句库小的时候最多多花两次请求）。
+       */
+      let cursor: string | undefined
+      let next: string | null = null
+      for (let round = 0; round < 3; round++) {
+        const p = round === 0
+          ? page
+          : await fetchPlaylist({
+              seed,
+              cursor,
+              limit: 10,
+              ...(this.data.category ? { tag: this.data.category } : {}),
+            })
+        for (const c of p.items) cards.push(c)
+        cursor = p.cursor
+        next = p.nextCursor
+        if (p.items.length < 10 || next === null) break
+        if (cards.length >= 14) break
+      }
+      this.scratch.playlistCursor = cursor ?? page.cursor
+      this.scratch.playlistNext = next
       /** ⚠️ `nextCursor === null` = 这个分类/池子**到底了**（分类浏览下的"读完了"） */
-      this.setData({ hasMore: page.nextCursor !== null })
-      this.scratch.playlistNext = page.nextCursor
+      this.setData({ hasMore: next !== null })
     } catch (err) {
       /** 首屏彻底失败：放行去显示错误态，不能一直停在加载中 */
       this.setData({
@@ -1140,30 +1161,35 @@ Page({
     this.scratch.loadingMore = true
     try {
       /**
-       * ⭐ **补货走播放列表**（每批 10 条，游标分页）——
-       *    带的是**同一个 seed**（同一会话顺序稳定，翻页不会串页）与上一次的 cursor。
+       * ⭐⭐ **补货走播放列表，并且"补够为止"**（每批 10 条，游标分页）。
+       *
+       * ⚠️⚠️ 为什么要循环：新批次里可能有几句**已经在队列里**（恢复的历史、上一批重复），
+       *    去重会丢掉它们 —— 而 `nextCursor` 是按**候选池的偏移**给的，
+       *    丢掉的不会重来。只取一批的话，结果就是"全库 19 句、队列只到 14 条就显示刷完了"
+       *    （用户 2026-12-05 报的）。⇒ 一直取到**补进足够多**或**服务端确实没有下一批**。
+       * ⚠️ 上限 4 轮：句库很小时最多多花 3 次请求，不会无限转。
        */
-      const page = await fetchPlaylist({
-        seed: this.scratch.playlistSeed,
-        cursor: this.scratch.playlistCursor,
-        limit: 10,
-        ...(this.data.category ? { tag: this.data.category } : {}),
-      })
-      const list = { items: page.items, total: page.total }
-      this.scratch.playlistCursor = page.cursor
-      this.scratch.playlistNext = page.nextCursor
-      /** ⚠️ `nextCursor === null` = 这个分类到底了（分类浏览下的"读完了"） */
-      this.setData({ hasMore: page.nextCursor !== null })
-      /**
-       * ⚠️⚠️ **一整页都被"刷过的"去重掉 ⇒ 强制加进去**。
-       *    否则：`offset` 往前走了、`hasMore` 还是 true、屏幕上一张新卡都没有 ——
-       *    用户会一直滑，永远滑不出内容，而且**没有任何报错**。
-       *    （与首屏同一个道理：去重只防"同一句插两遍"，不许把内容吞掉。）
-       */
-      const base = this.scratch.cards.length
-      const added = this.appendCards(list.items)
-      if (added > 0) this.scratch.latestIdx = base
-      if (added === 0 && list.items.length > 0) this.appendCards(list.items, { force: true })
+      let addedTotal = 0
+      let rounds = 0
+      while (rounds < 4) {
+        rounds++
+        const page = await fetchPlaylist({
+          seed: this.scratch.playlistSeed,
+          cursor: this.scratch.playlistCursor,
+          limit: 10,
+          ...(this.data.category ? { tag: this.data.category } : {}),
+        })
+        this.scratch.playlistCursor = page.cursor
+        this.scratch.playlistNext = page.nextCursor
+        const base = this.scratch.cards.length
+        const added = this.appendCards(page.items)
+        addedTotal += added
+        if (added > 0) this.scratch.latestIdx = base
+        const exhausted = page.nextCursor === null
+        this.setData({ hasMore: !exhausted })
+        /** 到底了 / 已经补进足够多（≥6 条）⇒ 停，保持"小批量"的手感 */
+        if (exhausted || addedTotal >= 6) break
+      }
       void this.fill()
       this.scratch.loadMoreRetried = false
     } catch {
