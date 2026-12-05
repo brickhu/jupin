@@ -496,8 +496,21 @@ export function getArticleDetail(id: string): ArticleDetail | null {
 /**
  * ⭐ 写会话缓存。⚠️ 同一个 id **后写的覆盖先写的**（服务端是唯一真相，不做合并）。
  */
+/** 详情会话缓存的条数上限（用户 2026-12-05：缓存要留，但不能无限长） */
+const ARTICLE_DETAIL_MAX = 80
+
 export function applyArticleDetail(detail: ArticleDetail): void {
-  commit({ ...state, articleDetail: { ...state.articleDetail, [detail.id]: detail } })
+  const next: Record<string, ArticleDetail> = { ...state.articleDetail, [detail.id]: detail }
+  /**
+   * ⭐ **有上限的会话缓存**：句子详情带着词表/时间戳，几百条就是几 MB。
+   * ⚠️ 淘汰按**写入顺序**（对象 key 顺序）：先写的先丢 —— 用户往回滑几句仍在缓存里，
+   *    真正老的那些重新拉一次（有网络缓存兜底，代价很小）。
+   */
+  const keys = Object.keys(next)
+  if (keys.length > ARTICLE_DETAIL_MAX) {
+    for (const k of keys.slice(0, keys.length - ARTICLE_DETAIL_MAX)) delete next[k]
+  }
+  commit({ ...state, articleDetail: next })
 }
 
 /**

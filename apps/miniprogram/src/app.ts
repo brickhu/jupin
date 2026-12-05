@@ -5,6 +5,7 @@ import { refreshMe } from './lib/join'
 import { hydrate, hasJoined, markSessionUnknown } from './lib/store'
 import { warmCues } from './lib/audio/play'
 import { clearUnsubmittedParticipates } from './lib/participate-cache'
+import { sweepCaches } from './lib/cache/sweep'
 import type { MeState } from './lib/store'
 
 /**
@@ -59,6 +60,13 @@ App({
      *    先把上次残留下来的"未提交录音缓存"清掉，再 hydrate。
      */
     clearUnsubmittedParticipates()
+
+    /**
+     * ⭐ **统一缓存回收**（用户 2026-12-05 定）：句子与音频尽量留在本地，
+     *    但落盘的那几份（词典 / 队列快照 / 刷过的句子）每次启动收一次，不能无限长。
+     *    ⚠️ 放在 hydrate 之前：清完再读，读到的一定是"还该留着的"。
+     */
+    sweepCaches()
 
     // ⭐ 先把上次的「我的参与记录 / streak」读回来 —— 首页首帧就有数据，不必先白一下。
     //    ⚠️ 它只是缓存：各页面照常会向服务端刷一遍，以服务端为准。

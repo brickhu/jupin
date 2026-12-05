@@ -1,3 +1,4 @@
+import { LruCache } from '../cache/lru'
 import { BASE_URL, CLOUD_ENV_ID } from '../../config'
 
 /**
@@ -29,15 +30,25 @@ import { BASE_URL, CLOUD_ENV_ID } from '../../config'
  *    而把地址或路径落盘反而会引入「存下来的东西过期了」这种更难查的问题。
  */
 
-/** 音频身份 → 远端可播地址（getTempFileURL 换来的，约两小时有效） */
-const urlCache = new Map<string, string>()
+/**
+ * 音频身份 → 远端可播地址（getTempFileURL 换来的，约两小时有效）。
+ * ⚠️ 同样是**有上限**的：滑一晚上会换出成百上千个临时地址，不收就是白长的内存。
+ */
+const urlCache = new LruCache<string, string>({ max: 200, ttlMs: 90 * 60 * 1000 })
 /**
  * 音频身份 → **本地临时文件路径**（本次会话内一直可用）。
  * ⚠️ 有上限：无限列表会把每一句的音频都留在缓存里（`localCache` 本身只存路径，
  *    但会话级 Map 不该无界增长）。超出就按插入顺序丢最老的 —— 删掉的最多再下一次。
  */
-const localCache = new Map<string, string>()
-const LOCAL_CACHE_MAX = 30
+/**
+ * ⭐⭐ 本地音频缓存（用户 2026-12-05 定：**句子与音频尽量留在本地**，少打服务端请求）。
+ *
+ * ⚠️ 用统一的 `LruCache`（上限 60 条 + 2 小时 TTL）：
+ *   · 60 条 ≈ 把一轮推荐流（每批 10、几批）整段留在本地，滑回去立刻能播；
+ *   · 超了按 LRU 丢最久没用的 —— **上限与淘汰规则只在 lib/cache/lru.ts 一处**。
+ * ⚠️ 临时文件本身由宿主回收；这里丢掉的只是"路径记录"，再播时重新下一次。
+ */
+const localCache = new LruCache<string, string>({ max: 60, ttlMs: 2 * 60 * 60 * 1000 })
 /** 进行中的下载：同一个身份不重复下（预拉取和用户点击会撞在一起） */
 const inflight = new Map<string, Promise<string>>()
 
@@ -94,13 +105,9 @@ async function resolveCloudUrl(fileId: string): Promise<string> {
  *
  * 调用方只管拿结果去播 —— 本地还是远端由这里决定，播放那侧不需要知道。
  */
-/** 超出上限时丢掉最早进来的那些（Map 保持插入顺序） */
+/** 超出上限时丢掉最早进来的那些（规则在 LruCache 里，这里只是显式收一次） */
 function evictLocalCache(): void {
-  while (localCache.size > LOCAL_CACHE_MAX) {
-    const oldest = localCache.keys().next().value
-    if (oldest === undefined) break
-    localCache.delete(oldest)
-  }
+  localCache.evict()
 }
 
 /**
