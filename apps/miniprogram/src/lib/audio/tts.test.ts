@@ -93,16 +93,26 @@ describe('speak —— 合成成功', () => {
 })
 
 describe('speak —— 合成失败', () => {
-  it('把 retcode 带进 message，并仍然给出插件配置的提示', async () => {
+  /**
+   * ⚠️ 口径（2026-12-05 改）：错误码**分开说人话**。
+   *    以前所有失败都拼一句「插件没生效」—— 而 -40001 明明是**配额**用完了
+   *    （官方：语音合成 100 次/分钟、2w 次/天），让人去改插件配置只会白费功夫。
+   */
+  it('配额用完（-40001）说"太频繁"，不说"插件没生效"', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    fakePlugin({ failWith: { retcode: 40001, msg: 'invalid params' } })
-    await expect(speak('quota')).rejects.toThrow(/合成失败（40001）/)
-    await expect(speak('quota')).rejects.toThrow(PLUGIN_HINT)
+    fakePlugin({ failWith: { retcode: -40001, msg: 'rate limit' } })
+    await expect(speak('quota')).rejects.toThrow('发音请求太频繁，稍后再试')
   })
 
-  it('没有 retcode 时也能给出人话', async () => {
+  it('网络错误（-20005）说网络', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    fakePlugin({ failWith: { retcode: -20005, msg: 'net' } })
+    await expect(speak('neterr')).rejects.toThrow('网络不太好，稍后再试')
+  })
+
+  it('认不出的错误码才回到"插件配置"那句话', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     fakePlugin({ failWith: {} })
-    await expect(speak('neterr')).rejects.toThrow(/合成失败：/)
+    await expect(speak('unknown')).rejects.toThrow(PLUGIN_HINT)
   })
 })

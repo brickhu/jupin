@@ -39,8 +39,16 @@ interface TtsPlugin {
  */
 export { PLUGIN_HINT } from './wechatsi'
 
-/** 词 → 插件给出的本地临时文件路径 */
-const cache = new Map<string, string>()
+/**
+ * 词 → 插件给出的音频地址 + 拿到它的时刻。
+ *
+ * ⚠️⚠️ **必须带时间戳**：官方文档写明合成返回的 `filename` **只有 3 小时有效**
+ *    （`expired_time`）。原来只存地址不过期，于是**挂了三小时之后点词会静默不播** ——
+ *    看起来像"插件坏了"，其实是缓存里那条链接已经失效。
+ */
+const cache = new Map<string, { file: string; at: number }>()
+/** 缓存有效期：官方 3 小时，这里留半小时余量 */
+const TTS_TTL_MS = 2.5 * 60 * 60 * 1000
 
 /**
  * ⚠️ 送进插件前**剥掉首尾的非字母**：插件会把标点念出来
@@ -67,7 +75,8 @@ export function speak(text: string): Promise<string> {
   if (clean === '') return Promise.reject(new Error('这个词没有可发音的内容'))
 
   const hit = cache.get(clean)
-  if (hit !== undefined) return Promise.resolve(hit)
+  if (hit && Date.now() - hit.at < TTS_TTL_MS) return Promise.resolve(hit.file)
+  if (hit) cache.delete(clean)
 
   const p = getPlugin<TtsPlugin>()
   if (!p) return Promise.reject(new Error(PLUGIN_HINT))
@@ -87,15 +96,39 @@ export function speak(text: string): Promise<string> {
           reject(new Error('合成了但没拿到音频文件，请再试一次'))
           return
         }
-        cache.set(clean, file)
+        cache.set(clean, { file, at: Date.now() })
         resolve(file)
       },
       fail: function (err) {
         // ⚠️ 把 retcode 打进日志：光看 errMsg 分不清是配额、参数还是网络
         console.error('[tts] 合成失败', err)
-        const code = err && err.retcode ? '（' + err.retcode + '）' : ''
-        reject(new Error('合成失败' + code + '：' + PLUGIN_HINT))
+        reject(new Error(ttsErrorText(err && err.retcode)))
       },
     })
   })
+}
+
+/**
+ * 插件错误码 → 给用户的一句话（官方文档第六节的配额说明）。
+ *
+ * ⚠️ 原来所有失败都拼一句「插件没生效」—— 而 -40001 明明是**配额**用完了，
+ *    让人去改插件配置只会白费功夫。
+ */
+export function ttsErrorText(retcode?: number): string {
+  switch (retcode) {
+    /** 频率/每日配额（官方：语音合成 100 次/分钟、2w 次/天） */
+    case -40001:
+      return '发音请求太频繁，稍后再试'
+    /** 网络 */
+    case -20005:
+      return '网络不太好，稍后再试'
+    case -20001:
+      return '这个词合成不出来（语言不支持）'
+    case -20002:
+      return '这个词合成不出来（内容格式不支持）'
+    case -20003:
+      return '合成服务出错，稍后再试'
+    default:
+      return '取不到这个词的发音：' + PLUGIN_HINT
+  }
 }
