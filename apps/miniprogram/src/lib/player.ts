@@ -22,8 +22,9 @@
  *
  * · `paused` 与 `idle` 的区别是**位置还在**：暂停保留 `positionMs`，
  *   停止清零 —— 歌词视图据此决定"保留灰白"还是"全部回实"。
- * · 自动暂停（切页/浮层/离开前台）记在 `autoPaused` 里：**只有它**会被
- *   `autoResume()` 恢复。用户自己点的暂停不会被页面切回来自动播。
+ * · **谁暂停的**记在 `pausedBy` 里：`'auto'`（切页/浮层）只被 `autoResume()` 恢复、
+ *   `'gesture'`（滑动过阈值）只被 `resumeFromGesture()` 恢复、
+ *   `'user'`（用户点的）**任何自动入口都不会把它播起来**。
  */
 
 import {
@@ -64,8 +65,15 @@ export interface PlayerState {
   wordIndex: number
   /** 这一句的词数（视图判据需要） */
   words: number
-  /** 是否是我们**自动**暂停的（只有它会自动恢复） */
-  autoPaused: boolean
+  /**
+   * ⭐ **谁暂停的**（只有对应的恢复入口才会把它接着播）：
+   *   · `'user'`    用户点的暂停 —— 页面切回来**不该**自动响；
+   *   · `'auto'`    浮层 / 二级页 / 切后台 —— 回到本页或关掉浮层时恢复；
+   *   · `'gesture'` 滑动过阈值（顶栏隐藏）—— **回弹到原句**才恢复，翻页则丢弃。
+   * ⚠️ 之前用一个布尔 `autoPaused` 表达，手势暂停只能绕过播放器直接 pause，
+   *    于是播放器状态还停在 playing、回弹时恢复入口根本不触发（用户 2026-12-05 报的）。
+   */
+  pausedBy: '' | 'user' | 'auto' | 'gesture'
 }
 
 const IDLE: PlayerState = {
@@ -74,7 +82,7 @@ const IDLE: PlayerState = {
   positionMs: 0,
   wordIndex: -1,
   words: 0,
-  autoPaused: false,
+  pausedBy: '',
 }
 
 let state: PlayerState = { ...IDLE }
@@ -92,7 +100,7 @@ function emit(patch: Partial<PlayerState>): void {
     next.positionMs === state.positionMs &&
     next.wordIndex === state.wordIndex &&
     next.words === state.words &&
-    next.autoPaused === state.autoPaused
+    next.pausedBy === state.pausedBy
   ) {
     return
   }
@@ -161,7 +169,7 @@ export async function playTrack(t: Track, opts: { positionMs?: number } = {}): P
   stopAudio()
   track = t
   const from = Math.max(0, Math.round(opts.positionMs ?? 0))
-  emit({ status: 'loading', articleId: t.articleId, positionMs: from, wordIndex: -1, words: t.words, autoPaused: false })
+  emit({ status: 'loading', articleId: t.articleId, positionMs: from, wordIndex: -1, words: t.words, pausedBy: '' })
   try {
     await playAudioUrl(
       t.src,
@@ -183,7 +191,23 @@ export function pauseByUser(): void {
   if (state.status !== 'playing') return
   pauseAudio()
   stopTicker()
-  emit({ status: 'paused', autoPaused: false })
+  emit({ status: 'paused', pausedBy: 'user' })
+}
+
+/** **手势暂停**：滑动过了顶栏隐藏的阈值。回弹到原句时由 `resumeFromGesture()` 恢复。 */
+export function pauseForGesture(): void {
+  if (state.status !== 'playing') return
+  pauseAudio()
+  stopTicker()
+  emit({ status: 'paused', pausedBy: 'gesture' })
+}
+
+/** 手势回弹到原句 ⇒ 从原处继续（只认手势暂停，用户自己的暂停不动它） */
+export function resumeFromGesture(): void {
+  if (state.status !== 'paused' || state.pausedBy !== 'gesture') return
+  resumeAudio()
+  emit({ status: 'playing', pausedBy: '' })
+  startTicker()
 }
 
 /**
@@ -195,29 +219,24 @@ export function autoPause(): void {
   if (state.status === 'playing') {
     pauseAudio()
     stopTicker()
-    emit({ status: 'paused', autoPaused: true })
-    return
-  }
-  if (state.status === 'paused' && !state.autoPaused) {
-    /** 用户已暂停：标记成"这也是自动暂停"，这样回来时**保持暂停**而不是被忽略 */
-    emit({ autoPaused: true })
+    emit({ status: 'paused', pausedBy: 'auto' })
   }
 }
 
-/** 用户主动恢复（再点一下那句）：与 `autoResume` 同一件事，但不看 `autoPaused` */
+/** 用户主动恢复（再点一下那句）：不看 `pausedBy` 是哪一类 */
 export function resumeByUser(): void {
   if (state.status !== 'paused') return
   resumeAudio()
-  emit({ status: 'playing', autoPaused: false })
+  emit({ status: 'playing', pausedBy: '' })
   startTicker()
 }
 
 /** 自动恢复（返回本页 / 关掉最后一个浮层时） */
 export function autoResume(): void {
-  if (state.status !== 'paused' || !state.autoPaused) return
+  if (state.status !== 'paused' || state.pausedBy !== 'auto') return
   if (overlayDepth > 0) return
   resumeAudio()
-  emit({ status: 'playing', autoPaused: false })
+  emit({ status: 'playing', pausedBy: '' })
   startTicker()
 }
 

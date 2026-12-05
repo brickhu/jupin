@@ -17,7 +17,7 @@ import {
   setFavorite,
 } from '../../lib/api/client'
 import { ensureLocalAudio, hasLocalAudio, isAudioLoading } from '../../lib/audio/standard'
-import { currentAudioDuration, currentAudioSrc, isAudioPlaying, pauseAudio, playbackTime, playAudioUrl, setBufferingHandler, stopAndResetAudio, stopAudio } from '../../lib/audio/play'
+import { currentAudioDuration, currentAudioSrc, playbackTime, playAudioUrl, setBufferingHandler, stopAndResetAudio, stopAudio } from '../../lib/audio/play'
 import { AD_FEED_UNIT_ID, ENV } from '../../config'
 import { refreshMe } from '../../lib/auth'
 import { fetchArticleContent } from '../../lib/content'
@@ -31,10 +31,12 @@ import {
   enterOverlay,
   leaveOverlay,
   pauseByUser,
+  pauseForGesture,
   playerDurationMs,
   playerState,
   playTrack,
   resumeByUser,
+  resumeFromGesture,
   stop as stopPlayer,
   subscribePlayer,
 } from '../../lib/player'
@@ -913,17 +915,13 @@ Page({
      *    回来（`onShow`）时从那句停下的位置继续播。
      * ⚠️ 切后台也走这里 —— 后台继续出声是不对的，挂起正好。
      */
-    this.suspendSentence('page')
     /**
-     * ⚠️⚠️ **这里绝不能清 `playingId`**（用户 2026-12-05 又踩到）：
-     *    `playingId` 是"这一句是不是当前这句"，词块「读到哪」的灰白全靠它。
-     *    清掉 = 把所有词变回全实（看起来就是"跳个页面全黑了"），而且回来也没得继续。
-     * ⇒ 离开只做一件事：**让声音停下来**（paused）；播放态原样保留。
+     * ⭐ 离开本页 = **自动暂停**（`pausedBy: 'auto'`），回来时 `onShow` 自动恢复。
+     * ⚠️ 不要在这里直接 `pauseAudio()`：绕过播放器会让状态停在 `playing`，
+     *    恢复入口就再也不会触发。**页面只对播放器说话**。
+     * ⚠️ 也不要清 `playingId`：它决定"这一句是不是当前这句"，词块的灰白全靠它。
      */
-    if (isAudioPlaying()) {
-      pauseAudio()
-      this.setData({ paused: true })
-    }
+    this.suspendSentence('page')
   },
 
   // ── 取数 ────────────────────────────────────────────────────
@@ -1379,11 +1377,15 @@ Page({
      *   · 真的翻过去     ⇒ onSwiperChange 里 stop + 换 src（播放器自己重置到 0）
      * ⚠️ 不在这里 `stop()`：stop 会把位置清零，回弹就接不上了。
      */
+    /**
+     * ⚠️⚠️ **必须走播放器**（`pauseForGesture`），不能直接 `pauseAudio()`：
+     *    直接 pause 的话播放器状态还停在 `playing`，回弹时恢复入口根本不触发
+     *    ⇒ 表现就是"拖到 40px 回弹后不能继续播放"（用户 2026-12-05 报的）。
+     */
     if (this.data.playingId && !this.data.paused) {
-      pauseAudio()
-      this.setData({ paused: true })
+      pauseForGesture()
       this.scratch.pausedBySwipe = true
-      /** ⭐ 记下"在哪一句上停的"——换页之后绝不允许再续播它（用户第 2 条） */
+      /** ⭐ 记下"在哪一句上停的"——换页之后绝不允许再续播它 */
       this.scratch.pausedAtIdx = this.data.active
     }
   },
@@ -1420,7 +1422,7 @@ Page({
        *    （用户 2026-12-04 报的"翻到第二句，却听见上一句从 0.05s 接着播"）。
        */
       if (this.data.active === this.scratch.pausedAtIdx && this.data.playingId && this.data.paused) {
-        resumeByUser()
+        resumeFromGesture()
         return
       }
     }
