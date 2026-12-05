@@ -556,30 +556,31 @@
    *
    * ⚠️ 原来用 % 定宽高（width 58% / height 96%）⇒ 在容器里被拉成**椭圆**，看起来"太扁"。
    * ⇒ 宽高必须用**同一单位**才是正圆：这里用 vw（56vw × 56vw）。
-   * ⚠️ 圆心在底边的做法：bottom = -28vw（正好半个圆），
+   * ⚠️ 圆心在底边的做法：bottom = -48vw（正好半个圆，直径 96vw），
    *    于是上半圆露在屏幕里、下半圆在屏幕外 —— 视觉上圆心就在底缘。
    */
-  width: 56vw;
-  height: 56vw;
-  bottom: -28vw;
+  /* ⚠️ 半径 56vw → 96vw（用户 2026-12-05：半径太小）：可见高度 = 半径 = 48vw ≈ 22vh */
+  width: 96vw;
+  height: 96vw;
+  bottom: -48vw;
   border-radius: 50%;
   filter: blur(36rpx);
   will-change: transform;
 }
 .np-blob-1 {
-  left: -10vw;
+  left: -36vw;
   background: radial-gradient(closest-side, var(--np-c1, rgba(168, 140, 255, 0.9)), transparent 90%);
   animation: np-blob-pulse 9s ease-in-out infinite;
 }
 .np-blob-2 {
-  left: 22vw;
+  left: 2vw;
   background: radial-gradient(closest-side, var(--np-c2, rgba(96, 214, 168, 0.85)), transparent 90%);
   /* ⚠️ 负延迟：让三团从循环的不同相位开始，避免同时"一起呼吸" */
   animation: np-blob-pulse 12.5s ease-in-out infinite;
   animation-delay: -4s;
 }
 .np-blob-3 {
-  left: 54vw;
+  left: 40vw;
   background: radial-gradient(closest-side, var(--np-c3, rgba(110, 170, 255, 0.88)), transparent 90%);
   animation: np-blob-pulse 10.5s ease-in-out infinite;
   animation-delay: -7s;
