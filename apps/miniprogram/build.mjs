@@ -137,6 +137,23 @@ const SHARED_STATEFUL = [
    *    表现正是「能跳回首页，但没停到那一句」（用户 2026-12 实测）。
    */
   resolve(SRC, 'lib/focus-article'),
+  /**
+   * ⭐⭐⭐ **播放器及其下层必须是"一份"**（用户 2026-12-05：「全局控制不了，
+   *    展开用户面板没有暂停」）。
+   *
+   * ⚠️⚠️ 不外置的后果：`player.ts` 会被 esbuild **内联进每个入口**（每个页面、
+   *    每个组件各一份）。于是 `nav-bar` 调用的 `enterOverlay()` 作用在**它自己那份**
+   *    播放器状态上，首页那份永远收不到 —— 表现为"浮层开着、声音照放"，
+   *    而且**类型检查、构建、测试全绿**（这是最坑的一类：模块级状态被复制）。
+   * ⚠️ `audio/play` 里持有那个 **InnerAudioContext 单例**，重复内联 = 多个播放器实例，
+   *    会出现"停的这个不是响的那个"。
+   * ⚠️ `overlay-pause` 与 `behaviors` 也持有模块级计数/队列，同理。
+   */
+  resolve(SRC, 'lib/player'),
+  resolve(SRC, 'lib/overlay-pause'),
+  resolve(SRC, 'lib/audio/play'),
+  resolve(SRC, 'lib/audio/standard'),
+  resolve(SRC, 'lib/behaviors'),
 ]
 
 /** 递归列出目录下所有 .js 产物 */
