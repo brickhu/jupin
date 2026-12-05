@@ -560,50 +560,58 @@
  * ⚠️ 之前三团是同一元素上的三条 radial-gradient ⇒ 只能整体平移，看起来像一张图在挪。
  */
 /*
- * ⭐⭐ **三团光在同一条水平线上横向滑行**（用户 2026-12-05 的定案）。
+ * ⭐⭐ **三团光横向来回**（用户 2026-12-05 的定案）。
  *
- * ⚠️⚠️ 只做 translateX：**不缩放、不旋转、不改宽高** ——
- *    任何缩放都会让圆形看起来被压扁，这是用户明确不要的。
- * ⚠️ 三团**同一个纵向基准**（top: 50%），所以永远在同一条水平线上。
- * ⚠️ 走的是"整段穿越"（从屏幕外到屏幕外）再循环，所以接缝看不见。
+ * 形状/位置**沿用"正圆贴底边"那一版的观感**，只是把宽高比改成椭圆：
+ *   · 宽度 = **屏幕宽度**（100vw）；
+ *   · 高度小于宽度 ⇒ 是"椭圆"而不是正圆；
+ *   · 下半部分在屏幕外（bottom: -30vw）⇒ 圆心仍然贴着屏幕底缘。
+ * ⚠️ 只动 translateX（按自身宽度的百分比）：不缩放、不旋转、不改尺寸。
+ *    百分比相对**自身宽度**，所以 50% = 半个屏宽。
  */
 .np-blob {
   position: absolute;
-  /* ⚠️ 宽高必须相等 + border-radius 50% 才是正圆；这里只用 vw，两个方向同单位 */
-  width: 46vw;
-  height: 46vw;
-  border-radius: 50%;
-  /* 三团共用这条水平线；-23vw 是把圆心对到基线上 */
-  top: 50%;
-  margin-top: -23vw;
+  width: 100vw;
+  height: 60vw;
+  bottom: -30vw;
   left: 0;
-  filter: blur(30rpx);
+  border-radius: 50%;
+  filter: blur(36rpx);
   will-change: transform;
 }
-/* ① 左侧 → 右侧 */
+/* A：-50% → 0 → 50% → 0 → -50% */
 .np-blob-1 {
   background: radial-gradient(closest-side, var(--np-c1, rgba(168, 140, 255, 0.9)), transparent 90%);
-  animation: np-drift-right 16s linear infinite;
+  animation: np-sway-a 14s ease-in-out infinite;
 }
-/* ② 中心 → 左侧（整段是"从右边缘滑到左外"） */
+/* B：0 → -50% → 0 → 50% → 0 */
 .np-blob-2 {
   background: radial-gradient(closest-side, var(--np-c2, rgba(96, 214, 168, 0.85)), transparent 90%);
-  animation: np-drift-left 18s linear infinite;
-  animation-delay: -9s;
+  animation: np-sway-b 14s ease-in-out infinite;
 }
-/* ③ 中右 → 中间（同向左行，相位再错开） */
+/* C：50% → 0 → -50% → 0 → 50% */
 .np-blob-3 {
   background: radial-gradient(closest-side, var(--np-c3, rgba(110, 170, 255, 0.88)), transparent 90%);
-  animation: np-drift-left 21s linear infinite;
-  animation-delay: -12s;
+  animation: np-sway-c 14s ease-in-out infinite;
 }
-@keyframes np-drift-right {
-  from { transform: translateX(-60vw); }
-  to { transform: translateX(120vw); }
+
+@keyframes np-sway-a {
+  0%, 100% { transform: translateX(-50%); }
+  25% { transform: translateX(0); }
+  50% { transform: translateX(50%); }
+  75% { transform: translateX(0); }
 }
-@keyframes np-drift-left {
-  from { transform: translateX(120vw); }
-  to { transform: translateX(-60vw); }
+@keyframes np-sway-b {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-50%); }
+  50% { transform: translateX(0); }
+  75% { transform: translateX(50%); }
+}
+@keyframes np-sway-c {
+  0%, 100% { transform: translateX(50%); }
+  25% { transform: translateX(0); }
+  50% { transform: translateX(-50%); }
+  75% { transform: translateX(0); }
 }
 .np-glow-on {
   /* ⭐ 整体亮度由响度包络驱动（40ms 节拍器写一次 --np-opacity，见 startGlowTicker） */

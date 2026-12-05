@@ -137,9 +137,12 @@
   <view class="np-glow {{playingId !== '' && !paused ? 'np-glow-on' : ''}} {{npBreath ? 'np-glow-breath' : ''}}"
         style="--np-opacity:{{npLevel}};--np-c1:{{glowColors[0]}};--np-c2:{{glowColors[1]}};--np-c3:{{glowColors[2]}}">
     <!--
-      ⭐⭐ 三团光在**同一条水平线上横向滑行**（用户 2026-12-05 的定案）：
-         第一颗从左侧滑到右侧、第二颗从中心滑到左侧、第三颗从中右侧滑到中间，
-         各自循环。⚠️ 只做 translateX（不缩放、不旋转）—— 圆形**不许被压扁**。
+      ⭐⭐ 三团光横向来回（用户 2026-12-05 的定案）：
+         每团是**宽度等于屏幕宽度的椭圆**，只做 translateX 的来回循环：
+         A: -50% → 0 → 50% → 0 → -50%
+         B:   0% → -50% → 0 → 50% → 0
+         C:  50% → 0 → -50% → 0 → 50%
+         ⚠️ 不缩放、不旋转、不改尺寸 —— 形状永远是同一个椭圆。
     -->
     <view class="np-blob np-blob-1"></view>
     <view class="np-blob np-blob-2"></view>
