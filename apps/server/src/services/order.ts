@@ -6,6 +6,7 @@ import { db } from '../db'
 import { payments, users } from '../db/schema'
 import { env } from '../env'
 import { ENERGY_REASON, addEnergy } from './energy'
+import { extendEnergyPass } from './energy-pass'
 import { findGoods, sellableIssue, type ShopItem } from './goods'
 import {
   XPAY_ORDER_STATUS,
@@ -215,7 +216,13 @@ export async function deliverOrder(input: DeliverInput): Promise<DeliverResult> 
       }
     }
 
-    /** ⭐ 按商品种类发货 —— 加新种类只需要在这里加一个分支 */
+    /**
+     * ⭐ 按商品种类发货 —— 加新种类只需要在这里加一个分支。
+     *
+     * ⚠️⚠️ 两条路**互斥**，别混：
+     *    · energy          → 往 `users.energy` 加点数（写 energy_ledger）
+     *    · infiniteEnergy  → 只写 `users.energy_infinite_until`（**不写任何流水**）
+     */
     if (pay.goodsKind === GOODS_KIND.energy) {
       await addEnergy(tx, {
         userId: pay.userId,
@@ -224,6 +231,13 @@ export async function deliverOrder(input: DeliverInput): Promise<DeliverResult> 
         refType: 'purchase',
         refId: pay.outTradeNo,
       })
+    } else if (pay.goodsKind === GOODS_KIND.infiniteEnergy) {
+      /**
+       * `goodsAmount` 对无限能量包来说是**生效天数**（下单时快照）。
+       * ⚠️ 叠加 / 从现有截止日续，纯函数在 shared/energy-pass.ts。
+       * ⚠️ 这里**不加能量、不写流水**：生效期的凭证只有那个截止时间列。
+       */
+      await extendEnergyPass(tx, pay.userId, pay.goodsAmount)
     } else {
       /**
        * ⚠️ 走到这里说明订单的商品种类我们不认识 —— 包括**历史订单里的 'unfreeze'**

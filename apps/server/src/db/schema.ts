@@ -135,10 +135,19 @@ export const users = mysqlTable('users', {
   //    能量**跨天留存**（昨天剩的点数今天还在），所以必须落库。
   //    但余额是**缓存**，真相在 energy_ledger 的流水里，两者必须同事务写。
   // ----------------------------------------------------------------
-  /** 能量余额（整数点；每次挑战 2 点、每日补足到 3 点） */
+  /** 能量余额（百分比 0–100；每次挑战 20%、每日补足到 100%） */
   energy: int('energy').notNull().default(0),
   /** 最后一次"补足"的日期 'YYYY-MM-DD'（惰性 + 幂等，见 growth-and-energy.md 2.3） */
   energyDate: varchar('energy_date', { length: 10 }),
+  /**
+   * ⭐ **无限能量包的截止时间**（null = 没有无限能量）。
+   *
+   * ⚠️⚠️ 它是**时间窗口**，不是"把 energy 加满"：截止前服务端不扣能量、不写流水
+   *    （见 services/energy.ts 的 holdChallengeEnergy），到期后自动回到余额制。
+   *    ⇒ 判据只有这一列，**不要**再从 energy 余额反推（余额在生效期内毫无意义）。
+   * ⚠️ 叠加购买从**现有截止日**往后续（见 shared/energy-pass.ts 的 energyPassEndAt）。
+   */
+  energyInfiniteUntil: datetime('energy_infinite_until', { mode: 'date', fsp: 3 }),
 
   // ----------------------------------------------------------------
   // ⭐ 今日推荐窗口（2026-09 用户定的口径：**以用户为单位，每 24 小时换一次**）
@@ -648,9 +657,10 @@ export const submissions = mysqlTable('submissions', {
   /**
    * ⭐ 这次挑战的能量状态 —— 两阶段的第二段。
    *
-   *   held     = 受理时已锁住 2 点，还没结算（打分中）
-   *   charged  = 打分成功，锁变成实扣
-   *   released = 失败/超时，锁已退回
+   *   held      = 受理时已锁住（还没结算）
+   *   charged   = 打分成功，锁变成实扣
+   *   released  = 失败/超时，锁已退回
+   *   infinite  = ⭐ 无限能量包生效期：这一把**没扣**，所以也没有可退回的流水
    *
    * ⚠️ 为什么要落这一列而不是「看 status 推」：失败与超时是**两条路**
    *    （超时那条由回收任务处理），不记下来的话回收任务不知道哪些锁还没结。

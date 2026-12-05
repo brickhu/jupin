@@ -91,6 +91,10 @@ const ICONS = [
   { name: 'material-symbols:check', as: 'ms-check', use: '参与区 recoded · 确认提交 14×14' },
   { name: 'material-symbols:progress-activity-sharp', as: 'ms-loading', use: '参与区 checking · 转圈 24×24' },
   { name: 'material-symbols:arrow-forward-ios', as: 'ms-arrow', use: '参与区 scored · 进入（›）12×12' },
+  // ⭐ 能量页（2026-12 改版）：余额环中间的状态图标 / 无限能量包 / 规则帮助
+  { name: 'mdi:lightning-bolt', use: '能量页 余额环中间（普通能量）' },
+  { name: 'mdi:infinity', use: '能量页 无限能量（余额环与商品图标）' },
+  { name: 'mdi:help-circle-outline', use: '能量页 余额卡右侧「能量规则」帮助' },
   { name: 'mdi:magnify', use: '标签页 搜索框左侧的放大镜' },
   { name: 'mdi:close', use: '标签页 清空搜索' },
   { name: 'mdi:tag-outline', use: '首页「看全部标签」入口' },

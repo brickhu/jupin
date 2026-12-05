@@ -1,3 +1,4 @@
+import { energyDisplay } from '@jushuo/shared'
 import type { CookieView, UserProfileResponse } from '@jushuo/shared'
 
 import { fetchUserProfile } from '../../lib/api/client'
@@ -81,7 +82,8 @@ Page({
     hasEnergy: false,
     /** ⭐ 是不是我自己 —— 决定饼干那两行能不能点进流水 */
     isMe: false,
-    energy: 0,
+    /** ⭐ 能量那一行的完整文案（♾️ 或百分比 + 截止日），端侧不在 WXML 里拼 */
+    energyLine: '',
     streakDays: 0,
     conqueredCount: 0,
     rounds: 0,
@@ -148,19 +150,21 @@ Page({
 
   /** 服务端那一份 → 展示视图（**唯一的渲染入口**） */
   render(p: UserProfileResponse) {
+    const self = me.getState().userInfo
+    const d = energyDisplay(self?.energy ?? 0, self?.energyInfiniteUntil)
     this.setData({
       loading: false,
       error: '',
       hasProfile: true,
       nickname: (p.nickname ?? '').trim() || '未设置昵称',
       /**
-       * ⚠️ 能量 / 解冻卡是**账号余额**，不在公开主页那一条里（公开接口只给公开数据）。
+       * ⚠️ 能量是**账号余额**，不在公开主页那一条里（公开接口只给公开数据）。
        *    所以看自己主页时，这两个数从「我是谁」那一份取（store 里的 /api/user/me）；
        *    看别人的主页时没有这一份 —— 那一行不显示（hasEnergy=false）。
        */
-      hasEnergy: me.getState().userInfo?.id === p.id,
-      isMe: me.getState().userInfo?.id === p.id,
-      energy: me.getState().userInfo?.energy ?? 0,
+      hasEnergy: self?.id === p.id,
+      isMe: self?.id === p.id,
+      energyLine: d.infinite ? '⚡ 能量 ♾️（' + d.endText + '）' : '⚡ 能量 ' + d.text,
       streakDays: p.streakDays,
       conqueredCount: p.conqueredCount,
       rounds: p.challengedRounds,

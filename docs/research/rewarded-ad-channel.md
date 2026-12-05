@@ -31,7 +31,7 @@
 | 能量是**虚拟货币**（不是次数），花点数换挑战 | 每次挑战 **2 点** | `packages/shared/src/constants/index.ts`（`ENERGY_PER_CHALLENGE`） |
 | 广告补能量的实现 | **1 点/次**、能量页固定入口、无我们的日限 | `packages/shared/src/constants/index.ts`（`AD_REWARD_ENERGY`）· `apps/server/src/services/ad-energy.ts` · plan.md B56 |
 | 免费用户每日**惰性补足** | `max(energy, 3)` ⇒ 每天白送 1.5 次挑战 | `apps/server/src/services/energy.ts:58`（`topUpEnergy`） |
-| 零售价 | 10 点 ¥1（¥0.1000/点）· 300 点 ¥20（¥0.0667/点）· 3000 点 ¥180（¥0.0600/点） | `ENERGY_PACKS`；[../design/payment-and-purchase.md](../design/payment-and-purchase.md) §2.1 |
+| 零售价 | 单日 ¥1 · 单月 ¥20 · 全年 ¥180（2026-12 起改卖**无限能量包**，价格档不变） | `INFINITE_ENERGY_PACKS`；[../design/payment-and-purchase.md](../design/payment-and-purchase.md) §2.1 |
 | 每次挑战的**评测成本** | **¥0.0015–0.006**（讯飞 ISE，30 秒音频 1 次）⇒ **每点 ¥0.00075–0.003** | [speech-eval-vendor-comparison.md](speech-eval-vendor-comparison.md) §0、[../design/payment-and-purchase.md](../design/payment-and-purchase.md) §2.4 |
 | 能量的账本 | `energy_ledger`，**幂等键 = (reason, ref_type, ref_id, user_id)**，余额 `users.energy` 是缓存 | `apps/server/src/services/energy.ts:183`（`addEnergy`） |
 | `reason` 枚举 | `daily_topup / challenge_hold / challenge_release / purchase / admin / streak_makeup / exchange / ad_reward` | `apps/server/src/services/energy.ts`（`ENERGY_REASON`，⚠️ 以代码为准） |
@@ -262,7 +262,7 @@ E_max = 一次广告到手收入 ÷ 每点零售价
 ⇒ **上表 500 次/天（人均 0.5 次）比「人均 3 次」的乐观模型更接近我们的设计**。
 
 ⭐ 规模感结论：**DAU 1000 的广告月收入是「几十到几百元」量级，不是「几千元」**；
-它**替代不了一次调价**（`ENERGY_PACKS` 改一档就是几十个百分点）。
+它**替代不了一次调价**（`INFINITE_ENERGY_PACKS` 改一档就是几十个百分点）。
 ⇒ 这条通道的**真实收益是「免费用户多一次挑战」带来的留存与转化**，钱是顺带的。**按这个定位去做，规则才定得对。**
 
 

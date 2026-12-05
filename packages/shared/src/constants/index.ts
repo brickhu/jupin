@@ -259,13 +259,6 @@ export const ENERGY_PER_CHALLENGE = 20
  */
 export const AD_ENERGY_REWARD = 20
 
-/**
- * ⭐ 充值的最小单位。
- * ⚠️ **只有购买有起步单位**；发放没有最小刻度 —— 1 点就是有意义的。
- * ⚠️ 只对**自己造档位**的场合有意义（比如运营手工发）；真实档位见 ENERGY_PACKS。
- */
-export const ENERGY_PURCHASE_MIN = 10
-
 /* ------------------------------------------------------------------ */
 /* ⭐ 商品（见 docs/design/payment-and-purchase.md）                    */
 /* ------------------------------------------------------------------ */
@@ -276,9 +269,13 @@ export const ENERGY_PURCHASE_MIN = 10
  */
 export const GOODS_KIND = {
   energy: 'energy',
-  // ⚠️ 这里原来还有一个 unfreeze（卖解冻卡）—— 2026-10 随解冻卡整体作废（prd §7.8）。
-  //    库里可能有历史订单的商品种类还是 'unfreeze'，发货时要能识别出来并拒绝
-  //    （见 services/order.ts 的说明），所以**旧值不能从类型里悄悄消失**。
+  /** ⭐ 无限能量包：发货写 `users.energy_infinite_until`（不是加能量点数） */
+  infiniteEnergy: 'infinite_energy',
+  /**
+   * @deprecated 解冻卡（2026-10 整体作废，prd §7.8）—— 只用来识别历史订单并拒绝发货。
+   * ⚠️ 不能从类型里悄悄消失：库里可能还有这个值。
+   */
+  unfreeze: 'unfreeze',
 } as const
 
 export type GoodsKind = (typeof GOODS_KIND)[keyof typeof GOODS_KIND]
@@ -287,7 +284,7 @@ export interface GoodsItem {
   /** 商品码 —— 订单里存它（下单时校验在售），微信侧道具 ID 另存一列 */
   code: string
   kind: GoodsKind
-  /** 发多少（点 / 张） */
+  /** 发多少：能量包 = 百分比点数；无限能量包 = **生效天数** */
   amount: number
   /** 售价，单位**分** */
   priceFen: number
@@ -299,7 +296,11 @@ export interface GoodsItem {
 }
 
 /**
- * ⭐ 三档能量包 —— 这是**首次启动写进 goods 表的种子**，不是运行时的真相。
+ * ⭐ 三档**无限能量包** —— 这是**首次启动写进 goods 表的种子**，不是运行时的真相。
+ *
+ * 单日 / 单月 / 全年 = **1 / 30 / 365 天**（固定天数，不按自然月，免得 1 月 31 日
+ * 买「单月」时对不上日子）。发货写 `users.energy_infinite_until`，生效期内提交
+ * 不扣能量、不写流水（prd §7.7）。
  *
  * ⚠️⚠️ 价格必须与**微信侧「道具管理」里配置的价格完全一致**：
  *    微信侧道具价格是**安卓 / iOS 双端通用**的，而且发货推送里会带 ActualPrice，
@@ -307,7 +308,6 @@ export interface GoodsItem {
  *
  * ⚠️⚠️ 首档**不能低于 ¥1.00**：iOS 的 Apple 支付有「最低支付金额 1 元」的硬约束，
  *    而道具价格双端通用、不能分端定价 —— 定成 ¥0.99 的结果是**iOS 用户直接支付失败**。
- *    （这条有单元测试守着，见 constants/goods.test.ts）
  *
  * ⚠️ 落库之后**运行时以库为准**（改价不用发版）；这里的值只在缺商品时才灌。
  *
@@ -315,41 +315,36 @@ export interface GoodsItem {
  *    「道具价格：需为整数，不超过 10000 元」，而道具价格是安卓/iOS 双端通用的唯一价格 ——
  *    我们这边写 ¥19.90、微信侧只能填 20 的话，发货时对账直接报 -15013。
  *    （有测试守着，见 goods.test.ts。）
+ *
+ * ⚠️ 商品码同时就是**微信侧道具 ID**（用户 2026-12 配置的那三个），
+ *    改码 = 改道具 ID，必须两边一起改（见 services/goods.ts 的 productIdFromEnv）。
  */
-export const ENERGY_PACKS: GoodsItem[] = [
+export const INFINITE_ENERGY_PACKS: GoodsItem[] = [
   {
-    code: 'energy_10',
-    kind: GOODS_KIND.energy,
-    amount: 10,
+    code: 'infinite_energy_1d',
+    kind: GOODS_KIND.infiniteEnergy,
+    amount: 1,
     priceFen: 100,
-    title: '10 点能量',
-    subtitle: '＋10% 能量',
+    title: '单日无限能量包',
+    subtitle: '1 天无限次提交口语测评',
     sort: 10,
   },
   {
-    code: 'energy_300',
-    kind: GOODS_KIND.energy,
-    amount: 300,
+    code: 'infinite_energy_1m',
+    kind: GOODS_KIND.infiniteEnergy,
+    amount: 30,
     priceFen: 2000,
-    title: '300 点能量',
-    subtitle: '＋300% 能量',
-    /**
-     * ⚠️ 这里原来写的是「最划算」—— 它在 ¥19.90 / ¥169.90 那套价下就已经是假话了
-     *    （3000 点那档单价更低），现在改成**算出来的**折扣，
-     *    并由单元测试盯着（见 goods.test.ts 的角标用例）。
-     * ⇒ 改价时角标会**当场对不上**，而不是悄悄留在界面上骗人。
-     */
-    badge: '省 33%',
+    title: '单月无限能量包',
+    subtitle: '30 天无限次提交口语测评',
     sort: 20,
   },
   {
-    code: 'energy_3000',
-    kind: GOODS_KIND.energy,
-    amount: 3000,
+    code: 'infinite_energy_1y',
+    kind: GOODS_KIND.infiniteEnergy,
+    amount: 365,
     priceFen: 18000,
-    title: '3000 点能量',
-    subtitle: '＋3000% 能量',
-    badge: '省 40%',
+    title: '全年无限能量包',
+    subtitle: '365 天无限次提交口语测评',
     sort: 30,
   },
 ]

@@ -13,6 +13,8 @@ import {
   openStreakPage,
 } from '../../lib/challenges'
 import * as me from '../../lib/store'
+import { energyDisplay } from '@jushuo/shared'
+
 import { ringDataUri } from '../../lib/ring'
 
 /**
@@ -87,8 +89,6 @@ Component({
     /** 没配头像时画的那张图 —— 与导航栏同一张（见 nav-bar.ts 的说明） */
     avatarPlaceholder: '/assets/avatar-placeholder.png',
     conqueredCount: 0,
-    /** ⚡ 能量点数 */
-    energy: 0,
     /**
      * ⚠️⚠️ 这里**曾经有过**一个 `growth: { self, diligence, standout }` 默认值 ——
      *    **三维成长值（自我超越 / 坚持不懈 / 人中翘楚）已整体废弃**：
@@ -113,8 +113,10 @@ Component({
     favoritesCount: 0,
     /** 通知数（还没有通知系统，恒 0） */
     noticeCount: 0,
-    /** 能量百分比 */
-    energyPct: 0,
+    /** ⭐ 能量主文案：♾️ 或「80%」 */
+    energyText: '0%',
+    /** ⭐ 无限能量截止文案（只在生效期有值） */
+    energyEndText: '',
     /** 能量环（SVG data URI）：黑色环一直能渲染，这里只是把颜色换成紫色 */
     energyRing: '',
   },
@@ -143,18 +145,20 @@ Component({
     refreshView() {
       const st = me.getState()
       const p = st.userInfo
+      /** ⭐ 与能量页同一套口径：生效期显示 ♾️ + 截止日，不显示百分比 */
+      const display = energyDisplay(p?.energy ?? 0, p?.energyInfiniteUntil)
       this.setData({
         nickname: (p?.nickname ?? '').trim() || '未设置昵称',
         named: !!p?.nickname,
         avatarUrl: p?.avatarUrl ?? '',
         conqueredCount: p?.conqueredCount ?? 0,
-        energy: p?.energy ?? 0,
+        energyText: display.text,
+        energyEndText: display.endText,
         cookies: p?.cookies ?? { total: 0, balance: 0 },
         challengedCount: p?.challengedCount ?? 0,
         challengedRounds: p?.challengedRounds ?? 0,
         streakDays: p?.streak?.streakDays ?? 0,
-        energyPct: Math.max(0, Math.min(100, Math.round(p?.energy ?? 0))),
-        energyRing: ringDataUri(p?.energy ?? 0, '#8b5cf6'),
+        energyRing: ringDataUri(display.infinite ? 100 : (p?.energy ?? 0), '#8b5cf6'),
       })
       /** ⭐ 菜单右侧的数字：按 key 填，避免在 WXML 里写分支 */
       this.setData({

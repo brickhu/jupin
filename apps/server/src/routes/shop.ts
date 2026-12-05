@@ -51,6 +51,8 @@ shopRoutes.openapi(shopGoodsRoute, async (c) => {
     data: {
       items: items.map((i) => ({
         code: i.code,
+        /** ⭐ 端侧据此把商品放进「无限能量包」区块 / 决定下单后的文案 */
+        kind: i.kind,
         amount: i.amount,
         priceFen: i.priceFen,
         title: i.title,
@@ -177,6 +179,8 @@ shopRoutes.openapi(shopOrderRoute, async (c) => {
       data: {
         outTradeNo: order.outTradeNo,
         amountFen: order.amountFen,
+        /** ⭐ 与商品列表同一口径：无限能量包的 points 是**天数**，不是点数 */
+        kind: order.goods.kind,
         points: order.goods.amount,
         mockPaid: order.mockPaid,
         payData: order.payData,

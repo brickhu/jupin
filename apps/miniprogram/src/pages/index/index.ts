@@ -1,5 +1,5 @@
 declare const __MP_BUILD_TIME__: string
-import { BRAND, alignWordScores, formatScore, plainWordsOf, resolveTheme } from '@jushuo/shared'
+import { BRAND, alignWordScores, formatScore, isEnergyPassActive, plainWordsOf, resolveTheme } from '@jushuo/shared'
 import { renderParts } from '../../lib/score-parts'
 import { renderWordColors } from '../../lib/word-colors'
 import type { ArticleCard, ArticleTheme } from '@jushuo/shared'
@@ -2741,8 +2741,15 @@ Page({
     void refreshMe()
       .catch(() => {})
       .finally(() => {
-        const user = me.getState().userInfo as { energy?: number } | null
-        const after = typeof user?.energy === 'number' ? user.energy : before
+        const user = me.getState().userInfo as
+          | { energy?: number; energyInfiniteUntil?: string | null }
+          | null
+        /** ⭐ 无限能量生效期：环画满（不显示"扣了 20%"的动画） */
+        const after = isEnergyPassActive(user?.energyInfiniteUntil)
+          ? 100
+          : typeof user?.energy === 'number'
+            ? user.energy
+            : before
         this.syncNavState()
         this.animateEnergy(after)
       })
@@ -2750,8 +2757,15 @@ Page({
 
   /** ⭐ 把 store 里的能量/连战同步到导航（动画期间不覆盖能量值） */
   syncNavState() {
-    const user = me.getState().userInfo as { energy?: number; streak?: { streakDays?: number } } | null
-    const pct = typeof user?.energy === 'number' ? Math.max(0, Math.min(100, Math.round(user.energy))) : 0
+    const user = me.getState().userInfo as
+      | { energy?: number; energyInfiniteUntil?: string | null; streak?: { streakDays?: number } }
+      | null
+    /** ⭐ 无限能量生效期：环画满 —— 百分比没有意义（prd §7.7） */
+    const pct = isEnergyPassActive(user?.energyInfiniteUntil)
+      ? 100
+      : typeof user?.energy === 'number'
+        ? Math.max(0, Math.min(100, Math.round(user.energy)))
+        : 0
     const streak = Number(user?.streak?.streakDays ?? 0)
     this.setData({
       ...(this.scratch.animatingEnergy ? {} : { energyPct: pct }),

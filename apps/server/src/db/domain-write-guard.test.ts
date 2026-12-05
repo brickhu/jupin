@@ -52,6 +52,7 @@ const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', '..'
 /** 文件路径都写成仓库相对路径（POSIX 分隔符），扫描结果里用的也是这个形状 */
 const P = {
   energy: 'apps/server/src/services/energy.ts',
+  energyPass: 'apps/server/src/services/energy-pass.ts',
   cookies: 'apps/server/src/services/cookies.ts',
   participations: 'apps/server/src/services/participations.ts',
   streak: 'apps/server/src/services/streak.ts',
@@ -138,6 +139,7 @@ const TABLE_OWNERS: Record<string, TableRule> = {
       P.authRoute,
       P.shopRoute,
       P.energy,
+      P.energyPass,
       P.cookies,
       P.streak,
       P.settle,
@@ -168,6 +170,8 @@ const COLUMN_OWNERS: Record<string, Record<string, string[]>> = {
     // 能量（docs 1.11）
     energy: [P.energy],
     energy_date: [P.energy],
+    // ⭐ 无限能量包截止时间：只由发货（services/energy-pass.ts）写，提交只读
+    energy_infinite_until: [P.energyPass],
     // 连战（docs 1.10）—— 规则是 shared/streak.ts 的纯函数，服务层只做「读→算→写」
     streak_days: [P.streak],
     streak_best: [P.streak],

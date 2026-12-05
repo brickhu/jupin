@@ -1,3 +1,4 @@
+import type { GoodsKind } from '../constants'
 import type { ScoreParts } from '../scoring'
 import type { ArticleLevel, ArticleTheme, ArticleWordItem, AudioRef } from './content'
 
@@ -346,6 +347,11 @@ export interface EnergyLedgerItem {
 export interface EnergyResponse {
   /** 当前余额。⚠️ 服务端已经顺带做过「每日补足」，端侧拿到的就是真实可用点数 */
   energy: number
+  /**
+   * ⭐ 无限能量包的截止时间（ISO）；null = 没有无限能量。
+   * ⚠️ **以它为准**判断是否生效：`energy` 仍然是余额，生效期内不该拿余额拦提交。
+   */
+  energyInfiniteUntil: string | null
   /** 每次挑战消耗多少点 —— ⚠️ 端侧别自己写死 2 */
   perChallenge: number
   /** 每天补足到的下限 */
@@ -549,7 +555,14 @@ export interface CookiesResponse {
 /** 商店里的一件商品（价格由服务端给，端侧不写死） */
 export interface ShopGoodsItem {
   code: string
-  /** 发多少点 */
+  /**
+   * ⭐ 商品种类 —— 决定端侧怎么渲染与下单成功后怎么说：
+   *    · `energy`          一次性买点数（现已下线，历史商品仍可能出现）
+   *    · `infiniteEnergy`  无限能量包（`amount` = 生效天数）
+   * ⚠️ 端侧**不能**按 code 猜种类：加一档商品不该逼客户端发版。
+   */
+  kind: GoodsKind
+  /** 发多少：能量包 = 百分比点数；无限能量包 = **生效天数** */
   amount: number
   /** 售价，单位**分** */
   priceFen: number
@@ -588,6 +601,9 @@ export interface VirtualPayData {
 export interface ShopOrderResponse {
   outTradeNo: string
   amountFen: number
+  /** 商品种类 —— 端侧据此决定「等到账」的判断与成功文案（点数 vs 无限能量包） */
+  kind: GoodsKind
+  /** 下单快照里的 amount：能量包 = 点数；无限能量包 = 生效天数 */
   points: number
   /** ⭐ true = mock 通道已经「付掉了」，端侧**不要**再拉起支付 */
   mockPaid: boolean
@@ -1189,10 +1205,15 @@ export interface MeResponse {
   /** 'active' / 'banned'；界面目前只区分「能不能用」 */
   status: string
   /**
-   * ⭐ **能量点数**（替代旧的"每天 N 次挑战机会"）。
-   * ⚠️ 每次挑战消耗 2 点、每日补足到 3 点；端侧只做展示，不自己算余额。
+   * ⭐ **能量余额**（百分比 0–100）。
+   * ⚠️ 每次挑战消耗 20%、每日补足到 100%；端侧只做展示，不自己算余额。
    */
   energy: number
+  /**
+   * ⭐ 无限能量包的截止时间（ISO）；null = 没有无限能量。
+   * ⚠️ 生效期内端侧显示 ♾️（截止 …），且**不能**用 `energy` 拦提交。
+   */
+  energyInfiniteUntil: string | null
   /** ⭐ 挑战过**几句**（去重句子数，全时段累计）—— 首页状态卡的「挑战场次」 */
   challengedCount: number
   /** ⭐ 一共挑战了**几回**（打分成功的提交数，全时段累计）—— 首页状态卡的「挑战回合」 */

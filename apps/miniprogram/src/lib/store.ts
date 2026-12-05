@@ -399,6 +399,7 @@ function ensureUserInfo(): MeResponse {
       bio: null,
       status: 'active',
       energy: 0,
+      energyInfiniteUntil: null,
       challengedCount: 0,
       challengedRounds: 0,
       conqueredCount: 0,

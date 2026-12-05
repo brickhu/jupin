@@ -1,5 +1,10 @@
 import { asc, eq } from 'drizzle-orm'
-import { ENERGY_PACKS, type GoodsItem, type GoodsKind } from '@jushuo/shared'
+import {
+  GOODS_KIND,
+  INFINITE_ENERGY_PACKS,
+  type GoodsItem,
+  type GoodsKind,
+} from '@jushuo/shared'
 
 import { db, type Executor } from '../db'
 import { goods } from '../db/schema'
@@ -8,7 +13,7 @@ import { env } from '../env'
 /**
  * ⭐ 商品目录。
  *
- * ⚠️⚠️ 运行时**以库为准**，shared 里的 ENERGY_PACKS 只是**首次启动的种子**：
+ * ⚠️⚠️ 运行时**以库为准**，shared 里的 INFINITE_ENERGY_PACKS 只是**首次启动的种子**：
  *    价格要能改而不发版（小程序审核 1–3 天，把价格绑在发版上，促销/调价就废了）。
  *    与 reward_rules 同一套模式（种子 + 只在缺的时候插）。
  *
@@ -27,8 +32,10 @@ type GoodsRow = typeof goods.$inferSelect
 function toItem(row: GoodsRow): ShopItem {
   return {
     code: row.code,
-    // ⚠️ 库里是 varchar，类型收窄在这里做一次；非法值当成 energy（不会静默丢商品）
-    kind: (row.kind === 'unfreeze' ? 'unfreeze' : 'energy') as GoodsKind,
+    // ⚠️ 库里是 varchar，类型收窄在这里做一次；不认识的旧值当成 energy（不会静默丢商品）
+    kind: (row.kind === GOODS_KIND.infiniteEnergy || row.kind === GOODS_KIND.unfreeze
+      ? row.kind
+      : GOODS_KIND.energy) as GoodsKind,
     amount: row.amount,
     priceFen: row.priceFen,
     title: row.title,
@@ -73,12 +80,10 @@ export function sellableIssue(item: ShopItem): string | null {
   if (!item.enabled) return '商品已下架'
   if (!item.xpayProductId) {
     /**
-     * ⚠️⚠️ **说清楚是哪个环境缺** ✗（⭐ 2026-10-09 改 ✓）
-     *
-     *    ⚠️ 原来只有一句"填 XPAY_PRODUCT_*"✗ ——
-     *    而沙箱环境缺的是**另一组变量**（⭐ `_SANDBOX` ✓）✓
-     *    ⇒ ⚠️ 照着那句去填 `XPAY_PRODUCT_ENERGY_10` 会发现**它早就有值了** ✓
-     *      ⇒ ⭐ 然后继续困惑"为什么还是买不了" ✓✓
+     * ⚠️⚠️ 说清楚是「哪个环境 / 哪一组变量」缺 —— 只说"填 XPAY_PRODUCT_*"会让人
+     *    去填了一个**早就有值**的键，然后继续困惑"为什么还是买不了"。
+     * ⚠️ 无限能量包的道具 ID 默认等于商品码（见 productIdFromEnv），
+     *    所以这条现在只会在**库里被手工清空 ID** 时出现。
      */
     return '商品还没配置微信侧道具 ID（等虚拟支付开通后填 XPAY_PRODUCT_*）'
   }
@@ -107,12 +112,31 @@ function looksLikeProductId(v: string | undefined): v is string {
 function productIdFromEnv(code: string): string | undefined {
   const sandbox = env.XPAY_ENV === 1
   const table: Record<string, [string | undefined, string | undefined]> = {
-    energy_10: [env.XPAY_PRODUCT_ENERGY_10, env.XPAY_PRODUCT_ENERGY_10_SANDBOX],
-    energy_300: [env.XPAY_PRODUCT_ENERGY_300, env.XPAY_PRODUCT_ENERGY_300_SANDBOX],
-    energy_3000: [env.XPAY_PRODUCT_ENERGY_3000, env.XPAY_PRODUCT_ENERGY_3000_SANDBOX],
+    infinite_energy_1d: [
+      env.XPAY_PRODUCT_INFINITE_ENERGY_1D,
+      env.XPAY_PRODUCT_INFINITE_ENERGY_1D_SANDBOX,
+    ],
+    infinite_energy_1m: [
+      env.XPAY_PRODUCT_INFINITE_ENERGY_1M,
+      env.XPAY_PRODUCT_INFINITE_ENERGY_1M_SANDBOX,
+    ],
+    infinite_energy_1y: [
+      env.XPAY_PRODUCT_INFINITE_ENERGY_1Y,
+      env.XPAY_PRODUCT_INFINITE_ENERGY_1Y_SANDBOX,
+    ],
   }
   const pair = table[code]
   if (!pair) return undefined
+
+  /**
+   * ⭐⭐ **三个无限能量包的道具 ID 与商品码同名**（用户 2026-12 在微信后台配置的
+   *    `infinite_energy_1d` / `_1m` / `_1y`）。
+   *    ⇒ 没配环境变量时直接用商品码当道具 ID，**不再显示「还没配置道具」**。
+   *    ⚠️ 这样做的判据：ID 是产品固定值、不是每环境不同的凭据；
+   *      `.env` / 云托管变量仍可覆盖（换环境、改名时不用发版）。
+   *    ⚠️ 旧的三档能量包（energy_10/300/3000）已下线，它们的 env 键不再读取。
+   */
+  const fixed = code
   const [prod, sandboxId] = pair
   /**
    * ⚠️ **沙箱那一份没填就回退到现网** —— ⭐ 这是**对的**，别改 ✓
@@ -129,7 +153,7 @@ function productIdFromEnv(code: string): string | undefined {
    *         沙箱环境，仅支持使用现网环境」✓）
    *       ⇒ ⚠️ 别再往这个方向排查 ✓
    */
-  const picked = sandbox ? (sandboxId || prod) : prod
+  const picked = sandbox ? (sandboxId || prod || fixed) : (prod || fixed)
   return looksLikeProductId(picked) ? picked : undefined
 }
 
@@ -142,9 +166,9 @@ function productIdFromEnv(code: string): string | undefined {
  */
 export function productIdStatus(): Record<string, boolean> {
   return {
-    energy_10: Boolean(productIdFromEnv('energy_10')),
-    energy_300: Boolean(productIdFromEnv('energy_300')),
-    energy_3000: Boolean(productIdFromEnv('energy_3000')),
+    infinite_energy_1d: Boolean(productIdFromEnv('infinite_energy_1d')),
+    infinite_energy_1m: Boolean(productIdFromEnv('infinite_energy_1m')),
+    infinite_energy_1y: Boolean(productIdFromEnv('infinite_energy_1y')),
   }
 }
 
@@ -163,7 +187,7 @@ export function productIdStatus(): Record<string, boolean> {
  *      微信会拿 signData 里的 goodsPrice 去比，直接报 **-15013（道具价格错误）**
  *
  *    ⇒ 只改库里的价是**结构性坏掉**的（改完反而付不了款），所以它必须以代码为准。
- *      改价的正规路径是：改 ENERGY_PACKS → 重新生成导入文件 → 微信侧重新导入 → 部署。
+ *      改价的正规路径是：改 INFINITE_ENERGY_PACKS → 重新生成导入文件 → 微信侧重新导入 → 部署。
  *
  * ⚠️ 两样东西**不校正**：
  *    · `enabled`（运营可以临时下架一个档位，不该被启动重新上架）
@@ -174,7 +198,7 @@ export async function ensureDefaultGoods(): Promise<void> {
     .insert(goods)
     .ignore()
     .values(
-      ENERGY_PACKS.map((g) => ({
+      INFINITE_ENERGY_PACKS.map((g) => ({
         code: g.code,
         kind: g.kind,
         amount: g.amount,
@@ -186,7 +210,7 @@ export async function ensureDefaultGoods(): Promise<void> {
       })),
     )
 
-  for (const g of ENERGY_PACKS) {
+  for (const g of INFINITE_ENERGY_PACKS) {
     await db
       .update(goods)
       .set({
@@ -215,10 +239,14 @@ export async function ensureDefaultGoods(): Promise<void> {
  *    而不一致的表现是支付时报 -15013 —— 到那时再回头查，
  *    会先怀疑签名、怀疑 AppKey，不会想到「库里还留着上一次的价格」。
  *    ⚠️ 读库失败返回 null（/health 不该因为一次查询就 500）。
+ *    ⚠️ 只列**在售**的：已下线的旧档位留在库里是给历史订单用的，不该混进这份对照表。
  */
 export async function goodsPriceMap(): Promise<Record<string, number> | null> {
   try {
-    const rows = await db.select({ code: goods.code, priceFen: goods.priceFen }).from(goods)
+    const rows = await db
+      .select({ code: goods.code, priceFen: goods.priceFen })
+      .from(goods)
+      .where(eq(goods.enabled, true))
     return Object.fromEntries(rows.map((r) => [r.code, r.priceFen]))
   } catch {
     return null

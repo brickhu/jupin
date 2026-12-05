@@ -47,6 +47,9 @@ export const ICON_NAMES = [
   'material-symbols:check', // 参与区 recoded · 确认提交 14×14
   'material-symbols:progress-activity-sharp', // 参与区 checking · 转圈 24×24
   'material-symbols:arrow-forward-ios', // 参与区 scored · 进入（›）12×12
+  'mdi:lightning-bolt', // 能量页 余额环中间（普通能量）
+  'mdi:infinity', // 能量页 无限能量（余额环与商品图标）
+  'mdi:help-circle-outline', // 能量页 余额卡右侧「能量规则」帮助
   'mdi:magnify', // 标签页 搜索框左侧的放大镜
   'mdi:close', // 标签页 清空搜索
   'mdi:tag-outline', // 首页「看全部标签」入口
@@ -61,7 +64,7 @@ export type IconName = (typeof ICON_NAMES)[number]
  * ⭐ 存在的理由：类名**不总是**"冒号后面那一段"—— 写了别名的图标不是。
  *    测试拿它与 `icons.wxss` 里真实定义的类名逐一对账。
  */
-export const ICON_CLASSES = ['sound-mute', 'user-voice', 'favarite-outline', 'favirite-fill', 'info', 'checked', 'spinner', 'share', 'leaderboard', 'stop-fill', 'yes', 'ai', 'checked-outline', 'play', 'loading', 'stop', 'chevron-right', 'chevron-left', 'share-variant', 'heart-outline', 'home', 'target', 'clipboard-text-outline', 'fire', 'bell-outline', 'check', 'reload', 'pencil-outline', 'book-open-outline', 'star-four-points-outline', 'volume-high', 'ms-mic', 'ms-undo', 'ms-play', 'ms-check', 'ms-loading', 'ms-arrow', 'magnify', 'close', 'tag-outline', 'favorite-line', 'favorite-solid'] as const
+export const ICON_CLASSES = ['sound-mute', 'user-voice', 'favarite-outline', 'favirite-fill', 'info', 'checked', 'spinner', 'share', 'leaderboard', 'stop-fill', 'yes', 'ai', 'checked-outline', 'play', 'loading', 'stop', 'chevron-right', 'chevron-left', 'share-variant', 'heart-outline', 'home', 'target', 'clipboard-text-outline', 'fire', 'bell-outline', 'check', 'reload', 'pencil-outline', 'book-open-outline', 'star-four-points-outline', 'volume-high', 'ms-mic', 'ms-undo', 'ms-play', 'ms-check', 'ms-loading', 'ms-arrow', 'lightning-bolt', 'infinity', 'help-circle-outline', 'magnify', 'close', 'tag-outline', 'favorite-line', 'favorite-solid'] as const
 
 /** ⭐ 只有**写了别名**的图标才出现在这里；没写的就是冒号后面那一段 */
 const CLASS_SUFFIX: Readonly<Record<string, string>> = {

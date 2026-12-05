@@ -1,4 +1,4 @@
-import { COOKIES_PER_ENERGY } from '@jushuo/shared'
+import { AD_ENERGY_REWARD, COOKIES_PER_ENERGY, GOODS_KIND, energyDisplay } from '@jushuo/shared'
 import type { AdEnergyResponse, EnergyLedgerItem, ShopGoodsItem } from '@jushuo/shared'
 import { explainXpayError } from '@jushuo/shared'
 
@@ -24,17 +24,19 @@ import { refreshMe } from '../../../lib/join'
 import { getState } from '../../../lib/store'
 import { newRequestId } from '../../../lib/request-id'
 import { navPadTop, notifyNavScroll } from '../../../lib/nav'
+import { ringDataUri } from '../../../lib/ring'
 import { agoText } from '../../../lib/time'
 
 /**
- * ⭐ 「能量」—— 余额 + 充值 + 流水。
+ * ⭐ 「能量补给」—— 余额 → 看广告 / 吃饼干 → 无限能量包 → 流水。
  *
  * ⚠️⚠️ 三条不变量（都来自 docs/design/payment-and-purchase.md）：
  *
  * 1. **价格只从服务端拿**，端侧一份都不写死 —— 小程序审核 1–3 天，
  *    价格绑在发版上就等于不能调价。
- * 2. **发货不认这里的 success 回调**：支付成功后余额是靠**平台推送**到账的，
- *    端侧只负责「提示 + 刷新」。所以这里要**等一会儿**再看余额，而不是直接 +N。
+ * 2. **发货不认这里的 success 回调**：支付成功后货是靠**平台推送**到账的
+ *    （买能量 → 余额涨；买无限能量包 → 截止日往后挪）。
+ *    端侧只负责「等一会儿再看」，而不是直接改本地数字。
  * 3. **文案由 reason 映射**（服务端只给原文）—— 加一个 reason 不用改接口。
  */
 
@@ -59,32 +61,12 @@ function yuanText(fen: number): string {
   return Number.isInteger(yuan) ? String(yuan) : yuan.toFixed(2)
 }
 
-/**
- * ⭐ 商品码 → 道具图（**打包在小程序里**的静态资源）。
- *
- * ⚠️ 为什么图片可以写死在端侧、而价格不行：
- *    图片是随版本发布的资源，改它本来就要发版；
- *    价格是运营要随时能调的东西（见 docs/design/payment-and-purchase.md §2.4）。
- * ⚠️ 认不出来的商品码**不给图**（留空即可），绝不让它把整张卡片搞坏 ——
- *    以后加一档商品时，服务端先上、端侧图后补，中间这段时间是能用的。
- */
-const GOODS_IMAGE: Record<string, string> = {
-  energy_10: '/assets/energy/e10.png',
-  energy_300: '/assets/energy/e300.png',
-  energy_3000: '/assets/energy/e3000.png',
-}
-
-/** 单价（元 / 点）—— 阶梯定价的说服力全在这个数上，所以固定三位小数 */
-function unitText(item: ShopGoodsItem): string {
-  return '¥' + (item.priceFen / item.amount / 100).toFixed(3) + ' / 点'
-}
-
 interface LedgerRow {
   id: number
   label: string
   deltaText: string
   timeText: string
-  /** 入账（绿）还是出账（灰）—— 颜色由它决定，不由 delta 正负现算 */
+  /** 入账（绿）还是出账（红）—— 颜色由它决定，不由 delta 正负现算 */
   income: boolean
 }
 
@@ -149,6 +131,33 @@ async function waitArrival(prevEnergy: number, outTradeNo: string): Promise<bool
 }
 
 /**
+ * ⭐ 买**无限能量包**之后等「截止日往后挪」—— 与 waitArrival 同一个节奏。
+ *
+ * ⚠️ 它**不看能量余额**：无限能量包不改余额，只看 `energyInfiniteUntil` 有没有变大。
+ *    （拿 waitArrival 等余额永远等不到，用户会白等 10 秒还看到"到账延迟"。）
+ */
+async function waitPassArrival(
+  outTradeNo: string,
+  beforeUntil: string | null,
+): Promise<boolean> {
+  const before = beforeUntil ? new Date(beforeUntil).getTime() : 0
+  for (let i = 0; i < 5; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 2000))
+    await checkShopOrder(outTradeNo).catch(() => {
+      /* 查单只是顺手推一把；到账了下面照样能看到 */
+    })
+    try {
+      const res = await fetchEnergy()
+      const until = res.energyInfiniteUntil ? new Date(res.energyInfiniteUntil).getTime() : 0
+      if (until > before) return true
+    } catch {
+      /* 拉不到就再试一次 */
+    }
+  }
+  return false
+}
+
+/**
  * ⭐⭐ **激励视频广告实例 —— 模块级单例**（规格 prd §7.7）。
  *
  * ⚠️ 为什么放模块级而不是 `data`：广告对象是**原生对象**，塞进 `data` 会被序列化；
@@ -180,8 +189,17 @@ Page({
     error: '',
 
     energy: 0,
-    perChallenge: 2,
-    dailyFloor: 3,
+    /** ⭐ 无限能量包截止时间（ISO）；null = 没有。以它判「生效中」，不拿余额猜 */
+    energyInfiniteUntil: null as string | null,
+    /** ⭐ 生效期显示 ♾️；否则是「80%」 */
+    energyText: '0%',
+    /** ⭐ 「截止2026年12月07日」—— 只在生效期有值 */
+    energyEndText: '',
+    infinite: false,
+    /** ⭐ 余额环（SVG data URI）；无限能量时画满环 */
+    energyRing: '',
+    perChallenge: 20,
+    dailyFloor: 100,
 
     /**
      * ⭐ 吃饼干换能量（prd §7.7）：手上多少块、能换几点。
@@ -198,7 +216,11 @@ Page({
     cookiesPerEnergy: COOKIES_PER_ENERGY,
     exchanging: false,
 
-    goods: [] as (ShopGoodsItem & { priceText: string; unitText: string; image: string })[],
+    /**
+     * ⭐ 只有无限能量包（`kind === 'infinite_energy'`）。
+     * ⚠️ 旧的「买 N% 能量」三档已下线；这里按 kind 过滤，端侧不写死商品码。
+     */
+    packs: [] as (ShopGoodsItem & { priceText: string })[],
     /** 0 现网 / 1 沙箱 —— 沙箱时页面上要标出来，免得测试时以为花的是真钱 */
     payEnv: 0,
 
@@ -217,6 +239,8 @@ Page({
      *    否则就是官方明禁的「播放后未下发所承诺的奖励」。
      */
     adNote: adRewardPromiseText(),
+    /** ⭐ 一条广告补多少 —— 与标题里的 +N% 同源（shared AD_ENERGY_REWARD） */
+    adReward: AD_ENERGY_REWARD,
     /** 正在看 / 正在发奖 —— 两个阶段都要禁用按钮（防连点） */
     adRewarding: false,
     /**
@@ -248,22 +272,27 @@ Page({
     this.setData({ error: '' })
     try {
       const [energy, shop] = await Promise.all([fetchEnergy(), fetchShopGoods()])
+      /** ⭐ 显示口径统一走 shared：生效期是 ♾️ + 截止日，否则是百分比 */
+      const display = energyDisplay(energy.energy, energy.energyInfiniteUntil)
       /** ⭐ 先按**这次拿到的**能量算兑换信息（不能读 this.data 里上一次的值） */
-      const cookie = this.cookieData(energy.energy, energy.dailyFloor)
+      const cookie = this.cookieData(energy.energy, energy.dailyFloor, display.infinite)
       this.setData({
         loading: false,
         energy: energy.energy,
+        energyInfiniteUntil: energy.energyInfiniteUntil,
+        infinite: display.infinite,
+        energyText: display.text,
+        energyEndText: display.endText,
+        energyRing: ringDataUri(display.infinite ? 100 : energy.energy, '#8b5cf6'),
         perChallenge: energy.perChallenge,
         dailyFloor: energy.dailyFloor,
         ...cookie,
+        adNote: display.infinite ? '无限能量生效中，无需补充' : adRewardPromiseText(),
         rows: energy.items.map(toRow),
         hasMore: energy.nextBefore !== null,
-        goods: shop.items.map((g) => ({
-          ...g,
-          priceText: '¥' + yuanText(g.priceFen),
-          unitText: unitText(g),
-          image: GOODS_IMAGE[g.code] ?? '',
-        })),
+        packs: shop.items
+          .filter((g) => g.kind === GOODS_KIND.infiniteEnergy)
+          .map((g) => ({ ...g, priceText: '¥' + yuanText(g.priceFen) })),
         payEnv: shop.payEnv,
       })
     } catch (err) {
@@ -278,7 +307,7 @@ Page({
    * ⚠️ 端侧**不自己记余额**：`/me` 是唯一的来源（兑换成功后 refreshMe 会广播，
    *    这里重算一遍就自动跟上了）。自己维护一份必然漂移。
    */
-  cookieData(energyNow?: number, floorNow?: number) {
+  cookieData(energyNow?: number, floorNow?: number, infiniteNow?: boolean) {
     const balance = getState().userInfo?.cookies?.balance ?? 0
     /**
      * ⭐⭐ **一次补满**（用户 2026-12-04 定）：
@@ -292,13 +321,15 @@ Page({
      *    （用户 2026-12-04 报的）。
      */
     const floor = Number(floorNow ?? this.data.dailyFloor) || 100
-    const missing = Math.max(0, floor - Number(energyNow ?? this.data.energy ?? 0))
+    /** ⚠️ 无限能量生效期不需要补 —— 补了也用不上，入口置灰 */
+    const infinite = infiniteNow ?? this.data.infinite
+    const missing = infinite ? 0 : Math.max(0, floor - Number(energyNow ?? this.data.energy ?? 0))
     const cost = missing * COOKIES_PER_ENERGY
     return {
       cookieBalance: balance,
       cookieNeed: missing,
       cookieCost: cost,
-      cookieCanExchange: missing > 0 && balance >= cost,
+      cookieCanExchange: !infinite && missing > 0 && balance >= cost,
     }
   },
 
@@ -312,6 +343,10 @@ Page({
    * ⚠️ 换不成服务端也回 200，所以这里要自己看 `ok` 再说人话 —— 不会抛。
    */
   async onExchange() {
+    if (this.data.infinite) {
+      wx.showToast({ title: '无限能量生效中，无需补充', icon: 'none' })
+      return
+    }
     if (this.data.exchanging || !this.data.cookieCanExchange) return
     this.setData({ exchanging: true })
     // ⚠️ 在动作开始时就定下来，之后的重试都用它（幂等的前提）
@@ -371,7 +406,9 @@ Page({
     })
     /** 拉到了 → 面板回到"承诺文案"（上一次的错误提示该消失） */
     ad.onLoad(() => {
-      if (!this.data.adRewarding) this.setData({ adNote: adRewardPromiseText() })
+      if (!this.data.adRewarding && !this.data.infinite) {
+        this.setData({ adNote: adRewardPromiseText() })
+      }
     })
     /**
      * ⚠️ 加载失败**不算发奖失败**（用户还没看）—— 只把面板文案换成原因。
@@ -394,6 +431,10 @@ Page({
    *    连点两下 / 响应丢包重试都只会发一次。随手写 Date.now() 就等于放弃了这道保护。
    */
   onAdReward() {
+    if (this.data.infinite) {
+      wx.showToast({ title: '无限能量生效中，无需补充', icon: 'none' })
+      return
+    }
     if (this.data.adRewarding) return
     /** ⭐ 能量已经满了 ⇒ 没什么可补的，直接不给看（按钮本身也是禁用态） */
     if (Number(this.data.energy) >= (Number(this.data.dailyFloor) || 100)) {
@@ -558,16 +599,16 @@ Page({
   },
 
   /**
-   * ⭐ 充值：下单 → 拉起虚拟支付 → 刷新。
+   * ⭐ 购买无限能量包：下单 → 拉起虚拟支付 → 等截止日更新。
    *
-   * ⚠️ 支付成功后**不能直接给余额加 N** —— 到账是平台推送驱动的，
-   *    端侧只是「等它到账，然后显示」。直接加会造出第二份真相：
-   *    推送失败时用户以为到账了，刷新一下就没了。
+   * ⚠️ 支付成功后**不能直接改截止日** —— 到账是平台推送驱动的，
+   *    端侧只是「等它到账，然后显示」。直接改会造出第二份真相：
+   *    推送失败时用户以为买到了，刷新一下就没了。
    */
   async onBuy(e: WechatMiniprogram.BaseEvent) {
     const code = (e.currentTarget.dataset as { code?: string }).code
     if (!code || this.data.paying) return
-    const item = this.data.goods.find((g) => g.code === code)
+    const item = this.data.packs.find((g) => g.code === code)
     if (!item) return
     if (!item.sellable) {
       wx.showToast({ title: '这个档位暂时买不了', icon: 'none' })
@@ -575,7 +616,8 @@ Page({
     }
 
     this.setData({ paying: true, payingCode: code })
-    const before = this.data.energy
+    const beforeEnergy = this.data.energy
+    const beforeUntil = this.data.energyInfiniteUntil
     try {
       const order = await createShopOrder(code)
 
@@ -660,12 +702,17 @@ Page({
         })
       }
 
-      const arrived = await waitArrival(before, order.outTradeNo)
+      const pass = order.kind === 'infinite_energy'
+      const arrived = pass
+        ? await waitPassArrival(order.outTradeNo, beforeUntil)
+        : await waitArrival(beforeEnergy, order.outTradeNo)
       await this.load()
       void refreshMe()
       if (!arrived) {
-        /** ⚠️ 支付成功但余额还没动：说清是「到账延迟」，而不是「失败」 */
+        /** ⚠️ 支付成功但货还没到：说清是「到账延迟」，而不是「失败」 */
         wx.showToast({ title: '支付成功，到账可能要一会儿 —— 稍后会自动到账', icon: 'none', duration: 2600 })
+      } else if (pass) {
+        wx.showToast({ title: '无限能量已开通', icon: 'none' })
       } else {
         wx.showToast({ title: '已到账 +' + order.points + ' 点', icon: 'none' })
       }
@@ -674,6 +721,22 @@ Page({
     } finally {
       this.setData({ paying: false, payingCode: '' })
     }
+  },
+
+  /**
+   * ⭐ 余额卡右上角的「?」—— 把规则一次说清（而不是散在三行小字里）。
+   * ⚠️ 文案里的数都来自服务端 / shared，不写死。
+   */
+  onHelp() {
+    const lines = [
+      '每次口语测评消耗 ' + this.data.perChallenge + '% 能量。',
+      '每日 24 点自动恢复到 ' + this.data.dailyFloor + '%，用不完不会清零。',
+    ]
+    if (this.data.infinite) {
+      lines.push('你正在无限能量生效期内：截止 ' + this.data.energyEndText.replace(/^截止/, '') + '，提交不消耗能量。')
+    }
+    lines.push('看广告可补 ' + this.data.adReward + '%；吃饼干可一次补满。')
+    wx.showModal({ title: '能量规则', content: lines.join('\n'), showCancel: false, confirmText: '知道了' })
   },
 
   onRetry() {

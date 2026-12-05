@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { ENERGY_PACKS, ENERGY_PER_CHALLENGE, PAY_MIN_PRICE_FEN } from '../packages/shared/src/constants/index.ts'
+import { INFINITE_ENERGY_PACKS, PAY_MIN_PRICE_FEN } from '../packages/shared/src/constants/index.ts'
 import { loadEnv } from './env.mjs'
 
 /**
@@ -12,7 +12,7 @@ import { loadEnv } from './env.mjs'
  *   node_modules/.bin/tsx tools/make-goods-template.ts
  *
  * ⚠️⚠️ 为什么要有这个工具，而不是手填一个 xlsx：
- *    1. 道具价格、名称、ID 必须和代码里的 ENERGY_PACKS **逐字对上** ——
+ *    1. 道具价格、名称、ID 必须和代码里的 INFINITE_ENERGY_PACKS **逐字对上** ——
  *       对不上的后果是支付时报 -15013（道具价格错误），而那个报错离原因很远
  *    2. 价格会变、以后还要加解冻卡 ⇒ 手填的模板改一次就多一份不知道对不对的副本
  *    3. 它顺便校验三条官方限制（ID ≤32 英文字符 / 名称 ≤10 字 / 备注 ≤50 字）
@@ -36,27 +36,31 @@ function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
-/** ⭐ 道具 id：① 官方限制 ≤32 位英文字符 —— 所以拿商品码去掉下划线，纯字母数字最保险 */
+/**
+ * ⭐ 道具 id：**就是商品码**（2026-12 的三档无限能量包在微信后台就是这个 ID）。
+ * ⚠️ 不要再去下划线：`infinite_energy_1d` 与 `infiniteenergy1d` 是两个不同的道具，
+ *    填错报 -15010（道具未发布）。
+ */
 function productIdOf(code: string): string {
-  return code.replace(/_/g, '')
+  return code
 }
 
 interface Row { id: string; name: string; image: string; price: string; note: string }
 
-/** 把 ENERGY_PACKS 映射成模板的五行 */
+/** 把 INFINITE_ENERGY_PACKS 映射成模板的五行 */
 function buildRows(priceMode: 'decimal' | 'integer'): Row[] {
-  return ENERGY_PACKS.map((g) => {
+  return INFINITE_ENERGY_PACKS.map((g) => {
     const yuan = g.priceFen / 100
     const price = priceMode === 'integer' ? String(Math.round(yuan)) : String(yuan)
     return {
       id: productIdOf(g.code),
       /** ⚠️ 官方限制：名称不超过 10 个字 */
-      name: g.amount + '点能量',
+      name: g.title,
       /** 图片非必填（模板里只有 id / 名称 / 价格 标了必填） */
       image: '',
       price,
-      /** 备注不对外展示 —— 用它记回商品码，将来对账时能一眼对上 */
-      note: 'goods.code=' + g.code + '；' + g.amount + '点=' + g.amount / ENERGY_PER_CHALLENGE + '次挑战',
+      /** 备注不对外展示 —— 用它记回商品码与天数，将来对账时能一眼对上 */
+      note: 'goods.code=' + g.code + '；' + g.amount + '天无限',
     }
   })
 }
@@ -153,7 +157,7 @@ async function main(): Promise<void> {
   mkdirSync(OUT_DIR, { recursive: true })
 
   /** ⭐ 全整元 = 正常情况（与微信侧的「需为整数」天然一致）⇒ 只产出一个文件 */
-  const allInteger = ENERGY_PACKS.every((g) => g.priceFen % 100 === 0)
+  const allInteger = INFINITE_ENERGY_PACKS.every((g) => g.priceFen % 100 === 0)
   const modes = allInteger ? (['integer'] as const) : (['decimal', 'integer'] as const)
 
   for (const mode of modes) {
@@ -178,9 +182,9 @@ async function main(): Promise<void> {
     console.log('✅ 三档都是整元 —— 与微信侧「道具价格需为整数」天然一致，一个文件即可。')
   } else {
     console.log('⚠️ 有档位不是整元，所以产出两个版本：')
-    console.log('   先导入【小数元】那版（与代码里的 ENERGY_PACKS 完全一致）。')
+    console.log('   先导入【小数元】那版（与代码里的 INFINITE_ENERGY_PACKS 完全一致）。')
     console.log('   万一官方只收整数元，再用【整数元】那版 —— 但那时代码要跟着改成：')
-    for (const g of ENERGY_PACKS) {
+    for (const g of INFINITE_ENERGY_PACKS) {
       console.log(
         '     ' + g.code.padEnd(12) + 'priceFen: ' + g.priceFen + ' → ' +
           Math.round(g.priceFen / 100) * 100,
@@ -196,7 +200,7 @@ async function main(): Promise<void> {
    *    （这个坑真踩过一次：文件里是 energy10，.env 里写成了 energy_10。）
    */
   const mismatched: string[] = []
-  for (const g of ENERGY_PACKS) {
+  for (const g of INFINITE_ENERGY_PACKS) {
     const want = productIdOf(g.code)
     const key = 'XPAY_PRODUCT_' + g.code.toUpperCase()
     const got = process.env[key]

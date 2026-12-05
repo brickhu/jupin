@@ -44,9 +44,9 @@ const ACCOUNT_LEVEL = [
   'XPAY_SANDBOX_APP_KEY',
   // ⚠️ 三个道具 ID 是**账号级**（属于微信侧，不属于我们的 dev/prod）：
   //    用哪个由 XPAY_ENV 决定，而 XPAY_ENV 由 deploy 脚本按目标环境给。
-  'XPAY_PRODUCT_ENERGY_10',
-  'XPAY_PRODUCT_ENERGY_300',
-  'XPAY_PRODUCT_ENERGY_3000',
+  'XPAY_PRODUCT_INFINITE_ENERGY_1D',
+  'XPAY_PRODUCT_INFINITE_ENERGY_1M',
+  'XPAY_PRODUCT_INFINITE_ENERGY_1Y',
   /**
    * ⭐⭐ 腾讯云**镜像仓库（CCR）访问凭证** —— `--image` 部署要用（2026-09-29 加）。
    *

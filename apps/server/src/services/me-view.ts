@@ -1,7 +1,7 @@
 import type { MeResponse } from '@jushuo/shared'
 
 import { getTotalConquered } from './conquest'
-import { readEnergy } from './energy'
+import { readEnergyState } from './energy'
 import { readCookies } from './cookies'
 import { readStreakView } from './streak'
 import { challengeStats } from './submission'
@@ -26,8 +26,9 @@ export async function buildMeView(user: User): Promise<MeResponse> {
     // ⭐ 首页状态卡上的「挑战过几句 / 一共几回」—— 服务端数，
     //    端侧那份缓存只覆盖最近 7 天的排期，数出来必然偏小。
     challengeStats(userId),
-    // ⭐ 能量先**补足**再读（惰性 + 幂等，见 services/energy.ts）
-    readEnergy(userId),
+    // ⭐ 能量先**补足**再读（惰性 + 幂等，见 services/energy.ts），
+    //    同时带无限能量包的截止时间（端侧据此显示 ♾️ 而不是百分比）
+    readEnergyState(userId),
     // ⭐ 饼干：累计获得（只增）+ 可用（可花）—— 见 prd §7.6
     readCookies(userId),
   ])
@@ -40,9 +41,14 @@ export async function buildMeView(user: User): Promise<MeResponse> {
     age: user.age ?? null,
     bio: user.bio ?? null,
     status: user.status,
-    // ⭐ **能量点数**（替代旧的「每天 N 次挑战机会」）。
-    //    每次挑战消耗 2 点、每日补足到 3 点；端侧只管展示，不自己算余额。
-    energy,
+    // ⭐ **能量余额（百分比）**：每次挑战消耗 20%、每日补足到 100%；
+    //    端侧只管展示，不自己算余额。
+    energy: energy.energy,
+    /**
+     * ⭐ 无限能量包的截止时间（ISO；null = 没有）。
+     * ⚠️ 生效期显示 ♾️（截止 …）的依据；端侧**不能**只看 energy 猜。
+     */
+    energyInfiniteUntil: energy.infiniteUntil ? energy.infiniteUntil.toISOString() : null,
     // ⭐ 三个成长值 —— **分开给，不合成总分**（三个数各自回答一个问题，
     //    相加之后没人解释得清那个数是怎么来的）
     cookies,

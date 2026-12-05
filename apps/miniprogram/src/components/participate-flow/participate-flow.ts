@@ -1,4 +1,4 @@
-import { ENERGY_PER_CHALLENGE, plainWordsOf } from '@jushuo/shared'
+import { ENERGY_PER_CHALLENGE, isEnergyPassActive, plainWordsOf } from '@jushuo/shared'
 
 import { fetchArticleContent } from '../../lib/content'
 
@@ -783,8 +783,17 @@ Component({
        *       用户看到的就是「checking → recorded」闪一下（本次的 bug）。
        *    ⚠️ 问不到余额（null）就放行 —— 交给服务端判，不猜。
        */
-      const energy = getState().userInfo?.energy
-      if (typeof energy === 'number' && energy < ENERGY_PER_CHALLENGE) {
+      const info = getState().userInfo
+      const energy = info?.energy
+      /**
+       * ⚠️⚠️ **无限能量生效期不看余额**（prd §7.7）：余额可能是 0，但提交不扣能量。
+       *    不排掉这种的话，买过包的用户会被本地预检直接拦去能量页 —— 而那一页写着 ♾️。
+       */
+      if (
+        !isEnergyPassActive(info?.energyInfiniteUntil) &&
+        typeof energy === 'number' &&
+        energy < ENERGY_PER_CHALLENGE
+      ) {
         stopAudio()
         void this.promptEnergy()
         return

@@ -299,9 +299,9 @@ const schema = z.object({
    * ⚠️ 它是**配置**不是运营数据：启动时会同步进 goods 表（有值才写）。
    *    这样开通虚拟支付之后只要填 .env，不用手工改库。
    */
-  XPAY_PRODUCT_ENERGY_10: z.string().optional(),
-  XPAY_PRODUCT_ENERGY_300: z.string().optional(),
-  XPAY_PRODUCT_ENERGY_3000: z.string().optional(),
+  XPAY_PRODUCT_INFINITE_ENERGY_1D: z.string().optional(),
+  XPAY_PRODUCT_INFINITE_ENERGY_1M: z.string().optional(),
+  XPAY_PRODUCT_INFINITE_ENERGY_1Y: z.string().optional(),
   /**
    * ⭐ 沙箱（开发版本）的**道具 ID**。
    *
@@ -311,9 +311,9 @@ const schema = z.object({
    * ⚠️ 好在 dev / prod 是**两个独立的库**，所以两边可以各存各的道具 ID，
    *    不需要在 goods 表里再分环境。
    */
-  XPAY_PRODUCT_ENERGY_10_SANDBOX: z.string().optional(),
-  XPAY_PRODUCT_ENERGY_300_SANDBOX: z.string().optional(),
-  XPAY_PRODUCT_ENERGY_3000_SANDBOX: z.string().optional(),
+  XPAY_PRODUCT_INFINITE_ENERGY_1D_SANDBOX: z.string().optional(),
+  XPAY_PRODUCT_INFINITE_ENERGY_1M_SANDBOX: z.string().optional(),
+  XPAY_PRODUCT_INFINITE_ENERGY_1Y_SANDBOX: z.string().optional(),
 })
 
 export type Env = z.infer<typeof schema>

@@ -3,7 +3,7 @@
   它挂在 nav-bar 里，所以三个页面都能从左上角那个头像拉开。
 
   ⚠️ 面板内容全部来自两处，页面上不再有自己的副本：
-     · 能量 / 解冻卡 / 连续天数来自全局 store 的 profile 与 streak
+     · 能量 / 饼干 / 连续天数来自全局 store 的 profile 与 streak
      · 头像 / 昵称 / 已征服数来自 store 的 profile（打开时向服务端刷一次）
 -->
 <!--
@@ -32,9 +32,10 @@
     <view class="flex-1 min-w-0 p-2.5 pb-2 rounded-2 bg-surface flex flex-col gap-1.5" catchtap="onOpenEnergy">
       <text class="text-[22rpx] text-page-on_50">能量</text>
       <view class="flex items-center justify-between gap-1">
-        <text class="text-[32rpx] font-600 text-page-on whitespace-nowrap">{{energy}}%</text>
+        <text class="text-[32rpx] font-600 text-page-on whitespace-nowrap">{{energyText}}</text>
         <image style="width:40rpx;height:40rpx" class="shrink-0 mr-1" src="{{energyRing}}" mode="aspectFit" />
       </view>
+      <text wx:if="{{energyEndText}}" class="text-[18rpx] leading-[1.4] text-page-on_50">{{energyEndText}}</text>
     </view>
     <view class="flex-1 min-w-0 p-2.5 pb-2 rounded-2 bg-surface flex flex-col gap-1.5" catchtap="onOpenCookies">
       <text class="text-[22rpx] text-page-on_50">饼干</text>

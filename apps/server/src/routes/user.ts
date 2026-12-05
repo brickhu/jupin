@@ -7,7 +7,7 @@ import { loadArticleRefText } from '../services/content'
 import { getArenaStatsBatch, getRank } from '../services/leaderboard'
 import { buildMeView } from '../services/me-view'
 import { participationRecordOf, toParticipationRecord } from '../services/participations'
-import { readEnergy } from '../services/energy'
+import { readEnergyState } from '../services/energy'
 import { grantAdEnergy } from '../services/ad-energy'
 import { exchangeCookiesForEnergy, readCookieLedger } from '../services/cookies'
 import { readStreakRecord } from '../services/streak-record'
@@ -255,7 +255,7 @@ userRoutes.openapi(energyRoute, async (c) => {
   const beforeRaw = Number(c.req.query('before'))
   const before = Number.isFinite(beforeRaw) && beforeRaw > 0 ? Math.trunc(beforeRaw) : null
 
-  const energy = await readEnergy(userId)
+  const energy = await readEnergyState(userId)
 
   const rows = await db
     .select()
@@ -276,7 +276,9 @@ userRoutes.openapi(energyRoute, async (c) => {
   return c.json({
     ok: true,
     data: {
-      energy,
+      energy: energy.energy,
+      /** ⭐ 无限能量包截止时间（ISO）—— 端侧据此显示 ♾️（截止 …） */
+      energyInfiniteUntil: energy.infiniteUntil ? energy.infiniteUntil.toISOString() : null,
       perChallenge: ENERGY_PER_CHALLENGE,
       dailyFloor: ENERGY_DAILY_FLOOR,
       items,

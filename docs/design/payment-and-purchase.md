@@ -313,7 +313,7 @@ if (energyDate != today) { energy = max(energy, 3); energyDate = today }
 #### ⭐ 一个与 reward_rules 故意不同的地方：商品配置**每次启动按代码校正**
 
 `ensureDefaultGoods` 不只是「缺了才插」，它还会把**点数 / 价格 / 文案 / 角标 / 排序**
-按 `ENERGY_PACKS` 覆盖回去。这与奖励规则「只在缺的时候插」是相反的，因为约束不同：
+按 `INFINITE_ENERGY_PACKS` 覆盖回去。这与奖励规则「只在缺的时候插」是相反的，因为约束不同：
 
 | | reward_rules | goods |
 |---|---|---|
@@ -335,13 +335,13 @@ if (energyDate != today) { energy = max(energy, 3); energyDate = today }
 
 | 列 | 说明 |
 |---|---|
-| code | 商品码，主键式唯一：energy_10 / energy_300 / energy_3000 |
-| kind | **energy**（目前只有这一种；解冻卡已作废） |
-| amount | 发多少（点 / 张）|
+| code | 商品码，主键式唯一：infinite_energy_1d / _1m / _1y（**同时就是微信道具 ID**）|
+| kind | **infinite_energy**（无限能量包；旧的一次性 energy 包已下线，解冻卡已作废）|
+| amount | 发多少：无限能量包 = **生效天数**（1 / 30 / 365）|
 | price_fen | 售价，**单位分**（2000 = ¥20）。⚠️ 必须是整元，且与微信侧道具价格一致 |
 | xpay_product_id | 微信侧道具 ID（道具管理里创建时拿到的）|
 | title / subtitle | 展示文案（端侧只渲染，不判断）|
-| badge | 角标文案，可空（如「省 33%」）。⚠️ 折扣类角标有测试盯着，改价时会先红 |
+| badge | 角标文案，可空。⚠️ 折扣类角标有测试盯着，改价时会先红 |
 | sort / enabled | 排序与上下架 |
 
 ⭐ 端侧价格也从这里来（GET /api/shop/goods），不在小程序里写死 —— 否则改价要发版。
@@ -361,10 +361,12 @@ if (energyDate != today) { energy = max(energy, 3); energyDate = today }
 
 ### 3.3 energy_ledger（不用改，直接用）
 
-⭐ 买能量就写一行：reason='purchase'、ref_type='purchase'、**ref_id=out_trade_no**、delta=+N。
+⭐ 旧的一次性「买 N% 能量」发货会写一行：reason='purchase'、ref_type='purchase'、
+**ref_id=out_trade_no**、delta=+N。它的唯一键 (reason, ref_type, ref_id, user_id)
+**天然就是发货的幂等键** —— 发货推送重推 15 次也只会加一次。
 
-它的唯一键 (reason, ref_type, ref_id, user_id) **天然就是发货的幂等键** ——
-发货推送重推 15 次、我们并发处理，都只会加一次能量。这一点不需要新机制。
+⚠️ **无限能量包不走这张表**：它只写 `users.energy_infinite_until`（截止时间），
+**不加余额、也不写流水** —— 生效期的"不扣能量"是判这一列做到的（prd §7.7）。
 
 ### 3.4 users（加一列）
 
@@ -383,8 +385,8 @@ if (energyDate != today) { energy = max(energy, 3); energyDate = today }
 ### 4.1 买一次能量要经过什么
 
 ~~~
-① 端侧：用户在 me/energy 点「¥20 买 300 点」
-② 端侧 → 服务端：POST /api/shop/order { goodsCode: 'energy_300' }
+① 端侧：用户在 me/energy 点「¥20 买 30 天无限能量包」
+② 端侧 → 服务端：POST /api/shop/order { goodsCode: 'infinite_energy_1m' }
      服务端：查商品（必须在售）→ 生成 outTradeNo（= 幂等键）
              → 落一行 payments(status=pending, 快照点数/金额)
              → 调虚拟支付服务器 API 下单 → 拿 wx_order_id
@@ -395,8 +397,8 @@ if (energyDate != today) { energy = max(energy, 3); energyDate = today }
 ④ 支付成功 → 平台向我们推送 xpay_goods_deliver_notify
      服务端：校验 → 幂等 → 一个事务里：
               payments.status = paid + xpay_order_id + paid_at + delivered_at
-              users.energy += N
-              energy_ledger 写一行（幂等键 = out_trade_no）
+              （能量包）users.energy += N + energy_ledger 写一行（幂等键 = out_trade_no）
+              （无限包）users.energy_infinite_until = max(now, 原截止) + N 天
      返回 {"ErrCode": 0}
 ⑤ 端侧：支付 success 回调 → 只做「提示 + 刷新余额」，**不作为发货依据**
 ~~~
@@ -593,7 +595,7 @@ mock 时下单返回一个假 payData，并**立即**走一遍「推送处理」
 | XPAY_APP_KEY / XPAY_SANDBOX_APP_KEY | 同上（**两把**，按 env 选）|
 | **XPAY_ENV** | ⚠️ **不用手填** —— deploy-cloud.mjs 结构性决定：**dev = 1（沙箱）/ prod = 0（现网）** |
 | 三个道具 ID | 道具管理（同步进 goods.xpay_product_id）|
-| （可选）沙箱道具 ID | 若沙箱与现网的 ID 不同，填 XPAY_PRODUCT_ENERGY_*_SANDBOX |
+| （可选）沙箱道具 ID | 若沙箱与现网的 ID 不同，填 XPAY_PRODUCT_INFINITE_ENERGY_*_SANDBOX |
 | 回调 URL | https://<云托管域名>/api/pay/notify |
 
 ⚠️ 上面几项都是**密钥级**，走既有的 tools/gh-secrets.mjs 一起进 GitHub Secrets + 服务环境变量。
@@ -804,15 +806,17 @@ articleCount=7），且支付是**现网 `env=0`**、三档 productIds 齐。
 | 道具价格 | 必填，**需为整数**，不超过 **10000 元** ⚠️ |
 | 备注 | 非必填，不对外展示，不超过 50 个字 |
 
-⭐ 三个道具的文件由 `tools/make-goods-template.ts` 生成（**从 ENERGY_PACKS 推导，不手抄**），
-产出在 `docs/design/assets/` 下。⚠️ 价格列由代码从 `ENERGY_PACKS` 生成，**以 [prd §7.7](../../prd.md) 为准**；
+⭐ 三个道具的文件由 `tools/make-goods-template.ts` 生成（**从 INFINITE_ENERGY_PACKS 推导，不手抄**），
+产出在 `docs/design/assets/` 下。⚠️ 价格列由代码从 `INFINITE_ENERGY_PACKS` 生成，**以 [prd §7.7](../../prd.md) 为准**；
 本表只是「导入模板怎么填」的映射，改价时改 prd 并重新生成模板即可。
 
 | 商品码 | 道具 id | 道具名称 | 价格 |
 |---|---|---|---|
-| energy_10 | `energy10` | 10点能量 | ¥1 |
-| energy_300 | `energy300` | 300点能量 | ¥20 |
-| energy_3000 | `energy3000` | 3000点能量 | ¥180 |
+| infinite_energy_1d | `infinite_energy_1d` | 单日无限能量包 | ¥1 |
+| infinite_energy_1m | `infinite_energy_1m` | 单月无限能量包 | ¥20 |
+| infinite_energy_1y | `infinite_energy_1y` | 全年无限能量包 | ¥180 |
+
+⚠️ 道具 id **就是商品码**（用户 2026-12 在微信后台就是这么配的），不要再按老规矩去掉下划线。
 
 ⚠️ **道具图片留空**（非必填）；备注里写了 `goods.code=…`，将来对账时能一眼对回我们的商品表。
 
@@ -828,9 +832,9 @@ articleCount=7），且支付是**现网 `env=0`**、三档 productIds 齐。
 XPAY_OFFER_ID=...
 XPAY_APP_KEY=...            # 现网
 XPAY_SANDBOX_APP_KEY=...    # 沙箱
-XPAY_PRODUCT_ENERGY_10=...  # 道具 ID
-XPAY_PRODUCT_ENERGY_300=...
-XPAY_PRODUCT_ENERGY_3000=...
+XPAY_PRODUCT_INFINITE_ENERGY_1D=...  # 道具 ID（默认 = 商品码）
+XPAY_PRODUCT_INFINITE_ENERGY_1M=...
+XPAY_PRODUCT_INFINITE_ENERGY_1Y=...
 ~~~
 
 我用 tools/gh-secrets.mjs 同步到 GitHub Secrets + 服务环境变量（和现有 13 个 secret 同一条路）。

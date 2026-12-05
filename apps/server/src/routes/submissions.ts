@@ -15,7 +15,7 @@ import { articles, submissions, users } from '../db/schema'
 import { participationIdOf } from '@jushuo/shared'
 import { env } from '../env'
 import { assertAudioKeyOwnedBy, assertAudioUrlMatchesKey, makeSubmissionId } from '../services/audio-key'
-import { releaseChallengeEnergy, holdChallengeEnergy, readEnergy } from '../services/energy'
+import { releaseChallengeEnergy, holdChallengeEnergy, readEnergyState } from '../services/energy'
 import { getBestExcluding, getLeaderboardAround, getRank } from '../services/leaderboard'
 import { claimStaleScoring, computeSubmission, finalizeScored, markScoringFailed, MAX_SCORING_ATTEMPTS, runScoring } from '../services/scoring'
 import { EngineRejectedError } from '../engines/types'
@@ -350,13 +350,17 @@ submissionsRoutes.openapi(submitRoute, async (c) => {
    *    所以「扣了能量但没有 submissions 行」是合法状态（无效提交正是这种）。
    * ⚠️ 余额不够 ⇒ **429 + ENERGY_EXHAUSTED**（业务规则，不是「请求写错了」）。
    */
-  const energyNow = await readEnergy(userId)
-  if (energyNow <= 0) {
+  const energyState = await readEnergyState(userId)
+  /**
+   * ⚠️⚠️ **无限能量生效期不看余额**（prd §7.7）：余额可以是 0，但提交不受影响。
+   *    这里只挡"没有无限能量且余额为 0"这一种。
+   */
+  if (!energyState.infinite && energyState.energy <= 0) {
     return c.json(
       {
         ok: false,
         code: 'ENERGY_EXHAUSTED',
-        energy: energyNow,
+        energy: energyState.energy,
         error: '能量消耗完了 —— 看一段广告就能恢复',
       },
       429,
@@ -388,12 +392,12 @@ submissionsRoutes.openapi(submitRoute, async (c) => {
    *    失败（余额在预检之后被并发用掉）时只能回 429，用户重试即可。
    */
   const charged = await holdChallengeEnergy(userId, submissionId)
-  if (!charged) {
+  if (charged === 'insufficient') {
     return c.json(
       {
         ok: false,
         code: 'ENERGY_EXHAUSTED',
-        energy: await readEnergy(userId),
+        energy: (await readEnergyState(userId)).energy,
         error: '能量消耗完了 —— 看一段广告就能恢复',
       },
       429,
@@ -447,7 +451,8 @@ submissionsRoutes.openapi(submitRoute, async (c) => {
            *    也就没有「先建行后判定」那个洞。
            */
           status: 'scored',
-          energyState: 'charged',
+          /** ⭐ 'infinite' = 无限能量包生效期：这一把没扣能量、也没有流水 */
+          energyState: charged === 'infinite' ? 'infinite' : 'charged',
           score: computed.score.toFixed(1),
           audioBytes: computed.audioBytes,
           audioDurationMs: computed.audioDurationMs,

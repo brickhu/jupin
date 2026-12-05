@@ -421,6 +421,9 @@ export const EnergyResponseSchema = okEnvelope(
   z
     .object({
       energy: z.number(),
+      energyInfiniteUntil: z.string().nullable().openapi({
+        description: '无限能量包截止时间（ISO）；null = 没有。端侧据此显示 ♾️（截止 …）',
+      }),
       perChallenge: z.number(),
       dailyFloor: z.number(),
       items: z.array(EnergyLedgerItemSchema),
@@ -511,6 +514,9 @@ export const MeResponseSchema = okEnvelope(
       bio: z.string().nullable(),
       status: z.string(),
       energy: z.number(),
+      energyInfiniteUntil: z.string().nullable().openapi({
+        description: '无限能量包截止时间（ISO）；null = 没有',
+      }),
       challengedCount: z.number().int(),
       challengedRounds: z.number().int(),
       conqueredCount: z.number().int(),
@@ -1028,6 +1034,8 @@ export const CookiesResponseSchema = okEnvelope(
 export const ShopGoodsItemSchema = z
   .object({
     code: z.string(),
+    /** ⭐ energy = 一次性点数包（已下线）；infinite_energy = 无限能量包（amount = 天数） */
+    kind: z.enum(['energy', 'infinite_energy', 'unfreeze']),
     amount: z.number().int(),
     priceFen: z.number().int(),
     title: z.string(),
@@ -1058,6 +1066,8 @@ export const ShopOrderResponseSchema = okEnvelope(
     .object({
       outTradeNo: z.string(),
       amountFen: z.number().int(),
+      /** ⭐ 与商品列表同一口径：无限能量包的 points 是**天数** */
+      kind: z.enum(['energy', 'infinite_energy', 'unfreeze']),
       points: z.number().int(),
       mockPaid: z.boolean(),
       payData: VirtualPayDataSchema,
