@@ -381,6 +381,10 @@ function newScratch() {
       avatars: {} as Record<string, { at: number; list: string[] }>,
       /** 录音计时器（页面级四态的计时显示） */
       recTimer: null as ReturnType<typeof setInterval> | null,
+      /** ⭐ 渐变光的 40ms 节拍器（跟随响度包络，见 startGlowTicker） */
+      glowTimer: null as ReturnType<typeof setInterval> | null,
+      /** ⭐ 整页 loading 的迟滞定时器（见 schedulePlayerLoading） */
+      loadingTimer: null as ReturnType<typeof setTimeout> | null,
       recStartedAt: 0,
       /** 抹除确认框是否已经开着（防重入） */
       discardModalOpen: false,
@@ -762,9 +766,17 @@ Page({
        * ⚠️ `playing` 时顺手把 `slideLoading` / `npBuffering` 清掉 ——
        *    它们是辅助标志，任何一个没清都会让页面永远停在 loading（已踩）。
        */
+      /**
+       * ⭐⭐ **音频加载态要"迟滞"一下**（用户 2026-12-05：滑到第二屏，句子已经显示出来
+       *    却又闪一下 loading）。
+       *
+       * 原因：换屏时播放器必然经过 `loading`（几百毫秒），整页 loading 跟着它闪一下。
+       * ⇒ **持续时间超过 350ms 才显示整页 loading**；一结束立刻撤。
+       *    真正慢的情况（网络差）照样会显示，只是不再"闪"。
+       */
       const playerLoading = st.status === 'loading' || st.status === 'buffering'
       console.info('[player] ' + st.status + ' article=' + st.articleId + ' pos=' + st.positionMs + ' err=' + st.error)
-      patch.playerLoading = playerLoading
+      this.schedulePlayerLoading(playerLoading)
       /** ⚠️ 两种 loading 分开显示：一张截图就能看出卡在"列表"还是"音频" */
       patch.feedLoading = !this.data.feedReady || this.data.loadingFeed
       if (st.status === 'playing' || st.status === 'paused') {
@@ -782,15 +794,18 @@ Page({
        * ⚠️ 包络（`timing.levels`）是按帧存的：用播放位置反查当前帧，
        *    再映射到 **0.3 → 1.0**（原来的范围只有 0.8 一个值）。
        */
+      /**
+       * ⭐ **渐变光跟拍**：播放器每 100ms 才 emit 一次（10fps），那个频率看着像"没在动"。
+       *    ⇒ 播放中用 40ms 自己的节拍器读同一份包络（`timing.levels` + 播放位置）。
+       */
       if (st.status === 'playing' && st.articleId) {
-        const env = this.scratch.timing[st.articleId]
-        if (env && env.frameMs > 0 && env.levels.length > 0) {
-          const idx = Math.min(env.levels.length - 1, Math.max(0, Math.floor(st.positionMs / env.frameMs)))
-          const lv = Math.max(0, Math.min(1, Number(env.levels[idx]) || 0))
-          /** 保留两位小数：0.7899999 这种值写进 style 只是噪音 */
-          patch.npLevel = Math.round((0.3 + 0.7 * lv) * 100) / 100
-          patch.npBreath = false
-        }
+        this.startGlowTicker(st.articleId)
+      } else {
+        this.stopGlowTicker()
+      if (this.scratch.loadingTimer !== null) {
+        clearTimeout(this.scratch.loadingTimer)
+        this.scratch.loadingTimer = null
+      }
       }
       /** ⭐ 所有字段算完，**一次** setData（见上面那条说明） */
       this.setData(patch)
@@ -1037,6 +1052,7 @@ Page({
       this.scratch.unsub = null
       this.scratch.unsubPlayer?.()
       this.scratch.unsubPlayer = null
+      this.stopGlowTicker()
     }
     stopAudio()
     this.stopRecTimer()
@@ -1661,6 +1677,59 @@ Page({
       this.scratch.pausedBySwipe = true
       /** ⭐ 记下"在哪一句上停的"——换页之后绝不允许再续播它 */
       this.scratch.pausedAtIdx = this.data.active
+    }
+  },
+
+  /**
+   * ⭐ **整页 loading 的迟滞**：真正慢才显示，一闪而过的不显示。
+   * ⚠️ 350ms 是个经验值：低于它的等待用户几乎察觉不到，而高于它的（取音/网络）
+   *    必须给反馈，否则用户不知道在等什么。
+   */
+  schedulePlayerLoading(on: boolean): void {
+    if (!on) {
+      if (this.scratch.loadingTimer !== null) {
+        clearTimeout(this.scratch.loadingTimer)
+        this.scratch.loadingTimer = null
+      }
+      if (this.data.playerLoading) this.setData({ playerLoading: false })
+      return
+    }
+    if (this.data.playerLoading || this.scratch.loadingTimer !== null) return
+    this.scratch.loadingTimer = setTimeout(() => {
+      this.scratch.loadingTimer = null
+      if (!this.scratch.destroyed) this.setData({ playerLoading: true })
+    }, 350)
+  },
+
+  /** 渐变光节拍器：40ms 读一次响度包络（只读内存，不发请求） */
+  startGlowTicker(articleId: string): void {
+    const env = this.scratch.timing[articleId]
+    if (!env || env.frameMs <= 0 || env.levels.length === 0) {
+      /** 没有包络 ⇒ 走呼吸动画（`npBreath`） */
+      if (!this.data.npBreath) this.setData({ npBreath: true })
+      return
+    }
+    if (this.data.npBreath) this.setData({ npBreath: false })
+    if (this.scratch.glowTimer !== null) return
+    this.scratch.glowTimer = setInterval(() => {
+      if (this.scratch.destroyed) return
+      const st = playerState()
+      if (st.status !== 'playing' || st.articleId !== articleId) return
+      const idx = Math.min(env.levels.length - 1, Math.max(0, Math.floor(st.positionMs / env.frameMs)))
+      const lv = Math.max(0, Math.min(1, Number(env.levels[idx]) || 0))
+      /**
+       * ⚠️ 映射到 **0.25 → 1**，并对 lv 开方：语音包络的峰值很尖，
+       *    线性映射会让大部分时间都停在暗处（看起来像"没跟随"）。
+       */
+      const next = Math.round((0.25 + 0.75 * Math.sqrt(lv)) * 100) / 100
+      if (Math.abs(next - this.data.npLevel) >= 0.02) this.setData({ npLevel: next })
+    }, 40)
+  },
+
+  stopGlowTicker(): void {
+    if (this.scratch.glowTimer !== null) {
+      clearInterval(this.scratch.glowTimer)
+      this.scratch.glowTimer = null
     }
   },
 

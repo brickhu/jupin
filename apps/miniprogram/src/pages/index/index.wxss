@@ -596,9 +596,10 @@
   50% { transform: scale(1.14); }
 }
 .np-glow-on {
-  /* ⭐ 整体亮度由响度包络驱动（播放器状态每 100ms 写一次 --np-opacity） */
+  /* ⭐ 整体亮度由响度包络驱动（40ms 节拍器写一次 --np-opacity，见 startGlowTicker） */
   opacity: var(--np-opacity, 0.6);
-  transition: opacity 90ms linear;
+  /* ⚠️ 过渡要短：90ms 会把 40ms 的节拍抹平，看起来就是"没跟随" */
+  transition: opacity 40ms linear;
 }
 /* ⚠️ 没有响度包络的老句子：退回慢慢的呼吸动画 */
 .np-glow-on.np-glow-breath {
