@@ -471,7 +471,6 @@ Page({
     dockRankTotal: '',
     dockFg: '#131311',
     dockBg: '#ffffff',
-    dockAnim: false,
     /** 点词释义的底部弹层 */
     /** ⚠️ `wi` = 这个词在句子里的下标（算标准音那一段要用它） */
     /**
@@ -543,6 +542,10 @@ Page({
      *    · 首屏从 0 开始：加载完成后 0% → 100% 过渡进来（用户 2026-12-04 定）；
      *    · 滑屏时跟手淡出，落屏后再淡回 100%。
      */
+    /**
+     * 顶栏 / 底部按钮的透明度 —— **唯一来源是 applyChrome()**。
+     * 初值 0：首屏加载中不画按钮（避免"先闪一下再淡入"）。
+     */
     chromeOpacity: 0,
     /** ⭐ 透明度是否走过渡（拖拽中 false，落屏后 true） */
     chromeAnim: true,
@@ -567,6 +570,8 @@ Page({
      */
     /** 当前连的环境（空态里显示 —— 「句库是空的」与「连错环境」在这里一眼可分） */
     envName: ENV as string,
+    /** ⭐ 首屏失败的具体原因（小字）；大标题固定是「句库加载失败」 */
+    feedDetail: '',
     /** ⭐ 候选池总数（服务端给的 `total`）—— 结束屏用它说明"库里有几句" */
     poolTotal: 0,
     /** ⭐ 队列里有几句（去重后）—— 与 `poolTotal` 对不上就是补货/去重的问题 */
@@ -702,6 +707,23 @@ Page({
       /** 只有"这一句"才点亮；别的句子/空状态一律清掉（词块回到 100%） */
       patch.playingId = st.status === 'playing' || st.status === 'paused' ? st.articleId : ''
       this.setData(patch)
+      /**
+       * ⭐⭐ **播放器的曲目 = 屏幕上显示的句子**（用户 2026-12-05 定：
+       *    「播放的音频决定字幕和 theme」）。
+       *
+       * ⚠️ 只在**播放中 / 暂停中**对齐：换句的过程中 `stop` 会让曲目瞬间变成空，
+       *    那时不该反过来把屏幕拽走。
+       * ⚠️ 用 `slides[active].articleId` 比较而不是 `activeId`：后者由 `syncSlides` 稍后写入，
+       *    拿它比会在同一帧里反复跳。
+       */
+      const shown = this.data.slides[this.data.active]
+      const shownId = shown && shown.kind === 'story' ? shown.articleId : ''
+      if ((st.status === 'playing' || st.status === 'paused') && st.articleId && st.articleId !== shownId) {
+        const idx = this.data.slides.findIndex((x) => x.kind === 'story' && x.articleId === st.articleId)
+        if (idx >= 0) this.jumpTo(idx)
+      }
+      /** ⭐ 播放/暂停直接驱动顶栏与底部按钮的透明度（用户 2026-12-05 定） */
+      this.applyChrome()
     })
     /**
      * ⭐ **缓冲中**：整块词区做 50%↔100% 呼吸，且**不进入逐词置灰**
@@ -726,10 +748,9 @@ Page({
         const stillLoading = this.data.loadingFeed
         this.setData({
           feedReady: true,
-          chromeAnim: true,
-          chromeOpacity: 1,
-          ...(stillLoading ? { feedError: '加载超时，点重试', loadingFeed: false } : {}),
+          ...(stillLoading ? { feedError: '句库加载失败，点重试', loadingFeed: false } : {}),
         })
+        this.applyChrome()
       }
     }, 8000)
     /**
@@ -1057,13 +1078,18 @@ Page({
       this.setData({ hasMore: next !== null })
     } catch (err) {
       /** 首屏彻底失败：放行去显示错误态，不能一直停在加载中 */
+      /**
+       * ⭐ 首屏失败 = **句库加载失败**（用户 2026-12-05 定）。
+       * ⚠️ 具体原因（`request:fail …` / `timeout`）写在下面那行小字里，
+       *    大标题只给一句人话 —— 用户要的是"重试"，不是看报错原文。
+       */
       this.setData({
         loadingFeed: false,
-        feedError: (err as Error).message || '没连上服务器',
+        feedError: '句库加载失败',
+        feedDetail: (err as Error).message || '没连上服务器',
         feedReady: true,
-        chromeAnim: true,
-        chromeOpacity: 1,
       })
+      this.applyChrome()
       return
     } finally {
       this.scratch.loadingFirst = false
@@ -1122,8 +1148,8 @@ Page({
     } finally {
       if (this.scratch && !this.scratch.destroyed) {
         this.setData({ feedReady: true })
-        /** ⭐ 首屏就绪：顶栏 / 底部按钮 0% → 100% 淡入 */
-        this.setData({ chromeAnim: true, chromeOpacity: 1 })
+        /** ⭐ 首屏就绪：顶栏 / 底部按钮按播放状态淡入（见 applyChrome） */
+        this.applyChrome()
       }
     }
   },
@@ -1469,21 +1495,12 @@ Page({
      * ⇒ 兜底挂在这里：只要还处于骨架态，就保证 2 秒内一定撤掉。
      */
     if (this.data.dockLoading) this.armDockSkeleton()
-    if (changed) this.playDockAnim()
     /**
      * ⭐ 当前句的收藏状态 / 参与者头像（缓存里有就不发请求）。
      * ⚠️ 必须在这里触发：初始进页、换屏、store 广播都会经过 applyDock，
      *    而头像/收藏是**异步补**的 —— 单独写一处调用就会漏掉某条路径。
      */
     if (cur && cur.kind === 'story') void this.warmActive()
-  },
-
-  /** 重新触发一次入场动画（先摘类、下一帧再挂上） */
-  playDockAnim() {
-    this.setData({ dockAnim: false })
-    setTimeout(() => {
-      if (this.scratch && !this.scratch.destroyed) this.setData({ dockAnim: true })
-    }, 20)
   },
 
   /**
@@ -1535,8 +1552,7 @@ Page({
     if (dy < CHROME_FADE_PX || dy <= dx) return
     if (this.scratch.chromeFaded) return
     this.scratch.chromeFaded = true
-    /** 过渡开着才会"动画"过去；否则是瞬间跳 */
-    this.setData({ chromeAnim: true, chromeOpacity: 0 })
+    this.applyChrome()
     /**
      * ⭐⭐ **过阈值 = 用户真的在换页了 ⇒ 先把原声暂停**（用户 2026-12-04 定）。
      *
@@ -1558,19 +1574,34 @@ Page({
     }
   },
 
+  /**
+   * ⭐⭐ **顶栏 / 底部按钮的透明度只在这里算**（用户 2026-12-05 定）。
+   *
+   * 口径：
+   *   · 音频**播放中** ⇒ 100%；
+   *   · 音频**暂停** ⇒ 0%；
+   *   · 还没开始播（`idle`，首屏加载中）⇒ 100%（别让打开就是一片空）；
+   *   · 滑动手势过了阈值 ⇒ 0%（滑完 `restoreChrome` 会按播放状态再算一次）。
+   *
+   * ⚠️⚠️ 透明度**只有一个来源**：不要在内联 style 里再写一条 transition、
+   *    也不要再挂一个会动 opacity 的入场动画 —— 两条同时跑真机就会闪缩（已踩）。
+   */
+  applyChrome(): void {
+    const st = playerState()
+    const hidden = this.scratch.chromeFaded || st.status === 'paused'
+    const opacity = hidden ? 0 : 1
+    if (this.data.chromeOpacity !== opacity) this.setData({ chromeOpacity: opacity })
+  },
+
   /** ⭐ 打滑后把顶栏/底部按钮淡回 100%（落屏时调用；另有 450ms 兜底） */
   restoreChrome() {
     if (this.scratch.chromeTimer !== null) {
       clearTimeout(this.scratch.chromeTimer)
       this.scratch.chromeTimer = null
     }
-    if (!this.scratch.chromeFaded) {
-      this.setData({ chromeAnim: true })
-      return
-    }
-    /** ⭐ 回弹 / 落屏 ⇒ 0% → 100% 过渡，并清掉"已淡出"标记，下一次手势可以再触发 */
+    /** ⭐ 回弹 / 落屏 ⇒ 清掉"已淡出"标记，再按**播放状态**算回该有的透明度 */
     this.scratch.chromeFaded = false
-    this.setData({ chromeAnim: true, chromeOpacity: 1 })
+    this.applyChrome()
   },
 
   /** ⭐ swiper 动画结束 = 这一次滑动真的落定了（比固定延时可靠） */

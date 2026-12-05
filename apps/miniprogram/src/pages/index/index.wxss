@@ -166,7 +166,7 @@
 /* ⭐ 按钮钉在屏幕底部：内容多长都不影响它的位置 */
 /*
  * ⭐ 底部 dock —— 位置固定，**不跟着 swiper 滑走**（换屏时只有句子在动）。
- *    换屏 / 状态变化时给它挂一次 dock-in，让按钮"换"得有个交代。
+ *    透明度只有一条过渡（见下面的 transition 说明）。
  */
 .dock {
   position: fixed;
@@ -179,11 +179,13 @@
    */
   bottom: calc(24rpx + env(safe-area-inset-bottom));
   z-index: 90;
-}
-.dock-in { animation: dock-in 240ms ease-out; }
-@keyframes dock-in {
-  from { opacity: 0; transform: translateY(16rpx) scale(0.98); }
-  to { opacity: 1; transform: none; }
+  /**
+   * ⚠️ **opacity 的过渡只准有一条**（用户 2026-12-05：底部条在真机上闪缩）。
+   *    原来是"内联 transition: opacity 220ms" + dock-in 入场动画（也动 opacity）
+   *    两条同时在跑 ⇒ 真机上一帧 0 一帧 1 地闪。
+   * ⇒ 过渡统一写在这里；挂类做动画的做法删掉。
+   */
+  transition: opacity 220ms ease;
 }
 .cta {
   height: 104rpx;

@@ -131,8 +131,8 @@
   <view class="np-glow {{playingId !== '' && !paused ? 'np-glow-on' : ''}} {{npBreath ? 'np-glow-breath' : ''}}"
         style="--np-opacity:{{npLevel}};--np-c1:{{glowColors[0]}};--np-c2:{{glowColors[1]}};--np-c3:{{glowColors[2]}}"></view>
 
-  <view wx:if="{{slides.length > 0 && !onEnding && phase === 'idle' && !slideLoading}}" class="dock {{dockAnim ? 'dock-in' : ''}}"
-        style="color:{{dockFg}};--dock-bg:{{dockBg}};opacity:{{chromeOpacity}};transition:{{chromeAnim ? 'opacity 220ms ease' : 'none'}}">
+  <view wx:if="{{slides.length > 0 && !onEnding && phase === 'idle' && !slideLoading}}" class="dock"
+        style="color:{{dockFg}};--dock-bg:{{dockBg}};opacity:{{chromeOpacity}}">
     <!-- ⭐ 句子状态还没就绪：先画一颗圆角骨架（带渐变），避免按钮连续闪变 -->
     <view wx:if="{{dockLoading}}" class="dock-skeleton"></view>
     <view wx:elif="{{!dockJoined && !dockPendingText}}" class="cta" style="background:{{dockFg}};color:{{dockBg}}" bindtap="onRecord">
@@ -180,13 +180,19 @@
     <text>回到最新</text>
   </view>
 
-  <!-- ⭐ 首屏加载：spinner + 文案（夜间模式用 --tk-page-on，即 UnoCSS 的 foreground） -->
-  <view wx:if="{{!feedReady}}" class="boot-load">
+  <!--
+    ⭐⭐ **统一的加载态**（用户 2026-12-05 定）：
+    「播放列表在加载」与「当前这一句的原声还在缓冲」都显示同一块 loading，
+    不再各画各的（以前缓冲时是一层呼吸、加载时是另一层 spinner，看起来像两件事）。
+  -->
+  <view wx:if="{{!feedReady || loadingFeed || slideLoading || npBuffering}}" class="boot-load">
     <ui-icon class="boot-spin" name="local:spinner" />
     <text class="boot-load-t">句子正在加载中</text>
   </view>
   <view wx:elif="{{slides.length === 0}}" class="state">
     <text class="state-t">{{feedError || '句库里还没有句子'}}</text>
+    <!-- 失败原因（原文）放小字：大标题只给"句库加载失败"这句人话 -->
+    <text wx:if="{{feedDetail}}" class="state-t" style="font-size:22rpx;opacity:.55;margin-top:8rpx">{{feedDetail}}</text>
     <!-- 连的是哪个环境 —— 「句库是空的」与「连错了环境」在这里一眼可分 -->
     <text class="state-t" style="font-size:22rpx;opacity:.55;margin-top:8rpx">当前环境：{{envName}}</text>
     <view class="state-btn" bindtap="onRetryFeed">重试</view>
