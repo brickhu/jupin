@@ -1085,7 +1085,6 @@ Page({
     this.appendCards(fresh.length > 0 ? fresh : cards, { force: true })
     this.setData({ loadingFeed: false })
     /** ⭐ 冷启动：落在**新批次的第一条**（旧队列在上面，可往上滑回看） */
-    this.scratch.latestIdx = base
     if (this.scratch.restoredHead > 0) {
       this.jumpTo(this.scratch.restoredHead)
       this.scratch.restoredHead = 0
@@ -1684,8 +1683,16 @@ Page({
     }, 320)
     this.setData({
       active,
-      /** ⭐ 往上滑出去 3 屏以上就给「回到最新」（无限队列里回不到"最新"是很常见的抱怨） */
-      backLatest: active < this.scratch.latestIdx - 3,
+      /**
+       * ⚠️⚠️ **`swiperJump` 必须跟着走**（它是 swiper 的 `current`，受控属性）。
+       *
+       *    只更新 `active` 的话，`current` 会一直停在旧值（实测 `jump=0` 而 `active=1`）——
+       *    下一次任何 setData 重渲染都把屏幕**拽回那一屏**，用户的感觉就是"滑不动 / 滑了弹回"。
+       *    同步写等于告诉 swiper"这就是当前页"，它不会再跟我们抢。
+       */
+      swiperJump: active,
+      /** ⭐ 往上滑出去几屏就给「回到最新」（只在真的有过新批次时才有意义） */
+      backLatest: this.scratch.latestIdx > 0 && active < this.scratch.latestIdx - 2,
     })
     /** ⭐ 这一屏的进入时刻（停留时长从这里算） */
     if (this.data.activeId !== this.scratch.slideAtId) {
