@@ -1212,6 +1212,14 @@ Page({
       inQueue.add(c.articleId)
       added++
     }
+    /**
+     * ⭐⭐ **追加完必须重建 slides**（`syncSlides` 是唯一的渲染入口）。
+     *
+     * ⚠️⚠️ 这里漏掉过一次：追加了卡片但没重建 ⇒ `data.slides` 还是空的
+     *    ⇒ 首屏自动播拿到 `slides[0] === undefined` 直接 return（**静默失败**），
+     *    用户看到的就是"打开不自动播语音"，而卡片过一会儿又被别的路径补出来。
+     */
+    this.syncSlides()
     return added
   },
 
