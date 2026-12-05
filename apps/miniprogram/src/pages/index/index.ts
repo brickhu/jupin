@@ -1407,6 +1407,14 @@ Page({
       dockFg: cur ? cur.fg : '#131311',
       dockBg: cur ? cur.bg : '#ffffff',
     })
+    /**
+     * ⭐⭐ **骨架必有兜底**（用户 2026-12-05 报「底部按钮像加载被阻塞」）。
+     *
+     * `armDockSkeleton()` 原来只在 `onSwiperChange` 里调 —— 而**首屏没有 change 事件**，
+     * 于是第一句的底部只要 flow 没及时报状态，就永远停在骨架（看起来像卡死）。
+     * ⇒ 兜底挂在这里：只要还处于骨架态，就保证 2 秒内一定撤掉。
+     */
+    if (this.data.dockLoading) this.armDockSkeleton()
     if (changed) this.playDockAnim()
     /**
      * ⭐ 当前句的收藏状态 / 参与者头像（缓存里有就不发请求）。
