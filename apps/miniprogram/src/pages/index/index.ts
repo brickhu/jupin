@@ -2100,75 +2100,50 @@ Page({
         dict: { usphone: '', ukphone: '', senses: [], sents: [], loaded: false },
       },
     })
+    /**
+     * ⭐⭐ **词典查询与词表无关**（用户 2026-12-05 报"make 显示词库里没有这个词"）。
+     *
+     * ⚠️ 原来的结构是：先查词表 `detail.words?.[wi]` —— 拿不到就直接显示
+     *    「词库里没有这个词」并**结束**，于是**根本走不到词典**。
+     *    而实测词表本身是**不全的**（`words[]` 可能短于正文词数，下标也对不上），
+     *    于是出现"词表没有 ⇒ 词典也不查"——用户看到的就是一张空卡。
+     * ⇒ 现在：**先查词典**（这是卡片的主体），词表只用来补 IPA / tip（拿不到就算了）。
+     */
+    let ipa = ''
+    let tip = ''
     try {
       const detail = await fetchArticleContent(slide.articleId)
       const w = detail.words?.[wi]
       if (w) {
-        /**
-         * ⭐⭐ **释义一律查词典**（用户 2026-12-05 定）。
-         *
-         * ⚠️ 不再用词表里那份 `meaning`：那是生成内容时烘进去的"这句里的意思"，
-         *    对虚词经常是空的（that / you / are / always），而且它回答的是
-         *    "在这句里什么意思"，不是用户点开词卡想要的"这个词是什么意思"。
-         * ⇒ 词卡统一显示**词典义**（有道 suggest，见 lib/api/dict）。
-         */
-        this.setData({
-          wordSheet: {
-            visible: true,
-            text: clean,
-            ipa: w.ipa || '',
-            meaning: '查询中…',
-            tip: w.tip || '',
-            wi,
-            dict: { usphone: '', ukphone: '', senses: [], sents: [], loaded: false },
-          },
-        })
-        void lookupWord(clean).then(({ entry, error }) => {
-          /** ⚠️ 期间用户可能已经关了 / 换了词 ⇒ 只更新还停在同一个词上的那一次 */
-          if (!this.data.wordSheet.visible || this.data.wordSheet.text !== clean) return
-          if (!entry) {
-            /** ⭐ 失败原因**直接写在卡上**：域名/网络/解析 三种一眼可分，不用再猜 */
-            this.setData({ 'wordSheet.meaning': '词典没取到：' + (error || '未知原因') })
-            return
-          }
-          this.setData({
-            'wordSheet.meaning': entry.senses[0] ?? '',
-            'wordSheet.ipa': w.ipa || (entry.usphone ? '/' + entry.usphone + '/' : ''),
-            'wordSheet.dict': {
-              usphone: entry.usphone,
-              ukphone: entry.ukphone,
-              senses: entry.senses,
-              sents: entry.sents,
-              loaded: true,
-            },
-          })
-        })
-      } else {
-        this.setData({
-        wordSheet: {
-          visible: true,
-          text: clean,
-          ipa: '',
-          meaning: '词库里没有这个词',
-          tip: '',
-          wi,
-          dict: { usphone: '', ukphone: '', senses: [], sents: [], loaded: false },
-        },
-      })
+        ipa = w.ipa || ''
+        tip = w.tip || ''
       }
     } catch {
+      /* 词表拿不到不影响查词典 */
+    }
+    if (!this.data.wordSheet.visible || this.data.wordSheet.text !== clean) return
+    this.setData({ 'wordSheet.ipa': ipa, 'wordSheet.tip': tip })
+
+    void lookupWord(clean).then(({ entry, error }) => {
+      /** ⚠️ 期间用户可能已经关了 / 换了词 ⇒ 只更新还停在同一个词上的那一次 */
+      if (!this.data.wordSheet.visible || this.data.wordSheet.text !== clean) return
+      if (!entry) {
+        /** ⭐ 失败原因**直接写在卡上**：域名/网络/解析 三种一眼可分，不用再猜 */
+        this.setData({ 'wordSheet.meaning': '词典没取到：' + (error || '未知原因') })
+        return
+      }
       this.setData({
-        wordSheet: {
-          visible: true,
-          text: clean,
-          ipa: '',
-          meaning: '没连上服务器，再点一次',
-          tip: '',
-          wi,
-          dict: { usphone: '', ukphone: '', senses: [], sents: [], loaded: false },
+        'wordSheet.meaning': entry.senses[0] ?? '',
+        'wordSheet.ipa': this.data.wordSheet.ipa || (entry.usphone ? '/' + entry.usphone + '/' : ''),
+        'wordSheet.dict': {
+          usphone: entry.usphone,
+          ukphone: entry.ukphone,
+          senses: entry.senses,
+          sents: entry.sents,
+          loaded: true,
         },
       })
-    }
+    })
   },
 
   onWordClose() {
