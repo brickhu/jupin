@@ -22,7 +22,21 @@ export interface ArticleTiming {
 
 /** 校验 + 规范化：丢掉非法条目；没有 levels 就只留 items */
 export function normalizeTiming(raw: unknown): ArticleTiming | null {
-  const o = (raw ?? {}) as { items?: unknown; frameMs?: unknown; levels?: unknown }
+  /**
+   * ⚠️⚠️ **MySQL 的 JSON 列经驱动回来可能是字符串**（取决于驱动/兼容模式）。
+   *    不先 parse 的话 `raw.items` 永远是 undefined ⇒ 一律返回 null，
+   *    而本地因为 `content/audio/<id>.json` 兜底还在，**看不出这个问题**
+   *    （云端没有那份文件，于是 `audio.timing` 恒为 null —— 用户真机上的症状）。
+   */
+  let value: unknown = raw
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value)
+    } catch {
+      return null
+    }
+  }
+  const o = (value ?? {}) as { items?: unknown; frameMs?: unknown; levels?: unknown }
   const itemsRaw = Array.isArray(o.items) ? o.items : []
   const items = itemsRaw
     .map((it) => {
