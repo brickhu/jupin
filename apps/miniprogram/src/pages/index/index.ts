@@ -47,6 +47,7 @@ import { attachAvatarSrc } from '../../lib/cloud-file'
 import { navPadTop } from '../../lib/nav'
 import { ROUTES, go } from '../../lib/route'
 import { loadQueue, newSeed, saveQueue } from '../../lib/playlist-queue'
+import { flushBehaviors, trackPause, trackSkip } from '../../lib/behaviors'
 import { relTimeText } from '../../lib/time-text'
 import { ensureParticipation, refreshParticipation } from '../../lib/participation'
 import { ensureStats } from '../../lib/stats'
@@ -316,6 +317,10 @@ function newScratch() {
       pendingViews: [] as string[],
       /** ⭐ 首屏自动播是否已经试过一次（只试一次，失败也不重试） */
       autoplayed: false,
+      /** ⭐ 当前这一屏是第几次进入（判断"真的换屏了"才算停留时长） */
+      slideAtId: '',
+      /** ⭐ 进入当前屏的时刻（毫秒） */
+      slideAt: 0,
       /** 播放器状态订阅的取消函数 */
       unsubPlayer: null as null | (() => void),
       /** 每句"我的录音"地址缓存（拿过一次就不再问） */
@@ -955,6 +960,7 @@ Page({
   onHide() {
     flushSeen()
     void this.flushViews()
+    void flushBehaviors()
     /**
      * ⭐ **离开本页 = 挂起，不是停掉**（用户 2026-12-05 定）：
      *    回来（`onShow`）时从那句停下的位置继续播。
@@ -1572,6 +1578,16 @@ Page({
 
   onSwiperChange(e: WechatMiniprogram.CustomEvent<{ current: number }>) {
     const active = e.detail.current
+    /**
+     * ⭐ **上一屏的停留时长**（用户 2026-12-05 定）：
+     *    `at` 是进入这一屏的时刻，翻走时算差值上报（刷到但没听也照样有时间）。
+     * ⚠️ 只在**真的换了屏**时结算，回弹（同一屏）不结算 —— 那会把它拆成两段。
+     */
+    const prevId = this.data.activeId
+    if (prevId && this.scratch.slideAt > 0) {
+      trackSkip(prevId, Date.now() - this.scratch.slideAt)
+    }
+    this.scratch.slideAt = Date.now()
     /** ⭐ 记下 swiper 的真实下标（syncSlides 用它算 active） */
     this.scratch.swiperIdx = active
     /** ⭐ 标记「滑动中」：同步逻辑在手指抬起前一律让路（见 syncSlides 的守卫） */
@@ -1590,6 +1606,11 @@ Page({
       /** ⭐ 往上滑出去 3 屏以上就给「回到最新」（无限队列里回不到"最新"是很常见的抱怨） */
       backLatest: active < this.scratch.latestIdx - 3,
     })
+    /** ⭐ 这一屏的进入时刻（停留时长从这里算） */
+    if (this.data.activeId !== this.scratch.slideAtId) {
+      this.scratch.slideAtId = this.data.activeId
+      this.scratch.slideAt = Date.now()
+    }
     /** ⭐ 新的一屏：先按"音频未就绪"渲染（系统底色 + spinner），等 playSlide 拿到音再放行 */
     const audio = this.data.slides[active]?.audio
     /**
@@ -1626,11 +1647,11 @@ Page({
      *      这里让**视图层**的依据同步归零（视图不读播放器，读的是 npMs）。
      */
     this.setData({ npBuffering: false, loadingId: '', activeIpa: '', dockPendingText: '', dockLoading: true })
-    const prevId = this.data.activeId
+    const stoppingId = this.data.activeId
     stopAndResetAudio()
     /** ⭐ 换句 = 停（词块回 100% 由播放器状态订阅负责） */
     stopPlayer()
-    if (prevId) void prevId
+    if (stoppingId) void stoppingId
     this.armDockSkeleton()
     const cur = this.data.slides[active]
     /** ⭐ 滑到广告屏：停原声、不自动播、不拉数据、不绑句子流程 */
@@ -1741,6 +1762,8 @@ Page({
         return
       }
       if (ps.status === 'playing') {
+        /** ⭐ 暂停时把"这一段播了多久"带上（累计播放时长靠它） */
+        if (ps.positionMs > 0) trackPause(ps.articleId, ps.positionMs)
         pauseByUser()
         return
       }

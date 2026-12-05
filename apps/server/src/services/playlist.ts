@@ -171,13 +171,21 @@ export async function recallCandidates(q: {
   const freshRows = await db.select(cols).from(articles).where(base).orderBy(desc(articles.publishedAt)).limit(RECALL_LIMIT)
 
   /** ② 高热度池：按参与人数 */
+  /**
+   * ⚠️ 热度两路都算：**播放量**（听的人多）+ **参与人数**（读的人多）——
+   *    只看其中一路会出现"很多人点开但没读"或"读了但从没听"的偏差。
+   */
   const hotRows = await db
-    .select({ ...cols, hot: sql<number>`COUNT(${participations.id})` })
+    .select({
+      ...cols,
+      hot: sql<number>`COUNT(${participations.id})`,
+      playCount: articles.playCount,
+    })
     .from(articles)
     .leftJoin(participations, eq(participations.articleId, articles.id))
     .where(base)
     .groupBy(articles.id)
-    .orderBy(desc(sql`COUNT(${participations.id})`))
+    .orderBy(desc(sql`${articles.playCount} + COUNT(${participations.id})`))
     .limit(RECALL_LIMIT)
 
   /** ③ 复习池：这个用户到期的句子 */
@@ -228,7 +236,7 @@ export async function recallCandidates(q: {
       theme: row.theme,
       standardAudioUs: row.standardAudioUs,
       standardAudioUk: row.standardAudioUk,
-      hot: Number(row.hot ?? 0),
+      hot: Number(row.hot ?? 0) + Number((row as { playCount?: number }).playCount ?? 0),
       unread,
       due,
       isReview: !!v && due > 0,

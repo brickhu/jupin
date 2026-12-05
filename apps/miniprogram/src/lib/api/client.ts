@@ -1,5 +1,6 @@
 import type {
   ApiResult,
+  ArticleEventItem,
   PlaylistResponse,
   ViewReportResponse,
   ArticleParticipationsResponse,
@@ -889,6 +890,19 @@ export function fetchPlaylist(q: {
  */
 export function reportArticleViews(items: { articleId: string; score?: number }[]): Promise<ViewReportResponse> {
   return request<ViewReportResponse>('/api/user/article-views', {
+    method: 'POST',
+    data: { items },
+  })
+}
+
+/**
+ * ⭐⭐ **上报播放行为**（鉴权）—— 播放量 / 完播率 / 停留时长的唯一来源。
+ *
+ * ⚠️ 与 `reportArticleViews` 分工：那条答"刷到/读完"，这条答"听了没、听了多久"。
+ * ⚠️ 失败静默（调用方 catch）：行为统计是优化，不该打断播放。
+ */
+export function reportArticleEvents(items: ArticleEventItem[]): Promise<{ recorded: number }> {
+  return request<{ recorded: number }>('/api/user/article-events', {
     method: 'POST',
     data: { items },
   })

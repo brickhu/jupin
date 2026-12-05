@@ -1028,6 +1028,22 @@ export interface PlaylistResponse {
   total: number
 }
 
+/**
+ * ⭐ **行为事件**（`POST /api/user/article-events`）—— 播放行为的唯一上报形态。
+ *
+ * `kind`：
+ *   · `play`     —— 开始播放（**播放量的唯一来源**）
+ *   · `complete` —— 播到结尾（完播率的分子）
+ *   · `pause`    —— 用户手动暂停（`ms` = 这一段播了多久）
+ *   · `skip`     —— 翻屏离开（`ms` = 在这一屏停留了多久）
+ */
+export interface ArticleEventItem {
+  articleId: string
+  kind: 'play' | 'complete' | 'pause' | 'skip'
+  /** 这一段行为的时长（毫秒）；play/complete 可不带 */
+  ms?: number
+}
+
 /** `POST /api/user/article-views` 的响应 —— 只回写入条数 */
 export interface ViewReportResponse {
   recorded: number

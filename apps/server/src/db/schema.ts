@@ -298,6 +298,17 @@ export const articles = mysqlTable('articles', {
    */
   theme: json('theme').$type<ArticleTheme>(),
   /**
+   * ⭐⭐ **播放量**（全站累计，**不去重**）—— 用户 2026-12-05 定。
+   *
+   * 口径：**点一次播放 = +1**（连播两遍算两次，与抖音/Spotify 一致）。
+   * 与"刷到"（`article_views.impressions`）是两件事：刷到只是出现在眼前，播放是真的听了。
+   *
+   * ⚠️ 它是**冗余计数**（真相在 `article_events` 里）：计数只为了让播放列表的"热度"
+   *    一路能在 SQL 里排序 —— 每次补货都对事件表做一次全表 GROUP BY 是撑不住的。
+   * ⚠️ 与 `impressions` 一样会飘：以事件表为准，必要时按它重算。
+   */
+  playCount: int('play_count').notNull().default(0),
+  /**
    * ⭐ **朗读难度**的派生索引（0 A1 / 1 A2 / 2 B1 / 3 B2 / 4 C1 / 5 C2）—— **只有这一列**。
    *
    * ⚠️ 真相在正文 JSON 的 `difficulty` 里（见 shared/level.ts）——
@@ -729,6 +740,42 @@ export const submissions = mysqlTable('submissions', {
  *    「音频读不出来 / 引擎判无效」那几次不算参与（否则会出现「你已挑战 3 次」却只有一条成绩）。
  */
 /**
+ * ⭐⭐ **行为事件**（只增不改）—— 「听了没 / 听完了没 / 停了多久」的唯一真相。
+ *
+ * 为什么单独一张表，而不是往 `article_views` 上再堆几列：
+ *   · 聚合列（`article_views`）回答"这个人对这句怎么样"，**答不了**"哪一条行为发生在什么时候"；
+ *   · 完播率（`complete / play`）必须是**事件比**，用聚合列算不出来；
+ *   · 以后加 `share` / `favorite` / `skip` 只是多一个 `kind`，不用改表。
+ *
+ * `kind`：
+ *   · `play`     —— 开始播放（**播放量的唯一来源**）
+ *   · `complete` —— 播到结尾
+ *   · `pause`    —— 用户手动暂停（`meta_ms` = 这一段播了多少）
+ *   · `skip`     —— 翻屏离开（`meta_ms` = 在这一屏停留了多久）
+ *
+ * ⚠️ 只有**用户自己**的行为才有 `user_id`；匿名不写（没有"这个人"）。
+ * ⚠️ 索引：`(article_id, at)` 用于按句子看行为；`(user_id, at)` 用于按人看行为。
+ */
+export const articleEvents = mysqlTable(
+  'article_events',
+  {
+    id: int('id').autoincrement().primaryKey(),
+    userId: int('user_id').notNull(),
+    articleId: varchar('article_id', { length: ARTICLE_ID_LENGTH }).notNull(),
+    /** play | complete | pause | skip */
+    kind: varchar('kind', { length: 16 }).notNull(),
+    at: datetime('at', { mode: 'date', fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+    /** 这一段行为的时长（毫秒）；不需要时给 0 */
+    metaMs: int('meta_ms').notNull().default(0),
+  },
+  (t) => [
+    index('article_events_article_idx').on(t.articleId, t.at),
+    index('article_events_user_idx').on(t.userId, t.at),
+    index('article_events_kind_idx').on(t.articleId, t.kind),
+  ],
+)
+
+/**
  * ⭐⭐ **「这个用户刷到过/读过这句」** —— 播放列表的个性化全靠它。
  *
  * 为什么单独一张表，而不是从 `submissions` 反推：
@@ -758,6 +805,19 @@ export const articleViews = mysqlTable(
     /** ⭐ 当前复习间隔（天）与到期时刻 —— 艾宾浩斯的两个状态 */
     intervalDays: int('interval_days').notNull().default(1),
     dueAt: datetime('due_at', { mode: 'date', fsp: 3 }),
+    /**
+     * ⭐⭐ **我在这句上的行为**（用户 2026-12-05 定）—— 与"刷到"分开。
+     *
+     * · `playCount`：我听了几次（**不全局去重**：重复播放也是行为）；
+     * · `playMs`   ：累计播放了多久（判断"是不是真听了"）；
+     * · `dwellMs`  ：累计停留了多久（刷到但没听，也会有时间）；
+     * · `lastPlayAt`：最近一次播放时刻（做"最近在听"这类统计要用）。
+     * ⚠️ 都是累加值，由 `services/article-events.ts` 写；读的一方不要自己再累加。
+     */
+    playCount: int('play_count').notNull().default(0),
+    playMs: int('play_ms').notNull().default(0),
+    dwellMs: int('dwell_ms').notNull().default(0),
+    lastPlayAt: datetime('last_play_at', { mode: 'date', fsp: 3 }),
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.articleId] }),

@@ -1269,5 +1269,8 @@ export const PlaylistResponseSchema = okEnvelope(
   }),
 )
 
+/** ⭐ 上报行为的响应（只回写入条数，不回内容） */
+export const EventReportResponseSchema = okEnvelope(z.object({ recorded: z.number() }))
+
 /** ⭐ 上报刷到/读完的响应（只回写入条数，不回内容） */
 export const ViewReportResponseSchema = okEnvelope(z.object({ recorded: z.number() }))

@@ -76,6 +76,8 @@ const P = {
   articleViews: 'apps/server/src/services/article-views.ts',
   /** ⭐ 能力等级（A1–C2，由成绩推） */
   userLevel: 'apps/server/src/services/user-level.ts',
+  /** ⭐ 行为事件（播放量 / 完播率 / 停留） */
+  articleEvents: 'apps/server/src/services/article-events.ts',
 } as const
 
 interface TableRule {
@@ -105,8 +107,13 @@ const TABLE_OWNERS: Record<string, TableRule> = {
    * 唯一写入方是 services/article-views.ts（提交结算与客户端上报都走它）。
    */
   article_views: {
-    owners: [P.articleViews],
-    note: 'recordArticleViews（曝光 + 读完 + 重算复习间隔）',
+    owners: [P.articleViews, P.articleEvents],
+    note: 'recordArticleViews（曝光 + 读完 + 重算复习间隔）；article-events 只累加行为列（play_ms / dwell_ms / last_play_at）',
+  },
+  // ⭐ 行为事件：只增不改（播放量 / 完播率 / 停留时长的真相）
+  article_events: {
+    owners: [P.articleEvents],
+    note: 'recordArticleEvents',
   },
   // 每日排期：轮转与运营排期都走同一模块（docs 1.7 的两套之一）
   goods: { owners: [P.goods], note: 'services/goods.ts' },
@@ -192,6 +199,11 @@ const COLUMN_OWNERS: Record<string, Record<string, string[]>> = {
   articles: {
     // 难度派生列：schema 注释要求「只由 syncArticleIndex 物化」（docs 1.8）
     difficulty: [P.articleIndex],
+    /**
+     * ⭐ 播放量（全站、**不去重**）：只由 article-events 按 `play` 事件累加。
+     * ⚠️ 它是冗余计数，真相在 `article_events` 里 —— 重算也只能走同一个服务。
+     */
+    play_count: [P.articleEvents],
     // 标准音是否「分发得出去」：standard-audio 上传成功后写（docs 1.1）
     // ⚠️ 2026-12 起按口音分两列（美音/英音），写入仍只归 standard-audio 这一个服务
     standard_audio_us: [P.standardAudio],

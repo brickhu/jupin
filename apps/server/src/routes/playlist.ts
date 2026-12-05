@@ -13,9 +13,10 @@ import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
 import { authMiddleware } from '../middleware/auth'
 import type { Variables } from '../middleware/auth'
 import { recordArticleViews } from '../services/article-views'
+import { recordArticleEvents } from '../services/article-events'
 import { buildPlaylist, PLAYLIST_BATCH } from '../services/playlist'
 import { defaultHook } from '../openapi'
-import { PlaylistResponseSchema, ViewReportResponseSchema } from '../openapi/schemas'
+import { EventReportResponseSchema, PlaylistResponseSchema, ViewReportResponseSchema } from '../openapi/schemas'
 
 const playlistRoute = createRoute({
   method: 'get',
@@ -56,6 +57,41 @@ const viewsRoute = createRoute({
   },
 })
 
+/**
+ * ⭐ **上报播放行为**（鉴权）—— 播放量 / 完播率 / 停留时长的唯一来源。
+ * ⚠️ 与 `article-views` 分工：那条答"刷到/读完"，这条答"听了没、听了多久"。
+ */
+const eventsRoute = createRoute({
+  method: 'post',
+  path: '/api/user/article-events',
+  tags: ['用户'],
+  summary: '上报播放行为（开始播放 / 播完 / 暂停 / 停留）',
+  security: [{ userToken: [] }],
+  request: {
+    body: {
+      content: {
+        'application/json': {
+          schema: z.object({
+            items: z.array(
+              z.object({
+                articleId: z.string(),
+                kind: z.enum(['play', 'complete', 'pause', 'skip']),
+                ms: z.number().optional(),
+              }),
+            ),
+          }),
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      content: { 'application/json': { schema: EventReportResponseSchema } },
+      description: '成功',
+    },
+  },
+})
+
 export const playlistRoutes = new OpenAPIHono<{ Variables: Variables }>({ defaultHook })
 
 playlistRoutes.openapi(playlistRoute, async (c) => {
@@ -83,5 +119,12 @@ userPlaylistRoutes.openapi(viewsRoute, async (c) => {
   const userId = Number(c.get('userId') ?? 0)
   const body = c.req.valid('json')
   const count = await recordArticleViews(userId, body.items ?? [])
+  return c.json({ ok: true, data: { recorded: count } }, 200)
+})
+
+playlistRoutes.openapi(eventsRoute, async (c) => {
+  const userId = Number(c.get('userId') ?? 0)
+  const body = c.req.valid('json')
+  const count = await recordArticleEvents(userId, body.items ?? [])
   return c.json({ ok: true, data: { recorded: count } }, 200)
 })

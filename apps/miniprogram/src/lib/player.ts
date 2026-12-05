@@ -27,6 +27,7 @@
  *   `'user'`（用户点的）**任何自动入口都不会把它播起来**。
  */
 
+import { trackComplete, trackPlay } from './behaviors'
 import {
   currentAudioDuration,
   pauseAudio,
@@ -156,7 +157,11 @@ function startTicker(): void {
     }
     const done = track.durationMs > 0 && ms >= track.durationMs - 60
     emit({ positionMs: ms, wordIndex: done ? n : idx })
-    if (done) stop()
+    if (done) {
+      /** ⭐ 播到结尾 = 完播（完播率的分子）。只有自然播完才算，手动停不算 */
+      trackComplete(track.articleId)
+      stop()
+    }
   }, 100)
 }
 
@@ -184,6 +189,8 @@ export async function playTrack(t: Track, opts: { positionMs?: number } = {}): P
   if (!track || track.articleId !== t.articleId) return
   emit({ status: 'playing', positionMs: from })
   startTicker()
+  /** ⭐ 真的出声了才计播放量（`onPlay` 的 resolve 就是"出声"本身） */
+  trackPlay(t.articleId)
 }
 
 /** 用户主动暂停（点在播的那一句）：**不会被页面切回来自动恢复** */
