@@ -137,16 +137,13 @@
   <view class="np-glow {{playingId !== '' && !paused ? 'np-glow-on' : ''}} {{npBreath ? 'np-glow-breath' : ''}}"
         style="--np-opacity:{{npLevel}};--np-c1:{{glowColors[0]}};--np-c2:{{glowColors[1]}};--np-c3:{{glowColors[2]}}">
     <!--
-      ⭐⭐ 三团光在**三维空间里绕同一个中心转**（用户 2026-12-05）：
-         外层给透视（perspective），每个轨道绕自己的轴 rotate3d，
-         光团被推到半径上 —— 转到前面时变大变亮、转到后面时变小变暗。
-      ⚠️ 三个轨道的轴向（倾斜角）不同 ⇒ 是三条**交错的立体轨道**，不是同一个平面圆。
+      ⭐⭐ 三团光在**同一条水平线上横向滑行**（用户 2026-12-05 的定案）：
+         第一颗从左侧滑到右侧、第二颗从中心滑到左侧、第三颗从中右侧滑到中间，
+         各自循环。⚠️ 只做 translateX（不缩放、不旋转）—— 圆形**不许被压扁**。
     -->
-    <view class="np-scene">
-      <view class="np-orbit np-orbit-1"><view class="np-blob np-blob-1"></view></view>
-      <view class="np-orbit np-orbit-2"><view class="np-blob np-blob-2"></view></view>
-      <view class="np-orbit np-orbit-3"><view class="np-blob np-blob-3"></view></view>
-    </view>
+    <view class="np-blob np-blob-1"></view>
+    <view class="np-blob np-blob-2"></view>
+    <view class="np-blob np-blob-3"></view>
   </view>
 
   <view wx:if="{{slides.length > 0 && !onEnding && phase === 'idle' && !slideLoading}}" class="dock"
