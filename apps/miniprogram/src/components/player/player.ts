@@ -46,6 +46,8 @@ import { formatScore, plainWordsOf } from '@jushuo/shared'
 
 import { navPadTop } from '../../lib/nav'
 import {
+  isAudioPlaying,
+  playbackTime,
   pause,
   playTrack,
   playerDurationMs,
@@ -225,6 +227,11 @@ function mmss(ms: number): string {
 
 function newScratch() {
   return {
+    /** ⭐ 直接跟 InnerAudioContext 的节拍器（高亮 + 三原色，见 startAudioTick） */
+    audioTick: null as ReturnType<typeof setInterval> | null,
+    audioTickInfo: null as PlayItemInfo | null,
+    audioTickAt: 0,
+    audioTickFrom: 0,
     /** ⭐ 外部提前调 `play()` 时先记下位置，等这一屏切开再真播（见 play 的说明） */
     pendingPlayFrom: null as number | null,
     /** ⭐ 手指是否还在屏上：`transition` 只在 true 时对外报 touchmove（见 onFeedTransition） */
@@ -516,6 +523,7 @@ Component({
     teardown() {
       const s = this.data.scratch
       s.destroyed = true
+      this.stopAudioTick()
       s.unsubPlayer?.()
       s.unsubPlayer = null
       s.unsubBuffer?.()
@@ -962,24 +970,88 @@ Component({
         /** 起播期间用户已经换句 / 停了 ⇒ 不要用上一句的结果去写状态 */
         if (s.item?.articleId !== info.articleId) return
         const at = Math.max(0, Number(fromMs) || 0)
-        this.setData({
-          stdPlayingId: info.articleId,
-          playingId: info.articleId,
-          paused: false,
-          npBuffering: false,
-          slideLoading: false,
-          activeWord: Math.max(0, this.wordIndexAt(info, at)),
-        })
+        this.setData({ npBuffering: false, slideLoading: false })
+        /** ⭐ 起播成功 ⇒ 界面开始**直接跟引擎**（高亮 + 三原色） */
+        this.startAudioTick(info, at)
+      })
+    },
+
+    /**
+     * ⭐⭐ **界面直接跟 `InnerAudioContext` 的节拍器**（用户 2026-12-06 定的思路）。
+     *
+     * 逐词高亮与底部三原色**只**依赖"引擎在不在播 + 播到哪"：
+     * · 位置：优先读引擎的 `playbackTime()`，读不到（部分机型会冻住）就用本地墙钟；
+     * · 在不在播：`isAudioPlaying()`。
+     *
+     * ⚠️⚠️ 为什么不走播放器状态事件：回刷 / 连滑时状态同步一旦漏一次，
+     *    这两个效果就**同时**死掉（它们同源）。这里改成"只要引擎在响，界面就跟"，
+     *    状态机只负责它擅长的部分（暂停/错误/停止）。
+     */
+    startAudioTick(info: PlayItemInfo, fromMs: number): void {
+      const s = this.data.scratch
+      this.stopAudioTick()
+      s.audioTickInfo = info
+      s.audioTickAt = Date.now()
+      s.audioTickFrom = Math.max(0, Number(fromMs) || 0)
+      /** 立刻落一次（不等第一个 80ms），起播瞬间就该有光/有第一个词 */
+      this.applyAudioFrame()
+      s.audioTick = setInterval(() => this.applyAudioFrame(), 80)
+    },
+
+    stopAudioTick(): void {
+      const s = this.data.scratch
+      if (s.audioTick !== null) {
+        clearInterval(s.audioTick)
+        s.audioTick = null
+      }
+      s.audioTickInfo = null
+    },
+
+    applyAudioFrame(): void {
+      const s = this.data.scratch
+      const info = s.audioTickInfo
+      if (s.destroyed || !info) return
+      /**
+       * ⚠️ 引擎不在响 ⇒ **自己停掉**（暂停/结束/被系统打断都算）：
+       *    界面该停在"暂停"的样子由状态机负责；节拍器继续跑只是白耗电。
+       *    下次 `play()` 会重新启动它。
+       */
+      if (!isAudioPlaying()) {
+        this.stopAudioTick()
+        return
+      }
+      const real = Math.round(playbackTime() * 1000)
+      const wall = s.audioTickFrom + (Date.now() - s.audioTickAt)
+      /** 取较大的那个：引擎值冻住时靠墙钟继续走（同 lib/player 的做法） */
+      const ms = Math.max(real, wall, s.audioTickFrom)
+      const word = this.wordIndexAt(info, ms)
+      /** 响度：有包络就查表，没有就交给呼吸动画 */
+      const levels = info.timing?.levels
+      const frameMs = info.timing?.frameMs ?? 0
+      let level = 0
+      if (Array.isArray(levels) && levels.length > 0 && frameMs > 0) {
+        const fi = Math.min(levels.length - 1, Math.max(0, Math.floor(ms / frameMs)))
+        level = Math.max(0, Math.min(1, Number(levels[fi]) || 0))
+      }
+      this.setData({
+        stdPlayingId: info.articleId,
+        playingId: info.articleId,
+        paused: false,
+        activeWord: word,
+        npBreath: !(Array.isArray(levels) && levels.length > 0),
+        npLevel: level > 0 ? Math.round(Math.sqrt(level) * 100) / 100 : 0,
       })
     },
 
     /** 暂停（保留位置） */
     pause(): void {
+      this.stopAudioTick()
       pause()
     },
 
     /** 停止（位置清零） */
     stop(): void {
+      this.stopAudioTick()
       stopPlayer()
     },
 
