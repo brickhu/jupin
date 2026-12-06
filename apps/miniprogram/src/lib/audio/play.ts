@@ -148,8 +148,26 @@ function freshContext(): WechatMiniprogram.InnerAudioContext {
     progressBound = false
   }
   const a = context()
-  /** 进度回调重新挂到新实例上（老实例已经销毁） */
+  /**
+   * ⚠️⚠️ **换实例必须把所有回调重新挂上**（用户 2026-12-06：回刷后跟音频的
+   *    高亮/三原色全灭）。
+   *
+   * `freshContext()` 会 `destroy()` 旧实例、`create()` 新实例 ——
+   * 而 `onPlay` / `onPause` / `onTimeUpdate` 是**绑在实例上的**：
+   * 只重新绑进度（原来只做了这一条）的话，
+   *   · `audioStartHandler`（引擎出声通知）在新实例上**根本不存在**
+   *     ⇒ 组件永远收不到"开始响了"；
+   *   · `externalPauseHandler`（被系统暂停）同理失效。
+   * ⇒ 三个回调都要重挂。
+   */
   if (progressHandler) bindProgress(a)
+  if (audioStartHandler) a.onPlay(() => audioStartHandler?.())
+  if (externalPauseHandler) {
+    a.onPause(() => {
+      if (Date.now() - lastSelfActionAt < 300) return
+      externalPauseHandler?.()
+    })
+  }
   return a
 }
 
