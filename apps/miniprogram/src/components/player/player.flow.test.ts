@@ -195,6 +195,21 @@ describe('player · 滑屏不弹回', () => {
     const paused = p.data as { npLevel: number; paused: boolean; stdTrackId: string; activeWord: number }
     expect(paused.paused).toBe(true)
     expect(paused.npLevel).toBe(0)
+    /**
+     * ⭐⭐ **同一句的就地刷新不得重播**：收藏/人数/头像晚到会再 setData 一次同样的
+     *    `playItemInfo`，那一次绝不能把正在播的声音从头再来（用户 2026-12-06）。
+     */
+    ;(globalThis as { __audible?: boolean }).__audible = true
+    ;(p.play as (from?: number) => void)(0)
+    await new Promise((r) => setTimeout(r, 80))
+    const beforeRefresh = Math.round((await import('../../lib/playback')).playerState().positionMs)
+    ;(p as { data: Record<string, unknown> }).data.playItemInfo = info('a2', 'three four')
+    ;(p.syncFromProps as () => void)()
+    await new Promise((r) => setTimeout(r, 120))
+    const afterRefresh = Math.round((await import('../../lib/playback')).playerState().positionMs)
+    /** 位置必须继续往前走（不能回到 0） */
+    expect(afterRefresh).toBeGreaterThanOrEqual(beforeRefresh)
+
     /** ⭐ 暂停后"这一句仍是当前曲目" ⇒ 未读词的 50% 不能被摘掉（用户 2026-12-06） */
     expect(paused.stdTrackId).toBe('a2')
     expect(paused.activeWord).toBeGreaterThanOrEqual(0)

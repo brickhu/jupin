@@ -850,31 +850,39 @@ Component({
         this.setData({ slideLoading: false })
       }
       /**
-       * ⭐⭐ **这一屏就位 ⇒ 由组件自己把声音接上**（用户 2026-12-06：回刷时
-       *    逐词高亮和底部三原色**同时**不显示）。
+       * ⭐⭐ **开播的两条来源必须严格分开**（用户 2026-12-06：播 0.1 秒又从 0 重播一次）
        *
-       * 这两个效果只有一个共同前置：**组件认为"正在播"**（`stdPlayingId` / `npLevel`
-       * 全部来自播放器状态）。所以"两边一起失效"只有一种解释 —— 回刷那一屏**没开播**。
+       * 1. **外部显式请求**（`pendingPlayFrom`）：一次性，`reveal` 与否都执行；
+       * 2. **组件自动起播**：**只在 `reveal === true`（真正换到新的一屏）时**做一次。
        *
-       * ⚠️ 原来开播完全押在外部那次 `play()` 上（控制器 setData 之后 40ms 调），
-       *    回刷时时序一变就没人调 / 调早了被挡（见 pendingPlayFrom）。
-       * ⇒ 现在**数据就位 = 声音就位**：只要这一屏有音频且当前没在放它，就自己起播。
-       *    外部仍然可以 `play(from)` 指定位置（会覆盖这次自动播放）。
+       * ⚠️⚠️ 自动起播以前写在 reveal 分支之外 —— 于是"次要数据晚到"引发的就地刷新
+       *    （收藏 / 人数 / 头像 / 同一句回包）也会再 `play(0)` 一次：
+       *    声音刚播 0.1 秒被第二次 play 从头开始 ⇒ 听起来就是"播一下又重播"。
        */
-      const from = s.pendingPlayFrom
-      const needAuto = from === null && !!info.audio?.src
-      if (from !== null) s.pendingPlayFrom = null
-      if (from !== null || needAuto) {
+      const pendingFrom = s.pendingPlayFrom
+      if (pendingFrom !== null) {
+        s.pendingPlayFrom = null
         wx.nextTick(() => {
           if (s.destroyed) return
-          /** 已经在放这一句（暂停中也算）⇒ 不重播，避免"点一下又从头开始" */
-          const now = playerState()
-          if (now.articleId === info.articleId && (now.status === 'playing' || now.status === 'paused')) {
-            if (from !== null) this.play(from)
-            return
-          }
-          this.play(from ?? 0)
+          this.play(pendingFrom)
         })
+      } else if (!!info.audio?.src) {
+        const now = playerState()
+        /**
+         * ⚠️ 判据不是"revael 与否"，而是**"这一句到底需不需要起播"**：
+         * · 播放器已经在放/暂停**同一句** ⇒ 什么都不做（次要数据晚到的就地刷新就走这里，
+         *   否则会把刚播 0.1 秒的声音从头再来一次）；
+         * · 否则（换句了 / 停过 / 从没播过）⇒ 起播。
+         */
+        const sameTrack = now.articleId === info.articleId && (now.status === 'playing' || now.status === 'paused')
+        if (!sameTrack) {
+          wx.nextTick(() => {
+            if (s.destroyed) return
+            const again = playerState()
+            if (again.articleId === info.articleId && (again.status === 'playing' || again.status === 'paused')) return
+            this.play(0)
+          })
+        }
       }
       /** 录音 / 已录态用的是这一句的 IPA 与词数：刷新时同步一次 */
       if (this.data.phase === 'recording' || this.data.phase === 'recorded' || this.data.phase === 'checking') {
