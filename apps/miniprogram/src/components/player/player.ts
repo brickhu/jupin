@@ -404,6 +404,20 @@ Component({
     scratch: newScratch(),
   },
 
+  /**
+   * ⭐⭐ **纯数据字段**（用户 2026-12-07：继续降重渲染）。
+   *
+   * 这些字段只在 JS 里读写、**WXML 从不引用**（`paused` / `chromeAnim` /
+   * `dockLoading` / `dockScoreText` / `voiceSubmissionId`）。
+   * 声明成纯数据字段后，它们参与 `setData` 但**不进入渲染 diff** ——
+   * 每次状态更新少算一部分，也让"只改内部标记"的调用不再牵动视图层。
+   * ⚠️ 以后新增"只给 JS 用"的字段，名字加进这个正则即可；反过来，
+   *    一旦 WXML 要读它，就必须从正则里去掉。
+   */
+  options: {
+    pureDataPattern: /^(paused|chromeAnim|dockLoading|dockScoreText|voiceSubmissionId)$/,
+  },
+
   observers: {
     /**
      * ⭐⭐ **数据与状态的唯一入口**：外部永远把 `playItemInfo` + `state` 放在**同一次**
