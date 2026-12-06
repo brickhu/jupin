@@ -1009,6 +1009,12 @@ Component({
         this.data.scratch.pendingPlayFrom = Math.max(0, Number(fromMs) || 0)
         return
       }
+      /** [diag] 临时：回刷定位用，定位完立刻删 */
+      console.info('[diag] play-in id=' + info.articleId + ' ready=' + ready + ' cur=' + this.data.cur
+        + ' slideId=' + (this.data.slides[this.data.cur]?.articleId ?? '-')
+        + ' slideLoading=' + this.data.slideLoading
+        + ' src=' + (info.audio?.src ? 'yes(' + info.audio.src.length + ')' : 'no')
+        + ' starts=' + (info.timing?.starts?.length ?? 0) + ' words=' + info.words.length)
       const src = info.audio?.src
       if (!src) {
         this.setData({ audioError: '这一句没有标准音' })
@@ -1067,6 +1073,8 @@ Component({
     startAudioTick(info: PlayItemInfo, fromMs: number): void {
       const s = this.data.scratch
       this.stopAudioTick()
+      /** [diag] 临时 */
+      console.info('[diag] tick-start id=' + info.articleId + ' from=' + fromMs)
       s.audioTickInfo = info
       s.audioTickAt = Date.now()
       s.audioTickFrom = Math.max(0, Number(fromMs) || 0)

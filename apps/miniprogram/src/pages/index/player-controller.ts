@@ -658,6 +658,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
          *    第二个来源（组件那边已经不再自己起播，这里成了唯一入口）。
          */
         const st = playbackState()
+        /** [diag] 临时 */
+        console.info('[diag] ctrl-play id=' + card.articleId + ' st=' + st.status + ' stId=' + st.articleId + ' skip=' + (st.articleId === card.articleId && (st.status === 'playing' || st.status === 'paused')))
         if (st.articleId === card.articleId && (st.status === 'playing' || st.status === 'paused')) return
         host.player()?.play?.(0)
       }, 40)
