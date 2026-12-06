@@ -225,6 +225,8 @@ function mmss(ms: number): string {
 
 function newScratch() {
   return {
+    /** ⭐ 手指是否还在屏上：`transition` 只在 true 时对外报 touchmove（见 onFeedTransition） */
+    gestureActive: false,
     /** 生命周期是否已经跑过（观察者可能早于 attached） */
     booted: false,
     destroyed: false,
@@ -920,6 +922,8 @@ Component({
     /** 手指一碰 swiper 就标记「滑动中」 */
     onFeedTouchStart(): void {
       const s = this.data.scratch
+      /** ⭐ 只有"手指真的在屏上"期间才报 touchmove（见 onFeedTransition 的说明） */
+      s.gestureActive = true
       if (s.chromeTimer !== null) {
         clearTimeout(s.chromeTimer)
         s.chromeTimer = null
@@ -949,7 +953,15 @@ Component({
       const dx = Math.abs(Number(e.detail?.dx ?? 0))
       const direction: 'up' | 'down' = raw > 0 ? 'down' : 'up'
       const slide = this.data.slides[this.data.cur]
-      if (dy > 0) {
+      /**
+       * ⚠️⚠️ **只在手指还在屏上时报 `touchmove`**（用户 2026-12-06：顶部隐藏了回不来）。
+       *
+       * 真机时序：抬手（touchend → offset 0 → 显示）之后，swiper 的**落位动画**
+       * 还会继续发 `transition`（dy 可能仍 ≥40）⇒ 页面又收到一次"偏移很大"⇒ 再次隐藏。
+       * 而这时已经没有下一次 touchend 了 ⇒ 顶部条**永远回不来**。
+       * ⇒ 抬手之后一律不报；显示只由 `sweeped` / 那次 offset 0 负责。
+       */
+      if (dy > 0 && this.data.scratch.gestureActive) {
         this.triggerEvent('touchmove', {
           offset: raw,
           articleId: slide?.articleId ?? '',
@@ -988,6 +1000,8 @@ Component({
      *    页面就收不到"手势结束了"这件事 —— 顶部条会停在隐藏态。
      */
     onFeedTouchEnd(): void {
+      /** ⚠️ 抬手 = 手势结束：之后再来的 transition 不再算"跟手"（见 onFeedTransition） */
+      this.data.scratch.gestureActive = false
       this.triggerEvent('touchmove', {
         offset: 0,
         articleId: this.data.slides[this.data.cur]?.articleId ?? '',
