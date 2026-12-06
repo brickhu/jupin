@@ -465,19 +465,46 @@
   height: 40rpx;
   flex: none;
 }
-.sl-ava {
+/*
+ * 头像槽位：**骨架底 + 头像层**（用户 2026-12-06）
+ *   .sl-ava-w   固定 40rpx 的圆槽（重叠量在这里，图与骨架共用）
+ *   .sl-ava-ph  骨架：和头像**一样大**的浅色圆（图片没到 / 加载失败时露出来的就是它）
+ *   .sl-ava-img 头像层：绝对定位盖在骨架上，加载完才可见
+ * ⚠️ 骨架不要用虚线：远景里虚线会看成"空位提示"，而这里只是"正在加载"。
+ */
+.sl-ava-w {
+  position: relative;
   width: 40rpx;
   height: 40rpx;
+  flex: none;
   border-radius: 999rpx;
   margin-left: -10rpx;
   border: 2rpx solid rgba(255, 255, 255, 0.35);
-  background: rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
 }
-.sl-ava:first-child { margin-left: 0; }
-/* 还没拉到头像时占住位置（虚线浅圈，不抢视线） */
+.sl-ava-w:first-child { margin-left: 0; }
 .sl-ava-ph {
-  border: 2rpx dashed rgba(255, 255, 255, 0.45);
-  background: transparent;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: rgba(255, 255, 255, 0.22);
+  animation: sl-ava-breath 1.2s ease-in-out infinite;
+}
+@keyframes sl-ava-breath {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+.sl-ava-img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
 }
 .sl-people-t { font-size: 24rpx; opacity: 0.6; }
 .sl-people-chev { font-size: 24rpx; opacity: 0.5; }

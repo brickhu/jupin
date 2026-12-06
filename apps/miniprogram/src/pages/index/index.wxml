@@ -113,8 +113,17 @@
               -->
               <view wx:if="{{item.avaItems.length > 0}}" class="sl-stack">
                 <block wx:for="{{item.avaItems}}" wx:key="index">
-                  <image wx:if="{{item}}" class="sl-ava" src="{{item}}" mode="aspectFill" />
-                  <view wx:else class="sl-ava sl-ava-ph"></view>
+                  <!--
+                    ⭐ 每个槽位 = 骨架底 + 头像层（用户 2026-12-06）：
+                       骨架**一直垫在下面**，头像加载完盖上去；图片没到/加载失败时
+                       露出来的就是"和头像一样大"的骨架圆，不会出现空白洞。
+                       ⚠️ 这里不能用 wx:if 判"有没有地址"来决定画不画骨架 ——
+                          地址是有的、只是图还没加载完，那种情况也必须看到骨架。
+                  -->
+                  <view class="sl-ava-w">
+                    <view class="sl-ava-ph"></view>
+                    <image wx:if="{{item}}" class="sl-ava-img" src="{{item}}" mode="aspectFill" />
+                  </view>
                 </block>
               </view>
               <text class="sl-people-t">{{item.peopleText}}</text>
