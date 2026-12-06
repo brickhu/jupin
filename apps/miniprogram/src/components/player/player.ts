@@ -837,8 +837,16 @@ Component({
        */
       const ps0 = playerState()
       const playingNow = ps0.articleId === info.articleId && ps0.status === 'playing'
+      /**
+       * ⚠️⚠️ **`loading` 只有两个写入点**（用户 2026-12-07：loading 中间闪一帧句子又回来）：
+       *    ① 滑屏/首屏时置 true（`onSwiperChange` / 初始占位屏）；
+       *    ② 音频出声 / 失败 / 超 3s 时置 false（`revealNow`）。
+       *    **数据到达不碰它** —— 之前这里按"此刻在不在播"重算，数据分两批到达
+       *    （loading 包 + 完整包）就会把它写两次，界面因此闪烁。
+       * ⇒ 这里只在"这一句其实已经在播"时立即揭开（回刷到正在播的句子）。
+       */
       const waitAudio = !!info.audio?.src && !playingNow
-      slide.loading = waitAudio
+      slide.loading = playingNow ? false : !!this.data.slides[at]?.loading
       /** ⭐ "换了一句"由 `applyBrowsing` 在覆盖 `scratch.item` 之前判定（见那里的说明） */
       const changedArticle = s.articleChanged
       s.articleChanged = false
@@ -884,15 +892,14 @@ Component({
        *    这就是"先看到正文、1 秒后才出声"这类问题的结构性来源。
        */
       /**
-       * ⭐ **数据到达时决定"要不要先显示 loading"**（唯一的"进 loading"入口）：
-       *    有音频、且这句此刻没在响 ⇒ 进 loading，并把 3s 兜底定时器挂上。
+       * ⚠️ **"进 loading"发生在换屏时**（`onSwiperChange` 置 `loading=true` + `slideLoading=true`）；
+       *    这里只负责挂上"等音频"的 **3s 兜底**：到点还没出声就揭开，避免永远转圈。
        */
-      if (reveal && waitAudio && !playingNow) this.enterRevealWait(info.articleId)
+      if (reveal && waitAudio) this.enterRevealWait(info.articleId)
       const patch: Record<string, unknown> = {
         ...(grew ? { slides: list } : { ['slides[' + at + ']']: slide }),
         cur,
-        /** ⚠️ 底部显隐与"等音频"同源，不能等下一拍（否则底部会闪一下） */
-        ...(reveal ? { slideLoading: waitAudio } : {}),
+
         /**
          * ⚠️ 换句子 ⇒ **同一次 setData** 里重置阅读进度（不能单独一次 setData：
          *    中间会有一帧"词块还在、进度已清"的错位）。
@@ -1467,11 +1474,12 @@ Component({
       const incoming = list[active]
       if (incoming) list[active] = { ...incoming, loading: true }
       /**
-       * ⚠️ 不写 `slideLoading` / `dockReady` / `dockLoading`：
-       *    这些都由"这一屏是否就绪"**单一派生**（采样器 + applyDock），
-       *    换屏时手动置一次会和它们打架 —— 那就是底部按钮反复闪现的来源。
+       * ⭐ **这里就是 `loading` 的"进"写点**（用户 2026-12-07 定的两个写点之一）：
+       *    换屏 ⇒ 目标屏 loading = true、底部条隐藏（`slideLoading`）；
+       *    出 loading 只发生在 `revealNow()`（出声 / 失败 / 超 3s）。
+       * ⚠️ `dockReady` / `dockLoading` 不在这里写：它们跟随数据（`applyDock` / `applyLoading`）。
        */
-      this.setData({ slides: list })
+      this.setData({ slides: list, slideLoading: true })
       /** 方向：下标变大 = 往下滑（下一句）；变小 = 往上滑（上一句） */
       const direction: 'up' | 'down' = active > prev ? 'up' : 'down'
       const prevId = this.data.slides[active - 1]?.articleId || null
