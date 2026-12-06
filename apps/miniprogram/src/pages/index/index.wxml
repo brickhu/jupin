@@ -22,11 +22,11 @@
           locked-id="{{lockedId}}"
           category="{{category}}"
           bind:ready="onPlayerReady"
-          bind:themechange="onPlayerTheme"
+          bind:theme="onPlayerTheme"
+          bind:chrome="onPlayerChrome"
           bind:phasechange="onPlayerPhase"
           bind:wordtap="onPlayerWord"
           bind:participants="onPlayerParticipants"
-          bind:favchange="onPlayerFav"
           bind:checked="onPlayerChecked"
           bind:toast="onPlayerToast"
           bind:needlogin="onPlayerNeedLogin" />

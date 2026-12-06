@@ -1,37 +1,40 @@
 /**
- * ⭐⭐ `<player>` —— 句子播放器（B126 第 2 步：播放逻辑全部搬进组件）。
+ * ⭐⭐ `<player>` —— 句子播放器（B126：播放逻辑全部在组件内）。
  *
- * ## 它是什么
+ * ## 它是什么（**只做这五件事**）
  *
- * 首页里「句子滑屏 + 底部操作区 + 录音四态 + pb + 原声渐变光」这一整块，
- * 以及驱动它的**全部逻辑**：播放列表 / 单句五份数据 / 播放状态机 / 录音流程 /
- * 参与状态 / 收藏 / 头像 / 预取 / 缓存 / dock 状态。
+ * ① 滑屏切换播放列表里的句子；② 音频播放（播 / 停 / 暂停 / 继续）；
+ * ③ 录音；④ 提交检测；⑤ 展示最佳得分（底部胶囊 + pb）。
+ * 其余一切都**不**属于它：导航条、能量、连胜、词卡、榜单页、浮层。
  *
- * ## 对外属性（4 个）与事件（10 个）
+ * ## 对外接口（2 个属性 / 9 个事件 / 5 个方法）
  *
- *     <player locked-id category nav-top active
- *             bind:ready themechange phasechange wordtap participants
- *             bind:favchange energy streak toast needlogin />
+ * ```html
+ * <player id="player" locked-id="{{lockedId}}" category="{{category}}"
+ *         bind:ready bind:theme bind:chrome bind:phasechange bind:wordtap
+ *         bind:participants bind:checked bind:toast bind:needlogin />
+ * ```
  *
- * ⚠️ 页面**不再持有** `slides / cur / activeWord / phase / dock*` 这些字段 ——
- *    它们是组件自身的 data。页面只做导航条与弹窗（词卡 / 分类 / 榜单跳转）。
- * ⚠️ 组件内部**不自己 `wx.showToast`**：统一抛 `toast` 事件，由页面弹
- *    （原生吐司每页只有一个，两处各弹一次会互相顶掉）。
- * ⚠️ 组件内部**不调 `wx.navigateTo`**：榜单跳转抛 `participants`，由页面导航。
- *
- * ## 页面 ↔ 组件的约定
- *
- * | 方向 | 通道 | 用途 |
+ * | 通道 | 内容 | 为什么必须对外 |
  * |---|---|---|
- * | 父 → 子 | `locked-id` / `category` | 锁定某一句 / 换分类 |
- * | 父 → 子 | `nav-top` | 顶部安全区高度 |
- * | 父 → 子 | `active` | 页面是否前台（暂停 / 预取下一批 / 回前台恢复界面） |
- * | 父 → 子 | `selectComponent('#player')` 的方法 | `backToLatest()` / `takeShareInfo()` / `playWordAudio()` |
+ * | 属性 `locked-id` | 从列表点进来看哪一句 | 路由参数，组件读不到 |
+ * | 属性 `category` | 分类过滤 | 分类浮层在页面（导航条） |
+ * | 事件 `ready` | 首批可展示 | 页面收起自己的 loading 兜底 |
+ * | 事件 `theme` | `{bg,fg,title}` | 页面要设导航条文字色与标题 |
+ * | 事件 `chrome` | `{opacity,anim}` | 滑动手势在组件里，导航条在页面 |
+ * | 事件 `phasechange` | 六态 | 聚焦态（录音/检测/pb）页面要收起导航条 |
+ * | 事件 `wordtap` | 点词 | 词卡是页面的浮层 |
+ * | 事件 `participants` | 点人数/名次 | 榜单是独立页面，由页面导航 |
+ * | 事件 `checked` | 这一句结果已落库 | 能量/连胜是页面的账（页面自己去 `/me`） |
+ * | 事件 `toast` | 一句提示 | 原生吐司每页只有一个，不能两处抢 |
+ * | 事件 `needlogin` | 未加入 | 送用户去加入页 |
+ * | 方法 | `pageShow/pageHide` | 页面前后台（预取/上报/暂停）——组件拿不到页面生命周期 |
+ * | 方法 | `backToLatest/takeShareInfo/playWordAudio` | 导航双击 / 分享 / 词卡试听 |
  *
- * ⚠️ `themechange` 除契约里的 `bg/fg/title` 外还带 `chrome/chromeAnim`：
- *    页面保留 `<nav-bar>`，而"滑动时渐变淡出"这个手势发生在组件里 ——
- *    页面没有别的途径拿到那两个值。这是刻意的最小越界，见交付说明。
- * ⚠️ 收尾屏点标签换分类也走 `themechange.title`（title = 当前分类名 / 品牌名）：
+ * ⚠️ 组件内**不 `wx.showToast`**、**不 `wx.navigateTo`**（统一抛事件）。
+ * ⚠️ 组件内**不读能量/连胜**（那不是播放器的知识）。
+ *
+ * ⚠️ 收尾屏点标签换分类也走 `theme.title`（title = 当前分类名 / 品牌名）：
  *    页面据此同时更新 `navTitle` 与 `category`，不需要再开一个事件。
  */
 
@@ -679,8 +682,12 @@ Component({
       this.onLockedProp(v)
     },
     /** ⭐ 主题 / 透明度 / 分类变了 ⇒ 推给页面（顶栏文字色 / 标题 / 导航淡出） */
-    'activeBg, activeFg, chromeOpacity, chromeAnim, curCategory'() {
+    'activeBg, activeFg, curCategory'() {
       this.emitTheme()
+    },
+    /** ⭐ 导航透明度（滑动淡出）单独推 —— 与主题变化时机不同 */
+    'chromeOpacity, chromeAnim'() {
+      this.emitChrome()
     },
     /** ⭐ 相位（含"首批还没就绪"的 loading）变了 ⇒ 推给页面 */
     'phase, feedReady'() {
@@ -869,7 +876,7 @@ Component({
       this.emitTheme()
       this.emitPhase()
       /** ⭐ 页面级 loading 可以收了：组件已经有可展示的面板（loading 屏也算） */
-      this.triggerEvent('ready', { total: 0, hasMore: true })
+      this.triggerEvent('ready', {})
       /** ⭐ `locked-id` 非空 ⇒ 锁定到这一句；否则走正常推荐流 */
       if (this.data.lockedId) void this.loadLocked(this.data.lockedId)
       else void this.loadFirst()
@@ -2605,11 +2612,11 @@ Component({
          * ⭐ 对外通知（埋点 / 后续浮层）。
          * ⚠️ 请求本身留在组件里：收藏状态与滑屏数据同源，失败要回滚的是组件手里那份。
          */
-        this.triggerEvent('favchange', { articleId: id, fav: want })
+        /* 收藏写入在组件内部完成；失败会回滚，页面无需知道 */
       } catch (err) {
         this.data.scratch.fav[id] = !want
         this.patchSlide(index, { fav: !want })
-        this.triggerEvent('favchange', { articleId: id, fav: !want })
+        /* 同上：失败回滚也留在组件里 */
         this.toast((err as Error).message || '收藏没成功')
       }
     },
@@ -3487,16 +3494,24 @@ Component({
      *    页面保留 `<nav-bar>`，而"滑动时整段淡出"的手势在组件里 ——
      *    页面没有别的途径拿到透明度，不传就会变成"顶部导航在滑屏时不跟着淡"。
      */
+    /**
+     * ⭐ **主题 ⇒ 页面**（用户 2026-12-06 梳理后：配色与"导航该不该淡出"是两件事）。
+     *
+     * · `theme`：这一句的底色/字色 + 标题（页面据此设 nav 的文字色与标题）；
+     * · `chrome`：**导航条该有多透明**（滑动过阈值时整段淡出）。
+     *   ⚠️ 手势在组件里（滑屏是 player 的事），所以它只能由组件报；
+     *      但透明度是**导航条**的属性，不能混进"主题"里 —— 两者变化时机完全不同。
+     */
     emitTheme() {
       if (!this.data.scratch.booted) return
       const title = String(this.data.curCategory || '') || BRAND.name
-      this.triggerEvent('themechange', {
-        bg: this.data.activeBg,
-        fg: this.data.activeFg,
-        title,
-        chrome: this.data.chromeOpacity,
-        chromeAnim: this.data.chromeAnim,
-      })
+      this.triggerEvent('theme', { bg: this.data.activeBg, fg: this.data.activeFg, title })
+    },
+
+    /** 导航条透明度（只由滑动手势驱动） */
+    emitChrome() {
+      if (!this.data.scratch.booted) return
+      this.triggerEvent('chrome', { opacity: this.data.chromeOpacity, anim: this.data.chromeAnim })
     },
 
     /**
@@ -3522,7 +3537,7 @@ Component({
 
     /** ⭐ 首批可展示（或首批明确失败）⇒ 页面收起页面级 loading */
     emitReady() {
-      this.triggerEvent('ready', { total: Number(this.data.poolTotal) || 0, hasMore: !!this.data.hasMore })
+      this.triggerEvent('ready', {})
     },
 
     /** ⭐ 统一吐司（组件内部**不自己** wx.showToast —— 原生吐司每页只有一个） */

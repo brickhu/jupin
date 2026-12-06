@@ -215,22 +215,27 @@ Page({
   },
 
   onPlayerTheme(e: WechatMiniprogram.CustomEvent) {
-    const d = (e.detail || {}) as {
-      bg?: string
-      fg?: string
-      title?: string
-      chrome?: number
-      chromeAnim?: boolean
-    }
+    const d = (e.detail || {}) as { bg?: string; fg?: string; title?: string }
     const patch: Record<string, unknown> = {}
     if (typeof d.fg === 'string' && d.fg && d.fg !== this.data.activeFg) patch.activeFg = d.fg
-    if (typeof d.chrome === 'number' && d.chrome !== this.data.chromeOpacity) patch.chromeOpacity = d.chrome
-    if (typeof d.chromeAnim === 'boolean' && d.chromeAnim !== this.data.chromeAnim) patch.chromeAnim = d.chromeAnim
     if (typeof d.title === 'string' && d.title) {
       if (d.title !== this.data.navTitle) patch.navTitle = d.title
       const cat = d.title === BRAND.name ? '' : d.title
       if (cat !== this.data.category) patch.category = cat
     }
+    if (Object.keys(patch).length > 0) this.setData(patch)
+  },
+
+  /**
+   * ⭐ **导航条透明度**（滑动过阈值时整段淡出）。
+   * ⚠️ 与 `theme` 分开：手势在组件里，但透明度是导航条自己的属性，
+   *    两者的变化时机完全不同（配色随句子变，透明度随手指变）。
+   */
+  onPlayerChrome(e: WechatMiniprogram.CustomEvent) {
+    const d = (e.detail || {}) as { opacity?: number; anim?: boolean }
+    const patch: Record<string, unknown> = {}
+    if (typeof d.opacity === 'number' && d.opacity !== this.data.chromeOpacity) patch.chromeOpacity = d.opacity
+    if (typeof d.anim === 'boolean' && d.anim !== this.data.chromeAnim) patch.chromeAnim = d.anim
     if (Object.keys(patch).length > 0) this.setData(patch)
   },
 
@@ -341,15 +346,6 @@ Page({
     const articleId = String((e.detail as { articleId?: string } | undefined)?.articleId || '')
     if (!articleId) return
     void go(ROUTES.leaderboard.url + '?articleId=' + encodeURIComponent(articleId))
-  },
-
-  /**
-   * ⭐ 收藏状态变了。
-   * ⚠️ **收藏请求本身留在组件里**：收藏状态与滑屏数据同源，失败要回滚组件那份；
-   *    这里只是对外通知（埋点 / 后续浮层都能挂在这）。
-   */
-  onPlayerFav(e: WechatMiniprogram.CustomEvent) {
-    void e
   },
 
   /** ⭐ 组件内部不弹原生吐司（每页只有一个），统一由页面弹 */
