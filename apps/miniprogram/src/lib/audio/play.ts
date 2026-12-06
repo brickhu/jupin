@@ -318,8 +318,6 @@ export function playAudioUrl(
 
   return new Promise<void>((resolve, reject) => {
     let settled = false
-    /** ⭐ 这次播放是否已经在"出声之后"做过一次位置复位（见 onPlay 的说明） */
-    let seekCorrected = false
     /** ⚠️ 兜底确认定时器：不论哪条路先 settle，都必须停掉它 */
     let confirmTimer: ReturnType<typeof setInterval> | null = null
     const settle = (fn: () => void) => {
@@ -358,7 +356,15 @@ export function playAudioUrl(
        *    还可能触发引擎错误（那个「原声加载失败」的 toast）。
        * ⇒ 位置复位统一放到 `onPlay`（已经出声之后），见那里的说明。
        */
-      if (!segment) a.startTime = 0
+      if (!segment) {
+        a.startTime = 0
+        /** ⭐ 兜底复位：canplay 之后、play 之前（此时 src 一定合法） */
+        try {
+          a.currentTime = 0
+        } catch {
+          /* 忽略：上面已尝试过 */
+        }
+      }
       start()
     })
     a.onPlay(() => {
@@ -375,23 +381,13 @@ export function playAudioUrl(
        *    把位置拉回开头（最多听到几十毫秒的旧位置，用户感知上是"从头开始"）。
        * ⚠️ 只对"整条播放且换了源"做，且每次播放只做一次。
        */
-      if (!segment && srcChanged && !seekCorrected) {
-        seekCorrected = true
-        /**
-         * ⭐ **复位用 `currentTime = 0`**（官方文档：基础库 2.26.2 起 `currentTime`
-         *    可读可写，"改变 currentTime 值等同于调用 seek"）。当前项目基础库 3.18.2。
-         *    ⚠️ 比 `seek()` 更直接：`seek` 在部分时机被忽略，而属性赋值是文档推荐的写法。
-         */
-        try {
-          a.currentTime = 0
-        } catch {
-          try {
-            a.seek(0)
-          } catch {
-            /* 都不行就交给墙钟兜底 */
-          }
-        }
-      }
+      /**
+       * ⚠️⚠️ **这里不再做复位**（用户 2026-12-07 指出：error 是我自己制造的）。
+       *    在 `onPlay`（引擎刚进入播放状态）里给 `currentTime` 赋值/seek，
+       *    原生层会偶发返回 `operateAudio:fail`（就是那条"标准音失败（-1）"）。
+       *    复位已经在 **播放之前** 做过（设好 src 时 + canplay 时各一次），
+       *    出声之后只回报事件，不再碰引擎。
+       */
       settle(() => {
         resolve()
       })
@@ -452,6 +448,18 @@ export function playAudioUrl(
      * 文档：https://developers.weixin.qq.com/miniprogram/dev/api/media/audio/InnerAudioContext.html
      */
     if (activeSrc !== src) a.src = src
+    /**
+     * ⭐ **设好 src 就复位一次**（官方文档：`currentTime` 在 src 合法时可读可写，
+     *    赋值等同 `seek`；基础库 2.26.2+，本项目 3.18.2）。
+     * ⚠️ 只在播放**之前**做 —— 出声后再动引擎会偶发 `operateAudio:fail`。
+     */
+    if (!segment) {
+      try {
+        a.currentTime = 0
+      } catch {
+        /* 不行就等 canplay 那一次 */
+      }
+    }
     /** ⭐ 只有标准音这一个播放器维护 activeSrc；提示音是另一套实例，绝不能写它 */
     activeSrc = src
     // ⚠️ 兜底：部分机型不触发 canplay
