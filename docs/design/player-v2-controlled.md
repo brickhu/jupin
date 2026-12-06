@@ -35,8 +35,12 @@ v2 之后：
 |---|---|---|
 | `playItemInfo` | `PlayItemInfo` | **当前这一句的完整信息**（见 §2.1） |
 | `state` | `'loading' \| 'browsing' \| 'recording' \| 'recorded' \| 'checking' \| 'personalBest'` | 外部决定组件处于哪一态 |
-| `neighbors` | `{ prev?: string; next?: string }` | 可选：上/下句 id（用于预渲染与手势提示） |
-| `activeWord` | `number` | 可选：外部驱动的逐词高亮下标（不传则由组件按播放进度自己算） |
+
+⚠️ **只有这两个属性**。
+· 上/下句不通过属性传 —— 手势结束时由 `onSweeped` 的载荷返回 { prev, next }，
+  外部据此 `setData(playItemInfo)`（用户 2026-12-06 定）；
+· **逐词高亮（`activeWord`）不是属性**：它完全由**组件内部的播放进度**决定
+  （`positionMs` + 时间戳），外部无从、也不该驱动它。
 
 ### 2.1 `PlayItemInfo`
 
@@ -90,21 +94,45 @@ interface PlayItemInfo {
 | `onAudioPause` | `{ articleId, positionMs }` | 记录"停在哪" |
 | `onAudioStop` | `{ articleId }` | 清理播放态 |
 | `onLoading` | `{ articleId }` | 外部开始拉这一句的数据 |
-| `onStateChange` | `{ state, articleId, payload }` | **核心**：`payload` 在不同状态下携带不同东西（见 §4.1） |
+| `onStateChange` | 见 §4.2（统一入口，`kind` 区分） | **核心**：状态变化与交互意图都走这一条 |
 | `onThemeChange` | `{ bg, fg, title }` | 外部更新导航条主题 |
 | `onWordTap` | `{ articleId, word, index }` | 外部打开词卡 |
-| `onError` | `{ articleId, stage: 'audio' \| 'record' \| 'render', message }` | 外部决定重试/跳过 |
 
-### 4.1 `onStateChange` 的 payload
+### 4.1 `onSweeped` 的载荷
 
-| state | payload |
-|---|---|
-| `loading` | `{}`（外部正在拉数据） |
-| `browsing` | `{}` |
-| `recording` | `{ startedAt }` |
-| `recorded` | `{ tempFilePath, durationMs, levelPeak }` |
-| `checking` | `{ tempFilePath, durationMs, articleId, wordScores?, startMs?, endMs? }` → **外部调全局提测** |
-| `personalBest` | `{ articleId }` → 外部拉最佳得分详情 |
+```ts
+onSweeped({ direction: 'up' | 'down', articleId, prev: string | null, next: string | null })
+```
+· `articleId` = **刚才那一句**（离开的）；
+· `prev` / `next` = 组件当前手里的相邻句 id（可能为 null）——
+  外部据此决定"是复用已有数据，还是去拉新的"；
+· 然后外部 `setData({ playItemInfo, state })` 把新的一句喂进来。
+
+### 4.2 `onStateChange`（统一入口，`kind` 区分）
+
+```ts
+type PlayerEvent =
+  // ① 状态（六态）
+  | { kind: 'state'; state: PlayerState; articleId: string; payload?: object }
+  // ② 交互意图（用户要求统一收在这一条里）
+  | { kind: 'favorite'; articleId: string; fav: boolean }
+  | { kind: 'retry'; articleId: string; stage: 'audio' | 'record' | 'render' }
+  | { kind: 'error'; articleId: string; stage: 'audio' | 'record' | 'render'; message: string }
+  | { kind: 'recordCancel'; articleId: string }
+```
+
+| kind | 额外载荷 | 外部据此做什么 |
+|---|---|---|
+| `state: 'loading'` | — | 开始拉这一句的数据 |
+| `state: 'browsing'` | — | 可播可滑 |
+| `state: 'recording'` | `{ startedAt }` | （一般只是记录） |
+| `state: 'recorded'` | `{ tempFilePath, durationMs, levelPeak }` | 显示"提交检测" |
+| `state: 'checking'` | `{ tempFilePath, durationMs, wordScores?, startMs?, endMs? }` | **调全局提测** |
+| `state: 'personalBest'` | `{ articleId }` | 拉最佳得分详情 |
+| `favorite` | `fav` | 调收藏接口；失败可回滚（再 setData `playItemInfo.fav`） |
+| `retry` | `stage` | 重新下载音频 / 重新录制 / 重新渲染 |
+| `error` | `stage` + `message` | 决定是否自动下一句 |
+| `recordCancel` | — | 清掉临时录音 |
 
 ---
 
@@ -146,9 +174,9 @@ interface PlayItemInfo {
 | 失败重试 / 跳过下一句 | 外部控制器 | `onError` 里决定 |
 | 上/下句 id（`neighbors`） | 外部控制器 | 组件据此做手势提示 |
 
-**新增事件**（补用户列举）：
-`onFavorite { articleId }`、`onRecordStart { articleId }`、`onRecordEnd { ... }`、
-`onRecordCancel { articleId }`、`onRetry { articleId }`。
+**这些不新增事件**（用户 2026-12-06 定）：收藏 / 录音取消 / 重试 / 错误
+全部并入 `onStateChange`，用 `kind` 区分（见 §4.2）——
+每多一个事件就多一条跨组件通道，而它们的性质都是"组件发生了某事，请外部处理"。
 
 ---
 
