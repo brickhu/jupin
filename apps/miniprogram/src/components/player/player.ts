@@ -228,17 +228,6 @@ function mmss(ms: number): string {
 
 function newScratch() {
   return {
-    /** ⭐ 直接跟 InnerAudioContext 的节拍器（高亮 + 三原色，见 startAudioTick） */
-    audioTick: null as ReturnType<typeof setInterval> | null,
-    audioTickInfo: null as PlayItemInfo | null,
-    audioTickAt: 0,
-    audioTickFrom: 0,
-    /** ⭐ 临时：屏幕调试行（定位回刷问题，确认后删） */
-    dbg: '',
-    /** 上一帧读到的引擎位置（用来判断"声音是不是真的在走"，见 applyAudioFrame） */
-    audioTickLastReal: -1,
-    /** 连续几帧"引擎不在响"（见 applyAudioFrame 的说明） */
-    audioTickSilent: 0,
     /** ⭐ 外部提前调 `play()` 时先记下位置，等这一屏切开再真播（见 play 的说明） */
     pendingPlayFrom: null as number | null,
     /** ⭐ 手指是否还在屏上：`transition` 只在 true 时对外报 touchmove（见 onFeedTransition） */
@@ -467,11 +456,19 @@ Component({
          *    引擎的 `paused` 标志在部分机型/时机不可靠。
          * ⇒ 两者取或：`状态是 playing` 或 `引擎报告在响`。
          */
-        const audible = st.status === 'playing' || isAudioPlaying()
+        /**
+         * ⚠️⚠️ **一切都以播放器状态为准，不读引擎的 currentTime / paused**
+         *    （用户 2026-12-06 截图：声音在放，但 `currentTime` 恒 0、`paused` 恒 true）。
+         *    播放器自己的位置有**墙钟兜底**（lib/player 的 currentMs），它就是为这种机型写的。
+         */
+        const audible = st.status === 'playing'
         const fallbackWord = this.wordIndexAt(item, st.positionMs)
-        if (st.words > 0 && st.status !== 'idle' && item) {
-          /** ⭐ 与节拍器同一口径：按位置直接算，不做"只许前进"的守卫（见 applyAudioFrame） */
-          const word2 = Math.max(st.wordIndex, fallbackWord)
+        if (st.status === 'playing' && item) {
+          /**
+           * ⭐ **词下标 = 位置 vs 时间戳**（用户 2026-12-06 定的口径），
+           *    位置用播放器的 `positionMs`（它自带墙钟兜底），不读引擎。
+           */
+          const word2 = this.wordIndexAt(item, st.positionMs)
           if (this.data.activeWord !== word2) this.setData({ activeWord: word2 })
         } else if (st.status === 'idle') {
           /** 停播（换句 / 主动停）⇒ 清掉高亮 */
@@ -486,34 +483,18 @@ Component({
            */
           stdTrackId: st.articleId || '',
         }
-        /** ⭐ 引擎在响 ⇒ 保证节拍器在跑（幂等），并用它接管高亮/亮度 */
-        if (audible && item && !item.ending) {
-          if (this.data.scratch.audioTick === null) this.startAudioTick(item, Math.round(playbackTime() * 1000))
-        }
+
         if (st.status === 'playing' || st.status === 'paused') {
           patch.slideLoading = false
           patch.npBuffering = false
         }
         if (!audible) {
-          /**
-           * ⭐ **确实没在响**（引擎说了）⇒ 三原色归零、节拍器退出。
-           *    拖动暂停后光还亮着 100% 就是这里漏了；现在以引擎为准。
-           */
-          this.stopAudioTick()
+          /** ⭐ 没在响（播放器状态说了）⇒ 三原色归零 */
           patch.npLevel = 0
         }
         if (st.status === 'playing') {
           patch.npBreath = !st.hasEnvelope
           patch.npLevel = Math.round(Math.sqrt(Math.max(0, Math.min(1, st.level))) * 100) / 100
-          /**
-           * ⭐⭐ **听到 playing 就把"跟音频的节拍器"重新武装**（幂等）。
-           *    这是最可靠的一处：不管 `play()` 有多少条路径、回刷时序怎么变，
-           *    只要引擎真的在响，这条 emit 就会到（它是引擎回调触发的）。
-           */
-          const cur = this.data.scratch.item
-          if (cur && cur.articleId === st.articleId && this.data.scratch.audioTickInfo?.articleId !== st.articleId) {
-            this.startAudioTick(cur, st.positionMs)
-          }
         }
         this.setData(patch)
         /** 音频失败 = 界面上要有的状态（不是只写 console） */
@@ -546,20 +527,6 @@ Component({
             message: st.error || '原声加载失败',
           })
         }
-      })
-
-      /**
-       * ⭐⭐ **引擎真正出声的那一刻 ⇒ 武装"跟音频"的节拍器**（用户 2026-12-06）。
-       *    这是唯一与"回弹 / 回刷 / 暂停后继续"全都无关的起点：
-       *    只要 `InnerAudioContext` 出声，高亮与三原色就一定开始跟。
-       */
-      setAudioStartHandler(() => {
-        if (s.destroyed) return
-        const cur = this.data.scratch.item
-        if (!cur || cur.ending) return
-        const ms = Math.max(0, Math.round(playbackTime() * 1000))
-        if (this.data.scratch.audioTickInfo?.articleId === cur.articleId && this.data.scratch.audioTick !== null) return
-        this.startAudioTick(cur, ms)
       })
 
       /** **缓冲中**：整块词区做呼吸，且不进入逐词置灰 */
@@ -597,7 +564,6 @@ Component({
     teardown() {
       const s = this.data.scratch
       s.destroyed = true
-      this.stopAudioTick()
       s.unsubPlayer?.()
       s.unsubPlayer = null
       s.unsubBuffer?.()
@@ -1030,136 +996,34 @@ Component({
       ).then(() => {
         const s = this.data.scratch
         if (s.destroyed) return
-        /** 起播期间用户已经换句 / 停了 ⇒ 不要用上一句的结果去写状态 */
+        /**
+         * ⭐⭐ **起播成功 ⇒ 界面立刻进入"在播"**
+         *    （用户 2026-12-06：点一下屏幕才亮；以及回刷后不跟）。
+         *    ⚠️ 这里只落"离散状态"，**位置/词下标交给播放器状态订阅** ——
+         *    本机实测引擎的 `currentTime`/`paused` 不可靠，位置必须用
+         *    播放器那条**带墙钟兜底**的 `positionMs`。
+         */
         if (s.item?.articleId !== info.articleId) return
         const at = Math.max(0, Number(fromMs) || 0)
-        this.setData({ npBuffering: false, slideLoading: false })
-        /** ⭐ 起播成功 ⇒ 界面开始**直接跟引擎**（高亮 + 三原色） */
-        this.startAudioTick(info, at)
-      })
-    },
-
-    /**
-     * ⭐⭐ **界面直接跟 `InnerAudioContext` 的节拍器**（用户 2026-12-06 定的思路）。
-     *
-     * 逐词高亮与底部三原色**只**依赖"引擎在不在播 + 播到哪"：
-     * · 位置：优先读引擎的 `playbackTime()`，读不到（部分机型会冻住）就用本地墙钟；
-     * · 在不在播：`isAudioPlaying()`。
-     *
-     * ⚠️⚠️ 为什么不走播放器状态事件：回刷 / 连滑时状态同步一旦漏一次，
-     *    这两个效果就**同时**死掉（它们同源）。这里改成"只要引擎在响，界面就跟"，
-     *    状态机只负责它擅长的部分（暂停/错误/停止）。
-     */
-    startAudioTick(info: PlayItemInfo, fromMs: number): void {
-      const s = this.data.scratch
-      /**
-       * ⚠️⚠️ **空 id 的 item 不算数**（用户 2026-12-06 截图：`item=--`、`ms=5`）。
-       *    占位屏 / 收尾屏的 articleId 是空串，用它起节拍器会永远算不出词下标；
-       *    更糟的是它让"是否同一句"的判据永远不成立 ⇒ 每帧重启节拍器 ⇒ 位置永远 0。
-       */
-      if (!info.articleId) return
-      /** 同一句已经在跑 ⇒ 只把起点对齐，不重置定时器（否则位置会被反复拉回 0） */
-      if (s.audioTick !== null && s.audioTickInfo?.articleId === info.articleId) {
-        s.audioTickFrom = Math.max(0, Number(fromMs) || 0)
-        s.audioTickAt = Date.now()
-        return
-      }
-      this.stopAudioTick()
-      /**
-       * ⭐ **每次起播都把逐词下标清零重来**：回刷/重播时要能从第一个词重新点亮。
-       * （现在没有"只许前进"的守卫，这里只是让界面立刻回到"一个词都没读"的状态。）
-       */
-      if (this.data.activeWord !== -1) this.setData({ activeWord: -1 })
-      s.audioTickInfo = info
-      s.audioTickAt = Date.now()
-      s.audioTickFrom = Math.max(0, Number(fromMs) || 0)
-      /** 立刻落一次（不等第一个 80ms），起播瞬间就该有光/有第一个词 */
-      this.applyAudioFrame()
-      s.audioTick = setInterval(() => this.applyAudioFrame(), 80)
-    },
-
-    stopAudioTick(): void {
-      const s = this.data.scratch
-      if (s.audioTick !== null) {
-        clearInterval(s.audioTick)
-        s.audioTick = null
-      }
-      s.audioTickInfo = null
-    },
-
-    applyAudioFrame(): void {
-      const s = this.data.scratch
-      const info = s.audioTickInfo
-      if (s.destroyed || !info) return
-      /**
-       * ⚠️ 引擎不在响 ⇒ **自己停掉**（暂停/结束/被系统打断都算）：
-       *    界面该停在"暂停"的样子由状态机负责；节拍器继续跑只是白耗电。
-       *    下次 `play()` 会重新启动它。
-       */
-      const realEarly = Math.round(playbackTime() * 1000)
-      /**
-       * ⭐ **"在响"的判据 = 引擎说在响 或 位置在前进**（用户 2026-12-06）。
-       *    `InnerAudioContext.paused` 在部分机型上不可靠（异步翻 / 干脆一直是 true），
-       *    而"currentTime 涨了"是**声音真的在走**的铁证。
-       * ⚠️ 也不能一次采样就退出：起播瞬间 `paused` 还没翻过来，连续静音 5 帧（约 400ms）
-       *    才认定确实没在放。
-       */
-      const advancing = realEarly > s.audioTickLastReal
-      if (!isAudioPlaying() && !advancing) {
-        s.audioTickSilent += 1
-        if (s.audioTickSilent >= 5) this.stopAudioTick()
-        return
-      }
-      s.audioTickSilent = 0
-      if (advancing) s.audioTickLastReal = realEarly
-      /** ⭐ 位置以引擎为准（墙钟只在引擎读不出来时兜底） */
-      const real = Math.round(playbackTime() * 1000)
-      const wall = s.audioTickFrom + (Date.now() - s.audioTickAt)
-      /** 取较大的那个：引擎值冻住时靠墙钟继续走（同 lib/player 的做法） */
-      const ms = Math.max(real, wall, s.audioTickFrom)
-      const word = this.wordIndexAt(info, ms)
-      /** 响度：有包络就查表，没有就交给呼吸动画 */
-      const levels = info.timing?.levels
-      const frameMs = info.timing?.frameMs ?? 0
-      let level = 0
-      if (Array.isArray(levels) && levels.length > 0 && frameMs > 0) {
-        const fi = Math.min(levels.length - 1, Math.max(0, Math.floor(ms / frameMs)))
-        level = Math.max(0, Math.min(1, Number(levels[fi]) || 0))
-      }
-      /**
-       * ⭐⭐ **直接按"引擎位置 vs 词的时间戳"决定样式**（用户 2026-12-06 定的口径）。
-       *    之前走 `patchActiveWord` 有个"同一句只许前进"的守卫 ——
-       *    它既挡不住闪烁（闪烁的根因是节拍器被反复重启），又会在回刷/重播时把下标锁死。
-       *    现在按位置**直接算、直接写**：还没读到的词（index > activeWord）就是 50%。
-       */
-      if (this.data.activeWord !== word) this.setData({ activeWord: word })
-      /** ⭐ 临时：屏幕调试行 */
-      this.setData({
-        dbg:
-          'w=' + word + ' aw=' + this.data.activeWord +
-          ' item=' + info.articleId.slice(0, 4) +
-          ' paused=' + (this.data.paused ? 1 : 0) +
-          ' ms=' + ms + ' real=' + realEarly,
-      })
-      this.setData({
-        stdPlayingId: info.articleId,
-        stdTrackId: info.articleId,
-        playingId: info.articleId,
-        paused: false,
-        npBreath: !(Array.isArray(levels) && levels.length > 0),
-        npLevel: level > 0 ? Math.round(Math.sqrt(level) * 100) / 100 : 0,
+        this.setData({
+          stdPlayingId: info.articleId,
+          stdTrackId: info.articleId,
+          playingId: info.articleId,
+          paused: false,
+          npBuffering: false,
+          slideLoading: false,
+          activeWord: this.wordIndexAt(info, at),
+        })
       })
     },
 
     /** 暂停（保留位置） */
     pause(): void {
-      this.stopAudioTick()
       pause()
     },
 
     /** 停止（位置清零） */
     stop(): void {
-      this.stopAudioTick()
       stopPlayer()
     },
 
