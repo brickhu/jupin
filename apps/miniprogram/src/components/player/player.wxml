@@ -45,16 +45,16 @@
           </view>
         </view>
       </view>
-      <view wx:else class="sl" style="background:{{phase !== 'idle' ? 'var(--tk-page, #ffffff)' : (!item.loading && index === cur ? item.bg : activeBg)}};color:{{phase !== 'idle' ? 'var(--tk-page-on, #131311)' : (!item.loading && index === cur ? item.fg : activeFg)}};padding-top:{{navTop}}px"
+      <view wx:else class="sl" style="background:{{phase !== 'idle' ? 'var(--tk-page, #ffffff)' : (index === cur && (screen === 'ready' || screen === 'paused') ? item.bg : activeBg)}};color:{{phase !== 'idle' ? 'var(--tk-page-on, #131311)' : (index === cur && (screen === 'ready' || screen === 'paused') ? item.fg : activeFg)}};padding-top:{{navTop}}px"
             bindtap="onSlideTap">
         <!-- ⭐ 这一屏的数据还没齐（等外部 state='browsing'）⇒ 居中转圈 -->
-        <view wx:if="{{item.loading || index !== cur}}" class="sl-load">
+        <view wx:if="{{index !== cur || screen === 'waiting' || screen === 'idle'}}" class="sl-load">
           <view class="sl-load-spin rc-spin"></view>
         </view>
         <!-- ⭐ 原声播放期间：整屏一层很淡的呼吸光 -->
         <view class="pulse {{playingId === item.articleId ? 'pulse-on' : ''}}"></view>
         <!-- ⭐ 正文淡入：loading 屏 → 句子，内容从 0% 过渡到 100% -->
-        <view wx:if="{{!item.loading && index === cur}}" class="sl-body sl-body-in" style="padding-top:{{item.bodyTopRpx}}rpx">
+        <view wx:if="{{index === cur && (screen === 'ready' || screen === 'paused')}}" class="sl-body sl-body-in" style="padding-top:{{item.bodyTopRpx}}rpx">
           <view class="sl-words {{phase === 'checking' ? 'sl-words-dim' : ''}} {{phase === 'checking' ? 'sl-words-scan' : ''}} {{npBuffering && phase === 'idle' ? 'sl-words-buffering' : ''}}">
             <view wx:for="{{item.parts}}" wx:for-item="p" wx:key="index" class="sl-token"
                   style="font-size:{{item.fontRpx}}rpx">
@@ -64,7 +64,7 @@
                 · 播放中 / 暂停中才这样做；播完（activeWord 复位）⇒ 全部 100%
               -->
               <text wx:if="{{p.word}}"
-                    class="sl-word {{activeWord >= 0 && index > activeWord ? 'sl-word-dim' : ''}} {{playing && index === activeWord ? 'sl-word-read' : ''}} {{phase === 'pb' && item.articleId === checkArticleId ? checkWordCls[index] : ''}}"
+                    class="sl-word {{activeWord >= 0 && index > activeWord ? 'sl-word-dim' : ''}} {{screen === 'ready' && index === activeWord ? 'sl-word-read' : ''}} {{phase === 'pb' && item.articleId === checkArticleId ? checkWordCls[index] : ''}}"
                     data-wi="{{index}}" catchtap="onWordTap">{{p.word}}</text>
               <text wx:if="{{p.trail}}" class="sl-punct">{{p.trail}}</text>
             </view>
@@ -82,7 +82,7 @@
                 style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">{{activeIpa}}</text>
 
           <!-- ⭐ 译文下面一行：左 = 头像堆叠 + 「N 人朗读」+ ›；右 = 收藏 / 分享 -->
-          <view wx:if="{{phase === 'idle' && !item.loading && index === cur}}" class="sl-foot" style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">
+          <view wx:if="{{phase === 'idle' && index === cur && (screen === 'ready' || screen === 'paused')}}" class="sl-foot" style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">
             <view class="sl-people" catchtap="onOpenBoard">
               <!-- 头像槽位：骨架一直垫在下面，头像加载完盖上去（不会因为人数晚到而跳） -->
               <view wx:if="{{item.avaItems.length > 0}}" class="sl-stack">
@@ -123,7 +123,7 @@
     ⭐⭐ 原声播放时：底部的三团光，各自有周期/方向/相位都不同的自运动；
        包络亮度由外层统一驱动（没有包络的句子走呼吸动画）。
   -->
-  <view class="np-glow {{playing ? 'np-glow-on' : ''}} {{npBreath ? 'np-glow-breath' : ''}}"
+  <view class="np-glow {{screen === 'ready' ? 'np-glow-on' : ''}} {{npBreath ? 'np-glow-breath' : ''}}"
         style="--np-opacity:{{npLevel}};--np-c1:{{glowColors[0]}};--np-c2:{{glowColors[1]}};--np-c3:{{glowColors[2]}}">
     <view class="np-blob np-blob-1"></view>
     <view class="np-blob np-blob-2"></view>
@@ -135,7 +135,7 @@
         state='browsing' ⇒ 直接渲染目标态，再做 0→100% 淡入。
   -->
   <view wx:if="{{slides.length > 0 && !onEnding && phase === 'idle'}}" class="dock"
-        style="color:{{dockFg}};--dock-bg:{{dockBg}};opacity:{{dockReady && !slideLoading ? chromeOpacity : 0}}">
+        style="color:{{dockFg}};--dock-bg:{{dockBg}};opacity:{{dockReady && (screen === 'ready' || screen === 'paused') ? chromeOpacity : 0}}">
     <view wx:if="{{!dockReady}}" class="dock-skeleton"></view>
     <view wx:elif="{{!dockJoined && !dockPendingText}}" class="cta" style="background:{{dockFg}};color:{{dockBg}}" bindtap="onRecord">
       <ui-icon class="cta-ic" name="material-symbols:mic-outline" />
