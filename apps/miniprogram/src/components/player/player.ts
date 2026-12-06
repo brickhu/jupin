@@ -233,6 +233,8 @@ function newScratch() {
     audioTickInfo: null as PlayItemInfo | null,
     audioTickAt: 0,
     audioTickFrom: 0,
+    /** 当前 activeWord 属于哪一句（换句才允许重置，见 patchActiveWord） */
+    activeWordFor: '',
     /** 连续几帧"引擎不在响"（见 applyAudioFrame 的说明） */
     audioTickSilent: 0,
     /** ⭐ 外部提前调 `play()` 时先记下位置，等这一屏切开再真播（见 play 的说明） */
@@ -458,11 +460,14 @@ Component({
          */
         const audible = isAudioPlaying()
         const fallbackWord = this.wordIndexAt(item, st.positionMs)
+        if (st.words > 0 && st.status !== 'idle' && item) {
+          this.patchActiveWord(item.articleId, Math.max(st.wordIndex, fallbackWord))
+        } else if (st.status === 'idle') {
+          /** 停播（换句 / 主动停）才允许把高亮清掉 */
+          this.data.scratch.activeWordFor = ''
+          if (this.data.activeWord !== -1) this.setData({ activeWord: -1 })
+        }
         const patch: Record<string, unknown> = {
-          activeWord:
-            st.words > 0 && st.status !== 'idle'
-              ? Math.max(st.wordIndex, fallbackWord)
-              : -1,
           paused: !audible,
           playingId: audible && item ? item.articleId : '',
           stdPlayingId: audible && item ? item.articleId : '',
@@ -729,6 +734,30 @@ Component({
           })
         }
       }
+    },
+
+    /**
+     * ⭐⭐ **写"读到第几个词"的唯一入口**（用户 2026-12-06：读到那个词反复放大缩小闪）。
+     *
+     * 闪的原因是 `activeWord` **来回跳**：它有两条写入路径（播放器状态订阅、
+     * 跟音频的节拍器），两次算出来的值差 1 时，`.sl-word-read` 就会在两个词之间
+     * 反复挂/摘 —— 而它带的是"入场缩放"动画，每次挂上都会从头放大一次。
+     *
+     * ⇒ 同一句之内**只许前进**（新值必须大于当前值才写）；
+     *   只有换句（`articleId` 变了）或停播才允许重置成 -1。
+     */
+    patchActiveWord(articleId: string, word: number): void {
+      const s = this.data.scratch
+      if (s.activeWordFor !== articleId) {
+        s.activeWordFor = articleId
+        if (this.data.activeWord !== -1) this.setData({ activeWord: -1 })
+      }
+      const cur = this.data.activeWord
+      /** ⚠️ 不能用 `Number(word) || -1`：**词下标 0 会被当成假值变成 -1**（第一个词永远不亮） */
+      const raw = Number(word)
+      const next = Number.isFinite(raw) ? Math.max(-1, raw) : -1
+      if (next <= cur) return
+      this.setData({ activeWord: next })
     },
 
     /**
@@ -1101,11 +1130,11 @@ Component({
         const fi = Math.min(levels.length - 1, Math.max(0, Math.floor(ms / frameMs)))
         level = Math.max(0, Math.min(1, Number(levels[fi]) || 0))
       }
+      this.patchActiveWord(info.articleId, word)
       this.setData({
         stdPlayingId: info.articleId,
         playingId: info.articleId,
         paused: false,
-        activeWord: word,
         npBreath: !(Array.isArray(levels) && levels.length > 0),
         npLevel: level > 0 ? Math.round(Math.sqrt(level) * 100) / 100 : 0,
       })
