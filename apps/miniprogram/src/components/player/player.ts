@@ -244,10 +244,6 @@ function newScratch() {
     commitDir: '' as '' | 'up' | 'down',
     /** ⭐ 本次要说：这一屏是不是换了一句（见 applyBrowsing / applyInfoToCurrent） */
     articleChanged: false,
-    /** ⭐ 当前播放器曲目 id（用来判断"刚切到新的一句"，见采样器） */
-    trackId: '',
-    /** ⭐ 切到这一句的时刻（钳制位置读数用，见采样器） */
-    trackAt: 0,
     /** ⭐ 这一屏开始"等音频"的时刻（0 = 没在等；3s 超时兜底，见采样器） */
     waitAudioSince: 0,
     /** ⭐ 已经"出过声"的那一句（出过声之后，暂停/停止都不再算 loading） */
@@ -580,23 +576,7 @@ Component({
           }
         }
         if (playing && cur) {
-          /**
-           * ⚠️⚠️ **刚切到新的一句时，钳制头 300ms 的位置读数**（用户 2026-12-07：
-           *    句 2 播到 0.5s 切句 3，句 3 前 0.5 秒的词全亮；再切句 4 又正常）。
-           *
-           * 成因：音频层在**出声之后**才 `seek(0)`，而播放器墙钟归零也有先后 ——
-           * 组件这几拍读到的 `positionMs` 可能还是上一句的（例如 500）
-           * ⇒ `wordIndexAt` 算出 2 ⇒ 前两个词被判成"已读"。
-           * 这段时间真实位置一定在 0 附近（刚 seek 过）⇒ 读数明显偏大就按第 0 个词算，
-           * 过了 300ms 完全信任真实位置。
-           */
-          if (s.trackId !== st.articleId) {
-            s.trackId = st.articleId
-            s.trackAt = Date.now()
-          }
-          const justStarted = s.trackAt > 0 && Date.now() - s.trackAt < 300
-          const word =
-            justStarted && st.positionMs > 250 ? 0 : this.wordIndexAt(cur, st.positionMs)
+          const word = this.wordIndexAt(cur, st.positionMs)
           if (this.data.activeWord !== word) patch.activeWord = word
           const level = Math.max(0, Math.min(1, Number(st.level) || 0))
           const np = level > 0 ? Math.round(Math.sqrt(level) * 100) / 100 : 0
