@@ -454,7 +454,17 @@
   gap: 8rpx;
   min-width: 0;
 }
-.sl-stack { display: flex; align-items: center; }
+.sl-stack {
+  /**
+   * ⭐ **高度固定 + 行内对齐**（用户 2026-12-06）：
+   *    槽位数按人数预留（见 syncSlides 的 avaItems），所以这里只要保证
+   *    高度不随内容变化 —— 有头像、没头像、占位圈，都是同一行高。
+   */
+  display: flex;
+  align-items: center;
+  height: 40rpx;
+  flex: none;
+}
 .sl-ava {
   width: 40rpx;
   height: 40rpx;
@@ -464,6 +474,11 @@
   background: rgba(255, 255, 255, 0.2);
 }
 .sl-ava:first-child { margin-left: 0; }
+/* 还没拉到头像时占住位置（虚线浅圈，不抢视线） */
+.sl-ava-ph {
+  border: 2rpx dashed rgba(255, 255, 255, 0.45);
+  background: transparent;
+}
 .sl-people-t { font-size: 24rpx; opacity: 0.6; }
 .sl-people-chev { font-size: 24rpx; opacity: 0.5; }
 .sl-acts { display: flex; align-items: center; gap: 8rpx; }

@@ -110,6 +110,13 @@ interface Slide {
   pendingScore: number
   /** ⭐ 参与者头像（最多 5 个，译文下面那行左侧堆叠） */
   avatars: string[]
+  /**
+   * ⭐ **头像槽位**（用户 2026-12-06）：长度 = 需要预留的位置数（最多 4），
+   * 元素为该位置的头像地址；`null` = 还没拉到（画占位圈，占住位置）。
+   * ⚠️ 为什么要它：人数是异步来的，直接渲染真头像会让这一行宽度**一跳一跳**；
+   *    槽位在**切句那一刻**就按人数定好，之后只换"占位圈 ↔ 真头像"。
+   */
+  avaItems: (string | null)[]
   /** ⭐ 「N 人朗读」文案（空 = 还没拉到人数） */
   peopleText: string
   score: number
@@ -177,6 +184,7 @@ function blankSlide(): Slide {
     pending: false,
     pendingScore: 0,
     avatars: [],
+    avaItems: [],
     peopleText: '',
     score: -1,
     scoreText: '',
@@ -1500,6 +1508,16 @@ Page({
        */
       const countKnown = !!record || stats !== null
       const count = record?.participantCount ?? stats?.participantCount ?? 0
+      /**
+       * ⭐⭐ **头像槽位**（用户 2026-12-06）：按人数预留，最多 4 个。
+       *    · 人数已知 ⇒ 预留 min(4, count) 个位置；
+       *    · 已有头像但人数未知 ⇒ 按头像数预留（别把已经能显示的人藏掉）。
+       *    ⚠️ 槽位在**切句这一刻**就定死，之后只做「占位圈 ↔ 真头像」的替换，
+       *       所以这一行的宽度不会因为人数晚到而跳。
+       */
+      const avaList = this.scratch.avatars[card.articleId]?.list ?? []
+      const slots = Math.min(4, countKnown ? count : avaList.length)
+      const avaItems = Array.from({ length: Math.max(slots, Math.min(4, avaList.length)) }, (_, i2) => avaList[i2] ?? null)
       return {
         kind: 'story' as const,
         key: card.articleId,
@@ -1516,7 +1534,8 @@ Page({
         audio: card.audio ? { full: card.audio.full, kind: card.audio.kind } : null,
         durationMs: card.audio?.durationMs ?? 0,
         participantsText: countKnown ? count + ' 人朗读' : '',
-        avatars: this.scratch.avatars[card.articleId]?.list ?? [],
+        avatars: avaList,
+        avaItems,
         peopleText: countKnown ? count + ' 人朗读' : '',
         fontRpx,
         /** ⚠️ 只有**确认过**（有 bestSubmissionId）才算「已参与」—— 三态见 prd */

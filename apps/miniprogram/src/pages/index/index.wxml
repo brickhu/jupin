@@ -106,8 +106,16 @@
           -->
           <view wx:if="{{phase === 'idle' && !item.loading && index === active}}" class="sl-foot" style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">
             <view class="sl-people" data-i="{{index}}" catchtap="onOpenBoard">
-              <view wx:if="{{item.avatars.length > 0}}" class="sl-stack">
-                <image wx:for="{{item.avatars}}" wx:for-item="a" wx:key="*this" class="sl-ava" src="{{a}}" mode="aspectFill" />
+              <!--
+                ⭐ 头像堆栈：**槽位在切句时就按人数预留好**（最多 4 个，用户 2026-12-06）
+                   · 有的位置画真头像，还没拉到的位置画占位圈；
+                   · 容器高度固定、每个槽位宽度固定 ⇒ 这一行不会因为人数晚到而跳。
+              -->
+              <view wx:if="{{item.avaItems.length > 0}}" class="sl-stack">
+                <block wx:for="{{item.avaItems}}" wx:key="index">
+                  <image wx:if="{{item}}" class="sl-ava" src="{{item}}" mode="aspectFill" />
+                  <view wx:else class="sl-ava sl-ava-ph"></view>
+                </block>
               </view>
               <text class="sl-people-t">{{item.peopleText}}</text>
               <ui-icon class="sl-people-chev" name="mdi:chevron-right" />
