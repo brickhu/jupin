@@ -292,8 +292,17 @@ Component({
     swiperJump: 0,
     /** 内部相位（由 props.state 映射）：idle / recording / recorded / checking / pb */
     phase: 'idle' as 'idle' | 'recording' | 'recorded' | 'checking' | 'pb',
-    /** 正在播 / 正在取音的标准音属于哪一句 */
+    /**
+     * ⚠️ 整屏呼吸光用：**标准音或我自己的录音**在播都算（两处写同一个字段会互相清掉，
+     *    所以逐词高亮**不再用它**，见 `stdPlayingId`）。
+     */
     playingId: '',
+    /**
+     * ⭐ **只在"标准音在播/暂停"时等于那一句的 id** —— 逐词高亮的唯一判据。
+     * ⚠️ 与 `playingId` 分开是必须的：`playingId` 会被「用户声音」按钮的播放状态写，
+     *    那个 handler 停一下就会把值清成空串 ⇒ 标准音明明在放，词块却一个字都不亮。
+     */
+    stdPlayingId: '',
     /** 原声是否暂停（保留位置） */
     paused: false,
     /** 原声逐词高亮：当前读到第几个词（-1 = 没有） */
@@ -425,6 +434,7 @@ Component({
               : -1,
           paused: st.status === 'paused',
           playingId: st.status === 'playing' || st.status === 'paused' ? st.articleId : '',
+          stdPlayingId: st.status === 'playing' || st.status === 'paused' ? st.articleId : '',
         }
         if (st.status === 'playing' || st.status === 'paused') {
           patch.slideLoading = false
