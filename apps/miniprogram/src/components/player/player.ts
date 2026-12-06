@@ -246,6 +246,8 @@ function newScratch() {
     articleChanged: false,
     /** ⭐ 这一屏开始"等音频"的时刻（0 = 没在等；3s 超时兜底，见采样器） */
     waitAudioSince: 0,
+    /** ⭐ 进入 ready 的时刻（用于刚进 ready 时钳制位置读数，见采样器） */
+    readyAt: 0,
     /** ⭐ 已经"出过声"的那一句（出过声之后，暂停/停止都不再算 loading） */
     startedFor: '',
     /** ⭐ 唯一的"跟随"采样器（见 boot 里的说明） */
@@ -560,7 +562,18 @@ Component({
         const patch: Record<string, unknown> = {}
         const ready = this.data.screen === 'ready'
         if (ready && sameTrack && cur) {
-          const word = this.wordIndexAt(cur, st.positionMs)
+          /**
+           * ⚠️⚠️ **刚进 ready 的 300ms 内钳制位置读数**（用户 2026-12-07：句 3 的
+           *    前 0.5 秒单词全亮，句 4 正常 —— 偶发）。
+           *    原因是"播放器墙钟归零"与"组件进 ready"之间有时序差：这一拍读到的
+           *    `positionMs` 可能还是上一句的（比如 500），算出来的词下标就对不上。
+           *    音频层已经在出声后 `seek(0)`，所以这段时间真实位置一定是 0 附近；
+           *    ⇒ 读数明显偏大时按 0 处理，过了 300ms 再完全信任。
+           */
+          const justReady = s.readyAt > 0 && Date.now() - s.readyAt < 300
+          /** ⚠️ 刚进 ready 且读数偏大 ⇒ 直接算第 0 个词（`wordIndexAt(0)` 会返回 -1） */
+          const word =
+            justReady && st.positionMs > 250 ? 0 : this.wordIndexAt(cur, st.positionMs)
           if (this.data.activeWord !== word) patch.activeWord = word
           const level = Math.max(0, Math.min(1, Number(st.level) || 0))
           const np = level > 0 ? Math.round(Math.sqrt(level) * 100) / 100 : 0
@@ -685,7 +698,11 @@ Component({
         patch.npLevel = 0
       } else if (next === 'ready') {
         /** 出声 ⇒ 从第一个词开始（真实位置由采样器随后推进） */
-        if (cur !== 'paused') patch.activeWord = 0
+        if (cur !== 'paused') {
+          patch.activeWord = 0
+          /** ⭐ 记下"刚进 ready"的时刻：播放器墙钟可能还没归零（见采样器里的钳制） */
+          this.data.scratch.readyAt = Date.now()
+        }
       } else if (next === 'paused') {
         patch.npLevel = 0
       }
