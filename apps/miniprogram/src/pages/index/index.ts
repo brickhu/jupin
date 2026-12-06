@@ -1934,6 +1934,22 @@ Page({
    *    由 `loadPlayItemInfo` 拉齐后再切开（见 playSlide）。
    */
   /**
+   * ⭐⭐ **改某一屏的字段**（用户 2026-12-06 之后 `slides` 是**子组件的属性**）。
+   *
+   * ⚠️⚠️ 不能再用 `setData({'slides[i].loading': …})` 这种**深层路径**：
+   *    那只是 page 的 data 变了，`<player slides="{{slides}}">` 收到的属性值
+   *    引用没变 ⇒ 子组件不会重渲染（症状：下一句 loading 屏不揭开、收藏不亮）。
+   * ⇒ 统一走这里：**复制数组 + 换掉那一项 + 整体 setData**，属性值是新数组。
+   */
+  patchSlide(index: number, patch: Record<string, unknown>): void {
+    const list = this.data.slides
+    if (!Array.isArray(list) || index < 0 || index >= list.length) return
+    const slides = list.slice()
+    slides[index] = { ...slides[index], ...patch } as never
+    this.setData({ slides })
+  },
+
+  /**
    * ⭐ **"还没有句子时"的占位屏**（用户 2026-12-06）：
    *    它承载 playlist / loadPlayItemInfo 这两段等待，画出来就是**句子面板上的 loading**，
    *    而不是整页白屏。
@@ -2214,9 +2230,9 @@ Page({
        * 就一直保持到揭开那一刻；揭开时再设成新句的主题，由 `.sl` 的 280ms 过渡完成。
        * ⇒ 视觉上：上一句的配色 → （转圈）→ 新句的配色，中途没有白底闪一下。
        */
+      this.patchSlide(active, { loading: true })
       this.setData({
         slideLoading: true,
-        ['slides[' + active + '].loading']: true,
         /** 底部也跟着进入 loading：透明度 0 + 骨架（见 dockReady） */
         dockReady: false,
         dockLoading: true,
@@ -2479,10 +2495,10 @@ Page({
         if (this.scratch.destroyed) return
         const readyId = revealSlide?.articleId ?? ''
         const dockOk = !!readyId && this.dockReadyOf(readyId)
+        this.patchSlide(index, { loading: false })
         this.setData({
           loadingId: '',
           slideLoading: false,
-          ['slides[' + index + '].loading']: false,
           activeBg: revealSlide ? revealSlide.bg : this.data.activeBg,
           activeFg: revealSlide ? revealSlide.fg : this.data.activeFg,
           /** ⭐ 数据齐了 ⇒ 底部此刻才淡入（0 → 100%） */
@@ -2822,12 +2838,12 @@ Page({
     const id = slide.articleId
     const want = !(this.scratch.fav[id] === true)
     this.scratch.fav[id] = want
-    this.setData({ ['slides[' + index + '].fav']: want })
+    this.patchSlide(index, { fav: want })
     try {
       await setFavorite(id, want)
     } catch (err) {
       this.scratch.fav[id] = !want
-      this.setData({ ['slides[' + index + '].fav']: !want })
+      this.patchSlide(index, { fav: !want })
       wx.showToast({ title: (err as Error).message || '收藏没成功', icon: 'none' })
     }
   },
@@ -2843,7 +2859,7 @@ Page({
         .then((on) => {
           this.scratch.fav[id] = on
           const idx = this.data.slides.findIndex((s) => s.articleId === id)
-          if (idx >= 0) this.setData({ ['slides[' + idx + '].fav']: on })
+          if (idx >= 0) this.patchSlide(idx, { fav: on })
         })
         .catch(() => {})
     }
@@ -3164,7 +3180,11 @@ Page({
     if (!Number.isFinite(i) || !Number.isFinite(j)) return
     const url = this.data.slides[i]?.avaItems?.[j]
     if (url) this.scratch.avaLoadedUrls[url] = true
-    this.setData({ ['slides[' + i + '].avaLoaded[' + j + ']']: true })
+    const cur = this.data.slides[i]
+    if (!cur) return
+    const avaLoaded = (cur.avaLoaded ?? []).slice()
+    avaLoaded[j] = true
+    this.patchSlide(i, { avaLoaded })
   },
 
   /** ⭐ 把 store 里的能量/连战同步到导航（动画期间不覆盖能量值） */
