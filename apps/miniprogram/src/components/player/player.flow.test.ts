@@ -13,7 +13,11 @@ let cfg: Record<string, unknown> | null = null
 
 // 播放器引擎全部打桩：这组用例只关心"屏"与事件
 vi.mock('../../lib/audio/play', () => ({
-  playAudioUrl: () => Promise.resolve(),
+  /** ⭐ 记录"引擎当前源"（组件用它确认'响的是这一句'才揭开 loading） */
+  playAudioUrl: (src: string) => {
+    ;(globalThis as { __activeSrc?: string }).__activeSrc = src
+    return Promise.resolve()
+  },
   pauseAudio: () => undefined,
   resumeAudio: () => undefined,
   stopAudio: () => undefined,
@@ -33,6 +37,8 @@ vi.mock('../../lib/audio/play', () => ({
       return (globalThis as { __audible?: boolean }).__audible !== false
     }
   })(),
+
+        currentAudioSrc: () => (globalThis as { __activeSrc?: string }).__activeSrc ?? '',
 }))
 
 function makeInstance(): Record<string, unknown> {

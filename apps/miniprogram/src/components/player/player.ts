@@ -46,6 +46,7 @@ import { formatScore, plainWordsOf } from '@jushuo/shared'
 
 import { navPadTop } from '../../lib/nav'
 import {
+  currentAudioSrc,
   isAudioPlaying,
   playbackTime,
   setAudioStartHandler,
@@ -556,7 +557,15 @@ Component({
          *    ⚠️ 这是**一次性**条件（`revealNow` 会清掉 `revealWaitId`），
          *    所以不会像"每帧派生 loading"那样反复翻转界面。
          */
-        if (playing && cur && s.revealWaitId === cur.articleId) this.revealNow()
+        if (
+          playing &&
+          cur &&
+          s.revealWaitId === cur.articleId &&
+          !!cur.audio?.src &&
+          currentAudioSrc() === cur.audio.src
+        ) {
+          this.revealNow()
+        }
         if (playing && cur) {
           const word = this.wordIndexAt(cur, st.positionMs)
           if (this.data.activeWord !== word) patch.activeWord = word
@@ -584,7 +593,15 @@ Component({
       const stopStart = setAudioStartHandler(() => {
         if (s.destroyed) return
         const cur = s.item
-        if (cur && s.revealWaitId === cur.articleId) this.revealNow()
+        /**
+         * ⚠️⚠️ **必须确认"正在响的就是这一句"**（用户 2026-12-07：loading 中间闪一帧句子）。
+         *    `onPlay` 是**模块级单例**上的回调：上一句的播放还没完全停掉时，
+         *    它的一次 `onPlay` 也会打进来 —— 若只比较 `revealWaitId`，
+         *    就会把"还在等新句音频"的 loading 屏**提前揭开** ⇒ 闪一帧正文。
+         * ⇒ 再比一次"引擎当前源 === 这一句的音频源"。
+         */
+        const sameSrc = !!cur?.audio?.src && currentAudioSrc() === cur.audio.src
+        if (cur && s.revealWaitId === cur.articleId && sameSrc) this.revealNow()
       })
       s.unsubStart = typeof stopStart === 'function' ? (stopStart as () => void) : null
 
