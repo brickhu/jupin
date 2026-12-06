@@ -1075,6 +1075,17 @@ Component({
       this.stopAudioTick()
       /** [diag] 临时 */
       console.info('[diag] tick-start id=' + info.articleId + ' from=' + fromMs)
+      /**
+       * ⚠️⚠️ **每次起播都要把逐词下标清零重来**（用户 2026-12-06：回刷必然不跟随）。
+       *
+       * `patchActiveWord` 有"同一句之内只许前进"的守卫（它防的是闪烁）。
+       * 回刷到**同一句**时 `activeWordFor` 还是这一句、`activeWord` 停在上一遍的
+       * 词下标（比如 11）—— 新的一遍从 0 开始算，永远 `next <= cur`
+       * ⇒ 一个词都不会变色。**必然是回刷才出现**，正是用户看到的现象。
+       * ⇒ 起播（含重播）时显式重置：`activeWordFor = ''` + `activeWord = -1`。
+       */
+      s.activeWordFor = ''
+      if (this.data.activeWord !== -1) this.setData({ activeWord: -1 })
       s.audioTickInfo = info
       s.audioTickAt = Date.now()
       s.audioTickFrom = Math.max(0, Number(fromMs) || 0)
