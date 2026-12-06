@@ -266,5 +266,16 @@ describe('player · 滑屏不弹回', () => {
 
     /** ⭐ 暂停后：词块停在读到的位置（不清成 -1），未读的仍是 50% */
     expect(paused.activeWord).toBeGreaterThanOrEqual(0)
+    /**
+     * ⭐ **无音频的屏（收尾屏 / 没标准音）不能停在 waiting**：
+     *    它没有"出声"这个事件，只能直接 ready，否则就是 3s 转圈。
+     */
+    ;(p as { data: Record<string, unknown> }).data.screen = 'waiting'
+    const noAudio = info('a9', 'ending sentence')
+    noAudio.audio = undefined as never
+    ;(p as { data: Record<string, unknown> }).data.playItemInfo = noAudio
+    ;(p as { data: Record<string, unknown> }).data.state = 'browsing'
+    ;(p.syncFromProps as () => void)()
+    expect((p.data as { screen: string }).screen).toBe('ready')
   })
 })

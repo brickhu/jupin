@@ -842,8 +842,24 @@ Component({
        */
       const ps0 = playerState()
       const playingNow = ps0.articleId === info.articleId && ps0.status === 'playing'
-      if (playingNow) this.setScreen('ready')
-      else if (reveal || s.articleChanged) this.setScreen('waiting')
+      /**
+       * ⚠️ **没有音频的屏（收尾屏 / 这一句没标准音）不该等**：
+       *    `waiting` 只会等到超时才出去，用户会看到 3s 转圈。
+       * ⇒ 这类屏直接 `ready`。
+       */
+      if (!info.audio?.src || info.ending) {
+        this.setScreen('ready')
+      } else if (playingNow) {
+        this.setScreen('ready')
+      } else if (reveal || s.articleChanged) {
+        /**
+         * ⚠️ 进 `waiting` 必须同时挂上"等音频"的起点（3s 兜底要用它）。
+         *    这条路径不经过 `applyLoading`（例如"就地刷新"直接到 browsing），
+         *    漏掉就会**永远停在 loading**。
+         */
+        s.waitAudioSince = s.waitAudioSince || Date.now()
+        this.setScreen('waiting')
+      }
       /** ⭐ "换了一句"由 `applyBrowsing` 在覆盖 `scratch.item` 之前判定（见那里的说明） */
       const changedArticle = s.articleChanged
       s.articleChanged = false
