@@ -316,6 +316,8 @@ export function playAudioUrl(
 
   return new Promise<void>((resolve, reject) => {
     let settled = false
+    /** ⭐ 这次播放是否已经在"出声之后"做过一次位置复位（见 onPlay 的说明） */
+    let seekCorrected = false
     /** ⚠️ 兜底确认定时器：不论哪条路先 settle，都必须停掉它 */
     let confirmTimer: ReturnType<typeof setInterval> | null = null
     const settle = (fn: () => void) => {
@@ -385,6 +387,23 @@ export function playAudioUrl(
     a.onPlay(() => {
       // ⭐ 真的出声了 —— 区间播放从这里开始计时
       if (segment) startSegment(a, segment, onEnded)
+      /**
+       * ⭐⭐ **起播之后再复位一次**（用户 2026-12-07：新句仍从上一句的 0.5s 处开始播）。
+       *
+       * 前面已经在 canplay 之后 `seek(0)` 并等过 `onSeeked`，但实测**位置依旧带过来** ——
+       * 说明这类机型"播放未开始时的 seek"会被忽略。
+       * ⇒ 真正生效的时机是**已经出声之后**：`play()` 一响就 `seek(0)`，
+       *    把位置拉回开头（最多听到几十毫秒的旧位置，用户感知上是"从头开始"）。
+       * ⚠️ 只对"整条播放且换了源"做，且每次播放只做一次。
+       */
+      if (!segment && srcChanged && !seekCorrected) {
+        seekCorrected = true
+        try {
+          a.seek(0)
+        } catch {
+          /* 个别版本会抛，忽略：canplay 那次 seek 已尽力 */
+        }
+      }
       settle(() => {
         resolve()
       })
