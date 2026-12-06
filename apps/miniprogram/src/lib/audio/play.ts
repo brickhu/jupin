@@ -474,11 +474,45 @@ export function stopCues(): void {
  * ⚠️ 不动 `generation`：这一路播放仍然是"当前这一代"，回调不会失效。
  */
 export function pauseAudio(): void {
+  /**
+   * ⚠️ 记下"这次暂停是我们自己发起的"（见下方 onPause 的判定）：
+   *    `InnerAudioContext` 的 onPause 回调**不区分**是谁按的，
+   *    没有这个时间戳就会把"我们自己的暂停"当成"被系统打断"。
+   */
+  markSelfAction()
   try {
     audio?.pause()
   } catch {
     /* 没在播时 pause 也可能抛，忽略 */
   }
+}
+
+/* ── "被外部暂停"的通知（唯一的判断依据是 onPause 回调） ───────────── */
+
+let lastSelfActionAt = 0
+let externalPauseHandler: (() => void) | null = null
+let pauseHookBound = false
+
+/** 记录"这一次停/暂停是我们自己发起的" */
+function markSelfAction(): void {
+  lastSelfActionAt = Date.now()
+}
+
+/**
+ * ⭐⭐ **音频被"外部"暂停时通知调用方**（用户 2026-12-06：来电/别的 App 抢音频后静音空转）。
+ *
+ * ⚠️ 判定依据只有一条：`onPause` 在**我们自己的 pause/stop 之后 300ms 以外**才来
+ *    ⇒ 一定是系统/平台停的（来电、音频会话被打断、锁屏…）。窗口内的一律当我们自己。
+ * ⚠️ 这里只发通知，**不碰播放器的状态** —— 谁关心谁自己处理（见 lib/playback-guard）。
+ */
+export function setExternalPauseHandler(cb: (() => void) | null): void {
+  externalPauseHandler = cb
+  if (pauseHookBound) return
+  pauseHookBound = true
+  context().onPause(() => {
+    if (Date.now() - lastSelfActionAt < 300) return
+    externalPauseHandler?.()
+  })
 }
 
 /** ⭐ 播放器当前是否在出声（被外部 stop 之后，暂停/播放状态都要据此复位） */
@@ -532,6 +566,7 @@ export function stopAndResetAudio(): void {
  * ⚠️ 顺手清掉「到点停」的定时器 —— 不然它等会儿还会来 stop 一次。
  */
 export function stopAudio(): void {
+  markSelfAction()
   clearStopTimer()
   activeSrc = ''
   bufferingHandler?.(false)

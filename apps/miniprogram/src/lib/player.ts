@@ -29,7 +29,6 @@
 import { trackComplete, trackPlay } from './behaviors'
 import {
   currentAudioDuration,
-  isAudioPlaying,
   pauseAudio,
   playbackTime,
   playAudioUrl,
@@ -97,12 +96,7 @@ const IDLE: PlayerState = {
 let state: PlayerState = { ...IDLE }
 let track: Track | null = null
 let ticker: ReturnType<typeof setInterval> | null = null
-/**
- * ⭐ **起播宽限**：`play()`/`resume()` 之后这段时间内**不做"外部停住"判定**。
- *    InnerAudioContext 的 paused 是异步翻的，立刻判会把正常起播当成交互中断。
- */
-const GRACE_MS = 600
-let lastSoundStartAt = 0
+
 const listeners = new Set<(s: PlayerState) => void>()
 
 function emit(patch: Partial<PlayerState>): void {
@@ -134,86 +128,27 @@ function emit(patch: Partial<PlayerState>): void {
 }
 
 /**
- * ⭐⭐ **任何打断 = 暂停；恢复一律由用户手动触发**（用户 2026-12-05 / 12-06 定）。
+ * ⭐⭐ **播放器只暴露接口，不监听任何外部事件**（用户 2026-12-06 定的分层）。
  *
- * 覆盖三类打断（**全部只在 App 级注册一次**，页面不用各写一份、也不会漏）：
- *   ① **切后台**：`onAppHide`（回前台 `onAppShow` **刻意不注册**，不自动续播）；
- *   ② **系统音频打断**：`onAudioInterruptionBegin` —— 来电、闹钟、别的 App 抢音频、
- *      系统弹窗等。⚠️ `onAudioInterruptionEnd` 也**不建议自动续播**：
- *      用户那一刻的注意力已经不在句子上，突然出声更吓人；
- *   ③ 页面内弹层 / 跳页：由调用方显式 `pause()`（见 overlay-pause / 页面 onHide）。
+ * 它只做三件事：**播 / 停 / 暂停·继续 + 状态切换**。
+ * 切后台、回前台、系统音频打断、被平台停掉 —— 全部在 `lib/playback-guard.ts` 里监听，
+ * 那边判断完再调 `pause()` / `resyncFromAudio()`。
  *
- * ⚠️ 这些事件是 **App 级**的，和页面无关 —— 所以放在播放器里。
- * ⚠️ 只在**第一次订阅**时注册（订阅 = 有人在用播放器），
- *    这样单测 import 这个模块时不会去碰 `wx`。
- * ⚠️ 恢复的入口只有一个：用户点句子空白处（`togglePlay`）。
+ * ⇒ 好处：单测 import 这个模块不碰 `wx`；平台事件时序不会渗进状态机。
  */
-let appLifecycleBound = false
-function bindAppLifecycle(): void {
-  if (appLifecycleBound) return
-  appLifecycleBound = true
-  try {
-    if (typeof wx.onAppHide === 'function') wx.onAppHide(() => pause('auto'))
-  } catch {
-    /* 老基础库没有这个 API：退化成"页面自己调"，不影响主流程 */
-  }
-  try {
-    /**
-     * ⭐⭐ **回到前台要"接上"播放器**（用户 2026-12-06：切回来逐词不跟随）。
-     *
-     * 场景：切后台时定时器会被挂起或直接清掉；回来后墙钟与 ticker 都可能已经脱节
-     * ⇒ 声音还在放、词块却不动。这里**只做重挂与校时**，**不续播**（音频若已暂停就保持暂停）。
-     */
-    if (typeof wx.onAppShow === 'function') {
-      wx.onAppShow(() => {
-        if (state.status !== 'playing') return
-        if (!isAudioPlaying()) {
-          /** 后台期间被系统停掉了：状态转暂停，等用户点（不自动续播） */
-          pause('auto')
-          return
-        }
-        /** 定时器还活着 ⇒ 只校时；被清掉了 ⇒ 重挂 */
-        resetClock(Math.round(playbackTime() * 1000))
-        if (ticker === null) startTicker()
-      })
-    }
-  } catch {
-    /* 老基础库没有这个 API */
-  }
-  try {
-    /**
-     * ⚠️ 用 `onAudioInterruptionBegin`（没有内层 `wx.` 前缀那个老 API 也兼容不了：
-     *    它们在基础库 2.x 起才有，取不到就跳过 —— 退化成"切后台那条"兜住大部分场景）。
-     */
-    const onBegin = (wx as unknown as { onAudioInterruptionBegin?: (cb: () => void) => void })
-      .onAudioInterruptionBegin
-    if (typeof onBegin === 'function') onBegin(() => pause('auto'))
-  } catch {
-    /* 拿不到就跳过 */
-  }
-}
 
 /**
- * ⭐⭐ **回到前台后的"接上"**（用户 2026-12-06：切回来声音还在放、逐词不动）。
- *
- * 由 **App 级 `onShow`** 调用（`app.ts`）—— 不依赖播放器自己有没有注册成功：
- *   · 状态是 playing 但音频已经不在响 ⇒ 转暂停（不自动续播）；
- *   · 还在响 ⇒ 用真实音频位置校时，并把被后台清掉的 ticker 重新挂上。
- * ⚠️ 只校时/重挂，**绝不**主动开始播放。
+ * ⭐ **回到前台后校时**（由 `playback-guard` 调）：把墙钟对齐到真实音频位置，
+ * 并在 ticker 被后台清掉时重新挂上。**不开始播放**。
  */
-export function resyncAfterForeground(): void {
+export function resyncFromAudio(): void {
   if (state.status !== 'playing') return
-  if (!isAudioPlaying()) {
-    pause('auto')
-    return
-  }
   resetClock(Math.round(playbackTime() * 1000))
   if (ticker === null) startTicker()
 }
 
 /** 订阅播放器状态；返回取消订阅的函数 */
 export function subscribePlayer(fn: (s: PlayerState) => void): () => void {
-  bindAppLifecycle()
   listeners.add(fn)
   fn(state)
   return () => listeners.delete(fn)
@@ -290,23 +225,9 @@ function startTicker(): void {
   ticker = setInterval(() => {
     if (!track || state.status !== 'playing') return
     /**
-     * ⭐⭐ **音频被系统/外部暂停时，播放器状态也要跟着停**（用户 2026-12-06）。
-     *
-     * 场景：来电、别的 App 抢音频、iOS 音频会话被打断、锁屏 —— 这些情况下
-     * `InnerAudioContext` 会**自己停住**（`paused === true`），但我们这边毫无通知，
-     * 墙钟照走 ⇒ 界面继续"播"，其实是静音空转（高亮和光都跑在声音前面）。
-     * ⇒ 每一帧先问一句"它还在出声吗"，不在就转成 `paused`（**不自动恢复**）。
-     * ⚠️⚠️ **必须越过"起播宽限"再判**（`GRACE_MS`）：
-     *    刚 `play()` / 从暂停 `resume` 的那几百毫秒里，`InnerAudioContext.paused`
-     *    仍然是 true（异步生效）—— 那时判会把**正常起播误杀**，
-     *    症状就是"点继续播放后高亮不动了"（ticker 被这一次误判停掉）。
+     * ⚠️ 这里**不判断"音频是不是被外部停了"**：那件事归 `lib/playback-guard`
+     *    （音频层 onPause 通知 + 起播宽限），播放器的 ticker 只负责推进位置。
      */
-    if (state.positionMs > 0 && Date.now() - lastSoundStartAt > GRACE_MS && !isAudioPlaying()) {
-      stopTicker()
-      emit({ status: 'paused' })
-      lastPauseReason = 'auto'
-      return
-    }
     const ms = currentMs()
     /** ⚠️ 只在"真的往回跳"时才挡（暂停后原地不动不该丢高亮；墙钟是单调的，这里几乎不会命中） */
     if (ms + 1 < state.positionMs) return
@@ -373,7 +294,6 @@ export async function playTrack(t: Track, opts: { positionMs?: number } = {}): P
    *    提前起算会把位置算快（高亮与光都跑在声音前面）。
    */
   resetClock(from)
-  lastSoundStartAt = Date.now()
   emit({ status: 'playing', positionMs: from, hasEnvelope: t.frameMs > 0 && t.levels.length > 0 })
   startTicker()
   /** ⭐ 真的出声了才计播放量（`onPlay` 的 resolve 就是"出声"本身） */
@@ -468,8 +388,6 @@ export function resumeByUser(): void {
    *    见 freezeClock 的说明 —— 那正是"继续播放后逐词不跟随"的原因）。
    */
   resetClock(state.positionMs)
-  /** ⚠️ 宽限从这一刻重新计时（见 GRACE_MS） */
-  lastSoundStartAt = Date.now()
   emit({ status: 'playing', positionMs: state.positionMs })
   startTicker()
 }
