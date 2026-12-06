@@ -114,13 +114,7 @@ export function currentAudioDuration(): number {
  */
 let activeSrc = ''
 
-/**
- * ⭐ **"复位完成"的一次性回调**（`onSeeked`）。
- * 单实例方案里，换源后的起播要等 `seek(0)` 真正完成再 `play()` ——
- * 这样才不会出现"新句从上一句的位置起播"，也不与 `src` 赋值挤在同一拍（会报错）。
- */
-let onSeekedOnce: (() => void) | null = null
-let seekedBound = false
+
 
 export function currentAudioSrc(): string {
   return activeSrc
@@ -351,37 +345,12 @@ export function playAudioUrl(
         startWhenBuffered(a, () => myGen === generation, /^https?:/i.test(src))
       }
       /**
-       * ⭐⭐ **整条播放换源 ⇒ 加载握手**（用户 2026-12-07：单实例方案）。
-       *
-       * 顺序必须是：canplay（新文件就绪）→ `seek(0)` → **等 `onSeeked`** → `play()`。
-       *   · 在 canplay 之前 seek/startTime 都不可靠 ⇒ 位置会带到新句上（0.5s 那个 bug）；
-       *   · seek 与 `play()` 挤在同一拍，真机会直接报错（`errCode -1`）。
-       * ⚠️ 兜底：200ms 内没等到 `onSeeked`（个别机型不回调）也起播，不卡住。
+       * ⚠️ **canplay 时不做任何 seek**（用户 2026-12-07 实测）：
+       *    在这类机型上"播放未开始时的 seek"会被**忽略**，做一次只会多等时间、
+       *    还可能触发引擎错误（那个「原声加载失败」的 toast）。
+       * ⇒ 位置复位统一放到 `onPlay`（已经出声之后），见那里的说明。
        */
-      if (!segment && srcChanged) {
-        a.startTime = 0
-        let done = false
-        const finish = (): void => {
-          if (done) return
-          done = true
-          onSeekedOnce = null
-          start()
-        }
-        onSeekedOnce = finish
-        setTimeout(finish, 200)
-        try {
-          a.seek(0)
-        } catch {
-          finish()
-          return
-        }
-        /**
-         * ⚠️ 平台/测试桩可能没有 `onSeeked` ⇒ 等不到回调，别把起播卡住：
-         *    这种情况下 seek 已经发出，直接起播（200ms 兜底只是双保险）。
-         */
-        if (typeof (a as unknown as { onSeeked?: unknown }).onSeeked !== 'function') finish()
-        return
-      }
+      if (!segment) a.startTime = 0
       start()
     })
     a.onPlay(() => {
@@ -390,8 +359,8 @@ export function playAudioUrl(
       /**
        * ⭐⭐ **起播之后再复位一次**（用户 2026-12-07：新句仍从上一句的 0.5s 处开始播）。
        *
-       * 前面已经在 canplay 之后 `seek(0)` 并等过 `onSeeked`，但实测**位置依旧带过来** ——
-       * 说明这类机型"播放未开始时的 seek"会被忽略。
+       * 实测：`canplay` 之后（播放尚未开始）的 `seek(0)` 会被忽略，
+       * 位置照样带过来；真正生效的时机是**已经出声之后**。
        * ⇒ 真正生效的时机是**已经出声之后**：`play()` 一响就 `seek(0)`，
        *    把位置拉回开头（最多听到几十毫秒的旧位置，用户感知上是"从头开始"）。
        * ⚠️ 只对"整条播放且换了源"做，且每次播放只做一次。

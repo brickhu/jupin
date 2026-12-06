@@ -884,14 +884,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     if (kind === 'error') {
       const stage = String(detail.stage || '')
       if (stage === 'audio') {
-        /**
-         * ⚠️ 临时：把引擎给的真实原因（含 errCode）也显示出来。
-         *    模拟器正常、真机报错时，只有 errCode 能区分
-         *    「文件没下下来」/「切换本地文件失败」/「格式不支持」。
-         *    定位后恢复成固定文案。
-         */
-        const why = String(detail.message || '').trim()
-        host.toast(why ? '原声加载失败：' + why : '原声加载失败，点重试')
+        host.toast('原声加载失败，点重试')
       } else if (stage === 'record') {
         host.toast(String(detail.message || '') || '录音失败，请重试')
         /** ⚠️ 麦克风失败 ⇒ 必须回到浏览态（否则会永远停在"录音中"且没有录音面板） */
