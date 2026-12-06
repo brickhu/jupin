@@ -179,6 +179,24 @@ export interface AudioProgress {
 let progressHandler: ((p: AudioProgress) => void) | null = null
 let progressBound = false
 
+/**
+ * ⭐⭐ **"引擎真的开始出声了"的通知**（用户 2026-12-06）。
+ *
+ * 与播放器状态无关：不管声音是 `playTrack` 起的、暂停后 `resume` 起的、
+ * 还是别处调 `playAudioUrl` 起的，**只有引擎自己知道"我出声了"**。
+ * 界面上那些"跟随音频"的效果（逐词高亮 / 三原色）应该挂在这里，
+ * 而不是等状态机的一次 emit —— 回弹、回刷这类路径状态可能不齐。
+ */
+let audioStartHandler: (() => void) | null = null
+let startBound = false
+
+export function setAudioStartHandler(cb: (() => void) | null): void {
+  audioStartHandler = cb
+  if (startBound) return
+  startBound = true
+  context().onPlay(() => audioStartHandler?.())
+}
+
 export function setAudioProgressHandler(cb: (p: AudioProgress) => void): void {
   progressHandler = cb
   if (progressBound) return

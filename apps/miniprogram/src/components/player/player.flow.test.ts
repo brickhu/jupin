@@ -19,6 +19,7 @@ vi.mock('../../lib/audio/play', () => ({
   stopAudio: () => undefined,
   stopAndResetAudio: () => undefined,
   setBufferingHandler: () => undefined,
+  setAudioStartHandler: () => undefined,
   playbackTime: () => 0.6,
   currentAudioDuration: () => 3,
   /** ⚠️ 前两帧报 false：模拟 InnerAudioContext.paused 异步翻转（回刷时真实情况） */

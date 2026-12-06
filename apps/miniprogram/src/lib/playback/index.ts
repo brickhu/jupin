@@ -57,6 +57,7 @@ export {
   currentAudioBuffered,
   isFullyBuffered,
   setBufferingHandler,
+  setAudioStartHandler,
   setAudioProgressHandler,
   stopCues,
   playBeep,

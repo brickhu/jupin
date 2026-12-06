@@ -48,6 +48,7 @@ import { navPadTop } from '../../lib/nav'
 import {
   isAudioPlaying,
   playbackTime,
+  setAudioStartHandler,
   pause,
   playTrack,
   playerDurationMs,
@@ -506,6 +507,20 @@ Component({
             message: st.error || '原声加载失败',
           })
         }
+      })
+
+      /**
+       * ⭐⭐ **引擎真正出声的那一刻 ⇒ 武装"跟音频"的节拍器**（用户 2026-12-06）。
+       *    这是唯一与"回弹 / 回刷 / 暂停后继续"全都无关的起点：
+       *    只要 `InnerAudioContext` 出声，高亮与三原色就一定开始跟。
+       */
+      setAudioStartHandler(() => {
+        if (s.destroyed) return
+        const cur = this.data.scratch.item
+        if (!cur || cur.ending) return
+        const ms = Math.max(0, Math.round(playbackTime() * 1000))
+        if (this.data.scratch.audioTickInfo?.articleId === cur.articleId && this.data.scratch.audioTick !== null) return
+        this.startAudioTick(cur, ms)
       })
 
       /** **缓冲中**：整块词区做呼吸，且不进入逐词置灰 */
