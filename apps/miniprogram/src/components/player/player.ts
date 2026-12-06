@@ -628,15 +628,6 @@ Component({
       s.awaiting = ''
       s.item = info
       this.applyInfoToCurrent(info, true)
-      /** ⭐ 之前那次 `play()` 被"还没就位"挡下 ⇒ 现在补上（并且只补一次） */
-      const from = s.pendingPlayFrom
-      if (from !== null) {
-        s.pendingPlayFrom = null
-        wx.nextTick(() => {
-          if (s.destroyed) return
-          this.play(from)
-        })
-      }
     },
 
     /** 覆盖态：录音四态 / pb 的渲染数据 */
@@ -753,6 +744,41 @@ Component({
         /** ⚠️ 揭开这一屏 = 一次"落屏"：顶栏/底部按钮必须淡回 100%（否则底部永远透明度 0） */
         this.restoreChrome()
         this.emitTheme({ bg: theme.bg, fg: theme.fg, title: info.title ?? '' })
+      } else if (this.data.slideLoading) {
+        /**
+         * ⭐ **"就地刷新"也算一次就位**（用户 2026-12-06：回刷高亮失效）。
+         *    回刷到**已经有数据**的那一屏时走的是 `reveal=false` 这条：如果这里
+         *    还留着 `slideLoading=true`（换屏时强制的），`play()` 的就位判据会失败，
+         *    而补播又只在 reveal 分支里做 ⇒ 这一屏永远不开播、逐词自然不亮。
+         */
+        this.setData({ slideLoading: false })
+      }
+      /**
+       * ⭐⭐ **这一屏就位 ⇒ 由组件自己把声音接上**（用户 2026-12-06：回刷时
+       *    逐词高亮和底部三原色**同时**不显示）。
+       *
+       * 这两个效果只有一个共同前置：**组件认为"正在播"**（`stdPlayingId` / `npLevel`
+       * 全部来自播放器状态）。所以"两边一起失效"只有一种解释 —— 回刷那一屏**没开播**。
+       *
+       * ⚠️ 原来开播完全押在外部那次 `play()` 上（控制器 setData 之后 40ms 调），
+       *    回刷时时序一变就没人调 / 调早了被挡（见 pendingPlayFrom）。
+       * ⇒ 现在**数据就位 = 声音就位**：只要这一屏有音频且当前没在放它，就自己起播。
+       *    外部仍然可以 `play(from)` 指定位置（会覆盖这次自动播放）。
+       */
+      const from = s.pendingPlayFrom
+      const needAuto = from === null && !!info.audio?.src
+      if (from !== null) s.pendingPlayFrom = null
+      if (from !== null || needAuto) {
+        wx.nextTick(() => {
+          if (s.destroyed) return
+          /** 已经在放这一句（暂停中也算）⇒ 不重播，避免"点一下又从头开始" */
+          const now = playerState()
+          if (now.articleId === info.articleId && (now.status === 'playing' || now.status === 'paused')) {
+            if (from !== null) this.play(from)
+            return
+          }
+          this.play(from ?? 0)
+        })
       }
       /** 录音 / 已录态用的是这一句的 IPA 与词数：刷新时同步一次 */
       if (this.data.phase === 'recording' || this.data.phase === 'recorded' || this.data.phase === 'checking') {

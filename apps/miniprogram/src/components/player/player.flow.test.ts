@@ -131,5 +131,46 @@ describe('player · 滑屏不弹回', () => {
     expect(hi.stdPlayingId).toBe('a2')
     expect(hi.paused).toBe(false)
     expect(hi.activeWord).toBeGreaterThanOrEqual(0)
+
+    /**
+     * ⭐⭐ **回刷**（用户 2026-12-06：回刷时逐词高亮仍然失效）。
+     *    滑回第 1 屏 ⇒ 控制器喂 a1（loading → browsing）⇒ 再 play(0)。
+     *    断言：cur 回到 0、第 0 屏是 a1、高亮输入就绪。
+     */
+    ;(p.onSwiperChange as (e: unknown) => void)({ detail: { current: 0 } })
+    ;(p as { data: Record<string, unknown> }).data.playItemInfo = info('a1', 'one two')
+    ;(p as { data: Record<string, unknown> }).data.state = 'loading'
+    ;(p.syncFromProps as () => void)()
+    ;(p as { data: Record<string, unknown> }).data.state = 'browsing'
+    ;(p.syncFromProps as () => void)()
+    ;(p.play as (from?: number) => void)(0)
+    await new Promise((r) => setTimeout(r, 60))
+    const back = p.data as {
+      cur: number
+      swiperJump: number
+      stdPlayingId: string
+      activeWord: number
+      slides: { articleId: string }[]
+    }
+    expect(back.cur).toBe(0)
+    expect(back.swiperJump).toBe(0)
+    expect(back.slides[0]?.articleId).toBe('a1')
+    expect(back.stdPlayingId).toBe('a1')
+    expect(back.activeWord).toBeGreaterThanOrEqual(0)
+
+    /**
+     * ⭐⭐ **回刷到"已经有数据"的那一屏**（没有 loading 前置，只有 browsing）：
+     *    走的是"就地刷新"分支，也必须把 slideLoading 收掉并补播。
+     */
+    ;(p.onSwiperChange as (e: unknown) => void)({ detail: { current: 1 } })
+    ;(p as { data: Record<string, unknown> }).data.playItemInfo = info('a2', 'three four')
+    ;(p as { data: Record<string, unknown> }).data.state = 'browsing'
+    ;(p.syncFromProps as () => void)()
+    /** ⚠️ 这里**故意不调 play()**：回刷那一屏的数据本来就有，组件必须自己接上声音 */
+    await new Promise((r) => setTimeout(r, 120))
+    const refresh = p.data as { slideLoading: boolean; stdPlayingId: string; activeWord: number }
+    expect(refresh.slideLoading).toBe(false)
+    expect(refresh.stdPlayingId).toBe('a2')
+    expect(refresh.activeWord).toBeGreaterThanOrEqual(0)
   })
 })
