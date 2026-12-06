@@ -19,7 +19,12 @@
   -->
   <view class="nv-status-hit" style="height:{{statusBarHeight}}px" catchtap="onBarBlankTap"></view>
   <view class="nv-row">
-    <view class="nv-side" style="width:{{sideWidth}}px;" bindtap="onLeftTap" hover-class="nv-hover">
+    <!--
+      -- 给改代码的人 --
+      leaveDisabled = 确认请求在飞：左侧压暗且不响应（见 nav-bar.ts 的同名属性）。
+    -->
+    <view class="nv-side {{leaveDisabled ? 'nv-side-off' : ''}}" style="width:{{sideWidth}}px;"
+          bindtap="onLeftTap" hover-class="{{leaveDisabled ? 'none' : 'nv-hover'}}">
       <!--
         ⭐ 首页这一格：还没加入时是「加入」按钮，加入之后是头像。
 

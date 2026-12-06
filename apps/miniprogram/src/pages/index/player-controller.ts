@@ -114,7 +114,10 @@ export interface CheckingPayload {
   levelPeak?: number
 }
 
-/** 待确认出分面板要的全部数据（页面只负责摆） */
+/**
+ * ⭐ 口语测评结果页要的全部数据（页面只负责摆）。
+ * ⚠️ 它是「首页 → 结果页」通道的 payload；`busy` 也会作为局部 patch 再推一次。
+ */
 export interface CheckSheetData {
   visible: boolean
   scoreText: string
@@ -167,10 +170,21 @@ export interface PlayerControllerHost {
   toast(text: string): void
   /** 这一句的结果可能刚变（页面刷新能量 / 连胜 / 火焰颜色） */
   checked(articleId: string): void
-  /** 打开 / 更新 / 关闭待确认出分面板（页面渲染 check-sheet，并负责浮层暂停） */
+  /**
+   * 打开 / 更新「口语测评结果页」。
+   * ⚠️ 真正跳页与 EventChannel 在页面（`host` 的实现方）—— 控制器只管"要展示什么"。
+   */
   showCheckSheet(data: CheckSheetData): void
+  /** 结果页还开着时，把变化（主要是 `busy`）通过通道推过去 */
   updateCheckSheet(patch: Partial<CheckSheetData>): void
+  /** 清空最后一份结果数据（语义不变；页面已经返回时它只是缓存） */
   hideCheckSheet(): void
+  /**
+   * 确认结束：结果页据此解除 loading（`ok=false` 允许重试，`ok=true` 自己返回）。
+   * ⚠️ 必须在**所有**出口都调一次（成功 / 失败 / 没有可确认的成绩）——
+   *    否则结果页会永远停在「正在更新战绩…」。
+   */
+  checkDone(ok: boolean): void
 }
 
 /** 控制器对外的方法 */
@@ -1168,7 +1182,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   }
 
   // ── 出分 / 待确认 / 确认 ───────────────────────────────────
-  /** 服务端出分（本会话刚提交的、或补问到的） ⇒ 弹待确认面板 */
+  /** 服务端出分（本会话刚提交的、或补问到的） ⇒ 打开「口语测评结果页」 */
   function applyResult(r: SubmitResponse, submissionId: string, fresh: boolean): void {
     const resultArticle = String(r.articleId || current?.articleId || '')
     /**
@@ -1188,7 +1202,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     const text = String(r.text || '') || current?.text || ''
     checkSheet = buildCheckSheet(r, submissionId)
     host.showCheckSheet(checkSheet)
-    /** 面板开着时**留在 checking**（确认后才切 pb，用户 2026-12-03 定） */
+    /** 结果页开着时**留在 checking**（确认后才切 pb，用户 2026-12-03 定） */
     if (fresh && playerState !== 'checking') setState('checking')
   }
 
@@ -1317,7 +1331,11 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     host.checked(info.articleId)
   }
 
-  /** 点「待确认测评」胶囊 ⇒ 主动拉那一次的状态并弹面板 */
+  /**
+   * 点「待确认测评」胶囊 ⇒ 主动拉那一次的状态并**再打开结果页**。
+   * ⚠️ 数据来源不变：这一把的结果仍从 `fetchSubmissionStatus`（= 服务端那一次提交）来，
+   *    不新增任何端侧缓存层。
+   */
   async function openPending(articleId: string): Promise<void> {
     const rec = me.participationOf(articleId).record
     const sid = rec?.pendingSubmissionId ?? ''
@@ -1345,13 +1363,17 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     }
   }
 
-  /** 待确认面板：确认（唯一真正的结算） */
+  /**
+   * 待确认结果页：确认（唯一真正的结算）。
+   * ⚠️ 成功 / 失败都通过 `host.checkDone` 答复结果页 —— 那是它解除 loading 的唯一信号。
+   */
   async function confirmCheck(): Promise<void> {
     if (checkBusy) return
     const sid = checkSheet?.submissionId || pendingSubmissionId
     const articleId = checkSheet?.articleId || current?.articleId || ''
     if (!sid) {
       host.toast('没有可确认的成绩')
+      host.checkDone(false)
       return
     }
     checkBusy = true
@@ -1363,6 +1385,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       checkBusy = false
       host.updateCheckSheet({ busy: false })
       host.toast('更新战绩失败')
+      host.checkDone(false)
       return
     }
     checkBusy = false
@@ -1392,9 +1415,14 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     lastGapToPrev = 0
     if (Number(res.claimed) > 0) host.toast('+' + res.claimed + '🍪')
     host.checked(articleId)
+    /**
+     * ⭐ 结算完成 ⇒ 切进 `personalBest` **并停在这里**（不自动回 browsing）。
+     *    结果页收到 `ok:true` 才 navigateBack；它比这里晚一帧，所以一定能看到 pb 态。
+     */
+    host.checkDone(true)
   }
 
-  /** 关掉待确认面板（忽略）⇒ 回浏览态，底部留「待确认测评」胶囊 */
+  /** 关掉结果页（忽略 / 直接返回）⇒ 回浏览态，底部留「待确认测评」胶囊 —— 不提交任何东西 */
   async function closeCheck(): Promise<void> {
     if (checkBusy) return
     host.hideCheckSheet()

@@ -142,7 +142,7 @@
       <ui-icon class="cta-ic" name="material-symbols:mic-outline" />
       <text class="cta-t">点击录音，朗读挑战</text>
     </view>
-    <!-- ⭐ 上次出分后没确认就退出 ⇒ 底部是这颗「待确认测评」胶囊 -->
+    <!-- -- 给改代码的人 -- 上次出分后没确认就返回 ⇒ 底部是这颗「待确认测评」胶囊 -->
     <view wx:elif="{{dockPendingText}}" class="bar bar-pending" bindtap="onOpenPending">
       <view class="bar-left">
         <ui-icon class="bar-pending-ic" name="local:ai" />

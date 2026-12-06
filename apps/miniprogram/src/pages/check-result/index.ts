@@ -1,0 +1,164 @@
+import { navPadTop, notifyNavScroll } from '../../lib/nav'
+import { back } from '../../lib/route'
+import type { CheckSheetData } from '../index/player-controller'
+
+/**
+ * ⭐⭐ **口语测评结果页（独立二级页）** —— 出分后从首页压一页，不再用底部弹层。
+ *
+ * ## 为什么是独立页
+ *
+ * 弹层只能盖住句子屏的一部分，逐词染色 / 分数卡在窄屏上挤；而且返回 = 关面板，
+ * 用户没有"这是一次结果"的完整感。独立页可以整屏看，也有正常的返回。
+ *
+ * ## 分工（这条别反过来）
+ *
+ *   · **本页只做两件事**：把 `CheckSheetData` 摆出来；点按钮时通过 EventChannel
+ *     让首页去调 `controller.confirmCheck()`。
+ *   · **提交 / 确认 / 结算全在首页控制器里**（那里有当前句子、参与缓存、错误处理与
+ *     `personalBest` 切换）。本页**不 import 任何写接口** —— 复制一份就是第二套真相。
+ *
+ * ## 通道（与首页的契约）
+ *
+ *   首页 → 本页：`data`（`CheckSheetData` 或它的局部 patch）、`done`（`{ ok: boolean }`）；
+ *   本页 → 首页：`confirm`（点「更新 / 保留战绩」）。
+ *
+ * ⚠️ **直接返回（左上角 / 系统返回）不发任何事件**：那一路的收尾在首页的 `onShow`
+ *   （见 pages/index/index.ts 的 checkPageOpen）—— 页面卸载时再 emit 这条通道并不可靠。
+ *
+ * ⚠️ 数据用 `wx.navigateTo` 的 EventChannel 传（首页 `success` 里 emit），
+ *   不落全局 store、也不新增缓存层：缓存的唯一来源仍是参与记录（participation）。
+ */
+
+/** 分数卡的一维（与 score-card 的 dims 契约一致） */
+interface DimView {
+  key: string
+  label: string
+  value: string
+  pct: number
+}
+
+/** 逐词着色的一个词 */
+interface WordView {
+  i: number
+  text: string
+  cls: string
+}
+
+/**
+ * 本页真正会用到的通道能力。
+ * ⚠️ typings 的 `getOpenerEventChannel()` 返回 `EventChannel | EmptyEventChannel` 的联合，
+ *    直接用要处处判别；而由 `navigateTo` 打开的页面拿到的**一定**是 EventChannel。
+ *    所以这里收窄成"本页用到的两个方法"，只在 onLoad 的那一处断言。
+ */
+interface PageChannel {
+  emit(name: string, data?: unknown): void
+  on(name: string, fn: (data: unknown) => void): void
+}
+
+/** 页面实例上的私有字段（**不进 data**：data 会整份同步给渲染层，通道对象不能进去） */
+interface Internals {
+  channel: PageChannel | null
+}
+
+function priv(ctx: unknown): Internals {
+  const p = ctx as { channel?: PageChannel | null }
+  if (p.channel === undefined || p.channel === null) p.channel = null
+  return p as Internals
+}
+
+/**
+ * 结果页真正要渲染的字段。
+ * ⚠️ 事件里会带 `visible` / `submissionId` / `articleId` 这类**只给首页看**的字段 ——
+ *    它们不进 data，免得渲染层多存一份用不上的状态。
+ */
+const VIEW_KEYS = ['scoreText', 'dims', 'wordViews', 'btnText', 'hint', 'busy'] as const
+
+/** 从通道 payload 里挑出要 setData 的字段（完整数据与局部 patch 都走它） */
+function viewPatch(src: Partial<CheckSheetData>): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const key of VIEW_KEYS) {
+    if (src[key] !== undefined) out[key] = src[key]
+  }
+  return out
+}
+
+Page({
+  data: {
+    /** 顶部要让开自定义导航栏的高度（见 lib/nav 的说明） */
+    navTop: 0,
+    /** 这一把的分（'98.7'） */
+    scoreText: '',
+    /** 分项（score-card 的 dims） */
+    dims: [] as DimView[],
+    /** 逐词着色后的句子 */
+    wordViews: [] as WordView[],
+    /** 主按钮文案（更新战绩：85.9 → 98.9 / 保留战绩） */
+    btnText: '',
+    /** 按钮下面的说明（没突破前高时那句） */
+    hint: '',
+    /** ⭐ 确认请求在飞：按钮转圈 + 文案换掉 + 顶部返回不可点 */
+    busy: false,
+  },
+
+  onLoad() {
+    this.setData({ navTop: navPadTop() })
+    const raw = this.getOpenerEventChannel() as unknown as Partial<PageChannel>
+    /**
+     * ⚠️ 通道不可用 = 不是从首页 `navigateTo` 打开的（开发者工具直接编译到本页 / 分享直达）：
+     *    既没有数据可摆，也没有人能结算。说一句原因，别让页面白着看不出来。
+     *    （回到正常路径的唯一入口仍是首页。）
+     */
+    if (typeof raw.on !== 'function' || typeof raw.emit !== 'function') {
+      wx.showToast({ title: '请从首页进入', icon: 'none' })
+      return
+    }
+    priv(this).channel = raw as PageChannel
+    raw.on('data', (payload: unknown) => {
+      if (!payload || typeof payload !== 'object') return
+      this.setData(viewPatch(payload as Partial<CheckSheetData>))
+    })
+    raw.on('done', (result: unknown) => this.onDone(result))
+  },
+
+  /** 内容滚到导航栏底下时让它落白底（与其它页同一条：导航栏是 fixed 的，只有页面知道滚到哪了） */
+  onPageScroll(e: WechatMiniprogram.Page.IPageScrollOption) {
+    notifyNavScroll(this, e.scrollTop)
+  },
+
+  /**
+   * 点「更新 / 保留战绩」。
+   * ⚠️ 确认是**写操作**：请求在飞时连点会发两份，所以先自己置 busy 再 emit
+   *    （首页控制器那边还有一道 checkBusy，两道都在）。
+   */
+  onConfirm() {
+    if (this.data.busy) return
+    this.setData({ busy: true })
+    const channel = priv(this).channel
+    if (!channel) {
+      /**
+       * 通道不在（不是从首页打开的 / 通道丢了）：**不能假装在确认** ——
+       * 解除 loading 并说明原因，让用户能返回重来。
+       */
+      this.setData({ busy: false })
+      wx.showToast({ title: '确认通道已断开，请返回重试', icon: 'none' })
+      return
+    }
+    channel.emit('confirm')
+  },
+
+  /**
+   * 首页控制器确认结束（唯一的结算在那边）。
+   *
+   * · `ok: true` —— 控制器已经把这一句切进 `personalBest`；本页返回即可。
+   * · `ok: false` —— **不关页面**：解除 loading 让用户重试（原因由控制器 toast）。
+   */
+  onDone(result: unknown) {
+    const ok = !!result && typeof result === 'object' && (result as { ok?: unknown }).ok === true
+    if (!ok) {
+      this.setData({ busy: false })
+      return
+    }
+    /** 成功后保持 busy（按钮还是转圈态），页面正在退出 —— 别闪回可点状态 */
+    back()
+  },
+})

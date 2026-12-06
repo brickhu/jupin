@@ -1,8 +1,9 @@
 {
-  "component": true,
+  "navigationStyle": "custom",
   "styleIsolation": "apply-shared",
+  "navigationBarTitleText": "口语测评",
   "usingComponents": {
-    "bottom-sheet": "/components/bottom-sheet/bottom-sheet",
+    "nav-bar": "/components/nav-bar/nav-bar",
     "score-card": "/components/score-card/score-card",
     "ui-icon": "/components/ui-icon/ui-icon"
   }

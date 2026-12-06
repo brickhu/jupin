@@ -75,16 +75,6 @@
     </view>
   </ui-dialog>
 
-  <!--
-    ⭐ 待确认出分面板（原在组件里，v2 搬到页面 —— 弹窗是页面职责）：
-       数据由控制器算好（score / 前高 / 四维 / 逐词染色 / 按钮文案），确认才结算。
-  -->
-  <check-sheet show="{{checkPanel.visible}}" score-text="{{checkPanel.scoreText}}"
-               prev-text="{{checkPanel.prevText}}" dur-text="{{checkPanel.durText}}"
-               dims="{{checkPanel.dims}}" word-views="{{checkPanel.wordViews}}"
-               btn-text="{{checkPanel.btnText}}" hint="{{checkPanel.hint}}" busy="{{checkPanel.busy}}"
-               bind:confirm="onCheckConfirm" bind:close="onCheckClose" />
-
   <!-- ⭐ pb 态点词：底部抽屉展示逐词结果（讯飞的分 + 诊断 + 音标），A/B 试听 -->
   <bottom-sheet show="{{scoreSheet.visible}}" bind:close="onScoreClose">
     <view class="cws">

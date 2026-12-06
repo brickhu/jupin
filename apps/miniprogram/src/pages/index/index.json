@@ -6,7 +6,6 @@
     "ui-icon": "/components/ui-icon/ui-icon",
     "ui-dialog": "/components/ui-dialog/ui-dialog",
     "ui-button": "/components/ui-button/ui-button",
-    "check-sheet": "/components/check-sheet/check-sheet",
     "bottom-sheet": "/components/bottom-sheet/bottom-sheet"
   },
   "navigationBarTitleText": "句拼",

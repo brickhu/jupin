@@ -1538,7 +1538,7 @@ Component({
       this.emitStateChange({ kind: 'state', state: 'personalBest', articleId: info.articleId })
     },
 
-    /** ⭐ 待确认测评胶囊 ⇒ 外部拉这一把的状态并弹面板 */
+    /** ⭐ 待确认测评胶囊 ⇒ 外部拉这一把的状态并打开口语测评结果页 */
     onOpenPending(): void {
       const info = this.data.scratch.item
       if (!info || info.ending) return

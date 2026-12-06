@@ -98,6 +98,12 @@ Component({
     /** 标题后面要不要画下拉箭头（点了抛 `titleTap`）——首页切分类用 */
     dropdown: { type: Boolean, value: false },
     /**
+     * ⭐ 左侧（返回 / 回首页）**暂时不可点** —— 只有「口语测评结果页」在确认请求在飞时传 true：
+     *    那一瞬间返回会把人带走，而提交还在跑（确认是写操作，必须等它回来）。
+     * ⚠️ 只管左侧这一格；头像 / 加入入口不走这里。
+     */
+    leaveDisabled: { type: Boolean, value: false },
+    /**
      * ⭐ 覆盖标题颜色（内联 style）——首页的背景是**句子的主题色**（始终浅色），
      *    暗色模式下 `--tk-page-on` 会翻成白色、贴在浅底上看不见。传 `color:<句子 fg>`。
      *    ⚠️ 只作用在标题 + 下拉箭头，不影响其它页面。
@@ -301,6 +307,8 @@ Component({
     },
 
     onLeftTap() {
+      /** ⚠️ 确认请求在飞时返回不可用（见 leaveDisabled 的说明） */
+      if (this.data.leaveDisabled) return
       if (this.data.leftMode === 'avatar') {
         // ⚠️ 身份还在解析中：这一格是 spinner，不接受点击（也避免误触重试）
         if (this.data.sessionPending) return

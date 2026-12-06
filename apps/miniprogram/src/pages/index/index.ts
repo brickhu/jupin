@@ -9,7 +9,8 @@
  * 本页只剩三件事：
  *
  *   ① `<nav-bar>`：头像 / 能量环 / 连胜 / 标题 / 下拉；
- *   ② 页面级弹窗：**词卡浮层**（点词）/ **待确认出分面板** / **pb 逐词抽屉** / **分类浮层**；
+ *   ② 页面级弹窗：**词卡浮层** / **pb 逐词抽屉** / **分类浮层**；
+ *      （「口语测评」不是弹层了：出分后压一页 `pages/check-result`，见下面的 checkChannel）
  *   ③ 把 `<player>` 抛上来的事件翻译成"页面级反应"：标题色、能量环动画、连胜 toast、
  *      榜单跳转、吐司、分享。
  *
@@ -48,10 +49,22 @@ function newScratch() {
     bootTimer: null as ReturnType<typeof setTimeout> | null,
     /** 这一轮手势里导航条是否已经淡出过（过阈值 ⇒ 0%，落屏后再恢复） */
     chromeFaded: false,
+    /**
+     * ⭐ 口语测评结果页的 EventChannel（页面打开期间有效）。
+     * ⚠️ 不进 data 的渲染字段：通道对象是函数集合，data 只能放可 JSON 化的值。
+     */
+    checkChannel: null as WechatMiniprogram.EventChannel | null,
+    /** 结果页是否还开着 —— onShow 时用它判「用户是不是直接返回了」 */
+    checkPageOpen: false,
+    /** 这一轮结果页有没有确认成功（成功返回时**不要**再走「直接返回」的收尾） */
+    checkConfirmed: false,
   }
 }
 
-/** 空白的待确认面板（页面 data 的初值 / 关闭时复位） */
+/**
+ * 空白的口语测评结果数据（页面 data 的初值 / 关页时复位）。
+ * ⚠️ 真正的展示在结果页；首页这一份只是「最后一份」的缓存，`hideCheckSheet` 会清空它。
+ */
 function blankCheckPanel(): CheckSheetData {
   return {
     visible: false,
@@ -66,6 +79,11 @@ function blankCheckPanel(): CheckSheetData {
     submissionId: '',
     articleId: '',
   }
+}
+
+/** 口语测评结果页还在页面栈里吗 —— 判「上一轮留下的通道还活着」用（见 showCheckSheet） */
+function resultPageAlive(): boolean {
+  return getCurrentPages().some((p) => p.route === ROUTES.checkResult.route)
 }
 
 /** 空白的 pb 逐词抽屉 */
@@ -133,7 +151,7 @@ Page({
         loaded: false,
       },
     },
-    /** 待确认出分面板（page 侧弹窗） */
+    /** 口语测评结果页的最后一份数据（不再直接渲染；结果页关闭时清空） */
     checkPanel: blankCheckPanel(),
     /** pb 态点词：逐词结果抽屉 */
     scoreSheet: blankScoreSheet(),
@@ -178,14 +196,83 @@ Page({
         void this.onChecked()
       },
       showCheckSheet: (d: CheckSheetData) => {
-        /** 浮层暂停由 check-sheet 自己登记（lib/overlay-pause），页面不重复登记 */
+        const s = this.data.scratch
+        /** 首页也留一份最后的数据：结果页关掉后它只是缓存（`hideCheckSheet` 会清掉） */
         this.setData({ checkPanel: d })
+        /**
+         * ⚠️ 结果页已经在栈里：只把新数据推过去，**不再压一层**。
+         *    两层结果是"返回要按两次"，而且后一层会盖掉前一层的数据。
+         */
+        const alive = resultPageAlive()
+        /**
+         * ⚠️ 标记说"开着"、栈里却没有 ⇒ 这是旧标记（例如上一轮结果页是在别的页面
+         *    顶上弹的，首页一直没 onShow 过）。复位，否则以后再也打不开结果页。
+         */
+        if (s.checkPageOpen && !alive) {
+          s.checkPageOpen = false
+          s.checkChannel = null
+          s.checkConfirmed = false
+        }
+        if (s.checkPageOpen) {
+          s.checkChannel?.emit('data', d)
+          return
+        }
+        s.checkPageOpen = true
+        s.checkConfirmed = false
+        /**
+         * ⚠️ 这里**不走 lib/route 的 go()**：EventChannel 只能从 `navigateTo` 的
+         *    `events` / `success(res.eventChannel)` 建出来，go() 没有这层入口。
+         *    路径仍取 ROUTES 里的常量（见 lib/route 的说明）。
+         */
+        wx.navigateTo({
+          url: ROUTES.checkResult.url,
+          events: {
+            /** 结果页点了「更新 / 保留战绩」⇒ 提交仍在控制器里（那里有完整上下文） */
+            confirm: () => {
+              this.data.scratch.controller?.confirmCheck()
+            },
+          },
+          success: (res) => {
+            const live = this.data.scratch
+            live.checkChannel = res.eventChannel
+            /**
+             * ⚠️ 送**最新缓存的那一份**（不是闭包里那个 `d`）：
+             *    navigateTo 是异步的，这中间控制器可能又推过一版数据（updateCheckSheet）。
+             */
+            res.eventChannel.emit('data', this.data.checkPanel)
+          },
+          fail: () => {
+            /**
+             * 页面没打开（栈满 / 路径写错）：复位标记（否则以后再也跳不过去），
+             * 并收回浏览态 —— 别让首页永远停在 checking。
+             */
+            const live = this.data.scratch
+            live.checkPageOpen = false
+            live.checkChannel = null
+            wx.showToast({ title: '打开测评结果页失败', icon: 'none' })
+            this.data.scratch.controller?.closeCheck()
+          },
+        })
       },
       updateCheckSheet: (patch: Partial<CheckSheetData>) => {
         this.setData({ checkPanel: { ...this.data.checkPanel, ...patch } })
+        /** 结果页不在栈里就只更新缓存（通道已失效，emit 等于往空处喊） */
+        const s = this.data.scratch
+        if (s.checkPageOpen) s.checkChannel?.emit('data', patch)
       },
       hideCheckSheet: () => {
+        /** 语义不变：只清「最后一份结果数据」；页面的进出由结果页自己负责 */
         this.setData({ checkPanel: blankCheckPanel() })
+      },
+      checkDone: (ok: boolean) => {
+        const s = this.data.scratch
+        s.checkConfirmed = ok
+        if (s.checkPageOpen) s.checkChannel?.emit('done', { ok })
+        /**
+         * ⚠️ 结果页已经不在（用户在确认在飞时按了系统返回 —— 顶部返回已禁用，系统返回拦不住）：
+         *    没有人能收 `done`，只能由首页自己把「停在 checking」收回来。
+         */
+        if (!ok && !s.checkPageOpen) this.data.scratch.controller?.closeCheck()
       },
     })
     this.data.scratch.controller = controller
@@ -199,6 +286,26 @@ Page({
   onShow() {
     this.data.scratch.chromeFaded = false
     this.setData({ chromeOpacity: 1, chromeAnim: true })
+    const s = this.data.scratch
+    if (s.checkPageOpen) {
+      /**
+       * ⭐ 从这里回来**只有一种情况**：口语测评结果页被关掉了。
+       *    通道到此作废（结果页不会再用它），标记复位。
+       */
+      s.checkPageOpen = false
+      s.checkChannel = null
+      const confirmed = s.checkConfirmed
+      s.checkConfirmed = false
+      if (!confirmed) {
+        /**
+         * 直接返回 = **不提交**：沿用 closeCheck 把播放器收回 browsing，
+         * 底部自然留下「待确认战绩」胶囊（参与记录里还挂着这一把）。
+         * ⚠️ 不能新写一套回浏览逻辑 —— 那就会有两份真相。
+         */
+        this.data.scratch.controller?.closeCheck()
+        return
+      }
+    }
     this.data.scratch.controller?.onShow()
   },
 
@@ -463,15 +570,6 @@ Page({
   /** ⭐ 「听标准」—— 与词卡那颗喇叭同一条链路 */
   onScorePlayStd() {
     void this.playWord(this.data.scoreSheet.word)
-  },
-
-  // ── 待确认出分面板 ──────────────────────────────────────────
-  onCheckConfirm() {
-    this.data.scratch.controller?.confirmCheck()
-  },
-
-  onCheckClose() {
-    this.data.scratch.controller?.closeCheck()
   },
 
   // ── 顶栏 ────────────────────────────────────────────────────

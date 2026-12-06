@@ -10,6 +10,7 @@
     "pages/me/cookies/cookies",
     "pages/profile/profile",
     "pages/leaderboard/leaderboard",
+    "pages/check-result/index",
     "pages/ui-kit/ui-kit"
   ],
   "window": {

@@ -1,0 +1,12 @@
+/* 口语测评结果页 —— 内容都用 UnoCSS 工具类；这里只留一个安全区 */
+
+/* ⭐ 确认中的 spinner（与按钮文字同色，跟着文字流） */
+.cr-spin {
+  width: 32rpx;
+  height: 32rpx;
+  border-radius: 999rpx;
+  border: 3rpx solid currentColor;
+  border-top-color: transparent;
+  animation: cr-spin 0.9s linear infinite;
+}
+@keyframes cr-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }

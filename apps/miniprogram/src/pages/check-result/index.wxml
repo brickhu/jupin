@@ -1,0 +1,35 @@
+<!-- -- 给改代码的人 --
+  口语测评结果页（独立二级页）——
+  出分后由首页 wx.navigateTo 打开。提交仍然在首页控制器里（那里有完整上下文与失败处理），
+  本页只负责「展示 + 发确认 + 收结果」。
+-->
+<view class="bg-page min-h-[100vh] box-border pb-[60rpx]" style="padding-top:{{navTop}}px">
+  <!-- -- 给改代码的人 -- 顶部：左返回（确认在飞时不可点）、标题「口语测评」 -->
+  <nav-bar id="nav" title="口语测评" leave-disabled="{{busy}}" />
+
+  <view class="px-4">
+    <!-- -- 给改代码的人 -- 分数卡（灰底，与设计稿一致） -->
+    <view class="bg-surface rounded-2 p-4">
+      <score-card bare score="{{scoreText}}" dims="{{dims}}" />
+    </view>
+
+    <!-- -- 给改代码的人 -- 逐词着色的句子 -->
+    <view class="flex flex-wrap mt-6 leading-[1.5]">
+      <text wx:for="{{wordViews}}" wx:key="i" class="text-[40rpx] mr-2 {{item.cls}}">{{item.text}}</text>
+    </view>
+
+    <!-- -- 给改代码的人 --
+      主按钮「更新 / 保留战绩」：请求在飞 ⇒ 置灰 + 转圈 + 文案换掉；
+      同时顶部返回不可点（见 nav-bar 的 leave-disabled）。
+      ⚠️ 提交逻辑不在这里：只发一个 confirm 给首页控制器。
+    -->
+    <view class="mt-8 rounded-full bg-primary text-primary-on flex items-center justify-center h-[96rpx] {{busy ? 'opacity-60' : ''}}"
+          bindtap="onConfirm">
+      <view wx:if="{{busy}}" class="cr-spin"></view>
+      <ui-icon wx:else class="text-[36rpx] mr-2" name="local:checked-outline" />
+      <text class="text-[30rpx] {{busy ? 'ml-2' : ''}}">{{busy ? '正在更新战绩…' : btnText}}</text>
+    </view>
+
+    <text wx:if="{{hint}}" class="block mt-4 text-center text-[24rpx] text-page-on_50">{{hint}}</text>
+  </view>
+</view>
