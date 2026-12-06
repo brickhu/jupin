@@ -112,7 +112,7 @@
                    · 容器高度固定、每个槽位宽度固定 ⇒ 这一行不会因为人数晚到而跳。
               -->
               <view wx:if="{{item.avaItems.length > 0}}" class="sl-stack">
-                <block wx:for="{{item.avaItems}}" wx:key="index">
+                <block wx:for="{{item.avaItems}}" wx:for-item="a" wx:for-index="j" wx:key="index">
                   <!--
                     ⭐ 每个槽位 = 骨架底 + 头像层（用户 2026-12-06）：
                        骨架**一直垫在下面**，头像加载完盖上去；图片没到/加载失败时
@@ -122,7 +122,8 @@
                   -->
                   <view class="sl-ava-w">
                     <view class="sl-ava-ph"></view>
-                    <image wx:if="{{item}}" class="sl-ava-img" src="{{item}}" mode="aspectFill" />
+                    <image wx:if="{{a}}" class="sl-ava-img {{item.avaLoaded[j] ? 'sl-ava-img-on' : ''}}"
+                           src="{{a}}" mode="aspectFill" data-i="{{index}}" data-j="{{j}}" bindload="onAvaLoad" />
                   </view>
                 </block>
               </view>

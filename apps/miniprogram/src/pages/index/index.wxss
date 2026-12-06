@@ -518,6 +518,16 @@
   width: 100%;
   height: 100%;
   border-radius: inherit;
+  /**
+   * ⭐ **淡入**（用户 2026-12-06）：图片解码完（bindload）才挂 .sl-ava-img-on，
+   *    从 0 → 1 用 240ms。⚠️ 不是"一挂上去就淡入"：解码前它是一张空白图，
+   *    提前淡入等于把"空白"淡进来，反而不如让骨架多停一会儿。
+   */
+  opacity: 0;
+  transition: opacity 240ms ease;
+}
+.sl-ava-img-on {
+  opacity: 1;
 }
 .sl-people-t { font-size: 24rpx; opacity: 0.6; }
 .sl-people-chev { font-size: 24rpx; opacity: 0.5; }

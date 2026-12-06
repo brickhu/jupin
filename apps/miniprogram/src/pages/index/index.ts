@@ -117,6 +117,12 @@ interface Slide {
    *    槽位在**切句那一刻**就按人数定好，之后只换"占位圈 ↔ 真头像"。
    */
   avaItems: (string | null)[]
+  /**
+   * ⭐ **每个槽位的头像解码完了没有**（用户 2026-12-06：头像加透明过渡）。
+   * `<image>` 在图片真正解码前是空白，直接给 opacity 0 + transition 没用 ——
+   * 要靠 `bindload` 把这一位翻成 true，CSS 才会做那 240ms 的淡入。
+   */
+  avaLoaded: boolean[]
   /** ⭐ 「N 人朗读」文案（空 = 还没拉到人数） */
   peopleText: string
   score: number
@@ -185,6 +191,7 @@ function blankSlide(): Slide {
     pendingScore: 0,
     avatars: [],
     avaItems: [],
+    avaLoaded: [],
     peopleText: '',
     score: -1,
     scoreText: '',
@@ -388,6 +395,8 @@ function newScratch() {
       recTimer: null as ReturnType<typeof setInterval> | null,
       /** ⭐ 下一批预取是否在飞（防止 onHide 连点重复请求） */
       prefetchingNext: false,
+      /** ⭐ 已经解码过的头像 URL（避免每次重建 slides 都重新淡入一次） */
+      avaLoadedUrls: {} as Record<string, true>,
       /** ⭐ 换屏后被强制先走一次 loading 的句子 id（见 syncSlides 里的说明） */
       forceLoadingId: '',
       /** ⭐ 连续跳过次数：一句加载失败会自动滑到下一句，但最多连续跳 3 次（防止屏幕狂滑） */
@@ -1518,6 +1527,12 @@ Page({
       const avaList = this.scratch.avatars[card.articleId]?.list ?? []
       const slots = Math.min(4, countKnown ? count : avaList.length)
       const avaItems = Array.from({ length: Math.max(slots, Math.min(4, avaList.length)) }, (_, i2) => avaList[i2] ?? null)
+      /**
+       * ⚠️ **已加载过的不再重新淡入**：`syncSlides` 会因为参与/统计广播频繁重建 slides，
+       *    每次都从 false 开始的话，头像会一格一格地反复闪。
+       * ⇒ 按 URL 记住"这张图解码过没有"（同一张头像跨句子也复用它）。
+       */
+      const avaLoaded = avaItems.map((u) => !!u && this.scratch.avaLoadedUrls[u] === true)
       return {
         kind: 'story' as const,
         key: card.articleId,
@@ -1536,6 +1551,7 @@ Page({
         participantsText: countKnown ? count + ' 人朗读' : '',
         avatars: avaList,
         avaItems,
+        avaLoaded,
         peopleText: countKnown ? count + ' 人朗读' : '',
         fontRpx,
         /** ⚠️ 只有**确认过**（有 bestSubmissionId）才算「已参与」—— 三态见 prd */
@@ -3041,6 +3057,20 @@ Page({
         this.syncNavState()
         this.animateEnergy(after)
       })
+  },
+
+  /**
+   * ⭐ 某一张头像解码完成 ⇒ 把它翻成"可显示"，CSS 接着做 240ms 淡入（用户 2026-12-06）。
+   * ⚠️ 用下标而不是 URL 当键：URL 含 `/`、`:`，拼 setData 路径会出错。
+   */
+  onAvaLoad(e: WechatMiniprogram.CustomEvent): void {
+    const ds = e.currentTarget.dataset as { i?: number; j?: number }
+    const i = Number(ds.i)
+    const j = Number(ds.j)
+    if (!Number.isFinite(i) || !Number.isFinite(j)) return
+    const url = this.data.slides[i]?.avaItems?.[j]
+    if (url) this.scratch.avaLoadedUrls[url] = true
+    this.setData({ ['slides[' + i + '].avaLoaded[' + j + ']']: true })
   },
 
   /** ⭐ 把 store 里的能量/连战同步到导航（动画期间不覆盖能量值） */
