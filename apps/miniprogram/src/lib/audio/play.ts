@@ -377,10 +377,19 @@ export function playAudioUrl(
        */
       if (!segment && srcChanged && !seekCorrected) {
         seekCorrected = true
+        /**
+         * ⭐ **复位用 `currentTime = 0`**（官方文档：基础库 2.26.2 起 `currentTime`
+         *    可读可写，"改变 currentTime 值等同于调用 seek"）。当前项目基础库 3.18.2。
+         *    ⚠️ 比 `seek()` 更直接：`seek` 在部分时机被忽略，而属性赋值是文档推荐的写法。
+         */
         try {
-          a.seek(0)
+          a.currentTime = 0
         } catch {
-          /* 个别版本会抛，忽略：canplay 那次 seek 已尽力 */
+          try {
+            a.seek(0)
+          } catch {
+            /* 都不行就交给墙钟兜底 */
+          }
         }
       }
       settle(() => {
@@ -435,7 +444,14 @@ export function playAudioUrl(
      *      在音频还没就绪时调，真机上会让这首**播不出来**（返回上一句就失效）。
      */
     a.startTime = segment ? segment.startMs / 1000 : 0
-    a.src = src
+    /**
+     * ⚠️⚠️ **src 没变就不要重新赋值**（社区实测的官方 Bug：
+     *    播放中把**相同的 src** 再赋一次，会让 `onTimeUpdate` 停止触发 ——
+     *    「声音在放、进度回调不再来」）。
+     *    同一句重播/回刷时会命中这种情况 ⇒ 只复位位置，不动 src。
+     * 文档：https://developers.weixin.qq.com/miniprogram/dev/api/media/audio/InnerAudioContext.html
+     */
+    if (activeSrc !== src) a.src = src
     /** ⭐ 只有标准音这一个播放器维护 activeSrc；提示音是另一套实例，绝不能写它 */
     activeSrc = src
     // ⚠️ 兜底：部分机型不触发 canplay
