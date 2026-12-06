@@ -19,6 +19,8 @@
  */
 import type { ArticleDetail, ArticleStats, ParticipationRecord } from '@jushuo/shared'
 
+import * as me from './store'
+
 const META_KEY = 'jushuo.item.meta.v1'
 const STATS_KEY = 'jushuo.item.stats.v1'
 const PART_KEY = 'jushuo.item.part.v1'
@@ -112,12 +114,31 @@ export function writeStats(articleId: string, ps: ArticleStats, fav: number): vo
 
 /* ── 我的参与记录 ──────────────────────────────────────────── */
 
+/**
+ * ⭐⭐ **参与记录的 key 必须带 uid**（用户 2026-12-06 指出）。
+ *
+ * 这份数据回答的是「**我**在这一句上做过什么」——它是**账号相关**的。
+ * 只用 articleId 当 key 就是错的：**换账号登录时，上一个账号的战绩会原样显示给下一个人**
+ * （落盘缓存跨启动存活，清身份也不保证每个入口都清到）。
+ * ⇒ key = `${uid}:${articleId}`，不同账号天然不共享。
+ *
+ * ⚠️ 没有 uid（未加入 / 身份还没解析出来）时：**不读也不写** ——
+ *    那正是"不知道我是谁"的时刻，此时落任何结论都会串给别人。
+ */
+function partKey(articleId: string): string | null {
+  const uid = me.getState().userInfo?.id
+  if (!uid) return null
+  return String(uid) + ':' + articleId
+}
+
 export function readParticipation(articleId: string): ParticipationRecord | null | undefined {
+  const key = partKey(articleId)
+  if (!key) return undefined
   const map = readMap<{ r: ParticipationRecord | null; at: number }>(PART_KEY)
-  const hit = map[articleId]
+  const hit = map[key]
   if (!hit) return undefined
   if (Date.now() - Number(hit.at ?? 0) > PART_TTL) {
-    delete map[articleId]
+    delete map[key]
     writeMap(PART_KEY, map, PART_MAX)
     return undefined
   }
@@ -125,8 +146,10 @@ export function readParticipation(articleId: string): ParticipationRecord | null
 }
 
 export function writeParticipation(articleId: string, record: ParticipationRecord | null): void {
+  const key = partKey(articleId)
+  if (!key) return
   const map = readMap<{ r: ParticipationRecord | null; at: number }>(PART_KEY)
-  map[articleId] = { r: record, at: Date.now() }
+  map[key] = { r: record, at: Date.now() }
   writeMap(PART_KEY, map, PART_MAX)
 }
 
@@ -137,9 +160,23 @@ export function writeParticipation(articleId: string, record: ParticipationRecor
  * ⚠️ 只删缓存不够：`store` 里那份也要标成"未知"，否则界面还画着旧结论。
  */
 export function invalidateParticipation(articleId: string): void {
+  const key = partKey(articleId)
+  if (!key) return
   const map = readMap<{ r: ParticipationRecord | null; at: number }>(PART_KEY)
-  if (map[articleId] !== undefined) {
-    delete map[articleId]
+  if (map[key] !== undefined) {
+    delete map[key]
     writeMap(PART_KEY, map, PART_MAX)
+  }
+}
+
+/**
+ * ⭐ **清掉参与缓存里的全部条目**（身份变化时调：注销 / 换账号 / 服务端说没我这行）。
+ * ⚠️ 键里虽然已经带 uid（不会串号），但旧账号的条目留着只是垃圾，且会占满上限。
+ */
+export function clearParticipationCache(): void {
+  try {
+    wx.removeStorageSync(PART_KEY)
+  } catch {
+    /* ignore */
   }
 }

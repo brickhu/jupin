@@ -1,6 +1,7 @@
 import { ApiError, fetchMe, setNotRegisteredHandler } from './api/client'
 import { JOIN_URL, goPublic } from './route'
 import * as me from './store'
+import { clearParticipationCache } from './item-cache'
 
 /**
  * ⭐⭐⭐ **全站唯一的 auth** —— 判断的是「**这个人在 `users` 里有没有记录**」。
@@ -139,6 +140,8 @@ export async function refreshMe(): Promise<MeFetchResult> {
  */
 setNotRegisteredHandler(() => {
   me.clearIdentity()
+  /** ⚠️ 参与缓存按 uid 分键（不会串号），但旧账号的条目留着只是垃圾 */
+  clearParticipationCache()
 })
 
 /* ------------------------------------------------------------------ */
