@@ -230,8 +230,6 @@ function newScratch() {
   return {
     /** ⭐ 唯一的"跟随"采样器（见 boot 里的说明） */
     followTimer: null as ReturnType<typeof setInterval> | null,
-    /** ⭐ 上一次写 activeWord 时用的 articleId（换句才允许重置/回退） */
-    awFor: '',
     /** ⭐ 外部提前调 `play()` 时先记下位置，等这一屏切开再真播（见 play 的说明） */
     pendingPlayFrom: null as number | null,
     /** ⭐ 手指是否还在屏上：`transition` 只在 true 时对外报 touchmove（见 onFeedTransition） */
@@ -304,25 +302,13 @@ Component({
     /** 内部相位（由 props.state 映射）：idle / recording / recorded / checking / pb */
     phase: 'idle' as 'idle' | 'recording' | 'recorded' | 'checking' | 'pb',
     /**
-     * ⚠️ 整屏呼吸光用：**标准音或我自己的录音**在播都算（两处写同一个字段会互相清掉，
-     *    所以逐词高亮**不再用它**，见 `stdPlayingId`）。
+     * ⚠️ **整屏呼吸光用**：标准音或我自己的录音在播都算。
+     * ONLY 用于 `.pulse` 那个很淡的呼吸层；**逐词高亮不要用它**（用 `playing`）。
      */
     playingId: '',
-    /**
-     * ⭐ **只在"标准音在播/暂停"时等于那一句的 id** —— 逐词高亮的唯一判据。
-     * ⚠️ 与 `playingId` 分开是必须的：`playingId` 会被「用户声音」按钮的播放状态写，
-     *    那个 handler 停一下就会把值清成空串 ⇒ 标准音明明在放，词块却一个字都不亮。
-     */
-    stdPlayingId: '',
     /** ⭐ 派生：此刻是否"正在播这一句"（由 100ms 采样得出，WXML 用它判读到的词） */
     playing: false,
-    /**
-     * ⭐ **当前这一句是不是"标准音曲目"**（在播 / 暂停都算，只要它是当前那条）。
-     * ⚠️ 与 `stdPlayingId` 分开：那个只表示"此刻真的在响"（给三原色用）；
-     *    这个给"读到哪"的明暗用 —— **暂停时未读的词必须还是 50%**，
-     *    不能因为没在响就全变黑（用户 2026-12-06 报的就是这个）。
-     */
-    stdTrackId: '',
+
     /** 原声是否暂停（保留位置） */
     paused: false,
     /** 原声逐词高亮：当前读到第几个词（-1 = 没有） */
@@ -1050,8 +1036,6 @@ Component({
         if (s.item?.articleId !== info.articleId) return
         const at = Math.max(0, Number(fromMs) || 0)
         this.setData({
-          stdPlayingId: info.articleId,
-          stdTrackId: info.articleId,
           playingId: info.articleId,
           paused: false,
           npBuffering: false,
@@ -1173,8 +1157,6 @@ Component({
       s.awaiting = ''
       s.item = null
       this.setData({
-        stdPlayingId: '',
-        stdTrackId: '',
         playingId: '',
         paused: false,
         npLevel: 0,

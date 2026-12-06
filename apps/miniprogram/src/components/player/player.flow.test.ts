@@ -144,11 +144,8 @@ describe('player · 滑屏不弹回', () => {
      *    没被送到界面，或者被别的 setData 覆盖了）。
      */
     ;(p.play as (from?: number) => void)(0)
-    /** ⭐ 起播 Promise 一落定，界面就该已经是"在播"（不等下一次 tick / 不再依赖翻转事件） */
-    await new Promise((r) => setTimeout(r, 20))
-    const early = p.data as { stdPlayingId: string; activeWord: number }
-    expect(early.stdPlayingId).toBe('a2')
-    await new Promise((r) => setTimeout(r, 180))
+    /** ⭐ 起播之后（采样器 100ms 一跳）就该是"在播 + 有高亮" */
+    await new Promise((r) => setTimeout(r, 220))
     const hi = p.data as { playing: boolean; activeWord: number }
     expect(hi.playing).toBe(true)
     expect(hi.activeWord).toBeGreaterThanOrEqual(0)
