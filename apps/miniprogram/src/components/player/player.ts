@@ -242,6 +242,8 @@ function newScratch() {
     /** ⭐ 这一次切屏是否已经"原子提交"过（幂等标记） */
     committed: false,
     commitDir: '' as '' | 'up' | 'down',
+    /** ⭐ 本次要说：这一屏是不是换了一句（见 applyBrowsing / applyInfoToCurrent） */
+    articleChanged: false,
     /** ⭐ 这一屏开始"等音频"的时刻（0 = 没在等；3s 超时兜底，见采样器） */
     waitAudioSince: 0,
     /** ⭐ 已经"出过声"的那一句（出过声之后，暂停/停止都不再算 loading） */
@@ -747,6 +749,13 @@ Component({
        */
       s.pendingItem = null
       s.awaiting = ''
+      /**
+       * ⚠️⚠️ **必须在覆盖 `s.item` 之前判断"是不是换了一句"**。
+       *    之前的写法是在 `applyInfoToCurrent` 里比较 `s.item` —— 而那时 `s.item`
+       *    已经被赋成新的一句，条件永远为 false ⇒ 换句时**从不重置阅读进度**
+       *    ⇒ 新句子沿用上一句的下标（用户 2026-12-07：前一句遗留的时间戳之前的词显示为已读）。
+       */
+      s.articleChanged = !s.item || s.item.articleId !== info.articleId
       s.item = info
       this.applyInfoToCurrent(info, !playingSame)
     },
@@ -812,7 +821,9 @@ Component({
       const at = Math.min(this.data.cur, Math.max(0, list.length - 1))
       const slide = this.buildSlide(info)
       /** ⭐ 这一屏是不是"换了一句"（决定要不要在同一次 setData 里重置阅读进度） */
-      const changedArticle = !!s.item && s.item.articleId !== info.articleId
+      /** ⭐ "换了一句"由 `applyBrowsing` 在覆盖 `scrtch.item` 之前判定（见那里的说明） */
+      const changedArticle = s.articleChanged
+      s.articleChanged = false
       /**
        * ⚠️⚠️ **不要用"整条数组替换"来更新这一屏**（用户 2026-12-06：词块抖动两次）。
        *    `setData({ slides: list })` 会让 swiper 里所有 `swiper-item` 重新渲染 ——
