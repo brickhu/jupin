@@ -561,6 +561,20 @@ Component({
         if (loadingNow && s.waitAudioSince === 0) s.waitAudioSince = Date.now()
         if (!loadingNow) s.waitAudioSince = 0
         if (this.data.slideLoading !== loadingNow) patch.slideLoading = loadingNow
+        /**
+         * ⚠️⚠️ **渲染用的判据是"这一屏自己的 `loading`"**（WXML 里 `item.loading` 决定
+         *    画 loading 面板还是画正文）。它必须和"是否在等音频"**同一个值** ——
+         *    否则数据一到位正文就渲染出来，而声音还要等 1 秒才响
+         *    （用户 2026-12-07：句 2 先渲染、随后才出声）。
+         * ⇒ 这里把派生出来的 `loadingNow` 同步写回当前屏的 `loading`。
+         */
+        if (cur) {
+          const idx = this.data.cur
+          const curSlide = this.data.slides[idx]
+          if (curSlide && curSlide.loading !== loadingNow) {
+            patch['slides[' + idx + '].loading'] = loadingNow
+          }
+        }
         if (playing && cur) {
           const word = this.wordIndexAt(cur, st.positionMs)
           if (this.data.activeWord !== word) patch.activeWord = word

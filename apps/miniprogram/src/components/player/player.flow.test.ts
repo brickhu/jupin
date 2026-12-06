@@ -45,6 +45,17 @@ function makeInstance(): Record<string, unknown> {
        * ⚠️ 组件会用 `slides[3]` 这种**路径键**做局部更新（避免整条数组替换导致
        *    动画重播）。测试宿主必须支持，否则断言会读到没更新的旧值。
        */
+      /** 支持 `slides[2]` 与 `slides[2].loading` 两种路径键 */
+      const m2 = /^(\w+)\[(\d+)\]\.(\w+)$/.exec(k)
+      const key2 = m2?.[1]
+      const idx2 = m2?.[2]
+      const prop2 = m2?.[3]
+      if (key2 !== undefined && idx2 !== undefined && prop2 !== undefined) {
+        const arr2 = data[key2] as Record<string, unknown>[]
+        const cell = Array.isArray(arr2) ? arr2[Number(idx2)] : undefined
+        if (cell) cell[prop2] = v
+        continue
+      }
       const m = /^(\w+)\[(\d+)\]$/.exec(k)
       const key = m?.[1]
       const idx = m?.[2]
