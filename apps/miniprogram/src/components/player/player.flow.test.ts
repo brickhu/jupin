@@ -170,6 +170,21 @@ describe('player · 滑屏不弹回', () => {
     expect(back.activeWord).toBeGreaterThanOrEqual(0)
 
     /**
+     * ⭐⭐ **回刷到"看过的屏"**（slide 里已经有同一句的 articleId）：
+     *    必须仍然走"新的一屏"（自动播 + 高亮），不能因为 id 相同被当成"就地刷新"。
+     *    这里再回刷一次到第 2 屏（它的 slide 仍持有 a2）。
+     */
+    ;(p.onSwiperChange as (e: unknown) => void)({ detail: { current: 1 } })
+    ;(p as { data: Record<string, unknown> }).data.playItemInfo = info('a2', 'three four')
+    ;(p as { data: Record<string, unknown> }).data.state = 'browsing'
+    ;(p.syncFromProps as () => void)()
+    await new Promise((r) => setTimeout(r, 120))
+    const back2 = p.data as { stdPlayingId: string; activeWord: number; stdTrackId: string }
+    expect(back2.stdPlayingId).toBe('a2')
+    expect(back2.stdTrackId).toBe('a2')
+    expect(back2.activeWord).toBeGreaterThanOrEqual(0)
+
+    /**
      * ⭐⭐ **回刷到"已经有数据"的那一屏**（没有 loading 前置，只有 browsing）：
      *    走的是"就地刷新"分支，也必须把 slideLoading 收掉并补播。
      */

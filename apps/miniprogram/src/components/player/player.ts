@@ -1130,6 +1130,23 @@ Component({
       s.pendingItem = null
       s.awaiting = ''
       s.item = null
+      /**
+       * ⚠️⚠️ **必须连"那一屏的 slide"一起清**（用户 2026-12-06：回刷逐词必然失效）。
+       *
+       * `applyBrowsing()` 判断"是不是新的一屏"靠 `curSlide.articleId === info.articleId`。
+       * 回刷到**看过的屏**时那个 slide 里还留着同一句的 articleId ⇒ 被当成"同一句的回包"
+       * 走**就地刷新**（reveal=false）⇒ 不自动播、也不重置高亮 ⇒ 回刷必然失效。
+       * 前向换屏时 slide 是占位屏（articleId 为空）所以没这个问题 ——
+       * 这正是"只有回刷坏"的不对称来源。
+       * ⇒ 清掉 articleId + 标记 loading，让新 item 到达时**必然走"新的一屏"**。
+       */
+      const list = this.data.slides.slice()
+      const at = Math.min(this.data.cur, Math.max(0, list.length - 1))
+      const cur = list[at]
+      if (cur && cur.kind !== 'ending') {
+        list[at] = { ...cur, articleId: '', loading: true }
+        this.setData({ slides: list })
+      }
       this.setData({
         activeWord: -1,
         stdPlayingId: '',
