@@ -1001,7 +1001,14 @@ Component({
       const at = this.data.cur
       const list = this.data.slides.slice()
       const cur = list[at]
-      const patch: Record<string, unknown> = { slideLoading: false }
+      /**
+       * ⚠️⚠️ **揭开的那一刻从第 0 个词重新开始**（用户 2026-12-07：刷屏把前一句的时间戳
+       *    带进了第二句的高亮）。
+       *    音频虽然在出声后做过 `seek(0)`，但"出声→seek 生效"之间有一小段，
+       *    采样器可能已经按旧位置写过一次 `activeWord`；这里在揭开时把它拉回 0，
+       *    之后由采样器按真实位置推进（只会往前）。
+       */
+      const patch: Record<string, unknown> = { slideLoading: false, activeWord: 0 }
       if (cur) {
         list[at] = { ...cur, loading: false }
         patch.slides = list
