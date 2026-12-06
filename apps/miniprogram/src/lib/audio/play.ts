@@ -362,6 +362,8 @@ export function playAudioUrl(
       start()
     })
     a.onPlay(() => {
+      /** ⭐ 已经出声：之后与 seek 相关的引擎报错不能当成"加载失败"（见 onError） */
+      startedPlaying = true
       // ⭐ 真的出声了 —— 区间播放从这里开始计时
       if (segment) startSegment(a, segment, onEnded)
       /**
@@ -385,8 +387,24 @@ export function playAudioUrl(
         resolve()
       })
     })
+    /** ⭐ 本次播放是否已经出声（`operateAudio:fail` 只在出声后才会由 seek 引起） */
+    let startedPlaying = false
     a.onError((err) => {
       clearStopTimer()
+      /**
+       * ⚠️⚠️ **出声之后的 `operateAudio:fail` 不是"加载失败"**（用户 2026-12-07 截图：
+       *    「标准音失败（-1）：operateAudio:fail audio…」）。
+       *
+       * 它来自我们在 `onPlay` 里做的 `seek(0)`（让新句从 0 开始播）——
+       * 那一瞬引擎内部还在起播流程里，seek 偶发失败，走的就是这条 `onError`。
+       * 文件本身是好的、声音也已经在响 ⇒ 不能把它当致命错误：
+       * 否则界面弹出"原声加载失败 · 重试"，而实际上正在播。
+       * ⇒ 已出声 + `operateAudio` ⇒ **忽略这次错误**（继续播，位置由播放器墙钟兜底）。
+       */
+      if (startedPlaying && /operateAudio/i.test(String(err?.errMsg || ''))) {
+        console.warn('[audio] 起播后的引擎操作抖动，忽略：' + err.errMsg)
+        return
+      }
       /**
        * ⚠️ **失败时也要把"缓冲中"关掉**：`startWhenBuffered` 打开过呼吸提示，
        *    失败就再没人关 ⇒ 页面永远停在「句子正在加载中」（用户 2026-12-05 截图）。
