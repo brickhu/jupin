@@ -237,8 +237,6 @@ function newScratch() {
     dbg: '',
     /** 上一帧读到的引擎位置（用来判断"声音是不是真的在走"，见 applyAudioFrame） */
     audioTickLastReal: -1,
-    /** 当前 activeWord 属于哪一句（换句才允许重置，见 patchActiveWord） */
-    activeWordFor: '',
     /** 连续几帧"引擎不在响"（见 applyAudioFrame 的说明） */
     audioTickSilent: 0,
     /** ⭐ 外部提前调 `play()` 时先记下位置，等这一屏切开再真播（见 play 的说明） */
@@ -472,10 +470,11 @@ Component({
         const audible = st.status === 'playing' || isAudioPlaying()
         const fallbackWord = this.wordIndexAt(item, st.positionMs)
         if (st.words > 0 && st.status !== 'idle' && item) {
-          this.patchActiveWord(item.articleId, Math.max(st.wordIndex, fallbackWord))
+          /** ⭐ 与节拍器同一口径：按位置直接算，不做"只许前进"的守卫（见 applyAudioFrame） */
+          const word2 = Math.max(st.wordIndex, fallbackWord)
+          if (this.data.activeWord !== word2) this.setData({ activeWord: word2 })
         } else if (st.status === 'idle') {
-          /** 停播（换句 / 主动停）才允许把高亮清掉 */
-          this.data.scratch.activeWordFor = ''
+          /** 停播（换句 / 主动停）⇒ 清掉高亮 */
           if (this.data.activeWord !== -1) this.setData({ activeWord: -1 })
         }
         const patch: Record<string, unknown> = {
@@ -745,30 +744,6 @@ Component({
           })
         }
       }
-    },
-
-    /**
-     * ⭐⭐ **写"读到第几个词"的唯一入口**（用户 2026-12-06：读到那个词反复放大缩小闪）。
-     *
-     * 闪的原因是 `activeWord` **来回跳**：它有两条写入路径（播放器状态订阅、
-     * 跟音频的节拍器），两次算出来的值差 1 时，`.sl-word-read` 就会在两个词之间
-     * 反复挂/摘 —— 而它带的是"入场缩放"动画，每次挂上都会从头放大一次。
-     *
-     * ⇒ 同一句之内**只许前进**（新值必须大于当前值才写）；
-     *   只有换句（`articleId` 变了）或停播才允许重置成 -1。
-     */
-    patchActiveWord(articleId: string, word: number): void {
-      const s = this.data.scratch
-      if (s.activeWordFor !== articleId) {
-        s.activeWordFor = articleId
-        if (this.data.activeWord !== -1) this.setData({ activeWord: -1 })
-      }
-      const cur = this.data.activeWord
-      /** ⚠️ 不能用 `Number(word) || -1`：**词下标 0 会被当成假值变成 -1**（第一个词永远不亮） */
-      const raw = Number(word)
-      const next = Number.isFinite(raw) ? Math.max(-1, raw) : -1
-      if (next <= cur) return
-      this.setData({ activeWord: next })
     },
 
     /**
@@ -1077,19 +1052,24 @@ Component({
      */
     startAudioTick(info: PlayItemInfo, fromMs: number): void {
       const s = this.data.scratch
+      /**
+       * ⚠️⚠️ **空 id 的 item 不算数**（用户 2026-12-06 截图：`item=--`、`ms=5`）。
+       *    占位屏 / 收尾屏的 articleId 是空串，用它起节拍器会永远算不出词下标；
+       *    更糟的是它让"是否同一句"的判据永远不成立 ⇒ 每帧重启节拍器 ⇒ 位置永远 0。
+       */
+      if (!info.articleId) return
+      /** 同一句已经在跑 ⇒ 只把起点对齐，不重置定时器（否则位置会被反复拉回 0） */
+      if (s.audioTick !== null && s.audioTickInfo?.articleId === info.articleId) {
+        s.audioTickFrom = Math.max(0, Number(fromMs) || 0)
+        s.audioTickAt = Date.now()
+        return
+      }
       this.stopAudioTick()
       /**
-       * ⚠️⚠️ **每次起播都要把逐词下标清零重来**（用户 2026-12-06：回刷必然不跟随）。
-       *
-       * `patchActiveWord` 有"同一句之内只许前进"的守卫（它防的是闪烁）。
-       * 回刷到**同一句**时 `activeWordFor` 还是这一句、`activeWord` 停在上一遍的
-       * 词下标（比如 11）—— 新的一遍从 0 开始算，永远 `next <= cur`
-       * ⇒ 一个词都不会变色。**必然是回刷才出现**，正是用户看到的现象。
-       * ⇒ 起播（含重播）时显式重置：`activeWordFor = ''` + `activeWord = -1`。
+       * ⭐ **每次起播都把逐词下标清零重来**：回刷/重播时要能从第一个词重新点亮。
+       * （现在没有"只许前进"的守卫，这里只是让界面立刻回到"一个词都没读"的状态。）
        */
-      s.activeWordFor = ''
       if (this.data.activeWord !== -1) this.setData({ activeWord: -1 })
-      s.audioTickLastReal = -1
       s.audioTickInfo = info
       s.audioTickAt = Date.now()
       s.audioTickFrom = Math.max(0, Number(fromMs) || 0)
@@ -1132,6 +1112,7 @@ Component({
       }
       s.audioTickSilent = 0
       if (advancing) s.audioTickLastReal = realEarly
+      /** ⭐ 位置以引擎为准（墙钟只在引擎读不出来时兜底） */
       const real = Math.round(playbackTime() * 1000)
       const wall = s.audioTickFrom + (Date.now() - s.audioTickAt)
       /** 取较大的那个：引擎值冻住时靠墙钟继续走（同 lib/player 的做法） */
@@ -1145,19 +1126,24 @@ Component({
         const fi = Math.min(levels.length - 1, Math.max(0, Math.floor(ms / frameMs)))
         level = Math.max(0, Math.min(1, Number(levels[fi]) || 0))
       }
-      this.patchActiveWord(info.articleId, word)
+      /**
+       * ⭐⭐ **直接按"引擎位置 vs 词的时间戳"决定样式**（用户 2026-12-06 定的口径）。
+       *    之前走 `patchActiveWord` 有个"同一句只许前进"的守卫 ——
+       *    它既挡不住闪烁（闪烁的根因是节拍器被反复重启），又会在回刷/重播时把下标锁死。
+       *    现在按位置**直接算、直接写**：还没读到的词（index > activeWord）就是 50%。
+       */
+      if (this.data.activeWord !== word) this.setData({ activeWord: word })
       /** ⭐ 临时：屏幕调试行 */
       this.setData({
         dbg:
           'w=' + word + ' aw=' + this.data.activeWord +
-          ' track=' + (this.data.stdTrackId || '-').slice(0, 4) +
-          ' play=' + (this.data.stdPlayingId || '-').slice(0, 4) +
           ' item=' + info.articleId.slice(0, 4) +
           ' paused=' + (this.data.paused ? 1 : 0) +
-          ' ms=' + ms,
+          ' ms=' + ms + ' real=' + realEarly,
       })
       this.setData({
         stdPlayingId: info.articleId,
+        stdTrackId: info.articleId,
         playingId: info.articleId,
         paused: false,
         npBreath: !(Array.isArray(levels) && levels.length > 0),
