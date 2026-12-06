@@ -680,14 +680,12 @@ Component({
     applyLoading(info: PlayItemInfo | null): void {
       const s = this.data.scratch
       /**
-       * ⭐⭐ **一进入 loading 就清掉"读到哪"**（用户 2026-12-07 的建议）。
-       *    这样"loading → browsing"的过渡期间不可能出现"新句子前几个词已读过"的假象：
-       *    `activeWord = -1` 的含义是"一个词都没读" ⇒ 模板里 `index > activeWord` 恒成立
-       *    ⇒ **所有词都是 50%**；等真的开播才由采样器逐词推进。
+       * ⚠️ **进入 loading 不在这里写 `activeWord`**：
+       *    换屏时旧屏还在屏幕上（滑出动画），此刻改成 -1 会让旧屏的减淡整段消失。
+       *    阅读进度的重置只在"新的一句内容真正落到这一屏"时做 ——
+       *    与内容**同一次 setData**（见 `applyInfoToCurrent`）。
        */
-      if (this.data.activeWord !== -1 || this.data.playing) {
-        this.setData({ activeWord: -1, playing: false })
-      }
+      if (this.data.playing) this.setData({ playing: false })
       s.pendingItem = info
       const articleId = info?.articleId ?? ''
       s.awaiting = articleId
@@ -860,8 +858,13 @@ Component({
       const patch: Record<string, unknown> = {
         ...(grew ? { slides: list } : { ['slides[' + at + ']']: slide }),
         cur,
-        /** ⚠️ 换句子 ⇒ 和内容**同一次** setData 里重置阅读进度（否则会闪一帧全黑） */
-        ...(changedArticle ? { activeWord: -1, playing: false } : {}),
+        /**
+         * ⚠️ 换句子 ⇒ **同一次 setData** 里重置阅读进度（不能单独一次 setData：
+         *    中间会有一帧"词块还在、进度已清"的错位）。
+         * ⚠️ 为什么是 0 而不是 -1：-1 会让模板摘掉减淡（全黑）；
+         *    0 表示"刚开始读第一个词" ⇒ 第一个词亮、其余 50%，视觉上是"从头开始"。
+         */
+        ...(changedArticle ? { activeWord: 0, playing: false } : {}),
         onEnding: !!info.ending,
         activeText: info.text,
         activeStdMs: info.audio?.durationMs ?? 0,
