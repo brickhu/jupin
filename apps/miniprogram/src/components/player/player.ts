@@ -809,12 +809,24 @@ Component({
        * 组件只负责：外部请求时如果"还没就位"就记下来（`pendingPlayFrom`），
        * 等这一屏切开后补播一次。
        */
-      const pendingFrom = s.pendingPlayFrom
-      if (pendingFrom !== null) {
+      /**
+       * ⭐⭐ **检测到新的 `playItemInfo` ⇒ 回到 browsing + 自动播**（用户 2026-12-06 第 3 步）。
+       *    只有"换到新的一屏"（reveal）才自动播；同一句的就地刷新不重播。
+       */
+      if (reveal && !!info.audio?.src) {
+        const pendingFrom = s.pendingPlayFrom
         s.pendingPlayFrom = null
         wx.nextTick(() => {
           if (s.destroyed) return
-          this.play(pendingFrom)
+          this.play(pendingFrom ?? 0)
+        })
+      } else if (s.pendingPlayFrom !== null) {
+        /** 外部显式请求过位置（就地刷新场景）：补播它指定的一次 */
+        const from = s.pendingPlayFrom
+        s.pendingPlayFrom = null
+        wx.nextTick(() => {
+          if (s.destroyed) return
+          this.play(from)
         })
       }
       /** 录音 / 已录态用的是这一句的 IPA 与词数：刷新时同步一次 */
@@ -1104,6 +1116,31 @@ Component({
       if (this.data.chromeOpacity !== opacity) this.setData({ chromeOpacity: opacity })
     },
 
+    /**
+     * ⭐⭐ **切屏的统一收尾**（用户 2026-12-06 定的模型）：
+     *    停播 → 清组件内部的这一句 → 状态回 loading，等外部喂新的 `playItemInfo`。
+     *
+     * ⚠️ 清空是**刻意**的：`playItemInfo` 是外部喂的、切屏后会滞后一拍；
+     *    组件若还留着旧 item，就会出现"画面是新的、声音/高亮还是旧的"。
+     * ⚠️ 组件**不猜**下一句、也不自己加载 —— 只把状态交还给"等数据"。
+     */
+    stopPlaybackAndClear(): void {
+      const s = this.data.scratch
+      stopPlayer()
+      s.pendingItem = null
+      s.awaiting = ''
+      s.item = null
+      this.setData({
+        activeWord: -1,
+        stdPlayingId: '',
+        stdTrackId: '',
+        playingId: '',
+        paused: false,
+        npLevel: 0,
+        npBuffering: false,
+      })
+    },
+
     /** 落屏后把顶栏/底部按钮淡回 100% */
     restoreChrome(): void {
       const s = this.data.scratch
@@ -1163,8 +1200,11 @@ Component({
         }
       }, 320)
       this.setData({ cur: active, swiperJump: active })
-      /** 换屏 = 停掉播放（不带着上一句的声音走） */
-      stopPlayer()
+      /**
+       * 换屏 = 停播 + 清掉组件内部这一句 + 回到 loading（等外部喂新 item）。
+       * 见 `stopPlaybackAndClear` 的说明。
+       */
+      this.stopPlaybackAndClear()
       this.setData({ npBuffering: false, audioError: '' })
 
       const target = this.data.slides[active]

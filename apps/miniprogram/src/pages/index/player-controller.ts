@@ -651,16 +651,12 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
        * ⚠️ **界面先展示完，再开声**：组件在 state='browsing' 时做 260ms 的
        *    loading → 主题过渡，立刻出声会"声音抢在界面之前"。
        */
-      setTimeout(() => {
-        if (destroyed || seq !== loadSeq) return
-        /**
-         * ⚠️ 已经是这一句在播（暂停也算）⇒ 不再调 —— 这是"播 0.1 秒又重播"的
-         *    第二个来源（组件那边已经不再自己起播，这里成了唯一入口）。
-         */
-        const st = playbackState()
-        if (st.articleId === card.articleId && (st.status === 'playing' || st.status === 'paused')) return
-        host.player()?.play?.(0)
-      }, 40)
+      /**
+       * ⭐ **不在这里调 play()**（用户 2026-12-06 定的模型）：
+       *    组件检测到新的 `playItemInfo` 会自己回到 browsing 并自动播放本地音频。
+       *    外部再调一次就是"播 0.1 秒又从 0 重播"的来源。
+       */
+      void seq
     }
   }
 
