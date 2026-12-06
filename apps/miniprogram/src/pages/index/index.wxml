@@ -180,25 +180,30 @@
                JS 只负责"现在是几"，不做逐帧 setData。
           -->
           <view class="bar-score roll">
+            <!--
+              ⚠️ 竖条里的每一格用 view 而不是 text：exparser 对"for 循环直接产出文本节点"
+                 的编译产物出过 FLOW_DEPTH 描述符错（真机/工具都会），view 没有这个问题。
+              ⚠️ 循环用 block 包住，别把 wx:for 挂在有 wx:if 的同一层。
+            -->
             <view wx:if="{{dockScore.h >= 0}}" class="roll-col">
               <view class="roll-strip" style="transform:translateY(-{{dockScore.h}}em)">
-                <text wx:for="{{rollDigits}}" wx:key="*this" class="roll-cell">{{item}}</text>
+                <block wx:for="{{rollDigits}}" wx:key="*this"><view class="roll-cell">{{item}}</view></block>
               </view>
             </view>
             <view wx:if="{{dockScore.t >= 0}}" class="roll-col">
               <view class="roll-strip" style="transform:translateY(-{{dockScore.t}}em)">
-                <text wx:for="{{rollDigits}}" wx:key="*this" class="roll-cell">{{item}}</text>
+                <block wx:for="{{rollDigits}}" wx:key="*this"><view class="roll-cell">{{item}}</view></block>
               </view>
             </view>
             <view class="roll-col">
               <view class="roll-strip" style="transform:translateY(-{{dockScore.o}}em)">
-                <text wx:for="{{rollDigits}}" wx:key="*this" class="roll-cell">{{item}}</text>
+                <block wx:for="{{rollDigits}}" wx:key="*this"><view class="roll-cell">{{item}}</view></block>
               </view>
             </view>
-            <text wx:if="{{dockScore.showDot}}" class="roll-dot">.</text>
+            <view wx:if="{{dockScore.showDot}}" class="roll-dot">.</view>
             <view class="roll-col">
               <view class="roll-strip" style="transform:translateY(-{{dockScore.d}}em)">
-                <text wx:for="{{rollDigits}}" wx:key="*this" class="roll-cell">{{item}}</text>
+                <block wx:for="{{rollDigits}}" wx:key="*this"><view class="roll-cell">{{item}}</view></block>
               </view>
             </view>
           </view>
