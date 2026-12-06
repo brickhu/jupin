@@ -23,7 +23,7 @@
     </view>
   </view>
 
-  <swiper wx:if="{{slides.length > 0 && feedReady}}" class="feed-swiper" vertical="{{true}}" circular="{{false}}"
+  <swiper wx:if="{{slides.length > 0}}" class="feed-swiper" vertical="{{true}}" circular="{{false}}"
           duration="260" current="{{swiperJump}}" disable-touch="{{phase !== 'idle'}}"
           bindtouchstart="onFeedTouchStart" bindtransition="onFeedTransition" bindtouchend="onFeedTouchEnd" bindchange="onSwiperChange" bindanimationfinish="onSwiperAnimFinish">
     <swiper-item wx:for="{{slides}}" wx:key="key">
@@ -285,7 +285,7 @@
        音频就绪后再把正文淡入（0→100%）并把底色过渡到句子主题。
        这样不会出现"句子已经显示出来又被一层遮罩盖住"的闪。
   -->
-  <view wx:if="{{!feedReady || loadingFeed}}" class="boot-load">
+  <view wx:if="{{slides.length === 0 && (!feedReady || loadingFeed)}}" class="boot-load">
     <ui-icon class="boot-spin" name="local:spinner" />
     <text class="boot-load-t">句子正在加载中</text>
   </view>

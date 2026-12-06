@@ -395,6 +395,8 @@ function newScratch() {
       recTimer: null as ReturnType<typeof setInterval> | null,
       /** ⭐ 下一批预取是否在飞（防止 onHide 连点重复请求） */
       prefetchingNext: false,
+      /** ⭐ 占位屏用的主题（锁定打开时按 id 算出来，见 placeholderSlide） */
+      placeholderTheme: null as ArticleTheme | null,
       /** ⭐ 已经解码过的头像 URL（避免每次重建 slides 都重新淡入一次） */
       avaLoadedUrls: {} as Record<string, true>,
       /** ⭐ 换屏后被强制先走一次 loading 的句子 id（见 syncSlides 里的说明） */
@@ -744,6 +746,13 @@ Page({
     /** ⭐ 每个实例一份 scratch（见 newScratch 的说明：配置上的对象是共享的） */
     this.scratch = newScratch()
     /**
+     * ⭐⭐ **第一帧就要有句子面板**（用户 2026-12-06：点进来不能白屏）。
+     *    队列此刻还是空的 ⇒ `syncSlides()` 会放一条**占位 loading 屏**，
+     *    playlist / loadPlayItemInfo 的等待都画在它上面。
+     * ⚠️ 必须在任何 await 之前：晚了就会先闪一下白屏再出转圈。
+     */
+    this.syncSlides()
+    /**
      * ⭐⭐ **本页只是全局播放器的一个视图**（用户 2026-12-05 定）。
      *
      * 播放态（playing / paused / 唱到第几个词）全部由 `lib/player` 持有；
@@ -918,6 +927,8 @@ Page({
      */
     this.setData({ loadingFeed: true, feedError: '', slideLoading: true, dockReady: false, dockLoading: true })
     this.scratch.forceLoadingId = articleId
+    /** ⭐ 占位屏就用这一句的主题（纯函数，不需请求） */
+    this.scratch.placeholderTheme = themeFromHash(articleId)
     /**
      * ⭐⭐ **先把"这一句的 loading 面板"画出来**（用户 2026-12-06：点进来是白屏）。
      *
@@ -1626,6 +1637,20 @@ Page({
     /** ⭐ 句子屏（广告屏已删除，现在只有句子与收尾屏） */
     const slides: Slide[] = storySlides
     /**
+     * ⭐⭐ **还没有任何句子时，也画一条"占位的 loading 屏"**（用户 2026-12-06）。
+     *
+     * 以前：`slides.length === 0` ⇒ 页面上没有句子面板，只剩一层全屏 loading（白底）
+     *       ⇒ 从列表点进来那一下看到的是**白屏**，而不是"这张卡在转圈"。
+     * 现在：**playlist 与 loadPlayItemInfo 的等待都画在同一块句子面板上** ——
+     *       首帧就是带主题色的 loading 屏，数据到了才切开。
+     *
+     * ⚠️ 占位屏的主题：`placeholderTheme`（锁定打开的句子按 id 算出来的主题，其余用页面色）。
+     */
+    if (slides.length === 0) {
+      const ph = this.placeholderSlide()
+      if (ph) slides.push(ph)
+    }
+    /**
      * ⭐ **全部浏览完** ⇒ 末尾加一屏收尾屏（标签列表）。
      * ⚠️ 只在 `hasMore === false` 时加：还有下一页时不该让用户看到"结束"。
      * ⚠️ 标签还没拉到时先拉一次再重算（拉失败就只显示标题，不拦住）。
@@ -1908,6 +1933,30 @@ Page({
    * ⚠️ 缺任何一份 ⇒ 这一屏先显示 loading（`slideLoading`），
    *    由 `loadPlayItemInfo` 拉齐后再切开（见 playSlide）。
    */
+  /**
+   * ⭐ **"还没有句子时"的占位屏**（用户 2026-12-06）：
+   *    它承载 playlist / loadPlayItemInfo 这两段等待，画出来就是**句子面板上的 loading**，
+   *    而不是整页白屏。
+   * ⚠️ 主题优先用 `scratch.placeholderTheme`（锁定打开时 = `themeFromHash(id)`，
+   *    不需要请求就能算出来）；没有就用系统默认色。
+   */
+  placeholderSlide(): Slide | null {
+    /** 已经结束 / 有错误时不占位（那两种状态有自己的界面） */
+    if (this.data.feedError) return null
+    const theme = this.scratch.placeholderTheme
+    const slide = blankSlide()
+    return {
+      ...slide,
+      /** ⚠️ kind 必须是 story：收尾屏会被 dock / 播放逻辑特殊对待 */
+      kind: 'story',
+      key: '__placeholder__',
+      articleId: '',
+      loading: true,
+      bg: theme?.background ?? '#ffffff',
+      fg: theme?.foreground ?? '#131311',
+    }
+  },
+
   /**
    * ⭐⭐ **底部条这一格所依赖的数据齐了吗** —— 只看"决定按钮长什么样"的那两份：
    *    · 参与记录（joined / 待确认 / 未参与）
