@@ -230,8 +230,6 @@ function newScratch() {
   return {
     /** ⭐ 唯一的"跟随"采样器（见 boot 里的说明） */
     followTimer: null as ReturnType<typeof setInterval> | null,
-    /** ⭐ 我们最后一次"自己改 slides"的时刻（护栏用，见 onSwiperChange） */
-    selfMutateAt: 0,
     /** ⭐ 上一次写 activeWord 时用的 articleId（换句才允许重置/回退） */
     awFor: '',
     /** ⭐ 外部提前调 `play()` 时先记下位置，等这一屏切开再真播（见 play 的说明） */
@@ -1163,25 +1161,6 @@ Component({
       s.pendingItem = null
       s.awaiting = ''
       s.item = null
-      /**
-       * ⚠️⚠️ **必须连"那一屏的 slide"一起清**（用户 2026-12-06：回刷逐词必然失效）。
-       *
-       * `applyBrowsing()` 判断"是不是新的一屏"靠 `curSlide.articleId === info.articleId`。
-       * 回刷到**看过的屏**时那个 slide 里还留着同一句的 articleId ⇒ 被当成"同一句的回包"
-       * 走**就地刷新**（reveal=false）⇒ 不自动播、也不重置高亮 ⇒ 回刷必然失效。
-       * 前向换屏时 slide 是占位屏（articleId 为空）所以没这个问题 ——
-       * 这正是"只有回刷坏"的不对称来源。
-       * ⇒ 清掉 articleId + 标记 loading，让新 item 到达时**必然走"新的一屏"**。
-       */
-      const list = this.data.slides.slice()
-      const at = Math.min(this.data.cur, Math.max(0, list.length - 1))
-      const cur = list[at]
-      if (cur && cur.kind !== 'ending') {
-        list[at] = { ...cur, articleId: '', loading: true }
-        /** ⚠️ 标记"这次变更是我们自己造成的"（见 onSwiperChange 的护栏） */
-        s.selfMutateAt = Date.now()
-        this.setData({ slides: list })
-      }
       this.setData({
         stdPlayingId: '',
         stdTrackId: '',
@@ -1237,17 +1216,6 @@ Component({
       const active = Number(e.detail.current)
       const prev = this.data.cur
       if (!Number.isFinite(active) || active === prev) return
-      /**
-       * ⚠️⚠️ **程序性变更不是"用户换屏"**（用户 2026-12-06：loading/browsing 死循环）。
-       *
-       * 换屏时我们会改 `slides`（清 articleId、补占位屏），swiper 可能因此再发一次
-       * `change`。如果把它也当成用户换屏 ⇒ 又抛 `sweeped` ⇒ 外部又切 loading/browsing
-       * ⇒ 无限循环。⇒ 自己刚动过数据后的这段窗口里，只同步下标，不抛事件、不清空。
-       */
-      if (Date.now() - s.selfMutateAt < 400) {
-        this.setData({ cur: active, swiperJump: active })
-        return
-      }
       const leaving = this.data.slides[prev]
       const leavingId = leaving?.articleId ?? ''
       s.swiperIdx = active
