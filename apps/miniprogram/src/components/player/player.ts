@@ -662,20 +662,21 @@ Component({
     applyBrowsing(info: PlayItemInfo | null): void {
       const s = this.data.scratch
       if (!info) return
-      const curSlide = this.data.slides[this.data.cur]
-      const isNew = !!s.pendingItem && s.pendingItem.articleId === info.articleId
-      const sameAsCurrent = !!curSlide && curSlide.articleId === info.articleId
-      if (!isNew && sameAsCurrent) {
-        /** 同一句的回包 = 刷新（收藏 / 参与 / 头像晚到）：就地更新，不重播过渡 */
-        s.item = info
-        this.applyInfoToCurrent(info, false)
-        return
-      }
-      /** 新的一句（或首屏占位）：填进当前槽位并切开 */
+      /**
+       * ⭐⭐ **不再区分"新的一句 / 同一句回包"**（用户 2026-12-06：回刷也是注入新句子）。
+       *
+       * 之前用 `curSlide.articleId === info.articleId` 判断，回刷到看过的屏时会命中
+       * "同一句回包"分支（reveal=false ⇒ 不播、不透过渡）—— 而前向换屏时那一屏是占位屏，
+       * 永远走"新的一句"。**这就是前向正常、回刷失效的全部不对称**。
+       * ⇒ 统一成一条路：**只要有 item，就当"这一屏要展示它"**（reveal=true），
+       *   是否重播由播放器状态决定（同一句正在播就不重播，见 applyInfoToCurrent）。
+       */
+      const playingSame = playerState().articleId === info.articleId &&
+        (playerState().status === 'playing' || playerState().status === 'paused')
       s.pendingItem = null
       s.awaiting = ''
       s.item = info
-      this.applyInfoToCurrent(info, true)
+      this.applyInfoToCurrent(info, !playingSame)
     },
 
     /** 覆盖态：录音四态 / pb 的渲染数据 */
