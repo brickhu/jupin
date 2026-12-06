@@ -250,6 +250,8 @@ function newScratch() {
     startedFor: '',
     /** ⭐ 唯一的"跟随"采样器（见 boot 里的说明） */
     followTimer: null as ReturnType<typeof setInterval> | null,
+    /** ⭐ 错误态延迟确认的定时器（见订阅里的说明） */
+    errorTimer: null as ReturnType<typeof setTimeout> | null,
     /** ⭐ 外部提前调 `play()` 时先记下位置，等这一屏切开再真播（见 play 的说明） */
     pendingPlayFrom: null as number | null,
     /** ⭐ 手指是否还在屏上：`transition` 只在 true 时对外报 touchmove（见 onFeedTransition） */
@@ -487,8 +489,32 @@ Component({
         }
         this.setData(patch)
         /** 音频失败 = 界面上要有的状态（不是只写 console） */
-        const audioError = st.status === 'error' ? st.error || '原声加载失败' : ''
-        if (this.data.audioError !== audioError) this.setData({ audioError })
+        /**
+         * ⚠️⚠️ **错误态要"延迟确认"**（用户 2026-12-07：首句一定闪一下
+         *    「原声加载失败 · 重试」，播放期间也闪一下全黑）。
+         *
+         * 音频层在换源瞬间会偶发一次 `onError`，紧接着就自动重试成功；
+         * 但这一次瞬时 `error` 已经让界面进入错误分支 —— 错误条闪一下、
+         * 词块/主题也跟着抖一下。
+         * ⇒ 出现 `error` 后等 **400ms** 再确认：期间若恢复成 playing/paused，
+         *   就当没发生过（不显示错误条、不动渲染）。
+         */
+        if (st.status === 'error') {
+          if (s.errorTimer === null) {
+            s.errorTimer = setTimeout(() => {
+              s.errorTimer = null
+              const now = playerState()
+              if (now.status !== 'error') return
+              this.setData({ audioError: now.error || '原声加载失败' })
+            }, 400)
+          }
+        } else {
+          if (s.errorTimer !== null) {
+            clearTimeout(s.errorTimer)
+            s.errorTimer = null
+          }
+          if (this.data.audioError) this.setData({ audioError: '' })
+        }
 
         /** ⭐ 状态翻转 ⇒ 对外事件（对外只读） */
         const flipped = s.lastStatus !== st.status
