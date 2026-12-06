@@ -306,6 +306,28 @@ export async function retryTrack(): Promise<boolean> {
   return true
 }
 
+/**
+ * ⭐⭐ **补上这一句的逐词时间戳 / 响度包络**（用户 2026-12-06：真机加载太慢）。
+ *
+ * ⚠️⚠️ 原来 `playSlide` 会**先等** `ensureTiming`（一次句子详情请求）再开播 ——
+ *    那是一个完整 RTT，被算进了"点开/打开的声音延迟"里。
+ *    ⇒ 现在先按"等分估算"开播（高亮/光已经有估的值），
+ *      详情回来后用这个函数把真实数据换上去，下一帧就按真时间戳走。
+ * ⚠️ 只对**当前这一句**生效（换句后到达的旧数据直接丢弃）。
+ */
+export function updateTrackTiming(
+  articleId: string,
+  env: { starts: number[]; frameMs: number; levels: number[] } | null,
+): void {
+  if (!track || !env || track.articleId !== articleId) return
+  track = {
+    ...track,
+    starts: env.starts.length > 0 ? env.starts : null,
+    frameMs: env.frameMs,
+    levels: env.levels,
+  }
+}
+
 /** 当前失败的曲目（界面「重试」要知道有没有可重试的东西） */
 export function hasTrack(): boolean {
   return track !== null

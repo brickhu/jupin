@@ -33,6 +33,7 @@ import {
   playTrack,
   resumeByUser,
   retryTrack,
+  updateTrackTiming,
   stop as stopPlayer,
   subscribePlayer,
 } from '../../lib/player'
@@ -920,7 +921,9 @@ Page({
     this.scratch.latestId = batch.firstId
     this.jumpTo(0, { loadingFeed: false })
     void this.fill()
-    await this.ensureFeedReady()
+    /** ⚠️ 同上：**不等音频**（音频在后台取，`playSlide` 自己会等它） */
+    this.setData({ feedReady: true })
+    this.applyChrome()
     /**
      * ⭐ 从「读过的 / 收藏的」列表点进来（`?articleId=` 锁定）⇒ **自动播这一句的原声**：
      *    用户点的那一条，进来最想先听一遍标准音（用户 2026-12-02 定）。
@@ -1143,28 +1146,16 @@ Page({
         ...(this.data.category ? { tag: this.data.category } : {}),
       })
       /**
-       * ⭐ 首屏也"补够为止"：第一批里可能有几句与**恢复的历史**重复（会被去重），
-       *    `nextCursor` 却已经往前走了 —— 只取一批的话首屏就短一截。
-       * ⚠️ 上限 3 轮（句库小的时候最多多花两次请求）。
+       * ⭐⭐ **首屏只要一批**（用户 2026-12-06：真机加载太慢）。
+       *
+       * ⚠️⚠️ 原来这里会**连续取 2–3 批**（凑够 14 条）再渲染 —— 每批一个 RTT，
+       *    首屏白等多出 200–600ms，后面补货本来就会做这件事（滑到剩 3 条时）。
+       *    ⇒ 首屏只等**第一批**，够渲染就出；剩下的交给 `loadMore`。
        */
-      let cursor: string | undefined
-      let next: string | null = null
-      for (let round = 0; round < 3; round++) {
-        const p = round === 0
-          ? page
-          : await fetchPlaylist({
-              seed,
-              cursor,
-              limit: 10,
-              ...(this.data.category ? { tag: this.data.category } : {}),
-            })
-        for (const c of p.items) cards.push(c)
-        cursor = p.cursor
-        next = p.nextCursor
-        if (p.items.length < 10 || next === null) break
-        if (cards.length >= 14) break
-      }
-      this.scratch.playlistCursor = cursor ?? page.cursor
+      for (const c of page.items) cards.push(c)
+      const cursor = page.cursor
+      const next = page.nextCursor
+      this.scratch.playlistCursor = cursor
       this.scratch.playlistNext = next
       this.setData({ poolTotal: page.total })
       /** ⚠️ `nextCursor === null` = 这个分类/池子**到底了**（分类浏览下的"读完了"） */
@@ -1203,11 +1194,27 @@ Page({
      *    开了不关，整页 loading 就会永远挂着，而句子/声音其实一切都正常。
      */
     this.setData({ loadingFeed: false })
+    /**
+     * ⭐⭐ **列表一到就出画面**（用户 2026-12-06：真机加载太慢）。
+     *
+     * ⚠️⚠️ 原来首帧被"音频下载"卡住：`feedReady` 只在音频预取（最多 3s）之后才置真，
+     *    而 swiper 是 `wx:if="slides.length>0 && feedReady"` ⇒ 最多白等 3 秒。
+     *    这是真机"打开很慢"的主因。
+     * ⇒ 现在：列表到了就置 `feedReady`、淡入顶栏与按钮；音频**后台**取，
+     *    `playSlide` 自己会等音（拿不到就进 error 状态，界面有"原声加载失败 · 重试"）。
+     */
+    this.setData({ feedReady: true })
+    this.applyChrome()
     void this.fill()
-    /** ⭐ 首屏也在"音频未就绪"里：系统底色 + spinner，取到音后再渐变到句子主题 */
+    /**
+     * ⚠️ 首屏**不设置 `slideLoading`**：那是"这一屏只画转圈"的开关，
+     *    开机时把已经拿到的句子藏起来、只显示 spinner，是最亏的等待。
+     */
     const firstAudio = this.data.slides[this.data.active]?.audio
-    if (firstAudio?.full && !hasLocalAudio(firstAudio.full, firstAudio.kind)) this.setData({ slideLoading: true })
-    await this.ensureFeedReady()
+    if (firstAudio?.full && !hasLocalAudio(firstAudio.full, firstAudio.kind)) {
+      /** 后台预热：不 await，失败也不影响（playSlide 会复用这次 inflight） */
+      void preloadAudioNow(firstAudio.full)
+    }
     /**
      * ⭐ **进入首屏就自动播当前这一屏的标准音**（用户 2026-12-03 定）。
      *
@@ -1229,10 +1236,6 @@ Page({
     }
   },
 
-  /**
-   * ⭐ 首屏放行：等 S1 的标准音预加载完成（最多 8s，失败也放行）。
-   *    ⚠️ 先出滑屏、声音后到的话，用户会在"还没声"的句子上滑走，体验很差。
-   */
   /**
    * ⭐⭐ **等界面真的"展示完"再开声**（用户 2026-12-06）。
    *
@@ -1258,33 +1261,6 @@ Page({
     }
     /** 超时也别把播放锁死：按当前状态放行（真的没好，playSlide 自己会失败并给状态） */
     return !this.scratch?.destroyed
-  },
-
-  async ensureFeedReady() {
-    if (this.data.feedReady) return
-    try {
-      /**
-       * ⚠️ 预热的是**当前这一屏**（`active`），不是 `slides[0]`：
-       *    冷启动会先铺旧队列再跳到新批次首条，`slides[0]` 是旧队列的第一句 ——
-       *    预热它等于让用户等一段根本不会播的音频。
-       */
-      const first = this.data.slides[this.data.active]
-      if (first && first.kind === 'story' && first.audio?.full) {
-        /** ⚠️ 音频预热最多等 3s：网络/云存储卡住时不能把用户永远挡在加载页 */
-        await Promise.race([
-          preloadAudioNow(first.audio.full),
-          new Promise<void>((resolve) => setTimeout(resolve, 3000)),
-        ])
-      }
-    } catch {
-      /* 预热失败不拦首屏 */
-    } finally {
-      if (this.scratch && !this.scratch.destroyed) {
-        this.setData({ feedReady: true })
-        /** ⭐ 首屏就绪：顶栏 / 底部按钮按播放状态淡入（见 applyChrome） */
-        this.applyChrome()
-      }
-    }
   },
 
   async loadMore() {
@@ -2122,7 +2098,20 @@ Page({
     /** 重新开始取音 ⇒ 先清掉上一次的失败提示 */
     this.setData({ loadingId: id, audioError: '' })
     try {
-      const [src, env] = await Promise.all([ensureLocalAudio(full, slide.audio!.kind), this.ensureTiming(id)])
+      /**
+       * ⚠️⚠️ **别等时间戳**（用户 2026-12-06：真机加载太慢）：
+       *    `ensureTiming` 是一次句子详情请求，一个完整 RTT 被算进了"多久出声"。
+       *    有缓存就用缓存，没有就**先按等分估算开播**，详情回来后再换成真时间戳
+       *    （见 player 的 updateTrackTiming）。
+       */
+      const cached = this.scratch.timing[id]
+      const src = await ensureLocalAudio(full, slide.audio!.kind)
+      const env = cached ?? null
+      if (cached === undefined) {
+        void this.ensureTiming(id).then((env2: { starts: number[]; frameMs: number; levels: number[] } | null) => {
+          if (env2) updateTrackTiming(id, env2)
+        })
+      }
       if (!src) throw new Error('拿不到标准音')
       if (seq !== this.scratch.soundSeq || this.data.loadingId !== id) return
       this.setData({ loadingId: '', slideLoading: false })
