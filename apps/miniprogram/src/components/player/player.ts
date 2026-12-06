@@ -498,10 +498,11 @@ Component({
     lockedId: { type: String, value: '' },
     /** 分类过滤（空 = 全部） */
     category: { type: String, value: '' },
-    /** 顶部安全区高度（px，句子屏的内边距、收尾屏的顶边） */
-    navTop: { type: Number, value: 0 },
-    /** 页面是否前台（决定预取 / 自动播 / 回前台恢复界面） */
-    active: { type: Boolean, value: true },
+    /**
+     * ⚠️ **不再有 `navTop` / `active` 属性**（用户 2026-12-06）：
+     *    · 顶部安全区由组件自己量（`navPadTop()`）；
+     *    · 页面前后台用方法 `pageShow()` / `pageHide()`。
+     */
   },
 
   data: {
@@ -669,10 +670,6 @@ Component({
   },
 
   observers: {
-    /** ⭐ 页面前后台（父级 onShow / onHide 写 `active`） */
-    active(v: boolean) {
-      this.onActiveProp(v)
-    },
     /** ⭐ 父级选了分类 ⇒ 重开一条 feed */
     category(v: string) {
       this.onCategoryProp(v)
@@ -851,6 +848,11 @@ Component({
         /* 取不到就用 navTop-44 / 44 的兜底 */
       }
       const navTop = navPadTop()
+      /**
+       * ⭐ **顶部安全区由组件自己量**（用户 2026-12-06：为什么要传 nav-top？）
+       *    `navPadTop()` 是纯读取系统信息的函数，宿主完全不必知道这件事。
+       */
+      this.setData({ navTop })
       /**
        * ⚠️ 胶囊 rect 在部分环境返回 0（模拟器/老基础库）—— 高度为 0 会把状态行裁没，
        *    所以 top/height 都做兜底。
@@ -3590,6 +3592,19 @@ Component({
 
     // ── 生命周期（页面 → 组件） ───────────────────────────────
     /** ⭐ 页面前后台（父级 onShow / onHide 写 `active`） */
+    /**
+     * ⭐ **页面前后台**（用户 2026-12-06：用方法，不占属性）。
+     *    页面在 `onShow` / `onHide` 里调：`selectComponent('#player')?.pageShow()`。
+     * ⚠️ 不叫 play/pause —— 那两个是**音频**语义；这里是"页面活着吗"，
+     *    组件拿它决定**预取/上报/暂停**，永远不会因为 pageShow 就自己开播。
+     */
+    pageShow(): void {
+      this.onActiveProp(true)
+    },
+    pageHide(): void {
+      this.onActiveProp(false)
+    },
+
     onActiveProp(v: boolean) {
       /** ⚠️ 首次挂载时这个观察者不一定会触发（默认值与父级一致）⇒ 首次逻辑在 boot() 里 */
       if (!this.data.scratch.booted) return

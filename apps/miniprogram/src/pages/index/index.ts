@@ -4,7 +4,6 @@ import { fetchTags } from '../../lib/api/client'
 import { lookupWord } from '../../lib/api/dict'
 import { fetchArticleContent } from '../../lib/content'
 import { openJoinPage } from '../../lib/join'
-import { navPadTop } from '../../lib/nav'
 import { overlayHidden, overlayShown } from '../../lib/overlay-pause'
 import { ROUTES, go } from '../../lib/route'
 
@@ -52,7 +51,6 @@ function newScratch() {
 Page({
   data: {
     /** 顶部安全区高度（px）—— 页面算一次，既给 nav-bar 也用 player 的 nav-top */
-    navTop: 0,
     /** 导航标题（品牌名 / 分类名）—— 由 themechange 的 title 驱动 */
     navTitle: BRAND.name as string,
     /** 当前句主题的前景色 —— nav-bar 的文字色跟着它 */
@@ -69,7 +67,6 @@ Page({
     /** 当前分类（空 = 全部）—— 是 `<player>` 的 category 属性的来源 */
     category: '',
     /** 页面是否前台（`active` 属性） */
-    pageActive: true,
     /** `<player>` 报上来的相位（browsing / recording / recorded / checking / personbest） */
     playerPhase: 'loading',
     /** 导航条是否可见（录音四态 / pb 时收起） */
@@ -119,10 +116,9 @@ Page({
      * ⭐ 顶部安全区在这里算一次：nav-bar 与 `<player>`（nav-top 属性）都用它。
      * ⚠️ 必须在首帧之前 setData —— 组件 attached 时拿到的 nav-top 就是这里写的值。
      */
-    const navTop = navPadTop()
     /** ⭐ 支持 `?articleId=`（锁定到这一句）；没有参数就是正常的推荐流 */
     const lockedId = typeof options?.articleId === 'string' ? options.articleId : ''
-    this.setData({ navTop, ...(lockedId ? { lockedId } : {}) })
+    this.setData({ ...(lockedId ? { lockedId } : {}) })
     /**
      * ⭐ 页面级 loading 是**兜底**，不是常规路径：1.2s 内组件还没报 ready 才画出来。
      *    ⚠️ 直接按 `!playerReady` 画的话，首帧（组件还没挂载）会先闪一块白底 ——
@@ -134,14 +130,27 @@ Page({
     }, 1200)
   },
 
-  onShow() {
-    /** 组件据此恢复界面（不自动续播）/ 开始预取 */
-    if (!this.data.pageActive) this.setData({ pageActive: true })
+  /**
+   * ⭐ **前后台用方法告诉组件**（用户 2026-12-06：不需要 `active` 属性）。
+   * ⚠️ `pageShow` **不会**自动续播：组件只做"恢复界面 + 预取"，声音仍等用户点。
+   */
+  /** ⭐ 组件实例（方法调用入口；取不到就静默跳过） */
+  player(): {
+    pageShow?: () => void
+    pageHide?: () => void
+    backToLatest?: () => void
+    takeShareInfo?: () => unknown
+    playWordAudio?: (wi: number, word: string) => void
+  } | null {
+    return this.selectComponent('#player') as never
+  },
+
+    onShow() {
+    this.player()?.pageShow?.()
   },
 
   onHide() {
-    /** 组件据此暂停、flush「刷到」、预取下一批 */
-    if (this.data.pageActive) this.setData({ pageActive: false })
+    this.player()?.pageHide?.()
   },
 
   // ── `<player>` 的事件接线 ────────────────────────────────────

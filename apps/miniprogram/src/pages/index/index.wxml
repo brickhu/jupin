@@ -15,13 +15,12 @@
 
   <!--
     ⭐⭐ 句子播放器（B126 第 2 步）：滑屏 / 底部操作区 / 录音四态 / pb 与**它们的全部逻辑**都在组件里。
-    ⚠️ 对外只有 4 个属性：locked-id / category / nav-top / active（页面是否前台）。
+    ⚠️ 对外只有 2 个属性：locked-id / category；前后台用方法 pageShow() / pageHide()，
+       顶部安全区由组件自己量（页面不再需要知道这些）。
   -->
   <player id="player"
           locked-id="{{lockedId}}"
           category="{{category}}"
-          nav-top="{{navTop}}"
-          active="{{pageActive}}"
           bind:ready="onPlayerReady"
           bind:themechange="onPlayerTheme"
           bind:phasechange="onPlayerPhase"
