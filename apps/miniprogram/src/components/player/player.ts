@@ -573,6 +573,15 @@ Component({
           const curSlide = this.data.slides[idx]
           if (curSlide && curSlide.loading !== loadingNow) {
             patch['slides[' + idx + '].loading'] = loadingNow
+            /**
+             * ⚠️⚠️ **"揭开"的那一刻把阅读进度拉回 0**（用户 2026-12-07：前一句的进度
+             *    被带进第二句的高亮）。
+             *    音频虽然会在出声后 `seek(0)`，但"出声 → seek 生效"之间有一小段，
+             *    采样器可能已经按旧位置写过一次 `activeWord`。
+             * ⇒ 在 loading 由 true 变 false 的同一次 setData 里把它压回 0，
+             *    之后只按真实位置推进。
+             */
+            if (!loadingNow) patch.activeWord = 0
           }
         }
         if (playing && cur) {
@@ -843,7 +852,13 @@ Component({
       const ps0 = playerState()
       const playingNow = ps0.articleId === info.articleId && ps0.status === 'playing'
       const waitAudio = !!info.audio?.src && !playingNow
-      slide.loading = waitAudio
+      /**
+       * ⚠️⚠️ **数据到达不重算 `slide.loading`**（用户 2026-12-07：loading 中间闪一帧句子）。
+       *    换屏时目标屏已经是 `loading=true`（`onSwiperChange`），这里再按"此刻在不在播"
+       *    写一次 ⇒ 与采样器的值交替，界面就在 loading / 正文之间闪。
+       * ⇒ 只在"这一句其实已经在播"时立即揭开；否则保持换屏时置的 true。
+       */
+      if (playingNow) slide.loading = false
       /** ⭐ "换了一句"由 `applyBrowsing` 在覆盖 `scratch.item` 之前判定（见那里的说明） */
       const changedArticle = s.articleChanged
       s.articleChanged = false
