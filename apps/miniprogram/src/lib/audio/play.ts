@@ -155,6 +155,14 @@ function prepareSrcChange(): void {
   clearStopTimer()
   const a = context()
   installHandlers(a)
+  /**
+   * ⚠️ **第一次播放时不要 `stop()`**（用户 2026-12-07：真机首次加载第一句就弹
+   *    「原声加载失败」）。
+   *    实例刚创建、还没设过 `src` 时调 `stop()`，部分机型会走 `onError`
+   *    ⇒ 上层把它当成"原声加载失败"。
+   * ⇒ 只有**确实在播过东西**（`activeSrc` 非空）时才停。
+   */
+  if (!activeSrc) return
   try {
     a.stop()
   } catch {
