@@ -54,6 +54,18 @@ export function __setAudioCtxFactory(f: AudioCtxFactory | null): void {
   ctxFactory = f ?? (() => (wx as unknown as { createWebAudioContext: () => WebAudioCtx }).createWebAudioContext())
 }
 
+/**
+ * ⭐ **当前环境是否支持 Web Audio**（基础库 2.19+；文档要求低版本做兼容处理）。
+ * 不支持时调用方必须回退到 `InnerAudioContext`。
+ */
+export function webAudioAvailable(): boolean {
+  try {
+    return typeof (wx as unknown as { createWebAudioContext?: unknown }).createWebAudioContext === 'function'
+  } catch {
+    return false
+  }
+}
+
 let ctx: WebAudioCtx | null = null
 function audioCtx(): WebAudioCtx {
   if (!ctx) ctx = ctxFactory()

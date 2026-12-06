@@ -35,6 +35,22 @@ import {
   resumeAudio,
   stopAudio,
 } from './audio/play'
+/**
+ * ⭐⭐ **标准音改用 Web Audio 内核**（用户 2026-12-07）。
+ * InnerAudioContext 的位置/事件在真机上不可靠；Web Audio 用**音频硬件时钟**当位置来源，
+ * 声音与逐词/光天生同步，且每次播放都是新的 BufferSource（没有位置残留）。
+ * ⚠️ 提示音（嘟/叮）仍走 `./audio/play`，不在这里。
+ */
+import {
+  elapsedMs as waElapsedMs,
+  pauseWebAudio,
+  playWebAudio,
+  resumeWebAudio,
+  setWebAudioEndedHandler,
+  stopWebAudio,
+  webAudioAvailable,
+  webAudioStatus,
+} from './audio/webaudio'
 
 export type PlayerStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'buffering' | 'error'
 
@@ -143,7 +159,7 @@ function emit(patch: Partial<PlayerState>): void {
  */
 export function resyncFromAudio(): void {
   if (state.status !== 'playing') return
-  resetClock(Math.round(playbackTime() * 1000))
+  /** ⚠️ Web Audio 的时钟本身就是权威，回前台不需要"校时"，只补挂 ticker */
   if (ticker === null) startTicker()
 }
 
@@ -208,8 +224,21 @@ function resetClock(fromMs = 0): void {
   staleGuardAt = Date.now()
 }
 
-/** 当前播放位置（毫秒）—— 真实值优先，读不到就按墙钟推进 */
+/**
+ * ⭐ **当前播放位置（毫秒）**：直接取 Web Audio 的音频时钟。
+ * ⚠️ 不再有"墙钟兜底 / 陈旧读数守卫 / 单调过滤"—— 那些都是为 InnerAudioContext 的
+ *    不可靠读数写的，Web Audio 的时钟本身就是权威。
+ */
 function currentMs(): number {
+  if (webAudioAvailable()) {
+    const was = webAudioStatus()
+    if (was === 'playing' || was === 'paused') return Math.round(waElapsedMs())
+  }
+  return legacyCurrentMs()
+}
+
+/** 旧的墙钟实现（仅在"没有 WebAudio 会话"时作为占位，见 currentMs） */
+function legacyCurrentMs(): number {
   const now = Date.now()
   let raw = Math.round(playbackTime() * 1000)
   /**
@@ -303,17 +332,28 @@ function startTicker(): void {
  */
 export async function playTrack(t: Track, opts: { positionMs?: number } = {}): Promise<void> {
   stopTicker()
-  stopAudio()
+  if (webAudioAvailable()) stopWebAudio()
+  else stopAudio()
   track = t
   const from = Math.max(0, Math.round(opts.positionMs ?? 0))
   emit({ status: 'loading', articleId: t.articleId, positionMs: from, wordIndex: -1, words: t.words, error: '' })
   try {
-    await playAudioUrl(
-      t.src,
-      '标准音',
-      () => stop(),
-      from > 0 ? { startMs: from, endMs: t.durationMs > 0 ? t.durationMs : from + 600_000 } : undefined,
-    )
+    if (webAudioAvailable()) {
+      /**
+       * ⭐ 播整条（Web Audio）：每次新建 BufferSource ⇒ 位置天然从 `from` 开始，
+       *    不需要 seek / startTime / segment。自然播完由 `onended` 通知到 `stop()`。
+       */
+      setWebAudioEndedHandler(() => stop())
+      await playWebAudio(t.src, from)
+    } else {
+      /** ⚠️ 低版本基础库没有 Web Audio ⇒ 回退旧引擎（行为与之前一致） */
+      await playAudioUrl(
+        t.src,
+        '标准音',
+        () => stop(),
+        from > 0 ? { startMs: from, endMs: t.durationMs > 0 ? t.durationMs : from + 600_000 } : undefined,
+      )
+    }
   } catch (err) {
     /**
      * ⭐⭐ **失败 = 一个正式状态**（用户 2026-12-05 问：「加载失败考虑了没有」）。
@@ -324,7 +364,8 @@ export async function playTrack(t: Track, opts: { positionMs?: number } = {}): P
      *    **曲目保留**（`track` 不清），重试不必重新取音。
      */
     stopTicker()
-    stopAudio()
+    if (webAudioAvailable()) stopWebAudio()
+    else stopAudio()
     const msg = (err as Error)?.message || '音频加载失败'
     emit({ status: 'error', error: msg })
     return
@@ -358,7 +399,8 @@ export function pause(reason: 'user' | 'auto' | 'gesture' = 'user'): void {
    * ⇒ 现在：音频**永远**停；只有"确实在播"时才需要改状态 / 发事件。
    */
   const wasAudible = state.status === 'playing' || state.status === 'buffering'
-  pauseAudio()
+  if (webAudioAvailable()) pauseWebAudio()
+  else pauseAudio()
   stopTicker()
   if (!wasAudible) {
     lastPauseReason = reason
@@ -423,7 +465,8 @@ export function hasTrack(): boolean {
 /** ⭐ **唯一恢复入口**：用户点句子空白处。 */
 export function resumeByUser(): void {
   if (state.status !== 'paused') return
-  resumeAudio()
+  if (webAudioAvailable()) void resumeWebAudio()
+  else resumeAudio()
   /**
    * ⚠️ **从冻结的位置重新起算墙钟**（否则暂停时长会被算成播放进度，
    *    见 freezeClock 的说明 —— 那正是"继续播放后逐词不跟随"的原因）。
@@ -436,7 +479,8 @@ export function resumeByUser(): void {
 /** 停止：清空位置与曲目（换句 / 切状态 / 播完） */
 export function stop(): void {
   stopTicker()
-  stopAudio()
+  if (webAudioAvailable()) stopWebAudio()
+  else stopAudio()
   track = null
   state = { ...IDLE }
   for (const fn of listeners) {
@@ -455,5 +499,8 @@ export function isCurrent(articleId: string): boolean {
 
 /** 播放器里的总时长（`currentAudioDuration` 是秒） */
 export function playerDurationMs(): number {
+  /** ⭐ 优先曲目自带时长；没有再退回旧引擎读数（Web Audio 需解码后才有，不能阻塞界面） */
+  const fromTrack = track?.durationMs ?? 0
+  if (fromTrack > 0) return fromTrack
   return Math.round(currentAudioDuration() * 1000)
 }
