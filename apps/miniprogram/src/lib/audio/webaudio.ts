@@ -1,0 +1,244 @@
+/**
+ * ⭐⭐ **Web Audio 播放内核**（用户 2026-12-07 指定方向）。
+ *
+ * 为什么换掉 `InnerAudioContext`：
+ *   · `InnerAudioContext` 的位置/事件在真机上不可靠（`onCanplay` 只触发一次、
+ *     `seek` 偶发 `operateAudio:fail`、`onTimeUpdate` 可能只来一次），
+ *     导致"逐词跟随"必须靠猜；
+ *   · Web Audio 给的是一个**音频硬件时钟** `ctx.currentTime`，
+ *     声音与位置来自同一个时钟 ⇒ 逐词与三原色**天生同步**，不需要任何回调对齐。
+ *
+ * 结构：
+ *   `decode(src)` 把 mp3 解成 `AudioBuffer` 并**缓存**（同一句只解码一次）；
+ *   `play(buffer, fromMs)` 每次播放都**新建 BufferSource**（位置天然从 fromMs 开始，不需要 seek）；
+ *   `elapsedMs()` = `(ctx.currentTime - startedAtCtx) * 1000 + fromMs`。
+ *
+ * ⚠️ 本文件**不做业务判断**（不管哪一句、不管高亮）：只提供"播/停/位置"。
+ * ⚠️ 提示音（嘟/叮）仍走 `InnerAudioContext`，不在这里。
+ */
+
+/** 只声明我们用到的部分（小程序 typings 里 WebAudio 类型不完整） */
+interface WebAudioBuffer {
+  duration: number
+}
+interface WebAudioSource {
+  buffer: WebAudioBuffer | null
+  onended: (() => void) | null
+  connect: (node: unknown) => void
+  start: (when?: number, offset?: number) => void
+  stop: () => void
+}
+interface WebAudioGain {
+  gain: { value: number }
+  connect: (node: unknown) => void
+}
+interface WebAudioCtx {
+  currentTime: number
+  destination: unknown
+  decodeAudioData: (
+    data: ArrayBuffer,
+    ok: (buf: WebAudioBuffer) => void,
+    fail: (err: unknown) => void,
+  ) => void
+  createBufferSource: () => WebAudioSource
+  createGain: () => WebAudioGain
+  close?: () => void
+}
+
+type AudioCtxFactory = () => WebAudioCtx
+
+let ctxFactory: AudioCtxFactory = () => (wx as unknown as { createWebAudioContext: () => WebAudioCtx }).createWebAudioContext()
+
+/** ⭐ 仅供测试注入假上下文 */
+export function __setAudioCtxFactory(f: AudioCtxFactory | null): void {
+  ctxFactory = f ?? (() => (wx as unknown as { createWebAudioContext: () => WebAudioCtx }).createWebAudioContext())
+}
+
+let ctx: WebAudioCtx | null = null
+function audioCtx(): WebAudioCtx {
+  if (!ctx) ctx = ctxFactory()
+  return ctx
+}
+
+/** ⭐ 解码缓存：src ⇒ AudioBuffer（同一句只解码一次） */
+const bufferCache = new Map<string, Promise<WebAudioBuffer>>()
+/** 缓存上限：会话内最多缓存 8 句，够覆盖"当前 + 前后各几句" */
+const CACHE_MAX = 8
+
+function readArrayBuffer(src: string): Promise<ArrayBuffer> {
+  return new Promise<ArrayBuffer>((resolve, reject) => {
+    /** 1) 远端地址 */
+    if (/^https?:/i.test(src)) {
+      wx.request({
+        url: src,
+        responseType: 'arraybuffer',
+        success: (res) => {
+          const data = res.data as ArrayBuffer
+          if (data && typeof (data as { byteLength?: number }).byteLength === 'number') resolve(data)
+          else reject(new Error('音频数据为空'))
+        },
+        fail: (res) => reject(new Error((res && res.errMsg) || '音频下载失败')),
+      })
+      return
+    }
+    /** 2) 本地文件（下载/缓存后的临时路径） */
+    try {
+      const fs = wx.getFileSystemManager()
+      fs.readFile({
+        filePath: src,
+        success: (res) => resolve(res.data as ArrayBuffer),
+        fail: (res) => reject(new Error((res && res.errMsg) || '音频读取失败')),
+      })
+    } catch (err) {
+      reject(err instanceof Error ? err : new Error('音频读取失败'))
+    }
+  })
+}
+
+/** 解码一条音频（带缓存）。失败会把缓存项删掉，允许下次重试。 */
+export function decodeAudio(src: string): Promise<WebAudioBuffer> {
+  const hit = bufferCache.get(src)
+  if (hit) return hit
+  const job = readArrayBuffer(src)
+    .then(
+      (data) =>
+        new Promise<WebAudioBuffer>((resolve, reject) => {
+          audioCtx().decodeAudioData(data, resolve, (err) => reject(new Error('音频解码失败：' + String(err))))
+        }),
+    )
+    .catch((err) => {
+      bufferCache.delete(src)
+      throw err
+    })
+  bufferCache.set(src, job)
+  /** 超上限时丢掉最早的一条（Map 保持插入顺序） */
+  if (bufferCache.size > CACHE_MAX) {
+    const oldest = bufferCache.keys().next().value
+    if (typeof oldest === 'string') bufferCache.delete(oldest)
+  }
+  return job
+}
+
+/* ── 播放状态 ─────────────────────────────────────────────── */
+
+type WebAudioStatus = 'idle' | 'playing' | 'paused'
+
+let status: WebAudioStatus = 'idle'
+/** 本次播放从哪个 offset 开始（毫秒） */
+let offsetMs = 0
+/** 开始播时 `ctx.currentTime` 的快照（秒） */
+let startedAtCtx = 0
+let source: WebAudioSource | null = null
+let gain: WebAudioGain | null = null
+/** 播完/被停时的回调（业务层用来推进到下一句） */
+let endedHandler: (() => void) | null = null
+let currentSrc = ''
+
+export function setWebAudioEndedHandler(cb: (() => void) | null): void {
+  endedHandler = cb
+}
+
+export function webAudioStatus(): WebAudioStatus {
+  return status
+}
+
+export function webAudioSrc(): string {
+  return currentSrc
+}
+
+/**
+ * ⭐ 当前播放位置（毫秒）。
+ * 播放中由音频时钟算；暂停时冻结在暂停那一刻；idle 为 0。
+ * ⚠️ 这是本模块唯一的"位置真相"。
+ */
+export function elapsedMs(): number {
+  if (status === 'playing') {
+    const passed = (audioCtx().currentTime - startedAtCtx) * 1000
+    return Math.max(0, offsetMs + passed)
+  }
+  return status === 'paused' ? offsetMs : 0
+}
+
+function stopSource(): void {
+  if (!source) return
+  try {
+    source.onended = null
+    source.stop()
+  } catch {
+    /* 已经停了 */
+  }
+  source = null
+}
+
+/**
+ * ⭐ 从 `fromMs` 开始播这条音频。
+ * ⚠️ 每次都是**新的 BufferSource** ⇒ 不存在"位置带到下一句"。
+ */
+export async function playWebAudio(src: string, fromMs = 0, opts: { loop?: boolean } = {}): Promise<void> {
+  const buffer = await decodeAudio(src)
+  const ac = audioCtx()
+  stopSource()
+  if (!gain) {
+    gain = ac.createGain()
+    gain.connect(ac.destination)
+  }
+  const s = ac.createBufferSource()
+  s.buffer = buffer
+  s.connect(gain)
+  offsetMs = Math.max(0, Math.round(fromMs))
+  startedAtCtx = ac.currentTime
+  status = 'playing'
+  currentSrc = src
+  s.onended = () => {
+    /** ⚠️ 我们自己调 stop 时已经摘掉 onended，这里一定是"自然播完" */
+    if (source !== s) return
+    status = 'idle'
+    source = null
+    endedHandler?.()
+  }
+  source = s
+  try {
+    s.start(0, offsetMs / 1000)
+  } catch (err) {
+    status = 'idle'
+    source = null
+    throw err instanceof Error ? err : new Error('播放失败')
+  }
+  void opts
+}
+
+/** 暂停：冻结位置，停掉 source（继续时用新 source 从冻结位置起播） */
+export function pauseWebAudio(): void {
+  if (status !== 'playing') return
+  offsetMs = elapsedMs()
+  status = 'paused'
+  stopSource()
+}
+
+/** 继续：从冻结位置起播 */
+export async function resumeWebAudio(): Promise<void> {
+  if (status !== 'paused') return
+  const from = offsetMs
+  const src = currentSrc
+  if (!src) return
+  await playWebAudio(src, from)
+}
+
+/** 停止：位置归零。⚠️ 不触发 endedHandler（那是"自然播完"的语义） */
+export function stopWebAudio(): void {
+  stopSource()
+  status = 'idle'
+  offsetMs = 0
+  startedAtCtx = 0
+}
+
+/** 设置音量（0~1） */
+export function setWebAudioVolume(v: number): void {
+  if (!gain) return
+  gain.gain.value = Math.max(0, Math.min(1, v))
+}
+
+/** 仅供测试/诊断：清空解码缓存 */
+export function __clearWebAudioCache(): void {
+  bufferCache.clear()
+}
