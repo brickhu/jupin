@@ -97,6 +97,12 @@ const IDLE: PlayerState = {
 let state: PlayerState = { ...IDLE }
 let track: Track | null = null
 let ticker: ReturnType<typeof setInterval> | null = null
+/**
+ * ⭐ **起播宽限**：`play()`/`resume()` 之后这段时间内**不做"外部停住"判定**。
+ *    InnerAudioContext 的 paused 是异步翻的，立刻判会把正常起播当成交互中断。
+ */
+const GRACE_MS = 600
+let lastSoundStartAt = 0
 const listeners = new Set<(s: PlayerState) => void>()
 
 function emit(patch: Partial<PlayerState>): void {
@@ -223,6 +229,21 @@ function currentMs(): number {
   return clockMs
 }
 
+/**
+ * ⭐⭐ **冻结位置时钟**（用户 2026-12-06：切屏回来越点继续、逐词不动了）。
+ *
+ * ⚠️⚠️ 墙钟兜底把 `clockAt` 记成"上一次读位置的时间"。暂停期间 ticker 停了、
+ *    `clockAt` 却还是旧的 —— 再恢复时第一帧会算出
+ *    `clockMs += now - clockAt` = **暂停了多久就往前跳多久**：
+ *    位置直接冲到句尾 ⇒ 逐词高亮再也跟不上（看起来就是"跟随失效"）。
+ * ⇒ 暂停时必须把时钟**冻住**（`clockAt = 0` 表示"别再按墙钟推进"）。
+ */
+function freezeClock(): void {
+  clockMs = currentMs()
+  clockAt = 0
+  clockAudioMs = -1
+}
+
 function startTicker(): void {
   stopTicker()
   ticker = setInterval(() => {
@@ -234,10 +255,12 @@ function startTicker(): void {
      * `InnerAudioContext` 会**自己停住**（`paused === true`），但我们这边毫无通知，
      * 墙钟照走 ⇒ 界面继续"播"，其实是静音空转（高亮和光都跑在声音前面）。
      * ⇒ 每一帧先问一句"它还在出声吗"，不在就转成 `paused`（**不自动恢复**）。
-     * ⚠️ 只在**已经过了起播瞬间**才判（`positionMs > 0`）：刚 play() 的头一两帧
-     *    `paused` 可能还是 true，那时判会把正常起播误杀。
+     * ⚠️⚠️ **必须越过"起播宽限"再判**（`GRACE_MS`）：
+     *    刚 `play()` / 从暂停 `resume` 的那几百毫秒里，`InnerAudioContext.paused`
+     *    仍然是 true（异步生效）—— 那时判会把**正常起播误杀**，
+     *    症状就是"点继续播放后高亮不动了"（ticker 被这一次误判停掉）。
      */
-    if (state.positionMs > 0 && !isAudioPlaying()) {
+    if (state.positionMs > 0 && Date.now() - lastSoundStartAt > GRACE_MS && !isAudioPlaying()) {
       stopTicker()
       emit({ status: 'paused' })
       lastPauseReason = 'auto'
@@ -309,6 +332,7 @@ export async function playTrack(t: Track, opts: { positionMs?: number } = {}): P
    *    提前起算会把位置算快（高亮与光都跑在声音前面）。
    */
   resetClock(from)
+  lastSoundStartAt = Date.now()
   emit({ status: 'playing', positionMs: from, hasEnvelope: t.frameMs > 0 && t.levels.length > 0 })
   startTicker()
   /** ⭐ 真的出声了才计播放量（`onPlay` 的 resolve 就是"出声"本身） */
@@ -325,7 +349,9 @@ export function pause(reason: 'user' | 'auto' | 'gesture' = 'user'): void {
   if (state.status !== 'playing') return
   pauseAudio()
   stopTicker()
-  emit({ status: 'paused' })
+  /** ⚠️ 先冻时钟再落状态：位置停在"暂停那一刻"，恢复时从这里继续 */
+  freezeClock()
+  emit({ status: 'paused', positionMs: clockMs })
   /**
    * ⚠️ 这里**只记原因、不记"要不要恢复"**：播放器没有自动恢复入口，
    *    无论谁按的暂停，恢复都只能由用户点句子空白处触发（用户 2026-12-06 定）。
@@ -383,7 +409,14 @@ export function hasTrack(): boolean {
 export function resumeByUser(): void {
   if (state.status !== 'paused') return
   resumeAudio()
-  emit({ status: 'playing' })
+  /**
+   * ⚠️ **从冻结的位置重新起算墙钟**（否则暂停时长会被算成播放进度，
+   *    见 freezeClock 的说明 —— 那正是"继续播放后逐词不跟随"的原因）。
+   */
+  resetClock(state.positionMs)
+  /** ⚠️ 宽限从这一刻重新计时（见 GRACE_MS） */
+  lastSoundStartAt = Date.now()
+  emit({ status: 'playing', positionMs: state.positionMs })
   startTicker()
 }
 
