@@ -72,7 +72,6 @@ import { fetchArticleContent } from '../../lib/content'
 import { flushSeen, markArticleSeen, seenArticleIds } from '../../lib/feed-seen'
 import { invalidateParticipation } from '../../lib/item-cache'
 import { clearNextBatch, loadNextBatch, saveNextBatch } from '../../lib/next-batch'
-import { playerState as playbackState } from '../../lib/playback'
 import { loadPlayItemInfo } from '../../lib/play-item'
 import { newSeed } from '../../lib/playlist-queue'
 import { refreshParticipation } from '../../lib/participation'
@@ -291,21 +290,6 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
 
   function setProps(patch: Record<string, unknown>): void {
     host.setData(patch)
-  }
-
-  /**
-   * ⭐⭐ **"让当前这一句出声"的唯一入口**（用户 2026-12-06：播 0.1 秒又从 0 重播）。
-   *
-   * 控制器原来有 3 处 `host.player()?.play?.(0)`（首屏 / 换句 / 回浏览态），
-   * 它们挨得近时第二次会把声音从头放一遍 ⇒ 听起来就是"重播一次"。
-   * ⇒ 统一走这里：**已经在放这一句就不动**（组件内部也做了同样的幂等保护）。
-   */
-  function playCurrent(fromMs = 0): void {
-    if (destroyed) return
-    const st = playbackState()
-    const id = current?.articleId ?? ''
-    if (id && st.articleId === id && (st.status === 'playing' || st.status === 'paused')) return
-    host.player()?.play?.(fromMs)
   }
 
   /** 按正文字符数分四档字号（与 v1 一致：1px = 2rpx） */
@@ -668,7 +652,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
        */
       setTimeout(() => {
         if (destroyed || seq !== loadSeq) return
-        playCurrent(0)
+        host.player()?.play?.(0)
       }, 40)
     }
   }
@@ -1453,7 +1437,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         current = next
         setProps({ playItemInfo: next })
         if (playerState === 'browsing') {
-          setTimeout(() => playCurrent(0), 30)
+          setTimeout(() => host.player()?.play?.(0), 30)
         }
       }
     } catch (err) {
@@ -1553,7 +1537,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     prefetchNeighbors()
     /** ⭐ 从「读过的 / 收藏的」点进来 ⇒ 自动播这一句的原声 */
     setTimeout(() => {
-      if (!destroyed) playCurrent(0)
+      if (!destroyed) host.player()?.play?.(0)
     }, 40)
   }
 
