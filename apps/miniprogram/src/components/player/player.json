@@ -1,0 +1,11 @@
+{
+  "component": true,
+  "styleIsolation": "apply-shared",
+  "usingComponents": {
+    "ui-icon": "/components/ui-icon/ui-icon",
+    "score-card": "/components/score-card/score-card",
+    "share": "/components/share/share",
+    "user-voice": "/components/user-voice/user-voice",
+    "participate-flow": "/components/participate-flow/participate-flow"
+  }
+}

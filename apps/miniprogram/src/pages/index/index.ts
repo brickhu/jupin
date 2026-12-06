@@ -3482,7 +3482,14 @@ Page({
   onBlankTap() {
     const phase = this.data.phase
     if (phase !== 'recorded' && phase !== 'checking' && phase !== 'pb') return
-    const voice = this.selectComponent('#voice') as { onTap?: () => void } | null
+    /**
+     * ⚠️ 顶部那颗「用户声音」按钮已随 rc-head 搬进 `<player>`（B126 第 1 步）——
+     *    页面自己不再直接持有 `#voice`，要穿过组件去拿它的实例。
+     */
+    const player = this.selectComponent('#player') as unknown as {
+      selectComponent?: (sel: string) => unknown
+    } | null
+    const voice = player?.selectComponent?.('#voice') as { onTap?: () => void } | null
     voice?.onTap?.()
   },
 
@@ -3862,9 +3869,123 @@ Page({
     this.flow()?.onConfirm()
   },
 
-  /** 子组件实例（participate-flow 的公开方法） */
+  // ── <player> 的事件接线（B126 第 1 步：逻辑仍在本页） ──────────
+  /**
+   * ⭐ 把 `<player>` 抛上来的事件**原样转回本页原来的处理函数**。
+   *
+   * ⚠️ 原有处理函数的签名一个都不改（它们有的读 `e.currentTarget.dataset`、有的读 `e.detail`），
+   *    所以这里只按它们要的形状把载荷拼回去：
+   *    · 点击 / 加载类 → `currentTarget.dataset`（组件把 `data-*` 原样放进 `e.detail`）；
+   *    · 手势 / 子组件类 → `detail`（组件把原 `e.detail` 原样透传）。
+   * ⚠️ 第 3 步把逻辑搬进组件之后，这一整节删掉；不要再让页面反过来依赖组件内部。
+   */
+  onPlayerSlidetap(e: WechatMiniprogram.CustomEvent) {
+    this.onSlideTap({ currentTarget: { dataset: e.detail } } as never)
+  },
+  onPlayerWordtap(e: WechatMiniprogram.CustomEvent) {
+    this.onWordTap({ currentTarget: { dataset: e.detail } } as never)
+  },
+  onPlayerOpenboard(e: WechatMiniprogram.CustomEvent) {
+    this.onOpenBoard({ currentTarget: { dataset: e.detail } } as never)
+  },
+  onPlayerActionfav(e: WechatMiniprogram.CustomEvent) {
+    this.onActionFav({ currentTarget: { dataset: e.detail } } as never)
+  },
+  onPlayerPickcategory(e: WechatMiniprogram.CustomEvent) {
+    this.onPickCategory({ currentTarget: { dataset: e.detail } } as never)
+  },
+  onPlayerAvaload(e: WechatMiniprogram.CustomEvent) {
+    this.onAvaLoad({ currentTarget: { dataset: e.detail } } as never)
+  },
+  onPlayerRecord() {
+    this.onRecord()
+  },
+  onPlayerOpenpending() {
+    this.onOpenPending()
+  },
+  onPlayerOpenpb() {
+    this.onOpenPb()
+  },
+  onPlayerRerecord() {
+    this.onRerecord()
+  },
+  onPlayerAudioretry() {
+    this.onAudioRetry()
+  },
+  onPlayerSwipetouchstart() {
+    this.onFeedTouchStart()
+  },
+  onPlayerSwipetransition(e: WechatMiniprogram.CustomEvent) {
+    this.onFeedTransition({ detail: e.detail } as never)
+  },
+  onPlayerSwipetouchend() {
+    this.onFeedTouchEnd()
+  },
+  onPlayerSwipechange(e: WechatMiniprogram.CustomEvent) {
+    this.onSwiperChange({ detail: e.detail } as never)
+  },
+  onPlayerSwiperanimfinish() {
+    this.onSwiperAnimFinish()
+  },
+  onPlayerVoiceplaying(e: WechatMiniprogram.CustomEvent) {
+    this.onVoicePlaying({ detail: e.detail } as never)
+  },
+  onPlayerVoiceerror(e: WechatMiniprogram.CustomEvent) {
+    this.onVoiceError({ detail: e.detail } as never)
+  },
+  onPlayerRecstop() {
+    this.onRecStop()
+  },
+  onPlayerRecdiscard() {
+    this.onRecDiscard()
+  },
+  onPlayerRecsubmit() {
+    this.onRecSubmit()
+  },
+  onPlayerReredo() {
+    this.onRecRedo()
+  },
+  onPlayerPback() {
+    this.onPbBack()
+  },
+  onPlayerPbrerecord() {
+    this.onPbRerecord()
+  },
+  onPlayerPbshare() {
+    this.onPbSharePlaceholder()
+  },
+  onPlayerFlowstate(e: WechatMiniprogram.CustomEvent) {
+    this.onFlowState({ detail: e.detail } as never)
+  },
+  onPlayerFlowsettled(e: WechatMiniprogram.CustomEvent) {
+    this.onFlowSettled({ detail: e.detail } as never)
+  },
+  onPlayerFlowdetail(e: WechatMiniprogram.CustomEvent) {
+    this.onFlowDetail({ detail: e.detail } as never)
+  },
+  onPlayerRecstarted() {
+    this.onRecStarted()
+  },
+  onPlayerReclevel(e: WechatMiniprogram.CustomEvent) {
+    this.onRecLevel({ detail: e.detail } as never)
+  },
+  onPlayerRecdiscarded() {
+    this.onRecDiscarded()
+  },
+  onPlayerRecfail() {
+    this.onRecFail()
+  },
+
+  /**
+   * 子组件实例（participate-flow 的公开方法）。
+   * ⚠️ 它已经随底部操作区搬进 `<player>`（B126 第 1 步）—— 页面要穿过组件去拿它的实例，
+   *    这样本页所有 `this.flow()?.xxx()` 的写法与行为都不用改。
+   */
   flow(): FlowHandle | null {
-    const cmp = this.selectComponent('#flow')
+    const player = this.selectComponent('#player') as unknown as {
+      selectComponent?: (sel: string) => unknown
+    } | null
+    const cmp = player?.selectComponent?.('#flow')
     return (cmp as unknown as FlowHandle) ?? null
   },
 

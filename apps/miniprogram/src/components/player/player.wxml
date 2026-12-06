@@ -1,0 +1,301 @@
+<!--
+  ⭐ <player> —— 句子播放器（B126 第 1 步：只抽视图，逻辑仍留在首页）。
+  ⚠️ 本组件**只负责画** + 把用户操作抛成事件：状态全部由首页通过 properties 传进来，
+      操作通过 bind:* 回到页面原来的处理函数。不要在这里加业务（setData / 请求 / store 订阅）。
+  ⚠️ 组件内的 fixed / absolute 元素（dock、rc-bottom、np-glow …）依赖页面 .feed 上定义的
+      CSS 变量（如 --dock-h）—— 自定义属性会沿 DOM 继承穿过组件边界，别在这里再定义一份。
+  ⚠️ 录音四态、pb、底部动作条与句子滑屏是**一条视觉链路**，拆开就会「切状态时按钮跳一下」。
+-->
+  <view wx:if="{{phase !== 'idle'}}" class="rc-head" style="padding-top:{{rcHeadTop}}px;height:{{rcHeadH}}px">
+    <view class="rc-head-in">
+      <!-- 录音中：红点 + 计时 -->
+      <block wx:if="{{phase === 'recording'}}">
+        <view class="rc-dot"></view>
+        <text class="rc-time">{{recTimeText}}</text>
+      </block>
+      <!-- recorded / checking：刚录的那一段 -->
+      <user-voice wx:elif="{{phase !== 'pb'}}" id="voice" src="{{voiceSrc}}" submissionId="{{voiceSubmissionId}}" durationMs="{{voiceDurMs}}"
+                  bind:playing="onVoicePlaying" bind:error="onVoiceError" />
+      <!-- ⭐ pb：与 recorded / checking 同一个 user-voice 组件；地址来自**参与记录** -->
+      <user-voice wx:else id="voice" src="{{checkAudioSrc}}" submissionId="{{checkSubmissionId}}" durationMs="{{checkDurMs}}"
+                  bind:playing="onVoicePlaying" bind:error="onVoiceError" />
+    </view>
+  </view>
+  <swiper wx:if="{{slides.length > 0}}" class="feed-swiper" vertical="{{true}}" circular="{{false}}"
+          duration="260" current="{{swiperJump}}" disable-touch="{{phase !== 'idle'}}"
+          bindtouchstart="onFeedTouchStart" bindtransition="onFeedTransition" bindtouchend="onFeedTouchEnd" bindchange="onSwiperChange" bindanimationfinish="onSwiperAnimFinish">
+    <swiper-item wx:for="{{slides}}" wx:key="key">
+      <!-- ⭐ 收尾屏：全部浏览完 —— 给一份标签列表，点一个换分类继续读 -->
+      <view wx:if="{{item.kind === 'ending'}}" class="sl sl-end" style="padding-top:{{navTop}}px">
+        <view class="end-body">
+          <text class="end-title">句子浏览完了</text>
+          <!-- ⭐ 把"库里有几句 / 给了几句"写出来：短一截时一眼能看出是数据问题还是渲染问题 -->
+          <text class="end-sub">本库 {{poolTotal}} 句，本次给你 {{queueCount}} 句</text>
+          <text class="end-sub">换个分类，继续读</text>
+          <view class="end-tags">
+            <view class="end-tag" data-tag="" catchtap="onPickCategory">全部</view>
+            <view wx:for="{{item.tagItems}}" wx:key="tag" class="end-tag"
+                  data-tag="{{item.tag}}" catchtap="onPickCategory">
+              <text>{{item.tag}}</text>
+              <text class="end-tag-n">{{item.count}}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+      <view wx:else class="sl" style="background:{{phase !== 'idle' ? 'var(--tk-page, #ffffff)' : (!item.loading && index === active ? item.bg : activeBg)}};color:{{phase !== 'idle' ? 'var(--tk-page-on, #131311)' : (!item.loading && index === active ? item.fg : activeFg)}};padding-top:{{navTop}}px"
+            data-i="{{index}}" bindtap="onSlideTap">
+        <!-- ⭐ 这一屏的标准音还在取 ⇒ 空空的系统底色 + 居中转圈（用户 2026-12-03 定） -->
+        <!--
+          ⭐⭐ **只看"落位且已揭开"才画内容**（用户 2026-12-06）：
+              · 正在被拖进来的那一屏（index !== active）⇒ 一律 loading；
+              · 落位后还要等它自己 revealed（item.loading）⇒ 仍然 loading。
+              以前用的是"每屏自己算好 loading"，于是预取过的下一屏在**拖动途中**
+              就带着主题色露出来了，落位那一下才变 loading —— 前后颠倒。
+        -->
+        <view wx:if="{{item.loading || index !== active}}" class="sl-load">
+          <view class="sl-load-spin rc-spin"></view>
+        </view>
+        <!-- ⭐ 原声播放期间：整屏一层很淡的呼吸光（跟着"在放声音"这件事脉动，不代表真实振幅） -->
+        <view class="pulse {{playingId === item.articleId || playingMine === item.articleId ? 'pulse-on' : ''}}"></view>
+        <!-- ⭐ 正文淡入：loading 屏 → 句子，内容从 0% 过渡到 100%（配合底色过渡到主题） -->
+        <view wx:if="{{!item.loading && index === active}}" class="sl-body sl-body-in" style="padding-top:{{item.bodyTopRpx}}rpx">
+          <view class="sl-words {{phase === 'checking' ? 'sl-words-dim' : ''}} {{phase === 'checking' && !checkPanel.visible ? 'sl-words-scan' : ''}} {{npBuffering && phase === 'idle' ? 'sl-words-buffering' : ''}}">
+            <view wx:for="{{item.parts}}" wx:for-item="p" wx:key="index" class="sl-token"
+                  style="font-size:{{item.fontRpx}}rpx">
+              <text wx:if="{{p.lead}}" class="sl-punct">{{p.lead}}</text>
+              <!--
+                ⭐ 播放中的透明度：读过的词 100%、还没读到的 50%（用户 2026-12-03 定）。
+                · 播放中 / 暂停中才这样做；播完（activeWord 复位）⇒ 全部 100%
+                · 暂停时 activeWord 冻结在"读到哪"，所以暂停后读过的仍是 100%
+              -->
+              <text wx:if="{{p.word}}"
+                    class="sl-word {{playingId === item.articleId && !npBuffering && index > activeWord ? 'sl-word-dim' : ''}} {{playingId === item.articleId && !paused && !npBuffering && index === activeWord ? 'sl-word-read' : ''}} {{phase === 'pb' && item.articleId === checkArticleId ? checkWordCls[index] : ''}}"
+                    data-wi="{{index}}" catchtap="onWordTap">{{p.word}}</text>
+              <text wx:if="{{p.trail}}" class="sl-punct">{{p.trail}}</text>
+            </view>
+          </view>
+          <!--
+            ⭐ 出分卡**跟在词块后面**（用户 2026-12-01 定）。
+            ⚠️ 此前它钉在屏幕最底部，正文结束到卡片之间空着一大片，
+               读完句子眼睛还要往下跑一趟。
+            ⚠️ 确认按钮**不搬**：它得压过 .swipe-block 那层拦截（z-index 96 > 91），
+               搬进正文就会被那层吞掉点击。
+          -->
+          <view wx:if="{{phase === 'pb' && item.articleId === checkArticleId}}" class="rc-card-gap">
+            <score-card score="{{checkScoreText}}" dims="{{checkDims}}" />
+          </view>
+
+          <text wx:if="{{phase === 'idle' && item.translation}}" class="sl-trans"
+                style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">{{item.translation}}</text>
+          <!--
+            ⭐ IPA 占用译文的位置（整句音标，不逐词）。
+            ⚠️ 元素常驻、用 opacity + max-height 过渡：checking 时要**渐隐并收掉高度**，
+               如果直接 wx:if 摘掉就没有动画，还会让下面的内容跳一下。
+          -->
+          <text wx:if="{{activeIpa}}"
+                class="sl-trans sl-ipa {{phase === 'recording' || phase === 'recorded' ? 'ipa-on' : 'ipa-off'}}"
+                style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">{{activeIpa}}</text>
+
+          <!-- ⭐ 译文下面一排：收藏 / 榜单 / 分享（⛔ 播放原声那颗已去掉：点空白处即可播/停） -->
+          <!--
+            ⭐ 译文下面一行（用户 2026-12-04 定）：
+               左 = 头像堆叠 + 「N 人朗读」+ ›（点开排行榜）
+               右 = 收藏 / 分享（去掉了排行榜图标 —— 排行榜改由左边这行进入）
+          -->
+          <view wx:if="{{phase === 'idle' && !item.loading && index === active}}" class="sl-foot" style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">
+            <view class="sl-people" data-i="{{index}}" catchtap="onOpenBoard">
+              <!--
+                ⭐ 头像堆栈：**槽位在切句时就按人数预留好**（最多 4 个，用户 2026-12-06）
+                   · 有的位置画真头像，还没拉到的位置画占位圈；
+                   · 容器高度固定、每个槽位宽度固定 ⇒ 这一行不会因为人数晚到而跳。
+              -->
+              <view wx:if="{{item.avaItems.length > 0}}" class="sl-stack">
+                <block wx:for="{{item.avaItems}}" wx:for-item="a" wx:for-index="j" wx:key="index">
+                  <!--
+                    ⭐ 每个槽位 = 骨架底 + 头像层（用户 2026-12-06）：
+                       骨架**一直垫在下面**，头像加载完盖上去；图片没到/加载失败时
+                       露出来的就是"和头像一样大"的骨架圆，不会出现空白洞。
+                       ⚠️ 这里不能用 wx:if 判"有没有地址"来决定画不画骨架 ——
+                          地址是有的、只是图还没加载完，那种情况也必须看到骨架。
+                  -->
+                  <view class="sl-ava-w">
+                    <view class="sl-ava-ph"></view>
+                    <image wx:if="{{a}}" class="sl-ava-img {{item.avaLoaded[j] ? 'sl-ava-img-on' : ''}}"
+                           src="{{a}}" mode="aspectFill" data-i="{{index}}" data-j="{{j}}" bindload="onAvaLoad" />
+                  </view>
+                </block>
+              </view>
+              <text class="sl-people-t">{{item.peopleText}}</text>
+              <ui-icon class="sl-people-chev" name="mdi:chevron-right" />
+            </view>
+            <view class="sl-acts">
+              <button class="act" data-i="{{index}}" catchtap="onActionFav">
+                <ui-icon class="act-ic {{item.fav ? 'act-fav' : ''}}"
+                         name="{{item.fav ? 'local:favirite-fill' : 'local:favarite-outline'}}" />
+              </button>
+              <share />
+            </view>
+          </view>
+        </view>
+
+      </view>
+    </swiper-item>
+  </swiper>
+  <!-- ⭐ 录音中：底部多重渐变光，亮度跟说话强度（recLevel）走；模拟器无麦克风 ⇒ 不显示 -->
+  <view wx:if="{{phase === 'recording' && recLevel > 0.02}}" class="rec-glow" style="--rec-level:{{recLevel}}"></view>
+  <!--
+    ⭐⭐ 原声播放时：底部的三团光（用户 2026-12-05：三团各自要有"自运动"）。
+    ⚠️ 原来是**一个**元素挂三团径向渐变 —— 只能整体漂移，三团永远同步，像一张图在平移。
+    ⇒ 拆成三个独立元素，各自有周期/方向/相位都不同的动画；包络亮度仍由外层统一驱动。
+  -->
+  <view class="np-glow {{playingId !== '' && !paused ? 'np-glow-on' : ''}} {{npBreath ? 'np-glow-breath' : ''}}"
+        style="--np-opacity:{{npLevel}};--np-c1:{{glowColors[0]}};--np-c2:{{glowColors[1]}};--np-c3:{{glowColors[2]}}">
+    <!--
+      ⭐⭐ 三团光横向来回（用户 2026-12-05 的定案）：
+         每团是**宽度等于屏幕宽度的椭圆**，只做 translateX 的来回循环：
+         A: -50% → 0 → 50% → 0 → -50%
+         B:   0% → -50% → 0 → 50% → 0
+         C:  50% → 0 → -50% → 0 → 50%
+         ⚠️ 不缩放、不旋转、不改尺寸 —— 形状永远是同一个椭圆。
+    -->
+    <view class="np-blob np-blob-1"></view>
+    <view class="np-blob np-blob-2"></view>
+    <view class="np-blob np-blob-3"></view>
+  </view>
+  <!--
+    ⭐⭐ **底部条只画"确定的那个状态"**（用户 2026-12-06）：
+        · 这一句的数据还在加载 ⇒ 整条**透明度 0** + 一块骨架占位（不画任何按钮）；
+        · loadPlayItemInfo 返回后 ⇒ 直接渲染成目标态，再做 0→100% 的淡入。
+    ⚠️ 所以判据是 dockReady（这一句的 5 份数据齐了），不是「等两秒就放行」——
+       以前那条 2s 兜底正是"先闪一下「点击录音」再变成绩胶囊"的来源。
+  -->
+  <view wx:if="{{slides.length > 0 && !onEnding && phase === 'idle' && !slideLoading}}" class="dock"
+        style="color:{{dockFg}};--dock-bg:{{dockBg}};opacity:{{dockReady ? chromeOpacity : 0}}">
+    <!-- 还没就绪：只画骨架占位（保持高度，避免布局跳动） -->
+    <view wx:if="{{!dockReady}}" class="dock-skeleton"></view>
+    <view wx:elif="{{!dockJoined && !dockPendingText}}" class="cta" style="background:{{dockFg}};color:{{dockBg}}" bindtap="onRecord">
+      <ui-icon class="cta-ic" name="material-symbols:mic-outline" />
+      <text class="cta-t">点击录音，朗读挑战</text>
+    </view>
+    <!-- ⭐ 上次出分后没确认就退出 ⇒ 回来停在浏览态，底部是这颗「待确认测评」胶囊 -->
+    <view wx:elif="{{dockPendingText}}" class="bar bar-pending" bindtap="onOpenPending">
+      <view class="bar-left">
+        <ui-icon class="bar-pending-ic" name="local:ai" />
+        <text class="bar-label">待确认测评：</text>
+        <text class="bar-score">{{dockPendingText}}</text>
+      </view>
+      <view class="bar-right">
+        <ui-icon class="bar-pending-check" name="local:checked-outline" />
+      </view>
+    </view>
+    <!-- ⭐ 已参与：战绩胶囊 + 右侧快捷重录（用户 2026-12-01 定） -->
+    <view wx:else class="dock-joined">
+      <view class="bar" bindtap="onOpenPb">
+        <view class="bar-left">
+          <ui-icon class="bar-check-ic" name="local:checked" />
+          <text class="bar-label">最佳战绩：</text>
+          <!--
+            ⭐ 分数用**纯 CSS 滚动**（用户 2026-12-06：JS 逐帧插值太生硬）：
+               每一位是一列 0–9 的竖条，靠 translateY + transition 滚到目标数字，
+               JS 只负责"现在是几"，不做逐帧 setData。
+          -->
+          <view class="bar-score roll">
+            <!--
+              ⚠️ 竖条里的每一格用 view 而不是 text：exparser 对"for 循环直接产出文本节点"
+                 的编译产物出过 FLOW_DEPTH 描述符错（真机/工具都会），view 没有这个问题。
+              ⚠️ 循环用 block 包住，别把 wx:for 挂在有 wx:if 的同一层。
+            -->
+            <view wx:if="{{dockScore.h >= 0}}" class="roll-col">
+              <view class="roll-strip" style="transform:translateY(-{{dockScore.h}}em)">
+                <block wx:for="{{rollDigits}}" wx:key="*this"><view class="roll-cell">{{item}}</view></block>
+              </view>
+            </view>
+            <view wx:if="{{dockScore.t >= 0}}" class="roll-col">
+              <view class="roll-strip" style="transform:translateY(-{{dockScore.t}}em)">
+                <block wx:for="{{rollDigits}}" wx:key="*this"><view class="roll-cell">{{item}}</view></block>
+              </view>
+            </view>
+            <view class="roll-col">
+              <view class="roll-strip" style="transform:translateY(-{{dockScore.o}}em)">
+                <block wx:for="{{rollDigits}}" wx:key="*this"><view class="roll-cell">{{item}}</view></block>
+              </view>
+            </view>
+            <view wx:if="{{dockScore.showDot}}" class="roll-dot">.</view>
+            <view class="roll-col">
+              <view class="roll-strip" style="transform:translateY(-{{dockScore.d}}em)">
+                <block wx:for="{{rollDigits}}" wx:key="*this"><view class="roll-cell">{{item}}</view></block>
+              </view>
+            </view>
+          </view>
+        </view>
+        <view class="bar-right">
+          <text class="bar-rank-num">{{dockRankNum}}</text>
+          <text class="bar-rank-total">{{dockRankTotal}}</text>
+          <ui-icon class="bar-chev" name="mdi:chevron-right" />
+        </view>
+      </view>
+      <view class="dock-mic" catchtap="onRerecord">
+        <ui-icon class="dock-mic-ic" name="material-symbols:mic-outline" />
+      </view>
+    </view>
+
+    <!-- ⭐ 底部提示（原来放头像堆叠的位置）：50% 透明度 -->
+    <text class="dock-hint">上下滑动切换句子</text>
+  </view>
+  <!--
+    ⭐⭐ **原声加载失败**（用户 2026-12-05 定：一切由音频事件驱动界面）。
+    ⚠️ 与「句库加载失败」是两件事：这里有句子、只是没声音 —— 所以句子照常显示，
+       只在底部按钮区上方浮一条「原声加载失败 · 重试」。
+  -->
+  <view wx:if="{{audioError && phase === 'idle'}}" class="audio-fail" bindtap="onAudioRetry">
+    <text class="audio-fail-t">原声加载失败</text>
+    <text class="audio-fail-d">{{audioError}}</text>
+    <text class="audio-fail-btn">重试</text>
+  </view>
+  <participate-flow id="flow" articleId="{{flowArticleId}}" text="{{flowText}}"
+                    stdDurationMs="{{flowStdMs}}" bestScore="{{flowBest}}" inline="{{true}}"
+                    bind:state="onFlowState" bind:settled="onFlowSettled" bind:detail="onFlowDetail"
+                    bind:recordstart="onRecStarted" bind:recordlevel="onRecLevel" bind:discarded="onRecDiscarded" bind:recordfail="onRecFail" />
+  <!-- ⭐ 录音→检测四态的底部操作区（用户 2026-12-01 定） -->
+  <view wx:if="{{phase !== 'idle'}}" class="rc-bottom">
+    <block wx:if="{{phase === 'recording'}}">
+      <view class="rc-stop" bindtap="onRecStop">
+        <ui-icon class="rc-stop-ic" name="local:stop-fill" />
+        <text>结束录音</text>
+      </view>
+      <text class="rc-hint">录音中，朗读完句子自动结束</text>
+    </block>
+    <block wx:elif="{{phase === 'recorded'}}">
+      <view class="rc-row">
+        <view class="rc-del" catchtap="onRecDiscard"><ui-icon class="rc-del-ic" name="mdi:close" /></view>
+        <view class="rc-submit" bindtap="onRecSubmit">
+          <ui-icon class="rc-submit-ic" name="local:yes" />
+          <text>提交检测口语</text>
+        </view>
+        <view class="rc-redo" catchtap="onRecRedo">
+          <ui-icon class="rc-redo-ic" name="mdi:reload" />
+        </view>
+      </view>
+      <text class="rc-hint">提交检测将消耗20%能量</text>
+    </block>
+    <block wx:elif="{{phase === 'checking'}}">
+      <view class="rc-check"><ui-icon class="rc-check-ic rc-spin" name="local:spinner" /><text>口语检测中...</text></view>
+      <text class="rc-hint">{{checkEnergyText || '本次检测消耗20%能量'}}</text>
+    </block>
+    <block wx:elif="{{phase === 'pb'}}">
+      <!-- ⭐ pb 态（最佳战绩页）：返回 / 重读挑战 / 分享 -->
+      <view class="flex items-center gap-3 w-full">
+        <view class="rc-pb-side" catchtap="onPbBack" hover-class="active__opacity-60">
+          <ui-icon class="text-[40rpx] text-page-on" name="mdi:chevron-left" />
+        </view>
+        <view class="rc-pb-main" catchtap="onPbRerecord" hover-class="active__opacity-60">
+          <ui-icon class="text-[36rpx]" name="mdi:reload" />
+          <text>重读挑战</text>
+        </view>
+        <view class="rc-pb-side" catchtap="onPbSharePlaceholder" hover-class="active__opacity-60">
+          <ui-icon class="text-[40rpx] text-page-on" name="local:share" />
+        </view>
+      </view>
+      <text class="rc-hint">{{pbRankText}}</text>
+    </block>
+  </view>

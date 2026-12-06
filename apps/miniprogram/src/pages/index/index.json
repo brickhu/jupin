@@ -1,6 +1,7 @@
 {
   "usingComponents": {
     "nav-bar": "/components/nav-bar/nav-bar",
+    "player": "../../components/player/player",
     "ui-icon": "/components/ui-icon/ui-icon",
     "participate-flow": "/components/participate-flow/participate-flow",
     "boot-overlay": "/components/boot-overlay/boot-overlay",
