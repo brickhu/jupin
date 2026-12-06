@@ -46,7 +46,6 @@ import { formatScore, plainWordsOf } from '@jushuo/shared'
 
 import { navPadTop } from '../../lib/nav'
 import {
-  currentAudioSrc,
   isAudioPlaying,
   playbackTime,
   setAudioStartHandler,
@@ -245,11 +244,8 @@ function newScratch() {
     commitDir: '' as '' | 'up' | 'down',
     /** ⭐ 本次要说：这一屏是不是换了一句（见 applyBrowsing / applyInfoToCurrent） */
     articleChanged: false,
-    /** ⭐ 自动起播的兜底重试定时器（见 applyInfoToCurrent） */
-    revealRetryTimer: null as ReturnType<typeof setTimeout> | null,
-    /** ⭐ 正在等哪一句出声（空 = 没在等；`revealNow` 会清掉） */
-    revealWaitId: '',
-    revealTimer: null as ReturnType<typeof setTimeout> | null,
+    /** ⭐ 这一屏开始"等音频"的时刻（0 = 没在等；3s 超时兜底，见采样器） */
+    waitAudioSince: 0,
     /** ⭐ 已经"出过声"的那一句（出过声之后，暂停/停止都不再算 loading） */
     startedFor: '',
     /** ⭐ 唯一的"跟随"采样器（见 boot 里的说明） */
@@ -269,8 +265,6 @@ function newScratch() {
     unsubPlayer: null as null | (() => void),
     /** 缓冲回调的解除函数 */
     unsubBuffer: null as null | (() => void),
-    /** ⭐ "音频出声"回调的注销函数（揭示 loading 用） */
-    unsubStart: null as null | (() => void),
     /** 本次手势里顶栏/底部按钮是否已经淡出过（防止重复触发动画） */
     chromeFaded: false,
     /** 落屏后恢复透明度的兜底定时器 */
@@ -493,7 +487,6 @@ Component({
         }
         this.setData(patch)
         /** 音频失败 = 界面上要有的状态（不是只写 console） */
-        if (st.status === 'error') this.revealNow()
         const audioError = st.status === 'error' ? st.error || '原声加载失败' : ''
         if (this.data.audioError !== audioError) this.setData({ audioError })
 
@@ -543,28 +536,44 @@ Component({
         const patch: Record<string, unknown> = {}
         if (this.data.playing !== playing) patch.playing = playing
         /**
-         * ⚠️⚠️ **这里不写 `loading` / `slideLoading`**（用户 2026-12-07：loading 中间闪一帧句子）。
+         * ⭐⭐⭐ **`slideLoading` 也由这里单一派生**（用户 2026-12-07：总是局部修补，
+         *    不关注整体 —— 这就是那条整体缺陷）。
          *
-         * 之前让采样器按"没在播 ⇒ loading"派生，于是它每 100ms 都可能把值翻一次；
-         * 再叠加"数据到达时写一次"，两个写点交替 ⇒ 界面在 loading / 正文之间闪。
-         * ⇒ **loading 只由两个离散事件决定**：
-         *    ① 数据到达且这句还没出声 ⇒ 进 loading（`applyInfoToCurrent`）；
-         *    ② 音频真的出声 / 失败 / 等超 3s ⇒ 出 loading（`revealNow`）。
+         * 判据只有一条：**这一句还没出声、且有音频、也没等太久 ⇒ 就是 loading。**
+         *   · 出声了 ⇒ 揭开；
+         *   · 没有音频（收尾屏 / 没标准音）⇒ 立刻揭开（本来也没有声音可等）；
+         *   · 等了 3s 还没声 ⇒ 兜底揭开（否则永远转圈）。
+         * ⚠️ 其它任何地方**都不许再写 `slideLoading`**（那正是四个写入点互相覆盖的根源）。
          */
-        if (playing && cur) s.startedFor = cur.articleId
+        const hasAudio = !!cur?.audio?.src
+        const waited = s.waitAudioSince > 0 ? Date.now() - s.waitAudioSince : 0
         /**
-         * ⭐ 兜底揭示：采样器看到"真的在响"且这一句还在等 ⇒ 揭开。
-         *    ⚠️ 这是**一次性**条件（`revealNow` 会清掉 `revealWaitId`），
-         *    所以不会像"每帧派生 loading"那样反复翻转界面。
+         * ⚠️⚠️ **只在这句"第一次出声之前"才 loading**（用户 2026-12-07：底部按钮反复闪现）。
+         *
+         * 上一版把判据写成"没在播就 loading" → 用户**暂停/停止**时也会被判成 loading，
+         * 而 loading 又决定底部显隐 ⇒ 底部在"按钮 / 骨架"之间来回闪。
+         * ⇒ 记住"这一句已经出过声"（`startedFor`）：出过声之后，暂停/停止都不再算 loading。
          */
-        if (
-          playing &&
-          cur &&
-          s.revealWaitId === cur.articleId &&
-          !!cur.audio?.src &&
-          currentAudioSrc() === cur.audio.src
-        ) {
-          this.revealNow()
+        const failed = st.status === 'error'
+        if (playing && cur) s.startedFor = cur.articleId
+        const needFirstSound = !!cur && s.startedFor !== cur.articleId
+        const loadingNow = !!cur && hasAudio && needFirstSound && !playing && !failed && waited < 3000
+        if (loadingNow && s.waitAudioSince === 0) s.waitAudioSince = Date.now()
+        if (!loadingNow) s.waitAudioSince = 0
+        if (this.data.slideLoading !== loadingNow) patch.slideLoading = loadingNow
+        /**
+         * ⚠️⚠️ **渲染用的判据是"这一屏自己的 `loading`"**（WXML 里 `item.loading` 决定
+         *    画 loading 面板还是画正文）。它必须和"是否在等音频"**同一个值** ——
+         *    否则数据一到位正文就渲染出来，而声音还要等 1 秒才响
+         *    （用户 2026-12-07：句 2 先渲染、随后才出声）。
+         * ⇒ 这里把派生出来的 `loadingNow` 同步写回当前屏的 `loading`。
+         */
+        if (cur) {
+          const idx = this.data.cur
+          const curSlide = this.data.slides[idx]
+          if (curSlide && curSlide.loading !== loadingNow) {
+            patch['slides[' + idx + '].loading'] = loadingNow
+          }
         }
         if (playing && cur) {
           const word = this.wordIndexAt(cur, st.positionMs)
@@ -585,25 +594,6 @@ Component({
         }
         if (Object.keys(patch).length > 0) this.setData(patch)
       }, 100)
-
-      /**
-       * ⭐ **音频真的出声 ⇒ 立刻揭开**（不再等采样器下一拍）。
-       *    这是"出 loading"最主要的时机，也是唯一与播放器时序无关的可靠信号。
-       */
-      const stopStart = setAudioStartHandler(() => {
-        if (s.destroyed) return
-        const cur = s.item
-        /**
-         * ⚠️⚠️ **必须确认"正在响的就是这一句"**（用户 2026-12-07：loading 中间闪一帧句子）。
-         *    `onPlay` 是**模块级单例**上的回调：上一句的播放还没完全停掉时，
-         *    它的一次 `onPlay` 也会打进来 —— 若只比较 `revealWaitId`，
-         *    就会把"还在等新句音频"的 loading 屏**提前揭开** ⇒ 闪一帧正文。
-         * ⇒ 再比一次"引擎当前源 === 这一句的音频源"。
-         */
-        const sameSrc = !!cur?.audio?.src && currentAudioSrc() === cur.audio.src
-        if (cur && s.revealWaitId === cur.articleId && sameSrc) this.revealNow()
-      })
-      s.unsubStart = typeof stopStart === 'function' ? (stopStart as () => void) : null
 
       /** **缓冲中**：整块词区做呼吸，且不进入逐词置灰 */
       const stopBuf = setBufferingHandler((b) => {
@@ -646,8 +636,6 @@ Component({
       }
       s.unsubPlayer?.()
       s.unsubPlayer = null
-      s.unsubStart?.()
-      s.unsubStart = null
       s.unsubBuffer?.()
       s.unsubBuffer = null
       this.stopRecTimer()
@@ -854,16 +842,8 @@ Component({
        */
       const ps0 = playerState()
       const playingNow = ps0.articleId === info.articleId && ps0.status === 'playing'
-      /**
-       * ⚠️⚠️ **`loading` 只有两个写入点**（用户 2026-12-07：loading 中间闪一帧句子又回来）：
-       *    ① 滑屏/首屏时置 true（`onSwiperChange` / 初始占位屏）；
-       *    ② 音频出声 / 失败 / 超 3s 时置 false（`revealNow`）。
-       *    **数据到达不碰它** —— 之前这里按"此刻在不在播"重算，数据分两批到达
-       *    （loading 包 + 完整包）就会把它写两次，界面因此闪烁。
-       * ⇒ 这里只在"这一句其实已经在播"时立即揭开（回刷到正在播的句子）。
-       */
       const waitAudio = !!info.audio?.src && !playingNow
-      slide.loading = playingNow ? false : !!this.data.slides[at]?.loading
+      slide.loading = waitAudio
       /** ⭐ "换了一句"由 `applyBrowsing` 在覆盖 `scratch.item` 之前判定（见那里的说明） */
       const changedArticle = s.articleChanged
       s.articleChanged = false
@@ -908,15 +888,12 @@ Component({
        *    之前它有 4 个写入点（loading / reveal / 采样器 / 订阅），互相覆盖 ——
        *    这就是"先看到正文、1 秒后才出声"这类问题的结构性来源。
        */
-      /**
-       * ⚠️ **"进 loading"发生在换屏时**（`onSwiperChange` 置 `loading=true` + `slideLoading=true`）；
-       *    这里只负责挂上"等音频"的 **3s 兜底**：到点还没出声就揭开，避免永远转圈。
-       */
-      if (reveal && waitAudio) this.enterRevealWait(info.articleId)
+      if (reveal) s.waitAudioSince = Date.now()
       const patch: Record<string, unknown> = {
         ...(grew ? { slides: list } : { ['slides[' + at + ']']: slide }),
         cur,
-
+        /** ⚠️ 底部显隐与"等音频"同源，不能等下一拍（否则底部会闪一下） */
+        ...(reveal ? { slideLoading: waitAudio } : {}),
         /**
          * ⚠️ 换句子 ⇒ **同一次 setData** 里重置阅读进度（不能单独一次 setData：
          *    中间会有一帧"词块还在、进度已清"的错位）。
@@ -976,20 +953,6 @@ Component({
           if (s.destroyed) return
           this.play(pendingFrom ?? 0)
         })
-        /**
-         * ⭐ **自动起播的兜底重试**（用户 2026-12-07：偶现"切过去不自动播放"）。
-         *    真机上 `play()` 可能在"这一屏还没就位"时被记成 `pendingPlayFrom`，
-         *    而补播那一次又恰好被后续 setData 打断 ⇒ 这一句就静默不播。
-         * ⇒ 1.2s 后检查：这句仍没在播（也不是暂停）就再调一次；成功则什么都不做。
-         */
-        if (s.revealRetryTimer !== null) clearTimeout(s.revealRetryTimer)
-        s.revealRetryTimer = setTimeout(() => {
-          s.revealRetryTimer = null
-          if (s.destroyed || s.item?.articleId !== info.articleId) return
-          const st = playerState()
-          if (st.articleId === info.articleId && (st.status === 'playing' || st.status === 'paused')) return
-          this.play(0)
-        }, 1200)
       } else if (s.pendingPlayFrom !== null) {
         /** 外部显式请求过位置（就地刷新场景）：补播它指定的一次 */
         const from = s.pendingPlayFrom
@@ -1003,52 +966,6 @@ Component({
       if (this.data.phase === 'recording' || this.data.phase === 'recorded' || this.data.phase === 'checking') {
         this.setData({ activeIpa: this.ipaOf(info) })
       }
-    },
-
-    /**
-     * ⭐⭐ **唯一"出 loading"的入口**（用户 2026-12-07：loading 中间闪一帧句子）。
-     *
-     * 三个调用时机，全部是**离散事件**：
-     *   ① 音频真的出声（`onAudioStart`）；
-     *   ② 音频失败（面板显示重试行）；
-     *   ③ 等满 3s 还没声（兜底，避免永远转圈）。
-     * ⚠️ 不做任何"按当前状态推导"——推导会被每 100ms 的采样翻转，界面就闪。
-     */
-    revealNow(): void {
-      const s = this.data.scratch
-      if (!s.revealWaitId) return
-      s.revealWaitId = ''
-      if (s.revealTimer !== null) {
-        clearTimeout(s.revealTimer)
-        s.revealTimer = null
-      }
-      const at = this.data.cur
-      const list = this.data.slides.slice()
-      const cur = list[at]
-      /**
-       * ⚠️⚠️ **揭开的那一刻从第 0 个词重新开始**（用户 2026-12-07：刷屏把前一句的时间戳
-       *    带进了第二句的高亮）。
-       *    音频虽然在出声后做过 `seek(0)`，但"出声→seek 生效"之间有一小段，
-       *    采样器可能已经按旧位置写过一次 `activeWord`；这里在揭开时把它拉回 0，
-       *    之后由采样器按真实位置推进（只会往前）。
-       */
-      const patch: Record<string, unknown> = { slideLoading: false, activeWord: 0 }
-      if (cur) {
-        list[at] = { ...cur, loading: false }
-        patch.slides = list
-      }
-      this.setData(patch)
-    },
-
-    /** ★ 进入"等音频"：只有这一个地方把界面切到 loading 屏 */
-    enterRevealWait(articleId: string): void {
-      const s = this.data.scratch
-      s.revealWaitId = articleId
-      if (s.revealTimer !== null) clearTimeout(s.revealTimer)
-      s.revealTimer = setTimeout(() => {
-        s.revealTimer = null
-        this.revealNow()
-      }, 3000)
     },
 
     /** 一条 Slide 从契约对象来 */
@@ -1491,12 +1408,11 @@ Component({
       const incoming = list[active]
       if (incoming) list[active] = { ...incoming, loading: true }
       /**
-       * ⭐ **这里就是 `loading` 的"进"写点**（用户 2026-12-07 定的两个写点之一）：
-       *    换屏 ⇒ 目标屏 loading = true、底部条隐藏（`slideLoading`）；
-       *    出 loading 只发生在 `revealNow()`（出声 / 失败 / 超 3s）。
-       * ⚠️ `dockReady` / `dockLoading` 不在这里写：它们跟随数据（`applyDock` / `applyLoading`）。
+       * ⚠️ 不写 `slideLoading` / `dockReady` / `dockLoading`：
+       *    这些都由"这一屏是否就绪"**单一派生**（采样器 + applyDock），
+       *    换屏时手动置一次会和它们打架 —— 那就是底部按钮反复闪现的来源。
        */
-      this.setData({ slides: list, slideLoading: true })
+      this.setData({ slides: list })
       /** 方向：下标变大 = 往下滑（下一句）；变小 = 往上滑（上一句） */
       const direction: 'up' | 'down' = active > prev ? 'up' : 'down'
       const prevId = this.data.slides[active - 1]?.articleId || null
