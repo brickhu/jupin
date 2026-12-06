@@ -910,6 +910,15 @@ Component({
         return
       }
       const words = info.words.length > 0 ? info.words.length : plainWordsOf(info.text).length
+      /**
+       * ⭐⭐ **开播成功就把界面状态一次性落定**（用户 2026-12-06：点一下屏幕才亮）。
+       *
+       * 逐词高亮原来**完全依赖播放器状态翻转时的那次 emit**：只要那次 emit 没送到
+       * （属性/渲染时序、实例刚挂载、emit 去重……），界面就停在"没在播"的样子，
+       * 而声音已经在放 —— 直到用户点一下触发 pause/resume 才补上。
+       * ⇒ `play()` 自己 `await` 播放器起播，然后**直接**把 `stdPlayingId / paused /
+       *   npBuffering / activeWord` 写成"正在播"的样子；后续 tick 再按进度推进。
+       */
       void playTrack(
         {
           articleId: info.articleId,
@@ -921,7 +930,21 @@ Component({
           frameMs: info.timing?.frameMs ?? 0,
         },
         { positionMs: Math.max(0, Number(fromMs) || 0) },
-      )
+      ).then(() => {
+        const s = this.data.scratch
+        if (s.destroyed) return
+        /** 起播期间用户已经换句 / 停了 ⇒ 不要用上一句的结果去写状态 */
+        if (s.item?.articleId !== info.articleId) return
+        const at = Math.max(0, Number(fromMs) || 0)
+        this.setData({
+          stdPlayingId: info.articleId,
+          playingId: info.articleId,
+          paused: false,
+          npBuffering: false,
+          slideLoading: false,
+          activeWord: Math.max(0, this.wordIndexAt(info, at)),
+        })
+      })
     },
 
     /** 暂停（保留位置） */
