@@ -238,6 +238,19 @@ describe('player · 滑屏不弹回', () => {
     /** 位置必须继续往前走（不能回到 0） */
     expect(afterRefresh).toBeGreaterThanOrEqual(beforeRefresh)
 
+    /**
+     * ⭐⭐ **落位动画的 transition 不得暂停播放**（用户 2026-12-06：
+     *    回刷后播放器停在 paused、点一下才恢复）。
+     */
+    ;(globalThis as { __audible?: boolean }).__audible = true
+    ;(p.play as (from?: number) => void)(0)
+    await new Promise((r) => setTimeout(r, 120))
+    /** 手指已抬起（gestureActive=false）时来一个 dy=200 的 transition */
+    ;(p.onFeedTransition as (e: unknown) => void)({ detail: { dy: 200, dx: 0 } })
+    await new Promise((r) => setTimeout(r, 150))
+    const afterSettle = p.data as { playing: boolean }
+    expect(afterSettle.playing).toBe(true)
+
     /** ⭐ 暂停后：词块停在读到的位置（不清成 -1），未读的仍是 50% */
     expect(paused.activeWord).toBeGreaterThanOrEqual(0)
   })

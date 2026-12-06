@@ -1134,6 +1134,17 @@ Component({
         })
       }
       if (dy < CHROME_FADE_PX || dy <= dx) return
+      /**
+       * ⚠️⚠️ **只在手指还在屏上时才暂停**（用户 2026-12-06：回刷后播放器停在 paused，
+       *    点一下才能继续；不点的话后面每一句都是全黑）。
+       *
+       * 触发链路：抬手之后 swiper 的**落位动画**仍会发 `transition`（dy 可能仍 ≥40）——
+       * 如果那时还调 `pause()`，被暂停的就是**刚落位、刚开始播的新那一句**：
+       *   · 播放器状态 = paused ⇒ 采样器 `playing=false` ⇒ 词块全黑、三原色为 0；
+       *   · 点一下屏幕 = pause→resume ⇒ 状态翻回 playing ⇒ 立刻跟上（正是用户看到的现象）。
+       * ⇒ 落位动画期间的 transition 一律**不暂停**；暂停只属于"手指还按着"的阶段。
+       */
+      if (!this.data.scratch.gestureActive) return
       if (this.data.scratch.chromeFaded) return
       this.data.scratch.chromeFaded = true
       this.applyChrome()
