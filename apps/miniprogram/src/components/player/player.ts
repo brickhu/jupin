@@ -232,6 +232,8 @@ function newScratch() {
     audioTickInfo: null as PlayItemInfo | null,
     audioTickAt: 0,
     audioTickFrom: 0,
+    /** 连续几帧"引擎不在响"（见 applyAudioFrame 的说明） */
+    audioTickSilent: 0,
     /** ⭐ 外部提前调 `play()` 时先记下位置，等这一屏切开再真播（见 play 的说明） */
     pendingPlayFrom: null as number | null,
     /** ⭐ 手指是否还在屏上：`transition` 只在 true 时对外报 touchmove（见 onFeedTransition） */
@@ -454,6 +456,15 @@ Component({
         if (st.status === 'playing') {
           patch.npBreath = !st.hasEnvelope
           patch.npLevel = Math.round(Math.sqrt(Math.max(0, Math.min(1, st.level))) * 100) / 100
+          /**
+           * ⭐⭐ **听到 playing 就把"跟音频的节拍器"重新武装**（幂等）。
+           *    这是最可靠的一处：不管 `play()` 有多少条路径、回刷时序怎么变，
+           *    只要引擎真的在响，这条 emit 就会到（它是引擎回调触发的）。
+           */
+          const cur = this.data.scratch.item
+          if (cur && cur.articleId === st.articleId && this.data.scratch.audioTickInfo?.articleId !== st.articleId) {
+            this.startAudioTick(cur, st.positionMs)
+          }
         }
         this.setData(patch)
         /** 音频失败 = 界面上要有的状态（不是只写 console） */
@@ -1017,9 +1028,18 @@ Component({
        *    下次 `play()` 会重新启动它。
        */
       if (!isAudioPlaying()) {
-        this.stopAudioTick()
+        /**
+         * ⚠️⚠️ **不能一次采样就退出**（就是这里把回刷的节拍器杀掉的）：
+         *    `playTrack` 的 promise 在"设好 src 并调了 play()"之后就 resolve，
+         *    而 `InnerAudioContext.paused` 是**异步**翻的 —— 立刻 `isAudioPlaying()`
+         *    还是 false，于是节拍器当场停掉；等真正出声时已经没人跟了。
+         * ⇒ 连续静音 ~400ms（5 帧）才认定"确实没在放"。
+         */
+        s.audioTickSilent += 1
+        if (s.audioTickSilent >= 5) this.stopAudioTick()
         return
       }
+      s.audioTickSilent = 0
       const real = Math.round(playbackTime() * 1000)
       const wall = s.audioTickFrom + (Date.now() - s.audioTickAt)
       /** 取较大的那个：引擎值冻住时靠墙钟继续走（同 lib/player 的做法） */

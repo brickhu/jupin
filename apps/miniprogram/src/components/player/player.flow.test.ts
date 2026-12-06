@@ -21,7 +21,14 @@ vi.mock('../../lib/audio/play', () => ({
   setBufferingHandler: () => undefined,
   playbackTime: () => 0.6,
   currentAudioDuration: () => 3,
-  isAudioPlaying: () => true,
+  /** ⚠️ 前两帧报 false：模拟 InnerAudioContext.paused 异步翻转（回刷时真实情况） */
+  isAudioPlaying: (() => {
+    let n = 0
+    return () => {
+      n += 1
+      return n > 2
+    }
+  })(),
 }))
 
 function makeInstance(): Record<string, unknown> {
