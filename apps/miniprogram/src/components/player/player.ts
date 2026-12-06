@@ -228,6 +228,8 @@ function mmss(ms: number): string {
 
 function newScratch() {
   return {
+    /** ⭐ 这一句在等"引擎出声"后才揭开（见 applyInfoToCurrent 的说明） */
+    revealPending: '',
     /** ⭐ 唯一的"跟随"采样器（见 boot 里的说明） */
     followTimer: null as ReturnType<typeof setInterval> | null,
     /** ⭐ 外部提前调 `play()` 时先记下位置，等这一屏切开再真播（见 play 的说明） */
@@ -516,6 +518,14 @@ Component({
         const playing = st.status === 'playing' && !!cur && cur.articleId === st.articleId
         const patch: Record<string, unknown> = {}
         if (this.data.playing !== playing) patch.playing = playing
+        /**
+         * ⭐ **引擎真的出声了 ⇒ 揭开这一屏**（配合上面的"等音频"）。
+         *    只对"等着揭开的这一句"生效，且只揭一次。
+         */
+        if (playing && s.revealPending && cur && s.revealPending === cur.articleId) {
+          s.revealPending = ''
+          patch.slideLoading = false
+        }
         if (playing && cur) {
           const word = this.wordIndexAt(cur, st.positionMs)
           if (this.data.activeWord !== word) patch.activeWord = word
@@ -525,6 +535,11 @@ Component({
           const breath = !(cur.timing && cur.timing.levels.length > 0)
           if (this.data.npBreath !== breath) patch.npBreath = breath
         } else {
+          /** ⚠️ 等音频时出错 ⇒ 不能永远停在 loading（内容至少可读） */
+          if (s.revealPending && st.status === 'error') {
+            s.revealPending = ''
+            patch.slideLoading = false
+          }
           if (this.data.npLevel !== 0) patch.npLevel = 0
           if (st.status === 'idle' && this.data.activeWord !== -1) patch.activeWord = -1
         }
@@ -792,10 +807,18 @@ Component({
       const theme = info.ending
         ? { bg: '#ffffff', fg: '#131311' }
         : { bg: info.theme.bg, fg: info.theme.fg }
+      /**
+       * ⭐⭐ **有音频的那一屏：先保持 loading，等引擎真的开始出声再揭开**
+       *    （用户 2026-12-07：真机换句后会先看到句子、等一会儿才出声，那段等待应该是 loading）。
+       *    真机的等待来自"重建实例 + 本地文件解码/canplay"（模拟器几乎为 0）。
+       *    ⚠️ 没有音频的屏（收尾屏等）照旧直接揭开。
+       */
+      const waitAudio = reveal && !!info.audio?.src
+      if (waitAudio) s.revealPending = info.articleId
       const patch: Record<string, unknown> = {
         ...(grew ? { slides: list } : { ['slides[' + at + ']']: slide }),
         cur,
-        slideLoading: false,
+        slideLoading: waitAudio,
         onEnding: !!info.ending,
         activeText: info.text,
         activeStdMs: info.audio?.durationMs ?? 0,
@@ -999,11 +1022,15 @@ Component({
        * 时机才起来的（于是播放器有状态、界面没收到翻转）。
        * ⇒ 这里把"要播"记下来，等 `applyBrowsing` 把这一屏切开时再真正开始。
        */
+      /**
+       * ⚠️ **不再用 `slideLoading` 当就位判据**：现在"等音频"那一屏本身就是 loading
+       *    （用户 2026-12-07），如果这里也要求它 false，就会形成
+       *    "等音频 → 不放 → 永远等"的死锁。
+       */
       const ready =
         !!info &&
         !info.ending &&
         this.data.phase === 'idle' &&
-        !this.data.slideLoading &&
         this.data.slides[this.data.cur]?.articleId === info.articleId
       if (!ready) {
         this.data.scratch.pendingPlayFrom = Math.max(0, Number(fromMs) || 0)
