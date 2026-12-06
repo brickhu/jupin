@@ -159,6 +159,29 @@ function bindAppLifecycle(): void {
   }
   try {
     /**
+     * ⭐⭐ **回到前台要"接上"播放器**（用户 2026-12-06：切回来逐词不跟随）。
+     *
+     * 场景：切后台时定时器会被挂起或直接清掉；回来后墙钟与 ticker 都可能已经脱节
+     * ⇒ 声音还在放、词块却不动。这里**只做重挂与校时**，**不续播**（音频若已暂停就保持暂停）。
+     */
+    if (typeof wx.onAppShow === 'function') {
+      wx.onAppShow(() => {
+        if (state.status !== 'playing') return
+        if (!isAudioPlaying()) {
+          /** 后台期间被系统停掉了：状态转暂停，等用户点（不自动续播） */
+          pause('auto')
+          return
+        }
+        /** 定时器还活着 ⇒ 只校时；被清掉了 ⇒ 重挂 */
+        resetClock(Math.round(playbackTime() * 1000))
+        if (ticker === null) startTicker()
+      })
+    }
+  } catch {
+    /* 老基础库没有这个 API */
+  }
+  try {
+    /**
      * ⚠️ 用 `onAudioInterruptionBegin`（没有内层 `wx.` 前缀那个老 API 也兼容不了：
      *    它们在基础库 2.x 起才有，取不到就跳过 —— 退化成"切后台那条"兜住大部分场景）。
      */
@@ -168,6 +191,24 @@ function bindAppLifecycle(): void {
   } catch {
     /* 拿不到就跳过 */
   }
+}
+
+/**
+ * ⭐⭐ **回到前台后的"接上"**（用户 2026-12-06：切回来声音还在放、逐词不动）。
+ *
+ * 由 **App 级 `onShow`** 调用（`app.ts`）—— 不依赖播放器自己有没有注册成功：
+ *   · 状态是 playing 但音频已经不在响 ⇒ 转暂停（不自动续播）；
+ *   · 还在响 ⇒ 用真实音频位置校时，并把被后台清掉的 ticker 重新挂上。
+ * ⚠️ 只校时/重挂，**绝不**主动开始播放。
+ */
+export function resyncAfterForeground(): void {
+  if (state.status !== 'playing') return
+  if (!isAudioPlaying()) {
+    pause('auto')
+    return
+  }
+  resetClock(Math.round(playbackTime() * 1000))
+  if (ticker === null) startTicker()
 }
 
 /** 订阅播放器状态；返回取消订阅的函数 */
@@ -346,9 +387,22 @@ export async function playTrack(t: Track, opts: { positionMs?: number } = {}): P
  *    「暂停」与「停止」的区别仍然只有位置：暂停保留 `positionMs`，停止清零。
  */
 export function pause(reason: 'user' | 'auto' | 'gesture' = 'user'): void {
-  if (state.status !== 'playing') return
+  /**
+   * ⚠️⚠️ **先无条件停音频**（用户 2026-12-06：切后台后声音还在响）。
+   *
+   * 原来的第一行是 `if (state.status !== 'playing') return` ——
+   * 只要状态不是 playing（`loading` / `buffering` / 已经被别处 pause 过但音频还在响），
+   * 这里就**直接返回，`pauseAudio()` 一次都没调**。而音频是独立于状态的：
+   * 状态推断错一次，声音就会一直放着。
+   * ⇒ 现在：音频**永远**停；只有"确实在播"时才需要改状态 / 发事件。
+   */
+  const wasAudible = state.status === 'playing' || state.status === 'buffering'
   pauseAudio()
   stopTicker()
+  if (!wasAudible) {
+    lastPauseReason = reason
+    return
+  }
   /** ⚠️ 先冻时钟再落状态：位置停在"暂停那一刻"，恢复时从这里继续 */
   freezeClock()
   emit({ status: 'paused', positionMs: clockMs })

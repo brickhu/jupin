@@ -1,4 +1,5 @@
 import type { MeResponse } from '@jushuo/shared'
+import { pause, resyncAfterForeground } from './lib/player'
 import { BUILD_TIME, CLOUD_ENV_ID, ENV, TARGET } from './config'
 import { login, markCloudInit } from './lib/api/client'
 import { refreshMe } from './lib/join'
@@ -20,6 +21,21 @@ import type { MeState } from './lib/store'
  *    挑战、能量、参与记录、收藏一律先跳加入页。
  */
 App({
+  /**
+   * ⭐⭐ **App 级的中断处理**（用户 2026-12-06：退出微信后声音还在播、回来逐词不动）。
+   *
+   * 为什么放这里：播放器内部也注册了 `wx.onAppHide/onAppShow`，但那是"订阅之后才生效"；
+   * App 的生命周期回调是最先、也最不会漏的一层。
+   * 口径仍是：**切后台一律暂停，回前台不自动续播**。
+   */
+  onHide() {
+    pause('auto')
+  },
+  onShow() {
+    /** 只校时 / 重挂 ticker；音频若已经不在响就转暂停（见 resyncAfterForeground） */
+    resyncAfterForeground()
+  },
+
   globalData: {
     ready: false,
     // ⚠️ 这里原来有 nextFreeAt（冷却时间戳）—— 冷却已下线，见 services/quota.ts
