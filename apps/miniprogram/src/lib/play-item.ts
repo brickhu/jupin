@@ -33,7 +33,8 @@ import { ensureLocalAudio, hasLocalAudio } from './audio/standard'
 import { fetchArticleContent } from './content'
 import { ensureParticipation } from './participation'
 import { ensureStats } from './stats'
-import type { StatsFetchResult as StarsResult } from './stats'
+import * as me from './store'
+import { readMeta, readParticipation, readStats, writeMeta, writeParticipation, writeStats } from './item-cache'
 
 /** 关键数据缺失（页面据此 toast + 跳过这一句） */
 export class PlayItemError extends Error {
@@ -70,10 +71,17 @@ export async function loadPlayItemInfo(
   const id = String(articleId ?? '').trim()
   if (!id) throw new PlayItemError('这一句没有 id')
 
-  /** ① 详情（关键）：store 命中就零请求 */
+  /**
+   * ① 详情（关键）：**内存 → 落盘 → 网络**，逐层查。
+   * ⚠️ 句子 meta **永不变**（id = 内容 hash）⇒ 落盘 30 天，命中就一个请求都不发。
+   *    这是"接口干净"的关键：用户刷回看过的句子时，meta 不该再拉一次。
+   */
   let detail: ArticleDetail
   try {
-    detail = await fetchArticleContent(id)
+    const fromDisk = readMeta(id)
+    detail = fromDisk ?? (await fetchArticleContent(id))
+    if (!fromDisk) writeMeta(detail)
+    else if (!me.getArticleDetail(id)) me.applyArticleDetail(detail)
   } catch (err) {
     throw new PlayItemError((err as Error)?.message || '句子详情取不到')
   }
@@ -109,24 +117,50 @@ export async function loadPlayItemInfo(
    */
   let participationReady = false
   let statsReady = false
-  const secondary = (async (): Promise<void> => {
-    const [pOk, st] = await Promise.all([
-      ensureParticipation([id]).then(
-        () => true,
-        () => false,
-      ),
-      ensureStats([id]).then(
-        (r) => r,
-        () => ({ participation: false, favorite: false }) as StarsResult,
-      ),
-    ])
-    participationReady = pOk
-    statsReady = st.participation === true
-  })()
-  await Promise.race([
-    secondary,
-    new Promise<void>((resolve) => setTimeout(resolve, 1200)),
-  ])
+
+  /** ②' 我的参与记录：内存已有结论就不问；否则看落盘（1 小时内）；再没有才请求 */
+  if (me.participationOf(id).loaded) {
+    participationReady = true
+  } else {
+    const disk = readParticipation(id)
+    if (disk !== undefined) {
+      me.applyParticipations([{ articleId: id, record: disk }])
+      participationReady = true
+    } else {
+      try {
+        await ensureParticipation([id])
+        participationReady = me.participationOf(id).loaded
+        if (participationReady) writeParticipation(id, me.participationOf(id).record)
+      } catch {
+        participationReady = false
+      }
+    }
+  }
+
+  /** ③④ 参与人数 / 收藏人数：内存 → 落盘（10 分钟）→ 批量接口 */
+  const statMem = me.getArticleStats(id)
+  const favMem = me.getFavoriteCount(id)
+  if (statMem !== null && favMem !== null) {
+    statsReady = true
+  } else {
+    const disk = readStats(id)
+    if (disk) {
+      /** 命中落盘：直接回灌 store（界面立刻就有数字，零请求） */
+      if (statMem === null) me.applyArticleStats([disk.ps])
+      if (favMem === null) me.applyFavoriteCounts([{ articleId: id, favoriteCount: disk.fav }])
+      statsReady = true
+    } else {
+      try {
+        await ensureStats([id])
+        const ps = me.getArticleStats(id)
+        const fav = me.getFavoriteCount(id)
+        statsReady = ps !== null && fav !== null
+        if (ps !== null && fav !== null) writeStats(id, ps, fav)
+      } catch {
+        statsReady = false
+      }
+    }
+  }
 
   return { detail, audioSrc, participationReady, statsReady }
 }

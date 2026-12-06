@@ -1,3 +1,4 @@
+import { invalidateParticipation } from '../../lib/item-cache'
 import { ENERGY_PER_CHALLENGE, isEnergyPassActive, plainWordsOf } from '@jushuo/shared'
 
 import { fetchArticleContent } from '../../lib/content'
@@ -868,6 +869,11 @@ Component({
         const up = await uploadAudio(cache.audioPath, { articleId, attemptId: cache.attemptId })
         const res = await submitReading(articleId, up.audioKey, up.audioUrl, cache.attemptId)
 
+        /**
+         * ⭐⭐ **参与状态跟着写入失效**（用户 2026-12-06）：
+         *    提交之后这一句就变成「待确认测评」了，任何缓存里的旧结论都作废。
+         */
+        invalidateParticipation(articleId)
         const next: ParticipateCache = { ...cache, submissionId: res.submissionId, confirmed: res.confirmed }
         saveParticipate(articleId, next)
         this.data.scratch.cache = next
@@ -1134,6 +1140,8 @@ Component({
       }
       try {
         await confirmSubmission(cache.submissionId)
+        /** ⭐ 确认后战绩/名次都变了 ⇒ 参与状态缓存失效（下次滑回来重新问一次） */
+        invalidateParticipation(this.data.articleId)
       } catch {
         /** ⚠️ 确认失败**不清缓存**：那一把仍然是 scored，用户可以再点一次 */
         this.showNotice('确认没成功，再点一次')
