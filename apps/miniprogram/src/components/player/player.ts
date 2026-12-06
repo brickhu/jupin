@@ -440,25 +440,38 @@ Component({
          *    有时间戳按时间戳，没有就按"时长 / 词数"等分 —— 至少能跟随。
          */
         const item = this.data.scratch.item
+        /**
+         * ⭐⭐ **"有没有在响"以引擎为准**（用户 2026-12-06：回弹后声音在放、
+         *    三原色与逐词全灭）。
+         *
+         * 症状组合只可能是一种原因：**状态机说 paused，而引擎还在响**
+         * （回弹不走 `change`，那次 pause 与后续恢复没对齐）。
+         * 这时如果界面跟着状态走 ⇒ 光/高亮全灭，而耳朵仍然听得到。
+         * ⇒ 这里直接问引擎 `isAudioPlaying()`：它才是"在不在响"的唯一真相。
+         */
+        const audible = isAudioPlaying()
         const fallbackWord = this.wordIndexAt(item, st.positionMs)
         const patch: Record<string, unknown> = {
           activeWord:
             st.words > 0 && st.status !== 'idle'
               ? Math.max(st.wordIndex, fallbackWord)
               : -1,
-          paused: st.status === 'paused',
-          playingId: st.status === 'playing' || st.status === 'paused' ? st.articleId : '',
-          stdPlayingId: st.status === 'playing' || st.status === 'paused' ? st.articleId : '',
+          paused: !audible,
+          playingId: audible && item ? item.articleId : '',
+          stdPlayingId: audible && item ? item.articleId : '',
+        }
+        /** ⭐ 引擎在响 ⇒ 保证节拍器在跑（幂等），并用它接管高亮/亮度 */
+        if (audible && item && !item.ending) {
+          if (this.data.scratch.audioTick === null) this.startAudioTick(item, Math.round(playbackTime() * 1000))
         }
         if (st.status === 'playing' || st.status === 'paused') {
           patch.slideLoading = false
           patch.npBuffering = false
         }
-        if (st.status !== 'playing') {
+        if (!audible) {
           /**
-           * ⭐⭐ **拖动触发暂停 ⇒ 三原色必须立刻归零**（用户 2026-12-06：
-           *    拖动暂停后光还是 100%）。光表达的是"正在响的响度"，没有声音就该是 0。
-           * ⚠️ 同时停掉跟音频的节拍器：否则它会继续按引擎最后的位置写亮度。
+           * ⭐ **确实没在响**（引擎说了）⇒ 三原色归零、节拍器退出。
+           *    拖动暂停后光还亮着 100% 就是这里漏了；现在以引擎为准。
            */
           this.stopAudioTick()
           patch.npLevel = 0

@@ -27,7 +27,10 @@ vi.mock('../../lib/audio/play', () => ({
     let n = 0
     return () => {
       n += 1
-      return n > 2
+      /** 前两次 false：模拟 InnerAudioContext.paused 异步翻转 */
+      if (n <= 2) return false
+      /** 之后由用例控制"引擎现在有没有在响"（暂停用例会把它置 false） */
+      return (globalThis as { __audible?: boolean }).__audible !== false
     }
   })(),
 }))
@@ -185,7 +188,9 @@ describe('player · 滑屏不弹回', () => {
      * ⭐ **拖动触发暂停 ⇒ 三原色必须归零**（用户 2026-12-06）。
      *    光表示"正在响的响度"，没有声音就该是 0，不能停在最后一帧的亮度。
      */
+    ;(globalThis as { __audible?: boolean }).__audible = false
     ;(p.pause as () => void)()
+    /** 触发一次状态订阅（暂停时引擎静音 ⇒ 界面该归零） */
     await new Promise((r) => setTimeout(r, 60))
     const paused = p.data as { npLevel: number; paused: boolean }
     expect(paused.paused).toBe(true)
