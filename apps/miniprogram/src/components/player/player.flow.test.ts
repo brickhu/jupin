@@ -137,6 +137,11 @@ describe('player · 滑屏不弹回', () => {
     expect(d.slides[1]?.articleId).toBe('a2')
     /** 第 1 屏没被覆盖 */
     expect(d.slides[0]?.articleId).toBe('a1')
+    /**
+     * ⭐⭐ **换到另一句的瞬间，activeWord 必须是 -1**
+     *    （用户 2026-12-07：新句子前 0.5 秒的词看起来已读过，等开播才归位）。
+     */
+    expect((p.data as { activeWord: number }).activeWord).toBe(-1)
 
     /**
      * ⭐⭐ **开播之后，界面的高亮输入必须立刻是对的**（用户 2026-12-06：

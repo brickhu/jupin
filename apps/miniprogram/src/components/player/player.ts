@@ -679,6 +679,16 @@ Component({
        */
       const playingSame = playerState().articleId === info.articleId &&
         (playerState().status === 'playing' || playerState().status === 'paused')
+      /**
+       * ⚠️⚠️ **换到另一句时先把"读到哪"清掉**（用户 2026-12-07）：
+       *    否则新句子的 item 已经换上去、`activeWord` 还停在上一句的位置（比如 2），
+       *    界面上就表现为"新句子前 0.5 秒的词看起来已经读过"，等真的开始播才归位。
+       *    ⇒ 在进入这一屏的那一刻就重置成 -1（loading 态），
+       *      之后只由采样器按"这一句的真实位置"推进。
+       */
+      if (s.item && s.item.articleId !== info.articleId) {
+        this.setData({ activeWord: -1, playing: false })
+      }
       s.pendingItem = null
       s.awaiting = ''
       s.item = info
