@@ -228,6 +228,8 @@ function mmss(ms: number): string {
 
 function newScratch() {
   return {
+    /** ⭐ 唯一的"跟随"采样器（见 boot 里的说明） */
+    followTimer: null as ReturnType<typeof setInterval> | null,
     /** ⭐ 我们最后一次"自己改 slides"的时刻（护栏用，见 onSwiperChange） */
     selfMutateAt: 0,
     /** ⭐ 上一次写 activeWord 时用的 articleId（换句才允许重置/回退） */
@@ -314,6 +316,8 @@ Component({
      *    那个 handler 停一下就会把值清成空串 ⇒ 标准音明明在放，词块却一个字都不亮。
      */
     stdPlayingId: '',
+    /** ⭐ 派生：此刻是否"正在播这一句"（由 100ms 采样得出，WXML 用它判读到的词） */
+    playing: false,
     /**
      * ⭐ **当前这一句是不是"标准音曲目"**（在播 / 暂停都算，只要它是当前那条）。
      * ⚠️ 与 `stdPlayingId` 分开：那个只表示"此刻真的在响"（给三原色用）；
@@ -465,52 +469,18 @@ Component({
          *    （用户 2026-12-06 截图：声音在放，但 `currentTime` 恒 0、`paused` 恒 true）。
          *    播放器自己的位置有**墙钟兜底**（lib/player 的 currentMs），它就是为这种机型写的。
          */
-        const audible = st.status === 'playing'
         /**
-         * ⭐⭐⭐ **`activeWord` 只在这里写**（用户 2026-12-06：下刷会出现词块抖动两次）。
-         *
-         * 之前有**三个**写入点（订阅 / `play().then` / 切换清理），它们用的位置来源不同，
-         * 先后写一次就表现为"词块先亮 A 又亮 B"的抖动。
-         * ⇒ 现在：**播放中按 `positionMs` 算**、**停播清成 -1**，除此以外任何地方都不写。
+         * ⚠️ **订阅只处理"离散事件"**（错误 / 停止 / 缓冲），
+         *    `activeWord`、`npLevel`、`playing` 全部由 boot 里那个 100ms 采样器算 —— 唯一写入者。
          */
-        if (st.status === 'playing' && item && item.articleId === st.articleId) {
-          /**
-           * ⚠️⚠️ **两条限制，缺一就会"抖动两次"**（用户 2026-12-06）：
-           *  ① **item 必须就是正在播的这一句**：换屏瞬间 `scratch.item` 可能还是上一句，
-           *     用它算出来的下标是"上一句的第几个词"，写进去就会看到词块跳一下再跳回来；
-           *  ② **同一句之内只许前进**：位置偶发回退（暂停/恢复、`positionMs` 重置）
-           *     都不该让高亮往回跳。
-           */
-          const word2 = this.wordIndexAt(item, st.positionMs)
-          const sameArticle = s.awFor === item.articleId
-          const next = sameArticle ? Math.max(this.data.activeWord, word2) : word2
-          if (s.awFor !== item.articleId) s.awFor = item.articleId
-          if (this.data.activeWord !== next) this.setData({ activeWord: next })
-        } else if (st.status === 'idle') {
-          s.awFor = ''
-          if (this.data.activeWord !== -1) this.setData({ activeWord: -1 })
-        }
-        const patch: Record<string, unknown> = {
-          paused: !audible,
-          playingId: audible && item ? item.articleId : '',
-          stdPlayingId: audible && item ? item.articleId : '',
-          /**
-           * ⚠️ 暂停也要记住"这一句是当前曲目"：否则未读词的 50% 会被摘掉、全变黑。
-           */
-          stdTrackId: st.articleId || '',
-        }
+        const patch: Record<string, unknown> = {}
 
         if (st.status === 'playing' || st.status === 'paused') {
           patch.slideLoading = false
           patch.npBuffering = false
         }
-        if (!audible) {
-          /** ⭐ 没在响（播放器状态说了）⇒ 三原色归零 */
-          patch.npLevel = 0
-        }
         if (st.status === 'playing') {
-          patch.npBreath = !st.hasEnvelope
-          patch.npLevel = Math.round(Math.sqrt(Math.max(0, Math.min(1, st.level))) * 100) / 100
+          void st
         }
         this.setData(patch)
         /** 音频失败 = 界面上要有的状态（不是只写 console） */
@@ -544,6 +514,38 @@ Component({
           })
         }
       })
+
+      /**
+       * ⭐⭐⭐ **唯一的"跟随"采样器**（用户 2026-12-06 定的最简实现）。
+       *
+       * 渲染只依赖 `(item, positionMs, status)`，不存在任何"上次残留"：
+       *   · `activeWord = wordIndexAt(item, playerState().positionMs)`；
+       *   · `npLevel   = sqrt(level)`（0 就是 0）；
+       *   · 不在播（或不是这一句）⇒ 冻结；idle ⇒ 清成 -1。
+       * ⚠️ 换屏/回刷/回弹/暂停/恢复都只是"状态变了下一次采样重算"，**没有任何分支**。
+       * ⚠️ 只有这一个地方写 `activeWord`（多写入者 = 抖动）。
+       */
+      s.followTimer = setInterval(() => {
+        if (s.destroyed) return
+        const st = playerState()
+        const cur = s.item
+        const playing = st.status === 'playing' && !!cur && cur.articleId === st.articleId
+        const patch: Record<string, unknown> = {}
+        if (this.data.playing !== playing) patch.playing = playing
+        if (playing && cur) {
+          const word = this.wordIndexAt(cur, st.positionMs)
+          if (this.data.activeWord !== word) patch.activeWord = word
+          const level = Math.max(0, Math.min(1, Number(st.level) || 0))
+          const np = level > 0 ? Math.round(Math.sqrt(level) * 100) / 100 : 0
+          if (this.data.npLevel !== np) patch.npLevel = np
+          const breath = !(cur.timing && cur.timing.levels.length > 0)
+          if (this.data.npBreath !== breath) patch.npBreath = breath
+        } else {
+          if (this.data.npLevel !== 0) patch.npLevel = 0
+          if (st.status === 'idle' && this.data.activeWord !== -1) patch.activeWord = -1
+        }
+        if (Object.keys(patch).length > 0) this.setData(patch)
+      }, 100)
 
       /** **缓冲中**：整块词区做呼吸，且不进入逐词置灰 */
       const stopBuf = setBufferingHandler((b) => {
@@ -580,6 +582,10 @@ Component({
     teardown() {
       const s = this.data.scratch
       s.destroyed = true
+      if (s.followTimer !== null) {
+        clearInterval(s.followTimer)
+        s.followTimer = null
+      }
       s.unsubPlayer?.()
       s.unsubPlayer = null
       s.unsubBuffer?.()
