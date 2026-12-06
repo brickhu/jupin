@@ -46,9 +46,6 @@ import { formatScore, plainWordsOf } from '@jushuo/shared'
 
 import { navPadTop } from '../../lib/nav'
 import {
-  isAudioPlaying,
-  playbackTime,
-  setAudioStartHandler,
   pause,
   playTrack,
   playerDurationMs,
@@ -241,7 +238,6 @@ function newScratch() {
     lastDy: 0,
     /** ⭐ 这一次切屏是否已经"原子提交"过（幂等标记） */
     committed: false,
-    commitDir: '' as '' | 'up' | 'down',
     /** ⭐ 本次要说：这一屏是不是换了一句（见 applyBrowsing / applyInfoToCurrent） */
     articleChanged: false,
     /** ⭐ 这一屏开始"等音频"的时刻（0 = 没在等；3s 超时兜底，见采样器） */
@@ -1340,7 +1336,7 @@ Component({
        * ⚠️ 快速小位移也可能被 swiper 切过去 ⇒ `onSwiperChange` 里做**兜底提交**（同一个函数）。
        */
       if (Math.abs(s.lastDy) >= SWITCH_PX) {
-        this.commitSwitch(s.lastDy > 0 ? 'up' : 'down')
+        this.commitSwitch()
       }
       s.lastDy = 0
       this.triggerEvent('touchmove', {
@@ -1362,11 +1358,10 @@ Component({
      * ⚠️ 幂等：抬手判定与 `change` 兜底都会调它，只生效一次（`s.committed`）。
      * ⚠️ 它**不改 cur、不抛事件** —— 那些归 `onSwiperChange`（swiper 真正落位时）。
      */
-    commitSwitch(direction: 'up' | 'down'): void {
+    commitSwitch(): void {
       const s = this.data.scratch
       if (s.committed) return
       s.committed = true
-      s.commitDir = direction
       stopPlayer()
       /**
        * ⚠️⚠️ **这里绝不能清 `activeWord`**（用户 2026-12-07：播到一半切屏，文字全黑）。
@@ -1396,9 +1391,8 @@ Component({
        * ⚠️ **兜底提交**：快速小位移可能没触发 touchend 的判定，但 swiper 已经切过去了。
        *    这里补一次（幂等）。
        */
-      this.commitSwitch(active > prev ? 'up' : 'down')
+      this.commitSwitch()
       s.committed = false
-      s.commitDir = ''
       const leaving = this.data.slides[prev]
       const leavingId = leaving?.articleId ?? ''
       s.swiperIdx = active
