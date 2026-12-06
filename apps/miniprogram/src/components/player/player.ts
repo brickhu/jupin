@@ -834,7 +834,16 @@ Component({
       const list = this.data.slides.slice()
       const at = Math.min(this.data.cur, Math.max(0, list.length - 1))
       const slide = this.buildSlide(info)
-      /** ⭐ 这一屏是不是"换了一句"（决定要不要在同一次 setData 里重置阅读进度） */
+      /**
+       * ⚠️⚠️ **"是否等音频"必须和"内容落下"在同一次 setData 里决定**（用户 2026-12-07：
+       *    切到句 2 时先闪现正文 0.1s、再跳到 loading）。
+       *    之前把 `loading` 交给 100ms 采样器下一拍去改 —— 那一拍之前正文已经画出来了。
+       * ⇒ 这里先按"这一句现在有没有在响"预判一次；之后由采样器持续校正。
+       */
+      const ps0 = playerState()
+      const playingNow = ps0.articleId === info.articleId && ps0.status === 'playing'
+      const waitAudio = !!info.audio?.src && !playingNow
+      slide.loading = waitAudio
       /** ⭐ "换了一句"由 `applyBrowsing` 在覆盖 `scratch.item` 之前判定（见那里的说明） */
       const changedArticle = s.articleChanged
       s.articleChanged = false
@@ -883,6 +892,8 @@ Component({
       const patch: Record<string, unknown> = {
         ...(grew ? { slides: list } : { ['slides[' + at + ']']: slide }),
         cur,
+        /** ⚠️ 底部显隐与"等音频"同源，不能等下一拍（否则底部会闪一下） */
+        ...(reveal ? { slideLoading: waitAudio } : {}),
         /**
          * ⚠️ 换句子 ⇒ **同一次 setData** 里重置阅读进度（不能单独一次 setData：
          *    中间会有一帧"词块还在、进度已清"的错位）。
