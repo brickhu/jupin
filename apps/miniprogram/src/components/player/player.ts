@@ -1516,7 +1516,12 @@ Component({
     onWordTap(e: WechatMiniprogram.TouchEvent): void {
       const info = this.data.scratch.item
       if (!info || info.ending) return
-      if (this.data.phase === 'idle' && this.data.playingId === info.articleId && !this.data.paused) return
+      /**
+       * ⚠️ **播放中点词也要能打开词卡**（用户 2026-12-07）。
+       *    这里原来有一条"正在播这一句且未暂停 ⇒ 直接 return"的守卫，
+       *    换成 Web Audio 后 `playingId` 在播放期间**始终**等于当前句 ⇒ 点词永远被吞掉。
+       *    点词与播放是两件事，不该互相屏蔽；`catchtap` 已经阻止冒泡到"暂停/继续"。
+       */
       const wi = Number(e.currentTarget.dataset.wi)
       const raw = (info.words.length > 0 ? info.words : plainWordsOf(info.text))[wi] ?? ''
       if (!raw) return
