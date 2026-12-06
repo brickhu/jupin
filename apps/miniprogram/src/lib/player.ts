@@ -29,6 +29,7 @@
 import { trackComplete, trackPlay } from './behaviors'
 import {
   currentAudioDuration,
+  isAudioPlaying,
   pauseAudio,
   playbackTime,
   playAudioUrl,
@@ -127,22 +128,39 @@ function emit(patch: Partial<PlayerState>): void {
 }
 
 /**
- * ⭐⭐ **切后台 = 暂停；回前台不自动恢复**（用户 2026-12-05 定）。
+ * ⭐⭐ **任何打断 = 暂停；恢复一律由用户手动触发**（用户 2026-12-05 / 12-06 定）。
  *
- * ⚠️ 这些事件是 **App 级**的，和页面无关 —— 所以放在播放器里，
- *    任何页面都不需要写 `onHide` 里的暂停代码，也不会漏。
+ * 覆盖三类打断（**全部只在 App 级注册一次**，页面不用各写一份、也不会漏）：
+ *   ① **切后台**：`onAppHide`（回前台 `onAppShow` **刻意不注册**，不自动续播）；
+ *   ② **系统音频打断**：`onAudioInterruptionBegin` —— 来电、闹钟、别的 App 抢音频、
+ *      系统弹窗等。⚠️ `onAudioInterruptionEnd` 也**不建议自动续播**：
+ *      用户那一刻的注意力已经不在句子上，突然出声更吓人；
+ *   ③ 页面内弹层 / 跳页：由调用方显式 `pause()`（见 overlay-pause / 页面 onHide）。
+ *
+ * ⚠️ 这些事件是 **App 级**的，和页面无关 —— 所以放在播放器里。
  * ⚠️ 只在**第一次订阅**时注册（订阅 = 有人在用播放器），
  *    这样单测 import 这个模块时不会去碰 `wx`。
- * ⚠️ 不要注册 `onAppShow` 去恢复：恢复只能由用户点句子空白处触发。
+ * ⚠️ 恢复的入口只有一个：用户点句子空白处（`togglePlay`）。
  */
 let appLifecycleBound = false
 function bindAppLifecycle(): void {
   if (appLifecycleBound) return
   appLifecycleBound = true
   try {
-    if (typeof wx.onAppHide === 'function') wx.onAppHide(() => pause())
+    if (typeof wx.onAppHide === 'function') wx.onAppHide(() => pause('auto'))
   } catch {
     /* 老基础库没有这个 API：退化成"页面自己调"，不影响主流程 */
+  }
+  try {
+    /**
+     * ⚠️ 用 `onAudioInterruptionBegin`（没有内层 `wx.` 前缀那个老 API 也兼容不了：
+     *    它们在基础库 2.x 起才有，取不到就跳过 —— 退化成"切后台那条"兜住大部分场景）。
+     */
+    const onBegin = (wx as unknown as { onAudioInterruptionBegin?: (cb: () => void) => void })
+      .onAudioInterruptionBegin
+    if (typeof onBegin === 'function') onBegin(() => pause('auto'))
+  } catch {
+    /* 拿不到就跳过 */
   }
 }
 
@@ -209,6 +227,22 @@ function startTicker(): void {
   stopTicker()
   ticker = setInterval(() => {
     if (!track || state.status !== 'playing') return
+    /**
+     * ⭐⭐ **音频被系统/外部暂停时，播放器状态也要跟着停**（用户 2026-12-06）。
+     *
+     * 场景：来电、别的 App 抢音频、iOS 音频会话被打断、锁屏 —— 这些情况下
+     * `InnerAudioContext` 会**自己停住**（`paused === true`），但我们这边毫无通知，
+     * 墙钟照走 ⇒ 界面继续"播"，其实是静音空转（高亮和光都跑在声音前面）。
+     * ⇒ 每一帧先问一句"它还在出声吗"，不在就转成 `paused`（**不自动恢复**）。
+     * ⚠️ 只在**已经过了起播瞬间**才判（`positionMs > 0`）：刚 play() 的头一两帧
+     *    `paused` 可能还是 true，那时判会把正常起播误杀。
+     */
+    if (state.positionMs > 0 && !isAudioPlaying()) {
+      stopTicker()
+      emit({ status: 'paused' })
+      lastPauseReason = 'auto'
+      return
+    }
     const ms = currentMs()
     /** ⚠️ 只在"真的往回跳"时才挡（暂停后原地不动不该丢高亮；墙钟是单调的，这里几乎不会命中） */
     if (ms + 1 < state.positionMs) return
@@ -287,11 +321,23 @@ export async function playTrack(t: Track, opts: { positionMs?: number } = {}): P
  * ⚠️ 播放器**没有任何自动恢复入口**：继续播放只能由用户点句子空白处（`resumeByUser`）。
  *    「暂停」与「停止」的区别仍然只有位置：暂停保留 `positionMs`，停止清零。
  */
-export function pause(): void {
+export function pause(reason: 'user' | 'auto' | 'gesture' = 'user'): void {
   if (state.status !== 'playing') return
   pauseAudio()
   stopTicker()
   emit({ status: 'paused' })
+  /**
+   * ⚠️ 这里**只记原因、不记"要不要恢复"**：播放器没有自动恢复入口，
+   *    无论谁按的暂停，恢复都只能由用户点句子空白处触发（用户 2026-12-06 定）。
+   *    保留这个参数是为了调试时能一眼看出是谁打断的（切后台 / 系统音频打断 / 用户 / 手势）。
+   */
+  lastPauseReason = reason
+}
+
+/** 最近一次暂停是谁触发的（排查"怎么自己停了"用） */
+let lastPauseReason: 'user' | 'auto' | 'gesture' = 'user'
+export function pauseReason(): string {
+  return lastPauseReason
 }
 
 /**
