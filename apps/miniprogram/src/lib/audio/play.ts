@@ -119,32 +119,18 @@ export function currentAudioSrc(): string {
 }
 
 /**
- * ⭐⭐ **换一条音频 → 换一个播放器实例**（2026-12-04 定）。
+ * ⭐⭐ **整条播放换源时的复位**（用户 2026-12-06：绝不能反复创建 InnerAudioContext）。
  *
- * ⚠️⚠️ 为什么不信"同一个实例能重置"：`stop()` / `startTime = 0` / `seek(0)` 这三样
- *    在真机上组合起来**不可靠** —— 实测过两种相反的坏结果：
- *      · 上一句停在 0.05s，下一句**从 0.05s 起播**；
- *      · 在 canplay 之前 `seek(0)`，那一句干脆**播不出来**。
- *    ⇒ 每次换来源就 `destroy()` 旧实例、`create()` 新实例：
- *      `currentTime` / `duration` / `startTime` 全是**全新的默认值**，
- *      这正是"由于 url 改变，currentTime 与 duration 应该重置"的直接实现。
- * ⚠️ 必须 destroy（不是丢弃引用）：小程序对同时存在的 InnerAudioContext 有数量上限，
- *    只丢引用会一个个累积，到第七八个就**静默不播**。
- * ⚠️ 新的实例要重新挂 `onTimeUpdate`（见 `setAudioProgressHandler`）。
- */
-/**
- * ⭐⭐ **整条播放换源时的复位**（用户 2026-12-06：**绝不能反复创建 InnerAudioContext**）。
- *
- * 以前这里为了"重置 currentTime / duration"会 `destroy()` 旧实例、`create()` 新实例 ——
- * 这是**根本性错误**：
- *   · 实例上的 `onPlay / onPause / onTimeUpdate` 全部随实例一起消失
- *     ⇒ 组件收不到"引擎出声"，跟音频的高亮与三原色就再也起不来；
- *   · 平台对同时存在的 InnerAudioContext 有数量上限，反复建/毁本身就是坑；
- *   · 每次换句都重建，代价与不确定性都白付。
- *
- * ⇒ 现在**整个小程序只用一个实例**（`context()`）。换源只做复位：
+ * 现在**整个小程序只有一个实例**（`context()` 首次创建后永不销毁），换源只做复位：
  *     `stop()`（播放位置归零）→ 设 `src` → `play()`。
- *     `src` 变化本身就会让引擎重置 currentTime / duration，不需要换实例。
+ * `src` 变化本身就会让引擎重置 currentTime / duration。
+ *
+ * ⚠️ 为什么以前会销毁重建：只在"重置位置"这一点上测试过 `stop()` / `seek(0)` /
+ *    `startTime` 的组合，遇到"下一句从上一句的位置起播"就改成了换实例。
+ *    但换实例的代价是**回调随之消失**（`onPlay / onPause / onTimeUpdate` 绑在实例上），
+ *    于是"引擎出声"这类通知永远收不到 —— 那比位置问题严重得多。
+ * ⚠️ 顺序不能变：**先 `stop()` 再设 `src`**。先设 src 再 stop 会把新源也停掉；
+ *    不 stop 直接换 src 才会出现"从上一句的位置起播"。
  */
 function resetForNewSrc(): void {
   const a = context()
