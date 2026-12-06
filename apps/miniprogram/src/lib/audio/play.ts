@@ -26,7 +26,19 @@ import { resolveCloudFileUrl } from '../cloud-file'
 const PLAY_TIMEOUT_MS = 10_000
 
 /** 唯一那个播放器实例 —— 模块级，跨页面复用 */
+/**
+ * ⭐⭐ **两个轮换实例，永不销毁**（用户 2026-12-06 定的折中）。
+ *
+ * 背景：这类机型 `currentTime` 读不出来、`seek(0)` 与 `startTime` 都可能被忽略，
+ * 换句时**只有换实例**能保证"从 0 开始"（位置是实例的私有状态）。
+ * 但用户明确要求**不能反复创建** InnerAudioContext。
+ * ⇒ 固定两个、A/B 交替：换源时切到另一个（它上一次用过的位置在切走时已 `stop()`），
+ *   既不无限增长，也不依赖读数复位。
+ * ⚠️ 两个实例的回调都必须绑好（绑定只做一次）；切换时旧实例先 `stop()`。
+ */
 let audio: WechatMiniprogram.InnerAudioContext | null = null
+let audioAlt: WechatMiniprogram.InnerAudioContext | null = null
+let usingAlt = false
 
 /**
  * ⭐⭐ **播放代次**（⭐ 2026-10-10 加 ✓）—— ⭐ 专门治"停完又被播起来" ✓
@@ -119,40 +131,54 @@ export function currentAudioSrc(): string {
 }
 
 /**
- * ⭐⭐ **整条播放换源时的复位**（用户 2026-12-06：绝不能反复创建 InnerAudioContext）。
+ * ⭐⭐ **换源时的复位**（用户 2026-12-06）。
  *
- * 现在**整个小程序只有一个实例**（`context()` 首次创建后永不销毁），换源只做复位：
- *     `stop()`（播放位置归零）→ 设 `src` → `play()`。
- * `src` 变化本身就会让引擎重置 currentTime / duration。
- *
- * ⚠️ 为什么以前会销毁重建：只在"重置位置"这一点上测试过 `stop()` / `seek(0)` /
- *    `startTime` 的组合，遇到"下一句从上一句的位置起播"就改成了换实例。
- *    但换实例的代价是**回调随之消失**（`onPlay / onPause / onTimeUpdate` 绑在实例上），
- *    于是"引擎出声"这类通知永远收不到 —— 那比位置问题严重得多。
- * ⚠️ 顺序不能变：**先 `stop()` 再设 `src`**。先设 src 再 stop 会把新源也停掉；
- *    不 stop 直接换 src 才会出现"从上一句的位置起播"。
+ * 约束是两条互相冲突的：
+ *   ① 换句必须**从 0 开始播** —— 而这台机上 `currentTime` 读不出来，
+ *      `seek(0)` / `startTime = 0` 都会被忽略；
+ *   ② **不能反复创建** InnerAudioContext。
+ * ⇒ 折中：固定**两个**实例 A/B 交替使用、永不销毁。
+ *    位置是实例的私有状态，切到另一个就等于"从头开始"；
+ *    数量恒定（最多 2 个），也不依赖任何读数。
+ * ⚠️ 切换时先把旧实例 `stop()`，再给新实例挂上回调（`installHandlers`，幂等）。
+ * ⚠️ 顺序不能变：**先 `stop()` 再设 `src`**（先设 src 再 stop 会把新源停掉）。
  */
+/**
+ * ⭐ 把全局回调挂到某个实例上（进度 / 出声 / 外部暂停）。
+ * ⚠️ 幂等：同一个实例只挂一次（切换实例时会用到）。
+ */
+function installHandlers(a: WechatMiniprogram.InnerAudioContext): void {
+  const tagged = a as unknown as { __bound?: boolean }
+  if (tagged.__bound) return
+  tagged.__bound = true
+  if (progressHandler) bindProgress(a)
+  if (audioStartHandler) a.onPlay(() => audioStartHandler?.())
+  if (externalPauseHandler) {
+    a.onPause(() => {
+      if (Date.now() - lastSelfActionAt < 300) return
+      externalPauseHandler?.()
+    })
+  }
+}
+
 function resetForNewSrc(): void {
-  const a = context()
+  const cur = context()
   try {
-    a.stop()
+    cur.stop()
   } catch {
     /* 不在播时 stop 也可能抛，忽略 */
   }
-  /**
-   * ⚠️⚠️ **把 src 清空一次**（用户 2026-12-06：新一句从上一句 0.5s 处开始播）。
-   *
-   * 这类机型上 `currentTime` 读不出来，`seek(0)` / `startTime=0` 也可能被忽略 ——
-   * 只调 `stop()` 并不能保证内部播放位置归零。
-   * ⇒ 显式把 `src` 置空（断开当前源），随后再设新 `src`：
-   *    源变了，引擎必然以"新文件从 0 开始"处理，这是不依赖读数的复位方式。
-   */
-  try {
-    a.src = ''
-  } catch {
-    /* 个别版本不允许置空，忽略：后面还有 startTime/seek 兜底 */
-  }
   clearStopTimer()
+  /** ⭐ 切到另一个实例：位置从 0 开始，且不新建第三个 */
+  usingAlt = !usingAlt
+  const next = context()
+  try {
+    next.stop()
+  } catch {
+    /* ignore */
+  }
+  /** 新实例要挂上那几个回调（进度 / 出声 / 外部暂停） */
+  installHandlers(next)
 }
 
 export function playbackTime(): number {
@@ -214,11 +240,13 @@ function bindProgress(a: WechatMiniprogram.InnerAudioContext): void {
 }
 
 function context(): WechatMiniprogram.InnerAudioContext {
-  if (!audio) {
-    audio = wx.createInnerAudioContext()
-    audio.volume = 1
-  }
-  return audio
+  const a = usingAlt ? audioAlt : audio
+  if (a) return a
+  const made = wx.createInnerAudioContext()
+  made.volume = 1
+  if (usingAlt) audioAlt = made
+  else audio = made
+  return made
 }
 
 /** 只播音频里的一段（毫秒）—— 不传就是从整条的开头播到尾 */
