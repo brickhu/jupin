@@ -317,6 +317,13 @@ Component({
      *    那个 handler 停一下就会把值清成空串 ⇒ 标准音明明在放，词块却一个字都不亮。
      */
     stdPlayingId: '',
+    /**
+     * ⭐ **当前这一句是不是"标准音曲目"**（在播 / 暂停都算，只要它是当前那条）。
+     * ⚠️ 与 `stdPlayingId` 分开：那个只表示"此刻真的在响"（给三原色用）；
+     *    这个给"读到哪"的明暗用 —— **暂停时未读的词必须还是 50%**，
+     *    不能因为没在响就全变黑（用户 2026-12-06 报的就是这个）。
+     */
+    stdTrackId: '',
     /** 原声是否暂停（保留位置） */
     paused: false,
     /** 原声逐词高亮：当前读到第几个词（-1 = 没有） */
@@ -459,6 +466,10 @@ Component({
           paused: !audible,
           playingId: audible && item ? item.articleId : '',
           stdPlayingId: audible && item ? item.articleId : '',
+          /**
+           * ⚠️ 暂停也要记住"这一句是当前曲目"：否则未读词的 50% 会被摘掉、全变黑。
+           */
+          stdTrackId: st.articleId || '',
         }
         /** ⭐ 引擎在响 ⇒ 保证节拍器在跑（幂等），并用它接管高亮/亮度 */
         if (audible && item && !item.ending) {

@@ -296,7 +296,21 @@ export function playAudioUrl(
        *    ⚠️ 不加这一句，`stop()` 之后它照样会播出来 ✓✓
        */
       if (myGen !== generation) return
-      if (!segment) a.startTime = 0
+      if (!segment) {
+        /**
+         * ⚠️⚠️ **同一实例换源后 currentTime 可能仍停在上一句的位置**（用户 2026-12-06：
+         *    句子 1 播到 0.5s、刷到句子 2 时从 0.5s 开始）。
+         *    `stop()` + `startTime = 0` + 换 `src` 在某些机型上不够 ——
+         *    ⇒ 在 **canplay 之后、play 之前**再 `seek(0)` 一次（此时音频已就绪，
+         *      不会出现"seek 太早导致这句播不出来"那个老问题）。
+         */
+        a.startTime = 0
+        try {
+          if (Number(a.currentTime) > 0.05) a.seek(0)
+        } catch {
+          /* 个别版本 seek 会抛，忽略：startTime=0 已经是兜底 */
+        }
+      }
       /** ⭐ 起播统一走 startWhenBuffered：本地文件立即播、远端流等缓冲完 */
       startWhenBuffered(a, () => myGen === generation, /^https?:/i.test(src))
     })

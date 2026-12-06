@@ -192,8 +192,11 @@ describe('player · 滑屏不弹回', () => {
     ;(p.pause as () => void)()
     /** 触发一次状态订阅（暂停时引擎静音 ⇒ 界面该归零） */
     await new Promise((r) => setTimeout(r, 60))
-    const paused = p.data as { npLevel: number; paused: boolean }
+    const paused = p.data as { npLevel: number; paused: boolean; stdTrackId: string; activeWord: number }
     expect(paused.paused).toBe(true)
     expect(paused.npLevel).toBe(0)
+    /** ⭐ 暂停后"这一句仍是当前曲目" ⇒ 未读词的 50% 不能被摘掉（用户 2026-12-06） */
+    expect(paused.stdTrackId).toBe('a2')
+    expect(paused.activeWord).toBeGreaterThanOrEqual(0)
   })
 })
