@@ -418,7 +418,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   /** 首屏：本地"下一批"优先，然后从服务端拉第一批 */
   async function loadFirst(): Promise<void> {
     resetFeed()
-    setProps({ feedError: '', feedDetail: '', bootLoadVisible: false })
+    setProps({ feedError: '', feedDetail: '' })
     setState('loading')
     const cached = loadNextBatch()
     if (cached) {
@@ -454,7 +454,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       const batch = appendCards(page.items, { force: true })
       if (!latestId) latestId = batch.firstId || cards[0]?.articleId || ''
       if (cards.length === 0) {
-        setProps({ feedError: '句库里还没有句子', feedDetail: '', bootLoadVisible: false })
+        setProps({ feedError: '句库里还没有句子', feedDetail: '' })
         return
       }
       void feed(index, { autoplay: true })
@@ -462,8 +462,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       setProps({
         feedError: '句库加载失败',
         feedDetail: (err as Error).message || '没连上服务器',
-        bootLoadVisible: false,
-      })
+              })
     }
   }
 
@@ -628,8 +627,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       setProps({
         feedError: '句子加载失败',
         feedDetail: (err as Error).message || '这一句打不开',
-        bootLoadVisible: false,
-      })
+              })
       return
     }
     if (destroyed || seq !== loadSeq) return
@@ -638,7 +636,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     const info = buildInfo(card, loaded.detail, loaded.audioSrc)
     current = info
     loading = false
-    setProps({ playItemInfo: info, playerState: 'browsing', feedError: '', feedDetail: '', bootLoadVisible: false })
+    setProps({ playItemInfo: info, playerState: 'browsing', feedError: '', feedDetail: '' })
     playerState = 'browsing'
     /** 进入这一屏的时刻（停留时长 / 停留上报） */
     slideAt = Date.now()
@@ -1494,8 +1492,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       setProps({
         feedError: '这一句打不开',
         feedDetail: (err as Error).message || '没连上服务器',
-        bootLoadVisible: false,
-      })
+              })
       return
     }
     if (destroyed) return

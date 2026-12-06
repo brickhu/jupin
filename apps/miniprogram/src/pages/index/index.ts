@@ -109,7 +109,6 @@ Page({
     /** pb 态点词抽屉的补充数据（逐词结果 / 被采纳录音） */
     playerPb: null as unknown,
     /** 页面级 loading（组件迟迟没就绪的兜底） */
-    bootLoadVisible: false,
     /** 句库错误态（页面级：组件里不再自己画） */
     feedError: '',
     feedDetail: '',
@@ -164,7 +163,6 @@ Page({
             clearTimeout(s.bootTimer)
             s.bootTimer = null
           }
-          if (this.data.bootLoadVisible) this.setData({ bootLoadVisible: false })
         }
         if (patch.feedError) {
           /** 锁定模式失败时给"回到推荐"的出口 */
@@ -195,16 +193,6 @@ Page({
      * ⭐ 页面级 loading 是**兜底**：1.2s 内还没有任何可展示内容才画出来。
      *    正常路径上句子面板的 loading（带主题色那一屏）由组件自己画。
      */
-    this.data.scratch.bootTimer = setTimeout(() => {
-      this.data.scratch.bootTimer = null
-      /**
-       * ⚠️ **只允许在"从没出现过内容"时兜底**（用户 2026-12-06：组件内已经 loading 了，
-       *    又闪一下整页 loading）。
-       *    原来只看"此刻 playerState 是不是 loading" —— 而换句时它本来就是 loading，
-       *    定时器一旦在这个窗口触发就会画整页遮罩。⇒ 用 `sawReady` 一次性判定。
-       */
-      if (!this.data.scratch.sawReady && this.data.playerState === 'loading') this.setData({ bootLoadVisible: true })
-    }, 1200)
     controller.onLoad(options)
   },
 

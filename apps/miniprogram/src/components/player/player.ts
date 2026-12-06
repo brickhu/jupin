@@ -230,6 +230,8 @@ function newScratch() {
   return {
     /** ⭐ 这一句在等"引擎出声"后才揭开（见 applyInfoToCurrent 的说明） */
     revealPending: '',
+    /** 开始等音频的时刻（用于 3s 兜底，见采样器） */
+    revealAt: 0,
     /** ⭐ 唯一的"跟随"采样器（见 boot 里的说明） */
     followTimer: null as ReturnType<typeof setInterval> | null,
     /** ⭐ 外部提前调 `play()` 时先记下位置，等这一屏切开再真播（见 play 的说明） */
@@ -524,7 +526,24 @@ Component({
          */
         if (playing && s.revealPending && cur && s.revealPending === cur.articleId) {
           s.revealPending = ''
+          s.revealAt = 0
           patch.slideLoading = false
+        } else if (s.revealPending) {
+          /**
+           * ⚠️ **等音频期间必须是 loading**（用户 2026-12-07：部分句子会出现
+           *    "词块全黑 1 秒后才有声音"）。
+           *    原因是揭开时机在某些路径上被提前执行（`slideLoading` 被别处清零），
+           *    于是先露出正文、又没有 `playing` ⇒ 所有词都是 100%（看起来全黑）。
+           * ⇒ 这里每一帧都**重新压住** loading，直到真的出声。
+           * ⚠️ 同时给 3s 兜底：个别句子一直出不了声时，也不能永远停在 loading。
+           */
+          if (!this.data.slideLoading) patch.slideLoading = true
+          s.revealAt = s.revealAt || Date.now()
+          if (Date.now() - s.revealAt > 3000) {
+            s.revealPending = ''
+            s.revealAt = 0
+            patch.slideLoading = false
+          }
         }
         if (playing && cur) {
           const word = this.wordIndexAt(cur, st.positionMs)
