@@ -734,6 +734,18 @@
   width: 32rpx; height: 32rpx;
   border-radius: 999rpx;
   background: #ef4444;
+  /**
+   * ⭐ **录音中的呼吸**（用户 2026-12-06）：让"正在录"有持续的生命感。
+   * ⚠️ 只动 opacity + 很小的 scale：这一层在录音态一直挂着，
+   *    动 width/height 或大位移会掉帧（真机录音时还在跑电平动画）。
+   * ⚠️ 1.2s：与心跳接近，再快会显得焦躁。
+   */
+  animation: rc-dot-breath 1.2s ease-in-out infinite;
+  will-change: opacity, transform;
+}
+@keyframes rc-dot-breath {
+  0%, 100% { opacity: 0.55; transform: scale(0.86); }
+  50% { opacity: 1; transform: scale(1); }
 }
 .rc-wav { display: flex; align-items: center; gap: 4rpx; height: 36rpx; }
 .rc-wbar { width: 4rpx; border-radius: 2rpx; background: currentColor; }
