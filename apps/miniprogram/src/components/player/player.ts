@@ -1028,6 +1028,20 @@ Component({
         this.data.scratch.pendingPlayFrom = Math.max(0, Number(fromMs) || 0)
         return
       }
+      /**
+       * ⭐⭐ **同一个曲目已经在播就别再起一次**（用户 2026-12-06：播 0.1 秒又从 0 重播）。
+       *
+       * `play()` 的调用方不止一处（控制器的 40ms 定时、组件自动起播、页面点按），
+       * 任何两处挨得近一点，第二次 `playTrack` 就会把声音从头放 —— 听起来就是"重播"。
+       * ⇒ 只要**同一句 + 正在播 + 请求的起点离当前位置不远**，就当成"继续"，
+       *   什么都不做（真正要从头播时，调用方会先 `stop()`，那时 articleId 已不同）。
+       */
+      const now = playerState()
+      const sameTrackPlaying =
+        now.articleId === info.articleId &&
+        now.status === 'playing' &&
+        Math.abs(now.positionMs - Math.max(0, Number(fromMs) || 0)) < 600
+      if (sameTrackPlaying) return
       const src = info.audio?.src
       if (!src) {
         this.setData({ audioError: '这一句没有标准音' })
