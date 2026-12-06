@@ -167,7 +167,8 @@ describe('player · 滑屏不弹回', () => {
     ;(p as { data: Record<string, unknown> }).data.state = 'browsing'
     ;(p.syncFromProps as () => void)()
     ;(p.play as (from?: number) => void)(0)
-    await new Promise((r) => setTimeout(r, 60))
+    /** 采样器 100ms 一跳：等两跳再断言"在播 + 有高亮" */
+    await new Promise((r) => setTimeout(r, 250))
     const back = p.data as {
       cur: number
       swiperJump: number

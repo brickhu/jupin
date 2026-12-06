@@ -152,6 +152,12 @@ Page({
         this.setData(patch)
         /** 首屏一旦有可展示内容（或明确失败）就撤掉页面级 loading 兜底 */
         const settled = patch.playerState === 'browsing' || !!patch.feedError
+        /**
+         * ⭐ **一旦出现过可展示内容就记下来**：页面级 loading 只允许在那之前兜底一次。
+         *    （之前 `sawReady` 只声明没赋值 ⇒ 换句时那个 1.2s 定时器仍可能画整页遮罩 ——
+         *     用户 2026-12-07 看到的"切句过程中跳一下全局 loading"。）
+         */
+        if (patch.playerState === 'browsing') this.data.scratch.sawReady = true
         if (settled) {
           const s = this.data.scratch
           if (s.bootTimer !== null) {

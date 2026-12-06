@@ -631,6 +631,14 @@ Component({
     /** 等数据的那一屏：画 loading、底部透明度 0、并把"这一句"收进 pendingItem */
     applyLoading(info: PlayItemInfo | null): void {
       const s = this.data.scratch
+      /**
+       * ⭐⭐ **一进入 loading 就清掉"读到哪"**（用户 2026-12-07 的建议）。
+       *    这样"loading → browsing"的过渡期间不可能出现"新句子前几个词已读过"的假象：
+       *    `activeWord = -1` ⇒ 所有词都是 50%，等真的开播才由采样器逐词推进。
+       */
+      if (this.data.activeWord !== -1 || this.data.playing) {
+        this.setData({ activeWord: -1, playing: false })
+      }
       s.pendingItem = info
       const articleId = info?.articleId ?? ''
       s.awaiting = articleId
