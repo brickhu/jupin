@@ -884,7 +884,12 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     if (kind === 'error') {
       const stage = String(detail.stage || '')
       if (stage === 'audio') {
-        host.toast('原声加载失败，点重试')
+        /**
+         * ⚠️ **原声失败不弹 toast**（用户 2026-12-07）。
+         *    换源瞬间的引擎 `onError` 本来就会被音频层自动重试（见 lib/audio/play），
+         *    偶发一次就弹一个"原声加载失败"会吓到用户，而浏览与重试入口都在。
+         *    ⇒ 失败只体现在句子面板里的「原声加载失败 · 重试」那一行（组件自己画）。
+         */
       } else if (stage === 'record') {
         host.toast(String(detail.message || '') || '录音失败，请重试')
         /** ⚠️ 麦克风失败 ⇒ 必须回到浏览态（否则会永远停在"录音中"且没有录音面板） */
