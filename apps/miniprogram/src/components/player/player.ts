@@ -1270,6 +1270,8 @@ Component({
       const s = this.data.scratch
       const active = Number(e.detail.current)
       const prev = this.data.cur
+      /** [diag] 临时 */
+      console.info('[diag] swiper-change active=' + active + ' prev=' + prev + ' slides=' + this.data.slides.length)
       if (!Number.isFinite(active) || active === prev) return
       const leaving = this.data.slides[prev]
       const leavingId = leaving?.articleId ?? ''

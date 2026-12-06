@@ -574,6 +574,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
    * @param autoplay 数据齐了要不要自动播（换句 / 首屏都播；回退刷新不播）
    */
   async function feed(at: number, opts: { autoplay?: boolean } = {}): Promise<void> {
+    /** [diag] 临时 */
+    console.info('[diag] feed at=' + at + ' cards=' + cards.length + ' autoplay=' + (opts.autoplay !== false) + ' destroyed=' + destroyed)
     if (destroyed) return
     const card = cards[at]
     if (!card) {
