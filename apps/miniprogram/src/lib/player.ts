@@ -184,17 +184,46 @@ function stopTicker(): void {
 let clockMs = 0
 let clockAudioMs = -1
 let clockAt = 0
+/** ⭐ 新句从 0 起播时的"陈旧读数守卫"（见 resetClock / currentMs） */
+let staleGuard = false
+let staleGuardAt = 0
 
 function resetClock(fromMs = 0): void {
-  clockMs = Math.max(0, Math.round(fromMs))
+  const from = Math.max(0, Math.round(fromMs))
+  clockMs = from
   clockAudioMs = -1
   clockAt = Date.now()
+  /**
+   * ⚠️⚠️ **从 0 起播时要挡住"陈旧读数"**（用户 2026-12-07：句 1 播到 0.5s 切句 2，
+   *    句 2 前 0.5 秒的词仍显示为已读）。
+   *
+   * 成因：`playTrack` 已经把时钟归零，但引擎的 `currentTime` 在复位生效前
+   * **可能还读得到上一句的位置**（例如 500）。而 `currentMs()` 的规则是
+   * "只有读到的值比上次大才采纳" —— 于是 500 被采纳，之后真的复位到 0 时
+   * **0 不再大于 500**，时钟就永远从 500 起算 ⇒ 前几个词被判成已读。
+   * ⇒ 从 0 起播后的一小段时间内，明显偏大的读数一律当作**陈旧值**丢弃，
+   *   等读数回到 0 附近（或超时）再开始信任。
+   */
+  staleGuard = from === 0
+  staleGuardAt = Date.now()
 }
 
 /** 当前播放位置（毫秒）—— 真实值优先，读不到就按墙钟推进 */
 function currentMs(): number {
   const now = Date.now()
-  const raw = Math.round(playbackTime() * 1000)
+  let raw = Math.round(playbackTime() * 1000)
+  /**
+   * 守卫期（新句从 0 起播后的 600ms 内）：读到的位置明显偏大 ⇒ 是上一句的残留，
+   * 丢弃不采纳；等读数回到 300ms 以内就解除守卫（那之后就是真实位置）。
+   * ⚠️ 超时也解除：个别机型复位后读数一直偏大，不能因此永远不采纳。
+   */
+  if (staleGuard) {
+    if (raw <= 300 || now - staleGuardAt > 600) {
+      staleGuard = false
+    } else {
+      raw = 0
+    }
+  }
   if (raw > clockAudioMs) {
     clockAudioMs = raw
     clockMs = raw
