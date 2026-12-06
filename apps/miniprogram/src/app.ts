@@ -1,5 +1,5 @@
 import type { MeResponse } from '@jushuo/shared'
-import { bindPlaybackGuard } from './lib/playback-guard'
+import { initPlayback } from './lib/playback'
 import { BUILD_TIME, CLOUD_ENV_ID, ENV, TARGET } from './config'
 import { login, markCloudInit } from './lib/api/client'
 import { refreshMe } from './lib/join'
@@ -62,9 +62,9 @@ App({
      */
     /**
      * ⭐ **播放中断守卫**（用户 2026-12-06）：切后台 / 回前台 / 系统音频打断 / 被平台停掉，
-     *    全部收在 `lib/playback-guard` —— 播放器本身不监听任何外部事件。
+     *    全部收在 `lib/playback/guard.ts` —— 播放器本身不监听任何外部事件。
      */
-    bindPlaybackGuard()
+    initPlayback()
 
     clearUnsubmittedParticipates()
 

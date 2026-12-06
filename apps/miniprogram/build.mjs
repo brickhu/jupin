@@ -144,6 +144,13 @@ const SHARED_STATEFUL = [
    */
   resolve(SRC, 'lib/player'),
   resolve(SRC, 'lib/overlay-pause'),
+  /**
+   * ⭐ **中断守卫**（`lib/playback/guard`）：它持有 `bound` 这个模块级标志。
+   *    ⚠️ 一旦被内联进多个入口，就会出现"两份守卫、各注册一套 wx 监听"，
+   *    于是切后台会被暂停两次（幂等但日志混乱），更难查的是
+   *    两个副本对同一组事件各判一次 —— 所以它和播放器一样必须只有一份。
+   */
+  resolve(SRC, 'lib/playback/guard'),
   resolve(SRC, 'lib/audio/play'),
   resolve(SRC, 'lib/audio/standard'),
   resolve(SRC, 'lib/behaviors'),

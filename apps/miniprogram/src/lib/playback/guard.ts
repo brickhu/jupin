@@ -18,8 +18,8 @@
  * · 回前台 ⇒ **绝不自动续播**，只做两件事：校时、重挂 ticker
  *   （后台期间定时器会被挂起或清掉，不接上就是"声音在放、词块不动"）。
  */
-import { isAudioPlaying, playbackTime, setExternalPauseHandler } from './audio/play'
-import { pause, playerState, resyncFromAudio } from './player'
+import { isAudioPlaying, playbackTime, setExternalPauseHandler } from '../audio/play'
+import { pause, playerState, resyncFromAudio } from '../player'
 
 let bound = false
 

@@ -18,7 +18,15 @@ import {
   setFavorite,
 } from '../../lib/api/client'
 import { ensureLocalAudio, hasLocalAudio, isAudioLoading } from '../../lib/audio/standard'
-import { currentAudioDuration, currentAudioSrc, playbackTime, playAudioUrl, setBufferingHandler, stopAndResetAudio, stopAudio } from '../../lib/audio/play'
+import {
+  currentAudioDuration,
+  currentAudioSrc,
+  playbackTime,
+  playAudioUrl,
+  setBufferingHandler,
+  stopAndResetAudio,
+  stopAudio,
+} from '../../lib/playback'
 import { ENV } from '../../config'
 import { refreshMe } from '../../lib/auth'
 import { fetchArticleContent } from '../../lib/content'
@@ -36,7 +44,7 @@ import {
   updateTrackTiming,
   stop as stopPlayer,
   subscribePlayer,
-} from '../../lib/player'
+} from '../../lib/playback'
 import { overlayHidden, overlayShown } from '../../lib/overlay-pause'
 import { dictAudioUrl, markDictWordKnown } from '../../lib/audio/dict-audio'
 import { lookupWord } from '../../lib/api/dict'

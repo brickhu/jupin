@@ -131,7 +131,7 @@ function emit(patch: Partial<PlayerState>): void {
  * ⭐⭐ **播放器只暴露接口，不监听任何外部事件**（用户 2026-12-06 定的分层）。
  *
  * 它只做三件事：**播 / 停 / 暂停·继续 + 状态切换**。
- * 切后台、回前台、系统音频打断、被平台停掉 —— 全部在 `lib/playback-guard.ts` 里监听，
+ * 切后台、回前台、系统音频打断、被平台停掉 —— 全部在 `lib/playback/guard.ts` 里监听，
  * 那边判断完再调 `pause()` / `resyncFromAudio()`。
  *
  * ⇒ 好处：单测 import 这个模块不碰 `wx`；平台事件时序不会渗进状态机。
@@ -225,7 +225,7 @@ function startTicker(): void {
   ticker = setInterval(() => {
     if (!track || state.status !== 'playing') return
     /**
-     * ⚠️ 这里**不判断"音频是不是被外部停了"**：那件事归 `lib/playback-guard`
+     * ⚠️ 这里**不判断"音频是不是被外部停了"**：那件事归 `lib/playback/guard`
      *    （音频层 onPause 通知 + 起播宽限），播放器的 ticker 只负责推进位置。
      */
     const ms = currentMs()
