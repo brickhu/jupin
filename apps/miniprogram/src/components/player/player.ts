@@ -165,6 +165,15 @@ function blankSlide(): Slide {
 }
 
 /** 首帧的占位 loading 屏（点进来不能白屏） */
+/**
+ * ⭐ **抬手判定"明确要切屏"的位移阈值**（用户 2026-12-07）。
+ * ⚠️ 它和 `CHROME_FADE_PX`（40，跟手淡出顶栏）**不是一回事**：
+ *    40 只表示"手指动了"，这里的值才表示"这一下会切到下一屏"。
+ *    真机上 swiper 在位移超过约 1/6 屏高时就会切，取 120px 保守一些；
+ *    快速小位移会被 swiper 切走 ⇒ `onSwiperChange` 里有兜底提交。
+ */
+const SWITCH_PX = 120
+
 const INITIAL_SLIDES: Slide[] = [{ ...blankSlide(), kind: 'story', key: '__placeholder__', loading: true }]
 
 /**
@@ -228,6 +237,11 @@ function mmss(ms: number): string {
 
 function newScratch() {
   return {
+    /** ⭐ 抬手时最后一次跟手位移（touchend 判"会不会切屏"用） */
+    lastDy: 0,
+    /** ⭐ 这一次切屏是否已经"原子提交"过（幂等标记） */
+    committed: false,
+    commitDir: '' as '' | 'up' | 'down',
     /** ⭐ 这一屏开始"等音频"的时刻（0 = 没在等；3s 超时兜底，见采样器） */
     waitAudioSince: 0,
     /** ⭐ 已经"出过声"的那一句（出过声之后，暂停/停止都不再算 loading） */
@@ -1151,6 +1165,8 @@ Component({
      */
     onFeedTransition(e: WechatMiniprogram.CustomEvent<{ dy?: number; dx?: number }>): void {
       const raw = Number(e.detail?.dy ?? 0)
+      /** ⭐ 记住最后一次跟手位移：touchend 用它判断"这一下会不会切屏" */
+      this.data.scratch.lastDy = raw
       const dy = Math.abs(raw)
       const dx = Math.abs(Number(e.detail?.dx ?? 0))
       const direction: 'up' | 'down' = raw > 0 ? 'down' : 'up'
@@ -1235,19 +1251,50 @@ Component({
      *    页面就收不到"手势结束了"这件事 —— 顶部条会停在隐藏态。
      */
     onFeedTouchEnd(): void {
+      const s = this.data.scratch
       /** ⚠️ 抬手 = 手势结束：之后再来的 transition 不再算"跟手"（见 onFeedTransition） */
-      this.data.scratch.gestureActive = false
+      s.gestureActive = false
+      /**
+       * ⭐⭐ **抬手是"会不会切屏"的判定点**（用户 2026-12-07）。
+       *
+       * 40px 只是"跟手阈值"，跨过它不代表一定会切屏（可能弹回）。
+       * 真正的判据在抬手：位移超过 `SWITCH_PX` 才算"明确要切到下一屏"。
+       * ⚠️ 判为切屏时**立刻原子地**做三件事（同一帧）：
+       *    ① 停掉上一句（音频 + 状态）；② 清掉"读到哪"；③ 让目标屏进 loading。
+       *    这样屏幕上只会是"旧屏完成态"或"新屏 loading"，不会出现旧屏被清成未读的闪黑。
+       * ⚠️ 快速小位移也可能被 swiper 切过去 ⇒ `onSwiperChange` 里做**兜底提交**（同一个函数）。
+       */
+      if (Math.abs(s.lastDy) >= SWITCH_PX) {
+        this.commitSwitch(s.lastDy > 0 ? 'up' : 'down')
+      }
+      s.lastDy = 0
       this.triggerEvent('touchmove', {
         offset: 0,
         articleId: this.data.slides[this.data.cur]?.articleId ?? '',
         direction: 'up',
       })
-      const s = this.data.scratch
       if (s.chromeTimer !== null) clearTimeout(s.chromeTimer)
       s.chromeTimer = setTimeout(() => {
         s.chromeTimer = null
         this.restoreChrome()
       }, 1200)
+    },
+
+    /**
+     * ⭐ **"确定要切屏"的原子提交**（用户 2026-12-07 定的时机）：
+     *    停上一句 → 清掉"读到哪" → 目标屏进 loading（底部透明）。
+     *
+     * ⚠️ 幂等：抬手判定与 `change` 兜底都会调它，只生效一次（`s.committed`）。
+     * ⚠️ 它**不改 cur、不抛事件** —— 那些归 `onSwiperChange`（swiper 真正落位时）。
+     */
+    commitSwitch(direction: 'up' | 'down'): void {
+      const s = this.data.scratch
+      if (s.committed) return
+      s.committed = true
+      s.commitDir = direction
+      stopPlayer()
+      if (this.data.activeWord !== -1 || this.data.playing) this.setData({ activeWord: -1, playing: false })
+      this.setData({ npLevel: 0, npBuffering: false, dockReady: false, dockLoading: true })
     },
 
     /**
@@ -1262,6 +1309,13 @@ Component({
       const active = Number(e.detail.current)
       const prev = this.data.cur
       if (!Number.isFinite(active) || active === prev) return
+      /**
+       * ⚠️ **兜底提交**：快速小位移可能没触发 touchend 的判定，但 swiper 已经切过去了。
+       *    这里补一次（幂等）。
+       */
+      this.commitSwitch(active > prev ? 'up' : 'down')
+      s.committed = false
+      s.commitDir = ''
       const leaving = this.data.slides[prev]
       const leavingId = leaving?.articleId ?? ''
       s.swiperIdx = active
