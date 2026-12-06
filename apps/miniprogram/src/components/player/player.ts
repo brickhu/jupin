@@ -821,7 +821,7 @@ Component({
       const at = Math.min(this.data.cur, Math.max(0, list.length - 1))
       const slide = this.buildSlide(info)
       /** ⭐ 这一屏是不是"换了一句"（决定要不要在同一次 setData 里重置阅读进度） */
-      /** ⭐ "换了一句"由 `applyBrowsing` 在覆盖 `scrtch.item` 之前判定（见那里的说明） */
+      /** ⭐ "换了一句"由 `applyBrowsing` 在覆盖 `scratch.item` 之前判定（见那里的说明） */
       const changedArticle = s.articleChanged
       s.articleChanged = false
       /**
