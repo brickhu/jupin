@@ -580,26 +580,24 @@ Component({
          * 而 loading 又决定底部显隐 ⇒ 底部在"按钮 / 骨架"之间来回闪。
          * ⇒ 记住"这一句已经出过声"（`startedFor`）：出过声之后，暂停/停止都不再算 loading。
          */
-        const failed = st.status === 'error'
-        if (playing && cur) s.startedFor = cur.articleId
-        const needFirstSound = !!cur && s.startedFor !== cur.articleId
-        const loadingNow = !!cur && hasAudio && needFirstSound && !playing && !failed && waited < 3000
-        if (loadingNow && s.waitAudioSince === 0) s.waitAudioSince = Date.now()
-        if (!loadingNow) s.waitAudioSince = 0
-        if (this.data.slideLoading !== loadingNow) patch.slideLoading = loadingNow
         /**
-         * ⚠️⚠️ **渲染用的判据是"这一屏自己的 `loading`"**（WXML 里 `item.loading` 决定
-         *    画 loading 面板还是画正文）。它必须和"是否在等音频"**同一个值** ——
-         *    否则数据一到位正文就渲染出来，而声音还要等 1 秒才响
-         *    （用户 2026-12-07：句 2 先渲染、随后才出声）。
-         * ⇒ 这里把派生出来的 `loadingNow` 同步写回当前屏的 `loading`。
+         * ⭐⭐⭐ **loading 只"进一次、出一次"**（用户 2026-12-07：播放期间忽然全黑一下；
+         *    首句先渲染、约 200ms 后进 loading、再重新出高亮）。
+         *
+         * 之前这里**每 100ms 按状态重算并写回** `slideLoading` / `slides[cur].loading`，
+         * 与"数据到达时那次写入"交替 ⇒ 同一屏被反复"揭开→盖住→揭开"，
+         * 表现出来就是"重复渲染 / 全黑一下"。
+         * ⇒ 采样器只做**退出**：听到这一句真的在响、或这块屏已经出过声，就把 loading 关掉；
+         *    **进入** loading 只发生在数据到达那一处（`applyLoading` / `applyInfoToCurrent`）。
          */
-        if (cur) {
+        if (playing && cur) s.startedFor = cur.articleId
+        const alreadyPlayed = !!cur && s.startedFor === cur.articleId
+        const shouldExitLoading = !!cur && (playing || alreadyPlayed || st.status === 'error')
+        if (shouldExitLoading) {
+          if (this.data.slideLoading) patch.slideLoading = false
           const idx = this.data.cur
           const curSlide = this.data.slides[idx]
-          if (curSlide && curSlide.loading !== loadingNow) {
-            patch['slides[' + idx + '].loading'] = loadingNow
-          }
+          if (curSlide && curSlide.loading) patch['slides[' + idx + '].loading'] = false
         }
         if (playing && cur) {
           const word = this.wordIndexAt(cur, st.positionMs)
