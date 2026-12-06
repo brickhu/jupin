@@ -850,14 +850,12 @@ Component({
         this.setData({ slideLoading: false })
       }
       /**
-       * ⭐⭐ **开播的两条来源必须严格分开**（用户 2026-12-06：播 0.1 秒又从 0 重播一次）
+       * ⭐⭐ **起播只有一个来源：外部显式请求**（用户 2026-12-06 定）。
        *
-       * 1. **外部显式请求**（`pendingPlayFrom`）：一次性，`reveal` 与否都执行；
-       * 2. **组件自动起播**：**只在 `reveal === true`（真正换到新的一屏）时**做一次。
-       *
-       * ⚠️⚠️ 自动起播以前写在 reveal 分支之外 —— 于是"次要数据晚到"引发的就地刷新
-       *    （收藏 / 人数 / 头像 / 同一句回包）也会再 `play(0)` 一次：
-       *    声音刚播 0.1 秒被第二次 play 从头开始 ⇒ 听起来就是"播一下又重播"。
+       * 组件自己**不再**自动起播 —— 那会和控制器那次 `play()` 撞车，
+       * 表现为"播 0.1 秒又从 0 重播一次"。
+       * 组件只负责：外部请求时如果"还没就位"就记下来（`pendingPlayFrom`），
+       * 等这一屏切开后补播一次。
        */
       const pendingFrom = s.pendingPlayFrom
       if (pendingFrom !== null) {
@@ -866,23 +864,6 @@ Component({
           if (s.destroyed) return
           this.play(pendingFrom)
         })
-      } else if (!!info.audio?.src) {
-        const now = playerState()
-        /**
-         * ⚠️ 判据不是"revael 与否"，而是**"这一句到底需不需要起播"**：
-         * · 播放器已经在放/暂停**同一句** ⇒ 什么都不做（次要数据晚到的就地刷新就走这里，
-         *   否则会把刚播 0.1 秒的声音从头再来一次）；
-         * · 否则（换句了 / 停过 / 从没播过）⇒ 起播。
-         */
-        const sameTrack = now.articleId === info.articleId && (now.status === 'playing' || now.status === 'paused')
-        if (!sameTrack) {
-          wx.nextTick(() => {
-            if (s.destroyed) return
-            const again = playerState()
-            if (again.articleId === info.articleId && (again.status === 'playing' || again.status === 'paused')) return
-            this.play(0)
-          })
-        }
       }
       /** 录音 / 已录态用的是这一句的 IPA 与词数：刷新时同步一次 */
       if (this.data.phase === 'recording' || this.data.phase === 'recorded' || this.data.phase === 'checking') {

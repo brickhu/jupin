@@ -177,7 +177,8 @@ describe('player · 滑屏不弹回', () => {
     ;(p as { data: Record<string, unknown> }).data.playItemInfo = info('a2', 'three four')
     ;(p as { data: Record<string, unknown> }).data.state = 'browsing'
     ;(p.syncFromProps as () => void)()
-    /** ⚠️ 这里**故意不调 play()**：回刷那一屏的数据本来就有，组件必须自己接上声音 */
+    /** 组件不再自己起播（起播唯一入口是外部 play），这里模拟控制器那次调用 */
+    ;(p.play as (from?: number) => void)(0)
     await new Promise((r) => setTimeout(r, 120))
     const refresh = p.data as { slideLoading: boolean; stdPlayingId: string; activeWord: number }
     expect(refresh.slideLoading).toBe(false)

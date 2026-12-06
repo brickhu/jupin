@@ -32,6 +32,7 @@
  *   → 控制器调 player.play(0)（界面先展示完再出声）
  * ```
  */
+import { playerState as playbackState } from '../../lib/playback'
 import {
   ENERGY_PER_CHALLENGE,
   alignWordScores,
@@ -652,6 +653,12 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
        */
       setTimeout(() => {
         if (destroyed || seq !== loadSeq) return
+        /**
+         * ⚠️ 已经是这一句在播（暂停也算）⇒ 不再调 —— 这是"播 0.1 秒又重播"的
+         *    第二个来源（组件那边已经不再自己起播，这里成了唯一入口）。
+         */
+        const st = playbackState()
+        if (st.articleId === card.articleId && (st.status === 'playing' || st.status === 'paused')) return
         host.player()?.play?.(0)
       }, 40)
     }
