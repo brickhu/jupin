@@ -574,8 +574,6 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
    * @param autoplay 数据齐了要不要自动播（换句 / 首屏都播；回退刷新不播）
    */
   async function feed(at: number, opts: { autoplay?: boolean } = {}): Promise<void> {
-    /** [diag] 临时 */
-    console.info('[diag] feed at=' + at + ' cards=' + cards.length + ' autoplay=' + (opts.autoplay !== false) + ' destroyed=' + destroyed)
     if (destroyed) return
     const card = cards[at]
     if (!card) {
@@ -660,8 +658,6 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
          *    第二个来源（组件那边已经不再自己起播，这里成了唯一入口）。
          */
         const st = playbackState()
-        /** [diag] 临时 */
-        console.info('[diag] ctrl-play id=' + card.articleId + ' st=' + st.status + ' stId=' + st.articleId + ' skip=' + (st.articleId === card.articleId && (st.status === 'playing' || st.status === 'paused')))
         if (st.articleId === card.articleId && (st.status === 'playing' || st.status === 'paused')) return
         host.player()?.play?.(0)
       }, 40)

@@ -233,6 +233,8 @@ function newScratch() {
     audioTickInfo: null as PlayItemInfo | null,
     audioTickAt: 0,
     audioTickFrom: 0,
+    /** 上一帧读到的引擎位置（用来判断"声音是不是真的在走"，见 applyAudioFrame） */
+    audioTickLastReal: -1,
     /** 当前 activeWord 属于哪一句（换句才允许重置，见 patchActiveWord） */
     activeWordFor: '',
     /** 连续几帧"引擎不在响"（见 applyAudioFrame 的说明） */
@@ -458,7 +460,14 @@ Component({
          * 这时如果界面跟着状态走 ⇒ 光/高亮全灭，而耳朵仍然听得到。
          * ⇒ 这里直接问引擎 `isAudioPlaying()`：它才是"在不在响"的唯一真相。
          */
-        const audible = isAudioPlaying()
+        /**
+         * ⚠️⚠️ **不能只信 `audio.paused`**（用户 2026-12-06 真机：有声音、日志显示
+         *    起播正常，但逐词与三原色都不动）。
+         *    播放器既然收到过 `playing`，状态就是"在响"的强证据；
+         *    引擎的 `paused` 标志在部分机型/时机不可靠。
+         * ⇒ 两者取或：`状态是 playing` 或 `引擎报告在响`。
+         */
+        const audible = st.status === 'playing' || isAudioPlaying()
         const fallbackWord = this.wordIndexAt(item, st.positionMs)
         if (st.words > 0 && st.status !== 'idle' && item) {
           this.patchActiveWord(item.articleId, Math.max(st.wordIndex, fallbackWord))
@@ -1009,12 +1018,6 @@ Component({
         this.data.scratch.pendingPlayFrom = Math.max(0, Number(fromMs) || 0)
         return
       }
-      /** [diag] 临时：回刷定位用，定位完立刻删 */
-      console.info('[diag] play-in id=' + info.articleId + ' ready=' + ready + ' cur=' + this.data.cur
-        + ' slideId=' + (this.data.slides[this.data.cur]?.articleId ?? '-')
-        + ' slideLoading=' + this.data.slideLoading
-        + ' src=' + (info.audio?.src ? 'yes(' + info.audio.src.length + ')' : 'no')
-        + ' starts=' + (info.timing?.starts?.length ?? 0) + ' words=' + info.words.length)
       const src = info.audio?.src
       if (!src) {
         this.setData({ audioError: '这一句没有标准音' })
@@ -1073,8 +1076,6 @@ Component({
     startAudioTick(info: PlayItemInfo, fromMs: number): void {
       const s = this.data.scratch
       this.stopAudioTick()
-      /** [diag] 临时 */
-      console.info('[diag] tick-start id=' + info.articleId + ' from=' + fromMs)
       /**
        * ⚠️⚠️ **每次起播都要把逐词下标清零重来**（用户 2026-12-06：回刷必然不跟随）。
        *
@@ -1086,6 +1087,7 @@ Component({
        */
       s.activeWordFor = ''
       if (this.data.activeWord !== -1) this.setData({ activeWord: -1 })
+      s.audioTickLastReal = -1
       s.audioTickInfo = info
       s.audioTickAt = Date.now()
       s.audioTickFrom = Math.max(0, Number(fromMs) || 0)
@@ -1112,19 +1114,22 @@ Component({
        *    界面该停在"暂停"的样子由状态机负责；节拍器继续跑只是白耗电。
        *    下次 `play()` 会重新启动它。
        */
-      if (!isAudioPlaying()) {
-        /**
-         * ⚠️⚠️ **不能一次采样就退出**（就是这里把回刷的节拍器杀掉的）：
-         *    `playTrack` 的 promise 在"设好 src 并调了 play()"之后就 resolve，
-         *    而 `InnerAudioContext.paused` 是**异步**翻的 —— 立刻 `isAudioPlaying()`
-         *    还是 false，于是节拍器当场停掉；等真正出声时已经没人跟了。
-         * ⇒ 连续静音 ~400ms（5 帧）才认定"确实没在放"。
-         */
+      const realEarly = Math.round(playbackTime() * 1000)
+      /**
+       * ⭐ **"在响"的判据 = 引擎说在响 或 位置在前进**（用户 2026-12-06）。
+       *    `InnerAudioContext.paused` 在部分机型上不可靠（异步翻 / 干脆一直是 true），
+       *    而"currentTime 涨了"是**声音真的在走**的铁证。
+       * ⚠️ 也不能一次采样就退出：起播瞬间 `paused` 还没翻过来，连续静音 5 帧（约 400ms）
+       *    才认定确实没在放。
+       */
+      const advancing = realEarly > s.audioTickLastReal
+      if (!isAudioPlaying() && !advancing) {
         s.audioTickSilent += 1
         if (s.audioTickSilent >= 5) this.stopAudioTick()
         return
       }
       s.audioTickSilent = 0
+      if (advancing) s.audioTickLastReal = realEarly
       const real = Math.round(playbackTime() * 1000)
       const wall = s.audioTickFrom + (Date.now() - s.audioTickAt)
       /** 取较大的那个：引擎值冻住时靠墙钟继续走（同 lib/player 的做法） */
@@ -1281,8 +1286,6 @@ Component({
       const s = this.data.scratch
       const active = Number(e.detail.current)
       const prev = this.data.cur
-      /** [diag] 临时 */
-      console.info('[diag] swiper-change active=' + active + ' prev=' + prev + ' slides=' + this.data.slides.length)
       if (!Number.isFinite(active) || active === prev) return
       const leaving = this.data.slides[prev]
       const leavingId = leaving?.articleId ?? ''

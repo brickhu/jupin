@@ -240,8 +240,6 @@ Page({
 
   /** ⭐ 落到新的一屏 ⇒ 导航条淡回 100%，并把换句意图交给控制器 */
   onSweeped(e: WechatMiniprogram.CustomEvent) {
-    /** [diag] 临时 */
-    console.info('[diag] page-sweeped ' + JSON.stringify(e.detail || {}))
     this.restoreChrome()
     this.data.scratch.controller?.onSweeped((e.detail || {}) as never)
   },
