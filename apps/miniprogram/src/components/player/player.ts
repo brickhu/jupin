@@ -569,7 +569,12 @@ Component({
           if (this.data.npBreath !== breath) patch.npBreath = breath
         } else {
           if (this.data.npLevel !== 0) patch.npLevel = 0
-          if (st.status === 'idle' && this.data.activeWord !== -1) patch.activeWord = -1
+          /**
+           * ⚠️ **idle（停止）时不清 `activeWord`** —— 同上：清了就是全黑。
+           *    阅读进度的清理只发生在「换了一句话」（`applyLoading` / `applyBrowsing`），
+           *    因为那时屏幕上是 loading 屏，没有词块。
+           */
+          if (!cur && this.data.activeWord !== -1) patch.activeWord = -1
         }
         if (Object.keys(patch).length > 0) this.setData(patch)
       }, 100)
@@ -677,7 +682,8 @@ Component({
       /**
        * ⭐⭐ **一进入 loading 就清掉"读到哪"**（用户 2026-12-07 的建议）。
        *    这样"loading → browsing"的过渡期间不可能出现"新句子前几个词已读过"的假象：
-       *    `activeWord = -1` ⇒ 所有词都是 50%，等真的开播才由采样器逐词推进。
+       *    `activeWord = -1` 的含义是"一个词都没读" ⇒ 模板里 `index > activeWord` 恒成立
+       *    ⇒ **所有词都是 50%**；等真的开播才由采样器逐词推进。
        */
       if (this.data.activeWord !== -1 || this.data.playing) {
         this.setData({ activeWord: -1, playing: false })
@@ -736,9 +742,11 @@ Component({
        *    ⇒ 在进入这一屏的那一刻就重置成 -1（loading 态），
        *      之后只由采样器按"这一句的真实位置"推进。
        */
-      if (s.item && s.item.articleId !== info.articleId) {
-        this.setData({ activeWord: -1, playing: false })
-      }
+      /**
+       * ⚠️ 阅读进度的重置**不在这里单独做**：它必须和"换 slide 内容"发生在**同一次 setData**
+       *    （见 `applyInfoToCurrent` 的 `changed` 分支），否则中间会出现一帧
+       *    "旧屏还在屏幕上有词块、而 activeWord 已清成 -1" ⇒ 文字全黑。
+       */
       s.pendingItem = null
       s.awaiting = ''
       s.item = info
@@ -805,6 +813,8 @@ Component({
       const list = this.data.slides.slice()
       const at = Math.min(this.data.cur, Math.max(0, list.length - 1))
       const slide = this.buildSlide(info)
+      /** ⭐ 这一屏是不是"换了一句"（决定要不要在同一次 setData 里重置阅读进度） */
+      const changedArticle = !!s.item && s.item.articleId !== info.articleId
       /**
        * ⚠️⚠️ **不要用"整条数组替换"来更新这一屏**（用户 2026-12-06：词块抖动两次）。
        *    `setData({ slides: list })` 会让 swiper 里所有 `swiper-item` 重新渲染 ——
@@ -850,6 +860,8 @@ Component({
       const patch: Record<string, unknown> = {
         ...(grew ? { slides: list } : { ['slides[' + at + ']']: slide }),
         cur,
+        /** ⚠️ 换句子 ⇒ 和内容**同一次** setData 里重置阅读进度（否则会闪一帧全黑） */
+        ...(changedArticle ? { activeWord: -1, playing: false } : {}),
         onEnding: !!info.ending,
         activeText: info.text,
         activeStdMs: info.audio?.durationMs ?? 0,
@@ -1293,7 +1305,15 @@ Component({
       s.committed = true
       s.commitDir = direction
       stopPlayer()
-      if (this.data.activeWord !== -1 || this.data.playing) this.setData({ activeWord: -1, playing: false })
+      /**
+       * ⚠️⚠️ **这里绝不能清 `activeWord`**（用户 2026-12-07：播到一半切屏，文字全黑）。
+       *
+       * 「全黑」只有一个成因：`activeWord = -1` ⇒ 模板里的 `activeWord >= 0 && index > activeWord`
+       * 不成立 ⇒ dim 类被摘掉 ⇒ 所有词都是 100%。
+       * 而切屏时旧屏**还在屏幕上**（滑出动画 200~260ms），此刻把 `activeWord` 清掉，
+       * 旧屏就当场从"读到一半"变成"一个词都没读" —— 那就是用户看到的全黑闪一下。
+       * ⇒ 提交切屏只停声音与亮度，**冻结**旧屏的阅读进度；新屏由它自己的 loading 屏覆盖。
+       */
       this.setData({ npLevel: 0, npBuffering: false, dockReady: false, dockLoading: true })
     },
 
