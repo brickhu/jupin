@@ -139,6 +139,19 @@ function resetForNewSrc(): void {
   } catch {
     /* 不在播时 stop 也可能抛，忽略 */
   }
+  /**
+   * ⚠️⚠️ **把 src 清空一次**（用户 2026-12-06：新一句从上一句 0.5s 处开始播）。
+   *
+   * 这类机型上 `currentTime` 读不出来，`seek(0)` / `startTime=0` 也可能被忽略 ——
+   * 只调 `stop()` 并不能保证内部播放位置归零。
+   * ⇒ 显式把 `src` 置空（断开当前源），随后再设新 `src`：
+   *    源变了，引擎必然以"新文件从 0 开始"处理，这是不依赖读数的复位方式。
+   */
+  try {
+    a.src = ''
+  } catch {
+    /* 个别版本不允许置空，忽略：后面还有 startTime/seek 兜底 */
+  }
   clearStopTimer()
 }
 
