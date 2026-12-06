@@ -880,3 +880,76 @@
   line-height: 1;
   padding: 0 1rpx;
 }
+
+/* ══════════ 句库空态 / 四态拦截层 / pb 点词抽屉（B126 第 2 步从首页搬来） ══════════ */
+/* ── 句库空态 / 错误态（一句都没有时整屏画它） ── */
+.state {
+  position: fixed;
+  left: 0; right: 0; top: 0; bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 32rpx;
+  /** ⚠️ 必须带主题底色：不然夜间模式下页面底色透上来，深色文字会看不见 */
+  background: var(--tk-page, #ffffff);
+}
+.state-t { font-size: 28rpx; color: var(--tk-page-on-65, rgba(19, 19, 17, 0.65)); }
+.state-link { font-size: 26rpx; color: var(--tk-accent, #ef7203); }
+.state-btn {
+  padding: 16rpx 48rpx;
+  border-radius: 999rpx;
+  background: var(--tk-primary, #2b142c);
+  color: var(--tk-primary-on, #ffffff);
+  font-size: 28rpx;
+}
+
+/* 四态期间盖住整屏，吞掉滑动（z 低于顶部状态行 92 / 底部操作区 96） */
+.swipe-block { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 91; background: transparent; }
+
+/* ── checked / pb 态点词抽屉 ── */
+.cws { padding: 8rpx 0 40rpx; display: flex; flex-direction: column; gap: 24rpx; }
+.cws-head { display: flex; align-items: baseline; gap: 16rpx; }
+.cws-word {
+  font-family: 'JupinSerif', Georgia, 'Times New Roman', 'Songti SC', serif;
+  font-size: 56rpx;
+  color: var(--tk-page-on, #131311);
+}
+.cws-ipa { font-family: 'JupinSerif', Georgia, serif; font-size: 28rpx; color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5)); }
+.cws-row { display: flex; align-items: baseline; gap: 20rpx; }
+.cws-score { font-size: 72rpx; font-weight: 400; color: var(--tk-page-on, #131311); }
+.cws-score-ok { color: #21b99b; }
+.cws-score-warn { color: #f59e0b; }
+.cws-score-bad { color: #f59e0b; }
+.cws-dp { font-size: 28rpx; color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5)); }
+.cws-stress {
+  font-size: 22rpx;
+  padding: 4rpx 14rpx;
+  border-radius: 9999rpx;
+  color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5));
+  border: 2rpx solid var(--tk-line, rgba(19, 19, 17, 0.12));
+}
+.cws-meaning { font-size: 28rpx; line-height: 1.7; color: var(--tk-page-on, #131311); opacity: 0.8; }
+
+/* ⭐ 词卡里的「读不准的音」+ A/B 试听 */
+.cws-phones {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-top: 16rpx;
+}
+.cws-phones-label {
+  font-size: 24rpx;
+  color: var(--tk-page-on-65, rgba(19, 19, 17, 0.65));
+}
+.cws-phone {
+  font-size: 26rpx;
+  color: var(--tk-warning, #fbcA58);
+  font-weight: 600;
+}
+.cws-actions {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 20rpx;
+}

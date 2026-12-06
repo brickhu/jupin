@@ -1,10 +1,11 @@
 <!--
-  ⭐ <player> —— 句子播放器（B126 第 1 步：只抽视图，逻辑仍留在首页）。
-  ⚠️ 本组件**只负责画** + 把用户操作抛成事件：状态全部由首页通过 properties 传进来，
-      操作通过 bind:* 回到页面原来的处理函数。不要在这里加业务（setData / 请求 / store 订阅）。
+  ⭐ <player> —— 句子播放器（B126 第 2 步：播放逻辑全部搬进组件）。
+  ⚠️ 本组件**自带全部状态与逻辑**：滑屏 / loading 与主题过渡 / 底部三态 / 录音四态 /
+      pb / 原声渐变光 / 参与流程宿主 / 错误与空态。页面只保留导航条与弹窗。
   ⚠️ 组件内的 fixed / absolute 元素（dock、rc-bottom、np-glow …）依赖页面 .feed 上定义的
       CSS 变量（如 --dock-h）—— 自定义属性会沿 DOM 继承穿过组件边界，别在这里再定义一份。
-  ⚠️ 录音四态、pb、底部动作条与句子滑屏是**一条视觉链路**，拆开就会「切状态时按钮跳一下」。
+  ⚠️ 组件内部**不弹 wx.showToast、不跳页**：吐司抛 toast、榜单跳转抛 participants。
+  ⚠️ WXML 注释里不许出现反引号（wxss-lint 会挂构建）；要写就写成「」。
 -->
   <view wx:if="{{phase !== 'idle'}}" class="rc-head" style="padding-top:{{rcHeadTop}}px;height:{{rcHeadH}}px">
     <view class="rc-head-in">
@@ -42,23 +43,23 @@
           </view>
         </view>
       </view>
-      <view wx:else class="sl" style="background:{{phase !== 'idle' ? 'var(--tk-page, #ffffff)' : (!item.loading && index === active ? item.bg : activeBg)}};color:{{phase !== 'idle' ? 'var(--tk-page-on, #131311)' : (!item.loading && index === active ? item.fg : activeFg)}};padding-top:{{navTop}}px"
+      <view wx:else class="sl" style="background:{{phase !== 'idle' ? 'var(--tk-page, #ffffff)' : (!item.loading && index === cur ? item.bg : activeBg)}};color:{{phase !== 'idle' ? 'var(--tk-page-on, #131311)' : (!item.loading && index === cur ? item.fg : activeFg)}};padding-top:{{navTop}}px"
             data-i="{{index}}" bindtap="onSlideTap">
         <!-- ⭐ 这一屏的标准音还在取 ⇒ 空空的系统底色 + 居中转圈（用户 2026-12-03 定） -->
         <!--
           ⭐⭐ **只看"落位且已揭开"才画内容**（用户 2026-12-06）：
-              · 正在被拖进来的那一屏（index !== active）⇒ 一律 loading；
+              · 正在被拖进来的那一屏（index !== cur）⇒ 一律 loading；
               · 落位后还要等它自己 revealed（item.loading）⇒ 仍然 loading。
               以前用的是"每屏自己算好 loading"，于是预取过的下一屏在**拖动途中**
               就带着主题色露出来了，落位那一下才变 loading —— 前后颠倒。
         -->
-        <view wx:if="{{item.loading || index !== active}}" class="sl-load">
+        <view wx:if="{{item.loading || index !== cur}}" class="sl-load">
           <view class="sl-load-spin rc-spin"></view>
         </view>
         <!-- ⭐ 原声播放期间：整屏一层很淡的呼吸光（跟着"在放声音"这件事脉动，不代表真实振幅） -->
         <view class="pulse {{playingId === item.articleId || playingMine === item.articleId ? 'pulse-on' : ''}}"></view>
         <!-- ⭐ 正文淡入：loading 屏 → 句子，内容从 0% 过渡到 100%（配合底色过渡到主题） -->
-        <view wx:if="{{!item.loading && index === active}}" class="sl-body sl-body-in" style="padding-top:{{item.bodyTopRpx}}rpx">
+        <view wx:if="{{!item.loading && index === cur}}" class="sl-body sl-body-in" style="padding-top:{{item.bodyTopRpx}}rpx">
           <view class="sl-words {{phase === 'checking' ? 'sl-words-dim' : ''}} {{phase === 'checking' && !checkPanel.visible ? 'sl-words-scan' : ''}} {{npBuffering && phase === 'idle' ? 'sl-words-buffering' : ''}}">
             <view wx:for="{{item.parts}}" wx:for-item="p" wx:key="index" class="sl-token"
                   style="font-size:{{item.fontRpx}}rpx">
@@ -102,7 +103,7 @@
                左 = 头像堆叠 + 「N 人朗读」+ ›（点开排行榜）
                右 = 收藏 / 分享（去掉了排行榜图标 —— 排行榜改由左边这行进入）
           -->
-          <view wx:if="{{phase === 'idle' && !item.loading && index === active}}" class="sl-foot" style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">
+          <view wx:if="{{phase === 'idle' && !item.loading && index === cur}}" class="sl-foot" style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">
             <view class="sl-people" data-i="{{index}}" catchtap="onOpenBoard">
               <!--
                 ⭐ 头像堆栈：**槽位在切句时就按人数预留好**（最多 4 个，用户 2026-12-06）
@@ -141,6 +142,29 @@
       </view>
     </swiper-item>
   </swiper>
+
+  <!--
+    ⭐ 录音/已录/检测/出分四态：盖一层透明拦截层，彻底禁掉换屏。
+    ⚠️ 「disable-touch」在部分基础库上不生效（实测仍能划），所以用 catchtouchmove 兜底。
+    ⚠️ checked 态不盖拦截层：句子要能点词（滑动仍由 disable-touch 挡）。
+  -->
+  <view wx:if="{{phase !== 'idle'}}" class="swipe-block" catchtouchmove="noop" bindtap="onBlankTap"></view>
+
+  <!--
+    ⭐ 句库的首屏 / 空态（页面级 loading 由页面上的 boot-load 兜底，正常情况下看不到）。
+    ⚠️ 与「原声加载失败」是两件事：这里是**一句都没有**；那边是有句子没声音。
+  -->
+  <view wx:if="{{slides.length === 0}}" class="state">
+    <text class="state-t">{{feedError || '句库里还没有句子'}}</text>
+    <!-- 失败原因（原文）放小字：大标题只给"句库加载失败"这句人话 -->
+    <text wx:if="{{feedDetail}}" class="state-t" style="font-size:22rpx;opacity:.55;margin-top:8rpx">{{feedDetail}}</text>
+    <!-- 连的是哪个环境 —— 「句库是空的」与「连错了环境」在这里一眼可分 -->
+    <text class="state-t" style="font-size:22rpx;opacity:.55;margin-top:8rpx">当前环境：{{envName}}</text>
+    <view class="state-btn" bindtap="onRetryFeed">重试</view>
+    <!-- ⭐ 锁定模式（从收藏/读过点进来）失败时的出口：回到正常推荐流 -->
+    <view wx:if="{{lockedId && !unlocked}}" class="state-link" bindtap="onUnlock">回到推荐</view>
+  </view>
+
   <!-- ⭐ 录音中：底部多重渐变光，亮度跟说话强度（recLevel）走；模拟器无麦克风 ⇒ 不显示 -->
   <view wx:if="{{phase === 'recording' && recLevel > 0.02}}" class="rec-glow" style="--rec-level:{{recLevel}}"></view>
   <!--
@@ -299,3 +323,36 @@
       <text class="rc-hint">{{pbRankText}}</text>
     </block>
   </view>
+
+  <!-- ⭐ 待确认出分面板（设计稿 3.pages/index/unconfirm）：从底部滑上来 -->
+  <check-sheet show="{{checkPanel.visible}}" score-text="{{checkScoreText}}"
+               prev-text="{{checkPrev >= 0 ? checkPrev : ''}}"
+               dur-text="{{checkPanelDur}}" dims="{{checkDims}}" word-views="{{checkPanelViews}}"
+               btn-text="{{checkPanelBtn}}" hint="{{checkHint}}" busy="{{checkPanelBusy}}"
+               bind:confirm="onCheckConfirm" bind:close="onCheckConfirmClose" />
+
+  <!-- ⭐ pb / checked 态点词：底部抽屉展示讯飞的逐词结果（复用底部抽屉容器） -->
+  <bottom-sheet show="{{checkWordSheet.visible}}" bind:close="onCheckWordClose">
+    <view class="cws">
+      <view class="cws-head">
+        <text class="cws-word">{{checkWordSheet.word}}</text>
+        <text wx:if="{{checkWordSheet.ipa}}" class="cws-ipa">{{checkWordSheet.ipa}}</text>
+      </view>
+      <view class="cws-row">
+        <text class="cws-score {{checkWordSheet.levelClass}}">{{checkWordSheet.score >= 0 ? checkWordSheet.score : '—'}}</text>
+        <text class="cws-dp">{{checkWordSheet.dp}}</text>
+        <text wx:if="{{checkWordSheet.stress}}" class="cws-stress">{{checkWordSheet.stress}}</text>
+      </view>
+      <!-- ⭐ 读不准的具体音素（引擎检出时才有；这是「错在哪」的答案） -->
+      <view wx:if="{{checkWordSheet.badPhones.length}}" class="cws-phones">
+        <text class="cws-phones-label">读不准的音</text>
+        <text wx:for="{{checkWordSheet.badPhones}}" wx:key="*this" class="cws-phone">/{{item}}/</text>
+      </view>
+      <!-- ⭐ A/B 试听：我这一遍 vs 标准 —— 光看分数不知道差在哪，听一下最直接 -->
+      <view class="cws-actions">
+        <ui-button size="sm" variant="ghost" bind:press="onWordPlayMine">听我这一遍</ui-button>
+        <ui-button size="sm" variant="ghost" bind:press="onWordPlayStd">听标准</ui-button>
+      </view>
+      <text wx:if="{{checkWordSheet.meaning}}" class="cws-meaning">{{checkWordSheet.meaning}}</text>
+    </view>
+  </bottom-sheet>

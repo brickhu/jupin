@@ -3,41 +3,72 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 /**
- * ⭐⭐ **守：`this.scratch.xxx` 用到的字段都必须在 `newScratch()` 里声明过**。
+ * ⭐⭐ **守：`scratch` 用到的字段都必须在 `newScratch()` 里声明过**。
  *
- * ⚠️⚠️ 为什么需要：`scratch` 是页面里"不参与渲染的可变状态"，而它现在由工厂
- *    `newScratch()` 每实例新建 —— 往页面里加了一个字段却忘了加进工厂，
- *    `tsc` 查不出来（`this` 是 any 型实例），只有**真的滑到那一屏**才炸：
+ * ⚠️⚠️ 为什么需要：`scratch` 是"不参与渲染的可变状态"，由工厂 `newScratch()` 每实例新建 ——
+ *    往里面加了一个字段却忘了加进工厂，`tsc` 查不出来，只有**真的走到那一步**才炸：
  *    `Cannot read properties of undefined (reading 'push')`（本项目刚踩过：
  *    `pendingViews` 漏声明，滑屏就崩）。
  *
- * ⚠️ 判据故意简单：从 `newScratch()` 的返回对象里抓 `name:` 形式的键，
- *    与 `this.scratch.name` 的用法对比。防的是"漏声明"，不防"声明了但类型错"（那是 tsc 的事）。
+ * ⚠️ 现在有两个家（B126 第 2 步之后）：
+ *    · `pages/index/index.ts` —— 页面的（能量环动画等页面级状态），写成 `this.scratch.xxx`；
+ *    · `components/player/player.ts` —— 播放器的（整个滑屏 / 录音 / pb 的私有状态），
+ *      写在 `data.scratch`（组件不能用自定义实例字段，见那边的注释），读法是 `this.data.scratch.xxx`。
+ *
+ * ⚠️ 判据故意简单：从 `newScratch()` 返回的对象里抓 `name:` 形式的键，
+ *    与两种读法对比。防的是"漏声明"，不防"声明了但类型错"（那是 tsc 的事）。
  */
-const FILE = new URL('./index/index.ts', import.meta.url)
+/**
+ * `minDeclared` = 这个文件里"声明得足够多"的下限（防止正则失效后静默通过）。
+ * 页面只剩能量环等页面级状态；播放器的私有状态全在组件里。
+ */
+const FILES = [
+  { url: new URL('../pages/index/index.ts', import.meta.url), minDeclared: 3, minUsed: 2 },
+  { url: new URL('../components/player/player.ts', import.meta.url), minDeclared: 20, minUsed: 10 },
+]
 
-function declaredFields(src: string): Set<string> {
-  const start = src.indexOf('function newScratch()')
-  if (start < 0) return new Set()
-  const body = src.slice(start)
+/** 抠出 `function newScratch() { … }` 的函数体（按花括号配对） */
+function factoryBody(src: string): string | null {
+  const at = src.indexOf('function newScratch()')
+  if (at < 0) return null
+  const open = src.indexOf('{', at)
+  if (open < 0) return null
+  let depth = 0
+  for (let i = open; i < src.length; i++) {
+    if (src[i] === '{') depth++
+    else if (src[i] === '}') {
+      depth--
+      if (depth === 0) return src.slice(open + 1, i)
+    }
+  }
+  return null
+}
+
+function declaredFields(body: string): Set<string> {
   const out = new Set<string>()
-  /** 形如 `      name: value,` 或 `      name,` —— 只认工厂里那一层（缩进 6 格） */
-  for (const m of body.matchAll(/^ {6}([a-zA-Z_]\w*)\s*[:,]/gm)) out.add(m[1]!)
+  /** 形如 `      name: value,` 或 `      name,` —— 工厂返回对象那一层（缩进 4–6 格都认） */
+  for (const m of body.matchAll(/^ {4,6}([a-zA-Z_]\w*)\s*[:,]/gm)) out.add(m[1]!)
   return out
 }
 
-describe('页面 scratch 字段完整性', () => {
-  const src = readFileSync(FILE, 'utf-8')
-  const declared = declaredFields(src)
-  const used = new Set(Array.from(src.matchAll(/this\.scratch\.([a-zA-Z_]\w*)/g)).map((m) => m[1]!))
+describe('scratch 字段完整性', () => {
+  for (const file of FILES) {
+    const name = file.url.pathname.slice(file.url.pathname.lastIndexOf('/src/') + 1)
+    const src = readFileSync(file.url, 'utf-8')
+    const body = factoryBody(src)
+    const declared = new Set(body ? declaredFields(body) : [])
+    const used = new Set(
+      Array.from(src.matchAll(/(?:this\.scratch|this\.data\.scratch)\.([a-zA-Z_]\w*)/g)).map((m) => m[1]!),
+    )
 
-  it('工厂里声明得足够多（防止正则失效后静默通过）', () => {
-    expect(declared.size).toBeGreaterThan(20)
-    expect(used.size).toBeGreaterThan(10)
-  })
+    it(`${name}：工厂里声明得足够多（防止正则失效后静默通过）`, () => {
+      expect(declared.size).toBeGreaterThan(file.minDeclared)
+      expect(used.size).toBeGreaterThan(file.minUsed)
+    })
 
-  it('⭐⭐ 每个 this.scratch.xxx 都在 newScratch() 里声明过', () => {
-    const missing = Array.from(used).filter((k) => !declared.has(k))
-    expect(missing, '这些字段没在 newScratch() 里声明 —— 运行时会是 undefined').toEqual([])
-  })
+    it(`⭐⭐ ${name}：每个 scratch 字段都在 newScratch() 里声明过`, () => {
+      const missing = Array.from(used).filter((k) => !declared.has(k))
+      expect(missing, '这些字段没在 newScratch() 里声明 —— 运行时会是 undefined').toEqual([])
+    })
+  }
 })

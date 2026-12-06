@@ -1,29 +1,30 @@
-# `<player>` —— 句子播放器组件（设计稿）
+# `<player>` —— 句子播放器组件
 
-> 状态：**已与产品确认契约**（2026-12-06），待实施。
-> 目的只有一条：**把「页面级加载」和「组件内部加载」切开**，让首页只剩
-> 「导航条 + player + 弹窗」三块，句子面板的 loading 只属于 player。
+> 状态：**已实施**（B126 第 2 步，2026-12-06）。首页只剩「导航条 + player + 弹窗」三块，
+> 句子面板的 loading、主题过渡、录音四态、pb 与驱动它们的全部逻辑都在组件里。
+> 本文只描述**现在是什么**；改接口先改这里，再改代码。
 
 ---
 
-## 1. 首页最终结构
+## 1. 首页结构
 
 ```
 pages/index/
   ├─ <nav-bar>      顶部导航（头像 / 能量环 / 连胜 / 标题 / 下拉）
   ├─ <player>       句子滑屏 + 底部操作区 + 录音四态 + pb（**本组件**）
-  └─ 弹窗们         <user-sheet> <category-sheet> <bottom-sheet> …
+  └─ 弹窗们        词卡（点词）/ 分类（点标题）
 ```
 
-页面**不再持有** `slides / active / activeWord / phase / dock*` 这些字段。
+页面**不持有** `slides / cur / activeWord / phase / dock*` 这些字段 —— 都是组件自身的 data。
+页面只做三件事：① 导航条；② 弹窗；③ 把组件抛上来的事件翻译成页面级反应。
 
 ---
 
-## 2. 状态机（6 态，只在组件内部推进）
+## 2. 状态机（只在组件内部推进）
 
 ```ts
 type PlayerPhase =
-  | 'loading'    // 队列或这一句的 5 份数据还没齐（playlist 与 loadPlayItemInfo 共用这一屏）
+  | 'loading'    // 首批还没就绪（队列 / 第一句的 5 份数据）
   | 'browsing'   // 可读 / 可听 / 可滑（默认态）
   | 'recording'  // 正在录音
   | 'recorded'   // 已录，待提交
@@ -31,84 +32,88 @@ type PlayerPhase =
   | 'personbest' // 成绩页（pb）
 ```
 
-⚠️ `loading` **不拆**成 list/item：用户明确要求两段等待都画在同一块句子面板上。
-⚠️ `personbest` 是 player 的态（与录音流程共享同一份参与记录）。
+⚠️ `loading` 不拆 list/item：两段等待画在同一块句子面板上。
+⚠️ 内部状态字段仍是 5 个（idle / recording / recorded / checking / pb），
+`phasechange` 出口处映射成上面这套对外名字（`idle` → `loading` / `browsing`，`pb` → `personbest`）。
+⚠️ **换屏的转圈不报 `loading`**：那是每一屏自己的视觉态；报出去会把导航条摘掉。
 
-状态迁移图（简化）：
+状态迁移（简化）：
 
 ```
 loading ──就绪──▶ browsing
 browsing ──按录音──▶ recording ──停止──▶ recorded ──提交──▶ checking
 checking ──确认──▶ personbest ──返回──▶ browsing
 checking ──放弃──▶ browsing
-任意态 ──致命错误──▶ loading（带错误文案）
+任意态 ──致命错误──▶ 组件内的空/错态（带重试）
 ```
 
 ---
 
 ## 3. 对外接口
 
-### 3.1 属性（properties）
+### 3.1 属性（properties，只有 4 个）
 
 | 属性 | 类型 | 默认 | 说明 |
 |---|---|---|---|
 | `locked-id` | `String` | `''` | 从列表点进来锁定的句子 id；非空时队列围绕它生成 |
-| `category` | `String` | `''` | 分类过滤（空 = 全部） |
+| `category` | `String` | `''` | 分类过滤（空 = 全部）；页面是"用户选了哪个分类"的来源 |
 | `nav-top` | `Number` | `0` | 顶部安全区高度（px） |
-| `nav-h` | `Number` | `44` | 胶囊高度（px） |
+| `active` | `Boolean` | `true` | 页面是否前台（暂停 / 预取下一批 / 回前台恢复界面） |
 
-> **没有 `active` 属性**：前后台由页面调 `play()` / `pause()` / `stop()`。
-> **没有主题属性**：主题通过 `themechange` 事件驱动页面（导航条文字色等）。
+> 没有主题属性：主题通过 `themechange` 事件驱动页面（导航条文字色 / 标题）。
 
 ### 3.2 事件（events）
 
 | 事件 | 载荷 | 谁关心 |
 |---|---|---|
 | `ready` | `{ total, hasMore }` | 页面收起页面级 loading |
-| `themechange` | `{ bg, fg, title }` | 页面：顶栏文字色、导航条标题 |
-| `phasechange` | `{ phase }` | 页面：聚焦态隐藏导航等 |
-| `wordtap` | `{ articleId, word, index }` | 页面：开词卡浮层（浮层归页面） |
-| `participants` | `{ articleId }` | 页面：开参与者/榜单浮层 |
-| `favchange` | `{ articleId, fav }` | 页面：收藏浮层/埋点 |
+| `themechange` | `{ bg, fg, title }` **+ `chrome`, `chromeAnim`** | 页面：顶栏文字色、导航标题、分类高亮、顶栏淡出 |
+| `phasechange` | `{ phase }` | 页面：聚焦态（录音 / 已录 / 检测 / pb）隐藏导航条 |
+| `wordtap` | `{ articleId, word, index }` | 页面：开词卡浮层（浏览态才抛；pb 态的词结果抽屉在组件内） |
+| `participants` | `{ articleId }` | 页面：跳榜单页 |
+| `favchange` | `{ articleId, fav }` | 页面：对外通知（收藏请求本身在组件里） |
 | `energy` | `{ to }` | 页面：能量环动画 |
 | `streak` | `{ days, doneToday }` | 页面：连胜火焰灰/彩 + toast |
 | `toast` | `{ text }` | 页面统一吐司（组件内部**不**直接 `wx.showToast`） |
-| `needlogin` | `{}` | 页面：送去加入页 |
+| `needlogin` | `{}` | 页面：送去加入页（当前无触发点 —— 未加入的拦截在 `participate-flow` 内部） |
+
+⚠️ `themechange` 多带的 `chrome / chromeAnim` 是**刻意的最小越界**：
+页面保留 `<nav-bar>`，而"滑动时整段淡出"的手势在组件里 —— 页面没有别的通道拿到透明度。
 
 ### 3.3 方法（父级 `selectComponent('#player')` 调用）
 
 | 方法 | 用途 |
 |---|---|
-| `play()` / `pause()` / `stop()` | 播放控制（前后台、浮层打开、跳页） |
-| `reload({ lockedId?, category? })` | 换队列（换分类 / 重试 / 锁定打开） |
-| `jumpTo(index)` / `backToLatest()` | 定位 |
-| `refreshDock()` | 参与状态失效后强制重拉 |
-| `setChromeOpacity(v)` | **不需要**：透明度由页面自己的手势逻辑控制，player 只负责内容 |
+| `backToLatest()` | 双击顶栏回到最近一批的起点 |
+| `takeShareInfo()` | 分享当前这一句（含停声音），返回 `{ title, path }` |
+| `playWordAudio(wi, word)` | 词卡喇叭：词典音 / 标准音切片 / 插件兜底 |
+
+> 前后台用属性 `active`，不用 `play()/pause()/stop()`；换分类用属性 `category`。
 
 ---
 
 ## 4. 组件内部保留什么
 
-- 滑屏（`swiper`）、loading 屏、内容淡入、**主题过渡**（这三件事是一条链路，必须待在一起）；
+- 滑屏、loading 屏、内容淡入、**主题过渡**（一条链路，必须待在一起）；
 - `loadPlayItemInfo`（5 份数据 + 分层缓存）、相邻预取、下一批缓存；
-- 录音 → 待提交 → 检测 → pb 的流程宿主（`participate-flow` 组件由它托管）；
-- 底部三态（CTA / 待确认 / 战绩胶囊）+ 骨架 + 头像堆栈。
+- 录音 → 待提交 → 检测 → pb 的流程宿主（`participate-flow` 由它托管，含 `check-sheet`）；
+- 底部三态（CTA / 待确认 / 战绩胶囊）+ 骨架 + 头像堆栈 + 分数滚动 + 渐变光；
+- 错误 / 空态（句库加载失败、句库为空、原声加载失败）；首屏 loading 与词库标签。
 
 ## 5. 页面保留什么
 
-- `<nav-bar>` 与全部弹窗；
-- 监听事件做“页面级反应”（标题色 / 能量 / 连胜 / toast）；
-- **页面级 loading**：只在 `player` 还没 `ready` 且自身无可展示内容时出现（正常情况下看不到）。
+- `<nav-bar>` 与词卡 / 分类两个弹窗；
+- 监听事件做“页面级反应”（标题色 / 能量 / 连胜 / toast / 榜单跳转）；
+- 页面级 loading 只作**兜底**（组件 1.2s 内没报 `ready` 才画，正常看不到 ——
+  否则首帧会先闪一块白底，而用户该看到的是组件自己那块带主题色的 loading 屏）。
 
 ---
 
-## 6. 迁移步骤（每步可单独验证，互不阻塞）
+## 6. 迁移批次
 
-| 步 | 内容 | 验证 |
+| 步 | 内容 | 状态 |
 |---|---|---|
-| 1 | 建 `components/player/`，把 swiper + slides + loading/theme 搬进去；页面只留事件接线 | 首屏/滑屏/loading 过渡与现在一致 |
-| 2 | 录音四态 + 底部三态搬进去（`participate-flow` 改由它托管） | 录音→提交→pb→返回 全链路 |
-| 3 | `loadPlayItemInfo` / 预取 / 下一批缓存搬进去 | 缓存命中时零请求；滑屏不白 |
-| 4 | 页面只留 nav + 弹窗 + 事件，删掉遗留字段 | `pnpm check` + 真机回归 |
+| 1 | 建 `components/player/`，把 swiper + slides + loading/theme 搬进去；页面只留事件接线 | ✅ |
+| 2 | 播放逻辑全部搬进去（录音四态 / 底部三态 / `loadPlayItemInfo` / 预取 / 缓存 / dock），删掉页面遗留字段 | ✅ |
 
-⚠️ 每一步都必须保持 `dist` 可运行；**不允许**中途留下两份真相（页面字段与组件字段并存超过一步）。
+⚠️ 每一步都必须保持 `dist` 可运行；**不允许**两份真相（页面字段与组件字段并存）。

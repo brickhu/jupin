@@ -2,205 +2,50 @@
 <view class="feed">
   <boot-overlay />
 
-  <nav-bar wx:if="{{phase === 'idle'}}" id="nav" title="{{navTitle}}" dropdown="{{true}}" left="avatar"
-             opacity="{{chromeOpacity}}" anim="{{chromeAnim}}"
-             ring-pct="{{energyPct}}" streak-days="{{streakDays}}" streak-done="{{streakDone}}"
-             title-style="color:{{phase !== 'idle' ? 'var(--tk-page-on, #131311)' : activeFg}}" bind:titleTap="onOpenCategory"
-             bind:barDoubleTap="onBackToLatest" />
-  <!-- ⭐ 句子播放 + 底部操作区（B126 第 1 步）：状态与逻辑仍在页面，组件只画 + 抛事件 -->
+  <!--
+    ⭐ 顶部导航（页面保留）：标题色 / 透明度都由 「<player>」 的 themechange 驱动。
+    ⚠️ 录音四态与 pb 时整条收起 —— 相位由 phasechange 报上来。
+  -->
+  <nav-bar wx:if="{{navVisible}}" id="nav" title="{{navTitle}}" dropdown="{{true}}" left="avatar"
+           opacity="{{chromeOpacity}}" anim="{{chromeAnim}}"
+           ring-pct="{{energyPct}}" streak-days="{{streakDays}}" streak-done="{{streakDone}}"
+           title-style="color:{{activeFg}}"
+           bind:titleTap="onOpenCategory"
+           bind:barDoubleTap="onBackToLatest" />
+
+  <!--
+    ⭐⭐ 句子播放器（B126 第 2 步）：滑屏 / 底部操作区 / 录音四态 / pb 与**它们的全部逻辑**都在组件里。
+    ⚠️ 对外只有 4 个属性：locked-id / category / nav-top / active（页面是否前台）。
+  -->
   <player id="player"
-          slides="{{slides}}"
-          active="{{active}}"
-          active-bg="{{activeBg}}"
-          active-fg="{{activeFg}}"
-          active-ipa="{{activeIpa}}"
-          active-word="{{activeWord}}"
-          audio-error="{{audioError}}"
-          check-article-id="{{checkArticleId}}"
-          check-audio-src="{{checkAudioSrc}}"
-          check-dims="{{checkDims}}"
-          check-dur-ms="{{checkDurMs}}"
-          check-energy-text="{{checkEnergyText}}"
-          check-hint="{{checkHint}}"
-          check-panel="{{checkPanel}}"
-          check-score-text="{{checkScoreText}}"
-          check-submission-id="{{checkSubmissionId}}"
-          check-word-cls="{{checkWordCls}}"
-          chrome-opacity="{{chromeOpacity}}"
-          dock-bg="{{dockBg}}"
-          dock-fg="{{dockFg}}"
-          dock-joined="{{dockJoined}}"
-          dock-loading="{{dockLoading}}"
-          dock-pending-text="{{dockPendingText}}"
-          dock-rank-num="{{dockRankNum}}"
-          dock-rank-total="{{dockRankTotal}}"
-          dock-ready="{{dockReady}}"
-          dock-score="{{dockScore}}"
-          energy-pct="{{energyPct}}"
-          flow-article-id="{{flowArticleId}}"
-          flow-best="{{flowBest}}"
-          flow-std-ms="{{flowStdMs}}"
-          flow-text="{{flowText}}"
-          glow-colors="{{glowColors}}"
-          loading-id="{{loadingId}}"
+          locked-id="{{lockedId}}"
+          category="{{category}}"
           nav-top="{{navTop}}"
-          np-breath="{{npBreath}}"
-          np-buffering="{{npBuffering}}"
-          np-level="{{npLevel}}"
-          on-ending="{{onEnding}}"
-          paused="{{paused}}"
-          pb-rank-text="{{pbRankText}}"
-          phase="{{phase}}"
-          playing-id="{{playingId}}"
-          playing-mine="{{playingMine}}"
-          pool-total="{{poolTotal}}"
-          queue-count="{{queueCount}}"
-          rc-head-h="{{rcHeadH}}"
-          rc-head-top="{{rcHeadTop}}"
-          rec-level="{{recLevel}}"
-          rec-time-text="{{recTimeText}}"
-          roll-digits="{{rollDigits}}"
-          slide-loading="{{slideLoading}}"
-          streak-days="{{streakDays}}"
-          streak-done="{{streakDone}}"
-          swiper-jump="{{swiperJump}}"
-          voice-dur-ms="{{voiceDurMs}}"
-          voice-src="{{voiceSrc}}"
-          voice-submission-id="{{voiceSubmissionId}}"
-          bind:slidetap="onPlayerSlidetap"
-          bind:wordtap="onPlayerWordtap"
-          bind:openboard="onPlayerOpenboard"
-          bind:actionfav="onPlayerActionfav"
-          bind:record="onPlayerRecord"
-          bind:openpending="onPlayerOpenpending"
-          bind:openpb="onPlayerOpenpb"
-          bind:rerecord="onPlayerRerecord"
-          bind:swipetouchstart="onPlayerSwipetouchstart"
-          bind:swipetransition="onPlayerSwipetransition"
-          bind:swipetouchend="onPlayerSwipetouchend"
-          bind:swipechange="onPlayerSwipechange"
-          bind:swiperanimfinish="onPlayerSwiperanimfinish"
-          bind:recstop="onPlayerRecstop"
-          bind:recdiscard="onPlayerRecdiscard"
-          bind:recsubmit="onPlayerRecsubmit"
-          bind:reredo="onPlayerReredo"
-          bind:pback="onPlayerPback"
-          bind:pbrerecord="onPlayerPbrerecord"
-          bind:pbshare="onPlayerPbshare"
-          bind:flowstate="onPlayerFlowstate"
-          bind:flowsettled="onPlayerFlowsettled"
-          bind:flowdetail="onPlayerFlowdetail"
-          bind:recstarted="onPlayerRecstarted"
-          bind:reclevel="onPlayerReclevel"
-          bind:recdiscarded="onPlayerRecdiscarded"
-          bind:recfail="onPlayerRecfail"
-          bind:voiceplaying="onPlayerVoiceplaying"
-          bind:voiceerror="onPlayerVoiceerror"
-          bind:pickcategory="onPlayerPickcategory"
-          bind:avaload="onPlayerAvaload"
-          bind:audioretry="onPlayerAudioretry" />
+          active="{{pageActive}}"
+          bind:ready="onPlayerReady"
+          bind:themechange="onPlayerTheme"
+          bind:phasechange="onPlayerPhase"
+          bind:wordtap="onPlayerWord"
+          bind:participants="onPlayerParticipants"
+          bind:favchange="onPlayerFav"
+          bind:energy="onPlayerEnergy"
+          bind:streak="onPlayerStreak"
+          bind:toast="onPlayerToast"
+          bind:needlogin="onPlayerNeedLogin" />
 
   <!--
-    ⭐ 录音/已录/检测/出分四态：盖一层透明拦截层，彻底禁掉换屏。
-    ⚠️ 「disable-touch」在部分基础库上不生效（实测仍能划），所以用 catchtouchmove 兜底。
+    ⭐ 页面级 loading：**只**在 「<player>」 还没就绪时出现。
+    ⚠️ 正常情况下看不到 —— 句子面板的 loading（带主题色的那一屏）由组件自己画。
   -->
-  <!-- ⚠️ checked 态不盖拦截层：句子要能点词（滑动仍由 disable-touch 挡） -->
-
-  <view wx:if="{{phase !== 'idle'}}" class="swipe-block" catchtouchmove="noop" bindtap="onBlankTap"></view>
-
-  <!--
-    -- 给改代码的人 --
-    「回到最新」浮动按钮已去掉（用户 2026-12-05 定）。
-    现在双击**顶部状态条 / 顶栏**（含标题区）回到最近一批新句的起点，
-    见 nav-bar 的 barDoubleTap 与首页的 onBackToLatest。
-  -->
-
-  <!--
-    ⭐⭐ **统一的加载态**（用户 2026-12-05 定）：
-    「播放列表在加载」与「当前这一句的原声还在缓冲」都显示同一块 loading，
-    不再各画各的（以前缓冲时是一层呼吸、加载时是另一层 spinner，看起来像两件事）。
-  -->
-  <!--
-    ⭐ 整页 loading **只**用于"首屏列表还没来"。
-    ⚠️ 音频加载不再走这里（用户 2026-12-05 的定案）：
-       换屏时**这一屏自己**就是 loading 屏 —— 系统底色 + 转圈，
-       音频就绪后再把正文淡入（0→100%）并把底色过渡到句子主题。
-       这样不会出现"句子已经显示出来又被一层遮罩盖住"的闪。
-  -->
-  <view wx:if="{{slides.length === 0 && (!feedReady || loadingFeed)}}" class="boot-load">
+  <view wx:if="{{bootLoadVisible}}" class="boot-load">
     <ui-icon class="boot-spin" name="local:spinner" />
     <text class="boot-load-t">句子正在加载中</text>
   </view>
-  <view wx:elif="{{slides.length === 0}}" class="state">
-    <text class="state-t">{{feedError || '句库里还没有句子'}}</text>
-    <!-- 失败原因（原文）放小字：大标题只给"句库加载失败"这句人话 -->
-    <text wx:if="{{feedDetail}}" class="state-t" style="font-size:22rpx;opacity:.55;margin-top:8rpx">{{feedDetail}}</text>
-    <!-- 连的是哪个环境 —— 「句库是空的」与「连错了环境」在这里一眼可分 -->
-    <text class="state-t" style="font-size:22rpx;opacity:.55;margin-top:8rpx">当前环境：{{envName}}</text>
-    <view class="state-btn" bindtap="onRetryFeed">重试</view>
-    <!-- ⭐ 锁定模式（从收藏/读过点进来）失败时的出口：回到正常推荐流 -->
-    <view wx:if="{{lockedId}}" class="state-link" bindtap="onUnlock">回到推荐</view>
-  </view>
 
-  <!-- ⭐ 待确认出分面板（设计稿 3.pages/index/unconfirm）：从底部滑上来 -->
-  <check-sheet show="{{checkPanel.visible}}" score-text="{{checkScoreText}}"
-               prev-text="{{checkPrev >= 0 ? checkPrev : ''}}"
-               dur-text="{{checkPanelDur}}" dims="{{checkDims}}" word-views="{{checkPanelViews}}"
-               btn-text="{{checkPanelBtn}}" hint="{{checkHint}}" busy="{{checkPanelBusy}}"
-               bind:confirm="onCheckConfirm" bind:close="onCheckConfirmClose" />
-
-  <!-- ⭐ 已参与胶囊 → 战绩面板（设计图右侧）：讯飞四维 + 逐词 + 重新朗读 -->
-  <!-- ⭐ 与用户面板共用同一个底部抽屉组件（bottom-sheet）；show 驱动滑入滑出，不能加 wx:if -->
-  <bottom-sheet show="{{joinedPanel.visible}}" bind:close="onCloseJoined">
-    <view class="jp">
-      <view class="jp-head">
-        <!-- ⭐ 用户声音：统一组件 user-voice（icon.json 的波形图标，无圆形描边） -->
-        <user-voice wx:if="{{joinedPanel.hasAudio}}" showDuration
-                    submissionId="{{joinedPanel.submissionId}}" durationMs="{{joinedPanel.durMs}}"
-                    bind:error="onVoiceError" />
-        <view class="jp-pos" data-i="{{active}}" catchtap="onOpenBoard">
-          <text class="jp-pos-t">{{joinedPanel.rankText}}</text>
-          <ui-icon class="jp-chev" name="mdi:chevron-right" />
-        </view>
-      </view>
-
-      <!-- ⭐ 分数 + 讯飞四维装在一块灰卡里（稿里头部与卡片之间没有分隔线） -->
-      <score-card score="{{joinedPanel.scoreText}}" dims="{{joinedPanel.dims}}" />
-
-      <view class="jp-sentence">
-        <text wx:for="{{joinedPanel.wordViews}}" wx:key="i" class="jp-word {{item.cls}}">{{item.text}}</text>
-      </view>
-
-      <view class="jp-cta" bindtap="onRerecord">
-        <ui-icon class="jp-cta-ic" name="material-symbols:mic-outline" />
-        <text class="jp-cta-t">重新录音，再次挑战</text>
-      </view>
-
-      <button class="jp-invite" open-type="share">
-        <ui-icon class="jp-invite-ic" name="local:share" />
-        <text>分享战绩</text>
-      </button>
-    </view>
-  </bottom-sheet>
-
-  <!-- ⭐ 分类选择（导航标题下拉）：全部 + 标签名录 -->
-  <ui-dialog wx:if="{{catVisible}}" show="{{true}}" position="bottom" bare bind:hide="onCloseCategory">
-    <view class="cat">
-      <text class="cat-title">选择分类</text>
-      <scroll-view scroll-y class="cat-list">
-        <view class="cat-row {{category === '' ? 'cat-on' : ''}}" data-tag="" bindtap="onPickCategory">
-          <text class="cat-name">全部</text>
-        </view>
-        <view wx:for="{{cats}}" wx:key="tag" wx:for-item="c"
-              class="cat-row {{category === c.tag ? 'cat-on' : ''}}" data-tag="{{c.tag}}" bindtap="onPickCategory">
-          <text class="cat-name">{{c.tag}}</text>
-          <text class="cat-count">{{c.count}}</text>
-        </view>
-        <view wx:if="{{catLoading}}" class="cat-row cat-dim"><text class="cat-name">正在加载分类…</text></view>
-      </scroll-view>
-    </view>
-  </ui-dialog>
-
+  <!--
+    ⭐ 点词释义（词卡浮层）：页面保留的弹窗。
+    ⚠️ 词典主体在页面（lib/api/dict）；发音走 「<player>」 的 playWordAudio（播放单元只有一份）。
+  -->
   <ui-dialog wx:if="{{wordSheet.visible}}" show="{{true}}" position="bottom" bare bind:hide="onWordClose">
     <view class="ws">
       <view class="ws-top">
@@ -233,30 +78,22 @@
     </view>
   </ui-dialog>
 
-  <!-- ⭐ checked 态点词：底部抽屉展示讯飞的逐词结果（复用用户面板容器） -->
-  <bottom-sheet show="{{checkWordSheet.visible}}" bind:close="onCheckWordClose">
-    <view class="cws">
-      <view class="cws-head">
-        <text class="cws-word">{{checkWordSheet.word}}</text>
-        <text wx:if="{{checkWordSheet.ipa}}" class="cws-ipa">{{checkWordSheet.ipa}}</text>
-      </view>
-      <view class="cws-row">
-        <text class="cws-score {{checkWordSheet.levelClass}}">{{checkWordSheet.score >= 0 ? checkWordSheet.score : '—'}}</text>
-        <text class="cws-dp">{{checkWordSheet.dp}}</text>
-        <text wx:if="{{checkWordSheet.stress}}" class="cws-stress">{{checkWordSheet.stress}}</text>
-      </view>
-      <!-- ⭐ 读不准的具体音素（引擎检出时才有；这是「错在哪」的答案） -->
-      <view wx:if="{{checkWordSheet.badPhones.length}}" class="cws-phones">
-        <text class="cws-phones-label">读不准的音</text>
-        <text wx:for="{{checkWordSheet.badPhones}}" wx:key="*this" class="cws-phone">/{{item}}/</text>
-      </view>
-      <!-- ⭐ A/B 试听：我这一遍 vs 标准 —— 光看分数不知道差在哪，听一下最直接 -->
-      <view class="cws-actions">
-        <ui-button size="sm" variant="ghost" bind:press="onWordPlayMine">听我这一遍</ui-button>
-        <ui-button size="sm" variant="ghost" bind:press="onWordPlayStd">听标准</ui-button>
-      </view>
-      <text wx:if="{{checkWordSheet.meaning}}" class="cws-meaning">{{checkWordSheet.meaning}}</text>
+  <!-- ⭐ 分类选择（导航标题下拉）：全部 + 标签名录 -->
+  <ui-dialog wx:if="{{catVisible}}" show="{{true}}" position="bottom" bare bind:hide="onCloseCategory">
+    <view class="cat">
+      <text class="cat-title">选择分类</text>
+      <scroll-view scroll-y class="cat-list">
+        <view class="cat-row {{category === '' ? 'cat-on' : ''}}" data-tag="" bindtap="onPickCategory">
+          <text class="cat-name">全部</text>
+        </view>
+        <view wx:for="{{cats}}" wx:key="tag" wx:for-item="c"
+              class="cat-row {{category === c.tag ? 'cat-on' : ''}}" data-tag="{{c.tag}}" bindtap="onPickCategory">
+          <text class="cat-name">{{c.tag}}</text>
+          <text class="cat-count">{{c.count}}</text>
+        </view>
+        <view wx:if="{{catLoading}}" class="cat-row cat-dim"><text class="cat-name">正在加载分类…</text></view>
+      </scroll-view>
     </view>
-  </bottom-sheet>
+  </ui-dialog>
 
 </view>

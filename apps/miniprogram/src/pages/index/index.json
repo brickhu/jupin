@@ -2,15 +2,9 @@
   "usingComponents": {
     "nav-bar": "/components/nav-bar/nav-bar",
     "player": "../../components/player/player",
-    "ui-icon": "/components/ui-icon/ui-icon",
-    "participate-flow": "/components/participate-flow/participate-flow",
     "boot-overlay": "/components/boot-overlay/boot-overlay",
-    "ui-dialog": "/components/ui-dialog/ui-dialog",
-    "share": "/components/share/share",
-    "bottom-sheet": "/components/bottom-sheet/bottom-sheet",
-    "score-card": "/components/score-card/score-card",
-    "user-voice": "/components/user-voice/user-voice",
-    "check-sheet": "/components/check-sheet/check-sheet"
+    "ui-icon": "/components/ui-icon/ui-icon",
+    "ui-dialog": "/components/ui-dialog/ui-dialog"
   },
   "navigationBarTitleText": "句拼",
   "enableShareAppMessage": true,

@@ -214,11 +214,15 @@ describe('ensureParticipation —— 列表批量版（所有句子列表都走�
     applyParticipations([{ articleId: 'a1', record: null }])
   })
 
-  it('⭐⭐ 两个宿主的"战绩变了"回调都走强制重拉（走错就等于没刷新）', async () => {
+  it('⭐⭐ 宿主的"战绩变了"回调都走强制重拉（走错就等于没刷新）', async () => {
     const { readFileSync } = await import('node:fs')
     const { fileURLToPath } = await import('node:url')
     const DIR = fileURLToPath(new URL('../', import.meta.url))
-    for (const host of ['pages/index/index.ts']) {
+    /**
+     * ⚠️ B126 第 2 步之后首页的播放逻辑（含 confirm 后的战绩刷新）搬进了 `<player>`：
+     *    宿主从页面换成了组件，这条断言跟着盯组件。
+     */
+    for (const host of ['components/player/player.ts']) {
       const ts = readFileSync(DIR + host, 'utf-8')
       expect(ts.includes('refreshParticipation'), host + ' 的战绩刷新走了"已拉过就不问"那条路').toBe(true)
     }
