@@ -134,8 +134,9 @@
     ⭐⭐ 底部条只画"确定的那个状态"：数据还在 loading ⇒ 整条透明度 0 + 骨架；
         state='browsing' ⇒ 直接渲染目标态，再做 0→100% 淡入。
   -->
-  <view wx:if="{{slides.length > 0 && !onEnding && phase === 'idle'}}" class="dock"
-        style="color:{{dockFg}};--dock-bg:{{dockBg}};opacity:{{dockReady && !slideLoading ? chromeOpacity : 0}}">
+  <view wx:if="{{slides.length > 0 && !onEnding && phase === 'idle'}}"
+        class="dock {{slideLoading ? '' : 'dock-in'}}"
+        style="color:{{dockFg}};--dock-bg:{{dockBg}};opacity:{{slideLoading ? 0 : chromeOpacity}}">
     <view wx:if="{{!dockReady}}" class="dock-skeleton"></view>
     <view wx:elif="{{!dockJoined && !dockPendingText}}" class="cta" style="background:{{dockFg}};color:{{dockBg}}" bindtap="onRecord">
       <ui-icon class="cta-ic" name="material-symbols:mic-outline" />
