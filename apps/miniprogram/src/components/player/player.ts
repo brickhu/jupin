@@ -233,6 +233,8 @@ function newScratch() {
     audioTickInfo: null as PlayItemInfo | null,
     audioTickAt: 0,
     audioTickFrom: 0,
+    /** ⭐ 临时：屏幕调试行（定位回刷问题，确认后删） */
+    dbg: '',
     /** 上一帧读到的引擎位置（用来判断"声音是不是真的在走"，见 applyAudioFrame） */
     audioTickLastReal: -1,
     /** 当前 activeWord 属于哪一句（换句才允许重置，见 patchActiveWord） */
@@ -1144,6 +1146,16 @@ Component({
         level = Math.max(0, Math.min(1, Number(levels[fi]) || 0))
       }
       this.patchActiveWord(info.articleId, word)
+      /** ⭐ 临时：屏幕调试行 */
+      this.setData({
+        dbg:
+          'w=' + word + ' aw=' + this.data.activeWord +
+          ' track=' + (this.data.stdTrackId || '-').slice(0, 4) +
+          ' play=' + (this.data.stdPlayingId || '-').slice(0, 4) +
+          ' item=' + info.articleId.slice(0, 4) +
+          ' paused=' + (this.data.paused ? 1 : 0) +
+          ' ms=' + ms,
+      })
       this.setData({
         stdPlayingId: info.articleId,
         playingId: info.articleId,

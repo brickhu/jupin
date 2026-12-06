@@ -254,3 +254,6 @@
       <text class="rc-hint">{{pbRankText}}</text>
     </block>
   </view>
+
+<!-- ⭐ 临时：屏幕调试行（定位回刷逐词问题，确认后删） -->
+<view style="position:fixed;left:8rpx;bottom:8rpx;z-index:99999;font-size:20rpx;color:#000;background:rgba(255,255,255,.8);padding:4rpx 8rpx;border-radius:6rpx;">{{dbg}}</view>
