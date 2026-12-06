@@ -230,6 +230,8 @@ function newScratch() {
   return {
     /** ⭐ 这一屏开始"等音频"的时刻（0 = 没在等；3s 超时兜底，见采样器） */
     waitAudioSince: 0,
+    /** ⭐ 已经"出过声"的那一句（出过声之后，暂停/停止都不再算 loading） */
+    startedFor: '',
     /** ⭐ 唯一的"跟随"采样器（见 boot 里的说明） */
     followTimer: null as ReturnType<typeof setInterval> | null,
     /** ⭐ 外部提前调 `play()` 时先记下位置，等这一屏切开再真播（见 play 的说明） */
@@ -529,11 +531,19 @@ Component({
          */
         const hasAudio = !!cur?.audio?.src
         const waited = s.waitAudioSince > 0 ? Date.now() - s.waitAudioSince : 0
-        /** ⚠️ 出错时不继续等（内容可读 + 底部有重试条） */
+        /**
+         * ⚠️⚠️ **只在这句"第一次出声之前"才 loading**（用户 2026-12-07：底部按钮反复闪现）。
+         *
+         * 上一版把判据写成"没在播就 loading" → 用户**暂停/停止**时也会被判成 loading，
+         * 而 loading 又决定底部显隐 ⇒ 底部在"按钮 / 骨架"之间来回闪。
+         * ⇒ 记住"这一句已经出过声"（`startedFor`）：出过声之后，暂停/停止都不再算 loading。
+         */
         const failed = st.status === 'error'
-        const loadingNow = !!cur && hasAudio && !playing && !failed && waited < 3000
+        if (playing && cur) s.startedFor = cur.articleId
+        const needFirstSound = !!cur && s.startedFor !== cur.articleId
+        const loadingNow = !!cur && hasAudio && needFirstSound && !playing && !failed && waited < 3000
         if (loadingNow && s.waitAudioSince === 0) s.waitAudioSince = Date.now()
-        if (playing || !hasAudio || failed || waited >= 3000) s.waitAudioSince = 0
+        if (!loadingNow) s.waitAudioSince = 0
         if (this.data.slideLoading !== loadingNow) patch.slideLoading = loadingNow
         if (playing && cur) {
           const word = this.wordIndexAt(cur, st.positionMs)
@@ -1284,8 +1294,12 @@ Component({
       const list = this.data.slides.slice()
       const incoming = list[active]
       if (incoming) list[active] = { ...incoming, loading: true }
-      /** ⚠️ 不写 slideLoading：由采样器统一派生（见其注释） */
-      this.setData({ slides: list, dockReady: false, dockLoading: true })
+      /**
+       * ⚠️ 不写 `slideLoading` / `dockReady` / `dockLoading`：
+       *    这些都由"这一屏是否就绪"**单一派生**（采样器 + applyDock），
+       *    换屏时手动置一次会和它们打架 —— 那就是底部按钮反复闪现的来源。
+       */
+      this.setData({ slides: list })
       /** 方向：下标变大 = 往下滑（下一句）；变小 = 往上滑（上一句） */
       const direction: 'up' | 'down' = active > prev ? 'up' : 'down'
       const prevId = this.data.slides[active - 1]?.articleId || null
