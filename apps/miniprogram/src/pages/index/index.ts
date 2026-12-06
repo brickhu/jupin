@@ -44,6 +44,8 @@ import { attachAvatarSrc } from '../../lib/cloud-file'
 import { navPadTop } from '../../lib/nav'
 import { ROUTES, go } from '../../lib/route'
 import { newSeed } from '../../lib/playlist-queue'
+import { loadPlayItemInfo, PlayItemError } from '../../lib/play-item'
+import { clearNextBatch, loadNextBatch, saveNextBatch } from '../../lib/next-batch'
 import { flushBehaviors, trackPause, trackSkip } from '../../lib/behaviors'
 import { relTimeText } from '../../lib/time-text'
 import { ensureParticipation, refreshParticipation } from '../../lib/participation'
@@ -372,6 +374,10 @@ function newScratch() {
       avatars: {} as Record<string, { at: number; list: string[] }>,
       /** 录音计时器（页面级四态的计时显示） */
       recTimer: null as ReturnType<typeof setInterval> | null,
+      /** ⭐ 下一批预取是否在飞（防止 onHide 连点重复请求） */
+      prefetchingNext: false,
+      /** ⭐ 连续跳过次数：一句加载失败会自动滑到下一句，但最多连续跳 3 次（防止屏幕狂滑） */
+      skipFails: 0,
       recStartedAt: 0,
       /** 抹除确认框是否已经开着（防重入） */
       discardModalOpen: false,
@@ -1071,10 +1077,46 @@ Page({
     void this.fill()
   },
 
+  /**
+   * ⭐⭐ **离开页面 / 切后台时，把"下一批"备好并落盘**（用户 2026-12-06 问的"退出时预取"）。
+   *
+   * ⚠️ 事件选择：
+   *   · 页面 `onHide`（跳二级页）—— 可靠；
+   *   · App 进后台（`wx.onAppHide`）—— 也能跑，但小程序在后台几秒后网络会被挂起，
+   *     所以这里只做"发出去就完"，不依赖它一定成功。
+   * ⚠️ 拉的是 `playlistNext`（**还没展示过**的那一段），落进 `next-batch` 缓存；
+   *    下次打开先用它秒开，再后台换新 seed 追加（落点永远是第 0 条）。
+   */
+  async prefetchNextBatch(): Promise<void> {
+    if (!this.data.hasMore || !this.scratch.playlistNext) return
+    if (this.scratch.prefetchingNext) return
+    this.scratch.prefetchingNext = true
+    try {
+      const page = await fetchPlaylist({
+        seed: this.scratch.playlistSeed,
+        cursor: this.scratch.playlistNext,
+        limit: 10,
+        ...(this.data.category ? { tag: this.data.category } : {}),
+      })
+      if (page.items.length > 0) {
+        saveNextBatch({ cards: page.items, seed: this.scratch.playlistSeed, cursor: page.cursor })
+        /** 顺手把这批的第一句的数据备齐（下次打开就是"5 份齐全"的状态） */
+        const first = page.items[0]
+        if (first?.articleId) void loadPlayItemInfo(first.articleId, { preload: true }).catch(() => undefined)
+      }
+    } catch {
+      /* 预取失败无所谓：下次打开时再拉 */
+    } finally {
+      this.scratch.prefetchingNext = false
+    }
+  },
+
   onHide() {
     flushSeen()
     void this.flushViews()
     void flushBehaviors()
+    /** ⭐ 离开时把下一批备好（见 prefetchNextBatch） */
+    void this.prefetchNextBatch()
     /**
      * ⭐ **离开本页 = 暂停，不是停掉**（用户 2026-12-05 定）：
      *    位置保留，回到本页时仍停在暂停处；**不会自动续播** —— 恢复只能点句子空白处。
@@ -1136,6 +1178,19 @@ Page({
      * ⚠️ 冷启动**换新 seed** ⇒ 每次打开是新的一批；同一会话内 seed 不变 ⇒ 翻页不漂移。
      * ⚠️ 分类浏览 = 召回层硬过滤（`tag`），不混入别的分类，也不做"相似标签放宽"。
      */
+    /**
+     * ⭐⭐ **本地优先**（用户 2026-12-06）：上次退出前备好的"下一批"如果还新鲜，
+     *    先铺上 ⇒ 打开即有内容（落点仍是第 0 条），然后再拉新的一批**追加**在后面。
+     * ⚠️ 只铺"下一批"（没展示过的），**不铺展示过的旧队列** ——
+     *    那种快照会把落点顶到第 6 句（用户实测"只刷到 15"）。
+     */
+    const cached = loadNextBatch()
+    if (cached && this.scratch.cards.length === 0) {
+      this.appendCards(cached.cards, { force: true })
+      clearNextBatch()
+      this.setData({ feedReady: true, loadingFeed: false })
+      this.applyChrome()
+    }
     if (!this.scratch.playlistSeed) this.scratch.playlistSeed = newSeed()
     const seed = this.scratch.playlistSeed
     const cards: ArticleCard[] = []
@@ -1207,14 +1262,12 @@ Page({
     this.applyChrome()
     void this.fill()
     /**
-     * ⚠️ 首屏**不设置 `slideLoading`**：那是"这一屏只画转圈"的开关，
-     *    开机时把已经拿到的句子藏起来、只显示 spinner，是最亏的等待。
+     * ⭐⭐ **B 口径**（用户 2026-12-06 定）：5 份数据齐了才展示。
+     *    ⇒ 先按"内存里齐不齐"决定这一屏要不要转圈；不齐就交给
+     *      `playSlide → loadPlayItemInfo` 拉齐（最多 1.2s 次要数据超时）。
      */
-    const firstAudio = this.data.slides[this.data.active]?.audio
-    if (firstAudio?.full && !hasLocalAudio(firstAudio.full, firstAudio.kind)) {
-      /** 后台预热：不 await，失败也不影响（playSlide 会复用这次 inflight） */
-      void preloadAudioNow(firstAudio.full)
-    }
+    const firstId = this.data.slides[this.data.active]?.articleId ?? ''
+    this.setData({ slideLoading: !!firstId && !this.itemReady(firstId) })
     /**
      * ⭐ **进入首屏就自动播当前这一屏的标准音**（用户 2026-12-03 定）。
      *
@@ -1721,6 +1774,31 @@ Page({
   },
 
   /**
+   * ⭐⭐ **这一句的 5 份数据都齐了吗**（用户 2026-12-06 选 **B**：齐了才展示）。
+   *
+   * 判据全部只看**内存**（store / 本地音频 / 内存缓存），不发请求：
+   *   ① 详情（词表 / 时间戳）  → `store.articleDetail`
+   *   ② 标准音                → `hasLocalAudio`
+   *   ③ 我的参与记录          → `me.participationOf().loaded`
+   *   ④ 参与人数 + ⑤ 收藏人数 → `store.articleStats` / `articleFavoriteCounts`
+   *
+   * ⚠️ 缺任何一份 ⇒ 这一屏先显示 loading（`slideLoading`），
+   *    由 `loadPlayItemInfo` 拉齐后再切开（见 playSlide）。
+   */
+  itemReady(articleId: string): boolean {
+    if (!articleId) return false
+    const detail = me.getArticleDetail(articleId)
+    if (!detail) return false
+    const audio = detail.audio
+    if (audio?.full && !hasLocalAudio(audio.full, audio.kind)) return false
+    if (!me.participationOf(articleId).loaded) return false
+    if (me.getArticleStats(articleId) === null) return false
+    /** ⑤ 收藏人数（null = 还没数过） */
+    if (me.getFavoriteCount(articleId) === null) return false
+    return true
+  },
+
+  /**
    * ⭐⭐ **底部胶囊里的分数滚动**（用户 2026-12-06）。
    *
    * ⚠️⚠️ 第一版是 JS 每 16ms 插值 setData —— 用户评价"很生硬"，而且那是**逐帧跨层通信**，
@@ -1877,7 +1955,12 @@ Page({
      *    ⇒ 只要**还没落到本地**，就是未就绪，就转圈（**不锁滑动**）。
      * ⚠️ 已缓存（`hasLocalAudio`）时仍然不闪 spinner —— 相邻预取让大多情况走这一支。
      */
-    const needAudio = !!audio?.full && !hasLocalAudio(audio.full, audio.kind)
+    /**
+     * ⭐ B 口径（用户 2026-12-06）：这一屏要显示的 5 份数据齐了才展示，
+     *    不齐就先画 loading（`sl-load`），由 playSlide 拉齐后再切开。
+     * ⚠️ 以前这里只看"音频在不在本地"，所以会出现"句子先出来、按钮/人数还是空的"。
+     */
+    const needAudio = !this.itemReady(String(this.data.slides[active]?.articleId ?? ''))
     /**
      * ⚠️⚠️ **这里只显示 spinner，绝不因此禁滑**（用户 2026-12-05 第 N 次报"滑不动"）。
      *
@@ -2029,12 +2112,14 @@ Page({
     const at = this.data.active
     for (const idx of [at + 1, at - 1]) {
       const s = this.data.slides[idx]
-      if (!s || s.kind !== 'story') continue
-      const audio = s.audio
-      if (!audio?.full) continue
-      if (hasLocalAudio(audio.full, audio.kind) || isAudioLoading(audio.full, audio.kind)) continue
-      void ensureLocalAudio(audio.full, audio.kind).catch(() => {
-        /* 预取失败不影响当前播放；滑过去时再走一次 loading */
+      if (!s || s.kind !== 'story' || !s.articleId) continue
+      /**
+       * ⭐ **B 口径下的预取 = 连参与/统计一起备好**（用户 2026-12-06）：
+       *    这样滑到下一句时 5 份数据都已就绪，`itemReady()` 直接为真，不再转圈。
+       * ⚠️ 统一走 `loadPlayItemInfo`，不再各自 ensureLocalAudio —— 一处入口。
+       */
+      void loadPlayItemInfo(s.articleId, { preload: true }).catch(() => {
+        /* 预取失败不影响当前播放；滑过去时会再走一次（那时失败才会 toast + 跳过） */
       })
     }
   },
@@ -2057,7 +2142,7 @@ Page({
       const env =
         t && Array.isArray(t.items) && t.items.length > 0
           ? {
-              starts: t.items.map((it) => it.startMs),
+              starts: t.items.map((it: { startMs: number }) => it.startMs),
               frameMs: Number(t.frameMs) || 0,
               levels: Array.isArray(t.levels) ? t.levels : [],
             }
@@ -2080,14 +2165,11 @@ Page({
   async playSlide(index: number, opts: { silent?: boolean } = {}) {
     const slide = this.data.slides[index]
     const full = slide?.audio?.full
-    if (!slide || !full) {
-        return
-    }
+    if (!slide || !full) return
     const id = slide.articleId
     /** 已经在放这一句 ⇒ 当作"停"（点一下正在播的那句） */
     if (playerState().articleId === id && playerState().status === 'playing') {
       stopPlayer()
-      /** ⚠️ 这条提前 return 也必须解锁，否则滑动会被永久禁用 */
       return
     }
     if (this.data.loadingId === id) {
@@ -2095,25 +2177,33 @@ Page({
       return
     }
     const seq = ++this.scratch.soundSeq
-    /** 重新开始取音 ⇒ 先清掉上一次的失败提示 */
     this.setData({ loadingId: id, audioError: '' })
     try {
       /**
-       * ⚠️⚠️ **别等时间戳**（用户 2026-12-06：真机加载太慢）：
-       *    `ensureTiming` 是一次句子详情请求，一个完整 RTT 被算进了"多久出声"。
-       *    有缓存就用缓存，没有就**先按等分估算开播**，详情回来后再换成真时间戳
-       *    （见 player 的 updateTrackTiming）。
+       * ⭐⭐ **一句的完整数据走同一个入口**（用户 2026-12-06 定的 `loadPlayItemInfo`）：
+       *    详情 + 标准音（关键，失败会抛），参与/统计在内部并发补（次要，失败不抛）。
+       *
+       * ⚠️⚠️ 详情里**已经带 `audio.timing`**（迁移 0085 起时间戳存 `articles.timing`）
+       *    ⇒ 这里不再单独发一次"取时间戳"的请求，少一个 RTT。
        */
-      const cached = this.scratch.timing[id]
-      const src = await ensureLocalAudio(full, slide.audio!.kind)
-      const env = cached ?? null
-      if (cached === undefined) {
-        void this.ensureTiming(id).then((env2: { starts: number[]; frameMs: number; levels: number[] } | null) => {
-          if (env2) updateTrackTiming(id, env2)
-        })
-      }
-      if (!src) throw new Error('拿不到标准音')
+      const info = await loadPlayItemInfo(id, { withAudio: true })
       if (seq !== this.scratch.soundSeq || this.data.loadingId !== id) return
+      const src = info.audioSrc
+      if (!src) throw new PlayItemError('标准音没准备好')
+
+      /** 时间戳：详情里带了就用（顺手塞进本页缓存，下次零请求） */
+      const t = info.detail.audio?.timing
+      const env =
+        t && Array.isArray(t.items) && t.items.length > 0
+          ? {
+              starts: t.items.map((it: { startMs: number }) => it.startMs),
+              frameMs: Number(t.frameMs) || 0,
+              levels: Array.isArray(t.levels) ? t.levels : [],
+            }
+          : null
+      if (env) this.scratch.timing[id] = env
+      else if (this.scratch.timing[id] === undefined) this.scratch.timing[id] = null
+
       this.setData({ loadingId: '', slideLoading: false })
       if (seq !== this.scratch.soundSeq) return
       await playTrack({
@@ -2126,13 +2216,39 @@ Page({
         frameMs: env?.frameMs ?? 0,
       })
       this.setData({ playingMine: '', npBreath: !(env && env.levels.length > 0) })
+      this.scratch.skipFails = 0
       this.prefetchNeighbors()
     } catch (err) {
       if (this.data.loadingId === id) this.setData({ loadingId: '' })
       this.setData({ slideLoading: false })
-      if (opts.silent) console.warn('[audio] 首屏自动播放失败：' + ((err as Error).message || ''))
-      else wx.showToast({ title: (err as Error).message || '播放失败', icon: 'none' })
+      this.onPlayItemFailed(err as Error)
     }
+  },
+
+  /**
+   * ⭐⭐ **一句加载失败 ⇒ toast「句子加载失败」+ 自动滑到下一句**（用户 2026-12-06 定）。
+   *
+   * ⚠️ 连续失败**有上限**（`skipFails < 3`）：句库整体挂掉时不能一路狂滑，
+   *    否则屏幕自己在飞。到上限就停下，把错误交还界面（`audioError` → 浮条 + 重试）。
+   * ⚠️ 只在**浏览态**跳：录音/检测/出分期间屏幕不能自己动。
+   */
+  onPlayItemFailed(err: Error): void {
+    wx.showToast({ title: '句子加载失败', icon: 'none' })
+    this.setData({ audioError: err?.message || '句子加载失败' })
+
+    const total = this.data.slides.length
+    const next = this.data.active + 1
+    const canSkip =
+      this.data.phase === 'idle' &&
+      (this.scratch.skipFails ?? 0) < 3 &&
+      next < total &&
+      !!this.data.slides[next]
+    if (!canSkip) return
+
+    this.scratch.skipFails = (this.scratch.skipFails ?? 0) + 1
+    console.warn('[play] 这一句加载失败，自动滑到下一句：' + (err?.message || ''))
+    this.jumpTo(next)
+    void this.playSlide(next, { silent: true })
   },
 
   /**
