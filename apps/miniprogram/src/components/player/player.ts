@@ -946,18 +946,15 @@ Component({
        * ⭐⭐ **检测到新的 `playItemInfo` ⇒ 回到 browsing + 自动播**（用户 2026-12-06 第 3 步）。
        *    只有"换到新的一屏"（reveal）才自动播；同一句的就地刷新不重播。
        */
-      /**
-       * ⭐⭐ **A 方案：播放的"决定权"只在外部（控制器/页面）**（用户 2026-12-07）。
-       *
-       * 组件**不再自己起播**：它只做两件事 ——
-       *   ① 把外部喂来的 `playItemInfo` 渲染出来；
-       *   ② 执行外部发来的指令（`play(from) / pause() / stop()`）。
-       * 之前组件在"数据到达"时也自己播一次，与控制器那次 40ms 的 `play()` 撞车，
-       * 表现为"重播 / 偶发不播 / 时序错乱"。
-       * ⇒ 这里只保留**一个用例**：外部 `play()` 来得太早（这一屏还没就位）时
-       *    记下 `pendingPlayFrom`，等这屏切开后**补播那一次**（外部意图，不是组件自作主张）。
-       */
-      if (s.pendingPlayFrom !== null) {
+      if (reveal && !!info.audio?.src) {
+        const pendingFrom = s.pendingPlayFrom
+        s.pendingPlayFrom = null
+        wx.nextTick(() => {
+          if (s.destroyed) return
+          this.play(pendingFrom ?? 0)
+        })
+      } else if (s.pendingPlayFrom !== null) {
+        /** 外部显式请求过位置（就地刷新场景）：补播它指定的一次 */
         const from = s.pendingPlayFrom
         s.pendingPlayFrom = null
         wx.nextTick(() => {

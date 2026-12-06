@@ -648,27 +648,14 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       /**
        * ⚠️ **界面先展示完，再开声**：组件在 state='browsing' 时做 260ms 的
        *    loading → 主题过渡，立刻出声会"声音抢在界面之前"。
-       * A 方案：起播只由控制器决定（`startCurrent`），组件不再自己播。
        */
-      setTimeout(() => {
-        if (destroyed || seq !== loadSeq) return
-        startCurrent(0)
-      }, 40)
+      /**
+       * ⭐ **不在这里调 play()**（用户 2026-12-06 定的模型）：
+       *    组件检测到新的 `playItemInfo` 会自己回到 browsing 并自动播放本地音频。
+       *    外部再调一次就是"播 0.1 秒又从 0 重播"的来源。
+       */
+      void seq
     }
-  }
-
-  /**
-   * ⭐⭐ **A 方案：播放的决定权只在这里**（用户 2026-12-07）。
-   *
-   * 组件不再自己起播 —— 它只渲染 `playItemInfo` 并执行 `play/pause/stop` 指令。
-   * 于是"什么时候出声"只有这一个入口：数据已落到 browsing 之后调一次。
-   * ⚠️ 已经在播这一句（含暂停）就不重复调：那是"播 0.1s 又重播"的来源。
-   */
-  function startCurrent(fromMs = 0): void {
-    if (destroyed || !current) return
-    const st = playbackState()
-    if (st.articleId === current.articleId && (st.status === 'playing' || st.status === 'paused')) return
-    host.player()?.play?.(fromMs)
   }
 
   /** 当前这一屏的"刷到"记录（节流由 lib/feed-seen 自己做） */
@@ -1321,8 +1308,6 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     pbView = null
     setProps({ playItemInfo: next, playerState: 'browsing', playerPb: null })
     playerState = 'browsing'
-    /** ⭐ A 方案：回到浏览态也要由控制器决定起播（从 pb 返回 = 继续播这一句） */
-    setTimeout(() => startCurrent(0), 40)
     try {
       await refreshParticipation(info.articleId)
     } catch {
