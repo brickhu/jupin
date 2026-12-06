@@ -1,0 +1,119 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+/**
+ * ⚠️ 这组用例把**组件当真的跑一遍**（不是只测纯函数）：
+ *    用桩把 `Component({...})` 的配置抓住，造一个实例，喂 props、触发滑屏事件，
+ *    然后断言组件内部真的走到了"第 1 屏 → 第 2 屏"，而不是被弹回第 1 屏。
+ *
+ * 盯的就是用户 2026-12-06 报的：1 → 2 → 1 → 2 的刷屏。
+ */
+
+const events: { name: string; detail: unknown }[] = []
+let cfg: Record<string, unknown> | null = null
+
+// 播放器引擎全部打桩：这组用例只关心"屏"与事件
+vi.mock('../../lib/audio/play', () => ({
+  playAudioUrl: () => Promise.resolve(),
+  pauseAudio: () => undefined,
+  resumeAudio: () => undefined,
+  stopAudio: () => undefined,
+  stopAndResetAudio: () => undefined,
+  setBufferingHandler: () => undefined,
+  playbackTime: () => 0.6,
+  currentAudioDuration: () => 3,
+  isAudioPlaying: () => true,
+}))
+
+function makeInstance(): Record<string, unknown> {
+  const definition = cfg as unknown as { data: Record<string, unknown>; methods: Record<string, Function> }
+  const data: Record<string, unknown> = JSON.parse(JSON.stringify(definition.data ?? {}))
+  const inst: Record<string, unknown> = { data, is: 'player' }
+  inst.setData = (patch: Record<string, unknown>) => {
+    for (const [k, v] of Object.entries(patch)) {
+      /** 只支持浅层键：组件内部 patch 用的是整条 slides / 标量，够用 */
+      data[k] = v
+    }
+  }
+  inst.triggerEvent = (name: string, detail: unknown) => events.push({ name, detail })
+  inst.selectComponent = () => null
+  for (const [name, fn] of Object.entries(definition.methods ?? {})) {
+    inst[name] = (fn as Function).bind(inst)
+  }
+  return inst
+}
+
+function info(articleId: string, text: string) {
+  return {
+    articleId,
+    text,
+    words: text.split(' '),
+    translation: '',
+    theme: { bg: '#fff', fg: '#111' },
+    audio: { src: articleId + '.mp3', durationMs: 3000, kind: 'us' },
+    timing: null,
+    mine: { joined: false, bestScore: null, rank: null, pending: null },
+    stats: { participants: 0, favorites: 0 },
+    avatars: [],
+    fav: false,
+    fontRpx: 60,
+    title: '',
+  }
+}
+
+beforeEach(() => {
+  events.length = 0
+  cfg = null
+  vi.stubGlobal('Component', (c: Record<string, unknown>) => {
+    cfg = c
+  })
+  vi.stubGlobal('wx', {
+    getMenuButtonBoundingClientRect: () => ({ top: 48, height: 32 }),
+    getWindowInfo: () => ({ windowWidth: 375, windowHeight: 812 }),
+    getSystemInfoSync: () => ({ windowWidth: 375, windowHeight: 812 }),
+    createInnerAudioContext: () => ({
+      onPlay() {}, onEnded() {}, onError() {}, onCanplay() {}, onWaiting() {}, onPause() {},
+      play() {}, pause() {}, stop() {}, destroy() {}, seek() {},
+    }),
+    nextTick: (fn: () => void) => fn(),
+  })
+  vi.resetModules()
+})
+
+describe('player · 滑屏不弹回', () => {
+  it('喂两句、依次划过去：cur 单调前进，不会跳回第 1 屏', async () => {
+    await import('./player')
+    const p = makeInstance()
+    ;(p.boot as () => void)()
+    /** 首屏：loading → browsing */
+    ;(p as never as { setData: (x: object) => void }).setData({})
+    ;(p as { data: Record<string, unknown> }).data.playItemInfo = info('a1', 'one two')
+    ;(p as { data: Record<string, unknown> }).data.state = 'browsing'
+    ;(p.syncFromProps as () => void)()
+    const before = { cur: (p.data as { cur: number }).cur, len: (p.data as { slides: unknown[] }).slides.length }
+    expect(before.cur).toBe(0)
+
+    /** 手势：滑到第 2 屏（组件自己的 change 事件） */
+    ;(p.onSwiperChange as (e: unknown) => void)({ detail: { current: 1 } })
+    const afterSwipe = (p.data as { cur: number }).cur
+    expect(afterSwipe).toBe(1)
+    /** 必须报了 sweeped，并且**带上"落到了哪一句"**（外部据此定位，避免来回刷） */
+    const swept = events.find((e) => e.name === 'sweeped')
+    expect(swept).toBeTruthy()
+    expect((swept?.detail as { current?: string }).current).toBeTypeOf('string')
+
+    /** 控制器把第 2 句喂进来（loading → browsing） */
+    ;(p as { data: Record<string, unknown> }).data.playItemInfo = info('a2', 'three four')
+    ;(p as { data: Record<string, unknown> }).data.state = 'loading'
+    ;(p.syncFromProps as () => void)()
+    ;(p as { data: Record<string, unknown> }).data.state = 'browsing'
+    ;(p.syncFromProps as () => void)()
+
+    const d = p.data as { cur: number; swiperJump: number; slides: { articleId: string }[] }
+    /** ⭐ 核心断言：仍然停在第 2 屏，且第 2 屏就是 a2 */
+    expect(d.cur).toBe(1)
+    expect(d.swiperJump).toBe(1)
+    expect(d.slides[1]?.articleId).toBe('a2')
+    /** 第 1 屏没被覆盖 */
+    expect(d.slides[0]?.articleId).toBe('a1')
+  })
+})

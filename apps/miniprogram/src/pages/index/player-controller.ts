@@ -746,7 +746,14 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   }
 
   // ── 换句（组件 → 外部） ─────────────────────────────────────
-  function onSweeped(detail: { direction?: string; articleId?: string; prev?: string | null; next?: string | null }): void {
+  function onSweeped(detail: {
+    direction?: string
+    articleId?: string
+    /** ⭐ 组件落到的那一屏的句子 id（占位屏为空串） */
+    current?: string
+    prev?: string | null
+    next?: string | null
+  }): void {
     if (destroyed) return
     /** ⚠️ 换句进行中：只记最新方向，等这一轮跑完再处理（见 feeding 的说明） */
     if (feeding) {
@@ -778,10 +785,17 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
      * ⇒ 顺序的真相是**控制器的 cards 下标**：默认 `index ± 1`；
      *    只有当那个位置不存在时才用 id 兜底（它至少能给出一个已加载过的句子）。
      */
+    /**
+     * ⭐⭐ **以组件"落到的那一句"为准**（用户 2026-12-06：1→2→1→2 来回刷）。
+     *
+     * 组件在 `sweeped` 里报 `current`（这一屏的 articleId）。它**就是**用户看到的那一屏，
+     * 拿它去 cards 里定位下标，两边不可能再漂 —— 这一步同时修掉"刷屏回同一句"。
+     * ⚠️ `current` 为空 = 落到了占位屏（还没数据）⇒ 退回 `index ± 1`。
+     */
+    const currentId = String(detail?.current || '')
+    const byCurrent = currentId ? cards.findIndex((c) => c.articleId === currentId) : -1
     const byStep = direction === 'up' ? index + 1 : index - 1
-    const wantedId = String((direction === 'up' ? detail?.next : detail?.prev) || '')
-    const byId = wantedId ? cards.findIndex((c) => c.articleId === wantedId) : -1
-    const target = byStep >= 0 ? byStep : byId
+    const target = byCurrent >= 0 ? byCurrent : byStep
     if (target < 0) return
     if (target >= cards.length) {
       void runFeed(async () => {

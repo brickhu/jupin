@@ -1061,7 +1061,19 @@ Component({
       const direction: 'up' | 'down' = active > prev ? 'up' : 'down'
       const prevId = this.data.slides[active - 1]?.articleId || null
       const nextId = this.data.slides[active + 1]?.articleId || null
-      this.triggerEvent('sweeped', { direction, articleId: leavingId, prev: prevId, next: nextId })
+      /**
+       * ⚠️ **必须把"落到了哪一句"一起报**（用户 2026-12-06：1→2→1→2 的刷屏）。
+       *    只报"离开的那句 + 相邻 id"时，外部只能靠下标推算 —— 连滑/回弹时
+       *    两边一差就会喂错句，表现为来回刷同一两句。
+       *    ⇒ `current` = 这一屏的 articleId（占位屏时是空串，外部据此走下标记）。
+       */
+      this.triggerEvent('sweeped', {
+        direction,
+        articleId: leavingId,
+        current: target.articleId || '',
+        prev: prevId,
+        next: nextId,
+      })
       this.triggerEvent('loading', { articleId: target.articleId })
     },
 
