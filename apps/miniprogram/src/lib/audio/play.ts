@@ -305,8 +305,17 @@ export function playAudioUrl(
          *      不会出现"seek 太早导致这句播不出来"那个老问题）。
          */
         a.startTime = 0
+        /**
+         * ⚠️⚠️ **无条件 seek(0)**（用户 2026-12-06：回刷把上一条的进度带过去）。
+         *
+         * 原来是 `if (currentTime > 0.05) seek(0)` —— 而这类机型 `currentTime`
+         * **恒读 0**（声音在放也读不到），条件永不成立 ⇒ 复位被跳过
+         * ⇒ 新的一句从上一句的位置起播，界面也按那个位置高亮「部分单词」。
+         * ⇒ 每次整条播放都在 canplay 之后无条件 seek(0)（此时音频已就绪，
+         *    不会触发"seek 太早导致这句播不出来"那个老问题）。
+         */
         try {
-          if (Number(a.currentTime) > 0.05) a.seek(0)
+          a.seek(0)
         } catch {
           /* 个别版本 seek 会抛，忽略：startTime=0 已经是兜底 */
         }
