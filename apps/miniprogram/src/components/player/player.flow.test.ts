@@ -115,5 +115,17 @@ describe('player · 滑屏不弹回', () => {
     expect(d.slides[1]?.articleId).toBe('a2')
     /** 第 1 屏没被覆盖 */
     expect(d.slides[0]?.articleId).toBe('a1')
+
+    /**
+     * ⭐⭐ **开播之后，界面的高亮输入必须立刻是对的**（用户 2026-12-06：
+     *    自动播放时逐词不亮，点一下屏幕（暂停/继续）才亮 —— 说明"播放状态"
+     *    没被送到界面，或者被别的 setData 覆盖了）。
+     */
+    ;(p.play as (from?: number) => void)(0)
+    await new Promise((r) => setTimeout(r, 200))
+    const hi = p.data as { stdPlayingId: string; activeWord: number; paused: boolean }
+    expect(hi.stdPlayingId).toBe('a2')
+    expect(hi.paused).toBe(false)
+    expect(hi.activeWord).toBeGreaterThanOrEqual(0)
   })
 })

@@ -225,6 +225,8 @@ function mmss(ms: number): string {
 
 function newScratch() {
   return {
+    /** ⭐ 外部提前调 `play()` 时先记下位置，等这一屏切开再真播（见 play 的说明） */
+    pendingPlayFrom: null as number | null,
     /** ⭐ 手指是否还在屏上：`transition` 只在 true 时对外报 touchmove（见 onFeedTransition） */
     gestureActive: false,
     /** 生命周期是否已经跑过（观察者可能早于 attached） */
@@ -626,6 +628,15 @@ Component({
       s.awaiting = ''
       s.item = info
       this.applyInfoToCurrent(info, true)
+      /** ⭐ 之前那次 `play()` 被"还没就位"挡下 ⇒ 现在补上（并且只补一次） */
+      const from = s.pendingPlayFrom
+      if (from !== null) {
+        s.pendingPlayFrom = null
+        wx.nextTick(() => {
+          if (s.destroyed) return
+          this.play(from)
+        })
+      }
     },
 
     /** 覆盖态：录音四态 / pb 的渲染数据 */
@@ -867,8 +878,26 @@ Component({
      */
     play(fromMs = 0): void {
       const info = this.data.scratch.item
-      /** ⚠️ 只在浏览态出声：录音 / 检测 / pb 期间外部误调也不能打断那套流程 */
-      if (!info || info.ending || this.data.phase !== 'idle' || this.data.slideLoading) return
+      /**
+       * ⚠️⚠️ **外部调 `play()` 的时刻可能比 props 落定更早**（用户 2026-12-06：
+       *    自动播放时逐词不亮，点一下屏幕暂停/继续才亮）。
+       *
+       * 控制器是 `setData({playItemInfo, state})` 之后 ~40ms 调 `play()`，但在真机上
+       * 属性观察者 / 渲染是异步的：这一刻组件里可能还是**上一句**的 item，或者
+       * `slideLoading` 还没落成 false ⇒ 直接 return ⇒ 没开播；而声音是后面某个
+       * 时机才起来的（于是播放器有状态、界面没收到翻转）。
+       * ⇒ 这里把"要播"记下来，等 `applyBrowsing` 把这一屏切开时再真正开始。
+       */
+      const ready =
+        !!info &&
+        !info.ending &&
+        this.data.phase === 'idle' &&
+        !this.data.slideLoading &&
+        this.data.slides[this.data.cur]?.articleId === info.articleId
+      if (!ready) {
+        this.data.scratch.pendingPlayFrom = Math.max(0, Number(fromMs) || 0)
+        return
+      }
       const src = info.audio?.src
       if (!src) {
         this.setData({ audioError: '这一句没有标准音' })
