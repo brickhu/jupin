@@ -114,6 +114,14 @@ export function currentAudioDuration(): number {
  */
 let activeSrc = ''
 
+/**
+ * ⭐ **"复位完成"的一次性回调**（`onSeeked`）。
+ * 单实例方案里，换源后的起播要等 `seek(0)` 真正完成再 `play()` ——
+ * 这样才不会出现"新句从上一句的位置起播"，也不与 `src` 赋值挤在同一拍（会报错）。
+ */
+let onSeekedOnce: (() => void) | null = null
+let seekedBound = false
+
 export function currentAudioSrc(): string {
   return activeSrc
 }
@@ -141,22 +149,23 @@ export function currentAudioSrc(): string {
  *   ① 新实例**创建后立刻挂全部回调**（onPlay/onPause/onTimeUpdate），不再丢；
  *   ② 旧实例**马上 destroy**（同时最多一个，不会累积到平台上限）。
  */
-function resetForNewSrc(): void {
+/**
+ * ⭐⭐ **换源准备（单实例方案）**（用户 2026-12-07：不要反复创建 InnerAudioContext）。
+ *
+ * 只做"把当前实例停下来并标记需要复位"，**不销毁、不重建**：
+ *   · 实例回调只绑一次 ⇒ 永远不会丢（这是当年换成"重建实例"的原因）；
+ *   · 复位的真正动作放到 `canplay` 之后（见 `playAudioUrl` 的加载握手），
+ *     因为在这之前 `seek` / `startTime` 都不可靠。
+ */
+function prepareSrcChange(): void {
   clearStopTimer()
-  if (audio) {
-    try {
-      audio.stop()
-    } catch {
-      /* 已经不在播 */
-    }
-    try {
-      audio.destroy()
-    } catch {
-      /* 个别版本 destroy 会抛，忽略 */
-    }
-    audio = null
+  const a = context()
+  installHandlers(a)
+  try {
+    a.stop()
+  } catch {
+    /* 已经不在播 */
   }
-  installHandlers(context())
 }
 
 export function playbackTime(): number {
@@ -292,7 +301,9 @@ export function playAudioUrl(
    * ⭐ **整条播放且来源换了 ⇒ 复位（不换实例）**，见 `resetForNewSrc` 的说明。
    * ⚠️ 区间播放（点词）沿用当前实例：它刚播完同一个文件，位置还在里面。
    */
-  if (!segment && activeSrc !== src) resetForNewSrc()
+  /** ⭐ 换源（单实例）：只准备复位，真正的 seek 在 canplay 之后做 */
+  const srcChanged = !segment && activeSrc !== src
+  if (srcChanged) prepareSrcChange()
   const a = context()
   // ⚠️ 先清上一次的「到点停」（见文件头：不清会掐断**这次**播放）
   clearStopTimer()
@@ -332,32 +343,44 @@ export function playAudioUrl(
        *    ⚠️ 不加这一句，`stop()` 之后它照样会播出来 ✓✓
        */
       if (myGen !== generation) return
-      if (!segment) {
-        /**
-         * ⚠️⚠️ **同一实例换源后 currentTime 可能仍停在上一句的位置**（用户 2026-12-06：
-         *    句子 1 播到 0.5s、刷到句子 2 时从 0.5s 开始）。
-         *    `stop()` + `startTime = 0` + 换 `src` 在某些机型上不够 ——
-         *    ⇒ 在 **canplay 之后、play 之前**再 `seek(0)` 一次（此时音频已就绪，
-         *      不会出现"seek 太早导致这句播不出来"那个老问题）。
-         */
+      /** 起播（统一走 startWhenBuffered：本地文件立即播、远端流等缓冲完） */
+      const start = () => {
+        if (myGen !== generation) return
+        startWhenBuffered(a, () => myGen === generation, /^https?:/i.test(src))
+      }
+      /**
+       * ⭐⭐ **整条播放换源 ⇒ 加载握手**（用户 2026-12-07：单实例方案）。
+       *
+       * 顺序必须是：canplay（新文件就绪）→ `seek(0)` → **等 `onSeeked`** → `play()`。
+       *   · 在 canplay 之前 seek/startTime 都不可靠 ⇒ 位置会带到新句上（0.5s 那个 bug）；
+       *   · seek 与 `play()` 挤在同一拍，真机会直接报错（`errCode -1`）。
+       * ⚠️ 兜底：200ms 内没等到 `onSeeked`（个别机型不回调）也起播，不卡住。
+       */
+      if (!segment && srcChanged) {
         a.startTime = 0
-        /**
-         * ⚠️⚠️ **无条件 seek(0)**（用户 2026-12-06：回刷把上一条的进度带过去）。
-         *
-         * 原来是 `if (currentTime > 0.05) seek(0)` —— 而这类机型 `currentTime`
-         * **恒读 0**（声音在放也读不到），条件永不成立 ⇒ 复位被跳过
-         * ⇒ 新的一句从上一句的位置起播，界面也按那个位置高亮「部分单词」。
-         * ⇒ 每次整条播放都在 canplay 之后无条件 seek(0)（此时音频已就绪，
-         *    不会触发"seek 太早导致这句播不出来"那个老问题）。
-         */
+        let done = false
+        const finish = (): void => {
+          if (done) return
+          done = true
+          onSeekedOnce = null
+          start()
+        }
+        onSeekedOnce = finish
+        setTimeout(finish, 200)
         try {
           a.seek(0)
         } catch {
-          /* 个别版本 seek 会抛，忽略：startTime=0 已经是兜底 */
+          finish()
+          return
         }
+        /**
+         * ⚠️ 平台/测试桩可能没有 `onSeeked` ⇒ 等不到回调，别把起播卡住：
+         *    这种情况下 seek 已经发出，直接起播（200ms 兜底只是双保险）。
+         */
+        if (typeof (a as unknown as { onSeeked?: unknown }).onSeeked !== 'function') finish()
+        return
       }
-      /** ⭐ 起播统一走 startWhenBuffered：本地文件立即播、远端流等缓冲完 */
-      startWhenBuffered(a, () => myGen === generation, /^https?:/i.test(src))
+      start()
     })
     a.onPlay(() => {
       // ⭐ 真的出声了 —— 区间播放从这里开始计时
