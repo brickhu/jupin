@@ -44,6 +44,8 @@ function newScratch() {
     catsLoading: false,
     /** 是否已经出现过可展示内容（页面级 loading 只允许在它之前兜底一次） */
     sawReady: false,
+    /** ⭐ 页面启动时刻（首屏 1.5s 内静默 toast，见 toast 实现） */
+    bootAt: 0,
     /** 页面级 loading 的延迟兜底定时器 */
     bootTimer: null as ReturnType<typeof setTimeout> | null,
     /** 这一轮手势里导航条是否已经淡出过（过阈值 ⇒ 0%，落屏后再恢复） */
@@ -146,6 +148,8 @@ Page({
 
   onLoad(options?: Record<string, string | undefined>) {
     this.data.scratch = newScratch()
+    /** ⭐ 页面启动时刻（首屏 1.5s 内静默 toast，见下方 toast 实现） */
+    this.data.scratch.bootAt = Date.now()
     const controller = createPlayerController({
       setData: (patch: Record<string, unknown>) => {
         this.setData(patch)
@@ -172,7 +176,16 @@ Page({
       },
       player: () => this.selectComponent('#player') as PlayerHandle | null,
       toast: (text: string) => {
-        if (text) wx.showToast({ title: text, icon: 'none' })
+        /**
+         * ⚠️ **首屏头 1.5s 内的 toast 静默**（用户 2026-12-07：真机首句加载时
+         *    会闪一个黑色小条，内容看不清）。
+         *    冷启动阶段网络/身份查询偶发失败会走到这里（"连不上服务" / 身份重试），
+         *    但内容其实照常加载 —— 弹一个一闪而过的黑条只会让用户以为出错了。
+         *    真正的失败仍然体现在对应的界面态上（句子面板 / 骨架 / 重试条）。
+         */
+        if (!text) return
+        if (Date.now() - this.data.scratch.bootAt < 1500) return
+        wx.showToast({ title: text, icon: 'none' })
       },
       checked: () => {
         void this.onChecked()
