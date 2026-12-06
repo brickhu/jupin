@@ -228,6 +228,8 @@ function mmss(ms: number): string {
 
 function newScratch() {
   return {
+    /** ⭐ 上一次写 activeWord 时用的 articleId（换句才允许重置/回退） */
+    awFor: '',
     /** ⭐ 外部提前调 `play()` 时先记下位置，等这一屏切开再真播（见 play 的说明） */
     pendingPlayFrom: null as number | null,
     /** ⭐ 手指是否还在屏上：`transition` 只在 true 时对外报 touchmove（见 onFeedTransition） */
@@ -469,10 +471,21 @@ Component({
          * 先后写一次就表现为"词块先亮 A 又亮 B"的抖动。
          * ⇒ 现在：**播放中按 `positionMs` 算**、**停播清成 -1**，除此以外任何地方都不写。
          */
-        if (st.status === 'playing' && item) {
+        if (st.status === 'playing' && item && item.articleId === st.articleId) {
+          /**
+           * ⚠️⚠️ **两条限制，缺一就会"抖动两次"**（用户 2026-12-06）：
+           *  ① **item 必须就是正在播的这一句**：换屏瞬间 `scratch.item` 可能还是上一句，
+           *     用它算出来的下标是"上一句的第几个词"，写进去就会看到词块跳一下再跳回来；
+           *  ② **同一句之内只许前进**：位置偶发回退（暂停/恢复、`positionMs` 重置）
+           *     都不该让高亮往回跳。
+           */
           const word2 = this.wordIndexAt(item, st.positionMs)
-          if (this.data.activeWord !== word2) this.setData({ activeWord: word2 })
+          const sameArticle = s.awFor === item.articleId
+          const next = sameArticle ? Math.max(this.data.activeWord, word2) : word2
+          if (s.awFor !== item.articleId) s.awFor = item.articleId
+          if (this.data.activeWord !== next) this.setData({ activeWord: next })
         } else if (st.status === 'idle') {
+          s.awFor = ''
           if (this.data.activeWord !== -1) this.setData({ activeWord: -1 })
         }
         const patch: Record<string, unknown> = {
@@ -740,10 +753,21 @@ Component({
       const list = this.data.slides.slice()
       const at = Math.min(this.data.cur, Math.max(0, list.length - 1))
       const slide = this.buildSlide(info)
+      /**
+       * ⚠️⚠️ **不要用"整条数组替换"来更新这一屏**（用户 2026-12-06：词块抖动两次）。
+       *    `setData({ slides: list })` 会让 swiper 里所有 `swiper-item` 重新渲染 ——
+       *    正在放大的那个词的 `animation` 会**从头再播一次** ⇒ 看起来就是"抖一下"。
+       *    换屏时会有好几次这样的数组替换（loading 标记一次、真正填数据一次…），
+       *    于是抖动两三次。
+       * ⇒ 这里只改**当前这一项**（组件内部的 data，路径 setData 完全安全），
+       *    swiper 结构不变，其它节点不会重建。
+       */
       list[at] = slide
       /** ⚠️ 新的一句揭开后：给它后面补一个占位屏，这样还能继续往上滑 */
+      let grew = false
       if (reveal && !info.ending && at === list.length - 1) {
         list.push(this.newPlaceholder())
+        grew = true
       }
       /** 内存护栏：窗口过大就从队首丢最老的（不丢掉正在看的那一屏） */
       let cur = at
@@ -759,7 +783,7 @@ Component({
         ? { bg: '#ffffff', fg: '#131311' }
         : { bg: info.theme.bg, fg: info.theme.fg }
       const patch: Record<string, unknown> = {
-        slides: list,
+        ...(grew ? { slides: list } : { ['slides[' + at + ']']: slide }),
         cur,
         slideLoading: false,
         onEnding: !!info.ending,

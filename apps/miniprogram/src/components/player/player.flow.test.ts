@@ -41,7 +41,16 @@ function makeInstance(): Record<string, unknown> {
   const inst: Record<string, unknown> = { data, is: 'player' }
   inst.setData = (patch: Record<string, unknown>) => {
     for (const [k, v] of Object.entries(patch)) {
-      /** 只支持浅层键：组件内部 patch 用的是整条 slides / 标量，够用 */
+      /**
+       * ⚠️ 组件会用 `slides[3]` 这种**路径键**做局部更新（避免整条数组替换导致
+       *    动画重播）。测试宿主必须支持，否则断言会读到没更新的旧值。
+       */
+      const m = /^(\w+)\[(\d+)\]$/.exec(k)
+      if (m) {
+        const arr = data[m[1]] as unknown[]
+        if (Array.isArray(arr)) arr[Number(m[2])] = v
+        continue
+      }
       data[k] = v
     }
   }
