@@ -5,7 +5,7 @@
   <nav-bar wx:if="{{phase === 'idle'}}" id="nav" title="{{navTitle}}" dropdown="{{true}}" left="avatar"
              opacity="{{chromeOpacity}}" anim="{{chromeAnim}}"
              ring-pct="{{energyPct}}" streak-days="{{streakDays}}" streak-done="{{streakDone}}"
-             title-style="color:{{activeFg}}" bind:titleTap="onOpenCategory"
+             title-style="color:{{phase !== 'idle' ? 'var(--tk-page-on, #131311)' : activeFg}}" bind:titleTap="onOpenCategory"
              bind:barDoubleTap="onBackToLatest" />
   <view wx:else class="rc-head" style="padding-top:{{rcHeadTop}}px;height:{{rcHeadH}}px">
     <view class="rc-head-in">
@@ -44,7 +44,7 @@
           </view>
         </view>
       </view>
-      <view wx:else class="sl" style="background:{{phase === 'idle' && !item.loading && index === active ? item.bg : activeBg}};color:{{phase === 'idle' && !item.loading && index === active ? item.fg : activeFg}};padding-top:{{navTop}}px"
+      <view wx:else class="sl" style="background:{{phase !== 'idle' ? 'var(--tk-page, #ffffff)' : (!item.loading && index === active ? item.bg : activeBg)}};color:{{phase !== 'idle' ? 'var(--tk-page-on, #131311)' : (!item.loading && index === active ? item.fg : activeFg)}};padding-top:{{navTop}}px"
             data-i="{{index}}" bindtap="onSlideTap">
         <!-- ⭐ 这一屏的标准音还在取 ⇒ 空空的系统底色 + 居中转圈（用户 2026-12-03 定） -->
         <!--

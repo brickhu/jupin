@@ -27,7 +27,13 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  /* ⭐ 句子主题 ⇄ 系统默认（录音/检测/出分）的底色与文字色做过渡（用户 2026-12-01 定） */
+  /**
+   * ⭐ **一条过渡覆盖三种切换**（用户 2026-12-01 / 12-03 / 12-06 定，别再加第二条）：
+   *    · loading 屏 → 句子主题（切屏）；
+   *    · 句子主题 ⇄ **系统默认**（录音 / 已录 / 检测中 / pb 这四个态）；
+   *    · 同一句内主题变化（换主题色时）。
+   * ⚠️ 多个 .sl 规则各写一条 transition 是错的：后写的赢，前面那条等于没写。
+   */
   transition: background-color 280ms ease, color 280ms ease;
 }
 
@@ -75,8 +81,6 @@
 
 /* 英文正文：逐词渲染（点词查释义），衬线体；词间靠 margin（<text> 会吃掉尾随空格） */
 .sl-words { display: flex; flex-wrap: wrap; }
-/* ⭐ 主题色过渡：加载完成时从系统底色渐变到句子自己的 theme（用户 2026-12-03 定） */
-.sl { transition: background-color 260ms ease, color 260ms ease; }
 /*
  * ⭐ 正文淡入（用户 2026-12-05 定）：loading 屏 → 句子，
  *    内容 0% → 100% 淡入，同时 .sl 的底色由系统色过渡到句子主题（那条 transition 已有）。
