@@ -46,9 +46,11 @@ function makeInstance(): Record<string, unknown> {
        *    动画重播）。测试宿主必须支持，否则断言会读到没更新的旧值。
        */
       const m = /^(\w+)\[(\d+)\]$/.exec(k)
-      if (m) {
-        const arr = data[m[1]] as unknown[]
-        if (Array.isArray(arr)) arr[Number(m[2])] = v
+      const key = m?.[1]
+      const idx = m?.[2]
+      if (key !== undefined && idx !== undefined) {
+        const arr = data[key] as unknown[]
+        if (Array.isArray(arr)) arr[Number(idx)] = v
         continue
       }
       data[k] = v
