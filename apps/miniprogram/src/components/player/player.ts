@@ -228,10 +228,8 @@ function mmss(ms: number): string {
 
 function newScratch() {
   return {
-    /** ⭐ 这一句在等"引擎出声"后才揭开（见 applyInfoToCurrent 的说明） */
-    revealPending: '',
-    /** 开始等音频的时刻（用于 3s 兜底，见采样器） */
-    revealAt: 0,
+    /** ⭐ 这一屏开始"等音频"的时刻（0 = 没在等；3s 超时兜底，见采样器） */
+    waitAudioSince: 0,
     /** ⭐ 唯一的"跟随"采样器（见 boot 里的说明） */
     followTimer: null as ReturnType<typeof setInterval> | null,
     /** ⭐ 外部提前调 `play()` 时先记下位置，等这一屏切开再真播（见 play 的说明） */
@@ -464,7 +462,6 @@ Component({
         const patch: Record<string, unknown> = {}
 
         if (st.status === 'playing' || st.status === 'paused') {
-          patch.slideLoading = false
           patch.npBuffering = false
         }
         if (st.status === 'playing') {
@@ -521,30 +518,23 @@ Component({
         const patch: Record<string, unknown> = {}
         if (this.data.playing !== playing) patch.playing = playing
         /**
-         * ⭐ **引擎真的出声了 ⇒ 揭开这一屏**（配合上面的"等音频"）。
-         *    只对"等着揭开的这一句"生效，且只揭一次。
+         * ⭐⭐⭐ **`slideLoading` 也由这里单一派生**（用户 2026-12-07：总是局部修补，
+         *    不关注整体 —— 这就是那条整体缺陷）。
+         *
+         * 判据只有一条：**这一句还没出声、且有音频、也没等太久 ⇒ 就是 loading。**
+         *   · 出声了 ⇒ 揭开；
+         *   · 没有音频（收尾屏 / 没标准音）⇒ 立刻揭开（本来也没有声音可等）；
+         *   · 等了 3s 还没声 ⇒ 兜底揭开（否则永远转圈）。
+         * ⚠️ 其它任何地方**都不许再写 `slideLoading`**（那正是四个写入点互相覆盖的根源）。
          */
-        if (playing && s.revealPending && cur && s.revealPending === cur.articleId) {
-          s.revealPending = ''
-          s.revealAt = 0
-          patch.slideLoading = false
-        } else if (s.revealPending) {
-          /**
-           * ⚠️ **等音频期间必须是 loading**（用户 2026-12-07：部分句子会出现
-           *    "词块全黑 1 秒后才有声音"）。
-           *    原因是揭开时机在某些路径上被提前执行（`slideLoading` 被别处清零），
-           *    于是先露出正文、又没有 `playing` ⇒ 所有词都是 100%（看起来全黑）。
-           * ⇒ 这里每一帧都**重新压住** loading，直到真的出声。
-           * ⚠️ 同时给 3s 兜底：个别句子一直出不了声时，也不能永远停在 loading。
-           */
-          if (!this.data.slideLoading) patch.slideLoading = true
-          s.revealAt = s.revealAt || Date.now()
-          if (Date.now() - s.revealAt > 3000) {
-            s.revealPending = ''
-            s.revealAt = 0
-            patch.slideLoading = false
-          }
-        }
+        const hasAudio = !!cur?.audio?.src
+        const waited = s.waitAudioSince > 0 ? Date.now() - s.waitAudioSince : 0
+        /** ⚠️ 出错时不继续等（内容可读 + 底部有重试条） */
+        const failed = st.status === 'error'
+        const loadingNow = !!cur && hasAudio && !playing && !failed && waited < 3000
+        if (loadingNow && s.waitAudioSince === 0) s.waitAudioSince = Date.now()
+        if (playing || !hasAudio || failed || waited >= 3000) s.waitAudioSince = 0
+        if (this.data.slideLoading !== loadingNow) patch.slideLoading = loadingNow
         if (playing && cur) {
           const word = this.wordIndexAt(cur, st.positionMs)
           if (this.data.activeWord !== word) patch.activeWord = word
@@ -554,11 +544,6 @@ Component({
           const breath = !(cur.timing && cur.timing.levels.length > 0)
           if (this.data.npBreath !== breath) patch.npBreath = breath
         } else {
-          /** ⚠️ 等音频时出错 ⇒ 不能永远停在 loading（内容至少可读） */
-          if (s.revealPending && st.status === 'error') {
-            s.revealPending = ''
-            patch.slideLoading = false
-          }
           if (this.data.npLevel !== 0) patch.npLevel = 0
           if (st.status === 'idle' && this.data.activeWord !== -1) patch.activeWord = -1
         }
@@ -677,7 +662,6 @@ Component({
       const articleId = info?.articleId ?? ''
       s.awaiting = articleId
       const patch: Record<string, unknown> = {
-        slideLoading: true,
         dockReady: false,
         dockLoading: true,
         onEnding: false,
@@ -832,12 +816,16 @@ Component({
        *    真机的等待来自"重建实例 + 本地文件解码/canplay"（模拟器几乎为 0）。
        *    ⚠️ 没有音频的屏（收尾屏等）照旧直接揭开。
        */
-      const waitAudio = reveal && !!info.audio?.src
-      if (waitAudio) s.revealPending = info.articleId
+      /**
+       * ⚠️ **`slideLoading` 不再由这里决定**：它和 `activeWord` 一样，
+       *    由 100ms 采样器**单一派生**（`!playing && 有音频 && 没超时` ⇒ loading）。
+       *    之前它有 4 个写入点（loading / reveal / 采样器 / 订阅），互相覆盖 ——
+       *    这就是"先看到正文、1 秒后才出声"这类问题的结构性来源。
+       */
+      if (reveal) s.waitAudioSince = Date.now()
       const patch: Record<string, unknown> = {
         ...(grew ? { slides: list } : { ['slides[' + at + ']']: slide }),
         cur,
-        slideLoading: waitAudio,
         onEnding: !!info.ending,
         activeText: info.text,
         activeStdMs: info.audio?.durationMs ?? 0,
@@ -870,14 +858,6 @@ Component({
         /** ⚠️ 揭开这一屏 = 一次"落屏"：顶栏/底部按钮必须淡回 100%（否则底部永远透明度 0） */
         this.restoreChrome()
         this.emitTheme({ bg: theme.bg, fg: theme.fg, title: info.title ?? '' })
-      } else if (this.data.slideLoading) {
-        /**
-         * ⭐ **"就地刷新"也算一次就位**（用户 2026-12-06：回刷高亮失效）。
-         *    回刷到**已经有数据**的那一屏时走的是 `reveal=false` 这条：如果这里
-         *    还留着 `slideLoading=true`（换屏时强制的），`play()` 的就位判据会失败，
-         *    而补播又只在 reveal 分支里做 ⇒ 这一屏永远不开播、逐词自然不亮。
-         */
-        this.setData({ slideLoading: false })
       }
       /**
        * ⭐⭐ **起播只有一个来源：外部显式请求**（用户 2026-12-06 定）。
@@ -1103,7 +1083,6 @@ Component({
           playingId: info.articleId,
           paused: false,
           npBuffering: false,
-          slideLoading: false,
         })
       })
     },
@@ -1305,7 +1284,8 @@ Component({
       const list = this.data.slides.slice()
       const incoming = list[active]
       if (incoming) list[active] = { ...incoming, loading: true }
-      this.setData({ slides: list, slideLoading: true, dockReady: false, dockLoading: true })
+      /** ⚠️ 不写 slideLoading：由采样器统一派生（见其注释） */
+      this.setData({ slides: list, dockReady: false, dockLoading: true })
       /** 方向：下标变大 = 往下滑（下一句）；变小 = 往上滑（上一句） */
       const direction: 'up' | 'down' = active > prev ? 'up' : 'down'
       const prevId = this.data.slides[active - 1]?.articleId || null
