@@ -462,16 +462,17 @@ Component({
          *    播放器自己的位置有**墙钟兜底**（lib/player 的 currentMs），它就是为这种机型写的。
          */
         const audible = st.status === 'playing'
-        const fallbackWord = this.wordIndexAt(item, st.positionMs)
+        /**
+         * ⭐⭐⭐ **`activeWord` 只在这里写**（用户 2026-12-06：下刷会出现词块抖动两次）。
+         *
+         * 之前有**三个**写入点（订阅 / `play().then` / 切换清理），它们用的位置来源不同，
+         * 先后写一次就表现为"词块先亮 A 又亮 B"的抖动。
+         * ⇒ 现在：**播放中按 `positionMs` 算**、**停播清成 -1**，除此以外任何地方都不写。
+         */
         if (st.status === 'playing' && item) {
-          /**
-           * ⭐ **词下标 = 位置 vs 时间戳**（用户 2026-12-06 定的口径），
-           *    位置用播放器的 `positionMs`（它自带墙钟兜底），不读引擎。
-           */
           const word2 = this.wordIndexAt(item, st.positionMs)
           if (this.data.activeWord !== word2) this.setData({ activeWord: word2 })
         } else if (st.status === 'idle') {
-          /** 停播（换句 / 主动停）⇒ 清掉高亮 */
           if (this.data.activeWord !== -1) this.setData({ activeWord: -1 })
         }
         const patch: Record<string, unknown> = {
@@ -1025,7 +1026,6 @@ Component({
           paused: false,
           npBuffering: false,
           slideLoading: false,
-          activeWord: this.wordIndexAt(info, at),
         })
       })
     },
@@ -1149,7 +1149,6 @@ Component({
         this.setData({ slides: list })
       }
       this.setData({
-        activeWord: -1,
         stdPlayingId: '',
         stdTrackId: '',
         playingId: '',
