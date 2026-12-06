@@ -743,7 +743,19 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       slideAt = 0
     }
     const direction = String(detail?.direction || 'up')
-    const target = direction === 'up' ? index + 1 : index - 1
+    /**
+     * ⭐⭐ **目标句以组件报的相邻 id 为准**（用户 2026-12-06：回刷时声音在放、词块不变色）。
+     *
+     * ⚠️⚠️ 原来用 `index ± 1` 推算：一旦连滑 / 回刷的时序和组件的 `cur` 差 1，
+     *    控制器喂进去的就是**另一句**的数据 —— 界面上文字可能是对的（组件自己画的），
+     *    但 `playItemInfo.articleId` 与组件当前屏的 articleId 不一致，
+     *    于是 `playingId === item.articleId` 永远不成立 ⇒ **声音在放、词块一个字都不变色**。
+     * ⇒ 用组件给的 `next` / `prev`（它就是"组件此刻手里的相邻 id"）去定位，
+     *    找不到再退回 `index ± 1`（组件报 null 的情况：占位屏）。
+     */
+    const wantedId = String((direction === 'up' ? detail?.next : detail?.prev) || '')
+    const byId = wantedId ? cards.findIndex((c) => c.articleId === wantedId) : -1
+    const target = byId >= 0 ? byId : direction === 'up' ? index + 1 : index - 1
     if (target < 0) return
     if (target >= cards.length) {
       void (async () => {

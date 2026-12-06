@@ -21,7 +21,7 @@ import type { ArticleDetail, ArticleStats, ParticipationRecord } from '@jushuo/s
 
 import * as me from './store'
 
-const META_KEY = 'jushuo.item.meta.v1'
+const META_KEY = 'jushuo.item.meta.v2'
 const STATS_KEY = 'jushuo.item.stats.v1'
 const PART_KEY = 'jushuo.item.part.v1'
 
@@ -29,6 +29,14 @@ const META_MAX = 60
 const STATS_MAX = 200
 const PART_MAX = 200
 
+/**
+ * ⚠️⚠️ **版本号必须跟着"meta 的形状"走**（用户 2026-12-06：回刷时逐词不跟随）。
+ *
+ * v1 写进本机的详情是**服务端还没下发 `audio.timing` 时**抓的 —— 那些条目里
+ * `timing` 是 null，而 TTL 有 30 天 ⇒ 回刷到老句子时组件永远拿不到逐词时间戳，
+ * 只能走等分估算，看起来就是"词块不动"。
+ * ⇒ 形状变了就换 KEY（v1 → v2），老条目自然被忽略、重新拉一次。
+ */
 const META_TTL = 30 * 24 * 60 * 60 * 1000
 const STATS_TTL = 10 * 60 * 1000
 const PART_TTL = 60 * 60 * 1000
