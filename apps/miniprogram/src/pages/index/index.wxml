@@ -44,7 +44,7 @@
           </view>
         </view>
       </view>
-      <view wx:else class="sl" style="background:{{phase === 'idle' && !item.loading && index === active ? item.bg : 'var(--tk-page, #ffffff)'}};color:{{phase === 'idle' && !item.loading && index === active ? item.fg : 'var(--tk-page-on, #131311)'}};padding-top:{{navTop}}px"
+      <view wx:else class="sl" style="background:{{phase === 'idle' && !item.loading && index === active ? item.bg : activeBg}};color:{{phase === 'idle' && !item.loading && index === active ? item.fg : activeFg}};padding-top:{{navTop}}px"
             data-i="{{index}}" bindtap="onSlideTap">
         <!-- ⭐ 这一屏的标准音还在取 ⇒ 空空的系统底色 + 居中转圈（用户 2026-12-03 定） -->
         <!--

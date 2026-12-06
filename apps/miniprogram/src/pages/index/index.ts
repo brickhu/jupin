@@ -1570,9 +1570,12 @@ Page({
       active,
       /** ⚠️ 只有裁剪时才改它（见 data 里的说明） */
       ...(jump === null ? {} : { swiperJump: jump }),
-      /** ⚠️ 这一屏还在 loading ⇒ 页面级主题色保持"页面色"（顶栏文字跟着正文变） */
-      activeBg: cur && !cur.loading ? cur.bg : '#ffffff',
-      activeFg: cur && !cur.loading ? cur.fg : '#131311',
+      /**
+       * ⚠️ 这一屏还在 loading ⇒ **不覆盖** `activeBg/activeFg`：
+       *    那两个值此刻仍是"上一句的主题"，loading 屏就画在它上面（用户 2026-12-06 定）。
+       *    揭开时才换成新句主题（见 playSlide 里的 reveal）。
+       */
+      ...(cur && cur.loading ? {} : { activeBg: cur ? cur.bg : '#ffffff', activeFg: cur ? cur.fg : '#131311' }),
       activeId: cur ? cur.articleId : '',
       activeText: cur ? cur.text : '',
       activeTrans: cur ? cur.translation : '',
@@ -1698,7 +1701,13 @@ Page({
      *    齐了 ⇒ 直接渲染目标态，再做 0→100% 淡入。不再有"先闪一下点击录音"。
      */
     const readyId = cur && cur.kind === 'story' ? cur.articleId : ''
-    const ready = !!readyId && this.dockReadyOf(readyId)
+    /**
+     * ⚠️ **句子还在 loading 时底部必须透明度 0**（用户 2026-12-06 定的顺序：
+     *    先锁到 loading 状态，再拉数据，数据齐了底部才淡入）。
+     *    只看 `dockReadyOf` 不够：相邻预取会让它提前为真，底部会抢在句子前面出现。
+     */
+    const stillLoading = !!this.data.slides[this.data.active]?.loading
+    const ready = !!readyId && !stillLoading && this.dockReadyOf(readyId)
     if (this.data.dockReady !== ready) this.setData({ dockReady: ready })
     if (this.data.dockLoading !== !ready) this.setData({ dockLoading: !ready })
     /** ⭐ 分数文本：变化时做数字滚动（0 → N 也走这条路，所以"出现"也有动画） */
@@ -2069,11 +2078,19 @@ Page({
     const incoming = this.data.slides[active]
     if (incoming && incoming.kind === 'story') {
       this.scratch.forceLoadingId = incoming.articleId
+      /**
+       * ⭐⭐ **loading 屏沿用"上一句"的主题**（用户 2026-12-06 定）。
+       *
+       * 所以这里**不**把主题切成页面色 —— `activeBg/activeFg` 此刻还是上一句的，
+       * 就一直保持到揭开那一刻；揭开时再设成新句的主题，由 `.sl` 的 280ms 过渡完成。
+       * ⇒ 视觉上：上一句的配色 → （转圈）→ 新句的配色，中途没有白底闪一下。
+       */
       this.setData({
         slideLoading: true,
         ['slides[' + active + '].loading']: true,
-        activeBg: 'var(--tk-page, #ffffff)',
-        activeFg: 'var(--tk-page-on, #131311)',
+        /** 底部也跟着进入 loading：透明度 0 + 骨架（见 dockReady） */
+        dockReady: false,
+        dockLoading: true,
       })
     } else {
       this.setData({ slideLoading: needAudio })
@@ -2131,8 +2148,11 @@ Page({
     }
     if (cur) {
       this.setData({
-        activeBg: cur.bg,
-        activeFg: cur.fg,
+        /**
+         * ⚠️ 还在 loading 的这一屏**不要**把主题换过来（用户 2026-12-06）：
+         *    loading 视图要沿用**上一句**的主题，等揭开时才过渡到这一句。
+         */
+        ...(cur.loading ? {} : { activeBg: cur.bg, activeFg: cur.fg }),
         activeId: cur.articleId,
         activeText: cur.text,
         activeTrans: cur.translation,
@@ -2328,13 +2348,19 @@ Page({
       this.scratch.forceLoadingId = ''
       wx.nextTick(() => {
         if (this.scratch.destroyed) return
+        const readyId = revealSlide?.articleId ?? ''
+        const dockOk = !!readyId && this.dockReadyOf(readyId)
         this.setData({
           loadingId: '',
           slideLoading: false,
           ['slides[' + index + '].loading']: false,
           activeBg: revealSlide ? revealSlide.bg : this.data.activeBg,
           activeFg: revealSlide ? revealSlide.fg : this.data.activeFg,
+          /** ⭐ 数据齐了 ⇒ 底部此刻才淡入（0 → 100%） */
+          dockReady: dockOk,
+          dockLoading: !dockOk,
         })
+        if (!dockOk && readyId) void this.ensureDockReady(readyId)
       })
       if (seq !== this.scratch.soundSeq) return
       await playTrack({
