@@ -769,9 +769,19 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
      * ⇒ 用组件给的 `next` / `prev`（它就是"组件此刻手里的相邻 id"）去定位，
      *    找不到再退回 `index ± 1`（组件报 null 的情况：占位屏）。
      */
+    /**
+     * ⚠️⚠️ **下标优先，id 只做兜底**（用户 2026-12-06：滑到下一句又出现句子 1）。
+     *
+     * 组件报的 `next/prev` 是它**自己窗口里**的相邻 id —— 那个窗口里可能还压着
+     * 占位屏 / 更早的句子。拿它去反查下标，连滑时会把"下一句"解析成"更早的那句"
+     * （于是又出现句子 1）。
+     * ⇒ 顺序的真相是**控制器的 cards 下标**：默认 `index ± 1`；
+     *    只有当那个位置不存在时才用 id 兜底（它至少能给出一个已加载过的句子）。
+     */
+    const byStep = direction === 'up' ? index + 1 : index - 1
     const wantedId = String((direction === 'up' ? detail?.next : detail?.prev) || '')
     const byId = wantedId ? cards.findIndex((c) => c.articleId === wantedId) : -1
-    const target = byId >= 0 ? byId : direction === 'up' ? index + 1 : index - 1
+    const target = byStep >= 0 ? byStep : byId
     if (target < 0) return
     if (target >= cards.length) {
       void runFeed(async () => {
