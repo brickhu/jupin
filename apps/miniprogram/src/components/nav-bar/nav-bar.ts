@@ -88,7 +88,13 @@ Component({
       },
     },
     /** ⭐ 头像右边的小字（如 `5🔥` = 连战天数） */
-    streakText: { type: String, value: '' },
+    /**
+     * ⭐ 连胜天数（用户 2026-12-06：图标 + 数字，不再拼 emoji）
+     * ⚠️ 与 `streakDone` 一起用：天数决定显不显示，done 决定图标颜色。
+     */
+    streakDays: { type: Number, value: 0 },
+    /** 今天是否已经参与过（= StreakView.readToday）⇒ 决定火焰是灰还是彩 */
+    streakDone: { type: Boolean, value: false },
     /** 标题后面要不要画下拉箭头（点了抛 `titleTap`）——首页切分类用 */
     dropdown: { type: Boolean, value: false },
     /**

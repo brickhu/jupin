@@ -664,7 +664,10 @@ Page({
     /** 导航头像外圈的能量环（0–100） */
     energyPct: 0,
     /** 头像旁小字：连战天数（如 `5🔥`） */
-    streakText: '',
+    /** ⭐ 连胜天数（导航条上「火焰 + 数字」，见 nav-bar 的 streakDays/streakDone） */
+    streakDays: 0,
+    /** ⭐ 今天是否已经参与过（决定火焰灰/彩） */
+    streakDone: false,
     /**
      * ⭐ 首屏是否就绪（第一批列表 + S1 的音频都好了才放行滑屏）。
      *    未就绪时显示「spinner + 句子正在加载中」。
@@ -2998,7 +3001,11 @@ Page({
   /** ⭐ 把 store 里的能量/连战同步到导航（动画期间不覆盖能量值） */
   syncNavState() {
     const user = me.getState().userInfo as
-      | { energy?: number; energyInfiniteUntil?: string | null; streak?: { streakDays?: number } }
+      | {
+          energy?: number
+          energyInfiniteUntil?: string | null
+          streak?: { streakDays?: number; readToday?: boolean }
+        }
       | null
     /** ⭐ 无限能量生效期：环画满 —— 百分比没有意义（prd §7.7） */
     const pct = isEnergyPassActive(user?.energyInfiniteUntil)
@@ -3007,9 +3014,12 @@ Page({
         ? Math.max(0, Math.min(100, Math.round(user.energy)))
         : 0
     const streak = Number(user?.streak?.streakDays ?? 0)
+    /** ⭐ 今天是否已经参与过（= StreakView.readToday）⇒ 决定火焰灰/彩（用户 2026-12-06） */
+    const done = !!(user?.streak as { readToday?: boolean } | undefined)?.readToday
     this.setData({
       ...(this.scratch.animatingEnergy ? {} : { energyPct: pct }),
-      streakText: streak > 0 ? streak + '🔥' : '',
+      streakDays: streak,
+      streakDone: done,
     })
   },
 
@@ -3533,6 +3543,39 @@ Page({
     this.stopAllSound()
     this.scratch.pbHold = false
     this.setData({ phase: 'idle', checkArticleId: '', checkWordCls: [], checkPanel: { visible: false }, checkHint: '', pbRankText: '' })
+    /** ⭐ 回到浏览态 ⇒ 连胜状态可能刚变（今天第一次参与） */
+    void this.syncStreakAfterParticipate()
+  },
+
+  /**
+   * ⭐⭐ **参与之后刷新连胜图标**（用户 2026-12-06 定）。
+   *
+   * 口径：今天还没参与 ⇒ 灰色火焰；参与后（从 pb 回到浏览态那一刻）⇒ **彩色火焰**，
+   *      天数变化，并 toast「连胜 N 天」。
+   *
+   * ⚠️ 只在**灰 → 彩**这一下 toast（用 `readToday` 的前后对比判断）。
+   *    每次回浏览态都弹一遍会让"连胜"从反馈变成噪音。
+   */
+  async syncStreakAfterParticipate(): Promise<void> {
+    if (!this.scratch || this.scratch.destroyed) return
+    const wasDone = this.data.streakDone
+    const beforeDays = this.data.streakDays
+    try {
+      await refreshMe()
+    } catch {
+      return
+    }
+    if (this.scratch.destroyed) return
+    this.syncNavState()
+    const justDone = !wasDone && this.data.streakDone
+    if (!justDone) return
+    const days = this.data.streakDays
+    /**
+     * ⚠️ 天数没变也要提示（同一天再读不叠加，但"今天已完成"这件事值得确认一次）——
+     *    文案按服务端给的天数，别自己 +1（补签 / 断档都可能有别的算法）。
+     */
+    wx.showToast({ title: '连胜 ' + Math.max(1, days) + ' 天', icon: 'none' })
+    void beforeDays
   },
 
   /**

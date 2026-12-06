@@ -44,7 +44,15 @@
             <image wx:if="{{ringSrc}}" class="nv-ring-img" src="{{ringSrc}}" mode="aspectFit" />
             <image class="nv-avatar" src="{{avatarSrc || avatarPlaceholder}}" mode="aspectFill"></image>
           </view>
-          <text wx:if="{{streakText}}" class="nv-streak">{{streakText}}</text>
+          <!--
+            ⭐ 连胜：图标 + 天数（用户 2026-12-06）
+              · 今天还没参与 ⇒ 灰色火焰；参与后 ⇒ 彩色火焰（nv-fire-on）；
+              · 天数只在天数 > 0 时显示。
+          -->
+          <view wx:if="{{streakDays > 0}}" class="nv-streak">
+            <view class="nv-fire {{streakDone ? 'nv-fire-on' : ''}}"></view>
+            <text class="nv-streak-n">{{streakDays}}</text>
+          </view>
         </block>
         <view wx:elif="{{sessionUnknown}}" class="nv-login">{{joinBusy ? '连接中' : '重新连接'}}</view>
         <view wx:else class="nv-login">{{joinBusy ? '加入中' : '加入'}}</view>

@@ -177,7 +177,17 @@
   transition: none;
 }
 .nv-ava-wrap .nv-avatar { width: 60rpx; height: 60rpx; position: relative; z-index: 1; }
-.nv-streak { margin-left: 8rpx; font-size: 22rpx; color: var(--tk-page-on, #131311); opacity: 0.75; white-space: nowrap; }
+.nv-streak {
+  display: flex;
+  align-items: center;
+  gap: 4rpx;
+  margin-left: 8rpx;
+  font-size: 22rpx;
+  color: var(--tk-page-on, #131311);
+  opacity: 0.75;
+  white-space: nowrap;
+}
+.nv-streak-n { line-height: 1; }
 
 /* ⭐ 头像外圈的能量环（base64 SVG 图片，兼容性优于 conic-gradient） */
 .nv-ring-img {
@@ -195,4 +205,29 @@
   top: 0;
   width: 72rpx;
   height: 72rpx;
+}
+
+/*
+ * ⭐⭐ 连胜图标（用户 2026-12-06 定）：
+ *   · 今天还没参与 ⇒ **灰色**火焰；
+ *   · 已经参与     ⇒ 彩色火焰（橙→黄渐变）。
+ *
+ * ⚠️ 为什么用 mask 而不是直接放美术稿：本项目的图标体系是
+ *    「mask-image + background-color」（见 tools/iconfont/build.mjs），
+ *    彩色稿是三色 paths，铺到 mask 上会只剩一个剪影 ——
+ *    所以彩色态用 **渐变背景** 被同一个剪影裁出来，视觉上等价且跟着尺寸缩放。
+ */
+.nv-fire {
+  width: 30rpx;
+  height: 30rpx;
+  flex: none;
+  background-color: #9c9c9c;
+  -webkit-mask: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTEyLjUxMTQgMjMuNDU4MUM0LjYwMTg0IDIzLjQ1ODEgMi40ODg1MyAxNS4yMTI5IDMuNDQzNzkgOS44MTA1N0MzLjQ4NTM3IDkuNTc1NDUgMy43OTM1NyA5LjUwNzcxIDMuOTI3ODcgOS43MDUxNUM0LjM0Mzc0IDEwLjMxNjQgNC43MTM4MiAxMS4xOTkzIDUuMzI2OTkgMTEuMTIyN0M2LjI0ODYgMTEuMDA3NCA2Ljg4NzA5IDIuODc1MTggMTIuMzQ5MiAwLjU4Njk4QzEyLjUyMjUgMC41MTQzNyAxMi43MDM5IDAuNjUyMTM2IDEyLjY4NDkgMC44MzkwNzNDMTIuNDE0OCAzLjQ4OTA2IDE0LjAwNTkgNy4yODI4OSAxNi44MjQ3IDcuMjgyODlDMTguNDQwNiA3LjI4Mjg5IDE5LjU0NjIgNS45OTMyNiAyMC4wOTg2IDQuNjk4MUMyMC4yNjY0IDQuMzA0NjggMjAuODQxMyA0LjM1NDI4IDIwLjkzNzUgNC43NzEwNEMyMS45MjMzIDkuMDQwNTEgMjQuNTU4NiAyMy40NTgxIDEyLjUxMTQgMjMuNDU4MVoiLz48cGF0aCBmaWxsPSIjZmZmIiBkPSJNOS43Mzg1NiAxNS41MDc1QzkuOTI0NTYgMTUuMzUxMiAxMC4yMDY5IDE1LjQ1ODQgMTAuMjQ5MiAxNS42OTc3QzEwLjM0OCAxNi4yNTc1IDEwLjY3MjkgMTcuMjE5NiAxMS43Mzg4IDE3LjIxOTZDMTMuMDIwOSAxNy4yMTk2IDEzLjg5MSAxMy42OTE2IDE0LjExOTIgMTIuNjU0QzE0LjE1NjcgMTIuNDgzMyAxNC4zMjMxIDEyLjM2NzQgMTQuNDk0NCAxMi40MDIyQzE3LjY5ODUgMTMuMDUzNyAxOS4yNTY0IDIzLjQ1ODEgMTIuMjExNCAyMy40NTgxQzcuMDgyNzIgMjMuNDU4MSA4LjI0NDYxIDE2Ljc2MjUgOS43Mzg1NiAxNS41MDc1WiIvPjxwYXRoIGZpbGw9IiNmZmYiIGQ9Ik0xNS4xNDg5IDE2LjM0MDRDMTUuMDI4OCAxNS44MzkzIDE0LjU5NzkgMTcuMDAzMiAxNC42NTIgMTcuNDc3M0MxNC43MDYyIDE3Ljk1MTQgMTUuNDM2MyAxNy41MzkzIDE1LjE0ODkgMTYuMzQwNFoiLz48L3N2Zz4=") no-repeat center / contain;
+  mask: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTEyLjUxMTQgMjMuNDU4MUM0LjYwMTg0IDIzLjQ1ODEgMi40ODg1MyAxNS4yMTI5IDMuNDQzNzkgOS44MTA1N0MzLjQ4NTM3IDkuNTc1NDUgMy43OTM1NyA5LjUwNzcxIDMuOTI3ODcgOS43MDUxNUM0LjM0Mzc0IDEwLjMxNjQgNC43MTM4MiAxMS4xOTkzIDUuMzI2OTkgMTEuMTIyN0M2LjI0ODYgMTEuMDA3NCA2Ljg4NzA5IDIuODc1MTggMTIuMzQ5MiAwLjU4Njk4QzEyLjUyMjUgMC41MTQzNyAxMi43MDM5IDAuNjUyMTM2IDEyLjY4NDkgMC44MzkwNzNDMTIuNDE0OCAzLjQ4OTA2IDE0LjAwNTkgNy4yODI4OSAxNi44MjQ3IDcuMjgyODlDMTguNDQwNiA3LjI4Mjg5IDE5LjU0NjIgNS45OTMyNiAyMC4wOTg2IDQuNjk4MUMyMC4yNjY0IDQuMzA0NjggMjAuODQxMyA0LjM1NDI4IDIwLjkzNzUgNC43NzEwNEMyMS45MjMzIDkuMDQwNTEgMjQuNTU4NiAyMy40NTgxIDEyLjUxMTQgMjMuNDU4MVoiLz48cGF0aCBmaWxsPSIjZmZmIiBkPSJNOS43Mzg1NiAxNS41MDc1QzkuOTI0NTYgMTUuMzUxMiAxMC4yMDY5IDE1LjQ1ODQgMTAuMjQ5MiAxNS42OTc3QzEwLjM0OCAxNi4yNTc1IDEwLjY3MjkgMTcuMjE5NiAxMS43Mzg4IDE3LjIxOTZDMTMuMDIwOSAxNy4yMTk2IDEzLjg5MSAxMy42OTE2IDE0LjExOTIgMTIuNjU0QzE0LjE1NjcgMTIuNDgzMyAxNC4zMjMxIDEyLjM2NzQgMTQuNDk0NCAxMi40MDIyQzE3LjY5ODUgMTMuMDUzNyAxOS4yNTY0IDIzLjQ1ODEgMTIuMjExNCAyMy40NTgxQzcuMDgyNzIgMjMuNDU4MSA4LjI0NDYxIDE2Ljc2MjUgOS43Mzg1NiAxNS41MDc1WiIvPjxwYXRoIGZpbGw9IiNmZmYiIGQ9Ik0xNS4xNDg5IDE2LjM0MDRDMTUuMDI4OCAxNS44MzkzIDE0LjU5NzkgMTcuMDAzMiAxNC42NTIgMTcuNDc3M0MxNC43MDYyIDE3Ljk1MTQgMTUuNDM2MyAxNy41MzkzIDE1LjE0ODkgMTYuMzQwNFoiLz48L3N2Zz4=") no-repeat center / contain;
+  transition: background-color 220ms ease;
+}
+/* 已参与：橙 → 黄 的渐变（原稿三色里最亮的两种） */
+.nv-fire-on {
+  background-color: transparent;
+  background-image: linear-gradient(160deg, #ff8f1f 0%, #ffb636 55%, #ffd469 100%);
 }
