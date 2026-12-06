@@ -132,14 +132,31 @@ export function currentAudioSrc(): string {
  * ⚠️ 顺序不能变：**先 `stop()` 再设 `src`**。先设 src 再 stop 会把新源也停掉；
  *    不 stop 直接换 src 才会出现"从上一句的位置起播"。
  */
+/**
+ * ⭐⭐ **换源 = 换一个实例**（用户 2026-12-06 真机证据：单实例换本地文件报 `errCode -1`）。
+ *
+ * 之前为了"不反复创建"改成单实例复用 —— 结果真机上**每次换句都失败**
+ * （模拟器不复现），并且位置还会带到下一句。
+ * ⇒ 回到"换源即重建"，但把 v1 的两个毛病补掉：
+ *   ① 新实例**创建后立刻挂全部回调**（onPlay/onPause/onTimeUpdate），不再丢；
+ *   ② 旧实例**马上 destroy**（同时最多一个，不会累积到平台上限）。
+ */
 function resetForNewSrc(): void {
-  const a = context()
-  try {
-    a.stop()
-  } catch {
-    /* 不在播时 stop 也可能抛，忽略 */
-  }
   clearStopTimer()
+  if (audio) {
+    try {
+      audio.stop()
+    } catch {
+      /* 已经不在播 */
+    }
+    try {
+      audio.destroy()
+    } catch {
+      /* 个别版本 destroy 会抛，忽略 */
+    }
+    audio = null
+  }
+  installHandlers(context())
 }
 
 export function playbackTime(): number {
@@ -191,6 +208,25 @@ export function setAudioProgressHandler(cb: (p: AudioProgress) => void): void {
   if (progressBound) return
   progressBound = true
   bindProgress(context())
+}
+
+/**
+ * ⭐ 把全局回调挂到指定实例（进度 / 出声 / 外部暂停）。
+ * ⚠️ 幂等：同一个实例只挂一次。换源重建实例后必须再调一次，
+ *    否则 `onPlay` 这类通知在新实例上**根本不存在**（v1 的坑）。
+ */
+function installHandlers(a: WechatMiniprogram.InnerAudioContext): void {
+  const tagged = a as unknown as { __bound?: boolean }
+  if (tagged.__bound) return
+  tagged.__bound = true
+  if (progressHandler) bindProgress(a)
+  if (audioStartHandler) a.onPlay(() => audioStartHandler?.())
+  if (externalPauseHandler) {
+    a.onPause(() => {
+      if (Date.now() - lastSelfActionAt < 300) return
+      externalPauseHandler?.()
+    })
+  }
 }
 
 function bindProgress(a: WechatMiniprogram.InnerAudioContext): void {

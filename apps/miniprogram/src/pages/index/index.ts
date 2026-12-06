@@ -42,6 +42,8 @@ function newScratch() {
     /** 分类浮层是否已经拉过标签名录 */
     catsLoaded: false,
     catsLoading: false,
+    /** 是否已经出现过可展示内容（页面级 loading 只允许在它之前兜底一次） */
+    sawReady: false,
     /** 页面级 loading 的延迟兜底定时器 */
     bootTimer: null as ReturnType<typeof setTimeout> | null,
     /** 这一轮手势里导航条是否已经淡出过（过阈值 ⇒ 0%，落屏后再恢复） */
@@ -189,7 +191,13 @@ Page({
      */
     this.data.scratch.bootTimer = setTimeout(() => {
       this.data.scratch.bootTimer = null
-      if (this.data.playerState === 'loading') this.setData({ bootLoadVisible: true })
+      /**
+       * ⚠️ **只允许在"从没出现过内容"时兜底**（用户 2026-12-06：组件内已经 loading 了，
+       *    又闪一下整页 loading）。
+       *    原来只看"此刻 playerState 是不是 loading" —— 而换句时它本来就是 loading，
+       *    定时器一旦在这个窗口触发就会画整页遮罩。⇒ 用 `sawReady` 一次性判定。
+       */
+      if (!this.data.scratch.sawReady && this.data.playerState === 'loading') this.setData({ bootLoadVisible: true })
     }, 1200)
     controller.onLoad(options)
   },
