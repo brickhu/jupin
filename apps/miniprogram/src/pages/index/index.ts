@@ -907,10 +907,22 @@ Page({
    * ⚠️ 推荐流拉失败**不影响**这一句：至少把指定的那句显示出来。
    */
   async loadLocked(articleId: string) {
-    this.setData({ loadingFeed: true, feedError: '' })
+    /**
+     * ⭐⭐ **锁定打开也走同一套 loading**（用户 2026-12-06）：
+     *    · 状态先锁到"句子 loading"（`slideLoading` + `forceLoadingId`），底部透明度 0；
+     *    · 数据走**统一入口** `loadPlayItemInfo`（详情 + 音频 + 参与 + 统计，逐层查缓存）；
+     *    · 齐了之后由 `playSlide` 揭开 → 同样的 0% → 100% 主题过渡。
+     *
+     * ⚠️ 以前这里直接 `fetchArticleContent` + 立刻 `feedReady`，于是"点句子进来"
+     *    没有任何 loading，也没有主题过渡 —— 与滑动进入是两种观感。
+     */
+    this.setData({ loadingFeed: true, feedError: '', feedReady: false, slideLoading: true, dockReady: false, dockLoading: true })
+    this.scratch.forceLoadingId = articleId
     let locked: ArticleCard
     try {
-      const d = await fetchArticleContent(articleId)
+      /** ⭐ 统一入口：详情/音频/参与/统计一次拉齐（缓存命中就零请求） */
+      const info = await loadPlayItemInfo(articleId)
+      const d = info.detail
       locked = {
         articleId: d.id,
         text: d.text,
@@ -1331,10 +1343,14 @@ Page({
     const startedAt = Date.now()
     while (Date.now() - startedAt < 1200) {
       if (!this.scratch || this.scratch.destroyed) return false
+      /**
+       * ⚠️ **不再判断 `slideLoading`**（用户 2026-12-06）：
+       *    "句子还在 loading"正是要等 `playSlide` 去做的事 ——
+       *    如果这里也要求它不是 loading，两边会互相等（帧上表现为白等 1.2s 超时）。
+       */
       const ready =
         this.data.chromeOpacity >= 1 &&
         this.data.feedReady &&
-        !this.data.slideLoading &&
         this.data.phase === 'idle' &&
         this.data.slides.length > 0
       if (ready) return true
