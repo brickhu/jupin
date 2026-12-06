@@ -673,6 +673,8 @@ Page({
      *    未就绪时先画骨架，避免「录音按钮 → 最佳战绩 → 待确认」连续闪变。
      */
     dockLoading: true,
+    /** ⭐ 这一句的 5 份数据齐了没有（底部条只画确定的状态，见 WXML 的说明） */
+    dockReady: false,
     /**
      * ⭐ 「待确认测评」胶囊上的分数（空 = 不显示）。
      *    上次出分后没点确认就退出 ⇒ 下次回来停在句子浏览态，
@@ -1667,6 +1669,15 @@ Page({
       dockFg: cur ? cur.fg : '#131311',
       dockBg: cur ? cur.bg : '#ffffff',
     })
+    /**
+     * ⭐⭐ **就绪判据 = 这一句的 5 份数据齐了**（用户 2026-12-06）。
+     *    不齐 ⇒ 底部条透明度 0 + 骨架（不画任何按钮）；
+     *    齐了 ⇒ 直接渲染目标态，再做 0→100% 淡入。不再有"先闪一下点击录音"。
+     */
+    const readyId = cur && cur.kind === 'story' ? cur.articleId : ''
+    const ready = !!readyId && this.dockReadyOf(readyId)
+    if (this.data.dockReady !== ready) this.setData({ dockReady: ready })
+    if (this.data.dockLoading !== !ready) this.setData({ dockLoading: !ready })
     /** ⭐ 分数文本：变化时做数字滚动（0 → N 也走这条路，所以"出现"也有动画） */
     this.syncDockScore(cur && cur.kind === 'story' ? cur.scoreText : '')
     /**
@@ -1785,17 +1796,74 @@ Page({
    * ⚠️ 缺任何一份 ⇒ 这一屏先显示 loading（`slideLoading`），
    *    由 `loadPlayItemInfo` 拉齐后再切开（见 playSlide）。
    */
+  /**
+   * ⭐⭐ **底部条这一格所依赖的数据齐了吗** —— 只看"决定按钮长什么样"的那两份：
+   *    · 参与记录（joined / 待确认 / 未参与）
+   *    · 详情（没有详情就没有这一句，也无从判断）
+   *
+   * ⚠️ **不要**把音频、人数、收藏也算进来（用户 2026-12-06）：
+   *    那三份与"底部显示哪个按钮"无关，算进来只会让按钮迟迟不出现
+   *    （人数接口慢一次，整条底部就一直透明度 0）。
+   */
+  dockReadyOf(articleId: string): boolean {
+    if (!articleId) return false
+    if (!me.getArticleDetail(articleId)) return false
+    const st = me.getState()
+    return me.participationOf(articleId).loaded || (!st.userInfo && st.session === 'ready')
+  },
+
   itemReady(articleId: string): boolean {
     if (!articleId) return false
     const detail = me.getArticleDetail(articleId)
     if (!detail) return false
     const audio = detail.audio
     if (audio?.full && !hasLocalAudio(audio.full, audio.kind)) return false
-    if (!me.participationOf(articleId).loaded) return false
+    /**
+     * ⚠️ **"未注册"也是已知结论**：服务端明确说过库里没有我这一行（session=ready 且无
+     *    userInfo）⇒ 这一句必然是"没参与过"，不必等一个永远不会来的参与记录。
+     *    没有这一条，未加入的用户会永远看不到底部按钮（永远在等参与数据）。
+     */
+    const st = me.getState()
+    const partKnown =
+      me.participationOf(articleId).loaded || (!st.userInfo && st.session === 'ready')
+    if (!partKnown) return false
     if (me.getArticleStats(articleId) === null) return false
     /** ⑤ 收藏人数（null = 还没数过） */
     if (me.getFavoriteCount(articleId) === null) return false
     return true
+  },
+
+  /**
+   * ⭐ **参与状态没拿到时的补拉**（最多两次，然后放行 —— 见下）。
+   *
+   * 为什么要它：底部条现在只在"参与状态已知"时才画（否则整条透明度 0 + 骨架）。
+   * 如果那个接口偶发失败，用户会看到一个**永远没有按钮**的底部。
+   *
+   * ⚠️ 最后一次仍失败 ⇒ **放行成「点击录音」**并在控制台留一行：
+   *    与"闪一下错误态"相比，**没有按钮可用**是更严重的坏结果
+   *    （用户连录都录不了）；而这条路径只在真实网络故障时才走到。
+   */
+  async ensureDockReady(articleId: string): Promise<void> {
+    if (this.dockReadyOf(articleId)) {
+      this.setData({ dockReady: true, dockLoading: false })
+      return
+    }
+    for (const delay of [600, 1500]) {
+      await new Promise<void>((r) => setTimeout(r, delay))
+      if (!this.scratch || this.scratch.destroyed) return
+      try {
+        await ensureParticipation([articleId], { force: true })
+      } catch {
+        /* 失败就继续等下一次 */
+      }
+      if (this.dockReadyOf(articleId)) {
+        this.setData({ dockReady: true, dockLoading: false })
+        return
+      }
+    }
+    if (this.scratch.destroyed) return
+    console.warn('[dock] 参与状态始终没拿到，按未参与放行：' + articleId)
+    this.setData({ dockReady: true, dockLoading: false })
   },
 
   /**
@@ -1984,7 +2052,7 @@ Page({
      *    ⚠️ 与下面的 `stopAudio()` 是一对：stop 让播放器 currentTime 归零，
      *      这里让**视图层**的依据同步归零（视图不读播放器，读的是 npMs）。
      */
-    this.setData({ npBuffering: false, loadingId: '', activeIpa: '', dockPendingText: '', dockLoading: true })
+    this.setData({ npBuffering: false, loadingId: '', activeIpa: '', dockPendingText: '', dockLoading: true, dockReady: false })
     const stoppingId = this.data.activeId
     stopAndResetAudio()
     /** ⭐ 换句 = 停（词块回 100% 由播放器状态订阅负责） */
@@ -2216,6 +2284,13 @@ Page({
         frameMs: env?.frameMs ?? 0,
       })
       this.setData({ playingMine: '', npBreath: !(env && env.levels.length > 0) })
+      /**
+       * ⭐ **底部条此刻才淡入**（之前一直透明度 0）。
+       * ⚠️ 参与状态还没到 ⇒ 去补拉（最多两次），不要留一个没有按钮的底部。
+       */
+      const dockReady = this.dockReadyOf(id)
+      this.setData({ dockReady, dockLoading: !dockReady })
+      if (!dockReady) void this.ensureDockReady(id)
       this.scratch.skipFails = 0
       this.prefetchNeighbors()
     } catch (err) {
@@ -2911,13 +2986,15 @@ Page({
       this.setData({ dockLoading: false })
     }
   },
-  /** 骨架兜底：最多 2s，宁可先显示按钮也不一直骨架 */
+  /**
+   * ⚠️ **不再有"等 2s 就放行"的兜底**（用户 2026-12-06）：
+   *    那条兜底会在数据没到时先画出「点击录音，朗读挑战」，等数据到了再切成战绩胶囊 ——
+   *    正是"先闪一下错误状态"的来源。
+   * ⇒ 现在只有两条路：数据齐了才画（`dockReady`），否则整条透明度 0 + 骨架。
+   *    ⚠️ 极端情况（接口一直失败）由 playSlide 的失败处理兜：toast + 自动滑到下一句。
+   */
   armDockSkeleton() {
     this.clearDockSkeletonTimer()
-    this.scratch.dockSkeletonTimer = setTimeout(() => {
-      this.scratch.dockSkeletonTimer = null
-      this.setData({ dockLoading: false })
-    }, 2000)
   },
   clearDockSkeletonTimer() {
     if (this.scratch.dockSkeletonTimer !== null) {

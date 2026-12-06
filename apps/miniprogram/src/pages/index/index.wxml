@@ -149,10 +149,17 @@
     <view class="np-blob np-blob-3"></view>
   </view>
 
+  <!--
+    ⭐⭐ **底部条只画"确定的那个状态"**（用户 2026-12-06）：
+        · 这一句的数据还在加载 ⇒ 整条**透明度 0** + 一块骨架占位（不画任何按钮）；
+        · loadPlayItemInfo 返回后 ⇒ 直接渲染成目标态，再做 0→100% 的淡入。
+    ⚠️ 所以判据是 dockReady（这一句的 5 份数据齐了），不是「等两秒就放行」——
+       以前那条 2s 兜底正是"先闪一下「点击录音」再变成绩胶囊"的来源。
+  -->
   <view wx:if="{{slides.length > 0 && !onEnding && phase === 'idle' && !slideLoading}}" class="dock"
-        style="color:{{dockFg}};--dock-bg:{{dockBg}};opacity:{{chromeOpacity}}">
-    <!-- ⭐ 句子状态还没就绪：先画一颗圆角骨架（带渐变），避免按钮连续闪变 -->
-    <view wx:if="{{dockLoading}}" class="dock-skeleton"></view>
+        style="color:{{dockFg}};--dock-bg:{{dockBg}};opacity:{{dockReady ? chromeOpacity : 0}}">
+    <!-- 还没就绪：只画骨架占位（保持高度，避免布局跳动） -->
+    <view wx:if="{{!dockReady}}" class="dock-skeleton"></view>
     <view wx:elif="{{!dockJoined && !dockPendingText}}" class="cta" style="background:{{dockFg}};color:{{dockBg}}" bindtap="onRecord">
       <ui-icon class="cta-ic" name="material-symbols:mic-outline" />
       <text class="cta-t">点击录音，朗读挑战</text>
