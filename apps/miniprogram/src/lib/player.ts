@@ -233,6 +233,18 @@ function startTicker(): void {
     if (ms + 1 < state.positionMs) return
     let idx = state.wordIndex
     const n = track.words
+    /**
+     * ⚠️⚠️ **时长必须在运行时学一次**（用户 2026-12-06：有声音、词块一个字都不亮）。
+     *
+     * 没有时间戳时高亮靠"等分估"，而它需要 `durationMs`。调用方传 0（取音那一刻
+     * `InnerAudioContext.duration` 还没就绪很常见）⇒ 等分分支永远不成立
+     * ⇒ `idx` 一直停在 -1，声音照放、词块全灰。
+     * ⇒ 这里**从引擎补一次**并写回 track（下一帧起 `done` 判定也用它）。
+     */
+    if (track.durationMs <= 0) {
+      const d = Math.round(currentAudioDuration() * 1000)
+      if (d > 0) track = { ...track, durationMs: d }
+    }
     /** 有逐词时间戳就用它；条数对不上（老时间戳文件）⇒ 等分估 */
     if (track.starts && track.starts.length === n) {
       idx = -1
