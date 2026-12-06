@@ -1,5 +1,5 @@
 declare const __MP_BUILD_TIME__: string
-import { BRAND, alignWordScores, formatScore, isEnergyPassActive, plainWordsOf, resolveTheme } from '@jushuo/shared'
+import { BRAND, alignWordScores, formatScore, isEnergyPassActive, plainWordsOf, resolveTheme, themeFromHash } from '@jushuo/shared'
 import { renderParts } from '../../lib/score-parts'
 import { renderWordColors } from '../../lib/word-colors'
 import type { ArticleCard, ArticleTheme } from '@jushuo/shared'
@@ -916,8 +916,36 @@ Page({
      * ⚠️ 以前这里直接 `fetchArticleContent` + 立刻 `feedReady`，于是"点句子进来"
      *    没有任何 loading，也没有主题过渡 —— 与滑动进入是两种观感。
      */
-    this.setData({ loadingFeed: true, feedError: '', feedReady: false, slideLoading: true, dockReady: false, dockLoading: true })
+    this.setData({ loadingFeed: true, feedError: '', slideLoading: true, dockReady: false, dockLoading: true })
     this.scratch.forceLoadingId = articleId
+    /**
+     * ⭐⭐ **先把"这一句的 loading 面板"画出来**（用户 2026-12-06：点进来是白屏）。
+     *
+     * 白屏的原因：这条路径要等 `feedReady` 才有 `slides`，而 `slides.length===0` 时
+     * 页面只剩全屏 loading（白底）—— 用户看到的就是"白屏"，不是句子面板的 loading。
+     *
+     * ⇒ 先用 `themeFromHash(articleId)`（纯函数，**不需要请求**）铺一条占位卡：
+     *    它带着正确的主题色、`loading:true`，于是第一帧就是"这张卡的 loading 屏"。
+     *    真正的数据到了再由 appendCards 覆盖。
+     */
+    this.scratch.seen = {}
+    this.scratch.cards = []
+    this.appendCards(
+      [
+        {
+          articleId,
+          text: '',
+          translation: '',
+          difficulty: null,
+          tags: [],
+          audio: null,
+          theme: themeFromHash(articleId),
+        } as ArticleCard,
+      ],
+      { force: true },
+    )
+    this.setData({ feedReady: true })
+    this.applyChrome()
     let locked: ArticleCard
     try {
       /** ⭐ 统一入口：详情/音频/参与/统计一次拉齐（缓存命中就零请求） */
@@ -961,6 +989,7 @@ Page({
       this.setData({ hasMore: false })
     }
 
+    /** 真正的卡片到了 ⇒ 用完整队列替换掉刚才那条占位卡 */
     this.scratch.seen = {}
     this.scratch.cards = []
     const batch = this.appendCards(cards)
