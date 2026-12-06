@@ -46,8 +46,6 @@ function newScratch() {
     bootTimer: null as ReturnType<typeof setTimeout> | null,
     /** 这一轮手势里导航条是否已经淡出过（过阈值 ⇒ 0%，落屏后再恢复） */
     chromeFaded: false,
-    /** 手势淡出后的**兜底恢复**定时器（回刷时 sweeped 可能不触发，见 onTouchMove） */
-    chromeTimer: null as ReturnType<typeof setTimeout> | null,
   }
 }
 
@@ -225,22 +223,19 @@ Page({
   onTouchMove(e: WechatMiniprogram.CustomEvent) {
     const d = (e.detail || {}) as { offset?: number }
     const offset = Math.abs(Number(d.offset) || 0)
-    if (offset < 40) return
-    if (this.data.scratch.chromeFaded) return
-    this.data.scratch.chromeFaded = true
-    this.setData({ chromeOpacity: 0, chromeAnim: true })
     /**
-     * ⚠️⚠️ **兜底恢复**（用户 2026-12-06：回刷时顶部条看不见了）。
-     *    淡出只由手势触发，恢复原来只挂在 `sweeped` / `themechange` / `audioplaying` 上 ——
-     *    回刷（往回滑）或滑动被取消时，`sweeped` 可能根本不触发（组件在 `cur` 未变时直接 return）
-     *    ⇒ 顶部条永远停在透明度 0，但**位置还占着**（所以看起来像"不见了"）。
-     *    ⇒ 淡出后 1.2s 无条件恢复；这段时间内用户再滑会重新计时。
+     * ⭐⭐ **顶部条的显隐只有这一条规则**（用户 2026-12-06 定）：
+     *    · 偏移 ≥ 40px ⇒ 隐藏；
+     *    · 偏移 < 40px（回弹 / 抬手 / 手势没成）⇒ 显示。
+     * ⚠️ 不要定时器、不要状态兜底 —— 手势事件本身就把"该不该显示"说清楚了。
      */
-    if (this.data.scratch.chromeTimer !== null) clearTimeout(this.data.scratch.chromeTimer)
-    this.data.scratch.chromeTimer = setTimeout(() => {
-      this.data.scratch.chromeTimer = null
-      this.restoreChrome()
-    }, 1200)
+    if (offset >= 40) {
+      if (this.data.scratch.chromeFaded) return
+      this.data.scratch.chromeFaded = true
+      this.setData({ chromeOpacity: 0, chromeAnim: true })
+      return
+    }
+    this.restoreChrome()
   },
 
   /** ⭐ 落到新的一屏 ⇒ 导航条淡回 100%，并把换句意图交给控制器 */
@@ -312,10 +307,6 @@ Page({
 
   /** 导航条恢复 100% */
   restoreChrome(): void {
-    if (this.data.scratch.chromeTimer !== null) {
-      clearTimeout(this.data.scratch.chromeTimer)
-      this.data.scratch.chromeTimer = null
-    }
     this.data.scratch.chromeFaded = false
     if (this.data.chromeOpacity !== 1) this.setData({ chromeOpacity: 1, chromeAnim: true })
   },

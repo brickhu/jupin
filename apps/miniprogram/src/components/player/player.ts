@@ -407,8 +407,22 @@ Component({
       s.unsubPlayer = subscribePlayer((st) => {
         if (s.destroyed) return
         const playing = st.status === 'playing' || st.status === 'paused' || st.status === 'loading'
+        /**
+         * ⭐⭐ **高亮下标兜底自算**（用户 2026-12-06：有声音但词块不变色）。
+         *
+         * ⚠️ 只信播放器的 `wordIndex` 不够：它依赖"传进去的 words/时间戳"与这一屏完全对齐，
+         *    任何一次错位（回刷、快速连滑、缓存里没有时间戳）都会让它一直是 -1，
+         *    而界面看起来就是"一个字都不亮"。
+         * ⇒ 这里用**组件自己手里这一句**（`scratch.item`）再算一遍，取两者较大的：
+         *    有时间戳按时间戳，没有就按"时长 / 词数"等分 —— 至少能跟随。
+         */
+        const item = this.data.scratch.item
+        const fallbackWord = this.wordIndexAt(item, st.positionMs)
         const patch: Record<string, unknown> = {
-          activeWord: st.words > 0 && st.status !== 'idle' ? st.wordIndex : -1,
+          activeWord:
+            st.words > 0 && st.status !== 'idle'
+              ? Math.max(st.wordIndex, fallbackWord)
+              : -1,
           paused: st.status === 'paused',
           playingId: st.status === 'playing' || st.status === 'paused' ? st.articleId : '',
         }
@@ -634,6 +648,26 @@ Component({
           })
         }
       }
+    },
+
+    /**
+     * ⭐ **按播放位置算"读到第几个词"**（高亮兜底，纯函数式）。
+     * 有时间戳用时间戳；没有就按 `时长 / 词数` 等分。
+     */
+    wordIndexAt(info: PlayItemInfo | null, positionMs: number): number {
+      const ms = Number(positionMs) || 0
+      if (!info || ms <= 0) return -1
+      const n = info.words.length || plainWordsOf(info.text).length
+      if (n <= 0) return -1
+      const starts = info.timing?.starts
+      if (Array.isArray(starts) && starts.length === n) {
+        let idx = -1
+        for (let i = 0; i < n; i++) if (ms >= (starts[i] ?? 0)) idx = i
+        return idx
+      }
+      const dur = Number(info.audio?.durationMs) || 0
+      if (dur <= 0) return -1
+      return Math.min(n - 1, Math.floor((ms / dur) * n))
     },
 
     /** 把一句的信息落成当前槽位的 Slide（`reveal=false` 时就地刷新） */
@@ -937,8 +971,18 @@ Component({
       this.applyChrome()
     },
 
-    /** 抬手后兜底恢复（比 swiper 动画长得多：正常情况下由 animationfinish 收尾） */
+    /**
+     * ⭐ **抬手 = 偏移归零**（用户 2026-12-06 定的规则：偏移 < 40 就显示）。
+     *
+     * ⚠️ 必须显式报一次 offset 0：回弹 / 手势没成的时候没有 `change` 事件，
+     *    页面就收不到"手势结束了"这件事 —— 顶部条会停在隐藏态。
+     */
     onFeedTouchEnd(): void {
+      this.triggerEvent('touchmove', {
+        offset: 0,
+        articleId: this.data.slides[this.data.cur]?.articleId ?? '',
+        direction: 'up',
+      })
       const s = this.data.scratch
       if (s.chromeTimer !== null) clearTimeout(s.chromeTimer)
       s.chromeTimer = setTimeout(() => {
