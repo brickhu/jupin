@@ -380,6 +380,8 @@ function newScratch() {
       recTimer: null as ReturnType<typeof setInterval> | null,
       /** ⭐ 下一批预取是否在飞（防止 onHide 连点重复请求） */
       prefetchingNext: false,
+      /** ⭐ 换屏后被强制先走一次 loading 的句子 id（见 syncSlides 里的说明） */
+      forceLoadingId: '',
       /** ⭐ 连续跳过次数：一句加载失败会自动滑到下一句，但最多连续跳 3 次（防止屏幕狂滑） */
       skipFails: 0,
       recStartedAt: 0,
@@ -1522,7 +1524,12 @@ Page({
          *    于是它的底色和正文先画出来、loading 才跟上，看起来就是"没加载就渲染"。
          * ⇒ 判据改成**每一屏自己的数据齐不齐**：滑到它之前就决定好。
          */
-        loading: !this.itemReady(card.articleId),
+        /**
+         * ⚠️ `forceLoadingId`：换屏那一刻**强制**让新屏先走一次 loading。
+         *    没有它的话，store 广播触发的 `syncSlides` 会用"数据其实齐了"把
+         *    loading 抹掉 ⇒ loading → theme 的过渡又被跳过（用户 2026-12-06 定的那条）。
+         */
+        loading: card.articleId === this.scratch.forceLoadingId || !this.itemReady(card.articleId),
         joined: !!record && !!record.bestSubmissionId,
         pending: !!record?.pendingSubmissionId,
         pendingScore: record?.pendingScore ?? 0,
@@ -1560,8 +1567,9 @@ Page({
       active,
       /** ⚠️ 只有裁剪时才改它（见 data 里的说明） */
       ...(jump === null ? {} : { swiperJump: jump }),
-      activeBg: cur ? cur.bg : '#ffffff',
-      activeFg: cur ? cur.fg : '#131311',
+      /** ⚠️ 这一屏还在 loading ⇒ 页面级主题色保持"页面色"（顶栏文字跟着正文变） */
+      activeBg: cur && !cur.loading ? cur.bg : '#ffffff',
+      activeFg: cur && !cur.loading ? cur.fg : '#131311',
       activeId: cur ? cur.articleId : '',
       activeText: cur ? cur.text : '',
       activeTrans: cur ? cur.translation : '',
@@ -2049,7 +2057,24 @@ Page({
      *    音频没就绪就转圈，用户想滑就滑 —— 滑走时下面的 `soundSeq++` 会作废那一路取音，
      *    不会出现"人走了声音才来"。
      */
-    this.setData({ slideLoading: needAudio })
+    /**
+     * ⭐⭐ **滑过去一定先显示 loading 屏**（用户 2026-12-06）。
+     *    `loading: true` 与数据到没到无关 —— 它是一次**状态过渡**的起点：
+     *    底色从"页面色"过渡到"这一句的主题色"。哪怕数据已在本地（0 秒），
+     *    这一帧也不能省，否则 `transition` 不成立，主题色是"跳"出来的。
+     */
+    const incoming = this.data.slides[active]
+    if (incoming && incoming.kind === 'story') {
+      this.scratch.forceLoadingId = incoming.articleId
+      this.setData({
+        slideLoading: true,
+        ['slides[' + active + '].loading']: true,
+        activeBg: 'var(--tk-page, #ffffff)',
+        activeFg: 'var(--tk-page-on, #131311)',
+      })
+    } else {
+      this.setData({ slideLoading: needAudio })
+    }
     /**
      * ⚠️⚠️ **换屏 = 播放被中断**（用户 2026-12-04 报的漏掉的情况）：
      *    要同时处理三件事，否则会出现"划过去了还在念上一句 / 上一句的高亮还在跑"：
@@ -2288,7 +2313,26 @@ Page({
        * ⭐ **这一屏此刻才切开 loading**（它的数据已经齐了）。
        * ⚠️ 只改这一屏自己的标记，不要重算整个 slides（滑屏期间那是禁区）。
        */
-      this.setData({ loadingId: '', slideLoading: false, ['slides[' + index + '].loading']: false })
+      /**
+       * ⭐ **先让 loading 屏画出一帧，再切开**（用户 2026-12-06：loading 可以是 0 秒，
+       *    但"loading → theme"的过渡不能丢）。
+       * ⚠️ 同一次 setData 里把 loading 关掉的话，界面上根本没出现过 loading 状态，
+       *    `.sl` 的 `background-color/color` 过渡就不会触发 —— 主题色会"跳"一下。
+       *    用 `wx.nextTick` 排到渲染之后：一帧 loading，然后 280ms 过渡到主题。
+       */
+      const revealSlide = this.data.slides[index]
+      /** ⚠️ 先放开强制 loading，再排到渲染后揭开（否则 syncSlides 会一直压着它） */
+      this.scratch.forceLoadingId = ''
+      wx.nextTick(() => {
+        if (this.scratch.destroyed) return
+        this.setData({
+          loadingId: '',
+          slideLoading: false,
+          ['slides[' + index + '].loading']: false,
+          activeBg: revealSlide ? revealSlide.bg : this.data.activeBg,
+          activeFg: revealSlide ? revealSlide.fg : this.data.activeFg,
+        })
+      })
       if (seq !== this.scratch.soundSeq) return
       await playTrack({
         articleId: id,

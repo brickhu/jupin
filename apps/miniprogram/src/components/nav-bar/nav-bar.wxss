@@ -67,6 +67,12 @@
 }
 
 .nv-title-wrap {
+  /**
+   * ⭐ **标题文字色跟着正文变**（用户 2026-12-06）：
+   *    正文从 loading 底色过渡到句子主题时，标题要走在同一条过渡上，
+   *    否则会出现"页面还在灰底、标题已经变成句子配色"的割裂感。
+   */
+  transition: color 280ms ease;
   flex: 1;
   display: flex;
   align-items: center;
