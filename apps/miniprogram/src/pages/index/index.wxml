@@ -27,8 +27,7 @@
           bind:wordtap="onPlayerWord"
           bind:participants="onPlayerParticipants"
           bind:favchange="onPlayerFav"
-          bind:energy="onPlayerEnergy"
-          bind:streak="onPlayerStreak"
+          bind:checked="onPlayerChecked"
           bind:toast="onPlayerToast"
           bind:needlogin="onPlayerNeedLogin" />
 

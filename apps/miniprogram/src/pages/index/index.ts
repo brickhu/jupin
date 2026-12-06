@@ -1,9 +1,11 @@
-import { BRAND } from '@jushuo/shared'
+import { BRAND, isEnergyPassActive } from '@jushuo/shared'
 
+import { refreshMe } from '../../lib/auth'
 import { fetchTags } from '../../lib/api/client'
 import { lookupWord } from '../../lib/api/dict'
 import { fetchArticleContent } from '../../lib/content'
 import { openJoinPage } from '../../lib/join'
+import * as me from '../../lib/store'
 import { overlayHidden, overlayShown } from '../../lib/overlay-pause'
 import { ROUTES, go } from '../../lib/route'
 
@@ -38,8 +40,6 @@ function newScratch() {
   return {
     /** 能量环动画定时器 */
     energyTimer: null as ReturnType<typeof setInterval> | null,
-    /** 刚看完 pb 回到浏览态：下一次连胜事件要检查「灰 → 彩」并 toast */
-    justLeftPb: false,
     /** 分类浮层是否已经拉过标签名录 */
     catsLoaded: false,
     catsLoading: false,
@@ -176,6 +176,44 @@ Page({
    * ⚠️ `chrome` / `chromeAnim` 是契约之外的两个字段 —— 页面保留了 `<nav-bar>`，
    *    而滑屏淡出的手势在组件里，没有这两个值顶栏就不会跟着淡。
    */
+  /**
+   * ⭐⭐ **组件只说"这一句检查完了"，能量/连胜是页面的账**（用户 2026-12-06）。
+   *
+   * 页面做三件事（都在导航条这一侧）：
+   *   ① `refreshMe()` 把 `/me` 拉新（能量、连胜、readToday 都在里面）；
+   *   ② 用新值刷新导航（能量环 + 火焰灰/彩）；
+   *   ③ 只在**灰 → 彩**那一下 toast「连胜 N 天」——
+   *      每次检查完都弹会让"连胜"从反馈变成噪音。
+   */
+  async onPlayerChecked(): Promise<void> {
+    const wasDone = this.data.streakDone
+    try {
+      await refreshMe()
+    } catch {
+      return
+    }
+    this.syncNav()
+    if (wasDone || !this.data.streakDone) return
+    wx.showToast({ title: '连胜 ' + Math.max(1, this.data.streakDays) + ' 天', icon: 'none' })
+  },
+
+  /** 把 store 里的能量 / 连胜算进导航条（页面自己的事） */
+  syncNav(): void {
+    const user = me.getState().userInfo as
+      | { energy?: number; energyInfiniteUntil?: string | null; streak?: { streakDays?: number; readToday?: boolean } }
+      | null
+    const pct = isEnergyPassActive(user?.energyInfiniteUntil)
+      ? 100
+      : typeof user?.energy === 'number'
+        ? Math.max(0, Math.min(100, Math.round(user.energy)))
+        : 0
+    this.setData({
+      energyPct: pct,
+      streakDays: Number(user?.streak?.streakDays ?? 0),
+      streakDone: !!user?.streak?.readToday,
+    })
+  },
+
   onPlayerTheme(e: WechatMiniprogram.CustomEvent) {
     const d = (e.detail || {}) as {
       bg?: string
@@ -206,10 +244,11 @@ Page({
       navVisible: phase === 'browsing' || phase === 'loading',
     })
     /**
-     * ⭐ 从 pb 回到浏览态 ⇒ 下一次「连胜」事件要检查灰→彩并 toast
-     *    （只有页面知道"刚看完战绩回来"这件事，组件只报数值）。
+     * ⚠️ 从 pb 回到浏览态时**不再需要任何标记**（用户 2026-12-06）：
+     *    组件抛的是统一的 `checked`，页面在 `onPlayerChecked` 里自己比对
+     *    `streakDone` 的"灰 → 彩"决定要不要 toast。
      */
-    if (prev === 'personbest' && phase === 'browsing') this.data.scratch.justLeftPb = true
+    void prev
   },
 
   /**
@@ -311,42 +350,6 @@ Page({
    */
   onPlayerFav(e: WechatMiniprogram.CustomEvent) {
     void e
-  },
-
-  /**
-   * ⭐ 能量变化 ⇒ 能量环动画。
-   * ⚠️ 口径与搬家前一致：确认 / 出分那两条路径是**逐帧过渡**；
-   *    首次进页面、回到页面是**直接落值**（不弹动画）。
-   */
-  onPlayerEnergy(e: WechatMiniprogram.CustomEvent) {
-    const to = Number((e.detail as { to?: number } | undefined)?.to)
-    if (!Number.isFinite(to)) return
-    if (this.data.playerPhase === 'personbest') this.animateEnergy(to)
-    else this.setData({ energyPct: Math.max(0, Math.min(100, Math.round(to))) })
-  },
-
-  /** ⭐ 连胜变化 ⇒ 火焰灰/彩 + 刚参与完那一下 toast「连胜 N 天」 */
-  onPlayerStreak(e: WechatMiniprogram.CustomEvent) {
-    const d = (e.detail || {}) as { days?: number; doneToday?: boolean }
-    const days = Number(d.days) || 0
-    const done = d.doneToday === true
-    const wasDone = this.data.streakDone
-    const patch: Record<string, unknown> = {}
-    if (days !== this.data.streakDays) patch.streakDays = days
-    if (done !== this.data.streakDone) patch.streakDone = done
-    if (Object.keys(patch).length > 0) this.setData(patch)
-    const s = this.data.scratch
-    if (s.justLeftPb) {
-      s.justLeftPb = false
-      if (!wasDone && done) {
-        /**
-         * ⚠️ 只在**灰 → 彩**这一下 toast（用户 2026-12-06 定）：
-         *    每次回浏览态都弹一遍会让"连胜"从反馈变成噪音。
-         * ⚠️ 文案按服务端给的天数，别自己 +1（补签 / 断档都可能有别的算法）。
-         */
-        wx.showToast({ title: '连胜 ' + Math.max(1, days) + ' 天', icon: 'none' })
-      }
-    }
   },
 
   /** ⭐ 组件内部不弹原生吐司（每页只有一个），统一由页面弹 */

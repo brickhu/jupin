@@ -865,8 +865,7 @@ Component({
       this.setData({ curCategory: String(this.data.category || '') })
       this.data.scratch.lockedHandled = String(this.data.lockedId || '')
       this.data.scratch.booted = true
-      /** ⭐ 首帧就把主题 / 相位 / 能量连胜推给页面 —— 之后由 observer 与 syncNavState 推 */
-      this.syncNavState()
+      /** ⭐ 首帧就把主题 / 相位推给页面 —— 之后由 observer 推 */
       this.emitTheme()
       this.emitPhase()
       /** ⭐ 页面级 loading 可以收了：组件已经有可展示的面板（loading 屏也算） */
@@ -2806,10 +2805,8 @@ Component({
       /** ⭐ 回到浏览态后提示这一把赚到的饼干（用户 2026-12-01 定） */
       const earned = Number(e?.detail?.earned ?? 0)
       if (earned > 0) this.toast('+' + earned + '🍪')
-      /** ⭐ 能量 / 连胜重新读回 ⇒ 推给页面（环动画与火焰色由页面做） */
-      void refreshMe()
-        .catch(() => {})
-        .finally(() => this.syncNavState())
+      /** ⭐ 结果落库 ⇒ 告诉页面"这一句检查完了"（能量/连胜由页面自己去查） */
+      this.emitChecked(this.data.flowArticleId || '')
     },
 
     /**
@@ -3271,10 +3268,8 @@ Component({
         /** ⭐ 饼干到账提示 */
         const earned = Number(res.claimed ?? 0)
         if (earned > 0) this.toast('+' + earned + '🍪')
-        /** ⭐ 能量 / 连胜推给页面（环动画由页面做） */
-        void refreshMe()
-          .catch(() => {})
-          .finally(() => this.syncNavState())
+        /** ⭐ 确认成功 ⇒ 告诉页面"这一句检查完了"（能量/连胜由页面自己去查） */
+        this.emitChecked(this.data.checkArticleId || '')
       } catch {
         /**
          * ⭐ 失败 ⇒ **面板不关**、按钮恢复可点，只给一句提示（用户 2026-12-04 定）。
@@ -3334,16 +3329,12 @@ Component({
      * ⚠️ 只在**灰 → 彩**这一下 toast（用 `readToday` 的前后对比判断）。
      *    每次回浏览态都弹一遍会让"连胜"从反馈变成噪音。
      */
-    async syncStreakAfterParticipate(): Promise<void> {
-      if (this.data.scratch.destroyed) return
-      try {
-        await refreshMe()
-      } catch {
-        return
-      }
-      if (this.data.scratch.destroyed) return
-      /** ⭐ 连胜变化推给页面 —— 「灰 → 彩」的 toast 由页面判（只有它知道是不是刚从 pb 回浏览态） */
-      this.syncNavState()
+    syncStreakAfterParticipate(): void {
+      /**
+       * ⭐ 组件只报"这一句的结果可能刚变"（用户 2026-12-06）：
+       *    连胜会不会变、要不要 toast「连胜 N 天」—— 那是页面的账。
+       */
+      this.emitChecked(this.data.checkArticleId || '')
     },
 
     /**
@@ -3540,31 +3531,8 @@ Component({
       if (t) this.triggerEvent('toast', { text: t })
     },
 
-    /**
-     * ⭐ 把 store 里的能量 / 连胜推给页面。
-     *
-     * ⚠️ 组件**不自己**存这两个值：能量环的逐帧动画、火焰的灰/彩、连胜 toast
-     *    都归页面（那是导航条的一部分，页面才看得到"刚才是不是从 pb 回来的"）。
-     */
-    syncNavState() {
-      if (!this.data.scratch.booted) return
-      const user = me.getState().userInfo as
-        | {
-            energy?: number
-            energyInfiniteUntil?: string | null
-            streak?: { streakDays?: number; readToday?: boolean }
-          }
-        | null
-      /** ⭐ 无限能量生效期：环画满 —— 百分比没有意义 */
-      const pct = isEnergyPassActive(user?.energyInfiniteUntil)
-        ? 100
-        : typeof user?.energy === 'number'
-          ? Math.max(0, Math.min(100, Math.round(user.energy)))
-          : 0
-      const days = Number(user?.streak?.streakDays ?? 0)
-      const done = !!user?.streak?.readToday
-      this.triggerEvent('energy', { to: pct })
-      this.triggerEvent('streak', { days, doneToday: done })
+    emitChecked(articleId: string): void {
+      this.triggerEvent('checked', { articleId })
     },
 
     // ── 对外方法（父级 selectComponent('#player') 调用） ────────
@@ -3615,7 +3583,6 @@ Component({
     /** 回到本页：只恢复**界面**，不自动续播（恢复只能点句子空白处） */
     pageShown() {
       this.restoreChrome()
-      this.syncNavState()
       this.syncSlides()
       void this.fill()
     },
