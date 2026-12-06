@@ -246,8 +246,6 @@ function newScratch() {
     articleChanged: false,
     /** ⭐ 这一屏开始"等音频"的时刻（0 = 没在等；3s 超时兜底，见采样器） */
     waitAudioSince: 0,
-    /** ⭐ 进入 ready 的时刻（用于刚进 ready 时钳制位置读数，见采样器） */
-    readyAt: 0,
     /** ⭐ 已经"出过声"的那一句（出过声之后，暂停/停止都不再算 loading） */
     startedFor: '',
     /** ⭐ 唯一的"跟随"采样器（见 boot 里的说明） */
@@ -328,16 +326,8 @@ Component({
      * ONLY 用于 `.pulse` 那个很淡的呼吸层；**逐词高亮不要用它**（用 `playing`）。
      */
     playingId: '',
-    /**
-     * ⭐⭐⭐ **这一屏的显示状态（唯一判据）**（用户 2026-12-07 定的整体结构）：
-     *   · `idle`    —— 还没有数据（首屏占位）
-     *   · `waiting` —— 已有数据、这句音频还没出声 ⇒ 画 loading 面板
-     *   · `ready`   —— 本句音频在响 ⇒ 画正文，逐词跟随
-     *   · `paused`  —— 用户暂停 ⇒ 正文冻结在读到的那词，光灭
-     * ⚠️ 只有它能决定"画 loading 还是画正文"、"底部显不显示"、"读到的词要不要亮"。
-     *    `slideLoading / slides[i].loading / playing` 都不再参与渲染。
-     */
-    screen: 'idle' as 'idle' | 'waiting' | 'ready' | 'paused',
+    /** ⭐ 派生：此刻是否"正在播这一句"（由 100ms 采样得出，WXML 用它判读到的词） */
+    playing: false,
 
     /** 原声是否暂停（保留位置） */
     paused: false,
@@ -357,6 +347,7 @@ Component({
     /** 透明度是否走过渡 */
     chromeAnim: true,
     /** 当前这一屏还在等外部数据（loading 屏） */
+    slideLoading: false,
     /** 当前停在收尾屏（全部浏览完）—— dock 不出现 */
     onEnding: false,
     /** 底部条的就绪态：数据齐了才画（否则透明度 0 + 骨架） */
@@ -541,39 +532,51 @@ Component({
         if (s.destroyed) return
         const st = playerState()
         const cur = s.item
-        /** 这一句自己的音频正在响（唯一可信判据：状态 + articleId 一致） */
-        const sameTrack = st.status === 'playing' && !!cur && cur.articleId === st.articleId
-        /**
-         * ⭐⭐⭐ **采样器只做两件事**（用户 2026-12-07 定的整体结构）：
-         *   ① 状态转移：waiting ⇄ ready / paused（按播放器状态）；
-         *   ② 在 ready 状态下按 `positionMs` 推进 `activeWord` 与亮度。
-         * ⚠️ 它**不再写** `loading` / `slideLoading` / `playing` —— 那些已由 `screen` 取代。
-         */
-        if (sameTrack && this.data.screen === 'waiting') this.setScreen('ready')
-        else if (sameTrack && this.data.screen === 'idle') this.setScreen('ready')
-        else if (!sameTrack && st.status === 'paused' && this.data.screen === 'ready') this.setScreen('paused')
-        /** 等音频超时 / 出错 ⇒ 也要给出正文（可读 + 重试条），不能永远 loading */
-        if (
-          this.data.screen === 'waiting' &&
-          (st.status === 'error' || (s.waitAudioSince > 0 && Date.now() - s.waitAudioSince > 3000))
-        ) {
-          this.setScreen('ready')
-        }
+        const playing = st.status === 'playing' && !!cur && cur.articleId === st.articleId
         const patch: Record<string, unknown> = {}
-        const ready = this.data.screen === 'ready'
-        if (ready && sameTrack && cur) {
-          /**
-           * ⚠️⚠️ **刚进 ready 的 300ms 内钳制位置读数**（用户 2026-12-07：句 3 的
-           *    前 0.5 秒单词全亮，句 4 正常 —— 偶发）。
-           *    原因是"播放器墙钟归零"与"组件进 ready"之间有时序差：这一拍读到的
-           *    `positionMs` 可能还是上一句的（比如 500），算出来的词下标就对不上。
-           *    音频层已经在出声后 `seek(0)`，所以这段时间真实位置一定是 0 附近；
-           *    ⇒ 读数明显偏大时按 0 处理，过了 300ms 再完全信任。
-           */
-          const justReady = s.readyAt > 0 && Date.now() - s.readyAt < 300
-          /** ⚠️ 刚进 ready 且读数偏大 ⇒ 直接算第 0 个词（`wordIndexAt(0)` 会返回 -1） */
-          const word =
-            justReady && st.positionMs > 250 ? 0 : this.wordIndexAt(cur, st.positionMs)
+        if (this.data.playing !== playing) patch.playing = playing
+        /**
+         * ⭐⭐⭐ **`slideLoading` 也由这里单一派生**（用户 2026-12-07：总是局部修补，
+         *    不关注整体 —— 这就是那条整体缺陷）。
+         *
+         * 判据只有一条：**这一句还没出声、且有音频、也没等太久 ⇒ 就是 loading。**
+         *   · 出声了 ⇒ 揭开；
+         *   · 没有音频（收尾屏 / 没标准音）⇒ 立刻揭开（本来也没有声音可等）；
+         *   · 等了 3s 还没声 ⇒ 兜底揭开（否则永远转圈）。
+         * ⚠️ 其它任何地方**都不许再写 `slideLoading`**（那正是四个写入点互相覆盖的根源）。
+         */
+        const hasAudio = !!cur?.audio?.src
+        const waited = s.waitAudioSince > 0 ? Date.now() - s.waitAudioSince : 0
+        /**
+         * ⚠️⚠️ **只在这句"第一次出声之前"才 loading**（用户 2026-12-07：底部按钮反复闪现）。
+         *
+         * 上一版把判据写成"没在播就 loading" → 用户**暂停/停止**时也会被判成 loading，
+         * 而 loading 又决定底部显隐 ⇒ 底部在"按钮 / 骨架"之间来回闪。
+         * ⇒ 记住"这一句已经出过声"（`startedFor`）：出过声之后，暂停/停止都不再算 loading。
+         */
+        const failed = st.status === 'error'
+        if (playing && cur) s.startedFor = cur.articleId
+        const needFirstSound = !!cur && s.startedFor !== cur.articleId
+        const loadingNow = !!cur && hasAudio && needFirstSound && !playing && !failed && waited < 3000
+        if (loadingNow && s.waitAudioSince === 0) s.waitAudioSince = Date.now()
+        if (!loadingNow) s.waitAudioSince = 0
+        if (this.data.slideLoading !== loadingNow) patch.slideLoading = loadingNow
+        /**
+         * ⚠️⚠️ **渲染用的判据是"这一屏自己的 `loading`"**（WXML 里 `item.loading` 决定
+         *    画 loading 面板还是画正文）。它必须和"是否在等音频"**同一个值** ——
+         *    否则数据一到位正文就渲染出来，而声音还要等 1 秒才响
+         *    （用户 2026-12-07：句 2 先渲染、随后才出声）。
+         * ⇒ 这里把派生出来的 `loadingNow` 同步写回当前屏的 `loading`。
+         */
+        if (cur) {
+          const idx = this.data.cur
+          const curSlide = this.data.slides[idx]
+          if (curSlide && curSlide.loading !== loadingNow) {
+            patch['slides[' + idx + '].loading'] = loadingNow
+          }
+        }
+        if (playing && cur) {
+          const word = this.wordIndexAt(cur, st.positionMs)
           if (this.data.activeWord !== word) patch.activeWord = word
           const level = Math.max(0, Math.min(1, Number(st.level) || 0))
           const np = level > 0 ? Math.round(Math.sqrt(level) * 100) / 100 : 0
@@ -582,6 +585,12 @@ Component({
           if (this.data.npBreath !== breath) patch.npBreath = breath
         } else {
           if (this.data.npLevel !== 0) patch.npLevel = 0
+          /**
+           * ⚠️ **idle（停止）时不清 `activeWord`** —— 同上：清了就是全黑。
+           *    阅读进度的清理只发生在「换了一句话」（`applyLoading` / `applyBrowsing`），
+           *    因为那时屏幕上是 loading 屏，没有词块。
+           */
+          if (!cur && this.data.activeWord !== -1) patch.activeWord = -1
         }
         if (Object.keys(patch).length > 0) this.setData(patch)
       }, 100)
@@ -684,36 +693,15 @@ Component({
     },
 
     /** 等数据的那一屏：画 loading、底部透明度 0、并把"这一句"收进 pendingItem */
-    /**
-     * ⭐ **唯一的显示状态转移入口**（用户 2026-12-07 定的整体结构）。
-     * 同一次 setData 里把"状态 + 该状态必须重置的值"一起落，避免中间帧。
-     */
-    setScreen(next: 'idle' | 'waiting' | 'ready' | 'paused'): void {
-      const cur = this.data.screen
-      if (cur === next) return
-      const patch: Record<string, unknown> = { screen: next }
-      if (next === 'waiting') {
-        /** 进 waiting ⇒ 这一句还没读任何词（避免带上上一句的进度） */
-        patch.activeWord = -1
-        patch.npLevel = 0
-      } else if (next === 'ready') {
-        /** 出声 ⇒ 从第一个词开始（真实位置由采样器随后推进） */
-        if (cur !== 'paused') {
-          patch.activeWord = 0
-          /** ⭐ 记下"刚进 ready"的时刻：播放器墙钟可能还没归零（见采样器里的钳制） */
-          this.data.scratch.readyAt = Date.now()
-        }
-      } else if (next === 'paused') {
-        patch.npLevel = 0
-      }
-      this.setData(patch)
-    },
-
     applyLoading(info: PlayItemInfo | null): void {
       const s = this.data.scratch
-      /** ⭐ 状态机：数据到达但还没出声 ⇒ waiting（画 loading 面板） */
-      this.setScreen('waiting')
-      s.waitAudioSince = Date.now()
+      /**
+       * ⚠️ **进入 loading 不在这里写 `activeWord`**：
+       *    换屏时旧屏还在屏幕上（滑出动画），此刻改成 -1 会让旧屏的减淡整段消失。
+       *    阅读进度的重置只在"新的一句内容真正落到这一屏"时做 ——
+       *    与内容**同一次 setData**（见 `applyInfoToCurrent`）。
+       */
+      if (this.data.playing) this.setData({ playing: false })
       s.pendingItem = info
       const articleId = info?.articleId ?? ''
       s.awaiting = articleId
@@ -852,31 +840,10 @@ Component({
        *    之前把 `loading` 交给 100ms 采样器下一拍去改 —— 那一拍之前正文已经画出来了。
        * ⇒ 这里先按"这一句现在有没有在响"预判一次；之后由采样器持续校正。
        */
-      /**
-       * ⭐ **状态机接手**：数据到达时若这一句还没出声 ⇒ `waiting`（画 loading）；
-       *    已经在播（回刷到正在播的句子）⇒ `ready`。
-       *    ⚠️ 不再有 `slide.loading` / `slideLoading` —— 渲染只认 `screen`。
-       */
       const ps0 = playerState()
       const playingNow = ps0.articleId === info.articleId && ps0.status === 'playing'
-      /**
-       * ⚠️ **没有音频的屏（收尾屏 / 这一句没标准音）不该等**：
-       *    `waiting` 只会等到超时才出去，用户会看到 3s 转圈。
-       * ⇒ 这类屏直接 `ready`。
-       */
-      if (!info.audio?.src || info.ending) {
-        this.setScreen('ready')
-      } else if (playingNow) {
-        this.setScreen('ready')
-      } else if (reveal || s.articleChanged) {
-        /**
-         * ⚠️ 进 `waiting` 必须同时挂上"等音频"的起点（3s 兜底要用它）。
-         *    这条路径不经过 `applyLoading`（例如"就地刷新"直接到 browsing），
-         *    漏掉就会**永远停在 loading**。
-         */
-        s.waitAudioSince = s.waitAudioSince || Date.now()
-        this.setScreen('waiting')
-      }
+      const waitAudio = !!info.audio?.src && !playingNow
+      slide.loading = waitAudio
       /** ⭐ "换了一句"由 `applyBrowsing` 在覆盖 `scratch.item` 之前判定（见那里的说明） */
       const changedArticle = s.articleChanged
       s.articleChanged = false
@@ -921,16 +888,19 @@ Component({
        *    之前它有 4 个写入点（loading / reveal / 采样器 / 订阅），互相覆盖 ——
        *    这就是"先看到正文、1 秒后才出声"这类问题的结构性来源。
        */
+      if (reveal) s.waitAudioSince = Date.now()
       const patch: Record<string, unknown> = {
         ...(grew ? { slides: list } : { ['slides[' + at + ']']: slide }),
         cur,
+        /** ⚠️ 底部显隐与"等音频"同源，不能等下一拍（否则底部会闪一下） */
+        ...(reveal ? { slideLoading: waitAudio } : {}),
         /**
          * ⚠️ 换句子 ⇒ **同一次 setData** 里重置阅读进度（不能单独一次 setData：
          *    中间会有一帧"词块还在、进度已清"的错位）。
          * ⚠️ 为什么是 0 而不是 -1：-1 会让模板摘掉减淡（全黑）；
          *    0 表示"刚开始读第一个词" ⇒ 第一个词亮、其余 50%，视觉上是"从头开始"。
          */
-        /** 换句时阅读进度由 `setScreen('waiting')` 统一重置，这里不再重复写 */
+        ...(changedArticle ? { activeWord: 0, playing: false } : {}),
         onEnding: !!info.ending,
         activeText: info.text,
         activeStdMs: info.audio?.durationMs ?? 0,
@@ -1195,8 +1165,6 @@ Component({
     /** 暂停（保留位置） */
     pause(): void {
       pause()
-      /** ⭐ 状态机：用户暂停 ⇒ paused（冻结在读到的那词，光灭） */
-      if (this.data.screen === 'ready') this.setScreen('paused')
     },
 
     /** 停止（位置清零） */
@@ -1482,14 +1450,11 @@ Component({
     onSlideTap(): void {
       const info = this.data.scratch.item
       /** ⚠️ 还在等新的一句时点空白 = 什么都不做（否则会播**上一句**的声音，画面与声音错位） */
-      const sc = this.data.screen
-      /** 暂停态也要能点：点一下 = 继续 */
-      if (!info || this.data.phase !== 'idle' || (sc !== 'ready' && sc !== 'paused')) return
+      if (!info || this.data.phase !== 'idle' || this.data.slideLoading) return
       const ps = playerState()
       if (ps.articleId === info.articleId) {
         if (ps.status === 'paused') {
           resumeByUser()
-          this.setScreen('ready')
           return
         }
         if (ps.status === 'playing') {

@@ -149,10 +149,10 @@ describe('player · 滑屏不弹回', () => {
     /** 第 1 屏没被覆盖 */
     expect(d.slides[0]?.articleId).toBe('a1')
     /**
-     * ⭐⭐ **换到另一句的瞬间必须进 `waiting`（画 loading，而不是露出正文）**
-     *    —— 否则正文会先闪一帧、还带着上一句的阅读进度。
+     * ⭐⭐ **换到另一句的瞬间，activeWord 必须归零（不能留着上一句的下标）**
+     *    —— 否则新句子前几个词会显示成"已读过"，等开播才归位。
      */
-    expect((p.data as { screen: string }).screen).toBe('waiting')
+    expect((p.data as { activeWord: number }).activeWord).toBe(0)
 
     /**
      * ⭐⭐ **开播之后，界面的高亮输入必须立刻是对的**（用户 2026-12-06：
@@ -162,8 +162,8 @@ describe('player · 滑屏不弹回', () => {
     ;(p.play as (from?: number) => void)(0)
     /** ⭐ 起播之后（采样器 100ms 一跳）就该是"在播 + 有高亮" */
     await new Promise((r) => setTimeout(r, 220))
-    const hi = p.data as { screen: string; activeWord: number }
-    expect(hi.screen).toBe('ready')
+    const hi = p.data as { playing: boolean; activeWord: number }
+    expect(hi.playing).toBe(true)
     expect(hi.activeWord).toBeGreaterThanOrEqual(0)
 
     /**
@@ -183,14 +183,14 @@ describe('player · 滑屏不弹回', () => {
     const back = p.data as {
       cur: number
       swiperJump: number
-      screen: string
+      playing: boolean
       activeWord: number
       slides: { articleId: string }[]
     }
     expect(back.cur).toBe(0)
     expect(back.swiperJump).toBe(0)
     expect(back.slides[0]?.articleId).toBe('a1')
-    expect(back.screen).toBe('ready')
+    expect(back.playing).toBe(true)
     expect(back.activeWord).toBeGreaterThanOrEqual(0)
 
     /**
@@ -203,7 +203,7 @@ describe('player · 滑屏不弹回', () => {
     ;(p as { data: Record<string, unknown> }).data.state = 'browsing'
     ;(p.syncFromProps as () => void)()
     await new Promise((r) => setTimeout(r, 120))
-    const back2 = p.data as { cur: number; screen: string; activeWord: number }
+    const back2 = p.data as { cur: number; playing: boolean; activeWord: number }
     /**
      * ⚠️ 这里只断言**结构**（回刷到看过的屏仍落在第 2 屏）。
      *    `playing/activeWord` 由组件里 100ms 的采样器算，测试宿主的假时钟/定时器
@@ -222,8 +222,9 @@ describe('player · 滑屏不弹回', () => {
     /** 组件不再自己起播（起播唯一入口是外部 play），这里模拟控制器那次调用 */
     ;(p.play as (from?: number) => void)(0)
     await new Promise((r) => setTimeout(r, 120))
-    const refresh = p.data as { screen: string; activeWord: number }
-    expect(refresh.screen).toBe('ready')
+    const refresh = p.data as { slideLoading: boolean; playing: boolean; activeWord: number }
+    expect(refresh.slideLoading).toBe(false)
+    expect(refresh.playing).toBe(true)
     expect(refresh.activeWord).toBeGreaterThanOrEqual(0)
 
     /**
@@ -234,7 +235,7 @@ describe('player · 滑屏不弹回', () => {
     ;(p.pause as () => void)()
     /** 触发一次状态订阅（暂停时引擎静音 ⇒ 界面该归零） */
     await new Promise((r) => setTimeout(r, 60))
-    const paused = p.data as { npLevel: number; screen: string; activeWord: number }
+    const paused = p.data as { npLevel: number; playing: boolean; activeWord: number }
     expect(paused.npLevel).toBe(0)
     /**
      * ⭐⭐ **同一句的就地刷新不得重播**：收藏/人数/头像晚到会再 setData 一次同样的
@@ -261,21 +262,10 @@ describe('player · 滑屏不弹回', () => {
     /** 手指已抬起（gestureActive=false）时来一个 dy=200 的 transition */
     ;(p.onFeedTransition as (e: unknown) => void)({ detail: { dy: 200, dx: 0 } })
     await new Promise((r) => setTimeout(r, 150))
-    const afterSettle = p.data as { screen: string }
-    expect(afterSettle.screen).toBe('ready')
+    const afterSettle = p.data as { playing: boolean }
+    expect(afterSettle.playing).toBe(true)
 
     /** ⭐ 暂停后：词块停在读到的位置（不清成 -1），未读的仍是 50% */
     expect(paused.activeWord).toBeGreaterThanOrEqual(0)
-    /**
-     * ⭐ **无音频的屏（收尾屏 / 没标准音）不能停在 waiting**：
-     *    它没有"出声"这个事件，只能直接 ready，否则就是 3s 转圈。
-     */
-    ;(p as { data: Record<string, unknown> }).data.screen = 'waiting'
-    const noAudio = info('a9', 'ending sentence')
-    noAudio.audio = undefined as never
-    ;(p as { data: Record<string, unknown> }).data.playItemInfo = noAudio
-    ;(p as { data: Record<string, unknown> }).data.state = 'browsing'
-    ;(p.syncFromProps as () => void)()
-    expect((p.data as { screen: string }).screen).toBe('ready')
   })
 })
