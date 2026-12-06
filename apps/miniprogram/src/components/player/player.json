@@ -7,8 +7,6 @@
     "score-card": "/components/score-card/score-card",
     "share": "/components/share/share",
     "user-voice": "/components/user-voice/user-voice",
-    "bottom-sheet": "/components/bottom-sheet/bottom-sheet",
-    "check-sheet": "/components/check-sheet/check-sheet",
-    "participate-flow": "/components/participate-flow/participate-flow"
+    "recorder": "/components/recorder/recorder"
   }
 }

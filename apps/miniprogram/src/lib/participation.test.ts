@@ -219,10 +219,10 @@ describe('ensureParticipation —— 列表批量版（所有句子列表都走�
     const { fileURLToPath } = await import('node:url')
     const DIR = fileURLToPath(new URL('../', import.meta.url))
     /**
-     * ⚠️ B126 第 2 步之后首页的播放逻辑（含 confirm 后的战绩刷新）搬进了 `<player>`：
-     *    宿主从页面换成了组件，这条断言跟着盯组件。
+     * ⚠️ B126 v2 之后"战绩变了 ⇒ 强制重拉"这一步从组件搬到了页面侧控制器：
+     *    组件只报事件，confirm 之后的刷新在 controller 里 —— 这条断言跟着盯控制器。
      */
-    for (const host of ['components/player/player.ts']) {
+    for (const host of ['pages/index/player-controller.ts']) {
       const ts = readFileSync(DIR + host, 'utf-8')
       expect(ts.includes('refreshParticipation'), host + ' 的战绩刷新走了"已拉过就不问"那条路').toBe(true)
     }

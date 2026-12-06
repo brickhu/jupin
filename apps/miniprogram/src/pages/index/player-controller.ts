@@ -1,0 +1,1584 @@
+/**
+ * ⭐⭐ **首页的播放控制器** —— `<player>` v2 的"数据加载"那一半（B126，用户 2026-12-06 定）。
+ *
+ * ## 它为什么存在
+ *
+ * v1 的 `<player>` 一边渲染一边自己拉数据（播放列表 / 单句五份 / 音频 / 参与 / 统计 /
+ * 收藏 / 提交检测）。v2 把组件变成**受控功能件**：组件只有两个属性
+ * （`playItemInfo` / `state`）与四个方法（`play` / `pause` / `stop` / `setRecord`），
+ * 其余一切**数据**都在这里。
+ *
+ * ## 它负责什么（一行一句，全部是 v1 组件里搬出来的）
+ *
+ * · **播放列表**：首屏 / 翻页（cursor）/ 锁定某一句 / 分类过滤 / 下一批预取与落盘；
+ * · **单句五份数据**：`loadPlayItemInfo`（详情 + 音频下载 + 参与 + 统计 + 时间戳缓存）；
+ * · **音频预取**与相邻句预加载；
+ * · **参与 / 统计 / 头像 / 收藏写入**（乐观更新 + 失败回滚）；
+ * · **提交检测 / 确认战绩 / 能量与连胜刷新**（原来是 participate-flow 的编排）；
+ * · **把结果拼成 `PlayItemInfo`** 喂给 `<player>`（`setData({playItemInfo, state})`）。
+ *
+ * ## 它**不**负责什么
+ *
+ * 渲染 / 手势 / 音频输出 / 录音采集 / 逐词高亮 —— 那些是组件（交互本体）的事。
+ * 本文件里没有一行 WXML、没有一次 `setData` 指向渲染数据（只通过 `host.setData` 喂属性）。
+ *
+ * ## 数据流（一次下滑）
+ *
+ * ```
+ * 组件 → sweeped {direction, articleId, prev, next}
+ *   → 控制器：确认目标下标（不够就翻页）→ state='loading'（外加上一句的 playItemInfo）
+ *   → loadPlayItemInfo（关键数据失败 ⇒ toast + 自动下一句，最多 3 次）
+ *   → setData({ playItemInfo: 新句, state: 'browsing' }) → 组件揭开（loading → 主题）
+ *   → 控制器调 player.play(0)（界面先展示完再出声）
+ * ```
+ */
+import {
+  ENERGY_PER_CHALLENGE,
+  alignWordScores,
+  formatScore,
+  isEnergyPassActive,
+  plainWordsOf,
+  resolveTheme,
+  themeFromHash,
+} from '@jushuo/shared'
+import type {
+  ArticleCard,
+  ArticleDetail,
+  ClaimCookiesResponse,
+  ParticipationRecord,
+  ScoreParts,
+  SubmissionStatusResponse,
+  SubmitResponse,
+} from '@jushuo/shared'
+
+import { BRAND } from '@jushuo/shared'
+
+import {
+  ApiError,
+  confirmSubmission,
+  fetchArticleParticipations,
+  fetchFavorited,
+  fetchPlaylist,
+  fetchSubmissionStatus,
+  fetchTags,
+  reportArticleViews,
+  setFavorite,
+  submitReading,
+} from '../../lib/api/client'
+import { newAttemptId, uploadAudio } from '../../lib/api/upload'
+import { ensureLocalAudio } from '../../lib/audio/standard'
+import { attachAvatarSrc } from '../../lib/cloud-file'
+import { fetchArticleContent } from '../../lib/content'
+import { flushSeen, markArticleSeen, seenArticleIds } from '../../lib/feed-seen'
+import { invalidateParticipation } from '../../lib/item-cache'
+import { clearNextBatch, loadNextBatch, saveNextBatch } from '../../lib/next-batch'
+import { loadPlayItemInfo } from '../../lib/play-item'
+import { newSeed } from '../../lib/playlist-queue'
+import { refreshParticipation } from '../../lib/participation'
+import { ROUTES, go } from '../../lib/route'
+import { ensureStats } from '../../lib/stats'
+import { flushBehaviors, trackPause, trackSkip } from '../../lib/behaviors'
+import { AUTH_RETRY_HINT, ensureAuthed, refreshMe } from '../../lib/auth'
+import { openEnergyPage } from '../../lib/challenges'
+import { clearParticipate, loadParticipate, saveParticipate, type ParticipateCache } from '../../lib/participate-cache'
+import { renderParts } from '../../lib/score-parts'
+import * as me from '../../lib/store'
+import { renderWordColors } from '../../lib/word-colors'
+import { buildPlayItemInfo } from '../../components/player/play-item-info'
+import type { PlayItemInfo, PlayerState } from '../../components/player/play-item-info'
+
+/** 服务端判「这次不算朗读」的三个错误码（与 engines/types.ts 的 checkValidity 对齐） */
+const INVALID_CODES = ['VOICE_NOT_DETECTED', 'AUDIO_QUALITY_LOW', 'CONTENT_MISMATCH']
+
+/** 一次拉多少句 */
+const PAGE_SIZE = 10
+/** 提交之后多久问一次状态 */
+const POLL_MS = 1500
+/** 最多问这么多次（之后不再自动问；用户可以手动重试） */
+const POLL_MAX = 80
+/** 录音短于这个时长直接判"没读"（绝对下限） */
+const MIN_RECORD_MS = 1500
+/** 一句只加载失败自动跳过的上限（防止屏幕狂滑） */
+const MAX_SKIP_FAILS = 3
+
+/** 加载这一句时外部收到的 payload（组件 `statechange` 的 checking 分支） */
+export interface CheckingPayload {
+  tempFilePath?: string
+  durationMs?: number
+  wordScores?: { word?: string; score: number; dp?: string }[]
+  startMs?: number
+  endMs?: number
+  voicedMs?: number
+  peakRms?: number
+  levelPeak?: number
+}
+
+/** 待确认出分面板要的全部数据（页面只负责摆） */
+export interface CheckSheetData {
+  visible: boolean
+  scoreText: string
+  prevText: string
+  durText: string
+  dims: { key: string; label: string; value: string; pct: number }[]
+  wordViews: { i: number; text: string; cls: string }[]
+  btnText: string
+  hint: string
+  busy: boolean
+  submissionId: string
+  articleId: string
+}
+
+/** pb 态点词抽屉要的数据（逐词分数 + 词表音标） */
+export interface PlayerPbWord {
+  word: string
+  ipa: string
+  stress: string
+  score: number
+  dp: string
+  startMs: number
+  endMs: number
+  badPhones: string[]
+}
+
+/** pb 态页面侧要的附加数据（词抽屉 / 听我这一遍） */
+export interface PlayerPbView {
+  articleId: string
+  text: string
+  submissionId: string
+  words: PlayerPbWord[]
+}
+
+/** `<player>` 的公开方法（页面通过 selectComponent 调；只允许这四个 + 内部用到的生命周期） */
+export interface PlayerHandle {
+  play?: (fromMs?: number) => void
+  pause?: () => void
+  stop?: () => void
+  setRecord?: (recording: boolean) => void
+}
+
+/** 控制器对页面的要求（页面实现；控制器不直接碰 WXML） */
+export interface PlayerControllerHost {
+  /** 喂给页面的 data（`playItemInfo` / `playerState` / 弹窗数据 / 错误态） */
+  setData(patch: Record<string, unknown>): void
+  /** 取 `<player>` 实例（只调公开方法） */
+  player(): PlayerHandle | null
+  /** 一句提示（页面统一弹 toast） */
+  toast(text: string): void
+  /** 这一句的结果可能刚变（页面刷新能量 / 连胜 / 火焰颜色） */
+  checked(articleId: string): void
+  /** 打开 / 更新 / 关闭待确认出分面板（页面渲染 check-sheet，并负责浮层暂停） */
+  showCheckSheet(data: CheckSheetData): void
+  updateCheckSheet(patch: Partial<CheckSheetData>): void
+  hideCheckSheet(): void
+}
+
+/** 控制器对外的方法 */
+export interface PlayerController {
+  onLoad(options?: Record<string, string | undefined>): void
+  onShow(): void
+  onHide(): void
+  onUnload(): void
+  /** 组件报了换句（`sweeped`） */
+  onSweeped(detail: { direction?: string; articleId?: string; prev?: string | null; next?: string | null }): void
+  /** 组件报了跟手位移（`touchmove`）—— 只用来预取 */
+  onTouchMove(detail: { offset?: number; articleId?: string; direction?: string }): void
+  /** 组件的统一事件入口（`statechange`） */
+  onStateChange(detail: Record<string, unknown>): void
+  /** 播放器暂停（页面收到 audiopause 时转过来，用于行为埋点） */
+  onAudioPause(detail: { articleId?: string; positionMs?: number }): void
+  /** 首屏 / 错误态的重试 */
+  retryFeed(): void
+  /** 锁定某一句失败后的出口：「回到推荐」 */
+  goRecommended(): void
+  /** 分类过滤（页面分类浮层 / 收尾屏标签都走它） */
+  setCategory(tag: string): void
+  /** 双击顶栏「回到最新」 */
+  backToLatest(): void
+  /** 分享当前这一句 */
+  shareInfo(): { title: string; path: string }
+  /** 待确认面板：确认 / 关闭 */
+  confirmCheck(): void
+  closeCheck(): void
+  /** pb 态点词：取这一词的逐词结果（没有就返回 null） */
+  wordAt(index: number): PlayerPbWord | null
+  /** 当前这一句的 pb 附加数据（页面词抽屉 / 听我这一遍用） */
+  pbView(): PlayerPbView | null
+  /** 当前状态（页面判「点词弹哪张卡」等） */
+  currentState(): PlayerState
+  /** 当前这一句的 id */
+  currentArticleId(): string
+  /** 当前是否处于"锁定某一句"的 feed */
+  isLocked(): boolean
+}
+
+function mmss(ms: number): string {
+  const total = Math.max(0, Math.floor((Number(ms) || 0) / 1000))
+  const mm = Math.floor(total / 60)
+  const ss = total % 60
+  return (mm < 10 ? '0' : '') + mm + ':' + (ss < 10 ? '0' : '') + ss
+}
+
+/** 建一个播放控制器（每个页面实例一份；页面卸载时 `onUnload` 收尾） */
+export function createPlayerController(host: PlayerControllerHost): PlayerController {
+  // ── 播放列表 ────────────────────────────────────────────────
+  let cards: ArticleCard[] = []
+  let cursor = ''
+  /** null = 服务端说没有下一批了；'' = 还不知道（本地缓存起手） */
+  let nextCursor: string | null = ''
+  let poolTotal = 0
+  let index = 0
+  let seed = ''
+  let tag = ''
+  let lockedId = ''
+  let latestId = ''
+  let cardsLoaded = false
+
+  // ── 当前这一句 ──────────────────────────────────────────────
+  let current: PlayItemInfo | null = null
+  let currentDetail: ArticleDetail | null = null
+  let playerState: PlayerState = 'loading'
+  /** 正在加载 / 已经作废的加载序号（换句很快时作废旧的那一路） */
+  let loadSeq = 0
+  let loading = false
+  let skipFails = 0
+  let destroyed = false
+
+  // ── 次要数据的本页缓存（收藏状态 / 头像；参与与统计走全局 store） ──
+  const favCache: Record<string, boolean> = {}
+  const avatarsCache: Record<string, { at: number; list: string[] }> = {}
+
+  // ── 提交 / 确认 ─────────────────────────────────────────────
+  let checkSheet: CheckSheetData | null = null
+  let checkBusy = false
+  let submitting = false
+  let pollTimer: ReturnType<typeof setInterval> | null = null
+  let pollCount = 0
+  let pendingSubmissionId = ''
+  let pendingResult: SubmitResponse | null = null
+  let lastGapToPrev = 0
+  let pbView: PlayerPbView | null = null
+
+  // ── 行为 / 列表预取 ─────────────────────────────────────────
+  let slideAt = 0
+  let slideAtId = ''
+  let seen = seenArticleIds()
+  let pendingViews: string[] = []
+  let viewTimer: ReturnType<typeof setTimeout> | null = null
+  let prefetchingNext = false
+  let win: WechatMiniprogram.WindowInfo | WechatMiniprogram.SystemInfo | undefined
+
+  // ── 小工具 ──────────────────────────────────────────────────
+  function titleOf(): string {
+    return tag || BRAND.name
+  }
+
+  function setState(next: PlayerState): void {
+    playerState = next
+    host.setData({ playerState: next })
+  }
+
+  function setProps(patch: Record<string, unknown>): void {
+    host.setData(patch)
+  }
+
+  /** 按正文字符数分四档字号（与 v1 一致：1px = 2rpx） */
+  function fontRpxFor(text: string): number {
+    try {
+      win = win ?? (wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync())
+    } catch {
+      return 62
+    }
+    const targetH = win.windowHeight * 0.38
+    const textW = Math.max(120, win.windowWidth - 70)
+    const len = Math.max(8, text.length)
+    const px = Math.sqrt((targetH * textW) / (len * 0.5 * 1.35))
+    const rpx = Math.round(px * (750 / win.windowWidth))
+    return Math.max(40, Math.min(64, rpx))
+  }
+
+  /** 从 store / 本页缓存里把"活数据"（参与 / 统计 / 头像 / 收藏）拼进一句 */
+  function withLiveData(info: PlayItemInfo): PlayItemInfo {
+    const id = info.articleId
+    const record = me.participationOf(id).record
+    const stats = me.getArticleStats(id)
+    const favCount = me.getFavoriteCount(id)
+    const participants = record ? record.participantCount : (stats?.participantCount ?? null)
+    return {
+      ...info,
+      mine: {
+        joined: !!record && !!record.bestSubmissionId,
+        bestScore: record ? Number(record.bestScore) : null,
+        rank: record ? Number(record.rank) : null,
+        pending:
+          record?.pendingSubmissionId && typeof record.pendingScore === 'number'
+            ? { score: record.pendingScore }
+            : null,
+      },
+      stats: { participants, favorites: favCount },
+      avatars: (avatarsCache[id]?.list ?? info.avatars).slice(0, 4),
+      fav: favCache[id] === true ? true : favCache[id] === false ? false : info.fav,
+      title: titleOf(),
+    }
+  }
+
+  /** 当前这一句的可见数据变了（收藏 / 头像 / 参与晚到）⇒ 就地刷新（不重播 loading 过渡） */
+  function patchCurrent(id: string): void {
+    if (!current || current.articleId !== id) return
+    const next = withLiveData(current)
+    current = next
+    setProps({ playItemInfo: next })
+  }
+
+  /** 一句的完整数据 → `<player>` 的契约对象 */
+  function buildInfo(card: ArticleCard, detail: ArticleDetail, audioSrc: string | null): PlayItemInfo {
+    const id = detail.id || card.articleId
+    const t = detail.audio?.timing ?? null
+    const timing =
+      t && Array.isArray(t.items) && t.items.length > 0
+        ? {
+            starts: t.items.map((it) => it.startMs),
+            frameMs: Number(t.frameMs) || 0,
+            levels: Array.isArray(t.levels) ? t.levels : [],
+          }
+        : null
+    const info = buildPlayItemInfo({
+      articleId: id,
+      text: detail.text,
+      words: plainWordsOf(detail.text),
+      translation: detail.translation,
+      theme: (() => {
+        const t = resolveTheme(detail.theme ?? card.theme, id)
+        return { bg: t.background, fg: t.foreground }
+      })(),
+      audio: audioSrc
+        ? {
+            src: audioSrc,
+            durationMs: Number(detail.audio?.durationMs) || 0,
+            kind: 'us',
+          }
+        : null,
+      timing,
+      fav: favCache[id] === true,
+      fontRpx: fontRpxFor(detail.text),
+      title: titleOf(),
+      wordIpas: (detail.words ?? []).map((w) => String(w.ipa ?? '')),
+      recording: null,
+    })
+    return withLiveData(info)
+  }
+
+  /** 这一句的详情（pb 词抽屉要词表音标/重音；加载时顺手留一份） */
+  function rememberDetail(detail: ArticleDetail): void {
+    currentDetail = detail
+  }
+
+  // ── 播放列表：首屏 / 翻页 / 锁定 / 分类 ─────────────────────
+  function resetFeed(): void {
+    cards = []
+    cursor = ''
+    nextCursor = ''
+    poolTotal = 0
+    latestId = ''
+    index = 0
+    cardsLoaded = false
+    skipFails = 0
+    loadSeq++
+    loading = false
+  }
+
+  /** 追加卡片（队列内去重；`force` 只绕过"本机刷过"那份记录，排队内永远去重） */
+  function appendCards(list: ArticleCard[], opts: { force?: boolean } = {}): { added: number; firstId: string } {
+    let added = 0
+    let firstId = ''
+    const inQueue = new Set(cards.map((c) => c.articleId))
+    for (const c of list) {
+      if (!c?.articleId || inQueue.has(c.articleId)) continue
+      if (!opts.force && seen[c.articleId]) continue
+      if (!firstId) firstId = c.articleId
+      seen[c.articleId] = true
+      cards.push(c)
+      inQueue.add(c.articleId)
+      added++
+    }
+    return { added, firstId }
+  }
+
+  /** 首屏：本地"下一批"优先，然后从服务端拉第一批 */
+  async function loadFirst(): Promise<void> {
+    resetFeed()
+    setProps({ feedError: '', feedDetail: '', bootLoadVisible: false })
+    setState('loading')
+    const cached = loadNextBatch()
+    if (cached) {
+      cards = cached.cards.slice()
+      seed = cached.seed
+      cursor = cached.cursor
+      nextCursor = ''
+      cardsLoaded = true
+      clearNextBatch()
+      latestId = cards[0]?.articleId ?? ''
+      void feed(0, { autoplay: true })
+      /** 后台补一次新鲜批次（不打断当前这一句） */
+      void refreshFirstPage()
+      return
+    }
+    if (!seed) seed = newSeed()
+    await fetchFirstPage()
+  }
+
+  /** 第一次真正拉播放列表（用当前 seed） */
+  async function fetchFirstPage(): Promise<void> {
+    try {
+      const page = await fetchPlaylist({
+        seed,
+        limit: PAGE_SIZE,
+        ...(tag ? { tag } : {}),
+        ...(lockedId ? { lockId: lockedId } : {}),
+      })
+      cursor = page.cursor
+      nextCursor = page.nextCursor
+      poolTotal = page.total
+      cardsLoaded = true
+      const batch = appendCards(page.items, { force: true })
+      if (!latestId) latestId = batch.firstId || cards[0]?.articleId || ''
+      if (cards.length === 0) {
+        setProps({ feedError: '句库里还没有句子', feedDetail: '', bootLoadVisible: false })
+        return
+      }
+      void feed(index, { autoplay: true })
+    } catch (err) {
+      setProps({
+        feedError: '句库加载失败',
+        feedDetail: (err as Error).message || '没连上服务器',
+        bootLoadVisible: false,
+      })
+    }
+  }
+
+  /** 用缓存起手时，后台拉一次新鲜批次追加在后面（不打断当前这一句） */
+  async function refreshFirstPage(): Promise<void> {
+    const oldSeed = seed
+    seed = newSeed()
+    try {
+      const page = await fetchPlaylist({ seed, limit: PAGE_SIZE, ...(tag ? { tag } : {}) })
+      /** ⚠️ 拉回来时用户可能已经换分类 / 重载了：seed 变了就丢掉这次结果 */
+      if (seed !== oldSeed && destroyed) return
+      const batch = appendCards(page.items)
+      if (batch.added > 0) latestId = batch.firstId
+      cursor = page.cursor
+      nextCursor = page.nextCursor
+      poolTotal = page.total
+      cardsLoaded = true
+    } catch {
+      /* 后台追加失败无所谓：当前缓存那批还能正常滑 */
+    }
+  }
+
+  /** 翻页：补到"下一屏够用"为止（最多 4 轮，同 v1） */
+  async function loadMore(): Promise<void> {
+    if (nextCursor === null) return
+    let addedTotal = 0
+    let rounds = 0
+    let latestNewId = ''
+    while (rounds < 4) {
+      rounds++
+      try {
+        const page = await fetchPlaylist({
+          seed,
+          cursor,
+          limit: PAGE_SIZE,
+          ...(tag ? { tag } : {}),
+          ...(lockedId ? { lockId: lockedId } : {}),
+        })
+        cursor = page.cursor
+        nextCursor = page.nextCursor
+        poolTotal = page.total
+        const batch = appendCards(page.items, { force: true })
+        addedTotal += batch.added
+        if (batch.added > 0 && !latestNewId) latestNewId = batch.firstId
+        cardsLoaded = true
+        if (page.nextCursor === null || addedTotal >= 6) break
+      } catch {
+        /** 失败只重试一次（网络抖一下很常见；反复失败等用户再滑） */
+        await new Promise<void>((r) => setTimeout(r, 600))
+        try {
+          const page = await fetchPlaylist({
+            seed,
+            cursor,
+            limit: PAGE_SIZE,
+            ...(tag ? { tag } : {}),
+            ...(lockedId ? { lockId: lockedId } : {}),
+          })
+          cursor = page.cursor
+          nextCursor = page.nextCursor
+          poolTotal = page.total
+          const batch = appendCards(page.items, { force: true })
+          addedTotal += batch.added
+          if (batch.added > 0 && !latestNewId) latestNewId = batch.firstId
+          cardsLoaded = true
+          if (page.nextCursor === null || addedTotal >= 6) break
+        } catch {
+          break
+        }
+      }
+    }
+    if (latestNewId) latestId = latestNewId
+  }
+
+  /** 全部读完了 ⇒ 收尾屏（标签名录由本控制器拉好喂进去） */
+  async function feedEnding(): Promise<void> {
+    loadSeq++
+    loading = false
+    let tags: { tag: string; count: number }[] = []
+    try {
+      const r = await fetchTags()
+      tags = r.items.map((t) => ({ tag: t.tag, count: t.count }))
+    } catch {
+      /* 拉不到就只显示标题 */
+    }
+    const info = buildPlayItemInfo({
+      articleId: '',
+      text: '',
+      words: [],
+      theme: { bg: '#ffffff', fg: '#131311' },
+      title: titleOf(),
+      ending: { total: poolTotal, count: cards.length, tags },
+    })
+    current = info
+    currentDetail = null
+    /**
+     * ⚠️ 收尾屏是**虚拟的一屏**（下标 = cards.length）：不这么记的话，
+     *    用户从收尾屏往回滑时 controller 会按"最后一句的 index-1"去拉，**跳过最后一句**。
+     */
+    index = cards.length
+    setProps({ playItemInfo: info, playerState: 'browsing' })
+    playerState = 'browsing'
+  }
+
+  // ── 单句加载 ────────────────────────────────────────────────
+  /**
+   * ⭐ 加载第 `at` 句并喂给组件。
+   * @param at       播放列表下标
+   * @param autoplay 数据齐了要不要自动播（换句 / 首屏都播；回退刷新不播）
+   */
+  async function feed(at: number, opts: { autoplay?: boolean } = {}): Promise<void> {
+    if (destroyed) return
+    const card = cards[at]
+    if (!card) {
+      /**
+       * ⚠️ **不能无条件递归**：`nextCursor` 非 null 时若这次翻页失败，卡片数不会增加，
+       *    直接 `return feed(...)` 就是死循环（界面永远转圈 + 请求风暴）。
+       *    ⇒ 只有"真的补进了卡片"才重试一次，否则直接落到收尾屏。
+       */
+      const before = cards.length
+      if (nextCursor !== null) await loadMore()
+      if (cards.length > before) return feed(at, opts)
+      await feedEnding()
+      return
+    }
+    index = at
+    loading = true
+    const seq = ++loadSeq
+    /**
+     * ⭐ 先只喂「这一句的 id + 主题」：组件据此画**带主题色的 loading 屏**，
+     *    同时对外的 `loading` 事件就带上目标 id（外部开始拉数据时就有）。
+     */
+    const partial = buildPlayItemInfo({
+      articleId: card.articleId,
+      text: '',
+      words: [],
+      theme: (() => {
+        const t = resolveTheme(card.theme, card.articleId)
+        return { bg: t.background, fg: t.foreground }
+      })(),
+      title: titleOf(),
+    })
+    current = partial
+    setProps({ playItemInfo: partial, playerState: 'loading', feedError: '', feedDetail: '' })
+    playerState = 'loading'
+
+    let loaded: Awaited<ReturnType<typeof loadPlayItemInfo>>
+    try {
+      loaded = await loadPlayItemInfo(card.articleId)
+    } catch (err) {
+      if (destroyed || seq !== loadSeq) return
+      loading = false
+      /**
+       * ⭐ **一句话加载失败 ⇒ toast + 自动滑到下一句**（用户 2026-12-06 定），
+       *    最多连续跳 3 次（句库整体挂掉时不能一路狂滑）。
+       */
+      host.toast('句子加载失败')
+      if (skipFails < MAX_SKIP_FAILS && at + 1 < cards.length) {
+        skipFails++
+        await feed(at + 1, { autoplay: true })
+        return
+      }
+      setProps({
+        feedError: '句子加载失败',
+        feedDetail: (err as Error).message || '这一句打不开',
+        bootLoadVisible: false,
+      })
+      return
+    }
+    if (destroyed || seq !== loadSeq) return
+    skipFails = 0
+    rememberDetail(loaded.detail)
+    const info = buildInfo(card, loaded.detail, loaded.audioSrc)
+    current = info
+    loading = false
+    setProps({ playItemInfo: info, playerState: 'browsing', feedError: '', feedDetail: '', bootLoadVisible: false })
+    playerState = 'browsing'
+    /** 进入这一屏的时刻（停留时长 / 停留上报） */
+    slideAt = Date.now()
+    slideAtId = card.articleId
+    trackSeen(card.articleId)
+    void refreshSecondary(card.articleId)
+    prefetchNeighbors()
+    if (opts.autoplay !== false) {
+      /**
+       * ⚠️ **界面先展示完，再开声**：组件在 state='browsing' 时做 260ms 的
+       *    loading → 主题过渡，立刻出声会"声音抢在界面之前"。
+       */
+      setTimeout(() => {
+        if (destroyed || seq !== loadSeq) return
+        host.player()?.play?.(0)
+      }, 40)
+    }
+  }
+
+  /** 当前这一屏的"刷到"记录（节流由 lib/feed-seen 自己做） */
+  function trackSeen(articleId: string): void {
+    if (viewTimer !== null) clearTimeout(viewTimer)
+    viewTimer = setTimeout(() => {
+      viewTimer = null
+      if (destroyed || !articleId) return
+      markArticleSeen(articleId)
+      pendingViews.push(articleId)
+      if (pendingViews.length >= 8) void flushViews()
+    }, 700)
+  }
+
+  async function flushViews(): Promise<void> {
+    const ids = pendingViews.splice(0, pendingViews.length)
+    if (ids.length === 0) return
+    try {
+      await reportArticleViews(ids.map((articleId) => ({ articleId })))
+    } catch {
+      /* 上报是优化：失败静默 */
+    }
+  }
+
+  /**
+   * 次要数据（收藏 / 头像 / 统计）后台补齐；到哪一份就刷哪一份。
+   * ⚠️ 它们**绝不参与"这一句能不能展示"**—— 只有失败时才保持"未知"。
+   */
+  async function refreshSecondary(articleId: string): Promise<void> {
+    if (favCache[articleId] === undefined) {
+      void fetchFavorited(articleId)
+        .then((on) => {
+          favCache[articleId] = on
+          patchCurrent(articleId)
+        })
+        .catch(() => {})
+    }
+    const cached = avatarsCache[articleId]
+    if (!cached || Date.now() - cached.at > 60_000) {
+      void fetchArticleParticipations(articleId, { sort: 'time', limit: 5 })
+        .then((r) => attachAvatarSrc(r.items))
+        .then((rows) => {
+          const list = rows.map((it) => it.avatarSrc || '/assets/avatar-placeholder.png').slice(0, 5)
+          avatarsCache[articleId] = { at: Date.now(), list }
+          patchCurrent(articleId)
+        })
+        .catch(() => {})
+    }
+    try {
+      await ensureStats([articleId])
+    } catch {
+      /* 统计失败保持未知（不写 0） */
+    }
+    if (destroyed) return
+    patchCurrent(articleId)
+  }
+
+  /** 预取相邻两句（详情 + 音频；参与/统计也一起备好） */
+  function prefetchNeighbors(): void {
+    for (const at of [index + 1, index - 1]) {
+      const card = cards[at]
+      if (!card?.articleId) continue
+      void loadPlayItemInfo(card.articleId, { preload: true }).catch(() => {
+        /* 预取失败不影响当前播放 */
+      })
+    }
+  }
+
+  /** 离开页面时把"下一批"备好并落盘（下次打开先用它秒开） */
+  async function prefetchNextBatch(): Promise<void> {
+    if (nextCursor === null || !nextCursor || prefetchingNext) return
+    prefetchingNext = true
+    try {
+      const page = await fetchPlaylist({
+        seed,
+        cursor: nextCursor,
+        limit: PAGE_SIZE,
+        ...(tag ? { tag } : {}),
+        ...(lockedId ? { lockId: lockedId } : {}),
+      })
+      if (page.items.length > 0) {
+        saveNextBatch({ cards: page.items, seed, cursor: page.cursor })
+      }
+    } catch {
+      /* 预取失败无所谓：下次打开时再拉 */
+    } finally {
+      prefetchingNext = false
+    }
+  }
+
+  // ── 换句（组件 → 外部） ─────────────────────────────────────
+  function onSweeped(detail: { direction?: string; articleId?: string; prev?: string | null; next?: string | null }): void {
+    if (destroyed) return
+    /** 停留时长（刷到但没听也照样有时间）；只在真的换了屏时结算 */
+    if (slideAt > 0 && slideAtId) {
+      trackSkip(slideAtId, Date.now() - slideAt)
+      slideAt = 0
+    }
+    const direction = String(detail?.direction || 'up')
+    const target = direction === 'up' ? index + 1 : index - 1
+    if (target < 0) return
+    if (target >= cards.length) {
+      void (async () => {
+        if (nextCursor !== null) await loadMore()
+        if (target >= cards.length) {
+          if (direction === 'up') await feedEnding()
+          return
+        }
+        await feed(target, { autoplay: true })
+      })()
+      return
+    }
+    void feed(target, { autoplay: true })
+  }
+
+  /** 手势跟手：只做预取（组件自己负责位移动画 / 顶栏淡出） */
+  function onTouchMove(detail: { offset?: number; articleId?: string; direction?: string }): void {
+    if (destroyed || loading) return
+    const at = String(detail?.direction || 'up') === 'up' ? index + 1 : index - 1
+    const card = cards[at]
+    if (!card?.articleId) return
+    void loadPlayItemInfo(card.articleId, { preload: true }).catch(() => {})
+  }
+
+  // ── 组件的统一事件（statechange） ───────────────────────────
+  function onStateChange(detail: Record<string, unknown>): void {
+    if (destroyed) return
+    const kind = String(detail?.kind || '')
+    if (kind === 'state') {
+      const state = String(detail.state || '') as PlayerState
+      if (state === 'recording') {
+        setState('recording')
+        return
+      }
+      if (state === 'recorded') {
+        onRecorded(detail)
+        return
+      }
+      if (state === 'checking') {
+        void onSubmitIntent(detail as { payload?: CheckingPayload })
+        return
+      }
+      if (state === 'personalBest') {
+        void openPb()
+        return
+      }
+      if (state === 'browsing') {
+        const payload = (detail.payload || {}) as { from?: string }
+        /** ⚠️ 只有 pb 的「返回」需要重拉战绩 / 刷新连胜；丢弃录音后的回浏览态只需切状态 */
+        if (payload.from === 'pb') void backToBrowsing()
+        else setState('browsing')
+        return
+      }
+      return
+    }
+    if (kind === 'favorite') {
+      void toggleFav(String(detail.articleId || ''), detail.fav === true)
+      return
+    }
+    if (kind === 'retry') {
+      if (String(detail.stage || '') === 'audio') void retryAudio(String(detail.articleId || ''))
+      return
+    }
+    if (kind === 'error') {
+      const stage = String(detail.stage || '')
+      if (stage === 'audio') {
+        host.toast('原声加载失败，点重试')
+      } else if (stage === 'record') {
+        host.toast(String(detail.message || '') || '录音失败，请重试')
+        /** ⚠️ 麦克风失败 ⇒ 必须回到浏览态（否则会永远停在"录音中"且没有录音面板） */
+        setState('browsing')
+      }
+      return
+    }
+    if (kind === 'recordCancel') {
+      void cancelRecording(String(detail.articleId || ''))
+      return
+    }
+    if (kind === 'pending') {
+      void openPending(String(detail.articleId || ''))
+      return
+    }
+    if (kind === 'category') {
+      setCategory(String(detail.tag || ''))
+      return
+    }
+    if (kind === 'share') {
+      host.toast('分享功能即将上线')
+      return
+    }
+    if (kind === 'board') {
+      const articleId = String(detail.articleId || '')
+      if (!articleId) return
+      host.player()?.pause?.()
+      void go(ROUTES.leaderboard.url + '?articleId=' + encodeURIComponent(articleId))
+    }
+  }
+
+  // ── 录音：录完先落进端侧缓存（提交是后面的事） ───────────────
+  function onRecorded(detail: Record<string, unknown>): void {
+    const payload = (detail.payload || {}) as { tempFilePath?: string; durationMs?: number }
+    const articleId = String(detail.articleId || '') || current?.articleId || ''
+    if (!articleId || !payload.tempFilePath) {
+      setState('recorded')
+      return
+    }
+    /** ⚠️ 幂等键在**这一刻**诞生，之后重试一直复用（换了 key 就等于"又提交了一次"） */
+    const cache: ParticipateCache = {
+      audioPath: payload.tempFilePath,
+      durationMs: Number(payload.durationMs) || 0,
+      attemptId: newAttemptId(),
+      submissionId: '',
+      confirmed: false,
+    }
+    saveParticipate(articleId, cache)
+    setState('recorded')
+  }
+
+  /** 丢掉这一段没提交的录音（× 按钮 / 面板取消） */
+  async function cancelRecording(articleId: string): Promise<void> {
+    stopPoll()
+    if (articleId) clearParticipate(articleId)
+    pbView = null
+    setState('browsing')
+  }
+
+  // ── 提交检测（原来是 participate-flow 的编排） ───────────────
+  /**
+   * ⭐ 点 ✓ **只报意图**（本机路径 + 质量）；门禁 / 粗筛 / 能量 / 上传 / 轮询都在这里。
+   * ⚠️ 唯一拦截点是**提交**（录音是免费的本地动作，不该拦）。
+   */
+  async function onSubmitIntent(detail: { payload?: CheckingPayload }): Promise<void> {
+    /** ⚠️ 防重入：门禁 / 能量 / 上传都是异步的，连点 ✓ 不能发两份 */
+    if (submitting) return
+    submitting = true
+    try {
+      await onSubmitIntentInner(detail)
+    } finally {
+      submitting = false
+    }
+  }
+
+  async function onSubmitIntentInner(detail: { payload?: CheckingPayload }): Promise<void> {
+    const info = current
+    if (!info || !info.articleId) return
+    const articleId = info.articleId
+    const payload = detail?.payload || {}
+    const tempFilePath = String(payload.tempFilePath || '')
+    const durationMs = Number(payload.durationMs) || 0
+    if (!tempFilePath) {
+      setState('recorded')
+      return
+    }
+    /** 缓存里可能已经有这一把（recorded 事件写过）；没有就补一份 */
+    const cache: ParticipateCache = loadParticipate(articleId) ?? {
+      audioPath: tempFilePath,
+      durationMs,
+      attemptId: newAttemptId(),
+      submissionId: '',
+      confirmed: false,
+    }
+    if (cache.invalidCode) {
+      promptInvalid(cache.invalidMessage || '这条录音没通过检测')
+      setState('recorded')
+      return
+    }
+    /** ① 本地粗筛（省能量 / 省一次注定的失败） */
+    if (!precheck(durationMs, Number(payload.voicedMs) || 0, Number(payload.peakRms) || 0, info.audio?.durationMs ?? 0)) {
+      setState('recorded')
+      return
+    }
+    /** ② 门禁：未加入 ⇒ 送去加入页，什么都不发 */
+    const auth = await ensureAuthed()
+    if (auth !== 'joined') {
+      if (auth === 'unknown') host.toast(AUTH_RETRY_HINT)
+      setState('recorded')
+      return
+    }
+    /** ③ 能量预检（用最新余额；无限能量期不看余额） */
+    try {
+      await refreshMe()
+    } catch {
+      /* 问不到就沿用 store 里的值 */
+    }
+    const user = me.getState().userInfo
+    if (
+      !isEnergyPassActive(user?.energyInfiniteUntil) &&
+      typeof user?.energy === 'number' &&
+      user.energy < ENERGY_PER_CHALLENGE
+    ) {
+      promptEnergy()
+      setState('recorded')
+      return
+    }
+    /** ④ 通过 ⇒ 进 checking 并提交 */
+    setState('checking')
+    await submit(articleId, cache)
+  }
+
+  function precheck(recordedMs: number, voicedMs: number, peakRms: number, stdMs: number): boolean {
+    const fail = (reason: string): false => {
+      promptInvalid(reason)
+      return false
+    }
+    if (recordedMs < MIN_RECORD_MS) {
+      return fail('这次只录到 ' + Math.round(recordedMs / 1000) + ' 秒，太短了 —— 请完整读一遍')
+    }
+    if (stdMs > 2000 && recordedMs < stdMs * 0.6) {
+      return fail('好像没读完，建议重新读一遍')
+    }
+    if (voicedMs > 0 && recordedMs > 2000 && voicedMs < recordedMs * 0.25) {
+      return fail('这段录音大部分是静音 —— 请靠近麦克风，完整读一遍')
+    }
+    if (peakRms > 0 && peakRms < 0.005) {
+      return fail('几乎没有收到声音 —— 检查麦克风后重新读一遍')
+    }
+    return true
+  }
+
+  /** 录音不合法 ⇒ 系统弹窗（取消 = 留着录音 / 抹除 = 清掉回浏览态） */
+  function promptInvalid(reason: string): void {
+    wx.showModal({
+      title: '录音不合法，无法检测',
+      content: reason,
+      cancelText: '取消',
+      confirmText: '抹除录音',
+      success: (r) => {
+        if (r.confirm) {
+          const info = current
+          host.player()?.pause?.()
+          if (info) void cancelRecording(info.articleId)
+        }
+      },
+    })
+  }
+
+  /** 能量不足 ⇒ 弹窗「取消 | 补充能量」 */
+  function promptEnergy(): void {
+    host.player()?.pause?.()
+    wx.showModal({
+      title: '能量不足',
+      content: '每次检测需要 20% 能量。去补充能量后再提交。',
+      confirmText: '补充能量',
+      cancelText: '取消',
+      success: (r) => {
+        if (r.confirm) openEnergyPage()
+      },
+    })
+  }
+
+  /** 上传 + 提交（本地粗筛通过之后） */
+  async function submit(articleId: string, cache: ParticipateCache): Promise<void> {
+    try {
+      const up = await uploadAudio(cache.audioPath, { articleId, attemptId: cache.attemptId })
+      const res = await submitReading(articleId, up.audioKey, up.audioUrl, cache.attemptId)
+      /**
+       * ⭐ 参与状态跟着写入失效：提交之后这一句就变成「待确认测评」了，
+       *    任何缓存里的旧结论都作废。
+       */
+      invalidateParticipation(articleId)
+      const next: ParticipateCache = { ...cache, submissionId: res.submissionId, confirmed: res.confirmed }
+      saveParticipate(articleId, next)
+      pendingSubmissionId = res.submissionId
+      if (res.result) applyResult(res.result, res.submissionId, true)
+      if (res.status !== 'scored') startPoll(articleId, res.submissionId)
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'ENERGY_EXHAUSTED') {
+        setState('recorded')
+        promptEnergy()
+        return
+      }
+      if (err instanceof ApiError && INVALID_CODES.includes(err.code ?? '')) {
+        /**
+         * ⭐ 服务端判"这次不算朗读"：保留录音、打上"判非法"标记、回已录态 ——
+         *    同一条不许再提交（不再烧一次引擎的钱），但用户还能听 / 重录。
+         */
+        const next: ParticipateCache = {
+          ...cache,
+          submissionId: '',
+          invalidCode: err.code,
+          invalidMessage: err.message,
+        }
+        saveParticipate(articleId, next)
+        setState('recorded')
+        host.toast(err.message || '这条录音没通过检测')
+        return
+      }
+      setState('recorded')
+      host.toast('提交失败，请重试')
+    }
+  }
+
+  function startPoll(articleId: string, submissionId: string): void {
+    stopPoll()
+    pollCount = 0
+    pollTimer = setInterval(() => {
+      void pollOnce(articleId, submissionId)
+    }, POLL_MS)
+  }
+
+  function stopPoll(): void {
+    if (pollTimer !== null) {
+      clearInterval(pollTimer)
+      pollTimer = null
+    }
+  }
+
+  async function pollOnce(articleId: string, submissionId: string): Promise<void> {
+    pollCount += 1
+    if (pollCount > POLL_MAX) {
+      stopPoll()
+      return
+    }
+    try {
+      const r = await fetchSubmissionStatus(submissionId)
+      if (r.status === 'scoring') return
+      if (current?.articleId && articleId !== current.articleId) {
+        stopPoll()
+        return
+      }
+      if (r.status === 'failed') {
+        stopPoll()
+        if (r.failKind === 'invalid') {
+          await cancelRecording(articleId)
+          host.toast(r.error || '句子检测不合法')
+          return
+        }
+        /** infra（我们这边的问题）⇒ 退回已录，让用户重试一次 */
+        const cache = loadParticipate(articleId)
+        if (cache) saveParticipate(articleId, { ...cache, submissionId: '' })
+        pendingSubmissionId = ''
+        setState('recorded')
+        host.toast('检测失败，重试一次')
+        return
+      }
+      if (r.result) {
+        applyResult(r.result, r.submissionId, true)
+        stopPoll()
+      }
+    } catch {
+      /* 一次问不到不算失败：下一次接着问 */
+    }
+  }
+
+  // ── 出分 / 待确认 / 确认 ───────────────────────────────────
+  /** 服务端出分（本会话刚提交的、或补问到的） ⇒ 弹待确认面板 */
+  function applyResult(r: SubmitResponse, submissionId: string, fresh: boolean): void {
+    const resultArticle = String(r.articleId || current?.articleId || '')
+    /**
+     * ⚠️ 轮询回来时用户可能已经滑到别的句子：**绝不**在新句子上弹旧成绩面板 /
+     *    把新句子切进 checking。那一把仍在服务端待确认，用户滑回来时底部会有
+     *    「待确认测评」胶囊（参与记录里带着它）。
+     */
+    if (resultArticle && current?.articleId && resultArticle !== current.articleId) {
+      stopPoll()
+      pendingSubmissionId = submissionId
+      pendingResult = r
+      return
+    }
+    pendingResult = r
+    pendingSubmissionId = submissionId
+    lastGapToPrev = Number(r.gapToPrev ?? 0) || 0
+    const text = String(r.text || '') || current?.text || ''
+    checkSheet = buildCheckSheet(r, submissionId)
+    host.showCheckSheet(checkSheet)
+    /** 面板开着时**留在 checking**（确认后才切 pb，用户 2026-12-03 定） */
+    if (fresh && playerState !== 'checking') setState('checking')
+  }
+
+  function buildCheckSheet(r: SubmitResponse, submissionId: string): CheckSheetData {
+    const text = String(r.text || '') || current?.text || ''
+    const dims = renderParts(r.parts as ScoreParts | undefined).map((d) => ({
+      key: d.key,
+      label: d.label,
+      value: d.value,
+      pct: Math.round(d.pct),
+    }))
+    const wordViews = renderWordColors(text, (r.words ?? []) as never).map((w) => ({ i: w.i, text: w.text, cls: w.cls }))
+    const prevRaw = r.previousBest
+    const hasPrev = typeof prevRaw === 'number' && prevRaw >= 0
+    const prev = hasPrev ? (prevRaw as number) : -1
+    const willUpdate = !hasPrev || r.score > prev
+    const btnText = willUpdate
+      ? '更新战绩：' + (hasPrev ? formatScore(prev) + ' → ' : '') + formatScore(r.score)
+      : '保留战绩：' + formatScore(hasPrev ? prev : r.score)
+    const hint = willUpdate ? '' : '本次朗读未突破前高' + formatScore(prev)
+    return {
+      visible: true,
+      scoreText: formatScore(r.score),
+      prevText: hasPrev ? formatScore(prev) : '',
+      durText: mmss(Number(r.durationMs ?? 0)),
+      dims,
+      wordViews,
+      btnText,
+      hint,
+      busy: false,
+      submissionId,
+      articleId: String(r.articleId || current?.articleId || ''),
+    }
+  }
+
+  /** pb 态的数据：参与记录是唯一数据源 */
+  function pbOf(articleId: string, rec: ParticipationRecord | null): PlayItemInfo['pb'] {
+    if (!rec) return null
+    const text = current?.text ?? ''
+    const dims = renderParts(rec.scoreParts).map((d) => ({
+      key: d.key,
+      label: d.label,
+      value: d.value,
+      pct: Math.round(d.pct),
+    }))
+    const classes = renderWordColors(text, (rec.wordScores ?? []) as never).map((w) => w.cls)
+    const rank = rec.participantCount > 0 ? '位列第 ' + rec.rank + '/' + rec.participantCount : ''
+    return {
+      bestScore: Number(rec.bestScore),
+      scoreText: formatScore(Number(rec.bestScore)),
+      dims,
+      wordClasses: classes,
+      durationMs: Number(rec.bestDurationMs) || 0,
+      audioSrc: rec.audio?.url ?? '',
+      rankText: rank,
+      gapToPrev: lastGapToPrev,
+    }
+  }
+
+  /** 拼 pb 词抽屉的数据（逐词对齐 + 词表音标 / 重音） */
+  function buildPbView(articleId: string, rec: ParticipationRecord | null, text: string): PlayerPbView | null {
+    if (!rec) return null
+    const plain = plainWordsOf(text)
+    const scored = (rec.wordScores ?? []) as { word?: string; score: number; dp?: string; startMs?: number; endMs?: number; badPhones?: string[] }[]
+    const align = alignWordScores(text, scored.map((w) => w.word ?? ''))
+    const words: PlayerPbWord[] = plain.map((w, i) => {
+      const at = align[i]
+      const hit = at === null || at === undefined ? null : scored[at]
+      const dw = currentDetail?.words?.[i]
+      return {
+        word: w,
+        ipa: String(dw?.ipa ?? ''),
+        stress: dw?.stress === 1 ? '重读' : dw?.stress === -1 ? '弱读' : dw ? '普通' : '',
+        score: hit ? Math.round(hit.score) : -1,
+        dp: hit?.dp ?? '',
+        startMs: Number(hit?.startMs ?? 0),
+        endMs: Number(hit?.endMs ?? 0),
+        badPhones: Array.isArray(hit?.badPhones) ? hit!.badPhones! : [],
+      }
+    })
+    return { articleId, text, submissionId: rec.bestSubmissionId ?? '', words }
+  }
+
+  /** 点「最佳战绩」胶囊 ⇒ 拉参与记录、拼 pb、让组件切 personalBest */
+  async function openPb(): Promise<void> {
+    const info = current
+    if (!info || !info.articleId) return
+    const articleId = info.articleId
+    host.player()?.pause?.()
+    let rec = me.participationOf(articleId).record
+    if (!rec) {
+      try {
+        await refreshParticipation(articleId)
+        rec = me.participationOf(articleId).record
+      } catch {
+        /* 下面统一提示 */
+      }
+    }
+    if (!rec) {
+      host.toast('这一句还没有战绩')
+      return
+    }
+    const next = withLiveData(info)
+    next.pb = pbOf(articleId, rec)
+    pbView = buildPbView(articleId, rec, next.text)
+    current = next
+    setProps({ playItemInfo: next, playerState: 'personalBest', playerPb: pbView })
+    playerState = 'personalBest'
+  }
+
+  /** pb 态「返回」⇒ 回浏览态（并刷新参与，连胜可能刚变） */
+  async function backToBrowsing(): Promise<void> {
+    const info = current
+    if (!info) return
+    const next = { ...info, pb: null }
+    current = next
+    pbView = null
+    setProps({ playItemInfo: next, playerState: 'browsing', playerPb: null })
+    playerState = 'browsing'
+    try {
+      await refreshParticipation(info.articleId)
+    } catch {
+      /* 拿不到就保持旧值 */
+    }
+    patchCurrent(info.articleId)
+    host.checked(info.articleId)
+  }
+
+  /** 点「待确认测评」胶囊 ⇒ 主动拉那一次的状态并弹面板 */
+  async function openPending(articleId: string): Promise<void> {
+    const rec = me.participationOf(articleId).record
+    const sid = rec?.pendingSubmissionId ?? ''
+    if (!sid) {
+      host.toast('没有待确认的成绩')
+      return
+    }
+    wx.showLoading({ title: '加载中', mask: true })
+    try {
+      const st: SubmissionStatusResponse = await fetchSubmissionStatus(sid)
+      const r = st.result
+      if (!r) {
+        host.toast('还在检测中，请稍候')
+        return
+      }
+      pendingResult = r
+      pendingSubmissionId = sid
+      lastGapToPrev = Number(r.gapToPrev ?? 0) || 0
+      checkSheet = buildCheckSheet(r, sid)
+      host.showCheckSheet(checkSheet)
+    } catch (err) {
+      host.toast((err as Error).message || '加载失败')
+    } finally {
+      wx.hideLoading()
+    }
+  }
+
+  /** 待确认面板：确认（唯一真正的结算） */
+  async function confirmCheck(): Promise<void> {
+    if (checkBusy) return
+    const sid = checkSheet?.submissionId || pendingSubmissionId
+    const articleId = checkSheet?.articleId || current?.articleId || ''
+    if (!sid) {
+      host.toast('没有可确认的成绩')
+      return
+    }
+    checkBusy = true
+    host.updateCheckSheet({ busy: true })
+    let res: ClaimCookiesResponse
+    try {
+      res = await confirmSubmission(sid)
+    } catch {
+      checkBusy = false
+      host.updateCheckSheet({ busy: false })
+      host.toast('更新战绩失败')
+      return
+    }
+    checkBusy = false
+    /** ⚠️ 顺序：先确认、再清本地缓存（反过来万一确认失败，那一把就从端侧消失了） */
+    clearParticipate(articleId)
+    invalidateParticipation(articleId)
+    pendingSubmissionId = ''
+    host.hideCheckSheet()
+    checkSheet = null
+    /** 重拉参与 ⇒ 拼 pb ⇒ 切 personalBest（留在最佳战绩页） */
+    try {
+      await refreshParticipation(articleId)
+    } catch {
+      /* 拿不到就沿用旧的 */
+    }
+    const rec = me.participationOf(articleId).record
+    const info = current
+    if (info && info.articleId === articleId) {
+      const next = withLiveData(info)
+      next.pb = pbOf(articleId, rec)
+      next.mine.pending = null
+      pbView = buildPbView(articleId, rec, next.text)
+      current = next
+      setProps({ playItemInfo: next, playerState: 'personalBest', playerPb: pbView })
+      playerState = 'personalBest'
+    }
+    lastGapToPrev = 0
+    if (Number(res.claimed) > 0) host.toast('+' + res.claimed + '🍪')
+    host.checked(articleId)
+  }
+
+  /** 关掉待确认面板（忽略）⇒ 回浏览态，底部留「待确认测评」胶囊 */
+  async function closeCheck(): Promise<void> {
+    if (checkBusy) return
+    host.hideCheckSheet()
+    checkSheet = null
+    const articleId = current?.articleId ?? ''
+    if (playerState === 'checking') setState('browsing')
+    if (!articleId) return
+    try {
+      await refreshParticipation(articleId)
+    } catch {
+      /* 拿不到就保持旧值 */
+    }
+    patchCurrent(articleId)
+  }
+
+  // ── 收藏 / 原声重试 ─────────────────────────────────────────
+  async function toggleFav(articleId: string, want: boolean): Promise<void> {
+    if (!articleId) return
+    const prev = favCache[articleId] === true
+    favCache[articleId] = want
+    if (current && current.articleId === articleId) patchCurrent(articleId)
+    try {
+      await setFavorite(articleId, want)
+      /** 收藏人数会变：让统计重新拉一次（晚到就晚到，不阻塞） */
+      void ensureStats([articleId]).then(() => patchCurrent(articleId))
+    } catch (err) {
+      favCache[articleId] = prev
+      if (current && current.articleId === articleId) patchCurrent(articleId)
+      host.toast((err as Error).message || '收藏没成功')
+    }
+  }
+
+  /** 原声加载失败 ⇒ 重新下载这一句的音频，再让组件播 */
+  async function retryAudio(articleId: string): Promise<void> {
+    if (!articleId) return
+    try {
+      const full = currentDetail?.audio?.full
+      if (!full) {
+        host.toast('这一句没有标准音')
+        return
+      }
+      const src = await ensureLocalAudio(full, currentDetail!.audio!.kind)
+      if (!src) throw new Error('标准音取不到')
+      if (current && current.articleId === articleId) {
+        const next = { ...current, audio: { src, durationMs: Number(currentDetail?.audio?.durationMs) || 0, kind: 'us' as const } }
+        current = next
+        setProps({ playItemInfo: next })
+        if (playerState === 'browsing') {
+          setTimeout(() => host.player()?.play?.(0), 30)
+        }
+      }
+    } catch (err) {
+      host.toast((err as Error).message || '原声还是取不到')
+    }
+  }
+
+  // ── 分类 / 锁定 / 回最新 / 分享 ────────────────────────────
+  function setCategory(nextTag: string): void {
+    const next = String(nextTag || '')
+    if (next === tag && !lockedId) return
+    tag = next
+    lockedId = ''
+    seed = newSeed()
+    resetFeed()
+    setProps({ feedError: '', feedDetail: '', playerPb: null })
+    setState('loading')
+    void fetchFirstPage()
+  }
+
+  async function loadLocked(id: string): Promise<void> {
+    lockedId = id
+    seed = newSeed()
+    resetFeed()
+    setState('loading')
+    /** 占位：先用 id 算出来的主题铺一屏（不等任何请求，点进来不是白屏） */
+    const theme = themeFromHash(id)
+    const placeholder = buildPlayItemInfo({
+      articleId: id,
+      text: '',
+      words: [],
+      theme: { bg: theme.background, fg: theme.foreground },
+      title: titleOf(),
+    })
+    current = placeholder
+    setProps({ playItemInfo: placeholder, playerState: 'loading' })
+    let detail: ArticleDetail | null = null
+    let audioSrc: string | null = null
+    try {
+      const loaded = await loadPlayItemInfo(id)
+      detail = loaded.detail
+      audioSrc = loaded.audioSrc
+    } catch (err) {
+      setProps({
+        feedError: '这一句打不开',
+        feedDetail: (err as Error).message || '没连上服务器',
+        bootLoadVisible: false,
+      })
+      return
+    }
+    if (destroyed) return
+    rememberDetail(detail)
+    /** ⭐ 用 `lockId` 生成一条围绕它的播放列表（第一句 = 锁定那一句） */
+    let page: Awaited<ReturnType<typeof fetchPlaylist>> | null = null
+    try {
+      page = await fetchPlaylist({
+        seed,
+        limit: PAGE_SIZE,
+        lockId: id,
+        ...(tag ? { tag } : {}),
+      })
+    } catch {
+      page = null
+    }
+    if (destroyed) return
+    const lockedCard: ArticleCard = {
+      articleId: id,
+      text: detail.text,
+      translation: detail.translation,
+      difficulty: detail.difficulty,
+      tags: detail.tags,
+      audio: detail.audio ? { full: detail.audio.full, kind: detail.audio.kind, durationMs: detail.audio.durationMs } : null,
+      theme: detail.theme,
+    }
+    cards = [lockedCard]
+    if (page) {
+      for (const c of page.items) if (c.articleId !== id) cards.push(c)
+      cursor = page.cursor
+      nextCursor = page.nextCursor
+      poolTotal = page.total
+      cardsLoaded = true
+    } else {
+      nextCursor = null
+      poolTotal = 1
+    }
+    latestId = id
+    const info = buildInfo(lockedCard, detail, audioSrc)
+    current = info
+    index = 0
+    loading = false
+    setProps({ playItemInfo: info, playerState: 'browsing', feedError: '', feedDetail: '' })
+    playerState = 'browsing'
+    slideAt = Date.now()
+    slideAtId = id
+    trackSeen(id)
+    void refreshSecondary(id)
+    prefetchNeighbors()
+    /** ⭐ 从「读过的 / 收藏的」点进来 ⇒ 自动播这一句的原声 */
+    setTimeout(() => {
+      if (!destroyed) host.player()?.play?.(0)
+    }, 40)
+  }
+
+  function goRecommended(): void {
+    lockedId = ''
+    seed = newSeed()
+    resetFeed()
+    setState('loading')
+    setProps({ feedError: '', feedDetail: '' })
+    void fetchFirstPage()
+  }
+
+  function backToLatest(): void {
+    if (!latestId) return
+    const at = cards.findIndex((c) => c.articleId === latestId)
+    if (at < 0) return
+    void feed(at, { autoplay: true })
+  }
+
+  function shareInfo(): { title: string; path: string } {
+    const info = current
+    if (info?.articleId) {
+      return { title: info.text, path: '/pages/index/index?articleId=' + info.articleId }
+    }
+    return { title: BRAND.name + ' · 每天读一句，AI 给你打分', path: '/pages/index/index' }
+  }
+
+  // ── 页面生命周期 ────────────────────────────────────────────
+  function onLoad(options?: Record<string, string | undefined>): void {
+    destroyed = false
+    const id = typeof options?.articleId === 'string' ? options.articleId : ''
+    setState('loading')
+    if (id) {
+      void loadLocked(id)
+      return
+    }
+    void loadFirst()
+  }
+
+  function onShow(): void {
+    if (destroyed) return
+    /** 回到本页：只恢复界面数据（不自动续播 —— 恢复只能点句子空白处） */
+    if (current?.articleId) {
+      void refreshParticipation(current.articleId)
+        .then(() => patchCurrent(current!.articleId))
+        .catch(() => {})
+    }
+  }
+
+  function onHide(): void {
+    flushSeen()
+    void flushViews()
+    void flushBehaviors()
+    void prefetchNextBatch()
+    host.player()?.pause?.()
+  }
+
+  function onUnload(): void {
+    destroyed = true
+    stopPoll()
+    if (viewTimer !== null) clearTimeout(viewTimer)
+    viewTimer = null
+    flushSeen()
+    void flushViews()
+    void flushBehaviors()
+    /** 页面卸载：丢掉没提交的录音（缓存里没有 submissionId 的那一份） */
+    if (playerState === 'recording' || playerState === 'recorded') {
+      const id = current?.articleId ?? ''
+      if (id) clearParticipate(id)
+    }
+  }
+
+  function onAudioPause(detail: { articleId?: string; positionMs?: number }): void {
+    const articleId = String(detail?.articleId || '')
+    const positionMs = Number(detail?.positionMs) || 0
+    if (articleId && positionMs > 0) trackPause(articleId, positionMs)
+  }
+
+  // ── 对外接口 ────────────────────────────────────────────────
+  return {
+    onLoad,
+    onShow,
+    onHide,
+    onUnload,
+    onSweeped,
+    onTouchMove,
+    onStateChange,
+    onAudioPause,
+    retryFeed(): void {
+      setState('loading')
+      setProps({ feedError: '', feedDetail: '' })
+      if (lockedId) void loadLocked(lockedId)
+      else void loadFirst()
+    },
+    goRecommended,
+    setCategory,
+    backToLatest,
+    shareInfo,
+    confirmCheck: () => void confirmCheck(),
+    closeCheck: () => void closeCheck(),
+    wordAt(i: number): PlayerPbWord | null {
+      return pbView?.words[i] ?? null
+    },
+    pbView(): PlayerPbView | null {
+      return pbView
+    },
+    currentState(): PlayerState {
+      return playerState
+    },
+    currentArticleId(): string {
+      return current?.articleId ?? ''
+    },
+    isLocked(): boolean {
+      return !!lockedId
+    },
+  }
+}

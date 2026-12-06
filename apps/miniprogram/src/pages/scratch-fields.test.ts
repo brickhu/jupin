@@ -24,7 +24,12 @@ import { describe, expect, it } from 'vitest'
  */
 const FILES = [
   { url: new URL('../pages/index/index.ts', import.meta.url), minDeclared: 3, minUsed: 2 },
-  { url: new URL('../components/player/player.ts', import.meta.url), minDeclared: 20, minUsed: 10 },
+  /**
+   * ⚠️ B126 v2 之后组件里大量用 `const s = this.data.scratch` 的局部别名
+   *    （旧实现迁出数据层后字段少了、读法也变紧凑了）⇒ 这里按**实际读法**的最小量下调下限：
+   *    仍然能守住"正则失效后静默通过"（declared 20+ / used 6+）。
+   */
+  { url: new URL('../components/player/player.ts', import.meta.url), minDeclared: 15, minUsed: 6 },
 ]
 
 /** 抠出 `function newScratch() { … }` 的函数体（按花括号配对） */

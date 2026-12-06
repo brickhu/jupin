@@ -1,187 +1,127 @@
 /**
- * ⭐⭐ `<player>` —— 句子播放器（B126：播放逻辑全部在组件内）。
+ * ⭐⭐ **`<player>` v2 —— 受控功能组件**（用户 2026-12-06 定，B126）。
  *
- * ## 它是什么（**只做这五件事**）
+ * ## 它是什么（只做交互与渲染）
  *
- * ① 滑屏切换播放列表里的句子；② 音频播放（播 / 停 / 暂停 / 继续）；
- * ③ 录音；④ 提交检测；⑤ 展示最佳得分（底部胶囊 + pb）。
- * 其余一切都**不**属于它：导航条、能量、连胜、词卡、榜单页、浮层。
+ * 滑屏手势、loading → 主题过渡、底部三态、录音四态、pb、原声播放与渐变光、
+ * 逐词高亮 —— 全部在这里；**数据一份都不在这里取**。
  *
- * ## 对外接口（2 个属性 / 9 个事件 / 5 个方法）
+ * 数据从唯一入口进来：属性 `playItemInfo`（一句的完整信息）+ `state`（六态）。
+ * 外部（首页的控制器）负责播放列表 / 五份数据 / 音频下载 / 参与 / 统计 / 收藏写入 /
+ * 提交检测 / 确认战绩，然后把结果 `setData` 进来。
  *
- * ```html
- * <player id="player" locked-id="{{lockedId}}" category="{{category}}"
- *         bind:ready bind:theme bind:chrome bind:phasechange bind:wordtap
- *         bind:participants bind:checked bind:toast bind:needlogin />
+ * ## 对外契约（用户 2026-12-06 定死，**只有这些**）
+ *
+ * | 通道 | 内容 |
+ * |---|---|
+ * | 属性 | `playItemInfo` · `state` |
+ * | 方法 | `play(fromMs?)` · `pause()` · `stop()` · `setRecord(recording)` |
+ * | 事件 | `touchmove` / `sweeped` / `audioplaying` / `audiopause` / `audiostop` /
+ * |      | `loading` / `statechange` / `themechange` / `wordtap` |
+ *
+ * ⚠️ 事件名按微信规范是**小写**（WXML 里 `bind:touchmove`），
+ *    文档里写的 `onTouchMove` 是**页面侧处理器名**（`bind:touchmove="onTouchMove"`）。
+ * ⚠️ 上/下句**不是属性**：落到新的一屏时由 `sweeped` 把 `{direction, articleId, prev, next}`
+ *    报给外部，外部据此拉数据、再 `setData({ playItemInfo, state })` 喂回来。
+ * ⚠️ 逐词高亮（`activeWord`）**不是属性**：它完全由组件内部的播放进度决定。
+ * ⚠️ 组件**不 import 任何数据层**（接口 / store / 登录态 / 缓存）—— 见 docs 设计稿。
+ *
+ * ## 状态机（`state` 属性是唯一真相，用户交互抛事件后由外部回写）
+ *
+ * ```
+ * loading ──数据齐──▶ browsing ──用户点麦──▶ recording ──录完──▶ recorded
+ *    ▲                    │                                        │
+ *    │                    │◀── pb 返回 / 不确认就关面板 ── personalBest ◀──确认── checking
+ *    └──── 换句（外部 setData state='loading'）──────────────────────┘
  * ```
  *
- * | 通道 | 内容 | 为什么必须对外 |
- * |---|---|---|
- * | 属性 `locked-id` | 从列表点进来看哪一句 | 路由参数，组件读不到 |
- * | 属性 `category` | 分类过滤 | 分类浮层在页面（导航条） |
- * | 事件 `ready` | 首批可展示 | 页面收起自己的 loading 兜底 |
- * | 事件 `theme` | `{bg,fg,title}` | 页面要设导航条文字色与标题 |
- * | 事件 `chrome` | `{opacity,anim}` | 滑动手势在组件里，导航条在页面 |
- * | 事件 `phasechange` | 六态 | 聚焦态（录音/检测/pb）页面要收起导航条 |
- * | 事件 `wordtap` | 点词 | 词卡是页面的浮层 |
- * | 事件 `participants` | 点人数/名次 | 榜单是独立页面，由页面导航 |
- * | 事件 `checked` | 这一句结果已落库 | 能量/连胜是页面的账（页面自己去 `/me`） |
- * | 事件 `toast` | 一句提示 | 原生吐司每页只有一个，不能两处抢 |
- * | 事件 `needlogin` | 未加入 | 送用户去加入页 |
- * | 方法 | `pageShow/pageHide` | 页面前后台（预取/上报/暂停）——组件拿不到页面生命周期 |
- * | 方法 | `backToLatest/takeShareInfo/playWordAudio` | 导航双击 / 分享 / 词卡试听 |
+ * ## 录音为什么在这里
  *
- * ⚠️ 组件内**不 `wx.showToast`**、**不 `wx.navigateTo`**（统一抛事件）。
- * ⚠️ 组件内**不读能量/连胜**（那不是播放器的知识）。
- *
- * ⚠️ 收尾屏点标签换分类也走 `theme.title`（title = 当前分类名 / 品牌名）：
- *    页面据此同时更新 `navTitle` 与 `category`，不需要再开一个事件。
+ * 录音采集（`components/recorder`）是**交互本体**：麦克风、波形、静音自停、
+ * 计时、音量光效都在这一侧；**提交检测**（上传 / 轮询 / 确认）在外部控制器。
+ * 所以本组件只把"录完了"这件事连同一段本机录音路径报出去（`statechange` 的
+ * `state:'recorded'`），绝不上传、不轮询。
  */
+import { formatScore, plainWordsOf } from '@jushuo/shared'
 
+import { navPadTop } from '../../lib/nav'
 import {
-  BRAND,
-  alignWordScores,
-  formatScore,
-  isEnergyPassActive,
-  plainWordsOf,
-  resolveTheme,
-  themeFromHash,
-} from '@jushuo/shared'
-import { renderParts } from '../../lib/score-parts'
-import { renderWordColors } from '../../lib/word-colors'
-import type { ArticleCard, ArticleTheme } from '@jushuo/shared'
-
-import {
-  fetchPlaylist,
-  reportArticleViews,
-  fetchArticleParticipations,
-  fetchFavorited,
-  fetchParticipationSubmissions,
-  fetchSubmissionAudio,
-  confirmSubmission,
-  fetchSubmissionStatus,
-  fetchTags,
-  setFavorite,
-} from '../../lib/api/client'
-import { ensureLocalAudio, hasLocalAudio } from '../../lib/audio/standard'
-import {
-  currentAudioDuration,
-  playAudioUrl,
-  setBufferingHandler,
-  stopAndResetAudio,
-  stopAudio,
-} from '../../lib/playback'
-import { ENV } from '../../config'
-import { refreshMe } from '../../lib/auth'
-import { fetchArticleContent } from '../../lib/content'
-import { flushSeen, markArticleSeen, seenArticleIds } from '../../lib/feed-seen'
-import { preloadAudio } from '../../lib/audio/preload'
-import { speak } from '../../lib/audio/tts'
-import {
-  hasTrack,
   pause,
+  playTrack,
   playerDurationMs,
   playerState,
-  playTrack,
   resumeByUser,
-  retryTrack,
+  setBufferingHandler,
   stop as stopPlayer,
+  stopAudio,
   subscribePlayer,
 } from '../../lib/playback'
-import { dictAudioUrl, markDictWordKnown } from '../../lib/audio/dict-audio'
-import { lookupWord } from '../../lib/api/dict'
-import { attachAvatarSrc } from '../../lib/cloud-file'
-import { navPadTop } from '../../lib/nav'
-import { newSeed } from '../../lib/playlist-queue'
-import { loadPlayItemInfo, PlayItemError } from '../../lib/play-item'
-import { clearNextBatch, loadNextBatch, saveNextBatch } from '../../lib/next-batch'
-import { flushBehaviors, trackPause, trackSkip } from '../../lib/behaviors'
-import { ensureParticipation, refreshParticipation } from '../../lib/participation'
-import { ensureStats } from '../../lib/stats'
-import type { RecordState } from '../../lib/record-state'
-import * as me from '../../lib/store'
+import type { PlayItemInfo, PlayItemStats, PlayerState } from './play-item-info'
 
 /** 一屏的展示视图 —— 文案在 TS 里拼好，WXML 只负责画 */
 interface Slide {
   /** 'story' = 一句；'ending' = 全部浏览完的收尾屏（放标签列表） */
   kind: 'story' | 'ending'
-  /** swiper 的稳定 key（广告屏用 ad-<n>） */
+  /** swiper 的稳定 key */
   key: string
   articleId: string
-  /** ⭐ 这一屏的数据还没齐（先画 loading，见同步逻辑里的说明） */
+  /** ⭐ 这一屏的数据还没齐（画 loading，等外部 state='browsing'） */
   loading: boolean
   text: string
-  /** 逐词拆开（点词查释义用；与引擎的逐词下标同一套切法） */
+  /** 逐词拆开（点词查释义用） */
   words: string[]
+  /** 词与标点分开的渲染数据（下标与 `words` 一一对应） */
+  parts: { lead: string; word: string; trail: string }[]
   /** 词块自身左右内边距（0.15em）换算成 rpx —— 译文/播放行要跟着它缩进才对得齐 */
   insetRpx: number
-  /** 句子顶部留白（rpx）—— **跟着字号走**：字大留白大、字小留白小 */
+  /** 句子顶部留白（rpx）—— 跟着字号走 */
   bodyTopRpx: number
-  /** 我收藏过这一句吗（异步补；没拉到 = false） */
+  /** 我收藏过这一句吗 */
   fav: boolean
-  /**
-   * ⭐ **词与标点分开**的渲染数据（下标与 `words` 一一对应）。
-   *    `lead`/`trail` = 词前 / 词后的标点，单独渲染成 inline-block ——
-   *    句号、逗号不应该跟着被高亮，也不该进点词查询。
-   */
-  parts: { lead: string; word: string; trail: string }[]
   translation: string
-  /** CEFR 标签；'' = 没难度（不画那一枚） */
   bg: string
   fg: string
-  audio: { full: string; kind: 'cloud' | 'http' } | null
-  durationMs: number
-  participantsText: string
-  /** 正文按长度挑字号（短句可以很大，长句必须收） */
+  /** 正文按长度挑字号（组件只显示外部算好的值） */
   fontRpx: number
   joined: boolean
-  /** ⭐ 有待确认成绩（三态里的「战绩待确认」） */
+  /** 有待确认成绩（三态里的「战绩待确认」） */
   pending: boolean
   pendingScore: number
-  /** ⭐ 参与者头像（最多 5 个，译文下面那行左侧堆叠） */
+  /** 参与者头像（最多 4 个） */
   avatars: string[]
   /**
-   * ⭐ **头像槽位**（用户 2026-12-06）：长度 = 需要预留的位置数（最多 4），
-   * 元素为该位置的头像地址；`null` = 还没拉到（画占位圈，占住位置）。
-   * ⚠️ 为什么要它：人数是异步来的，直接渲染真头像会让这一行宽度**一跳一跳**；
-   *    槽位在**切句那一刻**就按人数定好，之后只换"占位圈 ↔ 真头像"。
+   * 头像槽位：长度 = 需要预留的位置数（最多 4），元素为该位置的头像地址；
+   * `null` = 还没拉到（画占位圈，占住位置）—— 这一行宽度才不会一跳一跳。
    */
   avaItems: (string | null)[]
-  /**
-   * ⭐ **每个槽位的头像解码完了没有**（用户 2026-12-06：头像加透明过渡）。
-   * `<image>` 在图片真正解码前是空白，直接给 opacity 0 + transition 没用 ——
-   * 要靠 `bindload` 把这一位翻成 true，CSS 才会做那 240ms 的淡入。
-   */
+  /** 每个槽位的头像解码完了没有（CSS 淡入用） */
   avaLoaded: boolean[]
-  /** ⭐ 「N 人朗读」文案（空 = 还没拉到人数） */
+  /** 「N 人朗读」文案（空 = 还没拉到人数） */
   peopleText: string
   score: number
   scoreText: string
   rank: number
   rankText: string
-  /** ⭐ 收尾屏用的标签名录（其余屏为空数组） */
+  /** 收尾屏用的标签名录 */
   tagItems: { tag: string; count: number }[]
 }
 
-/** 一次拉多少句喂给 feed */
-const PAGE_SIZE = 20
-
-/**
- * ⭐⭐ **feed 的窗口上限**（用户 2026-12-04 定：无限列表不能把内存吃满）。
- *    swiper 会把**所有**子项都渲染在树里 ⇒ 卡片无限增长 = 内存/渲染成本无限增长。
- *    超过这个数就从**队首**丢掉最老的（最近读过的这 60 句一定还在窗口里）。
- *    ⚠️ 丢掉只会影响"往上翻得更远"，不影响向后浏览——前者本来就不是主路径。
- */
+/** 一次换页的窗口上限（内存护栏）：超过就从队首丢掉最老的 */
 const MAX_CARDS = 60
-
-/** ⭐ 滑屏时顶栏/底部按钮开始淡出的位移阈值（px）——过了这个量就整段做一个 100%→0% 动画 */
+/** 滑屏时顶栏/底部按钮开始淡出的位移阈值（px） */
 const CHROME_FADE_PX = 40
+
+/** 一笔本机录音（录完到提交之间由组件持有；路径随后报给外部） */
+interface Recorded {
+  audioPath: string
+  durationMs: number
+  voicedMs: number
+  peakRms: number
+}
 
 /**
  * ⭐ 把一个词拆成「前标点 / 词 / 后标点」—— 渲染时标点单独一块。
- * ⚠️ 只把**词首/词尾**的标点拆出去；词内的撇号（Don't）与连字符保留在词里
- *    （那是拼写的一部分，不是句子标点）。
- * ⚠️ 纯标点的 token（比如破折号）会得到空 word —— 它不参与点词/高亮。
+ * ⚠️ 只把词首/词尾的标点拆出去；词内撇号（Don't）与连字符保留在词里。
  */
 function splitWord(t: string): { lead: string; word: string; trail: string } {
   const m = /^([^A-Za-z0-9']*)([\s\S]*?)([^A-Za-z0-9']*)$/.exec(t)
@@ -189,19 +129,12 @@ function splitWord(t: string): { lead: string; word: string; trail: string } {
   return { lead: m[1] ?? '', word: m[2] ?? '', trail: m[3] ?? '' }
 }
 
-/**
- * ⭐ 空白屏基座（收尾屏用；**广告屏已删除**）。
- *
- * ⚠️ 广告位（`<ad-custom>`）在本地/大多数场景下都拉不到素材，只留下一屏空白 ——
- *    用户 2026-12-05 定：**整块信息流广告逻辑删掉**，别留"空屏等着填"。
- *    （激励视频广告是另一条链路，在能量页，与这里无关。）
- */
+/** 空白屏基座（收尾屏 / 占位屏用） */
 function blankSlide(): Slide {
   return {
     kind: 'ending',
     key: '',
     articleId: '',
-    /** 收尾屏没有"数据没齐"这回事 */
     loading: false,
     text: '',
     words: [],
@@ -212,9 +145,6 @@ function blankSlide(): Slide {
     translation: '',
     bg: '#ffffff',
     fg: '#131311',
-    audio: null,
-    durationMs: 0,
-    participantsText: '',
     fontRpx: 0,
     joined: false,
     pending: false,
@@ -231,46 +161,12 @@ function blankSlide(): Slide {
   }
 }
 
-/** ⭐ 收尾屏：全部读完之后停在这里，给一份标签列表（点一个去该分类继续读） */
-function endingSlide(tags: { tag: string; count: number }[]): Slide {
-  return { ...blankSlide(), kind: 'ending', key: 'ending', tagItems: tags }
-}
-
-/**
- * ⭐ **首帧的占位 loading 屏**（用户 2026-12-06：点进来不能白屏）。
- *
- * ⚠️ 为什么放在 data 初值里而不是等 attached 再 syncSlides：组件的第一次渲染
- *    可能早于 attached 里那次 setData —— 空数组会让首帧什么都没有（白屏一帧）。
- *    真正的主题（锁定打开时按 id 算）仍由 attached 里的 syncSlides 决定。
- */
+/** 首帧的占位 loading 屏（点进来不能白屏） */
 const INITIAL_SLIDES: Slide[] = [{ ...blankSlide(), kind: 'story', key: '__placeholder__', loading: true }]
-
-/** participate-flow 对外暴露的那几个方法（页面通过 selectComponent 调） */
-interface FlowHandle {
-  open(): void
-  onRedo(): void
-  onConfirm(): void
-  onPanelConfirm(): void
-  stopRecording(): void
-  playRecording(): Promise<void>
-  restartRecording(): void
-  discardRecording(notify?: boolean): void
-  voiceInfo(): { src: string; submissionId: string; durationMs: number }
-  onConfirmedExternally(): void
-}
-
-function themeOf(card: ArticleCard): ArticleTheme {
-  return resolveTheme(card.theme, card.articleId)
-}
 
 /**
  * ⭐ 由当前卡的背景色算三团「搭配色」—— 底部渐变光用。
- *
- * ⚠️ 规则（类比 + 一个补色，不是随机彩虹）：
- *   · 两个类似色（背景色相 ∓30° / ±45°）负责和底色融在一起；
- *   · 第三团用**补色**（+180°）做一点对比，否则整团光会像底色的一层污渍。
- *   · 饱和度抬高、明度压在 0.72–0.86：背景是浅粉彩色，光要比它「亮一点点」才看得见。
- * ⚠️ 背景不是 #rrggbb（主题可能是渐变/命名色）⇒ 退回一组中性色，不抛错。
+ * 规则：两个类似色 + 一个补色；明度压低、饱和度拉高（否则浅色卡上看不见）。
  */
 function glowPaletteOf(bg: string): string[] {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(bg ?? '').trim())
@@ -296,14 +192,6 @@ function glowPaletteOf(bg: string): string[] {
     if (hue < 0) hue += 360
   }
 
-  /**
-   * ⭐⭐ **对比度是"看不看得见"的关键**（用户 2026-12-05：还是不够明显）。
-   *
-   * ⚠️ 原来的取色是"和卡片同色系 + 高明度（0.72–0.86）"—— 在浅色卡上
-   *    那团光与背景几乎同明度，无论 alpha 调多高都只是"一片朦胧"，看不出是光。
-   * ⇒ 现在**压低明度、拉高饱和**：光比底色更深更艳，才真的能看见形状；
-   *    深色卡（l < 0.4）反过来提亮，保证在任何卡上都有对比。
-   */
   const s2 = Math.max(0.72, Math.min(0.98, sat + 0.45))
   const l2 = l < 0.4 ? Math.max(0.72, Math.min(0.86, l + 0.28)) : Math.max(0.5, Math.min(0.62, l - 0.14))
 
@@ -325,31 +213,7 @@ function glowPaletteOf(bg: string): string[] {
     return 'rgba(' + to255(rgb[0]) + ',' + to255(rgb[1]) + ',' + to255(rgb[2]) + ',' + a + ')'
   }
 
-  /**
-   * ⭐ alpha 从 0.5 提到 0.85：这团光在**浅色卡**上原来几乎和底色同色，
-   *    用户 2026-12-05 反馈"看不到"。现在三团都够亮，靠 opacity 的变化做起伏。
-   */
-  /**
-   * ⚠️ 色相也拉开：三团分别是"偏冷 / 偏暖 / 补色"，否则同色系三团糊成一片。
-   */
   return [css(hue - 70, s2, l2, 0.92), css(hue + 80, s2, l2, 0.88), css(hue + 200, s2 * 0.95, l2, 0.9)]
-}
-
-/**
- * ⭐ 分数拆成「整数 / 小数」两段（小数小一号，照设计稿）。
- * ⚠️ `formatScore` 会给 "—"（没有分）—— 那种情况整段塞进整数位，不做拆分。
- */
-function scoreParts(text: string): { scoreInt: string; scoreDec: string } {
-  const t = String(text ?? '')
-  const dot = t.indexOf('.')
-  if (dot < 0) return { scoreInt: t, scoreDec: '' }
-  return { scoreInt: t.slice(0, dot), scoreDec: t.slice(dot) }
-}
-
-/** 分项进度条宽度（0–100）；非数就当 0，别把 NaN 写进 style */
-function clampPct(v: number): number {
-  const n = Number(v)
-  return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 0
 }
 
 function mmss(ms: number): string {
@@ -361,337 +225,161 @@ function mmss(ms: number): string {
 
 function newScratch() {
   return {
-      /** 生命周期是否已经跑过（观察者可能早于 attached） */
-      booted: false,
-      /** 上一次已经处理过的父级 lockedId（防观察者重复重载） */
-      lockedHandled: '',
-      /** participate-flow 的实例（首次拿到就缓存，见 flow()） */
-      flowCmp: null as FlowHandle | null,
-      offset: 0,
-      /** ⭐ 续页失败是否已经自动重试过一次（避免网络真断时堆请求） */
-      loadMoreRetried: false,
-      seen: {} as Record<string, true>,
-      /** ⭐ 这一次手势里顶栏/底部按钮是否已经淡出过（防止重复触发动画） */
-      chromeFaded: false,
-      /** ⭐ 落屏后恢复透明度的兜底定时器 */
-      chromeTimer: null as ReturnType<typeof setTimeout> | null,
-      viewTimer: null as ReturnType<typeof setTimeout> | null,
-      unsub: null as null | (() => void),
-      destroyed: false,
-      /** 续页在飞（连划到尾部时别打两次） */
-      loadingMore: false,
-      /** 首屏在飞（重试连点 / 换分类并发时别打两次） */
-      loadingFirst: false,
-      /**
-       * ⭐⭐ **播放列表 / 队列**（用户 2026-12-05 定）。
-       * ⚠️ 这些字段必须在**工厂里**声明：漏了就是运行时
-       *    `Cannot read properties of undefined (reading 'push')`（滑动时踩过）。
-       */
-      /** 本次会话的推荐 seed（同会话不变 = 翻页不漂移；冷启动换新 = 每次一批新句） */
-      playlistSeed: '',
-      /** 当前批次的游标（补货用） */
-      playlistCursor: '',
-      /** 下一批游标；null = 到底 */
-      playlistNext: null as string | null,
-      /**
-       * ⭐ **最近一批新句的第一句**（`articleId`）—— 双击顶栏回到这里。
-       * ⚠️ 用 id 不用下标：窗口裁剪会丢掉队首，下标会跟着漂。
-       */
-      latestId: '',
-      /** 还没上报的"刷到"（攒一批再发，别每屏一次请求） */
-      pendingViews: [] as string[],
-      /** ⭐ 首屏自动播是否已经试过一次（只试一次，失败也不重试） */
-      autoplayed: false,
-      /** ⭐ 当前这一屏是第几次进入（判断"真的换屏了"才算停留时长） */
-      slideAtId: '',
-      /** ⭐ 进入当前屏的时刻（毫秒） */
-      slideAt: 0,
-      /** 播放器状态订阅的取消函数 */
-      unsubPlayer: null as null | (() => void),
-      /** 每句"我的录音"地址缓存（拿过一次就不再问） */
-      /** dock 上一次的签名（句子 + 状态 + 分数）：真的变了才播动画 */
-      dockSig: '',
-      /** ⭐ 翻屏已发生、等动画结束后再开播（见 onSwiperAnimFinish） */
-      pendingPlay: false,
-      /**
-       * ⭐ **这一句的词块边界**（逐词高亮用）。
-       *
-       * · `starts` = 逐词时间戳（毫秒）；为 `null` 时用 `fracs`（0–1 的相对落点）
-       * · 判据只有一条：`currentTime < 落点 × (duration)` ⇒ 这个词 50%
-       * · `src` 用来确认"播放器里装的还是这一条"
-       *
-       * ⚠️ 不需要时长数据、不需要预建表：`duration` 由播放器在播放时报上来。
-       */
-      hl: null as null | {
-        articleId: string
-        src: string
-        starts: number[] | null
-        fracs: number[]
-        count: number
-        levels: number[]
-        frameMs: number
-        durationMs: number
-        logged: boolean
-        toasted: boolean
-      },
-      /** 每句的逐词时间戳 + 响度包络（拿过一次就记住；null = 这句没有） */
-      timing: {} as Record<string, { starts: number[]; frameMs: number; levels: number[] } | null>,
-      /** 每句收藏状态（异步拉过就记住） */
-      fav: {} as Record<string, boolean>,
-      /** 每句**最新 5 个**参与者的头像（带抓取时间；超过 TTL 会重拉） */
-      avatars: {} as Record<string, { at: number; list: string[] }>,
-      /** 录音计时器（页面级四态的计时显示） */
-      recTimer: null as ReturnType<typeof setInterval> | null,
-      /** ⭐ 下一批预取是否在飞（防止 onHide 连点重复请求） */
-      prefetchingNext: false,
-      /** ⭐ 占位屏用的主题（锁定打开时按 id 算出来，见 placeholderSlide） */
-      placeholderTheme: null as ArticleTheme | null,
-      /** ⭐ 已经解码过的头像 URL（避免每次重建 slides 都重新淡入一次） */
-      avaLoadedUrls: {} as Record<string, true>,
-      /** ⭐ 换屏后被强制先走一次 loading 的句子 id（见 syncSlides 里的说明） */
-      forceLoadingId: '',
-      /** ⭐ 连续跳过次数：一句加载失败会自动滑到下一句，但最多连续跳 3 次（防止屏幕狂滑） */
-      skipFails: 0,
-      recStartedAt: 0,
-      /** 抹除确认框是否已经开着（防重入） */
-      discardModalOpen: false,
-      /** 正在「重录」：清掉旧录音到新录音开始之间，忽略 try 的状态回退 */
-      redoPending: false,
-      /** 播放序号：stopAllSound 时自增，作废在飞的取音 */
-      soundSeq: 0,
-      /**
-       * ⭐ 确认后**留在 pb 态**（用户 2026-12-03 定）。
-       *    flow 确认完会 restore 一次，那次会抛 try/retry ⇒ 不加这个标记会被拽回浏览态。
-       */
-      pbHold: false,
-      /** 能量环正在做数值动画（期间不接受 store 的直接覆盖） */
-      animatingEnergy: false,
-      energyTimer: null as ReturnType<typeof setInterval> | null,
-      /**
-       * ⭐ 正在滑屏（用户手指在 swiper 上）。
-       *    ⚠️ 这期间**禁止** syncSlides 去 setData(`active`/`slides`)：
-       *       音频、参与状态的回包会让 setData 重刷 swiper，而 current 还绑着 active
-       *       ⇒ swiper 被拽回旧屏 → 又触发 change → 反复横跳的死循环（真机实测）。
-       */
-      swiping: false,
-      /** ⭐ swiper 的真实 current（bindchange 回传）—— 算 slides 时用它，不用可能滞后的 data.cur */
-      swiperIdx: 0,
-      /** ⭐ 收尾屏的标签是否在拉取中 */
-      tagsLoading: false,
-      swipeTimer: null as ReturnType<typeof setTimeout> | null,
-      /** 滑屏期间被挡下的那次同步，等手指抬起后补一次 */
-      pendingSync: false,
-      /** flow 已经为哪些句子报过（非 checking 的）状态 —— 就绪判据之一 */
-      flowStates: {} as Record<string, true>,
-      /** 骨架兜底计时器（状态一直不齐也不能永远骨架） */
-      dockSkeletonTimer: null as ReturnType<typeof setTimeout> | null,
-      /** checked 态这一把的逐词分数（点词弹层用） */
-      checkWordScores: [] as { word?: string; score: number; dp?: string }[],
-      /** 窗口尺寸缓存（算字号用，避免每张卡都取一次） */
-      win: undefined as WechatMiniprogram.WindowInfo | WechatMiniprogram.SystemInfo | undefined,
-      /** 这一句我最好那把**有没有录音**（没有就别去取地址，接口会 404） */
-      /** 这一批句子的原始卡片（同步 store 时要拿 text/theme 等不变字段） */
-      cards: [] as ArticleCard[],
+    /** 生命周期是否已经跑过（观察者可能早于 attached） */
+    booted: false,
+    destroyed: false,
+    /** 外部刚喂进来的"这一句"（state='loading' 时先收着，等 browsing 再切开） */
+    pendingItem: null as PlayItemInfo | null,
+    /** 当前这一屏对应的完整信息（播放 / 点词 / pb 都读它） */
+    item: null as PlayItemInfo | null,
+    /** 播放器状态订阅的取消函数 */
+    unsubPlayer: null as null | (() => void),
+    /** 缓冲回调的解除函数 */
+    unsubBuffer: null as null | (() => void),
+    /** 本次手势里顶栏/底部按钮是否已经淡出过（防止重复触发动画） */
+    chromeFaded: false,
+    /** 落屏后恢复透明度的兜底定时器 */
+    chromeTimer: null as ReturnType<typeof setTimeout> | null,
+    /** 正在滑屏（禁止 props 回包重排 swiper） */
+    swiping: false,
+    /** swiper 的真实 current（bindchange 回传） */
+    swiperIdx: 0,
+    /** 滑屏期间被挡下的那次同步，等手指抬起后补一次 */
+    pendingSync: false,
+    swipeTimer: null as ReturnType<typeof setTimeout> | null,
+    /** 录音计时器 */
+    recTimer: null as ReturnType<typeof setInterval> | null,
+    recStartedAt: 0,
+    /** 本机这一段录音（录完到提交之间；提交后所有权归外部） */
+    recording: null as Recorded | null,
+    /** 已经解码过的头像 URL（避免每次重建 slides 都重新淡入一次） */
+    avaLoadedUrls: {} as Record<string, true>,
+    /** 上一帧的播放状态 / 曲目（用来只在"翻转"时抛事件） */
+    lastStatus: 'idle' as string,
+    lastArticle: '',
+    /** 上一次已经推给页面的主题（配色没变就不重复抛） */
+    lastTheme: '',
+    /** 正在等外部回包的那一句（换页后 state='loading' 的那一句） */
+    awaiting: '',
+    /** 录音中的计时/处理标记 */
+    recordingPending: false,
   }
 }
 
 Component({
   properties: {
-    /** 从列表 / 收藏点进来锁定的句子 id；非空时队列围绕它生成 */
-    lockedId: { type: String, value: '' },
-    /** 分类过滤（空 = 全部） */
-    category: { type: String, value: '' },
     /**
-     * ⚠️ **不再有 `navTop` / `active` 属性**（用户 2026-12-06）：
-     *    · 顶部安全区由组件自己量（`navPadTop()`）；
-     *    · 页面前后台用方法 `pageShow()` / `pageHide()`。
+     * 当前这一句的完整信息（唯一的数据属性）。
+     * ⚠️ 微信的 Object 属性**不能**以 null 为默认值（类型定义只收对象）——
+     *    用空对象占位，读取处统一归一成「还没有这一句」（见 syncFromProps）。
      */
+    playItemInfo: { type: Object, value: {} as Record<string, unknown> },
+    /** 六态：loading / browsing / recording / recorded / checking / personalBest */
+    state: { type: String, value: 'loading' },
   },
 
   data: {
-    /** 录音状态行：与微信胶囊按钮垂直居中对齐（top / height 取自胶囊 rect；在 attached 里算） */
+    /** 录音状态行：与微信胶囊按钮垂直居中对齐 */
     rcHeadTop: 0,
     rcHeadH: 44,
-    /** 整条滑屏队列（story / ending 两种 kind，字段由 syncSlides 组装） */
+    /** 顶部安全区（组件自己量；`navPadTop()` 不读业务数据） */
+    navTop: 0,
+    /** 整条滑屏队列（story / ending 两种 kind） */
     slides: INITIAL_SLIDES.slice(),
-    /** 当前停在第几屏（`active` 这个名字留给"页面是否前台"的 property） */
+    /** 当前停在第几屏 */
     cur: 0,
+    /** swiper 的受控下标（只在需要跳屏 / 窗口裁剪时改） */
+    swiperJump: 0,
+    /** 内部相位（由 props.state 映射）：idle / recording / recorded / checking / pb */
+    phase: 'idle' as 'idle' | 'recording' | 'recorded' | 'checking' | 'pb',
     /** 正在播 / 正在取音的标准音属于哪一句 */
     playingId: '',
-    /** 正在取音的句子 id（取回来要确认还是它不是这一句） */
-    loadingId: '',
-    /** 正在播 / 正在取音的**我的录音**属于哪一句（与标准音是两个独立状态） */
-    playingMine: '',
-    /** 整页覆盖态（旧状态机遗留，始终是空串） */
-    overlay: '' as '' | 'recorded' | 'submitting',
-    /** 当前这一屏的主题底色 / 前景色（loading 屏与透明层用） */
-    activeBg: '#ffffff',
-    activeFg: '#131311',
-    activeId: '',
-    activeText: '',
-    activeTrans: '',
-    activeParticipants: '',
-    activeStdMs: 0,
-    activeBest: -1,
-    /** participate-flow 的入参（显式字段，别在 WXML 里算下标） */
-    flowArticleId: '',
-    flowText: '',
-    flowStdMs: 0,
-    flowBest: -1,
-    /** 当前这一句的流程状态（participate-flow 回传） */
-    flowState: 'try' as RecordState,
-    flowScore: -1,
-    flowDuration: 0,
-    /** 首屏列表是否还在加载 / 失败原因（错误态画在组件自己的句子面板上） */
-    loadingFeed: true,
-    feedError: '',
-    feedDetail: '',
-    /** 候选池总数 / 本次队列里几句（收尾屏用来说明"库里有几句"） */
-    poolTotal: 0,
-    queueCount: 0,
-    hasMore: true,
-    /** 底部浏览态操作条（三态：CTA / 待确认 / 战绩胶囊） */
-    dockJoined: false,
-    /** ⭐ 分数滚动：每一位的目标数字（h/t = -1 ⇒ 不显示该位，showDot 控小数点） */
-    dockScore: { h: -1, t: -1, o: 0, d: 0, showDot: true },
-    dockScoreText: '',
-    /** 0–9 的竖条内容（静态常量，WXML 的 wx:for 用） */
-    rollDigits: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'],
-    dockRankText: '',
-    dockRankNum: '',
-    dockRankTotal: '',
-    dockFg: '#131311',
-    dockBg: '#ffffff',
-    /** checked 态：点词抽屉（讯飞逐词结果） */
-    checkWordSheet: {
-      visible: false,
-      wi: -1,
-      word: '',
-      ipa: '',
-      meaning: '',
-      score: -1,
-      dp: '',
-      stress: '',
-      levelClass: '',
-      /** 读不准的具体音素（如 /θ/ /s/）—— 引擎检出时才有 */
-      badPhones: [] as string[],
-      /** 这个词在**我这一遍录音**里的起止（毫秒），用于「听我这一遍」 */
-      startMs: 0,
-      endMs: 0,
-    },
-    /** 刚出分那一把的提交 id（播放「我这一遍」的录音用） */
-    checkSubmissionId: '',
-    /** 待确认出分面板（底部滑入，覆盖在当前状态上） */
-    checkPanel: { visible: false },
-    /** 面板主按钮文案（更新战绩 / 保留战绩） / 逐词着色 / 头部时长 */
-    checkPanelBtn: '',
-    checkPanelViews: [] as { i: number; text: string; cls: string }[],
-    checkPanelDur: '',
-    /** 这一把录音时长（毫秒） */
-    checkDurMs: 0,
-    /** 出分卡：这一把的分 / 前高 / 四维 */
-    checkScore: -1,
-    checkScoreText: '',
-    checkPrev: -1,
-    checkDims: [] as { key: string; label: string; value: string; pct: number }[],
-    checkHint: '',
-    /** 出分态：这份分数属于哪一句（分数卡与逐词上色都按它过滤） */
-    checkArticleId: '',
-    /** 出分态：逐词上色的类，下标与当前这句 parts 一一对应 */
-    checkWordCls: [] as string[],
-    /** checking 态的备注：消耗 + 剩余能量 */
-    checkEnergyText: '',
-    /** 待确认面板的确认按钮正在请求 */
-    checkPanelBusy: false,
-    /** pb 态的一句提示（位列 / 距前一位还差几分） */
-    pbRankText: '',
-    /** 距离前一位还差几分（出分时服务端给） */
-    gapToPrev: 0,
-    /** 原声渐变光的亮度（0–1，来自响度包络）与三团颜色 */
+    /** 原声是否暂停（保留位置） */
+    paused: false,
+    /** 原声逐词高亮：当前读到第几个词（-1 = 没有） */
+    activeWord: -1,
+    /** 原声渐变光的亮度（0–1）与三团颜色 */
     npLevel: 0.55,
     glowColors: ['rgba(168,140,255,0.9)', 'rgba(96,214,168,0.85)', 'rgba(110,170,255,0.88)'],
     /** 没有包络的老句子 ⇒ 走呼吸动画 */
     npBreath: true,
-    /** 正在等整条缓冲完（词块做呼吸，且不置灰） */
+    /** 正在等整条缓冲完（词块做呼吸） */
     npBuffering: false,
-    /** 原声是否暂停（保留位置） */
-    paused: false,
-    /** 当前停在收尾屏（全部浏览完）—— dock 不出现 */
-    onEnding: false,
-    /** 顶栏 / 底部按钮的透明度（唯一来源是 applyChrome） */
-    chromeOpacity: 0,
-    /** 透明度是否走过渡（拖拽中 false，落屏后 true） */
-    chromeAnim: true,
-    /** 只在裁剪窗口时改变的 swiper 目标下标 */
-    swiperJump: 0,
-    /** 原声逐词高亮：当前读到第几个词（-1 = 没有） */
-    activeWord: -1,
-    /** 当前环境名（错误态里显示，"句库是空的"与"连错环境"一眼可分） */
-    envName: ENV as string,
     /** 原声加载失败的人话原因（空 = 正常） */
     audioError: '',
-    /** 当前屏的标准音还在取（空空的系统底色 + 居中转圈） */
+    /** 顶栏 / 底部按钮的透明度（唯一来源是 applyChrome） */
+    chromeOpacity: 0,
+    /** 透明度是否走过渡 */
+    chromeAnim: true,
+    /** 当前这一屏还在等外部数据（loading 屏） */
     slideLoading: false,
-    /** 录音→检测四态：idle → recording → recorded → checking → pb */
-    phase: 'idle' as 'idle' | 'recording' | 'recorded' | 'checking' | 'pb',
-    /** 录音乐观态（点录音到麦克风真的起来之间；当前没有写 true 的路径） */
-    starting: false,
-    /** 顶部「用户声音」按钮的来源（本机录音 / 已提交那一段）与时长 */
-    voiceSrc: '',
-    voiceSubmissionId: '',
-    voiceDurMs: 0,
-    /** pb 顶部录音的可播地址（来自参与记录） */
-    checkAudioSrc: '',
-    /** 首屏是否就绪（第一批列表 + S1 的 5 份数据都齐了才放行） */
-    feedReady: false,
-    /** 整页「口语测评中」（只给刚提交的那一把看） */
-    submitting: false,
+    /** 当前停在收尾屏（全部浏览完）—— dock 不出现 */
+    onEnding: false,
+    /** 底部条的就绪态：数据齐了才画（否则透明度 0 + 骨架） */
+    dockReady: false,
+    dockLoading: true,
+    dockJoined: false,
+    /** ⭐ 分数滚动：每一位的目标数字（h/t = -1 ⇒ 不显示该位） */
+    dockScore: { h: -1, t: -1, o: 0, d: 0, showDot: true },
+    dockScoreText: '',
+    /** 0–9 的竖条内容 */
+    rollDigits: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'],
+    dockRankNum: '',
+    dockRankTotal: '',
+    dockPendingText: '',
+    dockFg: '#131311',
+    dockBg: '#ffffff',
+    /** 当前这一屏的底色 / 前景色（loading 屏与透明层用） */
+    activeBg: '#ffffff',
+    activeFg: '#131311',
     /** 录音中：当前说话强度（0–1，驱动底部多重渐变光） */
     recLevel: 0,
     /** 录音计时（mm:ss） */
     recTimeText: '00:00',
-    /** 底部条的加载 / 就绪三态 */
-    dockLoading: true,
-    dockReady: false,
-    /** 「待确认测评」胶囊上的分数（空 = 不显示） */
-    dockPendingText: '',
-    /** 录音/已录态：整句 IPA（占译文的位置） */
+    /** 录音面板开关（chrome=false：只录音，四态 UI 在组件自己画） */
+    recorderVisible: false,
+    /** 顶部「用户声音」按钮的来源（本机录音 / 已提交那一段）与时长 */
+    voiceSrc: '',
+    voiceSubmissionId: '',
+    voiceDurMs: 0,
+    /** 录音 / 已录态：整句 IPA（占译文的位置） */
     activeIpa: '',
-    /** 收尾屏的标签名录（组件自己拉，与页面的分类浮层各一份数据源） */
-    catTags: [] as { tag: string; count: number }[],
-    /** 当前分类（`category` 属性的镜像；收尾屏点标签时由组件自己改） */
-    curCategory: '',
-    /** 用户点过「回到推荐」⇒ 之后的 `locked-id` 不再生效 */
-    unlocked: false,
+    /** 录音面板的逐词数据（有音标就逐词排，没有就整句） */
+    recWords: [] as { text: string; ipa: string }[],
+    /** 当前这一句的正文 / 标准音时长 / 词数（录音面板用） */
+    activeText: '',
+    activeStdMs: 0,
+    activeWords: 0,
+    /** pb 态：正文逐词上色的类（下标与 parts 一一对应） */
+    checkArticleId: '',
+    checkWordCls: [] as string[],
+    /** pb 态：分数卡 */
+    checkScoreText: '',
+    checkDims: [] as { key: string; label: string; value: string; pct: number }[],
+    checkDurMs: 0,
+    /** pb 态：被采纳录音的可播地址 */
+    checkAudioSrc: '',
+    /** pb 态底部那句（位列 / 距前一位） */
+    pbRankText: '',
+    /** 收尾屏：本库共几句 / 本次队列给了几句 */
+    poolTotal: 0,
+    queueCount: 0,
     /**
      * ⚠️ 不参与渲染的内部状态 —— 放 `data.scratch` 而不是自定义实例字段：
-     *    小程序的 TS 会因自定义实例字段把 methods 全推成可选
-     *    （本仓库 participate-flow 的注释里记过这条）。
-     * ⚠️ 直接改它、**不 setData**，所以它永远不会被同步到渲染层。
+     *    小程序的 TS 会因自定义实例字段把 methods 全推成可选。
      */
     scratch: newScratch(),
   },
 
   observers: {
-    /** ⭐ 父级选了分类 ⇒ 重开一条 feed */
-    category(v: string) {
-      this.onCategoryProp(v)
-    },
-    /** ⭐ 父级换了锁定句 */
-    lockedId(v: string) {
-      this.onLockedProp(v)
-    },
-    /** ⭐ 主题 / 透明度 / 分类变了 ⇒ 推给页面（顶栏文字色 / 标题 / 导航淡出） */
-    'activeBg, activeFg, curCategory'() {
-      this.emitTheme()
-    },
-    /** ⭐ 导航透明度（滑动淡出）单独推 —— 与主题变化时机不同 */
-    'chromeOpacity, chromeAnim'() {
-      this.emitChrome()
-    },
-    /** ⭐ 相位（含"首批还没就绪"的 loading）变了 ⇒ 推给页面 */
-    'phase, feedReady'() {
-      this.emitPhase()
+    /**
+     * ⭐⭐ **数据与状态的唯一入口**：外部永远把 `playItemInfo` + `state` 放在**同一次**
+     * `setData` 里喂进来，所以这里一次就能把"是哪一句 / 到哪一态"一起处理掉。
+     * ⚠️ 拆成两个观察者的话，先 handle Item 再 handle State 会出现中间态
+     *    （新句已进、状态还是旧态）—— 那是"元素一个个跳出来"的根因。
+     */
+    'playItemInfo, state'() {
+      this.syncFromProps()
     },
   },
 
@@ -705,144 +393,74 @@ Component({
   },
 
   methods: {
+    // ── 生命周期 ────────────────────────────────────────────────
     boot() {
-      /**
-       * ⚠️ **每个实例一份 scratch**：组件定义里的 data 对象可能被多个实例共享，
-       *    这里显式换一份新的，别让两个实例的定时器 / 订阅互相踩
-       *    （Page 那边同一个坑的说明见首页的 newScratch 注释）。
-       */
+      /** 每个实例一份 scratch（组件定义里的 data 对象可能被多个实例共享） */
       this.data.scratch = newScratch()
+      const s = this.data.scratch
+
       /**
-       * ⭐⭐ **第一帧就要有句子面板**（用户 2026-12-06：点进来不能白屏）。
-       *    队列此刻还是空的 ⇒ `syncSlides()` 会放一条**占位 loading 屏**，
-       *    playlist / loadPlayItemInfo 的等待都画在它上面。
-       * ⚠️ 必须在任何 await 之前：晚了就会先闪一下白屏再出转圈。
+       * ⭐ **播放态**全部由 `lib/playback` 持有；这里只把状态镜像到 data 给 WXML，
+       * 并在状态**翻转**时对外抛事件（`audioplaying` / `pause` / `stop`）。
+       * ⚠️ 每次 tick 都 triggerEvent 会是每 40ms 一次跨层通信 —— 只在翻转时抛。
        */
-      this.syncSlides()
-      /**
-       * ⭐⭐ **本页只是全局播放器的一个视图**（用户 2026-12-05 定）。
-       *
-       * 播放态（playing / paused / 唱到第几个词）全部由 `lib/player` 持有；
-       * 这里只做一件事件：**把状态镜像到 data** 供 WXML 渲染歌词。
-       * ⚠️ 不再自己去读 `onTimeUpdate` / 起定时器 —— 那两套正是"跳页全实""暂停变停止"的来源。
-       */
-      this.data.scratch.unsubPlayer = subscribePlayer((st) => {
-        if (this.data.scratch.destroyed) return
+      s.unsubPlayer = subscribePlayer((st) => {
+        if (s.destroyed) return
         const playing = st.status === 'playing' || st.status === 'paused' || st.status === 'loading'
         const patch: Record<string, unknown> = {
           activeWord: st.words > 0 && st.status !== 'idle' ? st.wordIndex : -1,
           paused: st.status === 'paused',
+          playingId: st.status === 'playing' || st.status === 'paused' ? st.articleId : '',
         }
-        /** 只有"这一句"才点亮；别的句子/空状态一律清掉（词块回到 100%） */
-        patch.playingId = st.status === 'playing' || st.status === 'paused' ? st.articleId : ''
-        /**
-         * ⚠️⚠️ **这里不能 setData**（用户 2026-12-05 的坑）：
-         *    后面还会往 `patch` 里补 `npLevel` / `slideLoading` 等，
-         *    提前发出去等于**后半段全丢**（表现：loading 卡住、渐变光不动）。
-         * ⇒ 所有字段都算完，末尾一次 setData。
-         */
-        /**
-         * ⭐⭐ **播放器的曲目 = 屏幕上显示的句子**（用户 2026-12-05 定：
-         *    「播放的音频决定字幕和 theme」）。
-         *
-         * ⚠️ 只在**播放中 / 暂停中**对齐：换句的过程中 `stop` 会让曲目瞬间变成空，
-         *    那时不该反过来把屏幕拽走。
-         * ⚠️ 用 `slides[active].articleId` 比较而不是 `activeId`：后者由 `syncSlides` 稍后写入，
-         *    拿它比会在同一帧里反复跳。
-         */
-        const shown = this.data.slides[this.data.cur]
-        const shownId = shown && shown.kind === 'story' ? shown.articleId : ''
-        if ((st.status === 'playing' || st.status === 'paused') && st.articleId && st.articleId !== shownId) {
-          const idx = this.data.slides.findIndex((x) => x.kind === 'story' && x.articleId === st.articleId)
-          if (idx >= 0) this.jumpTo(idx)
-        }
-        /**
-         * ⭐⭐ **这一屏的 loading 只认播放器状态**（用户 2026-12-05 定）。
-         *    loading / buffering = 还在路上；playing / paused = 已经有声音了。
-         * ⚠️ `playing` 时顺手把 `slideLoading` / `npBuffering` 清掉 ——
-         *    它们是辅助标志，任何一个没清都会让这一屏永远停在 loading（已踩）。
-         */
-        /**
-         * ⭐ 整页 loading **不跟音频走**（用户 2026-12-05 定案）：
-         *    换屏时**这一屏自己**就是 loading 屏（系统底色 + 转圈），
-         *    音频就绪后正文淡入、底色过渡到主题（见 WXML 的 .sl-load 与 .sl-body-in）。
-         */
-        /** ⚠️ 两种 loading 分开显示：一张截图就能看出卡在"列表"还是"音频" */
-        patch.feedLoading = !this.data.feedReady || this.data.loadingFeed
         if (st.status === 'playing' || st.status === 'paused') {
           patch.slideLoading = false
           patch.npBuffering = false
         }
-        /** ⭐ 音频失败 = 界面上要有的状态（不是只写 console） */
-        const audioError = st.status === 'error' ? st.error || '原声加载失败' : ''
-        if (this.data.audioError !== audioError) this.setData({ audioError })
-        /**
-         * ⭐⭐ **渐变光跟拍**：响度由**播放器**按播放位置从包络里取（见 lib/player 的 ticker），
-         *    组件只做映射。⚠️ 以前宿主页面自己起 40ms 定时器读 `timing`，
-         *    但换屏/命中缓存等路径下那条缓存可能没有 ⇒ 永远读不到 ⇒ "光不跟声音动"。
-         */
         if (st.status === 'playing') {
-          /**
-           * ⚠️⚠️ **没有包络就别画"跟着响度走"的静态暗光**（用户 2026-12-05：光不生效）。
-           *    很多句子没有生成响度包络（`content/audio/<id>.json` 缺 levels），
-           *    那时 `level` 恒为 0 ⇒ 光停在最暗的一档，看起来就是"不动"。
-           * ⇒ 没有包络 ⇒ 交给呼吸动画（`np-glow-breath`，0.3→1 循环），至少是"在动"的。
-           */
           patch.npBreath = !st.hasEnvelope
-          /**
-           * ⭐ **响度 0 ⇒ 透明度 0**（用户 2026-12-05 定）：
-           *    静音/停顿处那团光应当**完全消失**，而不是留一个最小值在那儿亮着。
-           * ⚠️ 仍然开方（`sqrt`）而不是线性：语音包络的峰值很尖，
-           *    线性映射会让一句话里大部分时间都几乎看不见光。
-           *    ⚠️ 开方后 0 仍然是 0 —— 满足"响度 0 ⇒ 0%"。
-           */
           patch.npLevel = Math.round(Math.sqrt(Math.max(0, Math.min(1, st.level))) * 100) / 100
         }
-        /** ⭐ 所有字段算完，**一次** setData（见上面那条说明） */
         this.setData(patch)
-        /**
-         * ⭐ **play 事件 ⇒ 顶栏 / 底部一定显示**（用户 2026-12-05 定）：
-         *    手滑淡出之后只要声音起来了，就把它拉回 100%；
-         *    已经 100% 的话这一步没有任何视觉变化。
-         */
-        if (st.status === 'playing') this.data.scratch.chromeFaded = false
-        this.applyChrome()
+        /** 音频失败 = 界面上要有的状态（不是只写 console） */
+        const audioError = st.status === 'error' ? st.error || '原声加载失败' : ''
+        if (this.data.audioError !== audioError) this.setData({ audioError })
+
+        /** ⭐ 状态翻转 ⇒ 对外事件（对外只读） */
+        const flipped = s.lastStatus !== st.status
+        s.lastStatus = st.status
+        s.lastArticle = st.articleId
+        if (!flipped) return
+        if (st.status === 'playing') {
+          s.chromeFaded = false
+          this.applyChrome()
+          this.triggerEvent('audioplaying', {
+            articleId: st.articleId,
+            positionMs: st.positionMs,
+            wordIndex: st.wordIndex,
+          })
+        } else if (st.status === 'paused') {
+          this.triggerEvent('audiopause', { articleId: st.articleId, positionMs: st.positionMs })
+        } else if (st.status === 'idle' && st.articleId) {
+          this.triggerEvent('audiostop', { articleId: st.articleId })
+        } else if (st.status === 'error') {
+          this.triggerEvent('audiopause', { articleId: st.articleId, positionMs: st.positionMs })
+          this.emitStateChange({
+            kind: 'error',
+            articleId: st.articleId,
+            stage: 'audio',
+            message: st.error || '原声加载失败',
+          })
+        }
       })
-      /**
-       * ⭐ **缓冲中**：整块词区做 50%↔100% 呼吸，且**不进入逐词置灰**
-       *    （还没下完就置灰，会和"读到哪"混在一起，看不出到底是在等还是没读到）。
-       */
-      setBufferingHandler((b) => {
-        if (this.data.scratch.destroyed) return
+
+      /** **缓冲中**：整块词区做呼吸，且不进入逐词置灰 */
+      const stopBuf = setBufferingHandler((b) => {
+        if (s.destroyed) return
         if (this.data.npBuffering !== b) this.setData({ npBuffering: b })
       })
-      /**
-       * ⚠️ 首屏硬兜底：无论列表/音频/身份卡在哪一步，**最多 8s** 必须撤掉
-       *    「句子正在加载中」，让用户看到内容或错误态 —— 不能永远停在那句话上。
-       */
-      setTimeout(() => {
-        if (this.data.scratch && !this.data.scratch.destroyed && !this.data.feedReady) {
-          /**
-           * ⚠️⚠️ **兜底放行时必须说真话**：原来只撤加载态、不给 `feedError`，
-           *    于是空态会显示默认那句「句库里还没有句子」——
-           *    而真实情况往往是**请求还在路上 / 卡住了**（用户 2026-12-04 报的就是它）。
-           *    ⇒ 还在加载 ⇒ 说"加载超时，点重试"；真的加载完且没句子 ⇒ 才说句库空。
-           */
-          const stillLoading = this.data.loadingFeed
-          this.setData({
-            feedReady: true,
-            ...(stillLoading ? { feedError: '句库加载失败，点重试', loadingFeed: false } : {}),
-          })
-          this.applyChrome()
-        }
-      }, 8000)
-      /**
-       * ⭐ 把**本机记住的「刷过的句子」**灌进 `seen`：
-       *    · appendCards 据此去重（刷过的不会再插回来）；
-       *    · 窗口裁剪（MAX_CARDS）只丢内存里的卡片，不丢这份记录。
-       */
-      this.data.scratch.seen = seenArticleIds()
-      this.data.scratch.unsub = me.subscribe(() => this.syncSlides())
+      s.unsubBuffer = typeof stopBuf === 'function' ? (stopBuf as () => void) : null
+
+      /** 顶部安全区由组件自己量（`navPadTop()` 是纯读取系统信息） */
       let rcHeadTop = 0
       let rcHeadH = 44
       try {
@@ -852,1084 +470,321 @@ Component({
           rcHeadH = rect.height
         }
       } catch {
-        /* 取不到就用 navTop-44 / 44 的兜底 */
+        /* 取不到就用兜底 */
       }
       const navTop = navPadTop()
-      /**
-       * ⭐ **顶部安全区由组件自己量**（用户 2026-12-06：为什么要传 nav-top？）
-       *    `navPadTop()` 是纯读取系统信息的函数，宿主完全不必知道这件事。
-       */
-      this.setData({ navTop })
-      /**
-       * ⚠️ 胶囊 rect 在部分环境返回 0（模拟器/老基础库）—— 高度为 0 会把状态行裁没，
-       *    所以 top/height 都做兜底。
-       */
       this.setData({
+        navTop,
         rcHeadTop: rcHeadTop > 0 ? rcHeadTop : Math.max(0, navTop - 44),
         rcHeadH: rcHeadH > 0 ? rcHeadH : 44,
       })
-      /** ⭐ 分类初值 = `category` 属性（之后由分类浮层 / 收尾屏改它） */
-      this.setData({ curCategory: String(this.data.category || '') })
-      this.data.scratch.lockedHandled = String(this.data.lockedId || '')
-      this.data.scratch.booted = true
-      /** ⭐ 首帧就把主题 / 相位推给页面 —— 之后由 observer 推 */
-      this.emitTheme()
-      this.emitPhase()
-      /** ⭐ 页面级 loading 可以收了：组件已经有可展示的面板（loading 屏也算） */
-      this.triggerEvent('ready', {})
-      /** ⭐ `locked-id` 非空 ⇒ 锁定到这一句；否则走正常推荐流 */
-      if (this.data.lockedId) void this.loadLocked(this.data.lockedId)
-      else void this.loadFirst()
+
+      s.booted = true
+      /** 首次进来：把已有属性处理一遍（观察者不一定会为初值触发） */
+      this.syncFromProps()
     },
 
+    /** 页面卸载：断开订阅、停掉声音、丢掉没提交的录音 */
+    teardown() {
+      const s = this.data.scratch
+      s.destroyed = true
+      s.unsubPlayer?.()
+      s.unsubPlayer = null
+      s.unsubBuffer?.()
+      s.unsubBuffer = null
+      this.stopRecTimer()
+      stopAudio()
+      const rec = this.selectComponent('#rec') as { requestStop?: () => void } | null
+      rec?.requestStop?.()
+    },
+
+    // ── 属性 → 界面（唯一入口） ─────────────────────────────────
     /**
-     * ⭐ **带 `?articleId=` 进入**：把这一句放到**第一屏**，后面照常接推荐流
-     *    （用户 2026-11-29 定：进来要停在这一句，但上下滑动照样能刷别的 —— 跟抖音一样）。
-     * ⚠️ 用详情接口（`fetchArticleContent`，会话缓存）而不是句库查询 ——
-     *    按 id 取单句只有详情这一条路。
-     * ⚠️ 拿不到（句子下架 / id 写错）⇒ 给"看今日推荐"的出口，别把人锁在一张错误卡上。
-     * ⚠️ 推荐流拉失败**不影响**这一句：至少把指定的那句显示出来。
+     * ⭐⭐ 把外部喂进来的 `{playItemInfo, state}` 落到界面上。
+     *
+     * 三种情况：
+     *   ① `state='loading'`：**先收着**这一句（loading 屏沿用上一句的主题，用户 2026-12-06 定），
+     *      对外抛 `loading`（外部开始拉这一句的数据）；
+     *   ② `state='browsing'`：数据齐了 ⇒ 揭开当前这一屏（loading → 主题的过渡就在这里）；
+     *      同一个 articleId 的回包 = **刷新**（收藏 / 参与 / 头像晚到），就地更新不重播过渡；
+     *   ③ 覆盖态（recording / recorded / checking / personalBest）：改相位与那一态的渲染数据。
      */
-    async loadLocked(articleId: string) {
+    syncFromProps(): void {
+      const s = this.data.scratch
+      if (!s.booted || s.destroyed) return
+      const state = String(this.data.state || 'browsing') as PlayerState
+      const rawProp = this.data.playItemInfo as Partial<PlayItemInfo> | null
       /**
-       * ⭐⭐ **锁定打开也走同一套 loading**（用户 2026-12-06）：
-       *    · 状态先锁到"句子 loading"（`slideLoading` + `forceLoadingId`），底部透明度 0；
-       *    · 数据走**统一入口** `loadPlayItemInfo`（详情 + 音频 + 参与 + 统计，逐层查缓存）；
-       *    · 齐了之后由 `playSlide` 揭开 → 同样的 0% → 100% 主题过渡。
-       *
-       * ⚠️ 以前这里直接 `fetchArticleContent` + 立刻 `feedReady`，于是"点句子进来"
-       *    没有任何 loading，也没有主题过渡 —— 与滑动进入是两种观感。
+       * ⚠️ 空对象 = 还没有任何一句（组件首帧），归一成 null —— 别把缺字段当数据用。
+       * ⚠️ 收尾屏的 `articleId` **就是空串**（它没有句子）⇒ 判据只能是"字段类型对不对"，
+       *    不能再加 `!== ''`（加了就把收尾屏一起丢掉）。
        */
-      this.setData({ loadingFeed: true, feedError: '', slideLoading: true, dockReady: false, dockLoading: true })
-      this.data.scratch.forceLoadingId = articleId
-      /** ⭐ 占位屏就用这一句的主题（纯函数，不需请求） */
-      this.data.scratch.placeholderTheme = themeFromHash(articleId)
+      const raw = rawProp && typeof rawProp.articleId === 'string' ? (rawProp as PlayItemInfo) : null
+      this.applyPhase(state)
+      if (state === 'loading') {
+        this.applyLoading(raw)
+        return
+      }
+      if (state === 'browsing') {
+        this.applyBrowsing(raw)
+        return
+      }
+      this.applyOverlay(state, raw)
+    },
+
+    /** 六态 → 内部相位（WXML 用 phase 判断画哪一层） */
+    applyPhase(state: PlayerState): void {
+      const phase =
+        state === 'personalBest'
+          ? 'pb'
+          : state === 'recording' || state === 'recorded' || state === 'checking'
+            ? state
+            : 'idle'
+      if (this.data.phase !== phase) {
+        this.setData({ phase })
+        if (phase === 'idle') this.clearCheckView()
+      }
+    },
+
+    /** 等数据的那一屏：画 loading、底部透明度 0、并把"这一句"收进 pendingItem */
+    applyLoading(info: PlayItemInfo | null): void {
+      const s = this.data.scratch
+      s.pendingItem = info
+      const articleId = info?.articleId ?? ''
+      s.awaiting = articleId
+      const patch: Record<string, unknown> = {
+        slideLoading: true,
+        dockReady: false,
+        dockLoading: true,
+        onEnding: false,
+      }
       /**
-       * ⭐⭐ **先把"这一句的 loading 面板"画出来**（用户 2026-12-06：点进来是白屏）。
-       *
-       * 白屏的原因：这条路径要等 `feedReady` 才有 `slides`，而 `slides.length===0` 时
-       * 页面只剩全屏 loading（白底）—— 用户看到的就是"白屏"，不是句子面板的 loading。
-       *
-       * ⇒ 先用 `themeFromHash(articleId)`（纯函数，**不需要请求**）铺一条占位卡：
-       *    它带着正确的主题色、`loading:true`，于是第一帧就是"这张卡的 loading 屏"。
-       *    真正的数据到了再由 appendCards 覆盖。
+       * ⚠️ **第一屏没有"上一句的主题"**：用外部给的这一句主题铺底（点进来不是白屏）。
+       *    其余情况沿用上一句主题（loading → 主题 的过渡才有起点）。
        */
-      this.data.scratch.seen = {}
-      this.data.scratch.cards = []
-      this.appendCards(
-        [
-          {
-            articleId,
-            text: '',
-            translation: '',
-            difficulty: null,
-            tags: [],
-            audio: null,
-            theme: themeFromHash(articleId),
-          } as ArticleCard,
-        ],
-        { force: true },
-      )
-      this.setData({ feedReady: true })
-      this.applyChrome()
-      let locked: ArticleCard
-      try {
-        /** ⭐ 统一入口：详情/音频/参与/统计一次拉齐（缓存命中就零请求） */
-        const info = await loadPlayItemInfo(articleId)
-        const d = info.detail
-        locked = {
-          articleId: d.id,
-          text: d.text,
-          translation: d.translation,
-          difficulty: d.difficulty,
-          tags: d.tags,
-          audio: d.audio,
-          theme: d.theme,
+      if (this.data.slides.length <= 1 && this.data.cur === 0 && info) {
+        patch.activeBg = info.theme.bg
+        patch.activeFg = info.theme.fg
+        const slide = this.data.slides[0]
+        if (slide && slide.articleId === '') {
+          patch.slides = [{ ...slide, bg: info.theme.bg, fg: info.theme.fg, loading: true }]
         }
-      } catch (err) {
-        this.setData({ loadingFeed: false, feedError: (err as Error).message || '这一句打不开', feedReady: true })
-        this.emitReady()
-        return
-      }
-
-      const cards: ArticleCard[] = [locked]
-      /**
-       * ⭐⭐ **指定句打开 = 用 `lockId` 生成一条围绕它的队列**（用户 2026-12-05 定）。
-       *
-       * ⚠️ 不再"今日推荐 + 最新上线"拼一条（那是两套推荐并存的做法）：
-       *    现在只有一条管线 —— 播放列表；`lockId` 保证点进来那一句**置顶且不移位**。
-       * ⚠️ 新 seed：这属于"换了一条队列"，与上一次浏览的队列无关。
-       */
-      this.data.scratch.playlistSeed = newSeed()
-      try {
-        const page = await fetchPlaylist({
-          seed: this.data.scratch.playlistSeed,
-          limit: 10,
-          lockId: articleId,
-          ...(this.data.curCategory ? { tag: this.data.curCategory } : {}),
-        })
-        for (const c of page.items) if (c.articleId !== articleId) cards.push(c)
-        this.data.scratch.playlistCursor = page.cursor
-        this.data.scratch.playlistNext = page.nextCursor
-        this.setData({ hasMore: page.nextCursor !== null })
-      } catch {
-        this.setData({ hasMore: false })
-      }
-
-      /** 真正的卡片到了 ⇒ 用完整队列替换掉刚才那条占位卡 */
-      this.data.scratch.seen = {}
-      this.data.scratch.cards = []
-      const batch = this.appendCards(cards)
-      this.data.scratch.latestId = batch.firstId
-      this.jumpTo(0, { loadingFeed: false })
-      void this.fill()
-      /** ⚠️ 同上：**不等音频**（音频在后台取，`playSlide` 自己会等它） */
-      this.setData({ feedReady: true })
-      this.applyChrome()
-      this.emitReady()
-      /**
-       * ⭐ 从「读过的 / 收藏的」列表点进来（`?articleId=` 锁定）⇒ **自动播这一句的原声**：
-       *    用户点的那一条，进来最想先听一遍标准音（用户 2026-12-02 定）。
-       */
-      if (this.data.scratch && !this.data.scratch.destroyed) {
-        /** ⚠️ 同上：界面展示完再开声 */
-        void (async () => {
-          if (await this.waitUiShown()) void this.playSlide(0, { silent: true })
-        })()
-      }
-    },
-
-    /** 换分类时把已加载的句子清空（否则新旧混在一条 feed 里） */
-    resetFeed() {
-      this.data.scratch.seen = {}
-      this.data.scratch.cards = []
-      this.data.scratch.offset = 0
-      this.data.scratch.dockSig = ''
-      /**
-       * ⚠️ **swiper 的真实下标也要归零**：`syncSlides` 用的是 `scratch.swiperIdx`，
-       *    只清 cards 不清它，下一次同步会把 active 算回旧下标（屏幕与声音错位）。
-       */
-      this.data.scratch.swiperIdx = 0
-      this.data.scratch.playlistSeed = ''
-      this.data.scratch.playlistCursor = ''
-      this.data.scratch.playlistNext = null
-      this.data.scratch.latestId = ''
-      this.setData({ hasMore: true, slides: [], cur: 0, swiperJump: 0 })
-    },
-
-    /** 锁定失败时的出口：退回正常的推荐流 */
-    /** ⭐ 从"锁定某一句"退回到正常推荐流（不再是"看今日推荐"—— 今日推荐已删） */
-    onUnlock() {
-      this.stopAllSound()
-      /**
-       * ⚠️ `lockedId` 是**父级属性**，组件改不了它 —— 用内部标记解锁：
-       *    `loadFirst` 只在"有锁定且没解锁"时才让路。
-       */
-      this.setData({ unlocked: true, feedError: '' })
-      this.data.scratch.seen = {}
-      this.data.scratch.cards = []
-      this.data.scratch.latestId = ''
-      this.syncSlides()
-      void this.loadFirst()
-    },
-
-    /**
-     * ⭐ **原声加载失败 ⇒ 重试**（用户 2026-12-05 定：一切由音频事件驱动界面）。
-     * ⚠️ 曲目信息还在播放器里，所以这里不需要重新取列表，直接让播放器再播一次。
-     */
-    async onAudioRetry() {
-      if (!hasTrack()) {
-        /** 曲目都没了（比如刚换屏就被清掉）⇒ 退回"重播当前这一屏" */
-        await this.playSlide(this.data.cur, { silent: true })
-        return
-      }
-      await retryTrack()
-    },
-
-    /** 锁定模式下的重试 */
-    onRetryFeed() {
-      if (this.data.lockedId && !this.data.unlocked) void this.loadLocked(this.data.lockedId)
-      else void this.loadFirst()
-    },
-
-    /**
-     * ⭐⭐ **离开页面 / 切后台时，把"下一批"备好并落盘**（用户 2026-12-06 问的"退出时预取"）。
-     *
-     * ⚠️ 事件选择：
-     *   · 页面 `onHide`（跳二级页）—— 可靠；
-     *   · App 进后台（`wx.onAppHide`）—— 也能跑，但小程序在后台几秒后网络会被挂起，
-     *     所以这里只做"发出去就完"，不依赖它一定成功。
-     * ⚠️ 拉的是 `playlistNext`（**还没展示过**的那一段），落进 `next-batch` 缓存；
-     *    下次打开先用它秒开，再后台换新 seed 追加（落点永远是第 0 条）。
-     */
-    async prefetchNextBatch(): Promise<void> {
-      if (!this.data.hasMore || !this.data.scratch.playlistNext) return
-      if (this.data.scratch.prefetchingNext) return
-      this.data.scratch.prefetchingNext = true
-      try {
-        const page = await fetchPlaylist({
-          seed: this.data.scratch.playlistSeed,
-          cursor: this.data.scratch.playlistNext,
-          limit: 10,
-          ...(this.data.curCategory ? { tag: this.data.curCategory } : {}),
-        })
-        if (page.items.length > 0) {
-          saveNextBatch({ cards: page.items, seed: this.data.scratch.playlistSeed, cursor: page.cursor })
-          /** 顺手把这批的第一句的数据备齐（下次打开就是"5 份齐全"的状态） */
-          const first = page.items[0]
-          if (first?.articleId) void loadPlayItemInfo(first.articleId, { preload: true }).catch(() => undefined)
+      } else {
+        const list = this.data.slides.slice()
+        const cur = list[this.data.cur]
+        /** ⚠️ 收尾屏不是句子：它没有"loading"这回事（换分类时直接等新句填进来） */
+        if (cur && !cur.loading && cur.kind !== 'ending') {
+          list[this.data.cur] = { ...cur, loading: true }
+          patch.slides = list
         }
-      } catch {
-        /* 预取失败无所谓：下次打开时再拉 */
-      } finally {
-        this.data.scratch.prefetchingNext = false
       }
+      this.setData(patch)
+      this.triggerEvent('loading', { articleId })
     },
 
-    /**
-     * ⭐ **把攒下的"刷到"批量上报**（服务端据此算未读 / 复习 / 下一批推荐）。
-     * ⚠️ 失败静默：上报是优化，不该打断浏览；攒的批次直接丢掉（下次再报新的）。
-     */
-    async flushViews(): Promise<void> {
-      const ids = this.data.scratch.pendingViews.splice(0, this.data.scratch.pendingViews.length)
-      if (ids.length === 0) return
-      try {
-        await reportArticleViews(ids.map((articleId: string) => ({ articleId })))
-      } catch {
-        /* 静默 */
-      }
-    },
-
-    // ── 取数 ────────────────────────────────────────────────────
-    async loadFirst() {
-      /** 锁定模式（且用户没点「回到推荐」）下不走推荐流 */
-      if (this.data.lockedId && !this.data.unlocked) return
-      /**
-       * ⚠️ **重入保护**：重试按钮能连点、换分类也会走这条 ——
-       *    不加的话两次加载的卡片会叠在一起（同一句出现两遍）。
-       */
-      if (this.data.scratch.loadingFirst) return
-      this.data.scratch.loadingFirst = true
-      /**
-       * ⚠️ **重新加载 = 清空重来**：不 reset 的话，重试/换分类会把新一页**追加**到旧卡片后面。
-       *    清空的是组件里的 `cards` 与这一轮的 `seen`，**不动** storage 里那份浏览记录。
-       */
-      this.setData({ loadingFeed: true, feedError: '' })
-      /**
-       * ⭐⭐ **数据源换成播放列表**（用户 2026-12-05 定）。
-       *
-       * ⚠️ 一次只要 **10 条**，不预取一大串：滑到剩 3 条时再补（见 loadMore），
-       *    这样用户"刚滑过去的那几下反馈"能进下一批（抖音/汽水就是这么补货的）。
-       * ⚠️ 冷启动**换新 seed** ⇒ 每次打开是新的一批；同一会话内 seed 不变 ⇒ 翻页不漂移。
-       * ⚠️ 分类浏览 = 召回层硬过滤（`tag`），不混入别的分类，也不做"相似标签放宽"。
-       */
-      /**
-       * ⭐⭐ **本地优先**（用户 2026-12-06）：上次退出前备好的"下一批"如果还新鲜，
-       *    先铺上 ⇒ 打开即有内容（落点仍是第 0 条），然后再拉新的一批**追加**在后面。
-       * ⚠️ 只铺"下一批"（没展示过的），**不铺展示过的旧队列** ——
-       *    那种快照会把落点顶到第 6 句（用户实测"只刷到 15"）。
-       */
-      const cached = loadNextBatch()
-      if (cached && this.data.scratch.cards.length === 0) {
-        this.appendCards(cached.cards, { force: true })
-        clearNextBatch()
-        this.setData({ feedReady: true, loadingFeed: false })
-        this.applyChrome()
-      }
-      if (!this.data.scratch.playlistSeed) this.data.scratch.playlistSeed = newSeed()
-      const seed = this.data.scratch.playlistSeed
-      const cards: ArticleCard[] = []
-      try {
-        const page = await fetchPlaylist({
-          seed,
-          limit: 10,
-          ...(this.data.curCategory ? { tag: this.data.curCategory } : {}),
-        })
-        /**
-         * ⭐⭐ **首屏只要一批**（用户 2026-12-06：真机加载太慢）。
-         *
-         * ⚠️⚠️ 原来这里会**连续取 2–3 批**（凑够 14 条）再渲染 —— 每批一个 RTT，
-         *    首屏白等多出 200–600ms，后面补货本来就会做这件事（滑到剩 3 条时）。
-         *    ⇒ 首屏只等**第一批**，够渲染就出；剩下的交给 `loadMore`。
-         */
-        for (const c of page.items) cards.push(c)
-        const cursor = page.cursor
-        const next = page.nextCursor
-        this.data.scratch.playlistCursor = cursor
-        this.data.scratch.playlistNext = next
-        this.setData({ poolTotal: page.total })
-        /** ⚠️ `nextCursor === null` = 这个分类/池子**到底了**（分类浏览下的"读完了"） */
-        this.setData({ hasMore: next !== null })
-      } catch (err) {
-        /** 首屏彻底失败：放行去显示错误态，不能一直停在加载中 */
-        /**
-         * ⭐ 首屏失败 = **句库加载失败**（用户 2026-12-05 定）。
-         * ⚠️ 具体原因（`request:fail …` / `timeout`）写在下面那行小字里，
-         *    大标题只给一句人话 —— 用户要的是"重试"，不是看报错原文。
-         */
-        this.setData({
-          loadingFeed: false,
-          feedError: '句库加载失败',
-          feedDetail: (err as Error).message || '没连上服务器',
-          feedReady: true,
-        })
-        this.applyChrome()
-        this.emitReady()
+    /** 数据齐了：揭开当前这一屏（loading → 主题过渡），并重算底部三态 */
+    applyBrowsing(info: PlayItemInfo | null): void {
+      const s = this.data.scratch
+      if (!info) return
+      const curSlide = this.data.slides[this.data.cur]
+      const isNew = !!s.pendingItem && s.pendingItem.articleId === info.articleId
+      const sameAsCurrent = !!curSlide && curSlide.articleId === info.articleId
+      if (!isNew && sameAsCurrent) {
+        /** 同一句的回包 = 刷新（收藏 / 参与 / 头像晚到）：就地更新，不重播过渡 */
+        s.item = info
+        this.applyInfoToCurrent(info, false)
         return
-      } finally {
-        this.data.scratch.loadingFirst = false
       }
-      /**
-       * ⚠️ **新批次要与已铺上的旧队列去重**（同一句不能在队列里出现两次）；
-       *    但"一整批都被去重"时必须强制加 —— 宁可重复，也不能空屏（见 appendCards）。
-       */
-      const fresh = cards.filter(
-        (c: ArticleCard) => c?.articleId && !this.data.scratch.cards.some((x: ArticleCard) => x.articleId === c.articleId),
-      )
-      const batch = this.appendCards(fresh.length > 0 ? fresh : cards, { force: true })
-      /** ⭐ 这一批的第一句 = 「回到最新」的落点（用 id，裁剪后下标会漂） */
-      this.data.scratch.latestId = batch.firstId
-      /**
-       * ⚠️⚠️ **加载完了必须把 `loadingFeed` 关掉**（用户 2026-12-05：声音在播、页面还在
-       *    「句子正在加载中」）。列表侧加载的标志只有这里能收尾：
-       *    开了不关，整页 loading 就会永远挂着，而句子/声音其实一切都正常。
-       */
-      this.setData({ loadingFeed: false })
-      /**
-       * ⭐⭐ **列表一到就出画面**（用户 2026-12-06：真机加载太慢）。
-       *
-       * ⚠️⚠️ 原来首帧被"音频下载"卡住：`feedReady` 只在音频预取（最多 3s）之后才置真，
-       *    而 swiper 是 `wx:if="slides.length>0 && feedReady"` ⇒ 最多白等 3 秒。
-       *    这是真机"打开很慢"的主因。
-       * ⇒ 现在：列表到了就置 `feedReady`、淡入顶栏与按钮；音频**后台**取，
-       *    `playSlide` 自己会等音（拿不到就进 error 状态，界面有"原声加载失败 · 重试"）。
-       */
-      this.setData({ feedReady: true })
-      this.applyChrome()
-      /** ⭐ 首批可展示 ⇒ 页面收起页面级 loading（loading 屏 / 错误态都画在组件里） */
-      this.emitReady()
-      void this.fill()
-      /**
-       * ⭐⭐ **B 口径**（用户 2026-12-06 定）：5 份数据齐了才展示。
-       *    ⇒ 先按"内存里齐不齐"决定这一屏要不要转圈；不齐就交给
-       *      `playSlide → loadPlayItemInfo` 拉齐（最多 1.2s 次要数据超时）。
-       */
-      const firstId = this.data.slides[this.data.cur]?.articleId ?? ''
-      this.setData({ slideLoading: !!firstId && !this.itemReady(firstId) })
-      /**
-       * ⭐ **进入首屏就自动播当前这一屏的标准音**（用户 2026-12-03 定）。
-       *
-       * ⚠️⚠️ 播的是 `this.data.cur`，**不是 0**（用户 2026-12-05 报「播放 A 句、
-       *    首页显示的是 B」）：冷启动会先铺上次的队列（旧条目在前），
-       *    再把落点跳到新批次首条 —— 那时 `slides[0]` 是**旧队列的第一句**，
-       *    拿它去播就会出现"画面是 A、声音是 B"。
-       * ⚠️ 只播一次（`autoplayed`）；失败静默 —— 用户还没操作，不该被 toast 打断。
-       */
-      if (this.data.scratch && !this.data.scratch.destroyed && !this.data.scratch.autoplayed) {
-        this.data.scratch.autoplayed = true
-        /**
-         * ⚠️ **界面先展示完，再开声**（用户 2026-12-06）：
-         *    按钮/顶栏是 220ms 淡入、正文 260ms —— 先出声会"声音抢在界面之前"。
-         */
-        void (async () => {
-          if (await this.waitUiShown()) void this.playSlide(this.data.cur, { silent: true })
-        })()
-      }
+      /** 新的一句（或首屏占位）：填进当前槽位并切开 */
+      s.pendingItem = null
+      s.awaiting = ''
+      s.item = info
+      this.applyInfoToCurrent(info, true)
     },
 
-    /**
-     * ⭐⭐ **等界面真的"展示完"再开声**（用户 2026-12-06）。
-     *
-     * 口径：底部按钮 / 顶栏是 `opacity 220ms` 过渡进来的，正文是 260ms 淡入 ——
-     *    一进页面就出声的话，声音会抢在按钮出现之前，用户看到的是"先有声音、后出界面"。
-     *
-     * ⚠️ 判据用**实际状态**而不是固定延时：等待 `chromeOpacity === 1` 且当前屏
-     *    不是 loading 态；最多等 1.2s（异常情况下不能把播放一直卡住）。
-     * ⚠️ 每 50ms 轮询一次，等待期间用户如果换了屏/离开页面，直接放弃（不硬播）。
-     */
-    async waitUiShown(): Promise<boolean> {
-      const startedAt = Date.now()
-      while (Date.now() - startedAt < 1200) {
-        if (this.data.scratch.destroyed) return false
-        /**
-         * ⚠️ **不再判断 `slideLoading`**（用户 2026-12-06）：
-         *    "句子还在 loading"正是要等 `playSlide` 去做的事 ——
-         *    如果这里也要求它不是 loading，两边会互相等（帧上表现为白等 1.2s 超时）。
-         */
-        const ready =
-          this.data.chromeOpacity >= 1 &&
-          this.data.feedReady &&
-          this.data.phase === 'idle' &&
-          this.data.slides.length > 0
-        if (ready) return true
-        await new Promise<void>((r) => setTimeout(r, 50))
-      }
-      /** 超时也别把播放锁死：按当前状态放行（真的没好，playSlide 自己会失败并给状态） */
-      return !this.data.scratch?.destroyed
-    },
-
-    async loadMore() {
-      if (!this.data.hasMore || this.data.loadingFeed || this.data.scratch.loadingMore) return
-      this.data.scratch.loadingMore = true
-      try {
-        /**
-         * ⭐⭐ **补货走播放列表，并且"补够为止"**（每批 10 条，游标分页）。
-         *
-         * ⚠️⚠️ 为什么要循环：新批次里可能有几句**已经在队列里**（恢复的历史、上一批重复），
-         *    去重会丢掉它们 —— 而 `nextCursor` 是按**候选池的偏移**给的，
-         *    丢掉的不会重来。只取一批的话，结果就是"全库 19 句、队列只到 14 条就显示刷完了"
-         *    （用户 2026-12-05 报的）。⇒ 一直取到**补进足够多**或**服务端确实没有下一批**。
-         * ⚠️ 上限 4 轮：句库很小时最多多花 3 次请求，不会无限转。
-         */
-        let addedTotal = 0
-        let rounds = 0
-        /** ⭐ 这一轮补货里**第一句真正加进来的** = 「回到最新」的落点（多轮时取第一轮） */
-        let latestNewId = ''
-        while (rounds < 4) {
-          rounds++
-          const page = await fetchPlaylist({
-            seed: this.data.scratch.playlistSeed,
-            cursor: this.data.scratch.playlistCursor,
-            limit: 10,
-            ...(this.data.curCategory ? { tag: this.data.curCategory } : {}),
+    /** 覆盖态：录音四态 / pb 的渲染数据 */
+    applyOverlay(state: PlayerState, info: PlayItemInfo | null): void {
+      if (info) this.data.scratch.item = info
+      const item = info ?? this.data.scratch.item
+      if (state === 'recorded' || state === 'checking') {
+        this.stopRecTimer()
+        const rec = this.data.scratch.recording
+        const src = rec?.audioPath || item?.recording?.src || ''
+        const dur = rec?.durationMs || item?.recording?.durationMs || 0
+        this.setData({ voiceSrc: src, voiceDurMs: dur, recorderVisible: false })
+        if (rec) this.setData({ recTimeText: mmss(dur) })
+      } else if (state === 'recording') {
+        this.setData({ voiceSrc: '', voiceDurMs: 0 })
+      } else if (state === 'personalBest') {
+        this.stopRecTimer()
+        const pb = item?.pb ?? null
+        if (pb) {
+          this.setData({
+            checkArticleId: item?.articleId ?? '',
+            checkWordCls: pb.wordClasses,
+            checkScoreText: pb.scoreText,
+            checkDims: pb.dims,
+            checkDurMs: pb.durationMs,
+            checkAudioSrc: pb.audioSrc,
+            voiceSrc: '',
+            voiceDurMs: pb.durationMs,
+            pbRankText:
+              pb.rankText +
+              (pb.rankText && pb.gapToPrev > 0 ? '，距离前一位还差 ' + formatScore(pb.gapToPrev) + ' 分' : ''),
           })
-          this.data.scratch.playlistCursor = page.cursor
-          this.data.scratch.playlistNext = page.nextCursor
-          /**
-           * ⚠️⚠️ **补货必须 `force`**（用户 2026-12-06：dev 全库 34 句，只能刷到 20）。
-           *
-           * 不加 force 时，`appendCards` 会用 `scratch.seen`（**本机记住的"刷过的句子"**，
-           * 落 storage、跨会话还在）过滤 —— 老用户本机早就把大部分句子记成"刷过"了，
-           * 于是补货批次几乎全被跳过：`added` 一直是 0 ⇒ 循环跑完、候选池也到底
-           * ⇒ `hasMore=false`、队列停在首屏那 20 条 ⇒ 结束屏写"本库 34 句，本次给你 20 句"。
-           *
-           * ⚠️ `force` 只绕过 `seen`，**不绕过"已在队列里"**（inQueue 照样去重）——
-           *    所以既能把老句子补进来，也不会让同一句在一条流里出现两次。
-           */
-          const batch = this.appendCards(page.items, { force: true })
-          addedTotal += batch.added
-          if (batch.added > 0 && !latestNewId) latestNewId = batch.firstId
-          const exhausted = page.nextCursor === null
-          this.setData({ hasMore: !exhausted, poolTotal: page.total })
-          /** 到底了 / 已经补进足够多（≥6 条）⇒ 停，保持"小批量"的手感 */
-          if (exhausted || addedTotal >= 6) break
         }
-        if (latestNewId) this.data.scratch.latestId = latestNewId
-        void this.fill()
-        this.data.scratch.loadMoreRetried = false
-      } catch {
-        /**
-         * ⭐⭐ **续页失败要自己重试一次**（用户 2026-12-04 报「经常加载不出来句子」）。
-         *
-         * ⚠️ 原来这里是纯静默：失败就当没发生，只能*再滑一屏*才会重试。
-         *    真机网络抖一下 ⇒ 用户已经滑到底、前面没有内容、也没有任何"重试"入口
-         *    ⇒ 表现就是"卡在最后一句，怎么滑都没有新句子"。
-         * ⚠️ 只自动重试**一次**：反复失败多半是网络真断了，继续重试只会堆请求；
-         *    这一次仍然失败就等用户下一次滑到底（那时会再走一遍）。
-         */
-        if (!this.data.scratch.loadMoreRetried) {
-          this.data.scratch.loadMoreRetried = true
-          await new Promise<void>((resolve) => setTimeout(resolve, 600))
-          this.data.scratch.loadingMore = false
-          void this.loadMore()
-        }
-      } finally {
-        this.data.scratch.loadingMore = false
       }
     },
 
-    /**
-     * 追加卡片并重算视图。
-     *
-     * ⚠️⚠️ **`force = true`：不去重**（首屏专用，用户 2026-12-04 报的"本地也加载不出来句子"）。
-     *
-     * `scratch.seen` 是**持久化**的「刷过的句子」（`lib/feed-seen`）。它原本只用来防止
-     * 翻页时把同一句插第二遍 —— 但它同样会把**首屏**过滤干净：
-     * 本地句库只有 19 句，用户来回刷过几轮之后，首屏那 20 条**全部**命中 seen ⇒
-     * `cards` 空 ⇒ 界面显示「句库里还没有句子」，而服务端明明 200 / 10ms 返回了数据。
-     *
-     * ⇒ **首屏永远不去重**：宁可让用户再看到刷过的句子，也不能给他一个空屏。
-     *   翻页（loadMore）仍然去重，那里才是它真正的用武之地。
-     *
-     * ⭐ 返回 `firstId` = **这一批真正加进去的第一句**：`syncSlides()` 可能已经裁剪了队首，
-     *    调用方按 `cards[base]` 取下标会取错；在追加过程中抓 id 才不受裁剪影响。
-     */
-    appendCards(cards: ArticleCard[], opts: { force?: boolean } = {}): { added: number; firstId: string } {
-      if (this.data.scratch.destroyed) return { added: 0, firstId: '' }
-      let added = 0
-      let firstId = ''
-      /** ⚠️ 队列里已有的 articleId：**任何 force 都不许重复插入**（重复 = wx:key 撞车 + 同一句出现两遍） */
-      const inQueue = new Set(this.data.scratch.cards.map((c: ArticleCard) => c.articleId))
-      for (const c of cards) {
-        if (!c?.articleId) continue
-        if (inQueue.has(c.articleId)) continue
-        if (!opts.force && this.data.scratch.seen[c.articleId]) continue
-        if (!firstId) firstId = c.articleId
-        this.data.scratch.seen[c.articleId] = true
-        this.data.scratch.cards.push(c)
-        inQueue.add(c.articleId)
-        added++
+    /** 把一句的信息落成当前槽位的 Slide（`reveal=false` 时就地刷新） */
+    applyInfoToCurrent(info: PlayItemInfo, reveal: boolean): void {
+      const s = this.data.scratch
+      const list = this.data.slides.slice()
+      const at = Math.min(this.data.cur, Math.max(0, list.length - 1))
+      const slide = this.buildSlide(info)
+      list[at] = slide
+      /** ⚠️ 新的一句揭开后：给它后面补一个占位屏，这样还能继续往上滑 */
+      if (reveal && !info.ending && at === list.length - 1) {
+        list.push(this.newPlaceholder())
       }
-      /**
-       * ⭐⭐ **追加完必须重建 slides**（`syncSlides` 是唯一的渲染入口）。
-       *
-       * ⚠️⚠️ 这里漏掉过一次：追加了卡片但没重建 ⇒ `data.slides` 还是空的
-       *    ⇒ 首屏自动播拿到 `slides[0] === undefined` 直接 return（**静默失败**），
-       *    用户看到的就是"打开不自动播语音"，而卡片过一会儿又被别的路径补出来。
-       */
-      this.syncSlides()
-      return { added, firstId }
-    },
-
-    /** 把 store 的参与记录 / 统计灌进每一屏 */
-    syncSlides() {
-      if (this.data.scratch.destroyed) return
-      /**
-       * ⚠️⚠️ 滑屏期间不许重算 slides / 重写 active —— 见 scratch.swiping 的说明。
-       *    记下来，等滑屏结束后补一次。
-       */
-      if (this.data.scratch.swiping) {
-        this.data.scratch.pendingSync = true
-        return
-      }
-      /**
-       * ⭐ **内存护栏**：只在浏览态、且卡片数超限时从队首丢最老的。
-       *    ⚠️ 不掉正在看的那一句：丢掉后按 articleId 重新定位 active。
-       *    ⚠️ 录音/检测等覆盖态期间不动（那会把屏幕从用户脚下抽走）。
-       */
-      /**
-       * ⚠️ **兜底去重**：`wx:key` 用的是 articleId，重复会报
-       *    「Do not set same key … in wx:key」且渲染可能错乱。
-       *    正常路径不会重复（见 appendCards），这里再挡一次 —— 渲染层不该被数据脏污染。
-       */
-      const seenIds = new Set<string>()
-      const uniqueCards = this.data.scratch.cards.filter((c: ArticleCard) => {
-        if (!c?.articleId || seenIds.has(c.articleId)) return false
-        seenIds.add(c.articleId)
-        return true
-      })
-      const activeArticle = this.data.slides[this.data.cur]?.articleId ?? ''
-      let trimmed = false
-      if (this.data.phase === 'idle' && uniqueCards.length > MAX_CARDS) {
-        const dropped = uniqueCards.slice(0, uniqueCards.length - MAX_CARDS)
-        /** ⚠️ 按 articleId 丢，不按下标 —— 万一 cards 里有重复，下标会错位 */
-        const dropIds = new Set(dropped.map((c: ArticleCard) => c.articleId))
-        this.data.scratch.cards = this.data.scratch.cards.filter((c: ArticleCard) => !dropIds.has(c.articleId))
-        /** ⭐ 同时释放这一批的**逐句缓存**（时间戳包络 / 头像）—— 它们比文本占得更多 */
-        for (const c of dropped) {
-          delete this.data.scratch.timing[c.articleId]
-          delete this.data.scratch.avatars[c.articleId]
-        }
-        trimmed = true
-      }
-      const storySlides: Slide[] = uniqueCards.map((card: ArticleCard) => {
-        const theme = themeOf(card)
-        const mine = me.participationOf(card.articleId)
-        const stats = me.getArticleStats(card.articleId)
-        const record = mine.record
-        const best = record ? Number(record.bestScore) : -1
-        /**
-         * 字号按正文字符数分四档（1px = 2rpx）：
-         *   ≤60 → 76rpx（38px）· ≤96 → 66rpx（33px）· ≤150 → 56rpx（28px）
-         *   **>150 → 40rpx（20px）** —— 最长的档，再长也不继续缩。
-         */
-        const fontRpx = this.fontRpxFor(card.text)
-        /**
-         * ⭐ 「N 人读过」**拉到过就画，0 也画**（用户 2026-11-28 定：没人读就显示 0 人读过）。
-         * ⚠️ 但「还没拉到」与「确实是 0」必须分开：没有记录、也没有统计时写空串，
-         *    不能拿默认值 0 冒充结论（那正是本仓库反复踩的那条）。
-         */
-        const countKnown = !!record || stats !== null
-        const count = record?.participantCount ?? stats?.participantCount ?? 0
-        /**
-         * ⭐⭐ **头像槽位**（用户 2026-12-06）：按人数预留，最多 4 个。
-         *    · 人数已知 ⇒ 预留 min(4, count) 个位置；
-         *    · 已有头像但人数未知 ⇒ 按头像数预留（别把已经能显示的人藏掉）。
-         *    ⚠️ 槽位在**切句这一刻**就定死，之后只做「占位圈 ↔ 真头像」的替换，
-         *       所以这一行的宽度不会因为人数晚到而跳。
-         */
-        const avaList = this.data.scratch.avatars[card.articleId]?.list ?? []
-        const slots = Math.min(4, countKnown ? count : avaList.length)
-        const avaItems = Array.from({ length: Math.max(slots, Math.min(4, avaList.length)) }, (_, i2) => avaList[i2] ?? null)
-        /**
-         * ⚠️ **已加载过的不再重新淡入**：`syncSlides` 会因为参与/统计广播频繁重建 slides，
-         *    每次都从 false 开始的话，头像会一格一格地反复闪。
-         * ⇒ 按 URL 记住"这张图解码过没有"（同一张头像跨句子也复用它）。
-         */
-        const avaLoaded = avaItems.map((u) => !!u && this.data.scratch.avaLoadedUrls[u] === true)
-        return {
-          kind: 'story' as const,
-          key: card.articleId,
-          articleId: card.articleId,
-          text: card.text,
-          words: plainWordsOf(card.text),
-          parts: plainWordsOf(card.text).map(splitWord),
-          insetRpx: Math.round(fontRpx * 0.15),
-          bodyTopRpx: Math.round(fontRpx * 0.8),
-          fav: this.data.scratch.fav[card.articleId] === true,
-          translation: card.translation,
-          bg: theme.background,
-          fg: theme.foreground,
-          audio: card.audio ? { full: card.audio.full, kind: card.audio.kind } : null,
-          durationMs: card.audio?.durationMs ?? 0,
-          participantsText: countKnown ? count + ' 人朗读' : '',
-          avatars: avaList,
-          avaItems,
-          avaLoaded,
-          peopleText: countKnown ? count + ' 人朗读' : '',
-          fontRpx,
-          /** ⚠️ 只有**确认过**（有 bestSubmissionId）才算「已参与」—— 三态见 prd */
-          /**
-           * ⭐⭐ **这一屏自己带"还没就绪"标记**（用户 2026-12-06）。
-           * ⚠️⚠️ 以前"要不要画 loading"绑在 `index === active` 上，而 `active` 要等
-           *    `bindchange`（过渡**结束**才触发）—— 那 260ms 里新的一屏已经可见了，
-           *    于是它的底色和正文先画出来、loading 才跟上，看起来就是"没加载就渲染"。
-           * ⇒ 判据改成**每一屏自己的数据齐不齐**：滑到它之前就决定好。
-           */
-          /**
-           * ⚠️ `forceLoadingId`：换屏那一刻**强制**让新屏先走一次 loading。
-           *    没有它的话，store 广播触发的 `syncSlides` 会用"数据其实齐了"把
-           *    loading 抹掉 ⇒ loading → theme 的过渡又被跳过（用户 2026-12-06 定的那条）。
-           */
-          loading: card.articleId === this.data.scratch.forceLoadingId || !this.itemReady(card.articleId),
-          joined: !!record && !!record.bestSubmissionId,
-          pending: !!record?.pendingSubmissionId,
-          pendingScore: record?.pendingScore ?? 0,
-          score: best,
-          scoreText: best >= 0 ? formatScore(best) : '',
-          rank: record?.rank ?? 0,
-          rankText: record && count > 0 ? '位列 ' + record.rank + '/' + count : '',
-          tagItems: [],
-        }
-      })
-      /** ⭐ 句子屏（广告屏已删除，现在只有句子与收尾屏） */
-      const slides: Slide[] = storySlides
-      /**
-       * ⭐⭐ **还没有任何句子时，也画一条"占位的 loading 屏"**（用户 2026-12-06）。
-       *
-       * 以前：`slides.length === 0` ⇒ 页面上没有句子面板，只剩一层全屏 loading（白底）
-       *       ⇒ 从列表点进来那一下看到的是**白屏**，而不是"这张卡在转圈"。
-       * 现在：**playlist 与 loadPlayItemInfo 的等待都画在同一块句子面板上** ——
-       *       首帧就是带主题色的 loading 屏，数据到了才切开。
-       *
-       * ⚠️ 占位屏的主题：`placeholderTheme`（锁定打开的句子按 id 算出来的主题，其余用页面色）。
-       */
-      if (slides.length === 0) {
-        const ph = this.placeholderSlide()
-        if (ph) slides.push(ph)
-      }
-      /**
-       * ⭐ **全部浏览完** ⇒ 末尾加一屏收尾屏（标签列表）。
-       * ⚠️ 只在 `hasMore === false` 时加：还有下一页时不该让用户看到"结束"。
-       * ⚠️ 标签还没拉到时先拉一次再重算（拉失败就只显示标题，不拦住）。
-       */
-      if (!this.data.hasMore && storySlides.length > 0) {
-        if (this.data.catTags.length === 0) void this.loadTagsForEnding()
-        slides.push(endingSlide(this.data.catTags))
-      }
-
-      /** ⚠️ 用 swiper 回传的真实下标：拖拽期间 data.cur 可能还是旧的 —— 用它算会把屏弹回去 */
-      let active = Math.min(this.data.scratch.swiperIdx, Math.max(0, slides.length - 1))
+      /** 内存护栏：窗口过大就从队首丢最老的（不丢掉正在看的那一屏） */
+      let cur = at
       let jump: number | null = null
-      if (trimmed) {
-        const idx = activeArticle ? slides.findIndex((x) => x.kind === 'story' && x.articleId === activeArticle) : -1
-        active = idx >= 0 ? idx : Math.min(this.data.cur, Math.max(0, slides.length - 1))
-        this.data.scratch.swiperIdx = active
-        jump = active
+      if (list.length > MAX_CARDS && at > 20) {
+        const drop = list.length - MAX_CARDS
+        list.splice(0, drop)
+        cur = at - drop
+        s.swiperIdx = cur
+        jump = cur
       }
-      const cur = slides[active]
-      this.setData({
-        slides,
-        cur: active,
-        /** ⚠️ 只有裁剪时才改它（见 data 里的说明） */
+      const theme = info.ending
+        ? { bg: '#ffffff', fg: '#131311' }
+        : { bg: info.theme.bg, fg: info.theme.fg }
+      const patch: Record<string, unknown> = {
+        slides: list,
+        cur,
+        slideLoading: false,
+        onEnding: !!info.ending,
+        activeText: info.text,
+        activeStdMs: info.audio?.durationMs ?? 0,
+        activeWords: info.words.length,
+        recWords: info.words.map((w, i) => ({ text: w, ipa: (info.wordIpas ?? [])[i] ?? '' })),
         ...(jump === null ? {} : { swiperJump: jump }),
-        /**
-         * ⚠️ 这一屏还在 loading ⇒ **不覆盖** `activeBg/activeFg`：
-         *    那两个值此刻仍是"上一句的主题"，loading 屏就画在它上面（用户 2026-12-06 定）。
-         *    揭开时才换成新句主题（见 playSlide 里的 reveal）。
-         */
-        ...(cur && cur.loading ? {} : { activeBg: cur ? cur.bg : '#ffffff', activeFg: cur ? cur.fg : '#131311' }),
-        activeId: cur ? cur.articleId : '',
-        activeText: cur ? cur.text : '',
-        activeTrans: cur ? cur.translation : '',
-        activeParticipants: cur ? cur.participantsText : '',
-        activeStdMs: cur ? cur.durationMs : 0,
-        activeBest: cur && cur.score >= 0 ? cur.score : -1,
-        flowArticleId: cur ? cur.articleId : '',
-        flowText: cur ? cur.text : '',
-        flowStdMs: cur ? cur.durationMs : 0,
-        flowBest: cur ? cur.score : -1,
-      })
-      /** ⭐ 队列实际给了几句（去重后）—— 结束屏与 poolTotal 对照，能一眼看出漏没漏 */
-      if (this.data.queueCount !== uniqueCards.length) this.setData({ queueCount: uniqueCards.length })
-      this.applyDock(cur)
-      /** 参与记录可能刚刚到齐 ⇒ 撤骨架 */
-      this.checkDockReady()
-      /** ⭐ 首屏也预热下一句的标准音（切屏时 onSwiperChange 会继续接力） */
-      const nextSlide = slides[this.data.cur + 1]
-      if (nextSlide && nextSlide.kind === 'story') preloadAudio(nextSlide.audio?.full)
-    },
-
-    /**
-     * ⭐ **按「目标行高」反推字号**：让英文词块稳定占 36–45vh（目标 40.5vh）。
-     *
-     * 用户的表述：**字号 = 容器宽度 ÷ 每行字符数**。
-     *   每行字符数本身又取决于字号（字宽 ≈ 0.5em），所以联立：
-     *   blockHeight ≈ lines × fontPx × 1.35，lines ≈ len / (availW / (fontPx × 0.5))
-     *   ⇒ fontPx² ≈ (targetH × availW) / (len × 0.5 × 1.35)
-     *   ⇒ fontPx = availW / charsPerLine，其中 charsPerLine 由目标行高解出。
-     *
-     * ⚠️ **纯公式、不做渲染后测量**：字号的唯一来源就是这里，
-     *    所以滑动时不会出现"先渲染、再量、再改"的跳动。
-     * ⚠️ 字号夹在 40–96rpx：太短句封顶（真的填满要 150rpx+，会破坏设计），
-     *    太长句保底 40rpx（再压就不可读）。
-     */
-    fontRpxFor(text: string): number {
-      let win: WechatMiniprogram.WindowInfo | WechatMiniprogram.SystemInfo
-      try {
-        win = this.data.scratch.win ?? (this.data.scratch.win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync())
-      } catch {
-        return 66
       }
-      /** 目标 38vh（36–45 的中间偏下）：给译文 / 操作行 / 底部胶囊留出空间，避免压住 */
-      const targetH = win.windowHeight * 0.38
-      /** 左右各 56rpx（≈ 58px）内边距后的可用宽度 */
-      const textW = Math.max(120, win.windowWidth - 70)
-      const len = Math.max(8, text.length)
-      const px = Math.sqrt((targetH * textW) / (len * 0.5 * 1.35))
-      const rpx = Math.round(px * (750 / win.windowWidth))
-      /** 上限 32px（64rpx）、下限 20px（40rpx）—— 用户 2026-12-01 定 */
-      return Math.max(40, Math.min(64, rpx))
-    },
-
-    /** ⭐ 收尾屏的标签名录（复用分类浮层那份数据；拉一次就够） */
-    async loadTagsForEnding() {
-      if (this.data.scratch.tagsLoading) return
-      this.data.scratch.tagsLoading = true
-      try {
-        const r = await fetchTags()
-        this.setData({ catTags: r.items.map((t) => ({ tag: t.tag, count: t.count })) })
-        /** 目录到了 ⇒ 重算一次，把标签塞进收尾屏 */
-        this.syncSlides()
-      } catch {
-        /* 拉不到就只显示"浏览完了"标题 */
-      } finally {
-        this.data.scratch.tagsLoading = false
+      /** ⚠️ 揭开那一刻才换主题（loading 屏沿用上一句，见 applyLoading） */
+      if (reveal) {
+        patch.activeBg = theme.bg
+        patch.activeFg = theme.fg
       }
-    },
-
-    /**
-     * ⭐ 底部 dock 的展示状态（固定位置，不跟着 swiper 滑走）。
-     * ⚠️ 只有"真的换了一套"（句子 / 参与状态 / 分数）才播入场动画 ——
-     *    store 的普通广播（人数刷新）不该让按钮抖一下。
-     */
-    /**
-     * ⭐⭐ **跳屏的唯一入口**（用户 2026-12-05 报"播放 A、显示 B"）。
-     *
-     * ⚠️⚠️ 三个状态必须**同时**改：
-     *    · `active`（视图层判据）
-     *    · `swiperJump`（swiper 的 `current`，真正让屏幕动）
-     *    · `scratch.swiperIdx`（`syncSlides` 算 active 用的"真实下标"）
-     *    只改前两个的话，下一次 `syncSlides()`（appendCards / store 广播都会触发）
-     *    会用**旧的 swiperIdx** 把 active 算回去 ⇒ 屏幕停在一句、声音在另一句。
-     */
-    jumpTo(index: number, extra: Record<string, unknown> = {}): void {
-      const last = Math.max(0, this.data.slides.length - 1)
-      /**
-       * ⚠️ 越界（slides 比预期少）时落到**第一屏**：落到最后一屏的话，
-       *    `circular=false` 的 swiper 往下滑不动，看起来就是"滑屏失效"。
-       */
-      const at = index > last ? 0 : Math.max(0, index)
-      this.data.scratch.swiperIdx = at
-      this.setData({ cur: at, swiperJump: at, ...extra })
-    },
-
-    applyDock(cur: Slide | null | undefined) {
-      const sig = !cur ? 'none|' + this.data.cur : cur.articleId + '|' + cur.joined + '|' + cur.scoreText
-      const changed = sig !== this.data.scratch.dockSig
-      this.data.scratch.dockSig = sig
-      this.setData({
-        dockJoined: cur && cur.kind === 'story' ? cur.joined : false,
-        glowColors: cur && cur.kind === 'story' ? glowPaletteOf(cur.bg) : this.data.glowColors,
-        /** ⚠️ 真正的文本由 `syncDockScore()` 做数字滚动（这里不直接写，避免一帧跳变） */
-        dockPendingText:
-          cur && cur.kind === 'story' && cur.pending
-            ? formatScore(cur.pendingScore)
-            : '',
-        dockRankText: cur ? cur.rankText : '',
-        dockRankNum: (() => {
-          const m = /位列 (\d+)\/(\d+)/.exec(cur?.rankText || '')
-          return m ? m[1] : ''
-        })(),
-        dockRankTotal: (() => {
-          const m = /位列 (\d+)\/(\d+)/.exec(cur?.rankText || '')
-          return m ? '/' + m[2] : ''
-        })(),
-        dockFg: cur ? cur.fg : '#131311',
-        dockBg: cur ? cur.bg : '#ffffff',
-      })
-      /**
-       * ⭐⭐ **就绪判据 = 这一句的 5 份数据齐了**（用户 2026-12-06）。
-       *    不齐 ⇒ 底部条透明度 0 + 骨架（不画任何按钮）；
-       *    齐了 ⇒ 直接渲染目标态，再做 0→100% 淡入。不再有"先闪一下点击录音"。
-       */
-      const readyId = cur && cur.kind === 'story' ? cur.articleId : ''
-      /**
-       * ⚠️ **句子还在 loading 时底部必须透明度 0**（用户 2026-12-06 定的顺序：
-       *    先锁到 loading 状态，再拉数据，数据齐了底部才淡入）。
-       *    只看 `dockReadyOf` 不够：相邻预取会让它提前为真，底部会抢在句子前面出现。
-       */
-      const stillLoading = !!this.data.slides[this.data.cur]?.loading
-      const ready = !!readyId && !stillLoading && this.dockReadyOf(readyId)
-      if (this.data.dockReady !== ready) this.setData({ dockReady: ready })
-      if (this.data.dockLoading !== !ready) this.setData({ dockLoading: !ready })
-      /** ⭐ 分数文本：变化时做数字滚动（0 → N 也走这条路，所以"出现"也有动画） */
-      this.syncDockScore(cur && cur.kind === 'story' ? cur.scoreText : '')
-      /**
-       * ⭐⭐ **骨架必有兜底**（用户 2026-12-05 报「底部按钮像加载被阻塞」）。
-       *
-       * `armDockSkeleton()` 原来只在 `onSwiperChange` 里调 —— 而**首屏没有 change 事件**，
-       * 于是第一句的底部只要 flow 没及时报状态，就永远停在骨架（看起来像卡死）。
-       * ⇒ 兜底挂在这里：只要还处于骨架态，就保证 2 秒内一定撤掉。
-       */
-      if (this.data.dockLoading) this.armDockSkeleton()
-      /**
-       * ⭐ 当前句的收藏状态 / 参与者头像（缓存里有就不发请求）。
-       * ⚠️ 必须在这里触发：初始进页、换屏、store 广播都会经过 applyDock，
-       *    而头像/收藏是**异步补**的 —— 单独写一处调用就会漏掉某条路径。
-       */
-      if (cur && cur.kind === 'story') void this.warmActive()
-    },
-
-    /**
-     * 补拉参与状态与统计（store 广播会触发 syncSlides）。
-     * ⚠️ 只拉**当前屏附近** 5 句：一屏一句的 feed 可以很长，一次把 20+ 句的参与状态全打出去
-     *    就是一次并发风暴（`ensureParticipation` 自己限 4，但那只是单个批次的限）。
-     */
-    async fill() {
-      const start = Math.max(0, this.data.cur - 1)
-      const ids = this.data.scratch.cards.slice(start, start + 5).map((c: ArticleCard) => c.articleId)
-      if (ids.length === 0) return
-      await Promise.all([ensureParticipation(ids), ensureStats(ids)])
-      /**
-       * ⚠️⚠️ **取回后必须自己再算一次**（用户 2026-12-06：回刷句子参与状态丢了）。
-       *    store 广播确实会调 syncSlides，但它可能被"滑动中"守卫挡下（`pendingSync`），
-       *    而那个补算只挂在手势计时器上 —— 计时器早跑完的话这次广播就**永远丢了**。
-       *    ⇒ 这里直接补一次，保证"数据到了界面就更新"，不依赖别人。
-       */
-      if (this.data.scratch.destroyed) return
-      this.syncSlides()
-    },
-
-    // ── 滑屏 ────────────────────────────────────────────────────
-    /** ⭐ 手指一碰 swiper 就标记「滑动中」（bindchange 要等 current 变了才来，来不及挡 store 广播） */
-    onFeedTouchStart() {
-      if (this.data.scratch.chromeTimer !== null) {
-        clearTimeout(this.data.scratch.chromeTimer)
-        this.data.scratch.chromeTimer = null
-      }
-      this.data.scratch.swiping = true
-      if (this.data.scratch.swipeTimer !== null) clearTimeout(this.data.scratch.swipeTimer)
-      this.data.scratch.swipeTimer = setTimeout(() => {
-        this.data.scratch.swipeTimer = null
-        this.data.scratch.swiping = false
-        if (this.data.scratch.pendingSync) {
-          this.data.scratch.pendingSync = false
-          this.syncSlides()
+      this.setData(patch)
+      if (info.ending) {
+        this.setData({
+          poolTotal: info.ending.total,
+          queueCount: info.ending.count,
+          dockReady: false,
+          dockLoading: false,
+          dockJoined: false,
+        })
+        if (reveal) {
+          this.restoreChrome()
+          this.emitTheme({ bg: theme.bg, fg: theme.fg, title: info.title ?? '' })
         }
-      }, 320)
-    },
-
-    /**
-     * ⭐⭐ **滑屏时的顶栏 / 底部按钮：过阈值就做一次整段淡出**（用户 2026-12-04 定）。
-     *
-     * 口径（不是"跟手连续变化"）：
-     *    ① 拖动位移超过 `CHROME_FADE_PX` ⇒ 触发**一次** 100% → 0% 的过渡（之后不再重复）；
-     *    ② 用户松手回弹到原句 或 落到新句、且新句容器**回到原位**后 ⇒ 0% → 100% 过渡；
-     *    ③ 没到阈值 ⇒ 什么都不动。
-     *
-     * ⚠️ 驱动来源是 swiper 的 **transition 事件**（`e.detail.dy`）——
-     *    原生 swiper 会吃掉 touchmove，真机上那个事件收不到；
-     *    transition 在滑动过程中持续触发，正好用来判断"有没有过阈值"。
-     */
-    onFeedTransition(e: WechatMiniprogram.CustomEvent<{ dy?: number; dx?: number }>) {
-      const dy = Math.abs(Number(e.detail?.dy ?? 0))
-      const dx = Math.abs(Number(e.detail?.dx ?? 0))
-      if (dy < CHROME_FADE_PX || dy <= dx) return
-      if (this.data.scratch.chromeFaded) return
-      this.data.scratch.chromeFaded = true
-      this.applyChrome()
-      /**
-       * ⭐⭐ **过阈值 = 用户真的在换页了 ⇒ 先把原声暂停**（用户 2026-12-04 定）。
-       *
-       * `pause()` 只停输出、**保留 `currentTime`**：真的翻过去时 onSwiperChange 会
-       * stop + 换 src；回弹到原句也**不会自动续播**（用户 2026-12-05 定）——
-       * 恢复只能点句子空白处。
-       * ⚠️ 必须走播放器（`pause()`），不能直接 `pauseAudio()`：
-       *    直接 pause 的话播放器状态还停在 `playing`，界面与声音就对不上。
-       */
-      pause()
-    },
-
-    /**
-     * ⭐⭐ **顶栏 / 底部按钮的透明度只在这里算**（用户 2026-12-05 定）。
-     *
-     * 口径（**只有两个来源**）：
-     *   · **滑动手势过 40px** ⇒ 0%（滑完 `restoreChrome` 再算回 100%）；
-     *   · **播放器的 play 事件** ⇒ 100%（已经 100% 时视觉上无变化）。
-     *
-     * ⚠️⚠️ **暂停不再隐藏它们**（用户 2026-12-05 纠正）：
-     *    上一版把"暂停 ⇒ 0%"也写进来了 ⇒ 单击暂停时头部/底部一起消失，
-     *    而用户点暂停只是想停声音，不是想把界面收起来。
-     * ⚠️⚠️ 透明度**只有一个来源**：不要在内联 style 里再写一条 transition、
-     *    也不要再挂一个会动 opacity 的入场动画 —— 两条同时跑真机就会闪缩（已踩）。
-     */
-    applyChrome(): void {
-      const opacity = this.data.scratch.chromeFaded ? 0 : 1
-      if (this.data.chromeOpacity !== opacity) this.setData({ chromeOpacity: opacity })
-    },
-
-    /**
-     * ⭐⭐ **这一句的 5 份数据都齐了吗**（用户 2026-12-06 选 **B**：齐了才展示）。
-     *
-     * 判据全部只看**内存**（store / 本地音频 / 内存缓存），不发请求：
-     *   ① 详情（词表 / 时间戳）  → `store.articleDetail`
-     *   ② 标准音                → `hasLocalAudio`
-     *   ③ 我的参与记录          → `me.participationOf().loaded`
-     *   ④ 参与人数 + ⑤ 收藏人数 → `store.articleStats` / `articleFavoriteCounts`
-     *
-     * ⚠️ 缺任何一份 ⇒ 这一屏先显示 loading（`slideLoading`），
-     *    由 `loadPlayItemInfo` 拉齐后再切开（见 playSlide）。
-     */
-    /**
-     * ⭐⭐ **改某一屏的字段**（用户 2026-12-06 之后 `slides` 是**子组件的属性**）。
-     *
-     * ⚠️⚠️ 不能再用 `setData({'slides[i].loading': …})` 这种**深层路径**：
-     *    那只是 page 的 data 变了，`<player slides="{{slides}}">` 收到的属性值
-     *    引用没变 ⇒ 子组件不会重渲染（症状：下一句 loading 屏不揭开、收藏不亮）。
-     * ⇒ 统一走这里：**复制数组 + 换掉那一项 + 整体 setData**，属性值是新数组。
-     */
-    patchSlide(index: number, patch: Record<string, unknown>): void {
-      const list = this.data.slides
-      if (!Array.isArray(list) || index < 0 || index >= list.length) return
-      const slides = list.slice()
-      slides[index] = { ...slides[index], ...patch } as never
-      this.setData({ slides })
-    },
-
-    /**
-     * ⭐ **"还没有句子时"的占位屏**（用户 2026-12-06）：
-     *    它承载 playlist / loadPlayItemInfo 这两段等待，画出来就是**句子面板上的 loading**，
-     *    而不是整页白屏。
-     * ⚠️ 主题优先用 `scratch.placeholderTheme`（锁定打开时 = `themeFromHash(id)`，
-     *    不需要请求就能算出来）；没有就用系统默认色。
-     */
-    placeholderSlide(): Slide | null {
-      /** 已经结束 / 有错误时不占位（那两种状态有自己的界面） */
-      if (this.data.feedError) return null
-      const theme = this.data.scratch.placeholderTheme
-      const slide = blankSlide()
-      return {
-        ...slide,
-        /** ⚠️ kind 必须是 story：收尾屏会被 dock / 播放逻辑特殊对待 */
-        kind: 'story',
-        key: '__placeholder__',
-        articleId: '',
-        loading: true,
-        bg: theme?.background ?? '#ffffff',
-        fg: theme?.foreground ?? '#131311',
-      }
-    },
-
-    /**
-     * ⭐⭐ **底部条这一格所依赖的数据齐了吗** —— 只看"决定按钮长什么样"的那两份：
-     *    · 参与记录（joined / 待确认 / 未参与）
-     *    · 详情（没有详情就没有这一句，也无从判断）
-     *
-     * ⚠️ **不要**把音频、人数、收藏也算进来（用户 2026-12-06）：
-     *    那三份与"底部显示哪个按钮"无关，算进来只会让按钮迟迟不出现
-     *    （人数接口慢一次，整条底部就一直透明度 0）。
-     */
-    dockReadyOf(articleId: string): boolean {
-      if (!articleId) return false
-      if (!me.getArticleDetail(articleId)) return false
-      const st = me.getState()
-      return me.participationOf(articleId).loaded || (!st.userInfo && st.session === 'ready')
-    },
-
-    itemReady(articleId: string): boolean {
-      if (!articleId) return false
-      const detail = me.getArticleDetail(articleId)
-      if (!detail) return false
-      const audio = detail.audio
-      if (audio?.full && !hasLocalAudio(audio.full, audio.kind)) return false
-      /**
-       * ⚠️ **"未注册"也是已知结论**：服务端明确说过库里没有我这一行（session=ready 且无
-       *    userInfo）⇒ 这一句必然是"没参与过"，不必等一个永远不会来的参与记录。
-       *    没有这一条，未加入的用户会永远看不到底部按钮（永远在等参与数据）。
-       */
-      const st = me.getState()
-      const partKnown =
-        me.participationOf(articleId).loaded || (!st.userInfo && st.session === 'ready')
-      if (!partKnown) return false
-      if (me.getArticleStats(articleId) === null) return false
-      /** ⑤ 收藏人数（null = 还没数过） */
-      if (me.getFavoriteCount(articleId) === null) return false
-      return true
-    },
-
-    /**
-     * ⭐ **参与状态没拿到时的补拉**（最多两次，然后放行 —— 见下）。
-     *
-     * 为什么要它：底部条现在只在"参与状态已知"时才画（否则整条透明度 0 + 骨架）。
-     * 如果那个接口偶发失败，用户会看到一个**永远没有按钮**的底部。
-     *
-     * ⚠️ 最后一次仍失败 ⇒ **放行成「点击录音」**并在控制台留一行：
-     *    与"闪一下错误态"相比，**没有按钮可用**是更严重的坏结果
-     *    （用户连录都录不了）；而这条路径只在真实网络故障时才走到。
-     */
-    async ensureDockReady(articleId: string): Promise<void> {
-      if (this.dockReadyOf(articleId)) {
-        this.setData({ dockReady: true, dockLoading: false })
         return
       }
-      for (const delay of [600, 1500]) {
-        await new Promise<void>((r) => setTimeout(r, delay))
-        if (this.data.scratch.destroyed) return
-        try {
-          await ensureParticipation([articleId], { force: true })
-        } catch {
-          /* 失败就继续等下一次 */
-        }
-        if (this.dockReadyOf(articleId)) {
-          this.setData({ dockReady: true, dockLoading: false })
-          return
-        }
+      this.applyDock(info)
+      if (reveal) {
+        /** ⚠️ 揭开这一屏 = 一次"落屏"：顶栏/底部按钮必须淡回 100%（否则底部永远透明度 0） */
+        this.restoreChrome()
+        this.emitTheme({ bg: theme.bg, fg: theme.fg, title: info.title ?? '' })
       }
-      if (this.data.scratch.destroyed) return
-      console.warn('[dock] 参与状态始终没拿到，按未参与放行：' + articleId)
-      this.setData({ dockReady: true, dockLoading: false })
+      /** 录音 / 已录态用的是这一句的 IPA 与词数：刷新时同步一次 */
+      if (this.data.phase === 'recording' || this.data.phase === 'recorded' || this.data.phase === 'checking') {
+        this.setData({ activeIpa: this.ipaOf(info) })
+      }
     },
 
-    /**
-     * ⭐⭐ **底部胶囊里的分数滚动**（用户 2026-12-06）。
-     *
-     * ⚠️⚠️ 第一版是 JS 每 16ms 插值 setData —— 用户评价"很生硬"，而且那是**逐帧跨层通信**，
-     *    真机上会掉帧。现在改成**纯 CSS**：
-     *    · 每一位渲染一列 0–9 的竖条（`.roll-strip`），窗口只露一格；
-     *    · 这里只把"目标数字"写进 data，CSS 用 `translateY(-N em)` + `transition` 滚过去；
-     *    · 整个过程**零逐帧 setData**，由合成层自己跑，顺滑且不吃主线程。
-     *
-     * 口径：改变与出现仍是同一件事 —— 首次出现从 0 滚到 N（初始 data 就是 0）。
-     * 没有分数（未参与 / 广告屏）⇒ 整体隐藏（`dockScoreText` 清空，roll 不渲染）。
-     */
+    /** 一条 Slide 从契约对象来 */
+    buildSlide(info: PlayItemInfo): Slide {
+      if (info.ending) {
+        return {
+          ...blankSlide(),
+          kind: 'ending',
+          key: '__ending__',
+          tagItems: info.ending.tags,
+        }
+      }
+      const participants = info.stats.participants
+      const avatars = info.avatars.slice(0, 4)
+      /**
+       * ⭐ 头像槽位：人数已知 ⇒ 预留 min(4, 人数) 个；头像先到就先占它的位数。
+       *    槽位在切句那一刻定死，之后只做「占位圈 ↔ 真头像」的替换。
+       */
+      const known = typeof participants === 'number'
+      const slots = Math.min(4, known ? Math.max(0, participants) : avatars.length)
+      const len = Math.max(slots, Math.min(4, avatars.length))
+      const avaItems: (string | null)[] = Array.from({ length: len }, (_, i) => avatars[i] ?? null)
+      const avaLoaded = avaItems.map((u) => !!u && this.data.scratch.avaLoadedUrls[u] === true)
+      const best = info.mine.bestScore
+      const peopleText = typeof participants === 'number' ? participants + ' 人朗读' : ''
+      const rank = info.mine.rank ?? 0
+      return {
+        kind: 'story',
+        key: info.articleId,
+        articleId: info.articleId,
+        loading: false,
+        text: info.text,
+        words: info.words.length > 0 ? info.words : plainWordsOf(info.text),
+        parts: (info.words.length > 0 ? info.words : plainWordsOf(info.text)).map(splitWord),
+        insetRpx: Math.round(Math.max(0, info.fontRpx) * 0.15),
+        bodyTopRpx: Math.round(Math.max(0, info.fontRpx) * 0.8),
+        fav: info.fav,
+        translation: info.translation,
+        bg: info.theme.bg,
+        fg: info.theme.fg,
+        fontRpx: info.fontRpx,
+        joined: info.mine.joined,
+        pending: !!info.mine.pending,
+        pendingScore: info.mine.pending?.score ?? 0,
+        avatars,
+        avaItems,
+        avaLoaded,
+        peopleText,
+        score: typeof best === 'number' ? best : -1,
+        scoreText: typeof best === 'number' ? formatScore(best) : '',
+        rank,
+        rankText: rank > 0 && typeof participants === 'number' && participants > 0 ? '位列 ' + rank + '/' + participants : '',
+        tagItems: [],
+      }
+    },
+
+    /** 底部三态（CTA / 待确认 / 战绩胶囊）+ 分数滚动 + 人数 */
+    applyDock(info: PlayItemInfo): void {
+      const stats: PlayItemStats = info.stats
+      const rank = info.mine.rank ?? 0
+      const total = stats.participants
+      this.setData({
+        dockJoined: info.mine.joined,
+        dockReady: true,
+        dockLoading: false,
+        dockFg: info.theme.fg,
+        dockBg: info.theme.bg,
+        dockPendingText:
+          info.mine.pending && typeof info.mine.pending.score === 'number'
+            ? formatScore(info.mine.pending.score)
+            : '',
+        dockRankNum: rank > 0 ? String(rank) : '',
+        dockRankTotal: rank > 0 && typeof total === 'number' ? '/' + total : '',
+      })
+      this.syncDockScore(info.mine.bestScore !== null ? formatScore(info.mine.bestScore) : '')
+    },
+
+    /** ⭐ 底部胶囊里的分数滚动（纯 CSS：这里只写目标数字） */
     syncDockScore(text: string): void {
       const target = Number(text)
       if (!text || !Number.isFinite(target)) {
         if (this.data.dockScoreText !== '') this.setData({ dockScoreText: '' })
         return
       }
-      /** 0–100，一位小数（与 formatScore 的展示口径一致） */
       const v = Math.max(0, Math.min(100, target))
       const tenths = Math.round(v * 10)
       const intPart = Math.floor(tenths / 10)
@@ -1937,17 +792,8 @@ Component({
       const o = intPart % 10
       const t = Math.floor(intPart / 10) % 10
       const h = Math.floor(intPart / 100) % 10
-
-      const next = {
-        /** -1 = 这一位不显示（避免 "09.8" 这种前导零） */
-        h: h > 0 ? h : -1,
-        t: h > 0 || t > 0 ? t : -1,
-        o,
-        d,
-        showDot: true,
-      }
+      const next = { h: h > 0 ? h : -1, t: h > 0 || t > 0 ? t : -1, o, d, showDot: true }
       const prev = this.data.dockScore
-      /** ⚠️ 只有真的变了才 setData（applyDock 每次同步都会调到这里） */
       if (prev.h === next.h && prev.t === next.t && prev.o === next.o && prev.d === next.d) {
         if (this.data.dockScoreText !== text) this.setData({ dockScoreText: text })
         return
@@ -1955,871 +801,527 @@ Component({
       this.setData({ dockScore: next, dockScoreText: text })
     },
 
-    /** ⭐ 打滑后把顶栏/底部按钮淡回 100%（落屏时调用；另有 450ms 兜底） */
-    restoreChrome() {
-      if (this.data.scratch.chromeTimer !== null) {
-        clearTimeout(this.data.scratch.chromeTimer)
-        this.data.scratch.chromeTimer = null
-      }
-      /** ⭐ 回弹 / 落屏 ⇒ 清掉"已淡出"标记（透明度唯一来源就是它） */
-      this.data.scratch.chromeFaded = false
-      this.applyChrome()
+    /** 整句 IPA（词表音标剥掉各自的斜杠，整句只包一对） */
+    ipaOf(info: PlayItemInfo): string {
+      const list = (info.wordIpas ?? []).map((x) => String(x ?? '').replace(/^\/+|\/+$/g, '').trim()).filter(Boolean)
+      return list.length > 0 ? '/' + list.join(' ') + '/' : ''
     },
 
-    /** ⭐ swiper 动画结束 = 这一次滑动真的落定了（比固定延时可靠） */
-    onSwiperAnimFinish() {
-      /** ⭐ 落屏 ⇒ 顶栏 / 底部按钮从当前透明度淡回 100% */
-      this.restoreChrome()
-      /**
-       * ⭐⭐ **翻屏动画结束 ⇒ 才播下一句**（用户 2026-12-04 定）。
-       * ⚠️ 与 `onSwiperChange` 里那个"暂停 + 重置"是一对：
-       *    那边负责把上一句停干净，这边负责在新画面落定后开播。
-       * ⚠️ 回弹到原句**不续播**（用户 2026-12-05 定）：那一次走了 `pause()`，
-       *    恢复只能由用户点句子空白处。
-       */
-      if (this.data.scratch.pendingPlay) {
-        this.data.scratch.pendingPlay = false
-        void this.playSlide(this.data.cur)
-        /** ⭐ 这一句没有标准音 / 被跳过时也要预热下一句（inflight 去重，无副作用） */
-        this.prefetchNeighbors()
+    /** 清掉 pb 态挂在正文上的那些染色 / 分数卡 */
+    clearCheckView(): void {
+      if (this.data.checkArticleId || this.data.checkWordCls.length > 0 || this.data.checkScoreText) {
+        this.setData({ checkArticleId: '', checkWordCls: [], checkScoreText: '', checkDims: [], pbRankText: '' })
       }
-      if (this.data.scratch.swipeTimer !== null) clearTimeout(this.data.scratch.swipeTimer)
-      this.data.scratch.swipeTimer = null
-      this.data.scratch.swiping = false
-      /**
-       * ⭐ 音频还没就绪 ⇒ 上锁：下一次滑动被 disable-touch 挡住。
-       *    ⚠️ 必须等动画结束再上锁 —— 在滑动过程中改 disable-touch 会把这次手势切断，
-       *       表现就是"滑到一半被弹回前一屏"（真机横跳的根源）。
-       */
-      if (this.data.scratch.pendingSync) {
-        this.data.scratch.pendingSync = false
-        this.syncSlides()
+    },
+
+    // ── 对外方法（父级 selectComponent 调） ────────────────────
+    /**
+     * ⭐ **开始播放**（从指定毫秒处）。组件不加载音频 —— `src` 已在 `playItemInfo.audio` 里。
+     * ⚠️ 没有标准音 ⇒ 界面进「原声加载失败」并把原因抛给外部（stage='audio'）。
+     */
+    play(fromMs = 0): void {
+      const info = this.data.scratch.item
+      /** ⚠️ 只在浏览态出声：录音 / 检测 / pb 期间外部误调也不能打断那套流程 */
+      if (!info || info.ending || this.data.phase !== 'idle' || this.data.slideLoading) return
+      const src = info.audio?.src
+      if (!src) {
+        this.setData({ audioError: '这一句没有标准音' })
+        this.emitStateChange({
+          kind: 'error',
+          articleId: info.articleId,
+          stage: 'audio',
+          message: '标准音没准备好',
+        })
+        return
       }
+      const words = info.words.length > 0 ? info.words.length : plainWordsOf(info.text).length
+      void playTrack(
+        {
+          articleId: info.articleId,
+          src,
+          starts: info.timing?.starts ?? null,
+          words,
+          durationMs: Number(info.audio?.durationMs) || playerDurationMs(),
+          levels: info.timing?.levels ?? [],
+          frameMs: info.timing?.frameMs ?? 0,
+        },
+        { positionMs: Math.max(0, Number(fromMs) || 0) },
+      )
+    },
+
+    /** 暂停（保留位置） */
+    pause(): void {
+      pause()
+    },
+
+    /** 停止（位置清零） */
+    stop(): void {
+      stopPlayer()
     },
 
     /**
-     * ⭐ 抬手后**兜底**恢复（改屏失败 / 手势被吞时不至于一直透明）。
-     *
-     * ⚠️⚠️ **必须比 swiper 的滑动动画长得多**（用户 2026-12-04 报的"顶栏闪现"）：
-     *    兜底原来是 450ms，而真机上「滑屏动画 260ms + `onSwiperChange` 里那一大坨 setData」
-     *    经常排到 450ms 之后才结束 —— 于是兜底先到、用**上一句的颜色**把顶栏淡回来，
-     *    等 `animationfinish` 真正触发时才换成新句子的颜色 ⇒ 眼睛看到的就是
-     *    「前一句的顶栏闪一下，然后又变成第二句的」。
-     *    ⇒ 提到 1200ms：正常情况永远由 `animationfinish` 收尾，兜底只在真的卡死时救场。
+     * ⭐ 外部强制开始 / 结束录音（可选能力；页面的四态按钮也走同一套内部方法）。
+     * ⚠️ 只对 `browsing` / `recorded` 态有效，其余态（检测中 / pb）不抢用户的流程。
      */
-    onFeedTouchEnd() {
-      if (this.data.scratch.chromeTimer !== null) clearTimeout(this.data.scratch.chromeTimer)
-      this.data.scratch.chromeTimer = setTimeout(() => {
-        this.data.scratch.chromeTimer = null
+    setRecord(recording: boolean): void {
+      if (recording) {
+        this.startRecording()
+      } else {
+        const rec = this.selectComponent('#rec') as { requestStop?: () => void } | null
+        rec?.requestStop?.()
+      }
+    },
+
+    // ── 滑屏手势 ────────────────────────────────────────────────
+    /** 手指一碰 swiper 就标记「滑动中」 */
+    onFeedTouchStart(): void {
+      const s = this.data.scratch
+      if (s.chromeTimer !== null) {
+        clearTimeout(s.chromeTimer)
+        s.chromeTimer = null
+      }
+      s.swiping = true
+      if (s.swipeTimer !== null) clearTimeout(s.swipeTimer)
+      s.swipeTimer = setTimeout(() => {
+        s.swipeTimer = null
+        s.swiping = false
+        if (s.pendingSync) {
+          s.pendingSync = false
+          this.restoreChrome()
+        }
+      }, 320)
+    },
+
+    /**
+     * ⭐⭐ **滑屏跟手**：对外抛 `touchmove {offset, articleId, direction}`（顶栏淡出 / 预取用），
+     * 并在过阈值时做一次整段淡出、把原声暂停（用户 2026-12-04 定）。
+     *
+     * ⚠️ 驱动来源是 swiper 的 `transition` 事件（`e.detail.dy`）——
+     *    原生 swiper 会吃掉 touchmove，真机上收不到那个事件。
+     */
+    onFeedTransition(e: WechatMiniprogram.CustomEvent<{ dy?: number; dx?: number }>): void {
+      const raw = Number(e.detail?.dy ?? 0)
+      const dy = Math.abs(raw)
+      const dx = Math.abs(Number(e.detail?.dx ?? 0))
+      const direction: 'up' | 'down' = raw > 0 ? 'down' : 'up'
+      const slide = this.data.slides[this.data.cur]
+      if (dy > 0) {
+        this.triggerEvent('touchmove', {
+          offset: raw,
+          articleId: slide?.articleId ?? '',
+          direction,
+        })
+      }
+      if (dy < CHROME_FADE_PX || dy <= dx) return
+      if (this.data.scratch.chromeFaded) return
+      this.data.scratch.chromeFaded = true
+      this.applyChrome()
+      /** 过阈值 = 用户真的在换页了 ⇒ 先把原声暂停（暂停不隐藏界面） */
+      pause()
+    },
+
+    /** ⭐ 顶栏 / 底部按钮的透明度只在这里算（滑动手势过阈值 ⇒ 0%） */
+    applyChrome(): void {
+      const opacity = this.data.scratch.chromeFaded ? 0 : 1
+      if (this.data.chromeOpacity !== opacity) this.setData({ chromeOpacity: opacity })
+    },
+
+    /** 落屏后把顶栏/底部按钮淡回 100% */
+    restoreChrome(): void {
+      const s = this.data.scratch
+      if (s.chromeTimer !== null) {
+        clearTimeout(s.chromeTimer)
+        s.chromeTimer = null
+      }
+      s.chromeFaded = false
+      this.applyChrome()
+    },
+
+    /** 抬手后兜底恢复（比 swiper 动画长得多：正常情况下由 animationfinish 收尾） */
+    onFeedTouchEnd(): void {
+      const s = this.data.scratch
+      if (s.chromeTimer !== null) clearTimeout(s.chromeTimer)
+      s.chromeTimer = setTimeout(() => {
+        s.chromeTimer = null
         this.restoreChrome()
       }, 1200)
     },
 
-    onSwiperChange(e: WechatMiniprogram.CustomEvent<{ current: number }>) {
-      const active = e.detail.current
-      /**
-       * ⭐ **上一屏的停留时长**（用户 2026-12-05 定）：
-       *    `at` 是进入这一屏的时刻，翻走时算差值上报（刷到但没听也照样有时间）。
-       * ⚠️ 只在**真的换了屏**时结算，回弹（同一屏）不结算 —— 那会把它拆成两段。
-       */
-      const prevId = this.data.activeId
-      if (prevId && this.data.scratch.slideAt > 0) {
-        trackSkip(prevId, Date.now() - this.data.scratch.slideAt)
-      }
-      this.data.scratch.slideAt = Date.now()
-      /** ⭐ 记下 swiper 的真实下标（syncSlides 用它算 active） */
-      this.data.scratch.swiperIdx = active
-      /** ⭐ 标记「滑动中」：同步逻辑在手指抬起前一律让路（见 syncSlides 的守卫） */
-      this.data.scratch.swiping = true
-      if (this.data.scratch.swipeTimer !== null) clearTimeout(this.data.scratch.swipeTimer)
-      this.data.scratch.swipeTimer = setTimeout(() => {
-        this.data.scratch.swipeTimer = null
-        this.data.scratch.swiping = false
-        if (this.data.scratch.pendingSync) {
-          this.data.scratch.pendingSync = false
-          this.syncSlides()
+    /**
+     * ⭐⭐ **落到新的一屏 = 换句**：停掉上一句的声音、把这一屏先画成 loading、
+     * 然后由 `sweeped` 把 `{direction, articleId, prev, next}` 报给外部。
+     *
+     * ⚠️ 上/下句**不在组件的属性里**：`prev` / `next` 只报"组件手里已知的相邻 id"
+     *    （刚换到的占位屏 ⇒ `next=null`），外部据此决定"复用已有数据还是去拉新的"。
+     */
+    onSwiperChange(e: WechatMiniprogram.CustomEvent<{ current: number }>): void {
+      const s = this.data.scratch
+      const active = Number(e.detail.current)
+      const prev = this.data.cur
+      if (!Number.isFinite(active) || active === prev) return
+      const leaving = this.data.slides[prev]
+      const leavingId = leaving?.articleId ?? ''
+      s.swiperIdx = active
+      s.swiping = true
+      if (s.swipeTimer !== null) clearTimeout(s.swipeTimer)
+      s.swipeTimer = setTimeout(() => {
+        s.swipeTimer = null
+        s.swiping = false
+        if (s.pendingSync) {
+          s.pendingSync = false
+          this.restoreChrome()
         }
       }, 320)
-      this.setData({
-        cur: active,
-        /**
-         * ⚠️⚠️ **`swiperJump` 必须跟着走**（它是 swiper 的 `current`，受控属性）。
-         *
-         *    只更新 `active` 的话，`current` 会一直停在旧值（实测 `jump=0` 而 `active=1`）——
-         *    下一次任何 setData 重渲染都把屏幕**拽回那一屏**，用户的感觉就是"滑不动 / 滑了弹回"。
-         *    同步写等于告诉 swiper"这就是当前页"，它不会再跟我们抢。
-         */
-        swiperJump: active,
-      })
-      /** ⭐ 这一屏的进入时刻（停留时长从这里算） */
-      if (this.data.activeId !== this.data.scratch.slideAtId) {
-        this.data.scratch.slideAtId = this.data.activeId
-        this.data.scratch.slideAt = Date.now()
-      }
-      /** ⭐ 新的一屏：先按"音频未就绪"渲染（系统底色 + spinner），等 playSlide 拿到音再放行 */
-      const audio = this.data.slides[active]?.audio
-      /**
-       * ⭐⭐ **判据只看"下完了没有"**（用户 2026-12-04 报：滑过去要等 5–10 秒才出声，
-       *    而且这期间**没有 loading**）。
-       *
-       * ⚠️⚠️ 以前这里还排除了 `isAudioLoading(...)` —— 意思是"正在预加载就不算未就绪"。
-       *    那是错的：预加载只是**开始下载**，5–10 秒的等待恰恰发生在这一段，
-       *    于是 spinner 被藏起来，用户面对一片静止的句子不知道在等什么。
-       *    ⇒ 只要**还没落到本地**，就是未就绪，就转圈（**不锁滑动**）。
-       * ⚠️ 已缓存（`hasLocalAudio`）时仍然不闪 spinner —— 相邻预取让大多情况走这一支。
-       */
-      /**
-       * ⭐ B 口径（用户 2026-12-06）：这一屏要显示的 5 份数据齐了才展示，
-       *    不齐就先画 loading（`sl-load`），由 playSlide 拉齐后再切开。
-       * ⚠️ 以前这里只看"音频在不在本地"，所以会出现"句子先出来、按钮/人数还是空的"。
-       */
-      const needAudio = !this.itemReady(String(this.data.slides[active]?.articleId ?? ''))
-      /**
-       * ⚠️⚠️ **这里只显示 spinner，绝不因此禁滑**（用户 2026-12-05 第 N 次报"滑不动"）。
-       *
-       *    以前的 `lockSwipe` 想在"音频没就绪"时挡住滑动，结果它一旦没被清掉就把
-       *    整个滑屏弄死（`disable-touch` 是全局开关）。现在**彻底删掉这条机制**：
-       *    音频没就绪就转圈，用户想滑就滑 —— 滑走时下面的 `soundSeq++` 会作废那一路取音，
-       *    不会出现"人走了声音才来"。
-       */
-      /**
-       * ⭐⭐ **滑过去一定先显示 loading 屏**（用户 2026-12-06）。
-       *    `loading: true` 与数据到没到无关 —— 它是一次**状态过渡**的起点：
-       *    底色从"页面色"过渡到"这一句的主题色"。哪怕数据已在本地（0 秒），
-       *    这一帧也不能省，否则 `transition` 不成立，主题色是"跳"出来的。
-       */
-      const incoming = this.data.slides[active]
-      if (incoming && incoming.kind === 'story') {
-        this.data.scratch.forceLoadingId = incoming.articleId
-        /**
-         * ⭐⭐ **loading 屏沿用"上一句"的主题**（用户 2026-12-06 定）。
-         *
-         * 所以这里**不**把主题切成页面色 —— `activeBg/activeFg` 此刻还是上一句的，
-         * 就一直保持到揭开那一刻；揭开时再设成新句的主题，由 `.sl` 的 280ms 过渡完成。
-         * ⇒ 视觉上：上一句的配色 → （转圈）→ 新句的配色，中途没有白底闪一下。
-         */
-        this.patchSlide(active, { loading: true })
-        this.setData({
-          slideLoading: true,
-          /** 底部也跟着进入 loading：透明度 0 + 骨架（见 dockReady） */
-          dockReady: false,
-          dockLoading: true,
-        })
-      } else {
-        this.setData({ slideLoading: needAudio })
-      }
-      /**
-       * ⚠️⚠️ **换屏 = 播放被中断**（用户 2026-12-04 报的漏掉的情况）：
-       *    要同时处理三件事，否则会出现"划过去了还在念上一句 / 上一句的高亮还在跑"：
-       *    ① `soundSeq++` 作废**还在取音**的那一路（它 await 回来会 setData 到旧 id 上）；
-       *    ② 停播 + 一次 setData 清掉播放态与高亮（避免闪一帧 50%）；
-       *    ③ 清 `loadingId`。
-       */
-      this.data.scratch.soundSeq++
-      /**
-       * ⭐⭐ **翻页触发的那一刻就把这一句的时间轴清零**（用户 2026-12-04 定）：
-       *    不然第二页会拿上一句的 `currentTime` 去判词块。
-       *    ⚠️ 与下面的 `stopAudio()` 是一对：stop 让播放器 currentTime 归零，
-       *      这里让**视图层**的依据同步归零（视图不读播放器，读的是 npMs）。
-       */
-      this.setData({ npBuffering: false, loadingId: '', activeIpa: '', dockPendingText: '', dockLoading: true, dockReady: false })
-      const stoppingId = this.data.activeId
-      stopAndResetAudio()
-      /** ⭐ 换句 = 停（词块回 100% 由播放器状态订阅负责） */
+      this.setData({ cur: active, swiperJump: active })
+      /** 换屏 = 停掉播放（不带着上一句的声音走） */
       stopPlayer()
-      if (stoppingId) void stoppingId
-      this.armDockSkeleton()
-      const cur = this.data.slides[active]
-      /** ⭐ 滑到收尾屏：不播放、不拉数据、底部 dock 也不出现（再往上滑没有内容了） */
-      if (cur?.kind === 'ending') {
-        this.setData({
-              onEnding: true,
-          flowArticleId: '',
-          dockJoined: false,
-          dockPendingText: '',
-          activeId: '',
-          activeBg: 'var(--tk-page, #ffffff)',
-          activeFg: 'var(--tk-page-on, #131311)',
-        } as never)
+      this.setData({ npBuffering: false, audioError: '' })
+
+      const target = this.data.slides[active]
+      if (!target) return
+      if (target.kind === 'ending') {
+        this.setData({ onEnding: true, dockReady: false, dockLoading: false })
         return
       }
       this.setData({ onEnding: false })
-      /**
-       * ⭐ 记「刷过」：停在这一屏 700ms 以上才算（快速滑过不算），只记 articleId；
-       *    写入由 lib/feed-seen 节流到 1.5s。
-       */
-      if (this.data.scratch.viewTimer !== null) clearTimeout(this.data.scratch.viewTimer)
-      if (cur?.kind === 'story' && cur.articleId) {
-        const seenId = cur.articleId
-        this.data.scratch.viewTimer = setTimeout(() => {
-          this.data.scratch.viewTimer = null
-          markArticleSeen(seenId)
-          /** ⭐ 攒起来批量上报（服务端据此算"未读"与下一批推荐） */
-          this.data.scratch.pendingViews.push(seenId)
-          if (this.data.scratch.pendingViews.length >= 8) void this.flushViews()
-        }, 700)
-      }
-      if (cur) {
-        this.setData({
-          /**
-           * ⚠️ 还在 loading 的这一屏**不要**把主题换过来（用户 2026-12-06）：
-           *    loading 视图要沿用**上一句**的主题，等揭开时才过渡到这一句。
-           */
-          ...(cur.loading ? {} : { activeBg: cur.bg, activeFg: cur.fg }),
-          activeId: cur.articleId,
-          activeText: cur.text,
-          activeTrans: cur.translation,
-          activeParticipants: cur.participantsText,
-          activeStdMs: cur.durationMs,
-          activeBest: cur.score >= 0 ? cur.score : -1,
-          flowArticleId: cur.articleId,
-          flowText: cur.text,
-          flowStdMs: cur.durationMs,
-          flowBest: cur.score,
-        })
-      }
-      /**
-       * ⚠️⚠️ **不要在这里清覆盖态** —— 清掉会把"这一句有未提交的录音"的提示一起抹掉
-       *    （用户 2026-11-28 报的：录完没提交，滑走再回来，已录态消失了）。
-       *    覆盖态由 participate-flow 在新的一句 restore 之后回传：
-       *    · 新的一句有缓存录音 ⇒ state=recoded ⇒ 覆盖态出来
-       *    · 没有 ⇒ state=try/retry ⇒ 覆盖态自然为空
-       *    ⇒ 这里的顺序问题很隐蔽：setData 会把新 articleId 传给子组件，
-       *      子组件的 observer **可能同步**回传 state，随后那句 resetOverlay 又把它清掉。
-       */
-      /** ⭐ 预加载下一句的标准音（S1 时暖 S2，S2 时暖 S3…） */
-      const next = this.data.slides[active + 1]
-      if (next && next.kind === 'story') preloadAudio(next.audio?.full)
-      /** 快到底了就续页 */
-      if (active >= this.data.slides.length - 3) void this.loadMore()
-      if (cur?.articleId) void this.fill()
-      /** 换到别的句子了：上一句的"刚提交"不该再控制本屏 */
-      this.setData({ submitting: false })
-      /**
-       * ⭐⭐ **不在 change 里开播 —— 等翻屏动画结束再播**（用户 2026-12-04 定）。
-       *
-       * ⚠️ `change` 在下标一切换就触发，此时 swiper 还在做 260ms 的翻页动画；
-       *    在这时开播会出现「画面还在飞、声音已经起」的错位。
-       * ⇒ 这里只打一个标记，真正开播放在 `onSwiperAnimFinish`。
-       */
-      this.data.scratch.pendingPlay = true
+      /** 滑过去一定先显示 loading 屏（loading → 主题的过渡从这里开始） */
+      const list = this.data.slides.slice()
+      const incoming = list[active]
+      if (incoming) list[active] = { ...incoming, loading: true }
+      this.setData({ slides: list, slideLoading: true, dockReady: false, dockLoading: true })
+      /** 方向：下标变大 = 往下滑（下一句）；变小 = 往上滑（上一句） */
+      const direction: 'up' | 'down' = active > prev ? 'up' : 'down'
+      const prevId = this.data.slides[active - 1]?.articleId || null
+      const nextId = this.data.slides[active + 1]?.articleId || null
+      this.triggerEvent('sweeped', { direction, articleId: leavingId, prev: prevId, next: nextId })
+      this.triggerEvent('loading', { articleId: target.articleId })
     },
 
-    // ── 标准音 ──────────────────────────────────────────────────
-    /**
-     * ⭐ **点这一屏的空白处 = 播 / 停原声**（用户 2026-11-29 定）。
-     * ⚠️ 点词（catchtap）、点播放钮（catchtap）都不会冒泡到这里。
-     * ⚠️ 正在播的那一句再点一次 ⇒ 停（`stopAudio` 复位；播放器没有 pause 语义）。
-     */
-    async onSlideTap(e: WechatMiniprogram.TouchEvent) {
-      await this.togglePlay(Number(e.currentTarget.dataset.i))
+    /** swiper 动画结束 = 这次滑动真的落定了（比固定延时可靠） */
+    onSwiperAnimFinish(): void {
+      const s = this.data.scratch
+      this.restoreChrome()
+      if (s.swipeTimer !== null) clearTimeout(s.swipeTimer)
+      s.swipeTimer = null
+      s.swiping = false
+      if (s.pendingSync) {
+        s.pendingSync = false
+      }
     },
 
-    /**
-     * ⭐ 播 / 暂停 / 继续（点句子空白处、点动作排那颗喇叭都走这里）。
-     *
-     * ⚠️ 三种情况都只是对**全局播放器**说话，组件不再自己维护播放态：
-     *    · 正在播这一句 ⇒ `pause()`（保留位置，"唱到哪"冻结）；
-     *    · 暂停中这一句 ⇒ `resumeByUser()`（**唯一恢复入口**，从原处继续）；
-     *    · 别的句子 ⇒ `playSlide()`（换曲目）。
-     */
-    async togglePlay(index: number) {
-      const slide = this.data.slides[index]
-      if (!slide || slide.kind !== 'story') return
+    // ── 句子屏的三个动作（收藏 / 榜单 / 分享按钮在页面）─────────
+    /** ⭐ 播 / 暂停 / 继续（点句子空白处） */
+    onSlideTap(): void {
+      const info = this.data.scratch.item
+      /** ⚠️ 还在等新的一句时点空白 = 什么都不做（否则会播**上一句**的声音，画面与声音错位） */
+      if (!info || this.data.phase !== 'idle' || this.data.slideLoading) return
       const ps = playerState()
-      if (ps.articleId === slide.articleId) {
+      if (ps.articleId === info.articleId) {
         if (ps.status === 'paused') {
           resumeByUser()
           return
         }
         if (ps.status === 'playing') {
-          /** ⭐ 暂停时把"这一段播了多久"带上（累计播放时长靠它） */
-          if (ps.positionMs > 0) trackPause(ps.articleId, ps.positionMs)
           pause()
           return
         }
       }
-      await this.playSlide(index)
+      this.play(0)
     },
 
-    /**
-     * ⭐ **预取相邻两句的标准音**（用户 2026-12-04 定）：
-     *    · 下一屏：往前滑能立刻出声，不出现 loading；
-     *    · **上一屏**：用户可能往回滑，而本地音频缓存有 LRU 上限（30 条）——
-     *      被清掉的那一条要能重新热起来，否则回去又要等。
-     *    ⚠️ 已经缓存 / 正在下载的都跳过（`ensureLocalAudio` 内部也去重，这里只是省调用）。
-     */
-    prefetchNeighbors() {
-      const at = this.data.cur
-      for (const idx of [at + 1, at - 1]) {
-        const s = this.data.slides[idx]
-        if (!s || s.kind !== 'story' || !s.articleId) continue
-        /**
-         * ⭐ **B 口径下的预取 = 连参与/统计一起备好**（用户 2026-12-06）：
-         *    这样滑到下一句时 5 份数据都已就绪，`itemReady()` 直接为真，不再转圈。
-         * ⚠️ 统一走 `loadPlayItemInfo`，不再各自 ensureLocalAudio —— 一处入口。
-         */
-        void loadPlayItemInfo(s.articleId, { preload: true }).catch(() => {
-          /* 预取失败不影响当前播放；滑过去时会再走一次（那时失败才会 toast + 跳过） */
-        })
-      }
+    /** ⭐ 收藏按钮 ⇒ 只报意图（写入 / 回滚都在外部控制器） */
+    onActionFav(): void {
+      const info = this.data.scratch.item
+      if (!info || info.ending) return
+      this.emitStateChange({ kind: 'favorite', articleId: info.articleId, fav: !info.fav })
     },
 
-    /**
-     * ⭐ **这一句的逐词时间戳 + 响度包络**（拿过一次就记住；`null` = 这句没有）。
-     *
-     * ⚠️ 时间戳并入**句子详情**（`audio.timing`），详情本身是会话级缓存，
-     *    所以同一个词通常一次网络都不用再发。
-     * ⚠️ 失败也缓存成 `null`：同一句不会再问第二次（高亮退回等分估算）。
-     */
-    async ensureTiming(
-      articleId: string,
-    ): Promise<{ starts: number[]; frameMs: number; levels: number[] } | null> {
-      const hit = this.data.scratch.timing[articleId]
-      if (hit !== undefined) return hit
-      try {
-        const detail = await fetchArticleContent(articleId)
-        const t = detail.audio?.timing
-        const env =
-          t && Array.isArray(t.items) && t.items.length > 0
-            ? {
-                starts: t.items.map((it: { startMs: number }) => it.startMs),
-                frameMs: Number(t.frameMs) || 0,
-                levels: Array.isArray(t.levels) ? t.levels : [],
-              }
-            : null
-        this.data.scratch.timing[articleId] = env
-        return env
-      } catch {
-        this.data.scratch.timing[articleId] = null
-        return null
-      }
-    },
-
-    /**
-     * ⭐ **播放 / 暂停这一屏的原声** —— 组件对播放器只做两件事：`playTrack` / `pause`。
-     *
-     * ⚠️ 组件里**不再持有** playingId / paused / activeWord 的真相：
-     *    它们全部来自 `lib/player` 的状态，组件只是把状态镜像到 data 给 WXML 用。
-     *    ⇒ 浮层、二级页、录音流程都调同一个播放器，不需要各自补规则。
-     */
-    async playSlide(index: number, opts: { silent?: boolean } = {}) {
-      const slide = this.data.slides[index]
-      const full = slide?.audio?.full
-      if (!slide || !full) return
-      const id = slide.articleId
-      /** 已经在放这一句 ⇒ 当作"停"（点一下正在播的那句） */
-      if (playerState().articleId === id && playerState().status === 'playing') {
-        stopPlayer()
-        return
-      }
-      if (this.data.loadingId === id) {
-        this.setData({ loadingId: '' })
-        return
-      }
-      const seq = ++this.data.scratch.soundSeq
-      this.setData({ loadingId: id, audioError: '' })
-      try {
-        /**
-         * ⭐⭐ **一句的完整数据走同一个入口**（用户 2026-12-06 定的 `loadPlayItemInfo`）：
-         *    详情 + 标准音（关键，失败会抛），参与/统计在内部并发补（次要，失败不抛）。
-         *
-         * ⚠️⚠️ 详情里**已经带 `audio.timing`**（迁移 0085 起时间戳存 `articles.timing`）
-         *    ⇒ 这里不再单独发一次"取时间戳"的请求，少一个 RTT。
-         */
-        const info = await loadPlayItemInfo(id, { withAudio: true })
-        if (seq !== this.data.scratch.soundSeq || this.data.loadingId !== id) return
-        const src = info.audioSrc
-        if (!src) throw new PlayItemError('标准音没准备好')
-
-        /** 时间戳：详情里带了就用（顺手塞进本页缓存，下次零请求） */
-        const t = info.detail.audio?.timing
-        const env =
-          t && Array.isArray(t.items) && t.items.length > 0
-            ? {
-                starts: t.items.map((it: { startMs: number }) => it.startMs),
-                frameMs: Number(t.frameMs) || 0,
-                levels: Array.isArray(t.levels) ? t.levels : [],
-              }
-            : null
-        if (env) this.data.scratch.timing[id] = env
-        else if (this.data.scratch.timing[id] === undefined) this.data.scratch.timing[id] = null
-
-        /**
-         * ⭐ **这一屏此刻才切开 loading**（它的数据已经齐了）。
-         * ⚠️ 只改这一屏自己的标记，不要重算整个 slides（滑屏期间那是禁区）。
-         */
-        /**
-         * ⭐ **先让 loading 屏画出一帧，再切开**（用户 2026-12-06：loading 可以是 0 秒，
-         *    但"loading → theme"的过渡不能丢）。
-         * ⚠️ 同一次 setData 里把 loading 关掉的话，界面上根本没出现过 loading 状态，
-         *    `.sl` 的 `background-color/color` 过渡就不会触发 —— 主题色会"跳"一下。
-         *    用 `wx.nextTick` 排到渲染之后：一帧 loading，然后 280ms 过渡到主题。
-         */
-        const revealSlide = this.data.slides[index]
-        /** ⚠️ 先放开强制 loading，再排到渲染后揭开（否则 syncSlides 会一直压着它） */
-        this.data.scratch.forceLoadingId = ''
-        wx.nextTick(() => {
-          if (this.data.scratch.destroyed) return
-          const readyId = revealSlide?.articleId ?? ''
-          const dockOk = !!readyId && this.dockReadyOf(readyId)
-          this.patchSlide(index, { loading: false })
-          this.setData({
-            loadingId: '',
-            slideLoading: false,
-            activeBg: revealSlide ? revealSlide.bg : this.data.activeBg,
-            activeFg: revealSlide ? revealSlide.fg : this.data.activeFg,
-            /** ⭐ 数据齐了 ⇒ 底部此刻才淡入（0 → 100%） */
-            dockReady: dockOk,
-            dockLoading: !dockOk,
-          })
-          if (!dockOk && readyId) void this.ensureDockReady(readyId)
-        })
-        if (seq !== this.data.scratch.soundSeq) return
-        await playTrack({
-          articleId: id,
-          src,
-          starts: env?.starts ?? null,
-          words: slide.words.length,
-          durationMs: Number(slide.durationMs) || playerDurationMs(),
-          levels: env?.levels ?? [],
-          frameMs: env?.frameMs ?? 0,
-        })
-        this.setData({ playingMine: '', npBreath: !(env && env.levels.length > 0) })
-        /**
-         * ⭐ **底部条此刻才淡入**（之前一直透明度 0）。
-         * ⚠️ 参与状态还没到 ⇒ 去补拉（最多两次），不要留一个没有按钮的底部。
-         */
-        const dockReady = this.dockReadyOf(id)
-        this.setData({ dockReady, dockLoading: !dockReady })
-        if (!dockReady) void this.ensureDockReady(id)
-        this.data.scratch.skipFails = 0
-        this.prefetchNeighbors()
-      } catch (err) {
-        if (this.data.loadingId === id) this.setData({ loadingId: '' })
-        this.setData({ slideLoading: false })
-        this.onPlayItemFailed(err as Error)
-      }
-    },
-
-    /**
-     * ⭐⭐ **一句加载失败 ⇒ toast「句子加载失败」+ 自动滑到下一句**（用户 2026-12-06 定）。
-     *
-     * ⚠️ 连续失败**有上限**（`skipFails < 3`）：句库整体挂掉时不能一路狂滑，
-     *    否则屏幕自己在飞。到上限就停下，把错误交还界面（`audioError` → 浮条 + 重试）。
-     * ⚠️ 只在**浏览态**跳：录音/检测/出分期间屏幕不能自己动。
-     */
-    onPlayItemFailed(err: Error): void {
-      this.toast('句子加载失败')
-      this.setData({ audioError: err?.message || '句子加载失败' })
-
-      const total = this.data.slides.length
-      const next = this.data.cur + 1
-      const canSkip =
-        this.data.phase === 'idle' &&
-        (this.data.scratch.skipFails ?? 0) < 3 &&
-        next < total &&
-        !!this.data.slides[next]
-      if (!canSkip) return
-
-      this.data.scratch.skipFails = (this.data.scratch.skipFails ?? 0) + 1
-      console.warn('[play] 这一句加载失败，自动滑到下一句：' + (err?.message || ''))
-      this.jumpTo(next)
-      void this.playSlide(next, { silent: true })
-    },
-
-    /**
-     * ⭐⭐ **只要页面上要出现浮层 / 跳新页面，先把声音停干净**（用户 2026-11-30 定的原则）。
-     *    覆盖三路：标准音（含还在取音的那一路）、我自己的录音回放、逐词高亮计时器。
-     * ⚠️ 清 `loadingId` 是为了掐掉"取音回来才开始播"的那一路 —— 只 `stopAudio()`
-     *    挡不住它（它还没开始播）。
-     */
-    stopAllSound() {
-      /** ⭐ 自增序号：作废"正在取音、还没出声"的那一路（否则它会在新录音开始后才响） */
-      this.data.scratch.soundSeq++
-      this.setData({ loadingId: '', playingMine: '' })
-      stopPlayer()
-    },
-
-    /**
-     * ⭐ 播放结束的统一收尾 —— 现在只剩一句话：**让播放器停**。
-     *
-     * ⚠️ `playingId` / `paused` / `activeWord` 的清理由播放器状态订阅统一做
-     *    （这里不再自己逐个清，那正是"一闪一帧全实"的来源）。
-     */
-    finishPlayback(articleId: string): void {
-      if (playerState().articleId !== articleId) return
-      stopPlayer()
-    },
-
-    // ── 参与（六态）─────────────────────────────────────────────
-    /** 这一屏当前那句 */
-    activeSlide(): Slide | null {
-      const s = this.data.slides[this.data.cur]
-      return s && s.kind === 'story' ? s : null
-    },
-
-    /**
-     * 胶囊 / 圆钮 ⇒ **直接开录音**。
-     *
-     * ⚠️⚠️ **录音不做用户拦截**（用户 2026-12-04 定）：
-     *    录音是免费的本地动作（麦克风 + 本地分析，不花服务端任何资源），
-     *    在这里拦一次"你还没加入"只会把还没有账号的人挡在门外，
-     *    而他想做的第一件事往往就是**先读一句试试**。
-     *    ⇒ 唯一的拦截点在**提交**（`participate-flow.submit()` 里那一次 `ensureAuthed()`），
-     *      那是真的会写服务端数据的动作。
-     * ⚠️ 不要在别处再加第二个拦截点 —— 全站只有 `lib/auth` 的 `ensureAuthed()` 一份。
-     */
-    onRecord() {
-      const slide = this.activeSlide()
-      if (!slide || this.data.starting) return
-      /**
-       * ⚠️⚠️ **按下录音的那一刻就先掐掉原声**（用户 2026-11-29 定）：
-       *    先停播 + 清掉"正在取音"的那一路，否则它们会在录音开始后才出声。
-       * ⭐ 连逐词高亮一起停（只停播放器的话词块还在跳）。
-       */
-      this.stopAllSound()
-      this.data.scratch.redoPending = true
-      this.startRecTimer()
-      this.setData({ phase: 'recording', starting: false })
-      this.flow()?.open()
-    },
-
-    /**
-     * ⭐ 「听我这一遍」—— 只播**这个词**在我录音里的那一段（按词级时间戳切片）。
-     *    与「听标准」并排，用户才能真正听出差别在哪（用户 2026-12-02 的诉求：
-     *    只知道这个词错了，不知道错在哪）。
-     */
-    async onWordPlayMine() {
-      const { submissionId, startMs, endMs } = { submissionId: this.data.checkSubmissionId, startMs: this.data.checkWordSheet.startMs, endMs: this.data.checkWordSheet.endMs }
-      if (!submissionId || !(endMs > startMs)) {
-        this.toast('这一遍没有分段录音')
-        return
-      }
-      try {
-        const r = await fetchSubmissionAudio(submissionId)
-        const src = r.audio?.src
-        if (!src) throw new Error('录音已经不在了')
-        this.stopAllSound()
-        await playAudioUrl(src, '我的发音', () => {}, { startMs, endMs })
-      } catch (err) {
-        this.toast((err as Error).message || '放不出来')
-      }
-    },
-
-    /**
-     * ⭐⭐ **一个词的发音**，三个来源按顺序退（两处词卡共用这一条路）。
-     *
-     *   ① **标准音里这个词那一段**（离线，句中读音；`timing` 有就用，条数不等就等分估）
-     *   ② **词典发音**（有道 dictvoice，孤立读音；需 downloadFile 白名单含 dict.youdao.com）
-     *   ③ **微信同声传译**（最后兜底；它要求公众平台添加插件）
-     *
-     * ⚠️ 三处都失败才报错 —— 而且报的是"最后一步"的原因。
-     */
-    async playWordAudio(wi: number, rawWord: string): Promise<void> {
-      const word = String(rawWord ?? '')
-      if (!word) return
-      this.stopAllSound()
-
-      /**
-       * ⭐⭐ **① 词典发音优先**（用户 2026-12-05 定）。
-       *
-       * 词卡上的喇叭 = "这个**词**怎么念" ⇒ 就该用词典给的那条读音。
-       * ⚠️ 之前顺序是「标准音切片 → 词典」，于是点喇叭听到的是**这句里那一段**
-       *    （连读/弱读、甚至有上下文噪音），用户明确要求改成从有道拉。
-       */
-      const dictUrl = dictAudioUrl(word, 1)
-      if (dictUrl) {
-        try {
-          await playAudioUrl(dictUrl, '词典发音', () => {})
-          markDictWordKnown(word)
-          return
-        } catch {
-          /* 词典没这条 / 网络 / 白名单 ⇒ 下一步 */
-        }
-      }
-
-      /** ② 标准音切片（离线；句中读音，作为没有词典音频时的替代） */
-      const slide = this.activeSlide()
-      const full = slide?.audio?.full
-      if (slide && full && wi >= 0) {
-        try {
-          const detail = await fetchArticleContent(slide.articleId)
-          const items = detail.audio?.timing?.items
-          const starts = items && items.length > 0 ? items.map((it) => it.startMs) : null
-          const n = slide.words.length
-          let seg: { startMs: number; endMs: number } | null = null
-          if (starts && wi < n) {
-            if (starts.length === n) {
-              const startMs = starts[wi] ?? 0
-              const endMs = wi + 1 < n ? (starts[wi + 1] ?? startMs + 600) : startMs + 600
-              seg = { startMs, endMs }
-            } else {
-              /** ⚠️ 条数对不上（老时间戳文件没重算）⇒ 等分估一段，别直接没声音 */
-              const durMs = Number(slide.durationMs) || Math.round(currentAudioDuration() * 1000)
-              if (durMs > 0) {
-                seg = { startMs: Math.round((wi / n) * durMs), endMs: Math.round(((wi + 1) / n) * durMs) }
-              }
-            }
-          }
-          if (seg) {
-            const src = await ensureLocalAudio(full, slide.audio!.kind)
-            if (src) {
-              await playAudioUrl(src, '这个词', () => {}, seg)
-              return
-            }
-          }
-        } catch {
-          /* 切不出来 ⇒ 下一步 */
-        }
-      }
-
-      /**
-       * ③ 插件兜底。
-       *
-       * ⚠️⚠️ **`speak()` 只负责"合成并返回可播路径"，它自己不出声！**
-       *    必须再走一次共用播放器。
-       */
-      const file = await speak(word)
-      if (file) await playAudioUrl(file, '插件发音', () => {})
-    },
-
-    /** ⭐ 「听标准」—— 与词卡那颗喇叭**同一条链路**（别各写一套） */
-    onWordPlayStd() {
-      const { word, wi } = this.data.checkWordSheet
-      void this.playWordAudio(wi, word).catch((err: Error) => {
-        this.toast(err?.message || '取不到这个词的发音')
-      })
-    },
-
-
-    // ── 句子屏的三个动作（收藏 / 榜单 / 分享）────────────
-    /**
-     * ⭐ 收藏：先改界面再发请求（失败翻回来）—— 与竞技场页同一套口径。
-     * ⚠️ 收藏与参与是两件事（没读过也能收藏），所以状态独立拉、独立存。
-     */
-    async onActionFav(e: WechatMiniprogram.TouchEvent) {
-      const index = Number(e.currentTarget.dataset.i)
-      const slide = this.data.slides[index]
-      if (!slide || slide.kind !== 'story') return
-      const id = slide.articleId
-      const want = !(this.data.scratch.fav[id] === true)
-      this.data.scratch.fav[id] = want
-      this.patchSlide(index, { fav: want })
-      try {
-        await setFavorite(id, want)
-        /**
-         * ⭐ 对外通知（埋点 / 后续浮层）。
-         * ⚠️ 请求本身留在组件里：收藏状态与滑屏数据同源，失败要回滚的是组件手里那份。
-         */
-        /* 收藏写入在组件内部完成；失败会回滚，页面无需知道 */
-      } catch (err) {
-        this.data.scratch.fav[id] = !want
-        this.patchSlide(index, { fav: !want })
-        /* 同上：失败回滚也留在组件里 */
-        this.toast((err as Error).message || '收藏没成功')
-      }
-    },
-
-    /** 把「收藏 / 头像」这两个异步数据补到当前句（缓存里有就不再问；`forceAvatars` 强制重拉头像） */
-    warmActive(forceAvatars = false) {
-      const slide = this.activeSlide()
-      if (!slide) return
-      const id = slide.articleId
-
-      if (this.data.scratch.fav[id] === undefined) {
-        void fetchFavorited(id)
-          .then((on) => {
-            this.data.scratch.fav[id] = on
-            const idx = this.data.slides.findIndex((s) => s.articleId === id)
-            if (idx >= 0) this.patchSlide(idx, { fav: on })
-          })
-          .catch(() => {})
-      }
-
-      /**
-       * ⚠️ 头像缓存设 **60 秒 TTL**：别人在你之后也提交了，滑回来时不能永远显示旧的那 5 个。
-       *    自己的提交走 `forceAvatars`（确认之后立刻重拉）。
-       */
-      const cached = this.data.scratch.avatars[id]
-      if (forceAvatars || !cached || Date.now() - cached.at > 60_000) {
-        void fetchArticleParticipations(id, { sort: 'time', limit: 5 })
-          .then((r) => attachAvatarSrc(r.items))
-          .then((rows) => {
-            /**
-             * ⚠️ 服务端给的是**云存储 fileID**，必须换址之后才能塞进 <image src>；
-             *    没头像 / 换址失败的人退回本地占位图 —— 头像堆叠不能因为一个人没头像就整排消失。
-             */
-            const list = rows
-              .map((it) => it.avatarSrc || '/assets/avatar-placeholder.png')
-              .slice(0, 5)
-            this.data.scratch.avatars[id] = { at: Date.now(), list }
-            if (this.data.activeId === id) this.syncSlides()
-          })
-          .catch(() => {})
-      }
-    },
-
-    /** 「重新朗读，再次挑战」⇒ 收面板、开录音弹窗（同一个参与流程） */
-    onRerecord() {
-      this.stopAllSound()
-      /** ⭐ 同样乐观切到 recording，避免"已参与 → 浏览态闪一下 → 录音" */
-      this.data.scratch.redoPending = true
-      this.startRecTimer()
-      this.setData({ phase: 'recording' })
-      this.flow()?.open()
-    },
-
-    /**
-     * ⭐ 点「N 人朗读」/名次 ⇒ **跳独立页**（用户 2026-12-05：抽屉改成独立页面）。
-     *
-     * ⚠️ 原来这里就地拉 100 条、在首页展开抽屉：遮住句子、也分享不出去。
-     *    现在只做一件事：带上 articleId 跳过去，取数与排版都在那一页里。
-     */
-    onOpenBoard() {
-      const slide = this.activeSlide()
-      if (!slide) return
-      /** 跳二级页 ⇒ 暂停；回来**不自动续播**（恢复只能点句子空白处） */
+    /** ⭐ 点「N 人朗读」/名次 ⇒ 停原声、把"看哪一句的榜单"报出去（导航归页面） */
+    onOpenBoard(): void {
+      const info = this.data.scratch.item
+      if (!info || info.ending) return
       pause()
-      /** ⚠️ 导航归页面：组件只把"要看哪一句的榜单"抛出去 */
-      this.triggerEvent('participants', { articleId: slide.articleId })
+      this.emitStateChange({ kind: 'board', articleId: info.articleId })
     },
 
-    /** 流程回传状态 ⇒ 决定整页覆盖态 */
-    /** 顶部声音按钮的播放状态 ⇒ 整屏呼吸光（playingMine） */
-    onVoicePlaying(e: WechatMiniprogram.CustomEvent<{ playing?: boolean }>) {
-      const slide = this.activeSlide()
-      const id = e.detail?.playing && slide ? slide.articleId : ''
-      this.setData({ playingMine: id })
+    /** ⭐ 最佳战绩胶囊 ⇒ 外部去拉这一句的参与记录并回喂 `state='personalBest'` */
+    onOpenPb(): void {
+      const info = this.data.scratch.item
+      if (!info || info.ending) return
+      this.emitStateChange({ kind: 'state', state: 'personalBest', articleId: info.articleId })
     },
 
-    onVoiceError(e: WechatMiniprogram.CustomEvent<{ message?: string }>) {
-      this.toast(e.detail?.message || '这段录音播不出来')
+    /** ⭐ 待确认测评胶囊 ⇒ 外部拉这一把的状态并弹面板 */
+    onOpenPending(): void {
+      const info = this.data.scratch.item
+      if (!info || info.ending) return
+      this.emitStateChange({ kind: 'pending', articleId: info.articleId })
     },
 
-    onFlowState(
-      e: WechatMiniprogram.CustomEvent<{
-        articleId: string
-        state: RecordState
-        score: number
-        durationMs: number
-        fresh?: boolean
-      }>,
-    ) {
-      const { articleId, state, score, durationMs, fresh } = e.detail
-      if (!articleId || articleId !== this.data.flowArticleId) return
-      /** ⭐ 顶部「用户声音」按钮：本机录音 / 已提交那一段 + 时长（flow 是最新来源） */
-      const v = this.flow()?.voiceInfo()
-      if (v) this.setData({ voiceSrc: v.src, voiceSubmissionId: v.submissionId, voiceDurMs: v.durationMs })
-      /**
-       * ⭐ 只有「非 checking」才知道这一句最终该显示什么（checking 之后还会变 scored）
-       *    ⇒ 用这些状态作为底部就绪的判据，避免骨架一撤又闪成别的按钮。
-       */
-      if (state !== 'checking') {
-        this.data.scratch.flowStates[articleId] = true
-        this.checkDockReady()
-      }
-      this.setData({ flowState: state, flowScore: score, flowDuration: durationMs || 0 })
-      /**
-       * ⭐ 出分（`scored`、结果浮层还开着）时，底部**仍然保留「已录」那一排**
-       *    （× / 试听 / ✓，设计稿 3.pages/index/recorded）—— 用户 2026-11-29 定。
-       *    ⚠️ 它被结果浮层的遮罩盖住、点不到；确认之后流程回传 retry/joined，才切到 dock。
-       */
-      /**
-       * ⚠️⚠️ 整页「口语测评中」只给**刚提交的那一把**（fresh）看。
-       *    进页面时补问上一次没结清的那一把也是 checking，但它不该一打开就盖住整屏
-       *    （用户 2026-11-29 报的："每次打开页面都在显示正在口语评测"）。
-       */
-      if (state === 'checking' && fresh) this.setData({ submitting: true })
-      if (state !== 'checking') this.setData({ submitting: false })
-      /**
-       * ⭐ 端侧状态 → 页面四态：
-       *   recoded  = 录完了（可以提交）→ recorded
-       *   checking = 刚提交、正在评测 → checking（补问上一次的那种不算，fresh 才算）
-       *   scored   = 出分 → checked
-       *   try/retry = 没录 / 语音不达标 → idle
-       */
-      /**
-       * ⭐ 时长以 flow 回传的 `durationMs` 为准（服务端/缓存里的真实录音长度）：
-       *    页面计时器只负责「录音中」的实时显示，异常中断时可能停在 00:00，
-       *    而这里拿到的是这一段录音的真实时长。
-       */
-      if (durationMs > 0) this.setData({ recTimeText: mmss(durationMs) })
-      if (state === 'recoded') {
-        this.stopRecTimer()
-        this.setData({ phase: 'recorded' })
-      } else if (state === 'checking' && fresh) {
-        this.setData({ phase: 'checking' })
-        void this.loadCheckingEnergy()
-      } else if (state === 'scored') {
-        if (fresh) {
-          /** ⭐ 刚出分：由 onFlowDetail（fresh=true）切 pb + 弹面板，这里只清待确认胶囊 */
-          this.setData({ dockPendingText: '' })
-        } else if (this.data.phase !== 'pb') {
-          /**
-           * ⭐ 上次没确认的那一把（本次会话不是「刚出分」）：
-           *    留在句子浏览态，底部换成「待确认测评」胶囊。
-           *    ⚠️ 已经在 pb 时忽略重复的非 fresh 事件，不能把用户踢回浏览态。
-           */
-          this.setData({ phase: 'idle', dockPendingText: this.data.checkScoreText })
-        }
-      } else if (state === 'try' || state === 'retry') {
-        /**
-         * ⚠️⚠️ **重录途中会先丢弃旧录音**（flow 回到 try）—— 这一下绝不能把 phase 拽回 idle，
-         *    否则就是用户报的「recorded → 浏览态闪一下 → recording」。
-         */
-        if (this.data.scratch.redoPending || this.data.scratch.pbHold) return
-        this.stopRecTimer()
-        /** 回到默认态：把上一次出分的逐词染色一起清掉 */
-        this.setData({ phase: 'idle', checkArticleId: '', checkWordCls: [], dockPendingText: '' })
-      }
-      /**
-       * ⚠️ 旧的 recorded/submitting 浮层已经由四态（phase）接管 —— 这里**不再**写 `overlay`。
-       *    之前它停在 'recorded' 会把底部 dock 的 `overlay === ''` 判假 ⇒ 底部整块消失（用户报的）。
-       */
-      this.setData({ overlay: '' })
+    /** ⭐ 点词 ⇒ 报 `wordtap`（词卡 / 逐词结果抽屉都是页面弹窗） */
+    onWordTap(e: WechatMiniprogram.TouchEvent): void {
+      const info = this.data.scratch.item
+      if (!info || info.ending) return
+      if (this.data.phase === 'idle' && this.data.playingId === info.articleId && !this.data.paused) return
+      const wi = Number(e.currentTarget.dataset.wi)
+      const raw = (info.words.length > 0 ? info.words : plainWordsOf(info.text))[wi] ?? ''
+      if (!raw) return
+      const clean = raw.replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '') || raw
+      this.triggerEvent('wordtap', { articleId: info.articleId, word: clean, index: wi })
     },
+
+    /** 收尾屏点一个标签 ⇒ 换分类继续读（外部据此重建播放列表） */
+    onPickCategory(e: WechatMiniprogram.TouchEvent): void {
+      const tag = String(e.currentTarget.dataset.tag ?? '')
+      this.emitStateChange({ kind: 'category', tag })
+    },
+
+    // ── 原声失败 ────────────────────────────────────────────────
+    /** ⭐ 重试原声 ⇒ 只报意图（重新下载音频是外部的事） */
+    onAudioRetry(): void {
+      const info = this.data.scratch.item
+      if (!info || info.ending) return
+      this.emitStateChange({ kind: 'retry', articleId: info.articleId, stage: 'audio' })
+    },
+
+    // ── 录音四态 ────────────────────────────────────────────────
+    /** 透明拦截层点空白：recorded / checking / pb 里等价于点顶部「用户声音」 */
+    onBlankTap(): void {
+      const phase = this.data.phase
+      if (phase !== 'recorded' && phase !== 'checking' && phase !== 'pb') return
+      const voice = this.selectComponent('#voice') as { onTap?: () => void } | null
+      voice?.onTap?.()
+    },
+
+    /** 空处理器：给拦截层吞掉触摸事件用 */
+    noop() {},
 
     /**
-     * 确认之后 ⇒ 重拉这一句的参与记录（横条上的分数/名次要跟着变）。
-     * ⚠️ 头像堆叠也要一起失效重拉：它是按「最新 5 个参与者」取的，确认后多了一个人，
-     *    但缓存里还是上一次的 5 个 ⇒ 表现为"N 人参与变了、头像没变"。
+     * ⭐ **开始录音**（麦克风 / 波形 / 静音自停都在 `components/recorder` 里）。
+     * ⚠️ 录音是纯本地动作 ⇒ 不做任何登录 / 能量拦截（唯一拦截点在外部提交那一步）。
      */
-    onFlowSettled(e?: WechatMiniprogram.CustomEvent<{ articleId?: string; earned?: number }>) {
-      this.stopRecTimer()
+    startRecording(): void {
       /**
-       * ⭐ 确认（更新 / 保留）⇒ **收起面板、留在 pb 态**（用户 2026-12-03 定）：
-       *    pb 是"我的最佳战绩"页，正文的逐词上色与分数卡都保留。
+       * ⚠️ 只在「录音中 / 检测中」拒绝：pb 态「重读挑战」与已录态「↺ 重录」
+       *    都是**开新的一次录音**（v1 就是这两条路）。
        */
+      if (this.data.phase === 'recording' || this.data.phase === 'checking') return
       this.stopAllSound()
-      this.setData({ phase: 'pb', checkPanel: { visible: false }, dockPendingText: '' })
-      const slide = this.activeSlide()
-      if (!slide) return
-      void refreshParticipation(slide.articleId).finally(() => {
-        /** ⚠️ 强制重拉、但**先不删缓存** —— 删了会在新头像回来前闪一下空 */
-        void this.warmActive(true)
-        /** ⭐ pb 展示的是**最佳战绩**（待确认那把可能只是"保留"）—— 记录单源 */
-        const rec2 = me.participationOf(slide.articleId).record
-        if (rec2) {
-          this.applyRecordToPb(rec2, slide.articleId)
-        }
-        /** ⭐ pb 的一句提示：位列 + 距离前一位还差几分 */
-        const rec = me.participationOf(slide.articleId).record
-        const rank = rec && rec.participantCount > 0 ? '位列第 ' + rec.rank + '/' + rec.participantCount : ''
-        const gap = Number(this.data.gapToPrev) || 0
-        this.setData({ pbRankText: rank + (rank && gap > 0 ? '，距离前一位还差 ' + formatScore(gap) + ' 分' : '') })
+      this.clearRecording()
+      this.setData({ recorderVisible: true, recTimeText: '00:00', recLevel: 0 })
+      this.startRecTimer()
+      const info = this.data.scratch.item
+      if (info) this.setData({ activeIpa: this.ipaOf(info) })
+      this.emitStateChange({
+        kind: 'state',
+        state: 'recording',
+        articleId: info?.articleId ?? '',
+        payload: { startedAt: Date.now() },
       })
-      /** ⭐ 回到浏览态后提示这一把赚到的饼干（用户 2026-12-01 定） */
-      const earned = Number(e?.detail?.earned ?? 0)
-      if (earned > 0) this.toast('+' + earned + '🍪')
-      /** ⭐ 结果落库 ⇒ 告诉页面"这一句检查完了"（能量/连胜由页面自己去查） */
-      this.emitChecked(this.data.flowArticleId || '')
+    },
+
+    /** 底部 CTA / 重录按钮 */
+    onRecord(): void {
+      this.startRecording()
+    },
+
+    /** 录音真正开始（麦克风已开）⇒ 刷新计时起点 */
+    onRecorderStarted(): void {
+      this.data.scratch.recordingPending = false
+      this.startRecTimer()
+    },
+
+    /** 录音音量（0–1）⇒ 驱动底部多重渐变光 */
+    onRecLevel(e: WechatMiniprogram.CustomEvent<{ v: number }>): void {
+      const v = Number(e.detail?.v) || 0
+      this.setData({ recLevel: v })
     },
 
     /**
-     * ⭐ 某一张头像解码完成 ⇒ 把它翻成"可显示"，CSS 接着做 240ms 淡入（用户 2026-12-06）。
-     * ⚠️ 用下标而不是 URL 当键：URL 含 `/`、`:`，拼 setData 路径会出错。
+     * ⭐ 录完 ⇒ 只把这一段**交给外部**（`state:'recorded'` + 本机路径），不上传、不判定。
+     * ⚠️ "录完"就是"录完"：粗筛 / 能量 / 门禁都在外部点 ✓ 之后做。
      */
+    onRecorderDone(
+      e: WechatMiniprogram.CustomEvent<{
+        audioPath: string
+        durationMs: number
+        voicedMs?: number
+        peakRms?: number
+      }>,
+    ): void {
+      this.stopRecTimer()
+      const audioPath = String(e.detail?.audioPath ?? '')
+      const durationMs = Number(e.detail?.durationMs) || 0
+      if (!audioPath) {
+        this.onRecorderFail({ detail: { message: '录音没保存下来' } } as never)
+        return
+      }
+      this.data.scratch.recording = {
+        audioPath,
+        durationMs,
+        voicedMs: Number(e.detail?.voicedMs) || 0,
+        peakRms: Number(e.detail?.peakRms) || 0,
+      }
+      this.setData({
+        recorderVisible: false,
+        voiceSrc: audioPath,
+        voiceDurMs: durationMs,
+        recTimeText: mmss(durationMs),
+        recLevel: 0,
+      })
+      const info = this.data.scratch.item
+      this.emitStateChange({
+        kind: 'state',
+        state: 'recorded',
+        articleId: info?.articleId ?? '',
+        payload: {
+          tempFilePath: audioPath,
+          durationMs,
+          levelPeak: Number(e.detail?.peakRms) || 0,
+          voicedMs: Number(e.detail?.voicedMs) || 0,
+          peakRms: Number(e.detail?.peakRms) || 0,
+        },
+      })
+    },
+
+    /** 录音失败 ⇒ 复位并报 `error`（stage='record'） */
+    onRecorderFail(e: WechatMiniprogram.CustomEvent<{ message?: string }>): void {
+      this.stopRecTimer()
+      this.data.scratch.recordingPending = false
+      this.setData({ recorderVisible: false, recLevel: 0 })
+      this.emitStateChange({
+        kind: 'error',
+        articleId: this.data.scratch.item?.articleId ?? '',
+        stage: 'record',
+        message: String(e.detail?.message ?? '') || '录音失败，请重试',
+      })
+    },
+
+    /** 结束录音（手动） */
+    onRecStop(): void {
+      const rec = this.selectComponent('#rec') as { requestStop?: () => void } | null
+      rec?.requestStop?.()
+    },
+
+    /** 已录态：× 删除这一段录音 */
+    onRecDiscard(): void {
+      this.clearRecording()
+      this.stopRecTimer()
+      this.setData({ recorderVisible: false, recTimeText: '00:00', recLevel: 0, voiceSrc: '', voiceDurMs: 0 })
+      const info = this.data.scratch.item
+      this.emitStateChange({ kind: 'recordCancel', articleId: info?.articleId ?? '' })
+      this.emitStateChange({
+        kind: 'state',
+        state: 'browsing',
+        articleId: info?.articleId ?? '',
+      })
+    },
+
+    /** 已录态：↺ 重录（丢掉这一段直接开新的一次） */
+    onRecRedo(): void {
+      this.clearRecording()
+      this.setData({ recorderVisible: false, voiceSrc: '', voiceDurMs: 0 })
+      this.startRecording()
+    },
+
+    /**
+     * ⭐ 已录态：✓ 提交检测 —— **只报意图**（本机路径 + 质量），
+     * 门禁 / 粗筛 / 能量 / 上传 / 轮询全在外部控制器里。
+     */
+    onRecSubmit(): void {
+      const rec = this.data.scratch.recording
+      const info = this.data.scratch.item
+      if (!rec || !info) return
+      this.emitStateChange({
+        kind: 'state',
+        state: 'checking',
+        articleId: info.articleId,
+        payload: {
+          tempFilePath: rec.audioPath,
+          durationMs: rec.durationMs,
+          wordScores: [],
+          startMs: 0,
+          endMs: 0,
+          voicedMs: rec.voicedMs,
+          peakRms: rec.peakRms,
+        },
+      })
+    },
+
+    /** pb 态：返回句子浏览态 */
+    onPbBack(): void {
+      this.stopAllSound()
+      this.setData({ phase: 'idle' })
+      this.clearCheckView()
+      const info = this.data.scratch.item
+      this.emitStateChange({
+        kind: 'state',
+        state: 'browsing',
+        articleId: info?.articleId ?? '',
+        payload: { from: 'pb' },
+      })
+    },
+
+    /** pb 态：重读挑战（直接开新的一次录音） */
+    onPbRerecord(): void {
+      this.startRecording()
+    },
+
+    /** pb 态：分享占位（真正的分享面板在页面） */
+    onPbSharePlaceholder(): void {
+      const info = this.data.scratch.item
+      this.emitStateChange({ kind: 'share', articleId: info?.articleId ?? '' })
+    },
+
+    /** 录音计时器 */
+    startRecTimer(): void {
+      this.stopRecTimer()
+      this.data.scratch.recStartedAt = Date.now()
+      this.data.scratch.recTimer = setInterval(() => {
+        const secs = Math.floor((Date.now() - this.data.scratch.recStartedAt) / 1000)
+        const mm = String(Math.floor(secs / 60)).padStart(2, '0')
+        const ss = String(secs % 60).padStart(2, '0')
+        this.setData({ recTimeText: mm + ':' + ss })
+      }, 200)
+    },
+
+    stopRecTimer(): void {
+      if (this.data.scratch.recTimer !== null) {
+        clearInterval(this.data.scratch.recTimer)
+        this.data.scratch.recTimer = null
+      }
+    },
+
+    /** 丢掉本机这一段录音（文件 + 内存） */
+    clearRecording(): void {
+      const rec = this.data.scratch.recording
+      this.data.scratch.recording = null
+      if (!rec?.audioPath) return
+      try {
+        wx.getFileSystemManager().unlink({ filePath: rec.audioPath, fail: () => {} })
+      } catch {
+        /* 文件可能已被系统清掉 */
+      }
+    },
+
+    /** 顶部「用户声音」按钮播放状态 ⇒ 整屏呼吸光 */
+    onVoicePlaying(e: WechatMiniprogram.CustomEvent<{ playing?: boolean }>): void {
+      const info = this.data.scratch.item
+      const id = e.detail?.playing && info ? info.articleId : ''
+      if (this.data.playingId === id) return
+      this.setData({ playingId: id })
+    },
+
+    onVoiceError(e: WechatMiniprogram.CustomEvent<{ message?: string }>): void {
+      this.emitStateChange({
+        kind: 'error',
+        articleId: this.data.scratch.item?.articleId ?? '',
+        stage: 'record',
+        message: String(e.detail?.message ?? '') || '这段录音播不出来',
+      })
+    },
+
+    /** ⭐ 头像解码完成 ⇒ 翻成"可显示"（CSS 接着做淡入） */
     onAvaLoad(e: WechatMiniprogram.CustomEvent): void {
       const ds = e.currentTarget.dataset as { i?: number; j?: number }
       const i = Number(ds.i)
@@ -2831,849 +1333,56 @@ Component({
       if (!cur) return
       const avaLoaded = (cur.avaLoaded ?? []).slice()
       avaLoaded[j] = true
-      this.patchSlide(i, { avaLoaded })
+      const list = this.data.slides.slice()
+      list[i] = { ...cur, avaLoaded }
+      this.setData({ slides: list })
     },
-    /** 底部状态是否齐了：参与记录已拉到 + flow 报过这一句的最终状态 */
-    checkDockReady() {
-      if (!this.data.dockLoading) return
-      const slide = this.activeSlide()
-      if (!slide) return
-      const { loaded } = me.participationOf(slide.articleId)
-      if (loaded && this.data.scratch.flowStates[slide.articleId]) {
-        this.clearDockSkeletonTimer()
-        this.setData({ dockLoading: false })
-      }
-    },
+
+    // ── 对外事件（组件 → 外部） ────────────────────────────────
     /**
-     * ⚠️ **不再有"等 2s 就放行"的兜底**（用户 2026-12-06）：
-     *    那条兜底会在数据没到时先画出「点击录音，朗读挑战」，等数据到了再切成战绩胶囊 ——
-     *    正是"先闪一下错误状态"的来源。
-     * ⇒ 现在只有两条路：数据齐了才画（`dockReady`），否则整条透明度 0 + 骨架。
-     *    ⚠️ 极端情况（接口一直失败）由 playSlide 的失败处理兜：toast + 自动滑到下一句。
+     * ⭐ 主题 / 标题变化（配色与"导航该不该淡出"是两件事：淡出走 `touchmove`）。
+     * ⚠️ 同一个主题不重复抛（播放态每帧都会 setData，不能每帧都跨层一次）。
      */
-    armDockSkeleton() {
-      this.clearDockSkeletonTimer()
-    },
-    clearDockSkeletonTimer() {
-      if (this.data.scratch.dockSkeletonTimer !== null) {
-        clearTimeout(this.data.scratch.dockSkeletonTimer)
-        this.data.scratch.dockSkeletonTimer = null
-      }
+    emitTheme(d: { bg: string; fg: string; title: string }): void {
+      const key = d.bg + '|' + d.fg + '|' + d.title
+      if (this.data.scratch.lastTheme === key) return
+      this.data.scratch.lastTheme = key
+      this.triggerEvent('themechange', d)
     },
 
-    /**
-     * ⭐ 句子页底部「最佳战绩」胶囊 ⇒ 进入 **pb 态**（用户 2026-12-03 定）。
-     *    内存里已有这一句的成绩就直接用；否则拉这一句最好的那次提交再拼。
-     */
-    /**
-     * ⭐ 句子页「最佳战绩」胶囊 ⇒ pb 态。
-     *
-     * ⭐⭐ **唯一数据源：这一句的参与记录**（GET /api/user/participation/{articleId}）。
-     *    记录里已经带齐 pb 要的全部东西：最佳分 / 四项 / 逐词 / 时长 / 名次 /
-     *    以及 `bestSubmissionId`（被采纳、录音被保留的那一份）。
-     *    录音按这个 id 走「单取一段录音」接口 —— 与旧战绩面板自动播放同一条路。
-     *    ⚠️ 不要再拉「提交列表 / status」：那是第二套真相。
-     */
-    /**
-     * ⭐ 句子页「最佳战绩」胶囊 ⇒ pb 态。
-     *
-     * ⭐⭐ **唯一数据源：这一句的参与记录**（GET /api/user/participation/{articleId}）。
-     *    录音地址按记录里的 `bestSubmissionId` 换成可播 src，交给 `user-voice` 组件
-     *    （与 recorded / checking 同一个组件、同一套参数；**不自动播**）。
-     *    ⚠️ 不要再拉「提交列表 / status」：那是第二套真相。
-     */
-    async onOpenPb() {
-      const slide = this.activeSlide()
-      if (!slide) return
-      const articleId = slide.articleId
-
-      let rec = me.participationOf(articleId).record
-      if (!rec) {
-        wx.showLoading({ title: '加载中', mask: true })
-        try {
-          await refreshParticipation(articleId)
-          rec = me.participationOf(articleId).record
-        } catch (err) {
-          this.toast((err as Error).message || '加载失败')
-          return
-        } finally {
-          wx.hideLoading()
-        }
-      }
-      if (!rec) {
-        this.toast('这一句还没有战绩')
-        return
-      }
-      /** ① 进 pb 先停掉浏览态的原声 */
-      this.stopAllSound()
-      this.applyRecordToPb(rec, articleId)
-      this.setData({ phase: 'pb', checkPanel: { visible: false } })
-      this.updatePbRank(articleId)
-      /** ② 地址就绪后交给 user-voice（**不自动播**） */
+    /** 状态 / 交互意图的统一出口（`kind` 区分，见设计稿 §4.2） */
+    emitStateChange(detail: Record<string, unknown> & { kind: string }): void {
+      this.triggerEvent('statechange', detail)
     },
 
-    /**
-     * 参与记录 → pb 要的数据（分数 / 四项 / 逐词 / 时长 / 播放用的提交 id）。
-     * ⚠️ 字段全部来自记录，不在这里另取任何接口。
-     */
-    applyRecordToPb(
-      rec: {
-        bestScore: number
-        scoreParts?: unknown
-        wordScores?: { word?: string; score: number; dp?: string }[] | null
-        bestSubmissionId?: string
-        bestDurationMs?: number
-        audio?: { url: string; durationMs: number } | null
-      },
-      articleId: string,
-    ) {
-      const slide = this.activeSlide()
-      const dims = renderParts((rec.scoreParts ?? null) as never).map((d) => ({
-        key: d.key,
-        label: d.label,
-        value: d.value,
-        pct: Math.round(d.pct),
-      }))
-      const views =
-        slide && slide.articleId === articleId
-          ? renderWordColors(slide.text, (rec.wordScores ?? []) as never).map((w) => ({ i: w.i, text: w.text, cls: w.cls }))
-          : []
-      this.setData({
-        checkArticleId: articleId,
-        checkScore: Number(rec.bestScore),
-        checkScoreText: formatScore(Number(rec.bestScore)),
-        ...(dims.length > 0 ? { checkDims: dims } : {}),
-        ...(views.length > 0 ? { checkPanelViews: views, checkWordCls: views.map((v) => v.cls) } : {}),
-        checkSubmissionId: rec.bestSubmissionId ?? '',
-        /** ⭐ 录音地址直接用参与记录里的可播地址（不再拿 submissionId 去换） */
-        checkAudioSrc: rec.audio?.url ?? '',
-        checkDurMs: Number(rec.bestDurationMs ?? 0),
-        checkPanelDur: mmss(Number(rec.bestDurationMs ?? 0)),
-      })
-    },
-
-
-
-    /** pb 底部那句：位列第 N/M，距离前一位还差 X 分 */
-    updatePbRank(articleId: string) {
-      const rec = me.participationOf(articleId).record
-      const rank = rec && rec.participantCount > 0 ? '位列第 ' + rec.rank + '/' + rec.participantCount : ''
-      const gap = Number(this.data.gapToPrev) || 0
-      this.setData({ pbRankText: rank + (rank && gap > 0 ? '，距离前一位还差 ' + formatScore(gap) + ' 分' : '') })
-    },
-
-    /**
-     * ⭐ 点「待确认测评」胶囊 ⇒ 打开待确认面板（数据来自当前这一句待确认的提交）。
-     *    ⚠️ 回到页面时 detail 事件可能还没到 ⇒ 这里**主动拉一次**那次提交的状态；
-     *      拉不到就提示"还在检测中"。
-     */
-    async onOpenPending() {
-      const slide = this.activeSlide()
-      if (!slide) return
-      const rec = me.participationOf(slide.articleId).record
-      const sid = rec?.pendingSubmissionId
-      if (!sid) {
-        this.toast('没有待确认的成绩')
-        return
-      }
-      wx.showLoading({ title: '加载中', mask: true })
-      try {
-        const st = await fetchSubmissionStatus(sid)
-        const r = st.result
-        if (!r) {
-          this.toast('还在检测中，请稍候')
-          return
-        }
-        this.setData({ checkSubmissionId: sid })
-        this.applyDetailFromResult({ ...r, submissionId: sid })
-        /** ⚠️ 面板盖在**当前状态**上（浏览态），确认后才切 pb */
-        this.setData({ dockPendingText: '', checkPanel: { visible: true } })
-      } catch (err) {
-        this.toast((err as Error).message || '加载失败')
-      } finally {
-        wx.hideLoading()
+    /** 当前这一屏的占位（等外部回包的 loading 屏） */
+    newPlaceholder(): Slide {
+      const theme = this.data.scratch.item?.theme ?? { bg: '#ffffff', fg: '#131311' }
+      return {
+        ...blankSlide(),
+        kind: 'story',
+        key: '__placeholder__',
+        articleId: '',
+        loading: true,
+        bg: theme.bg,
+        fg: theme.fg,
       }
     },
 
-    /** 把一份 SubmitResponse 变成面板/正文要的数据（detail 事件与待确认入口共用） */
-    applyDetailFromResult(r: {
-      submissionId?: string
-      score: number
-      previousBest?: number | null
-      gapToPrev?: number | null
-      durationMs?: number | null
-      parts?: unknown
-      words?: { word?: string; score: number; dp?: string; startMs?: number; endMs?: number }[]
-      dimensions?: unknown
-    }) {
-      const slide = this.activeSlide()
-      const prev = typeof r.previousBest === 'number' ? r.previousBest : -1
-      const state: 'update' | 'keep' = prev >= 0 && r.score > prev ? 'update' : r.previousBest === null ? 'update' : 'keep'
-      this.onFlowDetail({
-        detail: {
-          score: r.score,
-          prev,
-          durationMs: r.durationMs ?? 0,
-          gapToPrev: r.gapToPrev ?? null,
-          parts: r.parts ?? null,
-          dimensions: r.dimensions ?? null,
-          words: (r.words ?? []) as unknown[],
-          text: slide?.text ?? '',
-          state,
-        },
-      } as unknown as WechatMiniprogram.CustomEvent<never>)
-    },
-
-    /** checked 态点词：底部抽屉展示讯飞的逐词结果（分 + 诊断 + 音标/释义） */
-    async onCheckWordTap(e: WechatMiniprogram.TouchEvent) {
-      const wi = Number(e.currentTarget.dataset.wi)
-      const slide = this.activeSlide()
-      if (!slide) return
-      const scores = this.data.scratch.checkWordScores
-      /** ⚠️ 引擎词表可能与正文字数不一致（多读/漏读）⇒ 必须用对齐表，不能按下标硬套 */
-      const align = alignWordScores(
-        slide.text,
-        scores.map((s: { word?: string }) => s.word ?? ''),
-      )
-      const at = align[wi]
-      const hit = at === null || at === undefined ? null : scores[at]
-      let ipa = ''
-      let meaning = ''
-      let stress = ''
-      try {
-        const detail = await fetchArticleContent(slide.articleId)
-        const w = detail.words?.[wi]
-        if (w) {
-          ipa = w.ipa || ''
-          /**
-           * ⚠️ **释义不用词表那份**（用户 2026-12-05 定：要词典义，不要"这句里的意思"）。
-           *    下面在 setData 之后异步查一次词典补上；这里先留空。
-           */
-          meaning = ''
-          /** ⭐ 句重音：1 重读 / 0 普通 / -1 弱读（词表里按句算的） */
-          stress = w.stress === 1 ? '重读' : w.stress === -1 ? '弱读' : '普通'
-        }
-      } catch {
-        /* 没词表就只显示分数 */
-      }
-      const dpLabel: Record<string, string> = {
-        normal: '发音正常',
-        omission: '漏读',
-        insertion: '多读',
-        repetition: '重复读',
-        mispronunciation: '发音不准',
-      }
-      const score = hit ? Math.round(hit.score) : -1
-      this.setData({
-        checkWordSheet: {
-          visible: true,
-          wi,
-          word: slide.words[wi] ?? '',
-          ipa,
-          meaning: meaning || '查询中…',
-          score,
-          dp: hit ? dpLabel[hit.dp ?? 'normal'] ?? '' : '没有这一词的评分',
-          stress,
-          levelClass: score < 0 ? '' : score >= 80 ? 'cws-score-ok' : 'cws-score-warn',
-          badPhones: hit && Array.isArray((hit as { badPhones?: string[] }).badPhones) ? ((hit as { badPhones?: string[] }).badPhones as string[]) : [],
-          startMs: hit ? Number((hit as { startMs?: number }).startMs ?? 0) : 0,
-          endMs: hit ? Number((hit as { endMs?: number }).endMs ?? 0) : 0,
-        },
-      })
-      /** ⭐ 释义走词典（与浏览态词卡同一条：见 lib/api/dict） */
-      const word = slide.words[wi] ?? ''
-      void lookupWord(word).then(({ entry, error }) => {
-        if (!this.data.checkWordSheet.visible || this.data.checkWordSheet.word !== word) return
-        this.setData({
-          'checkWordSheet.meaning': entry?.senses?.[0] ?? '词典没取到：' + (error || '未知原因'),
-        })
-      })
-    },
-    onCheckWordClose() {
-      this.setData({ 'checkWordSheet.visible': false })
-    },
-
-    /**
-     * ⭐ 覆盖态（recorded / checking / pb）点**空白区域** = 顶栏那颗用户录音按钮的播放/暂停
-     *    （用户 2026-12-04 定：空白区点击等价于点顶部图标）。
-     * ⚠️ 只在这三态生效；录音中/浏览态点空白各有别的含义（录音态由流程吞掉）。
-     */
-    onBlankTap() {
-      const phase = this.data.phase
-      if (phase !== 'recorded' && phase !== 'checking' && phase !== 'pb') return
-      /** 顶部那颗「用户声音」按钮就在本组件里（#voice），直接叫它 */
-      const voice = this.selectComponent('#voice') as { onTap?: () => void } | null
-      voice?.onTap?.()
-    },
-
-    /** 空处理器：给拦截层吞掉触摸事件用 */
-    noop() {},
-
-    // ── 录音→检测四态（页面自绘） ───────────────────────────────
-    /** 开始/刷新录音计时 */
-    startRecTimer() {
-      this.stopRecTimer()
-      this.data.scratch.recStartedAt = Date.now()
-      this.setData({ recTimeText: '00:00' })
-      this.data.scratch.recTimer = setInterval(() => {
-        const secs = Math.floor((Date.now() - this.data.scratch.recStartedAt) / 1000)
-        const mm = String(Math.floor(secs / 60)).padStart(2, '0')
-        const ss = String(secs % 60).padStart(2, '0')
-        this.setData({ recTimeText: mm + ':' + ss })
-      }, 200)
-    },
-    stopRecTimer() {
-      if (this.data.scratch.recTimer !== null) {
-        clearInterval(this.data.scratch.recTimer)
-        this.data.scratch.recTimer = null
-      }
-    },
-    /** 提交后：读回新的能量余额，画「本次检测消耗20%能量，剩余N%」 */
-    async loadCheckingEnergy() {
-      try {
-        await refreshMe()
-      } catch {
-        /* 问不到就只显示消耗，不编余额 */
-      }
-      const e = me.getState().userInfo?.energy
-      const pct = typeof e === 'number' ? Math.max(0, Math.min(100, Math.round(e))) : null
-      this.setData({
-        checkEnergyText: pct === null ? '本次检测消耗20%能量' : '本次检测消耗20%能量，剩余' + pct + '%',
-      })
-    },
-
-    /** 录音音量（0–1）⇒ 驱动底部多重渐变光 */
-    onRecLevel(e: WechatMiniprogram.CustomEvent<{ v: number }>) {
-      const v = Number(e.detail?.v) || 0
-      this.setData({ recLevel: v })
-    },
-
-    /** 录音失败（麦克风没开/权限等）⇒ 复位乐观切过去的「录音中」 */
-    onRecFail() {
-      this.data.scratch.redoPending = false
-      this.stopRecTimer()
-      this.setData({ phase: 'idle' })
-    },
-
-    /** 录音真正开始（麦克风已开）⇒ 切「录音中」并起计时 */
-    onRecStarted() {
-      this.data.scratch.redoPending = false
-      this.startRecTimer()
-      /** ⭐ 新的一把 ⇒ 上一把的逐词颜色作废（否则一开录还挂着上次的红绿） */
-      this.setData({ phase: 'recording', checkArticleId: '', checkWordCls: [], checkEnergyText: '' })
-      void this.loadIpa()
-    },
-    /**
-     * ⭐ 整句 IPA —— 录音 / 已录态显示在**译文的位置**（用户 2026-12-01 定：不做逐词标注）。
-     * 词表来自句子详情（会话级缓存），拼起来就是整句音标。
-     */
-    async loadIpa() {
-      const slide = this.activeSlide()
-      if (!slide) return
-      try {
-        const detail = await fetchArticleContent(slide.articleId)
-        /**
-         * ⚠️ 词表里**每个词的 `ipa` 自带一对斜杠**（如 `/ðə/`），
-         *    所以必须先**剥掉**再拼，最后整句只包一对 ——
-         *    否则会出现「//ðə/ /pɹɪˈsɪpɪtəs/ … /」（用户 2026-12-04 报的那个）。
-         */
-        const ipa = (detail.words ?? [])
-          .map((w) => String(w.ipa ?? '').replace(/^\/+|\/+$/g, '').trim())
-          .filter((x) => !!x)
-          .join(' ')
-        this.setData({ activeIpa: ipa ? '/' + ipa + '/' : '' })
-      } catch {
-        this.setData({ activeIpa: '' })
-      }
-    },
-    /**
-     * ⭐ 顶部「波形 + 时长」＝ 播放/暂停**用户自己的录音**（用户 2026-12-01 定）。
-     *    · 录音中不响应（正在录，不能放）；
-     *    · 正在放 ⇒ 再点一次停掉；
-     *    · `playingMine` 驱动图标状态，播完自动复位。
-     */
-    /** 状态 1：结束录音（用户手动停） */
-    onRecStop() {
-      this.flow()?.stopRecording()
-    },
-    /** 状态 2：× 删除这一段录音 ⇒ 回到 idle */
-    onRecDiscard() {
-      /**
-       * ⚠️ 确认框由 flow 统一弹（onRedo）—— 页面**不再自己弹**，否则会叠两个。
-       *    确认后 flow 丢弃录音并抛 `discarded`，宿主再 toast。
-       */
-      this.stopAllSound()
-      this.flow()?.onRedo()
-    },
-    /** flow 确认丢弃之后：toast 提示（状态由 flow 的 restore 驱动回浏览态） */
-    onRecDiscarded() {
-      this.stopRecTimer()
-      this.setData({ checkArticleId: '', checkWordCls: [], dockPendingText: '' })
-      this.toast('录音已清除')
-    },
-
-      /**
-     * 状态 2：右侧「重录」——清掉当前录音并**直接开始新的一次录音**。
-     * ⚠️ 清完会短暂经过 try 状态：用 redoPending 挡住那一下，避免 phase 闪回浏览态。
-     */
-    onRecRedo() {
-      this.stopAllSound()
-      this.data.scratch.redoPending = true
-      this.startRecTimer()
-      this.setData({ phase: 'recording' })
-      this.flow()?.restartRecording()
-    },
-    /** 状态 2：提交检测 */
-    onRecSubmit() {
-      this.flow()?.onConfirm()
-    },
-    /** 状态 4：确认/保留战绩 ⇒ 回到 idle（结算由 flow 完成） */
-    /**
-     * ⭐⭐ **确认 = 页面自己发请求**（用户 2026-12-03 定）：
-     *    点头立刻置灰 + 转圈 → 调 confirm → 成功后收起面板、重画 pb、toast 饼干；
-     *    失败则恢复按钮并提示。
-     *    ⚠️ 不走 flow 的 onPanelConfirm：待确认入口是页面自己取的状态，
-     *      flow 的缓存里可能没有这一把（那样点了会"没反应"）。
-     */
-    async onCheckConfirm() {
-      if (this.data.checkPanelBusy) return
-      /** ⚠️ 兜底：面板可能是从「待确认」入口开的，而记录里就存着那个 submissionId */
-      const slide = this.activeSlide()
-      const sid =
-        this.data.checkSubmissionId ||
-        (slide ? (me.participationOf(slide.articleId).record?.pendingSubmissionId ?? '') : '')
-      if (!sid) {
-        this.toast('没有可确认的成绩')
-        return
-      }
-      /** ⭐ 确认完要**留在 pb**：flow 的 restore 会抛 try/retry，用这个标记挡住 */
-      this.data.scratch.pbHold = true
-      this.setData({ checkPanelBusy: true })
-      try {
-        const res = await confirmSubmission(sid)
-        /**
-         * ⭐ 确认成功 ⇒ **收起面板 + 切 pb**（用户 2026-12-04 定）：
-         *    ⚠️ 必须在这里显式切 —— 面板可能是从 `checking` 的背后弹出的，
-         *       不切的话关掉面板后底部还停在「口语检测中」。
-         */
-        this.setData({
-          checkPanelBusy: false,
-          checkPanel: { visible: false },
-          phase: 'pb',
-          dockPendingText: '',
-        })
-        /** ⚠️ 让 flow 把本地缓存清掉（它可能还认为这一把待确认） */
-        this.flow()?.onConfirmedExternally()
-        if (slide) {
-          await refreshParticipation(slide.articleId)
-          const rec = me.participationOf(slide.articleId).record
-          if (rec) {
-            this.applyRecordToPb(rec, slide.articleId)
-            this.updatePbRank(slide.articleId)
-          }
-        }
-        /** ⭐ 饼干到账提示 */
-        const earned = Number(res.claimed ?? 0)
-        if (earned > 0) this.toast('+' + earned + '🍪')
-        /** ⭐ 确认成功 ⇒ 告诉页面"这一句检查完了"（能量/连胜由页面自己去查） */
-        this.emitChecked(this.data.checkArticleId || '')
-      } catch {
-        /**
-         * ⭐ 失败 ⇒ **面板不关**、按钮恢复可点，只给一句提示（用户 2026-12-04 定）。
-         *    ⚠️ 保持面板 = 让用户能直接再点一次，不用重新走一遍待确认入口。
-         */
-        this.setData({ checkPanelBusy: false })
-        this.toast('更新战绩失败')
-      }
-    },
-    /**
-     * ⭐ 关闭待确认面板（用户 2026-12-04 定）：
-     *    收起面板 → 回**浏览态**，底部胶囊变成「待确认测评：<分数>」。
-     *    ⚠️ 关闭 ≠ 确认：这一把仍在服务端待确认，胶囊点开还能再确认。
-     *    ⚠️ 确认请求在飞时不可关（按钮侧已挡，这里再兜一层）。
-     */
-    onCheckConfirmClose() {
-      if (this.data.checkPanelBusy) return
-      const slide = this.activeSlide()
-      this.setData({
-        checkPanel: { visible: false },
-        checkPanelBusy: false,
-        phase: 'idle',
-        dockPendingText: this.data.checkScoreText,
-        checkArticleId: '',
-        checkWordCls: [],
-      })
-      /** 拉一次记录：胶囊以记录里的 pendingScore 为准（同时让三态与面板重开都对齐） */
-      if (slide) {
-        void refreshParticipation(slide.articleId).then(() => {
-          const rec = me.participationOf(slide.articleId).record
-          if (this.data.phase !== 'idle') return
-          if (rec?.pendingSubmissionId) {
-            this.setData({
-              dockPendingText:
-                typeof rec.pendingScore === 'number' ? formatScore(rec.pendingScore) : this.data.dockPendingText,
-            })
-          }
-        })
-      }
-    },
-
-    /** pb 态左键：回句子浏览态 */
-    onPbBack() {
-      this.stopAllSound()
-      this.data.scratch.pbHold = false
-      this.setData({ phase: 'idle', checkArticleId: '', checkWordCls: [], checkPanel: { visible: false }, checkHint: '', pbRankText: '' })
-      /** ⭐ 回到浏览态 ⇒ 连胜状态可能刚变（今天第一次参与） */
-      void this.syncStreakAfterParticipate()
-    },
-
-    /**
-     * ⭐⭐ **参与之后刷新连胜图标**（用户 2026-12-06 定）。
-     *
-     * 口径：今天还没参与 ⇒ 灰色火焰；参与后（从 pb 回到浏览态那一刻）⇒ **彩色火焰**，
-     *      天数变化，并 toast「连胜 N 天」。
-     *
-     * ⚠️ 只在**灰 → 彩**这一下 toast（用 `readToday` 的前后对比判断）。
-     *    每次回浏览态都弹一遍会让"连胜"从反馈变成噪音。
-     */
-    syncStreakAfterParticipate(): void {
-      /**
-       * ⭐ 组件只报"这一句的结果可能刚变"（用户 2026-12-06）：
-       *    连胜会不会变、要不要 toast「连胜 N 天」—— 那是页面的账。
-       */
-      this.emitChecked(this.data.checkArticleId || '')
-    },
-
-    /**
-     * pb 态右键：**分享占位**（用户 2026-12-03 定：这里后面是一个分享提示层，
-     * 让用户选「截图分享 / 转发」，先不接系统转发）。
-     */
-    onPbSharePlaceholder() {
-      this.toast('分享功能即将上线')
-    },
-
-    /** pb 态中间键：直接重录（乐观切 recording，见 onRerecord 的说明） */
-    onPbRerecord() {
-      this.stopAllSound()
-      this.data.scratch.pbHold = false
-      this.data.scratch.redoPending = true
-      this.startRecTimer()
-      this.setData({ phase: 'recording', checkPanel: { visible: false } })
-      this.flow()?.open()
-    },
-
-    /** flow 透出这一把的分数/前高/四维 ⇒ 画分数卡 */
-    onFlowDetail(
-      e: WechatMiniprogram.CustomEvent<{
-        submissionId?: string
-        fresh?: boolean
-        score: number
-        prev: number
-        durationMs?: number
-        gapToPrev?: number | null
-        parts: unknown
-        dimensions: unknown
-        words: unknown[]
-        text: string
-        state: 'update' | 'keep'
-      }>,
-    ) {
-      const d = e.detail
-      const { score, prev, parts, words, state, submissionId } = d
-      const fresh = d.fresh === true
-      /**
-       * ⭐ 分数卡用**我们自己算的五项**（韵律 / 短板 / 准确 / 流利 / 完整）——
-       *    与最终分同一套定义（用户 2026-12-02 定）；讯飞的 dimensions 只进快照，不再上屏。
-       */
-      /** ⚠️ 只有**拿到 id** 才覆盖：页面先 setData 的那一个不能被空值抹掉 */
-      if (submissionId) this.setData({ checkSubmissionId: submissionId })
-      const dims = renderParts(parts as never).map((d) => ({
-        key: d.key,
-        label: d.label,
-        value: d.value,
-        pct: Math.round(d.pct),
-      }))
-      /**
-       * ⭐ 逐词上色：**这一把的**分数画在**这一句**的正文上。
-       *    出分卡搬到词块后面之后，阅读顺序是「读过的句子逐词染色 → 分数卡」，
-       *    颜色必须和卡片是同一份分数（同一次 `applyResult`），不能另起一次请求。
-       * ⚠️ 对齐用 `slide.text`，不用事件里的 `text`：正文的 `parts` 就是从 `slide.text`
-       *    切出来的，两边取同一个字符串，下标才对得上。
-       * ⚠️ 只给**分数所属的那一句**上色：补问上一次出分时当前屏可能已经换了句子，
-       *    按 `active` 硬套会把整句染成别人的颜色。
-       */
-      const slide = this.activeSlide()
-      const ownArticle = !!slide && slide.articleId === this.data.flowArticleId
-      const wordCls =
-        ownArticle && Array.isArray(words) ? renderWordColors(slide.text, words as never).map((w) => w.cls) : []
-      this.data.scratch.checkWordScores = Array.isArray(words) ? (words as { word?: string; score: number; dp?: string }[]) : []
-      const prevKnown = Number.isFinite(prev) && prev >= 0
-      const panelBtn =
-        state === 'update'
-          ? '更新战绩：' + (prevKnown ? formatScore(prev) + ' → ' : '') + formatScore(score)
-          : '保留战绩：' + formatScore(prevKnown ? prev : score)
-      const panelViews =
-        ownArticle && Array.isArray(words)
-          ? renderWordColors(slide.text, words as never).map((w) => ({ i: w.i, text: w.text, cls: w.cls }))
-          : []
-      this.setData({
-        checkScore: score,
-        checkScoreText: formatScore(score),
-        checkPrev: prev,
-        checkArticleId: ownArticle ? slide.articleId : '',
-        checkWordCls: wordCls,
-        checkDims: dims,
-        checkHint: state === 'update' ? '' : '本次朗读未突破前高' + formatScore(prev),
-        checkPanelBtn: panelBtn,
-        checkPanelViews: panelViews,
-        checkPanelDur: mmss(Number((e.detail as { durationMs?: number }).durationMs ?? 0)),
-        checkDurMs: Number((e.detail as { durationMs?: number }).durationMs ?? 0),
-        gapToPrev: Number((d as { gapToPrev?: number | null }).gapToPrev ?? 0),
-      })
-      /**
-       * ⭐ **只有本会话刚出分**才自动弹面板；**phase 不动** ——
-       *    checking 的句子页（灰化 + 检测中）继续在面板背后，确认后才切 pb
-       *    （用户 2026-12-03 明确的口径）。
-       *    补问到的旧成绩只在浏览态留「待确认测评」胶囊。
-       */
-      if (fresh) this.setData({ checkPanel: { visible: true }, dockPendingText: '' })
-    },
-    /**
-     * 子组件实例（participate-flow 的公开方法）。
-     * ⚠️ 它已经随底部操作区搬进 `<player>`（B126 第 1 步）—— 页面要穿过组件去拿它的实例，
-     *    这样本页所有 `this.flow()?.xxx()` 的写法与行为都不用改。
-     */
-    flow(): FlowHandle | null {
-      /**
-       * ⚠️ 缓存第一次拿到的实例：页面卸载时子组件可能已经从节点树里摘掉，
-       *    那一刻 `selectComponent('#flow')` 会返回 null —— 而 teardown 还要靠它
-       *    丢掉"录了没提交"的那一段（丢掉的条件写在那边）。
-       */
-      const s = this.data.scratch
-      if (s.flowCmp) return s.flowCmp
-      const cmp = this.selectComponent('#flow') as unknown as FlowHandle | null
-      if (cmp) s.flowCmp = cmp
-      return cmp
-    },
-
-    // ── 点词 ─────────────────────────────────────────────────
-    /**
-     * ⭐ 点句子里的某个词。
-     *
-     * · **pb 态**：底部抽屉展示这一词的讯飞逐词结果（面板在组件里，因为数据全在组件）；
-     * · **其余态**：抛 `wordtap` —— 词典词卡 / 发音归页面（那是弹层，页面保留）。
-     *
-     * ⚠️ 原声正在播时点词**不弹面板**（用户 2026-12-05 定）：播放中词块本来就跟着变色，
-     *    这时弹一张卡会把视线从"读到哪"拽走；用户此刻要的其实是停/继续播放。
-     * ⚠️ 这里**不要**顺手把它转发成"暂停"—— 点词的语义是"查这个词"。
-     */
-    onWordTap(e: WechatMiniprogram.TouchEvent) {
-      /** checked/pb 态点词 = 看这一词的讯飞结果（走底部抽屉），不是浏览态的词典 */
-      if (this.data.phase === 'pb') {
-        void this.onCheckWordTap(e)
-        return
-      }
-      const slide = this.activeSlide()
-      if (!slide) return
-      if (this.data.playingId === slide.articleId && !this.data.paused) return
-      const wi = Number(e.currentTarget.dataset.wi)
-      const raw = slide.words[wi] ?? ''
-      if (!raw) return
-      const clean = raw.replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '') || raw
-      this.triggerEvent('wordtap', { articleId: slide.articleId, word: clean, index: wi })
-    },
-
-    // ── 对外事件（组件 → 页面） ───────────────────────────────
-    /**
-     * ⭐⭐ **主题 / 透明度 / 分类 ⇒ 页面的唯一出口。**
-     *
-     * 页面据此：① 顶栏文字色（`fg`）② 导航标题（`title` = 分类名 / 品牌名）
-     * ③ 分类浮层的高亮（页面把 title 反解成 category）。
-     *
-     * ⚠️ `chrome` / `chromeAnim` 是契约之外的两个字段（**刻意的最小越界**）：
-     *    页面保留 `<nav-bar>`，而"滑动时整段淡出"的手势在组件里 ——
-     *    页面没有别的途径拿到透明度，不传就会变成"顶部导航在滑屏时不跟着淡"。
-     */
-    /**
-     * ⭐ **主题 ⇒ 页面**（用户 2026-12-06 梳理后：配色与"导航该不该淡出"是两件事）。
-     *
-     * · `theme`：这一句的底色/字色 + 标题（页面据此设 nav 的文字色与标题）；
-     * · `chrome`：**导航条该有多透明**（滑动过阈值时整段淡出）。
-     *   ⚠️ 手势在组件里（滑屏是 player 的事），所以它只能由组件报；
-     *      但透明度是**导航条**的属性，不能混进"主题"里 —— 两者变化时机完全不同。
-     */
-    emitTheme() {
-      if (!this.data.scratch.booted) return
-      const title = String(this.data.curCategory || '') || BRAND.name
-      this.triggerEvent('theme', { bg: this.data.activeBg, fg: this.data.activeFg, title })
-    },
-
-    /** 导航条透明度（只由滑动手势驱动） */
-    emitChrome() {
-      if (!this.data.scratch.booted) return
-      this.triggerEvent('chrome', { opacity: this.data.chromeOpacity, anim: this.data.chromeAnim })
-    },
-
-    /**
-     * ⭐ **相位 ⇒ 页面**（页面据此隐藏导航条）。
-     *
-     * 内部只有 5 个值（`idle` / `recording` / `recorded` / `checking` / `pb`），
-     * 对外映射成契约里的名字：
-     *   · `idle` + 首批未就绪 ⇒ `loading`
-     *   · `idle` + 已就绪     ⇒ `browsing`
-     *   · `pb`                ⇒ `personbest`
-     *
-     * ⚠️ 为什么不把"每一屏自己的 loading"也报成 `loading`：那会让页面在
-     *    换屏转圈时把导航条摘掉 —— 现在（以及搬进来之前）换屏时导航条是**留着**的。
-     *    `loading` 只表示"首屏还没有任何可展示内容"。
-     */
-    emitPhase() {
-      if (!this.data.scratch.booted) return
-      const raw = this.data.phase
-      const phase =
-        raw === 'idle' ? (this.data.feedReady ? 'browsing' : 'loading') : raw === 'pb' ? 'personbest' : raw
-      this.triggerEvent('phasechange', { phase })
-    },
-
-    /** ⭐ 首批可展示（或首批明确失败）⇒ 页面收起页面级 loading */
-    emitReady() {
-      this.triggerEvent('ready', {})
-    },
-
-    /** ⭐ 统一吐司（组件内部**不自己** wx.showToast —— 原生吐司每页只有一个） */
-    toast(text: string) {
-      const t = String(text || '')
-      if (t) this.triggerEvent('toast', { text: t })
-    },
-
-    emitChecked(articleId: string): void {
-      this.triggerEvent('checked', { articleId })
-    },
-
-    // ── 对外方法（父级 selectComponent('#player') 调用） ────────
-    /** ⭐ 双击顶栏「回到最新」——页面只转调，定位逻辑都在队列这边 */
-    backToLatest() {
-      const id = this.data.scratch.latestId
-      if (!id) return
-      const at = this.data.slides.findIndex((s) => s.kind === 'story' && s.articleId === id)
-      if (at <= 0 || this.data.cur >= at) return
-      this.jumpTo(at)
-    },
-
-    /**
-     * ⭐ 分享**当前这一句**（带 `articleId`）；没有句子（空态）才退回品牌分享。
-     * ⚠️ 分享面板是系统浮层 ⇒ 先停声音。
-     */
-    takeShareInfo(): { title: string; path: string } {
-      this.stopAllSound()
-      const slide = this.activeSlide()
-      if (slide) {
-        return { title: slide.text, path: '/pages/index/index?articleId=' + slide.articleId }
-      }
-      return { title: BRAND.name + ' · 每天读一句，AI 给你打分', path: '/pages/index/index' }
-    },
-
-    // ── 生命周期（页面 → 组件） ───────────────────────────────
-    /** ⭐ 页面前后台（父级 onShow / onHide 写 `active`） */
-    /**
-     * ⭐ **页面前后台**（用户 2026-12-06：用方法，不占属性）。
-     *    页面在 `onShow` / `onHide` 里调：`selectComponent('#player')?.pageShow()`。
-     * ⚠️ 不叫 play/pause —— 那两个是**音频**语义；这里是"页面活着吗"，
-     *    组件拿它决定**预取/上报/暂停**，永远不会因为 pageShow 就自己开播。
-     */
-    pageShow(): void {
-      this.onActiveProp(true)
-    },
-    pageHide(): void {
-      this.onActiveProp(false)
-    },
-
-    onActiveProp(v: boolean) {
-      /** ⚠️ 首次挂载时这个观察者不一定会触发（默认值与父级一致）⇒ 首次逻辑在 boot() 里 */
-      if (!this.data.scratch.booted) return
-      if (v) this.pageShown()
-      else this.pageHidden()
-    },
-
-    /** 回到本页：只恢复**界面**，不自动续播（恢复只能点句子空白处） */
-    pageShown() {
-      this.restoreChrome()
-      this.syncSlides()
-      void this.fill()
-    },
-
-    /** 离开本页：暂停 + 把"刷到"与下一批备好（切后台也走这里） */
-    pageHidden() {
-      flushSeen()
-      void this.flushViews()
-      void flushBehaviors()
-      void this.prefetchNextBatch()
-      pause()
-    },
-
-    /** 页面卸载：丢掉未提交的录音、断开订阅、停掉声音 */
-    teardown() {
-      flushSeen()
-      const s = this.data.scratch
-      s.destroyed = true
-      s.unsub?.()
-      s.unsub = null
-      s.unsubPlayer?.()
-      s.unsubPlayer = null
+    /** 停掉一切声音（录音前 / 跳二级页前） */
+    stopAllSound(): void {
+      stopPlayer()
       stopAudio()
-      this.stopRecTimer()
-      /** ⚠️ 录音状态不跨页面生命周期：只丢"还没提交"的那一段 */
-      if (this.data.phase === 'recording' || this.data.phase === 'recorded') {
-        this.flow()?.discardRecording()
-      }
     },
 
-    // ── 分类（父级分类浮层 / 收尾屏标签） ─────────────────────
-    /** 父级改了 `category` 属性 ⇒ 重开一条 feed */
-    onCategoryProp(v: string) {
-      if (!this.data.scratch.booted) return
-      const tag = String(v || '')
-      if (tag === String(this.data.curCategory || '')) return
-      this.stopAllSound()
-      /**
-       * ⚠️ 换分类 = 不再受 `locked-id` 约束（"看某一句"与"看某个分类"互斥）：
-       *    `locked-id` 是父级属性，组件改不了它 —— 用内部 unlocked 标记让 loadFirst 放行。
-       */
-      this.setData({ curCategory: tag, unlocked: true, feedError: '' })
-      this.resetFeed()
-      void this.loadFirst()
+    /** 当前这一句的契约对象（播放 / 点词 / 录音面板都读它） */
+    currentInfo(): PlayItemInfo | null {
+      return this.data.scratch.item
     },
 
-    /** 父级换了锁定句 */
-    onLockedProp(v: string) {
-      if (!this.data.scratch.booted) return
-      const id = String(v || '')
-      const s = this.data.scratch
-      if (id === s.lockedHandled) return
-      s.lockedHandled = id
-      /** ⚠️ 父级清掉锁定（换分类）时会同时改 category —— 由那条观察者负责重载 */
-      if (!id) return
-      this.stopAllSound()
-      this.setData({ unlocked: false, feedError: '' })
-      void this.loadLocked(id)
-    },
-
-    /** 收尾屏点一个标签 ⇒ 换分类继续读（内部改；标题经 themechange 推给页面） */
-    onPickCategory(e: WechatMiniprogram.TouchEvent) {
-      this.applyCategory(String(e.currentTarget.dataset.tag ?? ''))
-    },
-
-    applyCategory(tag: string) {
-      const next = String(tag || '')
-      if (next === String(this.data.curCategory || '')) {
-        this.emitTheme()
-        return
-      }
-      this.stopAllSound()
-      /** ⚠️ 收尾屏换分类同理：内部解锁，绕开父级那份 `locked-id` */
-      this.setData({ curCategory: next, unlocked: true, feedError: '' })
-      this.resetFeed()
-      void this.loadFirst()
+    /** 给 WXML 用的"这是第几屏"（调试/分享）—— 不参与逻辑 */
+    currentArticleId(): string {
+      return this.data.scratch.item?.articleId ?? ''
     },
   },
 })

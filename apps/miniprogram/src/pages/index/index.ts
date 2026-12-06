@@ -1,43 +1,42 @@
-import { BRAND, isEnergyPassActive } from '@jushuo/shared'
-
-import { refreshMe } from '../../lib/auth'
-import { fetchTags } from '../../lib/api/client'
-import { lookupWord } from '../../lib/api/dict'
-import { fetchArticleContent } from '../../lib/content'
-import { openJoinPage } from '../../lib/join'
-import * as me from '../../lib/store'
-import { overlayHidden, overlayShown } from '../../lib/overlay-pause'
-import { ROUTES, go } from '../../lib/route'
-
 /**
  * ⭐⭐ **首页 = 导航条 + `<player>` + 弹窗**（B126 第 2 步之后的样子）。
  *
- * 句子滑屏、底部操作区、录音四态、pb、原声渐变光，以及驱动它们的**全部逻辑**
- * （播放列表 / 单句五份数据 / 播放状态机 / 预取 / 缓存 / dock 状态）都搬进了
- * `components/player/`。本页只剩三件事：
+ * 句子滑屏、底部操作区、录音四态、pb、原声渐变光，以及驱动它们的**全部交互逻辑**
+ * 都搬进了 `components/player/`（受控功能组件）；而**数据加载**（播放列表 / 单句五份 /
+ * 音频 / 参与 / 统计 / 收藏 / 提交检测 / 确认战绩）在页面侧的
+ * `pages/index/player-controller.ts` 里。
+ *
+ * 本页只剩三件事：
  *
  *   ① `<nav-bar>`：头像 / 能量环 / 连胜 / 标题 / 下拉；
- *   ② 页面级弹窗：**词卡浮层**（点词）与**分类浮层**（点标题）；
- *   ③ 把 `<player>` 抛上来的事件翻译成"页面级反应"：标题色、能量环动画、
- *      连胜 toast、榜单跳转、吐司。
+ *   ② 页面级弹窗：**词卡浮层**（点词）/ **待确认出分面板** / **pb 逐词抽屉** / **分类浮层**；
+ *   ③ 把 `<player>` 抛上来的事件翻译成"页面级反应"：标题色、能量环动画、连胜 toast、
+ *      榜单跳转、吐司、分享。
  *
- * ⚠️ 本页**不再持有** `slides / cur / activeWord / phase / dock*` 这些字段 ——
- *    两份真相是这一轮重构要消灭的东西。要用就通过 `<player>` 的属性 / 事件 /
- *    `selectComponent('#player')` 的公开方法。
- * ⚠️ 能量 / 连胜的**值也归页面**（导航条要画）：组件算好目标值抛事件，页面负责
- *    环的逐帧动画、火焰灰/彩、以及「连胜 N 天」的 toast。
+ * ⚠️ 本页**不持有** `slides / cur / activeWord / phase / dock*` 这些字段 ——
+ *    两份真相是这一轮重构要消灭的东西。要用就走 `<player>` 的公开方法 / 事件。
  */
+import { BRAND, isEnergyPassActive } from '@jushuo/shared'
 
-/** `<player>` 的公开方法（父级只允许走这几个；其余都在组件内部） */
-interface PlayerHandle {
-  backToLatest(): void
-  takeShareInfo(): { title: string; path: string }
-  playWordAudio(wi: number, word: string): Promise<void>
-}
+import { refreshMe } from '../../lib/auth'
+import { dictAudioUrl, markDictWordKnown } from '../../lib/audio/dict-audio'
+import { speak } from '../../lib/audio/tts'
+import { fetchSubmissionAudio, fetchTags } from '../../lib/api/client'
+import { playAudioUrl, stopAudio } from '../../lib/playback'
+import { lookupWord } from '../../lib/api/dict'
+import { fetchArticleContent } from '../../lib/content'
+import * as me from '../../lib/store'
+import { overlayHidden, overlayShown } from '../../lib/overlay-pause'
+import { ROUTES, go } from '../../lib/route'
+import { ENV } from '../../config'
+import { createPlayerController } from './player-controller'
+import type { CheckSheetData, PlayerController, PlayerHandle, PlayerPbWord } from './player-controller'
 
 /** 页面自己的"不参与渲染"的状态（页面实例字段，与 data 分开） */
 function newScratch() {
   return {
+    /** 播放控制器（数据加载那一半；页面持有） */
+    controller: null as PlayerController | null,
     /** 能量环动画定时器 */
     energyTimer: null as ReturnType<typeof setInterval> | null,
     /** 分类浮层是否已经拉过标签名录 */
@@ -45,54 +44,79 @@ function newScratch() {
     catsLoading: false,
     /** 页面级 loading 的延迟兜底定时器 */
     bootTimer: null as ReturnType<typeof setTimeout> | null,
+    /** 这一轮手势里导航条是否已经淡出过（过阈值 ⇒ 0%，落屏后再恢复） */
+    chromeFaded: false,
+  }
+}
+
+/** 空白的待确认面板（页面 data 的初值 / 关闭时复位） */
+function blankCheckPanel(): CheckSheetData {
+  return {
+    visible: false,
+    scoreText: '',
+    prevText: '',
+    durText: '',
+    dims: [],
+    wordViews: [],
+    btnText: '',
+    hint: '',
+    busy: false,
+    submissionId: '',
+    articleId: '',
+  }
+}
+
+/** 空白的 pb 逐词抽屉 */
+function blankScoreSheet() {
+  return {
+    visible: false,
+    wi: -1,
+    word: '',
+    ipa: '',
+    meaning: '',
+    score: -1,
+    dp: '',
+    stress: '',
+    levelClass: '',
+    badPhones: [] as string[],
+    startMs: 0,
+    endMs: 0,
   }
 }
 
 Page({
   data: {
-    /** 顶部安全区高度（px）—— 页面算一次，既给 nav-bar 也用 player 的 nav-top */
     /** 导航标题（品牌名 / 分类名）—— 由 themechange 的 title 驱动 */
     navTitle: BRAND.name as string,
     /** 当前句主题的前景色 —— nav-bar 的文字色跟着它 */
     activeFg: '#131311',
-    /** 顶栏透明度（滑动淡出）—— 视觉归页面，手势在组件里，经 themechange 传上来 */
+    /** 顶栏透明度（滑动淡出） */
     chromeOpacity: 0,
     chromeAnim: true,
     /** 能量环（0–100）与连胜 */
     energyPct: 0,
     streakDays: 0,
     streakDone: false,
-    /** 从列表点进来锁定的句子（`?articleId=`）；换分类时清空 */
-    lockedId: '',
-    /** 当前分类（空 = 全部）—— 是 `<player>` 的 category 属性的来源 */
+    /** 当前分类（空 = 全部）—— 分类浮层的高亮 + 标题 */
     category: '',
-    /** 页面是否前台（`active` 属性） */
-    /** `<player>` 报上来的相位（browsing / recording / recorded / checking / personbest） */
-    playerPhase: 'loading',
-    /** 导航条是否可见（录音四态 / pb 时收起） */
-    navVisible: true,
-    /** `<player>` 是否已经报过 ready（正常情况下组件挂载后立刻就是 true） */
-    playerReady: false,
-    /**
-     * 页面级 loading 是否真的要画。
-     * ⚠️ 初值 **false**（不画）：句子面板的 loading 由组件自己画（带主题色的那一屏），
-     *    页面这一层只在"组件迟迟没就绪"时才作为兜底出现 —— 否则首帧会先闪一块白底。
-     */
+    /** 当前环境名（错误态里显示：句库空 vs 连错环境一眼可分） */
+    envName: ENV as string,
+    /** ⭐ 喂给 `<player>` 的两个属性（唯一数据通道）；空对象 = 还没有任何一句 */
+    playItemInfo: {} as Record<string, unknown>,
+    playerState: 'loading' as string,
+    /** pb 态点词抽屉的补充数据（逐词结果 / 被采纳录音） */
+    playerPb: null as unknown,
+    /** 页面级 loading（组件迟迟没就绪的兜底） */
     bootLoadVisible: false,
+    /** 句库错误态（页面级：组件里不再自己画） */
+    feedError: '',
+    feedDetail: '',
+    canGoRecommended: false,
     /** 分类选择浮层 */
     catVisible: false,
     catLoading: false,
     cats: [] as { tag: string; count: number }[],
-    /**
-     * 词卡（点词释义）：页面保留的弹窗。
-     * `dict` 是完整词典信息（音标 / 全部义项 / 双语例句），`wi` 是词在句中的下标。
-     */
-    /**
-     * ⚠️ 不参与渲染的内部状态（定时器 / 几个布尔）—— 放 data 只是因为"组件的类型
-     *    不会因自定义实例字段整体退化"；这里**直接改它、不 setData**，所以不会同步给渲染层。
-     * ⚠️ 每实例一份：onLoad 里 `newScratch()` 换掉，别让两个页面实例共享同一个对象。
-     */
-    scratch: newScratch(),
+    /** 词卡（点词释义）：页面保留的弹窗 */
     wordSheet: {
       visible: false,
       text: '',
@@ -108,167 +132,178 @@ Page({
         loaded: false,
       },
     },
+    /** 待确认出分面板（page 侧弹窗） */
+    checkPanel: blankCheckPanel(),
+    /** pb 态点词：逐词结果抽屉 */
+    scoreSheet: blankScoreSheet(),
+    /**
+     * ⚠️ 不参与渲染的内部状态 —— 放 data 只是因为"组件的类型不会因自定义实例字段整体退化"；
+     *    这里直接改它、不 setData，所以不会同步给渲染层。每实例一份（onLoad 里换掉）。
+     */
+    scratch: newScratch(),
   },
 
   onLoad(options?: Record<string, string | undefined>) {
     this.data.scratch = newScratch()
+    const controller = createPlayerController({
+      setData: (patch: Record<string, unknown>) => {
+        this.setData(patch)
+        /** 首屏一旦有可展示内容（或明确失败）就撤掉页面级 loading 兜底 */
+        const settled = patch.playerState === 'browsing' || !!patch.feedError
+        if (settled) {
+          const s = this.data.scratch
+          if (s.bootTimer !== null) {
+            clearTimeout(s.bootTimer)
+            s.bootTimer = null
+          }
+          if (this.data.bootLoadVisible) this.setData({ bootLoadVisible: false })
+        }
+        if (patch.feedError) {
+          /** 锁定模式失败时给"回到推荐"的出口 */
+          const controller = this.data.scratch.controller
+          this.setData({ canGoRecommended: controller ? controller.isLocked() : false })
+        }
+      },
+      player: () => this.selectComponent('#player') as PlayerHandle | null,
+      toast: (text: string) => {
+        if (text) wx.showToast({ title: text, icon: 'none' })
+      },
+      checked: () => {
+        void this.onChecked()
+      },
+      showCheckSheet: (d: CheckSheetData) => {
+        /** 浮层暂停由 check-sheet 自己登记（lib/overlay-pause），页面不重复登记 */
+        this.setData({ checkPanel: d })
+      },
+      updateCheckSheet: (patch: Partial<CheckSheetData>) => {
+        this.setData({ checkPanel: { ...this.data.checkPanel, ...patch } })
+      },
+      hideCheckSheet: () => {
+        this.setData({ checkPanel: blankCheckPanel() })
+      },
+    })
+    this.data.scratch.controller = controller
     /**
-     * ⭐ 顶部安全区在这里算一次：nav-bar 与 `<player>`（nav-top 属性）都用它。
-     * ⚠️ 必须在首帧之前 setData —— 组件 attached 时拿到的 nav-top 就是这里写的值。
-     */
-    /** ⭐ 支持 `?articleId=`（锁定到这一句）；没有参数就是正常的推荐流 */
-    const lockedId = typeof options?.articleId === 'string' ? options.articleId : ''
-    this.setData({ ...(lockedId ? { lockedId } : {}) })
-    /**
-     * ⭐ 页面级 loading 是**兜底**，不是常规路径：1.2s 内组件还没报 ready 才画出来。
-     *    ⚠️ 直接按 `!playerReady` 画的话，首帧（组件还没挂载）会先闪一块白底 ——
-     *       而真正该看到的是组件自己那块带主题色的 loading 屏。
+     * ⭐ 页面级 loading 是**兜底**：1.2s 内还没有任何可展示内容才画出来。
+     *    正常路径上句子面板的 loading（带主题色那一屏）由组件自己画。
      */
     this.data.scratch.bootTimer = setTimeout(() => {
       this.data.scratch.bootTimer = null
-      if (!this.data.playerReady) this.setData({ bootLoadVisible: true })
+      if (this.data.playerState === 'loading') this.setData({ bootLoadVisible: true })
     }, 1200)
+    controller.onLoad(options)
   },
 
-  /**
-   * ⭐ **前后台用方法告诉组件**（用户 2026-12-06：不需要 `active` 属性）。
-   * ⚠️ `pageShow` **不会**自动续播：组件只做"恢复界面 + 预取"，声音仍等用户点。
-   */
-  /** ⭐ 组件实例（方法调用入口；取不到就静默跳过） */
-  player(): {
-    pageShow?: () => void
-    pageHide?: () => void
-    backToLatest?: () => void
-    takeShareInfo?: () => unknown
-    playWordAudio?: (wi: number, word: string) => void
-  } | null {
-    return this.selectComponent('#player') as never
-  },
-
-    onShow() {
-    this.player()?.pageShow?.()
+  onShow() {
+    this.data.scratch.chromeFaded = false
+    this.setData({ chromeOpacity: 1, chromeAnim: true })
+    this.data.scratch.controller?.onShow()
   },
 
   onHide() {
-    this.player()?.pageHide?.()
+    this.data.scratch.controller?.onHide()
+  },
+
+  onUnload() {
+    const s = this.data.scratch
+    if (s.bootTimer !== null) clearTimeout(s.bootTimer)
+    s.bootTimer = null
+    if (s.energyTimer !== null) clearInterval(s.energyTimer)
+    s.energyTimer = null
+    this.data.scratch.controller?.onUnload()
+    this.data.scratch.controller = null
+    overlayHidden()
   },
 
   // ── `<player>` 的事件接线 ────────────────────────────────────
   /**
-   * ⭐ 首批可展示 ⇒ 收起页面级 loading。
-   * ⚠️ 正常情况下这一层根本看不到：句子面板的 loading 是**组件自己画**的
-   *    （带主题色的 loading 屏），页面级 loading 只是最后一道兜底。
+   * ⭐ **手势跟手 ⇒ 导航条淡出**（用户 2026-12-04 定：过阈值做一次整段淡出）。
+   * ⚠️ 手势在组件里，导航条在页面上 —— 这是两个"交互"之间唯一需要传的一件事。
    */
-  onPlayerReady() {
-    if (this.data.scratch.bootTimer !== null) {
-      clearTimeout(this.data.scratch.bootTimer)
-      this.data.scratch.bootTimer = null
-    }
-    if (!this.data.playerReady) this.setData({ playerReady: true, bootLoadVisible: false })
+  onTouchMove(e: WechatMiniprogram.CustomEvent) {
+    const d = (e.detail || {}) as { offset?: number }
+    const offset = Math.abs(Number(d.offset) || 0)
+    if (offset < 40) return
+    if (this.data.scratch.chromeFaded) return
+    this.data.scratch.chromeFaded = true
+    this.setData({ chromeOpacity: 0, chromeAnim: true })
   },
 
-  /**
-   * ⭐ 主题变化 ⇒ 顶栏文字色 + 导航标题（+ 分类的高亮）+ 顶栏透明度。
-   *
-   * ⚠️ `title` 是"当前分类名 / 品牌名"：收尾屏点标签换分类时也走这一条，
-   *    所以页面要把它反解回 `category`（组件内部也有一份），否则分类浮层的
-   *    高亮会停在旧分类上。
-   * ⚠️ `chrome` / `chromeAnim` 是契约之外的两个字段 —— 页面保留了 `<nav-bar>`，
-   *    而滑屏淡出的手势在组件里，没有这两个值顶栏就不会跟着淡。
-   */
-  /**
-   * ⭐⭐ **组件只说"这一句检查完了"，能量/连胜是页面的账**（用户 2026-12-06）。
-   *
-   * 页面做三件事（都在导航条这一侧）：
-   *   ① `refreshMe()` 把 `/me` 拉新（能量、连胜、readToday 都在里面）；
-   *   ② 用新值刷新导航（能量环 + 火焰灰/彩）；
-   *   ③ 只在**灰 → 彩**那一下 toast「连胜 N 天」——
-   *      每次检查完都弹会让"连胜"从反馈变成噪音。
-   */
-  async onPlayerChecked(): Promise<void> {
-    const wasDone = this.data.streakDone
-    try {
-      await refreshMe()
-    } catch {
+  /** ⭐ 落到新的一屏 ⇒ 导航条淡回 100%，并把换句意图交给控制器 */
+  onSweeped(e: WechatMiniprogram.CustomEvent) {
+    this.restoreChrome()
+    this.data.scratch.controller?.onSweeped((e.detail || {}) as never)
+  },
+
+  /** ⭐ 原声开始播 ⇒ 顶栏 / 底部一定显示 */
+  onAudioPlaying() {
+    this.restoreChrome()
+  },
+
+  /** ⭐ 暂停（保留位置）⇒ 只做行为埋点 */
+  onAudioPause(e: WechatMiniprogram.CustomEvent) {
+    this.data.scratch.controller?.onAudioPause((e.detail || {}) as never)
+  },
+
+  onAudioStop() {
+    /* 清理播放态由组件自己负责；页面无需动作（保留事件是为了契约完整） */
+  },
+
+  onLoading(e: WechatMiniprogram.CustomEvent) {
+    const d = (e.detail || {}) as { articleId?: string }
+    void d
+    /** 组件开始等这一句的数据 —— 真正的拉取在控制器里，这里只保证导航条是恢复态 */
+  },
+
+  /** ⭐ 组件的统一事件入口（statechange：六态 + 交互意图） */
+  onStateChange(e: WechatMiniprogram.CustomEvent) {
+    const d = (e.detail || {}) as Record<string, unknown> & { kind?: string }
+    if (d.kind === 'board') {
+      const articleId = String(d.articleId || '')
+      if (articleId) void go(ROUTES.leaderboard.url + '?articleId=' + encodeURIComponent(articleId))
       return
     }
-    this.syncNav()
-    if (wasDone || !this.data.streakDone) return
-    wx.showToast({ title: '连胜 ' + Math.max(1, this.data.streakDays) + ' 天', icon: 'none' })
+    this.data.scratch.controller?.onStateChange(d)
   },
 
-  /** 把 store 里的能量 / 连胜算进导航条（页面自己的事） */
-  syncNav(): void {
-    const user = me.getState().userInfo as
-      | { energy?: number; energyInfiniteUntil?: string | null; streak?: { streakDays?: number; readToday?: boolean } }
-      | null
-    const pct = isEnergyPassActive(user?.energyInfiniteUntil)
-      ? 100
-      : typeof user?.energy === 'number'
-        ? Math.max(0, Math.min(100, Math.round(user.energy)))
-        : 0
-    this.setData({
-      energyPct: pct,
-      streakDays: Number(user?.streak?.streakDays ?? 0),
-      streakDone: !!user?.streak?.readToday,
-    })
-  },
-
-  onPlayerTheme(e: WechatMiniprogram.CustomEvent) {
+  /** ⭐ 主题变化 ⇒ 顶栏文字色 + 导航标题 */
+  onThemeChange(e: WechatMiniprogram.CustomEvent) {
     const d = (e.detail || {}) as { bg?: string; fg?: string; title?: string }
     const patch: Record<string, unknown> = {}
     if (typeof d.fg === 'string' && d.fg && d.fg !== this.data.activeFg) patch.activeFg = d.fg
     if (typeof d.title === 'string' && d.title) {
       if (d.title !== this.data.navTitle) patch.navTitle = d.title
+      /** 收尾屏点标签换分类也走这条 ⇒ 页面要把 title 反解回 category（浮层高亮要跟上） */
       const cat = d.title === BRAND.name ? '' : d.title
       if (cat !== this.data.category) patch.category = cat
     }
     if (Object.keys(patch).length > 0) this.setData(patch)
+    /** 新的一句已经落定 ⇒ 导航条恢复 */
+    this.restoreChrome()
   },
 
-  /**
-   * ⭐ **导航条透明度**（滑动过阈值时整段淡出）。
-   * ⚠️ 与 `theme` 分开：手势在组件里，但透明度是导航条自己的属性，
-   *    两者的变化时机完全不同（配色随句子变，透明度随手指变）。
-   */
-  onPlayerChrome(e: WechatMiniprogram.CustomEvent) {
-    const d = (e.detail || {}) as { opacity?: number; anim?: boolean }
-    const patch: Record<string, unknown> = {}
-    if (typeof d.opacity === 'number' && d.opacity !== this.data.chromeOpacity) patch.chromeOpacity = d.opacity
-    if (typeof d.anim === 'boolean' && d.anim !== this.data.chromeAnim) patch.chromeAnim = d.anim
-    if (Object.keys(patch).length > 0) this.setData(patch)
-  },
-
-  /** ⭐ 相位变化 ⇒ 录音四态 / pb 时收起导航条 */
-  onPlayerPhase(e: WechatMiniprogram.CustomEvent) {
-    const phase = String((e.detail as { phase?: string } | undefined)?.phase || '')
-    if (!phase || phase === this.data.playerPhase) return
-    const prev = this.data.playerPhase
-    this.setData({
-      playerPhase: phase,
-      navVisible: phase === 'browsing' || phase === 'loading',
-    })
-    /**
-     * ⚠️ 从 pb 回到浏览态时**不再需要任何标记**（用户 2026-12-06）：
-     *    组件抛的是统一的 `checked`，页面在 `onPlayerChecked` 里自己比对
-     *    `streakDone` 的"灰 → 彩"决定要不要 toast。
-     */
-    void prev
-  },
-
-  /**
-   * ⭐ 点词 ⇒ 打开词卡浮层（词典 / 发音都在页面这一侧）。
-   *
-   * ⚠️ 词表只用来补 IPA / tip（**不全**，且下标可能对不上）——
-   *    卡片主体是词典，拿不到词表也照样查。
-   * ⚠️ 浮层出来 ⇒ `overlayShown()`（暂停原声）；关掉不自动续播。
-   */
-  async onPlayerWord(e: WechatMiniprogram.CustomEvent) {
+  /** ⭐ 点词：pb 态看逐词结果，其余态打开词典词卡 */
+  onWordTap(e: WechatMiniprogram.CustomEvent) {
     const d = (e.detail || {}) as { articleId?: string; word?: string; index?: number }
     const articleId = String(d.articleId || '')
     const clean = String(d.word || '')
     if (!articleId || !clean) return
     const wi = Number(d.index)
+    if (this.data.playerState === 'personalBest') {
+      this.openScoreSheet(wi)
+      return
+    }
+    void this.openWordSheet(articleId, clean, wi)
+  },
+
+  /** 导航条恢复 100% */
+  restoreChrome(): void {
+    this.data.scratch.chromeFaded = false
+    if (this.data.chromeOpacity !== 1) this.setData({ chromeOpacity: 1, chromeAnim: true })
+  },
+
+  // ── 词卡（词典）─────────────────────────────────────────────
+  async openWordSheet(articleId: string, clean: string, wi: number): Promise<void> {
     overlayShown()
     this.setData({
       wordSheet: {
@@ -298,7 +333,6 @@ Page({
     this.setData({ 'wordSheet.ipa': ipa, 'wordSheet.tip': tip })
     /** ② 词典（卡片主体） */
     void lookupWord(clean).then(({ entry, error }) => {
-      /** ⚠️ 期间用户可能已经关了 / 换了词 ⇒ 只更新还停在同一个词上的那一次 */
       if (!this.data.wordSheet.visible || this.data.wordSheet.text !== clean) return
       if (!entry) {
         this.setData({ 'wordSheet.meaning': '词典没取到：' + (error || '未知原因') })
@@ -323,47 +357,116 @@ Page({
     overlayHidden()
   },
 
-  /**
-   * ⭐ 词卡里那颗喇叭 = 这个词的发音。
-   * ⚠️ 它要走**播放单元**（词典音 / 标准音切片 / 插件兜底三级来源都在组件里），
-   *    页面只负责转调和错误提示。
-   */
+  /** ⭐ 词卡里那颗喇叭 = 这个词的发音（词典音 → 插件兜底） */
   onWordSpeak() {
-    const { text: word, wi } = this.data.wordSheet
-    const player = this.selectComponent('#player') as unknown as PlayerHandle | null
-    const p = player?.playWordAudio(wi, word)
-    if (!p) return
-    void p.catch((err: Error) => {
-      wx.showToast({ title: err?.message || '这个词的发音取不到', icon: 'none', duration: 2500 })
+    void this.playWord(this.data.wordSheet.text)
+  },
+
+  async playWord(word: string): Promise<void> {
+    const clean = String(word || '')
+    if (!clean) return
+    stopAudio()
+    const dictUrl = dictAudioUrl(clean, 1)
+    if (dictUrl) {
+      try {
+        await playAudioUrl(dictUrl, '词典发音', () => {})
+        markDictWordKnown(clean)
+        return
+      } catch {
+        /* 词典没这条 / 网络 / 白名单 ⇒ 下一步 */
+      }
+    }
+    const file = await speak(clean)
+    if (file) await playAudioUrl(file, '插件发音', () => {})
+  },
+
+  // ── pb 逐词抽屉 ─────────────────────────────────────────────
+  openScoreSheet(wi: number): void {
+    const controller = this.data.scratch.controller
+    const word: PlayerPbWord | null = controller?.wordAt(wi) ?? null
+    if (!word) {
+      this.setData({ scoreSheet: { ...blankScoreSheet(), visible: true, wi } })
+      return
+    }
+    const dpLabel: Record<string, string> = {
+      normal: '发音正常',
+      omission: '漏读',
+      insertion: '多读',
+      repetition: '重复读',
+      mispronunciation: '发音不准',
+    }
+    const score = word.score
+    this.setData({
+      scoreSheet: {
+        visible: true,
+        wi,
+        word: word.word,
+        ipa: word.ipa,
+        meaning: '查询中…',
+        score,
+        dp: word.dp ? (dpLabel[word.dp] ?? word.dp) : '没有这一词的评分',
+        stress: word.stress,
+        levelClass: score < 0 ? '' : score >= 80 ? 'cws-score-ok' : 'cws-score-warn',
+        badPhones: word.badPhones,
+        startMs: word.startMs,
+        endMs: word.endMs,
+      },
+    })
+    /** ⭐ 释义走词典（与浏览态词卡同一条：见 lib/api/dict） */
+    const clean = word.word
+    void lookupWord(clean).then(({ entry, error }) => {
+      if (!this.data.scoreSheet.visible || this.data.scoreSheet.word !== clean) return
+      this.setData({
+        'scoreSheet.meaning': entry?.senses?.[0] ?? '词典没取到：' + (error || '未知原因'),
+      })
     })
   },
 
-  /**
-   * ⭐ 点「N 人朗读」/名次 ⇒ 跳独立榜单页（页面负责导航）。
-   * ⚠️ 组件在抛事件前已经把原声暂停了（跳二级页不带着声音走）。
-   */
-  onPlayerParticipants(e: WechatMiniprogram.CustomEvent) {
-    const articleId = String((e.detail as { articleId?: string } | undefined)?.articleId || '')
-    if (!articleId) return
-    void go(ROUTES.leaderboard.url + '?articleId=' + encodeURIComponent(articleId))
+  onScoreClose() {
+    this.setData({ 'scoreSheet.visible': false })
   },
 
-  /** ⭐ 组件内部不弹原生吐司（每页只有一个），统一由页面弹 */
-  onPlayerToast(e: WechatMiniprogram.CustomEvent) {
-    const text = String((e.detail as { text?: string } | undefined)?.text || '')
-    if (text) wx.showToast({ title: text, icon: 'none' })
+  /** ⭐ 「听我这一遍」—— 只播这个词在我录音里的那一段 */
+  async onScorePlayMine() {
+    const { startMs, endMs, word } = this.data.scoreSheet
+    if (!(endMs > startMs)) {
+      wx.showToast({ title: '这一遍没有分段录音', icon: 'none' })
+      return
+    }
+    const sid = (this.data.playerPb as { submissionId?: string } | null)?.submissionId ?? ''
+    if (!sid) {
+      wx.showToast({ title: '这一遍没有分段录音', icon: 'none' })
+      return
+    }
+    try {
+      const r = await fetchSubmissionAudio(sid)
+      const src = r.audio?.src
+      if (!src) throw new Error('录音已经不在了')
+      stopAudio()
+      await playAudioUrl(src, '我的发音', () => {}, { startMs, endMs })
+    } catch (err) {
+      wx.showToast({ title: (err as Error).message || '放不出来', icon: 'none' })
+    }
   },
 
-  /** ⭐ 未加入句拼时把用户送去加入页（当前由 participate-flow 内部处理，这里兜底） */
-  onPlayerNeedLogin() {
-    openJoinPage()
+  /** ⭐ 「听标准」—— 与词卡那颗喇叭同一条链路 */
+  onScorePlayStd() {
+    void this.playWord(this.data.scoreSheet.word)
+  },
+
+  // ── 待确认出分面板 ──────────────────────────────────────────
+  onCheckConfirm() {
+    this.data.scratch.controller?.confirmCheck()
+  },
+
+  onCheckClose() {
+    this.data.scratch.controller?.closeCheck()
   },
 
   // ── 顶栏 ────────────────────────────────────────────────────
-  /** 双击顶栏「回到最新」→ 交给组件定位（只有它知道队列与窗口裁剪） */
+  /** 双击顶栏「回到最新」→ 控制器定位到最近一批的首句 */
   onBackToLatest() {
-    const player = this.selectComponent('#player') as unknown as PlayerHandle | null
-    player?.backToLatest()
+    this.data.scratch.controller?.backToLatest()
   },
 
   async onOpenCategory() {
@@ -392,7 +495,7 @@ Page({
   /**
    * ⭐ 选一个分类 ⇒ 标题变成分类名，整条 feed 只放这个标签的句子。
    * ⚠️ 换分类会清掉 `?articleId=` 的锁定（"看某一句"与"看某个分类"互斥）。
-   * ⚠️ 真正的重载在组件里（`category` 属性的观察者），页面只改属性。
+   * ⚠️ 真正的重载在控制器里（`setCategory`），页面只改导航显示。
    */
   onPickCategory(e: WechatMiniprogram.TouchEvent) {
     const tag = String(e.currentTarget.dataset.tag ?? '')
@@ -400,7 +503,8 @@ Page({
       this.onCloseCategory()
       return
     }
-    this.setData({ category: tag, navTitle: tag || BRAND.name, lockedId: '' })
+    this.setData({ category: tag, navTitle: tag || BRAND.name })
+    this.data.scratch.controller?.setCategory(tag)
     this.onCloseCategory()
   },
 
@@ -427,14 +531,60 @@ Page({
     }, stepMs)
   },
 
+  /** 把 store 里的能量 / 连胜算进导航条（页面自己的事） */
+  syncNav(): void {
+    const user = me.getState().userInfo as
+      | { energy?: number; energyInfiniteUntil?: string | null; streak?: { streakDays?: number; readToday?: boolean } }
+      | null
+    const pct = isEnergyPassActive(user?.energyInfiniteUntil)
+      ? 100
+      : typeof user?.energy === 'number'
+        ? Math.max(0, Math.min(100, Math.round(user.energy)))
+        : 0
+    this.setData({
+      energyPct: pct,
+      streakDays: Number(user?.streak?.streakDays ?? 0),
+      streakDone: !!user?.streak?.readToday,
+    })
+  },
+
+  /**
+   * ⭐⭐ **一句检查完了 ⇒ 能量 / 连胜是页面的账**（用户 2026-12-06）：
+   *   ① `refreshMe()` 把 `/me` 拉新；② 用新值刷新导航；
+   *   ③ 只在灰 → 彩那一下 toast「连胜 N 天」。
+   */
+  async onChecked(): Promise<void> {
+    const wasDone = this.data.streakDone
+    try {
+      await refreshMe()
+    } catch {
+      return
+    }
+    this.syncNav()
+    if (wasDone || !this.data.streakDone) return
+    wx.showToast({ title: '连胜 ' + Math.max(1, this.data.streakDays) + ' 天', icon: 'none' })
+  },
+
+  // ── 错误态 / 重试 ──────────────────────────────────────────
+  onRetryFeed() {
+    this.setData({ feedError: '', feedDetail: '' })
+    this.data.scratch.controller?.retryFeed()
+  },
+
+  onGoRecommended() {
+    this.setData({ feedError: '', feedDetail: '', canGoRecommended: false })
+    this.data.scratch.controller?.goRecommended()
+  },
+
   /**
    * ⭐ 分享：**分享当前这一句**（带 `articleId`），点开的人直接停在这一句上；
    *    没有句子（空态）才退回品牌分享。
-   * ⚠️ 当前句与"停声音"都在组件里，页面只转调它的公开方法。
    */
   onShareAppMessage() {
     const player = this.selectComponent('#player') as unknown as PlayerHandle | null
-    if (player) return player.takeShareInfo()
+    player?.pause?.()
+    const controller = this.data.scratch.controller
+    if (controller) return controller.shareInfo()
     return { title: BRAND.name + ' · 每天读一句，AI 给你打分', path: '/pages/index/index' }
   },
 })

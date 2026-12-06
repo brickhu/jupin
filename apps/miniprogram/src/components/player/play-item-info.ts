@@ -7,9 +7,25 @@
  *
  * ⚠️ 这里**只做形状转换**，不读 store、不发请求、不碰 `wx`：
  *    数据怎么来是调用方的事（`lib/play-item.ts` 的 `loadPlayItemInfo` 负责取）。
+ *
+ * ## 契约之外的三个可选块（**都有明确的"为什么非它不可"**）
+ *
+ * 文档 §2.1 的字段只覆盖"浏览态"要画的东西。实际界面上还有三块**只有外部知道**的内容，
+ * 而组件**没有第二根属性**能送进来（用户 2026-12-06：属性只能有 `playItemInfo` / `state`）：
+ *
+ * | 可选块 | 谁要 | 为什么不能由组件自己取 |
+ * |---|---|---|
+ * | `pb` | 出分态（最佳战绩）的分数卡 / 逐词上色 / 录音地址 | 参与记录是数据层（组件禁止 import） |
+ * | `ending` | 全部读完之后那一屏（本库 N 句 / 标签名录） | 标签名录与队列计数属于播放列表（外部持有） |
+ * | `recording` | 已录态 / 检测中那一颗"听我这一遍" | 本机录音路径从组件上传给外部后，外部才是它的所有者 |
+ *
+ * 另外 `title` 是 `onThemeChange.title` 的来源（导航标题 = 分类名 / 品牌名）——
+ * 分类属于外部（数据加载按分类过滤），组件无从得知。
+ *
+ * ⚠️ 这些字段**全部可选**：不传时组件按"没有这块界面"渲染（而不是猜一个默认值）。
  */
 
-/** 一个字幕主题（由内容 id 推导或服务端给出） */
+/** 一句的主题（由内容 id 推导或服务端给出） */
 export interface PlayItemTheme {
   bg: string
   fg: string
@@ -37,6 +53,52 @@ export interface PlayItemStats {
   favorites: number | null
 }
 
+/** 分数卡的一项（**外部已经渲染成可显示的值**，组件只摆位置） */
+export interface PlayItemScoreDim {
+  key: string
+  label: string
+  value: string
+  pct: number
+}
+
+/**
+ * pb（最佳战绩）那块界面的数据 —— 外部从**参与记录**里拼好（唯一数据源）。
+ *
+ * ⚠️ 逐词上色 / 分数卡都**预渲染**成字符串/类名：
+ *    组件不 import `renderParts` / `renderWordColors`（那属于"这数据长什么样"），
+ *    它只负责"把这份数据摆到句子上"。
+ */
+export interface PlayItemPb {
+  bestScore: number
+  scoreText: string
+  dims: PlayItemScoreDim[]
+  /** 与 `words` 一一对应的逐词类名（`lib/word-colors` 的产物） */
+  wordClasses: string[]
+  /** 被采纳那一段录音的时长（毫秒） */
+  durationMs: number
+  /** 被采纳那一段录音的可播地址（空 = 没有） */
+  audioSrc: string
+  /** 底部提示："位列第 N/M" */
+  rankText: string
+  /** 距前一名还差几分（0 = 已是第一 / 未知） */
+  gapToPrev: number
+}
+
+/** 读完全部句子之后的收尾屏（标签名录 + 两个计数） */
+export interface PlayItemEnding {
+  /** 本库一共几句 */
+  total: number
+  /** 本次队列给了几句 */
+  count: number
+  tags: { tag: string; count: number }[]
+}
+
+/** 本机录音的可播信息（已录 / 检测中播放用） */
+export interface PlayItemRecording {
+  src: string
+  durationMs: number
+}
+
 /**
  * ⭐ **当前这一句的完整信息** —— `<player playItemInfo>` 的唯一形态。
  *
@@ -62,6 +124,16 @@ export interface PlayItemInfo {
   fav: boolean
   /** 字号（rpx）—— 由正文长度分档算好传进来，组件不自己算 */
   fontRpx: number
+  /** `onThemeChange.title` 的来源（分类名 / 品牌名）；'' = 不更新标题 */
+  title?: string
+  /** 逐词音标（与 `words` 一一对应；录音面板显示用，缺省 = 不显示音标） */
+  wordIpas?: string[]
+  /** pb（最佳战绩）界面数据 —— 只有 `state='personalBest'` 时用 */
+  pb?: PlayItemPb | null
+  /** 收尾屏数据 —— 有它时这一屏就是收尾屏（其余字段无意义） */
+  ending?: PlayItemEnding | null
+  /** 本机录音（已录 / 检测中播放用） */
+  recording?: PlayItemRecording | null
 }
 
 /** 构造 `PlayItemInfo` 的入参（缺省值在这里补齐，避免各处各写一份默认） */
@@ -78,6 +150,11 @@ export interface PlayItemInput {
   avatars?: string[]
   fav?: boolean
   fontRpx?: number
+  title?: string
+  wordIpas?: string[]
+  pb?: PlayItemPb | null
+  ending?: PlayItemEnding | null
+  recording?: PlayItemRecording | null
 }
 
 /**
@@ -111,6 +188,11 @@ export function buildPlayItemInfo(input: PlayItemInput): PlayItemInfo {
     avatars: Array.isArray(input.avatars) ? input.avatars.slice(0, 4) : [],
     fav: input.fav === true,
     fontRpx: typeof input.fontRpx === 'number' ? input.fontRpx : 0,
+    title: typeof input.title === 'string' ? input.title : '',
+    wordIpas: Array.isArray(input.wordIpas) ? input.wordIpas.slice() : [],
+    pb: input.pb ?? null,
+    ending: input.ending ?? null,
+    recording: input.recording ?? null,
   }
 }
 

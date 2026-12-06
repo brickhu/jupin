@@ -1,6 +1,6 @@
 # `<player>` v2 —— 受控功能组件（设计稿）
 
-> 状态：**待实施**（2026-12-06 定稿方向）。本文档替代 v1 的接口部分。
+> 状态：**已实施**（2026-12-06 定稿方向；同日落地 —— 实施注记见 §10）。本文档替代 v1 的接口部分。
 > 目标一句话：**把「数据加载」与「交互逻辑」彻底拆开** —— 组件只做交互与渲染，
 > 数据由外部注入，事件只上报"发生了什么"。
 
@@ -215,3 +215,47 @@ type PlayerEvent =
 | 4 | 删除组件内残留的数据层 import；`pnpm check` + 真机回归 | 中 |
 
 ⚠️ 每步都要保持 `dist` 可运行；**不允许**出现"组件和控制器都在加载数据"的中间态超过一步。
+
+---
+
+## 10. 实施注记（2026-12-06 落地时的事实）
+
+### 10.1 落地物
+
+| 角色 | 文件 |
+|---|---|
+| 受控组件 | `apps/miniprogram/src/components/player/player.ts`（+ `play-item-info.ts` 数据契约） |
+| 数据加载 | `apps/miniprogram/src/pages/index/player-controller.ts`（页面持有） |
+| 页面 | `apps/miniprogram/src/pages/index/index.ts`（导航条 + 弹窗 + 事件接线） |
+
+### 10.2 事件名按微信规范用小写
+
+`triggerEvent` 的名字是 **`touchmove` / `sweeped` / `audioplaying` / `audiopause` /
+`audiostop` / `loading` / `statechange` / `themechange` / `wordtap`**（WXML 里
+`bind:sweeped="onSweeped"`）；文档表格里的 `onTouchMove` 等是**页面侧处理器名**。
+（微信 WXML 的事件绑定名会被小写化，自定义事件用大写开头在真机上不可靠。）
+
+### 10.3 `PlayItemInfo` 上三个可选块（属性只有 2 个 ⇒ 只能挂在这里）
+
+`pb` / `ending` / `recording` 以及 `title`、`wordIpas` 是 §2.1 之外的可选字段：
+
+- `pb`：出分态（pb）的分数卡 / 逐词染色 / 被采纳录音 —— 数据源是参与记录，属于数据层；
+- `ending`：全部读完后的收尾屏（本库 N 句 / 标签名录）—— 播放列表由外部持有；
+- `recording`：已录 / 检测中"听我这一遍"的本机录音路径（外部才是它的所有者）；
+- `title`：`onThemeChange.title` 的来源（分类名 / 品牌名）；
+- `wordIpas`：录音面板的逐词音标。
+
+它们**全部可选**，不传就按"没有这块界面"渲染。
+
+### 10.4 已知妥协（与 v1 的差异）
+
+1. **提交检测的编排搬进了页面控制器**，但又把 `participate-flow`（1182 行）整块留在仓库里
+   不再被引用（它的状态机逻辑被移植进控制器）；竞技场/朗读页若以后还要用，需要重新接。
+2. `onStateChange` 的 `kind` 在文档的 5 种之外增加了 4 种 UI 意图：
+   `category`（收尾屏点标签）/ `pending`（点待确认胶囊）/ `share`（pb 分享占位）/
+   `board`（点「N 人朗读」跳榜单）—— 文档的事件清单没有承载这些意图的通道。
+3. 检测中的能量提示是固定文案「本次检测消耗20%能量」，不再显示"剩余 N%"（那是刷新 `/me` 的结果）。
+4. pb 态「听标准」走「词典音 → 插件」两级（v1 还有"标准音切片"那一级；标准音切片依赖
+   `lib/audio/standard`，而组件禁止 import 数据层，页面侧按词切片会多一次对齐计算）。
+5. `user-voice` 组件仍是 `<player>` 的子组件（它按 submissionId 取音频的兜底路径还在）；
+   实际调用永远带 `src`，不会走取音分支。

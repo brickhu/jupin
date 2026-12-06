@@ -1,12 +1,11 @@
-
 <view class="feed">
   <boot-overlay />
 
   <!--
-    ⭐ 顶部导航（页面保留）：标题色 / 透明度都由 「<player>」 的 themechange 驱动。
-    ⚠️ 录音四态与 pb 时整条收起 —— 相位由 phasechange 报上来。
+    ⭐ 顶部导航（页面保留）：标题色 / 透明度都由 「<player>」 的 themechange / touchmove 驱动。
+    ⚠️ 录音四态与 pb 时整条收起 —— 相位来自页面的 playerState（控制器喂的）。
   -->
-  <nav-bar wx:if="{{navVisible}}" id="nav" title="{{navTitle}}" dropdown="{{true}}" left="avatar"
+  <nav-bar wx:if="{{playerState === 'browsing' || playerState === 'loading'}}" id="nav" title="{{navTitle}}" dropdown="{{true}}" left="avatar"
            opacity="{{chromeOpacity}}" anim="{{chromeAnim}}"
            ring-pct="{{energyPct}}" streak-days="{{streakDays}}" streak-done="{{streakDone}}"
            title-style="color:{{activeFg}}"
@@ -14,35 +13,41 @@
            bind:barDoubleTap="onBackToLatest" />
 
   <!--
-    ⭐⭐ 句子播放器（B126 第 2 步）：滑屏 / 底部操作区 / 录音四态 / pb 与**它们的全部逻辑**都在组件里。
-    ⚠️ 对外只有 2 个属性：locked-id / category；前后台用方法 pageShow() / pageHide()，
-       顶部安全区由组件自己量（页面不再需要知道这些）。
+    ⭐⭐ 句子播放器（B126 v2）：**只有 2 个属性**（play-item-info / state）。
+    ⚠️ 数据（播放列表 / 单句五份 / 音频 / 参与 / 统计 / 提交）全在页面侧的控制器里；
+       组件只做交互与渲染，通过下面这 9 个事件把"发生了什么"报上来。
   -->
   <player id="player"
-          locked-id="{{lockedId}}"
-          category="{{category}}"
-          bind:ready="onPlayerReady"
-          bind:theme="onPlayerTheme"
-          bind:chrome="onPlayerChrome"
-          bind:phasechange="onPlayerPhase"
-          bind:wordtap="onPlayerWord"
-          bind:participants="onPlayerParticipants"
-          bind:checked="onPlayerChecked"
-          bind:toast="onPlayerToast"
-          bind:needlogin="onPlayerNeedLogin" />
+          play-item-info="{{playItemInfo}}"
+          state="{{playerState}}"
+          bind:touchmove="onTouchMove"
+          bind:sweeped="onSweeped"
+          bind:audioplaying="onAudioPlaying"
+          bind:audiopause="onAudioPause"
+          bind:audiostop="onAudioStop"
+          bind:loading="onLoading"
+          bind:statechange="onStateChange"
+          bind:themechange="onThemeChange"
+          bind:wordtap="onWordTap" />
 
-  <!--
-    ⭐ 页面级 loading：**只**在 「<player>」 还没就绪时出现。
-    ⚠️ 正常情况下看不到 —— 句子面板的 loading（带主题色的那一屏）由组件自己画。
-  -->
+  <!-- ⭐ 页面级 loading：**只**在 1.2s 内组件还没有任何可展示内容时出现 -->
   <view wx:if="{{bootLoadVisible}}" class="boot-load">
     <ui-icon class="boot-spin" name="local:spinner" />
     <text class="boot-load-t">句子正在加载中</text>
   </view>
 
+  <!-- ⭐ 句库错误态（组件里不再自己画）：原因 + 重试 + 锁定模式下的「回到推荐」 -->
+  <view wx:if="{{feedError}}" class="state">
+    <text class="state-t">{{feedError}}</text>
+    <text wx:if="{{feedDetail}}" class="state-t" style="font-size:22rpx;opacity:.55;margin-top:8rpx">{{feedDetail}}</text>
+    <text class="state-t" style="font-size:22rpx;opacity:.55;margin-top:8rpx">当前环境：{{envName}}</text>
+    <view class="state-btn" bindtap="onRetryFeed">重试</view>
+    <view wx:if="{{canGoRecommended}}" class="state-link" bindtap="onGoRecommended">回到推荐</view>
+  </view>
+
   <!--
     ⭐ 点词释义（词卡浮层）：页面保留的弹窗。
-    ⚠️ 词典主体在页面（lib/api/dict）；发音走 「<player>」 的 playWordAudio（播放单元只有一份）。
+    ⚠️ 词典与发音都在页面这一侧（数据 / 音频输出都是页面的事）。
   -->
   <ui-dialog wx:if="{{wordSheet.visible}}" show="{{true}}" position="bottom" bare bind:hide="onWordClose">
     <view class="ws">
@@ -75,6 +80,42 @@
       <view class="ws-close" bindtap="onWordClose">关闭</view>
     </view>
   </ui-dialog>
+
+  <!--
+    ⭐ 待确认出分面板（原在组件里，v2 搬到页面 —— 弹窗是页面职责）：
+       数据由控制器算好（score / 前高 / 四维 / 逐词染色 / 按钮文案），确认才结算。
+  -->
+  <check-sheet show="{{checkPanel.visible}}" score-text="{{checkPanel.scoreText}}"
+               prev-text="{{checkPanel.prevText}}" dur-text="{{checkPanel.durText}}"
+               dims="{{checkPanel.dims}}" word-views="{{checkPanel.wordViews}}"
+               btn-text="{{checkPanel.btnText}}" hint="{{checkPanel.hint}}" busy="{{checkPanel.busy}}"
+               bind:confirm="onCheckConfirm" bind:close="onCheckClose" />
+
+  <!-- ⭐ pb 态点词：底部抽屉展示逐词结果（讯飞的分 + 诊断 + 音标），A/B 试听 -->
+  <bottom-sheet show="{{scoreSheet.visible}}" bind:close="onScoreClose">
+    <view class="cws">
+      <view class="cws-head">
+        <text class="cws-word">{{scoreSheet.word}}</text>
+        <text wx:if="{{scoreSheet.ipa}}" class="cws-ipa">{{scoreSheet.ipa}}</text>
+      </view>
+      <view class="cws-row">
+        <text class="cws-score {{scoreSheet.levelClass}}">{{scoreSheet.score >= 0 ? scoreSheet.score : '—'}}</text>
+        <text class="cws-dp">{{scoreSheet.dp}}</text>
+        <text wx:if="{{scoreSheet.stress}}" class="cws-stress">{{scoreSheet.stress}}</text>
+      </view>
+      <!-- ⭐ 读不准的具体音素（引擎检出时才有；这是「错在哪」的答案） -->
+      <view wx:if="{{scoreSheet.badPhones.length}}" class="cws-phones">
+        <text class="cws-phones-label">读不准的音</text>
+        <text wx:for="{{scoreSheet.badPhones}}" wx:key="*this" class="cws-phone">/{{item}}/</text>
+      </view>
+      <!-- ⭐ A/B 试听：我这一遍 vs 标准 —— 光看分数不知道差在哪，听一下最直接 -->
+      <view class="cws-actions">
+        <ui-button size="sm" variant="ghost" bind:press="onScorePlayMine">听我这一遍</ui-button>
+        <ui-button size="sm" variant="ghost" bind:press="onScorePlayStd">听标准</ui-button>
+      </view>
+      <text wx:if="{{scoreSheet.meaning}}" class="cws-meaning">{{scoreSheet.meaning}}</text>
+    </view>
+  </bottom-sheet>
 
   <!-- ⭐ 分类选择（导航标题下拉）：全部 + 标签名录 -->
   <ui-dialog wx:if="{{catVisible}}" show="{{true}}" position="bottom" bare bind:hide="onCloseCategory">
