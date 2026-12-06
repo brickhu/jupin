@@ -78,6 +78,8 @@ interface Slide {
   /** swiper 的稳定 key（广告屏用 ad-<n>） */
   key: string
   articleId: string
+  /** ⭐ 这一屏的数据还没齐（先画 loading，见同步逻辑里的说明） */
+  loading: boolean
   text: string
   /** 逐词拆开（点词查释义用；与引擎的逐词下标同一套切法） */
   words: string[]
@@ -156,6 +158,8 @@ function blankSlide(): Slide {
     kind: 'ending',
     key: '',
     articleId: '',
+    /** 收尾屏没有"数据没齐"这回事 */
+    loading: false,
     text: '',
     words: [],
     parts: [],
@@ -1511,6 +1515,14 @@ Page({
         peopleText: countKnown ? count + ' 人朗读' : '',
         fontRpx,
         /** ⚠️ 只有**确认过**（有 bestSubmissionId）才算「已参与」—— 三态见 prd */
+        /**
+         * ⭐⭐ **这一屏自己带"还没就绪"标记**（用户 2026-12-06）。
+         * ⚠️⚠️ 以前"要不要画 loading"绑在 `index === active` 上，而 `active` 要等
+         *    `bindchange`（过渡**结束**才触发）—— 那 260ms 里新的一屏已经可见了，
+         *    于是它的底色和正文先画出来、loading 才跟上，看起来就是"没加载就渲染"。
+         * ⇒ 判据改成**每一屏自己的数据齐不齐**：滑到它之前就决定好。
+         */
+        loading: !this.itemReady(card.articleId),
         joined: !!record && !!record.bestSubmissionId,
         pending: !!record?.pendingSubmissionId,
         pendingScore: record?.pendingScore ?? 0,
@@ -2272,7 +2284,11 @@ Page({
       if (env) this.scratch.timing[id] = env
       else if (this.scratch.timing[id] === undefined) this.scratch.timing[id] = null
 
-      this.setData({ loadingId: '', slideLoading: false })
+      /**
+       * ⭐ **这一屏此刻才切开 loading**（它的数据已经齐了）。
+       * ⚠️ 只改这一屏自己的标记，不要重算整个 slides（滑屏期间那是禁区）。
+       */
+      this.setData({ loadingId: '', slideLoading: false, ['slides[' + index + '].loading']: false })
       if (seq !== this.scratch.soundSeq) return
       await playTrack({
         articleId: id,

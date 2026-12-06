@@ -44,16 +44,16 @@
           </view>
         </view>
       </view>
-      <view wx:else class="sl" style="background:{{phase === 'idle' && !(index === active && slideLoading) ? item.bg : 'var(--tk-page, #ffffff)'}};color:{{phase === 'idle' && !(index === active && slideLoading) ? item.fg : 'var(--tk-page-on, #131311)'}};padding-top:{{navTop}}px"
+      <view wx:else class="sl" style="background:{{phase === 'idle' && !item.loading ? item.bg : 'var(--tk-page, #ffffff)'}};color:{{phase === 'idle' && !item.loading ? item.fg : 'var(--tk-page-on, #131311)'}};padding-top:{{navTop}}px"
             data-i="{{index}}" bindtap="onSlideTap">
         <!-- ⭐ 这一屏的标准音还在取 ⇒ 空空的系统底色 + 居中转圈（用户 2026-12-03 定） -->
-        <view wx:if="{{index === active && slideLoading}}" class="sl-load">
+        <view wx:if="{{item.loading}}" class="sl-load">
           <view class="sl-load-spin rc-spin"></view>
         </view>
         <!-- ⭐ 原声播放期间：整屏一层很淡的呼吸光（跟着"在放声音"这件事脉动，不代表真实振幅） -->
         <view class="pulse {{playingId === item.articleId || playingMine === item.articleId ? 'pulse-on' : ''}}"></view>
         <!-- ⭐ 正文淡入：loading 屏 → 句子，内容从 0% 过渡到 100%（配合底色过渡到主题） -->
-        <view wx:if="{{!(index === active && slideLoading)}}" class="sl-body sl-body-in" style="padding-top:{{item.bodyTopRpx}}rpx">
+        <view wx:if="{{!item.loading}}" class="sl-body sl-body-in" style="padding-top:{{item.bodyTopRpx}}rpx">
           <view class="sl-words {{phase === 'checking' ? 'sl-words-dim' : ''}} {{phase === 'checking' && !checkPanel.visible ? 'sl-words-scan' : ''}} {{npBuffering && phase === 'idle' ? 'sl-words-buffering' : ''}}">
             <view wx:for="{{item.parts}}" wx:for-item="p" wx:key="index" class="sl-token"
                   style="font-size:{{item.fontRpx}}rpx">
@@ -97,7 +97,7 @@
                左 = 头像堆叠 + 「N 人朗读」+ ›（点开排行榜）
                右 = 收藏 / 分享（去掉了排行榜图标 —— 排行榜改由左边这行进入）
           -->
-          <view wx:if="{{phase === 'idle' && !(index === active && slideLoading)}}" class="sl-foot" style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">
+          <view wx:if="{{phase === 'idle' && !item.loading}}" class="sl-foot" style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">
             <view class="sl-people" data-i="{{index}}" catchtap="onOpenBoard">
               <view wx:if="{{item.avatars.length > 0}}" class="sl-stack">
                 <image wx:for="{{item.avatars}}" wx:for-item="a" wx:key="*this" class="sl-ava" src="{{a}}" mode="aspectFill" />
