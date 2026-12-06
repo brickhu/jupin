@@ -385,8 +385,26 @@ export function playAudioUrl(
         resolve()
       })
     })
+    /** ⭐ 整条播放的偶发错误（换源瞬间的 onError）自动重试一次，不弹"原声加载失败" */
+    let retried = false
     a.onError((err) => {
       clearStopTimer()
+      if (!segment && !retried) {
+        retried = true
+        setTimeout(() => {
+          if (myGen !== generation) return
+          try {
+            a.stop()
+            a.startTime = 0
+            a.src = src
+            activeSrc = src
+            a.play()
+          } catch {
+            /* 重试失败就交给下面的兜底 */
+          }
+        }, 120)
+        return
+      }
       /**
        * ⚠️ **失败时也要把"缓冲中"关掉**：`startWhenBuffered` 打开过呼吸提示，
        *    失败就再没人关 ⇒ 页面永远停在「句子正在加载中」（用户 2026-12-05 截图）。
@@ -420,6 +438,7 @@ export function playAudioUrl(
     a.src = src
     /** ⭐ 只有标准音这一个播放器维护 activeSrc；提示音是另一套实例，绝不能写它 */
     activeSrc = src
+
     // ⚠️ 兜底：部分机型不触发 canplay
     setTimeout(() => {
       startWhenBuffered(a, () => myGen === generation, /^https?:/i.test(src))
