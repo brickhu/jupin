@@ -468,8 +468,13 @@
 .np-glow-on {
   /* ⭐ 整体亮度由响度包络驱动（40ms 节拍器写一次 --np-opacity，见 startGlowTicker） */
   opacity: var(--np-opacity, 0.6);
-  /* ⚠️ 过渡要短：90ms 会把 40ms 的节拍抹平，看起来就是"没跟随" */
-  transition: opacity 40ms linear;
+  /**
+   * ⭐ 过渡 90ms + 亮度量化（见组件里 npLevel 的说明）：光的值每 100ms 采样一次、
+   *    量化到 0.05 才写一次，中间值由这段过渡补平 —— 观感连续，setData 次数大幅下降。
+   */
+  transition: opacity 90ms linear;
+  /* ⚠️ 只改 opacity，交给合成层，别让它在每帧重排 */
+  will-change: opacity;
 }
 /* ⚠️ 没有响度包络的老句子：退回慢慢的呼吸动画 */
 .np-glow-on.np-glow-breath {

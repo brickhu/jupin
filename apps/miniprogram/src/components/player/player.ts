@@ -599,7 +599,12 @@ Component({
           const word = this.wordIndexAt(cur, st.positionMs)
           if (this.data.activeWord !== word) patch.activeWord = word
           const level = Math.max(0, Math.min(1, Number(st.level) || 0))
-          const np = level > 0 ? Math.round(Math.sqrt(level) * 100) / 100 : 0
+          /**
+           * ⭐ **亮度量化到 0.05**（用户 2026-12-07：降低 setData 频率）。
+           *    光的变化很细腻但**不需要每 1% 都写一次**：量化后同样的观感，
+           *    整屏 setData 次数大约降到原来的 1/5；中间值由 CSS 的 90ms 过渡补平。
+           */
+          const np = level > 0 ? Math.round(Math.sqrt(level) * 20) / 20 : 0
           if (this.data.npLevel !== np) patch.npLevel = np
           const breath = !(cur.timing && cur.timing.levels.length > 0)
           if (this.data.npBreath !== breath) patch.npBreath = breath
@@ -855,6 +860,20 @@ Component({
       const at = Math.min(this.data.cur, Math.max(0, list.length - 1))
       const slide = this.buildSlide(info)
       /**
+       * ⭐ **内容没变就不要重写这一屏**（用户 2026-12-07：降低重渲染）。
+       *    次要数据晚到（收藏 / 人数 / 头像 / 统计）会再走一次 `applyInfoToCurrent`，
+       *    但正文与词表完全没变 —— 此时若仍然 `setData('slides[at]', slide)`，
+       *    `swiper-item` 内部节点会被替换、逐词动画重播、整屏重渲染。
+       * ⇒ 只有"正文 / 词数 / 这一屏的句子 id"变了才写 slide；
+       *    其余字段（主题 / 底部 / 头像）走各自的路径更新。
+       */
+      const prevSlide = this.data.slides[at]
+      const sameContent =
+        !!prevSlide &&
+        prevSlide.articleId === info.articleId &&
+        prevSlide.text === info.text &&
+        prevSlide.words.length === slide.words.length
+      /**
        * ⚠️⚠️ **"是否等音频"必须和"内容落下"在同一次 setData 里决定**（用户 2026-12-07：
        *    切到句 2 时先闪现正文 0.1s、再跳到 loading）。
        *    之前把 `loading` 交给 100ms 采样器下一拍去改 —— 那一拍之前正文已经画出来了。
@@ -910,7 +929,7 @@ Component({
        */
       if (reveal) s.waitAudioSince = Date.now()
       const patch: Record<string, unknown> = {
-        ...(grew ? { slides: list } : { ['slides[' + at + ']']: slide }),
+        ...(grew ? { slides: list } : sameContent ? {} : { ['slides[' + at + ']']: slide }),
         cur,
         /** ⚠️ 底部显隐与"等音频"同源，不能等下一拍（否则底部会闪一下） */
         ...(reveal ? { slideLoading: waitAudio } : {}),
