@@ -240,6 +240,17 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   /** 正在加载 / 已经作废的加载序号（换句很快时作废旧的那一路） */
   let loadSeq = 0
   let loading = false
+  /**
+   * ⭐⭐ **换句是串行的**（用户 2026-12-06：偶尔卡在 loading / 刷屏又出现句子 1）。
+   *
+   * 连滑时会有多次 `sweeped` 进来，而 `feed()` 是异步的：两次交错执行就会出现
+   *   · 先发起的那次把状态设成 loading，后完成的那次又因为 `seq` 过期提前 return
+   *     ⇒ **没人把 state 收回 browsing** ⇒ 卡在 loading；
+   *   · 两次都按各自算的 index 去 feed ⇒ **同一句被喂两次**（刷屏又见句子 1）。
+   * ⇒ 用一把锁：一次只跑一个 feed；期间来的手势只记"最新方向"，跑完再补一次。
+   */
+  let feeding = false
+  let pendingSweep: 'up' | 'down' | null = null
   let skipFails = 0
   let destroyed = false
 
@@ -737,6 +748,11 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   // ── 换句（组件 → 外部） ─────────────────────────────────────
   function onSweeped(detail: { direction?: string; articleId?: string; prev?: string | null; next?: string | null }): void {
     if (destroyed) return
+    /** ⚠️ 换句进行中：只记最新方向，等这一轮跑完再处理（见 feeding 的说明） */
+    if (feeding) {
+      pendingSweep = String(detail?.direction || 'up') === 'down' ? 'down' : 'up'
+      return
+    }
     /** 停留时长（刷到但没听也照样有时间）；只在真的换了屏时结算 */
     if (slideAt > 0 && slideAtId) {
       trackSkip(slideAtId, Date.now() - slideAt)
@@ -758,17 +774,38 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     const target = byId >= 0 ? byId : direction === 'up' ? index + 1 : index - 1
     if (target < 0) return
     if (target >= cards.length) {
-      void (async () => {
+      void runFeed(async () => {
         if (nextCursor !== null) await loadMore()
-        if (target >= cards.length) {
+        if (destroyed || target >= cards.length) {
+          if (destroyed) return
           if (direction === 'up') await feedEnding()
           return
         }
         await feed(target, { autoplay: true })
-      })()
+      })
       return
     }
-    void feed(target, { autoplay: true })
+    void runFeed(() => feed(target, { autoplay: true }))
+  }
+
+  /**
+   * ⭐ **串行执行一次换句**：跑完再补这一轮里积压的手势。
+   * ⚠️ 无论成功失败都要把锁放开、并且**不让状态留在 loading**：
+   *    `feed()` 的每条出口要么落到 browsing / ending / 错误态，要么被这里兜一次。
+   */
+  async function runFeed(task: () => Promise<void>): Promise<void> {
+    if (feeding) return
+    feeding = true
+    try {
+      await task()
+    } catch {
+      /* feed 自己会处理失败；这里只保证锁能放开 */
+    } finally {
+      feeding = false
+      const next = pendingSweep
+      pendingSweep = null
+      if (next && !destroyed) onSweeped({ direction: next })
+    }
   }
 
   /** 手势跟手：只做预取（组件自己负责位移动画 / 顶栏淡出） */
