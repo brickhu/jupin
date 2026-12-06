@@ -186,7 +186,7 @@
    *    两条同时在跑 ⇒ 真机上一帧 0 一帧 1 地闪。
    * ⇒ 过渡统一写在这里；挂类做动画的做法删掉。
    */
-  transition: opacity 220ms ease;
+  transition: opacity 320ms ease;
 }
 
 /**
@@ -197,7 +197,7 @@
  *    改用挂类触发 animation：类一挂上就必定从 0 淡入，与上一帧的样式无关。
  */
 .dock-in {
-  animation: dock-in 220ms ease both;
+  animation: dock-in 320ms ease both;
 }
 @keyframes dock-in {
   from {
