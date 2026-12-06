@@ -132,43 +132,28 @@ export function currentAudioSrc(): string {
  *    只丢引用会一个个累积，到第七八个就**静默不播**。
  * ⚠️ 新的实例要重新挂 `onTimeUpdate`（见 `setAudioProgressHandler`）。
  */
-function freshContext(): WechatMiniprogram.InnerAudioContext {
-  if (audio) {
-    try {
-      audio.stop()
-    } catch {
-      /* 已经不在播 */
-    }
-    try {
-      audio.destroy()
-    } catch {
-      /* 个别版本 destroy 会抛，忽略 */
-    }
-    audio = null
-    progressBound = false
-  }
+/**
+ * ⭐⭐ **整条播放换源时的复位**（用户 2026-12-06：**绝不能反复创建 InnerAudioContext**）。
+ *
+ * 以前这里为了"重置 currentTime / duration"会 `destroy()` 旧实例、`create()` 新实例 ——
+ * 这是**根本性错误**：
+ *   · 实例上的 `onPlay / onPause / onTimeUpdate` 全部随实例一起消失
+ *     ⇒ 组件收不到"引擎出声"，跟音频的高亮与三原色就再也起不来；
+ *   · 平台对同时存在的 InnerAudioContext 有数量上限，反复建/毁本身就是坑；
+ *   · 每次换句都重建，代价与不确定性都白付。
+ *
+ * ⇒ 现在**整个小程序只用一个实例**（`context()`）。换源只做复位：
+ *     `stop()`（播放位置归零）→ 设 `src` → `play()`。
+ *     `src` 变化本身就会让引擎重置 currentTime / duration，不需要换实例。
+ */
+function resetForNewSrc(): void {
   const a = context()
-  /**
-   * ⚠️⚠️ **换实例必须把所有回调重新挂上**（用户 2026-12-06：回刷后跟音频的
-   *    高亮/三原色全灭）。
-   *
-   * `freshContext()` 会 `destroy()` 旧实例、`create()` 新实例 ——
-   * 而 `onPlay` / `onPause` / `onTimeUpdate` 是**绑在实例上的**：
-   * 只重新绑进度（原来只做了这一条）的话，
-   *   · `audioStartHandler`（引擎出声通知）在新实例上**根本不存在**
-   *     ⇒ 组件永远收不到"开始响了"；
-   *   · `externalPauseHandler`（被系统暂停）同理失效。
-   * ⇒ 三个回调都要重挂。
-   */
-  if (progressHandler) bindProgress(a)
-  if (audioStartHandler) a.onPlay(() => audioStartHandler?.())
-  if (externalPauseHandler) {
-    a.onPause(() => {
-      if (Date.now() - lastSelfActionAt < 300) return
-      externalPauseHandler?.()
-    })
+  try {
+    a.stop()
+  } catch {
+    /* 不在播时 stop 也可能抛，忽略 */
   }
-  return a
+  clearStopTimer()
 }
 
 export function playbackTime(): number {
@@ -282,10 +267,11 @@ export function playAudioUrl(
     if (base) src = base + src
   }
   /**
-   * ⭐ **整条播放且来源换了 ⇒ 换一个全新实例**（见 freshContext 的说明）。
+   * ⭐ **整条播放且来源换了 ⇒ 复位（不换实例）**，见 `resetForNewSrc` 的说明。
    * ⚠️ 区间播放（点词）沿用当前实例：它刚播完同一个文件，位置还在里面。
    */
-  const a = !segment && activeSrc !== src ? freshContext() : context()
+  if (!segment && activeSrc !== src) resetForNewSrc()
+  const a = context()
   // ⚠️ 先清上一次的「到点停」（见文件头：不清会掐断**这次**播放）
   clearStopTimer()
   /**
