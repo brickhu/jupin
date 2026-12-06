@@ -453,6 +453,15 @@ Component({
           patch.slideLoading = false
           patch.npBuffering = false
         }
+        if (st.status !== 'playing') {
+          /**
+           * ⭐⭐ **拖动触发暂停 ⇒ 三原色必须立刻归零**（用户 2026-12-06：
+           *    拖动暂停后光还是 100%）。光表达的是"正在响的响度"，没有声音就该是 0。
+           * ⚠️ 同时停掉跟音频的节拍器：否则它会继续按引擎最后的位置写亮度。
+           */
+          this.stopAudioTick()
+          patch.npLevel = 0
+        }
         if (st.status === 'playing') {
           patch.npBreath = !st.hasEnvelope
           patch.npLevel = Math.round(Math.sqrt(Math.max(0, Math.min(1, st.level))) * 100) / 100

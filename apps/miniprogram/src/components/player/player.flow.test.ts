@@ -179,5 +179,15 @@ describe('player · 滑屏不弹回', () => {
     expect(refresh.slideLoading).toBe(false)
     expect(refresh.stdPlayingId).toBe('a2')
     expect(refresh.activeWord).toBeGreaterThanOrEqual(0)
+
+    /**
+     * ⭐ **拖动触发暂停 ⇒ 三原色必须归零**（用户 2026-12-06）。
+     *    光表示"正在响的响度"，没有声音就该是 0，不能停在最后一帧的亮度。
+     */
+    ;(p.pause as () => void)()
+    await new Promise((r) => setTimeout(r, 60))
+    const paused = p.data as { npLevel: number; paused: boolean }
+    expect(paused.paused).toBe(true)
+    expect(paused.npLevel).toBe(0)
   })
 })
