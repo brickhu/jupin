@@ -45,6 +45,7 @@
 import { formatScore, plainWordsOf } from '@jushuo/shared'
 
 import { navPadTop } from '../../lib/nav'
+import { stopVoice } from '../../lib/audio/webaudio'
 import {
   pause,
   playTrack,
@@ -1976,6 +1977,8 @@ Component({
     stopAllSound(): void {
       stopPlayer()
       stopAudio()
+      /** ⚠️ 用户录音走 Web Audio 旁路通道，`stopAudio()` 停不到它 */
+      stopVoice()
     },
 
     /** 当前这一句的契约对象（播放 / 点词 / 录音面板都读它） */

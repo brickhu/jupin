@@ -18,6 +18,8 @@
  */
 
 /** 只声明我们用到的部分（小程序 typings 里 WebAudio 类型不完整） */
+import { resolveCloudFileUrl } from '../cloud-file'
+
 interface WebAudioBuffer {
   duration: number
 }
@@ -78,6 +80,18 @@ const bufferCache = new Map<string, Promise<WebAudioBuffer>>()
 const CACHE_MAX = 8
 
 function readArrayBuffer(src: string): Promise<ArrayBuffer> {
+  /**
+   * ⚠️⚠️ **云存储 fileID 必须先换址**（用户 2026-12-07：PB 态放不出用户录音）。
+   *    `cloud://` 不是 http(s)，`wx.request` 直接拿会被拒；原来的 InnerAudioContext 路径
+   *    有 `resolveCloudFileUrl` 做这一步，Web Audio 这条新路一开始漏了 ——
+   *    于是"用户的录音（存在对象存储里）"在 PB 态播不出来。
+   */
+  if (/^cloud:\/\//.test(src)) {
+    return resolveCloudFileUrl(src).then((url) => {
+      if (!url) throw new Error('音频地址获取失败')
+      return readArrayBuffer(url)
+    })
+  }
   return new Promise<ArrayBuffer>((resolve, reject) => {
     /** 1) 远端地址 */
     if (/^https?:/i.test(src)) {
