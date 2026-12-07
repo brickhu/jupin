@@ -862,6 +862,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   }): void {
     if (destroyed) return
     /** ⚠️ 换句进行中：只记最新方向，等这一轮跑完再处理（见 feeding 的说明） */
+    /** [diag] 临时：每次滑屏上来都打一行（方向 / 落到的屏 / 目标） */
+    console.info('[diag] sweep dir=' + String(detail?.direction || '') + ' index=' + index + ' cards=' + cards.length)
     if (feeding) {
       pendingSweep = String(detail?.direction || 'up') === 'down' ? 'down' : 'up'
       return
@@ -1740,6 +1742,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       poolTotal = 1
     }
     latestId = id
+    /** [diag] 临时：外部链接进来后，列表到底有几条、还能不能翻页（定位完删） */
+    console.info('[diag] locked cards=' + cards.length + ' nextCursor=' + String(nextCursor) + ' page=' + (page ? 'ok' : 'null'))
     const info = buildInfo(lockedCard, detail, audioSrc)
     current = info
     index = 0
