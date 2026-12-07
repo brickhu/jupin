@@ -227,7 +227,7 @@
     </block>
     <block wx:elif="{{phase === 'recorded'}}">
       <view class="rc-row">
-        <view class="rc-del" catchtap="onRecDiscard"><ui-icon class="rc-del-ic" name="mdi:close" /></view>
+        <view class="rc-del" catchtap="onRecDiscard"><ui-icon class="rc-del-ic" name="local:arrow-left" /></view>
         <view class="rc-submit" bindtap="onRecSubmit">
           <ui-icon class="rc-submit-ic" name="local:yes" />
           <text>提交检测口语</text>
@@ -246,7 +246,7 @@
       <!-- ⭐ pb 态（最佳战绩页）：返回 / 重读挑战 / 分享 -->
       <view class="flex items-center gap-3 w-full">
         <view class="rc-pb-side" catchtap="onPbBack" hover-class="active__opacity-60">
-          <ui-icon class="text-[40rpx] text-page-on" name="mdi:chevron-left" />
+          <ui-icon class="text-[40rpx] text-page-on" name="local:arrow-left" />
         </view>
         <view class="rc-pb-main {{micChecking ? 'cta-busy' : ''}}" catchtap="onPbRerecord" hover-class="active__opacity-60">
           <ui-icon class="text-[36rpx]" name="mdi:reload" />

@@ -56,6 +56,11 @@ const ICONS = [
   { name: 'local:checked', file: 'checked.svg', use: '已参与胶囊/战绩 已完成（图标来自 .icons.json）' },
   { name: 'local:spinner', file: 'spinner.svg', use: '进行中旋转指示（口语检测中等；图标来自 .icons.json）' },
   { name: 'local:share', file: 'share.svg', use: '句子屏 分享' },
+  {
+    name: 'local:arrow-left',
+    file: 'arrow-left.svg',
+    use: '返回（导航栏 / recorded 与 pb 底部左侧按钮；图标来自 .icons.json）',
+  },
   { name: 'local:leaderboard', file: 'leaderboard.svg', use: '句子屏 排行榜（图标来自 .icons.json）' },
   { name: 'local:stop-fill', file: 'stop.svg', use: '录音中「结束录音」（图标来自 .icons.json，避免与 mdi:stop 撞名）' },
   { name: 'local:yes', file: 'yes.svg', use: '已录态「提交检测口语」（图标来自 .icons.json）' },

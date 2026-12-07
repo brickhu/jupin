@@ -64,7 +64,7 @@
         <view wx:else class="nv-login">{{joinBusy ? '加入中' : '加入'}}</view>
       </block>
       <ui-icon wx:elif="{{leftMode === 'home'}}" class="nv-glyph" name="mdi:home" />
-      <ui-icon wx:else class="nv-glyph nv-glyph-back" name="mdi:chevron-left" />
+      <ui-icon wx:else class="nv-glyph nv-glyph-back" name="local:arrow-left" />
     </view>
 
     <view class="nv-title-wrap" style="{{titleStyle}}" bindtap="onTitleTap">
