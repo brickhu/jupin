@@ -4,6 +4,7 @@ import { BUILD_TIME, CLOUD_ENV_ID, ENV, TARGET } from './config'
 import { login, markCloudInit } from './lib/api/client'
 import { refreshMe } from './lib/join'
 import { hydrate, hasJoined, markSessionUnknown } from './lib/store'
+import { today as dayKeyOf } from '@jushuo/shared'
 import { warmCues } from './lib/audio/play'
 import { clearUnsubmittedParticipates } from './lib/participate-cache'
 import { sweepCaches } from './lib/cache/sweep'
@@ -32,6 +33,39 @@ App({
     state: null as MeState | null,
     /** ⭐ 快捷入口，= state.userInfo（GET /api/user/me 的原始返回体） */
     userInfo: null as MeResponse | null,
+  },
+
+  /**
+   * ⭐⭐ **回到前台时，跨天了就重新问一次「我是谁」**（用户 2026-12-08：能量次日没恢复 100%）。
+   *
+   * 服务端的每日补足是**惰性**的：`topUpEnergy()` 在**读余额**时发现 `energyDate != 今天`
+   * 就补到「今天至少 100」并写流水（见 services/energy.ts）—— 前提是**有人去读**。
+   *
+   * ⚠️⚠️ 而小程序没有 `onShow` 时就整天不读：只有冷启动才 `onLaunch → refreshMe()`。
+   *    用户把小程序留在后台过夜、第二天从后台切回来 ⇒ 走**热启动**，`onLaunch` 不执行
+   *    ⇒ `/me` 不重拉 ⇒ 界面能量停在昨天的数字（看起来就是"次日没有自动恢复"）。
+   *
+   * ⇒ 按**自然日**（北京时间，`today()`）判断：跨天就刷一次 `/me`；
+   *    刷新成功后记下"今天已刷过"，同一天反复切前台不再发请求。
+   */
+  onShow() {
+    if (!this.globalData.ready) return
+    const day = dayKeyOf()
+    const KEY = 'jushuo.me.day'
+    let last = ''
+    try {
+      last = String(wx.getStorageSync(KEY) || '')
+    } catch {
+      last = ''
+    }
+    if (last === day) return
+    void refreshMe().then(() => {
+      try {
+        wx.setStorageSync(KEY, day)
+      } catch {
+        /* 写不进去就下次再刷，不影响正确性 */
+      }
+    })
   },
 
   async onLaunch() {
@@ -137,7 +171,14 @@ App({
        * ⚠️ refreshMe 自己吞掉失败（分三态写 store，见 lib/auth）：它供的是界面，
        *    不该连累启动流程；问不到时画「重新连接」，**绝不画「加入」**。
        */
-      void refreshMe()
+      void refreshMe().then(() => {
+        /** ⭐ 冷启动也算"今天刷过"了，避免紧跟其后的 onShow 再刷一次 */
+        try {
+          wx.setStorageSync('jushuo.me.day', dayKeyOf())
+        } catch {
+          /* 写不进去不影响正确性：onShow 会再刷一次 */
+        }
+      })
     } catch (err) {
       // ⚠️ 刻意**不弹 toast**：当前阶段后端经常没起来（尤其真机上），
       //    弹「登录失败」会让人以为是账号问题，而其实是「后端未连接」。
