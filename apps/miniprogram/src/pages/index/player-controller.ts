@@ -1718,9 +1718,22 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         ...(tag ? { tag } : {}),
       })
     } catch (err) {
-      /** [diag] 临时：诊断"外部链接进来列表只有一句" */
+      /**
+       * ⚠️ **偶发失败要自己重试一次再放弃**（用户 2026-12-07：带 ID 进来偶发不能下刷）。
+       *    冷启动时云通道可能还没就绪 / 网络刚恢复，单次失败是常见的。
+       */
       console.info('[diag] playlist-fail ' + String((err as Error)?.message || err))
-      page = null
+      try {
+        await new Promise<void>((r) => setTimeout(r, 400))
+        page = await fetchPlaylist({
+          seed,
+          limit: PAGE_SIZE,
+          ...(tag ? { tag } : {}),
+        })
+      } catch (err2) {
+        console.info('[diag] playlist-fail2 ' + String((err2 as Error)?.message || err2))
+        page = null
+      }
     }
     if (destroyed) return
     if (page) console.info('[diag] playlist-ok items=' + page.items.length + ' next=' + String(page.nextCursor))
@@ -1750,6 +1763,14 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
        */
       nextCursor = ''
       if (!poolTotal) poolTotal = cards.length
+      /**
+       * ⭐ **后台再补一次货**：这次失败不该让用户"永远只有一句"。
+       *    800ms 后若仍然只有锁定那一句，就主动 `loadMore()`（它内部还有重试）。
+       */
+      setTimeout(() => {
+        if (destroyed || cards.length > 1) return
+        void loadMore().catch(() => {})
+      }, 800)
     }
     latestId = id
     /** [diag] 临时：外部链接进来后，列表到底有几条、还能不能翻页（定位完删） */
