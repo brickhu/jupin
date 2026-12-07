@@ -285,6 +285,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   let feeding = false
   let pendingSweep: 'up' | 'down' | null = null
   let skipFails = 0
+  /** ⭐ 数据加载失败的那一句在 cards 里的下标（-1 = 没有；重试按钮用） */
+  let failedAt = -1
   let destroyed = false
 
   // ── 次要数据的本页缓存（收藏状态 / 头像；参与与统计走全局 store） ──
@@ -670,23 +672,22 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       if (destroyed || seq !== loadSeq) return
       loading = false
       /**
-       * ⭐ **一句话加载失败 ⇒ toast + 自动滑到下一句**（用户 2026-12-06 定），
-       *    最多连续跳 3 次（句库整体挂掉时不能一路狂滑）。
+       * ⭐⭐ **这一句加载失败 ⇒ 停在原地，中间"加载失败 + 重试"**（用户 2026-12-07）。
+       *
+       * 旧行为是 toast + 自动滑到下一句 —— 用户会莫名其妙跳屏，而且滑屏还开着会叠出更多竞态。
+       * 现在：把失败原因写进这一屏的 `playItemInfo.loadError`（组件据此画错误态并**放开滑屏**），
+       * 记下 `failedAt` 供重试；**不自动跳句**。
        */
+      failedAt = at
+      current = { ...partial, loadError: '这一句加载失败' }
+      setProps({ playItemInfo: current, feedError: '', feedDetail: '' })
+      playerState = 'loading'
       host.toast('句子加载失败')
-      if (skipFails < MAX_SKIP_FAILS && at + 1 < cards.length) {
-        skipFails++
-        await feed(at + 1, { autoplay: true })
-        return
-      }
-      setProps({
-        feedError: '句子加载失败',
-        feedDetail: (err as Error).message || '这一句打不开',
-              })
       return
     }
     if (destroyed || seq !== loadSeq) return
     skipFails = 0
+    failedAt = -1
     rememberDetail(loaded.detail)
     const info = buildInfo(card, loaded.detail, loaded.audioSrc)
     current = info
@@ -939,7 +940,10 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       return
     }
     if (kind === 'retry') {
-      if (String(detail.stage || '') === 'audio') void retryAudio(String(detail.articleId || ''))
+      const stage = String(detail.stage || '')
+      if (stage === 'audio') void retryAudio(String(detail.articleId || ''))
+      /** ⭐ 句子数据加载失败的重试：重新 `feed()` 同一句（重新进 loading，锁滑屏） */
+      if (stage === 'sentence' && failedAt >= 0) void runFeed(() => feed(failedAt, { autoplay: true }))
       return
     }
     if (kind === 'error') {

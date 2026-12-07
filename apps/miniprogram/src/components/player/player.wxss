@@ -85,6 +85,21 @@
  *    内容 0% → 100% 淡入，同时 .sl 的底色由系统色过渡到句子主题（那条 transition 已有）。
  */
 .sl-body-in { animation: sl-body-in 260ms ease-out both; }
+/**
+ * ⭐ 数据加载失败的中间态（用户 2026-12-07）：一句人话 + 一个重试按钮。
+ *    只在 loading 屏出现；此时滑屏是**放开**的（用户能滑走）。
+ */
+.sl-load-err {
+  font-size: 30rpx;
+  opacity: 0.7;
+  margin-bottom: 24rpx;
+}
+.sl-load-retry {
+  padding: 16rpx 48rpx;
+  border-radius: 999rpx;
+  border: 2rpx solid currentColor;
+  font-size: 28rpx;
+}
 @keyframes sl-body-in {
   from { opacity: 0; transform: translateY(8rpx); }
   to { opacity: 1; transform: none; }

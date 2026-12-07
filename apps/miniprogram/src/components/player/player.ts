@@ -327,6 +327,13 @@ Component({
     /** ⭐ 派生：此刻是否"正在播这一句"（由 100ms 采样得出，WXML 用它判读到的词） */
     playing: false,
 
+    /**
+     * ⭐ **这一句数据加载失败的原因**（空 = 正常）。
+     *    非空 ⇒ loading 屏中间画「加载失败 + 重试」，并**放开滑屏**（用户可以滑走）。
+     */
+    sentenceError: '',
+    /** ⭐ 滑屏锁：loading 期间锁住，失败后放开（见 sentenceError） */
+    swiperLocked: false,
     /** 原声是否暂停（保留位置） */
     paused: false,
     /** 原声逐词高亮：当前读到第几个词（-1 = 没有） */
@@ -758,6 +765,14 @@ Component({
     applyLoading(info: PlayItemInfo | null): void {
       const s = this.data.scratch
       /**
+       * ⭐⭐ **loading 期间锁滑屏**（用户 2026-12-07）：
+       *    loading 态还能滑会带来一堆竞态（两屏同时在加载 / 回包互相覆盖）。
+       *    加载**失败**时改为放开（画「加载失败 + 重试」，用户要能滑走）。
+       */
+      const loadError = String(info?.loadError || '')
+      if (this.data.sentenceError !== loadError) this.setData({ sentenceError: loadError })
+      if (this.data.swiperLocked !== !loadError) this.setData({ swiperLocked: !loadError })
+      /**
        * ⚠️ **进入 loading 不在这里写 `activeWord`**：
        *    换屏时旧屏还在屏幕上（滑出动画），此刻改成 -1 会让旧屏的减淡整段消失。
        *    阅读进度的重置只在"新的一句内容真正落到这一屏"时做 ——
@@ -800,6 +815,10 @@ Component({
     applyBrowsing(info: PlayItemInfo | null): void {
       const s = this.data.scratch
       if (!info) return
+      /** ⭐ 内容到了 ⇒ 清掉错误态并解锁（这两项只在 loading 期间有意义） */
+      if (this.data.sentenceError || this.data.swiperLocked) {
+        this.setData({ sentenceError: '', swiperLocked: false })
+      }
       /**
        * ⭐⭐ **不再区分"新的一句 / 同一句回包"**（用户 2026-12-06：回刷也是注入新句子）。
        *
@@ -1584,6 +1603,16 @@ Component({
       const info = this.data.scratch.item
       if (!info || info.ending) return
       this.emitStateChange({ kind: 'pending', articleId: info.articleId })
+    },
+
+    /**
+     * ⭐ **「加载失败」中间的重试按钮**（用户 2026-12-07）：
+     *    组件不自己拉数据 —— 只把"要重试这一句"报给外部，由控制器重新 `feed()`。
+     */
+    onRetrySentence(): void {
+      const info = this.data.scratch.item
+      if (!info) return
+      this.emitStateChange({ kind: 'retry', stage: 'sentence', articleId: info.articleId })
     },
 
     /** ⭐ 点词 ⇒ 报 `wordtap`（词卡 / 逐词结果抽屉都是页面弹窗） */

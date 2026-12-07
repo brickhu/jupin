@@ -25,7 +25,7 @@
   </view>
 
   <swiper wx:if="{{slides.length > 0}}" class="feed-swiper" vertical="{{true}}" circular="{{false}}"
-          duration="260" current="{{swiperJump}}" disable-touch="{{phase !== 'idle'}}"
+          duration="260" current="{{swiperJump}}" disable-touch="{{phase !== 'idle' || swiperLocked}}"
           bindtouchstart="onFeedTouchStart" bindtransition="onFeedTransition" bindtouchend="onFeedTouchEnd"
           bindchange="onSwiperChange" bindanimationfinish="onSwiperAnimFinish">
     <swiper-item wx:for="{{slides}}" wx:key="key">
@@ -49,7 +49,12 @@
             bindtap="onSlideTap">
         <!-- ⭐ 这一屏的数据还没齐（等外部 state='browsing'）⇒ 居中转圈 -->
         <view wx:if="{{item.loading || index !== cur}}" class="sl-load">
-          <view class="sl-load-spin rc-spin"></view>
+          <!-- -- 给改代码的人 -- 数据加载失败：中间「加载失败 + 重试」，此时滑屏已放开 -->
+          <block wx:if="{{index === cur && sentenceError}}">
+            <text class="sl-load-err">{{sentenceError}}</text>
+            <view class="sl-load-retry" catchtap="onRetrySentence">重试</view>
+          </block>
+          <view wx:else class="sl-load-spin rc-spin"></view>
         </view>
         <!-- ⭐ 原声播放期间：整屏一层很淡的呼吸光 -->
         <view class="pulse {{playingId === item.articleId ? 'pulse-on' : ''}}"></view>

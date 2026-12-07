@@ -134,6 +134,12 @@ export interface PlayItemInfo {
   ending?: PlayItemEnding | null
   /** 本机录音（已录 / 检测中播放用） */
   recording?: PlayItemRecording | null
+  /**
+   * ⭐ **这一句"数据加载失败"的人话原因**（用户 2026-12-07）。
+   *    有值时组件在中间画「加载失败 + 重试」，并**松开滑屏锁**让用户能滑走。
+   *    （音频失败走另一条：`statechange kind='error' stage='audio'`）
+   */
+  loadError?: string
 }
 
 /** 构造 `PlayItemInfo` 的入参（缺省值在这里补齐，避免各处各写一份默认） */
