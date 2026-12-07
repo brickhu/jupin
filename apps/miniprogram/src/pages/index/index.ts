@@ -39,6 +39,8 @@ function newScratch() {
   return {
     /** 播放控制器（数据加载那一半；页面持有） */
     controller: null as PlayerController | null,
+    /** ⭐ 全局状态（store）订阅的注销函数：连战 / 能量用它驱动导航条 */
+    unsubMe: null as null | (() => void),
     /** 能量环动画定时器 */
     energyTimer: null as ReturnType<typeof setInterval> | null,
     /** 分类浮层是否已经拉过标签名录 */
@@ -286,6 +288,14 @@ Page({
      *    正常路径上句子面板的 loading（带主题色那一屏）由组件自己画。
      */
     controller.onLoad(options)
+    /**
+     * ⭐⭐ **导航条（能量环 / 🔥连战）直接读全局状态**（用户 2026-12-07）：
+     *    · 进入页面先算一次（否则 `streakDays` 一直是 0，🔥N 根本不显示）；
+     *    · 再订阅 store：任何一次全局状态变更（连战对齐 / 刷新 /me / 补签）都要重算。
+     * ⚠️ 这是"数据展示从全局状态取"的落点：页面不自己维护一份连战数。
+     */
+    this.syncNav()
+    this.data.scratch.unsubMe = me.subscribe(() => this.syncNav())
   },
 
   onShow() {
@@ -311,6 +321,8 @@ Page({
         return
       }
     }
+    /** ⭐ 从二级页 / 覆盖态回来时，全局状态可能已变 ⇒ 重算导航（🔥N 的颜色与数字） */
+    this.syncNav()
     this.data.scratch.controller?.onShow()
   },
 
@@ -320,6 +332,8 @@ Page({
 
   onUnload() {
     const s = this.data.scratch
+    s.unsubMe?.()
+    s.unsubMe = null
     if (s.bootTimer !== null) clearTimeout(s.bootTimer)
     s.bootTimer = null
     if (s.energyTimer !== null) clearInterval(s.energyTimer)
