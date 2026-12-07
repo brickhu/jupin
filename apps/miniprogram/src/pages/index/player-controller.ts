@@ -168,7 +168,6 @@ export interface PlayerControllerHost {
   player(): PlayerHandle | null
   /** 一句提示（页面统一弹 toast） */
   toast(text: string): void
-  /** 这一句的结果可能刚变（页面刷新能量 / 连胜 / 火焰颜色） */
   /** 一句的账刷新完了（能量 / 连胜 / 火焰颜色）—— 连战提示不在这里，由页面的连战对齐负责 */
   checked(articleId: string): void
   /**
@@ -282,6 +281,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   let pollCount = 0
   let pendingSubmissionId = ''
   let pendingResult: SubmitResponse | null = null
+  /** ⭐ 等首页可见后再弹的提示（结果页返回时用，见 confirmCheck） */
+  let pendingToast = ''
   let lastGapToPrev = 0
   let pbView: PlayerPbView | null = null
 
@@ -1423,7 +1424,12 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       playerState = 'personalBest'
     }
     lastGapToPrev = 0
-    if (Number(res.claimed) > 0) host.toast('+' + res.claimed + '🍪')
+    /**
+     * ⚠️⚠️ **饼干 toast 不能在结果页弹**（用户 2026-12-07）：
+     *    确认成功后结果页会立刻 `navigateBack` —— 在它上面弹的 toast 会被页面切换盖掉/吞掉。
+     * ⇒ 先记下来，等首页 `onShow`（返回之后）再弹。
+     */
+    pendingToast = Number(res.claimed) > 0 ? '+' + res.claimed + '🍪' : ''
     host.checked(articleId)
     /**
      * ⭐ 结算完成 ⇒ 切进 `personalBest` **并停在这里**（不自动回 browsing）。
@@ -1622,6 +1628,12 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
 
   function onShow(): void {
     if (destroyed) return
+    /** ⭐ 结果页返回后补弹"记下来的那条提示"（饼干 +N🍪）——见 confirmCheck 的说明 */
+    if (pendingToast) {
+      const text = pendingToast
+      pendingToast = ''
+      host.toast(text)
+    }
     /** 回到本页：只恢复界面数据（不自动续播 —— 恢复只能点句子空白处） */
     if (current?.articleId) {
       void refreshParticipation(current.articleId)
