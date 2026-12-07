@@ -252,8 +252,6 @@ function newScratch() {
     slideSeq: 0,
     /** ⭐ 外部提前调 `play()` 时先记下位置，等这一屏切开再真播（见 play 的说明） */
     pendingPlayFrom: null as number | null,
-    /** ⭐ 本次手势是否已经报过"刷完"（见 onFeedTransition） */
-    endFired: false,
     /** ⭐ 手指是否还在屏上：`transition` 只在 true 时对外报 touchmove（见 onFeedTransition） */
     gestureActive: false,
     /** 生命周期是否已经跑过（观察者可能早于 attached） */
@@ -1342,25 +1340,6 @@ Component({
      */
     onFeedTransition(e: WechatMiniprogram.CustomEvent<{ dy?: number; dx?: number }>): void {
       const raw = Number(e.detail?.dy ?? 0)
-      /**
-       * ⭐⭐ **"最后一条继续往下滑"在手势阶段就上报**（用户 2026-12-07：toast 要在
-       *    劫持那一刻弹，而不是等 swiper 落位/弹回之后）。
-       *    `noMore` 由控制器给（服务端说没有下一页了），所以这里不需要猜；
-       *    每次手势只报一次（`endFired`），避免 transition 多帧重复触发。
-       */
-      const curInfo = this.data.scratch.item
-      if (
-        this.data.scratch.gestureActive &&
-        raw < 0 &&
-        Math.abs(raw) >= CHROME_FADE_PX &&
-        curInfo?.noMore === true &&
-        !this.data.scratch.endFired
-      ) {
-        this.data.scratch.endFired = true
-        this.emitStateChange({ kind: 'end', articleId: curInfo.articleId })
-      }
-      /** ⭐ 记住最后一次跟手位移：touchend 用它判断"这一下会不会切屏" */
-      this.data.scratch.lastDy = raw
       const dy = Math.abs(raw)
       const dx = Math.abs(Number(e.detail?.dx ?? 0))
       const direction: 'up' | 'down' = raw > 0 ? 'down' : 'up'
@@ -1448,8 +1427,6 @@ Component({
       const s = this.data.scratch
       /** ⚠️ 抬手 = 手势结束：之后再来的 transition 不再算"跟手"（见 onFeedTransition） */
       s.gestureActive = false
-      /** ⭐ 下一次手势允许再报一次 `end` */
-      s.endFired = false
       /**
        * ⭐⭐ **抬手是"会不会切屏"的判定点**（用户 2026-12-07）。
        *
@@ -1512,6 +1489,25 @@ Component({
       const active = Number(e.detail.current)
       const prev = this.data.cur
       if (!Number.isFinite(active) || active === prev) return
+      /**
+       * ⭐⭐ **最后一条的"继续下翻"由组件本地吃掉**（用户 2026-12-07，方案 A）：
+       *    最后一条后面固定留一个**虚拟尾屏**（永远不填内容），手指能拖过去、松手落上去，
+       *    这里立刻把它**弹回最后一条**，并且：
+       *      · **不 emit `sweeped`** ⇒ 控制器完全不知道 ⇒ 不 loading、不 load、不换句；
+       *      · 不 `stop`/不清状态 ⇒ 音频继续播最后一条；
+       *      · 只 emit `statechange {kind:'end'}` ⇒ 外部只负责弹「没有更多了」。
+       */
+      const tailItem = this.data.scratch.item
+      const landingTail =
+        tailItem?.noMore === true &&
+        !!this.data.slides[active] &&
+        !this.data.slides[active].articleId &&
+        !!this.data.slides[prev]?.articleId
+      if (landingTail) {
+        this.setData({ cur: prev, swiperJump: prev })
+        this.emitStateChange({ kind: 'end', articleId: this.data.slides[prev]?.articleId ?? '' })
+        return
+      }
       /**
        * ⚠️ **兜底提交**：快速小位移可能没触发 touchend 的判定，但 swiper 已经切过去了。
        *    这里补一次（幂等）。

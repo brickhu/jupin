@@ -287,8 +287,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   let skipFails = 0
   /** ⭐ 数据加载失败的那一句在 cards 里的下标（-1 = 没有；重试按钮用） */
   let failedAt = -1
-  /** ⭐ "刷完"toast 的节流时间戳（见 kind==='end' 的处理） */
-  let endToastAt = 0
+
   let destroyed = false
 
   // ── 次要数据的本页缓存（收藏状态 / 头像；参与与统计走全局 store） ──
@@ -595,15 +594,10 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
      *    否则用户以为只有 27 条。判据是 `nextCursor === null`（服务端说没有下一页了）。
      */
     /**
-     * ⭐ **toast 只在"用户试图掠过最后一条"时弹**（用户 2026-12-07）。
-     *    到达最后一条本身不该有任何提示 —— 那是正常停留。
-     *    只有"下滑越界到占位屏"这个**被劫持的手势**才提示（`notify: true`，只有滑屏入口传）。
+     * ⚠️ "刷完"的提示**不在这里**（用户 2026-12-07：最后一条的下翻由组件本地劫持，
+     *    toast 由 `kind === 'end'` 弹）。这里只在"还有下一页但这次没拿到"时提示失败。
      */
     const exhausted = opts.exhausted === true
-    /**
-     * ⚠️ **"刷完"的提示已经在手势阶段弹过**（`kind === 'end'`）。
-     *    这里只在"还有下一页但这次没拿到"时提示失败（那是真的异常，用户需要知道）。
-     */
     if (opts.notify && !exhausted) host.toast('加载失败，请稍后重试')
     /**
      * ⚠️ 组件那边会用一个占位屏接"往下滑"，这里让它**退回上一屏**：
@@ -966,12 +960,12 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
      *    这里立刻弹提示，随后组件那边照常弹回最后一句（不再由 `bounceEnd` 弹）。
      *    ⚠️ 节流 1.2s：一次手势可能触发多帧 transition。
      */
+    /**
+     * ⭐⭐ **最后一条继续下翻**（组件本地劫持手势后只报这一件事）：
+     *    每次都弹「没有更多了」；**不触发任何 load / 状态切换**（那些根本不会发生）。
+     */
     if (kind === 'end') {
-      const now = Date.now()
-      if (now - endToastAt > 1200) {
-        endToastAt = now
-        host.toast('你已经刷完全部 ' + (poolTotal || cards.length) + ' 条句子')
-      }
+      host.toast('没有更多了')
       return
     }
     if (kind === 'retry') {
