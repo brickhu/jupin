@@ -45,7 +45,7 @@
           </view>
         </view>
       </view>
-      <view wx:else class="sl" style="background:{{!item.loading && index === cur ? item.bg : activeBg}};color:{{!item.loading && index === cur ? item.fg : activeFg}};padding-top:{{navTop}}px"
+      <view wx:else class="sl {{phase !== 'idle' ? 'sl-skin-default' : ''}}" style="background:{{phase !== 'idle' ? 'var(--tk-page, #ffffff)' : (!item.loading && index === cur ? item.bg : activeBg)}};color:{{phase !== 'idle' ? 'var(--tk-page-on, #131311)' : (!item.loading && index === cur ? item.fg : activeFg)}};padding-top:{{navTop}}px"
             bindtap="onSlideTap">
         <!-- ⭐ 这一屏的数据还没齐（等外部 state='browsing'）⇒ 居中转圈 -->
         <view wx:if="{{item.loading || index !== cur}}" class="sl-load">
