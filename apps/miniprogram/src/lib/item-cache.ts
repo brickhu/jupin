@@ -21,7 +21,13 @@ import type { ArticleDetail, ArticleStats, ParticipationRecord } from '@jushuo/s
 
 import * as me from './store'
 
-const META_KEY = 'jushuo.item.meta.v2'
+/**
+ * ⚠️ v2 → **v3**（用户 2026-12-07：分享标题没变成挑战宣言）。
+ *    v2 里存的是"服务端还没下发 `challenge` 时"抓的详情 —— 老条目没有这个字段，
+ *    TTL 30 天 ⇒ 分享标题一直回退成正文。
+ *    详情形状变了（新增 `challenge` / `advice`）⇒ 升版本让老缓存失效。
+ */
+const META_KEY = 'jushuo.item.meta.v3'
 const STATS_KEY = 'jushuo.item.stats.v1'
 const PART_KEY = 'jushuo.item.part.v1'
 
