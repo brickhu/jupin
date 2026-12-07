@@ -195,16 +195,20 @@
 .nv-streak {
   display: flex;
   align-items: center;
-  gap: 4rpx;
+  gap: 6rpx;
   margin-left: 8rpx;
-  font-size: 22rpx;
+  font-size: 24rpx;
   /**
    * ⭐ **跟随导航主题色**（用户 2026-12-07）：
    *    以前写死「var(--tk-page-on)」，在句子主题背景上和标题（句子 fg）不同色。
    *    根节点会按 fg 属性设 color；没传 fg 的页面自然退回系统前景色。
    */
   color: inherit;
-  opacity: 0.75;
+  /**
+   * ⚠️ 原来这里是 0.75：当时把连胜当"次级信息"，压暗避免和标题抢注意力。
+   *    但它已经跟随主题色（和标题同色）了，再压 25% 就显得发灰 ⇒ 去掉透明度。
+   */
+  opacity: 1;
   white-space: nowrap;
 }
 .nv-streak-n { line-height: 1; }
@@ -238,8 +242,9 @@
  *    所以彩色态用 **渐变背景** 被同一个剪影裁出来，视觉上等价且跟着尺寸缩放。
  */
 .nv-fire {
-  width: 30rpx;
-  height: 30rpx;
+  /** ⚠️ 与数字（24rpx）做**光学匹配**：mask 撑满整盒，26rpx 在视觉上正好托住 24rpx 的字 */
+  width: 26rpx;
+  height: 26rpx;
   flex: none;
   background-color: #9c9c9c;
   -webkit-mask: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTEyLjUxMTQgMjMuNDU4MUM0LjYwMTg0IDIzLjQ1ODEgMi40ODg1MyAxNS4yMTI5IDMuNDQzNzkgOS44MTA1N0MzLjQ4NTM3IDkuNTc1NDUgMy43OTM1NyA5LjUwNzcxIDMuOTI3ODcgOS43MDUxNUM0LjM0Mzc0IDEwLjMxNjQgNC43MTM4MiAxMS4xOTkzIDUuMzI2OTkgMTEuMTIyN0M2LjI0ODYgMTEuMDA3NCA2Ljg4NzA5IDIuODc1MTggMTIuMzQ5MiAwLjU4Njk4QzEyLjUyMjUgMC41MTQzNyAxMi43MDM5IDAuNjUyMTM2IDEyLjY4NDkgMC44MzkwNzNDMTIuNDE0OCAzLjQ4OTA2IDE0LjAwNTkgNy4yODI4OSAxNi44MjQ3IDcuMjgyODlDMTguNDQwNiA3LjI4Mjg5IDE5LjU0NjIgNS45OTMyNiAyMC4wOTg2IDQuNjk4MUMyMC4yNjY0IDQuMzA0NjggMjAuODQxMyA0LjM1NDI4IDIwLjkzNzUgNC43NzEwNEMyMS45MjMzIDkuMDQwNTEgMjQuNTU4NiAyMy40NTgxIDEyLjUxMTQgMjMuNDU4MVoiLz48cGF0aCBmaWxsPSIjZmZmIiBkPSJNOS43Mzg1NiAxNS41MDc1QzkuOTI0NTYgMTUuMzUxMiAxMC4yMDY5IDE1LjQ1ODQgMTAuMjQ5MiAxNS42OTc3QzEwLjM0OCAxNi4yNTc1IDEwLjY3MjkgMTcuMjE5NiAxMS43Mzg4IDE3LjIxOTZDMTMuMDIwOSAxNy4yMTk2IDEzLjg5MSAxMy42OTE2IDE0LjExOTIgMTIuNjU0QzE0LjE1NjcgMTIuNDgzMyAxNC4zMjMxIDEyLjM2NzQgMTQuNDk0NCAxMi40MDIyQzE3LjY5ODUgMTMuMDUzNyAxOS4yNTY0IDIzLjQ1ODEgMTIuMjExNCAyMy40NTgxQzcuMDgyNzIgMjMuNDU4MSA4LjI0NDYxIDE2Ljc2MjUgOS43Mzg1NiAxNS41MDc1WiIvPjxwYXRoIGZpbGw9IiNmZmYiIGQ9Ik0xNS4xNDg5IDE2LjM0MDRDMTUuMDI4OCAxNS44MzkzIDE0LjU5NzkgMTcuMDAzMiAxNC42NTIgMTcuNDc3M0MxNC43MDYyIDE3Ljk1MTQgMTUuNDM2MyAxNy41MzkzIDE1LjE0ODkgMTYuMzQwNFoiLz48L3N2Zz4=") no-repeat center / contain;
