@@ -17,7 +17,7 @@
  * ⚠️ 本页**不持有** `slides / cur / activeWord / phase / dock*` 这些字段 ——
  *    两份真相是这一轮重构要消灭的东西。要用就走 `<player>` 的公开方法 / 事件。
  */
-import { BRAND, isEnergyPassActive } from '@jushuo/shared'
+import { BRAND, dayKey, isEnergyPassActive } from '@jushuo/shared'
 
 import { refreshMe } from '../../lib/auth'
 import { dictAudioUrl, markDictWordKnown } from '../../lib/audio/dict-audio'
@@ -38,6 +38,8 @@ function newScratch() {
   return {
     /** 播放控制器（数据加载那一半；页面持有） */
     controller: null as PlayerController | null,
+    /** ⭐ 「连续战斗 N 天」今天已经弹过的日期（每天仅一次，见 onChecked） */
+    streakToastDay: '',
     /** 能量环动画定时器 */
     energyTimer: null as ReturnType<typeof setInterval> | null,
     /** 分类浮层是否已经拉过标签名录 */
@@ -192,8 +194,8 @@ Page({
       toast: (text: string) => {
         if (text) wx.showToast({ title: text, icon: 'none' })
       },
-      checked: () => {
-        void this.onChecked()
+      checked: (_articleId: string, opts?: { streakToast?: boolean }) => {
+        void this.onChecked(opts)
       },
       showCheckSheet: (d: CheckSheetData) => {
         const s = this.data.scratch
@@ -658,11 +660,15 @@ Page({
   },
 
   /**
-   * ⭐⭐ **一句检查完了 ⇒ 能量 / 连胜是页面的账**（用户 2026-12-06）：
-   *   ① `refreshMe()` 把 `/me` 拉新；② 用新值刷新导航；
-   *   ③ 只在灰 → 彩那一下 toast「连胜 N 天」。
+   * ⭐⭐ **一句的账刷新完了 ⇒ 能量 / 连胜是页面的账**（用户 2026-12-06）：
+   *   ① `refreshMe()` 把 `/me` 拉新；② 用新值刷新导航（🔥N）。
+   *
+   * ⭐ **「连续战斗 N 天」只在离开 pb 时弹、且每天最多一次**（用户 2026-12-07）：
+   *    · 它表达的是"**本地连战状态从灰变彩**"，与"确认战绩"无关；
+   *    · 确认战绩那一刻已经有一个「+N🍪」——两个 toast 同时触发只会显示一个；
+   *    · 所以确认路径不传 `streakToast`，只有 `backToBrowsing()` 那条传 true。
    */
-  async onChecked(): Promise<void> {
+  async onChecked(opts?: { streakToast?: boolean }): Promise<void> {
     const wasDone = this.data.streakDone
     try {
       await refreshMe()
@@ -670,8 +676,14 @@ Page({
       return
     }
     this.syncNav()
+    if (!opts?.streakToast) return
+    /** 只在"灰 → 彩"那一下才有意义（今天本来就读过了就不再提示） */
     if (wasDone || !this.data.streakDone) return
-    wx.showToast({ title: '连胜 ' + Math.max(1, this.data.streakDays) + ' 天', icon: 'none' })
+    /** ⭐ 每天仅一次：按北京时间自然日记录（与连战口径同源） */
+    const today = dayKey(new Date())
+    if (this.data.scratch.streakToastDay === today) return
+    this.data.scratch.streakToastDay = today
+    wx.showToast({ title: '连续战斗 ' + Math.max(1, this.data.streakDays) + ' 天', icon: 'none' })
   },
 
   // ── 错误态 / 重试 ──────────────────────────────────────────
