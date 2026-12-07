@@ -184,7 +184,7 @@ export interface PlayerControllerHost {
    * ⚠️ 必须在**所有**出口都调一次（成功 / 失败 / 没有可确认的成绩）——
    *    否则结果页会永远停在「正在更新战绩…」。
    */
-  checkDone(ok: boolean): void
+  checkDone(ok: boolean, toast?: string): void
 }
 
 /** 控制器对外的方法 */
@@ -281,8 +281,6 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   let pollCount = 0
   let pendingSubmissionId = ''
   let pendingResult: SubmitResponse | null = null
-  /** ⭐ 等首页可见后再弹的提示（结果页返回时用，见 confirmCheck） */
-  let pendingToast = ''
   let lastGapToPrev = 0
   let pbView: PlayerPbView | null = null
 
@@ -1425,17 +1423,16 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     }
     lastGapToPrev = 0
     /**
-     * ⚠️⚠️ **饼干 toast 不能在结果页弹**（用户 2026-12-07）：
-     *    确认成功后结果页会立刻 `navigateBack` —— 在它上面弹的 toast 会被页面切换盖掉/吞掉。
-     * ⇒ 先记下来，等首页 `onShow`（返回之后）再弹。
+     * ⭐ **饼干提示交给结果页**：它在 `wx.navigateBack` 的 complete 回调里弹 ——
+     *    那一刻首页已经回到前台，toast 不会被页面切换吞掉（用户 2026-12-07 的口径）。
      */
-    pendingToast = Number(res.claimed) > 0 ? '+' + res.claimed + '🍪' : ''
+    const cookieToast = Number(res.claimed) > 0 ? '+' + res.claimed + '🍪' : ''
     host.checked(articleId)
     /**
      * ⭐ 结算完成 ⇒ 切进 `personalBest` **并停在这里**（不自动回 browsing）。
      *    结果页收到 `ok:true` 才 navigateBack；它比这里晚一帧，所以一定能看到 pb 态。
      */
-    host.checkDone(true)
+    host.checkDone(true, cookieToast)
   }
 
   /** 关掉结果页（忽略 / 直接返回）⇒ 回浏览态，底部留「待确认测评」胶囊 —— 不提交任何东西 */
@@ -1628,12 +1625,6 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
 
   function onShow(): void {
     if (destroyed) return
-    /** ⭐ 结果页返回后补弹"记下来的那条提示"（饼干 +N🍪）——见 confirmCheck 的说明 */
-    if (pendingToast) {
-      const text = pendingToast
-      pendingToast = ''
-      host.toast(text)
-    }
     /** 回到本页：只恢复界面数据（不自动续播 —— 恢复只能点句子空白处） */
     if (current?.articleId) {
       void refreshParticipation(current.articleId)

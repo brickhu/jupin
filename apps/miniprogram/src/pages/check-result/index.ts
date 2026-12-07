@@ -1,5 +1,5 @@
 import { navPadTop, notifyNavScroll } from '../../lib/nav'
-import { back } from '../../lib/route'
+import { ROUTES } from '../../lib/route'
 import type { CheckSheetData } from '../index/player-controller'
 
 /**
@@ -158,7 +158,19 @@ Page({
       this.setData({ busy: false })
       return
     }
-    /** 成功后保持 busy（按钮还是转圈态），页面正在退出 —— 别闪回可点状态 */
-    back()
+    /**
+     * ⭐⭐ **成功 ⇒ 在 `navigateBack` 的 complete 里弹提示**（用户 2026-12-07）：
+     *    那一刻首页已经回到前台，toast 不会再被页面切换吞掉。
+     *    ⚠️ 不用 `wx.showToast` 放在返回之前 —— 那正是"提示消失"的原因。
+     */
+    const toast =
+      typeof result === 'object' && result !== null ? String((result as { toast?: unknown }).toast || '') : ''
+    wx.navigateBack({
+      delta: 1,
+      complete: () => {
+        if (toast) wx.showToast({ title: toast, icon: 'none' })
+      },
+      fail: () => wx.reLaunch({ url: ROUTES.home.url }),
+    })
   },
 })

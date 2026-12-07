@@ -271,10 +271,12 @@ Page({
         /** 语义不变：只清「最后一份结果数据」；页面的进出由结果页自己负责 */
         this.setData({ checkPanel: blankCheckPanel() })
       },
-      checkDone: (ok: boolean) => {
+      checkDone: (ok: boolean, toast?: string) => {
         const s = this.data.scratch
         s.checkConfirmed = ok
-        if (s.checkPageOpen) s.checkChannel?.emit('done', { ok })
+        if (s.checkPageOpen) s.checkChannel?.emit('done', { ok, toast })
+        /** 结果页不在了（系统返回抢先）：提示得由首页自己弹，否则就丢了 */
+        else if (ok && toast) wx.showToast({ title: toast, icon: 'none' })
         /**
          * ⚠️ 结果页已经不在（用户在确认在飞时按了系统返回 —— 顶部返回已禁用，系统返回拦不住）：
          *    没有人能收 `done`，只能由首页自己把「停在 checking」收回来。
