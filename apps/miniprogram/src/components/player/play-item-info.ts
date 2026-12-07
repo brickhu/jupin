@@ -126,6 +126,12 @@ export interface PlayItemInfo {
   fontRpx: number
   /** `onThemeChange.title` 的来源（分类名 / 品牌名）；'' = 不更新标题 */
   title?: string
+  /**
+   * ⭐ **挑战宣言**（句库里的 `challenge`）—— 分享卡标题用它
+   *    （用户 2026-12-07：「分享标题改成句库信息中的挑战宣言」）。
+   *    `null` / 缺省 = 老句子没写，退回正文当标题。
+   */
+  challenge?: string | null
   /** 逐词音标（与 `words` 一一对应；录音面板显示用，缺省 = 不显示音标） */
   wordIpas?: string[]
   /** pb（最佳战绩）界面数据 —— 只有 `state='personalBest'` 时用 */
@@ -163,6 +169,8 @@ export interface PlayItemInput {
   fav?: boolean
   fontRpx?: number
   title?: string
+  /** ⭐ 分享卡标题用的"挑战宣言"（见 PlayItemInfo.challenge） */
+  challenge?: string | null
   wordIpas?: string[]
   pb?: PlayItemPb | null
   ending?: PlayItemEnding | null

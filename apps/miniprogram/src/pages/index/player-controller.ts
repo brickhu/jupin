@@ -408,6 +408,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       fav: favCache[id] === true,
       fontRpx: fontRpxFor(detail.text),
       title: titleOf(),
+      challenge: detail.challenge,
       wordIpas: (detail.words ?? []).map((w) => String(w.ipa ?? '')),
       recording: null,
     })
@@ -1719,7 +1720,16 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   function shareInfo(): { title: string; path: string } {
     const info = current
     if (info?.articleId) {
-      return { title: info.text, path: '/pages/index/index?articleId=' + info.articleId }
+      /**
+       * ⭐ **分享卡标题 = 句库里的"挑战宣言"**（用户 2026-12-07）。
+       *    设计口径（见 `ArticleDetail.challenge` 的注释）：客户端拼成「朗读挑战：」+ challenge；
+       *    老句子没有 challenge ⇒ 退回正文，不能分享出空标题。
+       */
+      const challenge = String(info.challenge || '').trim()
+      return {
+        title: challenge ? '朗读挑战：' + challenge : info.text,
+        path: '/pages/index/index?articleId=' + info.articleId,
+      }
     }
     return { title: BRAND.name + ' · 每天读一句，AI 给你打分', path: '/pages/index/index' }
   }
