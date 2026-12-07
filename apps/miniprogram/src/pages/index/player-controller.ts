@@ -1616,6 +1616,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     if (current && current.articleId === articleId) patchCurrent(articleId)
     try {
       await setFavorite(articleId, want)
+      /** ⭐ 收藏 / 取消收藏成功都给一句反馈（用户 2026-12-08：双击或点按钮都要 toast） */
+      host.toast(want ? '已收藏' : '已取消收藏')
       /** 收藏人数会变：让统计重新拉一次（晚到就晚到，不阻塞） */
       void ensureStats([articleId]).then(() => patchCurrent(articleId))
     } catch (err) {
