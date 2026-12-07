@@ -608,12 +608,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         /* 拉不到就算了：照样弹回最后一句 */
       }
     }
-    await feed(last, { autoplay: false })
-    const info = current
-    if (info) {
-      ;(info as unknown as { bounce?: boolean }).bounce = true
-      setProps({ playItemInfo: { ...info } })
-    }
+    await feed(last, { autoplay: false, bounce: true })
   }
 
   // ── 单句加载 ────────────────────────────────────────────────
@@ -622,7 +617,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
    * @param at       播放列表下标
    * @param autoplay 数据齐了要不要自动播（换句 / 首屏都播；回退刷新不播）
    */
-  async function feed(at: number, opts: { autoplay?: boolean } = {}): Promise<void> {
+  async function feed(at: number, opts: { autoplay?: boolean; bounce?: boolean } = {}): Promise<void> {
     if (destroyed) return
     const card = cards[at]
     if (!card) {
@@ -690,6 +685,13 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     failedAt = -1
     rememberDetail(loaded.detail)
     const info = buildInfo(card, loaded.detail, loaded.audioSrc)
+    /**
+     * ⭐ **"刷完弹回"标记要在第一次喂 browsing 时就带上**（用户 2026-12-07：
+     *    最后一句会被复制多份）。
+     *    ⚠️ 如果等 feed 返回后再补标记，组件会先按普通换句**往后补一个占位屏**，
+     *       再被第二轮截断 —— 短暂的"多一屏"会残留成重复的最后一句。
+     */
+    if (opts.bounce) (info as unknown as { bounce?: boolean }).bounce = true
     current = info
     loading = false
     setProps({ playItemInfo: info, playerState: 'browsing', feedError: '', feedDetail: '' })
