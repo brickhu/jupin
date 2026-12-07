@@ -21,7 +21,15 @@ const nav: string[] = []
 let stack: { route: string }[] = []
 
 vi.stubGlobal('getCurrentPages', () => stack)
+/** 未加入时统一拦截弹窗：这些用例只关心"拦下之后去哪"，默认按「加入」处理 */
+let modalConfirm = true
+const modals: { title?: string }[] = []
+
 vi.stubGlobal('wx', {
+  showModal: (o: { title?: string; success?: (r: { confirm: boolean }) => void }) => {
+    modals.push({ title: o.title })
+    o.success?.({ confirm: modalConfirm })
+  },
   setStorageSync: (k: string, v: unknown) => memory.set(k, v),
   getStorageSync: (k: string) => memory.get(k) ?? '',
   removeStorageSync: (k: string) => memory.delete(k),
@@ -88,6 +96,8 @@ async function notRegistered(): Promise<Error> {
 beforeEach(() => {
   fetchMe.mockReset()
   nav.length = 0
+  modals.length = 0
+  modalConfirm = true
   stack = [{ route: 'pages/index/index' }]
   store.reset()
 })

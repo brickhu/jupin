@@ -173,7 +173,7 @@ export async function ensureAuthed(opts: { needProfile?: boolean } = {}): Promis
    *       'unknown'（问不到）时**不许**当成"未注册"。
    */
   if (me.getState().session === 'ready') {
-    goJoin()
+    if (await promptJoin()) goJoin()
     return 'not-joined'
   }
 
@@ -181,7 +181,7 @@ export async function ensureAuthed(opts: { needProfile?: boolean } = {}): Promis
   const r = await refreshMe()
   if (r === 'joined') return 'joined'
   if (r === 'unregistered') {
-    goJoin()
+    if (await promptJoin()) goJoin()
     return 'not-joined'
   }
   // 问不到：不跳页，也不标 ready（界面画「重新连接」）
@@ -194,12 +194,17 @@ export async function ensureAuthed(opts: { needProfile?: boolean } = {}): Promis
  */
 export async function retryAuth(): Promise<void> {
   if (isAuthed()) return
-  const r = await ensureAuthed()
-  // ⚠️ 'joined' 说明刚问到了（可能只是启动那次没问到），什么都不用做；
-  //    'not-joined' 说明 ensureAuthed 已经把人送去加入页了 —— 别跳第二次
-  if (r === 'joined' || r === 'not-joined') return
-  // 'unknown'（问不到）—— 但用户是自己按的「加入」⇒ 仍然带他去加入页
-  goJoin()
+  /**
+   * ⚠️⚠️ **不走 `ensureAuthed()` 的弹窗**（用户 2026-12-08 明确排除顶栏那颗按钮）：
+   *    用户点「加入」就是这个意图本身，再弹一次"请加入后继续"是废动作。
+   */
+  if (me.getState().session === 'ready') {
+    goJoin()
+    return
+  }
+  const r = await refreshMe()
+  // 问到了（joined）⇒ 什么都不用做；没记录 / 问不到都由"他自己想加入"决定：去加入页
+  if (r !== 'joined') goJoin()
 }
 
 /**
@@ -222,6 +227,39 @@ export async function requireIdentity(): Promise<void> {
 }
 
 /** 去加入页 —— **只有这一处**（auth 判成"未加入"之后的统一去处） */
+/**
+ * ⭐⭐ **未加入时的统一拦截弹窗**（用户 2026-12-08）：
+ *
+ * ```
+ * 标题：请加入后继续
+ * 内容：该功能需要加入句拼后才能继续使用
+ * 按钮：取消 / 加入
+ * ```
+ *
+ * · 取消 ⇒ 关掉弹窗，**停在原界面**（调用方照常拿到 'not-joined'，什么都不做）；
+ * · 加入 ⇒ 关掉弹窗，跳加入页。
+ *
+ * ⚠️ 这是**全站唯一**的拦截弹窗：任何"需要身份"的动作都经过 `ensureAuthed()`。
+ * ⚠️ **顶栏那颗「加入」按钮不走这里**（见 `retryAuth`）：用户自己就是想加入，
+ *    再问一遍"要不要加入"是多余的一步。
+ */
+function promptJoin(): Promise<boolean> {
+  return new Promise((resolve) => {
+    try {
+      wx.showModal({
+        title: '请加入后继续',
+        content: '该功能需要加入句拼后才能继续使用',
+        confirmText: '加入',
+        cancelText: '取消',
+        success: (res) => resolve(res.confirm === true),
+        fail: () => resolve(false),
+      })
+    } catch {
+      resolve(false)
+    }
+  })
+}
+
 function goJoin(): void {
   // ⚠️ 加入页是**公开页**（正是"没记录"时的去处）：走 goPublic，不要再过 guard（会死循环）
   // ⚠️ once=true：已经在加入页就不再压一层（auth 每次拦下都会跳这里）

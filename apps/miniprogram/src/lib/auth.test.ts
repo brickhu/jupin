@@ -19,7 +19,15 @@ const nav: string[] = []
 let stack: { route: string }[] = []
 
 vi.stubGlobal('getCurrentPages', () => stack)
+/** 弹窗结果：false = 取消（默认），true = 点了「加入」 */
+let modalConfirm = false
+const modals: { title?: string; content?: string; confirmText?: string; cancelText?: string }[] = []
+
 vi.stubGlobal('wx', {
+  showModal: (o: { title?: string; content?: string; confirmText?: string; cancelText?: string; success?: (r: { confirm: boolean }) => void }) => {
+    modals.push({ title: o.title, content: o.content, confirmText: o.confirmText, cancelText: o.cancelText })
+    o.success?.({ confirm: modalConfirm })
+  },
   setStorageSync: (k: string, v: unknown) => memory.set(k, v),
   getStorageSync: (k: string) => memory.get(k) ?? '',
   removeStorageSync: (k: string) => memory.delete(k),
@@ -85,6 +93,8 @@ async function notRegistered(): Promise<Error> {
 beforeEach(() => {
   memory.clear()
   nav.length = 0
+  modals.length = 0
+  modalConfirm = false
   stack = []
   fetchMe.mockReset()
   store.reset()
@@ -117,10 +127,29 @@ describe('ensureAuthed —— 动手前的门禁（它绝不注册）', () => {
     expect(fetchMe).not.toHaveBeenCalled()
   })
 
-  it('⭐⭐ 已知"还没加入"（session ready）：一次网络都不发，直接跳加入页', async () => {
+  it('⭐⭐ 已知"还没加入"（session ready）：先弹统一拦截框；点「取消」⇒ 停在原界面', async () => {
     store.clearIdentity()
     await expect(auth.ensureAuthed()).resolves.toBe('not-joined')
     expect(fetchMe).not.toHaveBeenCalled()
+    /** ⭐ 弹窗文案是产品定死的（用户 2026-12-08） */
+    expect(modals).toEqual([
+      { title: '请加入后继续', content: '该功能需要加入句拼后才能继续使用', confirmText: '加入', cancelText: '取消' },
+    ])
+    /** 取消 ⇒ 不跳页 */
+    expect(nav).toEqual([])
+  })
+
+  it('⭐⭐ 未加入时点「加入」⇒ 跳加入页', async () => {
+    store.clearIdentity()
+    modalConfirm = true
+    await expect(auth.ensureAuthed()).resolves.toBe('not-joined')
+    expect(nav).toEqual(['to:/pages/join/join'])
+  })
+
+  it('⭐⭐ 顶栏「加入」按钮（retryAuth）**不弹**拦截框，直接去加入页', async () => {
+    store.clearIdentity()
+    await auth.retryAuth()
+    expect(modals).toEqual([])
     expect(nav).toEqual(['to:/pages/join/join'])
   })
 
@@ -135,6 +164,7 @@ describe('ensureAuthed —— 动手前的门禁（它绝不注册）', () => {
   it('⭐⭐⭐ 服务端明确回 403 NOT_REGISTERED → "未加入"，跳加入页', async () => {
     fetchMe.mockRejectedValue(await notRegistered())
 
+    modalConfirm = true
     await expect(auth.ensureAuthed()).resolves.toBe('not-joined')
     expect(nav).toEqual(['to:/pages/join/join'])
     // ⚠️ 服务端给了答复 ⇒ ready；库里没有我 ⇒ userInfo 必须为 null
