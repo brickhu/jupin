@@ -986,7 +986,13 @@ Component({
          *    头像来自"参与人数"那次异步回包（晚于正文到达）——
          *    如果只比正文/词数，就会判成"没变"而跳过写 slide ⇒ 头像永远不更新。
          */
-        (prevSlide.avaItems ?? []).join('|') === (slide.avaItems ?? []).join('|')
+        (prevSlide.avaItems ?? []).join('|') === (slide.avaItems ?? []).join('|') &&
+        /**
+         * ⚠️⚠️ **收藏态也算内容**（用户 2026-12-08：双击收藏后底部按钮不变实心）。
+         *    收藏是"就地刷新"（正文没变），不加这一条就会被 `sameContent` 判成"没变"
+         *    而跳过写 slide ⇒ 按钮、双击下发的 `fav` 全都停在旧值。
+         */
+        prevSlide.fav === slide.fav
       /**
        * ⚠️⚠️ **"是否等音频"必须和"内容落下"在同一次 setData 里决定**（用户 2026-12-07：
        *    切到句 2 时先闪现正文 0.1s、再跳到 loading）。
