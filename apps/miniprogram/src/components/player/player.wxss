@@ -329,6 +329,11 @@
  * ⚠️ 骨架不要用虚线：远景里虚线会看成"空位提示"，而这里只是"正在加载"。
  */
 .sl-ava-w {
+  /**
+   * ⚠️ 必须有 z-index 才能让"第一个头像盖住第二个"：DOM 里后面的兄弟默认在上层，
+   *    模板按 avaItems.length - j 递减下发 z-index（见 player.wxml 的注释）。
+   */
+  z-index: 0;
   position: relative;
   width: 40rpx;
   height: 40rpx;

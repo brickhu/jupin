@@ -91,7 +91,13 @@
               <!-- 头像槽位：骨架一直垫在下面，头像加载完盖上去（不会因为人数晚到而跳） -->
               <view wx:if="{{item.avaItems.length > 0}}" class="sl-stack">
                 <block wx:for="{{item.avaItems}}" wx:for-item="a" wx:for-index="j" wx:key="index">
-                  <view class="sl-ava-w">
+                  <!--
+                    -- 给改代码的人 --
+                    ⭐ 叠放顺序：**第一个头像在最上面**（用户 2026-12-08）。
+                    DOM 里后面的兄弟会盖住前面的，所以按 j 递减给 z-index：
+                    第 0 个拿到最大的层级。
+                  -->
+                  <view class="sl-ava-w" style="z-index:{{item.avaItems.length - j}}">
                     <view class="sl-ava-ph"></view>
                     <image wx:if="{{a}}" class="sl-ava-img {{item.avaLoaded[j] ? 'sl-ava-img-on' : ''}}"
                            src="{{a}}" mode="aspectFill" data-i="{{index}}" data-j="{{j}}" bindload="onAvaLoad" />

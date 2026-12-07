@@ -77,8 +77,8 @@
       "body": "<g fill=\"none\"><g fill=\"none\"><path d=\"M11.707 5.70703L6.41406 11H20V13H6.41406L11.707 18.293L10.293 19.707L2.58594 12L10.293 4.29297L11.707 5.70703Z\" fill=\"currentColor\"/></g></g>"
     }
   },
-  "lastModified": 1796663682,
-  "updatedAt": "2026-12-07T17:14:42.666Z",
+  "lastModified": 1796663834,
+  "updatedAt": "2026-12-07T17:17:14.193Z",
   "metadata": {
     "play": {
       "rule": "播放按钮",
@@ -472,13 +472,14 @@
       "pushed": 1
     },
     "arrow-left": {
+      "rule": "返回 / 后退：导航栏返回、面板返回、放弃录音等\"离开当前层\"的左侧按钮。需要\"关闭/移除\"语义时不要用它（用 close），需要\"上一项\"翻页时也不要（用 chevron）。单色图标，颜色必须走 currentColor。",
       "signature": "1.000::path|M9.12,2.42 L3.82,7.71 L17.41,7.71 L17.41,9.71 L3.82,9.71 L9.12,15 L7.7,16.42 L0,8.71 L7.7,1 L9.12,2.42 Z|||||||||currentColor||||||",
       "scannedAt": "2026-12-07T17:14:42.666Z",
       "hash": "sha256:7c247051c1be01b299b777df870e68ab0114935ff6e3aa0d85fd86b64951a042",
       "source": "pasted-svg",
       "license": "unknown",
       "createdAt": "2026-12-07T17:14:42.411Z",
-      "updatedAt": "2026-12-07T17:14:42.666Z",
+      "updatedAt": "2026-12-07T17:17:14.193Z",
       "version": 1,
       "pushed": 1
     }
