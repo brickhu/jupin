@@ -32,7 +32,7 @@
  *   → 控制器调 player.play(0)（界面先展示完再出声）
  * ```
  */
-import { playerState as playbackState } from '../../lib/playback'
+import { playerState as playbackState, stopAudio } from '../../lib/playback'
 import {
   ENERGY_PER_CHALLENGE,
   alignWordScores,
@@ -1320,6 +1320,15 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     const next = { ...info, pb: null }
     current = next
     pbView = null
+    /**
+     * ⚠️⚠️ **离开 pb 态前先停掉"用户自己的声音"**（用户 2026-12-07：pb → browsing 时
+     *    用户录音与句子原声**同时播放**）。
+     *    用户录音 / 词典发音走的是另一条播放通道（InnerAudioContext），
+     *    它不归标准音播放器管 —— 只 `stopPlayer()` 停不掉它。
+     * ⇒ 先 `stopAudio()`（旁路通道）+ `stopPlayer()`（标准音），再重新起播这一句。
+     */
+    host.player()?.stop?.()
+    stopAudio()
     setProps({ playItemInfo: next, playerState: 'browsing', playerPb: null })
     playerState = 'browsing'
     try {
