@@ -53,6 +53,7 @@ import type {
 } from '@jushuo/shared'
 
 import { BRAND } from '@jushuo/shared'
+import { ensureMicPermission } from '../../lib/mic'
 
 import {
   ApiError,
@@ -958,7 +959,21 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     if (kind === 'state') {
       const state = String(detail.state || '') as PlayerState
       if (state === 'recording') {
-        setState('recording')
+        /**
+         * ⭐⭐ **先在 browsing 态把麦克风权限问清楚，再切录音态**（用户 2026-12-07）。
+         *
+         * 之前是先 `setState('recording')`（面板已经开了），再去开麦，
+         * 权限被拒时才弹提示 ⇒ 用户已经"进入录音"又被打回来。
+         * ⇒ 这里先 `ensureMicPermission()`：
+         *    · 已授权 / 刚同意 ⇒ 正常切 `recording`；
+         *    · 拒绝 ⇒ **留在 browsing**（授权框 / 去设置引导都弹在浏览页上）。
+         */
+        void (async () => {
+          if (destroyed) return
+          const ok = await ensureMicPermission()
+          if (destroyed || !ok) return
+          setState('recording')
+        })()
         return
       }
       if (state === 'recorded') {
