@@ -57,6 +57,11 @@ const ICONS = [
   { name: 'local:spinner', file: 'spinner.svg', use: '进行中旋转指示（口语检测中等；图标来自 .icons.json）' },
   { name: 'local:share', file: 'share.svg', use: '句子屏 分享' },
   {
+    name: 'local:re-try',
+    file: 're-try.svg',
+    use: '重录 / 重读挑战 / 重新调整（recorded 右侧、pb 中部、browsing 快捷录音；图标来自 .icons.json）',
+  },
+  {
     name: 'local:arrow-left',
     file: 'arrow-left.svg',
     use: '返回（导航栏 / recorded 与 pb 底部左侧按钮；图标来自 .icons.json）',

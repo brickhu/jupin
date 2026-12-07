@@ -199,8 +199,9 @@
           <ui-icon class="bar-chev" name="mdi:chevron-right" />
         </view>
       </view>
+      <!-- -- 给改代码的人 -- 快捷录音（重新调整）：图标与 recorded / pb 的重录统一为 <re-try> -->
       <view class="dock-mic {{micChecking ? 'cta-busy' : ''}}" catchtap="onRecord">
-        <ui-icon class="dock-mic-ic" name="material-symbols:mic-outline" />
+        <ui-icon class="dock-mic-ic" name="local:re-try" />
       </view>
     </view>
 
@@ -239,7 +240,7 @@
           <text>提交检测口语</text>
         </view>
         <view class="rc-redo {{micChecking ? 'cta-busy' : ''}}" catchtap="onRecRedo">
-          <ui-icon class="rc-redo-ic" name="mdi:reload" />
+          <ui-icon class="rc-redo-ic" name="local:re-try" />
         </view>
       </view>
       <text class="rc-hint">提交检测将消耗20%能量</text>
@@ -255,7 +256,7 @@
           <ui-icon class="text-[40rpx] text-page-on" name="local:arrow-left" />
         </view>
         <view class="rc-pb-main {{micChecking ? 'cta-busy' : ''}}" catchtap="onPbRerecord" hover-class="active__opacity-60">
-          <ui-icon class="text-[36rpx]" name="mdi:reload" />
+          <ui-icon class="text-[36rpx]" name="local:re-try" />
           <text>重读挑战</text>
         </view>
         <view class="rc-pb-side" catchtap="onPbSharePlaceholder" hover-class="active__opacity-60">
