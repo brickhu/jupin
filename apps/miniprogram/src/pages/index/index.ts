@@ -667,14 +667,15 @@ Page({
   },
 
   /**
-   * ⭐ 从标签浏览页选中一句 ⇒ **首页定位到这句，后续列表限定这个标签**。
+   * ⭐ 从标签浏览页选中一句 ⇒ 返回首页并**定位到这一句**（用户 2026-12-07）。
    *
-   * ⚠️ 定位与"列表限定标签"都交给控制器（`locate`），页面只改导航显示 ——
-   *    列表真相只有控制器那一份（见 player-controller 的 loadLocked）。
+   * ⚠️⚠️ 首页的列表**永远是通用的动态 playlist**（每次生成/追加），
+   *    与标签无关 —— 这里**只做定位**，不把分类锁到该 tag。
+   *    两种情况只是同一个播放列表流："带句子 id 进入"（首屏停在该句）与
+   *    "不带句子 id 进入"（从列表开头开始），区别仅此而已。
    */
-  onTagPick(tag: string, articleId: string) {
-    this.setData({ category: tag, navTitle: tag || BRAND.name })
-    this.data.scratch.controller?.locate(articleId, { tag })
+  onTagPick(_tag: string, articleId: string) {
+    this.data.scratch.controller?.locate(articleId)
   },
 
   // ── 能量环动画 ──────────────────────────────────────────────
