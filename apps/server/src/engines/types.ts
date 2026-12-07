@@ -31,6 +31,16 @@ export interface ScoreResult {
    *    （**不是 0** —— 0 的含义是「一个都没错」，两件事不能混）。
    */
   syllableErrorRate?: number
+  /**
+   * ⭐ **引擎的原始返回**（讯飞是整份 XML）。
+   *
+   * ⚠️ 为什么要留它：解析只取了我们认识的字段，而"引擎到底还给了什么"
+   *    每次都得重跑一遍才能知道（实测过低一次：`syll_accent` 恒为 3、
+   *    `word.property` 全 0，都是看原文才发现的）。存下来才能事后复盘，
+   *    也才能在解析规则改了之后重放同一份结果。
+   * ⚠️ 它**不参与算分**，只落库给「全量反馈」看；非讯飞引擎（mock）没有。
+   */
+  raw?: string
 }
 
 export interface WordScore {
@@ -49,6 +59,47 @@ export interface WordScore {
    *    没有读错的音素时**整个字段不出现**（不是空数组）。
    */
   badPhones?: string[]
+  /**
+   * ⭐ 音节明细（讯飞 `word.syll[]` 原样）。
+   *
+   * ⚠️ 为什么连这个也留着：结果页要回答「这个词为什么低分」，
+   *    而**分数挂在音节上**（`syll_score`），不是挂在音素上。
+   * ⚠️ 引擎没返回音节时整个字段不出现 —— 不要写成空数组（"没有音节" ≠ "音节都对"）。
+   */
+  sylls?: WordSyllable[]
+  /**
+   * ⭐ 音素明细（讯飞 `word.syll[].phone[]` 拍平，含读对的那些）。
+   *
+   * ⚠️ 与 `badPhones` 的分工：`badPhones` 是**筛选结果**（gwpp < -4），
+   *    这里是**全量**（含正确的）—— 结果页要画"这个音 ✓ / 那个音 ✗"就必须有全量。
+   */
+  phones?: WordPhone[]
+}
+
+/** 一个音节（讯飞 syll 节点） */
+export interface WordSyllable {
+  /** 音节串，如 `"dh ax"` */
+  text: string
+  /** 0–100 音节得分 */
+  score: number
+  /**
+   * 重读检错（讯飞 `syll_accent`）。
+   * ⚠️ 实测 10 段样本**恒为 3**（连 TTS 标准音也是），不携带对错信息 ——
+   *    只留档，别拿它做判断。
+   */
+  accent: number
+  /** 音节检错：0 正确 / 1 读错 / 2049 音节+重音皆错 */
+  err: number
+}
+
+/** 一个音素（讯飞 phone 节点） */
+export interface WordPhone {
+  /** 音素符号（**讯飞音标**，如 dh / ax / ih；不是 IPA） */
+  text: string
+  /** 音素发音质量 gwpp：越负越差，<-4 视为明显读错 */
+  gwpp: number
+  /** 增漏标记：0 正常 / 16 漏读 / 32 增读 / 64 回读 / 128 替换 */
+  dp: number
 }
 
 export interface SentenceScore {

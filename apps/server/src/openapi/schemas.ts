@@ -444,6 +444,27 @@ export const WordScoreSchema = z
     endMs: z.number(),
     /** ⭐ 读不准的具体音素（引擎检出时才有） */
     badPhones: z.array(z.string()).optional(),
+    /** ⭐ 音节全量明细（讯飞 syll；缺失 = 引擎没返回，不是"都对"） */
+    sylls: z
+      .array(
+        z.object({
+          text: z.string(),
+          score: z.number(),
+          accent: z.number(),
+          err: z.number(),
+        }),
+      )
+      .optional(),
+    /** ⭐ 音素全量明细（含读对的；badPhones 只是筛出来的错音） */
+    phones: z
+      .array(
+        z.object({
+          text: z.string(),
+          gwpp: z.number(),
+          dp: z.number(),
+        }),
+      )
+      .optional(),
   })
   .openapi('WordScore')
 
@@ -566,6 +587,8 @@ export const SubmitResponseSchema = z
     cookies: CookieAwardViewSchema.optional(),
     leaderboard: z.array(LeaderboardRowSchema),
     words: z.array(WordScoreSchema).optional(),
+    /** ⭐ 引擎原始返回（整份 XML）—— 结果页「全量反馈」 */
+    engineRaw: z.string().optional(),
     dimensions: ScoreDimensionsSchema.optional(),
     streak: StreakDeltaSchema.optional(),
   })

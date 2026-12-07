@@ -603,6 +603,13 @@
       "when": 1796493932179,
       "tag": "0086_blushing_anthem",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "5",
+      "when": 1796623693811,
+      "tag": "0087_silky_sasquatch",
+      "breakpoints": true
     }
   ]
 }

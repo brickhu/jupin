@@ -125,11 +125,29 @@ export interface CheckSheetData {
   durText: string
   dims: { key: string; label: string; value: string; pct: number }[]
   wordViews: { i: number; text: string; cls: string }[]
+  /** ⭐ 逐词**明细**（音节 / 音素全量）—— 结果页点词展开；灌的是引擎的原始字段 */
+  words: CheckWord[]
+  /** ⭐ 引擎**原始返回**（讯飞 XML）—— 结果页尾部的「全量反馈」 */
+  engineRaw: string
   btnText: string
   hint: string
   busy: boolean
   submissionId: string
   articleId: string
+}
+
+/**
+ * 结果页点词要展示的一行（与 `WordScore` 同源，只挑页面用得上的）。
+ * ⚠️ `sylls` / `phones` 缺失都是**正常的**（mock 引擎、老数据），
+ *    页面必须能只画到 `badPhones` 那一层，而不是当场白屏。
+ */
+export interface CheckWord {
+  text: string
+  score: number
+  dp: string
+  badPhones: string[]
+  sylls: { text: string; score: number; accent: number; err: number }[]
+  phones: { text: string; gwpp: number; dp: number }[]
 }
 
 /** pb 态点词抽屉要的数据（逐词分数 + 词表音标） */
@@ -1259,6 +1277,20 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       durText: mmss(Number(r.durationMs ?? 0)),
       dims,
       wordViews,
+      /**
+       * ⭐ 逐词明细 + 引擎原始返回：结果页的「点词看反馈」「尾部全量反馈」都靠这两份。
+       * ⚠️ 一律给空数组 / 空串，不留 undefined —— 结果页的 data 是整份 setData 的，
+       *    undefined 会让 wx:for 直接报错，而不是"优雅地什么都不显示"。
+       */
+      words: (r.words ?? []).map((w) => ({
+        text: String(w.word ?? ''),
+        score: Number(w.score ?? 0),
+        dp: String(w.dp ?? ''),
+        badPhones: Array.isArray(w.badPhones) ? w.badPhones : [],
+        sylls: Array.isArray(w.sylls) ? w.sylls : [],
+        phones: Array.isArray(w.phones) ? w.phones : [],
+      })),
+      engineRaw: String(r.engineRaw ?? ''),
       btnText,
       hint,
       busy: false,

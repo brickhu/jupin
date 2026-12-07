@@ -57,6 +57,24 @@ describe('parseIseXml —— 用真实返回结构做回归', () => {
     ])
   })
 
+  it('⭐ 音节 / 音素是**全量**明细（含读对的），与 badPhones 的「只留错音」不是一回事', () => {
+    const r = parseIseXml(REAL_XML)
+    const the = r.words?.[0]
+    expect(the?.sylls).toEqual([{ text: 'dh ax', score: 0, accent: 0, err: 0 }])
+    expect(the?.phones).toEqual([{ text: 'dh', gwpp: -2.429311, dp: 16 }])
+    /**
+     * ⚠️ 这条是这个测试的重点：gwpp = -2.43 **没有**低于 -4 ⇒ 它不是"明显读错"，
+     *    所以 `badPhones` 里没有它。只靠 badPhones 的话，结果页连"这个词有几个音、
+     *    哪个对"都画不出来 —— 那正是 `phones` 存在的理由。
+     */
+    expect(the?.badPhones).toBeUndefined()
+    // 没有 syll 节点的词（way）：两个字段都**不出现**（不是空数组）
+    const way = r.words?.[2]
+    expect(way?.word).toBe('way')
+    expect(way?.sylls).toBeUndefined()
+    expect(way?.phones).toBeUndefined()
+  })
+
   it('⭐ beg_pos/end_pos 是**帧**，每帧 10ms', () => {
     const r = parseIseXml(REAL_XML)
     // best: 7 → 36 帧 = 70ms → 360ms

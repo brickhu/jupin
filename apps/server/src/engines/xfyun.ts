@@ -43,7 +43,9 @@ export class XfyunEngine implements ScoreEngine {
   ) {}
 
   async score({ refText, audio, category = 'read_sentence' }: ScoreOptions): Promise<ScoreResult> {
-    return this.parse(await this.rawScore({ refText, audio, category }))
+    const xml = await this.rawScore({ refText, audio, category })
+    // ⭐ 原始 XML 跟着结果一起回去（落库给"全量反馈"，见 ScoreResult.raw 的说明）
+    return { ...this.parse(xml), raw: xml }
   }
 
   /**
@@ -322,6 +324,27 @@ export function parseIseXml(xml: string): ScoreResult {
         .filter((p: any) => Number(p['@_gwpp']) < -4)
         .map((p: any) => String(p['@_content'] ?? ''))
         .filter(Boolean)
+      /**
+       * ⭐ 音节 / 音素的**全量**明细（含正确的那些）。
+       *
+       * ⚠️ 与 `badPhones` 不是重复：那个是"筛出来的错音"，这里是"结果页要画的那张表"。
+       *    只留 badPhones 的话，前端画不出"哪个音 ✓、哪个音 ✗" ——
+       *    它只知道错的那几个，连正确音的顺序都没有。
+       */
+      const syllDetails = sylls.map((s: any) => ({
+        text: String(s['@_content'] ?? ''),
+        score: Number(s['@_syll_score'] ?? 0),
+        accent: Number(s['@_syll_accent'] ?? 0),
+        err: Number(s['@_serr_msg'] ?? 0),
+      }))
+      const phoneDetails = sylls
+        .flatMap((s: any) => (Array.isArray(s.phone) ? s.phone : s.phone ? [s.phone] : []))
+        .map((p: any) => ({
+          text: String(p['@_content'] ?? ''),
+          gwpp: Number(p['@_gwpp'] ?? 0),
+          dp: Number(p['@_dp_message'] ?? 0),
+        }))
+        .filter((p: { text: string }) => p.text !== '')
       return {
         word: String(w['@_content'] ?? ''),
         score: Number(w['@_total_score'] ?? 0),
@@ -330,6 +353,8 @@ export function parseIseXml(xml: string): ScoreResult {
         startMs: startFrame * 10,
         endMs: endFrame * 10,
         ...(badPhones.length ? { badPhones } : {}),
+        ...(syllDetails.length ? { sylls: syllDetails } : {}),
+        ...(phoneDetails.length ? { phones: phoneDetails } : {}),
       }
     })
     // ⚠️ ISE 会给**静音段**也造一个 content="sil" 的"词"（录音里有停顿时就会出现）。

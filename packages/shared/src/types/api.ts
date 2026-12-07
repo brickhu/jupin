@@ -21,6 +21,39 @@ export interface WordScore {
    * 结果页的「错在哪」就靠它：/θ/、/s/ 这类具体音素。
    */
   badPhones?: string[]
+  /**
+   * ⭐ **音节全量明细**（讯飞 `syll[]`）—— 结果页「这个词为什么低分」靠它：
+   *    分数挂在音节上，不是挂在音素上。
+   * ⚠️ 没有这个字段 = 引擎没返回音节（老数据 / mock），**不是**"音节都对"。
+   */
+  sylls?: WordSyllableDetail[]
+  /**
+   * ⭐ **音素全量明细**（含读对的）—— 结果页画「✓ 对 / ✗ 错」要的是全量，
+   *    而 `badPhones` 只是筛出来的错音。
+   */
+  phones?: WordPhoneDetail[]
+}
+
+/** 一个音节（讯飞 syll 节点，原样） */
+export interface WordSyllableDetail {
+  /** 音节串，如 `"dh ax"` */
+  text: string
+  /** 0–100 */
+  score: number
+  /** 重读检错（实测恒为 3，不携带对错信息，只留档） */
+  accent: number
+  /** 0 正确 / 1 读错 / 2049 音节+重音皆错 */
+  err: number
+}
+
+/** 一个音素（讯飞 phone 节点，原样） */
+export interface WordPhoneDetail {
+  /** **讯飞音标**（dh / ax / ih），不是 IPA */
+  text: string
+  /** 音素发音质量：越负越差，<-4 视为明显读错 */
+  gwpp: number
+  /** 0 正常 / 16 漏读 / 32 增读 / 64 回读 / 128 替换 */
+  dp: number
 }
 
 /**
@@ -227,6 +260,14 @@ export interface SubmitResponse {
   leaderboard: LeaderboardRow[]
   /** 词级结果（可选增强；缺失时端侧兜底） */
   words?: WordScore[]
+  /**
+   * ⭐ **引擎的原始返回**（讯飞是整份 XML）—— 结果页尾部的「全量反馈」。
+   *
+   * ⚠️ 它的用途只有一个：**看清楚引擎到底给了什么**（含我们没解析的字段）。
+   *    界面永远不该从它里面取分数字段来判断业务 —— 那是 `words` / `parts` 的事。
+   * ⚠️ 非讯飞引擎（mock）与历史数据没有这个字段。
+   */
+  engineRaw?: string
   /**
    * 句级四维得分（可选增强）。
    * ⚠️ 缺失时界面必须能优雅退化 —— mock 引擎与历史数据都可能没有。

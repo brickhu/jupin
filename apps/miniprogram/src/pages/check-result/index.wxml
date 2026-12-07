@@ -15,8 +15,11 @@
 
     <!-- -- 给改代码的人 -- 逐词着色的句子 -->
     <view class="flex flex-wrap mt-6 leading-[1.5]">
-      <text wx:for="{{wordViews}}" wx:key="i" class="text-[40rpx] mr-2 {{item.cls}}">{{item.text}}</text>
+      <text wx:for="{{wordViews}}" wx:key="i" data-i="{{item.i}}" bindtap="onWordTap"
+            class="text-[40rpx] mr-2 {{item.cls}}">{{item.text}}</text>
     </view>
+    <!-- -- 给改代码的人 -- 入口提示：不上色时（老数据 / mock）点了也没东西，就不提示 -->
+    <text wx:if="{{words.length}}" class="block mt-2 text-[22rpx] text-page-on_40">点一个词看它的音节与音素</text>
 
     <!-- -- 给改代码的人 --
       主按钮「更新 / 保留战绩」：请求在飞 ⇒ 置灰 + 转圈 + 文案换掉；
@@ -31,5 +34,56 @@
     </view>
 
     <text wx:if="{{hint}}" class="block mt-4 text-center text-[24rpx] text-page-on_50">{{hint}}</text>
+
+    <!-- -- 给改代码的人 --
+      引擎全量反馈（默认收起）——
+      这里**原样**展示引擎返回的 XML，不做任何美化/筛选：它的用途是"看清楚引擎到底给了什么"，
+      折行、分行都由 <text> 的 pre-wrap 负责，别在 JS 里再拼一遍字符串（那就成了第二份数据）。
+    -->
+    <view class="mt-10">
+      <view class="flex items-center justify-between py-3" bindtap="onToggleEngine">
+        <text class="text-[24rpx] text-page-on_60">引擎全量反馈（讯飞原始返回）</text>
+        <text class="text-[22rpx] text-page-on_40">{{engOpen ? '收起' : '展开'}}</text>
+      </view>
+      <scroll-view wx:if="{{engOpen}}" scroll-y class="er-raw">
+        <text class="er-text" selectable>{{engineRaw || '（这条没有原始返回：mock 引擎或历史数据）'}}</text>
+      </scroll-view>
+    </view>
   </view>
+
+  <!-- -- 给改代码的人 -- 点词明细：音节分 + 音素全量（含读对的那些） -->
+  <bottom-sheet show="{{activeWord !== null}}" bind:close="onWordClose">
+    <view class="cw" wx:if="{{activeWord}}">
+      <view class="flex items-center justify-between">
+        <text class="text-[40rpx] font-600">{{activeWord.text}}</text>
+        <text class="text-[40rpx] font-600">{{activeWord.score}}</text>
+      </view>
+      <view wx:if="{{activeWord.badPhones.length}}" class="flex flex-wrap mt-3">
+        <text class="text-[22rpx] text-page-on_50 mr-2">读不准的音</text>
+        <text wx:for="{{activeWord.badPhones}}" wx:key="*this" class="cw-bad-phone">/{{item}}/</text>
+      </view>
+
+      <view wx:if="{{activeWord.sylls.length}}" class="mt-6">
+        <text class="cw-sec-t">音节（syll_score）</text>
+        <view wx:for="{{activeWord.sylls}}" wx:key="index" class="cw-row">
+          <text class="cw-row-k">{{item.text}}</text>
+          <text class="cw-row-v {{item.bad ? 'cw-row-bad' : ''}}">{{item.score}}</text>
+          <text wx:if="{{item.bad}}" class="cw-row-tag">读错</text>
+        </view>
+      </view>
+
+      <view wx:if="{{activeWord.phones.length}}" class="mt-6">
+        <text class="cw-sec-t">音素（讯飞音标，括号内为 gwpp，<-4 判读错）</text>
+        <view class="flex flex-wrap mt-2">
+          <view wx:for="{{activeWord.phones}}" wx:key="index" class="cw-phone {{item.bad ? 'cw-phone-bad' : ''}}">
+            <text class="cw-phone-t">{{item.text}}</text>
+            <text class="cw-phone-g">{{item.gwppText}}</text>
+          </view>
+        </view>
+      </view>
+
+      <text wx:if="{{!activeWord.sylls.length && !activeWord.phones.length}}"
+            class="block mt-6 text-[24rpx] text-page-on_50">这个词没有音节 / 音素明细（mock 引擎或历史数据）</text>
+    </view>
+  </bottom-sheet>
 </view>

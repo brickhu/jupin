@@ -1,6 +1,6 @@
 import { navPadTop, notifyNavScroll } from '../../lib/nav'
 import { ROUTES } from '../../lib/route'
-import type { CheckSheetData } from '../index/player-controller'
+import type { CheckSheetData, CheckWord } from '../index/player-controller'
 
 /**
  * ⭐⭐ **口语测评结果页（独立二级页）** —— 出分后从首页压一页，不再用底部弹层。
@@ -45,6 +45,20 @@ interface WordView {
 }
 
 /**
+ * 词明细抽屉的视图模型。
+ * ⚠️ `bad` 在 JS 里算好：WXML 的属性里写 `{{gwpp < -4}}` 在部分基础库上会被
+ *    当成标签开始符，症状是整段模板静默不渲染。
+ */
+interface WordDetailView {
+  text: string
+  score: number
+  dp: string
+  badPhones: string[]
+  sylls: { text: string; score: number; bad: boolean }[]
+  phones: { text: string; gwppText: string; bad: boolean }[]
+}
+
+/**
  * 本页真正会用到的通道能力。
  * ⚠️ typings 的 `getOpenerEventChannel()` 返回 `EventChannel | EmptyEventChannel` 的联合，
  *    直接用要处处判别；而由 `navigateTo` 打开的页面拿到的**一定**是 EventChannel。
@@ -71,7 +85,7 @@ function priv(ctx: unknown): Internals {
  * ⚠️ 事件里会带 `visible` / `submissionId` / `articleId` 这类**只给首页看**的字段 ——
  *    它们不进 data，免得渲染层多存一份用不上的状态。
  */
-const VIEW_KEYS = ['scoreText', 'dims', 'wordViews', 'btnText', 'hint', 'busy'] as const
+const VIEW_KEYS = ['scoreText', 'dims', 'wordViews', 'words', 'engineRaw', 'btnText', 'hint', 'busy'] as const
 
 /** 从通道 payload 里挑出要 setData 的字段（完整数据与局部 patch 都走它） */
 function viewPatch(src: Partial<CheckSheetData>): Record<string, unknown> {
@@ -92,6 +106,14 @@ Page({
     dims: [] as DimView[],
     /** 逐词着色后的句子 */
     wordViews: [] as WordView[],
+    /** ⭐ 逐词明细（音节 / 音素）—— 点词展开；与 wordViews 同源同序 */
+    words: [] as CheckWord[],
+    /** ⭐ 引擎原始返回（XML）—— 页面尾部「全量反馈」 */
+    engineRaw: '',
+    /** 引擎原始返回是否展开 */
+    engOpen: false,
+    /** 正在看的那个词（null = 抽屉收起） */
+    activeWord: null as WordDetailView | null,
     /** 主按钮文案（更新战绩：85.9 → 98.9 / 保留战绩） */
     btnText: '',
     /** 按钮下面的说明（没突破前高时那句） */
@@ -144,6 +166,43 @@ Page({
       return
     }
     channel.emit('confirm')
+  },
+
+  /**
+   * ⭐ 点句子里的某个词 ⇒ 打开它的明细抽屉。
+   *
+   * ⚠️ 用 `wordViews` 的 `i` 去取 `words[i]`：两者都来自同一份 `r.words`，
+   *    顺序天然一致。取不到就**什么都不做**（老数据 / mock 引擎没有词级结果，
+   *    那时句子本来也不上色，点了没反应是合理的）。
+   */
+  onWordTap(e: WechatMiniprogram.TouchEvent) {
+    const i = Number((e.currentTarget.dataset as { i?: unknown }).i)
+    const w: CheckWord | undefined = Number.isFinite(i) ? this.data.words[i] : undefined
+    if (!w) return
+    this.setData({
+      activeWord: {
+        text: w.text,
+        score: w.score,
+        dp: w.dp,
+        badPhones: w.badPhones,
+        sylls: w.sylls.map((s) => ({ text: s.text, score: s.score, bad: s.err !== 0 })),
+        phones: w.phones.map((p) => ({
+          text: p.text,
+          gwppText: p.gwpp.toFixed(1),
+          bad: p.gwpp < -4,
+        })),
+      },
+    })
+  },
+
+  /** 关掉词明细抽屉 */
+  onWordClose() {
+    this.setData({ activeWord: null })
+  },
+
+  /** 展开 / 收起页面尾部的「引擎全量反馈」 */
+  onToggleEngine() {
+    this.setData({ engOpen: !this.data.engOpen })
   },
 
   /**

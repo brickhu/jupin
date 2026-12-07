@@ -459,6 +459,11 @@ submissionsRoutes.openapi(submitRoute, async (c) => {
           wordScores: computed.result.words ? JSON.stringify(computed.result.words) : null,
           dimensions: computed.result.dimensions ? JSON.stringify(computed.result.dimensions) : null,
           scoreParts: computed.breakdown ? JSON.stringify(computed.breakdown) : null,
+          /**
+           * ⭐ 引擎的**原始返回**（整份 XML）—— 结果页「全量反馈」的唯一来源。
+           * ⚠️ 解析失败的形状不进这里：能走到这一行说明已经解析成功、有分了。
+           */
+          engineRaw: computed.result.raw ?? null,
           scoredAt: new Date(),
           attempts: 1,
           scheduleDate,

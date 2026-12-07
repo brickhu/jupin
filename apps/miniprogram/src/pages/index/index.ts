@@ -76,6 +76,8 @@ function blankCheckPanel(): CheckSheetData {
     durText: '',
     dims: [],
     wordViews: [],
+    words: [],
+    engineRaw: '',
     btnText: '',
     hint: '',
     busy: false,

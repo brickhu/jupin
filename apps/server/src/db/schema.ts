@@ -682,6 +682,19 @@ export const submissions = mysqlTable('submissions', {
    */
   scoreParts: text('score_parts'),
 
+  /**
+   * ⭐ **评测引擎的原始返回**（讯飞是整份 XML）—— 「全量反馈」的唯一来源。
+   *
+   * ⚠️ 为什么必须落库、不能"要看的时候再跑一遍"：引擎按次计费，重跑要**再扣一次钱**；
+   *    而"这个字段到底返回了没有、返回的是什么"只有看原文才知道
+   *    （实测靠它才发现 `syll_accent` 恒为 3、`word.property` 全 0）。
+   * ⚠️ 与 `word_scores` / `dimensions` 不是重复：那两列是**解析后的子集**，
+   *    这一列是**原样**（含我们没解析的 `score_pattern` / `property` / `pitch`）。
+   *    解析规则以后改了，靠它重放同一份结果。
+   * ⚠️ 大：一条 20 词的句子约 30–60KB。不参与算分，只给结果页的「全量反馈」看。
+   */
+  engineRaw: text('engine_raw'),
+
   createdAt: datetime('created_at', { mode: 'date', fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),
   scoredAt: datetime('scored_at', { mode: 'date', fsp: 3 }),
 

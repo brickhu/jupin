@@ -151,6 +151,13 @@ export async function describe(
     // ⚠️ 老数据可能没有 scheduleDate（见 schema），那就干脆不给 —— 端侧退回今天
     ...(row.scheduleDate ? { scheduleDate: row.scheduleDate } : {}),
     words: row.wordScores ? (JSON.parse(row.wordScores) as WordScore[]) : undefined,
+    /**
+     * ⭐ 引擎原始返回 —— **只给本人**（`viewerUserId === row.userId`）。
+     *
+     * ⚠️ 分享链接（`GET /api/challenge/:sid`）也走这个函数，那里 viewer 是 0 ——
+     *    把整份 XML（几十 KB）塞给陌生人既没意义、又是白白多传几十 KB。
+     */
+    ...(viewerUserId === row.userId && row.engineRaw ? { engineRaw: row.engineRaw } : {}),
     // ⭐ 分项明细 —— 结果屏的「评分详情」显示它，而不是引擎那四维
     ...(row.scoreParts ? { parts: JSON.parse(row.scoreParts) as ScoreParts } : {}),
     // ⚠️ 维度也必须从库里读回来，否则轮询取到的结果里四维会不见
