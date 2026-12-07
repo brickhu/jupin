@@ -258,8 +258,10 @@ function newScratch() {
     /** 生命周期是否已经跑过（观察者可能早于 attached） */
     booted: false,
     destroyed: false,
-    /** 上一次点击（正文/空白处）的时间戳 —— 双击收藏用（< 320ms 认作双击） */
+    /** 上一次点击的时间戳 —— 双击收藏用（< 350ms 认作双击） */
     lastTapAt: 0,
+    /** 候选单击（等一等看是不是双击第一下）的定时器；双击时清掉 */
+    tapTimer: null as ReturnType<typeof setTimeout> | null,
     /** 外部刚喂进来的"这一句"（state='loading' 时先收着，等 browsing 再切开） */
     pendingItem: null as PlayItemInfo | null,
     /** 当前这一屏对应的完整信息（播放 / 点词 / pb 都读它） */
@@ -1666,18 +1668,30 @@ Component({
     // ── 句子屏的三个动作（收藏 / 榜单 / 分享按钮在页面）─────────
     /** ⭐ 播 / 暂停 / 继续（点句子空白处） */
     /**
-     * ⭐⭐ **双击判据**（只用于正文词块，见 onWordTap）：< 320ms 内第二下即为双击。
-     * ⚠️ 空白处的单击（播放/暂停）**不经过这里**，所以不会因为点得快就被当成双击。
+     * ⭐⭐ **双击判据**（整屏正文都参与：词块、词间空隙、译文、空白）：
+     *    < 350ms 内的第二下即为双击。
+     * ⚠️ 判据必须是**整片区域**：只挂在词块字形上时，第二下落到词间标点 / 译文
+     *    就会退回单击，用户双击十次有八次"无效"。
      */
     noteTap(): boolean {
       const s = this.data.scratch
       const now = Date.now()
-      if (now - s.lastTapAt < 320) {
+      if (now - s.lastTapAt < 350) {
         s.lastTapAt = 0
+        this.clearPendingTap()
         return true
       }
       s.lastTapAt = now
       return false
+    },
+
+    /** 清掉"候选单击"（双击成立时，那次暂停/继续不能再生效） */
+    clearPendingTap(): void {
+      const s = this.data.scratch
+      if (s.tapTimer !== null) {
+        clearTimeout(s.tapTimer)
+        s.tapTimer = null
+      }
     },
 
     /** 双击 ⇒ 只报意图（写入 / 回滚 / toast 都在外部控制器） */
@@ -1707,19 +1721,28 @@ Component({
     },
 
     /**
-     * ⭐⭐ **单击/双击靠"位置"区分，不靠时间猜**（用户 2026-12-08：两者分不清）：
+     * ⭐⭐ **点击语义**（用户 2026-12-08）：
      *
-     * | 位置 | 单击 | 双击 |
-     * |---|---|---|
-     * | **句子正文（词块）** | 发这个词的音 | **收藏 / 取消收藏** |
-     * | **空白 / 译文 / 句子外** | 暂停 / 继续 / 从头播 | 无（两次切换=回到原状态，不发收藏） |
+     * | 手势 | 结果 |
+     * |---|---|
+     * | 单击正文/空白 | 暂停 / 继续 / 从头播（**延迟 260ms**，等一等看是不是双击第一下） |
+     * | **双击任意正文区域** | **收藏 / 取消收藏**（那次单击被取消，不会顺带暂停） |
+     * | 单击词块字形 | 发这个词的音（立即，不等） |
      *
-     * ⚠️ 之前是"单击延迟 280ms 等第二下"：体验上单击发闷，而且稍慢的两次点击会被误判。
-     *    现在单击**立即**生效，双击只在正文上成立 —— 两个手势从空间上就不会打架。
+     * ⚠️ 为什么单击要延迟：不让延迟就会"双击 = 先暂停再恢复"，画面闪一下；
+     *    延迟窗口 260ms 小于双击判定 350ms，所以双击一定能抢在单击执行前取消它。
      */
     onSlideTap(): void {
-      /** 空白处不做双击判定：连点两下 = 切换两次 = 回到原状态，不会误加收藏 */
-      this.togglePlayByTap()
+      if (this.noteTap()) {
+        this.toggleFavByDoubleTap()
+        return
+      }
+      const s = this.data.scratch
+      this.clearPendingTap()
+      s.tapTimer = setTimeout(() => {
+        s.tapTimer = null
+        if (!s.destroyed) this.togglePlayByTap()
+      }, 260)
     },
 
     /** ⭐ 收藏按钮 ⇒ 只报意图（写入 / 回滚都在外部控制器） */
@@ -1772,8 +1795,9 @@ Component({
        *    点词与播放是两件事，不该互相屏蔽；`catchtap` 已经阻止冒泡到"暂停/继续"。
        */
       /**
-       * ⭐ **正文上的双击 = 收藏 / 取消收藏**（用户 2026-12-08）：
-       *    单击还是"发这个词的音"，第二下（<320ms）不再发音、改为切收藏。
+       * ⭐ **双击 = 收藏 / 取消收藏**（用户 2026-12-08，整屏正文通用）：
+       *    单击词块还是"发这个词的音"（立即）；第二下（< 350ms）不再发音、改为切收藏，
+       *    并清掉空白处那次"候选单击"（不能顺带暂停）。
        */
       if (this.noteTap()) {
         this.toggleFavByDoubleTap()
