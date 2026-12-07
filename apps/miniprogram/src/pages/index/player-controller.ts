@@ -32,7 +32,7 @@
  *   → 控制器调 player.play(0)（界面先展示完再出声）
  * ```
  */
-import { playerState as playbackState, stopAudio } from '../../lib/playback'
+import { playerState as playbackState, stopAudio, stop as stopStandardAudio } from '../../lib/playback'
 import {
   ENERGY_PER_CHALLENGE,
   alignWordScores,
@@ -1666,6 +1666,19 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     lockedId = id
     seed = newSeed()
     resetFeed()
+    /**
+     * ⚠️⚠️ **先把播放器与句子容器彻底重开**（用户 2026-12-08：分享自己那张卡再进来，下刷不动）。
+     *
+     * 冲突场景：上一次就停在句子 A（播放器里 `articleId === A`），这次又从分享卡片打开 A
+     * ⇒ 组件 `applyBrowsing()` 把新数据当成"**同一句的就地刷新**"（reveal=false），
+     *    于是**不补新的占位屏** ⇒ 组件里只剩一屏 ⇒ 滑不动。
+     * ⇒ 这里先 `resetFeed()`（句子容器清回单屏占位）+ `stop()`（播放器曲目清零，
+     *    让它不再"已经在播 A"），后面再喂 A 时就是**全新的一屏**，会正常补占位屏。
+     */
+    host.player()?.resetFeed?.()
+    stopStandardAudio()
+    /** ⚠️ 用户自己的录音 / 试听走另一条通道，`stop()` 停不掉它 */
+    stopAudio()
     setState('loading')
     /**
      * 占位主题（用户 2026-12-07）：
