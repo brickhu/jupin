@@ -55,6 +55,8 @@ interface PageLike {
 }
 
 let cfg: Record<string, unknown> | null = null
+/** wx storage 的桩（选句交接走落盘，见 lib/pending-locate） */
+const storage: Record<string, unknown> = {}
 let emitted: { name: string; data: unknown }[] = []
 let navigateBack: ReturnType<typeof vi.fn>
 
@@ -95,10 +97,20 @@ beforeEach(() => {
   back.mockReset()
   backToHome.mockReset()
   navigateBack = vi.fn()
+  for (const k of Object.keys(storage)) delete storage[k]
   vi.stubGlobal('Page', (c: Record<string, unknown>) => {
     cfg = c
   })
-  vi.stubGlobal('wx', { navigateBack })
+  vi.stubGlobal('wx', {
+    navigateBack,
+    setStorageSync: (k: string, v: unknown) => {
+      storage[k] = v
+    },
+    getStorageSync: (k: string) => storage[k] ?? '',
+    removeStorageSync: (k: string) => {
+      delete storage[k]
+    },
+  })
   vi.resetModules()
 })
 
@@ -145,16 +157,19 @@ describe('标签浏览页', () => {
     expect(page.data.rows).toEqual([])
   })
 
-  it('⭐⭐ 选一句：先 emit pick 给首页、再 navigateBack；连点只发一次', async () => {
+  it('⭐⭐ 选一句：把待定位 id 交给首页并 navigateBack；连点只发一次', async () => {
     fetchArticleLibrary.mockResolvedValueOnce({ items: [card('a')], total: 1 })
     const page = await makePage('科技')
 
     page.onSelect({ detail: { articleId: 'a', i: 0 } })
-    expect(emitted).toEqual([{ name: 'pick', data: { articleId: 'a' } }])
+    /**
+     * ⭐ 交接方式已从 EventChannel 改成落盘（`markPendingLocate`）：
+     *    子页 emit + navigateBack 的先后不确定，首页会收不到（用户 2026-12-07）。
+     */
+    expect(storage['jushuo.pendingLocate']).toBe('a')
     expect(navigateBack).toHaveBeenCalledTimes(1)
 
     page.onSelect({ detail: { articleId: 'a', i: 0 } })
-    expect(emitted).toHaveLength(1)
     expect(navigateBack).toHaveBeenCalledTimes(1)
   })
 

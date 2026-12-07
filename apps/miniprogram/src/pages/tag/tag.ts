@@ -30,6 +30,7 @@ import { fetchArticleLibrary } from '../../lib/api/client'
 import { getNavMetrics, navPadTop } from '../../lib/nav'
 import { appendRowsUnique, hasMorePages, rowsFromArticles, type SentenceRow } from '../../lib/sentence-list'
 import { back, backToHome } from '../../lib/route'
+import { markPendingLocate } from '../../lib/pending-locate'
 
 /** 一页拉多少（与句库查询同一量级；服务端 limit 上限 100） */
 const PAGE_SIZE = 20
@@ -205,11 +206,12 @@ Page({
     const articleId = String((e.detail as { articleId?: string } | undefined)?.articleId ?? '')
     if (!articleId) return
     this.picking = true
-    try {
-      this.channel?.emit?.('pick', { articleId })
-    } catch {
-      /* 通道已失效（没有 opener）：下面照常返回 */
-    }
+    /**
+     * ⭐ **用落盘交接，不用 EventChannel**（用户 2026-12-07：从二级页选句回来，
+     *    首页还停在旧句子）。emit + navigateBack 的先后不确定，首页可能收不到。
+     *    落盘后由首页 `onShow` 同步读取 —— 顺序确定。
+     */
+    markPendingLocate(articleId)
     wx.navigateBack({ delta: 1, fail: () => backToHome(articleId) })
   },
 })

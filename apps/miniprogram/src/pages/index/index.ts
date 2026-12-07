@@ -20,6 +20,7 @@
 import { BRAND, isEnergyPassActive } from '@jushuo/shared'
 
 import { refreshMe } from '../../lib/auth'
+import { takePendingLocate } from '../../lib/pending-locate'
 import { syncStreak } from '../../lib/streak-sync'
 import { dictAudioUrl, markDictWordKnown } from '../../lib/audio/dict-audio'
 import { speak } from '../../lib/audio/tts'
@@ -327,6 +328,14 @@ Page({
     }
     /** ⭐ 从二级页 / 覆盖态回来时，全局状态可能已变 ⇒ 重算导航（🔥N 的颜色与数字） */
     this.syncNav()
+    /**
+     * ⭐⭐ **从二级列表挑了一句回来 ⇒ 立即定位（→ 同步进入这一句的 loading）**。
+     *    交接用落盘（见 lib/pending-locate）：子页 emit + navigateBack 的先后不确定，
+     *    EventChannel 实测会丢。放在 `controller.onShow()` **之前**，
+     *    避免先按旧句子刷新一轮再被覆盖。
+     */
+    const pickId = takePendingLocate()
+    if (pickId) this.data.scratch.controller?.locate(pickId)
     this.data.scratch.controller?.onShow()
   },
 
