@@ -18,6 +18,7 @@
  */
 
 /** 只声明我们用到的部分（小程序 typings 里 WebAudio 类型不完整） */
+import { BASE_URL } from '../../config'
 import { resolveCloudFileUrl } from '../cloud-file'
 
 interface WebAudioBuffer {
@@ -86,6 +87,16 @@ function readArrayBuffer(src: string): Promise<ArrayBuffer> {
    *    有 `resolveCloudFileUrl` 做这一步，Web Audio 这条新路一开始漏了 ——
    *    于是"用户的录音（存在对象存储里）"在 PB 态播不出来。
    */
+  /**
+   * ⚠️⚠️ **相对路径要补 API 基地址**（用户 2026-12-07：PB 态用户录音放不出来，模拟器也复现）。
+   *    本机模式服务端返回的是 `/media/submission/:id` 这种相对路径；
+   *    直接交给 `FileSystemManager.readFile` 会被当成**本地文件**读，报
+   *    `readFile:fail no such file`（老的 `playAudioUrl` 有这一步，Web Audio 这条新路漏了）。
+   */
+  if (src.startsWith('/')) {
+    const base = String(BASE_URL || '').replace(/\/+$/, '')
+    if (base) src = base + src
+  }
   if (/^cloud:\/\//.test(src)) {
     return resolveCloudFileUrl(src).then((url) => {
       if (!url) throw new Error('音频地址获取失败')
