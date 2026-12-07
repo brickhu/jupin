@@ -417,8 +417,33 @@ Page({
   },
 
   /** ⭐ 主题变化 ⇒ 顶栏文字色 + 导航标题 */
+  /**
+   * ⭐⭐ **窗口背景色 = 句子主题**（用户 2026-12-07：Android 底部安全区是白条）。
+   *
+   * ⚠️ 安卓底部安全区在**小程序视口之外**，WXSS 管不到它（官方社区结论）；
+   *    那一条显示的是**窗口背景色**，只能通过 `wx.setBackgroundColor` 设，
+   *    而且它只接受**十六进制颜色**（基础库 2.1.0+）。
+   * ⇒ 主题一变就把窗口背景刷成同一个颜色；拿不到 hex（比如默认主题用了 CSS 变量）就跳过，
+   *    保持系统默认（而不是传一个非法值）。
+   */
+  applyWindowBackground(bg?: string): void {
+    const hex = String(bg || '').trim()
+    if (!/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(hex)) return
+    try {
+      wx.setBackgroundColor({
+        backgroundColor: hex,
+        backgroundColorTop: hex,
+        backgroundColorBottom: hex,
+      })
+    } catch {
+      /* 低版本不支持就不设：白底是系统默认，不影响功能 */
+    }
+  },
+
   onThemeChange(e: WechatMiniprogram.CustomEvent) {
     const d = (e.detail || {}) as { bg?: string; fg?: string; title?: string }
+    /** ⭐ 窗口背景（安全区 / 下拉区域）跟着主题走 */
+    this.applyWindowBackground(d.bg)
     const patch: Record<string, unknown> = {}
     if (typeof d.fg === 'string' && d.fg && d.fg !== this.data.activeFg) patch.activeFg = d.fg
     if (typeof d.title === 'string' && d.title) {
