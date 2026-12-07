@@ -738,7 +738,19 @@ Component({
          * 所有词一样亮 ⇒ 只能 `stop()`（位置清零、`activeWord` 清掉）。
          * ⚠️ 反过来（覆盖态 → 浏览态）由控制器负责重新起播，不在组件里猜。
          */
-        if (phase !== 'idle') stopPlayer()
+        if (phase !== 'idle') {
+          stopPlayer()
+          /**
+           * ⚠️⚠️ **停音频还不够，必须同时把 `activeWord` 清成 -1**（用户 2026-12-07）。
+           *
+           * 采样器在 idle 时**故意不清** `activeWord`（那是为了滑屏时不闪黑），
+           * 所以只 `stopPlayer()` 的话，逐词减淡仍按旧下标画
+           * ⇒ 覆盖态里还是"一半亮、一半半透明"。
+           * `-1` 的含义是"一个词都没读" ⇒ 模板里 `activeWord >= 0` 不成立
+           * ⇒ **所有词一样亮**，正是覆盖态要的完成态。
+           */
+          if (this.data.activeWord !== -1) this.setData({ activeWord: -1 })
+        }
       }
     },
 
