@@ -86,5 +86,16 @@
         <text class="block mt-2 text-40rpx font-600 text-page-on leading-[1]">{{favoritesText}}</text>
       </view>
     </view>
+    <!-- -- 给改代码的人 -- 播放行为：次数是"真的出声"的次数；完播率没人播过时显示「—」（不是 0%） -->
+    <view class="flex gap-2 mt-2">
+      <view class="flex-1 card px-4 py-4 text-center">
+        <text class="block text-22rpx text-page-on_50">播放次数</text>
+        <text class="block mt-2 text-40rpx font-600 text-page-on leading-[1]">{{playsText}}</text>
+      </view>
+      <view class="flex-1 card px-4 py-4 text-center">
+        <text class="block text-22rpx text-page-on_50">完播率</text>
+        <text class="block mt-2 text-40rpx font-600 text-page-on leading-[1]">{{rateText}}</text>
+      </view>
+    </view>
   </view>
 </view>

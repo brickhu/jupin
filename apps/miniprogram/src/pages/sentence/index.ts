@@ -18,6 +18,7 @@
  *     本页只读 `statsOf` —— 不在页面里另存一份（那是两份真相的起点）。
  */
 import { navPadTop, notifyNavScroll } from '../../lib/nav'
+import { fetchPlayStats } from '../../lib/api/client'
 import { loadPlayItemInfo } from '../../lib/play-item'
 import { ensureStats, statsOf } from '../../lib/stats'
 import { UNKNOWN_TEXT, buildSentenceView, type SentenceWordView } from './sentence-view'
@@ -45,6 +46,12 @@ Page({
     /** 参与人数 / 收藏人数（`—` = 还没拉到；0 是答案，照实写 0） */
     participantsText: UNKNOWN_TEXT,
     favoritesText: UNKNOWN_TEXT,
+    /**
+     * 播放行为（用户 2026-12-08）：播放次数 / 完播率。
+     * `—` = 还没拉到；`rateText` 为空 = 还没人播过（**不写成 0%**）。
+     */
+    playsText: UNKNOWN_TEXT,
+    rateText: UNKNOWN_TEXT,
   },
 
   /** 这一屏看的是哪一句（页面参数）—— 私有字段，不进 data */
@@ -96,8 +103,27 @@ Page({
         /* 保持 store 里的旧值 / `—` */
       }
       const stats = statsOf(articleId)
+      /**
+       * 播放行为是另一条聚合（事件比），单独取、单独失败：
+       * 拉不到就保持 `—`，不影响整页（与上面参与统计同一条规矩）。
+       */
+      let playsText: string = UNKNOWN_TEXT
+      let rateText: string = UNKNOWN_TEXT
+      try {
+        const play = await fetchPlayStats([articleId])
+        const row = play.items.find((it) => it.articleId === articleId)
+        if (row) {
+          playsText = String(row.playCount)
+          /** ⚠️ rate 为 null = 还没人播过 ⇒ 用具名未知文案，不能画成 0% */
+          rateText = row.rate === null ? UNKNOWN_TEXT : Math.round(row.rate * 1000) / 10 + '%'
+        }
+      } catch {
+        /* 保持 `—`：播放行为拉不到不该让整页进错误态 */
+      }
       this.setData({
         loading: false,
+        playsText,
+        rateText,
         ...buildSentenceView(loaded.detail, {
           participants: stats.participation ? stats.participation.participantCount : null,
           favorites: stats.favoriteCount,

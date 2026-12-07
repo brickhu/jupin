@@ -1,11 +1,13 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
 
+import { playStatsOf } from '../services/article-events'
 import { favoriteCountsOf } from '../services/favorites'
 import { listArticleStats } from '../services/article-participations'
 import type { Variables } from '../middleware/auth'
 import { defaultHook } from '../openapi'
 import {
   ArticleFavoriteCountsResponseSchema,
+  ArticlePlayStatsResponseSchema,
   ArticleStatsResponseSchema,
   errorResponse,
 } from '../openapi/schemas'
@@ -19,6 +21,7 @@ import {
  *
  *   · `GET /api/stats/participation?ids=a,b,c`    —— 参与统计（人数 / 最高 / 最低）
  *   · `GET /api/stats/favorite-count?ids=a,b,c`   —— 收藏总量
+ *   · `GET /api/stats/play?ids=a,b,c`             —— 播放次数 / 完播数 / 完播率
  *
  * ⚠️⚠️ 两条**形状完全一样**：`{ items: [{ articleId, ... }] }`、都按请求的 ids
  *    **零值补齐**（没人参与 ⇒ 0 / null，没人收藏 ⇒ 0），端侧按 articleId 直接取。
@@ -98,4 +101,36 @@ statsRoutes.openapi(favoriteCountStatsRoute, async (c) => {
   const ids = parseStatsIds(c.req.valid('query').ids)
   if (!ids) return c.json({ ok: false, error: `ids 不能为空，且最多 ${MAX_STATS_IDS} 个` }, 400)
   return c.json({ ok: true, data: { items: await favoriteCountsOf(ids) } }, 200)
+})
+
+const playStatsRoute = createRoute({
+  method: 'get',
+  path: '/play',
+  tags: ['统计'],
+  summary: '播放行为统计（播放次数 / 完播数 / 完播率，一条 SQL 批量查）',
+  description:
+    '公开接口。`ids` 是逗号分隔的句子 id（**最多 100 个**）。\n\n' +
+    '⚠️ 口径来自**行为事件**（`article_events`）：\n' +
+    '· `playCount` 是"真的出声了"的次数，**不去重**（连播两遍算两次）；\n' +
+    '· 它不是"刷到"（`article_views.impressions` 是另一件事）；\n' +
+    '· `rate = completeCount / playCount`，**分母为 0 时回 `null`** —— "还没有人播过"不等于"完播率 0%"。\n' +
+    '⚠️ 按请求的 ids 零值补齐：没播放记录的 id 回 `playCount: 0 / rate: null`（**不是 404**）。',
+  request: { query: z.object({ ids: z.string().optional().openapi({ description: IDS_DESC }) }) },
+  responses: {
+    200: {
+      content: { 'application/json': { schema: ArticlePlayStatsResponseSchema } },
+      description: '成功',
+    },
+    400: errorResponse(`ids 为空或超过 ${MAX_STATS_IDS} 个`),
+  },
+})
+
+statsRoutes.openapi(playStatsRoute, async (c) => {
+  const ids = parseStatsIds(c.req.valid('query').ids)
+  if (!ids) return c.json({ ok: false, error: `ids 不能为空，且最多 ${MAX_STATS_IDS} 个` }, 400)
+  const map = await playStatsOf(ids)
+  return c.json(
+    { ok: true, data: { items: ids.map((id) => map.get(id) ?? { playCount: 0, completeCount: 0, rate: null }).map((st, i) => ({ articleId: ids[i]!, ...st })) } },
+    200,
+  )
 })

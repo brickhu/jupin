@@ -875,6 +875,28 @@ export interface ArticleFavoriteCountsResponse {
 }
 
 /**
+ * ⭐ **某一句的播放行为**（`GET /api/stats/play?ids=` 的一项，**公开**）。
+ *
+ * ⚠️ 两个数来自**事件表**（`article_events`），不是"刷到"：
+ *    · `playCount`：真的出声了几次（**不去重**，连播两遍算两次）；
+ *    · `completeCount`：其中播到结束了几次；
+ *    · `rate`：`completeCount / playCount`，**分母为 0 时是 null**
+ *      —— "还没有人播过" ≠ "完播率 0%"，端侧必须分开显示。
+ */
+export interface ArticlePlayStats {
+  articleId: string
+  playCount: number
+  completeCount: number
+  /** 完播率 0–1（保留三位小数）；没人播过 = null */
+  rate: number | null
+}
+
+/** `GET /api/stats/play` 的响应（按请求的 ids 零值补齐） */
+export interface ArticlePlayStatsResponse {
+  items: ArticlePlayStats[]
+}
+
+/**
  * ⭐ 我在**某一句**上的历史挑战（逐次）—— `GET /api/user/participation/{articleId}/submissions`。
  *
  * ⚠️ 路径就是「参与」这个资源本身：一次参与 = (我, 这一句)，它的**子资源**才是逐次提交。

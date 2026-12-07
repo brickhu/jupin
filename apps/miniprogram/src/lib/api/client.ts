@@ -14,6 +14,7 @@ import type {
   ProfileUpdateResponse,
   UserProfileResponse,
   ArticleFavoriteCountsResponse,
+  ArticlePlayStatsResponse,
   FavoritedResponse,
   ArticleListResponse,
   LatestCardsResponse,
@@ -1178,6 +1179,21 @@ export function fetchFavoriteCounts(ids: string[]): Promise<ArticleFavoriteCount
     '/api/stats/favorite-count?ids=' + encodeURIComponent(list.join(',')),
     { budgetMs: LAUNCH_BUDGET_MS },
   )
+}
+
+/**
+ * ⭐ **这几句各被播了多少次 / 完播率多少** —— `GET /api/stats/play?ids=`（**公开**）。
+ *
+ * ⚠️ 口径是**行为事件**（真的出声），不是"刷到"；`rate` 为 null = **还没人播过**
+ *    （与"完播率 0%"不是一回事，端侧要分开显示）。
+ * ⚠️ 与参与 / 收藏统计同形同源：按 ids 批量、零值补齐、都放在 `/api/stats` 下。
+ */
+export function fetchPlayStats(ids: string[]): Promise<ArticlePlayStatsResponse> {
+  const list = [...new Set(ids.filter((id) => !!id))]
+  if (list.length === 0) return Promise.resolve({ items: [] })
+  return request<ArticlePlayStatsResponse>('/api/stats/play?ids=' + encodeURIComponent(list.join(',')), {
+    budgetMs: LAUNCH_BUDGET_MS,
+  })
 }
 
 /**

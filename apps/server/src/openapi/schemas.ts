@@ -29,6 +29,8 @@ import type {
   FavoritedResponse,
   ArticleFavoriteCount,
   ArticleFavoriteCountsResponse,
+  ArticlePlayStats,
+  ArticlePlayStatsResponse,
   Gender,
   MeResponse,
   ProfileUpdateResponse,
@@ -966,6 +968,21 @@ export const ArticleFavoriteCountsResponseSchema = okEnvelope(
   z.object({ items: z.array(ArticleFavoriteCountSchema) }).openapi('ArticleFavoriteCountsResponse'),
 )
 
+/** ⭐ 某一句的播放行为（`GET /api/stats/play` 的一项） */
+export const ArticlePlayStatsSchema = z
+  .object({
+    articleId: z.string(),
+    playCount: z.number().int(),
+    completeCount: z.number().int(),
+    /** 完播率 0–1；没人播过 = null（"没播过" ≠ "0%"） */
+    rate: z.number().nullable(),
+  })
+  .openapi('ArticlePlayStats')
+
+export const ArticlePlayStatsResponseSchema = okEnvelope(
+  z.object({ items: z.array(ArticlePlayStatsSchema) }).openapi('ArticlePlayStatsResponse'),
+)
+
 /** 收藏列表里的一条（带句子正文与我的战绩） */
 export const FavoriteItemSchema = z
   .object({
@@ -1225,6 +1242,11 @@ type _FavCountItemParity = Equal<z.infer<typeof ArticleFavoriteCountSchema>, Art
 type _FavCountsParity = Equal<
   z.infer<typeof ArticleFavoriteCountsResponseSchema>['data'],
   ArticleFavoriteCountsResponse
+>
+type _PlayStatsItemParity = Equal<z.infer<typeof ArticlePlayStatsSchema>, ArticlePlayStats>
+type _PlayStatsParity = Equal<
+  z.infer<typeof ArticlePlayStatsResponseSchema>['data'],
+  ArticlePlayStatsResponse
 >
 type _SubAudioParity = Equal<
   z.infer<typeof SubmissionAudioResponseSchema>['data'],
