@@ -726,6 +726,12 @@
   /* 与左侧胶囊同高（.bar 是 104rpx） */
   width: 104rpx; height: 104rpx;
   border-radius: 9999rpx;
+  /**
+   * ⚠️ 底色 / 图标色不写在这里（用户 2026-12-08）：
+   *    必须跟主题走 —— 底 = 句子主题的**文字色**、图标 = 句子主题的**背景色**，
+   *    与底部 CTA 同一套。值由模板内联 style（dockFg / dockBg）下发。
+   *    这里只兜底一个深色，防止内联样式没到时是透明。
+   */
   background: var(--tk-primary, #2b142c);
   color: var(--tk-primary-on, #ffffff);
   display: flex; align-items: center; justify-content: center;

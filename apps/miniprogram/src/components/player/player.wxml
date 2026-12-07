@@ -200,7 +200,8 @@
         </view>
       </view>
       <!-- -- 给改代码的人 -- 快捷录音（重新调整）：图标与 recorded / pb 的重录统一为 <re-try> -->
-      <view class="dock-mic {{micChecking ? 'cta-busy' : ''}}" catchtap="onRecord">
+      <!-- -- 给改代码的人 -- 快捷「重读挑战」：与底部 CTA 同一条配色（底 = 主题文字色，图标 = 主题背景色） -->
+      <view class="dock-mic {{micChecking ? 'cta-busy' : ''}}" style="background:{{dockFg}};color:{{dockBg}}" catchtap="onRecord">
         <ui-icon class="dock-mic-ic" name="local:re-try" />
       </view>
     </view>
