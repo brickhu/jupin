@@ -176,6 +176,11 @@ export interface PlayerHandle {
   pause?: () => void
   stop?: () => void
   setRecord?: (recording: boolean) => void
+  /**
+   * ⭐ **重开一次 feed**（可选能力）：把句子容器清回单屏占位。
+   *    用于"带 ID 打开某一句" —— 与冷启动打开链接是同一条语义（见 locate）。
+   */
+  resetFeed?: (theme?: { bg: string; fg: string }) => void
 }
 
 /** 控制器对页面的要求（页面实现；控制器不直接碰 WXML） */
@@ -1725,6 +1730,14 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
    */
   function locate(articleId: string): void {
     if (!articleId) return
+    /**
+     * ⭐⭐ **等价于"打开一个带 ID 的句子链接"**（用户 2026-12-07）：
+     *    重跑列表初始化（新 seed + 清空队列）+ 加载第一条。
+     * ⚠️ 必须**先把句子容器清回单屏占位**：否则组件里还挂着上一批旧屏，
+     *    返回首页看到的是旧句子（而不是新句子的 loading）。
+     */
+    const theme0 = themeFromHash(articleId)
+    host.player()?.resetFeed?.({ bg: theme0.background, fg: theme0.foreground })
     void loadLocked(articleId)
   }
 

@@ -1298,6 +1298,35 @@ Component({
     },
 
     /**
+     * ⭐⭐ **重开一次 feed**（用户 2026-12-07：从二级页选句 = "打开带 ID 的句子链接"）。
+     *
+     * 那个动作本质是**重跑一遍列表初始化 + 加载第一条**，不是"就地换一句" ——
+     * 所以这里把句子容器清回**单屏占位**（主题先用 id 算出来的那个），
+     * 之后外部照常喂 `playItemInfo`：第一屏就变成"这句的 loading → 这句"。
+     *
+     * ⚠️ 不清的话，组件里还挂着上一个列表的几十屏旧内容，
+     *    返回首页会看到"旧句子还在"，而不是新句子的 loading。
+     */
+    resetFeed(theme?: { bg: string; fg: string }): void {
+      const s = this.data.scratch
+      s.item = null
+      s.pendingItem = null
+      s.awaiting = ''
+      const bg = theme?.bg ?? '#ffffff'
+      const fg = theme?.fg ?? '#131311'
+      this.setData({
+        slides: [{ ...this.newPlaceholder(), bg, fg }],
+        cur: 0,
+        swiperJump: 0,
+        activeWord: -1,
+        sentenceError: '',
+        swiperLocked: false,
+        npLevel: 0,
+        playingId: '',
+      })
+    },
+
+    /**
      * ⭐ 外部强制开始 / 结束录音（可选能力；页面的四态按钮也走同一套内部方法）。
      * ⚠️ 只对 `browsing` / `recorded` 态有效，其余态（检测中 / pb）不抢用户的流程。
      */
