@@ -309,6 +309,15 @@
     transform: scale(1);
   }
 }
+/**
+ * ⭐ **"开始录音"入口的 disabled 外观**（用户 2026-12-07：权限检查期间按钮要 disabled）。
+ *    只压暗 + 拦截点击（点击拦截在 TS 里：startRecording() 看到 micChecking 直接 return）。
+ */
+.cta-busy {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
 /* ⭐ 操作按钮下方：难度 + 参与人数 */
 /* ⭐ 译文下面一行：左 = 头像堆叠 + 「N 人朗读」+ ›；右 = 收藏 / 分享 */
 .sl-foot {

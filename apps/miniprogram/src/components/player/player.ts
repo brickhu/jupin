@@ -337,6 +337,12 @@ Component({
     sentenceError: '',
     /** ⭐ 滑屏锁：loading 期间锁住，失败后放开（见 sentenceError） */
     swiperLocked: false,
+    /**
+     * ⭐ **麦克风授权检查中**（用户 2026-12-07）：
+     *    true ⇒ 所有"开始录音"的入口都 disabled（录音 CTA / 快捷录音 / 重录 / 重读挑战），
+     *    避免用户在授权框还开着时连点、或反复触发检查。
+     */
+    micChecking: false,
     /** 原声是否暂停（保留位置） */
     paused: false,
     /** 原声逐词高亮：当前读到第几个词（-1 = 没有） */
@@ -870,7 +876,21 @@ Component({
         this.setData({ voiceSrc: src, voiceDurMs: dur, recorderVisible: false })
         if (rec) this.setData({ recTimeText: mmss(dur) })
       } else if (state === 'recording') {
-        this.setData({ voiceSrc: '', voiceDurMs: 0 })
+        /**
+         * ⭐ **权限已通过、状态真的切到 recording ⇒ 这时才打开录音面板**（用户 2026-12-07）。
+         *    之前是在用户点按钮的那一刻就 `recorderVisible: true`，
+         *    于是权限被拒的用户会"先看到录音面板、再被打回浏览态"。
+         */
+        this.setData({
+          voiceSrc: '',
+          voiceDurMs: 0,
+          recorderVisible: true,
+          recTimeText: '00:00',
+          recLevel: 0,
+        })
+        const cur = item
+        if (cur) this.setData({ activeIpa: this.ipaOf(cur) })
+        this.startRecTimer()
       } else if (state === 'personalBest') {
         this.stopRecTimer()
         const pb = item?.pb ?? null
@@ -1744,18 +1764,36 @@ Component({
        *    都是**开新的一次录音**（v1 就是这两条路）。
        */
       if (this.data.phase === 'recording' || this.data.phase === 'checking') return
+      /**
+       * ⚠️⚠️ **授权检查中不许再触发**（用户 2026-12-07）：
+       *    点一次之后按钮要保持 disabled，直到授权结果回来 ——
+       *    否则用户连点会重复弹授权框 / 重复发请求。
+       */
+      if (this.data.micChecking) return
       this.stopAllSound()
       this.clearRecording()
-      this.setData({ recorderVisible: true, recTimeText: '00:00', recLevel: 0 })
-      this.startRecTimer()
+      /**
+       * ⚠️ **不在这里打开录音面板**（用户 2026-12-07）：
+       *    外部要先在 browsing 态查麦克风权限；权限没过就根本不该出现录音 UI。
+       *    面板的打开/计时/音标全部推迟到 `applyOverlay('recording')`（= 权限通过、状态真的切了）。
+       */
       const info = this.data.scratch.item
-      if (info) this.setData({ activeIpa: this.ipaOf(info) })
       this.emitStateChange({
         kind: 'state',
         state: 'recording',
         articleId: info?.articleId ?? '',
         payload: { startedAt: Date.now() },
       })
+    },
+
+    /**
+     * ⭐ **外部控制"授权检查中"**（控制器在 `ensureMicPermission()` 前后调）：
+     *    true ⇒ 所有开始录音的入口 disabled + 点击被忽略；false ⇒ 恢复。
+     */
+    setMicChecking(v: boolean): void {
+      const next = v === true
+      if (this.data.micChecking === next) return
+      this.setData({ micChecking: next })
     },
 
     /** 底部 CTA / 重录按钮 */

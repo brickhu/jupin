@@ -143,7 +143,7 @@
         class="dock {{dockReady && !slideLoading ? 'dock-in' : ''}}"
         style="color:{{dockFg}};--dock-bg:{{dockBg}};opacity:{{dockReady && !slideLoading ? chromeOpacity : 0}}">
     <view wx:if="{{!dockReady}}" class="dock-skeleton"></view>
-    <view wx:elif="{{!dockJoined && !dockPendingText}}" class="cta" style="background:{{dockFg}};color:{{dockBg}}" bindtap="onRecord">
+    <view wx:elif="{{!dockJoined && !dockPendingText}}" class="cta {{micChecking ? 'cta-busy' : ''}}" style="background:{{dockFg}};color:{{dockBg}}" bindtap="onRecord">
       <ui-icon class="cta-ic" name="material-symbols:mic-outline" />
       <text class="cta-t">点击录音，朗读挑战</text>
     </view>
@@ -194,7 +194,7 @@
           <ui-icon class="bar-chev" name="mdi:chevron-right" />
         </view>
       </view>
-      <view class="dock-mic" catchtap="onRecord">
+      <view class="dock-mic {{micChecking ? 'cta-busy' : ''}}" catchtap="onRecord">
         <ui-icon class="dock-mic-ic" name="material-symbols:mic-outline" />
       </view>
     </view>
@@ -233,7 +233,7 @@
           <ui-icon class="rc-submit-ic" name="local:yes" />
           <text>提交检测口语</text>
         </view>
-        <view class="rc-redo" catchtap="onRecRedo">
+        <view class="rc-redo {{micChecking ? 'cta-busy' : ''}}" catchtap="onRecRedo">
           <ui-icon class="rc-redo-ic" name="mdi:reload" />
         </view>
       </view>
@@ -249,7 +249,7 @@
         <view class="rc-pb-side" catchtap="onPbBack" hover-class="active__opacity-60">
           <ui-icon class="text-[40rpx] text-page-on" name="mdi:chevron-left" />
         </view>
-        <view class="rc-pb-main" catchtap="onPbRerecord" hover-class="active__opacity-60">
+        <view class="rc-pb-main {{micChecking ? 'cta-busy' : ''}}" catchtap="onPbRerecord" hover-class="active__opacity-60">
           <ui-icon class="text-[36rpx]" name="mdi:reload" />
           <text>重读挑战</text>
         </view>

@@ -182,6 +182,11 @@ export interface PlayerHandle {
    *    用于"带 ID 打开某一句" —— 与冷启动打开链接是同一条语义（见 locate）。
    */
   resetFeed?: () => void
+  /**
+   * ⭐ **麦克风授权检查中**（可选能力）：true ⇒ 所有"开始录音"入口 disabled。
+   *    控制器在 `ensureMicPermission()` 前后调它（见 onStateChange 的 recording 分支）。
+   */
+  setMicChecking?: (v: boolean) => void
 }
 
 /** 控制器对页面的要求（页面实现；控制器不直接碰 WXML） */
@@ -970,7 +975,17 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
          */
         void (async () => {
           if (destroyed) return
-          const ok = await ensureMicPermission()
+          /**
+           * ⭐ **检查期间把"开始录音"入口全部 disabled**（用户 2026-12-07），
+           *    检查结束（无论同意 / 拒绝 / 取消）立刻恢复 —— 取消授权也不能把按钮卡死。
+           */
+          host.player()?.setMicChecking?.(true)
+          let ok = false
+          try {
+            ok = await ensureMicPermission()
+          } finally {
+            host.player()?.setMicChecking?.(false)
+          }
           if (destroyed || !ok) return
           setState('recording')
         })()
