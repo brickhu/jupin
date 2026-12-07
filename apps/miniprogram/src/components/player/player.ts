@@ -1307,13 +1307,20 @@ Component({
      * ⚠️ 不清的话，组件里还挂着上一个列表的几十屏旧内容，
      *    返回首页会看到"旧句子还在"，而不是新句子的 loading。
      */
-    resetFeed(theme?: { bg: string; fg: string }): void {
+    resetFeed(): void {
       const s = this.data.scratch
+      /**
+       * ⚠️⚠️ **loading 期主题停在"上一句"**（用户 2026-12-07）：
+       *    B 的信息都还没加载出来，就不该先把主题换成 B 的。
+       *    这与刷屏 1→2 完全同一条规则：loading 停 1 的主题，2 到位才过渡过去。
+       * ⇒ 这里**保留当前主题**（`scratch.item?.theme`）；冷启动没有上一句 ⇒ 用统一默认主题。
+       */
+      const keep = s.item?.theme
+      const bg = keep?.bg ?? 'var(--tk-page, #ffffff)'
+      const fg = keep?.fg ?? 'var(--tk-page-on, #131311)'
       s.item = null
       s.pendingItem = null
       s.awaiting = ''
-      const bg = theme?.bg ?? '#ffffff'
-      const fg = theme?.fg ?? '#131311'
       this.setData({
         slides: [{ ...this.newPlaceholder(), bg, fg }],
         cur: 0,

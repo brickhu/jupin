@@ -180,7 +180,7 @@ export interface PlayerHandle {
    * ⭐ **重开一次 feed**（可选能力）：把句子容器清回单屏占位。
    *    用于"带 ID 打开某一句" —— 与冷启动打开链接是同一条语义（见 locate）。
    */
-  resetFeed?: (theme?: { bg: string; fg: string }) => void
+  resetFeed?: () => void
 }
 
 /** 控制器对页面的要求（页面实现；控制器不直接碰 WXML） */
@@ -1635,8 +1635,16 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     seed = newSeed()
     resetFeed()
     setState('loading')
-    /** 占位：先用 id 算出来的主题铺一屏（不等任何请求，点进来不是白屏） */
-    const theme = themeFromHash(id)
+    /**
+     * 占位主题（用户 2026-12-07）：
+     *   · 首页已有上一句（从二级页选句回来 / 站内跳转）⇒ **沿用它的主题**；
+     *   · 冷启动（外部链接直接打开，没有任何主题残留）⇒ 用**统一默认主题**。
+     * ⚠️ 不要用"这句 id 算出来的主题"：B 的信息还没加载，凭什么先换主题。
+     */
+    const prevTheme = current?.theme
+    const theme = prevTheme
+      ? { background: prevTheme.bg, foreground: prevTheme.fg }
+      : { background: 'var(--tk-page, #ffffff)', foreground: 'var(--tk-page-on, #131311)' }
     const placeholder = buildPlayItemInfo({
       articleId: id,
       text: '',
@@ -1736,8 +1744,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
      * ⚠️ 必须**先把句子容器清回单屏占位**：否则组件里还挂着上一批旧屏，
      *    返回首页看到的是旧句子（而不是新句子的 loading）。
      */
-    const theme0 = themeFromHash(articleId)
-    host.player()?.resetFeed?.({ bg: theme0.background, fg: theme0.foreground })
+    /** ⚠️ 不传主题：loading 期保留"上一句"的主题（与刷屏 1→2 同一条规则） */
+    host.player()?.resetFeed?.()
     void loadLocked(articleId)
   }
 
