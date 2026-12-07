@@ -5,7 +5,7 @@ import { db } from '../db'
 import { submissions, users } from '../db/schema'
 import type { CookieAward } from '@jushuo/shared'
 
-import { arenaSnapshot, computeCookies, difficultyOf, highestInSentence } from './cookies'
+import { arenaSnapshot, computeCookies, highestInSentence, sentenceTraitsOf } from './cookies'
 import { evaluateRewards, type GrantedReward } from './rewards'
 import { recordRead } from './streak'
 
@@ -92,17 +92,23 @@ async function settleInner(userId: number, submissionId: string): Promise<Settle
   // ---- ① streak：只算天数（⚠️ 解冻卡已作废；断档改成花能量补签，见 prd §7.8）----
   const read = await recordRead(userId, dayKey(row.createdAt))
 
-  // ---- ② 饼干：两样历史都**排除本次提交**（难度是句子的属性，不必排除）----
-  const [bestSentence, snapshot, difficulty] = await Promise.all([
+  // ---- ② 饼干：两样历史都**排除本次提交**（难度/音节是句子的属性，不必排除）----
+  const [bestSentence, snapshot, traits] = await Promise.all([
     highestInSentence(userId, row.articleId, submissionId),
     arenaSnapshot(row.articleId, submissionId),
-    difficultyOf(row.articleId),
+    sentenceTraitsOf(row.articleId),
   ])
   /**
    * ⚠️ 与它取代的三维成长值最大的不同：**连续天数不再参与**。
    *    「坚持不懈」与连战本来就是同一个数（已删），连战的回报走补签那条线。
    */
-  const cookies = computeCookies({ score, difficulty, highestInSentence: bestSentence, snapshot })
+  const cookies = computeCookies({
+    score,
+    difficulty: traits.difficulty,
+    syllables: traits.syllables,
+    highestInSentence: bestSentence,
+    snapshot,
+  })
 
   // ---- ③ 奖励：规则求值（全部走 grantReward）----
   const rewards = await evaluateRewards({
@@ -166,6 +172,7 @@ async function settleInner(userId: number, submissionId: string): Promise<Settle
       earned: cookies.earned,
       base: cookies.base,
       rankFactor: cookies.rankFactor,
+      syllables: cookies.syllables,
     },
     rewards,
   }

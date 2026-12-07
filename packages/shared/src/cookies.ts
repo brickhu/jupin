@@ -96,6 +96,8 @@ export interface CookieAwardInput {
   bestInSentence: number | null | undefined
   /** 这一句的难度档位 */
   difficulty: ArticleLevel | null | undefined
+  /** ⭐ 这一句的音节数 —— `syllablesOfText(正文)` 算出来的（见 shared/syllables.ts） */
+  syllables: number
   /** 名次分位（0 = 最好）；拿不到给 null */
   percentile: number | null
   /** 榜单样本量 */
@@ -105,46 +107,52 @@ export interface CookieAwardInput {
 export interface CookieAward {
   /** ⭐ 这一把赚到的饼干（0 = 没有新增） */
   earned: number
-  /** 难度基准（明细里要能解释"为什么是这个数"） */
+  /** 难度系数 ×100（明细里要能解释"为什么是这个数"） */
   base: number
   /** 生效的名次系数（现在恒为 1） */
   rankFactor: number
+  /** 参与计算的音节数（快照要留，金额才能被复核） */
+  syllables: number
 }
 
 /**
- * ⭐⭐ **一次结算能拿多少饼干**（用户 2026-12-02 定）：
- *   · 新句：`round(score × 难度系数)`
- *   · 重读：**没超过前高 = 0**；超过了 = `round(本次分数 × 难度系数)`
+ * ⭐⭐ **一次结算能拿多少饼干**（用户 2026-12-07 定）：
+ *   · 新句：`round(得分 × 难度系数 × 音节数)`
+ *   · 重读：**没超过前高 = 0**（一律不发）；超过了 = `round(本次得分 × 难度系数 × 音节数)`
  *     ⚠️ 重读发的是**本次分数**乘以系数，不是「本次 − 前高」的差额 ——
  *        用户的口径是"我这次读得好，就该按这次的分拿"。
- *   · 系数：A1 0.5 / A2 0.6 / B1 0.7 / B2 0.8 / C1 0.9 / C2 1.0
+ *   · 系数：A1 0.05 / A2 0.06 / B1 0.07 / B2 0.08 / C1 0.09 / C2 0.10
+ *   · 音节数：**纯算法**从正文算（shared/syllables.ts），不读词表快照
  */
 export function cookieAwardOf(input: CookieAwardInput): CookieAward {
   /**
-   * ⭐⭐ 饼干发放（用户 2026-12-01 定）—— 只看**分数 × 难度系数**，不再有排名系数：
-   *   · 新句：earned = round(score × factor)
-   *   · 重录：earned = round(max(score − 我在这句的历史最好, 0) × factor)
-   *   · factor：A1 0.5 / A2 0.6 / B1 0.7 / B2 0.8 / C1 0.9 / C2 1.0
-   * ⚠️ "新句"只有一个判据：`bestInSentence` 为 null（这句上没有任何已确认的成绩）。
+   * ⚠️ 系数与难度档位的对应关系只有这一处 —— 管理台/文档都不许再写一份。
+   *    改它 = 改所有人的收益，必须同时改 prd §7.6 与这里。
    */
-  const factors: Record<number, number> = { 0: 0.5, 1: 0.6, 2: 0.7, 3: 0.8, 4: 0.9, 5: 1 }
+  const factors: Record<number, number> = { 0: 0.05, 1: 0.06, 2: 0.07, 3: 0.08, 4: 0.09, 5: 0.1 }
   const level = Number(input.difficulty ?? 0)
-  const factor = factors[Number.isFinite(level) ? level : 0] ?? 0.5
+  const factor = factors[Number.isFinite(level) ? level : 0] ?? 0.05
   const best = Number.isFinite(input.bestInSentence ?? NaN)
     ? Math.max(0, Number(input.bestInSentence))
     : 0
   const isNew = input.bestInSentence === null || input.bestInSentence === undefined
   const score = Math.max(0, Number(input.score) || 0)
   /**
-   * 新句：按本次分数发；
-   * 重读：**只有超过前高**才发，数额仍是「本次分数 × 系数」。
+   * ⚠️ 音节数取不到（空正文 / 脏数据）就是 0 ⇒ 不发 ——
+   *    与「读不出来的录音不该给饼干」同一条：算不出金额的，宁可不发。
    */
-  const earned = isNew || score > best ? Math.round(score * factor) : 0
+  const syllables = Math.max(0, Math.floor(Number(input.syllables) || 0))
+  /**
+   * 新句：按本次分数发；
+   * 重读：**只有超过前高**才发，数额仍是「本次分数 × 系数 × 音节数」。
+   */
+  const earned = isNew || score > best ? Math.round(score * factor * syllables) : 0
   return {
     earned,
     /** 难度系数 ×100（明细里解释"为什么是这个数"用） */
     base: Math.round(factor * 100),
     rankFactor: 1,
+    syllables,
   }
 }
 /**

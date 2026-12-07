@@ -5,6 +5,7 @@ import {
   ENERGY_DAILY_FLOOR,
   cookieAwardOf,
   energyFromCookies,
+  syllablesOfText,
   type ArticleLevel,
   type CookieAward,
   type CookieAwardView,
@@ -33,23 +34,35 @@ import { articles, cookieLedger, participations, submissions, users } from '../d
 
 const MAX_SCORE = sql<number | null>`MAX(${submissions.score})`
 
+export interface SentenceTraits {
+  difficulty: ArticleLevel | null
+  /** ⭐ 音节数 —— 纯算法从正文算（见 shared/syllables.ts） */
+  syllables: number
+}
+
 /**
- * ⭐ 读一句的**难度档位** —— 饼干基准（10/20/30/40）由它决定。
+ * ⭐ 读一句的**发放参数**：难度档位 + 音节数（prd §7.6 的 `得分 × 难度系数 × 音节数`）。
  *
  * ⚠️ `articles.difficulty` 是**派生列**（由判据分算出来），直接读即可，
  *    不要在这里重算 `difficultyFromScores` —— 那会多出第二份算法。
- * ⚠️ 它是 nullable 的（老内容没有判据分）⇒ 交给 `cookieBaseOf` 按 A1 兜底。
+ * ⚠️ 难度 nullable（老内容没有判据分）⇒ 交给 `cookieAwardOf` 按 A1 兜底。
+ * ⚠️ 音节数**不从 `words[].syllables` 取**：那是内容管线的产物，库里有整列空着的行
+ *    （内容缺口），而且同一句过了不同批次可能对不上。奖励只依赖正文 ——
+ *    同样的正文永远同样的金额。
  */
-export async function difficultyOf(
+export async function sentenceTraitsOf(
   articleId: string,
   tx: Executor = db,
-): Promise<ArticleLevel | null> {
+): Promise<SentenceTraits> {
   const [row] = await tx
-    .select({ difficulty: articles.difficulty })
+    .select({ difficulty: articles.difficulty, text: articles.text })
     .from(articles)
     .where(eq(articles.id, articleId))
     .limit(1)
-  return (row?.difficulty ?? null) as ArticleLevel | null
+  return {
+    difficulty: (row?.difficulty ?? null) as ArticleLevel | null,
+    syllables: syllablesOfText(row?.text ?? ''),
+  }
 }
 
 /** 我在这句上的历史最高分（**本次之前**）—— 攻克线的基准 */
@@ -158,6 +171,8 @@ export interface CookieComputation extends CookieAward {
 export function computeCookies(input: {
   score: number
   difficulty: ArticleLevel | null | undefined
+  /** ⭐ 这一句的音节数（`sentenceTraitsOf` 算出来的） */
+  syllables: number
   highestInSentence: number | null
   snapshot: number[]
 }): CookieComputation {
@@ -166,6 +181,7 @@ export function computeCookies(input: {
     score: input.score,
     bestInSentence: input.highestInSentence,
     difficulty: input.difficulty,
+    syllables: input.syllables,
     percentile,
     sampleSize,
   })
@@ -173,9 +189,10 @@ export function computeCookies(input: {
   return {
     ...award,
     meta: {
-      // ⭐ 「为什么是这个数」需要 base / rankFactor
+      // ⭐ 「为什么是这个数」需要 base / rankFactor / syllables
       bestInSentence: input.highestInSentence,
       difficulty: input.difficulty ?? null,
+      syllables: award.syllables,
       base: award.base,
       rankFactor: award.rankFactor,
       percentile,

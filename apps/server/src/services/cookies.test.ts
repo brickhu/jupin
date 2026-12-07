@@ -43,31 +43,37 @@ describe('cookiePercentileOf —— 名次分位', () => {
 })
 
 describe('computeCookies —— 快照 + 记账依据', () => {
-  const base = { score: 90, difficulty: 1 as const, highestInSentence: null }
+  const base = { score: 90, difficulty: 1 as const, syllables: 14, highestInSentence: null }
 
-  it('⭐ 新句 = round(分数 × 难度系数)；依据里只留 base / rankFactor', () => {
+  it('⭐ 新句 = round(得分 × 难度系数 × 音节数)；依据里留 base / rankFactor / syllables', () => {
     const c = computeCookies({ ...base, snapshot: [] })
-    expect(c.earned).toBe(54) // A2 0.6 × 90
-    expect(c.meta).toMatchObject({ base: 60, rankFactor: 1, sampleSize: 1, percentile: 0 })
+    expect(c.earned).toBe(76) // A2 0.06 × 90 × 14
+    expect(c.meta).toMatchObject({
+      base: 6,
+      rankFactor: 1,
+      syllables: 14,
+      sampleSize: 1,
+      percentile: 0,
+    })
   })
 
-  it('重读：没超前高 = 0；超前高 = round(本次分数 × 系数)', () => {
+  it('重读：没超前高 = 0；超前高 = round(本次分数 × 系数 × 音节数)', () => {
     expect(computeCookies({ ...base, score: 90, highestInSentence: 90, snapshot: [] }).earned).toBe(0)
-    expect(computeCookies({ ...base, score: 91, highestInSentence: 90, snapshot: [] }).earned).toBe(55) // 91 × 0.6
-    expect(computeCookies({ ...base, score: 100, highestInSentence: 80, snapshot: [] }).earned).toBe(60) // 100 × 0.6
+    expect(computeCookies({ ...base, score: 91, highestInSentence: 90, snapshot: [] }).earned).toBe(76) // 91 × 0.06 × 14
+    expect(computeCookies({ ...base, score: 100, highestInSentence: 80, snapshot: [] }).earned).toBe(84) // 100 × 0.06 × 14
   })
 
   it('⭐⭐ 名次不再参与发放：样本再多、分位再差，同样分数拿同样的饼干', () => {
     const many = Array.from({ length: 20 }, () => 99)
     const c = computeCookies({ ...base, snapshot: many })
     expect(c.rankFactor).toBe(1)
-    expect(c.earned).toBe(54)
+    expect(c.earned).toBe(76)
   })
 
-  it('难度未知（老内容）按 A1 0.5 兜底，不报错也不给 0', () => {
+  it('难度未知（老内容）按 A1 0.05 兜底，不报错也不给 0', () => {
     const c = computeCookies({ ...base, difficulty: null, snapshot: [] })
-    expect(c.base).toBe(50)
-    expect(c.earned).toBe(45) // 90 × 0.5
+    expect(c.base).toBe(5)
+    expect(c.earned).toBe(63) // 90 × 0.05 × 14
   })
 
   it('依据里的 percentile / sampleSize 与分位函数同源（只是不再参与数额）', () => {
@@ -81,7 +87,7 @@ describe('computeCookies —— 快照 + 记账依据', () => {
 
 describe('幂等 —— 同一份提交重复结算不能重复发', () => {
   it('⚠️ 它是**纯函数**：同样的输入永远同样的输出（重放不会"越算越多"）', () => {
-    const input = { score: 93, difficulty: 2 as const, highestInSentence: 88, snapshot: [99, 60] }
+    const input = { score: 93, difficulty: 2 as const, syllables: 20, highestInSentence: 88, snapshot: [99, 60] }
     const a = computeCookies(input)
     const b = computeCookies(input)
     expect(a).toEqual(b)
