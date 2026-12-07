@@ -287,6 +287,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   let skipFails = 0
   /** ⭐ 数据加载失败的那一句在 cards 里的下标（-1 = 没有；重试按钮用） */
   let failedAt = -1
+  /** ⭐ "刷完"toast 的节流时间戳（见 kind==='end' 的处理） */
+  let endToastAt = 0
   let destroyed = false
 
   // ── 次要数据的本页缓存（收藏状态 / 头像；参与与统计走全局 store） ──
@@ -598,9 +600,11 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
      *    只有"下滑越界到占位屏"这个**被劫持的手势**才提示（`notify: true`，只有滑屏入口传）。
      */
     const exhausted = opts.exhausted === true
-    if (opts.notify) {
-      host.toast(exhausted ? '你已经刷完全部 ' + total + ' 条句子' : '加载失败，请稍后重试')
-    }
+    /**
+     * ⚠️ **"刷完"的提示已经在手势阶段弹过**（`kind === 'end'`）。
+     *    这里只在"还有下一页但这次没拿到"时提示失败（那是真的异常，用户需要知道）。
+     */
+    if (opts.notify && !exhausted) host.toast('加载失败，请稍后重试')
     /**
      * ⚠️ 组件那边会用一个占位屏接"往下滑"，这里让它**退回上一屏**：
      *    给最后一句打 `bounce` 标记，组件据此把 `cur` 退一格再填内容，
@@ -699,6 +703,11 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
      *       再被第二轮截断 —— 短暂的"多一屏"会残留成重复的最后一句。
      */
     if (opts.bounce) (info as unknown as { bounce?: boolean }).bounce = true
+    /**
+     * ⭐ **这一句就是最后一条**（服务端说没有下一页了）⇒ 让组件在"继续下滑"的手势阶段
+     *    就抛 `end` 事件，toast 才能弹在"劫持那一刻"。
+     */
+    if (at === cards.length - 1 && nextCursor === null) (info as unknown as { noMore?: boolean }).noMore = true
     current = info
     loading = false
     setProps({ playItemInfo: info, playerState: 'browsing', feedError: '', feedDetail: '' })
@@ -950,6 +959,19 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     }
     if (kind === 'favorite') {
       void toggleFav(String(detail.articleId || ''), detail.fav === true)
+      return
+    }
+    /**
+     * ⭐⭐ **用户在最后一条上继续下滑**（组件在**手势阶段**就报了，用户 2026-12-07）：
+     *    这里立刻弹提示，随后组件那边照常弹回最后一句（不再由 `bounceEnd` 弹）。
+     *    ⚠️ 节流 1.2s：一次手势可能触发多帧 transition。
+     */
+    if (kind === 'end') {
+      const now = Date.now()
+      if (now - endToastAt > 1200) {
+        endToastAt = now
+        host.toast('你已经刷完全部 ' + (poolTotal || cards.length) + ' 条句子')
+      }
       return
     }
     if (kind === 'retry') {

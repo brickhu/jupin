@@ -140,6 +140,12 @@ export interface PlayItemInfo {
    *    （音频失败走另一条：`statechange kind='error' stage='audio'`）
    */
   loadError?: string
+  /**
+   * ⭐ **已经是最后一条了（服务端 `nextCursor === null` 且这是最后一张卡）**。
+   *    组件据此在"用户试图继续往下滑"的**手势阶段**就抛出 `end` 事件，
+   *    不用等 swiper 落位（用户 2026-12-07：toast 要在劫持手势的那一刻弹）。
+   */
+  noMore?: boolean
 }
 
 /** 构造 `PlayItemInfo` 的入参（缺省值在这里补齐，避免各处各写一份默认） */
