@@ -557,7 +557,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
    * 现在：不新增屏，**退回最后一句**（视觉上像被弹回来），并提示"已刷完全部 N 条"。
    * ⚠️ 句库为空（一条都没有）不是"刷完了"，那是错误态 —— 走 `feedError`。
    */
-  async function bounceEnd(): Promise<void> {
+  async function bounceEnd(opts: { exhausted?: boolean } = {}): Promise<void> {
     const total = poolTotal || cards.length
     if (cards.length === 0) {
       loading = false
@@ -567,8 +567,13 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       })
       return
     }
-    /** ⭐ 提示"刷完了"（这是唯一的产品提示，不再有收尾页） */
-    host.toast('你已经刷完全部 ' + total + ' 条句子')
+    /**
+     * ⚠️⚠️ **只有"确实没有下一页"才说刷完了**（用户 2026-12-07：34 句刷到 27 就提示刷完）。
+     *    翻页失败（网络/接口报错）也会走到这里 —— 那种情况不能宣称"全部刷完"，
+     *    否则用户以为只有 27 条。判据是 `nextCursor === null`（服务端说没有下一页了）。
+     */
+    const exhausted = opts.exhausted === true
+    host.toast(exhausted ? '你已经刷完全部 ' + total + ' 条句子' : '加载失败，请稍后重试')
     /**
      * ⚠️ 组件那边会用一个占位屏接"往下滑"，这里让它**退回上一屏**：
      *    给最后一句打 `bounce` 标记，组件据此把 `cur` 退一格再填内容，
@@ -607,9 +612,16 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
        *    ⇒ 只有"真的补进了卡片"才重试一次，否则直接落到收尾屏。
        */
       const before = cards.length
-      if (nextCursor !== null) await loadMore()
+      if (nextCursor !== null) {
+        try {
+          await loadMore()
+        } catch {
+          /* 翻页失败：下面按"还有下一页"处理，不宣称刷完 */
+        }
+      }
       if (cards.length > before) return feed(at, opts)
-      await bounceEnd()
+      /** ⚠️ 还有下一页 = 是拿取失败，不是刷完 */
+      await bounceEnd({ exhausted: nextCursor === null })
       return
     }
     index = at
@@ -825,10 +837,16 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     if (target < 0) return
     if (target >= cards.length) {
       void runFeed(async () => {
-        if (nextCursor !== null) await loadMore()
+        if (nextCursor !== null) {
+          try {
+            await loadMore()
+          } catch {
+            /* 翻页失败：下面按"还有下一页"处理 */
+          }
+        }
         if (destroyed || target >= cards.length) {
           if (destroyed) return
-          if (direction === 'up') await bounceEnd()
+          if (direction === 'up') await bounceEnd({ exhausted: nextCursor === null })
           return
         }
         await feed(target, { autoplay: true })
