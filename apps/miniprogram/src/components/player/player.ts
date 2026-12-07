@@ -929,6 +929,17 @@ Component({
       const at = Math.min(curBase, Math.max(0, list.length - 1))
       const slide = this.buildSlide(info)
       /**
+       * ⚠️⚠️ **填数据时保留这一屏原有的 key**（用户 2026-12-07：主题 A → B 没有过渡动画）。
+       *
+       * `buildSlide()` 产出的 key 是 `articleId`，而占位屏的 key 是 `s<N>` ——
+       * 填内容时 key 一变，微信会**重建这个 swiper-item 节点**：
+       * 新节点直接以 B 的主题出生 ⇒ `.sl` 上的 `background-color 280ms` 过渡根本不会跑。
+       * ⇒ 只要这一屏原来有 key，就沿用它（占位屏的 key 本来就是唯一的）。
+       *    节点身份不变，主题变化才会真正走过渡。
+       */
+      const prevKey = this.data.slides[at]?.key
+      if (prevKey) slide.key = prevKey
+      /**
        * ⭐ **内容没变就不要重写这一屏**（用户 2026-12-07：降低重渲染）。
        *    次要数据晚到（收藏 / 人数 / 头像 / 统计）会再走一次 `applyInfoToCurrent`，
        *    但正文与词表完全没变 —— 此时若仍然 `setData('slides[at]', slide)`，
