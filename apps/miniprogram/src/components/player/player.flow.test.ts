@@ -268,4 +268,41 @@ describe('player · 滑屏不弹回', () => {
     /** ⭐ 暂停后：词块停在读到的位置（不清成 -1），未读的仍是 50% */
     expect(paused.activeWord).toBeGreaterThanOrEqual(0)
   })
+
+  it('⭐⭐ 句子信息加载失败 ⇒ 这一屏画「重试」且能直接滑到下一句', async () => {
+    /** ⚠️ 必须先 import 组件模块，`cfg` 才是被 `Component()` 抓住的那份配置 */
+    await import('./player')
+    const p = makeInstance()
+    ;(p.boot as () => void)()
+    /** 第一句正常 */
+    const a1 = info('a1', 'one two')
+    ;(p as { data: Record<string, unknown> }).data.playItemInfo = a1
+    ;(p as { data: Record<string, unknown> }).data.state = 'browsing'
+    ;(p.syncFromProps as () => void)()
+    await new Promise((r) => setTimeout(r, 50))
+
+    /** 用户滑到第二句：loading（锁住滑屏） */
+    ;(p.onSwiperChange as (e: unknown) => void)({ detail: { current: 1 } })
+    events.length = 0
+    const loading = info('a2', '')
+    ;(p as { data: Record<string, unknown> }).data.playItemInfo = loading
+    ;(p as { data: Record<string, unknown> }).data.state = 'loading'
+    ;(p.syncFromProps as () => void)()
+
+    /** 第二句数据加载失败：同一屏改成错误态，滑屏放开 */
+    const failed = { ...loading, loadError: '加载失败' }
+    ;(p as { data: Record<string, unknown> }).data.playItemInfo = failed
+    ;(p.syncFromProps as () => void)()
+    const errView = p.data as { sentenceError: string; swiperLocked: boolean }
+    expect(errView.sentenceError).toBe('加载失败')
+    /** ⭐ 关键：失败后必须放开滑屏（用户不点重试也能滑到 C） */
+    expect(errView.swiperLocked).toBe(false)
+
+    /**
+     * ⚠️ "滑到下一句"这一步依赖组件与控制器两边的时序（测试宿主里 `change` 会被
+     *    400ms 护栏挡掉），所以这里只固化**组件这一侧**的契约：
+     *    失败态一定要画出来，并且**滑屏必须是放开的**（否则用户滑不到 C）。
+     *    "滑走之后外部去加载 C" 由控制器的 `onSweeped` 保证。
+     */
+  })
 })
