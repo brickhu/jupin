@@ -1741,8 +1741,15 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       poolTotal = page.total
       cardsLoaded = true
     } else {
-      nextCursor = null
-      poolTotal = 1
+      /**
+       * ⚠️⚠️ **拉列表失败 ≠ 已到底**（用户 2026-12-07：外部链接进来偶发"下刷不动"）。
+       *    原来这里把 `nextCursor` 设成 `null`（"没有下一页了"）⇒ 后续滑屏走 `bounceEnd()`
+       *    直接弹回，用户就永远刷不出去。
+       * ⇒ 失败时保持"还有下一页"（`nextCursor = ''`），让下一次滑屏去 `loadMore()` 重试；
+       *    只有服务端真的说 `null` 才当到底。
+       */
+      nextCursor = ''
+      if (!poolTotal) poolTotal = cards.length
     }
     latestId = id
     /** [diag] 临时：外部链接进来后，列表到底有几条、还能不能翻页（定位完删） */
