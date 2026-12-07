@@ -4,7 +4,7 @@ import { BUILD_TIME, CLOUD_ENV_ID, ENV, TARGET } from './config'
 import { login, markCloudInit } from './lib/api/client'
 import { refreshMe } from './lib/join'
 import { hydrate, hasJoined, markSessionUnknown } from './lib/store'
-import { today as dayKeyOf } from '@jushuo/shared'
+import { ENERGY_DAILY_FLOOR, today as dayKeyOf } from '@jushuo/shared'
 import { warmCues } from './lib/audio/play'
 import { clearUnsubmittedParticipates } from './lib/participate-cache'
 import { sweepCaches } from './lib/cache/sweep'
@@ -21,6 +21,43 @@ import type { MeState } from './lib/store'
  *    在那之前他只有只读浏览：首页 / 句库 / 榜单 / 竞技场都能看，
  *    挑战、能量、参与记录、收藏一律先跳加入页。
  */
+/**
+ * ⭐⭐ **跨天补足的一次性提示**（用户 2026-12-08：「页面加载成功时弹 ⚡️能量已恢复至100%」）。
+ *
+ * 判据（必须同时成立，否则宁可不弹）：
+ *   · 刷新前有旧余额（`before` 是数字）—— 冷启动没缓存时不弹，避免"本来就满"也弹；
+ *   · 刷新后 `after > before`；
+ *   · 刷新后 `after >= ENERGY_DAILY_FLOOR`（服务端的补足目标就是它）。
+ *
+ * ⚠️ **一天只弹一次**：存 `jushuo.energy.noticeDay`。
+ *    因为补足是惰性的，同一天多处读余额都会"补"，不挡就会反复弹。
+ * ⚠️ 用 `wx.showToast({icon:'none'})`（默认 success 图标会和「⚡️」同框，看着像报错）。
+ */
+function maybeNoticeEnergyRestored(before: number | null | undefined, after: number | null | undefined): void {
+  if (typeof before !== 'number' || typeof after !== 'number') return
+  if (!(after > before)) return
+  if (after < ENERGY_DAILY_FLOOR) return
+  const day = dayKeyOf()
+  const KEY = 'jushuo.energy.noticeDay'
+  try {
+    if (String(wx.getStorageSync(KEY) || '') === day) return
+    wx.setStorageSync(KEY, day)
+  } catch {
+    /* 存不了就还可能再弹一次，比"一次都不弹"好 */
+  }
+  /**
+   * ⚠️ 延后一点点：这段代码可能在页面还没画完时跑（冷启动紧跟着 onLaunch），
+   *    立刻弹会被启动遮罩盖住 / 看起来像"莫名弹了一下"。
+   */
+  setTimeout(() => {
+    try {
+      wx.showToast({ title: '⚡️能量已恢复至100%', icon: 'none', duration: 2200 })
+    } catch {
+      /* toast 失败不影响任何逻辑 */
+    }
+  }, 400)
+}
+
 App({
   globalData: {
     ready: false,
@@ -59,13 +96,29 @@ App({
       last = ''
     }
     if (last === day) return
-    void refreshMe().then(() => {
+    void this.refreshMeForToday()
+  },
+
+  /**
+   * ⭐ **刷新「我是谁」+ 记下今天 + 必要时提示能量已补足** —— 冷启动与跨天切前台共用这一条路。
+   *
+   * ⚠️ 别在调用处各自写一份：提示的判据（前后余额 / 一天只弹一次）必须只有一份，
+   *    否则冷启动和热启动会表现出不一样的行为。
+   */
+  async refreshMeForToday(): Promise<void> {
+    /** 刷新前的余额（服务端补足前，来自本机缓存 / 上一次 /me） */
+    const before = this.globalData.userInfo?.energy
+    try {
+      await refreshMe()
+    } finally {
+      /** ⭐ 无论成功失败都标记"今天刷过"：失败时也别每个 onShow 都重试轰炸 */
       try {
-        wx.setStorageSync(KEY, day)
+        wx.setStorageSync('jushuo.me.day', dayKeyOf())
       } catch {
-        /* 写不进去就下次再刷，不影响正确性 */
+        /* 写不进去不影响正确性：下次 onShow 会再刷一次 */
       }
-    })
+    }
+    maybeNoticeEnergyRestored(before, this.globalData.userInfo?.energy)
   },
 
   async onLaunch() {
@@ -171,14 +224,7 @@ App({
        * ⚠️ refreshMe 自己吞掉失败（分三态写 store，见 lib/auth）：它供的是界面，
        *    不该连累启动流程；问不到时画「重新连接」，**绝不画「加入」**。
        */
-      void refreshMe().then(() => {
-        /** ⭐ 冷启动也算"今天刷过"了，避免紧跟其后的 onShow 再刷一次 */
-        try {
-          wx.setStorageSync('jushuo.me.day', dayKeyOf())
-        } catch {
-          /* 写不进去不影响正确性：onShow 会再刷一次 */
-        }
-      })
+      void this.refreshMeForToday()
     } catch (err) {
       // ⚠️ 刻意**不弹 toast**：当前阶段后端经常没起来（尤其真机上），
       //    弹「登录失败」会让人以为是账号问题，而其实是「后端未连接」。
