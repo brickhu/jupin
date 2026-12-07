@@ -326,7 +326,6 @@ Component({
      * ⚠️ **整屏呼吸光用**：标准音或我自己的录音在播都算。
      * ONLY 用于 `.pulse` 那个很淡的呼吸层；**逐词高亮不要用它**（用 `playing`）。
      */
-    playingId: '',
     /** ⭐ 派生：此刻是否"正在播这一句"（由 100ms 采样得出，WXML 用它判读到的词） */
     playing: false,
 
@@ -1316,7 +1315,6 @@ Component({
         if (s.item?.articleId !== info.articleId) return
         const at = Math.max(0, Number(fromMs) || 0)
         this.setData({
-          playingId: info.articleId,
           paused: false,
           npBuffering: false,
         })
@@ -1365,8 +1363,7 @@ Component({
         sentenceError: '',
         swiperLocked: false,
         npLevel: 0,
-        playingId: '',
-      })
+          })
     },
 
     /**
@@ -1472,8 +1469,7 @@ Component({
       s.awaiting = ''
       s.item = null
       this.setData({
-        playingId: '',
-        paused: false,
+            paused: false,
         npLevel: 0,
         npBuffering: false,
       })
@@ -1725,7 +1721,7 @@ Component({
       /**
        * ⚠️ **播放中点词也要能打开词卡**（用户 2026-12-07）。
        *    这里原来有一条"正在播这一句且未暂停 ⇒ 直接 return"的守卫，
-       *    换成 Web Audio 后 `playingId` 在播放期间**始终**等于当前句 ⇒ 点词永远被吞掉。
+       *    换成 Web Audio 后，播放期间"这一句在播"的判据几乎总是成立 ⇒ 点词永远被吞掉。
        *    点词与播放是两件事，不该互相屏蔽；`catchtap` 已经阻止冒泡到"暂停/继续"。
        */
       const wi = Number(e.currentTarget.dataset.wi)
@@ -1985,14 +1981,6 @@ Component({
       } catch {
         /* 文件可能已被系统清掉 */
       }
-    },
-
-    /** 顶部「用户声音」按钮播放状态 ⇒ 整屏呼吸光 */
-    onVoicePlaying(e: WechatMiniprogram.CustomEvent<{ playing?: boolean }>): void {
-      const info = this.data.scratch.item
-      const id = e.detail?.playing && info ? info.articleId : ''
-      if (this.data.playingId === id) return
-      this.setData({ playingId: id })
     },
 
     onVoiceError(e: WechatMiniprogram.CustomEvent<{ message?: string }>): void {

@@ -17,10 +17,10 @@
       </block>
       <!-- recorded / checking：刚录的那一段 -->
       <user-voice wx:elif="{{phase !== 'pb'}}" id="voice" src="{{voiceSrc}}" durationMs="{{voiceDurMs}}"
-                  bind:playing="onVoicePlaying" bind:error="onVoiceError" />
+                  bind:error="onVoiceError" />
       <!-- ⭐ pb：与 recorded / checking 同一个 user-voice 组件；地址来自参与记录里的被采纳录音 -->
       <user-voice wx:else id="voice" src="{{checkAudioSrc}}" durationMs="{{checkDurMs}}"
-                  bind:playing="onVoicePlaying" bind:error="onVoiceError" />
+                  bind:error="onVoiceError" />
     </view>
   </view>
 
@@ -57,7 +57,6 @@
           <view wx:else class="sl-load-spin rc-spin"></view>
         </view>
         <!-- ⭐ 原声播放期间：整屏一层很淡的呼吸光 -->
-        <view class="pulse {{playingId === item.articleId ? 'pulse-on' : ''}}"></view>
         <!-- ⭐ 正文淡入：loading 屏 → 句子，内容从 0% 过渡到 100% -->
         <view wx:if="{{!item.loading && index === cur}}" class="sl-body sl-body-in" style="padding-top:{{item.bodyTopRpx}}rpx">
           <view class="sl-words {{phase === 'checking' ? 'sl-words-dim' : ''}} {{phase === 'checking' ? 'sl-words-scan' : ''}} {{npBuffering && phase === 'idle' ? 'sl-words-buffering' : ''}}">

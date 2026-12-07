@@ -41,28 +41,6 @@
   transition: none;
 }
 /*
- * ⭐ 原声播放时整屏的呼吸光 —— 很淡的白色径向渐变，1.8s 一个来回。
- * ⚠️ 它只表示"正在放声音"，**不代表真实振幅**（InnerAudioContext 拿不到分析数据）；
- *    播放一停就摘掉类，动画随之消失。
- */
-.pulse {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  z-index: 0;
-  opacity: 0;
-  pointer-events: none;
-  background: radial-gradient(120% 70% at 50% 32%, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0) 66%);
-  transition: opacity 240ms ease;
-}
-.pulse-on { animation: sl-pulse 1.8s ease-in-out infinite; }
-@keyframes sl-pulse {
-  0%, 100% { opacity: 0.12; transform: scale(1); }
-  50% { opacity: 0.45; transform: scale(1.03); }
-}
-/*
  * ⭐ 正文**顶对齐**（固定的顶边距），不随内容长短上下浮动。
  * ⚠️ 底部留一截给绝对定位的按钮 —— 否则长句子会钻到按钮底下。
  */
