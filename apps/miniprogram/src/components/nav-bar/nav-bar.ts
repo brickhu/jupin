@@ -109,6 +109,14 @@ Component({
      *    ⚠️ 只作用在标题 + 下拉箭头，不影响其它页面。
      */
     titleStyle: { type: String, value: '' },
+    /**
+     * ⭐ **整条导航的前景色**（首页传句子主题的 fg）。
+     *    · 标题仍由 `titleStyle` 控制（兼容旧用法）；
+     *    · **🔥N 这类"附属文字"用 `currentColor` 跟随它** ——
+     *      以前它们写死 `var(--tk-page-on)`，在句子主题背景上和标题不同色。
+     *    不传 ⇒ 退回系统前景色（其它页面行为不变）。
+     */
+    fg: { type: String, value: '' },
   },
 
   data: {

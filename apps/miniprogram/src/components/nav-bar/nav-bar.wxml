@@ -11,7 +11,8 @@
   ⚠️ 右侧那段留白不是装饰：胶囊按钮（···⊙）是微信画在我们这一层之上的，
      我们既碰不到它也藏不掉它，只能让开同样的宽度 —— 标题才是**真正**居中的。
 -->
-<view class="nv-root {{solid ? 'nv-root-solid' : ''}}" style="padding-top:{{statusBarHeight}}px;height:{{barHeight}}px;opacity:{{opacity}};transition:{{anim ? 'opacity 220ms ease' : 'none'}};">
+<view class="nv-root {{solid ? 'nv-root-solid' : ''}}"
+      style="padding-top:{{statusBarHeight}}px;height:{{barHeight}}px;opacity:{{opacity}};transition:{{anim ? 'opacity 220ms ease' : 'none'}};{{fg ? 'color:' + fg + ';' : ''}}">
   <!--
     -- 给改代码的人 --
     状态栏那一条的透明命中区：双击 = 回到最新（首页用；见 nav-bar.ts 的 onBarBlankTap）。

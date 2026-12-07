@@ -188,7 +188,12 @@
   gap: 4rpx;
   margin-left: 8rpx;
   font-size: 22rpx;
-  color: var(--tk-page-on, #131311);
+  /**
+   * ⭐ **跟随导航主题色**（用户 2026-12-07）：
+   *    以前写死「var(--tk-page-on)」，在句子主题背景上和标题（句子 fg）不同色。
+   *    根节点会按 fg 属性设 color；没传 fg 的页面自然退回系统前景色。
+   */
+  color: inherit;
   opacity: 0.75;
   white-space: nowrap;
 }
