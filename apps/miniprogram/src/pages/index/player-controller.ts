@@ -1650,13 +1650,20 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     }
     if (destroyed) return
     rememberDetail(detail)
-    /** ⭐ 用 `lockId` 生成一条围绕它的播放列表（第一句 = 锁定那一句） */
+    /**
+     * ⭐⭐ **外部链接进来 = 抖音式体验**（用户 2026-12-07）：
+     *    第一屏停在这一句，但它后面接的是**重新生成的普通播放列表**（不是"锁死在这一句"）。
+     *
+     * ⚠️ 之前这里用 `lockId` 去拉列表，`lockedId` 又一直不清 ——
+     *    于是后续翻页也带着 lock 语义，列表就"滑不动"。
+     * ⇒ 现在：先用这句的详情铺第一屏，然后**清掉锁标记**、按普通 feed 拉第一页接在后面。
+     */
+    lockedId = ''
     let page: Awaited<ReturnType<typeof fetchPlaylist>> | null = null
     try {
       page = await fetchPlaylist({
         seed,
         limit: PAGE_SIZE,
-        lockId: id,
         ...(tag ? { tag } : {}),
       })
     } catch {
