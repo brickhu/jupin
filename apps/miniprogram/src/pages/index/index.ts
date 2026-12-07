@@ -17,9 +17,10 @@
  * ⚠️ 本页**不持有** `slides / cur / activeWord / phase / dock*` 这些字段 ——
  *    两份真相是这一轮重构要消灭的东西。要用就走 `<player>` 的公开方法 / 事件。
  */
-import { BRAND, dayKey, isEnergyPassActive } from '@jushuo/shared'
+import { BRAND, isEnergyPassActive } from '@jushuo/shared'
 
 import { refreshMe } from '../../lib/auth'
+import { syncStreak } from '../../lib/streak-sync'
 import { dictAudioUrl, markDictWordKnown } from '../../lib/audio/dict-audio'
 import { speak } from '../../lib/audio/tts'
 import { fetchSubmissionAudio, fetchTags } from '../../lib/api/client'
@@ -38,8 +39,6 @@ function newScratch() {
   return {
     /** 播放控制器（数据加载那一半；页面持有） */
     controller: null as PlayerController | null,
-    /** ⭐ 「连续战斗 N 天」今天已经弹过的日期（每天仅一次，见 onChecked） */
-    streakToastDay: '',
     /** 能量环动画定时器 */
     energyTimer: null as ReturnType<typeof setInterval> | null,
     /** 分类浮层是否已经拉过标签名录 */
@@ -176,7 +175,11 @@ Page({
          *    （之前 `sawReady` 只声明没赋值 ⇒ 换句时那个 1.2s 定时器仍可能画整页遮罩 ——
          *     用户 2026-12-07 看到的"切句过程中跳一下全局 loading"。）
          */
-        if (patch.playerState === 'browsing') this.data.scratch.sawReady = true
+        if (patch.playerState === 'browsing') {
+          this.data.scratch.sawReady = true
+          /** ⭐ 只要显示 browsing 就触发一次"连战天数对齐"（今天对齐过会自动跳过） */
+          void this.syncStreakToast()
+        }
         if (settled) {
           const s = this.data.scratch
           if (s.bootTimer !== null) {
@@ -194,8 +197,8 @@ Page({
       toast: (text: string) => {
         if (text) wx.showToast({ title: text, icon: 'none' })
       },
-      checked: (_articleId: string, opts?: { streakToast?: boolean }) => {
-        void this.onChecked(opts)
+      checked: () => {
+        void this.onChecked()
       },
       showCheckSheet: (d: CheckSheetData) => {
         const s = this.data.scratch
@@ -668,21 +671,28 @@ Page({
    *    · 确认战绩那一刻已经有一个「+N🍪」——两个 toast 同时触发只会显示一个；
    *    · 所以确认路径不传 `streakToast`，只有 `backToBrowsing()` 那条传 true。
    */
-  async onChecked(opts?: { streakToast?: boolean }): Promise<void> {
-    const wasDone = this.data.streakDone
+  async onChecked(): Promise<void> {
     try {
       await refreshMe()
     } catch {
       return
     }
     this.syncNav()
-    if (!opts?.streakToast) return
-    /** 只在"灰 → 彩"那一下才有意义（今天本来就读过了就不再提示） */
-    if (wasDone || !this.data.streakDone) return
-    /** ⭐ 每天仅一次：按北京时间自然日记录（与连战口径同源） */
-    const today = dayKey(new Date())
-    if (this.data.scratch.streakToastDay === today) return
-    this.data.scratch.streakToastDay = today
+  },
+
+  /**
+   * ⭐⭐ **连战天数对齐**（用户 2026-12-07 定的口径）：
+   *    只要显示 browsing 就跑一次；**本地记的日期 == 今天 ⇒ 直接跳过**（不发请求）。
+   *    对齐后如果全局状态真的变了（今日已读翻成 true / 天数变化）⇒ 弹「连续战斗 N 天」。
+   * ⚠️ 它是"全局状态变更"的副作用，不是"确认战绩"的副作用 —— 所以不会和 `+N🍪` 撞车。
+   * ⚠️ 失败静默：下次进入 browsing 再试；连战详情页有手工入口。
+   */
+  async syncStreakToast(): Promise<void> {
+    const r = await syncStreak()
+    if (r !== 'changed') return
+    /** 🔥N 先更新，再弹提示 */
+    this.syncNav()
+    if (!this.data.streakDone) return
     wx.showToast({ title: '连续战斗 ' + Math.max(1, this.data.streakDays) + ' 天', icon: 'none' })
   },
 

@@ -169,12 +169,8 @@ export interface PlayerControllerHost {
   /** 一句提示（页面统一弹 toast） */
   toast(text: string): void
   /** 这一句的结果可能刚变（页面刷新能量 / 连胜 / 火焰颜色） */
-  /**
-   * 一句的账刷新完了（能量 / 连胜 / 火焰颜色）。
-   * @param opts.streakToast true = 这一次允许弹「连续战斗 N 天」（**只在离开 pb 时**传，
-   *   用户 2026-12-07 定的口径：它属于"本地连战状态更新"，与"确认战绩"无关）
-   */
-  checked(articleId: string, opts?: { streakToast?: boolean }): void
+  /** 一句的账刷新完了（能量 / 连胜 / 火焰颜色）—— 连战提示不在这里，由页面的连战对齐负责 */
+  checked(articleId: string): void
   /**
    * 打开 / 更新「口语测评结果页」。
    * ⚠️ 真正跳页与 EventChannel 在页面（`host` 的实现方）—— 控制器只管"要展示什么"。
@@ -1342,11 +1338,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       /* 拿不到就保持旧值 */
     }
     patchCurrent(info.articleId)
-    /**
-     * ⭐ 离开 pb 回浏览态 ⇒ 这里才允许弹「连续战斗 N 天」（用户 2026-12-07）。
-     *    ⚠️ 确认战绩那一刻只弹饼干 toast —— 两个 toast 同时触发时只会显示一个。
-     */
-    host.checked(info.articleId, { streakToast: true })
+    host.checked(info.articleId)
   }
 
   /**
@@ -1432,7 +1424,6 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     }
     lastGapToPrev = 0
     if (Number(res.claimed) > 0) host.toast('+' + res.claimed + '🍪')
-    /** ⚠️ 这里**不带 streakToast**：确认时只弹饼干；连战提示留到"从 pb 返回"那一刻 */
     host.checked(articleId)
     /**
      * ⭐ 结算完成 ⇒ 切进 `personalBest` **并停在这里**（不自动回 browsing）。

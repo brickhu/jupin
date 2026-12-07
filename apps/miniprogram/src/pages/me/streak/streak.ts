@@ -4,6 +4,7 @@ import type { StreakRecordResponse } from '@jushuo/shared'
 import { fetchStreakRecord, makeUpStreak } from '../../../lib/api/client'
 import { refreshMe } from '../../../lib/join'
 import { getState } from '../../../lib/store'
+import { syncStreak } from '../../../lib/streak-sync'
 import { NO_MAKEUP, makeupViewOf } from '../../../lib/makeup-view'
 import { navPadTop, notifyNavScroll } from '../../../lib/nav'
 
@@ -96,7 +97,11 @@ Page({
   },
 
   onPullDownRefresh() {
-    void this.load().finally(() => wx.stopPullDownRefresh())
+    /**
+     * ⭐ **手工触发一次"连战对齐"**（用户 2026-12-07：对齐失败时可以在这里再试）。
+     *    与首页进入 browsing 时跑的是同一个函数，区别只是 `force` 忽略"今天已对齐"的缓存。
+     */
+    void Promise.allSettled([syncStreak({ force: true }), this.load()]).finally(() => wx.stopPullDownRefresh())
   },
 
   /** ⚠️ month 不给 = 服务端的这个月（端侧不自己算"今天"，手机时钟可以随便改） */
