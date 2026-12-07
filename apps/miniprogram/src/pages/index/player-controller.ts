@@ -214,6 +214,13 @@ export interface PlayerControllerHost {
    *    否则结果页会永远停在「正在更新战绩…」。
    */
   checkDone(ok: boolean, toast?: string): void
+  /**
+   * ⭐ 打开「句子详情」二级页（`kind === 'detail'` 的落点）。
+   * ⚠️ 跳页归页面：控制器只转达「用户要看哪一句」，不碰 `wx.navigateTo`
+   *    （路由常量与页面栈都在页面那一侧）。
+   * ⚠️ 可选：不是每个宿主都有这一页（例如将来的复用方）—— 没有就静默不跳。
+   */
+  openSentenceDetail?: (articleId: string) => void
 }
 
 /** 控制器对外的方法 */
@@ -1075,6 +1082,17 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       if (!articleId) return
       host.player()?.pause?.()
       void go(ROUTES.leaderboard.url + '?articleId=' + encodeURIComponent(articleId))
+      return
+    }
+    /**
+     * ⭐⭐ 浏览态动作排「查看句子详情」：组件已经先停了声音，这里只做一件事 ——
+     *    把「要看哪一句」转交给页面（跳哪个路由、怎么跳都归页面 / `lib/route`）。
+     */
+    if (kind === 'detail') {
+      const articleId = String(detail.articleId || '')
+      if (!articleId) return
+      host.openSentenceDetail?.(articleId)
+      return
     }
   }
 

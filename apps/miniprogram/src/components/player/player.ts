@@ -1761,6 +1761,22 @@ Component({
       this.emitStateChange({ kind: 'favorite', articleId: info.articleId, fav: !info.fav })
     },
 
+    /**
+     * ⭐ 动作排「查看句子详情」⇒ **先把声音停下来，再报意图**（跳页归控制器 / 页面）。
+     *
+     * ⚠️ 停声要分两路：`pause()` 停的是标准音那一路；用户录音 / 词典试听走旁路通道
+     *    （见 lib/audio/webaudio 的 `stopVoice`），不一起停的话跳页后它还在响。
+     * ⚠️ 标准音用 `pause()` 而不是 `stop()`：位置留住，从详情页返回后点空白能接着读
+     *    （恢复入口只有「点句子空白处」这一条，见 B127 的口径）。
+     */
+    onActionDetail(): void {
+      const info = this.data.scratch.item
+      if (!info || info.ending || !info.articleId) return
+      pause()
+      stopVoice()
+      this.emitStateChange({ kind: 'detail', articleId: info.articleId })
+    },
+
     /** ⭐ 点「N 人朗读」/名次 ⇒ 停原声、把"看哪一句的榜单"报出去（导航归页面） */
     onOpenBoard(): void {
       const info = this.data.scratch.item

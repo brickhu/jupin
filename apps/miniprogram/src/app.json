@@ -1,6 +1,7 @@
 {
   "pages": [
     "pages/index/index",
+    "pages/sentence/index",
     "pages/tag/tag",
     "pages/join/join",
     "pages/me/edit-user/edit-user",

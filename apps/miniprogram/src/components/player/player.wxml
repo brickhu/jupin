@@ -113,6 +113,10 @@
                          name="{{item.fav ? 'local:favirite-fill' : 'local:favarite-outline'}}" />
               </button>
               <share />
+              <!-- -- 给改代码的人 -- 浏览态「查看句子详情」：与收藏 / 分享同尺寸（.act），图标来自 .icons.json 的 <more-h> -->
+              <button class="act" catchtap="onActionDetail">
+                <ui-icon class="act-ic" name="local:more-h" />
+              </button>
             </view>
           </view>
         </view>

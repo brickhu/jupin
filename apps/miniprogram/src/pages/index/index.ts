@@ -207,6 +207,15 @@ Page({
       checked: () => {
         void this.onChecked()
       },
+      /**
+       * ⭐ 浏览态动作排「查看句子详情」⇒ 压一层只读二级页。
+       * ⚠️ 跳页只走 `lib/route` 的 `go`（路径取 ROUTES 常量）；
+       *    组件那边已经先停了声音，页面这里只管导航。
+       */
+      openSentenceDetail: (articleId: string) => {
+        if (!articleId) return
+        void go(ROUTES.sentence.url + '?articleId=' + encodeURIComponent(articleId))
+      },
       showCheckSheet: (d: CheckSheetData) => {
         const s = this.data.scratch
         /** 首页也留一份最后的数据：结果页关掉后它只是缓存（`hideCheckSheet` 会清掉） */

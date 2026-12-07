@@ -1,0 +1,110 @@
+/**
+ * ⭐ **句子详情（只读二级页）** —— 首页浏览态动作排的「查看句子详情」进来。
+ *
+ * ## 分工（别反过来）
+ *
+ *   · **首页组件**：点按钮时先停声（标准音 `pause()` + 用户录音 `stopVoice()`），
+ *     再把 `kind: 'detail'` 报给控制器；
+ *   · **首页控制器**：只把「要看哪一句」转给宿主（`openSentenceDetail`）；
+ *   · **首页页面**：用 `ROUTES` 跳到这里；
+ *   · **本页**：只取数据、只展示 —— 不加任何写操作 / 新交互。
+ *
+ * ## 数据从哪来
+ *
+ *   · 句子详情走 `lib/play-item.ts` 的 `loadPlayItemInfo(id, { withAudio: false })`：
+ *     与首页同一条链路，复用它那几层缓存（内存 store → 落盘 meta → 网络），
+ *     主题、词表、challenge / advice 都在 `ArticleDetail` 里；
+ *   · 参与 / 收藏人数走 `lib/stats.ts` 的 `ensureStats([id])`，结果在全局 store，
+ *     本页只读 `statsOf` —— 不在页面里另存一份（那是两份真相的起点）。
+ */
+import { navPadTop, notifyNavScroll } from '../../lib/nav'
+import { loadPlayItemInfo } from '../../lib/play-item'
+import { ensureStats, statsOf } from '../../lib/stats'
+import { UNKNOWN_TEXT, buildSentenceView, type SentenceWordView } from './sentence-view'
+
+Page({
+  data: {
+    /** 顶部要让开自定义导航栏的高度（见 lib/nav 的说明） */
+    navTop: 0,
+    loading: true,
+    error: '',
+    /** 主题色卡片（句子自己的配色；缺失时按 id 推导） */
+    bg: '#ffffff',
+    fg: '#131311',
+    /** 正文 / 译文 */
+    text: '',
+    translation: '',
+    /** 难度档位（'' = 老正文没有，不补默认值） */
+    difficultyLabel: '',
+    tags: [] as string[],
+    /** 词表（原词 / 音标 / 句重音） */
+    words: [] as SentenceWordView[],
+    /** 挑战宣言 / 朗读建议（'' = 这一句没有，整块不显示） */
+    challenge: '',
+    advice: '',
+    /** 参与人数 / 收藏人数（`—` = 还没拉到；0 是答案，照实写 0） */
+    participantsText: UNKNOWN_TEXT,
+    favoritesText: UNKNOWN_TEXT,
+  },
+
+  /** 这一屏看的是哪一句（页面参数）—— 私有字段，不进 data */
+  articleId: '',
+
+  onLoad(query?: Record<string, string | undefined>) {
+    this.setData({ navTop: navPadTop() })
+    this.articleId = String(query?.articleId ?? '').trim()
+    void this.load()
+  },
+
+  /** 内容滚到导航栏底下时让它落白底（与其它用 nav-bar 的页同一条） */
+  onPageScroll(e: WechatMiniprogram.Page.IPageScrollOption) {
+    notifyNavScroll(this, e.scrollTop)
+  },
+
+  onRetry() {
+    void this.load()
+  },
+
+  async load() {
+    const articleId = this.articleId
+    if (!articleId) {
+      this.setData({ loading: false, error: '没有指定是哪一句' })
+      return
+    }
+    this.setData({ loading: true, error: '' })
+    try {
+      /**
+       * ⚠️ `withAudio: false`：这一页不播声音，没必要下载音频
+       *    （音频是关键数据，下载失败会把整页判死 —— 而这里根本用不到它）。
+       */
+      const loaded = await loadPlayItemInfo(articleId, { withAudio: false })
+      /**
+       * ⚠️ 空正文不是"展示了空"，是内容缺口：不编造，直接给错误态。
+       *    （id 是正文 hash，正常情况下不会空；这里防的是脏内容 / 老包。）
+       */
+      if (String(loaded.detail.text ?? '').trim() === '') {
+        this.setData({ loading: false, error: '这一句没有正文' })
+        return
+      }
+      /**
+       * ⚠️ 统计是**活数**（`ensureStats` 每次都重新拉），而且失败要保留"未知"：
+       *    这里单独 catch 掉 —— 人数拉不到不该让整页进错误态。
+       */
+      try {
+        await ensureStats([articleId])
+      } catch {
+        /* 保持 store 里的旧值 / `—` */
+      }
+      const stats = statsOf(articleId)
+      this.setData({
+        loading: false,
+        ...buildSentenceView(loaded.detail, {
+          participants: stats.participation ? stats.participation.participantCount : null,
+          favorites: stats.favoriteCount,
+        }),
+      })
+    } catch (err) {
+      this.setData({ loading: false, error: (err as Error).message || '句子详情加载失败' })
+    }
+  },
+})

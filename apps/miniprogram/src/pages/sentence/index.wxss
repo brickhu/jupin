@@ -1,0 +1,8 @@
+/*
+ * 句子详情页 —— 布局 / 间距 / 字号全部走 UnoCSS 工具类（见 index.wxml）；
+ * 这里只留一条工具类表达不了的：词条之间的分隔线（相邻兄弟选择器）。
+ * 分隔线用 surface-strong（浅色 #E2E2E2 / 暗色 #2C202C，随主题自动翻）。
+ */
+.dw-row + .dw-row {
+  border-top: 1rpx solid var(--tk-surface-strong, #e2e2e2);
+}

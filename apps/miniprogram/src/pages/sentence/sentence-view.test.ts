@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest'
+
+import { themeFromHash } from '@jushuo/shared'
+import type { ArticleDetail } from '@jushuo/shared'
+
+import { UNKNOWN_TEXT, buildSentenceView, countText, stressLabelOf } from './sentence-view'
+
+/**
+ * ⚠️ 这组用例盯的是「**详情页不许编数据**」这条口径：
+ *    · 统计没拉到（null）要显示 `—`，绝不能写成 0；
+ *    · challenge / advice 为 null 时整块不显示（空串），不补默认文案；
+ *    · 难度缺失（老正文）不补默认档位；
+ *    · 主题缺失按 id 推导（与首页 / 列表同一套 resolveTheme）。
+ */
+function detailOf(patch: Partial<ArticleDetail> = {}): ArticleDetail {
+  return {
+    id: 'a1b2c3d4e5f60718',
+    text: 'The quick brown fox jumps over the lazy dog.',
+    translation: '敏捷的棕色狐狸跃过懒狗。',
+    words: [
+      { text: 'The', stress: -1, syllables: ['The'], ipa: '/ðə/', meaning: '这', tip: '' },
+      { text: 'quick', stress: 1, syllables: ['quick'], ipa: '/kwɪk/', meaning: '快的', tip: '' },
+      { text: 'fox,', stress: 0, syllables: ['fox,'], ipa: '', meaning: '狐狸', tip: '' },
+    ],
+    links: [],
+    difficulty: 2,
+    challenge: '这句是真硬，母语者都读不顺',
+    advice: '难点只在 quick 的 /kw/',
+    tags: ['日常', '短句'],
+    audio: null,
+    theme: null,
+    ...patch,
+  } as ArticleDetail
+}
+
+const stats = (participants: number | null, favorites: number | null) => ({ participants, favorites })
+
+describe('句子详情页 · 视图模型', () => {
+  it('⭐ 主字段照搬：正文 / 译文 / 难度 / 标签 / 词表', () => {
+    const v = buildSentenceView(detailOf(), stats(12, 3))
+    expect(v.text).toBe('The quick brown fox jumps over the lazy dog.')
+    expect(v.translation).toBe('敏捷的棕色狐狸跃过懒狗。')
+    expect(v.difficultyLabel).toBe('B1')
+    expect(v.tags).toEqual(['日常', '短句'])
+    expect(v.words.map((w) => w.text)).toEqual(['The', 'quick', 'fox,'])
+    expect(v.words.map((w) => w.ipa)).toEqual(['/ðə/', '/kwɪk/', ''])
+    expect(v.participantsText).toBe('12')
+    expect(v.favoritesText).toBe('3')
+  })
+
+  it('⭐⭐ 统计 null（还没拉到）⇒ `—`；0（确实是 0）⇒ 照实写 0', () => {
+    expect(UNKNOWN_TEXT).toBe('—')
+    const unknown = buildSentenceView(detailOf(), stats(null, null))
+    expect(unknown.participantsText).toBe('—')
+    expect(unknown.favoritesText).toBe('—')
+
+    const known = buildSentenceView(detailOf(), stats(0, 0))
+    expect(known.participantsText).toBe('0')
+    expect(known.favoritesText).toBe('0')
+  })
+
+  it('⭐⭐ challenge / advice 为 null ⇒ 空串（整块不显示），不补默认文案', () => {
+    const v = buildSentenceView(detailOf({ challenge: null, advice: null }), stats(null, null))
+    expect(v.challenge).toBe('')
+    expect(v.advice).toBe('')
+  })
+
+  it('⭐⭐ 难度缺失 ⇒ 空串（不补默认档位）', () => {
+    expect(buildSentenceView(detailOf({ difficulty: null }), stats(null, null)).difficultyLabel).toBe('')
+  })
+
+  it('⭐ 主题缺失 ⇒ 按 id 推导（与 resolveTheme 同一口径）', () => {
+    const v = buildSentenceView(detailOf(), stats(null, null))
+    const derived = themeFromHash('a1b2c3d4e5f60718')
+    expect(v.bg).toBe(derived.background)
+    expect(v.fg).toBe(derived.foreground)
+  })
+
+  it('⭐ 有主题 ⇒ 用内容里的主题（不再按 id 推导）', () => {
+    const v = buildSentenceView(
+      detailOf({ theme: { image: null, background: '#123456', foreground: '#ffffff' } }),
+      stats(null, null),
+    )
+    expect(v.bg).toBe('#123456')
+    expect(v.fg).toBe('#ffffff')
+  })
+
+  it('句重音：只有重读 / 弱读标，普通不标', () => {
+    expect(stressLabelOf(1)).toBe('重读')
+    expect(stressLabelOf(-1)).toBe('弱读')
+    expect(stressLabelOf(0)).toBe('')
+  })
+
+  it('空词 / 空标签被丢掉，不画空行', () => {
+    const v = buildSentenceView(
+      detailOf({ words: [{ text: '', stress: 0, syllables: [''], ipa: '', meaning: '', tip: '' }], tags: ['', ' '] }),
+      stats(null, null),
+    )
+    expect(v.words).toEqual([])
+    expect(v.tags).toEqual([])
+  })
+
+  it('计数字段：非有限数字一律当"还没拉到"', () => {
+    expect(countText(NaN)).toBe('—')
+    expect(countText(undefined)).toBe('—')
+    expect(countText(0)).toBe('0')
+  })
+})

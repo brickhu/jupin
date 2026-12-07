@@ -1,0 +1,90 @@
+<!-- -- 给改代码的人 --
+  句子详情（只读二级页）——
+  从首页浏览态动作排的「查看句子详情」进来：组件先停声，控制器转达，页面负责跳。
+  本页只取数、只展示，不加任何写操作或新交互；返回 / 回首页由共享 nav-bar 按页面栈决定。
+  ⚠️ 普通 WebView 页面（「app.json」 的 pages 注册即可，不开 Skyline）：这一页是长文滚动，
+     整页自然滚动比 Skyline 的列表容器简单得多。
+-->
+<view class="min-h-[100vh] box-border bg-page pb-[60rpx]" style="padding-top:{{navTop}}px">
+  <nav-bar id="nav" title="句子详情" />
+
+  <!-- -- 给改代码的人 -- 加载中：内容只有一屏，一句话足够，不做整页骨架 -->
+  <view class="flex flex-col items-center justify-center gap-3 px-4 min-h-[60vh]" wx:if="{{loading}}">
+    <text class="text-28rpx text-page-on_50">正在取句子详情…</text>
+  </view>
+
+  <!--
+    -- 给改代码的人 --
+    加载失败：原因 + 重试。判据是「这一次没拿到」，不是「这一句没有内容」——
+    后者（空正文）由页面在 load() 里单独判，文案也不同。
+  -->
+  <view class="flex flex-col items-center justify-center gap-3 px-4 min-h-[60vh]" wx:elif="{{error}}">
+    <text class="text-28rpx text-page-on_50 text-center leading-[1.6]">{{error}}</text>
+    <view class="mt-2 px-6 py-2 rounded-full bg-surface" bindtap="onRetry">
+      <text class="text-28rpx text-page-on">重试</text>
+    </view>
+  </view>
+
+  <view class="px-4 pt-3" wx:else>
+    <!-- -- 给改代码的人 -- 主题色卡片：正文 + 译文（颜色取句子自己的主题，与首页那一屏一致） -->
+    <view class="rounded-2.5 px-5 py-5 box-border" style="background:{{bg}};color:{{fg}}">
+      <text class="block text-[40rpx] leading-[1.55] font-medium">{{text}}</text>
+      <text class="block mt-4 text-[26rpx] leading-[1.6] opacity-70" wx:if="{{translation}}">{{translation}}</text>
+    </view>
+
+    <!-- -- 给改代码的人 -- 难度 / 标签：缺失的整枚不画，不补默认档位（老正文没有难度是正常事） -->
+    <view class="flex flex-wrap items-center gap-2 mt-4" wx:if="{{difficultyLabel || tags.length}}">
+      <view class="px-3 py-[6rpx] rounded-full bg-surface" wx:if="{{difficultyLabel}}">
+        <text class="text-22rpx text-page-on_65">难度 {{difficultyLabel}}</text>
+      </view>
+      <view class="px-3 py-[6rpx] rounded-full bg-surface" wx:for="{{tags}}" wx:key="*this">
+        <text class="text-22rpx text-page-on_65">{{item}}</text>
+      </view>
+    </view>
+
+    <!--
+      -- 给改代码的人 --
+      词表：原词（含标点） / 音标 / 句重音（只有重读、弱读标，普通不标）。
+      ⚠️ 词条之间的分隔线是「.dw-row + .dw-row」（见 index.wxss）：相邻兄弟选择器
+         工具类表达不了，所以这一条留在 WXSS 里。
+    -->
+    <view class="mt-6" wx:if="{{words.length}}">
+      <text class="block text-26rpx font-medium text-page-on">词表</text>
+      <view class="card mt-3 px-4">
+        <view class="dw-row flex items-baseline gap-2 py-3" wx:for="{{words}}" wx:key="index">
+          <text class="text-30rpx text-page-on shrink-0">{{item.text}}</text>
+          <text class="text-22rpx text-page-on_50 flex-1 min-w-0" wx:if="{{item.ipa}}">{{item.ipa}}</text>
+          <text class="text-20rpx text-accent shrink-0" wx:if="{{item.stressLabel}}">{{item.stressLabel}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!--
+      -- 给改代码的人 --
+      挑战宣言 / 朗读建议：老内容这两句是 null ⇒ 对应小块**不画**（不编一句补上）。
+      两块都没有时，整块连外框都不出现。
+    -->
+    <view class="card mt-6 px-4 py-4" wx:if="{{challenge || advice}}">
+      <view wx:if="{{challenge}}">
+        <text class="block text-22rpx text-page-on_50">挑战宣言</text>
+        <text class="block mt-2 text-28rpx leading-[1.7] text-page-on">{{challenge}}</text>
+      </view>
+      <view class="{{challenge ? 'mt-4' : ''}}" wx:if="{{advice}}">
+        <text class="block text-22rpx text-page-on_50">朗读建议</text>
+        <text class="block mt-2 text-28rpx leading-[1.7] text-page-on">{{advice}}</text>
+      </view>
+    </view>
+
+    <!-- -- 给改代码的人 -- 全场统计：两块都从全局 store 读；「—」= 还没拉到（null 不等于 0） -->
+    <view class="flex items-stretch gap-3 mt-4">
+      <view class="flex-1 card px-4 py-4 text-center">
+        <text class="block text-22rpx text-page-on_50">参与人数</text>
+        <text class="block mt-2 text-40rpx font-600 text-page-on leading-[1]">{{participantsText}}</text>
+      </view>
+      <view class="flex-1 card px-4 py-4 text-center">
+        <text class="block text-22rpx text-page-on_50">收藏人数</text>
+        <text class="block mt-2 text-40rpx font-600 text-page-on leading-[1]">{{favoritesText}}</text>
+      </view>
+    </view>
+  </view>
+</view>

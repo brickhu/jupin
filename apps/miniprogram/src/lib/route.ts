@@ -53,6 +53,12 @@ export const ROUTES = {
   /** ⭐ 排行榜（独立页；首页点「N 人朗读」/名次进来） */
   leaderboard: { url: '/pages/leaderboard/leaderboard', route: 'pages/leaderboard/leaderboard' },
   /**
+   * ⭐ 句子详情（二级页，**只读**）：首页浏览态动作排的「查看句子详情」进来。
+   * ⚠️ 它**不在** PROTECTED 里：内容本来就是公开的（游客也能看句库），
+   *    这一页不写任何数据，因此不需要先过身份门禁。
+   */
+  sentence: { url: '/pages/sentence/index', route: 'pages/sentence/index' },
+  /**
    * ⭐ 口语测评结果页（二级页；出分后从首页压一页）。
    * ⚠️ 它**不在** PROTECTED 里：能走到这里的只有「刚提交过一句」的人，
    *    而结果页自己不写任何数据（确认动作仍在首页控制器里）——
