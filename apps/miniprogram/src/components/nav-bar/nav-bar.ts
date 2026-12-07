@@ -126,6 +126,18 @@ Component({
       value: '',
       observer() {
         this.renderRing()
+        this.syncLoginStyle()
+      },
+    },
+    /**
+     * ⭐ 导航背景色（首页 = 句子主题的背景色）。
+     *    用于「加入 / 重新连接」按钮的 **outline 风格**：底 = 主题背景、边与字 = 主题文字色。
+     */
+    bg: {
+      type: String,
+      value: '',
+      observer() {
+        this.syncLoginStyle()
       },
     },
   },
@@ -135,6 +147,8 @@ Component({
     ringPctCache: -1,
     /** ⭐ 能量环的 data URI 图片（空 = 不画） */
     ringSrc: '',
+    /** ⭐ 「加入 / 重新连接」按钮的内联样式（outline：底=主题背景、边字=主题文字色） */
+    loginStyle: '',
     // 下面四个由 getNavMetrics() 在 attached 里填，初值只是为了让首帧有个形状
     statusBarHeight: 20,
     barHeight: 44,
@@ -219,6 +233,17 @@ Component({
      * ⭐ **按当前进度 + 当前前景色重画能量环**（用户 2026-12-08：底环直接用主题文字色）。
      * ⚠️ 进度弧固定紫色 #8b5cf6；底环 = 导航前景色（首页即句子主题的文字色）。
      */
+    /**
+     * ⭐ **「加入 / 重新连接」按钮 = outline 风格**（用户 2026-12-08）：
+     *    背景 = 主题背景色、边框与文字 = 主题文字色。没传 fg/bg 的页面退回系统色。
+     */
+    syncLoginStyle(): void {
+      const fg = this.data.fg || 'var(--tk-page-on, #131311)'
+      const bg = this.data.bg || 'var(--tk-page, #ffffff)'
+      const style = `background:${bg};border-color:${fg};color:${fg};`
+      if (this.data.loginStyle !== style) this.setData({ loginStyle: style })
+    },
+
     renderRing(): void {
       const pct = Number(this.data.ringPctCache)
       if (!(pct >= 0)) {

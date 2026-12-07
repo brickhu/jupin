@@ -141,9 +141,15 @@
   height: 60rpx;
   padding: 0 24rpx;
   border-radius: 999rpx;
-  /* ⚠️ 强调色走 accent（#4f46e5 是标了废弃的 brand）；它上面的字走 accent.on */
-  background: var(--tk-accent, #ef7203);
-  color: var(--tk-accent-on, #ffffff);
+  /**
+   * ⭐ **outline 风格**（用户 2026-12-08）：底 = 主题背景色、边框与文字 = 主题文字色。
+   *    具体颜色由模板内联 style 下发（loginStyle，跟 fg / bg 走）；
+   *    这里的值只是"没传主题时"的兜底，不再用强调色实心块。
+   */
+  background: var(--tk-page, #ffffff);
+  border: 2rpx solid currentColor;
+  color: var(--tk-page-on, #131311);
+  box-sizing: border-box;
   font-size: 24rpx;
   font-weight: 500;
 }

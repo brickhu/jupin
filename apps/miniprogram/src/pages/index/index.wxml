@@ -8,7 +8,7 @@
   <nav-bar wx:if="{{playerState === 'browsing' || playerState === 'loading'}}" id="nav" title="{{navTitle}}" dropdown="{{true}}" left="avatar"
            opacity="{{chromeOpacity}}" anim="{{chromeAnim}}"
            ring-pct="{{energyPct}}" streak-days="{{streakDays}}" streak-done="{{streakDone}}"
-           title-style="color:{{activeFg}}" fg="{{activeFg}}"
+           title-style="color:{{activeFg}}" fg="{{activeFg}}" bg="{{activeBg}}"
            bind:titleTap="onOpenCategory"
            bind:barDoubleTap="onBackToLatest" />
 

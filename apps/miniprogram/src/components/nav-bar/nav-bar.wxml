@@ -60,8 +60,8 @@
             <text class="nv-streak-n">{{streakDays}}</text>
           </view>
         </block>
-        <view wx:elif="{{sessionUnknown}}" class="nv-login">{{joinBusy ? '连接中' : '重新连接'}}</view>
-        <view wx:else class="nv-login">{{joinBusy ? '加入中' : '加入'}}</view>
+        <view wx:elif="{{sessionUnknown}}" class="nv-login" style="{{loginStyle}}">{{joinBusy ? '连接中' : '重新连接'}}</view>
+        <view wx:else class="nv-login" style="{{loginStyle}}">{{joinBusy ? '加入中' : '加入'}}</view>
       </block>
       <ui-icon wx:elif="{{leftMode === 'home'}}" class="nv-glyph" name="mdi:home" />
       <ui-icon wx:else class="nv-glyph nv-glyph-back" name="local:arrow-left" />
