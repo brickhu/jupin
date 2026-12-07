@@ -260,8 +260,6 @@ function newScratch() {
     destroyed: false,
     /** 上一次点击（正文/空白处）的时间戳 —— 双击收藏用（< 320ms 认作双击） */
     lastTapAt: 0,
-    /** 单击延迟执行的定时器（等一等看是不是双击的第一下；见 onSlideTap） */
-    tapTimer: null as ReturnType<typeof setTimeout> | null,
     /** 外部刚喂进来的"这一句"（state='loading' 时先收着，等 browsing 再切开） */
     pendingItem: null as PlayItemInfo | null,
     /** 当前这一屏对应的完整信息（播放 / 点词 / pb 都读它） */
@@ -1668,11 +1666,8 @@ Component({
     // ── 句子屏的三个动作（收藏 / 榜单 / 分享按钮在页面）─────────
     /** ⭐ 播 / 暂停 / 继续（点句子空白处） */
     /**
-     * ⭐⭐ **双击收藏**的判据（用户 2026-12-08）：
-     *    · 第一次点击**不立刻**执行（延迟 280ms），等第二次点击；
-     *    · 280ms 内来第二次 ⇒ **取消**那次单击动作，改为「切换收藏」；
-     *    · 只有一次 ⇒ 照常执行单击动作（暂停/继续播放）。
-     * ⚠️ 为什么要延迟：单击就是"暂停/继续"，不延迟的话双击会先暂停再恢复，看起来闪一下。
+     * ⭐⭐ **双击判据**（只用于正文词块，见 onWordTap）：< 320ms 内第二下即为双击。
+     * ⚠️ 空白处的单击（播放/暂停）**不经过这里**，所以不会因为点得快就被当成双击。
      */
     noteTap(): boolean {
       const s = this.data.scratch
@@ -1711,23 +1706,20 @@ Component({
       this.play(0)
     },
 
+    /**
+     * ⭐⭐ **单击/双击靠"位置"区分，不靠时间猜**（用户 2026-12-08：两者分不清）：
+     *
+     * | 位置 | 单击 | 双击 |
+     * |---|---|---|
+     * | **句子正文（词块）** | 发这个词的音 | **收藏 / 取消收藏** |
+     * | **空白 / 译文 / 句子外** | 暂停 / 继续 / 从头播 | 无（两次切换=回到原状态，不发收藏） |
+     *
+     * ⚠️ 之前是"单击延迟 280ms 等第二下"：体验上单击发闷，而且稍慢的两次点击会被误判。
+     *    现在单击**立即**生效，双击只在正文上成立 —— 两个手势从空间上就不会打架。
+     */
     onSlideTap(): void {
-      if (this.noteTap()) {
-        /** ⚠️ 取消掉第一下排着的"暂停/继续"，否则双击会顺带把播放切一下 */
-        const st = this.data.scratch
-        if (st.tapTimer !== null) {
-          clearTimeout(st.tapTimer)
-          st.tapTimer = null
-        }
-        this.toggleFavByDoubleTap()
-        return
-      }
-      /** 单击延迟 280ms 执行：等一等看是不是双击的第一下 */
-      const s = this.data.scratch
-      const timer = setTimeout(() => {
-        if (!s.destroyed) this.togglePlayByTap()
-      }, 280)
-      s.tapTimer = timer
+      /** 空白处不做双击判定：连点两下 = 切换两次 = 回到原状态，不会误加收藏 */
+      this.togglePlayByTap()
     },
 
     /** ⭐ 收藏按钮 ⇒ 只报意图（写入 / 回滚都在外部控制器） */
@@ -1779,7 +1771,10 @@ Component({
        *    换成 Web Audio 后，播放期间"这一句在播"的判据几乎总是成立 ⇒ 点词永远被吞掉。
        *    点词与播放是两件事，不该互相屏蔽；`catchtap` 已经阻止冒泡到"暂停/继续"。
        */
-      /** ⭐ 双击（第二下点在同一片正文上）⇒ 收藏 / 取消收藏，不再发音（用户 2026-12-08） */
+      /**
+       * ⭐ **正文上的双击 = 收藏 / 取消收藏**（用户 2026-12-08）：
+       *    单击还是"发这个词的音"，第二下（<320ms）不再发音、改为切收藏。
+       */
       if (this.noteTap()) {
         this.toggleFavByDoubleTap()
         return
