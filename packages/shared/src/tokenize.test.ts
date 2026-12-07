@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { plainWordsOf } from './tokenize'
+import { plainWordsOf, wordCountOf } from './tokenize'
 
 /**
  * ⚠️ 这条测试守的是**下标契约**，不是「切词好不好看」：
@@ -28,5 +28,28 @@ describe('plainWordsOf —— 切词规则的唯一定义', () => {
 
   it('中文/混排不会被拆开（它只按空白切）', () => {
     expect(plainWordsOf('hello 世界 world')).toEqual(['hello', '世界', 'world'])
+  })
+})
+
+/**
+ * ⭐ 单词数 —— 饼干金额的乘数（prd §7.6：`得分 × 难度系数 × 单词数`）。
+ *    ⚠️ 它必须走 `plainWordsOf`（同一套切词），否则同一句在"朗读对齐"和"发钱"两处
+ *    会数出不同的词数。
+ */
+describe('wordCountOf —— 正文有多少个单词', () => {
+  it('常规句子：只数含字母的 token', () => {
+    expect(wordCountOf('Simplicity is the ultimate sophistication.')).toBe(5)
+    expect(wordCountOf('Don\'t count the days, make the days count.')).toBe(8)
+  })
+
+  it('⚠️ 纯标点 / 数字不算单词（否则 "—" 会被当成一个词）', () => {
+    expect(wordCountOf('Wait — what?')).toBe(2)
+    expect(wordCountOf('2024 was a year.')).toBe(3)
+    expect(wordCountOf('   ...   ')).toBe(0)
+    expect(wordCountOf('')).toBe(0)
+  })
+
+  it('⚠️ 与切词同一口径：标点跟着前面的词，不会被拆成两个', () => {
+    expect(wordCountOf('a,b')).toBe(1)
   })
 })

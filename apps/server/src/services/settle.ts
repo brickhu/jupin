@@ -92,7 +92,7 @@ async function settleInner(userId: number, submissionId: string): Promise<Settle
   // ---- ① streak：只算天数（⚠️ 解冻卡已作废；断档改成花能量补签，见 prd §7.8）----
   const read = await recordRead(userId, dayKey(row.createdAt))
 
-  // ---- ② 饼干：两样历史都**排除本次提交**（难度/音节是句子的属性，不必排除）----
+  // ---- ② 饼干：两样历史都**排除本次提交**（难度/词数是句子的属性，不必排除）----
   const [bestSentence, snapshot, traits] = await Promise.all([
     highestInSentence(userId, row.articleId, submissionId),
     arenaSnapshot(row.articleId, submissionId),
@@ -105,7 +105,7 @@ async function settleInner(userId: number, submissionId: string): Promise<Settle
   const cookies = computeCookies({
     score,
     difficulty: traits.difficulty,
-    syllables: traits.syllables,
+    wordCount: traits.wordCount,
     highestInSentence: bestSentence,
     snapshot,
   })
@@ -172,7 +172,7 @@ async function settleInner(userId: number, submissionId: string): Promise<Settle
       earned: cookies.earned,
       base: cookies.base,
       rankFactor: cookies.rankFactor,
-      syllables: cookies.syllables,
+      wordCount: cookies.wordCount,
     },
     rewards,
   }

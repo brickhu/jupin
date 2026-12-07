@@ -96,8 +96,8 @@ export interface CookieAwardInput {
   bestInSentence: number | null | undefined
   /** 这一句的难度档位 */
   difficulty: ArticleLevel | null | undefined
-  /** ⭐ 这一句的音节数 —— `syllablesOfText(正文)` 算出来的（见 shared/syllables.ts） */
-  syllables: number
+  /** ⭐ 这一句的单词数 —— `wordCountOf(正文)` 算出来的（见 shared/tokenize.ts） */
+  wordCount: number
   /** 名次分位（0 = 最好）；拿不到给 null */
   percentile: number | null
   /** 榜单样本量 */
@@ -111,18 +111,18 @@ export interface CookieAward {
   base: number
   /** 生效的名次系数（现在恒为 1） */
   rankFactor: number
-  /** 参与计算的音节数（快照要留，金额才能被复核） */
-  syllables: number
+  /** 参与计算的单词数（快照要留，金额才能被复核） */
+  wordCount: number
 }
 
 /**
  * ⭐⭐ **一次结算能拿多少饼干**（用户 2026-12-07 定）：
- *   · 新句：`round(得分 × 难度系数 × 音节数)`
- *   · 重读：**没超过前高 = 0**（一律不发）；超过了 = `round(本次得分 × 难度系数 × 音节数)`
+ *   · 新句：`round(得分 × 难度系数 × 单词数)`
+ *   · 重读：**没超过前高 = 0**（一律不发）；超过了 = `round(本次得分 × 难度系数 × 单词数)`
  *     ⚠️ 重读发的是**本次分数**乘以系数，不是「本次 − 前高」的差额 ——
  *        用户的口径是"我这次读得好，就该按这次的分拿"。
  *   · 系数：A1 0.05 / A2 0.06 / B1 0.07 / B2 0.08 / C1 0.09 / C2 0.10
- *   · 音节数：**纯算法**从正文算（shared/syllables.ts），不读词表快照
+ *   · 单词数：**纯算法**从正文数（shared/tokenize.ts 的 `wordCountOf`），不读词表快照
  */
 export function cookieAwardOf(input: CookieAwardInput): CookieAward {
   /**
@@ -138,21 +138,21 @@ export function cookieAwardOf(input: CookieAwardInput): CookieAward {
   const isNew = input.bestInSentence === null || input.bestInSentence === undefined
   const score = Math.max(0, Number(input.score) || 0)
   /**
-   * ⚠️ 音节数取不到（空正文 / 脏数据）就是 0 ⇒ 不发 ——
+   * ⚠️ 单词数取不到（空正文 / 脏数据）就是 0 ⇒ 不发 ——
    *    与「读不出来的录音不该给饼干」同一条：算不出金额的，宁可不发。
    */
-  const syllables = Math.max(0, Math.floor(Number(input.syllables) || 0))
+  const wordCount = Math.max(0, Math.floor(Number(input.wordCount) || 0))
   /**
    * 新句：按本次分数发；
-   * 重读：**只有超过前高**才发，数额仍是「本次分数 × 系数 × 音节数」。
+   * 重读：**只有超过前高**才发，数额仍是「本次分数 × 系数 × 单词数」。
    */
-  const earned = isNew || score > best ? Math.round(score * factor * syllables) : 0
+  const earned = isNew || score > best ? Math.round(score * factor * wordCount) : 0
   return {
     earned,
     /** 难度系数 ×100（明细里解释"为什么是这个数"用） */
     base: Math.round(factor * 100),
     rankFactor: 1,
-    syllables,
+    wordCount,
   }
 }
 /**

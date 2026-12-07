@@ -54,36 +54,36 @@ describe('cookieRankFactor —— 名次分位 → 系数', () => {
   })
 })
 
-describe('cookieAwardOf —— 分数 × 难度系数 × 音节数', () => {
-  const base = { difficulty: 2 as const, syllables: 14, percentile: 0, sampleSize: 0 }
+describe('cookieAwardOf —— 得分 × 难度系数 × 单词数', () => {
+  const base = { difficulty: 2 as const, wordCount: 5, percentile: 0, sampleSize: 0 }
 
-  it('新句：round(得分 × 难度系数 × 音节数)', () => {
-    expect(cookieAwardOf({ ...base, score: 80, bestInSentence: null }).earned).toBe(78) // B1 0.07 × 14
-    expect(cookieAwardOf({ ...base, difficulty: 0, score: 90, bestInSentence: null }).earned).toBe(63) // A1 0.05
-    expect(cookieAwardOf({ ...base, difficulty: 5, score: 80, bestInSentence: null }).earned).toBe(112) // C2 0.10
-    expect(cookieAwardOf({ ...base, difficulty: 1, score: 33, bestInSentence: null }).earned).toBe(28) // A2 0.06 → 27.72
+  it('新句：round(得分 × 难度系数 × 单词数)', () => {
+    expect(cookieAwardOf({ ...base, score: 80, bestInSentence: null }).earned).toBe(28) // B1 0.07 × 5
+    expect(cookieAwardOf({ ...base, difficulty: 0, score: 90, bestInSentence: null }).earned).toBe(23) // A1 0.05 → 22.5
+    expect(cookieAwardOf({ ...base, difficulty: 5, score: 80, bestInSentence: null }).earned).toBe(40) // C2 0.10
+    expect(cookieAwardOf({ ...base, difficulty: 1, score: 33, bestInSentence: null }).earned).toBe(10) // A2 0.06 → 9.9
   })
 
-  it('⭐ 音节数是**乘数**：同样 80 分，14 音节是 10 音节句的 1.4 倍', () => {
-    const short = cookieAwardOf({ ...base, score: 80, syllables: 10, bestInSentence: null }).earned
-    const long = cookieAwardOf({ ...base, score: 80, syllables: 50, bestInSentence: null }).earned
-    expect(short).toBe(56) // 80 × 0.07 × 10
-    expect(long).toBe(280) // 80 × 0.07 × 50
+  it('⭐ 单词数是**乘数**：同样 80 分，10 词是 5 词句的 2 倍', () => {
+    const short = cookieAwardOf({ ...base, score: 80, wordCount: 5, bestInSentence: null }).earned
+    const long = cookieAwardOf({ ...base, score: 80, wordCount: 10, bestInSentence: null }).earned
+    expect(short).toBe(28)
+    expect(long).toBe(56)
   })
 
-  it('⚠️ 音节数取不到（0 / 空正文）= 不发 —— 算不出金额的宁可不发', () => {
-    expect(cookieAwardOf({ ...base, score: 80, syllables: 0, bestInSentence: null }).earned).toBe(0)
-    expect(cookieAwardOf({ ...base, score: 80, syllables: Number.NaN, bestInSentence: null }).earned).toBe(0)
+  it('⚠️ 单词数取不到（0 / 空正文）= 不发 —— 算不出金额的宁可不发', () => {
+    expect(cookieAwardOf({ ...base, score: 80, wordCount: 0, bestInSentence: null }).earned).toBe(0)
+    expect(cookieAwardOf({ ...base, score: 80, wordCount: Number.NaN, bestInSentence: null }).earned).toBe(0)
   })
 
-  it('重读：没超过前高 = 0；超过了 = round(本次分数 × 系数 × 音节数)', () => {
-    expect(cookieAwardOf({ ...base, score: 88, bestInSentence: 80 }).earned).toBe(86) // 88 × 0.07 × 14
+  it('重读：没超过前高 = 0；超过了 = round(本次得分 × 系数 × 单词数)', () => {
+    expect(cookieAwardOf({ ...base, score: 88, bestInSentence: 80 }).earned).toBe(31) // 88 × 0.07 × 5
     expect(cookieAwardOf({ ...base, score: 80, bestInSentence: 80 }).earned).toBe(0)
     expect(cookieAwardOf({ ...base, score: 75, bestInSentence: 80 }).earned).toBe(0)
   })
 
   it('难度未知（老内容 / null）按 A1 0.05', () => {
-    expect(cookieAwardOf({ ...base, difficulty: null, score: 80, bestInSentence: null }).earned).toBe(56)
+    expect(cookieAwardOf({ ...base, difficulty: null, score: 80, bestInSentence: null }).earned).toBe(20)
   })
 
   it('⚠️ 脏数据不抛：分数/前高非数字都当 0', () => {
@@ -91,11 +91,11 @@ describe('cookieAwardOf —— 分数 × 难度系数 × 音节数', () => {
     expect(cookieAwardOf({ ...base, score: 90, bestInSentence: Number.NaN }).earned).toBeGreaterThan(0)
   })
 
-  it('rankFactor 恒 1、base = 系数 × 100、syllables 原样回填（明细可解释）', () => {
-    const a = cookieAwardOf({ ...base, difficulty: 3, score: 90, syllables: 30, bestInSentence: null })
+  it('rankFactor 恒 1、base = 系数 × 100、wordCount 原样回填（明细可解释）', () => {
+    const a = cookieAwardOf({ ...base, difficulty: 3, score: 90, wordCount: 30, bestInSentence: null })
     expect(a.rankFactor).toBe(1)
     expect(a.base).toBe(8)
-    expect(a.syllables).toBe(30)
+    expect(a.wordCount).toBe(30)
   })
 })
 

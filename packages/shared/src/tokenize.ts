@@ -19,3 +19,17 @@
 export function plainWordsOf(text: string): string[] {
   return String(text ?? '').split(/\s+/).filter(Boolean)
 }
+
+/**
+ * ⭐ **正文有多少个单词** —— 饼干金额的乘数（prd §7.6：`得分 × 难度系数 × 单词数`）。
+ *
+ * ⚠️ 必须复用 `plainWordsOf`：那是切词规则的唯一定义。另写一套"按空格 split"
+ *    现在看起来一样，下次有人改切词就会让**朗读对齐**与**发钱**数出不同的词数。
+ * ⚠️ 只数**含字母**的 token：`—` / `2024` / `...` 不算单词 ——
+ *    否则一句里两个破折号就能多拿两块。
+ */
+export function wordCountOf(text: string): number {
+  let n = 0
+  for (const w of plainWordsOf(text)) if (/[A-Za-z]/.test(w)) n++
+  return n
+}
