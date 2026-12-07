@@ -71,6 +71,14 @@
   opacity: 0.35;
 }
 
+/**
+ * ⭐ 根节点的默认前景色：没传 fg 的页面就是它（= 以前的 var(--tk-page-on)）；
+ *    首页传了 fg（句子主题色）时由内联 style 覆盖，左侧图标/🔥N 靠 inherit 跟随。
+ */
+.nv-root {
+  color: var(--tk-page-on, #131311);
+}
+
 .nv-title-wrap {
   /**
    * ⭐ **标题文字色跟着正文变**（用户 2026-12-06）：
@@ -145,13 +153,15 @@
 .nv-glyph {
   font-size: 38rpx;
   line-height: 1;
-  color: var(--tk-page-on, #131311);
+  /** ⭐ 跟随导航前景（首页 = 句子主题色；其它页面 = 根节点的默认前景） */
+  color: inherit;
   opacity: 0.8;
 }
 
 .nv-glyph-back {
   font-size: 42rpx;
-  color: var(--tk-page-on, #131311);
+  /** ⭐ 同上：跟随导航前景 */
+  color: inherit;
   opacity: 0.6;
 }
 
