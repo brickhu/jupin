@@ -625,19 +625,56 @@ Page({
   },
 
   /**
-   * ⭐ 选一个分类 ⇒ 标题变成分类名，整条 feed 只放这个标签的句子。
-   * ⚠️ 换分类会清掉 `?articleId=` 的锁定（"看某一句"与"看某个分类"互斥）。
-   * ⚠️ 真正的重载在控制器里（`setCategory`），页面只改导航显示。
+   * ⭐⭐ 分类面板：**点一个标签 = 打开标签浏览的二级页**（用户 2026-12-07 定）。
+   *
+   * ⚠️ 不再在原地切换首页 feed：首页的 feed 是"刷句子"的主流程，
+   *    切分类会把它清空重来；而"看看这个标签下有哪些句子"是一次离开再回来的浏览。
+   * ⇒ 点标签只做两件事：关面板、`navigateTo(pages/tag?tag=…)`。
+   *
+   * ⚠️ 打开它**不能用 go()**：选中的句子要经 EventChannel 回传（pick），
+   *    go() 没有 `events` 这层入口（与口语测评结果页同一条理由）。
+   *
+   * ⚠️「全部」不是标签（没有可浏览的二级页）⇒ 仍然是"回推荐流"：
+   *    把首页 feed 恢复成不限标签的那一版。
    */
   onPickCategory(e: WechatMiniprogram.TouchEvent) {
     const tag = String(e.currentTarget.dataset.tag ?? '')
-    if (tag === this.data.category) {
-      this.onCloseCategory()
+    this.onCloseCategory()
+    if (!tag) {
+      if (this.data.category === '') return
+      this.setData({ category: '', navTitle: BRAND.name })
+      this.data.scratch.controller?.setCategory('')
       return
     }
+    wx.navigateTo({
+      url: ROUTES.tag.url + '?tag=' + encodeURIComponent(tag),
+      /**
+       * ⭐ 通道 ①：把 tag 递给二级页（URL 已经带了，这里是"官方通道"的兜底/权威来源）。
+       * ⚠️ 二级页在 onLoad 里注册 `tag` 监听，而 success 回调晚于它 —— 不会漏。
+       */
+      success: (res) => {
+        res.eventChannel.emit('tag', { tag })
+      },
+      /** ⭐ 通道 ②：二级页点了一条句子 ⇒ 首页定位到那一句（并限定后续列表在这个标签） */
+      events: {
+        pick: (data: unknown) => {
+          const articleId = String((data as { articleId?: string } | undefined)?.articleId ?? '')
+          if (articleId) this.onTagPick(tag, articleId)
+        },
+      },
+      fail: () => wx.showToast({ title: '打开分类失败', icon: 'none' }),
+    })
+  },
+
+  /**
+   * ⭐ 从标签浏览页选中一句 ⇒ **首页定位到这句，后续列表限定这个标签**。
+   *
+   * ⚠️ 定位与"列表限定标签"都交给控制器（`locate`），页面只改导航显示 ——
+   *    列表真相只有控制器那一份（见 player-controller 的 loadLocked）。
+   */
+  onTagPick(tag: string, articleId: string) {
     this.setData({ category: tag, navTitle: tag || BRAND.name })
-    this.data.scratch.controller?.setCategory(tag)
-    this.onCloseCategory()
+    this.data.scratch.controller?.locate(articleId, { tag })
   },
 
   // ── 能量环动画 ──────────────────────────────────────────────

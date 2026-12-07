@@ -1,94 +1,51 @@
-import { LEVEL_LABEL, formatScore, normalizeLevel, resolveTheme } from '@jushuo/shared'
 import type { FavoriteItem } from '@jushuo/shared'
 
 import { listFavorites, setFavorite } from '../../../lib/api/client'
 import { ensureParticipation } from '../../../lib/participation'
-import { navPadTop, notifyNavScroll } from '../../../lib/nav'
+import { navPadTop } from '../../../lib/nav'
 import { noteMyFavoriteToggle } from '../../../lib/stats'
 import { backToHome } from '../../../lib/route'
-import * as me from '../../../lib/store'
+import { rowsFromFavorites, type SentenceRow } from '../../../lib/sentence-list'
 
 /**
  * ⭐ 「我的收藏」—— 我收过的句子，最近收的排前面。
  *
- * ⚠️ 一条 = **一句**（收的是这句话本身，与读没读过无关）——
- *    所以卡片上「我的战绩」那一块**可能什么都没有**（还没读过也允许收藏），
- *    这时显示一句「还没读过」而不是 0 分：0 分和没读过是两件事。
- * ⚠️ 点卡片进竞技场（原独立页面已下线，改由首页弹层承载），
- *    不是「今天那一场」—— 收藏与日期无关。
+ * ⚠️ 一条 = **一句**（收的是这句话本身，与读没读过无关）。
+ * ⚠️ 卡片上只有「主题底色 + 原文 + 译文 + 右上角取消收藏」，**没有「我的战绩」**：
+ *    战绩与榜单都在首页的弹层里 —— 点卡片 = 回首页并定位到这一句。
+ * ⚠️ 收藏接口里虽然带了 `bestScore` / `attempts`，卡片刻意不读它：
+ *    战绩的唯一来源是 `GET /api/user/participation/{articleId}`（写进**全局 store**，
+ *    见 lib/participation）—— 两处各算一遍就会出现"收藏页说 80、首页说 83"。
  *
- * ⚠️⚠️ 卡片上那句「已读 N 次 · 最高 X」**不读收藏接口里的 bestScore/attempts**
- *    （那个字段还在，但不再作为界面的真相）：按用户 2026-09 的口径，句子列表
- *    加载出来之后统一用 `GET /api/user/participation/{articleId}` 逐句拉、写进
- *    **全局 store**，页面只读 store（见 lib/participation）。同一件事留一份真相。
+ * ⭐ **列表（滚动 / 骨架 / 空态 / 错误态 / 卡片视觉）全部交给
+ *    `components/sentence-list`** —— 与「标签浏览页」共用同一份实现；
+ *    本页只剩数据加载与两个动作（点卡 / 取消收藏）。
+ *
+ * ⚠️ 列表的滚动在组件里的 `scroll-view` 内（页面本身不滚）⇒ 这一页**不配**
+ *    `enablePullDownRefresh`：整页下拉手势会被列表吃掉。
+ *    刷新入口 = 本页 `onShow` 重拉 + 组件错误态的「重试」。
  */
-
-/** 列表里一行（显示形态与接口字段分开：WXML 里没法算） */
-interface Row {
-  articleId: string
-  text: string
-  translation: string
-  /** ⭐ 主题底色 / 字色（设计稿：每张卡按句子主题着色） */
-  bg: string
-  fg: string
-}
-
-/** '2026-09-25T…' → '09-25'（列表里年份是噪声，当年的收藏一眼就懂） */
-function shortDate(iso: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso)
-  return m ? m[2] + '-' + m[3] : ''
-}
-
-function toRow(r: FavoriteItem): Row {
-  const theme = resolveTheme(r.theme, r.articleId)
-  return {
-    articleId: r.articleId,
-    text: r.text,
-    translation: r.translation,
-    bg: theme.background,
-    fg: theme.foreground,
-  }
-}
-
 Page({
   data: {
+    /** 页面内容上沿（自绘导航栏让出来的那块） */
     navTop: 0,
     loading: true,
     error: '',
-    rows: [] as Row[],
-    empty: false,
+    /** 归一化后的展示行（组件 properties.rows 的形状） */
+    rows: [] as SentenceRow[],
   },
 
-  /** 服务端给的原始列表（渲染 = 它 + store 里的参与状态，见 render） */
+  /** 服务端给的原始列表 —— 本页的真相；`rows` 只是它的展示形态 */
   raw: [] as FavoriteItem[],
-
-  /** store 退订函数（参与状态到了要重画） */
-  unsubStore: null as (() => void) | null,
 
   onLoad() {
     this.setData({ navTop: navPadTop() })
-    // ⚠️ 订阅全局「我的记录」：参与状态/打分结果变了，这一页的「已读 N 次」立刻跟着变
-    this.unsubStore = me.subscribe(() => this.render())
     void this.load()
   },
 
-  onUnload() {
-    // ⚠️ 必须退订，否则页面销毁后回调还在跑，里面一句 setData 就是「setData on destroyed page」
-    this.unsubStore?.()
-    this.unsubStore = null
-  },
-
-  /** ⚠️ 每次回到这一页都重拉：刚在竞技场页取消/新增收藏，回来必须是新的 */
+  /** ⚠️ 每次回到这一页都重拉：刚在首页取消/新增收藏，回来必须是新的 */
   onShow() {
     if (!this.data.loading) void this.load()
-  },
-
-  onPullDownRefresh() {
-    void this.load().finally(() => wx.stopPullDownRefresh())
-  },
-
-  onPageScroll(e: WechatMiniprogram.Page.IPageScrollOption) {
-    notifyNavScroll(this, e.scrollTop)
   },
 
   async load() {
@@ -100,8 +57,7 @@ Page({
       /**
        * ⭐⭐ 列表出来**之后**再拉这一屏的参与状态 —— 与首页/竞技场**同一条链路**
        *    （`GET /api/user/participation/{articleId}` → 全局 store，见 lib/participation）。
-       * ⚠️ 不 await：列表先画出来（那一行先显示 '…'，到了再换）；
-       *    拉到会写 store 并广播 → 上面的订阅重画。
+       * ⚠️ 不 await：列表先画出来；到货后由别的页面/弹层读 store 时已就绪。
        */
       void ensureParticipation(this.raw.map((r) => r.articleId))
     } catch (err) {
@@ -110,24 +66,15 @@ Page({
     }
   },
 
-  /** 服务端列表 + store 参与状态 → 展示行（唯一渲染入口） */
+  /** 服务端列表 → 展示行（唯一渲染入口） */
   render() {
-    const rows = this.raw.map(toRow)
-    // ⚠️ 刻意**不在这里清 error**：store 广播（别的页面写参与状态）也会走到这里，
-    //    顺手清掉 error 会把"这次加载失败"的红字抹掉，看起来像加载成功了。
-    this.setData({ loading: false, rows, empty: rows.length === 0 })
+    // ⚠️ 刻意**不在这里清 error**：别的路径 setData 时顺手清掉 error 会把"这次加载失败"的红字抹掉
+    this.setData({ loading: false, rows: rowsFromFavorites(this.raw) })
   },
 
   onRetry() {
     void this.load()
   },
-
-  /**
-   * ⚠️ 空方法：只用来 `catchtap` 截住冒泡。
-   *    整张卡是「点进竞技场」，而「取消收藏」按钮在卡片**里面** ——
-   *    不截的话点按钮会连带把卡片也点了（跳走 + 取消收藏同时发生）。
-   */
-  noop() {},
 
   /**
    * 点一张卡 → ⭐ **回首页并锁到那一句**（用户 2026-12 定）。
@@ -136,34 +83,32 @@ Page({
    *    返回时回到收藏，用户还得再滑回首页那一句，路径是反的。
    * ⚠️ 首页不一定要从「我的」进来：`backToHome` 会自己找栈里的首页，找不到就 reLaunch。
    */
-  onOpen(e: WechatMiniprogram.BaseEvent) {
-    const i = Number((e.currentTarget.dataset as { i?: number }).i)
-    const row = this.data.rows[i]
-    if (!row) return
-    backToHome(row.articleId)
+  onOpen(e: WechatMiniprogram.CustomEvent) {
+    const articleId = String((e.detail as { articleId?: string } | undefined)?.articleId ?? '')
+    if (!articleId) return
+    backToHome(articleId)
   },
 
   /**
-   * ⭐ 取消收藏（卡片右下角那个按钮）。
+   * ⭐ 取消收藏（卡片右上角）。
    *
    * ⚠️ 收的句子**直接从列表里拿掉**（这一页就是收藏列表，留着它没有意义）；
-   *    失败则**整页重拉**—— 本页的真相是服务端那一份，不在这里自己猜。
-   * ⚠️ 事件名是 press（ui-button 的约定，见那个组件），不是 tap。
+   *    失败则**整页还原**—— 本页的真相是服务端那一份，不在这里自己猜。
+   * ⚠️ 按 `articleId` 定位而不是下标：组件抛上来的下标是它自己的行号，
+   *    与服务端原始列表可能差一位（将来若在中间插行就会错杀别的句子）。
    */
-  async onRemove(e: WechatMiniprogram.BaseEvent) {
-    const i = Number((e.currentTarget.dataset as { i?: number }).i)
-    const row = this.data.rows[i]
-    if (!row) return
+  async onRemove(e: WechatMiniprogram.CustomEvent) {
+    const articleId = String((e.detail as { articleId?: string } | undefined)?.articleId ?? '')
+    if (!articleId) return
     const prevRows = this.data.rows
     const prevRaw = this.raw
-    this.setData({ rows: prevRows.filter((r) => r.articleId !== row.articleId) })
-    this.raw = prevRaw.filter((r) => r.articleId !== row.articleId)
+    this.setData({ rows: prevRows.filter((r) => r.articleId !== articleId) })
+    this.raw = prevRaw.filter((r) => r.articleId !== articleId)
     try {
-      await setFavorite(row.articleId, false)
+      await setFavorite(articleId, false)
       // ⭐ 收藏总量跟着减一（store 是全局的：别的页面读到的也是这个数）
-      noteMyFavoriteToggle(row.articleId, false)
+      noteMyFavoriteToggle(articleId, false)
       wx.showToast({ title: '已取消收藏', icon: 'none', duration: 1200 })
-      if (this.data.rows.length === 0) this.setData({ empty: true })
     } catch (err) {
       this.setData({ rows: prevRows })
       this.raw = prevRaw

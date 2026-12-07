@@ -41,6 +41,12 @@ const PROTECTED = [
  */
 export const ROUTES = {
   home: { url: '/pages/index/index', route: 'pages/index/index' },
+  /**
+   * ⭐ 标签浏览（二级页，开 Skyline）：首页分类面板点一个标签进来。
+   * ⚠️ 打开它**不用 go()**：选中的句子要经 EventChannel 回传首页（pick），
+   *    go() 没有这条入口；路径仍取这里的常量。
+   */
+  tag: { url: '/pages/tag/tag', route: 'pages/tag/tag' },
   join: { url: '/pages/join/join', route: 'pages/join/join' },
   profileEdit: { url: '/pages/me/edit-user/edit-user', route: 'pages/me/edit-user/edit-user' },
   profileHome: { url: '/pages/profile/profile', route: 'pages/profile/profile' },

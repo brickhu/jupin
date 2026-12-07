@@ -1,0 +1,24 @@
+/*
+ * ⭐ 句子列表（无限滚动）的外壳样式。
+ *
+ * ⚠️ 卡片 / 骨架 / 状态块全部用 UnoCSS 工具类（.json 里 styleIsolation: apply-shared
+ *    才能让它们生效），这里只留工具类表达不了的一条：宿主自身是块级。
+ *
+ * ⚠️ 不要在这里出现 backdrop-filter / color-mix / float / em / currentColor：
+ *    这一份 WXML/WXSS 要同时跑 WebView 与 Skyline（标签浏览页开 Skyline）。
+ */
+:host {
+  display: block;
+}
+
+/**
+ * 列表底部（「正在加载… / 上拉加载更多 / 没有更多了」）的安全区内边距。
+ *
+ * ⚠️ 这是原子类表达不了的一类：要给 iPhone 底部那条 Home Indicator 让出位置。
+ *    先写普通 padding，再用 env() 覆盖 —— 老 WebView / Android 不认 env() 时
+ *    上一行仍然生效（不是"整条内边距消失"）。
+ */
+.sl-foot {
+  padding: 24rpx 0;
+  padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
+}

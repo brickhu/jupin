@@ -225,6 +225,11 @@ export interface PlayerController {
   goRecommended(): void
   /** 分类过滤（页面分类浮层 / 收尾屏标签都走它） */
   setCategory(tag: string): void
+  /**
+   * ⭐ **定位到某一句**（标签浏览页点选 / 外部链接进来）。
+   *    `opts.tag` 给了 ⇒ 后续列表只放这个标签（见 loadLocked 的说明）。
+   */
+  locate(articleId: string, opts?: { tag?: string }): void
   /** 双击顶栏「回到最新」 */
   backToLatest(): void
   /** 分享当前这一句 */
@@ -1619,7 +1624,15 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     void fetchFirstPage()
   }
 
-  async function loadLocked(id: string): Promise<void> {
+  async function loadLocked(id: string, opts: { tag?: string } = {}): Promise<void> {
+    /**
+     * ⭐ 可选 `tag`：从标签浏览页点进来时，首页要**停在这一句**、并且后续列表
+     *    只放这个标签的句子（用户在二级页挑的就是这个分类）。
+     *
+     * ⚠️ 直接写 `tag`，**不要**先调 `setCategory(tag)`：那个函数会立刻拉第一页，
+     *    与下面"先铺这句、再把普通 feed 接在后面"抢同一条列表（两份互相覆盖）。
+     */
+    if (typeof opts.tag === 'string') tag = opts.tag
     lockedId = id
     seed = newSeed()
     resetFeed()
@@ -1706,6 +1719,15 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     setTimeout(() => {
       if (!destroyed) host.player()?.play?.(0)
     }, 40)
+  }
+
+  /**
+   * ⭐ 定位到某一句的**对外入口**（页面的分类选择回调调它）。
+   * ⚠️ 真正的加载仍只有 `loadLocked` 一条路 —— 别在这里再补一套。
+   */
+  function locate(articleId: string, opts: { tag?: string } = {}): void {
+    if (!articleId) return
+    void loadLocked(articleId, opts)
   }
 
   function goRecommended(): void {
@@ -1814,6 +1836,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     },
     goRecommended,
     setCategory,
+    locate,
     backToLatest,
     shareInfo,
     confirmCheck: () => void confirmCheck(),

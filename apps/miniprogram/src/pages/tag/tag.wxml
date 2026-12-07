@@ -1,0 +1,37 @@
+<!--
+  ⭐ 标签浏览页（二级页，Skyline）—— 首页分类面板点一个标签进来。
+
+  ⚠️ 本页**没有页面级滚动**（tag.json 的 disableScroll）：滚动在 sentence-list 的
+     scroll-view 里。所以页面里除了顶栏 + 列表，不要再放别的东西。
+  ⚠️ 顶栏必须自绘：Skyline 不支持原生导航栏；也**不要换回 nav-bar 组件**
+     （它的返回箭头是 CSS mask 图标，Skyline 下不显示）。
+-->
+<view class="bg-page box-border" style="padding-top:{{statusBar}}px">
+
+  <!-- 自绘顶栏：返回 / 标签名 / 刷新 -->
+  <view class="flex items-center" style="height:{{barH}}px;margin-bottom:{{gap}}px">
+    <view class="w-[88rpx] h-[88rpx] flex items-center justify-center" bindtap="onBack">
+      <text class="text-40rpx leading-[1]">←</text>
+    </view>
+    <text class="flex-1 text-center text-34rpx font-medium text-page-on">{{title}}</text>
+    <view class="w-[120rpx] h-[88rpx] flex items-center justify-center" bindtap="onRefresh">
+      <text class="text-26rpx text-page-on_65">刷新</text>
+    </view>
+  </view>
+
+  <!--
+    ⭐ 列表本体：公共组件（与「我的收藏」共用一张卡）。
+    ⚠️ height 必须给确定值才会滚：navTop 就是"顶栏下沿 + 12px 留白"。
+  -->
+  <sentence-list id="list"
+                 rows="{{rows}}"
+                 loading="{{loading}}"
+                 error="{{error}}"
+                 more="{{more}}"
+                 empty-text="这个分类下还没有句子"
+                 height="calc(100vh - {{navTop}}px)"
+                 bind:select="onSelect"
+                 bind:loadmore="onLoadMore"
+                 bind:retry="onRetry" />
+
+</view>
