@@ -1717,10 +1717,13 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         limit: PAGE_SIZE,
         ...(tag ? { tag } : {}),
       })
-    } catch {
+    } catch (err) {
+      /** [diag] 临时：诊断"外部链接进来列表只有一句" */
+      console.info('[diag] playlist-fail ' + String((err as Error)?.message || err))
       page = null
     }
     if (destroyed) return
+    if (page) console.info('[diag] playlist-ok items=' + page.items.length + ' next=' + String(page.nextCursor))
     const lockedCard: ArticleCard = {
       articleId: id,
       text: detail.text,
