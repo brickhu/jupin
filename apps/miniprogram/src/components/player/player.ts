@@ -927,8 +927,6 @@ Component({
         bounce && this.data.cur > 0 && !list[this.data.cur]?.articleId ? this.data.cur - 1 : this.data.cur
       const at = Math.min(curBase, Math.max(0, list.length - 1))
       const slide = this.buildSlide(info)
-      /** ⚠️ 唯一 key（见 nextSlideKey）：articleId 可能重复出现 */
-      slide.key = this.nextSlideKey()
       /**
        * ⭐ **内容没变就不要重写这一屏**（用户 2026-12-07：降低重渲染）。
        *    次要数据晚到（收藏 / 人数 / 头像 / 统计）会再走一次 `applyInfoToCurrent`，
@@ -974,6 +972,15 @@ Component({
       list[at] = slide
       /** ⚠️ 新的一句揭开后：给它后面补一个占位屏，这样还能继续往上滑 */
       let grew = false
+      /**
+       * ⭐⭐ **刷完弹回时截掉后面的屏**（用户 2026-12-07：`wx:key` 重复 + 回归）。
+       *    弹回时 `at` 指向最后一句，后面那个空占位屏（或已被填成同一句的屏）**直接丢掉**：
+       *    既不产生重复 key，也不会让"同一句"在列表里出现两次。
+       */
+      if (bounce && list.length > at + 1) {
+        list.length = at + 1
+        grew = true
+      }
       if (!bounce && reveal && !info.ending && at === list.length - 1) {
         list.push(this.newPlaceholder())
         grew = true
