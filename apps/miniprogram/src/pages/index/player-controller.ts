@@ -550,34 +550,45 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     if (latestNewId) latestId = latestNewId
   }
 
-  /** 全部读完了 ⇒ 收尾屏（标签名录由本控制器拉好喂进去） */
-  async function feedEnding(): Promise<void> {
-    loadSeq++
-    loading = false
-    let tags: { tag: string; count: number }[] = []
-    try {
-      const r = await fetchTags()
-      tags = r.items.map((t) => ({ tag: t.tag, count: t.count }))
-    } catch {
-      /* 拉不到就只显示标题 */
+  /**
+   * ⭐⭐ **刷完了 ⇒ 弹回最后一句 + toast**（用户 2026-12-07：去掉"分类展示"收尾屏）。
+   *
+   * 旧做法是压一屏"收尾 / 分类展示"的虚拟屏，既难看又容易卡在 loading。
+   * 现在：不新增屏，**退回最后一句**（视觉上像被弹回来），并提示"已刷完全部 N 条"。
+   * ⚠️ 句库为空（一条都没有）不是"刷完了"，那是错误态 —— 走 `feedError`。
+   */
+  async function bounceEnd(): Promise<void> {
+    const total = poolTotal || cards.length
+    if (cards.length === 0) {
+      loading = false
+      setProps({
+        feedError: '句库里还没有句子',
+        feedDetail: '等运营上几句，或者先去句库看看',
+      })
+      return
     }
-    const info = buildPlayItemInfo({
-      articleId: '',
-      text: '',
-      words: [],
-      theme: { bg: '#ffffff', fg: '#131311' },
-      title: titleOf(),
-      ending: { total: poolTotal, count: cards.length, tags },
-    })
-    current = info
-    currentDetail = null
+    /** ⭐ 提示"刷完了"（这是唯一的产品提示，不再有收尾页） */
+    host.toast('你已经刷完全部 ' + total + ' 条句子')
     /**
-     * ⚠️ 收尾屏是**虚拟的一屏**（下标 = cards.length）：不这么记的话，
-     *    用户从收尾屏往回滑时 controller 会按"最后一句的 index-1"去拉，**跳过最后一句**。
+     * ⚠️ 组件那边会用一个占位屏接"往下滑"，这里让它**退回上一屏**：
+     *    给最后一句打 `bounce` 标记，组件据此把 `cur` 退一格再填内容，
+     *    并把占位屏撤掉（不再往后长）。
      */
-    index = cards.length
-    setProps({ playItemInfo: info, playerState: 'browsing' })
-    playerState = 'browsing'
+    const last = cards.length - 1
+    const before = cards.length
+    if (nextCursor !== null && before === cards.length) {
+      try {
+        await loadMore()
+      } catch {
+        /* 拉不到就算了：照样弹回最后一句 */
+      }
+    }
+    await feed(last, { autoplay: false })
+    const info = current
+    if (info) {
+      ;(info as unknown as { bounce?: boolean }).bounce = true
+      setProps({ playItemInfo: { ...info } })
+    }
   }
 
   // ── 单句加载 ────────────────────────────────────────────────
@@ -598,7 +609,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       const before = cards.length
       if (nextCursor !== null) await loadMore()
       if (cards.length > before) return feed(at, opts)
-      await feedEnding()
+      await bounceEnd()
       return
     }
     index = at
@@ -817,7 +828,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         if (nextCursor !== null) await loadMore()
         if (destroyed || target >= cards.length) {
           if (destroyed) return
-          if (direction === 'up') await feedEnding()
+          if (direction === 'up') await bounceEnd()
           return
         }
         await feed(target, { autoplay: true })

@@ -894,7 +894,17 @@ Component({
     applyInfoToCurrent(info: PlayItemInfo, reveal: boolean): void {
       const s = this.data.scratch
       const list = this.data.slides.slice()
-      const at = Math.min(this.data.cur, Math.max(0, list.length - 1))
+      /**
+       * ⭐⭐ **刷完了 ⇒ 弹回上一屏**（用户 2026-12-07：去掉收尾/分类展示屏）。
+       *    控制器在"没有更多句子"时给最后一句打 `bounce` 标记；
+       *    此刻 `cur` 停在那个**空占位屏**上 —— 这里把 `cur` 退一格再填最后一句，
+       *    视觉上就是"被弹回最后一句"，而不是压出一屏收尾页。
+       * ⚠️ 只在占位屏（没有 articleId）时退，正常换句不受影响。
+       */
+      const bounce = (info as unknown as { bounce?: boolean }).bounce === true
+      const curBase =
+        bounce && this.data.cur > 0 && !list[this.data.cur]?.articleId ? this.data.cur - 1 : this.data.cur
+      const at = Math.min(curBase, Math.max(0, list.length - 1))
       const slide = this.buildSlide(info)
       /**
        * ⭐ **内容没变就不要重写这一屏**（用户 2026-12-07：降低重渲染）。
@@ -941,7 +951,7 @@ Component({
       list[at] = slide
       /** ⚠️ 新的一句揭开后：给它后面补一个占位屏，这样还能继续往上滑 */
       let grew = false
-      if (reveal && !info.ending && at === list.length - 1) {
+      if (!bounce && reveal && !info.ending && at === list.length - 1) {
         list.push(this.newPlaceholder())
         grew = true
       }
@@ -989,6 +999,8 @@ Component({
         activeWords: info.words.length,
         recWords: info.words.map((w, i) => ({ text: w, ipa: (info.wordIpas ?? [])[i] ?? '' })),
         ...(jump === null ? {} : { swiperJump: jump }),
+        /** ⭐ 弹回上一屏时，swiper 也要跟着跳回去（否则界面停在那块空占位屏上） */
+        ...(bounce ? { swiperJump: at } : {}),
       }
       /** ⚠️ 揭开那一刻才换主题（loading 屏沿用上一句，见 applyLoading） */
       if (reveal) {
