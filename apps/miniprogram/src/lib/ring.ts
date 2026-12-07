@@ -36,11 +36,21 @@ export function ringDataUri(pct: number, color = '#2b142c', size = 72): string {
   const r = size / 2 - stroke
   const c = 2 * Math.PI * r
   const dash = (p / 100) * c
+  /**
+   * ⚠️⚠️ **0% 时不要画进度弧**（用户 2026-12-08：能量环 0% 时还有一个深色小蓝点）：
+   *    `stroke-linecap="round"` + `dasharray="0 <周长>"` 仍会画出一个**圆头端点** ⇒ 一个点。
+   *    所以 0% 只留下底环，进度弧整条不出现。
+   */
+  const progress =
+    p > 0
+      ? '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="' + color + '" stroke-width="' + stroke + '" ' +
+        'stroke-linecap="round" stroke-dasharray="' + dash.toFixed(2) + ' ' + c.toFixed(2) + '" ' +
+        'transform="rotate(-90 ' + size / 2 + ' ' + size / 2 + ')"/>'
+      : ''
   const svg =
     '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '">' +
     '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="' + color + '" stroke-opacity="0.22" stroke-width="' + stroke + '"/>' +
-    '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="' + color + '" stroke-width="' + stroke + '" ' +
-    'stroke-linecap="round" stroke-dasharray="' + dash.toFixed(2) + ' ' + c.toFixed(2) + '" ' +
-    'transform="rotate(-90 ' + size / 2 + ' ' + size / 2 + ')"/></svg>'
+    progress +
+    '</svg>'
   return 'data:image/svg+xml;base64,' + b64(svg)
 }
