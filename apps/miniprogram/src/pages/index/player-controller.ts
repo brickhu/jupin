@@ -577,7 +577,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
    * 现在：不新增屏，**退回最后一句**（视觉上像被弹回来），并提示"已刷完全部 N 条"。
    * ⚠️ 句库为空（一条都没有）不是"刷完了"，那是错误态 —— 走 `feedError`。
    */
-  async function bounceEnd(opts: { exhausted?: boolean } = {}): Promise<void> {
+  async function bounceEnd(opts: { exhausted?: boolean; notify?: boolean } = {}): Promise<void> {
     const total = poolTotal || cards.length
     if (cards.length === 0) {
       loading = false
@@ -592,8 +592,15 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
      *    翻页失败（网络/接口报错）也会走到这里 —— 那种情况不能宣称"全部刷完"，
      *    否则用户以为只有 27 条。判据是 `nextCursor === null`（服务端说没有下一页了）。
      */
+    /**
+     * ⭐ **toast 只在"用户试图掠过最后一条"时弹**（用户 2026-12-07）。
+     *    到达最后一条本身不该有任何提示 —— 那是正常停留。
+     *    只有"下滑越界到占位屏"这个**被劫持的手势**才提示（`notify: true`，只有滑屏入口传）。
+     */
     const exhausted = opts.exhausted === true
-    host.toast(exhausted ? '你已经刷完全部 ' + total + ' 条句子' : '加载失败，请稍后重试')
+    if (opts.notify) {
+      host.toast(exhausted ? '你已经刷完全部 ' + total + ' 条句子' : '加载失败，请稍后重试')
+    }
     /**
      * ⚠️ 组件那边会用一个占位屏接"往下滑"，这里让它**退回上一屏**：
      *    给最后一句打 `bounce` 标记，组件据此把 `cur` 退一格再填内容，
@@ -867,7 +874,11 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         }
         if (destroyed || target >= cards.length) {
           if (destroyed) return
-          if (direction === 'up') await bounceEnd({ exhausted: nextCursor === null })
+          /**
+           * ⭐ 这里是**被劫持的那次下滑手势**（用户已经在最后一条上又往下滑）
+           *    ⇒ 只有这里通知"已经刷完"/"加载失败"。
+           */
+          if (direction === 'up') await bounceEnd({ exhausted: nextCursor === null, notify: true })
           return
         }
         await feed(target, { autoplay: true })
