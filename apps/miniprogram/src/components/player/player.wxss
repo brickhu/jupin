@@ -397,7 +397,16 @@
 .sl-ava-img-on {
   opacity: 1;
 }
-.sl-people-t { font-size: 24rpx; opacity: 0.6; }
+/**
+ * ⭐ **「N 人朗读」与底部提示（滑动切句…）必须同字号**（用户 2026-12-08）：
+ *    两处都在屏幕上同时可见，字号一旦不一致整屏就会显得不齐。
+ * ⇒ 只在这里定义一次，底部提示那条规则不再重复写 font-size（见 .dock-hint）。
+ */
+.sl-people-t,
+.dock-hint {
+  font-size: 24rpx;
+}
+.sl-people-t { opacity: 0.6; }
 .sl-people-chev { font-size: 24rpx; opacity: 0.5; }
 .sl-acts { display: flex; align-items: center; gap: 8rpx; }
 /* ⭐ 原声播放时的底部多色渐变光：紫 / 绿 / 蓝三团（颜色由 JS 按当前卡背景算），贴在底边、向上淡出。
@@ -816,7 +825,7 @@
   min-height: 32rpx;
   margin-top: 24rpx;
   text-align: center;
-  font-size: 24rpx;
+  /* ⚠️ 字号不在这里写：与「N 人朗读」共用同一条规则（见文件上方 .sl-people-t, .dock-hint） */
   line-height: 32rpx;
   opacity: 0.5;
 }
