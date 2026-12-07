@@ -13,6 +13,16 @@ import {
 import { newAttemptId, uploadAudio } from '../../lib/api/upload'
 import { newRequestId } from '../../lib/request-id'
 import { playAudioUrl, stopAudio } from '../../lib/audio/play'
+/**
+ * ⚠️ **用户录音统一走 Web Audio 旁路通道**（用户 2026-12-07）：
+ *    与句子标准音共用音频时钟但互不影响；低版本回退到 InnerAudioContext。
+ */
+import {
+  playVoice,
+  setVoiceEndedHandler,
+  stopVoice,
+  webAudioAvailable,
+} from '../../lib/audio/webaudio'
 import {
   clearParticipate,
   loadParticipate,
@@ -565,9 +575,22 @@ Component({
       /** ⭐ 记下这一次播放的序号：取音(1s)期间用户可能已经开始新录音 */
       const seq = ++this.data.scratch.playSeq
       stopAudio()
+      if (webAudioAvailable()) stopVoice()
+      /**
+       * ⭐ 播完回调：Web Audio 用 `onended`；回退路径用 `playAudioUrl` 的第三个参数。
+       *    ⚠️ `playVoice` 只等到"起播成功"，不等整段放完 —— 所以收尾必须走这个回调。
+       */
+      const playOne = async (src: string): Promise<void> => {
+        if (!webAudioAvailable()) {
+          await playAudioUrl(src, '我的录音', onEnded)
+          return
+        }
+        setVoiceEndedHandler(() => onEnded?.())
+        await playVoice(src, 0)
+      }
       try {
         if (cache.audioPath && !cache.submissionId) {
-          await playAudioUrl(cache.audioPath, '我的录音', onEnded)
+          await playOne(cache.audioPath)
           return
         }
         if (cache.submissionId) {
@@ -579,7 +602,7 @@ Component({
             this.showNotice('这一段的录音已经不在了')
             return
           }
-          await playAudioUrl(src, '我的录音', onEnded)
+          await playOne(src)
         }
       } catch (err) {
         /** ⚠️ 播不出来就说一句（本地文件可能已被系统清掉）—— 不要静默 */

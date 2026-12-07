@@ -250,6 +250,103 @@ export function setWebAudioVolume(v: number): void {
   gain.gain.value = Math.max(0, Math.min(1, v))
 }
 
+
+/* ── 旁路通道：用户录音 / 试听（与标准音互不影响，可同时存在）────────────
+ * ⚠️ 为什么不复用上面那一路：标准音与"用户自己的录音"是**两路独立声音**，
+ *    它们各有自己的位置与生命周期；共用一路会出现"播录音把原声停了"或反过来。
+ * ⚠️ 两路共用同一个 WebAudioContext 与解码缓存，但**各自的 source / gain / 时钟**。
+ */
+
+let voiceStatus: WebAudioStatus = 'idle'
+let voiceOffsetMs = 0
+let voiceStartedAt = 0
+let voiceSource: WebAudioSource | null = null
+let voiceGain: WebAudioGain | null = null
+let voiceSrc = ''
+let voiceEnded: (() => void) | null = null
+
+export function setVoiceEndedHandler(cb: (() => void) | null): void {
+  voiceEnded = cb
+}
+
+export function voicePlayerStatus(): WebAudioStatus {
+  return voiceStatus
+}
+
+/** 旁路通道当前位置（毫秒）—— 录音进度条用它 */
+export function voiceElapsedMs(): number {
+  if (voiceStatus === 'playing') {
+    return Math.max(0, voiceOffsetMs + (audioCtx().currentTime - voiceStartedAt) * 1000)
+  }
+  return voiceStatus === 'paused' ? voiceOffsetMs : 0
+}
+
+function stopVoiceSource(): void {
+  if (!voiceSource) return
+  try {
+    voiceSource.onended = null
+    voiceSource.stop()
+  } catch {
+    /* 已经停了 */
+  }
+  voiceSource = null
+}
+
+/** 播用户录音（旁路通道） */
+export async function playVoice(src: string, fromMs = 0): Promise<void> {
+  const buffer = await decodeAudio(src)
+  const ac = audioCtx()
+  stopVoiceSource()
+  if (!voiceGain) {
+    voiceGain = ac.createGain()
+    voiceGain.connect(ac.destination)
+  }
+  const s = ac.createBufferSource()
+  s.buffer = buffer
+  s.connect(voiceGain)
+  voiceOffsetMs = Math.max(0, Math.round(fromMs))
+  voiceStartedAt = ac.currentTime
+  voiceStatus = 'playing'
+  voiceSrc = src
+  s.onended = () => {
+    if (voiceSource !== s) return
+    voiceStatus = 'idle'
+    voiceSource = null
+    voiceOffsetMs = 0
+    voiceEnded?.()
+  }
+  voiceSource = s
+  try {
+    s.start(0, voiceOffsetMs / 1000)
+  } catch (err) {
+    voiceStatus = 'idle'
+    voiceSource = null
+    throw err instanceof Error ? err : new Error('录音播放失败')
+  }
+}
+
+export function pauseVoice(): void {
+  if (voiceStatus !== 'playing') return
+  voiceOffsetMs = voiceElapsedMs()
+  voiceStatus = 'paused'
+  stopVoiceSource()
+}
+
+export async function resumeVoice(): Promise<void> {
+  if (voiceStatus !== 'paused') return
+  const from = voiceOffsetMs
+  const src = voiceSrc
+  if (!src) return
+  await playVoice(src, from)
+}
+
+export function stopVoice(): void {
+  stopVoiceSource()
+  voiceStatus = 'idle'
+  voiceOffsetMs = 0
+  voiceStartedAt = 0
+}
+
 /** 仅供测试/诊断：清空解码缓存 */
 export function __clearWebAudioCache(): void {
   bufferCache.clear()

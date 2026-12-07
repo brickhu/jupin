@@ -1,7 +1,28 @@
 import { formatDuration } from '@jushuo/shared'
 
 import { fetchSubmissionAudio } from '../../lib/api/client'
-import { isAudioPlaying, pauseAudio, playAudioUrl, playbackTime, resumeAudio, stopAudio } from '../../lib/audio/play'
+/**
+ * ⚠️ **用户录音改走 Web Audio 的"旁路通道"**（用户 2026-12-07）。
+ *    它与标准音共用同一个音频时钟与解码缓存，但 source / gain / 位置各自独立 ——
+ *    不会再出现"停标准音把录音也停了"或"两路声音同时响"。
+ *    低版本没有 Web Audio 时回退到原来的 InnerAudioContext 实现。
+ */
+import { playAudioUrl, pauseAudio, resumeAudio, stopAudio, playbackTime } from '../../lib/audio/play'
+import {
+  pauseVoice,
+  playVoice,
+  setVoiceEndedHandler,
+  resumeVoice,
+  stopVoice,
+  voiceElapsedMs,
+  voicePlayerStatus,
+  webAudioAvailable,
+} from '../../lib/audio/webaudio'
+
+/** 旁路通道当前位置（秒） */
+function voiceSeconds(): number {
+  return webAudioAvailable() ? voiceElapsedMs() / 1000 : Math.max(0, playbackTime())
+}
 
 /**
  * ⭐ **播放进度文本**：和 `formatDuration` 的差别只有一个 —— 0 返回 `00:00`。
@@ -83,13 +104,13 @@ Component({
          * ⚠️ 被**外部**停掉（页面切屏 / 打开浮层会调 stopAllSound）时，
          *    播放器已经不在出声了但组件不知道 ⇒ 这里自查一次，回到停止态、显示总时长。
          */
-        if (!isAudioPlaying()) {
+        if (webAudioAvailable() && voicePlayerStatus() === 'idle') {
           this.stopTick()
           this.setData({ state: 'unplay', durationText: this.totalText() })
           this.triggerEvent('playing', { playing: false })
           return
         }
-        const text = progressText(Math.max(0, playbackTime()) * 1000)
+        const text = progressText(Math.max(0, voiceSeconds() * 1000))
         if (text !== this.data.durationText) this.setData({ durationText: text })
       }, 200)
     },
@@ -103,14 +124,19 @@ Component({
 
     stop() {
       this.stopTick()
-      stopAudio()
+      if (webAudioAvailable()) {
+        setVoiceEndedHandler(null)
+        stopVoice()
+      }
+      else stopAudio()
       this.setData({ state: 'unplay', durationText: this.totalText() })
     },
 
     async onTap() {
       // 播放中再点 = **暂停**（停在当前位置，时长停在暂停处）
       if (this.data.state === 'playing') {
-        pauseAudio()
+        if (webAudioAvailable()) pauseVoice()
+        else pauseAudio()
         this.stopTick()
         this.setData({ state: 'paused' })
         this.triggerEvent('playing', { playing: false })
@@ -118,7 +144,8 @@ Component({
       }
       // 暂停中再点 = **继续**（从暂停处接着播，计时器接着走）
       if (this.data.state === 'paused') {
-        resumeAudio()
+        if (webAudioAvailable()) void resumeVoice()
+        else resumeAudio()
         this.setData({ state: 'playing' })
         this.startTick()
         this.triggerEvent('playing', { playing: true })
@@ -146,12 +173,26 @@ Component({
           this.triggerEvent('error', { message: '这段录音已经不在了' })
           return
         }
-        await playAudioUrl(url, '我的录音', () => {
-          /** ⭐ 播完：回到停止态，时长恢复总时长 */
-          this.stopTick()
-          this.setData({ state: 'unplay', durationText: this.totalText() })
-          this.triggerEvent('playing', { playing: false })
-        })
+        if (webAudioAvailable()) {
+          /**
+           * ⭐ 旁路通道播放：自然播完由 `onended` 回调（`setVoiceEndedHandler` 在别处订阅）。
+           * ⚠️ 这里不 await 到"播完"（那要等整段录音）—— 只要起播成功就进入播放态。
+           */
+          /** ⭐ 自然播完：回到停止态、时长恢复总时长（与回退路径同一套收尾） */
+          setVoiceEndedHandler(() => {
+            this.stopTick()
+            this.setData({ state: 'unplay', durationText: this.totalText() })
+            this.triggerEvent('playing', { playing: false })
+          })
+          await playVoice(url, 0)
+        } else {
+          await playAudioUrl(url, '我的录音', () => {
+            /** ⭐ 播完：回到停止态，时长恢复总时长 */
+            this.stopTick()
+            this.setData({ state: 'unplay', durationText: this.totalText() })
+            this.triggerEvent('playing', { playing: false })
+          })
+        }
         this.setData({ state: 'playing', durationText: progressText(0) })
         this.startTick()
         this.triggerEvent('playing', { playing: true })
