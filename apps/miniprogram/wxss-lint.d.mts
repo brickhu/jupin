@@ -23,3 +23,9 @@ export function lintMultilineText(text: string): WxProblem[]
  * 判据刻意收得很紧（先试"连续重复行"时全仓 54 处命中、全是正常的 `</view>`）。
  */
 export function lintDuplicateLine(text: string): WxProblem[]
+/**
+ * ⭐ WXML 专有：**文本里的裸 `<`** 会让整个 WXML 编译失败
+ * （构建只拷贝不编译，所以要在这里拦；开发者工具才会报 unexpected character）。
+ * 标签 / 闭合标签 / 注释、以及**属性表达式**里的 `<` 都合法（energy.wxml 的 `<= 0`）。
+ */
+export function lintWxmlAngleChars(text: string): WxProblem[]

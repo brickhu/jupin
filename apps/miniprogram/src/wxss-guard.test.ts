@@ -3,7 +3,7 @@ import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-import { lintDuplicateLine, lintMultilineText, lintWxSource, type WxProblem } from '../wxss-lint.mjs'
+import { lintDuplicateLine, lintMultilineText, lintWxSource, lintWxmlAngleChars, type WxProblem } from '../wxss-lint.mjs'
 
 const SRC = fileURLToPath(new URL('.', import.meta.url))
 
@@ -135,5 +135,28 @@ describe('lintDuplicateLine —— 编辑残留的重复行', () => {
   it('⚠️ 注释里的重复行 ⇒ 不报（注释先被剥成空格）', () => {
     const inComment = ['<!--', 'wx:if="{{x}}">', 'wx:if="{{x}}">', '-->'].join('\n')
     expect(lintDuplicateLine(inComment)).toEqual([])
+  })
+})
+
+describe('lintWxmlAngleChars —— 文本里的裸 < 会让整个 WXML 编译失败', () => {
+  it('比较符号写成 <-4 ⇒ 报', () => {
+    expect(lintWxmlAngleChars('<text>gwpp <-4 判读错</text>')).toHaveLength(1)
+  })
+
+  it('标签 / 闭合标签 / 注释里的 < 都不算', () => {
+    const ok = [
+      '<!-- <text>这个示例在注释里 -->',
+      '<view><text>正常文案</text></view>',
+      '<view class="a" />',
+    ].join('\n')
+    expect(lintWxmlAngleChars(ok)).toEqual([])
+  })
+
+  it('属性表达式里的 < 是合法的（energy.wxml 的 cookieNeed <= 0）', () => {
+    expect(lintWxmlAngleChars('<view wx:elif="{{cookieNeed <= 0}}">已满</view>')).toEqual([])
+  })
+
+  it('文本里用 {{}} 包着的 < 也报（编译期照样炸）', () => {
+    expect(lintWxmlAngleChars('<text>{{a < b}}</text>')).toHaveLength(1)
   })
 })

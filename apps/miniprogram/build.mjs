@@ -28,7 +28,7 @@ import unoConfig, {
   escapeWxml,
   makeEscapeMap,
 } from './uno.config.mjs'
-import { lintDuplicateLine, lintMultilineText, lintWxSource } from './wxss-lint.mjs'
+import { lintDuplicateLine, lintMultilineText, lintWxSource, lintWxmlAngleChars } from './wxss-lint.mjs'
 import { missingHandlers } from './wxml-handlers.mjs'
 
 /**
@@ -475,6 +475,10 @@ async function assertWxSourceValid() {
       for (const p of lintDuplicateLine(text)) {
         bad.push(relative(SRC, file) + ':' + p.line + '  →  ' + p.what)
       }
+      /** ⭐ 裸的 `<` 会让整个 WXML 编译失败（构建期查不出来，开发者工具才炸） */
+      for (const p of lintWxmlAngleChars(text)) {
+        bad.push(relative(SRC, file) + ':' + p.line + '  →  ' + p.what)
+      }
     }
   }
   if (bad.length > 0) {
@@ -483,7 +487,7 @@ async function assertWxSourceValid() {
     console.error('')
     console.error('   改法：反引号用「」代替；注释块的开头结尾要成对；')
     console.error('         <text> 的内容要紧贴标签（别另起一行，<text> 保留换行）；')
-    console.error('         删掉重复的那一行。')
+    console.error('         文本里的比较符号写成「低于 / 大于」；删掉重复的那一行。')
     process.exit(1)
   }
 }

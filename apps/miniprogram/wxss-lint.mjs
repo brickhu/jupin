@@ -207,3 +207,50 @@ export function lintDuplicateLine(text) {
   }
   return problems
 }
+
+/**
+ * ⭐ WXML 专有：**文本里不许出现裸的 `<`**。
+ *
+ * ⚠️⚠️ 它不是"写法不好看"，是**整个页面编译失败**：
+ *     把 `gwpp < -4` 写成 <text> 的文案，编译器会把 `<` 当成标签开头，
+ *     报 `unexpected character` —— 而**构建期一路绿灯**（构建只拷贝，不编译 WXML），
+ *     直到打开开发者工具那一刻才炸。
+ * ⇒ 判据：`<` 后面只允许 字母 / `/` / `!`（标签、闭合标签、注释）。
+ *    比较符号写成「低于 / 大于」，或用 &lt;。
+ * ⚠️ 只查**剥掉注释之后**的文本：注释里举例写 `<text>` 到处都是（见 stripComments）。
+ */
+export function lintWxmlAngleChars(text) {
+  const problems = []
+  const lines = stripComments(text).split(NEWLINE)
+  /**
+   * ⚠️ 必须区分「在标签里」和「在文本里」—— 同一条判据在两边不一样：
+   *    · 标签里（属性值的 `{{ }}` 中）写 `<` 是**合法**的：
+   *      真实的 `energy.wxml` 就有 `wx:elif="{{cookieNeed <= 0}}"`，页面上跑得好好的；
+   *    · 文本里写 `<` 才会让编译器把整段当成标签，报 unexpected character。
+   *    一律禁掉的话，第一条就把正常代码判死（构建被自己拦下）。
+   */
+  let inTag = false
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    for (let j = 0; j < line.length; j++) {
+      const c = line[j]
+      if (inTag) {
+        if (c === GT) inTag = false
+        continue
+      }
+      if (c !== LT) continue
+      const next = line[j + 1] || ''
+      if (/[a-zA-Z/!]/.test(next)) {
+        inTag = true
+        j += 1
+        continue
+      }
+      problems.push({
+        line: i + 1,
+        what: '文本里有一个裸的 <（编译器会当成标签开头，整个 WXML 编译失败）',
+      })
+      break
+    }
+  }
+  return problems
+}

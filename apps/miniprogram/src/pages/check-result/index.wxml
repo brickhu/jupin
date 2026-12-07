@@ -73,7 +73,7 @@
       </view>
 
       <view wx:if="{{activeWord.phones.length}}" class="mt-6">
-        <text class="cw-sec-t">音素（讯飞音标，括号内为 gwpp，<-4 判读错）</text>
+        <text class="cw-sec-t">音素（讯飞音标，括号内为 gwpp，低于 -4 判读错）</text>
         <view class="flex flex-wrap mt-2">
           <view wx:for="{{activeWord.phones}}" wx:key="index" class="cw-phone {{item.bad ? 'cw-phone-bad' : ''}}">
             <text class="cw-phone-t">{{item.text}}</text>
