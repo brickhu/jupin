@@ -824,6 +824,11 @@ Component({
     applyBrowsing(info: PlayItemInfo | null): void {
       const s = this.data.scratch
       if (!info) return
+      /** [diag] 临时：冷启动（分享卡片）进来时组件到底有没有"切开" */
+      console.info(
+        '[diag] browsing id=' + info.articleId + ' slides=' + this.data.slides.length +
+          ' cur=' + this.data.cur + ' lock=' + (this.data.swiperLocked ? 1 : 0) + ' phase=' + this.data.phase,
+      )
       /** ⭐ 内容到了 ⇒ 清掉错误态并解锁（这两项只在 loading 期间有意义） */
       if (this.data.sentenceError || this.data.swiperLocked) {
         this.setData({ sentenceError: '', swiperLocked: false })
@@ -1555,6 +1560,8 @@ Component({
     onSwiperChange(e: WechatMiniprogram.CustomEvent<{ current: number }>): void {
       const s = this.data.scratch
       const active = Number(e.detail.current)
+      /** [diag] 临时：手势有没有到达组件（没有这行 = 手势被 disable-touch 挡了） */
+      console.info('[diag] swiperchange active=' + active + ' cur=' + this.data.cur + ' slides=' + this.data.slides.length)
       const prev = this.data.cur
       if (!Number.isFinite(active) || active === prev) return
       /**
