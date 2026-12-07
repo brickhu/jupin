@@ -733,7 +733,15 @@ Page({
     const player = this.selectComponent('#player') as unknown as PlayerHandle | null
     player?.pause?.()
     const controller = this.data.scratch.controller
-    if (controller) return controller.shareInfo()
+    if (controller) {
+      const info = controller.shareInfo()
+      /**
+       * ⭐ 临时诊断（用户 2026-12-07：分享标题没变成挑战宣言）：
+       *    点一次分享，控制台会打这一行 —— 定位完删掉。
+       */
+      console.info('[share] title=' + JSON.stringify(info.title) + ' path=' + info.path)
+      return info
+    }
     return { title: BRAND.name + ' · 每天读一句，AI 给你打分', path: '/pages/index/index' }
   },
 })

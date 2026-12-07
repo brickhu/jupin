@@ -1725,7 +1725,11 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
        *    设计口径（见 `ArticleDetail.challenge` 的注释）：客户端拼成「朗读挑战：」+ challenge；
        *    老句子没有 challenge ⇒ 退回正文，不能分享出空标题。
        */
-      const challenge = String(info.challenge || '').trim()
+      /**
+       * ⚠️ 两道来源：优先用喂给组件的合同对象；它万一没有（老的调用路径），
+       *    退回控制器自己留的那份详情（`currentDetail`）。
+       */
+      const challenge = String(info.challenge || currentDetail?.challenge || '').trim()
       return {
         title: challenge ? '朗读挑战：' + challenge : info.text,
         path: '/pages/index/index?articleId=' + info.articleId,
