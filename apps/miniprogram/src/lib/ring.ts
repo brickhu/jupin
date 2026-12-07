@@ -22,11 +22,12 @@ function b64(input: string): string {
 }
 
 /**
- * @param pct   0–100
- * @param color 进度弧的颜色（底环固定为同色 14% 透明）
- * @param size  viewBox 边长（默认 72；显示尺寸由 WXSS 决定）
+ * @param pct        0–100
+ * @param color      进度弧的颜色
+ * @param size       viewBox 边长（默认 72；显示尺寸由 WXSS 决定）
+ * @param trackColor 底环颜色（**不再做透明度**，用户 2026-12-08：直接用主题文字色）
  */
-export function ringDataUri(pct: number, color = '#2b142c', size = 72): string {
+export function ringDataUri(pct: number, color = '#2b142c', size = 72, trackColor = color): string {
   const p = Math.max(0, Math.min(100, Math.round(pct)))
   /**
    * 环宽按画布比例给：比例取 **0.085**（用户 2026-12-08：能量环厚度适当减小）。
@@ -49,7 +50,7 @@ export function ringDataUri(pct: number, color = '#2b142c', size = 72): string {
       : ''
   const svg =
     '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '">' +
-    '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="' + color + '" stroke-opacity="0.22" stroke-width="' + stroke + '"/>' +
+    '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="' + trackColor + '" stroke-width="' + stroke + '"/>' +
     progress +
     '</svg>'
   return 'data:image/svg+xml;base64,' + b64(svg)

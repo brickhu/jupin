@@ -84,7 +84,8 @@ Component({
       type: Number,
       value: -1,
       observer(v: number) {
-        this.setData({ ringSrc: v >= 0 ? ringDataUri(v, '#8b5cf6') : '' })
+        this.data.ringPctCache = v
+        this.renderRing()
       },
     },
     /** ⭐ 头像右边的小字（如 `5🔥` = 连战天数） */
@@ -116,10 +117,24 @@ Component({
      *      以前它们写死 `var(--tk-page-on)`，在句子主题背景上和标题不同色。
      *    不传 ⇒ 退回系统前景色（其它页面行为不变）。
      */
-    fg: { type: String, value: '' },
+    /**
+     * ⭐ 导航前景色（首页 = 句子主题的文字色）。
+     * ⚠️ 能量环的**底环**就是它（不做透明度），所以 fg 变了必须重画环。
+     */
+    fg: {
+      type: String,
+      value: '',
+      observer() {
+        this.renderRing()
+      },
+    },
   },
 
   data: {
+    /** ⭐ 最近一次的进度（环的渲染参数，fg 变化时要用它重画） */
+    ringPctCache: -1,
+    /** ⭐ 能量环的 data URI 图片（空 = 不画） */
+    ringSrc: '',
     // 下面四个由 getNavMetrics() 在 attached 里填，初值只是为了让首帧有个形状
     statusBarHeight: 20,
     barHeight: 44,
@@ -200,6 +215,20 @@ Component({
   },
 
   methods: {
+    /**
+     * ⭐ **按当前进度 + 当前前景色重画能量环**（用户 2026-12-08：底环直接用主题文字色）。
+     * ⚠️ 进度弧固定紫色 #8b5cf6；底环 = 导航前景色（首页即句子主题的文字色）。
+     */
+    renderRing(): void {
+      const pct = Number(this.data.ringPctCache)
+      if (!(pct >= 0)) {
+        if (this.data.ringSrc) this.setData({ ringSrc: '' })
+        return
+      }
+      const trackColor = this.data.fg || '#131311'
+      this.setData({ ringSrc: ringDataUri(pct, '#8b5cf6', 72, trackColor) })
+    },
+
     /** ⚠️ 环形进度用 canvas（真机不渲染 SVG data URI、也不支持 conic-gradient） */
     drawRing() {
       this.createSelectorQuery()
