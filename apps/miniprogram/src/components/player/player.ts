@@ -248,6 +248,8 @@ function newScratch() {
     followTimer: null as ReturnType<typeof setInterval> | null,
     /** ⭐ 错误态延迟确认的定时器（见订阅里的说明） */
     errorTimer: null as ReturnType<typeof setTimeout> | null,
+    /** ⭐ slide 的唯一 key 自增序号（见 nextSlideKey） */
+    slideSeq: 0,
     /** ⭐ 外部提前调 `play()` 时先记下位置，等这一屏切开再真播（见 play 的说明） */
     pendingPlayFrom: null as number | null,
     /** ⭐ 手指是否还在屏上：`transition` 只在 true 时对外报 touchmove（见 onFeedTransition） */
@@ -925,6 +927,8 @@ Component({
         bounce && this.data.cur > 0 && !list[this.data.cur]?.articleId ? this.data.cur - 1 : this.data.cur
       const at = Math.min(curBase, Math.max(0, list.length - 1))
       const slide = this.buildSlide(info)
+      /** ⚠️ 唯一 key（见 nextSlideKey）：articleId 可能重复出现 */
+      slide.key = this.nextSlideKey()
       /**
        * ⭐ **内容没变就不要重写这一屏**（用户 2026-12-07：降低重渲染）。
        *    次要数据晚到（收藏 / 人数 / 头像 / 统计）会再走一次 `applyInfoToCurrent`，
@@ -1918,12 +1922,25 @@ Component({
     },
 
     /** 当前这一屏的占位（等外部回包的 loading 屏） */
+    /**
+     * ⭐ **生成一个唯一的 slide key**（用户 2026-12-07：`wx:key` 重复告警）。
+     *
+     * ⚠️ 不能拿 `articleId` 当 key：刷完弹回时"最后一句"会同时出现在两个 slide 上；
+     *    占位屏也都共用 `__placeholder__` ⇒ `wx:key` 重复（告警 + diff 可能认错节点）。
+     * ⇒ 用一个自增序号，保证任何时刻所有 slide 的 key 都不同。
+     */
+    nextSlideKey(): string {
+      const s = this.data.scratch
+      s.slideSeq += 1
+      return 's' + s.slideSeq
+    },
+
     newPlaceholder(): Slide {
       const theme = this.data.scratch.item?.theme ?? { bg: '#ffffff', fg: '#131311' }
       return {
         ...blankSlide(),
         kind: 'story',
-        key: '__placeholder__',
+        key: this.nextSlideKey(),
         articleId: '',
         loading: true,
         bg: theme.bg,
