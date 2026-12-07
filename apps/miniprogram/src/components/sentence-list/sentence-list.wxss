@@ -12,6 +12,15 @@
 }
 
 /**
+ * ⭐ 列表的左右内边距（24rpx）—— 放在 scroll-view 的**内层**，不写在 scroll-view 上。
+ *    ⚠️ Skyline 的 scroll-view（type="list"）上 padding 不可靠：写在那里卡片照样贴边。
+ */
+.sl-pad {
+  padding: 0 24rpx;
+  box-sizing: border-box;
+}
+
+/**
  * 列表底部（「正在加载… / 上拉加载更多 / 没有更多了」）的安全区内边距。
  *
  * ⚠️ 这是原子类表达不了的一类：要给 iPhone 底部那条 Home Indicator 让出位置。
