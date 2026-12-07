@@ -728,6 +728,17 @@ Component({
       if (this.data.phase !== phase) {
         this.setData({ phase })
         if (phase === 'idle') this.clearCheckView()
+        /**
+         * ⚠️⚠️ **从浏览态进入覆盖态（录音 / 已录 / 检测中 / pb）时，直接 `stop()` 而不是 `pause()`**
+         *    （用户 2026-12-07）。
+         *
+         * `pause()` 会把"读到第几个词"冻在中间：覆盖态下的句子就成了
+         * **一半高亮、一半半透明**（因为减淡是按 `activeWord` 逐词算的）。
+         * 覆盖态展示的是"整句 + 音标 + 操作"，需要的是**统一的完成态**：
+         * 所有词一样亮 ⇒ 只能 `stop()`（位置清零、`activeWord` 清掉）。
+         * ⚠️ 反过来（覆盖态 → 浏览态）由控制器负责重新起播，不在组件里猜。
+         */
+        if (phase !== 'idle') stopPlayer()
       }
     },
 
