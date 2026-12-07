@@ -640,8 +640,27 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         }
       }
       if (cards.length > before) return feed(at, opts)
-      /** ⚠️ 还有下一页 = 是拿取失败，不是刷完 */
-      await bounceEnd({ exhausted: nextCursor === null })
+      /**
+       * ⭐⭐ **还有下一页但这次没拿到 ⇒ 停在"加载失败"页**（用户 2026-12-07：
+       *    34 条只刷到 20 几条 —— 因为这里原来直接 toast + 弹回，用户就再也过不去了）。
+       *    · 不清列表、不换句：把失败写进这一屏的 `loadError`，组件画「加载失败 + 重试」；
+       *    · 重试走 `failedAt` ⇒ `feed()` 会再次 `loadMore()`（翻页），而不是"重新从头拉"。
+       */
+      if (nextCursor !== null) {
+        loading = false
+        failedAt = at
+        const errItem = current ? { ...current, loadError: '加载失败' } : null
+        if (errItem) {
+          current = errItem
+          setProps({ playItemInfo: errItem, playerState: 'loading', feedError: '', feedDetail: '' })
+          playerState = 'loading'
+        } else {
+          setProps({ feedError: '加载失败', feedDetail: '网络不太好，点重试再拉一次' })
+        }
+        return
+      }
+      /** ⚠️ 真的没有下一页了 ⇒ 弹回最后一条 */
+      await bounceEnd({ exhausted: true })
       return
     }
     index = at
