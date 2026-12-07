@@ -5,7 +5,11 @@
      （标签页开着 Skyline；收藏页仍是 WebView）。
   ⚠️ 首屏骨架 / 空态 / 错误态 / 行列表是四个互斥分支，别再长第五种。
 -->
-<scroll-view type="list" scroll-y style="height:{{height}}" lower-threshold="{{120}}"
+<!--
+  ⭐ 左右内边距写在这里（px-3 = 24rpx），而不是让两个页面各自加：
+     收藏页与标签页共用同一个列表，卡片到屏幕边缘的距离必须一致。
+-->
+<scroll-view class="px-3" type="list" scroll-y style="height:{{height}}" lower-threshold="{{120}}"
              bindscrolltolower="onScrollToLower">
 
   <!-- ① 首屏：一行都还没有、且请求在飞 ⇒ 骨架（形状与卡片一致） -->
