@@ -262,6 +262,8 @@ function newScratch() {
     lastTapAt: 0,
     /** 候选单击（等一等看是不是双击第一下）的定时器；双击时清掉 */
     tapTimer: null as ReturnType<typeof setTimeout> | null,
+    /** 长按触发时刻：此后 ~600ms 内的 tap 都是长按的尾巴，直接忽略 */
+    suppressTapAt: 0,
     /** 外部刚喂进来的"这一句"（state='loading' 时先收着，等 browsing 再切开） */
     pendingItem: null as PlayItemInfo | null,
     /** 当前这一屏对应的完整信息（播放 / 点词 / pb 都读它） */
@@ -1733,6 +1735,13 @@ Component({
      *    延迟窗口 260ms 小于双击判定 350ms，所以双击一定能抢在单击执行前取消它。
      */
     onSlideTap(): void {
+      /** ⚠️ 长按会补一个 tap：它是"看释义"的尾巴，不能顺带暂停/收藏 */
+      const st = this.data.scratch
+      if (Date.now() - st.suppressTapAt < 600) {
+        st.suppressTapAt = 0
+        this.clearPendingTap()
+        return
+      }
       if (this.noteTap()) {
         this.toggleFavByDoubleTap()
         return
@@ -1784,25 +1793,20 @@ Component({
       this.emitStateChange({ kind: 'retry', stage: 'sentence', articleId: info.articleId })
     },
 
-    /** ⭐ 点词 ⇒ 报 `wordtap`（词卡 / 逐词结果抽屉都是页面弹窗） */
-    onWordTap(e: WechatMiniprogram.TouchEvent): void {
+    /**
+     * ⭐⭐ **长按单词 ⇒ 看释义**（用户 2026-12-08：单击词块改为"播放/暂停"）。
+     *
+     * 词块上**不再挂 tap**（之前的 catchtap 会截住冒泡，导致点词 ≠ 点空白）：
+     *   · 单击 / 双击 ⇒ 冒泡到 `.sl` 的 `onSlideTap`（播放暂停 / 收藏），与空白处**完全一致**；
+     *   · 长按 ⇒ 这里报 `wordtap`，页面弹词卡（释义 + 发音）。
+     *
+     * ⚠️ 长按之后微信仍会补一个 tap ⇒ 用 `suppressTapAt` 让 `onSlideTap` 忽略它，
+     *    否则"看释义"的同时会把播放暂停掉。
+     */
+    onWordLongPress(e: WechatMiniprogram.TouchEvent): void {
       const info = this.data.scratch.item
       if (!info || info.ending) return
-      /**
-       * ⚠️ **播放中点词也要能打开词卡**（用户 2026-12-07）。
-       *    这里原来有一条"正在播这一句且未暂停 ⇒ 直接 return"的守卫，
-       *    换成 Web Audio 后，播放期间"这一句在播"的判据几乎总是成立 ⇒ 点词永远被吞掉。
-       *    点词与播放是两件事，不该互相屏蔽；`catchtap` 已经阻止冒泡到"暂停/继续"。
-       */
-      /**
-       * ⭐ **双击 = 收藏 / 取消收藏**（用户 2026-12-08，整屏正文通用）：
-       *    单击词块还是"发这个词的音"（立即）；第二下（< 350ms）不再发音、改为切收藏，
-       *    并清掉空白处那次"候选单击"（不能顺带暂停）。
-       */
-      if (this.noteTap()) {
-        this.toggleFavByDoubleTap()
-        return
-      }
+      this.data.scratch.suppressTapAt = Date.now()
       const wi = Number(e.currentTarget.dataset.wi)
       const raw = (info.words.length > 0 ? info.words : plainWordsOf(info.text))[wi] ?? ''
       if (!raw) return
