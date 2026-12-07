@@ -909,7 +909,13 @@ Component({
         !!prevSlide &&
         prevSlide.articleId === info.articleId &&
         prevSlide.text === info.text &&
-        prevSlide.words.length === slide.words.length
+        prevSlide.words.length === slide.words.length &&
+        /**
+         * ⚠️⚠️ **头像堆栈也算内容**（用户 2026-12-07：浏览态头像变成空白占位）。
+         *    头像来自"参与人数"那次异步回包（晚于正文到达）——
+         *    如果只比正文/词数，就会判成"没变"而跳过写 slide ⇒ 头像永远不更新。
+         */
+        (prevSlide.avaItems ?? []).join('|') === (slide.avaItems ?? []).join('|')
       /**
        * ⚠️⚠️ **"是否等音频"必须和"内容落下"在同一次 setData 里决定**（用户 2026-12-07：
        *    切到句 2 时先闪现正文 0.1s、再跳到 loading）。
