@@ -103,7 +103,7 @@
 
   <!-- ⭐ 分类选择（导航标题下拉）：全部 + 标签名录 -->
   <!-- ⭐ 与用户面板同一个 Skyline 抽屉外壳：顶部灰条可拖动关闭 -->
-  <bottom-sheet show="{{catVisible}}" bind:close="onCloseCategory">
+  <bottom-sheet show="{{catVisible}}" max-height="92vh" bind:close="onCloseCategory">
     <view class="cat">
       <!-- ⭐ 搜索短句（入口先占位；搜索接口未上线时给出明确提示，不做死输入框） -->
       <view class="cat-search">
@@ -117,7 +117,7 @@
         <text wx:if="{{category}}" class="cat-reset" bindtap="onClearCategory">全部</text>
       </view>
 
-      <scroll-view scroll-y show-scrollbar="{{false}}" class="cat-list">
+      <view class="cat-body">
         <!-- ⭐ 12 个共鸣分类：3 列卡片（固定 emoji，不显示 count） -->
         <view class="cat-grid">
           <view wx:for="{{cats}}" wx:key="tag" wx:for-item="c"
@@ -148,7 +148,7 @@
             <ui-icon class="cat-link-arrow" name="mdi:chevron-right" />
           </view>
         </view>
-      </scroll-view>
+      </view>
     </view>
   </bottom-sheet>
 

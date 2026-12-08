@@ -8,7 +8,7 @@
 <view class="bs-layer" wx:if="{{mounted}}">
   <view class="bs-mask {{entered ? 'bs-mask-on' : ''}}" bindtap="onMaskTap" catchtouchmove="noop"></view>
 
-  <view class="bs-panel {{entered ? 'bs-panel-on' : ''}}" style="{{topStyle}}{{panelStyle}}" catchtap="noop" catchtouchmove="noop">
+  <view class="bs-panel {{entered ? 'bs-panel-on' : ''}}" style="{{panelStyle}}{{topStyle}}{{topStyle ? '' : 'max-height:' + maxHeight}}" catchtap="noop" catchtouchmove="noop">
     <view wx:if="{{grab}}" class="bs-grab" bindtap="onClose"
           bindtouchstart="onGrabStart" bindtouchmove="onGrabMove"
           bindtouchend="onGrabEnd" bindtouchcancel="onGrabEnd"></view>

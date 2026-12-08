@@ -57,6 +57,11 @@ Component({
     },
     /** 顶部灰色拖拽块（用户面板要；录音面板不要） */
     grab: { type: Boolean, value: true },
+    /**
+     * 面板最大高度（CSS 值）—— 默认 78vh；分类面板内容多，传 92vh 让它随内容撑高。
+     * ⚠️ `top` > 0 时（录音面板固定顶边）会强制 `max-height:none`，不再用这个值。
+     */
+    maxHeight: { type: String, value: '78vh' },
     /** 点遮罩能不能关（录音过程中必须关掉，否则一碰遮罩就把录音面板收了） */
     closable: { type: Boolean, value: true },
     /** >0 时固定顶边（px），高度 = 顶边到底部；录音面板用它贴在胶囊下方 */
