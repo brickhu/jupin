@@ -131,6 +131,16 @@
   -->
   <view wx:if="{{phase !== 'idle'}}" class="swipe-block" catchtouchmove="noop" bindtap="onBlankTap"></view>
 
+  <!--
+    -- 给改代码的人 --
+    ⭐⭐ **loading 期间的滑屏拦截层**（用户 2026-12-08：loading 不要支持上下滑）。
+    ⚠️ 只靠 swiper 的 disable-touch 在真机上不可靠（本文件上面那条注释也记着这件事），
+       所以这里用 catchtouchmove 实体拦截：手指怎么划都到不了 swiper。
+    ⚠️ 只在"锁着且没有错误态"时盖：加载失败 / 超时（loadError）时 swiperLocked 已解开，
+       这一屏是可滑动的普通内容，不能盖住。
+  -->
+  <view wx:if="{{swiperLocked && !sentenceError}}" class="swipe-block" catchtouchmove="noop" catchtap="noop"></view>
+
   <!-- ⭐ 录音中：底部多重渐变光，亮度跟说话强度（recLevel）走 -->
   <view wx:if="{{phase === 'recording' && recLevel > 0.02}}" class="rec-glow" style="--rec-level:{{recLevel}}"></view>
   <!--
