@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto'
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
-import { and, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, count, desc, eq, gt, inArray, isNotNull, sql } from 'drizzle-orm'
 import {
   DEFAULT_LANG,
   ENVELOPE_FRAME_MS,
@@ -703,6 +703,13 @@ const adminRepairTimesRoute = createRoute({
             data: z.object({
               applied: z.boolean(),
               shifted: z.number().int(),
+              samples: z.array(
+                z.object({
+                  id: z.string(),
+                  createdAt: z.string(),
+                  scoredAt: z.string().nullable(),
+                }),
+              ),
               streakUsers: z.number().int(),
               participations: z.object({
                 computed: z.number().int(),
@@ -725,21 +732,36 @@ adminRoutes.openapi(adminRepairTimesRoute, async (c) => {
   const body = (c.req.valid('json') ?? {}) as { apply?: boolean }
   const apply = body.apply === true
 
-  /** ① 找出"被写偏"的提交：created_at 比 scored_at 还晚 1 小时以上 */
-  const [countRow] = (await db.execute(
-    sql`SELECT COUNT(*) AS n FROM submissions
-        WHERE scored_at IS NOT NULL
-          AND created_at > DATE_ADD(scored_at, INTERVAL 1 HOUR)`,
-  )) as unknown as [{ n: number | string }]
+  /**
+   * ① 找出"被写偏"的提交：created_at 比 scored_at 还晚 1 小时以上。
+   * ⚠️ 用 drizzle 的条件构造（不是裸 db.execute）：裸执行返回的 [rows, fields] 形状
+   *    在不同驱动下不一致，算出来的计数会静默变 0（这个接口第一版就是这么错的）。
+   */
+  const inverted = and(
+    isNotNull(submissions.scoredAt),
+    gt(submissions.createdAt, sql`DATE_ADD(${submissions.scoredAt}, INTERVAL 1 HOUR)`),
+  )
+  const [countRow] = await db
+    .select({ n: count() })
+    .from(submissions)
+    .where(inverted)
   const shifted = Number(countRow?.n ?? 0)
   if (apply && shifted > 0) {
-    await db.execute(
-      sql`UPDATE submissions
-          SET created_at = DATE_SUB(created_at, INTERVAL 8 HOUR)
-          WHERE scored_at IS NOT NULL
-            AND created_at > DATE_ADD(scored_at, INTERVAL 1 HOUR)`,
-    )
+    await db
+      .update(submissions)
+      .set({ createdAt: sql`DATE_SUB(${submissions.createdAt}, INTERVAL 8 HOUR)` })
+      .where(inverted)
   }
+  /** 诊断样本：latest 几条的 created_at / scored_at 原样（带日期格式，方便人眼看） */
+  const samples = await db
+    .select({
+      id: submissions.id,
+      createdAt: sql<string>`DATE_FORMAT(${submissions.createdAt}, '%Y-%m-%d %H:%i:%s')`,
+      scoredAt: sql<string | null>`DATE_FORMAT(${submissions.scoredAt}, '%Y-%m-%d %H:%i:%s')`,
+    })
+    .from(submissions)
+    .orderBy(desc(submissions.createdAt))
+    .limit(4)
 
   /** ② 重算连战状态：按"每个用户有分的提交日期"重放 applyRead */
   let streakUsers = 0
@@ -782,6 +804,7 @@ adminRoutes.openapi(adminRepairTimesRoute, async (c) => {
       data: {
         applied: apply,
         shifted,
+        samples,
         streakUsers,
         participations: {
           computed: r.computed,
