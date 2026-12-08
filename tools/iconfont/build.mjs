@@ -71,7 +71,8 @@ const ICONS = [
     file: 'arrow-left.svg',
     use: '返回（导航栏 / recorded 与 pb 底部左侧按钮；图标来自 .icons.json）',
   },
-  { name: 'local:leaderboard', file: 'leaderboard.svg', use: '句子屏 排行榜（图标来自 .icons.json）' },
+  { name: 'local:leaderboard', file: 'leaderboard.svg', use: '句子屏 排行榜 / 首页分类面板「用户排行榜」（图标来自 .icons.json）' },
+  { name: 'local:search', file: 'search.svg', use: '首页导航标题后的搜索入口（图标来自 .icons.json）' },
   { name: 'local:stop-fill', file: 'stop.svg', use: '录音中「结束录音」（图标来自 .icons.json，避免与 mdi:stop 撞名）' },
   { name: 'local:yes', file: 'yes.svg', use: '已录态「提交检测口语」（图标来自 .icons.json）' },
   { name: 'local:ai', file: 'ai.svg', use: '待确认测评胶囊左侧（AI；图标来自 .icons.json）' },
@@ -113,8 +114,6 @@ const ICONS = [
   { name: 'mdi:magnify', use: '标签页 搜索框左侧的放大镜' },
   { name: 'mdi:close', use: '标签页 清空搜索' },
   { name: 'mdi:tag-outline', use: '首页「看全部标签」入口' },
-  { name: 'mdi:account-group-outline', use: '首页分类面板「用户排行榜」' },
-  { name: 'mdi:information-outline', use: '首页分类面板「关于句拼」' },
 
   // ⭐ 收藏按钮的两个状态（用户 2026-09 指定）：空心 = 未收藏、实心 = 已收藏。
   //    ⚠️⚠️ 这是 Clarity 的 **favorite-***，它画的是**五角星（★）**，不是心 ——

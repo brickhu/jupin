@@ -107,7 +107,7 @@
     <view class="cat">
       <!-- ⭐ 搜索短句（入口先占位；搜索接口未上线时给出明确提示，不做死输入框） -->
       <view class="cat-search">
-        <ui-icon class="cat-search-ic" name="mdi:magnify" />
+        <ui-icon class="cat-search-ic" name="local:search" />
         <input class="cat-search-in" placeholder="搜索短句" placeholder-class="cat-search-ph"
                confirm-type="search" bindconfirm="onSearchShort" />
       </view>
@@ -133,17 +133,17 @@
         <view class="cat-other">
           <text class="cat-other-title">其它</text>
           <view class="cat-link" bindtap="onOpenLeaderboard">
-            <ui-icon class="cat-link-ic" name="mdi:account-group-outline" />
+            <ui-icon class="cat-link-ic" name="local:leaderboard" />
             <text class="cat-link-t">用户排行榜</text>
             <ui-icon class="cat-link-arrow" name="mdi:chevron-right" />
           </view>
           <view class="cat-link" bindtap="onOpenFaq">
-            <ui-icon class="cat-link-ic" name="mdi:help-circle-outline" />
+            <ui-icon class="cat-link-ic" name="local:info" />
             <text class="cat-link-t">常见问题</text>
             <ui-icon class="cat-link-arrow" name="mdi:chevron-right" />
           </view>
           <view class="cat-link" bindtap="onOpenAbout">
-            <ui-icon class="cat-link-ic" name="mdi:information-outline" />
+            <ui-icon class="cat-link-ic" name="local:info" />
             <text class="cat-link-t">关于句拼</text>
             <ui-icon class="cat-link-arrow" name="mdi:chevron-right" />
           </view>
