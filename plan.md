@@ -1177,7 +1177,7 @@
   · 数据：`ArticleDetail.links`（长度 = words−1，空串 = 不连）→ `PlayItemInfo.links` → Slide；
   · 只在 **recording** 态、`links[index]` 非空时显示；绝对定位居中在两词空隙，**不占布局**；
   · 不改词块高度 / 换行；竞技场录音面板（recorder）本轮不做。
-  · 弧线宽 **0.3em**、高 2px、1px 描边（用户 2026-12-08 定的尺寸）。
+  · 弧线宽 **0.3em**、高 **0.15em**、1px 描边；**中线对齐下划线**（盒子底边上移半个高度）。
   **做完的标志**：连读处出现 1px 弧线、不连处没有；`pnpm --filter @jushuo/miniprogram build` 绿。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是

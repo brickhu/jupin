@@ -118,11 +118,16 @@
   margin-left: 0.15em;
   bottom: -0.02em;
   transform: translateX(-50%);
-  /* 弧线宽度 0.3em（用户 2026-12-08）：只占词间空隙中间一点，不压到字 */
+  /* 弧线尺寸（用户 2026-12-08）：宽 0.3em、高 0.15em，只占空隙中间一点 */
   width: 0.3em;
-  height: 2px;
+  height: 0.15em;
   border-bottom: 1px solid currentColor;
   border-radius: 0 0 50% 50%;
+  /**
+   * ⚠️ 弧线**中线**对齐下划线那条线（= 两个词之间空格的底边中线）：
+   *    盒子底边上移半个高度，弧顶和弧底就围绕下划线上下对称。
+   */
+  bottom: -0.075em;
   opacity: 0.5;
 }
 .sl-word {
