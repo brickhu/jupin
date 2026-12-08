@@ -49,7 +49,8 @@
     "docker:audio:apply": "docker compose exec -T -e FISH_PROXY_URL=socks5://host.docker.internal:1081 api npx tsx tools/generate-standard-audio.ts --apply",
     "docker:timing": "docker compose exec -T api npx tsx tools/dump-audio-timings.ts --apply",
     "audio:envelope": "node tools/backfill-envelopes.mjs",
-    "audio:timing": "tsx tools/backfill-timings.ts"
+    "audio:timing": "tsx tools/backfill-timings.ts",
+    "tips:backfill": "tsx tools/backfill-tips.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
