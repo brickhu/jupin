@@ -42,6 +42,8 @@ export const MAX_RESONANCE_TAGS = 1
 export interface TagDef {
   /** 标签字面量（必须逐字一致，不允许同义词） */
   name: string
+  /** 分类面板上的固定 emoji（接口直接返回，前端不自己维护一份） */
+  emoji: string
   /** 读者在什么时刻会被击中 */
   moment: string
   /** 这句话在那时做了什么 */
@@ -59,76 +61,88 @@ export interface TagDef {
  */
 export const TAG_VOCABULARY: readonly TagDef[] = [
   {
-    name: '扎心',
-    moment: '被戳中、难受',
-    does: '直说痛苦 / 失败 / 真相，不安慰',
-    excludes: '纯鼓励（→燃）',
-  },
-  {
-    name: '通透',
-    moment: '自欺、想不通',
-    does: '揭穿自欺，或给一个看世界的角度（人生 / 人性 / 取舍）',
-    excludes: '对外部现象的批判（→锐评）、事实机制（→认知）、可执行方法（→成长）',
-  },
-  {
     name: '燃',
+    emoji: '🔥',
     moment: '想放弃、需要行动',
     does: '推一把、给行动理由',
     excludes: '纯安慰（→治愈）',
   },
   {
-    name: '治愈',
-    moment: '累了、自责',
-    does: '接纳、放下、安慰',
-    excludes: '打鸡血（→燃）',
-  },
-  {
-    name: '孤独',
-    moment: '一个人、不被理解',
-    does: '说出孤独、陪伴',
-    excludes: '单纯讲独处的好处（→自由）',
-  },
-  {
-    name: '爱',
-    moment: '爱、失去、亲密关系',
-    does: '说爱情 / 遗憾 / 亲密',
-    excludes: '泛泛的人际道理（→通透）',
-  },
-  {
-    name: '时间',
-    moment: '焦虑流逝、来不及',
-    does: '说时间、珍惜、此刻',
-    excludes: '纯效率方法（→成长）',
-  },
-  {
-    name: '自由',
-    moment: '被束缚、被定义',
-    does: '做自己、挣脱、选择',
-    excludes: '纯叛逆口号（→燃）',
+    name: '通透',
+    emoji: '🪞',
+    moment: '自欺、想不通',
+    does: '揭穿自欺，或给一个看世界的角度（人生 / 人性 / 取舍）',
+    excludes: '事实机制（→认知）、可执行方法（→成长）、单纯疼痛（→扎心）',
   },
   {
     name: '成长',
+    emoji: '🌱',
     moment: '卡住、想变好',
     does: '给方法 / 路径 / 视角',
     excludes: '纯安慰（→治愈）',
   },
   {
+    name: '时间',
+    emoji: '🕰️',
+    moment: '焦虑流逝、来不及',
+    does: '说时间、珍惜、此刻',
+    excludes: '纯效率方法（→成长）',
+  },
+  {
+    name: '爱',
+    emoji: '💖',
+    moment: '爱、失去、亲密关系',
+    does: '说爱情 / 遗憾 / 亲密',
+    excludes: '泛泛的人际道理（→通透）',
+  },
+  {
+    name: '认知',
+    emoji: '💡',
+    moment: '想搞懂世界',
+    does: '给改变理解方式的事实 / 机制 / 反直觉发现',
+    excludes: '教程步骤（→成长）、人生价值判断（→通透）、新闻通报与信息堆砌（拒收）',
+  },
+  {
+    name: '治愈',
+    emoji: '🫶',
+    moment: '累了、自责',
+    does: '接纳、放下、安慰',
+    excludes: '打鸡血（→燃）',
+  },
+  {
+    name: '智慧',
+    emoji: '🦉',
+    moment: '想活得明白一点',
+    does: '给一个看人生 / 人心的通透角度',
+    excludes: '事实机制（→认知）、可执行方法（→成长）、单纯疼痛（→扎心）',
+  },
+  {
+    name: '自由',
+    emoji: '🕊️',
+    moment: '被束缚、被定义',
+    does: '做自己、挣脱、选择',
+    excludes: '纯叛逆口号（→燃）',
+  },
+  {
     name: '幽默',
+    emoji: '🤣',
     moment: '想会心一笑',
     does: '反讽、自嘲、荒诞',
     excludes: '单纯口语 / 段子结构',
   },
   {
-    name: '锐评',
-    moment: '想有人替自己开炮',
-    does: '对外部现象 / 人群 / 规则给出锋利判断',
-    excludes: '对自我的揭穿（→通透）、纯事实（→认知）',
+    name: '扎心',
+    emoji: '🎯',
+    moment: '被戳中、难受',
+    does: '直说痛苦 / 失败 / 真相，不安慰',
+    excludes: '纯鼓励（→燃）',
   },
   {
-    name: '认知',
-    moment: '想搞懂世界',
-    does: '给改变理解方式的事实 / 机制 / 反直觉发现',
-    excludes: '教程步骤（→成长）、人生价值判断（→通透）、新闻通报与信息堆砌（拒收）',
+    name: '孤独',
+    emoji: '🎧',
+    moment: '一个人、不被理解',
+    does: '说出孤独、陪伴',
+    excludes: '单纯讲独处的好处（→自由）',
   },
 ]
 

@@ -80,8 +80,8 @@ describe('句子详情页 · 视图模型', () => {
   })
 
   it('⭐⭐ 只显示 12 个共鸣标签：老标签留在数据里也不出现', () => {
-    const v = buildSentenceView(detailOf({ tags: ['职场', '口语', '旧标签', '锐评'] }), stats(null, null))
-    expect(v.tags).toEqual(['锐评'])
+    const v = buildSentenceView(detailOf({ tags: ['职场', '口语', '旧标签', '智慧'] }), stats(null, null))
+    expect(v.tags).toEqual(['智慧'])
   })
 
   it('⭐⭐ 难度缺失 ⇒ 空串（不补默认档位）', () => {

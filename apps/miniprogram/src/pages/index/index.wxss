@@ -67,6 +67,8 @@
   padding: 24rpx 8rpx;
   border-bottom: 2rpx solid var(--tk-surface-strong, #e2e2e2);
 }
+.cat-label { display: flex; align-items: center; gap: 10rpx; }
+.cat-emoji { font-size: 30rpx; line-height: 1; }
 .cat-name { font-size: 30rpx; color: var(--tk-page-on, #131311); }
 .cat-count { font-size: 24rpx; color: var(--tk-page-on-50, rgba(19,19,17,.5)); }
 .cat-on .cat-name { color: var(--tk-accent, #ef7203); font-weight: 600; }

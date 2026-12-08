@@ -111,7 +111,7 @@
         </view>
         <view wx:for="{{cats}}" wx:key="tag" wx:for-item="c"
               class="cat-row {{category === c.tag ? 'cat-on' : ''}}" data-tag="{{c.tag}}" bindtap="onPickCategory">
-          <text class="cat-name">{{c.tag}}</text>
+          <view class="cat-label"><text class="cat-emoji">{{c.emoji}}</text><text class="cat-name">{{c.tag}}</text></view>
           <text class="cat-count">{{c.count}}</text>
         </view>
         <view wx:if="{{catLoading}}" class="cat-row cat-dim"><text class="cat-name">正在加载分类…</text></view>

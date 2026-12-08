@@ -1147,13 +1147,16 @@ export interface ArticleListResponse {
  */
 export interface TagCount {
   tag: string
+  /** ⭐ 分类面板上的固定 emoji（由接口下发，前端不维护第二份） */
+  emoji: string
   count: number
 }
 
 /**
  * ⭐ **全部标签**（`GET /api/tags`）—— tags 页要的那一份。
- * ⚠️ 排序由服务端定死：**文章数降序 → 标签升序**（少了第二键，同数量的标签顺序会漂）。
- * ⚠️ 搜索**不在服务端做**：标签总量是这个量级里的几十个，端侧本地过滤更快、也不用多一次往返。
+ * ⚠️ 固定返回 12 个共鸣标签（不是句库里出现过的标签），顺序由服务端定死；
+ *    `emoji` 也由接口下发，端侧不维护第二份。
+ * ⚠️ `count` 为 0 的标签也返回（分类是固定的）。
  */
 export interface TagsResponse {
   items: TagCount[]

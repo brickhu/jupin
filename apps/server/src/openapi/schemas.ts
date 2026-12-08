@@ -195,7 +195,12 @@ export const ArticleListResponseSchema = okEnvelope(
  * ⚠️ 与 `GET /api/articles` 同一口径：只算已上线且正文读得到的文章。
  */
 export const TagCountSchema = z
-  .object({ tag: z.string(), count: z.number().int() })
+  .object({
+    tag: z.string(),
+    /** ⭐ 固定 emoji（分类面板直接显示，前端不维护第二份） */
+    emoji: z.string(),
+    count: z.number().int(),
+  })
   .openapi('TagCount')
 
 export const TagsResponseSchema = okEnvelope(
