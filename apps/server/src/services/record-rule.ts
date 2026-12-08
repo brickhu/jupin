@@ -1,12 +1,15 @@
-import { isNotNull } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 
 import { submissions } from '../db/schema'
 
 /**
- * ⭐⭐ **「这一条提交算不算战绩」的唯一判据**（prd §7.2「确认 = 唯一真正的结算」）。
+ * ⭐⭐ **「这一条提交算不算战绩」的唯一判据**（用户 2026-12-08 定）。
  *
- * 出分只是"算出了一个数"，**用户确认之后它才算数** —— 所以凡是"我在这句上的成绩 / 前高 /
- * 参与记录 / 榜单"都要过这一条；而"这一把的分数本身"（结果面板上那个数）**不过**它。
+ * **出分即算数**：`status='scored'` 的提交立刻参与"我的最高分 / 参与记录 / 榜单"，
+ * 不需要用户再点确认。
+ * 确认（`confirmed_at`）**只是 submission 上的状态标注**，它的用途是：
+ *   · 提醒用户"还有一条待确认"；
+ *   · 用户手工确认后才发饼干、并清理掉分低那份的录音。
  *
  * ⚠️⚠️ **判据只此一处，谁也不许把这行条件抄到自己的 where 里**。
  *    抄一份的症状很隐蔽：**两处口径不同**，于是"明明超越了却显示没超越"、
@@ -20,5 +23,5 @@ import { submissions } from '../db/schema'
  *    由 `record-rule.test.ts` 盯着"别绕开它自己写条件"。
  */
 export function countedAsRecord() {
-  return isNotNull(submissions.confirmedAt)
+  return eq(submissions.status, 'scored')
 }

@@ -4,14 +4,13 @@ import { describe, expect, it } from 'vitest'
 import { mergeWeakPoints, weakPointsOf } from './weak-points'
 
 /**
- * ⭐⭐ 守的是**确认那一刻的规则**（prd §7.2，用户 2026-10-15 定）。
+ * ⭐⭐ 守的是**确认 + 出分**的分工（用户 2026-12-08 定）。
  *
- * 两张表的分工：`submissions` = 临时成绩单（只增不改、不参与竞技）；
- * `participations` = 竞技档案。确认 = "拿成绩单去更新档案"，规则四条：
- *   ① 分 **≥** 前高 ⇒ **采纳**（分数/明细/录音换成新的；⚠️ **等于也采纳**）
- *   ② 分 **<** 前高 ⇒ 这三样**保留**
- *   ③ **两条路都要**：挑战次数 +1 · 薄弱词累计（**合并不是覆盖**）· 总结重生成
- *   ④ 语音：被采纳 ⇒ 保留；**没采纳 ⇒ 删**
+ * · **出分即算数**：`status='scored'` 立刻更新最高分 / 参与记录 / 榜单（判据在 record-rule.ts）；
+ * · **确认只是一个状态标注**：写 `confirmed_at` ⇒ 发饼干、清掉待确认指针、
+ *   并清理"分值低且已确认"那条的录音。
+ * · 确认里的"采纳"仍然决定**明细 / 录音指针**要不要换成这一份（分数本身早已由聚合给出）：
+ *   ① 分 **≥** 前高 ⇒ 采纳；② 分 **<** 前高 ⇒ 保留旧明细；③ `≥` 才算。
  */
 describe('薄弱词汇：累计的规则（事实，不是 AI 说的）', () => {
   const ws = (word: string, score: number, dp?: string) => ({ word, score, dp }) as never
@@ -61,8 +60,20 @@ const CONFIRM = readFileSync(new URL('./confirm.ts', import.meta.url), 'utf-8')
 
 describe('确认流程的静态守门', () => {
   it('⭐⭐ 前高必须与"战绩"同一口径（getBestExcluding，不是自己写条件）', () => {
-    expect(CONFIRM.includes('getBestExcluding'), '前高没走统一口径 ⇒ 会拿没算数的分当参照').toBe(true)
-    expect(/\bisNotNull\(\s*submissions\.confirmedAt\s*\)/.test(CONFIRM), '自己抄了一份确认条件').toBe(false)
+    expect(CONFIRM.includes('getBestExcluding'), '前高没走统一口径').toBe(true)
+    /**
+     * ⚠️ 唯一允许出现 `isNotNull(confirmedAt)` 的地方是**语音清理**：
+     *    未确认的提交录音必须保留（等用户手工确认），这是另一件事，不是"算不算战绩"。
+     */
+    const beforePurge = CONFIRM.slice(0, CONFIRM.indexOf('async function purgeSupersededAudio'))
+    expect(
+      /\bisNotNull\(\s*submissions\.confirmedAt\s*\)/.test(beforePurge),
+      '在"算不算战绩"的地方自己抄了一份确认条件',
+    ).toBe(false)
+    expect(
+      /isNotNull\(submissions\.confirmedAt\)/.test(CONFIRM),
+      '语音清理少了"未确认不清"的条件（会删掉待确认的录音）',
+    ).toBe(true)
   })
 
   it('⭐⭐ 写档案只能走 services/participations.ts 的入口（唯一写入方）', () => {

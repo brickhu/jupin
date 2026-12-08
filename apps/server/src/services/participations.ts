@@ -68,7 +68,7 @@ function scoredOf(userId: number, articleId: string) {
     eq(submissions.userId, userId),
     eq(submissions.articleId, articleId),
     eq(submissions.status, 'scored'),
-    /** ⭐⭐ 只认"用户确认过"的提交 —— 判据在 `record-rule.ts`（**一处**，别抄） */
+    /** ⭐⭐ **出分即算数**：判据在 `record-rule.ts`（**一处**，别抄） */
     countedAsRecord(),
   )
 }

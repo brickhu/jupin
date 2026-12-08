@@ -100,11 +100,11 @@ export async function confirmSubmission(
   }
 
   /**
-   * ③ ⭐⭐ **采纳与否 —— 拿"确认过的前高"比**（prd §7.2 的表）。
+   * ③ ⭐⭐ **采纳与否 —— 拿"已出分的最高前高"比**（判据见 record-rule.ts）。
    *
-   * ⚠️⚠️ 前高必须与"战绩"**同一口径**（只认确认过的，见 record-rule.ts）——
-   *    拿一个没算数的分当参照，就会出现"明明超越了却显示没超越"（真出过这个 bug）。
-   * ⚠️ **`≥` 就算采纳**（用户定）：等于也换 —— 同分但这次明细/录音更能代表当下。
+   * ⚠️ 前高与战绩同一口径：**出分即算数**（不再要求确认过）——
+   *    拿一个不同口径的分当参照，就会出现"明明超越了却显示没超越"。
+   * ⚠️ **`≥` 就算采纳**：等于也换 —— 同分但这次明细/录音更能代表当下。
    */
   const score = row.score === null ? null : Number(row.score)
   const previousBest = await getBestExcluding(row.articleId, userId, submissionId)
@@ -137,7 +137,7 @@ export async function confirmSubmission(
 
   /**
    * ⑥ 参与记录的**派生列** —— 唯一写入方（services/participations.ts）。
-   * ⚠️ 必须在 ④ **之后**：它只聚合 `confirmed_at` 非空的行。
+   * ⚠️ 必须在 ④ **之后**：确认会改掉"待确认指针"（`pending_submission_id` 是读时派生）。
    * ⚠️ 它**只写派生列**（见 upsertOne），所以碰不到下面那些"算不出来的状态"。
    */
   await syncParticipation(userId, row.articleId)
@@ -199,13 +199,12 @@ async function readCookiesOnly(userId: number): Promise<CookieView> {
 }
 
 /**
- * ⭐ 语音清理：**除"当前参与记录指向的那一份"以外，全删**。
+ * ⭐ 语音清理：**保留"当前参与记录指向的那一份" + 所有未确认的**。
  *
- * ⚠️ 判据是参与记录上的 `best_submission_id`（它的口径见 participations.ts）——
- *    所以"新分有没有超越前高"这件事**不需要在这里再判一次**：
- *    参与记录已经是"确认后的最高分"，谁不在里面谁就该删。
- *    ⚠️ 这也是为什么必须先 `syncParticipation` 再清理。
- *
+ * 规则（用户 2026-12-08）：
+ *   · 用户**手工确认之前**，录音与 submission 都保留（那是待确认状态的证据）；
+ *   · 确认之后，**分值低的那条**（不在 `best_submission_id` 里的、已确认的）录音删掉。
+ * ⚠️ 判据是参与记录上的 `best_submission_id` —— "有没有超越前高"不需要在这里再判一次。
  * ⚠️⚠️ **排除 `scoring` 的行**：那些音频正在被引擎读，删了就打不出分了。
  * ⚠️ 删文件失败**不抛**（记 warn 继续）：清理是省存储的卫生动作，
  *    不该让一次已经成立的确认变成 500。
@@ -231,6 +230,8 @@ async function purgeSupersededAudio(userId: number, articleId: string): Promise<
         eq(submissions.articleId, articleId),
         isNotNull(submissions.audioKey),
         ne(submissions.id, p.best),
+        // ⚠️ **未确认的不清**：还在等用户手工确认，录音要留着
+        isNotNull(submissions.confirmedAt),
         // ⚠️ 只清**终结态**的：scoring 的音频正在被引擎读
         inArray(submissions.status, ['scored', 'failed']),
       ),
