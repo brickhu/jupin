@@ -106,13 +106,6 @@
   · 结论二选一：**保留**（现状）或 **砍掉整列**（删 `articles.instruction`、提示词、TTS style 参数）；
   **做完的标志**：你听完给出保留/砍掉的结论；若砍，另开一条删列任务。
 
-- [ ] **B144** **录音态：连读符号「‿」浮在词间空隙里**
-  （用户 2026-12-08：`you are` 两个词块中间的空格位置浮动显示）
-  · 数据：`ArticleDetail.links`（长度 = words−1，空串 = 不连）→ `PlayItemInfo.links` → Slide；
-  · 只在 **recording** 态、`links[index]` 非空时显示；绝对定位居中在两词空隙，**不占布局**；
-  · 不改词块高度 / 换行；竞技场录音面板（recorder）本轮不做。
-  **做完的标志**：连读处出现「‿」、不连处没有；`pnpm --filter @jushuo/miniprogram build` 绿。
-
 - [ ] **B112** **内容生产线去掉句尾作者署名**（`… else.—Margaret Mead`）
   · `shared/stripAttribution`（确定性：句末 + 破折号/波浪号 + 大写开头 1–5 词，去掉后至少剩 3 词）；
   · admin 批量新增在 LLM 纠错之后、算 `articleId` 之前调用；
@@ -1178,6 +1171,13 @@
   · ⚠️ 横线用绝对定位画，不占布局 —— **词块高度必须与不加线时完全一致**。
   **做完的标志**：录音态每个音节底部 1px 横线（宽 90%、居中）（`absolutely` / `are`）；
   `pnpm --filter @jushuo/miniprogram build` 绿。
+
+- [x] **B144** **录音态：连读符号「‿」浮在词间空隙里**
+  （用户 2026-12-08：`you are` 两个词块中间的空格位置浮动显示）
+  · 数据：`ArticleDetail.links`（长度 = words−1，空串 = 不连）→ `PlayItemInfo.links` → Slide；
+  · 只在 **recording** 态、`links[index]` 非空时显示；绝对定位居中在两词空隙，**不占布局**；
+  · 不改词块高度 / 换行；竞技场录音面板（recorder）本轮不做。
+  **做完的标志**：连读处出现「‿」、不连处没有；`pnpm --filter @jushuo/miniprogram build` 绿。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
