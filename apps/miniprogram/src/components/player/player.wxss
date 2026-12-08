@@ -261,8 +261,6 @@
 .sl-syl {
   display: inline-block;
   position: relative;
-  /* 给横线留位置：线画在盒子底部，字符 descender 不会压到它 */
-  padding-bottom: 3px;
 }
 .sl-syl-line {
   position: absolute;

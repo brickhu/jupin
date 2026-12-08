@@ -1167,7 +1167,8 @@
   · 用 `ArticleWordItem.syllables`（拼写分块，拼回去必须等于原词）；缺失/对不上 ⇒ 整词一块；
   · 只改**录音中**的句子显示：首页整屏 recording 态（`player.wxml` 的词块）+
     竞技场录音面板（`recorder.wxml`，其 chrome=true 的那条路）；
-  · 音节切分是纯函数（`lib/syllable-view.ts`）+ 单测；不改 `text`、不参与评分。
+  · 音节切分是纯函数（`lib/syllable-view.ts`）+ 单测；不改 `text`、不参与评分；
+  · ⚠️ 横线用绝对定位画，不占布局 —— **词块高度必须与不加线时完全一致**。
   **做完的标志**：录音态每个音节底部 1px 横线（宽 90%、居中）（`absolutely` / `are`）；
   `pnpm --filter @jushuo/miniprogram build` 绿。
 

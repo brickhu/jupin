@@ -88,7 +88,6 @@
 .rc-syl {
   display: inline-block;
   position: relative;
-  padding-bottom: 3px;
 }
 .rc-syl-line {
   position: absolute;
