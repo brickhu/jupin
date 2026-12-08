@@ -646,11 +646,6 @@ Page({
     overlayHidden()
   },
 
-  /** ⭐ 搜索短句：搜索接口还没上，先明确提示，不做"点了没反应"的死输入框 */
-  onSearchShort() {
-    wx.showToast({ title: '搜索短句即将上线', icon: 'none' })
-  },
-
   /** ⭐ 分类面板的「全部」：清掉当前分类，回不限标签的推荐流 */
   onClearCategory() {
     this.onCloseCategory()
