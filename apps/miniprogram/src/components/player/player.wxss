@@ -114,9 +114,12 @@
  */
 .sl-link {
   position: absolute;
+  /**
+   * ⚠️ 位置 = **两根下划线的中间**，不是「词的右边缘再往右 0.15em」：
+   *    token 宽度已经含了词自身的左右 padding（0.15em），
+   *    所以相邻 token 的边界正好落在两个字之间的空隙中央。
+   */
   left: 100%;
-  margin-left: 0.15em;
-  bottom: -0.02em;
   transform: translateX(-50%);
   /* 弧线尺寸（用户 2026-12-08）：宽 0.3em、高 0.15em，只占空隙中间一点 */
   width: 0.3em;
