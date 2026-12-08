@@ -98,14 +98,6 @@ export interface PlayerState {
   hasEnvelope: boolean
 }
 
-/**
- * ⭐ **查包络时提前多少毫秒** —— 补偿"光的呈现比声音慢"（见下面 ticker 里的说明）。
- *
- * ⚠️ 一格 = 一个包络帧（100ms）。它是**呈现链路**的延迟，不是数据偏移：
- *    数据侧的同步性用交叉相关验过（峰值在 0 帧），不要靠改 `frameMs` 或挪时间戳来"修"这个。
- */
-const LEVEL_LEAD_MS = 100
-
 const IDLE: PlayerState = {
   status: 'idle',
   articleId: '',
@@ -318,22 +310,10 @@ function startTicker(): void {
     } else if (track.durationMs > 0) {
       idx = Math.min(n - 1, Math.floor((ms / track.durationMs) * n))
     }
-    /**
-     * ⭐ 响度：按当前帧反查包络（没有包络就是 0，页面会退回呼吸动画）。
-     *
-     * ⚠️⚠️ **查的是「下一刻」的包络**（`LEVEL_LEAD_MS`），不是当前这一刻 ——
-     *    数据本身是对的（逐帧 RMS 从音频起点算；与逐词时间戳交叉相关峰值在 0 帧，
-     *    静音段也如实归零），慢的是**呈现链路**：
-     *    组件 100ms 采一次 → CSS `opacity` 再过渡 90ms → setData 还要过一桥，
-     *    合起来约 150ms，观众看到的就是"声音先到、光追着声"。
-     *    ⇒ 查包络时提前一格（视听同步的常规做法：画面略早于声音；人对"光追着声"很敏感，
-     *      对"光早一点"几乎看不出来）。
-     * ⚠️ 只作用于 level：逐词高亮仍按**真实位置**切换（那里提前一格会被看成"抢词"）。
-     */
+    /** ⭐ 响度：按当前帧反查包络（没有包络就是 0，页面会退回呼吸动画） */
     let level = 0
     if (track.frameMs > 0 && track.levels.length > 0) {
-      const at = ms + LEVEL_LEAD_MS
-      const fi = Math.min(track.levels.length - 1, Math.max(0, Math.floor(at / track.frameMs)))
+      const fi = Math.min(track.levels.length - 1, Math.max(0, Math.floor(ms / track.frameMs)))
       level = Math.max(0, Math.min(1, Number(track.levels[fi]) || 0))
     }
     const done = track.durationMs > 0 && ms >= track.durationMs - 60

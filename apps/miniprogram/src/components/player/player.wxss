@@ -483,7 +483,7 @@
   75% { transform: translateX(0); }
 }
 .np-glow-on {
-  /* ⭐ 整体亮度由响度包络驱动：组件每 100ms 采样写一次 --np-opacity（查包络时提前一格，见 lib/player.ts 的 LEVEL_LEAD_MS） */
+  /* ⭐ 整体亮度由响度包络驱动（40ms 节拍器写一次 --np-opacity，见 startGlowTicker） */
   opacity: var(--np-opacity, 0.6);
   /**
    * ⭐ 过渡 90ms + 亮度量化（见组件里 npLevel 的说明）：光的值每 100ms 采样一次、
