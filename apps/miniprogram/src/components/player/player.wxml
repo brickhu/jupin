@@ -26,7 +26,7 @@
 
   <swiper wx:if="{{slides.length > 0}}" class="feed-swiper" vertical="{{true}}" circular="{{false}}"
           duration="260" current="{{swiperJump}}" disable-touch="{{phase !== 'idle' || swiperLocked}}"
-          bindtouchstart="onFeedTouchStart" bindtransition="onFeedTransition" bindtouchend="onFeedTouchEnd"
+          bindtouchstart="onFeedTouchStart" bindtransition="onFeedTransition" bindtouchend="onFeedTouchEnd" bindtouchcancel="onFeedTouchEnd"
           bindchange="onSwiperChange" bindanimationfinish="onSwiperAnimFinish">
     <swiper-item wx:for="{{slides}}" wx:key="key">
       <!-- ⭐ 收尾屏：全部浏览完 —— 给一份标签列表，点一个换分类继续读（外部重建播放列表） -->
@@ -159,7 +159,7 @@
         state='browsing' ⇒ 直接渲染目标态，再做 0→100% 淡入。
   -->
   <view wx:if="{{slides.length > 0 && !onEnding && phase === 'idle'}}"
-        class="dock {{dockReady && !slideLoading ? 'dock-in' : ''}}"
+        class="dock"
         style="color:{{dockFg}};--dock-bg:{{dockBg}};opacity:{{dockReady && !slideLoading ? chromeOpacity : 0}}">
     <view wx:if="{{!dockReady}}" class="dock-skeleton"></view>
     <view wx:elif="{{!dockJoined && !dockPendingText}}" class="cta {{micChecking ? 'cta-busy' : ''}}" style="background:{{dockFg}};color:{{dockBg}}" bindtap="onRecord">

@@ -192,23 +192,15 @@
 }
 
 /**
- * ⭐⭐ **底部条淡入用"入场动画"而不是 transition**（用户 2026-12-07）：
- *    滑屏时它靠「chromeOpacity」淡出到 0，落位后要让条件（「dockReady」「slideLoading」）
- *    与透明度**在同一帧**一起变回 1 —— 微信在这种情况下经常不跑 transition，
- *    看起来就是"直接从 0 跳出来"。
- *    改用挂类触发 animation：类一挂上就必定从 0 淡入，与上一帧的样式无关。
+ * ⚠️⚠️ **不要用动画来做底部条的淡入**（用户 2026-12-08：拖动/loading 的淡出又失效了）。
+ *
+ * 曾经挂 .dock-in 跑 animation: dock-in 320ms ease both：
+ * 动画优先级高于内联样式，而 both 让**结束后仍保持 to(1)** —— 于是：
+ *   · 手指拖动过阈值想把底栏淡到 0 ⇒ 内联 opacity:0 被动画压住，看不见效果；
+ *   · loading 时把 opacity 归 0 ⇒ 同样无效。
+ * ⇒ 淡入淡出**只走 .dock 上那条 transition: opacity 320ms ease**，
+ *   目标值由内联 opacity（chromeOpacity）给（loading 时由条件强制 0）。
  */
-.dock-in {
-  animation: dock-in 320ms ease both;
-}
-@keyframes dock-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
 .cta {
   height: 104rpx;
   border-radius: 999rpx;
