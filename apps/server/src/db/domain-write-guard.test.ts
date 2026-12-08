@@ -271,6 +271,24 @@ interface Exemption {
 
 const EXEMPTIONS: Exemption[] = [
   /**
+   * ⭐ 一次性数据修复：`POST /api/admin/db/repair-times`（用户 2026-12-08）。
+   *
+   * 云库 MySQL 曾经是 +08 时区 ⇒ 历史 `submissions.created_at` 被写偏 8 小时。
+   * 这个运维入口要把那批行改回来，并按修好的日期**重算连战状态**
+   * （`users.streak_days / streak_best / last_read_date`）。
+   *
+   * ⚠️ 为什么不能走唯一写入方：它不是业务动作，而是"把库里的历史数据掰回正确值"，
+   *    运行一次就结束；`apply:false` 只报告。同样的修复动作在正常链路里不存在。
+   */
+  {
+    audit: 'B126',
+    file: 'apps/server/src/routes/admin.ts',
+    tables: ['submissions', 'users'],
+    why:
+      '运维一次性修复历史 +8h 时间偏移：改 submissions.created_at，' +
+      '并重算 users 的连战三列。apply 需显式传 true，默认只报告。',
+  },
+  /**
    * ⚠️⚠️ 这里**曾经有一条豁免**：`tools/admin/server.ts` 整行写 `articles`
    *    （它的 upsertArticle 自己拼 difficulty / standard_audio 一起写）。
    *    2026-09 删除：管理台改成**全程走 HTTP**（`/api/admin/*`），

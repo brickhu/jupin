@@ -1,10 +1,20 @@
 import { timingSafeEqual } from 'node:crypto'
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
-import { and, desc, eq, inArray } from 'drizzle-orm'
-import { DEFAULT_LANG, ENVELOPE_FRAME_MS, articleIdOf, normalizeLang, normalizeLevel, profileOf, voiceOf } from '@jushuo/shared'
+import { and, desc, eq, inArray, sql } from 'drizzle-orm'
+import {
+  DEFAULT_LANG,
+  ENVELOPE_FRAME_MS,
+  applyRead,
+  articleIdOf,
+  dayKey,
+  normalizeLang,
+  normalizeLevel,
+  profileOf,
+  voiceOf,
+} from '@jushuo/shared'
 
 import { db } from '../db'
-import { articles } from '../db/schema'
+import { articles, submissions, users } from '../db/schema'
 import { env } from '../env'
 import {
   ArticleLangImmutableError,
@@ -648,6 +658,137 @@ adminRoutes.openapi(adminParticipationsRebuildRoute, async (c) => {
         rows: r.rows,
         orphans: r.orphans,
         mismatches: r.mismatches.length,
+      },
+    },
+    200,
+  )
+})
+
+/**
+ * ⭐⭐ **历史时间修复**（用户 2026-12-08：连战日历/🔥 仍然不对）。
+ *
+ * 背景：云库 MySQL 的 SYSTEM 时区是 +08，而历史行的时间列用的是
+ * `DATETIME DEFAULT CURRENT_TIMESTAMP(3)` ⇒ 写进去的是北京时间墙上时间，
+ * 服务端按 UTC 读 ⇒ **整体偏 +8h**。连接层已改成 `SET time_zone='+00:00'`
+ * （`db/index.ts` 的 `pinUtcSession`，新数据从此正确），但**历史行不会自己变**。
+ *
+ * 本接口做三件事（⚠️ 幂等，`apply=false` 只报告）：
+ *   ① 把**偏了的那批** `submissions.created_at` 减 8h ——
+ *      判据不是时间戳本身（无法区分修复前后），而是与 `scored_at` 对比：
+ *      `scored_at` 由 JS 写入（正确 UTC），正常应满足 `created_at <= scored_at`；
+ *      偏了的那批会表现为 `created_at > scored_at + 1h`。
+ *   ② 按修好的提交日期**重算每个用户的连战状态**（streak_days / streak_best / last_read_date）；
+ *   ③ 重算参与记录的派生列（first_at / last_at）。
+ */
+const adminRepairTimesRoute = createRoute({
+  method: 'post',
+  path: '/db/repair-times',
+  tags: ['管理'],
+  summary: '修复历史时间偏移（+8h）并重算连战 / 参与记录',
+  request: {
+    body: {
+      content: {
+        'application/json': {
+          schema: z.object({ apply: z.boolean().optional() }).optional(),
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      content: {
+        'application/json': {
+          schema: z.object({
+            ok: z.literal(true),
+            data: z.object({
+              applied: z.boolean(),
+              shifted: z.number().int(),
+              streakUsers: z.number().int(),
+              participations: z.object({
+                computed: z.number().int(),
+                rows: z.number().int(),
+                orphans: z.number().int(),
+                mismatches: z.number().int(),
+              }),
+            }),
+          }),
+        },
+      },
+      description: '成功',
+    },
+    503: errorResponse('未配置 ADMIN_TOKEN'),
+    401: errorResponse('ADMIN_TOKEN 不正确'),
+  },
+})
+
+adminRoutes.openapi(adminRepairTimesRoute, async (c) => {
+  const body = (c.req.valid('json') ?? {}) as { apply?: boolean }
+  const apply = body.apply === true
+
+  /** ① 找出"被写偏"的提交：created_at 比 scored_at 还晚 1 小时以上 */
+  const [countRow] = (await db.execute(
+    sql`SELECT COUNT(*) AS n FROM submissions
+        WHERE scored_at IS NOT NULL
+          AND created_at > DATE_ADD(scored_at, INTERVAL 1 HOUR)`,
+  )) as unknown as [{ n: number | string }]
+  const shifted = Number(countRow?.n ?? 0)
+  if (apply && shifted > 0) {
+    await db.execute(
+      sql`UPDATE submissions
+          SET created_at = DATE_SUB(created_at, INTERVAL 8 HOUR)
+          WHERE scored_at IS NOT NULL
+            AND created_at > DATE_ADD(scored_at, INTERVAL 1 HOUR)`,
+    )
+  }
+
+  /** ② 重算连战状态：按"每个用户有分的提交日期"重放 applyRead */
+  let streakUsers = 0
+  const allUsers = await db.select({ id: users.id }).from(users)
+  for (const u of allUsers) {
+    const rows = await db
+      .select({ createdAt: submissions.createdAt })
+      .from(submissions)
+      .where(and(eq(submissions.userId, u.id), eq(submissions.status, 'scored')))
+    if (rows.length === 0) continue
+    const days = [...new Set(rows.map((r) => dayKey(r.createdAt)))].sort()
+    let state = { streakDays: 0, streakBest: 0, lastReadDate: null as string | null }
+    for (const d of days) {
+      const out = applyRead(state, d)
+      const next = {
+        streakDays: out.streakDays,
+        streakBest: Math.max(state.streakBest, out.streakBest),
+        lastReadDate: out.lastReadDate,
+      }
+      state = next
+    }
+    if (apply) {
+      await db
+        .update(users)
+        .set({
+          streakDays: state.streakDays,
+          streakBest: state.streakBest,
+          lastReadDate: state.lastReadDate,
+        })
+        .where(eq(users.id, u.id))
+    }
+    streakUsers++
+  }
+
+  /** ③ 参与记录的派生列（first_at / last_at / attempts / best）跟着重算 */
+  const r = await rebuildParticipations()
+  return c.json(
+    {
+      ok: true as const,
+      data: {
+        applied: apply,
+        shifted,
+        streakUsers,
+        participations: {
+          computed: r.computed,
+          rows: r.rows,
+          orphans: r.orphans,
+          mismatches: r.mismatches.length,
+        },
       },
     },
     200,
