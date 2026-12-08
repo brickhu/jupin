@@ -77,19 +77,6 @@
 
 ### B. 工程
 
-- [ ] **B132** **管理台新增的句子没有逐词时间戳 / 响度包络**（用户 2026-12-08：
-  「ADMIIN新添加的句子，在播放语音的时候，都缺少声音响度的节奏」）
-  · **根因**：`articles.timing` 只由离线脚本写（`docker:timing` / `docker:envelope` / `upload-timings`），
-    而管理台的生成流程（批量新增 / 单句重生成）把 mp3 传完就结束了 ⇒ 新句子 `timing` 恒为 NULL：
-    端侧逐词高亮退回等分估算、底部渐变光退回「呼吸」（`npBreath`）—— 用户听到的就是"没有响度节奏"；
-  · **修**：① 服务端在**收标准音那一刻**从同一份字节算响度包络（音频的唯一入口，谁传都覆盖到）；
-    ② `timing` 允许「只有 levels 没有 items」（包络是音频属性，不绑死在 TTS 对齐上）；
-    ③ 管理台生成时把对齐数据换成逐词时间戳 POST 到 `/api/admin/articles/:id/timing`；
-    ④ 存量回填：`POST /api/admin/articles/:id/envelope`（从对象存储/静态目录重算）+ 脚本；
-    ⑤ 端侧详情缓存升版（老条目里 `timing` 是 null，不升版本要等 30 天）。
-  **做完的标志**：新加的句子 `GET /api/article/{id}` 的 `audio.timing` 同时有 items 与 levels；
-  dev 存量 15 条回填后同样有；`pnpm check` 绿。
-
 - [ ] **B112** **内容生产线去掉句尾作者署名**（`… else.—Margaret Mead`）
   · `shared/stripAttribution`（确定性：句末 + 破折号/波浪号 + 大写开头 1–5 词，去掉后至少剩 3 词）；
   · admin 批量新增在 LLM 纠错之后、算 `articleId` 之前调用；
@@ -1086,6 +1073,19 @@
   （`shared/tokenize.ts`，与朗读逐词对齐**同一套切词**；只数含字母的 token）。
   ⚠️ 取代 B130 的音节数；`syllables.ts` 整文件删除（它只服务过这一条）。
   **旗标**：`pnpm check` 绿；90 分 B1 的 5 词句 = 32 🍪、22 词句 = 139 🍪。
+
+- [x] **B132** **管理台新增的句子没有逐词时间戳 / 响度包络**（用户 2026-12-08：
+  「ADMIIN新添加的句子，在播放语音的时候，都缺少声音响度的节奏」）
+  · **根因**：`articles.timing` 只由离线脚本写（`docker:timing` / `docker:envelope` / `upload-timings`），
+    而管理台的生成流程（批量新增 / 单句重生成）把 mp3 传完就结束了 ⇒ 新句子 `timing` 恒为 NULL：
+    端侧逐词高亮退回等分估算、底部渐变光退回「呼吸」（`npBreath`）—— 用户听到的就是"没有响度节奏"；
+  · **修**：① 服务端在**收标准音那一刻**从同一份字节算响度包络（音频的唯一入口，谁传都覆盖到）；
+    ② `timing` 允许「只有 levels 没有 items」（包络是音频属性，不绑死在 TTS 对齐上）；
+    ③ 管理台生成时把对齐数据换成逐词时间戳 POST 到 `/api/admin/articles/:id/timing`；
+    ④ 存量回填：`POST /api/admin/articles/:id/envelope`（从对象存储/静态目录重算）+ 脚本；
+    ⑤ 端侧详情缓存升版（老条目里 `timing` 是 null，不升版本要等 30 天）。
+  **做完的标志**：新加的句子 `GET /api/article/{id}` 的 `audio.timing` 同时有 items 与 levels；
+  dev 存量 15 条回填后同样有；`pnpm check` 绿。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
