@@ -110,11 +110,16 @@ interface Slide {
 /** 一次换页的窗口上限（内存护栏）：超过就从队首丢掉最老的 */
 const MAX_CARDS = 60
 /**
- * ⭐⭐ **loading → 句子的主题过渡**时长（与 .sl 的 background-color transition 对齐）。
- *    滑屏锁要等这段过渡**跑完**再放开（用户 2026-12-08）：
- *    在渐变中途放开，用户正好会滑走，看到半截配色。
+ * ⭐⭐ **loading → 句子的主题过渡**时长（与 .sl 的 background-color / color transition 对齐）。
+ *    滑屏锁要等这段过渡跑完，**再多等 200ms** 才放开（用户 2026-12-08）：
+ *    · 过渡中途放开 ⇒ 用户正好滑走，看到半截配色；
+ *    · 而且这个锁的真正目的不只是视觉：**它是节流** ——
+ *      防止用户无限制地快速滑动，导致每一句都重复"加载 → 状态重置 → 再请求"，
+ *      既浪费请求也把播放器状态搅乱。所以宁可多锁一会儿。
  */
-const THEME_TRANSITION_MS = 300
+const THEME_TRANSITION_MS = 280
+/** 主题过渡跑完后再多锁这么久才允许下一次上下滑（节流窗口，见上面说明） */
+const SWIPE_UNLOCK_AFTER_THEME_MS = 200
 /** 滑屏时顶栏/底部按钮开始淡出的位移阈值（px） */
 const CHROME_FADE_PX = 40
 
@@ -791,17 +796,20 @@ Component({
 
     /**
      * ⭐ **延迟解滑屏锁**：等主题过渡（THEME_TRANSITION_MS）跑完再放开 `swiperLocked`。
+     * ⚠️ 解锁总时长 = 主题过渡 280ms + 额外 200ms（见常量说明：多锁一段是为了节流）。
      * ⚠️ 只有"还在 loading 锁着"时才排；重复调用会重新计时（新的一句会重新锁上）。
      * ⚠️ 卸载 / 又进 loading 时由 `clearSwipeUnlock()` 取消，避免迟到的 setData。
      */
     scheduleSwipeUnlock(): void {
       const s = this.data.scratch
       if (s.swipeUnlockTimer !== null) clearTimeout(s.swipeUnlockTimer)
+      /** 过渡时长 + 额外节流窗口（见两个常量的说明） */
+      const delay = THEME_TRANSITION_MS + SWIPE_UNLOCK_AFTER_THEME_MS
       s.swipeUnlockTimer = setTimeout(() => {
         s.swipeUnlockTimer = null
         if (s.destroyed) return
         if (this.data.swiperLocked) this.setData({ swiperLocked: false })
-      }, THEME_TRANSITION_MS)
+      }, delay)
     },
 
     clearSwipeUnlock(): void {
