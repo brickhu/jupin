@@ -107,8 +107,9 @@
 }
 
 /*
- * ⭐ 连读符号（用户 2026-12-08）：有连读的词间隙里浮一个「‿」，
- *    只是提示，不参与排版 —— 绝对定位在词的右边缘外，居中于两词的空隙。
+ * ⭐ 连读弧线（用户 2026-12-08）：有连读的词间隙里浮一条 **1px 弧线**，
+ *    不是字符、不参与排版 —— 绝对定位在词的右边缘外，居中于两词空隙。
+ *    ⚠️ 用 border-bottom + 圆角画弧，线宽恒定 1px（换字体也不会变成粗符号）。
  * ⚠️ 只在录音态显示；不改变词块高度与换行。
  */
 .sl-link {
@@ -117,8 +118,10 @@
   margin-left: 0.15em;
   bottom: -0.02em;
   transform: translateX(-50%);
-  font-size: 0.75em;
-  line-height: 1;
+  width: 0.5em;
+  height: 0.16em;
+  border-bottom: 1px solid currentColor;
+  border-radius: 0 0 50% 50%;
   opacity: 0.5;
 }
 .sl-word {

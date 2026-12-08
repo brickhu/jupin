@@ -1172,12 +1172,12 @@
   **做完的标志**：录音态每个音节底部 1px 横线（宽 90%、居中）（`absolutely` / `are`）；
   `pnpm --filter @jushuo/miniprogram build` 绿。
 
-- [x] **B144** **录音态：连读符号「‿」浮在词间空隙里**
+- [x] **B144** **录音态：连读弧线（1px）浮在词间空隙里**
   （用户 2026-12-08：`you are` 两个词块中间的空格位置浮动显示）
   · 数据：`ArticleDetail.links`（长度 = words−1，空串 = 不连）→ `PlayItemInfo.links` → Slide；
   · 只在 **recording** 态、`links[index]` 非空时显示；绝对定位居中在两词空隙，**不占布局**；
   · 不改词块高度 / 换行；竞技场录音面板（recorder）本轮不做。
-  **做完的标志**：连读处出现「‿」、不连处没有；`pnpm --filter @jushuo/miniprogram build` 绿。
+  **做完的标志**：连读处出现 1px 弧线、不连处没有；`pnpm --filter @jushuo/miniprogram build` 绿。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
