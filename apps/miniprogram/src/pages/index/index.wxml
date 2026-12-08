@@ -116,7 +116,7 @@
         <text wx:if="{{category}}" class="cat-reset" bindtap="onClearCategory">全部</text>
       </view>
 
-      <scroll-view scroll-y class="cat-list">
+      <scroll-view scroll-y show-scrollbar="{{false}}" class="cat-list">
         <!-- ⭐ 12 个共鸣分类：3 列卡片（固定 emoji，不显示 count） -->
         <view class="cat-grid">
           <view wx:for="{{cats}}" wx:key="tag" wx:for-item="c"

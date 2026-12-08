@@ -75,6 +75,8 @@
 
 /* scroll-view 的 scroll-y 需要一个确定高度（max-height 在部分基础库下不滚） */
 .cat-list { height: 66vh; }
+/* ⭐ 分类面板不要滚动条：WXML 上 show-scrollbar=false 是主手段，这里兜底 WebView 的默认条 */
+.cat-list::-webkit-scrollbar { display: none; width: 0; height: 0; }
 
 /* 3 列分类卡片 */
 .cat-grid { display: flex; flex-wrap: wrap; gap: 20rpx; }
