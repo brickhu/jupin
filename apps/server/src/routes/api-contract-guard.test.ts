@@ -150,6 +150,8 @@ describe('接口契约 —— 两个客户端调的路径都在 spec 里', () =>
      *    · `/api/auth/session` —— 只在刷新 session_key 时按需调（client 里是拼出来的）
      *    · `/health`、`/api/openapi.json`、`/api/docs` —— 运维/文档自身
      *    · `/api/cron/sweep` —— **定时触发器**打的（微信云托管），调用方不是端侧
+     *    · `/api/admin/participations/rebuild` —— **运维回填**：口径变更后按 submissions
+     *      重算参与记录（curl 手动调，幂等）；端侧永远不该调它，但接口必须留着
      *    · `/api/users` —— **公开用户目录**，2026-09 用户明确要求保留：
      *      它是"有哪些用户"这一问的出口，端侧目前没有入口，但对外（运营 / 未来页面）要用；
      *      且它是**唯一公开返回 energy 的接口**（见 AGENTS.md 的数据模型一节）。
@@ -164,6 +166,7 @@ describe('接口契约 —— 两个客户端调的路径都在 spec 里', () =>
       '/api/docs',
       '/api/cron/sweep',
       '/api/users',
+      '/api/admin/participations/rebuild',
     ]
     const orphans = [...spec].filter((p) => {
       if (explicitlyNoClient.some((s) => p === s || p.startsWith(s + '/'))) return false

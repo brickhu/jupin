@@ -16,6 +16,7 @@ import { audiosOf, pickAudio, saveAudioTiming } from '../services/article-audio'
 import { writeEnvelopeForVoice } from '../services/audio-envelope'
 import { attachLocalStandardAudio } from '../services/standard-audio'
 import { articleRefsOf, deleteArticle } from '../services/article-delete'
+import { rebuildParticipations } from '../services/participations'
 import { storeStandardAudio } from '../services/standard-audio'
 
 /**
@@ -596,4 +597,59 @@ adminRoutes.openapi(adminEnvelopeRoute, async (c) => {
     console.error('[admin] 响度包络重算失败：' + (err as Error).message)
     return c.json({ ok: false, error: '响度包络重算失败：' + (err as Error).message }, 400)
   }
+})
+
+/**
+ * ⭐⭐ **参与记录回填 / 对账**（一次性的运维动作，用户 2026-12-08）。
+ *
+ * 用途：口径变更后（例如「出分即算数」），历史 submissions 需要重新投影到
+ * `participations`。正常情况下**不需要**调它 —— 出分时已经同步；
+ * 它只用于"改了聚合口径"或"怀疑漂移"的一次性修复。
+ *
+ * ⚠️ 语义：`rebuildParticipations()` 会按 `submissions` 里 `status='scored'` 的
+ *    (user, article) 重算派生列并写回；**不删已有状态列**（薄弱词 / 录音指针）。
+ * ⚠️ 幂等：重复调用结果相同。
+ */
+const adminParticipationsRebuildRoute = createRoute({
+  method: 'post',
+  path: '/participations/rebuild',
+  tags: ['管理'],
+  summary: '按 submissions 重算参与记录（运维/回填，幂等）',
+  request: { body: { content: { 'application/json': { schema: z.object({}).optional() } } } },
+  responses: {
+    200: {
+      content: {
+        'application/json': {
+          schema: z.object({
+            ok: z.literal(true),
+            data: z.object({
+              computed: z.number().int(),
+              rows: z.number().int(),
+              orphans: z.number().int(),
+              mismatches: z.number().int(),
+            }),
+          }),
+        },
+      },
+      description: '成功',
+    },
+    503: errorResponse('未配置 ADMIN_TOKEN'),
+    401: errorResponse('ADMIN_TOKEN 不正确'),
+  },
+})
+
+adminRoutes.openapi(adminParticipationsRebuildRoute, async (c) => {
+  const r = await rebuildParticipations()
+  return c.json(
+    {
+      ok: true as const,
+      data: {
+        computed: r.computed,
+        rows: r.rows,
+        orphans: r.orphans,
+        mismatches: r.mismatches.length,
+      },
+    },
+    200,
+  )
 })
