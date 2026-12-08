@@ -118,8 +118,9 @@
   margin-left: 0.15em;
   bottom: -0.02em;
   transform: translateX(-50%);
-  width: 0.5em;
-  height: 0.16em;
+  /* 弧线宽度 0.3em（用户 2026-12-08）：只占词间空隙中间一点，不压到字 */
+  width: 0.3em;
+  height: 2px;
   border-bottom: 1px solid currentColor;
   border-radius: 0 0 50% 50%;
   opacity: 0.5;
