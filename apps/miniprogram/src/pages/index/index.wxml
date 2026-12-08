@@ -104,17 +104,49 @@
   <!-- ⭐ 分类选择（导航标题下拉）：全部 + 标签名录 -->
   <ui-dialog wx:if="{{catVisible}}" show="{{true}}" position="bottom" bare bind:hide="onCloseCategory">
     <view class="cat">
-      <text class="cat-title">选择分类</text>
+      <!-- ⭐ 搜索短句（入口先占位；搜索接口未上线时给出明确提示，不做死输入框） -->
+      <view class="cat-search">
+        <ui-icon class="cat-search-ic" name="mdi:magnify" />
+        <input class="cat-search-in" placeholder="搜索短句" placeholder-class="cat-search-ph"
+               confirm-type="search" bindconfirm="onSearchShort" />
+      </view>
+
+      <view class="cat-head">
+        <text class="cat-title">分类浏览</text>
+        <text wx:if="{{category}}" class="cat-reset" bindtap="onClearCategory">全部</text>
+      </view>
+
       <scroll-view scroll-y class="cat-list">
-        <view class="cat-row {{category === '' ? 'cat-on' : ''}}" data-tag="" bindtap="onPickCategory">
-          <text class="cat-name">全部</text>
+        <!-- ⭐ 12 个共鸣分类：3 列卡片（固定 emoji，不显示 count） -->
+        <view class="cat-grid">
+          <view wx:for="{{cats}}" wx:key="tag" wx:for-item="c"
+                class="cat-card {{category === c.tag ? 'cat-card-on' : ''}}"
+                data-tag="{{c.tag}}" bindtap="onPickCategory">
+            <text class="cat-card-emoji">{{c.emoji}}</text>
+            <text class="cat-card-name">{{c.tag}}</text>
+          </view>
         </view>
-        <view wx:for="{{cats}}" wx:key="tag" wx:for-item="c"
-              class="cat-row {{category === c.tag ? 'cat-on' : ''}}" data-tag="{{c.tag}}" bindtap="onPickCategory">
-          <view class="cat-label"><text class="cat-emoji">{{c.emoji}}</text><text class="cat-name">{{c.tag}}</text></view>
-          <text class="cat-count">{{c.count}}</text>
+        <view wx:if="{{catLoading}}" class="cat-loading">正在加载分类…</view>
+
+        <!-- ⭐ 其它入口 -->
+        <view class="cat-other">
+          <text class="cat-other-title">其它</text>
+          <view class="cat-link" bindtap="onOpenLeaderboard">
+            <ui-icon class="cat-link-ic" name="mdi:account-group-outline" />
+            <text class="cat-link-t">用户排行榜</text>
+            <ui-icon class="cat-link-arrow" name="mdi:chevron-right" />
+          </view>
+          <view class="cat-link" bindtap="onOpenFaq">
+            <ui-icon class="cat-link-ic" name="mdi:help-circle-outline" />
+            <text class="cat-link-t">常见问题</text>
+            <ui-icon class="cat-link-arrow" name="mdi:chevron-right" />
+          </view>
+          <view class="cat-link" bindtap="onOpenAbout">
+            <ui-icon class="cat-link-ic" name="mdi:information-outline" />
+            <text class="cat-link-t">关于句拼</text>
+            <ui-icon class="cat-link-arrow" name="mdi:chevron-right" />
+          </view>
         </view>
-        <view wx:if="{{catLoading}}" class="cat-row cat-dim"><text class="cat-name">正在加载分类…</text></view>
       </scroll-view>
     </view>
   </ui-dialog>

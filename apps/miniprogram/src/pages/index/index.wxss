@@ -55,24 +55,55 @@
   font-size: 28rpx;
 }
 
-/* ── 分类选择（底部浮层）── */
-.cat { display: flex; flex-direction: column; gap: 16rpx; }
-.cat-title { font-size: 26rpx; color: var(--tk-page-on-50, rgba(19,19,17,.5)); }
-/* scroll-view 的 scroll-y 需要一个确定高度（max-height 在部分基础库下不滚） */
-.cat-list { height: 56vh; }
-.cat-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 24rpx 8rpx;
-  border-bottom: 2rpx solid var(--tk-surface-strong, #e2e2e2);
+/* ── 分类选择（底部浮层，2026-12-09 按设计稿改版）── */
+.cat { display: flex; flex-direction: column; gap: 20rpx; }
+
+/* 搜索短句 */
+.cat-search {
+  display: flex; align-items: center; gap: 12rpx;
+  height: 76rpx; padding: 0 24rpx;
+  border-radius: 999rpx;
+  background: var(--tk-surface, #f6f6f6);
 }
-.cat-label { display: flex; align-items: center; gap: 10rpx; }
-.cat-emoji { font-size: 30rpx; line-height: 1; }
-.cat-name { font-size: 30rpx; color: var(--tk-page-on, #131311); }
-.cat-count { font-size: 24rpx; color: var(--tk-page-on-50, rgba(19,19,17,.5)); }
-.cat-on .cat-name { color: var(--tk-accent, #ef7203); font-weight: 600; }
-.cat-dim .cat-name { color: var(--tk-page-on-50, rgba(19,19,17,.5)); }
+.cat-search-ic { font-size: 30rpx; color: var(--tk-page-on-50, rgba(19,19,17,.5)); }
+.cat-search-in { flex: 1; height: 76rpx; font-size: 28rpx; color: var(--tk-page-on, #131311); }
+.cat-search-ph { color: var(--tk-page-on-40, rgba(19,19,17,.4)); }
+
+.cat-head { display: flex; align-items: center; justify-content: space-between; }
+.cat-title { font-size: 26rpx; color: var(--tk-page-on-50, rgba(19,19,17,.5)); }
+.cat-reset { font-size: 26rpx; color: var(--tk-accent, #ef7203); }
+
+/* scroll-view 的 scroll-y 需要一个确定高度（max-height 在部分基础库下不滚） */
+.cat-list { height: 66vh; }
+
+/* 3 列分类卡片 */
+.cat-grid { display: flex; flex-wrap: wrap; gap: 20rpx; }
+.cat-card {
+  width: calc((100% - 40rpx) / 3);
+  box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8rpx;
+  padding: 26rpx 0 20rpx;
+  border-radius: 24rpx;
+  background: var(--tk-surface, #f6f6f6);
+}
+.cat-card-on { box-shadow: inset 0 0 0 2rpx var(--tk-accent, #ef7203); }
+.cat-card-emoji { font-size: 56rpx; line-height: 1.15; }
+.cat-card-name { font-size: 26rpx; color: var(--tk-page-on, #131311); }
+.cat-card-on .cat-card-name { color: var(--tk-accent, #ef7203); font-weight: 600; }
+.cat-loading { padding: 24rpx 0; font-size: 26rpx; color: var(--tk-page-on-50, rgba(19,19,17,.5)); }
+
+/* 其它入口 */
+.cat-other { margin-top: 40rpx; display: flex; flex-direction: column; gap: 8rpx; }
+.cat-other-title { font-size: 26rpx; color: var(--tk-page-on-50, rgba(19,19,17,.5)); padding-bottom: 8rpx; }
+.cat-link {
+  display: flex; align-items: center; gap: 16rpx;
+  height: 92rpx;
+  border-bottom: 2rpx solid var(--tk-surface, #f6f6f6);
+}
+.cat-link-ic { font-size: 34rpx; color: var(--tk-page-on, #131311); }
+.cat-link-t { flex: 1; font-size: 30rpx; color: var(--tk-page-on, #131311); }
+.cat-link-arrow { font-size: 30rpx; color: var(--tk-page-on-40, rgba(19,19,17,.4)); }
 
 /* ⭐ 首屏加载（等第一批列表 + S1 音频） */
 

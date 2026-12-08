@@ -646,6 +646,57 @@ Page({
     overlayHidden()
   },
 
+  /** ⭐ 搜索短句：搜索接口还没上，先明确提示，不做"点了没反应"的死输入框 */
+  onSearchShort() {
+    wx.showToast({ title: '搜索短句即将上线', icon: 'none' })
+  },
+
+  /** ⭐ 分类面板的「全部」：清掉当前分类，回不限标签的推荐流 */
+  onClearCategory() {
+    this.onCloseCategory()
+    if (this.data.category === '') return
+    this.setData({ category: '', navTitle: BRAND.name })
+    this.data.scratch.controller?.setCategory('')
+  },
+
+  /**
+   * ⭐ 其它入口：用户排行榜
+   * ⚠️ 现在的 `pages/leaderboard` 是**按句**榜单（必须带 articleId），
+   *    没有"全站用户排行"这个页面 —— 先明确提示，别跳到一句空的错误页。
+   */
+  onOpenLeaderboard() {
+    this.onCloseCategory()
+    wx.showModal({
+      title: '用户排行榜',
+      content: '全站排行榜即将上线；现在可以先点句子卡片上的「N 人朗读」看本句排名。',
+      showCancel: false,
+      confirmText: '知道了',
+    })
+  },
+
+  /** ⭐ 其它入口：常见问题（先给一段最短说明；独立 FAQ 页以后再说） */
+  onOpenFaq() {
+    this.onCloseCategory()
+    wx.showModal({
+      title: '常见问题',
+      content:
+        '点底部胶囊开始录音，读完会自动结束。\n确认成绩后按分数得饼干；能量与战绩在「我的」里看。',
+      showCancel: false,
+      confirmText: '知道了',
+    })
+  },
+
+  /** ⭐ 其它入口：关于句拼 */
+  onOpenAbout() {
+    this.onCloseCategory()
+    wx.showModal({
+      title: '关于' + BRAND.name,
+      content: BRAND.tagline + '\n' + BRAND.pitch,
+      showCancel: false,
+      confirmText: '知道了',
+    })
+  },
+
   /**
    * ⭐⭐ 分类面板：**点一个标签 = 打开标签浏览的二级页**（用户 2026-12-07 定）。
    *

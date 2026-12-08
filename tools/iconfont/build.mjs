@@ -113,6 +113,9 @@ const ICONS = [
   { name: 'mdi:magnify', use: '标签页 搜索框左侧的放大镜' },
   { name: 'mdi:close', use: '标签页 清空搜索' },
   { name: 'mdi:tag-outline', use: '首页「看全部标签」入口' },
+  { name: 'mdi:account-group-outline', use: '首页分类面板「用户排行榜」' },
+  { name: 'mdi:information-outline', use: '首页分类面板「关于句拼」' },
+
   // ⭐ 收藏按钮的两个状态（用户 2026-09 指定）：空心 = 未收藏、实心 = 已收藏。
   //    ⚠️⚠️ 这是 Clarity 的 **favorite-***，它画的是**五角星（★）**，不是心 ——
   //      Clarity 里 `heart-line` / `heart-solid` 才是心形（另一套图形）。用户要的就是这颗星。
