@@ -61,17 +61,21 @@
 
     <!--
       -- 给改代码的人 --
-      挑战宣言 / 朗读建议：老内容这两句是 null ⇒ 对应小块**不画**（不编一句补上）。
-      两块都没有时，整块连外框都不出现。
+      挑战宣言 / 学习建议（朗读 / 语法）：没有的块**不画**（不编一句补上）。
+      全都缺时，整块连外框都不出现。
     -->
-    <view class="card mt-6 px-4 py-4" wx:if="{{challenge || advice}}">
+    <view class="card mt-6 px-4 py-4" wx:if="{{challenge || tips.length}}">
       <view wx:if="{{challenge}}">
         <text class="block text-22rpx text-page-on_50">挑战宣言</text>
         <text class="block mt-2 text-28rpx leading-[1.7] text-page-on">{{challenge}}</text>
       </view>
-      <view class="{{challenge ? 'mt-4' : ''}}" wx:if="{{advice}}">
-        <text class="block text-22rpx text-page-on_50">朗读建议</text>
-        <text class="block mt-2 text-28rpx leading-[1.7] text-page-on">{{advice}}</text>
+      <view
+        wx:for="{{tips}}"
+        wx:key="index"
+        class="{{challenge || index > 0 ? 'mt-4' : ''}}"
+      >
+        <text class="block text-22rpx text-page-on_50">{{item.label}}</text>
+        <text class="block mt-2 text-28rpx leading-[1.7] text-page-on">{{item.text}}</text>
       </view>
     </view>
 

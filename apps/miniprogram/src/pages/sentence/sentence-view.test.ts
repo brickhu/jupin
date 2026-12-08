@@ -8,7 +8,7 @@ import { UNKNOWN_TEXT, buildSentenceView, countText, stressLabelOf } from './sen
 /**
  * ⚠️ 这组用例盯的是「**详情页不许编数据**」这条口径：
  *    · 统计没拉到（null）要显示 `—`，绝不能写成 0；
- *    · challenge / advice 为 null 时整块不显示（空串），不补默认文案；
+ *    · challenge / tips 为 null 时整块不显示（空串），不补默认文案；
  *    · 难度缺失（老正文）不补默认档位；
  *    · 主题缺失按 id 推导（与首页 / 列表同一套 resolveTheme）。
  */
@@ -25,7 +25,7 @@ function detailOf(patch: Partial<ArticleDetail> = {}): ArticleDetail {
     links: [],
     difficulty: 'B1',
     challenge: '这句是真硬，母语者都读不顺',
-    advice: '难点只在 quick 的 /kw/',
+    tips: [{ kind: 'reading', text: '难点只在 quick 的 /kw/' }],
     tags: ['日常', '短句'],
     audio: null,
     theme: null,
@@ -59,10 +59,24 @@ describe('句子详情页 · 视图模型', () => {
     expect(known.favoritesText).toBe('0')
   })
 
-  it('⭐⭐ challenge / tips 为空 ⇒ 空串（整块不显示），不补默认文案', () => {
+  it('⭐⭐ challenge / tips 为空 ⇒ 空串 / 空数组（整块不显示），不补默认文案', () => {
     const v = buildSentenceView(detailOf({ challenge: null, tips: [] }), stats(null, null))
     expect(v.challenge).toBe('')
-    expect(v.advice).toBe('')
+    expect(v.tips).toEqual([])
+  })
+
+  it('⭐⭐ 两种 kind 都显示，各自带小标题', () => {
+    const v = buildSentenceView(
+      detailOf({
+        tips: [
+          { kind: 'reading', text: 'quick 的 /kw/ 别拆' },
+          { kind: 'grammar', text: 'over 这里是介词短语作状语' },
+        ],
+      }),
+      stats(null, null),
+    )
+    expect(v.tips.map((t) => t.label)).toEqual(['朗读建议', '语法建议'])
+    expect(v.tips.map((t) => t.text)).toEqual(['quick 的 /kw/ 别拆', 'over 这里是介词短语作状语'])
   })
 
   it('⭐⭐ 难度缺失 ⇒ 空串（不补默认档位）', () => {

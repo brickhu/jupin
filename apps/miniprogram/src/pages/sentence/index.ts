@@ -13,7 +13,7 @@
  *
  *   · 句子详情走 `lib/play-item.ts` 的 `loadPlayItemInfo(id, { withAudio: false })`：
  *     与首页同一条链路，复用它那几层缓存（内存 store → 落盘 meta → 网络），
- *     主题、词表、challenge / advice 都在 `ArticleDetail` 里；
+ *     主题、词表、challenge / tips 都在 `ArticleDetail` 里；
  *   · 参与 / 收藏人数走 `lib/stats.ts` 的 `ensureStats([id])`，结果在全局 store，
  *     本页只读 `statsOf` —— 不在页面里另存一份（那是两份真相的起点）。
  */
@@ -21,7 +21,12 @@ import { navPadTop, notifyNavScroll } from '../../lib/nav'
 import { fetchPlayStats } from '../../lib/api/client'
 import { loadPlayItemInfo } from '../../lib/play-item'
 import { ensureStats, statsOf } from '../../lib/stats'
-import { UNKNOWN_TEXT, buildSentenceView, type SentenceWordView } from './sentence-view'
+import {
+  UNKNOWN_TEXT,
+  buildSentenceView,
+  type SentenceView,
+  type SentenceWordView,
+} from './sentence-view'
 
 Page({
   data: {
@@ -40,9 +45,9 @@ Page({
     tags: [] as string[],
     /** 词表（原词 / 音标 / 句重音） */
     words: [] as SentenceWordView[],
-    /** 挑战宣言 / 朗读建议（'' = 这一句没有，整块不显示） */
+    /** 挑战宣言 / 学习建议（空 = 这一句没有，整块不显示） */
     challenge: '',
-    advice: '',
+    tips: [] as SentenceView['tips'],
     /** 参与人数 / 收藏人数（`—` = 还没拉到；0 是答案，照实写 0） */
     participantsText: UNKNOWN_TEXT,
     favoritesText: UNKNOWN_TEXT,

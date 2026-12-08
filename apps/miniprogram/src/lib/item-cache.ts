@@ -28,9 +28,12 @@ import * as me from './store'
  *    · v3 → v4：老条目里 `timing` 是 `null`（管理台新增的句子从来没算过包络）——
  *      2026-12-08 服务端开始补 `levels`，不升版本的话回刷到老句子仍然是"光在呼吸"；
  *    · v4 → v5：v4 抓的是「只有 levels、没有 items」的那一版 —— 随后这些句子补上了
- *      逐词时间戳（B134），但缓存里仍是一份 `items: []`，不升版本要等 30 天才看到高亮。
+ *      逐词时间戳（B134），但缓存里仍是一份 `items: []`，不升版本要等 30 天才看到高亮；
+ *    · v5 → v6：B136 起详情里 `difficulty` 从数字变成标签（A1..C2）、`advice` 换成
+ *      `tips`、新增 `lang` —— 老条目里仍是不认识的数字难度与旧字段（页面上就是
+ *      难度空白、学习建议不显示），不升版本要等 30 天。
  */
-const META_KEY = 'jushuo.item.meta.v5'
+const META_KEY = 'jushuo.item.meta.v6'
 const STATS_KEY = 'jushuo.item.stats.v1'
 const PART_KEY = 'jushuo.item.part.v1'
 

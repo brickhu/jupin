@@ -36,8 +36,8 @@ export interface SentenceView {
   words: SentenceWordView[]
   /** '' = 没有（整块不显示） */
   challenge: string
-  /** '' = 没有（整块不显示） */
-  advice: string
+  /** ⭐ 学习建议（朗读 / 语法…）；空数组 = 整块不显示 */
+  tips: Array<{ kind: 'reading' | 'grammar'; label: string; text: string }>
   /** 参与人数；'—' = 还没拉到 */
   participantsText: string
   /** 收藏人数；'—' = 还没拉到 */
@@ -96,14 +96,16 @@ export function buildSentenceView(
     words,
     challenge: String(detail.challenge ?? '').trim(),
     /**
-     * ⭐ 学习建议（朗读 / 语法…）合成一段显示：先朗读建议，再语法建议。
-     * ⚠️ 空数组 = 这一块不显示（不补默认文案）。
+     * ⭐ 学习建议：**两种 kind 都显示**（朗读 / 语法），各自一个小标题。
+     * ⚠️ 空文本条目丢掉；全空 ⇒ 这一块不显示（不补默认文案）。
      */
-    advice: (detail.tips ?? [])
-      .filter((t) => t.kind === 'reading')
-      .map((t) => t.text)
-      .join(' ')
-      .trim(),
+    tips: (detail.tips ?? [])
+      .map((t) => ({
+        kind: t.kind,
+        label: t.kind === 'grammar' ? '语法建议' : '朗读建议',
+        text: String(t.text ?? '').trim(),
+      }))
+      .filter((t) => t.text !== ''),
     participantsText: countText(stats.participants),
     favoritesText: countText(stats.favorites),
   }
