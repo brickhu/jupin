@@ -46,14 +46,22 @@
 }
 .bs-panel-on { transform: translateY(0); }
 
-/* ⭐ 抓手 —— 与用户面板同一组尺寸（72×8rpx，12rpx 的触摸高度） */
+/*
+ * ⭐ 抓手可触发区 —— **面板顶部整条**（左右顶到屏幕边），不只那根 72×8rpx 的灰条。
+ *    点一下 = 关；按住下拉 = 拖拽关闭。
+ */
+.bs-grab-zone {
+  flex: none;
+  height: 52rpx;
+  margin: 0 -32rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* 灰条本身（纯视觉，不单独接事件） */
 .bs-grab {
   width: 72rpx;
   height: 8rpx;
   border-radius: 8rpx;
   background: var(--tk-surface-strong, #e2e2e2);
-  margin: 16rpx auto 0;
-  padding: 12rpx 0;
-  background-clip: content-box;
-  flex: none;
 }

@@ -9,9 +9,12 @@
   <view class="bs-mask {{entered ? 'bs-mask-on' : ''}}" bindtap="onMaskTap" catchtouchmove="noop"></view>
 
   <view class="bs-panel {{entered ? 'bs-panel-on' : ''}}" style="{{panelStyle}}{{topStyle}}{{topStyle ? '' : 'max-height:' + maxHeight}}" catchtap="noop" catchtouchmove="noop">
-    <view wx:if="{{grab}}" class="bs-grab" bindtap="onClose"
+    <!-- ⭐ 抓手：可触发区域 = 面板顶部整条（不是只有那根灰条），点一下 / 下拉都关 -->
+    <view wx:if="{{grab}}" class="bs-grab-zone" bindtap="onClose"
           bindtouchstart="onGrabStart" bindtouchmove="onGrabMove"
-          bindtouchend="onGrabEnd" bindtouchcancel="onGrabEnd"></view>
+          bindtouchend="onGrabEnd" bindtouchcancel="onGrabEnd">
+      <view class="bs-grab"></view>
+    </view>
     <slot />
   </view>
 </view>
