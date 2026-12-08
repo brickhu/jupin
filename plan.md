@@ -77,19 +77,55 @@
 
 ### B. 工程
 
-- [ ] **B135** **文章数据结构：多语言骨架 + 音频资产 + 建议/分类收敛**（用户 2026-12-08：
-  「先设计一份数据结构，我们对齐后再动工」「其它小语种只是定结构，不代表要做」）
-  · 设计稿 v2：[docs/design/article-data-model.md](docs/design/article-data-model.md)（**待你确认 §11 的 5 个问题**）
-  · 已定口径：① `lang` 用 ISO 639-1（`en`/将来 `ja`）+ `LanguageProfile`；② 难度**删掉三个判据分**，
-    LLM 按"词汇/句法/长度/抽象度"四条思路**直接定 A1–C2**（数据存标签）；③ 音频身份是**发音角色（音色）**
-    （`alice`=美音 / `bob`=英音），新表 `article_audio(article_id, voice_id, key, duration_ms, timing)`，
-    timing 跟文件走、接口仍是单个 `audio`（服务端按用户角色选行）；④ **不引入 segments** —— 标点是
-    `words` 里 `kind='punct'` 的特殊 token（基础朗读单元/评分锚点不变）；⑤ `grammar` 与 `advice`
-    **合并成 `tips`**（一个 key，多种 kind）；⑥ `participations` 加 `lang`；⑦ 删死列 `articles.content`；
-    ⑧ 分类**固定枚举**（`category` 取代自由 `tags`，不符合分类的句子宁可不做）。
-  · 迁移分 P0 卫生+骨架 / P1 音频资产/角色 / P2 难度 / P3 固定分类 / P4 词标点+tips / P5 角色偏好（B118 改造）。
-  · ⚠️ 不实现任何非英语内容/评测/TTS；评测是真正门槛（ISE 现为英文专用）。
-  **做完的标志**：§11 的 5 个问题确认 → 拆成 P0–P5 任务并按期动工。
+- [ ] **B135** **文章数据结构：多语言骨架 + 音频资产 + 建议/分类收敛 —— 设计稿已对齐**
+  （用户 2026-12-08：「先设计一份数据结构，我们对齐后再动工」「其它小语种只是定结构」
+  「分类可以几十个，以职场共鸣为准」「直接用 TTS 的音色信息」）
+  · 设计稿 v3：[docs/design/article-data-model.md](docs/design/article-data-model.md)（§11 决策记录 + §7 分类清单）
+  · 结构：`articles.lang` + `LanguageProfile`；`article_audio(article_id, voice_id, key, duration_ms, timing)`
+    让 **timing 跟音频文件走**（接口仍是单个 `audio`）；标点是 `words` 里 `kind='punct'` 的特殊 token
+    （带 `alignIndex`，基础朗读单元/评分锚点不变）；`tips` 合并 grammar+advice；`category` 固定枚举；
+    难度删判据分、LLM 直定 A1–C2；删死列 `articles.content`。
+  · 已拆成实施任务：**B136 P0 卫生+骨架 / B137 P1 音频资产+音色 / B138 P2 难度 /
+    B139 P3 固定分类 / B140 P4 词标点+tips / B141 P5 音色偏好**。
+  · ⚠️ 不实现任何非英语内容/评测/TTS（评测是真正门槛）。
+  **做完的标志**：设计稿对齐（✅ 2026-12-08）→ 由 B136–B141 分别交付。
+
+- [ ] **B136** **P0：卫生 + 语言骨架**（设计稿 §10 的 P0）
+  · 删死列 `articles.content`（仓库内确认无读取方）；
+  · 加 `articles.lang`（`varchar(8)`，默认 `en`，入库后不可改）；
+  · 引入 `LANG_PROFILES`（只有 `en`）：切词 / 词表 / 难度文案 / 音色 / 念法约束 / 评测入口全部从 profile 取；
+    业务代码里**不许**再出现 `if (lang === ...)`；
+  **做完的标志**：`pnpm check` 绿；接口与行为与现在**逐字段等价**（除了多一个 `lang`）；新迁移可回滚。
+
+- [ ] **B137** **P1：音频资产 + TTS 音色**（设计稿 §3 / §10 P1）
+  · 建表 `article_audio(article_id, voice_id, key, duration_ms, timing)`（PK `(article_id, voice_id)`，级联删）；
+  · `VOICES` 常量目录（`Betty_v3.1` 美 / `Eric_v3.1` 英）+ `defaultVoiceOf(lang)`；
+  · 回填：us → `Betty_v3.1`、uk → `Eric_v3.1`（timing 只回填原来那一份）；双写一个版本后切读；
+  · 三条管理接口的 `accent` → `voice_id`（`accent` 保留一版别名）；包络/时间戳写进对应行。
+  **做完的标志**：`audio.timing` 与回填前逐字段一致；旧列仍双写；回滚代码即恢复。
+
+- [ ] **B138** **P2：难度直定 A1–C2（删三个判据分）**（设计稿 §6）
+  · 删 `articles.scores` 与 `difficultyFromScores`；`difficulty` 存**标签**并迁移（`0..5` → `A1..C2`）；
+  · 提示词写入四条判断思路（词汇 / 句法 / 长度 / 抽象度），同批相对一致；
+  · 管理台改单选；端侧渲染 + `?difficulty=` 查询参数改标签；
+  **做完的标志**：存量 34 句全部有合法标签；评分（提交）不受影响；老数据的难度语义不变（映射可逆）。
+
+- [ ] **B139** **P3：固定分类（几十个，职场共鸣）**（设计稿 §7）
+  · `category` 取代 `tags`（单值、固定枚举入 profile；id 只增不改，下架标 deprecated）；
+  · 提示词改为「从清单选一个，选不出就不做」；`?tags=` → `?category=`；`/api/tags` → `/api/categories`；标签页 → 分类页；
+  · 存量 34 句 **LLM 归类 + 人工复核**（用户 2026-12-08 定）；
+  **做完的标志**：每句恰好一个分类；分类页按组展示、空分类不显示；旧 `tags` 备份确认后再删。
+
+- [ ] **B140** **P4：标点 token 化 + 学习建议 tips**（设计稿 §4 / §5）
+  · `words` 加 `kind` / `alignIndex`；`textOfTokens()` 成为**唯一**还原原文的实现；
+  · **存量数据也重切**（用户定）：一次性脚本重写 `words`（timing 不动），`participations` 加 `lang` / `wordsShape`；
+  · `advice` → `tips`（kind: reading / grammar）；端侧详情渲染；
+  **做完的标志**：`textOfTokens(words) === text` 对全库成立；时间戳条数 = 基础单元数；旧快照仍能渲染。
+
+- [ ] **B141** **P5：音色偏好（取代 B118 的口音口径）**（设计稿 §3）
+  · `users.voice_id`（默认 = `defaultVoiceOf(lang)`）+ 设置页；`/api/user/me` 下发；
+  · 服务端按用户音色选 `article_audio` 行（缺了回退默认音色 → 任意一行）；详情缓存 key 带 voice；
+  **做完的标志**：切音色后列表 / 朗读页 / 原声逐词时间轴全部换过去；切回来立刻回退；评分不受影响。
 
 - [ ] **B112** **内容生产线去掉句尾作者署名**（`… else.—Margaret Mead`）
   · `shared/stripAttribution`（确定性：句末 + 破折号/波浪号 + 大写开头 1–5 词，去掉后至少剩 3 词）；
@@ -299,7 +335,9 @@
   `pages/reading` / `pages/challenge` 已删、`leaderboards/growth` 已删、`unfreeze` 已改名 `makeup`、
   spec 的「竞技场 ⊃ participations」旧结构。**做完的标志**：全仓 grep 不再命中这些过期描述；`pnpm check:docs` 绿。
 
-- [ ] **B118** **端侧口音偏好（`users.accent`）**：用户自己选练英音还是美音。
+- [ ] **B118** **端侧口音偏好（`users.accent`）** —— ⚠️ **口径已改**：用户选的本质是**发音角色 = TTS 音色**
+  （2026-12-08 定），实现并入 **B141**（`users.voice_id`）；本条只留作历史描述，不再按 `accent` 落地。
+  用户自己选练英音还是美音。
   做法：① `users.accent`（`us`/`uk`，默认 `us`）+ 设置页；② `/api/user/me` 下发；
   ③ 详情/卡片/时间戳接口按 `accent` 取那一条（缺了回退另一条）；④ 端侧 store 的
   详情缓存 key 要带 accent（否则切口音后听到旧的）。
