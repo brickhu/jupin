@@ -68,6 +68,8 @@
 }
 .rc-word-text {
   font-family: 'JupinSerif', Georgia, 'Times New Roman', 'Songti SC', serif;
+  /* ⚠️ 关掉连字：fi / fl 合成一个字形后，60% 的 i 会跟着 f 一起变黑 */
+  font-variant-ligatures: none;
   font-size: 48rpx;
   line-height: 1.2;
   color: var(--tk-page-on, #131311);
@@ -84,6 +86,9 @@
  */
 .rc-syl-rest {
   opacity: 0.6;
+  /** ⚠️ inline-block 防连字（fi / fl 会跨文本节点合成一个字形，颜色会串） */
+  display: inline-block;
+  vertical-align: baseline;
 }
 
 /* ③ 胶囊：贴底 · 浅底 · 全圆 */

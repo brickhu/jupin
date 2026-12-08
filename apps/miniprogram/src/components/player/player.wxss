@@ -105,6 +105,8 @@
 }
 .sl-word {
   font-family: 'JupinSerif', Georgia, 'Times New Roman', 'Songti SC', 'Noto Serif SC', serif;
+  /* ⚠️ 关掉连字：fi / fl 合成一个字形后，60% 的 i 会跟着 f 一起变黑（见 sl-syl-rest） */
+  font-variant-ligatures: none;
   line-height: 1.34;
   font-weight: 400;
   /* 左右 0.15em 内边距（em 跟着三档字号一起缩放） */
@@ -259,6 +261,14 @@
  */
 .sl-syl-rest {
   opacity: 0.6;
+  /**
+   * ⚠️⚠️ **必须是 inline-block**：普通内联文本会和前一个字母**连字（ligature）** ——
+   *    「fi」「fl」会被字形合成一个整体，后半截跟着前半截的颜色走
+   *    （实测：final 的 i 明明是 60%，却和 f 一起全黑）。
+   *    独立成盒之后 shaping 不会跨盒子，颜色才各归各的。
+   */
+  display: inline-block;
+  vertical-align: baseline;
 }
 
 .sl-word-dim {
