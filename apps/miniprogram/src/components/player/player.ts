@@ -109,6 +109,12 @@ interface Slide {
 
 /** 一次换页的窗口上限（内存护栏）：超过就从队首丢掉最老的 */
 const MAX_CARDS = 60
+/**
+ * ⭐⭐ **loading → 句子的主题过渡**时长（与 .sl 的 background-color transition 对齐）。
+ *    滑屏锁要等这段过渡**跑完**再放开（用户 2026-12-08）：
+ *    在渐变中途放开，用户正好会滑走，看到半截配色。
+ */
+const THEME_TRANSITION_MS = 300
 /** 滑屏时顶栏/底部按钮开始淡出的位移阈值（px） */
 const CHROME_FADE_PX = 40
 
@@ -276,6 +282,8 @@ function newScratch() {
     chromeFaded: false,
     /** 落屏后恢复透明度的兜底定时器 */
     chromeTimer: null as ReturnType<typeof setTimeout> | null,
+    /** 滑屏锁的延迟解锁定时器（主题过渡跑完再放开，见 THEME_TRANSITION_MS） */
+    swipeUnlockTimer: null as ReturnType<typeof setTimeout> | null,
     /** 正在滑屏（禁止 props 回包重排 swiper） */
     swiping: false,
     /** swiper 的真实 current（bindchange 回传） */
@@ -695,6 +703,7 @@ Component({
     teardown() {
       const s = this.data.scratch
       s.destroyed = true
+      this.clearSwipeUnlock()
       if (s.followTimer !== null) {
         clearInterval(s.followTimer)
         s.followTimer = null
@@ -780,6 +789,29 @@ Component({
       }
     },
 
+    /**
+     * ⭐ **延迟解滑屏锁**：等主题过渡（THEME_TRANSITION_MS）跑完再放开 `swiperLocked`。
+     * ⚠️ 只有"还在 loading 锁着"时才排；重复调用会重新计时（新的一句会重新锁上）。
+     * ⚠️ 卸载 / 又进 loading 时由 `clearSwipeUnlock()` 取消，避免迟到的 setData。
+     */
+    scheduleSwipeUnlock(): void {
+      const s = this.data.scratch
+      if (s.swipeUnlockTimer !== null) clearTimeout(s.swipeUnlockTimer)
+      s.swipeUnlockTimer = setTimeout(() => {
+        s.swipeUnlockTimer = null
+        if (s.destroyed) return
+        if (this.data.swiperLocked) this.setData({ swiperLocked: false })
+      }, THEME_TRANSITION_MS)
+    },
+
+    clearSwipeUnlock(): void {
+      const s = this.data.scratch
+      if (s.swipeUnlockTimer !== null) {
+        clearTimeout(s.swipeUnlockTimer)
+        s.swipeUnlockTimer = null
+      }
+    },
+
     /** 等数据的那一屏：画 loading、底部透明度 0、并把"这一句"收进 pendingItem */
     applyLoading(info: PlayItemInfo | null): void {
       const s = this.data.scratch
@@ -791,6 +823,8 @@ Component({
        */
       const loadError = String(info?.loadError || '')
       if (this.data.sentenceError !== loadError) this.setData({ sentenceError: loadError })
+      /** 重新进 loading ⇒ 先取消"待解锁"，再立刻锁上（失败时载入 loadError ⇒ 直接不锁） */
+      if (!loadError) this.clearSwipeUnlock()
       if (this.data.swiperLocked !== !loadError) this.setData({ swiperLocked: !loadError })
       /**
        * ⚠️ **进入 loading 不在这里写 `activeWord`**：
@@ -841,9 +875,14 @@ Component({
           ' cur=' + this.data.cur + ' phase=' + this.data.phase,
       )
       /** ⭐ 内容到了 ⇒ 清掉错误态并解锁（这两项只在 loading 期间有意义） */
-      if (this.data.sentenceError || this.data.swiperLocked) {
-        this.setData({ sentenceError: '', swiperLocked: false })
-      }
+      /**
+       * ⭐⭐ **滑屏锁在"主题过渡跑完"之后才放开**（用户 2026-12-08）。
+       *    这里只清错误态；锁交给 `scheduleSwipeUnlock()` ——
+       *    否则用户会在 260ms 渐变中途滑走，看到半截主题色。
+       *    加载失败 / 超时那条路**不受影响**：那种情况 `loadError` 已经让锁立刻解开（见 applyLoading）。
+       */
+      if (this.data.sentenceError) this.setData({ sentenceError: '' })
+      if (this.data.swiperLocked) this.scheduleSwipeUnlock()
       /**
        * ⭐⭐ **不再区分"新的一句 / 同一句回包"**（用户 2026-12-06：回刷也是注入新句子）。
        *
