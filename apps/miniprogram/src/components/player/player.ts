@@ -339,6 +339,12 @@ Component({
      * ⭐ **这一句数据加载失败的原因**（空 = 正常）。
      *    非空 ⇒ loading 屏中间画「加载失败 + 重试」，并**放开滑屏**（用户可以滑走）。
      */
+    /**
+     * ⭐ **loading 期间锁滑屏**（用户 2026-12-08 定）：
+     *    true 时 `disable-touch` 打开、上下滑无效。**加载失败 / 超时**会把它解开
+     *    （那一屏换成「加载失败 + 重试」，可正常滑走）。
+     */
+    swiperLocked: false,
     sentenceError: '',
     /** ⭐ 滑屏锁：loading 期间锁住，失败后放开（见 sentenceError） */
     /**
@@ -778,14 +784,14 @@ Component({
     applyLoading(info: PlayItemInfo | null): void {
       const s = this.data.scratch
       /**
-       * ⭐⭐ **loading 期间照样可以上下滑**（用户 2026-12-08）：
-       *    之前这里会把 swiper 锁住，等加载完才放开 —— 慢网络下用户被"钉"在 loading 屏上。
-       *    现在不锁：滑走就立刻换目标，上一句的回包由控制器的请求序号（`loadSeq`）丢弃
-       *    （旧的 feed 结果 `seq !== loadSeq` 直接 return），不会出现两屏互相覆盖。
-       *    加载**失败**才需要单独的错误态（`sentenceError`，画「加载失败 + 重试」）。
+       * ⭐⭐ **loading 期间锁住上下滑**（用户 2026-12-08 明确：loading 不要支持上下刷屏）。
+       *    两屏同时加载会互相覆盖，而且用户滑动时根本不确定自己在等哪一句。
+       *    ⚠️ 但**锁必须有出路**：加载失败 / 超时 ⇒ 外部把 `loadError` 写进来，
+       *       这一屏就变成「重试按钮」的普通内容，并**同时放开滑屏**（见下面 loadError 分支）。
        */
       const loadError = String(info?.loadError || '')
       if (this.data.sentenceError !== loadError) this.setData({ sentenceError: loadError })
+      if (this.data.swiperLocked !== !loadError) this.setData({ swiperLocked: !loadError })
       /**
        * ⚠️ **进入 loading 不在这里写 `activeWord`**：
        *    换屏时旧屏还在屏幕上（滑出动画），此刻改成 -1 会让旧屏的减淡整段消失。
@@ -835,8 +841,8 @@ Component({
           ' cur=' + this.data.cur + ' phase=' + this.data.phase,
       )
       /** ⭐ 内容到了 ⇒ 清掉错误态并解锁（这两项只在 loading 期间有意义） */
-      if (this.data.sentenceError) {
-        this.setData({ sentenceError: '' })
+      if (this.data.sentenceError || this.data.swiperLocked) {
+        this.setData({ sentenceError: '', swiperLocked: false })
       }
       /**
        * ⭐⭐ **不再区分"新的一句 / 同一句回包"**（用户 2026-12-06：回刷也是注入新句子）。

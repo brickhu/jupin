@@ -25,7 +25,7 @@
   </view>
 
   <swiper wx:if="{{slides.length > 0}}" class="feed-swiper" vertical="{{true}}" circular="{{false}}"
-          duration="260" current="{{swiperJump}}" disable-touch="{{phase !== 'idle'}}"
+          duration="260" current="{{swiperJump}}" disable-touch="{{phase !== 'idle' || swiperLocked}}"
           bindtouchstart="onFeedTouchStart" bindtransition="onFeedTransition" bindtouchend="onFeedTouchEnd"
           bindchange="onSwiperChange" bindanimationfinish="onSwiperAnimFinish">
     <swiper-item wx:for="{{slides}}" wx:key="key">

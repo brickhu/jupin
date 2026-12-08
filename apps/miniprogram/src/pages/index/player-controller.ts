@@ -94,6 +94,31 @@ const INVALID_CODES = ['VOICE_NOT_DETECTED', 'AUDIO_QUALITY_LOW', 'CONTENT_MISMA
 
 /** 一次拉多少句 */
 const PAGE_SIZE = 10
+
+/**
+ * ⭐⭐ **单句加载的超时上限**（用户 2026-12-08）：
+ *    loading 期间滑屏是**锁住**的（loading 不许上下滑），所以加载必须有终点 ——
+ *    超过这个时间就按失败处理：这一屏换成「加载失败 + 重试」的**普通内容**，并放开滑屏，
+ *    用户可以滑走。否则界面会永远停在 loading、滑动也被锁死。
+ */
+const SENTENCE_LOAD_TIMEOUT_MS = 15000
+
+/** 给一个 Promise 加超时：超时抛一句人话（调用方的失败分支会把它渲染成错误态） */
+function withLoadTimeout<T>(task: Promise<T>, ms: number = SENTENCE_LOAD_TIMEOUT_MS): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('加载超时，点重试')), ms)
+    task.then(
+      (v) => {
+        clearTimeout(timer)
+        resolve(v)
+      },
+      (err) => {
+        clearTimeout(timer)
+        reject(err as Error)
+      },
+    )
+  })
+}
 /** 提交之后多久问一次状态 */
 const POLL_MS = 1500
 /** 最多问这么多次（之后不再自动问；用户可以手动重试） */
@@ -711,7 +736,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
 
     let loaded: Awaited<ReturnType<typeof loadPlayItemInfo>>
     try {
-      loaded = await loadPlayItemInfo(card.articleId)
+      loaded = await withLoadTimeout(loadPlayItemInfo(card.articleId))
     } catch (err) {
       if (destroyed || seq !== loadSeq) return
       loading = false
@@ -723,7 +748,12 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
        * 记下 `failedAt` 供重试；**不自动跳句**。
        */
       failedAt = at
-      current = { ...partial, loadError: '这一句加载失败' }
+      /**
+       * ⚠️ 失败 / 超时：这一屏变成**普通内容**（「加载失败 + 重试」），并放开滑屏
+       *    —— `loadError` 让组件同时解锁 swiper（见 applyLoading）。
+       */
+      const why = (err as Error)?.message === '加载超时，点重试' ? '加载超时，点重试' : '这一句加载失败'
+      current = { ...partial, loadError: why }
       setProps({ playItemInfo: current, feedError: '', feedDetail: '' })
       playerState = 'loading'
       host.toast('句子加载失败')
@@ -1722,7 +1752,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     let detail: ArticleDetail | null = null
     let audioSrc: string | null = null
     try {
-      const loaded = await loadPlayItemInfo(id)
+      const loaded = await withLoadTimeout(loadPlayItemInfo(id))
       detail = loaded.detail
       audioSrc = loaded.audioSrc
     } catch (err) {
