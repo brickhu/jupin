@@ -77,19 +77,6 @@
 
 ### B. 工程
 
-- [ ] **B135** **文章数据结构：多语言骨架 + 音频资产 + 建议/分类收敛 —— 设计稿已对齐**
-  （用户 2026-12-08：「先设计一份数据结构，我们对齐后再动工」「其它小语种只是定结构」
-  「分类可以几十个，以职场共鸣为准」「直接用 TTS 的音色信息」）
-  · 设计稿 v3：[docs/design/article-data-model.md](docs/design/article-data-model.md)（§11 决策记录 + §7 分类清单）
-  · 结构：`articles.lang` + `LanguageProfile`；`article_audio(article_id, voice_id, key, duration_ms, timing)`
-    让 **timing 跟音频文件走**（接口仍是单个 `audio`）；标点是 `words` 里 `kind='punct'` 的特殊 token
-    （带 `alignIndex`，基础朗读单元/评分锚点不变）；`tips` 合并 grammar+advice；`category` 固定枚举；
-    难度删判据分、LLM 直定 A1–C2；删死列 `articles.content`。
-  · 已拆成实施任务：**B136 P0 卫生+骨架 / B137 P1 音频资产+音色 / B138 P2 难度 /
-    B139 P3 固定分类 / B140 P4 词标点+tips / B141 P5 音色偏好**。
-  · ⚠️ 不实现任何非英语内容/评测/TTS（评测是真正门槛）。
-  **做完的标志**：设计稿对齐（✅ 2026-12-08）→ 由 B136–B141 分别交付。
-
 - [ ] **B136** **P0：卫生 + 语言骨架**（设计稿 §10 的 P0）
   · 删死列 `articles.content`（仓库内确认无读取方）；
   · 加 `articles.lang`（`varchar(8)`，默认 `en`，入库后不可改）；
@@ -1157,6 +1144,19 @@
     老句子本来就能对上，慢的是缺 items 的逐词高亮。
   **做完的标志**：dev 34 句的 `items` 条数**全部等于词数**（含 15 条新句 + 2 条老句的 13/20 条旧账）；
     本地那句 17 词、最后一段 6850ms < 时长 6960ms。
+
+- [x] **B135** **文章数据结构：多语言骨架 + 音频资产 + 建议/分类收敛 —— 设计稿已对齐**
+  （用户 2026-12-08：「先设计一份数据结构，我们对齐后再动工」「其它小语种只是定结构」
+  「分类可以几十个，以职场共鸣为准」「直接用 TTS 的音色信息」）
+  · 设计稿 v3：[docs/design/article-data-model.md](docs/design/article-data-model.md)（§11 决策记录 + §7 分类清单）
+  · 结构：`articles.lang` + `LanguageProfile`；`article_audio(article_id, voice_id, key, duration_ms, timing)`
+    让 **timing 跟音频文件走**（接口仍是单个 `audio`）；标点是 `words` 里 `kind='punct'` 的特殊 token
+    （带 `alignIndex`，基础朗读单元/评分锚点不变）；`tips` 合并 grammar+advice；`category` 固定枚举；
+    难度删判据分、LLM 直定 A1–C2；删死列 `articles.content`。
+  · 已拆成实施任务：**B136 P0 卫生+骨架 / B137 P1 音频资产+音色 / B138 P2 难度 /
+    B139 P3 固定分类 / B140 P4 词标点+tips / B141 P5 音色偏好**。
+  · ⚠️ 不实现任何非英语内容/评测/TTS（评测是真正门槛）。
+  **做完的标志**：设计稿对齐（✅ 2026-12-08）→ 由 B136–B141 分别交付。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
