@@ -293,10 +293,13 @@ describe('player · 滑屏不弹回', () => {
     const failed = { ...loading, loadError: '加载失败' }
     ;(p as { data: Record<string, unknown> }).data.playItemInfo = failed
     ;(p.syncFromProps as () => void)()
-    const errView = p.data as { sentenceError: string; swiperLocked: boolean }
+    const errView = p.data as { sentenceError: string }
     expect(errView.sentenceError).toBe('加载失败')
-    /** ⭐ 关键：失败后必须放开滑屏（用户不点重试也能滑到 C） */
-    expect(errView.swiperLocked).toBe(false)
+    /**
+     * ⭐ 关键：**任何状态下都不再锁滑屏**（用户 2026-12-08：loading 也允许上下滑）——
+     *    失败时更必须能滑走。这里断言组件已不存在 swiperLocked 这个开关。
+     */
+    expect((p.data as Record<string, unknown>).swiperLocked).toBeUndefined()
 
     /**
      * ⚠️ "滑到下一句"这一步依赖组件与控制器两边的时序（测试宿主里 `change` 会被

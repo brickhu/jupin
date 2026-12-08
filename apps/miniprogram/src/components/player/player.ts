@@ -341,7 +341,6 @@ Component({
      */
     sentenceError: '',
     /** ⭐ 滑屏锁：loading 期间锁住，失败后放开（见 sentenceError） */
-    swiperLocked: false,
     /**
      * ⭐ **麦克风授权检查中**（用户 2026-12-07）：
      *    true ⇒ 所有"开始录音"的入口都 disabled（录音 CTA / 快捷录音 / 重录 / 重读挑战），
@@ -779,13 +778,14 @@ Component({
     applyLoading(info: PlayItemInfo | null): void {
       const s = this.data.scratch
       /**
-       * ⭐⭐ **loading 期间锁滑屏**（用户 2026-12-07）：
-       *    loading 态还能滑会带来一堆竞态（两屏同时在加载 / 回包互相覆盖）。
-       *    加载**失败**时改为放开（画「加载失败 + 重试」，用户要能滑走）。
+       * ⭐⭐ **loading 期间照样可以上下滑**（用户 2026-12-08）：
+       *    之前这里会把 swiper 锁住，等加载完才放开 —— 慢网络下用户被"钉"在 loading 屏上。
+       *    现在不锁：滑走就立刻换目标，上一句的回包由控制器的请求序号（`loadSeq`）丢弃
+       *    （旧的 feed 结果 `seq !== loadSeq` 直接 return），不会出现两屏互相覆盖。
+       *    加载**失败**才需要单独的错误态（`sentenceError`，画「加载失败 + 重试」）。
        */
       const loadError = String(info?.loadError || '')
       if (this.data.sentenceError !== loadError) this.setData({ sentenceError: loadError })
-      if (this.data.swiperLocked !== !loadError) this.setData({ swiperLocked: !loadError })
       /**
        * ⚠️ **进入 loading 不在这里写 `activeWord`**：
        *    换屏时旧屏还在屏幕上（滑出动画），此刻改成 -1 会让旧屏的减淡整段消失。
@@ -832,11 +832,11 @@ Component({
       /** [diag] 临时：冷启动（分享卡片）进来时组件到底有没有"切开" */
       console.info(
         '[diag] browsing id=' + info.articleId + ' slides=' + this.data.slides.length +
-          ' cur=' + this.data.cur + ' lock=' + (this.data.swiperLocked ? 1 : 0) + ' phase=' + this.data.phase,
+          ' cur=' + this.data.cur + ' phase=' + this.data.phase,
       )
       /** ⭐ 内容到了 ⇒ 清掉错误态并解锁（这两项只在 loading 期间有意义） */
-      if (this.data.sentenceError || this.data.swiperLocked) {
-        this.setData({ sentenceError: '', swiperLocked: false })
+      if (this.data.sentenceError) {
+        this.setData({ sentenceError: '' })
       }
       /**
        * ⭐⭐ **不再区分"新的一句 / 同一句回包"**（用户 2026-12-06：回刷也是注入新句子）。
@@ -1373,7 +1373,6 @@ Component({
         swiperJump: 0,
         activeWord: -1,
         sentenceError: '',
-        swiperLocked: false,
         npLevel: 0,
           })
     },
