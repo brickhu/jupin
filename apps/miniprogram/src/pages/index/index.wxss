@@ -58,6 +58,17 @@
 /* ── 分类选择（底部浮层，2026-12-09 按设计稿改版）── */
 .cat { display: flex; flex-direction: column; gap: 20rpx; }
 
+/* 搜索短句 */
+.cat-search {
+  display: flex; align-items: center; gap: 12rpx;
+  height: 76rpx; padding: 0 24rpx;
+  border-radius: 999rpx;
+  background: var(--tk-surface, #f6f6f6);
+}
+.cat-search-ic { font-size: 30rpx; color: var(--tk-page-on-50, rgba(19,19,17,.5)); }
+.cat-search-in { flex: 1; height: 76rpx; font-size: 28rpx; color: var(--tk-page-on, #131311); }
+.cat-search-ph { color: var(--tk-page-on-40, rgba(19,19,17,.4)); }
+
 .cat-head { display: flex; align-items: center; justify-content: space-between; }
 .cat-title { font-size: 26rpx; color: var(--tk-page-on-50, rgba(19,19,17,.5)); }
 .cat-reset { font-size: 26rpx; color: var(--tk-accent, #ef7203); }

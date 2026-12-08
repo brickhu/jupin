@@ -104,6 +104,13 @@
   <!-- ⭐ 分类选择（导航标题下拉）：全部 + 标签名录 -->
   <ui-dialog wx:if="{{catVisible}}" show="{{true}}" position="bottom" bare bind:hide="onCloseCategory">
     <view class="cat">
+      <!-- ⭐ 搜索短句（入口先占位；搜索接口未上线时给出明确提示，不做死输入框） -->
+      <view class="cat-search">
+        <ui-icon class="cat-search-ic" name="mdi:magnify" />
+        <input class="cat-search-in" placeholder="搜索短句" placeholder-class="cat-search-ph"
+               confirm-type="search" bindconfirm="onSearchShort" />
+      </view>
+
       <view class="cat-head">
         <text class="cat-title">分类浏览</text>
         <text wx:if="{{category}}" class="cat-reset" bindtap="onClearCategory">全部</text>
