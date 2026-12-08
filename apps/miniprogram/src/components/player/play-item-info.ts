@@ -136,6 +136,8 @@ export interface PlayItemInfo {
   wordIpas?: string[]
   /** ⭐ 逐词音节分块（与 `words` 一一对应；录音面板按音节显示用，缺省 = 整词一块） */
   wordSyllables?: string[][]
+  /** ⭐ 词间连读（与 `words` 一一对应，长度 = words-1；空串 = 不连） */
+  links?: string[]
   /** pb（最佳战绩）界面数据 —— 只有 `state='personalBest'` 时用 */
   pb?: PlayItemPb | null
   /** 收尾屏数据 —— 有它时这一屏就是收尾屏（其余字段无意义） */
@@ -175,6 +177,8 @@ export interface PlayItemInput {
   challenge?: string | null
   wordIpas?: string[]
   wordSyllables?: string[][]
+  /** ⭐ 词间连读（空串 = 不连） */
+  links?: string[]
   pb?: PlayItemPb | null
   ending?: PlayItemEnding | null
   recording?: PlayItemRecording | null
@@ -214,6 +218,7 @@ export function buildPlayItemInfo(input: PlayItemInput): PlayItemInfo {
     title: typeof input.title === 'string' ? input.title : '',
     wordIpas: Array.isArray(input.wordIpas) ? input.wordIpas.slice() : [],
     wordSyllables: Array.isArray(input.wordSyllables) ? input.wordSyllables.map((x) => x.slice()) : [],
+    links: Array.isArray(input.links) ? input.links.slice() : [],
     pb: input.pb ?? null,
     ending: input.ending ?? null,
     recording: input.recording ?? null,

@@ -102,6 +102,24 @@
 .sl-token {
   display: inline-flex;
   align-items: baseline;
+  /* 连读符号的定位基准 */
+  position: relative;
+}
+
+/*
+ * ⭐ 连读符号（用户 2026-12-08）：有连读的词间隙里浮一个「‿」，
+ *    只是提示，不参与排版 —— 绝对定位在词的右边缘外，居中于两词的空隙。
+ * ⚠️ 只在录音态显示；不改变词块高度与换行。
+ */
+.sl-link {
+  position: absolute;
+  left: 100%;
+  margin-left: 0.15em;
+  bottom: -0.02em;
+  transform: translateX(-50%);
+  font-size: 0.75em;
+  line-height: 1;
+  opacity: 0.5;
 }
 .sl-word {
   display: inline-block;

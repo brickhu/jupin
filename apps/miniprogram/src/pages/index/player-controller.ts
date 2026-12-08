@@ -473,6 +473,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       wordSyllables: (detail.words ?? []).map((w) =>
         Array.isArray(w.syllables) ? w.syllables.map((x) => String(x ?? '')) : [String(w.text ?? '')],
       ),
+      links: (detail.links ?? []).map((x) => String(x ?? '')),
       recording: null,
     })
     return withLiveData(info)

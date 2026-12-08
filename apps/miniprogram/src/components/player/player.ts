@@ -72,6 +72,8 @@ interface Slide {
   text: string
   /** 逐词拆开（点词查释义用） */
   words: string[]
+  /** ⭐ 词间连读（与 words 对齐，长度 = words-1；空串 = 不连） */
+  links: string[]
   /** 词与标点分开的渲染数据（下标与 `words` 一一对应） */
   parts: { lead: string; word: string; trail: string; syllables: SyllablePart[] }[]
   /** 词块自身左右内边距（0.15em）换算成 rpx —— 译文/播放行要跟着它缩进才对得齐 */
@@ -151,6 +153,7 @@ function blankSlide(): Slide {
     loading: false,
     text: '',
     words: [],
+    links: [],
     parts: [],
     insetRpx: 0,
     bodyTopRpx: 0,
@@ -1229,6 +1232,7 @@ Component({
         loading: false,
         text: info.text,
         words: info.words.length > 0 ? info.words : plainWordsOf(info.text),
+        links: info.links ?? [],
         parts: (info.words.length > 0 ? info.words : plainWordsOf(info.text)).map((w, i) => {
           const p = splitWord(w)
           return { ...p, syllables: syllablePartsOfWord(p.word, (info.wordSyllables ?? [])[i]) }
