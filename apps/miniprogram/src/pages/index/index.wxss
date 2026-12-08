@@ -56,7 +56,7 @@
 }
 
 /* ── 分类选择（底部浮层，2026-12-09 按设计稿改版）── */
-.cat { display: flex; flex-direction: column; gap: 20rpx; }
+.cat { display: flex; flex-direction: column; gap: 20rpx; padding-top: 8rpx; }
 
 /* 搜索短句 */
 .cat-search {

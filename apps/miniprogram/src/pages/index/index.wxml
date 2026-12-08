@@ -73,7 +73,7 @@
       <text wx:if="{{wordSheet.tip}}" class="ws-tip">{{wordSheet.tip}}</text>
       <view class="ws-close" bindtap="onWordClose">关闭</view>
     </view>
-  </ui-dialog>
+  </bottom-sheet>
 
   <!-- ⭐ pb 态点词：底部抽屉展示逐词结果（讯飞的分 + 诊断 + 音标），A/B 试听 -->
   <bottom-sheet show="{{scoreSheet.visible}}" bind:close="onScoreClose">
@@ -102,7 +102,8 @@
   </bottom-sheet>
 
   <!-- ⭐ 分类选择（导航标题下拉）：全部 + 标签名录 -->
-  <ui-dialog wx:if="{{catVisible}}" show="{{true}}" position="bottom" bare bind:hide="onCloseCategory">
+  <!-- ⭐ 与用户面板同一个 Skyline 抽屉外壳：顶部灰条可拖动关闭 -->
+  <bottom-sheet show="{{catVisible}}" bind:close="onCloseCategory">
     <view class="cat">
       <!-- ⭐ 搜索短句（入口先占位；搜索接口未上线时给出明确提示，不做死输入框） -->
       <view class="cat-search">
@@ -149,6 +150,6 @@
         </view>
       </scroll-view>
     </view>
-  </ui-dialog>
+  </bottom-sheet>
 
 </view>

@@ -623,7 +623,7 @@ Page({
   },
 
   async onOpenCategory() {
-    overlayShown()
+    /** ⚠️ 浮层计数由 bottom-sheet 外壳自己做（同一个组件，别在这里重复登记） */
     this.setData({ catVisible: true })
     if (this.data.scratch.catsLoaded || this.data.scratch.catsLoading) return
     this.data.scratch.catsLoading = true
@@ -643,7 +643,6 @@ Page({
 
   onCloseCategory() {
     this.setData({ catVisible: false })
-    overlayHidden()
   },
 
   /** ⭐ 搜索短句：搜索接口还没上，先明确提示，不做"点了没反应"的死输入框 */
