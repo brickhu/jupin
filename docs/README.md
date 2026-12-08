@@ -57,6 +57,7 @@
 | 文件 | 内容 | 状态 |
 |---|---|---|
 | [payment-and-purchase.md](design/payment-and-purchase.md) | **购买与支付**（能量包商品 / 虚拟支付 / 发货推送 / 对账退款 / 开通清单） | **代码已实现**（含 `pages/me/energy`）；外部开通 / 退款 / iOS 简称待确认。价格档位以 [prd §7.7](../prd.md) 为准 |
+| [article-data-model.md](design/article-data-model.md) | **句子的数据结构**（多语言骨架 `lang` + `LanguageProfile` / 音频资产 `article_audio`：timing 跟文件走 / 标点双视图 / 语法块槽位 / P0–P3 迁移） | **设计稿，待对齐**（plan B135）；对齐后按 P0–P3 实施 |
 | [speaking-assessment.md](design/speaking-assessment.md) | **口语评测标准 v2**（四维重构 / 韵律自算 pitch / 权重标定 / 成绩单四层 / 决策模型边界） | **设计稿，未实施**；取代 [research/scoring-standard.md](research/scoring-standard.md) 的权重提案 |
 | [growth-and-energy.md](design/growth-and-energy.md) | 重定向桩 —— 成长体系与能量（历史设计） | **已归档** → [archive/design/growth-and-energy.md](archive/design/growth-and-energy.md) |
 | [reward-system.md](design/reward-system.md) | 重定向桩 —— 奖励 / 解冻卡（历史设计） | **已归档** → [archive/design/reward-system.md](archive/design/reward-system.md) |

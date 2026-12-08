@@ -77,6 +77,18 @@
 
 ### B. 工程
 
+- [ ] **B135** **文章数据结构：多语言骨架 + 音频资产**（用户 2026-12-08：「先设计一份数据结构，我们对齐后再动工」；
+  「其它小语种只是定结构，不代表要做」）
+  · 设计稿：[docs/design/article-data-model.md](docs/design/article-data-model.md)（待对齐，**未动代码**）
+  · 要点：① `articles.lang`（源，默认 `en`，入库后不可改）+ `LanguageProfile` 六个槽位
+    （切词 / 词表 / 难度刻度 / 变体与音色 / 念法约束 / 评测入口），业务里不许出现 lang 分支；
+    ② 新表 `article_audio`（`article_id` + `variant` + `key` + `duration_ms` + `timing`）——
+    **timing 跟着某个音频文件走**，接口仍是单个 `audio`（服务端按偏好选行）；
+    ③ `segments`（标点/分句）读取时派生、不落库，`words` 契约不动；④ `grammar` 留派生列 + profile 槽位；
+    ⑤ 删死列 `articles.content`；⑥ 迁移分 P0 卫生 / P1 音频资产 / P2 结构增量 / P3 口音偏好（B118）。
+  · ⚠️ 不实现任何非英语内容/评测/TTS；日语只留结构。评测是真正门槛（ISE 现为英文专用）。
+  **做完的标志**：设计稿 §9 的 8 个问题拍板 → 拆成 P0/P1/P2 三条任务并开工。
+
 - [ ] **B112** **内容生产线去掉句尾作者署名**（`… else.—Margaret Mead`）
   · `shared/stripAttribution`（确定性：句末 + 破折号/波浪号 + 大写开头 1–5 词，去掉后至少剩 3 词）；
   · admin 批量新增在 LLM 纠错之后、算 `articleId` 之前调用；
