@@ -73,7 +73,7 @@
       <text wx:if="{{wordSheet.tip}}" class="ws-tip">{{wordSheet.tip}}</text>
       <view class="ws-close" bindtap="onWordClose">关闭</view>
     </view>
-  </bottom-sheet>
+  </ui-dialog>
 
   <!-- ⭐ pb 态点词：底部抽屉展示逐词结果（讯飞的分 + 诊断 + 音标），A/B 试听 -->
   <bottom-sheet show="{{scoreSheet.visible}}" bind:close="onScoreClose">
