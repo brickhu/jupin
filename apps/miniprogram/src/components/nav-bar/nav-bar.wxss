@@ -175,15 +175,12 @@
   opacity: 0.55;
 }
 
-/* 标题后的下拉指示（纯 CSS 三角，不占图标子集） */
-.nv-caret {
+/* 标题后的搜索入口（点标题区打开分类 / 搜索面板） */
+.nv-search {
   flex: none;
-  width: 0;
-  height: 0;
   margin-left: 8rpx;
-  border-left: 8rpx solid transparent;
-  border-right: 8rpx solid transparent;
-  border-top: 10rpx solid currentColor;
+  font-size: 30rpx;
+  color: inherit;
   opacity: 0.8;
 }
 

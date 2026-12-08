@@ -69,7 +69,7 @@
 
     <view class="nv-title-wrap" style="{{titleStyle}}" bindtap="onTitleTap">
       <text class="nv-title">{{title}}</text>
-      <view wx:if="{{dropdown}}" class="nv-caret"></view>
+      <ui-icon wx:if="{{dropdown}}" class="nv-search" name="mdi:magnify" />
     </view>
 
     <!-- 右侧留白：与左侧等宽，同时兼作双击「回到最新」的命中区 -->
