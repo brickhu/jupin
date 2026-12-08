@@ -561,15 +561,20 @@ function curTips() {
   return Array.isArray(t) ? t : []
 }
 
-/** 取 / 换「朗读建议」这一条（其余 kind 原样保留） */
-function readingTipOf(tips) {
-  const hit = (tips || []).filter(function (t) { return t && t.kind === "reading" })[0]
+/** 取某一种学习建议（reading / grammar） */
+function tipOf(tips, kind) {
+  const hit = (tips || []).filter(function (t) { return t && t.kind === kind })[0]
   return hit ? String(hit.text || "") : ""
 }
-function withReadingTip(tips, text) {
-  const rest = (tips || []).filter(function (t) { return t && t.kind !== "reading" })
-  return text ? [{ kind: "reading", text: text }].concat(rest) : rest
+/** 换某一种学习建议（其余 kind 原样保留；空文本 = 删掉这一条） */
+function withTip(tips, kind, text) {
+  const rest = (tips || []).filter(function (t) { return t && t.kind !== kind })
+  return text ? [{ kind: kind, text: text }].concat(rest) : rest
 }
+function readingTipOf(tips) { return tipOf(tips, "reading") }
+function withReadingTip(tips, text) { return withTip(tips, "reading", text) }
+function grammarTipOf(tips) { return tipOf(tips, "grammar") }
+function withGrammarTip(tips, text) { return withTip(tips, "grammar", text) }
 
 function fillDetail(d) {
   $("#detail-body").hidden = false
@@ -634,6 +639,7 @@ function renderDetailValues(d) {
   /** ⭐ 给用户看的「朗读建议及收益」—— 运营就是照它审的（"读者读了会不会想张嘴"） */
   $("#dt-challenge").textContent = pick("challenge", d.challenge) || "—"
   $("#dt-advice").textContent = readingTipOf(curTips()) || "—"
+  $("#dt-grammar").textContent = grammarTipOf(curTips()) || "—"
   /**
    * ⭐ 念法（一句自然语言指令）—— **只影响标准音**，不改文案。
    *    ⚠️ 空 = 中性朗读（老内容就是这样），显示成一个可看懂的词，而不是空白。
@@ -814,6 +820,17 @@ function openInlineEditor(field) {
       textInput(readingTipOf(curTips())),
       function (el) { return el.value.trim() },
       function (v) { setPending("tips", withReadingTip(curTips(), v)) },
+    )
+    return
+  }
+
+  if (field === "grammar") {
+    // ⚠️ 语法建议（tips 里 kind=grammar 的那一条），运营可直接改
+    startInlineEdit(
+      $("#dt-grammar"),
+      textInput(grammarTipOf(curTips())),
+      function (el) { return el.value.trim() },
+      function (v) { setPending("tips", withGrammarTip(curTips(), v)) },
     )
     return
   }
@@ -1380,6 +1397,15 @@ function candidateRow(it) {
   advice.placeholder = "朗读建议（把挑战框小）：真难的就三点…攻下就一气呵成"
   li.appendChild(advice)
 
+  const grammar = document.createElement("input")
+  grammar.type = "text"
+  grammar.className = "cand-grammar"
+  // ⭐ 学习建议里的「语法建议」那一条（tips[].kind === "grammar"）
+  const gt = (it.tips || []).filter(function (t) { return t && t.kind === "grammar" })[0]
+  grammar.value = gt ? gt.text : ""
+  grammar.placeholder = "语法建议（≤60 字）：Not only 放句首 ⇒ 主句倒装…"
+  li.appendChild(grammar)
+
   /**
    * ⚠️⚠️ 候选整条挂回 DOM 节点上 —— 因为 **meanings 是模型给的、界面上不可编辑**，
    *    collectCandidates 读不回来（它只读 input 的 value）。
@@ -1417,10 +1443,12 @@ function collectCandidates() {
       tags: parseTags(li.querySelector(".cand-tags").value),
       instruction: li.querySelector(".cand-instruction").value.trim() || null,
       challenge: li.querySelector(".cand-challenge").value.trim(),
-      tips: (function (text) {
-        const t = text.trim()
-        return t ? [{ kind: "reading", text: t }] : []
-      })(li.querySelector(".cand-advice").value),
+      tips: (function (reading, grammar) {
+        const out = []
+        if (reading.trim()) out.push({ kind: "reading", text: reading.trim() })
+        if (grammar.trim()) out.push({ kind: "grammar", text: grammar.trim() })
+        return out
+      })(li.querySelector(".cand-advice").value, li.querySelector(".cand-grammar").value),
       /**
        * ⭐ 句中释义**原样带回**：词表（音节/音标/重音/连读）由服务端按**最终正文**重算，
        *    只有释义是模型给的、重算不出来。少带它不会报错，但新句子会没有释义。
