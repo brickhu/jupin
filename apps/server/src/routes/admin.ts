@@ -400,13 +400,15 @@ const adminTimingRoute = createRoute({
 adminRoutes.openapi(adminTimingRoute, async (c) => {
   const id = c.req.param('id')
   const body = c.req.valid('json')
-  const items = (body.items ?? []).filter(
-    (it) => Number.isFinite(it.startMs) && Number.isFinite(it.endMs) && it.endMs > it.startMs,
-  )
-  if (items.length === 0) return c.json({ ok: false, error: 'items 为空（至少一条合法时间戳）' }, 400)
-
+  /**
+   * ⚠️ 合法性**只在 `saveArticleTiming` 里判一次**（`normalizeTiming` 是唯一规则）——
+   *    这里再过滤一遍会分叉：零长度的词（引擎偶发）这一层丢掉，入库后就少一个，
+   *    客户端发现条数对不上会整句退回等分估算（实测踩到）。
+   */
   const timing = await saveArticleTiming(id, body)
-  if (!timing) return c.json({ ok: false, error: 'items 为空（至少一条合法时间戳）' }, 400)
+  if (!timing || timing.items.length === 0) {
+    return c.json({ ok: false, error: 'items 为空（至少一条合法时间戳）' }, 400)
+  }
   console.log(`[admin] 时间戳已入库 id=${id}（${timing.items.length} 词 / ${timing.levels?.length ?? 0} 帧）`)
   return c.json(
     {

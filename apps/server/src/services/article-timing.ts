@@ -66,7 +66,15 @@ export function normalizeTiming(raw: unknown): ArticleTiming | null {
       const x = it as { startMs?: unknown; endMs?: unknown }
       return { startMs: Number(x.startMs), endMs: Number(x.endMs) }
     })
-    .filter((it) => Number.isFinite(it.startMs) && Number.isFinite(it.endMs) && it.endMs > it.startMs)
+    /**
+     * ⚠️⚠️ **零长度的词要留下**（`endMs === startMs`），只丢"倒过来"的坏条目。
+     *
+     *    引擎的对齐偶尔给一个零长度段（实测 fish 的 `are 2.000→2.000`）。
+     *    逐词高亮只用 `startMs`，零长度完全无害；但一旦在这里丢掉它，
+     *    `items.length` 就与 `plainWordsOf(text)` 对不上 ⇒ 客户端**整句退回等分估算**
+     *    —— 表现就是"这句子高亮还是跟不上"，而且没有任何报错。
+     */
+    .filter((it) => Number.isFinite(it.startMs) && Number.isFinite(it.endMs) && it.endMs >= it.startMs)
 
   const envelope = envelopeOf(o.frameMs, o.levels)
   if (items.length === 0 && !envelope) return null

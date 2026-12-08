@@ -45,6 +45,18 @@ describe('normalizeTiming', () => {
     expect(t?.frameMs).toBe(100)
   })
 
+  it('⭐ **零长度的词要留下**（`endMs === startMs`）：丢掉它会让条数与词数对不上，整句退回等分', () => {
+    const t = normalizeTiming({
+      items: [
+        { startMs: 0, endMs: 160 },
+        { startMs: 2000, endMs: 2000 },
+        { startMs: 2560, endMs: 2960 },
+      ],
+    })
+    expect(t?.items.length).toBe(3)
+    expect(t?.items[1]).toEqual({ startMs: 2000, endMs: 2000 })
+  })
+
   it('非法条目被丢掉；levels 非法就不给（只留 items）', () => {
     const t = normalizeTiming({
       items: [{ startMs: 10, endMs: 5 }, { startMs: 0, endMs: 300 }],
