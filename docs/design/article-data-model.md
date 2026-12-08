@@ -1,6 +1,6 @@
-# 句子的数据结构：多语言骨架 + 音频资产（设计稿）
+# 句子的数据结构：多语言骨架 + 音频资产（设计稿 v2）
 
-> **角色**：设计稿（**尚未实施**）。2026-12-08 起草，用户要求「先设计一份数据结构，我们对齐后再动工」。
+> **角色**：设计稿（**尚未实施**）。2026-12-08 起草，同日按用户对 8 个问题的答复修订为 v2。
 > **与谁是什么关系**：
 > - 「现在到底什么行为」→ 代码与注释（[schema.ts](../../apps/server/src/db/schema.ts)、[types/api.ts](../../packages/shared/src/types/api.ts)）；
 > - 「做没做」→ [plan.md](../../plan.md)（本设计对应 **B135**）；
@@ -16,243 +16,284 @@
 
 | 现象 | 证据 | 后果 |
 |---|---|---|
-| **一列死数据** | `articles.content`（json）没有任何读取方（`loadArticleContent` 只读拆开的列），但历史行里还留着 14/20 份旧 JSON | 同一事实两份，改一处永远不知道另一处要不要跟 |
-| **音频事实摊成 5 列** | `standard_audio_us/uk` + `standard_audio_ms_us/uk` + `timing`（[schema.ts](../../apps/server/src/db/schema.ts)） | 加口音 / 加语言 / 加"慢速示范"就是加列；而 `timing` 只存一份、默认美音 ⇒ 英音没有自己的时间戳（B118 的「按口音取时间戳」没有落点） |
-| **英语假设散落全链路** | 切词按空格（[tokenize.ts](../../packages/shared/src/tokenize.ts)）、`wordCountOf` 只数 `[A-Za-z]`、难度是 CEFR、词表是 IPA/音节/重音、连读 `links`、ISE 写死 `ent: 'en_vip'`、TTS 音色 us/uk、instruction 要求英文 | 加一门语言不是加一列，是加一整套"随语言变"的行为 |
+| **一列死数据** | `articles.content`（json）没有任何读取方（`loadArticleContent` 只读拆开的列），历史行里还留着 14/20 份旧 JSON | 同一事实两份 |
+| **音频事实摊成 5 列** | `standard_audio_us/uk` + `standard_audio_ms_us/uk` + `timing` | 加角色/语言就加列；`timing` 只存一份 ⇒ 第二个发音角色没有自己的时间戳 |
+| **英语假设散落全链路** | 切词按空格、`wordCountOf` 只数 `[A-Za-z]`、难度是 CEFR 六档、词表是 IPA/音节/重音、连读 `links`、ISE 写死 `ent: 'en_vip'`、TTS 音色 us/uk、instruction 英文 | 加一门语言要改一整套行为 |
 
-**目标**：让「语言」和「音频文件」成为**结构里的一等概念**，而不是继续往 `articles` 上堆列。
+**目标**：让「语言」「发音角色（音色）」「学习建议」成为结构里的一等概念。
 
 ---
 
-## 1. 目标模型总览
+## 1. 目标模型（总览）
 
 ```
-articles               一条句子（与语言无关的 id + 与语言相关的内容）
-  └─ article_audio     一个可播文件一行（key / duration / timing 都挂它）
+articles          一条句子：id · lang · text · translation · words · links
+                  difficulty（标签）· category · challenge · tips · instruction
+article_audio     一个"句子 × 发音角色"的音频文件一行（key / duration / timing）
+voices（常量目录）发音角色 → 口音 / TTS 引擎音色；用户偏好也指向它
 ```
-
-- **`articles` 保留"一条句子"的内容**（text / 译文 / 词表 / 判据分 / 两句给用户看的话 / 念法）；
-- **`article_audio` 接管"音频及其派生物"**（时长、逐词时间戳、响度包络）；
-- **`segments`（标点结构）不落库**，由语言档案在读取时派生（无第二份真相）；
-- **`grammar`（语法块）** 落一列，属"派生内容"，可原地更新。
 
 ### 1.1 `articles`（目标形状）
 
 | 列 | 类型 | 源 / 派生 | 说明 |
 |---|---|---|---|
-| `id` | varchar(16) PK | — | `sha256(NFC(text.trim()))[:16]`。**算法不变**；归一化只影响"看起来一样但编码不同"的文本（见 §2.3） |
-| `lang` | varchar(8) NOT NULL DEFAULT `'en'` | **源** | ISO 639-1（`en` / 将来 `ja`）。**入库后不可改**：改语言 = 换内容 = 另一句 |
+| `id` | varchar(16) PK | — | `sha256(NFC(text.trim()))[:16]`。算法不变，**入库前**做 NFC 归一化 |
+| `lang` | varchar(8) NOT NULL DEFAULT `'en'` | **源** | ISO 639-1（`en` / 将来 `ja`）。**入库后不可改** |
 | `text` | text | 源 | 原文 |
-| `translation` | text | 源 | 学习者母语的译文（现阶段中文） |
-| `words` | json | 源（结构化） | 与**该 lang 的档案**切词一致；英语含 ipa/stress/syllables |
-| `links` | json | 源（结构化） | 语言相关；非英语可为空数组 |
-| `scores` | json | 源 | 三个判据分（口径见 [level.ts](../../packages/shared/src/level.ts)） |
-| `difficulty` | int | 派生 | 0..N-1（N 与文案由 lang 档案定） |
-| `tags` / `theme` | json | 派生 | 不变 |
-| `challenge` / `advice` | varchar/text | 源 | 不变 |
-| `instruction` | varchar(200) | 源 | 念法指令；**长度上限与书写语言由档案定**（英语 100 字符 / 英文） |
-| `grammar` | json NULL | **派生** | 语法块（§5）；null = 这一句没有（= 不做这一块） |
-| `is_active` / `published_at` / `play_count` | | | 不变 |
+| `translation` | text | 源 | 学习者母语译文（现阶段中文） |
+| `words` | json | 源（结构化） | **带类型的 token 列表**（词 + 标点，见 §4） |
+| `links` | json | 源（结构化） | 连读；语言相关，非英语可为空 |
+| `difficulty` | varchar(8) | 源（LLM 直出） | **档位标签**（`A1`..`C2`；日语将来 `N5`..`N1`），顺序由语言档案给（§6） |
+| `category` | varchar(24) | **源** | **固定分类**之一（§7），不是自由标签 |
+| `challenge` | varchar(64) | 源 | 挑战宣言（兼分享卡标题） |
+| `tips` | json | **派生** | **学习建议**（朗读 / 语法 / …），替代原 `advice`（§5） |
+| `instruction` | varchar(200) | 源 | 念法指令（喂 TTS 的一句风格描述，§8） |
+| `theme` / `is_active` / `published_at` / `play_count` | | | 不变 |
 | ~~`content`~~ | | | **删除**（死列） |
-| ~~`standard_audio_us/uk`~~、~~`standard_audio_ms_us/uk`~~、~~`timing`~~ | | | **迁入 `article_audio`**，旧列过渡一个版本后删 |
-
-> ⚠️ `lang` **不重复到 `article_audio`**：音频行的语言由所属句子唯一决定（join 即可），复制一份就是第二份真相。
+| ~~`scores`~~ | | | **删除**（难度不再由三个判据分算，§6） |
+| ~~`tags`~~ | | | **由 `category` 取代**（固定枚举，§7） |
+| ~~`advice`~~ | | | **并入 `tips`**（§5） |
+| ~~`standard_audio_us/uk`~~、~~`standard_audio_ms_us/uk`~~、~~`timing`~~ | | | 迁入 `article_audio` |
 
 ### 1.2 `article_audio`（新表）
 
 | 列 | 类型 | 说明 |
 |---|---|---|
-| `article_id` | varchar(16) | 所属句子；**外键 ON DELETE CASCADE**（音频是内容的派生物，不是历史证据 —— 与 `participations` 刻意无外键的口径不同） |
-| `variant` | varchar(16) | **语言内的变体 id**：`us` / `uk` / `default`。由语言档案定义合法值（英语 = us/uk；日语 = default） |
-| `voice` | varchar(64) NULL | 音色 id（**来源记录**，不是查找键）：换音色后仍能说清桶里这条是谁念的 |
-| `key` | varchar(512) | 对象存储 key。**规则不变**：`content/audio/<id>.mp3`（us）/ `<id>.uk.mp3`（uk）⇒ **这次不搬桶、不改现有文件** |
-| `duration_ms` | int NULL | 写入时量一次（与现在同口径） |
-| `timing` | json NULL | `{ items, frameMs, levels }` —— 逐词时间戳 + 响度包络（[article-timing](../../apps/server/src/services/article-timing.ts) 整段搬过来） |
+| `article_id` | varchar(16) | 所属句子；**外键 ON DELETE CASCADE**（音频是内容的派生物，不是历史证据） |
+| `voice_id` | varchar(32) | **发音角色 id**（`alice` / `bob`；见 §3）。由 `voices` 目录校验 |
+| `key` | varchar(512) | 对象存储 key。**规则不变**（`content/audio/<id>.mp3` / `.uk.mp3`）⇒ 不搬桶 |
+| `duration_ms` | int NULL | 写入时量一次 |
+| `timing` | json NULL | `{ items, frameMs, levels }` —— 逐词时间戳 + 响度包络 |
 | `created_at` / `updated_at` | datetime | 审计 |
 
-- **主键**：`(article_id, variant)`（前缀已覆盖"按句子查"）。
-- **可选唯一索引**：`key`（便于按对象找行 / 排查"桶里有、库里没"）。
-- **不设 `role`（standard/slow）**：真要做"慢速示范"时再加列/加行 —— 现在留空位而不建假设。
-- **不搬对象存储**：`key` 的规则与现在一致，迁移**只动库**。
-
-> ⭐ 这条表就是「timing 跟着语音文件走」的落地：端侧拿到哪个 variant 的音频，就取**同一行**的 timing。
+- **主键**：`(article_id, voice_id)` —— 一行 = 一个可播文件。
+- **可选唯一索引**：`key`。
+- ⚠️ **不存 `lang`**：语言由所属句子决定，复制一份就是第二份真相。
+- ⚠️ **不做 `role`（标准/慢速）**：真要做时再加列/行，现在不预支假设。
 
 ---
 
 ## 2. 语言骨架：`LanguageProfile`
 
-### 2.1 一个接口，六个槽位
-
 ```ts
-export type LangTag = 'en' // 将来：'ja' | 'ko' …
-
+export type LangTag = 'en'                      // 将来：'ja' | 'ko'（ISO 639-1）
 export interface LangProfile {
   tag: LangTag
-  label: string                    // '英语'（设置页 / 标签）
-  /** 难度刻度：数据里只存 0..labels.length-1，文案由这里给 */
-  level: { scale: 'cefr' | 'jlpt'; labels: string[] }
-  /** ⭐ 切词：一次给两个视图（§4） */
-  tokenize(text: string): { words: string[]; segments: ArticleSegment[] }
-  /** 逐词词表（英语 = ipa/stress/syllables；日语 = 假名/音调，形状由语言定） */
+  label: string                                 // '英语'
+  /** 难度刻度：标签有序；数据里只存标签，顺序/校验都由这里给 */
+  level: { scale: 'cefr' | 'jlpt'; labels: string[] }   // en: ['A1'..'C2']
+  /** 切词：基础朗读单元（含标点）+ 带类型的展示 token（§4） */
+  tokenize(text: string): WordToken[]
+  /** 逐词词表（英语 = ipa/stress/syllables；日语 = 假名/音调） */
   wordInfo(text: string, words: readonly string[]): ArticleWordItem[]
-  /** 可播变体（口音 / 单音色）—— `article_audio.variant` 的合法值来源 */
-  variants: Array<{ id: string; label: string; voice: string }>
+  /** 该语言可用的发音角色（= `article_audio.voice_id` 的合法值） */
+  voices: string[]                              // ['alice', 'bob']
+  /** 固定分类（§7）；每种语言可以有自己的清单 */
+  categories: string[]
   /** 念法指令的约束（长度 + 书写语言） */
   instruction: { max: number; language: string }
-  /** 语法块：null = 这门语言先不做（槽位留着） */
-  grammar: { schema: unknown; prompt: string } | null
-  /** 评测入口：null = 这门语言暂不能评分（日语就卡在这） */
+  /** 学习建议可用的 kinds（§5）；先只有 reading / grammar */
+  tips: { kinds: Array<'reading' | 'grammar'> }
+  /** 评测入口：null = 这门语言暂不能评分（日语卡在这） */
   scoring: { engine: 'xfyun-ise'; ent: string } | null
 }
+export const LANG_PROFILES: Record<LangTag, LangProfile>
+export function profileOf(lang: string): LangProfile   // 认不出 ⇒ 抛错，不回退 en
 ```
 
-### 2.2 注册表 + 一条硬规矩
-
-```ts
-export const LANG_PROFILES: Record<LangTag, LangProfile> = { en: enProfile }
-export function profileOf(lang: string): LangProfile  // 认不出 ⇒ 抛错（不静默回退 en）
-```
-
-- **规矩**：任何"随语言变"的行为**只能**经过 profile；业务代码里不许出现 `if (lang === 'ja')`。
-- 现在只有 `en`，其余语言**不实现**，但每条链路都从 profile 取 → 以后加 `ja` 只加一个 profile。
-- ⚠️ `profileOf` 认不出**抛错**而不是回退 `en`：回退会让日语内容按英语切词/配音，且**没有任何报错**。
-
-### 2.3 id 与语言
-
-- `id = sha256(text)[:16]` **不变**（语言无关，"改文案 = 新句"的契约也保住了）。
-- ⚠️ 入库前对 text 做 **NFC 归一化后再算 id**：日文的半角/全角、组合浊点会生成两条"看起来一样"的句子。
-  - 只影响**入库时**，存量英文 id 不动（英文几乎不含可组合字符）。
-  - ⚠️ 风险登记：理论上同一个字符串可以是两种语言的内容（`"OK"`）；不为此改 id 算法，接受这个理论冲突。
-
-### 2.4 端侧不重新实现切词
-
-现在是客户端也 import `plainWordsOf` 做"条数是否相等"的判断。加语言后，**切词只可能在服务端/共享包**：
-
-- `ArticleDetail` 已经带 `words`，端侧只该用 `words.length` 做对齐判断；
-- 非英语的切词器**不进小程序包**（体积 + 多一份实现）；
-- ⇒ 端侧逐步改为：**只消费服务端下发的 `words` / `segments` / `wordCount`**，不再自己切。
+**硬规矩**：任何"随语言变"的行为都经过 profile，业务里不许出现 `if (lang === ...)`。
 
 ---
 
-## 3. 音频与 B118 的接口形态
+## 3. 音频：**发音角色（音色）**是身份，timing 跟文件走
 
-### 3.1 接口**不把两种口音摊开**
+### 3.1 目录：角色 → 引擎音色
 
-`GET /api/article/{id}` 的 `audio` **保持单数**（`{ full, kind, durationMs, timing }`）：
+用户 2026-12-08 定的口径：**用户选的本质是"发音角色"**（例如 Alice 是美音、Bob 是英音），口音只是角色的属性。
 
-- 服务端按"谁会播它"选行：**有口音偏好就按偏好，没有就 us → uk 回退**；
-- `timing` 取**选中那一行**的值 —— 于是"英音用英音的时间戳"是结构保证的，不靠约定；
-- 端侧**零改动**（只是拿到的 `audio` 换了一条）；等 B118 做设置项时，端侧只需在切口音后**带 accent 重新拉详情**（缓存 key 加 accent，B118 已列）。
+```ts
+export interface Voice {
+  id: string            // 'alice' —— 存进 users / article_audio
+  label: string         // 'Alice'（界面展示）
+  lang: LangTag         // 'en'
+  accent: 'us' | 'uk' | null   // 角色属性（不是主键）
+  engine: 'qwen' | 'fish'
+  engineVoice: string   // 'Betty_v3.1' / 'Eric_v3.1' —— 只在这一层出现
+}
+export const VOICES: Voice[]              // 代码内常量目录（版本化），不是表
+export function voiceOf(id: string): Voice | null
+export function defaultVoiceOf(lang: LangTag): Voice
+```
 
-### 3.2 写入
+- 加一个角色 = 加一条常量 + 生成对应音频行；**零 schema 变更**。
+- `users.voice_id`（B118 改造）：存 `alice`/`bob`；缺省 = `defaultVoiceOf(lang)`。
+- ⚠️ 引擎音色名（`Betty_v3.1`）**只出现在目录里**，业务代码不许直接写。
 
-| 谁 | 写什么 |
+### 3.2 接口不把多个角色摊开
+
+`GET /api/article/{id}` 的 `audio` 仍是**单个** `{ full, kind, durationMs, timing }`：
+
+- 服务端选行：**用户角色 → 该语言默认角色 → 任意一行**（缺了才回退）；
+- `timing` 取**选中那一行**的值 ⇒「谁在念，就用谁的时间戳」是结构保证的；
+- 端侧零改动；B118 切口色后需要**带 voice 重新拉详情**（缓存 key 加 voice）。
+
+### 3.3 写入
+
+| 接口 | 写什么 |
 |---|---|
-| `POST /api/admin/articles/{id}/audio` | 传 mp3 + `variant` → upsert `article_audio` 行（key/duration/voice）**并当场算包络**写进 `timing.levels`（不再"只有会被播放的那条才算"） |
-| `POST /api/admin/articles/{id}/timing` | 传 `variant` + `items` → 写进**该行**（对齐数据只在合成那一刻有） |
-| `POST /api/admin/articles/{id}/envelope` | 传 `variant` → 从该行的 key 重新解码算包络（回填 / 修复） |
-
-⚠️ 现在的 `audioAccentOf`（猜"哪条会被播放"）与 `standardAudioOf` 里的"us 优先"都收敛成**一个选择函数**，只在读的时候用。
+| `POST /api/admin/articles/{id}/audio` | mp3 + `voice_id` → upsert 该行（key / duration / voice 来源）**并当场算包络**写进该行 `timing.levels` |
+| `POST /api/admin/articles/{id}/timing` | `voice_id` + `items` → 写进**该行**（对齐只在合成那一刻有） |
+| `POST /api/admin/articles/{id}/envelope` | `voice_id` → 从该行的 key 重新解码算包络（回填 / 修复） |
 
 ---
 
-## 4. 词与标点：双视图
+## 4. 词与标点：**标点是特殊类型的 token**（用户 2026-12-08 定）
 
-现状（**不改**）：`words[]` 是评分引擎、逐词上色、点词播放、饼干乘数共用的契约 —— 标点属于前一个词（`"days,"` 是一个 token）。
-
-新增（**派生、不落库**）：`ArticleSegment`：
+不再引入 `segments` 这一层。`words` 数组里每个元素带 `kind`：
 
 ```ts
-export interface ArticleSegment {
-  kind: 'word' | 'punct' | 'clause'
+export interface ArticleWordItem {
+  kind: 'word' | 'punct'              // 缺省（老数据）= 'word'，标点仍粘在词尾
   text: string
-  /** 对应的 words 下标；punct / clause 没有 */
-  word?: number
+  // 仅 kind='word' 有：stress / ipa / syllables / meaning …
 }
 ```
 
-- 由 `profile.tokenize(text)` 在**读取时**派生（纯函数，无第二份真相）；
-- 标点、破折号、分句各自成节点 ⇒ 端侧能做"标点不粘在词上"的排版、能单独点它；
-- **停顿不用新数据**：`timing.items` 的 `next.startMs - prev.endMs` 就是真实停顿，配标点即可做"这里停 300ms"的提示；
-- ⚠️ 绝不动 `plainWordsOf` 的规则：改了它，ISE 逐词分、`participations.words` 快照、点词播放的下标会**整体错位且静默**。
+### 4.1 三条不变量（CI 挡）
+
+设 `spoken = words.filter(t => t.kind === 'word')`：
+
+1. **朗读单元数不变**：`spoken.length === plainWordsOf(text).length`（评分引擎、饼干乘数、逐词时间戳都按它算）；
+2. **能还原原文**：用唯一实现 `textOfTokens(words)`（词之间空一格、`punct` 紧贴前一个 token）还原出 `text`；
+3. **逐词时间戳只对朗读单元**：`timing.items.length === spoken.length`，客户端按 `spoken` 下标上色；`punct` 不参与高亮、不可点发音、没有音标/音节。
+
+> ⚠️⚠️ 第 2 条是本轮**最容易踩的坑**：现在 `participations.words` 快照靠 `words.map(w => w.text).join(' ')` 还原原句（AGENTS 里明写）。标点独立成 token 后这条**不再成立**。
+> ⇒ 一律改用 `textOfTokens()`；旧快照没有 `kind` ⇒ 按旧规则解释（见 §10 的 `wordsShape`）。
+
+### 4.2 切词与迁移
+
+- `plainWordsOf(text)`（基础朗读单元，含标点）**保持不变** —— 它是评分引擎对齐的锚点；
+- `profile.tokenize(text)` 在它之上做**确定性的标点拆分**：每个基础 token 最多拆成 `word` + 若干 `punct`；
+- 新内容直接写 `kind`；老内容（`kind` 缺省）客户端按老规则渲染，另有一次性脚本可拆分（§10）。
 
 ---
 
-## 5. 语法块 `grammar`（派生内容）
+## 5. 学习建议 `tips`：grammar 与 advice 合并（用户定）
 
 ```ts
-// 英语的形状（示例；形状由 lang profile 定）
-interface GrammarBlockEn {
-  pattern: string                 // '主句 + 让步状语从句'
-  clauses: Array<{ text: string; role: string; note: string }>
-  points: Array<{ title: string; detail: string }>
+export interface StudyTip {
+  kind: 'reading' | 'grammar'      // 后续可扩（vocab / listening…）
+  title: string | null             // 可空
+  text: string
 }
+// articles.tips: StudyTip[]   （空数组 = 这一句没有建议）
 ```
 
-- `articles.grammar`（json，可空）：LLM 生成，**可原地更新**（与译文 / 建议同级的派生内容）；
-- 只在 `GET /api/article/{id}` 下发（详情页折叠块），**不进卡片**、**不参与评分与难度**；
-- 生成时机：与现在出 `advice` 的同一批 LLM 调用（离线入库），**不在播放时现算**；
-- ⚠️ 形状**按语言定**，别硬套一种；档位（`grammar` 槽位可空）由 profile 决定 —— 日语先不做也没问题。
+- 取代原来的 `advice`（一句朗读建议）—— **一个 key，多种建议**；
+- 「语法建议」就是 `kind: 'grammar'` 的条目，**不再单独开 `grammar` 列**；
+- 派生内容，可原地更新；只在详情下发（折叠块），**不进卡片、不参与评分**；
+- 生成时机：与现有「两句话」同一批 LLM 调用（离线入库），不在播放时现算；
+- ⚠️ 若将来语法需要可交互结构（分句高亮/改错），给 `StudyTip` 加**可选** `data` 字段 —— 现在不预支。
 
 ---
 
-## 6. 难度与评测的口子
+## 6. 难度：LLM **直接定档**（A1–C2），删掉三个判据分（用户定）
 
-- `difficulty` 仍是 **0..N-1 的整数**（可排序、可按档筛），`scale`（CEFR / JLPT）与文案由 **profile** 给；
-  - 端侧需要文案 → 从 shared 的 `LEVEL_LABEL` 改成 `levelLabelsOf(lang)`（**不加接口字段**）；
-  - ⚠️ 现在 DB 里只有 0–5 的数字，语义靠 CEFR 约定；加语言时**数字含义随 lang 变** —— 这是刻意的：同一列在不同 lang 下代表不同刻度，文案/校验都走 profile。
-- **评测**：`scoring` 槽位。英语 = 讯飞 ISE `ent: 'en_vip'`；**日语没有现成链路**（我们这条写死英文）——
-  没有评测入口的语言 = 只能"听 / 跟读"，不能打分上榜。**这是做日语的真正门槛，先于 schema。**
-
----
-
-## 7. 迁移分期（每期都可独立回滚）
-
-| 期 | 内容 | 数据迁移 | 回滚 |
-|---|---|---|---|
-| **P0 卫生** | 删 `articles.content`；加 `articles.lang`（默认 `en`）；引入 `LANG_PROFILES`（只有 en），把切词/词表/指令上限/难度文案/音色/评测入口收到 profile 后面 | `0088`: `ALTER TABLE articles ADD lang … ; ALTER TABLE articles DROP COLUMN content` | 加回列即可（content 无读取方）；代码行为等价 |
-| **P1 音频资产** | 建 `article_audio`；**双写**（新写入同时写旧列）；读数切到表；API 形状不变 | `0089`: 建表 + `INSERT…SELECT` 回填（us / uk 两行，`timing` 按现有语义只回填 us 行） | 旧列仍被双写 ⇒ 回退代码即恢复；旧列在 P1 稳定后再删（`0090`） |
-| **P2 结构增量** | `segments`（读取时派生）；`grammar` 列 + 管理台字段；`/timing`、`/envelope`、`/audio` 带 `variant`；`participations.lang` 快照列 | `0091`: 加 `grammar`、`participations.lang` | 都是增量字段，老代码忽略即可 |
-| **P3 口音偏好（B118）** | 服务端按 `users.accent` 选行；端侧详情缓存 key 带 accent | 无 | 去掉选择逻辑 = 回到 us 优先 |
-| **未来：日语** | 加一个 profile（切词/词表/刻度/音色/语法），**零 schema 变更** | 无 | — |
-
-> ⚠️ P0 的删列是**唯一不可逆**的一步 —— 落之前再确认一次「没有外部脚本读它」（现在仓库内确认没有）。
-> ⚠️ P1 的回填只给「us 行」写 `timing`：历史双口音句子的英音本来就没有时间戳（这正是 B118 上线前要补的活，属于 P2/管理台重生成，不是迁移能变出来的）。
+- **删** `articles.scores` 与 `difficultyFromScores`；`difficulty` 存**档位标签**（`A1`..`C2`）；
+- 生成时给 LLM 一个**判断思路**（写进提示词）：
+  1. **词汇**：是否日常高频？有没有低频/学术/古语词？
+  2. **句法**：单句还是多层从句？有没有倒装/省略/插入语？
+  3. **长度与停顿**：一口气念得下来吗？断句点多不多？
+  4. **抽象度/修辞**：直白陈述，还是隐喻/反讽/文学腔？
+  ⇒ 综合给一个档位；同批内容要**相对一致**（同一批里最难的那句决定上限，不许一半 A1 一半 C2 抖动）。
+- 档位标签的**顺序/校验/文案**全由 `profile.level` 给（英语 CEFR；日语将来 JLPT），数据里只存标签。
+- 排序与筛选：按 profile 的顺序在 SQL 侧用 `ORDER BY FIELD(difficulty, 'A1',…,'C2')` / `IN (…)`，不引入第二列。
+- ⚠️ 契约变化：`difficulty` 从 `0..5` 整数变成**标签字符串**；客户端按 profile 文案渲染，不再有 `LEVEL_LABEL[0..5]`。
 
 ---
 
-## 8. 接口契约变化（all at once 清单）
+## 7. 分类**固定**（用户定：不符合分类的句子宁愿不做）
+
+- 取消 LLM 自由出标签；`articles.category` 是**一个固定枚举**，由 `profile.categories` 定义；
+- 英语首版清单（**待你确认/增删**）：
+
+  | id | 中文 |
+  |---|---|
+  | `growth` | 成长 |
+  | `courage` | 勇气 |
+  | `perseverance` | 坚持 |
+  | `mindset` | 心态 |
+  | `action` | 行动 |
+  | `time` | 时间 |
+  | `self` | 自我 |
+  | `relationship` | 关系 |
+
+- 入库时：LLM 从清单里**选一个**（选不出 ⇒ 这条内容不做，或人工指定）；管理台可改；
+- 派生的是"这句属于哪一类"这件事，但**分类集合本身是常量**（在 profile 里，不在 DB）；
+- 接口：`GET /api/articles?category=growth`（取代 `?tags=`）；标签页变成**分类页**（固定 8 项、顺序固定、空分类不显示）。
+
+---
+
+## 8. `instruction`（念法）到底干嘛的
+
+**它是一句"这次怎么念"的风格描述，只喂 TTS，用户看不到。**
+
+- 例：`Firm and matter-of-fact, pause after 'disagree', stress the 'growth' vs 'control' contrast.`
+- 作用：同一段文字 + 同一个音色，**不加指令会念得很平**；加指令能控制**情绪 / 语速 / 停顿 / 重音**——
+  用户模仿的就是这个示范，所以它影响「听感与可模仿性」；
+- 约束（[instruction.ts](../../packages/shared/src/instruction.ts)）：≤100 字符、一句、只写三件事，
+  **不写口音/语种/人设/表演腔**（口音是**角色**的属性，写进指令会和音色打架）；不合法 = null（中性朗读）；
+- 它**不是**逐词发音规则、不进公开 API；**改了它就要重生成该句标准音**（否则音频还是老念法）；
+- 与多语言的关系：书写语言与长度上限由 `profile.instruction` 给（英语 = 英文/100）。
+
+---
+
+## 9. 接口契约变化（一次性清单）
 
 | 接口 | 变化 |
 |---|---|
-| `GET /api/article/{id}` | **+** `lang`、`segments`、`grammar`；`audio` 形状**不变**（内部来自选中 variant 的行） |
-| `GET /api/articles` / `latest` / `today` | 卡片 **+** `lang`（端侧按语言选文案/字体）；其余不变 |
-| `POST/PUT /api/admin/articles/{id}` | 创建时 **必填** `lang`（缺省 `en` 兼容）；更新时**拒绝**改 `lang`；**+** `grammar` |
-| `POST /api/admin/articles/{id}/audio` | `accent` → **`variant`**（`accent` 保留一个版本作为别名） |
-| `POST /api/admin/articles/{id}/timing` | **+** `variant`（必填） |
-| `POST /api/admin/articles/{id}/envelope` | **+** `variant`（必填） |
-| `participations` 行 | **+** `lang`：快照的 `words` 形状随语言而变，没这个字段就**无法解释**外语快照（下架/换版之后还读得到） |
+| `GET /api/article/{id}` | `difficulty` 变**标签字符串**；`tags` → `category`（单个）；`advice` → **`tips`**；**+** `lang`；`audio` 形状不变（内部来自选中角色那一行） |
+| `GET /api/articles` / `latest` / `today` | 卡片：`difficulty` 字符串、`tags` → `category`、**+** `lang`；`audio` 不变 |
+| `GET /api/articles` 查询参数 | `tags` → **`category`**；`difficulty` 取值改为标签（`A1,C1`） |
+| `GET /api/tags` | 改为 **`GET /api/categories`**（固定清单 + 各有多少句）；排序按 profile 顺序 |
+| `POST/PUT /api/admin/articles/{id}` | 创建必填 `lang`（缺省 `en` 兼容）；**拒绝**改 `lang`；`scores` 删除；`difficulty` 传标签；`tags` → `category`；`advice` → `tips` |
+| 音频三条管理接口 | `accent: 'us'｜'uk'` → **`voice_id`**（`accent` 可保留一个版本作为别名） |
+| `participations` | **+** `lang`、**+** `wordsShape`（见 §10） |
 
 ---
 
-## 9. 需要你拍板（按影响排序）
+## 10. 迁移分期
 
-1. **`lang` 取值**：`en` / `ja`（ISO 639-1，推荐）还是 `en-US` 这种全标签？（口音/variant 已经单独表达，语言层没必要带地区）
-2. **难度口径**：继续"0..5 整数 + profile 给文案"（推荐，接口零变化），还是改成 `{ scale, level }`？
-3. **`article_audio.variant`**：就用 `us` / `uk` / `default` 这种**自由字符串 + profile 校验**（推荐），还是要 DB 层枚举？
-4. **`segments` 现在就下发**（推荐，纯增量、老客户端忽略）还是等客户端真要做标点排版时再加？
-5. **`grammar`** 这轮只留"列 + profile 槽位"（推荐，内容生成另开任务），还是连生成一起做？
-6. **`participations.lang`** 同意加吗？（不加的话，外语句子的参与快照将来无法正确渲染）
-7. **P0 就删 `articles.content`** 可以吗？（不可逆，但仓库内确认无读取方）
-8. **P1 的回填**只补 us 行的 timing；英音时间戳后续靠"管理台重生成 / 缓存回填"补 —— 接受吗？
+| 期 | 内容 | 数据 | 回滚 |
+|---|---|---|---|
+| **P0 卫生 + 语言骨架** | 删 `articles.content`；加 `lang`；引入 `LANG_PROFILES`（只有 en），切词/词表/难度文案/音色/评测入口收到 profile 后面 | 加列 + 删死列 | 删列不可逆（仓库内已确认无读取方） |
+| **P1 音频资产 + 发音角色** | 建 `article_audio`；`VOICES` 目录（`alice`=Betty/us、`bob`=Eric/uk）；回填 us→alice、uk→bob（timing 只回填有 `timing` 的那份）；双写一个版本后切读；三条管理接口改 `voice_id` | 建表 + 回填 | 旧列仍双写，可回退 |
+| **P2 难度** | 删 `scores`；`difficulty` 迁到标签（`0..5` → `A1..C2`）；提示词加"判断思路"；管理台改单选 | 数据映射 | 标签可逆映射回数字 |
+| **P3 固定的分类** | 删 `tags`，加 `category`；提示词从固定清单选；`?tags=` → `?category=`；标签页 → 分类页 | 现有 34 句逐条归类（LLM + 人工复核） | 需保留 `tags` 备份直到确认 |
+| **P4 词/标点 + 学习建议** | `words` 加 `kind`（新内容拆分标点）；`textOfTokens()` 唯一还原实现；`advice` → `tips`；`participations` 加 `lang`/`wordsShape`；老内容可跑拆分脚本 | 增量 + 可选脚本 | 增量字段，老代码忽略 |
+| **P5 角色偏好（B118 改造）** | `users.voice_id`（原 `accent` 口径作废）；服务端按角色选行；详情缓存 key 带 voice | 加列 | 去掉选择逻辑即回默认角色 |
+| **未来：日语** | 加 `ja` profile（切词/词表/刻度/角色/分类/建议/评测） | **零 schema 变更** | — |
+
+⚠️ P4 的 `wordsShape`：`participations.words` 是快照，**旧快照的标点粘在词尾**（还原规则不同）。
+用 `wordsShape`（1 = 旧、2 = 新）标明解释规则；新写入 = 2。没有它就永远分不清两种形状。
 
 ---
 
-## 10. 明确不做（护栏）
+## 11. 还需要你确认的（剩下的不多了）
 
-- ❌ 不实现任何非英语的内容、评测、TTS（本轮只定结构）；
-- ❌ 不改 `id` 算法（只在**入库时**加 NFC 归一化）；
-- ❌ 不动 `words` 契约（标点仍属于前一个词；`segments` 是**新增视图**）；
+1. **分类清单**：上表 8 项对吗？要增删/换名吗（鸡汤短句的调性）？
+2. **角色命名**：`alice`（美）/ `bob`（英）直接用吗？是否要中文展示名（如「Alice · 美音」）？
+3. **难度标签进接口**：`difficulty` 从数字变标签（`"B1"`）会让端侧/查询参数一起改 —— 可以接受吗？（我的建议：接受，否则"直接定 A1–C2"只落地一半）
+4. **旧内容归类**：现有 34 句按新分类**逐条人工确认**，还是先让 LLM 归类、你只复核不符的？
+5. **老内容的标点拆分**：现在就脚本拆（P4 一起做），还是只保证新内容拆分、老内容维持"标点粘词尾"？
+
+---
+
+## 12. 明确不做（护栏）
+
+- ❌ 不实现任何非英语的内容 / 评测 / TTS（本轮只定结构）；日语**没有评测入口**（ISE 英文专用）前不做；
+- ❌ 不改 `id` 算法（只在入库时加 NFC 归一化）；
+- ❌ 不改"基础朗读单元"的定义（`plainWordsOf` 仍是评分/对齐/发钱的锚）；
 - ❌ 不搬对象存储（`key` 规则与目录布局保持不变，迁移只动库）；
 - ❌ 不在读路径上做 LLM 调用 / 重算派生内容；
-- ❌ 不新增"第二套逐词结构"（任何逐词信息都挂在 `words` 或 `article_audio.timing` 上）。
+- ❌ 不为未定的需求预支列（慢速版、逐词发音评分等）。
