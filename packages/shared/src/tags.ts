@@ -140,6 +140,15 @@ export function isKnownTag(v: unknown): boolean {
 }
 
 /**
+ * 只保留词表内标签：去空 / 去重 / 保序（**不截断**）—— 给**展示**用：
+ * 老句子的旧标签 + 新标签里，前端只显示 12 个里的那些。
+ * ⚠️ 写入/生成用 `filterKnownTags`（会按 `MAX_RESONANCE_TAGS` 截断）。
+ */
+export function knownTagsOf(v: unknown): string[] {
+  return normalizeTags(v).filter((t) => isKnownTag(t))
+}
+
+/**
  * 只保留词表内标签：去空 / 去重 / 保序 / 截到 `MAX_RESONANCE_TAGS`。
  * ⚠️ 与 `normalizeTags` 的区别：它会**丢掉词表外的字符串**（老标签不会混进新内容）。
  */

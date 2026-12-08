@@ -26,7 +26,7 @@ function detailOf(patch: Partial<ArticleDetail> = {}): ArticleDetail {
     difficulty: 'B1',
     challenge: '这句是真硬，母语者都读不顺',
     tips: [{ kind: 'reading', text: '难点只在 quick 的 /kw/' }],
-    tags: ['日常', '短句'],
+    tags: ['通透', '时间'],
     audio: null,
     theme: null,
     ...patch,
@@ -41,7 +41,7 @@ describe('句子详情页 · 视图模型', () => {
     expect(v.text).toBe('The quick brown fox jumps over the lazy dog.')
     expect(v.translation).toBe('敏捷的棕色狐狸跃过懒狗。')
     expect(v.difficultyLabel).toBe('B1')
-    expect(v.tags).toEqual(['日常', '短句'])
+    expect(v.tags).toEqual(['通透', '时间'])
     expect(v.words.map((w) => w.text)).toEqual(['The', 'quick', 'fox,'])
     expect(v.words.map((w) => w.ipa)).toEqual(['/ðə/', '/kwɪk/', ''])
     expect(v.participantsText).toBe('12')
@@ -77,6 +77,11 @@ describe('句子详情页 · 视图模型', () => {
     )
     expect(v.tips.map((t) => t.label)).toEqual(['朗读建议', '语法建议'])
     expect(v.tips.map((t) => t.text)).toEqual(['quick 的 /kw/ 别拆', 'over 这里是介词短语作状语'])
+  })
+
+  it('⭐⭐ 只显示 12 个共鸣标签：老标签留在数据里也不出现', () => {
+    const v = buildSentenceView(detailOf({ tags: ['职场', '口语', '旧标签', '锐评'] }), stats(null, null))
+    expect(v.tags).toEqual(['锐评'])
   })
 
   it('⭐⭐ 难度缺失 ⇒ 空串（不补默认档位）', () => {

@@ -86,6 +86,7 @@ import { clearParticipate, loadParticipate, saveParticipate, type ParticipateCac
 import { renderParts } from '../../lib/score-parts'
 import * as me from '../../lib/store'
 import { renderWordColors } from '../../lib/word-colors'
+import { knownTagsOf } from '@jushuo/shared'
 import { buildPlayItemInfo } from '../../components/player/play-item-info'
 import type { PlayItemInfo, PlayerState } from '../../components/player/play-item-info'
 
@@ -1823,7 +1824,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       translation: detail.translation,
       lang: detail.lang ?? 'en',
       difficulty: detail.difficulty,
-      tags: detail.tags,
+      tags: knownTagsOf(detail.tags),
       audio: detail.audio ? { full: detail.audio.full, kind: detail.audio.kind, durationMs: detail.audio.durationMs } : null,
       theme: detail.theme,
     }

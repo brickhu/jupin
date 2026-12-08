@@ -25,6 +25,7 @@ import { syncStreak } from '../../lib/streak-sync'
 import { dictAudioUrl, markDictWordKnown } from '../../lib/audio/dict-audio'
 import { speak } from '../../lib/audio/tts'
 import { fetchSubmissionAudio, fetchTags } from '../../lib/api/client'
+import { isKnownTag } from '@jushuo/shared'
 import { playAudioUrl, stopAudio } from '../../lib/playback'
 import { lookupWord } from '../../lib/api/dict'
 import { fetchArticleContent } from '../../lib/content'
@@ -631,7 +632,8 @@ Page({
     try {
       const r = await fetchTags()
       this.data.scratch.catsLoaded = true
-      this.setData({ cats: r.items.map((t) => ({ tag: t.tag, count: t.count })) })
+      /** ⭐ 分类面板只列 12 个共鸣标签（老标签不展示，但数据仍保留） */
+      this.setData({ cats: r.items.filter((t) => isKnownTag(t.tag)).map((t) => ({ tag: t.tag, count: t.count })) })
     } catch {
       /* 拉不到就先只给「全部」—— 不拦住浮层 */
     } finally {

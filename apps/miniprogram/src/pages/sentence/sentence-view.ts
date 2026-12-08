@@ -7,7 +7,7 @@
  *   · `challenge` / `tips` 为空时那一块**不显示**（空串），不补默认文案；
  *   · 难度缺失（老正文）时**不补默认档位**。
  */
-import { resolveTheme } from '@jushuo/shared'
+import { knownTagsOf, resolveTheme } from '@jushuo/shared'
 import type { ArticleDetail } from '@jushuo/shared'
 
 /** 还没拉到的数字怎么显示：`—` 是「未知」，绝不用 0 代替（0 是"确实没有"这个答案） */
@@ -92,7 +92,8 @@ export function buildSentenceView(
     text: String(detail.text ?? '').trim(),
     translation: String(detail.translation ?? '').trim(),
     difficultyLabel,
-    tags: (detail.tags ?? []).map((t) => String(t ?? '').trim()).filter((t) => t !== ''),
+    /** ⭐ 只显示 12 个共鸣标签；老标签留在数据里，但不进前端 */
+    tags: knownTagsOf(detail.tags),
     words,
     challenge: String(detail.challenge ?? '').trim(),
     /**
