@@ -69,7 +69,7 @@
               -->
               <text wx:if="{{p.word}}"
                     class="sl-word {{activeWord >= 0 && index > activeWord ? 'sl-word-dim' : ''}} {{activeWord >= 0 && index === activeWord ? 'sl-word-read' : ''}} {{phase === 'pb' && item.articleId === checkArticleId ? checkWordCls[index] : ''}}"
-                    data-wi="{{index}}" bindlongpress="onWordLongPress"><text wx:if="{{phase === 'recording'}}"><text wx:for="{{p.syllables}}" wx:key="index" wx:for-item="syl" wx:for-index="si"><text>{{syl.pre}}</text><text class="sl-syl-lead">{{syl.lead}}</text><text>{{syl.rest}}</text></text></text><text wx:if="{{phase !== 'recording'}}">{{p.word}}</text></text>
+                    data-wi="{{index}}" bindlongpress="onWordLongPress"><text wx:if="{{phase === 'recording'}}"><text wx:for="{{p.syllables}}" wx:key="index" wx:for-item="syl" wx:for-index="si"><text wx:if="{{si > 0}}" class="sl-syl-dot">·</text><text>{{syl.pre}}</text><text>{{syl.lead}}</text><text>{{syl.rest}}</text></text></text><text wx:if="{{phase !== 'recording'}}">{{p.word}}</text></text>
               <text wx:if="{{p.trail}}" class="sl-punct">{{p.trail}}</text>
             </view>
           </view>
