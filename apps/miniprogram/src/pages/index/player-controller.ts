@@ -434,13 +434,19 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   function buildInfo(card: ArticleCard, detail: ArticleDetail, audioSrc: string | null): PlayItemInfo {
     const id = detail.id || card.articleId
     const t = detail.audio?.timing ?? null
+    /**
+     * ⭐ 逐词时间戳与响度包络**可以只有一块**（服务端把包络当音频的属性算，
+     *    对齐数据来自 TTS、可能缺席）：
+     *    · 只有 items ⇒ 逐词跟着走，光退回呼吸；
+     *    · 只有 levels ⇒ 光跟着声音明暗走，逐词退回等分估算。
+     *    ⚠️ 以前这里要求 `items.length > 0`，于是"只有包络"的句子连包络也一起丢了。
+     */
+    const starts = Array.isArray(t?.items) ? t.items.map((it) => it.startMs) : []
+    const levels = Array.isArray(t?.levels) ? t.levels : []
+    const frameMs = Number(t?.frameMs) || 0
     const timing =
-      t && Array.isArray(t.items) && t.items.length > 0
-        ? {
-            starts: t.items.map((it) => it.startMs),
-            frameMs: Number(t.frameMs) || 0,
-            levels: Array.isArray(t.levels) ? t.levels : [],
-          }
+      t && (starts.length > 0 || (levels.length > 0 && frameMs > 0))
+        ? { starts, frameMs, levels }
         : null
     const info = buildPlayItemInfo({
       articleId: id,

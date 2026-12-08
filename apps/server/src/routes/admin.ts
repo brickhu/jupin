@@ -1,13 +1,14 @@
 import { timingSafeEqual } from 'node:crypto'
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
 import { and, desc, eq, inArray } from 'drizzle-orm'
-import { articleIdOf } from '@jushuo/shared'
+import { articleIdOf, ENVELOPE_FRAME_MS } from '@jushuo/shared'
 
 import { db } from '../db'
 import { articles } from '../db/schema'
 import { env } from '../env'
 import { ArticleTextImmutableError, contentColumnsOf, saveArticleContent } from '../services/article-content'
 import { saveArticleTiming } from '../services/article-timing'
+import { audioAccentOf, writeEnvelopeFromAudio } from '../services/audio-envelope'
 import { attachLocalStandardAudio } from '../services/standard-audio'
 import { articleRefsOf, deleteArticle } from '../services/article-delete'
 import { storeStandardAudio } from '../services/standard-audio'
@@ -39,6 +40,7 @@ import {
   AdminArticleListResponseSchema,
   AdminArticleWriteResponseSchema,
   AdminAudioUploadResponseSchema,
+  AdminEnvelopeResponseSchema,
   errorResponse,
 } from '../openapi/schemas'
 
@@ -359,13 +361,15 @@ adminRoutes.openapi(adminDeleteRoute, async (c) => {
 })
 
 /**
- * ⭐⭐ **上传逐词时间戳 + 响度包络**（`content/audio/<id>.json`）。
+ * ⭐⭐ **上传逐词时间戳**（+ 可选包络）—— 管理台生成完标准音后调它。
  *
- * ⚠️⚠️ 这条接口是为一个真实的缺失补的（用户 2026-12-05）：
- *    标准音（mp3）走 `/articles/{id}/audio` 进对象存储，但**时间戳/包络那份 JSON
- *    从来没有被传到云端** —— 云端详情接口 `audio.timing` 一直是 null。
- *    表现：真机上逐词高亮只能"按时长估算"、底部渐变光完全没有响度数据（不跟拍）。
- *    ⚠️ 而本机（读盘 `content/audio/`）一切正常 ⇒ 典型的"本地好、云端没同步"。
+ * ⚠️⚠️ 为什么需要它（用户 2026-12-05 / 2026-12-08 两次报的同一件事）：
+ *    TTS 的对齐数据**只在合成那一刻存在**，音频传进对象存储之后就拿不回来了。
+ *    不传 ⇒ 云端详情接口 `audio.timing` 没有 items ⇒ 真机逐词高亮只能"按时长估算"。
+ *    ⚠️ 包络（`levels`）**不靠这条**：它由服务端在收音频时自己算
+ *      （见 services/audio-envelope.ts），管理台只管送 items，见下面 saveArticleTiming 的合并规则。
+ * ⚠️ 老数据 / 别的生成方式可能还留着 `content/audio/<id>.json`，
+ *    详情接口读不到列时仍会回退到那份文件（见 routes/article.ts）。
  */
 const adminTimingRoute = createRoute({
   method: 'post',
@@ -483,9 +487,71 @@ adminRoutes.openapi(adminAudioRoute, async (c) => {
     // ⚠️ 写对象存储 + 记 standard_audio 都归 services/standard-audio.ts（唯一写入方）
     const { audioKey } = await storeStandardAudio(id, bytes, accent)
     console.log(`[admin] 标准音已上传 id=${id} accent=${accent}（${bytes.byteLength} 字节 → ${audioKey}）`)
+    /**
+     * ⭐⭐ **响度包络就在这一刻算**（用户 2026-12-08：新句子没有声音响度的节奏）。
+     *    ⚠️ 放在这里而不是"等谁跑脚本"：音频只有这一个入口，进来就带着包络，
+     *      管理台批量新增 / 单句重生成 / 将来别的写入方都自动覆盖到。
+     *    ⚠️ 只跟**会被播放的那条**音频走（美音优先）—— `writeEnvelopeFromAudio` 自己判；
+     *      传英音时跳过，不会把美音的包络覆盖掉。
+     *    ⚠️ **失败不许影响上传**：音频本身是好的，缺包络只是渐变光退回呼吸动画。
+     */
+    try {
+      const frames = await writeEnvelopeFromAudio(id, accent, bytes)
+      if (frames > 0) console.log(`[admin] 响度包络已入库 id=${id} accent=${accent}（${frames} 帧）`)
+      else console.log(`[admin] 响度包络跳过 id=${id} accent=${accent}（不是会被播放的那条音频）`)
+    } catch (err) {
+      console.warn('[admin] 响度包络没算出来（音频已存好，端侧会退回呼吸动画）：' + (err as Error).message)
+    }
     return c.json({ ok: true, data: { id, accent, audioKey, bytes: bytes.byteLength } }, 200)
   } catch (err) {
     console.error('[admin] 标准音写入失败：' + (err as Error).message)
     return c.json({ ok: false, error: '标准音写入失败：' + (err as Error).message }, 500)
+  }
+})
+
+/**
+ * ⭐ **重算这一句的响度包络**（从**已经存在**的标准音）。
+ *
+ * 为什么有这条：包络是派生数据，而历史句子（管理台新增、音频传过但从没算过包络的）
+ * 不会自己补 —— 现在收音频时会算，但那只覆盖**以后**的音频。
+ * ⇒ 回填脚本（`tools/backfill-envelopes.mjs`）逐句调这条，从对象存储重算。
+ * ⇒ 它同时是"包络坏了 / 被写没了"的修复入口（幂等，跑几遍都一样）。
+ *
+ * ⚠️ 口音口径与播放一致：**美音优先，没有美音才是英音**（`audioAccentOf`）——
+ *    重算英音会把美音的包络覆盖掉，而端侧播的仍是美音。
+ */
+const adminEnvelopeRoute = createRoute({
+  method: 'post',
+  path: '/articles/{id}/envelope',
+  tags: ['内容管理'],
+  summary: '从已有标准音重算响度包络（回填 / 修复）',
+  security: [{ adminToken: [] }],
+  request: { params: z.object({ id: z.string() }) },
+  responses: {
+    200: {
+      content: { 'application/json': { schema: AdminEnvelopeResponseSchema } },
+      description: '成功（返回写进去的帧数）',
+    },
+    400: errorResponse('这一句还没有标准音 / 音频解不开'),
+    404: errorResponse('句子不存在'),
+  },
+})
+
+adminRoutes.openapi(adminEnvelopeRoute, async (c) => {
+  const id = c.req.param('id')
+  const [row] = await db.select({ id: articles.id }).from(articles).where(eq(articles.id, id)).limit(1)
+  if (!row) return c.json({ ok: false, error: '句子不存在' }, 404)
+
+  const accent = await audioAccentOf(id)
+  if (!accent) return c.json({ ok: false, error: '这一句还没有标准音（先传音频再算包络）' }, 400)
+
+  try {
+    const frames = await writeEnvelopeFromAudio(id, accent)
+    if (frames === 0) return c.json({ ok: false, error: '音频解不出包络（空文件 / 格式不认）' }, 400)
+    console.log(`[admin] 响度包络已重算 id=${id} accent=${accent}（${frames} 帧）`)
+    return c.json({ ok: true, data: { id, accent, frameMs: ENVELOPE_FRAME_MS, frames } } as never, 200)
+  } catch (err) {
+    console.error('[admin] 响度包络重算失败：' + (err as Error).message)
+    return c.json({ ok: false, error: '响度包络重算失败：' + (err as Error).message }, 400)
   }
 })

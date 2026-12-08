@@ -340,6 +340,56 @@ async function adminApiUploadAudio(
   return { ok: false, error: json.error ?? 'HTTP ' + res.status + '：' + text.slice(0, 200) }
 }
 
+/**
+ * ⭐ TTS 的对齐数据 → **逐词时间戳**（`articles.timing` 的 items）。
+ *
+ * ⚠️ 段数必须与切词一一对应（`plainWordsOf`）；对不上**宁可不传** ——
+ *    错位的逐词高亮比没有更糟（`tools/dump-audio-timings.ts` 用的是同一条判断）。
+ */
+function timingItemsOf(
+  text: string,
+  alignment: { segments: Array<{ start: number; end: number }> },
+): Array<{ startMs: number; endMs: number }> | null {
+  const n = plainWordsOf(text).length
+  if (n === 0 || alignment.segments.length !== n) return null
+  return alignment.segments.map((seg) => ({
+    startMs: Math.max(0, Math.round(seg.start * 1000)),
+    endMs: Math.max(0, Math.round(seg.end * 1000)),
+  }))
+}
+
+/**
+ * 调一次 `/api/admin/articles/{id}/timing` —— 把逐词时间戳入库。
+ *
+ * ⚠️ **响度包络不走这条**：它由服务端在收到音频时自己算（见 apps/server 的
+ *    services/audio-envelope.ts），这里只送 items，服务端会保留已经算好的包络。
+ */
+async function adminApiUploadTiming(
+  mode: Mode,
+  id: string,
+  items: Array<{ startMs: number; endMs: number }>,
+): Promise<AdminApiResult> {
+  const base = serverUrlOf(mode)
+  const token = varsOf(mode).ADMIN_TOKEN
+  if (!base) throw new Error('.env.' + mode + ' 里没有 ADMIN_API_URL')
+  if (!token) throw new Error('.env.' + mode + ' 里没有 ADMIN_TOKEN')
+
+  const res = await fetch(base + '/api/admin/articles/' + id + '/timing', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+    body: JSON.stringify({ items }),
+  })
+  const text = await res.text()
+  let json: { ok?: boolean; error?: string } = {}
+  try {
+    json = JSON.parse(text) as { ok?: boolean; error?: string }
+  } catch {
+    /* 非 JSON */
+  }
+  if (res.ok && json.ok) return { ok: true }
+  return { ok: false, error: json.error ?? 'HTTP ' + res.status + '：' + text.slice(0, 200) }
+}
+
 const STATE_FILE = join(HERE, '.state.json')
 
 const args = process.argv.slice(2)
@@ -1110,7 +1160,9 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
   }> = []
   for (const p of prepared) {
     try {
-      // ⚠️ 只合成整句：逐词音频与时间戳随「点词改走微信 TTS」一起删掉了
+      // ⚠️ 只合成整句（逐词音频随「点词改走微信 TTS」删掉了）；
+      //    ⭐ 但**逐词时间戳要留**：原声播放的逐词高亮 + 底部渐变光都靠它，
+      //      对齐数据只在合成这一刻有（见下面第③步的入库）
       const prod = {
         us: await produceStandardAudio(p.it.id, p.it.text, {
           force: true,
@@ -1174,17 +1226,42 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
        *       ⭐ 只记日志，⭐ 让人看得见、可以重传 ✓
        */
       try {
+        const uploaded: Record<'us' | 'uk', boolean> = { us: false, uk: false }
         for (const accent of ['us', 'uk'] as const) {
           const bytes = await readFile(prod[accent].audioPath)
           const up = await adminApiUploadAudio(mode, p.it.id, bytes, accent)
           if (up.ok) {
+            uploaded[accent] = true
             job.log.push('☁️ 已上传对象存储（' + accent + '）：' + p.it.id)
           } else {
             job.log.push('⚠️ 音频上传失败（' + accent + '，正文已入库，可重传）：' + p.it.id + '  ' + (up.error ?? ''))
           }
         }
+        /**
+         * ⭐⭐ **逐词时间戳跟着同一批音频入库**（用户 2026-12-08：新句子没有响度节奏的那次）。
+         *
+         *    ⚠️ 对齐数据**只在合成这一刻存在** —— 音频传进对象存储就拿不回来了，
+         *      所以必须在"音频刚传完"这同一步写进 `articles.timing`。
+         *    ⚠️ 用**会被播放的那条**音频的对齐（美音优先）：两条口音的时间轴差一点点，
+         *      拿英音的时间戳去配美音的音频，逐词高亮会整体偏一点。
+         *    ⭐ 响度包络**不在这里传**：服务端收到音频时已经自己算好了（items 不会覆盖它）。
+         */
+        const primary = uploaded.us ? 'us' : uploaded.uk ? 'uk' : null
+        if (primary) {
+          const items = timingItemsOf(p.it.text, prod[primary].alignment)
+          if (!items) {
+            job.log.push('⚠️ 对齐段数与词数对不上，逐词时间戳未入库（高亮退回等分估算）：' + p.it.id)
+          } else {
+            const r = await adminApiUploadTiming(mode, p.it.id, items)
+            job.log.push(
+              r.ok
+                ? '🕒 逐词时间戳已入库（' + primary + '，' + items.length + ' 词）：' + p.it.id
+                : '⚠️ 逐词时间戳入库失败（可在这句上点「重新生成标准音」补）：' + p.it.id + '  ' + (r.error ?? ''),
+            )
+          }
+        }
       } catch (err) {
-        job.log.push('⚠️ 音频上传异常（正文已入库，可重传）：' + p.it.id + '  ' + (err as Error).message)
+        job.log.push('⚠️ 音频/时间戳上传异常（正文已入库，可重传）：' + p.it.id + '  ' + (err as Error).message)
       }
       results.push({ ...base(p.it), status: 'done' })
       job.log.push('✓ 入库（草稿）：' + p.it.id)
@@ -1593,14 +1670,19 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     try {
       const instruction = typeof row.instruction === 'string' ? row.instruction : null
       const out: Array<{ accent: 'us' | 'uk'; durationMs: number }> = []
+      /** ⭐ 逐词时间戳用**美音**那份（播放口径：美音优先，与 audioAccentOf 一致） */
+      let items: Array<{ startMs: number; endMs: number }> | null = null
       for (const accent of ['us', 'uk'] as const) {
         const prod = await produceStandardAudio(id, text, { force: true, instruction, accent })
         const bytes = await readFile(prod.audioPath)
         const up = await adminApiUploadAudio(S.env, id, bytes, accent)
         if (!up.ok) return fail(res, accent + ' 音频上传失败：' + (up.error ?? '未知原因'), 502)
+        /** ⚠️ 重新合成 = 对齐数据也变了 ⇒ 逐词时间戳必须跟着重传，否则高亮会与音频错开 */
+        if (accent === 'us') items = timingItemsOf(text, prod.alignment)
         out.push({ accent, durationMs: Math.round(prod.alignment.audioDuration * 1000) })
       }
-      return ok(res, { id, accents: out, instruction })
+      const timing = items ? await adminApiUploadTiming(S.env, id, items) : { ok: false, error: '对齐段数与词数对不上' }
+      return ok(res, { id, accents: out, instruction, timing: timing.ok ? (items?.length ?? 0) : 0 })
     } catch (e) {
       return fail(res, (e as Error).message, 500)
     }

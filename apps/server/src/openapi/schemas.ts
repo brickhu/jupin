@@ -920,6 +920,18 @@ export const AdminAudioUploadResponseSchema = okEnvelope(
     .openapi('AdminAudioUploadResponse'),
 )
 
+/** ⭐ 重算响度包络的结果（回填脚本据 `frames > 0` 判断真的写进去了） */
+export const AdminEnvelopeResponseSchema = okEnvelope(
+  z
+    .object({
+      id: z.string(),
+      accent: z.enum(['us', 'uk']),
+      frameMs: z.number(),
+      frames: z.number().int(),
+    })
+    .openapi('AdminEnvelopeResponse'),
+)
+
 
 /* ---------- 身份 / 收藏 / 成长榜 / 商店 / 公开分享页 ---------- */
 

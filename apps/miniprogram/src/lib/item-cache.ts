@@ -22,12 +22,13 @@ import type { ArticleDetail, ArticleStats, ParticipationRecord } from '@jushuo/s
 import * as me from './store'
 
 /**
- * ⚠️ v2 → **v3**（用户 2026-12-07：分享标题没变成挑战宣言）。
- *    v2 里存的是"服务端还没下发 `challenge` 时"抓的详情 —— 老条目没有这个字段，
- *    TTL 30 天 ⇒ 分享标题一直回退成正文。
- *    详情形状变了（新增 `challenge` / `advice`）⇒ 升版本让老缓存失效。
+ * ⚠️ **每次"详情里该有的字段"变了就升一版**（形状变了不升 = 老条目 30 天不消失）：
+ *    · v1 → v2：服务端开始下发 `audio.timing`（逐词高亮）；
+ *    · v2 → v3：新增 `challenge` / `advice`（分享标题）；
+ *    · v3 → v4：老条目里 `timing` 是 `null`（管理台新增的句子从来没算过包络）——
+ *      2026-12-08 服务端开始补 `levels`，不升版本的话回刷到老句子仍然是"光在呼吸"。
  */
-const META_KEY = 'jushuo.item.meta.v3'
+const META_KEY = 'jushuo.item.meta.v4'
 const STATS_KEY = 'jushuo.item.stats.v1'
 const PART_KEY = 'jushuo.item.part.v1'
 
@@ -35,14 +36,6 @@ const META_MAX = 60
 const STATS_MAX = 200
 const PART_MAX = 200
 
-/**
- * ⚠️⚠️ **版本号必须跟着"meta 的形状"走**（用户 2026-12-06：回刷时逐词不跟随）。
- *
- * v1 写进本机的详情是**服务端还没下发 `audio.timing` 时**抓的 —— 那些条目里
- * `timing` 是 null，而 TTL 有 30 天 ⇒ 回刷到老句子时组件永远拿不到逐词时间戳，
- * 只能走等分估算，看起来就是"词块不动"。
- * ⇒ 形状变了就换 KEY（v1 → v2），老条目自然被忽略、重新拉一次。
- */
 const META_TTL = 30 * 24 * 60 * 60 * 1000
 const STATS_TTL = 10 * 60 * 1000
 const PART_TTL = 60 * 60 * 1000

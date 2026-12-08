@@ -37,6 +37,14 @@ describe('normalizeTiming', () => {
     expect(normalizeTiming(null)).toBeNull()
   })
 
+  it('⭐ 只有包络、没有逐词时间戳也算有 timing（管理台新增的句子就是这样）', () => {
+    const t = normalizeTiming({ items: [], frameMs: 100, levels: [0, 0.4, 1] })
+    expect(t).not.toBeNull()
+    expect(t?.items).toEqual([])
+    expect(t?.levels).toEqual([0, 0.4, 1])
+    expect(t?.frameMs).toBe(100)
+  })
+
   it('非法条目被丢掉；levels 非法就不给（只留 items）', () => {
     const t = normalizeTiming({
       items: [{ startMs: 10, endMs: 5 }, { startMs: 0, endMs: 300 }],

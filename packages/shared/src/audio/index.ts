@@ -15,10 +15,12 @@
  *      · 小程序主包 2MB，装不下端侧 ASR 模型；云端流式 ASR 每用户每次都在烧钱。
  *      ⇒ 结论：实时跟随摘掉，力气花在「说完之后的权威反馈」（讯飞 ISE）上。
  *
- *    保留下来的只有**录音链路必需**的三样：FFT / 重采样 / WAV 编解码。
+ *    保留下来的只有**录音链路必需**的三样：FFT / 重采样 / WAV 编解码，
+ *    外加**播放链路**用的响度包络（`envelope.ts`：音频 → 底部光的明暗）。
  */
 export * from './fft'
 export * from './sniff'
 export * from './level'
+export * from './envelope'
 export * from './wav'
 export * from './resample'

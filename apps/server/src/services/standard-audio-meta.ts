@@ -56,6 +56,22 @@ async function readFromStorage(key: string): Promise<Buffer | null> {
   }
 }
 
+/**
+ * ⭐ **这一段标准音的字节** —— 盘上（本机联调）或对象存储（云端），**两处只取一次**。
+ *
+ * ⚠️ 永远是"先盘后对象存储"：盘上那份只是"恰好在这台机器上生成过"
+ *    （`content/` 已经不在生产镜像里），谁有就用谁；都没有返回 null。
+ * ⚠️ 包络重算（services/audio-envelope.ts）也用它 —— 音频只有这一个住处，
+ *    "从哪读字节"不该有第二份实现。
+ */
+export async function readStandardAudioBytes(
+  articleId: string,
+  accent: AudioAccent = 'us',
+): Promise<Uint8Array | null> {
+  const key = audioKeyOf(articleId, accent)
+  return (await readStaticFile(key)) ?? (await readFromStorage(key))
+}
+
 export async function standardAudioMs(
   articleId: string,
   accent: AudioAccent = 'us',
@@ -81,7 +97,7 @@ export async function standardAudioMs(
      *    而且**不报错**。用 audioKeyOf 就不会再犯：磁盘路径与对象存储 key 同源。
      */
     // ⭐ 两处来源【只取一次】: 盘上文件（本机联调 ✓）或对象存储（云端 ✓）
-    const bytes = (await readStaticFile(key)) ?? (await readFromStorage(key))
+    const bytes = await readStandardAudioBytes(articleId, accent)
     if (bytes) {
       value = mp3DurationMs(Buffer.from(bytes))
       if (value === null) warnMissing(articleId, '文件在、但解析不出时长（编码不认？）')

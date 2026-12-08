@@ -367,8 +367,8 @@ git switch main && git merge dev && git push && git switch dev   # 合主线
 | `pnpm check` | 上面三样 + **文档检查**（`pnpm check:docs`）+ **plan 闭环检查**（`plan:status --strict`） |
 | `pnpm plan:status` / `pnpm plan:sync` | 打印任务 vs git 证据 / 按 git 回写 plan.md 的 checkbox（**唯一会改 plan.md 的模式**） |
 | `pnpm dev:docker` | 起 db + api（`docker compose --profile full up -d --build`，自动迁移 + 种子） |
-| `pnpm docker:envelope` | 给标准音算**响度包络**（`content/audio/<id>.json` 里加 `frameMs`/`levels`）：原声播放时底部渐变光的明暗跟它走。 |
-| `pnpm docker:timing` | 在 api 容器里把**标准音的逐词时间戳**落成 `content/audio/<id>.json`（原声逐词高亮用；走 Fish 磁盘缓存，已生成过的不花钱）。 |
+| `pnpm audio:envelope --env dev`（`--apply` 才写） | 给**已经有标准音**的句子补**响度包络**：逐句调 `POST /api/admin/articles/{id}/envelope`，服务端从对象存储重算（不重新合成、不花钱）。⚠️ 新音频不用跑 —— 收音频时已经自动算，见 prd §8.3。 |
+| `pnpm docker:timing` | ⚠️ **老内容专用**：在 api 容器里用 **Fish** 的对齐把逐词时间戳落成 `content/audio/<id>.json` —— 只对**Fish 生成的那批音频**成立。⭐ 新句子不用它：管理台生成时已把 Qwen 的对齐写进 `articles.timing`（见 §1.4）。 |
 | `pnpm docker:audio` / `:apply` | 在 **api 容器里**对账标准音：`docker compose exec` 跑 `tools/generate-standard-audio.ts`（默认只报告，`--apply` 才调用 FishAudio 生成，**按量计费**）。⚠️ 内容工具链的依赖已经装进开发镜像（`Dockerfile.development` 多了 `tools/pipeline/package.json`），宿主机不需要 node_modules / macOS `say`。 |
 | `pnpm dev:docker:logs` / `:ps` / `:down` / `:reset` | 跟日志 / 看状态 / 停 / 推倒重来（删卷重建） |
 | `pnpm dev:mp` / `pnpm dev` | 小程序 esbuild --watch / 本机直跑后端（配合 `pnpm db:up`） |
@@ -521,10 +521,13 @@ tools/admin/   server.ts（node:http：生成任务 + 静态文件 + 登录） �
 ### ⭐⭐ 它怎么写入（2026-09 定的分工，别改回去）
 
 ```
-admin（本机那台）把活干完：LLM 出内容字段 + fish 出整句标准音 + 转码
+admin（本机那台）把活干完：LLM 出内容字段 + TTS 出整句标准音（英/美两条）+ 转码
         │
-        └──▶ 调服务端接口：PUT /api/admin/articles/:id        写句子各列
-                          POST /api/admin/articles/:id/audio  传 mp3 → 服务端存对象存储 + 记 standard_audio
+        └──▶ 调服务端接口：PUT  /api/admin/articles/:id         写句子各列
+                          POST /api/admin/articles/:id/audio   传 mp3 → 对象存储 + standard_audio
+                                                               **并算响度包络**（prd §8.3）
+                          POST /api/admin/articles/:id/timing  写逐词时间戳（对齐只在合成那一刻有）
+                          POST /api/admin/articles/:id/envelope 重算包络（回填 / 修复，幂等）
 ```
 
 ⚠️⚠️ **admin 不直连数据库**，两个理由，第二个更硬：
