@@ -1727,7 +1727,12 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
      *    ⚠️ 只在**传了 tags** 时校验；不传的旧内容保持原样（等重归类）。
      */
     if (b.tags !== undefined) {
-      const unknown = unknownTagsOf(b.tags)
+      /**
+       * ⚠️ 存量是「增量追加」：已有的旧标签允许继续保留，只有**新出现的**越界标签才拒。
+       *    这样管理台编辑老句子时不会把旧标签静默抹掉。
+       */
+      const existingTags = normalizeTags(c.tags)
+      const unknown = unknownTagsOf(b.tags).filter((t) => !existingTags.includes(t))
       if (unknown.length > 0) return fail(res, '标签不在词表内：' + unknown.join(' / '))
     }
     const tags = normalizeTags(b.tags ?? c.tags)

@@ -50,7 +50,8 @@
     "docker:timing": "docker compose exec -T api npx tsx tools/dump-audio-timings.ts --apply",
     "audio:envelope": "node tools/backfill-envelopes.mjs",
     "audio:timing": "tsx tools/backfill-timings.ts",
-    "tips:backfill": "tsx tools/backfill-tips.ts"
+    "tips:backfill": "tsx tools/backfill-tips.ts",
+    "tags:reclassify": "tsx tools/reclassify-tags.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

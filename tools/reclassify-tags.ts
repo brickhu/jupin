@@ -71,7 +71,7 @@ ${tagsPromptSection()}
 
 ⚠️ 这是**重新归类**：不要改写正文，不要沿用旧标签，只按上面词表重新判断。
 只输出 JSON，不要解释：
-{ "items": [ { "index": 1, "tags": ["通透", "时间"], "reject": false, "reason": "" } ] }
+{ "items": [ { "index": 1, "tags": ["通透"], "reject": false, "reason": "" } ] }
 条数必须等于输入段数，index 从 1 开始。`
 
 interface TagOut {
@@ -121,7 +121,12 @@ for (let start = 0; start < rows.length; start += BATCH) {
       (unknown.length > 0 ? '标签越界：' + unknown.join(' / ') : '没有共鸣点')
 
     const old = Array.isArray(row.tags) ? row.tags : []
-    const line = `${row.id}  ${old.join('/') || '∅'} → ${rejected ? '拒收' : tags.join('/')}`
+    /**
+     * ⭐ 存量是**增量**：旧标签原样保留，只把新词表里的标签追加到后面。
+     *    一个都不符合 ⇒ 不动（旧标签保留）。
+     */
+    const next = rejected ? old : [...old, ...tags.filter((t) => !old.includes(t))]
+    const line = `${row.id}  ${old.join('/') || '∅'} → ${rejected ? '不补（保留旧标签）' : next.join('/')}`
     console.log('  ' + line + '  ' + String(row.text).trim().slice(0, 42))
     if (rejected) {
       rejects.push({ id: row.id, text: String(row.text).trim(), reason })
@@ -131,7 +136,7 @@ for (let start = 0; start < rows.length; start += BATCH) {
 
     if (apply) {
       try {
-        await putJson('/api/admin/articles/' + encodeURIComponent(row.id), { tags })
+        await putJson('/api/admin/articles/' + encodeURIComponent(row.id), { tags: next })
         written++
       } catch (err) {
         failed++

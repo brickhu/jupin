@@ -47,7 +47,18 @@ function tagSelect(value, allowEmpty) {
     sel.appendChild(o)
   })
   const cur = value === undefined || value === null ? "" : String(value)
-  sel.value = cur && (state.tagsVocabulary || []).some(function (t) { return t.name === cur }) ? cur : ""
+  const known = (state.tagsVocabulary || []).some(function (t) { return t.name === cur })
+  /**
+   * ⭐ 老标签（不在 12 个里）也要能选中：存量是「增量追加」，
+   *    编辑时不显示它就会被静默丢掉。
+   */
+  if (cur && !known) {
+    const legacy = document.createElement("option")
+    legacy.value = cur
+    legacy.textContent = cur + "（旧）"
+    sel.appendChild(legacy)
+  }
+  sel.value = cur
   return sel
 }
 
@@ -57,17 +68,13 @@ function tagPickers(selected) {
   const list = Array.isArray(selected) ? selected : []
   const a = tagSelect(list[0], true)
   a.className = "tag-pick1"
-  const b = tagSelect(list[1], true)
-  b.className = "tag-pick2"
   wrap.appendChild(a)
-  wrap.appendChild(b)
   return wrap
 }
 
 function pickedTags(el) {
   const a = el.querySelector(".tag-pick1")
-  const b = el.querySelector(".tag-pick2")
-  return [a ? a.value : "", b ? b.value : ""].filter(Boolean)
+  return a && a.value ? [a.value] : []
 }
 
 function levelSelect(value) {

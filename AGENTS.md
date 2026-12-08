@@ -366,6 +366,7 @@ git switch main && git merge dev && git push && git switch dev   # 合主线
 | `pnpm plan:status` / `pnpm plan:sync` | 打印任务 vs git 证据 / 按 git 回写 plan.md 的 checkbox（**唯一会改 plan.md 的模式**） |
 | `pnpm dev:docker` | 起 db + api（`docker compose --profile full up -d --build`，自动迁移 + 种子） |
 | `pnpm audio:envelope --env dev`（`--apply` 才写） | 给**已经有标准音**的句子补**响度包络**：逐句调 `POST /api/admin/articles/{id}/envelope`，服务端从对象存储重算（不重新合成、不花钱）。⚠️ 新音频不用跑 —— 收音频时已经自动算，见 prd §8.3。 |
+| `pnpm tags:reclassify --env dev`（`--apply` 才写） | 给**存量句子**按 12 个共鸣标签重新归类：只把新标签**追加**到旧标签后面；一个都不符合就**不补**（旧标签原样保留）。dry-run 先看分布/拒收名单。⚠️ 新内容由管理台生成时自带，不用跑。见 prd §7.5a 与 B139。 |
 | `pnpm tips:backfill --env dev`（`--apply` 才写） | 给**已有句子**补**语法建议**（`tips` 里 `kind='grammar'` 的条目）：只为缺的句子调 LLM（每批 8 句），每句一条、中文 ≤60 字、只讲一个结构；已有 grammar 的跳过（`--force` 才重写）。⚠️ 新内容由管理台生成时自带，不用跑；见 §1.4 与 B136。 |
 | `pnpm audio:timing --env dev`（`--apply` 才写） | 给**已经有标准音**的句子补**逐词时间戳**：只读本机 TTS 缓存（Qwen / Fish 两代），先按缓存键、没命中再按**词序列**匹配（合成参数变过但音频同源的情况），**绝不调引擎**。核对用"条数 = 词数"。见 prd §8.3 与 B134。 |
 | `pnpm docker:timing` | ⚠️ **老内容专用**：在 api 容器里用 **Fish** 的对齐把逐词时间戳落成 `content/audio/<id>.json` —— 只对**Fish 生成的那批音频**成立。⭐ 新句子不用它：管理台生成时已把 Qwen 的对齐写进 `articles.timing`（见 §1.4）。 |

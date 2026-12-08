@@ -231,7 +231,7 @@ ${tagsPromptSection()}
 {
   "articles": [
     { "index": 1, "text": "纠错后的英文", "translation": "自然口语化的中文（别用直译腔）",
-      "difficulty": "B2", "tags": ["通透", "时间"], "reject": false, "reason": "",
+      "difficulty": "B2", "tags": ["通透"], "reject": false, "reason": "",
       "instruction": "Confident and forward-looking, slight pause after 'future', stress 'invent'.",
       "challenge": "这句是真硬，母语者都读不顺",
       "tips": [
