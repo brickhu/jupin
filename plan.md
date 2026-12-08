@@ -77,17 +77,6 @@
 
 ### B. 工程
 
-- [ ] **B136** **A：内容字段一次改完（加 lang/audios，删 5 列 + 死列 + scores + advice）**
-  （设计稿 v4 §1/§3/§6/§9；用户选「少一次部署」= 原 P0 卫生 + P2 难度 + 音频收列 合并）
-  · 加 `articles.lang`（默认 `en`，入库后不可改）+ `audios`（JSON 列，`[{voice,key,durationMs,timing}]`），
-    从 `standard_audio_us/uk`、`standard_audio_ms_us/uk`、`timing` 回填后**删这 5 列**；
-  · 删死列 `articles.content`；删 `articles.scores` 与 `difficultyFromScores`；
-  · `difficulty` 改**标签**（`0..5` → `A1..C2`），提示词加四条判断思路；管理台改单选、端侧渲染 + `?difficulty=` 改标签；
-  · `advice` → `tips`（`[{kind:'reading',text}]`，老数据转一条）；`VOICES` 常量目录（`Betty_v3.1` / `Eric_v3.1`）；
-  · 三条管理接口 `accent` → `voice`（保留一版别名）；包络/时间戳写进 `audios` 对应条目。
-  **做完的标志**：`audio` 接口形状不变、timing 与回填前逐字段一致；全库难度都是合法标签；
-  `pnpm check` 绿；删列的迁移有备份/回滚说明。
-
 - [ ] **B137** **B：词与标点 token 化 + 快照迁移（不加列）**
   （设计稿 v4 §4）
   · `words` 加 `kind: 'word' | 'punct'`；**不加 alignIndex**：`timing.items` 与 token 一一对应，标点零长度；
@@ -1160,6 +1149,17 @@
     B137 词与标点 token 化 + 快照迁移 / B138 音色偏好 / B139 内容侧 tags 受控词表**。
   · ⚠️ 不实现任何非英语内容/评测/TTS（评测是真正门槛）。
   **做完的标志**：设计稿对齐（✅ 2026-12-08）→ 由 B136–B139 分别交付。
+
+- [x] **B136** **A：内容字段一次改完（加 lang/audios，删 5 列 + 死列 + scores + advice）**
+  （设计稿 v4 §1/§3/§6/§9；用户选「少一次部署」= 原 P0 卫生 + P2 难度 + 音频收列 合并）
+  · 加 `articles.lang`（默认 `en`，入库后不可改）+ `audios`（JSON 列，`[{voice,key,durationMs,timing}]`），
+    从 `standard_audio_us/uk`、`standard_audio_ms_us/uk`、`timing` 回填后**删这 5 列**；
+  · 删死列 `articles.content`；删 `articles.scores` 与 `difficultyFromScores`；
+  · `difficulty` 改**标签**（`0..5` → `A1..C2`），提示词加四条判断思路；管理台改单选、端侧渲染 + `?difficulty=` 改标签；
+  · `advice` → `tips`（`[{kind:'reading',text}]`，老数据转一条）；`VOICES` 常量目录（`Betty_v3.1` / `Eric_v3.1`）；
+  · 三条管理接口 `accent` → `voice`（保留一版别名）；包络/时间戳写进 `audios` 对应条目。
+  **做完的标志**：`audio` 接口形状不变、timing 与回填前逐字段一致；全库难度都是合法标签；
+  `pnpm check` 绿；删列的迁移有备份/回滚说明。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
