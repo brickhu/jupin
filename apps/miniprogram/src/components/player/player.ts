@@ -1128,7 +1128,11 @@ Component({
         activeText: info.text,
         activeStdMs: info.audio?.durationMs ?? 0,
         activeWords: info.words.length,
-        recWords: info.words.map((w, i) => ({ text: w, ipa: (info.wordIpas ?? [])[i] ?? '' })),
+        recWords: info.words.map((w, i) => ({
+          text: w,
+          ipa: (info.wordIpas ?? [])[i] ?? '',
+          syllables: (info.wordSyllables ?? [])[i],
+        })),
         ...(jump === null ? {} : { swiperJump: jump }),
         /** ⭐ 弹回上一屏时，swiper 也要跟着跳回去（否则界面停在那块空占位屏上） */
         ...(bounce ? { swiperJump: at } : {}),

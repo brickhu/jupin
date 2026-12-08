@@ -13,11 +13,11 @@
       <text class="rc-status">录音中，请朗读</text>
     </view>
 
-    <!-- ② 句子：有词表就逐词排（词在上、音标在下），没有就整句 -->
+    <!-- ② 句子：有词表就逐词排（音节分块 + 音标），没有就整句 -->
     <view class="rc-sentence-wrap">
-      <view wx:if="{{words.length > 0}}" class="rc-words">
-        <view class="rc-word" wx:for="{{words}}" wx:key="index">
-          <text class="rc-word-text">{{item.text}}</text>
+      <view wx:if="{{wordViews.length > 0}}" class="rc-words">
+        <view class="rc-word" wx:for="{{wordViews}}" wx:key="index">
+          <text class="rc-word-text"><text wx:for="{{item.parts}}" wx:key="index" wx:for-item="p" wx:for-index="si"><text wx:if="{{si > 0}}" class="rc-syl-dot">·</text><text>{{p.pre}}</text><text class="rc-syl-lead">{{p.lead}}</text><text>{{p.rest}}</text></text></text>
           <text wx:if="{{item.ipa}}" class="rc-word-ipa">{{item.ipa}}</text>
         </view>
       </view>

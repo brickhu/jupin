@@ -458,7 +458,12 @@ Component({
         // 期间换了句子 / 关了面板 ⇒ 丢掉这次结果
         if (this.data.articleId !== id) return
         const words = (detail.words ?? [])
-          .map((w) => ({ text: String(w.text ?? ''), ipa: String(w.ipa ?? '') }))
+          .map((w) => ({
+            text: String(w.text ?? ''),
+            ipa: String(w.ipa ?? ''),
+            /** ⭐ 音节分块（录音面板按音节显示用）；没有就整词一块 */
+            syllables: Array.isArray(w.syllables) ? w.syllables.map((x) => String(x ?? '')) : undefined,
+          }))
           .filter((w) => w.text !== '')
         this.setData({ recWords: words })
       } catch {

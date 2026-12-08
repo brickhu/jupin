@@ -470,6 +470,9 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       title: titleOf(),
       challenge: detail.challenge,
       wordIpas: (detail.words ?? []).map((w) => String(w.ipa ?? '')),
+      wordSyllables: (detail.words ?? []).map((w) =>
+        Array.isArray(w.syllables) ? w.syllables.map((x) => String(x ?? '')) : [String(w.text ?? '')],
+      ),
       recording: null,
     })
     return withLiveData(info)

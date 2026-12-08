@@ -1,4 +1,5 @@
 import { decodeFrameToSamples } from '../../lib/audio/frame-decode'
+import { syllablePartsOf } from '../../lib/syllable-view'
 import { playBeep, playDing, stopAudio, stopCues } from '../../lib/audio/play'
 import { createSpeechSession, type SpeechResult, type SpeechSession } from '../../lib/audio/speech-session'
 import { WAVE_GAIN_ZERO, advanceWaveGain, applyWaveGain, peakBars } from '../../lib/audio/wave'
@@ -129,9 +130,30 @@ Component({
      */
     words: {
       type: Array,
-      value: [] as Array<{ text: string; ipa: string }>,
+      value: [] as Array<{ text: string; ipa: string; syllables?: string[] }>,
+      /**
+       * ⭐ 录音时按**音节**显示：每个音节首字母用 accent 色、音节间 `·`。
+       * 切分由 `lib/syllable-view.ts` 做（纯函数、有单测）；这里只把数据拼成视图。
+       */
       observer(v: unknown) {
-        const list = Array.isArray(v) ? (v as Array<{ ipa?: string }>) : []
+        const list = Array.isArray(v)
+          ? (v as Array<{ text?: unknown; ipa?: unknown; syllables?: unknown }>)
+          : []
+        this.setData({
+          wordViews: list
+            .map((w) => {
+              const text = String(w?.text ?? '')
+              return {
+                text,
+                ipa: String(w?.ipa ?? ''),
+                parts: syllablePartsOf(
+                  text,
+                  Array.isArray(w?.syllables) ? (w.syllables as string[]) : null,
+                ),
+              }
+            })
+            .filter((w) => w.text !== ''),
+        })
       },
     },
     /** 标准音时长（毫秒）—— 静音自停的第一个条件 */
@@ -155,6 +177,8 @@ Component({
     waveOn: false,
     /** 已录时长（00:12） */
     elapsedText: '00:00',
+    /** 逐词的音节视图（录音面板显示用；由 words 观察者算出来） */
+    wordViews: [] as Array<{ text: string; ipa: string; parts: ReturnType<typeof syllablePartsOf> }>,
     /** 这个词表里有没有音标（没有就不画 CC，也不分列） */
     /** CC 开关：只控制**音标**显示，默认开（稿里就是带音标的样子） */
     /** 定稿窗口：说了停、还在等回调 ⇒ 按钮 disabled */
