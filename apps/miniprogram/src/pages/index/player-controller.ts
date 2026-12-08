@@ -313,6 +313,11 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   let tag = ''
   let lockedId = ''
   let latestId = ''
+  /**
+   * ⭐ **这一轮列表的第 1 条**（用户 2026-12-08：双击顶栏要回到"本次刷屏开始的那一句"）。
+   * ⚠️ 不是 `latestId`（那是"最近上线的句子"）—— 两者在翻页/换列表后会完全不同。
+   */
+  let feedFirstId = ''
   let cardsLoaded = false
 
   // ── 当前这一句 ──────────────────────────────────────────────
@@ -476,6 +481,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     nextCursor = ''
     poolTotal = 0
     latestId = ''
+    feedFirstId = ''
     index = 0
     cardsLoaded = false
     skipFails = 0
@@ -514,6 +520,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       cardsLoaded = true
       clearNextBatch()
       latestId = cards[0]?.articleId ?? ''
+      feedFirstId = cards[0]?.articleId ?? ''
       void feed(0, { autoplay: true })
       /** 后台补一次新鲜批次（不打断当前这一句） */
       void refreshFirstPage()
@@ -1836,6 +1843,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       }, 800)
     }
     latestId = id
+    feedFirstId = id
     /** [diag] 临时：外部链接进来后，列表到底有几条、还能不能翻页（定位完删） */
     console.info('[diag] locked cards=' + cards.length + ' nextCursor=' + String(nextCursor) + ' page=' + (page ? 'ok' : 'null'))
     const info = buildInfo(lockedCard, detail, audioSrc)
@@ -1886,11 +1894,25 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     void fetchFirstPage()
   }
 
+  /**
+   * ⭐⭐ **双击顶栏 = 回到"本次刷屏的第 1 条"**（用户 2026-12-08）。
+   *
+   * ⚠️⚠️ 只喂 `feed(at)` 是不够的：组件里 current 仍停在第 N 屏，
+   *    `applyInfoToCurrent` 会把第 1 条的内容写进**第 N 屏** ——
+   *    看起来就是"第 1 条被复制到了后面"，而不是回到开头。
+   * ⇒ 必须先把句子容器**回卷**（`resetFeed()`：清成单屏占位、cur 归零），
+   *    再走正常的 loading → browsing 去显示第 1 条；之后往下滑就是同一条列表的第 2、3…条。
+   */
   function backToLatest(): void {
-    if (!latestId) return
-    const at = cards.findIndex((c) => c.articleId === latestId)
+    const target = feedFirstId || latestId || cards[0]?.articleId || ''
+    if (!target) return
+    const at = cards.findIndex((c) => c.articleId === target)
     if (at < 0) return
-    void feed(at, { autoplay: true })
+    /** 先停声，再把容器回卷到单屏（保留当前主题做 loading 底色） */
+    host.player()?.resetFeed?.()
+    stopStandardAudio()
+    stopAudio()
+    void runFeed(() => feed(at, { autoplay: true }))
   }
 
   function shareInfo(): { title: string; path: string } {
