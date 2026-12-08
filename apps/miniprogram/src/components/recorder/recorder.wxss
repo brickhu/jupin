@@ -67,9 +67,9 @@
   align-items: center;
 }
 .rc-word-text {
+  display: block;
+  text-align: center;
   font-family: 'JupinSerif', Georgia, 'Times New Roman', 'Songti SC', serif;
-  /* ⚠️ 关掉连字：fi / fl 合成一个字形后，60% 的 i 会跟着 f 一起变黑 */
-  font-variant-ligatures: none;
   font-size: 48rpx;
   line-height: 1.2;
   color: var(--tk-page-on, #131311);
@@ -82,13 +82,22 @@
 }
 
 /*
- * ⭐ 音节分块：无分隔符、不上色 —— 每个音节首字母正常色，同音节其余字母 60% 透明度。
+ * ⭐ 音节分块：每个音节底下一条 1px 横线，线宽 = 音节宽度的 90%、居中。
+ *    线就是音节边界；文字保持原色（不再用透明度区分）。
  */
-.rc-syl-rest {
-  opacity: 0.6;
-  /** ⚠️ inline-block 防连字（fi / fl 会跨文本节点合成一个字形，颜色会串） */
+.rc-syl {
   display: inline-block;
-  vertical-align: baseline;
+  position: relative;
+  padding-bottom: 3px;
+}
+.rc-syl-line {
+  position: absolute;
+  left: 5%;
+  right: 5%;
+  bottom: 0;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.35;
 }
 
 /* ③ 胶囊：贴底 · 浅底 · 全圆 */

@@ -17,7 +17,7 @@
     <view class="rc-sentence-wrap">
       <view wx:if="{{wordViews.length > 0}}" class="rc-words">
         <view class="rc-word" wx:for="{{wordViews}}" wx:key="index">
-          <text class="rc-word-text"><text wx:for="{{item.parts}}" wx:key="index" wx:for-item="p" wx:for-index="si"><text>{{p.pre}}</text><text>{{p.lead}}</text><text class="rc-syl-rest">{{p.rest}}</text></text></text>
+          <view class="rc-word-text"><view wx:for="{{item.parts}}" wx:key="index" wx:for-item="p" class="rc-syl"><text>{{p.pre}}{{p.lead}}{{p.rest}}</text><view class="rc-syl-line"></view></view></view>
           <text wx:if="{{item.ipa}}" class="rc-word-ipa">{{item.ipa}}</text>
         </view>
       </view>

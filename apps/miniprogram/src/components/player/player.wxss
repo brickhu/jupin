@@ -104,9 +104,9 @@
   align-items: baseline;
 }
 .sl-word {
+  display: inline-block;
+  vertical-align: baseline;
   font-family: 'JupinSerif', Georgia, 'Times New Roman', 'Songti SC', 'Noto Serif SC', serif;
-  /* ⚠️ 关掉连字：fi / fl 合成一个字形后，60% 的 i 会跟着 f 一起变黑（见 sl-syl-rest） */
-  font-variant-ligatures: none;
   line-height: 1.34;
   font-weight: 400;
   /* 左右 0.15em 内边距（em 跟着三档字号一起缩放） */
@@ -254,21 +254,24 @@
  * ⚠️ 过渡只做透明度：它只是"还没轮到"，不该有额外动作抢注意力。
  */
 /*
- * ⭐ 录音态的音节分块（用户 2026-12-08 定稿）：**不加点、不上色** ——
- *    每个音节的**首字母**正常色（黑），同音节**其余字母 60% 透明度**。
- *    明暗一跳就是音节边界，词形还是原词。
+ * ⭐ 录音态的音节分块（用户 2026-12-08 定稿）：文字保持原色，**每个音节底下一条 1px 横线**，
+ *    线宽 = 音节宽度的 90%、居中 —— 线本身就是音节边界，词形不变。
  * ⚠️ 只在「phase === recording」生效；其它态还是整词。
  */
-.sl-syl-rest {
-  opacity: 0.6;
-  /**
-   * ⚠️⚠️ **必须是 inline-block**：普通内联文本会和前一个字母**连字（ligature）** ——
-   *    「fi」「fl」会被字形合成一个整体，后半截跟着前半截的颜色走
-   *    （实测：final 的 i 明明是 60%，却和 f 一起全黑）。
-   *    独立成盒之后 shaping 不会跨盒子，颜色才各归各的。
-   */
+.sl-syl {
   display: inline-block;
-  vertical-align: baseline;
+  position: relative;
+  /* 给横线留位置：线画在盒子底部，字符 descender 不会压到它 */
+  padding-bottom: 3px;
+}
+.sl-syl-line {
+  position: absolute;
+  left: 5%;
+  right: 5%;
+  bottom: 0;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.35;
 }
 
 .sl-word-dim {

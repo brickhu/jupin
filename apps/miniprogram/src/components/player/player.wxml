@@ -67,9 +67,9 @@
                 ⭐ 播放中的透明度：读过的词 100%、还没读到的 50%（用户 2026-12-03 定）。
                 · 播放中 / 暂停中才这样做；播完（activeWord 复位）⇒ 全部 100%
               -->
-              <text wx:if="{{p.word}}"
+              <view wx:if="{{p.word}}"
                     class="sl-word {{activeWord >= 0 && index > activeWord ? 'sl-word-dim' : ''}} {{activeWord >= 0 && index === activeWord ? 'sl-word-read' : ''}} {{phase === 'pb' && item.articleId === checkArticleId ? checkWordCls[index] : ''}}"
-                    data-wi="{{index}}" bindlongpress="onWordLongPress"><text wx:if="{{phase === 'recording'}}"><text wx:for="{{p.syllables}}" wx:key="index" wx:for-item="syl" wx:for-index="si"><text>{{syl.pre}}</text><text>{{syl.lead}}</text><text class="sl-syl-rest">{{syl.rest}}</text></text></text><text wx:if="{{phase !== 'recording'}}">{{p.word}}</text></text>
+                    data-wi="{{index}}" bindlongpress="onWordLongPress"><block wx:if="{{phase === 'recording'}}"><view wx:for="{{p.syllables}}" wx:key="index" wx:for-item="syl" class="sl-syl"><text>{{syl.pre}}{{syl.lead}}{{syl.rest}}</text><view class="sl-syl-line"></view></view></block><text wx:if="{{phase !== 'recording'}}">{{p.word}}</text></view>
               <text wx:if="{{p.trail}}" class="sl-punct">{{p.trail}}</text>
             </view>
           </view>
