@@ -24,3 +24,149 @@ export function normalizeTags(v: unknown): string[] {
   }
   return out
 }
+
+
+/* ------------------------------------------------------------------ */
+/* ⭐ 共鸣标签的受控词表（内容侧唯一真相）                                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 一句最多带几个**共鸣标签**（主 + 次）。宁少勿多：标签是给读者选的，
+ * 不是给内容打满的。存量老数据可能更多，读取时仍用 `normalizeTags`。
+ */
+export const MAX_RESONANCE_TAGS = 2
+
+export interface TagDef {
+  /** 标签字面量（必须逐字一致，不允许同义词） */
+  name: string
+  /** 读者在什么时刻会被击中 */
+  moment: string
+  /** 这句话在那时做了什么 */
+  does: string
+  /** 明确不包含什么（指向另一个标签），用来消歧 */
+  excludes: string
+}
+
+/**
+ * ⭐⭐ **共鸣词表**（2026-12-08 与用户定稿的 12 个）。
+ *
+ * ⚠️ 它不是「内容主题分类」：学科名（科学 / 商业 / 法律）**一律不许当标签**，
+ *    因为它们回答不了「谁在什么时刻会觉得这说的是自己」。
+ * ⚠️ 标签只由 LLM 从这张表里选；一个都不符合 ⇒ 这句内容不收（见 pipeline 的 reject）。
+ */
+export const TAG_VOCABULARY: readonly TagDef[] = [
+  {
+    name: '扎心',
+    moment: '被戳中、难受',
+    does: '直说痛苦 / 失败 / 真相，不安慰',
+    excludes: '纯鼓励（→燃）',
+  },
+  {
+    name: '通透',
+    moment: '自欺、想不通',
+    does: '揭穿自欺，或给一个看世界的角度（人生 / 人性 / 取舍）',
+    excludes: '对外部现象的批判（→锐评）、事实机制（→认知）、可执行方法（→成长）',
+  },
+  {
+    name: '燃',
+    moment: '想放弃、需要行动',
+    does: '推一把、给行动理由',
+    excludes: '纯安慰（→治愈）',
+  },
+  {
+    name: '治愈',
+    moment: '累了、自责',
+    does: '接纳、放下、安慰',
+    excludes: '打鸡血（→燃）',
+  },
+  {
+    name: '孤独',
+    moment: '一个人、不被理解',
+    does: '说出孤独、陪伴',
+    excludes: '单纯讲独处的好处（→自由）',
+  },
+  {
+    name: '爱',
+    moment: '爱、失去、亲密关系',
+    does: '说爱情 / 遗憾 / 亲密',
+    excludes: '泛泛的人际道理（→通透）',
+  },
+  {
+    name: '时间',
+    moment: '焦虑流逝、来不及',
+    does: '说时间、珍惜、此刻',
+    excludes: '纯效率方法（→成长）',
+  },
+  {
+    name: '自由',
+    moment: '被束缚、被定义',
+    does: '做自己、挣脱、选择',
+    excludes: '纯叛逆口号（→燃）',
+  },
+  {
+    name: '成长',
+    moment: '卡住、想变好',
+    does: '给方法 / 路径 / 视角',
+    excludes: '纯安慰（→治愈）',
+  },
+  {
+    name: '幽默',
+    moment: '想会心一笑',
+    does: '反讽、自嘲、荒诞',
+    excludes: '单纯口语 / 段子结构',
+  },
+  {
+    name: '锐评',
+    moment: '想有人替自己开炮',
+    does: '对外部现象 / 人群 / 规则给出锋利判断',
+    excludes: '对自我的揭穿（→通透）、纯事实（→认知）',
+  },
+  {
+    name: '认知',
+    moment: '想搞懂世界',
+    does: '给改变理解方式的事实 / 机制 / 反直觉发现',
+    excludes: '教程步骤（→成长）、人生价值判断（→通透）、新闻通报与信息堆砌（拒收）',
+  },
+]
+
+/** 词表里的全部字面量（顺序固定，提示词与 UI 都按它来） */
+export const TAG_NAMES: readonly string[] = TAG_VOCABULARY.map((t) => t.name)
+
+export function isKnownTag(v: unknown): boolean {
+  return typeof v === 'string' && TAG_NAMES.includes(v.trim())
+}
+
+/**
+ * 只保留词表内标签：去空 / 去重 / 保序 / 截到 `MAX_RESONANCE_TAGS`。
+ * ⚠️ 与 `normalizeTags` 的区别：它会**丢掉词表外的字符串**（老标签不会混进新内容）。
+ */
+export function filterKnownTags(v: unknown): string[] {
+  return normalizeTags(v)
+    .filter((t) => isKnownTag(t))
+    .slice(0, MAX_RESONANCE_TAGS)
+}
+
+/** 找出越界标签（用于报错 / 拒收；空数组 = 全部合法） */
+export function unknownTagsOf(v: unknown): string[] {
+  return normalizeTags(v).filter((t) => !isKnownTag(t))
+}
+
+/**
+ * 提示词里的词表段 —— **由数据生成**，不手抄一份。
+ * ⚠️ pipeline / 管理台 / 重新归类脚本共用这一份；改词表只改上面的数组。
+ */
+export function tagsPromptSection(): string {
+  const lines = TAG_VOCABULARY.map(
+    (t) => `- ${t.name}：读者在「${t.moment}」时用；它${t.does}。不包含：${t.excludes}。`,
+  )
+  return [
+    '【标签词表】只能从下面 ' + TAG_VOCABULARY.length + ' 个里选，必须逐字一致；不许自造 / 翻译 / 组合 / 用近义词：',
+    ...lines,
+    '',
+    '【选择规则】',
+    '1. 先判断「读者在什么时刻被击中」，再从词表里选 1–2 个；第一个是最主要的。',
+    '2. 不许出现学科、体裁、难度、发音、语法、长度这类标签（它们不是共鸣点）。',
+    '3. 如果这句话只是信息、练习或泛泛而谈，没有情绪 / 立场 / 认知落点 ⇒',
+    '   tags 为空、reject=true，reason 写「没有共鸣点」；**不许挑边界最松的凑数**。',
+  ].join('\n')
+}

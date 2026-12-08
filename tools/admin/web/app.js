@@ -28,6 +28,48 @@ function levelOptions() {
   return Array.isArray(state.levelLabels) ? state.levelLabels : ["A1", "A2", "B1", "B2", "C1", "C2"]
 }
 
+/**
+ * ⭐ 共鸣标签选择器：只能从服务端下发的词表里选（不许手打）。
+ *    primary / secondary 两个下拉；空 = 没有。
+ */
+function tagSelect(value, allowEmpty) {
+  const sel = document.createElement("select")
+  if (allowEmpty) {
+    const none = document.createElement("option")
+    none.value = ""
+    none.textContent = "— 无 —"
+    sel.appendChild(none)
+  }
+  ;(state.tagsVocabulary || []).forEach(function (t) {
+    const o = document.createElement("option")
+    o.value = t.name
+    o.textContent = t.name
+    sel.appendChild(o)
+  })
+  const cur = value === undefined || value === null ? "" : String(value)
+  sel.value = cur && (state.tagsVocabulary || []).some(function (t) { return t.name === cur }) ? cur : ""
+  return sel
+}
+
+function tagPickers(selected) {
+  const wrap = document.createElement("span")
+  wrap.className = "tag-pickers"
+  const list = Array.isArray(selected) ? selected : []
+  const a = tagSelect(list[0], true)
+  a.className = "tag-pick1"
+  const b = tagSelect(list[1], true)
+  b.className = "tag-pick2"
+  wrap.appendChild(a)
+  wrap.appendChild(b)
+  return wrap
+}
+
+function pickedTags(el) {
+  const a = el.querySelector(".tag-pick1")
+  const b = el.querySelector(".tag-pick2")
+  return [a ? a.value : "", b ? b.value : ""].filter(Boolean)
+}
+
 function levelSelect(value) {
   const sel = document.createElement("select")
   const cur = levelLabel(value)
@@ -525,6 +567,7 @@ function clearDraft(id) {
 function applyServerConsts(data) {
   if (data.levelLabels) state.levelLabels = data.levelLabels
   if (data.voices) state.voices = data.voices
+  if (data.tagsVocabulary) state.tagsVocabulary = data.tagsVocabulary
 }
 
 async function loadDetail(id) {
@@ -736,11 +779,21 @@ function startInlineEdit(valueEl, input, read, commit) {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); finish(true) }
     else if (e.key === "Escape") { e.preventDefault(); finish(false) }
   })
-  input.addEventListener("blur", function () { finish(false) })
+  /**
+   * ⚠️ 用 focusout 而不是 blur：标签编辑是一个**容器**（两个下拉），
+   *    焦点在两个下拉之间移动时不能算取消；只有焦点离开整个容器才取消。
+   */
+  input.addEventListener("focusout", function (e) {
+    if (input.contains && input.contains(e.relatedTarget)) return
+    finish(false)
+  })
   // 提示挂到输入框上（没有 no 按钮了，得让人知道「点别处 = 取消」）
   input.title = (input.title ? input.title + " · " : "") + "回车确定，点别处取消"
   input.insertAdjacentElement("afterend", yes)
-  input.focus()
+  const focusable = input.matches && input.matches("input,select,textarea")
+    ? input
+    : input.querySelector && input.querySelector("select,input,textarea")
+  if (focusable) focusable.focus()
   if (input.select) input.select()
 }
 
@@ -782,9 +835,12 @@ function openInlineEditor(field) {
   }
 
   if (field === "tags") {
-    startInlineEdit($("#dt-tags"), textInput((pick("tags", d.tags) || []).join(" ")), function (el) {
-      return parseTags(el.value)
-    }, function (v) { setPending("tags", v) })
+    startInlineEdit(
+      $("#dt-tags"),
+      tagPickers(pick("tags", d.tags) || []),
+      function (el) { return pickedTags(el) },
+      function (v) { setPending("tags", v) },
+    )
     return
   }
 
@@ -1331,6 +1387,15 @@ function candidateRow(it) {
     b.textContent = "已存在 · 生成时跳过"
     head.appendChild(b)
   }
+  /** ⭐ 不符合标准（没有共鸣标签 / 标签越界）：不可勾选、不生成 */
+  if (it.rejected) {
+    cb.checked = false
+    cb.disabled = true
+    const b = document.createElement("span")
+    b.className = "badge"
+    b.textContent = "不符合标准：" + (it.rejectReason || "没有共鸣点")
+    head.appendChild(b)
+  }
   li.appendChild(head)
 
   const text = document.createElement("textarea")
@@ -1361,10 +1426,7 @@ function candidateRow(it) {
   const diffSel = levelSelect(it.difficulty || "B1")
   diffSel.className = "cand-diff"
   row.appendChild(mk("难度", diffSel))
-  const tags = document.createElement("input")
-  tags.type = "text"
-  tags.className = "cand-tags grow"
-  tags.value = (it.tags || []).join(" ")
+  const tags = tagPickers(it.tags || [])
   row.appendChild(mk("标签", tags))
   /**
    * ⭐ 念法：一句自然语言指令（≤100 字符），英音/美音两个版本共用。
@@ -1440,7 +1502,7 @@ function collectCandidates() {
       text: li.querySelector(".cand-text").value.trim(),
       translation: li.querySelector(".cand-tr").value.trim(),
       difficulty: li.querySelector(".cand-diff").value,
-      tags: parseTags(li.querySelector(".cand-tags").value),
+      tags: pickedTags(li),
       instruction: li.querySelector(".cand-instruction").value.trim() || null,
       challenge: li.querySelector(".cand-challenge").value.trim(),
       tips: (function (reading, grammar) {

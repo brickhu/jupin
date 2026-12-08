@@ -59,7 +59,7 @@ import { plainWordsOf } from '../../packages/shared/src/tokenize'
 import { CEFR_LEVELS, normalizeLevel } from '../../packages/shared/src/level'
 import { DEFAULT_LANG, normalizeLang, profileOf } from '../../packages/shared/src/lang'
 import { VOICES, voiceOf } from '../../packages/shared/src/voices'
-import { normalizeTags } from '../../packages/shared/src/tags'
+import { TAG_VOCABULARY, filterKnownTags, normalizeTags, unknownTagsOf } from '../../packages/shared/src/tags'
 import { normalizeTips } from '../../packages/shared/src/types/content'
 import { INSTRUCTION_MAX, instructionProblem, normalizeInstruction } from '../../packages/shared/src/instruction'
 import { addDays, isValidDay, today } from '../../packages/shared/src/day'
@@ -1034,8 +1034,12 @@ async function runSplit(job: Job, text: string): Promise<void> {
     job.log.push(
       (it.exists ? '⏭ 已存在 ' : '· ') + it.id + '  ' + (it.difficulty ?? '—') + '  ' + it.text,
     )
-    job.log.push('    ' + it.challenge)
-    for (const tip of it.tips) job.log.push('    [' + tip.kind + '] ' + tip.text)
+    if (it.rejected) {
+      job.log.push('    ❌ 不符合标准：' + (it.rejectReason || '没有共鸣点'))
+    } else {
+      job.log.push('    标签：' + it.tags.join(' / ') + '    宣言：' + it.challenge)
+      for (const tip of it.tips) job.log.push('    [' + tip.kind + '] ' + tip.text)
+    }
   }
   job.step = '完成'
   job.status = 'done'
@@ -1083,6 +1087,27 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
      * ⚠️ 跳过判据：服务端那边**已经有这一行且有正文** ⇒ 不重复生成（省一次 TTS 成本）。
      *    原来查库（dev/prod 连不上），现在走接口。
      */
+    /** ⚠️ 不符合标准（没有共鸣标签 / 标签越界）的候选**绝不生成**：省掉按量计费的 TTS */
+    if (it.rejected) {
+      results.push({ ...base(it), status: 'failed', error: it.rejectReason || '不符合标准（没有共鸣标签）' })
+      job.log.push('❌ 不符合标准，跳过：' + it.text.slice(0, 40) + '  ' + (it.rejectReason || ''))
+      continue
+    }
+    const unknown = unknownTagsOf(it.tags)
+    if (unknown.length > 0) {
+      results.push({ ...base(it), status: 'failed', error: '标签不在词表内：' + unknown.join(' / ') })
+      job.log.push('❌ 标签不在词表内，跳过：' + it.text.slice(0, 40) + '  ' + unknown.join(' / '))
+      continue
+    }
+    const tags = filterKnownTags(it.tags)
+    if (tags.length === 0) {
+      results.push({ ...base(it), status: 'failed', error: '没有共鸣标签（词表外的标签一律不收）' })
+      job.log.push('❌ 没有共鸣标签，跳过：' + it.text.slice(0, 40))
+      continue
+    }
+    /** 只保留词表内、最多 2 个（后续 upsert 用的是 it.tags） */
+    it.tags = tags
+
     const alreadyRows = await fetchArticles(mode, '', { ids: [it.id] })
     if (alreadyRows[0]?.text) {
       results.push({ ...base(it), status: 'skipped' })
@@ -1490,6 +1515,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       levelLabels: CEFR_LEVELS,
       /** ⭐ 可用的 TTS 音色（文案与管理台都用它，别写死 `us/uk`） */
       voices: VOICES,
+      /** ⭐ 共鸣标签词表（唯一真相：packages/shared/src/tags.ts） */
+      tagsVocabulary: TAG_VOCABULARY,
       defaultLang: DEFAULT_LANG,
     })
   }
@@ -1599,6 +1626,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
        */
       levelLabels: CEFR_LEVELS,
       voices: VOICES,
+      tagsVocabulary: TAG_VOCABULARY,
       /** ⭐ 念法指令的长度上限 —— 前端不硬编码一份数字 */
       instructionMax: INSTRUCTION_MAX,
     })
@@ -1694,6 +1722,14 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const challenge =
       typeof b.challenge === 'string' ? b.challenge.trim() : (typeof c.challenge === 'string' ? c.challenge : '')
     const tips = b.tips !== undefined ? normalizeTips(b.tips) : normalizeTips(c.tips)
+    /**
+     * ⭐ 标签必须落在共鸣词表内（B139）：管理台手工改标签也不许越界。
+     *    ⚠️ 只在**传了 tags** 时校验；不传的旧内容保持原样（等重归类）。
+     */
+    if (b.tags !== undefined) {
+      const unknown = unknownTagsOf(b.tags)
+      if (unknown.length > 0) return fail(res, '标签不在词表内：' + unknown.join(' / '))
+    }
     const tags = normalizeTags(b.tags ?? c.tags)
     /**
      * ⭐ 念法指令：可手改（它是"这句该怎么念"，运营最清楚）。

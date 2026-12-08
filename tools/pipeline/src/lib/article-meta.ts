@@ -27,9 +27,12 @@ import {
   INSTRUCTION_MAX,
   normalizeInstruction,
   normalizeLevel,
+  filterKnownTags,
   normalizeTags,
   normalizeTips,
   splitParagraphs,
+  tagsPromptSection,
+  unknownTagsOf,
 } from '@jushuo/shared'
 import type { ArticleLevel, ArticleWordItem, StudyTip } from '@jushuo/shared'
 import { buildWordInfo } from './word-info'
@@ -45,6 +48,10 @@ export interface ArticleCandidate {
   difficulty: ArticleLevel | null
   /** ⭐ 学习建议（朗读 / 语法…）；空数组 = 没有建议 */
   tips: StudyTip[]
+  /** ⭐ 是否拒收（没有任何共鸣标签 / 标签越界） */
+  rejected: boolean
+  /** 拒收原因（人话；未拒收时为空串） */
+  rejectReason: string
   /**
    * ⭐ 词表（朗读页逐词显示与点按要的全部数据）—— 见 types/content.ts 的 ArticleWordItem。
    * ⚠️ 与 links 一起由 `buildWordInfo` 产出（音节 / 音标 / 句重音 / 技巧 / 句中释义）。
@@ -199,13 +206,7 @@ const SYSTEM = `你是「句拼」的英语朗读内容编辑。用户给你 N �
   · **不要重复词义或发音**（那是 words / 朗读建议 的事），也不要罗列语法书条目；
   · **没有值得讲的结构就不给**（不要凑数写「注意时态」「多读几遍」这种空话）。
 
-【tags】2–4 个，中文，每个不超过 6 个字。**只写主题与体裁**，它是给人「按话题找句子」用的：
-  名言 / 哲理 / 励志 / 口语 / 演讲 / 绕口令 / 科普 / 幽默 / 时间 / 成长 / 自然 / 爱情 …
-  ⚠️ 第一个放最主要的主题，后面的可以更细。
-  ⚠️⚠️ **不要写难度或发音相关的元描述**：发音难点 / 难词 / 长词 / 短句 / 难句 / 拗口 / 简单 ——
-     难度已经由档位徽章和那句「难在哪」表达，"哪个词难念"也已经由词表里的发音技巧表达；
-     再把它当一个标签，就是**重复的内部黑话**（用户 2026-09 直接指出来了）。
-     ⚠️ 例外：「绕口令」是**体裁**，可以留（它说的是"这是绕口令"，不是"这句难"）。
+${tagsPromptSection()}
 
 【句中释义】⚠️ 另外给每个**实词**一句**在这个句子里**的中文释义（用 words 字段交回来）：
   · **跳过功能词**（the / of / and / it / is / to / a …）—— 它们不需要释义；
@@ -225,11 +226,12 @@ const SYSTEM = `你是「句拼」的英语朗读内容编辑。用户给你 N �
 
 【输出】只输出 JSON，不要任何解释。
 ⚠️ articles 的**条数必须等于输入段数**，每条带 index（第几段，从 1 开始）。
-⚠️ **不要写 scores（已取消）、不要写其他字段**（多写的会被丢掉）：
+⚠️ **不要写 scores（已取消）、不要写其他字段**（多写的会被丢掉）。
+⚠️ 每一条都必须带「reject」（true/false）与「reason」（拒收时写人话原因，否则空串）。
 {
   "articles": [
     { "index": 1, "text": "纠错后的英文", "translation": "自然口语化的中文（别用直译腔）",
-      "difficulty": "B2", "tags": ["主题", "体裁"],
+      "difficulty": "B2", "tags": ["通透", "时间"], "reject": false, "reason": "",
       "instruction": "Confident and forward-looking, slight pause after 'future', stress 'invent'.",
       "challenge": "这句是真硬，母语者都读不顺",
       "tips": [
@@ -325,6 +327,8 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
         tags: [],
         instruction: null,
         challenge: '',
+        rejected: false,
+        rejectReason: '',
       }
     }
     const text = String(a.text ?? '').trim()
@@ -341,6 +345,18 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
      */
     // ⭐ 词表按**纠错后的正文**算；释义按词形查（归一化在 buildWordInfo 里，只有那一处）
     const info = buildWordInfo({ text: corrected, meanings: listMeanings(a.words) })
+    /**
+     * ⭐ 标签只认共鸣词表：越界一律丢；一个都不剩（或模型自己说 reject）⇒ 拒收。
+     *    ⚠️ 拒收不是错误：这句内容不符合我们的标准，不该花钱生成音频、更不该入库。
+     */
+    const rawTags = normalizeTags(a.tags)
+    const tags = filterKnownTags(rawTags)
+    const unknown = unknownTagsOf(rawTags)
+    const rejected = a.reject === true || tags.length === 0
+    const rejectReason = rejected
+      ? String(a.reason ?? '').trim() ||
+        (unknown.length > 0 ? '标签越界：' + unknown.join(' / ') : '没有共鸣点')
+      : ''
     return {
       text: corrected,
       translation: String(a.translation ?? '').trim(),
@@ -349,7 +365,9 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
       words: info.words,
       links: info.links,
       meanings: listMeanings(a.words),
-      tags: normalizeTags(a.tags),
+      tags,
+      rejected,
+      rejectReason,
       // ⚠️ 没给 / 超长 / 撞黑名单 = null（中性朗读）—— 不补默认值
       instruction: normalizeInstruction(a.instruction),
       challenge: String(a.challenge ?? '').trim(),
