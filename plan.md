@@ -106,14 +106,6 @@
   · 结论二选一：**保留**（现状）或 **砍掉整列**（删 `articles.instruction`、提示词、TTS style 参数）；
   **做完的标志**：你听完给出保留/砍掉的结论；若砍，另开一条删列任务。
 
-- [ ] **B143** **录音面板：按音节显示句子（首字母 accent + `·` 分隔）**
-  （用户 2026-12-08：`absolutely → a·b solute ly`，每个音节首字母亮；单音节词就是首字母亮）
-  · 用 `ArticleWordItem.syllables`（拼写分块，拼回去必须等于原词）；缺失/对不上 ⇒ 整词一块；
-  · 只改**录音中**的句子显示（首页 / 播放器两条录音入口共用 recorder）；
-  · 音节切分是纯函数（`lib/syllable-view.ts`）+ 单测；不改 `text`、不参与评分。
-  **做完的标志**：录音面板显示 `ab · solute · ly` 且每个音节首字母 accent 色；单音节 `a`re；
-  `pnpm --filter @jushuo/miniprogram build` 绿。
-
 - [ ] **B112** **内容生产线去掉句尾作者署名**（`… else.—Margaret Mead`）
   · `shared/stripAttribution`（确定性：句末 + 破折号/波浪号 + 大写开头 1–5 词，去掉后至少剩 3 词）；
   · admin 批量新增在 LLM 纠错之后、算 `articleId` 之前调用；
@@ -1168,6 +1160,14 @@
   · 三条管理接口 `accent` → `voice`（保留一版别名）；包络/时间戳写进 `audios` 对应条目。
   **做完的标志**：`audio` 接口形状不变、timing 与回填前逐字段一致；全库难度都是合法标签；
   `pnpm check` 绿；删列的迁移有备份/回滚说明。
+
+- [x] **B143** **录音面板：按音节显示句子（首字母 accent + `·` 分隔）**
+  （用户 2026-12-08：`absolutely → a·b solute ly`，每个音节首字母亮；单音节词就是首字母亮）
+  · 用 `ArticleWordItem.syllables`（拼写分块，拼回去必须等于原词）；缺失/对不上 ⇒ 整词一块；
+  · 只改**录音中**的句子显示（首页 / 播放器两条录音入口共用 recorder）；
+  · 音节切分是纯函数（`lib/syllable-view.ts`）+ 单测；不改 `text`、不参与评分。
+  **做完的标志**：录音面板显示 `ab · solute · ly` 且每个音节首字母 accent 色；单音节 `a`re；
+  `pnpm --filter @jushuo/miniprogram build` 绿。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
