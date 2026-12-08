@@ -8,7 +8,10 @@ import {
   SUBMISSION_ID_LENGTH,
   type ArticleTheme,
   type ArticleWordItem,
-  type DifficultyScores,
+  DEFAULT_LANG,
+  type ArticleAudioRecord,
+  type ArticleLevel,
+  type StudyTip,
   type WeakPoint,
 } from '@jushuo/shared'
 
@@ -246,20 +249,26 @@ export const articles = mysqlTable('articles', {
   /** 译文（运营可改；与原文一样属于"内容本身"） */
   translation: text('translation'),
   /**
-   * ⭐ **三个判据分 [词汇, 发音, 长度]**（`DifficultyScores`）——
-   * ⚠️⚠️ **它才是难度的源**：`articles.difficulty` 由它算出来（`difficultyFromScores`）。
-   *    以前 schema 的注释把这件事写反了（说"真相在正文的 difficulty 里"），
-   *    而代码一直是"从 scores 算 difficulty" —— 注释与实现相反正是数据模型说不清的根源。
-   * ⚠️ 可空：老内容可能没评过分。缺就是缺，**不补默认分**。
+   * ⭐ **语言（ISO 639-1）** —— 这条句子是什么语言（`en`；将来 `ja`）。
+   *
+   * ⚠️ 入库后**不可改**：语言一变，切词 / 词表 / 难度刻度 / 音色 / 时间轴全要换，
+   *    那等于另一条内容（同"改正文 = 新句"）。
+   * ⚠️ 只存语言、不存地区（`en`，不是 `en-US`）：口音/音色属于**发音角色**，不是语言。
    */
-  scores: json('scores').$type<DifficultyScores>(),
+  lang: varchar('lang', { length: 8 }).notNull().default(DEFAULT_LANG),
+
   /**
    * ⭐ **挑战宣言**（给用户看的第一句，≤18 字，不带末尾标点）。
    * ⚠️ 分享卡标题要用它（客户端拼「朗读挑战:」+ 它），所以字数上限是硬的。
    */
   challenge: varchar('challenge', { length: 64 }),
-  /** ⭐ **朗读建议**（给用户看的第二句，接在 challenge 后面） */
-  advice: text('advice'),
+  /**
+   * ⭐ **学习建议**（`StudyTip[]`：朗读 / 语法 / 将来的其它 kind）。
+   *
+   * ⚠️ 它取代了原来单独一句 `advice`：一个 key、多种建议，前端按 kind 分组渲染。
+   * ⚠️ 派生内容（LLM 生成、可原地更新），只在详情下发；不进卡片、不参与评分。
+   */
+  tips: json('tips').$type<StudyTip[]>(),
   /**
    * ⭐ **这句该怎么念** —— 一句自然语言指令（≤100 字符，规则见 shared/instruction.ts）。
    *
@@ -282,41 +291,23 @@ export const articles = mysqlTable('articles', {
    */
   links: json('links').$type<string[]>(),
   /**
-   * ⚠️ **过渡列，即将删除**：这里曾经是整份正文 JSON（`ArticleContent`）。
-   *    上面那 7 列就是把它拆散的产物（2026-09 用户定：一列 = 一个事实）。
-   *    分两步发：① 先加那 7 列（旧代码照跑）；② 下一次部署再删这一列。
-   *    ⇒ 现在这一列**没有任何读写方**，留着只是为了让第一个迁移别顺手把它删掉。
-   */
-  content: json('content'),
-  /**
-   * ⭐ **美音标准音**。
+   * ⭐⭐ **这一句的全部可播文件**（`ArticleAudioRecord[]`）：
+   *     `[{ voice, key, durationMs, timing }]`。
    *
-   * ⚠️⚠️ 老句库（2026-12 之前生成的）那条音频**就是美音** —— 迁移 0078 直接把它改名到这一列，
-   *    所以这条列上既有老内容也有新内容。不重生成（用户定），端侧靠双口音回退兜住（prd §8.2）。
+   * ⚠️⚠️ **timing 跟着音频文件走**（2026-12-08 用户定）：谁在念，就用谁的那份
+   *    逐词时间戳 + 响度包络；一个句子可以有多个音色（英音/美音/将来别的角色）。
+   * ⚠️ 为什么是 JSON 列而不是子表：它天然是**同类集合**（与 words/tags 同理），
+   *    读详情本来就只读一行；写入只有管理台（单线程）。
+   *    将来真需要"按音色查全库"再升表。
+   * ⚠️ 空数组 = 没有标准音（客户端据此隐藏播放入口）。
    */
-  standardAudioUs: varchar('standard_audio_us', { length: 512 }),
-  /** ⭐ 英音标准音（新内容）—— key 形如 `content/audio/{id}.uk.mp3` */
-  standardAudioUk: varchar('standard_audio_uk', { length: 512 }),
-  /** 美音时长（毫秒）—— 写入那一刻量一次（同 standard_audio_ms 的规矩） */
-  standardAudioMsUs: int('standard_audio_ms_us'),
-  /** 英音时长（毫秒） */
-  standardAudioMsUk: int('standard_audio_ms_uk'),
+  audios: json('audios').$type<ArticleAudioRecord[]>(),
+
   /**
    * ⭐ 视觉主题 —— { image, background, foreground }（见 shared 的 ArticleTheme）。
    * ⚠️ 整份可空：老内容没有主题，端侧退回默认配色。
    */
   theme: json('theme').$type<ArticleTheme>(),
-  /**
-   * ⭐⭐ **逐词时间戳 + 响度包络**（`{ items, frameMs, levels }`）。
-   *
-   * ⚠️⚠️ 为什么进库而不是放对象存储（用户 2026-12-05）：
-   *    这份 JSON 每句只有 1–2 KB，而对象存储那条路在云上**写进去了却读回 0 字节**
-   *    （实测：`put` 成功、`get` 拿到空 body）—— 逐词高亮与底部渐变光全部依赖它，
-   *    一旦拿不到就退化成"估算"和"不跟拍"。
-   *    ⇒ 放列里：一次 UPDATE 就生效，读详情时同一行带出来，没有第二个存放点。
-   */
-  timing: json('timing').$type<{ items: { startMs: number; endMs: number }[]; frameMs?: number; levels?: number[] }>(),
-
   /**
    * ⭐⭐ **播放量**（全站累计，**不去重**）—— 用户 2026-12-05 定。
    *
@@ -329,17 +320,15 @@ export const articles = mysqlTable('articles', {
    */
   playCount: int('play_count').notNull().default(0),
   /**
-   * ⭐ **朗读难度**的派生索引（0 A1 / 1 A2 / 2 B1 / 3 B2 / 4 C1 / 5 C2）—— **只有这一列**。
+   * ⭐ **朗读难度** —— CEFR 标签（`A1` … `C2`），由 LLM 直接定档（2026-12-08 用户定）。
    *
-   * ⚠️ 真相在正文 JSON 的 `difficulty` 里（见 shared/level.ts）——
-   *    这一列只是让「按档位筛选 / 排序」能走 SQL，**不是第二份真相**：
-   *    正文改了要重跑 syncArticleIndex（CLI: reindex），它是幂等的。
-   * ⚠️ 可空：正文没写（或还没评过级）就是 NULL ——
-   *    **绝不填默认档位**（见 normalizeLevel 的说明）。
-   * ⚠️ 词汇 / 发音 / 长度都是**判据**，不是列（2026-09 用户纠正）：
-   *    判的时候分三个判据想、按权重合成一个档位（见 shared/level.ts），不要为它们各开一列。
+   * ⚠️ 不再有"三个判据分 + 代码加权"那一层（`scores` 列已删）：
+   *    判断思路写在提示词里，档位由模型落，代码只校验/排序（见 shared/level.ts）。
+   * ⚠️ 存**标签字符串**而不是 0–5 数字：多语言时标签随语言刻度变（英语 CEFR / 日语 JLPT），
+   *    数字含义会漂。排序用 `rankOf()`（运行期换算，不落库）。
+   * ⚠️ 可空：没评过级就是 NULL —— **绝不填默认档位**。
    */
-  difficulty: int('difficulty'),
+  difficulty: varchar('difficulty', { length: 8 }).$type<ArticleLevel>(),
   /**
    * ⭐ **标签**（`string[]`）—— 与正文里的 `tags` 同一份内容，做成列是为了**可查、可列表展示**。
    *

@@ -43,7 +43,7 @@ describe('cookiePercentileOf —— 名次分位', () => {
 })
 
 describe('computeCookies —— 快照 + 记账依据', () => {
-  const base = { score: 90, difficulty: 1 as const, wordCount: 5, highestInSentence: null }
+  const base = { score: 90, difficulty: 'A2' as const, wordCount: 5, highestInSentence: null }
 
   it('⭐ 新句 = round(得分 × 难度系数 × 单词数)；依据里留 base / rankFactor / wordCount', () => {
     const c = computeCookies({ ...base, snapshot: [] })
@@ -87,7 +87,7 @@ describe('computeCookies —— 快照 + 记账依据', () => {
 
 describe('幂等 —— 同一份提交重复结算不能重复发', () => {
   it('⚠️ 它是**纯函数**：同样的输入永远同样的输出（重放不会"越算越多"）', () => {
-    const input = { score: 93, difficulty: 2 as const, wordCount: 20, highestInSentence: 88, snapshot: [99, 60] }
+    const input = { score: 93, difficulty: 'B1' as const, wordCount: 20, highestInSentence: 88, snapshot: [99, 60] }
     const a = computeCookies(input)
     const b = computeCookies(input)
     expect(a).toEqual(b)

@@ -1,16 +1,14 @@
-import { normalizeTiming, timingOf } from '../services/article-timing'
-import type { ArticleTiming } from '../services/article-timing'
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
 import { eq } from 'drizzle-orm'
-import { normalizeLevel, normalizeTags } from '@jushuo/shared'
-import type { ArticleAudioDetail, ArticleDetail, StandardAudio } from '@jushuo/shared'
+import { DEFAULT_LANG, normalizeLang, normalizeLevel, normalizeTags } from '@jushuo/shared'
+import type { ArticleAudioDetail, ArticleDetail } from '@jushuo/shared'
 import { db } from '../db'
 import { articles } from '../db/schema'
-import { loadArticleContent, readStaticFile } from '../services/content'
+import { loadArticleContent } from '../services/content'
 import { listArticleParticipations } from '../services/article-participations'
 import { clampLimit, MAX_ARTICLE_LIMIT } from '../services/article-list'
-import { standardAudioOf } from '../services/standard-audio-meta'
-import { getStorage } from '../storage'
+import { audiosOf, pickAudio } from '../services/article-audio'
+import { audioRefOf } from '../services/standard-audio'
 import type { Variables } from '../middleware/auth'
 import { defaultHook } from '../openapi'
 import {
@@ -118,10 +116,21 @@ const articleDetailRoute = createRoute({
    *    点词播放改走微信 TTS。逐词音频从来没有独立文件，是服务端从整句切出来的；
    *    现在正文里也没有时间戳了（见 types/content.ts 的 ArticleWordItem）。
    */
-  const baseAudio: StandardAudio | null = await standardAudioOf(article)
-  /** ⭐ 逐词时间戳并入详情（体积很小，见 shared 的 ArticleAudioDetail 说明） */
-  const timing = await readArticleTiming(content.id, (article as { timing?: unknown }).timing)
-  const audio: ArticleAudioDetail | null = baseAudio ? { ...baseAudio, timing } : null
+  /**
+   * ⭐ 标准音：从 `audios` 里选**会被播放的那一条**（用户音色 → 默认音色 → 任意一条）。
+   * ⚠️ 逐词时间戳就在**同一条记录**上 —— 谁在念，就用谁的时间轴。
+   * ⚠️ 没有音频 ⇒ null（客户端据此隐藏播放入口，不渲染点了 404 的按钮）。
+   */
+  const audioRecord = pickAudio(audiosOf(article.audios), null, article.lang)
+  const audioRef = audioRecord ? audioRefOf(audioRecord) : null
+  const audio: ArticleAudioDetail | null =
+    audioRef && audioRecord
+      ? {
+          ...audioRef,
+          durationMs: audioRecord.durationMs,
+          timing: audioRecord.timing,
+        }
+      : null
 
   /**
    * ⚠️⚠️ **逐个字段列出**，不再 `{ ...content }`。
@@ -137,12 +146,15 @@ const articleDetailRoute = createRoute({
     words: Array.isArray(content.words) ? content.words : [],
     // ⭐ 词间连读标注：与 words 一一对应（老正文没有 ⇒ 空数组，客户端按"都没标"渲染）
     links: Array.isArray(content.links) ? content.links : [],
+    // ⭐ 语言（老内容没有这个字段 ⇒ 英语）
+    lang: normalizeLang(article.lang) ?? normalizeLang(content.lang) ?? DEFAULT_LANG,
     // ⭐ 正文里没写难度（老 JSON）就是 null，不补默认值
     difficulty: normalizeLevel(content.difficulty),
-    // ⭐ 给用户看的两句（也是正文属性，与难度同源）：挑战宣言（兼分享卡标题）+ 朗读建议
+    // ⭐ 挑战宣言（兼分享卡标题）
     challenge:
       typeof content.challenge === 'string' && content.challenge.trim() !== '' ? content.challenge.trim() : null,
-    advice: typeof content.advice === 'string' && content.advice.trim() !== '' ? content.advice.trim() : null,
+    // ⭐ 学习建议（朗读 / 语法…）：空数组 = 没有建议
+    tips: Array.isArray(content.tips) ? content.tips : [],
     tags: normalizeTags(content.tags),
     audio,
     theme: article.theme,
@@ -157,35 +169,6 @@ const articleDetailRoute = createRoute({
  *    落成 `content/audio/<id>.json`）；本机读盘、云端读对象存储，与音频同源。
  * ⚠️ 没有这个文件（老内容 / 还没跑）⇒ **404**，客户端退回"按时长估算"的高亮。
  */
-/**
- * ⭐ 读这一句的逐词时间戳 / 响度包络 —— **仓库列优先，内容文件兜底**。
- *
- * ⚠️⚠️ 为什么列优先（用户 2026-12-05）：对象存储那条路在云上"写进去了读回 0 字节"，
- *    而云端镜像里又没有 `content/` —— 结果 `audio.timing` 恒为 null，
- *    真机上逐词高亮只能估算、渐变光完全不跟拍，且**没有任何报错**。
- *    现在主存 `articles.timing`（1–2KB/句），文件只作为老数据的兜底。
- */
-async function readArticleTiming(id: string, column?: unknown): Promise<ArticleTiming | null> {
-  const fromColumn = timingOf(column)
-  if (fromColumn) return fromColumn
-
-  const key = 'content/audio/' + id + '.json'
-  let bytes = await readStaticFile(key)
-  if (!bytes) {
-    try {
-      bytes = await getStorage().get(key)
-    } catch {
-      bytes = null
-    }
-  }
-  if (!bytes) return null
-  try {
-    return normalizeTiming(JSON.parse(Buffer.from(bytes).toString('utf8')))
-  } catch {
-    return null
-  }
-}
-
 /**
  * ⭐ **参与者 / 榜单**（`GET /api/article/{id}/participations`）。
  *

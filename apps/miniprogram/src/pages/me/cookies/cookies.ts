@@ -1,5 +1,5 @@
 import { COOKIES_PER_ENERGY } from '@jushuo/shared'
-import { LEVEL_LABEL, normalizeLevel } from '@jushuo/shared'
+import { normalizeLevel } from '@jushuo/shared'
 import type { CookieLedgerItem } from '@jushuo/shared'
 
 import { fetchCookies } from '../../../lib/api/client'
@@ -40,8 +40,9 @@ const REASON_TEXT: Record<string, string> = {
 
 /** 朗读得分的行：新句 / 重读 + 难度（「挑战新句 · A2」） */
 function conquerLabel(item: CookieLedgerItem): string {
+  /** ⭐ 难度已经是标签（A1..C2） */
   const lv = normalizeLevel(item.difficulty ?? null)
-  const level = lv === null ? '' : ' · ' + LEVEL_LABEL[lv]
+  const level = lv === null ? '' : ' · ' + lv
   return (item.isNew === false ? '重读挑战' : '挑战新句') + level
 }
 

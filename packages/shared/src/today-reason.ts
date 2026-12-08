@@ -1,4 +1,3 @@
-import { LEVEL_LABEL } from './level'
 import type { ArticleLevel } from './types/content'
 
 /**
@@ -37,7 +36,7 @@ export interface TodayReasonInput {
  *    那种情况下「A 今天没句子，先读这句 A」是自相矛盾的。
  */
 export function todayReasonOf(input: TodayReasonInput): string {
-  const same = '这是你熟悉的' + LEVEL_LABEL[input.level]
+  const same = '这是你熟悉的' + input.level
   switch (input.why) {
     case 'new':
       return '先从 A1 开始'
@@ -45,7 +44,7 @@ export function todayReasonOf(input: TodayReasonInput): string {
       return '这句你还没读过'
     case 'fallback':
       if (input.level === input.myLevel) return same
-      return LEVEL_LABEL[input.myLevel] + '今天没句子，先读这句' + LEVEL_LABEL[input.level]
+      return input.myLevel + '今天没句子，先读这句' + input.level
     case 'same-level':
       return same
   }

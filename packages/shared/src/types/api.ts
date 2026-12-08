@@ -1,6 +1,7 @@
 import type { GoodsKind } from '../constants'
 import type { ScoreParts } from '../scoring'
-import type { ArticleLevel, ArticleTheme, ArticleWordItem, AudioRef } from './content'
+import type { ArticleLevel, ArticleTheme, ArticleWordItem, AudioRef, StudyTip } from './content'
+import type { LangTag } from '../lang'
 
 /**
  * 引擎输出的词级结果。
@@ -791,18 +792,17 @@ export interface ArticleDetail {
   words: ArticleWordItem[]
   /** ⭐ 词间连读标注（与 words 一一对应；`links[i]` 描述 words[i] 与 words[i+1] 之间；"" = 不连） */
   links: string[]
-  /** ⭐ 难度档位（CEFR：A1 / A2 / B1 / B2 / C1 / C2）—— 由词汇/发音/长度三个判据分合成 */
+  /** ⭐ 语言（ISO 639-1） */
+  lang: LangTag
+  /** ⭐ 难度标签（A1..C2；由 LLM 直接定档） */
   difficulty: ArticleLevel | null
   /**
    * ⭐ **给用户看的第一句：挑战宣言** —— 判决 + 依据（如「这句是真硬，母语者都读不顺」）。
    *    ⚠️ 它同时是**分享卡标题**的正文：客户端会拼成「朗读挑战:」+ challenge。
    */
   challenge: string | null
-  /**
-   * ⭐ **给用户看的第二句：朗读建议** —— 把挑战框小（真难的只有这几点）。
-   *    与 challenge 拼接成一段显示（完整定义见 ArticleContent.challenge / .advice）。
-   */
-  advice: string | null
+  /** ⭐ 学习建议（朗读 / 语法…）；空数组 = 没有建议 */
+  tips: StudyTip[]
   tags: string[]
   /**
    * ⭐ 标准音 —— 阅读页顶行要显示 `▶ 00:23`，所以**时长跟着一起来**。
@@ -973,7 +973,9 @@ export interface ArticleCard {
   /** 句子原文 */
   text: string
   translation: string
-  /** ⭐ 朗读难度（三个判据按权重合成的一个档位，见 shared/level.ts） */
+  /** ⭐ 语言（ISO 639-1） */
+  lang: LangTag
+  /** ⭐ 朗读难度标签（A1..C2，见 shared/level.ts） */
   difficulty: ArticleLevel | null
   /** ⭐ 标签（服务端已规范化；空数组 = 这一句没有标签） */
   tags: string[]

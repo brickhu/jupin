@@ -29,7 +29,7 @@ import { createRequire } from 'node:module'
 import { probeDatabase } from '../../apps/server/src/db'
 import { mp3DurationMs } from '../../apps/server/src/services/mp3-duration'
 import { readStaticFile } from '../../apps/server/src/services/content'
-import type { ArticleWordItem, ArticleWordStress, DifficultyScores } from '../../packages/shared/src/types/content'
+import type { ArticleLevel, ArticleWordItem, ArticleWordStress, StudyTip } from '../../packages/shared/src/types/content'
 import { MODES, ROOT, envFileOf, loadEnv, parseEnvFile, writeEnvVar } from '../env.mjs'
 // ⚠️ 不再 import db/schema：管理台全程走 HTTP，不直接碰表（见 dbOf 被删的那段说明）
 import { syncArticleIndex } from '../../apps/server/src/services/article-index'
@@ -56,16 +56,11 @@ import { themeFromHash } from '../../packages/shared/src/theme'
 import { ARTICLE_ID_LENGTH } from '../../packages/shared/src/constants'
 import { contentPathOf } from '../../packages/shared/src/content-path'
 import { plainWordsOf } from '../../packages/shared/src/tokenize'
-import {
-  DIFFICULTY_BANDS,
-  DIFFICULTY_WEIGHTS,
-  LEVEL_LABEL,
-  LEVEL_ORDER,
-  difficultyFromScores,
-  normalizeScores,
-  weightedScoreOf,
-} from '../../packages/shared/src/level'
+import { CEFR_LEVELS, normalizeLevel } from '../../packages/shared/src/level'
+import { DEFAULT_LANG, normalizeLang, profileOf } from '../../packages/shared/src/lang'
+import { VOICES, voiceOf } from '../../packages/shared/src/voices'
 import { normalizeTags } from '../../packages/shared/src/tags'
+import { normalizeTips } from '../../packages/shared/src/types/content'
 import { INSTRUCTION_MAX, instructionProblem, normalizeInstruction } from '../../packages/shared/src/instruction'
 import { addDays, isValidDay, today } from '../../packages/shared/src/day'
 
@@ -312,7 +307,7 @@ async function adminApiUploadAudio(
   mode: Mode,
   id: string,
   bytes: Uint8Array,
-  accent: 'us' | 'uk' = 'us',
+  voice: string,
 ): Promise<AdminApiResult> {
   const base = serverUrlOf(mode)
   const token = varsOf(mode).ADMIN_TOKEN
@@ -322,9 +317,10 @@ async function adminApiUploadAudio(
   const form = new FormData()
   // ⚠️ 不写 `BlobPart` 这种 DOM 类型（这个 tsconfig 里没有 DOM lib）：
   //    直接喂 Uint8Array 即可，Node 的 Blob 接受它
+  const accent = voiceOf(voice)?.accent === 'uk' ? 'uk' : 'us'
   form.append('file', new Blob([bytes], { type: 'audio/mpeg' }), id + (accent === 'uk' ? '.uk' : '') + '.mp3')
-  // ⭐ 口音：服务端按它决定写 standard_audio_us 还是 standard_audio_uk
-  form.append('accent', accent)
+  // ⭐ 音色（TTS 引擎音色 id）：服务端按它把这条音频记进 `audios`
+  form.append('voice', voice)
   const res = await fetch(base + '/api/admin/articles/' + id + '/audio', {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + token },
@@ -350,6 +346,7 @@ async function adminApiUploadAudio(
 async function adminApiUploadTiming(
   mode: Mode,
   id: string,
+  voice: string,
   items: Array<{ startMs: number; endMs: number }>,
 ): Promise<AdminApiResult> {
   const base = serverUrlOf(mode)
@@ -360,7 +357,7 @@ async function adminApiUploadTiming(
   const res = await fetch(base + '/api/admin/articles/' + id + '/timing', {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + token, 'content-type': 'application/json' },
-    body: JSON.stringify({ items }),
+    body: JSON.stringify({ voice, items }),
   })
   const text = await res.text()
   let json: { ok?: boolean; error?: string } = {}
@@ -769,21 +766,17 @@ async function listArticles(mode: Mode, q: string, limit: number) {
    */
   const rows = await fetchArticles(mode, q, {})
   const out = rows.slice(0, limit).map((r) => {
-    const scores = normalizeScores(r.scores)
     return {
       id: String(r.id),
       isActive: Boolean(r.isActive),
-      // ⭐ 难度：服务端已经按判据分算好并存在派生列里，直接用
+      /** ⭐ 难度标签（A1..C2，LLM 直出、服务端只校验） */
       difficulty: r.difficulty ?? null,
-      /**
-       * ⭐ 三个判据分 [词汇, 发音, 长度] + 加权总分 —— **只给运营看**。
-       *    列表上「高级 3.1」比只有一个「高级」更能看出这一档是怎么来的。
-       */
-      scores,
-      score: weightedScoreOf(scores),
+      /** ⭐ 语言（ISO 639-1） */
+      lang: r.lang ?? DEFAULT_LANG,
       /** ⭐ 发布时间（草稿为 null）—— 列表里替代原来的标签列展示 */
       publishedAt: typeof r.publishedAt === 'string' ? r.publishedAt : null,
-      standardAudio: r.standardAudio ?? null,
+      /** ⭐ 这一句的音频条目（一个音色一条） */
+      audios: Array.isArray(r.audios) ? r.audios : [],
       text: typeof r.text === 'string' ? r.text : null,
       translation: typeof r.translation === 'string' ? r.translation : null,
       /**
@@ -915,9 +908,12 @@ async function upsertArticle(
     id: string
     text: string
     translation: string
-    scores: DifficultyScores
+    /** ⭐ 语言（只在新建时生效；服务端拒绝改已存在行的 lang） */
+    lang?: string
+    /** ⭐ 难度标签（A1..C2）；null = 还没评过级 */
+    difficulty: ArticleLevel | null
     challenge: string
-    advice: string
+    tips: StudyTip[]
     tags: string[]
     /** ⭐ 念法指令（只喂 TTS）；不传 = 保持库里现状 */
     instruction?: string | null
@@ -934,9 +930,10 @@ async function upsertArticle(
   const res = await adminApi(mode, 'PUT', '/api/admin/articles/' + input.id, {
     text: input.text,
     translation: input.translation,
-    scores: input.scores,
+    ...(input.lang ? { lang: input.lang } : {}),
+    difficulty: input.difficulty,
     challenge: input.challenge,
-    advice: input.advice,
+    tips: input.tips,
     tags: input.tags,
     ...(input.instruction !== undefined ? { instruction: input.instruction } : {}),
     ...(input.words ? { words: input.words, links: input.links ?? [] } : {}),
@@ -978,12 +975,10 @@ interface IngestResult {
   id: string
   text: string
   translation: string
-  /** 合成后的档位（0–3）；没有判据分时是 -1（界面据此标红） */
-  difficulty: number
-  /** 三个判据分 [词汇, 发音, 长度]；没给就是 null */
-  scores: DifficultyScores | null
+  /** 难度标签（A1..C2）；未定时 null（界面据此标红） */
+  difficulty: ArticleLevel | null
   challenge: string
-  advice: string
+  tips: StudyTip[]
   tags: string[]
   /** ⭐ 念法指令（界面上可改；null = 中性朗读） */
   instruction: string | null
@@ -1036,13 +1031,11 @@ async function runSplit(job: Job, text: string): Promise<void> {
   }
   if (items.length === 0) throw new Error('模型没拆出任何句子 —— 输入是英文吗？')
   for (const it of items) {
-    const lb = (v: typeof it.difficulty) => (v === null ? '—' : LEVEL_LABEL[v])
-    const total = weightedScoreOf(it.scores)
-    const sc = it.scores === null ? '判据分缺' : '词汇/发音/长度 ' + it.scores.join('/')
-    job.log.push((it.exists ? '⏭ 已存在 ' : '· ') + it.id + '  ' + lb(it.difficulty) +
-      (total === null ? '' : ' ' + total.toFixed(1)) + '（' + sc + '）  ' + it.text)
+    job.log.push(
+      (it.exists ? '⏭ 已存在 ' : '· ') + it.id + '  ' + (it.difficulty ?? '—') + '  ' + it.text,
+    )
     job.log.push('    ' + it.challenge)
-    job.log.push('    ' + it.advice)
+    for (const tip of it.tips) job.log.push('    [' + tip.kind + '] ' + tip.text)
   }
   job.step = '完成'
   job.status = 'done'
@@ -1074,8 +1067,8 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
   const results: IngestResult[] = []
   const base = (it: SplitItem): Omit<IngestResult, 'status' | 'error'> => ({
     id: it.id, text: it.text, translation: it.translation,
-    difficulty: it.difficulty ?? -1, scores: it.scores,
-    challenge: it.challenge, advice: it.advice, tags: it.tags, instruction: it.instruction,
+    difficulty: it.difficulty, challenge: it.challenge, tips: it.tips, tags: it.tags,
+    instruction: it.instruction,
   })
 
   // ① 落正文
@@ -1097,12 +1090,12 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
       continue
     }
     /**
-     * ⚠️ 三个判据分必须在场：**档位是算出来的**，没有分就没有档位。
-     *    界面会拦住（三个下拉里没有「未定」），这里再兜一道。
+     * ⚠️ 难度标签必须在场（界面会拦住"未定"，这里再兜一道）。
+     *    2026-12-08 起没有"三个判据分"了 —— LLM 直接给 A1..C2。
      */
-    if (it.difficulty === null || it.scores === null) {
-      results.push({ ...base(it), status: 'failed', error: '缺少判据分（词汇 / 发音 / 长度 各 1–5）' })
-      job.log.push('❌ 缺少判据分：' + it.text.slice(0, 40))
+    if (it.difficulty === null) {
+      results.push({ ...base(it), status: 'failed', error: '缺少难度标签（A1..C2）' })
+      job.log.push('❌ 缺少难度标签：' + it.text.slice(0, 40))
       continue
     }
     /**
@@ -1138,29 +1131,29 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
    */
   const ok: Array<{
     p: (typeof prepared)[number]
-    /** 两种口音各一份（美音 Betty / 英音 Eric），共用同一条 instruction */
-    prod: Record<'us' | 'uk', Awaited<ReturnType<typeof produceStandardAudio>>>
+    /** 每种音色各一份（Betty 美 / Eric 英），共用同一条 instruction */
+    prod: Record<string, Awaited<ReturnType<typeof produceStandardAudio>>>
   }> = []
   for (const p of prepared) {
     try {
       // ⚠️ 只合成整句（逐词音频随「点词改走微信 TTS」删掉了）；
       //    ⭐ 但**逐词时间戳要留**：原声播放的逐词高亮 + 底部渐变光都靠它，
       //      对齐数据只在合成这一刻有（见下面第③步的入库）
-      const prod = {
-        us: await produceStandardAudio(p.it.id, p.it.text, {
+      const prod: Record<string, Awaited<ReturnType<typeof produceStandardAudio>>> = {}
+      for (const voice of profileOf(DEFAULT_LANG).voices) {
+        prod[voice] = await produceStandardAudio(p.it.id, p.it.text, {
           force: true,
           instruction: p.it.instruction,
-          accent: 'us',
-        }),
-        uk: await produceStandardAudio(p.it.id, p.it.text, {
-          force: true,
-          instruction: p.it.instruction,
-          accent: 'uk',
-        }),
+          accent: voiceOf(voice)?.accent === 'uk' ? 'uk' : 'us',
+        })
       }
+      const voices = Object.keys(prod)
       job.log.push(
-        '🔊 ' + p.it.id + '  美音 ' + prod.us.alignment.audioDuration.toFixed(2) + 's / ' +
-          '英音 ' + prod.uk.alignment.audioDuration.toFixed(2) + 's / ' + prod.us.wordCount + ' 个词',
+        '🔊 ' + p.it.id + '  ' +
+          voices
+            .map((v) => (voiceOf(v)?.label ?? v) + ' ' + prod[v]!.alignment.audioDuration.toFixed(2) + 's')
+            .join(' / ') +
+          ' / ' + prod[voices[0]!]!.wordCount + ' 个词',
       )
       ok.push({ p, prod })
     } catch (err) {
@@ -1185,8 +1178,9 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
     try {
       await upsertArticle(mode, {
         id: p.it.id, text: p.it.text, translation: p.it.translation,
-        scores: p.it.scores!,
-        challenge: p.it.challenge, advice: p.it.advice, tags: p.it.tags, publish: false,
+        lang: DEFAULT_LANG,
+        difficulty: p.it.difficulty,
+        challenge: p.it.challenge, tips: p.it.tips, tags: p.it.tags, publish: false,
         instruction: p.it.instruction,
         // ⚠️ 词表必须一起写：它原来靠"第①步写文件"带进去，文件没了就得显式传
         words: p.words, links: p.links,
@@ -1209,15 +1203,17 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
        *       ⭐ 只记日志，⭐ 让人看得见、可以重传 ✓
        */
       try {
-        const uploaded: Record<'us' | 'uk', boolean> = { us: false, uk: false }
-        for (const accent of ['us', 'uk'] as const) {
-          const bytes = await readFile(prod[accent].audioPath)
-          const up = await adminApiUploadAudio(mode, p.it.id, bytes, accent)
+        const uploaded: Record<string, boolean> = {}
+        for (const voice of Object.keys(prod)) {
+          const bytes = await readFile(prod[voice]!.audioPath)
+          const up = await adminApiUploadAudio(mode, p.it.id, bytes, voice)
           if (up.ok) {
-            uploaded[accent] = true
-            job.log.push('☁️ 已上传对象存储（' + accent + '）：' + p.it.id)
+            uploaded[voice] = true
+            job.log.push('☁️ 已上传对象存储（' + (voiceOf(voice)?.label ?? voice) + '）：' + p.it.id)
           } else {
-            job.log.push('⚠️ 音频上传失败（' + accent + '，正文已入库，可重传）：' + p.it.id + '  ' + (up.error ?? ''))
+            job.log.push(
+              '⚠️ 音频上传失败（' + (voiceOf(voice)?.label ?? voice) + '，正文已入库，可重传）：' + p.it.id + '  ' + (up.error ?? ''),
+            )
           }
         }
         /**
@@ -1229,16 +1225,16 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
          *      拿英音的时间戳去配美音的音频，逐词高亮会整体偏一点。
          *    ⭐ 响度包络**不在这里传**：服务端收到音频时已经自己算好了（items 不会覆盖它）。
          */
-        const primary = uploaded.us ? 'us' : uploaded.uk ? 'uk' : null
+        const primary = Object.keys(prod).find((v) => uploaded[v]) ?? null
         if (primary) {
-          const items = timingItemsOf(p.it.text, prod[primary].alignment)
+          const items = timingItemsOf(p.it.text, prod[primary]!.alignment)
           if (!items) {
             job.log.push('⚠️ 对齐段数与词数对不上，逐词时间戳未入库（高亮退回等分估算）：' + p.it.id)
           } else {
-            const r = await adminApiUploadTiming(mode, p.it.id, items)
+            const r = await adminApiUploadTiming(mode, p.it.id, primary, items)
             job.log.push(
               r.ok
-                ? '🕒 逐词时间戳已入库（' + primary + '，' + items.length + ' 词）：' + p.it.id
+                ? '🕒 逐词时间戳已入库（' + (voiceOf(primary)?.label ?? primary) + '，' + items.length + ' 词）：' + p.it.id
                 : '⚠️ 逐词时间戳入库失败（可在这句上点「重新生成标准音」补）：' + p.it.id + '  ' + (r.error ?? ''),
             )
           }
@@ -1490,15 +1486,11 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return ok(res, {
       env: S.env,
       list,
-      levelLabels: LEVEL_LABEL,
-      levelOrder: LEVEL_ORDER,
-      /**
-       * ⭐ 难度公式随 bootstrap 下发（权重 + 切分点）。
-       * ⚠️ 前端要**实时**显示「三个分 → 哪一档」—— 只有这里一处是真相，
-       *    前端自己再写一份阈值的话，调了公式页面就开始说谎。
-       */
-      difficultyWeights: DIFFICULTY_WEIGHTS,
-      difficultyBands: DIFFICULTY_BANDS,
+      /** ⭐ 难度标签（A1..C2，顺序即由易到难）—— 前端不自己抄一份 */
+      levelLabels: CEFR_LEVELS,
+      /** ⭐ 可用的 TTS 音色（文案与管理台都用它，别写死 `us/uk`） */
+      voices: VOICES,
+      defaultLang: DEFAULT_LANG,
     })
   }
 
@@ -1568,16 +1560,16 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return ok(res, {
       id: row.id,
       isActive: row.isActive,
-      // ⭐ 难度：档位（库列，派生索引）+ 三个判据分与加权分（正文 JSON 才是真相）
+      /** ⭐ 语言（ISO 639-1；入库后不可改） */
+      lang: row.lang ?? DEFAULT_LANG,
+      /** ⭐ 难度标签（A1..C2） */
       difficulty: row.difficulty ?? null,
-      scores: normalizeScores(c?.scores),
-      score: weightedScoreOf(c?.scores),
       /**
-       * ⭐ 给用户看的两句（挑战宣言 + 朗读建议）—— **真相在正文 JSON**（它们不进库，见 types/content.ts）。
-       *    读出来给运营看：运营就是照它审的（分享卡标题够不够短 / 读者读了会不会想张嘴）。
+       * ⭐ 给用户看的两句（挑战宣言 + 学习建议）—— 都已在库里（articles.challenge / articles.tips）。
+       *    读出来给运营看：运营就是照它审的。
        */
       challenge: typeof c?.challenge === 'string' ? c.challenge : null,
-      advice: typeof c?.advice === 'string' ? c.advice : null,
+      tips: c?.tips ?? row.tips ?? [],
       /** ⭐ 念法指令 —— 详情页可改；改完要重新生成这句的标准音才听得出来 */
       instruction: typeof row.instruction === 'string' ? row.instruction : null,
       /** ⭐ 详情页也要显示发布时间（列表里有，详情里没有会很奇怪） */
@@ -1588,7 +1580,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
        *    （shared/theme.ts），浏览器端拿不到 @jushuo/shared（那是 TS）。
        */
         theme: (row.theme as string | null) ?? themeFromHash(String(row.id)),
-      standardAudio: row.standardAudio ?? null,
+      audios: Array.isArray(row.audios) ? row.audios : [],
       text: typeof c?.text === 'string' ? c.text : null,
       translation: typeof c?.translation === 'string' ? c.translation : '',
       /**
@@ -1605,11 +1597,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
        * ⚠️ 常量跟着详情一起下发：**直接打开 / 刷新详情页**时不会先经过列表接口，
        *    没有它们页面会把档位显示成「未定」（前端不硬编码映射与公式，见 app.js）。
        */
-      levelLabels: LEVEL_LABEL,
+      levelLabels: CEFR_LEVELS,
+      voices: VOICES,
       /** ⭐ 念法指令的长度上限 —— 前端不硬编码一份数字 */
       instructionMax: INSTRUCTION_MAX,
-      difficultyWeights: DIFFICULTY_WEIGHTS,
-      difficultyBands: DIFFICULTY_BANDS,
     })
   }
 
@@ -1652,20 +1643,28 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (!text) return fail(res, '这条还没有正文，没法生成标准音', 400)
     try {
       const instruction = typeof row.instruction === 'string' ? row.instruction : null
-      const out: Array<{ accent: 'us' | 'uk'; durationMs: number }> = []
+      const out: Array<{ voice: string; durationMs: number }> = []
       /** ⭐ 逐词时间戳用**美音**那份（播放口径：美音优先，与 audioAccentOf 一致） */
       let items: Array<{ startMs: number; endMs: number }> | null = null
-      for (const accent of ['us', 'uk'] as const) {
+      let primary: string | null = null
+      for (const voice of profileOf(DEFAULT_LANG).voices) {
+        const accent = voiceOf(voice)?.accent === 'uk' ? 'uk' : 'us'
         const prod = await produceStandardAudio(id, text, { force: true, instruction, accent })
         const bytes = await readFile(prod.audioPath)
-        const up = await adminApiUploadAudio(S.env, id, bytes, accent)
-        if (!up.ok) return fail(res, accent + ' 音频上传失败：' + (up.error ?? '未知原因'), 502)
+        const up = await adminApiUploadAudio(S.env, id, bytes, voice)
+        if (!up.ok) return fail(res, (voiceOf(voice)?.label ?? voice) + ' 音频上传失败：' + (up.error ?? '未知原因'), 502)
         /** ⚠️ 重新合成 = 对齐数据也变了 ⇒ 逐词时间戳必须跟着重传，否则高亮会与音频错开 */
-        if (accent === 'us') items = timingItemsOf(text, prod.alignment)
-        out.push({ accent, durationMs: Math.round(prod.alignment.audioDuration * 1000) })
+        if (primary === null) {
+          primary = voice
+          items = timingItemsOf(text, prod.alignment)
+        }
+        out.push({ voice, durationMs: Math.round(prod.alignment.audioDuration * 1000) })
       }
-      const timing = items ? await adminApiUploadTiming(S.env, id, items) : { ok: false, error: '对齐段数与词数对不上' }
-      return ok(res, { id, accents: out, instruction, timing: timing.ok ? (items?.length ?? 0) : 0 })
+      const timing =
+        primary && items
+          ? await adminApiUploadTiming(S.env, id, primary, items)
+          : { ok: false, error: '对齐段数与词数对不上' }
+      return ok(res, { id, voices: out, instruction, timing: timing.ok ? (items?.length ?? 0) : 0 })
     } catch (e) {
       return fail(res, (e as Error).message, 500)
     }
@@ -1681,20 +1680,20 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
     const translation = String(b.translation ?? c.translation ?? '').trim()
     /**
-     * ⭐ 判据分：**不传就沿用正文里的旧值** —— 保存译文 / 标签不该把难度弄丢。
-     * ⚠️ 档位**不给直接改**，只给三个分：difficulty 一律由它们算出来（见 upsertArticle），
-     *    这样正文里的 difficulty 与 scores 永远自洽（content-files.test.ts 会验算）。
+     * ⭐ 难度：**不传就沿用旧值** —— 保存译文 / 标签不该把难度弄丢。
+     * ⚠️ 现在它是**标签**（A1..C2），由运营在下拉里直接选；不再是"三个分算出来"。
      */
-    const scores = normalizeScores(b.scores ?? c.scores)
-    if (scores === null) return fail(res, 'scores（三个判据分）必须是 1–5 的三个整数')
-    const difficulty = difficultyFromScores(scores)!
+    const difficulty = normalizeLevel(b.difficulty ?? c.difficulty)
+    if (b.difficulty !== undefined && b.difficulty !== null && difficulty === null) {
+      return fail(res, '难度必须是 A1 / A2 / B1 / B2 / C1 / C2 之一')
+    }
     /**
-     * ⭐ 给用户看的两句：**都可以手改**（它们要过运营的眼；挑战宣言还要当分享卡标题）。
-     * ⚠️ 不传就沿用正文里的旧值 —— 保存译文不该把这两句弄丢。
+     * ⭐ 给用户看的两句：**都可以手改**（挑战宣言还要当分享卡标题）。
+     * ⚠️ 学习建议是 `tips` 数组（kind: reading / grammar）；不传就沿用旧值。
      */
     const challenge =
       typeof b.challenge === 'string' ? b.challenge.trim() : (typeof c.challenge === 'string' ? c.challenge : '')
-    const advice = typeof b.advice === 'string' ? b.advice.trim() : (typeof c.advice === 'string' ? c.advice : '')
+    const tips = b.tips !== undefined ? normalizeTips(b.tips) : normalizeTips(c.tips)
     const tags = normalizeTags(b.tags ?? c.tags)
     /**
      * ⭐ 念法指令：可手改（它是"这句该怎么念"，运营最清楚）。
@@ -1738,9 +1737,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       id,
       text: String(c.text ?? ''),
       translation,
-      scores,
+      difficulty,
       challenge,
-      advice,
+      tips,
       tags,
       instruction,
       publish: b.publish === undefined ? undefined : b.publish === true,
@@ -1751,9 +1750,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       id,
       translation,
       difficulty,
-      scores,
       challenge,
-      advice,
+      tips,
       tags,
       /** ⭐ 保存后的发布状态 —— 唯一真相是 is_active（content_status 已删） */
       published: publish,

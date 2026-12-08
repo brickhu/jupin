@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * ⭐ **回填逐词时间戳**（`articles.timing.items`）—— **不重新合成、不花钱**。
+ * ⭐ **回填逐词时间戳**（`articles.audios[].timing.items`）—— **不重新合成、不花钱**。
  *
  * ## 为什么需要它
  * 对齐数据（每个词的起止）只在 TTS 合成那一刻存在。管理台在 2026-12-08 之前
@@ -30,6 +30,7 @@ import { resolve } from 'node:path'
 import { plainWordsOf } from '../packages/shared/src/tokenize'
 import type { Alignment, AlignmentSegment } from './pipeline/src/lib/fishaudio'
 import { readCachedAlignment, voiceOfAccent } from './pipeline/src/lib/qwen-tts'
+import { DEFAULT_VOICE_BY_LANG } from '../packages/shared/src/voices'
 import { timingItemsOf } from './pipeline/src/lib/word-timing'
 
 interface EnvConfig {
@@ -212,6 +213,8 @@ for (const card of list) {
     skipped++
     continue
   }
+  /** accent（播放哪条音频）→ TTS 音色 id（服务端按它写 audios 里对应的那条） */
+  const voice = accent === 'uk' ? 'Eric_v3.1' : DEFAULT_VOICE_BY_LANG.en
 
   /**
    * ⚠️ 判据是**条数对不对**，不是"有没有 items" —— 有条数不对的（引擎给过零长度段，
@@ -278,7 +281,7 @@ for (const card of list) {
     const res = await fetch(base + '/api/admin/articles/' + id + '/timing', {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + token, 'content-type': 'application/json' },
-      body: JSON.stringify({ items }),
+      body: JSON.stringify({ voice, items }),
     })
     const body = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string }
     if (!res.ok || !body.ok) throw new Error('HTTP ' + res.status + ' ' + (body.error ?? ''))

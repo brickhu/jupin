@@ -14,7 +14,6 @@ import {
   queryArticleCards,
 } from '../services/article-list'
 import { fileIdOf } from '../services/standard-audio'
-import { standardAudioOf } from '../services/standard-audio-meta'
 import type { Variables } from '../middleware/auth'
 import { defaultHook } from '../openapi'
 import {

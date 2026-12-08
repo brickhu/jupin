@@ -1,4 +1,5 @@
 import { WORD_GREEN_LINE } from './constants/index'
+import { rankOf } from './level'
 import type { ArticleLevel } from './types/content'
 
 /**
@@ -61,8 +62,8 @@ export function energyFromCookies(cookies: number): number {
 
 /** 难度 → 基准；难度未知（老内容 / null）按初级兜底，不报错也不给 0 */
 export function cookieBaseOf(level: ArticleLevel | null | undefined): number {
-  if (level === null || level === undefined) return COOKIE_BASE[0] as number
-  return COOKIE_BASE[level] ?? (COOKIE_BASE[0] as number)
+  const rank = rankOf(level)
+  return rank === null ? (COOKIE_BASE[0] as number) : (COOKIE_BASE[rank] ?? (COOKIE_BASE[0] as number))
 }
 
 /**
@@ -130,8 +131,9 @@ export function cookieAwardOf(input: CookieAwardInput): CookieAward {
    *    改它 = 改所有人的收益，必须同时改 prd §7.6 与这里。
    */
   const factors: Record<number, number> = { 0: 0.05, 1: 0.06, 2: 0.07, 3: 0.08, 4: 0.09, 5: 0.1 }
-  const level = Number(input.difficulty ?? 0)
-  const factor = factors[Number.isFinite(level) ? level : 0] ?? 0.05
+  /** ⚠️ 档位是标签（A1..C2）⇒ 用 rankOf 换成 0..5 再取系数；认不出按 A1（最低档） */
+  const level = rankOf(input.difficulty) ?? 0
+  const factor = factors[level] ?? 0.05
   const best = Number.isFinite(input.bestInSentence ?? NaN)
     ? Math.max(0, Number(input.bestInSentence))
     : 0

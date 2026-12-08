@@ -127,14 +127,12 @@ curl -sS -H "X-Figma-Token: $TOKEN" \
   · `count` 与 `GET /api/articles` **同一口径**（只算已上线且正文读得到的），
     所以"标签说 7 篇、点进去就是 7 篇"（本地实测对过）；
   · 搜索**不在服务端做**：标签只有几十个，tags 页本地过滤（省一次往返）。
-- ⭐ **标准音（`articles.standard_audio`）在本机怎么挂上**（2026-09 修的缺口）：
+- ⭐ **标准音（`articles.audios`）在本机怎么挂上**：
   · 判据只有一条：**盘上有没有 `content/audio` 里那条同名 mp3**（唯一实现
     `services/standard-audio.ts` 的 `localStandardAudioKey` / `attachLocalStandardAudio`）；
   · **两个触发点**：管理台写入接口（发布那一刻顺手挂，仅 `STORAGE=local`）+ 种子兜底（批量补历史）；
-  · ⚠️ 只在 `STORAGE=local` 写。这一列的含义是「音频**分发得出去**」——
-    云端要等上传到对象存储成功才写（提前写 ⇒「按钮在、点了没声音」）；
-  · ⚠️ 原来只有"种子清单里的句子"会被挂 ⇒ **管理台新增的句子永远是 NULL**
-    ⇒ 接口不给 `audio` ⇒ 模拟器里"新句子取音频失败"（用户实测）。
+  · ⚠️ 只在 `STORAGE=local` 写。记录的含义是「音频**分发得出去**」——
+    云端要等上传到对象存储成功才写（提前写 ⇒「按钮在、点了没声音」）。
 - **句库查询 `GET /api/articles` 支持翻页**：`?offset=` + 响应里的 `total`
   （`offset + items.length < total` 就还有下一页）。服务端是**先全局排序、再切页**，
   所以翻页不会串页 —— 见 services/article-list.ts 的 queryArticleCards。
@@ -171,7 +169,7 @@ curl -sS -H "X-Figma-Token: $TOKEN" \
 所以"原地改正文"不是"不允许"，而是**没有意义**。写入层已经把这条钉死：
 `services/article-content.ts` 的 `saveArticleContent()` 在**更新分支**比较正文，
 变了就抛 `ArticleTextImmutableError` → admin 写接口回 400（提示"请新建新句子，把旧的下架或删除"）。
-✅ 允许原地更新的只有**派生 / 附属列**：译文 / 判据分 / 标签 / 挑战语 / 建议 / 标准音 / 发布状态。
+✅ 允许原地更新的只有**派生 / 附属列**：译文 / 难度 / 标签 / 挑战语 / 建议 / 标准音 / 发布状态。
 ⚠️ 别把这条判据只写在路由里：admin 那条 id 校验只对**规范 id** 生效，历史脏 id 的行会绕过；
 判据必须待在**唯一写入函数**里。
 ⚠️ 推论：内容"换版" = 新句子，它的参与统计**从零开始**（这是对的，不是缺陷）；
@@ -505,7 +503,7 @@ tools/pipeline/src/   cli.ts · steps/（一步一文件） · lib/（fishaudio 
 而且第 ⑨ 步"入库"从来没建过 —— 这也是为什么历史上"入库"只能靠扫 `content/articles/*.json`。
 
 - **lib/ 才是这套东西的价值所在**，而它现在是 **admin 在用**：
-  `article-meta.ts`（LLM 出难度/判据分/两句话）· `word-info.ts`（词表）· `fishaudio.ts`（TTS）
+  `article-meta.ts`（LLM 出难度标签/tips/两句文案）· `word-info.ts`（词表）· `fishaudio.ts`（TTS）
   · `audio-assets.ts`（生成整句标准音）。
 - ⇒ 所以内容生产的入口是 **`pnpm admin`**（见 §1.4），不是这个 CLI。
   这个 CLI 里剩下的部分属于"待清理"（见 [plan.md](plan.md) 的 C12/C4）。
@@ -525,10 +523,10 @@ tools/admin/   server.ts（node:http：生成任务 + 静态文件 + 登录） �
 admin（本机那台）把活干完：LLM 出内容字段 + TTS 出整句标准音（英/美两条）+ 转码
         │
         └──▶ 调服务端接口：PUT  /api/admin/articles/:id         写句子各列
-                          POST /api/admin/articles/:id/audio   传 mp3 → 对象存储 + standard_audio
-                                                               **并算响度包络**（prd §8.3）
-                          POST /api/admin/articles/:id/timing  写逐词时间戳（对齐只在合成那一刻有）
-                          POST /api/admin/articles/:id/envelope 重算包络（回填 / 修复，幂等）
+                          POST /api/admin/articles/:id/audio   传 mp3 + `voice` → 对象存储 + audios 条目
+                                                               **并算该条目的响度包络**（prd §8.3）
+                          POST /api/admin/articles/:id/timing  写某音色的逐词时间戳（对齐只在合成那一刻有）
+                          POST /api/admin/articles/:id/envelope 重算某音色的包络（回填 / 修复，幂等）
 ```
 
 ⚠️⚠️ **admin 不直连数据库**，两个理由，第二个更硬：
@@ -562,7 +560,7 @@ admin（本机那台）把活干完：LLM 出内容字段 + TTS 出整句标准�
 ### 批量新增（三步，刻意分开 —— 理由见 [spec.md](spec.md) 第九节）
 
 ① **拆分并纠错** —— 拆段是**代码按空行**做的（`shared/paragraphs.ts`，一段 = 一条，接受超长句），
-   LLM 只负责**纠错 + 译文 + 三个判据分（词汇/发音/长度）+ 两句给用户看的话（挑战宣言 challenge / 朗读建议 advice）**
+   LLM 只负责**纠错 + 译文 + 难度标签（A1..C2，按四条思路定）+ 挑战宣言 challenge + 学习建议 tips + 标签**
 → ② 候选列表**勾选 / 就地改**（库里已有正文的条目默认跳过）→ **生成入库（草稿）**（fish 出整句标准音）
 → ③ 入库列表（id + 链接 + 状态）**勾选后批量发布**。
 ⚠️ **TTS 是唯一按量花钱的一步**，所以放在人看过「拆得对不对」之后。
@@ -581,14 +579,15 @@ admin（本机那台）把活干完：LLM 出内容字段 + TTS 出整句标准�
 | `id` | — | 内容 hash（`sha256(text)` 前 16 位）。**不在别处重复存** |
 | `text` | **源** | 句子原文 —— 这道题的根，一切派生值的源头 |
 | `translation` | 源 | 译文 |
-| `scores` | **源** | 三个判据分 `[词汇, 发音, 长度]` |
-| `challenge` / `advice` | 源 | 给用户看的两句话（challenge 兼分享卡标题，≤18 字）|
+| `lang` | **源** | ISO 639-1（`en`；将来 `ja`）。入库后不可改 |
+| `tags` | **受控多值** | 内容侧词表里选（后续单独定）；顺序有意义 |
+| `challenge` | 源 | 挑战宣言（兼分享卡标题，≤18 字）|
+| `tips` | **派生** | 学习建议 `[{kind:'reading'|'grammar', text}]`（朗读 / 语法…）|
 | `words` / `links` | 源（结构化）| 词表（逐词音标/重音/音节/技巧）与词间连读标注，与正文逐词对齐 |
-| `difficulty` | **派生** | `difficultyFromScores(scores)`。⚠️ 老注释曾把源写反（说"真相在正文的 difficulty 里"）|
-| `tags` | **派生** | 由 `text`/运营产出；顺序有意义（第一个最重要）|
+| `difficulty` | **源（LLM 直出）** | CEFR 标签 `A1`..`C2`。⚠️ 不再由三个判据分算（`scores` 已删）|
 | `is_active` | **源** | 上线状态。⚠️ **全仓库唯一一个"列才是真相"的字段** |
 | `theme` | 派生 | `themeFromHash(id)` 纯函数；存列只为省一次计算 |
-| `standard_audio` | 派生 | 对象存储里的 key，由 `audioKeyOf(id)` 推导（见 services/standard-audio.ts）|
+| `audios` | **派生** | `[{voice, key, durationMs, timing}]` —— 一个音色一条；timing（逐词时间戳 + 响度包络）挂在条目上 |
 
 写入方只有一处：`services/article-content.ts`（`contentColumnsOf` / `saveArticleContent`），
 由 `/api/admin/*` 与部署灌库共用 —— 由 `domain-write-guard` 机器守着。
@@ -596,7 +595,7 @@ admin（本机那台）把活干完：LLM 出内容字段 + TTS 出整句标准�
 ### 音频放哪
 
 - **标准音（参考音频）**：由 admin 在本机生成 → 经 `/api/admin/articles/:id/audio`
-  进**对象存储**；服务端按 `standard_audio` 这一列给 fileID。
+  进**对象存储**；key 记在 `articles.audios[].key`，服务端按它给 fileID。
   ⚠️ 运行时**不再依赖仓库里的 `content/audio/`**（那只是历史内容的来源）。
 - **用户录音**：小程序直传对象存储（dev/prod）或 `/api/uploads`（local）。
 

@@ -1817,6 +1817,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       articleId: id,
       text: detail.text,
       translation: detail.translation,
+      lang: detail.lang ?? 'en',
       difficulty: detail.difficulty,
       tags: detail.tags,
       audio: detail.audio ? { full: detail.audio.full, kind: detail.audio.kind, durationMs: detail.audio.durationMs } : null,

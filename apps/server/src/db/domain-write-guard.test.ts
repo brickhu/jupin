@@ -79,8 +79,8 @@ const P = {
   userLevel: 'apps/server/src/services/user-level.ts',
   /** ⭐ 行为事件（播放量 / 完播率 / 停留） */
   articleEvents: 'apps/server/src/services/article-events.ts',
-  /** ⭐ 逐词时间戳 / 响度包络（articles.timing） */
-  articleTiming: 'apps/server/src/services/article-timing.ts',
+  /** ⭐ 逐词时间戳 / 响度包络 + 音频集合（articles.audios） */
+  articleAudio: 'apps/server/src/services/article-audio.ts',
 } as const
 
 interface TableRule {
@@ -151,10 +151,10 @@ const TABLE_OWNERS: Record<string, TableRule> = {
   // articles 的正文真相在 content/articles/*.json，这里只是可 SQL 筛选的索引。
   // difficulty/tags 与 standard_audio 各有一个唯一写入方（docs 1.1 / 1.8）。
   articles: {
-    owners: [P.articleIndex, P.standardAudio, P.articleContent, P.articleDelete],
+    owners: [P.articleIndex, P.articleAudio, P.articleContent, P.articleDelete],
     note:
-      'difficulty → article-index；standard_audio → standard-audio；' +
-      '正文各列（text/translation/scores/challenge/advice/words/links/tags）→ article-content；' +
+      'difficulty/tags → article-index；audios（音频 + timing）→ article-audio；' +
+      '正文各列（text/translation/lang/challenge/tips/instruction/words/links）→ article-content；' +
       '发布面（is_active 等）见 COLUMN_OWNERS；' +
       '**删除**（连同成绩/参与/收藏三张引用表）→ article-delete',
   },
@@ -206,20 +206,17 @@ const COLUMN_OWNERS: Record<string, Record<string, string[]>> = {
     // 难度派生列：schema 注释要求「只由 syncArticleIndex 物化」（docs 1.8）
     difficulty: [P.articleIndex],
     /**
-     * ⭐ 逐词时间戳/响度包络：只由 article-timing.ts 写（列优先于对象存储）。
+     * ⭐ 音频集合（一个音色一条，含逐词时间戳/响度包络）：只由 article-audio.ts 写。
+     * ⚠️ 2026-12-08 起 timing 不再是独立列 —— 它挂在这条记录上（谁念用谁的时间轴）。
      */
-    timing: [P.articleTiming],
+    audios: [P.articleAudio],
+    /** ⭐ 语言（入库后不可改）：随正文列一起由 article-content 写 */
+    lang: [P.articleContent],
     /**
      * ⭐ 播放量（全站、**不去重**）：只由 article-events 按 `play` 事件累加。
      * ⚠️ 它是冗余计数，真相在 `article_events` 里 —— 重算也只能走同一个服务。
      */
     play_count: [P.articleEvents],
-    // 标准音是否「分发得出去」：standard-audio 上传成功后写（docs 1.1）
-    // ⚠️ 2026-12 起按口音分两列（美音/英音），写入仍只归 standard-audio 这一个服务
-    standard_audio_us: [P.standardAudio],
-    standard_audio_uk: [P.standardAudio],
-    standard_audio_ms_us: [P.standardAudio],
-    standard_audio_ms_uk: [P.standardAudio],
     /**
      * ⚠️ 发布面（上线状态 / 发布时间 / 主题）。
      *
@@ -280,15 +277,6 @@ const EXEMPTIONS: Exemption[] = [
    *    写入统一由服务端的 `services/article-content.ts` 负责 ⇒ 豁免不再需要。
    *    那条豁免本身就是「两套写入逻辑」的证据 —— 它消失，说明那件事做完了。
    */
-  {
-    audit: '审计外',
-    file: 'apps/server/scripts/import-content-files.ts',
-    tables: ['articles'],
-    why:
-      '把正文从 content/articles/*.json 一次性搬进 articles.content（2026-09 内容改为以库为真相）。' +
-      '它是**迁移工具**：只在"首次部署 / 换环境 / 从备份恢复"时跑一次，且默认只填 content IS NULL 的行；' +
-      '交给发布服务层反而要求那个服务先能读文件，等于把要删掉的那条依赖留在原地。',
-  },
   {
     audit: '#17',
     file: 'apps/server/src/services/participations.ts',
@@ -368,12 +356,7 @@ const EXEMPTIONS: Exemption[] = [
     tables: ['users'],
     why: '本机联调开会员，只连本地 docker 容器；会员概念已被能量取代，脚本留着是为了旧数据，等清掉 member_until 后整个删。',
   },
-  {
-    audit: '—',
-    file: 'apps/server/scripts/backfill-audio-ms.ts',
-    tables: ['articles'],
-    why: '一次性回填：把标准音时长写进 articles.standard_audio_ms（0063 新增的列）。⚠️ 它只写这一列、只补空值 ✓ 而且从对象存储读音频（不读遗留的 content/ ✓）。⭐ 为什么是一次性的：新内容的时长在 admin 上传那一刻就写好了（services/standard-audio.ts 的 storeStandardAudio ✓）—— 只有 0063 之前入库的行需要补 ✓',
-  },
+
   {
     audit: '#11',
     file: 'apps/server/scripts/wipe-history.ts',

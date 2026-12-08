@@ -29,13 +29,22 @@ import { and, desc, eq, lte, sql } from 'drizzle-orm'
 import { db } from '../db'
 import { articleViews, articles, participations } from '../db/schema'
 import type { ArticleCard, ArticleLevel, ArticleTheme } from '@jushuo/shared'
-import { normalizeLevel, normalizeTags } from '@jushuo/shared'
+import {
+  DEFAULT_LANG,
+  normalizeLang,
+  normalizeLevel,
+  normalizeTags,
+  rankOf,
+  type LangTag,
+  type ArticleAudioRecord,
+} from '@jushuo/shared'
 
 import { filterByTags } from './article-list'
 import { hasContent } from './content'
 import { getArenaStatsBatch } from './leaderboard'
 import { loadArticleContent } from './content'
-import { standardAudioOf } from './standard-audio-meta'
+import { audioRefOf } from './standard-audio'
+import { audiosOf, pickAudio } from './article-audio'
 
 /** 每路召回的上限 */
 const RECALL_LIMIT = 100
@@ -81,8 +90,8 @@ interface Candidate {
   publishedAt: Date | null
   createdAt: Date
   theme: ArticleTheme | null
-  standardAudioUs: string | null
-  standardAudioUk: string | null
+  lang: LangTag
+  audios: ArticleAudioRecord[] | null
   hot: number
   /** 未读（1 = 30 天内没刷过） */
   unread: number
@@ -116,8 +125,13 @@ function gumbelKey(utility: number, uid: number, articleId: string, seed: string
   return utility + 0.35 * g
 }
 
-function levelMatch(difficulty: number, level: number): number {
-  return Math.max(0, 1 - Math.abs(difficulty - level) / 5)
+/**
+ * 难度匹配度：把标签换成档位序号再与目标序号比（0 = 完全匹配，越大越不匹配）。
+ * ⚠️ `level` 仍是**序号语义**（0..5）；调用方只传一个常量目标档。
+ */
+function levelMatch(difficulty: ArticleLevel, level: number): number {
+  const rank = rankOf(difficulty) ?? 2
+  return Math.max(0, 1 - Math.abs(rank - level) / 5)
 }
 
 function freshScore(publishedAt: Date | null, createdAt: Date): number {
@@ -170,8 +184,8 @@ export async function recallCandidates(q: {
     publishedAt: articles.publishedAt,
     createdAt: articles.createdAt,
     theme: articles.theme,
-    standardAudioUs: articles.standardAudioUs,
-    standardAudioUk: articles.standardAudioUk,
+    lang: articles.lang,
+    audios: articles.audios,
   }
 
   /** ① 新内容池 */
@@ -242,12 +256,12 @@ export async function recallCandidates(q: {
       articleId: row.id,
       text: String(row.text ?? ''),
       tags,
-      difficulty: (normalizeLevel(row.difficulty) ?? 3) as ArticleLevel,
+      difficulty: normalizeLevel(row.difficulty) ?? 'B2',
       publishedAt: row.publishedAt,
       createdAt: row.createdAt,
       theme: row.theme,
-      standardAudioUs: row.standardAudioUs,
-      standardAudioUk: row.standardAudioUk,
+      lang: normalizeLang(row.lang) ?? DEFAULT_LANG,
+      audios: row.audios,
       hot: Number(row.hot ?? 0) + Number((row as { playCount?: number }).playCount ?? 0),
       unread,
       due,
@@ -346,12 +360,13 @@ export async function buildPlaylist(q: PlaylistQuery): Promise<PlaylistResult> {
       text: content?.text ?? c.text,
       translation: content?.translation ?? '',
       difficulty: normalizeLevel(content?.difficulty) ?? c.difficulty,
+      lang: (c.lang ?? 'en') as ArticleCard['lang'],
       tags: normalizeTags(content?.tags ?? c.tags),
-      audio: await standardAudioOf({
-        id: c.articleId,
-        standardAudioUs: c.standardAudioUs,
-        standardAudioUk: c.standardAudioUk,
-      }),
+      audio: (() => {
+        const rec = pickAudio(audiosOf(c.audios), null, c.lang)
+        const ref = rec ? audioRefOf(rec) : null
+        return ref && rec ? { ...ref, durationMs: rec.durationMs } : null
+      })(),
       theme: c.theme,
     })
   }

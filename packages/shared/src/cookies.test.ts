@@ -9,7 +9,7 @@ import {
 
 describe('cookieBaseOf —— 难度基准', () => {
   it('A1 10 / A2 20 / B1 30 / B2 40 / C1 50 / C2 60', () => {
-    expect([0, 1, 2, 3, 4, 5].map((l) => cookieBaseOf(l as 0 | 1 | 2 | 3 | 4 | 5))).toEqual([10, 20, 30, 40, 50, 60])
+    expect((['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const).map((l) => cookieBaseOf(l))).toEqual([10, 20, 30, 40, 50, 60])
   })
 
   it('⚠️ 难度未知（老内容 / null）按 A1 兜底 —— 不报错，也不给 0', () => {
@@ -55,13 +55,13 @@ describe('cookieRankFactor —— 名次分位 → 系数', () => {
 })
 
 describe('cookieAwardOf —— 得分 × 难度系数 × 单词数', () => {
-  const base = { difficulty: 2 as const, wordCount: 5, percentile: 0, sampleSize: 0 }
+  const base = { difficulty: 'B1' as const, wordCount: 5, percentile: 0, sampleSize: 0 }
 
   it('新句：round(得分 × 难度系数 × 单词数)', () => {
     expect(cookieAwardOf({ ...base, score: 80, bestInSentence: null }).earned).toBe(28) // B1 0.07 × 5
-    expect(cookieAwardOf({ ...base, difficulty: 0, score: 90, bestInSentence: null }).earned).toBe(23) // A1 0.05 → 22.5
-    expect(cookieAwardOf({ ...base, difficulty: 5, score: 80, bestInSentence: null }).earned).toBe(40) // C2 0.10
-    expect(cookieAwardOf({ ...base, difficulty: 1, score: 33, bestInSentence: null }).earned).toBe(10) // A2 0.06 → 9.9
+    expect(cookieAwardOf({ ...base, difficulty: 'A1', score: 90, bestInSentence: null }).earned).toBe(23) // A1 0.05 → 22.5
+    expect(cookieAwardOf({ ...base, difficulty: 'C2', score: 80, bestInSentence: null }).earned).toBe(40) // C2 0.10
+    expect(cookieAwardOf({ ...base, difficulty: 'A2', score: 33, bestInSentence: null }).earned).toBe(10) // A2 0.06 → 9.9
   })
 
   it('⭐ 单词数是**乘数**：同样 80 分，10 词是 5 词句的 2 倍', () => {
@@ -92,7 +92,7 @@ describe('cookieAwardOf —— 得分 × 难度系数 × 单词数', () => {
   })
 
   it('rankFactor 恒 1、base = 系数 × 100、wordCount 原样回填（明细可解释）', () => {
-    const a = cookieAwardOf({ ...base, difficulty: 3, score: 90, wordCount: 30, bestInSentence: null })
+    const a = cookieAwardOf({ ...base, difficulty: 'B2', score: 90, wordCount: 30, bestInSentence: null })
     expect(a.rankFactor).toBe(1)
     expect(a.base).toBe(8)
     expect(a.wordCount).toBe(30)

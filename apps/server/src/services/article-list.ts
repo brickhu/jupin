@@ -6,7 +6,8 @@ import { db as database } from '../db'
 import { articles } from '../db/schema'
 import { hasContent, loadArticleContent } from './content'
 import { getArenaStatsBatch } from './leaderboard'
-import { standardAudioOf } from './standard-audio-meta'
+import { audioRefOf } from './standard-audio'
+import { audiosOf, pickAudio } from './article-audio'
 
 /**
  * ⭐⭐ **句库查询** —— `GET /api/articles`（通用）与 `/api/articles/latest`（最新上线）共用的取数层。
@@ -82,9 +83,6 @@ export function parseList(raw: string | undefined): string[] {
   return out
 }
 
-/** 四个合法难度档 */
-const ALL_LEVELS: ArticleLevel[] = [0, 1, 2, 3]
-
 /**
  * 难度参数 → 合法档位列表。
  * ⚠️ 认不出的（`abc` / `9` / `-1` / `1.5`）**直接丢掉**，不报错也不筛错档 ——
@@ -93,10 +91,9 @@ const ALL_LEVELS: ArticleLevel[] = [0, 1, 2, 3]
 export function parseLevels(raw: string | undefined): ArticleLevel[] {
   const out: ArticleLevel[] = []
   for (const part of parseList(raw)) {
-    const n = Number(part)
-    if (!Number.isInteger(n)) continue
-    const lv = n as ArticleLevel
-    if (!ALL_LEVELS.includes(lv) || out.includes(lv)) continue
+    /** 难度是标签（A1..C2）；旧链接传 0..5 也认（normalizeLevel 兼容），认不出就忽略 */
+    const lv = normalizeLevel(part)
+    if (!lv || out.includes(lv)) continue
     out.push(lv)
   }
   return out
@@ -270,8 +267,8 @@ export async function queryArticleCards(q: ArticleQuery): Promise<ArticleQueryRe
       // ⚠️ text 必须选出来：`hasContent()` 的判据就是它（"这句有没有正文"）
       text: articles.text,
       theme: articles.theme,
-      standardAudioUs: articles.standardAudioUs,
-      standardAudioUk: articles.standardAudioUk,
+      lang: articles.lang,
+      audios: articles.audios,
       // ⚠️ tags 也要选出来 —— 标签筛选在内存里做（理由见上面的说明）
       tags: articles.tags,
       publishedAt: articles.publishedAt,
@@ -289,8 +286,8 @@ export async function queryArticleCards(q: ArticleQuery): Promise<ArticleQueryRe
   const candidates = matched.map((r) => ({
     articleId: r.id,
     theme: r.theme,
-    standardAudioUs: r.standardAudioUs,
-    standardAudioUk: r.standardAudioUk,
+    lang: r.lang,
+    audios: r.audios,
     publishedAt: r.publishedAt,
     createdAt: r.createdAt,
   }))
@@ -326,8 +323,14 @@ export async function queryArticleCards(q: ArticleQuery): Promise<ArticleQueryRe
       translation: content?.translation ?? '',
       // ⚠️ 内容可能比代码旧 ⇒ 一律过规范化，认不出就是 null / []，**不补默认档位**
       difficulty: normalizeLevel(content?.difficulty),
+      lang: (src.lang ?? 'en') as ArticleCard['lang'],
       tags: normalizeTags(content?.tags),
-      audio: await standardAudioOf({ id: src.id, standardAudioUs: src.standardAudioUs, standardAudioUk: src.standardAudioUk }),
+      audio: (() => {
+        /** ⭐ 选哪一条只由 pickAudio 决定（用户音色 → 默认音色 → 任意一条） */
+        const rec = pickAudio(audiosOf(src.audios), null, src.lang)
+        const ref = rec ? audioRefOf(rec) : null
+        return ref && rec ? { ...ref, durationMs: rec.durationMs } : null
+      })(),
       theme: src.theme,
     })
   }

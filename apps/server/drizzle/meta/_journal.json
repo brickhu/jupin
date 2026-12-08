@@ -610,6 +610,20 @@
       "when": 1796623693811,
       "tag": "0087_silky_sasquatch",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "5",
+      "when": 1796719360649,
+      "tag": "0088_burly_the_executioner",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "5",
+      "when": 1796719386614,
+      "tag": "0089_conscious_deathbird",
+      "breakpoints": true
     }
   ]
 }

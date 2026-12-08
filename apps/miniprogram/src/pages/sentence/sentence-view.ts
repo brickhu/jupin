@@ -4,10 +4,10 @@
  * 单独放一个文件是为了能单测：页面文件本身会调 `Page()`，在 vitest 里跑不起来；
  * 而这一页最容易错的恰恰是几条口径：
  *   · 统计没拉到是 `null`（显示 `—`），**不是 0**；
- *   · `challenge` / `advice` 为 null 时那一块**不显示**（空串），不补默认文案；
+ *   · `challenge` / `tips` 为空时那一块**不显示**（空串），不补默认文案；
  *   · 难度缺失（老正文）时**不补默认档位**。
  */
-import { LEVEL_LABEL, resolveTheme } from '@jushuo/shared'
+import { resolveTheme } from '@jushuo/shared'
 import type { ArticleDetail } from '@jushuo/shared'
 
 /** 还没拉到的数字怎么显示：`—` 是「未知」，绝不用 0 代替（0 是"确实没有"这个答案） */
@@ -74,9 +74,8 @@ export function buildSentenceView(
   stats: { participants: number | null; favorites: number | null },
 ): SentenceView {
   const theme = resolveTheme(detail.theme, detail.id)
-  const level = detail.difficulty
-  const difficultyLabel =
-    level === null || level === undefined ? '' : LEVEL_LABEL[level] ?? ''
+  /** ⭐ 难度已经是标签（A1..C2），直接用 */
+  const difficultyLabel = typeof detail.difficulty === 'string' ? detail.difficulty : ''
 
   /** 词表：丢掉空词（内容缺口时宁可少画，也不画一个空行） */
   const words: SentenceWordView[] = (detail.words ?? [])
@@ -96,7 +95,15 @@ export function buildSentenceView(
     tags: (detail.tags ?? []).map((t) => String(t ?? '').trim()).filter((t) => t !== ''),
     words,
     challenge: String(detail.challenge ?? '').trim(),
-    advice: String(detail.advice ?? '').trim(),
+    /**
+     * ⭐ 学习建议（朗读 / 语法…）合成一段显示：先朗读建议，再语法建议。
+     * ⚠️ 空数组 = 这一块不显示（不补默认文案）。
+     */
+    advice: (detail.tips ?? [])
+      .filter((t) => t.kind === 'reading')
+      .map((t) => t.text)
+      .join(' ')
+      .trim(),
     participantsText: countText(stats.participants),
     favoritesText: countText(stats.favorites),
   }

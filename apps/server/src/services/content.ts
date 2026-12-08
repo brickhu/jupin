@@ -1,7 +1,7 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
-import type { ArticleContent } from '@jushuo/shared'
+import { DEFAULT_LANG, normalizeLang, type ArticleContent } from '@jushuo/shared'
 
 import { db } from '../db'
 import { articles } from '../db/schema'
@@ -90,10 +90,10 @@ export async function loadArticleContent(articleId: string): Promise<ArticleCont
       translation: articles.translation,
       words: articles.words,
       links: articles.links,
+      lang: articles.lang,
       difficulty: articles.difficulty,
-      scores: articles.scores,
       challenge: articles.challenge,
-      advice: articles.advice,
+      tips: articles.tips,
       tags: articles.tags,
     })
     .from(articles)
@@ -110,10 +110,10 @@ export async function loadArticleContent(articleId: string): Promise<ArticleCont
     translation: row.translation ?? '',
     words: row.words ?? [],
     ...(row.links ? { links: row.links } : {}),
+    lang: normalizeLang(row.lang) ?? DEFAULT_LANG,
     ...(row.difficulty !== null ? { difficulty: normalizeLevel(row.difficulty) ?? undefined } : {}),
-    ...(row.scores ? { scores: row.scores } : {}),
     ...(row.challenge ? { challenge: row.challenge } : {}),
-    ...(row.advice ? { advice: row.advice } : {}),
+    ...(Array.isArray(row.tips) && row.tips.length > 0 ? { tips: row.tips } : {}),
     ...(row.tags ? { tags: row.tags } : {}),
   }
 }

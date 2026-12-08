@@ -23,7 +23,7 @@ function detailOf(patch: Partial<ArticleDetail> = {}): ArticleDetail {
       { text: 'fox,', stress: 0, syllables: ['fox,'], ipa: '', meaning: '狐狸', tip: '' },
     ],
     links: [],
-    difficulty: 2,
+    difficulty: 'B1',
     challenge: '这句是真硬，母语者都读不顺',
     advice: '难点只在 quick 的 /kw/',
     tags: ['日常', '短句'],
@@ -59,8 +59,8 @@ describe('句子详情页 · 视图模型', () => {
     expect(known.favoritesText).toBe('0')
   })
 
-  it('⭐⭐ challenge / advice 为 null ⇒ 空串（整块不显示），不补默认文案', () => {
-    const v = buildSentenceView(detailOf({ challenge: null, advice: null }), stats(null, null))
+  it('⭐⭐ challenge / tips 为空 ⇒ 空串（整块不显示），不补默认文案', () => {
+    const v = buildSentenceView(detailOf({ challenge: null, tips: [] }), stats(null, null))
     expect(v.challenge).toBe('')
     expect(v.advice).toBe('')
   })

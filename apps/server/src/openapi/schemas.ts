@@ -74,10 +74,32 @@ import type {
 
 /* ---------- 基础 ---------- */
 
-/** 难度 CEFR 六档：0 A1 / 1 A2 / 2 B1 / 3 B2 / 4 C1 / 5 C2（见 shared/level.ts） */
-export const ArticleLevelSchema = z
-  .union([z.literal(0), z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)])
-  .openapi('ArticleLevel')
+/** 难度 CEFR 六档标签（见 shared/level.ts） */
+export const ArticleLevelSchema = z.enum(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']).openapi('ArticleLevel')
+
+/** 语言（ISO 639-1）—— 现在只有 en；加语言时这里同步 */
+export const LangSchema = z.enum(['en']).openapi('Lang')
+
+/** 学习建议（朗读 / 语法…） */
+export const StudyTipSchema = z
+  .object({ kind: z.enum(['reading', 'grammar']), text: z.string() })
+  .openapi('StudyTip')
+
+/** 一条可播文件的内部记录（管理台详情透出，公开接口只给选中那条） */
+export const ArticleAudioRecordSchema = z
+  .object({
+    voice: z.string(),
+    key: z.string(),
+    durationMs: z.number().nullable(),
+    timing: z
+      .object({
+        items: z.array(z.object({ startMs: z.number(), endMs: z.number() })),
+        frameMs: z.number().optional(),
+        levels: z.array(z.number()).optional(),
+      })
+      .nullable(),
+  })
+  .openapi('ArticleAudioRecord')
 
 /** 视觉主题（背景/前景/配图）；老内容为 null ⇒ 端侧按 id 复算 */
 export const ArticleThemeSchema = z
@@ -112,6 +134,7 @@ export const ArticleCardSchema = z
     articleId: z.string(),
     text: z.string(),
     translation: z.string(),
+    lang: LangSchema,
     difficulty: ArticleLevelSchema.nullable(),
     tags: z.array(z.string()),
     audio: StandardAudioSchema.nullable(),
@@ -777,9 +800,10 @@ export const ArticleDetailSchema = okEnvelope(
       translation: z.string(),
       words: z.array(ArticleWordItemSchema),
       links: z.array(z.string()),
+      lang: LangSchema,
       difficulty: ArticleLevelSchema.nullable(),
       challenge: z.string().nullable(),
-      advice: z.string().nullable(),
+      tips: z.array(StudyTipSchema),
       tags: z.array(z.string()),
       audio: ArticleAudioDetailSchema.nullable(),
       theme: ArticleThemeSchema.nullable(),
@@ -847,20 +871,15 @@ export const ArticleParticipationsResponseSchema = okEnvelope(
  *    端侧不消费。所以**不做双向比对**，但要与 routes/admin.ts 的返回逐字段对齐。
  */
 
-/** 三个判据的分数：**[词汇, 发音, 长度]**（内容生产期写下，见 shared/level.ts） */
-export const DifficultyScoresSchema = z
-  .tuple([z.number(), z.number(), z.number()])
-  .openapi('DifficultyScores')
-
 /** 句子行（`articles` 表原样透出）—— 管理台的列表与详情共用 */
 export const AdminArticleRowSchema = z
   .object({
     id: z.string(),
     text: z.string().nullable(),
     translation: z.string().nullable(),
-    scores: DifficultyScoresSchema.nullable(),
+    lang: LangSchema,
     challenge: z.string().nullable(),
-    advice: z.string().nullable(),
+    tips: z.array(StudyTipSchema),
     /**
      * ⭐ 念法指令（一句自然语言，≤100 字符，见 shared 的 instruction.ts）——
      * **只喂 TTS**，不展示给用户，所以公开接口（ArticleDetail / ArticleCard）不带它。
@@ -873,13 +892,12 @@ export const AdminArticleRowSchema = z
     isActive: z.boolean(),
     /** ISO 时间串（DB 是 datetime，序列化后是字符串） */
     publishedAt: z.string().nullable(),
-    /** 对象存储里的标准音 key（不是可播地址） */
-    standardAudioUs: z.string().nullable(),
-    standardAudioUk: z.string().nullable(),
+    /** 这一句的全部音频（一个音色一条；管理台据此展示/重传） */
+    audios: z.array(ArticleAudioRecordSchema),
     theme: ArticleThemeSchema.nullable(),
     createdAt: z.string(),
-    /** 难度档（0–5，CEFR），内容生产期写下 */
-    difficulty: z.number().int().nullable(),
+    /** 难度标签（A1..C2），内容生产期写下 */
+    difficulty: ArticleLevelSchema.nullable(),
   })
   .openapi('AdminArticleRow')
 

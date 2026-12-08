@@ -15,6 +15,8 @@
  * ⚠️ 它**不是**「音频地址」，也不该被当成地址用：服务端存的是对象存储的 key，
  *    直接塞给 InnerAudioContext 就是一个 404 的相对路径。
  */
+import type { LangTag } from '../lang'
+
 export interface AudioRef {
   full: string
   kind: 'cloud' | 'http'
@@ -29,25 +31,65 @@ export interface AudioRef {
  */
 
 /**
- * ⭐ 句子难度 —— **朗读难度**，CEFR 六档：0 A1 / 1 A2 / 2 B1 / 3 B2 / 4 C1 / 5 C2。
+ * ⭐ 句子难度 —— **朗读难度**，CEFR 六档标签：A1 / A2 / B1 / B2 / C1 / C2。
  *
- * ⚠️⚠️ 不是阅读难度：量的是「中文母语者念出来有多难」，不是「读起来好不好懂」
- *    （为什么可读性公式不能用，写在 level.ts 的头注释里）。
- * ⚠️ 值就是**档位数字**：0–5 单调、可排序、可直接落库按档位筛。
- *    CEFR 字样只在 UI 与运营 CLI 上出现（LEVEL_LABEL），别写进数据里。
+ * ⚠️ 数据里存的就是**标签字符串**，不再有"三个判据分 + 代码加权"那一层：
+ *    档位由 LLM 直接给（判断思路写进提示词），代码只做校验与排序（见 level.ts）。
+ * ⚠️ 多语言时标签随语言的刻度变（英语 A1–C2 / 日语将来 N5–N1）——
+ *    所以禁止把它当数字存。
  */
-export type ArticleLevel = 0 | 1 | 2 | 3 | 4 | 5
+export const CEFR_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const
+export type ArticleLevel = (typeof CEFR_LEVELS)[number]
 
 /**
- * ⭐ 定难度用的**三个判据分**，顺序固定：**[词汇及句式, 发音, 句子长度]**，各 1–6（与 CEFR 六档一一对应）。
+ * ⭐ **学习建议**（`articles.tips`）：朗读建议 / 语法建议……同一种东西的不同 kind。
  *
- * ⚠️ 它们是**过程数据**，不是给用户看的量：用户看到的是合成后的那一个 difficulty。
- *    记进正文 JSON 是为了**能被代码验算**（difficulty === difficultyFromScores(scores)，
- *    见 shared/level.ts）—— 模型自己算加权总会有算错的时候。
- * ⚠️ 顺序是元组的一部分：换顺序等于换语义，所以不写成对象（三个键太长，
- *    正文里满屏 'vocabulary' / 'pronunciation' 反而看不清）。
+ * ⚠️ 它取代了原来单独的一句 `advice`：一个 key、多种建议，前端按 kind 分组渲染。
+ * ⚠️ 派生内容（LLM 生成、可原地更新），只在详情下发；不进卡片、不参与评分。
  */
-export type DifficultyScores = [number, number, number]
+export type StudyTipKind = 'reading' | 'grammar'
+export interface StudyTip {
+  kind: StudyTipKind
+  text: string
+}
+
+/**
+ * 学习建议的收口：只认两个 kind、丢掉空文本、最多 6 条（**不编内容**）。
+ * ⚠️ 服务端写入与内容生产侧共用这一份，避免两处对"什么算合法建议"各说各话。
+ */
+export function normalizeTips(v: unknown): StudyTip[] {
+  if (!Array.isArray(v)) return []
+  const out: StudyTip[] = []
+  for (const item of v) {
+    const x = (item ?? {}) as { kind?: unknown; text?: unknown }
+    const kind = x.kind === 'grammar' ? 'grammar' : x.kind === 'reading' ? 'reading' : null
+    const text = typeof x.text === 'string' ? x.text.trim() : ''
+    if (!kind || !text) continue
+    out.push({ kind, text })
+    if (out.length >= 6) break
+  }
+  return out
+}
+
+/**
+ * ⭐ **一个可播文件**（`articles.audios` 数组的一项）。
+ *
+ * ⚠️⚠️ 逐词时间戳与响度包络都挂在这里 ——「谁在念，就用谁的时间戳」。
+ *    `voice` 是 **TTS 引擎音色 id**（如 `Betty_v3.1`），不是口音标签。
+ */
+export interface AudioTiming {
+  items: { startMs: number; endMs: number }[]
+  frameMs?: number
+  levels?: number[]
+}
+export interface ArticleAudioRecord {
+  /** TTS 引擎音色 id（合法值见 shared 的 VOICES 目录） */
+  voice: string
+  /** 对象存储 key（规则与盘上路径一致：content/audio/<id>[.uk].mp3） */
+  key: string
+  durationMs: number | null
+  timing: AudioTiming | null
+}
 
 /**
  * ⭐ 句子的**视觉主题** —— 卡片配图与配色：{ image, background, foreground }。
@@ -108,23 +150,15 @@ export interface ArticleContent {
    *    老 JSON 里没有这个字段。所以一律 fail-soft，并且**不许**补一个默认档位。
    */
   difficulty?: ArticleLevel
-  /**
-   * ⭐ 三个判据分 [词汇, 发音, 长度] —— 与 difficulty **同源、同一次调用产出**。
-   *
-   * ⚠️⚠️ 它的用处是**可验算**：difficulty 必须等于 difficultyFromScores(scores)。
-   *    对不上就说明有一次算错了 —— 这种错以前是**静默**的（徽章上只是「B1」变「B2」，
-   *    没有任何地方会报错）。
-   * ⚠️ 一律走 normalizeScores 收口，认不出就是 undefined（绝不补默认分）；
-   *    老正文没有这个字段很正常，**不许**因为它缺失就退回某个档位。
-   * ⚠️ 它**不进公开 API**：ArticleDetail / ArticleCard 都不带它 ——
-   *    对外只有 difficulty + advice（怎么公开是 shared/types/api.ts 的决定）。
-   */
-  scores?: DifficultyScores
+  /** ⭐ 语言（ISO 639-1）；缺省 = `en`（老内容没有这个字段） */
+  lang?: LangTag
+  /** ⭐ 学习建议（朗读 / 语法…）；空数组 = 没有建议 */
+  tips?: StudyTip[]
   /**
    * ⭐ **给用户看的第一句：挑战宣言** —— 判决 + 依据，**不超过 18 字**。
    *
    * ⚠️⚠️ 它有两个用途，那个字数上限就是为第二个用途定的：
-   *    · 竞技场页面：它是那一段文案的第一句，后面接 advice；
+   *    · 竞技场页面：它是那一段文案的第一句，后面接 tips 里的建议；
    *    · **小程序分享卡标题**：客户端会拼成「朗读挑战:」+ challenge ——
    *      卡片标题约 25 字封顶（两行），**18 字是给前缀留的余量**。
    *      ⇒ 所以它必须能独立看懂、**不带末尾标点**（标题带句号很难看）。
@@ -134,28 +168,12 @@ export interface ArticleContent {
    */
   challenge?: string
   /**
-   * ⭐ **给用户看的第二句：朗读建议** —— **不是**难度报告，是**一次邀约**：
-   *    把挑战**框小** —— 真难的只有这几点，攻下来就顺了。
-   *
-   *    三拍：① 先给边界（真难的只有 N 点）② 列 2–3 个坑（只点词名 + ≤8 字提示）
-   *          ③ 收尾落在**嘴上**（一口气念完 / 不打结；"记住/认识"属于脑内，跑偏）。
-   *    完整口径见 tools/pipeline/src/lib/article-meta.ts 的 SYSTEM（代码是真相）。
-   *
-   * ⚠️ 客户端会把 challenge + "。" + advice + "。" **拼成一段**显示，所以必须承接上一句。
-   * ⚠️ 它是**产品文案**（detail 接口返回给客户端）：说人话、可以说音标、
-   *    **不用语法行话**、不贬低用户；收益只描述**这一次张口**会发生什么，
-   *    不承诺长期水平（"直逼母语者水平"这类会被分数当场打脸）。
-   * ⚠️ 与 difficulty / scores **同源**：同一次 LLM 调用产出，一起写、一起重跑 ——
-   *    所以它进这份 JSON（真相），而不是单开一列。
-   */
-  advice?: string
-  /**
    * ⭐ **这句该怎么念** —— 一句给 TTS 的自然语言指令（≤100 字符）。
    *
    * ⚠️ 它描述的是**念法**，不是文案：只喂 TTS，不展示给用户，也不进公开接口
    *    （规则与黑名单见 shared/instruction.ts）。
    * ⚠️ 可选且**不补默认值**：空 / 不合法 = 不加指令（中性朗读），不会把内容"念坏"。
-   * ⚠️ 改它**允许原地更新**（附属列，与 challenge / advice 同类），
+   * ⚠️ 改它**允许原地更新**（附属列，与 challenge / tips 同类），
    *    改完要**重新合成这句的标准音**才听得出来。
    */
   instruction?: string

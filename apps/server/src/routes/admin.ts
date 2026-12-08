@@ -1,14 +1,19 @@
 import { timingSafeEqual } from 'node:crypto'
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
 import { and, desc, eq, inArray } from 'drizzle-orm'
-import { articleIdOf, ENVELOPE_FRAME_MS } from '@jushuo/shared'
+import { DEFAULT_LANG, ENVELOPE_FRAME_MS, articleIdOf, normalizeLang, normalizeLevel, profileOf, voiceOf } from '@jushuo/shared'
 
 import { db } from '../db'
 import { articles } from '../db/schema'
 import { env } from '../env'
-import { ArticleTextImmutableError, contentColumnsOf, saveArticleContent } from '../services/article-content'
-import { saveArticleTiming } from '../services/article-timing'
-import { audioAccentOf, writeEnvelopeFromAudio } from '../services/audio-envelope'
+import {
+  ArticleLangImmutableError,
+  ArticleTextImmutableError,
+  contentColumnsOf,
+  saveArticleContent,
+} from '../services/article-content'
+import { audiosOf, pickAudio, saveAudioTiming } from '../services/article-audio'
+import { writeEnvelopeForVoice } from '../services/audio-envelope'
 import { attachLocalStandardAudio } from '../services/standard-audio'
 import { articleRefsOf, deleteArticle } from '../services/article-delete'
 import { storeStandardAudio } from '../services/standard-audio'
@@ -111,20 +116,17 @@ adminRoutes.openapi(adminListRoute, async (c) => {
       id: articles.id,
       text: articles.text,
       translation: articles.translation,
+      lang: articles.lang,
       difficulty: articles.difficulty,
-      scores: articles.scores,
       challenge: articles.challenge,
-      advice: articles.advice,
+      tips: articles.tips,
       instruction: articles.instruction,
       tags: articles.tags,
       words: articles.words,
       links: articles.links,
       isActive: articles.isActive,
       publishedAt: articles.publishedAt,
-      standardAudioUs: articles.standardAudioUs,
-      standardAudioUk: articles.standardAudioUk,
-      standardAudioMsUs: articles.standardAudioMsUs,
-      standardAudioMsUk: articles.standardAudioMsUk,
+      audios: articles.audios,
       theme: articles.theme,
       createdAt: articles.createdAt,
     })
@@ -137,14 +139,24 @@ adminRoutes.openapi(adminListRoute, async (c) => {
    * ⚠️ 搜索在**服务端**做（而不是让 admin 自己筛）：admin 只拿到最近 200 条，
    *    前端筛的话就会"搜不到明明存在的老句子"，而那种错看起来像"数据丢了"。
    */
+  /** ⭐ 出库前统一形状：lang/难度兜底、tips 空数组、audios 规范成记录数组 */
+  const shapeRow = (r: (typeof rows)[number]) => ({
+    ...r,
+    lang: normalizeLang(r.lang) ?? DEFAULT_LANG,
+    difficulty: normalizeLevel(r.difficulty),
+    tips: r.tips ?? [],
+    audios: audiosOf(r.audios),
+  })
+  const shaped = rows.map(shapeRow)
+
   const items = q
-    ? rows.filter(
+    ? shaped.filter(
         (r) =>
           (r.text ?? '').toLowerCase().includes(q.toLowerCase()) ||
           (r.translation ?? '').includes(q) ||
           (r.tags ?? []).some((t) => t.includes(q)),
       )
-    : rows
+    : shaped
 
   return c.json({ ok: true, data: { items } }, 200)
 })
@@ -179,19 +191,26 @@ adminRoutes.openapi(adminDetailRoute, async (c) => {
   }
   const [row] = await db.select().from(articles).where(eq(articles.id, id)).limit(1)
   if (!row) return c.json({ ok: false, error: '句子不存在' }, 404)
-  /**
-   * ⚠️ 刻意**抹掉 `content`**：那是拆列之前的过渡列（即将删除），
-   *    任何客户端去读它都会把"真相在哪"重新搞混。响应里只给拆开之后的列。
-   */
-  const { content: _legacyContent, ...rest } = row
-  return c.json({ ok: true, data: rest }, 200)
+  return c.json(
+    {
+      ok: true,
+      data: {
+        ...row,
+        lang: normalizeLang(row.lang) ?? DEFAULT_LANG,
+        difficulty: normalizeLevel(row.difficulty),
+        tips: row.tips ?? [],
+        audios: audiosOf(row.audios),
+      },
+    },
+    200,
+  )
 })
 
 /**
  * ⭐ 写入一条句子（新建或更新）—— **按列写**（2026-09 拆列之后，不再有 content 那整份 JSON）。
  *
- * ⚠️ 难度**由判据分算**，不接受客户端传来的 difficulty（与 admin 里的口径一致）：
- *    这样"正文里的 scores"与"库里的 difficulty"永远自洽。
+ * ⚠️ 难度是**标签**（A1..C2），由调用方（LLM 生产）给，写入层只做 normalizeLevel 校验；
+ *    `scores` 那套三个判据分已删除（2026-12-08）。
  * ⚠️ `id` 由客户端给：它是内容 hash（`sha256(text)` 前 16 位），
  *    生成那一刻就该定下来，服务端不重新算（换算法会让老 id 全失效）。
  */
@@ -265,9 +284,10 @@ adminRoutes.openapi(adminWriteRoute, async (c) => {
   const cols = contentColumnsOf({
     text,
     translation: pick('translation', existing?.translation ?? ''),
-    scores: pick('scores', existing?.scores ?? null),
+    lang: pick('lang', existing?.lang ?? DEFAULT_LANG),
+    difficulty: pick('difficulty', existing?.difficulty ?? null),
     challenge: pick('challenge', existing?.challenge ?? null),
-    advice: pick('advice', existing?.advice ?? null),
+    tips: pick('tips', existing?.tips ?? []),
     instruction: pick('instruction', existing?.instruction ?? null),
     words: pick('words', existing?.words ?? []),
     links: pick('links', existing?.links ?? []),
@@ -299,7 +319,7 @@ adminRoutes.openapi(adminWriteRoute, async (c) => {
     )
     return c.json({ ok: true, data: { id, created } }, 200)
   } catch (err) {
-    if (err instanceof ArticleTextImmutableError) {
+    if (err instanceof ArticleTextImmutableError || err instanceof ArticleLangImmutableError) {
       return c.json({ ok: false, error: err.message }, 400)
     }
     throw err
@@ -383,6 +403,8 @@ const adminTimingRoute = createRoute({
       content: {
         'application/json': {
           schema: z.object({
+            /** ⭐ 写进哪个音色的那条记录（TTS 引擎音色 id） */
+            voice: z.string(),
             items: z.array(z.object({ startMs: z.number(), endMs: z.number() })),
             frameMs: z.number().optional(),
             levels: z.array(z.number()).optional(),
@@ -405,15 +427,18 @@ adminRoutes.openapi(adminTimingRoute, async (c) => {
    *    这里再过滤一遍会分叉：零长度的词（引擎偶发）这一层丢掉，入库后就少一个，
    *    客户端发现条数对不上会整句退回等分估算（实测踩到）。
    */
-  const timing = await saveArticleTiming(id, body)
+  const voice = String((body as { voice?: unknown }).voice ?? '').trim()
+  if (!voiceOf(voice)) return c.json({ ok: false, error: 'voice 未知：' + voice }, 400)
+  const record = await saveAudioTiming(id, voice, body)
+  const timing = record?.timing ?? null
   if (!timing || timing.items.length === 0) {
     return c.json({ ok: false, error: 'items 为空（至少一条合法时间戳）' }, 400)
   }
-  console.log(`[admin] 时间戳已入库 id=${id}（${timing.items.length} 词 / ${timing.levels?.length ?? 0} 帧）`)
+  console.log(`[admin] 时间戳已入库 id=${id} voice=${voice}（${timing.items.length} 词 / ${timing.levels?.length ?? 0} 帧）`)
   return c.json(
     {
       ok: true,
-      data: { id, accent: 'us', audioKey: 'articles.timing', bytes: timing.items.length },
+      data: { id, voice, audioKey: 'articles.audios[].timing', bytes: timing.items.length },
       readBack: timing.items.length,
       readError: '',
     } as never,
@@ -464,14 +489,15 @@ adminRoutes.openapi(adminAudioRoute, async (c) => {
   const file = form.get('file')
   if (!(file instanceof File)) return c.json({ ok: false, error: '缺少 file 字段' }, 400)
   /**
-   * ⭐ 口音：`us`（默认，老内容那条）或 `uk`。
-   * ⚠️ 认不出的**拒收**而不是猜 —— 猜错会把英音写进美音列，而且没有任何报错。
+   * ⭐ 音色（TTS 引擎音色 id）。`accent` 只是**一个版本的兼容别名**（us→Betty / uk→Eric）。
+   * ⚠️ 认不出的**拒收**而不是猜 —— 猜错会把英音写成美音，而且没有任何报错。
    */
-  const accentRaw = String(form.get('accent') ?? 'us').trim().toLowerCase()
-  if (accentRaw !== 'us' && accentRaw !== 'uk') {
-    return c.json({ ok: false, error: `accent 只能是 us / uk（拿到 ${accentRaw}）` }, 400)
+  const rawVoice = String(form.get('voice') ?? '').trim()
+  const accentAlias = String(form.get('accent') ?? '').trim().toLowerCase()
+  const voice = rawVoice || (accentAlias === 'uk' ? 'Eric_v3.1' : accentAlias === 'us' ? 'Betty_v3.1' : '')
+  if (!voice || !voiceOf(voice)) {
+    return c.json({ ok: false, error: `voice 未知（拿到 ${rawVoice || accentAlias || '(空)'}）` }, 400)
   }
-  const accent = accentRaw as 'us' | 'uk'
 
   const bytes = new Uint8Array(await file.arrayBuffer())
   /**
@@ -486,9 +512,9 @@ adminRoutes.openapi(adminAudioRoute, async (c) => {
   }
 
   try {
-    // ⚠️ 写对象存储 + 记 standard_audio 都归 services/standard-audio.ts（唯一写入方）
-    const { audioKey } = await storeStandardAudio(id, bytes, accent)
-    console.log(`[admin] 标准音已上传 id=${id} accent=${accent}（${bytes.byteLength} 字节 → ${audioKey}）`)
+    // ⚠️ 写对象存储 + 记 audios 都归 services/standard-audio.ts（唯一写入方）
+    const { audioKey } = await storeStandardAudio(id, bytes, voice)
+    console.log(`[admin] 标准音已上传 id=${id} voice=${voice}（${bytes.byteLength} 字节 → ${audioKey}）`)
     /**
      * ⭐⭐ **响度包络就在这一刻算**（用户 2026-12-08：新句子没有声音响度的节奏）。
      *    ⚠️ 放在这里而不是"等谁跑脚本"：音频只有这一个入口，进来就带着包络，
@@ -498,13 +524,12 @@ adminRoutes.openapi(adminAudioRoute, async (c) => {
      *    ⚠️ **失败不许影响上传**：音频本身是好的，缺包络只是渐变光退回呼吸动画。
      */
     try {
-      const frames = await writeEnvelopeFromAudio(id, accent, bytes)
-      if (frames > 0) console.log(`[admin] 响度包络已入库 id=${id} accent=${accent}（${frames} 帧）`)
-      else console.log(`[admin] 响度包络跳过 id=${id} accent=${accent}（不是会被播放的那条音频）`)
+      const frames = await writeEnvelopeForVoice(id, voice, bytes)
+      if (frames > 0) console.log(`[admin] 响度包络已入库 id=${id} voice=${voice}（${frames} 帧）`)
     } catch (err) {
       console.warn('[admin] 响度包络没算出来（音频已存好，端侧会退回呼吸动画）：' + (err as Error).message)
     }
-    return c.json({ ok: true, data: { id, accent, audioKey, bytes: bytes.byteLength } }, 200)
+    return c.json({ ok: true, data: { id, voice, audioKey, bytes: bytes.byteLength } }, 200)
   } catch (err) {
     console.error('[admin] 标准音写入失败：' + (err as Error).message)
     return c.json({ ok: false, error: '标准音写入失败：' + (err as Error).message }, 500)
@@ -528,7 +553,14 @@ const adminEnvelopeRoute = createRoute({
   tags: ['内容管理'],
   summary: '从已有标准音重算响度包络（回填 / 修复）',
   security: [{ adminToken: [] }],
-  request: { params: z.object({ id: z.string() }) },
+  request: {
+    params: z.object({ id: z.string() }),
+    /**
+     * ⭐ 不传就用这一句**会被播放的那条**（用户音色 → 默认音色 → 任意一条）：
+     *    回填脚本只管"把这条音频的包络补上"，不用关心口音。
+     */
+    query: z.object({ voice: z.string().optional() }),
+  },
   responses: {
     200: {
       content: { 'application/json': { schema: AdminEnvelopeResponseSchema } },
@@ -544,14 +576,22 @@ adminRoutes.openapi(adminEnvelopeRoute, async (c) => {
   const [row] = await db.select({ id: articles.id }).from(articles).where(eq(articles.id, id)).limit(1)
   if (!row) return c.json({ ok: false, error: '句子不存在' }, 404)
 
-  const accent = await audioAccentOf(id)
-  if (!accent) return c.json({ ok: false, error: '这一句还没有标准音（先传音频再算包络）' }, 400)
+  const [rowFull] = await db
+    .select({ id: articles.id, lang: articles.lang, audios: articles.audios })
+    .from(articles)
+    .where(eq(articles.id, id))
+    .limit(1)
+  const records = audiosOf(rowFull?.audios)
+  const wanted = String(c.req.query('voice') ?? '').trim()
+  const record = wanted ? records.find((r) => r.voice === wanted) : pickAudio(records, null, rowFull?.lang ?? DEFAULT_LANG)
+  if (!record) return c.json({ ok: false, error: '这一句还没有标准音（先传音频再算包络）' }, 400)
+  const voice = record.voice
 
   try {
-    const frames = await writeEnvelopeFromAudio(id, accent)
+    const frames = await writeEnvelopeForVoice(id, voice)
     if (frames === 0) return c.json({ ok: false, error: '音频解不出包络（空文件 / 格式不认）' }, 400)
-    console.log(`[admin] 响度包络已重算 id=${id} accent=${accent}（${frames} 帧）`)
-    return c.json({ ok: true, data: { id, accent, frameMs: ENVELOPE_FRAME_MS, frames } } as never, 200)
+    console.log(`[admin] 响度包络已重算 id=${id} voice=${voice}（${frames} 帧）`)
+    return c.json({ ok: true, data: { id, voice, frameMs: ENVELOPE_FRAME_MS, frames } } as never, 200)
   } catch (err) {
     console.error('[admin] 响度包络重算失败：' + (err as Error).message)
     return c.json({ ok: false, error: '响度包络重算失败：' + (err as Error).message }, 400)

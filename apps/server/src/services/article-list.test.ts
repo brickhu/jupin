@@ -86,14 +86,16 @@ describe('parseList —— 逗号分隔参数', () => {
 })
 
 describe('parseLevels —— 难度参数', () => {
-  it('只认 0..3 的整数；认不出的丢掉（不报错、也不筛错档）', () => {
-    expect(parseLevels('0,2')).toEqual([0, 2])
-    expect(parseLevels('abc,9,-1,1.5,1')).toEqual([1])
+  it('只认合法标签（A1..C2）；旧链接的数字也认；认不出的丢掉（不报错、也不筛错档）', () => {
+    expect(parseLevels('A1,B1')).toEqual(['A1', 'B1'])
+    expect(parseLevels('abc,A0,1.5,A2')).toEqual(['A2'])
+    /** 旧链接传的 0..5 数字按标签映射（兼容滚动中的 URL） */
+    expect(parseLevels('0,2')).toEqual(['A1', 'B1'])
     expect(parseLevels(undefined)).toEqual([])
   })
 
   it('去重', () => {
-    expect(parseLevels('3,3,0,0')).toEqual([3, 0])
+    expect(parseLevels('B2,B2,A1,A1')).toEqual(['B2', 'A1'])
   })
 })
 
