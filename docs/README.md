@@ -57,7 +57,7 @@
 | 文件 | 内容 | 状态 |
 |---|---|---|
 | [payment-and-purchase.md](design/payment-and-purchase.md) | **购买与支付**（能量包商品 / 虚拟支付 / 发货推送 / 对账退款 / 开通清单） | **代码已实现**（含 `pages/me/energy`）；外部开通 / 退款 / iOS 简称待确认。价格档位以 [prd §7.7](../prd.md) 为准 |
-| [article-data-model.md](design/article-data-model.md) | **句子的数据结构 v3**（`lang` + `LanguageProfile` / TTS 音色 + `article_audio`（timing 跟文件走）/ 标点作为特殊 token（`kind`+`alignIndex`）/ 难度直定 A–C / 35 个固定分类 / `grammar`+`advice` 合并 `tips` / P0–P5 迁移） | **已对齐**（plan B135 ✅）；按 **B136–B141** 分期实施 |
+| [article-data-model.md](design/article-data-model.md) | **句子的数据结构 v4（减法版）**（`lang` + 五槽 `LangProfile` / `audios` JSON 列（timing 跟音色走）/ 标点作为特殊 token（无 alignIndex）/ 难度直定 A–C / **tags 保留多值 + 内容侧受控词表** / `tips` 合并 advice+grammar / 3 期迁移） | **已对齐**（plan B135 ✅）；由 **B136–B139** 实施 |
 | [speaking-assessment.md](design/speaking-assessment.md) | **口语评测标准 v2**（四维重构 / 韵律自算 pitch / 权重标定 / 成绩单四层 / 决策模型边界） | **设计稿，未实施**；取代 [research/scoring-standard.md](research/scoring-standard.md) 的权重提案 |
 | [growth-and-energy.md](design/growth-and-energy.md) | 重定向桩 —— 成长体系与能量（历史设计） | **已归档** → [archive/design/growth-and-energy.md](archive/design/growth-and-energy.md) |
 | [reward-system.md](design/reward-system.md) | 重定向桩 —— 奖励 / 解冻卡（历史设计） | **已归档** → [archive/design/reward-system.md](archive/design/reward-system.md) |
