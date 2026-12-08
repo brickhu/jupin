@@ -26,9 +26,11 @@ import * as me from './store'
  *    · v1 → v2：服务端开始下发 `audio.timing`（逐词高亮）；
  *    · v2 → v3：新增 `challenge` / `advice`（分享标题）；
  *    · v3 → v4：老条目里 `timing` 是 `null`（管理台新增的句子从来没算过包络）——
- *      2026-12-08 服务端开始补 `levels`，不升版本的话回刷到老句子仍然是"光在呼吸"。
+ *      2026-12-08 服务端开始补 `levels`，不升版本的话回刷到老句子仍然是"光在呼吸"；
+ *    · v4 → v5：v4 抓的是「只有 levels、没有 items」的那一版 —— 随后这些句子补上了
+ *      逐词时间戳（B134），但缓存里仍是一份 `items: []`，不升版本要等 30 天才看到高亮。
  */
-const META_KEY = 'jushuo.item.meta.v4'
+const META_KEY = 'jushuo.item.meta.v5'
 const STATS_KEY = 'jushuo.item.stats.v1'
 const PART_KEY = 'jushuo.item.part.v1'
 

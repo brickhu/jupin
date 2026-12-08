@@ -48,6 +48,7 @@ import { parseRange } from '../../apps/server/src/lib/http-range'
 import { articleIdOf } from '../../packages/shared/src/article-id'
 import { stripAttribution } from '../../packages/shared/src/paragraphs'
 import { produceStandardAudio } from '../pipeline/src/lib/audio-assets'
+import { timingItemsOf } from '../pipeline/src/lib/word-timing'
 import { gradeArticles } from '../pipeline/src/lib/article-meta'
 import { buildWordInfo } from '../pipeline/src/lib/word-info'
 import type { ArticleCandidate } from '../pipeline/src/lib/article-meta'
@@ -338,24 +339,6 @@ async function adminApiUploadAudio(
   }
   if (res.ok && json.ok) return { ok: true }
   return { ok: false, error: json.error ?? 'HTTP ' + res.status + '：' + text.slice(0, 200) }
-}
-
-/**
- * ⭐ TTS 的对齐数据 → **逐词时间戳**（`articles.timing` 的 items）。
- *
- * ⚠️ 段数必须与切词一一对应（`plainWordsOf`）；对不上**宁可不传** ——
- *    错位的逐词高亮比没有更糟（`tools/dump-audio-timings.ts` 用的是同一条判断）。
- */
-function timingItemsOf(
-  text: string,
-  alignment: { segments: Array<{ start: number; end: number }> },
-): Array<{ startMs: number; endMs: number }> | null {
-  const n = plainWordsOf(text).length
-  if (n === 0 || alignment.segments.length !== n) return null
-  return alignment.segments.map((seg) => ({
-    startMs: Math.max(0, Math.round(seg.start * 1000)),
-    endMs: Math.max(0, Math.round(seg.end * 1000)),
-  }))
 }
 
 /**

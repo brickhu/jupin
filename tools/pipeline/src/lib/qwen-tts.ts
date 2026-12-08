@@ -27,7 +27,7 @@
 
 import { randomUUID } from 'node:crypto'
 import { createHash } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
@@ -73,8 +73,13 @@ function readEnv(): QwenEnv {
   return {
     key,
     url: process.env.QWEN_TTS_URL || DEFAULT_URL,
-    model: process.env.QWEN_TTS_MODEL || DEFAULT_MODEL,
+    model: modelOf(),
   }
+}
+
+/** 模型名（**不读凭据**：只读盘上缓存时也要能算缓存键，见 readCachedAlignment） */
+function modelOf(): string {
+  return process.env.QWEN_TTS_MODEL || DEFAULT_MODEL
 }
 
 /**
@@ -100,6 +105,30 @@ export function fingerprintOf(
 
 function cacheKeyOf(text: string, voice: string, instruction: string | null, model: string): string {
   return createHash('sha1').update(`${model}\n${voice}\n${instruction ?? ''}\n${text}`).digest('hex')
+}
+
+/**
+ * ⭐ **只读磁盘缓存的对齐数据**（**绝不合成、不花钱**）。
+ *
+ * 用途：已经生成过、但当时没把时间戳入库的句子 —— 对齐数据只在合成那一刻有，
+ * 之后唯一的来源就是这份缓存。命中就说明"这条音频就是由这次合成产出的"
+ * （`produceStandardAudio` 走缓存时写的就是它），时间戳与线上音频同源。
+ *
+ * @returns 命中的对齐；没有缓存就是 null（**不要**为了拿它去调引擎，那是计费动作）
+ */
+export function readCachedAlignment(
+  text: string,
+  opts: { voice: string; instruction?: string | null },
+): Alignment | null {
+  const instruction = (opts.instruction ?? '').trim() || null
+  const key = cacheKeyOf(text, opts.voice, instruction, modelOf())
+  const alignPath = resolve(CACHE_DIR, `${key}.json`)
+  if (!existsSync(alignPath)) return null
+  try {
+    return JSON.parse(readFileSync(alignPath, 'utf8')) as Alignment
+  } catch {
+    return null
+  }
 }
 
 interface WordTs {
