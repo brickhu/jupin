@@ -9,6 +9,35 @@ import { env, envError } from '../env'
 import * as schema from './schema'
 
 /**
+ * ⭐⭐ **把每条连接的会话时区钉死成 UTC**（2026-12-08：连战日历把"明天"标成已打卡）。
+ *
+ * `timezone: 'Z'` 只影响 **驱动怎么解析/序列化 DATE 字符串**，它管不到
+ * MySQL 服务端的 `CURRENT_TIMESTAMP` —— 那用的是**会话时区**。
+ *
+ * 本仓库的时间列大多是 `DATETIME DEFAULT CURRENT_TIMESTAMP(3)`（见 schema 的 createdAt）：
+ * · 本机 docker 的 MySQL 跑在 TZ=UTC 容器里 ⇒ 写进去的就是 UTC 墙上时间，没问题；
+ * · 云托管 MySQL 的 `SYSTEM` 时区是 **+08:00** ⇒ 写进去的是北京时间墙上时间，
+ *   而驱动按 `timezone:'Z'` 把它当 UTC 读出来 ⇒ 整体 +8h；
+ *   再经 `dayKey()`（+8 切自然日）⇒ **整整多出一天**：
+ *   ——「今天 8 号」的提交被算成 9 号（日历把明天标黄），
+ *   —— `lastReadDate` 变成 9 号 ⇒ `readToday=false`（首页 🔥 一直是灰的）。
+ *
+ * ⇒ 唯一稳妥的修法：连接建立时 `SET time_zone = '+00:00'`，
+ *   让服务端的 `CURRENT_TIMESTAMP` 与驱动的 `timezone:'Z'` 走同一个时区。
+ * ⚠️ 历史数据里已经被写偏 8h 的行无法自动纠正（跨天的那部分只能靠补签/重算修复）。
+ */
+function pinUtcSession(pooled: { pool: { on: (event: string, cb: (conn: unknown) => void) => void } }): void {
+  pooled.pool.on('connection', (conn) => {
+    const c = conn as { query?: (sql: string) => void }
+    try {
+      c.query?.("SET time_zone = '+00:00'")
+    } catch {
+      /* 设置失败不拦启动：下一层还有 timezone:'Z' 兜着读侧 */
+    }
+  })
+}
+
+/**
  * MySQL 连接池。
  *
  * ⚠️ timezone: 'Z' 不是可选优化 —— MySQL 的 DATETIME 不存时区，
@@ -26,6 +55,7 @@ const pool = mysql.createPool({
   bigNumberStrings: false,
 })
 
+pinUtcSession(pool)
 export const db = drizzle(pool, { schema, mode: 'default' })
 export { schema }
 
@@ -48,6 +78,7 @@ export function createDb(url: string, connectionLimit = 4, connectTimeout = 8000
     supportBigNumbers: true,
     bigNumberStrings: false,
   })
+  pinUtcSession(pooled)
   return drizzle(pooled, { schema, mode: 'default' })
 }
 
