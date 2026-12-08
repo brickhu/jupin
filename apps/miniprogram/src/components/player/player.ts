@@ -43,6 +43,7 @@
  * `state:'recorded'`），绝不上传、不轮询。
  */
 import { formatScore, plainWordsOf } from '@jushuo/shared'
+import { syllablePartsOfWord, type SyllablePart } from '../../lib/syllable-view'
 
 import { navPadTop } from '../../lib/nav'
 import { stopVoice } from '../../lib/audio/webaudio'
@@ -72,7 +73,7 @@ interface Slide {
   /** 逐词拆开（点词查释义用） */
   words: string[]
   /** 词与标点分开的渲染数据（下标与 `words` 一一对应） */
-  parts: { lead: string; word: string; trail: string }[]
+  parts: { lead: string; word: string; trail: string; syllables: SyllablePart[] }[]
   /** 词块自身左右内边距（0.15em）换算成 rpx —— 译文/播放行要跟着它缩进才对得齐 */
   insetRpx: number
   /** 句子顶部留白（rpx）—— 跟着字号走 */
@@ -1228,7 +1229,10 @@ Component({
         loading: false,
         text: info.text,
         words: info.words.length > 0 ? info.words : plainWordsOf(info.text),
-        parts: (info.words.length > 0 ? info.words : plainWordsOf(info.text)).map(splitWord),
+        parts: (info.words.length > 0 ? info.words : plainWordsOf(info.text)).map((w, i) => {
+          const p = splitWord(w)
+          return { ...p, syllables: syllablePartsOfWord(p.word, (info.wordSyllables ?? [])[i]) }
+        }),
         insetRpx: Math.round(Math.max(0, info.fontRpx) * 0.15),
         bodyTopRpx: Math.round(Math.max(0, info.fontRpx) * 0.8),
         fav: info.fav,

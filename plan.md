@@ -1161,12 +1161,14 @@
   **做完的标志**：`audio` 接口形状不变、timing 与回填前逐字段一致；全库难度都是合法标签；
   `pnpm check` 绿；删列的迁移有备份/回滚说明。
 
-- [x] **B143** **录音面板：按音节显示句子（首字母 accent + `·` 分隔）**
-  （用户 2026-12-08：`absolutely → a·b solute ly`，每个音节首字母亮；单音节词就是首字母亮）
+- [x] **B143** **录音面板：按音节显示句子（每个音节首字母 accent，不加分隔符）**
+  （用户 2026-12-08：`absolutely → absolutely`，每个音节首字母亮；单音节词就是首字母亮。
+  ⚠️ 第一版加了「·」分隔，用户明确不要 —— 词形保持原样）
   · 用 `ArticleWordItem.syllables`（拼写分块，拼回去必须等于原词）；缺失/对不上 ⇒ 整词一块；
-  · 只改**录音中**的句子显示（首页 / 播放器两条录音入口共用 recorder）；
+  · 只改**录音中**的句子显示：首页整屏 recording 态（`player.wxml` 的词块）+
+    竞技场录音面板（`recorder.wxml`，其 chrome=true 的那条路）；
   · 音节切分是纯函数（`lib/syllable-view.ts`）+ 单测；不改 `text`、不参与评分。
-  **做完的标志**：录音面板显示 `ab · solute · ly` 且每个音节首字母 accent 色；单音节 `a`re；
+  **做完的标志**：录音态显示 `absolutely` 且每个音节首字母 accent 色、无分隔符；单音节 `are`；
   `pnpm --filter @jushuo/miniprogram build` 绿。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是

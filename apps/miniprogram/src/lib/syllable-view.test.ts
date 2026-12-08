@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { syllablePartsOf } from './syllable-view'
+import { syllablePartsOf, syllablePartsOfWord } from './syllable-view'
 
 describe('syllablePartsOf —— 录音面板的音节切分', () => {
   it('多音节：每个音节各取首字母（absolutely → a / s / l）', () => {
@@ -30,5 +30,18 @@ describe('syllablePartsOf —— 录音面板的音节切分', () => {
   it('纯标点 / 空词也不炸', () => {
     expect(syllablePartsOf(',', [','])).toEqual([{ pre: ',', lead: '', rest: '' }])
     expect(syllablePartsOf('')).toEqual([{ pre: '', lead: '', rest: '' }])
+  })
+})
+
+describe('syllablePartsOfWord —— 播放器 token（词已与标点拆开）', () => {
+  it('分块里的尾部标点要裁掉（disagree + [dis, agree,]）', () => {
+    const parts = syllablePartsOfWord('disagree', ['dis', 'agree,'])
+    expect(parts.map((p) => p.lead)).toEqual(['d', 'a'])
+    expect(parts.map((p) => p.pre + p.lead + p.rest).join('')).toBe('disagree')
+  })
+
+  it('定位不到 / 拼不全 ⇒ 整词一块', () => {
+    expect(syllablePartsOfWord('hello', ['he', 'lo'])).toEqual([{ pre: '', lead: 'h', rest: 'ello' }])
+    expect(syllablePartsOfWord('word')).toEqual([{ pre: '', lead: 'w', rest: 'ord' }])
   })
 })

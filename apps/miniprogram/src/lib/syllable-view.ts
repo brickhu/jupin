@@ -38,3 +38,31 @@ export function syllablePartsOf(text: string, syllables?: readonly string[] | nu
   const safe = chunks.length > 0 && chunks.join('') === word ? chunks : [word]
   return safe.map(splitSyllable)
 }
+
+/**
+ * 同上，但 `core` 是**去掉首尾标点后的词**（播放器把 `disagree,` 拆成
+ * `lead='' / word='disagree' / trail=','`）。
+ *
+ * ⚠️ 分块里带的标点（`['dis','agree,']`）要在这里裁掉，否则会与 trail 重复。
+ * 做法：在拼回去的整串里定位 core，再按原分块边界切出重叠部分。
+ * 定位不到 / 拼不全 ⇒ 整词一块（与 `syllablePartsOf` 同一条兜底）。
+ */
+export function syllablePartsOfWord(core: string, syllables?: readonly string[] | null): SyllablePart[] {
+  const word = String(core ?? '')
+  const chunks = (syllables ?? []).map((s) => String(s ?? '')).filter((s) => s !== '')
+  if (chunks.length === 0) return [splitSyllable(word)]
+  const joined = chunks.join('')
+  const start = joined.indexOf(word)
+  if (start < 0) return [splitSyllable(word)]
+  const end = start + word.length
+  const sliced: string[] = []
+  let off = 0
+  for (const chunk of chunks) {
+    const s = Math.max(start, off)
+    const e = Math.min(end, off + chunk.length)
+    if (e > s) sliced.push(joined.slice(s, e))
+    off += chunk.length
+  }
+  if (sliced.length === 0 || sliced.join('') !== word) return [splitSyllable(word)]
+  return sliced.map(splitSyllable)
+}
