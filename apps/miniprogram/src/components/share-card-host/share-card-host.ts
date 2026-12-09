@@ -46,6 +46,25 @@ function newScratch(): Scratch {
   }
 }
 
+/** 把临时文件复制到 USER_DATA_PATH 下的稳定路径（系统分享面板只认稳定的本地文件） */
+async function copyToUserData(src: string): Promise<string> {
+  const dest = wx.env.USER_DATA_PATH + '/share-card-latest.jpg'
+  const fs = wx.getFileSystemManager()
+  /** ⚠️ 必须先等 unlink 结束再 copyFile：并行的话 unlink 可能把刚复制好的新文件删掉 */
+  await new Promise<void>((resolve) => {
+    fs.unlink({ filePath: dest, success: () => resolve(), fail: () => resolve() })
+  })
+  await new Promise<void>((resolve, reject) => {
+    fs.copyFile({
+      srcPath: src,
+      destPath: dest,
+      success: () => resolve(),
+      fail: (e) => reject(new Error(e?.errMsg || '分享卡文件复制失败')),
+    })
+  })
+  return dest
+}
+
 /** 本地文件大小（不是图片解码，只查字节数） */
 function statSize(filePath: string): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -173,10 +192,13 @@ Component({
       const tempFilePath = await new Promise<string>((resolve, reject) => {
         wx.canvasToTempFilePath({
           canvas: s.canvas as unknown as WechatMiniprogram.Canvas,
-          /** 导出尺寸按 backing store 给，避免某些基础库按 CSS 尺寸导出一张糊图 */
-          destWidth: SHARE_CARD_W * s.dpr,
-          destHeight: SHARE_CARD_H * s.dpr,
-          fileType: 'png',
+          /**
+           * ⚠️ 不传 destWidth / destHeight：真机上带这两个参数导出过坏图。
+           *    让 API 用画布自己的 backing store（1500×2000）导出是最稳的。
+           * ⚠️ 用 jpg 而不是 png：系统分享面板对 canvas 导出的 PNG 偶发不认；
+           *    卡片本身是白底，JPEG 没有透明损失。
+           */
+          fileType: 'jpg',
           quality: 1,
           success: (r) => resolve(r.tempFilePath),
           fail: (e) => reject(new Error(e?.errMsg || '导出图片失败')),
@@ -184,17 +206,21 @@ Component({
       })
 
       /**
-       * ⚠️⚠️ **导出后必须验一遍文件**（真机踩过）：
-       *    canvas 在离屏 / 未渲染时，`canvasToTempFilePath` 仍会 success，
-       *    但返回的是一张坏图 —— 系统分享面板里显示破图，用户点保存也存不了。
+       * ⚠️⚠️ **导出后必须验一遍文件，并复制到 USER_DATA_PATH**（真机踩过）：
+       *    · canvas 在离屏 / 未渲染时，`canvasToTempFilePath` 仍会 success，
+       *      但返回的是一张坏图 —— 系统分享面板里显示破图，用户点保存也存不了；
+       *    · canvas 的 temp 路径交给微信系统分享面板时也可能拿不到（面板破图），
+       *      复制到 `USER_DATA_PATH` 下的稳定文件最稳。
        *    ⇒ 先查文件大小，再让图片解码器真的解一次；任一步失败都按"导出失败"抛，
        *      页面会弹「暂时不能分享」，而不是把坏图交给微信。
        */
-      const size = await statSize(tempFilePath)
+      const stable = await copyToUserData(tempFilePath)
+      const size = await statSize(stable)
       if (size < 1000) throw new Error('分享卡导出为空（图片只有 ' + size + ' 字节）')
-      const dims = await imageSize(tempFilePath)
+      const dims = await imageSize(stable)
       if (!dims.width || !dims.height) throw new Error('分享卡图片解不开')
-      return tempFilePath
+      console.info('[share] 分享卡导出：' + stable + ' · ' + size + 'B · ' + dims.width + 'x' + dims.height)
+      return stable
     },
   },
 })
