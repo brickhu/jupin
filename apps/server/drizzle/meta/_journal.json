@@ -624,6 +624,13 @@
       "when": 1796719386614,
       "tag": "0089_conscious_deathbird",
       "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "5",
+      "when": 1796840496667,
+      "tag": "0090_same_silver_sable",
+      "breakpoints": true
     }
   ]
 }

@@ -19,65 +19,67 @@ import {
 const w = (score: number, dp?: 'omission' | 'mispronunciation' | 'insertion' | 'repetition') => ({ score, ...(dp ? { dp } : {}) })
 const same = (score: number, n: number) => Array.from({ length: n }, () => w(score))
 
-describe('scoreSentence —— 四维直接取引擎、按行业权重累计', () => {
+describe('scoreSentence —— 发音 0.6 / 流利 0.2 / 词汇 0.1 / 完整 0.1', () => {
   it('没有词 → null（调用方退回引擎总分，不要给 0 分）', () => {
     expect(sentenceScore([])).toBeNull()
   })
 
-  it('⭐ 四维**就是引擎给的那四个数**（不再二次汇总）', () => {
-    const r = scoreSentence(same(90, 10), { accuracy: 88, fluency: 77, standard: 66, integrity: 55 })
+  it('⭐ 发音/流利/完整取引擎；词汇取词分均值', () => {
+    const r = scoreSentence([w(90), w(80), w(70)], { accuracy: 88, fluency: 77, standard: 66, integrity: 55 })
     expect(r?.accuracy).toBe(88)
     expect(r?.fluency).toBe(77)
-    expect(r?.prosody).toBe(66)
     expect(r?.completeness).toBe(55)
+    expect(r?.vocabulary).toBe(80)
   })
 
-  it('⭐ 权重：准确 40 / 语调 25 / 流利 25 / 完整 10，和为 1', () => {
-    expect(SCORE_WEIGHTS.accuracy).toBe(0.4)
-    expect(SCORE_WEIGHTS.prosody).toBe(0.25)
-    expect(SCORE_WEIGHTS.fluency).toBe(0.25)
+  it('⭐ 权重：发音 60 / 流利 20 / 词汇 10 / 完整 10，和为 1', () => {
+    expect(SCORE_WEIGHTS.accuracy).toBe(0.6)
+    expect(SCORE_WEIGHTS.fluency).toBe(0.2)
+    expect(SCORE_WEIGHTS.vocabulary).toBe(0.1)
     expect(SCORE_WEIGHTS.completeness).toBe(0.1)
-    expect(SCORE_WEIGHTS.accuracy + SCORE_WEIGHTS.prosody + SCORE_WEIGHTS.fluency + SCORE_WEIGHTS.completeness).toBeCloseTo(1, 8)
+    expect(SCORE_WEIGHTS.accuracy + SCORE_WEIGHTS.fluency + SCORE_WEIGHTS.vocabulary + SCORE_WEIGHTS.completeness).toBeCloseTo(1, 8)
   })
 
-  it('⭐ 加权算例：40×acc + 25×std + 25×flu + 10×int', () => {
-    const r = scoreSentence(same(50, 5), { accuracy: 100, standard: 50, fluency: 50, integrity: 100 })
-    // 0.4×100 + 0.25×50 + 0.25×50 + 0.1×100 = 40 + 12.5 + 12.5 + 10 = 75
-    expect(r?.score).toBe(75)
+  it('⭐ 加权算例：60×发音 + 20×流利 + 10×词汇 + 10×完整', () => {
+    const r = scoreSentence(same(50, 5), { accuracy: 100, fluency: 50, integrity: 100 })
+    // 0.6×100 + 0.2×50 + 0.1×50 + 0.1×100 = 60 + 10 + 5 + 10 = 85
+    expect(r?.score).toBe(85)
   })
 
-  it('⭐⭐ 分数只由引擎四维决定 —— 词级分的分布不再影响总分（每个信号只用一次）', () => {
-    const dims = { accuracy: 80, standard: 80, fluency: 80, integrity: 100 }
+  it('⭐⭐ 词级分布通过「词汇」进入总分（不再是完全无关）', () => {
+    const dims = { accuracy: 80, fluency: 80, integrity: 100 }
     const flat = scoreSentence(same(80, 10), dims)
     const spiky = scoreSentence([...same(95, 9), w(20)], dims)
-    expect(spiky?.score).toBe(flat?.score)
+    // 词汇 80 vs 87.5，差 7.5 × 0.1 = 0.75
+    expect(spiky?.score).toBeGreaterThan(flat?.score ?? 0)
+    expect((spiky?.score ?? 0) - (flat?.score ?? 0)).toBeCloseTo(0.75, 5)
   })
 
-  it('拿不到引擎四维时用词级分兜底（不崩、不给 0）', () => {
+  it('拿不到引擎分时用词级分兜底（不崩、不给 0）', () => {
     const r = scoreSentence(same(90, 11), {})
     expect(r?.score).toBeGreaterThan(80)
   })
 
-  it('⭐ weakness = 最差的那个词（只给诊断用，不参与加权）', () => {
-    const r = scoreSentence([...same(90, 10), w(20)], { accuracy: 90, standard: 90, fluency: 90 })
+  it('⭐ weakness = 最差的那个词；wordCorrect = 绿词率（只做诊断/排序）', () => {
+    const r = scoreSentence([...same(90, 10), w(20)], { accuracy: 90, fluency: 90 })
     expect(r?.weakness).toBe(20)
     expect(r?.wordCorrect).toBeCloseTo((10 / 11) * 100, 0)
   })
 
-  it('⭐ 分值一律保留一位小数（排行要靠它拉开并列）', () => {
+  it('⭐ 原始总分保留 5 位小数，展示仍是一位小数', () => {
     for (const v of [0, 1, 33.3, 66.6, 99.9, 100]) {
       const r = scoreSentence(same(v, 7), {})
       const score = r?.score as number
       expect(score).toBeGreaterThanOrEqual(0)
       expect(score).toBeLessThanOrEqual(100)
-      expect(Math.round(score * 10)).toBeCloseTo(score * 10, 8)
+      expect(Math.round(score * 100000)).toBeCloseTo(score * 100000, 5)
       expect(formatScore(score)).toMatch(/^\d+\.\d$/)
     }
   })
 
   it('分项都在 0–100 之间（展示用）', () => {
     const r = scoreSentence(same(50, 5), { accuracy: 50, fluency: 50, standard: 50, integrity: 50 })
-    for (const k of ['prosody', 'weakness', 'accuracy', 'fluency', 'completeness'] as const) {
+    for (const k of ['weakness', 'accuracy', 'fluency', 'vocabulary', 'completeness'] as const) {
       expect(r?.[k]).toBeGreaterThanOrEqual(0)
       expect(r?.[k]).toBeLessThanOrEqual(100)
     }
@@ -136,7 +138,7 @@ describe('diagnose —— 规则生成的诊断', () => {
   })
 
   it('最差的词 < 60 → 单独一条，带读不准的音', () => {
-    const d = diagnose([word('the', 92), word('thought', 42, { badPhones: ['th'] })], {}, { prosody: 90, accuracy: 90 })
+    const d = diagnose([word('the', 92), word('thought', 42, { badPhones: ['th'] })], {}, { vocabulary: 90, accuracy: 90 })
     const hit = d.find((x) => x.code === 'WORST_WORD')
     expect(hit?.evidence).toContain('42')
     expect(hit?.evidence).toContain('/th/')
@@ -146,7 +148,7 @@ describe('diagnose —— 规则生成的诊断', () => {
     const d = diagnose(
       [word('predict', 77.8, { badPhones: ['ih'] }), word('the', 78.3, { badPhones: ['ax'] })],
       {},
-      { prosody: 95, accuracy: 100 },
+      { vocabulary: 95, accuracy: 100 },
     )
     const hit = d.find((x) => x.code === 'BAD_PHONE')
     expect(hit?.evidence).toContain('predict')
@@ -160,7 +162,7 @@ describe('diagnose —— 规则生成的诊断', () => {
         { word: 'to', score: 90, startMs: 1401, endMs: 1500 },
       ],
       { longestGapMs: 401 },
-      { prosody: 90, accuracy: 90 },
+      { vocabulary: 90, accuracy: 90 },
     )
     const hit = d.find((x) => x.code === 'LONG_GAP')
     expect(hit?.title).toContain('way')
@@ -170,7 +172,7 @@ describe('diagnose —— 规则生成的诊断', () => {
     const d = diagnose(
       [word('a', 40), word('b', 0, { dp: 'omission' }), word('c', 0, { dp: 'omission' }), word('d', 70, { dp: 'mispronunciation' })],
       {},
-      { prosody: 40, accuracy: 40 },
+      { vocabulary: 40, accuracy: 40 },
     )
     expect(d.length).toBeLessThanOrEqual(3)
   })

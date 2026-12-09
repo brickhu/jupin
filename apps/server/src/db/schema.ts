@@ -517,17 +517,17 @@ export const submissions = mysqlTable('submissions', {
    */
   attempts: int('attempts').notNull().default(0),
   /**
-   * ⭐ 总分 0–100，**保留一位小数**。
+   * ⭐ 总分 0–100，**原始值保留 5 位小数**（展示时统一 1 位）。
    *
    * ⚠️⚠️ 为什么不用整数：这是个排行产品，整数分会让大量人卡在同一个分上，
    *    名次只能靠与朗读无关的顺序（谁先提交）决定 —— 而用户看到的是
-   *    「我 78 分第 9 名、他也 78 分第 9 名」。一位小数把并列砍掉一大半。
+   *    「我 78.12345 分第 9 名、他也 78.12345 分第 9 名」。5 位小数把并列砍掉一大半。
    * ⚠️ 用 DECIMAL 而不是 FLOAT：分数要参与比较与并列判定，
    *    浮点的表示误差会让"看起来相等"的两个分在某些位上不相等。
    * ⚠️ drizzle 读 DECIMAL 回来是**字符串**，用之前必须 Number() ——
    *    tsconfig 会逼着你处理（这也是选它的副作用，好处是不会静默当成数字用）。
    */
-  score: decimal('score', { precision: 5, scale: 1 }),
+  score: decimal('score', { precision: 8, scale: 5 }),
   /**
    * ⚠️⚠️ 这里**曾经有一列 `is_conquered`**，已删除（迁移 0034）。
    *
@@ -901,9 +901,9 @@ export const participations = mysqlTable('participations', {
   /** 已出分的挑战次数（与参与人数同一口径） */
   attempts: int('attempts').notNull(),
   /** 我在这一句上的最高分 —— **进榜的那个数** */
-  bestScore: decimal('best_score', { precision: 5, scale: 1 }).notNull(),
+  bestScore: decimal('best_score', { precision: 8, scale: 5 }).notNull(),
   /** 最低分（参与场次列表展示用） */
-  worstScore: decimal('worst_score', { precision: 5, scale: 1 }).notNull(),
+  worstScore: decimal('worst_score', { precision: 8, scale: 5 }).notNull(),
 
   /**
    * ⭐⭐ **这一句上累计赚到的饼干**（与 `users.cookies` 同一套口径）——

@@ -1,50 +1,25 @@
 /**
- * ⭐ 一句话的总分 —— 权重来自**校准实验**，不是拍的。
+ * ⭐ 一句话的总分（2026-12-10 定）：
  *
- * 依据：docs/research/scoring-standard.md（同一句的母语级 TTS vs 8 段真实录音）
+ *   发音 0.6  +  流利 0.2  +  词汇 0.1  +  完整 0.1
  *
- * ══════════════════════════════════════════════════════════════════
- * 实测「母语级 − 学习者」的差距（差距越大越能区分好坏）：
- *
- *   standard（韵律） 48.4  ⭐ 最强 —— 而讯飞只给它 0.1 权重
- *   最差词          44.3  ⭐ 词级里最强的不是平均，是**最差的那个**
- *   accuracy        26.1
- *   fluency         21.8
- *   词均            15.5
- *   integrity        2.1  ← 能读完的人几乎恒为 100，只配当门槛
- *
- * 行业口径也是这么分的：雅思把「发音（含语调重音）」给 25%；
- * Azure 把 Prosody（重音/语调/语速/节奏）单列一维。
- * 讯飞的 (0.6×acc + 0.3×flu + 0.1×std) 恰恰把最能区分的排在最后。
- * ══════════════════════════════════════════════════════════════════
+ * · 发音 / 流利 / 完整：直接取引擎的句子级 accuracy / fluency / integrity；
+ * · 词汇：所有单词分数之和 / 单词数（不是绿词率，绿词率只做并列排序键）；
+ * · 原始分保留 **5 位小数**（给排行榜拉开并列），展示时统一 1 位。
  *
  * ⚠️ 纯函数、零依赖：这类规则最容易错在边界上，必须能在 Node 里逐条钉住
  *    （见 scoring.test.ts）。
  */
 import { WORD_GREEN_LINE, WORD_RED_LINE } from './constants/index'
 
-/**
- * ⭐ 四维权重（2026-12-04 定）—— **四个数直接取引擎的，只在这里定比例**。
- *
- * 依据（行业惯例 + 我们自己的校准实验，见 docs/research/scoring-standard.md）：
- *   · 雅思口语四维各 25%；Azure / PTE 这类朗读测评里「准确 + 流利」是主体，
- *     「自然度（Prosody）」单列 20–25%；
- *   · 朗读场景下**准确**最客观、最可复核，给它 40%。
- *
- * ⚠️⚠️ 2026-12-04 之前那份「韵律 0.20 / 短板 0.25 / 准确 0.30 …」已经作废：
- *    它把同一个信号（词级分 + dp）汇总了三次（引擎 accuracy、我们的词级平均、
- *    短板里的最差词），属于重复计扣。现在**每个信号只出现一次**。
- * ⚠️ 封顶（`总分 ≤ 词准确度 + 12` 与错词递减封顶）也一并取消 ——
- *    「乱读 / 中英混读」改由**有效性拦截**处理（见 checkValidity），不再靠扣分。
- */
 export const SCORE_WEIGHTS = {
-  /** 准确 = 引擎 accuracy_score（每个词读得准不准） */
-  accuracy: 0.4,
-  /** 语调 = 引擎 standard_score（重音 / 连读 / 语调的混合量） */
-  prosody: 0.25,
-  /** 流利 = 引擎 fluency_score（是否一气呵成） */
-  fluency: 0.25,
-  /** 完整 = 引擎 integrity_score（读全了没有） */
+  /** 发音 = 引擎 accuracy_score / 有道 pronunciation */
+  accuracy: 0.6,
+  /** 流利 = 引擎 fluency_score / 有道 fluency */
+  fluency: 0.2,
+  /** 词汇 = 所有词分之和 / 词数 */
+  vocabulary: 0.1,
+  /** 完整 = 引擎 integrity_score / 有道 integrity */
   completeness: 0.1,
 } as const
 
@@ -78,19 +53,16 @@ export interface SentenceSignals {
 export type ScoreParts = Omit<ScoreBreakdown, 'score'>
 
 export interface ScoreBreakdown {
-  /** 最终分（0–100 整数） */
+  /** 最终分（0–100，原始值保留 5 位小数） */
   score: number
-  /** 五个分项，各自 0–100 —— 给诊断/展示用 */
-  prosody: number
-  weakness: number
+  /** 四个计分项，各自 0–100 —— 给诊断/展示用 */
   accuracy: number
   fluency: number
+  vocabulary: number
   completeness: number
-  /**
-   * ⭐ **读准率**（绿词占比，0–100）—— 用户 2026-12-02 的问题暴露了
-   *    「完整度」几乎恒为 100（正常读完就是满的），没有区分度；
-   *    读准率才是每个用户都不同的那一项。
-   */
+  /** 最差的那个词 —— 只给诊断用，不参与加权 */
+  weakness: number
+  /** 读准率（绿词占比，0–100）—— 榜单并列时的排序键，不参与总分 */
   wordCorrect: number
   /** 被门槛压下来的原因（空数组 = 没触发） */
   gates: string[]
@@ -129,32 +101,32 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
   const greenRatio = green / scores.length
 
   /**
-   * ⭐ 四个维度**直接取引擎的数**，不再二次汇总。
-   *
-   * 缺某个字段时退回词级均值 —— 那是「引擎没给这一维」的兜底，
-   * 不是「给 0 分」（0 分会被理解成「这一维烂到底」）。
+   * 四个计分项：
+   * · accuracy / fluency / completeness 直接取引擎的句子级；
+   * · vocabulary 是**词分均值**（sum / 词数），不是绿词率。
+   * 缺引擎字段时用词均值兜底，避免把「没拿到」当成 0 分。
    */
   const accuracy = clamp100(signals.accuracy ?? mean)
-  const prosody = clamp100(signals.standard ?? mean)
   const fluency = clamp100(signals.fluency ?? mean)
+  const vocabulary = clamp100(mean)
   const completeness = clamp100(signals.integrity ?? 100)
 
   const score = clamp100(
     SCORE_WEIGHTS.accuracy * accuracy +
-      SCORE_WEIGHTS.prosody * prosody +
       SCORE_WEIGHTS.fluency * fluency +
+      SCORE_WEIGHTS.vocabulary * vocabulary +
       SCORE_WEIGHTS.completeness * completeness,
   )
 
   return {
-    score: round1(score),
-    prosody: round1(prosody),
+    score: round5(score),
     accuracy: round1(accuracy),
     fluency: round1(fluency),
+    vocabulary: round5(vocabulary),
     completeness: round1(completeness),
-    /** ⭐ 最差的那个词 —— **只给诊断用**，不参与加权（避免和 accuracy 重复计扣） */
+    /** ⭐ 最差的那个词 —— **只给诊断用**，不参与加权 */
     weakness: round1(Math.min(...scores)),
-    /** ⭐ 读准率（绿词占比）—— 只给诊断/展示用 */
+    /** ⭐ 读准率（绿词占比）—— 只给并列排序/展示用 */
     wordCorrect: round1(greenRatio * 100),
     gates: [],
   }
@@ -217,7 +189,7 @@ const MAX_DIAGNOSIS = 3
 export function diagnose(
   words: DiagnosableWord[],
   signals: SentenceSignals = {},
-  parts: Pick<ScoreBreakdown, 'prosody' | 'accuracy'> = { prosody: 100, accuracy: 100 },
+  parts: Pick<ScoreBreakdown, 'vocabulary' | 'accuracy'> = { vocabulary: 100, accuracy: 100 },
 ): Diagnosis[] {
   const out: Diagnosis[] = []
   const named = (list: DiagnosableWord[]) => list.slice(0, 3).map((w) => w.word).join('、')
@@ -317,12 +289,12 @@ export function diagnose(
     }
   }
 
-  if (parts.prosody < 70) {
+  if (parts.vocabulary < 70) {
     out.push({
-      code: 'FLAT_PROSODY',
-      title: '语调偏平',
-      evidence: `语调 ${formatScore(parts.prosody)} 分`,
-      advice: '重音落在实词上，句末自然降下来，不要一路平着念',
+      code: 'LOW_VOCABULARY',
+      title: '有些词读得不够准',
+      evidence: `词汇 ${formatScore(parts.vocabulary)} 分`,
+      advice: '先逐词跟读，把每个词的音读完整，再连成句',
     })
   }
 
@@ -349,6 +321,11 @@ export function diagnose(
  */
 export function round1(v: number): number {
   return Math.round(v * 10) / 10
+}
+
+/** 原始分保留 5 位小数（排行用）；展示仍走 formatScore 的 1 位 */
+export function round5(v: number): number {
+  return Math.round(v * 100000) / 100000
 }
 
 /**

@@ -302,12 +302,12 @@ export const CookieAwardViewSchema = z
 
 export const ScorePartsSchema = z
   .object({
-    prosody: z.number(),
-    weakness: z.number(),
     accuracy: z.number(),
     fluency: z.number(),
+    vocabulary: z.number(),
     completeness: z.number(),
-    /** ⭐ 读准率（绿词占比，0–100） */
+    weakness: z.number(),
+    /** ⭐ 读准率（绿词占比，0–100）—— 榜单并列排序用 */
     wordCorrect: z.number(),
     gates: z.array(z.string()),
   })

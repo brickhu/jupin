@@ -147,9 +147,9 @@ export async function getRank(articleId: string, userId: number): Promise<RankIn
     .limit(1)
   if (!mine) return { rank: 0, participantCount: 0, beatenCount: 0, gapToPrev: null }
 
-  // ⚠️ DECIMAL 读回来是字符串；比较时用 toFixed(1) 归一成 decimal(5,1) 的写法，
+  // ⚠️ DECIMAL 读回来是字符串；比较时用 toFixed(5) 归一成 decimal(8,5) 的写法，
   //    免得 '78.5' 与 78.5 在 SQL 里出现意料之外的形态
-  const myBest = Number(mine.best).toFixed(1)
+  const myBest = Number(mine.best).toFixed(5)
   /** ⚠️ 已确认的行一定有 reachedAt（没确认的行被 confirmedParticipation 排除了） */
   const myReached = mine.reachedAt as Date
 
@@ -260,7 +260,7 @@ export async function getLeaderboardAround(
     .limit(1)
   if (!mine) return []
 
-  const myBest = Number(mine.best).toFixed(1)
+  const myBest = Number(mine.best).toFixed(5)
   /** ⚠️ 已确认的行一定有 reachedAt（没确认的行被 confirmedParticipation 排除了） */
   const myReached = mine.reachedAt as Date
 

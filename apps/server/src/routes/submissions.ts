@@ -453,7 +453,7 @@ submissionsRoutes.openapi(submitRoute, async (c) => {
           status: 'scored',
           /** ⭐ 'infinite' = 无限能量包生效期：这一把没扣能量、也没有流水 */
           energyState: charged === 'infinite' ? 'infinite' : 'charged',
-          score: computed.score.toFixed(1),
+          score: computed.score.toFixed(5),
           audioBytes: computed.audioBytes,
           audioDurationMs: computed.audioDurationMs,
           wordScores: computed.result.words ? JSON.stringify(computed.result.words) : null,

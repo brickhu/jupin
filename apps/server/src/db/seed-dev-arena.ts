@@ -227,7 +227,7 @@ async function main(): Promise<void> {
         scheduleDate: date,
         status: 'scored',
         // ⚠️ DECIMAL 列要字符串（见 schema 里的说明）
-        score: Number(score).toFixed(1),
+        score: Number(score).toFixed(5),
         // ⚠️ 攻克 = 出分即可（85 分线已废除）—— 它由 status='scored' 表达，
         //    不再单独写一列（is_conquered 已删，迁移 0034）
         // ⚠️ 第三个参数是幂等键（attemptId）不是时间戳，见 services/audio-key.ts

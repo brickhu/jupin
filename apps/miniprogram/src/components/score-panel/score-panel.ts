@@ -19,7 +19,7 @@ import { renderWordColors } from '../../lib/word-colors'
  * ⭐ **饼干小字**（`lib/cookie-note.ts`，prd §7.6）挂在「更新」那句尾巴上：
  *    拿到（earned > 0）⇒「，🍪 + N」；没拿到 ⇒ 整块不渲染（**永不出现「0 🍪」**）。
  *
- * ⭐ **其余完全一样** —— 尤其是**五维与逐词高亮两态都要有**：
+ * ⭐ **其余完全一样** —— 尤其是**四个分项与逐词高亮两态都要有**：
  *    设计稿里"保留"那张漏画了逐词，那是设计稿不严谨（用户明确过）。
  *
  * ## ⚠️⚠️ 它与「确认」是两件事
@@ -28,12 +28,12 @@ import { renderWordColors } from '../../lib/word-colors'
  * 用户随时可以**再点一次**把面板叫回来（prd §7.2：这两者不耦合）。
  * ⭐ **只有按了「确认」才算数** —— 那一下才写参与记录、才清语音（服务端 confirm）。
  *
- * ## 五维与逐词都来自公共 lib
+ * ## 四个分项与逐词都来自公共 lib
  *
  * ⚠️ 绝不能在这里另写一份渲染口径：「lib/score-parts.ts」 与 「lib/word-colors.ts」
  *    是「我的挑战」列表与本面板**共用**的那一份。
- *    ⚠️ 尤其**不要拿引擎那四维**（accuracy/fluency/standard/integrity）顶替五维 ——
- *       总分不按它们等权算，摆在一起用户对不上（"我准确度 91，为什么总分 85"）。
+ *    ⚠️ 尤其**不要拿引擎那四维**（accuracy/fluency/standard/integrity）顶替这四个分项 ——
+ *       总分口径是 0.6 发音 + 0.2 流利 + 0.1 词汇 + 0.1 完整，摆在一起用户能对上。
  */
 /**
  * ⚠️ **差值的写法**：整数不显示 `.0` —— 用户给的两张图上写的是「超越前高**5**分」，
@@ -54,7 +54,7 @@ Component({
     score: { type: Number, value: 0 },
     /** 前高（< 0 = 没有前高，这是第一次） */
     previousBest: { type: Number, value: -1 },
-    /** 五个分项（服务端 SubmitResponse.parts） */
+    /** 四个分项（服务端 SubmitResponse.parts） */
     parts: { type: Object },
     /** 参考原文 —— 逐词上色要用 */
     text: { type: String, value: '' },

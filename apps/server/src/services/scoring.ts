@@ -475,7 +475,7 @@ void previousBest
         // ⭐ 能量**结算**：打分成功 → 受理时锁住的那 2 点变成实扣
         energyState: 'charged',
         // ⚠️ DECIMAL 列要字符串（见 schema 里的说明）；数值本身是一位小数
-        score: score.toFixed(1),
+        score: score.toFixed(5),
         // ⚠️ 归一化后字节数/时长变了，必须一起写回来
         audioBytes,
         audioDurationMs,
