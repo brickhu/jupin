@@ -5,7 +5,8 @@ import type { ShareCardModel } from './share-card'
 
 function fakeCtx() {
   const fills: { w: number; h: number; color: string }[] = []
-  const texts: { text: string; color: string }[] = []
+  const texts: { text: string; color: string; font: string; x: number; y: number; alpha: number }[] = []
+  const draws: { x: number; y: number; w: number; h: number }[] = []
   const ctx = {
     font: '',
     fillStyle: '#000',
@@ -32,14 +33,16 @@ function fakeCtx() {
     stroke: vi.fn(),
     save: vi.fn(),
     restore: vi.fn(),
-    fillText: vi.fn((text: string) => {
-      texts.push({ text, color: String(ctx.fillStyle) })
+    fillText: vi.fn((text: string, x: number, y: number) => {
+      texts.push({ text, color: String(ctx.fillStyle), font: ctx.font, x, y, alpha: ctx.globalAlpha })
     }),
     measureText: vi.fn((text: string) => ({ width: String(text).length * 16 })),
     createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
-    drawImage: vi.fn(),
+    drawImage: vi.fn((_img: unknown, x: number, y: number, w?: number, h?: number) => {
+      draws.push({ x, y, w: w ?? 0, h: h ?? 0 })
+    }),
   }
-  return { ctx: ctx as unknown as ShareCanvasContext, fills, texts }
+  return { ctx: ctx as unknown as ShareCanvasContext, fills, texts, draws }
 }
 
 const MODEL: ShareCardModel = {
@@ -56,7 +59,7 @@ const MODEL: ShareCardModel = {
   translation: '悲观的人把机会弄成困难。',
   bg: '#ffe8cc',
   fg: '#2b132c',
-  footer: ['朗读英文励志短句，', 'AI测评，挑战上榜'],
+  footer: ['听读英文扎心短句，', 'AI测评，挑战上榜'],
   voiceOpen: false,
   participationId: '0123456789abcdef01234567',
   articleId: 'a1b2c3d4e5f60718',
@@ -72,7 +75,8 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     drawShareCard(ctx, MODEL, { avatar: null, qr: null })
     /** 整张底就是 theme 背景色，没有渐变 / 白色过渡 */
     expect(fills[0]).toMatchObject({ w: SHARE_CARD_W, h: SHARE_CARD_H, color: MODEL.bg })
-    expect(texts.some((t) => t.text === '89.7')).toBe(true)
+    expect(texts.some((t) => t.text === '89')).toBe(true)
+    expect(texts.some((t) => t.text === '.7')).toBe(true)
     /** 原来绿 / 橙的词，现在与其他词一样用 theme 文字色 */
     const words = ['A', 'pessimist', 'makes', 'difficulties', 'opportunities']
     const colored = texts.filter((t) => words.includes(t.text))
@@ -83,6 +87,32 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     expect(texts.some((t) => t.text === '悲观的人把机会弄成困难。')).toBe(true)
     /** 小程序码还没取到 ⇒ 画占位，不能空着（用户要知道那里会有一张码） */
     expect(texts.some((t) => t.text === '小程序码')).toBe(true)
+  })
+
+  it('⭐ 640×1080 稿的尺寸 / 间距 / 字号 / 二维码位置（2026-12-09）', () => {
+    const { ctx, texts, draws } = fakeCtx()
+    drawShareCard(ctx, MODEL, {
+      avatar: null,
+      qr: { width: 430, height: 430, src: 'qr', onload: null, onerror: null },
+    })
+
+    /** 左右边距 56：头像左边、原文左边、底部文案左边都对齐 56 */
+    expect(texts.find((t) => t.text === 'fei')?.x).toBe(136)
+    expect(texts.find((t) => t.text === 'A')?.x).toBe(56)
+    expect(texts.find((t) => t.text === '听读英文扎心短句，')?.x).toBe(56)
+
+    /** 分数整数 40 / 小数 34；昵称 24；原文 40；译文 24 / 50%；底栏 24 */
+    expect(texts.find((t) => t.text === '89')?.font).toContain('40px')
+    expect(texts.find((t) => t.text === '.7')?.font).toContain('34px')
+    expect(texts.find((t) => t.text === 'fei')?.font).toContain('24px')
+    expect(texts.find((t) => t.text === 'A')?.font).toContain('40px')
+    expect(texts.find((t) => t.text.startsWith('悲观'))?.font).toContain('24px')
+    expect(texts.find((t) => t.text.startsWith('悲观'))?.alpha).toBe(0.5)
+    expect(texts.find((t) => t.text === '听读英文扎心短句，')?.font).toContain('24px')
+    expect(texts.find((t) => t.text === 'AI测评，挑战上榜')?.font).toContain('24px')
+
+    /** 二维码 128，右下角距边 56 */
+    expect(draws).toContainEqual({ x: 456, y: 896, w: 128, h: 128 })
   })
 
   it('⭐ 语音关 / 开两种态都能画（关闭时声波是静音态）', () => {

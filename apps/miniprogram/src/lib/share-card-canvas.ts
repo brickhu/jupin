@@ -1,8 +1,8 @@
 /**
  * ⭐⭐ **把 `ShareCardModel` 画成一张 640×1080 的图**（prd §7.11a）。
  *
- * 设计坐标就是**最终像素**（640×1080，dpr=1）：导出就是 640×1080，
- * 比 320×540 高一倍，系统分享面板里不会糊。
+ * 设计坐标就是**最终像素**（640×1080，dpr=1）：稿子是 320×541，这里按 2 倍落像素。
+ * 边距 / 头像 / 字号 / 二维码全部用最终像素，不再从 750×1000 等比缩。
  *
  * ⚠️ 卡片**没有圆角**（用户 2026-12-09）：四角是方的，整张图填满。
  * ⚠️ 小程序码是**透明底 PNG**（服务端 is_hyaline=true）：这里不再画白色圆角底，
@@ -18,11 +18,26 @@ export const SHARE_CARD_H = 1080
 const COLOR_SUCCESS = '#21B99B'
 const COLOR_WHITE = '#FFFFFF'
 
-/** 从 750×1000 的旧稿缩到 640×1080：横向 / 纵向各自等比，字号跟横向 */
-const SX = SHARE_CARD_W / 750
-const SY = SHARE_CARD_H / 1000
-const px = (v: number): number => Math.round(v * SX)
-const py = (v: number): number => Math.round(v * SY)
+/**
+ * ⭐ 640×1080 的**最终像素**布局（用户 2026-12-09 给的稿 320×541 的 2 倍）。
+ * 不再从 750×1000 等比缩 —— 那会得到 44 边距 / 52 头像 / 154 码，全对不上稿。
+ */
+const PAD = 56
+const HEADER_TOP = 56
+const AVATAR_SIZE = 64
+const AVATAR_R = AVATAR_SIZE / 2
+const NAME_FONT = 24
+const SCORE_INT_FONT = 40
+const SCORE_DEC_FONT = 34
+const SENTENCE_FONT = 40
+const TRANS_FONT = 24
+const TRANS_LH = 34
+const FOOTER_FONT = 24
+const FOOTER_LH = 32
+const QR_SIZE = 128
+const ARROW_W = 40
+const ARROW_H = 22
+const FONT_FAMILY = '"Noto Sans", "PingFang SC", "Helvetica Neue", Arial, sans-serif'
 
 export interface ShareCanvasImage {
   width: number
@@ -180,11 +195,20 @@ function drawAvatar(
     ctx.fillStyle = COLOR_SUCCESS
     ctx.fillRect(cx - r, cy - r, r * 2, r * 2)
     ctx.fillStyle = COLOR_WHITE
-    setFont(ctx, Math.round(r * 0.9), 'sans-serif', '600')
+    setFont(ctx, Math.round(r * 0.9), FONT_FAMILY, '600')
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.fillText(String(model.nickname || '句').slice(0, 1), cx, cy + 1)
   }
+  ctx.restore()
+
+  /** 稿子里头像外面有一圈白描边 */
+  ctx.save()
+  ctx.beginPath()
+  ctx.arc(cx, cy, r - 1, 0, Math.PI * 2)
+  ctx.strokeStyle = COLOR_WHITE
+  ctx.lineWidth = 2
+  ctx.stroke()
   ctx.restore()
 }
 
@@ -195,7 +219,7 @@ function drawAvatar(
  * 颜色用 theme 文字色，不写死黑色。
  */
 function drawVoiceIcon(ctx: ShareCanvasContext, model: ShareCardModel, right: number, cy: number): void {
-  const size = px(40)
+  const size = 40
   const u = size / 24
   const x = right - size
   const y = cy - size / 2
@@ -215,19 +239,27 @@ function drawVoiceIcon(ctx: ShareCanvasContext, model: ShareCardModel, right: nu
  * 底部文案下方的那条箭头（用户 2026-12-09 给的 SVG，22×12）。
  * 画成描边路径，颜色跟 theme 文字色，不引入图片资源。
  */
-function drawArrow(ctx: ShareCanvasContext, model: ShareCardModel, x: number, y: number, width: number): void {
-  const s = width / 22
+function drawArrow(
+  ctx: ShareCanvasContext,
+  model: ShareCardModel,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+): void {
+  const sx = width / 22
+  const sy = height / 12
   ctx.save()
   ctx.strokeStyle = model.fg
-  ctx.lineWidth = Math.max(1.5, 2 * s)
-  ctx.globalAlpha = 0.8
+  ctx.lineWidth = 2
+  ctx.globalAlpha = 1
   ctx.beginPath()
-  ctx.moveTo(x + 0.5 * s, y)
-  ctx.lineTo(x + 0.5 * s, y + 8 * s)
-  ctx.lineTo(x + 21 * s, y + 8 * s)
-  ctx.moveTo(x + 18 * s, y + 11 * s)
-  ctx.lineTo(x + 21 * s, y + 8 * s)
-  ctx.lineTo(x + 18 * s, y + 5 * s)
+  ctx.moveTo(x + 0.5 * sx, y)
+  ctx.lineTo(x + 0.5 * sx, y + 8 * sy)
+  ctx.lineTo(x + 21 * sx, y + 8 * sy)
+  ctx.moveTo(x + 18 * sx, y + 11 * sy)
+  ctx.lineTo(x + 21 * sx, y + 8 * sy)
+  ctx.lineTo(x + 18 * sx, y + 5 * sy)
   ctx.stroke()
   ctx.restore()
 }
@@ -258,7 +290,7 @@ function drawQr(
   ctx.fillStyle = model.fg
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  setFont(ctx, px(20), 'sans-serif')
+  setFont(ctx, 20, FONT_FAMILY)
   ctx.fillText('小程序码', x + size / 2, y + size / 2)
   ctx.restore()
 }
@@ -274,7 +306,6 @@ export function drawShareCard(
 ): void {
   const W = SHARE_CARD_W
   const H = SHARE_CARD_H
-  const PAD = px(52)
 
   ctx.globalAlpha = 1
   ctx.clearRect(0, 0, W, H)
@@ -283,57 +314,74 @@ export function drawShareCard(
   ctx.fillStyle = model.bg
   ctx.fillRect(0, 0, W, H)
 
-  // ── 头部：头像 / 昵称 / 分数 / 声波 ──
-  const avatarR = px(30)
-  const avatarCx = PAD + avatarR
-  const avatarCy = py(58) + avatarR
-  drawAvatar(ctx, model, images.avatar, avatarCx, avatarCy, avatarR)
+  // ── 头部：头像 / 昵称 / 分数 / 声波（全部按 640×1080 的最终像素）──
+  const avatarCx = PAD + AVATAR_R
+  const avatarCy = HEADER_TOP + AVATAR_R
+  drawAvatar(ctx, model, images.avatar, avatarCx, avatarCy, AVATAR_R)
 
-  const nameX = avatarCx + avatarR + px(18)
-  const nameMax = px(330)
+  /** 右侧：声波图标 → 分数；分数右边界留 24 给图标间隙 */
+  const voiceRight = W - PAD
+  const scoreRight = voiceRight - 40 - 24
+  drawVoiceIcon(ctx, model, voiceRight, avatarCy)
+
+  const nameX = PAD + AVATAR_SIZE + 16
+  const nameMax = scoreRight - nameX - 80
   let name = model.nickname
-  setFont(ctx, px(27), 'sans-serif', '500')
+  setFont(ctx, NAME_FONT, FONT_FAMILY, '500')
   while (name.length > 1 && ctx.measureText(name).width > nameMax) name = name.slice(0, -1)
   if (name !== model.nickname) name = name.slice(0, -1) + '…'
   ctx.fillStyle = model.fg
   ctx.textAlign = 'left'
-  ctx.textBaseline = 'middle'
-  ctx.globalAlpha = 0.82
-  ctx.fillText(name, nameX, avatarCy + 1)
+  ctx.textBaseline = 'alphabetic'
+  ctx.globalAlpha = 0.5
+  ctx.fillText(name, nameX, avatarCy + 8)
   ctx.globalAlpha = 1
 
-  setFont(ctx, px(44), 'sans-serif', '500')
-  ctx.fillStyle = model.fg
-  ctx.textAlign = 'right'
-  ctx.textBaseline = 'middle'
-  ctx.fillText(model.scoreText, W - PAD - px(66), avatarCy + 1)
-  drawVoiceIcon(ctx, model, W - PAD, avatarCy)
-
-  // ── 原文：逐词上色，字号自适应（长句不压到译文）──
-  const sentenceTop = py(172)
-  const sentenceMaxW = W - PAD * 2
-  let sentenceSize = px(46)
-  let lines: { token: ShareCardToken; width: number }[][] = []
-  const fitBottom = py(540)
-  for (const size of [px(46), px(46) - 1, px(46) - 2, px(46) - 3, px(46) - 4]) {
-    const s = Math.max(14, size)
-    setFont(ctx, s, 'serif')
-    lines = wrapTokens(ctx, model.tokens, sentenceMaxW)
-    const lh = Math.round(s * 1.34)
-    if (sentenceTop + lines.length * lh <= fitBottom) {
-      sentenceSize = s
-      break
+  /** 分数：整数 40 / 小数 34，共用基线，整体右对齐 */
+  const scoreText = String(model.scoreText ?? '').trim()
+  const dot = scoreText.indexOf('.')
+  const scoreInt = dot >= 0 ? scoreText.slice(0, dot) : scoreText
+  const scoreDec = dot >= 0 ? scoreText.slice(dot) : ''
+  if (scoreInt) {
+    setFont(ctx, SCORE_INT_FONT, FONT_FAMILY, '600')
+    const intW = ctx.measureText(scoreInt).width
+    setFont(ctx, SCORE_DEC_FONT, FONT_FAMILY, '600')
+    const decW = ctx.measureText(scoreDec).width
+    const startX = scoreRight - intW - decW
+    const baseline = avatarCy + 14
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'alphabetic'
+    setFont(ctx, SCORE_INT_FONT, FONT_FAMILY, '600')
+    ctx.fillText(scoreInt, startX, baseline)
+    if (scoreDec) {
+      setFont(ctx, SCORE_DEC_FONT, FONT_FAMILY, '600')
+      ctx.fillText(scoreDec, startX + intW, baseline)
     }
-    sentenceSize = s
   }
-  const sentenceLh = Math.round(sentenceSize * 1.34)
-  setFont(ctx, sentenceSize, 'serif')
+
+  // ── 原文：40px Noto Sans，折行；长句才降到 38/36…，不做逐词上色 ──
+  const sentenceTop = 168
+  const sentenceMaxW = W - PAD * 2
+  let sentenceSize = SENTENCE_FONT
+  let sentenceLh = Math.round(sentenceSize * 1.3)
+  let lines: { token: ShareCardToken; width: number }[][] = []
+  /** 给译文 / 底部留空间：原文最低不越过 760 */
+  const sentenceLimit = 760
+  for (const size of [40, 38, 36, 34, 32, 30, 28]) {
+    setFont(ctx, size, FONT_FAMILY)
+    const next = wrapTokens(ctx, model.tokens, sentenceMaxW)
+    const lh = Math.round(size * 1.3)
+    sentenceSize = size
+    sentenceLh = lh
+    lines = next
+    if (sentenceTop + next.length * lh <= sentenceLimit) break
+  }
+  setFont(ctx, sentenceSize, FONT_FAMILY)
   const space = ctx.measureText(' ').width
   ctx.textAlign = 'left'
   ctx.textBaseline = 'top'
-  let lineY = sentenceTop
-  /** ⭐ 用户 2026-12-09：分享图里**不做逐词高亮**，全部用 theme 文字色 */
   ctx.fillStyle = model.fg
+  let lineY = sentenceTop
   for (const line of lines) {
     let x = PAD
     for (const item of line) {
@@ -343,42 +391,41 @@ export function drawShareCard(
     lineY += sentenceLh
   }
 
-  // ── 译文 ──
-  let transTop = lineY + py(18)
-  if (model.translation) {
-    setFont(ctx, px(26), 'sans-serif')
-    const transLh = Math.max(12, Math.round(px(26) * 1.5))
-    const maxLines = Math.max(1, Math.floor((py(790) - transTop) / transLh))
+  // ── 译文：24px，透明度 50%，最多到二维码上方 16 ──
+  const qrX = W - PAD - QR_SIZE
+  const qrY = H - PAD - QR_SIZE
+  let transTop = lineY + 20
+  if (model.translation && transTop < qrY - 16) {
+    setFont(ctx, TRANS_FONT, FONT_FAMILY)
+    const maxLines = Math.max(1, Math.floor((qrY - 16 - transTop) / TRANS_LH))
     const transLines = clampLines(wrapChars(ctx, model.translation, sentenceMaxW), maxLines)
     ctx.fillStyle = model.fg
-    ctx.globalAlpha = 0.58
+    ctx.globalAlpha = 0.5
     ctx.textAlign = 'left'
     ctx.textBaseline = 'top'
     for (const line of transLines) {
       ctx.fillText(line, PAD, transTop)
-      transTop += transLh
+      transTop += TRANS_LH
     }
     ctx.globalAlpha = 1
   }
 
-  // ── 底部文案 + 透明底小程序码 ──
-  const qrSize = px(180)
-  const qrX = W - PAD - qrSize
-  const qrY = H - py(32) - qrSize
-  drawQr(ctx, model, images.qr, qrX, qrY, qrSize)
+  // ── 底部文案 + 透明底小程序码 + 箭头 ──
+  drawQr(ctx, model, images.qr, qrX, qrY, QR_SIZE)
 
-  setFont(ctx, px(24), 'sans-serif')
+  const arrowY = H - PAD - ARROW_H
+  const footer2Y = arrowY - 12 - FOOTER_LH
+  const footer1Y = footer2Y - FOOTER_LH
+  setFont(ctx, FOOTER_FONT, FONT_FAMILY)
   ctx.fillStyle = model.fg
-  ctx.globalAlpha = 0.68
+  ctx.globalAlpha = 1
   ctx.textAlign = 'left'
   ctx.textBaseline = 'top'
   const footer = Array.isArray(model.footer) ? model.footer : []
-  ctx.fillText(footer[0] ?? '', PAD, H - py(40) - py(80))
-  ctx.fillText(footer[1] ?? '', PAD, H - py(40) - py(44))
+  ctx.fillText(footer[0] ?? '', PAD, footer1Y)
+  ctx.fillText(footer[1] ?? '', PAD, footer2Y)
   ctx.globalAlpha = 1
 
-  /** ⭐ 底部文案下方另起一行：箭头（22×12 的 SVG 路径） */
-  const arrowW = px(44)
-  const arrowH = Math.round((arrowW * 12) / 22)
-  drawArrow(ctx, model, PAD, H - arrowH - py(32), arrowW)
+  drawArrow(ctx, model, PAD, arrowY, ARROW_W, ARROW_H)
+
 }
