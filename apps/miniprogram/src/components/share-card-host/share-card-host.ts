@@ -164,6 +164,11 @@ Component({
 
       s.ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0)
       drawShareCard(s.ctx, model, { avatar, qr })
+      /**
+       * ⚠️ 给原生画布一帧时间把绘制落盘：真机上有过"刚画完立刻导出得到空白图"的时序坑。
+       *    页面在 loading 里，这 60ms 用户无感。
+       */
+      await new Promise<void>((r) => setTimeout(r, 60))
 
       const tempFilePath = await new Promise<string>((resolve, reject) => {
         wx.canvasToTempFilePath({
