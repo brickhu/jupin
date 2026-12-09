@@ -45,10 +45,9 @@
     （本地 curl dev openapi 已确认）；错误提示改为带服务端原因的 modal，部署后真机复测。
   **做完的标志**：pb 点分享直接起微信面板；默认分享无语音；`pnpm typecheck / test / build /
   check:docs` 绿；dev 部署后真机出码。
-  · **进度（2026-12-09）**：dev 已部署 `jupin-060`；dev `/api/participation/{id}/wxacode` 回 200，
-    公开详情 `audio:null`，别人取录音回 403 `VOICE_PRIVATE`；客户端**已改成离屏画布**：
-    `toDataURL('image/jpeg')` → 写 `USER_DATA_PATH` → 校验大小/解码 → 交给系统分享面板；
-    页面里不再有任何 canvas 节点。待真机复测。
+  · **进度（2026-12-09）**：dev 已部署 `jupin-062`；dev `/api/participation/{id}/wxacode` 回 200，
+    默认公开详情 `audio:null`，`?audio=true` 才下发；客户端已落地 ActionSheet + 离屏画布 +
+    320×540 无圆角 + 透明底小程序码 + URL 收简（无 autoplay）；待真机复测。
 
 ---
 
