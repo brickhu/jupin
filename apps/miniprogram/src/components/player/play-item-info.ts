@@ -78,6 +78,11 @@ export interface PlayItemPb {
   durationMs: number
   /** 被采纳那一段录音的可播地址（空 = 没有） */
   audioSrc: string
+  /**
+   * ⭐ **被采纳那一条 submission 的 id** —— 播放录音时用它向服务端要"当前可播地址"，
+   *    比信任落库的 `audioSrc` 可靠（云端临时地址会过期，文件也可能已被清理）。
+   */
+  submissionId?: string
   /** 底部提示："位列第 N/M" */
   rankText: string
   /** 距前一名还差几分（0 = 已是第一 / 未知） */

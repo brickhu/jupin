@@ -163,7 +163,23 @@ Component({
 
       this.setData({ state: 'loading' })
       try {
-        let url = src
+        let url = ''
+        /**
+         * ⭐⭐ **有 submissionId 就先问服务端**（用户 2026-12-09：dev 真机 PB 播不出来）。
+         *    PB 页面带过来的 `src` 是参与记录里落库的地址 —— 客户端拿到的可能已经过期
+         *    （云端是临时地址）或指向已被清理的文件。
+         *    服务端 `/api/challenge/:id/audio` 会**现场解析**成当前可播地址，
+         *    所以只要知道是哪一条提交，就优先用它；失败再退回传进来的 src。
+         */
+        if (submissionId) {
+          try {
+            const r = await fetchSubmissionAudio(submissionId)
+            url = r.audio?.src ?? ''
+          } catch {
+            /* 服务端解析失败 ⇒ 下面用 src 兜底 */
+          }
+        }
+        if (!url) url = src
         if (!url) {
           const r = await fetchSubmissionAudio(submissionId)
           url = r.audio?.src ?? ''

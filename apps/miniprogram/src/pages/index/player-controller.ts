@@ -1480,6 +1480,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       wordClasses: classes,
       durationMs: Number(rec.bestDurationMs) || 0,
       audioSrc: rec.audio?.url ?? '',
+      /** ⭐ 带上 submission id：组件播放时用它向服务端要"当前可播地址"（落库地址可能过期） */
+      submissionId: rec.bestSubmissionId ?? '',
       rankText: rank,
       gapToPrev: lastGapToPrev,
     }

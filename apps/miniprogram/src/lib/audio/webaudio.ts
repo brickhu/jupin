@@ -98,10 +98,15 @@ function readArrayBuffer(src: string): Promise<ArrayBuffer> {
     if (base) src = base + src
   }
   if (/^cloud:\/\//.test(src)) {
-    return resolveCloudFileUrl(src).then((url) => {
-      if (!url) throw new Error('音频地址获取失败')
-      return readArrayBuffer(url)
-    })
+    /**
+     * ⚠️⚠️ **云 fileID 用 `wx.cloud.downloadFile` 拿本地临时文件，不要走"换址 + wx.request"**
+     *    （用户 2026-12-09：dev 真机 PB 点播放 →「这段语音播不出来」）。
+     *    换址拿到的是 `https://<env>.tcb.qcloud.la/...` 的**临时下载地址**，
+     *    而 `wx.request` 到它需要配「request 合法域名」—— 真机上没配就被拒，
+     *    模拟器（不校验域名）却完全正常。
+     *    `downloadFile` 走的是云开发通道，**不需要任何域名白名单**。
+     */
+    return downloadCloudFile(src).then((filePath) => readArrayBuffer(filePath))
   }
   return new Promise<ArrayBuffer>((resolve, reject) => {
     /** 1) 远端地址 */
@@ -129,6 +134,31 @@ function readArrayBuffer(src: string): Promise<ArrayBuffer> {
     } catch (err) {
       reject(err instanceof Error ? err : new Error('音频读取失败'))
     }
+  })
+}
+
+/**
+ * ⭐ 云存储 fileID → 本地临时文件路径（`wx.cloud.downloadFile`）。
+ * ⚠️ 没有云能力（老基础库 / 未初始化）时退回"换址 + request"，至少模拟器能用。
+ */
+function downloadCloudFile(fileID: string): Promise<string> {
+  const cloud = (wx as unknown as { cloud?: { downloadFile?: (o: unknown) => void } }).cloud
+  if (typeof cloud?.downloadFile !== 'function') {
+    return resolveCloudFileUrl(fileID).then((url) => {
+      if (!url) throw new Error('音频地址获取失败')
+      return url
+    })
+  }
+  return new Promise<string>((resolve, reject) => {
+    cloud.downloadFile!({
+      fileID,
+      success: (res: { tempFilePath?: string }) => {
+        const p = res?.tempFilePath ?? ''
+        if (p) resolve(p)
+        else reject(new Error('音频下载为空'))
+      },
+      fail: (err: { errMsg?: string }) => reject(new Error(err?.errMsg || '音频下载失败')),
+    })
   })
 }
 

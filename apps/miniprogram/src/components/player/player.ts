@@ -435,6 +435,8 @@ Component({
     checkDurMs: 0,
     /** pb 态：被采纳录音的可播地址 */
     checkAudioSrc: '',
+    /** ⭐ PB 态：参与记录指向的那条 submission（user-voice 用它向服务端要可播地址） */
+    checkSubmissionId: '',
     /** pb 态底部那句（位列 / 距前一位） */
     pbRankText: '',
     /** 收尾屏：本库共几句 / 本次队列给了几句 */
@@ -969,6 +971,7 @@ Component({
             checkDims: pb.dims,
             checkDurMs: pb.durationMs,
             checkAudioSrc: pb.audioSrc,
+            checkSubmissionId: pb.submissionId ?? '',
             voiceSrc: '',
             voiceDurMs: pb.durationMs,
             pbRankText:

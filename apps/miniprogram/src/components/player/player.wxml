@@ -19,7 +19,7 @@
       <user-voice wx:elif="{{phase !== 'pb'}}" id="voice" src="{{voiceSrc}}" durationMs="{{voiceDurMs}}"
                   bind:error="onVoiceError" />
       <!-- ⭐ pb：与 recorded / checking 同一个 user-voice 组件；地址来自参与记录里的被采纳录音 -->
-      <user-voice wx:else id="voice" src="{{checkAudioSrc}}" durationMs="{{checkDurMs}}"
+      <user-voice wx:else id="voice" src="{{checkAudioSrc}}" submissionId="{{checkSubmissionId}}" durationMs="{{checkDurMs}}"
                   bind:error="onVoiceError" />
     </view>
   </view>
