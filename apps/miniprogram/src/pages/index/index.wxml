@@ -153,9 +153,6 @@
   </bottom-sheet>
 
 
-  <!-- ⭐ 战绩卡隐藏画布：页面生成卡片后交给 wx.showShareImageMenu，不再自绘分享面板 -->
-  <share-card-host id="shareCardHost" />
-
   <!--
     -- 给改代码的人 --
     ⭐ 扫码回流弹层（prd §7.11a）：分享链接打开后，盖在推荐列表上。

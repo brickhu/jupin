@@ -30,8 +30,9 @@
 - [ ] **B147** **分享改为直接调 wx.showShareImageMenu（不再自绘弹层）+ 语音默认不公开 + 真机出码排查**
   （用户 2026-12-09：①「wx.showShareImageMenu 如果是现成的就直接用，不用出弹层」；
   ②「开放默认不能公开！！！用户选择才公开」；③ 真机提示小程序码没生成）
-  · **pb 分享按钮 → 隐藏画布生成卡片 → 导出 PNG → `wx.showShareImageMenu`**：
-    系统面板自带 保存 / 发送给朋友 / 分享至朋友圈 / 收藏，**不再自绘分享面板**；
+  · **pb 分享按钮 → 离屏画布（`wx.createOffscreenCanvas`）生成卡片 → 写成本地 JPEG →
+    `wx.showShareImageMenu`**：系统面板自带 保存 / 发送给朋友 / 分享至朋友圈 / 收藏，
+    **页面里不放 canvas、不再自绘分享面板**；
   · **录音默认不公开**：分享码不带语音授权；`GET /api/participation/{id}` 不下发 `audio`；
     `GET /api/challenge/{sid}/audio` 只有本人能取，别人 403 `VOICE_PRIVATE`；
   · 「开放语音」开关**暂不做**（用户 2026-12-09「暂时先不处理」）；卡片声波画静音态；
@@ -41,8 +42,9 @@
   **做完的标志**：pb 点分享直接起微信面板；默认分享无语音；`pnpm typecheck / test / build /
   check:docs` 绿；dev 部署后真机出码。
   · **进度（2026-12-09）**：dev 已部署 `jupin-060`；dev `/api/participation/{id}/wxacode` 回 200，
-    公开详情 `audio:null`，别人取录音回 403 `VOICE_PRIVATE`；客户端隐藏画布改成视口内渲染 +
-    导出后校验大小/解码 + 落盘延迟，待真机复测分享面板图片。
+    公开详情 `audio:null`，别人取录音回 403 `VOICE_PRIVATE`；客户端**已改成离屏画布**：
+    `toDataURL('image/jpeg')` → 写 `USER_DATA_PATH` → 校验大小/解码 → 交给系统分享面板；
+    页面里不再有任何 canvas 节点。待真机复测。
 
 ---
 

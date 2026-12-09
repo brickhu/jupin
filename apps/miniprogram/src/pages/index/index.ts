@@ -41,6 +41,7 @@ import { ENV } from '../../config'
 import { resolveCloudFileUrl } from '../../lib/cloud-file'
 import { renderParts } from '../../lib/score-parts'
 import { ensureShareQrFile } from '../../lib/share-qr'
+import { exportShareCard } from '../../lib/share-card-export'
 import {
   recordTextOf,
   shareCardModelOf,
@@ -148,12 +149,6 @@ type ShowShareImageMenu = (opts: {
   success?: () => void
   fail?: (err: { errMsg?: string }) => void
 }) => void
-
-/** 隐藏画布组件对外的方法（页面只拿"导出成图片"这一件） */
-interface ShareCardHost {
-  /** 画一张卡并导出成本地 PNG，返回临时文件路径 */
-  exportImage?: (model: ShareCardModel, qrFile: string) => Promise<string>
-}
 
 Page({
   data: {
@@ -726,9 +721,8 @@ Page({
       wx.showLoading({ title: '正在生成分享卡', mask: true })
       try {
         const qrFile = await ensureShareQrFile(rec.id)
-        const host = this.selectComponent('#shareCardHost') as unknown as ShareCardHost | null
-        if (!host?.exportImage) throw new Error('分享卡画布还没准备好')
-        const tempFilePath = await host.exportImage(model, qrFile)
+        /** ⭐ 离屏画布生成 → 保存成本地图片 → 交给系统分享面板（页面里没有 canvas） */
+        const tempFilePath = await exportShareCard(model, qrFile)
         wx.hideLoading()
         const showMenu = (wx as unknown as { showShareImageMenu?: ShowShareImageMenu }).showShareImageMenu
         if (typeof showMenu === 'function') {

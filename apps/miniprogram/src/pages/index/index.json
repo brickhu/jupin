@@ -7,8 +7,7 @@
     "ui-dialog": "/components/ui-dialog/ui-dialog",
     "ui-button": "/components/ui-button/ui-button",
     "bottom-sheet": "/components/bottom-sheet/bottom-sheet",
-    "shared-invite": "/components/shared-invite/shared-invite",
-    "share-card-host": "/components/share-card-host/share-card-host"
+    "shared-invite": "/components/shared-invite/shared-invite"
   },
   "navigationBarTitleText": "句拼",
   "enableShareAppMessage": true,
