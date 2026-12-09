@@ -63,9 +63,9 @@ const MODEL: ShareCardModel = {
 }
 
 describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
-  it('⭐ 卡片尺寸 320×540（用户 2026-12-09）', () => {
-    expect(SHARE_CARD_W).toBe(320)
-    expect(SHARE_CARD_H).toBe(540)
+  it('⭐ 卡片尺寸 640×1080（用户 2026-12-09 要求更高清）', () => {
+    expect(SHARE_CARD_W).toBe(640)
+    expect(SHARE_CARD_H).toBe(1080)
   })
   it('⭐ 卡面是 theme 背景纯色；正文全部 theme 前景色，不做逐词高亮', () => {
     const { ctx, fills, texts } = fakeCtx()

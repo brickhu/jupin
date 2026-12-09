@@ -1,8 +1,8 @@
 /**
- * ⭐⭐ **把 `ShareCardModel` 画成一张 320×540 的图**（prd §7.11a）。
+ * ⭐⭐ **把 `ShareCardModel` 画成一张 640×1080 的图**（prd §7.11a）。
  *
- * 设计坐标就是**最终像素**（320×540，dpr=1）：不缩放、不糊、导出的文件尺寸
- * 与用户要求严格一致。
+ * 设计坐标就是**最终像素**（640×1080，dpr=1）：导出就是 640×1080，
+ * 比 320×540 高一倍，系统分享面板里不会糊。
  *
  * ⚠️ 卡片**没有圆角**（用户 2026-12-09）：四角是方的，整张图填满。
  * ⚠️ 小程序码是**透明底 PNG**（服务端 is_hyaline=true）：这里不再画白色圆角底，
@@ -11,14 +11,14 @@
  */
 import type { ShareCardModel, ShareCardToken } from './share-card'
 
-export const SHARE_CARD_W = 320
-export const SHARE_CARD_H = 540
+export const SHARE_CARD_W = 640
+export const SHARE_CARD_H = 1080
 
 /** 与 uno.config.mjs 的 success / warning 语义色一致（画布拿不到 token） */
 const COLOR_SUCCESS = '#21B99B'
 const COLOR_WHITE = '#FFFFFF'
 
-/** 从 750×1000 的旧稿缩到 320×540：横向 / 纵向各自等比，字号跟横向 */
+/** 从 750×1000 的旧稿缩到 640×1080：横向 / 纵向各自等比，字号跟横向 */
 const SX = SHARE_CARD_W / 750
 const SY = SHARE_CARD_H / 1000
 const px = (v: number): number => Math.round(v * SX)
@@ -249,7 +249,7 @@ function drawQr(
 }
 
 /**
- * 画一张分享卡（320×540，无圆角）。
+ * 画一张分享卡（640×1080，无圆角）。
  * @param images 已加载好的头像 / 小程序码（null = 画占位）
  */
 export function drawShareCard(

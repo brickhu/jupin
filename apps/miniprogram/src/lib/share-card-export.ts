@@ -106,8 +106,8 @@ function canvasToTemp(canvas: OffscreenCanvasLike): Promise<string | null> {
  */
 export async function exportShareCard(model: ShareCardModel, qrFile: string): Promise<string> {
   /**
-   * ⚠️ **dpr 固定 1**：用户要求导出的图就是 320×540 像素。
-   *    画布设计坐标也是 320×540，1:1 画，不放大也不糊。
+   * ⚠️ **dpr 固定 1**：用户要求导出的图就是 640×1080 像素。
+   *    画布设计坐标也是 640×1080，1:1 画，不放大也不糊。
    */
   const canvas = wx.createOffscreenCanvas({
     type: '2d',

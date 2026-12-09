@@ -31,7 +31,7 @@
   （用户 2026-12-09：①「wx.showShareImageMenu 如果是现成的就直接用，不用出弹层」；
   ②「开放默认不能公开！！！用户选择才公开」；③ 真机提示小程序码没生成）
   · **pb 分享按钮 → 原生 ActionSheet（带语音 / 不带语音 / 取消）→
-    离屏画布（`wx.createOffscreenCanvas`）生成 320×540、无圆角卡片 → 写成本地 JPEG →
+    离屏画布（`wx.createOffscreenCanvas`）生成 640×1080、无圆角卡片 → 写成本地 JPEG →
     `wx.showShareImageMenu`**：系统面板自带 保存 / 发送给朋友 / 分享至朋友圈 / 收藏，
     **页面里不放 canvas、不再自绘分享面板**；小程序码改成 `is_hyaline:true` 透明底 PNG；
     卡片背景用 theme 纯色、正文全部 theme 文字色（不做逐词高亮）；
@@ -48,7 +48,7 @@
   check:docs` 绿；dev 部署后真机出码。
   · **进度（2026-12-09）**：dev 已部署 `jupin-062`；dev `/api/participation/{id}/wxacode` 回 200，
     默认公开详情 `audio:null`，`?audio=true` 才下发；客户端已落地 ActionSheet + 离屏画布 +
-    320×540 无圆角 + 透明底小程序码 + URL 收简（无 autoplay）；待真机复测。
+    640×1080 无圆角 + 透明底小程序码 + URL 收简（无 autoplay）；待真机复测。
 
 ---
 
