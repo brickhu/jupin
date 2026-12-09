@@ -31,7 +31,8 @@ function writeBase64(filePath: string, base64: string): Promise<void> {
 export async function ensureShareQrFile(participationId: string): Promise<string> {
   const id = String(participationId ?? '').trim()
   if (!id) throw new Error('这条战绩没有地址，生成不了小程序码')
-  const key = id
+  /** ⚠️ 带版本：从旧的不透明 JPEG 切到透明 PNG 后，别命中旧缓存 */
+  const key = id + ':hyaline'
   const hit = cache.get(key)
   if (hit) {
     /** 缓存路径可能在系统清理 / 换设备后已经不存在：先探一下，别把死路径交给 canvas */
