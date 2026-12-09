@@ -463,6 +463,21 @@ UnoCSS 走「构建期扫源码 → 静态 WXSS」，运行时零开销。`uno.c
 ⚠️ 存量组件仍是手写语义类（**本轮不重写**，改到哪块换哪块）；
 ⚠️ 组件模板用工具类时，它的 `.json` 必须有 `styleIsolation: "apply-shared"`，否则工具类**静默不生效**。
 
+**⭐ 图标与包体积（硬规则，别只靠记忆）**：
+- **全站图标的唯一设计源是根目录 `.icons.json`**（通过 icon 工具读写）。发布产物
+  `src/icons.wxss` / `src/lib/icon-names.ts` 由 `tools/iconfont/build.mjs` 生成，**不许手写
+  `<svg>` / iconfont / 第三方图标库**，也不许把同一个图标在别处再抄一份。
+- **`tools/iconfont/build.mjs` 的 `ICONS` 是发布子集（唯一名单）**：新增图标先在 `.icons.json`
+  找到（缺失就通过 icon 工具补），再在 `ICONS` 加一行（iconify 名 / local 文件 / `use` 备注），
+  跑 `node tools/iconfont/build.mjs`；WXML 里只写 `<ui-icon name="…">` / `<ui-button icon="…">`
+  的 **iconify 原名**（不是类名/别名）。删功能时**同步删 `ICONS`** 并重跑生成。
+- **每次新增界面都要先过这一条**：有没有现成图标可复用？加进去会让 `icons.wxss` 涨多少？
+  当前预算守卫在 `icons-wxss.test.ts`（≤ 40 个 / ≤ 50KB），超了先说明理由。
+- **分包**：二级页优先放 `app.json` 的 `subpackages`，主包只留首屏必需页（首页 / 句子详情 / 加入）。
+  新增页面必须同时更新 `pages` 或 `subpackages`；`app-config.test.ts` 会核对声明与源码文件。
+- **发布构建必须压缩**：`build.mjs` 的 `minify: !WATCH` 不能关掉（watch 才保留可读产物）；
+  否则主包会从 ~0.9MB 回到 ~1.7MB。
+
 **⚠️⚠️ WXML 注释只活在源码里，产物里一条不剩**：小程序编译器对 WXML 注释的处理**不是删掉**——
 它可能留成文本节点/空白节点，于是注释里写给工程自己的话（「本轮先不做」「别加回来」）会有机会**显示在页面上**。
 所以 `build.mjs` 的 `stripWxmlComments()` 在拷贝之后把 `dist/**/*.wxml` 的注释全删掉；

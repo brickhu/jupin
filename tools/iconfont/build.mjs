@@ -48,7 +48,6 @@ const ICONS = [
    *    用它的场景：设计稿给的是一个 Iconify 里没有的定制字形。
    *    ⚠️ body 直接取 <svg> 里的内容、viewBox 取 SVG 自己的 —— 不需要另写数字。
    */
-  { name: 'local:sound-mute', file: 'sound-mute.svg', use: '句子屏 播放原声（图标来自 .icons.json）' },
   { name: 'local:user-voice', file: 'user-voice.svg', use: '用户声音播放（<user-voice> 组件；图标来自 .icons.json）' },
   { name: 'local:favarite-outline', file: 'favarite-outline.svg', use: '句子屏 收藏（未收藏）' },
   { name: 'local:favirite-fill', file: 'favirite-fill.svg', use: '句子屏 收藏（已收藏）' },
@@ -79,22 +78,15 @@ const ICONS = [
   { name: 'local:checked-outline', file: 'checked-outline.svg', use: '待确认测评胶囊右侧（空心勾；图标来自 .icons.json）' },
   { name: 'mdi:play', use: '卡片/结果页 播放' },
   { name: 'mdi:loading', use: '音频按钮 loading（旋转的弧）' },
-  { name: 'mdi:stop', use: '金句卡 停止' },
   { name: 'mdi:chevron-right', use: '卡片/排名行 进入' },
   { name: 'mdi:chevron-left', use: '导航栏 返回' },
   { name: 'mdi:share-variant', use: '结果页 分享' },
-  { name: 'mdi:heart-outline', use: '结果页 点赞' },
   { name: 'mdi:home', use: '导航栏 / 用户面板 我的主页' },
-  { name: 'mdi:target', use: '用户面板 参与场次' },
   { name: 'mdi:clipboard-text-outline', use: '用户面板 我的挑战' },
-  { name: 'mdi:fire', use: '用户面板菜单 连战记录' },
   { name: 'mdi:bell-outline', use: '用户面板 通知' },
   { name: 'mdi:check', use: '金句卡 已参与角标（右下角圆形勾）' },
-  { name: 'mdi:reload', use: '已录态 重录（右侧圆形按钮）' },
   { name: 'mdi:pencil-outline', use: '用户面板 昵称旁的「修改资料」铅笔' },
   { name: 'mdi:book-open-outline', use: '用户面板 菜单「读过的句子」' },
-  { name: 'mdi:star-four-points-outline', use: '待确认出分面板 头部闪光图标' },
-  { name: 'mdi:volume-high', use: '读过的句子卡片 录音时长前的喇叭' },
   // ⭐ 2026-10 加：句子卡的参与区（prd §7.2）
   // ⭐⭐ 参与区（btn-record）按**设计稿字形原名**补齐（Figma 539:871，2026-10-15）。
   //    ⚠️ 设计稿用的就是 Iconify 的 `material-symbols:*` 那一套 ⇒ **直接写原名**，
@@ -103,17 +95,11 @@ const ICONS = [
   //       （撞名由 assertNoClash 拦下，`as` 是显式别名）。
   { name: 'material-symbols:mic-outline', as: 'ms-mic', use: '参与区 try/retry · 麦克风 20×20' },
   { name: 'material-symbols:undo', as: 'ms-undo', use: '参与区 recoded/checking/scored · 重录（↺）14×14' },
-  { name: 'material-symbols:play-arrow', as: 'ms-play', use: '参与区 三态共用 · 试听我的录音 14×14' },
   { name: 'material-symbols:check', as: 'ms-check', use: '参与区 recoded · 确认提交 14×14' },
-  { name: 'material-symbols:progress-activity-sharp', as: 'ms-loading', use: '参与区 checking · 转圈 24×24' },
-  { name: 'material-symbols:arrow-forward-ios', as: 'ms-arrow', use: '参与区 scored · 进入（›）12×12' },
   // ⭐ 能量页（2026-12 改版）：余额环中间的状态图标 / 无限能量包 / 规则帮助
   { name: 'mdi:lightning-bolt', use: '能量页 余额环中间（普通能量）' },
   { name: 'mdi:infinity', use: '能量页 无限能量（余额环与商品图标）' },
   { name: 'mdi:help-circle-outline', use: '能量页 余额卡右侧「能量规则」帮助' },
-  { name: 'mdi:magnify', use: '标签页 搜索框左侧的放大镜' },
-  { name: 'mdi:close', use: '标签页 清空搜索' },
-  { name: 'mdi:tag-outline', use: '首页「看全部标签」入口' },
 
   // ⭐ 收藏按钮的两个状态（用户 2026-09 指定）：空心 = 未收藏、实心 = 已收藏。
   //    ⚠️⚠️ 这是 Clarity 的 **favorite-***，它画的是**五角星（★）**，不是心 ——

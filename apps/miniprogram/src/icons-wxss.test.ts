@@ -45,6 +45,11 @@ const classList = (() => {
 })()
 
 describe('生成的图标样式（src/icons.wxss）', () => {
+  it('⭐ 图标子集有预算：≤ 40 个 / ≤ 50KB（超了先评估复用或删旧）', () => {
+    expect(classList.length).toBeLessThanOrEqual(40)
+    expect(Buffer.byteLength(WXSS, 'utf8')).toBeLessThanOrEqual(50 * 1024)
+  })
+
   it('⭐ 名单里的每个图标都有一条 mask，且没有多余的', () => {
     expect(classList.length, 'ICON_CLASSES 没解析出来').toBe(nameList.length)
     expect([...masks.keys()].sort()).toEqual([...classList].sort())

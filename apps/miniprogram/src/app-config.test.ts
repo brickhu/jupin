@@ -14,6 +14,8 @@ const APP = new URL('./app.json', import.meta.url)
 const app = JSON.parse(readFileSync(APP, 'utf-8')) as {
   darkmode?: boolean
   themeLocation?: string
+  pages?: string[]
+  subpackages?: { root: string; pages: string[] }[]
 }
 
 describe('app.json 的深色模式配置', () => {
@@ -32,5 +34,25 @@ describe('app.json 的深色模式配置', () => {
     const theme = JSON.parse(readFileSync(file, 'utf-8')) as Record<string, unknown>
     expect(theme.light, 'theme.json 必须有 light').toBeTruthy()
     expect(theme.dark, 'theme.json 必须有 dark').toBeTruthy()
+  })
+})
+
+describe('app.json 页面声明（含分包）', () => {
+  it('主包 + 分包路径唯一，且每个声明的页面都有 .ts / .json', () => {
+    const main = app.pages ?? []
+    const sub = app.subpackages ?? []
+    const full = [
+      ...main,
+      ...sub.flatMap((pkg) => pkg.pages.map((page) => pkg.root + '/' + page)),
+    ]
+    expect(new Set(full).size, '同一个页面被声明了两次').toBe(full.length)
+    expect(main.length, '主包不能为空').toBeGreaterThan(0)
+
+    const dir = new URL('./pages/', import.meta.url)
+    const missing = full.filter((page) => {
+      const rel = page.replace(/^pages\//, '')
+      return !existsSync(new URL(rel + '.ts', dir)) || !existsSync(new URL(rel + '.json', dir))
+    })
+    expect(missing, '这些页面在 app.json 里声明了但源码不存在').toEqual([])
   })
 })

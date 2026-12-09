@@ -63,6 +63,20 @@
   · **进度（2026-12-09）**：`lib/hash-avatar.ts` + `lib/avatar.ts` 已落地；默认占位图与
     原来的默认头像生成脚本已删；待真机确认 DiceBear 域名 / 分享卡 PNG 能加载。
 
+- [ ] **B149** **包体积：生产压缩 + 图标子集 + 页面分包**
+  （用户 2026-12-09：代码包 1000k，要求继续优化；并记住图标子集 / 分包，不要再搞回大包）
+  · 生产构建 `minify: !WATCH`（watch 保留可读产物）；删除未引用的 `share-home.jpg`；
+  · 图标：从 `tools/iconfont/build.mjs` 的 ICONS 删掉 14 个未使用图标，重跑生成
+    （35 个 / 46.2KB，原 49 个 / 62.5KB）；`icons-wxss.test.ts` 加 ≤40 个 / ≤50KB 预算；
+  · 分包：`pages/me/*`、`pages/profile`、`pages/leaderboard`、`pages/check-result`、
+    `pages/tag`、`pages/ui-kit` 移入 `app.json` 的 `subpackages`，主包只留首页 / 句子详情 / 加入；
+  · 守卫：`app-config.test.ts` 校验 pages+subpackages 路径唯一且源码存在；
+    `pages-exist.test.ts` 把分包路径也算进页面事实来源；AGENTS.md 写入图标/分包/压缩硬规则。
+  **做完的标志**：发布构建主包 ≤ 1MB、图标 ≤ 40 个 / 50KB；构建 + 测试 + 文档检查绿；
+  微信开发者工具分包能正常编译（真机/模拟器点开分包页不白屏）。
+  · **进度（2026-12-09）**：主包 **0.80MB**、分包 **0.16MB**、总计 **0.96MB**；
+    图标 **35 个 / 46.2KB**；构建 + 530 测试 + check:docs 绿；待开发者工具确认分包。
+
 ---
 
 ## 待办

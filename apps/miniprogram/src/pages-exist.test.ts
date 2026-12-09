@@ -4,7 +4,10 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const SRC = fileURLToPath(new URL('./', import.meta.url))
-const APP_JSON = JSON.parse(readFileSync(SRC + 'app.json', 'utf-8')) as { pages: string[] }
+const APP_JSON = JSON.parse(readFileSync(SRC + 'app.json', 'utf-8')) as {
+  pages: string[]
+  subpackages?: { root: string; pages: string[] }[]
+}
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const n of readdirSync(dir)) {
@@ -28,7 +31,10 @@ function walk(dir: string, out: string[] = []): string[] {
  */
 describe('页面引用与实际页面一致', () => {
   const files = walk(SRC)
-  const pages = new Set(APP_JSON.pages)
+  const pages = new Set([
+    ...APP_JSON.pages,
+    ...(APP_JSON.subpackages ?? []).flatMap((pkg) => pkg.pages.map((page) => pkg.root + '/' + page)),
+  ])
 
   it('⭐⭐ 源码里引用的每个 /pages/... 都在 app.json 里（删页不留悬空引用）', () => {
     const missing = new Map<string, string[]>()

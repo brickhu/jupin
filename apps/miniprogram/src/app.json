@@ -2,18 +2,50 @@
   "pages": [
     "pages/index/index",
     "pages/sentence/index",
-    "pages/tag/tag",
-    "pages/join/join",
-    "pages/me/edit-user/edit-user",
-    "pages/me/participations/participations",
-    "pages/me/collection/collection",
-    "pages/me/streak/streak",
-    "pages/me/energy/energy",
-    "pages/me/cookies/cookies",
-    "pages/profile/profile",
-    "pages/leaderboard/leaderboard",
-    "pages/check-result/index",
-    "pages/ui-kit/ui-kit"
+    "pages/join/join"
+  ],
+  "subpackages": [
+    {
+      "root": "pages/me",
+      "pages": [
+        "edit-user/edit-user",
+        "participations/participations",
+        "collection/collection",
+        "streak/streak",
+        "energy/energy",
+        "cookies/cookies"
+      ]
+    },
+    {
+      "root": "pages/profile",
+      "pages": [
+        "profile"
+      ]
+    },
+    {
+      "root": "pages/leaderboard",
+      "pages": [
+        "leaderboard"
+      ]
+    },
+    {
+      "root": "pages/check-result",
+      "pages": [
+        "index"
+      ]
+    },
+    {
+      "root": "pages/tag",
+      "pages": [
+        "tag"
+      ]
+    },
+    {
+      "root": "pages/ui-kit",
+      "pages": [
+        "ui-kit"
+      ]
+    }
   ],
   "window": {
     "navigationStyle": "custom",
