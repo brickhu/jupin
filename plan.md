@@ -30,7 +30,7 @@
 - [ ] **B147** **分享改为直接调 wx.showShareImageMenu（不再自绘弹层）+ 语音默认不公开 + 真机出码排查**
   （用户 2026-12-09：①「wx.showShareImageMenu 如果是现成的就直接用，不用出弹层」；
   ②「开放默认不能公开！！！用户选择才公开」；③ 真机提示小程序码没生成）
-  · **pb 分享按钮 → 原生 ActionSheet（带语音 / 不带语音 / 取消）→
+  · **pb 分享按钮 → 原生 ActionSheet（分享最佳战绩 / 分享最佳战绩及语音 / 取消）→
     离屏画布（`wx.createOffscreenCanvas`）生成 640×1080、无圆角卡片 → 写成本地 JPEG →
     `wx.showShareImageMenu`**：系统面板自带 保存 / 发送给朋友 / 分享至朋友圈 / 收藏，
     **页面里不放 canvas、不再自绘分享面板**；小程序码改成 `is_hyaline:true` 透明底 PNG；
@@ -40,7 +40,7 @@
   · **录音默认不公开**：默认分享链接 `?participation=<id>` 不带 audio；
     `audio=true` 的链接才下发 `audio`；
     `GET /api/challenge/{sid}/audio` 只有本人能取，别人 403 `VOICE_PRIVATE`；
-  · **ActionSheet 选择**「带语音分享 / 不带语音分享 / 取消」；带语音时卡片声波正常、
+  · **ActionSheet 选择**「分享最佳战绩 / 分享最佳战绩及语音 / 取消」；带语音时卡片声波正常、
     回流弹层显示声波；不带语音时卡片声波静音、弹层没有声波按钮；
   · 真机失败根因：dev 云还是 2026-12-08 的版本，`/api/participation/{id}/wxacode` 不存在
     （本地 curl dev openapi 已确认）；错误提示改为带服务端原因的 modal，部署后真机复测。

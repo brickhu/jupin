@@ -705,14 +705,14 @@ Page({
     try {
       /**
        * ① 先问「带不带语音」—— 用微信原生 ActionSheet（自带取消）。
-       *    `tapIndex`：0 = 带语音，1 = 不带语音；取消走 fail（errMsg 含 cancel）。
+       *    `tapIndex`：0 = 不带语音，1 = 带语音；取消走 fail（errMsg 含 cancel）。
        */
       const withVoice = await new Promise<boolean | null>((resolve) => {
         wx.showActionSheet({
-          itemList: ['带语音分享', '不带语音分享'],
+          itemList: ['分享最佳战绩', '分享最佳战绩及语音'],
           success: (r) => {
-            if (r.tapIndex === 0) resolve(true)
-            else if (r.tapIndex === 1) resolve(false)
+            if (r.tapIndex === 0) resolve(false)
+            else if (r.tapIndex === 1) resolve(true)
             else resolve(null)
           },
           fail: (e) => {

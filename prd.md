@@ -776,7 +776,7 @@
 
 **产品怎么回应**：pb 态底部右侧分享按钮 ⇒
 
-1. 先弹微信原生 **ActionSheet**：「带语音分享 / 不带语音分享 / 取消」；
+1. 先弹微信原生 **ActionSheet**：「分享最佳战绩 / 分享最佳战绩及语音 / 取消」；
 2. 选择后关掉 ActionSheet，用**离屏画布（`wx.createOffscreenCanvas`）**生成对应 URL 的卡片，
    写成本地图片，再调 `wx.showShareImageMenu`（**不自己画分享弹层**）。
 
