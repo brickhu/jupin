@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { drawShareCard, type ShareCanvasContext } from './share-card-canvas'
+import { SHARE_CARD_H, SHARE_CARD_W, drawShareCard, type ShareCanvasContext } from './share-card-canvas'
 import type { ShareCardModel } from './share-card'
 
 function fakeCtx() {
@@ -23,6 +23,7 @@ function fakeCtx() {
     moveTo: vi.fn(),
     lineTo: vi.fn(),
     arcTo: vi.fn(),
+    strokeRect: vi.fn(),
     arc: vi.fn(),
     clip: vi.fn(),
     fill: vi.fn(),
@@ -62,6 +63,10 @@ const MODEL: ShareCardModel = {
 }
 
 describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
+  it('⭐ 卡片尺寸 320×540（用户 2026-12-09）', () => {
+    expect(SHARE_CARD_W).toBe(320)
+    expect(SHARE_CARD_H).toBe(540)
+  })
   it('⭐ 卡面是 theme 背景色 → 白色；正文用 theme 前景色，逐词语义色只在两个高亮上', () => {
     const { ctx, stops, texts } = fakeCtx()
     drawShareCard(ctx, MODEL, { avatar: null, qr: null })

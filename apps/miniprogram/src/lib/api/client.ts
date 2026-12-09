@@ -935,14 +935,14 @@ export function fetchParticipationDetail(
 }
 
 /**
- * ⭐ **战绩卡的小程序码**（公开）—— 服务端用 `wxacode.get` 生成，返回图片 base64（当前是 JPEG）。
+ * ⭐ **战绩卡的小程序码**（公开）—— 服务端用 `wxacode.get` 生成，返回图片 base64（`is_hyaline:true` 时是透明底 PNG）。
  *
  * ⚠️ 客户端必须把它写成**本地临时文件**再进 canvas：小程序的 canvas 不认 data URI，
  *    而 `<image src="data:...">` 与 canvas 的图片加载器是两套实现。
  * ⚠️ 失败（没配 WX_SECRET / 页面未发布 / 网络）⇒ 抛出人话，页面弹「暂时不能分享」。
  */
 export function fetchParticipationWxacode(participationId: string): Promise<WxacodeResponse> {
-  /** ⚠️ 码里不带语音授权：录音默认不公开（分享语音开关暂不做） */
+  /** ⚠️ 码里不带语音授权：录音默认不公开；服务端返回透明底 PNG */
   return request<WxacodeResponse>('/api/participation/' + participationId + '/wxacode')
 }
 

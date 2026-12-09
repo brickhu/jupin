@@ -30,9 +30,9 @@
 - [ ] **B147** **分享改为直接调 wx.showShareImageMenu（不再自绘弹层）+ 语音默认不公开 + 真机出码排查**
   （用户 2026-12-09：①「wx.showShareImageMenu 如果是现成的就直接用，不用出弹层」；
   ②「开放默认不能公开！！！用户选择才公开」；③ 真机提示小程序码没生成）
-  · **pb 分享按钮 → 离屏画布（`wx.createOffscreenCanvas`）生成卡片 → 写成本地 JPEG →
-    `wx.showShareImageMenu`**：系统面板自带 保存 / 发送给朋友 / 分享至朋友圈 / 收藏，
-    **页面里不放 canvas、不再自绘分享面板**；
+  · **pb 分享按钮 → 离屏画布（`wx.createOffscreenCanvas`）生成 320×540、无圆角卡片 →
+    写成本地 JPEG → `wx.showShareImageMenu`**：系统面板自带 保存 / 发送给朋友 / 分享至朋友圈 / 收藏，
+    **页面里不放 canvas、不再自绘分享面板**；小程序码改成 `is_hyaline:true` 透明底 PNG；
   · **录音默认不公开**：分享码不带语音授权；`GET /api/participation/{id}` 不下发 `audio`；
     `GET /api/challenge/{sid}/audio` 只有本人能取，别人 403 `VOICE_PRIVATE`；
   · 「开放语音」开关**暂不做**（用户 2026-12-09「暂时先不处理」）；卡片声波画静音态；

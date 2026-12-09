@@ -86,7 +86,7 @@ const wxacodeRoute = createRoute({
   tags: ['参与'],
   summary: '参与战绩卡的小程序码（公开）',
   description:
-    '返回图片的 base64（微信 `getwxacode` 现在回 JPEG）。小程序码 path 固定为\n' +
+    '返回图片的 base64（`is_hyaline:true`，透明底 PNG）。小程序码 path 固定为\n' +
     '`pages/index/index?participation=<id>&autoplay=false`。\n\n' +
     '⚠️ 按参与 id 缓存一天：同一条战绩反复分享不重复生成（微信接口有总量上限）。\n' +
     '⚠️ 码里**不带语音授权**：录音默认不公开，对方只能看文字与分数（分享语音开关暂不做）。\n' +

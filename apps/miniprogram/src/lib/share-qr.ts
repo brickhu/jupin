@@ -5,7 +5,7 @@
  * 所以必须先落到 `wx.env.USER_DATA_PATH` 下的文件，再把文件路径交给 canvas。
  *
  * ⚠️ 会话级缓存：同一条战绩反复分享不重复下载 / 落盘。
- * ⚠️ 码里不带语音授权（录音默认不公开）。
+ * ⚠️ 码里不带语音授权（录音默认不公开）；服务端 `is_hyaline:true`，拿到的是**透明底 PNG**。
  * ⚠️ 文件名只用参与 id（24 位十六进制），不含用户输入 —— 没有路径拼接风险。
  */
 import { fetchParticipationWxacode } from './api/client'
@@ -45,7 +45,7 @@ export async function ensureShareQrFile(participationId: string): Promise<string
 
   const { base64 } = await fetchParticipationWxacode(id)
   if (!base64) throw new Error('小程序码是空的')
-  const filePath = wx.env.USER_DATA_PATH + '/share-qr-' + id + '.jpg'
+  const filePath = wx.env.USER_DATA_PATH + '/share-qr-' + id + '.png'
   await writeBase64(filePath, base64)
   cache.set(key, filePath)
   return filePath

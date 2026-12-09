@@ -65,6 +65,8 @@ export async function wxacodeBase64(participationId: string): Promise<string> {
         width: 430,
         auto_color: false,
         line_color: { r: 0, g: 0, b: 0 },
+        /** ⭐ 透明底：卡片上不要再出现一块白底（用户 2026-12-09） */
+        is_hyaline: true,
       }),
     })
 

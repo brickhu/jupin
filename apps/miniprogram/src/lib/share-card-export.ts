@@ -88,15 +88,18 @@ function imageSize(src: string): Promise<{ width: number; height: number }> {
  * @throws 任何一步失败都抛人话，页面弹「暂时不能分享」
  */
 export async function exportShareCard(model: ShareCardModel, qrFile: string): Promise<string> {
-  const dpr = 2
+  /**
+   * ⚠️ **dpr 固定 1**：用户要求导出的图就是 320×540 像素。
+   *    画布设计坐标也是 320×540，1:1 画，不放大也不糊。
+   */
   const canvas = wx.createOffscreenCanvas({
     type: '2d',
-    width: SHARE_CARD_W * dpr,
-    height: SHARE_CARD_H * dpr,
+    width: SHARE_CARD_W,
+    height: SHARE_CARD_H,
   }) as unknown as OffscreenCanvasLike
   if (!canvas?.getContext) throw new Error('离屏画布创建失败')
-  canvas.width = SHARE_CARD_W * dpr
-  canvas.height = SHARE_CARD_H * dpr
+  canvas.width = SHARE_CARD_W
+  canvas.height = SHARE_CARD_H
   const ctx = canvas.getContext('2d')
 
   const [avatar, qr] = await Promise.all([
@@ -107,7 +110,7 @@ export async function exportShareCard(model: ShareCardModel, qrFile: string): Pr
   /** ⚠️ 码没加载出来就不要导出：那会发出一张写着「小程序码」的空框 */
   if (!qr) throw new Error('小程序码图片没加载出来，请重试')
 
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
   drawShareCard(ctx, model, { avatar, qr })
   /**
    * ⚠️ 给离屏画布一帧把绘制落盘：真机上有过"刚画完立刻导 base64 得到空白"的时序坑。

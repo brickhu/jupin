@@ -1,6 +1,9 @@
+import fs from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import { wxacodePathOf } from './wxacode'
+
+const SRC = fs.readFileSync(new URL('./wxacode.ts', import.meta.url), 'utf8')
 
 /**
  * ⚠️ 这个字符串是**二维码契约**：分享卡上的码扫出来就是它。
@@ -21,5 +24,9 @@ describe('wxacodePathOf —— 分享卡小程序码的 path', () => {
 
   it('⚠️ 码里不带语音授权（录音默认不公开）', () => {
     expect(wxacodePathOf('0123456789abcdef01234567')).not.toContain('voice=')
+  })
+
+  it('⭐ 小程序码是透明底 PNG（卡片上不要白底）', () => {
+    expect(SRC).toContain('is_hyaline: true')
   })
 })

@@ -414,7 +414,7 @@ export const ParticipationRecordResponseSchema = okEnvelope(
 /**
  * ⭐ 参与战绩卡的小程序码（`GET /api/participation/{id}/wxacode`）。
  *
- * ⚠️ 返回 **base64 图片**（不是图片流；微信 `getwxacode` 现在回 JPEG）：客户端要写临时文件才能进 canvas，
+ * ⚠️ 返回 **base64 图片**（不是图片流；`is_hyaline:true` 时是透明底 PNG）：客户端要写临时文件才能进 canvas，
  *    而 callContainer 通道下拿二进制要做一层桥 —— base64 是两边都最省事的形式。
  */
 export const WxacodeResponseSchema = okEnvelope(

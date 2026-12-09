@@ -1,22 +1,29 @@
 /**
- * ⭐⭐ **把 `ShareCardModel` 画成一张图**（prd §7.11a）。
+ * ⭐⭐ **把 `ShareCardModel` 画成一张 320×540 的图**（prd §7.11a）。
  *
- * 设计坐标固定 750×1000（调用方按 dpr 放大 backing store，再 `scale(dpr)`），
- * 这样预览与导出是同一份画法 —— 不会出现"预览好看、保存出来错位"。
+ * 设计坐标就是**最终像素**（320×540，dpr=1）：不缩放、不糊、导出的文件尺寸
+ * 与用户要求严格一致。
  *
- * ⚠️ canvas **读不到 CSS 变量**：卡片底色 / 文字色从模型里拿**字面量**
- *    （来源是句子的 theme），高亮色用与结果页一致的语义色（绿 / 橙）。
+ * ⚠️ 卡片**没有圆角**（用户 2026-12-09）：四角是方的，整张图填满。
+ * ⚠️ 小程序码是**透明底 PNG**（服务端 is_hyaline=true）：这里不再画白色圆角底，
+ *    QR 直接落在卡片白色渐变上。
  * ⚠️ 这个文件只画，不取数、不碰 wx：图片由调用方先加载好再传进来。
  */
 import type { ShareCardModel, ShareCardToken } from './share-card'
 
-export const SHARE_CARD_W = 750
-export const SHARE_CARD_H = 1000
+export const SHARE_CARD_W = 320
+export const SHARE_CARD_H = 540
 
 /** 与 uno.config.mjs 的 success / warning 语义色一致（画布拿不到 token） */
 const COLOR_SUCCESS = '#21B99B'
 const COLOR_WARNING = '#F59E0B'
 const COLOR_WHITE = '#FFFFFF'
+
+/** 从 750×1000 的旧稿缩到 320×540：横向 / 纵向各自等比，字号跟横向 */
+const SX = SHARE_CARD_W / 750
+const SY = SHARE_CARD_H / 1000
+const px = (v: number): number => Math.round(v * SX)
+const py = (v: number): number => Math.round(v * SY)
 
 export interface ShareCanvasImage {
   width: number
@@ -42,11 +49,11 @@ export interface ShareCanvasContext {
   setTransform(a: number, b: number, c: number, d: number, e: number, f: number): void
   clearRect(x: number, y: number, w: number, h: number): void
   fillRect(x: number, y: number, w: number, h: number): void
+  strokeRect(x: number, y: number, w: number, h: number): void
   beginPath(): void
   closePath(): void
   moveTo(x: number, y: number): void
   lineTo(x: number, y: number): void
-  arcTo(x1: number, y1: number, x2: number, y2: number, r: number): void
   arc(x: number, y: number, r: number, start: number, end: number): void
   clip(): void
   fill(): void
@@ -94,24 +101,6 @@ export function loadShareCanvasImage(
     img.onerror = () => finish(null)
     img.src = url
   })
-}
-
-function roundRect(
-  ctx: ShareCanvasContext,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number,
-): void {
-  const radius = Math.max(0, Math.min(r, Math.min(w, h) / 2))
-  ctx.beginPath()
-  ctx.moveTo(x + radius, y)
-  ctx.arcTo(x + w, y, x + w, y + h, radius)
-  ctx.arcTo(x + w, y + h, x, y + h, radius)
-  ctx.arcTo(x, y + h, x, y, radius)
-  ctx.arcTo(x, y, x + w, y, radius)
-  ctx.closePath()
 }
 
 function setFont(ctx: ShareCanvasContext, size: number, family: string, weight = ''): void {
@@ -201,12 +190,12 @@ function drawAvatar(
 }
 
 function drawSoundBars(ctx: ShareCanvasContext, model: ShareCardModel, right: number, cy: number): void {
-  const heights = [10, 22, 15, 28]
-  const gap = 9
+  const heights = [10, 22, 15, 28].map((v) => Math.max(2, px(v)))
+  const gap = Math.max(2, px(9))
   const width = heights.length * gap
   ctx.save()
   ctx.strokeStyle = model.fg
-  ctx.lineWidth = 5
+  ctx.lineWidth = Math.max(1.5, px(5))
   ctx.lineCap = 'round'
   /** ⭐ 默认不公开语音 ⇒ 声波画成静音态（淡 + 一道斜杠），不是"假装有声音" */
   ctx.globalAlpha = model.voiceOpen ? 0.82 : 0.24
@@ -220,10 +209,10 @@ function drawSoundBars(ctx: ShareCanvasContext, model: ShareCardModel, right: nu
   }
   if (!model.voiceOpen) {
     ctx.globalAlpha = 0.45
-    ctx.lineWidth = 3
+    ctx.lineWidth = Math.max(1, px(3))
     ctx.beginPath()
-    ctx.moveTo(right - width - 3, cy - 18)
-    ctx.lineTo(right + 3, cy + 18)
+    ctx.moveTo(right - width - 2, cy - Math.round(heights[3]! / 2) - 2)
+    ctx.lineTo(right + 2, cy + Math.round(heights[3]! / 2) + 2)
     ctx.stroke()
   }
   ctx.restore()
@@ -237,34 +226,31 @@ function drawQr(
   y: number,
   size: number,
 ): void {
-  /** 白色底：小程序码本身可能是透明底，透明会让卡片渐变透上来、扫不出来 */
-  ctx.save()
-  ctx.fillStyle = COLOR_WHITE
-  roundRect(ctx, x - 8, y - 8, size + 16, size + 16, 14)
-  ctx.fill()
-  ctx.restore()
-
+  /**
+   * ⚠️ 小程序码是**透明底 PNG**（服务端 is_hyaline=true）：
+   *    这里**不再画白色圆角底**，QR 直接落在卡片白色渐变上。
+   *    画布本身没有圆角，整张图四角是方的。
+   */
   if (qr) {
     ctx.drawImage(qr, x, y, size, size)
     return
   }
   ctx.save()
   ctx.strokeStyle = model.fg
-  ctx.lineWidth = 2
+  ctx.lineWidth = 1
   ctx.globalAlpha = 0.28
-  roundRect(ctx, x, y, size, size, 10)
-  ctx.stroke()
+  ctx.strokeRect(x, y, size, size)
   ctx.globalAlpha = 0.55
   ctx.fillStyle = model.fg
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  setFont(ctx, 20, 'sans-serif')
+  setFont(ctx, px(20), 'sans-serif')
   ctx.fillText('小程序码', x + size / 2, y + size / 2)
   ctx.restore()
 }
 
 /**
- * 画一张分享卡。
+ * 画一张分享卡（320×540，无圆角）。
  * @param images 已加载好的头像 / 小程序码（null = 画占位）
  */
 export function drawShareCard(
@@ -274,44 +260,29 @@ export function drawShareCard(
 ): void {
   const W = SHARE_CARD_W
   const H = SHARE_CARD_H
-  const PAD = 52
-  const bodyW = W - PAD * 2
+  const PAD = px(52)
 
   ctx.globalAlpha = 1
   ctx.clearRect(0, 0, W, H)
-  /** 导出图带白底：圆角之外是白色，进朋友圈 / 聊天窗不会露出透明角 */
-  ctx.fillStyle = COLOR_WHITE
-  ctx.fillRect(0, 0, W, H)
 
-  // ── 卡面：theme 背景色 → 白色（prd §7.11a）──
-  ctx.save()
-  roundRect(ctx, 0, 0, W, H, 30)
-  ctx.clip()
+  // ── 卡面：theme 背景色 → 白色；整张方图，**没有圆角**（用户 2026-12-09）──
   const grad = ctx.createLinearGradient(0, 0, 0, H)
   grad.addColorStop(0, model.bg)
   grad.addColorStop(0.58, COLOR_WHITE)
   grad.addColorStop(1, COLOR_WHITE)
   ctx.fillStyle = grad
   ctx.fillRect(0, 0, W, H)
-  ctx.restore()
-
-  ctx.save()
-  ctx.strokeStyle = 'rgba(19,19,17,0.08)'
-  ctx.lineWidth = 1
-  roundRect(ctx, 0.5, 0.5, W - 1, H - 1, 30)
-  ctx.stroke()
-  ctx.restore()
 
   // ── 头部：头像 / 昵称 / 分数 / 声波 ──
-  const avatarR = 30
+  const avatarR = px(30)
   const avatarCx = PAD + avatarR
-  const avatarCy = 58 + avatarR
+  const avatarCy = py(58) + avatarR
   drawAvatar(ctx, model, images.avatar, avatarCx, avatarCy, avatarR)
 
-  const nameX = avatarCx + avatarR + 18
-  const nameMax = 330
+  const nameX = avatarCx + avatarR + px(18)
+  const nameMax = px(330)
   let name = model.nickname
-  setFont(ctx, 27, 'sans-serif', '500')
+  setFont(ctx, px(27), 'sans-serif', '500')
   while (name.length > 1 && ctx.measureText(name).width > nameMax) name = name.slice(0, -1)
   if (name !== model.nickname) name = name.slice(0, -1) + '…'
   ctx.fillStyle = model.fg
@@ -321,27 +292,29 @@ export function drawShareCard(
   ctx.fillText(name, nameX, avatarCy + 1)
   ctx.globalAlpha = 1
 
-  setFont(ctx, 44, 'sans-serif', '500')
+  setFont(ctx, px(44), 'sans-serif', '500')
   ctx.fillStyle = model.fg
   ctx.textAlign = 'right'
   ctx.textBaseline = 'middle'
-  ctx.fillText(model.scoreText, W - PAD - 48, avatarCy + 1)
+  ctx.fillText(model.scoreText, W - PAD - px(66), avatarCy + 1)
   drawSoundBars(ctx, model, W - PAD, avatarCy)
 
   // ── 原文：逐词上色，字号自适应（长句不压到译文）──
-  const sentenceTop = 172
-  const sentenceMaxW = bodyW
-  let sentenceSize = 46
+  const sentenceTop = py(172)
+  const sentenceMaxW = W - PAD * 2
+  let sentenceSize = px(46)
   let lines: { token: ShareCardToken; width: number }[][] = []
-  for (const size of [46, 44, 42, 40, 38, 36]) {
-    setFont(ctx, size, 'serif')
+  const fitBottom = py(540)
+  for (const size of [px(46), px(46) - 1, px(46) - 2, px(46) - 3, px(46) - 4]) {
+    const s = Math.max(14, size)
+    setFont(ctx, s, 'serif')
     lines = wrapTokens(ctx, model.tokens, sentenceMaxW)
-    const lh = Math.round(size * 1.34)
-    if (sentenceTop + lines.length * lh <= 540) {
-      sentenceSize = size
+    const lh = Math.round(s * 1.34)
+    if (sentenceTop + lines.length * lh <= fitBottom) {
+      sentenceSize = s
       break
     }
-    sentenceSize = size
+    sentenceSize = s
   }
   const sentenceLh = Math.round(sentenceSize * 1.34)
   setFont(ctx, sentenceSize, 'serif')
@@ -365,35 +338,36 @@ export function drawShareCard(
   }
 
   // ── 译文 ──
-  let transTop = lineY + 18
+  let transTop = lineY + py(18)
   if (model.translation) {
-    setFont(ctx, 26, 'sans-serif')
-    const maxLines = Math.max(1, Math.floor((790 - transTop) / 38))
-    const transLines = clampLines(wrapChars(ctx, model.translation, bodyW), maxLines)
+    setFont(ctx, px(26), 'sans-serif')
+    const transLh = Math.max(12, Math.round(px(26) * 1.5))
+    const maxLines = Math.max(1, Math.floor((py(790) - transTop) / transLh))
+    const transLines = clampLines(wrapChars(ctx, model.translation, sentenceMaxW), maxLines)
     ctx.fillStyle = model.fg
     ctx.globalAlpha = 0.58
     ctx.textAlign = 'left'
     ctx.textBaseline = 'top'
     for (const line of transLines) {
       ctx.fillText(line, PAD, transTop)
-      transTop += 38
+      transTop += transLh
     }
     ctx.globalAlpha = 1
   }
 
-  // ── 底部文案 + 小程序码 ──
-  const qrSize = 180
+  // ── 底部文案 + 透明底小程序码 ──
+  const qrSize = px(180)
   const qrX = W - PAD - qrSize
-  const qrY = H - 32 - qrSize
+  const qrY = H - py(32) - qrSize
   drawQr(ctx, model, images.qr, qrX, qrY, qrSize)
 
-  setFont(ctx, 24, 'sans-serif')
+  setFont(ctx, px(24), 'sans-serif')
   ctx.fillStyle = model.fg
   ctx.globalAlpha = 0.68
   ctx.textAlign = 'left'
   ctx.textBaseline = 'top'
   const footer = Array.isArray(model.footer) ? model.footer : []
-  ctx.fillText(footer[0] ?? '', PAD, H - 40 - 80)
-  ctx.fillText(footer[1] ?? '', PAD, H - 40 - 44)
+  ctx.fillText(footer[0] ?? '', PAD, H - py(40) - py(80))
+  ctx.fillText(footer[1] ?? '', PAD, H - py(40) - py(44))
   ctx.globalAlpha = 1
 }
