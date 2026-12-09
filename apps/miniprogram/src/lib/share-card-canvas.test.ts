@@ -56,7 +56,7 @@ const MODEL: ShareCardModel = {
   translation: '悲观的人把机会弄成困难。',
   bg: '#ffe8cc',
   fg: '#2b132c',
-  footer: ['朗读英文励志短句，', '口语测评，挑战上榜'],
+  footer: ['朗读英文励志短句，', 'AI测评，挑战上榜'],
   voiceOpen: false,
   participationId: '0123456789abcdef01234567',
   articleId: 'a1b2c3d4e5f60718',

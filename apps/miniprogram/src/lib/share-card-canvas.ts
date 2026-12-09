@@ -188,32 +188,47 @@ function drawAvatar(
   ctx.restore()
 }
 
-function drawSoundBars(ctx: ShareCanvasContext, model: ShareCardModel, right: number, cy: number): void {
-  const heights = [10, 22, 15, 28].map((v) => Math.max(2, px(v)))
-  const gap = Math.max(2, px(9))
-  const width = heights.length * gap
+/**
+ * ⭐ 分数旁的语音图标（用户 2026-12-09 给的 SVG，24×24 五根竖条）。
+ *
+ * 带语音 = 不透明度 100%；不带语音 = 50%（不是加斜杠，而是整套图标变淡）。
+ * 颜色用 theme 文字色，不写死黑色。
+ */
+function drawVoiceIcon(ctx: ShareCanvasContext, model: ShareCardModel, right: number, cy: number): void {
+  const size = px(40)
+  const u = size / 24
+  const x = right - size
+  const y = cy - size / 2
+  ctx.save()
+  ctx.fillStyle = model.fg
+  ctx.globalAlpha = model.voiceOpen ? 1 : 0.5
+  /** 5 根竖条：中间最高，向两侧递减（与给定 SVG 的 path 一一对应） */
+  ctx.fillRect(x + 11 * u, y + 2 * u, 2 * u, 20 * u)
+  ctx.fillRect(x + 7 * u, y + 5 * u, 2 * u, 14 * u)
+  ctx.fillRect(x + 15 * u, y + 6 * u, 2 * u, 12 * u)
+  ctx.fillRect(x + 3 * u, y + 9 * u, 2 * u, 6 * u)
+  ctx.fillRect(x + 19 * u, y + 9 * u, 2 * u, 6 * u)
+  ctx.restore()
+}
+
+/**
+ * 底部文案下方的那条箭头（用户 2026-12-09 给的 SVG，22×12）。
+ * 画成描边路径，颜色跟 theme 文字色，不引入图片资源。
+ */
+function drawArrow(ctx: ShareCanvasContext, model: ShareCardModel, x: number, y: number, width: number): void {
+  const s = width / 22
   ctx.save()
   ctx.strokeStyle = model.fg
-  ctx.lineWidth = Math.max(1.5, px(5))
-  ctx.lineCap = 'round'
-  /** ⭐ 默认不公开语音 ⇒ 声波画成静音态（淡 + 一道斜杠），不是"假装有声音" */
-  ctx.globalAlpha = model.voiceOpen ? 0.82 : 0.24
-  let x = right - width
-  for (const h of heights) {
-    ctx.beginPath()
-    ctx.moveTo(x, cy - h / 2)
-    ctx.lineTo(x, cy + h / 2)
-    ctx.stroke()
-    x += gap
-  }
-  if (!model.voiceOpen) {
-    ctx.globalAlpha = 0.45
-    ctx.lineWidth = Math.max(1, px(3))
-    ctx.beginPath()
-    ctx.moveTo(right - width - 2, cy - Math.round(heights[3]! / 2) - 2)
-    ctx.lineTo(right + 2, cy + Math.round(heights[3]! / 2) + 2)
-    ctx.stroke()
-  }
+  ctx.lineWidth = Math.max(1.5, 2 * s)
+  ctx.globalAlpha = 0.8
+  ctx.beginPath()
+  ctx.moveTo(x + 0.5 * s, y)
+  ctx.lineTo(x + 0.5 * s, y + 8 * s)
+  ctx.lineTo(x + 21 * s, y + 8 * s)
+  ctx.moveTo(x + 18 * s, y + 11 * s)
+  ctx.lineTo(x + 21 * s, y + 8 * s)
+  ctx.lineTo(x + 18 * s, y + 5 * s)
+  ctx.stroke()
   ctx.restore()
 }
 
@@ -292,7 +307,7 @@ export function drawShareCard(
   ctx.textAlign = 'right'
   ctx.textBaseline = 'middle'
   ctx.fillText(model.scoreText, W - PAD - px(66), avatarCy + 1)
-  drawSoundBars(ctx, model, W - PAD, avatarCy)
+  drawVoiceIcon(ctx, model, W - PAD, avatarCy)
 
   // ── 原文：逐词上色，字号自适应（长句不压到译文）──
   const sentenceTop = py(172)
@@ -361,4 +376,9 @@ export function drawShareCard(
   ctx.fillText(footer[0] ?? '', PAD, H - py(40) - py(80))
   ctx.fillText(footer[1] ?? '', PAD, H - py(40) - py(44))
   ctx.globalAlpha = 1
+
+  /** ⭐ 底部文案下方另起一行：箭头（22×12 的 SVG 路径） */
+  const arrowW = px(44)
+  const arrowH = Math.round((arrowW * 12) / 22)
+  drawArrow(ctx, model, PAD, H - arrowH - py(32), arrowW)
 }

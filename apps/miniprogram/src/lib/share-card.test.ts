@@ -71,7 +71,7 @@ describe('shareCardModelOf —— 卡片模型', () => {
     expect(model.translation).toBe('悲观的人…')
     expect(model.bg).toBe('#ffe8cc')
     expect(model.fg).toBe('#2b132c')
-    expect(model.footer).toEqual(['朗读英文励志短句，', '口语测评，挑战上榜'])
+    expect(model.footer).toEqual(['朗读英文励志短句，', 'AI测评，挑战上榜'])
     expect(model.voiceOpen).toBe(false)
     expect(model.participationId).toBe('0123456789abcdef01234567')
   })
