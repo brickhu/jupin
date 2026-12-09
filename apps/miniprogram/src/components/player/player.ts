@@ -1171,18 +1171,15 @@ Component({
         this.emitTheme({ bg: theme.bg, fg: theme.fg, title: info.title ?? '' })
       }
       /**
-       * ⭐⭐ **起播只有一个来源：外部显式请求**（用户 2026-12-06 定）。
+       * ⭐⭐ **起播的两个来源**（别再加第三个）：
+       *   ① 新的一屏揭开（reveal）且 `autoPlay !== false` ⇒ 从 0 起播；
+       *   ② 外部显式 `play()` 时这一屏还没就位 ⇒ 记进 `pendingPlayFrom`，揭开后补播一次。
        *
-       * 组件自己**不再**自动起播 —— 那会和控制器那次 `play()` 撞车，
-       * 表现为"播 0.1 秒又从 0 重播一次"。
-       * 组件只负责：外部请求时如果"还没就位"就记下来（`pendingPlayFrom`），
-       * 等这一屏切开后补播一次。
+       * ⚠️ `autoPlay === false` 只有一个来源：扫码分享链接的 `autoplay=false`
+       *    （prd §7.11a：首页加载完不出声）。用户点「取消」后页面会走 ② 显式播放。
+       * ⚠️ 同一句的就地刷新（reveal=false）不重播。
        */
-      /**
-       * ⭐⭐ **检测到新的 `playItemInfo` ⇒ 回到 browsing + 自动播**（用户 2026-12-06 第 3 步）。
-       *    只有"换到新的一屏"（reveal）才自动播；同一句的就地刷新不重播。
-       */
-      if (reveal && !!info.audio?.src) {
+      if (reveal && info.autoPlay !== false && !!info.audio?.src) {
         const pendingFrom = s.pendingPlayFrom
         s.pendingPlayFrom = null
         wx.nextTick(() => {
@@ -2112,8 +2109,8 @@ Component({
       this.startRecording()
     },
 
-    /** pb 态：分享占位（真正的分享面板在页面） */
-    onPbSharePlaceholder(): void {
+    /** pb 态：分享 ⇒ 只报意图（面板 / 取数 / canvas 都在页面那一侧） */
+    onPbShare(): void {
       const info = this.data.scratch.item
       this.emitStateChange({ kind: 'share', articleId: info?.articleId ?? '' })
     },

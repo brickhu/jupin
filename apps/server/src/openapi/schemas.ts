@@ -36,6 +36,7 @@ import type {
   ProfileUpdateResponse,
   ParticipationRecord,
   ParticipationsResponse,
+  WxacodeResponse,
   LeaderboardRow,
   ScoreDimensions,
   ScoreParts,
@@ -327,6 +328,8 @@ export const ParticipationRecordSchema = z
   .object({
     /** ⭐ 这一行的地址（派生值：sha256(`userId:articleId`) 前 24 位） */
     id: z.string(),
+    /** ⭐ 这一行是谁（分享回流时用它回查昵称 / 头像；与榜单同一公开面） */
+    userId: z.number().int(),
     articleId: z.string(),
     /** ⭐ 这条参与累计赚到的饼干（已出分 submissions 的 cookies_earned 之和） */
     cookies: z.number().int(),
@@ -407,6 +410,18 @@ export const ParticipationRecordListSchema = okEnvelope(
 export const ParticipationRecordResponseSchema = okEnvelope(
   ParticipationRecordSchema.nullable(),
 ).openapi('ParticipationRecordResponse')
+
+/**
+ * ⭐ 参与战绩卡的小程序码（`GET /api/participation/{id}/wxacode`）。
+ *
+ * ⚠️ 返回 **base64 图片**（不是图片流；微信 `getwxacode` 现在回 JPEG）：客户端要写临时文件才能进 canvas，
+ *    而 callContainer 通道下拿二进制要做一层桥 —— base64 是两边都最省事的形式。
+ */
+export const WxacodeResponseSchema = okEnvelope(
+  z.object({
+    base64: z.string().openapi({ description: '图片的 base64（不带 data URI 前缀）' }),
+  }),
+).openapi('WxacodeResponse')
 
 /** ⭐ 「我在某一句上的历史挑战」一条（逐次；`score` 为 null = 那次没出分） */
 export const ParticipationSubmissionItemSchema = z
@@ -1210,6 +1225,7 @@ type _ParticipationsParity = Equal<
   z.infer<typeof ParticipationRecordListSchema>['data'],
   ParticipationsResponse
 >
+type _WxacodeParity = Equal<z.infer<typeof WxacodeResponseSchema>['data'], WxacodeResponse>
 type _LedgerParity = Equal<z.infer<typeof EnergyLedgerItemSchema>, EnergyLedgerItem>
 type _EnergyParity = Equal<z.infer<typeof EnergyResponseSchema>['data'], EnergyResponse>
 type _MakeupParity = Equal<z.infer<typeof MakeupResponseSchema>['data'], MakeupResponse>

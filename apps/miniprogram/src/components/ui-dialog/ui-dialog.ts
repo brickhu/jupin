@@ -93,6 +93,14 @@ Component({
      *    （prd §7.2：点遮罩无效、也不画 ×）—— 拦的是误触，不是"没给关闭方式"。
      */
     closable: { type: Boolean, value: true },
+    /**
+     * **光板**：既不画 head 那一行、也不画 foot 那一行。
+     * ⚠️ 用于"只有一个 body"的面板（例如扫码回流的战绩卡）——
+     *    空的 head/foot 会白占一行并多出一段 gap（见 ui-dialog-variants.ts 的 headMode）。
+     * ⚠️ 它必须住在 **properties** 里：住在 data 里的话 WXML 的 bare 传不进来，
+     *    表现是"传了没生效"，而且不报错（本组件曾经就是这样）。
+     */
+    bare: { type: Boolean, value: false },
   },
 
   data: {
@@ -102,12 +110,6 @@ Component({
     entered: false,
     layerCls: 'ud-layer ud-layer-center',
     panelCls: 'ud-panel ud-panel-center',
-    /**
-     * **光板**：既不画 head 那一行、也不画 foot 那一行。
-     * ⚠️ 用于"只有一个 body"的面板（录音流程里那四个都是）——
-     *    空的 head/foot 会白占一行并多出一段 `gap`（见 ui-dialog-variants.ts 的 headMode）。
-     */
-    bare: { type: Boolean, value: false },
     /** 'title' | 'slot' | 'none' —— head 那一行画谁（判据在 ui-dialog-variants.ts） */
     headMode: 'slot',
   },

@@ -161,6 +161,14 @@ export interface PlayItemInfo {
    *    不用等 swiper 落位（用户 2026-12-07：toast 要在劫持手势的那一刻弹）。
    */
   noMore?: boolean
+  /**
+   * ⭐ **这一屏揭开后要不要自动起播**（缺省 true）。
+   *
+   * 唯一的 `false` 来源：扫码进来的分享链接带 `autoplay=false` ——
+   * 首页照常加载推荐列表，但**不自动出声**；用户点「取消」时才播当前推荐句
+   * （prd §7.11a）。⚠️ 用户手动滑到新的一句仍然按 true 走。
+   */
+  autoPlay?: boolean
 }
 
 /** 构造 `PlayItemInfo` 的入参（缺省值在这里补齐，避免各处各写一份默认） */
@@ -187,6 +195,8 @@ export interface PlayItemInput {
   pb?: PlayItemPb | null
   ending?: PlayItemEnding | null
   recording?: PlayItemRecording | null
+  /** ⭐ 揭开后是否自动起播（缺省 true，见 PlayItemInfo.autoPlay） */
+  autoPlay?: boolean
 }
 
 /**
@@ -227,6 +237,7 @@ export function buildPlayItemInfo(input: PlayItemInput): PlayItemInfo {
     pb: input.pb ?? null,
     ending: input.ending ?? null,
     recording: input.recording ?? null,
+    autoPlay: input.autoPlay !== false,
   }
 }
 

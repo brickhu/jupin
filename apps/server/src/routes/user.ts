@@ -73,6 +73,8 @@ userRoutes.openapi(participationsRoute, async (c) => {
    */
   const rows = await db
     .select({
+      /** ⭐ 记录里要带上"这是谁"（分享回流按它回查昵称头像） */
+      userId: participations.userId,
       articleId: participations.articleId,
       attempts: participations.attempts,
       best: participations.bestScore,

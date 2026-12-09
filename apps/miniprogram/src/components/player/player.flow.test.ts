@@ -221,7 +221,8 @@ describe('player · 滑屏不弹回', () => {
     ;(p.syncFromProps as () => void)()
     /** 组件不再自己起播（起播唯一入口是外部 play），这里模拟控制器那次调用 */
     ;(p.play as (from?: number) => void)(0)
-    await new Promise((r) => setTimeout(r, 120))
+    /** 采样器 100ms 一跳；并行跑测试时 120ms 太紧（这条用例偶发 -1）—— 留两跳半 */
+    await new Promise((r) => setTimeout(r, 260))
     const refresh = p.data as { slideLoading: boolean; playing: boolean; activeWord: number }
     expect(refresh.slideLoading).toBe(false)
     expect(refresh.playing).toBe(true)

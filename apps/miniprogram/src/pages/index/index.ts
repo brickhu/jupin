@@ -17,14 +17,20 @@
  * ⚠️ 本页**不持有** `slides / cur / activeWord / phase / dock*` 这些字段 ——
  *    两份真相是这一轮重构要消灭的东西。要用就走 `<player>` 的公开方法 / 事件。
  */
-import { BRAND, isEnergyPassActive } from '@jushuo/shared'
+import { BRAND, formatScore, isEnergyPassActive, resolveTheme } from '@jushuo/shared'
 
 import { refreshMe } from '../../lib/auth'
 import { takePendingLocate } from '../../lib/pending-locate'
 import { syncStreak } from '../../lib/streak-sync'
 import { dictAudioUrl, markDictWordKnown } from '../../lib/audio/dict-audio'
 import { speak } from '../../lib/audio/tts'
-import { fetchSubmissionAudio, fetchTags } from '../../lib/api/client'
+import {
+  fetchParticipation,
+  fetchParticipationDetail,
+  fetchSubmissionAudio,
+  fetchTags,
+  fetchUserProfile,
+} from '../../lib/api/client'
 import { playAudioUrl, stopAudio } from '../../lib/playback'
 import { lookupWord } from '../../lib/api/dict'
 import { fetchArticleContent } from '../../lib/content'
@@ -32,6 +38,16 @@ import * as me from '../../lib/store'
 import { overlayHidden, overlayShown } from '../../lib/overlay-pause'
 import { ROUTES, go } from '../../lib/route'
 import { ENV } from '../../config'
+import { resolveCloudFileUrl } from '../../lib/cloud-file'
+import { renderParts } from '../../lib/score-parts'
+import { ensureShareQrFile } from '../../lib/share-qr'
+import {
+  recordTextOf,
+  shareCardModelOf,
+  shareCardTokensOf,
+  type ShareCardModel,
+} from '../../lib/share-card'
+import { parseShareLaunch } from '../../lib/share-link'
 import { createPlayerController } from './player-controller'
 import type { CheckSheetData, PlayerController, PlayerHandle, PlayerPbWord } from './player-controller'
 
@@ -110,6 +126,33 @@ function blankScoreSheet() {
   }
 }
 
+/** 空白的分享战绩面板（prd §7.11a） */
+function blankSharePanel() {
+  return {
+    visible: false,
+    model: null as ShareCardModel | null,
+    /** 小程序码本地路径（空 = 还在取，卡片上画占位） */
+    qrFile: '',
+    /** 小程序码失败原因（非空 ⇒ 面板显示重试） */
+    qrError: '',
+  }
+}
+
+/** 空白的扫码回流弹层（prd §7.11a） */
+function blankSharedInvite() {
+  return {
+    visible: false,
+    nickname: '',
+    avatarSrc: '',
+    scoreText: '',
+    tokens: [] as { text: string; level: '' | 'good' | 'warn' }[],
+    translation: '',
+    dims: [] as { label: string; pct: number }[],
+    bestSubmissionId: '',
+    articleId: '',
+  }
+}
+
 Page({
   data: {
     /** 导航标题（品牌名 / 分类名）—— 由 themechange 的 title 驱动 */
@@ -163,6 +206,10 @@ Page({
     checkPanel: blankCheckPanel(),
     /** pb 态点词：逐词结果抽屉 */
     scoreSheet: blankScoreSheet(),
+    /** pb 态分享按钮：战绩卡面板（prd §7.11a） */
+    sharePanel: blankSharePanel(),
+    /** 扫码回流弹层：TA 的战绩（prd §7.11a） */
+    sharedInvite: blankSharedInvite(),
     /**
      * ⚠️ 不参与渲染的内部状态 —— 放 data 只是因为"组件的类型不会因自定义实例字段整体退化"；
      *    这里直接改它、不 setData，所以不会同步给渲染层。每实例一份（onLoad 里换掉）。
@@ -303,7 +350,14 @@ Page({
      * ⭐ 页面级 loading 是**兜底**：1.2s 内还没有任何可展示内容才画出来。
      *    正常路径上句子面板的 loading（带主题色那一屏）由组件自己画。
      */
-    controller.onLoad(options)
+    /**
+     * ⭐ **扫码分享链接**（prd §7.11a）：只影响两件事 ——
+     *   ① 首屏加载完**不自动播**（`autoplay=false`）；
+     *   ② 等数据到了弹「TA 的战绩」浮层（不开新页面、不锁句）。
+     * ⚠️ 没有 participation 时 `launch.autoplay` 恒为 true，行为与原来完全一致。
+     */
+    const launch = parseShareLaunch(options)
+    controller.onLoad({ articleId: options?.articleId, autoplay: launch.autoplay ? 'true' : 'false' })
     /**
      * ⭐⭐ **导航条（能量环 / 🔥连战）直接读全局状态**（用户 2026-12-07）：
      *    · 进入页面先算一次（否则 `streakDays` 一直是 0，🔥N 根本不显示）；
@@ -312,6 +366,7 @@ Page({
      */
     this.syncNav()
     this.data.scratch.unsubMe = me.subscribe(() => this.syncNav())
+    if (launch.participationId) void this.openSharedInvite(launch.participationId)
   },
 
   onShow() {
@@ -419,6 +474,15 @@ Page({
   /** ⭐ 组件的统一事件入口（statechange：六态 + 交互意图） */
   onStateChange(e: WechatMiniprogram.CustomEvent) {
     const d = (e.detail || {}) as Record<string, unknown> & { kind?: string }
+    /**
+     * ⭐ pb 态右侧分享按钮 ⇒ 「分享战绩」面板（prd §7.11a）。
+     * ⚠️ 页面级 UI，不进控制器；组件只负责报"点了分享"。
+     */
+    if (d.kind === 'share') {
+      const articleId = String(d.articleId || '')
+      if (articleId) void this.openSharePanel(articleId)
+      return
+    }
     if (d.kind === 'board') {
       const articleId = String(d.articleId || '')
       if (articleId) void go(ROUTES.leaderboard.url + '?articleId=' + encodeURIComponent(articleId))
@@ -614,6 +678,150 @@ Page({
   /** ⭐ 「听标准」—— 与词卡那颗喇叭同一条链路 */
   onScorePlayStd() {
     void this.playWord(this.data.scoreSheet.word)
+  },
+
+  // ── 分享战绩 / 扫码回流（prd §7.11a）────────────────────────
+  /**
+   * ⭐ pb 态「分享」⇒ 拼卡片模型并打开面板。
+   *
+   * 数据来源全部是**已有的真相**：参与记录（store / 接口）、用户资料（store）、
+   * 句子详情（会话缓存）、theme（`resolveTheme`）。这里不另存一份。
+   */
+  async openSharePanel(articleId: string): Promise<void> {
+    let rec = me.participationOf(articleId).record
+    if (!rec) {
+      try {
+        rec = await fetchParticipation(articleId)
+      } catch {
+        rec = null
+      }
+    }
+    if (!rec) {
+      wx.showToast({ title: '这一句还没有战绩', icon: 'none' })
+      return
+    }
+    let detail: Awaited<ReturnType<typeof fetchArticleContent>> | null = null
+    try {
+      detail = await fetchArticleContent(articleId)
+    } catch {
+      /* 详情拿不到：卡片仍可用参与记录里的快照（译文会空着） */
+    }
+    const user = me.getState().userInfo
+    const avatarUrl = await resolveCloudFileUrl(user?.avatarUrl)
+    const theme = resolveTheme(detail?.theme ?? rec.theme, articleId)
+    const model = shareCardModelOf({
+      record: rec,
+      nickname: user?.nickname,
+      avatarUrl,
+      detail,
+      bg: theme.background,
+      fg: theme.foreground,
+    })
+    this.setData({ sharePanel: { visible: true, model, qrFile: '', qrError: '' } })
+    void this.loadShareQr(rec.id)
+  },
+
+  /** 取这一条战绩的小程序码（写成本地文件后喂给 canvas；失败 ⇒ 面板显示重试） */
+  async loadShareQr(participationId: string): Promise<void> {
+    const current = this.data.sharePanel.model
+    if (!current || current.participationId !== participationId) return
+    try {
+      const qrFile = await ensureShareQrFile(participationId)
+      const now = this.data.sharePanel.model
+      if (!now || now.participationId !== participationId) return
+      this.setData({ 'sharePanel.qrFile': qrFile, 'sharePanel.qrError': '' })
+    } catch (err) {
+      console.warn('[share] 小程序码生成失败：' + ((err as Error)?.message || '未知原因'))
+      const now = this.data.sharePanel.model
+      if (now && now.participationId === participationId) {
+        this.setData({ 'sharePanel.qrError': '小程序码没生成' })
+      }
+    }
+  },
+
+  onSharePanelClose(): void {
+    this.setData({ 'sharePanel.visible': false })
+  },
+
+  onShareQrRetry(): void {
+    const model = this.data.sharePanel.model
+    if (!model) return
+    this.setData({ 'sharePanel.qrError': '' })
+    void this.loadShareQr(model.participationId)
+  },
+
+  /**
+   * ⭐⭐ **扫码回流**：公开参与详情 + 分享人资料 + 句子详情 ⇒ 居中浮层。
+   *
+   * ⚠️ **不锁句、不跳页**：首页的推荐列表照常加载（`autoplay=false` 时不自动播），
+   *    浮层只是盖在它上面 —— 这正是 prd §7.11a 与普通 `?articleId=` 分享的区别。
+   */
+  async openSharedInvite(participationId: string): Promise<void> {
+    try {
+      const rec = await fetchParticipationDetail(participationId)
+      if (!rec) {
+        wx.showToast({ title: '这条战绩不在了', icon: 'none' })
+        return
+      }
+      const [profile, detail] = await Promise.all([
+        fetchUserProfile(rec.userId).catch(() => null),
+        fetchArticleContent(rec.articleId).catch(() => null),
+      ])
+      const avatarSrc = profile ? await resolveCloudFileUrl(profile.avatarUrl) : ''
+      const text = recordTextOf(rec, detail?.text ?? '')
+      const tokens = shareCardTokensOf(text, rec.wordScores)
+      const dims = renderParts(rec.scoreParts).map((d) => ({ label: d.label, pct: Math.round(d.pct) }))
+      /** 浮层要盖住原声（组件内部也会登记 overlay-pause；这里先停一下避免抢拍） */
+      ;(this.selectComponent('#player') as unknown as PlayerHandle | null)?.pause?.()
+      this.setData({
+        sharedInvite: {
+          visible: true,
+          nickname: String(profile?.nickname ?? '').trim() || '句拼用户',
+          avatarSrc,
+          scoreText: formatScore(rec.bestScore),
+          tokens,
+          translation: String(detail?.translation ?? '').trim(),
+          dims,
+          bestSubmissionId: rec.bestSubmissionId,
+          articleId: rec.articleId,
+        },
+      })
+    } catch (err) {
+      wx.showToast({ title: (err as Error).message || '这条战绩加载失败', icon: 'none' })
+    }
+  },
+
+  /** 取消 ⇒ 关浮层，播底部 player 当前推荐的句子（用户显式点了才出声） */
+  onSharedInviteCancel(): void {
+    this.setData({ 'sharedInvite.visible': false })
+    stopAudio()
+    ;(this.selectComponent('#player') as unknown as PlayerHandle | null)?.play?.(0)
+  },
+
+  /** 加入挑战 ⇒ 关浮层，重新加载并定位到分享的那一句 */
+  onSharedInviteJoin(): void {
+    const articleId = this.data.sharedInvite.articleId
+    this.setData({ 'sharedInvite.visible': false })
+    stopAudio()
+    if (articleId) this.data.scratch.controller?.locate(articleId)
+  },
+
+  /** 浮层右上角声波：听分享人这一遍（走公开的 submission 音频接口） */
+  async onSharedInvitePlayVoice(): Promise<void> {
+    const sid = this.data.sharedInvite.bestSubmissionId
+    if (!sid) {
+      wx.showToast({ title: '这条战绩没有录音', icon: 'none' })
+      return
+    }
+    try {
+      const r = await fetchSubmissionAudio(sid)
+      const src = r.audio?.src
+      if (!src) throw new Error('这条战绩没有录音')
+      stopAudio()
+      await playAudioUrl(src, 'TA 的录音', () => {})
+    } catch (err) {
+      wx.showToast({ title: (err as Error).message || '放不出来', icon: 'none' })
+    }
   },
 
   // ── 顶栏 ────────────────────────────────────────────────────

@@ -1377,6 +1377,11 @@ export interface ParticipationRecord {
    * ⚠️ 它是**派生值**，所以整表重建后不变 —— 分享出去的链接不会指到别人身上。
    */
   id: string
+  /**
+   * ⭐ **这一行是谁**（用户 id）—— 分享出去的战绩要回查昵称 / 头像（`GET /api/profile/{id}`）。
+   * ⚠️ 它本来就公开（榜单 / 参与者列表都给 userId），不是新的隐私面。
+   */
+  userId: number
   articleId: string
   /**
    * ⭐⭐ **这一句累计赚到的饼干**（与 `users.cookies` 同一套口径）。
@@ -1455,6 +1460,19 @@ export interface ParticipationRecord {
 
 export interface ParticipationsResponse {
   items: ParticipationRecord[]
+}
+
+/**
+ * ⭐ **参与战绩卡的小程序码**（`GET /api/participation/{id}/wxacode`，公开）。
+ *
+ * ⚠️ 服务端拿 `wxacode.get` 现场生成（path 固定为
+ *    `pages/index/index?participation=<id>&autoplay=false`），返回 图片 base64（微信 `getwxacode` 现在回 JPEG）：
+ *    客户端要写成本地临时文件才能进 canvas（小程序 canvas 不认 data URI）。
+ * ⚠️ 按参与 id 缓存（微信这个接口有总量上限，重复分享不该再生成一张）。
+ */
+export interface WxacodeResponse {
+  /** 图片的 base64（不带 data URI 前缀） */
+  base64: string
 }
 
 /**

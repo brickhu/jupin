@@ -6,7 +6,9 @@
     "ui-icon": "/components/ui-icon/ui-icon",
     "ui-dialog": "/components/ui-dialog/ui-dialog",
     "ui-button": "/components/ui-button/ui-button",
-    "bottom-sheet": "/components/bottom-sheet/bottom-sheet"
+    "bottom-sheet": "/components/bottom-sheet/bottom-sheet",
+    "share-panel": "/components/share-panel/share-panel",
+    "shared-invite": "/components/shared-invite/shared-invite"
   },
   "navigationBarTitleText": "句拼",
   "enableShareAppMessage": true,

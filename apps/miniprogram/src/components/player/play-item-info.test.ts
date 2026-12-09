@@ -30,6 +30,11 @@ describe('PlayItemInfo 契约', () => {
     expect(info.stats.favorites).toBe(0)
   })
 
+  it('⚠️ autoPlay 缺省 true；只有显式 false 才是 false（扫码链接 autoplay=false）', () => {
+    expect(buildPlayItemInfo(base).autoPlay).toBe(true)
+    expect(buildPlayItemInfo({ ...base, autoPlay: false }).autoPlay).toBe(false)
+  })
+
   it('头像最多 4 个（槽位上限一致）', () => {
     const info = buildPlayItemInfo({ ...base, avatars: ['1', '2', '3', '4', '5'] })
     expect(info.avatars).toHaveLength(4)

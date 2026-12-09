@@ -10,7 +10,7 @@
  *      · apps/miniprogram/src/app.json          → navigationBarTitleText
  *      · apps/miniprogram/project.config.json   → description
  *      · 各页面的 *.json                          → navigationBarTitleText
- *    改这里时请一起改（这也是下面把三句话拆成三个字段、而不是拼成一长串的原因：
+ *    改这里时请一起改（这也是下面把几句文案拆成各自字段、而不是拼成一长串的原因：
  *    每个字段有各自该出现的场合，拼在一起就没法按场合取了）。
  */
 
@@ -21,6 +21,12 @@ export const BRAND = {
   tagline: '英文金句朗读比拼',
   /** 能干什么 —— 面向用户的价值主张 */
   pitch: '英文朗读大比拼，AI纠音助你赢',
+  /**
+   * ⭐ **分享战绩卡底部的两行**（设计图 1）。
+   * ⚠️ 放这里而不是画布里：它是**定位文案**，与 name / tagline / pitch 同一类，
+   *    散落在 canvas 里改一处忘一处就是"同一张卡两种说法"。
+   */
+  shareCardFooter: ['朗读英文励志短句，', '口语测评，挑战上榜'],
 } as const
 
 /**

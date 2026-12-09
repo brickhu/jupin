@@ -11,6 +11,8 @@ import { describe, expect, it } from 'vitest'
  *    自增 id 一重建就换号 ⇒ 发出去的链接指到别人。哈希出来的值重建前后不变。
  */
 const SRC = fs.readFileSync(new URL('./participation.ts', import.meta.url), 'utf8')
+/** 记录投影在 service 里（路由只负责取数 + 回包），逐词分 / 录音的字段去那里对 */
+const SERVICE = fs.readFileSync(new URL('../services/participations.ts', import.meta.url), 'utf8')
 
 describe('公开的参与详情 —— GET /api/participation/{id}（id = participations.id）', () => {
   it('一个地址定位一行：路径参数就是 id，**没有**别的查询参数', () => {
@@ -39,5 +41,14 @@ describe('公开的参与详情 —— GET /api/participation/{id}（id = partic
     expect(SRC).toContain('ParticipationRecordResponseSchema')
     // 0 分是合法成绩：绝不能在这里造一条"没有记录但最高 0 分"
     expect(SRC).not.toContain('bestScore: 0')
+  })
+
+  it('⭐ 战绩卡 / 回流弹层要的资料都在：userId + 逐词分 + 可播录音', () => {
+    // 分享出去的那条记录是**公开**的，浮层要按它回查昵称头像（userId）、
+    // 给原文逐词上色（wordScores）、试听（playableAudioOf）—— 缺一个就只能画一半。
+    expect(SRC).toContain('participationRecordById(')
+    expect(SERVICE).toContain('userId')
+    expect(SERVICE).toContain('bestWordScores')
+    expect(SERVICE).toContain('playableAudioOf')
   })
 })

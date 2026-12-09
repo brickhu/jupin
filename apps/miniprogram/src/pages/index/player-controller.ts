@@ -329,6 +329,11 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   let loadSeq = 0
   let loading = false
   /**
+   * ⭐ **首屏加载完要不要自动播**（扫码分享链接带 `autoplay=false` ⇒ false）。
+   * 只影响**第一屏**；用户随后滑动 / 点「取消」都按显式请求走。
+   */
+  let firstAutoplay = true
+  /**
    * ⭐⭐ **换句是串行的**（用户 2026-12-06：偶尔卡在 loading / 刷屏又出现句子 1）。
    *
    * 连滑时会有多次 `sweeped` 进来，而 `feed()` 是异步的：两次交错执行就会出现
@@ -532,7 +537,9 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       clearNextBatch()
       latestId = cards[0]?.articleId ?? ''
       feedFirstId = cards[0]?.articleId ?? ''
-      void feed(0, { autoplay: true })
+      const auto = firstAutoplay
+      firstAutoplay = true
+      void feed(0, { autoplay: auto })
       /** 后台补一次新鲜批次（不打断当前这一句） */
       void refreshFirstPage()
       return
@@ -560,7 +567,9 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         setProps({ feedError: '句库里还没有句子', feedDetail: '' })
         return
       }
-      void feed(index, { autoplay: true })
+      const auto = firstAutoplay
+      firstAutoplay = true
+      void feed(index, { autoplay: auto })
     } catch (err) {
       setProps({
         feedError: '句库加载失败',
@@ -782,6 +791,12 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     failedAt = -1
     rememberDetail(loaded.detail)
     const info = buildInfo(card, loaded.detail, loaded.audioSrc)
+    /**
+     * ⭐ **首屏可以不自动出声**（扫码分享链接 `autoplay=false`，prd §7.11a）。
+     * 组件只在 `reveal && autoPlay !== false` 时起播；用户点「取消」后
+     * 页面会显式 `player.play(0)`，那是另一条路。
+     */
+    if (opts.autoplay === false) info.autoPlay = false
     /**
      * ⭐ **"刷完弹回"标记要在第一次喂 browsing 时就带上**（用户 2026-12-07：
      *    最后一句会被复制多份）。
@@ -1119,10 +1134,6 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     }
     if (kind === 'category') {
       setCategory(String(detail.tag || ''))
-      return
-    }
-    if (kind === 'share') {
-      host.toast('分享功能即将上线')
       return
     }
     if (kind === 'board') {
@@ -1953,6 +1964,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   // ── 页面生命周期 ────────────────────────────────────────────
   function onLoad(options?: Record<string, string | undefined>): void {
     destroyed = false
+    /** ⭐ 扫码分享链路的 `autoplay=false`：只压第一屏，见 firstAutoplay 的说明 */
+    firstAutoplay = String(options?.autoplay ?? '') !== 'false'
     const id = typeof options?.articleId === 'string' ? options.articleId : ''
     setState('loading')
     if (id) {

@@ -1,0 +1,137 @@
+/*
+ * 扫码回流弹层（prd §7.11a）。
+ * ⚠️ 面板底色 / 字色 / 圆角由 ui-dialog 的 bg-page / text-page-on / rounded-lg 提供；
+ *    这里只排内容。
+ */
+.si {
+  display: flex;
+  flex-direction: column;
+  gap: 24rpx;
+  padding: 8rpx 8rpx 4rpx;
+}
+
+.si-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.si-user {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  min-width: 0;
+}
+.si-ava {
+  width: 84rpx;
+  height: 84rpx;
+  border-radius: 999rpx;
+  flex: none;
+  background: var(--tk-surface, #f6f6f6);
+}
+.si-ava-ph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #21b99b;
+  color: #ffffff;
+  font-size: 34rpx;
+  font-weight: 600;
+}
+.si-name {
+  font-size: 30rpx;
+  color: var(--tk-page-on, #131311);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 360rpx;
+}
+.si-voice {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 999rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--tk-surface, #f6f6f6);
+  flex: none;
+}
+.si-voice-ic {
+  font-size: 34rpx;
+  color: var(--tk-page-on, #131311);
+  opacity: 0.75;
+}
+
+/* 原文：衬线体，与首页句子的气质一致 */
+.si-quote {
+  font-family: 'JupinSerif', Georgia, 'Times New Roman', 'Songti SC', serif;
+  font-size: 40rpx;
+  line-height: 1.38;
+  color: var(--tk-page-on, #131311);
+}
+.si-word { color: inherit; }
+.si-good { color: #21b99b; }
+.si-warn { color: #f59e0b; }
+
+.si-trans {
+  font-size: 25rpx;
+  line-height: 1.55;
+  color: var(--tk-page-on-65, rgba(19, 19, 17, 0.65));
+}
+
+/* 分数 + 四维：浅灰面（与设计图那块统计卡一致） */
+.si-stats {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  padding: 24rpx;
+  border-radius: 20rpx;
+  background: var(--tk-surface, #f6f6f6);
+}
+.si-score {
+  font-size: 60rpx;
+  line-height: 1;
+  font-weight: 500;
+  color: #21b99b;
+  flex: none;
+  min-width: 150rpx;
+}
+.si-dims {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14rpx 20rpx;
+}
+.si-dim {
+  width: calc(50% - 10rpx);
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+.si-dim-t {
+  font-size: 22rpx;
+  color: var(--tk-page-on-65, rgba(19, 19, 17, 0.65));
+  flex: none;
+  width: 64rpx;
+}
+.si-bar {
+  flex: 1;
+  height: 12rpx;
+  border-radius: 999rpx;
+  background: rgba(19, 19, 17, 0.08);
+  overflow: hidden;
+}
+.si-bar-in {
+  height: 100%;
+  border-radius: 999rpx;
+  background: var(--tk-accent, #ef7203);
+}
+
+.si-actions {
+  display: flex;
+  gap: 20rpx;
+  margin-top: 8rpx;
+}
+.si-act {
+  flex: 1;
+  min-width: 0;
+}

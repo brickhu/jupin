@@ -1,0 +1,129 @@
+/*
+ * 分享战绩面板（prd §7.11a）。
+ * ⚠️ 色 / 圆角走 page token；卡片本身是 canvas，配色由句子 theme 决定（见 lib/share-card-canvas）。
+ */
+.sp {
+  display: flex;
+  flex-direction: column;
+  gap: 22rpx;
+  padding: 6rpx 0 28rpx;
+}
+
+.sp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 64rpx;
+}
+.sp-title {
+  font-size: 36rpx;
+  font-weight: 600;
+  color: var(--tk-page-on, #131311);
+}
+.sp-close {
+  width: 64rpx;
+  height: 64rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999rpx;
+}
+.sp-close-ic {
+  font-size: 36rpx;
+  color: var(--tk-page-on, #131311);
+  opacity: 0.72;
+}
+
+/* 卡片：固定 3:4，预览与导出同一比例；阴影只在这里，canvas 里不画 */
+.sp-card {
+  position: relative;
+  width: 580rpx;
+  height: 774rpx;
+  align-self: center;
+  border-radius: 24rpx;
+  overflow: hidden;
+  box-shadow: 0 12rpx 48rpx rgba(19, 19, 17, 0.14);
+}
+.sp-canvas {
+  display: block;
+  width: 580rpx;
+  height: 774rpx;
+}
+
+/* 画布还在加载图片 / 重画时的轻遮罩 */
+.sp-drawing {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18rpx;
+  background: rgba(255, 255, 255, 0.72);
+}
+.sp-spin {
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 999rpx;
+  border: 3rpx solid rgba(19, 19, 17, 0.5);
+  border-top-color: transparent;
+  animation: sp-spin 800ms linear infinite;
+}
+@keyframes sp-spin {
+  to { transform: rotate(360deg); }
+}
+.sp-drawing-t {
+  font-size: 24rpx;
+  color: rgba(19, 19, 17, 0.65);
+}
+
+.sp-qr-err {
+  align-self: center;
+  font-size: 24rpx;
+  color: var(--tk-accent, #ef7203);
+  text-decoration: underline;
+}
+
+/* 三颗动作：圆形底 + 图标 + 文案（与设计图那一排一致） */
+.sp-actions {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-around;
+  padding: 4rpx 24rpx 0;
+}
+.sp-act {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12rpx;
+  width: 160rpx;
+}
+.sp-act-ic {
+  width: 92rpx;
+  height: 92rpx;
+  border-radius: 999rpx;
+  background: var(--tk-surface, #f6f6f6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 38rpx;
+  color: var(--tk-page-on, #131311);
+}
+.sp-act-t {
+  font-size: 24rpx;
+  color: var(--tk-page-on-65, rgba(19, 19, 17, 0.65));
+}
+.sp-hint {
+  align-self: center;
+  font-size: 20rpx;
+  color: var(--tk-page-on-40, rgba(19, 19, 17, 0.4));
+}
+
+/* 正在保存 / 拉起分享菜单：整排动作变淡且不吃点击（防止连点） */
+.sp-busy {
+  opacity: 0.6;
+  pointer-events: none;
+}

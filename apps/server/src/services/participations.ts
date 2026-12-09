@@ -442,9 +442,10 @@ export async function rebuildParticipations(
  * ⚠️ DECIMAL 读回来是**字符串** ⇒ 一律 Number()；`lastAt` 可能是字符串或 Date。
  */
 export interface ParticipationRecordSource {
+  /** ⭐ 这一行是谁（分享回流时用它回查昵称 / 头像） */
+  userId: number
   articleId: string
   attempts: number
-  /** ⭐ 三项成长值累计（这条参与下已出分 submissions 之和） */
   /** ⭐ 这条参与累计赚到的饼干 */
   cookies: number
   /** DECIMAL，drizzle 读回来是字符串 */
@@ -513,6 +514,8 @@ export function toParticipationRecord(
 
   return {
     id: row.id,
+    /** ⭐ 公开面与榜单一致：userId 不是隐私（分享回流要回查资料） */
+    userId: Number(row.userId),
     articleId: row.articleId,
     /**
      * ⭐ 这一句累计赚到的饼干（与 users.cookies 同一套口径）。
@@ -734,8 +737,8 @@ export async function participationRecordById(
   const [row] = await db
     .select({
       id: participations.id,
-      articleId: participations.articleId,
       userId: participations.userId,
+      articleId: participations.articleId,
       attempts: participations.attempts,
       cookies: participations.cookies,
       best: participations.bestScore,
@@ -746,9 +749,23 @@ export async function participationRecordById(
       /** ⚠️ 只用于"词表快照为空"时的兜底原文（不落库，见 toParticipationRecord） */
       articleText: articles.text,
       theme: articles.theme,
+      /**
+       * ⭐⭐ **战绩卡 / 回流弹层要的档案**（与 `participationRecordOf` 同一份投影）：
+       *    逐词上色要 wordScores、四维条要 dimensions、试听要被采纳录音。
+       *    ⚠️ 这些以前只有"我的"那条接口才 join，公开详情只给了一个空壳；
+       *    分享卡片正是**公开**的那条路，缺了它就只能画一半。
+       */
+      scoreParts: participations.scoreParts,
+      audioUrl: participations.audioUrl,
+      bestAudioKey: submissions.audioKey,
+      bestDurationMs: participations.audioDurationMs,
+      bestSubmissionId: participations.bestSubmissionId,
+      bestWordScores: submissions.wordScores,
+      bestDimensions: submissions.dimensions,
     })
     .from(participations)
     .innerJoin(articles, eq(articles.id, participations.articleId))
+    .leftJoin(submissions, eq(submissions.id, participations.bestSubmissionId))
     .where(and(confirmedParticipation, eq(participations.id, participationId)))
     .limit(1)
 
@@ -757,10 +774,21 @@ export async function participationRecordById(
    * ⚠️ pending 是**读时派生**的（不是这一行的列，见 shared 的说明）——
    *    每个读取口各查一次，两条路才给同一个答案。
    */
-  return toParticipationRecord(
+  const record = toParticipationRecord(
     await withPending(row),
     await getRank(row.articleId, row.userId),
   )
+  /**
+   * ⭐ 录音同样换成**可播地址**（与"我的"那条接口一致，客户端不用再换一次）。
+   * ⚠️ 解析失败（对象存储抖了 / 文件没了）**不影响这条记录**：分享卡要的是分数与文案，
+   *    音频只是"能试听"的加分项 —— 为一个可选的音频把公开接口打成 500 不值得。
+   */
+  try {
+    record.audio = await playableAudioOf(row.bestSubmissionId, row.bestAudioKey, record.bestDurationMs)
+  } catch {
+    record.audio = null
+  }
+  return record
 }
 
 /**

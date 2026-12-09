@@ -1,0 +1,46 @@
+<!--
+  -- 给改代码的人 --
+  ⭐ 扫码回流弹层（prd §7.11a）：TA 在这句上的战绩。
+  ⚠️ 外框 / 遮罩 / 出入场都交给 ui-dialog；这里只摆内容。
+  ⚠️ 原文逐词上色：good = 绿、warn = 橙（与结果页同一套语义，不是红色）。
+-->
+<ui-dialog show="{{show}}" position="center" bare="{{true}}" closable="{{false}}" bind:hide="onCancel">
+  <view class="si">
+    <view class="si-head">
+      <view class="si-user">
+        <image wx:if="{{avatarSrc}}" class="si-ava" src="{{avatarSrc}}" mode="aspectFill" />
+        <view wx:else class="si-ava si-ava-ph">{{initial}}</view>
+        <text class="si-name">{{nickname}}</text>
+      </view>
+      <view class="si-voice" bindtap="onPlayVoice" hover-class="active__opacity-60">
+        <ui-icon class="si-voice-ic" name="local:user-voice" />
+      </view>
+    </view>
+
+    <view class="si-quote">
+      <text wx:for="{{tokens}}" wx:key="index"
+            class="si-word {{item.level === 'good' ? 'si-good' : item.level === 'warn' ? 'si-warn' : ''}}">{{item.text}}{{index + 1 !== tokens.length ? ' ' : ''}}</text>
+    </view>
+
+    <text wx:if="{{translation}}" class="si-trans">{{translation}}</text>
+
+    <view class="si-stats">
+      <text class="si-score">{{scoreText}}</text>
+      <view class="si-dims">
+        <view class="si-dim" wx:for="{{dims}}" wx:key="label">
+          <text class="si-dim-t">{{item.label}}</text>
+          <view class="si-bar"><view class="si-bar-in" style="width:{{item.pct}}%"></view></view>
+        </view>
+      </view>
+    </view>
+
+    <view class="si-actions">
+      <view class="si-act">
+        <ui-button variant="outline" size="lg" width="full" bind:press="onCancel">取消</ui-button>
+      </view>
+      <view class="si-act">
+        <ui-button size="lg" width="full" bind:press="onJoin">加入挑战</ui-button>
+      </view>
+    </view>
+  </view>
+</ui-dialog>

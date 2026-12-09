@@ -9,7 +9,7 @@
   · closable 恒 false（这是**模态**：必须选「更新」或「保留」，点遮罩不能把它关掉）；
   · bare（无标题、无脚）。
 -->
-<ui-dialog show="{{true}}" position="center" closable="{{false}}" bare>
+<ui-dialog show="{{true}}" position="center" closable="{{false}}" bare="{{true}}">
   <view class="sp-body">
     <!-- ① 头部：左 = 波形 + 时长（12px）· 右 = 这一把的分（稿 20px/400 绿） -->
     <view class="sp-head">

@@ -276,7 +276,7 @@
           <ui-icon class="text-[36rpx]" name="local:re-try" />
           <text>重读挑战</text>
         </view>
-        <view class="rc-pb-side" catchtap="onPbSharePlaceholder" hover-class="active__opacity-60">
+        <view class="rc-pb-side" catchtap="onPbShare" hover-class="active__opacity-60">
           <ui-icon class="text-[40rpx] text-page-on" name="local:share" />
         </view>
       </view>
