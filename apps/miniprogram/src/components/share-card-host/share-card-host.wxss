@@ -1,9 +1,19 @@
-/* ⭐ 屏幕外的画布：留在渲染树里，但用户完全看不到、也点不到 */
+/*
+ * ⭐ 隐藏画布：**必须留在视口里并参与渲染**。
+ *
+ * ⚠️ 曾经用 left:-10000px 放到屏幕外，真机上 canvasToTempFilePath 导出的是一张
+ *    坏图（微信系统分享面板里显示破图 / 无法预览）——离屏的原生 canvas 不保证绘制。
+ * ⇒ 改成"贴在视口里、几乎全透明"：尺寸按 3:4 铺在屏幕上，opacity 0.01 用户看不见，
+ *    但 canvas 2d 一定被渲染、导出的是完整的 backing store。
+ * ⚠️ pointer-events:none 不能删：它盖在页面上，不能吃点击。
+ */
 .sch-canvas {
   position: fixed;
-  left: -10000px;
+  left: 0;
   top: 0;
-  width: 750px;
-  height: 1000px;
+  width: 100vw;
+  height: 133.333vw;
+  opacity: 0.01;
+  z-index: 9998;
   pointer-events: none;
 }

@@ -46,6 +46,32 @@ function newScratch(): Scratch {
   }
 }
 
+/** 本地文件大小（不是图片解码，只查字节数） */
+function statSize(filePath: string): Promise<number> {
+  return new Promise((resolve, reject) => {
+    wx.getFileSystemManager().stat({
+      path: filePath,
+      success: (r) => {
+        const stats = r.stats as { size?: number } | { size?: number }[]
+        const first = Array.isArray(stats) ? stats[0] : stats
+        resolve(Number(first?.size) || 0)
+      },
+      fail: (e) => reject(new Error(e?.errMsg || '读不到分享卡文件')),
+    })
+  })
+}
+
+/** 让图片解码器真的解一次（坏图会失败 / 宽高为 0） */
+function imageSize(src: string): Promise<{ width: number; height: number }> {
+  return new Promise((resolve, reject) => {
+    wx.getImageInfo({
+      src,
+      success: (r) => resolve({ width: Number(r.width) || 0, height: Number(r.height) || 0 }),
+      fail: (e) => reject(new Error(e?.errMsg || '分享卡图片解不开')),
+    })
+  })
+}
+
 Component({
   data: {
     scratch: newScratch(),
@@ -139,7 +165,7 @@ Component({
       s.ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0)
       drawShareCard(s.ctx, model, { avatar, qr })
 
-      return new Promise((resolve, reject) => {
+      const tempFilePath = await new Promise<string>((resolve, reject) => {
         wx.canvasToTempFilePath({
           canvas: s.canvas as unknown as WechatMiniprogram.Canvas,
           /** 导出尺寸按 backing store 给，避免某些基础库按 CSS 尺寸导出一张糊图 */
@@ -151,6 +177,19 @@ Component({
           fail: (e) => reject(new Error(e?.errMsg || '导出图片失败')),
         })
       })
+
+      /**
+       * ⚠️⚠️ **导出后必须验一遍文件**（真机踩过）：
+       *    canvas 在离屏 / 未渲染时，`canvasToTempFilePath` 仍会 success，
+       *    但返回的是一张坏图 —— 系统分享面板里显示破图，用户点保存也存不了。
+       *    ⇒ 先查文件大小，再让图片解码器真的解一次；任一步失败都按"导出失败"抛，
+       *      页面会弹「暂时不能分享」，而不是把坏图交给微信。
+       */
+      const size = await statSize(tempFilePath)
+      if (size < 1000) throw new Error('分享卡导出为空（图片只有 ' + size + ' 字节）')
+      const dims = await imageSize(tempFilePath)
+      if (!dims.width || !dims.height) throw new Error('分享卡图片解不开')
+      return tempFilePath
     },
   },
 })
