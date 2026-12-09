@@ -247,6 +247,13 @@ const common = {
    */
   target: 'es2017',
   format: 'cjs',                // 小程序用 CommonJS
+  /**
+   * ⭐ 发布构建**必须压缩**：之前每个页面都是未压缩产物，主包 1.6MB+。
+   *    esbuild 的 minify 只改局部变量 / 空白，**不会重命名 Page / Component 的
+   *    方法名**（它们是对象属性），所以 WXML 的 bindtap 仍然找得到。
+   *    watch 模式不压缩：保留可读产物，方便开发者工具里断点。
+   */
+  minify: !WATCH,
   sourcemap: WATCH,
   logLevel: 'warning',
   define,                       // ⭐ 构建时注入配置
