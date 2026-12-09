@@ -13,6 +13,8 @@
  *    同一条战绩被反复分享，不该每次都再生成一张。
  * ⚠️ 缓存只在进程内 —— 重启后重新生成一张是可以接受的代价（而不是把图片塞进库）。
  */
+import { participationSharePath } from '@jushuo/shared'
+
 import { getAccessToken } from './wx-access-token'
 
 const API = 'https://api.weixin.qq.com/wxa/getwxacode'
@@ -30,7 +32,7 @@ const TOKEN_ERRORS = new Set([40001, 40003, 42001])
 /** ⭐ 分享卡上的小程序码地址 —— 这个字符串是**契约**，改动前先看 prd §7.11a */
 export function wxacodePathOf(participationId: string): string {
   /** ⚠️ 码里不带语音授权：录音默认不公开（分享语音开关暂不做） */
-  return `pages/index/index?participation=${participationId}&autoplay=false`
+  return participationSharePath(participationId)
 }
 
 function trimCache(): void {

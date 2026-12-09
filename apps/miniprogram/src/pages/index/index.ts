@@ -17,7 +17,7 @@
  * ⚠️ 本页**不持有** `slides / cur / activeWord / phase / dock*` 这些字段 ——
  *    两份真相是这一轮重构要消灭的东西。要用就走 `<player>` 的公开方法 / 事件。
  */
-import { BRAND, formatScore, isEnergyPassActive, resolveTheme } from '@jushuo/shared'
+import { BRAND, formatScore, isEnergyPassActive, participationEntrancePath, resolveTheme } from '@jushuo/shared'
 
 import { refreshMe } from '../../lib/auth'
 import { takePendingLocate } from '../../lib/pending-locate'
@@ -146,6 +146,14 @@ function blankSharedInvite() {
 /** `wx.showShareImageMenu` 的本地声明（旧 typings 里可能没有） */
 type ShowShareImageMenu = (opts: {
   path: string
+  /**
+   * ⭐ 图片消息上那个「小程序入口」点进去的路径（基础库 3.2.0+）。
+   * ⚠️ 不配的话默认是**当前页**（没有 participation 参数）—— 朋友点入口只会进首页，
+   *    不会弹「TA 的战绩」；所以必须显式配成与小程序码同一条回流路径。
+   */
+  entrancePath?: string
+  /** 是否在图片消息上带小程序入口（默认 true；这里显式写，意图清楚） */
+  needShowEntrance?: boolean
   success?: () => void
   fail?: (err: { errMsg?: string }) => void
 }) => void
@@ -728,6 +736,12 @@ Page({
         if (typeof showMenu === 'function') {
           showMenu({
             path: tempFilePath,
+            /**
+             * ⭐ 图片消息的入口 = 与小程序码完全同一条回流路径（prd §7.11a）：
+             *    带 participation + autoplay=false，朋友点入口会先看到「TA 的战绩」浮层。
+             */
+            entrancePath: participationEntrancePath(rec.id),
+            needShowEntrance: true,
             fail: (e) => {
               /** 用户点取消不算错误，不弹提示 */
               const msg = String(e?.errMsg || '')
