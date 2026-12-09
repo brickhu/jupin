@@ -359,9 +359,9 @@ Page({
      */
     /**
      * ⭐ **扫码分享链接**（prd §7.11a）：只影响两件事 ——
-     *   ① **只要带 participation**：首屏加载完不自动播（URL 里不再需要 autoplay）；
+     *   ① **只要带 participation**：首屏**标准音**不自动播（URL 里不再需要 autoplay）；
      *   ② 等数据到了弹「TA 的战绩」浮层（不开新页面、不锁句）。
-     *   ③ `audio=true` ⇒ 回流弹层带声波按钮，可听分享人的录音。
+     *   ③ `audio=true` ⇒ 回流弹层带声波按钮，浮层出现时**自动播放分享人的录音**。
      * ⚠️ 没有 participation 时行为与普通打开完全一致。
      */
     const launch = parseShareLaunch(options)
@@ -696,7 +696,8 @@ Page({
    * ⚠️ 两个选择的本质是**两个不同的 URL**：
    *    · 不带语音：`pages/index/index?participation=<id>`
    *    · 带语音：  `pages/index/index?participation=<id>&audio=true`
-   *    （不再有 autoplay 参数；带 participation 就弹浮层、不自动播）
+   *    （不再有 autoplay 参数；带 participation 就弹浮层，标准音不自动播；
+   *      带 audio=true 的分享人录音在浮层出现时自动播）
    * ⚠️ 系统分享面板是原生浮层：**不能由小程序主动关闭**，用户选完/取消后由微信自己收起。
    */
   async shareBestRecord(articleId: string): Promise<void> {
@@ -804,8 +805,9 @@ Page({
    * ⭐⭐ **扫码回流**：公开参与详情 + 分享人资料 + 句子详情 ⇒ 居中浮层。
    *
    * ⚠️ **不锁句、不跳页**：首页的推荐列表照常加载，浮层只是盖在它上面。
-   * ⚠️ `audio=true` 的分享链接：公开详情下发 audio ⇒ 弹层显示声波按钮；
-   *    默认链接没有 audio ⇒ 不显示声波。
+   * ⚠️ `audio=true` 的分享链接：公开详情下发 audio ⇒ 弹层显示声波按钮，
+   *    并**自动播放分享人的录音**；默认链接没有 audio ⇒ 不显示声波、不出声。
+   * ⚠️ 标准音（底部 player）仍不自动播：`onLoad` 传的是 autoplay=false。
    */
   async openSharedInvite(participationId: string, audio = false): Promise<void> {
     try {
@@ -838,6 +840,8 @@ Page({
           articleId: rec.articleId,
         },
       })
+      /** ⭐ 卡片一展出就播分享人的语音；自动播放被系统拦下时静默，声波按钮仍可点 */
+      if (rec.audio?.url) void this.playSharedInviteVoice(rec.audio.url, true)
     } catch (err) {
       wx.showToast({ title: (err as Error).message || '这条战绩加载失败', icon: 'none' })
     }
@@ -848,16 +852,24 @@ Page({
    * ⚠️ 地址来自**已授权的公开参与详情**（audio=true 才有）；没有再提示"没有公开"。
    */
   async onSharedInvitePlayVoice(): Promise<void> {
-    const src = this.data.sharedInvite.voiceSrc
+    await this.playSharedInviteVoice(this.data.sharedInvite.voiceSrc, false)
+  },
+
+  /**
+   * ⭐ 播分享人的录音。
+   * @param silent 自动播放时为 true：被系统拦下 / 解码失败不弹 toast，
+   *               用户仍可点声波按钮（手动播放会给出原因）。
+   */
+  async playSharedInviteVoice(src: string, silent: boolean): Promise<void> {
     if (!src) {
-      wx.showToast({ title: 'TA 没有公开这段语音', icon: 'none' })
+      if (!silent) wx.showToast({ title: 'TA 没有公开这段语音', icon: 'none' })
       return
     }
     try {
       stopAudio()
       await playAudioUrl(src, 'TA 的录音', () => {})
     } catch (err) {
-      wx.showToast({ title: (err as Error).message || '放不出来', icon: 'none' })
+      if (!silent) wx.showToast({ title: (err as Error).message || '放不出来', icon: 'none' })
     }
   },
 

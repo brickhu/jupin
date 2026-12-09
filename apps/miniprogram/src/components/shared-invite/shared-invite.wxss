@@ -135,3 +135,12 @@
   flex: 1;
   min-width: 0;
 }
+/*
+ * ⭐ 底部两个按钮统一用**系统 surface 色**，不再吃句子主题色：
+ *    主题是深色时，outline / primary 会和面板糊在一起（用户反馈"看不到"）。
+ *    「surface-strong」 比面板底色高一档，浅色 / 深色两套都看得见；全圆角。
+ */
+.si-act-surface {
+  --btn-bg: var(--tk-surface-strong);
+  --btn-fg: var(--tk-page-on);
+}

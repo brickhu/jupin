@@ -2,7 +2,7 @@
   -- 给改代码的人 --
   ⭐ 扫码回流弹层（prd §7.11a）：TA 在这句上的战绩。
   ⚠️ 外框 / 遮罩 / 出入场都交给 ui-dialog；这里只摆内容。
-  ⚠️ 原文逐词上色：good = 绿、warn = 橙（与结果页同一套语义，不是红色）。
+  ⚠️ 原文统一 theme 文字色，不做逐词上色（用户 2026-12-09）。
 -->
 <ui-dialog show="{{show}}" position="center" bare="{{true}}" closable="{{false}}" bind:hide="onCancel">
   <view class="si">
@@ -36,11 +36,11 @@
     </view>
 
     <view class="si-actions">
-      <view class="si-act">
-        <ui-button variant="outline" size="lg" width="full" bind:press="onCancel">取消</ui-button>
+      <view class="si-act si-act-surface">
+        <ui-button variant="fill" size="lg" roundness="full" width="full" bind:press="onCancel">取消</ui-button>
       </view>
-      <view class="si-act">
-        <ui-button size="lg" width="full" bind:press="onJoin">加入挑战</ui-button>
+      <view class="si-act si-act-surface">
+        <ui-button variant="fill" size="lg" roundness="full" width="full" bind:press="onJoin">加入挑战</ui-button>
       </view>
     </view>
   </view>
