@@ -114,6 +114,11 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
 
     /** 二维码 128，右下角距边 56 */
     expect(draws).toContainEqual({ x: 456, y: 896, w: 128, h: 128 })
+
+    /** 左侧整组（两行文案 + 箭头）中心 = 二维码中心 960 */
+    const f1 = texts.find((t) => t.text === '听读英文扎心短句，')
+    expect(f1?.y).toBe(911)
+    expect((f1?.y ?? 0) + 49).toBe(960)
   })
 
   it('⭐ 语音关 / 开两种态都能画（关闭时声波是静音态）', () => {

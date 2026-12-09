@@ -415,9 +415,17 @@ export function drawShareCard(
   // ── 底部文案 + 透明底小程序码 + 箭头 ──
   drawQr(ctx, model, images.qr, qrX, qrY, QR_SIZE)
 
-  const arrowY = H - PAD - ARROW_H
-  const footer2Y = arrowY - 12 - FOOTER_LH
-  const footer1Y = footer2Y - FOOTER_LH
+  /**
+   * ⭐ 底部左侧（两行文案 + 箭头）整体与右侧二维码**横向中线对齐**。
+   *    以二维码中心为轴：左侧整组高度 = 2 行文案 + 12 间隙 + 箭头 22，
+   *    上下各留一半，不再各自卡底边 56 —— 中线对齐优先。
+   */
+  const qrCenterY = qrY + QR_SIZE / 2
+  const leftGroupH = FOOTER_LH * 2 + 12 + ARROW_H
+  const leftGroupTop = qrCenterY - leftGroupH / 2
+  const footer1Y = leftGroupTop
+  const footer2Y = footer1Y + FOOTER_LH
+  const arrowY = footer2Y + FOOTER_LH + 12
   setFont(ctx, FOOTER_FONT, FONT_FAMILY)
   ctx.fillStyle = model.fg
   ctx.globalAlpha = 1
