@@ -40,6 +40,9 @@
     （本地 curl dev openapi 已确认）；错误提示改为带服务端原因的 modal，部署后真机复测。
   **做完的标志**：pb 点分享直接起微信面板；默认分享无语音；`pnpm typecheck / test / build /
   check:docs` 绿；dev 部署后真机出码。
+  · **进度（2026-12-09）**：dev 已部署 `jupin-060`；dev `/api/participation/{id}/wxacode` 回 200，
+    公开详情 `audio:null`，别人取录音回 403 `VOICE_PRIVATE`；客户端隐藏画布改成视口内渲染 +
+    导出后校验大小/解码 + 落盘延迟，待真机复测分享面板图片。
 
 ---
 
