@@ -329,7 +329,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   let loadSeq = 0
   let loading = false
   /**
-   * ⭐ **首屏加载完要不要自动播**（扫码分享链接带 `autoplay=false` ⇒ false）。
+   * ⭐ **首屏加载完要不要自动播**（带 participation 的分享链接 ⇒ 页面传 false）。
    * 只影响**第一屏**；用户随后滑动 / 点「取消」都按显式请求走。
    */
   let firstAutoplay = true
@@ -792,7 +792,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     rememberDetail(loaded.detail)
     const info = buildInfo(card, loaded.detail, loaded.audioSrc)
     /**
-     * ⭐ **首屏可以不自动出声**（扫码分享链接 `autoplay=false`，prd §7.11a）。
+     * ⭐ **首屏可以不自动出声**（带 participation 的分享链接，prd §7.11a）。
      * 组件只在 `reveal && autoPlay !== false` 时起播；用户点「取消」后
      * 页面会显式 `player.play(0)`，那是另一条路。
      */
@@ -1964,7 +1964,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   // ── 页面生命周期 ────────────────────────────────────────────
   function onLoad(options?: Record<string, string | undefined>): void {
     destroyed = false
-    /** ⭐ 扫码分享链路的 `autoplay=false`：只压第一屏，见 firstAutoplay 的说明 */
+    /** ⭐ 分享链接的“首屏不自动播”：页面在带 participation 时传 autoplay=false */
     firstAutoplay = String(options?.autoplay ?? '') !== 'false'
     const id = typeof options?.articleId === 'string' ? options.articleId : ''
     setState('loading')

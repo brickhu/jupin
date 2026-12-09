@@ -1175,7 +1175,7 @@ Component({
        *   ① 新的一屏揭开（reveal）且 `autoPlay !== false` ⇒ 从 0 起播；
        *   ② 外部显式 `play()` 时这一屏还没就位 ⇒ 记进 `pendingPlayFrom`，揭开后补播一次。
        *
-       * ⚠️ `autoPlay === false` 只有一个来源：扫码分享链接的 `autoplay=false`
+       * ⚠️ `autoPlay === false` 只有一个来源：带 `participation` 的分享链接
        *    （prd §7.11a：首页加载完不出声）。用户点「取消」后页面会走 ② 显式播放。
        * ⚠️ 同一句的就地刷新（reveal=false）不重播。
        */

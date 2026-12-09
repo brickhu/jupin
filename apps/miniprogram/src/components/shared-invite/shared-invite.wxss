@@ -46,6 +46,23 @@
   max-width: 360rpx;
 }
 
+/* 声波（audio=true 才有）：听分享人这一遍 */
+.si-voice {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 999rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--tk-surface, #f6f6f6);
+  flex: none;
+}
+.si-voice-ic {
+  font-size: 34rpx;
+  color: var(--tk-page-on, #131311);
+  opacity: 0.75;
+}
+
 /* 原文：衬线体，与首页句子的气质一致 */
 .si-quote {
   font-family: 'JupinSerif', Georgia, 'Times New Roman', 'Songti SC', serif;

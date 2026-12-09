@@ -5,9 +5,9 @@
  * 凭证只能待在服务端（见 `services/wx-access-token.ts`）。客户端只拿 base64 图片。
  *
  * ⚠️⚠️ `path` 是**扫码后进入的页面路径**，可以带 query —— 这里固定成
- *    `pages/index/index?participation=<id>&autoplay=false`：
- *    · `participation` ⇒ 打开哪一条战绩（回流弹层的数据）；
- *    · `autoplay=false` ⇒ 首页播放列表加载后**不自动播**（用户点「取消」才播推荐句）。
+ *    `pages/index/index?participation=<id>`（带语音分享时多一个 `&audio=true`）：
+ *    · `participation` ⇒ 打开哪一条战绩（回流弹层的数据），同时**不自动播**；
+ *    · `audio=true` ⇒ 公开详情下发 audio，回流弹层显示声波。
  *
  * ⚠️ 这个接口有**总量上限**（10 万个），所以按 path 缓存：
  *    同一条战绩被反复分享，不该每次都再生成一张。
@@ -30,9 +30,9 @@ const cache = new Map<string, { at: number; base64: string }>()
 const TOKEN_ERRORS = new Set([40001, 40003, 42001])
 
 /** ⭐ 分享卡上的小程序码地址 —— 这个字符串是**契约**，改动前先看 prd §7.11a */
-export function wxacodePathOf(participationId: string): string {
-  /** ⚠️ 码里不带语音授权：录音默认不公开（分享语音开关暂不做） */
-  return participationSharePath(participationId)
+export function wxacodePathOf(participationId: string, withAudio = false): string {
+  /** ⚠️ 带语音分享时 path 多一个 audio=true（公开详情据此下发 audio） */
+  return participationSharePath(participationId, withAudio)
 }
 
 function trimCache(): void {
@@ -49,8 +49,11 @@ function trimCache(): void {
  * ⚠️ 失败时抛的是**人话**：微信成功回图片二进制、失败回 JSON ——
  *    要看清是哪一种，否则只会得到「生成失败」四个字、什么也查不了。
  */
-export async function wxacodeBase64(participationId: string): Promise<string> {
-  const path = wxacodePathOf(participationId)
+export async function wxacodeBase64(
+  participationId: string,
+  withAudio = false,
+): Promise<string> {
+  const path = wxacodePathOf(participationId, withAudio)
   const hit = cache.get(path)
   if (hit && Date.now() - hit.at < TTL_MS) return hit.base64
 

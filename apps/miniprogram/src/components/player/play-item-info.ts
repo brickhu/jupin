@@ -164,7 +164,7 @@ export interface PlayItemInfo {
   /**
    * ⭐ **这一屏揭开后要不要自动起播**（缺省 true）。
    *
-   * 唯一的 `false` 来源：扫码进来的分享链接带 `autoplay=false` ——
+   * 唯一的 `false` 来源：带 `participation` 的分享链接 ——
    * 首页照常加载推荐列表，但**不自动出声**；用户点「取消」时才播当前推荐句
    * （prd §7.11a）。⚠️ 用户手动滑到新的一句仍然按 true 走。
    */

@@ -165,7 +165,9 @@
                  tokens="{{sharedInvite.tokens}}"
                  translation="{{sharedInvite.translation}}"
                  dims="{{sharedInvite.dims}}"
+                 has-voice="{{sharedInvite.hasVoice}}"
                  bind:cancel="onSharedInviteCancel"
-                 bind:join="onSharedInviteJoin" />
+                 bind:join="onSharedInviteJoin"
+                 bind:playvoice="onSharedInvitePlayVoice" />
 
 </view>

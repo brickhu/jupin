@@ -1467,7 +1467,7 @@ export interface ParticipationsResponse {
  * ⭐ **参与战绩卡的小程序码**（`GET /api/participation/{id}/wxacode`，公开）。
  *
  * ⚠️ 服务端拿 `wxacode.get` 现场生成（path 固定为
- *    `pages/index/index?participation=<id>&autoplay=false`），返回图片 base64（`is_hyaline:true` 时是透明底 PNG）：
+ *    `pages/index/index?participation=<id>`（带语音时 `&audio=true`）），返回图片 base64（`is_hyaline:true` 时是透明底 PNG）：
  *    客户端要写成本地临时文件才能进 canvas（小程序 canvas 不认 data URI）。
  * ⚠️ 按参与 id 缓存（微信这个接口有总量上限，重复分享不该再生成一张）。
  */

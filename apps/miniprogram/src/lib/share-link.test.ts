@@ -5,37 +5,32 @@ import { isParticipationId, parseShareLaunch } from './share-link'
 const ID = '0123456789abcdef01234567'
 
 describe('parseShareLaunch —— 扫码进首页时认哪些参数', () => {
-  it('小程序码的 path 参数：participation + autoplay=false', () => {
-    expect(parseShareLaunch({ participation: ID, autoplay: 'false' })).toEqual({
+  it('默认链接：只有 participation，不带语音', () => {
+    expect(parseShareLaunch({ participation: ID })).toEqual({
       participationId: ID,
-      autoplay: false,
+      audio: false,
     })
   })
 
-  it('缺省 autoplay = true（普通打开照常自动播）', () => {
-    expect(parseShareLaunch({ participation: ID })).toEqual({
+  it('带语音链接：audio=true', () => {
+    expect(parseShareLaunch({ participation: ID, audio: 'true' })).toEqual({
       participationId: ID,
-      autoplay: true,
+      audio: true,
     })
-    expect(parseShareLaunch(undefined)).toEqual({
-      participationId: '',
-      autoplay: true,
-    })
+  })
+
+  it('没有 participation 就不是分享链接', () => {
+    expect(parseShareLaunch(undefined)).toEqual({ participationId: '', audio: false })
+    expect(parseShareLaunch({ audio: 'true' })).toEqual({ participationId: '', audio: false })
   })
 
   it('scene 里是整段查询串（unlimited 码的形态）', () => {
-    const scene = encodeURIComponent('participation=' + ID + '&autoplay=false')
-    expect(parseShareLaunch({ scene })).toEqual({
-      participationId: ID,
-      autoplay: false,
-    })
+    const scene = encodeURIComponent('participation=' + ID + '&audio=true')
+    expect(parseShareLaunch({ scene })).toEqual({ participationId: ID, audio: true })
   })
 
-  it('scene 直接是 id（最常见），autoplay 保持默认 true', () => {
-    expect(parseShareLaunch({ scene: ID })).toEqual({
-      participationId: ID,
-      autoplay: true,
-    })
+  it('scene 直接是 id（最常见）', () => {
+    expect(parseShareLaunch({ scene: ID })).toEqual({ participationId: ID, audio: false })
   })
 
   it('⚠️ 显式 query 优先于 scene；形状不对的 id 一律当没有', () => {

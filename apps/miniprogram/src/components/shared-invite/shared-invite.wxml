@@ -12,6 +12,10 @@
         <view wx:else class="si-ava si-ava-ph">{{initial}}</view>
         <text class="si-name">{{nickname}}</text>
       </view>
+      <!-- ⭐ 只有 audio=true 的分享链接才显示声波按钮 -->
+      <view wx:if="{{hasVoice}}" class="si-voice" bindtap="onPlayVoice" hover-class="active__opacity-60">
+        <ui-icon class="si-voice-ic" name="local:user-voice" />
+      </view>
     </view>
 
     <view class="si-quote">

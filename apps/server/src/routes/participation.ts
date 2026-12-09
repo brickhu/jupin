@@ -42,11 +42,14 @@ const detailRoute = createRoute({
     '与 `GET /api/user/participation/{articleId}` 同一套语义：0 分是合法成绩，\n' +
     '把「没挑战过」显示成「最高 0 分」是错的。\n' +
     '⚠️ 地址不是 24 位十六进制 ⇒ 404。\n\n' +
-    '⚠️⚠️ **录音默认不公开**（用户 2026-12-09 纠正）：这条公开详情**不下发 `audio`**；\n' +
-    '本人看自己的走 `/api/user/*`。分享语音开关暂不做（用户 2026-12-09「暂时先不处理」）。',
+    '⚠️ **录音默认不公开**：只有分享链接带 `audio=true`（用户主动选「带语音分享」）时才下发 `audio`；\n' +
+    '不带 / 值不对 ⇒ `audio` 为 null。本人看自己的走 `/api/user/*`。',
   request: {
     params: z.object({
       id: z.string().openapi({ description: '参与记录的地址 = participations.id（24 位十六进制）' }),
+    }),
+    query: z.object({
+      audio: z.string().optional().openapi({ description: 'true = 这次分享带语音' }),
     }),
   },
   responses: {
@@ -66,15 +69,16 @@ participationRoutes.openapi(detailRoute, async (c) => {
     return c.json({ ok: false as const, error: '这个参与记录不存在' }, 404)
   }
 
-  /** ⚠️ 默认不公开语音：公开详情连语音解析都不做（audio 恒为 null） */
-  const record = await participationRecordById(id, { withAudio: false })
+  /** ⚠️ 只有分享链接显式带 audio=true 才解析并下发 audio；默认连解析都不做 */
+  const withAudio = c.req.query('audio') === 'true'
+  const record = await participationRecordById(id, { withAudio })
   return c.json({ ok: true as const, data: record }, 200)
 })
 
 /**
  * ⭐⭐ **战绩卡上的小程序码**（`GET /api/participation/{id}/wxacode`，公开）。
  *
- * 二维码内容 = `pages/index/index?participation=<id>&autoplay=false`（见 `wxacodePathOf`）：
+ * 二维码内容 = `pages/index/index?participation=<id>`（带语音时 `&audio=true`，见 `wxacodePathOf`）：
  * 扫码打开首页→ 照常加载推荐播放列表 → 弹这一条战绩的浮层。
  *
  * ⚠️ 公开：任何人拿到分享图都能取这张码（码本身就是给所有人扫的）。
@@ -87,13 +91,17 @@ const wxacodeRoute = createRoute({
   summary: '参与战绩卡的小程序码（公开）',
   description:
     '返回图片的 base64（`is_hyaline:true`，透明底 PNG）。小程序码 path 固定为\n' +
-    '`pages/index/index?participation=<id>&autoplay=false`。\n\n' +
+    '`pages/index/index?participation=<id>`（带语音时 `&audio=true`）。\n\n' +
     '⚠️ 按参与 id 缓存一天：同一条战绩反复分享不重复生成（微信接口有总量上限）。\n' +
-    '⚠️ 码里**不带语音授权**：录音默认不公开，对方只能看文字与分数（分享语音开关暂不做）。\n' +
+    '⚠️ `audio=true` ⇒ 码的 path 带 `&audio=true`，扫码回流时公开详情会下发语音；\n' +
+    '    不带 ⇒ 默认不公开语音。\n' +
     '⚠️ 缺少 WX_APPID / WX_SECRET 或微信侧报错 ⇒ 502，客户端显示「小程序码没生成，点重试」。',
   request: {
     params: z.object({
       id: z.string().openapi({ description: '参与记录的地址 = participations.id（24 位十六进制）' }),
+    }),
+    query: z.object({
+      audio: z.string().optional().openapi({ description: 'true = 生成带语音的分享码' }),
     }),
   },
   responses: {
@@ -114,8 +122,9 @@ participationRoutes.openapi(wxacodeRoute, async (c) => {
   const record = await participationRecordById(id, { withAudio: false })
   if (!record) return c.json({ ok: false as const, error: '这个参与记录不存在' }, 404)
 
+  const withAudio = c.req.query('audio') === 'true'
   try {
-    const base64 = await wxacodeBase64(id)
+    const base64 = await wxacodeBase64(id, withAudio)
     return c.json({ ok: true as const, data: { base64 } }, 200)
   } catch (err) {
     console.warn('[wxacode] ' + (err as Error).message)

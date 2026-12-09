@@ -21,6 +21,11 @@ Component({
     translation: { type: String, value: '' },
     /** 四维：{ label, pct }[] */
     dims: { type: Array, value: [] },
+    /**
+     * ⭐ 分享链接带 audio=true 且有录音。
+     * 没有授权时不显示声波按钮 —— 不是"按钮在但点了没声"。
+     */
+    hasVoice: { type: Boolean, value: false },
   },
 
   data: {
@@ -71,6 +76,10 @@ Component({
       if (this.data.answered) return
       this.setData({ answered: true })
       this.triggerEvent('join')
+    },
+    /** 听分享人这一遍（首页负责播放） */
+    onPlayVoice() {
+      this.triggerEvent('playvoice')
     },
   },
 })

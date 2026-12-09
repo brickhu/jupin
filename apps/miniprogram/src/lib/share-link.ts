@@ -1,20 +1,21 @@
 /**
  * ⭐ **扫码进入首页时解析分享链接的参数**（prd §7.11a）。
  *
- * 小程序码的 path 是 `pages/index/index?participation=<id>&autoplay=false`，
- * 打开时这些参数直接落在 `onLoad(options)` 上。
+ * 现在的路径只有两种：
+ *   · `pages/index/index?participation=<id>`            —— 不带语音
+ *   · `pages/index/index?participation=<id>&audio=true` —— 带语音
  *
- * 兼容两件事：
- *   · `scene`（如果将来换成 unlimited 码，参数会塞在 scene 里）；
- *   · `autoplay` 缺省 = **true**（只有显式 false 才不自动播）。
+ * ⚠️ **不再有 `autoplay` 参数**（用户 2026-12-09 定）：
+ *    只要带 `participation`，首页就「先弹回流浮层、列表不自动播」；
+ *    是否自动播由页面决定，不由 URL 决定。
  *
- * ⚠️ 纯函数（不碰 wx / 页面）：单测钉住"哪些形状能认出来"。
+ * 兼容 `scene`（unlimited 码的形态），纯函数，单测钉住形状。
  */
 export interface ShareLaunch {
   /** 要展示的参与记录 id；'' = 这不是分享战绩链接 */
   participationId: string
-  /** 第一屏加载完要不要自动播（只有显式 `autoplay=false` 才是 false） */
-  autoplay: boolean
+  /** 这次分享有没有开放语音（URL 里的 `audio=true`） */
+  audio: boolean
 }
 
 function paramOf(query: string, key: string): string {
@@ -46,11 +47,11 @@ export function parseShareLaunch(
 ): ShareLaunch {
   const opts = options ?? {}
   let participationId = String(opts.participation ?? '').trim()
-  let autoplay = String(opts.autoplay ?? '') !== 'false'
+  let audio = String(opts.audio ?? '') === 'true'
 
   /**
-   * `scene` 的两种形态：
-   *   · `participation=<id>&autoplay=false`（把查询串整段塞进 scene）；
+   * `scene` 的形态：
+   *   · `participation=<id>&audio=true`（整段查询串塞进 scene）；
    *   · 直接就是 id（unlimited 码的常见用法）。
    * ⚠️ 只在这一条上做兜底，**不覆盖**显式的 query 参数。
    */
@@ -64,9 +65,11 @@ export function parseShareLaunch(
     }
     if (!participationId) participationId = paramOf(scene, 'participation') || paramOf(scene, 'p')
     if (!participationId && isParticipationId(scene)) participationId = scene
-    if (autoplay && paramOf(scene, 'autoplay') === 'false') autoplay = false
+    if (!audio && paramOf(scene, 'audio') === 'true') audio = true
   }
 
   const id = participationId.trim()
-  return { participationId: isParticipationId(id) ? id : '', autoplay }
+  const valid = isParticipationId(id)
+  /** audio 只属于「有 participation」的链接；没有参与 id 时它没有意义 */
+  return { participationId: valid ? id : '', audio: valid ? audio : false }
 }

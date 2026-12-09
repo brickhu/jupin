@@ -15,9 +15,9 @@ const SRC = fs.readFileSync(new URL('./participation.ts', import.meta.url), 'utf
 const SERVICE = fs.readFileSync(new URL('../services/participations.ts', import.meta.url), 'utf8')
 
 describe('公开的参与详情 —— GET /api/participation/{id}（id = participations.id）', () => {
-  it('一个地址定位一行：路径参数就是 id，**没有**别的查询参数', () => {
+  it('一个地址定位一行：路径参数就是 id；唯一的 query 是 audio 开关', () => {
     expect(SRC).toContain("path: '/{id}'")
-    expect(SRC).not.toContain('query: z.object')
+    expect(SRC).toContain('audio: z.string().optional()')
     // ⚠️ 注释里会提到 articleId（地址是它派生出来的），所以只钉"没有把它当参数收"
     expect(SRC).not.toContain('articleId: z.string()')
   })
@@ -43,8 +43,10 @@ describe('公开的参与详情 —— GET /api/participation/{id}（id = partic
     expect(SRC).not.toContain('bestScore: 0')
   })
 
-  it('⭐ 录音默认不公开：公开详情连 audio 都不解析', () => {
-    expect(SRC).toContain('withAudio: false')
+  it('⭐ 录音默认不公开：只有分享链接带 audio=true 才解析并下发', () => {
+    expect(SRC).toContain("c.req.query('audio') === 'true'")
+    expect(SRC).toContain('withAudio')
+    expect(SRC).toContain('participationRecordById(id, { withAudio })')
   })
 
   it('⭐ 战绩卡 / 回流弹层要的资料都在：userId + 逐词分 + 可播录音', () => {

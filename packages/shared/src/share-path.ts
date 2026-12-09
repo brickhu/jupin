@@ -4,20 +4,25 @@
  * ⚠️ 为什么必须唯一：同一条分享有**三个入口**都在拼这个地址 ——
  *    · 服务端 `wxacode.get` 的 path（不带前导斜杠）；
  *    · 客户端 `wx.showShareImageMenu` 的 `entrancePath`（图片消息上的小程序入口，**要前导斜杠**）；
- *    · 端侧 onLoad 解析 `participation` / `autoplay`。
+ *    · 端侧 onLoad 解析 `participation` / `audio`。
  *    三处各拼一遍，改一个参数就会有一处悄悄失配（用户点图片入口 / 扫码进去看到的不是同一条战绩）。
  *
- * ⚠️ `participation` 是 `participations.id`（24 位十六进制），`autoplay=false`
- *    表示首页列表加载完不自动播、先弹回流浮层（prd §7.11a）。
+ * ⚠️ `participation` 是 `participations.id`（24 位十六进制）；**带它就不再自动播、先弹回流浮层**。
+ *    `audio=true` = 这次分享带语音（服务端公开详情才下发 audio）。
  */
-export function participationSharePath(participationId: string): string {
-  return `pages/index/index?participation=${participationId}&autoplay=false`
+export function participationSharePath(participationId: string, audio = false): string {
+  /**
+   * ⚠️ 不再带 autoplay 参数：**只要带 participation 就弹回流浮层、且不自动播**
+   *    （用户 2026-12-09 定）。带语音分享时多一个 audio=true。
+   */
+  const base = `pages/index/index?participation=${participationId}`
+  return audio ? base + '&audio=true' : base
 }
 
 /**
  * 同一条路径，但给「小程序入口」类字段用（`entrancePath` / `onShareAppMessage.path` 要前导斜杠）。
  * ⚠️ 只差一个斜杠，别手写。
  */
-export function participationEntrancePath(participationId: string): string {
-  return '/' + participationSharePath(participationId)
+export function participationEntrancePath(participationId: string, audio = false): string {
+  return '/' + participationSharePath(participationId, audio)
 }

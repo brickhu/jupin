@@ -139,6 +139,10 @@ function blankSharedInvite() {
     tokens: [] as { text: string; level: '' | 'good' | 'warn' }[],
     translation: '',
     dims: [] as { label: string; pct: number }[],
+    /** 分享链接带 audio=true 且有录音时才显示声波按钮 */
+    hasVoice: false,
+    /** 可播地址（仅 audio=true 的公开详情才有） */
+    voiceSrc: '',
     articleId: '',
   }
 }
@@ -355,12 +359,13 @@ Page({
      */
     /**
      * ⭐ **扫码分享链接**（prd §7.11a）：只影响两件事 ——
-     *   ① 首屏加载完**不自动播**（`autoplay=false`）；
+     *   ① **只要带 participation**：首屏加载完不自动播（URL 里不再需要 autoplay）；
      *   ② 等数据到了弹「TA 的战绩」浮层（不开新页面、不锁句）。
-     * ⚠️ 没有 participation 时 `launch.autoplay` 恒为 true，行为与原来完全一致。
+     *   ③ `audio=true` ⇒ 回流弹层带声波按钮，可听分享人的录音。
+     * ⚠️ 没有 participation 时行为与普通打开完全一致。
      */
     const launch = parseShareLaunch(options)
-    controller.onLoad({ articleId: options?.articleId, autoplay: launch.autoplay ? 'true' : 'false' })
+    controller.onLoad({ articleId: options?.articleId, autoplay: launch.participationId ? 'false' : 'true' })
     /**
      * ⭐⭐ **导航条（能量环 / 🔥连战）直接读全局状态**（用户 2026-12-07）：
      *    · 进入页面先算一次（否则 `streakDays` 一直是 0，🔥N 根本不显示）；
@@ -369,7 +374,7 @@ Page({
      */
     this.syncNav()
     this.data.scratch.unsubMe = me.subscribe(() => this.syncNav())
-    if (launch.participationId) void this.openSharedInvite(launch.participationId)
+    if (launch.participationId) void this.openSharedInvite(launch.participationId, launch.audio)
   },
 
   onShow() {
@@ -685,16 +690,40 @@ Page({
 
   // ── 分享战绩 / 扫码回流（prd §7.11a）────────────────────────
   /**
-   * ⭐ pb 态「分享」⇒ **直接生成卡片并拉起微信系统分享面板**。
+   * ⭐ pb 态「分享」⇒ 先让用户选「带语音 / 不带语音」，
+   *    再离屏生成对应 URL 的卡片，最后交给 `wx.showShareImageMenu`。
    *
-   * ⚠️ 用户 2026-12-09 定：`wx.showShareImageMenu` 是现成的，**不再自绘分享面板**。
-   *    系统面板里已有 保存 / 发送给朋友 / 分享至朋友圈 / 收藏；我们只负责把图生成好。
-   * ⚠️ 录音默认不公开：码里不带任何语音授权，对方打开只能看到文字与分数。
+   * ⚠️ 两个选择的本质是**两个不同的 URL**：
+   *    · 不带语音：`pages/index/index?participation=<id>`
+   *    · 带语音：  `pages/index/index?participation=<id>&audio=true`
+   *    （不再有 autoplay 参数；带 participation 就弹浮层、不自动播）
+   * ⚠️ 系统分享面板是原生浮层：**不能由小程序主动关闭**，用户选完/取消后由微信自己收起。
    */
   async shareBestRecord(articleId: string): Promise<void> {
     if (this.data.scratch.sharing) return
     this.data.scratch.sharing = true
     try {
+      /**
+       * ① 先问「带不带语音」—— 用微信原生 ActionSheet（自带取消）。
+       *    `tapIndex`：0 = 带语音，1 = 不带语音；取消走 fail（errMsg 含 cancel）。
+       */
+      const withVoice = await new Promise<boolean | null>((resolve) => {
+        wx.showActionSheet({
+          itemList: ['带语音分享', '不带语音分享'],
+          success: (r) => {
+            if (r.tapIndex === 0) resolve(true)
+            else if (r.tapIndex === 1) resolve(false)
+            else resolve(null)
+          },
+          fail: (e) => {
+            const msg = String(e?.errMsg || '')
+            if (!/cancel/i.test(msg)) wx.showToast({ title: msg || '打开分享菜单失败', icon: 'none' })
+            resolve(null)
+          },
+        })
+      })
+      if (withVoice === null) return
+
       let rec = me.participationOf(articleId).record
       if (!rec) {
         try {
@@ -723,12 +752,13 @@ Page({
         detail,
         bg: theme.background,
         fg: theme.foreground,
-        voiceOpen: false,
+        /** ⭐ 语音选择同时决定卡片声波态 + 小程序码 URL */
+        voiceOpen: withVoice,
       })
 
       wx.showLoading({ title: '正在生成分享卡', mask: true })
       try {
-        const qrFile = await ensureShareQrFile(rec.id)
+        const qrFile = await ensureShareQrFile(rec.id, withVoice)
         /** ⭐ 离屏画布生成 → 保存成本地图片 → 交给系统分享面板（页面里没有 canvas） */
         const tempFilePath = await exportShareCard(model, qrFile)
         wx.hideLoading()
@@ -737,10 +767,10 @@ Page({
           showMenu({
             path: tempFilePath,
             /**
-             * ⭐ 图片消息的入口 = 与小程序码完全同一条回流路径（prd §7.11a）：
-             *    带 participation + autoplay=false，朋友点入口会先看到「TA 的战绩」浮层。
+             * ⭐ 图片消息的入口 = 与小程序码完全同一条回流路径：
+             *    带 voice 时 entrancePath 同样带 audio=true。
              */
-            entrancePath: participationEntrancePath(rec.id),
+            entrancePath: participationEntrancePath(rec.id, withVoice),
             needShowEntrance: true,
             fail: (e) => {
               /** 用户点取消不算错误，不弹提示 */
@@ -773,13 +803,13 @@ Page({
   /**
    * ⭐⭐ **扫码回流**：公开参与详情 + 分享人资料 + 句子详情 ⇒ 居中浮层。
    *
-   * ⚠️ **不锁句、不跳页**：首页的推荐列表照常加载（`autoplay=false` 时不自动播），
-   *    浮层只是盖在它上面 —— 这正是 prd §7.11a 与普通 `?articleId=` 分享的区别。
-   * ⚠️ 录音默认不公开：公开详情不含 audio，所以弹层没有声波按钮。
+   * ⚠️ **不锁句、不跳页**：首页的推荐列表照常加载，浮层只是盖在它上面。
+   * ⚠️ `audio=true` 的分享链接：公开详情下发 audio ⇒ 弹层显示声波按钮；
+   *    默认链接没有 audio ⇒ 不显示声波。
    */
-  async openSharedInvite(participationId: string): Promise<void> {
+  async openSharedInvite(participationId: string, audio = false): Promise<void> {
     try {
-      const rec = await fetchParticipationDetail(participationId)
+      const rec = await fetchParticipationDetail(participationId, audio)
       if (!rec) {
         wx.showToast({ title: '这条战绩不在了', icon: 'none' })
         return
@@ -803,11 +833,31 @@ Page({
           tokens,
           translation: String(detail?.translation ?? '').trim(),
           dims,
+          hasVoice: !!rec.audio,
+          voiceSrc: rec.audio?.url ?? '',
           articleId: rec.articleId,
         },
       })
     } catch (err) {
       wx.showToast({ title: (err as Error).message || '这条战绩加载失败', icon: 'none' })
+    }
+  },
+
+  /**
+   * 浮层上的声波：听分享人这一遍。
+   * ⚠️ 地址来自**已授权的公开参与详情**（audio=true 才有）；没有再提示"没有公开"。
+   */
+  async onSharedInvitePlayVoice(): Promise<void> {
+    const src = this.data.sharedInvite.voiceSrc
+    if (!src) {
+      wx.showToast({ title: 'TA 没有公开这段语音', icon: 'none' })
+      return
+    }
+    try {
+      stopAudio()
+      await playAudioUrl(src, 'TA 的录音', () => {})
+    } catch (err) {
+      wx.showToast({ title: (err as Error).message || '放不出来', icon: 'none' })
     }
   },
 

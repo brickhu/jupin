@@ -30,7 +30,7 @@ describe('PlayItemInfo 契约', () => {
     expect(info.stats.favorites).toBe(0)
   })
 
-  it('⚠️ autoPlay 缺省 true；只有显式 false 才是 false（扫码链接 autoplay=false）', () => {
+  it('⚠️ autoPlay 缺省 true；只有显式 false 才是 false（分享链接首屏不自动播）', () => {
     expect(buildPlayItemInfo(base).autoPlay).toBe(true)
     expect(buildPlayItemInfo({ ...base, autoPlay: false }).autoPlay).toBe(false)
   })

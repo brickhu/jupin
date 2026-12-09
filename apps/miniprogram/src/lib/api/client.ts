@@ -929,9 +929,11 @@ export function fetchParticipation(articleId: string): Promise<ParticipationReco
  */
 export function fetchParticipationDetail(
   participationId: string,
+  audio = false,
 ): Promise<ParticipationRecord | null> {
-  /** ⚠️ 公开详情**不下发 audio**（录音默认不公开）；本人看自己的走 /api/user/* */
-  return request<ParticipationRecord | null>('/api/participation/' + participationId)
+  /** ⚠️ 录音默认不公开：只有分享链接带 audio=true 时公开详情才下发 audio */
+  const q = audio ? '?audio=true' : ''
+  return request<ParticipationRecord | null>('/api/participation/' + participationId + q)
 }
 
 /**
@@ -941,9 +943,13 @@ export function fetchParticipationDetail(
  *    而 `<image src="data:...">` 与 canvas 的图片加载器是两套实现。
  * ⚠️ 失败（没配 WX_SECRET / 页面未发布 / 网络）⇒ 抛出人话，页面弹「暂时不能分享」。
  */
-export function fetchParticipationWxacode(participationId: string): Promise<WxacodeResponse> {
-  /** ⚠️ 码里不带语音授权：录音默认不公开；服务端返回透明底 PNG */
-  return request<WxacodeResponse>('/api/participation/' + participationId + '/wxacode')
+export function fetchParticipationWxacode(
+  participationId: string,
+  audio = false,
+): Promise<WxacodeResponse> {
+  /** ⚠️ audio=true 生成的码路径带 &audio=true；服务端返回透明底 PNG */
+  const q = audio ? '?audio=true' : ''
+  return request<WxacodeResponse>('/api/participation/' + participationId + '/wxacode' + q)
 }
 
 /**

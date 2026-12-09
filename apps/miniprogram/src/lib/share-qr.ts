@@ -28,11 +28,11 @@ function writeBase64(filePath: string, base64: string): Promise<void> {
  * 取（必要时生成）这条战绩的小程序码本地路径。
  * @throws 生成 / 落盘失败时抛人话（页面弹「暂时不能分享」并带原因）
  */
-export async function ensureShareQrFile(participationId: string): Promise<string> {
+export async function ensureShareQrFile(participationId: string, audio = false): Promise<string> {
   const id = String(participationId ?? '').trim()
   if (!id) throw new Error('这条战绩没有地址，生成不了小程序码')
-  /** ⚠️ 带版本：从旧的不透明 JPEG 切到透明 PNG 后，别命中旧缓存 */
-  const key = id + ':hyaline'
+  /** ⚠️ 缓存键 = id + 是否带语音 + 透明底版本：两种码是两张不同的图 */
+  const key = id + (audio ? ':audio' : ':plain') + ':hyaline'
   const hit = cache.get(key)
   if (hit) {
     /** 缓存路径可能在系统清理 / 换设备后已经不存在：先探一下，别把死路径交给 canvas */
@@ -44,9 +44,9 @@ export async function ensureShareQrFile(participationId: string): Promise<string
     }
   }
 
-  const { base64 } = await fetchParticipationWxacode(id)
+  const { base64 } = await fetchParticipationWxacode(id, audio)
   if (!base64) throw new Error('小程序码是空的')
-  const filePath = wx.env.USER_DATA_PATH + '/share-qr-' + id + '.png'
+  const filePath = wx.env.USER_DATA_PATH + '/share-qr-' + id + (audio ? '-audio' : '') + '.png'
   await writeBase64(filePath, base64)
   cache.set(key, filePath)
   return filePath
