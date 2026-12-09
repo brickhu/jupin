@@ -3,7 +3,7 @@ import type { CookieView, UserProfileResponse } from '@jushuo/shared'
 
 import { fetchUserProfile } from '../../lib/api/client'
 import { resolveAvatarSrc } from '../../lib/avatar'
-import { hashAvatarDataUri } from '../../lib/hash-avatar'
+import { hashAvatarUrl } from '../../lib/hash-avatar'
 import { openEnergyPage } from '../../lib/challenges'
 import { openJoinPage, refreshMe } from '../../lib/join'
 import { navPadTop, notifyNavScroll } from '../../lib/nav'
@@ -78,7 +78,7 @@ Page({
     hasProfile: true,
     nickname: '',
     /** 没有头像 ⇒ 由 user id 生成的 hash-avatar；初值先给 anon，避免首帧闪默认图 */
-    avatarSrc: hashAvatarDataUri('anon'),
+    avatarSrc: hashAvatarUrl('anon'),
     /** ⭐ 能量 / 解冻卡只有本人才有（别人的主页服务端返回 null）—— 决定那一行显不显示 */
     hasEnergy: false,
     /** ⭐ 是不是我自己 —— 决定饼干那两行能不能点进流水 */
@@ -194,7 +194,7 @@ Page({
     if (key === avatarKey) return
     avatarKey = key
     /** ⭐ 没有头像 ⇒ 立刻显示 id 生成的 hash-avatar；真实头像换址到了再覆盖 */
-    this.setData({ avatarSrc: hashAvatarDataUri(userId) })
+    this.setData({ avatarSrc: hashAvatarUrl(userId) })
     if (!fileId) return
     void resolveAvatarSrc(fileId, userId).then((url) => {
       if (avatarKey === key) this.setData({ avatarSrc: url })

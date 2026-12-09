@@ -38,7 +38,7 @@ import * as me from '../../lib/store'
 import { overlayHidden, overlayShown } from '../../lib/overlay-pause'
 import { ROUTES, go } from '../../lib/route'
 import { ENV } from '../../config'
-import { resolveAvatarSrc } from '../../lib/avatar'
+import { resolveAvatarSrc, resolveShareCardAvatar } from '../../lib/avatar'
 import { renderParts } from '../../lib/score-parts'
 import { ensureShareQrFile } from '../../lib/share-qr'
 import { exportShareCard } from '../../lib/share-card-export'
@@ -744,7 +744,7 @@ Page({
         /* 详情拿不到：卡片仍可用参与记录里的快照（译文会空着） */
       }
       const user = me.getState().userInfo
-      const avatarUrl = await resolveAvatarSrc(user?.avatarUrl, rec.userId)
+      const avatarUrl = await resolveShareCardAvatar(user?.avatarUrl, rec.userId)
       const theme = resolveTheme(detail?.theme ?? rec.theme, articleId)
       const model = shareCardModelOf({
         record: rec,

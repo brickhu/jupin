@@ -1,7 +1,7 @@
 import * as overlayPause from '../../lib/overlay-pause'
 import { ringDataUri } from '../../lib/ring'
 import { resolveAvatarSrc } from '../../lib/avatar'
-import { hashAvatarDataUri } from '../../lib/hash-avatar'
+import { hashAvatarUrl } from '../../lib/hash-avatar'
 import { refreshMe, retryAuth } from '../../lib/auth'
 import { openJoinPage } from '../../lib/join'
 import { getNavMetrics, navSolidFrom } from '../../lib/nav'
@@ -171,7 +171,7 @@ Component({
      * 头像的**可显示地址**（库里存的是 cloud:// fileID，要先换一次）。
      * ⭐ 没有头像 ⇒ 用 user id 生成的 hash-avatar；初值先给 anon，避免首帧闪默认图。
      */
-    avatarSrc: hashAvatarDataUri('anon'),
+    avatarSrc: hashAvatarUrl('anon'),
 
     /**
      * 导航栏落不落白底 —— 默认**透明**，只在页面内容滚到它底下时才变白。
@@ -324,7 +324,7 @@ Component({
       if (key === self.avatarKey) return
       self.avatarKey = key
       /** 先立刻显示 hash-avatar（不闪默认图）；真实头像换址到了再覆盖 */
-      this.setData({ avatarSrc: hashAvatarDataUri(userId) })
+      this.setData({ avatarSrc: hashAvatarUrl(userId) })
       if (!fileId) return
       void resolveAvatarSrc(fileId, userId).then((url) => {
         // ⚠️ 换址期间用户可能又换了头像，回来的是旧地址就别覆盖了

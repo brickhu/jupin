@@ -74,7 +74,6 @@ describe('shareCardModelOf —— 卡片模型', () => {
     expect(model.footer).toEqual(['听读英文扎心短句，', 'AI测评，挑战上榜'])
     expect(model.voiceOpen).toBe(false)
     expect(model.participationId).toBe('0123456789abcdef01234567')
-    expect(model.userId).toBe('7')
   })
 
   it('昵称为空 ⇒ 占位；头像为空 ⇒ 空串（画布画占位字）', () => {

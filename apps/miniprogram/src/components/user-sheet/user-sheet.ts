@@ -4,7 +4,7 @@ import type { StreakView } from '@jushuo/shared'
 import { fetchMe, listFavorites } from '../../lib/api/client'
 import { openJoinPage, openProfilePage } from '../../lib/join'
 import { resolveAvatarSrc } from '../../lib/avatar'
-import { hashAvatarDataUri } from '../../lib/hash-avatar'
+import { hashAvatarUrl } from '../../lib/hash-avatar'
 import {
   openCollectionPage,
   openCookiesPage,
@@ -89,7 +89,7 @@ Component({
      * 头像的**可显示地址** —— 库里存的是 cloud:// fileID，要先换一次。
      * ⭐ 没有头像 ⇒ 由 user id 生成的 hash-avatar；初值先给 anon，避免首帧闪默认图。
      */
-    avatarSrc: hashAvatarDataUri('anon'),
+    avatarSrc: hashAvatarUrl('anon'),
     conqueredCount: 0,
     /**
      * ⚠️⚠️ 这里**曾经有过**一个 `growth: { self, diligence, standout }` 默认值 ——
@@ -183,7 +183,7 @@ Component({
       const self = priv(this)
       if (key !== self.avatarKey) {
         self.avatarKey = key
-        this.setData({ avatarSrc: hashAvatarDataUri(userId) })
+        this.setData({ avatarSrc: hashAvatarUrl(userId) })
         if (fileId) {
           void resolveAvatarSrc(fileId, userId).then((url) => {
             if (priv(this).avatarKey === key) this.setData({ avatarSrc: url })

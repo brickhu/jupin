@@ -63,7 +63,6 @@ const MODEL: ShareCardModel = {
   voiceOpen: false,
   participationId: '0123456789abcdef01234567',
   articleId: 'a1b2c3d4e5f60718',
-  userId: '7',
 }
 
 describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {

@@ -70,7 +70,7 @@ import {
 import { newAttemptId, uploadAudio } from '../../lib/api/upload'
 import { ensureLocalAudio } from '../../lib/audio/standard'
 import { attachAvatarSrc } from '../../lib/avatar'
-import { hashAvatarDataUri } from '../../lib/hash-avatar'
+import { hashAvatarUrl } from '../../lib/hash-avatar'
 import { fetchArticleContent } from '../../lib/content'
 import { flushSeen, markArticleSeen, seenArticleIds } from '../../lib/feed-seen'
 import { invalidateParticipation } from '../../lib/item-cache'
@@ -874,7 +874,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       void fetchArticleParticipations(articleId, { sort: 'time', limit: 5 })
         .then((r) => attachAvatarSrc(r.items))
         .then((rows) => {
-          const list = rows.map((it) => it.avatarSrc || hashAvatarDataUri(it.userId)).slice(0, 5)
+          const list = rows.map((it) => it.avatarSrc || hashAvatarUrl(it.userId)).slice(0, 5)
           avatarsCache[articleId] = { at: Date.now(), list }
           patchCurrent(articleId)
         })

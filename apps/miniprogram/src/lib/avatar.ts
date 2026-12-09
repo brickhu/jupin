@@ -2,13 +2,13 @@
  * ⭐ **头像的唯一规则**（用户 2026-12-09 定）：
  *
  *   有真实头像（cloud fileID / http 地址）⇒ 换成可显示地址；
- *   没有（或换址失败）⇒ **用用户 id 生成的 hash-avatar**。
+ *   没有（或换址失败）⇒ **DiceBear `bears` 头像，seed = 用户 id**。
  *
  * 不要再在页面里写「默认图 / 昵称首字」—— 那正是同一个用户在不同地方
  * 长得不一样的原因。所有头像入口统一走这里（或 attachAvatarSrc）。
  */
 import { resolveCloudFileUrl } from './cloud-file'
-import { hashAvatarDataUri } from './hash-avatar'
+import { hashAvatarPngUrl, hashAvatarUrl } from './hash-avatar'
 
 /**
  * @param fileId  用户表里的 avatarUrl（云 fileID / http）
@@ -19,7 +19,7 @@ export async function resolveAvatarSrc(
   userId: number | string | null | undefined,
 ): Promise<string> {
   const url = await resolveCloudFileUrl(fileId)
-  return url || hashAvatarDataUri(userId)
+  return url || hashAvatarUrl(userId)
 }
 
 /**
@@ -37,4 +37,16 @@ export async function attachAvatarSrc<
   return Promise.all(
     rows.map(async (row) => ({ ...row, avatarSrc: await resolveAvatarSrc(row.avatarUrl, row.userId) })),
   )
+}
+
+/**
+ * 分享卡离屏画布用：真实头像换址；没有就用 DiceBear bears 的 **PNG**。
+ * ⚠️ 小程序 canvas `createImage` 不能解 SVG，所以这里不能复用 resolveAvatarSrc 的 `/svg`。
+ */
+export async function resolveShareCardAvatar(
+  fileId: string | null | undefined,
+  userId: number | string | null | undefined,
+): Promise<string> {
+  const url = await resolveCloudFileUrl(fileId)
+  return url || hashAvatarPngUrl(userId, 128)
 }

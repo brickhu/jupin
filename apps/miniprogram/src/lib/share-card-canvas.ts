@@ -10,7 +10,6 @@
  * ⚠️ 这个文件只画，不取数、不碰 wx：图片由调用方先加载好再传进来。
  */
 import type { ShareCardModel, ShareCardToken } from './share-card'
-import { hashAvatarSpecOf } from './hash-avatar'
 
 export const SHARE_CARD_W = 640
 export const SHARE_CARD_H = 1080
@@ -194,24 +193,6 @@ function drawAvatar(
   ctx.clip()
   if (avatar) {
     ctx.drawImage(avatar, cx - r, cy - r, r * 2, r * 2)
-  } else if (model.userId) {
-    /**
-     * ⭐ 没有真实头像 ⇒ 与 <image> 完全同一套 hash-avatar（5×5 对称 identicon）。
-     *    直接画格子的好处：不依赖 data URI 能否被离屏画布的 createImage 解开。
-     */
-    const spec = hashAvatarSpecOf(model.userId)
-    const [br, bgG, bb] = spec.bg
-    const [fr, fgG, fb] = spec.fg
-    const cell = (r * 2) / 5
-    ctx.fillStyle = `rgb(${br}, ${bgG}, ${bb})`
-    ctx.fillRect(cx - r, cy - r, r * 2, r * 2)
-    ctx.fillStyle = `rgb(${fr}, ${fgG}, ${fb})`
-    for (let row = 0; row < 5; row += 1) {
-      for (let col = 0; col < 5; col += 1) {
-        if (!spec.cells[row * 5 + col]) continue
-        ctx.fillRect(cx - r + col * cell, cy - r + row * cell, cell, cell)
-      }
-    }
   } else {
     ctx.fillStyle = COLOR_SUCCESS
     ctx.fillRect(cx - r, cy - r, r * 2, r * 2)
