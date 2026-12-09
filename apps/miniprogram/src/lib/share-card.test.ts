@@ -46,20 +46,13 @@ describe('recordTextOf —— 原文的唯一还原口径', () => {
   })
 })
 
-describe('shareCardTokensOf —— 逐词上色（good / warn / 墨色）', () => {
-  it('按 wordLevel 映射：≥85 绿、<60 橙、中间不上色', () => {
-    const tokens = shareCardTokensOf('one two three', [
-      { word: 'one', score: 90, dp: 'normal', startMs: 0, endMs: 100 },
-      { word: 'two', score: 50, dp: 'normal', startMs: 100, endMs: 200 },
-      { word: 'three', score: 70, dp: 'normal', startMs: 200, endMs: 300 },
+describe('shareCardTokensOf —— 只切词，不做逐词上色', () => {
+  it('按空白切词、保留标点，token 只有文本', () => {
+    expect(shareCardTokensOf('one two, three.')).toEqual([
+      { text: 'one' },
+      { text: 'two,' },
+      { text: 'three.' },
     ])
-    expect(tokens.map((t) => t.level)).toEqual(['good', 'warn', ''])
-  })
-
-  it('对齐不上（漏读 / 老成绩没有逐词）⇒ 不上色，不猜', () => {
-    const tokens = shareCardTokensOf('one two three', [{ word: 'one', score: 90, dp: 'normal', startMs: 0, endMs: 100 }])
-    expect(tokens.map((t) => t.level)).toEqual(['good', '', ''])
-    expect(shareCardTokensOf('one two', null).map((t) => t.level)).toEqual(['', ''])
   })
 })
 

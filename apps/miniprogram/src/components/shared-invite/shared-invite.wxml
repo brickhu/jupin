@@ -20,7 +20,7 @@
 
     <view class="si-quote">
       <text wx:for="{{tokens}}" wx:key="index"
-            class="si-word {{item.level === 'good' ? 'si-good' : item.level === 'warn' ? 'si-warn' : ''}}">{{item.text}}{{index + 1 !== tokens.length ? ' ' : ''}}</text>
+            class="si-word">{{item.text}}{{index + 1 !== tokens.length ? ' ' : ''}}</text>
     </view>
 
     <text wx:if="{{translation}}" class="si-trans">{{translation}}</text>

@@ -136,7 +136,7 @@ function blankSharedInvite() {
     nickname: '',
     avatarSrc: '',
     scoreText: '',
-    tokens: [] as { text: string; level: '' | 'good' | 'warn' }[],
+    tokens: [] as { text: string }[],
     translation: '',
     dims: [] as { label: string; pct: number }[],
     /** 分享链接带 audio=true 且有录音时才显示声波按钮 */
@@ -820,7 +820,7 @@ Page({
       ])
       const avatarSrc = profile ? await resolveCloudFileUrl(profile.avatarUrl) : ''
       const text = recordTextOf(rec, detail?.text ?? '')
-      const tokens = shareCardTokensOf(text, rec.wordScores)
+      const tokens = shareCardTokensOf(text)
       const dims = renderParts(rec.scoreParts).map((d) => ({ label: d.label, pct: Math.round(d.pct) }))
       /** 浮层要盖住原声（组件内部也会登记 overlay-pause；这里先停一下避免抢拍） */
       ;(this.selectComponent('#player') as unknown as PlayerHandle | null)?.pause?.()

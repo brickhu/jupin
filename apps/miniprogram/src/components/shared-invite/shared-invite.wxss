@@ -71,8 +71,6 @@
   color: var(--tk-page-on, #131311);
 }
 .si-word { color: inherit; }
-.si-good { color: #21b99b; }
-.si-warn { color: #f59e0b; }
 
 .si-trans {
   font-size: 25rpx;

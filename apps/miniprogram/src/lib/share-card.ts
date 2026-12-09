@@ -8,15 +8,16 @@
  * ⚠️ 原文来自**参与记录的词表快照**（不是当前句库）：分享的是"当时那一次"，
  *    句子后来改过 / 下架，卡片照样自足。只有快照为空（内容缺口）才退回 `detail.text`。
  */
-import { BRAND, alignWordScores, formatScore, plainWordsOf, wordLevel } from '@jushuo/shared'
+import { BRAND, formatScore, plainWordsOf } from '@jushuo/shared'
 import type { ArticleDetail, ParticipationRecord } from '@jushuo/shared'
 
-/** 逐词语气：'' = 正常墨色 / 'good' = 读得好（绿）/ 'warn' = 待练习（橙） */
-export type ShareCardWordLevel = '' | 'good' | 'warn'
-
+/**
+ * ⭐ 分享卡逐词 token —— **只保留文本**。
+ * ⚠️ 用户 2026-12-09：分享图 / 回流弹层都**不再做逐词上色**，
+ *    所以这里没有 level / 分数颜色；全部用 theme 文字色。
+ */
 export interface ShareCardToken {
   text: string
-  level: ShareCardWordLevel
 }
 
 export interface ShareCardModel {
@@ -26,19 +27,19 @@ export interface ShareCardModel {
   avatarUrl: string
   /** 格式化后的分数（如 89.7） */
   scoreText: string
-  /** 原文逐词 + 语气（画布按语气上色） */
+  /** 原文逐词（只有文本；不再按语气上色） */
   tokens: ShareCardToken[]
   /** 译文（空 = 不画这一行） */
   translation: string
-  /** 卡片渐变起始色（= 句子的 theme 背景色） */
+  /** 卡片背景色（= 句子的 theme 背景色，纯色） */
   bg: string
   /** 卡片正文色（= 句子的 theme 前景色） */
   fg: string
   /** 卡片底部两行文案（唯一来源：`BRAND.shareCardFooter`） */
   footer: string[]
   /**
-   * ⭐ 这次分享有没有开放语音（默认 false）。
-   * 画布据此把声波图标画成正常 / 静音态（分享语音开关暂不做，当前恒为静音）。
+   * ⭐ 这次分享有没有开放语音（ActionSheet 选择）。
+   * 画布据此把声波图标画成正常 / 静音态。
    */
   voiceOpen: boolean
   /** 分享的那条参与记录（小程序码里也是它） */
@@ -57,26 +58,12 @@ export function recordTextOf(
 }
 
 /**
- * 逐词上色（与结果页 / pb 态完全同一套判据：`renderWordColors` 的纯映射）。
- * ⚠️ `bad` 是**橙**不是红：读得不够准是"去练这个"，不是"你错了"。
+ * 原文 → 逐词 token。
+ * ⚠️ **不再传 wordScores / 不再算颜色**（用户 2026-12-09：去掉逐词上色）。
+ *    切词仍走 shared 的 `plainWordsOf`，保证与句子排版一致。
  */
-export function shareCardTokensOf(
-  text: string,
-  wordScores: ParticipationRecord['wordScores'],
-): ShareCardToken[] {
-  const scored = Array.isArray(wordScores)
-    ? (wordScores as { word?: string; score: number; dp?: string }[])
-    : []
-  const align = alignWordScores(text, scored.map((w) => w.word ?? ''))
-  return plainWordsOf(text).map((token, i) => {
-    const at = align[i]
-    const hit = at === null || at === undefined ? undefined : scored[at]
-    const level = hit ? wordLevel(hit.score, hit.dp) : ''
-    return {
-      text: token,
-      level: level === 'ok' ? 'good' : level === 'bad' ? 'warn' : '',
-    }
-  })
+export function shareCardTokensOf(text: string): ShareCardToken[] {
+  return plainWordsOf(text).map((token) => ({ text: token }))
 }
 
 export interface ShareCardInput {
@@ -99,7 +86,7 @@ export function shareCardModelOf(input: ShareCardInput): ShareCardModel {
     nickname: String(input.nickname ?? '').trim() || '句拼用户',
     avatarUrl: String(input.avatarUrl ?? '').trim(),
     scoreText: formatScore(Number(record.bestScore)),
-    tokens: shareCardTokensOf(text, record.wordScores),
+    tokens: shareCardTokensOf(text),
     translation: String(input.detail?.translation ?? '').trim(),
     bg: input.bg,
     fg: input.fg,
