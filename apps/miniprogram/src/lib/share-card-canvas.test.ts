@@ -4,7 +4,7 @@ import { SHARE_CARD_H, SHARE_CARD_W, drawShareCard, type ShareCanvasContext } fr
 import type { ShareCardModel } from './share-card'
 
 function fakeCtx() {
-  const stops: string[] = []
+  const fills: { w: number; h: number; color: string }[] = []
   const texts: { text: string; color: string }[] = []
   const ctx = {
     font: '',
@@ -17,7 +17,9 @@ function fakeCtx() {
     globalAlpha: 1,
     setTransform: vi.fn(),
     clearRect: vi.fn(),
-    fillRect: vi.fn(),
+    fillRect: vi.fn((_x: number, _y: number, w: number, h: number) => {
+      fills.push({ w, h, color: String(ctx.fillStyle) })
+    }),
     beginPath: vi.fn(),
     closePath: vi.fn(),
     moveTo: vi.fn(),
@@ -34,12 +36,10 @@ function fakeCtx() {
       texts.push({ text, color: String(ctx.fillStyle) })
     }),
     measureText: vi.fn((text: string) => ({ width: String(text).length * 16 })),
-    createLinearGradient: vi.fn(() => ({
-      addColorStop: (_o: number, color: string) => stops.push(color),
-    })),
+    createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
     drawImage: vi.fn(),
   }
-  return { ctx: ctx as unknown as ShareCanvasContext, stops, texts }
+  return { ctx: ctx as unknown as ShareCanvasContext, fills, texts }
 }
 
 const MODEL: ShareCardModel = {
@@ -67,15 +67,19 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     expect(SHARE_CARD_W).toBe(320)
     expect(SHARE_CARD_H).toBe(540)
   })
-  it('⭐ 卡面是 theme 背景色 → 白色；正文用 theme 前景色，逐词语义色只在两个高亮上', () => {
-    const { ctx, stops, texts } = fakeCtx()
+  it('⭐ 卡面是 theme 背景纯色；正文全部 theme 前景色，不做逐词高亮', () => {
+    const { ctx, fills, texts } = fakeCtx()
     drawShareCard(ctx, MODEL, { avatar: null, qr: null })
-    /** 渐变的起点与终点就是需求里的"theme 背景色 + 白色过渡" */
-    expect(stops[0]).toBe('#ffe8cc')
-    expect(stops[stops.length - 1]).toBe('#FFFFFF')
+    /** 整张底就是 theme 背景色，没有渐变 / 白色过渡 */
+    expect(fills[0]).toMatchObject({ w: SHARE_CARD_W, h: SHARE_CARD_H, color: MODEL.bg })
     expect(texts.some((t) => t.text === '89.7')).toBe(true)
-    expect(texts.some((t) => t.text === 'difficulties' && t.color === '#21B99B')).toBe(true)
-    expect(texts.some((t) => t.text === 'opportunities' && t.color === '#F59E0B')).toBe(true)
+    /** 原来绿 / 橙的词，现在与其他词一样用 theme 文字色 */
+    const words = ['A', 'pessimist', 'makes', 'difficulties', 'opportunities']
+    const colored = texts.filter((t) => words.includes(t.text))
+    expect(colored.length).toBeGreaterThan(0)
+    expect(colored.every((t) => t.color === MODEL.fg)).toBe(true)
+    expect(texts.some((t) => t.color === '#21B99B')).toBe(false)
+    expect(texts.some((t) => t.color === '#F59E0B')).toBe(false)
     expect(texts.some((t) => t.text === '悲观的人把机会弄成困难。')).toBe(true)
     /** 小程序码还没取到 ⇒ 画占位，不能空着（用户要知道那里会有一张码） */
     expect(texts.some((t) => t.text === '小程序码')).toBe(true)

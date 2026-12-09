@@ -34,6 +34,7 @@
     离屏画布（`wx.createOffscreenCanvas`）生成 320×540、无圆角卡片 → 写成本地 JPEG →
     `wx.showShareImageMenu`**：系统面板自带 保存 / 发送给朋友 / 分享至朋友圈 / 收藏，
     **页面里不放 canvas、不再自绘分享面板**；小程序码改成 `is_hyaline:true` 透明底 PNG；
+    卡片背景用 theme 纯色、正文全部 theme 文字色（不做逐词高亮）；
   · **URL 收简**：`?participation=<id>` / `?participation=<id>&audio=true`，**去掉 autoplay**；
     带 participation 就弹浮层且不自动播；`audio=true` 才下发 audio；
   · **录音默认不公开**：默认分享链接 `?participation=<id>` 不带 audio；

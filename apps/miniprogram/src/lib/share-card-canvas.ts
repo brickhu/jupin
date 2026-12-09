@@ -6,7 +6,7 @@
  *
  * ⚠️ 卡片**没有圆角**（用户 2026-12-09）：四角是方的，整张图填满。
  * ⚠️ 小程序码是**透明底 PNG**（服务端 is_hyaline=true）：这里不再画白色圆角底，
- *    QR 直接落在卡片白色渐变上。
+ *    QR 直接落在卡片 theme 背景色上。
  * ⚠️ 这个文件只画，不取数、不碰 wx：图片由调用方先加载好再传进来。
  */
 import type { ShareCardModel, ShareCardToken } from './share-card'
@@ -16,7 +16,6 @@ export const SHARE_CARD_H = 540
 
 /** 与 uno.config.mjs 的 success / warning 语义色一致（画布拿不到 token） */
 const COLOR_SUCCESS = '#21B99B'
-const COLOR_WARNING = '#F59E0B'
 const COLOR_WHITE = '#FFFFFF'
 
 /** 从 750×1000 的旧稿缩到 320×540：横向 / 纵向各自等比，字号跟横向 */
@@ -228,7 +227,7 @@ function drawQr(
 ): void {
   /**
    * ⚠️ 小程序码是**透明底 PNG**（服务端 is_hyaline=true）：
-   *    这里**不再画白色圆角底**，QR 直接落在卡片白色渐变上。
+   *    这里**不再画白色圆角底**，QR 直接落在卡片 theme 背景色上。
    *    画布本身没有圆角，整张图四角是方的。
    */
   if (qr) {
@@ -265,12 +264,8 @@ export function drawShareCard(
   ctx.globalAlpha = 1
   ctx.clearRect(0, 0, W, H)
 
-  // ── 卡面：theme 背景色 → 白色；整张方图，**没有圆角**（用户 2026-12-09）──
-  const grad = ctx.createLinearGradient(0, 0, 0, H)
-  grad.addColorStop(0, model.bg)
-  grad.addColorStop(0.58, COLOR_WHITE)
-  grad.addColorStop(1, COLOR_WHITE)
-  ctx.fillStyle = grad
+  // ── 卡面：**theme 背景纯色**（用户 2026-12-09：去掉白色渐变）；整张方图，没有圆角 ──
+  ctx.fillStyle = model.bg
   ctx.fillRect(0, 0, W, H)
 
   // ── 头部：头像 / 昵称 / 分数 / 声波 ──
@@ -322,15 +317,11 @@ export function drawShareCard(
   ctx.textAlign = 'left'
   ctx.textBaseline = 'top'
   let lineY = sentenceTop
+  /** ⭐ 用户 2026-12-09：分享图里**不做逐词高亮**，全部用 theme 文字色 */
+  ctx.fillStyle = model.fg
   for (const line of lines) {
     let x = PAD
     for (const item of line) {
-      ctx.fillStyle =
-        item.token.level === 'good'
-          ? COLOR_SUCCESS
-          : item.token.level === 'warn'
-            ? COLOR_WARNING
-            : model.fg
       ctx.fillText(item.token.text, x, lineY)
       x += item.width + space
     }

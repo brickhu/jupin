@@ -780,9 +780,9 @@
 2. 选择后关掉 ActionSheet，用**离屏画布（`wx.createOffscreenCanvas`）**生成对应 URL 的卡片，
    写成本地图片，再调 `wx.showShareImageMenu`（**不自己画分享弹层**）。
 
-- **卡片**：**320×540、无圆角**；头像 / 昵称 / 分数 + 声波图标 / 原文（读得好的词绿、
-  待练习的词橙）/ 译文 / 底部文案 / 小程序码；背景从这一句的 theme 背景色渐变到白色，
-  正文用 theme 前景色。
+- **卡片**：**320×540、无圆角**；头像 / 昵称 / 分数 + 声波图标 / 原文 / 译文 / 底部文案 /
+  小程序码；背景**直接用这一句的 theme 背景色（纯色，不做白色渐变）**，
+  正文**全部用 theme 文字色**（分享图里不做逐词绿/橙高亮）。
 - **两个选择的本质是两个 URL**：
   · 不带语音：`pages/index/index?participation=<参与 id>`
   · 带语音：  `pages/index/index?participation=<参与 id>&audio=true`
