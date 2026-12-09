@@ -82,6 +82,23 @@ function imageSize(src: string): Promise<{ width: number; height: number }> {
 }
 
 /**
+ * ⭐ 离屏画布 → **临时文件路径**（系统分享面板最认这个）。
+ * ⚠️ 文档明确：`canvasToTempFilePath` 的 `canvas` 参数接收 Canvas 实例（含离屏）。
+ *    个别老系统上离屏导出会失败 ⇒ 返回 null，由调用方走 toDataURL 落盘兜底。
+ */
+function canvasToTemp(canvas: OffscreenCanvasLike): Promise<string | null> {
+  return new Promise((resolve) => {
+    wx.canvasToTempFilePath({
+      canvas: canvas as unknown as WechatMiniprogram.Canvas,
+      fileType: 'jpg',
+      quality: 1,
+      success: (r) => resolve(r.tempFilePath || null),
+      fail: () => resolve(null),
+    })
+  })
+}
+
+/**
  * 生成分享卡并返回**本地图片路径**。
  * @param model 卡片模型
  * @param qrFile 小程序码本地路径（已由页面取好）
@@ -118,6 +135,21 @@ export async function exportShareCard(model: ShareCardModel, qrFile: string): Pr
    */
   await new Promise<void>((r) => setTimeout(r, 60))
 
+  /**
+   * ⭐⭐ **首选临时文件路径**：系统分享面板在模拟器/真机上对 `USER_DATA_PATH`
+   *    的图片偶发读不出来（预览破图），但 `canvasToTempFilePath` 的临时路径是它认的。
+   *    ⚠️ 离屏导出失败（老系统）⇒ 回退 toDataURL + 固定 USER_DATA_PATH 文件。
+   */
+  const tempFilePath = await canvasToTemp(canvas)
+  if (tempFilePath) {
+    const size = await statSize(tempFilePath).catch(() => 0)
+    const dims = await imageSize(tempFilePath).catch(() => ({ width: 0, height: 0 }))
+    if (size >= 1000 && dims.width > 0 && dims.height > 0) {
+      console.info('[share] 分享卡导出（temp）：' + tempFilePath + ' · ' + size + 'B · ' + dims.width + 'x' + dims.height)
+      return tempFilePath
+    }
+  }
+
   const dataUrl = canvas.toDataURL('image/jpeg', 1)
   const at = String(dataUrl ?? '').indexOf(',')
   const base64 = at >= 0 ? dataUrl.slice(at + 1) : ''
@@ -132,6 +164,6 @@ export async function exportShareCard(model: ShareCardModel, qrFile: string): Pr
   if (size < 1000) throw new Error('分享卡导出为空（图片只有 ' + size + ' 字节）')
   const dims = await imageSize(filePath)
   if (!dims.width || !dims.height) throw new Error('分享卡图片解不开')
-  console.info('[share] 分享卡导出：' + filePath + ' · ' + size + 'B · ' + dims.width + 'x' + dims.height)
+  console.info('[share] 分享卡导出（模拟器兜底）：' + filePath + ' · ' + size + 'B · ' + dims.width + 'x' + dims.height)
   return filePath
 }
