@@ -45,9 +45,9 @@ const classList = (() => {
 })()
 
 describe('生成的图标样式（src/icons.wxss）', () => {
-  it('⭐ 图标子集有预算：≤ 40 个 / ≤ 50KB（超了先评估复用或删旧）', () => {
+  it('⭐ 图标子集有预算：≤ 40 个 / ≤ 55KB（超了先评估复用或删旧）', () => {
     expect(classList.length).toBeLessThanOrEqual(40)
-    expect(Buffer.byteLength(WXSS, 'utf8')).toBeLessThanOrEqual(50 * 1024)
+    expect(Buffer.byteLength(WXSS, 'utf8')).toBeLessThanOrEqual(55 * 1024)
   })
 
   it('⭐ 名单里的每个图标都有一条 mask，且没有多余的', () => {
@@ -144,6 +144,35 @@ describe('生成的图标样式（src/icons.wxss）', () => {
    *    只留一块空白，控制台之外没有任何报错（这个仓库栽过好几次）。
    *    ⚠️ 别名（`as: 'ms-undo'`）只存在于 **CSS 类名**那一侧，不是 WXML 的入参。
    */
+  /**
+   * ⭐⭐ 新增界面**不许再手写图标**。
+   *
+   * ⚠️ 事故背景：导航栏的连战火焰曾经是一段手写 base64 SVG，绕过了 `.icons.json`
+   *    / `icons.wxss` 的唯一名单 —— 图标明明有 36 个，却还有一个藏在 WXSS 里。
+   *    这个守卫只放行 `lib/ring.ts`（进度环是数据图，不是图标）。
+   */
+  it('⭐ 页面 / 组件 / lib 里不许出现裸 SVG 图标（必须走 icons.wxss / ui-icon）', async () => {
+    const { readdirSync, statSync, readFileSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const roots = ['components', 'pages', 'lib']
+    const bad: string[] = []
+    const walk = (dir: string) => {
+      for (const n of readdirSync(dir)) {
+        const p = join(dir, n)
+        if (statSync(p).isDirectory()) walk(p)
+        else if (/\.(wxml|ts|wxss)$/.test(p) && !p.endsWith('.test.ts')) {
+          if (p.endsWith('/icons.wxss') || p.endsWith('/icon-names.ts') || p.endsWith('/ring.ts')) continue
+          const src = readFileSync(p, 'utf8')
+          if (/<svg\b/.test(src) || /data:image\/svg\+xml/.test(src)) {
+            bad.push(p.slice(HERE.length))
+          }
+        }
+      }
+    }
+    for (const r of roots) walk(HERE + r)
+    expect(bad, '这些文件手写了 SVG 图标 —— 应加入 .icons.json / tools/iconfont/build.mjs 再生成').toEqual([])
+  })
+
   it('⭐⭐ WXML 里的图标入参都是 iconify 原名（不是类名/别名）', async () => {
     const { ICON_NAMES } = (await import('./lib/icon-names')) as { ICON_NAMES: readonly string[] }
     const known = new Set(ICON_NAMES)

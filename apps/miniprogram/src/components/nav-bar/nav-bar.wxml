@@ -55,7 +55,7 @@
               · 天数只在天数 > 0 时显示。
           -->
           <view wx:if="{{streakDays > 0}}" class="nv-streak">
-            <view class="nv-fire {{streakDone ? 'nv-fire-on' : ''}}"></view>
+            <ui-icon name="local:fire" class="nv-fire {{streakDone ? 'nv-fire-on' : ''}}" />
             <text class="nv-streak-n">{{streakDays}}</text>
           </view>
         </block>

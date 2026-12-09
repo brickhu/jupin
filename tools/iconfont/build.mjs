@@ -52,6 +52,7 @@ const ICONS = [
   { name: 'local:favarite-outline', file: 'favarite-outline.svg', use: '句子屏 收藏（未收藏）' },
   { name: 'local:favirite-fill', file: 'favirite-fill.svg', use: '句子屏 收藏（已收藏）' },
   { name: 'local:info', file: 'info.svg', use: '句子屏 详情' },
+  { name: 'local:fire', file: 'fire.svg', use: '导航栏 连战火焰（来自 .icons.json 的 fire；彩色态用渐变裁同一剪影）' },
   { name: 'local:checked', file: 'checked.svg', use: '已参与胶囊/战绩 已完成（图标来自 .icons.json）' },
   { name: 'local:spinner', file: 'spinner.svg', use: '进行中旋转指示（口语检测中等；图标来自 .icons.json）' },
   { name: 'local:share', file: 'share.svg', use: '句子屏 分享' },

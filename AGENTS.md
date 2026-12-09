@@ -472,7 +472,8 @@ UnoCSS 走「构建期扫源码 → 静态 WXSS」，运行时零开销。`uno.c
   跑 `node tools/iconfont/build.mjs`；WXML 里只写 `<ui-icon name="…">` / `<ui-button icon="…">`
   的 **iconify 原名**（不是类名/别名）。删功能时**同步删 `ICONS`** 并重跑生成。
 - **每次新增界面都要先过这一条**：有没有现成图标可复用？加进去会让 `icons.wxss` 涨多少？
-  当前预算守卫在 `icons-wxss.test.ts`（≤ 40 个 / ≤ 50KB），超了先说明理由。
+  当前预算守卫在 `icons-wxss.test.ts`（≤ 40 个 / ≤ 55KB），超了先说明理由；
+  页面里手写 `<svg>` / `data:image/svg+xml` 会被同文件的守卫直接拦下（`lib/ring.ts` 进度环除外）。
 - **分包**：二级页优先放 `app.json` 的 `subpackages`，主包只留首屏必需页（首页 / 句子详情 / 加入）。
   新增页面必须同时更新 `pages` 或 `subpackages`；`app-config.test.ts` 会核对声明与源码文件。
 - **发布构建必须压缩**：`build.mjs` 的 `minify: !WATCH` 不能关掉（watch 才保留可读产物）；
