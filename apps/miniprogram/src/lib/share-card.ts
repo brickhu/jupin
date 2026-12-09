@@ -45,6 +45,8 @@ export interface ShareCardModel {
   /** 分享的那条参与记录（小程序码里也是它） */
   participationId: string
   articleId: string
+  /** 参与用户的 id —— 没有真实头像时画 hash-avatar 的唯一参数 */
+  userId: string
 }
 
 /** 参与记录里"拼回原文"的唯一判据（与列表 / 档案同一条：快照优先，缺口才用 text） */
@@ -94,5 +96,6 @@ export function shareCardModelOf(input: ShareCardInput): ShareCardModel {
     voiceOpen: input.voiceOpen === true,
     participationId: String(record.id ?? ''),
     articleId: String(record.articleId ?? ''),
+    userId: String(record.userId ?? ''),
   }
 }

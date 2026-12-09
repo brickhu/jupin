@@ -1,6 +1,7 @@
 import * as overlayPause from '../../lib/overlay-pause'
 import { ringDataUri } from '../../lib/ring'
-import { resolveCloudFileUrl } from '../../lib/cloud-file'
+import { resolveAvatarSrc } from '../../lib/avatar'
+import { hashAvatarDataUri } from '../../lib/hash-avatar'
 import { refreshMe, retryAuth } from '../../lib/auth'
 import { openJoinPage } from '../../lib/join'
 import { getNavMetrics, navSolidFrom } from '../../lib/nav'
@@ -27,16 +28,16 @@ interface Internals {
   lastBlankTapAt: number
 }
 
-/** 组件实例上另外那个私有字段：当前已换址的 fileID（避免换址回来覆盖了新头像） */
+/** 组件实例上另外那个私有字段：当前头像 key（fileID / hash:id；避免换址回来覆盖了新头像） */
 interface AvatarHolder {
-  avatarFileId?: string
+  avatarKey?: string
 }
 
 /** 取私有字段（第一次访问时补上默认值，省掉满地的 ?. 与 !） */
 const priv = (ctx: unknown): Internals & AvatarHolder => {
   const p = ctx as Internals & AvatarHolder
   if (p.unsub === undefined) p.unsub = null
-  if (p.avatarFileId === undefined) p.avatarFileId = ''
+  if (p.avatarKey === undefined) p.avatarKey = ''
   if (p.titleTapTimer === undefined) p.titleTapTimer = null
   if (p.lastBlankTapAt === undefined) p.lastBlankTapAt = 0
   return p
@@ -166,15 +167,11 @@ Component({
     sessionPending: true,
     /** ⭐ 问不到（断网）—— 这一格画「重新连接」而不是「加入」（见 store 的 SessionState） */
     sessionUnknown: false,
-    /** 头像的**可显示地址**（库里存的是 cloud:// fileID，要先换一次） */
-    avatarSrc: '',
     /**
-     * 没配头像时画的那张图 —— 打包在本地，不走网络。
-     * ⚠️ 不用「昵称首字」兜底：首字和头像回答的是同一个问题（"这是我吗"），
-     *    而一个字母方块看起来更像"图挂了"；占位图至少明确表示这里该有张脸。
-     *    （生成脚本：tools/make-avatar-placeholder.mjs）
+     * 头像的**可显示地址**（库里存的是 cloud:// fileID，要先换一次）。
+     * ⭐ 没有头像 ⇒ 用 user id 生成的 hash-avatar；初值先给 anon，避免首帧闪默认图。
      */
-    avatarPlaceholder: '/assets/avatar-placeholder.png',
+    avatarSrc: hashAvatarDataUri('anon'),
 
     /**
      * 导航栏落不落白底 —— 默认**透明**，只在页面内容滚到它底下时才变白。
@@ -321,12 +318,17 @@ Component({
       })
 
       const fileId = p?.avatarUrl ?? ''
+      const userId = p?.id ?? 0
+      const key = fileId ? 'file:' + fileId : 'hash:' + userId
       const self = priv(this)
-      if (!fileId || fileId === self.avatarFileId) return
-      self.avatarFileId = fileId
-      void resolveCloudFileUrl(fileId).then((url) => {
+      if (key === self.avatarKey) return
+      self.avatarKey = key
+      /** 先立刻显示 hash-avatar（不闪默认图）；真实头像换址到了再覆盖 */
+      this.setData({ avatarSrc: hashAvatarDataUri(userId) })
+      if (!fileId) return
+      void resolveAvatarSrc(fileId, userId).then((url) => {
         // ⚠️ 换址期间用户可能又换了头像，回来的是旧地址就别覆盖了
-        if (priv(this).avatarFileId === fileId) this.setData({ avatarSrc: url })
+        if (priv(this).avatarKey === key) this.setData({ avatarSrc: url })
       })
     },
 

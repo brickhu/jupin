@@ -107,7 +107,7 @@
   text-overflow: ellipsis;
 }
 
-/* 头像：真头像 or 本地那张占位图（见 nav-bar.ts 的 avatarPlaceholder） */
+/* 头像：真头像 or 由 user id 生成的 hash-avatar（见 lib/avatar.ts） */
 .nv-avatar {
   width: 60rpx;
   height: 60rpx;

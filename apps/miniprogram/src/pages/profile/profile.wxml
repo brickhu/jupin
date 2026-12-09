@@ -36,7 +36,7 @@
     <view class="bg-surface rounded-2.5 p-4 flex items-center">
       <view class="pr-join" wx:if="{{!hasProfile}}" bindtap="onJoin"
             hover-class="active__opacity-60">加入</view>
-      <image wx:else class="w-[112rpx] h-[112rpx] rounded-full bg-surface-strong" src="{{avatarSrc || avatarPlaceholder}}" mode="aspectFill" />
+      <image wx:else class="w-[112rpx] h-[112rpx] rounded-full bg-surface-strong" src="{{avatarSrc}}" mode="aspectFill" />
       <view class="ml-3 flex-1">
         <text class="text-34rpx font-semibold text-page-on block">{{nickname}}</text>
         <text class="text-24rpx text-page-on_50 block mt-1" wx:if="{{hasEnergy}}" bindtap="onEnergy"

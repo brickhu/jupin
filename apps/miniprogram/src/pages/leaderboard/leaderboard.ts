@@ -1,7 +1,8 @@
 import { formatScore } from '@jushuo/shared'
 
 import { fetchArticleParticipations } from '../../lib/api/client'
-import { attachAvatarSrc } from '../../lib/cloud-file'
+import { attachAvatarSrc } from '../../lib/avatar'
+import { hashAvatarDataUri } from '../../lib/hash-avatar'
 import { navPadTop } from '../../lib/nav'
 import { ROUTES, go } from '../../lib/route'
 import * as me from '../../lib/store'
@@ -100,7 +101,7 @@ Page({
             rank: x.rank,
             userId: Number(x.userId),
             nickname: x.nickname,
-            avatar: (x as unknown as { avatarSrc?: string }).avatarSrc || '/assets/avatar-placeholder.png',
+            avatar: (x as unknown as { avatarSrc?: string }).avatarSrc || hashAvatarDataUri(x.userId),
             timeText: relTimeText(x.lastAt),
             scoreText: formatScore(score),
             scoreCls: score >= 90 ? 'lb-a' : score >= 80 ? 'lb-b' : score >= 60 ? 'lb-c' : 'lb-d',

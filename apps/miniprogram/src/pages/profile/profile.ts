@@ -2,7 +2,8 @@ import { energyDisplay } from '@jushuo/shared'
 import type { CookieView, UserProfileResponse } from '@jushuo/shared'
 
 import { fetchUserProfile } from '../../lib/api/client'
-import { resolveCloudFileUrl } from '../../lib/cloud-file'
+import { resolveAvatarSrc } from '../../lib/avatar'
+import { hashAvatarDataUri } from '../../lib/hash-avatar'
 import { openEnergyPage } from '../../lib/challenges'
 import { openJoinPage, refreshMe } from '../../lib/join'
 import { navPadTop, notifyNavScroll } from '../../lib/nav'
@@ -28,7 +29,7 @@ import { openCookiesPage } from '../../lib/challenges'
  */
 
 /** 当前已换址的 fileID —— 用来丢弃「换到一半又被换掉」的旧结果 */
-let avatarFileId = ''
+let avatarKey = ''
 
 interface CookieRow {
   key: string
@@ -76,8 +77,8 @@ Page({
     /** 有没有主页可画（false = 还没有我的 id ⇒ 还没加入） */
     hasProfile: true,
     nickname: '',
-    avatarSrc: '',
-    avatarPlaceholder: '/assets/avatar-placeholder.png',
+    /** 没有头像 ⇒ 由 user id 生成的 hash-avatar；初值先给 anon，避免首帧闪默认图 */
+    avatarSrc: hashAvatarDataUri('anon'),
     /** ⭐ 能量 / 解冻卡只有本人才有（别人的主页服务端返回 null）—— 决定那一行显不显示 */
     hasEnergy: false,
     /** ⭐ 是不是我自己 —— 决定饼干那两行能不能点进流水 */
@@ -170,7 +171,7 @@ Page({
       rounds: p.challengedRounds,
       cookieRows: toCookieRows(p.cookies),
     })
-    this.loadAvatar(p.avatarUrl ?? '')
+    this.loadAvatar(p.avatarUrl ?? '', p.id)
   },
 
   /**
@@ -188,11 +189,15 @@ Page({
    * ⚠️ 库里存的是 cloud:// fileID，不能直接给 <image src> —— 先换成临时地址。
    *    换址期间头像可能又被换掉，回来的是旧地址就不覆盖（比 fileID）。
    */
-  loadAvatar(fileId: string) {
-    if (!fileId || fileId === avatarFileId) return
-    avatarFileId = fileId
-    void resolveCloudFileUrl(fileId).then((url) => {
-      if (avatarFileId === fileId) this.setData({ avatarSrc: url })
+  loadAvatar(fileId: string, userId: number | string) {
+    const key = fileId ? 'file:' + fileId : 'hash:' + userId
+    if (key === avatarKey) return
+    avatarKey = key
+    /** ⭐ 没有头像 ⇒ 立刻显示 id 生成的 hash-avatar；真实头像换址到了再覆盖 */
+    this.setData({ avatarSrc: hashAvatarDataUri(userId) })
+    if (!fileId) return
+    void resolveAvatarSrc(fileId, userId).then((url) => {
+      if (avatarKey === key) this.setData({ avatarSrc: url })
     })
   },
 

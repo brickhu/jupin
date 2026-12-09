@@ -3,7 +3,8 @@ import type { StreakView } from '@jushuo/shared'
 
 import { fetchMe, listFavorites } from '../../lib/api/client'
 import { openJoinPage, openProfilePage } from '../../lib/join'
-import { resolveCloudFileUrl } from '../../lib/cloud-file'
+import { resolveAvatarSrc } from '../../lib/avatar'
+import { hashAvatarDataUri } from '../../lib/hash-avatar'
 import {
   openCollectionPage,
   openCookiesPage,
@@ -24,13 +25,13 @@ import { ringDataUri } from '../../lib/ring'
 interface Internals {
   unsub: (() => void) | null
   /** 当前已换址的 fileID —— 用来丢弃"换到一半又被换掉"的旧结果 */
-  avatarFileId: string
+  avatarKey: string
 }
 
 const priv = (ctx: unknown): Internals => {
   const p = ctx as Internals
   if (p.unsub === undefined) p.unsub = null
-  if (p.avatarFileId === undefined) p.avatarFileId = ''
+  if (p.avatarKey === undefined) p.avatarKey = ''
   return p
 }
 
@@ -84,10 +85,11 @@ Component({
     /** 有没有起过名字 —— 决定点进去的是「补资料」还是「修改资料」 */
     named: false,
     avatarUrl: '',
-    /** 头像的**可显示地址** —— 库里存的是 cloud:// fileID，要先换一次 */
-    avatarSrc: '',
-    /** 没配头像时画的那张图 —— 与导航栏同一张（见 nav-bar.ts 的说明） */
-    avatarPlaceholder: '/assets/avatar-placeholder.png',
+    /**
+     * 头像的**可显示地址** —— 库里存的是 cloud:// fileID，要先换一次。
+     * ⭐ 没有头像 ⇒ 由 user id 生成的 hash-avatar；初值先给 anon，避免首帧闪默认图。
+     */
+    avatarSrc: hashAvatarDataUri('anon'),
     conqueredCount: 0,
     /**
      * ⚠️⚠️ 这里**曾经有过**一个 `growth: { self, diligence, standout }` 默认值 ——
@@ -174,14 +176,19 @@ Component({
       })
 
       // ⚠️ 库里存的是 cloud:// fileID，不能直接给 <image src> —— 先换成临时地址。
-      //    换址期间用户可能又换了头像，回来的是旧地址就不覆盖（比 fileID）。
+      //    ⭐ 没有头像 ⇒ 立刻用 user id 生成 hash-avatar；真实头像换址到了再覆盖。
       const fileId = p?.avatarUrl ?? ''
+      const userId = p?.id ?? 0
+      const key = fileId ? 'file:' + fileId : 'hash:' + userId
       const self = priv(this)
-      if (fileId && fileId !== self.avatarFileId) {
-        self.avatarFileId = fileId
-        void resolveCloudFileUrl(fileId).then((url) => {
-          if (priv(this).avatarFileId === fileId) this.setData({ avatarSrc: url })
-        })
+      if (key !== self.avatarKey) {
+        self.avatarKey = key
+        this.setData({ avatarSrc: hashAvatarDataUri(userId) })
+        if (fileId) {
+          void resolveAvatarSrc(fileId, userId).then((url) => {
+            if (priv(this).avatarKey === key) this.setData({ avatarSrc: url })
+          })
+        }
       }
     },
 

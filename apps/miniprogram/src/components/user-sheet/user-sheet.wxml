@@ -16,7 +16,7 @@
 <bottom-sheet show="{{show}}" bind:close="onClose">
   <!-- ⭐ 头部：头像 + 昵称 + 编辑；右侧是通知铃铛（用户 2026-12-02 定，按设计稿） -->
   <view class="flex items-center pt-2.5 pb-4">
-    <image class="w-[96rpx] h-[96rpx] rounded-full bg-surface shrink-0" src="{{avatarSrc || avatarPlaceholder}}" mode="aspectFill" bindtap="onEditProfile" />
+    <image class="w-[96rpx] h-[96rpx] rounded-full bg-surface shrink-0" src="{{avatarSrc}}" mode="aspectFill" bindtap="onEditProfile" />
     <view class="flex-1 ml-3 flex items-center gap-1.5 min-w-0" bindtap="onEditProfile">
       <text class="text-[34rpx] font-600 text-page-on overflow-hidden whitespace-nowrap text-ellipsis">{{nickname}}</text>
       <ui-icon class="text-[32rpx] text-page-on opacity-55 shrink-0" name="mdi:pencil-outline" />
