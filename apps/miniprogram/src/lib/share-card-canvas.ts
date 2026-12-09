@@ -38,6 +38,8 @@ const QR_SIZE = 128
 const ARROW_W = 40
 const ARROW_H = 22
 const FONT_FAMILY = '"Noto Sans", "PingFang SC", "Helvetica Neue", Arial, sans-serif'
+/** 英文原文用衬线：稿子是 Noto Serif；设备没有时退到系统 serif（不要退成 sans） */
+const SERIF_FONT_FAMILY = '"Noto Serif", "JupinSerif", Georgia, "Times New Roman", serif'
 
 export interface ShareCanvasImage {
   width: number
@@ -359,7 +361,7 @@ export function drawShareCard(
     }
   }
 
-  // ── 原文：40px Noto Sans，折行；长句才降到 38/36…，不做逐词上色 ──
+  // ── 原文：40px Noto Serif，折行；长句才降到 38/36…，不做逐词上色 ──
   const sentenceTop = 168
   const sentenceMaxW = W - PAD * 2
   let sentenceSize = SENTENCE_FONT
@@ -368,7 +370,7 @@ export function drawShareCard(
   /** 给译文 / 底部留空间：原文最低不越过 760 */
   const sentenceLimit = 760
   for (const size of [40, 38, 36, 34, 32, 30, 28]) {
-    setFont(ctx, size, FONT_FAMILY)
+    setFont(ctx, size, SERIF_FONT_FAMILY)
     const next = wrapTokens(ctx, model.tokens, sentenceMaxW)
     const lh = Math.round(size * 1.3)
     sentenceSize = size
@@ -376,7 +378,7 @@ export function drawShareCard(
     lines = next
     if (sentenceTop + next.length * lh <= sentenceLimit) break
   }
-  setFont(ctx, sentenceSize, FONT_FAMILY)
+  setFont(ctx, sentenceSize, SERIF_FONT_FAMILY)
   const space = ctx.measureText(' ').width
   ctx.textAlign = 'left'
   ctx.textBaseline = 'top'
