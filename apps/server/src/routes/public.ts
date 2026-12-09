@@ -1,5 +1,4 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
-import type { Context } from 'hono'
 import { defaultHook } from '../openapi'
 import {
   PublicProfileResponseSchema,
@@ -16,8 +15,8 @@ import { describe } from '../services/submission-view'
 import { getTotalConquered } from '../services/conquest'
 import { challengeStats } from '../services/submission'
 import { readCookies } from '../services/cookies'
-import { verifyToken } from '../lib/token'
 import { readStreakView } from '../services/streak'
+import { viewerIsOwner } from '../services/viewer'
 import type { Variables } from '../middleware/auth'
 
 /** 提交 id 的形状 —— 从唯一的长度常量拼，不写死 {16} */
@@ -29,39 +28,22 @@ const RE_SUBMISSION_ID = new RegExp('^[0-9a-f]{' + SUBMISSION_ID_LENGTH + '}$')
 /** ⭐⭐ 公开页面两条路由 —— 分别挂在 /api/challenge 与 /api/profile。
  * ⚠️ 只给公开数据：「我的」那部分走 /api/user/* 下的鉴权接口，端侧按 id 融合。
  */
-/**
- * ⭐ 这次请求的观众**是不是拥有者本人**（公开路由专用）。
- *
- * ⚠️ 刻意**不建用户行、也不查库**：只看 Bearer token 里的凭据与拥有者的
- *    openid 是否一致。公开接口不该有"访问一下就给你建个账号"的副作用，
- *    也没必要为了一个"要不要标「你」"去多查一次库。
- * ⚠️ 认不出来（没带 token / token 过期 / 没凭据）⇒ false ⇒ 谁都不标「你」。
- *    这正是我们要的：宁可少标一个「你」，也不能把别人的成绩标成你的。
- */
-function viewerIsOwner(c: Context, ownerOpenid: string | null | undefined): boolean {
-  if (!ownerOpenid) return false
-  // ① 云托管内网调用（与 middleware/auth.ts 的路径①同一套判据，别让两条路分叉）
-  const fromGateway = c.req.header('x-wx-openid') ?? c.req.header('x-wx-from-openid')
-  if (c.req.header('x-wx-source') && fromGateway) return fromGateway === ownerOpenid
-  // ② Bearer token
-  const header = c.req.header('Authorization')
-  if (!header?.startsWith('Bearer ')) return false
-  const payload = verifyToken(header.slice(7))
-  return payload?.openid === ownerOpenid
-}
-
 export const challengeRoutes = new OpenAPIHono<{ Variables: Variables }>({ defaultHook })
 
 export const profileRoutes = new OpenAPIHono<{ Variables: Variables }>({ defaultHook })
 
 /**
- * ⭐ 单取一段录音的可播地址 —— 开放路径（与 /:sid 同一条口径：链接即凭据）。
+ * ⭐ 单取一段录音的可播地址 —— **只有本人**（录音默认不公开，用户 2026-12-09 纠正）。
  *
  * ⚠️ 为什么单独一个端点：「我的挑战」列表是**按需**取地址的 ——
  *    地址单独授权、会过期，几十条一次性全取等于让「打开列表」变成一次批量探测；
  *    而它又不需要整个结果包（列表已经有成绩了）。
  *    结果页反过来：它拿的是 /:sid 里那一份，不用再调这里。
- * ⚠️ 不校验归属、也不判可见性（音频一律公开）—— 理由见上面那条路由的隐私说明。
+ *
+ * ⚠️⚠️ **录音默认不公开**（用户 2026-12-09 纠正）：
+ *    · **本人**（Bearer / 网关 openid 与拥有者一致）始终能取；
+ *    · 别人**一律 403 `VOICE_PRIVATE`**（分享语音开关暂不做 —— 用户 2026-12-09「暂时先不处理」）。
+ *    这不是"界面不显示按钮"：直接拿 sid 来调也拿不到音频。
  */
 const challengeAudioRoute = createRoute({
   method: 'get',
@@ -74,6 +56,7 @@ const challengeAudioRoute = createRoute({
       content: { 'application/json': { schema: SubmissionAudioResponseSchema } },
       description: '成功',
     },
+    403: errorResponse('这段语音没有公开（只有本人能听）'),
     404: errorResponse('这条挑战不存在'),
   },
 })
@@ -86,11 +69,22 @@ challengeRoutes.openapi(challengeAudioRoute, async (c) => {
   }
 
   const [row] = await db
-    .select({ audioKey: submissions.audioKey })
+    .select({
+      audioKey: submissions.audioKey,
+      ownerOpenid: users.openid,
+    })
     .from(submissions)
+    .leftJoin(users, eq(users.id, submissions.userId))
     .where(eq(submissions.id, sid))
     .limit(1)
   if (!row?.audioKey) return c.json({ ok: false, error: '录音不存在' }, 404)
+
+  if (!viewerIsOwner(c, row.ownerOpenid)) {
+    return c.json(
+      { ok: false as const, error: '这段语音没有公开', code: 'VOICE_PRIVATE' },
+      403,
+    )
+  }
 
   return c.json({ ok: true, data: { audio: await playbackRefOf(sid, row.audioKey) } }, 200)
 })

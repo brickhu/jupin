@@ -733,6 +733,7 @@ function parseJson<T>(text: string | null | undefined): T | null {
  */
 export async function participationRecordById(
   participationId: string,
+  opts: { withAudio?: boolean } = {},
 ): Promise<ParticipationRecord | null> {
   const [row] = await db
     .select({
@@ -782,7 +783,13 @@ export async function participationRecordById(
    * ⭐ 录音同样换成**可播地址**（与"我的"那条接口一致，客户端不用再换一次）。
    * ⚠️ 解析失败（对象存储抖了 / 文件没了）**不影响这条记录**：分享卡要的是分数与文案，
    *    音频只是"能试听"的加分项 —— 为一个可选的音频把公开接口打成 500 不值得。
+   * ⚠️ `withAudio:false` 时**连解析都不做**（默认不公开，公开详情不带 token 时用）：
+   *    否则每次生成小程序码都要白跑一次对象存储。
    */
+  if (opts.withAudio === false) {
+    record.audio = null
+    return record
+  }
   try {
     record.audio = await playableAudioOf(row.bestSubmissionId, row.bestAudioKey, record.bestDurationMs)
   } catch {

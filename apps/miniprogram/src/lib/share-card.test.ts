@@ -79,6 +79,7 @@ describe('shareCardModelOf —— 卡片模型', () => {
     expect(model.bg).toBe('#ffe8cc')
     expect(model.fg).toBe('#2b132c')
     expect(model.footer).toEqual(['朗读英文励志短句，', '口语测评，挑战上榜'])
+    expect(model.voiceOpen).toBe(false)
     expect(model.participationId).toBe('0123456789abcdef01234567')
   })
 
@@ -92,5 +93,12 @@ describe('shareCardModelOf —— 卡片模型', () => {
     })
     expect(model.nickname).toBe('句拼用户')
     expect(model.avatarUrl).toBe('')
+  })
+
+  it('⭐ 语音开关默认关；显式 true 才进模型', () => {
+    expect(shareCardModelOf({ record: record(), bg: '#fff', fg: '#111' }).voiceOpen).toBe(false)
+    expect(
+      shareCardModelOf({ record: record(), bg: '#fff', fg: '#111', voiceOpen: true }).voiceOpen,
+    ).toBe(true)
   })
 })

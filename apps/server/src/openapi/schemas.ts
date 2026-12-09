@@ -356,7 +356,7 @@ export const ParticipationRecordSchema = z
     audio: z
       .object({ url: z.string(), durationMs: z.number().int() })
       .nullable()
-      .openapi({ description: '被采纳的那份录音（一律公开）；没有就是 null' }),
+      .openapi({ description: '被采纳的那份录音（默认不公开，仅本人可见）；没有就是 null' }),
     scoreParts: ScorePartsSchema.nullable(),
     /** ⭐ 四维（被采纳那一份；老数据 / 引擎没给就是 null） */
     dimensions: z

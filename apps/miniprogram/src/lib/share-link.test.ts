@@ -17,16 +17,25 @@ describe('parseShareLaunch —— 扫码进首页时认哪些参数', () => {
       participationId: ID,
       autoplay: true,
     })
-    expect(parseShareLaunch(undefined)).toEqual({ participationId: '', autoplay: true })
+    expect(parseShareLaunch(undefined)).toEqual({
+      participationId: '',
+      autoplay: true,
+    })
   })
 
   it('scene 里是整段查询串（unlimited 码的形态）', () => {
     const scene = encodeURIComponent('participation=' + ID + '&autoplay=false')
-    expect(parseShareLaunch({ scene })).toEqual({ participationId: ID, autoplay: false })
+    expect(parseShareLaunch({ scene })).toEqual({
+      participationId: ID,
+      autoplay: false,
+    })
   })
 
   it('scene 直接是 id（最常见），autoplay 保持默认 true', () => {
-    expect(parseShareLaunch({ scene: ID })).toEqual({ participationId: ID, autoplay: true })
+    expect(parseShareLaunch({ scene: ID })).toEqual({
+      participationId: ID,
+      autoplay: true,
+    })
   })
 
   it('⚠️ 显式 query 优先于 scene；形状不对的 id 一律当没有', () => {

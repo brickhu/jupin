@@ -112,11 +112,8 @@ const ICONS = [
   { name: 'mdi:infinity', use: '能量页 无限能量（余额环与商品图标）' },
   { name: 'mdi:help-circle-outline', use: '能量页 余额卡右侧「能量规则」帮助' },
   { name: 'mdi:magnify', use: '标签页 搜索框左侧的放大镜' },
-  { name: 'mdi:close', use: '标签页 清空搜索 / 分享面板关闭' },
+  { name: 'mdi:close', use: '标签页 清空搜索' },
   { name: 'mdi:tag-outline', use: '首页「看全部标签」入口' },
-  // ⭐ 分享战绩面板（prd §7.11a）：保存到相册 / 发朋友圈
-  { name: 'mdi:download', use: '分享战绩面板「保存卡片」' },
-  { name: 'mdi:image-multiple-outline', use: '分享战绩面板「朋友圈」' },
 
   // ⭐ 收藏按钮的两个状态（用户 2026-09 指定）：空心 = 未收藏、实心 = 已收藏。
   //    ⚠️⚠️ 这是 Clarity 的 **favorite-***，它画的是**五角星（★）**，不是心 ——

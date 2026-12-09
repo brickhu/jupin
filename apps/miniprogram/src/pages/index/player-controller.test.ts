@@ -70,11 +70,11 @@ describe('播放控制器 · 句子详情意图转发', () => {
     expect(() => c.onStateChange({ kind: 'detail', articleId: 'a1' })).not.toThrow()
   })
 
-  it('share 意图不归控制器（页面自己开分享战绩面板）', () => {
+  it('share 意图不归控制器（页面自己生成卡片并拉起系统分享）', () => {
     const { host, toast, openSentenceDetail } = makeHost()
     const c = mod.createPlayerController(host)
     c.onStateChange({ kind: 'share', articleId: 'a1b2c3d4' })
-    /** 分享面板是页面级 UI：控制器既不该 toast，也不该跳页 */
+    /** 分享是页面级动作：控制器既不该 toast，也不该跳页 */
     expect(toast).not.toHaveBeenCalled()
     expect(openSentenceDetail).not.toHaveBeenCalled()
     expect(navigateTo).not.toHaveBeenCalled()

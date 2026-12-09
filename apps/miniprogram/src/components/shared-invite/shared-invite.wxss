@@ -45,21 +45,6 @@
   white-space: nowrap;
   max-width: 360rpx;
 }
-.si-voice {
-  width: 64rpx;
-  height: 64rpx;
-  border-radius: 999rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--tk-surface, #f6f6f6);
-  flex: none;
-}
-.si-voice-ic {
-  font-size: 34rpx;
-  color: var(--tk-page-on, #131311);
-  opacity: 0.75;
-}
 
 /* 原文：衬线体，与首页句子的气质一致 */
 .si-quote {

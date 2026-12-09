@@ -23,7 +23,7 @@ function walk(dir: string, out: string[] = []): string[] {
  *    ⇒ 判据只有一条：**源码里出现的每个 `/pages/...` 都必须在 app.json 里**
  *      （后者是"这一页真的存在"的唯一事实来源）。
  *
- * ⚠️ 顺带守 `isPublic`：那个开关已经取消（语音一律公开）—— 留着它，
+ * ⚠️ 顺带守 `isPublic`：语音公开改成**分享级开关（默认关）**，不再有 `isPublic` 列 —— 留着它，
  *    下一个人会以为"关掉就静音"，而它其实什么都不做。
  */
 describe('页面引用与实际页面一致', () => {
@@ -51,7 +51,7 @@ describe('页面引用与实际页面一致', () => {
     ).toEqual([])
   })
 
-  it('⚠️ `isPublic` 不许再出现（那个开关已取消：语音一律公开）', () => {
+  it('⚠️ `isPublic` 不许再出现（语音公开改为分享级开关，默认关）', () => {
     const bad: string[] = []
     for (const f of files) {
       if (readFileSync(f, 'utf-8').includes('isPublic')) bad.push(f.slice(SRC.length))

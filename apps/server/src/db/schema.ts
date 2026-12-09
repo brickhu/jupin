@@ -938,7 +938,7 @@ export const participations = mysqlTable('participations', {
   /**
    * ⭐⭐ **被采纳那份录音**（这句上读得最好那一次）。
    * ⚠️ 全站只留这一份：没被采纳的成绩单，语音在确认那一刻就删掉了（见 services/confirm.ts）。
-   * ⚠️ 它是**展示**用的（一律公开）；`audio_key` 才是存储侧的地址。
+   * ⚠️ 它是**展示**用的（默认不公开，仅本人可见）；`audio_key` 才是存储侧的地址。
    */
   audioKey: varchar('audio_key', { length: 512 }),
   audioUrl: varchar('audio_url', { length: 512 }),

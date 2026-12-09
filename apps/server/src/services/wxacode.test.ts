@@ -18,4 +18,8 @@ describe('wxacodePathOf —— 分享卡小程序码的 path', () => {
       'participation=ffffffffffffffffffffffff&autoplay=false',
     )
   })
+
+  it('⚠️ 码里不带语音授权（录音默认不公开）', () => {
+    expect(wxacodePathOf('0123456789abcdef01234567')).not.toContain('voice=')
+  })
 })

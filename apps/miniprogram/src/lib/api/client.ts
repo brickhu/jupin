@@ -930,6 +930,7 @@ export function fetchParticipation(articleId: string): Promise<ParticipationReco
 export function fetchParticipationDetail(
   participationId: string,
 ): Promise<ParticipationRecord | null> {
+  /** ⚠️ 公开详情**不下发 audio**（录音默认不公开）；本人看自己的走 /api/user/* */
   return request<ParticipationRecord | null>('/api/participation/' + participationId)
 }
 
@@ -938,9 +939,10 @@ export function fetchParticipationDetail(
  *
  * ⚠️ 客户端必须把它写成**本地临时文件**再进 canvas：小程序的 canvas 不认 data URI，
  *    而 `<image src="data:...">` 与 canvas 的图片加载器是两套实现。
- * ⚠️ 失败（没配 WX_SECRET / 页面未发布 / 网络）⇒ 抛出人话，分享面板显示重试。
+ * ⚠️ 失败（没配 WX_SECRET / 页面未发布 / 网络）⇒ 抛出人话，页面弹「暂时不能分享」。
  */
 export function fetchParticipationWxacode(participationId: string): Promise<WxacodeResponse> {
+  /** ⚠️ 码里不带语音授权：录音默认不公开（分享语音开关暂不做） */
   return request<WxacodeResponse>('/api/participation/' + participationId + '/wxacode')
 }
 
@@ -1415,7 +1417,7 @@ export function submitReading(
   /**
    * ⭐ 是否公开这次录音（「卡片之外的入口」能不能听到）—— 默认 **false**。
    * ⚠️ 提交时**不问**用户，统一按默认私密落库；结果页那个「允许公众收听」
-   *    ⚠️ 「是否公开」那个开关已经取消（用户 2026-10-15 定）：**语音一律公开**，没有第二条路。
+   *    ⚠️ 录音**默认不公开**（用户 2026-12-09 纠正）：公开详情不下发 audio。
    */
   attemptId = '',
 ): Promise<SubmissionStatusResponse> {
@@ -1470,10 +1472,11 @@ export function fetchUserProfile(userId: number): Promise<UserProfileResponse> {
  * ⭐ 单取一段录音的**可播地址** —— 「我的挑战」列表里那个播放按钮。
  *
  * ⚠️ 走**开放路径**（与 /api/challenge/:sid 同一条口径）：不做用户鉴权、
- *    ⚠️ 音频**一律公开**（用户 2026-10-15 定：隐藏起来就失去社交的意义）——
+ *    ⚠️ 音频**默认不公开**（用户 2026-12-09 纠正：公开的本质是用户选择）——
  * ⚠️ 地址会过期，所以不能缓存、也不能提前批量取：每一步都按用户真正点下去
  *    那一下来。云端第一次播放可能在服务端转一次码，转好的副本会留在对象存储里。
  */
 export function fetchSubmissionAudio(submissionId: string): Promise<SubmissionAudioResponse> {
+  /** ⚠️ 别人的录音默认听不到（服务端只放行本人）；这个接口只给本人那几条路用 */
   return request<SubmissionAudioResponse>('/api/challenge/' + submissionId + '/audio')
 }

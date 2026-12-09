@@ -78,6 +78,8 @@ function newScratch() {
     checkPageOpen: false,
     /** 这一轮结果页有没有确认成功（成功返回时**不要**再走「直接返回」的收尾） */
     checkConfirmed: false,
+    /** 正在生成 / 拉起分享卡：防连点（连续两声会生成两张、弹两次系统面板） */
+    sharing: false,
   }
 }
 
@@ -126,18 +128,6 @@ function blankScoreSheet() {
   }
 }
 
-/** 空白的分享战绩面板（prd §7.11a） */
-function blankSharePanel() {
-  return {
-    visible: false,
-    model: null as ShareCardModel | null,
-    /** 小程序码本地路径（空 = 还在取，卡片上画占位） */
-    qrFile: '',
-    /** 小程序码失败原因（非空 ⇒ 面板显示重试） */
-    qrError: '',
-  }
-}
-
 /** 空白的扫码回流弹层（prd §7.11a） */
 function blankSharedInvite() {
   return {
@@ -148,9 +138,21 @@ function blankSharedInvite() {
     tokens: [] as { text: string; level: '' | 'good' | 'warn' }[],
     translation: '',
     dims: [] as { label: string; pct: number }[],
-    bestSubmissionId: '',
     articleId: '',
   }
+}
+
+/** `wx.showShareImageMenu` 的本地声明（旧 typings 里可能没有） */
+type ShowShareImageMenu = (opts: {
+  path: string
+  success?: () => void
+  fail?: (err: { errMsg?: string }) => void
+}) => void
+
+/** 隐藏画布组件对外的方法（页面只拿"导出成图片"这一件） */
+interface ShareCardHost {
+  /** 画一张卡并导出成本地 PNG，返回临时文件路径 */
+  exportImage?: (model: ShareCardModel, qrFile: string) => Promise<string>
 }
 
 Page({
@@ -206,8 +208,6 @@ Page({
     checkPanel: blankCheckPanel(),
     /** pb 态点词：逐词结果抽屉 */
     scoreSheet: blankScoreSheet(),
-    /** pb 态分享按钮：战绩卡面板（prd §7.11a） */
-    sharePanel: blankSharePanel(),
     /** 扫码回流弹层：TA 的战绩（prd §7.11a） */
     sharedInvite: blankSharedInvite(),
     /**
@@ -480,7 +480,7 @@ Page({
      */
     if (d.kind === 'share') {
       const articleId = String(d.articleId || '')
-      if (articleId) void this.openSharePanel(articleId)
+      if (articleId) void this.shareBestRecord(articleId)
       return
     }
     if (d.kind === 'board') {
@@ -682,72 +682,84 @@ Page({
 
   // ── 分享战绩 / 扫码回流（prd §7.11a）────────────────────────
   /**
-   * ⭐ pb 态「分享」⇒ 拼卡片模型并打开面板。
+   * ⭐ pb 态「分享」⇒ **直接生成卡片并拉起微信系统分享面板**。
    *
-   * 数据来源全部是**已有的真相**：参与记录（store / 接口）、用户资料（store）、
-   * 句子详情（会话缓存）、theme（`resolveTheme`）。这里不另存一份。
+   * ⚠️ 用户 2026-12-09 定：`wx.showShareImageMenu` 是现成的，**不再自绘分享面板**。
+   *    系统面板里已有 保存 / 发送给朋友 / 分享至朋友圈 / 收藏；我们只负责把图生成好。
+   * ⚠️ 录音默认不公开：码里不带任何语音授权，对方打开只能看到文字与分数。
    */
-  async openSharePanel(articleId: string): Promise<void> {
-    let rec = me.participationOf(articleId).record
-    if (!rec) {
+  async shareBestRecord(articleId: string): Promise<void> {
+    if (this.data.scratch.sharing) return
+    this.data.scratch.sharing = true
+    try {
+      let rec = me.participationOf(articleId).record
+      if (!rec) {
+        try {
+          rec = await fetchParticipation(articleId)
+        } catch {
+          rec = null
+        }
+      }
+      if (!rec) {
+        wx.showToast({ title: '这一句还没有战绩', icon: 'none' })
+        return
+      }
+      let detail: Awaited<ReturnType<typeof fetchArticleContent>> | null = null
       try {
-        rec = await fetchParticipation(articleId)
+        detail = await fetchArticleContent(articleId)
       } catch {
-        rec = null
+        /* 详情拿不到：卡片仍可用参与记录里的快照（译文会空着） */
       }
-    }
-    if (!rec) {
-      wx.showToast({ title: '这一句还没有战绩', icon: 'none' })
-      return
-    }
-    let detail: Awaited<ReturnType<typeof fetchArticleContent>> | null = null
-    try {
-      detail = await fetchArticleContent(articleId)
-    } catch {
-      /* 详情拿不到：卡片仍可用参与记录里的快照（译文会空着） */
-    }
-    const user = me.getState().userInfo
-    const avatarUrl = await resolveCloudFileUrl(user?.avatarUrl)
-    const theme = resolveTheme(detail?.theme ?? rec.theme, articleId)
-    const model = shareCardModelOf({
-      record: rec,
-      nickname: user?.nickname,
-      avatarUrl,
-      detail,
-      bg: theme.background,
-      fg: theme.foreground,
-    })
-    this.setData({ sharePanel: { visible: true, model, qrFile: '', qrError: '' } })
-    void this.loadShareQr(rec.id)
-  },
+      const user = me.getState().userInfo
+      const avatarUrl = await resolveCloudFileUrl(user?.avatarUrl)
+      const theme = resolveTheme(detail?.theme ?? rec.theme, articleId)
+      const model = shareCardModelOf({
+        record: rec,
+        nickname: user?.nickname,
+        avatarUrl,
+        detail,
+        bg: theme.background,
+        fg: theme.foreground,
+        voiceOpen: false,
+      })
 
-  /** 取这一条战绩的小程序码（写成本地文件后喂给 canvas；失败 ⇒ 面板显示重试） */
-  async loadShareQr(participationId: string): Promise<void> {
-    const current = this.data.sharePanel.model
-    if (!current || current.participationId !== participationId) return
-    try {
-      const qrFile = await ensureShareQrFile(participationId)
-      const now = this.data.sharePanel.model
-      if (!now || now.participationId !== participationId) return
-      this.setData({ 'sharePanel.qrFile': qrFile, 'sharePanel.qrError': '' })
-    } catch (err) {
-      console.warn('[share] 小程序码生成失败：' + ((err as Error)?.message || '未知原因'))
-      const now = this.data.sharePanel.model
-      if (now && now.participationId === participationId) {
-        this.setData({ 'sharePanel.qrError': '小程序码没生成' })
+      wx.showLoading({ title: '正在生成分享卡', mask: true })
+      try {
+        const qrFile = await ensureShareQrFile(rec.id)
+        const host = this.selectComponent('#shareCardHost') as unknown as ShareCardHost | null
+        if (!host?.exportImage) throw new Error('分享卡画布还没准备好')
+        const tempFilePath = await host.exportImage(model, qrFile)
+        wx.hideLoading()
+        const showMenu = (wx as unknown as { showShareImageMenu?: ShowShareImageMenu }).showShareImageMenu
+        if (typeof showMenu === 'function') {
+          showMenu({
+            path: tempFilePath,
+            fail: (e) => {
+              /** 用户点取消不算错误，不弹提示 */
+              const msg = String(e?.errMsg || '')
+              if (!/cancel/i.test(msg)) wx.showToast({ title: msg || '分享失败', icon: 'none' })
+            },
+          })
+        } else {
+          /** 老基础库：退化成预览，用户长按图片保存 / 转发 */
+          wx.previewImage({ urls: [tempFilePath] })
+          wx.showToast({ title: '长按图片可保存 / 转发', icon: 'none' })
+        }
+      } catch (err) {
+        wx.hideLoading()
+        /** ⚠️ 把服务端原因带出来：真机上"没生成"到底是 404 / 502 / 权限，一眼能分 */
+        const raw = String((err as Error)?.message || '').trim()
+        const hint = /404|not found|不存在|接口/i.test(raw) ? '\n如果刚更新过功能，请先部署 dev 后端。' : ''
+        wx.showModal({
+          title: '暂时不能分享',
+          content: (raw || '生成分享卡失败，请稍后再试') + hint,
+          showCancel: false,
+          confirmText: '知道了',
+        })
       }
+    } finally {
+      this.data.scratch.sharing = false
     }
-  },
-
-  onSharePanelClose(): void {
-    this.setData({ 'sharePanel.visible': false })
-  },
-
-  onShareQrRetry(): void {
-    const model = this.data.sharePanel.model
-    if (!model) return
-    this.setData({ 'sharePanel.qrError': '' })
-    void this.loadShareQr(model.participationId)
   },
 
   /**
@@ -755,6 +767,7 @@ Page({
    *
    * ⚠️ **不锁句、不跳页**：首页的推荐列表照常加载（`autoplay=false` 时不自动播），
    *    浮层只是盖在它上面 —— 这正是 prd §7.11a 与普通 `?articleId=` 分享的区别。
+   * ⚠️ 录音默认不公开：公开详情不含 audio，所以弹层没有声波按钮。
    */
   async openSharedInvite(participationId: string): Promise<void> {
     try {
@@ -782,7 +795,6 @@ Page({
           tokens,
           translation: String(detail?.translation ?? '').trim(),
           dims,
-          bestSubmissionId: rec.bestSubmissionId,
           articleId: rec.articleId,
         },
       })
@@ -804,24 +816,6 @@ Page({
     this.setData({ 'sharedInvite.visible': false })
     stopAudio()
     if (articleId) this.data.scratch.controller?.locate(articleId)
-  },
-
-  /** 浮层右上角声波：听分享人这一遍（走公开的 submission 音频接口） */
-  async onSharedInvitePlayVoice(): Promise<void> {
-    const sid = this.data.sharedInvite.bestSubmissionId
-    if (!sid) {
-      wx.showToast({ title: '这条战绩没有录音', icon: 'none' })
-      return
-    }
-    try {
-      const r = await fetchSubmissionAudio(sid)
-      const src = r.audio?.src
-      if (!src) throw new Error('这条战绩没有录音')
-      stopAudio()
-      await playAudioUrl(src, 'TA 的录音', () => {})
-    } catch (err) {
-      wx.showToast({ title: (err as Error).message || '放不出来', icon: 'none' })
-    }
   },
 
   // ── 顶栏 ────────────────────────────────────────────────────

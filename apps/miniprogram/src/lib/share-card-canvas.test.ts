@@ -56,6 +56,7 @@ const MODEL: ShareCardModel = {
   bg: '#ffe8cc',
   fg: '#2b132c',
   footer: ['朗读英文励志短句，', '口语测评，挑战上榜'],
+  voiceOpen: false,
   participationId: '0123456789abcdef01234567',
   articleId: 'a1b2c3d4e5f60718',
 }
@@ -73,6 +74,12 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     expect(texts.some((t) => t.text === '悲观的人把机会弄成困难。')).toBe(true)
     /** 小程序码还没取到 ⇒ 画占位，不能空着（用户要知道那里会有一张码） */
     expect(texts.some((t) => t.text === '小程序码')).toBe(true)
+  })
+
+  it('⭐ 语音关 / 开两种态都能画（关闭时声波是静音态）', () => {
+    const { ctx } = fakeCtx()
+    expect(() => drawShareCard(ctx, { ...MODEL, voiceOpen: true }, { avatar: null, qr: null })).not.toThrow()
+    expect(() => drawShareCard(ctx, { ...MODEL, voiceOpen: false }, { avatar: null, qr: null })).not.toThrow()
   })
 
   it('没有 token / 译文 / 图片也能画完（不抛错）', () => {

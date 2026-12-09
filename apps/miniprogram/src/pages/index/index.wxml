@@ -153,17 +153,8 @@
   </bottom-sheet>
 
 
-  <!--
-    -- 给改代码的人 --
-    ⭐ 分享战绩面板（prd §7.11a）—— pb 态右侧分享按钮打开。
-    ⚠️ 数据（参与记录 / 资料 / theme / 小程序码）由页面拼好，组件只画与保存。
-  -->
-  <share-panel show="{{sharePanel.visible}}"
-                model="{{sharePanel.model}}"
-                qr-file="{{sharePanel.qrFile}}"
-                qr-error="{{sharePanel.qrError}}"
-                bind:close="onSharePanelClose"
-                bind:retryqr="onShareQrRetry" />
+  <!-- ⭐ 战绩卡隐藏画布：页面生成卡片后交给 wx.showShareImageMenu，不再自绘分享面板 -->
+  <share-card-host id="shareCardHost" />
 
   <!--
     -- 给改代码的人 --
@@ -177,9 +168,7 @@
                  tokens="{{sharedInvite.tokens}}"
                  translation="{{sharedInvite.translation}}"
                  dims="{{sharedInvite.dims}}"
-                 best-submission-id="{{sharedInvite.bestSubmissionId}}"
                  bind:cancel="onSharedInviteCancel"
-                 bind:join="onSharedInviteJoin"
-                 bind:playvoice="onSharedInvitePlayVoice" />
+                 bind:join="onSharedInviteJoin" />
 
 </view>

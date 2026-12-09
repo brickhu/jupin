@@ -43,6 +43,10 @@ describe('公开的参与详情 —— GET /api/participation/{id}（id = partic
     expect(SRC).not.toContain('bestScore: 0')
   })
 
+  it('⭐ 录音默认不公开：公开详情连 audio 都不解析', () => {
+    expect(SRC).toContain('withAudio: false')
+  })
+
   it('⭐ 战绩卡 / 回流弹层要的资料都在：userId + 逐词分 + 可播录音', () => {
     // 分享出去的那条记录是**公开**的，浮层要按它回查昵称头像（userId）、
     // 给原文逐词上色（wordScores）、试听（playableAudioOf）—— 缺一个就只能画一半。

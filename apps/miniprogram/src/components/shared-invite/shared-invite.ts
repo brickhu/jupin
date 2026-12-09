@@ -21,8 +21,6 @@ Component({
     translation: { type: String, value: '' },
     /** 四维：{ label, pct }[] */
     dims: { type: Array, value: [] },
-    /** 这一行是谁的战绩（播放录音用） */
-    bestSubmissionId: { type: String, value: '' },
   },
 
   data: {
@@ -73,10 +71,6 @@ Component({
       if (this.data.answered) return
       this.setData({ answered: true })
       this.triggerEvent('join')
-    },
-    /** 听分享人这一遍（首页负责取可播地址） */
-    onPlayVoice() {
-      this.triggerEvent('playvoice')
     },
   },
 })

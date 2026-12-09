@@ -1,0 +1,6 @@
+<!--
+  -- 给改代码的人 --
+  ⭐ 战绩卡的隐藏画布（prd §7.11a）：没有 UI，只负责把卡画出来并导出成图片。
+  ⚠️ 不能 display:none / wx:if —— canvas 2d 的节点查询与导出都要求它在渲染树里。
+-->
+<canvas type="2d" id="shareCard" class="sch-canvas"></canvas>

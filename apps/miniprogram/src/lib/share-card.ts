@@ -36,6 +36,11 @@ export interface ShareCardModel {
   fg: string
   /** 卡片底部两行文案（唯一来源：`BRAND.shareCardFooter`） */
   footer: string[]
+  /**
+   * ⭐ 这次分享有没有开放语音（默认 false）。
+   * 画布据此把声波图标画成正常 / 静音态（分享语音开关暂不做，当前恒为静音）。
+   */
+  voiceOpen: boolean
   /** 分享的那条参与记录（小程序码里也是它） */
   participationId: string
   articleId: string
@@ -82,6 +87,8 @@ export interface ShareCardInput {
   /** theme（由调用方用 `resolveTheme(detail.theme ?? record.theme, articleId)` 算好） */
   bg: string
   fg: string
+  /** ⭐ 这次分享有没有开放语音（默认 false；开关暂不做，保留字段给画布画静音态） */
+  voiceOpen?: boolean
 }
 
 /** 一条参与记录 ⇒ 分享卡模型（纯函数） */
@@ -97,6 +104,7 @@ export function shareCardModelOf(input: ShareCardInput): ShareCardModel {
     bg: input.bg,
     fg: input.fg,
     footer: [...BRAND.shareCardFooter],
+    voiceOpen: input.voiceOpen === true,
     participationId: String(record.id ?? ''),
     articleId: String(record.articleId ?? ''),
   }

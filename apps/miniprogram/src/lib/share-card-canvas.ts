@@ -208,7 +208,8 @@ function drawSoundBars(ctx: ShareCanvasContext, model: ShareCardModel, right: nu
   ctx.strokeStyle = model.fg
   ctx.lineWidth = 5
   ctx.lineCap = 'round'
-  ctx.globalAlpha = 0.82
+  /** ⭐ 默认不公开语音 ⇒ 声波画成静音态（淡 + 一道斜杠），不是"假装有声音" */
+  ctx.globalAlpha = model.voiceOpen ? 0.82 : 0.24
   let x = right - width
   for (const h of heights) {
     ctx.beginPath()
@@ -216,6 +217,14 @@ function drawSoundBars(ctx: ShareCanvasContext, model: ShareCardModel, right: nu
     ctx.lineTo(x, cy + h / 2)
     ctx.stroke()
     x += gap
+  }
+  if (!model.voiceOpen) {
+    ctx.globalAlpha = 0.45
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.moveTo(right - width - 3, cy - 18)
+    ctx.lineTo(right + 3, cy + 18)
+    ctx.stroke()
   }
   ctx.restore()
 }

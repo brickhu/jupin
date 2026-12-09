@@ -1,0 +1,9 @@
+/* ⭐ 屏幕外的画布：留在渲染树里，但用户完全看不到、也点不到 */
+.sch-canvas {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  width: 750px;
+  height: 1000px;
+  pointer-events: none;
+}

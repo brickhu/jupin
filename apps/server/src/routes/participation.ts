@@ -1,5 +1,4 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
-
 import type { Variables } from '../middleware/auth'
 import { defaultHook } from '../openapi'
 import {
@@ -42,7 +41,9 @@ const detailRoute = createRoute({
     '⚠️ 没参与过 ⇒ `data` 为 **null**（不是 404、也不是一条全 0 的假记录）——\n' +
     '与 `GET /api/user/participation/{articleId}` 同一套语义：0 分是合法成绩，\n' +
     '把「没挑战过」显示成「最高 0 分」是错的。\n' +
-    '⚠️ 地址不是 24 位十六进制 ⇒ 404。',
+    '⚠️ 地址不是 24 位十六进制 ⇒ 404。\n\n' +
+    '⚠️⚠️ **录音默认不公开**（用户 2026-12-09 纠正）：这条公开详情**不下发 `audio`**；\n' +
+    '本人看自己的走 `/api/user/*`。分享语音开关暂不做（用户 2026-12-09「暂时先不处理」）。',
   request: {
     params: z.object({
       id: z.string().openapi({ description: '参与记录的地址 = participations.id（24 位十六进制）' }),
@@ -65,7 +66,8 @@ participationRoutes.openapi(detailRoute, async (c) => {
     return c.json({ ok: false as const, error: '这个参与记录不存在' }, 404)
   }
 
-  const record = await participationRecordById(id)
+  /** ⚠️ 默认不公开语音：公开详情连语音解析都不做（audio 恒为 null） */
+  const record = await participationRecordById(id, { withAudio: false })
   return c.json({ ok: true as const, data: record }, 200)
 })
 
@@ -87,6 +89,7 @@ const wxacodeRoute = createRoute({
     '返回图片的 base64（微信 `getwxacode` 现在回 JPEG）。小程序码 path 固定为\n' +
     '`pages/index/index?participation=<id>&autoplay=false`。\n\n' +
     '⚠️ 按参与 id 缓存一天：同一条战绩反复分享不重复生成（微信接口有总量上限）。\n' +
+    '⚠️ 码里**不带语音授权**：录音默认不公开，对方只能看文字与分数（分享语音开关暂不做）。\n' +
     '⚠️ 缺少 WX_APPID / WX_SECRET 或微信侧报错 ⇒ 502，客户端显示「小程序码没生成，点重试」。',
   request: {
     params: z.object({
@@ -108,7 +111,7 @@ participationRoutes.openapi(wxacodeRoute, async (c) => {
   if (!/^[0-9a-f]{24}$/.test(id)) {
     return c.json({ ok: false as const, error: '这个参与记录不存在' }, 404)
   }
-  const record = await participationRecordById(id)
+  const record = await participationRecordById(id, { withAudio: false })
   if (!record) return c.json({ ok: false as const, error: '这个参与记录不存在' }, 404)
 
   try {
