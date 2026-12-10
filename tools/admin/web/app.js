@@ -1227,14 +1227,8 @@ $("#dt-cover-url-btn").addEventListener("click", async function () {
   }
 })
 
-$("#dt-audio").addEventListener("play", renderDetailPlay)
-$("#dt-audio").addEventListener("pause", renderDetailPlay)
-$("#dt-audio").addEventListener("timeupdate", renderDetailTime)
-$("#dt-audio").addEventListener("loadedmetadata", renderDetailTime)
-$("#dt-audio").addEventListener("ended", function () { renderDetailPlay(); renderDetailTime() })
 function stopDetailAudio() {
-  const a = $("#dt-audio")
-  a.pause()
+  document.querySelectorAll("audio[data-audio]").forEach(function (a) { a.pause() })
   renderDetailPlay()
   renderDetailTime()
 }
