@@ -4,7 +4,7 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  background: var(--tk-page, #ffffff);
+  background: var(--tk-page);
   color: var(--tk-page-on, #131311);
 }
 

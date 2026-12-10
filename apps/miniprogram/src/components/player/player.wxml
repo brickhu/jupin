@@ -46,7 +46,7 @@
         </view>
       </view>
       <view wx:else class="sl {{phase !== 'idle' ? 'sl-skin-default' : ''}}"
-            style="background:var(--tk-page, #ffffff);color:var(--tk-page-on, #131311);padding-top:{{navTop}}px"
+            style="background:var(--tk-page);color:var(--tk-page-on);padding-top:{{navTop}}px"
             bindtap="onSlideTap">
         <!-- ⭐ 封面背景：撑满全屏、横向居中；出现/消失走 opacity 0 ↔ 100 -->
         <image wx:if="{{item.coverUrl}}"

@@ -236,7 +236,7 @@ Component({
      */
     syncLoginStyle(): void {
       const fg = this.data.fg || 'var(--tk-page-on, #131311)'
-      const bg = this.data.bg || 'var(--tk-page, #ffffff)'
+      const bg = this.data.bg || 'var(--tk-page)'
       const style = `background:${bg};border-color:${fg};color:${fg};`
       if (this.data.loginStyle !== style) this.setData({ loginStyle: style })
     },

@@ -89,13 +89,13 @@ describe('句子详情页 · 视图模型', () => {
 
   it('⭐⭐ 统一主题：不再跟随句子 theme，固定用全局 page 变量', () => {
     const a = buildSentenceView(detailOf(), stats(null, null))
-    expect(a.bg).toBe('var(--tk-page, #ffffff)')
+    expect(a.bg).toBe('var(--tk-page)')
     expect(a.fg).toBe('var(--tk-page-on, #131311)')
     const b = buildSentenceView(
       detailOf({ theme: { image: null, background: '#123456', foreground: '#ffffff' } }),
       stats(null, null),
     )
-    expect(b.bg).toBe('var(--tk-page, #ffffff)')
+    expect(b.bg).toBe('var(--tk-page)')
     expect(b.fg).toBe('var(--tk-page-on, #131311)')
   })
 

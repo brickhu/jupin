@@ -21,7 +21,7 @@
  */
 page {
   /* ⭐ 纯 CSS 主题：变量由 uno.wxss 在 「@media (prefers-color-scheme: dark)」 里整组覆盖 */
-  background: var(--tk-page, #ffffff);
+  background: var(--tk-page);
   font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
   color: var(--tk-page-on, #131311);
 }

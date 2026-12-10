@@ -874,7 +874,7 @@
 }
 /* ⭐ 收尾屏：全部浏览完 —— 标签列表 */
 .sl-end {
-  background: var(--tk-page, #ffffff);
+  background: var(--tk-page);
   color: var(--tk-page-on, #131311);
   display: flex;
   align-items: center;
@@ -990,7 +990,7 @@
   justify-content: center;
   gap: 32rpx;
   /** ⚠️ 必须带主题底色：不然夜间模式下页面底色透上来，深色文字会看不见 */
-  background: var(--tk-page, #ffffff);
+  background: var(--tk-page);
 }
 .state-t { font-size: 28rpx; color: var(--tk-page-on-65, rgba(19, 19, 17, 0.65)); }
 .state-link { font-size: 26rpx; color: var(--tk-accent, #ef7203); }
@@ -1065,7 +1065,7 @@
 /* 全局背景色覆盖：整屏 80% + 上下 100%（100% - 80% - 100%） */
 .sl-cover-veil {
   position: absolute; top: 0; right: 0; bottom: 0; left: 0;
-  background: var(--tk-page, #ffffff);
+  background: var(--tk-page);
   opacity: 0;
   transition: opacity 0.5s ease;
 }
@@ -1074,15 +1074,15 @@
   /**
    * ⭐ 参数按设计稿：5% 白 100%、52% 白 80%、98% 白 100%。
    *    实现 = 一层 80% 全局背景色（sl-cover-veil）+ 一层只在上下补到 100% 的渐变。
-   *    ⚠️ 用全局 page 色而不是写死 #FFFFFF：暗色模式下遮罩也跟着变深。
+   *    ⚠️ 用全局 page 色变量：暗色模式下遮罩也跟着变深。
    */
   background: linear-gradient(
     180deg,
-    var(--tk-page, #ffffff) 0%,
-    var(--tk-page, #ffffff) 5%,
+    var(--tk-page) 0%,
+    var(--tk-page) 5%,
     transparent 52%,
-    var(--tk-page, #ffffff) 98%,
-    var(--tk-page, #ffffff) 100%
+    var(--tk-page) 98%,
+    var(--tk-page) 100%
   );
   opacity: 0;
   transition: opacity 0.5s ease;

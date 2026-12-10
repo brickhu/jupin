@@ -6,7 +6,7 @@
 .feed {
   height: 100vh;
   overflow: hidden;
-  background: var(--tk-page, #ffffff);
+  background: var(--tk-page);
   /**
    * ⭐ **底部胶囊的唯一高度定义**（用户 2026-12-05 定）：
    *    浏览态 / 录音 / 已录 / 检测 / 出分 —— 五个状态的按钮区
@@ -120,7 +120,7 @@
   justify-content: center;
   gap: 32rpx;
   /** ⚠️ 必须带主题底色：不然夜间模式下页面底色透上来，深色文字会看不见 */
-  background: var(--tk-page, #ffffff);
+  background: var(--tk-page);
 }
 .state-t { font-size: 28rpx; color: var(--tk-page-on-65, rgba(19, 19, 17, 0.65)); }
 .state-link { font-size: 26rpx; color: var(--tk-accent, #ef7203); }

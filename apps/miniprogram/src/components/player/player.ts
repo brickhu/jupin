@@ -61,7 +61,7 @@ import {
 import type { PlayItemInfo, PlayItemStats, PlayerState } from './play-item-info'
 
 /** ⭐ 统一主题：所有句子页都用全局 page / page-on，不再跟每句 theme 变 */
-const PAGE_BG = 'var(--tk-page, #ffffff)'
+const PAGE_BG = 'var(--tk-page)'
 const PAGE_FG = 'var(--tk-page-on, #131311)'
 
 /** 一屏的展示视图 —— 文案在 TS 里拼好，WXML 只负责画 */
@@ -1441,7 +1441,7 @@ Component({
        * ⇒ 这里**保留当前主题**（`scratch.item?.theme`）；冷启动没有上一句 ⇒ 用统一默认主题。
        */
       const keep = s.item?.theme
-      const bg = keep?.bg ?? 'var(--tk-page, #ffffff)'
+      const bg = keep?.bg ?? 'var(--tk-page)'
       const fg = keep?.fg ?? 'var(--tk-page-on, #131311)'
       s.item = null
       s.pendingItem = null
