@@ -1984,7 +1984,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       const challenge = String(info.challenge || currentDetail?.challenge || '').trim()
       const subject = translation || challenge || String(info.text ?? '').trim()
       return {
-        title: subject ? '「🔊听读挑战」：' + subject : '「🔊听读挑战」',
+        title: subject ? '🔈' + subject : '🔈',
         path: '/pages/index/index?articleId=' + info.articleId,
       }
     }

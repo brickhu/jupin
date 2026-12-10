@@ -84,9 +84,9 @@ function newScratch() {
     checkConfirmed: false,
     /** 正在生成 / 拉起分享卡：防连点（连续两声会生成两张、弹两次系统面板） */
     sharing: false,
-    /** 首页浏览态分享缩略图：按 articleId 缓存的本地路径 / 正在生成的任务 */
-    shareThumbCache: {} as Record<string, string>,
-    shareThumbPending: {} as Record<string, Promise<void>>,
+    /** 首页浏览态分享缩略图：按 articleId 缓存 { 路径, 数据签名 } / 正在生成的任务 */
+    shareThumbCache: {} as Record<string, { path: string; sig: string }>,
+    shareThumbPending: {} as Record<string, { sig: string; task: Promise<void> }>,
   }
 }
 
@@ -244,8 +244,16 @@ Page({
          * ⭐ 每次落到 browsing 就预热这一句的分享缩略图。
          *    livePatch（头像/人数刷新）不触发；同一句有缓存会直接跳过。
          */
-        const info = patch.playItemInfo as { articleId?: string; text?: string; ending?: unknown; cover?: { url?: string } | null } | undefined
-        if (patch.playerState === 'browsing' && info?.articleId && info.text && !info.ending) {
+        const info = patch.playItemInfo as
+          | {
+              articleId?: string
+              text?: string
+              ending?: unknown
+              cover?: { url?: string } | null
+            }
+          | undefined
+        const browsing = patch.playerState === 'browsing' || this.data.playerState === 'browsing'
+        if (browsing && info?.articleId && info.text && !info.ending) {
           this.prepareShareThumb(info.articleId, info.text, String(info.cover?.url ?? ''))
         }
         /** 首屏一旦有可展示内容（或明确失败）就撤掉页面级 loading 兜底 */
@@ -555,17 +563,20 @@ Page({
   prepareShareThumb(articleId: string, text: string, coverUrl = ''): void {
     if (!articleId || !text) return
     const s = this.data.scratch
-    if (s.shareThumbCache[articleId] || s.shareThumbPending[articleId]) return
-    s.shareThumbPending[articleId] = buildShareThumb(text, articleId, coverUrl)
+    const sig = JSON.stringify([text, coverUrl])
+    if (s.shareThumbCache[articleId]?.sig === sig) return
+    if (s.shareThumbPending[articleId]?.sig === sig) return
+    const task = buildShareThumb(text, articleId, coverUrl)
       .then((path) => {
-        s.shareThumbCache[articleId] = path
+        s.shareThumbCache[articleId] = { path, sig }
       })
       .catch(() => {
         /* 生成失败就不带图，微信会退回默认截图 */
       })
       .finally(() => {
-        delete s.shareThumbPending[articleId]
+        if (s.shareThumbPending[articleId]?.sig === sig) delete s.shareThumbPending[articleId]
       })
+    s.shareThumbPending[articleId] = { sig, task }
   },
 
   /** 导航条恢复 100% */
@@ -1155,7 +1166,7 @@ Page({
     if (controller) {
       const info = controller.shareInfo()
       const articleId = controller.currentArticleId()
-      const imageUrl = this.data.scratch.shareThumbCache[articleId] || ''
+      const imageUrl = this.data.scratch.shareThumbCache[articleId]?.path || ''
       return imageUrl ? { ...info, imageUrl } : info
     }
     return { title: BRAND.name + ' · 每天读一句，AI 给你打分', path: '/pages/index/index' }
