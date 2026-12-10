@@ -51,3 +51,59 @@ export function resolveCloudFileUrl(fileID: string | null | undefined): Promise<
   inflight.set(fileID, task)
   return task
 }
+/**
+ * ⭐ 批量换址：头像堆栈一次最多 5 个 fileID，逐个 getTempFileURL 就是 5 次串行/并发请求，
+ *    先批量换完再挂 <image>，少掉 N-1 个换址 RTT。
+ * ⚠️ 已经缓存 / 正在单发的 id 不重复塞进批量请求，最后用单发结果补齐。
+ */
+export async function resolveCloudFileUrls(
+  fileIDs: Array<string | null | undefined>,
+): Promise<Map<string, string>> {
+  const out = new Map<string, string>()
+  const pending: string[] = []
+  for (const raw of fileIDs) {
+    const id = String(raw ?? '').trim()
+    if (!id || out.has(id) || pending.includes(id)) continue
+    if (/^https?:\/\//.test(id)) {
+      out.set(id, id)
+      continue
+    }
+    const hit = cache.get(id)
+    if (hit) {
+      out.set(id, hit)
+      continue
+    }
+    if (!inflight.has(id)) pending.push(id)
+  }
+
+  if (pending.length > 0) {
+    try {
+      if (typeof wx.cloud?.getTempFileURL !== 'function') return out
+      const res = await wx.cloud.getTempFileURL({
+        config: { env: CLOUD_ENV_ID },
+        fileList: pending,
+      })
+      for (let i = 0; i < pending.length; i++) {
+        const id = pending[i]!
+        const url = res.fileList?.[i]?.tempFileURL ?? ''
+        if (url) {
+          cache.set(id, url)
+          out.set(id, url)
+        }
+      }
+    } catch (err) {
+      console.warn('[cloud-file] 批量换址失败：' + (err as Error).message)
+    }
+  }
+
+  /** 正在单发 / 批量失败的 id 继续走单发兜底 */
+  await Promise.all(
+    fileIDs.map(async (raw) => {
+      const id = String(raw ?? '').trim()
+      if (!id || out.has(id)) return
+      const url = await resolveCloudFileUrl(id)
+      if (url) out.set(id, url)
+    }),
+  )
+  return out
+}

@@ -27,7 +27,7 @@ function seedKeyOf(seed: string | number | null | undefined): string {
  * 同 id 永远同一张（seed 就是 userId）。
  */
 export function hashAvatarUrl(seed: string | number | null | undefined): string {
-  return hashAvatarPngUrl(seed, 128)
+  return hashAvatarPngUrl(seed, 64)
 }
 
 /**

@@ -7,7 +7,7 @@
  * 不要再在页面里写「默认图 / 昵称首字」—— 那正是同一个用户在不同地方
  * 长得不一样的原因。所有头像入口统一走这里（或 attachAvatarSrc）。
  */
-import { resolveCloudFileUrl } from './cloud-file'
+import { resolveCloudFileUrl, resolveCloudFileUrls } from './cloud-file'
 import { hashAvatarPngUrl, hashAvatarUrl } from './hash-avatar'
 
 /**
@@ -34,9 +34,12 @@ export async function resolveAvatarSrc(
 export async function attachAvatarSrc<
   T extends { avatarUrl?: string | null; userId?: number | string | null },
 >(rows: T[]): Promise<Array<T & { avatarSrc: string }>> {
-  return Promise.all(
-    rows.map(async (row) => ({ ...row, avatarSrc: await resolveAvatarSrc(row.avatarUrl, row.userId) })),
-  )
+  /** ⭐ 一次批量换址，别让 4 个头像走 4 次 getTempFileURL */
+  const urls = await resolveCloudFileUrls(rows.map((row) => row.avatarUrl))
+  return rows.map((row) => ({
+    ...row,
+    avatarSrc: urls.get(String(row.avatarUrl ?? '').trim()) || hashAvatarUrl(row.userId),
+  }))
 }
 
 /**
