@@ -124,8 +124,12 @@ function downloadAndStore(cover: ArticleCover, cacheKey: string): Promise<string
       writeMap(map)
       return saved
     } catch (err) {
-      console.warn('[cover] 下载失败，退回无背景：' + (err as Error).message)
-      return ''
+      /**
+       * ⚠️ 缓存失败不能直接没背景：退回远程地址（云存储给临时 URL / 本机给 http），
+       *    至少这一屏能看到图；下次进句子再重试缓存。
+       */
+      console.warn('[cover] 缓存失败，退回远程地址：' + (err as Error).message)
+      return coverSrcOf(cover, 'full').catch(() => '')
     } finally {
       inflight.delete(cacheKey)
     }

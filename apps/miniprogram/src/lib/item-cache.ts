@@ -37,7 +37,10 @@ import * as me from './store'
  *    · v6 → v7：B154 起详情多下发 `cover`（句子背景图）；v6 缓存没有这个字段，
  *      不换 key 的话老用户永远看不到已补好的封面。
  */
-const META_KEY = 'jushuo.item.meta.v7'
+/**
+ *    · v7 → v8：存量封面是后补的；v7 缓存里 `cover` 还是 null，不换 key 会一直没背景。
+ */
+const META_KEY = 'jushuo.item.meta.v8'
 const STATS_KEY = 'jushuo.item.stats.v1'
 const PART_KEY = 'jushuo.item.part.v1'
 
