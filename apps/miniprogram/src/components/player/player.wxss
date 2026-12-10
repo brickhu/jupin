@@ -313,7 +313,7 @@
 }
 
 /**
- * ⭐ **下一个词 = 预备态**：放大 1.1、半透明。
+ * ⭐ **下一个词 = 预备态**：放大 1.05、半透明。
  *    被读到时类切成 .sl-word-read，走固定 260ms transition 缩回 1.0。
  *
  * ⚠️ 用"预备态 + transition"而不是 keyframes animation：
@@ -323,7 +323,7 @@
  */
 .sl-word-next {
   opacity: 0.5;
-  transform: scale(1.1);
+  transform: scale(1.05);
   transition: none;
 }
 .sl-word-read {
