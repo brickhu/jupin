@@ -53,10 +53,13 @@
           ⭐ 当前屏 + 前后各一屏都挂着图：swiper 过渡时旧屏的图不能先卸载，
              否则会出现"句子已经出来、整屏白一下"的闪白。
         -->
-        <image wx:if="{{item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}"
-               class="sl-cover sl-cover-on"
-               style="transform:scale({{index === cur ? coverScale : 1}})"
-               src="{{item.coverUrl}}" mode="aspectFill" />
+        <!-- ⭐ 缩放放在外层 wrapper：图片自身的 blur/saturate 只渲染一次，
+             避免每帧 transform 时重新做滤镜导致卡顿 -->
+        <view wx:if="{{item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}"
+              class="sl-cover-scale"
+              style="transform:scale({{index === cur ? coverScale : 1}})">
+          <image class="sl-cover sl-cover-on" src="{{item.coverUrl}}" mode="aspectFill" />
+        </view>
         <!-- ⭐ 全局背景色覆盖：上下 100%（压住边缘），中间 80%（露出一点图） -->
         <view wx:if="{{item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}" class="sl-cover-veil sl-cover-on"></view>
         <view wx:if="{{item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}"
