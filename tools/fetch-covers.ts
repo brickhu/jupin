@@ -433,17 +433,40 @@ for (const row of rows) {
     console.log('  ' + String(row.text ?? '').slice(0, 60))
     if (!apply) continue
 
-    const hit = await search(styledQuery)
+    let hit = await search(styledQuery)
     if (!hit) {
       console.log('  ✗ 没搜到图，跳过（cover 留空）')
       failed++
       continue
     }
     // 只下一次原图（缩略图由本地处理生成，少一次 CDN 请求）
-    const raw = await download(hit.fullUrl)
-    const full = await processCover(raw, 1280, 86)
-    const edge = await imageEdge(full)
-    if (edge > MAX_EDGE) throw new Error(`画面太复杂（edge=${edge} > ${MAX_EDGE}），换一张`)
+    let raw = await download(hit.fullUrl)
+    let full = await processCover(raw, 1280, 86)
+    let edge = await imageEdge(full)
+    /**
+     * ⭐ 目标图太复杂不再直接失败：换一张随机兜底图；
+     *    随机图也复杂就**接受**，保证入库一定有封面（编辑可在管理台换）。
+     */
+    if (edge > MAX_EDGE) {
+      console.log(`  ⚠️ 目标图偏复杂（edge=${edge}），换随机兜底`)
+      const fb = await search('random')
+      if (fb && fb.pageUrl !== hit.pageUrl) {
+        try {
+          raw = await download(fb.fullUrl)
+          const f2 = await processCover(raw, 1280, 86)
+          const e2 = await imageEdge(f2)
+          if (e2 < edge) {
+            hit = fb
+            full = f2
+            edge = e2
+            console.log(`  ✓ 已换随机图（edge=${edge}）`)
+          }
+        } catch (err) {
+          console.log('  ⚠️ 随机兜底下载失败，沿用原图：' + (err as Error).message)
+        }
+      }
+      if (edge > MAX_EDGE) console.log(`  ⚠️ 仍偏复杂（edge=${edge}），为保证有封面继续使用`)
+    }
     const thumb = await processCover(full, 640, 84)
     const size = jpegSize(full)
     if (size.width === 0 || size.height === 0) throw new Error('下载件不是有效 JPEG')
