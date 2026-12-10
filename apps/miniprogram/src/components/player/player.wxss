@@ -318,13 +318,13 @@
  *
  * ⚠️ 用"预备态 + transition"而不是 keyframes animation：
  *    真机上 keyframes 会被 50ms 一次的 setData 打断，看起来像没放大。
- * ⚠️ transition: none 是为了让"还没读 → 预备"这一步直接跳过去，
- *    不要反过来也跑 260ms；真正要看的只有"预备 → 已读"。
+ * ⚠️ "还没读 → 预备"也要走同一条 260ms transition。
+ *    之前写了 transition: none，灰色小小字会瞬间跳成黑色大字，
+ *    视觉上就像下一个词提前抢跑了。
  */
 .sl-word-next {
   opacity: 1;
   transform: scale(1.05);
-  transition: none;
 }
 .sl-word-read {
   opacity: 1;
