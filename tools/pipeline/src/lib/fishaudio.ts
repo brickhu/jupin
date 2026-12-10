@@ -150,8 +150,38 @@ function normalizeToken(w: string): string {
  * ⚠️ `text` 用**本地词**（"days," 而不是 "days"）—— 它只是给人看的，
  *    时间轴才是下游要的。
  */
+/**
+ * 引擎会把数字读成英文（3 → three），也会把标点单独切成一段（"." / ":"）。
+ * 本地词必须原样保留，所以只在**比较时**做这两步归一化。
+ */
+const NUM_WORD: Record<string, string> = {
+  '0': 'zero', '1': 'one', '2': 'two', '3': 'three', '4': 'four',
+  '5': 'five', '6': 'six', '7': 'seven', '8': 'eight', '9': 'nine',
+  '10': 'ten', '11': 'eleven', '12': 'twelve', '13': 'thirteen',
+  '14': 'fourteen', '15': 'fifteen', '16': 'sixteen', '17': 'seventeen',
+  '18': 'eighteen', '19': 'nineteen', '20': 'twenty',
+}
+
+function comparableToken(w: string): string {
+  const t = normalizeToken(w)
+  return /^\d+$/.test(t) ? (NUM_WORD[t] ?? t) : t
+}
+
 export function alignToWords(text: string, segments: AlignmentSegment[]): AlignmentSegment[] {
   const words = plainWordsOf(text)
+  /**
+   * ⚠️ 标点段（"." / ":"）没有可发音内容，不能占一个本地词；
+   *    丢掉它，但把它的结束时间并进上一段，避免时间轴出现空洞。
+   */
+  const usable: AlignmentSegment[] = []
+  for (const seg of segments) {
+    if (!normalizeToken(seg.text)) {
+      const prev = usable[usable.length - 1]
+      if (prev) prev.end = Math.max(prev.end, seg.end)
+      continue
+    }
+    usable.push({ ...seg })
+  }
   const out: AlignmentSegment[] = []
   let i = 0
   for (const w of words) {
@@ -164,8 +194,8 @@ export function alignToWords(text: string, segments: AlignmentSegment[]): Alignm
     }
     const group: AlignmentSegment[] = []
     for (const part of parts) {
-      const s = segments[i]
-      if (!s || normalizeToken(s.text) !== part) {
+      const s = usable[i]
+      if (!s || comparableToken(s.text) !== comparableToken(part)) {
         throw new Error(
           `对齐校验失败：本地第 ${out.length} 个词 ${JSON.stringify(w)} 需要引擎段 ` +
             `${JSON.stringify(part)}，实际拿到 ${JSON.stringify(s?.text ?? null)}（第 ${i} 段）。\n` +
@@ -177,14 +207,14 @@ export function alignToWords(text: string, segments: AlignmentSegment[]): Alignm
     }
     out.push({ text: w, start: group[0]!.start, end: group[group.length - 1]!.end })
   }
-  if (i !== segments.length) {
+  if (i !== usable.length) {
     throw new Error(
       `对齐校验失败：本地分词 ${words.length} 个词，引擎返回 ${segments.length} 个 segment` +
-        `（本地吃完还剩 ${segments.length - i} 段）。\n` +
+        `（本地吃完还剩 ${usable.length - i} 段）。\n` +
         `  本地：${JSON.stringify(words)}\n  引擎：${JSON.stringify(segments.map((x) => x.text))}`,
     )
   }
-  for (const s of segments) {
+  for (const s of usable) {
     if (!(s.end >= s.start)) {
       throw new Error(`对齐校验失败：词 ${JSON.stringify(s.text)} 的 end < start`)
     }
