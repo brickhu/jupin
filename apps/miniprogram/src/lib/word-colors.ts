@@ -30,7 +30,7 @@ export interface ColoredWord {
 
 export function renderWordColors(
   text: string,
-  scored: { word?: string; score: number; dp?: string }[],
+  scored: { word?: string; score: number; dp?: string; badPhones?: string[]; phones?: unknown[] }[],
 ): ColoredWord[] {
   const plain = plainWordsOf(text)
   const align = alignWordScores(text, scored.map((w) => w.word ?? ''))
@@ -40,18 +40,14 @@ export function renderWordColors(
     // ⚠️ 对不上（插入 / 漏读，或老成绩没有逐词）→ 不上色，继承 currentColor，不猜
     // ⚠️ 正常词也继承 currentColor（不是固定墨色）：卡片换成主题底之后，
     //    固定墨色在深色主题上会看不见 —— 颜色一律跟着 currentColor 走。
-    const lvl = w ? wordLevel(w.score, w.dp) : ''
+    const lvl = w ? wordLevel(w.score, w.dp, w.badPhones, w.phones?.length) : ''
     /**
-     * ⚠️⚠️ `bad` 映射到 **warn（橙）**，不是 `text-error`（红）—— 2026-10 按设计稿标定。
-     *
-     * 设计稿里"读得不够好的词"是**橙色**，而不是红色：
-     *     Innovation is not merely the / introduction 黑 / willingness **橙**
-     * 红在全站是"**判错**"的颜色（结果页那些红块、错误条），含义完全不同：
-     * 一个词读得不够准是"**去练这个**"，不是"你错了" ✗
-     * ⚠️ `wordLevel` 返回的仍是 'bad'（那是**语义**，在 shared 里），
-     *    颜色是**界面**的事，所以这层映射在端侧。
+     * 颜色语义：perfect=绿，ok=无色，partial=黄，bad=红。
+     * ⚠️ 红不是“分数低一点”，而是“基本没读对”；黄才是“部分音错”。
      */
-    if (!lvl || lvl === 'ink') return { i, text: t, cls: '' }
-    return { i, text: t, cls: lvl === 'bad' ? 'text-warning' : 'text-success' }
+    if (!lvl || lvl === 'ok') return { i, text: t, cls: '' }
+    if (lvl === 'perfect') return { i, text: t, cls: 'text-success' }
+    if (lvl === 'partial') return { i, text: t, cls: 'text-warning' }
+    return { i, text: t, cls: 'text-error' }
   })
 }

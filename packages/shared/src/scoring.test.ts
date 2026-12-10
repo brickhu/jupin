@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { WORD_GREEN_LINE, WORD_RED_LINE } from './constants/index'
+import { WORD_GREEN_LINE, WORD_PERFECT_LINE, WORD_RED_LINE } from './constants/index'
 import {
   checkValidity,
   diagnose,
@@ -231,37 +231,50 @@ describe('speechGaps —— 词间停顿（引擎不给，自己算）', () => {
  * ⚠️ 这些断言锁的是**产品口径**：绿 = 算分时数的那个绿词，
  *    红 = 引擎判定的读错 / 漏读。写错了不会报错，只会让两处界面开始不一致。
  */
-describe('wordLevel —— 逐词标绿 / 标红', () => {
-  it('≥ 绿线标绿，且与算分用的绿词是同一条线', () => {
+/**
+ * ⚠️ 这些断言锁的是**四档颜色**：绿=完美，无色=合格，黄=部分音错，红=完全没发准。
+ */
+describe('wordLevel —— 逐词四档颜色', () => {
+  it('≥ 95 且没有错音 → 绿色 perfect', () => {
+    expect(wordLevel(WORD_PERFECT_LINE)).toBe('perfect')
+    expect(wordLevel(WORD_PERFECT_LINE + 0.1)).toBe('perfect')
+    expect(wordLevel(100)).toBe('perfect')
+  })
+
+  it('85–94.99 且没有错音 → 无色 ok', () => {
     expect(wordLevel(WORD_GREEN_LINE)).toBe('ok')
     expect(wordLevel(WORD_GREEN_LINE + 0.1)).toBe('ok')
-    expect(wordLevel(100)).toBe('ok')
+    expect(wordLevel(WORD_PERFECT_LINE - 0.1)).toBe('ok')
   })
 
-  it('绿线以下、红线以上是普通墨色（既不算好，也不必报警）', () => {
-    expect(wordLevel(WORD_GREEN_LINE - 0.1)).toBe('ink')
-    expect(wordLevel(WORD_RED_LINE)).toBe('ink')
-    expect(wordLevel(70.45788)).toBe('ink')
+  it('60–84.99 且没有错音 → 黄色 partial', () => {
+    expect(wordLevel(WORD_GREEN_LINE - 0.1)).toBe('partial')
+    expect(wordLevel(WORD_RED_LINE)).toBe('partial')
+    expect(wordLevel(70.45788)).toBe('partial')
   })
 
-  it('低于红线标红', () => {
+  it('低于 60 / 明显错音 → 红色 bad', () => {
     expect(wordLevel(WORD_RED_LINE - 0.1)).toBe('bad')
     expect(wordLevel(0)).toBe('bad')
-  })
-
-  it('⭐ dp 不是 normal 一律标红 —— 分数再高也不算读对', () => {
-    expect(wordLevel(100, 'omission')).toBe('bad')
-    expect(wordLevel(99, 'mispronunciation')).toBe('bad')
-    expect(wordLevel(100, 'normal')).toBe('ok')
-    expect(wordLevel(100, undefined)).toBe('ok')
-  })
-
-  it('⚠️ 比的是原始分：84.96 显示成 85.0 也不算绿（列表与结果屏要对得上）', () => {
-    expect(formatScore(84.96)).toBe('85.0')
-    expect(wordLevel(84.96)).toBe('ink')
-  })
-
-  it('拿不到分（NaN）不当成读对', () => {
     expect(wordLevel(Number.NaN)).toBe('bad')
   })
+
+  it('⭐ dp：漏读红；替换/增读/回读是黄（分数再高也不算读对）', () => {
+    expect(wordLevel(100, 'omission')).toBe('bad')
+    expect(wordLevel(99, 'mispronunciation')).toBe('partial')
+    expect(wordLevel(100, 'normal')).toBe('perfect')
+    expect(wordLevel(100, undefined)).toBe('perfect')
+  })
+
+  it('⭐ 部分音素错 → 黄；大部分音素错 → 红', () => {
+    expect(wordLevel(90, undefined, ['a'], 4)).toBe('partial')
+    expect(wordLevel(90, undefined, ['a', 'b'], 4)).toBe('partial')
+    expect(wordLevel(90, undefined, ['a', 'b', 'c'], 4)).toBe('bad')
+  })
+
+  it('⚠️ 比的是原始分：94.96 显示成 95.0 也不算完美', () => {
+    expect(formatScore(94.96)).toBe('95.0')
+    expect(wordLevel(94.96)).toBe('ok')
+  })
 })
+
