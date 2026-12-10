@@ -1807,28 +1807,25 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (!text) return fail(res, '这条还没有正文，没法生成标准音', 400)
     try {
       const instruction = typeof row.instruction === 'string' ? row.instruction : null
-      const out: Array<{ voice: string; durationMs: number }> = []
-      /** ⭐ 逐词时间戳用**美音**那份（播放口径：美音优先，与 audioAccentOf 一致） */
-      let items: Array<{ startMs: number; endMs: number }> | null = null
-      let primary: string | null = null
+      const out: Array<{ voice: string; durationMs: number; timing: number }> = []
+      /** ⚠️ 每个音色都要传自己的 timing：偏英音的用户会用 Eric，缺了就只能按总时长等分，必错位 */
       for (const voice of profileOf(DEFAULT_LANG).voices) {
         const accent = voiceOf(voice)?.accent === 'uk' ? 'uk' : 'us'
         const prod = await produceStandardAudio(id, text, { force: true, instruction, accent })
         const bytes = await readFile(prod.audioPath)
         const up = await adminApiUploadAudio(S.env, id, bytes, voice)
         if (!up.ok) return fail(res, (voiceOf(voice)?.label ?? voice) + ' 音频上传失败：' + (up.error ?? '未知原因'), 502)
-        /** ⚠️ 重新合成 = 对齐数据也变了 ⇒ 逐词时间戳必须跟着重传，否则高亮会与音频错开 */
-        if (primary === null) {
-          primary = voice
-          items = timingItemsOf(text, prod.alignment)
-        }
-        out.push({ voice, durationMs: Math.round(prod.alignment.audioDuration * 1000) })
-      }
-      const timing =
-        primary && items
-          ? await adminApiUploadTiming(S.env, id, primary, items)
+        const items = timingItemsOf(text, prod.alignment)
+        const timing = items
+          ? await adminApiUploadTiming(S.env, id, voice, items)
           : { ok: false, error: '对齐段数与词数对不上' }
-      return ok(res, { id, voices: out, instruction, timing: timing.ok ? (items?.length ?? 0) : 0 })
+        out.push({
+          voice,
+          durationMs: Math.round(prod.alignment.audioDuration * 1000),
+          timing: timing.ok ? items!.length : 0,
+        })
+      }
+      return ok(res, { id, voices: out, instruction })
     } catch (e) {
       return fail(res, (e as Error).message, 500)
     }

@@ -52,8 +52,14 @@ const localCache = new LruCache<string, string>({ max: 60, ttlMs: 2 * 60 * 60 * 
 /** 进行中的下载：同一个身份不重复下（预拉取和用户点击会撞在一起） */
 const inflight = new Map<string, Promise<string>>()
 
+/**
+ * ⭐ 本地音频缓存代际：**音频内容变了但 URL 不变**时（换音色重新合成、修 timing），
+ *    必须 bump 这里，否则仍会播会话里缓存的旧 mp3。
+ */
+const AUDIO_CACHE_GEN = 'v2'
+
 function keyOf(src: string, kind: 'cloud' | 'http'): string {
-  return kind + ':' + src
+  return AUDIO_CACHE_GEN + ':' + kind + ':' + src
 }
 
 /**
