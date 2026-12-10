@@ -66,6 +66,17 @@ function saveTemp(tempFilePath: string): Promise<string> {
   }
 }
 
+/** ⭐ 下载后先让 image 解码一次：<image> 首次挂载时不再从空白解码，减少闪白 */
+function warmImage(src: string): Promise<void> {
+  return new Promise((resolve) => {
+    wx.getImageInfo({
+      src,
+      success: () => resolve(),
+      fail: () => resolve(),
+    })
+  })
+}
+
 function download(url: string, cloud: boolean): Promise<string> {
   return new Promise((resolve, reject) => {
     if (cloud) {
@@ -112,6 +123,7 @@ function downloadAndStore(cover: ArticleCover, cacheKey: string): Promise<string
       if (!src) return ''
       const temp = await download(src, cloud)
       const saved = await saveTemp(temp)
+      await warmImage(saved)
       const map = readMap()
       map[cacheKey] = { src: saved, key: cacheKey, at: Date.now() }
       /** 淘汰：超过上限按最旧删，并删盘上文件 */
