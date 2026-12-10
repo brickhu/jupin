@@ -31,7 +31,7 @@ const AVATAR_R = AVATAR_SIZE / 2
 const NAME_FONT = 24
 const SCORE_INT_FONT = 40
 const SCORE_DEC_FONT = 34
-const SENTENCE_FONT = 40
+const SENTENCE_FONT = 48
 const TRANS_FONT = 24
 const TRANS_LH = 34
 const FOOTER_FONT = 24
@@ -408,7 +408,7 @@ export function drawShareCard(
     }
   }
 
-  // ── 原文：40px Noto Serif，折行；长句才降到 38/36…，逐词按分值色上色 ──
+  // ── 原文：48px JupinSerif，折行；超长句才逐级降字号，逐词按分值色上色 ──
   const sentenceTop = SENTENCE_TOP
   const sentenceMaxW = W - PAD * 2
   let sentenceSize = SENTENCE_FONT
@@ -416,7 +416,7 @@ export function drawShareCard(
   let lines: { token: ShareCardToken; width: number }[][] = []
   /** 给译文 / 底部留空间：原文最低不越过 760 */
   const sentenceLimit = H - 320
-  for (const size of [40, 38, 36, 34, 32, 30, 28]) {
+  for (const size of [48, 46, 44, 42, 40, 38, 36, 34, 32, 30, 28]) {
     setFont(ctx, size, SERIF_FONT_FAMILY)
     const next = wrapTokens(ctx, model.tokens, sentenceMaxW)
     const lh = Math.round(size * 1.3)
