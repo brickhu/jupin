@@ -45,11 +45,16 @@
           </view>
         </view>
       </view>
-      <view wx:else class="sl {{phase !== 'idle' ? 'sl-skin-default' : ''}}" style="background:{{phase !== 'idle' ? 'var(--tk-page, #ffffff)' : (!item.loading && index === cur ? item.bg : activeBg)}};color:{{phase !== 'idle' ? 'var(--tk-page-on, #131311)' : (!item.loading && index === cur ? (item.coverUrl ? '#ffffff' : item.fg) : activeFg)}};padding-top:{{navTop}}px"
+      <view wx:else class="sl {{phase !== 'idle' ? 'sl-skin-default' : ''}}"
+            style="background:var(--tk-page, #ffffff);color:var(--tk-page-on, #131311);padding-top:{{navTop}}px"
             bindtap="onSlideTap">
-        <!-- ⭐ 封面背景（没有图就不画，退回主题色） -->
-        <image wx:if="{{item.coverUrl}}" class="sl-cover" src="{{item.coverUrl}}" mode="aspectFill" />
-        <view wx:if="{{item.coverUrl}}" class="sl-cover-shade"></view>
+        <!-- ⭐ 封面背景：撑满全屏、横向居中；出现/消失走 opacity 0 ↔ 100 -->
+        <image wx:if="{{item.coverUrl}}"
+               class="sl-cover {{index === cur && !item.loading ? 'sl-cover-on' : ''}}"
+               src="{{item.coverUrl}}" mode="aspectFill" />
+        <!-- ⭐ 全局背景色覆盖：上下 100%（压住边缘），中间 80%（露出一点图） -->
+        <view wx:if="{{item.coverUrl}}" class="sl-cover-veil {{index === cur && !item.loading ? 'sl-cover-on' : ''}}"></view>
+        <view wx:if="{{item.coverUrl}}" class="sl-cover-edge {{index === cur && !item.loading ? 'sl-cover-on' : ''}}"></view>
         <!-- ⭐ 这一屏的数据还没齐（等外部 state='browsing'）⇒ 居中转圈 -->
         <view wx:if="{{item.loading || index !== cur}}" class="sl-load">
           <!-- -- 给改代码的人 -- 数据加载失败：中间「加载失败 + 重试」，此时滑屏已放开 -->

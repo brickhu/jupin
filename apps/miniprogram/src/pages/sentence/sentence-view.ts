@@ -7,7 +7,7 @@
  *   · `challenge` / `tips` 为空时那一块**不显示**（空串），不补默认文案；
  *   · 难度缺失（老正文）时**不补默认档位**。
  */
-import { knownTagsOf, resolveTheme } from '@jushuo/shared'
+import { knownTagsOf } from '@jushuo/shared'
 import type { ArticleDetail } from '@jushuo/shared'
 
 /** 还没拉到的数字怎么显示：`—` 是「未知」，绝不用 0 代替（0 是"确实没有"这个答案） */
@@ -80,7 +80,6 @@ export function buildSentenceView(
   detail: ArticleDetail,
   stats: { participants: number | null; favorites: number | null },
 ): SentenceView {
-  const theme = resolveTheme(detail.theme, detail.id)
   /** ⭐ 难度已经是标签（A1..C2），直接用 */
   const difficultyLabel = typeof detail.difficulty === 'string' ? detail.difficulty : ''
 
@@ -94,8 +93,9 @@ export function buildSentenceView(
     .filter((w) => w.text !== '')
 
   return {
-    bg: theme.background,
-    fg: theme.foreground,
+    /** ⭐ 统一主题：页面底色 / 文字色都用 UnoCSS 的 page 那组变量，不跟句子 theme */
+    bg: 'var(--tk-page, #ffffff)',
+    fg: 'var(--tk-page-on, #131311)',
     text: String(detail.text ?? '').trim(),
     translation: String(detail.translation ?? '').trim(),
     difficultyLabel,

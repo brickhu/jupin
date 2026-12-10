@@ -38,6 +38,7 @@ import * as me from '../../lib/store'
 import { overlayHidden, overlayShown } from '../../lib/overlay-pause'
 import { ROUTES, go } from '../../lib/route'
 import { ENV } from '../../config'
+import { pageColors } from '../../lib/page-theme'
 import { resolveAvatarSrc, resolveShareCardAvatar } from '../../lib/avatar'
 import { renderParts } from '../../lib/score-parts'
 import { ensureShareQrFile } from '../../lib/share-qr'
@@ -227,6 +228,9 @@ Page({
   },
 
   onLoad(options?: Record<string, string | undefined>) {
+    /** ⭐ 统一主题：首页不再跟每句的 theme 变，固定用全局 page / page-on */
+    const fixed = pageColors()
+    this.setData({ activeBg: fixed.bg, activeFg: fixed.fg })
     this.data.scratch = newScratch()
     const controller = createPlayerController({
       setData: (patch: Record<string, unknown>) => {
@@ -505,8 +509,7 @@ Page({
   onThemeChange(e: WechatMiniprogram.CustomEvent) {
     const d = (e.detail || {}) as { bg?: string; fg?: string; title?: string }
     const patch: Record<string, unknown> = {}
-    if (typeof d.fg === 'string' && d.fg && d.fg !== this.data.activeFg) patch.activeFg = d.fg
-    if (typeof d.bg === 'string' && d.bg && d.bg !== this.data.activeBg) patch.activeBg = d.bg
+    /** ⚠️ 背景 / 前景统一走全局 page 主题，不再跟随句子 theme */
     if (typeof d.title === 'string' && d.title) {
       if (d.title !== this.data.navTitle) patch.navTitle = d.title
       /** 收尾屏点标签换分类也走这条 ⇒ 页面要把 title 反解回 category（浮层高亮要跟上） */

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 
-import { themeFromHash } from '@jushuo/shared'
 import type { ArticleDetail } from '@jushuo/shared'
 
 import { UNKNOWN_TEXT, buildSentenceView, countText, stressLabelOf } from './sentence-view'
@@ -10,7 +9,7 @@ import { UNKNOWN_TEXT, buildSentenceView, countText, stressLabelOf } from './sen
  *    · 统计没拉到（null）要显示 `—`，绝不能写成 0；
  *    · challenge / tips 为 null 时整块不显示（空串），不补默认文案；
  *    · 难度缺失（老正文）不补默认档位；
- *    · 主题缺失按 id 推导（与首页 / 列表同一套 resolveTheme）。
+ *    · 页面统一用全局 page 主题，不再跟随句子 theme。
  */
 function detailOf(patch: Partial<ArticleDetail> = {}): ArticleDetail {
   return {
@@ -88,20 +87,16 @@ describe('句子详情页 · 视图模型', () => {
     expect(buildSentenceView(detailOf({ difficulty: null }), stats(null, null)).difficultyLabel).toBe('')
   })
 
-  it('⭐ 主题缺失 ⇒ 按 id 推导（与 resolveTheme 同一口径）', () => {
-    const v = buildSentenceView(detailOf(), stats(null, null))
-    const derived = themeFromHash('a1b2c3d4e5f60718')
-    expect(v.bg).toBe(derived.background)
-    expect(v.fg).toBe(derived.foreground)
-  })
-
-  it('⭐ 有主题 ⇒ 用内容里的主题（不再按 id 推导）', () => {
-    const v = buildSentenceView(
+  it('⭐⭐ 统一主题：不再跟随句子 theme，固定用全局 page 变量', () => {
+    const a = buildSentenceView(detailOf(), stats(null, null))
+    expect(a.bg).toBe('var(--tk-page, #ffffff)')
+    expect(a.fg).toBe('var(--tk-page-on, #131311)')
+    const b = buildSentenceView(
       detailOf({ theme: { image: null, background: '#123456', foreground: '#ffffff' } }),
       stats(null, null),
     )
-    expect(v.bg).toBe('#123456')
-    expect(v.fg).toBe('#ffffff')
+    expect(b.bg).toBe('var(--tk-page, #ffffff)')
+    expect(b.fg).toBe('var(--tk-page-on, #131311)')
   })
 
   it('句重音：只有重读 / 弱读标，普通不标', () => {

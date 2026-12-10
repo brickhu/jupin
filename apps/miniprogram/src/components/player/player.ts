@@ -60,6 +60,10 @@ import {
 } from '../../lib/playback'
 import type { PlayItemInfo, PlayItemStats, PlayerState } from './play-item-info'
 
+/** ⭐ 统一主题：所有句子页都用全局 page / page-on，不再跟每句 theme 变 */
+const PAGE_BG = 'var(--tk-page, #ffffff)'
+const PAGE_FG = 'var(--tk-page-on, #131311)'
+
 /** 一屏的展示视图 —— 文案在 TS 里拼好，WXML 只负责画 */
 interface Slide {
   /** 'story' = 一句；'ending' = 全部浏览完的收尾屏（放标签列表） */
@@ -410,11 +414,11 @@ Component({
     dockRankNum: '',
     dockRankTotal: '',
     dockPendingText: '',
-    dockFg: '#131311',
-    dockBg: '#ffffff',
+    dockFg: PAGE_FG,
+    dockBg: PAGE_BG,
     /** 当前这一屏的底色 / 前景色（loading 屏与透明层用） */
-    activeBg: '#ffffff',
-    activeFg: '#131311',
+    activeBg: PAGE_BG,
+    activeFg: PAGE_FG,
     /** 录音中：当前说话强度（0–1，驱动底部多重渐变光） */
     recLevel: 0,
     /** 录音计时（mm:ss） */
@@ -867,8 +871,8 @@ Component({
        *    其余情况沿用上一句主题（loading → 主题 的过渡才有起点）。
        */
       if (this.data.slides.length <= 1 && this.data.cur === 0 && info) {
-        patch.activeBg = info.theme.bg
-        patch.activeFg = info.theme.fg
+        patch.activeBg = PAGE_BG
+        patch.activeFg = PAGE_FG
         const slide = this.data.slides[0]
         if (slide && slide.articleId === '') {
           patch.slides = [{ ...slide, bg: info.theme.bg, fg: info.theme.fg, loading: true }]
@@ -1153,8 +1157,8 @@ Component({
       }
       /** ⚠️ 揭开那一刻才换主题（loading 屏沿用上一句，见 applyLoading） */
       if (reveal) {
-        patch.activeBg = theme.bg
-        patch.activeFg = theme.fg
+        patch.activeBg = PAGE_BG
+        patch.activeFg = PAGE_FG
       }
       this.setData(patch)
       if (info.ending) {
@@ -1278,8 +1282,8 @@ Component({
         dockJoined: info.mine.joined,
         dockReady: true,
         dockLoading: false,
-        dockFg: info.theme.fg,
-        dockBg: info.theme.bg,
+        dockFg: PAGE_FG,
+        dockBg: PAGE_BG,
         dockPendingText:
           info.mine.pending && typeof info.mine.pending.score === 'number'
             ? formatScore(info.mine.pending.score)
