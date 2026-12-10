@@ -380,6 +380,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   let checkBusy = false
   let submitting = false
   let pollTimer: ReturnType<typeof setInterval> | null = null
+  /** 停留期间刷新「参与人数 + 头像堆栈」的定时器（页面隐藏/离开即停） */
+  let liveTimer: ReturnType<typeof setInterval> | null = null
   let pollCount = 0
   let pendingSubmissionId = ''
   let pendingResult: SubmitResponse | null = null
@@ -430,7 +432,14 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     const record = me.participationOf(id).record
     const stats = me.getArticleStats(id)
     const favCount = me.getFavoriteCount(id)
-    const participants = record ? record.participantCount : (stats?.participantCount ?? null)
+    /**
+     * 人数可能来自两份：我的参与记录 / 公开统计。
+     * 取已知的较大值：刚确认时记录可能先到，别人新参与时统计先到。
+     */
+    const knownCounts = [record?.participantCount, stats?.participantCount].filter(
+      (n): n is number => typeof n === 'number' && Number.isFinite(n),
+    )
+    const participants = knownCounts.length > 0 ? Math.max(...knownCounts) : null
     return {
       ...info,
       mine: {
@@ -813,6 +822,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     slideAtId = card.articleId
     trackSeen(card.articleId)
     void refreshSecondary(card.articleId)
+    startLive(card.articleId)
     prefetchNeighbors()
     if (opts.autoplay !== false) {
       /**
@@ -850,11 +860,35 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     }
   }
 
+  /** 停止「停留刷新」定时器 */
+  function stopLive(): void {
+    if (liveTimer !== null) {
+      clearInterval(liveTimer)
+      liveTimer = null
+    }
+  }
+
+  /**
+   * 停留在这一句时，定时刷新人数 + 头像堆栈。
+   * ⚠️ 20s 一次：足够让"刚有人参与"在可感知时间内出现，又不会把接口打成轮询风暴。
+   *    页面隐藏 / 切句 / 卸载都会停；只刷新 current 这一句。
+   */
+  function startLive(articleId: string): void {
+    stopLive()
+    if (!articleId) return
+    liveTimer = setInterval(() => {
+      if (destroyed) return
+      if (!current || current.articleId !== articleId) return
+      delete avatarsCache[articleId]
+      void refreshSecondary(articleId, true).catch(() => {})
+    }, 20_000)
+  }
+
   /**
    * 次要数据（收藏 / 头像 / 统计）后台补齐；到哪一份就刷哪一份。
    * ⚠️ 它们**绝不参与"这一句能不能展示"**—— 只有失败时才保持"未知"。
    */
-  async function refreshSecondary(articleId: string): Promise<void> {
+  async function refreshSecondary(articleId: string, forceAvatars = false): Promise<void> {
     if (favCache[articleId] === undefined) {
       void fetchFavorited(articleId)
         .then((on) => {
@@ -864,8 +898,9 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         .catch(() => {})
     }
     const cached = avatarsCache[articleId]
-    if (!cached || Date.now() - cached.at > 60_000) {
-      void fetchArticleParticipations(articleId, { sort: 'time', limit: 5 })
+    let avatarTask: Promise<void> = Promise.resolve()
+    if (forceAvatars || !cached || Date.now() - cached.at > 60_000) {
+      avatarTask = fetchArticleParticipations(articleId, { sort: 'time', limit: 5 })
         .then((r) => attachAvatarSrc(r.items))
         .then((rows) => {
           const list = rows.map((it) => it.avatarSrc || hashAvatarUrl(it.userId)).slice(0, 5)
@@ -879,6 +914,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     } catch {
       /* 统计失败保持未知（不写 0） */
     }
+    await avatarTask
     if (destroyed) return
     patchCurrent(articleId)
   }
@@ -1648,6 +1684,13 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     } catch {
       /* 拿不到就沿用旧的 */
     }
+    /** 刚确认：头像堆栈 / 人数都强制刷新一次，不能等 20s 定时器 */
+    delete avatarsCache[articleId]
+    try {
+      await refreshSecondary(articleId, true)
+    } catch {
+      /* 拉不到就保持旧值 */
+    }
     const rec = me.participationOf(articleId).record
     const info = current
     if (info && info.articleId === articleId) {
@@ -1885,6 +1928,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     slideAtId = id
     trackSeen(id)
     void refreshSecondary(id)
+    startLive(id)
     prefetchNeighbors()
     /** ⭐ 从「读过的 / 收藏的」点进来 ⇒ 自动播这一句的原声 */
     setTimeout(() => {
@@ -1990,10 +2034,12 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       void refreshParticipation(current.articleId)
         .then(() => patchCurrent(current!.articleId))
         .catch(() => {})
+      startLive(current.articleId)
     }
   }
 
   function onHide(): void {
+    stopLive()
     flushSeen()
     void flushViews()
     void flushBehaviors()
@@ -2003,6 +2049,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
 
   function onUnload(): void {
     destroyed = true
+    stopLive()
     stopPoll()
     if (viewTimer !== null) clearTimeout(viewTimer)
     viewTimer = null
