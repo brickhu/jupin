@@ -46,7 +46,8 @@ import { formatScore, plainWordsOf } from '@jushuo/shared'
 import { syllablePartsOfWord, type SyllablePart } from '../../lib/syllable-view'
 
 import { navPadTop } from '../../lib/nav'
-import { stopVoice } from '../../lib/audio/webaudio'
+import { stopVoice, webAudioStatus } from '../../lib/audio/webaudio'
+import { isAudioPlaying } from '../../lib/audio/play'
 import {
   pause,
   playTrack,
@@ -321,6 +322,8 @@ function newScratch() {
     /** 上一帧的播放状态 / 曲目（用来只在"翻转"时抛事件） */
     lastStatus: 'idle' as string,
     lastArticle: '',
+    /** 上一帧的播放位置（判断"状态说 paused、但位置还在走"） */
+    lastPosMs: -1,
     /** 上一次已经推给页面的主题（配色没变就不重复抛） */
     lastTheme: '',
     /** 正在等外部回包的那一句（换页后 state='loading' 的那一句） */
@@ -632,7 +635,24 @@ Component({
         if (s.destroyed) return
         const st = playerState()
         const cur = s.item
-        const playing = st.status === 'playing' && !!cur && cur.articleId === st.articleId
+        const pos = Number(st.positionMs) || 0
+        const advanced = s.lastPosMs >= 0 && pos > s.lastPosMs + 1
+        s.lastPosMs = pos
+        /**
+         * ⚠️ 真机上会出现"声音在放、状态却是 paused"（见上面的订阅注释）。
+         *   用引擎/WebAudio 的播放状态 + 位置是否推进来兜底；
+         *   只信 st.status 会在这种机型上把 activeWord 每 50ms 清成 -1，
+         *   表现就是逐词高亮/动画完全失效。
+         */
+        const engineAudible = (() => {
+          try {
+            return isAudioPlaying() || webAudioStatus() === 'playing'
+          } catch {
+            return false
+          }
+        })()
+        const audible = st.status === 'playing' || engineAudible || (st.status === 'paused' && advanced)
+        const playing = audible && !!cur && cur.articleId === st.articleId
         const patch: Record<string, unknown> = {}
         if (this.data.playing !== playing) patch.playing = playing
         /**
@@ -675,11 +695,7 @@ Component({
         }
         if (playing && cur) {
           const word = this.wordIndexAt(cur, st.positionMs)
-          if (this.data.activeWord !== word) {
-            patch.activeWord = word
-            /** [diag] 临时：确认高亮与音频位置到底差在哪 */
-            console.info('[diag] word pos=' + Math.round(st.positionMs) + ' idx=' + word + ' start=' + (cur.timing?.starts?.[word] ?? -1) + ' n=' + cur.words.length)
-          }
+          if (this.data.activeWord !== word) patch.activeWord = word
           const level = Math.max(0, Math.min(1, Number(st.level) || 0))
           /**
            * ⭐ **亮度量化到 0.05**（用户 2026-12-07：降低 setData 频率）。
@@ -1109,6 +1125,7 @@ Component({
       /** ⭐ "换了一句"由 `applyBrowsing` 在覆盖 `scratch.item` 之前判定（见那里的说明） */
       const changedArticle = s.articleChanged
       s.articleChanged = false
+      if (changedArticle) s.lastPosMs = -1
       /**
        * ⚠️⚠️ **不要用"整条数组替换"来更新这一屏**（用户 2026-12-06：词块抖动两次）。
        *    `setData({ slides: list })` 会让 swiper 里所有 `swiper-item` 重新渲染 ——

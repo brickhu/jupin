@@ -319,6 +319,8 @@
  */
 .sl-word-read {
   animation: sl-word-read-in 120ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
 }
 @keyframes sl-word-read-in {
   0% {
