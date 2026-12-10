@@ -130,8 +130,6 @@
             </view>
           </view>
         </view>
-        <!-- ⭐ 封面署名（只在浏览态画；点击无跳转，纯信息） -->
-        <text wx:if="{{phase === 'idle' && item.coverCredit}}" class="sl-cover-credit">{{item.coverCredit}}</text>
       </view>
     </swiper-item>
   </swiper>

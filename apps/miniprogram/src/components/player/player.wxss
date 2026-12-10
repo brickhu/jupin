@@ -1078,8 +1078,3 @@
 .sl-cover-veil.sl-cover-on { opacity: 0.8; }
 .sl-cover-edge.sl-cover-on { opacity: 1; }
 
-/* 署名：跟随统一前景色，不写死白色 */
-.sl-cover-credit {
-  position: absolute; right: 24rpx; bottom: 160rpx;
-  font-size: 20rpx; color: var(--tk-page-on-50, rgba(19,19,17,0.5));
-}
