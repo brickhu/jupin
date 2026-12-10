@@ -387,7 +387,7 @@ Component({
     activeWord: -1,
     /** 原声渐变光的亮度（0–1）与三团颜色 */
     npLevel: 0.55,
-    /** ⭐ 有封面时，背景图随响度轻微放大（1.00–1.045）；遮罩不缩放 */
+    /** ⭐ 有封面时，背景图随响度放大（1.00–1.08）；遮罩不缩放 */
     coverScale: 1,
     /** ⭐ 当前句有封面 ⇒ 隐藏底部三原色光，改用背景图呼吸 */
     coverBackdrop: false,
@@ -681,8 +681,8 @@ Component({
           const np = level > 0 ? Math.round(Math.sqrt(level) * 20) / 20 : 0
           if (this.data.npLevel !== np) {
             patch.npLevel = np
-            /** ⭐ 响度 → 背景图 scale；量化到 0.002，避免每 100ms 抖动 */
-            const scale = np > 0 ? Math.round((1 + np * 0.045) * 500) / 500 : 1
+            /** ⭐ 响度 → 背景图 scale；过渡交给 CSS，值只量化到 0.001 避免无意义重排 */
+            const scale = np > 0 ? Math.round((1 + np * 0.08) * 1000) / 1000 : 1
             if (this.data.coverScale !== scale) patch.coverScale = scale
           }
           const breath = !(cur.timing && cur.timing.levels.length > 0)

@@ -1058,7 +1058,8 @@
   position: absolute; top: 0; right: 0; bottom: 0; left: 0;
   width: 100%; height: 100%;
   transform-origin: center;
-  transition: transform 0.12s linear, opacity 0.5s ease;
+  /** ⭐ 响度变化要“追”上去，不能一帧跳过去 */
+  transition: transform 0.35s cubic-bezier(0.22, 0.8, 0.28, 1), opacity 0.5s ease;
   /** ⭐ 全站封面统一降饱和到 50%：压住图库图的"俗艳感" */
   /** ⭐ 整体轻微模糊 + 降饱和：图库图不抢正文，也不至于糊成一片 */
   filter: saturate(50%) blur(1px);
