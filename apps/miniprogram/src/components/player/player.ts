@@ -108,7 +108,7 @@ interface Slide {
   avaItems: (string | null)[]
   /** 每个槽位的头像解码完了没有（CSS 淡入用） */
   avaLoaded: boolean[]
-  /** 「N 人朗读」文案（空 = 还没拉到人数） */
+  /** 「N人读」文案（空 = 还没拉到人数） */
   peopleText: string
   score: number
   scoreText: string
@@ -1263,7 +1263,7 @@ Component({
       const avaItems: (string | null)[] = Array.from({ length: len }, (_, i) => avatars[i] ?? null)
       const avaLoaded = avaItems.map((u) => !!u && this.data.scratch.avaLoadedUrls[u] === true)
       const best = info.mine.bestScore
-      const peopleText = typeof participants === 'number' ? participants + ' 人朗读' : ''
+      const peopleText = typeof participants === 'number' ? participants + '人读' : ''
       const rank = info.mine.rank ?? 0
       return {
         kind: 'story',
@@ -1884,7 +1884,7 @@ Component({
       this.emitStateChange({ kind: 'detail', articleId: info.articleId })
     },
 
-    /** ⭐ 点「N 人朗读」/名次 ⇒ 停原声、把"看哪一句的榜单"报出去（导航归页面） */
+    /** ⭐ 点「N人读」/名次 ⇒ 停原声、把"看哪一句的榜单"报出去（导航归页面） */
     onOpenBoard(): void {
       const info = this.data.scratch.item
       if (!info || info.ending) return

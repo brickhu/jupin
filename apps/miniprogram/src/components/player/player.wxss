@@ -340,7 +340,7 @@
 }
 
 /* ⭐ 操作按钮下方：难度 + 参与人数 */
-/* ⭐ 译文下面一行：左 = 头像堆叠 + 「N 人朗读」+ ›；右 = 收藏 / 分享 */
+/* ⭐ 译文下面一行：左 = 头像堆叠 + 「N人读」+ ›；右 = 收藏 / 分享 */
 .sl-foot {
   margin-top: 20rpx;
   display: flex;
@@ -361,12 +361,12 @@
    */
   display: flex;
   align-items: center;
-  height: 40rpx;
+  height: 32rpx;
   flex: none;
 }
 /*
  * 头像槽位：**骨架底 + 头像层**（用户 2026-12-06）
- *   .sl-ava-w   固定 40rpx 的圆槽（重叠量在这里，图与骨架共用）
+ *   .sl-ava-w   固定 32rpx 的圆槽（重叠量在这里，图与骨架共用）
  *   .sl-ava-ph  骨架：和头像**一样大**的浅色圆（图片没到 / 加载失败时露出来的就是它）
  *   .sl-ava-img 头像层：绝对定位盖在骨架上，加载完才可见
  * ⚠️ 骨架不要用虚线：远景里虚线会看成"空位提示"，而这里只是"正在加载"。
@@ -378,11 +378,14 @@
    */
   z-index: 0;
   position: relative;
-  width: 40rpx;
-  height: 40rpx;
+  box-sizing: border-box;
+  /** 16px × 16px（设计稿按 1px = 2rpx 换算） */
+  width: 32rpx;
+  height: 32rpx;
   flex: none;
   border-radius: 999rpx;
-  margin-left: -10rpx;
+  /** 头像之间 -6px（= -12rpx），负重叠 */
+  margin-left: -12rpx;
   border: 2rpx solid rgba(255, 255, 255, 0.35);
   overflow: hidden;
   background: rgba(255, 255, 255, 0.08);
@@ -441,7 +444,7 @@
   opacity: 1;
 }
 /**
- * ⭐ **「N 人朗读」与底部提示（滑动切句…）必须同字号**（用户 2026-12-08）：
+ * ⭐ **「N人读」与底部提示（滑动切句…）必须同字号**（用户 2026-12-08）：
  *    两处都在屏幕上同时可见，字号一旦不一致整屏就会显得不齐。
  * ⇒ 只在这里定义一次，底部提示那条规则不再重复写 font-size（见 .dock-hint）。
  */
@@ -868,7 +871,7 @@
   min-height: 32rpx;
   margin-top: 24rpx;
   text-align: center;
-  /* ⚠️ 字号不在这里写：与「N 人朗读」共用同一条规则（见文件上方 .sl-people-t, .dock-hint） */
+  /* ⚠️ 字号不在这里写：与「N人读」共用同一条规则（见文件上方 .sl-people-t, .dock-hint） */
   line-height: 32rpx;
   opacity: 0.5;
 }

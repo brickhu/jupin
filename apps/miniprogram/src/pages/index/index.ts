@@ -944,7 +944,7 @@ Page({
     this.onCloseCategory()
     wx.showModal({
       title: '用户排行榜',
-      content: '全站排行榜即将上线；现在可以先点句子卡片上的「N 人朗读」看本句排名。',
+      content: '全站排行榜即将上线；现在可以先点句子卡片上的「N人读」看本句排名。',
       showCancel: false,
       confirmText: '知道了',
     })

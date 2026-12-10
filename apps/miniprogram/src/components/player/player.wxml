@@ -111,7 +111,7 @@
                 class="sl-trans sl-ipa {{phase === 'recording' || phase === 'recorded' ? 'ipa-on' : 'ipa-off'}}"
                 style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">{{activeIpa}}</text>
 
-          <!-- ⭐ 译文下面一行：左 = 头像堆叠 + 「N 人朗读」+ ›；右 = 收藏 / 分享 -->
+          <!-- ⭐ 译文下面一行：左 = 头像堆叠 + 「N人读」+ ›；右 = 收藏 / 分享 -->
           <view wx:if="{{phase === 'idle' && !item.loading && index === cur}}" class="sl-foot" style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">
             <view class="sl-people" catchtap="onOpenBoard">
               <!-- 头像槽位：骨架一直垫在下面，头像加载完盖上去（不会因为人数晚到而跳） -->
