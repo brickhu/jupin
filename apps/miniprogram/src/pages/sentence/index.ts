@@ -98,7 +98,7 @@ Page({
     const challenge = String(this.data.challenge ?? '').trim()
     const text = String(this.data.text ?? '').trim()
     const subject = challenge || text
-    return subject ? '听读挑战: ' + subject : '听读挑战'
+    return subject ? '「🔊听读挑战」：' + subject : '「🔊听读挑战」'
   },
 
   onRetry() {
