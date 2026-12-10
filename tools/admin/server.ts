@@ -617,7 +617,7 @@ const ID_HEX = '[0-9a-f]{' + ARTICLE_ID_LENGTH + '}'
 const RE_ARTICLE = new RegExp('^/api/articles/([A-Za-z0-9_-]{4,64})$')
 /** ⭐ 单句「重新生成标准音」（`POST /api/articles/<id>/audio`）—— 改了念法档位之后用 */
 const RE_REGEN_AUDIO = new RegExp('^/api/articles/([A-Za-z0-9_-]{4,64})/audio$')
-const RE_AUDIO = new RegExp('^/api/audio/(' + ID_HEX + ')\\.mp3$')
+const RE_AUDIO = new RegExp('^/api/audio/(' + ID_HEX + ')(\\.uk)?\\.mp3$')
 /** ⭐ 封面字节：/api/cover/<id>.jpg 与 /api/cover/<id>.thumb.jpg（管理台预览用） */
 const RE_COVER = new RegExp('^/api/cover/([A-Za-z0-9_-]{4,64})(\\.thumb)?\\.jpg$')
 /** ⭐ 手工换封面：管理台把 multipart 原样转给服务端（它才有 ADMIN_TOKEN + 对象存储） */
@@ -1515,7 +1515,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   const audio = RE_AUDIO.exec(path)
   if (audio) {
     const id = audio[1]!
-    const abs = resolve(ROOT, 'content/audio', id + '.mp3')
+    const isUk = audio[2] === '.uk'
+    const suffix = isUk ? '.uk.mp3' : '.mp3'
+    const abs = resolve(ROOT, 'content/audio', id + suffix)
     /**
      * ⭐⭐ **本机优先；本机没有就回源到服务端** ✗（⭐ 2026-10-09 补 ✓）
      *
@@ -1532,7 +1534,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const base = serverUrlOf(S.env)
     if (base) {
       try {
-        const upstream = await fetch(base + '/media/articles/' + id + '.mp3')
+        const upstream = await fetch(base + '/media/articles/' + id + suffix)
         if (upstream.ok) {
           const buf = Buffer.from(await upstream.arrayBuffer())
           res.writeHead(200, {

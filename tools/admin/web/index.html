@@ -76,9 +76,19 @@
                ⚠️ 内部一律 currentColor + 透明度 —— 与小程序 submission-card / arena-card 同一条约定 -->
           <div id="dt-card" class="read-card">
             <p id="dt-text" class="read-text"></p>
-            <div class="read-actions">
-              <button type="button" id="dt-play" class="read-play">▶ 播放</button>
-              <span id="dt-time" class="read-time">0:00 / 0:00</span>
+            <div class="read-audios">
+              <div class="read-audio">
+                <span class="read-audio-name">美音 · Abby</span>
+                <button type="button" class="read-play" data-audio-play="us">▶ 播放</button>
+                <span class="read-time" data-audio-time="us">0:00 / 0:00</span>
+                <audio data-audio="us" preload="metadata"></audio>
+              </div>
+              <div class="read-audio">
+                <span class="read-audio-name">英音 · Eric</span>
+                <button type="button" class="read-play" data-audio-play="uk">▶ 播放</button>
+                <span class="read-time" data-audio-time="uk">0:00 / 0:00</span>
+                <audio data-audio="uk" preload="metadata"></audio>
+              </div>
             </div>
           </div>
 
@@ -160,7 +170,6 @@
             <button type="button" id="dt-restore" class="ghost" hidden>恢复</button>
             <button type="button" id="dt-update" class="primary" disabled>更新</button>
           </div>
-          <audio id="dt-audio" preload="metadata"></audio>
         </article>
       </section>
 

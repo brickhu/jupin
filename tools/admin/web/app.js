@@ -665,10 +665,12 @@ function fillDetail(d) {
   }
   renderDetailValues(d)
 
-  const a = $("#dt-audio")
-  a.src = "/api/audio/" + d.id + ".mp3?t=" + Date.now()
+  document.querySelectorAll("audio[data-audio]").forEach(function (a) {
+    const suffix = a.getAttribute("data-audio") === "uk" ? ".uk.mp3" : ".mp3"
+    a.src = "/api/audio/" + d.id + suffix + "?t=" + Date.now()
+    a.load()
+  })
   renderDetailPlay()
-  renderDetailTime()
   renderUpdateButton()
 
   const tip = $("#dt-draft-tip")
@@ -1064,27 +1066,38 @@ function restoreArticle() {
 $("#dt-update").addEventListener("click", function () { updateArticle() })
 $("#dt-restore").addEventListener("click", function () { restoreArticle() })
 
-/* ---- 朗读卡里的整句播放按钮 ---- */
+/* ---- 朗读卡里的整句播放：美音 / 英音并列 ---- */
 
 function fmtSec(s) {
   if (!isFinite(s) || s < 0) s = 0
   return Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0")
 }
 
+function audioOf(accent) {
+  return document.querySelector('audio[data-audio="' + accent + '"]')
+}
+
 function renderDetailPlay() {
-  $("#dt-play").textContent = $("#dt-audio").paused ? "▶ 播放" : "⏸ 暂停"
+  document.querySelectorAll("[data-audio-play]").forEach(function (btn) {
+    const accent = btn.getAttribute("data-audio-play")
+    const a = audioOf(accent)
+    btn.textContent = a && !a.paused ? "⏸ 暂停" : "▶ 播放"
+  })
 }
 
-function renderDetailTime() {
-  const a = $("#dt-audio")
-  $("#dt-time").textContent = fmtSec(a.currentTime) + " / " + fmtSec(a.duration)
+function renderDetailTime(accent) {
+  const a = audioOf(accent)
+  const el = document.querySelector('[data-audio-time="' + accent + '"]')
+  if (a && el) el.textContent = fmtSec(a.currentTime) + " / " + fmtSec(a.duration)
 }
 
-
-async function toggleDetailPlay() {
-  const a = $("#dt-audio")
-  if (!a.getAttribute("src")) return
+async function toggleDetailPlay(accent) {
+  const a = audioOf(accent)
+  if (!a || !a.getAttribute("src")) return
   if (!a.paused) { a.pause(); return }
+  document.querySelectorAll("audio[data-audio]").forEach(function (other) {
+    if (other !== a) other.pause()
+  })
   try {
     await a.play()
   } catch (e) {
@@ -1093,7 +1106,18 @@ async function toggleDetailPlay() {
   renderDetailPlay()
 }
 
-$("#dt-play").addEventListener("click", function () { toggleDetailPlay() })
+document.querySelectorAll("[data-audio-play]").forEach(function (btn) {
+  btn.addEventListener("click", function () { toggleDetailPlay(btn.getAttribute("data-audio-play")) })
+})
+
+document.querySelectorAll("audio[data-audio]").forEach(function (a) {
+  const accent = a.getAttribute("data-audio")
+  a.addEventListener("play", renderDetailPlay)
+  a.addEventListener("pause", renderDetailPlay)
+  a.addEventListener("ended", function () { renderDetailPlay(); renderDetailTime(accent) })
+  a.addEventListener("timeupdate", function () { renderDetailTime(accent) })
+  a.addEventListener("loadedmetadata", function () { renderDetailTime(accent) })
+})
 
 /**
  * ⭐ 手工换封面：默认由 covers:fetch 选一张，编辑不满意时可上传或贴 URL。

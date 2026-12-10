@@ -333,3 +333,15 @@ audio { width: 100%; margin-top: 6px; }
 .cover-dd { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .cover-edit { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .cover-edit input[type="url"] { width: 280px; max-width: 100%; }
+
+/* ⭐ 朗读卡：美音 / 英音两路并列试听 */
+.read-audios { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.read-audio {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 10px 6px 12px;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 12px;
+}
+.read-audio-name { font-size: 12px; opacity: .65; white-space: nowrap; }
+.read-audio .read-play { padding: 6px 12px; font-size: 12px; }
+.read-audio .read-time { min-width: 82px; text-align: right; }
