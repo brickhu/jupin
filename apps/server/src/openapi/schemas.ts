@@ -614,6 +614,7 @@ export const LeaderboardRowSchema = z
 export const SubmitResponseSchema = z
   .object({
     score: z.number(),
+    engine: z.enum(['xfyun', 'youdao', 'mock']).nullable().optional(),
     parts: ScorePartsSchema.optional(),
     text: z.string().optional(),
     durationMs: z.number().optional(),

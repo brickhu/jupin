@@ -98,6 +98,7 @@ export async function describe(
 
   const result: SubmitResponse = {
     score: scoreNum,
+    engine: (row.engine as SubmitResponse['engine']) ?? null,
     rank: rankInfo.rank,
     participantCount: rankInfo.participantCount,
     gapToPrev: rankInfo.gapToPrev,

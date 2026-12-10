@@ -36,13 +36,31 @@
     <text wx:if="{{hint}}" class="block mt-4 text-center text-[24rpx] text-page-on_50">{{hint}}</text>
 
     <!-- -- 给改代码的人 --
-      引擎全量反馈（默认收起）——
-      这里**原样**展示引擎返回的 XML，不做任何美化/筛选：它的用途是"看清楚引擎到底给了什么"，
-      折行、分行都由 <text> 的 pre-wrap 负责，别在 JS 里再拼一遍字符串（那就成了第二份数据）。
+      评测明细：先给人看的模型名 + 四项数值 + 总分；
+      原始 XML/JSON 收在「原始返回（开发者）」里，默认收起。
     -->
     <view class="mt-10">
+      <!-- -- 给改代码的人 --
+        人看得懂的评测明细：实际模型 + 四个分项的数值 + 总分。
+        ⚠️ 下面这里**不是**原始 XML/JSON；原始返回收在后面的「开发者」入口里。
+      -->
+      <view class="rounded-2 bg-surface p-4">
+        <view class="flex items-center justify-between">
+          <text class="text-[24rpx] text-page-on_60">实际调用</text>
+          <text class="text-[24rpx] text-page-on">{{engineLabel}}</text>
+        </view>
+        <view wx:for="{{dims}}" wx:key="key" class="flex items-center justify-between mt-2">
+          <text class="text-[24rpx] text-page-on_60">{{item.label}}</text>
+          <text class="text-[28rpx] text-page-on">{{item.value}}</text>
+        </view>
+        <view class="flex items-center justify-between mt-3 pt-3 border-t-2 border-solid border-surface-strong">
+          <text class="text-[24rpx] text-page-on_60">总分</text>
+          <text class="text-[28rpx] font-600 text-page-on">{{scoreText}}</text>
+        </view>
+      </view>
+
       <view class="flex items-center justify-between py-3" bindtap="onToggleEngine">
-        <text class="text-[24rpx] text-page-on_60">引擎全量反馈（讯飞原始返回）</text>
+        <text class="text-[24rpx] text-page-on_40">原始返回（开发者）</text>
         <text class="text-[22rpx] text-page-on_40">{{engOpen ? '收起' : '展开'}}</text>
       </view>
       <scroll-view wx:if="{{engOpen}}" scroll-y class="er-raw">

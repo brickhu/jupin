@@ -155,8 +155,10 @@ export interface CheckSheetData {
   wordViews: { i: number; text: string; cls: string }[]
   /** ⭐ 逐词**明细**（音节 / 音素全量）—— 结果页点词展开；灌的是引擎的原始字段 */
   words: CheckWord[]
-  /** ⭐ 引擎**原始返回**（讯飞 XML）—— 结果页尾部的「全量反馈」 */
+  /** ⭐ 引擎**原始返回**（讯飞 XML / 有道 JSON）—— 结果页尾部的「全量反馈」 */
   engineRaw: string
+  /** ⭐ 这一把实际调用的引擎（xfyun / youdao / mock） */
+  engine: 'xfyun' | 'youdao' | 'mock' | null
   btnText: string
   hint: string
   busy: boolean
@@ -1465,6 +1467,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         phones: Array.isArray(w.phones) ? w.phones : [],
       })),
       engineRaw: String(r.engineRaw ?? ''),
+      engine: (r.engine as CheckSheetData['engine']) ?? null,
       btnText,
       hint,
       busy: false,

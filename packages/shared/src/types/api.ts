@@ -189,6 +189,11 @@ export interface SubmitResponse {
   /** 云端权威分 0–100 */
   score: number
   /**
+   * ⭐ 这一把实际调用的评测引擎。
+   * 结果页的「评测明细」要显示真实模型名；老数据可能为 null。
+   */
+  engine?: 'xfyun' | 'youdao' | 'mock' | null
+  /**
    * ⭐ **我们自己那套打分的分项明细** —— 结果页的「评分详情」显示的就是它。
    *
    * ⚠️ 不要拿引擎那四维（accuracy/fluency/standard/integrity）当详情：

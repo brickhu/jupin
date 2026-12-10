@@ -98,6 +98,7 @@ function blankCheckPanel(): CheckSheetData {
     wordViews: [],
     words: [],
     engineRaw: '',
+    engine: null,
     btnText: '',
     hint: '',
     busy: false,

@@ -74,6 +74,14 @@ interface Internals {
   channel: PageChannel | null
 }
 
+/** 结果页显示的模型名（人看得懂；不显示 xfyun/youdao 这种内部代号） */
+function engineLabelOf(engine: string | null | undefined): string {
+  if (engine === 'youdao') return '有道语音评测 · iseapi'
+  if (engine === 'xfyun') return '讯飞语音评测 · ISE'
+  if (engine === 'mock') return 'Mock 测试引擎'
+  return '未知引擎（历史数据）'
+}
+
 function priv(ctx: unknown): Internals {
   const p = ctx as { channel?: PageChannel | null }
   if (p.channel === undefined || p.channel === null) p.channel = null
@@ -108,8 +116,10 @@ Page({
     wordViews: [] as WordView[],
     /** ⭐ 逐词明细（音节 / 音素）—— 点词展开；与 wordViews 同源同序 */
     words: [] as CheckWord[],
-    /** ⭐ 引擎原始返回（XML）—— 页面尾部「全量反馈」 */
+    /** ⭐ 引擎原始返回（XML / JSON）—— 页面尾部「原始返回」 */
     engineRaw: '',
+    /** ⭐ 实际调用的模型名（人看得懂） */
+    engineLabel: '未知引擎（历史数据）',
     /** 引擎原始返回是否展开 */
     engOpen: false,
     /** 正在看的那个词（null = 抽屉收起） */
@@ -137,7 +147,11 @@ Page({
     priv(this).channel = raw as PageChannel
     raw.on('data', (payload: unknown) => {
       if (!payload || typeof payload !== 'object') return
-      this.setData(viewPatch(payload as Partial<CheckSheetData>))
+      const p = payload as Partial<CheckSheetData>
+      this.setData({
+        ...viewPatch(p),
+        engineLabel: engineLabelOf(p.engine),
+      })
     })
     raw.on('done', (result: unknown) => this.onDone(result))
   },
