@@ -462,14 +462,15 @@ export function drawShareCard(
    *    上下各留一半，不再各自卡底边 56 —— 中线对齐优先。
    */
   const qrCenterY = qrY + QR_SIZE / 2
-  const leftGroupH = FOOTER_LH * 2 + 12 + ARROW_H
+  const leftGroupH = FOOTER_LH * 2 + 16 + ARROW_H
   const leftGroupTop = qrCenterY - leftGroupH / 2
   const footer1Y = leftGroupTop
   const footer2Y = footer1Y + FOOTER_LH
-  const arrowY = footer2Y + FOOTER_LH + 12
+  const arrowY = footer2Y + FOOTER_LH + 16
   setFont(ctx, FOOTER_FONT, FONT_FAMILY)
   ctx.fillStyle = model.fg
-  ctx.globalAlpha = 1
+  /** 底部文案 50% 透明度 */
+  ctx.globalAlpha = 0.5
   ctx.textAlign = 'left'
   ctx.textBaseline = 'top'
   const footer = Array.isArray(model.footer) ? model.footer : []

@@ -137,9 +137,10 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
 
     /** 左侧整组（两行文案 + 箭头）中心 = 二维码中心 960 */
     const f1 = texts.find((t) => t.text === '听读英文金句，')
-    expect(f1?.y).toBe(911)
-    expect((f1?.y ?? 0) + 49).toBe(960)
-    /** 箭头 50% 不透明度 */
+    expect(f1?.y).toBe(909)
+    expect((f1?.y ?? 0) + 51).toBe(960)
+    /** 底部文案 / 箭头都是 50% 不透明度 */
+    expect(f1?.alpha).toBe(0.5)
     expect(strokes.some((s) => s.alpha === 0.5)).toBe(true)
   })
 
