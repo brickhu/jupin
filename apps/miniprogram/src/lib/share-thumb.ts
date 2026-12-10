@@ -162,7 +162,7 @@ export async function buildShareThumb(text: string, key = '', coverUrl = ''): Pr
   }
 
   /**
-   * ⭐ 底部：左边「英语听读，挑战上榜 →」，右边麦克风，水平中线对齐。
+   * ⭐ 底部：左边「金句听读，挑战上榜 →」，右边麦克风，水平中线对齐。
    *    不再画头像堆栈 / N人读。
    */
   const bottom = 64
@@ -172,7 +172,7 @@ export async function buildShareThumb(text: string, key = '', coverUrl = ''): Pr
   ctx.textBaseline = 'middle'
   ctx.fillStyle = 'rgba(0,0,0,0.6)'
   ctx.font = '28px ' + FONT
-  ctx.fillText('英语听读，挑战上榜 →', TEXT_PAD_X, centerY)
+  ctx.fillText('金句听读，挑战上榜 →', TEXT_PAD_X, centerY)
   ctx.fillStyle = FG
   ctx.textBaseline = 'top'
   if (mic) {
