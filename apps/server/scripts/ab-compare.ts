@@ -91,7 +91,8 @@ async function main() {
           overall: y.overall, integrity: y.integrity, fluency: y.fluency, pronunciation: y.pronunciation, speed: y.speed,
           words: (y.words ?? []).map((w: any) => ({
             word: w.word, score: w.pronunciation, ipa: w.IPA,
-            phonemes: (w.phonemes ?? []).map((p: any) => ({ p: p.phoneme, judge: p.judge, cal: p.calibration, prom: p.prominence })),
+            start: w.start, end: w.end,
+            phonemes: (w.phonemes ?? []).map((p: any) => ({ p: p.phoneme, judge: p.judge, cal: p.calibration, prom: p.prominence, start: p.start, end: p.end })),
           })),
         }
       } catch (e) { rec.youdaoError = (e as Error).message }

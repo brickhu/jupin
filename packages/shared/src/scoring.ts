@@ -1,10 +1,12 @@
 /**
  * ⭐ 一句话的总分（2026-12-10 定）：
  *
- *   发音 0.6  +  流利 0.2  +  词汇 0.1  +  完整 0.1
+ *   发音 0.6  +  流利 0.2  +  词汇 0.2
+ *   最后 × 完整度
  *
- * · 发音 / 流利 / 完整：直接取引擎的句子级 accuracy / fluency / integrity；
- * · 词汇：所有单词分数之和 / 单词数（不是绿词率，绿词率只做并列排序键）；
+ * · 发音 / 流利：直接取引擎的句子级 accuracy / fluency；
+ * · 词汇：所有单词分数之和 / 参考词数；
+ * · 完整度：读到的词数 / 参考词数（0–100，最后当乘数）；
  * · 原始分保留 **5 位小数**（给排行榜拉开并列），展示时统一 1 位。
  *
  * ⚠️ 纯函数、零依赖：这类规则最容易错在边界上，必须能在 Node 里逐条钉住
@@ -17,10 +19,8 @@ export const SCORE_WEIGHTS = {
   accuracy: 0.6,
   /** 流利 = 引擎 fluency_score / 有道 fluency */
   fluency: 0.2,
-  /** 词汇 = 所有词分之和 / 词数 */
-  vocabulary: 0.1,
-  /** 完整 = 引擎 integrity_score / 有道 integrity */
-  completeness: 0.1,
+  /** 词汇 = 所有词分之和 / 参考词数 */
+  vocabulary: 0.2,
 } as const
 
 /** 判定「长停顿」的阈值（毫秒）—— 单个句子内部，词间超过它就是一次卡顿 */
@@ -44,6 +44,11 @@ export interface SentenceSignals {
   longGapCount?: number
   /** 最长的一次词间停顿（毫秒） */
   longestGapMs?: number
+  /**
+   * 参考文本的词数 —— 有道返回的 words 可能不含漏读词，
+   * 必须由调用方传入参考词数，否则“少读”会被平均掉。
+   */
+  referenceWordCount?: number
 }
 
 /**
@@ -55,10 +60,11 @@ export type ScoreParts = Omit<ScoreBreakdown, 'score'>
 export interface ScoreBreakdown {
   /** 最终分（0–100，原始值保留 5 位小数） */
   score: number
-  /** 四个计分项，各自 0–100 —— 给诊断/展示用 */
+  /** 三个计分项，各自 0–100 —— 给诊断/展示用 */
   accuracy: number
   fluency: number
   vocabulary: number
+  /** 完整度（0–100）—— 最后作为乘数，不是加权项 */
   completeness: number
   /** 最差的那个词 —— 只给诊断用，不参与加权 */
   weakness: number
@@ -101,22 +107,32 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
   const greenRatio = green / scores.length
 
   /**
-   * 四个计分项：
-   * · accuracy / fluency / completeness 直接取引擎的句子级；
-   * · vocabulary 是**词分均值**（sum / 词数），不是绿词率。
+   * 三个计分项 + 一个乘数：
+   * · accuracy / fluency 直接取引擎的句子级；
+   * · vocabulary 是**词分均值**（sum / 词数），不是绿词率；
+   * · completeness 是**覆盖率**，最后乘到总分上。
    * 缺引擎字段时用词均值兜底，避免把「没拿到」当成 0 分。
    */
   const accuracy = clamp100(signals.accuracy ?? mean)
   const fluency = clamp100(signals.fluency ?? mean)
   const vocabulary = clamp100(mean)
-  const completeness = clamp100(signals.integrity ?? 100)
 
-  const score = clamp100(
+  /**
+   * 完整度 = 真正读到的词 / 参考词数。
+   * ⚠️ 有道返回的 words 可能不包含漏读词，所以优先用调用方传的 referenceWordCount；
+   *    没传时退回 words.length（讯飞会把 omission 也放进 words，且带 dp）。
+   */
+  const readWords = words.filter((w) => w.dp !== 'omission').length
+  const referenceWords = Math.max(1, signals.referenceWordCount ?? words.length)
+  const coverage = Math.max(0, Math.min(1, readWords / referenceWords))
+  const completeness = clamp100(coverage * 100)
+
+  const base = clamp100(
     SCORE_WEIGHTS.accuracy * accuracy +
       SCORE_WEIGHTS.fluency * fluency +
-      SCORE_WEIGHTS.vocabulary * vocabulary +
-      SCORE_WEIGHTS.completeness * completeness,
+      SCORE_WEIGHTS.vocabulary * vocabulary,
   )
+  const score = clamp100(base * coverage)
 
   return {
     score: round5(score),

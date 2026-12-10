@@ -19,40 +19,51 @@ import {
 const w = (score: number, dp?: 'omission' | 'mispronunciation' | 'insertion' | 'repetition') => ({ score, ...(dp ? { dp } : {}) })
 const same = (score: number, n: number) => Array.from({ length: n }, () => w(score))
 
-describe('scoreSentence —— 发音 0.6 / 流利 0.2 / 词汇 0.1 / 完整 0.1', () => {
+describe('scoreSentence —— 发音 0.6 / 流利 0.2 / 词汇 0.2 × 完整度', () => {
   it('没有词 → null（调用方退回引擎总分，不要给 0 分）', () => {
     expect(sentenceScore([])).toBeNull()
   })
 
-  it('⭐ 发音/流利/完整取引擎；词汇取词分均值', () => {
+  it('⭐ 发音/流利取引擎；词汇取词分均值；完整度取覆盖率', () => {
     const r = scoreSentence([w(90), w(80), w(70)], { accuracy: 88, fluency: 77, standard: 66, integrity: 55 })
     expect(r?.accuracy).toBe(88)
     expect(r?.fluency).toBe(77)
-    expect(r?.completeness).toBe(55)
     expect(r?.vocabulary).toBe(80)
+    // 3 个词都读到了（没有 omission），完整度是 100，不看 integrity 55
+    expect(r?.completeness).toBe(100)
   })
 
-  it('⭐ 权重：发音 60 / 流利 20 / 词汇 10 / 完整 10，和为 1', () => {
+  it('⭐ 权重：发音 60 / 流利 20 / 词汇 20，和为 1；完整度是乘数', () => {
     expect(SCORE_WEIGHTS.accuracy).toBe(0.6)
     expect(SCORE_WEIGHTS.fluency).toBe(0.2)
-    expect(SCORE_WEIGHTS.vocabulary).toBe(0.1)
-    expect(SCORE_WEIGHTS.completeness).toBe(0.1)
-    expect(SCORE_WEIGHTS.accuracy + SCORE_WEIGHTS.fluency + SCORE_WEIGHTS.vocabulary + SCORE_WEIGHTS.completeness).toBeCloseTo(1, 8)
+    expect(SCORE_WEIGHTS.vocabulary).toBe(0.2)
+    expect(SCORE_WEIGHTS.accuracy + SCORE_WEIGHTS.fluency + SCORE_WEIGHTS.vocabulary).toBeCloseTo(1, 8)
+    expect('completeness' in SCORE_WEIGHTS).toBe(false)
   })
 
-  it('⭐ 加权算例：60×发音 + 20×流利 + 10×词汇 + 10×完整', () => {
+  it('⭐ 加权算例：60×发音 + 20×流利 + 20×词汇，再乘完整度', () => {
     const r = scoreSentence(same(50, 5), { accuracy: 100, fluency: 50, integrity: 100 })
-    // 0.6×100 + 0.2×50 + 0.1×50 + 0.1×100 = 60 + 10 + 5 + 10 = 85
-    expect(r?.score).toBe(85)
+    // 0.6×100 + 0.2×50 + 0.2×50 = 60 + 10 + 10 = 80；5 个词全读到 ⇒ ×1
+    expect(r?.score).toBe(80)
   })
 
-  it('⭐⭐ 词级分布通过「词汇」进入总分（不再是完全无关）', () => {
+  it('⭐⭐ 词级分布通过「词汇」进入总分', () => {
     const dims = { accuracy: 80, fluency: 80, integrity: 100 }
     const flat = scoreSentence(same(80, 10), dims)
     const spiky = scoreSentence([...same(95, 9), w(20)], dims)
-    // 词汇 80 vs 87.5，差 7.5 × 0.1 = 0.75
+    // 词汇 80 vs 87.5，差 7.5 × 0.2 = 1.5
     expect(spiky?.score).toBeGreaterThan(flat?.score ?? 0)
-    expect((spiky?.score ?? 0) - (flat?.score ?? 0)).toBeCloseTo(0.75, 5)
+    expect((spiky?.score ?? 0) - (flat?.score ?? 0)).toBeCloseTo(1.5, 5)
+  })
+
+  it('⭐⭐ 少读一个词：完整度当乘数，直接打折', () => {
+    const r = scoreSentence(
+      [w(90), w(90), w(90), w(0, 'omission')],
+      { accuracy: 90, fluency: 90, referenceWordCount: 4 },
+    )
+    // 词均 = (90×3 + 0) / 4 = 67.5 → base = 85.5；3/4 读到 ⇒ 完整度 75
+    expect(r?.completeness).toBe(75)
+    expect(r?.score).toBeCloseTo(64.125, 5)
   })
 
   it('拿不到引擎分时用词级分兜底（不崩、不给 0）', () => {
