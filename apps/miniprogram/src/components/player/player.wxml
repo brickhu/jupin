@@ -55,18 +55,19 @@
         -->
         <!-- ⭐ 缩放放在外层 wrapper：图片自身的 blur/saturate 只渲染一次，
              避免每帧 transform 时重新做滤镜导致卡顿 -->
-        <view wx:if="{{phase === 'idle' && item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}"
+        <view wx:if="{{item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}"
               class="sl-cover-scale"
               style="transform:scale({{index === cur ? coverScale : 1}})">
-          <image class="sl-cover sl-cover-on"
+          <image class="sl-cover {{phase === 'idle' ? 'sl-cover-on' : ''}}"
                  style="filter:saturate(40%) blur({{coverBlur}}px)"
                  src="{{item.coverUrl}}" mode="aspectFill" />
         </view>
         <!-- ⭐ 全局背景色覆盖：上下 100%（压住边缘），中间 80%（露出一点图） -->
-        <view wx:if="{{phase === 'idle' && item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}"
-              class="sl-cover-veil sl-cover-on"
-              style="opacity:{{coverCenterOpacity}}"></view>
-        <view wx:if="{{phase === 'idle' && item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}" class="sl-cover-edge sl-cover-on"></view>
+        <view wx:if="{{item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}"
+              class="sl-cover-veil"
+              style="opacity:{{phase === 'idle' ? coverCenterOpacity : 0}}"></view>
+        <view wx:if="{{item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}"
+              class="sl-cover-edge {{phase === 'idle' ? 'sl-cover-on' : ''}}"></view>
         <!-- ⭐ 这一屏的数据还没齐（等外部 state='browsing'）⇒ 居中转圈 -->
         <view wx:if="{{item.loading || index !== cur}}" class="sl-load">
           <!-- -- 给改代码的人 -- 数据加载失败：中间「加载失败 + 重试」，此时滑屏已放开 -->
