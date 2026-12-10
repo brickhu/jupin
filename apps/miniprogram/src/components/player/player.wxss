@@ -155,14 +155,8 @@
    *    opacity 0.1 → 1、scale 1 → 1（未读态带过放大，回落在这里）。
    * ⚠️ transform 必须有过渡，否则从 scale(1.05) 回来会瞬间缩。
    */
-  /**
-   * ⚠️ 这里只留 opacity 的 transition。
-   *    transform 交给 .sl-word-read 的 animation —— 两套同时作用时，
-   *    真机上 transition 会把 animation 的 scale 起手覆盖掉，肉眼就是"没有放大"。
-   */
-  transition:
-    opacity 260ms cubic-bezier(0.22, 0.61, 0.36, 1),
-    transform 260ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  /** 缩放/透明度完全交给 .sl-word-read 的 animation；transition 会和它抢属性 */
+  transition: none;
 }
 /* 标点单独一块、紧贴单词、**不参与高亮** */
 .sl-punct {
@@ -313,22 +307,25 @@
 }
 
 /**
- * ⭐ **下一个词 = 预备态**：放大 1.05、保持完全不透明。
- *    被读到时类切成 .sl-word-read，走固定 260ms transition 缩回 1.0。
+ * ⭐ **读到这个词的那一下**：从放大 1.05 / 半透收到原位 1.0 / 全实。
  *
- * ⚠️ 用"预备态 + transition"而不是 keyframes animation：
- *    真机上 keyframes 会被 50ms 一次的 setData 打断，看起来像没放大。
- * ⚠️ "还没读 → 预备"也要走同一条 260ms transition。
- *    之前写了 transition: none，灰色小小字会瞬间跳成黑色大字，
- *    视觉上就像下一个词提前抢跑了。
+ * ⚠️ 不用"下一个词预备态"：那会在音频还没到 startTime 时提前改样式，
+ *    真机上看起来就是词块抢跑。
+ * ⚠️ 只看 activeWord：采样器用 「positionMs >= starts[i]」 算出来后才挂这个类。
+ * ⚠️ 类会一直保留在所有已读词上 ⇒ 动画开始后不会被下一个词取消。
  */
-.sl-word-next {
-  opacity: 1;
-  transform: scale(1.05);
-}
 .sl-word-read {
-  opacity: 1;
-  transform: scale(1);
+  animation: sl-word-read-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes sl-word-read-in {
+  0% {
+    opacity: 0.5;
+    transform: scale(1.05);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 /**
  * ⭐ **"开始录音"入口的 disabled 外观**（用户 2026-12-07：权限检查期间按钮要 disabled）。

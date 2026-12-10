@@ -149,10 +149,11 @@ describe('player · 滑屏不弹回', () => {
     /** 第 1 屏没被覆盖 */
     expect(d.slides[0]?.articleId).toBe('a1')
     /**
-     * ⭐⭐ **换到另一句的瞬间，activeWord 必须归零（不能留着上一句的下标）**
-     *    —— 否则新句子前几个词会显示成"已读过"，等开播才归位。
+     * ⭐⭐ **换到另一句的瞬间，activeWord 必须清成 -1**
+     *    —— 不能留着上一句的下标，也不能提前把第 0 个词标成"已读"；
+     *    必须等音频 positionMs 到达该词 startTime 后才挂样式。
      */
-    expect((p.data as { activeWord: number }).activeWord).toBe(0)
+    expect((p.data as { activeWord: number }).activeWord).toBe(-1)
 
     /**
      * ⭐⭐ **开播之后，界面的高亮输入必须立刻是对的**（用户 2026-12-06：

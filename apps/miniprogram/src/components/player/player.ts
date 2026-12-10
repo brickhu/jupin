@@ -1206,7 +1206,7 @@ Component({
          * ⚠️ 为什么是 0 而不是 -1：-1 会让模板摘掉减淡（全黑）；
          *    0 表示"刚开始读第一个词" ⇒ 第一个词亮、其余 50%，视觉上是"从头开始"。
          */
-        ...(changedArticle ? { activeWord: 0, playing: false } : {}),
+        ...(changedArticle ? { activeWord: -1, playing: false } : {}),
         onEnding: !!info.ending,
         activeText: info.text,
         activeStdMs: info.audio?.durationMs ?? 0,
