@@ -17,8 +17,11 @@
  */
 const { loadEnv } = (await import('./env.mjs')) as { loadEnv: (mode?: string) => Record<string, string> }
 
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { chatJson } from './pipeline/src/lib/llm'
 import type { ArticleCoverRecord } from '../packages/shared/src/types/content'
 
@@ -43,8 +46,10 @@ if (!token) {
   console.error('缺少 ADMIN_TOKEN（在 .env.' + envName + ' 里配）')
   process.exit(1)
 }
-const pixabayKey = cfg.PIXABAY_API_KEY || ''
-const pexelsKey = cfg.PEXELS_API_KEY || ''
+/** 图库 Key 是「内容生产机」的凭据：--env dev 时也允许从 .env.local 取（不必复制到 .env.dev） */
+const localCfg = loadEnv('local')
+const pixabayKey = cfg.PIXABAY_API_KEY || localCfg.PIXABAY_API_KEY || ''
+const pexelsKey = cfg.PEXELS_API_KEY || localCfg.PEXELS_API_KEY || ''
 if (apply && !pixabayKey && !pexelsKey) {
   console.error('缺少 PIXABAY_API_KEY / PEXELS_API_KEY（在 .env.' + envName + ' 里配一个）')
   process.exit(1)
@@ -79,6 +84,35 @@ interface Hit {
   license: string
 }
 
+/** 目标尺寸：全图宽 ≤ 1920（手机整屏背景足够；再大只是浪费流量） */
+const MAX_FULL_WIDTH = 1920
+/** 单张全图上限（超过就认为选错了尺寸，宁可不写） */
+const MAX_FULL_BYTES = 3 * 1024 * 1024
+
+/**
+ * 读 JPEG 的 SOF 尺寸（不引三方依赖，只扫 marker）。
+ * ⚠️ 图库返回的 `imageWidth/imageHeight` 是**原图**，不是我们下载那一档的尺寸；
+ *    写进 cover 的必须是**实际下载件**的宽高，否则前端按错误比例留位。
+ */
+function jpegSize(bytes: Uint8Array): { width: number; height: number } {
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return { width: 0, height: 0 }
+  let i = 2
+  while (i + 9 < bytes.length) {
+    if (bytes[i] !== 0xff) { i++; continue }
+    const marker = bytes[i + 1]
+    if (marker === 0xd8 || marker === 0xd9) { i += 2; continue }
+    const len = (bytes[i + 2] << 8) | bytes[i + 3]
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      return { height: (bytes[i + 5] << 8) | bytes[i + 6], width: (bytes[i + 7] << 8) | bytes[i + 8] }
+    }
+    i += 2 + len
+  }
+  return { width: 0, height: 0 }
+}
+
+/** 句库封面只收风景/静物：带人物/手/脸/身体的图一律不要（图库标签/alt 能筛掉大部分） */
+const PEOPLE_TAG = /\b(people|person|man|woman|girl|boy|child|baby|human|face|portrait|hand|hands|body|model|soldier|worker)\b/i
+
 async function searchPixabay(query: string): Promise<Hit | null> {
   const u = new URL('https://pixabay.com/api/')
   u.searchParams.set('key', pixabayKey)
@@ -94,6 +128,7 @@ async function searchPixabay(query: string): Promise<Hit | null> {
     hits?: Array<{
       id: number
       largeImageURL: string
+      fullHDURL?: string
       webformatURL: string
       imageWidth: number
       imageHeight: number
@@ -102,11 +137,15 @@ async function searchPixabay(query: string): Promise<Hit | null> {
       tags: string
     }>
   }
-  const hit = (body.hits ?? []).find((h) => h.largeImageURL && h.webformatURL)
+  const hits = (body.hits ?? []).filter(
+    (h) => /\.jpe?g(\?|$)/i.test(h.largeImageURL || '') && /\.jpe?g(\?|$)/i.test(h.webformatURL || ''),
+  )
+  const hit = hits.find((h) => !PEOPLE_TAG.test(h.tags || ''))
   if (!hit) return null
+  /** ⭐ 全图优先 fullHD（1920 宽）；没有才退回 large（1280）。缩略图固定 webformat（640）。 */
   return {
     source: 'pixabay',
-    fullUrl: hit.largeImageURL,
+    fullUrl: hit.fullHDURL || hit.largeImageURL,
     thumbUrl: hit.webformatURL,
     width: hit.imageWidth,
     height: hit.imageHeight,
@@ -138,7 +177,8 @@ async function searchPexels(query: string): Promise<Hit | null> {
       src: { large2x: string; medium: string }
     }>
   }
-  const hit = (body.photos ?? []).find((p) => p.src.large2x && p.src.medium)
+  const photos = (body.photos ?? []).filter((p) => p.src.large2x && p.src.medium)
+  const hit = photos.find((p) => !PEOPLE_TAG.test(p.alt || ''))
   if (!hit) return null
   return {
     source: 'pexels',
@@ -173,7 +213,7 @@ async function planQuery(row: AdminRow): Promise<QueryPlan> {
         '你是图片检索词生成器。读一句英文和中文译文，输出一个 JSON：\n' +
         '{"query":"2-5 个英文词","alt":"一句中文画面描述"}\n' +
         '要求：query 用于在 Pixabay/Pexels 搜**风景或静物**照片；只描述画面（山、海、窗、书、光、雨、路…）；\n' +
-        '不要人物、人脸、文字、品牌、logo、具体名人；不要抽象名词堆叠；不要引号/标点。\n' +
+        '不要人物、人脸、手、身体、文字、品牌、logo、具体名人；不要抽象名词堆叠；不要引号/标点。\n' +
         '画面要贴合句子的情绪或意象，但不必直译句子。只输出 JSON。',
     },
     { role: 'user', content: '句子：' + (row.text ?? '') + '\n译文：' + (row.translation ?? '') + '\n标签：' + (row.tags ?? []).join('/') },
@@ -183,10 +223,28 @@ async function planQuery(row: AdminRow): Promise<QueryPlan> {
   return { query, alt: String(plan?.alt ?? '').trim() }
 }
 
+/**
+ * ⚠️ 图库 CDN（Cloudflare）会按 TLS 指纹拒掉 Node 的 fetch（直接 429，即使带 UA），
+ *    所以下载走系统 curl；它同时负责超时与失败退出码。
+ */
 async function download(url: string): Promise<Uint8Array> {
-  const res = await fetch(url)
-  if (!res.ok) throw new Error('下载失败 HTTP ' + res.status)
-  return new Uint8Array(await res.arrayBuffer())
+  const tmp = join(tmpdir(), 'jupin-cover-' + Date.now() + '-' + Math.random().toString(16).slice(2) + '.jpg')
+  try {
+    let lastErr: unknown = null
+    /** 图库 CDN 偶发 429：退避重试（不并发，避免自己把自己限流） */
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        await promisify(execFile)('curl', ['-fsSL', '--max-time', '40', '-o', tmp, url])
+        return new Uint8Array(await readFile(tmp))
+      } catch (err) {
+        lastErr = err
+        await new Promise((r) => setTimeout(r, 1200 * (attempt + 1)))
+      }
+    }
+    throw lastErr
+  } finally {
+    await unlink(tmp).catch(() => {})
+  }
 }
 
 function toArrayBuffer(u: Uint8Array): ArrayBuffer {
@@ -202,14 +260,14 @@ async function upload(row: AdminRow, hit: Hit, meta: Omit<ArticleCoverRecord, 'k
   form.set(
     'meta',
     JSON.stringify({
-      source: hit.source,
-      width: hit.width,
-      height: hit.height,
-      color: hit.color,
-      alt: hit.alt,
-      pageUrl: hit.pageUrl,
-      photographer: hit.photographer,
-      license: hit.license,
+      source: meta.source,
+      width: meta.width,
+      height: meta.height,
+      color: meta.color,
+      alt: meta.alt,
+      pageUrl: meta.pageUrl,
+      photographer: meta.photographer,
+      license: meta.license,
       query: meta.query,
     }),
   )
@@ -251,7 +309,17 @@ for (const row of rows) {
       failed++
       continue
     }
-    const [full, thumb] = await Promise.all([download(hit.fullUrl), download(hit.thumbUrl)])
+    // 顺序下载（并发容易被图库 CDN 判成异常流量）
+    const full = await download(hit.fullUrl)
+    const thumb = await download(hit.thumbUrl)
+    const size = jpegSize(full)
+    if (size.width === 0 || size.height === 0) throw new Error('下载件不是有效 JPEG')
+    if (size.width > MAX_FULL_WIDTH) {
+      throw new Error(`全图宽 ${size.width}px 超过 ${MAX_FULL_WIDTH}px（应选更小一档）`)
+    }
+    if (full.byteLength > MAX_FULL_BYTES) {
+      throw new Error(`全图 ${Math.round(full.byteLength / 1024)}KB 超过 ${MAX_FULL_BYTES / 1024 / 1024}MB`)
+    }
     await writeFile(join(staging, row.id + '.jpg'), full)
     await writeFile(join(staging, row.id + '.thumb.jpg'), thumb)
     await upload(
@@ -259,8 +327,8 @@ for (const row of rows) {
       hit,
       {
         source: hit.source,
-        width: hit.width,
-        height: hit.height,
+        width: size.width,
+        height: size.height,
         color: hit.color,
         alt: hit.alt,
         pageUrl: hit.pageUrl,
@@ -272,7 +340,7 @@ for (const row of rows) {
       thumb,
     )
     ok++
-    console.log(`  ✓ ${hit.source} ${hit.width}x${hit.height}  ${hit.photographer.name}`)
+    console.log(`  ✓ ${hit.source} ${size.width}x${size.height}（${Math.round(full.byteLength / 1024)}KB）  ${hit.photographer.name}`)
   } catch (err) {
     failed++
     console.log('  ✗ ' + (err as Error).message)
