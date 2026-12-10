@@ -725,12 +725,16 @@ Component({
             if (this.data.coverBlur !== 0) patch.coverBlur = 0
           }
           /**
-           * ⭐ **不在播（停止 / 暂停 / 播完）⇒ 清掉逐词进度**：
-           *    模板里 `activeWord === -1` 表示"没有正在读的词" ⇒ **所有词 100%**。
-           *    之前只在 `!cur` 时清，结果播完/暂停后 `activeWord` 冻在最后一个读到的词，
-           *    后面没来得及点亮的词会一直 50% 透明度（长句尾部的作者名尤其明显）。
+           * ⭐ **暂停 ≠ 停止**：
+           *   · status='paused'（用户按暂停）⇒ **保留 activeWord**，
+           *     读过的词亮、没读到的词继续 50% —— 暂停只是冻结，不是"全读完"；
+           *   · status='idle'/'error'（停止 / 播完 / 失败）⇒ 清成 -1，全部 100%。
+           *
+           * ⚠️ 不能在一律 !playing 时清：真机上"状态 paused、但音频在响"会被
+           *    判定成暂停，清掉 activeWord 后所有词都亮，和实际进度不符。
            */
-          if (this.data.activeWord !== -1) patch.activeWord = -1
+          const endedOrStopped = st.status === 'idle' || st.status === 'error' || !cur
+          if (endedOrStopped && this.data.activeWord !== -1) patch.activeWord = -1
         }
         if (Object.keys(patch).length > 0) this.setData(patch)
       }, 50)
