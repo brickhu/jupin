@@ -622,6 +622,7 @@ const RE_AUDIO = new RegExp('^/api/audio/(' + ID_HEX + ')\\.mp3$')
 const RE_COVER = new RegExp('^/api/cover/([A-Za-z0-9_-]{4,64})(\\.thumb)?\\.jpg$')
 /** ⭐ 手工换封面：管理台把 multipart 原样转给服务端（它才有 ADMIN_TOKEN + 对象存储） */
 const RE_COVER_UPLOAD = new RegExp('^/api/articles/([A-Za-z0-9_-]{4,64})/cover$')
+const RE_COVER_AUTO = new RegExp('^/api/articles/([A-Za-z0-9_-]{4,64})/cover/auto$')
 /** ⭐ 手工按 URL 换封面：同源代理拉图，浏览器再交给 canvas 裁剪 */
 const COVER_PROXY_PATH = '/api/cover/proxy'
 
@@ -1081,10 +1082,16 @@ async function runSplit(job: Job, text: string): Promise<void> {
  */
 function generateCover(mode: Mode, id: string): Promise<{ ok: boolean; error?: string }> {
   return new Promise((resolvePromise) => {
+    /**
+     * ⚠️ 必须显式把**这个模式**的 env 传下去：管理台是进程级的多环境，
+     *    进程里可能已经带着上一个环境的 ADMIN_TOKEN；loadEnv 会"进程优先"跳过文件，
+     *    子进程就会报"缺少 ADMIN_TOKEN"。
+     */
+    const vars = varsOf(mode)
     execFile(
       'npx',
-      ['tsx', 'tools/fetch-covers.ts', '--env', mode, '--id', id, '--apply'],
-      { cwd: ROOT, timeout: 180_000, maxBuffer: 4 * 1024 * 1024 },
+      ['--yes', 'tsx', 'tools/fetch-covers.ts', '--env', mode, '--id', id, '--apply'],
+      { cwd: ROOT, timeout: 180_000, maxBuffer: 4 * 1024 * 1024, env: { ...process.env, ...vars, CI: '1' } },
       (err, stdout, stderr) => {
         if (err) {
           const tail = String(stderr || stdout || err.message).trim().split('\n').slice(-3).join(' ')
@@ -1542,6 +1549,13 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       }
     }
     return send(res, 404, 'not found')
+  }
+
+  // ---- 手动触发一次「自动选封面」（与入库后的自动补图同一条命令）----
+  const autoCover = RE_COVER_AUTO.exec(path)
+  if (autoCover && req.method === 'POST') {
+    const r = await generateCover(S.env, autoCover[1]!)
+    return r.ok ? ok(res, { id: autoCover[1], ok: true }) : fail(res, r.error || '自动选图失败', 502)
   }
 
   // ---- 手工按 URL 换封面：同源代理（浏览器 canvas 需要同源图，否则 CORS 污染）----

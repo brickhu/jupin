@@ -43,16 +43,16 @@ const forcedQuery = argValue('query')
 const limit = Number(argValue('limit')) || 50
 
 const cfg = loadEnv(envName)
-const base = (cfg.ADMIN_API_URL || 'http://127.0.0.1:8899').replace(/\/+$/, '')
-const token = cfg.ADMIN_TOKEN || ''
+const base = (cfg.ADMIN_API_URL || process.env.ADMIN_API_URL || 'http://127.0.0.1:8899').replace(/\/+$/, '')
+const token = cfg.ADMIN_TOKEN || process.env.ADMIN_TOKEN || ''
 if (!token) {
   console.error('缺少 ADMIN_TOKEN（在 .env.' + envName + ' 里配）')
   process.exit(1)
 }
 /** 图库 Key 是「内容生产机」的凭据：--env dev 时也允许从 .env.local 取（不必复制到 .env.dev） */
 const localCfg = loadEnv('local')
-const pixabayKey = cfg.PIXABAY_API_KEY || localCfg.PIXABAY_API_KEY || ''
-const pexelsKey = cfg.PEXELS_API_KEY || localCfg.PEXELS_API_KEY || ''
+const pixabayKey = cfg.PIXABAY_API_KEY || process.env.PIXABAY_API_KEY || localCfg.PIXABAY_API_KEY || ''
+const pexelsKey = cfg.PEXELS_API_KEY || process.env.PEXELS_API_KEY || localCfg.PEXELS_API_KEY || ''
 if (apply && !pixabayKey && !pexelsKey) {
   console.error('缺少 PIXABAY_API_KEY / PEXELS_API_KEY（在 .env.' + envName + ' 里配一个）')
   process.exit(1)
@@ -482,4 +482,6 @@ for (const row of rows) {
 }
 
 console.log(`\n[cover] 完成：写入 ${ok} · 失败 ${failed} · 目标 ${rows.length}`)
+/** ⚠️ --id 单句模式没写出封面 ⇒ 非 0 退出，管理台才会在任务日志里报出来 */
+if (oneId && ok === 0) process.exitCode = 2
 if (!apply) console.log('[cover] 这是 dry-run；加 --apply 才会下载/上传/写库')

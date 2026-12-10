@@ -1176,6 +1176,20 @@ coverFile.addEventListener("change", async function () {
   }
 })
 
+$("#dt-cover-auto").addEventListener("click", async function () {
+  if (!state.detail) return
+  try {
+    toast("正在自动搜图…")
+    const res = await fetch("/api/articles/" + state.detail.id + "/cover/auto", { method: "POST" })
+    const data = await res.json()
+    if (!res.ok || !data.ok) throw new Error(data.error || "自动选图失败")
+    toast("封面已更新")
+    await loadDetail(state.detail.id)
+  } catch (e) {
+    toast(e.message || "自动选图失败", true)
+  }
+})
+
 $("#dt-cover-url-btn").addEventListener("click", async function () {
   const raw = String($("#dt-cover-url").value || "").trim()
   if (!raw || !state.detail) return
