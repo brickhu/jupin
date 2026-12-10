@@ -82,7 +82,7 @@ describe('shareCardModelOf —— 卡片模型', () => {
     expect(model.nickname).toBe('fei')
     expect(model.scoreText).toBe('89.7')
     expect(model.translation).toBe('悲观的人…')
-    expect(model.bg).toBe('#F6F6F6')
+    expect(model.bg).toBe('#F1F1F1')
     expect(model.fg).toBe('#290E2A')
     expect(model.coverUrl).toBe('https://cover/x.jpg')
     expect(model.scoreColor).toBe('#21B99B')

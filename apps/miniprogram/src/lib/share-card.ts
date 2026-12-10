@@ -12,7 +12,7 @@ import { BRAND, alignWordScores, formatScore, plainWordsOf, wordLevel } from '@j
 import type { ArticleDetail, ParticipationRecord } from '@jushuo/shared'
 
 /** ⭐ 分享卡固定视觉：底色 / 基础文字色（用户 2026-12-10 定） */
-export const SHARE_CARD_BG = '#F6F6F6'
+export const SHARE_CARD_BG = '#F1F1F1'
 export const SHARE_CARD_FG = '#290E2A'
 
 /** 统一的四档分值色（与逐词上色同一套） */
@@ -51,7 +51,7 @@ export interface ShareCardModel {
   tokens: ShareCardToken[]
   /** 译文（空 = 不画这一行） */
   translation: string
-  /** 卡片背景色（固定 #F6F6F6） */
+  /** 卡片背景色（固定 #F1F1F1） */
   bg: string
   /** 卡片正文色（固定 #290E2A） */
   fg: string

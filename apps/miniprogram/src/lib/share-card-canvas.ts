@@ -333,7 +333,7 @@ function drawCover(
   /**
    * ⭐ 真·透明渐变：不盖任何颜色，直接按横向切片给图片不同的 globalAlpha。
    *    顶 0% → 中间 15% → 底 0%，中间峰值 0.15。
-   *    ⚠️ 不要退回"图片上盖一层 #F6F6F6"：那会把图片和背景色混合，
+   *    ⚠️ 不要退回"图片上盖一层 #F1F1F1"：那会把图片和背景色混合，
    *       视觉上是一层灰白蒙版，而不是图片本身的透明度。
    */
   const STRIPS = 120
@@ -370,7 +370,7 @@ export function drawShareCard(
   ctx.globalAlpha = 1
   ctx.clearRect(0, 0, W, H)
 
-  // ── 卡面：固定 #F6F6F6；句子封面以 15% 透明度铺底 ──
+  // ── 卡面：固定 #F1F1F1；句子封面以 15% 透明度铺底 ──
   ctx.fillStyle = model.bg
   ctx.fillRect(0, 0, W, H)
   drawCover(ctx, images.cover)
