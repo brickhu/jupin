@@ -184,7 +184,8 @@
   flex: none;
   margin-left: 8rpx;
   font-size: 1em;
-  color: inherit;
+  /* ⭐ 固定 page-on：夜间模式下标题与搜索图标必须是同一个色 */
+  color: var(--tk-page-on, #131311);
 }
 
 /* ⭐ 首页：头像 + 能量环 + 连战小字 */

@@ -1117,3 +1117,9 @@
 
 /* ⭐ 有封面时用背景图呼吸，不再叠底部三原色光 */
 .np-glow-hide { display: none; }
+
+
+/* ⭐ 夜间模式：收藏 fill 态跟随页面文字色（--tk-primary 在暗底上会糊） */
+@media (prefers-color-scheme: dark) {
+  .act-fav { color: var(--tk-page-on, #F1EEF1); }
+}
