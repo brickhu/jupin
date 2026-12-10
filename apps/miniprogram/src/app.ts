@@ -9,6 +9,7 @@ import { warmCues } from './lib/audio/play'
 import { clearUnsubmittedParticipates } from './lib/participate-cache'
 import { sweepCaches } from './lib/cache/sweep'
 import type { MeState } from './lib/store'
+import { pageColors } from './lib/page-theme'
 
 /**
  * 小程序入口。
@@ -58,6 +59,30 @@ function maybeNoticeEnergyRestored(before: number | null | undefined, after: num
   }, 400)
 }
 
+/** ⭐ 原生窗口 / 状态栏 / 底部安全区的底色（部分 Android 不吃 theme.json，只能运行时再设一次） */
+function applyNativeTheme(): void {
+  const c = pageColors()
+  const dark = c.bg !== '#FEFEFF'
+  try {
+    wx.setBackgroundColor({
+      backgroundColor: c.bg,
+      backgroundColorTop: c.bg,
+      backgroundColorBottom: c.bg,
+    })
+  } catch {
+    /* 老基础库没有就算了 */
+  }
+  try {
+    wx.setNavigationBarColor({
+      frontColor: dark ? '#ffffff' : '#000000',
+      backgroundColor: c.bg,
+      animation: { duration: 0, timingFunc: 'linear' },
+    })
+  } catch {
+    /* 自定义导航下部分机型不支持，不影响页面 */
+  }
+}
+
 App({
   globalData: {
     ready: false,
@@ -86,6 +111,7 @@ App({
    *    刷新成功后记下"今天已刷过"，同一天反复切前台不再发请求。
    */
   onShow() {
+    applyNativeTheme()
     if (!this.globalData.ready) return
     const day = dayKeyOf()
     const KEY = 'jushuo.me.day'
@@ -130,6 +156,12 @@ App({
      *    于是来回怀疑代码。这一行把「构建时刻 + 打到哪儿」摆在控制台最前面。
      */
     console.log(`[app] 构建于 ${BUILD_TIME} · 环境 ${ENV} · ${TARGET}`)
+    applyNativeTheme()
+    try {
+      wx.onThemeChange?.(() => applyNativeTheme())
+    } catch {
+      /* 老基础库没有主题变化回调 */
+    }
     /** ⭐ 预热「嘟 / 叮」的音频上下文（首次创建要一两百毫秒，不能让它拖慢开麦） */
     warmCues()
     /**
