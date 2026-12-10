@@ -878,13 +878,12 @@ Component({
           patch.slides = [{ ...slide, bg: info.theme.bg, fg: info.theme.fg, loading: true }]
         }
       } else {
-        const list = this.data.slides.slice()
-        const cur = list[this.data.cur]
-        /** ⚠️ 收尾屏不是句子：它没有"loading"这回事（换分类时直接等新句填进来） */
-        if (cur && !cur.loading && cur.kind !== 'ending') {
-          list[this.data.cur] = { ...cur, loading: true }
-          patch.slides = list
-        }
+        /**
+         * ⚠️⚠️ **不要在这里把当前屏改成 loading**。
+         *    换句时旧句子还占着这一屏，立刻置 loading 会让正文瞬间消失，
+         *    表现为"整屏白闪一下"；新数据到了由 applyInfoToCurrent 一次性替换。
+         *    占位屏本来就是 loading，不需要再补。
+         */
       }
       this.setData(patch)
       this.triggerEvent('loading', { articleId })
