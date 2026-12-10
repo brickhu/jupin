@@ -876,8 +876,9 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
 
   /**
    * 停留在这一句时，定时刷新人数 + 头像堆栈。
-   * ⚠️ 20s 一次：足够让"刚有人参与"在可感知时间内出现，又不会把接口打成轮询风暴。
-   *    页面隐藏 / 切句 / 卸载都会停；只刷新 current 这一句。
+   * ⚠️ 60s 一次：参与人数/头像不是强实时数据；20s 在并发高时会把
+   *    "头像列表 + 两个统计"打成轮询风暴。页面隐藏 / 切句 / 卸载都会停；
+   *    只刷新 current 这一句。
    */
   function startLive(articleId: string): void {
     stopLive()
@@ -887,7 +888,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       if (!current || current.articleId !== articleId) return
       delete avatarsCache[articleId]
       void refreshSecondary(articleId, true).catch(() => {})
-    }, 20_000)
+    }, 60_000)
   }
 
   /**
