@@ -87,6 +87,15 @@
   **做完的标志**：F0 单测通过；真实录音能稳定输出 Prosody；再用人工听感标定系数。
   · **待办**：范围/句末/曲线系数还要用更多人工评分校准；未接总分。
 
+- [ ] **B153** **切到有道引擎（iseapi）**
+  （用户 2026-12-10 定：ENGINE=youdao；有道负责 pronunciation/fluency/integrity/词素报告）
+  · 新增 `engines/youdao.ts`：iseapi v2 签名、WAV 包装、JSON → ScoreResult；
+  · `parseYoudaoResponse` 映射词/音素/时间戳；`standard=0`（有道没有，不参与新公式）；
+  · `engines/index.ts` 支持 youdao；`env.ts` 校验 YDS_APP_KEY/SECRET；
+  · `deploy-cloud.mjs` 透传 YDS 凭据并区分 xfyun/youdao 日志；
+  · 本地 `.env.local` / `.env.dev` 已切 `ENGINE=youdao`（不提交）。
+  **做完的标志**：标准音有道 99.5、用户录音可出分；单测/类型检查/构建绿；dev 部署时 `ENGINE=youdao`。
+
 ---
 
 ## 待办

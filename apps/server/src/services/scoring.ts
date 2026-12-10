@@ -219,9 +219,9 @@ try {
 }
 
 /**
- * ⭐ 总分按**校准后的权重**算（见 @jushuo/shared 的 scoring.ts 与
- *    docs/research/scoring-standard.md）—— 权重来自「母语级 TTS vs 真实录音」的实测差距，
- *    不是拍的：韵律 0.35 / 发音短板 0.30 / 准确 0.15 / 流利 0.15 / 完整 0.05。
+ * 总分口径（2026-12-10 定）：`(0.6×发音 + 0.2×流利 + 0.2×词均) × 完整度`。
+ * · 发音/流利取引擎句级；词均 = 词分之和 / 参考词数；
+ * · 完整度 = 读到词数 / 参考词数，作为乘数（见 shared/scoring.ts）。
  *
  * ⚠️ 词级数据缺失时退回引擎总分，而不是记 0 分：
  *    「这次没拿到词级数据」和「我读了一整句全错」是两件事，
@@ -229,6 +229,8 @@ try {
  */
 const words = result.words ?? []
 const gaps = speechGaps(words)
+/** 参考文本词数 —— 有道可能不返回漏读词，完整度/词均都要用它做分母 */
+const referenceWordCount = Array.isArray(article.words) ? article.words.length : undefined
 
 /**
  * ⭐⭐ **内容有效性**（2026-12-04 定）—— 在打分**之前**判「这次算不算一次朗读」。
@@ -248,6 +250,7 @@ const breakdown = scoreSentence(words, {
   ...(result.syllableErrorRate === undefined ? {} : { syllableErrorRate: result.syllableErrorRate }),
   longGapCount: gaps.longGapCount,
   longestGapMs: gaps.longestGapMs,
+  referenceWordCount,
 })
 const score = breakdown?.score ?? Math.round(result.total)
 if (!breakdown) {

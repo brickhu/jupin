@@ -179,6 +179,7 @@ const TARGET_ENV_FILE = envFileOf(target)
 
 /** 讯飞凭据的三个键 —— 缺一不可，缺任何一个都不能切真引擎 */
 const XFYUN_KEYS = ['XFYUN_APP_ID', 'XFYUN_API_KEY', 'XFYUN_API_SECRET']
+const YDS_KEYS = ['YDS_APP_KEY', 'YDS_APP_SECRET']
 
 /**
  * ⭐ 小程序凭据（AppID + AppSecret）—— **服务端要用的**，必须推到服务环境变量里。
@@ -201,7 +202,9 @@ function resolveEngine() {
   //    （部署 dev 只读 .env + .env.dev）。显式值优先，没写才按凭据自动判。
   const forced = process.env.ENGINE
   if (forced) return forced
-  return XFYUN_KEYS.every((k) => process.env[k]) ? 'xfyun' : 'mock'
+  if (XFYUN_KEYS.every((k) => process.env[k])) return 'xfyun'
+  if (YDS_KEYS.every((k) => process.env[k])) return 'youdao'
+  return 'mock'
 }
 // ⚠️ 两个文件里**键名相同**（都叫 WXCLOUD_ENV_ID）—— 文件名本身就是环境标识，
 //    加 _DEV / _PROD 后缀等于把「哪份文件管哪个环境」这件事写在两个地方。
@@ -400,6 +403,9 @@ const params = {
   TOKEN_SECRET: ensureTokenSecret(),
   // ⭐ 引擎：凭据齐全就用讯飞真引擎（见 resolveEngine）
   ENGINE: resolveEngine(),
+  // 有道引擎凭据（只传存在的，避免把已有值抹成空）
+  ...(process.env.YDS_APP_KEY ? { YDS_APP_KEY: process.env.YDS_APP_KEY } : {}),
+  ...(process.env.YDS_APP_SECRET ? { YDS_APP_SECRET: process.env.YDS_APP_SECRET } : {}),
   STORAGE: 'wxcloud',
   WX_CLOUD_ENV_ID: envId,
   // 容器启动时跑迁移 + 自举建库。⚠️ 多副本时关掉（会并发迁移），本项目副本数为 1
@@ -548,7 +554,11 @@ if (params.ENGINE === 'xfyun' && !XFYUN_KEYS.every((k) => params[k])) {
   console.warn('⚠️ ENGINE=xfyun 但凭据不全，容器会启动失败或全部评测报错：')
   console.warn('   ' + XFYUN_KEYS.map((k) => k + '=' + (params[k] ? '有' : '❌缺')).join('  '))
 }
-console.log(`· 评测引擎：${params.ENGINE}` + (params.ENGINE === 'xfyun' ? '（真实调用，按次计费）' : '（假结果，仅开发用）'))
+if (params.ENGINE === 'youdao' && !YDS_KEYS.every((k) => params[k])) {
+  console.warn('⚠️ ENGINE=youdao 但凭据不全，容器会启动失败或全部评测报错：')
+  console.warn('   ' + YDS_KEYS.map((k) => k + '=' + (params[k] ? '有' : '❌缺')).join('  '))
+}
+console.log(`· 评测引擎：${params.ENGINE}` + (params.ENGINE === 'xfyun' || params.ENGINE === 'youdao' ? '（真实调用，按次计费）' : '（假结果，仅开发用）'))
 
 // ⚠️ 缺这两个键不阻断部署（本地 STORAGE=local 时用不到），
 //    但云上是 STORAGE=wxcloud：缺了就是「标准音灌不进去、登录降级路径也走不通」，

@@ -102,9 +102,11 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
   if (words.length === 0) return null
 
   const scores = words.map((w) => (Number.isFinite(w.score) ? w.score : 0))
-  const mean = scores.reduce((a, b) => a + b, 0) / scores.length
+  /** 词均/绿词率的分母都用参考词数；漏读词按 0 分留在分母里 */
+  const wordCount = Math.max(1, signals.referenceWordCount ?? words.length)
+  const mean = scores.reduce((a, b) => a + b, 0) / wordCount
   const green = scores.filter((v) => v >= WORD_GREEN_LINE).length
-  const greenRatio = green / scores.length
+  const greenRatio = green / wordCount
 
   /**
    * 三个计分项 + 一个乘数：

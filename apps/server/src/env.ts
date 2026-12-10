@@ -151,9 +151,8 @@ const schema = z.object({
    * ⚠️ 它是选型调研里指定的**唯一备胎**：价格公开、可自助开通、含音素级
    *    （judge / calibration / prominence），用来跟讯飞做同音频 A/B
    *    （见 docs/research/speech-eval-vendor-comparison.md 的结论 1）。
-   * ⚠️ 目前**只被探针脚本用到**（apps/server/scripts/dump-youdao.ts）——
-   *    ENGINE=youdao 还没有对应的引擎实现，见 engines/index.ts 的说明。
-   *    先留着这两个键，是为了让「先 dump 原始返回、再决定怎么写解析」这条路能走通。
+   * ⭐ 生产引擎之一：ENGINE=youdao 时由 engines/youdao.ts 使用。
+   *    A/B / 探针脚本（dump-youdao.ts、ab-compare.ts）也用同一组键。
    *
    * ⚠️ 签名是 sha256(appKey + salt + curtime + secret) —— **不是 HMAC**，
    *    就是把四段字符串拼起来再 sha256，顺序不能换。
@@ -362,4 +361,8 @@ if (env.ENGINE === 'xfyun') {
     (k) => !env[k],
   )
   if (missing.length > 0) console.error(`❌ ENGINE=xfyun 但缺少：${missing.join(', ')}`)
+}
+if (env.ENGINE === 'youdao') {
+  const missing = (['YDS_APP_KEY', 'YDS_APP_SECRET'] as const).filter((k) => !env[k])
+  if (missing.length > 0) console.error(`❌ ENGINE=youdao 但缺少：${missing.join(', ')}`)
 }
