@@ -155,9 +155,12 @@
    *    opacity 0.1 → 1、scale 1 → 1（未读态带过放大，回落在这里）。
    * ⚠️ transform 必须有过渡，否则从 scale(1.05) 回来会瞬间缩。
    */
-  transition:
-    opacity 120ms cubic-bezier(0.22, 0.61, 0.36, 1),
-    transform 120ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  /**
+   * ⚠️ 这里只留 opacity 的 transition。
+   *    transform 交给 .sl-word-read 的 animation —— 两套同时作用时，
+   *    真机上 transition 会把 animation 的 scale 起手覆盖掉，肉眼就是"没有放大"。
+   */
+  transition: opacity 120ms cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 /* 标点单独一块、紧贴单词、**不参与高亮** */
 .sl-punct {
@@ -318,9 +321,11 @@
  * ⚠️ 只挂在当前这个词上（index === activeWord），读完即摘 ⇒ 只弹一次。
  */
 .sl-word-read {
-  animation: sl-word-read-in 120ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  transform-origin: 50% 50%;
-  will-change: transform, opacity;
+  /**
+   * ⚠️ 时长恢复到 260ms：120ms 在真机上太短，看起来像"没放大"。
+   *    只改这一处；采样器仍按 50ms 推进 activeWord，不靠动画时长跟词。
+   */
+  animation: sl-word-read-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 @keyframes sl-word-read-in {
   0% {
