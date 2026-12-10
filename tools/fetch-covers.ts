@@ -113,17 +113,17 @@ function jpegSize(bytes: Uint8Array): { width: number; height: number } {
 }
 
 /**
- * ⭐ 封面要**干净**：只收极简风景/静物。
- * 图库的 tags/alt 是唯一可用的判据（不下载后再跑视觉模型）：先用「干净词」正筛，
- * 再用「杂乱/人物词」反筛；两边都不满足就不选（宁可留空）。
+ * ⭐ 用户要的封面只有五类：天空 / 大海 / 风景 / 空街道 / 静物。
+ *    图库 tags/alt 先筛类别，再用图片边缘密度筛「够不够干净」。
  */
 const PEOPLE_TAG = /\b(people|person|man|woman|girl|boy|child|baby|human|face|portrait|hand|hands|body|model|soldier|worker)\b/i
-const BUSY_TAG = /\b(forest|tree|trees|leaf|leaves|branch|branches|flower|flowers|garden|pebble|pebbles|rock|rocks|stone|stones|city|building|buildings|street|streets|road|roads|crowd|pattern|patterns|texture|textures|collage|window|windows|room|interior|wallpaper|plant|plants|bush|bushes|grass|moss|autumn|foliage|burning|fire|star|stars|night|space|storm|lightning|boat|ship|airplane|plane|bird|animal|car|vehicle|house|mountain|waves|wave|bokeh)\b/i
-/**
- * ⭐ 只认「抽象/极简背景」的标签：这张图是背景，不是风景摄影作品。
- * 没有这些词的一律不要（否则会选到海面反光、云层、沙滩上的船这类高信息量照片）。
- */
-const ABSTRACT_TAG = /\b(minimal|minimalist|abstract|gradient)\b/i
+/** 类别：命中之一才算候选 */
+const SCENE_TAG = /\b(sky|skies|cloud|clouds|sea|ocean|horizon|beach|coast|shore|landscape|mountain|mountains|field|fields|meadow|street|streets|road|roads|alley|still life|vase|table|fruit|book|window)\b/i
+/** 这些词不代表"干净"，但也不直接淘汰；只用于加分 */
+const CALM_TAG = /\b(minimal|minimalist|calm|quiet|empty|simple|plain|fog|mist|soft|silhouette|negative space|clean)\b/i
+/** 非静物画面里出现这些具体物体就不要（船/飞机/车/房子…都会把背景变成"一张照片"） */
+const OBJECT_TAG = /\b(boat|boats|ship|ships|yacht|sailboat|airplane|plane|aircraft|bird|birds|animal|animals|car|cars|vehicle|vehicles|house|houses|building|buildings|tree|trees|branch|branches|forest|forests)\b/i
+const STILL_TAG = /\b(still life|vase|table|fruit|book|bowl|cup)\b/i
 
 /**
  * 给候选图打分（不是硬筛）：越像"抽象背景"分越高，出现人物/杂乱物体直接淘汰。
@@ -131,12 +131,13 @@ const ABSTRACT_TAG = /\b(minimal|minimalist|abstract|gradient)\b/i
  */
 function cleanScore(tags: string): number {
   if (!tags) return -1
-  if (PEOPLE_TAG.test(tags) || BUSY_TAG.test(tags)) return -1
-  let score = 0
-  if (/\b(gradient)\b/i.test(tags)) score += 5
-  if (/\b(abstract|minimal)\b/i.test(tags)) score += 3
-  if (/\b(background|backdrop|wallpaper|plain|pastel|soft|light)\b/i.test(tags)) score += 1
-  return score
+  if (PEOPLE_TAG.test(tags)) return -1
+  if (OBJECT_TAG.test(tags) && !STILL_TAG.test(tags)) return -1
+  if (!SCENE_TAG.test(tags)) return -1
+  /** ⭐ 优先天空/海（最稳的干净背景），其次风景/街道/静物 */
+  if (/\b(sky|skies|cloud|clouds|sea|ocean|horizon|coast|shore)\b/i.test(tags)) return 3
+  if (/\b(landscape|mountain|mountains|field|fields|meadow|street|streets|road|roads|alley|still life|vase|table|fruit|book|window)\b/i.test(tags)) return 2
+  return CALM_TAG.test(tags) ? 1 : 0
 }
 
 async function searchPixabay(query: string): Promise<Hit | null> {
@@ -171,7 +172,7 @@ async function searchPixabay(query: string): Promise<Hit | null> {
     (h) => /\.jpe?g(\?|$)/i.test(h.largeImageURL || '') && /\.jpe?g(\?|$)/i.test(h.webformatURL || ''),
   )
   const scored = hits.map((h) => ({ h, score: cleanScore(h.tags || '') })).sort((a, b) => b.score - a.score)
-  const hit = scored[0]?.score >= 3 ? scored[0].h : null
+  const hit = scored[0]?.score > 0 ? scored[0].h : null
   if (!hit) return null
   /** ⭐ 全图优先 fullHD（1920 宽）；没有才退回 large（1280）。缩略图固定 webformat（640）。 */
   return {
@@ -210,7 +211,7 @@ async function searchPexels(query: string): Promise<Hit | null> {
   }
   const photos = (body.photos ?? []).filter((p) => p.src.large2x && p.src.medium)
   const scored = photos.map((p) => ({ p, score: cleanScore(p.alt || '') })).sort((a, b) => b.score - a.score)
-  const hit = scored[0]?.score >= 3 ? scored[0].p : null
+  const hit = scored[0]?.score > 0 ? scored[0].p : null
   if (!hit) return null
   return {
     source: 'pexels',
@@ -231,11 +232,11 @@ async function searchPexels(query: string): Promise<Hit | null> {
  * ⚠️ 只换检索词，不换"干净"标准；全都没命中就留空，不硬塞风景照。
  */
 const FALLBACK_QUERIES = [
-  'soft blue gradient background',
-  'warm gradient background',
-  'minimal pastel gradient background',
-  'calm green gradient background',
-  'abstract gradient background',
+  'calm sea horizon minimal',
+  'empty street morning light',
+  'minimal still life vase',
+  'foggy landscape field',
+  'clear sky minimal',
 ]
 
 /** 本次运行已经用过的图：避免三句拿到同一张背景 */
@@ -261,14 +262,12 @@ async function planQuery(row: AdminRow): Promise<QueryPlan> {
       content:
         '你是图片检索词生成器。读一句英文和中文译文，输出一个 JSON：\n' +
         '{"query":"2-5 个英文词","alt":"一句中文画面描述"}\n' +
-        '要求：query 用于在 Pixabay/Pexels 搜**极简风景或静物**照片；只描述画面；\n' +
-        '画面必须是**抽象/极简背景**（不是风景摄影）：大面积留白、柔和渐变、失焦光斑；\n' +
-        'query 只允许「情绪/颜色 + bokeh 或 gradient 或 abstract + background」这种形状，\n' +
-        '例：soft blue gradient background / warm bokeh background / calm pastel abstract background；\n' +
-        '不要任何可辨认的主体/物体（道路、船、飞机、鸟、动物、建筑、窗户、森林、\n' +
-        '      人群、山、波浪、云层、星星、花、叶、石头、纹理、图案）；\n' +
-        '不要人物、人脸、手、身体、文字、品牌、logo、具体名人；不要抽象名词堆叠；不要引号/标点。\n' +
-        '画面要贴合句子的情绪或意象，但不必直译句子。只输出 JSON。',
+        '要求：query 用于在 Pixabay/Pexels 搜**干净的照片**，只允许这五类：\n' +
+        '天空 / 大海 / 风景（雾、山、田野）/ 空街道 / 静物；\n' +
+        '画面要**简洁**：大面积留白、主体少、低细节；不要人物、人脸、手、文字、品牌、logo；\n' +
+        '不要森林、鹅卵石、花丛、人群、建筑细节、复杂纹理；\n' +
+        '不要引号/标点，只输出 JSON。\n' +
+        '画面要贴合句子的情绪或意象，但不必直译句子。',
     },
     { role: 'user', content: '句子：' + (row.text ?? '') + '\n译文：' + (row.translation ?? '') + '\n标签：' + (row.tags ?? []).join('/') },
   ])
@@ -281,23 +280,38 @@ async function planQuery(row: AdminRow): Promise<QueryPlan> {
  * ⚠️ 图库 CDN（Cloudflare）会按 TLS 指纹拒掉 Node 的 fetch（直接 429，即使带 UA），
  *    所以下载走系统 curl；它同时负责超时与失败退出码。
  */
-/** 本地图片处理脚本（缩宽 + 高斯模糊 + 压 JPEG） */
+/** 本地图片处理脚本（缩宽 + 压 JPEG） */
 const COVER_SCRIPT = fileURLToPath(new URL('./lib/cover-image.py', import.meta.url))
+const METRICS_SCRIPT = fileURLToPath(new URL('./lib/cover-metrics.py', import.meta.url))
+/** 边缘密度上限：超过就是「花/纹理/水花」这类高信息量图，不要 */
+const MAX_EDGE = 18
 
 /**
- * ⭐ 图库照片一律**模糊后再上传**：整屏背景只需要色块与光影，
- * 可辨认的主体/纹理（海面反光、云层、船、娃娃…）会跟正文抢注意力。
+ * 本地只做「缩放到目标宽 + 压 JPEG」，**不模糊**：
+ * 干净靠"选图"保证（只选 gradient/abstract 背景），不靠后期糊掉。
  */
-async function processCover(bytes: Uint8Array, width: number, blur: number): Promise<Uint8Array> {
+async function processCover(bytes: Uint8Array, width: number, quality = 86): Promise<Uint8Array> {
   const src = join(tmpdir(), 'jupin-cover-src-' + Date.now() + '-' + Math.random().toString(16).slice(2) + '.jpg')
   const dst = src.replace('.jpg', '.out.jpg')
   try {
     await writeFile(src, bytes)
-    await promisify(execFile)('python3', [COVER_SCRIPT, src, dst, String(width), String(blur), '82'])
+    await promisify(execFile)('python3', [COVER_SCRIPT, src, dst, String(width), '0', String(quality)])
     return new Uint8Array(await readFile(dst))
   } finally {
     await unlink(src).catch(() => {})
     await unlink(dst).catch(() => {})
+  }
+}
+
+/** 图片复杂度（边缘密度）—— 不下载解码大图，只在 256×256 上算 */
+async function imageEdge(bytes: Uint8Array): Promise<number> {
+  const tmp = join(tmpdir(), 'jupin-cover-metric-' + Date.now() + '-' + Math.random().toString(16).slice(2) + '.jpg')
+  try {
+    await writeFile(tmp, bytes)
+    const { stdout } = await promisify(execFile)('python3', [METRICS_SCRIPT, tmp])
+    return Number(JSON.parse(stdout).edge) || 0
+  } finally {
+    await unlink(tmp).catch(() => {})
   }
 }
 
@@ -391,8 +405,10 @@ for (const row of rows) {
     }
     // 只下一次原图（缩略图由本地处理生成，少一次 CDN 请求）
     const raw = await download(hit.fullUrl)
-    const full = await processCover(raw, 1280, 12)
-    const thumb = await processCover(full, 640, 6)
+    const full = await processCover(raw, 1280, 86)
+    const edge = await imageEdge(full)
+    if (edge > MAX_EDGE) throw new Error(`画面太复杂（edge=${edge} > ${MAX_EDGE}），换一张`)
+    const thumb = await processCover(full, 640, 84)
     const size = jpegSize(full)
     if (size.width === 0 || size.height === 0) throw new Error('下载件不是有效 JPEG')
     if (size.width > MAX_FULL_WIDTH) {
