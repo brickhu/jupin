@@ -1071,7 +1071,19 @@
 }
 .sl-cover-edge {
   position: absolute; top: 0; right: 0; bottom: 0; left: 0;
-  background: linear-gradient(180deg, var(--tk-page, #ffffff) 0%, transparent 32%, transparent 68%, var(--tk-page, #ffffff) 100%);
+  /**
+   * ⭐ 上下白色不要从 0 起：起点 10%、终点 12%（= 88%）。
+   *    即：渐入到 10% 才全白，88% 后开始退出；0–10% 与 88–100% 只留半透明遮罩。
+   */
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    var(--tk-page, #ffffff) 10%,
+    transparent 34%,
+    transparent 66%,
+    var(--tk-page, #ffffff) 88%,
+    transparent 100%
+  );
   opacity: 0;
   transition: opacity 0.5s ease;
 }
