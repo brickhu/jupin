@@ -318,7 +318,9 @@
  * ⚠️ 用 animation 而不是 transition：那个类一挂上就要**从 1.2 开始**，
  *    transition 只会从"当前值"（1.0）补间，做不出这个起手。
  * ⚠️ both：结束后停在最后一帧（scale 1 / opacity 1），不会闪回。
- * ⚠️ 只挂在当前这个词上（index === activeWord），读完即摘 ⇒ 只弹一次。
+ * ⚠️ 挂在**所有已读词**上（activeWord >= index），类会一直保留：
+ *    动画一旦开始就完整跑完，不会被下一个词的切换打断。
+ *    同一词重复 setData 不会重启动画（类名没有变化）。
  */
 .sl-word-read {
   /**
