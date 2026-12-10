@@ -134,7 +134,10 @@ function loadLocal(icon) {
   const md = icon.name.split(':').slice(1).join(':')
   const fromLibrary = WORKSPACE_ICONS?.icons?.[md]
   if (fromLibrary?.body) {
-    const grid = Number(WORKSPACE_ICONS.width) || Number(WORKSPACE_ICONS.height) || 24
+    /** ⚠️ 每个图标可能有自己的画布（share 是 16，re-try 是 24）——不能一律用全局 24 */
+    const grid =
+      Number(fromLibrary.width) || Number(fromLibrary.height) ||
+      Number(WORKSPACE_ICONS.width) || Number(WORKSPACE_ICONS.height) || 24
     return { body: fromLibrary.body, grid }
   }
   const svg = readFileSync(resolve(LOCAL_DIR, icon.file), 'utf8')
