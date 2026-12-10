@@ -111,6 +111,7 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     /** 120 个切片，峰值 0.15；两端接近 0（真透明，不是盖背景色） */
     expect(coverDraws.length).toBe(120)
     expect(coverDraws[0]?.alpha).toBeLessThan(0.01)
+    expect(coverDraws[0]?.w).toBe(SHARE_CARD_W)
     expect(coverDraws[60]?.alpha).toBeCloseTo(0.15, 2)
   })
 
