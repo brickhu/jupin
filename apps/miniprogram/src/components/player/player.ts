@@ -705,11 +705,12 @@ Component({
             if (this.data.coverBlur !== 0) patch.coverBlur = 0
           }
           /**
-           * ⚠️ **idle（停止）时不清 `activeWord`** —— 同上：清了就是全黑。
-           *    阅读进度的清理只发生在「换了一句话」（`applyLoading` / `applyBrowsing`），
-           *    因为那时屏幕上是 loading 屏，没有词块。
+           * ⭐ **不在播（停止 / 暂停 / 播完）⇒ 清掉逐词进度**：
+           *    模板里 `activeWord === -1` 表示"没有正在读的词" ⇒ **所有词 100%**。
+           *    之前只在 `!cur` 时清，结果播完/暂停后 `activeWord` 冻在最后一个读到的词，
+           *    后面没来得及点亮的词会一直 50% 透明度（长句尾部的作者名尤其明显）。
            */
-          if (!cur && this.data.activeWord !== -1) patch.activeWord = -1
+          if (this.data.activeWord !== -1) patch.activeWord = -1
         }
         if (Object.keys(patch).length > 0) this.setData(patch)
       }, 100)
