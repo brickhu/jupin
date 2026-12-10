@@ -49,12 +49,17 @@
             style="background:var(--tk-page);color:var(--tk-page-on);padding-top:{{navTop}}px"
             bindtap="onSlideTap">
         <!-- ⭐ 封面背景：撑满全屏、横向居中；出现/消失走 opacity 0 ↔ 100 -->
-        <image wx:if="{{item.coverUrl}}"
-               class="sl-cover {{index === cur && !item.loading ? 'sl-cover-on' : ''}}"
+        <!--
+          ⭐ 只给**当前这一屏**挂背景图。
+          ⚠️ 34 屏 × 1280 宽的图同时解码会吃掉上百 MB，WebView 会提前回收，
+             表现就是"句子只能刷到 20 条左右"；其余屏只保留纯背景色。
+        -->
+        <image wx:if="{{item.coverUrl && index === cur}}"
+               class="sl-cover {{!item.loading ? 'sl-cover-on' : ''}}"
                src="{{item.coverUrl}}" mode="aspectFill" />
         <!-- ⭐ 全局背景色覆盖：上下 100%（压住边缘），中间 80%（露出一点图） -->
-        <view wx:if="{{item.coverUrl}}" class="sl-cover-veil {{index === cur && !item.loading ? 'sl-cover-on' : ''}}"></view>
-        <view wx:if="{{item.coverUrl}}" class="sl-cover-edge {{index === cur && !item.loading ? 'sl-cover-on' : ''}}"></view>
+        <view wx:if="{{item.coverUrl && index === cur}}" class="sl-cover-veil {{!item.loading ? 'sl-cover-on' : ''}}"></view>
+        <view wx:if="{{item.coverUrl && index === cur}}" class="sl-cover-edge {{!item.loading ? 'sl-cover-on' : ''}}"></view>
         <!-- ⭐ 这一屏的数据还没齐（等外部 state='browsing'）⇒ 居中转圈 -->
         <view wx:if="{{item.loading || index !== cur}}" class="sl-load">
           <!-- -- 给改代码的人 -- 数据加载失败：中间「加载失败 + 重试」，此时滑屏已放开 -->
