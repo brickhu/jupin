@@ -1094,6 +1094,71 @@ async function toggleDetailPlay() {
 }
 
 $("#dt-play").addEventListener("click", function () { toggleDetailPlay() })
+
+/**
+ * ⭐ 手工换封面：默认由 covers:fetch 选一张，编辑不满意时可上传自己的图。
+ * 浏览器先转成 JPEG 两档（1280 / 640），服务端只负责存对象存储。
+ */
+async function fileToJpeg(file, maxW) {
+  const url = URL.createObjectURL(file)
+  try {
+    const img = new Image()
+    img.src = url
+    await img.decode()
+    const scale = Math.min(1, maxW / img.naturalWidth)
+    const w = Math.max(1, Math.round(img.naturalWidth * scale))
+    const h = Math.max(1, Math.round(img.naturalHeight * scale))
+    const canvas = document.createElement("canvas")
+    canvas.width = w
+    canvas.height = h
+    const ctx = canvas.getContext("2d")
+    ctx.fillStyle = "#111"
+    ctx.fillRect(0, 0, w, h)
+    ctx.drawImage(img, 0, 0, w, h)
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.86))
+    return { blob, width: img.naturalWidth, height: img.naturalHeight }
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
+const coverFile = $("#dt-cover-file")
+$("#dt-cover-edit").addEventListener("click", function () { coverFile.click() })
+coverFile.addEventListener("change", async function () {
+  const file = coverFile.files && coverFile.files[0]
+  coverFile.value = ""
+  if (!file || !state.detail) return
+  const id = state.detail.id
+  try {
+    toast("正在处理封面…")
+    const full = await fileToJpeg(file, 1280)
+    const thumb = await fileToJpeg(file, 640)
+    const form = new FormData()
+    form.append("full", full.blob, "full.jpg")
+    form.append("thumb", thumb.blob, "thumb.jpg")
+    form.append(
+      "meta",
+      JSON.stringify({
+        source: "manual",
+        width: full.width,
+        height: full.height,
+        color: "#111111",
+        alt: "手工上传",
+        pageUrl: "",
+        photographer: { name: "Manual", url: "" },
+        license: "manual",
+        query: "manual",
+      }),
+    )
+    const res = await fetch("/api/articles/" + id + "/cover", { method: "POST", body: form })
+    const data = await res.json()
+    if (!res.ok || !data.ok) throw new Error(data.error || "上传失败")
+    toast("封面已更新")
+    await loadDetail(id)
+  } catch (e) {
+    toast(e.message || "封面更新失败", true)
+  }
+})
 $("#dt-audio").addEventListener("play", renderDetailPlay)
 $("#dt-audio").addEventListener("pause", renderDetailPlay)
 $("#dt-audio").addEventListener("timeupdate", renderDetailTime)

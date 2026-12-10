@@ -89,7 +89,12 @@
           <div class="meta-head"><span>句子信息</span></div>
           <dl class="meta-list">
             <dt>状态</dt><dd><span id="dt-status" class="badge"></span><button type="button" class="edit-icon" data-field="isActive" title="改发布状态">✎</button></dd>
-            <dt>封面</dt><dd><img id="dt-cover" class="dt-cover" alt="" hidden /><span id="dt-cover-meta" class="muted tiny"></span></dd>
+            <dt>封面</dt><dd>
+              <img id="dt-cover" class="dt-cover" alt="" hidden />
+              <span id="dt-cover-meta" class="muted tiny"></span>
+              <button type="button" id="dt-cover-edit" class="ghost tiny">换封面</button>
+              <input id="dt-cover-file" type="file" accept="image/*" hidden />
+            </dd>
             <dt>译文</dt><dd><span id="dt-translation"></span><button type="button" class="edit-icon" data-field="translation" title="改译文">✎</button></dd>
             <dt>难度 <span class="hint" title="CEFR 标签（A1..C2）：LLM 按词汇 / 句法 / 长度 / 抽象度直接定档；代码只校验与排序。运营可以直接改。">?</span></dt><dd><span id="dt-diff"></span><button type="button" class="edit-icon" data-field="difficulty" title="改难度档位">✎</button></dd>
             <dt>挑战宣言 <span class="hint" title="给用户看的第一句：判决 + 依据（高级/专家 → 认账它硬；初级/中级 → 看着简单、读顺不简单）。⚠️ 它还是**分享卡标题**：客户端拼「朗读挑战:」后两行约 25 字封顶，所以这里 ≤18 字、不带句号">?</span></dt><dd><span id="dt-challenge"></span><button type="button" class="edit-icon" data-field="challenge" title="改这句宣言（不超过 18 字）">✎</button></dd>

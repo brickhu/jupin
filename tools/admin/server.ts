@@ -619,6 +619,8 @@ const RE_REGEN_AUDIO = new RegExp('^/api/articles/([A-Za-z0-9_-]{4,64})/audio$')
 const RE_AUDIO = new RegExp('^/api/audio/(' + ID_HEX + ')\\.mp3$')
 /** ⭐ 封面字节：/api/cover/<id>.jpg 与 /api/cover/<id>.thumb.jpg（管理台预览用） */
 const RE_COVER = new RegExp('^/api/cover/([A-Za-z0-9_-]{4,64})(\\.thumb)?\\.jpg$')
+/** ⭐ 手工换封面：管理台把 multipart 原样转给服务端（它才有 ADMIN_TOKEN + 对象存储） */
+const RE_COVER_UPLOAD = new RegExp('^/api/articles/([A-Za-z0-9_-]{4,64})/cover$')
 
 /* ================================================================
  * HTTP 小工具
@@ -1504,6 +1506,30 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       }
     }
     return send(res, 404, 'not found')
+  }
+
+  // ---- 手工换封面（multipart 原样转发；服务端是唯一写入方）----
+  const coverUpload = RE_COVER_UPLOAD.exec(path)
+  if (coverUpload && req.method === 'POST') {
+    const id = coverUpload[1]!
+    const base = serverUrlOf(S.env)
+    const token = varsOf(S.env).ADMIN_TOKEN
+    if (!base || !token) return fail(res, '这个环境没有 ADMIN_API_URL / ADMIN_TOKEN', 500)
+    const chunks: Buffer[] = []
+    for await (const c of req) chunks.push(Buffer.from(c))
+    try {
+      const upstream = await fetch(base + '/api/admin/articles/' + id + '/cover', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': req.headers['content-type'] ?? 'application/octet-stream' },
+        body: Buffer.concat(chunks),
+      })
+      const text = await upstream.text()
+      res.writeHead(upstream.status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
+      res.end(text)
+      return
+    } catch (err) {
+      return fail(res, '上传封面失败：' + (err as Error).message, 502)
+    }
   }
 
   // ---- 封面预览（与小程序读同一份；本机/云端都回源到服务端媒体路由）----
