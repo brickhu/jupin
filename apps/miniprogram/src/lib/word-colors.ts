@@ -30,7 +30,7 @@ export interface ColoredWord {
 
 export function renderWordColors(
   text: string,
-  scored: { word?: string; score: number; dp?: string; badPhones?: string[]; phones?: unknown[] }[],
+  scored: { word?: string; score: number; dp?: string }[],
 ): ColoredWord[] {
   const plain = plainWordsOf(text)
   const align = alignWordScores(text, scored.map((w) => w.word ?? ''))
@@ -40,7 +40,7 @@ export function renderWordColors(
     // ⚠️ 对不上（插入 / 漏读，或老成绩没有逐词）→ 不上色，继承 currentColor，不猜
     // ⚠️ 正常词也继承 currentColor（不是固定墨色）：卡片换成主题底之后，
     //    固定墨色在深色主题上会看不见 —— 颜色一律跟着 currentColor 走。
-    const lvl = w ? wordLevel(w.score, w.dp, w.badPhones, w.phones?.length) : ''
+    const lvl = w ? wordLevel(w.score) : ''
     /**
      * 颜色语义：perfect=绿，ok=无色，partial=黄，bad=红。
      * ⚠️ 红不是“分数低一点”，而是“基本没读对”；黄才是“部分音错”。

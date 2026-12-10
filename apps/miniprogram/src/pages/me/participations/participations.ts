@@ -81,7 +81,7 @@ function toRow(r: ParticipationRecord): Row {
    *    内联元素之间没有空白字符时**不产生换行机会**，整句会溢出卡片（真机实测）。
    *    这里每个词带上尾随空格 ⇒ 正常换行；颜色用内联 style（rich-text 支持）。
    */
-  const COLOR: Record<string, string> = { 'text-success': '#21b99b', 'text-warning': '#f08a24' }
+  const COLOR: Record<string, string> = { 'text-success': '#21b99b', 'text-warning': '#f08a24', 'text-error': '#d9480f' }
   const rich: RichNode[] = renderWordColors(text, r.wordScores ?? []).map((w) => ({
     name: 'span',
     attrs: { style: COLOR[w.cls] ? 'color:' + COLOR[w.cls] : '' },

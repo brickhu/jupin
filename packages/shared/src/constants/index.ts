@@ -60,26 +60,17 @@ export const PARTICIPATION_ID_LENGTH = 24
 //       WORD_GREEN_LINE（那管的是**词**读没读准，与攻克无关）。
 
 /**
- * ⭐ 一个词「合格」的分界线（≥85）。
- *
- * 用于：算分里的读准率、有效性判断；**不是**界面绿色。
- * 界面绿色是「完美」，见下面的 WORD_PERFECT_LINE。
+ * ⭐ 四档颜色分数带（全站唯一）：
+ *   红  <40
+ *   黄  40–59.99
+ *   无色 60–84.99
+ *   绿  85–100
  */
+export const WORD_RED_LINE = 40
+export const WORD_YELLOW_LINE = 60
 export const WORD_GREEN_LINE = 85
 
-/**
- * ⭐ 一个词「完美」的分界线（≥95）—— 界面标绿用它。
- *
- * 与合格线分开：85–94.99 是「合格但不够完美」（无色），≥95 才是绿色。
- */
-export const WORD_PERFECT_LINE = 95
 
-/**
- * ⭐ 一个词「完全没发准」的分界线 —— 界面标红用它。
- *
- * 低于它基本是读成了别的词；60–84.99 是「部分音错」（黄色）。
- */
-export const WORD_RED_LINE = 60
 
 /**
  * ⭐ 挑战额度 —— **每人每天几次，与句子无关**。

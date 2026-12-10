@@ -20,7 +20,7 @@
     </view>
     <!-- -- 给改代码的人 -- 入口提示：不上色时（老数据 / mock）点了也没东西，就不提示 -->
     <text wx:if="{{words.length}}" class="block mt-2 text-[22rpx] text-page-on_40">点一个词看它的音节与音素</text>
-    <text class="block mt-2 text-[22rpx] text-page-on_40">颜色：红=完全没发准 · 黄=部分音错 · 无色=合格 · 绿=完美</text>
+    <text class="block mt-2 text-[22rpx] text-page-on_40">颜色：红 低于40 · 黄 40–60 · 无色 60–85 · 绿 85–100</text>
 
     <!-- -- 给改代码的人 --
       主按钮「更新 / 保留战绩」：请求在飞 ⇒ 置灰 + 转圈 + 文案换掉；

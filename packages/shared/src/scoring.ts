@@ -12,7 +12,7 @@
  * ⚠️ 纯函数、零依赖：这类规则最容易错在边界上，必须能在 Node 里逐条钉住
  *    （见 scoring.test.ts）。
  */
-import { WORD_GREEN_LINE, WORD_PERFECT_LINE, WORD_RED_LINE } from './constants/index'
+import { WORD_GREEN_LINE, WORD_RED_LINE, WORD_YELLOW_LINE } from './constants/index'
 
 export const SCORE_WEIGHTS = {
   /** 发音 = 引擎 accuracy_score / 有道 pronunciation */
@@ -368,35 +368,21 @@ export function formatScore5(v: number | null | undefined): string {
 
 /**
  * ⭐ 一个词该上哪一档色（四档）：
- *   perfect 绿  = 无错音，且原始分 ≥95
- *   ok      无色 = 无错音，且 85–94.99
- *   partial 黄  = 部分音素错，或 60–84.99
- *   bad     红  = <60 / 漏读 / 大部分音素错
+ *   perfect 绿  = 85–100
+ *   ok      无色 = 60–84.99
+ *   partial 黄  = 40–59.99
+ *   bad     红  = <40
  *
  * ⚠️ 判据放在 shared：结果屏与「我的挑战」列表必须同一套颜色。
  * ⚠️ 比的是**原始分**，不是显示用的 1 位小数。
  */
 export type WordLevel = 'perfect' | 'ok' | 'partial' | 'bad'
 
-export function wordLevel(
-  score: number,
-  dp?: string | null,
-  badPhones?: string[],
-  phoneCount?: number,
-): WordLevel {
+export function wordLevel(score: number): WordLevel {
   if (!Number.isFinite(score) || score < WORD_RED_LINE) return 'bad'
-  if (dp === 'omission') return 'bad'
-
-  const bad = badPhones?.length ?? 0
-  const total = Math.max(phoneCount ?? bad, bad)
-  // 音素里大部分都错：这不是“部分音错”，是“完全没发准”
-  if (bad > 0 && total > 0 && bad / total >= 0.6) return 'bad'
-
-  if (dp !== undefined && dp !== null && dp !== 'normal') return 'partial'
-  if (bad > 0) return 'partial'
-  if (score >= WORD_PERFECT_LINE) return 'perfect'
-  if (score >= WORD_GREEN_LINE) return 'ok'
-  return 'partial'
+  if (score < WORD_YELLOW_LINE) return 'partial'
+  if (score < WORD_GREEN_LINE) return 'ok'
+  return 'perfect'
 }
 
 
