@@ -124,6 +124,8 @@ const CALM_TAG = /\b(minimal|minimalist|calm|quiet|empty|simple|plain|fog|mist|s
 /** 非静物画面里出现这些具体物体就不要（船/飞机/车/房子…都会把背景变成"一张照片"） */
 const OBJECT_TAG = /\b(boat|boats|ship|ships|yacht|sailboat|airplane|plane|aircraft|bird|birds|animal|animals|car|cars|vehicle|vehicles|house|houses|building|buildings|tree|trees|branch|branches|forest|forests)\b/i
 const STILL_TAG = /\b(still life|vase|table|fruit|book|bowl|cup)\b/i
+/** 氛围词：雾/暮色/雨/光影/电影感 —— 同样干净，但比"大白天蓝天"有情绪 */
+const ATMOS_TAG = /\b(fog|foggy|mist|misty|dusk|twilight|dawn|sunset|sunrise|rain|rainy|shadow|shadows|light|cinematic|moody|atmospheric|dramatic|golden hour|silhouette|dark)\b/i
 
 /**
  * 给候选图打分（不是硬筛）：越像"抽象背景"分越高，出现人物/杂乱物体直接淘汰。
@@ -134,10 +136,12 @@ function cleanScore(tags: string): number {
   if (PEOPLE_TAG.test(tags)) return -1
   if (OBJECT_TAG.test(tags) && !STILL_TAG.test(tags)) return -1
   if (!SCENE_TAG.test(tags)) return -1
-  /** ⭐ 优先天空/海（最稳的干净背景），其次风景/街道/静物 */
-  if (/\b(sky|skies|cloud|clouds|sea|ocean|horizon|coast|shore)\b/i.test(tags)) return 3
-  if (/\b(landscape|mountain|mountains|field|fields|meadow|street|streets|road|roads|alley|still life|vase|table|fruit|book|window)\b/i.test(tags)) return 2
-  return CALM_TAG.test(tags) ? 1 : 0
+  let score = 0
+  if (ATMOS_TAG.test(tags)) score += 4
+  if (/\b(sky|skies|cloud|clouds|sea|ocean|horizon|coast|shore)\b/i.test(tags)) score += 2
+  if (/\b(landscape|mountain|mountains|field|fields|meadow|street|streets|road|roads|alley|still life|vase|table|fruit|book|window)\b/i.test(tags)) score += 2
+  if (CALM_TAG.test(tags)) score += 1
+  return score
 }
 
 async function searchPixabay(query: string): Promise<Hit | null> {
@@ -232,11 +236,13 @@ async function searchPexels(query: string): Promise<Hit | null> {
  * ⚠️ 只换检索词，不换"干净"标准；全都没命中就留空，不硬塞风景照。
  */
 const FALLBACK_QUERIES = [
-  'calm sea horizon minimal',
-  'empty street morning light',
-  'minimal still life vase',
-  'foggy landscape field',
-  'clear sky minimal',
+  'misty sea dusk',
+  'foggy field dawn',
+  'empty street rainy night',
+  'still life window light shadow',
+  'moody twilight sky',
+  'calm sea fog sunset',
+  'foggy landscape minimal',
 ]
 
 /** 本次运行已经用过的图：避免三句拿到同一张背景 */
@@ -262,12 +268,13 @@ async function planQuery(row: AdminRow): Promise<QueryPlan> {
       content:
         '你是图片检索词生成器。读一句英文和中文译文，输出一个 JSON：\n' +
         '{"query":"2-5 个英文词","alt":"一句中文画面描述"}\n' +
-        '要求：query 用于在 Pixabay/Pexels 搜**干净的照片**，只允许这五类：\n' +
+        '要求：query 用于在 Pixabay/Pexels 搜**有氛围感的干净照片**，只允许这五类：\n' +
         '天空 / 大海 / 风景（雾、山、田野）/ 空街道 / 静物；\n' +
-        '画面要**简洁**：大面积留白、主体少、低细节；不要人物、人脸、手、文字、品牌、logo；\n' +
-        '不要森林、鹅卵石、花丛、人群、建筑细节、复杂纹理；\n' +
-        '不要引号/标点，只输出 JSON。\n' +
-        '画面要贴合句子的情绪或意象，但不必直译句子。',
+        '必须带氛围词：foggy / misty / dusk / twilight / dawn / rain / shadow /\n' +
+        '  cinematic / moody / soft light / dramatic（至少一个）；\n' +
+        '画面要简洁：大面积留白、主体少、低细节；不要人物、人脸、手、文字、品牌、logo；\n' +
+        '不要船、车、建筑细节、树林、花丛、人群、石头、复杂纹理；\n' +
+        '不要引号/标点，只输出 JSON。画面贴合句子情绪，但不必直译。',
     },
     { role: 'user', content: '句子：' + (row.text ?? '') + '\n译文：' + (row.translation ?? '') + '\n标签：' + (row.tags ?? []).join('/') },
   ])
@@ -284,7 +291,7 @@ async function planQuery(row: AdminRow): Promise<QueryPlan> {
 const COVER_SCRIPT = fileURLToPath(new URL('./lib/cover-image.py', import.meta.url))
 const METRICS_SCRIPT = fileURLToPath(new URL('./lib/cover-metrics.py', import.meta.url))
 /** 边缘密度上限：超过就是「花/纹理/水花」这类高信息量图，不要 */
-const MAX_EDGE = 18
+const MAX_EDGE = 35
 
 /**
  * 本地只做「缩放到目标宽 + 压 JPEG」，**不模糊**：
