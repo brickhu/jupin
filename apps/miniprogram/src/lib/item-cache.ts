@@ -107,6 +107,15 @@ export function readMeta(articleId: string): ArticleDetail | null {
   return hit.d
 }
 
+/** ⭐ 清空整份句子 meta（新构建 / 音色重生成后由 app 启动时触发） */
+export function clearAllMeta(): void {
+  try {
+    wx.removeStorageSync(META_KEY)
+  } catch {
+    /* 清不掉不影响使用 */
+  }
+}
+
 export function writeMeta(detail: ArticleDetail): void {
   if (!detail?.id) return
   const map = readMap<{ d: ArticleDetail; at: number }>(META_KEY)

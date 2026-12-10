@@ -10,6 +10,8 @@ import { clearUnsubmittedParticipates } from './lib/participate-cache'
 import { sweepCaches } from './lib/cache/sweep'
 import type { MeState } from './lib/store'
 import { pageColors } from './lib/page-theme'
+import { clearAllMeta } from './lib/item-cache'
+import { clearAudioCache } from './lib/audio/standard'
 
 /**
  * 小程序入口。
@@ -156,6 +158,23 @@ App({
      *    于是来回怀疑代码。这一行把「构建时刻 + 打到哪儿」摆在控制台最前面。
      */
     console.log(`[app] 构建于 ${BUILD_TIME} · 环境 ${ENV} · ${TARGET}`)
+    /**
+     * ⭐ 缓存触发器：**每次新构建只清一次**。
+     *    音频/timing 是在服务端重生成的，但端上无法靠 URL 判断内容变没变；
+     *    用构建时间当 epoch，发新体验版 = 自动丢掉旧句子 meta 与音频路径。
+     */
+    try {
+      const KEY = 'jushuo.cacheEpoch'
+      const prev = String(wx.getStorageSync(KEY) || '')
+      if (prev !== BUILD_TIME) {
+        clearAllMeta()
+        clearAudioCache()
+        wx.setStorageSync(KEY, BUILD_TIME)
+        console.info('[cache] 新构建，已清句子 meta + 音频缓存')
+      }
+    } catch {
+      /* 清缓存失败不影响启动 */
+    }
     applyNativeTheme()
     try {
       wx.onThemeChange?.(() => applyNativeTheme())

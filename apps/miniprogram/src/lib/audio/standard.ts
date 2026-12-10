@@ -219,3 +219,9 @@ export function prefetchAudio(
   for (let i = 0; i < Math.min(concurrency, queue.length); i++) void worker()
 }
 
+
+/** ⭐ 清空音频路径缓存（文件由宿主回收；下次播放重新下载） */
+export function clearAudioCache(): void {
+  localCache.clear()
+  inflight.clear()
+}
