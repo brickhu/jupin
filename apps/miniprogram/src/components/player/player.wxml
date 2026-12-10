@@ -58,7 +58,9 @@
         <view wx:if="{{item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}"
               class="sl-cover-scale"
               style="transform:scale({{index === cur ? coverScale : 1}})">
-          <image class="sl-cover sl-cover-on" src="{{item.coverUrl}}" mode="aspectFill" />
+          <image class="sl-cover sl-cover-on"
+                 style="filter:saturate(40%) blur({{coverBlur}}px)"
+                 src="{{item.coverUrl}}" mode="aspectFill" />
         </view>
         <!-- ⭐ 全局背景色覆盖：上下 100%（压住边缘），中间 80%（露出一点图） -->
         <view wx:if="{{item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}"
