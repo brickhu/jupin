@@ -114,9 +114,29 @@ const ICONS = [
 
 const LOCAL_DIR = resolve(HERE, 'local')
 
-/** 读本地图标的 body 与画布尺寸（`file` 指向 local/ 下的 svg） */
+/**
+ * ⭐⭐ 工作区图标库（根目录 `.icons.json`）才是**设计源**；
+ *    `local/*.svg` 只是没有库条目时的兜底。
+ *    ⚠️ 之前这里只读 local 文件，导致在 icon 面板里改了 `<re-try>` 的 SVG，
+ *       重新生成图标仍然用旧文件 —— 构建源和设计源分叉。
+ */
+const WORKSPACE_ICONS = (() => {
+  try {
+    return JSON.parse(readFileSync(resolve(ROOT, '.icons.json'), 'utf8'))
+  } catch {
+    return null
+  }
+})()
+
+/** 读本地图标的 body 与画布尺寸（优先 `.icons.json`，没有再读 local/ 下的 svg） */
 function loadLocal(icon) {
   if (!icon.file) return null
+  const md = icon.name.split(':').slice(1).join(':')
+  const fromLibrary = WORKSPACE_ICONS?.icons?.[md]
+  if (fromLibrary?.body) {
+    const grid = Number(WORKSPACE_ICONS.width) || Number(WORKSPACE_ICONS.height) || 24
+    return { body: fromLibrary.body, grid }
+  }
   const svg = readFileSync(resolve(LOCAL_DIR, icon.file), 'utf8')
   const body = svg.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '')
   const vb = /viewBox="0 0 (\d+) (\d+)"/.exec(svg)
