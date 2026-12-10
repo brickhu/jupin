@@ -40,8 +40,10 @@ import * as me from './store'
 /**
  *    · v7 → v8：存量封面是后补的；v7 缓存里 `cover` 还是 null，不换 key 会一直没背景。
  *    · v8 → v9：封面后续被替换 / 重新生成过；v8 可能缓存旧封面，与战绩卡新图不一致。
+ *    · v9 → v10：v9 可能写于 Abby 重生成之前 —— 声音是 Abby、timing 还是 Betty/Fish；
+ *      旧 timing 拉长到 6.4s，Abby 只有 5.6s，长句会越读越落后。
  */
-const META_KEY = 'jushuo.item.meta.v9'
+const META_KEY = 'jushuo.item.meta.v10'
 const STATS_KEY = 'jushuo.item.stats.v1'
 const PART_KEY = 'jushuo.item.part.v1'
 
