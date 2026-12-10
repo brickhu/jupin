@@ -42,7 +42,7 @@ import { pageColors } from '../../lib/page-theme'
 import { resolveAvatarSrc, resolveShareCardAvatar } from '../../lib/avatar'
 import { renderParts } from '../../lib/score-parts'
 import { ensureShareQrFile } from '../../lib/share-qr'
-import { coverSrcOf } from '../../lib/cover'
+import { ensureLocalCover } from '../../lib/cover-cache'
 import { exportShareCard } from '../../lib/share-card-export'
 import {
   recordTextOf,
@@ -751,7 +751,7 @@ Page({
       }
       const user = me.getState().userInfo
       const avatarUrl = await resolveShareCardAvatar(user?.avatarUrl, rec.userId)
-      const coverUrl = await coverSrcOf(detail?.cover ?? null, 'full').catch(() => '')
+      const coverUrl = await ensureLocalCover(detail?.cover ?? null).catch(() => '')
       const model = shareCardModelOf({
         record: rec,
         nickname: user?.nickname,
