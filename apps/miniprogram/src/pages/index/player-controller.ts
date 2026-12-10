@@ -590,6 +590,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       poolTotal = page.total
       cardsLoaded = true
       const batch = appendCards(page.items, { force: true })
+      console.info('[diag] first total=' + page.total + ' items=' + page.items.length + ' cards=' + cards.length + ' next=' + String(nextCursor) + ' tag=' + JSON.stringify(tag))
       if (!latestId) latestId = batch.firstId || cards[0]?.articleId || ''
       if (cards.length === 0) {
         setProps({ feedError: '句库里还没有句子', feedDetail: '' })
@@ -638,6 +639,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   async function fillQueue(): Promise<void> {
     if (fillingQueue || destroyed) return
     fillingQueue = true
+    console.info('[diag] fill-start cards=' + cards.length + ' next=' + String(nextCursor) + ' tag=' + JSON.stringify(tag))
     try {
       let rounds = 0
       while (!destroyed && nextCursor !== null && rounds++ < 12) {

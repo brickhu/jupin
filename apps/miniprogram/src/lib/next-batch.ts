@@ -14,7 +14,8 @@
  */
 import type { ArticleCard } from '@jushuo/shared'
 
-const KEY = 'jushuo.nextbatch.v1'
+/** ⚠️ v1 → v2：旧的「下一批」可能是半页（1–9 条），接上首屏后会少一大截 */
+const KEY = 'jushuo.nextbatch.v2'
 const TTL_MS = 2 * 60 * 60 * 1000
 
 export interface NextBatch {
@@ -39,7 +40,7 @@ export function loadNextBatch(): NextBatch | null {
     const raw = wx.getStorageSync(KEY) as NextBatch | string | undefined
     if (!raw) return null
     const q = typeof raw === 'string' ? (JSON.parse(raw) as NextBatch) : raw
-    if (!q || !Array.isArray(q.cards) || q.cards.length === 0) return null
+    if (!q || !Array.isArray(q.cards) || q.cards.length < 5) return null
     if (!q.at || Date.now() - q.at > TTL_MS) return null
     return q
   } catch {
