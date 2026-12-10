@@ -50,10 +50,10 @@
   "window": {
     "navigationStyle": "custom",
     "navigationBarTitleText": "句拼",
-    "navigationBarBackgroundColor": "#ffffff",
-    "navigationBarTextStyle": "black",
-    "backgroundColor": "#f7f7f8",
-    "backgroundTextStyle": "dark"
+    "navigationBarBackgroundColor": "@navBgColor",
+    "navigationBarTextStyle": "@navTextStyle",
+    "backgroundColor": "@pageBg",
+    "backgroundTextStyle": "@bgTextStyle"
   },
   "style": "v2",
   "rendererOptions": {
@@ -75,5 +75,7 @@
       "provider": "wx069ba97219f66d99"
     }
   },
-  "lazyCodeLoading": "requiredComponents"
+  "lazyCodeLoading": "requiredComponents",
+  "darkmode": true,
+  "themeLocation": "theme.json"
 }
