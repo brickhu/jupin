@@ -390,6 +390,8 @@ Component({
     paused: false,
     /** 原声逐词高亮：当前读到第几个词（-1 = 没有） */
     activeWord: -1,
+    /** 刚到达的词先挂一帧 1.05 的起手态，下一帧切到 1.0 走 transition */
+    popWord: -1,
     /** 原声渐变光的亮度（0–1）与三团颜色 */
     npLevel: 0.55,
     /** ⭐ 有封面时，背景图随响度放大（1.00–1.20）；遮罩不缩放 */
@@ -697,7 +699,10 @@ Component({
         }
         if (playing && cur) {
           const word = this.wordIndexAt(cur, st.positionMs)
-          if (this.data.activeWord !== word) patch.activeWord = word
+          if (this.data.activeWord !== word) {
+            patch.activeWord = word
+            patch.popWord = word
+          }
           const level = Math.max(0, Math.min(1, Number(st.level) || 0))
           /**
            * ⭐ **亮度量化到 0.05**（用户 2026-12-07：降低 setData 频率）。
@@ -744,9 +749,20 @@ Component({
             st.status === 'error' ||
             !cur ||
             (st.status === 'idle' && !s.userPaused)
-          if (endedOrStopped && this.data.activeWord !== -1) patch.activeWord = -1
+          if (endedOrStopped && this.data.activeWord !== -1) {
+            patch.activeWord = -1
+            patch.popWord = -1
+          }
         }
-        if (Object.keys(patch).length > 0) this.setData(patch)
+        if (Object.keys(patch).length > 0) {
+          this.setData(patch)
+          if (typeof patch.popWord === 'number') {
+            const pop = patch.popWord
+            wx.nextTick(() => {
+              if (!s.destroyed && this.data.popWord === pop) this.setData({ popWord: -1 })
+            })
+          }
+        }
       }, 50)
 
       /** **缓冲中**：整块词区做呼吸，且不进入逐词置灰 */
@@ -866,7 +882,7 @@ Component({
            * `-1` 的含义是"一个词都没读" ⇒ 模板里 `activeWord >= 0` 不成立
            * ⇒ **所有词一样亮**，正是覆盖态要的完成态。
            */
-          if (this.data.activeWord !== -1) this.setData({ activeWord: -1 })
+          if (this.data.activeWord !== -1) this.setData({ activeWord: -1, popWord: -1 })
         }
       }
     },
@@ -1206,7 +1222,7 @@ Component({
          * ⚠️ 为什么是 0 而不是 -1：-1 会让模板摘掉减淡（全黑）；
          *    0 表示"刚开始读第一个词" ⇒ 第一个词亮、其余 50%，视觉上是"从头开始"。
          */
-        ...(changedArticle ? { activeWord: -1, playing: false } : {}),
+        ...(changedArticle ? { activeWord: -1, popWord: -1, playing: false } : {}),
         onEnding: !!info.ending,
         activeText: info.text,
         activeStdMs: info.audio?.durationMs ?? 0,
@@ -1494,7 +1510,7 @@ Component({
       this.data.scratch.userPaused = false
       stopPlayer()
       /** 显式停止 = 全读完态，不等下一次采样 */
-      if (this.data.activeWord !== -1) this.setData({ activeWord: -1 })
+      if (this.data.activeWord !== -1) this.setData({ activeWord: -1, popWord: -1 })
     },
 
     /**
@@ -1528,6 +1544,7 @@ Component({
         cur: 0,
         swiperJump: 0,
         activeWord: -1,
+        popWord: -1,
         sentenceError: '',
         npLevel: 0,
           })

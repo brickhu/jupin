@@ -155,8 +155,9 @@
    *    opacity 0.1 → 1、scale 1 → 1（未读态带过放大，回落在这里）。
    * ⚠️ transform 必须有过渡，否则从 scale(1.05) 回来会瞬间缩。
    */
-  /** 缩放/透明度完全交给 .sl-word-read 的 animation；transition 会和它抢属性 */
-  transition: none;
+  transition:
+    opacity 260ms cubic-bezier(0.22, 0.61, 0.36, 1),
+    transform 260ms cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 /* 标点单独一块、紧贴单词、**不参与高亮** */
 .sl-punct {
@@ -307,25 +308,22 @@
 }
 
 /**
- * ⭐ **读到这个词的那一下**：从放大 1.05 / 半透收到原位 1.0 / 全实。
+ * ⭐ **两帧 transition**（真机上比 keyframes 可靠）：
+ *   ① activeWord 到达该词时，先挂 .sl-word-pop（scale 1.05，无过渡）；
+ *   ② wx.nextTick 后摘掉 pop，挂 .sl-word-read；
+ *   ③ 1.05 → 1.0 走 .sl-word 上的固定 260ms transition。
  *
- * ⚠️ 不用"下一个词预备态"：那会在音频还没到 startTime 时提前改样式，
- *    真机上看起来就是词块抢跑。
- * ⚠️ 只看 activeWord：采样器用 「positionMs >= starts[i]」 算出来后才挂这个类。
- * ⚠️ 类会一直保留在所有已读词上 ⇒ 动画开始后不会被下一个词取消。
+ * ⚠️ pop 只在 startTime 到达后出现，不会提前给下一个词改样式。
+ * ⚠️ read 类保留在所有已读词上，transition 不会被下一个词取消。
  */
-.sl-word-read {
-  animation: sl-word-read-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+.sl-word-pop {
+  opacity: 1;
+  transform: scale(1.05);
+  transition: none;
 }
-@keyframes sl-word-read-in {
-  0% {
-    opacity: 0.5;
-    transform: scale(1.05);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
+.sl-word-read {
+  opacity: 1;
+  transform: scale(1);
 }
 /**
  * ⭐ **"开始录音"入口的 disabled 外观**（用户 2026-12-07：权限检查期间按钮要 disabled）。
