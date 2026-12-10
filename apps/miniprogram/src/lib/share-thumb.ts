@@ -12,6 +12,11 @@ import { ensureCanvasFont } from './share-card-export'
 export const SHARE_THUMB_W = 640
 export const SHARE_THUMB_H = 512
 
+/** 文本区边距：左右上 64，底部 128 */
+const TEXT_PAD_X = 64
+const TEXT_PAD_TOP = 64
+const TEXT_PAD_BOTTOM = 128
+/** 麦克风 / 背景图布局用 */
 const PAD = 44
 const BG = '#EFEFEF'
 const FG = '#290E2A'
@@ -125,27 +130,25 @@ export async function buildShareThumb(text: string, key = '', coverUrl = ''): Pr
   ctx.textAlign = 'left'
   ctx.textBaseline = 'top'
   ctx.fillStyle = FG
-  const maxW = SHARE_THUMB_W - PAD * 2
-  const maxH = SHARE_THUMB_H - PAD * 2 - 64
+  const maxW = SHARE_THUMB_W - TEXT_PAD_X * 2
+  const maxH = SHARE_THUMB_H - TEXT_PAD_TOP - TEXT_PAD_BOTTOM
   let size = 44
   let lineH = 0
   let lines: string[] = []
-  for (; size >= 12; size -= 2) {
+  /**
+   * ⭐ 文本区固定为左右上 64 / 下 128。
+   *    字号从 44 逐像素缩到 6，直到所有行都装得下 —— 不截断、不省略。
+   */
+  for (; size >= 6; size -= 1) {
     ctx.font = size + 'px ' + FONT
     lineH = Math.round(size * 1.28)
     lines = wrap(ctx, text, maxW)
     if (lines.length * lineH <= maxH) break
   }
-  /** 极小概率：12px 仍放不下 ⇒ 只截到能放下的行，保持不溢出 */
-  const maxLines = Math.max(1, Math.floor(maxH / Math.max(1, lineH)))
-  if (lines.length > maxLines) {
-    lines = lines.slice(0, maxLines)
-    lines[maxLines - 1] = lines[maxLines - 1]!.replace(/.$/, '…')
-  }
 
-  let y = PAD
+  let y = TEXT_PAD_TOP
   for (const line of lines) {
-    ctx.fillText(line, PAD, y)
+    ctx.fillText(line, TEXT_PAD_X, y)
     y += lineH
   }
 
