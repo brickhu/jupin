@@ -70,12 +70,35 @@ Page({
   onLoad(query?: Record<string, string | undefined>) {
     this.setData({ navTop: navPadTop() })
     this.articleId = String(query?.articleId ?? '').trim()
+    /** 打开右上角转发 / 朋友圈入口；标题由下面两个回调决定 */
+    wx.showShareMenu?.({ menus: ['shareAppMessage', 'shareTimeline'] })
     void this.load()
   },
 
   /** 内容滚到导航栏底下时让它落白底（与其它用 nav-bar 的页同一条） */
   onPageScroll(e: WechatMiniprogram.Page.IPageScrollOption) {
     notifyNavScroll(this, e.scrollTop)
+  },
+
+  /** 分享给好友：听读挑战 + 挑战宣言（老句子没有 challenge 时退回正文） */
+  onShareAppMessage() {
+    return {
+      title: this.shareTitle(),
+      path: '/pages/sentence/index?articleId=' + this.articleId,
+    }
+  },
+
+  /** 分享到朋友圈：朋友圈只能用 query 传参 */
+  onShareTimeline() {
+    return { title: this.shareTitle(), query: 'articleId=' + this.articleId }
+  },
+
+  /** 标题的唯一拼接点 */
+  shareTitle(): string {
+    const challenge = String(this.data.challenge ?? '').trim()
+    const text = String(this.data.text ?? '').trim()
+    const subject = challenge || text
+    return subject ? '听读挑战: ' + subject : '听读挑战'
   },
 
   onRetry() {
