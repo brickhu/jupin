@@ -675,7 +675,11 @@ Component({
         }
         if (playing && cur) {
           const word = this.wordIndexAt(cur, st.positionMs)
-          if (this.data.activeWord !== word) patch.activeWord = word
+          if (this.data.activeWord !== word) {
+            patch.activeWord = word
+            /** [diag] 临时：确认高亮与音频位置到底差在哪 */
+            console.info('[diag] word pos=' + Math.round(st.positionMs) + ' idx=' + word + ' start=' + (cur.timing?.starts?.[word] ?? -1) + ' n=' + cur.words.length)
+          }
           const level = Math.max(0, Math.min(1, Number(st.level) || 0))
           /**
            * ⭐ **亮度量化到 0.05**（用户 2026-12-07：降低 setData 频率）。
