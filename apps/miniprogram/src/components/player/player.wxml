@@ -62,15 +62,15 @@
                  style="filter:saturate(40%) blur({{coverBlur}}px)"
                  src="{{item.coverUrl}}" mode="aspectFill" />
         </view>
-        <!-- ⭐ 统一噪点：给图库封面加一点胶片颗粒，遮罩也盖不住它 -->
-        <view wx:if="{{item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}"
-              class="sl-cover-noise {{phase === 'idle' ? 'sl-noise-on' : ''}}"></view>
         <!-- ⭐ 全局背景色覆盖：上下 100%（压住边缘），中间 80%（露出一点图） -->
         <view wx:if="{{item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}"
               class="sl-cover-veil"
               style="opacity:{{phase === 'idle' ? coverCenterOpacity : 0}}"></view>
         <view wx:if="{{item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}"
               class="sl-cover-edge {{phase === 'idle' ? 'sl-cover-on' : ''}}"></view>
+<!-- ⭐ 统一噪点：给图库封面加一点胶片颗粒，遮罩也盖不住它 -->
+        <view wx:if="{{item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}"
+              class="sl-cover-noise {{phase === 'idle' ? 'sl-noise-on' : ''}}"></view>
         <!-- ⭐ 这一屏的数据还没齐（等外部 state='browsing'）⇒ 居中转圈 -->
         <view wx:if="{{item.loading || index !== cur}}" class="sl-load">
           <!-- -- 给改代码的人 -- 数据加载失败：中间「加载失败 + 重试」，此时滑屏已放开 -->

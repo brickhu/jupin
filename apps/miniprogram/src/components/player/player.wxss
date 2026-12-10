@@ -1081,9 +1081,8 @@
   opacity: 0;
   transition: opacity 0.5s ease;
   pointer-events: none;
-  mix-blend-mode: overlay;
 }
-.sl-cover-noise.sl-noise-on { opacity: 0.06; }
+.sl-cover-noise.sl-noise-on { opacity: 0.12; }
 
 /* 全局背景色覆盖：整屏 80% + 上下 100%（100% - 80% - 100%） */
 .sl-cover-veil {
