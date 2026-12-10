@@ -26,7 +26,7 @@ export const BRAND = {
    * ⚠️ 放这里而不是画布里：它是**定位文案**，与 name / tagline / pitch 同一类，
    *    散落在 canvas 里改一处忘一处就是"同一张卡两种说法"。
    */
-  shareCardFooter: ['听读英文扎心短句，', 'AI测评，挑战上榜'],
+  shareCardFooter: ['听读英文金句，', 'AI测评，挑战上榜'],
 } as const
 
 /**

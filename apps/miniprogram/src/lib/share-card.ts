@@ -20,6 +20,15 @@ const COLOR_RED = '#FF4C4C'
 const COLOR_YELLOW = '#FBCA58'
 const COLOR_GREEN = '#21B99B'
 
+/** 总分也按同一套分值色 */
+export function shareScoreColorOf(score: number): string {
+  const level = wordLevel(score)
+  if (level === 'perfect') return COLOR_GREEN
+  if (level === 'partial') return COLOR_YELLOW
+  if (level === 'bad') return COLOR_RED
+  return SHARE_CARD_FG
+}
+
 /**
  * ⭐ 分享卡逐词 token —— 文本 + 分值色。
  *   无色 = SHARE_CARD_FG；红/黄/绿与全站逐词上色一致。
@@ -36,6 +45,8 @@ export interface ShareCardModel {
   avatarUrl: string
   /** 格式化后的分数（如 89.7） */
   scoreText: string
+  /** 总分按四档分值色 */
+  scoreColor: string
   /** 原文逐词（文本 + 分值色） */
   tokens: ShareCardToken[]
   /** 译文（空 = 不画这一行） */
@@ -109,6 +120,7 @@ export function shareCardModelOf(input: ShareCardInput): ShareCardModel {
     nickname: String(input.nickname ?? '').trim() || '句拼用户',
     avatarUrl: String(input.avatarUrl ?? '').trim(),
     scoreText: formatScore(Number(record.bestScore)),
+    scoreColor: shareScoreColorOf(Number(record.bestScore)),
     tokens: shareCardTokensOf(text, record.wordScores ?? []),
     translation: String(input.detail?.translation ?? '').trim(),
     bg: SHARE_CARD_BG,

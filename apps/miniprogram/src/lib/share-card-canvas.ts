@@ -37,6 +37,8 @@ const FOOTER_LH = 32
 const QR_SIZE = 128
 const ARROW_W = 40
 const ARROW_H = 22
+/** 英文文案区顶部 = 头像底部 + 48px */
+const SENTENCE_TOP = HEADER_TOP + AVATAR_SIZE + 48
 const FONT_FAMILY = '"Noto Sans", "PingFang SC", "Helvetica Neue", Arial, sans-serif'
 /** 英文原文用衬线：稿子是 Noto Serif；设备没有时退到系统 serif（不要退成 sans） */
 const SERIF_FONT_FAMILY = '"Noto Serif", "JupinSerif", Georgia, "Times New Roman", serif'
@@ -265,7 +267,8 @@ function drawArrow(
   ctx.save()
   ctx.strokeStyle = model.fg
   ctx.lineWidth = 2
-  ctx.globalAlpha = 1
+  /** 箭头比正文淡：50% 不透明度 */
+  ctx.globalAlpha = 0.5
   ctx.beginPath()
   ctx.moveTo(x + 0.5 * sx, y)
   ctx.lineTo(x + 0.5 * sx, y + 8 * sy)
@@ -379,6 +382,7 @@ export function drawShareCard(
   const scoreInt = dot >= 0 ? scoreText.slice(0, dot) : scoreText
   const scoreDec = dot >= 0 ? scoreText.slice(dot) : ''
   if (scoreInt) {
+    ctx.fillStyle = model.scoreColor || model.fg
     setFont(ctx, SCORE_INT_FONT, FONT_FAMILY, '600')
     const intW = ctx.measureText(scoreInt).width
     setFont(ctx, SCORE_DEC_FONT, FONT_FAMILY, '600')
@@ -396,7 +400,7 @@ export function drawShareCard(
   }
 
   // ── 原文：40px Noto Serif，折行；长句才降到 38/36…，逐词按分值色上色 ──
-  const sentenceTop = 168
+  const sentenceTop = SENTENCE_TOP
   const sentenceMaxW = W - PAD * 2
   let sentenceSize = SENTENCE_FONT
   let sentenceLh = Math.round(sentenceSize * 1.3)
