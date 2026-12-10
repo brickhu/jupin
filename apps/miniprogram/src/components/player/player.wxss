@@ -1093,7 +1093,7 @@
     var(--tk-page) 0%,
     var(--tk-page) 5%,
     transparent 52%,
-    var(--tk-page) var(--cover-bottom-stop, 98%),
+    var(--tk-page) 98%,
     var(--tk-page) 100%
   );
   opacity: 0;
