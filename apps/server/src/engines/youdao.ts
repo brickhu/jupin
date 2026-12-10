@@ -26,6 +26,7 @@ type YoudaoJson = {
   speed?: number | string
   words?: Array<{
     word?: string
+    IPA?: string
     pronunciation?: number | string
     start?: number | string
     end?: number | string
@@ -81,13 +82,20 @@ export function parseYoudaoResponse(json: YoudaoJson): ScoreResult {
     const badPhones = phonemes.filter((p) => !isTrue(p.judge)).map((p) => String(p.phoneme ?? '')).filter(Boolean)
     const phones: WordPhone[] = phonemes.map((p) => ({
       text: String(p.phoneme ?? ''),
-      // Youdao 给的是 0–100 音素分；gwpp 是讯飞量纲，这里用 score-100 做兼容展示
-      gwpp: numberOr(p.pronunciation) - 100,
       dp: isTrue(p.judge) ? 0 : 128,
+      score: numberOr(p.pronunciation),
+      judge: isTrue(p.judge),
+      ...(p.calibration ? { calibration: String(p.calibration) } : {}),
+      prominence: numberOr(p.prominence),
+      stressRef: isTrue(p.stressRef),
+      stressDetect: isTrue(p.stressDetect),
+      startMs: Math.round(numberOr(p.start) * 1000),
+      endMs: Math.round(numberOr(p.end) * 1000),
     }))
     return {
       word: String(w.word ?? ''),
       score: numberOr(w.pronunciation),
+      ...(w.IPA ? { ipa: String(w.IPA) } : {}),
       dp: badPhones.length > 0 ? 'mispronunciation' : 'normal',
       startMs: Math.round(numberOr(w.start) * 1000),
       endMs: Math.round(numberOr(w.end) * 1000),

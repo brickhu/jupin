@@ -23,12 +23,18 @@ import { chatJson } from './pipeline/src/lib/llm'
 import type { ArticleCoverRecord } from '../packages/shared/src/types/content'
 
 const args = process.argv.slice(2)
-const envArg = args.find((a) => a.startsWith('--env=')) ?? (args.includes('--env') ? args[args.indexOf('--env') + 1] : '')
-const envName = (envArg || 'local').replace(/^--env=/, '')
+/** `--name=value` 与 `--name value` 两种写法都收（人手动敲时更常写后者） */
+function argValue(name: string): string {
+  const eq = args.find((a) => a.startsWith('--' + name + '='))
+  if (eq) return eq.slice(name.length + 3)
+  const i = args.indexOf('--' + name)
+  return i >= 0 ? String(args[i + 1] ?? '') : ''
+}
+const envName = (argValue('env') || 'local').replace(/^--env=/, '')
 const apply = args.includes('--apply')
 const force = args.includes('--force')
-const oneId = (args.find((a) => a.startsWith('--id=')) ?? '').split('=')[1] || (args.includes('--id') ? args[args.indexOf('--id') + 1] : '')
-const limit = Number((args.find((a) => a.startsWith('--limit=')) ?? '').split('=')[1]) || 50
+const oneId = argValue('id')
+const limit = Number(argValue('limit')) || 50
 
 const cfg = loadEnv(envName)
 const base = (cfg.ADMIN_API_URL || 'http://127.0.0.1:8899').replace(/\/+$/, '')

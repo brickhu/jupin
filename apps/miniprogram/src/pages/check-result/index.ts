@@ -53,10 +53,22 @@ interface WordView {
 interface WordDetailView {
   text: string
   score: number
+  scoreText: string
+  ipa: string
+  metaText: string
+  phoneMode: 'youdao' | 'xfyun'
+  phoneTitle: string
   dp: string
   badPhones: string[]
   sylls: { text: string; score: number; bad: boolean }[]
-  phones: { text: string; gwppText: string; bad: boolean }[]
+  phones: {
+    text: string
+    gwppText: string
+    bad: boolean
+    scoreText: string
+    judgeText: string
+    detailText: string
+  }[]
 }
 
 /**
@@ -103,6 +115,10 @@ function viewPatch(src: Partial<CheckSheetData>): Record<string, unknown> {
     if (src[key] !== undefined) out[key] = src[key]
   }
   return out
+}
+
+function hasYoudaoPhones(phones: CheckWord['phones']): boolean {
+  return phones.some((p) => p.judge !== undefined || p.score !== undefined)
 }
 
 Page({
@@ -202,11 +218,46 @@ Page({
         dp: w.dp,
         badPhones: w.badPhones,
         sylls: w.sylls.map((s) => ({ text: s.text, score: s.score, bad: s.err !== 0 })),
-        phones: w.phones.map((p) => ({
-          text: p.text,
-          gwppText: p.gwpp.toFixed(1),
-          bad: p.gwpp < -4,
-        })),
+        scoreText: w.score.toFixed(5),
+        ipa: w.ipa,
+        metaText: [
+          '发音 ' + w.score.toFixed(5),
+          w.startMs || w.endMs ? w.startMs + '–' + w.endMs + 'ms' : '',
+          w.dp && w.dp !== 'normal' ? '标记：' + w.dp : '',
+        ].filter(Boolean).join(' · '),
+        phoneMode: hasYoudaoPhones(w.phones) ? 'youdao' : 'xfyun',
+        phoneTitle: hasYoudaoPhones(w.phones)
+          ? '音素（有道 iseapi：分数 / 对错 / 读成 / 重音 / 时间）'
+          : '音素（讯飞音标，括号内为 gwpp，低于 -4 判读错）',
+        phones: w.phones.map((p) => {
+          const youdao = p.judge !== undefined || p.score !== undefined
+          if (youdao) {
+            const detail = [
+              p.calibration ? '读成 /' + p.calibration + '/' : '',
+              p.prominence !== undefined ? '重音 ' + Number(p.prominence).toFixed(2) : '',
+              p.stressRef !== undefined ? '参考重音 ' + (p.stressRef ? '是' : '否') : '',
+              p.stressDetect !== undefined ? '实际重音 ' + (p.stressDetect ? '是' : '否') : '',
+              p.startMs !== undefined && p.endMs !== undefined ? p.startMs + '–' + p.endMs + 'ms' : '',
+            ].filter(Boolean).join(' · ')
+            return {
+              text: p.text,
+              gwppText: '',
+              bad: p.judge === false,
+              scoreText: p.score !== undefined ? Number(p.score).toFixed(5) : '',
+              judgeText: p.judge === false ? '✗' : '✓',
+              detailText: detail,
+            }
+          }
+          const g = p.gwpp ?? 0
+          return {
+            text: p.text,
+            gwppText: g.toFixed(1),
+            bad: g < -4,
+            scoreText: '',
+            judgeText: '',
+            detailText: '',
+          }
+        }),
       },
     })
   },

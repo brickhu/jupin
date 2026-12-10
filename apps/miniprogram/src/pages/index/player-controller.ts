@@ -178,10 +178,25 @@ export interface CheckSheetData {
 export interface CheckWord {
   text: string
   score: number
+  ipa: string
   dp: string
+  startMs: number
+  endMs: number
   badPhones: string[]
   sylls: { text: string; score: number; accent: number; err: number }[]
-  phones: { text: string; gwpp: number; dp: number }[]
+  phones: {
+    text: string
+    gwpp?: number
+    dp: number
+    score?: number
+    judge?: boolean
+    calibration?: string
+    prominence?: number
+    stressRef?: boolean
+    stressDetect?: boolean
+    startMs?: number
+    endMs?: number
+  }[]
 }
 
 /** pb 态点词抽屉要的数据（逐词分数 + 词表音标） */
@@ -1474,7 +1489,10 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       words: (r.words ?? []).map((w) => ({
         text: String(w.word ?? ''),
         score: Number(w.score ?? 0),
+        ipa: String(w.ipa ?? ''),
         dp: String(w.dp ?? ''),
+        startMs: Number(w.startMs ?? 0),
+        endMs: Number(w.endMs ?? 0),
         badPhones: Array.isArray(w.badPhones) ? w.badPhones : [],
         sylls: Array.isArray(w.sylls) ? w.sylls : [],
         phones: Array.isArray(w.phones) ? w.phones : [],

@@ -47,6 +47,8 @@ export interface WordScore {
   word: string
   /** 0–100 */
   score: number
+  /** IPA（有道返回；讯飞没有） */
+  ipa?: string
   /** 增漏信息：normal / omission(漏读) / insertion(增读) / repetition(回读) / mispronunciation(替换) */
   dp: 'normal' | 'omission' | 'insertion' | 'repetition' | 'mispronunciation'
   startMs: number
@@ -94,12 +96,27 @@ export interface WordSyllable {
 
 /** 一个音素（讯飞 phone 节点） */
 export interface WordPhone {
-  /** 音素符号（**讯飞音标**，如 dh / ax / ih；不是 IPA） */
+  /** 音素符号（讯飞是内部音标；有道是 IPA） */
   text: string
-  /** 音素发音质量 gwpp：越负越差，<-4 视为明显读错 */
-  gwpp: number
+  /** 讯飞音素发音质量 gwpp：越负越差，<-4 视为明显读错；有道没有 */
+  gwpp?: number
   /** 增漏标记：0 正常 / 16 漏读 / 32 增读 / 64 回读 / 128 替换 */
   dp: number
+  /** 有道：音素准确度 0–100 */
+  score?: number
+  /** 有道：这个音素对不对 */
+  judge?: boolean
+  /** 有道：读错时提示读成了什么 */
+  calibration?: string
+  /** 有道：重音强度 0–1 */
+  prominence?: number
+  /** 有道：参考是否该重读 */
+  stressRef?: boolean
+  /** 有道：实际有没有重读 */
+  stressDetect?: boolean
+  /** 有道：音素起止（毫秒） */
+  startMs?: number
+  endMs?: number
 }
 
 export interface SentenceScore {

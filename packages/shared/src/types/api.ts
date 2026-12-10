@@ -13,6 +13,8 @@ import type { LangTag } from '../lang'
 export interface WordScore {
   word: string
   score: number
+  /** IPA（有道返回；讯飞没有） */
+  ipa?: string
   dp: 'normal' | 'omission' | 'insertion' | 'repetition' | 'mispronunciation'
   startMs: number
   endMs: number
@@ -49,12 +51,27 @@ export interface WordSyllableDetail {
 
 /** 一个音素（讯飞 phone 节点，原样） */
 export interface WordPhoneDetail {
-  /** **讯飞音标**（dh / ax / ih），不是 IPA */
+  /** 音素符号（讯飞内部音标；有道是 IPA） */
   text: string
-  /** 音素发音质量：越负越差，<-4 视为明显读错 */
-  gwpp: number
+  /** 讯飞音素发音质量：越负越差，<-4 视为明显读错；有道没有 */
+  gwpp?: number
   /** 0 正常 / 16 漏读 / 32 增读 / 64 回读 / 128 替换 */
   dp: number
+  /** 有道：音素准确度 0–100 */
+  score?: number
+  /** 有道：这个音素对不对 */
+  judge?: boolean
+  /** 有道：读错时提示读成了什么 */
+  calibration?: string
+  /** 有道：重音强度 0–1 */
+  prominence?: number
+  /** 有道：参考是否该重读 */
+  stressRef?: boolean
+  /** 有道：实际有没有重读 */
+  stressDetect?: boolean
+  /** 有道：音素起止（毫秒） */
+  startMs?: number
+  endMs?: number
 }
 
 /**

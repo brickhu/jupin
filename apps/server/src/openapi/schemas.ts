@@ -484,6 +484,7 @@ export const WordScoreSchema = z
   .object({
     word: z.string(),
     score: z.number(),
+    ipa: z.string().optional(),
     dp: z.enum(['normal', 'omission', 'insertion', 'repetition', 'mispronunciation']),
     startMs: z.number(),
     endMs: z.number(),
@@ -505,8 +506,16 @@ export const WordScoreSchema = z
       .array(
         z.object({
           text: z.string(),
-          gwpp: z.number(),
+          gwpp: z.number().optional(),
           dp: z.number(),
+          score: z.number().optional(),
+          judge: z.boolean().optional(),
+          calibration: z.string().optional(),
+          prominence: z.number().optional(),
+          stressRef: z.boolean().optional(),
+          stressDetect: z.boolean().optional(),
+          startMs: z.number().optional(),
+          endMs: z.number().optional(),
         }),
       )
       .optional(),

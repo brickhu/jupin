@@ -74,8 +74,10 @@
     <view class="cw" wx:if="{{activeWord}}">
       <view class="flex items-center justify-between">
         <text class="text-[40rpx] font-600">{{activeWord.text}}</text>
-        <text class="text-[40rpx] font-600">{{activeWord.score}}</text>
+        <text class="text-[40rpx] font-600">{{activeWord.scoreText}}</text>
       </view>
+      <text wx:if="{{activeWord.ipa}}" class="block mt-1 text-[24rpx] text-page-on_50">/{{activeWord.ipa}}/</text>
+      <text class="block mt-1 text-[22rpx] text-page-on_40">{{activeWord.metaText}}</text>
       <view wx:if="{{activeWord.badPhones.length}}" class="flex flex-wrap mt-3">
         <text class="text-[22rpx] text-page-on_50 mr-2">读不准的音</text>
         <text wx:for="{{activeWord.badPhones}}" wx:key="*this" class="cw-bad-phone">/{{item}}/</text>
@@ -91,8 +93,20 @@
       </view>
 
       <view wx:if="{{activeWord.phones.length}}" class="mt-6">
-        <text class="cw-sec-t">音素（讯飞音标，括号内为 gwpp，低于 -4 判读错）</text>
-        <view class="flex flex-wrap mt-2">
+        <text class="cw-sec-t">{{activeWord.phoneTitle}}</text>
+        <block wx:if="{{activeWord.phoneMode === 'youdao'}}">
+          <view wx:for="{{activeWord.phones}}" wx:key="index" class="py-2 border-b border-solid border-surface-strong">
+            <view class="flex items-center justify-between">
+              <text class="text-[28rpx]">/{{item.text}}/</text>
+              <view class="flex items-center">
+                <text class="text-[24rpx] mr-3">{{item.scoreText}}</text>
+                <text class="text-[24rpx] {{item.bad ? 'text-warning' : 'text-success'}}">{{item.judgeText}}</text>
+              </view>
+            </view>
+            <text wx:if="{{item.detailText}}" class="block mt-1 text-[20rpx] text-page-on_50">{{item.detailText}}</text>
+          </view>
+        </block>
+        <view wx:else class="flex flex-wrap mt-2">
           <view wx:for="{{activeWord.phones}}" wx:key="index" class="cw-phone {{item.bad ? 'cw-phone-bad' : ''}}">
             <text class="cw-phone-t">{{item.text}}</text>
             <text class="cw-phone-g">{{item.gwppText}}</text>
