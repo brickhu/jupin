@@ -102,18 +102,16 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
   })
 
   it('⭐ 有封面时以 15% 透明度铺满整张卡', () => {
-    const { ctx, coverDraws, gradients } = fakeCtx()
+    const { ctx, coverDraws } = fakeCtx()
     drawShareCard(ctx, MODEL, {
       avatar: null,
       qr: null,
       cover: { width: 1000, height: 500, src: 'cover', onload: null, onerror: null },
     })
-    expect(coverDraws[0]).toMatchObject({ alpha: 1, x: 0, y: 0, w: SHARE_CARD_W, h: SHARE_CARD_H })
-    expect(gradients[0]).toEqual([
-      { offset: 0, color: 'rgba(246,246,246,1)' },
-      { offset: 0.5, color: 'rgba(246,246,246,0.85)' },
-      { offset: 1, color: 'rgba(246,246,246,1)' },
-    ])
+    /** 120 个切片，峰值 0.15；两端接近 0（真透明，不是盖背景色） */
+    expect(coverDraws.length).toBe(120)
+    expect(coverDraws[0]?.alpha).toBeLessThan(0.01)
+    expect(coverDraws[60]?.alpha).toBeCloseTo(0.15, 2)
   })
 
   it('⭐ 640×1080 稿的尺寸 / 间距 / 字号 / 二维码位置（2026-12-09）', () => {

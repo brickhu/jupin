@@ -330,20 +330,33 @@ function drawCover(
   const sx = (cover.width - sw) / 2
   const sy = (cover.height - sh) / 2
 
-  // 图片先铺满，再用背景色做透明渐变：
-  // 顶 0% → 中间 15% → 底 0% 的可见度（背景不透明部分反过来说就是 100/85/100）。
-  ctx.drawImage(cover, sx, sy, sw, sh, 0, 0, W, H)
-  const grad = ctx.createLinearGradient(0, 0, 0, H)
-  grad.addColorStop(0, 'rgba(246,246,246,1)')
-  grad.addColorStop(0.5, 'rgba(246,246,246,0.85)')
-  grad.addColorStop(1, 'rgba(246,246,246,1)')
-  ctx.fillStyle = grad
-  ctx.fillRect(0, 0, W, H)
+  /**
+   * ⭐ 真·透明渐变：不盖任何颜色，直接按横向切片给图片不同的 globalAlpha。
+   *    顶 0% → 中间 15% → 底 0%，中间峰值 0.15。
+   *    ⚠️ 不要退回"图片上盖一层 #F6F6F6"：那会把图片和背景色混合，
+   *       视觉上是一层灰白蒙版，而不是图片本身的透明度。
+   */
+  const STRIPS = 120
+  ctx.save()
+  for (let i = 0; i < STRIPS; i++) {
+    const t = (i + 0.5) / STRIPS
+    const alpha = 0.15 * (1 - Math.abs(t * 2 - 1))
+    if (alpha <= 0) continue
+    const dy = (i * H) / STRIPS
+    const dh = H / STRIPS
+    const srcY = sy + (dy / H) * sh
+    const srcH = (dh / H) * sh
+    ctx.globalAlpha = alpha
+    // 多画 0.5px 防止切片之间出现细缝
+    ctx.drawImage(cover, sx, srcY, sw, srcH, 0, dy, W, dh + 0.5)
+  }
+  ctx.restore()
 }
 
 
+
 /**
- * 画一张分享卡（640×1080，无圆角）。
+ * 画一张分享卡（640×1160，无圆角）。
  * @param images 已加载好的头像 / 小程序码 / 句子封面（null = 画占位 / 不叠加）
  */
 export function drawShareCard(
