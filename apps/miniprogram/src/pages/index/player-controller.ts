@@ -598,6 +598,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       const auto = firstAutoplay
       firstAutoplay = true
       void feed(index, { autoplay: auto })
+      void fillQueue()
     } catch (err) {
       setProps({
         feedError: '句库加载失败',
@@ -622,6 +623,33 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       cardsLoaded = true
     } catch {
       /* 后台追加失败无所谓：当前缓存那批还能正常滑 */
+    }
+    void fillQueue()
+  }
+
+  let fillingQueue = false
+  /**
+   * ⭐ 首屏之后把**剩下的页全部补进 cards**（后台、不等用户滑到底）。
+   *
+   * ⚠️ 原来只在"用户滑到最后一张"时才 loadMore；一旦那次翻页失败/时序错过，
+   *    组件里就只有已喂过的 N 屏（实测 34 条只长出 21 屏）。
+   *    这里主动把 nextCursor 走完，卡片先齐，滑屏只负责喂数据。
+   */
+  async function fillQueue(): Promise<void> {
+    if (fillingQueue || destroyed) return
+    fillingQueue = true
+    try {
+      let rounds = 0
+      while (!destroyed && nextCursor !== null && rounds++ < 12) {
+        const before = cards.length
+        await loadMore()
+        console.info('[diag] fill cards=' + cards.length + ' next=' + String(nextCursor))
+        if (cards.length === before && nextCursor !== null) break
+      }
+    } catch {
+      /* 后台补货失败：用户滑到底时仍会再试 */
+    } finally {
+      fillingQueue = false
     }
   }
 
