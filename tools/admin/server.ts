@@ -617,6 +617,8 @@ const RE_ARTICLE = new RegExp('^/api/articles/([A-Za-z0-9_-]{4,64})$')
 /** ⭐ 单句「重新生成标准音」（`POST /api/articles/<id>/audio`）—— 改了念法档位之后用 */
 const RE_REGEN_AUDIO = new RegExp('^/api/articles/([A-Za-z0-9_-]{4,64})/audio$')
 const RE_AUDIO = new RegExp('^/api/audio/(' + ID_HEX + ')\\.mp3$')
+/** ⭐ 封面字节：/api/cover/<id>.jpg 与 /api/cover/<id>.thumb.jpg（管理台预览用） */
+const RE_COVER = new RegExp('^/api/cover/([A-Za-z0-9_-]{4,64})(\\.thumb)?\\.jpg$')
 
 /* ================================================================
  * HTTP 小工具
@@ -785,6 +787,8 @@ async function listArticles(mode: Mode, q: string, limit: number) {
        */
       tags: Array.isArray(r.tags) ? (r.tags as string[]) : [],
       words: Array.isArray(r.words) ? r.words : [],
+      /** ⭐ 封面记录（有就显示缩略图） */
+      cover: r.cover ?? null,
     }
   })
   return out
@@ -1502,6 +1506,32 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return send(res, 404, 'not found')
   }
 
+  // ---- 封面预览（与小程序读同一份；本机/云端都回源到服务端媒体路由）----
+  const cover = RE_COVER.exec(path)
+  if (cover) {
+    const base = serverUrlOf(S.env)
+    if (base) {
+      try {
+        const file = cover[1]! + (cover[2] ? '.thumb' : '') + '.jpg'
+        const upstream = await fetch(base + '/media/covers/' + file)
+        if (upstream.ok) {
+          const buf = Buffer.from(await upstream.arrayBuffer())
+          res.writeHead(200, {
+            'Content-Type': upstream.headers.get('content-type') ?? 'image/jpeg',
+            'Content-Length': String(buf.byteLength),
+            'Cache-Control': 'no-store',
+          })
+          res.end(buf)
+          return
+        }
+        console.warn('[admin] 服务端没有这张封面：' + file + ' → HTTP ' + upstream.status)
+      } catch (err) {
+        console.warn('[admin] 封面回源失败：' + (err as Error).message)
+      }
+    }
+    return send(res, 404, 'not found')
+  }
+
   // ---- 句库列表 ----
   if (path === '/api/articles' && req.method === 'GET') {
     const q = url.searchParams.get('q') ?? ''
@@ -1587,6 +1617,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return ok(res, {
       id: row.id,
       isActive: row.isActive,
+      cover: row.cover ?? null,
       /** ⭐ 语言（ISO 639-1；入库后不可改） */
       lang: row.lang ?? DEFAULT_LANG,
       /** ⭐ 难度标签（A1..C2） */

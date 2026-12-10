@@ -442,6 +442,21 @@ function renderList() {
     playTd.appendChild(play)
     tr.appendChild(playTd)
 
+    // ⭐ 封面缩略图（没有就一个 —；点详情看大图）
+    const coverTd = document.createElement("td")
+    coverTd.className = "c-cover"
+    if (row.cover && row.cover.key) {
+      const im = document.createElement("img")
+      im.className = "row-cover"
+      im.alt = "封面"
+      im.loading = "lazy"
+      im.src = "/api/cover/" + row.id + ".thumb.jpg?v=" + encodeURIComponent(row.cover.key)
+      coverTd.appendChild(im)
+    } else {
+      coverTd.textContent = "—"
+    }
+    tr.appendChild(coverTd)
+
     tr.appendChild(cell(row.text || row.id.slice(0, 12) + "…", "en"))
     tr.appendChild(cell(row.translation || "—", "zh"))
     // ⭐ 一个档位 + 它的加权分（三个判据分只在详情 / 候选里展开）
@@ -696,6 +711,18 @@ function renderDetailValues(d) {
    */
   const ins = pick("instruction", d.instruction)
   $("#dt-instruction").textContent = ins ? String(ins) : "（未设置 · 中性朗读）"
+  /** ⭐ 封面：没有就留空；有就显示原图（管理台只读预览，换图走 covers:fetch --force） */
+  const coverImg = $("#dt-cover")
+  const coverMeta = $("#dt-cover-meta")
+  if (d.cover && d.cover.key) {
+    coverImg.src = "/api/cover/" + d.id + ".jpg?v=" + encodeURIComponent(d.cover.key)
+    coverImg.hidden = false
+    coverMeta.textContent = [d.cover.query, d.cover.photographer && d.cover.photographer.name].filter(Boolean).join(" · ")
+  } else {
+    coverImg.hidden = true
+    coverMeta.textContent = "没有封面（pnpm covers:fetch --id " + d.id + " --apply）"
+  }
+
   $("#dt-published").textContent = fmtTime(pick("publishedAt", d.publishedAt))
 
   /**

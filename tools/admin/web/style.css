@@ -322,3 +322,9 @@ audio { width: 100%; margin-top: 6px; }
 .done .badge { margin-left: auto; }
 .done .en { margin-top: 4px; }
 
+
+
+/* ⭐ 封面列 / 详情预览 */
+.c-cover { width: 88px; }
+.row-cover { width: 80px; height: 48px; object-fit: cover; border-radius: 6px; display: block; }
+.dt-cover { width: 240px; max-width: 100%; border-radius: 10px; display: block; margin-bottom: 4px; }
