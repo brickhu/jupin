@@ -9,6 +9,7 @@ function fakeCtx() {
   const draws: { x: number; y: number; w: number; h: number }[] = []
   const coverDraws: { alpha: number; x: number; y: number; w: number; h: number }[] = []
   const strokes: { alpha: number; color: string }[] = []
+  const gradients: { offset: number; color: string }[][] = []
   const ctx = {
     font: '',
     fillStyle: '#000',
@@ -41,7 +42,11 @@ function fakeCtx() {
       texts.push({ text, color: String(ctx.fillStyle), font: ctx.font, x, y, alpha: ctx.globalAlpha })
     }),
     measureText: vi.fn((text: string) => ({ width: String(text).length * 16 })),
-    createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+    createLinearGradient: vi.fn(() => {
+      const stops: { offset: number; color: string }[] = []
+      gradients.push(stops)
+      return { addColorStop: (offset: number, color: string) => stops.push({ offset, color }) }
+    }),
     drawImage: vi.fn((_img: unknown, ...args: number[]) => {
       if (args.length >= 8) {
         coverDraws.push({ alpha: ctx.globalAlpha, x: args[4] ?? 0, y: args[5] ?? 0, w: args[6] ?? 0, h: args[7] ?? 0 })
@@ -50,7 +55,7 @@ function fakeCtx() {
       }
     }),
   }
-  return { ctx: ctx as unknown as ShareCanvasContext, fills, texts, draws, coverDraws, strokes }
+  return { ctx: ctx as unknown as ShareCanvasContext, fills, texts, draws, coverDraws, strokes, gradients }
 }
 
 const MODEL: ShareCardModel = {
@@ -78,7 +83,7 @@ const MODEL: ShareCardModel = {
 describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
   it('⭐ 设计尺寸 640×1080；导出 2 倍 1280×2160', () => {
     expect(SHARE_CARD_W).toBe(640)
-    expect(SHARE_CARD_H).toBe(1080)
+    expect(SHARE_CARD_H).toBe(1280)
     expect(SHARE_CARD_SCALE).toBe(2)
   })
   it('⭐ 固定底色 / 文字色；逐词四档色；封面 15% 叠底', () => {
@@ -97,13 +102,18 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
   })
 
   it('⭐ 有封面时以 15% 透明度铺满整张卡', () => {
-    const { ctx, coverDraws } = fakeCtx()
+    const { ctx, coverDraws, gradients } = fakeCtx()
     drawShareCard(ctx, MODEL, {
       avatar: null,
       qr: null,
       cover: { width: 1000, height: 500, src: 'cover', onload: null, onerror: null },
     })
-    expect(coverDraws[0]).toMatchObject({ alpha: 0.15, x: 0, y: 0, w: SHARE_CARD_W, h: SHARE_CARD_H })
+    expect(coverDraws[0]).toMatchObject({ alpha: 1, x: 0, y: 0, w: SHARE_CARD_W, h: SHARE_CARD_H })
+    expect(gradients[0]).toEqual([
+      { offset: 0, color: 'rgba(246,246,246,1)' },
+      { offset: 0.5, color: 'rgba(246,246,246,0.85)' },
+      { offset: 1, color: 'rgba(246,246,246,1)' },
+    ])
   })
 
   it('⭐ 640×1080 稿的尺寸 / 间距 / 字号 / 二维码位置（2026-12-09）', () => {
@@ -133,12 +143,12 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     expect(texts.find((t) => t.text === 'AI测评，挑战上榜')?.font).toContain('24px')
 
     /** 二维码 128，右下角距边 56 */
-    expect(draws).toContainEqual({ x: 456, y: 896, w: 128, h: 128 })
+    expect(draws).toContainEqual({ x: 456, y: 1096, w: 128, h: 128 })
 
     /** 左侧整组（两行文案 + 箭头）中心 = 二维码中心 960 */
     const f1 = texts.find((t) => t.text === '听读英文金句，')
-    expect(f1?.y).toBe(909)
-    expect((f1?.y ?? 0) + 51).toBe(960)
+    expect(f1?.y).toBe(1109)
+    expect((f1?.y ?? 0) + 51).toBe(1160)
     /** 底部文案 / 箭头都是 50% 不透明度 */
     expect(f1?.alpha).toBe(0.5)
     expect(strokes.some((s) => s.alpha === 0.5)).toBe(true)

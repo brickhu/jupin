@@ -12,7 +12,7 @@
 import type { ShareCardModel, ShareCardToken } from './share-card'
 
 export const SHARE_CARD_W = 640
-export const SHARE_CARD_H = 1080
+export const SHARE_CARD_H = 1280
 /** 导出倍率：设计坐标仍是 640×1080，实际输出 1280×2160（高分屏不糊） */
 export const SHARE_CARD_SCALE = 2
 
@@ -329,11 +329,18 @@ function drawCover(
   const sh = H / scale
   const sx = (cover.width - sw) / 2
   const sy = (cover.height - sh) / 2
-  ctx.save()
-  ctx.globalAlpha = 0.15
+
+  // 图片先铺满，再用背景色做透明渐变：
+  // 顶 0% → 中间 15% → 底 0% 的可见度（背景不透明部分反过来说就是 100/85/100）。
   ctx.drawImage(cover, sx, sy, sw, sh, 0, 0, W, H)
-  ctx.restore()
+  const grad = ctx.createLinearGradient(0, 0, 0, H)
+  grad.addColorStop(0, 'rgba(246,246,246,1)')
+  grad.addColorStop(0.5, 'rgba(246,246,246,0.85)')
+  grad.addColorStop(1, 'rgba(246,246,246,1)')
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, W, H)
 }
+
 
 /**
  * 画一张分享卡（640×1080，无圆角）。
@@ -408,7 +415,7 @@ export function drawShareCard(
   let sentenceLh = Math.round(sentenceSize * 1.3)
   let lines: { token: ShareCardToken; width: number }[][] = []
   /** 给译文 / 底部留空间：原文最低不越过 760 */
-  const sentenceLimit = 760
+  const sentenceLimit = H - 320
   for (const size of [40, 38, 36, 34, 32, 30, 28]) {
     setFont(ctx, size, SERIF_FONT_FAMILY)
     const next = wrapTokens(ctx, model.tokens, sentenceMaxW)
