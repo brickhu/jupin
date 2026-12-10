@@ -12,7 +12,7 @@
 import type { ShareCardModel, ShareCardToken } from './share-card'
 
 export const SHARE_CARD_W = 640
-export const SHARE_CARD_H = 1280
+export const SHARE_CARD_H = 1160
 /** 导出倍率：设计坐标仍是 640×1080，实际输出 1280×2160（高分屏不糊） */
 export const SHARE_CARD_SCALE = 2
 

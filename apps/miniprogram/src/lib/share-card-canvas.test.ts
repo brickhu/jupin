@@ -83,7 +83,7 @@ const MODEL: ShareCardModel = {
 describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
   it('⭐ 设计尺寸 640×1080；导出 2 倍 1280×2160', () => {
     expect(SHARE_CARD_W).toBe(640)
-    expect(SHARE_CARD_H).toBe(1280)
+    expect(SHARE_CARD_H).toBe(1160)
     expect(SHARE_CARD_SCALE).toBe(2)
   })
   it('⭐ 固定底色 / 文字色；逐词四档色；封面 15% 叠底', () => {
@@ -143,12 +143,12 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     expect(texts.find((t) => t.text === 'AI测评，挑战上榜')?.font).toContain('24px')
 
     /** 二维码 128，右下角距边 56 */
-    expect(draws).toContainEqual({ x: 456, y: 1096, w: 128, h: 128 })
+    expect(draws).toContainEqual({ x: 456, y: 976, w: 128, h: 128 })
 
     /** 左侧整组（两行文案 + 箭头）中心 = 二维码中心 960 */
     const f1 = texts.find((t) => t.text === '听读英文金句，')
-    expect(f1?.y).toBe(1109)
-    expect((f1?.y ?? 0) + 51).toBe(1160)
+    expect(f1?.y).toBe(989)
+    expect((f1?.y ?? 0) + 51).toBe(1040)
     /** 底部文案 / 箭头都是 50% 不透明度 */
     expect(f1?.alpha).toBe(0.5)
     expect(strokes.some((s) => s.alpha === 0.5)).toBe(true)
