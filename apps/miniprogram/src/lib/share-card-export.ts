@@ -48,7 +48,7 @@ const DEFAULT_COVER = '/assets/share-card-default.jpg'
  */
 declare const __JUPIN_FONT_SOURCE__: string
 let fontReady: Promise<void> | null = null
-function ensureCanvasFont(): Promise<void> {
+export function ensureCanvasFont(): Promise<void> {
   if (fontReady) return fontReady
   fontReady = new Promise<void>((resolve) => {
     const source = typeof __JUPIN_FONT_SOURCE__ === 'string' ? __JUPIN_FONT_SOURCE__ : ''

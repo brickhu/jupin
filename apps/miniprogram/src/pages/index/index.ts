@@ -244,9 +244,9 @@ Page({
          * ⭐ 每次落到 browsing 就预热这一句的分享缩略图。
          *    livePatch（头像/人数刷新）不触发；同一句有缓存会直接跳过。
          */
-        const info = patch.playItemInfo as { articleId?: string; text?: string; ending?: unknown } | undefined
+        const info = patch.playItemInfo as { articleId?: string; text?: string; ending?: unknown; cover?: { url?: string } | null } | undefined
         if (patch.playerState === 'browsing' && info?.articleId && info.text && !info.ending) {
-          this.prepareShareThumb(info.articleId, info.text)
+          this.prepareShareThumb(info.articleId, info.text, String(info.cover?.url ?? ''))
         }
         /** 首屏一旦有可展示内容（或明确失败）就撤掉页面级 loading 兜底 */
         const settled = patch.playerState === 'browsing' || !!patch.feedError
@@ -552,11 +552,11 @@ Page({
    * ⭐ 本地生成分享缩略图（整句英文，640×512）。
    *    进到一句 browsing 就预热，分享时直接拿路径；同一句只生成一次。
    */
-  prepareShareThumb(articleId: string, text: string): void {
+  prepareShareThumb(articleId: string, text: string, coverUrl = ''): void {
     if (!articleId || !text) return
     const s = this.data.scratch
     if (s.shareThumbCache[articleId] || s.shareThumbPending[articleId]) return
-    s.shareThumbPending[articleId] = buildShareThumb(text, articleId)
+    s.shareThumbPending[articleId] = buildShareThumb(text, articleId, coverUrl)
       .then((path) => {
         s.shareThumbCache[articleId] = path
       })
