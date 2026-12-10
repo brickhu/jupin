@@ -160,7 +160,9 @@
    *    transform 交给 .sl-word-read 的 animation —— 两套同时作用时，
    *    真机上 transition 会把 animation 的 scale 起手覆盖掉，肉眼就是"没有放大"。
    */
-  transition: opacity 260ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition:
+    opacity 260ms cubic-bezier(0.22, 0.61, 0.36, 1),
+    transform 260ms cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 /* 标点单独一块、紧贴单词、**不参与高亮** */
 .sl-punct {
@@ -311,33 +313,22 @@
 }
 
 /**
- * ⭐ **读到这个词的那一下**：从"放大 + 半透"收到"原位 + 全实"
+ * ⭐ **下一个词 = 预备态**：放大 1.2、半透明。
+ *    被读到时类切成 .sl-word-read，走固定 260ms transition 缩回 1.0。
  *
- *     (opacity 0.5, scale 1.2)  →  (opacity 1, scale 1)
- *
- * ⚠️ 用 animation 而不是 transition：那个类一挂上就要**从 1.2 开始**，
- *    transition 只会从"当前值"（1.0）补间，做不出这个起手。
- * ⚠️ both：结束后停在最后一帧（scale 1 / opacity 1），不会闪回。
- * ⚠️ 挂在**所有已读词**上（activeWord >= index），类会一直保留：
- *    动画一旦开始就完整跑完，不会被下一个词的切换打断。
- *    同一词重复 setData 不会重启动画（类名没有变化）。
+ * ⚠️ 用"预备态 + transition"而不是 keyframes animation：
+ *    真机上 keyframes 会被 50ms 一次的 setData 打断，看起来像没放大。
+ * ⚠️ transition: none 是为了让"还没读 → 预备"这一步直接跳过去，
+ *    不要反过来也跑 260ms；真正要看的只有"预备 → 已读"。
  */
-.sl-word-read {
-  /**
-   * ⚠️ 时长恢复到 260ms：120ms 在真机上太短，看起来像"没放大"。
-   *    只改这一处；采样器仍按 50ms 推进 activeWord，不靠动画时长跟词。
-   */
-  animation: sl-word-read-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+.sl-word-next {
+  opacity: 0.5;
+  transform: scale(1.2);
+  transition: none;
 }
-@keyframes sl-word-read-in {
-  0% {
-    opacity: 0.5;
-    transform: scale(1.2);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
+.sl-word-read {
+  opacity: 1;
+  transform: scale(1);
 }
 /**
  * ⭐ **"开始录音"入口的 disabled 外观**（用户 2026-12-07：权限检查期间按钮要 disabled）。

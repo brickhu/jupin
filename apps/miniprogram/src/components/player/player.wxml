@@ -92,7 +92,7 @@
                 · 播放中 / 暂停中才这样做；播完（activeWord 复位）⇒ 全部 100%
               -->
               <view wx:if="{{p.word}}"
-                    class="sl-word {{activeWord >= 0 && index > activeWord ? 'sl-word-dim' : ''}} {{activeWord >= 0 && activeWord >= index ? 'sl-word-read' : ''}} {{phase === 'pb' && item.articleId === checkArticleId ? checkWordCls[index] : ''}}"
+                    class="sl-word {{activeWord >= 0 && index > activeWord ? 'sl-word-dim' : ''}} {{activeWord >= 0 && activeWord >= index ? 'sl-word-read' : ''}} {{activeWord >= 0 && index === activeWord + 1 ? 'sl-word-next' : ''}} {{phase === 'pb' && item.articleId === checkArticleId ? checkWordCls[index] : ''}}"
                     data-wi="{{index}}" bindlongpress="onWordLongPress"><block wx:if="{{phase === 'recording'}}"><view wx:for="{{p.syllables}}" wx:key="index" wx:for-item="syl" class="sl-syl"><text>{{syl.pre}}{{syl.lead}}{{syl.rest}}</text><view class="sl-syl-line"></view></view></block><text wx:if="{{phase !== 'recording'}}">{{p.word}}</text></view>
               <text wx:if="{{p.trail}}" class="sl-punct">{{p.trail}}</text>
               <!-- ⭐ 连读符号：浮在两个词块之间的空隙里（不占布局） -->
