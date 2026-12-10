@@ -29,8 +29,8 @@ const HEADER_TOP = 56
 const AVATAR_SIZE = 64
 const AVATAR_R = AVATAR_SIZE / 2
 const NAME_FONT = 24
-const SCORE_INT_FONT = 40
-const SCORE_DEC_FONT = 34
+const SCORE_INT_FONT = 48
+const SCORE_DEC_FONT = 24
 const SENTENCE_FONT = 48
 const TRANS_FONT = 24
 const TRANS_LH = 34
@@ -397,14 +397,18 @@ export function drawShareCard(
     setFont(ctx, SCORE_DEC_FONT, FONT_FAMILY, '600')
     const decW = ctx.measureText(scoreDec).width
     const startX = scoreRight - intW - decW
-    const baseline = avatarCy + 14
+    /**
+     * ⭐ 小数像上标：整数 48 / 小数 24，两者**顶边对齐**。
+     *    ⚠️ 不用共享 baseline —— 小字号共享 baseline 会变成下标感，不是上标。
+     */
+    const scoreTop = avatarCy - SCORE_INT_FONT / 2
     ctx.textAlign = 'left'
-    ctx.textBaseline = 'alphabetic'
+    ctx.textBaseline = 'top'
     setFont(ctx, SCORE_INT_FONT, FONT_FAMILY, '600')
-    ctx.fillText(scoreInt, startX, baseline)
+    ctx.fillText(scoreInt, startX, scoreTop)
     if (scoreDec) {
       setFont(ctx, SCORE_DEC_FONT, FONT_FAMILY, '600')
-      ctx.fillText(scoreDec, startX + intW, baseline)
+      ctx.fillText(scoreDec, startX + intW, scoreTop)
     }
   }
 

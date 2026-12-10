@@ -132,8 +132,10 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     expect(texts.find((t) => t.text === '听读英文金句，')?.x).toBe(56)
 
     /** 分数整数 40 / 小数 34；昵称 24；原文 40；译文 24 / 50%；底栏 24 */
-    expect(texts.find((t) => t.text === '89')?.font).toContain('40px')
-    expect(texts.find((t) => t.text === '.7')?.font).toContain('34px')
+    expect(texts.find((t) => t.text === '89')?.font).toContain('48px')
+    expect(texts.find((t) => t.text === '.7')?.font).toContain('24px')
+    /** 小数与整数顶边对齐（上标） */
+    expect(texts.find((t) => t.text === '.7')?.y).toBe(texts.find((t) => t.text === '89')?.y)
     expect(texts.find((t) => t.text === 'fei')?.font).toContain('24px')
     expect(texts.find((t) => t.text === 'A')?.font).toContain('48px')
     expect(texts.find((t) => t.text === 'A')?.font).toContain('JupinSerif')
