@@ -59,7 +59,9 @@
                src="{{item.coverUrl}}" mode="aspectFill" />
         <!-- ⭐ 全局背景色覆盖：上下 100%（压住边缘），中间 80%（露出一点图） -->
         <view wx:if="{{item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}" class="sl-cover-veil sl-cover-on"></view>
-        <view wx:if="{{item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}" class="sl-cover-edge sl-cover-on"></view>
+        <view wx:if="{{item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}"
+              class="sl-cover-edge sl-cover-on"
+              style="--cover-bottom-stop:{{coverBottomStop}}%"></view>
         <!-- ⭐ 这一屏的数据还没齐（等外部 state='browsing'）⇒ 居中转圈 -->
         <view wx:if="{{item.loading || index !== cur}}" class="sl-load">
           <!-- -- 给改代码的人 -- 数据加载失败：中间「加载失败 + 重试」，此时滑屏已放开 -->
