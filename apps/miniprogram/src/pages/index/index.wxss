@@ -169,3 +169,17 @@
   font-weight: 600;
 }
 .cws-actions { display: flex; gap: 16rpx; margin-top: 20rpx; }
+
+
+/* ⭐ 底部安全区兜底：部分 Android 会把 WebView 外的安全区画成固定底色 */
+.safe-bottom {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: constant(safe-area-inset-bottom);
+  height: env(safe-area-inset-bottom);
+  background: var(--tk-page);
+  pointer-events: none;
+  z-index: 1;
+}
