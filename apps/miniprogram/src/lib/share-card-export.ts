@@ -38,6 +38,9 @@ interface OffscreenCanvasLike {
 /** 固定文件名：每次覆盖上一张，避免 USER_DATA_PATH 越攒越多 */
 const CARD_FILE = () => wx.env.USER_DATA_PATH + '/share-card-latest.jpg'
 
+/** 封面加载失败时的默认图（放在包内 assets，构建时自动拷贝） */
+const DEFAULT_COVER = '/assets/share-card-default.jpg'
+
 /**
  * 画布字体：`fonts.wxss` 的 JupinSerif 只作用于 WXSS；
  * Canvas 2D 必须再用 `loadFontFace({ scopes:['native'] })` 注册一次。
@@ -166,14 +169,15 @@ export async function exportShareCard(model: ShareCardModel, qrFile: string): Pr
     /** 头像网络图最多等 2.5s：等不到就画占位字，别让整张卡一直等 */
     loadShareCanvasImage(canvas as unknown as ShareCanvasNode, model.avatarUrl, 2500),
     loadShareCanvasImage(canvas as unknown as ShareCanvasNode, qrFile, 4000),
-    /** 句子封面：最多等 4s；加载失败就不铺，不阻塞分享 */
+    /** 句子封面：最多等 4s；失败时下面用包内默认图兜底 */
     loadShareCanvasImage(canvas as unknown as ShareCanvasNode, model.coverUrl, 4000),
   ])
   /** ⚠️ 码没加载出来就不要导出：那会发出一张写着「小程序码」的空框 */
   if (!qr) throw new Error('小程序码图片没加载出来，请重试')
 
   ctx.setTransform(SHARE_CARD_SCALE, 0, 0, SHARE_CARD_SCALE, 0, 0)
-  drawShareCard(ctx, model, { avatar, qr, cover })
+  const coverForCard = cover ?? (await loadShareCanvasImage(canvas as unknown as ShareCanvasNode, DEFAULT_COVER, 2000))
+  drawShareCard(ctx, model, { avatar, qr, cover: coverForCard })
   /**
    * ⚠️ 给离屏画布一帧把绘制落盘：真机上有过"刚画完立刻导 base64 得到空白"的时序坑。
    *    页面在 loading 里，这 60ms 用户无感。
