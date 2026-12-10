@@ -2,7 +2,7 @@
   "light": {
     "navBgColor": "#ffffff",
     "navTextStyle": "black",
-    "pageBg": "#f7f7f8",
+    "pageBg": "#ffffff",
     "bgTextStyle": "dark"
   },
   "dark": {
