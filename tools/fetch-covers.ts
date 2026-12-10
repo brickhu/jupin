@@ -136,14 +136,11 @@ const STYLE_TAG = /\b(film|cinematic|muted|desaturated|cold|warm|golden hour|sil
  */
 function cleanScore(tags: string): number {
   if (!tags) return -1
+  /** ⭐ 现在优先「和句子有关」：物件/场景不再一律排除，只挡人物 */
   if (PEOPLE_TAG.test(tags)) return -1
-  if (OBJECT_TAG.test(tags) && !STILL_TAG.test(tags)) return -1
-  if (!SCENE_TAG.test(tags)) return -1
   let score = 0
   if (STYLE_TAG.test(tags)) score += 4
   if (ATMOS_TAG.test(tags)) score += 3
-  if (/\b(sky|skies|cloud|clouds|sea|ocean|horizon|coast|shore)\b/i.test(tags)) score += 2
-  if (/\b(landscape|mountain|mountains|field|fields|meadow|street|streets|road|roads|alley|still life|vase|table|fruit|book|window)\b/i.test(tags)) score += 2
   if (CALM_TAG.test(tags)) score += 1
   return score
 }
@@ -155,8 +152,6 @@ async function searchPixabay(query: string): Promise<Hit | null> {
   u.searchParams.set('image_type', 'photo')
   u.searchParams.set('orientation', 'horizontal')
   u.searchParams.set('safesearch', 'true')
-  /** ⭐ 编辑精选：普通搜索结果"行活感"太重 */
-  u.searchParams.set('editors_choice', 'true')
   u.searchParams.set('per_page', '10')
   u.searchParams.set('order', 'popular')
   /** ⭐ 只在 backgrounds 分类里找：这些才是"背景图"，不是风景照 */
@@ -299,12 +294,13 @@ async function planQuery(row: AdminRow): Promise<QueryPlan> {
     {
       role: 'system',
       content:
-        '你是画面主体生成器。读一句英文和中文译文，输出一个 JSON：\n' +
-        '{"query":"2-4 个英文词","alt":"一句中文画面描述"}\n' +
-        'query 只描述**拍什么**（画面主体/场景），不要写色调、光线、氛围、风格词；\n' +
-        '只允许这五类：天空 / 大海 / 风景（雾、山、田野）/ 空街道 / 静物；\n' +
-        '不要人物、人脸、手、文字、品牌、logo；不要船、车、建筑细节、树林、花丛、人群、石头、复杂纹理；\n' +
-        '不要引号/标点，只输出 JSON。画面贴合句子内容，但不必直译。',
+        '你是画面检索词生成器。读一句英文和中文译文，输出一个 JSON：\n' +
+        '{"query":"2-5 个英文词","alt":"一句中文画面描述"}\n' +
+        'query 必须包含**句子里的具体主体/物件/场景**（例如 mirror / reflection / road / clock / book / window / sea / mountain）；\n' +
+        '不要把句子只归纳成抽象情绪（如 loneliness / hope / life 这种单独一个词）；\n' +
+        '如果句子是比喻，取喻体（如 "life like a mirror" ⇒ mirror reflection）；\n' +
+        '不要人物、人脸、手、文字、品牌、logo；不要引号/标点；只输出 JSON。\n' +
+        '画面要能让人一眼看出和这句有关。',
     },
     { role: 'user', content: '句子：' + (row.text ?? '') + '\n译文：' + (row.translation ?? '') + '\n标签：' + (row.tags ?? []).join('/') },
   ])
@@ -431,7 +427,7 @@ for (const row of rows) {
   try {
     const plan = forcedQuery ? { query: forcedQuery, alt: '' } : await planQuery(row)
     /** ⭐ 把风格词拼进检索词：不是搜完再筛，而是搜的时候就按这个风格找 */
-    const styledQuery = forcedQuery ? forcedQuery : plan.query + ' ' + moodOf(row)
+    const styledQuery = forcedQuery ? forcedQuery : plan.query
     console.log(`\n[cover] ${row.id}  query=${styledQuery}`)
     console.log('  ' + String(row.text ?? '').slice(0, 60))
     if (!apply) continue

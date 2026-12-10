@@ -16,6 +16,7 @@
  */
 import {
   SHARE_CARD_H,
+  SHARE_CARD_SCALE,
   SHARE_CARD_W,
   drawShareCard,
   loadShareCanvasImage,
@@ -92,6 +93,8 @@ function canvasToTemp(canvas: OffscreenCanvasLike): Promise<string | null> {
       canvas: canvas as unknown as WechatMiniprogram.Canvas,
       fileType: 'jpg',
       quality: 1,
+      destWidth: SHARE_CARD_W * SHARE_CARD_SCALE,
+      destHeight: SHARE_CARD_H * SHARE_CARD_SCALE,
       success: (r) => resolve(r.tempFilePath || null),
       fail: () => resolve(null),
     })
@@ -106,17 +109,18 @@ function canvasToTemp(canvas: OffscreenCanvasLike): Promise<string | null> {
  */
 export async function exportShareCard(model: ShareCardModel, qrFile: string): Promise<string> {
   /**
-   * ⚠️ **dpr 固定 1**：用户要求导出的图就是 640×1080 像素。
-   *    画布设计坐标也是 640×1080，1:1 画，不放大也不糊。
+   * ⚠️ 设计坐标仍是 640×1080，但导出 **2 倍**（1280×2160）——
+ *    640×1080 在高分屏上会被放大，文字和封面都会糊。
+ *    画布放 2 倍、用 `scale` 保持布局坐标不变。
    */
   const canvas = wx.createOffscreenCanvas({
     type: '2d',
-    width: SHARE_CARD_W,
-    height: SHARE_CARD_H,
+    width: SHARE_CARD_W * SHARE_CARD_SCALE,
+    height: SHARE_CARD_H * SHARE_CARD_SCALE,
   }) as unknown as OffscreenCanvasLike
   if (!canvas?.getContext) throw new Error('离屏画布创建失败')
-  canvas.width = SHARE_CARD_W
-  canvas.height = SHARE_CARD_H
+  canvas.width = SHARE_CARD_W * SHARE_CARD_SCALE
+  canvas.height = SHARE_CARD_H * SHARE_CARD_SCALE
   const ctx = canvas.getContext('2d')
 
   const [avatar, qr, cover] = await Promise.all([
@@ -129,7 +133,7 @@ export async function exportShareCard(model: ShareCardModel, qrFile: string): Pr
   /** ⚠️ 码没加载出来就不要导出：那会发出一张写着「小程序码」的空框 */
   if (!qr) throw new Error('小程序码图片没加载出来，请重试')
 
-  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.setTransform(SHARE_CARD_SCALE, 0, 0, SHARE_CARD_SCALE, 0, 0)
   drawShareCard(ctx, model, { avatar, qr, cover })
   /**
    * ⚠️ 给离屏画布一帧把绘制落盘：真机上有过"刚画完立刻导 base64 得到空白"的时序坑。

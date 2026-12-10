@@ -13,6 +13,8 @@ import type { ShareCardModel, ShareCardToken } from './share-card'
 
 export const SHARE_CARD_W = 640
 export const SHARE_CARD_H = 1080
+/** 导出倍率：设计坐标仍是 640×1080，实际输出 1280×2160（高分屏不糊） */
+export const SHARE_CARD_SCALE = 2
 
 /** 与 uno.config.mjs 的 success / warning 语义色一致（画布拿不到 token） */
 const COLOR_SUCCESS = '#21B99B'
