@@ -75,7 +75,7 @@ import { hashAvatarUrl } from '../../lib/hash-avatar'
 import { fetchArticleContent } from '../../lib/content'
 import { flushSeen, markArticleSeen, seenArticleIds } from '../../lib/feed-seen'
 import { invalidateParticipation } from '../../lib/item-cache'
-import { clearNextBatch, saveNextBatch } from '../../lib/next-batch'
+import { saveNextBatch } from '../../lib/next-batch'
 import { loadPlayItemInfo } from '../../lib/play-item'
 import { newSeed } from '../../lib/playlist-queue'
 import { refreshParticipation } from '../../lib/participation'
@@ -559,7 +559,6 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
      * ⚠️ 不再用「下一批」缓存起手：它可能只有半页（旧缓存），接上首屏后
      *    正好少掉一截（实测 34 条只长出 21 屏）。首屏直接拉完整列表。
      */
-    clearNextBatch()
     if (!seed) seed = newSeed()
     await fetchFirstPage()
   }
@@ -567,40 +566,18 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   /** 第一次真正拉播放列表（用当前 seed） */
   async function fetchFirstPage(): Promise<void> {
     try {
-      const first = await fetchPlaylist({
+      const page = await fetchPlaylist({
         seed,
         limit: PAGE_SIZE,
         ...(tag ? { tag } : {}),
         ...(lockedId ? { lockId: lockedId } : {}),
       })
-      cursor = first.cursor
-      nextCursor = first.nextCursor
-      poolTotal = first.total
+      cursor = page.cursor
+      nextCursor = page.nextCursor
+      poolTotal = page.total
       cardsLoaded = true
-      appendCards(first.items, { force: true })
-
-      /**
-       * ⭐ 首屏就把**所有页**拉完，不依赖"滑到底再翻页"：
-       *    之前那条路只要有一次失败/时序错过，组件就永远只有已喂过的 N 屏。
-       */
-      let rounds = 0
-      while (!destroyed && nextCursor !== null && cards.length < poolTotal && rounds++ < 20) {
-        const before = cards.length
-        const page = await fetchPlaylist({
-          seed,
-          cursor,
-          limit: PAGE_SIZE,
-          ...(tag ? { tag } : {}),
-          ...(lockedId ? { lockId: lockedId } : {}),
-        })
-        cursor = page.cursor
-        nextCursor = page.nextCursor
-        poolTotal = page.total
-        appendCards(page.items, { force: true })
-        if (cards.length === before) break
-      }
-      console.info('[diag] first all cards=' + cards.length + ' total=' + poolTotal + ' next=' + String(nextCursor) + ' tag=' + JSON.stringify(tag))
-
+      const batch = appendCards(page.items, { force: true })
+      if (!latestId) latestId = batch.firstId || cards[0]?.articleId || ''
       if (cards.length === 0) {
         setProps({ feedError: '句库里还没有句子', feedDetail: '' })
         return
@@ -608,6 +585,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       const auto = firstAutoplay
       firstAutoplay = true
       void feed(index, { autoplay: auto })
+      /** ⭐ 首屏后先补一页，让用户第一次往下滑时下一屏已经就绪 */
+      prefetchFirst()
     } catch (err) {
       setProps({
         feedError: '句库加载失败',
@@ -616,80 +595,18 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     }
   }
 
-  /** 用缓存起手时，后台拉一次新鲜批次追加在后面（不打断当前这一句） */
-  async function refreshFirstPage(): Promise<void> {
-    const oldSeed = seed
-    seed = newSeed()
-    try {
-      const page = await fetchPlaylist({ seed, limit: PAGE_SIZE, ...(tag ? { tag } : {}) })
-      /** ⚠️ 拉回来时用户可能已经换分类 / 重载了：seed 变了就丢掉这次结果 */
-      if (seed !== oldSeed && destroyed) return
-      const batch = appendCards(page.items)
-      if (batch.added > 0) latestId = batch.firstId
-      cursor = page.cursor
-      nextCursor = page.nextCursor
-      poolTotal = page.total
-      cardsLoaded = true
-    } catch {
-      /* 后台追加失败无所谓：当前缓存那批还能正常滑 */
-    }
-    void fillQueue()
-  }
-
-  let fillingQueue = false
+  let loadingMore = false
   /**
-   * ⭐ 首屏之后把**剩下的页全部补进 cards**（后台、不等用户滑到底）。
-   *
-   * ⚠️ 原来只在"用户滑到最后一张"时才 loadMore；一旦那次翻页失败/时序错过，
-   *    组件里就只有已喂过的 N 屏（实测 34 条只长出 21 屏）。
-   *    这里主动把 nextCursor 走完，卡片先齐，滑屏只负责喂数据。
+   * ⭐ 懒加载：**只提前补一页**，不等滑到最后一张。
+   *    · 用户在倒数第 3 屏时后台拉下一页；
+   *    · 单次只拉一页（PAGE_SIZE），失败了由下一次滑屏/onSweeped 再试。
+   *    ⚠️ 不要首屏全量拉：句库变大后那是几十个请求。
    */
-  async function fillQueue(): Promise<void> {
-    if (fillingQueue || destroyed) return
-    fillingQueue = true
-    console.info('[diag] fill-start cards=' + cards.length + ' next=' + String(nextCursor) + ' tag=' + JSON.stringify(tag))
-    try {
-      let rounds = 0
-      while (!destroyed && nextCursor !== null && rounds++ < 12) {
-        const before = cards.length
-        await loadMore()
-        console.info('[diag] fill cards=' + cards.length + ' next=' + String(nextCursor))
-        if (cards.length === before && nextCursor !== null) break
-      }
-    } catch {
-      /* 后台补货失败：用户滑到底时仍会再试 */
-    } finally {
-      fillingQueue = false
-    }
-  }
-
-  /** 翻页：补到"下一屏够用"为止（最多 4 轮，同 v1） */
   async function loadMore(): Promise<void> {
-    if (nextCursor === null) return
-    let addedTotal = 0
-    let rounds = 0
-    let latestNewId = ''
-    while (rounds < 4) {
-      rounds++
-      try {
-        const page = await fetchPlaylist({
-          seed,
-          cursor,
-          limit: PAGE_SIZE,
-          ...(tag ? { tag } : {}),
-          ...(lockedId ? { lockId: lockedId } : {}),
-        })
-        cursor = page.cursor
-        nextCursor = page.nextCursor
-        poolTotal = page.total
-        const batch = appendCards(page.items, { force: true })
-        addedTotal += batch.added
-        if (batch.added > 0 && !latestNewId) latestNewId = batch.firstId
-        cardsLoaded = true
-        if (page.nextCursor === null || addedTotal >= 6) break
-      } catch {
-        /** 失败只重试一次（网络抖一下很常见；反复失败等用户再滑） */
-        await new Promise<void>((r) => setTimeout(r, 600))
+    if (nextCursor === null || loadingMore) return
+    loadingMore = true
+    try {
+      for (let attempt = 0; attempt < 2; attempt++) {
         try {
           const page = await fetchPlaylist({
             seed,
@@ -702,16 +619,27 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
           nextCursor = page.nextCursor
           poolTotal = page.total
           const batch = appendCards(page.items, { force: true })
-          addedTotal += batch.added
-          if (batch.added > 0 && !latestNewId) latestNewId = batch.firstId
           cardsLoaded = true
-          if (page.nextCursor === null || addedTotal >= 6) break
+          if (batch.added > 0) latestId = batch.firstId
+          return
         } catch {
-          break
+          /** 网络抖一下：等 400ms 再试一次；仍失败就等用户继续滑 */
+          await new Promise<void>((r) => setTimeout(r, 400))
         }
       }
+    } finally {
+      loadingMore = false
     }
-    if (latestNewId) latestId = latestNewId
+  }
+
+  /** 快滑到尾部了 ⇒ 后台补下一页（不阻塞当前这一句） */
+  function prefetchAhead(at: number): void {
+    if (nextCursor !== null && at >= cards.length - 3) void loadMore()
+  }
+
+  /** 提前补一页（首屏后调用） */
+  function prefetchFirst(): void {
+    if (nextCursor !== null) void loadMore()
   }
 
   /**
@@ -808,6 +736,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     }
     index = at
     loading = true
+    prefetchAhead(at)
     const seq = ++loadSeq
     /**
      * ⭐ 先只喂「这一句的 id + 主题」：组件据此画**带主题色的 loading 屏**，
