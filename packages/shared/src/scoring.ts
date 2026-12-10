@@ -103,7 +103,9 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
 
   const scores = words.map((w) => (Number.isFinite(w.score) ? w.score : 0))
   /** 词均/绿词率的分母都用参考词数；漏读词按 0 分留在分母里 */
-  const wordCount = Math.max(1, signals.referenceWordCount ?? words.length)
+  const wordCount = signals.referenceWordCount && signals.referenceWordCount > 0
+    ? signals.referenceWordCount
+    : words.length
   const mean = scores.reduce((a, b) => a + b, 0) / wordCount
   const green = scores.filter((v) => v >= WORD_GREEN_LINE).length
   const greenRatio = green / wordCount
@@ -125,7 +127,9 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
    *    没传时退回 words.length（讯飞会把 omission 也放进 words，且带 dp）。
    */
   const readWords = words.filter((w) => w.dp !== 'omission').length
-  const referenceWords = Math.max(1, signals.referenceWordCount ?? words.length)
+  const referenceWords = signals.referenceWordCount && signals.referenceWordCount > 0
+    ? signals.referenceWordCount
+    : words.length
   const coverage = Math.max(0, Math.min(1, readWords / referenceWords))
   const completeness = clamp100(coverage * 100)
 

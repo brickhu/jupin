@@ -1,5 +1,5 @@
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
-import { checkValidity, scoreSentence, speechGaps } from '@jushuo/shared'
+import { checkValidity, scoreSentence, speechGaps, wordCountOf } from '@jushuo/shared'
 import type { InvalidCode, ScoreBreakdown } from '@jushuo/shared'
 import type { StreakDelta } from '@jushuo/shared'
 import type { ScoreResult } from '../engines/types'
@@ -229,8 +229,14 @@ try {
  */
 const words = result.words ?? []
 const gaps = speechGaps(words)
-/** 参考文本词数 —— 有道可能不返回漏读词，完整度/词均都要用它做分母 */
-const referenceWordCount = Array.isArray(article.words) ? article.words.length : undefined
+/**
+ * 参考文本词数 —— 有道可能不返回漏读词，完整度/词均都要用它做分母。
+ * ⚠️ 不能退回 words.length：有道只返回识别到的词时，漏读会被算成"全读到"。
+ *    article.words 为空（历史内容缺口）时用正文字数兜底。
+ */
+const referenceWordCount = Array.isArray(article.words) && article.words.length > 0
+  ? article.words.length
+  : wordCountOf(article.text ?? '')
 
 /**
  * ⭐⭐ **内容有效性**（2026-12-04 定）—— 在打分**之前**判「这次算不算一次朗读」。

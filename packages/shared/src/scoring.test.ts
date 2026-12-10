@@ -66,6 +66,12 @@ describe('scoreSentence —— 发音 0.6 / 流利 0.2 / 词汇 0.2 × 完整度
     expect(r?.score).toBeCloseTo(64.125, 5)
   })
 
+  it('⭐ referenceWordCount=0 / 缺失时退回 words.length，不能除成 1', () => {
+    const r = scoreSentence(same(80, 4), { referenceWordCount: 0 })
+    expect(r?.vocabulary).toBe(80)
+    expect(r?.completeness).toBe(100)
+  })
+
   it('拿不到引擎分时用词级分兜底（不崩、不给 0）', () => {
     const r = scoreSentence(same(90, 11), {})
     expect(r?.score).toBeGreaterThan(80)
