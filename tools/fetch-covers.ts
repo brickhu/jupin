@@ -25,6 +25,7 @@ import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { chatJson } from './pipeline/src/lib/llm'
 import type { ArticleCoverRecord } from '../packages/shared/src/types/content'
+import { knownTagsOf } from '../packages/shared/src/tags'
 
 const args = process.argv.slice(2)
 /** `--name=value` 与 `--name value` 两种写法都收（人手动敲时更常写后者） */
@@ -122,10 +123,12 @@ const SCENE_TAG = /\b(sky|skies|cloud|clouds|sea|ocean|horizon|beach|coast|shore
 /** 这些词不代表"干净"，但也不直接淘汰；只用于加分 */
 const CALM_TAG = /\b(minimal|minimalist|calm|quiet|empty|simple|plain|fog|mist|soft|silhouette|negative space|clean)\b/i
 /** 非静物画面里出现这些具体物体就不要（船/飞机/车/房子…都会把背景变成"一张照片"） */
-const OBJECT_TAG = /\b(boat|boats|ship|ships|yacht|sailboat|airplane|plane|aircraft|bird|birds|animal|animals|car|cars|vehicle|vehicles|house|houses|building|buildings|tree|trees|branch|branches|forest|forests)\b/i
+const OBJECT_TAG = /\b(boat|boats|ship|ships|yacht|sailboat|airplane|plane|aircraft|bird|birds|animal|animals|car|cars|vehicle|vehicles|house|houses|building|buildings|tree|trees|branch|branches|forest|forests|horse|horses|carousel|statue|sculpture|toy|toys)\b/i
 const STILL_TAG = /\b(still life|vase|table|fruit|book|bowl|cup)\b/i
 /** 氛围词：雾/暮色/雨/光影/电影感 —— 同样干净，但比"大白天蓝天"有情绪 */
 const ATMOS_TAG = /\b(fog|foggy|mist|misty|dusk|twilight|dawn|sunset|sunrise|rain|rainy|shadow|shadows|light|cinematic|moody|atmospheric|dramatic|golden hour|silhouette|dark)\b/i
+/** 用户要的两种风格：冷调胶片 / 暖调黄昏电影感 */
+const STYLE_TAG = /\b(film|cinematic|muted|desaturated|cold|warm|golden hour|silhouette|fog|mist|atmospheric|dramatic|dark|negative space)\b/i
 
 /**
  * 给候选图打分（不是硬筛）：越像"抽象背景"分越高，出现人物/杂乱物体直接淘汰。
@@ -137,7 +140,8 @@ function cleanScore(tags: string): number {
   if (OBJECT_TAG.test(tags) && !STILL_TAG.test(tags)) return -1
   if (!SCENE_TAG.test(tags)) return -1
   let score = 0
-  if (ATMOS_TAG.test(tags)) score += 4
+  if (STYLE_TAG.test(tags)) score += 4
+  if (ATMOS_TAG.test(tags)) score += 3
   if (/\b(sky|skies|cloud|clouds|sea|ocean|horizon|coast|shore)\b/i.test(tags)) score += 2
   if (/\b(landscape|mountain|mountains|field|fields|meadow|street|streets|road|roads|alley|still life|vase|table|fruit|book|window)\b/i.test(tags)) score += 2
   if (CALM_TAG.test(tags)) score += 1
@@ -151,6 +155,8 @@ async function searchPixabay(query: string): Promise<Hit | null> {
   u.searchParams.set('image_type', 'photo')
   u.searchParams.set('orientation', 'horizontal')
   u.searchParams.set('safesearch', 'true')
+  /** ⭐ 编辑精选：普通搜索结果"行活感"太重 */
+  u.searchParams.set('editors_choice', 'true')
   u.searchParams.set('per_page', '10')
   u.searchParams.set('order', 'popular')
   /** ⭐ 只在 backgrounds 分类里找：这些才是"背景图"，不是风景照 */
@@ -261,20 +267,44 @@ interface QueryPlan {
   alt: string
 }
 
+/**
+ * ⭐ **分类决定气氛，句子决定内容**（用户 2026-12-10 定）：
+ *    · 主标签（tags[0]）→ 固定的色调 / 光线 / 风格；
+ *    · 句子只决定"拍什么"（subject），由 LLM 从内容里出。
+ *
+ * ⇒ 同一个分类下的封面共享气氛，换句子只换主体；不再让每句自己带氛围词。
+ */
+const MOOD_BY_TAG: Record<string, string> = {
+  孤独: 'cold blue fog minimal',
+  治愈: 'soft warm cream light',
+  燃: 'golden hour dramatic silhouette',
+  时间: 'muted nostalgic film grain',
+  爱: 'warm dusk soft silhouette',
+  认知: 'cool blue clean hard light',
+  通透: 'clear low contrast negative space',
+  智慧: 'dark moody fog chiaroscuro',
+  自由: 'open sky windy bright',
+  幽默: 'bright warm playful light',
+  扎心: 'cold shadow desaturated',
+  成长: 'dawn mist green film',
+}
+
+function moodOf(row: AdminRow): string {
+  const primary = knownTagsOf(row.tags)[0] ?? ''
+  return MOOD_BY_TAG[primary] ?? 'muted cinematic film'
+}
+
 async function planQuery(row: AdminRow): Promise<QueryPlan> {
   const plan = await chatJson<QueryPlan>([
     {
       role: 'system',
       content:
-        '你是图片检索词生成器。读一句英文和中文译文，输出一个 JSON：\n' +
-        '{"query":"2-5 个英文词","alt":"一句中文画面描述"}\n' +
-        '要求：query 用于在 Pixabay/Pexels 搜**有氛围感的干净照片**，只允许这五类：\n' +
-        '天空 / 大海 / 风景（雾、山、田野）/ 空街道 / 静物；\n' +
-        '必须带氛围词：foggy / misty / dusk / twilight / dawn / rain / shadow /\n' +
-        '  cinematic / moody / soft light / dramatic（至少一个）；\n' +
-        '画面要简洁：大面积留白、主体少、低细节；不要人物、人脸、手、文字、品牌、logo；\n' +
-        '不要船、车、建筑细节、树林、花丛、人群、石头、复杂纹理；\n' +
-        '不要引号/标点，只输出 JSON。画面贴合句子情绪，但不必直译。',
+        '你是画面主体生成器。读一句英文和中文译文，输出一个 JSON：\n' +
+        '{"query":"2-4 个英文词","alt":"一句中文画面描述"}\n' +
+        'query 只描述**拍什么**（画面主体/场景），不要写色调、光线、氛围、风格词；\n' +
+        '只允许这五类：天空 / 大海 / 风景（雾、山、田野）/ 空街道 / 静物；\n' +
+        '不要人物、人脸、手、文字、品牌、logo；不要船、车、建筑细节、树林、花丛、人群、石头、复杂纹理；\n' +
+        '不要引号/标点，只输出 JSON。画面贴合句子内容，但不必直译。',
     },
     { role: 'user', content: '句子：' + (row.text ?? '') + '\n译文：' + (row.translation ?? '') + '\n标签：' + (row.tags ?? []).join('/') },
   ])
@@ -400,11 +430,13 @@ let failed = 0
 for (const row of rows) {
   try {
     const plan = forcedQuery ? { query: forcedQuery, alt: '' } : await planQuery(row)
-    console.log(`\n[cover] ${row.id}  query=${plan.query}`)
+    /** ⭐ 把风格词拼进检索词：不是搜完再筛，而是搜的时候就按这个风格找 */
+    const styledQuery = forcedQuery ? forcedQuery : plan.query + ' ' + moodOf(row)
+    console.log(`\n[cover] ${row.id}  query=${styledQuery}`)
     console.log('  ' + String(row.text ?? '').slice(0, 60))
     if (!apply) continue
 
-    const hit = await search(plan.query)
+    const hit = await search(styledQuery)
     if (!hit) {
       console.log('  ✗ 没搜到图，跳过（cover 留空）')
       failed++
