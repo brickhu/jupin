@@ -20,6 +20,7 @@
 import { navPadTop, notifyNavScroll } from '../../lib/nav'
 import { fetchPlayStats } from '../../lib/api/client'
 import { loadPlayItemInfo } from '../../lib/play-item'
+import { coverSrcOf } from '../../lib/cover'
 import { ensureStats, statsOf } from '../../lib/stats'
 import {
   UNKNOWN_TEXT,
@@ -57,6 +58,11 @@ Page({
      */
     playsText: UNKNOWN_TEXT,
     rateText: UNKNOWN_TEXT,
+    /** ⭐ 封面（地址在 load 里解析；空 = 没有） */
+    coverUrl: '',
+    coverColor: '',
+    coverCredit: '',
+    coverPageUrl: '',
   },
 
   /** 这一屏看的是哪一句（页面参数）—— 私有字段，不进 data */
@@ -75,6 +81,12 @@ Page({
 
   onRetry() {
     void this.load()
+  },
+
+  /** 点封面署名：复制图库照片页（小程序没有可配的外部跳转域名，先复制） */
+  onCoverCredit() {
+    if (!this.data.coverPageUrl) return
+    wx.setClipboardData({ data: this.data.coverPageUrl })
   },
 
   async load() {
@@ -125,15 +137,11 @@ Page({
       } catch {
         /* 保持 `—`：播放行为拉不到不该让整页进错误态 */
       }
-      this.setData({
-        loading: false,
-        playsText,
-        rateText,
-        ...buildSentenceView(loaded.detail, {
-          participants: stats.participation ? stats.participation.participantCount : null,
-          favorites: stats.favoriteCount,
-        }),
+      const view = buildSentenceView(loaded.detail, {
+        participants: stats.participation ? stats.participation.participantCount : null,
+        favorites: stats.favoriteCount,
       })
+      this.setData({ loading: false, playsText, rateText, ...view, coverUrl: await coverSrcOf(loaded.detail.cover) })
     } catch (err) {
       this.setData({ loading: false, error: (err as Error).message || '句子详情加载失败' })
     }

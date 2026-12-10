@@ -160,6 +160,49 @@ mediaRoutes.openapi(mediaRecordingRoute, async (c) => {
 })
 
 /**
+ * ⭐ 句子封面（`/media/covers/<id>.jpg` / `<id>.thumb.jpg`）—— 公开字节流。
+ * ⚠️ 与音频同一条理由：`<image src>` 不认 cloud://，云端用 fileID 换址；
+ *    本机才走这条。找不到 404，不是 500。
+ */
+const mediaCoverRoute = createRoute({
+  method: 'get',
+  path: '/covers/{file}',
+  tags: ['媒体'],
+  summary: '句子封面（图片字节）',
+  request: { params: z.object({ file: z.string() }) },
+  responses: {
+    200: {
+      content: { 'image/jpeg': { schema: z.any().openapi({ type: 'string', format: 'binary' }) } },
+      description: '图片字节流',
+    },
+    404: errorResponse('封面不存在'),
+  },
+})
+
+mediaRoutes.openapi(mediaCoverRoute, async (c) => {
+  const m = /^([0-9a-f]+)(\.thumb)?\.jpg$/.exec(c.req.param('file'))
+  if (!m) return c.json({ ok: false, error: '封面不存在' }, 404)
+  const relPath = `content/cover/${m[1]}${m[2] ? '.thumb' : ''}.jpg`
+  let bytes = await readStaticFile(relPath)
+  if (!bytes) {
+    try {
+      const fromStore = await getStorage().get(relPath)
+      if (fromStore && fromStore.byteLength > 0) bytes = fromStore
+    } catch (err) {
+      console.warn('[media] 封面对象存储取回失败：' + relPath + ' ← ' + errText(err))
+    }
+  }
+  if (!bytes) return c.json({ ok: false, error: '封面不存在' }, 404)
+  const body = new Uint8Array(bytes.byteLength)
+  body.set(bytes)
+  return c.newResponse(body, 200, {
+    'Content-Type': 'image/jpeg',
+    'Content-Length': String(body.byteLength),
+    'Cache-Control': 'public, max-age=86400',
+  })
+})
+
+/**
  * 回吐 content/ 下的一个音频文件。
  *
  * ⚠️ 路径由**调用方拼死**（id / index 都已校验是整数），不接受任何来自请求的字符串，

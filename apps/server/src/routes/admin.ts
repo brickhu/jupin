@@ -28,6 +28,7 @@ import { attachLocalStandardAudio } from '../services/standard-audio'
 import { articleRefsOf, deleteArticle } from '../services/article-delete'
 import { rebuildParticipations } from '../services/participations'
 import { storeStandardAudio } from '../services/standard-audio'
+import { coverViewOf, storeCover } from '../services/article-cover'
 
 /**
  * ⭐⭐ **内容管理接口**（只有 `tools/admin` 用）—— 2026-09 用户定的分工：
@@ -56,6 +57,7 @@ import {
   AdminArticleListResponseSchema,
   AdminArticleWriteResponseSchema,
   AdminAudioUploadResponseSchema,
+  AdminCoverUploadResponseSchema,
   AdminEnvelopeResponseSchema,
   errorResponse,
 } from '../openapi/schemas'
@@ -139,6 +141,7 @@ adminRoutes.openapi(adminListRoute, async (c) => {
       publishedAt: articles.publishedAt,
       audios: articles.audios,
       theme: articles.theme,
+      cover: articles.cover,
       createdAt: articles.createdAt,
     })
     .from(articles)
@@ -816,4 +819,98 @@ adminRoutes.openapi(adminRepairTimesRoute, async (c) => {
     },
     200,
   )
+})
+
+/**
+ * ⭐⭐ 上传**句子封面**（本地生产机下载好的 full + thumb 两档图）。
+ *
+ * 链路：本地 Pixabay/Pexels 下载 → 这里收字节 → 对象存储 → 写 `articles.cover`。
+ * ⚠️ 服务端**不抓图、不转码**：抓图与选图是内容生产的事，运行环境不该有外网图库依赖。
+ */
+const adminCoverRoute = createRoute({
+  method: 'post',
+  path: '/articles/{id}/cover',
+  tags: ['内容管理'],
+  summary: '上传封面（full + thumb）→ 写对象存储 → 记 cover',
+  security: [{ adminToken: [] }],
+  request: { params: z.object({ id: z.string() }) },
+  responses: {
+    200: {
+      content: { 'application/json': { schema: AdminCoverUploadResponseSchema } },
+      description: '成功',
+    },
+    400: errorResponse('缺文件 / meta 不合法 / 不是 multipart'),
+    404: errorResponse('句子不存在'),
+    413: errorResponse('图片太大'),
+    500: errorResponse('写对象存储失败'),
+  },
+})
+
+adminRoutes.openapi(adminCoverRoute, async (c) => {
+  const id = c.req.param('id')
+  const [row] = await db.select({ id: articles.id }).from(articles).where(eq(articles.id, id)).limit(1)
+  if (!row) return c.json({ ok: false, error: '句子不存在（先写入句子再传封面）' }, 404)
+
+  let form: FormData
+  try {
+    form = await c.req.formData()
+  } catch {
+    return c.json({ ok: false, error: '请求体不是 multipart/form-data' }, 400)
+  }
+  const full = form.get('full')
+  const thumb = form.get('thumb')
+  if (!(full instanceof File) || !(thumb instanceof File)) {
+    return c.json({ ok: false, error: '缺少 full / thumb 字段' }, 400)
+  }
+
+  let meta: Record<string, unknown>
+  try {
+    meta = JSON.parse(String(form.get('meta') ?? '')) as Record<string, unknown>
+  } catch {
+    return c.json({ ok: false, error: 'meta 不是合法 JSON' }, 400)
+  }
+  const source = String(meta.source ?? '')
+  if (source !== 'pixabay' && source !== 'pexels' && source !== 'manual') {
+    return c.json({ ok: false, error: 'meta.source 必须是 pixabay / pexels / manual' }, 400)
+  }
+  const width = Number(meta.width)
+  const height = Number(meta.height)
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    return c.json({ ok: false, error: 'meta.width / meta.height 不合法' }, 400)
+  }
+
+  const fullBytes = new Uint8Array(await full.arrayBuffer())
+  const thumbBytes = new Uint8Array(await thumb.arrayBuffer())
+  if (fullBytes.byteLength === 0 || thumbBytes.byteLength === 0) {
+    return c.json({ ok: false, error: '图片是空的' }, 400)
+  }
+  const MAX_FULL = 12 * 1024 * 1024
+  const MAX_THUMB = 3 * 1024 * 1024
+  if (fullBytes.byteLength > MAX_FULL || thumbBytes.byteLength > MAX_THUMB) {
+    return c.json({ ok: false, error: `图片太大（full ${fullBytes.byteLength} / thumb ${thumbBytes.byteLength}）` }, 413)
+  }
+
+  try {
+    const record = await storeCover(id, fullBytes, thumbBytes, {
+      source,
+      width: Math.round(width),
+      height: Math.round(height),
+      color: String(meta.color ?? ''),
+      alt: String(meta.alt ?? ''),
+      pageUrl: String(meta.pageUrl ?? ''),
+      photographer: {
+        name: String((meta.photographer as Record<string, unknown> | undefined)?.name ?? ''),
+        url: String((meta.photographer as Record<string, unknown> | undefined)?.url ?? ''),
+      },
+      license: String(meta.license ?? ''),
+      query: String(meta.query ?? ''),
+    })
+    console.log(`[admin] 封面已上传 id=${id}（full ${fullBytes.byteLength} / thumb ${thumbBytes.byteLength} 字节）`)
+    const cover = coverViewOf(record)
+    if (!cover) return c.json({ ok: false, error: '封面记录不完整' }, 500)
+    return c.json({ ok: true as const, data: { id, cover } }, 200)
+  } catch (err) {
+    console.error('[admin] 封面写入失败：' + (err as Error).message)
+    return c.json({ ok: false, error: '写对象存储失败：' + (err as Error).message }, 500)
+  }
 })

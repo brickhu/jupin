@@ -5,6 +5,7 @@ import type { ArticleAudioDetail, ArticleDetail } from '@jushuo/shared'
 import { db } from '../db'
 import { articles } from '../db/schema'
 import { loadArticleContent } from '../services/content'
+import { coverViewOf } from '../services/article-cover'
 import { listArticleParticipations } from '../services/article-participations'
 import { clampLimit, MAX_ARTICLE_LIMIT } from '../services/article-list'
 import { audiosOf, pickAudio } from '../services/article-audio'
@@ -158,6 +159,7 @@ const articleDetailRoute = createRoute({
     tags: normalizeTags(content.tags),
     audio,
     theme: article.theme,
+    cover: coverViewOf(article.cover),
   }
   return c.json({ ok: true, data: detail }, 200)
 })

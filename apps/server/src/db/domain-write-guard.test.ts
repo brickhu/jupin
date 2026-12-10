@@ -81,6 +81,8 @@ const P = {
   articleEvents: 'apps/server/src/services/article-events.ts',
   /** ⭐ 逐词时间戳 / 响度包络 + 音频集合（articles.audios） */
   articleAudio: 'apps/server/src/services/article-audio.ts',
+  /** ⭐ 句子封面（articles.cover）：只由 article-cover.ts 写 */
+  articleCover: 'apps/server/src/services/article-cover.ts',
 } as const
 
 interface TableRule {
@@ -210,6 +212,7 @@ const COLUMN_OWNERS: Record<string, Record<string, string[]>> = {
      * ⚠️ 2026-12-08 起 timing 不再是独立列 —— 它挂在这条记录上（谁念用谁的时间轴）。
      */
     audios: [P.articleAudio],
+    cover: [P.articleCover],
     /** ⭐ 语言（入库后不可改）：随正文列一起由 article-content 写 */
     lang: [P.articleContent],
     /**

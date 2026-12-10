@@ -73,6 +73,7 @@ import { ensureLocalAudio } from '../../lib/audio/standard'
 import { attachAvatarSrc } from '../../lib/avatar'
 import { hashAvatarUrl } from '../../lib/hash-avatar'
 import { fetchArticleContent } from '../../lib/content'
+import { coverSrcOf } from '../../lib/cover'
 import { flushSeen, markArticleSeen, seenArticleIds } from '../../lib/feed-seen'
 import { invalidateParticipation } from '../../lib/item-cache'
 import { clearNextBatch, loadNextBatch, saveNextBatch } from '../../lib/next-batch'
@@ -443,7 +444,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   }
 
   /** 一句的完整数据 → `<player>` 的契约对象 */
-  function buildInfo(card: ArticleCard, detail: ArticleDetail, audioSrc: string | null): PlayItemInfo {
+  async function buildInfo(card: ArticleCard, detail: ArticleDetail, audioSrc: string | null): Promise<PlayItemInfo> {
     const id = detail.id || card.articleId
     const t = detail.audio?.timing ?? null
     /**
@@ -465,6 +466,13 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       text: detail.text,
       words: plainWordsOf(detail.text),
       translation: detail.translation,
+      cover: detail.cover
+        ? {
+            url: await coverSrcOf(detail.cover),
+            credit: 'Photo by ' + detail.cover.photographer.name + ' on ' + (detail.cover.source === 'pixabay' ? 'Pixabay' : detail.cover.source === 'pexels' ? 'Pexels' : 'Unsplash'),
+            color: detail.cover.color,
+          }
+        : null,
       theme: (() => {
         const t = resolveTheme(detail.theme ?? card.theme, id)
         return { bg: t.background, fg: t.foreground }
@@ -796,7 +804,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     skipFails = 0
     failedAt = -1
     rememberDetail(loaded.detail)
-    const info = buildInfo(card, loaded.detail, loaded.audioSrc)
+    const info = await buildInfo(card, loaded.detail, loaded.audioSrc)
     /**
      * ⭐ **首屏可以不自动出声**（带 participation 的分享链接，prd §7.11a）。
      * 组件只在 `reveal && autoPlay !== false` 时起播；用户点「取消」后
@@ -1881,7 +1889,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     feedFirstId = id
     /** [diag] 临时：外部链接进来后，列表到底有几条、还能不能翻页（定位完删） */
     console.info('[diag] locked cards=' + cards.length + ' nextCursor=' + String(nextCursor) + ' page=' + (page ? 'ok' : 'null'))
-    const info = buildInfo(lockedCard, detail, audioSrc)
+    const info = await buildInfo(lockedCard, detail, audioSrc)
     current = info
     index = 0
     loading = false

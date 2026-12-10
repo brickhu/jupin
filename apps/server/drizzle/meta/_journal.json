@@ -631,6 +631,13 @@
       "when": 1796840496667,
       "tag": "0090_same_silver_sable",
       "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "5",
+      "when": 1796879189672,
+      "tag": "0091_thankful_power_pack",
+      "breakpoints": true
     }
   ]
 }

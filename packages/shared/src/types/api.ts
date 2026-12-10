@@ -790,6 +790,24 @@ export interface ArticleTimingResponse {
   levels?: number[]
 }
 
+/**
+ * ⭐ **句子封面**（`GET /api/article/{id}` / 卡片）—— 已解析成客户端可用的地址。
+ * ⚠️ `kind='cloud'` 时 `url` 是云存储 fileID（端侧用 getTempFileURL 换址）；
+ *    `kind='http'` 时是 `/media/covers/...` 公开路径。
+ */
+export interface ArticleCover {
+  url: string
+  thumbUrl: string
+  kind: 'cloud' | 'http'
+  width: number
+  height: number
+  color: string
+  alt: string
+  pageUrl: string
+  photographer: { name: string; url: string }
+  source: 'pixabay' | 'pexels' | 'manual'
+}
+
 export interface ArticleDetail {
   id: string
   text: string
@@ -819,6 +837,8 @@ export interface ArticleDetail {
    */
   audio: ArticleAudioDetail | null
   theme: ArticleTheme | null
+  /** ⭐ 背景封面（我们自己的静态存储）；null = 没有，回退主题色 */
+  cover: ArticleCover | null
 }
 
 /**

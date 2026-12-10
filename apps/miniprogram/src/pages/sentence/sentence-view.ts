@@ -42,6 +42,13 @@ export interface SentenceView {
   participantsText: string
   /** 收藏人数；'—' = 还没拉到 */
   favoritesText: string
+  /** ⭐ 封面（地址由页面解析后填入；空 = 没有封面） */
+  coverUrl: string
+  coverColor: string
+  /** 署名文案（如 `Photo by X on Pixabay`）；空 = 不显示 */
+  coverCredit: string
+  /** 图库照片页（点署名可复制） */
+  coverPageUrl: string
 }
 
 /**
@@ -109,5 +116,11 @@ export function buildSentenceView(
       .filter((t) => t.text !== ''),
     participantsText: countText(stats.participants),
     favoritesText: countText(stats.favorites),
+    coverUrl: '',
+    coverColor: detail.cover?.color ?? '',
+    coverCredit: detail.cover
+      ? 'Photo by ' + detail.cover.photographer.name + ' on ' + (detail.cover.source === 'pixabay' ? 'Pixabay' : detail.cover.source === 'pexels' ? 'Pexels' : 'Unsplash')
+      : '',
+    coverPageUrl: detail.cover?.pageUrl ?? '',
   }
 }

@@ -7,6 +7,7 @@ import {
   PARTICIPATION_ID_LENGTH,
   SUBMISSION_ID_LENGTH,
   type ArticleTheme,
+  type ArticleCoverRecord,
   type ArticleWordItem,
   DEFAULT_LANG,
   type ArticleAudioRecord,
@@ -308,6 +309,11 @@ export const articles = mysqlTable('articles', {
    * ⚠️ 整份可空：老内容没有主题，端侧退回默认配色。
    */
   theme: json('theme').$type<ArticleTheme>(),
+  /**
+   * ⭐ 句子封面 —— 我们自己的静态存储 key + 尺寸/主色/署名。
+   * ⚠️ 整份可空：没有合适图时 `null`，端侧回退主题色。
+   */
+  cover: json('cover').$type<ArticleCoverRecord>(),
   /**
    * ⭐⭐ **播放量**（全站累计，**不去重**）—— 用户 2026-12-05 定。
    *

@@ -26,6 +26,13 @@
   </view>
 
   <view class="px-4 pt-3" wx:else>
+    <!-- -- 给改代码的人 -- 封面：整宽横图 + 压暗，保证卡片上的正文对比度；没有图就整块不画 -->
+    <view class="sv-cover" wx:if="{{coverUrl}}" style="background:{{coverColor}}">
+      <image class="sv-cover-img" src="{{coverUrl}}" mode="aspectFill" />
+      <view class="sv-cover-shade"></view>
+      <text class="sv-cover-credit" wx:if="{{coverCredit}}" catchtap="onCoverCredit">{{coverCredit}}</text>
+    </view>
+
     <!-- -- 给改代码的人 -- 主题色卡片：正文 + 译文（颜色取句子自己的主题，与首页那一屏一致） -->
     <view class="rounded-2.5 px-5 py-5 box-border" style="background:{{bg}};color:{{fg}}">
       <text class="block text-[40rpx] leading-[1.55] font-medium">{{text}}</text>

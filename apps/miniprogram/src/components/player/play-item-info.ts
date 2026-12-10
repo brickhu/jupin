@@ -25,6 +25,13 @@
  * ⚠️ 这些字段**全部可选**：不传时组件按"没有这块界面"渲染（而不是猜一个默认值）。
  */
 
+/** 句子封面（URL 已解析成可放进 image 的地址） */
+export interface PlayItemCover {
+  url: string
+  credit: string
+  color: string
+}
+
 /** 一句的主题（由内容 id 推导或服务端给出） */
 export interface PlayItemTheme {
   bg: string
@@ -118,6 +125,8 @@ export interface PlayItemInfo {
   words: string[]
   translation: string
   theme: PlayItemTheme
+  /** ⭐ 背景封面；null = 没有，退回主题色 */
+  cover?: PlayItemCover | null
   /** 音频：本地可播地址 + 时长；null = 这一句没有标准音 */
   audio: { src: string; durationMs: number; kind: 'us' | 'uk' } | null
   timing: PlayItemTiming | null
@@ -178,6 +187,7 @@ export interface PlayItemInput {
   words: string[]
   translation?: string
   theme: PlayItemTheme
+  cover?: PlayItemCover | null
   audio?: PlayItemInfo['audio']
   timing?: PlayItemTiming | null
   mine?: Partial<PlayItemMine> | null
@@ -215,6 +225,7 @@ export function buildPlayItemInfo(input: PlayItemInput): PlayItemInfo {
     words: input.words,
     translation: input.translation ?? '',
     theme: input.theme,
+    cover: input.cover ?? null,
     audio: input.audio ?? null,
     timing: input.timing ?? null,
     mine: {

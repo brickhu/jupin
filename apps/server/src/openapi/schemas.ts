@@ -813,6 +813,22 @@ export const ArticleAudioDetailSchema = StandardAudioSchema.extend({
     .nullable(),
 }).openapi('ArticleAudioDetail')
 
+/** ⭐ 句子封面（已解析成客户端可用的地址） */
+export const ArticleCoverSchema = z
+  .object({
+    url: z.string(),
+    thumbUrl: z.string(),
+    kind: z.enum(['cloud', 'http']),
+    width: z.number().int(),
+    height: z.number().int(),
+    color: z.string(),
+    alt: z.string(),
+    pageUrl: z.string(),
+    photographer: z.object({ name: z.string(), url: z.string() }),
+    source: z.enum(['pixabay', 'pexels', 'manual']),
+  })
+  .openapi('ArticleCover')
+
 export const ArticleDetailSchema = okEnvelope(
   z
     .object({
@@ -828,6 +844,7 @@ export const ArticleDetailSchema = okEnvelope(
       tags: z.array(z.string()),
       audio: ArticleAudioDetailSchema.nullable(),
       theme: ArticleThemeSchema.nullable(),
+      cover: ArticleCoverSchema.nullable(),
     })
     .openapi('ArticleDetail'),
 )
@@ -957,6 +974,13 @@ export const AdminAudioUploadResponseSchema = okEnvelope(
   z
     .object({ id: z.string(), audioKey: z.string(), bytes: z.number().int() })
     .openapi('AdminAudioUploadResponse'),
+)
+
+/** ⭐ 上传封面的结果（返回已解析的地址，管理台可直接预览） */
+export const AdminCoverUploadResponseSchema = okEnvelope(
+  z
+    .object({ id: z.string(), cover: ArticleCoverSchema })
+    .openapi('AdminCoverUploadResponse'),
 )
 
 /** ⭐ 重算响度包络的结果（回填脚本据 `frames > 0` 判断真的写进去了） */

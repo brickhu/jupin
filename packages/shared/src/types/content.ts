@@ -107,6 +107,35 @@ export interface ArticleTheme {
   foreground: string
 }
 
+/**
+ * ⭐ **句子封面**（`articles.cover`）—— 我们自己的静态存储记录。
+ *
+ * ⚠️ 存的是**我们桶里的 key**，不是第三方图床 URL：图库（Pixabay / Pexels）的图
+ *    在本地生产时下载、转存，运行时不依赖外部图源。
+ * ⚠️ 署名信息一起存：图库许可要求标来源，前端要显示。
+ */
+export type CoverSource = 'pixabay' | 'pexels' | 'manual'
+
+export interface ArticleCoverRecord {
+  source: CoverSource
+  /** 原图 key（如 content/cover/<id>.jpg） */
+  key: string
+  /** 缩略图 key（列表/预览用） */
+  thumbKey: string
+  width: number
+  height: number
+  /** 主色（加载底色） */
+  color: string
+  alt: string
+  /** 图库照片页 */
+  pageUrl: string
+  photographer: { name: string; url: string }
+  /** 许可标识（pixabay-content-license / pexels-license） */
+  license: string
+  /** 生产时用的检索词，便于追溯/换图 */
+  query: string
+}
+
 /** 文章正文静态 JSON —— 路径由文章 id 推导：content/articles/<id>.json */
 export interface ArticleContent {
   /**

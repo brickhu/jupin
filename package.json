@@ -51,7 +51,8 @@
     "audio:envelope": "node tools/backfill-envelopes.mjs",
     "audio:timing": "tsx tools/backfill-timings.ts",
     "tips:backfill": "tsx tools/backfill-tips.ts",
-    "tags:reclassify": "tsx tools/reclassify-tags.ts"
+    "tags:reclassify": "tsx tools/reclassify-tags.ts",
+    "covers:fetch": "tsx tools/fetch-covers.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

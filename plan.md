@@ -136,6 +136,12 @@
 
 ### B. 工程
 
+- [ ] **B154** **句子封面（cover）：本地生产 → 静态存储 → 展示背景**
+  · `articles.cover` JSON（我们的 key / 尺寸 / 主色 / 作者 / 来源页 / license）；
+  · 本地脚本按句义出检索词 → Pixabay/Pexels 搜索 → 下载 full+thumb → 上传静态存储 → 写 cover；
+  · 管理台可预览/换图；无图回退主题色；前端背景 + 遮罩 + 署名；
+  **做完的标志**：至少 3 句有本地存储封面且前端可见；存量可批量回填。
+
 - [ ] **B137** **B：词与标点 token 化 + 快照迁移（不加列）**
   （设计稿 v4 §4）
   · `words` 加 `kind: 'word' | 'punct'`；**不加 alignIndex**：`timing.items` 与 token 一一对应，标点零长度；

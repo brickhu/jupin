@@ -85,6 +85,10 @@ interface Slide {
   translation: string
   bg: string
   fg: string
+  /** ⭐ 封面背景（已解析地址；空串 = 没有） */
+  coverUrl: string
+  coverCredit: string
+  coverColor: string
   /** 正文按长度挑字号（组件只显示外部算好的值） */
   fontRpx: number
   joined: boolean
@@ -161,6 +165,9 @@ function blankSlide(): Slide {
     translation: '',
     bg: '#ffffff',
     fg: '#131311',
+    coverUrl: '',
+    coverCredit: '',
+    coverColor: '',
     fontRpx: 0,
     joined: false,
     pending: false,
@@ -1243,6 +1250,9 @@ Component({
         translation: info.translation,
         bg: info.theme.bg,
         fg: info.theme.fg,
+        coverUrl: info.cover?.url ?? '',
+        coverCredit: info.cover?.credit ?? '',
+        coverColor: info.cover?.color ?? '',
         fontRpx: info.fontRpx,
         joined: info.mine.joined,
         pending: !!info.mine.pending,
