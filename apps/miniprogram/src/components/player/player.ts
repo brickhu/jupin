@@ -387,9 +387,9 @@ Component({
     activeWord: -1,
     /** 原声渐变光的亮度（0–1）与三团颜色 */
     npLevel: 0.55,
-    /** ⭐ 有封面时，背景图随响度放大（1.00–1.08）；遮罩不缩放 */
+    /** ⭐ 有封面时，背景图随响度放大（1.00–1.10）；遮罩不缩放 */
     coverScale: 1,
-    /** ⭐ 底部白色遮罩的起点：1.00 时 98%，放大到 1.08 时跟着移到 90% */
+    /** ⭐ 底部白色遮罩的起点：1.00 时 98%，放大到 1.10 时跟着移到 90% */
     coverBottomStop: 98,
     /** ⭐ 当前句有封面 ⇒ 隐藏底部三原色光，改用背景图呼吸 */
     coverBackdrop: false,
@@ -684,9 +684,9 @@ Component({
           if (this.data.npLevel !== np) {
             patch.npLevel = np
             /** ⭐ 响度 → 背景图 scale；过渡交给 CSS，值只量化到 0.001 避免无意义重排 */
-            const scale = np > 0 ? Math.round((1 + np * 0.08) * 1000) / 1000 : 1
-            /** 0（scale=1）→ 98%；1（scale=1.08）→ 90%；量化到 0.5% */
-            const stop = Math.round((98 - Math.max(0, Math.min(1, (scale - 1) / 0.08)) * 8) * 2) / 2
+            const scale = np > 0 ? Math.round((1 + np * 0.1) * 1000) / 1000 : 1
+            /** 0（scale=1）→ 98%；1（scale=1.10）→ 90%；量化到 0.5% */
+            const stop = Math.round((98 - Math.max(0, Math.min(1, (scale - 1) / 0.1)) * 8) * 2) / 2
             if (this.data.coverScale !== scale) patch.coverScale = scale
             if (this.data.coverBottomStop !== stop) patch.coverBottomStop = stop
           }
