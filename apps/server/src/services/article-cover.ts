@@ -42,6 +42,7 @@ export function coverViewOf(record: ArticleCoverRecord | null): ArticleCover | n
     pageUrl: record.pageUrl,
     photographer: record.photographer,
     source: record.source,
+    cacheKey: String(record.updatedAt ?? 0) + ':' + record.key,
   }
   if (env.STORAGE === 'local') return { ...base, ...http }
   const full = fileIdOf(record.key)
@@ -69,7 +70,7 @@ export async function storeCover(
   const storage = getStorage()
   await storage.put(key, full)
   await storage.put(thumbKey, thumb)
-  const record: ArticleCoverRecord = { ...meta, key, thumbKey }
+  const record: ArticleCoverRecord = { ...meta, key, thumbKey, updatedAt: Date.now() }
   await writeCover(articleId, record)
   return record
 }

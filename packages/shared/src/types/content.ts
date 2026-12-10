@@ -134,6 +134,8 @@ export interface ArticleCoverRecord {
   license: string
   /** 生产时用的检索词，便于追溯/换图 */
   query: string
+  /** ⭐ 记录更新时间（毫秒）—— 客户端图片缓存的失效钥匙；老记录没有 = 0 */
+  updatedAt?: number
 }
 
 /** 文章正文静态 JSON —— 路径由文章 id 推导：content/articles/<id>.json */

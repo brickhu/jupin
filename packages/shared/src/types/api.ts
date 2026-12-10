@@ -823,6 +823,8 @@ export interface ArticleCover {
   pageUrl: string
   photographer: { name: string; url: string }
   source: 'pixabay' | 'pexels' | 'manual'
+  /** ⭐ 图片缓存的失效键（key + 更新时间）；变了就要重新下载 */
+  cacheKey: string
 }
 
 export interface ArticleDetail {

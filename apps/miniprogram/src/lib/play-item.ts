@@ -30,6 +30,7 @@
 import type { ArticleDetail } from '@jushuo/shared'
 
 import { ensureLocalAudio, hasLocalAudio } from './audio/standard'
+import { ensureLocalCover } from './cover-cache'
 import { fetchArticleContent } from './content'
 import { ensureParticipation } from './participation'
 import { ensureStats } from './stats'
@@ -48,6 +49,8 @@ export interface PlayItemInfo {
   detail: ArticleDetail
   /** 本地可播文件路径；`withAudio: false` 时为 null */
   audioSrc: string | null
+  /** ⭐ 已下载到本地的封面路径；没有封面 / 下载失败 = '' */
+  coverSrc: string
   /** 参与记录（已写进 store；这里只是"等到了没有"） */
   participationReady: boolean
   /** 参与人数 / 收藏人数（已写进 store；null 仍表示"不知道"） */
@@ -86,6 +89,12 @@ export async function loadPlayItemInfo(
     throw new PlayItemError((err as Error)?.message || '句子详情取不到')
   }
 
+  /**
+   * ⭐ 封面（句子信息的一部分）：与音频并行下载，**返回前必须等到位**。
+   *    ⚠️ 失败不算关键数据：返回空串，界面退回纯背景色。
+   */
+  const coverTask = ensureLocalCover(detail.cover)
+
   /** ② 音频（关键）：已缓存就立刻返回，不再下载 */
   let audioSrc: string | null = null
   if (opts.withAudio !== false) {
@@ -105,6 +114,8 @@ export async function loadPlayItemInfo(
       if (!audioSrc) throw new PlayItemError('标准音取不到')
     }
   }
+
+  const coverSrc = await coverTask
 
   /**
    * ③④⑤ 参与记录 / 参与人数 / 收藏人数。
@@ -162,7 +173,7 @@ export async function loadPlayItemInfo(
     }
   }
 
-  return { detail, audioSrc, participationReady, statsReady }
+  return { detail, audioSrc, coverSrc, participationReady, statsReady }
 }
 
 /** 这一句的音频是否已在本地（不发请求的同步判断） */

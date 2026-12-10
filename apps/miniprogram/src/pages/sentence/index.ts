@@ -20,7 +20,6 @@
 import { navPadTop, notifyNavScroll } from '../../lib/nav'
 import { fetchPlayStats } from '../../lib/api/client'
 import { loadPlayItemInfo } from '../../lib/play-item'
-import { coverSrcOf } from '../../lib/cover'
 import { ensureStats, statsOf } from '../../lib/stats'
 import {
   UNKNOWN_TEXT,
@@ -141,7 +140,7 @@ Page({
         participants: stats.participation ? stats.participation.participantCount : null,
         favorites: stats.favoriteCount,
       })
-      this.setData({ loading: false, playsText, rateText, ...view, coverUrl: await coverSrcOf(loaded.detail.cover) })
+      this.setData({ loading: false, playsText, rateText, ...view, coverUrl: loaded.coverSrc })
     } catch (err) {
       this.setData({ loading: false, error: (err as Error).message || '句子详情加载失败' })
     }

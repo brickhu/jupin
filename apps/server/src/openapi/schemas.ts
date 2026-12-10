@@ -835,6 +835,7 @@ export const ArticleCoverSchema = z
     pageUrl: z.string(),
     photographer: z.object({ name: z.string(), url: z.string() }),
     source: z.enum(['pixabay', 'pexels', 'manual']),
+    cacheKey: z.string(),
   })
   .openapi('ArticleCover')
 

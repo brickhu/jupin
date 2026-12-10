@@ -73,7 +73,6 @@ import { ensureLocalAudio } from '../../lib/audio/standard'
 import { attachAvatarSrc } from '../../lib/avatar'
 import { hashAvatarUrl } from '../../lib/hash-avatar'
 import { fetchArticleContent } from '../../lib/content'
-import { coverSrcOf } from '../../lib/cover'
 import { flushSeen, markArticleSeen, seenArticleIds } from '../../lib/feed-seen'
 import { invalidateParticipation } from '../../lib/item-cache'
 import { clearNextBatch, loadNextBatch, saveNextBatch } from '../../lib/next-batch'
@@ -459,7 +458,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   }
 
   /** 一句的完整数据 → `<player>` 的契约对象 */
-  async function buildInfo(card: ArticleCard, detail: ArticleDetail, audioSrc: string | null): Promise<PlayItemInfo> {
+  function buildInfo(card: ArticleCard, detail: ArticleDetail, audioSrc: string | null, coverSrc: string): PlayItemInfo {
     const id = detail.id || card.articleId
     const t = detail.audio?.timing ?? null
     /**
@@ -481,10 +480,10 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       text: detail.text,
       words: plainWordsOf(detail.text),
       translation: detail.translation,
-      cover: detail.cover
+      cover: detail.cover && coverSrc
         ? {
-            url: await coverSrcOf(detail.cover),
-            credit: 'Photo by ' + detail.cover.photographer.name + ' on ' + (detail.cover.source === 'pixabay' ? 'Pixabay' : detail.cover.source === 'pexels' ? 'Pexels' : 'Unsplash'),
+            url: coverSrc,
+            credit: '',
             color: detail.cover.color,
           }
         : null,
@@ -819,7 +818,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     skipFails = 0
     failedAt = -1
     rememberDetail(loaded.detail)
-    const info = await buildInfo(card, loaded.detail, loaded.audioSrc)
+    const info = buildInfo(card, loaded.detail, loaded.audioSrc, loaded.coverSrc)
     /**
      * ⭐ **首屏可以不自动出声**（带 participation 的分享链接，prd §7.11a）。
      * 组件只在 `reveal && autoPlay !== false` 时起播；用户点「取消」后
@@ -1818,10 +1817,12 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     setProps({ playItemInfo: placeholder, playerState: 'loading' })
     let detail: ArticleDetail | null = null
     let audioSrc: string | null = null
+    let coverSrc = ''
     try {
       const loaded = await withLoadTimeout(loadPlayItemInfo(id))
       detail = loaded.detail
       audioSrc = loaded.audioSrc
+      coverSrc = loaded.coverSrc
     } catch (err) {
       setProps({
         feedError: '这一句打不开',
@@ -1907,7 +1908,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     feedFirstId = id
     /** [diag] 临时：外部链接进来后，列表到底有几条、还能不能翻页（定位完删） */
     console.info('[diag] locked cards=' + cards.length + ' nextCursor=' + String(nextCursor) + ' page=' + (page ? 'ok' : 'null'))
-    const info = await buildInfo(lockedCard, detail, audioSrc)
+    const info = buildInfo(lockedCard, detail, audioSrc, coverSrc)
     current = info
     index = 0
     loading = false
