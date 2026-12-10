@@ -61,7 +61,9 @@
           <image class="sl-cover sl-cover-on" src="{{item.coverUrl}}" mode="aspectFill" />
         </view>
         <!-- ⭐ 全局背景色覆盖：上下 100%（压住边缘），中间 80%（露出一点图） -->
-        <view wx:if="{{item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}" class="sl-cover-veil sl-cover-on"></view>
+        <view wx:if="{{item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}"
+              class="sl-cover-veil sl-cover-on"
+              style="opacity:{{coverCenterOpacity}}"></view>
         <view wx:if="{{item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}"
               class="sl-cover-edge sl-cover-on"
               style="--cover-bottom-stop:{{coverBottomStop}}%"></view>

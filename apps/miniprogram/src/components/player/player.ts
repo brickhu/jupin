@@ -391,6 +391,8 @@ Component({
     coverScale: 1,
     /** ⭐ 底部白色遮罩的起点：1.00 时 98%，放大到 1.10 时跟着移到 90% */
     coverBottomStop: 98,
+    /** ⭐ 中间遮罩透明度：1.00 时 0.80，放大到 1.10 时 0.70 */
+    coverCenterOpacity: 0.8,
     /** ⭐ 当前句有封面 ⇒ 隐藏底部三原色光，改用背景图呼吸 */
     coverBackdrop: false,
     glowColors: ['rgba(168,140,255,0.9)', 'rgba(96,214,168,0.85)', 'rgba(110,170,255,0.88)'],
@@ -686,9 +688,12 @@ Component({
             /** ⭐ 响度 → 背景图 scale；过渡交给 CSS，值只量化到 0.001 避免无意义重排 */
             const scale = np > 0 ? Math.round((1 + np * 0.1) * 1000) / 1000 : 1
             /** 0（scale=1）→ 98%；1（scale=1.10）→ 90%；量化到 0.5% */
-            const stop = Math.round((98 - Math.max(0, Math.min(1, (scale - 1) / 0.1)) * 8) * 2) / 2
+            const t = Math.max(0, Math.min(1, (scale - 1) / 0.1))
+            const stop = Math.round((98 - t * 8) * 2) / 2
+            const center = Math.round((0.8 - t * 0.1) * 100) / 100
             if (this.data.coverScale !== scale) patch.coverScale = scale
             if (this.data.coverBottomStop !== stop) patch.coverBottomStop = stop
+            if (this.data.coverCenterOpacity !== center) patch.coverCenterOpacity = center
           }
           const breath = !(cur.timing && cur.timing.levels.length > 0)
           if (this.data.npBreath !== breath) patch.npBreath = breath
@@ -697,6 +702,7 @@ Component({
             patch.npLevel = 0
             if (this.data.coverScale !== 1) patch.coverScale = 1
             if (this.data.coverBottomStop !== 98) patch.coverBottomStop = 98
+            if (this.data.coverCenterOpacity !== 0.8) patch.coverCenterOpacity = 0.8
           }
           /**
            * ⚠️ **idle（停止）时不清 `activeWord`** —— 同上：清了就是全黑。
@@ -1179,6 +1185,7 @@ Component({
         patch.coverBackdrop = !!info.cover
         patch.coverScale = 1
         patch.coverBottomStop = 98
+        patch.coverCenterOpacity = 0.8
       }
       this.setData(patch)
       if (info.ending) {
