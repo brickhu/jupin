@@ -1073,6 +1073,18 @@
 
 
 
+/* ⭐ 封面统一噪点（64×64 灰度 PNG 平铺）；opacity 很低，只加质感 */
+.sl-cover-noise {
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0;
+  background-image: url('../../assets/noise.png');
+  background-repeat: repeat;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+  pointer-events: none;
+  mix-blend-mode: overlay;
+}
+.sl-cover-noise.sl-noise-on { opacity: 0.06; }
+
 /* 全局背景色覆盖：整屏 80% + 上下 100%（100% - 80% - 100%） */
 .sl-cover-veil {
   position: absolute; top: 0; right: 0; bottom: 0; left: 0;

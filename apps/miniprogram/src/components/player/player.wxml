@@ -62,6 +62,9 @@
                  style="filter:saturate(40%) blur({{coverBlur}}px)"
                  src="{{item.coverUrl}}" mode="aspectFill" />
         </view>
+        <!-- ⭐ 统一噪点：给图库封面加一点胶片颗粒，遮罩也盖不住它 -->
+        <view wx:if="{{item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}"
+              class="sl-cover-noise {{phase === 'idle' ? 'sl-noise-on' : ''}}"></view>
         <!-- ⭐ 全局背景色覆盖：上下 100%（压住边缘），中间 80%（露出一点图） -->
         <view wx:if="{{item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}"
               class="sl-cover-veil"

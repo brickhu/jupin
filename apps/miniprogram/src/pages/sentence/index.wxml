@@ -30,6 +30,7 @@
     <view class="sv-cover" wx:if="{{coverUrl}}" style="background:{{coverColor}}">
       <image class="sv-cover-img" src="{{coverUrl}}" mode="aspectFill" />
       <view class="sv-cover-shade"></view>
+      <view class="sv-cover-noise"></view>
     </view>
 
     <!-- -- 给改代码的人 -- 主题色卡片：正文 + 译文（颜色取句子自己的主题，与首页那一屏一致） -->
