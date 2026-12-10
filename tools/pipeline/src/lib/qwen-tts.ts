@@ -37,7 +37,7 @@ import { ROOT } from '../../../env.mjs'
 import { alignToWords, type Alignment } from './fishaudio'
 
 /** 默认音色 —— **产品决定**，与 fish 的 DEFAULT_VOICE_ID 同理：写死在代码里，可评审、可回滚。 */
-export const DEFAULT_VOICE_US = 'Betty_v3.1'
+export const DEFAULT_VOICE_US = 'Abby_v3.1'
 export const DEFAULT_VOICE_UK = 'Eric_v3.1'
 
 const DEFAULT_URL = 'wss://dashscope.aliyuncs.com/api-ws/v1/inference'

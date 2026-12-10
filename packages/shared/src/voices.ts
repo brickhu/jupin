@@ -17,13 +17,13 @@ export interface VoiceInfo {
 }
 
 export const VOICES: readonly VoiceInfo[] = [
-  { id: 'Betty_v3.1', label: 'Betty', lang: 'en', accent: 'us' },
+  { id: 'Abby_v3.1', label: 'Abby', lang: 'en', accent: 'us' },
   { id: 'Eric_v3.1', label: 'Eric', lang: 'en', accent: 'uk' },
 ]
 
 /** 每门语言的默认音色 —— 用户没选 / 句子缺该音色时的回退终点 */
 export const DEFAULT_VOICE_BY_LANG: Record<LangTag, string> = {
-  en: 'Betty_v3.1',
+  en: 'Abby_v3.1',
 }
 
 export function voiceOf(id: string): VoiceInfo | null {
