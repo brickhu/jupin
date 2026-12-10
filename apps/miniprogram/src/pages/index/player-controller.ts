@@ -374,14 +374,14 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   // ── 次要数据的本页缓存（收藏状态 / 头像；参与与统计走全局 store） ──
   const favCache: Record<string, boolean> = {}
   const avatarsCache: Record<string, { at: number; list: string[] }> = {}
+  /** 这一句的参与者/统计是否已经在本页刷新过（防止来回刷屏重复请求） */
+  const secondaryAt: Record<string, number> = {}
 
   // ── 提交 / 确认 ─────────────────────────────────────────────
   let checkSheet: CheckSheetData | null = null
   let checkBusy = false
   let submitting = false
   let pollTimer: ReturnType<typeof setInterval> | null = null
-  /** 停留期间刷新「参与人数 + 头像堆栈」的定时器（页面隐藏/离开即停） */
-  let liveTimer: ReturnType<typeof setInterval> | null = null
   let pollCount = 0
   let pendingSubmissionId = ''
   let pendingResult: SubmitResponse | null = null
@@ -828,7 +828,6 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     slideAtId = card.articleId
     trackSeen(card.articleId)
     void refreshSecondary(card.articleId)
-    startLive(card.articleId)
     prefetchNeighbors()
     if (opts.autoplay !== false) {
       /**
@@ -866,36 +865,14 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     }
   }
 
-  /** 停止「停留刷新」定时器 */
-  function stopLive(): void {
-    if (liveTimer !== null) {
-      clearInterval(liveTimer)
-      liveTimer = null
-    }
-  }
-
-  /**
-   * 停留在这一句时，定时刷新人数 + 头像堆栈。
-   * ⚠️ 60s 一次：参与人数/头像不是强实时数据；20s 在并发高时会把
-   *    "头像列表 + 两个统计"打成轮询风暴。页面隐藏 / 切句 / 卸载都会停；
-   *    只刷新 current 这一句。
-   */
-  function startLive(articleId: string): void {
-    stopLive()
-    if (!articleId) return
-    liveTimer = setInterval(() => {
-      if (destroyed) return
-      if (!current || current.articleId !== articleId) return
-      delete avatarsCache[articleId]
-      void refreshSecondary(articleId, true).catch(() => {})
-    }, 60_000)
-  }
-
   /**
    * 次要数据（收藏 / 头像 / 统计）后台补齐；到哪一份就刷哪一份。
    * ⚠️ 它们**绝不参与"这一句能不能展示"**—— 只有失败时才保持"未知"。
    */
-  async function refreshSecondary(articleId: string, forceAvatars = false): Promise<void> {
+  async function refreshSecondary(articleId: string, force = false): Promise<void> {
+    /** 来回刷屏 / 同句回包不重复拉；只有确认成绩、回到页面等显式动作才 force */
+    if (!force && secondaryAt[articleId]) return
+    secondaryAt[articleId] = Date.now()
     if (favCache[articleId] === undefined) {
       void fetchFavorited(articleId)
         .then((on) => {
@@ -906,7 +883,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     }
     const cached = avatarsCache[articleId]
     let avatarTask: Promise<void> = Promise.resolve()
-    if (forceAvatars || !cached || Date.now() - cached.at > 60_000) {
+    if (force || !cached || Date.now() - cached.at > 60_000) {
       avatarTask = fetchArticleParticipations(articleId, { sort: 'time', limit: 5 })
         .then((r) => attachAvatarSrc(r.items))
         .then((rows) => {
@@ -1935,7 +1912,6 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     slideAtId = id
     trackSeen(id)
     void refreshSecondary(id)
-    startLive(id)
     prefetchNeighbors()
     /** ⭐ 从「读过的 / 收藏的」点进来 ⇒ 自动播这一句的原声 */
     setTimeout(() => {
@@ -2041,12 +2017,12 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       void refreshParticipation(current.articleId)
         .then(() => patchCurrent(current!.articleId))
         .catch(() => {})
-      startLive(current.articleId)
+      /** 回到页面算一次状态切换：强制刷新一次人数/头像 */
+      void refreshSecondary(current.articleId, true).catch(() => {})
     }
   }
 
   function onHide(): void {
-    stopLive()
     flushSeen()
     void flushViews()
     void flushBehaviors()
@@ -2056,7 +2032,6 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
 
   function onUnload(): void {
     destroyed = true
-    stopLive()
     stopPoll()
     if (viewTimer !== null) clearTimeout(viewTimer)
     viewTimer = null
