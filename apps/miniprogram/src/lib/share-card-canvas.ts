@@ -324,34 +324,37 @@ function drawCover(
   if (!cover || cover.width <= 0 || cover.height <= 0) return
   const W = SHARE_CARD_W
   const H = SHARE_CARD_H
-  const scale = Math.max(W / cover.width, H / cover.height)
-  const sw = W / scale
-  const sh = H / scale
-  const sx = (cover.width - sw) / 2
-  const sy = (cover.height - sh) / 2
 
   /**
-   * ⭐ 真·透明渐变：不盖任何颜色，直接按横向切片给图片不同的 globalAlpha。
-   *    顶 0% → 中间 15% → 底 0%，中间峰值 0.15。
-   *    ⚠️ 不要退回"图片上盖一层 #F1F1F1"：那会把图片和背景色混合，
-   *       视觉上是一层灰白蒙版，而不是图片本身的透明度。
+   * ⭐ 完整显示句子封面（contain），不再 cover-crop。
+   *    ⚠️ 浏览页是 360rpx 横图，卡片是 640×1160 竖图；同一张 1280×853 的横图
+   *       若做 cover-crop，只剩中间一条，会和浏览页看起来像两张图。
+   *    这里按 contain 缩放，整张图居中，四周留底色。
+   *    渐变仍作用在图片自身：顶 0% → 中间 15% → 底 0%。
    */
+  const fit = Math.min(W / cover.width, H / cover.height)
+  const dw = cover.width * fit
+  const dh = cover.height * fit
+  const dx = (W - dw) / 2
+  const dy = (H - dh) / 2
+
   const STRIPS = 120
   ctx.save()
   for (let i = 0; i < STRIPS; i++) {
     const t = (i + 0.5) / STRIPS
     const alpha = 0.15 * (1 - Math.abs(t * 2 - 1))
     if (alpha <= 0) continue
-    const dy = (i * H) / STRIPS
-    const dh = H / STRIPS
-    const srcY = sy + (dy / H) * sh
-    const srcH = (dh / H) * sh
+    const srcY = (i * cover.height) / STRIPS
+    const srcH = cover.height / STRIPS
+    const outY = dy + (i * dh) / STRIPS
+    const outH = dh / STRIPS
     ctx.globalAlpha = alpha
     // 多画 0.5px 防止切片之间出现细缝
-    ctx.drawImage(cover, sx, srcY, sw, srcH, 0, dy, W, dh + 0.5)
+    ctx.drawImage(cover, 0, srcY, cover.width, srcH, dx, outY, dw, outH + 0.5)
   }
   ctx.restore()
 }
+
 
 
 
