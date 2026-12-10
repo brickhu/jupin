@@ -324,6 +324,8 @@ function newScratch() {
     lastArticle: '',
     /** 上一帧的播放位置（判断"状态说 paused、但位置还在走"） */
     lastPosMs: -1,
+    /** ⭐ 用户主动暂停（不是播完 / 切句 / 系统打断）——暂停时保留逐词进度 */
+    userPaused: false,
     /** 上一次已经推给页面的主题（配色没变就不重复抛） */
     lastTheme: '',
     /** 正在等外部回包的那一句（换页后 state='loading' 的那一句） */
@@ -733,7 +735,15 @@ Component({
            * ⚠️ 不能在一律 !playing 时清：真机上"状态 paused、但音频在响"会被
            *    判定成暂停，清掉 activeWord 后所有词都亮，和实际进度不符。
            */
-          const endedOrStopped = st.status === 'idle' || st.status === 'error' || !cur
+          /**
+           * ⚠️ 用户暂停时，部分真机会把状态直接落成 idle（不是 paused）。
+           *    只看 status 会把"暂停"误判成"播完"，导致全部单词变亮。
+           *    `userPaused` 由暂停入口显式写入，比状态可靠。
+           */
+          const endedOrStopped =
+            st.status === 'error' ||
+            !cur ||
+            (st.status === 'idle' && !s.userPaused)
           if (endedOrStopped && this.data.activeWord !== -1) patch.activeWord = -1
         }
         if (Object.keys(patch).length > 0) this.setData(patch)
@@ -845,6 +855,7 @@ Component({
          * ⚠️ 反过来（覆盖态 → 浏览态）由控制器负责重新起播，不在组件里猜。
          */
         if (phase !== 'idle') {
+          this.data.scratch.userPaused = false
           stopPlayer()
           /**
            * ⚠️⚠️ **停音频还不够，必须同时把 `activeWord` 清成 -1**（用户 2026-12-07）。
@@ -1129,7 +1140,10 @@ Component({
       /** ⭐ "换了一句"由 `applyBrowsing` 在覆盖 `scratch.item` 之前判定（见那里的说明） */
       const changedArticle = s.articleChanged
       s.articleChanged = false
-      if (changedArticle) s.lastPosMs = -1
+      if (changedArticle) {
+        s.lastPosMs = -1
+        s.userPaused = false
+      }
       /**
        * ⚠️⚠️ **不要用"整条数组替换"来更新这一屏**（用户 2026-12-06：词块抖动两次）。
        *    `setData({ slides: list })` 会让 swiper 里所有 `swiper-item` 重新渲染 ——
@@ -1391,6 +1405,8 @@ Component({
      * ⚠️ 没有标准音 ⇒ 界面进「原声加载失败」并把原因抛给外部（stage='audio'）。
      */
     play(fromMs = 0): void {
+      const s0 = this.data.scratch
+      s0.userPaused = false
       const info = this.data.scratch.item
       /**
        * ⚠️⚠️ **外部调 `play()` 的时刻可能比 props 落定更早**（用户 2026-12-06：
@@ -1469,12 +1485,16 @@ Component({
 
     /** 暂停（保留位置） */
     pause(): void {
+      this.data.scratch.userPaused = true
       pause()
     },
 
     /** 停止（位置清零） */
     stop(): void {
+      this.data.scratch.userPaused = false
       stopPlayer()
+      /** 显式停止 = 全读完态，不等下一次采样 */
+      if (this.data.activeWord !== -1) this.setData({ activeWord: -1 })
     },
 
     /**
@@ -1501,6 +1521,8 @@ Component({
       s.item = null
       s.pendingItem = null
       s.awaiting = ''
+      s.userPaused = false
+      s.lastPosMs = -1
       this.setData({
         slides: [{ ...this.newPlaceholder(), bg, fg }],
         cur: 0,
@@ -1844,10 +1866,12 @@ Component({
       const ps = playerState()
       if (ps.articleId === info.articleId) {
         if (ps.status === 'paused') {
+          this.data.scratch.userPaused = false
           resumeByUser()
           return
         }
         if (ps.status === 'playing') {
+          this.data.scratch.userPaused = true
           pause()
           return
         }
