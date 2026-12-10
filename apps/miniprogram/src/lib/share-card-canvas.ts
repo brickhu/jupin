@@ -43,7 +43,7 @@ const ARROW_H = 22
 const SENTENCE_TOP = HEADER_TOP + AVATAR_SIZE + 48
 const FONT_FAMILY = '"Noto Sans", "PingFang SC", "Helvetica Neue", Arial, sans-serif'
 /** 英文原文用衬线：稿子是 Noto Serif；设备没有时退到系统 serif（不要退成 sans） */
-const SERIF_FONT_FAMILY = '"Noto Serif", "JupinSerif", Georgia, "Times New Roman", serif'
+const SERIF_FONT_FAMILY = '"JupinSerif", "Noto Serif", Georgia, "Times New Roman", serif'
 
 export interface ShareCanvasImage {
   width: number

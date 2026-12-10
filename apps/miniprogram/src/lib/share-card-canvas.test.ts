@@ -136,7 +136,7 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     expect(texts.find((t) => t.text === '.7')?.font).toContain('34px')
     expect(texts.find((t) => t.text === 'fei')?.font).toContain('24px')
     expect(texts.find((t) => t.text === 'A')?.font).toContain('40px')
-    expect(texts.find((t) => t.text === 'A')?.font).toContain('Noto Serif')
+    expect(texts.find((t) => t.text === 'A')?.font).toContain('JupinSerif')
     expect(texts.find((t) => t.text.startsWith('悲观'))?.font).toContain('24px')
     expect(texts.find((t) => t.text.startsWith('悲观'))?.alpha).toBe(0.5)
     expect(texts.find((t) => t.text === '听读英文金句，')?.font).toContain('24px')

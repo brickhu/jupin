@@ -96,6 +96,18 @@ for (const [token, envKey] of Object.entries(INJECT)) {
  */
 define.__MP_BUILD_TIME__ = JSON.stringify(new Date().toISOString())
 
+/**
+ * ⭐ 画布用的自定义字体源：从 `fonts.wxss` 里取出同一份 base64。
+ *    WXSS 的 @font-face 只作用于 UI；Canvas 2D 必须再 `wx.loadFontFace({ scopes:['native'] })`
+ *    注册一次，否则英文会退回系统 serif —— 界面与分享卡会不一致。
+ *    ⚠️ 不另存一份字体文件：这里直接复用 fonts.wxss 的 base64，保持单一来源。
+ */
+const FONT_WXSS = readFileSync(join(SRC, 'fonts.wxss'), 'utf8')
+const FONT_BASE64 = FONT_WXSS.match(/base64,([^'"]+)/)?.[1] ?? ''
+define.__JUPIN_FONT_SOURCE__ = JSON.stringify(
+  FONT_BASE64 ? `url("data:font/woff2;base64,${FONT_BASE64}")` : '',
+)
+
 if (missing.length > 0) {
   console.error('❌ 缺少小程序构建配置：' + missing.join(', '))
   console.error('')

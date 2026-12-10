@@ -38,6 +38,44 @@ interface OffscreenCanvasLike {
 /** 固定文件名：每次覆盖上一张，避免 USER_DATA_PATH 越攒越多 */
 const CARD_FILE = () => wx.env.USER_DATA_PATH + '/share-card-latest.jpg'
 
+/**
+ * 画布字体：`fonts.wxss` 的 JupinSerif 只作用于 WXSS；
+ * Canvas 2D 必须再用 `loadFontFace({ scopes:['native'] })` 注册一次。
+ * 失败 / 超时都继续画（退回系统 serif），不阻塞分享。
+ */
+declare const __JUPIN_FONT_SOURCE__: string
+let fontReady: Promise<void> | null = null
+function ensureCanvasFont(): Promise<void> {
+  if (fontReady) return fontReady
+  fontReady = new Promise<void>((resolve) => {
+    const source = typeof __JUPIN_FONT_SOURCE__ === 'string' ? __JUPIN_FONT_SOURCE__ : ''
+    const load = (wx as unknown as { loadFontFace?: (opts: Record<string, unknown>) => void }).loadFontFace
+    if (!source || typeof load !== 'function') {
+      resolve()
+      return
+    }
+    let done = false
+    const finish = (): void => {
+      if (done) return
+      done = true
+      resolve()
+    }
+    setTimeout(finish, 1500)
+    try {
+      load({
+        family: 'JupinSerif',
+        source,
+        scopes: ['native'],
+        success: finish,
+        fail: finish,
+      })
+    } catch {
+      finish()
+    }
+  })
+  return fontReady
+}
+
 function unlink(filePath: string): Promise<void> {
   return new Promise((resolve) => {
     wx.getFileSystemManager().unlink({ filePath, success: () => resolve(), fail: () => resolve() })
@@ -108,6 +146,7 @@ function canvasToTemp(canvas: OffscreenCanvasLike): Promise<string | null> {
  * @throws 任何一步失败都抛人话，页面弹「暂时不能分享」
  */
 export async function exportShareCard(model: ShareCardModel, qrFile: string): Promise<string> {
+  await ensureCanvasFont()
   /**
    * ⚠️ 设计坐标仍是 640×1080，但导出 **2 倍**（1280×2160）——
  *    640×1080 在高分屏上会被放大，文字和封面都会糊。
