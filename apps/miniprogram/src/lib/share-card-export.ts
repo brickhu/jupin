@@ -119,16 +119,18 @@ export async function exportShareCard(model: ShareCardModel, qrFile: string): Pr
   canvas.height = SHARE_CARD_H
   const ctx = canvas.getContext('2d')
 
-  const [avatar, qr] = await Promise.all([
+  const [avatar, qr, cover] = await Promise.all([
     /** 头像网络图最多等 2.5s：等不到就画占位字，别让整张卡一直等 */
     loadShareCanvasImage(canvas as unknown as ShareCanvasNode, model.avatarUrl, 2500),
     loadShareCanvasImage(canvas as unknown as ShareCanvasNode, qrFile, 4000),
+    /** 句子封面：最多等 4s；加载失败就不铺，不阻塞分享 */
+    loadShareCanvasImage(canvas as unknown as ShareCanvasNode, model.coverUrl, 4000),
   ])
   /** ⚠️ 码没加载出来就不要导出：那会发出一张写着「小程序码」的空框 */
   if (!qr) throw new Error('小程序码图片没加载出来，请重试')
 
   ctx.setTransform(1, 0, 0, 1, 0, 0)
-  drawShareCard(ctx, model, { avatar, qr })
+  drawShareCard(ctx, model, { avatar, qr, cover })
   /**
    * ⚠️ 给离屏画布一帧把绘制落盘：真机上有过"刚画完立刻导 base64 得到空白"的时序坑。
    *    页面在 loading 里，这 60ms 用户无感。

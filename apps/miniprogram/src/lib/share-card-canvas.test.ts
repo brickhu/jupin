@@ -7,6 +7,7 @@ function fakeCtx() {
   const fills: { w: number; h: number; color: string }[] = []
   const texts: { text: string; color: string; font: string; x: number; y: number; alpha: number }[] = []
   const draws: { x: number; y: number; w: number; h: number }[] = []
+  const coverDraws: { alpha: number; x: number; y: number; w: number; h: number }[] = []
   const ctx = {
     font: '',
     fillStyle: '#000',
@@ -38,11 +39,15 @@ function fakeCtx() {
     }),
     measureText: vi.fn((text: string) => ({ width: String(text).length * 16 })),
     createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
-    drawImage: vi.fn((_img: unknown, x: number, y: number, w?: number, h?: number) => {
-      draws.push({ x, y, w: w ?? 0, h: h ?? 0 })
+    drawImage: vi.fn((_img: unknown, ...args: number[]) => {
+      if (args.length >= 8) {
+        coverDraws.push({ alpha: ctx.globalAlpha, x: args[4] ?? 0, y: args[5] ?? 0, w: args[6] ?? 0, h: args[7] ?? 0 })
+      } else {
+        draws.push({ x: args[0] ?? 0, y: args[1] ?? 0, w: args[2] ?? 0, h: args[3] ?? 0 })
+      }
     }),
   }
-  return { ctx: ctx as unknown as ShareCanvasContext, fills, texts, draws }
+  return { ctx: ctx as unknown as ShareCanvasContext, fills, texts, draws, coverDraws }
 }
 
 const MODEL: ShareCardModel = {
@@ -50,15 +55,16 @@ const MODEL: ShareCardModel = {
   avatarUrl: '',
   scoreText: '89.7',
   tokens: [
-    { text: 'A' },
-    { text: 'pessimist' },
-    { text: 'makes' },
-    { text: 'difficulties' },
-    { text: 'opportunities' },
+    { text: 'A', color: '#290E2A' },
+    { text: 'pessimist', color: '#FF4C4C' },
+    { text: 'makes', color: '#FBCA58' },
+    { text: 'difficulties', color: '#290E2A' },
+    { text: 'opportunities', color: '#21B99B' },
   ],
   translation: '悲观的人把机会弄成困难。',
-  bg: '#ffe8cc',
-  fg: '#2b132c',
+  bg: '#F6F6F6',
+  fg: '#290E2A',
+  coverUrl: '',
   footer: ['听读英文扎心短句，', 'AI测评，挑战上榜'],
   voiceOpen: false,
   participationId: '0123456789abcdef01234567',
@@ -70,23 +76,28 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     expect(SHARE_CARD_W).toBe(640)
     expect(SHARE_CARD_H).toBe(1080)
   })
-  it('⭐ 卡面是 theme 背景纯色；正文全部 theme 前景色，不做逐词高亮', () => {
-    const { ctx, fills, texts } = fakeCtx()
-    drawShareCard(ctx, MODEL, { avatar: null, qr: null })
-    /** 整张底就是 theme 背景色，没有渐变 / 白色过渡 */
-    expect(fills[0]).toMatchObject({ w: SHARE_CARD_W, h: SHARE_CARD_H, color: MODEL.bg })
-    expect(texts.some((t) => t.text === '89')).toBe(true)
-    expect(texts.some((t) => t.text === '.7')).toBe(true)
-    /** 原来绿 / 橙的词，现在与其他词一样用 theme 文字色 */
-    const words = ['A', 'pessimist', 'makes', 'difficulties', 'opportunities']
-    const colored = texts.filter((t) => words.includes(t.text))
-    expect(colored.length).toBeGreaterThan(0)
-    expect(colored.every((t) => t.color === MODEL.fg)).toBe(true)
-    expect(texts.some((t) => t.color === '#21B99B')).toBe(false)
-    expect(texts.some((t) => t.color === '#F59E0B')).toBe(false)
+  it('⭐ 固定底色 / 文字色；逐词四档色；封面 15% 叠底', () => {
+    const { ctx, fills, texts, coverDraws } = fakeCtx()
+    drawShareCard(ctx, MODEL, { avatar: null, qr: null, cover: null })
+    expect(fills[0]).toMatchObject({ w: SHARE_CARD_W, h: SHARE_CARD_H, color: '#F6F6F6' })
+    expect(texts.find((t) => t.text === 'fei')?.color).toBe('#290E2A')
+    expect(texts.find((t) => t.text === 'pessimist')?.color).toBe('#FF4C4C')
+    expect(texts.find((t) => t.text === 'makes')?.color).toBe('#FBCA58')
+    expect(texts.find((t) => t.text === 'difficulties')?.color).toBe('#290E2A')
+    expect(texts.find((t) => t.text === 'opportunities')?.color).toBe('#21B99B')
     expect(texts.some((t) => t.text === '悲观的人把机会弄成困难。')).toBe(true)
-    /** 小程序码还没取到 ⇒ 画占位，不能空着（用户要知道那里会有一张码） */
     expect(texts.some((t) => t.text === '小程序码')).toBe(true)
+    expect(coverDraws.length).toBe(0)
+  })
+
+  it('⭐ 有封面时以 15% 透明度铺满整张卡', () => {
+    const { ctx, coverDraws } = fakeCtx()
+    drawShareCard(ctx, MODEL, {
+      avatar: null,
+      qr: null,
+      cover: { width: 1000, height: 500, src: 'cover', onload: null, onerror: null },
+    })
+    expect(coverDraws[0]).toMatchObject({ alpha: 0.15, x: 0, y: 0, w: SHARE_CARD_W, h: SHARE_CARD_H })
   })
 
   it('⭐ 640×1080 稿的尺寸 / 间距 / 字号 / 二维码位置（2026-12-09）', () => {
@@ -94,6 +105,7 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     drawShareCard(ctx, MODEL, {
       avatar: null,
       qr: { width: 430, height: 430, src: 'qr', onload: null, onerror: null },
+      cover: null,
     })
 
     /** 左右边距 56：头像左边、原文左边、底部文案左边都对齐 56 */
@@ -123,14 +135,14 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
 
   it('⭐ 语音关 / 开两种态都能画（关闭时声波是静音态）', () => {
     const { ctx } = fakeCtx()
-    expect(() => drawShareCard(ctx, { ...MODEL, voiceOpen: true }, { avatar: null, qr: null })).not.toThrow()
-    expect(() => drawShareCard(ctx, { ...MODEL, voiceOpen: false }, { avatar: null, qr: null })).not.toThrow()
+    expect(() => drawShareCard(ctx, { ...MODEL, voiceOpen: true }, { avatar: null, qr: null, cover: null })).not.toThrow()
+    expect(() => drawShareCard(ctx, { ...MODEL, voiceOpen: false }, { avatar: null, qr: null, cover: null })).not.toThrow()
   })
 
   it('没有 token / 译文 / 图片也能画完（不抛错）', () => {
     const { ctx } = fakeCtx()
     expect(() =>
-      drawShareCard(ctx, { ...MODEL, tokens: [], translation: '', nickname: '' }, { avatar: null, qr: null }),
+      drawShareCard(ctx, { ...MODEL, tokens: [], translation: '', nickname: '' }, { avatar: null, qr: null, cover: null }),
     ).not.toThrow()
   })
 })

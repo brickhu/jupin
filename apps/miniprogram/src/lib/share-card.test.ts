@@ -46,12 +46,26 @@ describe('recordTextOf —— 原文的唯一还原口径', () => {
   })
 })
 
-describe('shareCardTokensOf —— 只切词，不做逐词上色', () => {
-  it('按空白切词、保留标点，token 只有文本', () => {
+describe('shareCardTokensOf —— 逐词分值色', () => {
+  it('没有词分时全部用基础文字色', () => {
     expect(shareCardTokensOf('one two, three.')).toEqual([
-      { text: 'one' },
-      { text: 'two,' },
-      { text: 'three.' },
+      { text: 'one', color: '#290E2A' },
+      { text: 'two,', color: '#290E2A' },
+      { text: 'three.', color: '#290E2A' },
+    ])
+  })
+
+  it('四档分数带：红/黄/无色/绿', () => {
+    expect(shareCardTokensOf('one two three four', [
+      { word: 'one', score: 39 },
+      { word: 'two', score: 50 },
+      { word: 'three', score: 70 },
+      { word: 'four', score: 90 },
+    ])).toEqual([
+      { text: 'one', color: '#FF4C4C' },
+      { text: 'two', color: '#FBCA58' },
+      { text: 'three', color: '#290E2A' },
+      { text: 'four', color: '#21B99B' },
     ])
   })
 })
@@ -63,14 +77,14 @@ describe('shareCardModelOf —— 卡片模型', () => {
       nickname: '  fei  ',
       avatarUrl: 'https://a/x.png',
       detail: { translation: '悲观的人…' } as never,
-      bg: '#ffe8cc',
-      fg: '#2b132c',
+      coverUrl: 'https://cover/x.jpg',
     })
     expect(model.nickname).toBe('fei')
     expect(model.scoreText).toBe('89.7')
     expect(model.translation).toBe('悲观的人…')
-    expect(model.bg).toBe('#ffe8cc')
-    expect(model.fg).toBe('#2b132c')
+    expect(model.bg).toBe('#F6F6F6')
+    expect(model.fg).toBe('#290E2A')
+    expect(model.coverUrl).toBe('https://cover/x.jpg')
     expect(model.footer).toEqual(['听读英文扎心短句，', 'AI测评，挑战上榜'])
     expect(model.voiceOpen).toBe(false)
     expect(model.participationId).toBe('0123456789abcdef01234567')
@@ -81,17 +95,15 @@ describe('shareCardModelOf —— 卡片模型', () => {
       record: record(),
       nickname: null,
       avatarUrl: null,
-      bg: '#fff',
-      fg: '#111',
     })
     expect(model.nickname).toBe('句拼用户')
     expect(model.avatarUrl).toBe('')
   })
 
   it('⭐ 语音开关默认关；显式 true 才进模型', () => {
-    expect(shareCardModelOf({ record: record(), bg: '#fff', fg: '#111' }).voiceOpen).toBe(false)
+    expect(shareCardModelOf({ record: record() }).voiceOpen).toBe(false)
     expect(
-      shareCardModelOf({ record: record(), bg: '#fff', fg: '#111', voiceOpen: true }).voiceOpen,
+      shareCardModelOf({ record: record(), voiceOpen: true }).voiceOpen,
     ).toBe(true)
   })
 })

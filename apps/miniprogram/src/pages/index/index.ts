@@ -17,7 +17,7 @@
  * ⚠️ 本页**不持有** `slides / cur / activeWord / phase / dock*` 这些字段 ——
  *    两份真相是这一轮重构要消灭的东西。要用就走 `<player>` 的公开方法 / 事件。
  */
-import { BRAND, formatScore, isEnergyPassActive, participationEntrancePath, resolveTheme } from '@jushuo/shared'
+import { BRAND, formatScore, isEnergyPassActive, participationEntrancePath } from '@jushuo/shared'
 
 import { refreshMe } from '../../lib/auth'
 import { takePendingLocate } from '../../lib/pending-locate'
@@ -42,6 +42,7 @@ import { pageColors } from '../../lib/page-theme'
 import { resolveAvatarSrc, resolveShareCardAvatar } from '../../lib/avatar'
 import { renderParts } from '../../lib/score-parts'
 import { ensureShareQrFile } from '../../lib/share-qr'
+import { coverSrcOf } from '../../lib/cover'
 import { exportShareCard } from '../../lib/share-card-export'
 import {
   recordTextOf,
@@ -750,14 +751,13 @@ Page({
       }
       const user = me.getState().userInfo
       const avatarUrl = await resolveShareCardAvatar(user?.avatarUrl, rec.userId)
-      const theme = resolveTheme(detail?.theme ?? rec.theme, articleId)
+      const coverUrl = await coverSrcOf(detail?.cover ?? null, 'full').catch(() => '')
       const model = shareCardModelOf({
         record: rec,
         nickname: user?.nickname,
         avatarUrl,
         detail,
-        bg: theme.background,
-        fg: theme.foreground,
+        coverUrl,
         /** ⭐ 语音选择同时决定卡片声波态 + 小程序码 URL */
         voiceOpen: withVoice,
       })

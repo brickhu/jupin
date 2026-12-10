@@ -8,16 +8,25 @@
  * ⚠️ 原文来自**参与记录的词表快照**（不是当前句库）：分享的是"当时那一次"，
  *    句子后来改过 / 下架，卡片照样自足。只有快照为空（内容缺口）才退回 `detail.text`。
  */
-import { BRAND, formatScore, plainWordsOf } from '@jushuo/shared'
+import { BRAND, alignWordScores, formatScore, plainWordsOf, wordLevel } from '@jushuo/shared'
 import type { ArticleDetail, ParticipationRecord } from '@jushuo/shared'
 
+/** ⭐ 分享卡固定视觉：底色 / 基础文字色（用户 2026-12-10 定） */
+export const SHARE_CARD_BG = '#F6F6F6'
+export const SHARE_CARD_FG = '#290E2A'
+
+/** 统一的四档分值色（与逐词上色同一套） */
+const COLOR_RED = '#FF4C4C'
+const COLOR_YELLOW = '#FBCA58'
+const COLOR_GREEN = '#21B99B'
+
 /**
- * ⭐ 分享卡逐词 token —— **只保留文本**。
- * ⚠️ 用户 2026-12-09：分享图 / 回流弹层都**不再做逐词上色**，
- *    所以这里没有 level / 分数颜色；全部用 theme 文字色。
+ * ⭐ 分享卡逐词 token —— 文本 + 分值色。
+ *   无色 = SHARE_CARD_FG；红/黄/绿与全站逐词上色一致。
  */
 export interface ShareCardToken {
   text: string
+  color: string
 }
 
 export interface ShareCardModel {
@@ -27,14 +36,16 @@ export interface ShareCardModel {
   avatarUrl: string
   /** 格式化后的分数（如 89.7） */
   scoreText: string
-  /** 原文逐词（只有文本；不再按语气上色） */
+  /** 原文逐词（文本 + 分值色） */
   tokens: ShareCardToken[]
   /** 译文（空 = 不画这一行） */
   translation: string
-  /** 卡片背景色（= 句子的 theme 背景色，纯色） */
+  /** 卡片背景色（固定 #F6F6F6） */
   bg: string
-  /** 卡片正文色（= 句子的 theme 前景色） */
+  /** 卡片正文色（固定 #290E2A） */
   fg: string
+  /** 句子封面地址（已解析成 canvas 可加载的地址）；空 = 不叠加 */
+  coverUrl: string
   /** 卡片底部两行文案（唯一来源：`BRAND.shareCardFooter`） */
   footer: string[]
   /**
@@ -58,12 +69,25 @@ export function recordTextOf(
 }
 
 /**
- * 原文 → 逐词 token。
- * ⚠️ **不再传 wordScores / 不再算颜色**（用户 2026-12-09：去掉逐词上色）。
- *    切词仍走 shared 的 `plainWordsOf`，保证与句子排版一致。
+ * 原文 → 逐词 token（带分值色）。
+ * 对齐走 shared 的 `alignWordScores`，颜色走 `wordLevel` —— 与结果页 / 列表同一套。
  */
-export function shareCardTokensOf(text: string): ShareCardToken[] {
-  return plainWordsOf(text).map((token) => ({ text: token }))
+export function shareCardTokensOf(
+  text: string,
+  scored: { word?: string; score: number }[] = [],
+): ShareCardToken[] {
+  const plain = plainWordsOf(text)
+  const align = alignWordScores(text, scored.map((w) => String(w.word ?? '')))
+  return plain.map((token, i) => {
+    const at = align[i]
+    const word = at === null || at === undefined ? undefined : scored[at]
+    if (!word) return { text: token, color: SHARE_CARD_FG }
+    const level = wordLevel(word.score)
+    if (level === 'perfect') return { text: token, color: COLOR_GREEN }
+    if (level === 'partial') return { text: token, color: COLOR_YELLOW }
+    if (level === 'bad') return { text: token, color: COLOR_RED }
+    return { text: token, color: SHARE_CARD_FG }
+  })
 }
 
 export interface ShareCardInput {
@@ -71,9 +95,8 @@ export interface ShareCardInput {
   nickname?: string | null
   avatarUrl?: string | null
   detail?: ArticleDetail | null
-  /** theme（由调用方用 `resolveTheme(detail.theme ?? record.theme, articleId)` 算好） */
-  bg: string
-  fg: string
+  /** 已解析的句子封面地址（cloud:// 已换成临时 URL；空 = 不叠加） */
+  coverUrl?: string
   /** ⭐ 这次分享有没有开放语音（默认 false；开关暂不做，保留字段给画布画静音态） */
   voiceOpen?: boolean
 }
@@ -86,10 +109,11 @@ export function shareCardModelOf(input: ShareCardInput): ShareCardModel {
     nickname: String(input.nickname ?? '').trim() || '句拼用户',
     avatarUrl: String(input.avatarUrl ?? '').trim(),
     scoreText: formatScore(Number(record.bestScore)),
-    tokens: shareCardTokensOf(text),
+    tokens: shareCardTokensOf(text, record.wordScores ?? []),
     translation: String(input.detail?.translation ?? '').trim(),
-    bg: input.bg,
-    fg: input.fg,
+    bg: SHARE_CARD_BG,
+    fg: SHARE_CARD_FG,
+    coverUrl: String(input.coverUrl ?? '').trim(),
     footer: [...BRAND.shareCardFooter],
     voiceOpen: input.voiceOpen === true,
     participationId: String(record.id ?? ''),

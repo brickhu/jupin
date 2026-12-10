@@ -80,6 +80,17 @@ export interface ShareCanvasContext {
   measureText(text: string): { width: number }
   createLinearGradient(x0: number, y0: number, x1: number, y1: number): ShareCanvasGradient
   drawImage(image: ShareCanvasImage, dx: number, dy: number, dw?: number, dh?: number): void
+  drawImage(
+    image: ShareCanvasImage,
+    sx: number,
+    sy: number,
+    sw: number,
+    sh: number,
+    dx: number,
+    dy: number,
+    dw: number,
+    dh: number,
+  ): void
 }
 
 export interface ShareCanvasNode {
@@ -298,13 +309,35 @@ function drawQr(
 }
 
 /**
+ * 句子封面铺满整张卡（cover-crop），透明度 15%。
+ * 没有封面 / 尺寸未知时直接跳过。
+ */
+function drawCover(
+  ctx: ShareCanvasContext,
+  cover: ShareCanvasImage | null,
+): void {
+  if (!cover || cover.width <= 0 || cover.height <= 0) return
+  const W = SHARE_CARD_W
+  const H = SHARE_CARD_H
+  const scale = Math.max(W / cover.width, H / cover.height)
+  const sw = W / scale
+  const sh = H / scale
+  const sx = (cover.width - sw) / 2
+  const sy = (cover.height - sh) / 2
+  ctx.save()
+  ctx.globalAlpha = 0.15
+  ctx.drawImage(cover, sx, sy, sw, sh, 0, 0, W, H)
+  ctx.restore()
+}
+
+/**
  * 画一张分享卡（640×1080，无圆角）。
- * @param images 已加载好的头像 / 小程序码（null = 画占位）
+ * @param images 已加载好的头像 / 小程序码 / 句子封面（null = 画占位 / 不叠加）
  */
 export function drawShareCard(
   ctx: ShareCanvasContext,
   model: ShareCardModel,
-  images: { avatar: ShareCanvasImage | null; qr: ShareCanvasImage | null },
+  images: { avatar: ShareCanvasImage | null; qr: ShareCanvasImage | null; cover: ShareCanvasImage | null },
 ): void {
   const W = SHARE_CARD_W
   const H = SHARE_CARD_H
@@ -312,9 +345,10 @@ export function drawShareCard(
   ctx.globalAlpha = 1
   ctx.clearRect(0, 0, W, H)
 
-  // ── 卡面：**theme 背景纯色**（用户 2026-12-09：去掉白色渐变）；整张方图，没有圆角 ──
+  // ── 卡面：固定 #F6F6F6；句子封面以 15% 透明度铺底 ──
   ctx.fillStyle = model.bg
   ctx.fillRect(0, 0, W, H)
+  drawCover(ctx, images.cover)
 
   // ── 头部：头像 / 昵称 / 分数 / 声波（全部按 640×1080 的最终像素）──
   const avatarCx = PAD + AVATAR_R
@@ -361,7 +395,7 @@ export function drawShareCard(
     }
   }
 
-  // ── 原文：40px Noto Serif，折行；长句才降到 38/36…，不做逐词上色 ──
+  // ── 原文：40px Noto Serif，折行；长句才降到 38/36…，逐词按分值色上色 ──
   const sentenceTop = 168
   const sentenceMaxW = W - PAD * 2
   let sentenceSize = SENTENCE_FONT
@@ -387,6 +421,7 @@ export function drawShareCard(
   for (const line of lines) {
     let x = PAD
     for (const item of line) {
+      ctx.fillStyle = item.token.color || model.fg
       ctx.fillText(item.token.text, x, lineY)
       x += item.width + space
     }
