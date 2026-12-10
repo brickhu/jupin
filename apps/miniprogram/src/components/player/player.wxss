@@ -145,7 +145,7 @@
    * ⭐ 播放时的"读没读到"用透明度表达（用户 2026-12-03 定），不再有背景色块。
    * ⭐ 读到该词时 50% → 100% 做渐变（用户 2026-12-04 定）：
    *    · 显式写 opacity: 1：不给过渡一个确定的终点值，个别机型不会插值；
-   *    · 300ms + 先快后缓的曲线：像"被点亮"，而不是机械地跳一下。
+   *    · 120ms + 先快后缓的曲线：像"被点亮"，又不会落后人声半拍。
    * ⚠️ 时长只改这一处；播放推进的粒度是 100ms，超过它太多会显得黏。
    */
   opacity: 1;
@@ -156,8 +156,8 @@
    * ⚠️ transform 必须有过渡，否则从 scale(1.05) 回来会瞬间缩。
    */
   transition:
-    opacity 300ms cubic-bezier(0.22, 0.61, 0.36, 1),
-    transform 300ms cubic-bezier(0.22, 0.61, 0.36, 1);
+    opacity 120ms cubic-bezier(0.22, 0.61, 0.36, 1),
+    transform 120ms cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 /* 标点单独一块、紧贴单词、**不参与高亮** */
 .sl-punct {
@@ -304,7 +304,7 @@
 
 .sl-word-dim {
   opacity: 0.5;
-  transition: opacity 260ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition: opacity 120ms cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
 /**
@@ -318,7 +318,7 @@
  * ⚠️ 只挂在当前这个词上（index === activeWord），读完即摘 ⇒ 只弹一次。
  */
 .sl-word-read {
-  animation: sl-word-read-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: sl-word-read-in 120ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 @keyframes sl-word-read-in {
   0% {

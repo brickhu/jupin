@@ -713,7 +713,7 @@ Component({
           if (this.data.activeWord !== -1) patch.activeWord = -1
         }
         if (Object.keys(patch).length > 0) this.setData(patch)
-      }, 100)
+      }, 50)
 
       /** **缓冲中**：整块词区做呼吸，且不进入逐词置灰 */
       const stopBuf = setBufferingHandler((b) => {
