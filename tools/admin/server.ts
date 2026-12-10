@@ -622,6 +622,8 @@ const RE_AUDIO = new RegExp('^/api/audio/(' + ID_HEX + ')\\.mp3$')
 const RE_COVER = new RegExp('^/api/cover/([A-Za-z0-9_-]{4,64})(\\.thumb)?\\.jpg$')
 /** ⭐ 手工换封面：管理台把 multipart 原样转给服务端（它才有 ADMIN_TOKEN + 对象存储） */
 const RE_COVER_UPLOAD = new RegExp('^/api/articles/([A-Za-z0-9_-]{4,64})/cover$')
+/** ⭐ 手工按 URL 换封面：同源代理拉图，浏览器再交给 canvas 裁剪 */
+const COVER_PROXY_PATH = '/api/cover/proxy'
 
 /* ================================================================
  * HTTP 小工具
@@ -1540,6 +1542,35 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       }
     }
     return send(res, 404, 'not found')
+  }
+
+  // ---- 手工按 URL 换封面：同源代理（浏览器 canvas 需要同源图，否则 CORS 污染）----
+  if (path === COVER_PROXY_PATH && req.method === 'GET') {
+    const raw = url.searchParams.get('url') || ''
+    let target: URL
+    try {
+      target = new URL(raw)
+    } catch {
+      return fail(res, '图片 URL 不合法')
+    }
+    if (target.protocol !== 'http:' && target.protocol !== 'https:') return fail(res, '只支持 http/https 图片')
+    try {
+      const ac = new AbortController()
+      const timer = setTimeout(() => ac.abort(), 15_000)
+      const upstream = await fetch(target.toString(), { signal: ac.signal, redirect: 'follow' })
+      clearTimeout(timer)
+      if (!upstream.ok) return fail(res, '图片拉取失败 HTTP ' + upstream.status, 502)
+      const type = upstream.headers.get('content-type') || ''
+      if (!type.startsWith('image/')) return fail(res, '这个 URL 不是图片（' + type + '）', 415)
+      const buf = Buffer.from(await upstream.arrayBuffer())
+      if (buf.byteLength === 0) return fail(res, '图片是空的', 502)
+      if (buf.byteLength > 15 * 1024 * 1024) return fail(res, '图片太大（>15MB）', 413)
+      res.writeHead(200, { 'Content-Type': type, 'Content-Length': String(buf.byteLength), 'Cache-Control': 'no-store' })
+      res.end(buf)
+      return
+    } catch (err) {
+      return fail(res, '图片拉取失败：' + (err as Error).message, 502)
+    }
   }
 
   // ---- 手工换封面（multipart 原样转发；服务端是唯一写入方）----

@@ -154,8 +154,6 @@ async function searchPixabay(query: string): Promise<Hit | null> {
   u.searchParams.set('safesearch', 'true')
   u.searchParams.set('per_page', '10')
   u.searchParams.set('order', 'popular')
-  /** ⭐ 只在 backgrounds 分类里找：这些才是"背景图"，不是风景照 */
-  u.searchParams.set('category', 'backgrounds')
   /** 随机翻页：避免每句都拿到同一张「最热门」背景 */
   u.searchParams.set('page', String(1 + Math.floor(Math.random() * 4)))
   const res = await fetch(u.toString())
@@ -177,7 +175,7 @@ async function searchPixabay(query: string): Promise<Hit | null> {
     (h) => /\.jpe?g(\?|$)/i.test(h.largeImageURL || '') && /\.jpe?g(\?|$)/i.test(h.webformatURL || ''),
   )
   const scored = hits.map((h) => ({ h, score: cleanScore(h.tags || '') })).sort((a, b) => b.score - a.score)
-  const hit = scored[0]?.score > 0 ? scored[0].h : null
+  const hit = scored[0]?.score >= 0 ? scored[0].h : null
   if (!hit) return null
   /** ⭐ 全图优先 fullHD（1920 宽）；没有才退回 large（1280）。缩略图固定 webformat（640）。 */
   return {
@@ -216,7 +214,7 @@ async function searchPexels(query: string): Promise<Hit | null> {
   }
   const photos = (body.photos ?? []).filter((p) => p.src.large2x && p.src.medium)
   const scored = photos.map((p) => ({ p, score: cleanScore(p.alt || '') })).sort((a, b) => b.score - a.score)
-  const hit = scored[0]?.score > 0 ? scored[0].p : null
+  const hit = scored[0]?.score >= 0 ? scored[0].p : null
   if (!hit) return null
   return {
     source: 'pexels',
@@ -244,6 +242,9 @@ const FALLBACK_QUERIES = [
   'moody twilight sky',
   'calm sea fog sunset',
   'foggy landscape minimal',
+  /** ⭐ 实在搜不到目标图时的兜底：随机图，保证新句不是空封面 */
+  'random',
+  'abstract background',
 ]
 
 /** 本次运行已经用过的图：避免三句拿到同一张背景 */

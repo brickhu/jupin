@@ -89,11 +89,15 @@
           <div class="meta-head"><span>句子信息</span></div>
           <dl class="meta-list">
             <dt>状态</dt><dd><span id="dt-status" class="badge"></span><button type="button" class="edit-icon" data-field="isActive" title="改发布状态">✎</button></dd>
-            <dt>封面</dt><dd>
+            <dt>封面</dt><dd class="cover-dd">
               <img id="dt-cover" class="dt-cover" alt="" hidden />
               <span id="dt-cover-meta" class="muted tiny"></span>
-              <button type="button" id="dt-cover-edit" class="ghost tiny">换封面</button>
-              <input id="dt-cover-file" type="file" accept="image/*" hidden />
+              <div class="cover-edit">
+                <input id="dt-cover-url" type="url" placeholder="粘贴图片 URL…" autocomplete="off" />
+                <button type="button" id="dt-cover-url-btn" class="ghost tiny">用 URL</button>
+                <button type="button" id="dt-cover-edit" class="ghost tiny">上传图片</button>
+                <input id="dt-cover-file" type="file" accept="image/*" hidden />
+              </div>
             </dd>
             <dt>译文</dt><dd><span id="dt-translation"></span><button type="button" class="edit-icon" data-field="translation" title="改译文">✎</button></dd>
             <dt>难度 <span class="hint" title="CEFR 标签（A1..C2）：LLM 按词汇 / 句法 / 长度 / 抽象度直接定档；代码只校验与排序。运营可以直接改。">?</span></dt><dd><span id="dt-diff"></span><button type="button" class="edit-icon" data-field="difficulty" title="改难度档位">✎</button></dd>
