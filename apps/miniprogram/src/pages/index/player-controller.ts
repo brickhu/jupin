@@ -1949,7 +1949,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     if (info?.articleId) {
       /**
        * ⭐ **分享卡标题 = 句库里的"挑战宣言"**（用户 2026-12-07）。
-       *    设计口径（见 `ArticleDetail.challenge` 的注释）：客户端拼成「朗读挑战：」+ challenge；
+       *    设计口径（见 `ArticleDetail.challenge` 的注释）：客户端拼成「听读挑战: 」+ challenge；
        *    老句子没有 challenge ⇒ 退回正文，不能分享出空标题。
        */
       /**
@@ -1958,7 +1958,11 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
        */
       const challenge = String(info.challenge || currentDetail?.challenge || '').trim()
       return {
-        title: challenge ? '朗读挑战：' + challenge : info.text,
+        title: challenge
+          ? '听读挑战: ' + challenge
+          : String(info.text ?? '').trim()
+            ? '听读挑战: ' + String(info.text).trim()
+            : '听读挑战',
         path: '/pages/index/index?articleId=' + info.articleId,
       }
     }
