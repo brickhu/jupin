@@ -1975,21 +1975,16 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     const info = current
     if (info?.articleId) {
       /**
-       * ⭐ **分享卡标题 = 句库里的"挑战宣言"**（用户 2026-12-07）。
-       *    设计口径（见 `ArticleDetail.challenge` 的注释）：客户端拼成「听读挑战: 」+ challenge；
-       *    老句子没有 challenge ⇒ 退回正文，不能分享出空标题。
-       */
-      /**
-       * ⚠️ 两道来源：优先用喂给组件的合同对象；它万一没有（老的调用路径），
+       * ⭐ 首页浏览态分享标题 = 「听读挑战: <译文>」（用户 2026-12-11）。
+       *    译文缺失才退回挑战宣言 / 英文原文，不能分享出空标题。
+       * ⚠️ 两道来源：优先喂给组件的合同对象；它万一没有（老调用路径），
        *    退回控制器自己留的那份详情（`currentDetail`）。
        */
+      const translation = String(info.translation || currentDetail?.translation || '').trim()
       const challenge = String(info.challenge || currentDetail?.challenge || '').trim()
+      const subject = translation || challenge || String(info.text ?? '').trim()
       return {
-        title: challenge
-          ? '听读挑战: ' + challenge
-          : String(info.text ?? '').trim()
-            ? '听读挑战: ' + String(info.text).trim()
-            : '听读挑战',
+        title: subject ? '听读挑战: ' + subject : '听读挑战',
         path: '/pages/index/index?articleId=' + info.articleId,
       }
     }

@@ -44,6 +44,7 @@ import { renderParts } from '../../lib/score-parts'
 import { ensureShareQrFile } from '../../lib/share-qr'
 import { ensureLocalCover } from '../../lib/cover-cache'
 import { exportShareCard } from '../../lib/share-card-export'
+import { buildShareThumb } from '../../lib/share-thumb'
 import {
   recordTextOf,
   shareCardModelOf,
@@ -83,6 +84,9 @@ function newScratch() {
     checkConfirmed: false,
     /** 正在生成 / 拉起分享卡：防连点（连续两声会生成两张、弹两次系统面板） */
     sharing: false,
+    /** 首页浏览态分享缩略图：按 articleId 缓存的本地路径 / 正在生成的任务 */
+    shareThumbCache: {} as Record<string, string>,
+    shareThumbPending: {} as Record<string, Promise<void>>,
   }
 }
 
@@ -236,6 +240,14 @@ Page({
     const controller = createPlayerController({
       setData: (patch: Record<string, unknown>) => {
         this.setData(patch)
+        /**
+         * ⭐ 每次落到 browsing 就预热这一句的分享缩略图。
+         *    livePatch（头像/人数刷新）不触发；同一句有缓存会直接跳过。
+         */
+        const info = patch.playItemInfo as { articleId?: string; text?: string; ending?: unknown } | undefined
+        if (patch.playerState === 'browsing' && info?.articleId && info.text && !info.ending) {
+          this.prepareShareThumb(info.articleId, info.text)
+        }
         /** 首屏一旦有可展示内容（或明确失败）就撤掉页面级 loading 兜底 */
         const settled = patch.playerState === 'browsing' || !!patch.feedError
         /**
@@ -534,6 +546,26 @@ Page({
       return
     }
     void this.openWordSheet(articleId, clean, wi)
+  },
+
+  /**
+   * ⭐ 本地生成分享缩略图（整句英文，640×512）。
+   *    进到一句 browsing 就预热，分享时直接拿路径；同一句只生成一次。
+   */
+  prepareShareThumb(articleId: string, text: string): void {
+    if (!articleId || !text) return
+    const s = this.data.scratch
+    if (s.shareThumbCache[articleId] || s.shareThumbPending[articleId]) return
+    s.shareThumbPending[articleId] = buildShareThumb(text, articleId)
+      .then((path) => {
+        s.shareThumbCache[articleId] = path
+      })
+      .catch(() => {
+        /* 生成失败就不带图，微信会退回默认截图 */
+      })
+      .finally(() => {
+        delete s.shareThumbPending[articleId]
+      })
   },
 
   /** 导航条恢复 100% */
@@ -1122,12 +1154,9 @@ Page({
     const controller = this.data.scratch.controller
     if (controller) {
       const info = controller.shareInfo()
-      /**
-       * ⭐ 临时诊断（用户 2026-12-07：分享标题没变成挑战宣言）：
-       *    点一次分享，控制台会打这一行 —— 定位完删掉。
-       */
-      console.info('[share] title=' + JSON.stringify(info.title) + ' path=' + info.path)
-      return info
+      const articleId = controller.currentArticleId()
+      const imageUrl = this.data.scratch.shareThumbCache[articleId] || ''
+      return imageUrl ? { ...info, imageUrl } : info
     }
     return { title: BRAND.name + ' · 每天读一句，AI 给你打分', path: '/pages/index/index' }
   },
