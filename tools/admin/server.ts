@@ -22,6 +22,7 @@ import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { readFile, unlink, writeFile } from 'node:fs/promises'
 import { basename, extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { execFile } from 'node:child_process'
 import { createRequire } from 'node:module'
 
 
@@ -1069,6 +1070,31 @@ async function runSplit(job: Job, text: string): Promise<void> {
  * ⚠️⚠️ **id 一律按 text 重算**，不信客户端传来的那个 —— 候选的正文是可以在界面上手改的，
  *    改了正文就是另一条内容（id = sha256(text)）；沿用旧 id 会把音频写到错误的文件上。
  */
+/**
+ * ⭐ 入库后顺手补封面（默认自动选一张；编辑之后可在详情页手工换）。
+ *
+ * 为什么要起子进程：抓图/选图/本地压缩都在 `tools/fetch-covers.ts` 里，
+ * 而它依赖图库 Key 与本地 Python/Pillow。管理台不重抄一份，直接复用那条生产命令。
+ * ⚠️ 封面失败**不算入库失败**：正文与音频已经好了，日志里留一条可重跑即可。
+ */
+function generateCover(mode: Mode, id: string): Promise<{ ok: boolean; error?: string }> {
+  return new Promise((resolvePromise) => {
+    execFile(
+      'npx',
+      ['tsx', 'tools/fetch-covers.ts', '--env', mode, '--id', id, '--apply'],
+      { cwd: ROOT, timeout: 180_000, maxBuffer: 4 * 1024 * 1024 },
+      (err, stdout, stderr) => {
+        if (err) {
+          const tail = String(stderr || stdout || err.message).trim().split('\n').slice(-3).join(' ')
+          resolvePromise({ ok: false, error: tail })
+        } else {
+          resolvePromise({ ok: true })
+        }
+      },
+    )
+  })
+}
+
 async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<void> {
   const items = incoming
     .map((it) => ({ ...it, text: String(it.text ?? '').trim() }))
@@ -1273,6 +1299,14 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
       } catch (err) {
         job.log.push('⚠️ 音频/时间戳上传异常（正文已入库，可重传）：' + p.it.id + '  ' + (err as Error).message)
       }
+      /** ⭐ 默认自动补一张封面（编辑可在详情页换）；失败不影响入库 */
+      try {
+        const cov = await generateCover(mode, p.it.id)
+        job.log.push(cov.ok ? '🖼️ 封面已补：' + p.it.id : '⚠️ 封面未补（可稍后重跑）：' + p.it.id + '  ' + (cov.error ?? ''))
+      } catch (err) {
+        job.log.push('⚠️ 封面异常（可稍后重跑）：' + p.it.id + '  ' + (err as Error).message)
+      }
+
       results.push({ ...base(p.it), status: 'done' })
       job.log.push('✓ 入库（草稿）：' + p.it.id)
     } catch (err) {
