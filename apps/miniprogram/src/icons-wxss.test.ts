@@ -139,10 +139,10 @@ describe('生成的图标样式（src/icons.wxss）', () => {
    * ⭐⭐ 守的是**「写进 WXML 的名字」必须是 iconify 原名**（2026-10-15 加）。
    *
    * ⚠️⚠️ `<ui-icon name="…">` / `<ui-button icon="…">` 的入参是 **iconify 名**
-   *    （`material-symbols:undo`），由 `isIconName()` 校验、`iconClassOf()` 转类名。
-   *    写成**类名/别名**（`ms-undo`）会怎样：`isIconName` 判否 ⇒ **图标静默不画**，
+   *    （`material-symbols:check`），由 `isIconName()` 校验、`iconClassOf()` 转类名。
+   *    写成**类名/别名**（`ms-check`）会怎样：`isIconName` 判否 ⇒ **图标静默不画**，
    *    只留一块空白，控制台之外没有任何报错（这个仓库栽过好几次）。
-   *    ⚠️ 别名（`as: 'ms-undo'`）只存在于 **CSS 类名**那一侧，不是 WXML 的入参。
+   *    ⚠️ 别名（`as: 'ms-check'`）只存在于 **CSS 类名**那一侧，不是 WXML 的入参。
    */
   /**
    * ⭐⭐ 新增界面**不许再手写图标**。
