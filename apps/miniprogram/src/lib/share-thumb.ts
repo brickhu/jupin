@@ -141,12 +141,12 @@ export async function buildShareThumb(text: string, key = '', coverUrl = ''): Pr
   ctx.fillStyle = FG
   const maxW = SHARE_THUMB_W - TEXT_PAD_X * 2
   const maxH = SHARE_THUMB_H - TEXT_PAD_TOP - TEXT_PAD_BOTTOM
-  let size = 44
+  let size = 48
   let lineH = 0
   let lines: string[] = []
   /**
    * ⭐ 文本区固定为左右上 64 / 下 128。
-   *    字号从 44 逐像素缩到 6，直到所有行都装得下 —— 不截断、不省略。
+   *    字号从 48 逐像素缩到 6，直到所有行都装得下 —— 不截断、不省略。
    */
   for (; size >= 6; size -= 1) {
     ctx.font = size + 'px ' + FONT
