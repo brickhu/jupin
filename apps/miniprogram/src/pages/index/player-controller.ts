@@ -75,7 +75,7 @@ import { hashAvatarUrl } from '../../lib/hash-avatar'
 import { fetchArticleContent } from '../../lib/content'
 import { flushSeen, markArticleSeen, seenArticleIds } from '../../lib/feed-seen'
 import { invalidateParticipation } from '../../lib/item-cache'
-import { clearNextBatch, loadNextBatch, saveNextBatch } from '../../lib/next-batch'
+import { clearNextBatch, saveNextBatch } from '../../lib/next-batch'
 import { loadPlayItemInfo } from '../../lib/play-item'
 import { newSeed } from '../../lib/playlist-queue'
 import { refreshParticipation } from '../../lib/participation'
@@ -555,23 +555,11 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     resetFeed()
     setProps({ feedError: '', feedDetail: '' })
     setState('loading')
-    const cached = loadNextBatch()
-    if (cached) {
-      cards = cached.cards.slice()
-      seed = cached.seed
-      cursor = cached.cursor
-      nextCursor = ''
-      cardsLoaded = true
-      clearNextBatch()
-      latestId = cards[0]?.articleId ?? ''
-      feedFirstId = cards[0]?.articleId ?? ''
-      const auto = firstAutoplay
-      firstAutoplay = true
-      void feed(0, { autoplay: auto })
-      /** 后台补一次新鲜批次（不打断当前这一句） */
-      void refreshFirstPage()
-      return
-    }
+    /**
+     * ⚠️ 不再用「下一批」缓存起手：它可能只有半页（旧缓存），接上首屏后
+     *    正好少掉一截（实测 34 条只长出 21 屏）。首屏直接拉完整列表。
+     */
+    clearNextBatch()
     if (!seed) seed = newSeed()
     await fetchFirstPage()
   }
@@ -579,19 +567,40 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   /** 第一次真正拉播放列表（用当前 seed） */
   async function fetchFirstPage(): Promise<void> {
     try {
-      const page = await fetchPlaylist({
+      const first = await fetchPlaylist({
         seed,
         limit: PAGE_SIZE,
         ...(tag ? { tag } : {}),
         ...(lockedId ? { lockId: lockedId } : {}),
       })
-      cursor = page.cursor
-      nextCursor = page.nextCursor
-      poolTotal = page.total
+      cursor = first.cursor
+      nextCursor = first.nextCursor
+      poolTotal = first.total
       cardsLoaded = true
-      const batch = appendCards(page.items, { force: true })
-      console.info('[diag] first total=' + page.total + ' items=' + page.items.length + ' cards=' + cards.length + ' next=' + String(nextCursor) + ' tag=' + JSON.stringify(tag))
-      if (!latestId) latestId = batch.firstId || cards[0]?.articleId || ''
+      appendCards(first.items, { force: true })
+
+      /**
+       * ⭐ 首屏就把**所有页**拉完，不依赖"滑到底再翻页"：
+       *    之前那条路只要有一次失败/时序错过，组件就永远只有已喂过的 N 屏。
+       */
+      let rounds = 0
+      while (!destroyed && nextCursor !== null && cards.length < poolTotal && rounds++ < 20) {
+        const before = cards.length
+        const page = await fetchPlaylist({
+          seed,
+          cursor,
+          limit: PAGE_SIZE,
+          ...(tag ? { tag } : {}),
+          ...(lockedId ? { lockId: lockedId } : {}),
+        })
+        cursor = page.cursor
+        nextCursor = page.nextCursor
+        poolTotal = page.total
+        appendCards(page.items, { force: true })
+        if (cards.length === before) break
+      }
+      console.info('[diag] first all cards=' + cards.length + ' total=' + poolTotal + ' next=' + String(nextCursor) + ' tag=' + JSON.stringify(tag))
+
       if (cards.length === 0) {
         setProps({ feedError: '句库里还没有句子', feedDetail: '' })
         return
@@ -599,12 +608,11 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       const auto = firstAutoplay
       firstAutoplay = true
       void feed(index, { autoplay: auto })
-      void fillQueue()
     } catch (err) {
       setProps({
         feedError: '句库加载失败',
         feedDetail: (err as Error).message || '没连上服务器',
-              })
+      })
     }
   }
 
