@@ -19,7 +19,7 @@ const TEXT_PAD_BOTTOM = 128
 /** 麦克风 / 背景图布局用 */
 const PAD = 44
 const BG = '#EFEFEF'
-const FG = '#290E2A'
+const FG = '#000000'
 const FONT = '"JupinSerif", Georgia, "Times New Roman", serif'
 const MIC = '/assets/share-thumb-mic.png'
 
@@ -41,10 +41,19 @@ interface OffscreenLike {
 
 interface CanvasRenderingContext2DLike {
   fillStyle: string
+  strokeStyle: string
   font: string
+  lineWidth: number
   textAlign: string
   textBaseline: string
   globalAlpha: number
+  save(): void
+  restore(): void
+  beginPath(): void
+  arc(x: number, y: number, r: number, start: number, end: number): void
+  closePath(): void
+  clip(): void
+  stroke(): void
   fillRect(x: number, y: number, w: number, h: number): void
   fillText(text: string, x: number, y: number): void
   measureText(text: string): { width: number }
@@ -98,7 +107,13 @@ function loadImage(canvas: OffscreenLike, src: string, timeoutMs = 2000): Promis
  * 生成分享缩略图 → 本地临时文件路径。
  * 失败直接抛，由页面吞掉（没有 imageUrl 时微信会退回默认截图）。
  */
-export async function buildShareThumb(text: string, key = '', coverUrl = ''): Promise<string> {
+export async function buildShareThumb(
+  text: string,
+  key = '',
+  coverUrl = '',
+  avatars: string[] = [],
+  participants: number | null = null,
+): Promise<string> {
   const canvas = wx.createOffscreenCanvas({
     type: '2d',
     width: SHARE_THUMB_W,
@@ -111,9 +126,10 @@ export async function buildShareThumb(text: string, key = '', coverUrl = ''): Pr
 
   /** ⭐ 同一份 JupinSerif：先注册给 Canvas，再画字 */
   await ensureCanvasFont()
-  const [cover, mic] = await Promise.all([
+  const [cover, mic, avatarImgs] = await Promise.all([
     loadImage(canvas, coverUrl, 2000),
     loadImage(canvas, MIC, 1000),
+    Promise.all(avatars.slice(0, 4).map((url) => loadImage(canvas, url, 1500))),
   ])
   /** 背景图：高度铺满 512，居中裁 640，20% 透明 */
   if (cover && cover.width > 0 && cover.height > 0) {
@@ -152,9 +168,43 @@ export async function buildShareThumb(text: string, key = '', coverUrl = ''): Pr
     y += lineH
   }
 
-  /** 右下角麦克风：64×64 */
+  /**
+   * ⭐ 底部一排：左边头像堆栈 + N人读，右边麦克风；两者**水平中线对齐**。
+   *    头像 24，麦克风 48，底部距边 64。
+   */
+  const bottom = 64
+  const avSize = 24
+  const centerY = SHARE_THUMB_H - bottom - avSize / 2
+  let avX = TEXT_PAD_X
+  for (const img of avatarImgs) {
+    if (!img || img.width <= 0 || img.height <= 0) continue
+    ctx.save()
+    ctx.beginPath()
+    ctx.arc(avX + avSize / 2, centerY, avSize / 2, 0, Math.PI * 2)
+    ctx.closePath()
+    ctx.clip()
+    ctx.drawImage(img, avX, centerY - avSize / 2, avSize, avSize)
+    ctx.restore()
+    ctx.save()
+    ctx.beginPath()
+    ctx.arc(avX + avSize / 2, centerY, avSize / 2 - 1, 0, Math.PI * 2)
+    ctx.closePath()
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)'
+    ctx.lineWidth = 2
+    ctx.stroke()
+    ctx.restore()
+    avX += avSize - 6
+  }
+  if (typeof participants === 'number' && participants >= 0) {
+    ctx.fillStyle = FG
+    ctx.font = '20px ' + FONT
+    ctx.textBaseline = 'middle'
+    ctx.fillText(participants + '人读', avX + 12, centerY)
+    ctx.textBaseline = 'top'
+  }
   if (mic) {
-    ctx.drawImage(mic, SHARE_THUMB_W - PAD - 64, SHARE_THUMB_H - PAD - 64, 64, 64)
+    const micSize = 48
+    ctx.drawImage(mic, SHARE_THUMB_W - TEXT_PAD_X - micSize, centerY - micSize / 2, micSize, micSize)
   }
 
   const dataUrl = canvas.toDataURL('image/jpeg', 0.92)
