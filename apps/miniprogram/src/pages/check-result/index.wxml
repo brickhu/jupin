@@ -51,11 +51,11 @@
         </view>
         <view wx:for="{{dims}}" wx:key="key" class="flex items-center justify-between mt-2">
           <text class="text-[24rpx] text-page-on_60">{{item.label}}</text>
-          <text class="text-[28rpx] text-page-on">{{item.value}}</text>
+          <text class="text-[28rpx] text-page-on">{{item.precise || item.value}}</text>
         </view>
         <view class="flex items-center justify-between mt-3 pt-3 border-t-2 border-solid border-surface-strong">
           <text class="text-[24rpx] text-page-on_60">总分</text>
-          <text class="text-[28rpx] font-600 text-page-on">{{scoreText}}</text>
+          <text class="text-[28rpx] font-600 text-page-on">{{scorePrecise || scoreText}}</text>
         </view>
       </view>
 

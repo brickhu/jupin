@@ -34,6 +34,7 @@ interface DimView {
   key: string
   label: string
   value: string
+  precise: string
   pct: number
 }
 
@@ -93,7 +94,7 @@ function priv(ctx: unknown): Internals {
  * ⚠️ 事件里会带 `visible` / `submissionId` / `articleId` 这类**只给首页看**的字段 ——
  *    它们不进 data，免得渲染层多存一份用不上的状态。
  */
-const VIEW_KEYS = ['scoreText', 'dims', 'wordViews', 'words', 'engineRaw', 'btnText', 'hint', 'busy'] as const
+const VIEW_KEYS = ['scoreText', 'scorePrecise', 'dims', 'wordViews', 'words', 'engineRaw', 'btnText', 'hint', 'busy'] as const
 
 /** 从通道 payload 里挑出要 setData 的字段（完整数据与局部 patch 都走它） */
 function viewPatch(src: Partial<CheckSheetData>): Record<string, unknown> {
@@ -110,6 +111,7 @@ Page({
     navTop: 0,
     /** 这一把的分（'98.7'） */
     scoreText: '',
+    scorePrecise: '',
     /** 分项（score-card 的 dims） */
     dims: [] as DimView[],
     /** 逐词着色后的句子 */

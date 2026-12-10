@@ -1,4 +1,4 @@
-import { WORD_GREEN_LINE, WORD_RED_LINE, formatScore } from '@jushuo/shared'
+import { WORD_GREEN_LINE, WORD_RED_LINE, formatScore, formatScore5 } from '@jushuo/shared'
 import type { ScoreParts } from '@jushuo/shared'
 
 /**
@@ -36,8 +36,10 @@ export const PART_META: { key: PartKey; label: string }[] = [
 export interface DimensionView {
   key: string
   label: string
-  /** 展示用的分数（一位小数） */
+  /** 展示用的分数（一位小数；卡片/列表用） */
   value: string
+  /** 测试用的原始分（5 位小数；结果页评测明细用） */
+  precise: string
   /** 进度条宽度（0–100） */
   pct: number
   /** 数字的颜色类 */
@@ -60,6 +62,7 @@ export function renderParts(p?: ScoreParts | null): DimensionView[] {
         key,
         label,
         value: '—',
+        precise: '—',
         pct: 0,
         textCls: 'text-page-on_50',
         barCls: 'bg-surface-strong',
@@ -70,6 +73,7 @@ export function renderParts(p?: ScoreParts | null): DimensionView[] {
       key,
       label,
       value: formatScore(v),
+      precise: formatScore5(v),
       pct: Math.max(0, Math.min(100, v)),
       textCls: 'text-' + level,
       barCls: 'bg-' + level,

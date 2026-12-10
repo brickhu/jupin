@@ -92,6 +92,7 @@ function blankCheckPanel(): CheckSheetData {
   return {
     visible: false,
     scoreText: '',
+    scorePrecise: '',
     prevText: '',
     durText: '',
     dims: [],

@@ -361,6 +361,11 @@ export function formatScore(v: number | null | undefined): string {
   return v === null || v === undefined || !Number.isFinite(v) ? '—' : v.toFixed(1)
 }
 
+/** 测试/明细用：原始分显示 5 位小数 */
+export function formatScore5(v: number | null | undefined): string {
+  return v === null || v === undefined || !Number.isFinite(v) ? '—' : v.toFixed(5)
+}
+
 /**
  * ⭐ 一个词该上哪一档色 —— 'ok'（标绿）/ 'bad'（标红）/ 'ink'（普通）。
  *

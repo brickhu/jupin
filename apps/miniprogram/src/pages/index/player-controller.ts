@@ -37,6 +37,7 @@ import {
   ENERGY_PER_CHALLENGE,
   alignWordScores,
   formatScore,
+  formatScore5,
   isEnergyPassActive,
   plainWordsOf,
   resolveTheme,
@@ -149,9 +150,11 @@ export interface CheckingPayload {
 export interface CheckSheetData {
   visible: boolean
   scoreText: string
+  /** 测试用：总分 5 位小数 */
+  scorePrecise: string
   prevText: string
   durText: string
-  dims: { key: string; label: string; value: string; pct: number }[]
+  dims: { key: string; label: string; value: string; precise: string; pct: number }[]
   wordViews: { i: number; text: string; cls: string }[]
   /** ⭐ 逐词**明细**（音节 / 音素全量）—— 结果页点词展开；灌的是引擎的原始字段 */
   words: CheckWord[]
@@ -1435,6 +1438,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       key: d.key,
       label: d.label,
       value: d.value,
+      precise: d.precise,
       pct: Math.round(d.pct),
     }))
     const wordViews = renderWordColors(text, (r.words ?? []) as never).map((w) => ({ i: w.i, text: w.text, cls: w.cls }))
@@ -1449,6 +1453,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     return {
       visible: true,
       scoreText: formatScore(r.score),
+      scorePrecise: formatScore5(r.score),
       prevText: hasPrev ? formatScore(prev) : '',
       durText: mmss(Number(r.durationMs ?? 0)),
       dims,
@@ -1484,6 +1489,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       key: d.key,
       label: d.label,
       value: d.value,
+      precise: d.precise,
       pct: Math.round(d.pct),
     }))
     const classes = renderWordColors(text, (rec.wordScores ?? []) as never).map((w) => w.cls)
