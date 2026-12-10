@@ -963,8 +963,10 @@ Component({
        *    ⇒ 新句子沿用上一句的下标（用户 2026-12-07：前一句遗留的时间戳之前的词显示为已读）。
        */
       s.articleChanged = !s.item || s.item.articleId !== info.articleId
+      /** 头像 / 人数 / 收藏等"就地刷新"：只更新数据，不揭开、不起播 */
+      const livePatch = (info as unknown as { livePatch?: boolean }).livePatch === true
       s.item = info
-      this.applyInfoToCurrent(info, !playingSame)
+      this.applyInfoToCurrent(info, !playingSame && !livePatch)
     },
 
     /** 覆盖态：录音四态 / pb 的渲染数据 */

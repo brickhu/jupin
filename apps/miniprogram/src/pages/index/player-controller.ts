@@ -463,6 +463,12 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     if (!current || current.articleId !== id) return
     const next = withLiveData(current)
     current = next
+    /**
+     * ⭐ 标成"就地刷新"：组件据此**不揭开这一屏、不重播原声**。
+     *    ⚠️ 头像 / 人数 / 收藏晚到时只应改数据，不能因为 playItemInfo 变了
+     *       就走 applyBrowsing 的 reveal 分支重新起播。
+     */
+    ;(next as unknown as { livePatch?: boolean }).livePatch = true
     setProps({ playItemInfo: next })
   }
 
