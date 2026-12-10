@@ -387,6 +387,10 @@ Component({
     activeWord: -1,
     /** 原声渐变光的亮度（0–1）与三团颜色 */
     npLevel: 0.55,
+    /** ⭐ 有封面时，背景图随响度轻微放大（1.00–1.045）；遮罩不缩放 */
+    coverScale: 1,
+    /** ⭐ 当前句有封面 ⇒ 隐藏底部三原色光，改用背景图呼吸 */
+    coverBackdrop: false,
     glowColors: ['rgba(168,140,255,0.9)', 'rgba(96,214,168,0.85)', 'rgba(110,170,255,0.88)'],
     /** 没有包络的老句子 ⇒ 走呼吸动画 */
     npBreath: true,
@@ -675,11 +679,19 @@ Component({
            *    整屏 setData 次数大约降到原来的 1/5；中间值由 CSS 的 90ms 过渡补平。
            */
           const np = level > 0 ? Math.round(Math.sqrt(level) * 20) / 20 : 0
-          if (this.data.npLevel !== np) patch.npLevel = np
+          if (this.data.npLevel !== np) {
+            patch.npLevel = np
+            /** ⭐ 响度 → 背景图 scale；量化到 0.002，避免每 100ms 抖动 */
+            const scale = np > 0 ? Math.round((1 + np * 0.045) * 500) / 500 : 1
+            if (this.data.coverScale !== scale) patch.coverScale = scale
+          }
           const breath = !(cur.timing && cur.timing.levels.length > 0)
           if (this.data.npBreath !== breath) patch.npBreath = breath
         } else {
-          if (this.data.npLevel !== 0) patch.npLevel = 0
+          if (this.data.npLevel !== 0) {
+            patch.npLevel = 0
+            if (this.data.coverScale !== 1) patch.coverScale = 1
+          }
           /**
            * ⚠️ **idle（停止）时不清 `activeWord`** —— 同上：清了就是全黑。
            *    阅读进度的清理只发生在「换了一句话」（`applyLoading` / `applyBrowsing`），
@@ -1158,6 +1170,8 @@ Component({
       if (reveal) {
         patch.activeBg = PAGE_BG
         patch.activeFg = PAGE_FG
+        patch.coverBackdrop = !!info.cover
+        patch.coverScale = 1
       }
       this.setData(patch)
       if (info.ending) {

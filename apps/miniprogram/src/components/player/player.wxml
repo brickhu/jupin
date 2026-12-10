@@ -53,12 +53,13 @@
           ⭐ 当前屏 + 前后各一屏都挂着图：swiper 过渡时旧屏的图不能先卸载，
              否则会出现"句子已经出来、整屏白一下"的闪白。
         -->
-        <image wx:if="{{item.coverUrl && index === cur || index === cur - 1 || index === cur + 1}}"
+        <image wx:if="{{item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}"
                class="sl-cover sl-cover-on"
+               style="transform:scale({{index === cur ? coverScale : 1}})"
                src="{{item.coverUrl}}" mode="aspectFill" />
         <!-- ⭐ 全局背景色覆盖：上下 100%（压住边缘），中间 80%（露出一点图） -->
-        <view wx:if="{{item.coverUrl && index === cur || index === cur - 1 || index === cur + 1}}" class="sl-cover-veil sl-cover-on"></view>
-        <view wx:if="{{item.coverUrl && index === cur || index === cur - 1 || index === cur + 1}}" class="sl-cover-edge sl-cover-on"></view>
+        <view wx:if="{{item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}" class="sl-cover-veil sl-cover-on"></view>
+        <view wx:if="{{item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}" class="sl-cover-edge sl-cover-on"></view>
         <!-- ⭐ 这一屏的数据还没齐（等外部 state='browsing'）⇒ 居中转圈 -->
         <view wx:if="{{item.loading || index !== cur}}" class="sl-load">
           <!-- -- 给改代码的人 -- 数据加载失败：中间「加载失败 + 重试」，此时滑屏已放开 -->
@@ -161,7 +162,7 @@
     ⭐⭐ 原声播放时：底部的三团光，各自有周期/方向/相位都不同的自运动；
        包络亮度由外层统一驱动（没有包络的句子走呼吸动画）。
   -->
-  <view class="np-glow {{playing ? 'np-glow-on' : ''}} {{npBreath ? 'np-glow-breath' : ''}}"
+  <view class="np-glow {{coverBackdrop ? 'np-glow-hide' : ''}} {{playing ? 'np-glow-on' : ''}} {{npBreath ? 'np-glow-breath' : ''}}"
         style="--np-opacity:{{npLevel}};--np-c1:{{glowColors[0]}};--np-c2:{{glowColors[1]}};--np-c3:{{glowColors[2]}}">
     <view class="np-blob np-blob-1"></view>
     <view class="np-blob np-blob-2"></view>
