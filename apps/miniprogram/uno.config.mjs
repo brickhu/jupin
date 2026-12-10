@@ -102,7 +102,7 @@ const rawTheme = {
 
       // ---- 面 ----
       page: {
-        DEFAULT: '#ffffff', // 页面底色（浅）
+        DEFAULT: '#FEFEFF', // 页面底色（浅）
         dark: '#171217', // 页面底色（暗）
         on: {
           DEFAULT: '#131311', // 页面上的通用文字色（浅）

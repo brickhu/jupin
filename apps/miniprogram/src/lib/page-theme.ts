@@ -19,5 +19,5 @@ export function pageColors(): PageColors {
   }
   return dark
     ? { bg: '#171217', fg: '#F1EEF1' }
-    : { bg: '#ffffff', fg: '#131311' }
+    : { bg: '#FEFEFF', fg: '#131311' }
 }
