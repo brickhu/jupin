@@ -465,6 +465,8 @@ Component({
     checkWordVariants: [] as string[],
     /** WXML 里非 confirm 态用的空数组（避免三元里写 [] 字面量） */
     emptyVariants: [] as string[],
+    /** 浏览/检测/confirm 不画连读弧，只有录音态传真实 links */
+    emptyLinks: [] as string[],
     /** confirm 态：分数卡（分 + 四个环） */
     checkScoreText: '',
     checkDims: [] as { key: string; label: string; value: string; pct: number }[],

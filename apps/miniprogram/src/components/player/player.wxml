@@ -86,7 +86,7 @@
           <view class="flex flex-wrap {{phase === 'checking' ? 'sl-words-dim' : ''}} {{phase === 'checking' ? 'sl-words-scan' : ''}} {{npBuffering && phase === 'idle' ? 'sl-words-buffering' : ''}}">
             <sentence
               parts="{{item.parts}}"
-              links="{{item.links}}"
+              links="{{phase === 'recording' ? item.links : emptyLinks}}"
               variants="{{phase === 'confirm' && item.articleId === checkArticleId ? checkWordVariants : emptyVariants}}"
               recording="{{phase === 'recording'}}"
               activeWord="{{activeWord}}"

@@ -85,6 +85,10 @@ describe('两处调用', () => {
     expect(PLAYER_TS).toContain('wordVariantOf')
   })
 
+  it('⭐ 连读弧只在录音态出现（浏览态不能画 links）', () => {
+    expect(PLAYER_WXML).toContain("links=\"{{phase === 'recording' ? item.links : emptyLinks}}\"")
+  })
+
   it('⭐ 最佳战绩用同一个 <sentence>（不是另一套词块）', () => {
     expect(BEST_WXML).toContain('<sentence')
     expect(BEST_WXML).toContain('sentenceVariants')
