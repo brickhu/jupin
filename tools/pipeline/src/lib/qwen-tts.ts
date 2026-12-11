@@ -1,31 +1,31 @@
 /**
  * Qwen-Audio-3.1-TTS-Flash：标准音 + **词级时间戳** + **表达指令**。
  *
- * 端点是 DashScope 的 WebSocket 流式接口（`/api-ws/v1/inference`），一次任务：
- * run-task（配参）→ task-started → continue-task（送文本）→ 音频帧 + result-generated
- * （每句一条 `sentence`，带 `words[]`）→ finish-task → task-finished。
+ * 端点是 DashScope 的 **HTTP SSE** 接口（`POST /api/v1/services/audio/tts/SpeechSynthesizer`
+ * + `X-DashScope-SSE: enable`）：一次请求回来两类事件 ——
+ * `sentence-synthesis`（音频 base64 分片，按到达顺序拼）与 `sentence-end`（整句的 `words[]`）。
  *
- * ⚠️⚠️ 下面这些**不是文档写的，是把真实返回 dump 下来看到的**（同 fishaudio 的规矩：改之前重新 dump）：
+ * ⚠️⚠️ **为什么是 HTTP 而不是 WebSocket**（2026-12-11 实测，同模型 / 音色 / 文本 / seed）：
+ *   · 行内标签 `[empathetic]` 在 **HTTP 上真的生效**（F0 167→186 Hz、时长 +0.9s），
+ *     在 **WS 上完全无效**（F0 172→171；WS 只对 `[very slowly]` 这类时长标签有反应）；
+ *   · `instruction` 在 HTTP 上同样生效（F0→193 Hz），**且时间戳是真实的**；
+ *   · ⇒ 表达只能走 `instruction`，而 `instruction` 的完整能力在 HTTP 上（WS 是阉割版）。
  *
- *   ① **按标点切句**：一句话里有逗号/句号就会被切成多个 `sentence`，**每句各回一份 `words`**。
- *      只取最后一个 `sentence` ⇒ 前半句没有时间戳（实测 8 个词只剩 4 个）。
- *      ⇒ 必须按句子顺序把 `words` 拼起来（时间轴是**全局累积**的，不用再加偏移）。
+ * ⚠️ **行内标签禁用**：`[empathetic]` 一出现，`words[]` 就退化成**等分**
+ *    （HTTP 实测每词 374ms 一刀切；WS 实测 253–340ms）⇒ 逐词高亮会整句错位。
+ *    正文里出现 `[...]` / `【...】` 直接抛错（合成入口处校验）。
  *
- *   ② **连字符会被拆开**：`well-known` → `well` + `-known`，
- *      `subsistence-oriented` → `subsistence` + `-oriented`（后一段带前导 `-`）。
- *      与 fish 的拆法一致，所以 `alignToWords` 那段"本地一个词吃掉 1…N 段"的逻辑原样可用。
- *
- *   ③ **行内标签（`[excited]`）会毁掉时间戳**：实测加了标签之后 `words[]` 变成**等分**
- *      （每段 253–271ms 一刀切，标签自己还占一段）。⇒ **不用行内标签**，
- *      表达一律走 `instruction` 参数（它的时间戳是真实的）。见 prd §8.1。
- *
- *   ④ 音频帧**不一定**带 binary 标记：可能以文本帧下发（内容以 `ID3` 开头）。
- *      ⇒ 判据用「首字节是不是 `{`」，别用 isBinary。
- *
- *   ⑤ 请求 24000Hz 就返回 24000Hz 单声道 mp3 —— 和我们现有内容一致，不用再转码。
+ * ⚠️⚠️ 下面这些是把真实返回 dump 下来看到的（改之前重新 dump）：
+ *   ① **HTTP 的标点和 WS 挂的位置相反**：HTTP 挂在**下一个**词上
+ *      （`"sleep"` + `". He"`；WS 是 `"sleep."` + `"He"`），逗号同理 `", so"`。
+ *      ⇒ 不用自己剥标点：`alignToWords` 的 normalizeToken 本来就会剥前导标点再比对，
+ *        但**时间跨度**是整段（含前导停顿）—— 逐词高亮最多早 ~100ms，可接受。
+ *   ② **连字符仍会被拆开**（`well-known` → `well` + `-known`），与 WS / fish 一致，
+ *      `alignToWords` 的「本地一个词吃掉 1…N 段」逻辑原样可用。
+ *   ③ 音频分片是 `output.audio.data` 的 base64；24000Hz 单声道 mp3，
+ *      与现有内容同参数，不用再转码。
  */
 
-import { randomUUID } from 'node:crypto'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -34,13 +34,13 @@ import { resolve } from 'node:path'
 import { plainWordsOf } from '@jushuo/shared'
 
 import { ROOT } from '../../../env.mjs'
-import { alignToWords, type Alignment } from './fishaudio'
+import { alignToWords, type Alignment, type AlignmentSegment } from './fishaudio'
 
 /** 默认音色 —— **产品决定**，与 fish 的 DEFAULT_VOICE_ID 同理：写死在代码里，可评审、可回滚。 */
-export const DEFAULT_VOICE_US = 'Abby_v3.1'
+export const DEFAULT_VOICE_US = 'Donna_v3.1'
 export const DEFAULT_VOICE_UK = 'Eric_v3.1'
 
-const DEFAULT_URL = 'wss://dashscope.aliyuncs.com/api-ws/v1/inference'
+const DEFAULT_URL = 'https://dashscope.aliyuncs.com/api/v1/services/audio/tts/SpeechSynthesizer'
 const DEFAULT_MODEL = 'qwen-audio-3.1-tts-flash'
 const TIMEOUT_MS = 120_000
 const CACHE_DIR = resolve(ROOT, 'tools/pipeline/data/cache/qwen')
@@ -100,11 +100,11 @@ export function fingerprintOf(
   model: string,
 ): string {
   const h = (s: string) => createHash('sha1').update(s).digest('hex').slice(0, 12)
-  return `qwen:${model}:${voice}${instruction ? ':' + h(instruction) : ''}:${h(text)}`
+  return `qwen-http:${model}:${voice}${instruction ? ':' + h(instruction) : ''}:${h(text)}`
 }
 
 function cacheKeyOf(text: string, voice: string, instruction: string | null, model: string): string {
-  return createHash('sha1').update(`${model}\n${voice}\n${instruction ?? ''}\n${text}`).digest('hex')
+  return createHash('sha1').update(`http2\n${model}\n${voice}\n${instruction ?? ''}\n${text}`).digest('hex')
 }
 
 /**
@@ -137,9 +137,71 @@ interface WordTs {
   end_time: number
 }
 
-interface Sentence {
-  index: number
-  words: WordTs[]
+/** 一条 SSE 事件块解析出来的东西 */
+export interface QwenSseEvent {
+  /** 音频分片（base64），按到达顺序拼接 */
+  audio?: string
+  /** `sentence-end` 的整句时间戳 */
+  words?: WordTs[]
+  /** 引擎在流里报的错（HTTP 200 也可能是错） */
+  error?: string
+}
+
+/**
+ * SSE 事件块 → 音频分片 / 词时间戳 / 错误。
+ * 纯函数（只做 JSON 解析），便于单测 —— 形状抄的是真实返回，见文件头。
+ */
+export function parseSseEvent(block: string): QwenSseEvent | null {
+  const data = block
+    .split(/\r?\n/)
+    .filter((l) => l.startsWith('data:'))
+    .map((l) => l.slice(5).trim())
+    .join('\n')
+  if (data === '' || data === '[DONE]') return null
+
+  let evt: {
+    code?: string
+    message?: string
+    output?: {
+      type?: string
+      audio?: { data?: string }
+      sentence?: { words?: WordTs[] }
+    }
+  }
+  try {
+    evt = JSON.parse(data) as typeof evt
+  } catch {
+    return null // 心跳 / 非 JSON 行：跳过，别让它毁掉整次合成
+  }
+  if (evt.code) return { error: `${evt.code} ${evt.message ?? ''}` }
+  const out = evt.output
+  if (!out) return null
+  return {
+    audio: out.audio?.data,
+    words: out.type === 'sentence-end' ? out.sentence?.words : undefined,
+  }
+}
+
+/**
+ * 等分守卫 —— 引擎对**部分文本**会把 `words[]` 退化成等分（每词同一时长）。
+ * 这种时间戳进库 = 逐词高亮整句错位，而且**条数是对的**（对不齐的校验拦不住），
+ * 所以必须单独拦一次。
+ *
+ * ⚠️ 已实测的触发例：以 `Don't` / `Can't` / `Won't` 开头的句子
+ *    （`Don't go.` → 480/480；`Can't you see?` → 427/426/427），
+ *    而以 `It's` / `Isn't` 开头、或从句中出现的缩写都正常 —— 疑似引擎展开缩写时对齐失配。
+ */
+export function assertRealTiming(segments: AlignmentSegment[]): void {
+  if (segments.length < 4) return
+  const durs = segments.map((s) => s.end - s.start)
+  const mean = durs.reduce((a, b) => a + b, 0) / durs.length
+  const sd = Math.sqrt(durs.reduce((a, b) => a + (b - mean) ** 2, 0) / durs.length)
+  if (mean > 0 && sd / mean < 0.05) {
+    throw new Error(
+      `引擎返回了等分时间戳（${segments.length} 个词都约 ${Math.round(mean * 1000)}ms）—— 这句不能用；` +
+        '已知触发例：以 Don\'t / Can\'t / Won\'t 开头的句子，见 qwen-tts.ts 文件头',
+    )
+  }
 }
 
 /** 一次合成任务（只有这一处碰网） */
@@ -148,110 +210,79 @@ function requestOnce(
   text: string,
   voice: string,
   instruction: string | null,
-): Promise<{ audio: Buffer; sentences: Sentence[] }> {
-  return new Promise((res, rej) => {
-    const taskId = randomUUID()
-    const chunks: Buffer[] = []
-    const sentences: Sentence[] = []
-    let started = false
-    /**
-     * ⚠️ 用 **Node 自带的 WebSocket**（不是 `ws` 包）：
-     *    这个仓库的 tools 依赖里没有 ws，而它又只为了一个 header 鉴权 ——
-     *    Node 22 的 WebSocket 支持 `{ headers }`（实测能拿到 task-started），
-     *    少一个依赖、少一次「本地有、容器里没有」的踩坑。
-     */
-    const ws = new WebSocket(env.url, { headers: { Authorization: `Bearer ${env.key}` } } as never)
-    ws.binaryType = 'arraybuffer'
-    const timer = setTimeout(() => {
-      ws.close()
-      rej(new Error(`qwen-tts 超过 ${TIMEOUT_MS / 1000}s 没有返回`))
-    }, TIMEOUT_MS)
+): Promise<{ audio: Buffer; words: WordTs[] }> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
 
-    const send = (o: unknown) => ws.send(JSON.stringify(o))
-    const done = (fn: () => void) => {
-      clearTimeout(timer)
-      try {
-        ws.close()
-      } catch {
-        /* 已经关了 */
-      }
-      fn()
-    }
-
-    ws.onopen = () => {
-      send({
-        header: { action: 'run-task', task_id: taskId, streaming: 'duplex' },
-        payload: {
-          input: {},
-          task_group: 'audio',
-          task: 'tts',
-          function: 'SpeechSynthesizer',
+  return (async () => {
+    try {
+      const res = await fetch(env.url, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${env.key}`,
+          'Content-Type': 'application/json',
+          'X-DashScope-SSE': 'enable',
+        },
+        body: JSON.stringify({
           model: env.model,
-          parameters: {
-            text_type: 'PlainText',
+          input: {
+            text,
             voice,
             format: 'mp3',
             sample_rate: 24000,
             word_timestamp_enabled: true,
             ...(instruction ? { instruction } : {}),
           },
-        },
+        }),
+        signal: controller.signal,
       })
-    }
-
-    ws.onmessage = (ev: MessageEvent) => {
-      const buf = Buffer.from(ev.data as ArrayBuffer)
-      // ⚠️ 见文件头 ④：音频帧可能伪装成文本帧（判据是首字节，不是 binary 标记）
-      if (buf.subarray(0, 1).toString() !== '{') {
-        chunks.push(buf)
-        return
+      if (!res.ok) {
+        throw new Error(`qwen-tts HTTP ${res.status}：${(await res.text()).slice(0, 300)}`)
       }
-      const msg = JSON.parse(buf.toString('utf8')) as {
-        header?: { event?: string; error_code?: string; error_message?: string }
-        payload?: {
-          output?: { type?: string; sentence?: { index: number; words?: WordTs[] } }
+      if (!res.body) throw new Error('qwen-tts 没有响应体')
+
+      const reader = res.body.getReader()
+      const decoder = new TextDecoder()
+      const chunks: Buffer[] = []
+      const words: WordTs[] = []
+      let failure: string | null = null
+      let buf = ''
+
+      const handle = (block: string) => {
+        const evt = parseSseEvent(block)
+        if (!evt) return
+        if (evt.error) {
+          failure = evt.error
+          return
+        }
+        if (evt.audio) chunks.push(Buffer.from(evt.audio, 'base64'))
+        if (evt.words?.length) words.push(...evt.words)
+      }
+
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        buf += decoder.decode(value, { stream: true })
+        let at = buf.indexOf('\n\n')
+        while (at !== -1) {
+          handle(buf.slice(0, at))
+          buf = buf.slice(at + 2)
+          at = buf.indexOf('\n\n')
         }
       }
-      const evt = msg.header?.event
-      if (evt === 'task-started' && !started) {
-        started = true
-        send({
-          header: { action: 'continue-task', task_id: taskId, streaming: 'duplex' },
-          payload: { input: { text } },
-        })
-        send({
-          header: { action: 'finish-task', task_id: taskId, streaming: 'duplex' },
-          payload: { input: {} },
-        })
-        return
-      }
-      if (evt === 'result-generated') {
-        // ⚠️ 见文件头 ①：必须按句子收集，不能只留最后一句
-        const out = msg.payload?.output
-        if (out?.type === 'sentence-end' && out.sentence?.words?.length) {
-          sentences.push({ index: out.sentence.index, words: out.sentence.words })
-        }
-        return
-      }
-      if (evt === 'task-finished') {
-        done(() => res({ audio: Buffer.concat(chunks), sentences }))
-        return
-      }
-      if (evt === 'task-failed') {
-        done(() =>
-          rej(new Error(`qwen-tts 失败：${msg.header?.error_code} ${msg.header?.error_message ?? ''}`)),
-        )
-      }
+      if (buf.trim()) handle(buf)
+      if (failure) throw new Error(`qwen-tts 失败：${failure}`)
+      return { audio: Buffer.concat(chunks), words }
+    } finally {
+      clearTimeout(timer)
     }
-
-    ws.onerror = () => done(() => rej(new Error('qwen-tts 的连接出错了（多半是网络/鉴权）')))
-  })
+  })()
 }
 
 /**
  * 合成一句。
  *
- * @param text  要朗读的英文（**正文原样**，不含任何标签 —— 见文件头 ③）
+ * @param text  要朗读的英文（**正文原样**，不含任何标签 —— 见文件头「行内标签禁用」）
  * @param opts.voice - 音色（口音由它决定）
  * @param opts.instruction - 表达指令（null = 中性）
  * @param opts.cache - 默认 true
@@ -264,11 +295,13 @@ export async function synthesizeQwen(
   const instruction = (opts.instruction ?? '').trim() || null
   const voice = opts.voice
   /**
-   * ⚠️ 行内标签是**明令禁止**的（会把时间戳降级成等分，见文件头 ③）：
-   *    正文里出现 `[` 就直接炸，别让它悄悄进到引擎里。
+   * ⚠️ 行内标签是**明令禁止**的（会把时间戳降级成等分，见文件头「行内标签禁用」）：
+   *    正文里出现 `[...]` / `【...】` 就直接炸，别让它悄悄进到引擎里。
    */
-  if (/\[[^\]]*\]/.test(text)) {
-    throw new Error(`正文里不能有行内标签（${text.slice(0, 40)}…）—— 表达只能走 instruction`)
+  if (/\[[^\]]*\]|【[^】]*】/.test(text)) {
+    throw new Error(
+      `正文里不能有行内标签（${text.slice(0, 40)}…）—— 表达只能走 instruction`,
+    )
   }
 
   const key = cacheKeyOf(text, voice, instruction, env.model)
@@ -288,15 +321,19 @@ export async function synthesizeQwen(
     }
   }
 
-  const { audio, sentences } = await requestOnce(env, text, voice, instruction)
+  const { audio, words } = await requestOnce(env, text, voice, instruction)
   if (audio.byteLength === 0) throw new Error('qwen-tts 没有返回音频')
 
-  // ⚠️ 见文件头 ①／②：按句子拼、毫秒转秒，然后交给**同一条**对齐断言
-  const segments = sentences
-    .flatMap((s) => s.words)
-    .map((w) => ({ text: w.text.trim(), start: w.begin_time / 1000, end: w.end_time / 1000 }))
+  // ⚠️ 见文件头 ①／②：毫秒转秒后交给**同一条**对齐断言（标点由 alignToWords 自己剥）
+  const segments = words.map((w) => ({
+    text: w.text.trim(),
+    start: w.begin_time / 1000,
+    end: w.end_time / 1000,
+  }))
+  const alignedSegments = alignToWords(text, segments)
+  assertRealTiming(alignedSegments)
   const aligned: Alignment = {
-    segments: alignToWords(text, segments),
+    segments: alignedSegments,
     audioDuration: segments.length ? segments[segments.length - 1]!.end : 0,
   }
 

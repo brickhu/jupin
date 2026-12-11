@@ -136,6 +136,17 @@
 
 ### B. 工程
 
+- [ ] **B157** **标准音改走 Qwen HTTP 接口 + `instruction` 表达（2026-12-11 用户定）**
+  用户听感：「标签版没情感，instruction 版还行」。实测同一句 / `Donna_v3.1` / `seed=42`：
+  `[empathetic]` 在 **HTTP** 上 F0 167→186 Hz、时长 +0.9s（真生效），在 **WS** 上 172→171（无效）；
+  HTTP 上标签会把逐词时间戳降级成等分（每词 374ms 一刀切），而 `instruction` 同时给情感（F0→193）
+  与真实时间戳。⇒ ① 传输从 WS 换成 HTTP SSE（`/api/v1/services/audio/tts/SpeechSynthesizer`）；
+  ② 正文禁行内标签（`[]` / `【】`，`【共情】` 会被念出来）；③ 默认美音 `Donna_v3.1`；
+  ④ 加**等分守卫**（实测引擎对 `Don't` / `Can't` / `Won't` 开头的句子会退化成等分，坏数据不许入库）；
+  ⑤ 缓存键带传输层版本（旧 WS 缓存不复用）。
+  **做完的标志**：5 句抽样里 4 句 `alignToWords` 全过且时间戳有差异，第 5 句（`Don't…`）由等分守卫**如实报错**；`pnpm check` 绿。
+  ⚠️ 全量重生成 22 句另开任务（要管理台 / 对象存储，且老句库的 `instruction` 是空的，得先补）。
+
 - [ ] **B154** **句子封面（cover）：本地生产 → 静态存储 → 展示背景**
   · `articles.cover` JSON（我们的 key / 尺寸 / 主色 / 作者 / 来源页 / license）；
   · 本地脚本按句义出检索词 → Pixabay/Pexels 搜索 → 下载 full+thumb → 上传静态存储 → 写 cover；
