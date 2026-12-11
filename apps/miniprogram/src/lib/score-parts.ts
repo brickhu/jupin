@@ -2,8 +2,7 @@ import { WORD_GREEN_LINE, WORD_RED_LINE, WORD_YELLOW_LINE, formatScore, formatSc
 import type { ScoreParts } from '@jushuo/shared'
 
 /**
- * ⭐⭐ **四个分项的展示口径** —— 出分面板（`components/score-panel`）与「我的挑战」列表
- *    **共用这一份**。
+ * ⭐⭐ **四个分项的展示口径** —— `<player>` 的 confirm 态与「我的挑战」列表**共用这一份**。
  *
  * ⚠️⚠️ 为什么必须抽出来：它是「我们自己那套打分」的**唯一**展示口径 ——
  *    总分已经不按引擎那四维等权算了，摆在一起用户对不上（"我准确度 91，为什么总分 85"），

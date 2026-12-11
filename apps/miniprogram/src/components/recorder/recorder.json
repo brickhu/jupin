@@ -3,7 +3,6 @@
   "styleIsolation": "apply-shared",
   "usingComponents": {
     "ui-button": "/components/ui-button/ui-button",
-    "ui-dialog": "/components/ui-dialog/ui-dialog",
     "bottom-sheet": "/components/bottom-sheet/bottom-sheet"
   }
 }

@@ -26,7 +26,7 @@ import { ensureAuthed } from './auth'
 const PROTECTED = [
   /**
    * ⚠️ 「朗读页」曾经在这个清单里 —— 那一页已**整体废弃**（2026-10）：
-   *    参与改成"首页 / 详情页**原地**弹录音面板"（见 components/participate-flow）。
+   *    参与改成"首页 / 详情页**原地**弹录音面板"（见 pages/index/player-controller.ts）。
    *    ⇒ 门禁画在**动作**上：录音随便录（纯本地），**提交**那一下过 ensureAuthed。
    */
   '/pages/me/',

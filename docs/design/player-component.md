@@ -75,7 +75,7 @@ checking ──放弃──▶ browsing
 | `energy` | `{ to }` | 页面：能量环动画 |
 | `streak` | `{ days, doneToday }` | 页面：连胜火焰灰/彩 + toast |
 | `toast` | `{ text }` | 页面统一吐司（组件内部**不**直接 `wx.showToast`） |
-| `needlogin` | `{}` | 页面：送去加入页（当前无触发点 —— 未加入的拦截在 `participate-flow` 内部） |
+| `needlogin` | `{}` | 页面：送去加入页（当前无触发点 —— 未加入的拦截在 `player-controller` 的 `ensureAuthed()` 里） |
 
 ⚠️ `themechange` 多带的 `chrome / chromeAnim` 是**刻意的最小越界**：
 页面保留 `<nav-bar>`，而"滑动时整段淡出"的手势在组件里 —— 页面没有别的通道拿到透明度。
@@ -96,7 +96,7 @@ checking ──放弃──▶ browsing
 
 - 滑屏、loading 屏、内容淡入、**主题过渡**（一条链路，必须待在一起）；
 - `loadPlayItemInfo`（5 份数据 + 分层缓存）、相邻预取、下一批缓存；
-- 录音 → 待提交 → 检测 → pb 的流程宿主（`participate-flow` 由它托管，含 `check-sheet`）；
+- 录音 → 待提交 → 检测 → 确认的流程宿主（编排在 `pages/index/player-controller.ts`）；
 - 底部三态（CTA / 待确认 / 战绩胶囊）+ 骨架 + 头像堆栈 + 分数滚动 + 渐变光；
 - 错误 / 空态（句库加载失败、句库为空、原声加载失败）；首屏 loading 与词库标签。
 

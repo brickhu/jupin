@@ -14,7 +14,7 @@
  * · **单句五份数据**：`loadPlayItemInfo`（详情 + 音频下载 + 参与 + 统计 + 时间戳缓存）；
  * · **音频预取**与相邻句预加载；
  * · **参与 / 统计 / 头像 / 收藏写入**（乐观更新 + 失败回滚）；
- * · **提交检测 / 确认战绩 / 能量与连胜刷新**（原来是 participate-flow 的编排）；
+ * · **提交检测 / 确认战绩 / 能量与连胜刷新**；
  * · **把结果拼成 `PlayItemInfo`** 喂给 `<player>`（`setData({playItemInfo, state})`）。
  *
  * ## 它**不**负责什么
@@ -1152,7 +1152,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     setState('browsing')
   }
 
-  // ── 提交检测（原来是 participate-flow 的编排） ───────────────
+  // ── 提交检测 ─────────────────────────────────────────────
   /**
    * ⭐ 点 ✓ **只报意图**（本机路径 + 质量）；门禁 / 粗筛 / 能量 / 上传 / 轮询都在这里。
    * ⚠️ 唯一拦截点是**提交**（录音是免费的本地动作，不该拦）。

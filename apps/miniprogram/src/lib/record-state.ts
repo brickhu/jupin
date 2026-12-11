@@ -92,7 +92,8 @@ export function recordStateOf(input: RecordStateInput): RecordState {
  *
  *    "别显示空白"是个陷阱：点完能量确认、检测还在跑的那一刻，界面上会**冒出一个分数**，
  *    而那个分数是**历史最高** —— 一个不属于这一次的分，被显示得像真的一样。
- *    ⚠️ 它与"`scored` 被过早判出来"是两层独立的风险（另一层见 participate-flow 的 `restore`），
+ *    ⚠️ 它与"还没拿到这一把结果就切 confirm"是两层独立的风险 —— 另一层是
+ *      `check` 只能在两个服务端结果入口写（`applyResult` / `openPending`，见 player-controller），
  *      任一层单独出错就够了 ⇒ **两处都要堵死**。
  */
 export function displayScoreOf(
