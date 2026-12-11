@@ -34,7 +34,7 @@ function fnBody(src: string, name: string): string {
 
 /** 取组件 methods 里的方法体（4 空格缩进，结尾 `\n    },`） */
 function methodBody(src: string, name: string): string {
-  const i = src.indexOf(name + '(')
+  const i = src.indexOf('\n    ' + name + '(')
   expect(i, '找不到方法 ' + name).toBeGreaterThan(-1)
   const end = src.indexOf('\n    },', i)
   return src.slice(i, end === -1 ? undefined : end)

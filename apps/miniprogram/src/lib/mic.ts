@@ -13,7 +13,7 @@
  *   → 明确拒绝过    ⇒ 留在 browsing，弹「去设置」的引导
  * ```
  *
- * ⚠️ 本模块只做"权限"这一件事，不开麦、不录音（那是 recorder 的职责）。
+ * ⚠️ 本模块只做"权限"这一件事，不开麦、不录音（那是 `lib/audio/mic-recorder.ts` 的职责）。
  */
 
 type AuthSetting = Record<string, boolean | undefined>

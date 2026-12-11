@@ -43,8 +43,8 @@
  *
  * ## 录音为什么在这里
  *
- * 录音采集（`components/recorder`）是**交互本体**：麦克风、波形、静音自停、
- * 计时、音量光效都在这一侧；**提交检测**（上传 / 轮询 / 确认）在外部控制器。
+ * 录音采集（`lib/audio/mic-recorder.ts`）是**交互本体**：麦克风、帧解码、VAD、
+ * 静音自停、音量都在这一侧；**提交检测**（上传 / 轮询 / 确认）在外部控制器。
  * 所以本组件只把"录完了"这件事连同一段本机录音路径报出去（`statechange` 的
  * `state:'recorded'`），绝不上传、不轮询。
  */
@@ -53,6 +53,7 @@ import { syllablePartsOfWord, type SyllablePart } from '../../lib/syllable-view'
 
 import { navPadTop } from '../../lib/nav'
 import { stopVoice, webAudioStatus } from '../../lib/audio/webaudio'
+import { createMicRecorder, type MicRecorder } from '../../lib/audio/mic-recorder'
 import { isAudioPlaying } from '../../lib/audio/play'
 import {
   pause,
@@ -70,6 +71,9 @@ import type { PlayItemInfo, PlayItemStats, PlayerState } from './play-item-info'
 /** ⭐ 统一主题：所有句子页都用全局 page / page-on，不再跟每句 theme 变 */
 const PAGE_BG = 'var(--tk-page)'
 const PAGE_FG = 'var(--tk-page-on, #131311)'
+
+/** ⭐ 每个 player 实例自己的录音管线（不进 data：录音通道不需要重渲染） */
+const micByInstance = new WeakMap<object, MicRecorder>()
 
 /** 一屏的展示视图 —— 文案在 TS 里拼好，WXML 只负责画 */
 interface Slide {
@@ -445,7 +449,6 @@ Component({
     /** 录音计时（mm:ss） */
     recTimeText: '00:00',
     /** 录音面板开关（chrome=false：只录音，四态 UI 在组件自己画） */
-    recorderVisible: false,
     /** 顶部「用户声音」按钮的来源（本机录音 / 已提交那一段）与时长 */
     voiceSrc: '',
     voiceSubmissionId: '',
@@ -453,9 +456,7 @@ Component({
     /** 录音 / 已录态：整句 IPA（占译文的位置） */
     activeIpa: '',
     /** 录音面板的逐词数据（有音标就逐词排，没有就整句） */
-    recWords: [] as { text: string; ipa: string }[],
     /** 当前这一句的正文 / 标准音时长 / 词数（录音面板用） */
-    activeText: '',
     activeStdMs: 0,
     activeWords: 0,
     /** confirm 态：正文逐词上色的类（下标与 parts 一一对应） */
@@ -823,8 +824,7 @@ Component({
       s.unsubBuffer = null
       this.stopRecTimer()
       stopAudio()
-      const rec = this.selectComponent('#rec') as { requestStop?: () => void } | null
-      rec?.requestStop?.()
+      this.disposeMic()
     },
 
     // ── 属性 → 界面（唯一入口） ─────────────────────────────────
@@ -1020,6 +1020,8 @@ Component({
 
     /** 覆盖态：录音四态 / confirm 的渲染数据 */
     applyOverlay(state: PlayerState, info: PlayItemInfo | null): void {
+      /** ⚠️ 离开 recording（recorded / checking / confirm / browsing）就丢掉采集会话 */
+      if (state !== 'recording') this.disposeMic()
       if (info) this.data.scratch.item = info
       const item = info ?? this.data.scratch.item
       if (state === 'recorded' || state === 'checking') {
@@ -1027,23 +1029,22 @@ Component({
         const rec = this.data.scratch.recording
         const src = rec?.audioPath || item?.recording?.src || ''
         const dur = rec?.durationMs || item?.recording?.durationMs || 0
-        this.setData({ voiceSrc: src, voiceDurMs: dur, recorderVisible: false })
+        this.setData({ voiceSrc: src, voiceDurMs: dur })
         if (rec) this.setData({ recTimeText: mmss(dur) })
       } else if (state === 'recording') {
         /**
-         * ⭐ 权限已通过、状态真的切到 recording 时才打开录音面板。
-         *    不要在点按钮那一刻就 `recorderVisible: true`：权限被拒的用户会
-         *    「先看到录音面板、再被打回浏览态」。
+         * ⭐ 权限已通过、状态真的切到 recording 时才开麦。
+         *    不要在点按钮那一刻就开：权限被拒的用户会「先听到自己、再被打回浏览态」。
          */
         this.setData({
           voiceSrc: '',
           voiceDurMs: 0,
-          recorderVisible: true,
           recTimeText: '00:00',
           recLevel: 0,
         })
         const cur = item
         if (cur) this.setData({ activeIpa: this.ipaOf(cur) })
+        if (!this.micOf()) this.startMic()
         this.startRecTimer()
       } else if (state === 'confirm') {
         this.stopRecTimer()
@@ -1217,14 +1218,8 @@ Component({
          */
         ...(changedArticle ? { activeWord: -1, popWord: -1, playing: false } : {}),
         onEnding: !!info.ending,
-        activeText: info.text,
         activeStdMs: info.audio?.durationMs ?? 0,
         activeWords: info.words.length,
-        recWords: info.words.map((w, i) => ({
-          text: w,
-          ipa: (info.wordIpas ?? [])[i] ?? '',
-          syllables: (info.wordSyllables ?? [])[i],
-        })),
         ...(jump === null ? {} : { swiperJump: jump }),
         /** ⭐ 弹回上一屏时，swiper 也要跟着跳回去（否则界面停在那块空占位屏上） */
         ...(bounce ? { swiperJump: at } : {}),
@@ -1565,8 +1560,7 @@ Component({
       if (recording) {
         this.startRecording()
       } else {
-        const rec = this.selectComponent('#rec') as { requestStop?: () => void } | null
-        rec?.requestStop?.()
+        this.micOf()?.stop()
       }
     },
 
@@ -2069,7 +2063,7 @@ Component({
     noop() {},
 
     /**
-     * ⭐ **开始录音**（麦克风 / 波形 / 静音自停都在 `components/recorder` 里）。
+     * ⭐ **开始录音**（麦克风 / VAD / 静音自停都在 `lib/audio/mic-recorder.ts` 里）。
      * ⚠️ 录音是纯本地动作 ⇒ 不做任何登录 / 能量拦截（唯一拦截点在外部提交那一步）。
      */
     startRecording(): void {
@@ -2115,6 +2109,33 @@ Component({
       this.startRecording()
     },
 
+    /** 当前实例的录音管线（WeakMap，不进 data） */
+    micOf(): MicRecorder | null {
+      return micByInstance.get(this as unknown as object) ?? null
+    },
+
+    /** 开始一次录音：先丢掉上一轮，再建管线；回调直接喂现有的 onRecorder* 方法 */
+    startMic(): void {
+      this.disposeMic()
+      const mic = createMicRecorder({
+        wordCount: this.data.activeWords,
+        stdDurationMs: this.data.activeStdMs,
+        onStarted: () => this.onRecorderStarted(),
+        onLevel: (v) => this.onRecLevel({ detail: { v } } as never),
+        onDone: (r) => this.onRecorderDone({ detail: r } as never),
+        onFail: (message) => this.onRecorderFail({ detail: { message } } as never),
+      })
+      micByInstance.set(this as unknown as object, mic)
+      mic.start()
+    },
+
+    /** 丢掉当前录音（关面板 / 离开这一屏 / 卸载）—— 不触发 done */
+    disposeMic(): void {
+      const key = this as unknown as object
+      micByInstance.get(key)?.dispose()
+      micByInstance.delete(key)
+    },
+
     /** 录音真正开始（麦克风已开）⇒ 刷新计时起点 */
     onRecorderStarted(): void {
       this.data.scratch.recordingPending = false
@@ -2140,6 +2161,7 @@ Component({
       }>,
     ): void {
       this.stopRecTimer()
+      this.disposeMic()
       const audioPath = String(e.detail?.audioPath ?? '')
       const durationMs = Number(e.detail?.durationMs) || 0
       if (!audioPath) {
@@ -2153,7 +2175,6 @@ Component({
         peakRms: Number(e.detail?.peakRms) || 0,
       }
       this.setData({
-        recorderVisible: false,
         voiceSrc: audioPath,
         voiceDurMs: durationMs,
         recTimeText: mmss(durationMs),
@@ -2177,8 +2198,9 @@ Component({
     /** 录音失败 ⇒ 复位并报 `error`（stage='record'） */
     onRecorderFail(e: WechatMiniprogram.CustomEvent<{ message?: string }>): void {
       this.stopRecTimer()
+      this.disposeMic()
       this.data.scratch.recordingPending = false
-      this.setData({ recorderVisible: false, recLevel: 0 })
+      this.setData({ recLevel: 0 })
       this.emitStateChange({
         kind: 'error',
         articleId: this.data.scratch.item?.articleId ?? '',
@@ -2189,15 +2211,15 @@ Component({
 
     /** 结束录音（手动） */
     onRecStop(): void {
-      const rec = this.selectComponent('#rec') as { requestStop?: () => void } | null
-      rec?.requestStop?.()
+      this.micOf()?.stop()
     },
 
     /** 已录态：× 删除这一段录音 */
     onRecDiscard(): void {
+      this.disposeMic()
       this.clearRecording()
       this.stopRecTimer()
-      this.setData({ recorderVisible: false, recTimeText: '00:00', recLevel: 0, voiceSrc: '', voiceDurMs: 0 })
+      this.setData({ recTimeText: '00:00', recLevel: 0, voiceSrc: '', voiceDurMs: 0 })
       const info = this.data.scratch.item
       this.emitStateChange({ kind: 'recordCancel', articleId: info?.articleId ?? '' })
       this.emitStateChange({
@@ -2209,8 +2231,9 @@ Component({
 
     /** 已录态：↺ 重录（丢掉这一段直接开新的一次） */
     onRecRedo(): void {
+      this.disposeMic()
       this.clearRecording()
-      this.setData({ recorderVisible: false, voiceSrc: '', voiceDurMs: 0 })
+      this.setData({ voiceSrc: '', voiceDurMs: 0 })
       this.startRecording()
     },
 

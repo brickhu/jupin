@@ -80,7 +80,7 @@ export function dialogClasses(position: unknown, full?: unknown): DialogClasses 
   /**
    * ⭐ 铺满整屏（prd §7.1 的整页录音态）：宽度/高度/圆角/内边距全部由 `.ud-panel-full` 接管。
    * ⚠️ 必须走这里，**不能用外部类**（`panel-class`）—— 外部类的样式要由父组件的 WXSS 提供，
-   *    而父组件（recorder）的样式**进不了** ui-dialog 的样式隔离；实测表现就是"类名挂上了、
+   *    而父组件的样式**进不了** ui-dialog 的样式隔离；实测表现就是"类名挂上了、
    *    一点没生效"（面板还是 390 宽的居中卡）。
    */
   const mode = full === true ? 'ud-panel-full' : center ? 'ud-panel-center' : 'ud-panel-bottom'

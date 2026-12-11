@@ -268,11 +268,6 @@
     <text class="audio-fail-btn">重试</text>
   </view>
 
-  <!-- ⭐ 录音采集：chrome=false ⇒ 不画自己的面板，四态 UI 在组件里（交互本体，允许保留） -->
-  <recorder id="rec" visible="{{recorderVisible}}" sentence="{{activeText}}" words="{{recWords}}"
-            stdDurationMs="{{activeStdMs}}" wordCount="{{activeWords}}" chrome="{{false}}"
-            bind:done="onRecorderDone" bind:fail="onRecorderFail" bind:started="onRecorderStarted" bind:level="onRecLevel" />
-
   <!-- ⭐ 录音→检测四态的底部操作区 -->
   <view wx:if="{{phase !== 'idle'}}" class="rc-bottom">
     <block wx:if="{{phase === 'recording'}}">

@@ -143,7 +143,7 @@ type PlayerEvent =
 | 滑屏手势与位移动画 | 交互本体 |
 | 渲染（句子 / 底部三态 / 录音界面 / pb 界面） | 交互本体 |
 | `InnerAudioContext` 播放引擎 | 交互本体（音频输出） |
-| 录音采集（`recorder`） | 交互本体 |
+| 录音采集（`lib/audio/mic-recorder.ts`） | 交互本体 |
 | 由播放进度推算逐词下标（`activeWord` 不传时） | 渲染需要 |
 | 状态机**镜像**（props.state 变化时做对应入场/出场动画） | 交互表现 |
 | 主题过渡动画（loading → theme） | 交互表现 |
