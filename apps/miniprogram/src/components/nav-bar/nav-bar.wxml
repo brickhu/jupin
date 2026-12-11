@@ -5,27 +5,27 @@
   ⚠️ 它是**固定定位的浮层**，不占文档流：页面必须自己让出 navPadTop() 那么高，
      否则内容会被压在它下面（见 lib/nav.ts 的说明）。
 
-  ⚠️ 不要在 .nv-root 上加 transform / filter / will-change：
+  ⚠️ 不要加 transform / filter / will-change：
      那会让它成为「包含块」，里面那个 position:fixed 的用户面板就再也盖不住整屏了。
 
   ⚠️ 右侧那段留白不是装饰：胶囊按钮（···⊙）是微信画在我们这一层之上的，
      我们既碰不到它也藏不掉它，只能让开同样的宽度 —— 标题才是**真正**居中的。
 -->
-<view class="nv-root {{solid ? 'nv-root-solid' : ''}}"
+<view class="fixed top-0 left-0 right-0 z-[100] box-content text-page-on border-b-[1rpx] border-b-solid {{solid ? 'bg-page border-b-[color:var(--tk-line)]' : 'bg-[rgba(255,255,255,0)] border-b-[rgba(255,255,255,0)]'}}"
       style="padding-top:{{statusBarHeight}}px;height:{{barHeight}}px;opacity:{{opacity}};transition:{{anim ? 'opacity 220ms ease' : 'none'}};{{fg ? 'color:' + fg + ';' : ''}}">
   <!--
     -- 给改代码的人 --
     状态栏那一条的透明命中区：双击 = 回到最新（首页用；见 nav-bar.ts 的 onBarBlankTap）。
     ⚠️ 只覆盖状态栏高度，不挡下面的头像 / 标题。
   -->
-  <view class="nv-status-hit" style="height:{{statusBarHeight}}px" catchtap="onBarBlankTap"></view>
-  <view class="nv-row">
+  <view class="absolute top-0 left-0 right-0 z-[1]" style="height:{{statusBarHeight}}px" catchtap="onBarBlankTap"></view>
+  <view class="flex items-center h-full">
     <!--
       -- 给改代码的人 --
       leaveDisabled = 确认请求在飞：左侧压暗且不响应（见 nav-bar.ts 的同名属性）。
     -->
-    <view class="nv-side {{leaveDisabled ? 'nv-side-off' : ''}}" style="width:{{sideWidth}}px;"
-          bindtap="onLeftTap" hover-class="{{leaveDisabled ? 'none' : 'nv-hover'}}">
+    <view class="flex items-center flex-none pl-3 box-border {{leaveDisabled ? 'opacity-35' : ''}}" style="width:{{sideWidth}}px;"
+          bindtap="onLeftTap" hover-class="{{leaveDisabled ? 'none' : 'opacity-55'}}">
       <!--
         ⭐ 首页这一格：还没加入时是「加入」按钮，加入之后是头像。
 
@@ -40,42 +40,39 @@
                · 有记录                  → 头像
              ⚠️⚠️ unknown 绝不能画成「加入」：那等于告诉一个有记录的人"你还没加入"
                 （他会以为账号没了）。点它是重试一次身份确认。 -->
-        <view wx:if="{{sessionPending}}" class="nv-spinner"></view>
+        <view wx:if="{{sessionPending}}" class="w-32 h-32 border-[4rpx] border-solid border-surface-strong border-t-accent rounded-full animate-nv-spin"></view>
         <block wx:elif="{{joined}}">
-          <view class="nv-ava-wrap">
-            <!-- ⭐ 头像外圈 = 能量余额（环形进度条） -->
-            <!-- ⭐ 能量环：24 个绝对定位点（canvas / SVG / conic 在真机上都不稳） -->
-            <!-- ⭐ 能量环：SVG data URI（之前那个黑色环，只换颜色） -->
-            <image wx:if="{{ringSrc}}" class="nv-ring-img" src="{{ringSrc}}" mode="aspectFit" />
-            <image class="nv-avatar" src="{{avatarSrc}}" mode="aspectFill"></image>
+          <view class="relative w-72 h-72 flex items-center justify-center flex-none">
+            <!-- ⭐ 头像外圈 = 能量余额（SVG data URI，见 lib/ring.ts） -->
+            <image wx:if="{{ringSrc}}" class="absolute left-0 top-0 w-72 h-72 z-[2]" src="{{ringSrc}}" mode="aspectFit" />
+            <image class="w-60 h-60 rounded-full bg-[color:var(--tk-accent-soft)] overflow-hidden relative z-[1]" src="{{avatarSrc}}" mode="aspectFill"></image>
           </view>
           <!--
             ⭐ 连胜：图标 + 天数（用户 2026-12-06）
-              · 今天还没参与 ⇒ 灰色火焰；参与后 ⇒ 彩色火焰（nv-fire-on）；
+              · 今天还没参与 ⇒ 灰色火焰；参与后 ⇒ 彩色火焰；
               · 天数只在天数 > 0 时显示。
           -->
-          <view wx:if="{{streakDays > 0}}" class="nv-streak">
-            <ui-icon name="local:fire" class="nv-fire {{streakDone ? 'nv-fire-on' : ''}}" />
-            <text class="nv-streak-n">{{streakDays}}</text>
+          <view wx:if="{{streakDays > 0}}" class="flex items-center gap-[6rpx] ml-1 text-24rpx text-page-on whitespace-nowrap">
+            <ui-icon name="local:fire" class="w-[26rpx] h-[26rpx] text-28rpx flex-none {{streakDone ? 'text-streak' : 'text-neutral-500'}}" />
+            <text class="leading-none">{{streakDays}}</text>
           </view>
         </block>
-        <view wx:elif="{{sessionUnknown}}" class="nv-login" style="{{loginStyle}}">{{joinBusy ? '连接中' : '重新连接'}}</view>
-        <view wx:else class="nv-login" style="{{loginStyle}}">{{joinBusy ? '加入中' : '加入'}}</view>
+        <view wx:elif="{{sessionUnknown}}" class="flex items-center justify-center h-60 px-3 rounded-full bg-page border-2 border-solid border-current text-page-on box-border text-24rpx font-medium" style="{{loginStyle}}">{{joinBusy ? '连接中' : '重新连接'}}</view>
+        <view wx:else class="flex items-center justify-center h-60 px-3 rounded-full bg-page border-2 border-solid border-current text-page-on box-border text-24rpx font-medium" style="{{loginStyle}}">{{joinBusy ? '加入中' : '加入'}}</view>
       </block>
-      <ui-icon wx:elif="{{leftMode === 'home'}}" class="nv-glyph" name="mdi:home" />
-      <ui-icon wx:else class="nv-glyph nv-glyph-back" name="local:arrow-left" />
+      <ui-icon wx:elif="{{leftMode === 'home'}}" class="text-40rpx leading-none opacity-80" name="mdi:home" />
+      <ui-icon wx:else class="text-44rpx leading-none opacity-60" name="local:arrow-left" />
     </view>
 
-    <view class="nv-title-wrap" style="{{titleStyle}}" bindtap="onTitleTap">
-      <text class="nv-title">{{title}}</text>
-      <ui-icon wx:if="{{dropdown}}" class="nv-search" name="local:search" />
+    <view class="flex-1 flex items-center justify-center overflow-hidden text-32rpx transition-colors duration-[280ms]" style="{{titleStyle}}" bindtap="onTitleTap">
+      <text class="text-32rpx font-semibold truncate">{{title}}</text>
+      <ui-icon wx:if="{{dropdown}}" class="flex-none ml-1 text-[1em] text-page-on" name="local:search" />
     </view>
 
     <!-- 右侧留白：与左侧等宽，同时兼作双击「回到最新」的命中区 -->
-    <view class="nv-side" style="width:{{sideWidth}}px;" bindtap="onBarBlankTap"></view>
+    <view class="flex items-center flex-none pl-3 box-border" style="width:{{sideWidth}}px;" bindtap="onBarBlankTap"></view>
   </view>
 </view>
 
 <!-- ⭐ 全局用户面板 —— 挂在导航栏里，于是**每一页**都能从左上角拉开它 -->
 <user-sheet show="{{sheetOpen}}" bind:close="onSheetClose" />
-

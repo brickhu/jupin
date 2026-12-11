@@ -348,7 +348,8 @@ export default {
         '@keyframes bo-spin{to{transform:rotate(360deg)}}' +
         '@keyframes sk-shimmer{0%{background-position:100% 50%}100%{background-position:0 50%}}' +
         '@keyframes rc-pulse{0%,100%{opacity:1}50%{opacity:.25}}' +
-        '@keyframes uv-blink{0%,100%{opacity:1}50%{opacity:.2}}',
+        '@keyframes uv-blink{0%,100%{opacity:1}50%{opacity:.2}}' +
+        '@keyframes nv-spin{to{transform:rotate(360deg)}}',
     },
   ],
 
@@ -363,6 +364,7 @@ export default {
     })],
     [/^animate-rc-pulse$/, () => ({ animation: 'rc-pulse 1.1s ease-in-out infinite' })],
     [/^animate-uv-blink$/, () => ({ animation: 'uv-blink 0.9s steps(2, start) infinite' })],
+    [/^animate-nv-spin$/, () => ({ animation: 'nv-spin 0.7s linear infinite' })],
     // 数字等宽：分数/时长要用，preset 没带这一条
     [/^tabular-nums$/, () => ({ 'font-variant-numeric': 'tabular-nums' })],
     // 句库衬线字体（首页句子 / 扫码回流弹层）
