@@ -18,8 +18,10 @@ Component({
     links: { type: Array, value: [] as boolean[] },
     variants: { type: Array, value: [] as string[] },
     recording: { type: Boolean, value: false },
-    /** 整句的词块点击开关（false ⇒ 词块不拦、不抛 itemtap） */
+    /** 整句的词块点击开关（false ⇒ 不抛 itemtap；长按不受影响） */
     tappable: { type: Boolean, value: true },
+    /** 整句的词块长按开关（false ⇒ 不抛 itemlongpress） */
+    longpressable: { type: Boolean, value: true },
     activeWord: { type: Number, value: -1 },
     popWord: { type: Number, value: -1 },
     fontRpx: { type: Number, value: 32 },

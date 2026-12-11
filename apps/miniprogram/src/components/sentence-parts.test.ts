@@ -37,11 +37,15 @@ describe('sentence-item', () => {
     expect(ITEM_WXML).toContain('text-success')
   })
 
-  it('⭐ 词块点击可关闭，且 detail 带 index + text', () => {
+  it('⭐ 点击/长按是两个独立开关，detail 都带 index + text', () => {
     expect(ITEM_TS).toContain('tappable')
+    expect(ITEM_TS).toContain('longpressable')
     expect(ITEM_TS).toContain("triggerEvent('tap', { index: this.data.index, text: this.data.text })")
+    expect(ITEM_TS).toContain("triggerEvent('longpress', { index: this.data.index, text: this.data.text })")
     expect(SENTENCE_TS).toContain('tappable')
-    expect(ITEM_WXML).toContain("tappable ? '' : 'pointer-events-none'")
+    expect(SENTENCE_TS).toContain('longpressable')
+    // 关闭点击不能顺手把长按也关了（pointer-events-none 会）
+    expect(ITEM_WXML).not.toContain('pointer-events-none')
   })
 
   it('⭐ 词块颜色变化要有过渡（黑→红/黄/绿不瞬切）', () => {

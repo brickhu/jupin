@@ -19,8 +19,10 @@ Component({
     text: { type: String, value: '' },
     syllables: { type: Array, value: [] as { pre: string; lead: string; rest: string }[] },
     index: { type: Number, value: 0 },
-    /** 关闭词块点击（true 时 catchtap 不吞事件，点按穿透给父级句子） */
+    /** 关闭词块点击回调（不影响长按） */
     tappable: { type: Boolean, value: true },
+    /** 关闭词块长按回调（浏览页的词面板走这个） */
+    longpressable: { type: Boolean, value: true },
     dim: { type: Boolean, value: false },
     pop: { type: Boolean, value: false },
   },
@@ -31,7 +33,8 @@ Component({
       this.triggerEvent('tap', { index: this.data.index, text: this.data.text })
     },
     onLong(): void {
-      this.triggerEvent('longpress', { index: this.data.index })
+      if (!this.data.longpressable) return
+      this.triggerEvent('longpress', { index: this.data.index, text: this.data.text })
     },
   },
 })
