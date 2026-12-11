@@ -21,47 +21,47 @@
   <view class="flex items-center justify-between h-112 px-4">
     <text class="text-30rpx text-page-on flex-none">头像</text>
     <button class="pf-avatar w-88 h-88 flex-none" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar">
-      <image wx:if="{{avatarSrc}}" class="flex items-center justify-center w-88 h-88 rounded-full bg-tint-indigo" src="{{avatarSrc}}" mode="aspectFill" />
-      <view wx:else class="flex items-center justify-center w-88 h-88 rounded-full bg-tint-indigo">
+      <image wx:if="{{avatarSrc}}" class="flex items-center justify-center w-88 h-88 rounded-full bg-[#EEECFD]" src="{{avatarSrc}}" mode="aspectFill" />
+      <view wx:else class="flex items-center justify-center w-88 h-88 rounded-full bg-[#EEECFD]">
         <text class="text-36rpx text-accent leading-[1]">＋</text>
       </view>
     </button>
   </view>
 
-  <view class="h-[1rpx] bg-neutral-100 ml-4"></view>
+  <view class="h-[1rpx] bg-line ml-4"></view>
 
   <!-- 昵称：type="nickname" 会让微信把他的昵称挂在键盘上方，一点就填 -->
   <view class="flex items-center justify-between h-112 px-4">
     <text class="text-30rpx text-page-on flex-none">昵称</text>
-    <input class="flex-1 ml-3 h-88 text-32rpx text-neutral-900 text-right" type="nickname" maxlength="32"
-           placeholder="填写昵称" placeholder-style="color:var(--tk-neutral-300, #B9B9C0)"
+    <input class="flex-1 ml-3 h-88 text-32rpx text-page-on text-right" type="nickname" maxlength="32"
+           placeholder="填写昵称" placeholder-style="color:var(--tk-page-on-50, rgba(19,19,17,0.5))"
            focus="{{focusNickname}}" value="{{nickname}}"
            bindinput="onNickname" bindblur="onNickname" />
   </view>
 
   <!-- ⭐ 以下三行只有「修改资料」页显示（full=true）—— 加入页只要昵称 + 头像 -->
   <block wx:if="{{full}}">
-    <view class="h-[1rpx] bg-neutral-100 ml-4"></view>
+    <view class="h-[1rpx] bg-line ml-4"></view>
     <view class="flex items-center justify-between h-112 px-4">
       <text class="text-30rpx text-page-on flex-none">性别</text>
       <picker class="flex-1 ml-3" mode="selector" range="{{genderOptions}}" value="{{genderIndex}}" bindchange="onGender">
-        <view class="h-88 leading-[88rpx] text-32rpx text-neutral-900 text-right {{genderIndex === 0 ? 'text-neutral-300' : ''}}">{{genderLabel}}</view>
+        <view class="h-88 leading-[88rpx] text-32rpx text-page-on text-right {{genderIndex === 0 ? 'opacity-40' : ''}}">{{genderLabel}}</view>
       </picker>
     </view>
 
-    <view class="h-[1rpx] bg-neutral-100 ml-4"></view>
+    <view class="h-[1rpx] bg-line ml-4"></view>
     <view class="flex items-center justify-between h-112 px-4">
       <text class="text-30rpx text-page-on flex-none">年龄</text>
-      <input class="flex-1 ml-3 h-88 text-32rpx text-neutral-900 text-right" type="number" maxlength="3"
-             placeholder="6–120（选填）" placeholder-style="color:var(--tk-neutral-300, #B9B9C0)"
+      <input class="flex-1 ml-3 h-88 text-32rpx text-page-on text-right" type="number" maxlength="3"
+             placeholder="6–120（选填）" placeholder-style="color:var(--tk-page-on-50, rgba(19,19,17,0.5))"
              value="{{ageText}}" bindinput="onAge" />
     </view>
 
-    <view class="h-[1rpx] bg-neutral-100 ml-4"></view>
+    <view class="h-[1rpx] bg-line ml-4"></view>
     <view class="pt-3 px-4 pb-4">
       <text class="text-30rpx text-page-on flex-none block mb-2">简介</text>
-      <textarea class="w-full min-h-120 text-32rpx text-neutral-900 leading-[1.6]" maxlength="200" auto-height
-                placeholder="介绍一下自己（选填）" placeholder-style="color:var(--tk-neutral-300, #B9B9C0)"
+      <textarea class="w-full min-h-120 text-32rpx text-page-on leading-[1.6]" maxlength="200" auto-height
+                placeholder="介绍一下自己（选填）" placeholder-style="color:var(--tk-page-on-50, rgba(19,19,17,0.5))"
                 value="{{bio}}" bindinput="onBio" />
     </view>
   </block>

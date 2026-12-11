@@ -14,9 +14,8 @@ import { describe, expect, it } from 'vitest'
  * ⚠️ 仍**不**要求 width / height / line-height / transform 这些一次性几何值走 token：
  *    它们不是间距刻度，套进来只会制造假语义。
  *
- * ⚠️ 颜色分两层守：主题语义色（page/surface/primary/accent/…）和**已 token 化的固定设计色**
- *    （奖牌 / 分数 / 录音态 / 浅色底 / 灰阶）。它们现在都进 `TOKEN_HEX`，写死就会红。
- *    ⚠️ 掩码用的纯黑 `#000` 不在名单里：那是 alpha 遮罩的停点，不是设计色。
+ * ⚠️ 只守**主题语义色**：奖牌 / 分数 / 录音态 / 浅色底 / 灰阶是固定设计色，
+ *    不再为它们造 token（主题做减法），组件里直接写 hex 是允许的。
  *
  * ⚠️ 读源码先剥注释、再剥 `var(...)`：
  *    - 注释里会举例子（写 `#21b99b` 说明"这是 success"），不剥会误报；
@@ -33,7 +32,8 @@ const SPACE_SCALE = new Set([8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104,
 
 /** 已 token 化的色值（与 uno.config.mjs 的 rawTheme 一致；写死即违规） */
 const TOKEN_HEX = new Set([
-  // 主题语义色
+  // 只守**原有主题语义色**；固定设计色（奖牌/分数/录音态/浅色底/灰阶）不再造 token，
+  // 它们在各自组件里直接写 hex —— 主题保持精简，不为一次性色值加变量。
   '#21b99b', // success
   '#ef7203', // accent
   '#2b142c', // primary
@@ -43,33 +43,7 @@ const TOKEN_HEX = new Set([
   '#fbca58', // warning
   '#ff4c4c', // error
   '#f1eef1', // page.on（暗色）
-  '#ffffff', // on / on-dark
-  // 固定设计色
-  '#17c3a2', // medal-1
-  '#7b5cff', // medal-2
-  '#ef8f1f', // medal-3
-  '#f59e0b', // score-warn
-  '#ef9a3a', // score-bar
-  '#fcc139', // score-ring
-  '#ef4444', // record-red
-  '#2fbf71', // record-green
-  '#1f8f52', // record-green-text
-  '#ff9f1f', // streak
-  '#fef3c7', // tint-amber
-  '#fde68a', // tint-amber-strong
-  '#78350f', // tint-amber-deep
-  '#fbe5ce', // tint-orange
-  '#bae6fd', // tint-sky
-  '#0c4a6e', // tint-sky-deep
-  '#eeecfd', // tint-indigo
-  '#f7f7f8', // neutral-50
-  '#f0f0f0', // neutral-100
-  '#cccccc', // neutral-200
-  '#c8c8cc', // neutral-250
-  '#b9b9c0', // neutral-300
-  '#9a9aa2', // neutral-450
-  '#9c9c9c', // neutral-500
-  '#111111', // neutral-900
+  '#ffffff', // on
 ])
 
 function walk(dir: string, out: string[] = []): string[] {

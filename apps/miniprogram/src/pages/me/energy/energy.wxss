@@ -16,5 +16,5 @@
  *    与连战日历那段手写颜色的理由相同。
  */
 .energy-sandbox {
-  background: var(--tk-tint-amber, #FEF3C7); /* amber-100 */
+  background: #FEF3C7; /* amber-100 */
 }

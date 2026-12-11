@@ -53,7 +53,7 @@
               · 天数只在天数 > 0 时显示。
           -->
           <view wx:if="{{streakDays > 0}}" class="flex items-center gap-[6rpx] ml-1 text-24rpx text-page-on whitespace-nowrap">
-            <ui-icon name="local:fire" class="w-[26rpx] h-[26rpx] text-28rpx flex-none {{streakDone ? 'text-streak' : 'text-neutral-500'}}" />
+            <ui-icon name="local:fire" class="w-[26rpx] h-[26rpx] text-28rpx flex-none {{streakDone ? 'text-accent-strong' : 'text-page-on opacity-40'}}" />
             <text class="leading-none">{{streakDays}}</text>
           </view>
         </block>
