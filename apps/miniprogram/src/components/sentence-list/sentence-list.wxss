@@ -2,22 +2,14 @@
  * ⭐ 句子列表（无限滚动）的外壳样式。
  *
  * ⚠️ 卡片 / 骨架 / 状态块全部用 UnoCSS 工具类（.json 里 styleIsolation: apply-shared
- *    才能让它们生效），这里只留工具类表达不了的一条：宿主自身是块级。
+ *    才能让它们生效）。这里只留两条工具类表达不了的：
+ *    ① 宿主自身是块级（例外③ :host）；② 底部安全区双声明（例外④）。
  *
  * ⚠️ 不要在这里出现 backdrop-filter / color-mix / float / em / currentColor：
  *    这一份 WXML/WXSS 要同时跑 WebView 与 Skyline（标签浏览页开 Skyline）。
  */
 :host {
   display: block;
-}
-
-/**
- * ⭐ 列表的左右内边距（24rpx）—— 放在 scroll-view 的**内层**，不写在 scroll-view 上。
- *    ⚠️ Skyline 的 scroll-view（type="list"）上 padding 不可靠：写在那里卡片照样贴边。
- */
-.sl-pad {
-  padding: 0 var(--tk-space-3, 24rpx);
-  box-sizing: border-box;
 }
 
 /**

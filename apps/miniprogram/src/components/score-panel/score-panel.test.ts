@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 const WXML = readFileSync(new URL('./score-panel.wxml', import.meta.url), 'utf-8')
-const WXSS = readFileSync(new URL('./score-panel.wxss', import.meta.url), 'utf-8')
 const TS = readFileSync(new URL('./score-panel.ts', import.meta.url), 'utf-8')
 
 /**
@@ -16,7 +15,7 @@ const TS = readFileSync(new URL('./score-panel.ts', import.meta.url), 'utf-8')
  */
 describe('出分面板的结构（Figma 588:1791 / 588:1814）', () => {
   it('⭐⭐ 五个分项是**色块**，不是进度条', () => {
-    expect(WXML.includes('sp-part'), '找不到分项色块').toBe(true)
+    expect(WXML.includes('bg-tint-orange'), '找不到分项色块').toBe(true)
     // 反向：不许再出现"按百分比撑宽的进度条"
     expect(/width:\{\{item\.pct\}\}%/.test(WXML), '又出现了进度条 ⇒ 稿里是色块').toBe(false)
     expect(WXML.includes('barCls'), '还在用进度条的颜色类').toBe(false)
@@ -24,22 +23,25 @@ describe('出分面板的结构（Figma 588:1791 / 588:1814）', () => {
 
   it('⭐ 两态共用同一套分项（更新/保留都画五个块）', () => {
     // 分项块只允许出现一次（不在 wx:if 的分支里各写一份）
-    const n = (WXML.match(/class="sp-part"/g) ?? []).length
+    const n = (WXML.match(/wx:for="\{\{dims\}\}"/g) ?? []).length
     expect(n, '分项块被写了两份 ⇒ 两态会漂').toBe(1)
   })
 
   it('⭐ 分数 20px/400 + success 色（稿 #20b99a = 我们的 success）', () => {
-    const rule = /\.sp-score\s*\{([^}]*)\}/.exec(WXSS)?.[1] ?? ''
-    expect(/font-size:\s*(40rpx|var\(--tk-font-xl)/.test(rule), '分数不是稿里的 20px').toBe(true)
-    expect(rule.includes('var(--tk-success'), '分数不是 success 色').toBe(true)
+    const cls = /<text class="([^"]*text-success[^"]*)">\{\{scoreText\}\}<\/text>/.exec(WXML)?.[1] ?? ''
+    expect(cls, '找不到分数那一行').not.toBe('')
+    expect(cls).toContain('text-40rpx')
+    expect(cls).toContain('text-success')
     // ⚠️ 两态**都是绿的** —— 稿里"保留"那态不是橙色
-    expect(WXSS.includes('text-warn') || TS.includes('text-warn'), '又给"保留"上了橙色（稿里两态都是绿的）').toBe(false)
+    expect(WXML.includes('text-warn') || TS.includes('text-warn'), '又给"保留"上了橙色（稿里两态都是绿的）').toBe(false)
   })
 
   it('⭐ 战绩胶囊就是「确认」这一步（稿里没有单独的确认按钮）', () => {
-    const at = WXML.indexOf('sp-record')
+    const at = WXML.indexOf('onConfirm')
     const tag = WXML.slice(WXML.lastIndexOf('<view', at), WXML.indexOf('>', at))
     expect(tag.includes('bindtap="onConfirm"'), '战绩胶囊没接确认 ⇒ 出分面板没有结算出口').toBe(true)
+    expect(tag).toContain('bg-primary')
+    expect(tag).toContain('h-80')
   })
 
   it('⭐ 句子逐词上色，且间距靠 margin（不是"词自带空格"）', () => {

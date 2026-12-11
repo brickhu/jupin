@@ -13,7 +13,7 @@
        · ⚠️ 不要写在 scroll-view 自己身上：Skyline 的 type=list 容器上 padding 不可靠
          （用户 2026-12-07 截图：卡片仍然贴边）。
   -->
-  <view class="sl-pad">
+  <view class="px-3 box-border">
 
   <!-- ① 首屏：一行都还没有、且请求在飞 ⇒ 骨架（形状与卡片一致） -->
   <block wx:if="{{loading && rows.length === 0}}">
