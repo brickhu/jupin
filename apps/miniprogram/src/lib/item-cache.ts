@@ -43,8 +43,9 @@ import * as me from './store'
  *    · v9 → v10：v9 可能写于 Abby 重生成之前 —— 声音是 Abby、timing 还是 Betty/Fish；
  *      旧 timing 拉长到 6.4s，Abby 只有 5.6s，长句会越读越落后。
  *    · v10 → v11：Donna 强制对齐补了原先等分/缺失的 timing。
+ *    · v11 → v12：dev 全库按 Donna + 共情 instruction 重建，timing 全部换过。
  */
-const META_KEY = 'jushuo.item.meta.v11'
+const META_KEY = 'jushuo.item.meta.v12'
 const STATS_KEY = 'jushuo.item.stats.v1'
 const PART_KEY = 'jushuo.item.part.v1'
 
