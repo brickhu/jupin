@@ -91,14 +91,21 @@
   mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, #000 55%, #000 100%);
 }
 
-/* 底部：分享 + 名次（固定，卡片再多也点得到）
-   ⚠️ 左右 40rpx（设计稿按钮 349px 比正文的 328px 更宽：20.5px 边距）
-   ⚠️ 高度与首页底部按钮区同一条 --dock-h（app.wxss 的 page 上） */
+/**
+ * 底部：分享 + 名次（固定，卡片再多也点得到）。
+ *
+ * ⚠️⚠️ **位置、宽度、按钮高度与首页底部按钮区完全一致**（用户 2026-12-11 定）：
+ *    · 左右 56rpx、bottom 24rpx + 安全区 —— 与 player 的 .dock / .rc-bottom 同一组数；
+ *    · 按钮高 --dock-h（app.wxss 的 page 上，唯一来源）；
+ *    · 按钮下面那行（这里是名次，首页是「滑动切句…」）的间距/行高也对齐 24rpx / 32rpx，
+ *      这样**按钮本体的上下沿**在首页和本页处在同一个位置。
+ * ⚠️ 改这里必须同步 player.wxss 的 .dock / .rc-bottom（三处不一致 = 切页面时按钮跳位）。
+ */
 .pb-bottom {
   position: fixed;
-  left: 40rpx;
-  right: 40rpx;
-  bottom: calc(36px + env(safe-area-inset-bottom));
+  left: 56rpx;
+  right: 56rpx;
+  bottom: calc(24rpx + env(safe-area-inset-bottom));
   z-index: 20;
   display: flex;
   flex-direction: column;
@@ -120,7 +127,9 @@
 .pb-share-ic { font-size: 38rpx; }
 .pb-rank {
   display: block;
-  margin-top: 16rpx;
+  /* ⚠️ 与首页 dock 的「滑动切句…」同一组间距/行高（按钮本体的位置才对得上） */
+  margin-top: 24rpx;
+  min-height: 32rpx;
   font-size: 23rpx;
   line-height: 32rpx;
   color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5));
