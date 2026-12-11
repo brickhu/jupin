@@ -18,6 +18,8 @@ Component({
     links: { type: Array, value: [] as boolean[] },
     variants: { type: Array, value: [] as string[] },
     recording: { type: Boolean, value: false },
+    /** 整句的词块点击开关（false ⇒ 词块不拦、不抛 itemtap） */
+    tappable: { type: Boolean, value: true },
     activeWord: { type: Number, value: -1 },
     popWord: { type: Number, value: -1 },
     fontRpx: { type: Number, value: 32 },

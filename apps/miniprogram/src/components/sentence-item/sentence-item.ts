@@ -19,13 +19,16 @@ Component({
     text: { type: String, value: '' },
     syllables: { type: Array, value: [] as { pre: string; lead: string; rest: string }[] },
     index: { type: Number, value: 0 },
+    /** 关闭词块点击（true 时 catchtap 不吞事件，点按穿透给父级句子） */
+    tappable: { type: Boolean, value: true },
     dim: { type: Boolean, value: false },
     pop: { type: Boolean, value: false },
   },
 
   methods: {
     onTap(): void {
-      this.triggerEvent('tap', { index: this.data.index })
+      if (!this.data.tappable) return
+      this.triggerEvent('tap', { index: this.data.index, text: this.data.text })
     },
     onLong(): void {
       this.triggerEvent('longpress', { index: this.data.index })

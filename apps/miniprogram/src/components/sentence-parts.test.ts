@@ -37,6 +37,13 @@ describe('sentence-item', () => {
     expect(ITEM_WXML).toContain('text-success')
   })
 
+  it('⭐ 词块点击可关闭，且 detail 带 index + text', () => {
+    expect(ITEM_TS).toContain('tappable')
+    expect(ITEM_TS).toContain("triggerEvent('tap', { index: this.data.index, text: this.data.text })")
+    expect(SENTENCE_TS).toContain('tappable')
+    expect(ITEM_WXML).toContain("tappable ? '' : 'pointer-events-none'")
+  })
+
   it('⭐ 词块颜色变化要有过渡（黑→红/黄/绿不瞬切）', () => {
     expect(ITEM_WXML).toContain('transition-[opacity,transform,color]')
   })
