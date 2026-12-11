@@ -90,16 +90,7 @@ const rawTheme = {
         on: '#FFFFFF', // 反色
       }, // 整个APP中的成功色，主要用于成功提示、成功状态等
 
-      brand: '#4f46e5', // 废弃，用accent替代
-      ok: '#16a34a', // 废弃，用success替代
-      warn: '#f59e0b', // 废弃，用warning替代
-      bad: '#dc2626', // 废弃，用error替代
 
-
-      ink: '#111', // 废弃，用page.on替代
-      body: '#333', // 废弃，普通卡片底色用surface.DEFAULT，表面文字用surface.on
-      muted: '#666', // 废弃，普通文字用page.on，或surface.on 添加透明度替代
-      faint: '#999', // 废弃
 
       // ---- 面 ----
       page: {
@@ -110,8 +101,6 @@ const rawTheme = {
           dark: '#F1EEF1', // 页面上的通用文字色（暗）
         },
       }, // 页面底色 + 页面上的通用文字色（浅 / 暗各一套）
-      line: '#f0f0f0', // 废弃，普通卡片边框用surface.strong，或surface.on 添加透明度替代
-      cardline: '#cccccc', // 废弃，普通卡片边框用surface.strong，或surface.on 添加透明度替代
     },
     spacing: {
       none: '0rpx',
@@ -125,54 +114,21 @@ const rawTheme = {
       '4xl': '128rpx',
       '5xl': '144rpx',
       '6xl': '160rpx',
-      /**
-       * ⭐ 8rpx 网格的数字键（1 单位 = 8rpx）。
-       * ⚠️ **不写独立 rpx 魔数**：一律用上面的基础变量 + calc 派生，
-       *    改刻度只改一处（用户 2026-12-12 定）。
-       */
-      1: 'var(--tk-space-xs)',
-      2: 'var(--tk-space-sm)',
-      3: 'calc(var(--tk-space-sm) + var(--tk-space-xs))',
-      4: 'var(--tk-space-md)',
-      5: 'calc(var(--tk-space-md) + var(--tk-space-xs))',
-      6: 'var(--tk-space-lg)',
-      7: 'calc(var(--tk-space-lg) + var(--tk-space-xs))',
-      8: 'var(--tk-space-xl)',
-      9: 'calc(var(--tk-space-xl) + var(--tk-space-xs))',
-      10: 'var(--tk-space-2xl)',
-      11: 'calc(var(--tk-space-2xl) + var(--tk-space-xs))',
-      12: 'var(--tk-space-3xl)',
-      13: 'calc(var(--tk-space-3xl) + var(--tk-space-xs))',
-      14: 'calc(var(--tk-space-4xl) - var(--tk-space-sm))',
-      15: 'calc(var(--tk-space-4xl) - var(--tk-space-xs))',
-      16: 'var(--tk-space-4xl)',
-      17: 'calc(var(--tk-space-5xl) - var(--tk-space-xs))',
-      18: 'var(--tk-space-5xl)',
-      19: 'calc(var(--tk-space-6xl) - var(--tk-space-xs))',
-      20: 'var(--tk-space-6xl)',
+
     },
     fontSize: {
-      // 正文 4rpx 网格；2xs / 2xl+ 是设计稿里的大字号 / 极小字号
-      /* ⚠️ 扩展字号同样用基础变量 + calc 派生，不写独立 rpx */
-      '2xs': ['calc(var(--tk-font-xs) - var(--tk-space-xs) / 2)', { lineHeight: '28rpx' }],
+      // 正文 4rpx 网格（只有这五档；更大字号用 calc/任意值）
       xs: ['24rpx', { lineHeight: '32rpx' }],
       sm: ['28rpx', { lineHeight: '36rpx' }],
       base: ['32rpx', { lineHeight: '40rpx' }],
       lg: ['36rpx', { lineHeight: '44rpx' }],
       xl: ['40rpx', { lineHeight: '48rpx' }],
-      '2xl': ['calc(var(--tk-font-xl) + var(--tk-space-xs) / 2)', { lineHeight: '52rpx' }],
-      '3xl': ['calc(var(--tk-font-xl) + var(--tk-space-xs))', { lineHeight: '56rpx' }],
-      '4xl': ['calc(var(--tk-font-xl) + var(--tk-space-sm))', { lineHeight: '64rpx' }],
-      '5xl': ['calc(var(--tk-font-xl) + var(--tk-space-sm) + var(--tk-space-xs) / 2)', { lineHeight: '68rpx' }],
-      '6xl': ['calc(var(--tk-font-xl) + var(--tk-space-md))', { lineHeight: '80rpx' }],
-      '7xl': ['calc(var(--tk-font-base) * 3)', { lineHeight: '104rpx' }],
     },
     borderRadius: {
       none: '0rpx',
       sm: '8rpx',
       md: '20rpx',
       lg: '32rpx',
-      xl: 'calc(var(--tk-radius-md) * 2)',
       full: '9999rpx',
     },
   }
@@ -405,7 +361,7 @@ export default {
   shortcuts: {
     /* 卡片底色/边框：`bg-surface` / `border-surface-strong` 现在都是 `var(--tk-*)`，
        随 preflights 的媒体查询整组翻转，不需要在 shortcut 里特殊处理。 */
-    card: 'bg-surface rounded-2.5 border-2 border-solid border-surface-strong',
+    card: 'bg-surface rounded-md border-2 border-solid border-surface-strong',
 
     /* ⚠️ 带透明度后缀的三个组合类：变量是 hex，拼不出 alpha ⇒ 直接吃预计算变量 */
     'text-page-on_50': 'text-[color:var(--tk-page-on-50)]',

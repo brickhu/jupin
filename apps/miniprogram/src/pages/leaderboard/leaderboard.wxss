@@ -10,8 +10,8 @@
 
 /* 概要一行：上下各一道细线（与设计稿一致） */
 .lb-summary {
-  margin: var(--tk-space-xs, 8rpx) var(--tk-space-5, 40rpx) 0;
-  padding: var(--tk-space-3, 24rpx) 0;
+  margin: var(--tk-space-xs, 8rpx) calc(var(--tk-space-md) + var(--tk-space-xs)) 0;
+  padding: calc(var(--tk-space-sm) + var(--tk-space-xs)) 0;
   text-align: center;
   font-size: var(--tk-font-sm, 28rpx);
   color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5));
@@ -23,14 +23,14 @@
 .lb-list {
   flex: 1;
   min-height: 0;
-  padding: 0 var(--tk-space-5, 40rpx);
+  padding: 0 calc(var(--tk-space-md) + var(--tk-space-xs));
   box-sizing: border-box;
 }
 
 .lb-row {
   display: flex;
   align-items: center;
-  gap: var(--tk-space-3, 24rpx);
+  gap: calc(var(--tk-space-sm) + var(--tk-space-xs));
   height: 96rpx;
 }
 
@@ -92,7 +92,7 @@
 /* 我那一句（固定在底部，与列表分开） */
 .lb-foot {
   flex: none;
-  padding: var(--tk-space-3, 24rpx) var(--tk-space-5, 40rpx) calc(var(--tk-space-3, 24rpx) + env(safe-area-inset-bottom));
+  padding: calc(var(--tk-space-sm) + var(--tk-space-xs)) calc(var(--tk-space-md) + var(--tk-space-xs)) calc(calc(var(--tk-space-sm) + var(--tk-space-xs)) + env(safe-area-inset-bottom));
   text-align: center;
   font-size: var(--tk-font-sm, 28rpx);
   color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5));
@@ -105,8 +105,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--tk-space-3, 24rpx);
-  padding: 0 var(--tk-space-5, 40rpx);
+  gap: calc(var(--tk-space-sm) + var(--tk-space-xs));
+  padding: 0 calc(var(--tk-space-md) + var(--tk-space-xs));
 }
 .lb-state-t { font-size: var(--tk-font-sm, 28rpx); color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5)); text-align: center; }
 .lb-retry {

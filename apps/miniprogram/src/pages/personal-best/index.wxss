@@ -8,7 +8,7 @@
 
 /* 正文：左右 60rpx（卡片占 630rpx，与设计稿 328/390 的比例一致）；底部让开固定的分享块 */
 .pb-body {
-  padding: var(--tk-space-lg, 48rpx) var(--tk-space-8, 64rpx) 260rpx;
+  padding: var(--tk-space-lg, 48rpx) var(--tk-space-xl) 260rpx;
   box-sizing: border-box;
 }
 
@@ -17,7 +17,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--tk-space-3, 24rpx);
+  gap: calc(var(--tk-space-sm) + var(--tk-space-xs));
 }
 .pb-score {
   display: flex;
@@ -26,7 +26,7 @@
   font-variant-numeric: tabular-nums;
 }
 .pb-int {
-  font-size: var(--tk-font-7xl, 96rpx);
+  font-size: calc(var(--tk-font-base) * 3);
   line-height: 104rpx;
   font-weight: 400;
 }
@@ -45,7 +45,7 @@
   align-items: flex-end;
 }
 .pb-word {
-  font-size: var(--tk-font-3xl, 48rpx);
+  font-size: calc(var(--tk-font-xl) + var(--tk-space-xs));
   line-height: 64rpx;
   margin-right: var(--tk-space-sm, 16rpx);
 }
@@ -120,7 +120,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--tk-space-2, 16rpx);
+  gap: var(--tk-space-sm);
   font-size: var(--tk-font-sm, 28rpx);
 }
 .pb-share-hover { opacity: 0.85; }
@@ -128,7 +128,7 @@
 .pb-rank {
   display: block;
   /* ⚠️ 与首页 dock 的「滑动切句…」同一组间距/行高（按钮本体的位置才对得上） */
-  margin-top: var(--tk-space-3, 24rpx);
+  margin-top: calc(var(--tk-space-sm) + var(--tk-space-xs));
   min-height: 32rpx;
   font-size: var(--tk-font-xs, 24rpx);
   line-height: 32rpx;
@@ -137,7 +137,7 @@
 
 /* 三种状态：加载 / 失败 / 没有战绩 */
 .pb-state {
-  padding: var(--tk-space-15, 120rpx) var(--tk-space-8, 64rpx);
+  padding: calc(var(--tk-space-4xl) - var(--tk-space-xs)) var(--tk-space-xl);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -150,7 +150,7 @@
   text-align: center;
 }
 .pb-state-btn {
-  padding: var(--tk-space-sm, 16rpx) var(--tk-space-7, 56rpx);
+  padding: var(--tk-space-sm, 16rpx) calc(var(--tk-space-lg) + var(--tk-space-xs));
   border-radius: var(--tk-radius-full, 9999rpx);
   border: 2rpx solid var(--tk-page-on-50, rgba(19, 19, 17, 0.5));
   font-size: var(--tk-font-sm, 28rpx);

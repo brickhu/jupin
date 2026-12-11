@@ -6,27 +6,27 @@
   ⚠️ 价格全部来自服务端（/api/user/shop/goods），这一页一个字都不写死。
   ⚠️ 无限能量生效期内：余额显示 ♾️（截止 …），补给入口置灰、提交不扣能量（prd §7.7）。
 -->
-<view class="px-3 pb-[60rpx] bg-page min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
+<view class="px-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] pb-[60rpx] bg-page min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
 
   <!-- ⭐ 启动遮罩：身份解析完成前整页盖住（见 components/boot-overlay） -->
   <boot-overlay />
   <nav-bar id="nav" title="能量" />
 
   <!-- ⚠️ 沙箱环境要在页面上**说出来**：测试期最容易犯的错觉是「我在花钱」。 -->
-  <view class="energy-sandbox rounded-1 px-3 py-2 mb-3" wx:if="{{payEnv === 1}}">
+  <view class="energy-sandbox rounded-1 px-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] py-$tk-space-sm mb-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]" wx:if="{{payEnv === 1}}">
     <text class="text-22rpx text-warning">当前是沙箱环境（测试）—— 不会真扣钱，道具也未必真发货</text>
   </view>
 
   <!-- ── ① 余额 ───────────────────────────────────────────── -->
-  <view class="card p-5">
+  <view class="card p-[calc(var(--tk-space-md)_+_var(--tk-space-xs))]">
     <view class="flex items-center">
       <view class="flex-1 min-w-0">
         <text class="text-26rpx text-page-on_50">余额</text>
         <!-- ⭐ 无限能量：显示 ♾️ + 截止日，不再显示百分比（用户 2026-12 定） -->
-        <view class="flex items-baseline mt-1">
+        <view class="flex items-baseline mt-$tk-space-xs">
           <text class="text-72rpx font-bold text-page-on leading-[1]">{{energyText}}</text>
         </view>
-        <text class="text-22rpx text-page-on_50 block mt-2" wx:if="{{infinite}}">{{energyEndText}}</text>
+        <text class="text-22rpx text-page-on_50 block mt-$tk-space-sm" wx:if="{{infinite}}">{{energyEndText}}</text>
       </view>
       <!-- ⭐ 环是 SVG data URI（真机不渲染 conic-gradient，见 lib/ring.ts）；中间叠一个状态图标 -->
       <view class="w-[120rpx] h-[120rpx] shrink-0 relative">
@@ -37,12 +37,12 @@
       </view>
     </view>
 
-    <view class="h-[1rpx] bg-surface-strong my-4"></view>
+    <view class="h-[1rpx] bg-surface-strong my-$tk-space-md"></view>
 
     <view class="flex items-start">
       <text class="flex-1 text-24rpx text-page-on_65 leading-[1.6]" wx:if="{{!infinite}}">每次口语测评消耗 {{perChallenge}}% 的能量，每日 24 点自动恢复能量至 {{dailyFloor}}%</text>
       <text class="flex-1 text-24rpx text-page-on_65 leading-[1.6]" wx:else>无限能量生效中 —— 截止前提交口语测评不消耗能量，也不产生流水</text>
-      <view class="shrink-0 ml-2 p-1" bindtap="onHelp" hover-class="active__opacity-60">
+      <view class="shrink-0 ml-$tk-space-sm p-$tk-space-xs" bindtap="onHelp" hover-class="active__opacity-60">
         <ui-icon class="text-[36rpx] text-page-on_50" name="mdi:help-circle-outline" />
       </view>
     </view>
@@ -51,14 +51,14 @@
   <!-- ── ② 补给（不花钱的两条路）─────────────────────────────
      ⭐ 看广告 +N% 与吃饼干补满都不花钱，所以排在购买之前。
      ⚠️ 无限能量生效期内两个入口都置灰：补了也用不上，只会白看广告 / 白花饼干。 -->
-  <view class="card mt-3 px-4">
+  <view class="card mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] px-$tk-space-md">
     <!-- 看广告 -->
-    <view class="flex items-center py-4 border-b-[1rpx] border-b-solid border-b-surface-strong">
-      <view class="flex-1 min-w-0 pr-3">
+    <view class="flex items-center py-$tk-space-md border-b-[1rpx] border-b-solid border-b-surface-strong">
+      <view class="flex-1 min-w-0 pr-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">
         <text class="text-28rpx font-medium text-page-on block">看广告补给+{{adReward}}%</text>
-        <text class="text-22rpx text-page-on_50 block mt-1">{{adNote}}</text>
+        <text class="text-22rpx text-page-on_50 block mt-$tk-space-xs">{{adNote}}</text>
       </view>
-      <view class="shrink-0 px-6 py-[18rpx] rounded-full text-26rpx font-medium {{adRewarding || infinite || energy >= dailyFloor ? 'bg-surface-strong text-page-on_50' : 'bg-primary text-primary-on'}}"
+      <view class="shrink-0 px-$tk-space-lg py-[18rpx] rounded-full text-26rpx font-medium {{adRewarding || infinite || energy >= dailyFloor ? 'bg-surface-strong text-page-on_50' : 'bg-primary text-primary-on'}}"
             bindtap="onAdReward" hover-class="{{adRewarding || infinite || energy >= dailyFloor ? '' : 'active__opacity-60'}}">
         <text wx:if="{{adRewarding}}">播放中…</text>
         <text wx:elif="{{infinite}}">生效中</text>
@@ -68,14 +68,14 @@
     </view>
 
     <!-- 吃饼干 -->
-    <view class="flex items-center py-4">
-      <view class="flex-1 min-w-0 pr-3">
+    <view class="flex items-center py-$tk-space-md">
+      <view class="flex-1 min-w-0 pr-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">
         <text class="text-28rpx font-medium text-page-on block">吃饼干补给至{{dailyFloor}}%</text>
-        <text class="text-22rpx text-page-on_50 block mt-1" wx:if="{{infinite}}">无限能量生效中，无需补充</text>
-        <text class="text-22rpx text-page-on_50 block mt-1" wx:elif="{{cookieNeed > 0}}">补足当前能量条需消耗 {{cookieCost}} 块饼干</text>
-        <text class="text-22rpx text-page-on_50 block mt-1" wx:else>能量已经是满的</text>
+        <text class="text-22rpx text-page-on_50 block mt-$tk-space-xs" wx:if="{{infinite}}">无限能量生效中，无需补充</text>
+        <text class="text-22rpx text-page-on_50 block mt-$tk-space-xs" wx:elif="{{cookieNeed > 0}}">补足当前能量条需消耗 {{cookieCost}} 块饼干</text>
+        <text class="text-22rpx text-page-on_50 block mt-$tk-space-xs" wx:else>能量已经是满的</text>
       </view>
-      <view class="shrink-0 px-6 py-[18rpx] rounded-full text-26rpx font-medium {{exchanging || infinite || !cookieCanExchange ? 'bg-surface-strong text-page-on_50' : 'bg-primary text-primary-on'}}"
+      <view class="shrink-0 px-$tk-space-lg py-[18rpx] rounded-full text-26rpx font-medium {{exchanging || infinite || !cookieCanExchange ? 'bg-surface-strong text-page-on_50' : 'bg-primary text-primary-on'}}"
             bindtap="onExchange" hover-class="{{exchanging || infinite || !cookieCanExchange ? '' : 'active__opacity-60'}}">
         <text wx:if="{{exchanging}}">兑换中…</text>
         <text wx:elif="{{infinite}}">生效中</text>
@@ -87,37 +87,37 @@
   </view>
 
   <!-- ── ③ 购买无限能量包 ─────────────────────────────────── -->
-  <view class="card p-4 mt-3" wx:if="{{packs.length > 0}}">
+  <view class="card p-$tk-space-md mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]" wx:if="{{packs.length > 0}}">
     <text class="text-30rpx font-medium text-page-on block">购买无限能量包</text>
-    <text class="text-22rpx text-page-on_50 block mt-1">在无限能量包生效期内可无限次数提交口语测评</text>
-    <text class="text-22rpx text-accent block mt-1" wx:if="{{infinite}}">当前生效中 · {{energyEndText}}</text>
+    <text class="text-22rpx text-page-on_50 block mt-$tk-space-xs">在无限能量包生效期内可无限次数提交口语测评</text>
+    <text class="text-22rpx text-accent block mt-$tk-space-xs" wx:if="{{infinite}}">当前生效中 · {{energyEndText}}</text>
 
-    <view class="h-[1rpx] bg-surface-strong my-3"></view>
+    <view class="h-[1rpx] bg-surface-strong my-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]"></view>
 
-    <view class="flex items-center py-3 border-b-[1rpx] border-b-solid border-b-surface-strong"
+    <view class="flex items-center py-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] border-b-[1rpx] border-b-solid border-b-surface-strong"
           wx:for="{{packs}}" wx:key="code"
           data-code="{{item.code}}" bindtap="onBuy"
           hover-class="{{item.sellable ? 'active__opacity-60' : ''}}">
-      <view class="w-[84rpx] h-[84rpx] rounded-[22rpx] bg-warning flex items-center justify-center mr-3 shrink-0">
+      <view class="w-[84rpx] h-[84rpx] rounded-[22rpx] bg-warning flex items-center justify-center mr-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] shrink-0">
         <ui-icon class="text-[46rpx] text-white" name="mdi:infinity" />
       </view>
       <view class="flex-1 min-w-0">
         <text class="text-28rpx text-page-on block">{{item.title}}</text>
       </view>
-      <view class="shrink-0 px-5 py-[16rpx] rounded-full bg-primary text-primary-on text-26rpx font-medium {{item.sellable ? '' : 'opacity-40'}}">
+      <view class="shrink-0 px-[calc(var(--tk-space-md)_+_var(--tk-space-xs))] py-[16rpx] rounded-full bg-primary text-primary-on text-26rpx font-medium {{item.sellable ? '' : 'opacity-40'}}">
         <text wx:if="{{paying && payingCode === item.code}}">…</text>
         <text wx:else>{{item.priceText}}</text>
       </view>
     </view>
 
-    <text class="text-20rpx text-page-on_50 block mt-2">无限能量包不会自动续费；提前续费从当前截止日往后叠加</text>
+    <text class="text-20rpx text-page-on_50 block mt-$tk-space-sm">无限能量包不会自动续费；提前续费从当前截止日往后叠加</text>
   </view>
 
   <!-- ── ④ 流水 ───────────────────────────────────────────── -->
-  <view class="mt-5">
-    <text class="text-28rpx text-page-on_65 font-medium px-1">流水</text>
+  <view class="mt-[calc(var(--tk-space-md)_+_var(--tk-space-xs))]">
+    <text class="text-28rpx text-page-on_65 font-medium px-$tk-space-xs">流水</text>
 
-    <view class="flex items-center py-4 border-b-[1rpx] border-b-solid border-b-surface-strong" wx:for="{{rows}}" wx:key="id">
+    <view class="flex items-center py-$tk-space-md border-b-[1rpx] border-b-solid border-b-surface-strong" wx:for="{{rows}}" wx:key="id">
       <view class="flex-1 min-w-0">
         <text class="text-26rpx text-page-on block">{{item.label}}</text>
         <text class="text-20rpx text-page-on_50 block mt-[2rpx]">{{item.timeText}}</text>
@@ -126,15 +126,15 @@
       <text class="text-28rpx font-medium {{item.income ? 'text-success' : 'text-error'}}">{{item.deltaText}}</text>
     </view>
 
-    <view class="text-center py-3" wx:if="{{hasMore}}" bindtap="onMore" hover-class="active__opacity-60">
+    <view class="text-center py-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]" wx:if="{{hasMore}}" bindtap="onMore" hover-class="active__opacity-60">
       <text class="text-24rpx text-accent">{{loadingMore ? '加载中…' : '看更早的'}}</text>
     </view>
-    <text class="text-22rpx text-page-on_50 block text-center py-4" wx:elif="{{rows.length === 0 && !loading}}">还没有任何记录</text>
+    <text class="text-22rpx text-page-on_50 block text-center py-$tk-space-md" wx:elif="{{rows.length === 0 && !loading}}">还没有任何记录</text>
   </view>
 
   <!-- ── 连不上 ────────────────────────────────────────────── -->
-  <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-1 p-2.5 mt-3" wx:if="{{error}}">
+  <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-1 p-[calc(var(--tk-space-sm)_+_var(--tk-space-xs)/2)] mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]" wx:if="{{error}}">
     <text class="text-24rpx text-error leading-[1.6]">{{error}}</text>
-    <text class="text-24rpx text-accent ml-2" bindtap="onRetry">重试</text>
+    <text class="text-24rpx text-accent ml-$tk-space-sm" bindtap="onRetry">重试</text>
   </view>
 </view>

@@ -1,4 +1,4 @@
-<view class="px-5 pb-[60rpx] bg-page min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
+<view class="px-[calc(var(--tk-space-md)_+_var(--tk-space-xs))] pb-[60rpx] bg-page min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
 
   <!-- ⭐ 启动遮罩：身份解析完成前整页盖住（见 components/boot-overlay） -->
   <boot-overlay />
@@ -6,48 +6,48 @@
 
   <!-- ── ① 余额卡（设计稿 pages/cookies/index）──────────────────
        上：余额 + 🍪；中间一条分隔线；下：说明 + 帮助图标 -->
-  <view class="bg-surface rounded-3 p-5">
+  <view class="bg-surface rounded-3 p-[calc(var(--tk-space-md)_+_var(--tk-space-xs))]">
     <text class="text-26rpx text-page-on_50">余额</text>
-    <view class="flex items-center justify-between mt-1">
+    <view class="flex items-center justify-between mt-$tk-space-xs">
       <text class="text-80rpx font-bold text-page-on leading-[1]">{{balance}}</text>
       <text class="text-88rpx leading-[1]">🍪</text>
     </view>
-    <view class="h-[2rpx] bg-surface-strong mt-4"></view>
-    <view class="flex items-center gap-2 mt-3">
+    <view class="h-[2rpx] bg-surface-strong mt-$tk-space-md"></view>
+    <view class="flex items-center gap-$tk-space-sm mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">
       <text class="text-26rpx text-page-on_50 flex-1 leading-[1.6]">饼干通过朗读句子获得，可用于连胜补签，能量补给。</text>
       <ui-icon class="text-40rpx text-page-on_65 shrink-0" name="local:info" />
     </view>
   </view>
 
   <!-- ── ② 流水（设计稿：无卡片容器，列表直接铺在页面上）───── -->
-  <text class="block text-30rpx text-page-on_50 mt-7 mb-2">流水</text>
+  <text class="block text-30rpx text-page-on_50 mt-[calc(var(--tk-space-lg)_+_var(--tk-space-xs))] mb-$tk-space-sm">流水</text>
 
-  <view class="flex items-start justify-between py-5 border-b-[1rpx] border-b-solid border-b-line" wx:for="{{rows}}" wx:key="id">
+  <view class="flex items-start justify-between py-[calc(var(--tk-space-md)_+_var(--tk-space-xs))] border-b-[1rpx] border-b-solid border-b-surface-strong" wx:for="{{rows}}" wx:key="id">
     <view class="flex-1 min-w-0">
       <text class="text-32rpx text-page-on">{{item.label}}</text>
-      <text class="text-26rpx text-page-on_50 block mt-1">{{item.timeText}}</text>
+      <text class="text-26rpx text-page-on_50 block mt-$tk-space-xs">{{item.timeText}}</text>
     </view>
     <text class="text-32rpx font-medium {{item.income ? 'text-success' : 'text-error'}}">{{item.deltaText}}</text>
   </view>
 
   <!-- 空态：说清"怎么才会有"，而不是只说"没有" -->
-  <text class="text-24rpx text-page-on_50 block py-8 text-center" wx:if="{{!loading && rows.length === 0}}">还没有流水 —— 读一句并确认成绩就会有</text>
+  <text class="text-24rpx text-page-on_50 block py-$tk-space-xl text-center" wx:if="{{!loading && rows.length === 0}}">还没有流水 —— 读一句并确认成绩就会有</text>
 
   <!-- 加载中（首屏） -->
-  <view class="py-8 text-center" wx:if="{{loading}}">
+  <view class="py-$tk-space-xl text-center" wx:if="{{loading}}">
     <text class="text-24rpx text-page-on_50">加载中…</text>
   </view>
 
   <!-- 还有更早的 -->
-  <view class="mt-4 text-center py-[20rpx] rounded-full bg-surface text-page-on_50 text-26rpx"
+  <view class="mt-$tk-space-md text-center py-[20rpx] rounded-full bg-surface text-page-on_50 text-26rpx"
         wx:if="{{hasMore}}" bindtap="onMore" hover-class="active__opacity-60">
     {{loadingMore ? '加载中…' : '加载更早的'}}
   </view>
 
   <!-- ── 连不上 ────────────────────────────────────────────── -->
-  <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-1 p-2.5 mt-3" wx:if="{{error}}">
+  <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-1 p-[calc(var(--tk-space-sm)_+_var(--tk-space-xs)/2)] mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]" wx:if="{{error}}">
     <text class="text-24rpx text-error leading-[1.6]">{{error}}</text>
-    <text class="text-24rpx text-accent ml-2" bindtap="onRetry">重试</text>
+    <text class="text-24rpx text-accent ml-$tk-space-sm" bindtap="onRetry">重试</text>
   </view>
 
 </view>

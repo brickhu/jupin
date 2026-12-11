@@ -8,37 +8,37 @@
 <view class="w-full">
 
   <!-- 个人状态卡：三格数字 -->
-  <view class="card p-4 mb-3 box-border flex items-center min-h-144 px-4 py-4" wx:if="{{variant === 'stats'}}">
+  <view class="card p-$tk-space-md mb-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] box-border flex items-center min-h-144 px-$tk-space-md py-$tk-space-md" wx:if="{{variant === 'stats'}}">
     <view class="flex-1 flex flex-col items-center" wx:for="{{triple}}" wx:key="*this">
       <view class="w-64 h-40 animate-sk-shimmer rounded-sm"></view>
-      <view class="w-96 h-22 mt-2 animate-sk-shimmer rounded-sm"></view>
+      <view class="w-96 h-22 mt-$tk-space-sm animate-sk-shimmer rounded-sm"></view>
     </view>
   </view>
 
   <!-- 单张卡：标题 + 两行正文 + 按钮 -->
-  <view class="card p-4 mb-3 box-border" wx:elif="{{variant === 'card'}}">
+  <view class="card p-$tk-space-md mb-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] box-border" wx:elif="{{variant === 'card'}}">
     <view class="h-28 w-full animate-sk-shimmer rounded-sm"></view>
-    <view class="h-28 w-[62%] mt-3 animate-sk-shimmer rounded-sm"></view>
-    <view class="h-72 w-320 mt-4 mx-auto rounded-xl animate-sk-shimmer"></view>
+    <view class="h-28 w-[62%] mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] animate-sk-shimmer rounded-sm"></view>
+    <view class="h-72 w-320 mt-$tk-space-md mx-auto rounded-[calc(var(--tk-radius-md)_*_2)] animate-sk-shimmer"></view>
   </view>
 
   <!-- 一列同构卡片：最新上线那一段 -->
   <block wx:elif="{{variant === 'list'}}">
-    <view class="card p-4 mb-3 box-border" wx:for="{{lines}}" wx:key="*this">
+    <view class="card p-$tk-space-md mb-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] box-border" wx:for="{{lines}}" wx:key="*this">
       <view class="h-28 w-full animate-sk-shimmer rounded-sm"></view>
-      <view class="h-28 w-[62%] mt-3 animate-sk-shimmer rounded-sm"></view>
+      <view class="h-28 w-[62%] mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] animate-sk-shimmer rounded-sm"></view>
     </view>
   </block>
 
   <!-- 排行榜：tab 药丸 + 若干行（头像 + 昵称 + 数值） -->
-  <view class="card p-4 mb-3 box-border" wx:else>
-    <view class="flex gap-2">
+  <view class="card p-$tk-space-md mb-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] box-border" wx:else>
+    <view class="flex gap-$tk-space-sm">
       <view class="flex-1 h-56 rounded-lg animate-sk-shimmer" wx:for="{{triple}}" wx:key="*this"></view>
     </view>
-    <view class="flex items-center mt-4" wx:for="{{lines}}" wx:key="*this">
+    <view class="flex items-center mt-$tk-space-md" wx:for="{{lines}}" wx:key="*this">
       <view class="w-44 h-44 rounded-full flex-none animate-sk-shimmer"></view>
-      <view class="flex-1 h-26 ml-2 animate-sk-shimmer rounded-sm"></view>
-      <view class="w-72 h-26 flex-none ml-3 animate-sk-shimmer rounded-sm"></view>
+      <view class="flex-1 h-26 ml-$tk-space-sm animate-sk-shimmer rounded-sm"></view>
+      <view class="w-72 h-26 flex-none ml-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] animate-sk-shimmer rounded-sm"></view>
     </view>
   </view>
 

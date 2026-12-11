@@ -20,6 +20,6 @@
  *    上一行仍然生效（不是"整条内边距消失"）。
  */
 .sl-foot {
-  padding: var(--tk-space-3, 24rpx) 0;
-  padding-bottom: calc(var(--tk-space-3, 24rpx) + env(safe-area-inset-bottom));
+  padding: calc(var(--tk-space-sm) + var(--tk-space-xs)) 0;
+  padding-bottom: calc(calc(var(--tk-space-sm) + var(--tk-space-xs)) + env(safe-area-inset-bottom));
 }

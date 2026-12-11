@@ -10,8 +10,8 @@
      真正要紧的不是那两行排版，是保存那一步（上传头像 → 落库 → 更新全局 state），
      抄第二份的那一刻两边就开始各自演化。这里只负责这一页自己的说法和去处。
 -->
-<!-- ⚠️ padding-top 由 navTop 给（= 导航栏总高 + 12），不要再写 pt-3 —— 见 lib/nav.ts -->
-<view class="px-3 pb-[60rpx] bg-page min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
+<!-- ⚠️ padding-top 由 navTop 给（= 导航栏总高 + 12），不要再写 pt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] —— 见 lib/nav.ts -->
+<view class="px-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] pb-[60rpx] bg-page min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
 
   <!-- left 不填 = auto：栈深度 ≥ 1 时画「返回」 -->
   <!-- ⭐ 启动遮罩：身份解析完成前整页盖住（见 components/boot-overlay） -->
@@ -23,7 +23,7 @@
        不要在这一页另抄一份。
        ⚠️ 这里原来还有一行「头像和昵称会显示在榜单上。不填也行 —— 成绩已经记在你的
           账号下了。」，用户 2026-09 要求删掉（解释性文案不上界面）。 -->
-  <text class="text-32rpx font-semibold text-page-on block px-1 mb-2 leading-[1.5] text-center">{{brand.pitch}}</text>
+  <text class="text-32rpx font-semibold text-page-on block px-$tk-space-xs mb-$tk-space-sm leading-[1.5] text-center">{{brand.pitch}}</text>
 
   <!-- autoFocus：新人进来就把微信昵称摆到键盘上方（见组件里的说明）
        ⭐ registerMode：这一页的「确认加入」就是**注册**（唯一建 users 行的地方）——
@@ -35,9 +35,9 @@
           账号（users 那一行）不会自己建出来（用户定：注册不能做成自动的），
           所以挑战 / 能量 / 参与记录 / 收藏这些功能都用不了。
           没这个入口，用户只能靠系统返回键去猜自己能不能走。 -->
-  <view class="mt-3 py-2" bindtap="onSkip" hover-class="active__opacity-60">
+  <view class="mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] py-$tk-space-sm" bindtap="onSkip" hover-class="active__opacity-60">
     <text class="text-24rpx text-page-on_50 block text-center">以后再说</text>
   </view>
 
-  <text class="text-22rpx text-page-on_50 block mt-3 text-center">不会给你发任何消息，也不做别的用途。</text>
+  <text class="text-22rpx text-page-on_50 block mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] text-center">不会给你发任何消息，也不做别的用途。</text>
 </view>

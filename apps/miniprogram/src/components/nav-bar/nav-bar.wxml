@@ -11,7 +11,7 @@
   ⚠️ 右侧那段留白不是装饰：胶囊按钮（···⊙）是微信画在我们这一层之上的，
      我们既碰不到它也藏不掉它，只能让开同样的宽度 —— 标题才是**真正**居中的。
 -->
-<view class="fixed top-0 left-0 right-0 z-[100] box-content text-page-on border-b-[1rpx] border-b-solid {{solid ? 'bg-page border-b-[color:var(--tk-line)]' : 'bg-[rgba(255,255,255,0)] border-b-[rgba(255,255,255,0)]'}}"
+<view class="fixed top-0 left-0 right-0 z-[100] box-content text-page-on border-b-[1rpx] border-b-solid {{solid ? 'bg-page border-b-surface-strong' : 'bg-[rgba(255,255,255,0)] border-b-[rgba(255,255,255,0)]'}}"
       style="padding-top:{{statusBarHeight}}px;height:{{barHeight}}px;opacity:{{opacity}};transition:{{anim ? 'opacity 220ms ease' : 'none'}};{{fg ? 'color:' + fg + ';' : ''}}">
   <!--
     -- 给改代码的人 --
@@ -24,7 +24,7 @@
       -- 给改代码的人 --
       leaveDisabled = 确认请求在飞：左侧压暗且不响应（见 nav-bar.ts 的同名属性）。
     -->
-    <view class="flex items-center flex-none pl-3 box-border {{leaveDisabled ? 'opacity-35' : ''}}" style="width:{{sideWidth}}px;"
+    <view class="flex items-center flex-none pl-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] box-border {{leaveDisabled ? 'opacity-35' : ''}}" style="width:{{sideWidth}}px;"
           bindtap="onLeftTap" hover-class="{{leaveDisabled ? 'none' : 'opacity-55'}}">
       <!--
         ⭐ 首页这一格：还没加入时是「加入」按钮，加入之后是头像。
@@ -52,13 +52,13 @@
               · 今天还没参与 ⇒ 灰色火焰；参与后 ⇒ 彩色火焰；
               · 天数只在天数 > 0 时显示。
           -->
-          <view wx:if="{{streakDays > 0}}" class="flex items-center gap-[6rpx] ml-1 text-24rpx text-page-on whitespace-nowrap">
+          <view wx:if="{{streakDays > 0}}" class="flex items-center gap-[6rpx] ml-$tk-space-xs text-24rpx text-page-on whitespace-nowrap">
             <ui-icon name="local:fire" class="w-[26rpx] h-[26rpx] text-28rpx flex-none {{streakDone ? 'text-accent-strong' : 'text-page-on opacity-40'}}" />
             <text class="leading-none">{{streakDays}}</text>
           </view>
         </block>
-        <view wx:elif="{{sessionUnknown}}" class="flex items-center justify-center h-60 px-3 rounded-full bg-page border-2 border-solid border-current text-page-on box-border text-24rpx font-medium" style="{{loginStyle}}">{{joinBusy ? '连接中' : '重新连接'}}</view>
-        <view wx:else class="flex items-center justify-center h-60 px-3 rounded-full bg-page border-2 border-solid border-current text-page-on box-border text-24rpx font-medium" style="{{loginStyle}}">{{joinBusy ? '加入中' : '加入'}}</view>
+        <view wx:elif="{{sessionUnknown}}" class="flex items-center justify-center h-60 px-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] rounded-full bg-page border-2 border-solid border-current text-page-on box-border text-24rpx font-medium" style="{{loginStyle}}">{{joinBusy ? '连接中' : '重新连接'}}</view>
+        <view wx:else class="flex items-center justify-center h-60 px-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] rounded-full bg-page border-2 border-solid border-current text-page-on box-border text-24rpx font-medium" style="{{loginStyle}}">{{joinBusy ? '加入中' : '加入'}}</view>
       </block>
       <ui-icon wx:elif="{{leftMode === 'home'}}" class="text-40rpx leading-none opacity-80" name="mdi:home" />
       <ui-icon wx:else class="text-44rpx leading-none opacity-60" name="local:arrow-left" />
@@ -66,11 +66,11 @@
 
     <view class="flex-1 flex items-center justify-center overflow-hidden text-32rpx transition-colors duration-[280ms]" style="{{titleStyle}}" bindtap="onTitleTap">
       <text class="text-32rpx font-semibold truncate">{{title}}</text>
-      <ui-icon wx:if="{{dropdown}}" class="flex-none ml-1 text-[1em] text-page-on" name="local:search" />
+      <ui-icon wx:if="{{dropdown}}" class="flex-none ml-$tk-space-xs text-[1em] text-page-on" name="local:search" />
     </view>
 
     <!-- 右侧留白：与左侧等宽，同时兼作双击「回到最新」的命中区 -->
-    <view class="flex items-center flex-none pl-3 box-border" style="width:{{sideWidth}}px;" bindtap="onBarBlankTap"></view>
+    <view class="flex items-center flex-none pl-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] box-border" style="width:{{sideWidth}}px;" bindtap="onBarBlankTap"></view>
   </view>
 </view>
 

@@ -86,18 +86,22 @@ describe('生成的 WXSS 满足小程序约束', () => {
     expect(css).not.toMatch(/\\[[\]]/) // 没有 \[ 或 \]
   })
 
-  it('间距刻度：基础变量仍是 rpx，扩展值用基础变量 + calc 派生', async () => {
-    const { css } = await gen('<view class="p-4 gap-2 mt-3 rounded-3">')
+  it('间距/字号/圆角：组件直接用变量或 calc，不再有数字刻度', async () => {
+    const { css } = await gen(
+      '<view class="p-$tk-space-md gap-$tk-space-sm mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] text-[calc(var(--tk-font-xl)_+_var(--tk-space-xs))] rounded-[calc(var(--tk-radius-md)_*_2)]">',
+    )
     // 基础刻度（用户的变量）
     expect(css).toContain('--tk-space-xs:8rpx')
     expect(css).toContain('--tk-space-sm:16rpx')
     expect(css).toContain('--tk-space-md:32rpx')
-    // 工具类直接吃基础变量；扩展键由 calc 派生，不再写独立 rpx 魔数
+    // 组件直接引用变量 / calc
     expect(css).toContain('padding:var(--tk-space-md)')
     expect(css).toContain('gap:var(--tk-space-sm)')
     expect(css).toContain('margin-top:calc(var(--tk-space-sm) + var(--tk-space-xs))')
-    expect(css).toContain('--tk-space-3:calc(var(--tk-space-sm) + var(--tk-space-xs))')
-    expect(css).toContain('border-radius:24rpx')
+    expect(css).toContain('font-size:calc(var(--tk-font-xl) + var(--tk-space-xs))')
+    expect(css).toContain('border-radius:calc(var(--tk-radius-md) * 2)')
+    // 不再有数字刻度
+    expect(css).not.toContain('--tk-space-3:')
   })
 
   it('没用到的类不产出（按需生成）', async () => {

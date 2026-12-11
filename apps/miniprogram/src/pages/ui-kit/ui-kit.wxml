@@ -6,19 +6,19 @@
      页面层就该这样表达（见 AGENTS.md 的样式方案），组件层才走 shortcuts + 变量。
   ⚠️ 类名全是**字面量**，构建期才扫得到；这里没有一处动态拼类名。
 -->
-<view class="px-3 pb-[60rpx] bg-page box-border" style="padding-top:{{navTop}}px">
+<view class="px-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] pb-[60rpx] bg-page box-border" style="padding-top:{{navTop}}px">
 
   <nav-bar id="nav" title="组件库" />
 
-  <view class="text-40rpx text-page-on font-medium mt-4 mb-1">ui-button</view>
-  <view class="text-24rpx text-page-on_50 mb-6">四个维度：variant · color · size · roundness</view>
+  <view class="text-40rpx text-page-on font-medium mt-$tk-space-md mb-$tk-space-xs">ui-button</view>
+  <view class="text-24rpx text-page-on_50 mb-$tk-space-lg">四个维度：variant · color · size · roundness</view>
 
   <!-- ═══ 1. variant × color 全矩阵 ═══ -->
-  <view class="text-28rpx text-page-on_65 mb-3">variant × color</view>
-  <view class="card p-3 mb-6">
+  <view class="text-28rpx text-page-on_65 mb-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">variant × color</view>
+  <view class="card p-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] mb-$tk-space-lg">
     <block wx:for="{{variants}}" wx:for-item="v" wx:key="*this">
-      <view class="text-24rpx text-page-on_50 mb-2 {{index === 0 ? '' : 'mt-4'}}">{{v}}</view>
-      <view class="flex flex-wrap gap-2">
+      <view class="text-24rpx text-page-on_50 mb-$tk-space-sm {{index === 0 ? '' : 'mt-$tk-space-md'}}">{{v}}</view>
+      <view class="flex flex-wrap gap-$tk-space-sm">
         <block wx:for="{{colors}}" wx:for-item="c" wx:key="*this">
           <ui-button variant="{{v}}" color="{{c}}" size="md" roundness="full"
                      data-v="{{v}}" data-c="{{c}}" bind:press="onPress">{{c}}</ui-button>
@@ -28,8 +28,8 @@
   </view>
 
   <!-- ═══ 2. size ═══ -->
-  <view class="text-28rpx text-page-on_65 mb-3">size</view>
-  <view class="card p-3 mb-6 flex flex-wrap items-center gap-2">
+  <view class="text-28rpx text-page-on_65 mb-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">size</view>
+  <view class="card p-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] mb-$tk-space-lg flex flex-wrap items-center gap-$tk-space-sm">
     <block wx:for="{{sizes}}" wx:for-item="s" wx:key="*this">
       <ui-button variant="fill" color="primary" size="{{s}}" roundness="full"
                  data-s="{{s}}" bind:press="onPress">{{s}}</ui-button>
@@ -37,8 +37,8 @@
   </view>
 
   <!-- ═══ 3. roundness ═══ -->
-  <view class="text-28rpx text-page-on_65 mb-3">roundness</view>
-  <view class="card p-3 mb-6 flex flex-wrap items-center gap-2">
+  <view class="text-28rpx text-page-on_65 mb-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">roundness</view>
+  <view class="card p-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] mb-$tk-space-lg flex flex-wrap items-center gap-$tk-space-sm">
     <block wx:for="{{roundness}}" wx:for-item="r" wx:key="*this">
       <ui-button variant="fill" color="primary" size="md" roundness="{{r}}"
                  data-r="{{r}}" bind:press="onPress">{{r}}</ui-button>
@@ -46,8 +46,8 @@
   </view>
 
   <!-- ═══ 4. 状态 ═══ -->
-  <view class="text-28rpx text-page-on_65 mb-3">状态</view>
-  <view class="card p-3 mb-6 flex flex-wrap items-center gap-2">
+  <view class="text-28rpx text-page-on_65 mb-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">状态</view>
+  <view class="card p-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] mb-$tk-space-lg flex flex-wrap items-center gap-$tk-space-sm">
     <ui-button variant="fill" color="primary" size="md" roundness="full">常态</ui-button>
     <ui-button variant="fill" color="primary" size="md" roundness="full" loading="{{true}}">加载中</ui-button>
     <ui-button variant="fill" color="primary" size="md" roundness="full" disabled="{{true}}">禁用</ui-button>
@@ -55,8 +55,8 @@
   </view>
 
   <!-- ═══ 5. icon / only-icon / icon-position ═══ -->
-  <view class="text-28rpx text-page-on_65 mb-3">图标</view>
-  <view class="card p-3 mb-6 flex flex-wrap items-center gap-2">
+  <view class="text-28rpx text-page-on_65 mb-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">图标</view>
+  <view class="card p-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] mb-$tk-space-lg flex flex-wrap items-center gap-$tk-space-sm">
     <ui-button variant="fill" color="primary" size="md" roundness="full" icon="mdi:play">图标在前</ui-button>
     <ui-button variant="outline" color="primary" size="md" roundness="full" icon="mdi:play" iconPosition="end">图标在后</ui-button>
     <ui-button variant="ghost" color="primary" size="md" roundness="full" icon="mdi:play" onlyIcon="{{true}}" />
@@ -64,11 +64,11 @@
   </view>
 
   <!-- ═══ 6. 玻璃态（要压在图文上才看得出模糊） ═══ -->
-  <view class="text-28rpx text-page-on_65 mb-3">glass（叠在图上才看得出模糊）</view>
-  <view class="mb-6">
+  <view class="text-28rpx text-page-on_65 mb-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">glass（叠在图上才看得出模糊）</view>
+  <view class="mb-$tk-space-lg">
     <view class="rounded-lg overflow-hidden relative" style="height:220rpx">
       <view class="absolute inset-0" style="background:linear-gradient(135deg,var(--tk-accent, #EF7203),var(--tk-primary, #2B142C) 55%,var(--tk-success, #21B99B))"></view>
-      <view class="absolute inset-0 flex items-center justify-center gap-2">
+      <view class="absolute inset-0 flex items-center justify-center gap-$tk-space-sm">
         <ui-button variant="glass" color="primary" size="md" roundness="full">glass</ui-button>
       </view>
     </view>
@@ -81,12 +81,12 @@
     ⚠️ 色值来自 themeFromHash（项目里真实存在的函数），**不是手写的演示色**。
     ⚠️ --btn-* 写在**外层 view** 上：自定义属性会继承，这样最稳。
   -->
-  <view class="text-28rpx text-page-on_65 mb-3">外部覆盖 —— 用文章主题色驱动按钮</view>
-  <view class="card p-3 mb-6">
-    <view class="text-22rpx text-page-on_50 mb-3">
+  <view class="text-28rpx text-page-on_65 mb-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">外部覆盖 —— 用文章主题色驱动按钮</view>
+  <view class="card p-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] mb-$tk-space-lg">
+    <view class="text-22rpx text-page-on_50 mb-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">
       主题色由 id 哈希决定（themeFromHash）：底 {{themeBg}} · 字 {{themeFg}}
     </view>
-    <view class="flex flex-wrap items-center gap-2">
+    <view class="flex flex-wrap items-center gap-$tk-space-sm">
       <view style="--btn-bg:{{themeBg}};--btn-fg:{{themeFg}}">
         <ui-button variant="fill" size="md" roundness="full" bind:press="onPress">主题填充</ui-button>
       </view>
@@ -100,8 +100,8 @@
   </view>
 
   <!-- ═══ 8. 真实业务里的三种写法 ═══ -->
-  <view class="text-28rpx text-page-on_65 mb-3">业务里的典型用法</view>
-  <view class="card p-3 mb-6 flex flex-col gap-2">
+  <view class="text-28rpx text-page-on_65 mb-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">业务里的典型用法</view>
+  <view class="card p-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] mb-$tk-space-lg flex flex-col gap-$tk-space-sm">
     <!-- ⭐ 不写 variant / color：走默认 = fill + primary -->
     <ui-button size="xl" roundness="full" width="full" bind:press="onPress">主 CTA（默认 fill + primary）</ui-button>
     <ui-button variant="outline" color="primary" size="md" roundness="full" width="full" bind:press="onPress">次 CTA（描边全宽）</ui-button>
@@ -109,20 +109,20 @@
   </view>
 
   <!-- ═══ 9. ui-dialog ═══ -->
-  <view class="text-40rpx text-page-on font-medium mt-4 mb-1">ui-dialog</view>
-  <view class="text-24rpx text-page-on_50 mb-6">
+  <view class="text-40rpx text-page-on font-medium mt-$tk-space-md mb-$tk-space-xs">ui-dialog</view>
+  <view class="text-24rpx text-page-on_50 mb-$tk-space-lg">
     两条位置（center 居中放大 / bottom 贴底上滑）× title（与 head 槽互斥）× closable（只管遮罩）
   </view>
 
-  <view class="card p-3 mb-6">
-    <view class="flex flex-wrap gap-2">
+  <view class="card p-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] mb-$tk-space-lg">
+    <view class="flex flex-wrap gap-$tk-space-sm">
       <ui-button size="md" roundness="full" data-case="centerTitle" bind:press="onOpenDialog">center + title</ui-button>
       <ui-button variant="outline" size="md" roundness="full" data-case="centerHead" bind:press="onOpenDialog">center + head 槽</ui-button>
       <ui-button variant="outline" size="md" roundness="full" data-case="centerNoMask" bind:press="onOpenDialog">center + closable=false</ui-button>
       <ui-button variant="outline" size="md" roundness="full" data-case="bottom" bind:press="onOpenDialog">bottom + title</ui-button>
       <ui-button variant="ghost" size="md" roundness="full" data-case="bare" bind:press="onOpenDialog">只有 main + foot</ui-button>
     </view>
-    <view class="text-22rpx text-page-on_50 mt-3">
+    <view class="text-22rpx text-page-on_50 mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">
       点遮罩关闭会走 hide（这一页只 console.log 一句）；closable=false 那一版点遮罩没有反应。
     </view>
   </view>
@@ -145,7 +145,7 @@
     -->
     <view slot="main" class="text-28rpx text-page-on_65">{{dlgNote}}</view>
     <view class="text-22rpx text-page-on_50">这一段没写 slot 属性，走的是 main 里的默认槽。</view>
-    <view slot="foot" class="flex gap-2">
+    <view slot="foot" class="flex gap-$tk-space-sm">
       <view class="flex-1">
         <ui-button variant="outline" size="md" roundness="full" width="full" bind:press="onDialogClose">取消</ui-button>
       </view>
