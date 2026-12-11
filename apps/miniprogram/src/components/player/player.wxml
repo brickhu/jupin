@@ -129,7 +129,7 @@
               peopleText="{{item.peopleText}}"
               bind:openboard="onOpenBoard"
               bind:avload="onAvaLoad" />
-            <player-actions fav="{{item.fav}}" bind:fav="onActionFav" bind:detail="onActionDetail" />
+            <player-actions fav="{{item.fav}}" catchtap="noop" bind:fav="onActionFav" bind:detail="onActionDetail" />
           </view>
         </view>
       </view>

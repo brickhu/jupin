@@ -1152,10 +1152,16 @@ Component({
       const ps0 = playerState()
       const playingNow = ps0.articleId === info.articleId && ps0.status === 'playing'
       const waitAudio = !!info.audio?.src && !playingNow
-      slide.loading = waitAudio
       /** ⭐ "换了一句"由 `applyBrowsing` 在覆盖 `scratch.item` 之前判定（见那里的说明） */
       const changedArticle = s.articleChanged
       s.articleChanged = false
+      /**
+       * ⚠️⚠️ **只有"换了一句 / 占位屏第一次填"才进入 loading**。
+       *    收藏、统计、头像这类回包是同一句的就地刷新（sameContent 里 fav 变了也会写 slide），
+       *    无条件置 loading 会把正文藏起来 ⇒ autoplay 再揭开 = 用户看到"句子闪一下"。
+       */
+      const differentArticle = !prevSlide || prevSlide.articleId !== info.articleId
+      slide.loading = waitAudio && (changedArticle || differentArticle || prevSlide?.loading === true)
       if (changedArticle) {
         s.lastPosMs = -1
         s.userPaused = false

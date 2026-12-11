@@ -18,5 +18,7 @@ Component({
     onDetail(): void {
       this.triggerEvent('detail')
     },
+    /** 吞掉 taps：组件内部的按钮已经各自 catch，这里再兜一层，防止冒泡到句子屏的 onSlideTap */
+    noop(): void {},
   },
 })

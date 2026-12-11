@@ -11,6 +11,7 @@ const PLAYER_JSON = JSON.parse(read('player/player.json')) as {
 const PEOPLE_WXML = read('player-people/player-people.wxml')
 const PEOPLE_TS = read('player-people/player-people.ts')
 const ACTIONS_TS = read('player-actions/player-actions.ts')
+const PLAYER_TS = read('player/player.ts')
 
 /**
  * ⭐ player 的视图分拆守门：状态仍在 player，子组件只做展示。
@@ -43,6 +44,10 @@ describe('player 视图分拆', () => {
       expect(src, name).not.toContain('setData(')
       expect(src, name).not.toContain("kind: 'state'")
     }
+  })
+
+  it('⭐⭐ 收藏/统计回包不许把正文重新置 loading（否则 autoplay 揭开 = 闪一下）', () => {
+    expect(PLAYER_TS).toMatch(/slide\.loading = waitAudio && \(changedArticle \|\| differentArticle/)
   })
 
   it('⭐ 两个新组件都是纯工具类（没有自己的 WXSS）', () => {
