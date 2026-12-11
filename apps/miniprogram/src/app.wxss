@@ -33,3 +33,20 @@ page {
   font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
   color: var(--tk-page-on, #131311);
 }
+
+/**
+ * ⭐ 底部安全区遮罩 —— 全站唯一一份（例外 ④：constant/env 双声明）。
+ * ⚠️ 部分 Android 会把 WebView 外的底部安全区画成固定底色；页面放一条这个盖住即可。
+ * ⚠️ 不要在各页面再写一份：页面 WXSS 已经清零，这里就是唯一来源。
+ */
+.safe-bottom {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: constant(safe-area-inset-bottom);
+  height: env(safe-area-inset-bottom);
+  background: var(--tk-page);
+  pointer-events: none;
+  z-index: 1;
+}
