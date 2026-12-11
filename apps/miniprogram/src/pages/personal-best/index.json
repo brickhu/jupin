@@ -5,6 +5,7 @@
     "ui-icon": "/components/ui-icon/ui-icon",
     "user-voice": "/components/user-voice/user-voice",
     "score-rings": "/components/score-rings/score-rings",
-    "skeleton": "/components/skeleton/skeleton"
+    "skeleton": "/components/skeleton/skeleton",
+    "sentence": "/components/sentence/sentence"
   }
 }

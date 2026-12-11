@@ -84,20 +84,18 @@
         <!-- ⭐ 正文淡入：loading 屏 → 句子，内容从 0% 过渡到 100% -->
         <view wx:if="{{!item.loading && index === cur}}" class="relative z-[1] flex-1 flex flex-col box-border px-[calc(var(--tk-space-lg)_+_var(--tk-space-xs))] pb-[260rpx] sl-body-in" style="padding-top:{{item.bodyTopRpx}}rpx">
           <view class="flex flex-wrap {{phase === 'checking' ? 'sl-words-dim' : ''}} {{phase === 'checking' ? 'sl-words-scan' : ''}} {{npBuffering && phase === 'idle' ? 'sl-words-buffering' : ''}}">
-            <view wx:for="{{item.parts}}" wx:for-item="p" wx:key="index" class="inline-flex items-baseline relative"
-                  style="font-size:{{item.fontRpx}}rpx">
-              <text wx:if="{{p.lead}}" class="font-jupin leading-[1.34] font-normal opacity-50">{{p.lead}}</text>
-              <!--
-                ⭐ 播放中的透明度：读过的词 100%、还没读到的 50%（用户 2026-12-03 定）。
-                · 播放中 / 暂停中才这样做；播完（activeWord 复位）⇒ 全部 100%
-              -->
-              <view wx:if="{{p.word}}"
-                    class="inline-block align-baseline font-jupin leading-[1.34] font-normal px-[0.15em] opacity-100 scale-100 transition-[opacity,transform] duration-[260ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{activeWord >= 0 && index > activeWord ? 'opacity-50' : ''}} {{activeWord >= 0 && activeWord >= index && index !== popWord ? 'opacity-100 scale-100' : ''}} {{index === popWord ? 'opacity-100 scale-105 transition-none' : ''}} {{phase === 'confirm' && item.articleId === checkArticleId ? checkWordCls[index] : ''}}"
-                    data-wi="{{index}}" catchtap="onWordTap" bindlongpress="onWordLongPress"><block wx:if="{{phase === 'recording'}}"><view wx:for="{{p.syllables}}" wx:key="index" wx:for-item="syl" class="inline-block relative"><text>{{syl.pre}}{{syl.lead}}{{syl.rest}}</text><view class="absolute left-[5%] right-[5%] bottom-0 h-[1px] bg-current opacity-35"></view></view></block><text wx:if="{{phase !== 'recording'}}">{{p.word}}</text></view>
-              <text wx:if="{{p.trail}}" class="font-jupin leading-[1.34] font-normal opacity-50">{{p.trail}}</text>
-              <!-- ⭐ 连读符号：浮在两个词块之间的空隙里（不占布局） -->
-              <view wx:if="{{phase === 'recording' && item.links[index]}}" class="absolute left-full -translate-x-1/2 w-[0.3em] h-[0.15em] border-b-[1px] border-b-solid border-b-current rounded-b-[50%] -bottom-[0.075em] opacity-50"></view>
-            </view>
+            <sentence
+              parts="{{item.parts}}"
+              links="{{item.links}}"
+              variants="{{phase === 'confirm' && item.articleId === checkArticleId ? checkWordVariants : emptyVariants}}"
+              recording="{{phase === 'recording'}}"
+              activeWord="{{activeWord}}"
+              popWord="{{popWord}}"
+              fontRpx="{{item.fontRpx}}"
+              font="serif"
+              lineHeight="1.34"
+              bind:itemtap="onWordTap"
+              bind:itemlongpress="onWordLongPress" />
           </view>
           <!--
             ⭐ confirm：分数环卡 + 👍 点评（设计稿 1. pages/index/confirm）。

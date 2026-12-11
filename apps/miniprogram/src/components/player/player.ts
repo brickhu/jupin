@@ -50,6 +50,7 @@
  */
 import { formatScore, plainWordsOf } from '@jushuo/shared'
 import { syllablePartsOfWord, type SyllablePart } from '../../lib/syllable-view'
+import { wordVariantOf } from '../../lib/word-colors'
 
 import { navPadTop } from '../../lib/nav'
 import { stopVoice, webAudioStatus } from '../../lib/audio/webaudio'
@@ -461,7 +462,9 @@ Component({
     activeWords: 0,
     /** confirm 态：正文逐词上色的类（下标与 parts 一一对应） */
     checkArticleId: '',
-    checkWordCls: [] as string[],
+    checkWordVariants: [] as string[],
+    /** WXML 里非 confirm 态用的空数组（避免三元里写 [] 字面量） */
+    emptyVariants: [] as string[],
     /** confirm 态：分数卡（分 + 四个环） */
     checkScoreText: '',
     checkDims: [] as { key: string; label: string; value: string; pct: number }[],
@@ -1052,7 +1055,7 @@ Component({
         if (check) {
           this.setData({
             checkArticleId: item?.articleId ?? '',
-            checkWordCls: check.wordClasses,
+            checkWordVariants: check.wordClasses.map(wordVariantOf),
             checkScoreText: check.scoreText,
             checkDims: check.dims,
             checkDurMs: check.durationMs,
@@ -1404,10 +1407,10 @@ Component({
 
     /** 清掉 confirm 态挂在正文上的那些染色 / 分数卡 / 提交信息 */
     clearCheckView(): void {
-      if (this.data.checkArticleId || this.data.checkWordCls.length > 0 || this.data.checkScoreText) {
+      if (this.data.checkArticleId || this.data.checkWordVariants.length > 0 || this.data.checkScoreText) {
         this.setData({
           checkArticleId: '',
-          checkWordCls: [],
+          checkWordVariants: [],
           checkScoreText: '',
           checkDims: [],
           checkPrevText: '',
@@ -2003,7 +2006,7 @@ Component({
      * ⚠️ 词块用 `catchtap` 拦住冒泡，再在浏览态**手动调** `onSlideTap()`：
      *    行为与"没有 catchtap、靠冒泡"逐字一致（包括双击收藏与长按尾巴的抑制）。
      */
-    onWordTap(e: WechatMiniprogram.TouchEvent): void {
+    onWordTap(e: WechatMiniprogram.CustomEvent<{ index?: number }>): void {
       /** ⚠️ 长按之后微信还会补一个 tap：那是"看详情"的尾巴，不能再算一次点击 */
       if (Date.now() - this.data.scratch.suppressTapAt < 600) {
         this.data.scratch.suppressTapAt = 0
@@ -2015,7 +2018,7 @@ Component({
       }
       const info = this.data.scratch.item
       if (!info || info.ending) return
-      const wi = Number((e.currentTarget.dataset as { wi?: unknown }).wi)
+      const wi = Number(e.detail?.index)
       const raw = (info.words.length > 0 ? info.words : plainWordsOf(info.text))[wi] ?? ''
       if (!raw) return
       this.data.scratch.suppressTapAt = Date.now()
@@ -2031,11 +2034,11 @@ Component({
      * ⚠️ 长按后微信仍会补一个 tap ⇒ 用 `suppressTapAt` 让 `onSlideTap` 忽略它，
      *    否则「看释义」的同时会把播放暂停。
      */
-    onWordLongPress(e: WechatMiniprogram.TouchEvent): void {
+    onWordLongPress(e: WechatMiniprogram.CustomEvent<{ index?: number }>): void {
       const info = this.data.scratch.item
       if (!info || info.ending) return
       this.data.scratch.suppressTapAt = Date.now()
-      const wi = Number(e.currentTarget.dataset.wi)
+      const wi = Number(e.detail?.index)
       const raw = (info.words.length > 0 ? info.words : plainWordsOf(info.text))[wi] ?? ''
       if (!raw) return
       const clean = raw.replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '') || raw

@@ -35,7 +35,7 @@
 
       <!-- 逐词上色的句子（读的是参与记录里的词表快照，不重新拉正文） -->
       <view class="pb-sentence">
-        <text wx:for="{{wordViews}}" wx:key="i" class="pb-word {{item.cls}}">{{item.text}}</text>
+        <sentence parts="{{sentenceParts}}" variants="{{sentenceVariants}}" font="sans" fontRpx="{{44}}" lineHeight="64rpx" />
       </view>
 
       <view class="pb-line"></view>

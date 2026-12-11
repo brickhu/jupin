@@ -44,12 +44,6 @@
   flex-wrap: wrap;
   align-items: flex-end;
 }
-.pb-word {
-  font-size: calc(var(--tk-font-xl) + var(--tk-space-xs));
-  line-height: 64rpx;
-  margin-right: var(--tk-space-sm, 16rpx);
-}
-
 /* 分隔线 + 「累计挑战…」 */
 .pb-line {
   margin-top: var(--tk-space-lg, 48rpx);

@@ -28,6 +28,17 @@ export interface ColoredWord {
   ipa?: string
 }
 
+/**
+ * ⭐ 把 `renderWordColors` 产出的 class 翻成 sentence-item 的 variant。
+ * ⚠️ 两处（player confirm / 最佳战绩）共用这一个映射，避免颜色语义漂移。
+ */
+export function wordVariantOf(cls: string): 'normal' | 'red' | 'yellow' | 'green' {
+  if (cls === 'text-success') return 'green'
+  if (cls === 'text-warning') return 'yellow'
+  if (cls === 'text-error') return 'red'
+  return 'normal'
+}
+
 export function renderWordColors(
   text: string,
   scored: { word?: string; score: number; dp?: string }[],

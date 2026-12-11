@@ -1,0 +1,24 @@
+<!--
+  ⭐ 句子渲染器：把「词 + 前后标点 + 连读弧」拼成一行可换行的词块。
+  ⚠️ 状态不在这里：variant / dim / pop 都由父级算好传进来。
+  ⚠️ virtualHost：去掉宿主节点，每组 view 直接成为父级 flex-wrap 容器的子项。
+-->
+<block wx:for="{{parts}}" wx:key="index">
+  <view class="inline-flex items-baseline relative" style="font-size:{{fontRpx}}rpx;line-height:{{lineHeight}}">
+    <sentence-item wx:if="{{item.lead}}" type="punct" text="{{item.lead}}" font="{{font}}" />
+    <sentence-item
+      wx:if="{{item.word}}"
+      type="text"
+      text="{{item.word}}"
+      index="{{index}}"
+      font="{{font}}"
+      syllables="{{item.syllables}}"
+      variant="{{recording ? 'underline' : (variants[index] || 'normal')}}"
+      dim="{{activeWord >= 0 && index > activeWord}}"
+      pop="{{index === popWord}}"
+      bind:tap="onItemTap"
+      bind:longpress="onItemLong" />
+    <sentence-item wx:if="{{item.trail}}" type="punct" text="{{item.trail}}" font="{{font}}" />
+    <sentence-item wx:if="{{links[index]}}" type="link" />
+  </view>
+</block>

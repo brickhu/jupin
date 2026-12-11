@@ -7,7 +7,7 @@ import { navPadTop, notifyNavScroll } from '../../lib/nav'
 import { renderParts } from '../../lib/score-parts'
 import { recordTextOf } from '../../lib/share-card'
 import { shareBestRecord } from '../../lib/share-best'
-import { renderWordColors } from '../../lib/word-colors'
+import { renderWordColors, wordVariantOf } from '../../lib/word-colors'
 
 /**
  * ⭐⭐ **「最佳战绩」二级页**（用户 2026-12-11 定；设计稿 `2.pages/personal-best/index`）。
@@ -52,7 +52,8 @@ Page({
     /** 这一句是否有可播录音（没有就不画播放按钮，避免"点了没反应"） */
     hasVoice: false,
     /** 逐词着色的句子 */
-    wordViews: [] as { i: number; text: string; cls: string }[],
+    sentenceParts: [] as { lead: string; word: string; trail: string }[],
+    sentenceVariants: [] as string[],
     /** 「累计挑战 N 次，最高得分从第 X 次挑战中产生」 */
     subtitle: '',
     /** 「位列第 R，共 M 人参与」 */
@@ -133,6 +134,7 @@ Page({
         dims: renderParts(i.parts ?? ({} as ScoreParts)).map((d) => ({ label: d.label, pct: Math.round(d.pct) })),
         infoRows: checkInfoRowsOf({ createdAt: i.createdAt, attempts: i.seq }),
       }))
+    const wordViews = renderWordColors(text, (rec.wordScores ?? []) as never)
     return {
       loading: false,
       error: '',
@@ -142,11 +144,8 @@ Page({
       durationMs: Number(rec.bestDurationMs) || 0,
       submissionId: rec.bestSubmissionId ?? '',
       hasVoice: !!rec.audio || Number(rec.bestDurationMs) > 0,
-      wordViews: renderWordColors(text, (rec.wordScores ?? []) as never).map((w) => ({
-        i: w.i,
-        text: w.text,
-        cls: w.cls ?? '',
-      })),
+      sentenceParts: wordViews.map((w) => ({ lead: '', word: w.text, trail: '' })),
+      sentenceVariants: wordViews.map((w) => wordVariantOf(w.cls ?? '')),
       subtitle: bestSubtitleOf(Number(rec.attempts) || items.length, bestSeq),
       rankText: bestRankTextOf(rec.rank, rec.participantCount),
       cards,

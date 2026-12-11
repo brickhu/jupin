@@ -1,0 +1,81 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+import { wordVariantOf } from '../lib/word-colors'
+
+const DIR = fileURLToPath(new URL('./', import.meta.url))
+const read = (p: string) => readFileSync(DIR + p, 'utf-8')
+
+const ITEM_WXML = read('sentence-item/sentence-item.wxml')
+const ITEM_TS = read('sentence-item/sentence-item.ts')
+const SENTENCE_WXML = read('sentence/sentence.wxml')
+const SENTENCE_TS = read('sentence/sentence.ts')
+const PLAYER_WXML = read('player/player.wxml')
+const PLAYER_TS = read('player/player.ts')
+const BEST_WXML = read('../pages/personal-best/index.wxml')
+
+/**
+ * ⭐ 句子组件（sentence / sentence-item）—— 两处共用，守门三件事：
+ *    · atom 支持 text/punct/link + normal/underline/red/yellow/green
+ *    · 两层都是 virtualHost（否则宿主节点会把 flex 排版/基线撑歪）
+ *    · player 与最佳战绩走同一份 variant 映射，不再各自写红黄绿
+ */
+describe('sentence-item', () => {
+  it('⭐ 支持 text / punct / link 三种 type', () => {
+    for (const t of ["type === 'link'", "type === 'punct'"]) expect(ITEM_WXML).toContain(t)
+    expect(ITEM_WXML).toContain('{{text}}')
+  })
+
+  it('⭐ 支持 normal / underline / red / yellow / green 五种 variant', () => {
+    expect(ITEM_WXML).toContain("variant === 'underline'")
+    expect(ITEM_WXML).toContain("variant === 'red'")
+    expect(ITEM_WXML).toContain("variant === 'yellow'")
+    expect(ITEM_WXML).toContain("variant === 'green'")
+    expect(ITEM_WXML).toContain('text-error')
+    expect(ITEM_WXML).toContain('text-warning')
+    expect(ITEM_WXML).toContain('text-success')
+  })
+
+  it('⭐ 纯工具类 + virtualHost', () => {
+    expect(ITEM_TS).toContain('virtualHost: true')
+    expect(existsSync(DIR + 'sentence-item/sentence-item.wxss')).toBe(false)
+  })
+})
+
+describe('sentence', () => {
+  it('⭐ 组合 sentence-item，并保留 tap / longpress 冒泡', () => {
+    expect(SENTENCE_WXML).toContain('<sentence-item')
+    expect(SENTENCE_WXML).toContain('bind:tap="onItemTap"')
+    expect(SENTENCE_WXML).toContain('bind:longpress="onItemLong"')
+    expect(SENTENCE_TS).toContain("triggerEvent('itemtap'")
+    expect(SENTENCE_TS).toContain("triggerEvent('itemlongpress'")
+  })
+
+  it('⭐ 纯工具类 + virtualHost（组视图直接进父级 flex-wrap）', () => {
+    expect(SENTENCE_TS).toContain('virtualHost: true')
+    expect(existsSync(DIR + 'sentence/sentence.wxss')).toBe(false)
+  })
+})
+
+describe('两处调用', () => {
+  it('⭐ player 用 <sentence>，不再有 data-wi / 旧内联词块', () => {
+    expect(PLAYER_WXML).toContain('<sentence')
+    expect(PLAYER_WXML).not.toContain('data-wi=')
+    expect(PLAYER_TS).toContain('wordVariantOf')
+  })
+
+  it('⭐ 最佳战绩用同一个 <sentence>（不是另一套词块）', () => {
+    expect(BEST_WXML).toContain('<sentence')
+    expect(BEST_WXML).toContain('sentenceVariants')
+    expect(BEST_WXML).not.toContain('pb-word')
+  })
+
+  it('⭐⭐ 红黄绿只有一个映射：wordVariantOf', () => {
+    expect(wordVariantOf('text-success')).toBe('green')
+    expect(wordVariantOf('text-warning')).toBe('yellow')
+    expect(wordVariantOf('text-error')).toBe('red')
+    expect(wordVariantOf('')).toBe('normal')
+    expect(wordVariantOf('text-primary')).toBe('normal')
+  })
+})
