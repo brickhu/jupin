@@ -7,35 +7,37 @@
   ⚠️ mounted / entered 是**两个**状态：前者决定在不在渲染树里、后者决定放到位没有。
      合成一个 = 元素和最终样式同帧生效 = **没有出入场动画**。
 -->
-<view wx:if="{{mounted}}" class="{{layerCls}}">
+<view wx:if="{{mounted}}" class="fixed top-0 right-0 bottom-0 left-0 z-[1000] {{layerCls}}">
   <!-- closable=false 时点它没有任何反应（等待期就靠这一条拦误触） -->
   <!--
     ⚠️ 用 catchtap 而不是 bindtap：这是**模态**那一层，事件不该再往页面冒泡 ——
        页面根节点上常有自己的 tap 处理器（「点空白收起搜索」那种），冒泡过去
        就是"关掉弹窗的同时又顺手做了另一件事"。
   -->
-  <view class="ud-mask {{entered ? 'ud-on' : ''}}" catchtap="onMaskTap" catchtouchmove="noop"></view>
+  <view class="absolute top-0 right-0 bottom-0 left-0 bg-[rgba(0,0,0,0.45)] transition-opacity duration-200 ease-out {{entered ? 'opacity-100' : 'opacity-0'}}"
+        catchtap="onMaskTap" catchtouchmove="noop"></view>
 
   <!--
-    ⚠️ 基础样式三条按需求写在**这里**（组件 WXSS 引用不到 UnoCSS 类名，但 WXML 能）：
-       bg-page（页面底色）· text-page-on（页面通用字色）· rounded-lg（圆角 32rpx）
-       ⚠️ 这三个 token 的浅 / 暗两版由 app.wxss 的 「--tk-*」 变量在媒体查询里整组切换。
+    ⚠️ 面板的尺寸 / 内边距 / 圆角 / 入场位移全在**这里**，不在 TS 里拼：
+       含 「[calc(...)]」/「$」 的类必须走 WXML 的转义链路，运行时拼的字符串不会转义。
+       full = 整屏；bottom = 贴底（只留上圆角 + 让开安全区）；center = 自适应宽 + 居中放大。
+       ⚠️ 面板高度下限 240px（稿 1px = 2rpx ⇒ min-h-[480rpx]）。
     ⚠️ 面板上的 catchtap 挡的是**底下那个页面**：面板与遮罩是兄弟，点面板不会冒泡到遮罩
        （"点内容把自己关了"本来就不会发生）—— 但它会一路冒到页面根节点上。
     ⚠️ catchtouchmove 是挡"面板开着、底下的页面还能被拖着滚"；它会连带挡住 main 里的滚动，
        将来 main 真要有滚动内容，就改成"没滚到边界时才拦"（见 ui-dialog.ts 的 noop）。
   -->
-  <view class="{{panelCls}} bg-page text-page-on rounded-lg panel-class {{entered ? 'ud-on' : ''}}"
+  <view class="z-[1] box-border flex flex-col gap-$tk-space-md bg-page text-page-on transition-[opacity,transform] duration-200 ease-out {{layout === 'full' ? 'relative w-screen h-screen min-h-screen max-w-none p-0 rounded-none' : layout === 'bottom' ? 'absolute left-0 right-0 bottom-0 w-full min-h-[480rpx] px-$tk-space-md pt-$tk-space-lg pb-[calc(var(--tk-space-lg)_+_env(safe-area-inset-bottom))] rounded-t-lg' : 'relative w-[calc(100%_-_24px)] max-w-[390px] min-h-[480rpx] px-$tk-space-md py-$tk-space-lg rounded-lg'}} {{entered ? panelOnCls : panelOffCls}}"
         catchtap="noop" catchtouchmove="noop">
 
     <!--
       head 那一行：title 与 head 槽**互斥**（配了 title，head 槽整个不渲染）——
       判据在 ui-dialog-variants.ts 的 headMode，这里只按它二选一。
     -->
-    <view wx:if="{{headMode === 'title'}}" class="ud-head">
-      <text class="ud-title">{{title}}</text>
+    <view wx:if="{{headMode === 'title'}}" class="shrink-0">
+      <text class="text-[length:var(--tk-font-lg)] leading-[1.4] font-semibold">{{title}}</text>
     </view>
-    <view wx:elif="{{headMode === 'slot'}}" class="ud-head">
+    <view wx:elif="{{headMode === 'slot'}}" class="shrink-0">
       <slot name="head" />
     </view>
 
@@ -46,13 +48,13 @@
            小程序没有"没写 slot 的内容自动进某个具名槽"这回事 —— 只留具名槽的话，
            忘写 slot 的内容会**静默不见**（不报错），那是最难查的一类问题。
     -->
-    <view class="ud-main">
+    <view class="flex-1">
       <slot name="main" />
       <slot />
     </view>
 
     <!-- ⚠️ bare 时连 foot 也不画：空的一行会白占一段 gap（同 head） -->
-    <view wx:if="{{!bare}}" class="ud-foot">
+    <view wx:if="{{!bare}}" class="shrink-0">
       <slot name="foot" />
     </view>
   </view>

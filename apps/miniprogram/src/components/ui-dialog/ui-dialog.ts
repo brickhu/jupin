@@ -40,7 +40,7 @@ const priv = (ctx: unknown): Internals => {
  * ⚠️⚠️ `options.multipleSlots` **不能删**：不声明它，组件模板里**只认第一个 `<slot>`**，
  *    于是 main / foot 的内容会**静默不见**（不报错、不警告）。
  * ⚠️⚠️ `ui-dialog.json` 里的 `styleIsolation: apply-shared` **不能删**：面板的底色 / 字色 / 圆角
- *    走的是 `bg-page` · `text-page-on` · `rounded-lg` 三个 token 类，它们生成在 app.wxss（uno.wxss）里；
+ *    走的是 `bg-page` · `text-page-on` · `rounded-lg` 等工具类，它们生成在 app.wxss（uno.wxss）里；
  *    隔离掉之后面板就是**透明无圆角**的一块（同 ui-button 那条踩过的坑）。
  *
  * ⚠️ 为什么是"父组件持有 show"而不是 `wx.showModal` 那种命令式：
@@ -50,17 +50,11 @@ const priv = (ctx: unknown): Internals => {
  * ⚠️ 收起后**节点会被摘掉**（mounted=false）⇒ 槽位里的输入内容、scroll-view 的位置，
  *    第二次打开都是全新的。要留住就自己在页面里存。
  *
- * ⚠️ 位置与动画的对应关系（改一处必须改另一处，都在 ui-dialog.wxss）：
+ * ⚠️ 位置与动画的对应关系（改一处必须改另一处，都在 ui-dialog.wxml 的条件类里）：
  *    center → `scale(0.94) → 1`（默认 transform-origin 就是中心，"向外放大"就是这个）
  *    bottom → `translateY(100%) → 0`
  */
 Component({
-  /**
-   * ⭐ 外部类：调用方可以给**面板本体**（不是遮罩层）加一条自己的类。
-   * ⚠️ 只有它能让面板的**外框**（如录音面板的细红边）由调用方决定，
-   *    而不用在 ui-dialog 里给每个使用方开一个 prop。
-   */
-  externalClasses: ['panel-class'],
   options: {
     /**
      * ⚠️ head / main / foot 三个槽位必须靠它才同时生效 —— 见上面那段（不声明就是静默失效）。
@@ -72,7 +66,7 @@ Component({
   properties: {
     /**
      * ⭐ **铺满整屏**：面板 100vw × 100vh、去圆角与内边距（整页录音态用）。
-     * ⚠️ 与 position 无关：给 true 时位置类被 `ud-panel-full` 取代。
+     * ⚠️ 与 position 无关：给 true 时面板走 WXML 的 `layout === 'full'` 分支。
      */
     full: { type: Boolean, value: false },
     /** 受控开关 —— 组件关闭自己时只是抛 `hide`，改不改由父组件决定 */
@@ -108,8 +102,12 @@ Component({
     mounted: false,
     /** 有没有放到位 —— 决定 ud-on（遮罩与面板用的是同一个表达式） */
     entered: false,
-    layerCls: 'ud-layer ud-layer-center',
-    panelCls: 'ud-panel ud-panel-center',
+    layerCls: 'flex items-center justify-center',
+    /** 'full' | 'center' | 'bottom' —— 面板的尺寸/内边距/圆角由 WXML 按它分支 */
+    layout: 'center',
+    /** 入场前 / 后的简单类（由 variants 拼；不含 [] / $） */
+    panelOnCls: 'opacity-100 scale-100',
+    panelOffCls: 'opacity-0 scale-95',
     /** 'title' | 'slot' | 'none' —— head 那一行画谁（判据在 ui-dialog-variants.ts） */
     headMode: 'slot',
   },
@@ -146,7 +144,9 @@ Component({
       const cls = dialogClasses(d.position, d.full)
       this.setData({
         layerCls: cls.layer,
-        panelCls: cls.panel,
+        layout: cls.layout,
+        panelOnCls: cls.panelOn,
+        panelOffCls: cls.panelOff,
         headMode: headMode(d.title, d.bare),
       })
     },

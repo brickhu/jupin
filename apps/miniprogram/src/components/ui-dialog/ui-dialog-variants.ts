@@ -60,32 +60,46 @@ export function closesOnMaskTap(closable: unknown): boolean {
   return closable === true
 }
 
+export type DialogLayout = 'full' | 'center' | 'bottom'
+
 export interface DialogClasses {
-  /** 整屏那一层：只有 center 需要它自己当居中容器 */
+  /** 三种排布：full（整屏）/ center（居中卡）/ bottom（贴底滑出） */
+  layout: DialogLayout
+  /**
+   * 整屏那一层的**简单**类（center 需要自己当居中容器）。
+   * ⚠️ 这里只允许「无 [] / $ / calc」的类：这些字符串是运行时拼的，
+   *    WXML 里的类会被转义，而 TS 里的不会 —— 带括号的类放这里会静默不匹配。
+   */
   layer: string
-  /** 面板：只带位置 —— 入场态由 WXML 按 entered 追加（见下） */
-  panel: string
+  /** 入场完成后的简单类（opacity + 位移/缩放） */
+  panelOn: string
+  /** 入场前的简单类（opacity + 位移/缩放） */
+  panelOff: string
 }
 
 /**
- * 拼位置类名。
+ * 解析排布 + 拼整屏层类名。
  *
- * ⚠️ 入场的 `ud-on` **不在这里**：它由 wxml 里 `{{entered ? 'ud-on' : ''}}` 追加。
- *    原因：entered 是在下一帧翻转的，若把它编进这里的返回值，
- *    就必须在**每个** setData 的地方重新算一次类名 —— 漏一处就永远不放大。
- *    （遮罩与面板用的是同一个表达式，两处不会走散。）
+ * ⚠️ 面板的尺寸 / 内边距 / 圆角 / 入场位移都写在 WXML 的 `layout === ...` 条件类里：
+ *    那些类含 `[calc(...)]` / `$`，必须走 WXML 的转义链路。
  */
 export function dialogClasses(position: unknown, full?: unknown): DialogClasses {
   const center = normalizePosition(position) === 'center'
-  /**
-   * ⭐ 铺满整屏（prd §7.1 的整页录音态）：宽度/高度/圆角/内边距全部由 `.ud-panel-full` 接管。
-   * ⚠️ 必须走这里，**不能用外部类**（`panel-class`）—— 外部类的样式要由父组件的 WXSS 提供，
-   *    而父组件的样式**进不了** ui-dialog 的样式隔离；实测表现就是"类名挂上了、
-   *    一点没生效"（面板还是 390 宽的居中卡）。
-   */
-  const mode = full === true ? 'ud-panel-full' : center ? 'ud-panel-center' : 'ud-panel-bottom'
+  const layout: DialogLayout = full === true ? 'full' : center ? 'center' : 'bottom'
   return {
-    layer: center ? 'ud-layer ud-layer-center' : 'ud-layer',
-    panel: 'ud-panel ' + mode,
+    layout,
+    layer: center ? 'flex items-center justify-center' : '',
+    panelOn:
+      layout === 'center'
+        ? 'opacity-100 scale-100'
+        : layout === 'bottom'
+          ? 'opacity-100 translate-y-0'
+          : 'opacity-100',
+    panelOff:
+      layout === 'center'
+        ? 'opacity-0 scale-95'
+        : layout === 'bottom'
+          ? 'opacity-0 translate-y-full'
+          : 'opacity-0',
   }
 }

@@ -15,34 +15,26 @@ const DIR = fileURLToPath(new URL('./', import.meta.url))
 const read = (name: string) => readFileSync(DIR + name, 'utf-8')
 
 /** 注释里的"反例"不算代码 —— 断言前先剥掉（同 wxss-lint 的做法） */
-const stripCss = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, ' ')
 const stripHtml = (s: string) => s.replace(/<!--[\s\S]*?-->/g, ' ')
 const stripTs = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ')
 
 const WXML = stripHtml(read('ui-dialog.wxml'))
-const WXSS = stripCss(read('ui-dialog.wxss'))
 const TS = stripTs(read('ui-dialog.ts'))
 const JSON_SRC = JSON.parse(read('ui-dialog.json')) as Record<string, unknown>
-
-/**
- * 取某条规则的声明体。
- * ⚠️ 选择器必须**精确匹配**（后面紧跟 `{`）—— 否则 `.ud-panel` 会命中 `.ud-panel.ud-on`
- *    那一条，于是"面板不许有 min-width"就查到了错的规则体（守门形同虚设）。
- */
-const ruleOf = (selector: string) =>
-  new RegExp(selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\{([^}]*)\\}').exec(WXSS)?.[1] ?? ''
 
 /**
  * ⭐⭐ ui-dialog 的守门。
  *
  * ⚠️ 为什么值得单独写一组：这个组件里**绝大多数错都不报错**——只是画错或拦不住：
  *    · 少声明 `multipleSlots` ⇒ 后两个槽位的内容静默不见
- *    · 少了 `styleIsolation: apply-shared` ⇒ 面板透明无圆角（三个 token 类不生效）
+ *    · 少了 `styleIsolation: apply-shared` ⇒ 面板透明无圆角（token 类不生效）
  *    · 位置解析松掉 ⇒ 贴底的浮层被居中到屏幕中间
  *    · headMode 松掉 ⇒ 配了 title 却还画 head 槽（或反之）
  *    · `closable` 判反 ⇒ 等待期（能量已扣、云端在算）被一次误触关掉
- *    · ANIM_MS 与 WXSS 的 transition 不一致 ⇒ 收起动画"啪"地消失
- *    ⇒ 所以这里既测纯函数，也把 **WXML / WXSS / JSON / TS 四个文件互相钉住**。
+ *    · ANIM_MS 与 WXML 的 transition 不一致 ⇒ 收起动画"啪"地消失
+ *    ⇒ 这里既测纯函数，也把 **WXML / JSON / TS** 互相钉住。
+ *
+ * ⚠️ 面板已改成原子类（没有 ui-dialog.wxss）：尺寸/间距/动画的断言直接读 WXML 的条件类。
  */
 
 describe('ui-dialog 位置解析', () => {
@@ -57,20 +49,36 @@ describe('ui-dialog 位置解析', () => {
   })
 
   it('center 那一层自己当居中容器；bottom 不居中', () => {
-    expect(dialogClasses('center').layer).toContain('ud-layer-center')
-    expect(dialogClasses('center').panel).toContain('ud-panel-center')
+    expect(dialogClasses('center').layout).toBe('center')
+    expect(dialogClasses('center').layer).toContain('flex')
+    expect(dialogClasses('center').layer).toContain('items-center')
+    expect(dialogClasses('center').layer).toContain('justify-center')
     // ⚠️ 贴底那版若还留着居中，面板会被 flex 摆到屏幕中间 —— 看着就成了居中弹窗
-    expect(dialogClasses('bottom').layer).not.toContain('ud-layer-center')
-    expect(dialogClasses('bottom').panel).toContain('ud-panel-bottom')
+    expect(dialogClasses('bottom').layout).toBe('bottom')
+    expect(dialogClasses('bottom').layer).toBe('')
   })
 
-  it('⚠️ 拼出来的两个位置类名，WXSS 里必须真的有（错一个字母 = 静默失效）', () => {
+  it('full 一票否决 position（整屏录音态）', () => {
+    expect(dialogClasses('bottom', true).layout).toBe('full')
+    expect(dialogClasses('center', true).layout).toBe('full')
+  })
+
+  it('⭐ 入场/退场的简单类：center 缩放、bottom 位移、full 只淡入', () => {
+    expect(dialogClasses('center').panelOn).toContain('opacity-100')
+    expect(dialogClasses('center').panelOn).toContain('scale-100')
+    expect(dialogClasses('center').panelOff).toContain('scale-95')
+    expect(dialogClasses('bottom').panelOn).toContain('translate-y-0')
+    expect(dialogClasses('bottom').panelOff).toContain('translate-y-full')
+    const full = dialogClasses('center', true)
+    expect(full.panelOn).toBe('opacity-100')
+    expect(full.panelOff).toBe('opacity-0')
+  })
+
+  it('⚠️ 运行时拼的类不许带 [] / $ / calc（WXML 才走转义）', () => {
     for (const p of POSITIONS) {
-      for (const cls of dialogClasses(p).panel.split(' ')) {
-        expect(WXSS, cls).toContain('.' + cls)
-      }
-      for (const cls of dialogClasses(p).layer.split(' ')) {
-        expect(WXSS, cls).toContain('.' + cls)
+      const d = dialogClasses(p)
+      for (const cls of [d.layer, d.panelOn, d.panelOff]) {
+        expect(cls, cls).not.toMatch(/[[\]$]/)
       }
     }
   })
@@ -103,7 +111,7 @@ describe('ui-dialog 的 head 行 —— title 与 head 槽互斥', () => {
     /** ① title 支里有 {{title}}、且**没有** head 槽 */
     const iTitle = WXML.indexOf("wx:if=\"{{headMode === 'title'}}\"")
     const iSlot = WXML.indexOf("wx:elif=\"{{headMode === 'slot'}}\"")
-    const iMain = WXML.indexOf('class="ud-main"')
+    const iMain = WXML.indexOf('class="flex-1"')
     expect(iTitle, 'title 支不见了').toBeGreaterThan(-1)
     expect(iSlot, 'head 槽支不见了（应该只由 headMode==="slot" 触发）').toBeGreaterThan(-1)
     expect(iTitle).toBeLessThan(iSlot)
@@ -163,6 +171,11 @@ describe('ui-dialog 平台必带的两个开关', () => {
     expect(JSON_SRC.component).toBe(true)
     expect(JSON_SRC.styleIsolation).toBe('apply-shared')
   })
+
+  it('⭐ 不再保留无人使用的外部类占位（panel-class）', () => {
+    expect(TS).not.toContain('externalClasses')
+    expect(WXML).not.toContain('panel-class')
+  })
 })
 
 describe('ui-dialog 的尺寸 / 间距 / 动画 —— 与需求逐条对齐', () => {
@@ -173,64 +186,64 @@ describe('ui-dialog 的尺寸 / 间距 / 动画 —— 与需求逐条对齐', (
   })
 
   it('高度下限 240（稿 1px = 2rpx ⇒ 480rpx），且注释里留了出处', () => {
-    expect(WXSS).toMatch(/min-height:\s*480rpx/)
-    expect(read('ui-dialog.wxss')).toMatch(/240px/)
+    expect(WXML).toContain('min-h-[480rpx]')
+    expect(read('ui-dialog.wxml')).toMatch(/240px/)
   })
 
   it('⭐ 槽位间距只有一个来源：--tk-space-md（需求里的 gap = space.md）', () => {
-    expect(WXSS).toMatch(/gap:\s*var\(--tk-space-md/)
+    expect(WXML).toContain('gap-$tk-space-md')
   })
 
   it('⭐⭐ center 宽度自适应外容器：两边各 12px（合计 24px）+ 上限 390px，且都用**字面 px**', () => {
-    const rule = ruleOf('.ud-panel-center')
-    expect(rule, '宽度要由外容器减去两边的 12px 得到').toMatch(/width:\s*calc\(100%\s*-\s*24px\)/)
-    expect(rule).toMatch(/max-width:\s*390px/)
-    expect(rule).toMatch(/transform:\s*scale\(0?\.\d+\)/)
+    expect(WXML).toContain('w-[calc(100%_-_24px)]')
+    expect(WXML).toContain('max-w-[390px]')
     /**
      * ⚠️⚠️ 这两条必须是字面 px、不许折成 rpx（728rpx / 780rpx）：
      *    rpx 随屏宽整体放大，而「不超过 390px」是个**上限** ——
      *    折了之后手机上看不出问题，换一台更宽的机器就跟着变宽（"居中弹窗太宽"的根因）。
      */
-    expect(rule, '宽度的上限与边距不许折 rpx（折了宽屏上兜不住）').not.toMatch(/rpx/)
+    expect(WXML).not.toMatch(/w-\[[^\]]*rpx[^\]]*\]/)
+    expect(WXML).not.toMatch(/max-w-\[[^\]]*rpx[^\]]*\]/)
   })
 
   it('⭐⭐ 面板不许有 min-width —— 自适应与"最小 364px"互斥', () => {
-    /**
-     * ⚠️ 375 宽的屏上 100%-24px 只有 351px；留着 min-width: 728rpx 会把它顶回 364px，
-     *    两边 12px 的边距就被吃成 12rpx —— 正是"看着还是太宽"那个症状。
-     *    bottom 那版同样不能有：320 宽的屏上它会被顶出屏幕。
-     */
-    expect(ruleOf('.ud-panel')).not.toMatch(/min-width/)
+    expect(WXML).not.toMatch(/\bmin-w-/)
   })
 
   it('center 从中心向外放大', () => {
-    expect(WXSS).toMatch(/ud-panel-center\.ud-on\s*\{[^}]*transform:\s*scale\(1\)/)
+    expect(dialogClasses('center').panelOn).toContain('scale-100')
+    expect(dialogClasses('center').panelOff).toContain('scale-95')
   })
 
   it('bottom = 100vw 贴底 + 从下往上滑出（顶角圆、底角方）', () => {
-    const rule = /\.ud-panel\.ud-panel-bottom\s*\{([^}]*)\}/.exec(WXSS)?.[1] ?? ''
-    for (const decl of ['left: 0', 'right: 0', 'bottom: 0', 'translateY(100%)']) {
-      expect(rule, decl).toContain(decl)
+    for (const cls of ['absolute', 'left-0', 'right-0', 'bottom-0', 'rounded-t-lg']) {
+      expect(WXML, cls).toContain(cls)
     }
     // ⚠️ 只留上面两个圆角：贴底时下面两个圆角会把页面底色从角上漏出来
-    expect(rule).toMatch(/border-radius:\s*var\(--tk-radius-lg[^;]*\)\s*var\(--tk-radius-lg[^;]*\)\s*0\s+0/)
-    expect(WXSS).toMatch(/ud-panel-bottom\.ud-on\s*\{[^}]*transform:\s*translateY\(0\)/)
+    expect(WXML).not.toMatch(/layout === 'bottom'[\s\S]{0,200}rounded-lg/)
+    expect(dialogClasses('bottom').panelOff).toContain('translate-y-full')
+    expect(dialogClasses('bottom').panelOn).toContain('translate-y-0')
   })
 
   it('⭐ 动画时长与 ui-dialog-variants.ts 的 ANIM_MS 一致（收起是先播动画、再摘节点）', () => {
-    const decls = [...WXSS.matchAll(/transition:\s*([^;]+);/g)].map((m) => m[1] as string)
-    const durations = decls
-      .flatMap((d) => [...d.matchAll(/([\d.]+)s/g)].map((m) => Number(m[1]) * 1000))
-    expect(durations.length, 'WXSS 里一条 transition 都没有？').toBeGreaterThan(0)
+    expect(ANIM_MS).toBe(200)
+    const durations = [...WXML.matchAll(/duration-(\d+)/g)].map((m) => Number(m[1]))
+    expect(durations.length, 'WXML 里一条 duration 都没有？').toBeGreaterThan(0)
     for (const ms of durations) expect(ms).toBe(ANIM_MS)
     expect(TS).toMatch(/ANIM_MS/)
   })
 
   it('⚠️ 遮罩那一层逐条写 top/right/bottom/left —— 不用 inset 简写（老 WebView 会丢整条声明）', () => {
-    expect(WXSS).not.toMatch(/inset:/)
-    const rule = /\.ud-mask\s*\{([^}]*)\}/.exec(WXSS)?.[1] ?? ''
-    for (const decl of ['top: 0', 'right: 0', 'bottom: 0', 'left: 0']) {
-      expect(rule, decl).toContain(decl)
+    expect(WXML).not.toMatch(/\binset-0\b/)
+    const mask = /class="([^"]*bg-\[rgba\(0,0,0,0\.45\)\][^"]*)"/.exec(WXML)?.[1] ?? ''
+    for (const decl of ['top-0', 'right-0', 'bottom-0', 'left-0']) {
+      expect(mask, decl).toContain(decl)
+    }
+  })
+
+  it('full = 整屏：宽高 100vw/100vh、去圆角去内边距', () => {
+    for (const cls of ['w-screen', 'h-screen', 'min-h-screen', 'max-w-none', 'p-0', 'rounded-none']) {
+      expect(WXML, cls).toContain(cls)
     }
   })
 })
