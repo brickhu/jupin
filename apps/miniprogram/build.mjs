@@ -138,36 +138,6 @@ if (missing.length > 0) {
  *    ⚠️ 只外置**有状态**的模块。@jushuo/shared 那些纯函数、常量、文本
  *      复制几份无所谓；有状态的复制几份就是几个世界。
  */
-/** 有状态、必须全局唯一的那几个模块（源码路径，不带扩展名） */
-const SHARED_STATEFUL = [
-  resolve(SRC, 'lib/store'),
-  resolve(SRC, 'lib/api/client'),
-  /**
-   * ⭐⭐⭐ **播放器及其下层必须是"一份"**（用户 2026-12-05：「全局控制不了，
-   *    展开用户面板没有暂停」）。
-   *
-   * ⚠️⚠️ 不外置的后果：`player.ts` 会被 esbuild **内联进每个入口**（每个页面、
-   *    每个组件各一份）。于是 `nav-bar` 调用的 `enterOverlay()` 作用在**它自己那份**
-   *    播放器状态上，首页那份永远收不到 —— 表现为"浮层开着、声音照放"，
-   *    而且**类型检查、构建、测试全绿**（这是最坑的一类：模块级状态被复制）。
-   * ⚠️ `audio/play` 里持有那个 **InnerAudioContext 单例**，重复内联 = 多个播放器实例，
-   *    会出现"停的这个不是响的那个"。
-   * ⚠️ `overlay-pause` 与 `behaviors` 也持有模块级计数/队列，同理。
-   */
-  resolve(SRC, 'lib/player'),
-  resolve(SRC, 'lib/overlay-pause'),
-  /**
-   * ⭐ **中断守卫**（`lib/playback/guard`）：它持有 `bound` 这个模块级标志。
-   *    ⚠️ 一旦被内联进多个入口，就会出现"两份守卫、各注册一套 wx 监听"，
-   *    于是切后台会被暂停两次（幂等但日志混乱），更难查的是
-   *    两个副本对同一组事件各判一次 —— 所以它和播放器一样必须只有一份。
-   */
-  resolve(SRC, 'lib/playback/guard'),
-  resolve(SRC, 'lib/audio/play'),
-  resolve(SRC, 'lib/audio/standard'),
-  resolve(SRC, 'lib/behaviors'),
-]
-
 /** 递归列出目录下所有 .js 产物 */
 function walkJs(dir) {
   const out = []
@@ -183,44 +153,49 @@ function walkJs(dir) {
  * 外置模块在产物里的占位写法，真正的相对路径由 onEnd 按**产物文件的真实位置**回填。
  * 加前后双下划线是为了它绝不可能和真实 import 写法撞上。
  */
+/**
+ * ⭐ 外置占位符。现在**所有本地 .ts 模块**都外置（不只 stateful）——
+ *    每个模块只产出一份，页面/组件用 require 共享，避免被 esbuild 内联成 N 份。
+ * ⚠️ 有状态模块（store / player / audio/play …）仍然必须外置，否则全局状态会各存一份；
+ *    assertSharedModulesExternal() 继续守这几条。
+ */
 const STATEFUL_MARK = '__jushuo_stateful__/'
 
 const externalStateful = {
-  name: 'external-stateful',
+  name: 'external-local-modules',
   setup(build) {
     /**
-     * ⚠️ lib/api/client 也在这里：它持有 token / userId 两个模块级变量。
-     *    现在它**碰巧能用** —— 因为那两个变量都有 wx.getStorageSync 兜底，
-     *    每个页面的副本都能自己从 storage 里读回来。
-     *    但那是运气，不是设计：哪天加一个有状态又没存盘的字段，
-     *    就会出现和 store 一模一样的「一半更新一半不更新」，而且更难查。
+     * ⭐⭐ 把**所有本地 .ts 模块**外置成运行时 require，而不是内联进每个入口。
+     *
+     * 为什么：每个 .ts 本身就是一个 entry（collectEntries 全量收集），
+     * 同时 bundle:true ⇒ 页面 import 的模块会被内联一份，那个模块又单独产出——
+     * 同一个文件在包里出现 N 次。metafile 实测：tags.ts 16 份、share-card-export 12 份。
+     *
+     * ⚠️ `@jushuo/shared` 单独走一个 vendor（lib/shared-vendor.ts），
+     *    否则它仍会被打进每个 require 它的模块。
+     * ⚠️ 占位符在 onEnd 按**产物文件的真实位置**回填相对路径 —— 不能按 importer 位置算
+     *    （importer 可能已被内联到别的目录，见下面旧注释的 upload.ts 事故）。
      */
-    // ⚠️ 必须按**解析后的文件**判断，不能按导入写法匹配：
-    //    reading.ts 写的是 '../../lib/api/client'，而 upload.ts 写的是 './client'
-    //    —— 同一个文件两种写法。按写法匹配必然漏掉一种，
-    //    而漏掉的那次会把它重新内联进来，于是「共享」又变成了一份副本。
-    //    （这不是假设：第一版就是这么漏掉 upload.ts 那条路的。）
+    const SHARED_ALIAS = '@jushuo/shared'
+    const SHARED_VENDOR = 'lib/shared-vendor'
+
     build.onResolve({ filter: /.*/ }, (args) => {
-      // 入口本身没有 importer，不用处理（否则会把 lib/store.ts 这个入口也外置掉）
       if (!args.importer) return null
+
+      if (args.path === SHARED_ALIAS) {
+        // vendor 自己用相对路径直连 packages/shared，不会走到这里
+        return { path: STATEFUL_MARK + SHARED_VENDOR, external: true }
+      }
+
       if (!args.path.startsWith('.')) return null
-
       const abs = resolve(dirname(args.importer), args.path)
-      const hit = SHARED_STATEFUL.find((p) => abs === p || abs === p + '.ts')
-      if (!hit) return null
+      const hit = existsSync(abs) ? abs : existsSync(abs + '.ts') ? abs + '.ts' : null
+      if (!hit || !hit.endsWith('.ts')) return null
+      if (hit.endsWith('.d.ts') || isTestFile(hit)) return null
 
-      // ⚠️⚠️ 这里**不能**直接按 importer 的位置算相对路径。
-      //
-      //    require 最终落在哪个文件里，取决于 importer 是「自己作为一个入口产出」
-      //    还是「被内联进某个页面」—— 同一个 importer 两种都可能。
-      //    真实踩过：lib/api/upload.ts 按自己的位置算出 './client.js'，
-      //    但它被内联进了 pages/reading/reading.js，
-      //    于是那条 require 去 pages/reading/ 找一个不存在的文件，
-      //    **朗读页直接白屏打不开**（构建成功、类型检查通过、测试全绿）。
-      //    lib/content/index.ts 同理发出 '../api/client.js'。
-      //
-      //    所以这里只打占位符，产物写完后由 onEnd 按每个文件的真实位置回填。
-      return { path: STATEFUL_MARK + relative(SRC, hit).replace(/\\/g, '/'), external: true }
+      const rel = relative(SRC, hit).replace(/\\/g, '/')
+      if (rel.startsWith('..')) return null // packages/shared 等交给 vendor 打包
+      return { path: STATEFUL_MARK + rel.replace(/\.ts$/, ''), external: true }
     })
 
     build.onEnd(() => {
