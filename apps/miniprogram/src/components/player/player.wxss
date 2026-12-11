@@ -20,101 +20,6 @@
   from { opacity: 0; transform: translateY(8rpx); }
   to { opacity: 1; transform: none; }
 }
-/* ⭐ 按钮钉在屏幕底部：内容多长都不影响它的位置 */
-/*
- * ⭐ 底部 dock —— 位置固定，**不跟着 swiper 滑走**（换屏时只有句子在动）。
- *    透明度只有一条过渡（见下面的 transition 说明）。
- */
-.dock {
-  position: fixed;
-  left: 56rpx;
-  right: 56rpx;
-  /**
-   * ⭐ 底部整体位置（用户 2026-12-05 定：从 20px 下移到 12px，即**下移 8px**）。
-   * ⚠️ 改这里必须同步 .rc-bottom —— 那一处是同一块按钮区在其它四态的版本，
-   *    两边不一致就会"切状态时按钮跳一下"。
-   */
-  bottom: calc(24rpx + env(safe-area-inset-bottom));
-  z-index: 90;
-  /**
-   * ⚠️ **opacity 的过渡只准有一条**（用户 2026-12-05：底部条在真机上闪缩）。
-   *    原来是"内联 transition: opacity 220ms" + dock-in 入场动画（也动 opacity）
-   *    两条同时在跑 ⇒ 真机上一帧 0 一帧 1 地闪。
-   * ⇒ 过渡统一写在这里；挂类做动画的做法删掉。
-   */
-  transition: opacity 320ms ease;
-}
-
-/**
- * ⚠️⚠️ **不要用动画来做底部条的淡入**（用户 2026-12-08：拖动/loading 的淡出又失效了）。
- *
- * 曾经挂 .dock-in 跑 animation: dock-in 320ms ease both：
- * 动画优先级高于内联样式，而 both 让**结束后仍保持 to(1)** —— 于是：
- *   · 手指拖动过阈值想把底栏淡到 0 ⇒ 内联 opacity:0 被动画压住，看不见效果；
- *   · loading 时把 opacity 归 0 ⇒ 同样无效。
- * ⇒ 淡入淡出**只走 .dock 上那条 transition: opacity 320ms ease**，
- *   目标值由内联 opacity（chromeOpacity）给（loading 时由条件强制 0）。
- */
-.cta {
-  height: 104rpx;
-  border-radius: var(--tk-radius-full, 9999rpx);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--tk-space-sm);
-}
-.cta-ic { font-size: var(--tk-font-lg, 36rpx); }
-.cta-t { font-size: var(--tk-font-base, 32rpx); font-weight: 500; }
-
-/*
- * 已参与横条 —— 尺寸照 Figma 「6.pages/index/joined」的 Frame 23（1px = 2rpx）：
- *   整行 337×48 · 间距 16 · 白胶囊 272×48（r9999 · 描边 1 · pad12）· 深紫圆钮 48×48（icon 20）
- *   ⇒ rpx：行高 96 · 间距 32 · 胶囊高 96 · 圆钮 96 · 图标 40 · 分数 28/400 · 名次 24
- * ⚠️ 颜色**不跟主题前景色**：设计稿里胶囊一直白底、描边与文字是 primary(#2b142c)，
- *    圆钮是 primary 实心 + 白图标。主题只管背景色。
- */
-.bar {
-  /* ⭐ 与底部 CTA 同高（.cta 是 104rpx）——两个按钮换着出现，高度必须一致 */
-  height: 104rpx;
-  border-radius: var(--tk-radius-full, 9999rpx);
-  /* ⭐ 镂空：透明底 + 前景色描边（currentColor = 句子 fg，见 .dock 上的内联 style） */
-  border: 2rpx solid currentColor;
-  background: transparent;
-  backdrop-filter: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 calc(var(--tk-space-sm) + var(--tk-space-xs));
-}
-.bar-left { display: flex; align-items: center; gap: var(--tk-space-sm, 16rpx); }
-/* ⭐ 左侧完成图标：直接用 <checked>，颜色跟随前景色（不再画绿底圆） */
-.bar-check-ic { font-size: calc(var(--tk-font-xl) + var(--tk-space-xs)); color: inherit; }
-.bar-left { display: flex; align-items: center; gap: 0; }
-.bar-label { margin-left: var(--tk-space-sm, 16rpx); font-size: var(--tk-font-sm, 28rpx); opacity: 0.5; }
-.bar-score { margin-left: 0; font-size: var(--tk-font-sm, 28rpx); font-weight: 700; color: inherit; }
-.bar-right { display: flex; align-items: center; gap: 4rpx; color: inherit; }
-/* ⭐ 统一字号：说明 / 分数 / 位列 / 排名 / 总数，全部 28rpx */
-.bar-rank-pre { font-size: var(--tk-font-sm, 28rpx); opacity: 0.5; }
-.bar-rank-num { font-size: var(--tk-font-sm, 28rpx); font-weight: 700; }
-.bar-rank-total { font-size: var(--tk-font-sm, 28rpx); opacity: 0.5; }
-/* ⭐ 右侧箭头 16×16px（32rpx） */
-.bar-chev { width: 32rpx; height: 32rpx; font-size: var(--tk-font-base, 32rpx); line-height: 32rpx; opacity: 0.6; }
-/**
- * ⭐ **"开始录音"入口的 disabled 外观**（用户 2026-12-07：权限检查期间按钮要 disabled）。
- *    只压暗 + 拦截点击（点击拦截在 TS 里：startRecording() 看到 micChecking 直接 return）。
- */
-.cta-busy {
-  opacity: 0.5;
-  pointer-events: none;
-}
-/**
- * ⭐ **「N人读」与底部提示（滑动切句…）必须同字号**（用户 2026-12-08）：
- *    两处都在屏幕上同时可见，字号一旦不一致整屏就会显得不齐。
- * ⇒ 只在这里定义一次，底部提示那条规则不再重复写 font-size（见 .dock-hint）。
- */
-.dock-hint {
-  font-size: var(--tk-font-xs, 24rpx);
-}
 /* ⭐ 原声播放时的底部多色渐变光：紫 / 绿 / 蓝三团（颜色由 JS 按当前卡背景算），贴在底边、向上淡出。
  *    ⚠️ 只在播放时淡入；呼吸用 opacity 的 keyframes —— 不做缩放，避免边缘抖动。
  *    ⚠️ pointer-events: none，且 z-index 低于 dock（90）/ 覆盖层（95），不挡操作。 */
@@ -216,30 +121,6 @@
   0%, 100% { opacity: 0.28; }
   50% { opacity: 1; }
 }
-/* ══════════════════════════════════════════════════════════════
-   录音 → 检测 四态（用户 2026-12-01 定）
-   ⚠️ 主题：recording/recorded/checking/checked 一律用系统默认
-      （--tk-page / --tk-page-on），不跟句子的主题色走。
-   ══════════════════════════════════════════════════════════════ */
-.rc-head {
-  position: absolute;
-  left: 0; right: 0; top: 0;
-  z-index: 92;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  /* ⭐ 和导航条头像同一列，再往右 8px（用户 2026-12-01 定） */
-  padding-left: var(--tk-space-lg, 48rpx);
-  pointer-events: none;
-}
-.rc-head-in {
-  display: flex;
-  align-items: center;
-  gap: var(--tk-space-sm);
-  color: var(--tk-page-on, #131311);
-  /* ⭐ 波形+时长是「播放/暂停我的录音」的按钮：外层整行仍穿透，只有这块接管点击 */
-  pointer-events: auto;
-}
 /* ⭐ 录音中的红点：16px（750 设计宽下 1px = 2rpx ⇒ 32rpx） */
 .rc-dot {
   width: 32rpx; height: 32rpx;
@@ -262,102 +143,6 @@
 .rc-wbar { width: 4rpx; border-radius: var(--tk-radius-sm, 8rpx); background: currentColor; }
 /* ⭐ 录音计时：12px（24rpx），与录音条里的时长数字统一 */
 .rc-time { font-size: var(--tk-font-xs, 24rpx); font-variant-numeric: tabular-nums; }
-.rc-bottom {
-  position: fixed;
-  left: 56rpx; right: 56rpx;
-  /* ⭐ 与浏览台底栏（.dock）同一个底部偏移与左右边距 —— 状态切换时按钮不跳位
-     ⚠️ 改 .dock 的 bottom 必须同步这里（用户 2026-12-05：整体下移 8px） */
-  bottom: calc(24rpx + env(safe-area-inset-bottom));
-  z-index: 96;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  color: var(--tk-page-on, #131311);
-}
-/*
- * ⭐ 底部备注（四态共用一套尺寸，用户 2026-12-05 定）：
- *    · 自身高度 16px（line-height: 32rpx）
- *    · 与上方胶囊的纵向间距 12px（24rpx）
- *    · 字号 12px（24rpx）
- * ⚠️ 以前浏览态是 24rpx/16rpx、四态是 22rpx/20rpx —— 同一个位置两套数字，
- *    切状态时字会**跳一下**。
- */
-.rc-hint {
-  /**
-   * ⭐⭐ **空文本也要占住这一行**（用户 2026-12-06）：
-   *    底部区是"按钮 + 备注"两段，.rc-bottom 固定在底部 ⇒
-   *    备注晚到时整块会长高、按钮被顶上去（pb 态最明显：名次文案是异步来的）。
-   *    ⇒ display: block + min-height 让这一行**永远占位**，
-   *      文字晚到只是"淡入"，按钮不再跳。
-   * ⚠️ text 默认是 inline，min-height 对它无效，必须显式 block。
-   */
-  display: block;
-  min-height: 32rpx;
-  margin-top: calc(var(--tk-space-sm) + var(--tk-space-xs));
-  font-size: var(--tk-font-xs, 24rpx);
-  line-height: 32rpx;
-  opacity: 0.5;
-  text-align: center;
-}
-/* ① 录音中：整宽红钮 */
-.rc-stop {
-  width: 100%;
-  height: var(--dock-h, 104rpx);
-  border-radius: var(--tk-radius-full, 9999rpx);
-  background: #EF4444;
-  color: var(--tk-primary-on, #FFFFFF);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--tk-space-sm);
-  font-size: var(--tk-font-base, 32rpx);
-  font-weight: 500;
-}
-.rc-stop-ic { width: 32rpx; height: 32rpx; font-size: var(--tk-font-base, 32rpx); line-height: 32rpx; }
-/* ② 已录：× + 提交 */
-.rc-row { width: 100%; display: flex; align-items: center; gap: calc(var(--tk-space-sm) + var(--tk-space-xs)); }
-.rc-del {
-  width: var(--dock-h, 104rpx); height: var(--dock-h, 104rpx);
-  border-radius: var(--tk-radius-full, 9999rpx);
-  border: 2rpx solid currentColor;
-  display: flex; align-items: center; justify-content: center;
-  flex: none;
-}
-.rc-redo {
-  width: var(--dock-h, 104rpx); height: var(--dock-h, 104rpx);
-  border-radius: var(--tk-radius-full, 9999rpx);
-  border: 2rpx solid currentColor;
-  display: flex; align-items: center; justify-content: center;
-  flex: none;
-}
-.rc-redo-ic { width: 40rpx; height: 40rpx; font-size: var(--tk-font-xl, 40rpx); line-height: 40rpx; }
-.rc-del-ic { font-size: var(--tk-font-xl, 40rpx); color: inherit; }
-.rc-submit {
-  flex: 1;
-  height: var(--dock-h, 104rpx);
-  border-radius: var(--tk-radius-full, 9999rpx);
-  background: #2FBF71;
-  color: var(--tk-primary-on, #FFFFFF);
-  display: flex; align-items: center; justify-content: center;
-  gap: var(--tk-space-sm);
-  font-size: var(--tk-font-base, 32rpx);
-  font-weight: 500;
-}
-.rc-submit-ic { width: 32rpx; height: 32rpx; font-size: var(--tk-font-base, 32rpx); line-height: 32rpx; }
-/* ③ 检测中：浅绿进度条 */
-.rc-check {
-  width: 100%;
-  height: var(--dock-h, 104rpx);
-  border-radius: var(--tk-radius-full, 9999rpx);
-  background: rgba(47, 191, 113, 0.18);
-  color: #1F8F52;
-  display: flex; align-items: center; justify-content: center;
-  gap: var(--tk-space-sm);
-  font-size: var(--tk-font-sm, 28rpx);
-}
-.rc-check-ic { font-size: var(--tk-font-base, 32rpx); }
-/* ④ 出分：灰卡 + 四维 + 按钮 */
-.rc-rank { margin-top: var(--tk-space-sm, 16rpx); font-size: var(--tk-font-xs, 24rpx); opacity: 0.55; }
 @keyframes sl-scan {
   /**
    * ⚠️⚠️ mask-position 的百分比是相对 **(容器宽 − 蒙版宽)** 算的：
@@ -432,47 +217,6 @@
 }
 /* 出分卡与词块的间距：固定 1rem（用户 2026-12-01 定，不随字号变） */
 .rc-card-gap { margin-top: 1rem; }
-/* 「待确认测评」胶囊：与最佳战绩胶囊同尺寸，左 AI 图标 + 右空心勾 */
-.bar-pending { box-sizing: border-box; }
-/* 已参与：胶囊 + 右侧圆形重录按钮 */
-.dock-joined { display: flex; align-items: center; gap: calc(var(--tk-space-sm) + var(--tk-space-xs)); }
-.dock-joined .bar { flex: 1; }
-.dock-mic {
-  /* 与左侧胶囊同高（.bar 是 104rpx） */
-  width: 104rpx; height: 104rpx;
-  border-radius: var(--tk-radius-full, 9999rpx);
-  /**
-   * ⚠️ 底色 / 图标色不写在这里（用户 2026-12-08）：
-   *    必须跟主题走 —— 底 = 句子主题的**文字色**、图标 = 句子主题的**背景色**，
-   *    与底部 CTA 同一套。值由模板内联 style（dockFg / dockBg）下发。
-   *    这里只兜底一个深色，防止内联样式没到时是透明。
-   */
-  background: var(--tk-primary, #2b142c);
-  color: var(--tk-primary-on, #ffffff);
-  display: flex; align-items: center; justify-content: center;
-  flex: none;
-}
-.dock-mic-ic { width: 40rpx; height: 40rpx; font-size: var(--tk-font-xl, 40rpx); line-height: 40rpx; }
-.bar-pending-ic { width: 44rpx; height: 44rpx; font-size: calc(var(--tk-font-xl) + var(--tk-space-xs) / 2); flex: none; }
-.bar-pending-check { width: 40rpx; height: 40rpx; font-size: var(--tk-font-xl, 40rpx); flex: none; }
-/* 底部按钮状态未就绪时的骨架：圆角条 + 渐变扫过（不依赖 mask） */
-.dock-skeleton {
-  width: 100%;
-  height: 104rpx;
-  border-radius: var(--tk-radius-full, 9999rpx);
-  background: linear-gradient(
-    90deg,
-    rgba(19, 19, 17, 0.06) 25%,
-    rgba(19, 19, 17, 0.12) 50%,
-    rgba(19, 19, 17, 0.06) 75%
-  );
-  background-size: 200% 100%;
-  animation: dock-shimmer 1.2s linear infinite;
-}
-@keyframes dock-shimmer {
-  0% { background-position: 100% 0; }
-  100% { background-position: -100% 0; }
-}
 /*
  * 录音中：底部多重渐变光，亮度/缩放跟随麦克风强度（--rec-level 由页面 setData 给 0–1）。
  * ⚠️ 模拟器没有麦克风 ⇒ 不会收到音量 ⇒ recLevel=0 ⇒ 这一层根本不渲染。
@@ -555,18 +299,6 @@
   text-align: center;
   color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5));
 }
-/* ⭐ 底部提示：「上下滑动切换句子」—— 放在原来头像堆叠的位置，50% 透明度 */
-/* ⭐ 浏览态的同一行备注：尺寸与四态的 .rc-hint 完全一致（见上） */
-.dock-hint {
-  display: block;
-  /* ⚠️ 与 .rc-hint 用同一组尺寸：切状态时按钮不跳位（含空文本占位） */
-  min-height: 32rpx;
-  margin-top: calc(var(--tk-space-sm) + var(--tk-space-xs));
-  text-align: center;
-  /* ⚠️ 字号不在这里写：与「N人读」共用同一条规则（见文件上方 .sl-people-t, .dock-hint） */
-  line-height: 32rpx;
-  opacity: 0.5;
-}
 /*
  * ⭐ 原声加载失败条：浮在底部按钮区上方。
  * ⚠️ 不要用 fixed 铺满 —— 句子要照常可见、可读。
@@ -588,121 +320,9 @@
 .audio-fail-t { font-size: var(--tk-font-xs, 24rpx); font-weight: 500; }
 .audio-fail-d { flex: 1; font-size: calc(var(--tk-font-xs) - var(--tk-space-xs) / 2); opacity: 0.7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .audio-fail-btn { font-size: var(--tk-font-xs, 24rpx); font-weight: 600; text-decoration: underline; }
-/*
- * ⭐⭐ 分数滚动（纯 CSS，用户 2026-12-06）。
- *
- * 每一位是一列 0–9 的竖条，窗口只露一格：
- *   .roll-col   高度 = 1em，overflow hidden（只露一格）
- *   .roll-strip 竖排 0..9，translateY(-N em) 决定现在显示哪个数字
- *   transition 一开，数字变化就变成"滚上去"，不需要 JS 逐帧插值。
- *
- * ⚠️ 行高必须与 height: 1em 严格一致，否则滚到目标后会出现半格错位。
- * ⚠️ 过渡曲线用 cubic-bezier(.22,1,.36,1)（先快后慢），比 linear 更像机械里程表。
- */
-.roll {
-  display: inline-flex;
-  align-items: flex-end;
-  font-variant-numeric: tabular-nums;
-}
-.roll-col {
-  display: inline-block;
-  height: 1em;
-  overflow: hidden;
-  line-height: 1;
-}
-.roll-strip {
-  display: flex;
-  flex-direction: column;
-  line-height: 1;
-  will-change: transform;
-  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.roll-cell {
-  /* ⚠️ 用 view 当格子（不是 text）：exparser 对"for 直接产出文本节点"出过描述符错 */
-  display: block;
-  height: 1em;
-  line-height: 1;
-  text-align: center;
-}
-.roll-dot {
-  display: block;
-  height: 1em;
-  line-height: 1;
-  padding: 0 1rpx;
-}
-
-/* ══════════ 句库空态 / 四态拦截层 / pb 点词抽屉（B126 第 2 步从首页搬来） ══════════ */
-/* ── 句库空态 / 错误态（一句都没有时整屏画它） ── */
-.state {
-  position: fixed;
-  left: 0; right: 0; top: 0; bottom: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--tk-space-md, 32rpx);
-  /** ⚠️ 必须带主题底色：不然夜间模式下页面底色透上来，深色文字会看不见 */
-  background: var(--tk-page);
-}
-.state-t { font-size: var(--tk-font-sm, 28rpx); color: var(--tk-page-on-65, rgba(19, 19, 17, 0.65)); }
-.state-link { font-size: var(--tk-font-sm, 28rpx); color: var(--tk-accent, #ef7203); }
-.state-btn {
-  padding: var(--tk-space-sm, 16rpx) var(--tk-space-lg, 48rpx);
-  border-radius: var(--tk-radius-full, 9999rpx);
-  background: var(--tk-primary, #2b142c);
-  color: var(--tk-primary-on, #ffffff);
-  font-size: var(--tk-font-sm, 28rpx);
-}
 
 /* 四态期间盖住整屏，吞掉滑动（z 低于顶部状态行 92 / 底部操作区 96） */
 .swipe-block { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 91; background: transparent; }
-
-/* ── checked / pb 态点词抽屉 ── */
-.cws { padding: var(--tk-space-xs, 8rpx) 0 calc(var(--tk-space-md) + var(--tk-space-xs)); display: flex; flex-direction: column; gap: calc(var(--tk-space-sm) + var(--tk-space-xs)); }
-.cws-head { display: flex; align-items: baseline; gap: var(--tk-space-sm, 16rpx); }
-.cws-word {
-  font-family: 'JupinSerif', Georgia, 'Times New Roman', 'Songti SC', serif;
-  font-size: calc(var(--tk-font-xl) + var(--tk-space-sm));
-  color: var(--tk-page-on, #131311);
-}
-.cws-ipa { font-family: 'JupinSerif', Georgia, serif; font-size: var(--tk-font-sm, 28rpx); color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5)); }
-.cws-row { display: flex; align-items: baseline; gap: calc(var(--tk-space-sm) + var(--tk-space-xs)); }
-.cws-score { font-size: calc(var(--tk-font-xl) + var(--tk-space-md)); font-weight: 400; color: var(--tk-page-on, #131311); }
-.cws-score-ok { color: var(--tk-success, #21B99B); }
-.cws-score-warn { color: #F59E0B; }
-.cws-score-bad { color: #F59E0B; }
-.cws-dp { font-size: var(--tk-font-sm, 28rpx); color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5)); }
-.cws-stress {
-  font-size: var(--tk-font-xs, 24rpx);
-  padding: 4rpx var(--tk-space-sm);
-  border-radius: var(--tk-radius-full, 9999rpx);
-  color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5));
-  border: 2rpx solid rgba(19, 19, 17, 0.12);
-}
-.cws-meaning { font-size: var(--tk-font-sm, 28rpx); line-height: 1.7; color: var(--tk-page-on, #131311); opacity: 0.8; }
-
-/* ⭐ 词卡里的「读不准的音」+ A/B 试听 */
-.cws-phones {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--tk-space-sm);
-  margin-top: var(--tk-space-sm, 16rpx);
-}
-.cws-phones-label {
-  font-size: var(--tk-font-xs, 24rpx);
-  color: var(--tk-page-on-65, rgba(19, 19, 17, 0.65));
-}
-.cws-phone {
-  font-size: var(--tk-font-sm, 28rpx);
-  color: var(--tk-warning, #fbcA58);
-  font-weight: 600;
-}
-.cws-actions {
-  display: flex;
-  gap: var(--tk-space-sm, 16rpx);
-  margin-top: calc(var(--tk-space-sm) + var(--tk-space-xs));
-}
 
 
 /* ⭐ 缩放层：只做 transform，提升为合成层，避免每帧重做图片滤镜 */
