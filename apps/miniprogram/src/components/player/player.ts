@@ -758,9 +758,14 @@ Component({
           this.setData(patch)
           if (typeof patch.popWord === 'number') {
             const pop = patch.popWord
-            wx.nextTick(() => {
+            /**
+             * ⚠️ 不能用 wx.nextTick：真机上它可能早于首帧绘制，
+             *    pop 和 read 会被合并成一次渲染 ⇒ 没有 1.05 起点，过渡消失。
+             *    等 ~32ms（两帧）确保 1.05 真的画出来。
+             */
+            setTimeout(() => {
               if (!s.destroyed && this.data.popWord === pop) this.setData({ popWord: -1 })
-            })
+            }, 32)
           }
         }
       }, 50)
