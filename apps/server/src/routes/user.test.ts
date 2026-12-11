@@ -1,6 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { env } from '../env'
-import { normalizeAge, normalizeAvatarUrl, normalizeBio, normalizeGender, normalizeNickname } from './user'
+import {
+  historyItemsOf,
+  normalizeAge,
+  normalizeAvatarUrl,
+  normalizeBio,
+  normalizeGender,
+  normalizeNickname,
+  type HistoryRow,
+} from './user'
 
 /**
  * ⚠️ 这两个函数是**用户资料的唯一关卡**，而且两者的失败方式都很难发现：
@@ -138,5 +146,50 @@ describe('normalizeBio —— 剥控制字符 / 折叠空白 / 限 200', () => {
     expect(normalizeBio('   ')).toBe(null)
     expect(normalizeBio(undefined)).toBe(null)
     expect(normalizeBio(123)).toBe(null)
+  })
+})
+
+describe('historyItemsOf —— 逐次成绩的对外形状（最佳战绩页的数据源）', () => {
+  const row = (over: Partial<HistoryRow> = {}): HistoryRow => ({
+    submissionId: 's1',
+    score: '88.6',
+    scoreParts: '{"accuracy":88,"fluency":90,"vocabulary":80,"completeness":100,"weakness":0,"wordCorrect":90,"gates":[]}',
+    createdAt: new Date('2026-12-01T10:00:00.000Z'),
+    scheduleDate: '2026-12-01',
+    audioKey: 'audio/a/u/1.mp3',
+    ...over,
+  })
+
+  it('⭐ 最新在前 ⇒ 最旧那条的 seq 是 1（列表里的「第几次」）', () => {
+    const items = historyItemsOf([
+      row({ submissionId: 'new', createdAt: new Date('2026-12-03T10:00:00.000Z') }),
+      row({ submissionId: 'mid', createdAt: new Date('2026-12-02T10:00:00.000Z') }),
+      row({ submissionId: 'old', createdAt: new Date('2026-12-01T10:00:00.000Z') }),
+    ])
+    expect(items.map((i) => i.submissionId)).toEqual(['new', 'mid', 'old'])
+    expect(items.map((i) => i.seq)).toEqual([3, 2, 1])
+  })
+
+  it('分数是 DECIMAL（字符串）⇒ 转数字；null 保持 null（0 分是合法成绩）', () => {
+    const items = historyItemsOf([row({ score: '0.0' }), row({ score: null })])
+    expect(items[0]?.score).toBe(0)
+    expect(items[1]?.score).toBeNull()
+  })
+
+  it('parts 解析成对象；坏 JSON / 空 ⇒ null（端侧画空环，不补 0）', () => {
+    const items = historyItemsOf([
+      row({ scoreParts: '{"accuracy":88}' }),
+      row({ scoreParts: 'not json' }),
+      row({ scoreParts: null }),
+    ])
+    expect(items[0]?.parts).toEqual({ accuracy: 88 } as never)
+    expect(items[1]?.parts).toBeNull()
+    expect(items[2]?.parts).toBeNull()
+  })
+
+  it('只回有分的：status 恒为 scored，没录音 hasAudio=false', () => {
+    const items = historyItemsOf([row({ audioKey: null })])
+    expect(items[0]?.status).toBe('scored')
+    expect(items[0]?.hasAudio).toBe(false)
   })
 })

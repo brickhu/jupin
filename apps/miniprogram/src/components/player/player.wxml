@@ -1,7 +1,7 @@
 <!--
   ⭐ <player> v2 —— 句子播放器（受控功能组件，B126）。
   ⚠️ 本组件**只做交互与渲染**：滑屏 / loading 与主题过渡 / 底部三态 / 录音四态 /
-      pb / 原声渐变光 / 点词。数据（播放列表 / 单句五份 / 音频 / 参与 / 统计 / 提交）
+      confirm / 原声渐变光 / 点词。数据（播放列表 / 单句五份 / 音频 / 参与 / 统计 / 提交）
       一律由页面侧控制器通过属性 playItemInfo + state 喂进来。
   ⚠️ 组件内的 fixed / absolute 元素（dock、rc-bottom、np-glow …）依赖页面 .feed 上定义的
       CSS 变量（如 --dock-h）—— 自定义属性会沿 DOM 继承穿过组件边界，别在这里再定义一份。
@@ -16,9 +16,9 @@
         <text class="rc-time">{{recTimeText}}</text>
       </block>
       <!-- recorded / checking：刚录的那一段 -->
-      <user-voice wx:elif="{{phase !== 'pb'}}" id="voice" src="{{voiceSrc}}" durationMs="{{voiceDurMs}}"
+      <user-voice wx:elif="{{phase !== 'confirm'}}" id="voice" src="{{voiceSrc}}" durationMs="{{voiceDurMs}}"
                   bind:error="onVoiceError" />
-      <!-- ⭐ pb：与 recorded / checking 同一个 user-voice 组件；地址来自参与记录里的被采纳录音 -->
+      <!-- ⭐ confirm：同一颗 user-voice；地址来自**这一把**的提交结果（不是最佳战绩） -->
       <user-voice wx:else id="voice" src="{{checkAudioSrc}}" submissionId="{{checkSubmissionId}}" durationMs="{{checkDurMs}}"
                   bind:error="onVoiceError" />
     </view>
@@ -92,16 +92,25 @@
                 · 播放中 / 暂停中才这样做；播完（activeWord 复位）⇒ 全部 100%
               -->
               <view wx:if="{{p.word}}"
-                    class="sl-word {{activeWord >= 0 && index > activeWord ? 'sl-word-dim' : ''}} {{activeWord >= 0 && activeWord >= index && index !== popWord ? 'sl-word-read' : ''}} {{index === popWord ? 'sl-word-pop' : ''}} {{phase === 'pb' && item.articleId === checkArticleId ? checkWordCls[index] : ''}}"
-                    data-wi="{{index}}" bindlongpress="onWordLongPress"><block wx:if="{{phase === 'recording'}}"><view wx:for="{{p.syllables}}" wx:key="index" wx:for-item="syl" class="sl-syl"><text>{{syl.pre}}{{syl.lead}}{{syl.rest}}</text><view class="sl-syl-line"></view></view></block><text wx:if="{{phase !== 'recording'}}">{{p.word}}</text></view>
+                    class="sl-word {{activeWord >= 0 && index > activeWord ? 'sl-word-dim' : ''}} {{activeWord >= 0 && activeWord >= index && index !== popWord ? 'sl-word-read' : ''}} {{index === popWord ? 'sl-word-pop' : ''}} {{phase === 'confirm' && item.articleId === checkArticleId ? checkWordCls[index] : ''}}"
+                    data-wi="{{index}}" catchtap="onWordTap" bindlongpress="onWordLongPress"><block wx:if="{{phase === 'recording'}}"><view wx:for="{{p.syllables}}" wx:key="index" wx:for-item="syl" class="sl-syl"><text>{{syl.pre}}{{syl.lead}}{{syl.rest}}</text><view class="sl-syl-line"></view></view></block><text wx:if="{{phase !== 'recording'}}">{{p.word}}</text></view>
               <text wx:if="{{p.trail}}" class="sl-punct">{{p.trail}}</text>
               <!-- ⭐ 连读符号：浮在两个词块之间的空隙里（不占布局） -->
               <view wx:if="{{phase === 'recording' && item.links[index]}}" class="sl-link"></view>
             </view>
           </view>
-          <!-- ⭐ 出分卡跟在词块后面（位置与 v1 一致） -->
-          <view wx:if="{{phase === 'pb' && item.articleId === checkArticleId}}" class="rc-card-gap">
-            <score-card score="{{checkScoreText}}" dims="{{checkDims}}" />
+          <!--
+            ⭐ confirm：分数环卡 + 👍 点评（设计稿 1. pages/index/confirm）。
+            ⚠️ 卡上的四个环与「展开提交信息」都在 <score-rings> 里（组件自管展开态）。
+          -->
+          <view wx:if="{{phase === 'confirm' && item.articleId === checkArticleId}}" class="rc-check-block">
+            <view class="rc-card-gap">
+              <score-rings score="{{checkScoreText}}" dims="{{checkDims}}" rows="{{checkInfoRows}}" />
+            </view>
+            <view wx:if="{{checkTipText}}" class="rc-tip">
+              <text class="rc-tip-emoji">👍</text>
+              <text class="rc-tip-t">{{checkTipText}}</text>
+            </view>
           </view>
 
           <text wx:if="{{phase === 'idle' && item.translation}}" class="sl-trans"
@@ -192,11 +201,11 @@
       <ui-icon class="cta-ic" name="material-symbols:mic-outline" />
       <text class="cta-t">点击录音，朗读挑战</text>
     </view>
-    <!-- -- 给改代码的人 -- 上次出分后没确认就返回 ⇒ 底部是这颗「待确认测评」胶囊 -->
+    <!-- -- 给改代码的人 -- 上次出分后没确认（关掉小程序）⇒ 底部是这颗「待确认战绩」胶囊，点它回 confirm -->
     <view wx:elif="{{dockPendingText}}" class="bar bar-pending" bindtap="onOpenPending">
       <view class="bar-left">
         <ui-icon class="bar-pending-ic" name="local:ai" />
-        <text class="bar-label">待确认测评：</text>
+        <text class="bar-label">待确认战绩：</text>
         <text class="bar-score">{{dockPendingText}}</text>
       </view>
       <view class="bar-right">
@@ -205,7 +214,7 @@
     </view>
     <!-- ⭐ 已参与：战绩胶囊 + 右侧快捷重录 -->
     <view wx:else class="dock-joined">
-      <view class="bar" bindtap="onOpenPb">
+      <view class="bar" bindtap="onOpenBest">
         <view class="bar-left">
           <ui-icon class="bar-check-ic" name="local:checked" />
           <text class="bar-label">最佳战绩：</text>
@@ -239,7 +248,7 @@
           <ui-icon class="bar-chev" name="mdi:chevron-right" />
         </view>
       </view>
-      <!-- -- 给改代码的人 -- 快捷录音（重新调整）：图标与 recorded / pb 的重录统一为 <re-try> -->
+      <!-- -- 给改代码的人 -- 快捷录音（重新调整）：图标与 recorded 的重录统一为 <re-try> -->
       <!-- -- 给改代码的人 -- 快捷「重读挑战」：与底部 CTA 同一条配色（底 = 主题文字色，图标 = 主题背景色） -->
       <view class="dock-mic {{micChecking ? 'cta-busy' : ''}}" style="background:{{dockFg}};color:{{dockBg}}" catchtap="onRecord">
         <ui-icon class="dock-mic-ic" name="local:re-try" />
@@ -290,20 +299,40 @@
       <view class="rc-check"><ui-icon class="rc-check-ic rc-spin" name="local:spinner" /><text>口语检测中...</text></view>
       <text class="rc-hint">本次检测消耗20%能量</text>
     </block>
-    <block wx:elif="{{phase === 'pb'}}">
-      <!-- ⭐ pb 态（最佳战绩页）：返回 / 重读挑战 / 分享 -->
-      <view class="flex items-center gap-3 w-full">
-        <view class="rc-pb-side" catchtap="onPbBack" hover-class="active__opacity-60">
-          <ui-icon class="text-[40rpx] text-page-on" name="local:arrow-left" />
-        </view>
-        <view class="rc-pb-main {{micChecking ? 'cta-busy' : ''}}" catchtap="onPbRerecord" hover-class="active__opacity-60">
-          <ui-icon class="text-[36rpx]" name="local:re-try" />
-          <text>重读挑战</text>
-        </view>
-        <view class="rc-pb-side" catchtap="onPbShare" hover-class="active__opacity-60">
-          <ui-icon class="text-[40rpx] text-page-on" name="local:share" />
-        </view>
+    <block wx:elif="{{phase === 'confirm'}}">
+      <!--
+        ⭐ confirm 态（设计稿 1. pages/index/confirm）：
+        对比行（✓ 前高 ← 本次 / 前高 → ✓ 本次 / 首次只有一个数）+ 大按钮 + 底注。
+        ⚠️ 没有返回 / 重读 / 分享：confirm 只有「确认」这一条主路（用户 2026-12-11）。
+      -->
+      <view class="rc-compare">
+        <block wx:if="{{checkFirstEver}}">
+          <view class="rc-compare-best">
+            <ui-icon class="rc-compare-ok" name="local:checked" />
+            <text class="rc-compare-v">{{checkScoreText}}</text>
+          </view>
+        </block>
+        <block wx:elif="{{checkIsUpdate}}">
+          <text class="rc-compare-prev">{{checkPrevText}}</text>
+          <ui-icon class="rc-compare-arrow rc-compare-arrow-r" name="local:arrow-left" />
+          <view class="rc-compare-best">
+            <ui-icon class="rc-compare-ok" name="local:checked" />
+            <text class="rc-compare-v">{{checkScoreText}}</text>
+          </view>
+        </block>
+        <block wx:else>
+          <view class="rc-compare-best">
+            <ui-icon class="rc-compare-ok" name="local:checked" />
+            <text class="rc-compare-v">{{checkPrevText}}</text>
+          </view>
+          <ui-icon class="rc-compare-arrow" name="local:arrow-left" />
+          <text class="rc-compare-cur">{{checkScoreText}}</text>
+        </block>
       </view>
-      <text class="rc-hint">{{pbRankText}}</text>
+      <view class="rc-confirm-btn {{checkBusy ? 'rc-confirm-busy' : ''}}" catchtap="onConfirm">
+        <ui-icon wx:if="{{checkBusy}}" class="rc-confirm-spin" name="local:spinner" />
+        <text>{{checkBusy ? '正在确认…' : checkBtnText}}</text>
+      </view>
+      <text class="rc-confirm-note">确认战绩后，系统下发饼干奖励</text>
     </block>
   </view>

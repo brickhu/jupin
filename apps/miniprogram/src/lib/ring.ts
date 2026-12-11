@@ -26,14 +26,22 @@ function b64(input: string): string {
  * @param color      进度弧的颜色
  * @param size       viewBox 边长（默认 72；显示尺寸由 WXSS 决定）
  * @param trackColor 底环颜色（**不再做透明度**，用户 2026-12-08：直接用主题文字色）
+ * @param strokeRatio 环宽占画布边长的比例（缺省 0.085 = 能量环那档厚度）。
+ *   ⭐ 分数卡那四个环（设计稿 40px 里 5px 宽 ⇒ 0.125）显式传 0.125。
  */
-export function ringDataUri(pct: number, color = '#2b142c', size = 72, trackColor = color): string {
+export function ringDataUri(
+  pct: number,
+  color = '#2b142c',
+  size = 72,
+  trackColor = color,
+  strokeRatio = 0.085,
+): string {
   const p = Math.max(0, Math.min(100, Math.round(pct)))
   /**
    * 环宽按画布比例给：比例取 **0.085**（用户 2026-12-08：能量环厚度适当减小）。
    * ⚠️ 下限 6：显示尺寸 20px 时 6 单位只剩 1.7px，再细就几乎看不见。
    */
-  const stroke = Math.max(6, Math.round(size * 0.085))
+  const stroke = Math.max(6, Math.round(size * strokeRatio))
   const r = size / 2 - stroke
   const c = 2 * Math.PI * r
   const dash = (p / 100) * c

@@ -3,7 +3,7 @@
 
   <!--
     ⭐ 顶部导航（页面保留）：标题色 / 透明度都由 「<player>」 的 themechange / touchmove 驱动。
-    ⚠️ 录音四态与 pb 时整条收起 —— 相位来自页面的 playerState（控制器喂的）。
+    ⚠️ 录音四态与 confirm 时整条收起 —— 相位来自页面的 playerState（控制器喂的）。
   -->
   <nav-bar wx:if="{{playerState === 'browsing' || playerState === 'loading'}}" id="nav" title="{{navTitle}}" dropdown="{{true}}" left="avatar"
            opacity="{{chromeOpacity}}" anim="{{chromeAnim}}"
@@ -75,7 +75,7 @@
     </view>
   </ui-dialog>
 
-  <!-- ⭐ pb 态点词：底部抽屉展示逐词结果（讯飞的分 + 诊断 + 音标），A/B 试听 -->
+  <!-- ⭐ confirm 态点词：底部抽屉展示逐词结果（分 + 诊断 + 音标）与「听我这一遍」 -->
   <bottom-sheet show="{{scoreSheet.visible}}" bind:close="onScoreClose">
     <view class="cws">
       <view class="cws-head">

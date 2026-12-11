@@ -1,0 +1,57 @@
+<!--
+  ⭐ 「最佳战绩」二级页（用户 2026-12-11 定；设计稿 2.pages/personal-best/index）。
+  ⚠️ 只读：不在这页重读挑战、不改任何东西；唯一动作是「分享最佳战绩」。
+  ⚠️ 底部分享块是 fixed（卡片再多也能点到），正文底部要给够让位。
+-->
+<view class="pb-page" style="padding-top:{{navTop}}px">
+  <nav-bar id="nav" title="最佳战绩" />
+
+  <view wx:if="{{loading}}" class="pb-state">
+    <skeleton variant="list" rows="3" />
+  </view>
+
+  <view wx:elif="{{error}}" class="pb-state">
+    <text class="pb-state-t">{{error}}</text>
+    <view class="pb-state-btn" bindtap="onRetry">重试</view>
+  </view>
+
+  <view wx:elif="{{empty}}" class="pb-state">
+    <text class="pb-state-t">这一句还没有战绩</text>
+    <view class="pb-state-btn" bindtap="onBack">返回</view>
+  </view>
+
+  <block wx:else>
+    <view class="pb-body">
+      <!-- 大分数 + 被采纳那一段录音 -->
+      <view class="pb-head">
+        <view class="pb-score">
+          <text class="pb-int">{{scoreInt}}</text>
+          <text wx:if="{{scoreDec}}" class="pb-dec">{{scoreDec}}</text>
+        </view>
+        <user-voice wx:if="{{hasVoice}}" class="pb-voice" submissionId="{{submissionId}}" durationMs="{{durationMs}}"
+                    bind:error="onVoiceError" />
+      </view>
+
+      <!-- 逐词上色的句子（读的是参与记录里的词表快照，不重新拉正文） -->
+      <view class="pb-sentence">
+        <text wx:for="{{wordViews}}" wx:key="i" class="pb-word {{item.cls}}">{{item.text}}</text>
+      </view>
+
+      <view class="pb-line"></view>
+      <text wx:if="{{subtitle}}" class="pb-sub">{{subtitle}}</text>
+
+      <!-- 逐次成绩卡：分数 + 四个环，点开看这一把的提交信息（旧 → 新） -->
+      <view wx:if="{{cards.length}}" class="pb-cards">
+        <score-rings wx:for="{{cards}}" wx:key="seq" score="{{item.scoreText}}" dims="{{item.dims}}" rows="{{item.infoRows}}" />
+      </view>
+    </view>
+
+    <view class="pb-bottom">
+      <view class="pb-share" bindtap="onShare" hover-class="pb-share-hover">
+        <ui-icon class="pb-share-ic" name="local:share" />
+        <text>分享最佳战绩</text>
+      </view>
+      <text wx:if="{{rankText}}" class="pb-rank">{{rankText}}</text>
+    </view>
+  </block>
+</view>

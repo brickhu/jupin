@@ -25,8 +25,9 @@ export const ICON_NAMES = [
   'local:search', // 首页导航标题后的搜索入口（图标来自 .icons.json）
   'local:stop-fill', // 录音中「结束录音」（图标来自 .icons.json，避免与 mdi:stop 撞名）
   'local:yes', // 已录态「提交检测口语」（图标来自 .icons.json）
-  'local:ai', // 待确认测评胶囊左侧（AI；图标来自 .icons.json）
-  'local:checked-outline', // 待确认测评胶囊右侧（空心勾；图标来自 .icons.json）
+  'local:ai', // 「待确认战绩」胶囊左侧（AI；图标来自 .icons.json）
+  'local:chevron-expand', // 分数环卡右侧「展开这一把的提交信息」（图标来自 .icons.json 的 <chevron-expand>）
+  'local:checked-outline', // 「待确认战绩」胶囊右侧（空心勾；图标来自 .icons.json）
   'mdi:play', // 卡片/结果页 播放
   'mdi:loading', // 音频按钮 loading（旋转的弧）
   'mdi:chevron-right', // 卡片/排名行 进入
@@ -54,7 +55,7 @@ export type IconName = (typeof ICON_NAMES)[number]
  * ⭐ 存在的理由：类名**不总是**"冒号后面那一段"—— 写了别名的图标不是。
  *    测试拿它与 `icons.wxss` 里真实定义的类名逐一对账。
  */
-export const ICON_CLASSES = ['user-voice', 'favarite-outline', 'favirite-fill', 'info', 'fire', 'checked', 'spinner', 'share', 'more-h', 're-try', 'arrow-left', 'leaderboard', 'search', 'stop-fill', 'yes', 'ai', 'checked-outline', 'play', 'loading', 'chevron-right', 'chevron-left', 'share-variant', 'home', 'clipboard-text-outline', 'bell-outline', 'check', 'pencil-outline', 'book-open-outline', 'ms-mic', 'ms-check', 'lightning-bolt', 'infinity', 'help-circle-outline', 'favorite-line', 'favorite-solid'] as const
+export const ICON_CLASSES = ['user-voice', 'favarite-outline', 'favirite-fill', 'info', 'fire', 'checked', 'spinner', 'share', 'more-h', 're-try', 'arrow-left', 'leaderboard', 'search', 'stop-fill', 'yes', 'ai', 'chevron-expand', 'checked-outline', 'play', 'loading', 'chevron-right', 'chevron-left', 'share-variant', 'home', 'clipboard-text-outline', 'bell-outline', 'check', 'pencil-outline', 'book-open-outline', 'ms-mic', 'ms-check', 'lightning-bolt', 'infinity', 'help-circle-outline', 'favorite-line', 'favorite-solid'] as const
 
 /** ⭐ 只有**写了别名**的图标才出现在这里；没写的就是冒号后面那一段 */
 const CLASS_SUFFIX: Readonly<Record<string, string>> = {

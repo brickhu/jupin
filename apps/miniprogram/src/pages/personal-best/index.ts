@@ -1,0 +1,174 @@
+import { formatScore } from '@jushuo/shared'
+import type { ParticipationRecord, ParticipationSubmissionItem, ScoreParts } from '@jushuo/shared'
+
+import { fetchParticipation, fetchParticipationSubmissions } from '../../lib/api/client'
+import { bestRankTextOf, bestSubtitleOf, checkInfoRowsOf } from '../../lib/check-view'
+import { navPadTop, notifyNavScroll } from '../../lib/nav'
+import { renderParts } from '../../lib/score-parts'
+import { recordTextOf } from '../../lib/share-card'
+import { shareBestRecord } from '../../lib/share-best'
+import { renderWordColors } from '../../lib/word-colors'
+
+/**
+ * ⭐⭐ **「最佳战绩」二级页**（用户 2026-12-11 定；设计稿 `2.pages/personal-best/index`）。
+ *
+ * ## 它是谁的替代
+ *
+ * 原来首页 player 里那个 `personalBest` 态（分数卡 + 逐词 + 底部 返回/重读/分享）。
+ * 现在它**搬成一个只读页面**：首页的「最佳战绩」胶囊跳这里，confirm 确认成功后也跳这里
+ * （带 `+N🍪` toast）。播放器里不再有这一态。
+ *
+ * ## 数据只有两份（都按 articleId 寻址）
+ *
+ *   · `GET /api/user/participation/{articleId}` —— 被采纳那份的分数 / 四维 / 逐词 / 录音 / 名次 / 次数；
+ *   · `GET /api/user/participation/{articleId}/submissions` —— 逐次成绩（**只回有分的**），
+ *     每张卡要它那一把的 `parts` 画四个环。
+ *
+ * ⚠️ 两份都是"我"的（走 `/api/user/*`，鉴权），不是公开分享详情。
+ * ⚠️ 逐次接口失败 ⇒ **只隐藏卡片区**，不把整页判失败：分数 / 句子 / 名次都还能看。
+ * ⚠️ 没参与过（`data: null`）⇒ 一句人话 + 返回，不画一张全 0 的空卡（0 分是合法成绩）。
+ */
+interface CardView {
+  /** 第几次（服务端现算的序号，唯一） */
+  seq: number
+  scoreText: string
+  dims: { label: string; pct: number }[]
+  infoRows: { label: string; value: string }[]
+}
+
+Page({
+  data: {
+    /** 顶部要让开自定义导航栏的高度（见 lib/nav 的说明） */
+    navTop: 0,
+    loading: true,
+    error: '',
+    /** 没参与过这一句（不是错误） */
+    empty: false,
+    scoreInt: '',
+    scoreDec: '',
+    /** 被采纳录音的时长 / submissionId（user-voice 播放用它） */
+    durationMs: 0,
+    submissionId: '',
+    /** 这一句是否有可播录音（没有就不画播放按钮，避免"点了没反应"） */
+    hasVoice: false,
+    /** 逐词着色的句子 */
+    wordViews: [] as { i: number; text: string; cls: string }[],
+    /** 「累计挑战 N 次，最高得分从第 X 次挑战中产生」 */
+    subtitle: '',
+    /** 「位列第 R，共 M 人参与」 */
+    rankText: '',
+    /** 逐次成绩卡（旧→新） */
+    cards: [] as CardView[],
+  },
+
+  /** 这一屏看的是哪一句（页面参数，不进 data） */
+  articleId: '',
+
+  onLoad(query: Record<string, string | undefined>) {
+    this.setData({ navTop: navPadTop() })
+    this.articleId = String(query.articleId ?? '')
+    void this.load()
+  },
+
+  /** 内容滚到导航栏底下时让它落白底（与其它二级页同一条） */
+  onPageScroll(e: WechatMiniprogram.Page.IPageScrollOption) {
+    notifyNavScroll(this, e.scrollTop)
+  },
+
+  onRetry() {
+    void this.load()
+  },
+
+  async load() {
+    if (!this.articleId) {
+      this.setData({ loading: false, error: '没有指定是哪一句' })
+      return
+    }
+    this.setData({ loading: true, error: '', empty: false })
+    let rec: ParticipationRecord | null = null
+    try {
+      rec = await fetchParticipation(this.articleId)
+    } catch (err) {
+      this.setData({ loading: false, error: (err as Error).message || '战绩没取到，请重试' })
+      return
+    }
+    if (!rec) {
+      this.setData({ loading: false, empty: true })
+      return
+    }
+    /**
+     * ⚠️ 逐次成绩**允许失败**：它只影响下面那几张卡，
+     *    分数 / 句子 / 名次不该跟着一起白屏。
+     */
+    let items: ParticipationSubmissionItem[] = []
+    try {
+      const hist = await fetchParticipationSubmissions(this.articleId)
+      items = hist.items
+    } catch {
+      items = []
+    }
+    this.setData(this.viewOf(rec, items))
+  },
+
+  /** 参与记录 + 逐次成绩 → 页面要的全部字段（纯拼装，口径在 lib 里） */
+  viewOf(rec: ParticipationRecord, items: ParticipationSubmissionItem[]) {
+    const text = recordTextOf(rec)
+    const scoreText = formatScore(Number(rec.bestScore))
+    const dot = scoreText.indexOf('.')
+    const bestSeq = items.find((i) => i.submissionId === rec.bestSubmissionId)?.seq ?? null
+    /**
+     * 卡片按**旧 → 新**排（列表接口是"最新在前"）：
+     * 这样「第 1 次 … 第 N 次」从上往下数，与「最高得分从第 X 次产生」对得上。
+     */
+    const cards: CardView[] = items
+      .slice()
+      .sort((a, b) => a.seq - b.seq)
+      .map((i) => ({
+        seq: i.seq,
+        scoreText: formatScore(i.score),
+        /**
+         * ⚠️ 老数据没有 parts ⇒ 传空对象给 renderParts：它会给出四个「— + 0%」的项，
+         *    于是环画空、标签还在。**别传 null** —— 那会整块不渲染。
+         */
+        dims: renderParts(i.parts ?? ({} as ScoreParts)).map((d) => ({ label: d.label, pct: Math.round(d.pct) })),
+        infoRows: checkInfoRowsOf({ createdAt: i.createdAt, attempts: i.seq }),
+      }))
+    return {
+      loading: false,
+      error: '',
+      empty: false,
+      scoreInt: dot < 0 ? scoreText : scoreText.slice(0, dot),
+      scoreDec: dot < 0 ? '' : scoreText.slice(dot),
+      durationMs: Number(rec.bestDurationMs) || 0,
+      submissionId: rec.bestSubmissionId ?? '',
+      hasVoice: !!rec.audio || Number(rec.bestDurationMs) > 0,
+      wordViews: renderWordColors(text, (rec.wordScores ?? []) as never).map((w) => ({
+        i: w.i,
+        text: w.text,
+        cls: w.cls ?? '',
+      })),
+      subtitle: bestSubtitleOf(Number(rec.attempts) || items.length, bestSeq),
+      rankText: bestRankTextOf(rec.rank, rec.participantCount),
+      cards,
+    }
+  },
+
+  /** 录音播不出来（被清理 / 断网）：把原因说出来，别让用户以为"点了没反应" */
+  onVoiceError(e: WechatMiniprogram.CustomEvent) {
+    const msg = String((e.detail as { message?: string } | undefined)?.message || '')
+    if (msg) wx.showToast({ title: msg, icon: 'none' })
+  },
+
+  /** 分享最佳战绩（带不带语音由 lib 里的 ActionSheet 问；本页只触发） */
+  onShare() {
+    if (!this.articleId) return
+    void shareBestRecord(this.articleId)
+  },
+
+  /** 空态 / 错误态的「返回」：直接退这一页（首页还在栈底） */
+  onBack() {
+    const pages = getCurrentPages()
+    if (pages.length > 1) wx.navigateBack({ delta: 1 })
+    else wx.reLaunch({ url: '/pages/index/index' })
+  },
+})

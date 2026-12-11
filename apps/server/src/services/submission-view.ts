@@ -98,6 +98,8 @@ export async function describe(
 
   const result: SubmitResponse = {
     score: scoreNum,
+    /** ⭐ 这一把的提交时间 —— confirm 卡片展开的「提交信息」显示它 */
+    createdAt: row.createdAt.toISOString(),
     engine: (row.engine as SubmitResponse['engine']) ?? null,
     rank: rankInfo.rank,
     participantCount: rankInfo.participantCount,

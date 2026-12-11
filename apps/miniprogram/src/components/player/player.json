@@ -4,9 +4,9 @@
   "usingComponents": {
     "ui-icon": "/components/ui-icon/ui-icon",
     "ui-button": "/components/ui-button/ui-button",
-    "score-card": "/components/score-card/score-card",
     "share": "/components/share/share",
     "user-voice": "/components/user-voice/user-voice",
-    "recorder": "/components/recorder/recorder"
+    "recorder": "/components/recorder/recorder",
+    "score-rings": "/components/score-rings/score-rings"
   }
 }

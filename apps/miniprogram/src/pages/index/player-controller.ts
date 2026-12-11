@@ -37,7 +37,6 @@ import {
   ENERGY_PER_CHALLENGE,
   alignWordScores,
   formatScore,
-  formatScore5,
   isEnergyPassActive,
   plainWordsOf,
   resolveTheme,
@@ -85,12 +84,14 @@ import { flushBehaviors, trackPause, trackSkip } from '../../lib/behaviors'
 import { AUTH_RETRY_HINT, ensureAuthed, refreshMe } from '../../lib/auth'
 import { openEnergyPage } from '../../lib/challenges'
 import { clearParticipate, loadParticipate, saveParticipate, type ParticipateCache } from '../../lib/participate-cache'
+import { checkInfoRowsOf, compareViewOf } from '../../lib/check-view'
+import { checkTipOf } from '../../lib/check-tip'
 import { renderParts } from '../../lib/score-parts'
 import * as me from '../../lib/store'
 import { renderWordColors } from '../../lib/word-colors'
 import { knownTagsOf } from '@jushuo/shared'
 import { buildPlayItemInfo } from '../../components/player/play-item-info'
-import type { PlayItemInfo, PlayerState } from '../../components/player/play-item-info'
+import type { PlayItemCheck, PlayItemInfo, PlayerState } from '../../components/player/play-item-info'
 
 /** 服务端判「这次不算朗读」的三个错误码（与 engines/types.ts 的 checkValidity 对齐） */
 const INVALID_CODES = ['VOICE_NOT_DETECTED', 'AUDIO_QUALITY_LOW', 'CONTENT_MISMATCH']
@@ -144,62 +145,14 @@ export interface CheckingPayload {
 }
 
 /**
- * ⭐ 口语测评结果页要的全部数据（页面只负责摆）。
- * ⚠️ 它是「首页 → 结果页」通道的 payload；`busy` 也会作为局部 patch 再推一次。
+ * ⭐⭐ **confirm 态点词抽屉要的数据**（逐词分数 + 词表音标 / 重音）。
+ *
+ * ⚠️ 来源是**这一把的提交结果**（`SubmitResponse.words`）—— 不是参与记录里的"最好那份"：
+ *    confirm 展示的就是这一把，点词也只能看这一把的逐词分。
+ * ⚠️ `sylls` / `phones` 那层明细**不进这里**：首页的词抽屉只画到「分数 / 错法 / 读不准的音」，
+ *    音素全量曾经在结果页里（那个页面已删，用户 2026-12-11）。
  */
-export interface CheckSheetData {
-  visible: boolean
-  scoreText: string
-  /** 测试用：总分 5 位小数 */
-  scorePrecise: string
-  prevText: string
-  durText: string
-  dims: { key: string; label: string; value: string; precise: string; pct: number }[]
-  wordViews: { i: number; text: string; cls: string }[]
-  /** ⭐ 逐词**明细**（音节 / 音素全量）—— 结果页点词展开；灌的是引擎的原始字段 */
-  words: CheckWord[]
-  /** ⭐ 引擎**原始返回**（讯飞 XML / 有道 JSON）—— 结果页尾部的「全量反馈」 */
-  engineRaw: string
-  /** ⭐ 这一把实际调用的引擎（xfyun / youdao / mock） */
-  engine: 'xfyun' | 'youdao' | 'mock' | null
-  btnText: string
-  hint: string
-  busy: boolean
-  submissionId: string
-  articleId: string
-}
-
-/**
- * 结果页点词要展示的一行（与 `WordScore` 同源，只挑页面用得上的）。
- * ⚠️ `sylls` / `phones` 缺失都是**正常的**（mock 引擎、老数据），
- *    页面必须能只画到 `badPhones` 那一层，而不是当场白屏。
- */
-export interface CheckWord {
-  text: string
-  score: number
-  ipa: string
-  dp: string
-  startMs: number
-  endMs: number
-  badPhones: string[]
-  sylls: { text: string; score: number; accent: number; err: number }[]
-  phones: {
-    text: string
-    gwpp?: number
-    dp: number
-    score?: number
-    judge?: boolean
-    calibration?: string
-    prominence?: number
-    stressRef?: boolean
-    stressDetect?: boolean
-    startMs?: number
-    endMs?: number
-  }[]
-}
-
-/** pb 态点词抽屉要的数据（逐词分数 + 词表音标） */
-export interface PlayerPbWord {
+export interface PlayerCheckWord {
   word: string
   ipa: string
   stress: string
@@ -210,12 +163,12 @@ export interface PlayerPbWord {
   badPhones: string[]
 }
 
-/** pb 态页面侧要的附加数据（词抽屉 / 听我这一遍） */
-export interface PlayerPbView {
+/** confirm 态页面侧要的附加数据（点词抽屉用） */
+export interface PlayerCheckView {
   articleId: string
   text: string
   submissionId: string
-  words: PlayerPbWord[]
+  words: PlayerCheckWord[]
 }
 
 /** `<player>` 的公开方法（页面通过 selectComponent 调；只允许这四个 + 内部用到的生命周期） */
@@ -234,6 +187,11 @@ export interface PlayerHandle {
    *    控制器在 `ensureMicPermission()` 前后调它（见 onStateChange 的 recording 分支）。
    */
   setMicChecking?: (v: boolean) => void
+  /**
+   * ⭐ **确认请求在飞**（可选能力）：true ⇒ confirm 大按钮转圈 / 连点被忽略。
+   *    控制器在 `confirmCheck()` 前后调它。
+   */
+  setCheckBusy?: (v: boolean) => void
 }
 
 /** 控制器对页面的要求（页面实现；控制器不直接碰 WXML） */
@@ -247,20 +205,12 @@ export interface PlayerControllerHost {
   /** 一句的账刷新完了（能量 / 连胜 / 火焰颜色）—— 连战提示不在这里，由页面的连战对齐负责 */
   checked(articleId: string): void
   /**
-   * 打开 / 更新「口语测评结果页」。
-   * ⚠️ 真正跳页与 EventChannel 在页面（`host` 的实现方）—— 控制器只管"要展示什么"。
+   * ⭐ 打开「最佳战绩」二级页（两个入口共用：点已参与胶囊 / 确认成功自动跳）。
+   * ⚠️ 跳页归页面：控制器只转达「看哪一句」+ 可选的 toast 文案；
+   *    toast 必须等页面跳完再弹（否则会被页面切换吞掉）。
+   * ⚠️ 可选：不是每个宿主都有这一页。
    */
-  showCheckSheet(data: CheckSheetData): void
-  /** 结果页还开着时，把变化（主要是 `busy`）通过通道推过去 */
-  updateCheckSheet(patch: Partial<CheckSheetData>): void
-  /** 清空最后一份结果数据（语义不变；页面已经返回时它只是缓存） */
-  hideCheckSheet(): void
-  /**
-   * 确认结束：结果页据此解除 loading（`ok=false` 允许重试，`ok=true` 自己返回）。
-   * ⚠️ 必须在**所有**出口都调一次（成功 / 失败 / 没有可确认的成绩）——
-   *    否则结果页会永远停在「正在更新战绩…」。
-   */
-  checkDone(ok: boolean, toast?: string): void
+  openBestPage?: (articleId: string, toast?: string) => void
   /**
    * ⭐ 打开「句子详情」二级页（`kind === 'detail'` 的落点）。
    * ⚠️ 跳页归页面：控制器只转达「用户要看哪一句」，不碰 `wx.navigateTo`
@@ -300,26 +250,21 @@ export interface PlayerController {
   backToLatest(): void
   /** 分享当前这一句 */
   shareInfo(): { title: string; path: string }
-  /** 待确认面板：确认 / 关闭 */
+  /** confirm 态：确认战绩（唯一真正的结算） */
   confirmCheck(): void
-  closeCheck(): void
-  /** pb 态点词：取这一词的逐词结果（没有就返回 null） */
-  wordAt(index: number): PlayerPbWord | null
-  /** 当前这一句的 pb 附加数据（页面词抽屉 / 听我这一遍用） */
-  pbView(): PlayerPbView | null
+  /** confirm 态点词：取这一词的逐词结果（没有就返回 null） */
+  wordAt(index: number): PlayerCheckWord | null
+  /**
+   * ⭐ confirm 这一把的 submission id（「听我这一遍」按它取录音）。
+   * 空串 = 当前不在 confirm 态 / 还没有结果。
+   */
+  checkSubmissionId(): string
   /** 当前状态（页面判「点词弹哪张卡」等） */
   currentState(): PlayerState
   /** 当前这一句的 id */
   currentArticleId(): string
   /** 当前是否处于"锁定某一句"的 feed */
   isLocked(): boolean
-}
-
-function mmss(ms: number): string {
-  const total = Math.max(0, Math.floor((Number(ms) || 0) / 1000))
-  const mm = Math.floor(total / 60)
-  const ss = total % 60
-  return (mm < 10 ? '0' : '') + mm + ':' + (ss < 10 ? '0' : '') + ss
 }
 
 /** 建一个播放控制器（每个页面实例一份；页面卸载时 `onUnload` 收尾） */
@@ -388,15 +333,13 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   const secondaryAt: Record<string, number> = {}
 
   // ── 提交 / 确认 ─────────────────────────────────────────────
-  let checkSheet: CheckSheetData | null = null
+  /** confirm 态点词抽屉的数据（这一把的逐词分 + 词表音标） */
+  let checkView: PlayerCheckView | null = null
   let checkBusy = false
   let submitting = false
   let pollTimer: ReturnType<typeof setInterval> | null = null
   let pollCount = 0
   let pendingSubmissionId = ''
-  let pendingResult: SubmitResponse | null = null
-  let lastGapToPrev = 0
-  let pbView: PlayerPbView | null = null
 
   // ── 行为 / 列表预取 ─────────────────────────────────────────
   let slideAt = 0
@@ -538,7 +481,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     return withLiveData(info)
   }
 
-  /** 这一句的详情（pb 词抽屉要词表音标/重音；加载时顺手留一份） */
+  /** 这一句的详情（confirm 词抽屉要词表音标/重音；加载时顺手留一份） */
   function rememberDetail(detail: ArticleDetail): void {
     currentDetail = detail
   }
@@ -1096,17 +1039,18 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         void onSubmitIntent(detail as { payload?: CheckingPayload })
         return
       }
-      if (state === 'personalBest') {
-        void openPb()
-        return
-      }
       if (state === 'browsing') {
-        const payload = (detail.payload || {}) as { from?: string }
-        /** ⚠️ 只有 pb 的「返回」需要重拉战绩 / 刷新连胜；丢弃录音后的回浏览态只需切状态 */
-        if (payload.from === 'pb') void backToBrowsing()
-        else setState('browsing')
+        setState('browsing')
         return
       }
+      return
+    }
+    /**
+     * ⭐ 「最佳战绩」胶囊 ⇒ 交给宿主跳二级页（prd §7.2）。
+     * ⚠️ 控制器不自己碰页面栈：路径常量与导航都在页面那一侧（与 detail 同一条规矩）。
+     */
+    if (kind === 'best') {
+      openBest(String(detail.articleId || ''))
       return
     }
     if (kind === 'favorite') {
@@ -1204,7 +1148,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   async function cancelRecording(articleId: string): Promise<void> {
     stopPoll()
     if (articleId) clearParticipate(articleId)
-    pbView = null
+    checkView = null
     setState('browsing')
   }
 
@@ -1338,14 +1282,14 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       const up = await uploadAudio(cache.audioPath, { articleId, attemptId: cache.attemptId })
       const res = await submitReading(articleId, up.audioKey, up.audioUrl, cache.attemptId)
       /**
-       * ⭐ 参与状态跟着写入失效：提交之后这一句就变成「待确认测评」了，
+       * ⭐ 参与状态跟着写入失效：提交之后这一句就变成「待确认战绩」了，
        *    任何缓存里的旧结论都作废。
        */
       invalidateParticipation(articleId)
       const next: ParticipateCache = { ...cache, submissionId: res.submissionId, confirmed: res.confirmed }
       saveParticipate(articleId, next)
       pendingSubmissionId = res.submissionId
-      if (res.result) applyResult(res.result, res.submissionId, true)
+      if (res.result) applyResult(res.result, res.submissionId)
       if (res.status !== 'scored') startPoll(articleId, res.submissionId)
     } catch (err) {
       if (err instanceof ApiError && err.code === 'ENERGY_EXHAUSTED') {
@@ -1418,7 +1362,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         return
       }
       if (r.result) {
-        applyResult(r.result, r.submissionId, true)
+        applyResult(r.result, r.submissionId)
         stopPoll()
       }
     } catch {
@@ -1427,116 +1371,82 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   }
 
   // ── 出分 / 待确认 / 确认 ───────────────────────────────────
-  /** 服务端出分（本会话刚提交的、或补问到的） ⇒ 打开「口语测评结果页」 */
-  function applyResult(r: SubmitResponse, submissionId: string, fresh: boolean): void {
+  /**
+   * 出分（本会话刚提交的、或补问到的）⇒ **原地切进 confirm 态**（用户 2026-12-11）。
+   *
+   * ⚠️ 不再压一层结果页：confirm 就是结果页（`pages/check-result` 已删），
+   *    所以这里**没有** EventChannel / 页面栈 —— 数据直接进 `playItemInfo.check`。
+   * ⚠️ 出分那一刻用户可能已经滑到别的句子：**绝不**在新句子上弹旧成绩 ——
+   *    那一把仍在服务端待确认，用户滑回来时底部是「待确认战绩」胶囊。
+   */
+  function applyResult(r: SubmitResponse, submissionId: string): void {
     const resultArticle = String(r.articleId || current?.articleId || '')
-    /**
-     * ⚠️ 轮询回来时用户可能已经滑到别的句子：**绝不**在新句子上弹旧成绩面板 /
-     *    把新句子切进 checking。那一把仍在服务端待确认，用户滑回来时底部会有
-     *    「待确认测评」胶囊（参与记录里带着它）。
-     */
     if (resultArticle && current?.articleId && resultArticle !== current.articleId) {
       stopPoll()
       pendingSubmissionId = submissionId
-      pendingResult = r
       return
     }
-    pendingResult = r
+    const info = current
+    if (!info) return
     pendingSubmissionId = submissionId
-    lastGapToPrev = Number(r.gapToPrev ?? 0) || 0
-    const text = String(r.text || '') || current?.text || ''
-    checkSheet = buildCheckSheet(r, submissionId)
-    host.showCheckSheet(checkSheet)
-    /** 结果页开着时**留在 checking**（确认后才切 pb，用户 2026-12-03 定） */
-    if (fresh && playerState !== 'checking') setState('checking')
+    const articleId = resultArticle || info.articleId
+    const next = withLiveData(info)
+    next.check = checkOf(articleId, r, submissionId)
+    checkView = checkWordViewOf(articleId, String(r.text || info.text), r, submissionId)
+    current = next
+    setProps({ playItemInfo: next, playerState: 'confirm' })
+    playerState = 'confirm'
   }
 
-  function buildCheckSheet(r: SubmitResponse, submissionId: string): CheckSheetData {
+  /**
+   * 这一把 → confirm 的界面数据（分数 + 四个环 / 对比行与按钮 / 👍 点评 / 提交信息）。
+   * ⚠️ 所有"怎么说这句话"的口径都在 lib（`check-view` / `check-tip`），这里只做拼装。
+   */
+  function checkOf(articleId: string, r: SubmitResponse, submissionId: string): PlayItemCheck {
     const text = String(r.text || '') || current?.text || ''
-    const dims = renderParts(r.parts as ScoreParts | undefined).map((d) => ({
-      key: d.key,
-      label: d.label,
-      value: d.value,
-      precise: d.precise,
-      pct: Math.round(d.pct),
-    }))
-    const wordViews = renderWordColors(text, (r.words ?? []) as never).map((w) => ({ i: w.i, text: w.text, cls: w.cls }))
-    const prevRaw = r.previousBest
-    const hasPrev = typeof prevRaw === 'number' && prevRaw >= 0
-    const prev = hasPrev ? (prevRaw as number) : -1
-    const willUpdate = !hasPrev || r.score > prev
-    const btnText = willUpdate
-      ? '更新战绩：' + (hasPrev ? formatScore(prev) + ' → ' : '') + formatScore(r.score)
-      : '保留战绩：' + formatScore(hasPrev ? prev : r.score)
-    const hint = willUpdate ? '' : '本次朗读未突破前高' + formatScore(prev)
+    const cmp = compareViewOf(Number(r.score) || 0, r.previousBest)
+    const cache = loadParticipate(articleId)
     return {
-      visible: true,
-      scoreText: formatScore(r.score),
-      scorePrecise: formatScore5(r.score),
-      prevText: hasPrev ? formatScore(prev) : '',
-      durText: mmss(Number(r.durationMs ?? 0)),
-      dims,
-      wordViews,
-      /**
-       * ⭐ 逐词明细 + 引擎原始返回：结果页的「点词看反馈」「尾部全量反馈」都靠这两份。
-       * ⚠️ 一律给空数组 / 空串，不留 undefined —— 结果页的 data 是整份 setData 的，
-       *    undefined 会让 wx:for 直接报错，而不是"优雅地什么都不显示"。
-       */
-      words: (r.words ?? []).map((w) => ({
-        text: String(w.word ?? ''),
-        score: Number(w.score ?? 0),
-        ipa: String(w.ipa ?? ''),
-        dp: String(w.dp ?? ''),
-        startMs: Number(w.startMs ?? 0),
-        endMs: Number(w.endMs ?? 0),
-        badPhones: Array.isArray(w.badPhones) ? w.badPhones : [],
-        sylls: Array.isArray(w.sylls) ? w.sylls : [],
-        phones: Array.isArray(w.phones) ? w.phones : [],
+      scoreText: formatScore(Number(r.score) || 0),
+      dims: renderParts(r.parts as ScoreParts | undefined).map((d) => ({
+        key: d.key,
+        label: d.label,
+        value: d.value,
+        pct: Math.round(d.pct),
       })),
-      engineRaw: String(r.engineRaw ?? ''),
-      engine: (r.engine as CheckSheetData['engine']) ?? null,
-      btnText,
-      hint,
-      busy: false,
+      wordClasses: renderWordColors(text, (r.words ?? []) as never).map((w) => w.cls),
+      durationMs: Number(r.durationMs) || 0,
+      /**
+       * 本机还留着这一把的录音就直接播它（省一次取址）；没有就让 user-voice
+       * 按 submissionId 向服务端要当前可播地址。
+       */
+      audioSrc: cache?.submissionId === submissionId ? cache.audioPath : '',
       submissionId,
-      articleId: String(r.articleId || current?.articleId || ''),
+      prevText: cmp.prevText,
+      isUpdate: cmp.isUpdate,
+      firstEver: cmp.firstEver,
+      btnText: cmp.btnText,
+      tipText: checkTipOf({ rank: r.rank, participantCount: r.participantCount, words: r.words }),
+      infoRows: checkInfoRowsOf({
+        createdAt: r.createdAt,
+        engine: r.engine,
+        attempts: r.attempts,
+        durationMs: r.durationMs,
+      }),
     }
   }
 
-  /** pb 态的数据：参与记录是唯一数据源 */
-  function pbOf(articleId: string, rec: ParticipationRecord | null): PlayItemInfo['pb'] {
-    if (!rec) return null
-    const text = current?.text ?? ''
-    const dims = renderParts(rec.scoreParts).map((d) => ({
-      key: d.key,
-      label: d.label,
-      value: d.value,
-      precise: d.precise,
-      pct: Math.round(d.pct),
-    }))
-    const classes = renderWordColors(text, (rec.wordScores ?? []) as never).map((w) => w.cls)
-    const rank = rec.participantCount > 0 ? '位列第 ' + rec.rank + '/' + rec.participantCount : ''
-    return {
-      bestScore: Number(rec.bestScore),
-      scoreText: formatScore(Number(rec.bestScore)),
-      dims,
-      wordClasses: classes,
-      durationMs: Number(rec.bestDurationMs) || 0,
-      audioSrc: rec.audio?.url ?? '',
-      /** ⭐ 带上 submission id：组件播放时用它向服务端要"当前可播地址"（落库地址可能过期） */
-      submissionId: rec.bestSubmissionId ?? '',
-      rankText: rank,
-      gapToPrev: lastGapToPrev,
-    }
-  }
-
-  /** 拼 pb 词抽屉的数据（逐词对齐 + 词表音标 / 重音） */
-  function buildPbView(articleId: string, rec: ParticipationRecord | null, text: string): PlayerPbView | null {
-    if (!rec) return null
+  /** confirm 点词抽屉：这一把的逐词分 + 词表音标 / 重音（对不齐就整词保留、不猜） */
+  function checkWordViewOf(
+    articleId: string,
+    text: string,
+    r: SubmitResponse,
+    submissionId: string,
+  ): PlayerCheckView | null {
     const plain = plainWordsOf(text)
-    const scored = (rec.wordScores ?? []) as { word?: string; score: number; dp?: string; startMs?: number; endMs?: number; badPhones?: string[] }[]
-    const align = alignWordScores(text, scored.map((w) => w.word ?? ''))
-    const words: PlayerPbWord[] = plain.map((w, i) => {
+    const scored = (r.words ?? []) as { word?: string; score: number; dp?: string; startMs?: number; endMs?: number; badPhones?: string[] }[]
+    const align = alignWordScores(text, scored.map((w) => String(w.word ?? '')))
+    const words: PlayerCheckWord[] = plain.map((w, i) => {
       const at = align[i]
       const hit = at === null || at === undefined ? null : scored[at]
       const dw = currentDetail?.words?.[i]
@@ -1551,65 +1461,22 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         badPhones: Array.isArray(hit?.badPhones) ? hit!.badPhones! : [],
       }
     })
-    return { articleId, text, submissionId: rec.bestSubmissionId ?? '', words }
-  }
-
-  /** 点「最佳战绩」胶囊 ⇒ 拉参与记录、拼 pb、让组件切 personalBest */
-  async function openPb(): Promise<void> {
-    const info = current
-    if (!info || !info.articleId) return
-    const articleId = info.articleId
-    host.player()?.pause?.()
-    let rec = me.participationOf(articleId).record
-    if (!rec) {
-      try {
-        await refreshParticipation(articleId)
-        rec = me.participationOf(articleId).record
-      } catch {
-        /* 下面统一提示 */
-      }
-    }
-    if (!rec) {
-      host.toast('这一句还没有战绩')
-      return
-    }
-    const next = withLiveData(info)
-    next.pb = pbOf(articleId, rec)
-    pbView = buildPbView(articleId, rec, next.text)
-    current = next
-    setProps({ playItemInfo: next, playerState: 'personalBest', playerPb: pbView })
-    playerState = 'personalBest'
-  }
-
-  /** pb 态「返回」⇒ 回浏览态（并刷新参与，连胜可能刚变） */
-  async function backToBrowsing(): Promise<void> {
-    const info = current
-    if (!info) return
-    const next = { ...info, pb: null }
-    current = next
-    pbView = null
-    /**
-     * ⚠️⚠️ **离开 pb 态前先停掉"用户自己的声音"**（用户 2026-12-07：pb → browsing 时
-     *    用户录音与句子原声**同时播放**）。
-     *    用户录音 / 词典发音走的是另一条播放通道（InnerAudioContext），
-     *    它不归标准音播放器管 —— 只 `stopPlayer()` 停不掉它。
-     * ⇒ 先 `stopAudio()`（旁路通道）+ `stopPlayer()`（标准音），再重新起播这一句。
-     */
-    host.player()?.stop?.()
-    stopAudio()
-    setProps({ playItemInfo: next, playerState: 'browsing', playerPb: null })
-    playerState = 'browsing'
-    try {
-      await refreshParticipation(info.articleId)
-    } catch {
-      /* 拿不到就保持旧值 */
-    }
-    patchCurrent(info.articleId)
-    host.checked(info.articleId)
+    return { articleId, text, submissionId, words }
   }
 
   /**
-   * 点「待确认测评」胶囊 ⇒ 主动拉那一次的状态并**再打开结果页**。
+   * 点「最佳战绩」胶囊 ⇒ **跳二级页**（数据由那一页自己拉）。
+   * ⚠️ 这里不再拼 pb：组件里没有"最佳战绩"这一态了（用户 2026-12-11）。
+   */
+  function openBest(articleId: string): void {
+    if (!articleId) return
+    /** 跳页前先停声：二级页有自己的播放器，两路声音叠在一起最扎耳 */
+    host.player()?.pause?.()
+    host.openBestPage?.(articleId)
+  }
+
+  /**
+   * 点「待确认战绩」胶囊 ⇒ 主动拉那一次的状态并**原地进 confirm**（不再打开任何页面）。
    * ⚠️ 数据来源不变：这一把的结果仍从 `fetchSubmissionStatus`（= 服务端那一次提交）来，
    *    不新增任何端侧缓存层。
    */
@@ -1628,11 +1495,15 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         host.toast('还在检测中，请稍候')
         return
       }
-      pendingResult = r
+      const info = current
+      if (!info || info.articleId !== articleId) return
       pendingSubmissionId = sid
-      lastGapToPrev = Number(r.gapToPrev ?? 0) || 0
-      checkSheet = buildCheckSheet(r, sid)
-      host.showCheckSheet(checkSheet)
+      const next = withLiveData(info)
+      next.check = checkOf(articleId, r, sid)
+      checkView = checkWordViewOf(articleId, String(r.text || info.text), r, sid)
+      current = next
+      setProps({ playItemInfo: next, playerState: 'confirm' })
+      playerState = 'confirm'
     } catch (err) {
       host.toast((err as Error).message || '加载失败')
     } finally {
@@ -1641,89 +1512,74 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   }
 
   /**
-   * 待确认结果页：确认（唯一真正的结算）。
-   * ⚠️ 成功 / 失败都通过 `host.checkDone` 答复结果页 —— 那是它解除 loading 的唯一信号。
+   * confirm 态：确认（唯一真正的结算）。
+   *
+   * ⚠️ 成功之后的顺序是固定的：
+   *    ① 回浏览态（组件收掉 confirm 层 / 清掉那一把的染色）→
+   *    ② **跳「最佳战绩」页 + 弹饼干 toast**（等页面跳完再弹，否则会被切换吞掉）→
+   *    ③ 后台重拉参与 / 头像 / 人数（不阻塞跳页）。
+   * ⚠️ 失败**不离开 confirm**：解除 busy 让用户重试（原因 toast）。
    */
   async function confirmCheck(): Promise<void> {
     if (checkBusy) return
-    const sid = checkSheet?.submissionId || pendingSubmissionId
-    const articleId = checkSheet?.articleId || current?.articleId || ''
+    const sid = pendingSubmissionId || checkView?.submissionId || ''
+    const articleId = checkView?.articleId || current?.articleId || ''
     if (!sid) {
       host.toast('没有可确认的成绩')
-      host.checkDone(false)
       return
     }
     checkBusy = true
-    host.updateCheckSheet({ busy: true })
+    host.player()?.setCheckBusy?.(true)
     let res: ClaimCookiesResponse
     try {
       res = await confirmSubmission(sid)
     } catch {
       checkBusy = false
-      host.updateCheckSheet({ busy: false })
+      host.player()?.setCheckBusy?.(false)
       host.toast('更新战绩失败')
-      host.checkDone(false)
       return
     }
     checkBusy = false
+    host.player()?.setCheckBusy?.(false)
     /** ⚠️ 顺序：先确认、再清本地缓存（反过来万一确认失败，那一把就从端侧消失了） */
     clearParticipate(articleId)
     invalidateParticipation(articleId)
     pendingSubmissionId = ''
-    host.hideCheckSheet()
-    checkSheet = null
-    /** 重拉参与 ⇒ 拼 pb ⇒ 切 personalBest（留在最佳战绩页） */
-    try {
-      await refreshParticipation(articleId)
-    } catch {
-      /* 拿不到就沿用旧的 */
-    }
-    /** 刚确认：头像堆栈 / 人数都强制刷新一次，不能等 20s 定时器 */
-    delete avatarsCache[articleId]
-    try {
-      await refreshSecondary(articleId, true)
-    } catch {
-      /* 拉不到就保持旧值 */
-    }
-    const rec = me.participationOf(articleId).record
+    checkView = null
     const info = current
     if (info && info.articleId === articleId) {
-      const next = withLiveData(info)
-      next.pb = pbOf(articleId, rec)
-      next.mine.pending = null
-      pbView = buildPbView(articleId, rec, next.text)
+      const next = { ...withLiveData(info), check: null }
+      next.mine = { ...next.mine, pending: null }
       current = next
-      setProps({ playItemInfo: next, playerState: 'personalBest', playerPb: pbView })
-      playerState = 'personalBest'
+      setProps({ playItemInfo: next, playerState: 'browsing' })
+      playerState = 'browsing'
     }
-    lastGapToPrev = 0
-    /**
-     * ⭐ **饼干提示交给结果页**：它在 `wx.navigateBack` 的 complete 回调里弹 ——
-     *    那一刻首页已经回到前台，toast 不会被页面切换吞掉（用户 2026-12-07 的口径）。
-     */
-    const cookieToast = Number(res.claimed) > 0 ? '+' + res.claimed + '🍪' : ''
     host.checked(articleId)
     /**
-     * ⭐ 结算完成 ⇒ 切进 `personalBest` **并停在这里**（不自动回 browsing）。
-     *    结果页收到 `ok:true` 才 navigateBack；它比这里晚一帧，所以一定能看到 pb 态。
+     * ⭐ **饼干提示交给「最佳战绩」页**：`openBestPage` 在 `navigateTo` 的 complete
+     *    里弹 —— 那一刻新页面已经在前台，toast 不会被页切吞掉（与用户 2026-12-07 的口径一致）。
      */
-    host.checkDone(true, cookieToast)
-  }
-
-  /** 关掉结果页（忽略 / 直接返回）⇒ 回浏览态，底部留「待确认测评」胶囊 —— 不提交任何东西 */
-  async function closeCheck(): Promise<void> {
-    if (checkBusy) return
-    host.hideCheckSheet()
-    checkSheet = null
-    const articleId = current?.articleId ?? ''
-    if (playerState === 'checking') setState('browsing')
-    if (!articleId) return
-    try {
-      await refreshParticipation(articleId)
-    } catch {
-      /* 拿不到就保持旧值 */
-    }
-    patchCurrent(articleId)
+    /**
+     * ⭐ 确认成功的反馈：有饼干就报 `+N🍪`；没有（未破前高且当前规则不发）也说一句，
+     *    否则用户会觉得"点了按钮什么都没发生"。
+     */
+    const cookieToast = Number(res.claimed) > 0 ? '+' + res.claimed + '🍪' : '战绩已确认'
+    host.openBestPage?.(articleId, cookieToast)
+    /** ③ 后台刷新（页面自己会再拉一遍，这里是为了返回首页时数据已经对） */
+    void (async () => {
+      try {
+        await refreshParticipation(articleId)
+      } catch {
+        /* 拿不到就沿用旧的 */
+      }
+      delete avatarsCache[articleId]
+      try {
+        await refreshSecondary(articleId, true)
+      } catch {
+        /* 拉不到就保持旧值 */
+      }
+      patchCurrent(articleId)
+    })()
   }
 
   // ── 收藏 / 原声重试 ─────────────────────────────────────────
@@ -1777,7 +1633,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     lockedId = ''
     seed = newSeed()
     resetFeed()
-    setProps({ feedError: '', feedDetail: '', playerPb: null })
+    setProps({ feedError: '', feedDetail: '' })
     setState('loading')
     void fetchFirstPage()
   }
@@ -2078,12 +1934,11 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     backToLatest,
     shareInfo,
     confirmCheck: () => void confirmCheck(),
-    closeCheck: () => void closeCheck(),
-    wordAt(i: number): PlayerPbWord | null {
-      return pbView?.words[i] ?? null
+    wordAt(i: number): PlayerCheckWord | null {
+      return checkView?.words[i] ?? null
     },
-    pbView(): PlayerPbView | null {
-      return pbView
+    checkSubmissionId(): string {
+      return checkView?.submissionId ?? pendingSubmissionId
     },
     currentState(): PlayerState {
       return playerState

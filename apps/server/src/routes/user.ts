@@ -18,6 +18,7 @@ import type {
   ParticipationSubmissionItem,
   ParticipationSubmissionsResponse,
   EnergyLedgerItem,
+  ScoreParts,
 } from '@jushuo/shared'
 import type { Variables } from '../middleware/auth'
 import { defaultHook } from '../openapi'
@@ -166,6 +167,122 @@ userRoutes.openapi(participationRoute, async (c) => {
   const userId = c.get('userId')
   const articleId = c.req.param('articleId')
   return c.json({ ok: true, data: await participationRecordOf(userId, articleId) }, 200)
+})
+
+/**
+ * ⭐⭐ **我在这条句子上的逐次成绩**（`GET /api/user/participation/{articleId}/submissions`）。
+ *
+ * 用途：**「最佳战绩」页**那段「累计挑战 N 次，最高得分从第 X 次挑战中产生」+ 逐次成绩卡
+ *      （每张卡要这一把的四个分项画环）。
+ *
+ * ⚠️ **只回 `scored`**（2026-12-11 用户定）：失败的行没有结论、不进任何展示，
+ *    而且它们只保留约 1 小时（sweep 清掉）—— 把它们列进来只会让"累计挑战 N 次"对不上卡片数。
+ * ⚠️ `seq` 按**有分列表**现算（最新在前 ⇒ 最后一行 = 第 1 次），不存列：
+ *    存了就要维护分配器 / 唯一索引 / 重编号，而它只是显示位置。
+ * ⚠️ 名次与参与人数复用 `getRank` / `getArenaStatsBatch`（与榜单同一处实现）——
+ *    端侧算不出"跨用户的名次"，自己写一套 SQL 迟早和榜单对不上。
+ */
+const participationSubmissionsRoute = createRoute({
+  method: 'get',
+  path: '/participation/{articleId}/submissions',
+  tags: ['我的'],
+  summary: '我在某一句上的逐次成绩（只含有分的那些）',
+  security: [{ userToken: [] }],
+  request: { params: z.object({ articleId: z.string() }) },
+  responses: {
+    200: {
+      content: { 'application/json': { schema: ParticipationSubmissionsResponseSchema } },
+      description: '成功（没参与过就是空数组）',
+    },
+  },
+})
+
+/** 逐次成绩列表的映射入参（DB 原始行；纯函数用，便于单测） */
+export interface HistoryRow {
+  submissionId: string
+  score: string | number | null
+  scoreParts: string | null
+  createdAt: Date
+  scheduleDate: string | null
+  audioKey: string | null
+}
+
+/**
+ * 逐次成绩行 → 对外形状（**纯函数**：`seq` / 分数 / parts 的口径只在这里）。
+ *
+ * @param rows 已按"最新在前"排好、且**只有 scored** 的行
+ */
+export function historyItemsOf(rows: HistoryRow[]): ParticipationSubmissionItem[] {
+  return rows.map((r, i) => ({
+    submissionId: r.submissionId,
+    status: 'scored' as const,
+    /**
+     * ⚠️ score 是 DECIMAL，drizzle 读回字符串 ⇒ 一律转数字（'78.3' > 9 的坑见
+     *    services/submission-view.ts 的说明）。null 保持 null（**不 Number(null)**）。
+     */
+    score: r.score === null || r.score === undefined ? null : Number(r.score),
+    seq: rows.length - i,
+    createdAt: r.createdAt.toISOString(),
+    scheduleDate: r.scheduleDate ?? null,
+    hasAudio: !!r.audioKey,
+    parts: parseScoreParts(r.scoreParts),
+  }))
+}
+
+/** 解析落库的四个分项；坏 JSON / 空 ⇒ null（端侧画空环，不补 0） */
+function parseScoreParts(text: string | null | undefined): ScoreParts | null {
+  if (!text) return null
+  try {
+    const parts = JSON.parse(text) as ScoreParts | null
+    return parts && typeof parts === 'object' ? parts : null
+  } catch {
+    return null
+  }
+}
+
+userRoutes.openapi(participationSubmissionsRoute, async (c) => {
+  const userId = c.get('userId')
+  const articleId = c.req.param('articleId')
+
+  const rows = await db
+    .select({
+      submissionId: submissions.id,
+      score: submissions.score,
+      scoreParts: submissions.scoreParts,
+      createdAt: submissions.createdAt,
+      scheduleDate: submissions.scheduleDate,
+      audioKey: submissions.audioKey,
+    })
+    .from(submissions)
+    .where(
+      and(
+        eq(submissions.userId, userId),
+        eq(submissions.articleId, articleId),
+        /** ⚠️ 只数有结论的；`scoring` 还没定，列进来会给列表开洞 */
+        eq(submissions.status, 'scored'),
+      ),
+    )
+    /** 同一毫秒按 id 兜底 —— 与 attemptNoOf 的排序口径一致 */
+    .orderBy(desc(submissions.createdAt), desc(submissions.id))
+
+  const items = historyItemsOf(rows)
+  const [stats, rankInfo] = await Promise.all([
+    getArenaStatsBatch([articleId], userId).then((m) => m.get(articleId)),
+    /** ⚠️ getRank 对"没参与过"的人回 rank=0 ⇒ 统一成 null（0 会被读成"第 0 名"） */
+    getRank(articleId, userId).then((r) => (r.rank > 0 ? r.rank : null)),
+  ])
+
+  const scored = items.map((i) => i.score).filter((s): s is number => typeof s === 'number')
+  const data: ParticipationSubmissionsResponse = {
+    items,
+    /** 0 分是合法成绩 ⇒ 只滤 null，不能 `Number` 成 0 */
+    bestScore: scored.length === 0 ? null : Math.max(...scored),
+    attempts: items.length,
+    rank: rankInfo,
+    participantCount: stats?.participantCount ?? 0,
+    lowestScore: stats?.lowestScore ?? null,
+  }
+  return c.json({ ok: true, data }, 200)
 })
 
 /** 个人主页：Streak（含解冻卡）/ 能量 / 三个成长值 / 战绩计数 */

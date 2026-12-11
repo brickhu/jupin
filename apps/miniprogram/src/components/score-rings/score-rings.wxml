@@ -1,0 +1,28 @@
+<!--
+  ⭐ 分数环卡（设计稿 confirm / 最佳战绩页共用）。
+  ⚠️ 环是 SVG data URI（lib/ring.ts）—— 真机不渲染 conic-gradient；标签叠在环中间。
+  ⚠️ 点了整张卡 = 展开 / 收起这一把的提交信息（rows 为空时不可点、不画箭头）。
+-->
+<view class="sr-card" catchtap="onToggle">
+  <view class="sr-main">
+    <view class="sr-score">
+      <text class="sr-int">{{int}}</text>
+      <text wx:if="{{dec}}" class="sr-dec">{{dec}}</text>
+    </view>
+    <view class="sr-dims">
+      <view class="sr-dim" wx:for="{{dims}}" wx:for-index="j" wx:key="label">
+        <image class="sr-ring" src="{{rings[j]}}" mode="aspectFit" />
+        <text class="sr-dim-t">{{item.label}}</text>
+      </view>
+    </view>
+    <ui-icon wx:if="{{rows.length}}" class="sr-chev {{open ? 'sr-chev-open' : ''}}" name="local:chevron-expand" />
+  </view>
+
+  <!-- -- 给改代码的人 -- 提交信息（先占位：只摆 label / value，以后加字段不动结构） -->
+  <view wx:if="{{open && rows.length}}" class="sr-info">
+    <view class="sr-info-row" wx:for="{{rows}}" wx:key="label">
+      <text class="sr-info-k">{{item.label}}</text>
+      <text class="sr-info-v">{{item.value}}</text>
+    </view>
+  </view>
+</view>

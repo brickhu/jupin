@@ -15,7 +15,7 @@
  *
  * | 可选块 | 谁要 | 为什么不能由组件自己取 |
  * |---|---|---|
- * | `pb` | 出分态（最佳战绩）的分数卡 / 逐词上色 / 录音地址 | 参与记录是数据层（组件禁止 import） |
+ * | `check` | confirm 态的分数卡 / 逐词上色 / 点评 / 录音地址 | 提交结果是数据层（组件禁止 import） |
  * | `ending` | 全部读完之后那一屏（本库 N 句 / 标签名录） | 标签名录与队列计数属于播放列表（外部持有） |
  * | `recording` | 已录态 / 检测中那一颗"听我这一遍" | 本机录音路径从组件上传给外部后，外部才是它的所有者 |
  *
@@ -69,31 +69,44 @@ export interface PlayItemScoreDim {
 }
 
 /**
- * pb（最佳战绩）那块界面的数据 —— 外部从**参与记录**里拼好（唯一数据源）。
+ * ⭐⭐ **confirm（出分待确认）那块界面的数据** —— 外部从**这一把的提交结果**里拼好。
  *
- * ⚠️ 逐词上色 / 分数卡都**预渲染**成字符串/类名：
- *    组件不 import `renderParts` / `renderWordColors`（那属于"这数据长什么样"），
+ * 版式见设计稿 `1. pages/index/confirm`：顶部这一把录音（`durationMs` / `audioSrc`）、
+ * 逐词上色（`wordClasses`）、分数卡（`scoreText` + `dims`）、👍 点评（`tipText`）、
+ * 底部对比行（`prevText` / `isUpdate` / `firstEver`）+ 大按钮（`btnText`）。
+ *
+ * ⚠️ 逐词上色 / 分项 / 文案都**预渲染**成字符串/类名/数字：
+ *    组件不 import `renderParts` / `renderWordColors` / `check-view`（那属于"这数据长什么样"），
  *    它只负责"把这份数据摆到句子上"。
+ * ⚠️ 这里**没有**"最佳战绩"那种 `bestScore / rankText`：confirm 只讲"这一把"，
+ *    名次 / 位列是「最佳战绩」页的事。
  */
-export interface PlayItemPb {
-  bestScore: number
+export interface PlayItemCheck {
   scoreText: string
   dims: PlayItemScoreDim[]
   /** 与 `words` 一一对应的逐词类名（`lib/word-colors` 的产物） */
   wordClasses: string[]
-  /** 被采纳那一段录音的时长（毫秒） */
+  /** 这一把录音的时长（毫秒） */
   durationMs: number
-  /** 被采纳那一段录音的可播地址（空 = 没有） */
+  /** 这一把录音的可播地址（空 = 没有） */
   audioSrc: string
   /**
-   * ⭐ **被采纳那一条 submission 的 id** —— 播放录音时用它向服务端要"当前可播地址"，
+   * ⭐ **这一把 submission 的 id** —— 播放录音时用它向服务端要"当前可播地址"，
    *    比信任落库的 `audioSrc` 可靠（云端临时地址会过期，文件也可能已被清理）。
    */
   submissionId?: string
-  /** 底部提示："位列第 N/M" */
-  rankText: string
-  /** 距前一名还差几分（0 = 已是第一 / 未知） */
-  gapToPrev: number
+  /** 前高（一位小数；首次挑战为空串） */
+  prevText: string
+  /** 本次是否超过前高（决定对比行的箭头方向 / 勾在哪边） */
+  isUpdate: boolean
+  /** 这一句的第一次有分挑战（对比行只显示一个数） */
+  firstEver: boolean
+  /** 大按钮文案（点它就是确认） */
+  btnText: string
+  /** 👍 点评行（空 = 整行不渲染） */
+  tipText: string
+  /** 展开的提交信息（提交时间 / 引擎 / 第几次 / 时长） */
+  infoRows: { label: string; value: string }[]
 }
 
 /** 读完全部句子之后的收尾屏（标签名录 + 两个计数） */
@@ -152,8 +165,8 @@ export interface PlayItemInfo {
   wordSyllables?: string[][]
   /** ⭐ 词间连读（与 `words` 一一对应，长度 = words-1；空串 = 不连） */
   links?: string[]
-  /** pb（最佳战绩）界面数据 —— 只有 `state='personalBest'` 时用 */
-  pb?: PlayItemPb | null
+  /** confirm（出分待确认）界面数据 —— 只有 `state='confirm'` 时用 */
+  check?: PlayItemCheck | null
   /** 收尾屏数据 —— 有它时这一屏就是收尾屏（其余字段无意义） */
   ending?: PlayItemEnding | null
   /** 本机录音（已录 / 检测中播放用） */
@@ -202,7 +215,7 @@ export interface PlayItemInput {
   wordSyllables?: string[][]
   /** ⭐ 词间连读（空串 = 不连） */
   links?: string[]
-  pb?: PlayItemPb | null
+  check?: PlayItemCheck | null
   ending?: PlayItemEnding | null
   recording?: PlayItemRecording | null
   /** ⭐ 揭开后是否自动起播（缺省 true，见 PlayItemInfo.autoPlay） */
@@ -245,21 +258,25 @@ export function buildPlayItemInfo(input: PlayItemInput): PlayItemInfo {
     wordIpas: Array.isArray(input.wordIpas) ? input.wordIpas.slice() : [],
     wordSyllables: Array.isArray(input.wordSyllables) ? input.wordSyllables.map((x) => x.slice()) : [],
     links: Array.isArray(input.links) ? input.links.slice() : [],
-    pb: input.pb ?? null,
+    check: input.check ?? null,
     ending: input.ending ?? null,
     recording: input.recording ?? null,
     autoPlay: input.autoPlay !== false,
   }
 }
 
-/** 六态（组件 props.state 的取值，与事件里的 state 同一套字符串） */
+/**
+ * 六态（组件 props.state 的取值，与事件里的 state 同一套字符串）。
+ * ⚠️ 出分后是 **`confirm`**（原 `personalBest`）：结果整屏**原地**展示，
+ *    不再压一层结果页；「最佳战绩」是另一个二级页，不在这个状态机里。
+ */
 export type PlayerState =
   | 'loading'
   | 'browsing'
   | 'recording'
   | 'recorded'
   | 'checking'
-  | 'personalBest'
+  | 'confirm'
 
 /** 这一句的数据齐了吗（调用方据此在 `loading` / `browsing` 之间切） */
 export function isPlayItemReady(info: PlayItemInfo | null | undefined): boolean {

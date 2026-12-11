@@ -434,6 +434,8 @@ export const ParticipationSubmissionItemSchema = z
     createdAt: z.string(),
     scheduleDate: z.string().nullable(),
     hasAudio: z.boolean(),
+    /** ⭐ 四个分项（与总分同一套口径；老数据 / 没写 parts 的为 null ⇒ 端侧画空环） */
+    parts: ScorePartsSchema.nullable(),
   })
   .openapi('ParticipationSubmissionItem')
 
@@ -628,6 +630,8 @@ export const SubmitResponseSchema = z
     text: z.string().optional(),
     durationMs: z.number().optional(),
     scheduleDate: z.string().optional(),
+    /** ⭐ 这一把提交的时间（ISO）—— confirm 的提交信息用它 */
+    createdAt: z.string().optional(),
     rank: z.number().int(),
     participantCount: z.number().int(),
     gapToPrev: z.number().nullable(),

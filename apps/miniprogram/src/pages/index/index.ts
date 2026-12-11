@@ -1,7 +1,7 @@
 /**
  * ⭐⭐ **首页 = 导航条 + `<player>` + 弹窗**（B126 第 2 步之后的样子）。
  *
- * 句子滑屏、底部操作区、录音四态、pb、原声渐变光，以及驱动它们的**全部交互逻辑**
+ * 句子滑屏、底部操作区、录音四态、confirm、原声渐变光，以及驱动它们的**全部交互逻辑**
  * 都搬进了 `components/player/`（受控功能组件）；而**数据加载**（播放列表 / 单句五份 /
  * 音频 / 参与 / 统计 / 收藏 / 提交检测 / 确认战绩）在页面侧的
  * `pages/index/player-controller.ts` 里。
@@ -9,15 +9,15 @@
  * 本页只剩三件事：
  *
  *   ① `<nav-bar>`：头像 / 能量环 / 连胜 / 标题 / 下拉；
- *   ② 页面级弹窗：**词卡浮层** / **pb 逐词抽屉** / **分类浮层**；
- *      （「口语测评」不是弹层了：出分后压一页 `pages/check-result`，见下面的 checkChannel）
+ *   ② 页面级弹窗：**词卡浮层** / **confirm 逐词抽屉** / **分类浮层**；
+ *      （出分不再是页面：整屏原地切 `confirm` 态；「最佳战绩」是独立二级页）
  *   ③ 把 `<player>` 抛上来的事件翻译成"页面级反应"：标题色、能量环动画、连胜 toast、
  *      榜单跳转、吐司、分享。
  *
  * ⚠️ 本页**不持有** `slides / cur / activeWord / phase / dock*` 这些字段 ——
  *    两份真相是这一轮重构要消灭的东西。要用就走 `<player>` 的公开方法 / 事件。
  */
-import { BRAND, formatScore, isEnergyPassActive, participationEntrancePath } from '@jushuo/shared'
+import { BRAND, formatScore, isEnergyPassActive } from '@jushuo/shared'
 
 import { refreshMe } from '../../lib/auth'
 import { takePendingLocate } from '../../lib/pending-locate'
@@ -25,7 +25,6 @@ import { syncStreak } from '../../lib/streak-sync'
 import { dictAudioUrl, markDictWordKnown } from '../../lib/audio/dict-audio'
 import { speak } from '../../lib/audio/tts'
 import {
-  fetchParticipation,
   fetchParticipationDetail,
   fetchSubmissionAudio,
   fetchTags,
@@ -39,21 +38,13 @@ import { overlayHidden, overlayShown } from '../../lib/overlay-pause'
 import { ROUTES, go } from '../../lib/route'
 import { ENV } from '../../config'
 import { pageColors } from '../../lib/page-theme'
-import { resolveAvatarSrc, resolveShareCardAvatar } from '../../lib/avatar'
+import { resolveAvatarSrc } from '../../lib/avatar'
 import { renderParts } from '../../lib/score-parts'
-import { ensureShareQrFile } from '../../lib/share-qr'
-import { ensureLocalCover } from '../../lib/cover-cache'
-import { exportShareCard } from '../../lib/share-card-export'
 import { buildShareThumb } from '../../lib/share-thumb'
-import {
-  recordTextOf,
-  shareCardModelOf,
-  shareCardTokensOf,
-  type ShareCardModel,
-} from '../../lib/share-card'
+import { recordTextOf, shareCardTokensOf, type ShareCardModel } from '../../lib/share-card'
 import { parseShareLaunch } from '../../lib/share-link'
 import { createPlayerController } from './player-controller'
-import type { CheckSheetData, PlayerController, PlayerHandle, PlayerPbWord } from './player-controller'
+import type { PlayerCheckWord, PlayerController, PlayerHandle } from './player-controller'
 
 /** 页面自己的"不参与渲染"的状态（页面实例字段，与 data 分开） */
 function newScratch() {
@@ -73,52 +64,12 @@ function newScratch() {
     bootTimer: null as ReturnType<typeof setTimeout> | null,
     /** 这一轮手势里导航条是否已经淡出过（过阈值 ⇒ 0%，落屏后再恢复） */
     chromeFaded: false,
-    /**
-     * ⭐ 口语测评结果页的 EventChannel（页面打开期间有效）。
-     * ⚠️ 不进 data 的渲染字段：通道对象是函数集合，data 只能放可 JSON 化的值。
-     */
-    checkChannel: null as WechatMiniprogram.EventChannel | null,
-    /** 结果页是否还开着 —— onShow 时用它判「用户是不是直接返回了」 */
-    checkPageOpen: false,
-    /** 这一轮结果页有没有确认成功（成功返回时**不要**再走「直接返回」的收尾） */
-    checkConfirmed: false,
-    /** 正在生成 / 拉起分享卡：防连点（连续两声会生成两张、弹两次系统面板） */
-    sharing: false,
     /** 首页浏览态分享缩略图：按 articleId 缓存 { 路径, 数据签名 }；只在点分享时生成 */
     shareThumbCache: {} as Record<string, { path: string; sig: string }>,
   }
 }
 
-/**
- * 空白的口语测评结果数据（页面 data 的初值 / 关页时复位）。
- * ⚠️ 真正的展示在结果页；首页这一份只是「最后一份」的缓存，`hideCheckSheet` 会清空它。
- */
-function blankCheckPanel(): CheckSheetData {
-  return {
-    visible: false,
-    scoreText: '',
-    scorePrecise: '',
-    prevText: '',
-    durText: '',
-    dims: [],
-    wordViews: [],
-    words: [],
-    engineRaw: '',
-    engine: null,
-    btnText: '',
-    hint: '',
-    busy: false,
-    submissionId: '',
-    articleId: '',
-  }
-}
-
-/** 口语测评结果页还在页面栈里吗 —— 判「上一轮留下的通道还活着」用（见 showCheckSheet） */
-function resultPageAlive(): boolean {
-  return getCurrentPages().some((p) => p.route === ROUTES.checkResult.route)
-}
-
-/** 空白的 pb 逐词抽屉 */
+/** 空白的 confirm 逐词抽屉 */
 function blankScoreSheet() {
   return {
     visible: false,
@@ -154,21 +105,6 @@ function blankSharedInvite() {
   }
 }
 
-/** `wx.showShareImageMenu` 的本地声明（旧 typings 里可能没有） */
-type ShowShareImageMenu = (opts: {
-  path: string
-  /**
-   * ⭐ 图片消息上那个「小程序入口」点进去的路径（基础库 3.2.0+）。
-   * ⚠️ 不配的话默认是**当前页**（没有 participation 参数）—— 朋友点入口只会进首页，
-   *    不会弹「TA 的战绩」；所以必须显式配成与小程序码同一条回流路径。
-   */
-  entrancePath?: string
-  /** 是否在图片消息上带小程序入口（默认 true；这里显式写，意图清楚） */
-  needShowEntrance?: boolean
-  success?: () => void
-  fail?: (err: { errMsg?: string }) => void
-}) => void
-
 Page({
   data: {
     /** 导航标题（品牌名 / 分类名）—— 由 themechange 的 title 驱动 */
@@ -191,8 +127,6 @@ Page({
     /** ⭐ 喂给 `<player>` 的两个属性（唯一数据通道）；空对象 = 还没有任何一句 */
     playItemInfo: {} as Record<string, unknown>,
     playerState: 'loading' as string,
-    /** pb 态点词抽屉的补充数据（逐词结果 / 被采纳录音） */
-    playerPb: null as unknown,
     /** 页面级 loading（组件迟迟没就绪的兜底） */
     /** 句库错误态（页面级：组件里不再自己画） */
     feedError: '',
@@ -218,9 +152,7 @@ Page({
         loaded: false,
       },
     },
-    /** 口语测评结果页的最后一份数据（不再直接渲染；结果页关闭时清空） */
-    checkPanel: blankCheckPanel(),
-    /** pb 态点词：逐词结果抽屉 */
+    /** confirm 态点词：逐词结果抽屉 */
     scoreSheet: blankScoreSheet(),
     /** 扫码回流弹层：TA 的战绩（prd §7.11a） */
     sharedInvite: blankSharedInvite(),
@@ -280,86 +212,13 @@ Page({
         if (!articleId) return
         void go(ROUTES.sentence.url + '?articleId=' + encodeURIComponent(articleId))
       },
-      showCheckSheet: (d: CheckSheetData) => {
-        const s = this.data.scratch
-        /** 首页也留一份最后的数据：结果页关掉后它只是缓存（`hideCheckSheet` 会清掉） */
-        this.setData({ checkPanel: d })
-        /**
-         * ⚠️ 结果页已经在栈里：只把新数据推过去，**不再压一层**。
-         *    两层结果是"返回要按两次"，而且后一层会盖掉前一层的数据。
-         */
-        const alive = resultPageAlive()
-        /**
-         * ⚠️ 标记说"开着"、栈里却没有 ⇒ 这是旧标记（例如上一轮结果页是在别的页面
-         *    顶上弹的，首页一直没 onShow 过）。复位，否则以后再也打不开结果页。
-         */
-        if (s.checkPageOpen && !alive) {
-          s.checkPageOpen = false
-          s.checkChannel = null
-          s.checkConfirmed = false
-        }
-        if (s.checkPageOpen) {
-          s.checkChannel?.emit('data', d)
-          return
-        }
-        s.checkPageOpen = true
-        s.checkConfirmed = false
-        /**
-         * ⚠️ 这里**不走 lib/route 的 go()**：EventChannel 只能从 `navigateTo` 的
-         *    `events` / `success(res.eventChannel)` 建出来，go() 没有这层入口。
-         *    路径仍取 ROUTES 里的常量（见 lib/route 的说明）。
-         */
-        wx.navigateTo({
-          url: ROUTES.checkResult.url,
-          events: {
-            /** 结果页点了「更新 / 保留战绩」⇒ 提交仍在控制器里（那里有完整上下文） */
-            confirm: () => {
-              this.data.scratch.controller?.confirmCheck()
-            },
-          },
-          success: (res) => {
-            const live = this.data.scratch
-            live.checkChannel = res.eventChannel
-            /**
-             * ⚠️ 送**最新缓存的那一份**（不是闭包里那个 `d`）：
-             *    navigateTo 是异步的，这中间控制器可能又推过一版数据（updateCheckSheet）。
-             */
-            res.eventChannel.emit('data', this.data.checkPanel)
-          },
-          fail: () => {
-            /**
-             * 页面没打开（栈满 / 路径写错）：复位标记（否则以后再也跳不过去），
-             * 并收回浏览态 —— 别让首页永远停在 checking。
-             */
-            const live = this.data.scratch
-            live.checkPageOpen = false
-            live.checkChannel = null
-            wx.showToast({ title: '打开测评结果页失败', icon: 'none' })
-            this.data.scratch.controller?.closeCheck()
-          },
-        })
-      },
-      updateCheckSheet: (patch: Partial<CheckSheetData>) => {
-        this.setData({ checkPanel: { ...this.data.checkPanel, ...patch } })
-        /** 结果页不在栈里就只更新缓存（通道已失效，emit 等于往空处喊） */
-        const s = this.data.scratch
-        if (s.checkPageOpen) s.checkChannel?.emit('data', patch)
-      },
-      hideCheckSheet: () => {
-        /** 语义不变：只清「最后一份结果数据」；页面的进出由结果页自己负责 */
-        this.setData({ checkPanel: blankCheckPanel() })
-      },
-      checkDone: (ok: boolean, toast?: string) => {
-        const s = this.data.scratch
-        s.checkConfirmed = ok
-        if (s.checkPageOpen) s.checkChannel?.emit('done', { ok, toast })
-        /** 结果页不在了（系统返回抢先）：提示得由首页自己弹，否则就丢了 */
-        else if (ok && toast) wx.showToast({ title: toast, icon: 'none' })
-        /**
-         * ⚠️ 结果页已经不在（用户在确认在飞时按了系统返回 —— 顶部返回已禁用，系统返回拦不住）：
-         *    没有人能收 `done`，只能由首页自己把「停在 checking」收回来。
-         */
-        if (!ok && !s.checkPageOpen) this.data.scratch.controller?.closeCheck()
+      /**
+       * ⭐ 打开「最佳战绩」二级页（两个入口共用：点已参与胶囊 / 确认成功自动跳）。
+       * ⚠️ toast 必须等跳页**完成之后**再弹：navigateTo 是异步的，
+       *    先弹再跳会让提示被页面切换吞掉（用户 2026-12-07 的口径）。
+       */
+      openBestPage: (articleId: string, toast?: string) => {
+        this.openBestPage(articleId, toast)
       },
     })
     this.data.scratch.controller = controller
@@ -390,26 +249,6 @@ Page({
   onShow() {
     this.data.scratch.chromeFaded = false
     this.setData({ chromeOpacity: 1, chromeAnim: true })
-    const s = this.data.scratch
-    if (s.checkPageOpen) {
-      /**
-       * ⭐ 从这里回来**只有一种情况**：口语测评结果页被关掉了。
-       *    通道到此作废（结果页不会再用它），标记复位。
-       */
-      s.checkPageOpen = false
-      s.checkChannel = null
-      const confirmed = s.checkConfirmed
-      s.checkConfirmed = false
-      if (!confirmed) {
-        /**
-         * 直接返回 = **不提交**：沿用 closeCheck 把播放器收回 browsing，
-         * 底部自然留下「待确认战绩」胶囊（参与记录里还挂着这一把）。
-         * ⚠️ 不能新写一套回浏览逻辑 —— 那就会有两份真相。
-         */
-        this.data.scratch.controller?.closeCheck()
-        return
-      }
-    }
     /** ⭐ 从二级页 / 覆盖态回来时，全局状态可能已变 ⇒ 重算导航（🔥N 的颜色与数字） */
     this.syncNav()
     /**
@@ -492,13 +331,9 @@ Page({
   /** ⭐ 组件的统一事件入口（statechange：六态 + 交互意图） */
   onStateChange(e: WechatMiniprogram.CustomEvent) {
     const d = (e.detail || {}) as Record<string, unknown> & { kind?: string }
-    /**
-     * ⭐ pb 态右侧分享按钮 ⇒ 「分享战绩」面板（prd §7.11a）。
-     * ⚠️ 页面级 UI，不进控制器；组件只负责报"点了分享"。
-     */
-    if (d.kind === 'share') {
-      const articleId = String(d.articleId || '')
-      if (articleId) void this.shareBestRecord(articleId)
+    /** ⭐ confirm 大按钮 ⇒ 唯一真正的结算（写接口 / 失败处理都在控制器里） */
+    if (d.kind === 'confirm') {
+      this.data.scratch.controller?.confirmCheck()
       return
     }
     if (d.kind === 'board') {
@@ -507,6 +342,21 @@ Page({
       return
     }
     this.data.scratch.controller?.onStateChange(d)
+  },
+
+  /**
+   * ⭐ 打开「最佳战绩」二级页（点已参与胶囊 / 确认成功自动跳，两个入口共用）。
+   * ⚠️ toast 等 `navigateTo` 的 complete 再弹：先弹再跳会被页面切换吞掉。
+   */
+  openBestPage(articleId: string, toast?: string) {
+    if (!articleId) return
+    wx.navigateTo({
+      url: ROUTES.personalBest.url + '?articleId=' + encodeURIComponent(articleId),
+      complete: () => {
+        if (toast) wx.showToast({ title: toast, icon: 'none' })
+      },
+      fail: () => wx.reLaunch({ url: ROUTES.home.url }),
+    })
   },
 
   /** ⭐ 主题变化 ⇒ 顶栏文字色 + 导航标题 */
@@ -525,14 +375,14 @@ Page({
     this.restoreChrome()
   },
 
-  /** ⭐ 点词：pb 态看逐词结果，其余态打开词典词卡 */
+  /** ⭐ 点词：confirm 态看逐词结果，其余态打开词典词卡 */
   onWordTap(e: WechatMiniprogram.CustomEvent) {
     const d = (e.detail || {}) as { articleId?: string; word?: string; index?: number }
     const articleId = String(d.articleId || '')
     const clean = String(d.word || '')
     if (!articleId || !clean) return
     const wi = Number(d.index)
-    if (this.data.playerState === 'personalBest') {
+    if (this.data.playerState === 'confirm') {
       this.openScoreSheet(wi)
       return
     }
@@ -623,10 +473,10 @@ Page({
     if (file) await playAudioUrl(file, '插件发音', () => {})
   },
 
-  // ── pb 逐词抽屉 ─────────────────────────────────────────────
+  // ── confirm 逐词抽屉 ────────────────────────────────────────
   openScoreSheet(wi: number): void {
     const controller = this.data.scratch.controller
-    const word: PlayerPbWord | null = controller?.wordAt(wi) ?? null
+    const word: PlayerCheckWord | null = controller?.wordAt(wi) ?? null
     if (!word) {
       this.setData({ scoreSheet: { ...blankScoreSheet(), visible: true, wi } })
       return
@@ -676,7 +526,7 @@ Page({
       wx.showToast({ title: '这一遍没有分段录音', icon: 'none' })
       return
     }
-    const sid = (this.data.playerPb as { submissionId?: string } | null)?.submissionId ?? ''
+    const sid = this.data.scratch.controller?.checkSubmissionId() ?? ''
     if (!sid) {
       wx.showToast({ title: '这一遍没有分段录音', icon: 'none' })
       return
@@ -697,118 +547,7 @@ Page({
     void this.playWord(this.data.scoreSheet.word)
   },
 
-  // ── 分享战绩 / 扫码回流（prd §7.11a）────────────────────────
-  /**
-   * ⭐ pb 态「分享」⇒ 先让用户选「带语音 / 不带语音」，
-   *    再离屏生成对应 URL 的卡片，最后交给 `wx.showShareImageMenu`。
-   *
-   * ⚠️ 两个选择的本质是**两个不同的 URL**：
-   *    · 不带语音：`pages/index/index?participation=<id>`
-   *    · 带语音：  `pages/index/index?participation=<id>&audio=true`
-   *    （不再有 autoplay 参数；带 participation 就弹浮层，标准音不自动播；
-   *      带 audio=true 的分享人录音在浮层出现时自动播）
-   * ⚠️ 系统分享面板是原生浮层：**不能由小程序主动关闭**，用户选完/取消后由微信自己收起。
-   */
-  async shareBestRecord(articleId: string): Promise<void> {
-    if (this.data.scratch.sharing) return
-    this.data.scratch.sharing = true
-    try {
-      /**
-       * ① 先问「带不带语音」—— 用微信原生 ActionSheet（自带取消）。
-       *    `tapIndex`：0 = 不带语音，1 = 带语音；取消走 fail（errMsg 含 cancel）。
-       */
-      const withVoice = await new Promise<boolean | null>((resolve) => {
-        wx.showActionSheet({
-          itemList: ['分享最佳战绩', '分享最佳战绩及语音'],
-          success: (r) => {
-            if (r.tapIndex === 0) resolve(false)
-            else if (r.tapIndex === 1) resolve(true)
-            else resolve(null)
-          },
-          fail: (e) => {
-            const msg = String(e?.errMsg || '')
-            if (!/cancel/i.test(msg)) wx.showToast({ title: msg || '打开分享菜单失败', icon: 'none' })
-            resolve(null)
-          },
-        })
-      })
-      if (withVoice === null) return
-
-      let rec = me.participationOf(articleId).record
-      if (!rec) {
-        try {
-          rec = await fetchParticipation(articleId)
-        } catch {
-          rec = null
-        }
-      }
-      if (!rec) {
-        wx.showToast({ title: '这一句还没有战绩', icon: 'none' })
-        return
-      }
-      let detail: Awaited<ReturnType<typeof fetchArticleContent>> | null = null
-      try {
-        detail = await fetchArticleContent(articleId)
-      } catch {
-        /* 详情拿不到：卡片仍可用参与记录里的快照（译文会空着） */
-      }
-      const user = me.getState().userInfo
-      const avatarUrl = await resolveShareCardAvatar(user?.avatarUrl, rec.userId)
-      const coverUrl = await ensureLocalCover(detail?.cover ?? null).catch(() => '')
-      const model = shareCardModelOf({
-        record: rec,
-        nickname: user?.nickname,
-        avatarUrl,
-        detail,
-        coverUrl,
-        /** ⭐ 语音选择同时决定卡片声波态 + 小程序码 URL */
-        voiceOpen: withVoice,
-      })
-
-      wx.showLoading({ title: '正在生成分享卡', mask: true })
-      try {
-        const qrFile = await ensureShareQrFile(rec.id, withVoice)
-        /** ⭐ 离屏画布生成 → 保存成本地图片 → 交给系统分享面板（页面里没有 canvas） */
-        const tempFilePath = await exportShareCard(model, qrFile)
-        wx.hideLoading()
-        const showMenu = (wx as unknown as { showShareImageMenu?: ShowShareImageMenu }).showShareImageMenu
-        if (typeof showMenu === 'function') {
-          showMenu({
-            path: tempFilePath,
-            /**
-             * ⭐ 图片消息的入口 = 与小程序码完全同一条回流路径：
-             *    带 voice 时 entrancePath 同样带 audio=true。
-             */
-            entrancePath: participationEntrancePath(rec.id, withVoice),
-            needShowEntrance: true,
-            fail: (e) => {
-              /** 用户点取消不算错误，不弹提示 */
-              const msg = String(e?.errMsg || '')
-              if (!/cancel/i.test(msg)) wx.showToast({ title: msg || '分享失败', icon: 'none' })
-            },
-          })
-        } else {
-          /** 老基础库：退化成预览，用户长按图片保存 / 转发 */
-          wx.previewImage({ urls: [tempFilePath] })
-          wx.showToast({ title: '长按图片可保存 / 转发', icon: 'none' })
-        }
-      } catch (err) {
-        wx.hideLoading()
-        /** ⚠️ 把服务端原因带出来：真机上"没生成"到底是 404 / 502 / 权限，一眼能分 */
-        const raw = String((err as Error)?.message || '').trim()
-        const hint = /404|not found|不存在|接口/i.test(raw) ? '\n如果刚更新过功能，请先部署 dev 后端。' : ''
-        wx.showModal({
-          title: '暂时不能分享',
-          content: (raw || '生成分享卡失败，请稍后再试') + hint,
-          showCancel: false,
-          confirmText: '知道了',
-        })
-      }
-    } finally {
-      this.data.scratch.sharing = false
-    }
-  },
-
+  // ── 扫码回流（prd §7.11a）──────────────────────────────────
   /**
    * ⭐⭐ **扫码回流**：公开参与详情 + 分享人资料 + 句子详情 ⇒ 居中浮层。
    *
@@ -1074,10 +813,10 @@ Page({
    * ⭐⭐ **一句的账刷新完了 ⇒ 能量 / 连胜是页面的账**（用户 2026-12-06）：
    *   ① `refreshMe()` 把 `/me` 拉新；② 用新值刷新导航（🔥N）。
    *
-   * ⭐ **「连续战斗 N 天」只在离开 pb 时弹、且每天最多一次**（用户 2026-12-07）：
+   * ⭐ **「连续战斗 N 天」由「进入 browsing 时的连战对齐」触发、每天最多一次**：
    *    · 它表达的是"**本地连战状态从灰变彩**"，与"确认战绩"无关；
-   *    · 确认战绩那一刻已经有一个「+N🍪」——两个 toast 同时触发只会显示一个；
-   *    · 所以确认路径不传 `streakToast`，只有 `backToBrowsing()` 那条传 true。
+   *    · 对齐口令 `syncStreak()` 对"今天已对齐过"直接 skip ⇒ 与确认后的 `+N🍪` 不会撞车
+   *      （用户 2026-12-07 定；确认路径本身不弹连战 toast）。
    */
   async onChecked(): Promise<void> {
     try {

@@ -31,6 +31,7 @@ const PROTECTED = [
    */
   '/pages/me/',
   '/pages/me/edit-user/edit-user',
+  '/pages/personal-best/',
 ]
 
 /**
@@ -59,14 +60,12 @@ export const ROUTES = {
    */
   sentence: { url: '/pages/sentence/index', route: 'pages/sentence/index' },
   /**
-   * ⭐ 口语测评结果页（二级页；出分后从首页压一页）。
-   * ⚠️ 它**不在** PROTECTED 里：能走到这里的只有「刚提交过一句」的人，
-   *    而结果页自己不写任何数据（确认动作仍在首页控制器里）——
-   *    再拦一道只会把用户从结果页弹走。
-   * ⚠️ 打开它**不能用 go()**：数据与确认都走 EventChannel，要靠 `wx.navigateTo` 的
-   *    `events` / `success(res.eventChannel)` —— go() 没有这层入口。路径仍取这里的常量。
+   * ⭐ **最佳战绩**（二级页；点已参与句子的「最佳战绩」胶囊 / confirm 确认成功后跳）。
+   * ⚠️ 它**在 PROTECTED 里**：读的是我自己的参与记录，未加入时没有战绩可看。
+   * ⚠️ 打开它**不用 go()**：确认成功那一路要在 `navigateTo` 的 complete 里弹饼干 toast
+   *    （先弹再跳会被页面切换吞掉），见首页的 openBestPage。路径仍取这里的常量。
    */
-  checkResult: { url: '/pages/check-result/index', route: 'pages/check-result/index' },
+  personalBest: { url: '/pages/personal-best/index', route: 'pages/personal-best/index' },
   participations: {
     url: '/pages/me/participations/participations',
     route: 'pages/me/participations/participations',

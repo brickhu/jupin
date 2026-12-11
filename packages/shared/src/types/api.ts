@@ -233,6 +233,11 @@ export interface SubmitResponse {
    * ⚠️ 不能拿端侧日期凑：历史挑战点进去要看的是**当时那一轮**的榜单。
    */
   scheduleDate?: string
+  /**
+   * ⭐ 这一把**提交的时间**（ISO）—— confirm 卡片展开的「提交信息」显示它。
+   * ⚠️ 可选：老数据 / 异常路径可能没有。
+   */
+  createdAt?: string
   rank: number
   participantCount: number
   /** 距上一名还差多少分；null 表示已是第一 */
@@ -972,6 +977,13 @@ export interface ParticipationSubmissionItem {
    *    ⚠️ 客户端据此决定要不要去取音频地址 —— 没录音还去取，接口会 404（控制台红一片）。
    */
   hasAudio: boolean
+  /**
+   * ⭐ 这一把的四个分项（与总分同一套口径，见 `lib/score-parts.ts` 的 PART_META）。
+   *    「最佳战绩」页每张逐次卡上的四个环用它。
+   * ⚠️ 可能为 null（老数据 / 那一把没写 parts）：端侧画**空环**，**不补 0**
+   *    —— 0 分是合法成绩，补 0 会把"没记"说成"读得差"。
+   */
+  parts: ScoreParts | null
 }
 
 /** `GET /api/user/participation/{articleId}/submissions` 的响应 */

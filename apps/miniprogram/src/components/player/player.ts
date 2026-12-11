@@ -3,7 +3,7 @@
  *
  * ## 它是什么（只做交互与渲染）
  *
- * 滑屏手势、loading → 主题过渡、底部三态、录音四态、pb、原声播放与渐变光、
+ * 滑屏手势、loading → 主题过渡、底部三态、录音四态、confirm、原声播放与渐变光、
  * 逐词高亮 —— 全部在这里；**数据一份都不在这里取**。
  *
  * 数据从唯一入口进来：属性 `playItemInfo`（一句的完整信息）+ `state`（六态）。
@@ -31,9 +31,15 @@
  * ```
  * loading ──数据齐──▶ browsing ──用户点麦──▶ recording ──录完──▶ recorded
  *    ▲                    │                                        │
- *    │                    │◀── pb 返回 / 不确认就关面板 ── personalBest ◀──确认── checking
+ *    │                    │◀── 不确认只能关小程序（异常路径）──── confirm ◀──出分── checking
  *    └──── 换句（外部 setData state='loading'）──────────────────────┘
  * ```
+ *
+ * ⚠️ **`confirm` 没有退出**（用户 2026-12-11 定）：不画返回、也不允许上下滑 ——
+ *    它只有「确认」这一条主路；唯一的"未确认离开"是用户直接关掉小程序。
+ *    下一次进来时底部是「待确认战绩」胶囊，点它原地回 `confirm`。
+ * ⚠️ 「最佳战绩」**不在这个状态机里**：它是另一个二级页（`pages/personal-best`），
+ *    由首页跳过去（组件只报"点了最佳战绩胶囊"）。
  *
  * ## 录音为什么在这里
  *
@@ -293,7 +299,7 @@ function newScratch() {
     suppressTapAt: 0,
     /** 外部刚喂进来的"这一句"（state='loading' 时先收着，等 browsing 再切开） */
     pendingItem: null as PlayItemInfo | null,
-    /** 当前这一屏对应的完整信息（播放 / 点词 / pb 都读它） */
+    /** 当前这一屏对应的完整信息（播放 / 点词 / confirm 都读它） */
     item: null as PlayItemInfo | null,
     /** 播放器状态订阅的取消函数 */
     unsubPlayer: null as null | (() => void),
@@ -343,7 +349,7 @@ Component({
      *    用空对象占位，读取处统一归一成「还没有这一句」（见 syncFromProps）。
      */
     playItemInfo: { type: Object, value: {} as Record<string, unknown> },
-    /** 六态：loading / browsing / recording / recorded / checking / personalBest */
+    /** 六态：loading / browsing / recording / recorded / checking / confirm */
     state: { type: String, value: 'loading' },
   },
 
@@ -359,8 +365,8 @@ Component({
     cur: 0,
     /** swiper 的受控下标（只在需要跳屏 / 窗口裁剪时改） */
     swiperJump: 0,
-    /** 内部相位（由 props.state 映射）：idle / recording / recorded / checking / pb */
-    phase: 'idle' as 'idle' | 'recording' | 'recorded' | 'checking' | 'pb',
+    /** 内部相位（由 props.state 映射）：idle / recording / recorded / checking / confirm */
+    phase: 'idle' as 'idle' | 'recording' | 'recorded' | 'checking' | 'confirm',
     /**
      * ⚠️ **整屏呼吸光用**：标准音或我自己的录音在播都算。
      * ONLY 用于 `.pulse` 那个很淡的呼吸层；**逐词高亮不要用它**（用 `playing`）。
@@ -452,19 +458,29 @@ Component({
     activeText: '',
     activeStdMs: 0,
     activeWords: 0,
-    /** pb 态：正文逐词上色的类（下标与 parts 一一对应） */
+    /** confirm 态：正文逐词上色的类（下标与 parts 一一对应） */
     checkArticleId: '',
     checkWordCls: [] as string[],
-    /** pb 态：分数卡 */
+    /** confirm 态：分数卡（分 + 四个环） */
     checkScoreText: '',
     checkDims: [] as { key: string; label: string; value: string; pct: number }[],
     checkDurMs: 0,
-    /** pb 态：被采纳录音的可播地址 */
+    /** confirm 态：这一把录音的可播地址 */
     checkAudioSrc: '',
-    /** ⭐ PB 态：参与记录指向的那条 submission（user-voice 用它向服务端要可播地址） */
+    /** ⭐ confirm 态：这一把 submission 的 id（user-voice 用它向服务端要可播地址） */
     checkSubmissionId: '',
-    /** pb 态底部那句（位列 / 距前一位） */
-    pbRankText: '',
+    /** ⭐ confirm 态：底部对比行（前高 / 本次 / 勾在哪边 / 首次只有一边） */
+    checkPrevText: '',
+    checkIsUpdate: false,
+    checkFirstEver: false,
+    /** confirm 态：大按钮文案 */
+    checkBtnText: '',
+    /** confirm 态：👍 点评行（空 = 整行不渲染） */
+    checkTipText: '',
+    /** confirm 态：展开的提交信息 */
+    checkInfoRows: [] as { label: string; value: string }[],
+    /** confirm 态：确认请求在飞（按钮转圈 / 防连点） */
+    checkBusy: false,
     /** 收尾屏：本库共几句 / 本次队列给了几句 */
     poolTotal: 0,
     queueCount: 0,
@@ -829,7 +845,7 @@ Component({
      *      对外抛 `loading`（外部开始拉这一句的数据）；
      *   ② `state='browsing'`：数据齐了 ⇒ 揭开当前这一屏（loading → 主题的过渡就在这里）；
      *      同一个 articleId 的回包 = **刷新**（收藏 / 参与 / 头像晚到），就地更新不重播过渡；
-     *   ③ 覆盖态（recording / recorded / checking / personalBest）：改相位与那一态的渲染数据。
+     *   ③ 覆盖态（recording / recorded / checking / confirm）：改相位与那一态的渲染数据。
      */
     syncFromProps(): void {
       const s = this.data.scratch
@@ -857,8 +873,8 @@ Component({
     /** 六态 → 内部相位（WXML 用 phase 判断画哪一层） */
     applyPhase(state: PlayerState): void {
       const phase =
-        state === 'personalBest'
-          ? 'pb'
+        state === 'confirm'
+          ? 'confirm'
           : state === 'recording' || state === 'recorded' || state === 'checking'
             ? state
             : 'idle'
@@ -866,7 +882,7 @@ Component({
         this.setData({ phase })
         if (phase === 'idle') this.clearCheckView()
         /**
-         * ⚠️⚠️ **从浏览态进入覆盖态（录音 / 已录 / 检测中 / pb）时，直接 `stop()` 而不是 `pause()`**
+         * ⚠️⚠️ **从浏览态进入覆盖态（录音 / 已录 / 检测中 / confirm）时，直接 `stop()` 而不是 `pause()`**
          *    （用户 2026-12-07）。
          *
          * `pause()` 会把"读到第几个词"冻在中间：覆盖态下的句子就成了
@@ -1025,7 +1041,7 @@ Component({
       this.applyInfoToCurrent(info, s.articleChanged && !livePatch)
     },
 
-    /** 覆盖态：录音四态 / pb 的渲染数据 */
+    /** 覆盖态：录音四态 / confirm 的渲染数据 */
     applyOverlay(state: PlayerState, info: PlayItemInfo | null): void {
       if (info) this.data.scratch.item = info
       const item = info ?? this.data.scratch.item
@@ -1052,23 +1068,26 @@ Component({
         const cur = item
         if (cur) this.setData({ activeIpa: this.ipaOf(cur) })
         this.startRecTimer()
-      } else if (state === 'personalBest') {
+      } else if (state === 'confirm') {
         this.stopRecTimer()
-        const pb = item?.pb ?? null
-        if (pb) {
+        const check = item?.check ?? null
+        if (check) {
           this.setData({
             checkArticleId: item?.articleId ?? '',
-            checkWordCls: pb.wordClasses,
-            checkScoreText: pb.scoreText,
-            checkDims: pb.dims,
-            checkDurMs: pb.durationMs,
-            checkAudioSrc: pb.audioSrc,
-            checkSubmissionId: pb.submissionId ?? '',
+            checkWordCls: check.wordClasses,
+            checkScoreText: check.scoreText,
+            checkDims: check.dims,
+            checkDurMs: check.durationMs,
+            checkAudioSrc: check.audioSrc,
+            checkSubmissionId: check.submissionId ?? '',
+            checkPrevText: check.prevText,
+            checkIsUpdate: check.isUpdate,
+            checkFirstEver: check.firstEver,
+            checkBtnText: check.btnText,
+            checkTipText: check.tipText,
+            checkInfoRows: check.infoRows,
             voiceSrc: '',
-            voiceDurMs: pb.durationMs,
-            pbRankText:
-              pb.rankText +
-              (pb.rankText && pb.gapToPrev > 0 ? '，距离前一位还差 ' + formatScore(pb.gapToPrev) + ' 分' : ''),
+            voiceDurMs: check.durationMs,
           })
         }
       }
@@ -1412,10 +1431,22 @@ Component({
       return list.length > 0 ? '/' + list.join(' ') + '/' : ''
     },
 
-    /** 清掉 pb 态挂在正文上的那些染色 / 分数卡 */
+    /** 清掉 confirm 态挂在正文上的那些染色 / 分数卡 / 提交信息 */
     clearCheckView(): void {
       if (this.data.checkArticleId || this.data.checkWordCls.length > 0 || this.data.checkScoreText) {
-        this.setData({ checkArticleId: '', checkWordCls: [], checkScoreText: '', checkDims: [], pbRankText: '' })
+        this.setData({
+          checkArticleId: '',
+          checkWordCls: [],
+          checkScoreText: '',
+          checkDims: [],
+          checkPrevText: '',
+          checkIsUpdate: false,
+          checkFirstEver: false,
+          checkBtnText: '',
+          checkTipText: '',
+          checkInfoRows: [],
+          checkBusy: false,
+        })
       }
     },
 
@@ -1559,7 +1590,7 @@ Component({
 
     /**
      * ⭐ 外部强制开始 / 结束录音（可选能力；页面的四态按钮也走同一套内部方法）。
-     * ⚠️ 只对 `browsing` / `recorded` 态有效，其余态（检测中 / pb）不抢用户的流程。
+     * ⚠️ 只对 `browsing` / `recorded` 态有效，其余态（检测中 / confirm）不抢用户的流程。
      */
     setRecord(recording: boolean): void {
       if (recording) {
@@ -1964,14 +1995,17 @@ Component({
       this.emitStateChange({ kind: 'board', articleId: info.articleId })
     },
 
-    /** ⭐ 最佳战绩胶囊 ⇒ 外部去拉这一句的参与记录并回喂 `state='personalBest'` */
-    onOpenPb(): void {
+    /**
+     * ⭐ 「最佳战绩」胶囊 ⇒ 只报意图：**跳二级页**（数据 / 导航都在页面那一侧）。
+     * ⚠️ 不再切组件状态 —— 组件的状态机里没有"最佳战绩"这一态了（用户 2026-12-11）。
+     */
+    onOpenBest(): void {
       const info = this.data.scratch.item
       if (!info || info.ending) return
-      this.emitStateChange({ kind: 'state', state: 'personalBest', articleId: info.articleId })
+      this.emitStateChange({ kind: 'best', articleId: info.articleId })
     },
 
-    /** ⭐ 待确认测评胶囊 ⇒ 外部拉这一把的状态并打开口语测评结果页 */
+    /** ⭐ 「待确认战绩」胶囊 ⇒ 外部拉这一把的状态并**原地进 confirm**（不跳页） */
     onOpenPending(): void {
       const info = this.data.scratch.item
       if (!info || info.ending) return
@@ -1986,6 +2020,38 @@ Component({
       const info = this.data.scratch.item
       if (!info) return
       this.emitStateChange({ kind: 'retry', stage: 'sentence', articleId: info.articleId })
+    },
+
+    /**
+     * ⭐ **点词块**（用户 2026-12-11 起 confirm 态生效）：
+     *
+     * | 相位 | 点词 = |
+     * |---|---|
+     * | browsing / recorded / checking | **与点空白完全一样**（播放/暂停、双击收藏） |
+     * | confirm | 打开这一词的评测详情（`wordtap`，与长按同一条事件）—— 稿里那句
+     * |         | 「点击单词可查看详情」说的就是它 |
+     *
+     * ⚠️ 词块用 `catchtap` 拦住冒泡，再在浏览态**手动调** `onSlideTap()`：
+     *    行为与"没有 catchtap、靠冒泡"逐字一致（包括双击收藏与长按尾巴的抑制）。
+     */
+    onWordTap(e: WechatMiniprogram.TouchEvent): void {
+      /** ⚠️ 长按之后微信还会补一个 tap：那是"看详情"的尾巴，不能再算一次点击 */
+      if (Date.now() - this.data.scratch.suppressTapAt < 600) {
+        this.data.scratch.suppressTapAt = 0
+        return
+      }
+      if (this.data.phase !== 'confirm') {
+        this.onSlideTap()
+        return
+      }
+      const info = this.data.scratch.item
+      if (!info || info.ending) return
+      const wi = Number((e.currentTarget.dataset as { wi?: unknown }).wi)
+      const raw = (info.words.length > 0 ? info.words : plainWordsOf(info.text))[wi] ?? ''
+      if (!raw) return
+      this.data.scratch.suppressTapAt = Date.now()
+      const clean = raw.replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '') || raw
+      this.triggerEvent('wordtap', { articleId: info.articleId, word: clean, index: wi })
     },
 
     /**
@@ -2024,10 +2090,10 @@ Component({
     },
 
     // ── 录音四态 ────────────────────────────────────────────────
-    /** 透明拦截层点空白：recorded / checking / pb 里等价于点顶部「用户声音」 */
+    /** 透明拦截层点空白：recorded / checking / confirm 里等价于点顶部「用户声音」 */
     onBlankTap(): void {
       const phase = this.data.phase
-      if (phase !== 'recorded' && phase !== 'checking' && phase !== 'pb') return
+      if (phase !== 'recorded' && phase !== 'checking' && phase !== 'confirm') return
       const voice = this.selectComponent('#voice') as { onTap?: () => void } | null
       voice?.onTap?.()
     },
@@ -2041,8 +2107,8 @@ Component({
      */
     startRecording(): void {
       /**
-       * ⚠️ 只在「录音中 / 检测中」拒绝：pb 态「重读挑战」与已录态「↺ 重录」
-       *    都是**开新的一次录音**（v1 就是这两条路）。
+       * ⚠️ 只在「录音中 / 检测中」拒绝：已录态「↺ 重录」是**开新的一次录音**。
+       *    confirm 态没有重录入口（它只有"确认"）。
        */
       if (this.data.phase === 'recording' || this.data.phase === 'checking') return
       /**
@@ -2205,29 +2271,24 @@ Component({
       })
     },
 
-    /** pb 态：返回句子浏览态 */
-    onPbBack(): void {
-      this.stopAllSound()
-      this.setData({ phase: 'idle' })
-      this.clearCheckView()
-      const info = this.data.scratch.item
-      this.emitStateChange({
-        kind: 'state',
-        state: 'browsing',
-        articleId: info?.articleId ?? '',
-        payload: { from: 'pb' },
-      })
+    /**
+     * ⭐ confirm 态：点大按钮 = 确认战绩。
+     * ⚠️ 真正的写操作在控制器（它有完整上下文与失败处理）；组件只报意图。
+     * ⚠️ 请求在飞时忽略连点（控制器那边还有一道）。
+     */
+    onConfirm(): void {
+      if (this.data.checkBusy) return
+      this.emitStateChange({ kind: 'confirm' })
     },
 
-    /** pb 态：重读挑战（直接开新的一次录音） */
-    onPbRerecord(): void {
-      this.startRecording()
-    },
-
-    /** pb 态：分享 ⇒ 只报意图（面板 / 取数 / canvas 都在页面那一侧） */
-    onPbShare(): void {
-      const info = this.data.scratch.item
-      this.emitStateChange({ kind: 'share', articleId: info?.articleId ?? '' })
+    /**
+     * ⭐ 外部控制"确认请求在飞"（控制器在 confirmCheck 前后调）：
+     *    true ⇒ 按钮转圈 + 文字换掉 + 连点被忽略。
+     */
+    setCheckBusy(v: boolean): void {
+      const next = v === true
+      if (this.data.checkBusy === next) return
+      this.setData({ checkBusy: next })
     },
 
     /** 录音计时器 */

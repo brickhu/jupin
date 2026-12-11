@@ -29,12 +29,6 @@
       ]
     },
     {
-      "root": "pages/check-result",
-      "pages": [
-        "index"
-      ]
-    },
-    {
       "root": "pages/tag",
       "pages": [
         "tag"
@@ -44,6 +38,12 @@
       "root": "pages/ui-kit",
       "pages": [
         "ui-kit"
+      ]
+    },
+    {
+      "root": "pages/personal-best",
+      "pages": [
+        "index"
       ]
     }
   ],

@@ -26,22 +26,20 @@ beforeAll(async () => {
   mod = await import('./player-controller')
 })
 
-/** 最小可用的宿主；`openSentenceDetail` 这一格由用例自己盯着 */
+/** 最小可用的宿主；`openSentenceDetail` / `openBestPage` 这两格由用例自己盯着 */
 function makeHost() {
   const openSentenceDetail = vi.fn()
+  const openBestPage = vi.fn()
   const toast = vi.fn()
   const host = {
     setData: vi.fn(),
     player: () => null,
     toast,
     checked: vi.fn(),
-    showCheckSheet: vi.fn(),
-    updateCheckSheet: vi.fn(),
-    hideCheckSheet: vi.fn(),
-    checkDone: vi.fn(),
     openSentenceDetail,
+    openBestPage,
   } satisfies PlayerControllerHost
-  return { host, openSentenceDetail, toast }
+  return { host, openSentenceDetail, openBestPage, toast }
 }
 
 describe('播放控制器 · 句子详情意图转发', () => {
@@ -70,13 +68,21 @@ describe('播放控制器 · 句子详情意图转发', () => {
     expect(() => c.onStateChange({ kind: 'detail', articleId: 'a1' })).not.toThrow()
   })
 
-  it('share 意图不归控制器（页面自己生成卡片并拉起系统分享）', () => {
-    const { host, toast, openSentenceDetail } = makeHost()
+  it('⭐ kind=best ⇒ 交给宿主跳「最佳战绩」页，控制器自己不碰页面栈', () => {
+    const { host, openBestPage, toast } = makeHost()
     const c = mod.createPlayerController(host)
-    c.onStateChange({ kind: 'share', articleId: 'a1b2c3d4' })
-    /** 分享是页面级动作：控制器既不该 toast，也不该跳页 */
+    c.onStateChange({ kind: 'best', articleId: 'a1b2c3d4' })
+    expect(openBestPage).toHaveBeenCalledTimes(1)
+    expect(openBestPage).toHaveBeenCalledWith('a1b2c3d4')
     expect(toast).not.toHaveBeenCalled()
-    expect(openSentenceDetail).not.toHaveBeenCalled()
+    /** 跳页归页面：控制器不许碰 wx.navigateTo */
     expect(navigateTo).not.toHaveBeenCalled()
+  })
+
+  it('没有可确认的成绩时点确认 ⇒ 只说一句、不发请求', () => {
+    const { host, toast } = makeHost()
+    const c = mod.createPlayerController(host)
+    void c.confirmCheck()
+    expect(toast).toHaveBeenCalledWith('没有可确认的成绩')
   })
 })
