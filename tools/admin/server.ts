@@ -758,6 +758,14 @@ async function contentOf(mode: Mode, id: string): Promise<Record<string, unknown
     ...(row.challenge ? { challenge: row.challenge } : {}),
     ...(row.advice ? { advice: row.advice } : {}),
     ...(row.tags ? { tags: row.tags } : {}),
+    /**
+     * ⚠️⚠️ **这些列必须一起回传**：`PUT /api/articles/:id` 是"不传就沿用"
+     *    —— 只要 contentOf 少了 difficulty，管理台改一次 instruction / 译文
+     *    就会把难度静默写成 null（2026-12-11 真实丢数据）。
+     */
+    difficulty: row.difficulty ?? null,
+    instruction: row.instruction ?? null,
+    tips: Array.isArray(row.tips) ? row.tips : [],
   }
 }
 
