@@ -1324,7 +1324,7 @@
   **做完的标志**：5 句抽样里 4 句 `alignToWords` 全过且时间戳有差异，第 5 句（`Don't…`）由等分守卫**如实报错**；`pnpm check` 绿。
   ⚠️ 全量重生成 22 句另开任务（要管理台 / 对象存储，且老句库的 `instruction` 是空的，得先补）。
 
-- [ ] **B158** **Qwen 等分时自动强制对齐（ADMIN 管线）**
+- [x] **B158** **Qwen 等分时自动强制对齐（ADMIN 管线）**
   Qwen 对部分文本（缩写 / 生僻词 / 短句）把 `words[]` 退化成等分；不能写坏 timing。
   ⇒ ① Qwen 增加 `allowEqualTiming`，等分时先拿音频不抛错；② `audio-assets` 检测等分后调
   `tools/pipeline/src/lib/forced-align.py`（ctc-forced-aligner + ONNX）做 CTC 强制对齐；
