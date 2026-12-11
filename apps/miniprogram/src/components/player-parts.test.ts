@@ -11,6 +11,7 @@ const PLAYER_JSON = JSON.parse(read('player/player.json')) as {
 const PEOPLE_WXML = read('player-people/player-people.wxml')
 const PEOPLE_TS = read('player-people/player-people.ts')
 const ACTIONS_TS = read('player-actions/player-actions.ts')
+const ACTIONS_WXML = read('player-actions/player-actions.wxml')
 const PLAYER_TS = read('player/player.ts')
 
 /**
@@ -48,6 +49,11 @@ describe('player 视图分拆', () => {
 
   it('⭐⭐ 收藏/统计回包不许把正文重新置 loading（否则 autoplay 揭开 = 闪一下）', () => {
     expect(PLAYER_TS).toMatch(/slide\.loading = waitAudio && \(changedArticle \|\| differentArticle/)
+  })
+
+  it('⭐ 收藏实心态跟随 page.on（暗色下不能再用 text-primary）', () => {
+    expect(ACTIONS_WXML).toContain('text-page-on')
+    expect(ACTIONS_WXML).not.toContain('text-primary')
   })
 
   it('⭐ 两个新组件都是纯工具类（没有自己的 WXSS）', () => {

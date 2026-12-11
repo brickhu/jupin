@@ -5,7 +5,7 @@
 <view class="flex items-center gap-$tk-space-xs" catchtap="noop">
   <view class="w-64 h-64 min-w-64 m-0 p-0 rounded-full bg-transparent border-0 box-border leading-none flex items-center justify-center flex-none overflow-visible"
         catchtap="onFav">
-    <ui-icon class="text-[length:var(--tk-font-base)] opacity-[0.72] {{fav ? 'opacity-100 text-primary' : ''}}"
+    <ui-icon class="text-[length:var(--tk-font-base)] opacity-[0.72] {{fav ? 'opacity-100 text-page-on' : ''}}"
              name="{{fav ? 'local:favirite-fill' : 'local:favarite-outline'}}" />
   </view>
   <share />
