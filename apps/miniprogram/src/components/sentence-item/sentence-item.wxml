@@ -20,6 +20,6 @@
     </view>
   </view>
   <text wx:else
-        class="inline-block align-baseline px-[0.15em] font-jupin transition-[opacity,transform] duration-[260ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{variant === 'red' ? 'text-error' : variant === 'yellow' ? 'text-warning' : variant === 'green' ? 'text-success' : ''}} {{variant === 'underline' ? 'border-b-[1px] border-b-solid border-b-current' : ''}} {{dim ? 'opacity-50' : 'opacity-100'}} {{pop ? 'scale-105 transition-none' : 'scale-100'}}"
+        class="inline-block align-baseline px-[0.15em] font-jupin transition-[opacity,transform,color] duration-[260ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{variant === 'red' ? 'text-error' : variant === 'yellow' ? 'text-warning' : variant === 'green' ? 'text-success' : ''}} {{variant === 'underline' ? 'border-b-[1px] border-b-solid border-b-current' : ''}} {{dim ? 'opacity-50' : 'opacity-100'}} {{pop ? 'scale-105 transition-none' : 'scale-100'}}"
         catchtap="onTap" bindlongpress="onLong">{{text}}</text>
 </block>

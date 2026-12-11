@@ -37,6 +37,10 @@ describe('sentence-item', () => {
     expect(ITEM_WXML).toContain('text-success')
   })
 
+  it('⭐ 词块颜色变化要有过渡（黑→红/黄/绿不瞬切）', () => {
+    expect(ITEM_WXML).toContain('transition-[opacity,transform,color]')
+  })
+
   it('⭐ 句子统一 JupinSerif（不再有 font 开关）', () => {
     expect(ITEM_WXML).toContain('font-jupin')
     expect(SENTENCE_TS).not.toContain('font: {')
