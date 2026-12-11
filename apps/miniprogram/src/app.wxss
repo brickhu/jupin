@@ -22,6 +22,14 @@
 page {
   /* ⭐ 纯 CSS 主题：变量由 uno.wxss 在 「@media (prefers-color-scheme: dark)」 里整组覆盖 */
   background: var(--tk-page);
+  /**
+   * ⭐ **底部按钮区的唯一高度定义**（用户 2026-12-05 定）：
+   *    浏览态 / 录音 / 已录 / 检测 / confirm 的按钮区，以及「最佳战绩」页的分享钮，
+   *    **高度完全一致**（切状态 / 换页面时按钮不跳位）。
+   * ⚠️ 定义在 page 上：自定义属性沿 DOM 继承，组件边界也挡不住它。
+   * ⚠️ 要改高度只改这一处（各处都写 var(--dock-h)）。
+   */
+  --dock-h: 104rpx;
   font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
   color: var(--tk-page-on, #131311);
 }

@@ -60,6 +60,11 @@ Component({
     durationMs: { type: Number, value: 0 },
     /** 右侧跟不跟时长 */
     showDuration: { type: Boolean, value: true },
+    /**
+     * ⭐ **倒序**：时长在左、波形在右（设计稿「最佳战绩」页头部的排法）。
+     *    ⚠️ 只改这一处的排布，播放/暂停的交互与尺寸都不变。
+     */
+    reverse: { type: Boolean, value: false },
   },
 
   data: {

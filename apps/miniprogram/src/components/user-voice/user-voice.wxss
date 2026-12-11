@@ -20,3 +20,8 @@
 .uv-playing {
   color: var(--tk-accent, #ef7203);
 }
+
+/* ⭐ 倒序：时长在前、波形在后（「最佳战绩」页；只改排布，不改交互与尺寸） */
+.uv-reverse {
+  flex-direction: row-reverse;
+}

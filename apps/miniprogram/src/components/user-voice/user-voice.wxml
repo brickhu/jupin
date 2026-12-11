@@ -1,5 +1,5 @@
 <!-- ⭐ 用户声音播放条（图标来自 .icons.json 的 <user-voice>，无圆形描边） -->
-<view class="inline-flex items-center gap-1" catchtap="onTap">
+<view class="inline-flex items-center gap-1 {{reverse ? 'uv-reverse' : ''}}" catchtap="onTap">
   <!-- 图标 16px（1em 跟字号，750 设计宽下 1px = 2rpx）、时长数字 12px。
        ⚠️ 尺寸用**组件自己的类**（uv-ic / uv-time），不依赖 UnoCSS 工具类：
           工具类是全局的，一旦样式隔离或扫描掉队就**静默不生效**，改了半天看不出变化。 -->

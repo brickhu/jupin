@@ -28,8 +28,9 @@
           <text class="pb-int">{{scoreInt}}</text>
           <text wx:if="{{scoreDec}}" class="pb-dec">{{scoreDec}}</text>
         </view>
-        <user-voice wx:if="{{hasVoice}}" class="pb-voice" submissionId="{{submissionId}}" durationMs="{{durationMs}}"
-                    bind:error="onVoiceError" />
+        <!-- ⭐ 时长在左、波形在右（设计稿 2.pages/personal-best/index） -->
+        <user-voice wx:if="{{hasVoice}}" class="pb-voice" reverse="{{true}}" submissionId="{{submissionId}}"
+                    durationMs="{{durationMs}}" bind:error="onVoiceError" />
       </view>
 
       <!-- 逐词上色的句子（读的是参与记录里的词表快照，不重新拉正文） -->
@@ -45,6 +46,9 @@
         <score-rings wx:for="{{cards}}" wx:key="seq" score="{{item.scoreText}}" dims="{{item.dims}}" rows="{{item.infoRows}}" />
       </view>
     </view>
+
+    <!-- 底部渐变遮罩：内容滚到按钮下面时淡出，不再"卡片从按钮后面透出来" -->
+    <view class="pb-fade"></view>
 
     <view class="pb-bottom">
       <view class="pb-share" bindtap="onShare" hover-class="pb-share-hover">

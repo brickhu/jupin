@@ -72,8 +72,28 @@
   gap: 46rpx;
 }
 
+/**
+ * 底部渐变遮罩：从透明渐到页面底色（UnoCSS 的 page 背景色 = --tk-page）。
+ * ⚠️ 用「实色背景 + alpha 渐变 mask」而不是 linear-gradient(transparent, var(--tk-page))：
+ *    CSS 渐变里的 transparent 是透明黑，过渡段会发灰（深色主题下尤其明显）。
+ * ⚠️ 只在正文态渲染（加载 / 失败 / 空态没有底部块，也就不需要遮罩）。
+ */
+.pb-fade {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(340rpx + env(safe-area-inset-bottom));
+  z-index: 19;
+  pointer-events: none;
+  background: var(--tk-page, #fefeff);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, #000 55%, #000 100%);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, #000 55%, #000 100%);
+}
+
 /* 底部：分享 + 名次（固定，卡片再多也点得到）
-   ⚠️ 左右 40rpx（设计稿按钮 349px 比正文的 328px 更宽：20.5px 边距） */
+   ⚠️ 左右 40rpx（设计稿按钮 349px 比正文的 328px 更宽：20.5px 边距）
+   ⚠️ 高度与首页底部按钮区同一条 --dock-h（app.wxss 的 page 上） */
 .pb-bottom {
   position: fixed;
   left: 40rpx;
@@ -86,7 +106,7 @@
 }
 .pb-share {
   width: 100%;
-  height: 92rpx;
+  height: var(--dock-h, 104rpx);
   border-radius: 9999rpx;
   background: var(--tk-page-on, #290e2a);
   color: var(--tk-page, #fefeff);
