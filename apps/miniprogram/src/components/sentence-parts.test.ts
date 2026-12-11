@@ -37,6 +37,11 @@ describe('sentence-item', () => {
     expect(ITEM_WXML).toContain('text-success')
   })
 
+  it('⭐ 句子统一 JupinSerif（不再有 font 开关）', () => {
+    expect(ITEM_WXML).toContain('font-jupin')
+    expect(SENTENCE_TS).not.toContain('font: {')
+  })
+
   it('⭐ 纯工具类 + virtualHost', () => {
     expect(ITEM_TS).toContain('virtualHost: true')
     expect(existsSync(DIR + 'sentence-item/sentence-item.wxss')).toBe(false)

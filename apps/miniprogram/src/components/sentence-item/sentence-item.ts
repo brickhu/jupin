@@ -18,7 +18,6 @@ Component({
     variant: { type: String, value: 'normal' },
     text: { type: String, value: '' },
     syllables: { type: Array, value: [] as { pre: string; lead: string; rest: string }[] },
-    font: { type: String, value: 'serif' },
     index: { type: Number, value: 0 },
     dim: { type: Boolean, value: false },
     pop: { type: Boolean, value: false },

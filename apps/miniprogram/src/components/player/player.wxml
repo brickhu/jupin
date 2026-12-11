@@ -92,7 +92,6 @@
               activeWord="{{activeWord}}"
               popWord="{{popWord}}"
               fontRpx="{{item.fontRpx}}"
-              font="serif"
               lineHeight="1.34"
               bind:itemtap="onWordTap"
               bind:itemlongpress="onWordLongPress" />

@@ -20,7 +20,6 @@ Component({
     recording: { type: Boolean, value: false },
     activeWord: { type: Number, value: -1 },
     popWord: { type: Number, value: -1 },
-    font: { type: String, value: 'serif' },
     fontRpx: { type: Number, value: 32 },
     lineHeight: { type: String, value: '1.34' },
   },

@@ -5,20 +5,20 @@
 -->
 <block wx:for="{{parts}}" wx:key="index">
   <view class="inline-flex items-baseline relative" style="font-size:{{fontRpx}}rpx;line-height:{{lineHeight}}">
-    <sentence-item wx:if="{{item.lead}}" type="punct" text="{{item.lead}}" font="{{font}}" />
+    <sentence-item wx:if="{{item.lead}}" type="punct" text="{{item.lead}}" />
     <sentence-item
       wx:if="{{item.word}}"
       type="text"
       text="{{item.word}}"
       index="{{index}}"
-      font="{{font}}"
+     
       syllables="{{item.syllables}}"
       variant="{{recording ? 'underline' : (variants[index] || 'normal')}}"
       dim="{{activeWord >= 0 && index > activeWord}}"
       pop="{{index === popWord}}"
       bind:tap="onItemTap"
       bind:longpress="onItemLong" />
-    <sentence-item wx:if="{{item.trail}}" type="punct" text="{{item.trail}}" font="{{font}}" />
+    <sentence-item wx:if="{{item.trail}}" type="punct" text="{{item.trail}}" />
     <sentence-item wx:if="{{links[index]}}" type="link" />
   </view>
 </block>
