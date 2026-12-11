@@ -6,6 +6,8 @@
     "ui-button": "/components/ui-button/ui-button",
     "share": "/components/share/share",
     "user-voice": "/components/user-voice/user-voice",
-    "score-rings": "/components/score-rings/score-rings"
+    "score-rings": "/components/score-rings/score-rings",
+    "player-people": "/components/player-people/player-people",
+    "player-actions": "/components/player-actions/player-actions"
   }
 }

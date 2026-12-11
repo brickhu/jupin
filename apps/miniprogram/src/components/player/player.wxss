@@ -20,29 +20,6 @@
   from { opacity: 0; transform: translateY(8rpx); }
   to { opacity: 1; transform: none; }
 }
-.act {
-  width: 64rpx !important;
-  height: 64rpx !important;
-  min-width: 64rpx !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  border-radius: var(--tk-radius-full, 9999rpx);
-  background: transparent !important;
-  border: none !important;
-  box-sizing: border-box;
-  line-height: 1 !important;
-  display: flex; align-items: center; justify-content: center;
-  flex: none;
-  overflow: visible !important;
-  /* ⭐ 跟着句子的 fg（.sl 上内联的颜色）——暗色模式下不能翻成白色 */
-  color: inherit;
-}
-.act::after { border: none; }
-/* ⭐ 播放中：喇叭呼吸 —— 只做透明度 */
-@keyframes act-breathe {
-  0%, 100% { opacity: 0.45; }
-  50% { opacity: 1; }
-}
 /* ⭐ 按钮钉在屏幕底部：内容多长都不影响它的位置 */
 /*
  * ⭐ 底部 dock —— 位置固定，**不跟着 swiper 滑走**（换屏时只有句子在动）。
@@ -129,40 +106,6 @@
 .cta-busy {
   opacity: 0.5;
   pointer-events: none;
-}
-.sl-ava-ph {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
-  /**
-   * ⭐ 和项目里其它骨架**同一套做法**（见 components/skeleton 的 sk-bar、dock-skeleton）：
-   *    三档同色相渐变 + background-size 放大 + 动画只挪 background-position。
-   * ⚠️ 只动 background-position（不动 width/height/left）：改几何的骨架动画在小程序里
-   *    会明显掉帧，尤其这一行还在滑动的页面上。
-   *
-   * ⭐⭐ **颜色取样式的前景色**（用户 2026-12-06）：头像行就在句子正文下面，
-   *    骨架应该是"这一句的文字色被调淡"，而不是白/灰的贴纸 —— 浅色主题卡与
-   *    深色主题卡上都能自然融合。
-   * ⚠️ 兜底顺序（同 ui-button 的做法）：
-   *    先给一条 background-color: currentColor 加半透明，
-   *    再用 color-mix(… currentColor …) 的渐变覆盖；不认 color-mix 的引擎
-   *    只会丢弃渐变那条，剩下的仍是"前景色的淡化版"，不会变成一块灰。
-   */
-  background-color: currentColor;
-  opacity: 0.18;
-  background-size: 200% 100%;
-  animation: sl-ava-shimmer 1.2s linear infinite;
-  /* ⚠️ 下面两条必须**紧挨着**（降级检查看的是"上一行同属性"），且渐变写成一行 */
-  background-image: none;
-  background-image: linear-gradient(90deg, color-mix(in srgb, currentColor 55%, transparent) 25%, color-mix(in srgb, currentColor 90%, transparent) 50%, color-mix(in srgb, currentColor 55%, transparent) 75%);
-
-}
-@keyframes sl-ava-shimmer {
-  0% { background-position: 100% 0; }
-  100% { background-position: -100% 0; }
 }
 /**
  * ⭐ **「N人读」与底部提示（滑动切句…）必须同字号**（用户 2026-12-08）：

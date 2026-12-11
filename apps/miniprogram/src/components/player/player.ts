@@ -2322,10 +2322,9 @@ Component({
     },
 
     /** ⭐ 头像解码完成 ⇒ 翻成"可显示"（CSS 接着做淡入） */
-    onAvaLoad(e: WechatMiniprogram.CustomEvent): void {
-      const ds = e.currentTarget.dataset as { i?: number; j?: number }
-      const i = Number(ds.i)
-      const j = Number(ds.j)
+    onAvaLoad(e: WechatMiniprogram.CustomEvent<{ i?: number; j?: number }>): void {
+      const i = Number(e.detail?.i)
+      const j = Number(e.detail?.j)
       if (!Number.isFinite(i) || !Number.isFinite(j)) return
       const url = this.data.slides[i]?.avaItems?.[j]
       if (url) this.data.scratch.avaLoadedUrls[url] = true

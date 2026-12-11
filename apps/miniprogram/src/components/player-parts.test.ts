@@ -1,0 +1,53 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+const DIR = fileURLToPath(new URL('./', import.meta.url))
+const read = (p: string) => readFileSync(DIR + p, 'utf-8')
+const PLAYER = read('player/player.wxml')
+const PLAYER_JSON = JSON.parse(read('player/player.json')) as {
+  usingComponents: Record<string, string>
+}
+const PEOPLE_WXML = read('player-people/player-people.wxml')
+const PEOPLE_TS = read('player-people/player-people.ts')
+const ACTIONS_TS = read('player-actions/player-actions.ts')
+
+/**
+ * ⭐ player 的视图分拆守门：状态仍在 player，子组件只做展示。
+ * ⚠️ 这些错误都不会报错：漏传一个 prop ⇒ 头像/按钮静默不显示；
+ *    子组件自己改 state ⇒ 两处状态机。
+ */
+describe('player 视图分拆', () => {
+  it('⭐ player 用子组件组装，且把当前屏数据都传下去', () => {
+    expect(PLAYER).toContain('<player-people')
+    expect(PLAYER).toContain('<player-actions')
+    for (const attr of ['slideIndex=', 'avaItems=', 'avaLoaded=', 'peopleText=', 'fav=']) {
+      expect(PLAYER, attr).toContain(attr)
+    }
+    for (const e of ['bind:openboard=', 'bind:avload=', 'bind:fav=', 'bind:detail=']) {
+      expect(PLAYER, e).toContain(e)
+    }
+  })
+
+  it('⭐ 子组件都在 player.json 注册（漏注册 = 标签不渲染）', () => {
+    expect(PLAYER_JSON.usingComponents['player-people']).toBe('/components/player-people/player-people')
+    expect(PLAYER_JSON.usingComponents['player-actions']).toBe('/components/player-actions/player-actions')
+  })
+
+  it('⭐⭐ 状态管理只在 player：子组件不碰 state / setData / statechange', () => {
+    for (const [name, src] of [
+      ['player-people', PEOPLE_TS],
+      ['player-actions', ACTIONS_TS],
+    ] as const) {
+      expect(src, name).not.toContain('emitStateChange')
+      expect(src, name).not.toContain('setData(')
+      expect(src, name).not.toContain("kind: 'state'")
+    }
+  })
+
+  it('⭐ 两个新组件都是纯工具类（没有自己的 WXSS）', () => {
+    expect(existsSync(DIR + 'player-people/player-people.wxss')).toBe(false)
+    expect(existsSync(DIR + 'player-actions/player-actions.wxss')).toBe(false)
+    expect(PEOPLE_WXML).not.toContain('sl-ava-ph')
+  })
+})
