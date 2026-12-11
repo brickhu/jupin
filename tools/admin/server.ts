@@ -62,7 +62,7 @@ import { DEFAULT_LANG, normalizeLang, profileOf } from '../../packages/shared/sr
 import { VOICES, voiceOf } from '../../packages/shared/src/voices'
 import { TAG_VOCABULARY, filterKnownTags, normalizeTags, unknownTagsOf } from '../../packages/shared/src/tags'
 import { normalizeTips } from '../../packages/shared/src/types/content'
-import { INSTRUCTION_MAX, instructionProblem, normalizeInstruction } from '../../packages/shared/src/instruction'
+import { EMPATHY_INSTRUCTION, INSTRUCTION_MAX, instructionProblem, normalizeInstruction } from '../../packages/shared/src/instruction'
 import { addDays, isValidDay, today } from '../../packages/shared/src/day'
 
 const HERE = fileURLToPath(new URL('.', import.meta.url))
@@ -1106,7 +1106,7 @@ function generateCover(mode: Mode, id: string): Promise<{ ok: boolean; error?: s
 
 async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<void> {
   const items = incoming
-    .map((it) => ({ ...it, text: String(it.text ?? '').trim() }))
+    .map((it) => ({ ...it, text: String(it.text ?? '').trim(), instruction: EMPATHY_INSTRUCTION }))
     .filter((it) => it.text !== '')
     .map((it) => ({ ...it, id: articleIdOf(it.text) }))
   const results: IngestResult[] = []
