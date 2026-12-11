@@ -342,6 +342,19 @@ export default {
         )
       },
     },
+    {
+      // ⭐ 组件动画：keyframes 集中在这里，组件只写 animate-*（见 styling-decision.md）
+      getCSS: () => '@keyframes bo-spin{to{transform:rotate(360deg)}}',
+    },
+  ],
+
+  rules: [
+    // 需要「非 token 刻度」的动画走显式规则；组件只写 animate-bo-spin
+    [/^animate-bo-spin$/, () => ({ animation: 'bo-spin 0.8s linear infinite' })],
+    // 数字等宽：分数/时长要用，preset 没带这一条
+    [/^tabular-nums$/, () => ({ 'font-variant-numeric': 'tabular-nums' })],
+    // 句库衬线字体（首页句子 / 扫码回流弹层）
+    [/^font-jupin$/, () => ({ 'font-family': "'JupinSerif', Georgia, 'Times New Roman', 'Songti SC', serif" })],
   ],
 
   /**

@@ -5,41 +5,42 @@
   ⚠️ 原文统一 theme 文字色，不做逐词上色（用户 2026-12-09）。
 -->
 <ui-dialog show="{{show}}" position="center" bare="{{true}}" closable="{{false}}" bind:hide="onCancel">
-  <view class="si">
-    <view class="si-head">
-      <view class="si-user">
-        <image wx:if="{{avatarSrc}}" class="si-ava" src="{{avatarSrc}}" mode="aspectFill" />
-        <view wx:else class="si-ava si-ava-ph">{{initial}}</view>
-        <text class="si-name">{{nickname}}</text>
+  <view class="flex flex-col gap-3 pt-1 px-1 pb-[4rpx]">
+    <view class="flex items-center justify-between">
+      <view class="flex items-center gap-2 min-w-0">
+        <image wx:if="{{avatarSrc}}" class="w-84 h-84 rounded-full flex-none bg-surface" src="{{avatarSrc}}" mode="aspectFill" />
+        <view wx:else class="w-84 h-84 rounded-full flex-none flex items-center justify-center bg-success text-success-on text-36rpx font-semibold">{{initial}}</view>
+        <text class="text-32rpx text-page-on truncate max-w-[360rpx]">{{nickname}}</text>
       </view>
       <!-- ⭐ 只有 audio=true 的分享链接才显示声波按钮 -->
-      <view wx:if="{{hasVoice}}" class="si-voice" bindtap="onPlayVoice" hover-class="active__opacity-60">
-        <ui-icon class="si-voice-ic" name="local:user-voice" />
+      <view wx:if="{{hasVoice}}" class="w-64 h-64 rounded-full flex items-center justify-center bg-surface flex-none" bindtap="onPlayVoice" hover-class="active__opacity-60">
+        <ui-icon class="text-36rpx text-page-on opacity-75" name="local:user-voice" />
       </view>
     </view>
 
-    <view class="si-quote">
-      <text wx:for="{{tokens}}" wx:key="index"
-            class="si-word">{{item.text}}{{index + 1 !== tokens.length ? ' ' : ''}}</text>
+    <view class="font-jupin text-40rpx leading-[1.38] text-page-on">
+      <text wx:for="{{tokens}}" wx:key="index">{{item.text}}{{index + 1 !== tokens.length ? ' ' : ''}}</text>
     </view>
 
-    <text wx:if="{{translation}}" class="si-trans">{{translation}}</text>
+    <text wx:if="{{translation}}" class="text-24rpx leading-[1.55] text-page-on_65">{{translation}}</text>
 
-    <view class="si-stats">
-      <text class="si-score">{{scoreText}}</text>
-      <view class="si-dims">
-        <view class="si-dim" wx:for="{{dims}}" wx:key="label">
-          <text class="si-dim-t">{{item.label}}</text>
-          <view class="si-bar"><view class="si-bar-in" style="width:{{item.pct}}%"></view></view>
+    <view class="flex items-center gap-3 p-3 rounded-md bg-surface">
+      <text class="text-60rpx leading-none font-medium text-success flex-none min-w-[150rpx]">{{scoreText}}</text>
+      <view class="flex-1 flex flex-wrap gap-y-2 gap-x-3">
+        <view class="w-[calc(50%-10rpx)] flex items-center gap-2" wx:for="{{dims}}" wx:key="label">
+          <text class="text-24rpx text-page-on_65 flex-none w-64">{{item.label}}</text>
+          <view class="flex-1 h-12 rounded-full overflow-hidden bg-[rgba(19,19,17,0.08)]">
+            <view class="h-full rounded-full bg-accent" style="width:{{item.pct}}%"></view>
+          </view>
         </view>
       </view>
     </view>
 
-    <view class="si-actions">
-      <view class="si-act si-act-surface">
+    <view class="flex gap-3 mt-1">
+      <view class="flex-1 min-w-0 [--btn-bg:var(--tk-surface-strong)] [--btn-fg:var(--tk-page-on)]">
         <ui-button variant="fill" size="lg" roundness="full" width="full" bind:press="onCancel">取消</ui-button>
       </view>
-      <view class="si-act si-act-surface">
+      <view class="flex-1 min-w-0 [--btn-bg:var(--tk-surface-strong)] [--btn-fg:var(--tk-page-on)]">
         <ui-button variant="fill" size="lg" roundness="full" width="full" bind:press="onJoin">加入挑战</ui-button>
       </view>
     </view>
