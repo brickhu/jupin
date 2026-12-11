@@ -2,8 +2,8 @@
 .sr-card {
   box-sizing: border-box;
   width: 100%;
-  padding: 38rpx 31rpx;
-  border-radius: 15rpx;
+  padding: 40rpx 32rpx;
+  border-radius: 16rpx;
   background: var(--tk-surface, #f6f6f6);
 }
 
@@ -21,33 +21,33 @@
   font-variant-numeric: tabular-nums;
 }
 .sr-int {
-  font-size: 69rpx;
-  line-height: 77rpx;
+  font-size: 72rpx;
+  line-height: 80rpx;
   font-weight: 400;
 }
 .sr-dec {
-  font-size: 27rpx;
-  line-height: 38rpx;
+  font-size: 28rpx;
+  line-height: 40rpx;
   font-weight: 400;
 }
 
 .sr-dims {
   display: flex;
   align-items: center;
-  gap: 14rpx;
+  gap: 16rpx;
   margin-left: auto;
 }
 
 /* 一个环：图片铺满，标签绝对居中叠在环中间 */
 .sr-dim {
   position: relative;
-  width: 77rpx;
-  height: 77rpx;
+  width: 80rpx;
+  height: 80rpx;
   flex: none;
 }
 .sr-ring {
-  width: 77rpx;
-  height: 77rpx;
+  width: 80rpx;
+  height: 80rpx;
   display: block;
 }
 /* ⚠️ 用 text-align + line-height 居中，不用 flex：<text> 在部分基础库上不吃 flex 布局 */
@@ -56,17 +56,17 @@
   left: 0;
   top: 0;
   width: 100%;
-  height: 77rpx;
+  height: 80rpx;
   text-align: center;
-  line-height: 77rpx;
-  font-size: 19rpx;
+  line-height: 80rpx;
+  font-size: 20rpx;
   color: var(--tk-page-on, #131311);
 }
 
 .sr-chev {
   flex: none;
   margin-left: 16rpx;
-  font-size: 23rpx;
+  font-size: 24rpx;
   color: var(--tk-page-on, #131311);
   transition: transform 200ms ease;
 }
@@ -88,7 +88,7 @@
   align-items: center;
   justify-content: space-between;
   font-size: 24rpx;
-  line-height: 34rpx;
+  line-height: 32rpx;
 }
 .sr-info-k {
   color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5));

@@ -838,11 +838,11 @@
   margin-top: 24rpx;
   padding: 0 4rpx;
 }
-.rc-tip-emoji { font-size: 38rpx; line-height: 54rpx; flex: none; }
+.rc-tip-emoji { font-size: 40rpx; line-height: 56rpx; flex: none; }
 .rc-tip-t {
   flex: 1;
-  font-size: 23rpx;
-  line-height: 31rpx;
+  font-size: 24rpx;
+  line-height: 32rpx;
   color: var(--tk-page-on, #131311);
 }
 /* 对比行：✓前高←本次（保留）/ 前高→✓本次（更新）/ 首次只有一个数 */
@@ -855,18 +855,22 @@
   font-variant-numeric: tabular-nums;
 }
 .rc-compare-best { display: flex; align-items: center; gap: 8rpx; }
-.rc-compare-ok { font-size: 31rpx; color: #21b99b; }
-.rc-compare-v { font-size: 31rpx; line-height: 54rpx; color: #21b99b; }
+.rc-compare-ok { font-size: 32rpx; color: #21b99b; }
+.rc-compare-v { font-size: 32rpx; line-height: 56rpx; color: #21b99b; }
 .rc-compare-prev,
-.rc-compare-cur { font-size: 31rpx; line-height: 54rpx; }
+.rc-compare-cur { font-size: 32rpx; line-height: 56rpx; }
 .rc-compare-prev { color: var(--tk-page-on, #131311); }
 .rc-compare-cur { color: var(--tk-page-on, #131311); }
-.rc-compare-arrow { font-size: 31rpx; }
+.rc-compare-arrow { font-size: 32rpx; }
 /* 更新：箭头指向右边的新分（图标是左箭头，转 180°） */
 .rc-compare-arrow-r { transform: rotate(180deg); }
 .rc-confirm-btn {
   width: 100%;
-  height: 92rpx;
+  /**
+   * ⭐ **48px = 96rpx**（项目约定 1px = 2rpx，与 .rc-hint 的 12px = 24rpx 同一套；
+   *    用户 2026-12-11 明确要求这个按钮 48px 高）。
+   */
+  height: 96rpx;
   border-radius: 9999rpx;
   background: var(--tk-page-on, #290e2a);
   color: var(--tk-page, #fefeff);
@@ -874,14 +878,14 @@
   align-items: center;
   justify-content: center;
   gap: 12rpx;
-  font-size: 27rpx;
+  font-size: 28rpx;
 }
 .rc-confirm-busy { opacity: 0.7; }
-.rc-confirm-spin { font-size: 30rpx; animation: rc-spin 0.9s linear infinite; }
+.rc-confirm-spin { font-size: 32rpx; animation: rc-spin 0.9s linear infinite; }
 .rc-confirm-note {
   display: block;
   margin-top: 24rpx;
-  font-size: 23rpx;
+  font-size: 24rpx;
   line-height: 32rpx;
   text-align: center;
   color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5));
