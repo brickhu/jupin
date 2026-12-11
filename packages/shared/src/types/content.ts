@@ -75,7 +75,7 @@ export function normalizeTips(v: unknown): StudyTip[] {
  * ⭐ **一个可播文件**（`articles.audios` 数组的一项）。
  *
  * ⚠️⚠️ 逐词时间戳与响度包络都挂在这里 ——「谁在念，就用谁的时间戳」。
- *    `voice` 是 **TTS 引擎音色 id**（如 `Betty_v3.1`），不是口音标签。
+ *    `voice` 是 **TTS 引擎音色 id**（如 `Donna_v3.1`），不是口音标签。
  */
 export interface AudioTiming {
   items: { startMs: number; endMs: number }[]
