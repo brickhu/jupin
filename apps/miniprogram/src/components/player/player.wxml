@@ -24,28 +24,28 @@
     </view>
   </view>
 
-  <swiper wx:if="{{slides.length > 0}}" class="feed-swiper" vertical="{{true}}" circular="{{false}}"
+  <swiper wx:if="{{slides.length > 0}}" class="h-screen w-full" vertical="{{true}}" circular="{{false}}"
           duration="260" current="{{swiperJump}}" disable-touch="{{phase !== 'idle' || swiperLocked}}"
           bindtouchstart="onFeedTouchStart" bindtransition="onFeedTransition" bindtouchend="onFeedTouchEnd" bindtouchcancel="onFeedTouchEnd"
           bindchange="onSwiperChange" bindanimationfinish="onSwiperAnimFinish">
-    <swiper-item wx:for="{{slides}}" wx:key="key">
+    <swiper-item wx:for="{{slides}}" wx:key="key" class="h-full">
       <!-- ⭐ 收尾屏：全部浏览完 —— 给一份标签列表，点一个换分类继续读（外部重建播放列表） -->
-      <view wx:if="{{item.kind === 'ending'}}" class="sl sl-end" style="padding-top:{{navTop}}px">
-        <view class="end-body">
-          <text class="end-title">句子浏览完了</text>
-          <text class="end-sub">本库 {{poolTotal}} 句，本次给你 {{queueCount}} 句</text>
-          <text class="end-sub">换个分类，继续读</text>
-          <view class="end-tags">
-            <view class="end-tag" data-tag="" catchtap="onPickCategory">全部</view>
-            <view wx:for="{{item.tagItems}}" wx:key="tag" class="end-tag"
+      <view wx:if="{{item.kind === 'ending'}}" class="relative h-screen box-border overflow-hidden flex items-center justify-center bg-page text-page-on" style="padding-top:{{navTop}}px">
+        <view class="w-full px-[calc(var(--tk-space-lg)_+_var(--tk-space-xs))] flex flex-col items-center">
+          <text class="font-jupin text-[length:calc(var(--tk-font-xl)_+_var(--tk-space-sm))] font-normal">句子浏览完了</text>
+          <text class="mt-$tk-space-sm text-[length:var(--tk-font-sm)] opacity-50">本库 {{poolTotal}} 句，本次给你 {{queueCount}} 句</text>
+          <text class="mt-$tk-space-sm text-[length:var(--tk-font-sm)] opacity-50">换个分类，继续读</text>
+          <view class="mt-$tk-space-lg flex flex-wrap justify-center gap-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">
+            <view class="py-$tk-space-sm px-$tk-space-md rounded-full border-2 border-solid border-current text-[length:var(--tk-font-sm)] opacity-75 flex items-center gap-$tk-space-xs" data-tag="" catchtap="onPickCategory">全部</view>
+            <view wx:for="{{item.tagItems}}" wx:key="tag" class="py-$tk-space-sm px-$tk-space-md rounded-full border-2 border-solid border-current text-[length:var(--tk-font-sm)] opacity-75 flex items-center gap-$tk-space-xs"
                   data-tag="{{item.tag}}" catchtap="onPickCategory">
               <text>{{item.tag}}</text>
-              <text class="end-tag-n">{{item.count}}</text>
+              <text class="text-[length:var(--tk-font-xs)] opacity-50">{{item.count}}</text>
             </view>
           </view>
         </view>
       </view>
-      <view wx:else class="sl {{phase !== 'idle' ? 'sl-skin-default' : ''}}"
+      <view wx:else class="relative h-screen box-border flex flex-col overflow-hidden transition-[background-color,color] duration-[280ms] {{phase !== 'idle' ? 'transition-none' : ''}}"
             style="background:var(--tk-page);color:var(--tk-page-on);padding-top:{{navTop}}px"
             bindtap="onSlideTap">
         <!-- ⭐ 封面背景：撑满全屏、横向居中；出现/消失走 opacity 0 ↔ 100 -->
@@ -72,31 +72,31 @@
         <view wx:if="{{item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}"
               class="sl-cover-noise {{phase === 'idle' ? 'sl-noise-on' : ''}}"></view>
         <!-- ⭐ 这一屏的数据还没齐（等外部 state='browsing'）⇒ 居中转圈 -->
-        <view wx:if="{{item.loading || index !== cur}}" class="sl-load">
+        <view wx:if="{{item.loading || index !== cur}}" class="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center">
           <!-- -- 给改代码的人 -- 数据加载失败：中间「加载失败 + 重试」，此时滑屏已放开 -->
           <block wx:if="{{index === cur && sentenceError}}">
-            <text class="sl-load-err">{{sentenceError}}</text>
-            <view class="sl-load-retry" catchtap="onRetrySentence">重试</view>
+            <text class="text-[length:var(--tk-font-base)] opacity-70 mb-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">{{sentenceError}}</text>
+            <view class="py-$tk-space-sm px-$tk-space-lg rounded-full border-2 border-solid border-current text-[length:var(--tk-font-sm)]" catchtap="onRetrySentence">重试</view>
           </block>
-          <view wx:else class="sl-load-spin rc-spin"></view>
+          <view wx:else class="w-44 h-44 rounded-full border-[3rpx] border-solid border-current border-t-transparent opacity-50 rc-spin"></view>
         </view>
         <!-- ⭐ 原声播放期间：整屏一层很淡的呼吸光 -->
         <!-- ⭐ 正文淡入：loading 屏 → 句子，内容从 0% 过渡到 100% -->
-        <view wx:if="{{!item.loading && index === cur}}" class="sl-body sl-body-in" style="padding-top:{{item.bodyTopRpx}}rpx">
-          <view class="sl-words {{phase === 'checking' ? 'sl-words-dim' : ''}} {{phase === 'checking' ? 'sl-words-scan' : ''}} {{npBuffering && phase === 'idle' ? 'sl-words-buffering' : ''}}">
-            <view wx:for="{{item.parts}}" wx:for-item="p" wx:key="index" class="sl-token"
+        <view wx:if="{{!item.loading && index === cur}}" class="relative z-[1] flex-1 flex flex-col box-border px-[calc(var(--tk-space-lg)_+_var(--tk-space-xs))] pb-[260rpx] sl-body-in" style="padding-top:{{item.bodyTopRpx}}rpx">
+          <view class="flex flex-wrap {{phase === 'checking' ? 'sl-words-dim' : ''}} {{phase === 'checking' ? 'sl-words-scan' : ''}} {{npBuffering && phase === 'idle' ? 'sl-words-buffering' : ''}}">
+            <view wx:for="{{item.parts}}" wx:for-item="p" wx:key="index" class="inline-flex items-baseline relative"
                   style="font-size:{{item.fontRpx}}rpx">
-              <text wx:if="{{p.lead}}" class="sl-punct">{{p.lead}}</text>
+              <text wx:if="{{p.lead}}" class="font-jupin leading-[1.34] font-normal opacity-50">{{p.lead}}</text>
               <!--
                 ⭐ 播放中的透明度：读过的词 100%、还没读到的 50%（用户 2026-12-03 定）。
                 · 播放中 / 暂停中才这样做；播完（activeWord 复位）⇒ 全部 100%
               -->
               <view wx:if="{{p.word}}"
-                    class="sl-word {{activeWord >= 0 && index > activeWord ? 'sl-word-dim' : ''}} {{activeWord >= 0 && activeWord >= index && index !== popWord ? 'sl-word-read' : ''}} {{index === popWord ? 'sl-word-pop' : ''}} {{phase === 'confirm' && item.articleId === checkArticleId ? checkWordCls[index] : ''}}"
-                    data-wi="{{index}}" catchtap="onWordTap" bindlongpress="onWordLongPress"><block wx:if="{{phase === 'recording'}}"><view wx:for="{{p.syllables}}" wx:key="index" wx:for-item="syl" class="sl-syl"><text>{{syl.pre}}{{syl.lead}}{{syl.rest}}</text><view class="sl-syl-line"></view></view></block><text wx:if="{{phase !== 'recording'}}">{{p.word}}</text></view>
-              <text wx:if="{{p.trail}}" class="sl-punct">{{p.trail}}</text>
+                    class="inline-block align-baseline font-jupin leading-[1.34] font-normal px-[0.15em] opacity-100 scale-100 transition-[opacity,transform] duration-[260ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{activeWord >= 0 && index > activeWord ? 'opacity-50' : ''}} {{activeWord >= 0 && activeWord >= index && index !== popWord ? 'opacity-100 scale-100' : ''}} {{index === popWord ? 'opacity-100 scale-105 transition-none' : ''}} {{phase === 'confirm' && item.articleId === checkArticleId ? checkWordCls[index] : ''}}"
+                    data-wi="{{index}}" catchtap="onWordTap" bindlongpress="onWordLongPress"><block wx:if="{{phase === 'recording'}}"><view wx:for="{{p.syllables}}" wx:key="index" wx:for-item="syl" class="inline-block relative"><text>{{syl.pre}}{{syl.lead}}{{syl.rest}}</text><view class="absolute left-[5%] right-[5%] bottom-0 h-[1px] bg-current opacity-35"></view></view></block><text wx:if="{{phase !== 'recording'}}">{{p.word}}</text></view>
+              <text wx:if="{{p.trail}}" class="font-jupin leading-[1.34] font-normal opacity-50">{{p.trail}}</text>
               <!-- ⭐ 连读符号：浮在两个词块之间的空隙里（不占布局） -->
-              <view wx:if="{{phase === 'recording' && item.links[index]}}" class="sl-link"></view>
+              <view wx:if="{{phase === 'recording' && item.links[index]}}" class="absolute left-full -translate-x-1/2 w-[0.3em] h-[0.15em] border-b-[1px] border-b-solid border-b-current rounded-b-[50%] -bottom-[0.075em] opacity-50"></view>
             </view>
           </view>
           <!--
@@ -113,18 +113,18 @@
             </view>
           </view>
 
-          <text wx:if="{{phase === 'idle' && item.translation}}" class="sl-trans"
+          <text wx:if="{{phase === 'idle' && item.translation}}" class="mt-[calc(var(--tk-space-md)_+_var(--tk-space-xs))] text-[length:var(--tk-font-sm)] leading-[1.7] opacity-[0.66]"
                 style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">{{item.translation}}</text>
           <!-- ⭐ IPA 占用译文的位置（整句音标）：checking 时渐隐并收掉高度 -->
           <text wx:if="{{activeIpa}}"
-                class="sl-trans sl-ipa {{phase === 'recording' || phase === 'recorded' ? 'ipa-on' : 'ipa-off'}}"
+                class="mt-[calc(var(--tk-space-md)_+_var(--tk-space-xs))] text-[length:var(--tk-font-sm)] leading-[1.7] opacity-[0.66] sl-ipa {{phase === 'recording' || phase === 'recorded' ? 'ipa-on' : 'ipa-off'}}"
                 style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">{{activeIpa}}</text>
 
           <!-- ⭐ 译文下面一行：左 = 头像堆叠 + 「N人读」+ ›；右 = 收藏 / 分享 -->
-          <view wx:if="{{phase === 'idle' && !item.loading && index === cur}}" class="sl-foot" style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">
-            <view class="sl-people" catchtap="onOpenBoard">
+          <view wx:if="{{phase === 'idle' && !item.loading && index === cur}}" class="mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] flex items-center justify-between" style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">
+            <view class="flex items-center gap-$tk-space-xs min-w-0" catchtap="onOpenBoard">
               <!-- 头像槽位：骨架一直垫在下面，头像加载完盖上去（不会因为人数晚到而跳） -->
-              <view wx:if="{{item.avaItems.length > 0}}" class="sl-stack">
+              <view wx:if="{{item.avaItems.length > 0}}" class="flex items-center h-32 flex-none">
                 <block wx:for="{{item.avaItems}}" wx:for-item="a" wx:for-index="j" wx:key="index">
                   <!--
                     -- 给改代码的人 --
@@ -132,25 +132,25 @@
                     DOM 里后面的兄弟会盖住前面的，所以按 j 递减给 z-index：
                     第 0 个拿到最大的层级。
                   -->
-                  <view class="sl-ava-w" style="z-index:{{item.avaItems.length - j}}">
+                  <view class="z-0 relative box-border w-32 h-32 flex-none rounded-full -ml-[var(--tk-space-sm)] border-2 border-solid border-[rgba(255,255,255,0.35)] overflow-hidden bg-[rgba(255,255,255,0.08)] first__ml-0" style="z-index:{{item.avaItems.length - j}}">
                     <view class="sl-ava-ph"></view>
-                    <image wx:if="{{a}}" class="sl-ava-img {{item.avaLoaded[j] ? 'sl-ava-img-on' : ''}}"
+                    <image wx:if="{{a}}" class="absolute left-0 top-0 w-full h-full rounded-[inherit] opacity-0 transition-opacity duration-[240ms] {{item.avaLoaded[j] ? 'opacity-100' : ''}}"
                            src="{{a}}" mode="aspectFill" data-i="{{index}}" data-j="{{j}}" bindload="onAvaLoad" />
                   </view>
                 </block>
               </view>
-              <text class="sl-people-t">{{item.peopleText}}</text>
-              <ui-icon class="sl-people-chev" name="mdi:chevron-right" />
+              <text class="text-[length:var(--tk-font-xs)] opacity-60">{{item.peopleText}}</text>
+              <ui-icon class="text-[length:var(--tk-font-xs)] opacity-50" name="mdi:chevron-right" />
             </view>
-            <view class="sl-acts">
+            <view class="flex items-center gap-$tk-space-xs">
               <button class="act" catchtap="onActionFav">
-                <ui-icon class="act-ic {{item.fav ? 'act-fav' : ''}}"
+                <ui-icon class="text-[length:var(--tk-font-base)] opacity-[0.72] {{item.fav ? 'opacity-100 text-primary' : ''}}"
                          name="{{item.fav ? 'local:favirite-fill' : 'local:favarite-outline'}}" />
               </button>
               <share />
               <!-- -- 给改代码的人 -- 浏览态「查看句子详情」：与收藏 / 分享同尺寸（.act），图标来自 .icons.json 的 <more-h> -->
               <button class="act" catchtap="onActionDetail">
-                <ui-icon class="act-ic" name="local:more-h" />
+                <ui-icon class="text-[length:var(--tk-font-base)] opacity-[0.72]" name="local:more-h" />
               </button>
             </view>
           </view>

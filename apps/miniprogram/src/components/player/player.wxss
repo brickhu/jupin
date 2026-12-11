@@ -11,168 +11,15 @@
   /* 组件宿主默认不保证是块级；下面的 swiper 是 100vh 的块级内容，宿主先摆正 */
   display: block;
 }
-.feed-swiper { height: 100vh; width: 100%; }
-/* ⚠️ 每一屏必须自己占满整屏：只靠 height:100% 时，某些真机上 swiper-item 的高度
-   会退化成内容高度 —— 表现就是"只有按在文字上才能拖，空白处拖不动"。 */
-.feed-swiper swiper-item { height: 100%; }
-.sl {
-  position: relative;
-  height: 100vh;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  /**
-   * ⭐ **一条过渡覆盖三种切换**（用户 2026-12-01 / 12-03 / 12-06 定，别再加第二条）：
-   *    · loading 屏 → 句子主题（切屏）；
-   *    · 句子主题 ⇄ **系统默认**（录音 / 已录 / 检测中 / pb 这四个态）；
-   *    · 同一句内主题变化（换主题色时）。
-   * ⚠️ 多个 .sl 规则各写一条 transition 是错的：后写的赢，前面那条等于没写。
-   */
-  transition: background-color 280ms ease, color 280ms ease;
-}
-
-/**
- * ⭐ **覆盖态（录音 / 已录 / 检测中 / pb）切到"系统默认皮肤"时不走过渡**
- *   （用户 2026-12-07：这四个态要有默认皮肤，但整屏 280ms 的底色渐变看起来像"白底闪一下"）。
- *   切皮肤是**有意的状态变化**，瞬切才不会闪；只有在句子之间换主题时才需要 280ms 过渡。
- */
-.sl-skin-default {
-  transition: none;
-}
-/*
- * ⭐ 正文**顶对齐**（固定的顶边距），不随内容长短上下浮动。
- * ⚠️ 底部留一截给绝对定位的按钮 —— 否则长句子会钻到按钮底下。
- */
-.sl-body {
-  position: relative;
-  z-index: 1;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  /* ⚠️ 顶部留白不写死：由内联 padding-top 按字号给（字大留白大、字小留白小）
-     ⚠️ 底部必须**让开底部 dock**（bar 104rpx + meta ≈ 80rpx + 底距 40rpx ≈ 224rpx），
-        180rpx 会让操作行被胶囊压住 */
-  padding: 0 calc(var(--tk-space-lg) + var(--tk-space-xs)) 260rpx;
-  box-sizing: border-box;
-}
-/* 英文正文：逐词渲染（点词查释义），衬线体；词间靠 margin（<text> 会吃掉尾随空格） */
-.sl-words { display: flex; flex-wrap: wrap; }
 /*
  * ⭐ 正文淡入（用户 2026-12-05 定）：loading 屏 → 句子，
  *    内容 0% → 100% 淡入，同时 .sl 的底色由系统色过渡到句子主题（那条 transition 已有）。
  */
 .sl-body-in { animation: sl-body-in 260ms ease-out both; }
-/**
- * ⭐ 数据加载失败的中间态（用户 2026-12-07）：一句人话 + 一个重试按钮。
- *    只在 loading 屏出现；此时滑屏是**放开**的（用户能滑走）。
- */
-.sl-load-err {
-  font-size: var(--tk-font-base, 32rpx);
-  opacity: 0.7;
-  margin-bottom: calc(var(--tk-space-sm) + var(--tk-space-xs));
-}
-.sl-load-retry {
-  padding: var(--tk-space-sm, 16rpx) var(--tk-space-lg, 48rpx);
-  border-radius: var(--tk-radius-full, 9999rpx);
-  border: 2rpx solid currentColor;
-  font-size: var(--tk-font-sm, 28rpx);
-}
 @keyframes sl-body-in {
   from { opacity: 0; transform: translateY(8rpx); }
   to { opacity: 1; transform: none; }
 }
-.sl-load {
-  position: absolute;
-  left: 0; right: 0; top: 0; bottom: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.sl-load-spin {
-  width: 44rpx;
-  height: 44rpx;
-  border-radius: var(--tk-radius-full, 9999rpx);
-  border: 3rpx solid currentColor;
-  border-top-color: transparent;
-  opacity: 0.5;
-}
-/* 每个「词 + 紧跟的标点」是一组：组之间不再额外留间距 —— 词与词的呼吸感由单词自身
-   的 0.2em 左右内边距提供（一组右边 + 下一组左边 = 0.4em，高亮块之间不会贴在一起） */
-.sl-token {
-  display: inline-flex;
-  align-items: baseline;
-  /* 连读符号的定位基准 */
-  position: relative;
-}
-
-/*
- * ⭐ 连读弧线（用户 2026-12-08）：有连读的词间隙里浮一条 **1px 弧线**，
- *    不是字符、不参与排版 —— 绝对定位在词的右边缘外，居中于两词空隙。
- *    ⚠️ 用 border-bottom + 圆角画弧，线宽恒定 1px（换字体也不会变成粗符号）。
- * ⚠️ 只在录音态显示；不改变词块高度与换行。
- */
-.sl-link {
-  position: absolute;
-  /**
-   * ⚠️ 位置 = **两根下划线的中间**，不是「词的右边缘再往右 0.15em」：
-   *    token 宽度已经含了词自身的左右 padding（0.15em），
-   *    所以相邻 token 的边界正好落在两个字之间的空隙中央。
-   */
-  left: 100%;
-  transform: translateX(-50%);
-  /* 弧线尺寸（用户 2026-12-08）：宽 0.3em、高 0.15em，只占空隙中间一点 */
-  width: 0.3em;
-  height: 0.15em;
-  border-bottom: 1px solid currentColor;
-  border-radius: 0 0 50% 50%;
-  /**
-   * ⚠️ 弧线**中线**对齐下划线那条线（= 两个词之间空格的底边中线）：
-   *    盒子底边上移半个高度，弧顶和弧底就围绕下划线上下对称。
-   */
-  bottom: -0.075em;
-  opacity: 0.5;
-}
-.sl-word {
-  display: inline-block;
-  vertical-align: baseline;
-  font-family: 'JupinSerif', Georgia, 'Times New Roman', 'Songti SC', 'Noto Serif SC', serif;
-  line-height: 1.34;
-  font-weight: 400;
-  /* 左右 0.15em 内边距（em 跟着三档字号一起缩放） */
-  padding: 0 0.15em;
-  /**
-   * ⭐ 播放时的"读没读到"用透明度表达（用户 2026-12-03 定），不再有背景色块。
-   * ⭐ 读到该词时 50% → 100% 做渐变（用户 2026-12-04 定）：
-   *    · 显式写 opacity: 1：不给过渡一个确定的终点值，个别机型不会插值；
-   *    · 120ms + 先快后缓的曲线：像"被点亮"，又不会落后人声半拍。
-   * ⚠️ 时长只改这一处；播放推进的粒度是 100ms，超过它太多会显得黏。
-   */
-  opacity: 1;
-  transform: scale(1);
-  /**
-   * ⭐ 读到某个词 ⇒ 从"未读"态回到常态，做渐变（用户 2026-12-04 定）：
-   *    opacity 0.1 → 1、scale 1 → 1（未读态带过放大，回落在这里）。
-   * ⚠️ transform 必须有过渡，否则从 scale(1.05) 回来会瞬间缩。
-   */
-  transition:
-    opacity 260ms cubic-bezier(0.22, 0.61, 0.36, 1),
-    transform 260ms cubic-bezier(0.22, 0.61, 0.36, 1);
-}
-/* 标点单独一块、紧贴单词、**不参与高亮** */
-.sl-punct {
-  font-family: 'JupinSerif', Georgia, 'Times New Roman', 'Songti SC', 'Noto Serif SC', serif;
-  line-height: 1.34;
-  font-weight: 400;
-  /* ⭐ 标点统一压到 50% 透明度（用户 2026-12-01 定）—— 让文字先被看到 */
-  opacity: 0.5;
-}
-.sl-trans { margin-top: calc(var(--tk-space-md) + var(--tk-space-xs)); font-size: var(--tk-font-sm, 28rpx); line-height: 1.7; opacity: 0.66; }
-/* ⭐ 译文下面那排动作（播放原声 / 收藏 / 详情 / 分享）
- *    四个都是 <button>（分享必须带 open-type="share"）—— 所以统一在这里把这套
- *    原生按钮的默认样式压掉：块级宽度 / 14px 内边距 / auto 外边距 / 2.55 行高 / ::after 边框。
- *    规格：固定 32px（64rpx）圆形 ghost 按钮 · 图标 16px（32rpx）· gap 8px（16rpx） */
-.sl-actions { margin: var(--tk-space-md, 32rpx) 0 0 calc(-1 * var(--tk-space-sm, 16rpx)); display: flex; align-items: center; gap: var(--tk-space-sm, 16rpx); }
 .act {
   width: 64rpx !important;
   height: 64rpx !important;
@@ -191,8 +38,6 @@
   color: inherit;
 }
 .act::after { border: none; }
-.act-ic { font-size: var(--tk-font-base, 32rpx); opacity: 0.72; }
-.act-fav { opacity: 1; color: var(--tk-primary, #2b142c); }
 /* ⭐ 播放中：喇叭呼吸 —— 只做透明度 */
 @keyframes act-breathe {
   0%, 100% { opacity: 0.45; }
@@ -277,54 +122,6 @@
 .bar-rank-total { font-size: var(--tk-font-sm, 28rpx); opacity: 0.5; }
 /* ⭐ 右侧箭头 16×16px（32rpx） */
 .bar-chev { width: 32rpx; height: 32rpx; font-size: var(--tk-font-base, 32rpx); line-height: 32rpx; opacity: 0.6; }
-/* ⭐ 原声读到这个词：一块柔和的高亮底 */
-/* ⭐ 还没读到的词（播放中 / 暂停中）：50% 透明度 */
-/**
- * ⭐ 还没读到的词：**50% 透明度**（静止态）。
- * ⚠️ 过渡只做透明度：它只是"还没轮到"，不该有额外动作抢注意力。
- */
-/*
- * ⭐ 录音态的音节分块（用户 2026-12-08 定稿）：文字保持原色，**每个音节底下一条 1px 横线**，
- *    线宽 = 音节宽度的 90%、居中 —— 线本身就是音节边界，词形不变。
- * ⚠️ 只在「phase === recording」生效；其它态还是整词。
- */
-.sl-syl {
-  display: inline-block;
-  position: relative;
-}
-.sl-syl-line {
-  position: absolute;
-  left: 5%;
-  right: 5%;
-  bottom: 0;
-  height: 1px;
-  background: currentColor;
-  opacity: 0.35;
-}
-
-.sl-word-dim {
-  opacity: 0.5;
-  transition: opacity 260ms cubic-bezier(0.22, 0.61, 0.36, 1);
-}
-
-/**
- * ⭐ **两帧 transition**（真机上比 keyframes 可靠）：
- *   ① activeWord 到达该词时，先挂 .sl-word-pop（scale 1.05，无过渡）；
- *   ② wx.nextTick 后摘掉 pop，挂 .sl-word-read；
- *   ③ 1.05 → 1.0 走 .sl-word 上的固定 260ms transition。
- *
- * ⚠️ pop 只在 startTime 到达后出现，不会提前给下一个词改样式。
- * ⚠️ read 类保留在所有已读词上，transition 不会被下一个词取消。
- */
-.sl-word-pop {
-  opacity: 1;
-  transform: scale(1.05);
-  transition: none;
-}
-.sl-word-read {
-  opacity: 1;
-  transform: scale(1);
-}
 /**
  * ⭐ **"开始录音"入口的 disabled 外观**（用户 2026-12-07：权限检查期间按钮要 disabled）。
  *    只压暗 + 拦截点击（点击拦截在 TS 里：startRecording() 看到 micChecking 直接 return）。
@@ -333,59 +130,6 @@
   opacity: 0.5;
   pointer-events: none;
 }
-
-/* ⭐ 操作按钮下方：难度 + 参与人数 */
-/* ⭐ 译文下面一行：左 = 头像堆叠 + 「N人读」+ ›；右 = 收藏 / 分享 */
-.sl-foot {
-  margin-top: calc(var(--tk-space-sm) + var(--tk-space-xs));
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.sl-people {
-  display: flex;
-  align-items: center;
-  gap: var(--tk-space-xs, 8rpx);
-  min-width: 0;
-}
-.sl-stack {
-  /**
-   * ⭐ **高度固定 + 行内对齐**（用户 2026-12-06）：
-   *    槽位数按人数预留（见 syncSlides 的 avaItems），所以这里只要保证
-   *    高度不随内容变化 —— 有头像、没头像、占位圈，都是同一行高。
-   */
-  display: flex;
-  align-items: center;
-  height: 32rpx;
-  flex: none;
-}
-/*
- * 头像槽位：**骨架底 + 头像层**（用户 2026-12-06）
- *   .sl-ava-w   固定 32rpx 的圆槽（重叠量在这里，图与骨架共用）
- *   .sl-ava-ph  骨架：和头像**一样大**的浅色圆（图片没到 / 加载失败时露出来的就是它）
- *   .sl-ava-img 头像层：绝对定位盖在骨架上，加载完才可见
- * ⚠️ 骨架不要用虚线：远景里虚线会看成"空位提示"，而这里只是"正在加载"。
- */
-.sl-ava-w {
-  /**
-   * ⚠️ 必须有 z-index 才能让"第一个头像盖住第二个"：DOM 里后面的兄弟默认在上层，
-   *    模板按 avaItems.length - j 递减下发 z-index（见 player.wxml 的注释）。
-   */
-  z-index: 0;
-  position: relative;
-  box-sizing: border-box;
-  /** 16px × 16px（设计稿按 1px = 2rpx 换算） */
-  width: 32rpx;
-  height: 32rpx;
-  flex: none;
-  border-radius: var(--tk-radius-full, 9999rpx);
-  /** 头像之间 -6px（= -12rpx），负重叠 */
-  margin-left: calc(-1 * var(--tk-space-sm));
-  border: 2rpx solid rgba(255, 255, 255, 0.35);
-  overflow: hidden;
-  background: rgba(255, 255, 255, 0.08);
-}
-.sl-ava-w:first-child { margin-left: 0; }
 .sl-ava-ph {
   position: absolute;
   left: 0;
@@ -420,36 +164,14 @@
   0% { background-position: 100% 0; }
   100% { background-position: -100% 0; }
 }
-.sl-ava-img {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
-  /**
-   * ⭐ **淡入**（用户 2026-12-06）：图片解码完（bindload）才挂 .sl-ava-img-on，
-   *    从 0 → 1 用 240ms。⚠️ 不是"一挂上去就淡入"：解码前它是一张空白图，
-   *    提前淡入等于把"空白"淡进来，反而不如让骨架多停一会儿。
-   */
-  opacity: 0;
-  transition: opacity 240ms ease;
-}
-.sl-ava-img-on {
-  opacity: 1;
-}
 /**
  * ⭐ **「N人读」与底部提示（滑动切句…）必须同字号**（用户 2026-12-08）：
  *    两处都在屏幕上同时可见，字号一旦不一致整屏就会显得不齐。
  * ⇒ 只在这里定义一次，底部提示那条规则不再重复写 font-size（见 .dock-hint）。
  */
-.sl-people-t,
 .dock-hint {
   font-size: var(--tk-font-xs, 24rpx);
 }
-.sl-people-t { opacity: 0.6; }
-.sl-people-chev { font-size: var(--tk-font-xs, 24rpx); opacity: 0.5; }
-.sl-acts { display: flex; align-items: center; gap: var(--tk-space-xs, 8rpx); }
 /* ⭐ 原声播放时的底部多色渐变光：紫 / 绿 / 蓝三团（颜色由 JS 按当前卡背景算），贴在底边、向上淡出。
  *    ⚠️ 只在播放时淡入；呼吸用 opacity 的 keyframes —— 不做缩放，避免边缘抖动。
  *    ⚠️ pointer-events: none，且 z-index 低于 dock（90）/ 覆盖层（95），不挡操作。 */
@@ -902,49 +624,6 @@
   line-height: 32rpx;
   opacity: 0.5;
 }
-/* ⭐ 收尾屏：全部浏览完 —— 标签列表 */
-.sl-end {
-  background: var(--tk-page);
-  color: var(--tk-page-on, #131311);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.end-body {
-  width: 100%;
-  padding: 0 calc(var(--tk-space-lg) + var(--tk-space-xs));
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-.end-title {
-  font-family: 'JupinSerif', Georgia, serif;
-  font-size: calc(var(--tk-font-xl) + var(--tk-space-sm));
-  font-weight: 400;
-}
-.end-sub {
-  margin-top: var(--tk-space-sm, 16rpx);
-  font-size: var(--tk-font-sm, 28rpx);
-  opacity: 0.5;
-}
-.end-tags {
-  margin-top: var(--tk-space-lg, 48rpx);
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: calc(var(--tk-space-sm) + var(--tk-space-xs));
-}
-.end-tag {
-  padding: var(--tk-space-sm) var(--tk-space-md);
-  border-radius: var(--tk-radius-full, 9999rpx);
-  border: 2rpx solid currentColor;
-  font-size: var(--tk-font-sm, 28rpx);
-  opacity: 0.75;
-  display: flex;
-  align-items: center;
-  gap: var(--tk-space-xs, 8rpx);
-}
-.end-tag-n { font-size: var(--tk-font-xs, 24rpx); opacity: 0.5; }
 /*
  * ⭐ 原声加载失败条：浮在底部按钮区上方。
  * ⚠️ 不要用 fixed 铺满 —— 句子要照常可见、可读。
