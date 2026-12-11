@@ -969,11 +969,6 @@ Component({
     applyBrowsing(info: PlayItemInfo | null): void {
       const s = this.data.scratch
       if (!info) return
-      /** [diag] 临时：冷启动（分享卡片）进来时组件到底有没有"切开" */
-      console.info(
-        '[diag] browsing id=' + info.articleId + ' slides=' + this.data.slides.length +
-          ' cur=' + this.data.cur + ' phase=' + this.data.phase,
-      )
       /** ⭐ 内容到了 ⇒ 清掉错误态并解锁（这两项只在 loading 期间有意义） */
       /**
        * ⭐⭐ **滑屏锁在"主题过渡跑完"之后才放开**（用户 2026-12-08）。
@@ -1015,10 +1010,14 @@ Component({
        *    ⇒ 新句子沿用上一句的下标（用户 2026-12-07：前一句遗留的时间戳之前的词显示为已读）。
        */
       s.articleChanged = !s.item || s.item.articleId !== info.articleId
-      /** 头像 / 人数 / 收藏等"就地刷新"：只更新数据，不揭开、不起播 */
+      /**
+       * ⭐ 只有"换了一句"才揭开并自动起播。
+       *    同一句的统计/头像/收藏回包，哪怕此刻音频暂停，也只能就地更新，
+       *    不能重新 reveal（那会重复起播，真机上就是破音/叠音）。
+       */
       const livePatch = (info as unknown as { livePatch?: boolean }).livePatch === true
       s.item = info
-      this.applyInfoToCurrent(info, !playingSame && !livePatch)
+      this.applyInfoToCurrent(info, s.articleChanged && !livePatch)
     },
 
     /** 覆盖态：录音四态 / pb 的渲染数据 */
@@ -1424,6 +1423,9 @@ Component({
       const s0 = this.data.scratch
       s0.userPaused = false
       const info = this.data.scratch.item
+      const psNow = playerState()
+      /** 同一句已经在响：重复的自动 reveal 不要再 play 一次（叠音/破音） */
+      if (info?.articleId && psNow.articleId === info.articleId && psNow.status === 'playing' && fromMs === 0) return
       /**
        * ⚠️⚠️ **外部调 `play()` 的时刻可能比 props 落定更早**（用户 2026-12-06：
        *    自动播放时逐词不亮，点一下屏幕暂停/继续才亮）。
@@ -1740,8 +1742,6 @@ Component({
     onSwiperChange(e: WechatMiniprogram.CustomEvent<{ current: number }>): void {
       const s = this.data.scratch
       const active = Number(e.detail.current)
-      /** [diag] 临时：手势有没有到达组件（没有这行 = 手势被 disable-touch 挡了） */
-      console.info('[diag] swiperchange active=' + active + ' cur=' + this.data.cur + ' slides=' + this.data.slides.length)
       const prev = this.data.cur
       if (!Number.isFinite(active) || active === prev) return
       /**

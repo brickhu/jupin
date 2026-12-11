@@ -364,7 +364,17 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
    * ⇒ 用一把锁：一次只跑一个 feed；期间来的手势只记"最新方向"，跑完再补一次。
    */
   let feeding = false
-  let pendingSweep: 'up' | 'down' | null = null
+  /**
+   * 换句进行中又来了手势：**保留完整明细**（尤其 current），
+   * 不要只留方向 —— 只留方向会在下一轮按 index ± 1 猜目标，连滑时直接跳错句。
+   */
+  let pendingSweep: {
+    direction?: string
+    articleId?: string
+    current?: string
+    prev?: string | null
+    next?: string | null
+  } | null = null
   let skipFails = 0
   /** ⭐ 数据加载失败的那一句在 cards 里的下标（-1 = 没有；重试按钮用） */
   let failedAt = -1
@@ -947,10 +957,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   }): void {
     if (destroyed) return
     /** ⚠️ 换句进行中：只记最新方向，等这一轮跑完再处理（见 feeding 的说明） */
-    /** [diag] 临时：每次滑屏上来都打一行（方向 / 落到的屏 / 目标） */
-    console.info('[diag] sweep dir=' + String(detail?.direction || '') + ' index=' + index + ' cards=' + cards.length)
     if (feeding) {
-      pendingSweep = String(detail?.direction || 'up') === 'down' ? 'down' : 'up'
+      pendingSweep = detail
       return
     }
     /** 停留时长（刷到但没听也照样有时间）；只在真的换了屏时结算 */
@@ -986,6 +994,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
      * ⚠️ `current` 为空 = 落到了占位屏（还没数据）⇒ 退回 `index ± 1`。
      */
     const currentId = String(detail?.current || '')
+    /** 已经在这一句上：重复的 sweeped（回弹/重复 change）不再重新 feed */
+    if (currentId && current?.articleId === currentId) return
     const byCurrent = currentId ? cards.findIndex((c) => c.articleId === currentId) : -1
     const byStep = direction === 'up' ? index + 1 : index - 1
     const target = byCurrent >= 0 ? byCurrent : byStep
@@ -1031,7 +1041,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       feeding = false
       const next = pendingSweep
       pendingSweep = null
-      if (next && !destroyed) onSweeped({ direction: next })
+      if (next && !destroyed) onSweeped(next)
     }
   }
 
