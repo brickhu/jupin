@@ -23,7 +23,7 @@
    *    不写的话，骨架 → 真内容的那一下会"边长出来"，看起来像抖了一下。
    * ⚠️ 组件 CSS 引用不到 UnoCSS token，只能写字面量 —— 改主题色时这里要一起改。
    */
-  border: 2rpx solid #cccccc;
+  border: 2rpx solid var(--tk-neutral-200, #CCCCCC);
 }
 
 /* ── 灰块本体 + 流光 ─────────────────────────────────────── */

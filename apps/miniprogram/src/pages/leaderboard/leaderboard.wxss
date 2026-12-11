@@ -42,9 +42,9 @@
   font-variant-numeric: tabular-nums;
   color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5));
 }
-.lb-r1 { color: #17c3a2; }
-.lb-r2 { color: #7b5cff; }
-.lb-r3 { color: #ef8f1f; }
+.lb-r1 { color: var(--tk-medal-1, #17C3A2); }
+.lb-r2 { color: var(--tk-medal-2, #7B5CFF); }
+.lb-r3 { color: var(--tk-medal-3, #EF8F1F); }
 
 .lb-ava {
   width: 56rpx;
@@ -82,8 +82,8 @@
   font-variant-numeric: tabular-nums;
   flex: none;
 }
-.lb-a { color: #17c3a2; }
-.lb-b { color: #7b5cff; }
+.lb-a { color: var(--tk-medal-1, #17C3A2); }
+.lb-b { color: var(--tk-medal-2, #7B5CFF); }
 .lb-c { color: var(--tk-accent, #EF7203); }
 .lb-d { color: var(--tk-page-on, #131311); }
 

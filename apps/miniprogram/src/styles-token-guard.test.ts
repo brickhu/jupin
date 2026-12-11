@@ -14,8 +14,9 @@ import { describe, expect, it } from 'vitest'
  *    而布局里有大量一次性的几何值（22 / 26 / 30 / 56 / 104rpx…）。
  *    它们不是"漏了 token"，是设计稿的具体尺寸 —— 强行套刻度会改视觉。
  *
- * ⚠️ 也刻意**不**要求所有颜色都走 token：奖牌（金/银/铜）、分数环、录音态等是
- *    设计稿的固定色，不属于主题语义色。这里只守**主题语义色**的重复写法。
+ * ⚠️ 颜色分两层守：主题语义色（page/surface/primary/accent/…）和**已 token 化的固定设计色**
+ *    （奖牌 / 分数 / 录音态 / 浅色底 / 灰阶）。它们现在都进 `TOKEN_HEX`，写死就会红。
+ *    ⚠️ 掩码用的纯黑 `#000` 不在名单里：那是 alpha 遮罩的停点，不是设计色。
  *
  * ⚠️ 读源码先剥注释、再剥 `var(...)`：
  *    - 注释里会举例子（写 `#21b99b` 说明"这是 success"），不剥会误报；
@@ -29,8 +30,9 @@ const FONT_SCALE = new Set([24, 28, 32, 36, 40])
 const RADIUS_SCALE = new Set([8, 20, 32, 9999])
 const SPACE_SCALE = new Set([8, 16, 32, 48, 64, 80, 96, 128, 144, 160])
 
-/** 主题里的语义色（与 uno.config.mjs 的 rawTheme 一致；只列会被手写进 WXSS 的那几个） */
-const SEMANTIC_HEX = new Set([
+/** 已 token 化的色值（与 uno.config.mjs 的 rawTheme 一致；写死即违规） */
+const TOKEN_HEX = new Set([
+  // 主题语义色
   '#21b99b', // success
   '#ef7203', // accent
   '#2b142c', // primary
@@ -40,6 +42,33 @@ const SEMANTIC_HEX = new Set([
   '#fbca58', // warning
   '#ff4c4c', // error
   '#f1eef1', // page.on（暗色）
+  '#ffffff', // on / on-dark
+  // 固定设计色
+  '#17c3a2', // medal-1
+  '#7b5cff', // medal-2
+  '#ef8f1f', // medal-3
+  '#f59e0b', // score-warn
+  '#ef9a3a', // score-bar
+  '#fcc139', // score-ring
+  '#ef4444', // record-red
+  '#2fbf71', // record-green
+  '#1f8f52', // record-green-text
+  '#ff9f1f', // streak
+  '#fef3c7', // tint-amber
+  '#fde68a', // tint-amber-strong
+  '#78350f', // tint-amber-deep
+  '#fbe5ce', // tint-orange
+  '#bae6fd', // tint-sky
+  '#0c4a6e', // tint-sky-deep
+  '#eeecfd', // tint-indigo
+  '#f7f7f8', // neutral-50
+  '#f0f0f0', // neutral-100
+  '#cccccc', // neutral-200
+  '#c8c8cc', // neutral-250
+  '#b9b9c0', // neutral-300
+  '#9a9aa2', // neutral-450
+  '#9c9c9c', // neutral-500
+  '#111111', // neutral-900
 ])
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -106,12 +135,12 @@ describe('样式 token：能用主题刻度的，不许写死', () => {
     expect(bad, bad.join('\n')).toEqual([])
   })
 
-  it('⭐ 主题语义色不许写死（固定设计色不在此列）', () => {
+  it('⭐ 已 token 化的色值不许写死（语义色 + 固定设计色）', () => {
     const bad: string[] = []
     for (const file of SOURCE.filter((f) => f.endsWith('.wxss'))) {
       const code = stripVars(stripComments(readFileSync(file, 'utf8')))
       for (const m of code.matchAll(/#[0-9a-fA-F]{3,8}\b/g)) {
-        if (SEMANTIC_HEX.has(m[0].toLowerCase())) {
+        if (TOKEN_HEX.has(m[0].toLowerCase())) {
           bad.push(relative(SRC, file) + `  ${m[0]}（应走对应 --tk-* token）`)
         }
       }

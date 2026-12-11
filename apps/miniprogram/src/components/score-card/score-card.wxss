@@ -34,4 +34,4 @@
 .sc-dim { width: 180rpx; height: 32rpx; display: flex; align-items: center; gap: 12rpx; }
 .sc-dim-t { font-size: var(--tk-font-xs, 24rpx); color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5)); white-space: nowrap; }
 .sc-bar { flex: 1; height: 16rpx; border-radius: var(--tk-radius-full, 9999rpx); background: rgba(43, 20, 44, 0.08); overflow: hidden; }
-.sc-bar-in { height: 100%; border-radius: var(--tk-radius-full, 9999rpx); background: #ef9a3a; }
+.sc-bar-in { height: 100%; border-radius: var(--tk-radius-full, 9999rpx); background: var(--tk-score-bar, #EF9A3A); }

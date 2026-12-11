@@ -255,10 +255,10 @@
   height: 26rpx;
   font-size: 26rpx;
   flex: none;
-  color: #9c9c9c;
+  color: var(--tk-neutral-500, #9C9C9C);
   transition: color 220ms ease;
 }
 /* 已参与：橙色火焰（图标本身来自 icons.wxss 的 local:fire，颜色走 currentColor） */
 .nv-fire-on {
-  color: #ff9f1f;
+  color: var(--tk-streak, #FF9F1F);
 }

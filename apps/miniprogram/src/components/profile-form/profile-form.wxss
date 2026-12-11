@@ -26,7 +26,7 @@
 /* 字段之间的细线：左边缩进对齐文字，右边通到边 —— 表格式列表的常见做法 */
 .pf-line {
   height: 1rpx;
-  background: #f0f0f0;
+  background: var(--tk-neutral-100, #F0F0F0);
   margin-left: 28rpx;
 }
 
@@ -62,7 +62,7 @@
   width: 88rpx;
   height: 88rpx;
   border-radius: 50%;
-  background: #eeecfd; /* = 品牌色 10% 混白，与导航栏那个头像底色一致 */
+  background: var(--tk-tint-indigo, #EEECFD); /* = 品牌色 10% 混白，与导航栏那个头像底色一致 */
 }
 
 /* 昵称输入：占满标签右边的全部宽度，文字**靠右** —— 与上一行那个 ＋ 对齐成一列 */
@@ -71,12 +71,12 @@
   margin-left: 24rpx;
   height: 88rpx;
   font-size: 30rpx;
-  color: #111;
+  color: var(--tk-neutral-900, #111111);
   text-align: right;
 }
 
 .pf-input-ph {
-  color: #b9b9c0;
+  color: var(--tk-neutral-300, #B9B9C0);
 }
 /* 性别 picker：占满标签右边，文字靠右 —— 与昵称那一行对齐成一列 */
 .pf-picker {
@@ -88,12 +88,12 @@
   height: 88rpx;
   line-height: 88rpx;
   font-size: 30rpx;
-  color: #111;
+  color: var(--tk-neutral-900, #111111);
   text-align: right;
 }
 
 .pf-pick-ph {
-  color: #b9b9c0;
+  color: var(--tk-neutral-300, #B9B9C0);
 }
 
 /* 简介：唯一的多行字段，不套 .pf-row 的固定行高 */
@@ -105,6 +105,6 @@
   width: 100%;
   min-height: 120rpx;
   font-size: 30rpx;
-  color: #111;
+  color: var(--tk-neutral-900, #111111);
   line-height: 1.6;
 }

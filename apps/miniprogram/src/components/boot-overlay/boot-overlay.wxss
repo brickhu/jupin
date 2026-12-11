@@ -12,7 +12,7 @@
   right: 0;
   bottom: 0;
   z-index: 9999;
-  background: #f7f7f8;
+  background: var(--tk-neutral-50, #F7F7F8);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -37,5 +37,5 @@
 .bo-text {
   margin-top: 24rpx;
   font-size: 26rpx;
-  color: #9a9aa2;
+  color: var(--tk-neutral-450, #9A9AA2);
 }

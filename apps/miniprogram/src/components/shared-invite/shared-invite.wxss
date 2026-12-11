@@ -33,7 +33,7 @@
   align-items: center;
   justify-content: center;
   background: var(--tk-success, #21B99B);
-  color: #ffffff;
+  color: var(--tk-success-on, #FFFFFF);
   font-size: 34rpx;
   font-weight: 600;
 }

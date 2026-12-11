@@ -89,6 +89,36 @@ const rawTheme = {
         DEFAULT: '#21B99B', 
         on: '#FFFFFF', // 反色
       }, // 整个APP中的成功色，主要用于成功提示、成功状态等
+
+      // ---- 固定设计色 ----
+      // ⚠️ 这些**不随深浅色翻转**：它们是设计稿里的固定语义（奖牌 / 分数 / 录音态 / 浅色底），
+      //    与主题的 page/surface/primary 不是一回事。token 化只为一处定义、可被 grep 到。
+      // ⚠️ 深色适配是另一个决定：要给某个组加深色值，就在该组里加 `dark`（preflights 会整组导出）。
+      medal: { 1: '#17C3A2', 2: '#7B5CFF', 3: '#EF8F1F' }, // 榜单第 1 / 2 / 3 名
+      score: { warn: '#F59E0B', bar: '#EF9A3A', ring: '#FCC139' }, // 分数：告警 / 进度条 / 环
+      record: { red: '#EF4444', green: '#2FBF71', 'green-text': '#1F8F52', on: '#FFFFFF' }, // 录音 / 提交
+      streak: '#FF9F1F', // 连战火焰
+      'on-dark': '#FFFFFF', // 深色浮层（toast）上的字
+      tint: {
+        amber: '#FEF3C7',
+        'amber-strong': '#FDE68A',
+        'amber-deep': '#78350F',
+        orange: '#FBE5CE',
+        sky: '#BAE6FD',
+        'sky-deep': '#0C4A6E',
+        indigo: '#EEECFD',
+      }, // 浅色底 + 深字（能量 / 连战 / 头像占位等）
+      neutral: {
+        50: '#F7F7F8',
+        100: '#F0F0F0',
+        200: '#CCCCCC',
+        250: '#C8C8CC',
+        300: '#B9B9C0',
+        450: '#9A9AA2',
+        500: '#9C9C9C',
+        900: '#111111',
+      }, // 设计稿的灰阶（不是旧的 ink/body/muted 语义别名）
+
       brand: '#4f46e5', // 废弃，用accent替代
       ok: '#16a34a', // 废弃，用success替代
       warn: '#f59e0b', // 废弃，用warning替代

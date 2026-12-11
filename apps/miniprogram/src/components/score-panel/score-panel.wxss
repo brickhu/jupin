@@ -51,7 +51,7 @@
    * ⚠️ 稿里的浅橙底（「#fbe5ce」）≈ 我们的 accent 兑白 —— 这里直接用稿里的值。
    *    若要收进 token（像 primary/success 那样），说一声我加一个（别在多处散着写）。
    */
-  background: #fbe5ce;
+  background: var(--tk-tint-orange, #FBE5CE);
   color: var(--tk-primary, #2b142c);
 }
 
