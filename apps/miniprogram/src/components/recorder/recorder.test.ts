@@ -8,7 +8,6 @@ const TS = RAW.split('\n').filter((l) => {
   return !t.startsWith('*') && !t.startsWith('//') && !t.startsWith('/*')
 }).join('\n')
 const WXML = readFileSync(new URL('./recorder.wxml', import.meta.url), 'utf-8')
-const WXSS = readFileSync(new URL('./recorder.wxss', import.meta.url), 'utf-8')
 
 /**
  * 取一个方法体：⚠️ 必须按 **4 空格缩进的方法声明**去找 ——
@@ -78,20 +77,17 @@ describe('录音与提示音的顺序（麦克风开着时不放声音）', () =
    */
   it('⭐⭐ 外框交给共享的 bottom-sheet（和用户面板一个容器）+ 浅底胶囊 + 胶囊贴底', () => {
     expect(WXML.includes('<bottom-sheet'), '录音面板没有用共享的 bottom-sheet 包外框').toBe(true)
-    expect(WXSS.includes('background: #ffffff'), '外框样式又长回来了（那份该由 bottom-sheet 提供）').toBe(false)
-    expect(WXSS.includes('.rc-body'), '少了面板内的排版容器').toBe(true)
-    const pill = /\.rc-pill\s*\{([^}]*)\}/.exec(WXSS)?.[1] ?? ''
-    expect(pill, '找不到 .rc-pill').not.toBe('')
-    expect(pill.includes('height: 96rpx'), '胶囊不是稿里的 48（96rpx）').toBe(true)
-    expect(pill.includes('justify-content: space-between'), '胶囊里三组没贴两边').toBe(true)
-    expect(pill.includes('margin-top: auto'), '胶囊没贴到面板底部（稿里句子与它之间是空白）').toBe(true)
-    // 稿里胶囊是**浅底 + 无描边**（红色只留给红点/计时/停止钮）
-    expect(pill.includes('var(--tk-surface'), '胶囊底色不是 token（浅底）').toBe(true)
-    expect(pill.includes('border:'), '胶囊又加了描边（稿里没有）').toBe(false)
-    // ⚠️ 面板底色由 ui-dialog 给（bg-page）⇒ 字必须是 page.on，**不能是 primary**
-    //    （primary 明暗都是深紫，暗色下深字贴深底，看不见）
-    expect(WXSS).toContain('var(--tk-page-on')
-    expect(WXSS.includes('var(--tk-primary'), '录音面板的字又用了 primary（暗色下不可见）').toBe(false)
+    expect(WXML.includes('bg-white') || WXML.includes('#ffffff'), '外框底色又写死了（该由 bottom-sheet 的 bg-page 提供）').toBe(false)
+    // 胶囊：h-96（w/h 是 1:1 rpx）、三组贴两边、贴底、浅底、无描边
+    const pill = /<view class="([^"]*mt-auto[^"]*)"/.exec(WXML)?.[1] ?? ''
+    expect(pill, '找不到贴底的胶囊').not.toBe('')
+    expect(pill).toContain('h-96')
+    expect(pill).toContain('justify-between')
+    expect(pill).toContain('bg-surface')
+    expect(/(^|\s)border(-|\s|$)/.test(pill), '胶囊又加了描边（稿里没有）').toBe(false)
+    // ⚠️ 面板底色由 bottom-sheet 给（bg-page）⇒ 字必须是 page.on，**不能是 primary**
+    expect(WXML).toContain('text-page-on')
+    expect(WXML.includes('text-primary'), '录音面板的字又用了 primary（暗色下不可见）').toBe(false)
   })
 
   /**
@@ -100,10 +96,10 @@ describe('录音与提示音的顺序（麦克风开着时不放声音）', () =
    * ⚠️ 稿里没有 CC 开关 ⇒ 音标**始终显示**（不再提供"开/关音标"）。
    */
   it('⭐⭐ 逐词音标始终显示；没有词表时退回整句', () => {
-    expect(WXML.includes('rc-word-ipa'), '没有音标那一层的类名').toBe(true)
+    expect(WXML.includes('mt-[6rpx]'), '没有音标那一层的尺寸类').toBe(true)
     expect(WXML.includes('{{item.ipa}}'), '音标没画出来').toBe(true)
     expect(WXML.includes('{{sentence}}'), '缺整句回退 ⇒ 没词表的句子会整个不显示').toBe(true)
-    expect(WXSS).toContain('.rc-word-ipa')
+    expect(WXML).toContain('text-page-on_50')
     expect(WXML.includes('onToggleIpa'), 'CC 开关已经按稿去掉了').toBe(false)
   })
 
@@ -127,7 +123,7 @@ describe('录音与提示音的顺序（麦克风开着时不放声音）', () =
    */
   it('⭐ 抽屉构成：计时胶囊 + 停止钮（**没有**灰块抓手）', () => {
     expect(WXML.includes('rc-handle'), '灰块抓手已经按要求去掉').toBe(false)
-    expect(WXML.includes('rc-pill'), '没有底部胶囊').toBe(true)
+    expect(WXML.includes('mt-auto'), '没有贴底的胶囊').toBe(true)
     expect(WXML.includes('{{elapsedText}}'), '没有计时').toBe(true)
     expect(WXML.includes('onStopTap'), '没有停止钮').toBe(true)
   })

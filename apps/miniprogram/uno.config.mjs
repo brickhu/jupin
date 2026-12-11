@@ -344,13 +344,25 @@ export default {
     },
     {
       // ⭐ 组件动画：keyframes 集中在这里，组件只写 animate-*（见 styling-decision.md）
-      getCSS: () => '@keyframes bo-spin{to{transform:rotate(360deg)}}',
+      getCSS: () =>
+        '@keyframes bo-spin{to{transform:rotate(360deg)}}' +
+        '@keyframes sk-shimmer{0%{background-position:100% 50%}100%{background-position:0 50%}}' +
+        '@keyframes rc-pulse{0%,100%{opacity:1}50%{opacity:.25}}' +
+        '@keyframes uv-blink{0%,100%{opacity:1}50%{opacity:.2}}',
     },
   ],
 
   rules: [
     // 需要「非 token 刻度」的动画走显式规则；组件只写 animate-bo-spin
     [/^animate-bo-spin$/, () => ({ animation: 'bo-spin 0.8s linear infinite' })],
+    // 骨架流光：背景渐变 + 位移动画绑在一个工具类里
+    [/^animate-sk-shimmer$/, () => ({
+      'background-image': 'linear-gradient(90deg, var(--tk-surface-strong) 25%, var(--tk-surface) 37%, var(--tk-surface-strong) 63%)',
+      'background-size': '400% 100%',
+      animation: 'sk-shimmer 1.4s ease infinite',
+    })],
+    [/^animate-rc-pulse$/, () => ({ animation: 'rc-pulse 1.1s ease-in-out infinite' })],
+    [/^animate-uv-blink$/, () => ({ animation: 'uv-blink 0.9s steps(2, start) infinite' })],
     // 数字等宽：分数/时长要用，preset 没带这一条
     [/^tabular-nums$/, () => ({ 'font-variant-numeric': 'tabular-nums' })],
     // 句库衬线字体（首页句子 / 扫码回流弹层）
