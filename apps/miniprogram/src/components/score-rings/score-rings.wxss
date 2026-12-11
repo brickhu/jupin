@@ -2,7 +2,7 @@
 .sr-card {
   box-sizing: border-box;
   width: 100%;
-  padding: 40rpx 32rpx;
+  padding: 40rpx var(--tk-space-md, 32rpx);
   border-radius: 16rpx;
   background: var(--tk-surface, #f6f6f6);
 }
@@ -17,7 +17,7 @@
   display: flex;
   /* 小数与整数顶对齐（与设计稿一致） */
   align-items: flex-start;
-  color: #21b99b;
+  color: var(--tk-success, #21B99B);
   font-variant-numeric: tabular-nums;
 }
 .sr-int {
@@ -26,7 +26,7 @@
   font-weight: 400;
 }
 .sr-dec {
-  font-size: 28rpx;
+  font-size: var(--tk-font-sm, 28rpx);
   line-height: 40rpx;
   font-weight: 400;
 }
@@ -34,7 +34,7 @@
 .sr-dims {
   display: flex;
   align-items: center;
-  gap: 16rpx;
+  gap: var(--tk-space-sm, 16rpx);
   margin-left: auto;
 }
 
@@ -65,8 +65,8 @@
 
 .sr-chev {
   flex: none;
-  margin-left: 16rpx;
-  font-size: 24rpx;
+  margin-left: var(--tk-space-sm, 16rpx);
+  font-size: var(--tk-font-xs, 24rpx);
   color: var(--tk-page-on, #131311);
   transition: transform 200ms ease;
 }
@@ -87,7 +87,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 24rpx;
+  font-size: var(--tk-font-xs, 24rpx);
   line-height: 32rpx;
 }
 .sr-info-k {

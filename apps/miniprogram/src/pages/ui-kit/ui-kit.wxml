@@ -67,7 +67,7 @@
   <view class="text-28rpx text-page-on_65 mb-3">glass（叠在图上才看得出模糊）</view>
   <view class="mb-6">
     <view class="rounded-lg overflow-hidden relative" style="height:220rpx">
-      <view class="absolute inset-0" style="background:linear-gradient(135deg,#EF7203,#2B142C 55%,#21B99B)"></view>
+      <view class="absolute inset-0" style="background:linear-gradient(135deg,var(--tk-accent, #EF7203),var(--tk-primary, #2B142C) 55%,var(--tk-success, #21B99B))"></view>
       <view class="absolute inset-0 flex items-center justify-center gap-2">
         <ui-button variant="glass" color="primary" size="md" roundness="full">glass</ui-button>
       </view>

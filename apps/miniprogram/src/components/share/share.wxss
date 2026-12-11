@@ -11,7 +11,7 @@
   line-height: 1 !important;
   background: transparent !important;
   border: none !important;
-  border-radius: 9999rpx !important;
+  border-radius: var(--tk-radius-full, 9999rpx) !important;
   box-sizing: border-box;
   overflow: visible !important;
   display: flex;
@@ -22,4 +22,4 @@
   color: inherit;
 }
 .sh::after { border: none; }
-.sh-ic { font-size: 32rpx; opacity: 0.72; }
+.sh-ic { font-size: var(--tk-font-base, 32rpx); opacity: 0.72; }

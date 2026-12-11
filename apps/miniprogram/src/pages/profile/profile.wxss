@@ -42,7 +42,7 @@
   flex-shrink: 0;
   background: var(--tk-accent, #EF7203);
   color: var(--tk-accent-on, #ffffff);
-  font-size: 28rpx;
+  font-size: var(--tk-font-sm, 28rpx);
   font-weight: 500;
   line-height: 1;
 }

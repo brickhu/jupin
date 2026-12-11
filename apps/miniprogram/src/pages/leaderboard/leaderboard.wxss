@@ -10,7 +10,7 @@
 
 /* 概要一行：上下各一道细线（与设计稿一致） */
 .lb-summary {
-  margin: 8rpx 40rpx 0;
+  margin: var(--tk-space-xs, 8rpx) 40rpx 0;
   padding: 26rpx 0;
   text-align: center;
   font-size: 26rpx;
@@ -63,12 +63,12 @@
 }
 /* ⭐ 我自己那一行：名字用主题强调色（设计稿里的「哈哈（你）」） */
 .lb-name-me { color: var(--tk-accent, #ef7203); }
-.lb-me { font-size: 24rpx; color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5)); flex: none; }
+.lb-me { font-size: var(--tk-font-xs, 24rpx); color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5)); flex: none; }
 
 .lb-time {
   width: 130rpx;
   text-align: right;
-  font-size: 24rpx;
+  font-size: var(--tk-font-xs, 24rpx);
   color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5));
   flex: none;
 }
@@ -84,10 +84,10 @@
 }
 .lb-a { color: #17c3a2; }
 .lb-b { color: #7b5cff; }
-.lb-c { color: #ef7203; }
+.lb-c { color: var(--tk-accent, #EF7203); }
 .lb-d { color: var(--tk-page-on, #131311); }
 
-.lb-chev { width: 32rpx; height: 32rpx; font-size: 32rpx; flex: none; opacity: 0.55; }
+.lb-chev { width: 32rpx; height: 32rpx; font-size: var(--tk-font-base, 32rpx); flex: none; opacity: 0.55; }
 
 /* 我那一句（固定在底部，与列表分开） */
 .lb-foot {
@@ -108,10 +108,10 @@
   gap: 24rpx;
   padding: 0 40rpx;
 }
-.lb-state-t { font-size: 28rpx; color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5)); text-align: center; }
+.lb-state-t { font-size: var(--tk-font-sm, 28rpx); color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5)); text-align: center; }
 .lb-retry {
-  padding: 16rpx 48rpx;
+  padding: var(--tk-space-sm, 16rpx) var(--tk-space-lg, 48rpx);
   border-radius: 999rpx;
   border: 2rpx solid currentColor;
-  font-size: 28rpx;
+  font-size: var(--tk-font-sm, 28rpx);
 }

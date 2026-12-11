@@ -14,7 +14,7 @@
 }
 /* ① 头部：左 波形+时长 · 右 分数 */
 .sp-head { display: flex; align-items: center; justify-content: space-between; }
-.sp-lhs { display: flex; align-items: center; gap: 16rpx; }
+.sp-lhs { display: flex; align-items: center; gap: var(--tk-space-sm, 16rpx); }
 
 /* 波形 = 5 根矩形（稿 2 宽 · 高 8/16/24/16/8 · gap2） */
 .sp-wave { display: flex; align-items: center; gap: 4rpx; height: 48rpx; }
@@ -22,7 +22,7 @@
 
 /* 稿 20px/400 · success */
 .sp-score {
-  font-size: 40rpx;
+  font-size: var(--tk-font-xl, 40rpx);
   line-height: 1;
   font-weight: 400;
   color: var(--tk-success, #21b99b);
@@ -39,7 +39,7 @@
 .sp-part {
   flex: 1;
   height: 108rpx;
-  padding: 16rpx;
+  padding: var(--tk-space-sm, 16rpx);
   border-radius: 16rpx;
   display: flex;
   flex-direction: column;
@@ -72,11 +72,11 @@
 /* ⑤ 下句（稿 14px · 居中） */
 .sp-sub {
   margin-top: 0;
-  font-size: 28rpx;
+  font-size: var(--tk-font-sm, 28rpx);
   line-height: 2.2;
   text-align: center;
   color: var(--tk-page-on, #131311);
 }
 
-.sp-t12 { font-size: 24rpx; line-height: 1.4; }
-.sp-t14 { font-size: 28rpx; line-height: 1.4; }
+.sp-t12 { font-size: var(--tk-font-xs, 24rpx); line-height: 1.4; }
+.sp-t14 { font-size: var(--tk-font-sm, 28rpx); line-height: 1.4; }

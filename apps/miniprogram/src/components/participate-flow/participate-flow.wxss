@@ -9,7 +9,7 @@
   align-items: center;
 }
 .pf-text {
-  font-size: 28rpx;
+  font-size: var(--tk-font-sm, 28rpx);
   line-height: 1.7;
   text-align: center;
   color: var(--tk-page-on, #111111);

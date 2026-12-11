@@ -73,10 +73,10 @@
   margin-bottom: 24rpx;
 }
 .sl-load-retry {
-  padding: 16rpx 48rpx;
+  padding: var(--tk-space-sm, 16rpx) var(--tk-space-lg, 48rpx);
   border-radius: 999rpx;
   border: 2rpx solid currentColor;
-  font-size: 28rpx;
+  font-size: var(--tk-font-sm, 28rpx);
 }
 @keyframes sl-body-in {
   from { opacity: 0; transform: translateY(8rpx); }
@@ -167,19 +167,19 @@
   /* ⭐ 标点统一压到 50% 透明度（用户 2026-12-01 定）—— 让文字先被看到 */
   opacity: 0.5;
 }
-.sl-trans { margin-top: 40rpx; font-size: 28rpx; line-height: 1.7; opacity: 0.66; }
+.sl-trans { margin-top: 40rpx; font-size: var(--tk-font-sm, 28rpx); line-height: 1.7; opacity: 0.66; }
 /* ⭐ 译文下面那排动作（播放原声 / 收藏 / 详情 / 分享）
  *    四个都是 <button>（分享必须带 open-type="share"）—— 所以统一在这里把这套
  *    原生按钮的默认样式压掉：块级宽度 / 14px 内边距 / auto 外边距 / 2.55 行高 / ::after 边框。
  *    规格：固定 32px（64rpx）圆形 ghost 按钮 · 图标 16px（32rpx）· gap 8px（16rpx） */
-.sl-actions { margin: 32rpx 0 0 -16rpx; display: flex; align-items: center; gap: 16rpx; }
+.sl-actions { margin: var(--tk-space-md, 32rpx) 0 0 calc(-1 * var(--tk-space-sm, 16rpx)); display: flex; align-items: center; gap: var(--tk-space-sm, 16rpx); }
 .act {
   width: 64rpx !important;
   height: 64rpx !important;
   min-width: 64rpx !important;
   margin: 0 !important;
   padding: 0 !important;
-  border-radius: 9999rpx;
+  border-radius: var(--tk-radius-full, 9999rpx);
   background: transparent !important;
   border: none !important;
   box-sizing: border-box;
@@ -191,7 +191,7 @@
   color: inherit;
 }
 .act::after { border: none; }
-.act-ic { font-size: 32rpx; opacity: 0.72; }
+.act-ic { font-size: var(--tk-font-base, 32rpx); opacity: 0.72; }
 .act-fav { opacity: 1; color: var(--tk-primary, #2b142c); }
 /* ⭐ 播放中：喇叭呼吸 —— 只做透明度 */
 @keyframes act-breathe {
@@ -241,7 +241,7 @@
   justify-content: center;
   gap: 12rpx;
 }
-.cta-ic { font-size: 36rpx; }
+.cta-ic { font-size: var(--tk-font-lg, 36rpx); }
 .cta-t { font-size: 30rpx; font-weight: 500; }
 
 /*
@@ -264,19 +264,19 @@
   justify-content: space-between;
   padding: 0 24rpx;
 }
-.bar-left { display: flex; align-items: center; gap: 16rpx; }
+.bar-left { display: flex; align-items: center; gap: var(--tk-space-sm, 16rpx); }
 /* ⭐ 左侧完成图标：直接用 <checked>，颜色跟随前景色（不再画绿底圆） */
 .bar-check-ic { font-size: 48rpx; color: inherit; }
 .bar-left { display: flex; align-items: center; gap: 0; }
-.bar-label { margin-left: 16rpx; font-size: 28rpx; opacity: 0.5; }
-.bar-score { margin-left: 0; font-size: 28rpx; font-weight: 700; color: inherit; }
+.bar-label { margin-left: var(--tk-space-sm, 16rpx); font-size: var(--tk-font-sm, 28rpx); opacity: 0.5; }
+.bar-score { margin-left: 0; font-size: var(--tk-font-sm, 28rpx); font-weight: 700; color: inherit; }
 .bar-right { display: flex; align-items: center; gap: 4rpx; color: inherit; }
 /* ⭐ 统一字号：说明 / 分数 / 位列 / 排名 / 总数，全部 28rpx */
-.bar-rank-pre { font-size: 28rpx; opacity: 0.5; }
-.bar-rank-num { font-size: 28rpx; font-weight: 700; }
-.bar-rank-total { font-size: 28rpx; opacity: 0.5; }
+.bar-rank-pre { font-size: var(--tk-font-sm, 28rpx); opacity: 0.5; }
+.bar-rank-num { font-size: var(--tk-font-sm, 28rpx); font-weight: 700; }
+.bar-rank-total { font-size: var(--tk-font-sm, 28rpx); opacity: 0.5; }
 /* ⭐ 右侧箭头 16×16px（32rpx） */
-.bar-chev { width: 32rpx; height: 32rpx; font-size: 32rpx; line-height: 32rpx; opacity: 0.6; }
+.bar-chev { width: 32rpx; height: 32rpx; font-size: var(--tk-font-base, 32rpx); line-height: 32rpx; opacity: 0.6; }
 /* ⭐ 原声读到这个词：一块柔和的高亮底 */
 /* ⭐ 还没读到的词（播放中 / 暂停中）：50% 透明度 */
 /**
@@ -345,7 +345,7 @@
 .sl-people {
   display: flex;
   align-items: center;
-  gap: 8rpx;
+  gap: var(--tk-space-xs, 8rpx);
   min-width: 0;
 }
 .sl-stack {
@@ -445,11 +445,11 @@
  */
 .sl-people-t,
 .dock-hint {
-  font-size: 24rpx;
+  font-size: var(--tk-font-xs, 24rpx);
 }
 .sl-people-t { opacity: 0.6; }
-.sl-people-chev { font-size: 24rpx; opacity: 0.5; }
-.sl-acts { display: flex; align-items: center; gap: 8rpx; }
+.sl-people-chev { font-size: var(--tk-font-xs, 24rpx); opacity: 0.5; }
+.sl-acts { display: flex; align-items: center; gap: var(--tk-space-xs, 8rpx); }
 /* ⭐ 原声播放时的底部多色渐变光：紫 / 绿 / 蓝三团（颜色由 JS 按当前卡背景算），贴在底边、向上淡出。
  *    ⚠️ 只在播放时淡入；呼吸用 opacity 的 keyframes —— 不做缩放，避免边缘抖动。
  *    ⚠️ pointer-events: none，且 z-index 低于 dock（90）/ 覆盖层（95），不挡操作。 */
@@ -564,7 +564,7 @@
   align-items: center;
   justify-content: flex-start;
   /* ⭐ 和导航条头像同一列，再往右 8px（用户 2026-12-01 定） */
-  padding-left: 48rpx;
+  padding-left: var(--tk-space-lg, 48rpx);
   pointer-events: none;
 }
 .rc-head-in {
@@ -596,7 +596,7 @@
 .rc-wav { display: flex; align-items: center; gap: 4rpx; height: 36rpx; }
 .rc-wbar { width: 4rpx; border-radius: 2rpx; background: currentColor; }
 /* ⭐ 录音计时：12px（24rpx），与录音条里的时长数字统一 */
-.rc-time { font-size: 24rpx; font-variant-numeric: tabular-nums; }
+.rc-time { font-size: var(--tk-font-xs, 24rpx); font-variant-numeric: tabular-nums; }
 .rc-bottom {
   position: fixed;
   left: 56rpx; right: 56rpx;
@@ -629,7 +629,7 @@
   display: block;
   min-height: 32rpx;
   margin-top: 24rpx;
-  font-size: 24rpx;
+  font-size: var(--tk-font-xs, 24rpx);
   line-height: 32rpx;
   opacity: 0.5;
   text-align: center;
@@ -638,7 +638,7 @@
 .rc-stop {
   width: 100%;
   height: var(--dock-h, 104rpx);
-  border-radius: 9999rpx;
+  border-radius: var(--tk-radius-full, 9999rpx);
   background: #ef4444;
   color: #ffffff;
   display: flex;
@@ -648,7 +648,7 @@
   font-size: 30rpx;
   font-weight: 500;
 }
-.rc-stop-ic { width: 32rpx; height: 32rpx; font-size: 32rpx; line-height: 32rpx; }
+.rc-stop-ic { width: 32rpx; height: 32rpx; font-size: var(--tk-font-base, 32rpx); line-height: 32rpx; }
 /* ② 已录：× + 提交 */
 .rc-row { width: 100%; display: flex; align-items: center; gap: 24rpx; }
 .rc-del {
@@ -665,12 +665,12 @@
   display: flex; align-items: center; justify-content: center;
   flex: none;
 }
-.rc-redo-ic { width: 40rpx; height: 40rpx; font-size: 40rpx; line-height: 40rpx; }
-.rc-del-ic { font-size: 40rpx; color: inherit; }
+.rc-redo-ic { width: 40rpx; height: 40rpx; font-size: var(--tk-font-xl, 40rpx); line-height: 40rpx; }
+.rc-del-ic { font-size: var(--tk-font-xl, 40rpx); color: inherit; }
 .rc-submit {
   flex: 1;
   height: var(--dock-h, 104rpx);
-  border-radius: 9999rpx;
+  border-radius: var(--tk-radius-full, 9999rpx);
   background: #2fbf71;
   color: #ffffff;
   display: flex; align-items: center; justify-content: center;
@@ -678,21 +678,21 @@
   font-size: 30rpx;
   font-weight: 500;
 }
-.rc-submit-ic { width: 32rpx; height: 32rpx; font-size: 32rpx; line-height: 32rpx; }
+.rc-submit-ic { width: 32rpx; height: 32rpx; font-size: var(--tk-font-base, 32rpx); line-height: 32rpx; }
 /* ③ 检测中：浅绿进度条 */
 .rc-check {
   width: 100%;
   height: var(--dock-h, 104rpx);
-  border-radius: 9999rpx;
+  border-radius: var(--tk-radius-full, 9999rpx);
   background: rgba(47, 191, 113, 0.18);
   color: #1f8f52;
   display: flex; align-items: center; justify-content: center;
   gap: 12rpx;
-  font-size: 28rpx;
+  font-size: var(--tk-font-sm, 28rpx);
 }
-.rc-check-ic { font-size: 32rpx; }
+.rc-check-ic { font-size: var(--tk-font-base, 32rpx); }
 /* ④ 出分：灰卡 + 四维 + 按钮 */
-.rc-rank { margin-top: 16rpx; font-size: 22rpx; opacity: 0.55; }
+.rc-rank { margin-top: var(--tk-space-sm, 16rpx); font-size: 22rpx; opacity: 0.55; }
 @keyframes sl-scan {
   /**
    * ⚠️⚠️ mask-position 的百分比是相对 **(容器宽 − 蒙版宽)** 算的：
@@ -721,7 +721,7 @@
   margin-top: 20rpx;
   width: 100%;
   height: 96rpx;
-  border-radius: 9999rpx;
+  border-radius: var(--tk-radius-full, 9999rpx);
   background: var(--tk-primary, #2b142c);
   color: var(--tk-primary-on, #ffffff);
   display: flex; align-items: center; justify-content: center;
@@ -775,7 +775,7 @@
 .dock-mic {
   /* 与左侧胶囊同高（.bar 是 104rpx） */
   width: 104rpx; height: 104rpx;
-  border-radius: 9999rpx;
+  border-radius: var(--tk-radius-full, 9999rpx);
   /**
    * ⚠️ 底色 / 图标色不写在这里（用户 2026-12-08）：
    *    必须跟主题走 —— 底 = 句子主题的**文字色**、图标 = 句子主题的**背景色**，
@@ -787,14 +787,14 @@
   display: flex; align-items: center; justify-content: center;
   flex: none;
 }
-.dock-mic-ic { width: 40rpx; height: 40rpx; font-size: 40rpx; line-height: 40rpx; }
+.dock-mic-ic { width: 40rpx; height: 40rpx; font-size: var(--tk-font-xl, 40rpx); line-height: 40rpx; }
 .bar-pending-ic { width: 44rpx; height: 44rpx; font-size: 44rpx; flex: none; }
-.bar-pending-check { width: 40rpx; height: 40rpx; font-size: 40rpx; flex: none; }
+.bar-pending-check { width: 40rpx; height: 40rpx; font-size: var(--tk-font-xl, 40rpx); flex: none; }
 /* 底部按钮状态未就绪时的骨架：圆角条 + 渐变扫过（不依赖 mask） */
 .dock-skeleton {
   width: 100%;
   height: 104rpx;
-  border-radius: 9999rpx;
+  border-radius: var(--tk-radius-full, 9999rpx);
   background: linear-gradient(
     90deg,
     rgba(19, 19, 17, 0.06) 25%,
@@ -838,10 +838,10 @@
   margin-top: 24rpx;
   padding: 0 4rpx;
 }
-.rc-tip-emoji { font-size: 40rpx; line-height: 56rpx; flex: none; }
+.rc-tip-emoji { font-size: var(--tk-font-xl, 40rpx); line-height: 56rpx; flex: none; }
 .rc-tip-t {
   flex: 1;
-  font-size: 24rpx;
+  font-size: var(--tk-font-xs, 24rpx);
   line-height: 32rpx;
   color: var(--tk-page-on, #131311);
 }
@@ -850,18 +850,18 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 16rpx;
+  gap: var(--tk-space-sm, 16rpx);
   margin-bottom: 24rpx;
   font-variant-numeric: tabular-nums;
 }
-.rc-compare-best { display: flex; align-items: center; gap: 8rpx; }
-.rc-compare-ok { font-size: 32rpx; color: #21b99b; }
-.rc-compare-v { font-size: 32rpx; line-height: 56rpx; color: #21b99b; }
+.rc-compare-best { display: flex; align-items: center; gap: var(--tk-space-xs, 8rpx); }
+.rc-compare-ok { font-size: var(--tk-font-base, 32rpx); color: var(--tk-success, #21B99B); }
+.rc-compare-v { font-size: var(--tk-font-base, 32rpx); line-height: 56rpx; color: var(--tk-success, #21B99B); }
 .rc-compare-prev,
-.rc-compare-cur { font-size: 32rpx; line-height: 56rpx; }
+.rc-compare-cur { font-size: var(--tk-font-base, 32rpx); line-height: 56rpx; }
 .rc-compare-prev { color: var(--tk-page-on, #131311); }
 .rc-compare-cur { color: var(--tk-page-on, #131311); }
-.rc-compare-arrow { font-size: 32rpx; }
+.rc-compare-arrow { font-size: var(--tk-font-base, 32rpx); }
 /* 更新：箭头指向右边的新分（图标是左箭头，转 180°） */
 .rc-compare-arrow-r { transform: rotate(180deg); }
 .rc-confirm-btn {
@@ -871,21 +871,21 @@
    *    用户 2026-12-11 明确要求这个按钮 48px 高）。
    */
   height: 96rpx;
-  border-radius: 9999rpx;
+  border-radius: var(--tk-radius-full, 9999rpx);
   background: var(--tk-page-on, #290e2a);
   color: var(--tk-page, #fefeff);
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 12rpx;
-  font-size: 28rpx;
+  font-size: var(--tk-font-sm, 28rpx);
 }
 .rc-confirm-busy { opacity: 0.7; }
-.rc-confirm-spin { font-size: 32rpx; animation: rc-spin 0.9s linear infinite; }
+.rc-confirm-spin { font-size: var(--tk-font-base, 32rpx); animation: rc-spin 0.9s linear infinite; }
 .rc-confirm-note {
   display: block;
   margin-top: 24rpx;
-  font-size: 24rpx;
+  font-size: var(--tk-font-xs, 24rpx);
   line-height: 32rpx;
   text-align: center;
   color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5));
@@ -923,12 +923,12 @@
   font-weight: 400;
 }
 .end-sub {
-  margin-top: 16rpx;
+  margin-top: var(--tk-space-sm, 16rpx);
   font-size: 26rpx;
   opacity: 0.5;
 }
 .end-tags {
-  margin-top: 48rpx;
+  margin-top: var(--tk-space-lg, 48rpx);
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -942,7 +942,7 @@
   opacity: 0.75;
   display: flex;
   align-items: center;
-  gap: 8rpx;
+  gap: var(--tk-space-xs, 8rpx);
 }
 .end-tag-n { font-size: 22rpx; opacity: 0.5; }
 /*
@@ -958,14 +958,14 @@
   display: flex;
   align-items: center;
   gap: 12rpx;
-  padding: 16rpx 24rpx;
-  border-radius: 20rpx;
+  padding: var(--tk-space-sm, 16rpx) 24rpx;
+  border-radius: var(--tk-radius-md, 20rpx);
   background: rgba(19, 19, 17, 0.86);
   color: #ffffff;
 }
-.audio-fail-t { font-size: 24rpx; font-weight: 500; }
+.audio-fail-t { font-size: var(--tk-font-xs, 24rpx); font-weight: 500; }
 .audio-fail-d { flex: 1; font-size: 20rpx; opacity: 0.7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.audio-fail-btn { font-size: 24rpx; font-weight: 600; text-decoration: underline; }
+.audio-fail-btn { font-size: var(--tk-font-xs, 24rpx); font-weight: 600; text-decoration: underline; }
 /*
  * ⭐⭐ 分数滚动（纯 CSS，用户 2026-12-06）。
  *
@@ -1018,46 +1018,46 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 32rpx;
+  gap: var(--tk-space-md, 32rpx);
   /** ⚠️ 必须带主题底色：不然夜间模式下页面底色透上来，深色文字会看不见 */
   background: var(--tk-page);
 }
-.state-t { font-size: 28rpx; color: var(--tk-page-on-65, rgba(19, 19, 17, 0.65)); }
+.state-t { font-size: var(--tk-font-sm, 28rpx); color: var(--tk-page-on-65, rgba(19, 19, 17, 0.65)); }
 .state-link { font-size: 26rpx; color: var(--tk-accent, #ef7203); }
 .state-btn {
-  padding: 16rpx 48rpx;
+  padding: var(--tk-space-sm, 16rpx) var(--tk-space-lg, 48rpx);
   border-radius: 999rpx;
   background: var(--tk-primary, #2b142c);
   color: var(--tk-primary-on, #ffffff);
-  font-size: 28rpx;
+  font-size: var(--tk-font-sm, 28rpx);
 }
 
 /* 四态期间盖住整屏，吞掉滑动（z 低于顶部状态行 92 / 底部操作区 96） */
 .swipe-block { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 91; background: transparent; }
 
 /* ── checked / pb 态点词抽屉 ── */
-.cws { padding: 8rpx 0 40rpx; display: flex; flex-direction: column; gap: 24rpx; }
-.cws-head { display: flex; align-items: baseline; gap: 16rpx; }
+.cws { padding: var(--tk-space-xs, 8rpx) 0 40rpx; display: flex; flex-direction: column; gap: 24rpx; }
+.cws-head { display: flex; align-items: baseline; gap: var(--tk-space-sm, 16rpx); }
 .cws-word {
   font-family: 'JupinSerif', Georgia, 'Times New Roman', 'Songti SC', serif;
   font-size: 56rpx;
   color: var(--tk-page-on, #131311);
 }
-.cws-ipa { font-family: 'JupinSerif', Georgia, serif; font-size: 28rpx; color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5)); }
+.cws-ipa { font-family: 'JupinSerif', Georgia, serif; font-size: var(--tk-font-sm, 28rpx); color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5)); }
 .cws-row { display: flex; align-items: baseline; gap: 20rpx; }
 .cws-score { font-size: 72rpx; font-weight: 400; color: var(--tk-page-on, #131311); }
-.cws-score-ok { color: #21b99b; }
+.cws-score-ok { color: var(--tk-success, #21B99B); }
 .cws-score-warn { color: #f59e0b; }
 .cws-score-bad { color: #f59e0b; }
-.cws-dp { font-size: 28rpx; color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5)); }
+.cws-dp { font-size: var(--tk-font-sm, 28rpx); color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5)); }
 .cws-stress {
   font-size: 22rpx;
   padding: 4rpx 14rpx;
-  border-radius: 9999rpx;
+  border-radius: var(--tk-radius-full, 9999rpx);
   color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5));
   border: 2rpx solid var(--tk-line, rgba(19, 19, 17, 0.12));
 }
-.cws-meaning { font-size: 28rpx; line-height: 1.7; color: var(--tk-page-on, #131311); opacity: 0.8; }
+.cws-meaning { font-size: var(--tk-font-sm, 28rpx); line-height: 1.7; color: var(--tk-page-on, #131311); opacity: 0.8; }
 
 /* ⭐ 词卡里的「读不准的音」+ A/B 试听 */
 .cws-phones {
@@ -1065,10 +1065,10 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 12rpx;
-  margin-top: 16rpx;
+  margin-top: var(--tk-space-sm, 16rpx);
 }
 .cws-phones-label {
-  font-size: 24rpx;
+  font-size: var(--tk-font-xs, 24rpx);
   color: var(--tk-page-on-65, rgba(19, 19, 17, 0.65));
 }
 .cws-phone {
@@ -1078,7 +1078,7 @@
 }
 .cws-actions {
   display: flex;
-  gap: 16rpx;
+  gap: var(--tk-space-sm, 16rpx);
   margin-top: 20rpx;
 }
 

@@ -11,7 +11,7 @@
   /* 高度由 bottom-sheet 的固定顶边（top/bottom:0）决定 —— 这里只管填满 */
   flex: 1;
   min-height: 0;
-  padding: 24rpx 0 16rpx;
+  padding: 24rpx 0 var(--tk-space-sm, 16rpx);
 }
 
 /* ① 顶行：红点（左）· 状态（右） */
@@ -23,7 +23,7 @@
 .rc-dot {
   width: 28rpx;
   height: 28rpx;
-  border-radius: 9999rpx;
+  border-radius: var(--tk-radius-full, 9999rpx);
   background: var(--tk-error, #ff4c4c);
   animation: rc-pulse 1.1s ease-in-out infinite;
 }
@@ -32,7 +32,7 @@
   50% { opacity: 0.25; }
 }
 .rc-status {
-  font-size: 24rpx;
+  font-size: var(--tk-font-xs, 24rpx);
   line-height: 1.4;
   color: var(--tk-page-on-65, rgba(19, 19, 17, 0.65));
 }
@@ -76,7 +76,7 @@
 }
 .rc-word-ipa {
   margin-top: 6rpx;
-  font-size: 24rpx;
+  font-size: var(--tk-font-xs, 24rpx);
   line-height: 1.2;
   color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5));
 }
@@ -104,7 +104,7 @@
   margin-top: auto;
   height: 96rpx;
   padding: 0 20rpx 0 28rpx;
-  border-radius: 9999rpx;
+  border-radius: var(--tk-radius-full, 9999rpx);
   background: var(--tk-surface, #f6f6f6);
   display: flex;
   align-items: center;
@@ -113,7 +113,7 @@
 }
 
 .rc-time {
-  font-size: 28rpx;
+  font-size: var(--tk-font-sm, 28rpx);
   line-height: 1;
   color: var(--tk-page-on, #131311);
   font-variant-numeric: tabular-nums;

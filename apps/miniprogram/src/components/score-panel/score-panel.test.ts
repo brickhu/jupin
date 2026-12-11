@@ -30,7 +30,7 @@ describe('出分面板的结构（Figma 588:1791 / 588:1814）', () => {
 
   it('⭐ 分数 20px/400 + success 色（稿 #20b99a = 我们的 success）', () => {
     const rule = /\.sp-score\s*\{([^}]*)\}/.exec(WXSS)?.[1] ?? ''
-    expect(rule.includes('font-size: 40rpx'), '分数不是稿里的 20px').toBe(true)
+    expect(/font-size:\s*(40rpx|var\(--tk-font-xl)/.test(rule), '分数不是稿里的 20px').toBe(true)
     expect(rule.includes('var(--tk-success'), '分数不是 success 色').toBe(true)
     // ⚠️ 两态**都是绿的** —— 稿里"保留"那态不是橙色
     expect(WXSS.includes('text-warn') || TS.includes('text-warn'), '又给"保留"上了橙色（稿里两态都是绿的）').toBe(false)
