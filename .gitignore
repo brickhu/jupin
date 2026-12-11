@@ -111,3 +111,8 @@ content/
 
 # 封面生产：本地下载暂存（B154）
 content/cover-staging/
+
+# 强制对齐器（本地内容生产依赖；Python 环境与 1.2GB ONNX 模型不进仓库）
+.venv-align/
+.uv-cache/
+.tools/forced-align.onnx

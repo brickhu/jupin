@@ -191,6 +191,14 @@ export function parseSseEvent(block: string): QwenSseEvent | null {
  *    （`Don't go.` → 480/480；`Can't you see?` → 427/426/427），
  *    而以 `It's` / `Isn't` 开头、或从句中出现的缩写都正常 —— 疑似引擎展开缩写时对齐失配。
  */
+export function isEqualTiming(segments: AlignmentSegment[]): boolean {
+  if (segments.length < 4) return false
+  const durs = segments.map((s) => s.end - s.start)
+  const mean = durs.reduce((a, b) => a + b, 0) / durs.length
+  const sd = Math.sqrt(durs.reduce((a, b) => a + (b - mean) ** 2, 0) / durs.length)
+  return mean > 0 && sd / mean < 0.05
+}
+
 export function assertRealTiming(segments: AlignmentSegment[]): void {
   if (segments.length < 4) return
   const durs = segments.map((s) => s.end - s.start)
@@ -289,7 +297,7 @@ function requestOnce(
  */
 export async function synthesizeQwen(
   text: string,
-  opts: { voice: string; instruction?: string | null; cache?: boolean },
+  opts: { voice: string; instruction?: string | null; cache?: boolean; allowEqualTiming?: boolean },
 ): Promise<QwenSynthesis> {
   const env = readEnv()
   const instruction = (opts.instruction ?? '').trim() || null
@@ -312,7 +320,11 @@ export async function synthesizeQwen(
   if ((opts.cache ?? true) && existsSync(audioPath) && existsSync(alignPath)) {
     return {
       audio: await readFile(audioPath),
-      alignment: JSON.parse(await readFile(alignPath, 'utf8')) as Alignment,
+      alignment: (() => {
+        const a = JSON.parse(readFileSync(alignPath, 'utf8')) as Alignment
+        if (!opts.allowEqualTiming) assertRealTiming(a.segments)
+        return a
+      })(),
       text,
       voice,
       instruction,
@@ -331,7 +343,7 @@ export async function synthesizeQwen(
     end: w.end_time / 1000,
   }))
   const alignedSegments = alignToWords(text, segments)
-  assertRealTiming(alignedSegments)
+  if (!opts.allowEqualTiming) assertRealTiming(alignedSegments)
   const aligned: Alignment = {
     segments: alignedSegments,
     audioDuration: segments.length ? segments[segments.length - 1]!.end : 0,

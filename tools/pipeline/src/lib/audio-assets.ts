@@ -24,8 +24,9 @@ import { promisify } from 'node:util'
 
 import { contentPathOf, plainWordsOf, type Accent } from '@jushuo/shared'
 import { ROOT } from '../../../env.mjs'
-import type { Alignment } from './fishaudio'
-import { synthesizeQwen, voiceOfAccent } from './qwen-tts'
+import { alignToWords, type Alignment } from './fishaudio'
+import { forceAlign } from './forced-align'
+import { isEqualTiming, synthesizeQwen, voiceOfAccent } from './qwen-tts'
 
 const run = promisify(execFile)
 
@@ -38,6 +39,17 @@ const MANIFEST = resolve(OUT, 'manifest.json')
 /** 现有内容的音频参数 */
 const SAMPLE_RATE = 24000
 const BITRATE = '64k'
+
+/**
+ * Qwen 的 words[] 偶尔退化成等分（同一句每个词一样长）。
+ * 这时用音频 + 原文做一次 CTC 强制对齐；对齐失败就抛错，不写坏 timing。
+ */
+async function ensureRealAlignment(audioPath: string, text: string, alignment: Alignment): Promise<Alignment> {
+  if (!isEqualTiming(alignment.segments)) return alignment
+  const forced = await forceAlign(audioPath, text)
+  const segments = alignToWords(text, forced.segments)
+  return { segments, audioDuration: forced.audioDuration }
+}
 
 export interface ProduceResult {
   articleId: string
@@ -114,23 +126,36 @@ export async function produceStandardAudio(
 
   if (!opts.force && existsSync(fullPath)) {
     // 对齐信息从缓存里取回（连读否决要用它）
-    const cached = await synthesizeQwen(text, { voice, instruction: opts.instruction, cache: true })
+    const cached = await synthesizeQwen(text, {
+      voice,
+      instruction: opts.instruction,
+      cache: true,
+      allowEqualTiming: true,
+    })
     return {
       articleId,
       audioPath: fullPath,
       wordCount: words.length,
-      alignment: cached.alignment,
+      alignment: await ensureRealAlignment(fullPath, text, cached.alignment),
       skipped: true,
     }
   }
 
-  const synth = await synthesizeQwen(text, { voice, instruction: opts.instruction })
-  const { audio, alignment } = synth
+  const synth = await synthesizeQwen(text, {
+    voice,
+    instruction: opts.instruction,
+    allowEqualTiming: true,
+  })
+  const { audio } = synth
 
   // 整句：先写临时文件再转码，避免半截文件被当成成品
   const tmp = `${fullPath}.raw.mp3`
   await mkdir(dirname(fullPath), { recursive: true })
   await writeFile(tmp, audio)
+  let alignment = synth.alignment
+  if (isEqualTiming(alignment.segments)) {
+    alignment = await ensureRealAlignment(tmp, text, alignment)
+  }
   await transcode(tmp, fullPath)
   await rm(tmp, { force: true })
 
