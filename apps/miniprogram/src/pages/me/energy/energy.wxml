@@ -13,7 +13,7 @@
   <nav-bar id="nav" title="能量" />
 
   <!-- ⚠️ 沙箱环境要在页面上**说出来**：测试期最容易犯的错觉是「我在花钱」。 -->
-  <view class="energy-sandbox rounded-1 px-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] py-$tk-space-sm mb-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]" wx:if="{{payEnv === 1}}">
+  <view class="bg-[#FEF3C7] rounded-1 px-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] py-$tk-space-sm mb-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]" wx:if="{{payEnv === 1}}">
     <text class="text-22rpx text-warning">当前是沙箱环境（测试）—— 不会真扣钱，道具也未必真发货</text>
   </view>
 

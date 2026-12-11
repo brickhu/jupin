@@ -83,8 +83,8 @@
 
     <!-- 格子：7 列自动换行。⚠️ 类是拼出来的，见 wxss 里的说明 -->
     <view class="flex flex-wrap mt-$tk-space-xs">
-      <view class="streak-cell" wx:for="{{cells}}" wx:key="key">
-        <view class="streak-day {{item.kind === 'read' ? 'streak-day-read' : ''}} {{item.isToday ? 'streak-day-today' : ''}}">
+      <view class="w-[14.28%] flex items-center justify-center py-[6rpx] box-border" wx:for="{{cells}}" wx:key="key">
+        <view class="w-64 h-64 rounded-sm flex items-center justify-center text-[#C8C8CC] {{item.kind === 'read' ? 'bg-[#FDE68A] text-[#78350F] font-semibold' : ''}} {{item.isToday ? 'shadow-[0_0_0_3rpx_var(--tk-accent)]' : ''}}">
           <text class="text-24rpx">{{item.day}}</text>
         </view>
       </view>
@@ -93,7 +93,7 @@
     <!-- 图例 —— ⚠️ 色块用 streak.wxss 里的类，不是 uno 工具类：
          日历的黄/蓝是这一页专有的，uno theme 里没有这两个色板（见 wxss 顶部说明） -->
     <view class="flex items-center mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] pt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] border-t-[1rpx] border-t-solid border-t-surface-strong">
-      <view class="streak-swatch streak-swatch-read"></view>
+      <view class="w-24 h-24 rounded-sm bg-[#FDE68A]"></view>
       <text class="text-22rpx text-page-on_50 ml-$tk-space-sm">连战</text>
     </view>
   </view>

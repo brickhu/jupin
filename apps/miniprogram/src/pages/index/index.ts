@@ -499,7 +499,7 @@ Page({
         score,
         dp: word.dp ? (dpLabel[word.dp] ?? word.dp) : '没有这一词的评分',
         stress: word.stress,
-        levelClass: score < 0 ? '' : score >= 80 ? 'cws-score-ok' : 'cws-score-warn',
+        levelClass: score < 0 ? '' : score >= 80 ? 'text-success' : 'text-warning',
         badPhones: word.badPhones,
         startMs: word.startMs,
         endMs: word.endMs,

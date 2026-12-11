@@ -3,59 +3,59 @@
   ⚠️ 只读：不在这页重读挑战、不改任何东西；唯一动作是「分享最佳战绩」。
   ⚠️ 底部分享块是 fixed（卡片再多也能点到），正文底部要给够让位。
 -->
-<view class="pb-page" style="padding-top:{{navTop}}px">
+<view class="min-h-screen box-border bg-page text-page-on" style="padding-top:{{navTop}}px">
   <nav-bar id="nav" title="最佳战绩" />
 
-  <view wx:if="{{loading}}" class="pb-state">
+  <view wx:if="{{loading}}" class="px-$tk-space-xl py-[calc(var(--tk-space-4xl)_-_var(--tk-space-xs))] flex flex-col items-center gap-$tk-space-md">
     <skeleton variant="list" rows="3" />
   </view>
 
-  <view wx:elif="{{error}}" class="pb-state">
-    <text class="pb-state-t">{{error}}</text>
-    <view class="pb-state-btn" bindtap="onRetry">重试</view>
+  <view wx:elif="{{error}}" class="px-$tk-space-xl py-[calc(var(--tk-space-4xl)_-_var(--tk-space-xs))] flex flex-col items-center gap-$tk-space-md">
+    <text class="text-[length:var(--tk-font-sm)] leading-[40rpx] text-page-on_50 text-center">{{error}}</text>
+    <view class="py-$tk-space-sm px-[calc(var(--tk-space-lg)_+_var(--tk-space-xs))] rounded-full border-2 border-solid border-[color:var(--tk-page-on-50)] text-[length:var(--tk-font-sm)]" bindtap="onRetry">重试</view>
   </view>
 
-  <view wx:elif="{{empty}}" class="pb-state">
-    <text class="pb-state-t">这一句还没有战绩</text>
-    <view class="pb-state-btn" bindtap="onBack">返回</view>
+  <view wx:elif="{{empty}}" class="px-$tk-space-xl py-[calc(var(--tk-space-4xl)_-_var(--tk-space-xs))] flex flex-col items-center gap-$tk-space-md">
+    <text class="text-[length:var(--tk-font-sm)] leading-[40rpx] text-page-on_50 text-center">这一句还没有战绩</text>
+    <view class="py-$tk-space-sm px-[calc(var(--tk-space-lg)_+_var(--tk-space-xs))] rounded-full border-2 border-solid border-[color:var(--tk-page-on-50)] text-[length:var(--tk-font-sm)]" bindtap="onBack">返回</view>
   </view>
 
   <block wx:else>
-    <view class="pb-body">
+    <view class="pt-$tk-space-lg px-$tk-space-xl pb-[260rpx] box-border">
       <!-- 大分数 + 被采纳那一段录音 -->
-      <view class="pb-head">
-        <view class="pb-score">
-          <text class="pb-int">{{scoreInt}}</text>
-          <text wx:if="{{scoreDec}}" class="pb-dec">{{scoreDec}}</text>
+      <view class="flex items-center justify-between gap-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">
+        <view class="flex items-start text-success tabular-nums">
+          <text class="text-[length:calc(var(--tk-font-base)_*_3)] leading-[104rpx] font-normal">{{scoreInt}}</text>
+          <text wx:if="{{scoreDec}}" class="text-[length:var(--tk-font-xl)] leading-[56rpx] font-normal">{{scoreDec}}</text>
         </view>
         <!-- ⭐ 时长在左、波形在右（设计稿 2.pages/personal-best/index） -->
-        <user-voice wx:if="{{hasVoice}}" class="pb-voice" reverse="{{true}}" submissionId="{{submissionId}}"
+        <user-voice wx:if="{{hasVoice}}" class="flex-none" reverse="{{true}}" submissionId="{{submissionId}}"
                     durationMs="{{durationMs}}" bind:error="onVoiceError" />
       </view>
 
       <!-- 逐词上色的句子（读的是参与记录里的词表快照，不重新拉正文） -->
-      <view class="pb-sentence">
+      <view class="mt-$tk-space-lg flex flex-wrap items-end">
         <sentence parts="{{sentenceParts}}" variants="{{sentenceVariants}}" fontRpx="{{44}}" lineHeight="64rpx" />
       </view>
 
-      <view class="pb-line"></view>
-      <text wx:if="{{subtitle}}" class="pb-sub">{{subtitle}}</text>
+      <view class="mt-$tk-space-lg h-[1rpx] bg-[color:var(--tk-page-on-10)]"></view>
+      <text wx:if="{{subtitle}}" class="block mt-$tk-space-lg text-[length:var(--tk-font-xs)] leading-[32rpx] text-page-on">{{subtitle}}</text>
 
       <!-- 逐次成绩卡：分数 + 四个环，点开看这一把的提交信息（旧 → 新） -->
-      <view wx:if="{{cards.length}}" class="pb-cards">
+      <view wx:if="{{cards.length}}" class="mt-$tk-space-lg flex flex-col gap-$tk-space-lg">
         <score-rings wx:for="{{cards}}" wx:key="seq" score="{{item.scoreText}}" dims="{{item.dims}}" rows="{{item.infoRows}}" />
       </view>
     </view>
 
     <!-- 底部渐变遮罩：内容滚到按钮下面时淡出，不再"卡片从按钮后面透出来" -->
-    <view class="pb-fade"></view>
+    <view class="fixed left-0 right-0 bottom-0 h-[calc(340rpx_+_env(safe-area-inset-bottom))] z-[19] pointer-events-none bg-page [mask-image:linear-gradient(to_bottom,rgba(0,0,0,0)_0%,black_55%,black_100%)] [-webkit-mask-image:linear-gradient(to_bottom,rgba(0,0,0,0)_0%,black_55%,black_100%)]"></view>
 
-    <view class="pb-bottom">
-      <view class="pb-share" bindtap="onShare" hover-class="pb-share-hover">
-        <ui-icon class="pb-share-ic" name="local:share" />
+    <view class="fixed left-[56rpx] right-[56rpx] bottom-[calc(24rpx_+_env(safe-area-inset-bottom))] z-20 flex flex-col items-center">
+      <view class="w-full h-[var(--dock-h,104rpx)] rounded-full bg-page-on text-page flex items-center justify-center gap-$tk-space-sm text-[length:var(--tk-font-sm)]" bindtap="onShare" hover-class="opacity-85">
+        <ui-icon class="text-[length:var(--tk-font-xl)]" name="local:share" />
         <text>分享最佳战绩</text>
       </view>
-      <text wx:if="{{rankText}}" class="pb-rank">{{rankText}}</text>
+      <text wx:if="{{rankText}}" class="block mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] min-h-32 text-[length:var(--tk-font-xs)] leading-[32rpx] text-page-on_50">{{rankText}}</text>
     </view>
   </block>
 </view>

@@ -27,10 +27,10 @@
 
   <view class="px-$tk-space-md pt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]" wx:else>
     <!-- -- 给改代码的人 -- 封面：整宽横图 + 压暗，保证卡片上的正文对比度；没有图就整块不画 -->
-    <view class="sv-cover" wx:if="{{coverUrl}}" style="background:{{coverColor}}">
-      <image class="sv-cover-img" src="{{coverUrl}}" mode="aspectFill" />
-      <view class="sv-cover-shade"></view>
-      <view class="sv-cover-noise"></view>
+    <view class="relative h-[360rpx] rounded-md overflow-hidden mb-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]" wx:if="{{coverUrl}}" style="background:{{coverColor}}">
+      <image class="w-full h-full block [filter:saturate(40%)]" src="{{coverUrl}}" mode="aspectFill" />
+      <view class="absolute top-0 right-0 bottom-0 left-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.05)_0%,rgba(0,0,0,0.35)_100%)]"></view>
+      <view class="absolute top-0 right-0 bottom-0 left-0 bg-[url(/assets/noise.png)] bg-repeat opacity-30 pointer-events-none"></view>
     </view>
 
     <!-- -- 给改代码的人 -- 主题色卡片：正文 + 译文（颜色取句子自己的主题，与首页那一屏一致） -->
@@ -58,7 +58,7 @@
     <view class="mt-$tk-space-lg" wx:if="{{words.length}}">
       <text class="block text-26rpx font-medium text-page-on">词表</text>
       <view class="card mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] px-$tk-space-md">
-        <view class="dw-row flex items-baseline gap-$tk-space-sm py-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]" wx:for="{{words}}" wx:key="index">
+        <view class="flex items-baseline gap-$tk-space-sm py-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] {{index > 0 ? 'border-t-[1rpx] border-t-solid border-t-surface-strong' : ''}}" wx:for="{{words}}" wx:key="index">
           <text class="text-30rpx text-page-on shrink-0">{{item.text}}</text>
           <text class="text-22rpx text-page-on_50 flex-1 min-w-0" wx:if="{{item.ipa}}">{{item.ipa}}</text>
           <text class="text-20rpx text-accent shrink-0" wx:if="{{item.stressLabel}}">{{item.stressLabel}}</text>

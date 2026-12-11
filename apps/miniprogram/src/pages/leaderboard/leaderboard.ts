@@ -32,9 +32,8 @@ interface RowView {
   nickname: string
   avatar: string
   timeText: string
+  score: number
   scoreText: string
-  scoreCls: string
-  rankCls: string
   isMe: boolean
 }
 
@@ -103,9 +102,8 @@ Page({
             nickname: x.nickname,
             avatar: (x as unknown as { avatarSrc?: string }).avatarSrc || hashAvatarUrl(x.userId),
             timeText: relTimeText(x.lastAt),
+            score,
             scoreText: formatScore(score),
-            scoreCls: score >= 90 ? 'lb-a' : score >= 80 ? 'lb-b' : score >= 60 ? 'lb-c' : 'lb-d',
-            rankCls: x.rank === 1 ? 'lb-r1' : x.rank === 2 ? 'lb-r2' : x.rank === 3 ? 'lb-r3' : '',
             isMe: Number(x.userId) === myId,
           }
         }),

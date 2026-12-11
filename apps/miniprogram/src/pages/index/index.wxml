@@ -1,4 +1,4 @@
-<view class="feed">
+<view class="h-screen overflow-hidden bg-page">
   <boot-overlay />
 
   <!--
@@ -31,12 +31,12 @@
           bind:wordtap="onWordTap" />
 
   <!-- ⭐ 句库错误态（组件里不再自己画）：原因 + 重试 + 锁定模式下的「回到推荐」 -->
-  <view wx:if="{{feedError}}" class="state">
-    <text class="state-t">{{feedError}}</text>
-    <text wx:if="{{feedDetail}}" class="state-t" style="font-size:22rpx;opacity:.55;margin-top:8rpx">{{feedDetail}}</text>
-    <text class="state-t" style="font-size:22rpx;opacity:.55;margin-top:8rpx">当前环境：{{envName}}</text>
-    <view class="state-btn" bindtap="onRetryFeed">重试</view>
-    <view wx:if="{{canGoRecommended}}" class="state-link" bindtap="onGoRecommended">回到推荐</view>
+  <view wx:if="{{feedError}}" class="fixed top-0 right-0 bottom-0 left-0 z-60 flex flex-col items-center justify-center gap-$tk-space-md bg-page">
+    <text class="text-[length:var(--tk-font-sm)] text-[color:var(--tk-page-on-65)]">{{feedError}}</text>
+    <text wx:if="{{feedDetail}}" class="text-[22rpx] opacity-[0.55] mt-[8rpx] text-[color:var(--tk-page-on-65)]">{{feedDetail}}</text>
+    <text class="text-[22rpx] opacity-[0.55] mt-[8rpx] text-[color:var(--tk-page-on-65)]">当前环境：{{envName}}</text>
+    <view class="py-$tk-space-sm px-$tk-space-lg rounded-full bg-primary text-primary-on text-[length:var(--tk-font-sm)]" bindtap="onRetryFeed">重试</view>
+    <view wx:if="{{canGoRecommended}}" class="text-[length:var(--tk-font-sm)] text-accent" bindtap="onGoRecommended">回到推荐</view>
   </view>
 
   <!--
@@ -44,108 +44,108 @@
     ⚠️ 词典与发音都在页面这一侧（数据 / 音频输出都是页面的事）。
   -->
   <ui-dialog wx:if="{{wordSheet.visible}}" show="{{true}}" position="bottom" bare bind:hide="onWordClose">
-    <view class="ws">
-      <view class="ws-top">
-        <text class="ws-word">{{wordSheet.text}}</text>
-        <view class="ws-speak" bindtap="onWordSpeak">
-          <ui-icon class="ws-speak-ic" name="mdi:play" />
+    <view class="flex flex-col gap-$tk-space-sm">
+      <view class="flex items-center justify-between">
+        <text class="font-jupin text-[length:calc(var(--tk-font-xl)_+_var(--tk-space-sm))] leading-[1.2] text-page-on">{{wordSheet.text}}</text>
+        <view class="w-64 h-64 rounded-full bg-surface-strong flex items-center justify-center" bindtap="onWordSpeak">
+          <ui-icon class="text-[length:var(--tk-font-base)]" name="mdi:play" />
         </view>
       </view>
-      <text wx:if="{{wordSheet.ipa}}" class="ws-ipa">{{wordSheet.ipa}}</text>
+      <text wx:if="{{wordSheet.ipa}}" class="font-jupin text-[length:var(--tk-font-sm)] leading-[1.4] text-page-on_50">{{wordSheet.ipa}}</text>
       <!-- ⭐ 完整词典信息：全部义项 + 双语例句（用户 2026-12-05 定） -->
-      <scroll-view wx:if="{{wordSheet.dict.loaded}}" scroll-y class="ws-dict">
-        <view wx:if="{{wordSheet.dict.usphone || wordSheet.dict.ukphone}}" class="ws-phon">
-          <text wx:if="{{wordSheet.dict.usphone}}" class="ws-phon-item">美 /{{wordSheet.dict.usphone}}/</text>
-          <text wx:if="{{wordSheet.dict.ukphone}}" class="ws-phon-item">英 /{{wordSheet.dict.ukphone}}/</text>
+      <scroll-view wx:if="{{wordSheet.dict.loaded}}" scroll-y class="flex flex-col gap-$tk-space-sm max-h-[46vh]">
+        <view wx:if="{{wordSheet.dict.usphone || wordSheet.dict.ukphone}}" class="flex gap-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">
+          <text wx:if="{{wordSheet.dict.usphone}}" class="font-jupin text-[length:var(--tk-font-xs)] text-page-on_50">美 /{{wordSheet.dict.usphone}}/</text>
+          <text wx:if="{{wordSheet.dict.ukphone}}" class="font-jupin text-[length:var(--tk-font-xs)] text-page-on_50">英 /{{wordSheet.dict.ukphone}}/</text>
         </view>
-        <view class="ws-senses">
-          <text wx:for="{{wordSheet.dict.senses}}" wx:key="index" class="ws-sense">{{item}}</text>
+        <view class="flex flex-col gap-[6rpx]">
+          <text wx:for="{{wordSheet.dict.senses}}" wx:key="index" class="text-[length:var(--tk-font-sm)] leading-[1.5] text-page-on">{{item}}</text>
         </view>
-        <view wx:if="{{wordSheet.dict.sents.length > 0}}" class="ws-sents">
-          <view wx:for="{{wordSheet.dict.sents}}" wx:key="index" class="ws-sent">
-            <text class="ws-sent-en">{{item.en}}</text>
-            <text class="ws-sent-zh">{{item.zh}}</text>
+        <view wx:if="{{wordSheet.dict.sents.length > 0}}" class="flex flex-col gap-$tk-space-xs mt-[4rpx]">
+          <view wx:for="{{wordSheet.dict.sents}}" wx:key="index" class="flex flex-col gap-[2rpx]">
+            <text class="font-jupin text-[length:var(--tk-font-sm)] leading-[1.45] text-page-on">{{item.en}}</text>
+            <text class="text-[length:var(--tk-font-xs)] leading-[1.45] text-page-on_50">{{item.zh}}</text>
           </view>
         </view>
       </scroll-view>
       <!-- 词典没拿到时的兜底一句话 -->
-      <text wx:else class="ws-meaning">{{wordSheet.meaning}}</text>
-      <text wx:if="{{wordSheet.tip}}" class="ws-tip">{{wordSheet.tip}}</text>
-      <view class="ws-close" bindtap="onWordClose">关闭</view>
+      <text wx:else class="text-[length:var(--tk-font-base)] leading-[1.5] text-page-on">{{wordSheet.meaning}}</text>
+      <text wx:if="{{wordSheet.tip}}" class="text-[length:var(--tk-font-xs)] leading-[1.5] text-page-on_50">{{wordSheet.tip}}</text>
+      <view class="mt-$tk-space-xs h-88 rounded-full bg-primary text-primary-on flex items-center justify-center text-[length:var(--tk-font-sm)]" bindtap="onWordClose">关闭</view>
     </view>
   </ui-dialog>
 
   <!-- ⭐ confirm 态点词：底部抽屉展示逐词结果（分 + 诊断 + 音标）与「听我这一遍」 -->
   <bottom-sheet show="{{scoreSheet.visible}}" bind:close="onScoreClose">
-    <view class="cws">
-      <view class="cws-head">
-        <text class="cws-word">{{scoreSheet.word}}</text>
-        <text wx:if="{{scoreSheet.ipa}}" class="cws-ipa">{{scoreSheet.ipa}}</text>
+    <view class="py-$tk-space-xs pb-[calc(var(--tk-space-md)_+_var(--tk-space-xs))] flex flex-col gap-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">
+      <view class="flex items-baseline gap-$tk-space-sm">
+        <text class="font-jupin text-[length:calc(var(--tk-font-xl)_+_var(--tk-space-sm))] text-page-on">{{scoreSheet.word}}</text>
+        <text wx:if="{{scoreSheet.ipa}}" class="font-jupin text-[length:var(--tk-font-sm)] text-page-on_50">{{scoreSheet.ipa}}</text>
       </view>
-      <view class="cws-row">
-        <text class="cws-score {{scoreSheet.levelClass}}">{{scoreSheet.score >= 0 ? scoreSheet.score : '—'}}</text>
-        <text class="cws-dp">{{scoreSheet.dp}}</text>
-        <text wx:if="{{scoreSheet.stress}}" class="cws-stress">{{scoreSheet.stress}}</text>
+      <view class="flex items-baseline gap-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">
+        <text class="text-[length:calc(var(--tk-font-xl)_+_var(--tk-space-md))] font-normal {{scoreSheet.levelClass || 'text-page-on'}}">{{scoreSheet.score >= 0 ? scoreSheet.score : '—'}}</text>
+        <text class="text-[length:var(--tk-font-sm)] text-page-on_50">{{scoreSheet.dp}}</text>
+        <text wx:if="{{scoreSheet.stress}}" class="text-[length:var(--tk-font-xs)] px-$tk-space-sm py-[4rpx] rounded-full text-page-on_50 border-2 border-solid border-[rgba(19,19,17,0.12)]">{{scoreSheet.stress}}</text>
       </view>
       <!-- ⭐ 读不准的具体音素（引擎检出时才有；这是「错在哪」的答案） -->
-      <view wx:if="{{scoreSheet.badPhones.length}}" class="cws-phones">
-        <text class="cws-phones-label">读不准的音</text>
-        <text wx:for="{{scoreSheet.badPhones}}" wx:key="*this" class="cws-phone">/{{item}}/</text>
+      <view wx:if="{{scoreSheet.badPhones.length}}" class="flex items-center flex-wrap gap-$tk-space-sm mt-$tk-space-sm">
+        <text class="text-[length:var(--tk-font-xs)] text-[color:var(--tk-page-on-65)]">读不准的音</text>
+        <text wx:for="{{scoreSheet.badPhones}}" wx:key="*this" class="text-[length:var(--tk-font-sm)] text-warning font-semibold">/{{item}}/</text>
       </view>
       <!-- ⭐ A/B 试听：我这一遍 vs 标准 —— 光看分数不知道差在哪，听一下最直接 -->
-      <view class="cws-actions">
+      <view class="flex gap-$tk-space-sm mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">
         <ui-button size="sm" variant="ghost" bind:press="onScorePlayMine">听我这一遍</ui-button>
         <ui-button size="sm" variant="ghost" bind:press="onScorePlayStd">听标准</ui-button>
       </view>
-      <text wx:if="{{scoreSheet.meaning}}" class="cws-meaning">{{scoreSheet.meaning}}</text>
+      <text wx:if="{{scoreSheet.meaning}}" class="text-[length:var(--tk-font-sm)] leading-[1.7] text-page-on opacity-80">{{scoreSheet.meaning}}</text>
     </view>
   </bottom-sheet>
 
   <!-- ⭐ 分类选择（导航标题下拉）：全部 + 标签名录 -->
   <!-- ⭐ 与用户面板同一个 Skyline 抽屉外壳：顶部灰条可拖动关闭 -->
   <bottom-sheet show="{{catVisible}}" max-height="92vh" bind:close="onCloseCategory">
-    <view class="cat">
+    <view class="flex flex-col gap-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] pt-$tk-space-xs">
       <!-- ⭐ 搜索短句（入口先占位；搜索接口未上线时给出明确提示，不做死输入框） -->
-      <view class="cat-search">
-        <ui-icon class="cat-search-ic" name="local:search" />
-        <input class="cat-search-in" placeholder="搜索短句" placeholder-class="cat-search-ph"
+      <view class="flex items-center gap-$tk-space-sm h-76 px-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] rounded-full bg-surface">
+        <ui-icon class="text-[length:var(--tk-font-base)] text-page-on_50" name="local:search" />
+        <input class="flex-1 h-76 text-[length:var(--tk-font-sm)] text-page-on" placeholder="搜索短句" placeholder-class="text-page-on_50"
                confirm-type="search" bindconfirm="onSearchShort" />
       </view>
 
-      <view class="cat-head">
-        <text class="cat-title">分类浏览</text>
-        <text wx:if="{{category}}" class="cat-reset" bindtap="onClearCategory">全部</text>
+      <view class="flex items-center justify-between">
+        <text class="text-[length:var(--tk-font-sm)] text-page-on_50">分类浏览</text>
+        <text wx:if="{{category}}" class="text-[length:var(--tk-font-sm)] text-accent" bindtap="onClearCategory">全部</text>
       </view>
 
-      <view class="cat-body">
+      <view class="flex flex-col">
         <!-- ⭐ 12 个共鸣分类：3 列卡片（固定 emoji，不显示 count） -->
-        <view class="cat-grid">
+        <view class="flex flex-wrap gap-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">
           <view wx:for="{{cats}}" wx:key="tag" wx:for-item="c"
-                class="cat-card {{category === c.tag ? 'cat-card-on' : ''}}"
+                class="w-[calc((100%_-_40rpx)/3)] box-border flex flex-col items-center justify-center gap-$tk-space-xs py-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] rounded-md bg-surface {{category === c.tag ? 'shadow-[inset_0_0_0_2rpx_var(--tk-accent)]' : ''}}"
                 data-tag="{{c.tag}}" bindtap="onPickCategory">
-            <text class="cat-card-emoji">{{c.emoji}}</text>
-            <text class="cat-card-name">{{c.tag}}</text>
+            <text class="text-[length:calc(var(--tk-font-xl)_+_var(--tk-space-sm))] leading-[1.15]">{{c.emoji}}</text>
+            <text class="text-[length:var(--tk-font-sm)] {{category === c.tag ? 'text-accent font-semibold' : 'text-page-on'}}">{{c.tag}}</text>
           </view>
         </view>
-        <view wx:if="{{catLoading}}" class="cat-loading">正在加载分类…</view>
+        <view wx:if="{{catLoading}}" class="py-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] text-[length:var(--tk-font-sm)] text-page-on_50">正在加载分类…</view>
 
         <!-- ⭐ 其它入口 -->
-        <view class="cat-other">
-          <text class="cat-other-title">其它</text>
-          <view class="cat-link" bindtap="onOpenLeaderboard">
-            <ui-icon class="cat-link-ic" name="local:leaderboard" />
-            <text class="cat-link-t">用户排行榜</text>
-            <ui-icon class="cat-link-arrow" name="mdi:chevron-right" />
+        <view class="mt-[calc(var(--tk-space-md)_+_var(--tk-space-xs))] flex flex-col gap-$tk-space-xs">
+          <text class="text-[length:var(--tk-font-sm)] text-page-on_50 pb-$tk-space-xs">其它</text>
+          <view class="flex items-center gap-$tk-space-sm h-92 border-b-2 border-b-solid border-b-surface" bindtap="onOpenLeaderboard">
+            <ui-icon class="text-[length:var(--tk-font-lg)] text-page-on" name="local:leaderboard" />
+            <text class="flex-1 text-[length:var(--tk-font-base)] text-page-on">用户排行榜</text>
+            <ui-icon class="text-[length:var(--tk-font-base)] text-[color:var(--tk-page-on-40)]" name="mdi:chevron-right" />
           </view>
-          <view class="cat-link" bindtap="onOpenFaq">
-            <ui-icon class="cat-link-ic" name="local:info" />
-            <text class="cat-link-t">常见问题</text>
-            <ui-icon class="cat-link-arrow" name="mdi:chevron-right" />
+          <view class="flex items-center gap-$tk-space-sm h-92 border-b-2 border-b-solid border-b-surface" bindtap="onOpenFaq">
+            <ui-icon class="text-[length:var(--tk-font-lg)] text-page-on" name="local:info" />
+            <text class="flex-1 text-[length:var(--tk-font-base)] text-page-on">常见问题</text>
+            <ui-icon class="text-[length:var(--tk-font-base)] text-[color:var(--tk-page-on-40)]" name="mdi:chevron-right" />
           </view>
-          <view class="cat-link" bindtap="onOpenAbout">
-            <ui-icon class="cat-link-ic" name="local:info" />
-            <text class="cat-link-t">关于句拼</text>
-            <ui-icon class="cat-link-arrow" name="mdi:chevron-right" />
+          <view class="flex items-center gap-$tk-space-sm h-92 border-b-2 border-b-solid border-b-surface" bindtap="onOpenAbout">
+            <ui-icon class="text-[length:var(--tk-font-lg)] text-page-on" name="local:info" />
+            <text class="flex-1 text-[length:var(--tk-font-base)] text-page-on">关于句拼</text>
+            <ui-icon class="text-[length:var(--tk-font-base)] text-[color:var(--tk-page-on-40)]" name="mdi:chevron-right" />
           </view>
         </view>
       </view>

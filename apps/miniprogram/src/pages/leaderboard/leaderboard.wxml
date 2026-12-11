@@ -5,42 +5,42 @@
 
   ⚠️ 行不跳"竞技档案页"（那一页已下线）：点一行去**那个人的主页**。
 -->
-<view class="lb-page" style="padding-top:{{navTop}}px">
+<view class="min-h-screen box-border flex flex-col bg-page text-page-on" style="padding-top:{{navTop}}px">
   <nav-bar id="nav" title="排行榜" />
 
   <!-- 概要：29人参与，最高分99.9，最低分45.4，中位分60.9 -->
-  <view wx:if="{{summary}}" class="lb-summary">{{summary}}</view>
+  <view wx:if="{{summary}}" class="mx-[calc(var(--tk-space-md)_+_var(--tk-space-xs))] mt-$tk-space-xs py-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] text-center text-[length:var(--tk-font-sm)] text-page-on_50 border-t-[1rpx] border-b-[1rpx] border-solid border-[color:var(--tk-page-on-10)]">{{summary}}</view>
 
   <!-- 加载中 -->
-  <view wx:if="{{loading}}" class="lb-state">
-    <text class="lb-state-t">正在取榜单…</text>
+  <view wx:if="{{loading}}" class="flex-1 flex flex-col items-center justify-center gap-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] px-[calc(var(--tk-space-md)_+_var(--tk-space-xs))]">
+    <text class="text-[length:var(--tk-font-sm)] text-page-on_50 text-center">正在取榜单…</text>
   </view>
 
   <!-- 加载失败 -->
-  <view wx:elif="{{error}}" class="lb-state">
-    <text class="lb-state-t">{{error}}</text>
-    <view class="lb-retry" bindtap="onRetry">重试</view>
+  <view wx:elif="{{error}}" class="flex-1 flex flex-col items-center justify-center gap-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] px-[calc(var(--tk-space-md)_+_var(--tk-space-xs))]">
+    <text class="text-[length:var(--tk-font-sm)] text-page-on_50 text-center">{{error}}</text>
+    <view class="py-$tk-space-sm px-$tk-space-lg rounded-full border-2 border-solid border-current text-[length:var(--tk-font-sm)]" bindtap="onRetry">重试</view>
   </view>
 
   <!-- 一句人话都没有 -->
-  <view wx:elif="{{rows.length === 0}}" class="lb-state">
-    <text class="lb-state-t">还没有人在这句上留下成绩</text>
+  <view wx:elif="{{rows.length === 0}}" class="flex-1 flex flex-col items-center justify-center gap-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] px-[calc(var(--tk-space-md)_+_var(--tk-space-xs))]">
+    <text class="text-[length:var(--tk-font-sm)] text-page-on_50 text-center">还没有人在这句上留下成绩</text>
   </view>
 
-  <scroll-view wx:else scroll-y class="lb-list">
-    <view wx:for="{{rows}}" wx:key="rank" class="lb-row" data-u="{{item.userId}}" bindtap="onTapRow">
-      <text class="lb-rank {{item.rankCls}}">{{item.rank}}</text>
-      <image class="lb-ava" src="{{item.avatar}}" mode="aspectFill" />
-      <view class="lb-name-wrap">
-        <text class="lb-name {{item.isMe ? 'lb-name-me' : ''}}">{{item.nickname}}</text>
-        <text wx:if="{{item.isMe}}" class="lb-me">（你）</text>
+  <scroll-view wx:else scroll-y class="flex-1 min-h-0 px-[calc(var(--tk-space-md)_+var(--tk-space-xs))] box-border">
+    <view wx:for="{{rows}}" wx:key="rank" class="flex items-center gap-[calc(var(--tk-space-sm)_+var(--tk-space-xs))] h-96" data-u="{{item.userId}}" bindtap="onTapRow">
+      <text class="w-56 flex-none text-[length:var(--tk-font-base)] tabular-nums text-page-on_50 {{item.rank === 1 ? 'text-[#17C3A2]' : item.rank === 2 ? 'text-[#7B5CFF]' : item.rank === 3 ? 'text-[#EF8F1F]' : ''}}">{{item.rank}}</text>
+      <image class="w-56 h-56 rounded-full flex-none bg-[color:var(--tk-page-on-10)]" src="{{item.avatar}}" mode="aspectFill" />
+      <view class="flex-1 min-w-0 flex items-baseline gap-[6rpx]">
+        <text class="text-[length:var(--tk-font-base)] truncate {{item.isMe ? 'text-accent' : ''}}">{{item.nickname}}</text>
+        <text wx:if="{{item.isMe}}" class="text-[length:var(--tk-font-xs)] text-page-on_50 flex-none">（你）</text>
       </view>
-      <text class="lb-time">{{item.timeText}}</text>
-      <text class="lb-score {{item.scoreCls}}">{{item.scoreText}}</text>
-      <ui-icon class="lb-chev" name="mdi:chevron-right" />
+      <text class="w-[130rpx] text-right text-[length:var(--tk-font-xs)] text-page-on_50 flex-none">{{item.timeText}}</text>
+      <text class="w-96 text-right text-[length:var(--tk-font-base)] font-bold tabular-nums flex-none {{item.score >= 90 ? 'text-[#17C3A2]' : item.score >= 80 ? 'text-[#7B5CFF]' : item.score >= 60 ? 'text-accent' : 'text-page-on'}}">{{item.scoreText}}</text>
+      <ui-icon class="w-32 h-32 text-[length:var(--tk-font-base)] flex-none opacity-55" name="mdi:chevron-right" />
     </view>
   </scroll-view>
 
   <!-- 我那一句：最佳得分 / 名次 / 还差几分 -->
-  <view wx:if="{{footer}}" class="lb-foot">{{footer}}</view>
+  <view wx:if="{{footer}}" class="flex-none py-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] px-[calc(var(--tk-space-md)_+_var(--tk-space-xs))] pb-[calc(var(--tk-space-sm)_+_var(--tk-space-xs)_+_env(safe-area-inset-bottom))] text-center text-[length:var(--tk-font-sm)] text-page-on_50 border-t-[1rpx] border-t-solid border-t-[color:var(--tk-page-on-10)]">{{footer}}</view>
 </view>
