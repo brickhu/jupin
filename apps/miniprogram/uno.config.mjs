@@ -115,12 +115,6 @@ const rawTheme = {
     },
     spacing: {
       none: '0rpx',
-      // ⭐ 8rpx 网格（1 单位 = 8rpx）：数字键是单位数，`--tk-space-4` = 32rpx
-      //    命名键（xs/sm/md…）保留给存量代码；新代码优先用数字键。
-      1: '8rpx', 2: '16rpx', 3: '24rpx', 4: '32rpx', 5: '40rpx',
-      6: '48rpx', 7: '56rpx', 8: '64rpx', 9: '72rpx', 10: '80rpx',
-      11: '88rpx', 12: '96rpx', 13: '104rpx', 14: '112rpx', 15: '120rpx',
-      16: '128rpx', 17: '136rpx', 18: '144rpx', 19: '152rpx', 20: '160rpx',
       xs: '8rpx',
       sm: '16rpx',
       md: '32rpx',
@@ -131,28 +125,54 @@ const rawTheme = {
       '4xl': '128rpx',
       '5xl': '144rpx',
       '6xl': '160rpx',
+      /**
+       * ⭐ 8rpx 网格的数字键（1 单位 = 8rpx）。
+       * ⚠️ **不写独立 rpx 魔数**：一律用上面的基础变量 + calc 派生，
+       *    改刻度只改一处（用户 2026-12-12 定）。
+       */
+      1: 'var(--tk-space-xs)',
+      2: 'var(--tk-space-sm)',
+      3: 'calc(var(--tk-space-sm) + var(--tk-space-xs))',
+      4: 'var(--tk-space-md)',
+      5: 'calc(var(--tk-space-md) + var(--tk-space-xs))',
+      6: 'var(--tk-space-lg)',
+      7: 'calc(var(--tk-space-lg) + var(--tk-space-xs))',
+      8: 'var(--tk-space-xl)',
+      9: 'calc(var(--tk-space-xl) + var(--tk-space-xs))',
+      10: 'var(--tk-space-2xl)',
+      11: 'calc(var(--tk-space-2xl) + var(--tk-space-xs))',
+      12: 'var(--tk-space-3xl)',
+      13: 'calc(var(--tk-space-3xl) + var(--tk-space-xs))',
+      14: 'calc(var(--tk-space-4xl) - var(--tk-space-sm))',
+      15: 'calc(var(--tk-space-4xl) - var(--tk-space-xs))',
+      16: 'var(--tk-space-4xl)',
+      17: 'calc(var(--tk-space-5xl) - var(--tk-space-xs))',
+      18: 'var(--tk-space-5xl)',
+      19: 'calc(var(--tk-space-6xl) - var(--tk-space-xs))',
+      20: 'var(--tk-space-6xl)',
     },
     fontSize: {
       // 正文 4rpx 网格；2xs / 2xl+ 是设计稿里的大字号 / 极小字号
-      '2xs': ['20rpx', { lineHeight: '28rpx' }],
+      /* ⚠️ 扩展字号同样用基础变量 + calc 派生，不写独立 rpx */
+      '2xs': ['calc(var(--tk-font-xs) - var(--tk-space-xs) / 2)', { lineHeight: '28rpx' }],
       xs: ['24rpx', { lineHeight: '32rpx' }],
       sm: ['28rpx', { lineHeight: '36rpx' }],
       base: ['32rpx', { lineHeight: '40rpx' }],
       lg: ['36rpx', { lineHeight: '44rpx' }],
       xl: ['40rpx', { lineHeight: '48rpx' }],
-      '2xl': ['44rpx', { lineHeight: '52rpx' }],
-      '3xl': ['48rpx', { lineHeight: '56rpx' }],
-      '4xl': ['56rpx', { lineHeight: '64rpx' }],
-      '5xl': ['60rpx', { lineHeight: '68rpx' }],
-      '6xl': ['72rpx', { lineHeight: '80rpx' }],
-      '7xl': ['96rpx', { lineHeight: '104rpx' }],
+      '2xl': ['calc(var(--tk-font-xl) + var(--tk-space-xs) / 2)', { lineHeight: '52rpx' }],
+      '3xl': ['calc(var(--tk-font-xl) + var(--tk-space-xs))', { lineHeight: '56rpx' }],
+      '4xl': ['calc(var(--tk-font-xl) + var(--tk-space-sm))', { lineHeight: '64rpx' }],
+      '5xl': ['calc(var(--tk-font-xl) + var(--tk-space-sm) + var(--tk-space-xs) / 2)', { lineHeight: '68rpx' }],
+      '6xl': ['calc(var(--tk-font-xl) + var(--tk-space-md))', { lineHeight: '80rpx' }],
+      '7xl': ['calc(var(--tk-font-base) * 3)', { lineHeight: '104rpx' }],
     },
     borderRadius: {
       none: '0rpx',
       sm: '8rpx',
       md: '20rpx',
       lg: '32rpx',
-      xl: '40rpx',
+      xl: 'calc(var(--tk-radius-md) * 2)',
       full: '9999rpx',
     },
   }

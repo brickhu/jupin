@@ -86,11 +86,17 @@ describe('生成的 WXSS 满足小程序约束', () => {
     expect(css).not.toMatch(/\\[[\]]/) // 没有 \[ 或 \]
   })
 
-  it('间距刻度是 rpx 且 1 单位 = 8rpx（与现有手写 WXSS 同刻度）', async () => {
+  it('间距刻度：基础变量仍是 rpx，扩展值用基础变量 + calc 派生', async () => {
     const { css } = await gen('<view class="p-4 gap-2 mt-3 rounded-3">')
-    expect(css).toContain('padding:32rpx')
-    expect(css).toContain('gap:16rpx')
-    expect(css).toContain('margin-top:24rpx')
+    // 基础刻度（用户的变量）
+    expect(css).toContain('--tk-space-xs:8rpx')
+    expect(css).toContain('--tk-space-sm:16rpx')
+    expect(css).toContain('--tk-space-md:32rpx')
+    // 工具类直接吃基础变量；扩展键由 calc 派生，不再写独立 rpx 魔数
+    expect(css).toContain('padding:var(--tk-space-md)')
+    expect(css).toContain('gap:var(--tk-space-sm)')
+    expect(css).toContain('margin-top:calc(var(--tk-space-sm) + var(--tk-space-xs))')
+    expect(css).toContain('--tk-space-3:calc(var(--tk-space-sm) + var(--tk-space-xs))')
     expect(css).toContain('border-radius:24rpx')
   })
 
