@@ -35,7 +35,7 @@
 }
 
 .bo-text {
-  margin-top: 24rpx;
-  font-size: 26rpx;
+  margin-top: var(--tk-space-3, 24rpx);
+  font-size: var(--tk-font-sm, 28rpx);
   color: var(--tk-neutral-450, #9A9AA2);
 }

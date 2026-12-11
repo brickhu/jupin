@@ -16,7 +16,7 @@
  *    ⚠️ Skyline 的 scroll-view（type="list"）上 padding 不可靠：写在那里卡片照样贴边。
  */
 .sl-pad {
-  padding: 0 24rpx;
+  padding: 0 var(--tk-space-3, 24rpx);
   box-sizing: border-box;
 }
 
@@ -28,6 +28,6 @@
  *    上一行仍然生效（不是"整条内边距消失"）。
  */
 .sl-foot {
-  padding: 24rpx 0;
-  padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
+  padding: var(--tk-space-3, 24rpx) 0;
+  padding-bottom: calc(var(--tk-space-3, 24rpx) + env(safe-area-inset-bottom));
 }

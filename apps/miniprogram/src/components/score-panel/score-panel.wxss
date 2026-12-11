@@ -18,7 +18,7 @@
 
 /* 波形 = 5 根矩形（稿 2 宽 · 高 8/16/24/16/8 · gap2） */
 .sp-wave { display: flex; align-items: center; gap: 4rpx; height: 48rpx; }
-.sp-bar { width: 4rpx; border-radius: 2rpx; background: var(--tk-page-on, #131311); }
+.sp-bar { width: 4rpx; border-radius: var(--tk-radius-sm, 8rpx); background: var(--tk-page-on, #131311); }
 
 /* 稿 20px/400 · success */
 .sp-score {
@@ -30,17 +30,17 @@
 
 /* ② 句子（稿 20px/400 · ink）；点它是"看完整明细"的入口 */
 .sp-sentence {
-  margin-top: 36rpx;
+  margin-top: var(--tk-space-5, 40rpx);
   color: var(--tk-page-on, #131311);
 }
 
 /* ③ 五个分项色块（稿 57×54 · gap12 · r8 · pad8 · 上标签 12px 下分数 14px） */
-.sp-parts { display: flex; gap: 24rpx; margin-top: 40rpx; }
+.sp-parts { display: flex; gap: var(--tk-space-3, 24rpx); margin-top: var(--tk-space-5, 40rpx); }
 .sp-part {
   flex: 1;
   height: 108rpx;
   padding: var(--tk-space-sm, 16rpx);
-  border-radius: 16rpx;
+  border-radius: var(--tk-radius-md, 20rpx);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -58,10 +58,10 @@
 
 /* ④ 战绩胶囊（稿 331×40 · 实心 ink · r36）—— ⭐ 它就是「确认」这一步 */
 .sp-record {
-  margin-top: 42rpx;
+  margin-top: var(--tk-space-5, 40rpx);
   height: 80rpx;
-  padding: 0 24rpx;
-  border-radius: 72rpx;
+  padding: 0 var(--tk-space-3, 24rpx);
+  border-radius: var(--tk-radius-xl, 40rpx);
   background: var(--tk-primary, #2b142c);
   display: flex;
   align-items: center;

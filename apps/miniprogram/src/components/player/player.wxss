@@ -53,7 +53,7 @@
   /* ⚠️ 顶部留白不写死：由内联 padding-top 按字号给（字大留白大、字小留白小）
      ⚠️ 底部必须**让开底部 dock**（bar 104rpx + meta ≈ 80rpx + 底距 40rpx ≈ 224rpx），
         180rpx 会让操作行被胶囊压住 */
-  padding: 0 56rpx 260rpx;
+  padding: 0 var(--tk-space-7, 56rpx) 260rpx;
   box-sizing: border-box;
 }
 /* 英文正文：逐词渲染（点词查释义），衬线体；词间靠 margin（<text> 会吃掉尾随空格） */
@@ -68,13 +68,13 @@
  *    只在 loading 屏出现；此时滑屏是**放开**的（用户能滑走）。
  */
 .sl-load-err {
-  font-size: 30rpx;
+  font-size: var(--tk-font-base, 32rpx);
   opacity: 0.7;
-  margin-bottom: 24rpx;
+  margin-bottom: var(--tk-space-3, 24rpx);
 }
 .sl-load-retry {
   padding: var(--tk-space-sm, 16rpx) var(--tk-space-lg, 48rpx);
-  border-radius: 999rpx;
+  border-radius: var(--tk-radius-full, 9999rpx);
   border: 2rpx solid currentColor;
   font-size: var(--tk-font-sm, 28rpx);
 }
@@ -92,7 +92,7 @@
 .sl-load-spin {
   width: 44rpx;
   height: 44rpx;
-  border-radius: 999rpx;
+  border-radius: var(--tk-radius-full, 9999rpx);
   border: 3rpx solid currentColor;
   border-top-color: transparent;
   opacity: 0.5;
@@ -167,7 +167,7 @@
   /* ⭐ 标点统一压到 50% 透明度（用户 2026-12-01 定）—— 让文字先被看到 */
   opacity: 0.5;
 }
-.sl-trans { margin-top: 40rpx; font-size: var(--tk-font-sm, 28rpx); line-height: 1.7; opacity: 0.66; }
+.sl-trans { margin-top: var(--tk-space-5, 40rpx); font-size: var(--tk-font-sm, 28rpx); line-height: 1.7; opacity: 0.66; }
 /* ⭐ 译文下面那排动作（播放原声 / 收藏 / 详情 / 分享）
  *    四个都是 <button>（分享必须带 open-type="share"）—— 所以统一在这里把这套
  *    原生按钮的默认样式压掉：块级宽度 / 14px 内边距 / auto 外边距 / 2.55 行高 / ::after 边框。
@@ -235,14 +235,14 @@
  */
 .cta {
   height: 104rpx;
-  border-radius: 999rpx;
+  border-radius: var(--tk-radius-full, 9999rpx);
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12rpx;
+  gap: var(--tk-space-2, 16rpx);
 }
 .cta-ic { font-size: var(--tk-font-lg, 36rpx); }
-.cta-t { font-size: 30rpx; font-weight: 500; }
+.cta-t { font-size: var(--tk-font-base, 32rpx); font-weight: 500; }
 
 /*
  * 已参与横条 —— 尺寸照 Figma 「6.pages/index/joined」的 Frame 23（1px = 2rpx）：
@@ -254,7 +254,7 @@
 .bar {
   /* ⭐ 与底部 CTA 同高（.cta 是 104rpx）——两个按钮换着出现，高度必须一致 */
   height: 104rpx;
-  border-radius: 999rpx;
+  border-radius: var(--tk-radius-full, 9999rpx);
   /* ⭐ 镂空：透明底 + 前景色描边（currentColor = 句子 fg，见 .dock 上的内联 style） */
   border: 2rpx solid currentColor;
   background: transparent;
@@ -262,11 +262,11 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 24rpx;
+  padding: 0 var(--tk-space-3, 24rpx);
 }
 .bar-left { display: flex; align-items: center; gap: var(--tk-space-sm, 16rpx); }
 /* ⭐ 左侧完成图标：直接用 <checked>，颜色跟随前景色（不再画绿底圆） */
-.bar-check-ic { font-size: 48rpx; color: inherit; }
+.bar-check-ic { font-size: var(--tk-font-3xl, 48rpx); color: inherit; }
 .bar-left { display: flex; align-items: center; gap: 0; }
 .bar-label { margin-left: var(--tk-space-sm, 16rpx); font-size: var(--tk-font-sm, 28rpx); opacity: 0.5; }
 .bar-score { margin-left: 0; font-size: var(--tk-font-sm, 28rpx); font-weight: 700; color: inherit; }
@@ -337,7 +337,7 @@
 /* ⭐ 操作按钮下方：难度 + 参与人数 */
 /* ⭐ 译文下面一行：左 = 头像堆叠 + 「N人读」+ ›；右 = 收藏 / 分享 */
 .sl-foot {
-  margin-top: 20rpx;
+  margin-top: var(--tk-space-3, 24rpx);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -378,9 +378,9 @@
   width: 32rpx;
   height: 32rpx;
   flex: none;
-  border-radius: 999rpx;
+  border-radius: var(--tk-radius-full, 9999rpx);
   /** 头像之间 -6px（= -12rpx），负重叠 */
-  margin-left: -12rpx;
+  margin-left: calc(-1 * var(--tk-space-2, 16rpx));
   border: 2rpx solid rgba(255, 255, 255, 0.35);
   overflow: hidden;
   background: rgba(255, 255, 255, 0.08);
@@ -570,7 +570,7 @@
 .rc-head-in {
   display: flex;
   align-items: center;
-  gap: 12rpx;
+  gap: var(--tk-space-2, 16rpx);
   color: var(--tk-page-on, #131311);
   /* ⭐ 波形+时长是「播放/暂停我的录音」的按钮：外层整行仍穿透，只有这块接管点击 */
   pointer-events: auto;
@@ -578,7 +578,7 @@
 /* ⭐ 录音中的红点：16px（750 设计宽下 1px = 2rpx ⇒ 32rpx） */
 .rc-dot {
   width: 32rpx; height: 32rpx;
-  border-radius: 999rpx;
+  border-radius: var(--tk-radius-full, 9999rpx);
   background: var(--tk-record-red, #EF4444);
   /**
    * ⭐ **录音中的呼吸**（用户 2026-12-06）：让"正在录"有持续的生命感。
@@ -594,7 +594,7 @@
   50% { opacity: 1; transform: scale(1); }
 }
 .rc-wav { display: flex; align-items: center; gap: 4rpx; height: 36rpx; }
-.rc-wbar { width: 4rpx; border-radius: 2rpx; background: currentColor; }
+.rc-wbar { width: 4rpx; border-radius: var(--tk-radius-sm, 8rpx); background: currentColor; }
 /* ⭐ 录音计时：12px（24rpx），与录音条里的时长数字统一 */
 .rc-time { font-size: var(--tk-font-xs, 24rpx); font-variant-numeric: tabular-nums; }
 .rc-bottom {
@@ -628,7 +628,7 @@
    */
   display: block;
   min-height: 32rpx;
-  margin-top: 24rpx;
+  margin-top: var(--tk-space-3, 24rpx);
   font-size: var(--tk-font-xs, 24rpx);
   line-height: 32rpx;
   opacity: 0.5;
@@ -644,23 +644,23 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12rpx;
-  font-size: 30rpx;
+  gap: var(--tk-space-2, 16rpx);
+  font-size: var(--tk-font-base, 32rpx);
   font-weight: 500;
 }
 .rc-stop-ic { width: 32rpx; height: 32rpx; font-size: var(--tk-font-base, 32rpx); line-height: 32rpx; }
 /* ② 已录：× + 提交 */
-.rc-row { width: 100%; display: flex; align-items: center; gap: 24rpx; }
+.rc-row { width: 100%; display: flex; align-items: center; gap: var(--tk-space-3, 24rpx); }
 .rc-del {
   width: var(--dock-h, 104rpx); height: var(--dock-h, 104rpx);
-  border-radius: 999rpx;
+  border-radius: var(--tk-radius-full, 9999rpx);
   border: 2rpx solid currentColor;
   display: flex; align-items: center; justify-content: center;
   flex: none;
 }
 .rc-redo {
   width: var(--dock-h, 104rpx); height: var(--dock-h, 104rpx);
-  border-radius: 999rpx;
+  border-radius: var(--tk-radius-full, 9999rpx);
   border: 2rpx solid currentColor;
   display: flex; align-items: center; justify-content: center;
   flex: none;
@@ -674,8 +674,8 @@
   background: var(--tk-record-green, #2FBF71);
   color: var(--tk-record-on, #FFFFFF);
   display: flex; align-items: center; justify-content: center;
-  gap: 12rpx;
-  font-size: 30rpx;
+  gap: var(--tk-space-2, 16rpx);
+  font-size: var(--tk-font-base, 32rpx);
   font-weight: 500;
 }
 .rc-submit-ic { width: 32rpx; height: 32rpx; font-size: var(--tk-font-base, 32rpx); line-height: 32rpx; }
@@ -687,12 +687,12 @@
   background: rgba(47, 191, 113, 0.18);
   color: var(--tk-record-green-text, #1F8F52);
   display: flex; align-items: center; justify-content: center;
-  gap: 12rpx;
+  gap: var(--tk-space-2, 16rpx);
   font-size: var(--tk-font-sm, 28rpx);
 }
 .rc-check-ic { font-size: var(--tk-font-base, 32rpx); }
 /* ④ 出分：灰卡 + 四维 + 按钮 */
-.rc-rank { margin-top: var(--tk-space-sm, 16rpx); font-size: 22rpx; opacity: 0.55; }
+.rc-rank { margin-top: var(--tk-space-sm, 16rpx); font-size: var(--tk-font-xs, 24rpx); opacity: 0.55; }
 @keyframes sl-scan {
   /**
    * ⚠️⚠️ mask-position 的百分比是相对 **(容器宽 − 蒙版宽)** 算的：
@@ -718,14 +718,14 @@
 .rc-spin { animation: rc-spin 0.9s linear infinite; }
 @keyframes rc-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 .rc-confirm {
-  margin-top: 20rpx;
+  margin-top: var(--tk-space-3, 24rpx);
   width: 100%;
   height: 96rpx;
   border-radius: var(--tk-radius-full, 9999rpx);
   background: var(--tk-primary, #2b142c);
   color: var(--tk-primary-on, #ffffff);
   display: flex; align-items: center; justify-content: center;
-  font-size: 30rpx;
+  font-size: var(--tk-font-base, 32rpx);
   font-weight: 500;
 }
 .sl-words-dim {
@@ -770,7 +770,7 @@
 /* 「待确认测评」胶囊：与最佳战绩胶囊同尺寸，左 AI 图标 + 右空心勾 */
 .bar-pending { box-sizing: border-box; }
 /* 已参与：胶囊 + 右侧圆形重录按钮 */
-.dock-joined { display: flex; align-items: center; gap: 24rpx; }
+.dock-joined { display: flex; align-items: center; gap: var(--tk-space-3, 24rpx); }
 .dock-joined .bar { flex: 1; }
 .dock-mic {
   /* 与左侧胶囊同高（.bar 是 104rpx） */
@@ -788,7 +788,7 @@
   flex: none;
 }
 .dock-mic-ic { width: 40rpx; height: 40rpx; font-size: var(--tk-font-xl, 40rpx); line-height: 40rpx; }
-.bar-pending-ic { width: 44rpx; height: 44rpx; font-size: 44rpx; flex: none; }
+.bar-pending-ic { width: 44rpx; height: 44rpx; font-size: var(--tk-font-2xl, 44rpx); flex: none; }
 .bar-pending-check { width: 40rpx; height: 40rpx; font-size: var(--tk-font-xl, 40rpx); flex: none; }
 /* 底部按钮状态未就绪时的骨架：圆角条 + 渐变扫过（不依赖 mask） */
 .dock-skeleton {
@@ -834,8 +834,8 @@
 .rc-tip {
   display: flex;
   align-items: flex-start;
-  gap: 12rpx;
-  margin-top: 24rpx;
+  gap: var(--tk-space-2, 16rpx);
+  margin-top: var(--tk-space-3, 24rpx);
   padding: 0 4rpx;
 }
 .rc-tip-emoji { font-size: var(--tk-font-xl, 40rpx); line-height: 56rpx; flex: none; }
@@ -851,7 +851,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--tk-space-sm, 16rpx);
-  margin-bottom: 24rpx;
+  margin-bottom: var(--tk-space-3, 24rpx);
   font-variant-numeric: tabular-nums;
 }
 .rc-compare-best { display: flex; align-items: center; gap: var(--tk-space-xs, 8rpx); }
@@ -877,14 +877,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12rpx;
+  gap: var(--tk-space-2, 16rpx);
   font-size: var(--tk-font-sm, 28rpx);
 }
 .rc-confirm-busy { opacity: 0.7; }
 .rc-confirm-spin { font-size: var(--tk-font-base, 32rpx); animation: rc-spin 0.9s linear infinite; }
 .rc-confirm-note {
   display: block;
-  margin-top: 24rpx;
+  margin-top: var(--tk-space-3, 24rpx);
   font-size: var(--tk-font-xs, 24rpx);
   line-height: 32rpx;
   text-align: center;
@@ -896,7 +896,7 @@
   display: block;
   /* ⚠️ 与 .rc-hint 用同一组尺寸：切状态时按钮不跳位（含空文本占位） */
   min-height: 32rpx;
-  margin-top: 24rpx;
+  margin-top: var(--tk-space-3, 24rpx);
   text-align: center;
   /* ⚠️ 字号不在这里写：与「N人读」共用同一条规则（见文件上方 .sl-people-t, .dock-hint） */
   line-height: 32rpx;
@@ -912,19 +912,19 @@
 }
 .end-body {
   width: 100%;
-  padding: 0 56rpx;
+  padding: 0 var(--tk-space-7, 56rpx);
   display: flex;
   flex-direction: column;
   align-items: center;
 }
 .end-title {
   font-family: 'JupinSerif', Georgia, serif;
-  font-size: 56rpx;
+  font-size: var(--tk-font-4xl, 56rpx);
   font-weight: 400;
 }
 .end-sub {
   margin-top: var(--tk-space-sm, 16rpx);
-  font-size: 26rpx;
+  font-size: var(--tk-font-sm, 28rpx);
   opacity: 0.5;
 }
 .end-tags {
@@ -932,19 +932,19 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 20rpx;
+  gap: var(--tk-space-3, 24rpx);
 }
 .end-tag {
-  padding: 14rpx 28rpx;
-  border-radius: 999rpx;
+  padding: var(--tk-space-2, 16rpx) var(--tk-space-4, 32rpx);
+  border-radius: var(--tk-radius-full, 9999rpx);
   border: 2rpx solid currentColor;
-  font-size: 26rpx;
+  font-size: var(--tk-font-sm, 28rpx);
   opacity: 0.75;
   display: flex;
   align-items: center;
   gap: var(--tk-space-xs, 8rpx);
 }
-.end-tag-n { font-size: 22rpx; opacity: 0.5; }
+.end-tag-n { font-size: var(--tk-font-xs, 24rpx); opacity: 0.5; }
 /*
  * ⭐ 原声加载失败条：浮在底部按钮区上方。
  * ⚠️ 不要用 fixed 铺满 —— 句子要照常可见、可读。
@@ -957,14 +957,14 @@
   z-index: 96;
   display: flex;
   align-items: center;
-  gap: 12rpx;
-  padding: var(--tk-space-sm, 16rpx) 24rpx;
+  gap: var(--tk-space-2, 16rpx);
+  padding: var(--tk-space-sm, 16rpx) var(--tk-space-3, 24rpx);
   border-radius: var(--tk-radius-md, 20rpx);
   background: rgba(19, 19, 17, 0.86);
   color: var(--tk-on-dark, #FFFFFF);
 }
 .audio-fail-t { font-size: var(--tk-font-xs, 24rpx); font-weight: 500; }
-.audio-fail-d { flex: 1; font-size: 20rpx; opacity: 0.7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.audio-fail-d { flex: 1; font-size: var(--tk-font-2xs, 20rpx); opacity: 0.7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .audio-fail-btn { font-size: var(--tk-font-xs, 24rpx); font-weight: 600; text-decoration: underline; }
 /*
  * ⭐⭐ 分数滚动（纯 CSS，用户 2026-12-06）。
@@ -1023,10 +1023,10 @@
   background: var(--tk-page);
 }
 .state-t { font-size: var(--tk-font-sm, 28rpx); color: var(--tk-page-on-65, rgba(19, 19, 17, 0.65)); }
-.state-link { font-size: 26rpx; color: var(--tk-accent, #ef7203); }
+.state-link { font-size: var(--tk-font-sm, 28rpx); color: var(--tk-accent, #ef7203); }
 .state-btn {
   padding: var(--tk-space-sm, 16rpx) var(--tk-space-lg, 48rpx);
-  border-radius: 999rpx;
+  border-radius: var(--tk-radius-full, 9999rpx);
   background: var(--tk-primary, #2b142c);
   color: var(--tk-primary-on, #ffffff);
   font-size: var(--tk-font-sm, 28rpx);
@@ -1036,23 +1036,23 @@
 .swipe-block { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 91; background: transparent; }
 
 /* ── checked / pb 态点词抽屉 ── */
-.cws { padding: var(--tk-space-xs, 8rpx) 0 40rpx; display: flex; flex-direction: column; gap: 24rpx; }
+.cws { padding: var(--tk-space-xs, 8rpx) 0 var(--tk-space-5, 40rpx); display: flex; flex-direction: column; gap: var(--tk-space-3, 24rpx); }
 .cws-head { display: flex; align-items: baseline; gap: var(--tk-space-sm, 16rpx); }
 .cws-word {
   font-family: 'JupinSerif', Georgia, 'Times New Roman', 'Songti SC', serif;
-  font-size: 56rpx;
+  font-size: var(--tk-font-4xl, 56rpx);
   color: var(--tk-page-on, #131311);
 }
 .cws-ipa { font-family: 'JupinSerif', Georgia, serif; font-size: var(--tk-font-sm, 28rpx); color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5)); }
-.cws-row { display: flex; align-items: baseline; gap: 20rpx; }
-.cws-score { font-size: 72rpx; font-weight: 400; color: var(--tk-page-on, #131311); }
+.cws-row { display: flex; align-items: baseline; gap: var(--tk-space-3, 24rpx); }
+.cws-score { font-size: var(--tk-font-6xl, 72rpx); font-weight: 400; color: var(--tk-page-on, #131311); }
 .cws-score-ok { color: var(--tk-success, #21B99B); }
 .cws-score-warn { color: var(--tk-score-warn, #F59E0B); }
 .cws-score-bad { color: var(--tk-score-warn, #F59E0B); }
 .cws-dp { font-size: var(--tk-font-sm, 28rpx); color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5)); }
 .cws-stress {
-  font-size: 22rpx;
-  padding: 4rpx 14rpx;
+  font-size: var(--tk-font-xs, 24rpx);
+  padding: 4rpx var(--tk-space-2, 16rpx);
   border-radius: var(--tk-radius-full, 9999rpx);
   color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5));
   border: 2rpx solid var(--tk-line, rgba(19, 19, 17, 0.12));
@@ -1064,7 +1064,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12rpx;
+  gap: var(--tk-space-2, 16rpx);
   margin-top: var(--tk-space-sm, 16rpx);
 }
 .cws-phones-label {
@@ -1072,14 +1072,14 @@
   color: var(--tk-page-on-65, rgba(19, 19, 17, 0.65));
 }
 .cws-phone {
-  font-size: 26rpx;
+  font-size: var(--tk-font-sm, 28rpx);
   color: var(--tk-warning, #fbcA58);
   font-weight: 600;
 }
 .cws-actions {
   display: flex;
   gap: var(--tk-space-sm, 16rpx);
-  margin-top: 20rpx;
+  margin-top: var(--tk-space-3, 24rpx);
 }
 
 

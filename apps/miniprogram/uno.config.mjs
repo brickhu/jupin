@@ -144,6 +144,12 @@ const rawTheme = {
     },
     spacing: {
       none: '0rpx',
+      // ⭐ 8rpx 网格（1 单位 = 8rpx）：数字键是单位数，`--tk-space-4` = 32rpx
+      //    命名键（xs/sm/md…）保留给存量代码；新代码优先用数字键。
+      1: '8rpx', 2: '16rpx', 3: '24rpx', 4: '32rpx', 5: '40rpx',
+      6: '48rpx', 7: '56rpx', 8: '64rpx', 9: '72rpx', 10: '80rpx',
+      11: '88rpx', 12: '96rpx', 13: '104rpx', 14: '112rpx', 15: '120rpx',
+      16: '128rpx', 17: '136rpx', 18: '144rpx', 19: '152rpx', 20: '160rpx',
       xs: '8rpx',
       sm: '16rpx',
       md: '32rpx',
@@ -156,17 +162,26 @@ const rawTheme = {
       '6xl': '160rpx',
     },
     fontSize: {
+      // 正文 4rpx 网格；2xs / 2xl+ 是设计稿里的大字号 / 极小字号
+      '2xs': ['20rpx', { lineHeight: '28rpx' }],
       xs: ['24rpx', { lineHeight: '32rpx' }],
       sm: ['28rpx', { lineHeight: '36rpx' }],
       base: ['32rpx', { lineHeight: '40rpx' }],
       lg: ['36rpx', { lineHeight: '44rpx' }],
       xl: ['40rpx', { lineHeight: '48rpx' }],
+      '2xl': ['44rpx', { lineHeight: '52rpx' }],
+      '3xl': ['48rpx', { lineHeight: '56rpx' }],
+      '4xl': ['56rpx', { lineHeight: '64rpx' }],
+      '5xl': ['60rpx', { lineHeight: '68rpx' }],
+      '6xl': ['72rpx', { lineHeight: '80rpx' }],
+      '7xl': ['96rpx', { lineHeight: '104rpx' }],
     },
     borderRadius: {
       none: '0rpx',
       sm: '8rpx',
       md: '20rpx',
       lg: '32rpx',
+      xl: '40rpx',
       full: '9999rpx',
     },
   }

@@ -10,10 +10,10 @@
 
 /* 概要一行：上下各一道细线（与设计稿一致） */
 .lb-summary {
-  margin: var(--tk-space-xs, 8rpx) 40rpx 0;
-  padding: 26rpx 0;
+  margin: var(--tk-space-xs, 8rpx) var(--tk-space-5, 40rpx) 0;
+  padding: var(--tk-space-3, 24rpx) 0;
   text-align: center;
-  font-size: 26rpx;
+  font-size: var(--tk-font-sm, 28rpx);
   color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5));
   border-top: 1rpx solid var(--tk-page-on-10, rgba(19, 19, 17, 0.1));
   border-bottom: 1rpx solid var(--tk-page-on-10, rgba(19, 19, 17, 0.1));
@@ -23,14 +23,14 @@
 .lb-list {
   flex: 1;
   min-height: 0;
-  padding: 0 40rpx;
+  padding: 0 var(--tk-space-5, 40rpx);
   box-sizing: border-box;
 }
 
 .lb-row {
   display: flex;
   align-items: center;
-  gap: 20rpx;
+  gap: var(--tk-space-3, 24rpx);
   height: 96rpx;
 }
 
@@ -38,7 +38,7 @@
 .lb-rank {
   width: 56rpx;
   flex: none;
-  font-size: 30rpx;
+  font-size: var(--tk-font-base, 32rpx);
   font-variant-numeric: tabular-nums;
   color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5));
 }
@@ -49,14 +49,14 @@
 .lb-ava {
   width: 56rpx;
   height: 56rpx;
-  border-radius: 999rpx;
+  border-radius: var(--tk-radius-full, 9999rpx);
   flex: none;
   background: var(--tk-page-on-10, rgba(19, 19, 17, 0.1));
 }
 
 .lb-name-wrap { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 6rpx; }
 .lb-name {
-  font-size: 30rpx;
+  font-size: var(--tk-font-base, 32rpx);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -77,7 +77,7 @@
 .lb-score {
   width: 96rpx;
   text-align: right;
-  font-size: 30rpx;
+  font-size: var(--tk-font-base, 32rpx);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   flex: none;
@@ -92,9 +92,9 @@
 /* 我那一句（固定在底部，与列表分开） */
 .lb-foot {
   flex: none;
-  padding: 26rpx 40rpx calc(26rpx + env(safe-area-inset-bottom));
+  padding: var(--tk-space-3, 24rpx) var(--tk-space-5, 40rpx) calc(var(--tk-space-3, 24rpx) + env(safe-area-inset-bottom));
   text-align: center;
-  font-size: 26rpx;
+  font-size: var(--tk-font-sm, 28rpx);
   color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5));
   border-top: 1rpx solid var(--tk-page-on-10, rgba(19, 19, 17, 0.1));
 }
@@ -105,13 +105,13 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 24rpx;
-  padding: 0 40rpx;
+  gap: var(--tk-space-3, 24rpx);
+  padding: 0 var(--tk-space-5, 40rpx);
 }
 .lb-state-t { font-size: var(--tk-font-sm, 28rpx); color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5)); text-align: center; }
 .lb-retry {
   padding: var(--tk-space-sm, 16rpx) var(--tk-space-lg, 48rpx);
-  border-radius: 999rpx;
+  border-radius: var(--tk-radius-full, 9999rpx);
   border: 2rpx solid currentColor;
   font-size: var(--tk-font-sm, 28rpx);
 }

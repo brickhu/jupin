@@ -62,7 +62,7 @@
   display: flex;
   align-items: center;
   flex-shrink: 0;
-  padding-left: 24rpx;
+  padding-left: var(--tk-space-3, 24rpx);
   box-sizing: border-box;
 }
 
@@ -143,8 +143,8 @@
   align-items: center;
   justify-content: center;
   height: 60rpx;
-  padding: 0 24rpx;
-  border-radius: 999rpx;
+  padding: 0 var(--tk-space-3, 24rpx);
+  border-radius: var(--tk-radius-full, 9999rpx);
   /**
    * ⭐ **outline 风格**（用户 2026-12-08）：底 = 主题背景色、边框与文字 = 主题文字色。
    *    具体颜色由模板内联 style 下发（loginStyle，跟 fg / bg 走）；
@@ -161,7 +161,7 @@
 /* ⚠️ 字号是按"图标自带留白"定的：图标是 1em 的盒子、墨水在里面（mask 按 viewBox 撑满），
    home 只占约 83%、chevron 只占 50% —— 值按视觉高度反推，不是随手加的 */
 .nv-glyph {
-  font-size: 38rpx;
+  font-size: var(--tk-font-xl, 40rpx);
   line-height: 1;
   /** ⭐ 跟随导航前景（首页 = 句子主题色；其它页面 = 根节点的默认前景） */
   color: inherit;
@@ -169,7 +169,7 @@
 }
 
 .nv-glyph-back {
-  font-size: 42rpx;
+  font-size: var(--tk-font-2xl, 44rpx);
   /** ⭐ 同上：跟随导航前景 */
   color: inherit;
   opacity: 0.6;
@@ -253,7 +253,7 @@
   /** ⚠️ 与数字（24rpx）做**光学匹配**：图标 1em，26rpx 在视觉上正好托住 24rpx 的字 */
   width: 26rpx;
   height: 26rpx;
-  font-size: 26rpx;
+  font-size: var(--tk-font-sm, 28rpx);
   flex: none;
   color: var(--tk-neutral-500, #9C9C9C);
   transition: color 220ms ease;

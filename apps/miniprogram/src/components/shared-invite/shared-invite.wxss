@@ -6,7 +6,7 @@
 .si {
   display: flex;
   flex-direction: column;
-  gap: 24rpx;
+  gap: var(--tk-space-3, 24rpx);
   padding: var(--tk-space-xs, 8rpx) var(--tk-space-xs, 8rpx) 4rpx;
 }
 
@@ -24,7 +24,7 @@
 .si-ava {
   width: 84rpx;
   height: 84rpx;
-  border-radius: 999rpx;
+  border-radius: var(--tk-radius-full, 9999rpx);
   flex: none;
   background: var(--tk-surface, #f6f6f6);
 }
@@ -34,11 +34,11 @@
   justify-content: center;
   background: var(--tk-success, #21B99B);
   color: var(--tk-success-on, #FFFFFF);
-  font-size: 34rpx;
+  font-size: var(--tk-font-lg, 36rpx);
   font-weight: 600;
 }
 .si-name {
-  font-size: 30rpx;
+  font-size: var(--tk-font-base, 32rpx);
   color: var(--tk-page-on, #131311);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -50,7 +50,7 @@
 .si-voice {
   width: 64rpx;
   height: 64rpx;
-  border-radius: 999rpx;
+  border-radius: var(--tk-radius-full, 9999rpx);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -58,7 +58,7 @@
   flex: none;
 }
 .si-voice-ic {
-  font-size: 34rpx;
+  font-size: var(--tk-font-lg, 36rpx);
   color: var(--tk-page-on, #131311);
   opacity: 0.75;
 }
@@ -73,7 +73,7 @@
 .si-word { color: inherit; }
 
 .si-trans {
-  font-size: 25rpx;
+  font-size: var(--tk-font-xs, 24rpx);
   line-height: 1.55;
   color: var(--tk-page-on-65, rgba(19, 19, 17, 0.65));
 }
@@ -82,13 +82,13 @@
 .si-stats {
   display: flex;
   align-items: center;
-  gap: 24rpx;
-  padding: 24rpx;
+  gap: var(--tk-space-3, 24rpx);
+  padding: var(--tk-space-3, 24rpx);
   border-radius: var(--tk-radius-md, 20rpx);
   background: var(--tk-surface, #f6f6f6);
 }
 .si-score {
-  font-size: 60rpx;
+  font-size: var(--tk-font-5xl, 60rpx);
   line-height: 1;
   font-weight: 500;
   color: var(--tk-success, #21B99B);
@@ -99,16 +99,16 @@
   flex: 1;
   display: flex;
   flex-wrap: wrap;
-  gap: 14rpx 20rpx;
+  gap: var(--tk-space-2, 16rpx) var(--tk-space-3, 24rpx);
 }
 .si-dim {
   width: calc(50% - 10rpx);
   display: flex;
   align-items: center;
-  gap: 12rpx;
+  gap: var(--tk-space-2, 16rpx);
 }
 .si-dim-t {
-  font-size: 22rpx;
+  font-size: var(--tk-font-xs, 24rpx);
   color: var(--tk-page-on-65, rgba(19, 19, 17, 0.65));
   flex: none;
   width: 64rpx;
@@ -116,19 +116,19 @@
 .si-bar {
   flex: 1;
   height: 12rpx;
-  border-radius: 999rpx;
+  border-radius: var(--tk-radius-full, 9999rpx);
   background: rgba(19, 19, 17, 0.08);
   overflow: hidden;
 }
 .si-bar-in {
   height: 100%;
-  border-radius: 999rpx;
+  border-radius: var(--tk-radius-full, 9999rpx);
   background: var(--tk-accent, #ef7203);
 }
 
 .si-actions {
   display: flex;
-  gap: 20rpx;
+  gap: var(--tk-space-3, 24rpx);
   margin-top: var(--tk-space-xs, 8rpx);
 }
 .si-act {

@@ -16,7 +16,7 @@
   align-items: center;
   justify-content: space-between;
   height: 112rpx;
-  padding: 0 28rpx;
+  padding: 0 var(--tk-space-4, 32rpx);
 }
 
 .pf-label {
@@ -27,7 +27,7 @@
 .pf-line {
   height: 1rpx;
   background: var(--tk-neutral-100, #F0F0F0);
-  margin-left: 28rpx;
+  margin-left: var(--tk-space-4, 32rpx);
 }
 
 /**
@@ -68,9 +68,9 @@
 /* 昵称输入：占满标签右边的全部宽度，文字**靠右** —— 与上一行那个 ＋ 对齐成一列 */
 .pf-input {
   flex: 1;
-  margin-left: 24rpx;
+  margin-left: var(--tk-space-3, 24rpx);
   height: 88rpx;
-  font-size: 30rpx;
+  font-size: var(--tk-font-base, 32rpx);
   color: var(--tk-neutral-900, #111111);
   text-align: right;
 }
@@ -81,13 +81,13 @@
 /* 性别 picker：占满标签右边，文字靠右 —— 与昵称那一行对齐成一列 */
 .pf-picker {
   flex: 1;
-  margin-left: 24rpx;
+  margin-left: var(--tk-space-3, 24rpx);
 }
 
 .pf-pick {
   height: 88rpx;
   line-height: 88rpx;
-  font-size: 30rpx;
+  font-size: var(--tk-font-base, 32rpx);
   color: var(--tk-neutral-900, #111111);
   text-align: right;
 }
@@ -98,13 +98,13 @@
 
 /* 简介：唯一的多行字段，不套 .pf-row 的固定行高 */
 .pf-bio {
-  padding: 24rpx 28rpx 28rpx;
+  padding: var(--tk-space-3, 24rpx) var(--tk-space-4, 32rpx) var(--tk-space-4, 32rpx);
 }
 
 .pf-textarea {
   width: 100%;
   min-height: 120rpx;
-  font-size: 30rpx;
+  font-size: var(--tk-font-base, 32rpx);
   color: var(--tk-neutral-900, #111111);
   line-height: 1.6;
 }

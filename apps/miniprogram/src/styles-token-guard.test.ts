@@ -10,9 +10,9 @@ import { describe, expect, it } from 'vitest'
  * borderRadius，并把它们导成 `--tk-*` 变量。但手写 WXSS 里长期混着
  * 「值正好等于刻度、却写死成 rpx」的写法 —— 改主题不算数、深色也不跟。
  *
- * ⚠️ 刻意**不**要求所有 rpx 都走 token：刻度只有 8/16/32/48/64/80/96/128/144/160，
- *    而布局里有大量一次性的几何值（22 / 26 / 30 / 56 / 104rpx…）。
- *    它们不是"漏了 token"，是设计稿的具体尺寸 —— 强行套刻度会改视觉。
+ * 刻度：spacing 是完整 8rpx 网格（1..20 单位），font 是 4rpx 网格，radius 是 8/20/32/40。
+ * ⚠️ 仍**不**要求 width / height / line-height / transform 这些一次性几何值走 token：
+ *    它们不是间距刻度，套进来只会制造假语义。
  *
  * ⚠️ 颜色分两层守：主题语义色（page/surface/primary/accent/…）和**已 token 化的固定设计色**
  *    （奖牌 / 分数 / 录音态 / 浅色底 / 灰阶）。它们现在都进 `TOKEN_HEX`，写死就会红。
@@ -26,9 +26,10 @@ import { describe, expect, it } from 'vitest'
 
 const SRC = fileURLToPath(new URL('.', import.meta.url))
 
-const FONT_SCALE = new Set([24, 28, 32, 36, 40])
-const RADIUS_SCALE = new Set([8, 20, 32, 9999])
-const SPACE_SCALE = new Set([8, 16, 32, 48, 64, 80, 96, 128, 144, 160])
+// 与 uno.config.mjs 的刻度保持一致：spacing 是完整 8rpx 网格，font 是 4rpx 网格
+const FONT_SCALE = new Set([20, 24, 28, 32, 36, 40, 44, 48, 56, 60, 72, 96])
+const RADIUS_SCALE = new Set([8, 20, 32, 40, 9999])
+const SPACE_SCALE = new Set([8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160])
 
 /** 已 token 化的色值（与 uno.config.mjs 的 rawTheme 一致；写死即违规） */
 const TOKEN_HEX = new Set([

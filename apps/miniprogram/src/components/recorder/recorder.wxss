@@ -11,7 +11,7 @@
   /* 高度由 bottom-sheet 的固定顶边（top/bottom:0）决定 —— 这里只管填满 */
   flex: 1;
   min-height: 0;
-  padding: 24rpx 0 var(--tk-space-sm, 16rpx);
+  padding: var(--tk-space-3, 24rpx) 0 var(--tk-space-sm, 16rpx);
 }
 
 /* ① 顶行：红点（左）· 状态（右） */
@@ -39,7 +39,7 @@
 
 /* ② 句子区 —— 衬线体，左对齐 */
 .rc-sentence-wrap {
-  margin-top: 40rpx;
+  margin-top: var(--tk-space-5, 40rpx);
   /* ⭐ 高度固定之后，句子长了就**在句子里滚**，胶囊始终钉在底部 */
   flex: 1;
   min-height: 0;
@@ -47,7 +47,7 @@
 }
 .rc-sentence {
   font-family: 'JupinSerif', Georgia, 'Times New Roman', 'Songti SC', serif;
-  font-size: 48rpx;
+  font-size: var(--tk-font-3xl, 48rpx);
   line-height: 1.35;
   font-weight: 400;
   color: var(--tk-page-on, #131311);
@@ -58,8 +58,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  column-gap: 28rpx;
-  row-gap: 20rpx;
+  column-gap: var(--tk-space-4, 32rpx);
+  row-gap: var(--tk-space-3, 24rpx);
 }
 .rc-word {
   display: flex;
@@ -70,7 +70,7 @@
   display: block;
   text-align: center;
   font-family: 'JupinSerif', Georgia, 'Times New Roman', 'Songti SC', serif;
-  font-size: 48rpx;
+  font-size: var(--tk-font-3xl, 48rpx);
   line-height: 1.2;
   color: var(--tk-page-on, #131311);
 }
@@ -103,7 +103,7 @@
 .rc-pill {
   margin-top: auto;
   height: 96rpx;
-  padding: 0 20rpx 0 28rpx;
+  padding: 0 var(--tk-space-3, 24rpx) 0 var(--tk-space-4, 32rpx);
   border-radius: var(--tk-radius-full, 9999rpx);
   background: var(--tk-surface, #f6f6f6);
   display: flex;

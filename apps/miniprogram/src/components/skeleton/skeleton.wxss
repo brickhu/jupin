@@ -16,7 +16,7 @@
   background: var(--tk-surface, #f6f6f6);
   border-radius: var(--tk-radius-md, 20rpx);
   padding: var(--tk-space-md, 32rpx);
-  margin-bottom: 24rpx;
+  margin-bottom: var(--tk-space-3, 24rpx);
   box-sizing: border-box;
   /**
    * ⚠️ 与真卡片同一条灰边（.card 见 uno.config.mjs 的 shortcuts / cardline 色）。
@@ -48,7 +48,7 @@
   display: flex;
   align-items: center;
   min-height: 144rpx;
-  padding: 28rpx var(--tk-space-md, 32rpx);
+  padding: var(--tk-space-4, 32rpx) var(--tk-space-md, 32rpx);
 }
 
 .sk-stats-col {
@@ -76,7 +76,7 @@
 }
 
 .sk-line + .sk-line {
-  margin-top: 20rpx;
+  margin-top: var(--tk-space-3, 24rpx);
 }
 
 .sk-short {
@@ -87,7 +87,7 @@
   height: 72rpx;
   width: 320rpx;
   margin: var(--tk-space-md, 32rpx) auto 0;
-  border-radius: 36rpx;
+  border-radius: var(--tk-radius-xl, 40rpx);
 }
 
 /* ── 排行榜 ─────────────────────────────────────────────── */
@@ -99,7 +99,7 @@
 .sk-tab {
   flex: 1;
   height: 56rpx;
-  border-radius: 28rpx;
+  border-radius: var(--tk-radius-lg, 32rpx);
 }
 
 .sk-row {
@@ -125,5 +125,5 @@
   width: 72rpx;
   height: 26rpx;
   flex-shrink: 0;
-  margin-left: 24rpx;
+  margin-left: var(--tk-space-3, 24rpx);
 }
