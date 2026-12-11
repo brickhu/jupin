@@ -688,21 +688,12 @@ Component({
         const hasAudio = !!cur?.audio?.src
         const waited = s.waitAudioSince > 0 ? Date.now() - s.waitAudioSince : 0
         /**
-         * ⚠️⚠️ **只在这句"第一次出声之前"才 loading**（用户 2026-12-07：底部按钮反复闪现）。
+         * ⭐ loading 只「进一次、出一次」。
          *
-         * 上一版把判据写成"没在播就 loading" → 用户**暂停/停止**时也会被判成 loading，
-         * 而 loading 又决定底部显隐 ⇒ 底部在"按钮 / 骨架"之间来回闪。
-         * ⇒ 记住"这一句已经出过声"（`startedFor`）：出过声之后，暂停/停止都不再算 loading。
-         */
-        /**
-         * ⭐⭐⭐ **loading 只"进一次、出一次"**（用户 2026-12-07：播放期间忽然全黑一下；
-         *    首句先渲染、约 200ms 后进 loading、再重新出高亮）。
-         *
-         * 之前这里**每 100ms 按状态重算并写回** `slideLoading` / `slides[cur].loading`，
-         * 与"数据到达时那次写入"交替 ⇒ 同一屏被反复"揭开→盖住→揭开"，
-         * 表现出来就是"重复渲染 / 全黑一下"。
-         * ⇒ 采样器只做**退出**：听到这一句真的在响、或这块屏已经出过声，就把 loading 关掉；
-         *    **进入** loading 只发生在数据到达那一处（`applyLoading` / `applyInfoToCurrent`）。
+         * 进入只发生在数据到达处（applyLoading / applyInfoToCurrent）；
+         * 采样器只负责退出：这一句真的在响 / 这块屏已经出过声 / 出错 → 关掉 loading。
+         * ⚠️ 不要按「没在播就 loading」判：暂停/停止也会命中，底部会在按钮与骨架间反复闪。
+         * ⚠️ loading 同时是底部显隐的判据，反复写入会造成同一屏「揭开→盖住→揭开」。
          */
         if (playing && cur) s.startedFor = cur.articleId
         const alreadyPlayed = !!cur && s.startedFor === cur.articleId
@@ -1000,35 +991,21 @@ Component({
       if (this.data.sentenceError) this.setData({ sentenceError: '' })
       if (this.data.swiperLocked) this.scheduleSwipeUnlock()
       /**
-       * ⭐⭐ **不再区分"新的一句 / 同一句回包"**（用户 2026-12-06：回刷也是注入新句子）。
-       *
-       * 之前用 `curSlide.articleId === info.articleId` 判断，回刷到看过的屏时会命中
-       * "同一句回包"分支（reveal=false ⇒ 不播、不透过渡）—— 而前向换屏时那一屏是占位屏，
-       * 永远走"新的一句"。**这就是前向正常、回刷失效的全部不对称**。
-       * ⇒ 统一成一条路：**只要有 item，就当"这一屏要展示它"**（reveal=true），
-       *   是否重播由播放器状态决定（同一句正在播就不重播，见 applyInfoToCurrent）。
+       * ⭐ 回刷与换屏走同一条路：只要有 item 就当作「这一屏要展示它」（reveal=true），
+       *    是否重播由播放器状态决定（同一句正在播就不重播，见 applyInfoToCurrent）。
        */
       const playingSame = playerState().articleId === info.articleId &&
         (playerState().status === 'playing' || playerState().status === 'paused')
       /**
-       * ⚠️⚠️ **换到另一句时先把"读到哪"清掉**（用户 2026-12-07）：
-       *    否则新句子的 item 已经换上去、`activeWord` 还停在上一句的位置（比如 2），
-       *    界面上就表现为"新句子前 0.5 秒的词看起来已经读过"，等真的开始播才归位。
-       *    ⇒ 在进入这一屏的那一刻就重置成 -1（loading 态），
-       *      之后只由采样器按"这一句的真实位置"推进。
-       */
-      /**
-       * ⚠️ 阅读进度的重置**不在这里单独做**：它必须和"换 slide 内容"发生在**同一次 setData**
-       *    （见 `applyInfoToCurrent` 的 `changed` 分支），否则中间会出现一帧
-       *    "旧屏还在屏幕上有词块、而 activeWord 已清成 -1" ⇒ 文字全黑。
+       * ⚠️ 阅读进度（activeWord）的重置**不能在这里单独做**：它必须和「换 slide 内容」
+       *    在同一次 setData（applyInfoToCurrent 的 changed 分支），否则会出现一帧
+       *    旧屏有词块而 activeWord 已清成 -1 ⇒ 文字全黑。
        */
       s.pendingItem = null
       s.awaiting = ''
       /**
-       * ⚠️⚠️ **必须在覆盖 `s.item` 之前判断"是不是换了一句"**。
-       *    之前的写法是在 `applyInfoToCurrent` 里比较 `s.item` —— 而那时 `s.item`
-       *    已经被赋成新的一句，条件永远为 false ⇒ 换句时**从不重置阅读进度**
-       *    ⇒ 新句子沿用上一句的下标（用户 2026-12-07：前一句遗留的时间戳之前的词显示为已读）。
+       * ⚠️ 必须在覆盖 `s.item` 之前判断「是不是换了一句」：覆盖后再比较永远为 false，
+       *    换句时从不重置阅读进度，新句子会沿用上一句的下标（前一句的已读位置残留）。
        */
       s.articleChanged = !s.item || s.item.articleId !== info.articleId
       /**
@@ -1054,9 +1031,9 @@ Component({
         if (rec) this.setData({ recTimeText: mmss(dur) })
       } else if (state === 'recording') {
         /**
-         * ⭐ **权限已通过、状态真的切到 recording ⇒ 这时才打开录音面板**（用户 2026-12-07）。
-         *    之前是在用户点按钮的那一刻就 `recorderVisible: true`，
-         *    于是权限被拒的用户会"先看到录音面板、再被打回浏览态"。
+         * ⭐ 权限已通过、状态真的切到 recording 时才打开录音面板。
+         *    不要在点按钮那一刻就 `recorderVisible: true`：权限被拒的用户会
+         *    「先看到录音面板、再被打回浏览态」。
          */
         this.setData({
           voiceSrc: '',
@@ -1167,10 +1144,9 @@ Component({
          */
         prevSlide.fav === slide.fav
       /**
-       * ⚠️⚠️ **"是否等音频"必须和"内容落下"在同一次 setData 里决定**（用户 2026-12-07：
-       *    切到句 2 时先闪现正文 0.1s、再跳到 loading）。
-       *    之前把 `loading` 交给 100ms 采样器下一拍去改 —— 那一拍之前正文已经画出来了。
-       * ⇒ 这里先按"这一句现在有没有在响"预判一次；之后由采样器持续校正。
+       * ⚠️ 「是否等音频」必须和「内容落下」在同一次 setData 里决定：
+       *    交给采样器下一拍改会先闪现正文，再跳到 loading。
+       *    这里按「这一句现在有没有在响」预判一次，之后由采样器校正（采样器只退出）。
        */
       const ps0 = playerState()
       const playingNow = ps0.articleId === info.articleId && ps0.status === 'playing'
@@ -1222,16 +1198,10 @@ Component({
         ? { bg: '#ffffff', fg: '#131311' }
         : { bg: info.theme.bg, fg: info.theme.fg }
       /**
-       * ⭐⭐ **有音频的那一屏：先保持 loading，等引擎真的开始出声再揭开**
-       *    （用户 2026-12-07：真机换句后会先看到句子、等一会儿才出声，那段等待应该是 loading）。
-       *    真机的等待来自"重建实例 + 本地文件解码/canplay"（模拟器几乎为 0）。
-       *    ⚠️ 没有音频的屏（收尾屏等）照旧直接揭开。
-       */
-      /**
-       * ⚠️ **`slideLoading` 不再由这里决定**：它和 `activeWord` 一样，
-       *    由 100ms 采样器**单一派生**（`!playing && 有音频 && 没超时` ⇒ loading）。
-       *    之前它有 4 个写入点（loading / reveal / 采样器 / 订阅），互相覆盖 ——
-       *    这就是"先看到正文、1 秒后才出声"这类问题的结构性来源。
+       * ⭐ 有音频的屏：先保持 loading，等引擎真的开始出声再揭开；
+       *    没有音频的屏（收尾屏等）直接揭开。
+       *    ⚠️ 进入 loading 只在这里（数据到达那一刻）；退出由采样器单一负责（见 applyLoading）。
+       *    ⚠️ 底部显隐与 slideLoading 同源，必须在同一次 setData 决定，否则底部会闪一下。
        */
       if (reveal) s.waitAudioSince = Date.now()
       const patch: Record<string, unknown> = {
@@ -1499,13 +1469,12 @@ Component({
       }
       const words = info.words.length > 0 ? info.words.length : plainWordsOf(info.text).length
       /**
-       * ⭐⭐ **开播成功就把界面状态一次性落定**（用户 2026-12-06：点一下屏幕才亮）。
+       * ⭐⭐ 开播成功就把界面状态一次性落定。
        *
-       * 逐词高亮原来**完全依赖播放器状态翻转时的那次 emit**：只要那次 emit 没送到
-       * （属性/渲染时序、实例刚挂载、emit 去重……），界面就停在"没在播"的样子，
-       * 而声音已经在放 —— 直到用户点一下触发 pause/resume 才补上。
-       * ⇒ `play()` 自己 `await` 播放器起播，然后**直接**把 `stdPlayingId / paused /
-       *   npBuffering / activeWord` 写成"正在播"的样子；后续 tick 再按进度推进。
+       * ⚠️ 不要只依赖播放器状态翻转时的那次 emit：emit 没送到（时序 / 实例刚挂载 / 去重）时，
+       *    界面停在「没在播」而声音已经在放，直到用户点一下才补上。
+       * ⇒ play() 自己 await 起播，然后直接把 stdPlayingId / paused / npBuffering /
+       *   activeWord 写成「正在播」；后续 tick 再按进度推进。
        */
       void playTrack(
         {
@@ -2055,14 +2024,12 @@ Component({
     },
 
     /**
-     * ⭐⭐ **长按单词 ⇒ 看释义**（用户 2026-12-08：单击词块改为"播放/暂停"）。
+     * ⭐⭐ 长按单词 ⇒ 看释义。
      *
-     * 词块上**不再挂 tap**（之前的 catchtap 会截住冒泡，导致点词 ≠ 点空白）：
-     *   · 单击 / 双击 ⇒ 冒泡到 `.sl` 的 `onSlideTap`（播放暂停 / 收藏），与空白处**完全一致**；
-     *   · 长按 ⇒ 这里报 `wordtap`，页面弹词卡（释义 + 发音）。
-     *
-     * ⚠️ 长按之后微信仍会补一个 tap ⇒ 用 `suppressTapAt` 让 `onSlideTap` 忽略它，
-     *    否则"看释义"的同时会把播放暂停掉。
+     * 词块上不挂 tap：单击 / 双击冒泡到 `.sl` 的 `onSlideTap`（播放暂停 / 收藏），
+     * 与空白处完全一致；长按才在这里报 `wordtap`，页面弹词卡（释义 + 发音）。
+     * ⚠️ 长按后微信仍会补一个 tap ⇒ 用 `suppressTapAt` 让 `onSlideTap` 忽略它，
+     *    否则「看释义」的同时会把播放暂停。
      */
     onWordLongPress(e: WechatMiniprogram.TouchEvent): void {
       const info = this.data.scratch.item

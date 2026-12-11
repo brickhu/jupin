@@ -102,36 +102,18 @@ export function setToken(t: string): void {
 }
 
 /**
- * ⭐ 当前用户 id —— **上传音频的路径需要它**（`audio/{句子id}/{uid}/{attemptId}.mp3`）。
+ * ⭐ 当前用户 id —— 上传路径要用（`audio/{句子id}/{uid}/{attemptId}.mp3`）。
  *
- * 服务端会校验路径里的 uid 必须等于发起请求的人，所以这个值必须来自服务端，
- * 不能由客户端随便编。
+ * 服务端会校验路径里的 uid 必须等于发起请求的人，所以这个值只能来自服务端。
+ * 唯一来源是全局 store 的 `userInfo.id`（「我是谁」只有一份）。
  *
- * ⚠️⚠️ **本文件不再持有它** ✗（⭐ 2026-10-10 收敛 ✓）——
- *    ⭐ 它只有一份：全局 store 的 `userInfo.id`（⭐ 见 `getUserId` 的说明 ✓）
+ * ⚠️ 不要读 `storage['uid']`：那是第二份真相，会出现「`/me` 成功而 uid=0」，
+ *    上传时只能报「还没拿到用户 id」。
+ * ⚠️ 启动早期 store 还没 hydrate 就返回 0，**不要退回 storage**（那正是第二份真相）；
+ *    调用方按「拿不到就早失败」处理（见 upload.ts）。
+ * 依赖方向：store.ts 不 import 本文件，这里只单向读 `globalData`，不成环。
  */
-
 export function getUserId(): number {
-  /**
-   * ⭐⭐ **以全局 store 的 `userInfo.id` 为准** ✗（⭐ 2026-10-10 修结构 ✓）
-   *
-   * ## ⚠️⚠️ 为什么不能各存一份
-   *
-   *    ⭐ `store.ts:69` 自己写着：⭐「⚠️ ⭐ **「我是谁」只有一份：`userInfo`**，
-   *       ⭐ 就是 `GET /api/user/me` 的**原始返回体**」✓
-   *    ⚠️ 而这个函数原来只看**自己那份** `storage['uid']` ✗
-   *      ⇒ ⭐ **两份真相 ⇒ 就会漂** ✓✓
-   *      ⇒ ⚠️ 症状：⭐ **账号明明在（⭐ `/me` 成功 ✓）而 `uid` 是 0** ✗
-   *        ⇒ ⭐ **上传报「还没拿到用户 id」** ✓（⭐ 用户 2026-10-10 报的 ✓）✓✓
-   *
-   *    ⚠️ 依赖方向：⭐ `store.ts` **不 import 本文件** ✓
-   *       ⇒ ⭐ 这里单向读 `globalData` **不会形成循环** ✓✓
-   *       （⭐ 而且读的是 `globalData`，⭐ 不 import store 模块本身 ✓）
-   *
-   * ⚠️ **启动早期 store 还没 hydrate** ✗ ⇒ ⭐ **就返回 0** ✓
-   *    ⚠️ **不再退回 storage** ✗ —— ⚠️ 那正是"第二份真相"本身 ✓
-   *    ⭐ 调用方本来就按"拿不到就早失败"处理 ✓（⭐ 见 `upload.ts` ✓）✓✓
-   */
   try {
     const id = getApp()?.globalData?.userInfo?.id
     return typeof id === 'number' && id > 0 ? id : 0
@@ -217,28 +199,21 @@ class StillScoringError extends Error {
 /**
  * ⭐ token 失效（HTTP 401）。
  *
- * ⚠️⚠️ 它必须是一个**能被上层识别并补救**的错误，不能像原来那样直接抛给页面。
- *    原来 401 的处理是「清掉 token + 抛一句『登录已过期』」，而重新登录
- *    只发生在 app.onLaunch —— 结果是**死局**：
+ * 必须是上层能识别并补救的错误 —— 不能当普通错误抛给页面。
+ * 否则 token 一失效，之后每个请求都 401，用户只看到「登录已过期」，
+ * 除了杀掉小程序重进没有出路。
  *
- *      · token 一失效，之后每一个请求都 401
- *      · 用户看到的只有一句「登录已过期」，既不知道要重启小程序，也不知道怎么重启
- *      · 除了杀掉小程序重进，没有任何出路
- *
- *    ⚠️ 触发场景通常**不是攻击**，而是服务端把账号重置了：换 token 密钥、
- *       清库、换环境。那时旧 token 里的 userId 在库里已经不存在。
- *       （本项目就真实发生过一次：清测试数据时把开发账号一起删了。）
+ * 触发场景通常不是攻击，而是服务端重置了账号（换 token 密钥 / 清库 / 换环境）：
+ * 旧 token 里的 userId 在库里已经不存在。
  */
 class AuthExpiredError extends Error {
   /**
-   * ⭐ 401 的**错误码** —— 客户端判"服务端明确说认不出我"就靠它
+   * ⭐ 401 的**错误码** —— 客户端判「服务端明确说认不出我」就靠它
    *    （见 lib/auth.ts 的 isAuthError）。
    *
-   * ⚠️ 2026-09 之前这个字段**根本不存在**：auth.ts 判的是 `e.code === 'AUTH_EXPIRED'`，
-   *    而这里没赋值、服务端 401 也没给 ⇒ 那条分支是**死代码**：
-   *    token 失效时界面画的是「重新连接」而不是「加入」，用户点重试还是失败。
-   * ⚠️ 现在两端都给了：服务端 401 带 `code`（AUTH_EXPIRED / AUTH_REQUIRED），
-   *    这里兜底成同一个值 —— 只认 401 这一条路径（其余错误码一律当"没问到"）。
+   * 服务端 401 带 `code`（AUTH_EXPIRED / AUTH_REQUIRED），这里兜底成同一个值。
+   * 只认 401 这一条路径，其余错误码一律当「没问到」。
+   * ⚠️ 判据统一用 isAuthError()，不要另写 `e.code === ...` 的判断。
    */
   code = 'AUTH_EXPIRED'
 
@@ -252,37 +227,24 @@ class AuthExpiredError extends Error {
 /**
  * ⭐⭐ 重试的**总预算**（毫秒）—— **包含每次请求本身的耗时**，不只是退避延迟。
  *
- * ⚠️⚠️ 这个上限是补一个真实事故：原来只有退避延迟、没有总预算，
- *    于是单次请求的最坏耗时 = 5 次 × 15s 超时 + 19s 退避 ≈ **94 秒**。
- *    启动时有登录 / 健康检查 / 拉内容两三个请求，叠起来就是**好几分钟**，
- *    表现正是「每次加载都卡在环境检测那一步」。
+ * 没有总预算时，最坏耗时 = 5 × 15s 超时 + 19s 退避 ≈ **94 秒**；
+ * 启动时登录 / 健康检查 / 拉内容两三个请求叠起来就是几分钟，
+ * 表现是「每次加载都卡在环境检测」。
  *
- * ⭐ 12 秒是这么定的：冷启动实测 6.2 秒（第一次撞 503 是**快速**返回的，不占超时），
- *    所以「快速失败 + 退避 + 第二次成功」总共约 7 秒，12 秒留了余量；
- *    而服务真挂了时，12 秒也够让人看出是它坏了、而不是卡死了。
+ * 12 秒：冷启动约 6–7 秒（首次 503 快速返回、不占超时），留了余量；
+ * 服务真挂了时也够让人看出是它坏了，而不是卡死。
  */
 const RETRY_BUDGET_MS = 12_000
 
 /**
- * ⭐ **启动预算** —— 只给"打开小程序时那几个请求"用，比上面那个宽。
+ * ⭐ **启动预算** —— 只给「打开小程序时那几个请求」用，比默认预算宽。
  *
- * ⚠️⚠️ 为什么需要它：云托管缩容到 0 之后，**第一个请求是硬等的**，
- *    实测 9.3 秒（早先这里记的"冷启动 6.2 秒"已经偏乐观，而且那时第一次是
- *    快速失败 503、不占超时；现在是请求就那么挂在半路上）。
- *    12 秒的预算会把这一次掐掉，用户看到「服务正在启动中，请再试一次」——
- *    而他其实只需要再等两秒。
+ * 云托管缩容到 0 之后，第一个请求是硬等的（30 秒级）；12 秒预算会掐掉它，
+ * 用户看到「服务正在启动中，请再试一次」，而他其实只需要再等两秒。
+ * 50s = 15s + 退避 + 15s + 退避 + 15s，能覆盖 30 秒级冷启动。
  *
- * ⚠️⚠️ 25s 这个值**不够**（2026-09 实测）：缩容到 0 之后第一次请求实测要 30s 级，
- *    而 `callContainer` 单次上限 15s ⇒ 25s 预算在实例起来之前就耗尽，
- *    首屏表现成「连不上服务器，检查网络后重试」—— 其实只是平台在启动实例。
- *    提到 50s：15s + 退避 + 15s + 退避 + 15s 能覆盖 30s 级冷启动，留一倍余量。
- *
- * ⚠️ 只给**入口类**请求用（首屏那几个 + 从首页点进朗读页时的正文那一拉）：
- *    会话中（已经在读句子、在提交、在翻历史）再等 50 秒没有意义，
- *    那时候失败得越快越好 —— 所以那些请求仍然走默认的 12 秒。
- *    ⚠️ 朗读页的正文那一拉算「入口」：它是**用户刚点了一下**、界面上什么都没有的那一刻，
- *      和首屏同一类。见 lib/content/index.ts 的说明（用户 2026-09 报的
- *      「dev 环境 reading 页打不开」就是它吃了 12 秒预算）。
+ * 只给**入口类**请求（首屏那几个 + 从首页进朗读页时拉正文）；
+ * 会话中的请求仍用默认 12 秒 —— 那时失败得越快越好。
  */
 export const LAUNCH_BUDGET_MS = 50_000
 
@@ -323,10 +285,9 @@ export class ApiError extends Error {
 /**
  * 把两条通道的响应归一成同一种处理。
  *
- * ⚠️ 前提：**所有**接口都用同一个信封 { ok: true, data } / { ok: false, error }。
- *    /health 曾经破例返回扁平结构，导致它每次都被判成失败（报「请求失败」），
- *    而服务端其实返回了 200 —— 前端症状和真实网络状况完全脱节。
- *    新增接口时务必走信封。
+ * ⚠️ 所有接口都必须用同一个信封 { ok: true, data } / { ok: false, error }，
+ *    包括 /health。破例返回扁平结构会让客户端把 200 判成失败，
+ *    前端症状和真实网络状况完全脱节。
  */
 function handleResponse<T>(
   res: RawResponse,
@@ -512,13 +473,10 @@ interface RequestOptions {
   /**
    * 整个请求（含全部重试）的时间预算，毫秒。默认 RETRY_BUDGET_MS（12 秒）。
    *
-   * ⚠️⚠️ 慢接口**必须**显式调大，否则第一次尝试就会在服务端干完活之前被自己掐断。
-   *    这不是理论风险，是真实事故：
-   *      · 12 秒这个默认值是**为冷启动定的** —— 网关 503 是**快速返回**的，
-   *        所以「快速失败 + 退避 + 重试」总共约 7 秒就够。
-   *      · 但**打分是慢操作**：一次讯飞评测实测 9.8 秒（8.8 秒音频），长句要 15 秒以上。
-   *      · 于是提交检测永远在「服务端马上要返回」的那一刻超时，
-   *        用户看到 request:fail timeout —— 而服务端其实已经把分打好了。
+   * ⚠️ 慢接口**必须**显式调大，否则会在服务端干完活之前被自己掐断：
+   *    打分是慢操作（一次讯飞评测约 9.8 秒，长句 15 秒以上），
+   *    12 秒默认值会在「服务端马上返回」的那一刻超时，用户看到 request:fail timeout，
+   *    而服务端其实已经把分打好了。
    */
   budgetMs?: number
   /**
@@ -590,11 +548,9 @@ function relogin(): Promise<void> {
 /**
  * ⭐ 把「重试到预算用尽」的底层错误翻译成**用户能动手**的一句话。
  *
- * ⚠️⚠️ 为什么必须抽出来：原来这段翻译只存在于循环体的 `lastAttempt` 分支里，
- *    而预算被掐断时走的是上面的 `break`（预检查）—— 那条路直接 `throw lastErr`，
- *    于是 `callContainer`（单次上限 15s）下请求「挂在半路」，几乎必然从 `break` 出去，
- *    用户看到的是原始 `request:fail timeout`，而这段人话成了**死代码**。
- *    现在两条出口（循环内最后一次失败、预算耗尽 break）都走这里。
+ * 两条出口都必须走这里：循环内最后一次失败、预算耗尽前的 break。
+ * 只在 lastAttempt 分支翻译的话，callContainer（单次上限 15s）下请求大多从 break 出去，
+ * 用户看到的是原始 `request:fail timeout`，这段人话就成了死代码。
  */
 function exhaustedError(e: Error, startedAt: number): ApiError {
   // ⚠️ 「重试到预算用尽」有两种完全不同的原因，**不能给同一句话**：
@@ -737,16 +693,14 @@ export function wxLoginCode(): Promise<string> {
 async function doLogin(): Promise<void> {
   if (TRANSPORT === 'container') {
     /**
-     * ⚠️⚠️ 云托管通道下**没有"登录"这个动作**：openid 由微信网关在每一个请求上注入，
+     * ⚠️ 云托管通道下没有「登录」动作：openid 由微信网关在每一个请求上注入，
      *    所以这里不需要、也不该打任何请求。
      *
-     *    ✗ 它以前 GET `/api/user/me`，而那一刻服务端会**顺手建号** ——
-     *      等于「打开小程序即注册」，用户没有任何选择的机会。
-     *      注册现在必须由用户显式发起（加入页 → `register()`），
-     *      服务端的 authMiddleware 也改成**只查不建**了（见 middleware/auth.ts）。
-     *
-     *    ⚠️ uid 也不再由这里设置：它只可能来自一次**成功的** `/me` 或注册响应 ——
-     *      未注册的人根本没有 uid（上传路径那块本来也走不到）。
+     * ⚠️ 不要在这里打 `/api/user/me`：服务端会顺手建号 = 打开小程序即注册。
+     *    注册必须由用户显式发起（加入页 → `register()`）；authMiddleware 只查不建
+     *    （见 middleware/auth.ts）。
+     * ⚠️ uid 也不在这里设置：它只可能来自一次成功的 `/me` 或注册响应 ——
+     *    未注册的人根本没有 uid。
      */
     return
   }
@@ -765,39 +719,26 @@ async function doLogin(): Promise<void> {
   //    还没加入句拼的人也能拿到 token（里面带的是凭据），但没有账号可回 ——
   //    这里**绝不能**再去 /me 或建号，那是回到"自动注册"。
   /**
-   * ⭐ **有 user 就送进全局 store** ✗（⭐ 2026-10-10 改 ✓）
-   *    ⚠️ 原来这里是 `setUserId(data.user.id)` ✗ —— ⚠️ 那会造出**第二份真相** ✓
-   *    ⭐ 现在统一走 `applyProfile`（⭐ store 里写明的「唯一正式写入方」✓）✓✓
-   */
-  /**
-   * ⚠️⚠️ **这里【不】写全局 store** ✗（⭐ 2026-10-10 定 ✓），两个理由：
+   * ⚠️ 这里**不写全局 store**，两个理由：
+   *    ① 响应里的 `user` 只有 `{ id, nickname }`（TokenResponse），
+   *       而 `store.userInfo` 的口径是 `/me` 的完整返回体 —— 拿半个覆盖整份 = 第二份真相；
+   *    ② 登录 ≠ 注册：没加入的人也能拿到 token，写进去会让 `hasJoined()` 变成 true。
    *
-   *    ⭐ ① **它不是完整的那一份** ✗：响应里的 `user` 只有 `{ id, nickname }`
-   *       （⭐ `TokenResponse` ✓），而 `store.userInfo` 的口径是
-   *       ⭐ **`GET /api/user/me` 的原始返回体** ✓（⭐ `store.ts:69` ✓）
-   *       ⇒ ⚠️ 拿半个去覆盖整份 = ⭐ **制造第二份真相** ✓
-   *    ⭐ ② **登录 ≠ 注册** ✗：⭐ 还没加入的人也能拿到 token ✓
-   *       ⇒ ⚠️ 写进去会让 `hasJoined()`（⭐ `userInfo !== null` ✓）**变成 true**
-   *       ⇒ ⚠️ 界面误判"我加入过" ✓✓
-   *
-   *    ⭐ 而 `uid` 不会因此缺失 ✓：⭐ 提交前那道
-   *       `ensureAuthed({ needProfile: true })` 会调 `/me` ⇒ ⭐ `fetchMe`
-   *       把完整的那份写进 store ⇒ ⭐ **上传时 uid 已经有了** ✓✓
+   * ⚠️ 不要在这里 `setUserId(...)`：uid 只来自成功的 `/me` 或注册响应；
+   *    提交前 `ensureAuthed({ needProfile: true })` 会调 `/me`，上传时 uid 已经有了。
    */
   void data
 }
 
 /**
- * ⭐ **最新上线**（`GET /api/articles/latest`）—— 句库里按上线时间倒序的最新 N 句
- *    （首页下半段那一段）。2026-09 从 `/api/articles?latest=N` **独立成一条地址**。
+ * ⭐ 最新上线（`GET /api/articles/latest`）—— 句库里按上线时间倒序的最新 N 句。
  *
- * ⚠️⚠️ 它与「今天挑战」（`fetchToday`）是**两个接口**（用户 2026-09 明确）：
- *    · 这条：**公开**、对所有人一样，按 `articles.published_at` 倒序；
- *    · today：**按 uid（或匿名随机）**，答「今天适合读哪一句」。
- *    两者原来是同一个 `/api/schedules` 返回的两段 —— 那条接口**整体删除**了，
- *    `schedules` 这个名字（表 / 接口 / 概念）都不该再出现。
+ * ⚠️ 它与「今天挑战」（fetchToday）是两个接口：
+ *    · 这条：公开、对所有人一样，按 `articles.published_at` 倒序；
+ *    · today：按 uid（或匿名随机），答「今天适合读哪一句」。
+ * ⚠️ `schedules` 这个名字（表 / 接口 / 概念）都已删除，不要再用。
  *
- * ⚠️ 首页是**公开页面**：这一份不含任何「我的」字段（我的战绩按句子走
+ * ⚠️ 首页是公开页面：这一份不含任何「我的」字段（我的战绩按句子走
  *    `/api/user/participation/{articleId}`，见 lib/participation.ts）。
  *
  * ⚠️ **带 `date`**（服务端的今天）：端侧拿它判"首屏缓存是不是今天的"（见 store）。
@@ -1217,14 +1158,12 @@ export function fetchPlayStats(ids: string[]): Promise<ArticlePlayStatsResponse>
 }
 
 /**
- * ⭐ 我在**某一句**上的历史挑战（逐次，最近在前）—— 朗读页下方那一段历史。
+ * ⭐ 我在某一句上的历史挑战（逐次，最近在前）—— 朗读页下方那一段历史。
  *
- * ⚠️⚠️ **路径挂在"参与"这个资源下面**（2026-09 改）：
- *    一次参与 = (我, 这一句)，它的**子资源**才是逐次提交。
- *    原来这条叫 `/api/user/article-records?article=` —— 那个路径服务端**已经删了**，
- *    改名前端侧漏改过一次，症状是朗读页历史区永远「请求失败」
- *    （契约守门测试 api-contract-guard 专门盯这件事）。
- * ⚠️ 只回**有结论的**那几次（scored / failed，见 shared 的 ParticipationSubmissionItem）。
+ * ⚠️ 路径挂在「参与」资源下：一次参与 = (我, 这一句)，逐次提交是它的子资源。
+ *    形状必须是 `/api/user/participation/{articleId}/submissions`；
+ *    客户端调用路径由 api-contract-guard 盯着，别手改成别的形状。
+ * ⚠️ 只回有结论的那几次（scored / failed，见 shared 的 ParticipationSubmissionItem）。
  */
 export function fetchParticipationSubmissions(articleId: string): Promise<ParticipationSubmissionsResponse> {
   return request<ParticipationSubmissionsResponse>(
@@ -1262,22 +1201,18 @@ export interface ArticleParticipationsQuery {
 }
 
 /**
- * ⭐⭐ **某一句的参与记录**（`GET /api/article/{id}/participations`，公开）。
+ * ⭐⭐ 某一句的参与记录（`GET /api/article/{id}/participations`，公开）。
  *
- * 用户 2026-09：原来那条"大而全"的 `/api/arenas/:articleId` **已删除**，拆成四条：
- *   · 句子数据 → [fetchArticleContent]（`/api/article/{id}`，端侧做会话级缓存）
- *   · **参与者 / 榜单 → 就是这一条**（`sort=score` 是榜单，`sort=time` 是"最近谁来过"）
+ * 一条句子的数据分开取，不要合成一条「大而全」的接口：
+ *   · 句子数据 → [fetchArticleContent]（`/api/article/{id}`，端侧会话级缓存）
+ *   · 参与者 / 榜单 → 这一条（`sort=score` 是榜单，`sort=time` 是「最近谁来过」）
  *   · 参与统计 → [fetchArticleStats]（`/api/stats/participation`）
  *   · 我的参与 → [fetchParticipation]（`/api/user/participation/{articleId}`）
  *   · 我的收藏 → [fetchFavorited]（`/api/user/favorited`）
  *
- * ⚠️⚠️ 它挂在**句子的子资源**下（`/api/article/{id}/participations`）—— 2026-09 用户改口径：
- *    一个句子的详情 / 榜单 / 参与者都是一条句子的子集，统一收在**单数根** `/api/article` 下。
- *    （原来它自立根路径，理由是"别把可读性绑在内容行上"；但那条接口从来不校验句子是否存在，
- *     所以那个理由在实现上并不成立。）
- *    ⚠️ **与句子无关的聚合统计**不在这里 —— 那些在 `/api/stats/*`（按 ids 批量、零值补齐）。
- * ⚠️ 每一行都带 `rank`：按最高分算的**全局**名次，**与 sort 无关**。
- *    `total` 是参与者总数（分页判据）。
+ * ⚠️ 它挂在句子的子资源下（单数根 `/api/article`）：详情 / 榜单 / 参与者都是
+ *    「这一句」的子集。与句子无关的聚合统计在 `/api/stats/*`（按 ids 批量、零值补齐）。
+ * ⚠️ 每行都带 `rank`：按最高分算的全局名次，与 sort 无关；`total` 是参与者总数。
  */
 export function fetchArticleParticipations(
   articleId: string,

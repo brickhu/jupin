@@ -121,46 +121,26 @@ export function currentAudioSrc(): string {
 }
 
 /**
- * ⭐⭐ **整条播放换源时的复位**（用户 2026-12-06：绝不能反复创建 InnerAudioContext）。
+ * ⭐⭐ 换源准备（单实例方案）。
  *
- * 现在**整个小程序只有一个实例**（`context()` 首次创建后永不销毁），换源只做复位：
- *     `stop()`（播放位置归零）→ 设 `src` → `play()`。
- * `src` 变化本身就会让引擎重置 currentTime / duration。
+ * 整个小程序只有一个 InnerAudioContext（context() 首次创建后不销毁），换源只做复位：
+ *   · 回调只绑一次 ⇒ onPlay / onPause / onTimeUpdate 永远不会丢；
+ *   · 真正的复位放到 canplay 之后（见 playAudioUrl 的加载握手），
+ *     在那之前 seek / startTime 都不可靠。
  *
- * ⚠️ 为什么以前会销毁重建：只在"重置位置"这一点上测试过 `stop()` / `seek(0)` /
- *    `startTime` 的组合，遇到"下一句从上一句的位置起播"就改成了换实例。
- *    但换实例的代价是**回调随之消失**（`onPlay / onPause / onTimeUpdate` 绑在实例上），
- *    于是"引擎出声"这类通知永远收不到 —— 那比位置问题严重得多。
- * ⚠️ 顺序不能变：**先 `stop()` 再设 `src`**。先设 src 再 stop 会把新源也停掉；
- *    不 stop 直接换 src 才会出现"从上一句的位置起播"。
- */
-/**
- * ⭐⭐ **换源 = 换一个实例**（用户 2026-12-06 真机证据：单实例换本地文件报 `errCode -1`）。
- *
- * 之前为了"不反复创建"改成单实例复用 —— 结果真机上**每次换句都失败**
- * （模拟器不复现），并且位置还会带到下一句。
- * ⇒ 回到"换源即重建"，但把 v1 的两个毛病补掉：
- *   ① 新实例**创建后立刻挂全部回调**（onPlay/onPause/onTimeUpdate），不再丢；
- *   ② 旧实例**马上 destroy**（同时最多一个，不会累积到平台上限）。
- */
-/**
- * ⭐⭐ **换源准备（单实例方案）**（用户 2026-12-07：不要反复创建 InnerAudioContext）。
- *
- * 只做"把当前实例停下来并标记需要复位"，**不销毁、不重建**：
- *   · 实例回调只绑一次 ⇒ 永远不会丢（这是当年换成"重建实例"的原因）；
- *   · 复位的真正动作放到 `canplay` 之后（见 `playAudioUrl` 的加载握手），
- *     因为在这之前 `seek` / `startTime` 都不可靠。
+ * ⚠️ 不要换成「换源即重建实例」：重建会丢回调，且真机上换本地文件会报 errCode -1
+ *    （模拟器不复现）。
+ * ⚠️ 顺序必须是先 stop() 再设 src：先设 src 再 stop 会把新源也停掉，
+ *    不 stop 直接换 src 则会从上一句的位置起播。
  */
 function prepareSrcChange(): void {
   clearStopTimer()
   const a = context()
   installHandlers(a)
   /**
-   * ⚠️ **第一次播放时不要 `stop()`**（用户 2026-12-07：真机首次加载第一句就弹
-   *    「原声加载失败」）。
-   *    实例刚创建、还没设过 `src` 时调 `stop()`，部分机型会走 `onError`
-   *    ⇒ 上层把它当成"原声加载失败"。
-   * ⇒ 只有**确实在播过东西**（`activeSrc` 非空）时才停。
+   * ⚠️ 只有**确实在播过东西**（`activeSrc` 非空）时才 stop()。
+   *    实例刚创建、还没设过 src 时 stop() 在部分机型会走 onError，
+   *    上层会误判「原声加载失败」。
    */
   if (!activeSrc) return
   try {
@@ -176,15 +156,14 @@ export function playbackTime(): number {
 }
 
 /**
- * ⭐⭐ **播放进度订阅**（2026-12-04 定）—— 逐词高亮**只认播放器自己报的进度**。
+ * ⭐⭐ 播放进度订阅 —— 逐词高亮**只认播放器自己报的进度**。
  *
- * ⚠️⚠️ 为什么要把这件事收在这里：以前页面用「定时器 + 墙钟估算 + 中途切换时钟源」
- *    去猜播到哪了，结果就是「声音没到高亮先跑」「出声那刻高亮往回跳」这类问题。
- *    `InnerAudioContext` 本身就持续抛 `onTimeUpdate`（带 currentTime / duration），
- *    直接用它就不存在"猜"和"换源"。
+ * ⚠️ 不要用「定时器 + 墙钟估算」去猜播到哪了：会出现「声音没到高亮先跑」
+ *    「出声那刻高亮往回跳」。InnerAudioContext 本身就持续抛 onTimeUpdate
+ *    （带 currentTime / duration），直接用它。
  *
- * ⚠️ 只注册一次（同一个单例实例反复 `onTimeUpdate` 会叠加回调）。
- * ⚠️ 页面卸载时不用反注册：回调里会先看 `playingId` 是不是当前这句，不匹配直接忽略。
+ * ⚠️ 只注册一次（单例实例反复 onTimeUpdate 会叠加回调）。
+ * ⚠️ 页面卸载时不用反注册：回调里先看 `playingId` 是不是当前这句，不匹配就忽略。
  */
 export interface AudioProgress {
   /** 秒 */
@@ -732,14 +711,12 @@ export function stopAudio(): void {
  *    ⇒ ⭐ 影响可以忽略 ✓（⚠️ 真机上若发现它被当成语音，再说 ✓）
  */
 /**
- * ⚠️⚠️ **每个音效各有一个自己的播放器** ✗（⭐ 这是踩过的坑 ✓）
+ * ⚠️ 每个音效各有一个自己的播放器，不要共用一个改 src。
  *
- *    最早是一共用一个播放器、播放前改它的 `src` ✗ ——
- *    ⇒ ⚠️ **换完 `src` 立刻 `play()` 往往什么都不发生** ✗✓
- *      （⭐ 那个 context 还在加载新的文件 ✓ 而 play 已经过去了 ✓）
- *    ⇒ ⭐ 症状就是：⭐ **第一个音（嘟）响 ✓，后面的（嗖）永远没声音** ✗✓
- *    ⭐ 改成"一个音一个播放器"：`src` 只设一次 ✓ 之后永远只 `play()` ✓
- *    ⚠️ 代价是多两个 `InnerAudioContext`（⭐ 小程序上限远大于 3 ✓ 可接受 ✓）
+ * 共用一个实例时，换完 src 立刻 play() 往往什么都不发生（context 还在加载新文件，
+ * play 已经过去了）—— 症状是第一个音（嘟）响，后面的（嗖）永远没声音。
+ * 一个音一个播放器：src 只设一次，之后只 play()。
+ * 代价是多两个 InnerAudioContext（小程序上限远大于 3，可接受）。
  */
 const cues = new Map<string, WechatMiniprogram.InnerAudioContext>()
 /**
