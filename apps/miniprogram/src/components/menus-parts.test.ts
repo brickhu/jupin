@@ -18,13 +18,14 @@ describe('menus / menu-item', () => {
     expect(ITEM_WXML).toContain('name="{{icon}}"')
     expect(ITEM_WXML).toContain('{{text}}')
     expect(ITEM_WXML).toContain('{{label}}')
-    expect(ITEM_WXML).toContain('last__border-b-transparent')
+    expect(ITEM_WXML).toContain("{{disabled ? 'opacity-40' : ''}}")
   })
 
   it('⭐ 菜单组只渲染数组并向上转发 select', () => {
     expect(MENUS_TS).toContain('menus: { type: Array')
     expect(MENUS_TS).toContain("triggerEvent('tap-item', e.detail)")
     expect(MENUS_WXML).toContain('wx:for="{{menus}}"')
+    expect(MENUS_WXML).toContain('last__border-b-transparent')
     expect(MENUS_WXML).toContain('bind:tap-item="onTapItem"')
   })
 

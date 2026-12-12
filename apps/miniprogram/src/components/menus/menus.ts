@@ -4,7 +4,6 @@
  *    事件：tap-item（detail.key）
  */
 Component({
-  options: { virtualHost: true },
   properties: {
     menus: { type: Array, value: [] },
   },

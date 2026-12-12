@@ -1,9 +1,12 @@
-<menu-item
+<view
   wx:for="{{menus}}"
   wx:key="key"
-  menu-key="{{item.key}}"
-  icon="{{item.icon}}"
-  text="{{item.text}}"
-  label="{{item.label}}"
-  disabled="{{item.disabled}}"
-  bind:tap-item="onTapItem" />
+  class="border-b-2 border-b-solid border-b-surface-strong last__border-b-transparent">
+  <menu-item
+    menu-key="{{item.key}}"
+    icon="{{item.icon}}"
+    text="{{item.text}}"
+    label="{{item.label}}"
+    disabled="{{item.disabled}}"
+    bind:tap-item="onTapItem" />
+</view>
