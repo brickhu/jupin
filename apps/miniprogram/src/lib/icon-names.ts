@@ -20,7 +20,6 @@ export const ICON_NAMES = [
   'local:spinner', // 进行中旋转指示（口语检测中等；图标来自 .icons.json）
   'local:share', // 句子屏 分享
   'local:more-h', // 句子屏 浏览态动作排「查看句子详情」（收藏 / 分享之后；图标来自 .icons.json 的 <more-h>）
-  'local:re-try', // 重录 / 重读挑战 / 重新调整（recorded 右侧、pb 中部、browsing 快捷录音；图标来自 .icons.json）
   'local:arrow-left', // 返回（导航栏 / recorded 与 pb 底部左侧按钮；图标来自 .icons.json）
   'local:leaderboard', // 句子屏 排行榜 / 首页分类面板「用户排行榜」（图标来自 .icons.json）
   'local:search', // 首页导航标题后的搜索入口（图标来自 .icons.json）
@@ -40,7 +39,7 @@ export const ICON_NAMES = [
   'mdi:check', // 金句卡 已参与角标（右下角圆形勾）
   'mdi:pencil-outline', // 用户面板 昵称旁的「修改资料」铅笔
   'mdi:book-open-outline', // 用户面板 菜单「读过的句子」
-  'material-symbols:mic-outline', // 参与区 try/retry · 麦克风 20×20
+  'local:mic', // 录音 / 重录按钮（统一麦克风）
   'material-symbols:check', // 参与区 recoded · 确认提交 14×14
   'mdi:lightning-bolt', // 能量页 余额环中间（普通能量）
   'mdi:infinity', // 能量页 无限能量（余额环与商品图标）
@@ -56,11 +55,10 @@ export type IconName = (typeof ICON_NAMES)[number]
  * ⭐ 存在的理由：类名**不总是**"冒号后面那一段"—— 写了别名的图标不是。
  *    测试拿它与 `icons.wxss` 里真实定义的类名逐一对账。
  */
-export const ICON_CLASSES = ['user-voice', 'favarite-outline', 'favirite-fill', 'info', 'fire', 'cookie', 'checked', 'spinner', 'share', 'more-h', 're-try', 'arrow-left', 'leaderboard', 'search', 'stop-fill', 'yes', 'ai', 'chevron-expand', 'checked-outline', 'play', 'loading', 'chevron-right', 'chevron-left', 'share-variant', 'home', 'clipboard-text-outline', 'bell-outline', 'check', 'pencil-outline', 'book-open-outline', 'ms-mic', 'ms-check', 'lightning-bolt', 'infinity', 'help-circle-outline', 'favorite-line', 'favorite-solid'] as const
+export const ICON_CLASSES = ['user-voice', 'favarite-outline', 'favirite-fill', 'info', 'fire', 'cookie', 'checked', 'spinner', 'share', 'more-h', 'arrow-left', 'leaderboard', 'search', 'stop-fill', 'yes', 'ai', 'chevron-expand', 'checked-outline', 'play', 'loading', 'chevron-right', 'chevron-left', 'share-variant', 'home', 'clipboard-text-outline', 'bell-outline', 'check', 'pencil-outline', 'book-open-outline', 'mic', 'ms-check', 'lightning-bolt', 'infinity', 'help-circle-outline', 'favorite-line', 'favorite-solid'] as const
 
 /** ⭐ 只有**写了别名**的图标才出现在这里；没写的就是冒号后面那一段 */
 const CLASS_SUFFIX: Readonly<Record<string, string>> = {
-  'material-symbols:mic-outline': 'ms-mic',
   'material-symbols:check': 'ms-check',
 }
 

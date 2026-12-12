@@ -57,17 +57,10 @@ const ICONS = [
   { name: 'local:share', use: '句子屏 分享' },
   {
     name: 'local:more-h',
-    file: 'more-h.svg',
     use: '句子屏 浏览态动作排「查看句子详情」（收藏 / 分享之后；图标来自 .icons.json 的 <more-h>）',
   },
   {
-    name: 'local:re-try',
-    file: 're-try.svg',
-    use: '重录 / 重读挑战 / 重新调整（recorded 右侧、pb 中部、browsing 快捷录音；图标来自 .icons.json）',
-  },
-  {
     name: 'local:arrow-left',
-    file: 'arrow-left.svg',
     use: '返回（导航栏 / recorded 与 pb 底部左侧按钮；图标来自 .icons.json）',
   },
   { name: 'local:leaderboard', use: '句子屏 排行榜 / 首页分类面板「用户排行榜」（图标来自 .icons.json）' },
@@ -77,7 +70,6 @@ const ICONS = [
   { name: 'local:ai', use: '「待确认战绩」胶囊左侧（AI；图标来自 .icons.json）' },
   {
     name: 'local:chevron-expand',
-    file: 'chevron-expand.svg',
     use: '分数环卡右侧「展开这一把的提交信息」（图标来自 .icons.json 的 <chevron-expand>）',
   },
   { name: 'local:checked-outline', use: '「待确认战绩」胶囊右侧（空心勾；图标来自 .icons.json）' },
@@ -98,7 +90,7 @@ const ICONS = [
   //    不要换成"形状差不多的 mdi"（笔画与尺寸跟设计稿对不上）。
   //    ⚠️ 类名统一加 `ms-` 前缀：`material-symbols:check` 与 `mdi:check` 会撞类名
   //       （撞名由 assertNoClash 拦下，`as` 是显式别名）。
-  { name: 'material-symbols:mic-outline', as: 'ms-mic', use: '参与区 try/retry · 麦克风 20×20' },
+  { name: 'local:mic', use: '录音 / 重录按钮（统一麦克风）' },
   { name: 'material-symbols:check', as: 'ms-check', use: '参与区 recoded · 确认提交 14×14' },
   // ⭐ 能量页（2026-12 改版）：余额环中间的状态图标 / 无限能量包 / 规则帮助
   { name: 'mdi:lightning-bolt', use: '能量页 余额环中间（普通能量）' },

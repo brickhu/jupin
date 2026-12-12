@@ -165,7 +165,7 @@
         style="color:{{dockFg}};--dock-bg:{{dockBg}};opacity:{{phase === 'idle' && dockReady && !slideLoading ? chromeOpacity : 0}}">
     <view wx:if="{{!dockReady}}" class="w-full h-104 rounded-full bg-[length:200%_100%] bg-[linear-gradient(90deg,rgba(19,19,17,0.06)_25%,rgba(19,19,17,0.12)_50%,rgba(19,19,17,0.06)_75%)] animate-dock-shimmer"></view>
     <view wx:elif="{{!dockJoined && !dockPendingText}}" class="h-104 rounded-full flex items-center justify-center gap-sm {{micChecking ? 'opacity-50 pointer-events-none' : ''}}" style="background:{{dockFg}};color:{{dockBg}}" bindtap="onRecord">
-      <ui-icon class="text-lg" name="material-symbols:mic-outline" />
+      <ui-icon class="text-lg" name="local:mic" />
       <text class="text-base font-medium">点击录音，朗读挑战</text>
     </view>
     <!-- -- 给改代码的人 -- 上次出分后没确认（关掉小程序）⇒ 底部是这颗「待确认战绩」胶囊，点它回 confirm -->
@@ -215,10 +215,10 @@
           <ui-icon class="w-32 h-32 text-base leading-[32rpx] opacity-60" name="mdi:chevron-right" />
         </view>
       </view>
-      <!-- -- 给改代码的人 -- 快捷录音（重新调整）：图标与 recorded 的重录统一为 <re-try> -->
+      <!-- -- 给改代码的人 -- 快捷录音（重新调整）：图标与 recorded 的重录统一为 <mic> -->
       <!-- -- 给改代码的人 -- 快捷「重读挑战」：与底部 CTA 同一条配色（底 = 主题文字色，图标 = 主题背景色） -->
       <view class="w-104 h-104 rounded-full bg-primary text-primary-on flex items-center justify-center flex-none {{micChecking ? 'opacity-50 pointer-events-none' : ''}}" style="background:{{dockFg}};color:{{dockBg}}" catchtap="onRecord">
-        <ui-icon class="w-40 h-40 text-xl leading-[40rpx]" name="local:re-try" />
+        <ui-icon class="w-40 h-40 text-xl leading-[40rpx]" name="local:mic" />
       </view>
     </view>
 
@@ -252,7 +252,7 @@
           <text>提交检测口语</text>
         </view>
         <view class="w-[var(--dock-h,104rpx)] h-[var(--dock-h,104rpx)] rounded-full border-2 border-solid border-current flex items-center justify-center flex-none {{micChecking ? 'opacity-50 pointer-events-none' : ''}}" catchtap="onRecRedo">
-          <ui-icon class="w-40 h-40 text-xl leading-[40rpx]" name="local:re-try" />
+          <ui-icon class="w-40 h-40 text-xl leading-[40rpx]" name="local:mic" />
         </view>
       </view>
       <text class="block min-h-32 mt-[24rpx] text-xs leading-[32rpx] opacity-50 text-center">提交检测将消耗20%能量</text>
