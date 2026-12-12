@@ -1,5 +1,5 @@
 <!-- ⭐ 用户声音播放条（图标来自 .icons.json 的 <user-voice>，无圆形描边） -->
-<view class="inline-flex items-center gap-$tk-space-xs {{reverse ? 'flex-row-reverse' : ''}}" catchtap="onTap">
+<view class="inline-flex items-center gap-xs {{reverse ? 'flex-row-reverse' : ''}}" catchtap="onTap">
   <!-- 图标 16px（1em 跟字号，750 设计宽下 1px = 2rpx）、时长数字 12px。
        ⚠️ 播放中用主题强调色 + 闪烁；尺寸/颜色全部走 UnoCSS 工具类（apply-shared 已开）。 -->
   <ui-icon class="text-32rpx {{state === 'playing' ? 'text-accent animate-uv-blink' : ''}}" name="local:user-voice" />

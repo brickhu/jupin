@@ -3,7 +3,7 @@
   ⚠️ 状态不在这里：组件只拿当前这一屏的 avaItems / avaLoaded / peopleText，
      点击只抛 openboard，加载完成只抛 avload（带 slideIndex + j）。
 -->
-<view class="flex items-center gap-$tk-space-xs min-w-0" catchtap="onOpenBoard">
+<view class="flex items-center gap-xs min-w-0" catchtap="onOpenBoard">
   <!-- 头像槽位：骨架一直垫在下面，头像加载完盖上去（不会因为人数晚到而跳） -->
   <view wx:if="{{avaItems.length > 0}}" class="flex items-center h-32 flex-none">
     <block wx:for="{{avaItems}}" wx:for-item="a" wx:for-index="j" wx:key="index">

@@ -5,9 +5,9 @@
   ⚠️ 原文统一 theme 文字色，不做逐词上色（用户 2026-12-09）。
 -->
 <ui-dialog show="{{show}}" position="center" bare="{{true}}" closable="{{false}}" bind:hide="onCancel">
-  <view class="flex flex-col gap-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] pt-$tk-space-xs px-$tk-space-xs pb-[4rpx]">
+  <view class="flex flex-col gap-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] pt-xs px-xs pb-[4rpx]">
     <view class="flex items-center justify-between">
-      <view class="flex items-center gap-$tk-space-sm min-w-0">
+      <view class="flex items-center gap-sm min-w-0">
         <image wx:if="{{avatarSrc}}" class="w-84 h-84 rounded-full flex-none bg-surface" src="{{avatarSrc}}" mode="aspectFill" />
         <view wx:else class="w-84 h-84 rounded-full flex-none flex items-center justify-center bg-success text-success-on text-36rpx font-semibold">{{initial}}</view>
         <text class="text-32rpx text-page-on truncate max-w-[360rpx]">{{nickname}}</text>
@@ -26,8 +26,8 @@
 
     <view class="flex items-center gap-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] p-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] rounded-md bg-surface">
       <text class="text-60rpx leading-none font-medium text-success flex-none min-w-[150rpx]">{{scoreText}}</text>
-      <view class="flex-1 flex flex-wrap gap-y-$tk-space-sm gap-x-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">
-        <view class="w-[calc(50%-10rpx)] flex items-center gap-$tk-space-sm" wx:for="{{dims}}" wx:key="label">
+      <view class="flex-1 flex flex-wrap gap-y-sm gap-x-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">
+        <view class="w-[calc(50%-10rpx)] flex items-center gap-sm" wx:for="{{dims}}" wx:key="label">
           <text class="text-24rpx text-page-on_65 flex-none w-64">{{item.label}}</text>
           <view class="flex-1 h-12 rounded-full overflow-hidden bg-[rgba(19,19,17,0.08)]">
             <view class="h-full rounded-full bg-accent" style="width:{{item.pct}}%"></view>
@@ -36,7 +36,7 @@
       </view>
     </view>
 
-    <view class="flex gap-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] mt-$tk-space-xs">
+    <view class="flex gap-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] mt-xs">
       <view class="flex-1 min-w-0 [--btn-bg:var(--tk-surface-strong)] [--btn-fg:var(--tk-page-on)]">
         <ui-button variant="fill" size="lg" roundness="full" width="full" bind:press="onCancel">取消</ui-button>
       </view>

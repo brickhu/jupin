@@ -23,13 +23,13 @@
   <!-- ② 一行都没有、且这次加载失败 ⇒ 错误态 + 重试 -->
   <view wx:elif="{{rows.length === 0 && error}}" class="card p-[calc(var(--tk-space-md)_+_var(--tk-space-xs))]">
     <text class="text-28rpx text-error block leading-[1.6]">{{error}}</text>
-    <view class="mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] rounded-[12rpx] bg-surface py-$tk-space-sm" bindtap="onRetry">
+    <view class="mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] rounded-[12rpx] bg-surface py-sm" bindtap="onRetry">
       <text class="text-28rpx text-page-on block text-center">重试</text>
     </view>
   </view>
 
   <!-- ③ 取到了，就是没有 -->
-  <view wx:elif="{{rows.length === 0}}" class="card px-[calc(var(--tk-space-md)_+_var(--tk-space-xs))] py-$tk-space-2xl text-center">
+  <view wx:elif="{{rows.length === 0}}" class="card px-[calc(var(--tk-space-md)_+_var(--tk-space-xs))] py-2xl text-center">
     <text wx:if="{{emptyGlyph}}" class="text-56rpx block">{{emptyGlyph}}</text>
     <text class="text-30rpx text-page-on font-medium block mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">{{emptyText}}</text>
   </view>
@@ -43,7 +43,7 @@
     <view wx:if="{{error}}" class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-1 p-[calc(var(--tk-space-sm)_+_var(--tk-space-xs)/2)] mb-[calc(var(--tk-space-sm)_+_var(--tk-space-xs)/2)] flex items-center"
           bindtap="onRetry">
       <text class="text-24rpx text-error leading-[1.6] flex-1">{{error}}</text>
-      <text class="text-24rpx text-accent ml-$tk-space-sm shrink-0">重试</text>
+      <text class="text-24rpx text-accent ml-sm shrink-0">重试</text>
     </view>
 
     <!-- ⭐ 一张卡 = 一句：主题底色 + 原文 + 译文 +（可选）右上角取消收藏 -->
@@ -51,7 +51,7 @@
           list-item data-i="{{index}}" bindtap="onSelect"
           style="background:{{item.bg}};color:{{item.fg}}">
       <text class="block text-30rpx leading-[1.45]">{{item.text}}</text>
-      <text class="block mt-$tk-space-sm text-22rpx leading-[1.45] opacity-55" wx:if="{{item.translation}}">{{item.translation}}</text>
+      <text class="block mt-sm text-22rpx leading-[1.45] opacity-55" wx:if="{{item.translation}}">{{item.translation}}</text>
       <!--
         -- 给改代码的人 --
         取消收藏：88rpx 命中区、透明度压到 35%（不抢正文视觉），catchtap 截住冒泡。

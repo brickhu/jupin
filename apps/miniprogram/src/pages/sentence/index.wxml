@@ -9,7 +9,7 @@
   <nav-bar id="nav" title="句子详情" />
 
   <!-- -- 给改代码的人 -- 加载中：内容只有一屏，一句话足够，不做整页骨架 -->
-  <view class="flex flex-col items-center justify-center gap-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] px-$tk-space-md min-h-[60vh]" wx:if="{{loading}}">
+  <view class="flex flex-col items-center justify-center gap-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] px-md min-h-[60vh]" wx:if="{{loading}}">
     <text class="text-28rpx text-page-on_50">正在取句子详情…</text>
   </view>
 
@@ -18,14 +18,14 @@
     加载失败：原因 + 重试。判据是「这一次没拿到」，不是「这一句没有内容」——
     后者（空正文）由页面在 load() 里单独判，文案也不同。
   -->
-  <view class="flex flex-col items-center justify-center gap-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] px-$tk-space-md min-h-[60vh]" wx:elif="{{error}}">
+  <view class="flex flex-col items-center justify-center gap-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] px-md min-h-[60vh]" wx:elif="{{error}}">
     <text class="text-28rpx text-page-on_50 text-center leading-[1.6]">{{error}}</text>
-    <view class="mt-$tk-space-sm px-$tk-space-lg py-$tk-space-sm rounded-full bg-surface" bindtap="onRetry">
+    <view class="mt-sm px-lg py-sm rounded-full bg-surface" bindtap="onRetry">
       <text class="text-28rpx text-page-on">重试</text>
     </view>
   </view>
 
-  <view class="px-$tk-space-md pt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]" wx:else>
+  <view class="px-md pt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]" wx:else>
     <!-- -- 给改代码的人 -- 封面：整宽横图 + 压暗，保证卡片上的正文对比度；没有图就整块不画 -->
     <view class="relative h-[360rpx] rounded-md overflow-hidden mb-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]" wx:if="{{coverUrl}}" style="background:{{coverColor}}">
       <image class="w-full h-full block [filter:saturate(40%)]" src="{{coverUrl}}" mode="aspectFill" />
@@ -36,11 +36,11 @@
     <!-- -- 给改代码的人 -- 主题色卡片：正文 + 译文（颜色取句子自己的主题，与首页那一屏一致） -->
     <view class="rounded-2.5 px-[calc(var(--tk-space-md)_+_var(--tk-space-xs))] py-[calc(var(--tk-space-md)_+_var(--tk-space-xs))] box-border" style="background:{{bg}};color:{{fg}}">
       <text class="block text-[40rpx] leading-[1.55] font-medium">{{text}}</text>
-      <text class="block mt-$tk-space-md text-[26rpx] leading-[1.6] opacity-70" wx:if="{{translation}}">{{translation}}</text>
+      <text class="block mt-md text-[26rpx] leading-[1.6] opacity-70" wx:if="{{translation}}">{{translation}}</text>
     </view>
 
     <!-- -- 给改代码的人 -- 难度 / 标签：缺失的整枚不画，不补默认档位（老正文没有难度是正常事） -->
-    <view class="flex flex-wrap items-center gap-$tk-space-sm mt-$tk-space-md" wx:if="{{difficultyLabel || tags.length}}">
+    <view class="flex flex-wrap items-center gap-sm mt-md" wx:if="{{difficultyLabel || tags.length}}">
       <view class="px-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] py-[6rpx] rounded-full bg-surface" wx:if="{{difficultyLabel}}">
         <text class="text-22rpx text-page-on_65">难度 {{difficultyLabel}}</text>
       </view>
@@ -55,10 +55,10 @@
       ⚠️ 词条之间的分隔线是「.dw-row + .dw-row」（见 index.wxss）：相邻兄弟选择器
          工具类表达不了，所以这一条留在 WXSS 里。
     -->
-    <view class="mt-$tk-space-lg" wx:if="{{words.length}}">
+    <view class="mt-lg" wx:if="{{words.length}}">
       <text class="block text-26rpx font-medium text-page-on">词表</text>
-      <view class="card mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] px-$tk-space-md">
-        <view class="flex items-baseline gap-$tk-space-sm py-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] {{index > 0 ? 'border-t-[1rpx] border-t-solid border-t-surface-strong' : ''}}" wx:for="{{words}}" wx:key="index">
+      <view class="card mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] px-md">
+        <view class="flex items-baseline gap-sm py-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] {{index > 0 ? 'border-t-[1rpx] border-t-solid border-t-surface-strong' : ''}}" wx:for="{{words}}" wx:key="index">
           <text class="text-30rpx text-page-on shrink-0">{{item.text}}</text>
           <text class="text-22rpx text-page-on_50 flex-1 min-w-0" wx:if="{{item.ipa}}">{{item.ipa}}</text>
           <text class="text-20rpx text-accent shrink-0" wx:if="{{item.stressLabel}}">{{item.stressLabel}}</text>
@@ -71,41 +71,41 @@
       挑战宣言 / 学习建议（朗读 / 语法）：没有的块**不画**（不编一句补上）。
       全都缺时，整块连外框都不出现。
     -->
-    <view class="card mt-$tk-space-lg px-$tk-space-md py-$tk-space-md" wx:if="{{challenge || tips.length}}">
+    <view class="card mt-lg px-md py-md" wx:if="{{challenge || tips.length}}">
       <view wx:if="{{challenge}}">
         <text class="block text-22rpx text-page-on_50">挑战宣言</text>
-        <text class="block mt-$tk-space-sm text-28rpx leading-[1.7] text-page-on">{{challenge}}</text>
+        <text class="block mt-sm text-28rpx leading-[1.7] text-page-on">{{challenge}}</text>
       </view>
       <view
         wx:for="{{tips}}"
         wx:key="index"
-        class="{{challenge || index > 0 ? 'mt-$tk-space-md' : ''}}"
+        class="{{challenge || index > 0 ? 'mt-md' : ''}}"
       >
         <text class="block text-22rpx text-page-on_50">{{item.label}}</text>
-        <text class="block mt-$tk-space-sm text-28rpx leading-[1.7] text-page-on">{{item.text}}</text>
+        <text class="block mt-sm text-28rpx leading-[1.7] text-page-on">{{item.text}}</text>
       </view>
     </view>
 
     <!-- -- 给改代码的人 -- 全场统计：两块都从全局 store 读；「—」= 还没拉到（null 不等于 0） -->
-    <view class="flex items-stretch gap-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] mt-$tk-space-md">
-      <view class="flex-1 card px-$tk-space-md py-$tk-space-md text-center">
+    <view class="flex items-stretch gap-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] mt-md">
+      <view class="flex-1 card px-md py-md text-center">
         <text class="block text-22rpx text-page-on_50">参与人数</text>
-        <text class="block mt-$tk-space-sm text-40rpx font-600 text-page-on leading-[1]">{{participantsText}}</text>
+        <text class="block mt-sm text-40rpx font-600 text-page-on leading-[1]">{{participantsText}}</text>
       </view>
-      <view class="flex-1 card px-$tk-space-md py-$tk-space-md text-center">
+      <view class="flex-1 card px-md py-md text-center">
         <text class="block text-22rpx text-page-on_50">收藏人数</text>
-        <text class="block mt-$tk-space-sm text-40rpx font-600 text-page-on leading-[1]">{{favoritesText}}</text>
+        <text class="block mt-sm text-40rpx font-600 text-page-on leading-[1]">{{favoritesText}}</text>
       </view>
     </view>
     <!-- -- 给改代码的人 -- 播放行为：次数是"真的出声"的次数；完播率没人播过时显示「—」（不是 0%） -->
-    <view class="flex gap-$tk-space-sm mt-$tk-space-sm">
-      <view class="flex-1 card px-$tk-space-md py-$tk-space-md text-center">
+    <view class="flex gap-sm mt-sm">
+      <view class="flex-1 card px-md py-md text-center">
         <text class="block text-22rpx text-page-on_50">播放次数</text>
-        <text class="block mt-$tk-space-sm text-40rpx font-600 text-page-on leading-[1]">{{playsText}}</text>
+        <text class="block mt-sm text-40rpx font-600 text-page-on leading-[1]">{{playsText}}</text>
       </view>
-      <view class="flex-1 card px-$tk-space-md py-$tk-space-md text-center">
+      <view class="flex-1 card px-md py-md text-center">
         <text class="block text-22rpx text-page-on_50">完播率</text>
-        <text class="block mt-$tk-space-sm text-40rpx font-600 text-page-on leading-[1]">{{rateText}}</text>
+        <text class="block mt-sm text-40rpx font-600 text-page-on leading-[1]">{{rateText}}</text>
       </view>
     </view>
   </view>

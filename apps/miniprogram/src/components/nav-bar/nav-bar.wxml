@@ -52,7 +52,7 @@
               · 今天还没参与 ⇒ 灰色火焰；参与后 ⇒ 彩色火焰；
               · 天数只在天数 > 0 时显示。
           -->
-          <view wx:if="{{streakDays > 0}}" class="flex items-center gap-[6rpx] ml-$tk-space-xs text-24rpx text-page-on whitespace-nowrap">
+          <view wx:if="{{streakDays > 0}}" class="flex items-center gap-[6rpx] ml-xs text-24rpx text-page-on whitespace-nowrap">
             <ui-icon name="local:fire" class="w-[26rpx] h-[26rpx] text-28rpx flex-none {{streakDone ? 'text-accent-strong' : 'text-page-on opacity-40'}}" />
             <text class="leading-none">{{streakDays}}</text>
           </view>
@@ -66,7 +66,7 @@
 
     <view class="flex-1 flex items-center justify-center overflow-hidden text-32rpx transition-colors duration-[280ms]" style="{{titleStyle}}" bindtap="onTitleTap">
       <text class="text-32rpx font-semibold truncate">{{title}}</text>
-      <ui-icon wx:if="{{dropdown}}" class="flex-none ml-$tk-space-xs text-[1em] text-page-on" name="local:search" />
+      <ui-icon wx:if="{{dropdown}}" class="flex-none ml-xs text-[1em] text-page-on" name="local:search" />
     </view>
 
     <!-- 右侧留白：与左侧等宽，同时兼作双击「回到最新」的命中区 -->

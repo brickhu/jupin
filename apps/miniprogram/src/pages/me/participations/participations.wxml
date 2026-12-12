@@ -32,7 +32,7 @@
   </view>
 
   <!-- ── 一场都没参与过 ────────────────────────────────────── -->
-  <view class="card px-[calc(var(--tk-space-md)_+_var(--tk-space-xs))] py-$tk-space-2xl text-center" wx:elif="{{empty}}">
+  <view class="card px-[calc(var(--tk-space-md)_+_var(--tk-space-xs))] py-2xl text-center" wx:elif="{{empty}}">
     <text class="text-56rpx block">🎯</text>
     <text class="text-30rpx text-page-on font-medium block mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">还没有参与过</text>
   </view>
@@ -41,27 +41,27 @@
     <!-- ⚠️ 有内容、但这次刷新失败：一行细提示 + 重试，保留已有记录 -->
     <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-1 p-[calc(var(--tk-space-sm)_+_var(--tk-space-xs)/2)] mb-[calc(var(--tk-space-sm)_+_var(--tk-space-xs)/2)]" wx:if="{{error}}">
       <text class="text-24rpx text-error leading-[1.6]">{{error}}</text>
-      <text class="text-24rpx text-accent ml-$tk-space-sm" bindtap="onRetry">重试</text>
+      <text class="text-24rpx text-accent ml-sm" bindtap="onRetry">重试</text>
     </view>
 
     <!-- ⭐ 一张卡 = 一句（设计稿 pages/readed/index）：分数 + 四维条 + 句子 + 时长/名次 -->
-    <view class="bg-surface rounded-2.5 p-$tk-space-md mb-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]" wx:for="{{rows}}" wx:key="articleId"
+    <view class="bg-surface rounded-2.5 p-md mb-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]" wx:for="{{rows}}" wx:key="articleId"
           data-i="{{index}}" bindtap="onOpen">
 
       <!-- ⭐ 分数 + 四维：复用 score-card（只有这里去掉它自带的底色/内边距） -->
       <score-card bare score="{{item.scoreText}}" dims="{{item.dims}}" />
 
-      <rich-text class="block my-$tk-space-sm text-30rpx leading-[1.5] text-page-on"
+      <rich-text class="block my-sm text-30rpx leading-[1.5] text-page-on"
                  style="font-size:30rpx;line-height:1.5;color:var(--tk-page-on,#131311)"
                  nodes="{{item.rich}}" />
 
-      <view class="flex items-center justify-between pt-$tk-space-sm border-t-2 border-t-solid border-t-surface-strong">
-        <view class="flex items-center gap-$tk-space-xs">
+      <view class="flex items-center justify-between pt-sm border-t-2 border-t-solid border-t-surface-strong">
+        <view class="flex items-center gap-xs">
           <!-- ⭐ 用户声音播放 = 统一组件 user-voice（icon.json 的波形图标 + 时长） -->
           <user-voice wx:if="{{item.hasAudio}}" showDuration durationMs="{{item.audioMs}}"
                       submissionId="{{item.submissionId}}" bind:error="onAudioError" />
         </view>
-        <view class="flex items-center gap-$tk-space-xs">
+        <view class="flex items-center gap-xs">
           <text class="text-26rpx text-page-on">{{item.rankText}}</text>
           <ui-icon class="text-26rpx opacity-50" name="mdi:chevron-right" />
         </view>

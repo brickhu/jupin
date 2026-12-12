@@ -1,10 +1,10 @@
-<view class="flex items-center gap-$tk-space-md w-full box-border {{bare ? 'p-[0] bg-transparent rounded-none' : 'p-$tk-space-lg rounded-md bg-surface'}}">
+<view class="flex items-center gap-md w-full box-border {{bare ? 'p-[0] bg-transparent rounded-none' : 'p-lg rounded-md bg-surface'}}">
   <view class="flex-none flex items-start text-success tabular-nums">
     <text class="text-72rpx leading-[72rpx] font-normal">{{scoreInt}}</text>
     <text wx:if="{{scoreDec}}" class="text-32rpx leading-[32rpx] font-normal">{{scoreDec}}</text>
   </view>
-  <view class="flex-1 flex flex-wrap justify-end gap-x-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] gap-y-$tk-space-sm">
-    <view class="w-[180rpx] h-32 flex items-center gap-$tk-space-sm" wx:for="{{dims}}" wx:key="label">
+  <view class="flex-1 flex flex-wrap justify-end gap-x-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] gap-y-sm">
+    <view class="w-[180rpx] h-32 flex items-center gap-sm" wx:for="{{dims}}" wx:key="label">
       <text class="text-24rpx text-page-on_50 whitespace-nowrap">{{item.label}}</text>
       <view class="flex-1 h-16 rounded-full overflow-hidden bg-[color:var(--tk-primary-soft)]">
         <view class="h-full rounded-full bg-[#EF9A3A]" style="width:{{item.pct}}%"></view>

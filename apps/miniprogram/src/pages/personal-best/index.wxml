@@ -6,22 +6,22 @@
 <view class="min-h-screen box-border bg-page text-page-on" style="padding-top:{{navTop}}px">
   <nav-bar id="nav" title="最佳战绩" />
 
-  <view wx:if="{{loading}}" class="px-$tk-space-xl py-[calc(var(--tk-space-4xl)_-_var(--tk-space-xs))] flex flex-col items-center gap-$tk-space-md">
+  <view wx:if="{{loading}}" class="px-xl py-[calc(var(--tk-space-4xl)_-_var(--tk-space-xs))] flex flex-col items-center gap-md">
     <skeleton variant="list" rows="3" />
   </view>
 
-  <view wx:elif="{{error}}" class="px-$tk-space-xl py-[calc(var(--tk-space-4xl)_-_var(--tk-space-xs))] flex flex-col items-center gap-$tk-space-md">
+  <view wx:elif="{{error}}" class="px-xl py-[calc(var(--tk-space-4xl)_-_var(--tk-space-xs))] flex flex-col items-center gap-md">
     <text class="text-[length:var(--tk-font-sm)] leading-[40rpx] text-page-on_50 text-center">{{error}}</text>
-    <view class="py-$tk-space-sm px-[calc(var(--tk-space-lg)_+_var(--tk-space-xs))] rounded-full border-2 border-solid border-[color:var(--tk-page-on-50)] text-[length:var(--tk-font-sm)]" bindtap="onRetry">重试</view>
+    <view class="py-sm px-[calc(var(--tk-space-lg)_+_var(--tk-space-xs))] rounded-full border-2 border-solid border-[color:var(--tk-page-on-50)] text-[length:var(--tk-font-sm)]" bindtap="onRetry">重试</view>
   </view>
 
-  <view wx:elif="{{empty}}" class="px-$tk-space-xl py-[calc(var(--tk-space-4xl)_-_var(--tk-space-xs))] flex flex-col items-center gap-$tk-space-md">
+  <view wx:elif="{{empty}}" class="px-xl py-[calc(var(--tk-space-4xl)_-_var(--tk-space-xs))] flex flex-col items-center gap-md">
     <text class="text-[length:var(--tk-font-sm)] leading-[40rpx] text-page-on_50 text-center">这一句还没有战绩</text>
-    <view class="py-$tk-space-sm px-[calc(var(--tk-space-lg)_+_var(--tk-space-xs))] rounded-full border-2 border-solid border-[color:var(--tk-page-on-50)] text-[length:var(--tk-font-sm)]" bindtap="onBack">返回</view>
+    <view class="py-sm px-[calc(var(--tk-space-lg)_+_var(--tk-space-xs))] rounded-full border-2 border-solid border-[color:var(--tk-page-on-50)] text-[length:var(--tk-font-sm)]" bindtap="onBack">返回</view>
   </view>
 
   <block wx:else>
-    <view class="pt-$tk-space-lg px-$tk-space-xl pb-[260rpx] box-border">
+    <view class="pt-lg px-xl pb-[260rpx] box-border">
       <!-- 大分数 + 被采纳那一段录音 -->
       <view class="flex items-center justify-between gap-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">
         <view class="flex items-start text-success tabular-nums">
@@ -34,15 +34,15 @@
       </view>
 
       <!-- 逐词上色的句子（读的是参与记录里的词表快照，不重新拉正文） -->
-      <view class="mt-$tk-space-lg flex flex-wrap items-end">
+      <view class="mt-lg flex flex-wrap items-end">
         <sentence parts="{{sentenceParts}}" variants="{{sentenceVariants}}" fontRpx="{{44}}" lineHeight="64rpx" />
       </view>
 
-      <view class="mt-$tk-space-lg h-[1rpx] bg-[color:var(--tk-page-on-10)]"></view>
-      <text wx:if="{{subtitle}}" class="block mt-$tk-space-lg text-[length:var(--tk-font-xs)] leading-[32rpx] text-page-on">{{subtitle}}</text>
+      <view class="mt-lg h-[1rpx] bg-[color:var(--tk-page-on-10)]"></view>
+      <text wx:if="{{subtitle}}" class="block mt-lg text-[length:var(--tk-font-xs)] leading-[32rpx] text-page-on">{{subtitle}}</text>
 
       <!-- 逐次成绩卡：分数 + 四个环，点开看这一把的提交信息（旧 → 新） -->
-      <view wx:if="{{cards.length}}" class="mt-$tk-space-lg flex flex-col gap-$tk-space-lg">
+      <view wx:if="{{cards.length}}" class="mt-lg flex flex-col gap-lg">
         <score-rings wx:for="{{cards}}" wx:key="seq" score="{{item.scoreText}}" dims="{{item.dims}}" rows="{{item.infoRows}}" />
       </view>
     </view>
@@ -51,7 +51,7 @@
     <view class="fixed left-0 right-0 bottom-0 h-[calc(340rpx_+_env(safe-area-inset-bottom))] z-[19] pointer-events-none bg-page [mask-image:linear-gradient(to_bottom,rgba(0,0,0,0)_0%,black_55%,black_100%)] [-webkit-mask-image:linear-gradient(to_bottom,rgba(0,0,0,0)_0%,black_55%,black_100%)]"></view>
 
     <view class="fixed left-[56rpx] right-[56rpx] bottom-[calc(24rpx_+_env(safe-area-inset-bottom))] z-20 flex flex-col items-center">
-      <view class="w-full h-[var(--dock-h,104rpx)] rounded-full bg-page-on text-page flex items-center justify-center gap-$tk-space-sm text-[length:var(--tk-font-sm)]" bindtap="onShare" hover-class="opacity-85">
+      <view class="w-full h-[var(--dock-h,104rpx)] rounded-full bg-page-on text-page flex items-center justify-center gap-sm text-[length:var(--tk-font-sm)]" bindtap="onShare" hover-class="opacity-85">
         <ui-icon class="text-[length:var(--tk-font-xl)]" name="local:share" />
         <text>分享最佳战绩</text>
       </view>

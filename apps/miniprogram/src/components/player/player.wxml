@@ -8,8 +8,8 @@
   ⚠️ 组件内部**不弹 wx.showToast、不跳页**：意图全部通过 statechange 事件报给外部。
   ⚠️ WXML 注释里不许出现反引号（wxss-lint 会挂构建）；要写就写成「」。
 -->
-  <view wx:if="{{phase !== 'idle'}}" class="absolute left-0 right-0 top-0 z-[92] flex items-center justify-start pl-$tk-space-lg pointer-events-none" style="padding-top:{{rcHeadTop}}px;height:{{rcHeadH}}px">
-    <view class="flex items-center gap-$tk-space-sm text-page-on pointer-events-auto">
+  <view wx:if="{{phase !== 'idle'}}" class="absolute left-0 right-0 top-0 z-[92] flex items-center justify-start pl-lg pointer-events-none" style="padding-top:{{rcHeadTop}}px;height:{{rcHeadH}}px">
+    <view class="flex items-center gap-sm text-page-on pointer-events-auto">
       <!-- 录音中：红点 + 计时 -->
       <block wx:if="{{phase === 'recording'}}">
         <view class="rc-dot"></view>
@@ -33,11 +33,11 @@
       <view wx:if="{{item.kind === 'ending'}}" class="relative h-screen box-border overflow-hidden flex items-center justify-center bg-page text-page-on" style="padding-top:{{navTop}}px">
         <view class="w-full px-[calc(var(--tk-space-lg)_+_var(--tk-space-xs))] flex flex-col items-center">
           <text class="font-jupin text-[length:calc(var(--tk-font-xl)_+_var(--tk-space-sm))] font-normal">句子浏览完了</text>
-          <text class="mt-$tk-space-sm text-[length:var(--tk-font-sm)] opacity-50">本库 {{poolTotal}} 句，本次给你 {{queueCount}} 句</text>
-          <text class="mt-$tk-space-sm text-[length:var(--tk-font-sm)] opacity-50">换个分类，继续读</text>
-          <view class="mt-$tk-space-lg flex flex-wrap justify-center gap-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">
-            <view class="py-$tk-space-sm px-$tk-space-md rounded-full border-2 border-solid border-current text-[length:var(--tk-font-sm)] opacity-75 flex items-center gap-$tk-space-xs" data-tag="" catchtap="onPickCategory">全部</view>
-            <view wx:for="{{item.tagItems}}" wx:key="tag" class="py-$tk-space-sm px-$tk-space-md rounded-full border-2 border-solid border-current text-[length:var(--tk-font-sm)] opacity-75 flex items-center gap-$tk-space-xs"
+          <text class="mt-sm text-[length:var(--tk-font-sm)] opacity-50">本库 {{poolTotal}} 句，本次给你 {{queueCount}} 句</text>
+          <text class="mt-sm text-[length:var(--tk-font-sm)] opacity-50">换个分类，继续读</text>
+          <view class="mt-lg flex flex-wrap justify-center gap-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">
+            <view class="py-sm px-md rounded-full border-2 border-solid border-current text-[length:var(--tk-font-sm)] opacity-75 flex items-center gap-xs" data-tag="" catchtap="onPickCategory">全部</view>
+            <view wx:for="{{item.tagItems}}" wx:key="tag" class="py-sm px-md rounded-full border-2 border-solid border-current text-[length:var(--tk-font-sm)] opacity-75 flex items-center gap-xs"
                   data-tag="{{item.tag}}" catchtap="onPickCategory">
               <text>{{item.tag}}</text>
               <text class="text-[length:var(--tk-font-xs)] opacity-50">{{item.count}}</text>
@@ -76,7 +76,7 @@
           <!-- -- 给改代码的人 -- 数据加载失败：中间「加载失败 + 重试」，此时滑屏已放开 -->
           <block wx:if="{{index === cur && sentenceError}}">
             <text class="text-[length:var(--tk-font-base)] opacity-70 mb-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">{{sentenceError}}</text>
-            <view class="py-$tk-space-sm px-$tk-space-lg rounded-full border-2 border-solid border-current text-[length:var(--tk-font-sm)]" catchtap="onRetrySentence">重试</view>
+            <view class="py-sm px-lg rounded-full border-2 border-solid border-current text-[length:var(--tk-font-sm)]" catchtap="onRetrySentence">重试</view>
           </block>
           <view wx:else class="w-44 h-44 rounded-full border-[3rpx] border-solid border-current border-t-transparent opacity-50 rc-spin"></view>
         </view>
@@ -171,7 +171,7 @@
         class="fixed left-[56rpx] right-[56rpx] bottom-[calc(24rpx_+_env(safe-area-inset-bottom))] z-90 transition-opacity duration-[320ms] ease"
         style="color:{{dockFg}};--dock-bg:{{dockBg}};opacity:{{dockReady && !slideLoading ? chromeOpacity : 0}}">
     <view wx:if="{{!dockReady}}" class="w-full h-104 rounded-full bg-[length:200%_100%] bg-[linear-gradient(90deg,rgba(19,19,17,0.06)_25%,rgba(19,19,17,0.12)_50%,rgba(19,19,17,0.06)_75%)] animate-dock-shimmer"></view>
-    <view wx:elif="{{!dockJoined && !dockPendingText}}" class="h-104 rounded-full flex items-center justify-center gap-$tk-space-sm {{micChecking ? 'opacity-50 pointer-events-none' : ''}}" style="background:{{dockFg}};color:{{dockBg}}" bindtap="onRecord">
+    <view wx:elif="{{!dockJoined && !dockPendingText}}" class="h-104 rounded-full flex items-center justify-center gap-sm {{micChecking ? 'opacity-50 pointer-events-none' : ''}}" style="background:{{dockFg}};color:{{dockBg}}" bindtap="onRecord">
       <ui-icon class="text-[length:var(--tk-font-lg)]" name="material-symbols:mic-outline" />
       <text class="text-[length:var(--tk-font-base)] font-medium">点击录音，朗读挑战</text>
     </view>
@@ -179,7 +179,7 @@
     <view wx:elif="{{dockPendingText}}" class="h-104 box-border rounded-full border-2 border-solid border-current bg-transparent flex items-center justify-between px-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]" bindtap="onOpenPending">
       <view class="flex items-center">
         <ui-icon class="w-44 h-44 text-[length:calc(var(--tk-font-xl)_+_var(--tk-space-xs)/2)] flex-none" name="local:ai" />
-        <text class="ml-$tk-space-sm text-[length:var(--tk-font-sm)] opacity-50">待确认战绩：</text>
+        <text class="ml-sm text-[length:var(--tk-font-sm)] opacity-50">待确认战绩：</text>
         <text class="text-[length:var(--tk-font-sm)] font-bold">{{dockPendingText}}</text>
       </view>
       <view class="flex items-center gap-[4rpx]">
@@ -191,7 +191,7 @@
       <view class="flex-1 h-104 rounded-full border-2 border-solid border-current bg-transparent flex items-center justify-between px-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]" bindtap="onOpenBest">
         <view class="flex items-center">
           <ui-icon class="text-[length:calc(var(--tk-font-xl)_+_var(--tk-space-xs))]" name="local:checked" />
-          <text class="ml-$tk-space-sm text-[length:var(--tk-font-sm)] opacity-50">最佳战绩：</text>
+          <text class="ml-sm text-[length:var(--tk-font-sm)] opacity-50">最佳战绩：</text>
           <view class="text-[length:var(--tk-font-sm)] font-bold inline-flex items-end tabular-nums">
             <view wx:if="{{dockScore.h >= 0}}" class="inline-block h-[1em] overflow-hidden leading-none">
               <view class="flex flex-col leading-none will-change-transform transition-transform duration-[620ms] ease-[cubic-bezier(0.22,1,0.36,1)]" style="transform:translateY(-{{dockScore.h}}em)">
@@ -245,7 +245,7 @@
   <!-- ⭐ 录音→检测四态的底部操作区 -->
   <view wx:if="{{phase !== 'idle'}}" class="fixed left-[56rpx] right-[56rpx] bottom-[calc(24rpx_+_env(safe-area-inset-bottom))] z-96 flex flex-col items-center text-page-on">
     <block wx:if="{{phase === 'recording'}}">
-      <view class="w-full h-[var(--dock-h,104rpx)] rounded-full bg-[#EF4444] text-primary-on flex items-center justify-center gap-$tk-space-sm text-[length:var(--tk-font-base)] font-medium" bindtap="onRecStop">
+      <view class="w-full h-[var(--dock-h,104rpx)] rounded-full bg-[#EF4444] text-primary-on flex items-center justify-center gap-sm text-[length:var(--tk-font-base)] font-medium" bindtap="onRecStop">
         <ui-icon class="w-32 h-32 text-[length:var(--tk-font-base)] leading-[32rpx]" name="local:stop-fill" />
         <text>结束录音</text>
       </view>
@@ -254,7 +254,7 @@
     <block wx:elif="{{phase === 'recorded'}}">
       <view class="w-full flex items-center gap-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">
         <view class="w-[var(--dock-h,104rpx)] h-[var(--dock-h,104rpx)] rounded-full border-2 border-solid border-current flex items-center justify-center flex-none" catchtap="onRecDiscard"><ui-icon class="text-[length:var(--tk-font-xl)]" name="local:arrow-left" /></view>
-        <view class="flex-1 h-[var(--dock-h,104rpx)] rounded-full bg-[#2FBF71] text-primary-on flex items-center justify-center gap-$tk-space-sm text-[length:var(--tk-font-base)] font-medium" bindtap="onRecSubmit">
+        <view class="flex-1 h-[var(--dock-h,104rpx)] rounded-full bg-[#2FBF71] text-primary-on flex items-center justify-center gap-sm text-[length:var(--tk-font-base)] font-medium" bindtap="onRecSubmit">
           <ui-icon class="w-32 h-32 text-[length:var(--tk-font-base)] leading-[32rpx]" name="local:yes" />
           <text>提交检测口语</text>
         </view>
@@ -265,7 +265,7 @@
       <text class="block min-h-32 mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] text-[length:var(--tk-font-xs)] leading-[32rpx] opacity-50 text-center">提交检测将消耗20%能量</text>
     </block>
     <block wx:elif="{{phase === 'checking'}}">
-      <view class="w-full h-[var(--dock-h,104rpx)] rounded-full bg-[rgba(47,191,113,0.18)] text-[#1F8F52] flex items-center justify-center gap-$tk-space-sm text-[length:var(--tk-font-sm)]"><ui-icon class="text-[length:var(--tk-font-base)] rc-spin" name="local:spinner" /><text>口语检测中...</text></view>
+      <view class="w-full h-[var(--dock-h,104rpx)] rounded-full bg-[rgba(47,191,113,0.18)] text-[#1F8F52] flex items-center justify-center gap-sm text-[length:var(--tk-font-sm)]"><ui-icon class="text-[length:var(--tk-font-base)] rc-spin" name="local:spinner" /><text>口语检测中...</text></view>
       <text class="block min-h-32 mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] text-[length:var(--tk-font-xs)] leading-[32rpx] opacity-50 text-center">本次检测消耗20%能量</text>
     </block>
     <block wx:elif="{{phase === 'confirm'}}">

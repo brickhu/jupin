@@ -191,7 +191,7 @@ describe('ui-dialog 的尺寸 / 间距 / 动画 —— 与需求逐条对齐', (
   })
 
   it('⭐ 槽位间距只有一个来源：--tk-space-md（需求里的 gap = space.md）', () => {
-    expect(WXML).toContain('gap-$tk-space-md')
+    expect(WXML).toContain('gap-md')
   })
 
   it('⭐⭐ center 宽度自适应外容器：两边各 12px（合计 24px）+ 上限 390px，且都用**字面 px**', () => {

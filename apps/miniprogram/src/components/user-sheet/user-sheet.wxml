@@ -15,38 +15,38 @@
 -->
 <bottom-sheet show="{{show}}" bind:close="onClose">
   <!-- ⭐ 头部：头像 + 昵称 + 编辑；右侧是通知铃铛（用户 2026-12-02 定，按设计稿） -->
-  <view class="flex items-center pt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs)/2)] pb-$tk-space-md">
+  <view class="flex items-center pt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs)/2)] pb-md">
     <image class="w-[96rpx] h-[96rpx] rounded-full bg-surface shrink-0" src="{{avatarSrc}}" mode="aspectFill" bindtap="onEditProfile" />
     <view class="flex-1 ml-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] flex items-center gap-[calc(var(--tk-space-xs)_+_var(--tk-space-xs)/2)] min-w-0" bindtap="onEditProfile">
       <text class="text-[34rpx] font-600 text-page-on overflow-hidden whitespace-nowrap text-ellipsis">{{nickname}}</text>
       <ui-icon class="text-[32rpx] text-page-on opacity-55 shrink-0" name="mdi:pencil-outline" />
     </view>
-    <view class="flex items-center gap-$tk-space-xs shrink-0 p-$tk-space-xs" catchtap="onNotice">
+    <view class="flex items-center gap-xs shrink-0 p-xs" catchtap="onNotice">
       <text class="text-[28rpx] text-page-on opacity-75">{{noticeCount}}</text>
       <ui-icon class="text-[36rpx] text-page-on" name="mdi:bell-outline" />
     </view>
   </view>
 
   <!-- ⭐ 三张卡：能量 / 饼干 / 连战（点它们去各自的详情页） -->
-  <view class="flex gap-$tk-space-sm mb-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">
-    <view class="flex-1 min-w-0 p-[calc(var(--tk-space-sm)_+_var(--tk-space-xs)/2)] pb-$tk-space-sm rounded-2 bg-surface flex flex-col gap-[calc(var(--tk-space-xs)_+_var(--tk-space-xs)/2)]" catchtap="onOpenEnergy">
+  <view class="flex gap-sm mb-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">
+    <view class="flex-1 min-w-0 p-[calc(var(--tk-space-sm)_+_var(--tk-space-xs)/2)] pb-sm rounded-2 bg-surface flex flex-col gap-[calc(var(--tk-space-xs)_+_var(--tk-space-xs)/2)]" catchtap="onOpenEnergy">
       <text class="text-[22rpx] text-page-on_50">能量</text>
-      <view class="flex items-center justify-between gap-$tk-space-xs">
+      <view class="flex items-center justify-between gap-xs">
         <text class="text-[32rpx] font-600 text-page-on whitespace-nowrap">{{energyText}}</text>
-        <image style="width:40rpx;height:40rpx" class="shrink-0 mr-$tk-space-xs" src="{{energyRing}}" mode="aspectFit" />
+        <image style="width:40rpx;height:40rpx" class="shrink-0 mr-xs" src="{{energyRing}}" mode="aspectFit" />
       </view>
       <text wx:if="{{energyEndText}}" class="text-[18rpx] leading-[1.4] text-page-on_50">{{energyEndText}}</text>
     </view>
-    <view class="flex-1 min-w-0 p-[calc(var(--tk-space-sm)_+_var(--tk-space-xs)/2)] pb-$tk-space-sm rounded-2 bg-surface flex flex-col gap-[calc(var(--tk-space-xs)_+_var(--tk-space-xs)/2)]" catchtap="onOpenCookies">
+    <view class="flex-1 min-w-0 p-[calc(var(--tk-space-sm)_+_var(--tk-space-xs)/2)] pb-sm rounded-2 bg-surface flex flex-col gap-[calc(var(--tk-space-xs)_+_var(--tk-space-xs)/2)]" catchtap="onOpenCookies">
       <text class="text-[22rpx] text-page-on_50">饼干</text>
-      <view class="flex items-center justify-between gap-$tk-space-xs">
+      <view class="flex items-center justify-between gap-xs">
         <text class="text-[32rpx] font-600 text-page-on whitespace-nowrap">{{cookies.balance}}块</text>
         <text class="text-[32rpx] leading-none shrink-0">🍪</text>
       </view>
     </view>
-    <view class="flex-1 min-w-0 p-[calc(var(--tk-space-sm)_+_var(--tk-space-xs)/2)] pb-$tk-space-sm rounded-2 bg-surface flex flex-col gap-[calc(var(--tk-space-xs)_+_var(--tk-space-xs)/2)]" catchtap="onOpenStreak">
+    <view class="flex-1 min-w-0 p-[calc(var(--tk-space-sm)_+_var(--tk-space-xs)/2)] pb-sm rounded-2 bg-surface flex flex-col gap-[calc(var(--tk-space-xs)_+_var(--tk-space-xs)/2)]" catchtap="onOpenStreak">
       <text class="text-[22rpx] text-page-on_50">连战</text>
-      <view class="flex items-center justify-between gap-$tk-space-xs">
+      <view class="flex items-center justify-between gap-xs">
         <text class="text-[32rpx] font-600 text-page-on whitespace-nowrap">{{streakDays}}天</text>
         <text class="text-[32rpx] leading-none shrink-0">🔥</text>
       </view>
@@ -60,10 +60,10 @@
           data-key="{{item.key}}" bindtap="onMenuTap" hover-class="opacity-60">
       <ui-icon class="text-[36rpx] text-page-on shrink-0" name="{{item.icon}}" />
       <text class="flex-1 ml-[calc(var(--tk-space-sm)_+_var(--tk-space-xs)/2)] text-[30rpx] text-page-on">{{item.label}}</text>
-      <text wx:if="{{item.count >= 0}}" class="text-[28rpx] text-page-on_50 mr-$tk-space-xs">{{item.count}}</text>
+      <text wx:if="{{item.count >= 0}}" class="text-[28rpx] text-page-on_50 mr-xs">{{item.count}}</text>
       <ui-icon class="text-[28rpx] text-page-on opacity-50 shrink-0" name="mdi:chevron-right" />
     </view>
   </view>
 
-  <text class="block text-center text-[20rpx] text-page-on opacity-30 mt-$tk-space-sm">构建 {{buildStamp}}</text>
+  <text class="block text-center text-[20rpx] text-page-on opacity-30 mt-sm">构建 {{buildStamp}}</text>
 </bottom-sheet>

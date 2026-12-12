@@ -9,7 +9,7 @@
   <nav-bar id="nav" title="排行榜" />
 
   <!-- 概要：29人参与，最高分99.9，最低分45.4，中位分60.9 -->
-  <view wx:if="{{summary}}" class="mx-[calc(var(--tk-space-md)_+_var(--tk-space-xs))] mt-$tk-space-xs py-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] text-center text-[length:var(--tk-font-sm)] text-page-on_50 border-t-[1rpx] border-b-[1rpx] border-solid border-[color:var(--tk-page-on-10)]">{{summary}}</view>
+  <view wx:if="{{summary}}" class="mx-[calc(var(--tk-space-md)_+_var(--tk-space-xs))] mt-xs py-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] text-center text-[length:var(--tk-font-sm)] text-page-on_50 border-t-[1rpx] border-b-[1rpx] border-solid border-[color:var(--tk-page-on-10)]">{{summary}}</view>
 
   <!-- 加载中 -->
   <view wx:if="{{loading}}" class="flex-1 flex flex-col items-center justify-center gap-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] px-[calc(var(--tk-space-md)_+_var(--tk-space-xs))]">
@@ -19,7 +19,7 @@
   <!-- 加载失败 -->
   <view wx:elif="{{error}}" class="flex-1 flex flex-col items-center justify-center gap-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] px-[calc(var(--tk-space-md)_+_var(--tk-space-xs))]">
     <text class="text-[length:var(--tk-font-sm)] text-page-on_50 text-center">{{error}}</text>
-    <view class="py-$tk-space-sm px-$tk-space-lg rounded-full border-2 border-solid border-current text-[length:var(--tk-font-sm)]" bindtap="onRetry">重试</view>
+    <view class="py-sm px-lg rounded-full border-2 border-solid border-current text-[length:var(--tk-font-sm)]" bindtap="onRetry">重试</view>
   </view>
 
   <!-- 一句人话都没有 -->
