@@ -84,39 +84,6 @@ page {
   background-color: color-mix(in srgb, var(--colors-primary) 8%, transparent);
 }
 
-/* 按钮：layout / size / color / roundness（ui-button 的变量机） */
-.ub-base {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  line-height: 1;
-  border: 2rpx solid transparent;
-}
-.ub-hover { opacity: 0.85; }
-.ub-full { width: 100%; }
-
-.ub-s-sm { --ub-size: var(--spacing-xl); --ub-pad: var(--spacing-md); font-size: var(--fontSize-xs, 24rpx); line-height: 32rpx; }
-.ub-s-md { --ub-size: var(--spacing-2xl); --ub-pad: var(--spacing-md); font-size: var(--fontSize-sm, 28rpx); line-height: 36rpx; }
-.ub-s-lg { --ub-size: var(--spacing-3xl); --ub-pad: var(--spacing-lg); font-size: var(--fontSize-base, 32rpx); line-height: 40rpx; }
-.ub-s-xl { --ub-size: var(--spacing-4xl); --ub-pad: var(--spacing-xl); font-size: var(--fontSize-lg, 36rpx); line-height: 44rpx; }
-
-.ub-tall {
-  height: var(--ub-size, var(--spacing-2xl));
-  padding-left: var(--ub-pad, var(--spacing-md));
-  padding-right: var(--ub-pad, var(--spacing-md));
-}
-.ub-square {
-  height: var(--ub-size, var(--spacing-2xl));
-  width: var(--ub-size, var(--spacing-2xl));
-  padding: 0;
-}
-
-.ub-r-sm { border-radius: var(--borderRadius-sm); }
-.ub-r-md { border-radius: var(--borderRadius-md); }
-.ub-r-lg { border-radius: var(--borderRadius-lg); }
-.ub-r-full { border-radius: var(--borderRadius-full); }
-
 /**
  * ⭐ 底部安全区遮罩 —— 全站唯一一份（例外 ④：constant/env 双声明）。
  * ⚠️ 部分 Android 会把 WebView 外的底部安全区画成固定底色；页面放一条这个盖住即可。

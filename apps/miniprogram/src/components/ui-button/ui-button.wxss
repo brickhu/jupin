@@ -5,7 +5,7 @@
  *   ① preflights（uno.config.mjs）从 theme 导出基色 / 刻度变量：
  *        --colors-primary / --colors-primary-on / --spacing-2xl / --borderRadius-md …
  *        （浅色一份 + 暗色一份，自动切换）
- *   ② 本组件把 color 属性算成内联 --ub-bg / --ub-fg
+ *   ② 本文件定义布局/尺寸/圆角；color 属性算成内联 --ub-bg / --ub-fg
  *      （值里留了 --btn-bg / --btn-fg 的外部覆盖口子）
  *   ③ 本文件只用 --ub-bg / --ub-fg；disabled 与 glass 用 color-mix 现算。
  *
@@ -35,6 +35,39 @@
  * ⚠️ color-mix 属于较新的 CSS，是**明知风险仍采用**的决定（用户 2026-10 拍板换动态配色）。
  *    若哪天要退回两引擎交集，删掉后一条 + 放开禁用态的覆盖即可。
  */
+/* 按钮：layout / size / color / roundness（ui-button 的变量机） */
+.ub-base {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  line-height: 1;
+  border: 2rpx solid transparent;
+}
+.ub-hover { opacity: 0.85; }
+.ub-full { width: 100%; }
+
+.ub-s-sm { --ub-size: var(--spacing-xl); --ub-pad: var(--spacing-md); font-size: var(--fontSize-xs, 24rpx); line-height: 32rpx; }
+.ub-s-md { --ub-size: var(--spacing-2xl); --ub-pad: var(--spacing-md); font-size: var(--fontSize-sm, 28rpx); line-height: 36rpx; }
+.ub-s-lg { --ub-size: var(--spacing-3xl); --ub-pad: var(--spacing-lg); font-size: var(--fontSize-base, 32rpx); line-height: 40rpx; }
+.ub-s-xl { --ub-size: var(--spacing-4xl); --ub-pad: var(--spacing-xl); font-size: var(--fontSize-lg, 36rpx); line-height: 44rpx; }
+
+.ub-tall {
+  height: var(--ub-size, var(--spacing-2xl));
+  padding-left: var(--ub-pad, var(--spacing-md));
+  padding-right: var(--ub-pad, var(--spacing-md));
+}
+.ub-square {
+  height: var(--ub-size, var(--spacing-2xl));
+  width: var(--ub-size, var(--spacing-2xl));
+  padding: 0;
+}
+
+.ub-r-sm { border-radius: var(--borderRadius-sm); }
+.ub-r-md { border-radius: var(--borderRadius-md); }
+.ub-r-lg { border-radius: var(--borderRadius-lg); }
+.ub-r-full { border-radius: var(--borderRadius-full); }
+
 .ub-fill {
   background-color: var(--ub-bg);
   background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0));

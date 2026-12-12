@@ -279,28 +279,8 @@ export default {
    * ⚠️ 句子卡（`arena-card`）**不用**这个：它有主题色，边框跟主题前景色走
    *    （见 components/arena-card/arena-card.wxss 的 .ac-card）。
    */
-  /**
-   * ⭐⭐ **safelist** —— 按钮那批维度类必须在这里登记。
-   *
-   * ⚠️⚠️ 为什么非它不可：本组件的类名是在 **TS 里拼**的（`'ub-s-' + size`），
-   *   而 UnoCSS 是**构建期扫源码里的字面量** —— 拼出来的名字扫不到，
-   *   shortcut 就**不会展开**。
-   *   实测踩过：只写了 `ub-s-md` 能出（因为别处有这串字面量），
-   *   `ub-s-sm/lg/xl` **一条都没生成**，表现是"尺寸写什么都不生效"且没有任何报错。
-   *
-   * ⚠️ 所以：**给这个组件加新维度值，必须同时在这里加一行**。
-   *   （另一条路是把类名以字面量列在 TS 里；但 safelist 更直白、也不会被误删。）
-   */
-  safelist: [
-    'ub-base', 'ub-hover', 'ub-full',
-    'ub-tall', 'ub-square',
-    // size
-    ...['sm', 'md', 'lg', 'xl'].map((s) => 'ub-s-' + s),
-    // roundness
-    ...['sm', 'md', 'lg', 'full'].map((r) => 'ub-r-' + r),
-  ],
 
-  /* 高频 shortcut 已统一搬到 src/app.wxss（card / text-page-on_* / ub-*） */
+  /* 高频 shortcut 已统一搬到 src/app.wxss（card / text-page-on_*）；ub-* 在组件 WXSS */
 
   /**
    * ⚠️ 这里的色值**全部取自页面里既有的颜色**，不是新设计的 ——
