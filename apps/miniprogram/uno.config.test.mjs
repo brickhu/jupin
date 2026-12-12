@@ -144,6 +144,18 @@ describe('类名转义链路 —— WXML 与 WXSS 必须对得上', () => {
     }
   })
 
+  it('placeholder-class / hover-class 也改写成 WXSS 选择器', () => {
+    const map = new Map([
+      ['text-page-on/50', 'text-page-on_sl_50'],
+      ['opacity-85', 'opacity-85'],
+    ])
+    const wxml = '<input placeholder-class="text-page-on/50" hover-class="opacity-85" />'
+    const { code, hits } = escapeWxml(wxml, map)
+    expect(hits).toBe(2)
+    expect(code).toContain('placeholder-class="text-page-on_sl_50"')
+    expect(code).toContain('hover-class="opacity-85"')
+  })
+
   it('插值表达式本身的 . : ( ) 一个都不能碰（碰了模板就废）', () => {
     const wxml = `<view class="flex {{health.pending ? '' : (health.ok ? 'a' : 'b')}}"></view>`
     const { code, hits } = escapeWxml(wxml, new Map([['flex', 'FLEX']]))

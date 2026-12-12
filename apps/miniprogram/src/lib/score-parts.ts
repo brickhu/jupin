@@ -1,4 +1,4 @@
-import { WORD_GREEN_LINE, WORD_RED_LINE, WORD_YELLOW_LINE, formatScore, formatScore5 } from '@jushuo/shared'
+import { WORD_GREEN_LINE, formatScore, formatScore5 } from '@jushuo/shared'
 import type { ScoreParts } from '@jushuo/shared'
 
 /**
@@ -41,10 +41,6 @@ export interface DimensionView {
   precise: string
   /** 进度条宽度（0–100） */
   pct: number
-  /** 数字的颜色类 */
-  textCls: string
-  /** 进度条的颜色类 */
-  barCls: string
 }
 
 /**
@@ -63,36 +59,14 @@ export function renderParts(p?: ScoreParts | null): DimensionView[] {
         value: '—',
         precise: '—',
         pct: 0,
-        textCls: 'text-page-on/50',
-        barCls: 'bg-surface-strong',
       }
     }
-    /**
-     * 维度条也用四档色（与逐词同一个分数带）：
-     *   <40 红 / 40–60 黄 / 60–85 无色 / ≥85 绿
-     */
-    const textCls = v < WORD_RED_LINE
-      ? 'text-error'
-      : v < WORD_YELLOW_LINE
-        ? 'text-warning'
-        : v < WORD_GREEN_LINE
-          ? 'text-page-on'
-          : 'text-success'
-    const barCls = v < WORD_RED_LINE
-      ? 'bg-error'
-      : v < WORD_YELLOW_LINE
-        ? 'bg-warning'
-        : v < WORD_GREEN_LINE
-          ? 'bg-surface-strong'
-          : 'bg-success'
     return {
       key,
       label,
       value: formatScore(v),
       precise: formatScore5(v),
       pct: Math.max(0, Math.min(100, v)),
-      textCls,
-      barCls,
     }
   })
 }

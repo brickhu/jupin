@@ -145,8 +145,8 @@ const rawTheme = {
  *
  * ⚠️ 颜色值导出两份：
  *    `--colors-<path>`     完整 hex，给手写 WXSS / color-mix 用；
- *    `--colors-<path>-rgb` RGB 通道，让原生 `text-primary/20` 能算出 alpha。
- *    theme 里的工具类值写成 `rgb(var(--colors-*-rgb) / <alpha-value>)`。
+ *    `--colors-<path>-rgb` 逗号分隔的 RGB 通道，让原生 `text-primary/20` 能算出 alpha。
+ *    theme 里的工具类值写成 `rgba(var(--colors-*-rgb), <alpha-value>)`。
  */
 const HEX_COLOR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i
 
@@ -222,7 +222,7 @@ export default {
 
         for (const group of Object.keys(colors)) walk(colors[group], '--colors-' + group)
 
-        /** 每一条 hex 额外导出一份 RGB 通道，供 rgb(var(--colors-*-rgb) / alpha) 用 */
+        /** 每一条 hex 额外导出一份 RGB 通道，供 rgba(var(--colors-*-rgb), alpha) 用 */
         const addChannels = (map) => {
           for (const [name, value] of [...map.entries()]) {
             if (HEX_COLOR.test(value)) map.set(name + '-rgb', hexToRgb(value))
@@ -488,6 +488,7 @@ export function escapeWxml(code, map) {
     }
   }
 
-  const out = code.replace(/(\sclass=")([^"]*)(")/g, (_m, pre, value, post) => pre + escapeValue(value) + post)
+  // ⚠️ placeholder-class / hover-class 也是类名宿主，漏了会静默失效
+  const out = code.replace(/(\s(?:placeholder-|hover-)?class=")([^"]*)(")/g, (_m, pre, value, post) => pre + escapeValue(value) + post)
   return { code: out, hits }
 }

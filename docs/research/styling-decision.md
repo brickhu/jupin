@@ -27,6 +27,8 @@ UnoCSS 走的是另一条路：**构建期扫源码 → 生成静态 WXSS**。�
    theme 的 hex 在 preflights 里额外导出 `--colors-<path>-rgb`（逗号分隔通道），
    theme 值写成 `rgba(var(--colors-<path>-rgb), <alpha-value>)`，所以原生 `/alpha` 能工作；
    直接 `var(--colors-*)` 仍是完整 hex，给手写 WXSS / color-mix 用。
+   ⚠️ slash 类只能写在 WXML 字面量（含 placeholder-class / hover-class）；TS 动态拼的类名
+   不会被构建改写（`src/components/class-slash-guard.test.ts` 守着）。
 1. **模板里只写原子类 / shortcut**。不再新增 `.xx-card` / `.xx-title` 这类组件语义类：
    一个类只在一个元素上用一次，它就不该存在（直接写成一串工具类）。
    要复用且**跨页面高频**的组合（`card` / `text-page-on_*` / `ub-*`）统一收进 `app.wxss`
