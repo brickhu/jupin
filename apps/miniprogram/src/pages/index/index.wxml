@@ -32,9 +32,9 @@
 
   <!-- ⭐ 句库错误态（组件里不再自己画）：原因 + 重试 + 锁定模式下的「回到推荐」 -->
   <view wx:if="{{feedError}}" class="fixed top-0 right-0 bottom-0 left-0 z-60 flex flex-col items-center justify-center gap-md bg-page">
-    <text class="text-[length:var(--tk-font-sm)] text-[color:var(--tk-page-on-65)]">{{feedError}}</text>
-    <text wx:if="{{feedDetail}}" class="text-[22rpx] opacity-[0.55] mt-[8rpx] text-[color:var(--tk-page-on-65)]">{{feedDetail}}</text>
-    <text class="text-[22rpx] opacity-[0.55] mt-[8rpx] text-[color:var(--tk-page-on-65)]">当前环境：{{envName}}</text>
+    <text class="text-[length:var(--tk-font-sm)] text-page-on_65">{{feedError}}</text>
+    <text wx:if="{{feedDetail}}" class="text-[22rpx] opacity-[0.55] mt-[8rpx] text-page-on_65">{{feedDetail}}</text>
+    <text class="text-[22rpx] opacity-[0.55] mt-[8rpx] text-page-on_65">当前环境：{{envName}}</text>
     <view class="py-sm px-lg rounded-full bg-primary text-primary-on text-[length:var(--tk-font-sm)]" bindtap="onRetryFeed">重试</view>
     <view wx:if="{{canGoRecommended}}" class="text-[length:var(--tk-font-sm)] text-accent" bindtap="onGoRecommended">回到推荐</view>
   </view>
@@ -89,7 +89,7 @@
       </view>
       <!-- ⭐ 读不准的具体音素（引擎检出时才有；这是「错在哪」的答案） -->
       <view wx:if="{{scoreSheet.badPhones.length}}" class="flex items-center flex-wrap gap-sm mt-sm">
-        <text class="text-[length:var(--tk-font-xs)] text-[color:var(--tk-page-on-65)]">读不准的音</text>
+        <text class="text-[length:var(--tk-font-xs)] text-page-on_65">读不准的音</text>
         <text wx:for="{{scoreSheet.badPhones}}" wx:key="*this" class="text-[length:var(--tk-font-sm)] text-warning font-semibold">/{{item}}/</text>
       </view>
       <!-- ⭐ A/B 试听：我这一遍 vs 标准 —— 光看分数不知道差在哪，听一下最直接 -->

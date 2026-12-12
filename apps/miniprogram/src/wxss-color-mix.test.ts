@@ -51,7 +51,7 @@ describe('WXSS —— color-mix 必须带降级声明', () => {
         if (!line.includes('color-mix(')) continue
 
         // 该行声明的属性名（例如 background-image）
-        const prop = /^\s*([a-z-]+)\s*:/.exec(line)?.[1]
+        const prop = /^\s*(--[\w-]+|[a-z-]+)\s*:/.exec(line)?.[1]
         if (!prop) {
           problems.push(`${file}:${i + 1}  color-mix 所在行取不到属性名`)
           continue
@@ -63,7 +63,7 @@ describe('WXSS —— color-mix 必须带降级声明', () => {
           const prev: string | undefined = lines[j]
           if (prev === undefined) break
           if (/^\s*[{}]/.test(prev) || /^\s*$/.test(prev)) break // 走到规则边界就停
-          const prevProp = /^\s*([a-z-]+)\s*:/.exec(prev)?.[1]
+          const prevProp = /^\s*(--[\w-]+|[a-z-]+)\s*:/.exec(prev)?.[1]
           if (!prevProp) continue
           if (prevProp !== prop) break
           if (!prev.includes('color-mix(')) found = true

@@ -46,9 +46,39 @@ page {
   border-radius: var(--tk-radius-md);
 }
 
-.text-page-on_50 { color: var(--tk-page-on-50); }
-.text-page-on_65 { color: var(--tk-page-on-65); }
-.text-page-on_85 { color: var(--tk-page-on-85); }
+.text-page-on_50 {
+  color: var(--tk-page-on);
+  color: color-mix(in srgb, var(--tk-page-on) 50%, transparent);
+}
+.text-page-on_65 {
+  color: var(--tk-page-on);
+  color: color-mix(in srgb, var(--tk-page-on) 65%, transparent);
+}
+.text-page-on_85 {
+  color: var(--tk-page-on);
+  color: color-mix(in srgb, var(--tk-page-on) 85%, transparent);
+}
+
+.bg-page-on_10 {
+  background-color: var(--tk-page-on);
+  background-color: color-mix(in srgb, var(--tk-page-on) 10%, transparent);
+}
+.border-page-on_10 {
+  border-color: var(--tk-page-on);
+  border-color: color-mix(in srgb, var(--tk-page-on) 10%, transparent);
+}
+.border-page-on_50 {
+  border-color: var(--tk-page-on);
+  border-color: color-mix(in srgb, var(--tk-page-on) 50%, transparent);
+}
+.bg-accent-soft {
+  background-color: var(--tk-accent);
+  background-color: color-mix(in srgb, var(--tk-accent) 8%, transparent);
+}
+.bg-primary-soft {
+  background-color: var(--tk-primary);
+  background-color: color-mix(in srgb, var(--tk-primary) 8%, transparent);
+}
 
 /* 按钮：layout / size / color / roundness（ui-button 的变量机） */
 .ub-base {

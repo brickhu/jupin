@@ -12,12 +12,12 @@
 
   <view wx:elif="{{error}}" class="px-xl py-[calc(var(--tk-space-4xl)_-_var(--tk-space-xs))] flex flex-col items-center gap-md">
     <text class="text-[length:var(--tk-font-sm)] leading-[40rpx] text-page-on_50 text-center">{{error}}</text>
-    <view class="py-sm px-[calc(var(--tk-space-lg)_+_var(--tk-space-xs))] rounded-full border-2 border-solid border-[color:var(--tk-page-on-50)] text-[length:var(--tk-font-sm)]" bindtap="onRetry">重试</view>
+    <view class="py-sm px-[calc(var(--tk-space-lg)_+_var(--tk-space-xs))] rounded-full border-2 border-solid border-page-on_50 text-[length:var(--tk-font-sm)]" bindtap="onRetry">重试</view>
   </view>
 
   <view wx:elif="{{empty}}" class="px-xl py-[calc(var(--tk-space-4xl)_-_var(--tk-space-xs))] flex flex-col items-center gap-md">
     <text class="text-[length:var(--tk-font-sm)] leading-[40rpx] text-page-on_50 text-center">这一句还没有战绩</text>
-    <view class="py-sm px-[calc(var(--tk-space-lg)_+_var(--tk-space-xs))] rounded-full border-2 border-solid border-[color:var(--tk-page-on-50)] text-[length:var(--tk-font-sm)]" bindtap="onBack">返回</view>
+    <view class="py-sm px-[calc(var(--tk-space-lg)_+_var(--tk-space-xs))] rounded-full border-2 border-solid border-page-on_50 text-[length:var(--tk-font-sm)]" bindtap="onBack">返回</view>
   </view>
 
   <block wx:else>
@@ -38,7 +38,7 @@
         <sentence parts="{{sentenceParts}}" variants="{{sentenceVariants}}" fontRpx="{{44}}" lineHeight="64rpx" />
       </view>
 
-      <view class="mt-lg h-[1rpx] bg-[color:var(--tk-page-on-10)]"></view>
+      <view class="mt-lg h-[1rpx] bg-page-on_10"></view>
       <text wx:if="{{subtitle}}" class="block mt-lg text-[length:var(--tk-font-xs)] leading-[32rpx] text-page-on">{{subtitle}}</text>
 
       <!-- 逐次成绩卡：分数 + 四个环，点开看这一把的提交信息（旧 → 新） -->

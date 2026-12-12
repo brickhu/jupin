@@ -141,10 +141,9 @@ const rawTheme = {
  * ⇒ `bg-page` / `text-page-on` / `card` 这些工具类产物里只有 `var(--tk-page)`，
  *   **不存在第二份按类名复制的深色规则**（以前的 dark-mode.mjs 已删除）。
  *
- * ⚠️ 透明度后缀（`text-page-on_65` 这类）不能用变量合成 alpha ——
- *    `rgba(var(--x), .65)` 里的 `--x` 是 hex，拼不出合法颜色。
- *    所以这三个组合类在下面用 shortcut 显式指向 preflights 预先算好的
- *    `--tk-page-on-50/65/85`（浅暗各一份，媒体查询里一起翻）。
+ * ⚠️ 透明度后缀（`text-page-on_65` 这类）不再预生成变量：
+ *    app.wxss 里直接用 `color-mix(in srgb, var(--tk-page-on) 65%, transparent)` 算。
+ *    同一条规则保留一条基色降级声明，老引擎丢掉 color-mix 时仍可见。
  */
 function colorsToVars(node, path = []) {
   if (typeof node === 'string') return 'var(--tk-' + path.join('-') + ')'
@@ -207,36 +206,6 @@ export default {
         for (const group of Object.keys(colors)) walk(colors[group], '--tk-' + group)
 
         /**
-         * ⭐ 再派生两个**透明度变体**：`--tk-<组>-soft`（8%）与 `--tk-<组>-glass`（20%）。
-         *
-         * ⚠️ 为什么要从 hex 现算，而不是让组件写 `rgba(...)`：
-         *    组件自己写 rgba 就等于**把色值再抄一遍**（改主题色时那半会不同步）。
-         *    这里算一次，组件只写 `var(--tk-primary-glass)` —— 单一来源。
-         * ⚠️ 透明度的写法用 `0.2` 而不是 `.2`：本项目已经因为"老 WebView 认不出的颜色语法
-         *    会把整条声明丢掉"专门写了 downgradeColorSyntax，前导点没必要冒险。
-         * ⚠️ 只对**浅色**那张表生成（暗色变体是"深色半透明"，见下面 darkSemi）；
-         *    暗色下要半透明时用 `--tk-dark-semi` 这类固定值即可 —— 玻璃态本来就是
-         *    "叠在底层内容上"，暗色下用该色本身压暗更自然。
-         */
-        const hexToRgb = (hex) => {
-          let h = String(hex).replace('#', '')
-          if (h.length === 3) h = h.split('').map((c) => c + c).join('')
-          if (h.length !== 6) return null
-          const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16))
-          return Number.isNaN(r + g + b) ? null : [r, g, b]
-        }
-        for (const [name, hex] of [...light.entries()]) {
-          const rgb = hexToRgb(hex)
-          if (!rgb) continue
-          const [r, g, b] = rgb
-          // 只给"基色"派生（--tk-primary / --tk-accent …），槽位色不派生，免得出噪声
-          // 只给「基色」（--tk-<组>，连字符恰好 3 个）派生；槽位色不派生，免得出噪声
-          if ((name.match(/-/g) || []).length !== 3) continue
-          light.set(name + '-soft', `rgba(${r},${g},${b},0.08)`)
-          light.set(name + '-glass', `rgba(${r},${g},${b},0.2)`)
-        }
-
-        /**
          * ⭐ 刻度也导出成变量：spacing / fontSize / borderRadius。
          *   这样手写 WXSS 的组件（如 ui-button）能写 `var(--tk-space-2xl)`，
          *   而不是把 80rpx 再抄一遍 —— 改刻度不用动组件。
@@ -250,30 +219,6 @@ export default {
             if (typeof value === 'string') map.set(prefix + key, value)
           }
         }
-        /**
-         * ⭐ 再派生**禁用态**要用的 50% alpha 值：`--tk-<组>-50` 与 `--tk-<组>-on-50`。
-         *   ⚠️ 为什么必须在这里算：CSS 拆不开 hex（拿不到 r/g/b），color-mix 在小程序不稳，
-         *      所以"底 50% + 字 50%"只能由构建期把 rgba 算好。
-         *   ⚠️ 浅色与暗色**各算一份** —— 禁用态也要跟着暗色走。
-         */
-        const deriveAlpha = (map) => {
-          /** 需要的透明度档：50 = 禁用态；65 / 85 = 正文的弱化层级（与 text-page-on_65/85 对齐） */
-          const ALPHAS = [50, 65, 85]
-          for (const [name, hex] of [...map.entries()]) {
-            if ((name.match(/-/g) || []).length !== 3) continue // 只对基色（--tk-<组>）
-            const rgb = hexToRgb(hex)
-            const onHex = map.get(name + '-on')
-            const onRgb = onHex && hexToRgb(onHex)
-            for (const a of ALPHAS) {
-              const alpha = (a / 100).toFixed(2)
-              if (rgb) map.set(name + '-' + a, `rgba(${rgb.join(',')},${alpha})`)
-              if (onRgb) map.set(name + '-on-' + a, `rgba(${onRgb.join(',')},${alpha})`)
-            }
-          }
-        }
-        deriveAlpha(light)
-        deriveAlpha(dark)
-
         scaleInto(light, theme.spacing, '--tk-space-')
         scaleInto(light, theme.fontSize, '--tk-font-')
         scaleInto(light, theme.borderRadius, '--tk-radius-')

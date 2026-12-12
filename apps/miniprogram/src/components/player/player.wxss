@@ -283,7 +283,8 @@
   font-size: var(--tk-font-xs, 24rpx);
   line-height: 32rpx;
   text-align: center;
-  color: var(--tk-page-on-50, rgba(19, 19, 17, 0.5));
+  color: var(--tk-page-on);
+  color: color-mix(in srgb, var(--tk-page-on) 50%, transparent);
 }
 /*
  * ⭐ 原声加载失败条：浮在底部按钮区上方。
