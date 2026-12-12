@@ -1,0 +1,28 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+const DIR = fileURLToPath(new URL('./', import.meta.url))
+const read = (p: string) => readFileSync(DIR + p, 'utf-8')
+const TS = read('stats-block/stats-block.ts')
+const WXML = read('stats-block/stats-block.wxml')
+
+describe('stats-block', () => {
+  it('⭐ 统一卡：label / value / chart / icon / emoji', () => {
+    expect(TS).toContain("label: { type: String")
+    expect(TS).toContain("value: { type: String")
+    expect(TS).toContain("chart: { type: String")
+    expect(TS).toContain("icon: { type: String")
+    expect(TS).toContain("emoji: { type: String")
+    expect(WXML).toContain('{{label}}')
+    expect(WXML).toContain('{{value}}')
+  })
+
+  it('⭐ chart / icon / emoji 三选一，且无 WXSS', () => {
+    expect(WXML).toContain('wx:if="{{chart}}"')
+    expect(WXML).toContain('wx:elif="{{icon}}"')
+    expect(WXML).toContain('wx:elif="{{emoji}}"')
+    expect(TS).toContain('virtualHost: true')
+    expect(existsSync(DIR + 'stats-block/stats-block.wxss')).toBe(false)
+  })
+})

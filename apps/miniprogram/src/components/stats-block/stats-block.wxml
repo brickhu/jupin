@@ -1,0 +1,9 @@
+<view class="flex-1 min-w-0 p-[20rpx] pb-sm rounded-2 flex flex-col gap-[12rpx] {{emphasis ? 'bg-surface-strong' : 'bg-surface'}}">
+  <text class="text-[22rpx] text-page-on/50">{{label}}</text>
+  <view class="flex items-center justify-between gap-xs">
+    <text class="text-[32rpx] font-600 text-page-on whitespace-nowrap">{{value}}</text>
+    <image wx:if="{{chart}}" style="width:40rpx;height:40rpx" class="shrink-0 mr-xs" src="{{chart}}" mode="aspectFit" />
+    <ui-icon wx:elif="{{icon}}" class="text-[40rpx] leading-none shrink-0 mr-xs {{tone === 'energy' ? 'text-energy' : ''}}" name="{{icon}}" />
+    <text wx:elif="{{emoji}}" class="text-[32rpx] leading-none shrink-0">{{emoji}}</text>
+  </view>
+</view>

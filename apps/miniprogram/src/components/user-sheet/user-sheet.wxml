@@ -27,31 +27,18 @@
     </view>
   </view>
 
-  <!-- ⭐ 三张卡：能量 / 饼干 / 连战（点它们去各自的详情页） -->
+  <!-- ⭐ 三张卡：能量 / 饼干 / 连战（统一样式，点它们去各自详情页） -->
   <view class="flex gap-sm mb-[24rpx]">
-    <view class="flex-1 min-w-0 p-[20rpx] pb-sm rounded-2 bg-surface flex flex-col gap-[12rpx]" catchtap="onOpenEnergy">
-      <text class="text-[22rpx] text-page-on/50">能量</text>
-      <view class="flex items-center justify-between gap-xs">
-        <text class="text-[32rpx] font-600 text-page-on whitespace-nowrap">{{energyText}}</text>
-        <!-- ⭐ 无限能量：左侧 100%，右侧圆环换成 ∞；小面板不展示截止日 -->
-        <ui-icon wx:if="{{energyInfinite}}" class="text-[40rpx] leading-none text-energy shrink-0 mr-xs" name="mdi:infinity" />
-        <image wx:else style="width:40rpx;height:40rpx" class="shrink-0 mr-xs" src="{{energyRing}}" mode="aspectFit" />
-      </view>
-    </view>
-    <view class="flex-1 min-w-0 p-[20rpx] pb-sm rounded-2 bg-surface flex flex-col gap-[12rpx]" catchtap="onOpenCookies">
-      <text class="text-[22rpx] text-page-on/50">饼干</text>
-      <view class="flex items-center justify-between gap-xs">
-        <text class="text-[32rpx] font-600 text-page-on whitespace-nowrap">{{cookies.balance}}块</text>
-        <text class="text-[32rpx] leading-none shrink-0">🍪</text>
-      </view>
-    </view>
-    <view class="flex-1 min-w-0 p-[20rpx] pb-sm rounded-2 bg-surface flex flex-col gap-[12rpx]" catchtap="onOpenStreak">
-      <text class="text-[22rpx] text-page-on/50">连战</text>
-      <view class="flex items-center justify-between gap-xs">
-        <text class="text-[32rpx] font-600 text-page-on whitespace-nowrap">{{streakDays}}天</text>
-        <text class="text-[32rpx] leading-none shrink-0">🔥</text>
-      </view>
-    </view>
+    <stats-block
+      label="能量"
+      value="{{energyText}}"
+      emphasis
+      chart="{{energyInfinite ? '' : energyRing}}"
+      icon="{{energyInfinite ? 'mdi:infinity' : ''}}"
+      tone="energy"
+      bindtap="onOpenEnergy" />
+    <stats-block label="饼干" value="{{cookies.balance}}块" emoji="🍪" bindtap="onOpenCookies" />
+    <stats-block label="连战" value="{{streakDays}}天" emoji="🔥" bindtap="onOpenStreak" />
   </view>
 
   <!-- ⭐ 菜单：入口 + 右侧数字（数字为 undefined 时不显示） -->
