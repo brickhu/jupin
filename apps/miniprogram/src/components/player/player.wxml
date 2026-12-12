@@ -104,7 +104,7 @@
             <view class="rc-card-gap">
               <score-rings score="{{checkScoreText}}" dims="{{checkDims}}" rows="{{checkInfoRows}}" />
             </view>
-            <view wx:if="{{checkTipText}}" class="rc-tip">
+            <view wx:if="{{checkTipText}}" class="rc-tip mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">
               <text class="rc-tip-emoji">👍</text>
               <text class="rc-tip-t">{{checkTipText}}</text>
             </view>
@@ -236,9 +236,9 @@
     ⭐⭐ 原声加载失败（一切由音频事件驱动界面）：
        有句子、只是没声音 —— 句子照常显示，只在底部按钮区上方浮一条「原声加载失败 · 重试」。
   -->
-  <view wx:if="{{audioError && phase === 'idle'}}" class="audio-fail" bindtap="onAudioRetry">
+  <view wx:if="{{audioError && phase === 'idle'}}" class="audio-fail py-sm px-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]" bindtap="onAudioRetry">
     <text class="audio-fail-t">原声加载失败</text>
-    <text class="audio-fail-d">{{audioError}}</text>
+    <text class="audio-fail-d text-[length:calc(var(--tk-font-xs)_-_var(--tk-space-xs)/2)]">{{audioError}}</text>
     <text class="audio-fail-btn">重试</text>
   </view>
 
@@ -274,7 +274,7 @@
         对比行（✓ 前高 ← 本次 / 前高 → ✓ 本次 / 首次只有一个数）+ 大按钮 + 底注。
         ⚠️ 没有返回 / 重读 / 分享：confirm 只有「确认」这一条主路（用户 2026-12-11）。
       -->
-      <view class="rc-compare">
+      <view class="rc-compare mb-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">
         <block wx:if="{{checkFirstEver}}">
           <view class="rc-compare-best">
             <ui-icon class="rc-compare-ok" name="local:checked" />
@@ -302,6 +302,6 @@
         <ui-icon wx:if="{{checkBusy}}" class="rc-confirm-spin" name="local:spinner" />
         <text>{{checkBusy ? '正在确认…' : checkBtnText}}</text>
       </view>
-      <text class="rc-confirm-note">确认战绩后，系统下发饼干奖励</text>
+      <text class="rc-confirm-note mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">确认战绩后，系统下发饼干奖励</text>
     </block>
   </view>

@@ -167,17 +167,6 @@
 /* 检测中：按钮里的 spinner 旋转 */
 .rc-spin { animation: rc-spin 0.9s linear infinite; }
 @keyframes rc-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-.rc-confirm {
-  margin-top: calc(var(--tk-space-sm) + var(--tk-space-xs));
-  width: 100%;
-  height: 96rpx;
-  border-radius: var(--tk-radius-full, 9999rpx);
-  background: var(--tk-primary, #2b142c);
-  color: var(--tk-primary-on, #ffffff);
-  display: flex; align-items: center; justify-content: center;
-  font-size: var(--tk-font-base, 32rpx);
-  font-weight: 500;
-}
 .sl-words-dim {
   opacity: 0.5;
 }
@@ -244,7 +233,6 @@
   display: flex;
   align-items: flex-start;
   gap: var(--tk-space-sm);
-  margin-top: calc(var(--tk-space-sm) + var(--tk-space-xs));
   padding: 0 4rpx;
 }
 .rc-tip-emoji { font-size: var(--tk-font-xl, 40rpx); line-height: 56rpx; flex: none; }
@@ -260,7 +248,6 @@
   align-items: center;
   justify-content: center;
   gap: var(--tk-space-sm, 16rpx);
-  margin-bottom: calc(var(--tk-space-sm) + var(--tk-space-xs));
   font-variant-numeric: tabular-nums;
 }
 .rc-compare-best { display: flex; align-items: center; gap: var(--tk-space-xs, 8rpx); }
@@ -293,7 +280,6 @@
 .rc-confirm-spin { font-size: var(--tk-font-base, 32rpx); animation: rc-spin 0.9s linear infinite; }
 .rc-confirm-note {
   display: block;
-  margin-top: calc(var(--tk-space-sm) + var(--tk-space-xs));
   font-size: var(--tk-font-xs, 24rpx);
   line-height: 32rpx;
   text-align: center;
@@ -312,13 +298,12 @@
   display: flex;
   align-items: center;
   gap: var(--tk-space-sm);
-  padding: var(--tk-space-sm, 16rpx) calc(var(--tk-space-sm) + var(--tk-space-xs));
   border-radius: var(--tk-radius-md, 20rpx);
   background: rgba(19, 19, 17, 0.86);
   color: var(--tk-primary-on, #FFFFFF);
 }
 .audio-fail-t { font-size: var(--tk-font-xs, 24rpx); font-weight: 500; }
-.audio-fail-d { flex: 1; font-size: calc(var(--tk-font-xs) - var(--tk-space-xs) / 2); opacity: 0.7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.audio-fail-d { flex: 1; opacity: 0.7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .audio-fail-btn { font-size: var(--tk-font-xs, 24rpx); font-weight: 600; text-decoration: underline; }
 
 /* 四态期间盖住整屏，吞掉滑动（z 低于顶部状态行 92 / 底部操作区 96） */

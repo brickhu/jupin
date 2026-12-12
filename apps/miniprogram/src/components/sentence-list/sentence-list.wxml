@@ -65,7 +65,7 @@
     </view>
 
     <!-- 底部状态：加载中 / 还能上拉 / 到底了 —— 三种只画一种 -->
-    <view class="sl-foot text-center">
+    <view class="sl-foot text-center pt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">
       <text wx:if="{{loading}}" class="text-24rpx text-page-on_65">正在加载…</text>
       <text wx:elif="{{more}}" class="text-24rpx text-page-on_65">上拉加载更多</text>
       <text wx:else class="text-24rpx text-page-on_65">没有更多了</text>
