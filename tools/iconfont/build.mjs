@@ -1,10 +1,9 @@
 /**
  * 从 Iconify（https://iconify.design）生成小程序的**纯 CSS 图标**。
  *
- *   输入：下面的 ICONS（**只有 iconify 名**，外加一句"用在哪"的备注）
+ *   输入：根目录 `.icons.json`（本地图标唯一真源）+ 下面的 ICONS 发布清单
  *   产物：apps/miniprogram/src/icons.wxss        —— 每个图标一条 `mask-image: url(data:image/svg+xml;base64,…)`
  *         apps/miniprogram/src/lib/icon-names.ts —— 图标名单 + iconify 名 → 类名（自动生成，别手抄）
- *         （以及本目录下 svg/ 里一份给人看的预览）
  *
  * ⭐ 为什么是 CSS mask 而不是 icon font（2026-09 换的，详见文件末尾「字体方案为什么被换掉」）：
  *    · **没有字体** ⇒ 没有子集、没有码位、没有 @font-face；
@@ -21,13 +20,12 @@
  * ⚠️ 运行时会联网（只补缺的图标）—— 拉到的 body 与**集合画布**都写进 icons.json 缓存
  *    （该文件入库，所以第二次起离线可跑）。
  */
-import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const HERE = import.meta.dirname
 const ROOT = resolve(HERE, '../..')
 const CACHE = resolve(HERE, 'icons.json')
-const SVG_OUT = resolve(HERE, 'svg')
 const WXSS_OUT = resolve(ROOT, 'apps/miniprogram/src/icons.wxss')
 const NAMES_OUT = resolve(ROOT, 'apps/miniprogram/src/lib/icon-names.ts')
 
@@ -44,19 +42,19 @@ const BASE_CLASS = 'ui-icon'
  */
 const ICONS = [
   /**
-   * ⭐ **本地图标**（不走 Iconify）：`file` 指向 `tools/iconfont/local/` 下的 SVG。
-   *    用它的场景：设计稿给的是一个 Iconify 里没有的定制字形。
-   *    ⚠️ body 直接取 <svg> 里的内容、viewBox 取 SVG 自己的 —— 不需要另写数字。
+   * ⭐ **本地图标**（不走 Iconify）：body / 画布唯一来源是根目录 `.icons.json`。
+   *    · name 去掉 `local:` 就是 `.icons.json` 的键；不一致时用 `library` 指定。
+   *    · 不再有 `tools/iconfont/local/*.svg` 第二份源。
    */
-  { name: 'local:user-voice', file: 'user-voice.svg', use: '用户声音播放（<user-voice> 组件；图标来自 .icons.json）' },
-  { name: 'local:favarite-outline', file: 'favarite-outline.svg', use: '句子屏 收藏（未收藏）' },
-  { name: 'local:favirite-fill', file: 'favirite-fill.svg', use: '句子屏 收藏（已收藏）' },
-  { name: 'local:info', file: 'info.svg', use: '句子屏 详情' },
-  { name: 'local:fire', file: 'fire.svg', use: '导航栏 连战火焰（来自 .icons.json 的 fire；彩色态用渐变裁同一剪影）' },
-  { name: 'local:cookie', file: 'cookie.svg', use: '确认成功 toast 的饼干图标' },
-  { name: 'local:checked', file: 'checked.svg', use: '已参与胶囊/战绩 已完成（图标来自 .icons.json）' },
-  { name: 'local:spinner', file: 'spinner.svg', use: '进行中旋转指示（口语检测中等；图标来自 .icons.json）' },
-  { name: 'local:share', file: 'share.svg', use: '句子屏 分享' },
+  { name: 'local:user-voice', use: '用户声音播放（<user-voice> 组件；图标来自 .icons.json）' },
+  { name: 'local:favarite-outline', use: '句子屏 收藏（未收藏）' },
+  { name: 'local:favirite-fill', use: '句子屏 收藏（已收藏）' },
+  { name: 'local:info', use: '句子屏 详情' },
+  { name: 'local:fire', use: '导航栏 连战火焰（来自 .icons.json 的 fire；彩色态用渐变裁同一剪影）' },
+  { name: 'local:cookie', use: '确认成功 toast 的饼干图标' },
+  { name: 'local:checked', use: '已参与胶囊/战绩 已完成（图标来自 .icons.json）' },
+  { name: 'local:spinner', use: '进行中旋转指示（口语检测中等；图标来自 .icons.json）' },
+  { name: 'local:share', use: '句子屏 分享' },
   {
     name: 'local:more-h',
     file: 'more-h.svg',
@@ -72,17 +70,17 @@ const ICONS = [
     file: 'arrow-left.svg',
     use: '返回（导航栏 / recorded 与 pb 底部左侧按钮；图标来自 .icons.json）',
   },
-  { name: 'local:leaderboard', file: 'leaderboard.svg', use: '句子屏 排行榜 / 首页分类面板「用户排行榜」（图标来自 .icons.json）' },
-  { name: 'local:search', file: 'search.svg', use: '首页导航标题后的搜索入口（图标来自 .icons.json）' },
-  { name: 'local:stop-fill', file: 'stop.svg', use: '录音中「结束录音」（图标来自 .icons.json，避免与 mdi:stop 撞名）' },
-  { name: 'local:yes', file: 'yes.svg', use: '已录态「提交检测口语」（图标来自 .icons.json）' },
-  { name: 'local:ai', file: 'ai.svg', use: '「待确认战绩」胶囊左侧（AI；图标来自 .icons.json）' },
+  { name: 'local:leaderboard', use: '句子屏 排行榜 / 首页分类面板「用户排行榜」（图标来自 .icons.json）' },
+  { name: 'local:search', use: '首页导航标题后的搜索入口（图标来自 .icons.json）' },
+  { name: 'local:stop-fill', library: 'stop', use: '录音中「结束录音」（图标来自 .icons.json，避免与 mdi:stop 撞名）' },
+  { name: 'local:yes', use: '已录态「提交检测口语」（图标来自 .icons.json）' },
+  { name: 'local:ai', use: '「待确认战绩」胶囊左侧（AI；图标来自 .icons.json）' },
   {
     name: 'local:chevron-expand',
     file: 'chevron-expand.svg',
     use: '分数环卡右侧「展开这一把的提交信息」（图标来自 .icons.json 的 <chevron-expand>）',
   },
-  { name: 'local:checked-outline', file: 'checked-outline.svg', use: '「待确认战绩」胶囊右侧（空心勾；图标来自 .icons.json）' },
+  { name: 'local:checked-outline', use: '「待确认战绩」胶囊右侧（空心勾；图标来自 .icons.json）' },
   { name: 'mdi:play', use: '卡片/结果页 播放' },
   { name: 'mdi:loading', use: '音频按钮 loading（旋转的弧）' },
   { name: 'mdi:chevron-right', use: '卡片/排名行 进入' },
@@ -118,43 +116,29 @@ const ICONS = [
   //    · 🔥 ⚡ 🎙️ 🎯 连战页 / 能量页大图、两个空态插画
 ]
 
-const LOCAL_DIR = resolve(HERE, 'local')
 
 /**
- * ⭐⭐ 工作区图标库（根目录 `.icons.json`）才是**设计源**；
- *    `local/*.svg` 只是没有库条目时的兜底。
- *    ⚠️ 之前这里只读 local 文件，导致在 icon 面板里改了 `<re-try>` 的 SVG，
- *       重新生成图标仍然用旧文件 —— 构建源和设计源分叉。
+ * ⭐⭐ 工作区图标库（根目录 `.icons.json`）是**唯一设计源**。
+ *    不再有 `tools/iconfont/local/` 或 `svg/` 预览副本，避免构建源分叉。
  */
-const WORKSPACE_ICONS = (() => {
-  try {
-    return JSON.parse(readFileSync(resolve(ROOT, '.icons.json'), 'utf8'))
-  } catch {
-    return null
-  }
-})()
+const WORKSPACE_ICONS = JSON.parse(readFileSync(resolve(ROOT, '.icons.json'), 'utf8'))
 
-/** 读本地图标的 body 与画布尺寸（优先 `.icons.json`，没有再读 local/ 下的 svg） */
+/**
+ * 本地图标（`local:*`）只从根目录 `.icons.json` 取；
+ * `library` 可指定不同的库键名（如 local:stop-fill → stop）。
+ */
 function loadLocal(icon) {
-  if (!icon.file) return null
-  const md = icon.name.split(':').slice(1).join(':')
-  const fromLibrary = WORKSPACE_ICONS?.icons?.[md]
-  if (fromLibrary?.body) {
-    /** ⚠️ 每个图标可能有自己的画布（share 是 16，re-try 是 24）——不能一律用全局 24 */
-    const grid =
-      Number(fromLibrary.width) || Number(fromLibrary.height) ||
-      Number(WORKSPACE_ICONS.width) || Number(WORKSPACE_ICONS.height) || 24
-    return { body: fromLibrary.body, grid }
-  }
-  const svg = readFileSync(resolve(LOCAL_DIR, icon.file), 'utf8')
-  const body = svg.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '')
-  const vb = /viewBox="0 0 (\d+) (\d+)"/.exec(svg)
-  const grid = vb ? Number(vb[1]) : Number((/width="(\d+)"/.exec(svg) ?? [])[1] ?? 0)
-  if (!grid) throw new Error('本地图标缺少 viewBox / width：' + icon.file)
-  return { body, grid }
+  const md = String(icon.library ?? icon.name.split(':').slice(1).join(':'))
+  const fromLibrary = WORKSPACE_ICONS.icons?.[md]
+  if (!fromLibrary?.body) throw new Error('`.icons.json` 里没有这个图标：' + md)
+  /** ⚠️ 每个图标可能有自己的画布（share 是 16，re-try 是 24）——不能一律用全局 24 */
+  const grid =
+    Number(fromLibrary.width) || Number(fromLibrary.height) ||
+    Number(WORKSPACE_ICONS.width) || Number(WORKSPACE_ICONS.height) || 24
+  return { body: fromLibrary.body, grid }
 }
 
-const LOCAL = new Map(ICONS.filter((i) => i.file).map((i) => [i.name, loadLocal(i)]))
+const LOCAL = new Map(ICONS.filter((i) => i.name.startsWith('local:')).map((i) => [i.name, loadLocal(i)]))
 
 const setOf = (name) => name.split(':')[0]
 const mdOf = (name) => name.split(':').slice(1).join(':')
@@ -206,7 +190,7 @@ function readCache() {
 /** 补缺：**按集合**分组请求（一次只能问一个集合），并把该集合的画布记下来（拼 SVG 的 viewBox 要用） */
 async function loadIconData() {
   const cache = readCache()
-  const remote = ICONS.filter((i) => !i.file)
+  const remote = ICONS.filter((i) => !i.name.startsWith('local:'))
   const sets = [...new Set(remote.map((i) => setOf(i.name)))]
 
   let changed = false
@@ -270,15 +254,13 @@ const dataUri = (svg) => 'data:image/svg+xml;base64,' + Buffer.from(svg).toStrin
 
 function renderWxss(cache, glyphs) {
   const sets = [
-    ...new Set(glyphs.filter((g) => !g.file).map((g) => setOf(g.name))),
+    ...new Set(glyphs.filter((g) => !g.name.startsWith('local:')).map((g) => setOf(g.name))),
   ].join(' / ')
-  const hasLocal = glyphs.some((g) => g.file)
   const out = []
   out.push('/* ⚠️ 自动生成，请勿手改 —— 重新生成：node tools/iconfont/build.mjs */')
   out.push(
-    `/* 图标来自 Iconify（https://iconify.design）的 ${sets} 集合` +
-      (hasLocal ? ' + tools/iconfont/local/ 下的定制字形' : '') +
-      '，每个图标一条 CSS mask。 */',
+    `/* 图标唯一设计源：根目录 .icons.json（Iconify 集合：${sets}；local:* 也取自它），` +
+      '每个图标一条 CSS mask。 */',
   )
   out.push('')
   out.push('/*')
@@ -390,17 +372,6 @@ assertNoClash()
 const cache = await loadIconData()
 
 const glyphs = ICONS.map((icon) => ({ ...icon, cls: clsOf(icon) }))
-
-// 每次全量重写：ICONS 删掉某个图标时旧的 .svg 不该留在目录里
-rmSync(SVG_OUT, { recursive: true, force: true })
-mkdirSync(SVG_OUT, { recursive: true })
-for (const g of glyphs) {
-  const local = LOCAL.get(g.name)
-  const svg = local
-    ? svgOf(local.body, local.grid)
-    : svgOf(cache.icons[`${setOf(g.name)}/${mdOf(g.name)}`], cache.grids[setOf(g.name)])
-  writeFileSync(resolve(SVG_OUT, g.cls + '.svg'), svg + '\n')
-}
 
 const wxss = renderWxss(cache, glyphs)
 writeFileSync(WXSS_OUT, wxss)

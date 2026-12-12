@@ -1,5 +1,5 @@
 /* ⚠️ 自动生成，请勿手改 —— 重新生成：node tools/iconfont/build.mjs */
-/* 图标来自 Iconify（https://iconify.design）的 mdi / material-symbols / clarity 集合 + tools/iconfont/local/ 下的定制字形，每个图标一条 CSS mask。 */
+/* 图标唯一设计源：根目录 .icons.json（Iconify 集合：mdi / material-symbols / clarity；local:* 也取自它），每个图标一条 CSS mask。 */
 
 /*
  * 基础：1em × 1em 的盒子，用 mask 剪出图标，颜色吃 currentColor。

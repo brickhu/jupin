@@ -63,7 +63,7 @@ describe('生成的图标样式（src/icons.wxss）', () => {
       const cls = classList[i] as string
       const set = name.split(':')[0] as string
       /**
-       * ⚠️ `local:*` 是**本地定制字形**（`tools/iconfont/local/`），不在 Iconify 缓存里 ——
+       * ⚠️ `local:*` 是**本地定制字形**（`根目录 .icons.json`），不在 Iconify 缓存里 ——
        *    它的画布由那个 SVG 自己决定，所以这里只校验"是一个正方形 viewBox"，
        *    不拿 Iconify 集合的画布去比。
        */
