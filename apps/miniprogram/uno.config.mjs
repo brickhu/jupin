@@ -118,11 +118,11 @@ const rawTheme = {
     },
     fontSize: {
       // 正文 4rpx 网格（只有这五档；更大字号用 calc/任意值）
-      xs: ['24rpx', { lineHeight: '32rpx' }],
-      sm: ['28rpx', { lineHeight: '36rpx' }],
-      base: ['32rpx', { lineHeight: '40rpx' }],
-      lg: ['36rpx', { lineHeight: '44rpx' }],
-      xl: ['40rpx', { lineHeight: '48rpx' }],
+      xs: ['24rpx', '32rpx'],
+      sm: ['28rpx', '36rpx'],
+      base: ['32rpx', '40rpx'],
+      lg: ['36rpx', '44rpx'],
+      xl: ['40rpx', '48rpx'],
     },
     borderRadius: {
       none: '0rpx',

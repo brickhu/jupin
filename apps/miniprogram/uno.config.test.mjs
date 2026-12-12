@@ -104,6 +104,14 @@ describe('生成的 WXSS 满足小程序约束', () => {
     expect(css).not.toContain('--spacing-3:')
   })
 
+  it('fontSize 元组生成合法 line-height，不是 lineHeight', async () => {
+    const { css } = await gen('<view class="text-sm text-xs">')
+    expect(css).toContain('font-size:28rpx')
+    expect(css).toContain('line-height:36rpx')
+    expect(css).toContain('line-height:32rpx')
+    expect(css).not.toContain('lineHeight')
+  })
+
   it('原生透明度：text-primary/20 通过 RGB 通道', async () => {
     const { css } = await gen('<view class="text-primary/20 bg-page-on/10">')
     expect(css).toContain('rgba(var(--colors-primary-rgb), 0.2)')
