@@ -115,10 +115,10 @@ Component({
     favoritesCount: 0,
     /** 通知数（还没有通知系统，恒 0） */
     noticeCount: 0,
-    /** ⭐ 能量主文案：♾️ 或「80%」 */
+    /** ⭐ 能量主文案：无限期固定 100%，否则「80%」 */
     energyText: '0%',
-    /** ⭐ 无限能量截止文案（只在生效期有值） */
-    energyEndText: '',
+    /** ⭐ 无限能量生效期：右侧圆环换成 ∞（小面板不显示截止日） */
+    energyInfinite: false,
     /** 能量环（SVG data URI）：黑色环一直能渲染，这里只是把颜色换成紫色 */
     energyRing: '',
   },
@@ -147,15 +147,15 @@ Component({
     refreshView() {
       const st = me.getState()
       const p = st.userInfo
-      /** ⭐ 与能量页同一套口径：生效期显示 ♾️ + 截止日，不显示百分比 */
+      /** ⭐ 能量页显示 ♾️ + 截止日；用户面板改成左侧 100% + 右侧 ∞，不显示截止日 */
       const display = energyDisplay(p?.energy ?? 0, p?.energyInfiniteUntil)
       this.setData({
         nickname: (p?.nickname ?? '').trim() || '未设置昵称',
         named: !!p?.nickname,
         avatarUrl: p?.avatarUrl ?? '',
         conqueredCount: p?.conqueredCount ?? 0,
-        energyText: display.text,
-        energyEndText: display.endText,
+        energyText: display.infinite ? '100%' : display.text,
+        energyInfinite: display.infinite,
         cookies: p?.cookies ?? { total: 0, balance: 0 },
         challengedCount: p?.challengedCount ?? 0,
         challengedRounds: p?.challengedRounds ?? 0,

@@ -61,6 +61,8 @@ const rawTheme = {
           dark: '#EFEBEF', 
         } // 反色
       }, // 整个APP中的表面色，主要用于卡片、背景等
+      // 无限能量环 / ∞ 的紫色（与 ringDataUri 里的 #8b5cf6 保持一致）
+      energy: '#8b5cf6',
       accent:{
         DEFAULT: '#EF7203', 
         dark: '#F57D14',  

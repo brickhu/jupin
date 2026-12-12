@@ -33,9 +33,10 @@
       <text class="text-[22rpx] text-page-on/50">能量</text>
       <view class="flex items-center justify-between gap-xs">
         <text class="text-[32rpx] font-600 text-page-on whitespace-nowrap">{{energyText}}</text>
-        <image style="width:40rpx;height:40rpx" class="shrink-0 mr-xs" src="{{energyRing}}" mode="aspectFit" />
+        <!-- ⭐ 无限能量：左侧 100%，右侧圆环换成 ∞；小面板不展示截止日 -->
+        <ui-icon wx:if="{{energyInfinite}}" class="text-[40rpx] leading-none text-energy shrink-0 mr-xs" name="mdi:infinity" />
+        <image wx:else style="width:40rpx;height:40rpx" class="shrink-0 mr-xs" src="{{energyRing}}" mode="aspectFit" />
       </view>
-      <text wx:if="{{energyEndText}}" class="text-[18rpx] leading-[1.4] text-page-on/50">{{energyEndText}}</text>
     </view>
     <view class="flex-1 min-w-0 p-[20rpx] pb-sm rounded-2 bg-surface flex flex-col gap-[12rpx]" catchtap="onOpenCookies">
       <text class="text-[22rpx] text-page-on/50">饼干</text>
