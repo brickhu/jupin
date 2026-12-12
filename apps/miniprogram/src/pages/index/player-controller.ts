@@ -1559,7 +1559,16 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
      *    ⚠️ 按钮 spinner/disabled 一直保持到全屏流程结束、browsing 真正画完。
      */
     host.setConfirmFlow?.(true)
-    await host.showConfirmFlow?.(res, articleId)
+    try {
+      await host.showConfirmFlow?.(res, articleId)
+    } catch (err) {
+      /**
+       * ⚠️ 页面流程抛错不能把 confirm 卡死：继续回 browsing；
+       *    页面 applyConfirmResult 会收掉可能残留的 flow。
+       *    （真机旧 dev 服务端缺 streak 时曾在这里抛 TypeError。）
+       */
+      console.warn('[confirm] showConfirmFlow failed', err)
+    }
     const info = current
     /**
      * 后台刷新（页面自己会再拉一遍，这里是为了返回首页时数据已经对）。

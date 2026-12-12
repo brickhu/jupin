@@ -856,16 +856,22 @@ Page({
    */
   showConfirmFlow(res: ClaimCookiesResponse): Promise<void> {
     const gotCookie = Number(res.claimed) > 0
+    /**
+     * ⚠️ 兼容还没升级的 dev 服务端：旧响应没有 streak。
+     *    这时不显示连战步骤，稍后 refreshMe() 会拿到真实值。
+     */
+    const streak = res.streak as ClaimCookiesResponse['streak'] | undefined
     /** ⭐ 未破前高：不弹全屏流程，直接回 browsing，由 applyConfirmResult 弹 toast */
     if (!gotCookie) return Promise.resolve()
     const beforeDays = this.data.streakDays
     const beforeDone = this.data.streakDone
-    const streakChanged = beforeDays !== res.streak.streakDays || beforeDone !== res.streak.readToday
+    const streakChanged =
+      !!streak && (beforeDays !== streak.streakDays || beforeDone !== streak.readToday)
     const steps: Array<Record<string, string>> = []
-    if (streakChanged) {
+    if (streakChanged && streak) {
       steps.push({
         image: '/assets/fire.svg',
-        title: '连战' + Math.max(1, res.streak.streakDays) + '天',
+        title: '连战' + Math.max(1, streak.streakDays) + '天',
         content: '连续战斗，继续保持',
         color: 'var(--colors-accent)',
       })
@@ -924,11 +930,13 @@ Page({
     s.confirmApplied = true
     s.pendingConfirm = null
     const gotCookie = Number(res.claimed) > 0
+    const streak = res.streak as ClaimCookiesResponse['streak'] | undefined
     const streakChanged =
-      this.data.streakDays !== res.streak.streakDays || this.data.streakDone !== res.streak.readToday
+      !!streak &&
+      (this.data.streakDays !== streak.streakDays || this.data.streakDone !== streak.readToday)
     this.setData({ flowVisible: false })
     me.applyCookieBalance(res.cookies.balance)
-    me.applyStreakView(res.streak)
+    if (streak) me.applyStreakView(streak)
     this.syncNav()
     /** 能量 / 饼干余额等用 /me 再拉一次（失败就保留响应里的值） */
     void refreshMe()
@@ -940,8 +948,8 @@ Page({
      */
     if (!gotCookie) {
       this.toastThen('', '未破前高，继续加油！', () => {
-        if (streakChanged) {
-          this.toastThen('local:fire', '连战' + Math.max(1, res.streak.streakDays) + '天')
+        if (streakChanged && streak) {
+          this.toastThen('local:fire', '连战' + Math.max(1, streak.streakDays) + '天')
         }
       })
     }
