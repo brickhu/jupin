@@ -186,5 +186,5 @@
   </view>
 
   <!-- ⭐ Android 底部安全区兜底：用全局 page 色盖住 WebView 外的固定底色 -->
-  <view class="safe-bottom"></view>
+  <view class="safe-bottom safe-bottom-transparent"></view>
 </view>

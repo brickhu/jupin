@@ -62,3 +62,11 @@ page {
   pointer-events: none;
   z-index: 1;
 }
+
+/**
+ * ⭐ 全屏封面页：安全区仍要占位，但不能用 page 色盖住底部图片。
+ *    否则封面铺满后，图片底部会出现一条到背景色的白边。
+ */
+.safe-bottom-transparent {
+  background: transparent;
+}
