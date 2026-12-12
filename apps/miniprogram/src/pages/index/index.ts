@@ -19,7 +19,6 @@
  */
 import { BRAND, formatScore, isEnergyPassActive } from '@jushuo/shared'
 
-import { refreshMe } from '../../lib/auth'
 import { takePendingLocate } from '../../lib/pending-locate'
 import { syncStreak } from '../../lib/streak-sync'
 import { dictAudioUrl, markDictWordKnown } from '../../lib/audio/dict-audio'
@@ -45,6 +44,7 @@ import { recordTextOf, shareCardTokensOf, type ShareCardModel } from '../../lib/
 import { parseShareLaunch } from '../../lib/share-link'
 import { createPlayerController } from './player-controller'
 import type { PlayerCheckWord, PlayerController, PlayerHandle } from './player-controller'
+import type { ClaimCookiesResponse } from '@jushuo/shared'
 
 /** 页面自己的"不参与渲染"的状态（页面实例字段，与 data 分开） */
 function newScratch() {
@@ -62,6 +62,10 @@ function newScratch() {
     sawReady: false,
     /** 页面级 loading 的延迟兜底定时器 */
     bootTimer: null as ReturnType<typeof setTimeout> | null,
+    /** 正在走「确认 → browsing」：抑制 browsing 的自动连战 toast（本次由确认流程接管） */
+    confirmFlow: false,
+    /** 串行 toast 的等待定时器 */
+    toastTimer: null as ReturnType<typeof setTimeout> | null,
     /** 这一轮手势里导航条是否已经淡出过（过阈值 ⇒ 0%，落屏后再恢复） */
     chromeFaded: false,
     /** 首页浏览态分享缩略图：按 articleId 缓存 { 路径, 数据签名 }；只在点分享时生成 */
@@ -169,8 +173,8 @@ Page({
     this.setData({ activeBg: fixed.bg, activeFg: fixed.fg })
     this.data.scratch = newScratch()
     const controller = createPlayerController({
-      setData: (patch: Record<string, unknown>) => {
-        this.setData(patch)
+      setData: (patch: Record<string, unknown>, done?: () => void) => {
+        this.setData(patch, done)
         /** 首屏一旦有可展示内容（或明确失败）就撤掉页面级 loading 兜底 */
         const settled = patch.playerState === 'browsing' || !!patch.feedError
         /**
@@ -180,8 +184,9 @@ Page({
          */
         if (patch.playerState === 'browsing') {
           this.data.scratch.sawReady = true
-          /** ⭐ 只要显示 browsing 就触发一次"连战天数对齐"（今天对齐过会自动跳过） */
-          void this.syncStreakToast()
+          /** ⭐ 只要显示 browsing 就触发一次"连战天数对齐"（今天对齐过会自动跳过）；
+           *  确认流程中的 browsing 由 confirmed() 接管，避免两个连战 toast 抢时序 */
+          if (!this.data.scratch.confirmFlow) void this.syncStreakToast()
         }
         if (settled) {
           const s = this.data.scratch
@@ -200,8 +205,11 @@ Page({
       toast: (text: string) => {
         if (text) wx.showToast({ title: text, icon: 'none' })
       },
-      checked: () => {
-        void this.onChecked()
+      setConfirmFlow: (v: boolean) => {
+        this.data.scratch.confirmFlow = v
+      },
+      confirmed: (res: ClaimCookiesResponse) => {
+        this.onConfirmSettled(res)
       },
       /**
        * ⭐ 浏览态动作排「查看句子详情」⇒ 压一层只读二级页。
@@ -213,7 +221,7 @@ Page({
         void go(ROUTES.sentence.url + '?articleId=' + encodeURIComponent(articleId))
       },
       /**
-       * ⭐ 打开「最佳战绩」二级页（两个入口共用：点已参与胶囊 / 确认成功自动跳）。
+       * ⭐ 打开「最佳战绩」二级页（点 browsing 底部的已参与胶囊）。
        * ⚠️ toast 必须等跳页**完成之后**再弹：navigateTo 是异步的，
        *    先弹再跳会让提示被页面切换吞掉（用户 2026-12-07 的口径）。
        */
@@ -274,6 +282,8 @@ Page({
     s.bootTimer = null
     if (s.energyTimer !== null) clearInterval(s.energyTimer)
     s.energyTimer = null
+    if (s.toastTimer !== null) clearTimeout(s.toastTimer)
+    s.toastTimer = null
     this.data.scratch.controller?.onUnload()
     this.data.scratch.controller = null
     overlayHidden()
@@ -345,7 +355,7 @@ Page({
   },
 
   /**
-   * ⭐ 打开「最佳战绩」二级页（点已参与胶囊 / 确认成功自动跳，两个入口共用）。
+   * ⭐ 打开「最佳战绩」二级页（点 browsing 底部的已参与胶囊）。
    * ⚠️ toast 等 `navigateTo` 的 complete 再弹：先弹再跳会被页面切换吞掉。
    */
   openBestPage(articleId: string, toast?: string) {
@@ -776,6 +786,8 @@ Page({
     const s = this.data.scratch
     if (s.energyTimer !== null) clearInterval(s.energyTimer)
     s.energyTimer = null
+    if (s.toastTimer !== null) clearTimeout(s.toastTimer)
+    s.toastTimer = null
     const from = Number(this.data.energyPct) || 0
     if (from === target) return
     const steps = 14
@@ -793,7 +805,7 @@ Page({
   },
 
   /** 把 store 里的能量 / 连胜算进导航条（页面自己的事） */
-  syncNav(): void {
+  syncNav(done?: () => void): void {
     const user = me.getState().userInfo as
       | { energy?: number; energyInfiniteUntil?: string | null; streak?: { streakDays?: number; readToday?: boolean } }
       | null
@@ -806,25 +818,62 @@ Page({
       energyPct: pct,
       streakDays: Number(user?.streak?.streakDays ?? 0),
       streakDone: !!user?.streak?.readToday,
-    })
+    }, done)
   },
 
   /**
-   * ⭐⭐ **一句的账刷新完了 ⇒ 能量 / 连胜是页面的账**（用户 2026-12-06）：
-   *   ① `refreshMe()` 把 `/me` 拉新；② 用新值刷新导航（🔥N）。
+   * ⭐⭐ **确认成功后的落账顺序**（用户 2026-12-12 定）：
+   *   ① browsing 的 setData 已完成（控制器保证）；
+   *   ② 饼干余额先落 store；
+   *   ③ 弹「+N🍪」；
+   *   ④ toast 结束后再比对服务端 streak：不一致才 set 顶部并弹「连续战斗 N 天」。
    *
-   * ⭐ **「连续战斗 N 天」由「进入 browsing 时的连战对齐」触发、每天最多一次**：
-   *    · 它表达的是"**本地连战状态从灰变彩**"，与"确认战绩"无关；
-   *    · 对齐口令 `syncStreak()` 对"今天已对齐过"直接 skip ⇒ 与确认后的 `+N🍪` 不会撞车
-   *      （用户 2026-12-07 定；确认路径本身不弹连战 toast）。
+   * ⚠️ 多个 toast **串行**：上一条的展示时间结束（timer）才触发下一条。
+   * ⚠️ 不跳「最佳战绩」页 —— 确认后的反馈全部留在首页。
    */
-  async onChecked(): Promise<void> {
-    try {
-      await refreshMe()
-    } catch {
+  onConfirmSettled(res: ClaimCookiesResponse): void {
+    this.data.scratch.confirmFlow = false
+    const beforeDays = this.data.streakDays
+    const beforeDone = this.data.streakDone
+    const streakChanged = beforeDays !== res.streak.streakDays || beforeDone !== res.streak.readToday
+    /** ② 饼干余额用服务端返回的余额，端侧不自己 +N */
+    me.applyCookieBalance(res.cookies.balance)
+    const cookieText = Number(res.claimed) > 0 ? '+' + res.claimed + '🍪' : '战绩已确认'
+    /**
+     * ③ 先弹饼干；④ 等它结束再落 streak / 弹连战。
+     *    ⚠️ 这保证「setData 完成之后才 toast」：streak 的 syncNav 回调里才弹第二条。
+     */
+    this.toastThen(cookieText, () => {
+      /** 服务端 streak 是权威值：即使天数没变，也把 best / readToday / makeup 对齐 */
+      me.applyStreakView(res.streak)
+      if (!streakChanged) return
+      this.syncNav(() => {
+        this.toastThen('连续战斗 ' + Math.max(1, res.streak.streakDays) + ' 天')
+      })
+    })
+  },
+
+  /** 弹一条 toast，展示结束后回调（微信没有 toast 关闭回调，只能按 duration 等） */
+  toastThen(text: string, done?: () => void): void {
+    if (!text) {
+      done?.()
       return
     }
-    this.syncNav()
+    const s = this.data.scratch
+    if (s.toastTimer !== null) clearTimeout(s.toastTimer)
+    s.toastTimer = null
+    wx.showToast({
+      title: text,
+      icon: 'none',
+      duration: 1500,
+      success: () => {
+        s.toastTimer = setTimeout(() => {
+          s.toastTimer = null
+          done?.()
+        }, 1600)
+      },
+      fail: () => done?.(),
+    })
   },
 
   /**

@@ -575,6 +575,8 @@ export interface ClaimCookiesResponse {
   adopted: boolean
   /** 领取之后的余额（用它刷新界面，别在端侧自己加） */
   cookies: CookieView
+  /** ⭐ 确认后的最新连战状态（服务端权威；端侧只做展示对齐） */
+  streak: StreakView
 }
 
 /**

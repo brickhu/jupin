@@ -609,6 +609,15 @@ export function applyCookieBalance(balance: number): void {
   // ⚠️ 这个 store 的写入口是 commit()（不是 setState）—— 它会通知所有订阅者
   commit({ ...state, userInfo: { ...base, cookies: { ...base.cookies, balance } } })
 }
+/**
+ * ⭐ 用服务端返回的完整 streak 视图覆盖本地（确认战绩后的权威值）。
+ *    ⚠️ 只走 store 的唯一写入口 commit()；页面不要自己拼 streak 字段。
+ */
+export function applyStreakView(streak: StreakView): void {
+  const base = state.userInfo ?? ensureUserInfo()
+  commit({ ...state, userInfo: { ...base, streak } })
+}
+
 
 export function applySubmissionResult(input: {
   articleId: string

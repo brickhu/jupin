@@ -1126,6 +1126,7 @@ export const ClaimCookiesResponseSchema = okEnvelope(
       /** ⭐ 这一把的分有没有被采纳（≥ 前高）—— 采纳才换档案上的分数/明细/录音 */
       adopted: z.boolean().openapi({ description: '分 ≥ 前高即为采纳；false = 只累计次数与薄弱词' }),
       cookies: CookieViewSchema,
+      streak: StreakViewSchema,
     })
     .openapi('ClaimCookiesResponse'),
 )

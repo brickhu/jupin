@@ -28,7 +28,7 @@ describe('组件 WXSS —— 新界面不许再加', () => {
       const dir = join(COMPONENTS, name)
       if (!statSync(dir).isDirectory()) continue
       const files = readdirSync(dir).filter((f) => f.endsWith('.wxss'))
-      if (files.length && !ALLOWED.has(name)) bad.push(relative(SRC, join(dir, files[0])))
+      if (files.length && !ALLOWED.has(name)) bad.push(relative(SRC, join(dir, files[0] ?? '')))
     }
     expect(
       bad,

@@ -307,7 +307,7 @@
           <text class="rc-compare-cur">{{checkScoreText}}</text>
         </block>
       </view>
-      <view class="rc-confirm-btn {{checkBusy ? 'rc-confirm-busy' : ''}}" catchtap="onConfirm">
+      <view class="rc-confirm-btn {{checkBusy ? 'rc-confirm-busy pointer-events-none' : ''}}" catchtap="onConfirm">
         <ui-icon wx:if="{{checkBusy}}" class="rc-confirm-spin" name="local:spinner" />
         <text>{{checkBusy ? '正在确认…' : checkBtnText}}</text>
       </view>

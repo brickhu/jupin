@@ -711,7 +711,7 @@ submissionsRoutes.openapi(submissionClaimRoute, async (c) => {
   // ⚠️ 不属于本人一律当作不存在（与状态接口同一条：不区分 403/404，那会泄露 id 是否存在）
   if (!r) return c.json({ ok: false, error: '提交记录不存在' }, 404)
   return c.json(
-    { ok: true as const, data: { claimed: r.claimed, adopted: r.adopted, cookies: r.cookies } },
+    { ok: true as const, data: { claimed: r.claimed, adopted: r.adopted, cookies: r.cookies, streak: r.streak } },
     200,
   )
 })

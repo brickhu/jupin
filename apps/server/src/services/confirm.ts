@@ -6,8 +6,9 @@ import { participations, submissions } from '../db/schema'
 import { claimCookies, readCookies } from './cookies'
 import { applyConfirmation, recordConfirmationStats, syncParticipation } from './participations'
 import { getBestExcluding, getRank } from './leaderboard'
+import { readStreakView } from './streak'
 import { mergeWeakPoints, weakPointsOf } from './weak-points'
-import type { CookieView, WeakPoint, WordScore } from '@jushuo/shared'
+import type { CookieView, StreakView, WeakPoint, WordScore } from '@jushuo/shared'
 
 /**
  * ⭐⭐ **确认 —— 唯一真正的结算**（prd §7.2，用户 2026-10 定）。
@@ -44,6 +45,8 @@ export interface ConfirmOutcome {
   /** 这一次真的发了多少饼干（重复确认是 0，见 claimCookies 的说明） */
   claimed: number
   cookies: CookieView
+  /** ⭐ 确认后的最新连战状态（服务端权威） */
+  streak: StreakView
   /** 顺手清掉了几份语音（诊断用） */
   audioPurged: number
 }
@@ -95,6 +98,7 @@ export async function confirmSubmission(
       adopted: false,
       claimed: granted?.claimed ?? 0,
       cookies: granted?.cookies ?? (await readCookiesOnly(userId)),
+      streak: await readStreakView(userId),
       audioPurged: 0,
     }
   }
@@ -177,6 +181,7 @@ export async function confirmSubmission(
     adopted,
     claimed: granted?.claimed ?? 0,
     cookies: granted?.cookies ?? (await readCookiesOnly(userId)),
+    streak: await readStreakView(userId),
     audioPurged,
   }
 }

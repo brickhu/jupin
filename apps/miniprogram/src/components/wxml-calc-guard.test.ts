@@ -26,7 +26,7 @@ describe('WXML 间距/字号/圆角 —— 固定值直接写 rpx', () => {
       if (!p.endsWith('.wxml')) continue
       for (const [i, line] of readFileSync(p, 'utf8').split('\n').entries()) {
         for (const m of line.matchAll(/class="([^"]*)"/g)) {
-          if (re.test(m[1])) bad.push(`${relative(SRC, p)}:${i + 1}  ${m[0]}`)
+          if (re.test(m[1] ?? '')) bad.push(`${relative(SRC, p)}:${i + 1}  ${m[0]}`)
         }
       }
     }
