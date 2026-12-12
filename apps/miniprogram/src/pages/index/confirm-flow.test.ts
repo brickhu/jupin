@@ -50,6 +50,16 @@ describe('确认结果的全屏串行弹窗', () => {
     expect(FLOW_WXML).toContain('var(--dock-h,104rpx)')
   })
 
+  it('⭐ 每一步可配音效；内容区有 flow-pop 进场动画', () => {
+    expect(FLOW_TS).toContain('sound?: string')
+    expect(FLOW_TS).toContain('playSound')
+    expect(FLOW_TS).toContain('showStep')
+    expect(FLOW_WXML).toContain('animate-flow-pop')
+    expect(FLOW_WXML).toContain('opacity-0 scale-50')
+    expect(PAGE).toContain("sound: '/assets/beep.wav'")
+    expect(PAGE).toContain("sound: '/assets/ding.wav'")
+  })
+
   it('⭐ 中断也要收口：直接落账 + resolve', () => {
     expect(FLOW_TS).toContain("triggerEvent('interrupt')")
     expect(PAGE).toContain('onFlowInterrupt')

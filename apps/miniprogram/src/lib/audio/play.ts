@@ -827,3 +827,9 @@ export function playDing(): void {
 export function playWhoosh(): void {
   playCue('/assets/whoosh.wav')
 }
+
+/** ⭐ 通用提示音（组件配置了 sound 时用；路径必须在 assets 里） */
+export function playSound(src: string): void {
+  const s = String(src ?? '').trim()
+  if (s) void playCue(s)
+}

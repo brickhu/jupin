@@ -11,7 +11,7 @@
 
   <!-- 中间信息区：固定 320px 宽；图标 120px；图标→文字 64px；标题/内容 16px -->
   <view class="h-screen box-border flex items-center justify-center px-[40rpx] pb-[240rpx]">
-    <view class="w-[640rpx] max-w-full flex flex-col items-center text-center">
+    <view class="w-[640rpx] max-w-full flex flex-col items-center text-center origin-center {{enter ? 'animate-flow-pop' : 'opacity-0 scale-50'}}">
       <image wx:if="{{current.image}}" class="w-[240rpx] h-[240rpx]" src="{{current.image}}" mode="aspectFit" />
       <ui-icon wx:elif="{{current.icon}}" class="w-[240rpx] h-[240rpx] text-[240rpx]" style="color:{{current.color}}" name="{{current.icon}}" />
       <view class="mt-[128rpx] w-full">

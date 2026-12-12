@@ -874,6 +874,7 @@ Page({
         title: '连战' + Math.max(1, streak.streakDays) + '天',
         content: '连续战斗，继续保持',
         color: 'var(--colors-accent)',
+        sound: '/assets/beep.wav',
       })
     }
     steps.push({
@@ -881,6 +882,7 @@ Page({
       title: '+' + res.claimed + '块饼干',
       content: '饼干可以补充能量及连战天数',
       color: '#D19B61',
+      sound: '/assets/ding.wav',
     })
     this.data.scratch.pendingConfirm = res
     this.data.scratch.confirmApplied = false

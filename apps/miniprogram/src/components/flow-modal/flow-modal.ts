@@ -9,6 +9,7 @@
  *   · 默认 slot 在内容下方，可放自定义内容
  */
 import { getNavMetrics } from '../../lib/nav'
+import { playSound } from '../../lib/audio/play'
 
 interface FlowStep {
   icon?: string
@@ -18,6 +19,8 @@ interface FlowStep {
   content?: string
   /** 图标颜色（inline style；动态 class 里的 [ ] 不会被构建改写） */
   color?: string
+  /** 展示这一步时播放一次的音效（assets 路径） */
+  sound?: string
 }
 
 const EMPTY: FlowStep = {
@@ -25,6 +28,7 @@ const EMPTY: FlowStep = {
   title: '',
   content: '',
   color: 'var(--colors-page-on)',
+  sound: '',
 }
 
 Component({
@@ -42,13 +46,15 @@ Component({
     /** 左上步骤条与胶囊按钮的同一水平线（px，来自系统实时胶囊位置） */
     headerTop: 0,
     headerH: 32,
+    /** 每次 step 切换时先 false 再 true，重启 flow-pop 动画 */
+    enter: false,
   },
 
   observers: {
     'show, steps': function (show: boolean, steps: FlowStep[]) {
       if (!show) return
       const list = Array.isArray(steps) ? steps : []
-      this.setData({ index: 0, total: list.length, current: list[0] ?? EMPTY })
+      this.showStep(0, list)
       /** ⚠️ attached 时可能还拿不到胶囊位置；真正展示时再量一次 */
       this.syncHeaderTop()
     },
@@ -71,6 +77,17 @@ Component({
   },
 
   methods: {
+    /** 切到某一步：先收起内容，再触发 flow-pop，最后播放该步音效 */
+    showStep(index: number, steps: FlowStep[]): void {
+      const step = steps[index] ?? EMPTY
+      this.setData({ index, total: steps.length, current: step, enter: false }, () => {
+        this.setData({ enter: true }, () => {
+          const sound = String(this.data.current.sound ?? '').trim()
+          if (sound) playSound(sound)
+        })
+      })
+    },
+
     /** 左上步骤条对齐胶囊：展示时实时量一次；拿不到就落在状态栏下方 */
     syncHeaderTop(): void {
       const m = getNavMetrics()
@@ -102,7 +119,7 @@ Component({
         this.triggerEvent('done')
         return
       }
-      this.setData({ index: next, current: steps[next] ?? EMPTY })
+      this.showStep(next, steps)
       this.triggerEvent('change', { index: next })
     },
     noop() {},

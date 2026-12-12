@@ -266,13 +266,15 @@ export default {
         '@keyframes rc-pulse{0%,100%{opacity:1}50%{opacity:.25}}' +
         '@keyframes uv-blink{0%,100%{opacity:1}50%{opacity:.2}}' +
         '@keyframes nv-spin{to{transform:rotate(360deg)}}' +
-        '@keyframes dock-shimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}',
+        '@keyframes dock-shimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}' +
+        '@keyframes flow-pop{0%{opacity:0;transform:scale(.5)}60%{opacity:1;transform:scale(1.05)}100%{opacity:1;transform:scale(1)}}',
     },
   ],
 
   rules: [
     // 需要「非 token 刻度」的动画走显式规则；组件只写 animate-bo-spin
     [/^animate-bo-spin$/, () => ({ animation: 'bo-spin 0.8s linear infinite' })],
+    [/^animate-flow-pop$/, () => ({ animation: 'flow-pop 420ms cubic-bezier(0.22, 1, 0.36, 1) both' })],
     // 骨架流光：背景渐变 + 位移动画绑在一个工具类里
     [/^animate-sk-shimmer$/, () => ({
       'background-image': 'linear-gradient(90deg, var(--colors-surface-strong) 25%, var(--colors-surface) 37%, var(--colors-surface-strong) 63%)',
