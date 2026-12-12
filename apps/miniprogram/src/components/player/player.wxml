@@ -246,7 +246,7 @@
     </block>
     <block wx:elif="{{phase === 'recorded'}}">
       <view class="w-full flex items-center gap-[24rpx]">
-        <view class="w-[var(--dock-h,104rpx)] h-[var(--dock-h,104rpx)] rounded-full border-2 border-solid border-current flex items-center justify-center flex-none" catchtap="onRecDiscard"><ui-icon class="text-xl" name="local:arrow-left" /></view>
+        <view class="w-[var(--dock-h,104rpx)] h-[var(--dock-h,104rpx)] rounded-full border-2 border-solid border-current flex items-center justify-center flex-none" catchtap="onRecDiscard"><ui-icon class="text-xl" name="local:close" /></view>
         <view class="flex-1 h-[var(--dock-h,104rpx)] rounded-full bg-[#2FBF71] text-primary-on flex items-center justify-center gap-sm text-base font-medium" bindtap="onRecSubmit">
           <ui-icon class="w-32 h-32 text-base leading-[32rpx]" name="local:yes" />
           <text>提交检测口语</text>

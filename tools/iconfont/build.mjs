@@ -91,6 +91,7 @@ const ICONS = [
   //    ⚠️ 类名统一加 `ms-` 前缀：`material-symbols:check` 与 `mdi:check` 会撞类名
   //       （撞名由 assertNoClash 拦下，`as` 是显式别名）。
   { name: 'local:mic', use: '录音 / 重录按钮（统一麦克风）' },
+  { name: 'local:close', use: 'recorded 态左侧放弃录音' },
   { name: 'material-symbols:check', as: 'ms-check', use: '参与区 recoded · 确认提交 14×14' },
   // ⭐ 能量页（2026-12 改版）：余额环中间的状态图标 / 无限能量包 / 规则帮助
   { name: 'mdi:lightning-bolt', use: '能量页 余额环中间（普通能量）' },
