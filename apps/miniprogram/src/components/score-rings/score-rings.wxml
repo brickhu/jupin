@@ -7,7 +7,7 @@
   <view class="flex items-center">
     <view class="flex-none flex items-start text-success tabular-nums">
       <text class="text-[length:calc(var(--fontSize-xl)_+_var(--spacing-md))] leading-[80rpx] font-normal">{{int}}</text>
-      <text wx:if="{{dec}}" class="text-[length:var(--fontSize-sm)] leading-[40rpx] font-normal">{{dec}}</text>
+      <text wx:if="{{dec}}" class="text-sm leading-[40rpx] font-normal">{{dec}}</text>
     </view>
     <view class="flex items-center gap-sm ml-auto">
       <view class="relative w-80 h-80 flex-none" wx:for="{{dims}}" wx:for-index="j" wx:key="label">
@@ -15,12 +15,12 @@
         <text class="absolute left-0 top-0 w-full h-80 text-center leading-[80rpx] text-[length:calc(var(--fontSize-xs)_-_var(--spacing-xs)/2)] text-page-on">{{item.label}}</text>
       </view>
     </view>
-    <ui-icon wx:if="{{rows.length}}" class="flex-none ml-sm text-[length:var(--fontSize-xs)] text-page-on transition-transform duration-200 {{open ? 'rotate-180' : ''}}" name="local:chevron-expand" />
+    <ui-icon wx:if="{{rows.length}}" class="flex-none ml-sm text-xs text-page-on transition-transform duration-200 {{open ? 'rotate-180' : ''}}" name="local:chevron-expand" />
   </view>
 
   <!-- -- 给改代码的人 -- 提交信息（先占位：只摆 label / value，以后加字段不动结构） -->
   <view wx:if="{{open && rows.length}}" class="mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] pt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] border-t-[1rpx] border-t-solid border-t-surface-strong flex flex-col gap-sm">
-    <view class="flex items-center justify-between text-[length:var(--fontSize-xs)] leading-[32rpx]" wx:for="{{rows}}" wx:key="label">
+    <view class="flex items-center justify-between text-xs leading-[32rpx]" wx:for="{{rows}}" wx:key="label">
       <text class="text-page-on/50">{{item.label}}</text>
       <text class="text-page-on">{{item.value}}</text>
     </view>

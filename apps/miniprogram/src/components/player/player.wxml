@@ -33,14 +33,14 @@
       <view wx:if="{{item.kind === 'ending'}}" class="relative h-screen box-border overflow-hidden flex items-center justify-center bg-page text-page-on" style="padding-top:{{navTop}}px">
         <view class="w-full px-[calc(var(--spacing-lg)_+_var(--spacing-xs))] flex flex-col items-center">
           <text class="font-jupin text-[length:calc(var(--fontSize-xl)_+_var(--spacing-sm))] font-normal">句子浏览完了</text>
-          <text class="mt-sm text-[length:var(--fontSize-sm)] opacity-50">本库 {{poolTotal}} 句，本次给你 {{queueCount}} 句</text>
-          <text class="mt-sm text-[length:var(--fontSize-sm)] opacity-50">换个分类，继续读</text>
+          <text class="mt-sm text-sm opacity-50">本库 {{poolTotal}} 句，本次给你 {{queueCount}} 句</text>
+          <text class="mt-sm text-sm opacity-50">换个分类，继续读</text>
           <view class="mt-lg flex flex-wrap justify-center gap-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">
-            <view class="py-sm px-md rounded-full border-2 border-solid border-current text-[length:var(--fontSize-sm)] opacity-75 flex items-center gap-xs" data-tag="" catchtap="onPickCategory">全部</view>
-            <view wx:for="{{item.tagItems}}" wx:key="tag" class="py-sm px-md rounded-full border-2 border-solid border-current text-[length:var(--fontSize-sm)] opacity-75 flex items-center gap-xs"
+            <view class="py-sm px-md rounded-full border-2 border-solid border-current text-sm opacity-75 flex items-center gap-xs" data-tag="" catchtap="onPickCategory">全部</view>
+            <view wx:for="{{item.tagItems}}" wx:key="tag" class="py-sm px-md rounded-full border-2 border-solid border-current text-sm opacity-75 flex items-center gap-xs"
                   data-tag="{{item.tag}}" catchtap="onPickCategory">
               <text>{{item.tag}}</text>
-              <text class="text-[length:var(--fontSize-xs)] opacity-50">{{item.count}}</text>
+              <text class="text-xs opacity-50">{{item.count}}</text>
             </view>
           </view>
         </view>
@@ -75,8 +75,8 @@
         <view wx:if="{{item.loading || index !== cur}}" class="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center">
           <!-- -- 给改代码的人 -- 数据加载失败：中间「加载失败 + 重试」，此时滑屏已放开 -->
           <block wx:if="{{index === cur && sentenceError}}">
-            <text class="text-[length:var(--fontSize-base)] opacity-70 mb-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">{{sentenceError}}</text>
-            <view class="py-sm px-lg rounded-full border-2 border-solid border-current text-[length:var(--fontSize-sm)]" catchtap="onRetrySentence">重试</view>
+            <text class="text-base opacity-70 mb-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">{{sentenceError}}</text>
+            <view class="py-sm px-lg rounded-full border-2 border-solid border-current text-sm" catchtap="onRetrySentence">重试</view>
           </block>
           <view wx:else class="w-44 h-44 rounded-full border-[3rpx] border-solid border-current border-t-transparent opacity-50 rc-spin"></view>
         </view>
@@ -110,11 +110,11 @@
             </view>
           </view>
 
-          <text wx:if="{{phase === 'idle' && item.translation}}" class="mt-[calc(var(--spacing-md)_+_var(--spacing-xs))] text-[length:var(--fontSize-sm)] leading-[1.7] opacity-[0.66]"
+          <text wx:if="{{phase === 'idle' && item.translation}}" class="mt-[calc(var(--spacing-md)_+_var(--spacing-xs))] text-sm leading-[1.7] opacity-[0.66]"
                 style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">{{item.translation}}</text>
           <!-- ⭐ IPA 占用译文的位置（整句音标）：checking 时渐隐并收掉高度 -->
           <text wx:if="{{activeIpa}}"
-                class="mt-[calc(var(--spacing-md)_+_var(--spacing-xs))] text-[length:var(--fontSize-sm)] leading-[1.7] opacity-[0.66] sl-ipa {{phase === 'recording' || phase === 'recorded' ? 'ipa-on' : 'ipa-off'}}"
+                class="mt-[calc(var(--spacing-md)_+_var(--spacing-xs))] text-sm leading-[1.7] opacity-[0.66] sl-ipa {{phase === 'recording' || phase === 'recorded' ? 'ipa-on' : 'ipa-off'}}"
                 style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">{{activeIpa}}</text>
 
           <!-- ⭐ 译文下面一行：左 = 头像堆叠 + 「N人读」+ ›；右 = 收藏 / 分享 -->
@@ -172,18 +172,18 @@
         style="color:{{dockFg}};--dock-bg:{{dockBg}};opacity:{{dockReady && !slideLoading ? chromeOpacity : 0}}">
     <view wx:if="{{!dockReady}}" class="w-full h-104 rounded-full bg-[length:200%_100%] bg-[linear-gradient(90deg,rgba(19,19,17,0.06)_25%,rgba(19,19,17,0.12)_50%,rgba(19,19,17,0.06)_75%)] animate-dock-shimmer"></view>
     <view wx:elif="{{!dockJoined && !dockPendingText}}" class="h-104 rounded-full flex items-center justify-center gap-sm {{micChecking ? 'opacity-50 pointer-events-none' : ''}}" style="background:{{dockFg}};color:{{dockBg}}" bindtap="onRecord">
-      <ui-icon class="text-[length:var(--fontSize-lg)]" name="material-symbols:mic-outline" />
-      <text class="text-[length:var(--fontSize-base)] font-medium">点击录音，朗读挑战</text>
+      <ui-icon class="text-lg" name="material-symbols:mic-outline" />
+      <text class="text-base font-medium">点击录音，朗读挑战</text>
     </view>
     <!-- -- 给改代码的人 -- 上次出分后没确认（关掉小程序）⇒ 底部是这颗「待确认战绩」胶囊，点它回 confirm -->
     <view wx:elif="{{dockPendingText}}" class="h-104 box-border rounded-full border-2 border-solid border-current bg-transparent flex items-center justify-between px-[calc(var(--spacing-sm)_+_var(--spacing-xs))]" bindtap="onOpenPending">
       <view class="flex items-center">
         <ui-icon class="w-44 h-44 text-[length:calc(var(--fontSize-xl)_+_var(--spacing-xs)/2)] flex-none" name="local:ai" />
-        <text class="ml-sm text-[length:var(--fontSize-sm)] opacity-50">待确认战绩：</text>
-        <text class="text-[length:var(--fontSize-sm)] font-bold">{{dockPendingText}}</text>
+        <text class="ml-sm text-sm opacity-50">待确认战绩：</text>
+        <text class="text-sm font-bold">{{dockPendingText}}</text>
       </view>
       <view class="flex items-center gap-[4rpx]">
-        <ui-icon class="w-40 h-40 text-[length:var(--fontSize-xl)] flex-none" name="local:checked-outline" />
+        <ui-icon class="w-40 h-40 text-xl flex-none" name="local:checked-outline" />
       </view>
     </view>
     <!-- ⭐ 已参与：战绩胶囊 + 右侧快捷重录 -->
@@ -191,8 +191,8 @@
       <view class="flex-1 h-104 rounded-full border-2 border-solid border-current bg-transparent flex items-center justify-between px-[calc(var(--spacing-sm)_+_var(--spacing-xs))]" bindtap="onOpenBest">
         <view class="flex items-center">
           <ui-icon class="text-[length:calc(var(--fontSize-xl)_+_var(--spacing-xs))]" name="local:checked" />
-          <text class="ml-sm text-[length:var(--fontSize-sm)] opacity-50">最佳战绩：</text>
-          <view class="text-[length:var(--fontSize-sm)] font-bold inline-flex items-end tabular-nums">
+          <text class="ml-sm text-sm opacity-50">最佳战绩：</text>
+          <view class="text-sm font-bold inline-flex items-end tabular-nums">
             <view wx:if="{{dockScore.h >= 0}}" class="inline-block h-[1em] overflow-hidden leading-none">
               <view class="flex flex-col leading-none will-change-transform transition-transform duration-[620ms] ease-[cubic-bezier(0.22,1,0.36,1)]" style="transform:translateY(-{{dockScore.h}}em)">
                 <block wx:for="{{rollDigits}}" wx:key="*this"><view class="block h-[1em] leading-none text-center">{{item}}</view></block>
@@ -217,19 +217,19 @@
           </view>
         </view>
         <view class="flex items-center gap-[4rpx]">
-          <text class="text-[length:var(--fontSize-sm)] font-bold">{{dockRankNum}}</text>
-          <text class="text-[length:var(--fontSize-sm)] opacity-50">{{dockRankTotal}}</text>
-          <ui-icon class="w-32 h-32 text-[length:var(--fontSize-base)] leading-[32rpx] opacity-60" name="mdi:chevron-right" />
+          <text class="text-sm font-bold">{{dockRankNum}}</text>
+          <text class="text-sm opacity-50">{{dockRankTotal}}</text>
+          <ui-icon class="w-32 h-32 text-base leading-[32rpx] opacity-60" name="mdi:chevron-right" />
         </view>
       </view>
       <!-- -- 给改代码的人 -- 快捷录音（重新调整）：图标与 recorded 的重录统一为 <re-try> -->
       <!-- -- 给改代码的人 -- 快捷「重读挑战」：与底部 CTA 同一条配色（底 = 主题文字色，图标 = 主题背景色） -->
       <view class="w-104 h-104 rounded-full bg-primary text-primary-on flex items-center justify-center flex-none {{micChecking ? 'opacity-50 pointer-events-none' : ''}}" style="background:{{dockFg}};color:{{dockBg}}" catchtap="onRecord">
-        <ui-icon class="w-40 h-40 text-[length:var(--fontSize-xl)] leading-[40rpx]" name="local:re-try" />
+        <ui-icon class="w-40 h-40 text-xl leading-[40rpx]" name="local:re-try" />
       </view>
     </view>
 
-    <text class="block min-h-32 mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] text-center leading-[32rpx] text-[length:var(--fontSize-xs)] opacity-50">滑动切句，长按单词看释义</text>
+    <text class="block min-h-32 mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] text-center leading-[32rpx] text-xs opacity-50">滑动切句，长按单词看释义</text>
   </view>
 
   <!--
@@ -245,28 +245,28 @@
   <!-- ⭐ 录音→检测四态的底部操作区 -->
   <view wx:if="{{phase !== 'idle'}}" class="fixed left-[56rpx] right-[56rpx] bottom-[calc(24rpx_+_env(safe-area-inset-bottom))] z-96 flex flex-col items-center text-page-on">
     <block wx:if="{{phase === 'recording'}}">
-      <view class="w-full h-[var(--dock-h,104rpx)] rounded-full bg-[#EF4444] text-primary-on flex items-center justify-center gap-sm text-[length:var(--fontSize-base)] font-medium" bindtap="onRecStop">
-        <ui-icon class="w-32 h-32 text-[length:var(--fontSize-base)] leading-[32rpx]" name="local:stop-fill" />
+      <view class="w-full h-[var(--dock-h,104rpx)] rounded-full bg-[#EF4444] text-primary-on flex items-center justify-center gap-sm text-base font-medium" bindtap="onRecStop">
+        <ui-icon class="w-32 h-32 text-base leading-[32rpx]" name="local:stop-fill" />
         <text>结束录音</text>
       </view>
-      <text class="block min-h-32 mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] text-[length:var(--fontSize-xs)] leading-[32rpx] opacity-50 text-center">录音中，朗读完句子自动结束</text>
+      <text class="block min-h-32 mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] text-xs leading-[32rpx] opacity-50 text-center">录音中，朗读完句子自动结束</text>
     </block>
     <block wx:elif="{{phase === 'recorded'}}">
       <view class="w-full flex items-center gap-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">
-        <view class="w-[var(--dock-h,104rpx)] h-[var(--dock-h,104rpx)] rounded-full border-2 border-solid border-current flex items-center justify-center flex-none" catchtap="onRecDiscard"><ui-icon class="text-[length:var(--fontSize-xl)]" name="local:arrow-left" /></view>
-        <view class="flex-1 h-[var(--dock-h,104rpx)] rounded-full bg-[#2FBF71] text-primary-on flex items-center justify-center gap-sm text-[length:var(--fontSize-base)] font-medium" bindtap="onRecSubmit">
-          <ui-icon class="w-32 h-32 text-[length:var(--fontSize-base)] leading-[32rpx]" name="local:yes" />
+        <view class="w-[var(--dock-h,104rpx)] h-[var(--dock-h,104rpx)] rounded-full border-2 border-solid border-current flex items-center justify-center flex-none" catchtap="onRecDiscard"><ui-icon class="text-xl" name="local:arrow-left" /></view>
+        <view class="flex-1 h-[var(--dock-h,104rpx)] rounded-full bg-[#2FBF71] text-primary-on flex items-center justify-center gap-sm text-base font-medium" bindtap="onRecSubmit">
+          <ui-icon class="w-32 h-32 text-base leading-[32rpx]" name="local:yes" />
           <text>提交检测口语</text>
         </view>
         <view class="w-[var(--dock-h,104rpx)] h-[var(--dock-h,104rpx)] rounded-full border-2 border-solid border-current flex items-center justify-center flex-none {{micChecking ? 'opacity-50 pointer-events-none' : ''}}" catchtap="onRecRedo">
-          <ui-icon class="w-40 h-40 text-[length:var(--fontSize-xl)] leading-[40rpx]" name="local:re-try" />
+          <ui-icon class="w-40 h-40 text-xl leading-[40rpx]" name="local:re-try" />
         </view>
       </view>
-      <text class="block min-h-32 mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] text-[length:var(--fontSize-xs)] leading-[32rpx] opacity-50 text-center">提交检测将消耗20%能量</text>
+      <text class="block min-h-32 mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] text-xs leading-[32rpx] opacity-50 text-center">提交检测将消耗20%能量</text>
     </block>
     <block wx:elif="{{phase === 'checking'}}">
-      <view class="w-full h-[var(--dock-h,104rpx)] rounded-full bg-[rgba(47,191,113,0.18)] text-[#1F8F52] flex items-center justify-center gap-sm text-[length:var(--fontSize-sm)]"><ui-icon class="text-[length:var(--fontSize-base)] rc-spin" name="local:spinner" /><text>口语检测中...</text></view>
-      <text class="block min-h-32 mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] text-[length:var(--fontSize-xs)] leading-[32rpx] opacity-50 text-center">本次检测消耗20%能量</text>
+      <view class="w-full h-[var(--dock-h,104rpx)] rounded-full bg-[rgba(47,191,113,0.18)] text-[#1F8F52] flex items-center justify-center gap-sm text-sm"><ui-icon class="text-base rc-spin" name="local:spinner" /><text>口语检测中...</text></view>
+      <text class="block min-h-32 mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] text-xs leading-[32rpx] opacity-50 text-center">本次检测消耗20%能量</text>
     </block>
     <block wx:elif="{{phase === 'confirm'}}">
       <!--

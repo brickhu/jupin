@@ -5,13 +5,13 @@
 <view class="flex items-center gap-xs" catchtap="noop">
   <view class="w-64 h-64 min-w-64 m-0 p-0 rounded-full bg-transparent border-0 box-border leading-none flex items-center justify-center flex-none overflow-visible"
         catchtap="onFav">
-    <ui-icon class="text-[length:var(--fontSize-base)] opacity-[0.72] {{fav ? 'opacity-100 text-page-on' : ''}}"
+    <ui-icon class="text-base opacity-[0.72] {{fav ? 'opacity-100 text-page-on' : ''}}"
              name="{{fav ? 'local:favirite-fill' : 'local:favarite-outline'}}" />
   </view>
   <share />
   <!-- -- 给改代码的人 -- 浏览态「查看句子详情」：与收藏 / 分享同尺寸，图标来自 .icons.json 的 <more-h> -->
   <view class="w-64 h-64 min-w-64 m-0 p-0 rounded-full bg-transparent border-0 box-border leading-none flex items-center justify-center flex-none overflow-visible"
         catchtap="onDetail">
-    <ui-icon class="text-[length:var(--fontSize-base)] opacity-[0.72]" name="local:more-h" />
+    <ui-icon class="text-base opacity-[0.72]" name="local:more-h" />
   </view>
 </view>

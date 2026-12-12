@@ -11,13 +11,13 @@
   </view>
 
   <view wx:elif="{{error}}" class="px-xl py-[calc(var(--spacing-4xl)_-_var(--spacing-xs))] flex flex-col items-center gap-md">
-    <text class="text-[length:var(--fontSize-sm)] leading-[40rpx] text-page-on/50 text-center">{{error}}</text>
-    <view class="py-sm px-[calc(var(--spacing-lg)_+_var(--spacing-xs))] rounded-full border-2 border-solid border-page-on/50 text-[length:var(--fontSize-sm)]" bindtap="onRetry">重试</view>
+    <text class="text-sm leading-[40rpx] text-page-on/50 text-center">{{error}}</text>
+    <view class="py-sm px-[calc(var(--spacing-lg)_+_var(--spacing-xs))] rounded-full border-2 border-solid border-page-on/50 text-sm" bindtap="onRetry">重试</view>
   </view>
 
   <view wx:elif="{{empty}}" class="px-xl py-[calc(var(--spacing-4xl)_-_var(--spacing-xs))] flex flex-col items-center gap-md">
-    <text class="text-[length:var(--fontSize-sm)] leading-[40rpx] text-page-on/50 text-center">这一句还没有战绩</text>
-    <view class="py-sm px-[calc(var(--spacing-lg)_+_var(--spacing-xs))] rounded-full border-2 border-solid border-page-on/50 text-[length:var(--fontSize-sm)]" bindtap="onBack">返回</view>
+    <text class="text-sm leading-[40rpx] text-page-on/50 text-center">这一句还没有战绩</text>
+    <view class="py-sm px-[calc(var(--spacing-lg)_+_var(--spacing-xs))] rounded-full border-2 border-solid border-page-on/50 text-sm" bindtap="onBack">返回</view>
   </view>
 
   <block wx:else>
@@ -26,7 +26,7 @@
       <view class="flex items-center justify-between gap-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">
         <view class="flex items-start text-success tabular-nums">
           <text class="text-[length:calc(var(--fontSize-base)_*_3)] leading-[104rpx] font-normal">{{scoreInt}}</text>
-          <text wx:if="{{scoreDec}}" class="text-[length:var(--fontSize-xl)] leading-[56rpx] font-normal">{{scoreDec}}</text>
+          <text wx:if="{{scoreDec}}" class="text-xl leading-[56rpx] font-normal">{{scoreDec}}</text>
         </view>
         <!-- ⭐ 时长在左、波形在右（设计稿 2.pages/personal-best/index） -->
         <user-voice wx:if="{{hasVoice}}" class="flex-none" reverse="{{true}}" submissionId="{{submissionId}}"
@@ -39,7 +39,7 @@
       </view>
 
       <view class="mt-lg h-[1rpx] bg-page-on/10"></view>
-      <text wx:if="{{subtitle}}" class="block mt-lg text-[length:var(--fontSize-xs)] leading-[32rpx] text-page-on">{{subtitle}}</text>
+      <text wx:if="{{subtitle}}" class="block mt-lg text-xs leading-[32rpx] text-page-on">{{subtitle}}</text>
 
       <!-- 逐次成绩卡：分数 + 四个环，点开看这一把的提交信息（旧 → 新） -->
       <view wx:if="{{cards.length}}" class="mt-lg flex flex-col gap-lg">
@@ -51,11 +51,11 @@
     <view class="fixed left-0 right-0 bottom-0 h-[calc(340rpx_+_env(safe-area-inset-bottom))] z-[19] pointer-events-none bg-page [mask-image:linear-gradient(to_bottom,rgba(0,0,0,0)_0%,black_55%,black_100%)] [-webkit-mask-image:linear-gradient(to_bottom,rgba(0,0,0,0)_0%,black_55%,black_100%)]"></view>
 
     <view class="fixed left-[56rpx] right-[56rpx] bottom-[calc(24rpx_+_env(safe-area-inset-bottom))] z-20 flex flex-col items-center">
-      <view class="w-full h-[var(--dock-h,104rpx)] rounded-full bg-page-on text-page flex items-center justify-center gap-sm text-[length:var(--fontSize-sm)]" bindtap="onShare" hover-class="opacity-85">
-        <ui-icon class="text-[length:var(--fontSize-xl)]" name="local:share" />
+      <view class="w-full h-[var(--dock-h,104rpx)] rounded-full bg-page-on text-page flex items-center justify-center gap-sm text-sm" bindtap="onShare" hover-class="opacity-85">
+        <ui-icon class="text-xl" name="local:share" />
         <text>分享最佳战绩</text>
       </view>
-      <text wx:if="{{rankText}}" class="block mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] min-h-32 text-[length:var(--fontSize-xs)] leading-[32rpx] text-page-on/50">{{rankText}}</text>
+      <text wx:if="{{rankText}}" class="block mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] min-h-32 text-xs leading-[32rpx] text-page-on/50">{{rankText}}</text>
     </view>
   </block>
 </view>

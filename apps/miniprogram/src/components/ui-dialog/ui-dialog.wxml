@@ -35,7 +35,7 @@
       判据在 ui-dialog-variants.ts 的 headMode，这里只按它二选一。
     -->
     <view wx:if="{{headMode === 'title'}}" class="shrink-0">
-      <text class="text-[length:var(--fontSize-lg)] leading-[1.4] font-semibold">{{title}}</text>
+      <text class="text-lg leading-[1.4] font-semibold">{{title}}</text>
     </view>
     <view wx:elif="{{headMode === 'slot'}}" class="shrink-0">
       <slot name="head" />

@@ -34,7 +34,7 @@
             没有账号就没有主页可看，而「未设置昵称 / 能量 0 点」都是**有账号**的口吻。
          ⚠️ 两种形态尺寸一样（112rpx），换形态时布局不跳。 -->
     <view class="bg-surface rounded-2.5 p-md flex items-center">
-      <view class="w-[112rpx] h-[112rpx] rounded-full flex items-center justify-center shrink-0 bg-accent text-accent-on text-[length:var(--fontSize-sm)] font-medium leading-none" wx:if="{{!hasProfile}}" bindtap="onJoin"
+      <view class="w-[112rpx] h-[112rpx] rounded-full flex items-center justify-center shrink-0 bg-accent text-accent-on text-sm font-medium leading-none" wx:if="{{!hasProfile}}" bindtap="onJoin"
             hover-class="active__opacity-60">加入</view>
       <image wx:else class="w-[112rpx] h-[112rpx] rounded-full bg-surface-strong" src="{{avatarSrc}}" mode="aspectFill" />
       <view class="ml-[calc(var(--spacing-sm)_+_var(--spacing-xs))] flex-1">

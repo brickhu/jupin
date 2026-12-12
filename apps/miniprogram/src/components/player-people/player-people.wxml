@@ -22,6 +22,6 @@
       </view>
     </block>
   </view>
-  <text class="text-[length:var(--fontSize-xs)] opacity-60">{{peopleText}}</text>
-  <ui-icon class="text-[length:var(--fontSize-xs)] opacity-50" name="mdi:chevron-right" />
+  <text class="text-xs opacity-60">{{peopleText}}</text>
+  <ui-icon class="text-xs opacity-50" name="mdi:chevron-right" />
 </view>
