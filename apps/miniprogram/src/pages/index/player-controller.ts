@@ -205,10 +205,14 @@ export interface PlayerControllerHost {
   /** 确认流程开始/结束：页面据此抑制 browsing 的自动连战 toast */
   setConfirmFlow?: (v: boolean) => void
   /**
-   * ⭐ 确认成功（等 browsing 的 setData 完成之后才调）。
-   *    页面在这里落饼干 / 连战数据，再按顺序弹 toast。
+   * ⭐ 展示确认结果（1-N 个全屏步骤）。返回的 Promise 在用户点完最后一步后 resolve；
+   *    控制器等它 resolve 才切 browsing。
    */
-  confirmed?: (res: ClaimCookiesResponse, articleId: string) => void
+  showConfirmFlow?: (res: ClaimCookiesResponse, articleId: string) => Promise<void>
+  /**
+   * ⭐ browsing 的 setData 完成之后，把响应里的饼干 / 连战等数据落下去。
+   */
+  applyConfirmResult?: (res: ClaimCookiesResponse, articleId: string) => void
   /**
    * ⭐ 打开「最佳战绩」二级页（点 browsing 底部的已参与胶囊）。
    * ⚠️ 跳页归页面：控制器只转达「看哪一句」+ 可选的 toast 文案；
@@ -1520,8 +1524,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
    * confirm 态：确认（唯一真正的结算）。
    *
    * ⚠️ 成功之后的顺序是固定的：
-   *    ① 回浏览态（组件收掉 confirm 层 / 清掉那一把的染色），**等 setData 完成**；
-   *    ② 把响应里的 cookies / streak 交给页面（页面自己落 store、setData、串行 toast）；
+   *    ① 全屏串行展示确认结果（streak / cookie），用户逐步「我知道了」；
+   *    ② 回浏览态，等 setData 完成后再落 cookies / streak / 能量；
    *    ③ 后台重拉参与 / 头像 / 人数。
    * ⚠️ **不跳「最佳战绩」页**（用户 2026-12-12 定）。
    * ⚠️ 失败**不离开 confirm**：解除 busy 让用户重试（原因 toast）。
@@ -1550,46 +1554,52 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     invalidateParticipation(articleId)
     pendingSubmissionId = ''
     checkView = null
+    /**
+     * ⭐⭐ **先让用户看完确认结果（1-N 个全屏步骤）**，再切 browsing。
+     *    ⚠️ 按钮 spinner/disabled 一直保持到全屏流程结束、browsing 真正画完。
+     */
+    host.setConfirmFlow?.(true)
+    await host.showConfirmFlow?.(res, articleId)
     const info = current
+    /**
+     * 后台刷新（页面自己会再拉一遍，这里是为了返回首页时数据已经对）。
+     * 放在 browsing/apply 之后，避免在弹窗背后先改一轮。
+     */
+    const refreshAfterConfirm = () =>
+      void (async () => {
+        try {
+          await refreshParticipation(articleId)
+        } catch {
+          /* 拿不到就沿用旧的 */
+        }
+        delete avatarsCache[articleId]
+        try {
+          await refreshSecondary(articleId, true)
+        } catch {
+          /* 拉不到就保持旧值 */
+        }
+        patchCurrent(articleId)
+      })()
     if (info && info.articleId === articleId) {
       const next = { ...withLiveData(info), check: null }
       next.mine = { ...next.mine, pending: null }
       current = next
-      /**
-       * ⭐⭐ **先回 browsing，等 setData 完成，再落饼干/连战、再弹 toast**。
-       *    不能先 toast：页面还停在 confirm，提示会被随后的切换吞掉。
-       *    ⚠️ 按钮 spinner/disabled 一直保持到 browsing 真正画完。
-       */
-      host.setConfirmFlow?.(true)
       host.setData({ playItemInfo: next, playerState: 'browsing' }, () => {
         playerState = 'browsing'
         checkBusy = false
         host.player()?.setCheckBusy?.(false)
-        host.confirmed?.(res, articleId)
+        host.applyConfirmResult?.(res, articleId)
         host.setConfirmFlow?.(false)
+        refreshAfterConfirm()
       })
     } else {
       playerState = 'browsing'
       checkBusy = false
       host.player()?.setCheckBusy?.(false)
-      host.confirmed?.(res, articleId)
+      host.applyConfirmResult?.(res, articleId)
       host.setConfirmFlow?.(false)
+      refreshAfterConfirm()
     }
-    /** ③ 后台刷新（页面自己会再拉一遍，这里是为了返回首页时数据已经对） */
-    void (async () => {
-      try {
-        await refreshParticipation(articleId)
-      } catch {
-        /* 拿不到就沿用旧的 */
-      }
-      delete avatarsCache[articleId]
-      try {
-        await refreshSecondary(articleId, true)
-      } catch {
-        /* 拉不到就保持旧值 */
-      }
-      patchCurrent(articleId)
-    })()
   }
 
   // ── 收藏 / 原声重试 ─────────────────────────────────────────

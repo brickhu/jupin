@@ -20,6 +20,7 @@
 import { BRAND, formatScore, isEnergyPassActive } from '@jushuo/shared'
 
 import { takePendingLocate } from '../../lib/pending-locate'
+import { refreshMe } from '../../lib/auth'
 import { syncStreak } from '../../lib/streak-sync'
 import { dictAudioUrl, markDictWordKnown } from '../../lib/audio/dict-audio'
 import { speak } from '../../lib/audio/tts'
@@ -66,6 +67,8 @@ function newScratch() {
     confirmFlow: false,
     /** 串行 toast 的等待定时器 */
     toastTimer: null as ReturnType<typeof setTimeout> | null,
+    /** 全屏流程弹窗的 resolve（用户点完最后一步才 resolve） */
+    flowResolve: null as null | (() => void),
     /** 这一轮手势里导航条是否已经淡出过（过阈值 ⇒ 0%，落屏后再恢复） */
     chromeFaded: false,
     /** 首页浏览态分享缩略图：按 articleId 缓存 { 路径, 数据签名 }；只在点分享时生成 */
@@ -128,6 +131,9 @@ Page({
     toastVisible: false,
     toastIcon: '',
     toastText: '',
+    /** 确认结果的全屏串行弹窗 */
+    flowVisible: false,
+    flowSteps: [] as Array<Record<string, string>>,
     /** 当前分类（空 = 全部）—— 分类浮层的高亮 + 标题 */
     category: '',
     /** 当前环境名（错误态里显示：句库空 vs 连错环境一眼可分） */
@@ -189,7 +195,7 @@ Page({
         if (patch.playerState === 'browsing') {
           this.data.scratch.sawReady = true
           /** ⭐ 只要显示 browsing 就触发一次"连战天数对齐"（今天对齐过会自动跳过）；
-           *  确认流程中的 browsing 由 confirmed() 接管，避免两个连战 toast 抢时序 */
+           *  确认流程中的 browsing 由 applyConfirmResult() 接管，避免两个连战提示抢时序 */
           if (!this.data.scratch.confirmFlow) void this.syncStreakToast()
         }
         if (settled) {
@@ -212,8 +218,9 @@ Page({
       setConfirmFlow: (v: boolean) => {
         this.data.scratch.confirmFlow = v
       },
-      confirmed: (res: ClaimCookiesResponse) => {
-        this.onConfirmSettled(res)
+      showConfirmFlow: (res: ClaimCookiesResponse) => this.showConfirmFlow(res),
+      applyConfirmResult: (res: ClaimCookiesResponse) => {
+        this.applyConfirmResult(res)
       },
       /**
        * ⭐ 浏览态动作排「查看句子详情」⇒ 压一层只读二级页。
@@ -835,30 +842,62 @@ Page({
    * ⚠️ 多个 toast **串行**：上一条的展示时间结束（timer）才触发下一条。
    * ⚠️ 不跳「最佳战绩」页 —— 确认后的反馈全部留在首页。
    */
-  onConfirmSettled(res: ClaimCookiesResponse): void {
-    this.data.scratch.confirmFlow = false
+  /**
+   * ⭐⭐ 确认结果的串行展示：1-N 个全屏步骤，用户逐步点「我知道了」。
+   *    · 连战有变化才插 fire 步骤；饼干步骤始终有
+   *    · 组件只在最后一步 emit done；resolve 后控制器才回 browsing
+   */
+  showConfirmFlow(res: ClaimCookiesResponse): Promise<void> {
     const beforeDays = this.data.streakDays
     const beforeDone = this.data.streakDone
     const streakChanged = beforeDays !== res.streak.streakDays || beforeDone !== res.streak.readToday
-    /** ② 饼干余额用服务端返回的余额，端侧不自己 +N */
-    me.applyCookieBalance(res.cookies.balance)
     const gotCookie = Number(res.claimed) > 0
-    /**
-     * ③ 先弹饼干；④ 等它结束再落 streak / 弹连战。
-     *    ⚠️ 这保证「setData 完成之后才 toast」：streak 的 syncNav 回调里才弹第二条。
-     */
-    this.toastThen(
-      gotCookie ? 'local:cookie' : '',
-      gotCookie ? '+' + res.claimed + '块饼干' : '未破前高，继续加油！',
-      () => {
-        /** 服务端 streak 是权威值：即使天数没变，也把 best / readToday / makeup 对齐 */
-        me.applyStreakView(res.streak)
-        if (!streakChanged) return
-        this.syncNav(() => {
-          this.toastThen('local:fire', '连战' + Math.max(1, res.streak.streakDays) + '天')
-        })
-      },
-    )
+    const steps: Array<Record<string, string>> = []
+    if (streakChanged) {
+      steps.push({
+        icon: 'local:fire',
+        title: '连战天数',
+        value: res.streak.streakDays + '天',
+        caption: '连续战斗，继续保持',
+        tone: 'text-accent',
+        button: '我知道了',
+      })
+    }
+    steps.push({
+      icon: gotCookie ? 'local:cookie' : '',
+      title: '饼干奖励',
+      value: gotCookie ? '+' + res.claimed + '块饼干' : '未破前高',
+      caption: gotCookie ? '已存入你的饼干罐' : '继续加油！',
+      tone: 'text-warning',
+      button: '我知道了',
+    })
+    this.setData({ flowVisible: true, flowSteps: steps })
+    return new Promise<void>((resolve) => {
+      this.data.scratch.flowResolve?.()
+      this.data.scratch.flowResolve = resolve
+    })
+  },
+
+  /** 最后一步点完：只 resolve，不在这里隐藏（等 browsing setData 后再收） */
+  onFlowDone(): void {
+    const r = this.data.scratch.flowResolve
+    this.data.scratch.flowResolve = null
+    r?.()
+  },
+
+  /**
+   * ⭐ browsing 已切好之后才落数据：
+   *    饼干 / 连战 / 能量都从服务端权威值刷新，然后重新算顶部。
+   */
+  applyConfirmResult(res: ClaimCookiesResponse): void {
+    this.setData({ flowVisible: false })
+    me.applyCookieBalance(res.cookies.balance)
+    me.applyStreakView(res.streak)
+    this.syncNav()
+    /** 能量 / 饼干余额等用 /me 再拉一次（失败就保留响应里的值） */
+    void refreshMe()
+      .then(() => this.syncNav())
+      .catch(() => {})
   },
 
   /**

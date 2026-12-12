@@ -1,0 +1,22 @@
+<!--
+  ⭐ 全屏串行提示（受控）：1-N 个步骤，逐步确认；最后一步 emit done。
+  ⚠️ 图标走 ui-icon 的 mask（currentColor）；tone 由 step 给。
+-->
+<view wx:if="{{show}}" class="fixed inset-0 z-[300] bg-page text-page-on" catchtouchmove="noop">
+  <view class="h-full box-border flex flex-col items-center justify-center px-[64rpx] pb-[calc(24rpx_+_env(safe-area-inset-bottom))]">
+    <text wx:if="{{total > 1}}" class="absolute top-[40rpx] text-xs opacity-40 tabular-nums">{{index + 1}} / {{total}}</text>
+
+    <ui-icon wx:if="{{current.icon}}" class="w-[104rpx] h-[104rpx] text-[104rpx] {{current.tone || 'text-page-on'}}" name="{{current.icon}}" />
+    <text wx:if="{{current.title}}" class="mt-lg text-base opacity-65 text-center">{{current.title}}</text>
+    <text wx:if="{{current.value}}" class="mt-sm text-[72rpx] font-semibold leading-none text-center">{{current.value}}</text>
+    <text wx:if="{{current.caption}}" class="mt-lg text-sm leading-[1.7] opacity-50 text-center">{{current.caption}}</text>
+
+    <view class="w-full mt-lg">
+      <slot />
+    </view>
+
+    <view class="mt-[80rpx] w-full h-104 rounded-full bg-page-on text-page flex items-center justify-center text-base font-medium" catchtap="onKnow">
+      {{current.button || '我知道了'}}
+    </view>
+  </view>
+</view>

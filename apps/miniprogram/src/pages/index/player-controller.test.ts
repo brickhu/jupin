@@ -35,7 +35,8 @@ function makeHost() {
     setData: vi.fn(),
     player: () => null,
     toast,
-    confirmed: vi.fn(),
+    showConfirmFlow: vi.fn(async () => {}),
+    applyConfirmResult: vi.fn(),
     openSentenceDetail,
     openBestPage,
   } satisfies PlayerControllerHost
