@@ -864,17 +864,17 @@ Page({
     const steps: Array<Record<string, string>> = []
     if (streakChanged) {
       steps.push({
-        icon: 'local:fire',
+        image: '/assets/fire.svg',
         title: '连战' + Math.max(1, res.streak.streakDays) + '天',
         content: '连续战斗，继续保持',
-        tone: 'text-accent',
+        color: 'var(--colors-accent)',
       })
     }
     steps.push({
-      icon: 'local:cookie',
+      image: '/assets/cookie.svg',
       title: '+' + res.claimed + '块饼干',
       content: '饼干可以补充能量及连战天数',
-      tone: 'text-[color:#D19B61]',
+      color: '#D19B61',
     })
     this.data.scratch.pendingConfirm = res
     this.data.scratch.confirmApplied = false

@@ -10,17 +10,19 @@
  */
 interface FlowStep {
   icon?: string
+  /** 多色图标用图片资源；给了 image 就优先于 icon */
+  image?: string
   title?: string
   content?: string
-  /** 图标颜色类，例如 text-accent / text-warning */
-  tone?: string
+  /** 图标颜色（inline style；动态 class 里的 [ ] 不会被构建改写） */
+  color?: string
 }
 
 const EMPTY: FlowStep = {
   icon: '',
   title: '',
   content: '',
-  tone: 'text-page-on',
+  color: 'var(--colors-page-on)',
 }
 
 Component({

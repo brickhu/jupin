@@ -10,9 +10,10 @@
   </view>
 
   <!-- 中间信息区：固定 320px 宽；图标 120px；图标→文字 64px；标题/内容 16px -->
-  <view class="h-full box-border flex items-center justify-center px-[40rpx] pb-[240rpx]">
+  <view class="h-screen box-border flex items-center justify-center px-[40rpx] pb-[240rpx]">
     <view class="w-[640rpx] max-w-full flex flex-col items-center text-center">
-      <ui-icon wx:if="{{current.icon}}" class="w-[240rpx] h-[240rpx] text-[240rpx] {{current.tone || 'text-page-on'}}" name="{{current.icon}}" />
+      <image wx:if="{{current.image}}" class="w-[240rpx] h-[240rpx]" src="{{current.image}}" mode="aspectFit" />
+      <ui-icon wx:elif="{{current.icon}}" class="w-[240rpx] h-[240rpx] text-[240rpx]" style="color:{{current.color}}" name="{{current.icon}}" />
       <view class="mt-[128rpx] w-full">
         <text wx:if="{{current.title}}" class="block text-[64rpx] font-semibold leading-[1.2]">{{current.title}}</text>
         <text wx:if="{{current.content}}" class="block mt-[32rpx] text-sm leading-[1.6] opacity-55">{{current.content}}</text>

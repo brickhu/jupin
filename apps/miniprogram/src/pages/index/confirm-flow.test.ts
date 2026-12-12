@@ -21,8 +21,8 @@ describe('确认结果的全屏串行弹窗', () => {
   })
 
   it('⭐ 有饼干才进全屏流程；未破前高直接 resolve', () => {
-    expect(flow).toContain("'local:fire'")
-    expect(flow).toContain("'local:cookie'")
+    expect(flow).toContain("'/assets/fire.svg'")
+    expect(flow).toContain("'/assets/cookie.svg'")
     expect(flow).toContain('if (!gotCookie) return Promise.resolve()')
     expect(flow).toContain('if (streakChanged)')
     expect(flow).toContain('flowSteps')
