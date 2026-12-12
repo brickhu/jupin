@@ -838,7 +838,7 @@ Page({
     const streakChanged = beforeDays !== res.streak.streakDays || beforeDone !== res.streak.readToday
     /** ② 饼干余额用服务端返回的余额，端侧不自己 +N */
     me.applyCookieBalance(res.cookies.balance)
-    const cookieText = Number(res.claimed) > 0 ? '+' + res.claimed + '🍪' : '战绩已确认'
+    const cookieText = Number(res.claimed) > 0 ? '+' + res.claimed + '🍪' : '未破前高，继续加油！'
     /**
      * ③ 先弹饼干；④ 等它结束再落 streak / 弹连战。
      *    ⚠️ 这保证「setData 完成之后才 toast」：streak 的 syncNav 回调里才弹第二条。
