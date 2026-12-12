@@ -49,28 +49,14 @@ Component({
       if (!show) return
       const list = Array.isArray(steps) ? steps : []
       this.setData({ index: 0, total: list.length, current: list[0] ?? EMPTY })
+      /** ⚠️ attached 时可能还拿不到胶囊位置；真正展示时再量一次 */
+      this.syncHeaderTop()
     },
   },
 
   lifetimes: {
     attached() {
-      let top = 0
-      let height = 0
-      try {
-        const rect = wx.getMenuButtonBoundingClientRect?.()
-        if (rect && rect.top > 0 && rect.height > 0) {
-          top = rect.top
-          height = rect.height
-        }
-      } catch {
-        /* 取不到走兜底 */
-      }
-      if (!top || !height) {
-        const m = getNavMetrics()
-        top = m.statusBarHeight + 8
-        height = 32
-      }
-      this.setData({ headerTop: top, headerH: height })
+      this.syncHeaderTop()
     },
     detached() {
       if (this.data.show) this.triggerEvent('interrupt')
@@ -85,6 +71,30 @@ Component({
   },
 
   methods: {
+    /** 左上步骤条对齐胶囊：展示时实时量一次；拿不到就落在状态栏下方 */
+    syncHeaderTop(): void {
+      const m = getNavMetrics()
+      let top = 0
+      let height = 0
+      try {
+        const rect = wx.getMenuButtonBoundingClientRect?.()
+        if (rect && rect.top >= m.statusBarHeight && rect.height > 0) {
+          top = rect.top
+          height = rect.height
+        }
+      } catch {
+        /* 取不到走兜底 */
+      }
+      if (!top || !height) {
+        /** 兜底不能落到状态栏里：状态栏下 44px，至少避开时间/胶囊 */
+        top = m.statusBarHeight + 44
+        height = 32
+      }
+      if (top !== this.data.headerTop || height !== this.data.headerH) {
+        this.setData({ headerTop: top, headerH: height })
+      }
+    },
+
     onKnow(): void {
       const steps = (this.data.steps ?? []) as FlowStep[]
       const next = Number(this.data.index) + 1
