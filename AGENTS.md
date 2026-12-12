@@ -124,7 +124,7 @@ jupin/
 
 - 构建：`build.mjs`（esbuild + UnoCSS + 静态拷贝 + 语法守卫）。**`target` 不得高于 `es2017`**：`??` / `?.` 漏进产物会让真机直接 `SyntaxError`，模拟器却正常；`assertNoModernSyntax()` 残留即退出码 1。
 - 产物：`miniprogramRoot: dist/`；必须走 `build-atomic.mjs`（先 `dist.tmp`，成功才**原地**同步；失败保留旧产物，不换 inode）。开发者工具「编译」会自动跑。
-- 样式：UnoCSS 原子优先；变体分隔符是 `__`（`hover__bg-gray-100`）；必须过 `downgradeColorSyntax()`；1 单位 = 8rpx；组件用工具类时 `.json` 要 `styleIsolation: "apply-shared"`。存量语义类改到哪换哪，详见 [styling-decision.md](docs/research/styling-decision.md)。
+- 样式：**新界面一律 WXML + UnoCSS，不新建 WXSS**；先取 theme token（`p-md` / `text-sm` / `bg-primary` / `text-primary/50`），没有就写最终值（`mb-[24rpx]`）。变体分隔符 `__`；必须过 `downgradeColorSyntax()`；组件用工具类时 `.json` 要 `styleIsolation: "apply-shared"`。平台例外见 [styling-decision.md](docs/research/styling-decision.md)。
 - 图标：唯一设计源是根目录 `.icons.json`；发布子集在 [tools/iconfont/build.mjs](tools/iconfont/build.mjs) 的 `ICONS`（唯一名单）；产物 `src/icons.wxss` / `src/lib/icon-names.ts` **不许手写**；预算 ≤ 40 个 / ≤ 55KB（`icons-wxss.test.ts`）。
 - 分包：二级页放 [app.json](apps/miniprogram/src/app.json) 的 `subpackages`，主包只留首屏（首页 / 句子详情 / 加入）；`app-config.test.ts` 核对声明与源码。
 - WXML 注释：产物里会被 `stripWxmlComments()` 删掉，**别把界面文案放在注释里**；注释不许有反引号；写给工程的说明用 `<!-- -- 给改代码的人 -- … -->` 起头。

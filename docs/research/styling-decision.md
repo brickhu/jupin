@@ -18,8 +18,9 @@ UnoCSS 走的是另一条路：**构建期扫源码 → 生成静态 WXSS**。�
 
 > 用户原话：「我发现这个项目的设计，大部分你都没采用 unocss 的原子 CSS，这个做法很不推荐。」
 > ⇒ **新写 / 改动的 UI 一律用原子类**；组件 WXSS 只留「原子类表达不了」的部分。
-> ⚠️ **存量不动**：现有组件仍是本标准生效前的手写语义类，**不做专门重写**；
-> 但改到哪个组件，就把改动到的那一块换成原子类 —— 不再往里加新的语义类。
+> ⚠️ **2026-12 收紧**：**新界面一律 WXML + UnoCSS，不新建 WXSS**。
+> 顺序固定：先取 theme token；没有对应 token 就写最终值（`mb-[24rpx]`），不为一次性值造变量。
+> 存量已基本迁移；改到哪就换哪，不再加语义类。
 
 ### 必须
 
@@ -36,8 +37,7 @@ UnoCSS 走的是另一条路：**构建期扫源码 → 生成静态 WXSS**。�
    不会被构建改写（`src/components/class-slash-guard.test.ts` 守着）。
 1. **模板里只写原子类 / shortcut**。不再新增 `.xx-card` / `.xx-title` 这类组件语义类：
    一个类只在一个元素上用一次，它就不该存在（直接写成一串工具类）。
-   要复用且**跨页面高频**的组合（`card` / `text-page-on_*` / `ub-*`）统一收进 `app.wxss`
-   的高频组合区；一次性组合仍然直接写工具类，不再新增页面语义类。
+   `app.wxss` 只保留全站唯一的 `card` 与 `safe-bottom`；其余一律写在 WXML 工具类里。
 2. **组件 WXML 用工具类时，`<组件>.json` 必须有 `"styleIsolation": "apply-shared"`。**
    组件默认样式隔离，`app.wxss` 里的 `uno.wxss` **进不去** —— 缺了它，工具类**静默不生效**
    （不报错、不警告）。反过来：没开 `apply-shared` 的组件，模板里只许写它自己 WXSS 定义的类。
@@ -45,8 +45,9 @@ UnoCSS 走的是另一条路：**构建期扫源码 → 生成静态 WXSS**。�
    组件只用 `animate-*` 类；不再每个组件各写一段 `@keyframes`。
 4. **状态用条件类名**：`{{on ? 'opacity-100' : 'opacity-0'}}` + `transition-* duration-* ease-*`；
    `hover-class` 也直接写工具类（`hover-class="opacity-60"`）。
-5. **颜色走 token 类**（`text-page-on` / `bg-surface` / `border-...`）；token 类没有的用
-   `text-[color:var(--colors-...)]`。**不许写死 hex** —— 写死的色值不会跟着深色模式翻。
+5. **颜色先走 theme token 类**（`text-page-on` / `bg-surface` / `border-...`）；
+   透明度用 `/50` 这类原生修饰符。theme 里没有的颜色/尺寸就直接写最终值（`[24rpx]`、
+   具体色值），不要为一次性值造变量；颜色能用 token 时不要写死 hex。
 
 ### WXSS 只允许这五类（新增前先对照）
 
