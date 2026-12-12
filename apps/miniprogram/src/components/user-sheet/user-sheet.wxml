@@ -33,7 +33,6 @@
       label="能量"
       value="{{energyText}}"
       value-class="{{energyZero ? 'opacity-50' : ''}}"
-      custom-class="bg-surface-strong"
       bindtap="onOpenEnergy">
       <ui-icon wx:if="{{energyInfinite}}" class="text-[40rpx] leading-none text-energy shrink-0 mr-xs" name="mdi:infinity" />
       <image wx:else style="width:40rpx;height:40rpx" class="shrink-0 mr-xs" src="{{energyRing}}" mode="aspectFit" />
