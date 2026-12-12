@@ -4,7 +4,7 @@
 -->
 <view wx:if="{{show}}" class="fixed inset-0 z-[300] bg-page text-page-on" catchtouchmove="noop">
   <!-- 左上：本次流程 + 当前步 / 总步数 -->
-  <view class="absolute left-[56rpx] top-[calc(24rpx_+_env(safe-area-inset-top))] flex items-center gap-sm">
+  <view class="absolute left-[56rpx] flex items-center gap-sm" style="top:{{headerTop}}px;height:{{headerH}}px">
     <ui-icon class="w-48 h-48 text-[48rpx] opacity-55" name="local:checked-outline" />
     <text class="text-base opacity-60 tabular-nums">{{index + 1}} / {{total}}</text>
   </view>

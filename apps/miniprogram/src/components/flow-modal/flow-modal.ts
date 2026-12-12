@@ -8,6 +8,8 @@
  *   · 最后一步点击后 emit('done')；页面被中断时 emit('interrupt')
  *   · 默认 slot 在内容下方，可放自定义内容
  */
+import { getNavMetrics } from '../../lib/nav'
+
 interface FlowStep {
   icon?: string
   /** 多色图标用图片资源；给了 image 就优先于 icon */
@@ -37,6 +39,9 @@ Component({
     index: 0,
     total: 0,
     current: EMPTY as FlowStep,
+    /** 左上步骤条与胶囊按钮的同一水平线（px，来自系统实时胶囊位置） */
+    headerTop: 0,
+    headerH: 32,
   },
 
   observers: {
@@ -47,15 +52,34 @@ Component({
     },
   },
 
-  pageLifetimes: {
-    /** 页面被中断（切后台 / 跳走）：让父级把流程收口，避免 Promise 永远挂着 */
-    hide() {
+  lifetimes: {
+    attached() {
+      let top = 0
+      let height = 0
+      try {
+        const rect = wx.getMenuButtonBoundingClientRect?.()
+        if (rect && rect.top > 0 && rect.height > 0) {
+          top = rect.top
+          height = rect.height
+        }
+      } catch {
+        /* 取不到走兜底 */
+      }
+      if (!top || !height) {
+        const m = getNavMetrics()
+        top = m.statusBarHeight + 8
+        height = 32
+      }
+      this.setData({ headerTop: top, headerH: height })
+    },
+    detached() {
       if (this.data.show) this.triggerEvent('interrupt')
     },
   },
 
-  lifetimes: {
-    detached() {
+  pageLifetimes: {
+    /** 页面被中断（切后台 / 跳走）：让父级把流程收口，避免 Promise 永远挂着 */
+    hide() {
       if (this.data.show) this.triggerEvent('interrupt')
     },
   },
