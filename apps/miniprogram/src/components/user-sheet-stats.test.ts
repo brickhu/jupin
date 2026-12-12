@@ -7,8 +7,8 @@ const TS = read('user-sheet/user-sheet.ts')
 
 describe('用户面板 · 三张统计卡', () => {
   it('⭐ 饼干 / 连战用图标，不用 emoji', () => {
-    expect(WXML).toContain('name="local:cookie"')
-    expect(WXML).toContain('name="local:fire"')
+    expect(WXML).toContain('src="/assets/cookie.svg"')
+    expect(WXML).toContain('src="/assets/fire.svg"')
     expect(WXML).not.toContain('🍪')
     expect(WXML).not.toContain('🔥')
   })

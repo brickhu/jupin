@@ -39,10 +39,10 @@
       <image wx:else style="width:40rpx;height:40rpx" class="shrink-0 mr-xs" src="{{energyRing}}" mode="aspectFit" />
     </stats-block>
     <stats-block label="饼干" value="{{cookiesText}}" value-class="{{cookiesZero ? 'opacity-50' : ''}}" bindtap="onOpenCookies">
-      <ui-icon class="text-[32rpx] leading-none shrink-0 text-surface-on" name="local:cookie" />
+      <image style="width:32rpx;height:32rpx" class="shrink-0" src="/assets/cookie.svg" mode="aspectFit" />
     </stats-block>
     <stats-block label="连战" value="{{streakText}}" value-class="{{streakZero ? 'opacity-50' : ''}}" bindtap="onOpenStreak">
-      <ui-icon class="text-[32rpx] leading-none shrink-0 text-accent" name="local:fire" />
+      <image style="width:32rpx;height:32rpx" class="shrink-0" src="/assets/fire.svg" mode="aspectFit" />
     </stats-block>
   </view>
 
