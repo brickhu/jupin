@@ -32,13 +32,13 @@
     <stats-block
       label="能量"
       value="{{energyText}}"
-      emphasis
+      custom-class="bg-surface-strong"
       chart="{{energyInfinite ? '' : energyRing}}"
       icon="{{energyInfinite ? 'mdi:infinity' : ''}}"
-      tone="energy"
+      icon-class="text-energy"
       bindtap="onOpenEnergy" />
-    <stats-block label="饼干" value="{{cookies.balance}}块" emoji="🍪" bindtap="onOpenCookies" />
-    <stats-block label="连战" value="{{streakDays}}天" emoji="🔥" bindtap="onOpenStreak" />
+    <stats-block label="饼干" value="{{cookies.balance}}块" custom-class="bg-surface" emoji="🍪" bindtap="onOpenCookies" />
+    <stats-block label="连战" value="{{streakDays}}天" custom-class="bg-surface" emoji="🔥" bindtap="onOpenStreak" />
   </view>
 
   <!-- ⭐ 菜单：入口 + 右侧数字（数字为 undefined 时不显示） -->

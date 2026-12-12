@@ -16,6 +16,11 @@ describe('stats-block', () => {
     expect(TS).toContain("emoji: { type: String")
     expect(WXML).toContain('{{label}}')
     expect(WXML).toContain('{{value}}')
+    expect(TS).toContain("externalClasses: ['custom-class', 'label-class', 'value-class', 'icon-class']")
+    expect(WXML).toContain('custom-class')
+    expect(WXML).toContain('label-class')
+    expect(WXML).toContain('value-class')
+    expect(WXML).toContain('icon-class')
   })
 
   it('⭐ chart / icon / emoji 三选一，且无 WXSS', () => {
@@ -23,6 +28,8 @@ describe('stats-block', () => {
     expect(WXML).toContain('wx:elif="{{icon}}"')
     expect(WXML).toContain('wx:elif="{{emoji}}"')
     expect(TS).toContain('virtualHost: true')
+    expect(TS).not.toContain('tone:')
+    expect(TS).not.toContain('emphasis:')
     expect(existsSync(DIR + 'stats-block/stats-block.wxss')).toBe(false)
   })
 })

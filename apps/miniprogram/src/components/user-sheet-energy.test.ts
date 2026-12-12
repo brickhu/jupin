@@ -12,6 +12,8 @@ describe('用户面板 · 无限能量', () => {
     expect(WXML).toContain("icon=\"{{energyInfinite ? 'mdi:infinity' : ''}}\"")
     expect(WXML).toContain("chart=\"{{energyInfinite ? '' : energyRing}}\"")
     expect(read('stats-block/stats-block.wxml')).toContain('name="{{icon}}"')
+    expect(WXML).toContain('custom-class="bg-surface-strong"')
+    expect(WXML).toContain('icon-class="text-energy"')
   })
 
   it('⭐ 小面板不展示截止日', () => {

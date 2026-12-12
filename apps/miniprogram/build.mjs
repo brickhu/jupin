@@ -502,9 +502,22 @@ async function assertClassesResolve() {
     for (const cls of collectWxssClasses(readFileSync(file, 'utf8'))) defined.add(cls)
   }
 
+  /**
+   * ⭐ externalClasses 是**宿主传进来的类名**，组件自己的 WXSS 里本来就不该有定义。
+   *    从源码组件声明里收集，检查时跳过；否则每用一次外部定制就误报死类。
+   */
+  const external = new Set()
+  for (const file of await collectByExt(SRC, ['.ts'])) {
+    const code = readFileSync(file, 'utf8')
+    for (const block of code.matchAll(/externalClasses\s*:\s*\[([^\]]*)\]/g)) {
+      for (const m of (block[1] ?? '').matchAll(/['"]([^'"]+)['"]/g)) external.add(m[1])
+    }
+  }
+
   const missing = []
   for (const file of await collectByExt(DIST, ['.wxml'])) {
     for (const cls of collectWxmlClasses(readFileSync(file, 'utf8'))) {
+      if (external.has(cls)) continue
       if (!defined.has(cls)) missing.push(`${relative(DIST, file)}  →  ${cls}`)
     }
   }

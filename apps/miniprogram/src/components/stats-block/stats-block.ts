@@ -4,6 +4,7 @@
  */
 Component({
   options: { virtualHost: true },
+  externalClasses: ['custom-class', 'label-class', 'value-class', 'icon-class'],
   properties: {
     label: { type: String, value: '' },
     value: { type: String, value: '' },
@@ -13,9 +14,5 @@ Component({
     icon: { type: String, value: '' },
     /** 彩色 emoji（如 🍪 🔥） */
     emoji: { type: String, value: '' },
-    /** 能量卡用强调底色 */
-    emphasis: { type: Boolean, value: false },
-    /** 图标语气：energy 时用紫色 */
-    tone: { type: String, value: 'default' },
   },
 })
