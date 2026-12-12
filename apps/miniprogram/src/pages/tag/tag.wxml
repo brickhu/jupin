@@ -15,7 +15,7 @@
     </view>
     <text class="flex-1 text-center text-34rpx font-medium text-page-on">{{title}}</text>
     <view class="w-[120rpx] h-[88rpx] flex items-center justify-center" bindtap="onRefresh">
-      <text class="text-26rpx text-page-on_65">刷新</text>
+      <text class="text-26rpx text-page-on/65">刷新</text>
     </view>
   </view>
 

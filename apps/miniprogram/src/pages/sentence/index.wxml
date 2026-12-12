@@ -10,7 +10,7 @@
 
   <!-- -- 给改代码的人 -- 加载中：内容只有一屏，一句话足够，不做整页骨架 -->
   <view class="flex flex-col items-center justify-center gap-[calc(var(--spacing-sm)_+_var(--spacing-xs))] px-md min-h-[60vh]" wx:if="{{loading}}">
-    <text class="text-28rpx text-page-on_50">正在取句子详情…</text>
+    <text class="text-28rpx text-page-on/50">正在取句子详情…</text>
   </view>
 
   <!--
@@ -19,7 +19,7 @@
     后者（空正文）由页面在 load() 里单独判，文案也不同。
   -->
   <view class="flex flex-col items-center justify-center gap-[calc(var(--spacing-sm)_+_var(--spacing-xs))] px-md min-h-[60vh]" wx:elif="{{error}}">
-    <text class="text-28rpx text-page-on_50 text-center leading-[1.6]">{{error}}</text>
+    <text class="text-28rpx text-page-on/50 text-center leading-[1.6]">{{error}}</text>
     <view class="mt-sm px-lg py-sm rounded-full bg-surface" bindtap="onRetry">
       <text class="text-28rpx text-page-on">重试</text>
     </view>
@@ -42,10 +42,10 @@
     <!-- -- 给改代码的人 -- 难度 / 标签：缺失的整枚不画，不补默认档位（老正文没有难度是正常事） -->
     <view class="flex flex-wrap items-center gap-sm mt-md" wx:if="{{difficultyLabel || tags.length}}">
       <view class="px-[calc(var(--spacing-sm)_+_var(--spacing-xs))] py-[6rpx] rounded-full bg-surface" wx:if="{{difficultyLabel}}">
-        <text class="text-22rpx text-page-on_65">难度 {{difficultyLabel}}</text>
+        <text class="text-22rpx text-page-on/65">难度 {{difficultyLabel}}</text>
       </view>
       <view class="px-[calc(var(--spacing-sm)_+_var(--spacing-xs))] py-[6rpx] rounded-full bg-surface" wx:for="{{tags}}" wx:key="*this">
-        <text class="text-22rpx text-page-on_65">{{item}}</text>
+        <text class="text-22rpx text-page-on/65">{{item}}</text>
       </view>
     </view>
 
@@ -60,7 +60,7 @@
       <view class="card mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] px-md">
         <view class="flex items-baseline gap-sm py-[calc(var(--spacing-sm)_+_var(--spacing-xs))] {{index > 0 ? 'border-t-[1rpx] border-t-solid border-t-surface-strong' : ''}}" wx:for="{{words}}" wx:key="index">
           <text class="text-30rpx text-page-on shrink-0">{{item.text}}</text>
-          <text class="text-22rpx text-page-on_50 flex-1 min-w-0" wx:if="{{item.ipa}}">{{item.ipa}}</text>
+          <text class="text-22rpx text-page-on/50 flex-1 min-w-0" wx:if="{{item.ipa}}">{{item.ipa}}</text>
           <text class="text-20rpx text-accent shrink-0" wx:if="{{item.stressLabel}}">{{item.stressLabel}}</text>
         </view>
       </view>
@@ -73,7 +73,7 @@
     -->
     <view class="card mt-lg px-md py-md" wx:if="{{challenge || tips.length}}">
       <view wx:if="{{challenge}}">
-        <text class="block text-22rpx text-page-on_50">挑战宣言</text>
+        <text class="block text-22rpx text-page-on/50">挑战宣言</text>
         <text class="block mt-sm text-28rpx leading-[1.7] text-page-on">{{challenge}}</text>
       </view>
       <view
@@ -81,7 +81,7 @@
         wx:key="index"
         class="{{challenge || index > 0 ? 'mt-md' : ''}}"
       >
-        <text class="block text-22rpx text-page-on_50">{{item.label}}</text>
+        <text class="block text-22rpx text-page-on/50">{{item.label}}</text>
         <text class="block mt-sm text-28rpx leading-[1.7] text-page-on">{{item.text}}</text>
       </view>
     </view>
@@ -89,22 +89,22 @@
     <!-- -- 给改代码的人 -- 全场统计：两块都从全局 store 读；「—」= 还没拉到（null 不等于 0） -->
     <view class="flex items-stretch gap-[calc(var(--spacing-sm)_+_var(--spacing-xs))] mt-md">
       <view class="flex-1 card px-md py-md text-center">
-        <text class="block text-22rpx text-page-on_50">参与人数</text>
+        <text class="block text-22rpx text-page-on/50">参与人数</text>
         <text class="block mt-sm text-40rpx font-600 text-page-on leading-[1]">{{participantsText}}</text>
       </view>
       <view class="flex-1 card px-md py-md text-center">
-        <text class="block text-22rpx text-page-on_50">收藏人数</text>
+        <text class="block text-22rpx text-page-on/50">收藏人数</text>
         <text class="block mt-sm text-40rpx font-600 text-page-on leading-[1]">{{favoritesText}}</text>
       </view>
     </view>
     <!-- -- 给改代码的人 -- 播放行为：次数是"真的出声"的次数；完播率没人播过时显示「—」（不是 0%） -->
     <view class="flex gap-sm mt-sm">
       <view class="flex-1 card px-md py-md text-center">
-        <text class="block text-22rpx text-page-on_50">播放次数</text>
+        <text class="block text-22rpx text-page-on/50">播放次数</text>
         <text class="block mt-sm text-40rpx font-600 text-page-on leading-[1]">{{playsText}}</text>
       </view>
       <view class="flex-1 card px-md py-md text-center">
-        <text class="block text-22rpx text-page-on_50">完播率</text>
+        <text class="block text-22rpx text-page-on/50">完播率</text>
         <text class="block mt-sm text-40rpx font-600 text-page-on leading-[1]">{{rateText}}</text>
       </view>
     </view>

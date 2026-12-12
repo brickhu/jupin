@@ -19,7 +19,7 @@
 
   <!-- ── 加载中 ────────────────────────────────────────────── -->
   <view class="card p-[calc(var(--spacing-md)_+_var(--spacing-xs))]" wx:if="{{loading}}">
-    <text class="text-28rpx text-page-on_65">正在取参与记录…</text>
+    <text class="text-28rpx text-page-on/65">正在取参与记录…</text>
   </view>
 
   <!-- ── 连不上（且一条都还没有）───────────────────────────── -->

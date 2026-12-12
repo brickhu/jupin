@@ -5,8 +5,8 @@
   </view>
   <view class="flex-1 flex flex-wrap justify-end gap-x-[calc(var(--spacing-sm)_+_var(--spacing-xs))] gap-y-sm">
     <view class="w-[180rpx] h-32 flex items-center gap-sm" wx:for="{{dims}}" wx:key="label">
-      <text class="text-24rpx text-page-on_50 whitespace-nowrap">{{item.label}}</text>
-      <view class="flex-1 h-16 rounded-full overflow-hidden bg-primary-soft">
+      <text class="text-24rpx text-page-on/50 whitespace-nowrap">{{item.label}}</text>
+      <view class="flex-1 h-16 rounded-full overflow-hidden bg-primary/8">
         <view class="h-full rounded-full bg-[#EF9A3A]" style="width:{{item.pct}}%"></view>
       </view>
     </view>

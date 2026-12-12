@@ -11,13 +11,13 @@
   <nav-bar id="nav" title="组件库" />
 
   <view class="text-40rpx text-page-on font-medium mt-md mb-xs">ui-button</view>
-  <view class="text-24rpx text-page-on_50 mb-lg">四个维度：variant · color · size · roundness</view>
+  <view class="text-24rpx text-page-on/50 mb-lg">四个维度：variant · color · size · roundness</view>
 
   <!-- ═══ 1. variant × color 全矩阵 ═══ -->
-  <view class="text-28rpx text-page-on_65 mb-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">variant × color</view>
+  <view class="text-28rpx text-page-on/65 mb-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">variant × color</view>
   <view class="card p-[calc(var(--spacing-sm)_+_var(--spacing-xs))] mb-lg">
     <block wx:for="{{variants}}" wx:for-item="v" wx:key="*this">
-      <view class="text-24rpx text-page-on_50 mb-sm {{index === 0 ? '' : 'mt-md'}}">{{v}}</view>
+      <view class="text-24rpx text-page-on/50 mb-sm {{index === 0 ? '' : 'mt-md'}}">{{v}}</view>
       <view class="flex flex-wrap gap-sm">
         <block wx:for="{{colors}}" wx:for-item="c" wx:key="*this">
           <ui-button variant="{{v}}" color="{{c}}" size="md" roundness="full"
@@ -28,7 +28,7 @@
   </view>
 
   <!-- ═══ 2. size ═══ -->
-  <view class="text-28rpx text-page-on_65 mb-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">size</view>
+  <view class="text-28rpx text-page-on/65 mb-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">size</view>
   <view class="card p-[calc(var(--spacing-sm)_+_var(--spacing-xs))] mb-lg flex flex-wrap items-center gap-sm">
     <block wx:for="{{sizes}}" wx:for-item="s" wx:key="*this">
       <ui-button variant="fill" color="primary" size="{{s}}" roundness="full"
@@ -37,7 +37,7 @@
   </view>
 
   <!-- ═══ 3. roundness ═══ -->
-  <view class="text-28rpx text-page-on_65 mb-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">roundness</view>
+  <view class="text-28rpx text-page-on/65 mb-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">roundness</view>
   <view class="card p-[calc(var(--spacing-sm)_+_var(--spacing-xs))] mb-lg flex flex-wrap items-center gap-sm">
     <block wx:for="{{roundness}}" wx:for-item="r" wx:key="*this">
       <ui-button variant="fill" color="primary" size="md" roundness="{{r}}"
@@ -46,7 +46,7 @@
   </view>
 
   <!-- ═══ 4. 状态 ═══ -->
-  <view class="text-28rpx text-page-on_65 mb-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">状态</view>
+  <view class="text-28rpx text-page-on/65 mb-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">状态</view>
   <view class="card p-[calc(var(--spacing-sm)_+_var(--spacing-xs))] mb-lg flex flex-wrap items-center gap-sm">
     <ui-button variant="fill" color="primary" size="md" roundness="full">常态</ui-button>
     <ui-button variant="fill" color="primary" size="md" roundness="full" loading="{{true}}">加载中</ui-button>
@@ -55,7 +55,7 @@
   </view>
 
   <!-- ═══ 5. icon / only-icon / icon-position ═══ -->
-  <view class="text-28rpx text-page-on_65 mb-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">图标</view>
+  <view class="text-28rpx text-page-on/65 mb-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">图标</view>
   <view class="card p-[calc(var(--spacing-sm)_+_var(--spacing-xs))] mb-lg flex flex-wrap items-center gap-sm">
     <ui-button variant="fill" color="primary" size="md" roundness="full" icon="mdi:play">图标在前</ui-button>
     <ui-button variant="outline" color="primary" size="md" roundness="full" icon="mdi:play" iconPosition="end">图标在后</ui-button>
@@ -64,7 +64,7 @@
   </view>
 
   <!-- ═══ 6. 玻璃态（要压在图文上才看得出模糊） ═══ -->
-  <view class="text-28rpx text-page-on_65 mb-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">glass（叠在图上才看得出模糊）</view>
+  <view class="text-28rpx text-page-on/65 mb-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">glass（叠在图上才看得出模糊）</view>
   <view class="mb-lg">
     <view class="rounded-lg overflow-hidden relative" style="height:220rpx">
       <view class="absolute inset-0" style="background:linear-gradient(135deg,var(--colors-accent, #EF7203),var(--colors-primary, #2B142C) 55%,var(--colors-success, #21B99B))"></view>
@@ -81,9 +81,9 @@
     ⚠️ 色值来自 themeFromHash（项目里真实存在的函数），**不是手写的演示色**。
     ⚠️ --btn-* 写在**外层 view** 上：自定义属性会继承，这样最稳。
   -->
-  <view class="text-28rpx text-page-on_65 mb-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">外部覆盖 —— 用文章主题色驱动按钮</view>
+  <view class="text-28rpx text-page-on/65 mb-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">外部覆盖 —— 用文章主题色驱动按钮</view>
   <view class="card p-[calc(var(--spacing-sm)_+_var(--spacing-xs))] mb-lg">
-    <view class="text-22rpx text-page-on_50 mb-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">
+    <view class="text-22rpx text-page-on/50 mb-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">
       主题色由 id 哈希决定（themeFromHash）：底 {{themeBg}} · 字 {{themeFg}}
     </view>
     <view class="flex flex-wrap items-center gap-sm">
@@ -100,7 +100,7 @@
   </view>
 
   <!-- ═══ 8. 真实业务里的三种写法 ═══ -->
-  <view class="text-28rpx text-page-on_65 mb-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">业务里的典型用法</view>
+  <view class="text-28rpx text-page-on/65 mb-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">业务里的典型用法</view>
   <view class="card p-[calc(var(--spacing-sm)_+_var(--spacing-xs))] mb-lg flex flex-col gap-sm">
     <!-- ⭐ 不写 variant / color：走默认 = fill + primary -->
     <ui-button size="xl" roundness="full" width="full" bind:press="onPress">主 CTA（默认 fill + primary）</ui-button>
@@ -110,7 +110,7 @@
 
   <!-- ═══ 9. ui-dialog ═══ -->
   <view class="text-40rpx text-page-on font-medium mt-md mb-xs">ui-dialog</view>
-  <view class="text-24rpx text-page-on_50 mb-lg">
+  <view class="text-24rpx text-page-on/50 mb-lg">
     两条位置（center 居中放大 / bottom 贴底上滑）× title（与 head 槽互斥）× closable（只管遮罩）
   </view>
 
@@ -122,7 +122,7 @@
       <ui-button variant="outline" size="md" roundness="full" data-case="bottom" bind:press="onOpenDialog">bottom + title</ui-button>
       <ui-button variant="ghost" size="md" roundness="full" data-case="bare" bind:press="onOpenDialog">只有 main + foot</ui-button>
     </view>
-    <view class="text-22rpx text-page-on_50 mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">
+    <view class="text-22rpx text-page-on/50 mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">
       点遮罩关闭会走 hide（这一页只 console.log 一句）；closable=false 那一版点遮罩没有反应。
     </view>
   </view>
@@ -143,8 +143,8 @@
          · 不写 slot 的那一段 = 默认槽 —— 小程序没有"没写 slot 的内容自动进具名槽"这回事，
            只留具名槽的话，忘写 slot 的内容会**静默不见**（所以组件里额外留了默认槽）。
     -->
-    <view slot="main" class="text-28rpx text-page-on_65">{{dlgNote}}</view>
-    <view class="text-22rpx text-page-on_50">这一段没写 slot 属性，走的是 main 里的默认槽。</view>
+    <view slot="main" class="text-28rpx text-page-on/65">{{dlgNote}}</view>
+    <view class="text-22rpx text-page-on/50">这一段没写 slot 属性，走的是 main 里的默认槽。</view>
     <view slot="foot" class="flex gap-sm">
       <view class="flex-1">
         <ui-button variant="outline" size="md" roundness="full" width="full" bind:press="onDialogClose">取消</ui-button>

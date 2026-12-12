@@ -143,12 +143,27 @@ const rawTheme = {
  * ⇒ `bg-page` / `text-page-on` / `card` 这些工具类产物里只有 `var(--colors-page)`，
  *   **不存在第二份按类名复制的深色规则**（以前的 dark-mode.mjs 已删除）。
  *
- * ⚠️ 透明度后缀（`text-page-on_65` 这类）不再预生成变量：
- *    app.wxss 里直接用 `color-mix(in srgb, var(--colors-page-on) 65%, transparent)` 算。
- *    同一条规则保留一条基色降级声明，老引擎丢掉 color-mix 时仍可见。
+ * ⚠️ 颜色值导出两份：
+ *    `--colors-<path>`     完整 hex，给手写 WXSS / color-mix 用；
+ *    `--colors-<path>-rgb` RGB 通道，让原生 `text-primary/20` 能算出 alpha。
+ *    theme 里的工具类值写成 `rgb(var(--colors-*-rgb) / <alpha-value>)`。
  */
+const HEX_COLOR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i
+
+/** hex → RGB 通道（构建期统一转换，供原生 opacity modifier 使用） */
+function hexToRgb(hex) {
+  let h = String(hex).replace('#', '')
+  if (h.length === 3) h = h.split('').map((c) => c + c).join('')
+  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).join(', ')
+}
+
 function colorsToVars(node, path = []) {
-  if (typeof node === 'string') return 'var(--colors-' + path.join('-') + ')'
+  if (typeof node === 'string') {
+    const name = path.join('-')
+    // hex 走 RGB 通道，原生 text-primary/20 才能算出 alpha
+    if (HEX_COLOR.test(node)) return 'rgba(var(--colors-' + name + '-rgb), <alpha-value>)'
+    return 'var(--colors-' + name + ')'
+  }
   if (!node || typeof node !== 'object') return node
   const out = {}
   for (const key of Object.keys(node)) {
@@ -206,6 +221,15 @@ export default {
         }
 
         for (const group of Object.keys(colors)) walk(colors[group], '--colors-' + group)
+
+        /** 每一条 hex 额外导出一份 RGB 通道，供 rgb(var(--colors-*-rgb) / alpha) 用 */
+        const addChannels = (map) => {
+          for (const [name, value] of [...map.entries()]) {
+            if (HEX_COLOR.test(value)) map.set(name + '-rgb', hexToRgb(value))
+          }
+        }
+        addChannels(light)
+        addChannels(dark)
 
         /**
          * ⭐ 刻度也导出成变量：spacing / fontSize / borderRadius。

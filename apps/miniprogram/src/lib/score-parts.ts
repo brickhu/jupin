@@ -63,7 +63,7 @@ export function renderParts(p?: ScoreParts | null): DimensionView[] {
         value: '—',
         precise: '—',
         pct: 0,
-        textCls: 'text-page-on_50',
+        textCls: 'text-page-on/50',
         barCls: 'bg-surface-strong',
       }
     }

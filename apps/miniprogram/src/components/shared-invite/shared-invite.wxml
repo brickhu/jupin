@@ -22,13 +22,13 @@
       <text wx:for="{{tokens}}" wx:key="index">{{item.text}}{{index + 1 !== tokens.length ? ' ' : ''}}</text>
     </view>
 
-    <text wx:if="{{translation}}" class="text-24rpx leading-[1.55] text-page-on_65">{{translation}}</text>
+    <text wx:if="{{translation}}" class="text-24rpx leading-[1.55] text-page-on/65">{{translation}}</text>
 
     <view class="flex items-center gap-[calc(var(--spacing-sm)_+_var(--spacing-xs))] p-[calc(var(--spacing-sm)_+_var(--spacing-xs))] rounded-md bg-surface">
       <text class="text-60rpx leading-none font-medium text-success flex-none min-w-[150rpx]">{{scoreText}}</text>
       <view class="flex-1 flex flex-wrap gap-y-sm gap-x-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">
         <view class="w-[calc(50%-10rpx)] flex items-center gap-sm" wx:for="{{dims}}" wx:key="label">
-          <text class="text-24rpx text-page-on_65 flex-none w-64">{{item.label}}</text>
+          <text class="text-24rpx text-page-on/65 flex-none w-64">{{item.label}}</text>
           <view class="flex-1 h-12 rounded-full overflow-hidden bg-[rgba(19,19,17,0.08)]">
             <view class="h-full rounded-full bg-accent" style="width:{{item.pct}}%"></view>
           </view>

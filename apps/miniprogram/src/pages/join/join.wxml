@@ -36,8 +36,8 @@
           所以挑战 / 能量 / 参与记录 / 收藏这些功能都用不了。
           没这个入口，用户只能靠系统返回键去猜自己能不能走。 -->
   <view class="mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] py-sm" bindtap="onSkip" hover-class="active__opacity-60">
-    <text class="text-24rpx text-page-on_50 block text-center">以后再说</text>
+    <text class="text-24rpx text-page-on/50 block text-center">以后再说</text>
   </view>
 
-  <text class="text-22rpx text-page-on_50 block mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] text-center">不会给你发任何消息，也不做别的用途。</text>
+  <text class="text-22rpx text-page-on/50 block mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] text-center">不会给你发任何消息，也不做别的用途。</text>
 </view>

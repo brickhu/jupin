@@ -21,7 +21,7 @@
   <!-- -- 给改代码的人 -- 提交信息（先占位：只摆 label / value，以后加字段不动结构） -->
   <view wx:if="{{open && rows.length}}" class="mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] pt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] border-t-[1rpx] border-t-solid border-t-surface-strong flex flex-col gap-sm">
     <view class="flex items-center justify-between text-[length:var(--fontSize-xs)] leading-[32rpx]" wx:for="{{rows}}" wx:key="label">
-      <text class="text-page-on_50">{{item.label}}</text>
+      <text class="text-page-on/50">{{item.label}}</text>
       <text class="text-page-on">{{item.value}}</text>
     </view>
   </view>

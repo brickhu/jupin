@@ -11,13 +11,13 @@
   </view>
 
   <view wx:elif="{{error}}" class="px-xl py-[calc(var(--spacing-4xl)_-_var(--spacing-xs))] flex flex-col items-center gap-md">
-    <text class="text-[length:var(--fontSize-sm)] leading-[40rpx] text-page-on_50 text-center">{{error}}</text>
-    <view class="py-sm px-[calc(var(--spacing-lg)_+_var(--spacing-xs))] rounded-full border-2 border-solid border-page-on_50 text-[length:var(--fontSize-sm)]" bindtap="onRetry">重试</view>
+    <text class="text-[length:var(--fontSize-sm)] leading-[40rpx] text-page-on/50 text-center">{{error}}</text>
+    <view class="py-sm px-[calc(var(--spacing-lg)_+_var(--spacing-xs))] rounded-full border-2 border-solid border-page-on/50 text-[length:var(--fontSize-sm)]" bindtap="onRetry">重试</view>
   </view>
 
   <view wx:elif="{{empty}}" class="px-xl py-[calc(var(--spacing-4xl)_-_var(--spacing-xs))] flex flex-col items-center gap-md">
-    <text class="text-[length:var(--fontSize-sm)] leading-[40rpx] text-page-on_50 text-center">这一句还没有战绩</text>
-    <view class="py-sm px-[calc(var(--spacing-lg)_+_var(--spacing-xs))] rounded-full border-2 border-solid border-page-on_50 text-[length:var(--fontSize-sm)]" bindtap="onBack">返回</view>
+    <text class="text-[length:var(--fontSize-sm)] leading-[40rpx] text-page-on/50 text-center">这一句还没有战绩</text>
+    <view class="py-sm px-[calc(var(--spacing-lg)_+_var(--spacing-xs))] rounded-full border-2 border-solid border-page-on/50 text-[length:var(--fontSize-sm)]" bindtap="onBack">返回</view>
   </view>
 
   <block wx:else>
@@ -38,7 +38,7 @@
         <sentence parts="{{sentenceParts}}" variants="{{sentenceVariants}}" fontRpx="{{44}}" lineHeight="64rpx" />
       </view>
 
-      <view class="mt-lg h-[1rpx] bg-page-on_10"></view>
+      <view class="mt-lg h-[1rpx] bg-page-on/10"></view>
       <text wx:if="{{subtitle}}" class="block mt-lg text-[length:var(--fontSize-xs)] leading-[32rpx] text-page-on">{{subtitle}}</text>
 
       <!-- 逐次成绩卡：分数 + 四个环，点开看这一把的提交信息（旧 → 新） -->
@@ -55,7 +55,7 @@
         <ui-icon class="text-[length:var(--fontSize-xl)]" name="local:share" />
         <text>分享最佳战绩</text>
       </view>
-      <text wx:if="{{rankText}}" class="block mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] min-h-32 text-[length:var(--fontSize-xs)] leading-[32rpx] text-page-on_50">{{rankText}}</text>
+      <text wx:if="{{rankText}}" class="block mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] min-h-32 text-[length:var(--fontSize-xs)] leading-[32rpx] text-page-on/50">{{rankText}}</text>
     </view>
   </block>
 </view>

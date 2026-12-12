@@ -104,6 +104,13 @@ describe('生成的 WXSS 满足小程序约束', () => {
     expect(css).not.toContain('--spacing-3:')
   })
 
+  it('原生透明度：text-primary/20 通过 RGB 通道', async () => {
+    const { css } = await gen('<view class="text-primary/20 bg-page-on/10">')
+    expect(css).toContain('rgba(var(--colors-primary-rgb), 0.2)')
+    expect(css).toContain('rgba(var(--colors-page-on-rgb), 0.1)')
+    expect(css).toContain('--colors-primary-rgb:43, 20, 44')
+  })
+
   it('没用到的类不产出（按需生成）', async () => {
     const { matched } = await gen('<view class="flex">')
     expect(matched.has('flex')).toBe(true)

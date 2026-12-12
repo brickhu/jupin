@@ -21,12 +21,12 @@
   <view class="card p-[calc(var(--spacing-md)_+_var(--spacing-xs))]">
     <view class="flex items-center">
       <view class="flex-1 min-w-0">
-        <text class="text-26rpx text-page-on_50">余额</text>
+        <text class="text-26rpx text-page-on/50">余额</text>
         <!-- ⭐ 无限能量：显示 ♾️ + 截止日，不再显示百分比（用户 2026-12 定） -->
         <view class="flex items-baseline mt-xs">
           <text class="text-72rpx font-bold text-page-on leading-[1]">{{energyText}}</text>
         </view>
-        <text class="text-22rpx text-page-on_50 block mt-sm" wx:if="{{infinite}}">{{energyEndText}}</text>
+        <text class="text-22rpx text-page-on/50 block mt-sm" wx:if="{{infinite}}">{{energyEndText}}</text>
       </view>
       <!-- ⭐ 环是 SVG data URI（真机不渲染 conic-gradient，见 lib/ring.ts）；中间叠一个状态图标 -->
       <view class="w-[120rpx] h-[120rpx] shrink-0 relative">
@@ -40,10 +40,10 @@
     <view class="h-[1rpx] bg-surface-strong my-md"></view>
 
     <view class="flex items-start">
-      <text class="flex-1 text-24rpx text-page-on_65 leading-[1.6]" wx:if="{{!infinite}}">每次口语测评消耗 {{perChallenge}}% 的能量，每日 24 点自动恢复能量至 {{dailyFloor}}%</text>
-      <text class="flex-1 text-24rpx text-page-on_65 leading-[1.6]" wx:else>无限能量生效中 —— 截止前提交口语测评不消耗能量，也不产生流水</text>
+      <text class="flex-1 text-24rpx text-page-on/65 leading-[1.6]" wx:if="{{!infinite}}">每次口语测评消耗 {{perChallenge}}% 的能量，每日 24 点自动恢复能量至 {{dailyFloor}}%</text>
+      <text class="flex-1 text-24rpx text-page-on/65 leading-[1.6]" wx:else>无限能量生效中 —— 截止前提交口语测评不消耗能量，也不产生流水</text>
       <view class="shrink-0 ml-sm p-xs" bindtap="onHelp" hover-class="active__opacity-60">
-        <ui-icon class="text-[36rpx] text-page-on_50" name="mdi:help-circle-outline" />
+        <ui-icon class="text-[36rpx] text-page-on/50" name="mdi:help-circle-outline" />
       </view>
     </view>
   </view>
@@ -56,9 +56,9 @@
     <view class="flex items-center py-md border-b-[1rpx] border-b-solid border-b-surface-strong">
       <view class="flex-1 min-w-0 pr-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">
         <text class="text-28rpx font-medium text-page-on block">看广告补给+{{adReward}}%</text>
-        <text class="text-22rpx text-page-on_50 block mt-xs">{{adNote}}</text>
+        <text class="text-22rpx text-page-on/50 block mt-xs">{{adNote}}</text>
       </view>
-      <view class="shrink-0 px-lg py-[18rpx] rounded-full text-26rpx font-medium {{adRewarding || infinite || energy >= dailyFloor ? 'bg-surface-strong text-page-on_50' : 'bg-primary text-primary-on'}}"
+      <view class="shrink-0 px-lg py-[18rpx] rounded-full text-26rpx font-medium {{adRewarding || infinite || energy >= dailyFloor ? 'bg-surface-strong text-page-on/50' : 'bg-primary text-primary-on'}}"
             bindtap="onAdReward" hover-class="{{adRewarding || infinite || energy >= dailyFloor ? '' : 'active__opacity-60'}}">
         <text wx:if="{{adRewarding}}">播放中…</text>
         <text wx:elif="{{infinite}}">生效中</text>
@@ -71,11 +71,11 @@
     <view class="flex items-center py-md">
       <view class="flex-1 min-w-0 pr-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">
         <text class="text-28rpx font-medium text-page-on block">吃饼干补给至{{dailyFloor}}%</text>
-        <text class="text-22rpx text-page-on_50 block mt-xs" wx:if="{{infinite}}">无限能量生效中，无需补充</text>
-        <text class="text-22rpx text-page-on_50 block mt-xs" wx:elif="{{cookieNeed > 0}}">补足当前能量条需消耗 {{cookieCost}} 块饼干</text>
-        <text class="text-22rpx text-page-on_50 block mt-xs" wx:else>能量已经是满的</text>
+        <text class="text-22rpx text-page-on/50 block mt-xs" wx:if="{{infinite}}">无限能量生效中，无需补充</text>
+        <text class="text-22rpx text-page-on/50 block mt-xs" wx:elif="{{cookieNeed > 0}}">补足当前能量条需消耗 {{cookieCost}} 块饼干</text>
+        <text class="text-22rpx text-page-on/50 block mt-xs" wx:else>能量已经是满的</text>
       </view>
-      <view class="shrink-0 px-lg py-[18rpx] rounded-full text-26rpx font-medium {{exchanging || infinite || !cookieCanExchange ? 'bg-surface-strong text-page-on_50' : 'bg-primary text-primary-on'}}"
+      <view class="shrink-0 px-lg py-[18rpx] rounded-full text-26rpx font-medium {{exchanging || infinite || !cookieCanExchange ? 'bg-surface-strong text-page-on/50' : 'bg-primary text-primary-on'}}"
             bindtap="onExchange" hover-class="{{exchanging || infinite || !cookieCanExchange ? '' : 'active__opacity-60'}}">
         <text wx:if="{{exchanging}}">兑换中…</text>
         <text wx:elif="{{infinite}}">生效中</text>
@@ -89,7 +89,7 @@
   <!-- ── ③ 购买无限能量包 ─────────────────────────────────── -->
   <view class="card p-md mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))]" wx:if="{{packs.length > 0}}">
     <text class="text-30rpx font-medium text-page-on block">购买无限能量包</text>
-    <text class="text-22rpx text-page-on_50 block mt-xs">在无限能量包生效期内可无限次数提交口语测评</text>
+    <text class="text-22rpx text-page-on/50 block mt-xs">在无限能量包生效期内可无限次数提交口语测评</text>
     <text class="text-22rpx text-accent block mt-xs" wx:if="{{infinite}}">当前生效中 · {{energyEndText}}</text>
 
     <view class="h-[1rpx] bg-surface-strong my-[calc(var(--spacing-sm)_+_var(--spacing-xs))]"></view>
@@ -110,17 +110,17 @@
       </view>
     </view>
 
-    <text class="text-20rpx text-page-on_50 block mt-sm">无限能量包不会自动续费；提前续费从当前截止日往后叠加</text>
+    <text class="text-20rpx text-page-on/50 block mt-sm">无限能量包不会自动续费；提前续费从当前截止日往后叠加</text>
   </view>
 
   <!-- ── ④ 流水 ───────────────────────────────────────────── -->
   <view class="mt-[calc(var(--spacing-md)_+_var(--spacing-xs))]">
-    <text class="text-28rpx text-page-on_65 font-medium px-xs">流水</text>
+    <text class="text-28rpx text-page-on/65 font-medium px-xs">流水</text>
 
     <view class="flex items-center py-md border-b-[1rpx] border-b-solid border-b-surface-strong" wx:for="{{rows}}" wx:key="id">
       <view class="flex-1 min-w-0">
         <text class="text-26rpx text-page-on block">{{item.label}}</text>
-        <text class="text-20rpx text-page-on_50 block mt-[2rpx]">{{item.timeText}}</text>
+        <text class="text-20rpx text-page-on/50 block mt-[2rpx]">{{item.timeText}}</text>
       </view>
       <!-- ⚠️ 入账绿、出账红：一眼能扫出「哪几笔是花钱的」 -->
       <text class="text-28rpx font-medium {{item.income ? 'text-success' : 'text-error'}}">{{item.deltaText}}</text>
@@ -129,7 +129,7 @@
     <view class="text-center py-[calc(var(--spacing-sm)_+_var(--spacing-xs))]" wx:if="{{hasMore}}" bindtap="onMore" hover-class="active__opacity-60">
       <text class="text-24rpx text-accent">{{loadingMore ? '加载中…' : '看更早的'}}</text>
     </view>
-    <text class="text-22rpx text-page-on_50 block text-center py-md" wx:elif="{{rows.length === 0 && !loading}}">还没有任何记录</text>
+    <text class="text-22rpx text-page-on/50 block text-center py-md" wx:elif="{{rows.length === 0 && !loading}}">还没有任何记录</text>
   </view>
 
   <!-- ── 连不上 ────────────────────────────────────────────── -->

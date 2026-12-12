@@ -20,7 +20,7 @@
        ⚠️ 「取不到」只有两种：id 不存在（链接失效 / 账号被关 —— 服务端一律 404）
           与网络失败。**还没有我的 id** 不是错误，见下面的「加入」。 -->
   <view class="bg-surface rounded-2.5 p-[calc(var(--spacing-md)_+_var(--spacing-xs))]" wx:if="{{loading}}">
-    <text class="text-28rpx text-page-on_65">正在取主页…</text>
+    <text class="text-28rpx text-page-on/65">正在取主页…</text>
   </view>
   <view class="bg-surface rounded-2.5 p-[calc(var(--spacing-md)_+_var(--spacing-xs))]" wx:elif="{{error}}">
     <text class="text-28rpx text-error block leading-[1.6]">{{error}}</text>
@@ -39,7 +39,7 @@
       <image wx:else class="w-[112rpx] h-[112rpx] rounded-full bg-surface-strong" src="{{avatarSrc}}" mode="aspectFill" />
       <view class="ml-[calc(var(--spacing-sm)_+_var(--spacing-xs))] flex-1">
         <text class="text-34rpx font-semibold text-page-on block">{{nickname}}</text>
-        <text class="text-24rpx text-page-on_50 block mt-xs" wx:if="{{hasEnergy}}" bindtap="onEnergy"
+        <text class="text-24rpx text-page-on/50 block mt-xs" wx:if="{{hasEnergy}}" bindtap="onEnergy"
               hover-class="active__opacity-60">{{energyLine}} ›</text>
       </view>
       <!-- ⭐ 分享按钮必须是 button[open-type=share]：小程序里只有它能主动拉起转发 -->
@@ -59,25 +59,25 @@
         <view class="flex-1 text-center">
           <view class="flex items-baseline justify-center">
             <text class="text-40rpx font-bold text-page-on">{{streakDays}}</text>
-            <text class="text-24rpx text-page-on_50 ml-xs">天</text>
+            <text class="text-24rpx text-page-on/50 ml-xs">天</text>
           </view>
-          <text class="text-22rpx text-page-on_50 block mt-[calc(var(--spacing-xs)_+_var(--spacing-xs)/2)]">连续天数</text>
+          <text class="text-22rpx text-page-on/50 block mt-[calc(var(--spacing-xs)_+_var(--spacing-xs)/2)]">连续天数</text>
         </view>
         <view class="w-[1rpx] h-[56rpx] bg-surface-strong"></view>
         <view class="flex-1 text-center">
           <view class="flex items-baseline justify-center">
             <text class="text-40rpx font-bold text-page-on">{{conqueredCount}}</text>
-            <text class="text-24rpx text-page-on_50 ml-xs">场</text>
+            <text class="text-24rpx text-page-on/50 ml-xs">场</text>
           </view>
-          <text class="text-22rpx text-page-on_50 block mt-[calc(var(--spacing-xs)_+_var(--spacing-xs)/2)]">参与场次</text>
+          <text class="text-22rpx text-page-on/50 block mt-[calc(var(--spacing-xs)_+_var(--spacing-xs)/2)]">参与场次</text>
         </view>
         <view class="w-[1rpx] h-[56rpx] bg-surface-strong"></view>
         <view class="flex-1 text-center">
           <view class="flex items-baseline justify-center">
             <text class="text-40rpx font-bold text-page-on">{{rounds}}</text>
-            <text class="text-24rpx text-page-on_50 ml-xs">次</text>
+            <text class="text-24rpx text-page-on/50 ml-xs">次</text>
           </view>
-          <text class="text-22rpx text-page-on_50 block mt-[calc(var(--spacing-xs)_+_var(--spacing-xs)/2)]">挑战回合</text>
+          <text class="text-22rpx text-page-on/50 block mt-[calc(var(--spacing-xs)_+_var(--spacing-xs)/2)]">挑战回合</text>
         </view>
       </view>
 
@@ -89,9 +89,9 @@
           <text class="text-36rpx">{{item.icon}}</text>
           <text class="text-28rpx text-page-on font-medium ml-sm flex-1">{{item.name}}</text>
           <text class="text-36rpx font-bold text-page-on">{{item.value}}</text>
-          <text class="text-24rpx text-page-on_50 ml-sm" wx:if="{{isMe}}">›</text>
+          <text class="text-24rpx text-page-on/50 ml-sm" wx:if="{{isMe}}">›</text>
         </view>
-        <text class="text-22rpx text-page-on_50 block mt-xs leading-[1.6]">{{item.blurb}}</text>
+        <text class="text-22rpx text-page-on/50 block mt-xs leading-[1.6]">{{item.blurb}}</text>
       </view>
     </view>
   </block>
