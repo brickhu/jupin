@@ -5,14 +5,14 @@
 @import "./icons.wxss";
 
 /**
- * 这里**只保留全局基线**。
- * 所有组件级样式（卡片、按钮、文字层级）一律用 UnoCSS 工具类写在 WXML 上 ——
- * 见 docs/research/styling-decision.md。
+ * 全局基线 + **跨页面高频组合**（不是页面语义类）。
  *
- * ⚠️ 为什么不在这里留 .card / .btn-primary 之类的语义类：
- *    页面 WXSS 在 app.wxss 之后加载，两个页面对同名类写不同定义时会互相"意外生效"
- *    （迁移前 selftest 页就重新定义了 .card 和 .btn-primary，和首页长得完全不一样）。
- *    工具类写在元素上，没有这种跨页覆盖问题。
+ * ⚠️ 为什么不在这里留 .xx-card / .xx-title 这类一次性语义类：
+ *    页面 WXSS 在 app.wxss 之后加载，两个页面对同名类写不同定义时会互相"意外生效"。
+ *    一次性样式一律写在 WXML 的工具类上。
+ * ⚠️ 例外是**高频组合**（card / text-page-on_* / ub-*）：它们跨页面、定义稳定，
+ *    统一收在这里，uno.config.mjs 不再维护 shortcuts，WXML 也不用重复一长串。
+ *    组件要用这些类，.json 必须有 styleIsolation: apply-shared。
  *
  * ⚠️ 下面两个色值是 uno.config.mjs 里 theme.colors.page.DEFAULT / page.on 的**镜像** ——
  *    手写 CSS 引用不到 UnoCSS 的 token，只能写字面量。改主题色时这里要一起改。
@@ -33,6 +33,67 @@ page {
   font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
   color: var(--tk-page-on, #131311);
 }
+
+
+/**
+ * ⭐ 高频 shortcut —— 原先在 uno.config.mjs 的 shortcuts，统一放这里。
+ * ⚠️ 只放**跨页面复用**的组合；一次性样式仍然写在 WXML 工具类上。
+ * ⚠️ 组件要用这些类，.json 必须有 styleIsolation: apply-shared（与工具类同一条件）。
+ */
+.card {
+  background: var(--tk-surface);
+  border: 2rpx solid var(--tk-surface-strong);
+  border-radius: var(--tk-radius-md);
+}
+
+.text-page-on_50 { color: var(--tk-page-on-50); }
+.text-page-on_65 { color: var(--tk-page-on-65); }
+.text-page-on_85 { color: var(--tk-page-on-85); }
+
+/* 按钮：layout / size / color / roundness（ui-button 的变量机） */
+.ub-base {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  line-height: 1;
+  border: 2rpx solid transparent;
+}
+.ub-hover { opacity: 0.85; }
+.ub-full { width: 100%; }
+
+.ub-c-primary { --tk-color: var(--tk-primary); }
+.ub-c-accent { --tk-color: var(--tk-accent); }
+.ub-c-success { --tk-color: var(--tk-success); }
+.ub-c-warning { --tk-color: var(--tk-warning); }
+.ub-c-error { --tk-color: var(--tk-error); }
+
+.ub-fg-primary { --tk-on: var(--tk-primary-on); }
+.ub-fg-accent { --tk-on: var(--tk-accent-on); }
+.ub-fg-success { --tk-on: var(--tk-success-on); }
+.ub-fg-warning { --tk-on: var(--tk-warning-on); }
+.ub-fg-error { --tk-on: var(--tk-error-on); }
+
+.ub-s-sm { --ub-size: var(--tk-space-xl); --ub-pad: var(--tk-space-md); font-size: var(--tk-font-xs, 24rpx); line-height: 32rpx; }
+.ub-s-md { --ub-size: var(--tk-space-2xl); --ub-pad: var(--tk-space-md); font-size: var(--tk-font-sm, 28rpx); line-height: 36rpx; }
+.ub-s-lg { --ub-size: var(--tk-space-3xl); --ub-pad: var(--tk-space-lg); font-size: var(--tk-font-base, 32rpx); line-height: 40rpx; }
+.ub-s-xl { --ub-size: var(--tk-space-4xl); --ub-pad: var(--tk-space-xl); font-size: var(--tk-font-lg, 36rpx); line-height: 44rpx; }
+
+.ub-tall {
+  height: var(--ub-size, var(--tk-space-2xl));
+  padding-left: var(--ub-pad, var(--tk-space-md));
+  padding-right: var(--ub-pad, var(--tk-space-md));
+}
+.ub-square {
+  height: var(--ub-size, var(--tk-space-2xl));
+  width: var(--ub-size, var(--tk-space-2xl));
+  padding: 0;
+}
+
+.ub-r-sm { border-radius: var(--tk-radius-sm); }
+.ub-r-md { border-radius: var(--tk-radius-md); }
+.ub-r-lg { border-radius: var(--tk-radius-lg); }
+.ub-r-full { border-radius: var(--tk-radius-full); }
 
 /**
  * ⭐ 底部安全区遮罩 —— 全站唯一一份（例外 ④：constant/env 双声明）。

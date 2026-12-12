@@ -25,7 +25,8 @@ UnoCSS 走的是另一条路：**构建期扫源码 → 生成静态 WXSS**。�
 
 1. **模板里只写原子类 / shortcut**。不再新增 `.xx-card` / `.xx-title` 这类组件语义类：
    一个类只在一个元素上用一次，它就不该存在（直接写成一串工具类）。
-   要复用就进 `uno.config.mjs` 的 `shortcuts`（构建期展开），**不要**写进 `app.wxss`。
+   要复用且**跨页面高频**的组合（`card` / `text-page-on_*` / `ub-*`）统一收进 `app.wxss`
+   的高频组合区；一次性组合仍然直接写工具类，不再新增页面语义类。
 2. **组件 WXML 用工具类时，`<组件>.json` 必须有 `"styleIsolation": "apply-shared"`。**
    组件默认样式隔离，`app.wxss` 里的 `uno.wxss` **进不去** —— 缺了它，工具类**静默不生效**
    （不报错、不警告）。反过来：没开 `apply-shared` 的组件，模板里只许写它自己 WXSS 定义的类。
@@ -188,13 +189,13 @@ spacing / fontSize / borderRadius 已经由 preset rpx 化，**不需要重复�
 |---|---|---|
 | 设计 token（颜色 / 间距 / 字号 / 圆角） | `theme` | 见上表 |
 | 现有工具类表达不了的新原子类 | `rules` | 空（规则全部来自 preset） |
-| 一串工具类打包成组合类 | `shortcuts` | `card` + 按钮的 `ub-*`（构建期展开成普通原子类） |
+| 跨页面高频组合类 | `src/app.wxss` 高频组合区 | `card` + `text-page-on_*` + 按钮 `ub-*`（不再放 uno.config shortcuts） |
 | 浅 / 暗主题变量 | `preflights` | `--tk-*` 变量（浅色一份 + 暗色一份，自动切换） |
 | 动画 keyframes / `animate-*` | `preflights`（keyframes）+ `rules` | 标准要求（见上「原子优先」第 3 条）；现有动画仍散在组件 WXSS 里（存量） |
-| 全局基线 | `src/app.wxss` | 只留 `page {}` + 两条 `@import` |
+| 全局基线 | `src/app.wxss` | `page {}` + 两条 `@import` + 高频组合类 |
 
-⚠️ **不要手写工具类 WXSS**。中间地带（「这组属性我想复用」）的正确归属是 `shortcuts`，
-不是 `.my-class { ... }`。
+⚠️ **不要手写一次性语义类**。中间地带（「这组属性我想复用」）只允许**跨页面高频**的
+组合进 `app.wxss`；只在一个页面/组件用的组合直接写工具类，不建 `.my-class { ... }`。
 
 ---
 
@@ -311,7 +312,7 @@ pnpm --filter @jushuo/miniprogram build   # 产出 dist/uno.wxss + 改写 dist/*
 ## 当前状态（2026-10-19）
 
 - ✅ 已接入构建链路（含 `--watch` 下 wxml/wxss/json/ts 变更自动重同步）
-- ✅ `app.wxss` 只留 `page {}` 基线 + `@import "./uno.wxss"` / `"./icons.wxss"`
+- ✅ `app.wxss` = `page {}` 基线 + 两条 `@import` + 跨页面高频组合（card / text-page-on_* / ub-*）
 - ✅ **页面模板基本全用原子类**（index / browse / tags / challenges / cookies 等页面 wxss 只剩注释）
 - ⚠️ **组件层仍是手写语义类为主** —— 本标准生效前的存量，按「存量不动」**本轮不重写**
 - ✅ 三道构建期守卫生效（`assertWxssSafe` / `assertClassesResolve` / `assertNoModernSyntax`）
