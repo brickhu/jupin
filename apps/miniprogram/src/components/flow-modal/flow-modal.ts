@@ -1,19 +1,17 @@
 /**
- * ⭐ 全屏串行提示：1-N 个「图标 + 文字」步骤，逐步点「我知道了」。
+ * ⭐ 全屏串行提示（受控）：1-N 个「图标 + 标题 + 可选内容」步骤。
  *
- * steps: [{ icon, title, value, caption, button, tone }]
- *   · 只负责展示与步进；不自己隐藏、不碰业务
- *   · 最后一步点击后 emit('done')，由父级收口（隐藏 / 切状态 / re-setData）
- *   · 默认 slot 渲染在文字与按钮之间，可放自定义内容
- *
- * ⚠️ 受控组件：show / steps 都由父级给，组件内部只管 index。
+ * steps: [{ icon, title, content, tone }]
+ *   · 左上角固定显示 <checked-outline> + 当前步 / 总步数
+ *   · 中间信息区宽 320px；图标 120px，图标到文字 64px；标题 / 内容间距 16px
+ *   · 底部按钮 + 提示与首页 browsing dock 同位置/尺寸
+ *   · 最后一步点击后 emit('done')；页面被中断时 emit('interrupt')
+ *   · 默认 slot 在内容下方，可放自定义内容
  */
 interface FlowStep {
   icon?: string
   title?: string
-  value?: string
-  caption?: string
-  button?: string
+  content?: string
   /** 图标颜色类，例如 text-accent / text-warning */
   tone?: string
 }
@@ -21,9 +19,7 @@ interface FlowStep {
 const EMPTY: FlowStep = {
   icon: '',
   title: '',
-  value: '',
-  caption: '',
-  button: '我知道了',
+  content: '',
   tone: 'text-page-on',
 }
 

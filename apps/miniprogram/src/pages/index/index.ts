@@ -865,20 +865,16 @@ Page({
     if (streakChanged) {
       steps.push({
         icon: 'local:fire',
-        title: '连战天数',
-        value: res.streak.streakDays + '天',
-        caption: '连续战斗，继续保持',
+        title: '连战' + Math.max(1, res.streak.streakDays) + '天',
+        content: '连续战斗，继续保持',
         tone: 'text-accent',
-        button: '我知道了',
       })
     }
     steps.push({
       icon: 'local:cookie',
-      title: '饼干奖励',
-      value: '+' + res.claimed + '块饼干',
-      caption: '已存入你的饼干罐',
-      tone: 'text-warning',
-      button: '我知道了',
+      title: '+' + res.claimed + '块饼干',
+      content: '饼干可以补充能量及连战天数',
+      tone: 'text-[color:#D19B61]',
     })
     this.data.scratch.pendingConfirm = res
     this.data.scratch.confirmApplied = false

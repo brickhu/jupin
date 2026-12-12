@@ -36,8 +36,15 @@ describe('确认结果的全屏串行弹窗', () => {
   it('⭐ 组件支持 1-N 步，最后一步才 done；带默认 slot', () => {
     expect(FLOW_TS).toContain("this.triggerEvent('done')")
     expect(FLOW_TS).toContain('next >= steps.length')
-    expect(FLOW_WXML).toContain('{{current.button || \'我知道了\'}}')
+    expect(FLOW_WXML).toContain('我知道了')
     expect(FLOW_WXML).toContain('<slot />')
+    expect(FLOW_WXML).toContain('local:checked-outline')
+    expect(FLOW_WXML).toContain('{{index + 1}} / {{total}}')
+    expect(FLOW_WXML).toContain('w-[640rpx]')
+    expect(FLOW_WXML).toContain('w-[240rpx]')
+    expect(FLOW_WXML).toContain('mt-[128rpx]')
+    expect(FLOW_WXML).toContain('mt-[32rpx]')
+    expect(FLOW_WXML).toContain('var(--dock-h,104rpx)')
   })
 
   it('⭐ 中断也要收口：直接落账 + resolve', () => {
