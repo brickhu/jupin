@@ -63,6 +63,14 @@ describe('player 视图分拆', () => {
     expect(PLAYER).toContain('wx:if="{{checkScoreText && item.articleId === checkArticleId}}"')
   })
 
+  it('⭐ 封面只有两层：图片容器 + 一层全屏渐变遮罩', () => {
+    expect(PLAYER).toContain('sl-cover-scale')
+    expect(PLAYER).toContain('sl-cover-shade')
+    expect(PLAYER).not.toContain('sl-cover-veil')
+    expect(PLAYER).not.toContain('sl-cover-edge')
+    expect(PLAYER).not.toContain('sl-cover-noise')
+  })
+
   it('⭐ 收藏实心态跟随 page.on（暗色下不能再用 text-primary）', () => {
     expect(ACTIONS_WXML).toContain('text-page-on')
     expect(ACTIONS_WXML).not.toContain('text-primary')
