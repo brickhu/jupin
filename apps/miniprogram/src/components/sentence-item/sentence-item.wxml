@@ -5,21 +5,21 @@
      （否则宿主会变成 flex 子项，词与标点的基线对不齐）。
 -->
 <block wx:if="{{type === 'link'}}">
-  <view class="absolute left-full -translate-x-1/2 w-[0.3em] h-[0.15em] border-b-[1px] border-b-solid border-b-current rounded-b-[50%] -bottom-[0.075em] opacity-50"></view>
+  <view class="absolute left-full -translate-x-1/2 w-[0.3em] h-[0.15em] border-b-[1px] border-b-solid border-b-current rounded-b-[50%] -bottom-[0.075em] transition-[opacity,transform] duration-[260ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{show ? 'opacity-50 translate-y-0' : 'opacity-0 -translate-y-[2rpx]'}}"></view>
 </block>
 <block wx:elif="{{type === 'punct'}}">
   <text class="font-jupin opacity-50">{{text}}</text>
 </block>
 <block wx:else>
-  <!-- underline + 音节：每个音节底下一条线（录音态） -->
-  <view wx:if="{{variant === 'underline' && syllables.length}}" class="inline-flex items-baseline px-[0.15em] font-jupin"
+  <!-- ⭐ 有音节时**始终**用同一组 span，下划线只切 opacity —— 录音态切换不重建 DOM -->
+  <view wx:if="{{syllables.length}}" class="inline-flex items-baseline px-[0.15em] font-jupin transition-[opacity,transform] duration-[260ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{variant === 'red' ? 'text-error' : variant === 'yellow' ? 'text-warning' : variant === 'green' ? 'text-success' : ''}} {{dim ? 'opacity-50' : 'opacity-100'}} {{pop ? 'scale-105' : 'scale-100'}}"
         catchtap="onTap" bindlongpress="onLong">
     <view wx:for="{{syllables}}" wx:key="index" wx:for-item="syl" class="inline-block relative">
-      <text>{{syl.pre}}{{syl.lead}}{{syl.rest}}</text>
-      <view class="absolute left-[5%] right-[5%] bottom-0 h-[1px] bg-current opacity-35"></view>
+      <text class="transition-[color] duration-[260ms]">{{syl.pre}}{{syl.lead}}{{syl.rest}}</text>
+      <view class="absolute left-[5%] right-[5%] bottom-0 h-[1px] bg-current transition-opacity duration-[260ms] {{variant === 'underline' ? 'opacity-35' : 'opacity-0'}}"></view>
     </view>
   </view>
   <text wx:else
-        class="inline-block align-baseline px-[0.15em] font-jupin transition-[opacity,transform,color] duration-[260ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{variant === 'red' ? 'text-error' : variant === 'yellow' ? 'text-warning' : variant === 'green' ? 'text-success' : ''}} {{variant === 'underline' ? 'border-b-[1px] border-b-solid border-b-current' : ''}} {{dim ? 'opacity-50' : 'opacity-100'}} {{pop ? 'scale-105 transition-none' : 'scale-100'}}"
+        class="inline-block align-baseline px-[0.15em] font-jupin transition-[opacity,transform,color,border-color] duration-[260ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{variant === 'red' ? 'text-error' : variant === 'yellow' ? 'text-warning' : variant === 'green' ? 'text-success' : ''}} {{variant === 'underline' ? 'border-b-[1px] border-b-solid border-b-current' : ''}} {{dim ? 'opacity-50' : 'opacity-100'}} {{pop ? 'scale-105 transition-none' : 'scale-100'}}"
         catchtap="onTap" bindlongpress="onLong">{{text}}</text>
 </block>

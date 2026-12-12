@@ -51,6 +51,18 @@ describe('player 视图分拆', () => {
     expect(PLAYER_TS).toMatch(/slide\.loading = waitAudio && \(changedArticle \|\| differentArticle/)
   })
 
+  it('⭐ phase 不卸载常驻元素：译文/元信息/录音头/底栏/分数卡', () => {
+    // 译文、元信息用 max-height/opacity 收起，不是 wx:if
+    expect(PLAYER).toContain('wx:if="{{item.translation}}"')
+    expect(PLAYER).toContain('wx:if="{{!item.loading && index === cur}}"')
+    expect(PLAYER).toContain("max-h-0 opacity-0")
+    // 录音头 / 底栏 / 分数卡：外层不再用 phase 的 wx:if
+    // （swipe-block 是功能拦截层，不是视觉元素，仍允许 wx:if）
+    expect(PLAYER).not.toContain('wx:if="{{slides.length > 0 && !onEnding && phase === \'idle\'}}"')
+    expect(PLAYER).not.toContain('wx:if="{{phase === \'confirm\' && item.articleId === checkArticleId}}"')
+    expect(PLAYER).toContain('wx:if="{{checkScoreText && item.articleId === checkArticleId}}"')
+  })
+
   it('⭐ 收藏实心态跟随 page.on（暗色下不能再用 text-primary）', () => {
     expect(ACTIONS_WXML).toContain('text-page-on')
     expect(ACTIONS_WXML).not.toContain('text-primary')

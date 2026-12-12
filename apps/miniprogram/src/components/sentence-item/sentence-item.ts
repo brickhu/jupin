@@ -15,6 +15,8 @@ Component({
 
   properties: {
     type: { type: String, value: 'text' },
+    /** link 是否显示；false 也保留 DOM，只做透明度过渡 */
+    show: { type: Boolean, value: false },
     variant: { type: String, value: 'normal' },
     text: { type: String, value: '' },
     syllables: { type: Array, value: [] as { pre: string; lead: string; rest: string }[] },

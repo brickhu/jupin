@@ -7,19 +7,22 @@
       CSS 变量（如 --dock-h）—— 自定义属性会沿 DOM 继承穿过组件边界，别在这里再定义一份。
   ⚠️ 组件内部**不弹 wx.showToast、不跳页**：意图全部通过 statechange 事件报给外部。
   ⚠️ WXML 注释里不许出现反引号（wxss-lint 会挂构建）；要写就写成「」。
+  ⚠️ phase 只切 class / opacity / transform，不靠 wx:if 卸载元素；
+     wx:if 只用于「有没有这份数据」（slides / loading / coverUrl / audioError / checkScoreText）。
 -->
-  <view wx:if="{{phase !== 'idle'}}" class="absolute left-0 right-0 top-0 z-[92] flex items-center justify-start pl-lg pointer-events-none" style="padding-top:{{rcHeadTop}}px;height:{{rcHeadH}}px">
-    <view class="flex items-center gap-sm text-page-on pointer-events-auto">
+  <view class="absolute left-0 right-0 top-0 z-[92] flex items-center justify-start pl-lg pointer-events-none transition-opacity duration-[260ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{phase !== 'idle' ? 'opacity-100' : 'opacity-0'}}"
+        style="padding-top:{{rcHeadTop}}px;height:{{rcHeadH}}px">
+    <view class="flex items-center gap-sm text-page-on {{phase !== 'idle' ? 'pointer-events-auto' : 'pointer-events-none'}}">
       <!-- 录音中：红点 + 计时 -->
       <block wx:if="{{phase === 'recording'}}">
         <view class="rc-dot"></view>
         <text class="rc-time">{{recTimeText}}</text>
       </block>
       <!-- recorded / checking：刚录的那一段 -->
-      <user-voice wx:elif="{{phase !== 'confirm'}}" id="voice" src="{{voiceSrc}}" durationMs="{{voiceDurMs}}"
+      <user-voice wx:elif="{{phase === 'recorded' || phase === 'checking'}}" id="voice" src="{{voiceSrc}}" durationMs="{{voiceDurMs}}"
                   bind:error="onVoiceError" />
       <!-- ⭐ confirm：同一颗 user-voice；地址来自**这一把**的提交结果（不是最佳战绩） -->
-      <user-voice wx:else id="voice" src="{{checkAudioSrc}}" submissionId="{{checkSubmissionId}}" durationMs="{{checkDurMs}}"
+      <user-voice wx:elif="{{phase === 'confirm'}}" id="voice" src="{{checkAudioSrc}}" submissionId="{{checkSubmissionId}}" durationMs="{{checkDurMs}}"
                   bind:error="onVoiceError" />
     </view>
   </view>
@@ -100,7 +103,8 @@
             ⭐ confirm：分数环卡 + 👍 点评（设计稿 1. pages/index/confirm）。
             ⚠️ 卡上的四个环与「展开提交信息」都在 <score-rings> 里（组件自管展开态）。
           -->
-          <view wx:if="{{phase === 'confirm' && item.articleId === checkArticleId}}" class="rc-check-block">
+          <view wx:if="{{checkScoreText && item.articleId === checkArticleId}}"
+                class="transition-[opacity,transform] duration-[280ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{phase === 'confirm' ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-[8rpx] pointer-events-none'}}">
             <view class="rc-card-gap">
               <score-rings score="{{checkScoreText}}" dims="{{checkDims}}" rows="{{checkInfoRows}}" />
             </view>
@@ -110,15 +114,20 @@
             </view>
           </view>
 
-          <text wx:if="{{phase === 'idle' && item.translation}}" class="mt-[40rpx] text-sm leading-[1.7] opacity-[0.66]"
-                style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">{{item.translation}}</text>
+          <view wx:if="{{item.translation}}"
+                class="overflow-hidden transition-[opacity,max-height,margin] duration-[280ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{phase === 'idle' ? 'mt-[40rpx] max-h-[400rpx] opacity-[0.66]' : 'mt-0 max-h-0 opacity-0 pointer-events-none'}}"
+                style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">
+            <text class="text-sm leading-[1.7]">{{item.translation}}</text>
+          </view>
           <!-- ⭐ IPA 占用译文的位置（整句音标）：checking 时渐隐并收掉高度 -->
           <text wx:if="{{activeIpa}}"
                 class="mt-[40rpx] text-sm leading-[1.7] opacity-[0.66] sl-ipa {{phase === 'recording' || phase === 'recorded' ? 'ipa-on' : 'ipa-off'}}"
                 style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">{{activeIpa}}</text>
 
           <!-- ⭐ 译文下面一行：左 = 头像堆叠 + 「N人读」+ ›；右 = 收藏 / 分享 -->
-          <view wx:if="{{phase === 'idle' && !item.loading && index === cur}}" class="mt-[24rpx] flex items-center justify-between" style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">
+          <view wx:if="{{!item.loading && index === cur}}"
+                class="flex items-center justify-between overflow-hidden transition-[opacity,transform,max-height,margin] duration-[260ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{phase === 'idle' ? 'mt-[24rpx] max-h-[120rpx] opacity-100 translate-y-0' : 'mt-0 max-h-0 opacity-0 -translate-y-[6rpx] pointer-events-none'}}"
+                style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">
             <player-people
               slideIndex="{{index}}"
               avaItems="{{item.avaItems}}"
@@ -167,9 +176,9 @@
     ⭐⭐ 底部条只画"确定的那个状态"：数据还在 loading ⇒ 整条透明度 0 + 骨架；
         state='browsing' ⇒ 直接渲染目标态，再做 0→100% 淡入。
   -->
-  <view wx:if="{{slides.length > 0 && !onEnding && phase === 'idle'}}"
-        class="fixed left-[56rpx] right-[56rpx] bottom-[calc(24rpx_+_env(safe-area-inset-bottom))] z-90 transition-opacity duration-[320ms] ease"
-        style="color:{{dockFg}};--dock-bg:{{dockBg}};opacity:{{dockReady && !slideLoading ? chromeOpacity : 0}}">
+  <view wx:if="{{slides.length > 0 && !onEnding}}"
+        class="fixed left-[56rpx] right-[56rpx] bottom-[calc(24rpx_+_env(safe-area-inset-bottom))] z-90 transition-opacity duration-[320ms] ease {{phase === 'idle' ? '' : 'pointer-events-none'}}"
+        style="color:{{dockFg}};--dock-bg:{{dockBg}};opacity:{{phase === 'idle' && dockReady && !slideLoading ? chromeOpacity : 0}}">
     <view wx:if="{{!dockReady}}" class="w-full h-104 rounded-full bg-[length:200%_100%] bg-[linear-gradient(90deg,rgba(19,19,17,0.06)_25%,rgba(19,19,17,0.12)_50%,rgba(19,19,17,0.06)_75%)] animate-dock-shimmer"></view>
     <view wx:elif="{{!dockJoined && !dockPendingText}}" class="h-104 rounded-full flex items-center justify-center gap-sm {{micChecking ? 'opacity-50 pointer-events-none' : ''}}" style="background:{{dockFg}};color:{{dockBg}}" bindtap="onRecord">
       <ui-icon class="text-lg" name="material-symbols:mic-outline" />
@@ -243,7 +252,7 @@
   </view>
 
   <!-- ⭐ 录音→检测四态的底部操作区 -->
-  <view wx:if="{{phase !== 'idle'}}" class="fixed left-[56rpx] right-[56rpx] bottom-[calc(24rpx_+_env(safe-area-inset-bottom))] z-96 flex flex-col items-center text-page-on">
+  <view class="fixed left-[56rpx] right-[56rpx] bottom-[calc(24rpx_+_env(safe-area-inset-bottom))] z-96 flex flex-col items-center text-page-on transition-opacity duration-[260ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{phase !== 'idle' ? 'opacity-100' : 'opacity-0 pointer-events-none'}}">
     <block wx:if="{{phase === 'recording'}}">
       <view class="w-full h-[var(--dock-h,104rpx)] rounded-full bg-[#EF4444] text-primary-on flex items-center justify-center gap-sm text-base font-medium" bindtap="onRecStop">
         <ui-icon class="w-32 h-32 text-base leading-[32rpx]" name="local:stop-fill" />

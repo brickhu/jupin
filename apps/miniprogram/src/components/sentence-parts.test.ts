@@ -49,12 +49,19 @@ describe('sentence-item', () => {
   })
 
   it('⭐ 词块颜色变化要有过渡（黑→红/黄/绿不瞬切）', () => {
-    expect(ITEM_WXML).toContain('transition-[opacity,transform,color]')
+    expect(ITEM_WXML).toContain('transition-[opacity,transform,color')
   })
 
   it('⭐ 句子统一 JupinSerif（不再有 font 开关）', () => {
     expect(ITEM_WXML).toContain('font-jupin')
     expect(SENTENCE_TS).not.toContain('font: {')
+  })
+
+  it('⭐ link 常驻，只切 opacity（录音态出现时不重建 DOM）', () => {
+    expect(SENTENCE_WXML).toContain('type="link" show=')
+    expect(SENTENCE_WXML).not.toContain('wx:if="{{links[index]}}"')
+    expect(ITEM_WXML).toContain('show ?')
+    expect(ITEM_WXML).toContain('transition-[opacity,transform]')
   })
 
   it('⭐ 纯工具类 + virtualHost', () => {

@@ -19,6 +19,6 @@
       bind:tap="onItemTap"
       bind:longpress="onItemLong" />
     <sentence-item wx:if="{{item.trail}}" type="punct" text="{{item.trail}}" />
-    <sentence-item wx:if="{{links[index]}}" type="link" />
+    <sentence-item type="link" show="{{!!links[index]}}" />
   </view>
 </block>
