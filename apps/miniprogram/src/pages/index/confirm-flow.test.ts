@@ -13,11 +13,14 @@ const CONTROLLER = readFileSync(DIR + 'player-controller.ts', 'utf-8')
 const flow = PAGE.slice(PAGE.indexOf('  showConfirmFlow(res: ClaimCookiesResponse)'), PAGE.indexOf('  onFlowDone('))
 
 describe('确认结果的全屏串行弹窗', () => {
-  it('⭐ 页面注册并使用 flow-modal', () => {
+  it('⭐ 页面注册并使用 flow-modal；组件常驻，不能 wx:if', () => {
     expect(PAGE_JSON).toContain('"flow-modal"')
     expect(PAGE_WXML).toContain('<flow-modal')
     expect(PAGE_WXML).toContain('bind:done="onFlowDone"')
     expect(PAGE_WXML).toContain('bind:interrupt="onFlowInterrupt"')
+    expect(FLOW_WXML).not.toContain('wx:if="{{show}}"')
+    expect(FLOW_WXML).toContain("show ? 'opacity-100 translate-y-0'")
+    expect(FLOW_WXML).toContain("opacity-0 translate-y-full")
   })
 
   it('⭐ 有饼干才进全屏流程；未破前高直接 resolve', () => {

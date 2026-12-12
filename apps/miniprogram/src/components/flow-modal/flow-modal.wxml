@@ -2,7 +2,10 @@
   ⭐ 全屏串行提示（受控）：1-N 个步骤。
   版式：左上 <checked-outline> + N/M；中间 320px 信息区；底部与 browsing dock 同位置/尺寸。
 -->
-<view wx:if="{{show}}" class="fixed inset-0 z-[300] bg-page text-page-on" catchtouchmove="noop">
+<view
+  class="fixed inset-0 z-[300] bg-page text-page-on transition-[opacity,transform] duration-[280ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-full pointer-events-none'}}"
+  catchtouchmove="noop"
+>
   <!-- 左上：本次流程 + 当前步 / 总步数 -->
   <view class="absolute left-[56rpx] flex items-center gap-sm" style="top:{{headerTop > 0 ? headerTop : 80}}px;height:{{headerH}}px">
     <ui-icon class="w-48 h-48 text-[48rpx] opacity-55" name="local:checked-outline" />
