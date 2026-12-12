@@ -124,6 +124,10 @@ Page({
     energyPct: 0,
     streakDays: 0,
     streakDone: false,
+    /** 自定义奖励 toast（确认战绩后串行展示） */
+    toastVisible: false,
+    toastIcon: '',
+    toastText: '',
     /** 当前分类（空 = 全部）—— 分类浮层的高亮 + 标题 */
     category: '',
     /** 当前环境名（错误态里显示：句库空 vs 连错环境一眼可分） */
@@ -825,8 +829,8 @@ Page({
    * ⭐⭐ **确认成功后的落账顺序**（用户 2026-12-12 定）：
    *   ① browsing 的 setData 已完成（控制器保证）；
    *   ② 饼干余额先落 store；
-   *   ③ 弹「+N🍪」；
-   *   ④ toast 结束后再比对服务端 streak：不一致才 set 顶部并弹「连续战斗 N 天」。
+   *   ③ 弹「+N块饼干」；
+   *   ④ toast 结束后再比对服务端 streak：不一致才 set 顶部并弹「连战N天」。
    *
    * ⚠️ 多个 toast **串行**：上一条的展示时间结束（timer）才触发下一条。
    * ⚠️ 不跳「最佳战绩」页 —— 确认后的反馈全部留在首页。
@@ -838,23 +842,30 @@ Page({
     const streakChanged = beforeDays !== res.streak.streakDays || beforeDone !== res.streak.readToday
     /** ② 饼干余额用服务端返回的余额，端侧不自己 +N */
     me.applyCookieBalance(res.cookies.balance)
-    const cookieText = Number(res.claimed) > 0 ? '+' + res.claimed + '🍪' : '未破前高，继续加油！'
+    const gotCookie = Number(res.claimed) > 0
     /**
      * ③ 先弹饼干；④ 等它结束再落 streak / 弹连战。
      *    ⚠️ 这保证「setData 完成之后才 toast」：streak 的 syncNav 回调里才弹第二条。
      */
-    this.toastThen(cookieText, () => {
-      /** 服务端 streak 是权威值：即使天数没变，也把 best / readToday / makeup 对齐 */
-      me.applyStreakView(res.streak)
-      if (!streakChanged) return
-      this.syncNav(() => {
-        this.toastThen('连续战斗 ' + Math.max(1, res.streak.streakDays) + ' 天')
-      })
-    })
+    this.toastThen(
+      gotCookie ? 'local:cookie' : '',
+      gotCookie ? '+' + res.claimed + '块饼干' : '未破前高，继续加油！',
+      () => {
+        /** 服务端 streak 是权威值：即使天数没变，也把 best / readToday / makeup 对齐 */
+        me.applyStreakView(res.streak)
+        if (!streakChanged) return
+        this.syncNav(() => {
+          this.toastThen('local:fire', '连战' + Math.max(1, res.streak.streakDays) + '天')
+        })
+      },
+    )
   },
 
-  /** 弹一条 toast，展示结束后回调（微信没有 toast 关闭回调，只能按 duration 等） */
-  toastThen(text: string, done?: () => void): void {
+  /**
+   * 自定义带图标 toast：显示 1.5s → 淡出 → 回调。
+   * ⚠️ 微信没有 toast 关闭回调；这里用 setData + 定时器作为「上一条结束」的信号。
+   */
+  toastThen(icon: string, text: string, done?: () => void): void {
     if (!text) {
       done?.()
       return
@@ -862,25 +873,22 @@ Page({
     const s = this.data.scratch
     if (s.toastTimer !== null) clearTimeout(s.toastTimer)
     s.toastTimer = null
-    wx.showToast({
-      title: text,
-      icon: 'none',
-      duration: 1500,
-      success: () => {
+    this.setData({ toastVisible: true, toastIcon: icon, toastText: text })
+    s.toastTimer = setTimeout(() => {
+      this.setData({ toastVisible: false }, () => {
         s.toastTimer = setTimeout(() => {
           s.toastTimer = null
           done?.()
-        }, 1600)
-      },
-      fail: () => done?.(),
-    })
+        }, 200)
+      })
+    }, 1500)
   },
 
   /**
    * ⭐⭐ **连战天数对齐**（用户 2026-12-07 定的口径）：
    *    只要显示 browsing 就跑一次；**本地记的日期 == 今天 ⇒ 直接跳过**（不发请求）。
-   *    对齐后如果全局状态真的变了（今日已读翻成 true / 天数变化）⇒ 弹「连续战斗 N 天」。
-   * ⚠️ 它是"全局状态变更"的副作用，不是"确认战绩"的副作用 —— 所以不会和 `+N🍪` 撞车。
+   *    对齐后如果全局状态真的变了（今日已读翻成 true / 天数变化）⇒ 弹「连战N天」。
+   * ⚠️ 它是"全局状态变更"的副作用，不是"确认战绩"的副作用 —— 所以不会和 `+N块饼干` 撞车。
    * ⚠️ 失败静默：下次进入 browsing 再试；连战详情页有手工入口。
    */
   async syncStreakToast(): Promise<void> {
@@ -889,7 +897,7 @@ Page({
     /** 🔥N 先更新，再弹提示 */
     this.syncNav()
     if (!this.data.streakDone) return
-    wx.showToast({ title: '连续战斗 ' + Math.max(1, this.data.streakDays) + ' 天', icon: 'none' })
+    this.toastThen('local:fire', '连战' + Math.max(1, this.data.streakDays) + '天')
   },
 
   // ── 错误态 / 重试 ──────────────────────────────────────────

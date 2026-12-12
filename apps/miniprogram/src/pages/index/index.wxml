@@ -170,6 +170,18 @@
                  bind:join="onSharedInviteJoin"
                  bind:playvoice="onSharedInvitePlayVoice" />
 
+  <!--
+    -- 给改代码的人 --
+    ⭐ 确认战绩后的奖励 toast：图标 + 文案，串行展示（饼干 → 连战）。
+    常驻 DOM，visible 只切透明度/位移，避免逐条重建。
+  -->
+  <view class="fixed left-0 right-0 top-[35%] z-[200] flex justify-center pointer-events-none transition-[opacity,transform] duration-[180ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{toastVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-[8rpx]'}}">
+    <view class="flex items-center gap-sm max-w-[80%] px-lg py-sm rounded-full bg-[rgba(19,19,17,0.88)] text-primary-on">
+      <ui-icon wx:if="{{toastIcon}}" class="w-36 h-36 text-[32rpx] flex-none" name="{{toastIcon}}" />
+      <text class="text-sm">{{toastText}}</text>
+    </view>
+  </view>
+
   <!-- ⭐ Android 底部安全区兜底：用全局 page 色盖住 WebView 外的固定底色 -->
   <view class="safe-bottom"></view>
 </view>
