@@ -712,7 +712,7 @@ Page({
   },
 
   /** ⭐ 分类浮层「其它」：menus 只抛 select，这里按 key 分发 */
-  onOtherMenuSelect(e: WechatMiniprogram.CustomEvent) {
+  onTapItem(e: WechatMiniprogram.CustomEvent) {
     const key = (e.detail as { key?: string }).key
     if (key === 'leaderboard') return this.onOpenLeaderboard()
     if (key === 'faq') return this.onOpenFaq()

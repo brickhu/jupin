@@ -1,6 +1,7 @@
 /**
  * ⭐ 菜单组：只渲染 menus 数组，点击后抛 `select`（detail.key）。
  *    menus: [{ key, icon, text, label?, disabled? }]
+ *    事件：tap-item（detail.key）
  */
 Component({
   options: { virtualHost: true },
@@ -8,8 +9,8 @@ Component({
     menus: { type: Array, value: [] },
   },
   methods: {
-    onSelect(e: WechatMiniprogram.CustomEvent) {
-      this.triggerEvent('select', e.detail)
+    onTapItem(e: WechatMiniprogram.CustomEvent) {
+      this.triggerEvent('tap-item', e.detail)
     },
   },
 })

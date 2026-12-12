@@ -262,7 +262,7 @@ Component({
      * ⭐ 菜单点击。
      * ⚠️ 先收面板再跳：面板盖在页面上，不收的话返回时它还开着。
      */
-    onMenuSelect(e: WechatMiniprogram.CustomEvent) {
+    onTapItem(e: WechatMiniprogram.CustomEvent) {
       const key = (e.detail as { key?: string }).key
       this.triggerEvent('close')
 

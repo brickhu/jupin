@@ -132,7 +132,7 @@
         <!-- ⭐ 其它入口（与用户菜单共用 menus 组件） -->
         <view class="mt-[40rpx]">
           <text class="text-sm text-page-on/50 pb-xs">其它</text>
-          <menus menus="{{otherMenus}}" bind:select="onOtherMenuSelect" />
+          <menus menus="{{otherMenus}}" bind:tap-item="onTapItem" />
         </view>
       </view>
     </view>

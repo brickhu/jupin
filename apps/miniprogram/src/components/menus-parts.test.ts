@@ -14,7 +14,7 @@ describe('menus / menu-item', () => {
     for (const key of ['menuKey', 'icon', 'text', 'label', 'disabled']) {
       expect(ITEM_TS).toContain(key + ': { type:')
     }
-    expect(ITEM_TS).toContain("triggerEvent('select', { key: this.data.menuKey })")
+    expect(ITEM_TS).toContain("triggerEvent('tap-item', { key: this.data.menuKey })")
     expect(ITEM_WXML).toContain('name="{{icon}}"')
     expect(ITEM_WXML).toContain('{{text}}')
     expect(ITEM_WXML).toContain('{{label}}')
@@ -22,9 +22,9 @@ describe('menus / menu-item', () => {
 
   it('⭐ 菜单组只渲染数组并向上转发 select', () => {
     expect(MENUS_TS).toContain('menus: { type: Array')
-    expect(MENUS_TS).toContain("triggerEvent('select', e.detail)")
+    expect(MENUS_TS).toContain("triggerEvent('tap-item', e.detail)")
     expect(MENUS_WXML).toContain('wx:for="{{menus}}"')
-    expect(MENUS_WXML).toContain('bind:select="onSelect"')
+    expect(MENUS_WXML).toContain('bind:tap-item="onTapItem"')
   })
 
   it('⭐ 两个宿主共用，且组件 0 WXSS', () => {

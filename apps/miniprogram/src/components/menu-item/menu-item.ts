@@ -2,7 +2,7 @@
  * ⭐ 单条菜单：图标 + 主文案 + 右侧灰色小字 + 箭头。
  *
  * ⚠️ 小程序不能通过 properties 传函数（setData 会丢掉），
- *    所以 onTap 由宿主用 key + bind:select 处理。
+ *    所以点击由宿主用 key + bind:tap-item 处理。
  */
 Component({
   options: { virtualHost: true },
@@ -19,7 +19,7 @@ Component({
   methods: {
     onTap() {
       if (this.data.disabled) return
-      this.triggerEvent('select', { key: this.data.menuKey })
+      this.triggerEvent('tap-item', { key: this.data.menuKey })
     },
   },
 })

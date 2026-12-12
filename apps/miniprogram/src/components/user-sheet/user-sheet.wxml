@@ -46,7 +46,7 @@
   </view>
 
   <!-- ⭐ 菜单：入口 + 右侧灰字（与首页「其它」共用 menus / menu-item） -->
-  <menus menus="{{menu}}" bind:select="onMenuSelect" />
+  <menus menus="{{menu}}" bind:tap-item="onTapItem" />
 
   <text class="block text-center text-[20rpx] text-page-on opacity-30 mt-sm">构建 {{buildStamp}}</text>
 </bottom-sheet>
