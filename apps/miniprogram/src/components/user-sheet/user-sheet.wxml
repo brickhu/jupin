@@ -33,12 +33,16 @@
       label="能量"
       value="{{energyText}}"
       custom-class="bg-surface-strong"
-      chart="{{energyInfinite ? '' : energyRing}}"
-      icon="{{energyInfinite ? 'mdi:infinity' : ''}}"
-      icon-class="text-energy"
-      bindtap="onOpenEnergy" />
-    <stats-block label="饼干" value="{{cookiesText}}" emoji="🍪" bindtap="onOpenCookies" />
-    <stats-block label="连战" value="{{streakText}}" emoji="🔥" bindtap="onOpenStreak" />
+      bindtap="onOpenEnergy">
+      <ui-icon wx:if="{{energyInfinite}}" class="text-[40rpx] leading-none text-energy shrink-0 mr-xs" name="mdi:infinity" />
+      <image wx:else style="width:40rpx;height:40rpx" class="shrink-0 mr-xs" src="{{energyRing}}" mode="aspectFit" />
+    </stats-block>
+    <stats-block label="饼干" value="{{cookiesText}}" bindtap="onOpenCookies">
+      <text class="text-[32rpx] leading-none shrink-0">🍪</text>
+    </stats-block>
+    <stats-block label="连战" value="{{streakText}}" bindtap="onOpenStreak">
+      <text class="text-[32rpx] leading-none shrink-0">🔥</text>
+    </stats-block>
   </view>
 
   <!-- ⭐ 菜单：入口 + 右侧数字（数字为 undefined 时不显示） -->

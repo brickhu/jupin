@@ -2,8 +2,6 @@
   <text class="text-[22rpx] text-surface-on/50 label-class">{{label}}</text>
   <view class="flex items-center justify-between gap-xs">
     <text class="text-[32rpx] font-600 text-surface-on whitespace-nowrap value-class">{{value}}</text>
-    <image wx:if="{{chart}}" style="width:40rpx;height:40rpx" class="shrink-0 mr-xs" src="{{chart}}" mode="aspectFit" />
-    <ui-icon wx:elif="{{icon}}" class="text-[40rpx] leading-none shrink-0 mr-xs icon-class" name="{{icon}}" />
-    <text wx:elif="{{emoji}}" class="text-[32rpx] leading-none shrink-0">{{emoji}}</text>
+    <slot />
   </view>
 </view>
