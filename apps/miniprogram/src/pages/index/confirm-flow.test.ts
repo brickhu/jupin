@@ -41,7 +41,7 @@ describe('确认结果的全屏串行弹窗', () => {
     expect(FLOW_WXML).toContain('<slot />')
     expect(FLOW_WXML).toContain('local:checked-outline')
     expect(FLOW_TS).toContain('getMenuButtonBoundingClientRect')
-    expect(FLOW_WXML).toContain('style="top:{{headerTop}}px;height:{{headerH}}px"')
+    expect(FLOW_WXML).toContain('top:{{headerTop > 0 ? headerTop : 80}}px')
     expect(FLOW_WXML).toContain('{{index + 1}} / {{total}}')
     expect(FLOW_WXML).toContain('w-[640rpx]')
     expect(FLOW_WXML).toContain('w-[240rpx]')
