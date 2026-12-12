@@ -1,0 +1,10 @@
+<menu-item
+  wx:for="{{menus}}"
+  wx:key="key"
+  menu-key="{{item.key}}"
+  icon="{{item.icon}}"
+  text="{{item.text}}"
+  label="{{item.label}}"
+  disabled="{{item.disabled}}"
+  last="{{index === menus.length - 1}}"
+  bind:select="onSelect" />

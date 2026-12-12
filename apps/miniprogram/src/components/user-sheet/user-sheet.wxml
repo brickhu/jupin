@@ -45,17 +45,8 @@
     </stats-block>
   </view>
 
-  <!-- ⭐ 菜单：入口 + 右侧数字（数字为 undefined 时不显示） -->
-  <view>
-    <view class="flex items-center h-[104rpx] {{index === menu.length - 1 ? 'border-b-0' : 'border-b-2 border-b-solid border-b-surface-strong'}}"
-          wx:for="{{menu}}" wx:key="key"
-          data-key="{{item.key}}" bindtap="onMenuTap" hover-class="opacity-60">
-      <ui-icon class="text-[36rpx] text-page-on shrink-0" name="{{item.icon}}" />
-      <text class="flex-1 ml-[20rpx] text-[30rpx] text-page-on">{{item.label}}</text>
-      <text wx:if="{{item.count >= 0}}" class="text-[28rpx] text-page-on/50 mr-xs">{{item.count}}</text>
-      <ui-icon class="text-[28rpx] text-page-on opacity-50 shrink-0" name="mdi:chevron-right" />
-    </view>
-  </view>
+  <!-- ⭐ 菜单：入口 + 右侧灰字（与首页「其它」共用 menus / menu-item） -->
+  <menus menus="{{menu}}" bind:select="onMenuSelect" />
 
   <text class="block text-center text-[20rpx] text-page-on opacity-30 mt-sm">构建 {{buildStamp}}</text>
 </bottom-sheet>

@@ -8,7 +8,8 @@
     "ui-button": "/components/ui-button/ui-button",
     "bottom-sheet": "/components/bottom-sheet/bottom-sheet",
     "shared-invite": "/components/shared-invite/shared-invite",
-    "flow-modal": "/components/flow-modal/flow-modal"
+    "flow-modal": "/components/flow-modal/flow-modal",
+    "menus": "/components/menus/menus"
   },
   "navigationBarTitleText": "句拼",
   "enableShareAppMessage": true,

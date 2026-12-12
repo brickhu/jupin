@@ -50,18 +50,25 @@ const priv = (ctx: unknown): Internals => {
  * ⚠️ icon 写 **iconify 名**（唯一名单：lib/icon-names.ts）—— 这样"有哪些图标"
  *    只有一处，不在页面里手写字体类名。
  */
-const MENU = [
-    { key: 'participations', icon: 'mdi:book-open-outline', label: '读过的句子' },
-    { key: 'collection', icon: 'clarity:favorite-line', label: '收藏的句子' },
+interface MenuEntry {
+  key: string
+  icon: string
+  text: string
+  label?: string
+  disabled?: boolean
+}
+
+const MENU: MenuEntry[] = [
+    { key: 'participations', icon: 'mdi:book-open-outline', text: '读过的句子' },
+    { key: 'collection', icon: 'clarity:favorite-line', text: '收藏的句子' },
     /**
-     * ⭐ 学习报告 —— **先占位、暂不可点**（用户 2026-12 定）。
-     * ⚠️ `soon: true` 的条目在界面上是**禁用样式**，点了给一句"敬请期待"，
-     *    而不是静默无反应（后者会被当成"按钮坏了"）。
+     * ⭐ 学习报告 —— 先占位、暂不可点（用户 2026-12 定）。
+     *    disabled 由 menu-item 收起点击；label 说明原因，避免"按钮坏了"。
      */
-    { key: 'report', icon: 'mdi:clipboard-text-outline', label: '学习报告', soon: true },
+    { key: 'report', icon: 'mdi:clipboard-text-outline', text: '学习报告', label: '敬请期待', disabled: true },
     /** ⭐ 个人主页永远排最后（设计稿顺序：读过的 / 收藏的 / 学习报告 / 个人主页） */
-    { key: 'home', icon: 'mdi:home', label: '个人主页' },
-  ] as const
+    { key: 'home', icon: 'mdi:home', text: '个人主页' },
+  ]
 
 Component({
   options: { styleIsolation: 'apply-shared' },
@@ -108,7 +115,7 @@ Component({
      *    ⚠️ 直接把名字交给 <ui-icon name="…"> 渲染 —— wxml 拿不到 TS 函数，
      *      所以这里不能存"类名"，只能存名字。
      */
-    menu: MENU as unknown as { key: string; icon: string; label: string; count?: number }[],
+    menu: [] as MenuEntry[],
     /** ⭐ 三张卡与菜单的数字（全部来自 store / 收藏接口） */
     challengedCount: 0,
     challengedRounds: 0,
@@ -176,7 +183,7 @@ Component({
         streakDays: p?.streak?.streakDays ?? 0,
         energyRing: ringDataUri(display.infinite ? 100 : (p?.energy ?? 0), '#8b5cf6'),
       })
-      /** ⭐ 菜单右侧的数字：按 key 填，避免在 WXML 里写分支 */
+      /** ⭐ 菜单右侧灰字：数量按 key 填，静态 label（如「敬请期待」）优先 */
       this.setData({
         menu: MENU.map((m) => {
           const countMap: Record<string, number> = {
@@ -185,7 +192,8 @@ Component({
             challenges: p?.challengedRounds ?? 0,
             streak: p?.streak?.streakDays ?? 0,
           }
-          return { ...m, count: countMap[m.key] }
+          const n = countMap[m.key]
+          return { ...m, label: m.label ?? (n === undefined ? '' : String(n)) }
         }),
       })
 
@@ -254,8 +262,8 @@ Component({
      * ⭐ 菜单点击。
      * ⚠️ 先收面板再跳：面板盖在页面上，不收的话返回时它还开着。
      */
-    onMenuTap(e: WechatMiniprogram.BaseEvent) {
-      const key = (e.currentTarget.dataset as { key?: string }).key
+    onMenuSelect(e: WechatMiniprogram.CustomEvent) {
+      const key = (e.detail as { key?: string }).key
       this.triggerEvent('close')
 
       if (key === 'participations') {
@@ -270,13 +278,6 @@ Component({
         openProfileHomePage()
         return
       }
-      if (key === 'report') {
-        // ⚠️ 还没做 —— 明说，不要静默无反应
-        wx.showToast({ title: '学习报告 还在做，敬请期待', icon: 'none', duration: 1800 })
-        return
-      }
-      // ⚠️ 「通知」还没有页面 —— 说清楚，而不是点了没反应
-      wx.showToast({ title: '通知 还在做，敬请期待', icon: 'none', duration: 1800 })
     },
 
     /**

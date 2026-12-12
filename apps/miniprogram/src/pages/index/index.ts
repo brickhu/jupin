@@ -140,6 +140,12 @@ Page({
     flowSteps: [] as Array<Record<string, string>>,
     /** 当前分类（空 = 全部）—— 分类浮层的高亮 + 标题 */
     category: '',
+    /** 分类浮层「其它」入口（与用户菜单共用 menus 组件） */
+    otherMenus: [
+      { key: 'leaderboard', icon: 'local:leaderboard', text: '用户排行榜' },
+      { key: 'faq', icon: 'local:info', text: '常见问题' },
+      { key: 'about', icon: 'local:info', text: '关于句拼' },
+    ],
     /** 当前环境名（错误态里显示：句库空 vs 连错环境一眼可分） */
     envName: ENV as string,
     /** ⭐ 喂给 `<player>` 的两个属性（唯一数据通道）；空对象 = 还没有任何一句 */
@@ -703,6 +709,14 @@ Page({
     if (this.data.category === '') return
     this.setData({ category: '', navTitle: BRAND.name })
     this.data.scratch.controller?.setCategory('')
+  },
+
+  /** ⭐ 分类浮层「其它」：menus 只抛 select，这里按 key 分发 */
+  onOtherMenuSelect(e: WechatMiniprogram.CustomEvent) {
+    const key = (e.detail as { key?: string }).key
+    if (key === 'leaderboard') return this.onOpenLeaderboard()
+    if (key === 'faq') return this.onOpenFaq()
+    if (key === 'about') return this.onOpenAbout()
   },
 
   /**

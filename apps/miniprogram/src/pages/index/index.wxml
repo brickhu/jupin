@@ -129,24 +129,10 @@
         </view>
         <view wx:if="{{catLoading}}" class="py-[24rpx] text-sm text-page-on/50">正在加载分类…</view>
 
-        <!-- ⭐ 其它入口 -->
-        <view class="mt-[40rpx] flex flex-col gap-xs">
+        <!-- ⭐ 其它入口（与用户菜单共用 menus 组件） -->
+        <view class="mt-[40rpx]">
           <text class="text-sm text-page-on/50 pb-xs">其它</text>
-          <view class="flex items-center gap-sm h-92 border-b-2 border-b-solid border-b-surface" bindtap="onOpenLeaderboard">
-            <ui-icon class="text-lg text-page-on" name="local:leaderboard" />
-            <text class="flex-1 text-base text-page-on">用户排行榜</text>
-            <ui-icon class="text-base text-page-on/40" name="mdi:chevron-right" />
-          </view>
-          <view class="flex items-center gap-sm h-92 border-b-2 border-b-solid border-b-surface" bindtap="onOpenFaq">
-            <ui-icon class="text-lg text-page-on" name="local:info" />
-            <text class="flex-1 text-base text-page-on">常见问题</text>
-            <ui-icon class="text-base text-page-on/40" name="mdi:chevron-right" />
-          </view>
-          <view class="flex items-center gap-sm h-92 border-b-2 border-b-solid border-b-surface" bindtap="onOpenAbout">
-            <ui-icon class="text-lg text-page-on" name="local:info" />
-            <text class="flex-1 text-base text-page-on">关于句拼</text>
-            <ui-icon class="text-base text-page-on/40" name="mdi:chevron-right" />
-          </view>
+          <menus menus="{{otherMenus}}" bind:select="onOtherMenuSelect" />
         </view>
       </view>
     </view>

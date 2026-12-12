@@ -3,6 +3,7 @@
   "usingComponents": {
     "ui-icon": "/components/ui-icon/ui-icon",
     "bottom-sheet": "/components/bottom-sheet/bottom-sheet",
-    "stats-block": "/components/stats-block/stats-block"
+    "stats-block": "/components/stats-block/stats-block",
+    "menus": "/components/menus/menus"
   }
 }
