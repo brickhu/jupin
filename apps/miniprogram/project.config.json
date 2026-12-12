@@ -52,9 +52,9 @@
     "include": []
   },
   "scripts": {
-    "beforeCompile": "node build-atomic.mjs",
-    "beforePreview": "node build-atomic.mjs",
-    "beforeUpload": "node build-atomic.mjs"
+    "beforeCompile": "node -e \"const fs=require('fs'),p=require('path'),cp=require('child_process');let d=process.cwd();while(!fs.existsSync(p.join(d,'build-atomic.mjs'))){const n=p.dirname(d);if(n===d)process.exit(1);d=n}cp.execFileSync(process.execPath,[p.join(d,'build-atomic.mjs')],{cwd:d,stdio:'inherit'})\"",
+    "beforePreview": "node -e \"const fs=require('fs'),p=require('path'),cp=require('child_process');let d=process.cwd();while(!fs.existsSync(p.join(d,'build-atomic.mjs'))){const n=p.dirname(d);if(n===d)process.exit(1);d=n}cp.execFileSync(process.execPath,[p.join(d,'build-atomic.mjs')],{cwd:d,stdio:'inherit'})\"",
+    "beforeUpload": "node -e \"const fs=require('fs'),p=require('path'),cp=require('child_process');let d=process.cwd();while(!fs.existsSync(p.join(d,'build-atomic.mjs'))){const n=p.dirname(d);if(n===d)process.exit(1);d=n}cp.execFileSync(process.execPath,[p.join(d,'build-atomic.mjs')],{cwd:d,stdio:'inherit'})\""
   },
   "editorSetting": {}
 }
