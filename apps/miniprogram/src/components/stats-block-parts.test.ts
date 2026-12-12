@@ -16,6 +16,8 @@ describe('stats-block', () => {
     expect(TS).toContain("emoji: { type: String")
     expect(WXML).toContain('{{label}}')
     expect(WXML).toContain('{{value}}')
+    expect(WXML).toContain('bg-surface')
+    expect(WXML).toContain('text-surface-on')
     expect(TS).toContain("externalClasses: ['custom-class', 'label-class', 'value-class', 'icon-class']")
     expect(WXML).toContain('custom-class')
     expect(WXML).toContain('label-class')
