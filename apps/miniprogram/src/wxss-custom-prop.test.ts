@@ -74,13 +74,14 @@ describe('样式 —— 自定义属性不许引用自身（会成环 ⇒ 整条
   it('对外可覆盖的 --btn-* 只被读、不被声明', () => {
     const app = stripComments(readFileSync(join(SRC, 'app.wxss'), 'utf-8'))
     const ui = stripComments(readFileSync(join(SRC, 'components/ui-button/ui-button.wxss'), 'utf-8'))
+    const ts = stripComments(readFileSync(join(SRC, 'components/ui-button/ui-button-variants.ts'), 'utf-8'))
 
     // 数一下 --btn-* 出现在"声明"位置的次数（`--btn-x:` 后面不是 var(--btn-x 的场景）
-    const declared = [...(app + ui).matchAll(/(^|[\s;{])--btn-[a-z]+:/g)].length
+    const declared = [...(app + ui + ts).matchAll(/(^|[\s;{])--btn-[a-z]+:/g)].length
     expect(declared, '不许声明 --btn-*（那会盖掉外部覆盖，且极易写成自引用环）').toBe(0)
 
     // 反向确认：确实"读"了（否则外部覆盖那套功能是假的）
-    expect(app).toContain('var(--btn-bg,')
-    expect(app).toContain('var(--btn-fg,')
+    expect(ts).toContain('var(--btn-bg,')
+    expect(ts).toContain('var(--btn-fg,')
   })
 })

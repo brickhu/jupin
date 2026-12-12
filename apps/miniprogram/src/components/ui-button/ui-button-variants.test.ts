@@ -9,6 +9,7 @@ import {
   SIZES,
   VARIANTS,
   buttonClasses,
+  buttonStyle,
   iconGapClass,
   pickValue,
 } from './ui-button-variants'
@@ -73,31 +74,23 @@ describe('ui-button 取值解析 —— 合法新值必须原样通过', () => {
 })
 
 describe('ui-button 类名拼装', () => {
-  it('颜色挂齐两个类（c = 基色 / fg = 反色）—— 对外只有 --btn-bg 与 --btn-fg', () => {
+  it('颜色走内联 --ub-bg / --ub-fg，不再挂颜色类', () => {
     const cls = buttonClasses({ ...base, color: 'primary' })
-    expect(cls).toContain('ub-c-primary')
-    expect(cls).toContain('ub-fg-primary')
-    // ⚠️ 不许再出现第三个颜色概念（曾经有过 ub-w-* / ub-ink-*，都废掉了）
-    expect(cls).not.toContain('ub-ink-')
-    expect(cls).not.toContain('ub-w-')
+    expect(cls).not.toContain('ub-c-')
+    expect(cls).not.toContain('ub-fg-')
+    const style = buttonStyle({ color: 'primary' })
+    expect(style).toContain('--ub-bg: var(--btn-bg, var(--colors-primary))')
+    expect(style).toContain('--ub-fg: var(--btn-fg, var(--colors-primary-on))')
   })
 
-  it('每个颜色都挂齐两个类', () => {
+  it('每个颜色都算成对应的基色/反色', () => {
     for (const c of COLORS) {
-      const cls = buttonClasses({ ...base, color: c })
-      expect(cls, c).toContain(`ub-c-${c}`)
-      expect(cls, c).toContain(`ub-fg-${c}`)
+      const style = buttonStyle({ color: c })
+      expect(style, c).toContain(`--ub-bg: var(--btn-bg, var(--colors-${c}))`)
+      expect(style, c).toContain(`--ub-fg: var(--btn-fg, var(--colors-${c}-on))`)
     }
   })
 
-  it('只有 uno.config 的 safelist 里登记过的颜色类名 —— 名字对得上', () => {
-    // 与 uno.config.mjs 的 safelist 保持一致的形状（改一处要改两处，所以钉在这里）
-    const expected = COLORS.map((c) => `ub-c-${c}`)
-    expect(expected).toEqual([
-      'ub-c-primary', 'ub-c-accent',
-      'ub-c-success', 'ub-c-warning', 'ub-c-error',
-    ])
-  })
 
   it('ub-square 与 ub-tall 互斥（同时挂会让正方形被 padding 撑歪）', () => {
     const normal = buttonClasses(base)
@@ -114,8 +107,7 @@ describe('ui-button 类名拼装', () => {
       iconPosition: undefined, onlyIcon: false, disabled: false, loading: false, width: '',
     })
     expect(cls).toContain('ub-fill')
-    expect(cls).toContain('ub-c-primary')
-    expect(cls).toContain('ub-fg-primary')
+    expect(buttonStyle({ color: undefined })).toContain('--colors-primary')
     // 默认尺寸 md、默认圆角 md
     expect(cls).toContain('ub-s-md')
     expect(cls).toContain('ub-r-md')
@@ -124,11 +116,11 @@ describe('ui-button 类名拼装', () => {
   it('⭐ surface 不再是合法按钮色 —— 传了会落到默认 primary', () => {
     // surface 是"面/背景色"，做按钮时压在同色卡片上看不见（用户 2026-10 定去掉）
     expect(COLORS).not.toContain('surface')
-    expect(buttonClasses({ ...base, color: 'surface' })).toContain('ub-c-primary')
+    expect(buttonStyle({ color: 'surface' })).toContain('--colors-primary')
   })
 
   it('旧 color="default" 落到 primary（它对应的就是"默认按钮"）', () => {
-    expect(buttonClasses({ ...base, color: 'default' })).toContain('ub-c-primary')
+    expect(buttonStyle({ color: 'default' })).toContain('--colors-primary')
   })
 
   it('variant / size / roundness 都进了类名', () => {

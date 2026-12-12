@@ -50,7 +50,7 @@ function assertIconName(icon: string): string {
   return name
 }
 
-import { buttonClasses, iconGapClass } from './ui-button-variants'
+import { buttonClasses, buttonStyle, iconGapClass } from './ui-button-variants'
 
 Component({
   options: { virtualHost: true },
@@ -128,7 +128,9 @@ Component({
         gapClass: iconGapClass(onlyIcon, d.iconPosition),
         // ⚠️ loading 时图标换成转圈（icon 位置不变，按钮不跳）
         iconName: d.loading === true ? 'mdi:loading' : assertIconName(d.icon as string),
-        style: typeof width === 'number' && width > 0 ? 'width:' + width + 'px' : '',
+        style:
+          buttonStyle({ color: d.color }) +
+          (typeof width === 'number' && width > 0 ? ';width:' + width + 'px' : ''),
       })
     },
 

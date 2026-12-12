@@ -5,7 +5,7 @@
  *   ① preflights（uno.config.mjs）从 theme 导出基色 / 刻度变量：
  *        --colors-primary / --colors-primary-on / --spacing-2xl / --borderRadius-md …
  *        （浅色一份 + 暗色一份，自动切换）
- *   ② app.wxss 的高频 shortcut 直接给最终色：--ub-bg / --ub-fg
+ *   ② 本组件把 color 属性算成内联 --ub-bg / --ub-fg
  *      （值里留了 --btn-bg / --btn-fg 的外部覆盖口子）
  *   ③ 本文件只用 --ub-bg / --ub-fg；disabled 与 glass 用 color-mix 现算。
  *

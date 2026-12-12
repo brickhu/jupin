@@ -88,9 +88,23 @@ export interface ButtonAttrs {
 /**
  * 拼出根节点的类名。
  *
- * ⚠️ 颜色是**两个类**，缺一不可：
- *   `ub-c-*` → `--ub-bg`（基色，默认 --btn-bg）   `ub-fg-*` → `--ub-fg`（反色，默认 --btn-fg）
+ * ⚠️ 颜色不再是类：buttonStyle() 把 color 算成内联 --ub-bg / --ub-fg；
+ *    外部覆盖仍走 --btn-bg / --btn-fg（不同属性名，避免自引用）。
  */
+/**
+ * ⭐ 颜色直接算成内联变量，不再挂 ub-c-* / ub-fg-* 类：
+ *   --ub-bg = 外部 --btn-bg，否则 theme 基色
+ *   --ub-fg = 外部 --btn-fg，否则 theme 反色
+ * ⚠️ 外部覆盖必须用**另一个属性名**（--btn-*），否则会自引用成环。
+ */
+export function buttonStyle(a: Pick<ButtonAttrs, 'color'>): string {
+  const color = pickValue<BtnColor>(a.color, COLORS, LEGACY_COLOR, 'primary')
+  return (
+    '--ub-bg: var(--btn-bg, var(--colors-' + color + ')); ' +
+    '--ub-fg: var(--btn-fg, var(--colors-' + color + '-on))'
+  )
+}
+
 export function buttonClasses(a: ButtonAttrs): string {
   const variant = pickValue<Variant>(a.variant, VARIANTS, LEGACY_VARIANT, 'fill')
   const color = pickValue<BtnColor>(a.color, COLORS, LEGACY_COLOR, 'primary')
@@ -99,13 +113,11 @@ export function buttonClasses(a: ButtonAttrs): string {
   const iconPosition: IconPosition = a.iconPosition === 'end' ? 'end' : 'start'
 
   return [
-    'ub', // 基础布局；颜色由 ub-c-* / ub-fg-* 直接给
+    'ub', // 基础布局；颜色由 buttonStyle() 的内联变量给
     'ub-base', // 布局（flex / 居中 / 边框 / line-height）
     a.onlyIcon ? 'ub-square' : 'ub-tall', // 正方形 vs 内容宽 —— 二选一，绝不并存
     'ub-' + variant,
     'ub-s-' + size,
-    'ub-c-' + color,
-    'ub-fg-' + color,
     'ub-r-' + roundness,
     a.disabled ? 'ub-disabled' : '',
     a.loading ? 'ub-loading' : '',

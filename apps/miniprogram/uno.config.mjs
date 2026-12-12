@@ -294,11 +294,6 @@ export default {
   safelist: [
     'ub-base', 'ub-hover', 'ub-full',
     'ub-tall', 'ub-square',
-    // color / 反色
-    ...[
-      'primary', 'accent', 'success', 'warning', 'error',
-    ].flatMap((c) => ['ub-c-' + c, 'ub-fg-' + c]),
-    // 墨色：outline / ghost / glass 的字与边框
     // size
     ...['sm', 'md', 'lg', 'xl'].map((s) => 'ub-s-' + s),
     // roundness
