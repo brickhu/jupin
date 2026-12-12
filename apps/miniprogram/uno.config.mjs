@@ -129,6 +129,8 @@ const rawTheme = {
       sm: '8rpx',
       md: '20rpx',
       lg: '32rpx',
+      xl: '48rpx',
+      '2xl': '64rpx',
       full: '9999rpx',
     },
   }

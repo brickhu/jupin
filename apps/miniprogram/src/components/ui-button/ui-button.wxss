@@ -5,16 +5,16 @@
  *   ① preflights（uno.config.mjs）从 theme 导出基色 / 刻度变量：
  *        --colors-primary / --colors-primary-on / --spacing-2xl / --borderRadius-md …
  *        （浅色一份 + 暗色一份，自动切换）
- *   ② app.wxss 的高频 shortcut 只指定「这一档用哪个基色」：--ub-tone / --ub-on
- *   ③ 本文件解析成 --ub-bg / --ub-fg；disabled 与 glass 用 color-mix 现算，
- *      不再有 --colors-<色>-50 / -glass 这类预生成色。
+ *   ② app.wxss 的高频 shortcut 直接给最终色：--ub-bg / --ub-fg
+ *      （值里留了 --btn-bg / --btn-fg 的外部覆盖口子）
+ *   ③ 本文件只用 --ub-bg / --ub-fg；disabled 与 glass 用 color-mix 现算。
  *
  * variant：
  *   fill    : bg=--ub-bg  border=--ub-bg      text=--ub-fg
  *   outline : bg=透明      border=--ub-bg      text=--ub-bg
  *   ghost   : bg=透明      border=透明          text=--ub-bg
  *   glass   : bg=--ub-bg 20% color-mix + 模糊  text=--ub-bg
- * ⚠️ 它们**不直接读 --btn-\***：读解析层，所以 disabled 与外部覆盖都能生效。
+ * ⚠️ 外部覆盖仍走 --btn-bg / --btn-fg；disabled 按 variant 各自 color-mix。
  */
 
 /*
@@ -35,23 +35,6 @@
  * ⚠️ color-mix 属于较新的 CSS，是**明知风险仍采用**的决定（用户 2026-10 拍板换动态配色）。
  *    若哪天要退回两引擎交集，删掉后一条 + 放开禁用态的覆盖即可。
  */
-.ub {
-  --ub-bg: var(--btn-bg, var(--ub-tone));
-  --ub-fg: var(--btn-fg, var(--ub-on, var(--ub-tone)));
-}
-
-/*
- * disabled：前景与背景各自降到 50% alpha。
- * ⚠️ 直接用 color-mix 从 --ub-tone / --ub-on 算，不再经过任何中间色变量；
- *    不认 color-mix 的引擎退回基色（可见，但不会变淡）。
- */
-.ub-disabled {
-  --ub-bg: var(--ub-tone);
-  --ub-bg: color-mix(in srgb, var(--ub-tone) 50%, transparent);
-  --ub-fg: var(--ub-on, var(--ub-tone));
-  --ub-fg: color-mix(in srgb, var(--ub-on, var(--ub-tone)) 50%, transparent);
-}
-
 .ub-fill {
   background-color: var(--ub-bg);
   background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0));
@@ -95,6 +78,34 @@
   color: var(--ub-bg);
   -webkit-backdrop-filter: blur(20rpx);
   backdrop-filter: blur(20rpx);
+}
+
+.ub-disabled.ub-fill {
+  background-color: var(--ub-bg);
+  background-color: color-mix(in srgb, var(--ub-bg) 50%, transparent);
+  background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0));
+  border-color: var(--ub-bg);
+  border-color: color-mix(in srgb, var(--ub-bg) 50%, transparent);
+  color: var(--ub-fg);
+  color: color-mix(in srgb, var(--ub-fg) 50%, transparent);
+}
+.ub-disabled.ub-outline {
+  border-color: var(--ub-bg);
+  border-color: color-mix(in srgb, var(--ub-bg) 50%, transparent);
+  color: var(--ub-bg);
+  color: color-mix(in srgb, var(--ub-bg) 50%, transparent);
+}
+.ub-disabled.ub-ghost {
+  color: var(--ub-bg);
+  color: color-mix(in srgb, var(--ub-bg) 50%, transparent);
+}
+.ub-disabled.ub-glass {
+  background-color: var(--ub-bg);
+  background-color: color-mix(in srgb, var(--ub-bg) 10%, transparent);
+  border-color: var(--ub-bg);
+  border-color: color-mix(in srgb, var(--ub-bg) 10%, transparent);
+  color: var(--ub-bg);
+  color: color-mix(in srgb, var(--ub-bg) 50%, transparent);
 }
 
 .ub-spin { animation: ub-spin 0.9s linear infinite; }

@@ -19,7 +19,7 @@ function walk(dir: string, out: string[] = []): string[] {
  *
  *   ui-button 为了「外部能覆盖颜色」写了这样的回落：
  *
- *     .ub { --btn-bg: var(--btn-bg, var(--ub-tone)); }
+ *     .ub-c-primary { --ub-bg: var(--btn-bg, var(--colors-primary)); }
  *     .ub-fill { background: var(--btn-bg); }
  *
  *   看起来是"有默认值、也能被外部覆盖"的常见写法，**其实整条都失效**：
@@ -32,10 +32,10 @@ function walk(dir: string, out: string[] = []): string[] {
  *   是 `currentColor`，属于"错了但像对的"。⚠️ 构建、tsc、eslint 全都不报。
  *
  *   ⇒ 正确写法：**组件只「读」`--x`（读的时候带 fallback），永不「写」它**；
- *     默认值放在另一个名字上（`--ub-tone / --ub-on`），由使用处 `var(--x, <默认>)` 取。
+ *     默认值放在另一个名字上（`--ub-bg / --ub-fg`），由使用处 `var(--btn-*, <默认>)` 取。
  *
  * ⚠️ 为什么必须机器守着：这类错误**没有任何编译器会报**，而人工 review
- *    看到 `var(--btn-bg, var(--ub-tone))` 只会觉得"写得很规范"。
+ *    看到 `var(--btn-bg, var(--colors-primary))` 只会觉得"写得很规范"。
  */
 /**
  * ⚠️ 必须**先剥注释**再扫：本文件自己的说明里就写着那个错误示例
@@ -71,14 +71,16 @@ describe('样式 —— 自定义属性不许引用自身（会成环 ⇒ 整条
     expect(bad, '这些自定义属性引用了自身，会导致整条声明被丢弃：\n' + bad.join('\n')).toEqual([])
   })
 
-  it('组件里对外可覆盖的 --btn-* 只被读、不被声明', () => {
-    const text = stripComments(readFileSync(join(SRC, 'components/ui-button/ui-button.wxss'), 'utf-8'))
+  it('对外可覆盖的 --btn-* 只被读、不被声明', () => {
+    const app = stripComments(readFileSync(join(SRC, 'app.wxss'), 'utf-8'))
+    const ui = stripComments(readFileSync(join(SRC, 'components/ui-button/ui-button.wxss'), 'utf-8'))
 
     // 数一下 --btn-* 出现在"声明"位置的次数（`--btn-x:` 后面不是 var(--btn-x 的场景）
-    const declared = [...text.matchAll(/(^|[\s;{])--btn-[a-z]+:/g)].length
-    expect(declared, '组件不许声明 --btn-*（那会盖掉外部覆盖，且极易写成自引用环）').toBe(0)
+    const declared = [...(app + ui).matchAll(/(^|[\s;{])--btn-[a-z]+:/g)].length
+    expect(declared, '不许声明 --btn-*（那会盖掉外部覆盖，且极易写成自引用环）').toBe(0)
 
     // 反向确认：确实"读"了（否则外部覆盖那套功能是假的）
-    expect(text).toContain('var(--btn-bg,')
+    expect(app).toContain('var(--btn-bg,')
+    expect(app).toContain('var(--btn-fg,')
   })
 })
