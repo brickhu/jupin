@@ -32,16 +32,17 @@
     <stats-block
       label="能量"
       value="{{energyText}}"
+      value-class="{{energyZero ? 'opacity-50' : ''}}"
       custom-class="bg-surface-strong"
       bindtap="onOpenEnergy">
       <ui-icon wx:if="{{energyInfinite}}" class="text-[40rpx] leading-none text-energy shrink-0 mr-xs" name="mdi:infinity" />
       <image wx:else style="width:40rpx;height:40rpx" class="shrink-0 mr-xs" src="{{energyRing}}" mode="aspectFit" />
     </stats-block>
-    <stats-block label="饼干" value="{{cookiesText}}" bindtap="onOpenCookies">
-      <text class="text-[32rpx] leading-none shrink-0">🍪</text>
+    <stats-block label="饼干" value="{{cookiesText}}" value-class="{{cookiesZero ? 'opacity-50' : ''}}" bindtap="onOpenCookies">
+      <ui-icon class="text-[32rpx] leading-none shrink-0 text-surface-on" name="local:cookie" />
     </stats-block>
-    <stats-block label="连战" value="{{streakText}}" bindtap="onOpenStreak">
-      <text class="text-[32rpx] leading-none shrink-0">🔥</text>
+    <stats-block label="连战" value="{{streakText}}" value-class="{{streakZero ? 'opacity-50' : ''}}" bindtap="onOpenStreak">
+      <ui-icon class="text-[32rpx] leading-none shrink-0 text-accent" name="local:fire" />
     </stats-block>
   </view>
 
