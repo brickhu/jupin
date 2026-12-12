@@ -20,11 +20,17 @@ describe('确认结果的全屏串行弹窗', () => {
     expect(PAGE_WXML).toContain('bind:interrupt="onFlowInterrupt"')
   })
 
-  it('⭐ 连战有变化才加 fire 步骤；饼干步骤始终有', () => {
+  it('⭐ 有饼干才进全屏流程；未破前高直接 resolve', () => {
     expect(flow).toContain("'local:fire'")
     expect(flow).toContain("'local:cookie'")
+    expect(flow).toContain('if (!gotCookie) return Promise.resolve()')
     expect(flow).toContain('if (streakChanged)')
     expect(flow).toContain('flowSteps')
+  })
+
+  it('⭐ 未破前高回 browsing 后只弹 toast', () => {
+    expect(PAGE).toContain("this.toastThen('', '未破前高，继续加油！'")
+    expect(PAGE).toContain("this.toastThen('local:fire'")
   })
 
   it('⭐ 组件支持 1-N 步，最后一步才 done；带默认 slot', () => {

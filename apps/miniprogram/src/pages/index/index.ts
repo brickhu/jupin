@@ -855,10 +855,12 @@ Page({
    *    · 组件只在最后一步 emit done；resolve 后控制器才回 browsing
    */
   showConfirmFlow(res: ClaimCookiesResponse): Promise<void> {
+    const gotCookie = Number(res.claimed) > 0
+    /** ⭐ 未破前高：不弹全屏流程，直接回 browsing，由 applyConfirmResult 弹 toast */
+    if (!gotCookie) return Promise.resolve()
     const beforeDays = this.data.streakDays
     const beforeDone = this.data.streakDone
     const streakChanged = beforeDays !== res.streak.streakDays || beforeDone !== res.streak.readToday
-    const gotCookie = Number(res.claimed) > 0
     const steps: Array<Record<string, string>> = []
     if (streakChanged) {
       steps.push({
@@ -871,10 +873,10 @@ Page({
       })
     }
     steps.push({
-      icon: gotCookie ? 'local:cookie' : '',
+      icon: 'local:cookie',
       title: '饼干奖励',
-      value: gotCookie ? '+' + res.claimed + '块饼干' : '未破前高',
-      caption: gotCookie ? '已存入你的饼干罐' : '继续加油！',
+      value: '+' + res.claimed + '块饼干',
+      caption: '已存入你的饼干罐',
       tone: 'text-warning',
       button: '我知道了',
     })
@@ -925,6 +927,9 @@ Page({
     if (s.confirmApplied) return
     s.confirmApplied = true
     s.pendingConfirm = null
+    const gotCookie = Number(res.claimed) > 0
+    const streakChanged =
+      this.data.streakDays !== res.streak.streakDays || this.data.streakDone !== res.streak.readToday
     this.setData({ flowVisible: false })
     me.applyCookieBalance(res.cookies.balance)
     me.applyStreakView(res.streak)
@@ -933,6 +938,17 @@ Page({
     void refreshMe()
       .then(() => this.syncNav())
       .catch(() => {})
+    /**
+     * ⭐ 未破前高：没有全屏流程，回 browsing 之后只弹 toast。
+     *    连战如果真有变化，再串行补一条 fire toast。
+     */
+    if (!gotCookie) {
+      this.toastThen('', '未破前高，继续加油！', () => {
+        if (streakChanged) {
+          this.toastThen('local:fire', '连战' + Math.max(1, res.streak.streakDays) + '天')
+        }
+      })
+    }
   },
 
   /**
