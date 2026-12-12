@@ -118,10 +118,10 @@
       </view>
 
       <view class="flex flex-col">
-        <!-- ⭐ 12 个共鸣分类：3 列卡片（固定 emoji，不显示 count） -->
-        <view class="flex flex-wrap gap-[24rpx]">
+        <!-- ⭐ 12 个共鸣分类：3 列 grid，灰块自动排满单元格（固定 emoji，不显示 count） -->
+        <view class="grid grid-cols-3 gap-[24rpx]">
           <view wx:for="{{cats}}" wx:key="tag" wx:for-item="c"
-                class="w-[calc((100%_-_40rpx)/3)] box-border flex flex-col items-center justify-center gap-xs py-[24rpx] rounded-md bg-surface {{category === c.tag ? 'shadow-[inset_0_0_0_2rpx_var(--colors-accent)]' : ''}}"
+                class="box-border flex flex-col items-center justify-center gap-xs py-[24rpx] rounded-md bg-surface {{category === c.tag ? 'shadow-[inset_0_0_0_2rpx_var(--colors-accent)]' : ''}}"
                 data-tag="{{c.tag}}" bindtap="onPickCategory">
             <text class="text-[length:56rpx] leading-[1.15]">{{c.emoji}}</text>
             <text class="text-sm {{category === c.tag ? 'text-accent font-semibold' : 'text-page-on'}}">{{c.tag}}</text>
