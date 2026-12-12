@@ -51,23 +51,13 @@
       <view wx:else class="relative h-screen box-border flex flex-col overflow-hidden transition-[background-color,color] duration-[280ms] {{phase !== 'idle' ? 'transition-none' : ''}}"
             style="background:var(--colors-page);color:var(--colors-page-on);padding-top:{{navTop}}px"
             bindtap="onSlideTap">
-        <!-- ⭐ 封面背景：撑满全屏、横向居中；出现/消失走 opacity 0 ↔ 100 -->
-        <!--
-          ⭐ 当前屏 + 前后各一屏都挂着图：swiper 过渡时旧屏的图不能先卸载，
-             否则会出现"句子已经出来、整屏白一下"的闪白。
-        -->
-        <!-- ⭐ 缩放放在外层 wrapper：图片自身的 blur/saturate 只渲染一次，
-             避免每帧 transform 时重新做滤镜导致卡顿 -->
-        <view wx:if="{{item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}"
-              class="sl-cover-scale"
-              style="transform:scale({{index === cur ? coverScale : 1}})">
-          <image class="sl-cover {{phase === 'idle' ? 'sl-cover-on' : ''}}"
-                 style="filter:saturate(40%) blur({{coverBlur}}px)"
-                 src="{{item.coverUrl}}" mode="aspectFill" />
-        </view>
-        <!-- ⭐ 全屏渐变遮罩：和图片一样拉满，phase 只控制 opacity -->
-        <view wx:if="{{item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}"
-              class="sl-cover-shade {{phase === 'idle' ? 'sl-cover-shade-on' : ''}}"></view>
+        <!-- ⭐ 封面：图片 + 遮盖（内部两层：80% page 色 + 上下 100% page 色渐变） -->
+        <sentence-cover
+          wx:if="{{item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}"
+          src="{{item.coverUrl}}"
+          show="{{phase === 'idle'}}"
+          scale="{{coverScale}}"
+          blur="{{coverBlur}}" />
         <!-- ⭐ 这一屏的数据还没齐（等外部 state='browsing'）⇒ 居中转圈 -->
         <view wx:if="{{item.loading || index !== cur}}" class="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center">
           <!-- -- 给改代码的人 -- 数据加载失败：中间「加载失败 + 重试」，此时滑屏已放开 -->

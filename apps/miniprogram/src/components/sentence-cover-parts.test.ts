@@ -1,0 +1,29 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+const DIR = fileURLToPath(new URL('./', import.meta.url))
+const read = (p: string) => readFileSync(DIR + p, 'utf-8')
+const TS = read('sentence-cover/sentence-cover.ts')
+const WXML = read('sentence-cover/sentence-cover.wxml')
+
+describe('sentence-cover', () => {
+  it('⭐ 两个视觉元素：图片 + 遮盖', () => {
+    expect(WXML).toContain('<image')
+    expect(WXML).toContain('bg-page')
+    expect(WXML).toContain('linear-gradient(180deg,var(--colors-page) 0%')
+    expect(WXML).toContain('opacity:0.8')
+  })
+
+  it('⭐ 只受控于 show / scale / blur，不判断 phase', () => {
+    expect(TS).toContain('show: { type: Boolean')
+    expect(TS).toContain('scale: { type: Number')
+    expect(TS).toContain('blur: { type: Number')
+    expect(TS).not.toContain('phase ===')
+  })
+
+  it('⭐ 纯工具类 + virtualHost，无 WXSS', () => {
+    expect(TS).toContain('virtualHost: true')
+    expect(existsSync(DIR + 'sentence-cover/sentence-cover.wxss')).toBe(false)
+  })
+})
