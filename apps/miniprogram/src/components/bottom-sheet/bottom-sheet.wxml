@@ -4,7 +4,14 @@
      面板自己也要 catch —— 手指落在面板上时根本不经过遮罩。
   ⚠️ 抓手：点一下收起；按住往下拖过阈值也收起。
 -->
-<view class="fixed left-0 top-0 right-0 bottom-0 z-[200]" wx:if="{{mounted}}">
+<!--
+  ⭐ Skyline：整个抽屉挂到 root-portal，脱离页面祖先的 transform / 层叠上下文。
+  ⚠️ Skyline 的 z-index 只对兄弟节点生效；不脱离出去时，fixed 遮罩会被页面容器压住。
+  ⚠️ root-portal 在 WebView 同样支持（基础库 2.25.2+），所以不必分渲染器写两份。
+  ⚠️ root-portal 子树里要显式 pointer-events-auto，否则部分基础库上点不到。
+-->
+<root-portal>
+  <view class="fixed left-0 top-0 right-0 bottom-0 z-[200] pointer-events-auto" wx:if="{{mounted}}">
   <view class="absolute left-0 top-0 right-0 bottom-0 bg-[rgba(0,0,0,0.45)] transition-opacity duration-200 ease-out {{entered ? 'opacity-100' : 'opacity-0'}}" bindtap="onMaskTap" catchtouchmove="noop"></view>
 
   <view class="bs-safe absolute left-0 right-0 bottom-0 z-[1] max-h-[78vh] box-border flex flex-col bg-page rounded-t-lg px-xl transition-transform duration-[220ms] ease-out {{entered ? 'translate-y-0' : 'translate-y-full'}}" style="{{panelStyle}}{{topStyle}}{{topStyle ? '' : 'max-height:' + maxHeight}}" catchtap="noop" catchtouchmove="noop">
@@ -16,4 +23,5 @@
     </view>
     <slot />
   </view>
-</view>
+  </view>
+</root-portal>

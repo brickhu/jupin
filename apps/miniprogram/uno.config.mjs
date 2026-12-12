@@ -106,6 +106,7 @@ const rawTheme = {
       none: '0rpx',
       xs: '8rpx',
       sm: '16rpx',
+      base: '24rpx',
       md: '32rpx',
       lg: '48rpx',
       xl: '64rpx',

@@ -41,6 +41,12 @@ describe('用户面板 / 导航栏：颜色全部走 token 原子类', () => {
     }
   })
 
+  it('⭐ bottom-sheet 用 root-portal 脱离页面层叠（Skyline）', () => {
+    const sheet = SRC.find((x) => x.f === 'bottom-sheet/bottom-sheet.wxml')?.code ?? ''
+    expect(sheet).toContain('<root-portal>')
+    expect(sheet).toContain('pointer-events-auto')
+  })
+
   it('⭐⭐ 必须真的用上 page / page.on（用户点名要的两个）', () => {
     /* 底色在 nav-bar / bottom-sheet、文字在 nav-bar / user-sheet —— 按**整体**校验 */
     const combined = SRC.map((x) => x.code).join('\n')
