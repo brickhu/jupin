@@ -13,8 +13,6 @@ Component({
     /** 右侧灰色小字：数量 / 状态（空则不显示） */
     label: { type: String, value: '' },
     disabled: { type: Boolean, value: false },
-    /** 最后一条不画下边框 */
-    last: { type: Boolean, value: false },
   },
   methods: {
     onTap() {

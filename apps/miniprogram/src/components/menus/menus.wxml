@@ -6,5 +6,4 @@
   text="{{item.text}}"
   label="{{item.label}}"
   disabled="{{item.disabled}}"
-  last="{{index === menus.length - 1}}"
   bind:tap-item="onTapItem" />

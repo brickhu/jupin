@@ -18,6 +18,7 @@ describe('menus / menu-item', () => {
     expect(ITEM_WXML).toContain('name="{{icon}}"')
     expect(ITEM_WXML).toContain('{{text}}')
     expect(ITEM_WXML).toContain('{{label}}')
+    expect(ITEM_WXML).toContain('last__border-b-0')
   })
 
   it('⭐ 菜单组只渲染数组并向上转发 select', () => {
