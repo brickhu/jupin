@@ -54,7 +54,7 @@
           -->
           <view wx:if="{{streakDays > 0}}" class="flex items-center gap-[6rpx] ml-xs text-24rpx text-page-on whitespace-nowrap">
             <ui-icon name="local:fire" class="w-[26rpx] h-[26rpx] text-28rpx flex-none {{streakDone ? 'text-accent-strong' : 'text-page-on opacity-40'}}" />
-            <text class="leading-none">{{streakDays}}</text>
+            <text class="leading-none">{{streakText}}</text>
           </view>
         </block>
         <view wx:elif="{{sessionUnknown}}" class="flex items-center justify-center h-60 px-[24rpx] rounded-full bg-page border-2 border-solid border-current text-page-on box-border text-24rpx font-medium" style="{{loginStyle}}">{{joinBusy ? '连接中' : '重新连接'}}</view>

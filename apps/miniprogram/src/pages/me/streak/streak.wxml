@@ -15,9 +15,9 @@
   <!-- ── ① 统计 ─────────────────────────────────────────────── -->
   <view class="card p-[40rpx] flex items-center">
     <view class="flex-1">
-      <text class="text-72rpx font-bold text-page-on leading-[1]">{{streakDays}}</text>
+      <text class="text-72rpx font-bold text-page-on leading-[1]">{{streakText}}</text>
       <text class="text-24rpx text-page-on/50 block mt-sm">连续战斗</text>
-      <text class="text-22rpx text-page-on/50 block mt-xs">历史最长 {{streakBest}} 天</text>
+      <text class="text-22rpx text-page-on/50 block mt-xs">历史最长 {{streakBestText}}</text>
     </view>
     <text class="text-120rpx leading-[1]">🔥</text>
   </view>

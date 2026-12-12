@@ -37,8 +37,8 @@
       icon="{{energyInfinite ? 'mdi:infinity' : ''}}"
       icon-class="text-energy"
       bindtap="onOpenEnergy" />
-    <stats-block label="饼干" value="{{cookies.balance}}块" emoji="🍪" bindtap="onOpenCookies" />
-    <stats-block label="连战" value="{{streakDays}}天" emoji="🔥" bindtap="onOpenStreak" />
+    <stats-block label="饼干" value="{{cookiesText}}" emoji="🍪" bindtap="onOpenCookies" />
+    <stats-block label="连战" value="{{streakText}}" emoji="🔥" bindtap="onOpenStreak" />
   </view>
 
   <!-- ⭐ 菜单：入口 + 右侧数字（数字为 undefined 时不显示） -->

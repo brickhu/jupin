@@ -9,7 +9,7 @@
   <view class="bg-surface rounded-3 p-[40rpx]">
     <text class="text-26rpx text-page-on/50">余额</text>
     <view class="flex items-center justify-between mt-xs">
-      <text class="text-80rpx font-bold text-page-on leading-[1]">{{balance}}</text>
+      <text class="text-80rpx font-bold text-page-on leading-[1]">{{balanceText}}</text>
       <text class="text-88rpx leading-[1]">🍪</text>
     </view>
     <view class="h-[2rpx] bg-surface-strong mt-md"></view>

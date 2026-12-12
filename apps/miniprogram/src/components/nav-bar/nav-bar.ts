@@ -6,6 +6,7 @@ import { refreshMe, retryAuth } from '../../lib/auth'
 import { openJoinPage } from '../../lib/join'
 import { getNavMetrics, navSolidFrom } from '../../lib/nav'
 import * as me from '../../lib/store'
+import { streakDaysText } from '../../lib/number-format'
 
 /** 首页路径 —— 回首页 / 返回失败时的兜底，只在这里写一次 */
 const HOME_URL = '/pages/index/index'
@@ -94,7 +95,13 @@ Component({
      * ⭐ 连胜天数（用户 2026-12-06：图标 + 数字，不再拼 emoji）
      * ⚠️ 与 `streakDone` 一起用：天数决定显不显示，done 决定图标颜色。
      */
-    streakDays: { type: Number, value: 0 },
+    streakDays: {
+      type: Number,
+      value: 0,
+      observer(v: number) {
+        this.setData({ streakText: streakDaysText(v) })
+      },
+    },
     /** 今天是否已经参与过（= StreakView.readToday）⇒ 决定火焰是灰还是彩 */
     streakDone: { type: Boolean, value: false },
     /** 标题后面要不要画下拉箭头（点了抛 `titleTap`）——首页切分类用 */
@@ -160,6 +167,8 @@ Component({
     leftMode: 'back' as 'avatar' | 'home' | 'back',
     /** 已加入 = 有账号（见 store 的 hasJoined）—— 还没加入时这一格画的是「加入」按钮 */
     joined: false,
+    /** 连战天数的展示文案（365 天以上折成 N年M天） */
+    streakText: '0天',
     /**
      * ⭐ 身份还没解析完（启动登录中）—— 这时左侧画 spinner，而不是「加入」。
      * ⚠️ 「还没问到」和「问到了但没有账号」是两件事，见 store 的 SessionState。

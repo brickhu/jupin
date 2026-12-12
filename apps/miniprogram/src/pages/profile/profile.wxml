@@ -58,8 +58,7 @@
       <view class="flex items-center">
         <view class="flex-1 text-center">
           <view class="flex items-baseline justify-center">
-            <text class="text-40rpx font-bold text-page-on">{{streakDays}}</text>
-            <text class="text-24rpx text-page-on/50 ml-xs">天</text>
+            <text class="text-40rpx font-bold text-page-on">{{streakText}}</text>
           </view>
           <text class="text-22rpx text-page-on/50 block mt-[12rpx]">连续天数</text>
         </view>

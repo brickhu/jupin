@@ -5,6 +5,7 @@ import type { CookieLedgerItem } from '@jushuo/shared'
 import { fetchCookies } from '../../../lib/api/client'
 import { navPadTop, notifyNavScroll } from '../../../lib/nav'
 import { agoText } from '../../../lib/time'
+import { compactNumber } from '../../../lib/number-format'
 
 /**
  * ⭐ 「我的饼干」—— **余额卡 + 流水**。
@@ -85,6 +86,8 @@ Page({
 
     /** 可用（可花）—— 卡上那个大数字 */
     balance: 0,
+    /** 格式化后的余额（1.1k / 100k / 1m） */
+    balanceText: '0',
     /** 累计获得（只增）—— 卡上那行小字。⚠️ 它永远不会变小 */
     total: 0,
     /** 40 块换 1 点 —— 从 shared 拿，端侧不写死 */
@@ -127,6 +130,7 @@ Page({
       this.setData({
         loading: false,
         balance: res.cookies.balance,
+        balanceText: compactNumber(res.cookies.balance),
         total: res.cookies.total,
         rows: res.items.map(toRow),
         hasMore: res.nextBefore !== null,

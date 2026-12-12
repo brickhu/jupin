@@ -15,6 +15,7 @@ import {
 } from '../../lib/challenges'
 import * as me from '../../lib/store'
 import { energyDisplay } from '@jushuo/shared'
+import { compactNumber, streakDaysText } from '../../lib/number-format'
 
 import { ringDataUri } from '../../lib/ring'
 
@@ -117,6 +118,10 @@ Component({
     noticeCount: 0,
     /** ⭐ 能量主文案：无限期固定 100%，否则「80%」 */
     energyText: '0%',
+    /** 饼干余额（1.1k / 100k / 1m） */
+    cookiesText: '0块',
+    /** 连战天数（1年N天） */
+    streakText: '0天',
     /** ⭐ 无限能量生效期：右侧圆环换成 ∞（小面板不显示截止日） */
     energyInfinite: false,
     /** 能量环（SVG data URI）：黑色环一直能渲染，这里只是把颜色换成紫色 */
@@ -157,6 +162,8 @@ Component({
         energyText: display.infinite ? '100%' : display.text,
         energyInfinite: display.infinite,
         cookies: p?.cookies ?? { total: 0, balance: 0 },
+        cookiesText: compactNumber(p?.cookies?.balance ?? 0) + '块',
+        streakText: streakDaysText(p?.streak?.streakDays ?? 0),
         challengedCount: p?.challengedCount ?? 0,
         challengedRounds: p?.challengedRounds ?? 0,
         streakDays: p?.streak?.streakDays ?? 0,

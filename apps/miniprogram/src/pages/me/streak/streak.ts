@@ -7,6 +7,7 @@ import { getState } from '../../../lib/store'
 import { syncStreak } from '../../../lib/streak-sync'
 import { NO_MAKEUP, makeupViewOf } from '../../../lib/makeup-view'
 import { navPadTop, notifyNavScroll } from '../../../lib/nav'
+import { streakDaysText } from '../../../lib/number-format'
 
 /**
  * ⭐ 「连战记录」—— 一个月一张日历（哪天读了）+ **断档时的补签入口**。
@@ -77,7 +78,9 @@ Page({
     canNext: false,
 
     streakDays: 0,
+    streakText: '0天',
     streakBest: 0,
+    streakBestText: '0天',
     cells: [] as Cell[],
 
     /** ⭐ 补签区（判断全在 makeupViewOf 里做，WXML 只画） */
@@ -116,7 +119,9 @@ Page({
         // ⚠️ 「下一月」的上限是**今天所在的月**：翻到未来只会看到一屏空格子
         canNext: data.month < data.today.slice(0, 7),
         streakDays: data.streakDays,
+        streakText: streakDaysText(data.streakDays),
         streakBest: data.streakBest,
+        streakBestText: streakDaysText(data.streakBest),
         cells: buildCells(data),
         /**
          * ⚠️ 能量取全局 store 那份（补签要显示"还差几点"）。

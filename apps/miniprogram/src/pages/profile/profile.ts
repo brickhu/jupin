@@ -1,4 +1,5 @@
 import { energyDisplay } from '@jushuo/shared'
+import { compactNumber, streakDaysText } from '../../lib/number-format'
 import type { CookieView, UserProfileResponse } from '@jushuo/shared'
 
 import { fetchUserProfile } from '../../lib/api/client'
@@ -54,14 +55,14 @@ function toCookieRows(cookies: CookieView | undefined): CookieRow[] {
       key: 'total',
       icon: '🍪',
       name: '累计获得',
-      value: String(c.total),
+      value: compactNumber(c.total),
       blurb: '读一句并确认成绩就赚一次，**只增不减** —— 它是你的进步线（花饼干不会让它变小）',
     },
     {
       key: 'balance',
       icon: '🥛',
       name: '可用饼干',
-      value: String(c.balance),
+      value: compactNumber(c.balance),
       blurb: '40 块换 1 点能量（吃饼干补充能量）；补签也走能量',
     },
   ]
@@ -86,6 +87,7 @@ Page({
     /** ⭐ 能量那一行的完整文案（♾️ 或百分比 + 截止日），端侧不在 WXML 里拼 */
     energyLine: '',
     streakDays: 0,
+    streakText: '0天',
     conqueredCount: 0,
     rounds: 0,
     cookieRows: [] as CookieRow[],
@@ -167,6 +169,7 @@ Page({
       isMe: self?.id === p.id,
       energyLine: d.infinite ? '⚡ 能量 ♾️（' + d.endText + '）' : '⚡ 能量 ' + d.text,
       streakDays: p.streakDays,
+      streakText: streakDaysText(p.streakDays),
       conqueredCount: p.conqueredCount,
       rounds: p.challengedRounds,
       cookieRows: toCookieRows(p.cookies),
