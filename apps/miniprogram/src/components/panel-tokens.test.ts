@@ -23,7 +23,7 @@ const read = (p: string) => strip(readFileSync(new URL(p, import.meta.url), 'utf
  *
  * ⚠️ 这三个组件现在都改成**原子类**了（nav-bar / user-sheet / bottom-sheet）——
  *    颜色由 `bg-page` / `text-page-on` 这类 token 类生成，不再有手写 WXSS 色值。
- *    所以守门从「读 WXSS 的 var(--tk-*)」改成「读 WXML 的 token 类」。
+ *    所以守门从「读 WXSS 的 var(--colors-*)」改成「读 WXML 的 token 类」。
  * ⚠️ 写死的色值不会跟着深色反向：底色写死 #ffffff，深色下就是一张白纸贴在暗背景上。
  */
 const FILES = [

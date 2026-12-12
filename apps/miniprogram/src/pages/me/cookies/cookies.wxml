@@ -1,4 +1,4 @@
-<view class="px-[calc(var(--tk-space-md)_+_var(--tk-space-xs))] pb-[60rpx] bg-page min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
+<view class="px-[calc(var(--spacing-md)_+_var(--spacing-xs))] pb-[60rpx] bg-page min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
 
   <!-- ⭐ 启动遮罩：身份解析完成前整页盖住（见 components/boot-overlay） -->
   <boot-overlay />
@@ -6,23 +6,23 @@
 
   <!-- ── ① 余额卡（设计稿 pages/cookies/index）──────────────────
        上：余额 + 🍪；中间一条分隔线；下：说明 + 帮助图标 -->
-  <view class="bg-surface rounded-3 p-[calc(var(--tk-space-md)_+_var(--tk-space-xs))]">
+  <view class="bg-surface rounded-3 p-[calc(var(--spacing-md)_+_var(--spacing-xs))]">
     <text class="text-26rpx text-page-on_50">余额</text>
     <view class="flex items-center justify-between mt-xs">
       <text class="text-80rpx font-bold text-page-on leading-[1]">{{balance}}</text>
       <text class="text-88rpx leading-[1]">🍪</text>
     </view>
     <view class="h-[2rpx] bg-surface-strong mt-md"></view>
-    <view class="flex items-center gap-sm mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">
+    <view class="flex items-center gap-sm mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">
       <text class="text-26rpx text-page-on_50 flex-1 leading-[1.6]">饼干通过朗读句子获得，可用于连胜补签，能量补给。</text>
       <ui-icon class="text-40rpx text-page-on_65 shrink-0" name="local:info" />
     </view>
   </view>
 
   <!-- ── ② 流水（设计稿：无卡片容器，列表直接铺在页面上）───── -->
-  <text class="block text-30rpx text-page-on_50 mt-[calc(var(--tk-space-lg)_+_var(--tk-space-xs))] mb-sm">流水</text>
+  <text class="block text-30rpx text-page-on_50 mt-[calc(var(--spacing-lg)_+_var(--spacing-xs))] mb-sm">流水</text>
 
-  <view class="flex items-start justify-between py-[calc(var(--tk-space-md)_+_var(--tk-space-xs))] border-b-[1rpx] border-b-solid border-b-surface-strong" wx:for="{{rows}}" wx:key="id">
+  <view class="flex items-start justify-between py-[calc(var(--spacing-md)_+_var(--spacing-xs))] border-b-[1rpx] border-b-solid border-b-surface-strong" wx:for="{{rows}}" wx:key="id">
     <view class="flex-1 min-w-0">
       <text class="text-32rpx text-page-on">{{item.label}}</text>
       <text class="text-26rpx text-page-on_50 block mt-xs">{{item.timeText}}</text>
@@ -45,7 +45,7 @@
   </view>
 
   <!-- ── 连不上 ────────────────────────────────────────────── -->
-  <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-1 p-[calc(var(--tk-space-sm)_+_var(--tk-space-xs)/2)] mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]" wx:if="{{error}}">
+  <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-1 p-[calc(var(--spacing-sm)_+_var(--spacing-xs)/2)] mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))]" wx:if="{{error}}">
     <text class="text-24rpx text-error leading-[1.6]">{{error}}</text>
     <text class="text-24rpx text-accent ml-sm" bindtap="onRetry">重试</text>
   </view>

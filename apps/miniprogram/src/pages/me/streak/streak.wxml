@@ -6,14 +6,14 @@
      顺序是「我走到哪了 → 怎么走到这的 → 还有什么没拿」，别调。
   ⚠️ 日历排版要的三个数全来自服务端（见 streak.ts 的说明），这里只负责画。
 -->
-<view class="px-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] pb-[60rpx] bg-page min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
+<view class="px-[calc(var(--spacing-sm)_+_var(--spacing-xs))] pb-[60rpx] bg-page min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
 
   <!-- ⭐ 启动遮罩：身份解析完成前整页盖住（见 components/boot-overlay） -->
   <boot-overlay />
   <nav-bar id="nav" title="连战记录" />
 
   <!-- ── ① 统计 ─────────────────────────────────────────────── -->
-  <view class="card p-[calc(var(--tk-space-md)_+_var(--tk-space-xs))] flex items-center">
+  <view class="card p-[calc(var(--spacing-md)_+_var(--spacing-xs))] flex items-center">
     <view class="flex-1">
       <text class="text-72rpx font-bold text-page-on leading-[1]">{{streakDays}}</text>
       <text class="text-24rpx text-page-on_50 block mt-sm">连续战斗</text>
@@ -27,15 +27,15 @@
           就是"我还能不能接上"，而不是先看一整个月的格子。
        ⚠️ 四种状态由 makeupViewOf 在 TS 里判好（WXML 不做判断）：
           能补 / 今天已读 / 断太久 / 整块不出现。 -->
-  <view class="card p-md mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] border-warning" wx:if="{{makeupView.kind === 'ready'}}">
+  <view class="card p-md mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] border-warning" wx:if="{{makeupView.kind === 'ready'}}">
     <view class="flex items-center">
       <text class="text-32rpx">🩹</text>
       <text class="text-30rpx font-semibold text-page-on ml-sm flex-1">{{makeupView.title}}</text>
     </view>
     <text class="text-24rpx text-page-on_85 block mt-sm leading-[1.6]">{{makeupView.note}}</text>
-    <text class="text-24rpx text-error block mt-[calc(var(--tk-space-xs)_+_var(--tk-space-xs)/2)] leading-[1.6]" wx:if="{{makeupView.short}}">{{makeupView.short}}</text>
+    <text class="text-24rpx text-error block mt-[calc(var(--spacing-xs)_+_var(--spacing-xs)/2)] leading-[1.6]" wx:if="{{makeupView.short}}">{{makeupView.short}}</text>
 
-    <view class="mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] text-center py-[22rpx] rounded-full text-28rpx font-medium {{makeupView.canPress ? 'bg-accent text-white' : 'bg-surface-strong text-page-on_50'}}"
+    <view class="mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] text-center py-[22rpx] rounded-full text-28rpx font-medium {{makeupView.canPress ? 'bg-accent text-white' : 'bg-surface-strong text-page-on_50'}}"
           bindtap="onMakeUp" hover-class="{{makeupView.canPress ? 'active__opacity-60' : ''}}">
       {{makingUp ? '补签中…' : makeupView.button}}
     </view>
@@ -45,7 +45,7 @@
   </view>
 
   <!-- ⚠️ 断太久 ⇒ **不报失败**：说成"重新开始"，并提历史最长还在 -->
-  <view class="card p-md mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]" wx:elif="{{makeupView.kind === 'too-long'}}">
+  <view class="card p-md mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))]" wx:elif="{{makeupView.kind === 'too-long'}}">
     <view class="flex items-center">
       <text class="text-32rpx">🌱</text>
       <text class="text-28rpx font-medium text-page-on ml-sm flex-1">{{makeupView.title}}</text>
@@ -54,18 +54,18 @@
   </view>
 
   <!-- 今天已经读过：说明"补签要在读之前做"，别让他反复点 -->
-  <view class="card p-md mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]" wx:elif="{{makeupView.kind === 'read-today'}}">
+  <view class="card p-md mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))]" wx:elif="{{makeupView.kind === 'read-today'}}">
     <text class="text-26rpx text-page-on_65 leading-[1.6]">{{makeupView.title}} —— {{makeupView.note}}</text>
   </view>
 
   <!-- ── ② 连战日历 ─────────────────────────────────────────── -->
-  <view class="card p-md mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">
+  <view class="card p-md mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">
     <view class="flex items-center">
-      <view class="px-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] py-sm" bindtap="onPrev" hover-class="active__opacity-60">
+      <view class="px-[calc(var(--spacing-sm)_+_var(--spacing-xs))] py-sm" bindtap="onPrev" hover-class="active__opacity-60">
         <ui-icon class="text-40rpx text-page-on_65" name="mdi:chevron-left" />
       </view>
       <text class="flex-1 text-center text-28rpx font-medium text-page-on">{{monthText}}</text>
-      <view class="px-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] py-sm {{canNext ? '' : 'opacity-30'}}" bindtap="onNext" hover-class="{{canNext ? 'active__opacity-60' : ''}}">
+      <view class="px-[calc(var(--spacing-sm)_+_var(--spacing-xs))] py-sm {{canNext ? '' : 'opacity-30'}}" bindtap="onNext" hover-class="{{canNext ? 'active__opacity-60' : ''}}">
         <ui-icon class="text-40rpx text-page-on_65" name="mdi:chevron-right" />
       </view>
     </view>
@@ -84,7 +84,7 @@
     <!-- 格子：7 列自动换行。⚠️ 类是拼出来的，见 wxss 里的说明 -->
     <view class="flex flex-wrap mt-xs">
       <view class="w-[14.28%] flex items-center justify-center py-[6rpx] box-border" wx:for="{{cells}}" wx:key="key">
-        <view class="w-64 h-64 rounded-sm flex items-center justify-center text-[#C8C8CC] {{item.kind === 'read' ? 'bg-[#FDE68A] text-[#78350F] font-semibold' : ''}} {{item.isToday ? 'shadow-[0_0_0_3rpx_var(--tk-accent)]' : ''}}">
+        <view class="w-64 h-64 rounded-sm flex items-center justify-center text-[#C8C8CC] {{item.kind === 'read' ? 'bg-[#FDE68A] text-[#78350F] font-semibold' : ''}} {{item.isToday ? 'shadow-[0_0_0_3rpx_var(--colors-accent)]' : ''}}">
           <text class="text-24rpx">{{item.day}}</text>
         </view>
       </view>
@@ -92,14 +92,14 @@
 
     <!-- 图例 —— ⚠️ 色块用 streak.wxss 里的类，不是 uno 工具类：
          日历的黄/蓝是这一页专有的，uno theme 里没有这两个色板（见 wxss 顶部说明） -->
-    <view class="flex items-center mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] pt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] border-t-[1rpx] border-t-solid border-t-surface-strong">
+    <view class="flex items-center mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] pt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] border-t-[1rpx] border-t-solid border-t-surface-strong">
       <view class="w-24 h-24 rounded-sm bg-[#FDE68A]"></view>
       <text class="text-22rpx text-page-on_50 ml-sm">连战</text>
     </view>
   </view>
 
   <!-- ── 连不上 ────────────────────────────────────────────── -->
-  <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-1 p-[calc(var(--tk-space-sm)_+_var(--tk-space-xs)/2)] mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]" wx:if="{{error}}">
+  <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-1 p-[calc(var(--spacing-sm)_+_var(--spacing-xs)/2)] mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))]" wx:if="{{error}}">
     <text class="text-24rpx text-error leading-[1.6]">{{error}}</text>
     <text class="text-24rpx text-accent ml-sm" bindtap="onRetry">重试</text>
   </view>

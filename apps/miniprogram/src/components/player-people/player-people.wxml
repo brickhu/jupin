@@ -12,7 +12,7 @@
         ⭐ 叠放顺序：**第一个头像在最上面**（用户 2026-12-08）。
         DOM 里后面的兄弟会盖住前面的，所以按 j 递减给 z-index：第 0 个拿到最大的层级。
       -->
-      <view class="z-0 relative box-border w-32 h-32 flex-none rounded-full -ml-[var(--tk-space-sm)] border-2 border-solid border-[rgba(255,255,255,0.35)] overflow-hidden bg-[rgba(255,255,255,0.08)] first__ml-0"
+      <view class="z-0 relative box-border w-32 h-32 flex-none rounded-full -ml-[var(--spacing-sm)] border-2 border-solid border-[rgba(255,255,255,0.35)] overflow-hidden bg-[rgba(255,255,255,0.08)] first__ml-0"
             style="z-index:{{avaItems.length - j}}">
         <view class="absolute left-0 top-0 w-full h-full rounded-[inherit] opacity-20">
           <view class="w-full h-full rounded-[inherit] bg-current animate-pulse"></view>
@@ -22,6 +22,6 @@
       </view>
     </block>
   </view>
-  <text class="text-[length:var(--tk-font-xs)] opacity-60">{{peopleText}}</text>
-  <ui-icon class="text-[length:var(--tk-font-xs)] opacity-50" name="mdi:chevron-right" />
+  <text class="text-[length:var(--fontSize-xs)] opacity-60">{{peopleText}}</text>
+  <ui-icon class="text-[length:var(--fontSize-xs)] opacity-50" name="mdi:chevron-right" />
 </view>

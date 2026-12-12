@@ -88,20 +88,20 @@ describe('生成的 WXSS 满足小程序约束', () => {
 
   it('间距/字号/圆角：组件直接用变量或 calc，不再有数字刻度', async () => {
     const { css } = await gen(
-      '<view class="p-$tk-space-md gap-$tk-space-sm mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] text-[calc(var(--tk-font-xl)_+_var(--tk-space-xs))] rounded-[calc(var(--tk-radius-md)_*_2)]">',
+      '<view class="p-md gap-sm mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] text-[length:calc(var(--fontSize-xl)_+_var(--spacing-xs))] rounded-[calc(var(--borderRadius-md)_*_2)]">',
     )
-    // 基础刻度（用户的变量）
-    expect(css).toContain('--tk-space-xs:8rpx')
-    expect(css).toContain('--tk-space-sm:16rpx')
-    expect(css).toContain('--tk-space-md:32rpx')
-    // 组件直接引用变量 / calc
-    expect(css).toContain('padding:var(--tk-space-md)')
-    expect(css).toContain('gap:var(--tk-space-sm)')
-    expect(css).toContain('margin-top:calc(var(--tk-space-sm) + var(--tk-space-xs))')
-    expect(css).toContain('font-size:calc(var(--tk-font-xl) + var(--tk-space-xs))')
-    expect(css).toContain('border-radius:calc(var(--tk-radius-md) * 2)')
+    // 基础刻度（theme 变量）
+    expect(css).toContain('--spacing-xs:8rpx')
+    expect(css).toContain('--spacing-sm:16rpx')
+    expect(css).toContain('--spacing-md:32rpx')
+    // 精确键直接出 rpx；派生值显式引用变量
+    expect(css).toContain('padding:32rpx')
+    expect(css).toContain('gap:16rpx')
+    expect(css).toContain('margin-top:calc(var(--spacing-sm) + var(--spacing-xs))')
+    expect(css).toContain('font-size:calc(var(--fontSize-xl) + var(--spacing-xs))')
+    expect(css).toContain('border-radius:calc(var(--borderRadius-md) * 2)')
     // 不再有数字刻度
-    expect(css).not.toContain('--tk-space-3:')
+    expect(css).not.toContain('--spacing-3:')
   })
 
   it('没用到的类不产出（按需生成）', async () => {

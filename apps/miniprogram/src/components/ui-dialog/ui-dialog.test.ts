@@ -190,7 +190,7 @@ describe('ui-dialog 的尺寸 / 间距 / 动画 —— 与需求逐条对齐', (
     expect(read('ui-dialog.wxml')).toMatch(/240px/)
   })
 
-  it('⭐ 槽位间距只有一个来源：--tk-space-md（需求里的 gap = space.md）', () => {
+  it('⭐ 槽位间距只有一个来源：--spacing-md（需求里的 gap = space.md）', () => {
     expect(WXML).toContain('gap-md')
   })
 

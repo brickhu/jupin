@@ -3,11 +3,11 @@
  *
  * 色值是**三层**：
  *   ① preflights（uno.config.mjs）从 theme 导出基色 / 刻度变量：
- *        --tk-primary / --tk-primary-on / --tk-space-2xl / --tk-radius-md …
+ *        --colors-primary / --colors-primary-on / --spacing-2xl / --borderRadius-md …
  *        （浅色一份 + 暗色一份，自动切换）
- *   ② app.wxss 的高频 shortcut 只指定「这一档用哪个基色」：--tk-color / --tk-on
+ *   ② app.wxss 的高频 shortcut 只指定「这一档用哪个基色」：--ub-tone / --ub-on
  *   ③ 本文件解析成 --ub-bg / --ub-fg；disabled 与 glass 用 color-mix 现算，
- *      不再有 --tk-<色>-50 / -glass 这类预生成色。
+ *      不再有 --colors-<色>-50 / -glass 这类预生成色。
  *
  * variant：
  *   fill    : bg=--ub-bg  border=--ub-bg      text=--ub-fg
@@ -36,22 +36,20 @@
  *    若哪天要退回两引擎交集，删掉后一条 + 放开禁用态的覆盖即可。
  */
 .ub {
-  --ub-color-bg: var(--tk-color);
-  --ub-color-fg: var(--tk-on, var(--tk-color));
-  --ub-bg: var(--btn-bg, var(--ub-color-bg));
-  --ub-fg: var(--btn-fg, var(--ub-color-fg));
+  --ub-bg: var(--btn-bg, var(--ub-tone));
+  --ub-fg: var(--btn-fg, var(--ub-on, var(--ub-tone)));
 }
 
 /*
  * disabled：前景与背景各自降到 50% alpha。
- * ⚠️ 直接用 color-mix 从组件解析层（--ub-color-*）算，不再经过任何 --tk-50 派生变量；
+ * ⚠️ 直接用 color-mix 从 --ub-tone / --ub-on 算，不再经过任何中间色变量；
  *    不认 color-mix 的引擎退回基色（可见，但不会变淡）。
  */
 .ub-disabled {
-  --ub-bg: var(--ub-color-bg);
-  --ub-bg: color-mix(in srgb, var(--ub-color-bg) 50%, transparent);
-  --ub-fg: var(--ub-color-fg);
-  --ub-fg: color-mix(in srgb, var(--ub-color-fg) 50%, transparent);
+  --ub-bg: var(--ub-tone);
+  --ub-bg: color-mix(in srgb, var(--ub-tone) 50%, transparent);
+  --ub-fg: var(--ub-on, var(--ub-tone));
+  --ub-fg: color-mix(in srgb, var(--ub-on, var(--ub-tone)) 50%, transparent);
 }
 
 .ub-fill {
@@ -95,8 +93,8 @@
   border-color: var(--ub-bg);
   border-color: var(--btn-glass, color-mix(in srgb, var(--ub-bg) 20%, transparent));
   color: var(--ub-bg);
-  -webkit-backdrop-filter: blur(var(--tk-blur-glass));
-  backdrop-filter: blur(var(--tk-blur-glass));
+  -webkit-backdrop-filter: blur(20rpx);
+  backdrop-filter: blur(20rpx);
 }
 
 .ub-spin { animation: ub-spin 0.9s linear infinite; }

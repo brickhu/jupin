@@ -94,8 +94,8 @@ export function buildSentenceView(
 
   return {
     /** ⭐ 统一主题：页面底色 / 文字色都用 UnoCSS 的 page 那组变量，不跟句子 theme */
-    bg: 'var(--tk-page)',
-    fg: 'var(--tk-page-on, #131311)',
+    bg: 'var(--colors-page)',
+    fg: 'var(--colors-page-on, #131311)',
     text: String(detail.text ?? '').trim(),
     translation: String(detail.translation ?? '').trim(),
     difficultyLabel,

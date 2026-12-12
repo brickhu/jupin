@@ -70,8 +70,8 @@ import {
 import type { PlayItemInfo, PlayItemStats, PlayerState } from './play-item-info'
 
 /** ⭐ 统一主题：所有句子页都用全局 page / page-on，不再跟每句 theme 变 */
-const PAGE_BG = 'var(--tk-page)'
-const PAGE_FG = 'var(--tk-page-on, #131311)'
+const PAGE_BG = 'var(--colors-page)'
+const PAGE_FG = 'var(--colors-page-on, #131311)'
 
 /** ⭐ 每个 player 实例自己的录音管线（不进 data：录音通道不需要重渲染） */
 const micByInstance = new WeakMap<object, MicRecorder>()
@@ -1545,8 +1545,8 @@ Component({
        * ⇒ 这里**保留当前主题**（`scratch.item?.theme`）；冷启动没有上一句 ⇒ 用统一默认主题。
        */
       const keep = s.item?.theme
-      const bg = keep?.bg ?? 'var(--tk-page)'
-      const fg = keep?.fg ?? 'var(--tk-page-on, #131311)'
+      const bg = keep?.bg ?? 'var(--colors-page)'
+      const fg = keep?.fg ?? 'var(--colors-page-on, #131311)'
       s.item = null
       s.pendingItem = null
       s.awaiting = ''

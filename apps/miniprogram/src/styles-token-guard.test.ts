@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
  * ⭐ 样式 token 守门 —— 只守**能用 token 表达**的那部分。
  *
  * 背景：UnoCSS 在 `uno.config.mjs` 里定义了 colors / spacing / fontSize /
- * borderRadius，并把它们导成 `--tk-*` 变量。但手写 WXSS 里长期混着
+ * borderRadius，并把它们导成 `--colors-*` 变量。但手写 WXSS 里长期混着
  * 「值正好等于刻度、却写死成 rpx」的写法 —— 改主题不算数、深色也不跟。
  *
  * 刻度：spacing 是完整 8rpx 网格（1..20 单位），font 是 4rpx 网格，radius 是 8/20/32/40。
@@ -19,7 +19,7 @@ import { describe, expect, it } from 'vitest'
  *
  * ⚠️ 读源码先剥注释、再剥 `var(...)`：
  *    - 注释里会举例子（写 `#21b99b` 说明"这是 success"），不剥会误报；
- *    - `var(--tk-x, 兜底)` 的兜底**本来就该是**具体值（有专门的测试要求带兜底），
+ *    - `var(--colors-x, 兜底)` 的兜底**本来就该是**具体值（有专门的测试要求带兜底），
  *      必须连同变量一起剥掉再判。
  */
 
@@ -92,7 +92,7 @@ const SOURCE = walk(SRC).filter(
 const DECL = /(?:^|[;{])\s*(font-size|border-radius|padding(?:-[a-z]+)?|margin(?:-[a-z]+)?|gap|row-gap|column-gap)\s*:\s*([^;}]+)/g
 
 describe('样式 token：能用主题刻度的，不许写死', () => {
-  it('⭐ WXSS 里刻度值必须走 --tk-font / --tk-radius / --tk-space', () => {
+  it('⭐ WXSS 里刻度值必须走 --colors-font / --colors-radius / --colors-space', () => {
     const bad: string[] = []
     for (const file of SOURCE.filter((f) => f.endsWith('.wxss'))) {
       const code = stripVars(stripComments(readFileSync(file, 'utf8')))
@@ -116,7 +116,7 @@ describe('样式 token：能用主题刻度的，不许写死', () => {
       const code = stripVars(stripComments(readFileSync(file, 'utf8')))
       for (const m of code.matchAll(/#[0-9a-fA-F]{3,8}\b/g)) {
         if (TOKEN_HEX.has(m[0].toLowerCase())) {
-          bad.push(relative(SRC, file) + `  ${m[0]}（应走对应 --tk-* token）`)
+          bad.push(relative(SRC, file) + `  ${m[0]}（应走对应 --colors-* token）`)
         }
       }
     }

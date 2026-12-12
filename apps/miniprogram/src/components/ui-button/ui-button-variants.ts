@@ -89,7 +89,7 @@ export interface ButtonAttrs {
  * 拼出根节点的类名。
  *
  * ⚠️ 颜色是**两个类**，缺一不可：
- *   `ub-c-*` → `--tk-color`（基色，即 --btn-bg 的默认）   `ub-fg-*` → `--tk-on`（反色，即 --btn-fg 的默认）
+ *   `ub-c-*` → `--ub-tone`（基色，即 --btn-bg 的默认）   `ub-fg-*` → `--ub-on`（反色，即 --btn-fg 的默认）
  */
 export function buttonClasses(a: ButtonAttrs): string {
   const variant = pickValue<Variant>(a.variant, VARIANTS, LEGACY_VARIANT, 'fill')
@@ -99,7 +99,7 @@ export function buttonClasses(a: ButtonAttrs): string {
   const iconPosition: IconPosition = a.iconPosition === 'end' ? 'end' : 'start'
 
   return [
-    'ub', // 承载可覆盖的颜色变量（--ub-color-*）
+    'ub', // 承载可覆盖的颜色变量（--ub-tone / --ub-on）
     'ub-base', // 布局（flex / 居中 / 边框 / line-height）
     a.onlyIcon ? 'ub-square' : 'ub-tall', // 正方形 vs 内容宽 —— 二选一，绝不并存
     'ub-' + variant,

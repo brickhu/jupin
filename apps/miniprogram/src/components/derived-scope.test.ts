@@ -24,7 +24,7 @@ describe('派生值只在 WXML', () => {
     const bad: string[] = []
     for (const p of files) {
       for (const line of readFileSync(p, 'utf8').split('\n')) {
-        if (!/calc\(var\(--tk-(space|font|radius)-/.test(line)) continue
+        if (!/calc\(var\(--colors-(space|font|radius)-/.test(line)) continue
         if (/safe-area-inset-bottom/.test(line)) continue
         bad.push(relative(SRC, p) + ': ' + line.trim())
       }

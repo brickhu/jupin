@@ -11,48 +11,48 @@
      ⚠️ 跳转只带 ?id=（2026-09 起）：以前还要带上"上次挑战算哪天"，
         但日期现在一律由服务端在受理提交时决定，端侧不传日期。
 -->
-<view class="px-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))] pb-[60rpx] bg-page min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
+<view class="px-[calc(var(--spacing-sm)_+_var(--spacing-xs))] pb-[60rpx] bg-page min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
 
   <!-- ⭐ 启动遮罩：身份解析完成前整页盖住（见 components/boot-overlay） -->
   <boot-overlay />
   <nav-bar id="nav" title="读过的句子" />
 
   <!-- ── 加载中 ────────────────────────────────────────────── -->
-  <view class="card p-[calc(var(--tk-space-md)_+_var(--tk-space-xs))]" wx:if="{{loading}}">
+  <view class="card p-[calc(var(--spacing-md)_+_var(--spacing-xs))]" wx:if="{{loading}}">
     <text class="text-28rpx text-page-on_65">正在取参与记录…</text>
   </view>
 
   <!-- ── 连不上（且一条都还没有）───────────────────────────── -->
-  <view class="card p-[calc(var(--tk-space-md)_+_var(--tk-space-xs))]" wx:elif="{{error && rows.length === 0}}">
+  <view class="card p-[calc(var(--spacing-md)_+_var(--spacing-xs))]" wx:elif="{{error && rows.length === 0}}">
     <text class="text-28rpx text-error block leading-[1.6]">{{error}}</text>
-    <view class="mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">
+    <view class="mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">
       <ui-button variant="fill" color="accent" size="md" roundness="full" width="full"
                  bind:press="onRetry">重试</ui-button>
     </view>
   </view>
 
   <!-- ── 一场都没参与过 ────────────────────────────────────── -->
-  <view class="card px-[calc(var(--tk-space-md)_+_var(--tk-space-xs))] py-2xl text-center" wx:elif="{{empty}}">
+  <view class="card px-[calc(var(--spacing-md)_+_var(--spacing-xs))] py-2xl text-center" wx:elif="{{empty}}">
     <text class="text-56rpx block">🎯</text>
-    <text class="text-30rpx text-page-on font-medium block mt-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]">还没有参与过</text>
+    <text class="text-30rpx text-page-on font-medium block mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">还没有参与过</text>
   </view>
 
   <block wx:else>
     <!-- ⚠️ 有内容、但这次刷新失败：一行细提示 + 重试，保留已有记录 -->
-    <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-1 p-[calc(var(--tk-space-sm)_+_var(--tk-space-xs)/2)] mb-[calc(var(--tk-space-sm)_+_var(--tk-space-xs)/2)]" wx:if="{{error}}">
+    <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-1 p-[calc(var(--spacing-sm)_+_var(--spacing-xs)/2)] mb-[calc(var(--spacing-sm)_+_var(--spacing-xs)/2)]" wx:if="{{error}}">
       <text class="text-24rpx text-error leading-[1.6]">{{error}}</text>
       <text class="text-24rpx text-accent ml-sm" bindtap="onRetry">重试</text>
     </view>
 
     <!-- ⭐ 一张卡 = 一句（设计稿 pages/readed/index）：分数 + 四维条 + 句子 + 时长/名次 -->
-    <view class="bg-surface rounded-2.5 p-md mb-[calc(var(--tk-space-sm)_+_var(--tk-space-xs))]" wx:for="{{rows}}" wx:key="articleId"
+    <view class="bg-surface rounded-2.5 p-md mb-[calc(var(--spacing-sm)_+_var(--spacing-xs))]" wx:for="{{rows}}" wx:key="articleId"
           data-i="{{index}}" bindtap="onOpen">
 
       <!-- ⭐ 分数 + 四维：复用 score-card（只有这里去掉它自带的底色/内边距） -->
       <score-card bare score="{{item.scoreText}}" dims="{{item.dims}}" />
 
       <rich-text class="block my-sm text-30rpx leading-[1.5] text-page-on"
-                 style="font-size:30rpx;line-height:1.5;color:var(--tk-page-on,#131311)"
+                 style="font-size:30rpx;line-height:1.5;color:var(--colors-page-on,#131311)"
                  nodes="{{item.rich}}" />
 
       <view class="flex items-center justify-between pt-sm border-t-2 border-t-solid border-t-surface-strong">

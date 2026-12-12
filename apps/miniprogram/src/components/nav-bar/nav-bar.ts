@@ -107,7 +107,7 @@ Component({
     leaveDisabled: { type: Boolean, value: false },
     /**
      * ⭐ 覆盖标题颜色（内联 style）——首页的背景是**句子的主题色**（始终浅色），
-     *    暗色模式下 `--tk-page-on` 会翻成白色、贴在浅底上看不见。传 `color:<句子 fg>`。
+     *    暗色模式下 `--colors-page-on` 会翻成白色、贴在浅底上看不见。传 `color:<句子 fg>`。
      *    ⚠️ 只作用在标题 + 下拉箭头，不影响其它页面。
      */
     titleStyle: { type: String, value: '' },
@@ -115,7 +115,7 @@ Component({
      * ⭐ **整条导航的前景色**（首页传句子主题的 fg）。
      *    · 标题仍由 `titleStyle` 控制（兼容旧用法）；
      *    · **🔥N 这类"附属文字"用 `currentColor` 跟随它** ——
-     *      以前它们写死 `var(--tk-page-on)`，在句子主题背景上和标题不同色。
+     *      以前它们写死 `var(--colors-page-on)`，在句子主题背景上和标题不同色。
      *    不传 ⇒ 退回系统前景色（其它页面行为不变）。
      */
     /**
@@ -235,8 +235,8 @@ Component({
      *    背景 = 主题背景色、边框与文字 = 主题文字色。没传 fg/bg 的页面退回系统色。
      */
     syncLoginStyle(): void {
-      const fg = this.data.fg || 'var(--tk-page-on, #131311)'
-      const bg = this.data.bg || 'var(--tk-page)'
+      const fg = this.data.fg || 'var(--colors-page-on, #131311)'
+      const bg = this.data.bg || 'var(--colors-page)'
       const style = `background:${bg};border-color:${fg};color:${fg};`
       if (this.data.loginStyle !== style) this.setData({ loginStyle: style })
     },

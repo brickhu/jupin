@@ -134,19 +134,19 @@ const rawTheme = {
   }
 
 /**
- * ⭐⭐ **UnoCSS 的 theme 色值直接指向 CSS 变量**（`var(--tk-*)`），而不是写死 hex。
+ * ⭐⭐ **UnoCSS 的 theme 色值直接指向 CSS 变量**（`var(--colors-*)`），而不是写死 hex。
  *
  * 这样只有一处「浅色/深色」来源：preflights 里 `page` 上的一整组变量 +
  * `@media (prefers-color-scheme: dark)` 的整组覆盖。
- * ⇒ `bg-page` / `text-page-on` / `card` 这些工具类产物里只有 `var(--tk-page)`，
+ * ⇒ `bg-page` / `text-page-on` / `card` 这些工具类产物里只有 `var(--colors-page)`，
  *   **不存在第二份按类名复制的深色规则**（以前的 dark-mode.mjs 已删除）。
  *
  * ⚠️ 透明度后缀（`text-page-on_65` 这类）不再预生成变量：
- *    app.wxss 里直接用 `color-mix(in srgb, var(--tk-page-on) 65%, transparent)` 算。
+ *    app.wxss 里直接用 `color-mix(in srgb, var(--colors-page-on) 65%, transparent)` 算。
  *    同一条规则保留一条基色降级声明，老引擎丢掉 color-mix 时仍可见。
  */
 function colorsToVars(node, path = []) {
-  if (typeof node === 'string') return 'var(--tk-' + path.join('-') + ')'
+  if (typeof node === 'string') return 'var(--colors-' + path.join('-') + ')'
   if (!node || typeof node !== 'object') return node
   const out = {}
   for (const key of Object.keys(node)) {
@@ -163,13 +163,13 @@ export default {
   separators: '__',
 
   /**
-   * ⭐⭐ **把 theme 的色值导成 CSS 变量**（`--tk-<组>[-<槽位>]`），挂在 page 上。
+   * ⭐⭐ **把 theme 的色值导成 CSS 变量**（`--colors-<组>[-<槽位>]`），挂在 page 上。
    *
    * 解决的是这个债：**组件 WXSS 是手写 CSS，引用不到 UnoCSS 的类名**，
    * 于是「按钮那种 12 变体 × 多语义色」的组件只能把色值**再抄一遍** ——
    * 主题色一改就三处不同步（uno.config / app.wxss / 组件 wxss）。
    *
-   * 有了这些变量，组件就能只写 `var(--tk-primary)`，**色值单一来源**。
+   * 有了这些变量，组件就能只写 `var(--colors-primary)`，**色值单一来源**。
    * ⚠️ 浅色一份、暗色一份 —— 后者放在同一个文件的媒体查询里，**自动生效**，不需要
    *     dark-mode.mjs 那套「按类名反向」（那套只对有类名的工具类有效）。
    *
@@ -187,7 +187,7 @@ export default {
         /**
          * 递归：每一层对象里，`DEFAULT` 是浅色、`dark` 是暗色，其余键是下一层。
          * ⚠️ 一次遍历只用一张单键 Map —— 用数组 push + 事后去重会写出重复变量
-         *    （踩过：`--tk-primary-weak` 出现两次，原因是在两个分支里各 push 了一次）。
+         *    （踩过：`--colors-primary-weak` 出现两次，原因是在两个分支里各 push 了一次）。
          */
         const walk = (node, name) => {
           if (typeof node === 'string') {
@@ -203,11 +203,11 @@ export default {
           }
         }
 
-        for (const group of Object.keys(colors)) walk(colors[group], '--tk-' + group)
+        for (const group of Object.keys(colors)) walk(colors[group], '--colors-' + group)
 
         /**
          * ⭐ 刻度也导出成变量：spacing / fontSize / borderRadius。
-         *   这样手写 WXSS 的组件（如 ui-button）能写 `var(--tk-space-2xl)`，
+         *   这样手写 WXSS 的组件（如 ui-button）能写 `var(--spacing-2xl)`，
          *   而不是把 80rpx 再抄一遍 —— 改刻度不用动组件。
          *   ⚠️ fontSize 的值可能是 `['32rpx', { lineHeight }]` 这种元组，取第 0 位。
          */
@@ -219,12 +219,10 @@ export default {
             if (typeof value === 'string') map.set(prefix + key, value)
           }
         }
-        scaleInto(light, theme.spacing, '--tk-space-')
-        scaleInto(light, theme.fontSize, '--tk-font-')
-        scaleInto(light, theme.borderRadius, '--tk-radius-')
+        scaleInto(light, theme.spacing, '--spacing-')
+        scaleInto(light, theme.fontSize, '--fontSize-')
+        scaleInto(light, theme.borderRadius, '--borderRadius-')
         /** 组件级的固定值也走变量：玻璃态的模糊半径、按钮描边宽度 */
-        light.set('--tk-blur-glass', '20rpx')
-        light.set('--tk-border-btn', '2rpx')
 
         const decl = (m) => [...m.entries()].map(([k, v]) => k + ':' + v).join(';')
         // ⚠️ 挂在 page 上（和 UnoCSS 自己的 --un-* 同一个宿主），组件里可直接继承
@@ -251,7 +249,7 @@ export default {
     [/^animate-bo-spin$/, () => ({ animation: 'bo-spin 0.8s linear infinite' })],
     // 骨架流光：背景渐变 + 位移动画绑在一个工具类里
     [/^animate-sk-shimmer$/, () => ({
-      'background-image': 'linear-gradient(90deg, var(--tk-surface-strong) 25%, var(--tk-surface) 37%, var(--tk-surface-strong) 63%)',
+      'background-image': 'linear-gradient(90deg, var(--colors-surface-strong) 25%, var(--colors-surface) 37%, var(--colors-surface-strong) 63%)',
       'background-size': '400% 100%',
       animation: 'sk-shimmer 1.4s ease infinite',
     })],

@@ -19,7 +19,7 @@ function walk(dir: string, out: string[] = []): string[] {
  *
  *   ui-button 为了「外部能覆盖颜色」写了这样的回落：
  *
- *     .ub { --btn-bg: var(--btn-bg, var(--tk-color)); }
+ *     .ub { --btn-bg: var(--btn-bg, var(--ub-tone)); }
  *     .ub-fill { background: var(--btn-bg); }
  *
  *   看起来是"有默认值、也能被外部覆盖"的常见写法，**其实整条都失效**：
@@ -32,10 +32,10 @@ function walk(dir: string, out: string[] = []): string[] {
  *   是 `currentColor`，属于"错了但像对的"。⚠️ 构建、tsc、eslint 全都不报。
  *
  *   ⇒ 正确写法：**组件只「读」`--x`（读的时候带 fallback），永不「写」它**；
- *     默认值放在另一个名字上（`--ub-color-*`），由使用处 `var(--x, <默认>)` 取。
+ *     默认值放在另一个名字上（`--ub-tone / --ub-on`），由使用处 `var(--x, <默认>)` 取。
  *
  * ⚠️ 为什么必须机器守着：这类错误**没有任何编译器会报**，而人工 review
- *    看到 `var(--btn-bg, var(--tk-color))` 只会觉得"写得很规范"。
+ *    看到 `var(--btn-bg, var(--ub-tone))` 只会觉得"写得很规范"。
  */
 /**
  * ⚠️ 必须**先剥注释**再扫：本文件自己的说明里就写着那个错误示例

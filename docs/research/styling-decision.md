@@ -35,7 +35,7 @@ UnoCSS 走的是另一条路：**构建期扫源码 → 生成静态 WXSS**。�
 4. **状态用条件类名**：`{{on ? 'opacity-100' : 'opacity-0'}}` + `transition-* duration-* ease-*`；
    `hover-class` 也直接写工具类（`hover-class="opacity-60"`）。
 5. **颜色走 token 类**（`text-page-on` / `bg-surface` / `border-...`）；token 类没有的用
-   `text-[color:var(--tk-...)]`。**不许写死 hex** —— 写死的色值不会跟着深色模式翻。
+   `text-[color:var(--colors-...)]`。**不许写死 hex** —— 写死的色值不会跟着深色模式翻。
 
 ### WXSS 只允许这五类（新增前先对照）
 
@@ -190,7 +190,7 @@ spacing / fontSize / borderRadius 已经由 preset rpx 化，**不需要重复�
 | 设计 token（颜色 / 间距 / 字号 / 圆角） | `theme` | 见上表 |
 | 现有工具类表达不了的新原子类 | `rules` | 空（规则全部来自 preset） |
 | 跨页面高频组合类 | `src/app.wxss` 高频组合区 | `card` + `text-page-on_*` + 按钮 `ub-*`（不再放 uno.config shortcuts） |
-| 浅 / 暗主题变量 | `preflights` | `--tk-*` 变量（浅色一份 + 暗色一份，自动切换） |
+| 浅 / 暗主题变量 | `preflights` | `--colors-* / --spacing-* / --fontSize-* / --borderRadius-*` 变量（浅色一份 + 暗色一份，自动切换） |
 | 动画 keyframes / `animate-*` | `preflights`（keyframes）+ `rules` | 标准要求（见上「原子优先」第 3 条）；现有动画仍散在组件 WXSS 里（存量） |
 | 全局基线 | `src/app.wxss` | `page {}` + 两条 `@import` + 高频组合类 |
 
@@ -317,4 +317,4 @@ pnpm --filter @jushuo/miniprogram build   # 产出 dist/uno.wxss + 改写 dist/*
 - ⚠️ **组件层仍是手写语义类为主** —— 本标准生效前的存量，按「存量不动」**本轮不重写**
 - ✅ 三道构建期守卫生效（`assertWxssSafe` / `assertClassesResolve` / `assertNoModernSyntax`）
 - ✅ 迁移按 **Skyline 子集**写（不用 `:hover` / 属性选择器 / 多层 shadow）
-- ✅ 主题 token 唯一来源是 `uno.config.mjs` 的 `theme`；浅 / 暗两套由 preflights 导成 `--tk-*` 变量
+- ✅ 主题 token 唯一来源是 `uno.config.mjs` 的 `theme`；浅 / 暗两套由 preflights 导成 `--colors-* / --spacing-* / --fontSize-* / --borderRadius-*` 变量

@@ -124,7 +124,7 @@
 /* ⭐ 录音中的红点：16px（750 设计宽下 1px = 2rpx ⇒ 32rpx） */
 .rc-dot {
   width: 32rpx; height: 32rpx;
-  border-radius: var(--tk-radius-full, 9999rpx);
+  border-radius: var(--borderRadius-full, 9999rpx);
   background: #EF4444;
   /**
    * ⭐ **录音中的呼吸**（用户 2026-12-06）：让"正在录"有持续的生命感。
@@ -140,9 +140,9 @@
   50% { opacity: 1; transform: scale(1); }
 }
 .rc-wav { display: flex; align-items: center; gap: 4rpx; height: 36rpx; }
-.rc-wbar { width: 4rpx; border-radius: var(--tk-radius-sm, 8rpx); background: currentColor; }
+.rc-wbar { width: 4rpx; border-radius: var(--borderRadius-sm, 8rpx); background: currentColor; }
 /* ⭐ 录音计时：12px（24rpx），与录音条里的时长数字统一 */
-.rc-time { font-size: var(--tk-font-xs, 24rpx); font-variant-numeric: tabular-nums; }
+.rc-time { font-size: var(--fontSize-xs, 24rpx); font-variant-numeric: tabular-nums; }
 @keyframes sl-scan {
   /**
    * ⚠️⚠️ mask-position 的百分比是相对 **(容器宽 − 蒙版宽)** 算的：
@@ -232,32 +232,32 @@
 .rc-tip {
   display: flex;
   align-items: flex-start;
-  gap: var(--tk-space-sm);
+  gap: var(--spacing-sm);
   padding: 0 4rpx;
 }
-.rc-tip-emoji { font-size: var(--tk-font-xl, 40rpx); line-height: 56rpx; flex: none; }
+.rc-tip-emoji { font-size: var(--fontSize-xl, 40rpx); line-height: 56rpx; flex: none; }
 .rc-tip-t {
   flex: 1;
-  font-size: var(--tk-font-xs, 24rpx);
+  font-size: var(--fontSize-xs, 24rpx);
   line-height: 32rpx;
-  color: var(--tk-page-on, #131311);
+  color: var(--colors-page-on, #131311);
 }
 /* 对比行：✓前高←本次（保留）/ 前高→✓本次（更新）/ 首次只有一个数 */
 .rc-compare {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--tk-space-sm, 16rpx);
+  gap: var(--spacing-sm, 16rpx);
   font-variant-numeric: tabular-nums;
 }
-.rc-compare-best { display: flex; align-items: center; gap: var(--tk-space-xs, 8rpx); }
-.rc-compare-ok { font-size: var(--tk-font-base, 32rpx); color: var(--tk-success, #21B99B); }
-.rc-compare-v { font-size: var(--tk-font-base, 32rpx); line-height: 56rpx; color: var(--tk-success, #21B99B); }
+.rc-compare-best { display: flex; align-items: center; gap: var(--spacing-xs, 8rpx); }
+.rc-compare-ok { font-size: var(--fontSize-base, 32rpx); color: var(--colors-success, #21B99B); }
+.rc-compare-v { font-size: var(--fontSize-base, 32rpx); line-height: 56rpx; color: var(--colors-success, #21B99B); }
 .rc-compare-prev,
-.rc-compare-cur { font-size: var(--tk-font-base, 32rpx); line-height: 56rpx; }
-.rc-compare-prev { color: var(--tk-page-on, #131311); }
-.rc-compare-cur { color: var(--tk-page-on, #131311); }
-.rc-compare-arrow { font-size: var(--tk-font-base, 32rpx); }
+.rc-compare-cur { font-size: var(--fontSize-base, 32rpx); line-height: 56rpx; }
+.rc-compare-prev { color: var(--colors-page-on, #131311); }
+.rc-compare-cur { color: var(--colors-page-on, #131311); }
+.rc-compare-arrow { font-size: var(--fontSize-base, 32rpx); }
 /* 更新：箭头指向右边的新分（图标是左箭头，转 180°） */
 .rc-compare-arrow-r { transform: rotate(180deg); }
 .rc-confirm-btn {
@@ -267,24 +267,24 @@
    *    用户 2026-12-11 明确要求这个按钮 48px 高）。
    */
   height: 96rpx;
-  border-radius: var(--tk-radius-full, 9999rpx);
-  background: var(--tk-page-on, #290e2a);
-  color: var(--tk-page, #fefeff);
+  border-radius: var(--borderRadius-full, 9999rpx);
+  background: var(--colors-page-on, #290e2a);
+  color: var(--colors-page, #fefeff);
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--tk-space-sm);
-  font-size: var(--tk-font-sm, 28rpx);
+  gap: var(--spacing-sm);
+  font-size: var(--fontSize-sm, 28rpx);
 }
 .rc-confirm-busy { opacity: 0.7; }
-.rc-confirm-spin { font-size: var(--tk-font-base, 32rpx); animation: rc-spin 0.9s linear infinite; }
+.rc-confirm-spin { font-size: var(--fontSize-base, 32rpx); animation: rc-spin 0.9s linear infinite; }
 .rc-confirm-note {
   display: block;
-  font-size: var(--tk-font-xs, 24rpx);
+  font-size: var(--fontSize-xs, 24rpx);
   line-height: 32rpx;
   text-align: center;
-  color: var(--tk-page-on);
-  color: color-mix(in srgb, var(--tk-page-on) 50%, transparent);
+  color: var(--colors-page-on);
+  color: color-mix(in srgb, var(--colors-page-on) 50%, transparent);
 }
 /*
  * ⭐ 原声加载失败条：浮在底部按钮区上方。
@@ -298,14 +298,14 @@
   z-index: 96;
   display: flex;
   align-items: center;
-  gap: var(--tk-space-sm);
-  border-radius: var(--tk-radius-md, 20rpx);
+  gap: var(--spacing-sm);
+  border-radius: var(--borderRadius-md, 20rpx);
   background: rgba(19, 19, 17, 0.86);
-  color: var(--tk-primary-on, #FFFFFF);
+  color: var(--colors-primary-on, #FFFFFF);
 }
-.audio-fail-t { font-size: var(--tk-font-xs, 24rpx); font-weight: 500; }
+.audio-fail-t { font-size: var(--fontSize-xs, 24rpx); font-weight: 500; }
 .audio-fail-d { flex: 1; opacity: 0.7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.audio-fail-btn { font-size: var(--tk-font-xs, 24rpx); font-weight: 600; text-decoration: underline; }
+.audio-fail-btn { font-size: var(--fontSize-xs, 24rpx); font-weight: 600; text-decoration: underline; }
 
 /* 四态期间盖住整屏，吞掉滑动（z 低于顶部状态行 92 / 底部操作区 96） */
 .swipe-block { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 91; background: transparent; }
@@ -345,7 +345,7 @@
 /* 全局背景色覆盖：整屏 80% + 上下 100%（100% - 80% - 100%） */
 .sl-cover-veil {
   position: absolute; top: 0; right: 0; bottom: 0; left: 0;
-  background: var(--tk-page);
+  background: var(--colors-page);
   opacity: 0;
   transition: opacity 0.5s ease;
 }
@@ -358,11 +358,11 @@
    */
   background: linear-gradient(
     180deg,
-    var(--tk-page) 0%,
-    var(--tk-page) 5%,
+    var(--colors-page) 0%,
+    var(--colors-page) 5%,
     transparent 52%,
-    var(--tk-page) 98%,
-    var(--tk-page) 100%
+    var(--colors-page) 98%,
+    var(--colors-page) 100%
   );
   opacity: 0;
   transition: opacity 0.5s ease;
@@ -377,7 +377,7 @@
 .np-glow-hide { display: none; }
 
 
-/* ⭐ 夜间模式：收藏 fill 态跟随页面文字色（--tk-primary 在暗底上会糊） */
+/* ⭐ 夜间模式：收藏 fill 态跟随页面文字色（--colors-primary 在暗底上会糊） */
 @media (prefers-color-scheme: dark) {
-  .act-fav { color: var(--tk-page-on, #F1EEF1); }
+  .act-fav { color: var(--colors-page-on, #F1EEF1); }
 }
