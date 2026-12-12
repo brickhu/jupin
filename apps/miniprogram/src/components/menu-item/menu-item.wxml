@@ -1,5 +1,5 @@
 <view
-  class="flex items-center h-[104rpx] border-b-2 border-b-solid border-b-surface last__border-b-0 {{disabled ? 'opacity-40' : ''}}"
+  class="flex items-center h-[104rpx] border-b-2 border-b-solid border-b-surface last__border-b-transparent {{disabled ? 'opacity-40' : ''}}"
   bindtap="onTap"
   hover-class="{{disabled ? 'none' : 'opacity-60'}}">
   <ui-icon wx:if="{{icon}}" class="text-[36rpx] text-page-on shrink-0" name="{{icon}}" />
