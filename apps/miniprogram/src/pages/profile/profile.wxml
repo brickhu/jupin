@@ -10,7 +10,7 @@
   ⚠️ 这里**不放**「连战记录 / 参与场次 / 我的挑战」入口：
      那是**看的人的私有列表**，而这一页是给所有人看的（入口在用户面板菜单里）。
 -->
-<view class="px-[calc(var(--spacing-sm)_+_var(--spacing-xs))] pb-[60rpx] bg-page min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
+<view class="px-[24rpx] pb-[60rpx] bg-page min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
 
   <!-- ⭐ 启动遮罩：身份解析完成前整页盖住（见 components/boot-overlay） -->
   <boot-overlay />
@@ -19,10 +19,10 @@
   <!-- ── 正在取 / 取不到 ────────────────────────────────────────
        ⚠️ 「取不到」只有两种：id 不存在（链接失效 / 账号被关 —— 服务端一律 404）
           与网络失败。**还没有我的 id** 不是错误，见下面的「加入」。 -->
-  <view class="bg-surface rounded-2.5 p-[calc(var(--spacing-md)_+_var(--spacing-xs))]" wx:if="{{loading}}">
+  <view class="bg-surface rounded-2.5 p-[40rpx]" wx:if="{{loading}}">
     <text class="text-28rpx text-page-on/65">正在取主页…</text>
   </view>
-  <view class="bg-surface rounded-2.5 p-[calc(var(--spacing-md)_+_var(--spacing-xs))]" wx:elif="{{error}}">
+  <view class="bg-surface rounded-2.5 p-[40rpx]" wx:elif="{{error}}">
     <text class="text-28rpx text-error block leading-[1.6]">{{error}}</text>
   </view>
 
@@ -37,7 +37,7 @@
       <view class="w-[112rpx] h-[112rpx] rounded-full flex items-center justify-center shrink-0 bg-accent text-accent-on text-sm font-medium leading-none" wx:if="{{!hasProfile}}" bindtap="onJoin"
             hover-class="active__opacity-60">加入</view>
       <image wx:else class="w-[112rpx] h-[112rpx] rounded-full bg-surface-strong" src="{{avatarSrc}}" mode="aspectFill" />
-      <view class="ml-[calc(var(--spacing-sm)_+_var(--spacing-xs))] flex-1">
+      <view class="ml-[24rpx] flex-1">
         <text class="text-34rpx font-semibold text-page-on block">{{nickname}}</text>
         <text class="text-24rpx text-page-on/50 block mt-xs" wx:if="{{hasEnergy}}" bindtap="onEnergy"
               hover-class="active__opacity-60">{{energyLine}} ›</text>
@@ -54,14 +54,14 @@
             **看的人自己**的私有列表 —— 在别人的主页上那是错的。
          ⚠️ 每行成长值自己带 border-t，**第一行那条线就是与上面三格的分界** ——
             所以这里不放分隔线、也不放「成长值」小标题（留着会变成线 + 标题 + 线）。 -->
-    <view class="bg-surface rounded-2.5 p-md mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))]" wx:if="{{hasProfile}}">
+    <view class="bg-surface rounded-2.5 p-md mt-[24rpx]" wx:if="{{hasProfile}}">
       <view class="flex items-center">
         <view class="flex-1 text-center">
           <view class="flex items-baseline justify-center">
             <text class="text-40rpx font-bold text-page-on">{{streakDays}}</text>
             <text class="text-24rpx text-page-on/50 ml-xs">天</text>
           </view>
-          <text class="text-22rpx text-page-on/50 block mt-[calc(var(--spacing-xs)_+_var(--spacing-xs)/2)]">连续天数</text>
+          <text class="text-22rpx text-page-on/50 block mt-[12rpx]">连续天数</text>
         </view>
         <view class="w-[1rpx] h-[56rpx] bg-surface-strong"></view>
         <view class="flex-1 text-center">
@@ -69,7 +69,7 @@
             <text class="text-40rpx font-bold text-page-on">{{conqueredCount}}</text>
             <text class="text-24rpx text-page-on/50 ml-xs">场</text>
           </view>
-          <text class="text-22rpx text-page-on/50 block mt-[calc(var(--spacing-xs)_+_var(--spacing-xs)/2)]">参与场次</text>
+          <text class="text-22rpx text-page-on/50 block mt-[12rpx]">参与场次</text>
         </view>
         <view class="w-[1rpx] h-[56rpx] bg-surface-strong"></view>
         <view class="flex-1 text-center">
@@ -77,14 +77,14 @@
             <text class="text-40rpx font-bold text-page-on">{{rounds}}</text>
             <text class="text-24rpx text-page-on/50 ml-xs">次</text>
           </view>
-          <text class="text-22rpx text-page-on/50 block mt-[calc(var(--spacing-xs)_+_var(--spacing-xs)/2)]">挑战回合</text>
+          <text class="text-22rpx text-page-on/50 block mt-[12rpx]">挑战回合</text>
         </view>
       </view>
 
       <!-- ⭐ 饼干那两个数**可点** —— 点进「我的饼干」看流水（那页回答"这些是哪来的"）。
            ⚠️ 只有**看自己**的主页才有这个入口：看别人的时候那两行照样显示（饼干是公开的），
               但流水是私事 ⇒ hasProfile 之外的判断见 profile.ts 的 hasEnergy 说明。 -->
-      <view class="mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] pt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] border-t-[1rpx] border-t-solid border-t-surface-strong" wx:for="{{cookieRows}}" wx:key="key">
+      <view class="mt-[24rpx] pt-[24rpx] border-t-[1rpx] border-t-solid border-t-surface-strong" wx:for="{{cookieRows}}" wx:key="key">
         <view class="flex items-center" bindtap="onOpenCookies" hover-class="active__opacity-60">
           <text class="text-36rpx">{{item.icon}}</text>
           <text class="text-28rpx text-page-on font-medium ml-sm flex-1">{{item.name}}</text>

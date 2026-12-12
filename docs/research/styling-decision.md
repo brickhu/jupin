@@ -25,6 +25,9 @@ UnoCSS 走的是另一条路：**构建期扫源码 → 生成静态 WXSS**。�
 
 0. **字号用 theme 的 `text-*`**（`text-sm/base/lg...`）；`text-*` 自带 theme 行高，
    需要不同行高时再叠 `leading-*`。不要用 `text-[length:var(--fontSize-*)]`（只改字号、绕路）。
+0. **固定值直接写最终 rpx**：`mb-[24rpx]`、`px-[40rpx]`、`rounded-[40rpx]`。
+   不要写 `mb-[calc(var(--spacing-sm)_+_var(--spacing-xs))]`；只有 `env(safe-area)`、
+   百分比、运行时变量才用 `calc`。
 0. **颜色透明度用 Tailwind 风格**：`text-page-on/65`、`bg-accent/8`、`border-page-on/10`。
    theme 的 hex 在 preflights 里额外导出 `--colors-<path>-rgb`（逗号分隔通道），
    theme 值写成 `rgba(var(--colors-<path>-rgb), <alpha-value>)`，所以原生 `/alpha` 能工作；

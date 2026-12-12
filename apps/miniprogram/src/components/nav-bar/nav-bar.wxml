@@ -24,7 +24,7 @@
       -- 给改代码的人 --
       leaveDisabled = 确认请求在飞：左侧压暗且不响应（见 nav-bar.ts 的同名属性）。
     -->
-    <view class="flex items-center flex-none pl-[calc(var(--spacing-sm)_+_var(--spacing-xs))] box-border {{leaveDisabled ? 'opacity-35' : ''}}" style="width:{{sideWidth}}px;"
+    <view class="flex items-center flex-none pl-[24rpx] box-border {{leaveDisabled ? 'opacity-35' : ''}}" style="width:{{sideWidth}}px;"
           bindtap="onLeftTap" hover-class="{{leaveDisabled ? 'none' : 'opacity-55'}}">
       <!--
         ⭐ 首页这一格：还没加入时是「加入」按钮，加入之后是头像。
@@ -57,8 +57,8 @@
             <text class="leading-none">{{streakDays}}</text>
           </view>
         </block>
-        <view wx:elif="{{sessionUnknown}}" class="flex items-center justify-center h-60 px-[calc(var(--spacing-sm)_+_var(--spacing-xs))] rounded-full bg-page border-2 border-solid border-current text-page-on box-border text-24rpx font-medium" style="{{loginStyle}}">{{joinBusy ? '连接中' : '重新连接'}}</view>
-        <view wx:else class="flex items-center justify-center h-60 px-[calc(var(--spacing-sm)_+_var(--spacing-xs))] rounded-full bg-page border-2 border-solid border-current text-page-on box-border text-24rpx font-medium" style="{{loginStyle}}">{{joinBusy ? '加入中' : '加入'}}</view>
+        <view wx:elif="{{sessionUnknown}}" class="flex items-center justify-center h-60 px-[24rpx] rounded-full bg-page border-2 border-solid border-current text-page-on box-border text-24rpx font-medium" style="{{loginStyle}}">{{joinBusy ? '连接中' : '重新连接'}}</view>
+        <view wx:else class="flex items-center justify-center h-60 px-[24rpx] rounded-full bg-page border-2 border-solid border-current text-page-on box-border text-24rpx font-medium" style="{{loginStyle}}">{{joinBusy ? '加入中' : '加入'}}</view>
       </block>
       <ui-icon wx:elif="{{leftMode === 'home'}}" class="text-40rpx leading-none opacity-80" name="mdi:home" />
       <ui-icon wx:else class="text-44rpx leading-none opacity-60" name="local:arrow-left" />
@@ -70,7 +70,7 @@
     </view>
 
     <!-- 右侧留白：与左侧等宽，同时兼作双击「回到最新」的命中区 -->
-    <view class="flex items-center flex-none pl-[calc(var(--spacing-sm)_+_var(--spacing-xs))] box-border" style="width:{{sideWidth}}px;" bindtap="onBarBlankTap"></view>
+    <view class="flex items-center flex-none pl-[24rpx] box-border" style="width:{{sideWidth}}px;" bindtap="onBarBlankTap"></view>
   </view>
 </view>
 

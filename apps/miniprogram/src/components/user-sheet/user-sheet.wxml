@@ -15,9 +15,9 @@
 -->
 <bottom-sheet show="{{show}}" bind:close="onClose">
   <!-- ⭐ 头部：头像 + 昵称 + 编辑；右侧是通知铃铛（用户 2026-12-02 定，按设计稿） -->
-  <view class="flex items-center pt-[calc(var(--spacing-sm)_+_var(--spacing-xs)/2)] pb-md">
+  <view class="flex items-center pt-[20rpx] pb-md">
     <image class="w-[96rpx] h-[96rpx] rounded-full bg-surface shrink-0" src="{{avatarSrc}}" mode="aspectFill" bindtap="onEditProfile" />
-    <view class="flex-1 ml-[calc(var(--spacing-sm)_+_var(--spacing-xs))] flex items-center gap-[calc(var(--spacing-xs)_+_var(--spacing-xs)/2)] min-w-0" bindtap="onEditProfile">
+    <view class="flex-1 ml-[24rpx] flex items-center gap-[12rpx] min-w-0" bindtap="onEditProfile">
       <text class="text-[34rpx] font-600 text-page-on overflow-hidden whitespace-nowrap text-ellipsis">{{nickname}}</text>
       <ui-icon class="text-[32rpx] text-page-on opacity-55 shrink-0" name="mdi:pencil-outline" />
     </view>
@@ -28,8 +28,8 @@
   </view>
 
   <!-- ⭐ 三张卡：能量 / 饼干 / 连战（点它们去各自的详情页） -->
-  <view class="flex gap-sm mb-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">
-    <view class="flex-1 min-w-0 p-[calc(var(--spacing-sm)_+_var(--spacing-xs)/2)] pb-sm rounded-2 bg-surface flex flex-col gap-[calc(var(--spacing-xs)_+_var(--spacing-xs)/2)]" catchtap="onOpenEnergy">
+  <view class="flex gap-sm mb-[24rpx]">
+    <view class="flex-1 min-w-0 p-[20rpx] pb-sm rounded-2 bg-surface flex flex-col gap-[12rpx]" catchtap="onOpenEnergy">
       <text class="text-[22rpx] text-page-on/50">能量</text>
       <view class="flex items-center justify-between gap-xs">
         <text class="text-[32rpx] font-600 text-page-on whitespace-nowrap">{{energyText}}</text>
@@ -37,14 +37,14 @@
       </view>
       <text wx:if="{{energyEndText}}" class="text-[18rpx] leading-[1.4] text-page-on/50">{{energyEndText}}</text>
     </view>
-    <view class="flex-1 min-w-0 p-[calc(var(--spacing-sm)_+_var(--spacing-xs)/2)] pb-sm rounded-2 bg-surface flex flex-col gap-[calc(var(--spacing-xs)_+_var(--spacing-xs)/2)]" catchtap="onOpenCookies">
+    <view class="flex-1 min-w-0 p-[20rpx] pb-sm rounded-2 bg-surface flex flex-col gap-[12rpx]" catchtap="onOpenCookies">
       <text class="text-[22rpx] text-page-on/50">饼干</text>
       <view class="flex items-center justify-between gap-xs">
         <text class="text-[32rpx] font-600 text-page-on whitespace-nowrap">{{cookies.balance}}块</text>
         <text class="text-[32rpx] leading-none shrink-0">🍪</text>
       </view>
     </view>
-    <view class="flex-1 min-w-0 p-[calc(var(--spacing-sm)_+_var(--spacing-xs)/2)] pb-sm rounded-2 bg-surface flex flex-col gap-[calc(var(--spacing-xs)_+_var(--spacing-xs)/2)]" catchtap="onOpenStreak">
+    <view class="flex-1 min-w-0 p-[20rpx] pb-sm rounded-2 bg-surface flex flex-col gap-[12rpx]" catchtap="onOpenStreak">
       <text class="text-[22rpx] text-page-on/50">连战</text>
       <view class="flex items-center justify-between gap-xs">
         <text class="text-[32rpx] font-600 text-page-on whitespace-nowrap">{{streakDays}}天</text>
@@ -59,7 +59,7 @@
           wx:for="{{menu}}" wx:key="key"
           data-key="{{item.key}}" bindtap="onMenuTap" hover-class="opacity-60">
       <ui-icon class="text-[36rpx] text-page-on shrink-0" name="{{item.icon}}" />
-      <text class="flex-1 ml-[calc(var(--spacing-sm)_+_var(--spacing-xs)/2)] text-[30rpx] text-page-on">{{item.label}}</text>
+      <text class="flex-1 ml-[20rpx] text-[30rpx] text-page-on">{{item.label}}</text>
       <text wx:if="{{item.count >= 0}}" class="text-[28rpx] text-page-on/50 mr-xs">{{item.count}}</text>
       <ui-icon class="text-[28rpx] text-page-on opacity-50 shrink-0" name="mdi:chevron-right" />
     </view>

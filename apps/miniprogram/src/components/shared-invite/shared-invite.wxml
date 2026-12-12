@@ -5,7 +5,7 @@
   ⚠️ 原文统一 theme 文字色，不做逐词上色（用户 2026-12-09）。
 -->
 <ui-dialog show="{{show}}" position="center" bare="{{true}}" closable="{{false}}" bind:hide="onCancel">
-  <view class="flex flex-col gap-[calc(var(--spacing-sm)_+_var(--spacing-xs))] pt-xs px-xs pb-[4rpx]">
+  <view class="flex flex-col gap-[24rpx] pt-xs px-xs pb-[4rpx]">
     <view class="flex items-center justify-between">
       <view class="flex items-center gap-sm min-w-0">
         <image wx:if="{{avatarSrc}}" class="w-84 h-84 rounded-full flex-none bg-surface" src="{{avatarSrc}}" mode="aspectFill" />
@@ -24,9 +24,9 @@
 
     <text wx:if="{{translation}}" class="text-24rpx leading-[1.55] text-page-on/65">{{translation}}</text>
 
-    <view class="flex items-center gap-[calc(var(--spacing-sm)_+_var(--spacing-xs))] p-[calc(var(--spacing-sm)_+_var(--spacing-xs))] rounded-md bg-surface">
+    <view class="flex items-center gap-[24rpx] p-[24rpx] rounded-md bg-surface">
       <text class="text-60rpx leading-none font-medium text-success flex-none min-w-[150rpx]">{{scoreText}}</text>
-      <view class="flex-1 flex flex-wrap gap-y-sm gap-x-[calc(var(--spacing-sm)_+_var(--spacing-xs))]">
+      <view class="flex-1 flex flex-wrap gap-y-sm gap-x-[24rpx]">
         <view class="w-[calc(50%-10rpx)] flex items-center gap-sm" wx:for="{{dims}}" wx:key="label">
           <text class="text-24rpx text-page-on/65 flex-none w-64">{{item.label}}</text>
           <view class="flex-1 h-12 rounded-full overflow-hidden bg-[rgba(19,19,17,0.08)]">
@@ -36,7 +36,7 @@
       </view>
     </view>
 
-    <view class="flex gap-[calc(var(--spacing-sm)_+_var(--spacing-xs))] mt-xs">
+    <view class="flex gap-[24rpx] mt-xs">
       <view class="flex-1 min-w-0 [--btn-bg:var(--colors-surface-strong)] [--btn-fg:var(--colors-page-on)]">
         <ui-button variant="fill" size="lg" roundness="full" width="full" bind:press="onCancel">取消</ui-button>
       </view>

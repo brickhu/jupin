@@ -5,5 +5,5 @@
 -->
 <view class="fixed left-0 top-0 right-0 bottom-0 z-[9999] bg-surface flex flex-col items-center justify-center" wx:if="{{visible}}" catchtouchmove="noop">
   <view class="w-[56rpx] h-[56rpx] border-[5rpx] border-solid border-surface-strong border-t-page-on rounded-full animate-bo-spin"></view>
-  <text class="mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] text-28rpx text-page-on opacity-50">正在进入句拼…</text>
+  <text class="mt-[24rpx] text-28rpx text-page-on opacity-50">正在进入句拼…</text>
 </view>

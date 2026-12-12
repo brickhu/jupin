@@ -9,7 +9,7 @@
   <nav-bar id="nav" title="句子详情" />
 
   <!-- -- 给改代码的人 -- 加载中：内容只有一屏，一句话足够，不做整页骨架 -->
-  <view class="flex flex-col items-center justify-center gap-[calc(var(--spacing-sm)_+_var(--spacing-xs))] px-md min-h-[60vh]" wx:if="{{loading}}">
+  <view class="flex flex-col items-center justify-center gap-[24rpx] px-md min-h-[60vh]" wx:if="{{loading}}">
     <text class="text-28rpx text-page-on/50">正在取句子详情…</text>
   </view>
 
@@ -18,33 +18,33 @@
     加载失败：原因 + 重试。判据是「这一次没拿到」，不是「这一句没有内容」——
     后者（空正文）由页面在 load() 里单独判，文案也不同。
   -->
-  <view class="flex flex-col items-center justify-center gap-[calc(var(--spacing-sm)_+_var(--spacing-xs))] px-md min-h-[60vh]" wx:elif="{{error}}">
+  <view class="flex flex-col items-center justify-center gap-[24rpx] px-md min-h-[60vh]" wx:elif="{{error}}">
     <text class="text-28rpx text-page-on/50 text-center leading-[1.6]">{{error}}</text>
     <view class="mt-sm px-lg py-sm rounded-full bg-surface" bindtap="onRetry">
       <text class="text-28rpx text-page-on">重试</text>
     </view>
   </view>
 
-  <view class="px-md pt-[calc(var(--spacing-sm)_+_var(--spacing-xs))]" wx:else>
+  <view class="px-md pt-[24rpx]" wx:else>
     <!-- -- 给改代码的人 -- 封面：整宽横图 + 压暗，保证卡片上的正文对比度；没有图就整块不画 -->
-    <view class="relative h-[360rpx] rounded-md overflow-hidden mb-[calc(var(--spacing-sm)_+_var(--spacing-xs))]" wx:if="{{coverUrl}}" style="background:{{coverColor}}">
+    <view class="relative h-[360rpx] rounded-md overflow-hidden mb-[24rpx]" wx:if="{{coverUrl}}" style="background:{{coverColor}}">
       <image class="w-full h-full block [filter:saturate(40%)]" src="{{coverUrl}}" mode="aspectFill" />
       <view class="absolute top-0 right-0 bottom-0 left-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.05)_0%,rgba(0,0,0,0.35)_100%)]"></view>
       <view class="absolute top-0 right-0 bottom-0 left-0 bg-[url(/assets/noise.png)] bg-repeat opacity-30 pointer-events-none"></view>
     </view>
 
     <!-- -- 给改代码的人 -- 主题色卡片：正文 + 译文（颜色取句子自己的主题，与首页那一屏一致） -->
-    <view class="rounded-2.5 px-[calc(var(--spacing-md)_+_var(--spacing-xs))] py-[calc(var(--spacing-md)_+_var(--spacing-xs))] box-border" style="background:{{bg}};color:{{fg}}">
+    <view class="rounded-2.5 px-[40rpx] py-[40rpx] box-border" style="background:{{bg}};color:{{fg}}">
       <text class="block text-[40rpx] leading-[1.55] font-medium">{{text}}</text>
       <text class="block mt-md text-[26rpx] leading-[1.6] opacity-70" wx:if="{{translation}}">{{translation}}</text>
     </view>
 
     <!-- -- 给改代码的人 -- 难度 / 标签：缺失的整枚不画，不补默认档位（老正文没有难度是正常事） -->
     <view class="flex flex-wrap items-center gap-sm mt-md" wx:if="{{difficultyLabel || tags.length}}">
-      <view class="px-[calc(var(--spacing-sm)_+_var(--spacing-xs))] py-[6rpx] rounded-full bg-surface" wx:if="{{difficultyLabel}}">
+      <view class="px-[24rpx] py-[6rpx] rounded-full bg-surface" wx:if="{{difficultyLabel}}">
         <text class="text-22rpx text-page-on/65">难度 {{difficultyLabel}}</text>
       </view>
-      <view class="px-[calc(var(--spacing-sm)_+_var(--spacing-xs))] py-[6rpx] rounded-full bg-surface" wx:for="{{tags}}" wx:key="*this">
+      <view class="px-[24rpx] py-[6rpx] rounded-full bg-surface" wx:for="{{tags}}" wx:key="*this">
         <text class="text-22rpx text-page-on/65">{{item}}</text>
       </view>
     </view>
@@ -57,8 +57,8 @@
     -->
     <view class="mt-lg" wx:if="{{words.length}}">
       <text class="block text-26rpx font-medium text-page-on">词表</text>
-      <view class="card mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] px-md">
-        <view class="flex items-baseline gap-sm py-[calc(var(--spacing-sm)_+_var(--spacing-xs))] {{index > 0 ? 'border-t-[1rpx] border-t-solid border-t-surface-strong' : ''}}" wx:for="{{words}}" wx:key="index">
+      <view class="card mt-[24rpx] px-md">
+        <view class="flex items-baseline gap-sm py-[24rpx] {{index > 0 ? 'border-t-[1rpx] border-t-solid border-t-surface-strong' : ''}}" wx:for="{{words}}" wx:key="index">
           <text class="text-30rpx text-page-on shrink-0">{{item.text}}</text>
           <text class="text-22rpx text-page-on/50 flex-1 min-w-0" wx:if="{{item.ipa}}">{{item.ipa}}</text>
           <text class="text-20rpx text-accent shrink-0" wx:if="{{item.stressLabel}}">{{item.stressLabel}}</text>
@@ -87,7 +87,7 @@
     </view>
 
     <!-- -- 给改代码的人 -- 全场统计：两块都从全局 store 读；「—」= 还没拉到（null 不等于 0） -->
-    <view class="flex items-stretch gap-[calc(var(--spacing-sm)_+_var(--spacing-xs))] mt-md">
+    <view class="flex items-stretch gap-[24rpx] mt-md">
       <view class="flex-1 card px-md py-md text-center">
         <text class="block text-22rpx text-page-on/50">参与人数</text>
         <text class="block mt-sm text-40rpx font-600 text-page-on leading-[1]">{{participantsText}}</text>

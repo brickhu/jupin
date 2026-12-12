@@ -92,13 +92,15 @@ const SOURCE = walk(SRC).filter(
 const DECL = /(?:^|[;{])\s*(font-size|border-radius|padding(?:-[a-z]+)?|margin(?:-[a-z]+)?|gap|row-gap|column-gap)\s*:\s*([^;}]+)/g
 
 describe('样式 token：能用主题刻度的，不许写死', () => {
-  it('⭐ WXSS 里刻度值必须走 --colors-font / --colors-radius / --colors-space', () => {
+  it('⭐ WXSS 里刻度值必须走 --fontSize / --borderRadius / --spacing', () => {
     const bad: string[] = []
     for (const file of SOURCE.filter((f) => f.endsWith('.wxss'))) {
       const code = stripVars(stripComments(readFileSync(file, 'utf8')))
       for (const m of code.matchAll(DECL)) {
         const prop = m[1] ?? ''
         const value = m[2] ?? ''
+        // safe-area 双声明必须写字面量（env/constant 不认 token 计算）
+        if (value.includes('safe-area-inset-bottom')) continue
         const scale = prop === 'font-size' ? FONT_SCALE : prop === 'border-radius' ? RADIUS_SCALE : SPACE_SCALE
         for (const r of value.matchAll(/(\d+)rpx/g)) {
           if (scale.has(Number(r[1]))) {

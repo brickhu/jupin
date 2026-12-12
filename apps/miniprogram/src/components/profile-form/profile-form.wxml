@@ -33,7 +33,7 @@
   <!-- 昵称：type="nickname" 会让微信把他的昵称挂在键盘上方，一点就填 -->
   <view class="flex items-center justify-between h-112 px-md">
     <text class="text-30rpx text-page-on flex-none">昵称</text>
-    <input class="flex-1 ml-[calc(var(--spacing-sm)_+_var(--spacing-xs))] h-88 text-32rpx text-page-on text-right" type="nickname" maxlength="32"
+    <input class="flex-1 ml-[24rpx] h-88 text-32rpx text-page-on text-right" type="nickname" maxlength="32"
            placeholder="填写昵称" placeholder-class="text-page-on/50"
            focus="{{focusNickname}}" value="{{nickname}}"
            bindinput="onNickname" bindblur="onNickname" />
@@ -44,7 +44,7 @@
     <view class="h-[1rpx] bg-surface-strong ml-md"></view>
     <view class="flex items-center justify-between h-112 px-md">
       <text class="text-30rpx text-page-on flex-none">性别</text>
-      <picker class="flex-1 ml-[calc(var(--spacing-sm)_+_var(--spacing-xs))]" mode="selector" range="{{genderOptions}}" value="{{genderIndex}}" bindchange="onGender">
+      <picker class="flex-1 ml-[24rpx]" mode="selector" range="{{genderOptions}}" value="{{genderIndex}}" bindchange="onGender">
         <view class="h-88 leading-[88rpx] text-32rpx text-page-on text-right {{genderIndex === 0 ? 'opacity-40' : ''}}">{{genderLabel}}</view>
       </picker>
     </view>
@@ -52,13 +52,13 @@
     <view class="h-[1rpx] bg-surface-strong ml-md"></view>
     <view class="flex items-center justify-between h-112 px-md">
       <text class="text-30rpx text-page-on flex-none">年龄</text>
-      <input class="flex-1 ml-[calc(var(--spacing-sm)_+_var(--spacing-xs))] h-88 text-32rpx text-page-on text-right" type="number" maxlength="3"
+      <input class="flex-1 ml-[24rpx] h-88 text-32rpx text-page-on text-right" type="number" maxlength="3"
              placeholder="6–120（选填）" placeholder-class="text-page-on/50"
              value="{{ageText}}" bindinput="onAge" />
     </view>
 
     <view class="h-[1rpx] bg-surface-strong ml-md"></view>
-    <view class="pt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] px-md pb-md">
+    <view class="pt-[24rpx] px-md pb-md">
       <text class="text-30rpx text-page-on flex-none block mb-sm">简介</text>
       <textarea class="w-full min-h-120 text-32rpx text-page-on leading-[1.6]" maxlength="200" auto-height
                 placeholder="介绍一下自己（选填）" placeholder-class="text-page-on/50"
@@ -67,9 +67,9 @@
   </block>
 </view>
 
-<text class="text-22rpx text-page-on/50 block mt-[calc(var(--spacing-sm)_+_var(--spacing-xs)/2)] px-xs">键盘上方有你的微信昵称，点一下就填好</text>
+<text class="text-22rpx text-page-on/50 block mt-[20rpx] px-xs">键盘上方有你的微信昵称，点一下就填好</text>
 
-<text class="text-24rpx text-error block mt-[calc(var(--spacing-sm)_+_var(--spacing-xs)/2)] px-xs leading-[1.6]" wx:if="{{error}}">{{error}}</text>
+<text class="text-24rpx text-error block mt-[20rpx] px-xs leading-[1.6]" wx:if="{{error}}">{{error}}</text>
 
 <!--
   ⚠️ 没填昵称时按钮是**静止**的：置灰、点了没有任何反应。

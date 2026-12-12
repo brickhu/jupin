@@ -27,7 +27,7 @@
     ⚠️ catchtouchmove 是挡"面板开着、底下的页面还能被拖着滚"；它会连带挡住 main 里的滚动，
        将来 main 真要有滚动内容，就改成"没滚到边界时才拦"（见 ui-dialog.ts 的 noop）。
   -->
-  <view class="z-[1] box-border flex flex-col gap-md bg-page text-page-on transition-[opacity,transform] duration-200 ease-out {{layout === 'full' ? 'relative w-screen h-screen min-h-screen max-w-none p-0 rounded-none' : layout === 'bottom' ? 'absolute left-0 right-0 bottom-0 w-full min-h-[480rpx] px-md pt-lg pb-[calc(var(--spacing-lg)_+_env(safe-area-inset-bottom))] rounded-t-lg' : 'relative w-[calc(100%_-_24px)] max-w-[390px] min-h-[480rpx] px-md py-lg rounded-lg'}} {{entered ? panelOnCls : panelOffCls}}"
+  <view class="z-[1] box-border flex flex-col gap-md bg-page text-page-on transition-[opacity,transform] duration-200 ease-out {{layout === 'full' ? 'relative w-screen h-screen min-h-screen max-w-none p-0 rounded-none' : layout === 'bottom' ? 'absolute left-0 right-0 bottom-0 w-full min-h-[480rpx] px-md pt-lg pb-[calc(48rpx_+_env(safe-area-inset-bottom))] rounded-t-lg' : 'relative w-[calc(100%_-_24px)] max-w-[390px] min-h-[480rpx] px-md py-lg rounded-lg'}} {{entered ? panelOnCls : panelOffCls}}"
         catchtap="noop" catchtouchmove="noop">
 
     <!--
