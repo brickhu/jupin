@@ -171,7 +171,7 @@
                  bind:playvoice="onSharedInvitePlayVoice" />
 
   <!-- ⭐ 确认结果的全屏串行提示：1-N 步，用户点完最后一步才回 browsing -->
-  <flow-modal show="{{flowVisible}}" steps="{{flowSteps}}" bind:done="onFlowDone" />
+  <flow-modal show="{{flowVisible}}" steps="{{flowSteps}}" bind:done="onFlowDone" bind:interrupt="onFlowInterrupt" />
 
   <!--
     -- 给改代码的人 --

@@ -67,8 +67,12 @@ function newScratch() {
     confirmFlow: false,
     /** 串行 toast 的等待定时器 */
     toastTimer: null as ReturnType<typeof setTimeout> | null,
-    /** 全屏流程弹窗的 resolve（用户点完最后一步才 resolve） */
+    /** 全屏流程弹窗的 resolve（用户点完最后一步 / 中断时 resolve） */
     flowResolve: null as null | (() => void),
+    /** 当前确认响应：中断时也要能立即落账 */
+    pendingConfirm: null as ClaimCookiesResponse | null,
+    /** 确认数据是否已经落过（中断会先落，控制器随后不再重复） */
+    confirmApplied: false,
     /** 这一轮手势里导航条是否已经淡出过（过阈值 ⇒ 0%，落屏后再恢复） */
     chromeFaded: false,
     /** 首页浏览态分享缩略图：按 articleId 缓存 { 路径, 数据签名 }；只在点分享时生成 */
@@ -282,10 +286,13 @@ Page({
   },
 
   onHide() {
+    /** 页面被切走时确认流程不能悬着：先收口，再暂停播放 */
+    this.onFlowInterrupt()
     this.data.scratch.controller?.onHide()
   },
 
   onUnload() {
+    this.onFlowInterrupt()
     const s = this.data.scratch
     s.unsubMe?.()
     s.unsubMe = null
@@ -871,6 +878,8 @@ Page({
       tone: 'text-warning',
       button: '我知道了',
     })
+    this.data.scratch.pendingConfirm = res
+    this.data.scratch.confirmApplied = false
     this.setData({ flowVisible: true, flowSteps: steps })
     return new Promise<void>((resolve) => {
       this.data.scratch.flowResolve?.()
@@ -880,16 +889,42 @@ Page({
 
   /** 最后一步点完：只 resolve，不在这里隐藏（等 browsing setData 后再收） */
   onFlowDone(): void {
-    const r = this.data.scratch.flowResolve
-    this.data.scratch.flowResolve = null
-    r?.()
+    this.finishConfirmFlow(false)
+  },
+
+  /**
+   * ⭐ 流程被中断（切后台 / 跳走 / 组件销毁）：
+   *    不能只 resolve 把 Promise 挂住；这里直接落账并隐藏，避免用户回来时
+   *    「确认了但饼干/连战没更新」。
+   */
+  onFlowInterrupt(): void {
+    this.finishConfirmFlow(true)
+  },
+
+  finishConfirmFlow(interrupted: boolean): void {
+    const s = this.data.scratch
+    const resolve = s.flowResolve
+    if (!resolve) return
+    s.flowResolve = null
+    if (interrupted) {
+      const res = s.pendingConfirm
+      s.pendingConfirm = null
+      this.setData({ flowVisible: false })
+      if (res) this.applyConfirmResult(res)
+    }
+    resolve()
   },
 
   /**
    * ⭐ browsing 已切好之后才落数据：
    *    饼干 / 连战 / 能量都从服务端权威值刷新，然后重新算顶部。
+   *    中断路径会提前调用一次；控制器随后再调时直接 no-op。
    */
   applyConfirmResult(res: ClaimCookiesResponse): void {
+    const s = this.data.scratch
+    if (s.confirmApplied) return
+    s.confirmApplied = true
+    s.pendingConfirm = null
     this.setData({ flowVisible: false })
     me.applyCookieBalance(res.cookies.balance)
     me.applyStreakView(res.streak)

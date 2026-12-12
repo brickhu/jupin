@@ -49,6 +49,19 @@ Component({
     },
   },
 
+  pageLifetimes: {
+    /** 页面被中断（切后台 / 跳走）：让父级把流程收口，避免 Promise 永远挂着 */
+    hide() {
+      if (this.data.show) this.triggerEvent('interrupt')
+    },
+  },
+
+  lifetimes: {
+    detached() {
+      if (this.data.show) this.triggerEvent('interrupt')
+    },
+  },
+
   methods: {
     onKnow(): void {
       const steps = (this.data.steps ?? []) as FlowStep[]

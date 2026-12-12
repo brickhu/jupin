@@ -17,6 +17,7 @@ describe('确认结果的全屏串行弹窗', () => {
     expect(PAGE_JSON).toContain('"flow-modal"')
     expect(PAGE_WXML).toContain('<flow-modal')
     expect(PAGE_WXML).toContain('bind:done="onFlowDone"')
+    expect(PAGE_WXML).toContain('bind:interrupt="onFlowInterrupt"')
   })
 
   it('⭐ 连战有变化才加 fire 步骤；饼干步骤始终有', () => {
@@ -31,6 +32,14 @@ describe('确认结果的全屏串行弹窗', () => {
     expect(FLOW_TS).toContain('next >= steps.length')
     expect(FLOW_WXML).toContain('{{current.button || \'我知道了\'}}')
     expect(FLOW_WXML).toContain('<slot />')
+  })
+
+  it('⭐ 中断也要收口：直接落账 + resolve', () => {
+    expect(FLOW_TS).toContain("triggerEvent('interrupt')")
+    expect(PAGE).toContain('onFlowInterrupt')
+    expect(PAGE).toContain('finishConfirmFlow(true)')
+    expect(PAGE).toContain('pendingConfirm')
+    expect(PAGE).toContain('confirmApplied')
   })
 
   it('⭐ 控制器先等全屏流程，再切 browsing / 落数据', () => {
