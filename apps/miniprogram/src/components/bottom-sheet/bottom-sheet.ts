@@ -21,10 +21,14 @@ let dragActive = false
 /** 组件实例上的私有定时器（不参与渲染） */
 interface Internals {
   openTimer: ReturnType<typeof setTimeout> | null
+  pauseTimer: ReturnType<typeof setTimeout> | null
+  pauseRegistered: boolean
 }
 const priv = (ctx: unknown): Internals => {
   const p = ctx as Internals
   if (p.openTimer === undefined) p.openTimer = null
+  if (p.pauseTimer === undefined) p.pauseTimer = null
+  if (p.pauseRegistered === undefined) p.pauseRegistered = false
   return p
 }
 
@@ -45,10 +49,27 @@ Component({
          */
         if (v && !this.data.overlayCounted) {
           this.setData({ overlayCounted: true })
-          overlayPause.overlayShown()
+          /** 等抽屉动画结束再暂停，避免 player 底栏与展开动画同帧闪 */
+          const p = priv(this)
+          if (p.pauseTimer) clearTimeout(p.pauseTimer)
+          p.pauseTimer = setTimeout(() => {
+            p.pauseTimer = null
+            if (this.data.overlayCounted) {
+              p.pauseRegistered = true
+              overlayPause.overlayShown()
+            }
+          }, SLIDE_MS)
         } else if (!v && this.data.overlayCounted) {
           this.setData({ overlayCounted: false })
-          overlayPause.overlayHidden()
+          const p = priv(this)
+          if (p.pauseTimer) {
+            clearTimeout(p.pauseTimer)
+            p.pauseTimer = null
+          }
+          if (p.pauseRegistered) {
+            p.pauseRegistered = false
+            overlayPause.overlayHidden()
+          }
         }
       },
     },
@@ -85,6 +106,7 @@ Component({
     detached() {
       const p = priv(this)
       if (p.openTimer) clearTimeout(p.openTimer)
+      if (p.pauseTimer) clearTimeout(p.pauseTimer)
     },
   },
 
