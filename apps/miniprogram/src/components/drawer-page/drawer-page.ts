@@ -6,6 +6,7 @@
  */
 const WORKLET: any = (wx as any).worklet
 const { shared, timing, runOnJS } = WORKLET
+const CLOSE_TIMERS = new WeakMap<object, ReturnType<typeof setTimeout>>()
 let closeCb: (() => void) | null = null
 function fireDrawerClose(): void {
   closeCb?.()
@@ -34,6 +35,9 @@ Component({
     },
     detached() {
       closeCb = null
+      const timer = CLOSE_TIMERS.get(this)
+      if (timer) clearTimeout(timer)
+      CLOSE_TIMERS.delete(this)
     },
   },
 
@@ -41,6 +45,9 @@ Component({
     /** 打开：segmented=false 只用内容高度；true 可在半屏/全屏间停靠 */
     openDrawer(opts: { segmented?: boolean } = {}) {
       const self = this as any
+      const timer = CLOSE_TIMERS.get(self)
+      if (timer) clearTimeout(timer)
+      CLOSE_TIMERS.delete(self)
       const segmented = opts.segmented === true
       self.segmented.value = segmented
       self.offset.value = timing(segmented ? self.half : 0, { duration: 220 })
@@ -48,8 +55,17 @@ Component({
 
     closeDrawer() {
       const self = this as any
+      const old = CLOSE_TIMERS.get(self)
+      if (old) clearTimeout(old)
       self.offset.value = timing(self.screenH, { duration: 220 })
-      this.triggerEvent('close')
+      /** 面板滑完 / mask 淡完才通知页面清内容 */
+      CLOSE_TIMERS.set(
+        self,
+        setTimeout(() => {
+          CLOSE_TIMERS.delete(self)
+          this.triggerEvent('close')
+        }, 240),
+      )
     },
 
     bindStyles() {
@@ -60,6 +76,19 @@ Component({
         () => {
           'worklet'
           return { transform: `translateY(${offset.value}px)` }
+        },
+        { immediate: true, flush: 'async' },
+      )
+      const screenH = self.screenH
+      self.applyAnimatedStyle(
+        '#drawer-page-mask',
+        () => {
+          'worklet'
+          const show = 1 - Math.min(1, Math.max(0, offset.value / screenH))
+          return {
+            opacity: show,
+            pointerEvents: show > 0.01 ? 'auto' : 'none',
+          }
         },
         { immediate: true, flush: 'async' },
       )

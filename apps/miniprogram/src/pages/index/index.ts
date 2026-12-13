@@ -348,11 +348,6 @@ Page({
     this.openSheet('category')
   },
 
-  onMaskTap() {
-    const page = this.selectComponent('#drawerPage') as unknown as { closeDrawer: () => void } | null
-    page?.closeDrawer()
-  },
-
   onDrawerClose() {
     if (this.data.demoOpen) overlayHidden()
     this.setData({ demoOpen: false, sheetKind: '' })
