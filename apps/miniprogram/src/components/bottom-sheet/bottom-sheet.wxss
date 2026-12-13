@@ -6,3 +6,8 @@
   padding-bottom: constant(safe-area-inset-bottom);
   padding-bottom: env(safe-area-inset-bottom);
 }
+
+/* 遮罩底色放 WXSS：WXML 内联 style 禁止裸 hex（styles-token-guard） */
+.bs-mask {
+  background-color: rgba(0, 0, 0, 0.45);
+}

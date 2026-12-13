@@ -5,7 +5,7 @@
   ⚠️ 抓手：点一下收起；按住往下拖过阈值也收起。
 -->
 <view class="fixed left-0 top-0 right-0 bottom-0 z-[200]" style="pointer-events:{{entered ? 'auto' : 'none'}}">
-  <view class="absolute left-0 top-0 right-0 bottom-0 bg-[rgba(0,0,0,0.45)] transition-opacity duration-200 ease-out {{entered ? 'opacity-100' : 'opacity-0'}}" bindtap="onMaskTap" catchtouchmove="noop"></view>
+  <view class="bs-mask absolute left-0 top-0 right-0 bottom-0" style="opacity:{{entered ? 0.45 : 0}};transition:opacity 200ms" bindtap="onMaskTap" catchtouchmove="noop"></view>
 
   <view class="bs-safe absolute left-0 right-0 bottom-0 z-[1] max-h-[78vh] box-border flex flex-col bg-page rounded-t-lg px-md transition-transform duration-[220ms] ease-out {{entered ? 'translate-y-0' : 'translate-y-full'}}" style="{{panelStyle}}{{topStyle}}{{topStyle ? '' : 'max-height:' + maxHeight}}" catchtap="noop" catchtouchmove="noop">
     <!-- ⭐ 抓手：可触发区域 = 面板顶部整条（不是只有那根灰条），点一下 / 下拉都关 -->
