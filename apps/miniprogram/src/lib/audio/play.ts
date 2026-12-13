@@ -732,6 +732,11 @@ const CUE_VOLUME: Record<string, number> = {
   '/assets/beep.wav': 0.7,
   '/assets/ding.wav': 0.7,
   '/assets/whoosh.wav': 0.35,
+  /**
+   * 火柴划着 + 火苗腾起（1.05s，自合成）：前 80ms 是划擦，300ms 附近是火苗腾起。
+   * ⚠️ 噪声成分比单音宽 ⇒ 峰值相同也更"冲"，所以比 beep/ding 低。
+   */
+  '/assets/match.wav': 0.5,
 }
 /**
  * ⭐ 播放一个提示音
@@ -794,7 +799,7 @@ function playCue(src: string): Promise<void> {
  *    ⚠️ 只建上下文、不播。
  */
 export function warmCues(): void {
-  for (const src of ['/assets/beep.wav', '/assets/ding.wav'] as const) {
+  for (const src of ['/assets/beep.wav', '/assets/ding.wav', '/assets/match.wav'] as const) {
     try {
       if (cues.has(src)) continue
       const a = wx.createInnerAudioContext()

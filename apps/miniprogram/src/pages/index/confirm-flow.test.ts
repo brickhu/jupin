@@ -65,11 +65,9 @@ describe('确认结果的全屏串行弹窗', () => {
     expect(FLOW_STEPS).toContain("'animate-flow-pop'")
     expect(FLOW_WXML).toContain('current.animation')
     expect(FLOW_WXML).toContain('opacity-0 scale-50')
-    /** 音效卡在动画的两个节点上：0ms 小火焰、240ms 大火焰爆开；饼干是 220ms */
-    expect(PAGE).toContain("src: '/assets/beep.wav'")
-    expect(PAGE).toContain("src: '/assets/whoosh.wav'")
+    /** 连战用一条火柴声盖住「内芯点亮 → 外层爆开」；饼干是 220ms 的叮 */
+    expect(PAGE).toContain("src: '/assets/match.wav'")
     expect(PAGE).toContain("src: '/assets/ding.wav'")
-    expect(PAGE).toContain('at: 300')
     expect(PAGE).toContain('at: 220')
   })
 

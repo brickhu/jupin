@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
@@ -171,16 +171,22 @@ describe('奖励动画接进 flow-modal 的时序', () => {
     expect(FLOW_WXML).toContain('enter || !current.animation')
   })
 
-  it('⭐⭐ 音效卡在动画节点上：0ms 小火焰 / 240ms 大火焰 / 220ms 饼干落定', () => {
+  it('⭐⭐ 音效卡在动画节点上：match.wav 一条覆盖内芯点亮 → 外层爆开；饼干 220ms 叮', () => {
     for (const [name, code] of [
       ['首页', INDEX_TS],
       ['ui-kit', KIT_TS],
     ] as const) {
-      expect(code, name).toContain("src: '/assets/beep.wav'")
-      expect(code, name).toContain("at: 300")
-      expect(code, name).toContain("src: '/assets/whoosh.wav'")
+      expect(code, name).toContain("src: '/assets/match.wav'")
       expect(code, name).toContain('at: 220')
     }
+  })
+
+  it('⭐ match.wav 真实存在，且播放器预热名单里有它（漏了第一次会晚半拍）', () => {
+    const file = fileURLToPath(new URL('../assets/match.wav', import.meta.url))
+    expect(existsSync(file)).toBe(true)
+    const play = read('../lib/audio/play.ts')
+    expect(play).toContain("'/assets/match.wav'")
+    expect(play).toContain("'/assets/beep.wav', '/assets/ding.wav', '/assets/match.wav'")
   })
 
   it('⭐ 两页的 picture 插槽按 flowKey 切换两个动画组件', () => {

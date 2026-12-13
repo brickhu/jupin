@@ -101,12 +101,8 @@ function flowSteps(slow: boolean): FlowStep[] {
       theme: { bg: 'var(--colors-primary)', fg: 'var(--colors-primary-on)' },
       animation: 'none',
       animationMs: 1060,
-      sounds: [
-        /** 小火焰点着 */
-        { at: 0, src: '/assets/beep.wav' },
-        /** 大火焰爆开 */
-        { at: 300, src: '/assets/whoosh.wav' },
-      ],
+      /** 火柴划着 → 300ms 附近火苗腾起 */
+      sounds: [{ at: 0, src: '/assets/match.wav' }],
       /** slow 演示：按钮等 2s 才淡入（不改动画本身，专测时序） */
       ...(slow ? { animationMs: 2000 } : {}),
     },

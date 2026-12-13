@@ -774,12 +774,8 @@ Page({
          *  组件两段式：0ms 内芯小火焰、300ms 外层大火焰爆开 → 按钮等 1060ms（300 + 760） */
         animation: 'none',
         animationMs: 1060,
-        sounds: [
-          /** 小火焰点着 */
-          { at: 0, src: '/assets/beep.wav' },
-          /** 大火焰爆开（与冲击波 / 白闪同一个时刻） */
-          { at: 300, src: '/assets/whoosh.wav' },
-        ],
+        /** 火柴划着 → 300ms 附近火苗腾起（一个文件里就包含了这两段） */
+        sounds: [{ at: 0, src: '/assets/match.wav' }],
       })
     }
     steps.push({

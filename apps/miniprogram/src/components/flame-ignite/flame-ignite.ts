@@ -14,7 +14,8 @@
  *
  * ⚠️ 尺寸就是 flow-modal 图区那一格（320rpx 见方）；改这里要连图区一起改（有测试钉着）。
  * ⚠️ 组件本身**不认识**「按钮该等多久 / 音效什么时候响」：那是步骤上的
- *    `animationMs`（这里的入场是 1060ms）与 `sounds: [{ at: 0 }, { at: 300 }]`。
+ *    `animationMs`（这里的入场是 1060ms）与 `sounds`（现用一条 1.05s 的 match.wav：
+ *    0–80ms 划擦、300ms 附近火苗腾起，正好盖住内芯点亮 → 外层爆开）。
  */
 Component({
   options: { virtualHost: true },

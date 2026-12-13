@@ -13,10 +13,8 @@
  *       image: '/assets/xxx.png',        // 可选；背景图（本地 / 网络 / data URI 都行）
  *     },
  *     confirm: { text: '我知道了' },     // 可选；不传 = 「我知道了」
- *     sounds: [                          // 可选；按 at 卡点播（at = 从出现起算的 ms）
- *       { at: 0, src: '/assets/beep.wav' },
- *       { at: 240, src: '/assets/whoosh.wav' },
- *     ],
+ *     sounds: [{ at: 0, src: '/assets/match.wav' }], // 可选；按 at 卡点播（at = 从出现起算的 ms）
+ *                                      // 可多声：多段素材才拆开写，单文件里自带前后段就一条
  *     animation: 'animate-flow-pop',     // 可选；图区进场动画，默认 flow-pop 的 scale 放大
  *     animationMs: 420,                  // 可选；动画时长，确认按钮等它播完才淡入
  *     picture: { src: '/assets/fire.svg' }, // 可选；不传 = 用页面填的 picture 插槽
