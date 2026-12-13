@@ -1,5 +1,5 @@
 <!--
-  ⭐ ui-button 展示页 —— 把四个维度（variant × color × size × roundness）全画出来，肉眼验收用。
+  ⭐ 组件库展示页 —— 颜色 token + ui-button 四维度 + ui-dialog + flow-modal，肉眼验收用。
 
   ⚠️ 这是开发用的展示页，不是业务页：不发请求、不写状态，按钮点了只 console.log。
   ⚠️ 本页**刻意全用原子类**（UnoCSS）而不是另写一份页面 WXSS ——
@@ -9,6 +9,21 @@
 <view class="px-[24rpx] pb-[60rpx] box-border" style="padding-top:{{navTop}}px">
 
   <nav-bar id="nav" title="组件库" />
+
+  <view class="text-40rpx text-page-on font-medium mt-md mb-xs">颜色 token</view>
+  <view class="text-24rpx text-page-on/50 mb-lg">
+    uno.config 的 theme.colors 全量变量；色块直接用 var(--colors-*)，跟随当前明暗主题
+  </view>
+  <view class="grid grid-cols-2 gap-sm mb-lg">
+    <view wx:for="{{colorTokens}}" wx:key="cssVar" class="card p-[20rpx] flex items-center gap-sm">
+      <view class="w-64 h-64 rounded-[16rpx] flex-none border-[1rpx] border-solid border-page-on/10"
+            style="background:var({{item.cssVar}})"></view>
+      <view class="min-w-0 flex-1">
+        <text class="block text-[24rpx] text-page-on truncate">{{item.name}}</text>
+        <text class="block text-[20rpx] text-page-on/50 truncate">{{item.cssVar}}</text>
+      </view>
+    </view>
+  </view>
 
   <view class="text-40rpx text-page-on font-medium mt-md mb-xs">ui-button</view>
   <view class="text-24rpx text-page-on/50 mb-lg">四个维度：variant · color · size · roundness</view>

@@ -7,13 +7,14 @@
  * ⚠️ 页面上**除了打开演示浮层，没有任何按钮会真的做事** —— onPress 只 console.log 一下，
  *    免得"点了个假按钮没反应"被当成 bug。
  *
- * 现有三节：`ui-button`（四维度矩阵）· `ui-dialog`（两条位置 × 三个槽位的五种形态）·
- * `flow-modal`（主题过渡 / 图区插槽 / 确认按钮等动画的时序）。
+ * 现有四节：**颜色 token**（uno.config 的全量色板）· `ui-button`（四维度矩阵）·
+ * `ui-dialog`（两条位置 × 三个槽位的五种形态）· `flow-modal`（场景 / 主题过渡 / 按钮时序）。
  */
 
 import { themeFromHash } from '@jushuo/shared'
 
 import { navPadTop } from '../../lib/nav'
+import { COLOR_TOKENS } from './color-tokens'
 import type { FlowStep } from '../../components/flow-modal/flow-modal-steps'
 
 const VARIANTS = ['fill', 'outline', 'ghost', 'glass'] as const
@@ -124,6 +125,8 @@ Page({
   data: {
     variants: VARIANTS,
     colors: COLORS,
+    /** ⭐ uno.config 的全量颜色 token（色块用 var(--colors-*) 跟随明暗主题） */
+    colorTokens: COLOR_TOKENS,
     sizes: SIZES,
     roundness: ROUNDNESS,
     /** 导航栏总高（布局用，见 lib/nav.ts 的约定） */
