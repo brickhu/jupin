@@ -67,7 +67,7 @@ const MODEL: ShareCardModel = {
     { text: 'A', color: '#290E2A', underline: false },
     { text: 'pessimist', color: '#FF4C4C', underline: true },
     { text: 'makes', color: '#FBCA58', underline: true },
-    { text: 'difficulties', color: '#290E2A', underline: false },
+    { text: 'difficulties', color: '#171217', underline: true },
     { text: 'opportunities', color: '#21B99B', underline: true },
   ],
   translation: '悲观的人把机会弄成困难。',
@@ -99,6 +99,7 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     expect(fills.some((f) => f.color === '#FF4C4C' && f.h === 3)).toBe(true)
     expect(fills.some((f) => f.color === '#FBCA58' && f.h === 3)).toBe(true)
     expect(fills.some((f) => f.color === '#21B99B' && f.h === 3)).toBe(true)
+    expect(fills.some((f) => f.color === '#171217' && f.h === 3)).toBe(true)
     expect(texts.find((t) => t.text === '89')?.color).toBe('#21B99B')
     expect(texts.some((t) => t.text === '悲观的人把机会弄成困难。')).toBe(true)
     expect(texts.some((t) => t.text === '小程序码')).toBe(true)

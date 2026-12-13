@@ -104,7 +104,8 @@ export function shareCardTokensOf(
     if (level === 'high') return { text: token, color: COLOR_HIGH, underline: true }
     if (level === 'low') return { text: token, color: COLOR_LOW, underline: true }
     if (level === 'bad') return { text: token, color: COLOR_BAD, underline: true }
-    return { text: token, color: COLOR_NORMAL, underline: false }
+    /** normal 也要标：下划线用黑色（page-on 浅色值），不是不画 */
+    return { text: token, color: COLOR_NORMAL, underline: true }
   })
 }
 

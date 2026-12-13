@@ -64,7 +64,7 @@ describe('shareCardTokensOf —— 逐词分值色', () => {
     ])).toEqual([
       { text: 'one', color: '#FF4C4C', underline: true },
       { text: 'two', color: '#FBCA58', underline: true },
-      { text: 'three', color: '#171217', underline: false },
+      { text: 'three', color: '#171217', underline: true },
       { text: 'four', color: '#13a200', underline: true },
     ])
   })
