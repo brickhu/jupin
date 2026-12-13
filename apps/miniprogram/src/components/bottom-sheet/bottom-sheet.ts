@@ -154,7 +154,7 @@ Component({
       if (Math.abs(dy) > 4) dragMoved = true
       dragOffset = Math.max(0, dy)
       this.setData({
-        panelStyle: 'transform: translateY(' + dragOffset + 'px); transition: none',
+        panelStyle: 'transform: translateY(' + dragOffset + 'px); transition: none;',
       })
     },
 
@@ -169,7 +169,7 @@ Component({
         return
       }
       this.setData({
-        panelStyle: 'transform: translateY(0); transition: transform ' + SLIDE_MS + 'ms ease-out',
+        panelStyle: 'transform: translateY(0); transition: transform ' + SLIDE_MS + 'ms ease-out;',
       })
       setTimeout(() => this.setData({ panelStyle: '' }), SLIDE_MS)
     },
