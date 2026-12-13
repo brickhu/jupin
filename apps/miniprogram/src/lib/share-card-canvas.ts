@@ -29,8 +29,11 @@ const HEADER_TOP = 56
 const AVATAR_SIZE = 64
 const AVATAR_R = AVATAR_SIZE / 2
 const NAME_FONT = 24
-const SCORE_INT_FONT = 48
-const SCORE_DEC_FONT = 24
+const SCORE_COLOR = '#000000'
+const DIVIDER_COLOR = '#D9D9D9'
+const DIVIDER_W = 2
+const SCORE_INT_FONT = 100
+const SCORE_DEC_FONT = 40
 const SENTENCE_FONT = 48
 const TRANS_FONT = 24
 const TRANS_LH = 34
@@ -352,18 +355,16 @@ export function drawShareCard(
   ctx.fillRect(0, 0, W, H)
   drawCover(ctx, images.cover)
 
-  // ── 头部：头像 / 昵称 / 分数 / 声波（全部按 640×1080 的最终像素）──
+  // ── 头部：头像 / 名字 / 声波（全部按 640×1080 的最终像素）──
   const avatarCx = PAD + AVATAR_R
   const avatarCy = HEADER_TOP + AVATAR_R
   drawAvatar(ctx, model, images.avatar, avatarCx, avatarCy, AVATAR_R)
 
-  /** 右侧：声波图标 → 分数；分数右边界留 24 给图标间隙 */
   const voiceRight = W - PAD
-  const scoreRight = voiceRight - 40 - 24
   drawVoiceIcon(ctx, model, voiceRight, avatarCy)
 
   const nameX = PAD + AVATAR_SIZE + 16
-  const nameMax = scoreRight - nameX - 80
+  const nameMax = voiceRight - 40 - nameX - 16
   /** 名字固定为「的听读挑战」，不再拼昵称（用户 2026-12-13：去掉用户名） */
   const nameBase = '的听读挑战'
   let name = nameBase
@@ -376,33 +377,6 @@ export function drawShareCard(
   ctx.globalAlpha = 0.5
   ctx.fillText(name, nameX, avatarCy + 8)
   ctx.globalAlpha = 1
-
-  /** 分数：整数 40 / 小数 34，共用基线，整体右对齐 */
-  const scoreText = String(model.scoreText ?? '').trim()
-  const dot = scoreText.indexOf('.')
-  const scoreInt = dot >= 0 ? scoreText.slice(0, dot) : scoreText
-  const scoreDec = dot >= 0 ? scoreText.slice(dot) : ''
-  if (scoreInt) {
-    ctx.fillStyle = model.scoreColor || model.fg
-    setFont(ctx, SCORE_INT_FONT, FONT_FAMILY, '600')
-    const intW = ctx.measureText(scoreInt).width
-    setFont(ctx, SCORE_DEC_FONT, FONT_FAMILY, '600')
-    const decW = ctx.measureText(scoreDec).width
-    const startX = scoreRight - intW - decW
-    /**
-     * ⭐ 小数像上标：整数 48 / 小数 24，两者**顶边对齐**。
-     *    ⚠️ 不用共享 baseline —— 小字号共享 baseline 会变成下标感，不是上标。
-     */
-    const scoreTop = avatarCy - SCORE_INT_FONT / 2
-    ctx.textAlign = 'left'
-    ctx.textBaseline = 'top'
-    setFont(ctx, SCORE_INT_FONT, FONT_FAMILY, '600')
-    ctx.fillText(scoreInt, startX, scoreTop)
-    if (scoreDec) {
-      setFont(ctx, SCORE_DEC_FONT, FONT_FAMILY, '600')
-      ctx.fillText(scoreDec, startX + intW, scoreTop)
-    }
-  }
 
   // ── 原文：48px JupinSerif，折行；超长句才逐级降字号，逐词按分值色上色 ──
   const sentenceTop = SENTENCE_TOP
@@ -471,13 +445,42 @@ export function drawShareCard(
   drawQr(ctx, model, images.qr, qrX, qrY, QR_SIZE)
 
   /**
-   * ⭐ 底部左侧三行文案与右侧二维码**横向中线对齐**（用户 2026-12-13：去掉箭头，改三行）。
-   *    以二维码中心为轴：左侧整组高度 = 3 × FOOTER_LH，上下各留一半。
+   * ⭐ 底部一行：大分数 + 灰色竖线 + 三行文案，与右侧二维码**横向中线对齐**。
+   *    用户 2026-12-14：分数从头部移到底部，JupinSerif 加粗纯黑（整数 100 / 小数 40）。
    */
   const qrCenterY = qrY + QR_SIZE / 2
   const footerLines = 3
-  const leftGroupH = FOOTER_LH * footerLines
-  const leftGroupTop = qrCenterY - leftGroupH / 2
+  const footerH = FOOTER_LH * footerLines
+  const footerTop = qrCenterY - footerH / 2
+
+  /** 分数：整数 100 / 小数 40，顶边对齐；纯黑、JupinSerif 加粗 */
+  const scoreText = String(model.scoreText ?? '').trim()
+  const dot = scoreText.indexOf('.')
+  const scoreInt = dot >= 0 ? scoreText.slice(0, dot) : scoreText
+  const scoreDec = dot >= 0 ? scoreText.slice(dot) : ''
+  const scoreTop = qrCenterY - SCORE_INT_FONT / 2
+  let scoreW = 0
+  let intW = 0
+  ctx.fillStyle = SCORE_COLOR
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'top'
+  if (scoreInt) {
+    setFont(ctx, SCORE_INT_FONT, SERIF_FONT_FAMILY, '700')
+    intW = ctx.measureText(scoreInt).width
+    scoreW += intW
+    ctx.fillText(scoreInt, PAD, scoreTop)
+  }
+  if (scoreDec) {
+    setFont(ctx, SCORE_DEC_FONT, SERIF_FONT_FAMILY, '700')
+    scoreW += ctx.measureText(scoreDec).width
+    ctx.fillText(scoreDec, PAD + intW, scoreTop)
+  }
+
+  /** 分数与文案之间的灰色竖线 */
+  const dividerX = PAD + scoreW + 32
+  ctx.fillStyle = DIVIDER_COLOR
+  ctx.fillRect(dividerX, footerTop, DIVIDER_W, footerH)
+
   setFont(ctx, FOOTER_FONT, FONT_FAMILY)
   ctx.fillStyle = model.fg
   /** 底部文案 50% 透明度 */
@@ -485,10 +488,11 @@ export function drawShareCard(
   ctx.textAlign = 'left'
   ctx.textBaseline = 'top'
   const footer = Array.isArray(model.footer) ? model.footer : []
+  const footerX = dividerX + DIVIDER_W + 24
   for (let i = 0; i < footerLines; i++) {
     const line = footer[i]
     if (!line) continue
-    ctx.fillText(FOOTER_MARK + line, PAD, leftGroupTop + i * FOOTER_LH)
+    ctx.fillText(FOOTER_MARK + line, footerX, footerTop + i * FOOTER_LH)
   }
   ctx.globalAlpha = 1
 
