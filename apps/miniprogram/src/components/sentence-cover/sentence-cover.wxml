@@ -4,17 +4,17 @@
 -->
 <view wx:if="{{src}}" class="absolute top-0 right-0 bottom-0 left-0 overflow-hidden pointer-events-none">
   <!-- ① 图片 -->
-  <view class="absolute top-0 right-0 bottom-0 left-0 transition-transform duration-[350ms] ease-[cubic-bezier(0.22,0.8,0.28,1)]" style="transform:scale({{scale}})">
+  <view class="absolute top-0 right-0 bottom-0 left-0" style="transform:scale({{scale}});transition:transform 350ms cubic-bezier(0.22,0.8,0.28,1)">
     <image
       class="absolute top-0 right-0 bottom-0 left-0 w-full h-full transition-opacity duration-[500ms]"
-      style="opacity:{{show ? 1 : 0}};filter:blur({{blur}}px);{{blur > 0 ? 'left:-4%;top:-4%;width:108%;height:108%;right:auto;bottom:auto;' : ''}}"
+      style="opacity:{{show ? 1 : 0}};filter:blur({{blur}}px);left:-4%;top:-4%;width:108%;height:108%;right:auto;bottom:auto;transition:opacity 500ms,filter 350ms"
       src="{{src}}"
       mode="aspectFill"
     />
   </view>
 
   <!-- ② 遮盖：整体随 phase 淡入淡出 -->
-  <view class="absolute top-0 right-0 bottom-0 left-0 transition-opacity duration-[500ms]" style="opacity:{{show ? 1 : 0}};filter:blur({{blur}}px);{{blur > 0 ? 'left:-4%;top:-4%;width:108%;height:108%;right:auto;bottom:auto;' : ''}}">
+  <view class="absolute top-0 right-0 bottom-0 left-0" style="opacity:{{show ? 1 : 0}};filter:blur({{blur}}px);transition:opacity 500ms,filter 350ms">
     <view class="absolute top-0 right-0 bottom-0 left-0 bg-page" style="opacity:0.8"></view>
     <view class="absolute top-0 right-0 bottom-0 left-0" style="background:linear-gradient(180deg,var(--colors-page) 0%,transparent 20%,transparent 80%,var(--colors-page) 100%)"></view>
   </view>
