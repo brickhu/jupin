@@ -14,7 +14,7 @@
   </view>
 
   <!-- ② 遮盖：整体随 phase 淡入淡出 -->
-  <view class="absolute top-0 right-0 bottom-0 left-0" style="opacity:{{show ? 1 : 0}};filter:blur({{blur}}px);transition:opacity 500ms,filter 350ms">
+  <view class="absolute" style="left:-4%;top:-4%;width:108%;height:108%;opacity:{{show ? 1 : 0}};filter:blur({{blur}}px);transition:opacity 500ms,filter 350ms">
     <view class="absolute top-0 right-0 bottom-0 left-0 bg-page" style="opacity:0.8"></view>
     <view class="absolute top-0 right-0 bottom-0 left-0" style="background:linear-gradient(180deg,var(--colors-page) 0%,transparent 20%,transparent 80%,var(--colors-page) 100%)"></view>
   </view>
