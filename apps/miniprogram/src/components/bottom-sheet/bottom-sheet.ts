@@ -57,8 +57,6 @@ Component({
     },
     /** 顶部灰色拖拽块（用户面板要；录音面板不要） */
     grab: { type: Boolean, value: true },
-    /** 固定高度（如 92vh）；空 = 跟内容高度 */
-    height: { type: String, value: '' },
     /**
      * 面板最大高度（CSS 值）—— 默认 78vh；分类面板内容多，传 92vh 让它随内容撑高。
      * ⚠️ `top` > 0 时（录音面板固定顶边）会强制 `max-height:none`，不再用这个值。
@@ -79,7 +77,6 @@ Component({
   data: {
     /** ⭐ 是否已经登记过"浮层盖着"（与 lib/overlay-pause 配对用） */
     overlayCounted: false,
-    mounted: false,
     entered: false,
     /** 拖动时的内联 transform；平时是空串（位置交给 CSS 类） */
     panelStyle: '',
@@ -99,14 +96,14 @@ Component({
     toggle(open: boolean) {
       const p = priv(this)
       if (open) {
-        if (p.closeTimer) {
-          clearTimeout(p.closeTimer)
-          p.closeTimer = null
+        if (p.openTimer) {
+          clearTimeout(p.openTimer)
+          p.openTimer = null
         }
-        if (this.data.mounted) return
-        this.setData({ mounted: true })
+        if (this.data.entered) return
+        /** 内容从页面加载起就已挂载并完成布局，这里只翻 entered 触发 transform */
         p.openTimer = setTimeout(() => {
-          if (this.data.mounted) this.setData({ entered: true })
+          this.setData({ entered: true })
           p.openTimer = null
         }, NEXT_FRAME_MS)
       } else {
@@ -114,12 +111,8 @@ Component({
           clearTimeout(p.openTimer)
           p.openTimer = null
         }
-        if (!this.data.mounted) return
-        this.setData({ entered: false })
-        p.closeTimer = setTimeout(() => {
-          this.setData({ mounted: false, panelStyle: '' })
-          p.closeTimer = null
-        }, SLIDE_MS)
+        if (!this.data.entered) return
+        this.setData({ entered: false, panelStyle: '' })
       }
     },
 
