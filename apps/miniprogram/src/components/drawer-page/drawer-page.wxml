@@ -12,7 +12,7 @@
 
   <slot name="mask" />
 
-  <pan-gesture-handler worklet:ongesture="handlePan">
+  <vertical-drag-gesture-handler worklet:ongesture="handlePan">
     <view id="drawer-page-panel"
           class="drawer-page-panel box-border flex flex-col overflow-hidden bg-page text-page-on rounded-t-lg"
           style="transform:translateY(100vh)">
@@ -24,5 +24,5 @@
         <slot name="drawer" />
       </view>
     </view>
-  </pan-gesture-handler>
+  </vertical-drag-gesture-handler>
 </view>
