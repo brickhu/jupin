@@ -99,3 +99,7 @@ pan-gesture-handler, vertical-drag-gesture-handler {
 
 @keyframes spinner-spin { to { transform: rotate(360deg); } }
 .spinner-image { animation: spinner-spin 0.9s linear infinite; }
+
+.drawer-page-root { z-index: 1; }
+.drawer-page-mask { z-index: 199; }
+.drawer-page-panel { z-index: 200; max-height: 100vh; }

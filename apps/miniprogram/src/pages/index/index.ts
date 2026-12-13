@@ -150,18 +150,10 @@ Page({
     category: '',
     /** 当前页面级抽屉内容（用户面板 / 分类 / 单词释义 / 逐词得分共用一个外壳） */
     sheetKind: '',
-    /** 抽屉可用高度（屏高 − 状态栏）与底部安全区 */
-    demoMaxHeight: 0,
+    /** 底部安全区（内容容器自己使用） */
     demoSafeBottom: 0,
-    /** 开关：mask 与 panel 分开，panel 延迟卸载才能播完收起动画 */
+    /** 抽屉是否打开（只用于页面内容状态） */
     demoOpen: false,
-    demoPanelOpen: false,
-    demoMaskOn: false,
-    /** panel 的首帧位移（之后由 worklet 接管） */
-    demoY: null as number | null,
-    /** 分段模式：词卡 / 逐词得分从半屏起，可上拖全屏并在内部滚动 */
-    segmented: false,
-    segmentedScrollable: false,
     /** 分类浮层「其它」入口（与用户菜单共用 menus 组件） */
     otherMenus: [
       { key: 'leaderboard', icon: 'local:leaderboard', text: '用户排行榜' },
@@ -209,36 +201,6 @@ Page({
   },
 
   onLoad(options?: Record<string, string | undefined>) {
-    /**
-     * ⭐ 页面级抽屉的 worklet 共享值。
-     * 位置只有三个：`hiddenPos`（收起）/ `halfPos`（半屏）/ `status`（全屏，让开状态栏）。
-     */
-    const { shared } = (wx as any).worklet
-    const sys = wx.getSystemInfoSync()
-    const screen = sys.screenHeight
-    const status = Math.max(0, Math.round(sys.statusBarHeight || 0))
-    const max = Math.max(0, screen - status)
-    ;(this as any).demo = {
-      trans: shared(1000),
-      scrollTop: shared(0),
-      startPan: shared(true),
-      segmented: shared(false),
-      hiddenPos: screen,
-      status,
-      maxHeight: max,
-      halfPos: Math.round(screen / 2),
-    }
-    /** ⭐ worklet 回调直接用实例字段（与示例一致，避免嵌套对象） */
-    const inst = this as any
-    inst.transY = inst.demo.trans
-    inst.scrollTop = inst.demo.scrollTop
-    inst.startPan = inst.demo.startPan
-    inst.segmented = inst.demo.segmented
-    inst.status = inst.demo.status
-    inst.halfPos = inst.demo.halfPos
-    inst.hiddenPos = inst.demo.hiddenPos
-
-    /** ⭐ 统一主题：首页不再跟每句的 theme 变，固定用全局 page / page-on */
     const fixed = pageColors()
     this.setData({ activeBg: fixed.bg, activeFg: fixed.fg })
     this.data.scratch = newScratch()
@@ -326,16 +288,9 @@ Page({
   },
 
   onReady() {
-    const demo = (this as any).demo
     const info = wx.getSystemInfoSync()
-    const screen = info.screenHeight
-    demo.trans.value = demo.hiddenPos
-    const safeBottom = Math.max(0, Math.round(screen - (info.safeArea?.bottom ?? screen)))
-    this.setData({
-      demoMaxHeight: demo.maxHeight,
-      demoSafeBottom: safeBottom,
-      demoY: screen,
-    })
+    const safeBottom = Math.max(0, Math.round(info.screenHeight - (info.safeArea?.bottom ?? info.screenHeight)))
+    this.setData({ demoSafeBottom: safeBottom })
   },
 
   noop() {},
@@ -376,27 +331,13 @@ Page({
    * @param kind 内容种类
    */
   openSheet(kind: SheetKind) {
-    const demo = (this as any).demo
-    const { timing } = WORKLET
     if (!this.data.demoOpen) overlayShown()
-    demo.segmented.value = false
-    demo.trans.value = demo.hiddenPos
-    this.setData(
-      {
-        sheetKind: kind,
-        segmented: false,
-        demoOpen: true,
-        demoPanelOpen: true,
-        demoMaskOn: true,
-        demoY: demo.hiddenPos,
-      },
-      () => {
-        this.bindDemoPanel()
-        setTimeout(() => {
-          demo.trans.value = timing(0, { duration: 220 })
-        }, 32)
-      },
-    )
+    this.setData({ sheetKind: kind, demoOpen: true }, () => {
+      const page = this.selectComponent('#drawerPage') as unknown as
+        | { openDrawer: (o: { segmented: boolean }) => void }
+        | null
+      page?.openDrawer({ segmented: false })
+    })
   },
 
   onOpenUserSheet() {
@@ -407,120 +348,14 @@ Page({
     this.openSheet('category')
   },
 
-  /** 收起抽屉。 */
-  onCloseDemoSheet() {
-    const demo = (this as any).demo
-    const { timing } = WORKLET
+  onDrawerClose() {
     if (this.data.demoOpen) overlayHidden()
-    this.setData({ segmentedScrollable: false })
-    demo.trans.value = timing(demo.hiddenPos, { duration: 220 })
-    this.setData({
-      demoOpen: false,
-      demoY: demo.hiddenPos,
-    })
-    setTimeout(() => {
-      this.setData({ demoMaskOn: false })
-    }, 220)
-    setTimeout(() => {
-      this.setData({ demoPanelOpen: false, demoY: demo.hiddenPos, sheetKind: '' })
-    }, 240)
+    this.setData({ demoOpen: false, sheetKind: '' })
   },
 
-  setSegmentedScrollable(v: boolean) {
-    if (this.data.segmentedScrollable !== v) this.setData({ segmentedScrollable: v })
-  },
-
-  bindDemoPanel() {
-    const demo = (this as any).demo
-    const trans = demo.trans
-    ;(this as any).applyAnimatedStyle(
-      '.demo-sheet-panel',
-      () => {
-        'worklet'
-        return { transform: `translateY(${trans.value}px)` }
-      },
-      { immediate: true, flush: 'async' },
-      () => {},
-    )
-  },
-
-  /**
-   * 抽屉拖动。
-   *
-   * 分段模式只有两个停靠点：**半屏**与**全屏**。
-   *   · 上拖过中线 ⇒ 吸到全屏，并开放内部滚动；
-   *   · 下拖但没到「半屏 + 80px」⇒ 吸回半屏（全屏时下拖先回半屏，而不是直接关）；
-   *   · 再往下 ⇒ 关闭。
-   * ⚠️ 80px 是模块内的字面量（worklet 只可靠捕获实例字段，别塞模块常量）。
-   */
-  demoHandlePan(e: WechatMiniprogram.CustomEvent) {
-    'worklet'
-    const timing = WORKLET.timing
-    const runOnJS = WORKLET.runOnJS
-    const state = Number((e as any).state)
-    const dy = Number((e as any).deltaY || 0)
-    if (state === 2) {
-      const min = this.segmented.value ? this.status : 0
-      const cur = this.transY.value
-      const next = Math.min(this.hiddenPos, Math.max(min, cur + dy))
-      if (next === cur) return
-      this.transY.value = next
-      return
-    }
-    if (state === 3 || state === 4) {
-      const cur = this.transY.value
-      if (this.segmented.value) {
-        const half = this.halfPos
-        const mid = (this.status + half) / 2
-        const setScroll = this.setSegmentedScrollable.bind(this)
-        if (cur <= mid) {
-          this.transY.value = timing(this.status, { duration: 200 })
-          this.startPan.value = true
-          runOnJS(setScroll)(true)
-          return
-        }
-        if (cur <= half + 80) {
-          this.transY.value = timing(half, { duration: 200 })
-          this.startPan.value = true
-          runOnJS(setScroll)(false)
-          return
-        }
-        const close = this.onCloseDemoSheet.bind(this)
-        runOnJS(close)()
-        return
-      }
-      if (cur > 60) {
-        const close = this.onCloseDemoSheet.bind(this)
-        runOnJS(close)()
-        return
-      }
-      this.transY.value = timing(0, { duration: 200 })
-    }
-  },
-
-  demoShouldPan() {
-    'worklet'
-    return this.startPan.value
-  },
-
-  demoShouldScroll(e: WechatMiniprogram.CustomEvent) {
-    'worklet'
-    if (!this.segmented.value) return false
-    if (this.transY.value > this.status) return false
-    const dy = Number((e as any).deltaY || 0)
-    const take = this.scrollTop.value <= 0 && dy > 0
-    this.startPan.value = take
-    return !take
-  },
-
-  demoAdjustVelocity(v: number) {
-    'worklet'
-    return this.scrollTop.value <= 0 ? 0 : v
-  },
-
-  demoHandleScroll(e: WechatMiniprogram.CustomEvent) {
-    'worklet'
-    this.scrollTop.value = Number((e as any).detail?.scrollTop || 0)
+  onCloseCategory() {
+    const page = this.selectComponent('#drawerPage') as unknown as { closeDrawer: () => void } | null
+    page?.closeDrawer()
   },
 
   /** ⭐ 落到新的一屏 ⇒ 导航条淡回 100%，并把换句意图交给控制器 */
@@ -889,9 +724,6 @@ Page({
     }
   },
 
-  onCloseCategory() {
-    this.onCloseDemoSheet()
-  },
 
   /** ⭐ 搜索短句：搜索接口还没上，先明确提示，不做"点了没反应"的死输入框 */
   onSearchShort() {
