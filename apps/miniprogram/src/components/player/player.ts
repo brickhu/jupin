@@ -732,7 +732,7 @@ Component({
             /** 0（scale=1）→ 10px blur；中间遮罩固定 80%，不再随响度变 */
             const t = Math.max(0, Math.min(1, (scale - 1) / 0.2))
             const blur = Math.round(t * 10 * 10) / 10
-            const center = Math.round((0.8 - t * 0.3) * 100) / 100
+            const center = Math.round((0.8 - t * 0.15) * 100) / 100
             if (this.data.coverScale !== scale) patch.coverScale = scale
             if (this.data.coverBlur !== blur) patch.coverBlur = blur
             if (this.data.coverCenterOpacity !== center) patch.coverCenterOpacity = center
