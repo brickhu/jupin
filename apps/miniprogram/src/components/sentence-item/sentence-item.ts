@@ -3,7 +3,7 @@
  *
  * type    text | punct | link
  * variant normal | underline | red | yellow | green
- *   · red / yellow / green = 逐词评分色（最佳战绩、confirm 共用）
+ *   · red / yellow / green = 逐词评分色（映射到 theme.colors.score 的 bad/low/high）
  *   · underline = 录音态音节线
  * dim        = 阅读推进的瞬时态（还没读到）
  *

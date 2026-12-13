@@ -99,10 +99,18 @@ const rawTheme = {
         DEFAULT: '#FEFEFF', // 页面底色（浅）
         dark: '#171217', // 页面底色（暗）
         on: {
-          DEFAULT: '#131311', // 页面上的通用文字色（浅）
-          dark: '#F1EEF1', // 页面上的通用文字色（暗）
+          DEFAULT: '#171217', // 页面上的通用文字色（浅）
+          dark: '#FEFEFF', // 页面上的通用文字色（暗）
         },
       }, // 页面底色 + 页面上的通用文字色（浅 / 暗各一套）
+
+      // --- 统一分值 ---
+      score: {
+        bad: '#FF4C4C', // 逐词 <40
+        low: '#FBCA58', // 40–59
+        normal: "var(--colors-page-on)", // 60–84（无色，继承页面字色）
+        high: '#13a200', // 85–100
+      }
     },
     spacing: {
       none: '0rpx',

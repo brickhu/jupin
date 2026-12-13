@@ -15,7 +15,7 @@ export interface ColoredWord {
   /** 稳定的 key（同一个词可能出现多次，不能用 text 当 key） */
   i: number
   text: string
-  /** 'text-success' / 'text-error' / ''（空 = 继承 currentColor，不上色） */
+  /** 'text-score-high' / 'text-score-low' / 'text-score-bad' / ''（空 = 继承 currentColor，不上色） */
   cls: string
   /**
    * ⭐ 这个词的音标（⭐ 可选 ✓ —— 由调用方补进来，见 reading.ts 的说明 ✓）
@@ -33,9 +33,10 @@ export interface ColoredWord {
  * ⚠️ 两处（player confirm / 最佳战绩）共用这一个映射，避免颜色语义漂移。
  */
 export function wordVariantOf(cls: string): 'normal' | 'red' | 'yellow' | 'green' {
-  if (cls === 'text-success') return 'green'
-  if (cls === 'text-warning') return 'yellow'
-  if (cls === 'text-error') return 'red'
+  // score token（新）与旧语义类都认：老数据 / 外部可能还传 success/warning/error
+  if (cls === 'text-score-high' || cls === 'text-success') return 'green'
+  if (cls === 'text-score-low' || cls === 'text-warning') return 'yellow'
+  if (cls === 'text-score-bad' || cls === 'text-error') return 'red'
   return 'normal'
 }
 
@@ -53,12 +54,14 @@ export function renderWordColors(
     //    固定墨色在深色主题上会看不见 —— 颜色一律跟着 currentColor 走。
     const lvl = w ? wordLevel(w.score) : ''
     /**
-     * 颜色语义：perfect=绿，ok=无色，partial=黄，bad=红。
+     * 颜色语义：perfect=high（绿），ok=无色，partial=low（黄），bad=bad（红）。
+     * 颜色全部来自 uno.config 的 theme.colors.score（score.bad/low/high）；
+     * ok 不上色，继承 currentColor（就是 score.normal 的 page-on）。
      * ⚠️ 红不是“分数低一点”，而是“基本没读对”；黄才是“部分音错”。
      */
     if (!lvl || lvl === 'ok') return { i, text: t, cls: '' }
-    if (lvl === 'perfect') return { i, text: t, cls: 'text-success' }
-    if (lvl === 'partial') return { i, text: t, cls: 'text-warning' }
-    return { i, text: t, cls: 'text-error' }
+    if (lvl === 'perfect') return { i, text: t, cls: 'text-score-high' }
+    if (lvl === 'partial') return { i, text: t, cls: 'text-score-low' }
+    return { i, text: t, cls: 'text-score-bad' }
   })
 }

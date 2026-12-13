@@ -5,15 +5,17 @@
  * ⚠️ 页面运行在 WXML 里，读不到 Node 侧的 uno.config；所以这里必须是一份静态清单。
  *    `color-tokens.test.ts` 会把它和 uno.config 的 `rawTheme.colors` 逐项比对
  *    （名称 + light + dark），漏一个 / 改一个 hex 都会红。
- * ⚠️ 没有 dark 覆盖的 token（warning / error / success / energy 等）夜间沿用浅色值 ——
+ * ⚠️ 没有 dark 覆盖的 token（warning / error / success / energy / score 等）夜间沿用浅色值 ——
  *    这就是 `preflights` 里 dark 那组的实际行为。
+ * ⚠️ 值可以是 hex，也可以是 `var(--colors-*)`（如 score-normal 跟随 page-on）；后者
+ *    没有 `-rgb` 通道，不能用 `text-score-normal/50` 这类 alpha 修饰符。
  */
 export interface ColorToken {
   /** token 路径（不含 --colors- 前缀），如 `primary-weak` / `page-on` */
   name: string
   /** 对应的 CSS 变量名 */
   cssVar: string
-  /** 日间（浅色）值 */
+  /** 日间（浅色）值：hex 或 var(--colors-*) */
   light: string
   /** 夜间（深色）值；没有 dark 覆盖时与 light 相同 */
   dark: string
@@ -53,5 +55,10 @@ export const COLOR_TOKENS: ColorToken[] = [
   token('success-on', '#FFFFFF', '#FFFFFF'),
   // page
   token('page', '#FEFEFF', '#171217'),
-  token('page-on', '#131311', '#F1EEF1'),
+  token('page-on', '#171217', '#FEFEFF'),
+  // score（统一分值；没有 dark 覆盖，normal 跟着 page-on 走）
+  token('score-bad', '#FF4C4C', '#FF4C4C'),
+  token('score-low', '#FBCA58', '#FBCA58'),
+  token('score-normal', 'var(--colors-page-on)', 'var(--colors-page-on)'),
+  token('score-high', '#13a200', '#13a200'),
 ]

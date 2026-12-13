@@ -15,18 +15,20 @@ import type { ArticleDetail, ParticipationRecord } from '@jushuo/shared'
 export const SHARE_CARD_BG = '#F1F1F1'
 export const SHARE_CARD_FG = '#290E2A'
 
-/** 统一的四档分值色（与逐词上色同一套） */
-const COLOR_RED = '#FF4C4C'
-const COLOR_YELLOW = '#FBCA58'
-const COLOR_GREEN = '#21B99B'
+/** 统一的四档分值色：镜像 uno.config 的 theme.colors.score（画布拿不到 CSS 变量） */
+const COLOR_BAD = '#FF4C4C'
+const COLOR_LOW = '#FBCA58'
+/** 分享卡是固定浅色卡，normal 用 page-on 的浅色值 */
+const COLOR_NORMAL = '#171217'
+const COLOR_HIGH = '#13a200'
 
 /** 总分也按同一套分值色 */
 export function shareScoreColorOf(score: number): string {
   const level = wordLevel(score)
-  if (level === 'perfect') return COLOR_GREEN
-  if (level === 'partial') return COLOR_YELLOW
-  if (level === 'bad') return COLOR_RED
-  return SHARE_CARD_FG
+  if (level === 'perfect') return COLOR_HIGH
+  if (level === 'partial') return COLOR_LOW
+  if (level === 'bad') return COLOR_BAD
+  return COLOR_NORMAL
 }
 
 /**
@@ -92,12 +94,12 @@ export function shareCardTokensOf(
   return plain.map((token, i) => {
     const at = align[i]
     const word = at === null || at === undefined ? undefined : scored[at]
-    if (!word) return { text: token, color: SHARE_CARD_FG }
+    if (!word) return { text: token, color: COLOR_NORMAL }
     const level = wordLevel(word.score)
-    if (level === 'perfect') return { text: token, color: COLOR_GREEN }
-    if (level === 'partial') return { text: token, color: COLOR_YELLOW }
-    if (level === 'bad') return { text: token, color: COLOR_RED }
-    return { text: token, color: SHARE_CARD_FG }
+    if (level === 'perfect') return { text: token, color: COLOR_HIGH }
+    if (level === 'partial') return { text: token, color: COLOR_LOW }
+    if (level === 'bad') return { text: token, color: COLOR_BAD }
+    return { text: token, color: COLOR_NORMAL }
   })
 }
 

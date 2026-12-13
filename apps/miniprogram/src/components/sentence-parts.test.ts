@@ -32,9 +32,9 @@ describe('sentence-item', () => {
     expect(ITEM_WXML).toContain("variant === 'red'")
     expect(ITEM_WXML).toContain("variant === 'yellow'")
     expect(ITEM_WXML).toContain("variant === 'green'")
-    expect(ITEM_WXML).toContain('text-error')
-    expect(ITEM_WXML).toContain('text-warning')
-    expect(ITEM_WXML).toContain('text-success')
+    expect(ITEM_WXML).toContain('text-score-bad')
+    expect(ITEM_WXML).toContain('text-score-low')
+    expect(ITEM_WXML).toContain('text-score-high')
   })
 
   it('⭐ 点击/长按是两个独立开关，detail 都带 index + text', () => {
@@ -107,11 +107,15 @@ describe('两处调用', () => {
     expect(BEST_WXML).not.toContain('pb-word')
   })
 
-  it('⭐⭐ 红黄绿只有一个映射：wordVariantOf', () => {
+  it('⭐⭐ 分数四档只有一个映射：wordVariantOf', () => {
+    expect(wordVariantOf('text-score-high')).toBe('green')
+    expect(wordVariantOf('text-score-low')).toBe('yellow')
+    expect(wordVariantOf('text-score-bad')).toBe('red')
+    expect(wordVariantOf('')).toBe('normal')
+    expect(wordVariantOf('text-primary')).toBe('normal')
+    /** 旧语义类仍兼容（老数据 / 外部调用） */
     expect(wordVariantOf('text-success')).toBe('green')
     expect(wordVariantOf('text-warning')).toBe('yellow')
     expect(wordVariantOf('text-error')).toBe('red')
-    expect(wordVariantOf('')).toBe('normal')
-    expect(wordVariantOf('text-primary')).toBe('normal')
   })
 })
