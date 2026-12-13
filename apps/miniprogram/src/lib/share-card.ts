@@ -99,7 +99,8 @@ export function shareCardTokensOf(
   return plain.map((token, i) => {
     const at = align[i]
     const word = at === null || at === undefined ? undefined : scored[at]
-    if (!word) return { text: token, color: COLOR_NORMAL, underline: false }
+    /** 没有词分：单词也要标（黑色），纯标点不标 */
+    if (!word) return { text: token, color: COLOR_NORMAL, underline: /[A-Za-z0-9]/.test(token) }
     const level = scoreLevelOf(word.score)
     if (level === 'high') return { text: token, color: COLOR_HIGH, underline: true }
     if (level === 'low') return { text: token, color: COLOR_LOW, underline: true }

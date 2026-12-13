@@ -64,7 +64,7 @@ const MODEL: ShareCardModel = {
   scoreText: '89.7',
   scoreColor: '#21B99B',
   tokens: [
-    { text: 'A', color: '#290E2A', underline: false },
+    { text: 'A', color: '#171217', underline: true },
     { text: 'pessimist', color: '#FF4C4C', underline: true },
     { text: 'makes', color: '#FBCA58', underline: true },
     { text: 'difficulties', color: '#171217', underline: true },

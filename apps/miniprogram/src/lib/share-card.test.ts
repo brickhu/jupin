@@ -49,9 +49,9 @@ describe('recordTextOf —— 原文的唯一还原口径', () => {
 describe('shareCardTokensOf —— 逐词分值色', () => {
   it('没有词分时全部用基础文字色', () => {
     expect(shareCardTokensOf('one two, three.')).toEqual([
-      { text: 'one', color: '#171217', underline: false },
-      { text: 'two,', color: '#171217', underline: false },
-      { text: 'three.', color: '#171217', underline: false },
+      { text: 'one', color: '#171217', underline: true },
+      { text: 'two,', color: '#171217', underline: true },
+      { text: 'three.', color: '#171217', underline: true },
     ])
   })
 
