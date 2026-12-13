@@ -14,6 +14,8 @@ Component({
     src: { type: String, value: '' },
     show: { type: Boolean, value: false },
     scale: { type: Number, value: 1 },
+    /** 中间遮盖透明度：安静 0.80，响度最高 0.70 */
+    centerOpacity: { type: Number, value: 0.8 },
     blur: { type: Number, value: 0 },
   },
 })

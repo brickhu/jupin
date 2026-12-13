@@ -409,6 +409,8 @@ Component({
     npLevel: 0.55,
     /** ⭐ 有封面时，背景图随响度放大（1.00–1.20）；遮罩不缩放 */
     coverScale: 1,
+    /** 中间遮盖透明度：安静 0.80，响度最高 0.70 */
+    coverCenterOpacity: 0.8,
     /** ⭐ 图片模糊度：1.00 时 0px，放大到 1.20 时 10px */
     coverBlur: 0,
     /** ⭐ 当前句有封面 ⇒ 隐藏底部三原色光，改用背景图呼吸 */
@@ -730,8 +732,10 @@ Component({
             /** 0（scale=1）→ 10px blur；中间遮罩固定 80%，不再随响度变 */
             const t = Math.max(0, Math.min(1, (scale - 1) / 0.2))
             const blur = Math.round(t * 10 * 10) / 10
+            const center = Math.round((0.8 - t * 0.1) * 100) / 100
             if (this.data.coverScale !== scale) patch.coverScale = scale
             if (this.data.coverBlur !== blur) patch.coverBlur = blur
+            if (this.data.coverCenterOpacity !== center) patch.coverCenterOpacity = center
           }
           const breath = !(cur.timing && cur.timing.levels.length > 0)
           if (this.data.npBreath !== breath) patch.npBreath = breath
@@ -740,6 +744,7 @@ Component({
             patch.npLevel = 0
             if (this.data.coverScale !== 1) patch.coverScale = 1
             if (this.data.coverBlur !== 0) patch.coverBlur = 0
+            if (this.data.coverCenterOpacity !== 0.8) patch.coverCenterOpacity = 0.8
           }
           /**
            * ⭐ **暂停 ≠ 停止**：
@@ -1239,6 +1244,7 @@ Component({
         patch.coverBackdrop = !!info.cover
         patch.coverScale = 1
         patch.coverBlur = 0
+        patch.coverCenterOpacity = 0.8
       }
       this.setData(patch)
       if (info.ending) {

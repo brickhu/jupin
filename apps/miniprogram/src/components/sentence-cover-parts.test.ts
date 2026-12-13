@@ -12,7 +12,7 @@ describe('sentence-cover', () => {
     expect(WXML).toContain('<image')
     expect(WXML).toContain('bg-page')
     expect(WXML).toContain('linear-gradient(180deg,var(--colors-page) 0%')
-    expect(WXML).toContain('opacity:0.8')
+    expect(WXML).toContain('opacity:{{centerOpacity}}')
   })
 
   it('⭐ Skyline 只保留单函数 blur，不叠加 saturate', () => {

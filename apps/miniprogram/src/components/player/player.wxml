@@ -60,7 +60,8 @@
           src="{{item.coverUrl}}"
           show="{{phase === 'idle'}}"
           scale="{{coverScale}}"
-          blur="{{coverBlur}}" />
+          blur="{{coverBlur}}"
+          center-opacity="{{coverCenterOpacity}}" />
         <!--
           ⭐ 只有当前屏在等数据时转圈。
           ⚠️ 不要用 index !== cur：拖动中相邻屏会提前出现 spinner。
