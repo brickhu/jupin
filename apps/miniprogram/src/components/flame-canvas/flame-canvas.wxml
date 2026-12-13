@@ -8,7 +8,17 @@
   ⚠️ 拿不到节点 / 绘制异常时**把 canvas 摘掉**再显示错误文字：
      原生 canvas 在部分机型上会盖住普通节点，错误提示放在它下面会看不见。
 -->
-<view class="relative w-[320rpx] h-[320rpx]">
-  <canvas wx:if="{{!err}}" type="2d" id="fc-{{uid}}" class="w-full h-full"></canvas>
+<view class="relative w-[320rpx] h-[320rpx]" id="fc-box-{{uid}}">
+  <!--
+    bleed：画布 = 100vw 见方，以图区中心为锚点向四周铺开（光晕不会再被图区边缘裁掉）；
+    火焰本体仍按 320rpx 画在正中（见 flame-canvas.ts 的 flameBox）。
+  -->
+  <canvas
+    wx:if="{{!err}}"
+    type="2d"
+    id="fc-{{uid}}"
+    class="{{bleed ? 'absolute' : 'absolute top-0 right-0 bottom-0 left-0'}}"
+    style="{{bleed ? 'left:50%;top:50%;width:100vw;height:100vw;margin-left:-50vw;margin-top:-50vw' : ''}}"
+  ></canvas>
   <view wx:else class="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center px-[16rpx] text-center text-24rpx text-error leading-[1.4]">{{err}}</view>
 </view>

@@ -217,15 +217,26 @@ export function entranceScales(t: number): { inner: number; outer: number } {
 
 /**
  * 画一帧。
- * @param w/h CSS 像素尺寸（组件已按 dpr 缩放 ctx）
- * @param t   从入场开始的秒数；`SETTLED_T` 用来画「静止态」（关闭动画里用）
+ * @param w/h       画布 CSS 像素尺寸（组件已按 dpr 缩放 ctx）
+ * @param t         从入场开始的秒数；`SETTLED_T` 用来画「静止态」（关闭动画里用）
+ * @param flameBox  火焰本体的设计尺寸（CSS px）。画布可以比它大得多（比如 100vw 的光场），
+ *                  火焰仍按这个尺寸画在**画布中心**，多出来的空间全给光晕/白闪。
  */
-export function drawFlame(ctx: Ctx, w: number, h: number, t: number): void {
+export function drawFlame(
+  ctx: Ctx,
+  w: number,
+  h: number,
+  t: number,
+  flameBox = Math.min(w, h),
+): void {
   ctx.clearRect(0, 0, w, h)
   /** 0.84：给回弹/摆动留边（同 CSS 版：268 / 320） */
-  const k = (Math.min(w, h) / 24) * 0.84
-  const ox = (w - 24 * k) / 2
-  const oy = (h - 24 * k) / 2
+  const k = (Math.min(flameBox, w, h) / 24) * 0.84
+  /** 烧在画布正中：火焰坐标以画布中心为基准 */
+  const ox = w / 2 - 12 * k
+  const oy = h / 2 - 12 * k
+  /** 光场半径（光晕 / 白闪）：跟着画布走，而不是火焰本体 —— 大画布才有「光铺满顶部」的效果 */
+  const field = Math.min(w, h) * 0.46
   const { inner: innerScale, outer: outerScale } = entranceScales(t)
   const glowPulse = 0.5 + 0.5 * Math.sin(2 * Math.PI * 0.55 * t)
   const settled = t >= SETTLED_T
@@ -233,7 +244,7 @@ export function drawFlame(ctx: Ctx, w: number, h: number, t: number): void {
   /** 光晕（叠加混合，透出主题底色） */
   ctx.save()
   ctx.globalCompositeOperation = 'lighter'
-  const glow = ctx.createRadialGradient(ox + 12.4 * k, oy + 15.5 * k, 0, ox + 12.4 * k, oy + 15.5 * k, 12 * k)
+  const glow = ctx.createRadialGradient(ox + 12.4 * k, oy + 15.5 * k, 0, ox + 12.4 * k, oy + 15.5 * k, field)
   glow.addColorStop(0, `rgba(255,143,31,${(0.32 + 0.14 * glowPulse).toFixed(3)})`)
   glow.addColorStop(1, 'rgba(255,90,0,0)')
   ctx.fillStyle = glow
@@ -330,7 +341,7 @@ export function drawFlame(ctx: Ctx, w: number, h: number, t: number): void {
     const a = (1 - p) * 0.45
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
-    const flash = ctx.createRadialGradient(ox + 12.4 * k, oy + 14 * k, 0, ox + 12.4 * k, oy + 14 * k, 12 * k)
+    const flash = ctx.createRadialGradient(ox + 12.4 * k, oy + 14 * k, 0, ox + 12.4 * k, oy + 14 * k, field)
     flash.addColorStop(0, 'rgba(255,255,255,0)')
     flash.addColorStop(0.38, `rgba(255,228,170,${(a * 0.9).toFixed(3)})`)
     flash.addColorStop(1, 'rgba(255,150,40,0)')

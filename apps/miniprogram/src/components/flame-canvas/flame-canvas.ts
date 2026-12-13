@@ -28,6 +28,8 @@ interface Internals {
   /** CSS 像素尺寸（画布的真实像素 = 它 × dpr） */
   w: number
   h: number
+  /** 火焰本体的设计尺寸（CSS px）——画布可能是 100vw 的光场，火焰仍按图区大小画 */
+  flameBox: number
   running: boolean
   /** 入场起点的毫秒时间戳（不用 rAF 的时间参数 —— 各端传参不一致） */
   startAt: number
@@ -42,6 +44,7 @@ const priv = (ctx: unknown): Internals => {
   if (p.ctx === undefined) p.ctx = null
   if (p.w === undefined) p.w = 0
   if (p.h === undefined) p.h = 0
+  if (p.flameBox === undefined) p.flameBox = 0
   if (p.running === undefined) p.running = false
   if (p.startAt === undefined) p.startAt = 0
   if (p.raf === undefined) p.raf = 0
@@ -53,6 +56,11 @@ Component({
   properties: {
     /** 父级：这次流程是否在展示 —— 每次 false→true 都从头播 */
     run: { type: Boolean, value: false },
+    /**
+     * true（默认）：画布是 100vw 见方的**光场**，火焰按 320rpx 画在正中 —— 光晕不会被图区边缘裁掉；
+     * false：画布就是 320rpx 图区（ui-kit 的静态预览、需要小画布时用）。
+     */
+    bleed: { type: Boolean, value: true },
   },
 
   data: {
@@ -91,10 +99,13 @@ Component({
         return
       }
       this.createSelectorQuery()
+        .select('#fc-box-' + uid)
+        .boundingClientRect()
         .select('#fc-' + uid)
         .fields({ node: true, size: true })
         .exec((res) => {
-          const info = (res?.[0] ?? null) as
+          const box = (res?.[0] ?? null) as { width?: number; height?: number } | null
+          const info = (res?.[1] ?? null) as
             | { node?: WechatMiniprogram.Canvas; width?: number; height?: number }
             | null
           const p = priv(this)
@@ -115,11 +126,15 @@ Component({
             this.setData({ err: 'canvas 2d 上下文获取失败' })
             return
           }
-          const dpr = Math.min(3, Number(wx.getWindowInfo?.().pixelRatio) || 2)
+          /** 光场画布面积大（100vw），dpr 封顶 2 省内存/填充率；小画布仍用 3 */
+          const cap = this.data.bleed ? 2 : 3
+          const dpr = Math.min(cap, Number(wx.getWindowInfo?.().pixelRatio) || 2)
           p.canvas = canvas
           p.ctx = ctx
           p.w = info.width
           p.h = info.height
+          /** 火焰本体按图区盒子（320rpx）画，不跟着 100vw 画布放大 */
+          p.flameBox = Math.min(box?.width || info.width, box?.height || info.height)
           canvas.width = Math.round(info.width * dpr)
           canvas.height = Math.round(info.height * dpr)
           ctx.scale(dpr, dpr)
@@ -138,7 +153,7 @@ Component({
         if (!p.running || !p.canvas || !p.ctx) return
         const t = (Date.now() - p.startAt) / 1000
         try {
-          drawFlame(p.ctx, p.w, p.h, t)
+          drawFlame(p.ctx, p.w, p.h, t, p.flameBox)
         } catch (e) {
           p.running = false
           this.setData({ err: 'canvas 绘制异常' })
@@ -163,7 +178,7 @@ Component({
       const p = priv(this)
       if (!p.ctx) return
       try {
-        drawFlame(p.ctx, p.w, p.h, SETTLED_T)
+        drawFlame(p.ctx, p.w, p.h, SETTLED_T, p.flameBox)
       } catch (e) {
         console.warn('[flame-canvas] 静态帧绘制异常：' + String(e))
       }

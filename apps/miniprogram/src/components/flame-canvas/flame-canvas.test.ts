@@ -104,6 +104,11 @@ describe('canvas 组件源码守门', () => {
     expect(WXML).toContain('id="fc-{{uid}}"')
     expect(TS).toContain("'#fc-' + uid")
     expect(TS).toContain("uid: 'fc' + ++uidSeq")
+    /** 100vw 光场：画布比图区大，火焰按 flameBox 画在正中，光晕才不会被图区边缘裁掉 */
+    expect(TS).toContain('flameBox')
+    expect(TS).toContain('bleed')
+    expect(WXML).toContain('100vw')
+    expect(WXML).toContain('fc-box-')
   })
 
   it('⭐ 绘制逻辑是纯函数（可在浏览器里逐帧验收，不碰小程序 API）', () => {
@@ -122,6 +127,6 @@ describe('ui-kit 里的 Canvas A/B 入口', () => {
     expect(KIT_TS).toContain("key: canvas ? 'streak-canvas' : 'streak'")
     expect(KIT_TS).toContain("case 'canvas'")
     /** 不进弹层的静态预览：用来区分「canvas 本身坏了」和「弹层里不显示」 */
-    expect(KIT_WXML).toContain('<flame-canvas run="{{false}}" />')
+    expect(KIT_WXML).toContain('<flame-canvas run="{{false}}" bleed="{{false}}" />')
   })
 })

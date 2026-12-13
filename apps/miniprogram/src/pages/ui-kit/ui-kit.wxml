@@ -186,7 +186,7 @@
     <view class="text-22rpx text-page-on/50 mb-[16rpx] text-center leading-[1.5]">
       只画一帧已点亮；这一块能出来、上面 Canvas 按钮出不来 ⇒ 问题在原生 canvas 与弹层的位移/层级
     </view>
-    <flame-canvas run="{{false}}" />
+    <flame-canvas run="{{false}}" bleed="{{false}}" />
   </view>
 
   <!--
