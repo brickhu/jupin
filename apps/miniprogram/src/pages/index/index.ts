@@ -315,19 +315,11 @@ Page({
     this.openSheet('user')
   },
 
-  onOpenCategorySheet() {
-    this.openSheet('category')
-  },
-
-  onDrawerClose() {
+  /** 抽屉关闭：bottom-sheet 的 close 事件 / 选分类后都走这里 */
+  closeSheet() {
     this.setData({ sheetKind: '' })
   },
 
-  onCloseCategory() {
-    this.setData({ sheetKind: '' })
-  },
-
-  /** ⭐ 落到新的一屏 ⇒ 导航条淡回 100%，并把换句意图交给控制器 */
   onSweeped(e: WechatMiniprogram.CustomEvent) {
     this.restoreChrome()
     this.data.scratch.controller?.onSweeped((e.detail || {}) as never)
@@ -687,7 +679,7 @@ Page({
 
   /** ⭐ 分类面板的「全部」：清掉当前分类，回不限标签的推荐流 */
   onClearCategory() {
-    this.onCloseCategory()
+    this.closeSheet()
     if (this.data.category === '') return
     this.setData({ category: '', navTitle: BRAND.name })
     this.data.scratch.controller?.setCategory('')
@@ -707,7 +699,7 @@ Page({
    *    没有"全站用户排行"这个页面 —— 先明确提示，别跳到一句空的错误页。
    */
   onOpenLeaderboard() {
-    this.onCloseCategory()
+    this.closeSheet()
     wx.showModal({
       title: '用户排行榜',
       content: '全站排行榜即将上线；现在可以先点句子卡片上的「N人读」看本句排名。',
@@ -718,7 +710,7 @@ Page({
 
   /** ⭐ 其它入口：常见问题（先给一段最短说明；独立 FAQ 页以后再说） */
   onOpenFaq() {
-    this.onCloseCategory()
+    this.closeSheet()
     wx.showModal({
       title: '常见问题',
       content:
@@ -730,7 +722,7 @@ Page({
 
   /** ⭐ 其它入口：关于句拼 */
   onOpenAbout() {
-    this.onCloseCategory()
+    this.closeSheet()
     wx.showModal({
       title: '关于' + BRAND.name,
       content: BRAND.tagline + '\n' + BRAND.pitch,
@@ -754,7 +746,7 @@ Page({
    */
   onPickCategory(e: WechatMiniprogram.CustomEvent<{ tag?: string }>) {
     const tag = String(e.detail?.tag ?? '')
-    this.onCloseCategory()
+    this.closeSheet()
     if (!tag) {
       if (this.data.category === '') return
       this.setData({ category: '', navTitle: BRAND.name })
