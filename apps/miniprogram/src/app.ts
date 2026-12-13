@@ -12,6 +12,7 @@ import type { MeState } from './lib/store'
 import { pageColors } from './lib/page-theme'
 import { clearAllMeta } from './lib/item-cache'
 import { clearAudioCache } from './lib/audio/standard'
+import { loadTags } from './lib/tags-cache'
 
 /**
  * 小程序入口。
@@ -113,6 +114,8 @@ App({
    *    刷新成功后记下"今天已刷过"，同一天反复切前台不再发请求。
    */
   onShow() {
+    /** 12 个标签启动即预取；分类面板首帧用本地词表，不阻塞 */
+    void loadTags().catch(() => {})
     applyNativeTheme()
     if (!this.globalData.ready) return
     const day = dayKeyOf()
