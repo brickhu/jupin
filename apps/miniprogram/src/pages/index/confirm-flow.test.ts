@@ -34,7 +34,6 @@ describe('确认结果的全屏串行弹窗', () => {
 
   it('⭐ 未破前高回 browsing 后只弹 toast', () => {
     expect(PAGE).toContain("this.toastThen('', '未破前高，继续加油！'")
-    expect(PAGE).toContain("this.toastThen('local:fire'")
   })
 
   it('⭐ 组件支持 1-N 步，最后一步才 done；带默认 slot', () => {

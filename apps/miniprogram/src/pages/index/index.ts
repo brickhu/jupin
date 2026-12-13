@@ -198,7 +198,7 @@ Page({
           this.data.scratch.sawReady = true
           /** ⭐ 只要显示 browsing 就触发一次"连战天数对齐"（今天对齐过会自动跳过）；
            *  确认流程中的 browsing 由 applyConfirmResult() 接管，避免两个连战提示抢时序 */
-          if (!this.data.scratch.confirmFlow) void this.syncStreakToast()
+          if (!this.data.scratch.confirmFlow) void this.syncStreakState()
         }
         if (settled) {
           const s = this.data.scratch
@@ -927,9 +927,6 @@ Page({
     s.pendingConfirm = null
     const gotCookie = Number(res.claimed) > 0
     const streak = res.streak as ClaimCookiesResponse['streak'] | undefined
-    const streakChanged =
-      !!streak &&
-      (this.data.streakDays !== streak.streakDays || this.data.streakDone !== streak.readToday)
     this.setData({ flowVisible: false })
     me.applyCookieBalance(res.cookies.balance)
     if (streak) me.applyStreakView(streak)
@@ -938,14 +935,8 @@ Page({
     void refreshMe()
       .then(() => this.syncNav())
       .catch(() => {})
-    /**
-     * ⭐ 未破前高：没有全屏流程，回 browsing 之后只弹 toast。
-     *    连战如果真有变化，再串行补一条 fire toast。
-     */
-    if (!gotCookie) {
-      const streakText = streakChanged && streak ? ' · 连战' + Math.max(1, streak.streakDays) + '天' : ''
-      this.toastThen('', '未破前高，继续加油！' + streakText)
-    }
+    /** ⭐ 唯一剩下的 toast：未破前高；连战由 flow-modal 负责。 */
+    if (!gotCookie) this.toastThen('', '未破前高，继续加油！')
   },
 
   /** 原生提示；不做排队，页面只表达“现在该提示什么”。 */
@@ -955,25 +946,12 @@ Page({
   },
 
   /**
-   * ⭐⭐ **连战天数对齐**（用户 2026-12-07 定的口径）：
-   *    只要显示 browsing 就跑一次；**本地记的日期 == 今天 ⇒ 直接跳过**（不发请求）。
-   *    对齐后如果全局状态真的变了（今日已读翻成 true / 天数变化）⇒ 弹「连战N天」。
-   * ⚠️ 它是"全局状态变更"的副作用，不是"确认战绩"的副作用 —— 所以不会和 `+N块饼干` 撞车。
-   * ⚠️ 失败静默：下次进入 browsing 再试；连战详情页有手工入口。
+   * 连战状态对齐：只更新全局状态 / 顶栏，不再弹 toast。
+   * 连战提示已由确认后的 flow-modal 负责。
    */
-  async syncStreakToast(): Promise<void> {
-    const beforeDays = this.data.streakDays
-    const beforeDone = this.data.streakDone
+  async syncStreakState(): Promise<void> {
     const r = await syncStreak()
-    if (r !== 'changed') return
-    /** 🔥N 先更新 */
-    this.syncNav()
-    /**
-     * ⭐ 首次同步（冷启动 beforeDays=0）只更新顶栏，不弹。
-     *    只有用户这次真的把“今日已读”从 false 变 true，才提示连战天数。
-     */
-    if (beforeDays <= 0 || beforeDone || !this.data.streakDone) return
-    this.toastThen('local:fire', '连战' + Math.max(1, this.data.streakDays) + '天')
+    if (r === 'changed') this.syncNav()
   },
 
   // ── 错误态 / 重试 ──────────────────────────────────────────
