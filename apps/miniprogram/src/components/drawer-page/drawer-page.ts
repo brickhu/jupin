@@ -28,7 +28,6 @@ Component({
       self.full = self.status
       self.segmented = shared(false)
       self.offset = shared(screen)
-      self.maskY = shared(screen)
       closeCb = () => this.closeDrawer()
     },
     ready() {
@@ -46,13 +45,11 @@ Component({
       const segmented = opts.segmented === true
       self.segmented.value = segmented
       const target = segmented ? self.half : 0
-      self.maskY.value = timing(0, { duration: 220 })
       self.offset.value = timing(target, { duration: 220 })
     },
 
     closeDrawer() {
       const self = this as any
-      self.maskY.value = timing(self.screenH, { duration: 220 })
       self.offset.value = timing(self.screenH, { duration: 220 })
       this.triggerEvent('close')
     },
@@ -66,14 +63,6 @@ Component({
         () => {
           'worklet'
           return { transform: `translateY(${offset.value}px)` }
-        },
-        { immediate: true, flush: 'async' },
-      )
-      self.applyAnimatedStyle(
-        '#drawer-page-mask',
-        () => {
-          'worklet'
-          return { transform: `translateY(${maskY.value}px)` }
         },
         { immediate: true, flush: 'async' },
       )

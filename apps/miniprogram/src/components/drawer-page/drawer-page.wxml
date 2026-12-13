@@ -5,15 +5,14 @@
   · mask 和 panel 同一状态机；组件内部不 setData
 -->
 <view class="drawer-page-root fixed top-0 right-0 bottom-0 left-0 overflow-hidden">
-  <view class="absolute top-0 right-0 bottom-0 left-0">
+  <view class="drawer-page-base absolute top-0 right-0 bottom-0 left-0">
     <slot name="base" />
   </view>
 
-  <view id="drawer-page-mask" class="drawer-page-mask absolute top-0 right-0 bottom-0 left-0 bg-[rgba(0,0,0,0.45)]" style="transform:translateY(100vh)"
-        catchtap="requestClose" catchtouchmove="noop"></view>
+  <slot name="mask" />
 
   <view id="drawer-page-panel"
-        class="drawer-page-panel absolute left-0 right-0 bottom-0 box-border flex flex-col overflow-hidden bg-page text-page-on rounded-t-lg" style="transform:translateY(100vh)">
+        class="drawer-page-panel fixed left-0 right-0 bottom-0 box-border flex flex-col overflow-hidden bg-page text-page-on rounded-t-lg" style="transform:translateY(100vh)">
     <pan-gesture-handler worklet:ongesture="handlePan" style="flex-shrink:0">
       <view class="flex flex-col items-center justify-center" style="height:24px">
         <view class="w-72 h-8 rounded-sm bg-surface-strong"></view>

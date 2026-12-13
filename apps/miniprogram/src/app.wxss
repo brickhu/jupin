@@ -101,5 +101,7 @@ pan-gesture-handler, vertical-drag-gesture-handler {
 .spinner-image { animation: spinner-spin 0.9s linear infinite; }
 
 .drawer-page-root { z-index: 1; }
-.drawer-page-mask { z-index: 199; }
-.drawer-page-panel { z-index: 200; max-height: 100vh; }
+.drawer-page-mask { z-index: 9999; }
+.drawer-page-panel { z-index: 10000; max-height: 100vh; }
+
+.drawer-page-base { z-index: 0; }

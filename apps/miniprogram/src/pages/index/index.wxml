@@ -134,6 +134,9 @@
 
   </view>
 
+  <view slot="mask" wx:if="{{demoOpen}}" class="drawer-page-mask fixed top-0 right-0 bottom-0 left-0 bg-[rgba(0,0,0,0.45)]"
+        bindtap="onMaskTap" catchtouchmove="noop"></view>
+
   <view slot="drawer" class="block w-full">
       <block wx:if="{{sheetKind === 'category'}}">
         <view class="sheet-category flex flex-col gap-[24rpx] px-md pt-xs" style="padding-bottom:{{demoSafeBottom}}px">
