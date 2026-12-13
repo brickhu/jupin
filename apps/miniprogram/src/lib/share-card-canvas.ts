@@ -37,8 +37,9 @@ const TRANS_LH = 34
 const FOOTER_FONT = 24
 const FOOTER_LH = 32
 const QR_SIZE = 128
-const ARROW_W = 40
-const ARROW_H = 22
+const UNDERLINE_H = 3
+/** 底部三行文案前的小标记（用户稿子里的反斜杠） */
+const FOOTER_MARK = '\\ '
 /** 英文文案区顶部 = 头像底部 + 48px */
 const SENTENCE_TOP = HEADER_TOP + AVATAR_SIZE + 48
 const FONT_FAMILY = '"Noto Sans", "PingFang SC", "Helvetica Neue", Arial, sans-serif'
@@ -252,36 +253,6 @@ function drawVoiceIcon(ctx: ShareCanvasContext, model: ShareCardModel, right: nu
   ctx.restore()
 }
 
-/**
- * 底部文案下方的那条箭头（用户 2026-12-09 给的 SVG，22×12）。
- * 画成描边路径，颜色跟 theme 文字色，不引入图片资源。
- */
-function drawArrow(
-  ctx: ShareCanvasContext,
-  model: ShareCardModel,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-): void {
-  const sx = width / 22
-  const sy = height / 12
-  ctx.save()
-  ctx.strokeStyle = model.fg
-  ctx.lineWidth = 2
-  /** 箭头比正文淡：50% 不透明度 */
-  ctx.globalAlpha = 0.5
-  ctx.beginPath()
-  ctx.moveTo(x + 0.5 * sx, y)
-  ctx.lineTo(x + 0.5 * sx, y + 8 * sy)
-  ctx.lineTo(x + 21 * sx, y + 8 * sy)
-  ctx.moveTo(x + 18 * sx, y + 11 * sy)
-  ctx.lineTo(x + 21 * sx, y + 8 * sy)
-  ctx.lineTo(x + 18 * sx, y + 5 * sy)
-  ctx.stroke()
-  ctx.restore()
-}
-
 function drawQr(
   ctx: ShareCanvasContext,
   model: ShareCardModel,
@@ -392,10 +363,11 @@ export function drawShareCard(
 
   const nameX = PAD + AVATAR_SIZE + 16
   const nameMax = scoreRight - nameX - 80
-  let name = model.nickname
+  const nameBase = String(model.nickname || '句拼用户').trim() + '的听读挑战'
+  let name = nameBase
   setFont(ctx, NAME_FONT, FONT_FAMILY, '500')
   while (name.length > 1 && ctx.measureText(name).width > nameMax) name = name.slice(0, -1)
-  if (name !== model.nickname) name = name.slice(0, -1) + '…'
+  if (name !== nameBase) name = name.slice(0, -1) + '…'
   ctx.fillStyle = model.fg
   ctx.textAlign = 'left'
   ctx.textBaseline = 'alphabetic'
@@ -456,8 +428,13 @@ export function drawShareCard(
   for (const line of lines) {
     let x = PAD
     for (const item of line) {
-      ctx.fillStyle = item.token.color || model.fg
+      /** 正文统一用卡片 fg；分值色只画在下划线上（用户 2026-12-13 定的「带颜色的下划线」） */
+      ctx.fillStyle = model.fg
       ctx.fillText(item.token.text, x, lineY)
+      if (item.token.underline) {
+        ctx.fillStyle = item.token.color
+        ctx.fillRect(x, lineY + sentenceSize + 2, item.width, UNDERLINE_H)
+      }
       x += item.width + space
     }
     lineY += sentenceLh
@@ -486,16 +463,13 @@ export function drawShareCard(
   drawQr(ctx, model, images.qr, qrX, qrY, QR_SIZE)
 
   /**
-   * ⭐ 底部左侧（两行文案 + 箭头）整体与右侧二维码**横向中线对齐**。
-   *    以二维码中心为轴：左侧整组高度 = 2 行文案 + 12 间隙 + 箭头 22，
-   *    上下各留一半，不再各自卡底边 56 —— 中线对齐优先。
+   * ⭐ 底部左侧三行文案与右侧二维码**横向中线对齐**（用户 2026-12-13：去掉箭头，改三行）。
+   *    以二维码中心为轴：左侧整组高度 = 3 × FOOTER_LH，上下各留一半。
    */
   const qrCenterY = qrY + QR_SIZE / 2
-  const leftGroupH = FOOTER_LH * 2 + 16 + ARROW_H
+  const footerLines = 3
+  const leftGroupH = FOOTER_LH * footerLines
   const leftGroupTop = qrCenterY - leftGroupH / 2
-  const footer1Y = leftGroupTop
-  const footer2Y = footer1Y + FOOTER_LH
-  const arrowY = footer2Y + FOOTER_LH + 16
   setFont(ctx, FOOTER_FONT, FONT_FAMILY)
   ctx.fillStyle = model.fg
   /** 底部文案 50% 透明度 */
@@ -503,10 +477,11 @@ export function drawShareCard(
   ctx.textAlign = 'left'
   ctx.textBaseline = 'top'
   const footer = Array.isArray(model.footer) ? model.footer : []
-  ctx.fillText(footer[0] ?? '', PAD, footer1Y)
-  ctx.fillText(footer[1] ?? '', PAD, footer2Y)
+  for (let i = 0; i < footerLines; i++) {
+    const line = footer[i]
+    if (!line) continue
+    ctx.fillText(FOOTER_MARK + line, PAD, leftGroupTop + i * FOOTER_LH)
+  }
   ctx.globalAlpha = 1
-
-  drawArrow(ctx, model, PAD, arrowY, ARROW_W, ARROW_H)
 
 }

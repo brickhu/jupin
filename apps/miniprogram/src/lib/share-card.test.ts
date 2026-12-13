@@ -49,9 +49,9 @@ describe('recordTextOf —— 原文的唯一还原口径', () => {
 describe('shareCardTokensOf —— 逐词分值色', () => {
   it('没有词分时全部用基础文字色', () => {
     expect(shareCardTokensOf('one two, three.')).toEqual([
-      { text: 'one', color: '#171217' },
-      { text: 'two,', color: '#171217' },
-      { text: 'three.', color: '#171217' },
+      { text: 'one', color: '#171217', underline: false },
+      { text: 'two,', color: '#171217', underline: false },
+      { text: 'three.', color: '#171217', underline: false },
     ])
   })
 
@@ -62,10 +62,10 @@ describe('shareCardTokensOf —— 逐词分值色', () => {
       { word: 'three', score: 70 },
       { word: 'four', score: 90 },
     ])).toEqual([
-      { text: 'one', color: '#FF4C4C' },
-      { text: 'two', color: '#FBCA58' },
-      { text: 'three', color: '#171217' },
-      { text: 'four', color: '#13a200' },
+      { text: 'one', color: '#FF4C4C', underline: true },
+      { text: 'two', color: '#FBCA58', underline: true },
+      { text: 'three', color: '#171217', underline: false },
+      { text: 'four', color: '#13a200', underline: true },
     ])
   })
 })
@@ -86,7 +86,7 @@ describe('shareCardModelOf —— 卡片模型', () => {
     expect(model.fg).toBe('#290E2A')
     expect(model.coverUrl).toBe('https://cover/x.jpg')
     expect(model.scoreColor).toBe('#13a200')
-    expect(model.footer).toEqual(['听读英文金句，', 'AI测评，挑战上榜'])
+    expect(model.footer).toEqual(['听读金句', '口语测评', '挑战上榜'])
     expect(model.voiceOpen).toBe(false)
     expect(model.participationId).toBe('0123456789abcdef01234567')
   })

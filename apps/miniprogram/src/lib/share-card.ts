@@ -39,7 +39,10 @@ export function shareScoreColorOf(score: number): string {
  */
 export interface ShareCardToken {
   text: string
+  /** 分值色：画在词块下划线上（正文仍用卡片 fg） */
   color: string
+  /** true = 这个词有分值色，画一条彩色下划线；normal / 标点不画 */
+  underline?: boolean
 }
 
 export interface ShareCardModel {
@@ -61,7 +64,7 @@ export interface ShareCardModel {
   fg: string
   /** 句子封面地址（已解析成 canvas 可加载的地址）；空 = 不叠加 */
   coverUrl: string
-  /** 卡片底部两行文案（唯一来源：`BRAND.shareCardFooter`） */
+  /** 卡片底部三行文案（唯一来源：`BRAND.shareCardFooter`） */
   footer: string[]
   /**
    * ⭐ 这次分享有没有开放语音（ActionSheet 选择）。
@@ -96,12 +99,12 @@ export function shareCardTokensOf(
   return plain.map((token, i) => {
     const at = align[i]
     const word = at === null || at === undefined ? undefined : scored[at]
-    if (!word) return { text: token, color: COLOR_NORMAL }
+    if (!word) return { text: token, color: COLOR_NORMAL, underline: false }
     const level = scoreLevelOf(word.score)
-    if (level === 'high') return { text: token, color: COLOR_HIGH }
-    if (level === 'low') return { text: token, color: COLOR_LOW }
-    if (level === 'bad') return { text: token, color: COLOR_BAD }
-    return { text: token, color: COLOR_NORMAL }
+    if (level === 'high') return { text: token, color: COLOR_HIGH, underline: true }
+    if (level === 'low') return { text: token, color: COLOR_LOW, underline: true }
+    if (level === 'bad') return { text: token, color: COLOR_BAD, underline: true }
+    return { text: token, color: COLOR_NORMAL, underline: false }
   })
 }
 
