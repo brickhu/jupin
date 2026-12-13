@@ -31,7 +31,7 @@ describe('menus / menu-item', () => {
 
   it('⭐ 两个宿主共用，且组件 0 WXSS', () => {
     expect(read('user-sheet/user-sheet.wxml')).toContain('<menus menus="{{menu}}"')
-    expect(read('category-panel/category-panel.wxml')).toContain('<menus menus="{{otherMenus}}"')
+    expect(read('category-sheet/category-sheet.wxml')).toContain('<menus menus="{{otherMenus}}"')
     expect(existsSync(DIR + 'menu-item/menu-item.wxss')).toBe(false)
     expect(existsSync(DIR + 'menus/menus.wxss')).toBe(false)
   })
