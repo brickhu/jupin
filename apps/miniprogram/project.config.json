@@ -13,7 +13,7 @@
     "minified": true,
     "packNpmManually": false,
     "ignoreDevUnusedFiles": false,
-    "compileWorklet": true,
+    "compileWorklet": false,
     "uglifyFileName": false,
     "uploadWithSourceMap": true,
     "packNpmRelationList": [],
