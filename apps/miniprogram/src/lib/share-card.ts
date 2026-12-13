@@ -8,8 +8,10 @@
  * ⚠️ 原文来自**参与记录的词表快照**（不是当前句库）：分享的是"当时那一次"，
  *    句子后来改过 / 下架，卡片照样自足。只有快照为空（内容缺口）才退回 `detail.text`。
  */
-import { BRAND, alignWordScores, formatScore, plainWordsOf, wordLevel } from '@jushuo/shared'
+import { BRAND, alignWordScores, formatScore, plainWordsOf } from '@jushuo/shared'
 import type { ArticleDetail, ParticipationRecord } from '@jushuo/shared'
+
+import { scoreLevelOf } from './score-colors'
 
 /** ⭐ 分享卡固定视觉：底色 / 基础文字色（用户 2026-12-10 定） */
 export const SHARE_CARD_BG = '#F1F1F1'
@@ -24,9 +26,9 @@ const COLOR_HIGH = '#13a200'
 
 /** 总分也按同一套分值色 */
 export function shareScoreColorOf(score: number): string {
-  const level = wordLevel(score)
-  if (level === 'perfect') return COLOR_HIGH
-  if (level === 'partial') return COLOR_LOW
+  const level = scoreLevelOf(score)
+  if (level === 'high') return COLOR_HIGH
+  if (level === 'low') return COLOR_LOW
   if (level === 'bad') return COLOR_BAD
   return COLOR_NORMAL
 }
@@ -95,9 +97,9 @@ export function shareCardTokensOf(
     const at = align[i]
     const word = at === null || at === undefined ? undefined : scored[at]
     if (!word) return { text: token, color: COLOR_NORMAL }
-    const level = wordLevel(word.score)
-    if (level === 'perfect') return { text: token, color: COLOR_HIGH }
-    if (level === 'partial') return { text: token, color: COLOR_LOW }
+    const level = scoreLevelOf(word.score)
+    if (level === 'high') return { text: token, color: COLOR_HIGH }
+    if (level === 'low') return { text: token, color: COLOR_LOW }
     if (level === 'bad') return { text: token, color: COLOR_BAD }
     return { text: token, color: COLOR_NORMAL }
   })

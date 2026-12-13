@@ -1,4 +1,5 @@
 import { ringDataUri } from '../../lib/ring'
+import { scoreClassOf } from '../../lib/score-colors'
 
 /**
  * ⭐⭐ **分数环卡**（设计稿 `1. pages/index/confirm` / `2.pages/personal-best/index`）。
@@ -55,6 +56,8 @@ Component({
     dec: '',
     /** 四个环的 data URI（与 dims 同序） */
     rings: [] as string[],
+    /** 总分按 score 四档取色（text-score-bad/low/normal/high；空 = 继承） */
+    scoreCls: '',
     /** 提交信息是否展开（组件自管；父级不关心） */
     open: false,
   },
@@ -86,6 +89,7 @@ Component({
       this.setData({
         int,
         dec,
+        scoreCls: scoreClassOf(raw),
         rings: dims.map((d) => ringDataUri(Number(d?.pct) || 0, RING_COLOR, RING_BOX, RING_TRACK, RING_STROKE_RATIO)),
       })
     },

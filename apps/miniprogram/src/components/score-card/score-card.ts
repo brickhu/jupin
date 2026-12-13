@@ -6,6 +6,8 @@
  *    用户会以为是两回事。这里只保留"分数 + 四维条"这一块，
  *    头部（时长/名次）、句子、按钮仍由各自的宿主负责。
  */
+import { scoreClassOf } from '../../lib/score-colors'
+
 Component({
   options: { virtualHost: true },
   properties: {
@@ -22,6 +24,8 @@ Component({
   data: {
     scoreInt: '—',
     scoreDec: '',
+    /** 总分按 score 四档取色（text-score-bad/low/normal/high；空 = 继承） */
+    scoreCls: '',
   },
   observers: {
     score(v: string) {
@@ -30,6 +34,7 @@ Component({
       this.setData({
         scoreInt: m ? m[1] : text || '—',
         scoreDec: m && m[2] ? m[2] : '',
+        scoreCls: scoreClassOf(text),
       })
     },
   },

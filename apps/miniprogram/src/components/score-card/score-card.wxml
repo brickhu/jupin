@@ -1,5 +1,5 @@
 <view class="flex items-center gap-md w-full box-border {{bare ? 'p-[0] bg-transparent rounded-none' : 'p-lg rounded-md bg-surface'}}">
-  <view class="flex-none flex items-start text-success tabular-nums">
+  <view class="flex-none flex items-start {{scoreCls}} tabular-nums">
     <text class="text-72rpx leading-[72rpx] font-normal">{{scoreInt}}</text>
     <text wx:if="{{scoreDec}}" class="text-32rpx leading-[32rpx] font-normal">{{scoreDec}}</text>
   </view>

@@ -1,4 +1,6 @@
-import { alignWordScores, plainWordsOf, wordLevel } from '@jushuo/shared'
+import { alignWordScores, plainWordsOf } from '@jushuo/shared'
+
+import { scoreLevelOf } from './score-colors'
 
 /**
  * ⭐ **给逐词上色** —— 结果弹窗与评测详情页**共用这一份**（2026-10 抽出来）。
@@ -52,16 +54,16 @@ export function renderWordColors(
     // ⚠️ 对不上（插入 / 漏读，或老成绩没有逐词）→ 不上色，继承 currentColor，不猜
     // ⚠️ 正常词也继承 currentColor（不是固定墨色）：卡片换成主题底之后，
     //    固定墨色在深色主题上会看不见 —— 颜色一律跟着 currentColor 走。
-    const lvl = w ? wordLevel(w.score) : ''
+    const lvl = w ? scoreLevelOf(w.score) : ''
     /**
-     * 颜色语义：perfect=high（绿），ok=无色，partial=low（黄），bad=bad（红）。
+     * 颜色语义：high=绿，normal=无色，low=黄，bad=红。
      * 颜色全部来自 uno.config 的 theme.colors.score（score.bad/low/high）；
      * ok 不上色，继承 currentColor（就是 score.normal 的 page-on）。
      * ⚠️ 红不是“分数低一点”，而是“基本没读对”；黄才是“部分音错”。
      */
-    if (!lvl || lvl === 'ok') return { i, text: t, cls: '' }
-    if (lvl === 'perfect') return { i, text: t, cls: 'text-score-high' }
-    if (lvl === 'partial') return { i, text: t, cls: 'text-score-low' }
+    if (!lvl || lvl === 'normal') return { i, text: t, cls: '' }
+    if (lvl === 'high') return { i, text: t, cls: 'text-score-high' }
+    if (lvl === 'low') return { i, text: t, cls: 'text-score-low' }
     return { i, text: t, cls: 'text-score-bad' }
   })
 }

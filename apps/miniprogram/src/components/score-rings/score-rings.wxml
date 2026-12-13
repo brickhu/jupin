@@ -5,7 +5,7 @@
 -->
 <view class="w-full box-border py-[40rpx] px-md rounded-md bg-surface" catchtap="onToggle">
   <view class="flex items-center">
-    <view class="flex-none flex items-start text-success tabular-nums">
+    <view class="flex-none flex items-start {{scoreCls}} tabular-nums">
       <text class="text-[length:72rpx] leading-[80rpx] font-normal">{{int}}</text>
       <text wx:if="{{dec}}" class="text-sm leading-[40rpx] font-normal">{{dec}}</text>
     </view>
