@@ -159,7 +159,7 @@
     <view wx:if="{{!dockReady}}" class="w-full h-104 rounded-full bg-[length:200%_100%] bg-[linear-gradient(90deg,rgba(19,19,17,0.06)_25%,rgba(19,19,17,0.12)_50%,rgba(19,19,17,0.06)_75%)] animate-dock-shimmer"></view>
     <view wx:elif="{{!dockJoined && !dockPendingText}}" class="h-104 rounded-full flex items-center justify-center gap-sm {{micChecking ? 'opacity-50 pointer-events-none' : ''}}" style="background:{{dockFg}};color:{{dockBg}}" bindtap="onRecord">
       <ui-icon class="text-lg" name="local:mic" />
-      <text class="text-base font-medium">点击录音，朗读挑战</text>
+      <text class="text-base font-medium">朗读金句，加入挑战</text>
     </view>
     <!-- -- 给改代码的人 -- 上次出分后没确认（关掉小程序）⇒ 底部是这颗「待确认战绩」胶囊，点它回 confirm -->
     <view wx:elif="{{dockPendingText}}" class="h-104 box-border rounded-full border-2 border-solid border-current bg-transparent flex items-center justify-between px-[24rpx]" bindtap="onOpenPending">
