@@ -11,7 +11,7 @@ describe('sentence-cover', () => {
   it('⭐ 两个视觉元素：图片 + 遮盖', () => {
     expect(WXML).toContain('<image')
     expect(WXML).toContain('bg-page')
-    expect(WXML).toContain('linear-gradient(180deg,var(--colors-page) 0%')
+    expect(WXML).toContain('linear-gradient(180deg,var(--colors-page) 10%,transparent 60%,var(--colors-page) 95%)')
     expect(WXML).toContain('opacity:{{centerOpacity}}')
   })
 

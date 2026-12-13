@@ -1,6 +1,7 @@
 <!--
   ⭐ 句子封面：图片 + 遮盖。
-  ⚠️ 遮盖 = 80% page 色底 + 上下 100% page 色渐变；两者叠加得到 顶部/底部 100%、中间 80%。
+  ⚠️ 遮盖 = page 色均匀层（centerOpacity）+ 上下 100% page 色渐变
+     （10% 全遮 → 60% 最透 → 95% 全遮；首尾 stop 会自动铺到 0% / 100%）。
 -->
 <view wx:if="{{src}}" class="absolute top-0 right-0 bottom-0 left-0 overflow-hidden pointer-events-none">
   <!-- ① 图片 -->
@@ -16,6 +17,6 @@
   <!-- ② 遮盖：整体随 phase 淡入淡出 -->
   <view class="absolute" style="left:-4%;top:-4%;width:108%;height:108%;opacity:{{show ? 1 : 0}};filter:blur({{blur}}px);transition:opacity 500ms,filter 350ms">
     <view class="absolute top-0 right-0 bottom-0 left-0 bg-page" style="opacity:{{centerOpacity}};transition:opacity 350ms"></view>
-    <view class="absolute top-0 right-0 bottom-0 left-0" style="background:linear-gradient(180deg,var(--colors-page) 0%,transparent 20%,transparent 80%,var(--colors-page) 100%)"></view>
+    <view class="absolute top-0 right-0 bottom-0 left-0" style="background:linear-gradient(180deg,var(--colors-page) 10%,transparent 60%,var(--colors-page) 95%)"></view>
   </view>
 </view>
