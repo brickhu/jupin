@@ -114,7 +114,6 @@ function blankSharedInvite() {
 }
 
 /** 页面级抽屉的内容种类 */
-type SheetKind = '' | 'user' | 'category'
 
 /** worklet API 模块级引用，避免手势回调每帧解构 wx.worklet */
 const WORKLET = (wx as any).worklet
@@ -307,12 +306,8 @@ Page({
    *
    * @param kind 内容种类
    */
-  openSheet(kind: SheetKind) {
-    this.setData({ sheetKind: kind })
-  },
-
   onOpenUserSheet() {
-    this.openSheet('user')
+    this.setData({ sheetKind: 'user' })
   },
 
   /** 抽屉关闭：bottom-sheet 的 close 事件 / 选分类后都走这里 */
@@ -668,7 +663,7 @@ Page({
   },
 
   onOpenCategory() {
-    this.openSheet('category')
+    this.setData({ sheetKind: 'category' })
   },
 
 
