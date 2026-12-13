@@ -5,9 +5,8 @@ import * as overlayPause from '../../lib/overlay-pause'
  * ⚠️ 用户 2026-11-30 的要求：面板的外壳（遮罩 / 抓手 / 上滑动画 / 下拉收起）
  *    必须和用户面板**是同一个组件**，不是各写一份长得像的。
  *
- * ⚠️ `mounted` 与 `entered` 是两个状态，不能合成一个：
- *    mounted 决定「在不在渲染树里」，entered 决定「滑到位没有」——
- *    合成一个就没有动画（元素与最终样式在同一次渲染里生效）。
+ * ⚠️ 组件始终挂载；`entered` 只控制滑到位/收起，关闭时不再 wx:if 卸载。
+ *    根节点收起时 pointer-events:none，不会挡住底下页面。
  */
 const SLIDE_MS = 220
 /** 抓手往下拖多少 px 判定为「要收起」（clientY 本身就是 px） */
@@ -22,12 +21,10 @@ let dragActive = false
 /** 组件实例上的私有定时器（不参与渲染） */
 interface Internals {
   openTimer: ReturnType<typeof setTimeout> | null
-  closeTimer: ReturnType<typeof setTimeout> | null
 }
 const priv = (ctx: unknown): Internals => {
   const p = ctx as Internals
   if (p.openTimer === undefined) p.openTimer = null
-  if (p.closeTimer === undefined) p.closeTimer = null
   return p
 }
 
@@ -77,7 +74,6 @@ Component({
   data: {
     /** ⭐ 是否已经登记过"浮层盖着"（与 lib/overlay-pause 配对用） */
     overlayCounted: false,
-    mounted: false,
     entered: false,
     /** 拖动时的内联 transform；平时是空串（位置交给 CSS 类） */
     panelStyle: '',
@@ -89,7 +85,6 @@ Component({
     detached() {
       const p = priv(this)
       if (p.openTimer) clearTimeout(p.openTimer)
-      if (p.closeTimer) clearTimeout(p.closeTimer)
     },
   },
 
@@ -97,14 +92,9 @@ Component({
     toggle(open: boolean) {
       const p = priv(this)
       if (open) {
-        if (p.closeTimer) {
-          clearTimeout(p.closeTimer)
-          p.closeTimer = null
-        }
-        if (this.data.mounted) return
-        this.setData({ mounted: true })
+        if (this.data.entered) return
         p.openTimer = setTimeout(() => {
-          if (this.data.mounted) this.setData({ entered: true })
+          this.setData({ entered: true })
           p.openTimer = null
         }, NEXT_FRAME_MS)
       } else {
@@ -112,12 +102,8 @@ Component({
           clearTimeout(p.openTimer)
           p.openTimer = null
         }
-        if (!this.data.mounted) return
-        this.setData({ entered: false })
-        p.closeTimer = setTimeout(() => {
-          this.setData({ mounted: false, panelStyle: '' })
-          p.closeTimer = null
-        }, SLIDE_MS)
+        if (!this.data.entered) return
+        this.setData({ entered: false, panelStyle: '' })
       }
     },
 
