@@ -140,7 +140,7 @@ describe('flow-modal 组件源码守门', () => {
   })
 
   it('⭐ 图区只有 canvas-stage：scene 从当前步来，run 跟着弹层', () => {
-    expect(WXML).toContain('<canvas-stage scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" />')
+    expect(WXML).toContain('<canvas-stage wx:if="{{show}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" />')
     expect(WXML).not.toContain('slot="picture"')
     expect(WXML).not.toContain('<image wx:if="{{current.picture')
   })

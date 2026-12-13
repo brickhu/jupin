@@ -19,7 +19,8 @@ describe('确认结果的全屏串行弹窗', () => {
     expect(PAGE_WXML).toContain('<flow-modal')
     expect(PAGE_WXML).toContain('bind:done="onFlowDone"')
     expect(PAGE_WXML).toContain('bind:interrupt="onFlowInterrupt"')
-    expect(FLOW_WXML).not.toContain('wx:if="{{show}}"')
+    /** 页面上的 flow-modal 必须常驻：canvas 的 wx:if 是内部摘画布，不是整层 */
+    expect(PAGE_WXML).not.toMatch(/<flow-modal[^>]*wx:if/)
     expect(FLOW_WXML).toContain("show ? 'opacity-100 translate-y-0'")
     expect(FLOW_WXML).toContain("opacity-0 translate-y-full")
   })

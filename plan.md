@@ -1363,6 +1363,8 @@
     （`SCENE_EXIT_MS = 240ms`，整体淡出 + 缩到 82%），到点才换 scene、新场景从 t=0 进场；
     退场期间确认按钮不吃点击；新场景的 durationMs 从换步后开始算。
     舞台负责 clearRect 与 fade 参数，场景绘制函数只管画（不再自己清屏）；
+  · ⚠️ 关闭弹层时 canvas 用 `wx:if="{{show}}"` **立即摘掉**：原生 canvas 不跟着面板的
+    translate/opacity 走，常驻会留下「幽灵画布」；打开时重新挂载、init 重查节点；
   · 主题过渡：底色 / 字色 420ms transition，背景图用两层 `<image>` 交叉淡入淡出；
   · 确认按钮 `opacity-0 → 100` 淡入，淡入前 pointer-events-none；按钮用主题反色；
   · ⚠️ 原生 canvas 的坑：必须 `type="2d"`、**不加 virtualHost**（节点查询会拿不到）、

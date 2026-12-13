@@ -165,7 +165,7 @@ describe('canvas-stage 源码守门', () => {
 describe('flow-modal 只认 canvas 场景', () => {
   it('⭐ 图区就是 <canvas-stage>，scene/run 都从当前步来', () => {
     expect(FLOW_JSON.usingComponents['canvas-stage']).toBe('/components/canvas-stage/canvas-stage')
-    expect(FLOW_WXML).toContain('<canvas-stage scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" />')
+    expect(FLOW_WXML).toContain('<canvas-stage wx:if="{{show}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" />')
     expect(FLOW_WXML).not.toContain('slot="picture"')
     expect(FLOW_WXML).not.toContain('<ui-icon wx:elif')
   })
