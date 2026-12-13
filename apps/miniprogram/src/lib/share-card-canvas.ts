@@ -28,8 +28,9 @@ const PAD = 56
 const HEADER_TOP = 56
 const AVATAR_SIZE = 64
 const AVATAR_R = AVATAR_SIZE / 2
-const NAME_FONT = 24
+const NAME_FONT = 20
 const SCORE_COLOR = '#000000'
+const SCORE_WEIGHT = '500'
 const DIVIDER_COLOR = '#D9D9D9'
 const DIVIDER_W = 2
 const SCORE_INT_FONT = 100
@@ -37,13 +38,11 @@ const SCORE_DEC_FONT = 40
 const SENTENCE_FONT = 48
 const TRANS_FONT = 24
 const TRANS_LH = 34
-const FOOTER_FONT = 24
-const FOOTER_LH = 32
+const FOOTER_FONT = 20
+const FOOTER_LH = 28
 const QR_SIZE = 128
 const UNDERLINE_DOT_R = 1.5
 const UNDERLINE_DOT_GAP = 6
-/** 底部三行文案前的小标记（用户稿子里的反斜杠） */
-const FOOTER_MARK = '\\ '
 /** 英文文案区顶部 = 头像底部 + 48px */
 const SENTENCE_TOP = HEADER_TOP + AVATAR_SIZE + 48
 const FONT_FAMILY = '"Noto Sans", "PingFang SC", "Helvetica Neue", Arial, sans-serif'
@@ -365,8 +364,8 @@ export function drawShareCard(
 
   const nameX = PAD + AVATAR_SIZE + 16
   const nameMax = voiceRight - 40 - nameX - 16
-  /** 名字固定为「的听读挑战」，不再拼昵称（用户 2026-12-13：去掉用户名） */
-  const nameBase = '的听读挑战'
+  /** 头像旁：用户名 + 的听读挑战（用户 2026-12-14 重新加回用户名，20px） */
+  const nameBase = String(model.nickname || '句拼用户').trim() + '的听读挑战'
   let name = nameBase
   setFont(ctx, NAME_FONT, FONT_FAMILY, '500')
   while (name.length > 1 && ctx.measureText(name).width > nameMax) name = name.slice(0, -1)
@@ -465,13 +464,13 @@ export function drawShareCard(
   ctx.textAlign = 'left'
   ctx.textBaseline = 'top'
   if (scoreInt) {
-    setFont(ctx, SCORE_INT_FONT, SERIF_FONT_FAMILY, '700')
+    setFont(ctx, SCORE_INT_FONT, SERIF_FONT_FAMILY, SCORE_WEIGHT)
     intW = ctx.measureText(scoreInt).width
     scoreW += intW
     ctx.fillText(scoreInt, PAD, scoreTop)
   }
   if (scoreDec) {
-    setFont(ctx, SCORE_DEC_FONT, SERIF_FONT_FAMILY, '700')
+    setFont(ctx, SCORE_DEC_FONT, SERIF_FONT_FAMILY, SCORE_WEIGHT)
     scoreW += ctx.measureText(scoreDec).width
     ctx.fillText(scoreDec, PAD + intW, scoreTop)
   }
@@ -492,7 +491,7 @@ export function drawShareCard(
   for (let i = 0; i < footerLines; i++) {
     const line = footer[i]
     if (!line) continue
-    ctx.fillText(FOOTER_MARK + line, footerX, footerTop + i * FOOTER_LH)
+    ctx.fillText(line, footerX, footerTop + i * FOOTER_LH)
   }
   ctx.globalAlpha = 1
 

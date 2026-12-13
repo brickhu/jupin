@@ -96,7 +96,7 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     const { ctx, fills, texts, coverDraws, dots } = fakeCtx()
     drawShareCard(ctx, MODEL, { avatar: null, qr: null, cover: null })
     expect(fills[0]).toMatchObject({ w: SHARE_CARD_W, h: SHARE_CARD_H, color: '#F1F1F1' })
-    expect(texts.find((t) => t.text === '的听读挑战')?.color).toBe('#290E2A')
+    expect(texts.find((t) => t.text === 'fei的听读挑战')?.color).toBe('#290E2A')
     /** 正文不再按分值色；分值色只在点状下划线 */
     expect(texts.find((t) => t.text === 'pessimist')?.color).toBe('#290E2A')
     expect(texts.find((t) => t.text === 'makes')?.color).toBe('#290E2A')
@@ -136,43 +136,44 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     })
 
     /** 左右边距 56：头像左边、原文左边、底部文案左边都对齐 56 */
-    expect(texts.find((t) => t.text === '的听读挑战')?.x).toBe(136)
+    expect(texts.find((t) => t.text === 'fei的听读挑战')?.x).toBe(136)
     expect(texts.find((t) => t.text === 'A')?.x).toBe(56)
     /** 头像底部 120 + 48 = 168 */
     expect(texts.find((t) => t.text === 'A')?.y).toBe(168)
-    expect(texts.find((t) => t.text === '\\ 听读金句')?.x).toBe(178)
+    expect(texts.find((t) => t.text === '听读金句')?.x).toBe(178)
 
     /** 分数整数 100 / 小数 40（JupinSerif 加粗纯黑）；昵称 24；原文 48；译文 24 / 50%；底栏 24 */
     expect(texts.find((t) => t.text === '89')?.font).toContain('100px')
     expect(texts.find((t) => t.text === '89')?.font).toContain('JupinSerif')
+    expect(texts.find((t) => t.text === '89')?.font).toContain('500')
     expect(texts.find((t) => t.text === '.7')?.font).toContain('40px')
     expect(texts.find((t) => t.text === '89')?.color).toBe('#000000')
     expect((texts.find((t) => t.text === '89')?.y ?? 0)).toBeGreaterThan(900)
     /** 小数与整数顶边对齐（上标） */
     expect(texts.find((t) => t.text === '.7')?.y).toBe(texts.find((t) => t.text === '89')?.y)
-    expect(texts.find((t) => t.text === '的听读挑战')?.font).toContain('24px')
+    expect(texts.find((t) => t.text === 'fei的听读挑战')?.font).toContain('20px')
     expect(texts.find((t) => t.text === 'A')?.font).toContain('48px')
     expect(texts.find((t) => t.text === 'A')?.font).toContain('JupinSerif')
     expect(texts.find((t) => t.text.startsWith('悲观'))?.font).toContain('24px')
     expect(texts.find((t) => t.text.startsWith('悲观'))?.alpha).toBe(0.5)
-    expect(texts.find((t) => t.text === '\\ 听读金句')?.font).toContain('24px')
-    expect(texts.find((t) => t.text === '\\ 口语测评')?.font).toContain('24px')
-    expect(texts.find((t) => t.text === '\\ 挑战上榜')?.font).toContain('24px')
+    expect(texts.find((t) => t.text === '听读金句')?.font).toContain('20px')
+    expect(texts.find((t) => t.text === '口语测评')?.font).toContain('20px')
+    expect(texts.find((t) => t.text === '挑战上榜')?.font).toContain('20px')
 
     /** 二维码 128，右下角距边 56 */
     expect(draws).toContainEqual({ x: 456, y: 976, w: 128, h: 128 })
 
     /** 分数与文案之间的灰色竖线：2×96，从三行文案顶到底 */
-    expect(fills.some((f) => f.color === '#D9D9D9' && f.w === 2 && f.h === 96)).toBe(true)
+    expect(fills.some((f) => f.color === '#D9D9D9' && f.w === 2 && f.h === 84)).toBe(true)
 
     /** 左侧整组（三行文案）中心 = 二维码中心 1040 */
-    const f1 = texts.find((t) => t.text === '\\ 听读金句')
-    const f2 = texts.find((t) => t.text === '\\ 口语测评')
-    const f3 = texts.find((t) => t.text === '\\ 挑战上榜')
-    expect(f1?.y).toBe(992)
-    expect(f2?.y).toBe(1024)
-    expect(f3?.y).toBe(1056)
-    expect((f1?.y ?? 0) + 48).toBe(1040)
+    const f1 = texts.find((t) => t.text === '听读金句')
+    const f2 = texts.find((t) => t.text === '口语测评')
+    const f3 = texts.find((t) => t.text === '挑战上榜')
+    expect(f1?.y).toBe(998)
+    expect(f2?.y).toBe(1026)
+    expect(f3?.y).toBe(1054)
+    expect((f1?.y ?? 0) + 42).toBe(1040)
     /** 底部文案 50% 不透明度 */
     expect(f1?.alpha).toBe(0.5)
   })
