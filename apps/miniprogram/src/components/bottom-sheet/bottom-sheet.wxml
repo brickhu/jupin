@@ -7,11 +7,10 @@
 <view class="fixed left-0 top-0 right-0 bottom-0 z-[200]" wx:if="{{mounted}}">
   <view class="absolute left-0 top-0 right-0 bottom-0 bs-mask transition-opacity duration-200 ease-out {{entered ? 'opacity-100' : 'opacity-0'}}" bindtap="onMaskTap" catchtouchmove="noop"></view>
 
-  <view class="bs-safe absolute left-0 right-0 bottom-0 z-[1] max-h-[78vh] box-border flex flex-col bg-page rounded-t-lg px-md transition-transform duration-[220ms] ease-out {{entered ? 'translate-y-0' : 'translate-y-full'}}" style="{{panelStyle}}{{topStyle}}{{topStyle ? '' : 'max-height:' + maxHeight}}" catchtap="noop" catchtouchmove="noop">
+  <view class="bs-safe absolute left-0 right-0 bottom-0 z-[1] max-h-[78vh] box-border flex flex-col bg-page rounded-t-lg px-md transition-transform duration-[220ms] ease-out {{entered ? 'translate-y-0' : 'translate-y-full'}}" style="{{panelStyle}}{{topStyle}}{{topStyle ? '' : 'max-height:' + maxHeight}}" catchtap="noop"
+        bindtouchstart="onGrabStart" catchtouchmove="onGrabMove" bindtouchend="onGrabEnd" bindtouchcancel="onGrabEnd">
     <!-- ⭐ 抓手：可触发区域 = 面板顶部整条（不是只有那根灰条），点一下 / 下拉都关 -->
-    <view wx:if="{{grab}}" class="flex-none h-[52rpx]  flex items-center justify-center" bindtap="onClose"
-          bindtouchstart="onGrabStart" bindtouchmove="onGrabMove"
-          bindtouchend="onGrabEnd" bindtouchcancel="onGrabEnd">
+    <view wx:if="{{grab}}" class="flex-none h-[52rpx]  flex items-center justify-center" bindtap="onClose">
       <view class="w-[72rpx] h-8 rounded-sm bg-surface-strong"></view>
     </view>
     <slot />
