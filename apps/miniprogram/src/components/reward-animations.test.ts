@@ -25,6 +25,7 @@ const KIT_JSON = JSON.parse(read('../pages/ui-kit/ui-kit.json')) as {
 
 /** 动画类 → keyframes 名（两边必须成对存在，单独写一边不报错、只是不动） */
 const ANIMS: Array<[string, string]> = [
+  ['animate-flame-spark', 'flame-spark'],
   ['animate-flame-ignite', 'flame-ignite'],
   ['animate-flame-flicker', 'flame-flicker'],
   ['animate-spark-rise', 'spark-rise'],
@@ -55,7 +56,7 @@ for (const m of UNO_SRC.matchAll(/@keyframes ([a-z-]+)\{([^']*)\}/g)) {
  *    · 页面忘了注册组件 ⇒ 那块直接不渲染（不报错）
  */
 describe('奖励动画的 keyframes / 规则', () => {
-  it('⭐ 九段动画都有 keyframes，且都有对应的 animate-* 规则', () => {
+  it('⭐ 十段动画都有 keyframes，且都有对应的 animate-* 规则', () => {
     for (const [cls, kf] of ANIMS) {
       expect(KEYFRAMES.has(kf), kf).toBe(true)
       expect(UNO_SRC, cls).toContain(`/^${cls}$/`)
@@ -84,6 +85,16 @@ describe('两个奖励动画组件', () => {
   it('⭐ 都基于现有图形，不新增资源', () => {
     expect(FLAME_WXML).toContain('/assets/fire.svg')
     expect(COOKIE_WXML).toContain('/assets/cookie.svg')
+  })
+
+  it('⭐⭐ 火焰两段式：先小火焰，再大火焰（音效卡的就是这两个点）', () => {
+    /** 小火焰：大火焰的 <image> 之前、独立的一段动画 */
+    const small = FLAME_WXML.indexOf('animate-flame-spark')
+    const big = FLAME_WXML.indexOf('animate-flame-ignite')
+    expect(small).toBeGreaterThan(-1)
+    expect(big).toBeGreaterThan(small)
+    /** 大火焰与冲击波/白闪同一时刻（240ms） */
+    expect(FLAME_WXML).toContain('animation-delay:240ms')
   })
 
   it('⭐ 火焰：点燃（一次性）+ 跳动（无限）+ 火星 + 冲击波 + 白闪', () => {
@@ -145,14 +156,26 @@ describe('两个奖励动画组件', () => {
 describe('奖励动画接进 flow-modal 的时序', () => {
   it('⭐⭐ 图区动画交给插槽组件：步骤写 animation:none，按钮等入场播完', () => {
     for (const [name, ts, ms] of [
-      ['首页', INDEX_TS, ['animationMs: 820', 'animationMs: 780']],
-      ['ui-kit', KIT_TS, ['animationMs: 820', 'animationMs: 780']],
+      ['首页', INDEX_TS, ['animationMs: 1000', 'animationMs: 780']],
+      ['ui-kit', KIT_TS, ['animationMs: 1000', 'animationMs: 780']],
     ] as const) {
       expect(ts, name).toContain("animation: 'none'")
       for (const m of ms) expect(ts, name).toContain(m)
     }
     /** 'none' 必须真的「立即显示」，否则外层那 280ms 的 scale 会和组件入场打架 */
     expect(FLOW_WXML).toContain('enter || !current.animation')
+  })
+
+  it('⭐⭐ 音效卡在动画节点上：0ms 小火焰 / 240ms 大火焰 / 220ms 饼干落定', () => {
+    for (const [name, code] of [
+      ['首页', INDEX_TS],
+      ['ui-kit', KIT_TS],
+    ] as const) {
+      expect(code, name).toContain("src: '/assets/beep.wav'")
+      expect(code, name).toContain("at: 240")
+      expect(code, name).toContain("src: '/assets/whoosh.wav'")
+      expect(code, name).toContain('at: 220')
+    }
   })
 
   it('⭐ 两页的 picture 插槽按 flowKey 切换两个动画组件', () => {

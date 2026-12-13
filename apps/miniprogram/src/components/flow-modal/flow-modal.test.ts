@@ -141,6 +141,38 @@ describe('flow-modal 的必填项告警（缺了不会报错，只会画不出�
     expect(flowStepWarnings([])).toHaveLength(1)
     expect(flowStepWarnings(undefined)).toHaveLength(1)
   })
+
+  it('音效没写 src ⇒ 点名（否则那一声静默不响）', () => {
+    expect(flowStepWarnings([{ title: 'a', sounds: [{ at: 240 }] }]).join('')).toContain('src')
+  })
+})
+
+describe('flow-modal 的音效卡点', () => {
+  it('⭐ sound = 第 0ms 的一声；sounds 按 at 排序、负数/非数字钳到 0', () => {
+    const v = normalizeFlowStep({
+      title: 't',
+      sound: '/a.wav',
+      sounds: [
+        { at: 240, src: '/b.wav' },
+        { at: -5, src: '/c.wav' },
+        { src: '/d.wav' },
+      ],
+    })
+    expect(v.cues.map((c) => [c.at, c.src])).toEqual([
+      [0, '/a.wav'],
+      [0, '/c.wav'],
+      [0, '/d.wav'],
+      [240, '/b.wav'],
+    ])
+  })
+
+  it('没配音效 ⇒ 空列表（不是 undefined，组件不用判空）', () => {
+    expect(normalizeFlowStep({ title: 't' }).cues).toEqual([])
+  })
+
+  it('缺 src 的 cue 直接丢掉，不制造一个空音效', () => {
+    expect(normalizeFlowStep({ title: 't', sounds: [{ at: 100 }] }).cues).toEqual([])
+  })
 })
 
 describe('flow-modal 的背景图过渡层', () => {
@@ -215,6 +247,15 @@ describe('flow-modal 组件源码守门', () => {
     expect(TS).toContain('this.clearTimers()')
     expect(TS).toContain('pruneBgLayers')
     expect(TS).toContain('planBgLayers')
+  })
+
+  it('⭐ 音效按 at 卡点播；切步 / 关闭时把没响的 cue 定时器全清掉', () => {
+    expect(TS).toContain('for (const cue of view.cues)')
+    expect(TS).toContain('playSound(cue.src)')
+    expect(TS).toContain('cueTimers')
+    expect(TS).toContain('p.cueTimers = []')
+    /** 切步 / 关闭后，上一步的回调和没响的 cue 都要作废 */
+    expect(TS).toContain('stepSeq')
   })
 })
 

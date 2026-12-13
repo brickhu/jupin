@@ -42,6 +42,10 @@ interface Internals {
   bgSeq: number
   confirmTimer: ReturnType<typeof setTimeout> | null
   pruneTimer: ReturnType<typeof setTimeout> | null
+  /** 卡点音效的定时器（切步 / 关闭时全部清掉，避免上一页的声音串到下一页） */
+  cueTimers: Array<ReturnType<typeof setTimeout>>
+  /** 步骤代次：切步后，上一步还没跑完的 setData 回调 / 定时器都作废 */
+  stepSeq: number
   /** steps 的必填项告警只在每次打开时报一次，别在每帧 setData 里刷屏 */
   warned: boolean
 }
@@ -51,6 +55,8 @@ const priv = (ctx: unknown): Internals => {
   if (p.bgSeq === undefined) p.bgSeq = 0
   if (p.confirmTimer === undefined) p.confirmTimer = null
   if (p.pruneTimer === undefined) p.pruneTimer = null
+  if (p.cueTimers === undefined) p.cueTimers = []
+  if (p.stepSeq === undefined) p.stepSeq = 0
   if (p.warned === undefined) p.warned = false
   return p
 }
@@ -85,6 +91,8 @@ Component({
     'show, steps': function (show: boolean, steps: FlowStep[]) {
       if (!show) {
         this.clearTimers()
+        /** 关掉后，上一步没跑完的回调 / 卡点音效全部作废 */
+        priv(this).stepSeq++
         priv(this).warned = false
         return
       }
@@ -106,6 +114,7 @@ Component({
     },
     detached() {
       this.clearTimers()
+      priv(this).stepSeq++
       if (this.data.show) this.triggerEvent('interrupt')
     },
   },
@@ -130,6 +139,7 @@ Component({
       const view = normalizeFlowStep(list[index], index)
       const p = priv(this)
       this.clearTimers()
+      const seq = ++p.stepSeq
       const plan = planBgLayers(this.data.bgLayers, view.theme.image, 'bg' + ++p.bgSeq)
       this.setData(
         {
@@ -141,8 +151,22 @@ Component({
           bgLayers: plan.layers,
         },
         () => {
+          if (seq !== p.stepSeq) return
           this.setData({ enter: true }, () => {
-            if (view.sound) playSound(view.sound)
+            if (seq !== p.stepSeq) return
+            /** ⭐ 音效按 at 卡点：火焰先响一声"点着"，大火焰爆开再响一声 */
+            for (const cue of view.cues) {
+              if (cue.at <= 0) {
+                playSound(cue.src)
+                continue
+              }
+              const timer = setTimeout(() => {
+                p.cueTimers = p.cueTimers.filter((t) => t !== timer)
+                if (seq !== p.stepSeq) return
+                playSound(cue.src)
+              }, cue.at)
+              p.cueTimers.push(timer)
+            }
             if (plan.added) {
               this.setData({
                 bgLayers: this.data.bgLayers.map((l) =>
@@ -152,10 +176,12 @@ Component({
             }
             p.confirmTimer = setTimeout(() => {
               p.confirmTimer = null
+              if (seq !== p.stepSeq) return
               this.setData({ showConfirm: true })
             }, view.animationMs)
             p.pruneTimer = setTimeout(() => {
               p.pruneTimer = null
+              if (seq !== p.stepSeq) return
               this.setData({ bgLayers: pruneBgLayers(this.data.bgLayers) })
             }, THEME_MS)
           })
@@ -166,6 +192,8 @@ Component({
 
     clearTimers(): void {
       const p = priv(this)
+      for (const timer of p.cueTimers) clearTimeout(timer)
+      p.cueTimers = []
       if (p.confirmTimer) {
         clearTimeout(p.confirmTimer)
         p.confirmTimer = null

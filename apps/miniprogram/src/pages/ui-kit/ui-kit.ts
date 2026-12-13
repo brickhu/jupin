@@ -99,9 +99,14 @@ function flowSteps(slow: boolean): FlowStep[] {
       title: '连战 3 天',
       content: '连续战斗，继续保持',
       theme: { bg: 'var(--colors-primary)', fg: 'var(--colors-primary-on)' },
-      sound: '/assets/beep.wav',
       animation: 'none',
-      animationMs: 820,
+      animationMs: 1000,
+      sounds: [
+        /** 小火焰点着 */
+        { at: 0, src: '/assets/beep.wav' },
+        /** 大火焰爆开 */
+        { at: 240, src: '/assets/whoosh.wav' },
+      ],
       /** slow 演示：按钮等 2s 才淡入（不改动画本身，专测时序） */
       ...(slow ? { animationMs: 2000 } : {}),
     },
@@ -116,7 +121,8 @@ function cookieStep(): FlowStep {
     content: '饼干可以补充能量及连战天数',
     animation: 'none',
     animationMs: 780,
-    sound: '/assets/ding.wav',
+    /** 饼干落定那一下（闪白 / 冲击波） */
+    sounds: [{ at: 220, src: '/assets/ding.wav' }],
   }
 }
 

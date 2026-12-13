@@ -1,9 +1,13 @@
 <!--
-  ⭐ 连战火焰（assets/fire.svg）：光晕 → 冲击波 → 点燃（白闪压在上面）→ 跳动 + 火星。
-  ⚠️ 顺序有讲究：火星在火焰**之后**（画在火苗上才看得见，从底部升出火苗顶端），
+  ⭐ 连战火焰（assets/fire.svg）—— **两段式出场**：
+     ① 0–220ms 一道小火焰先从底部燃起（104rpx）；
+     ② 240ms 大火焰爆开（268rpx，760ms 点燃）—— 小火焰被大火焰盖住，同时冲击波 / 白闪炸开；
+     ③ 1000ms 起持续跳动 + 火星上升 + 光晕呼吸。
+  ⚠️ 音效卡的就是这两个点：页面给 sounds: [{ at: 0 }, { at: 240 }]（见 flow-modal-steps.ts）。
+  ⚠️ 顺序有讲究：小火焰在**大火焰之前**（被盖住），火星在大火焰**之后**（画在火苗上才看得见），
      白闪在最后（压住整团火 300ms）。
-  ⚠️ 火焰用两层：外层负责一次性点燃、内层负责无限跳动 —— 两段 transform 分开，不会互相覆盖。
-  ⚠️ 每个动画类都由 {{on ? … : ''}} 控制：on=false 时元素退回静态（一次性元素用 opacity-0 藏起来），
+  ⚠️ 大火焰用两层：外层一次性点燃、内层无限跳动 —— 两段 transform 分开，不会互相覆盖。
+  ⚠️ 每个动画类都由 {{on ? … : ''}} 控制：on=false 时退回静态（一次性元素用 opacity-0 藏起来），
      父级每次打开流程把 on 从 false 翻到 true，动画才会重播（见 .ts 的 run 说明）。
   ⚠️ 尺寸 320rpx 见方 = flow-modal 的图区；光晕/冲击波故意超出这一格（图区不裁剪）。
 -->
@@ -11,24 +15,30 @@
   <!-- 暖色光晕（无限呼吸） -->
   <view class="absolute top-0 right-0 bottom-0 left-0 rounded-full {{on ? 'animate-glow-pulse' : 'opacity-70'}}" style="background:radial-gradient(circle,rgba(255,143,31,.55) 0%,rgba(255,90,0,0) 68%)"></view>
 
-  <!-- 点燃那一下的冲击波（一次性；静态时藏起来） -->
-  <view class="absolute w-[186rpx] h-[186rpx] rounded-full border-[2rpx] opacity-0 {{on ? 'animate-shockwave' : ''}}" style="border-color:rgba(255,143,31,.75)"></view>
+  <!-- 大火焰爆开那一下的冲击波（240ms） -->
+  <view class="absolute w-[186rpx] h-[186rpx] rounded-full border-[2rpx] opacity-0 {{on ? 'animate-shockwave' : ''}}" style="border-color:rgba(255,143,31,.75);animation-delay:240ms"></view>
 
-  <!-- 火焰：外层点燃（760ms），内层落定后持续跳动（从 720ms 起） -->
+  <!-- ① 小火焰：从底部先燃起，560ms 内放大淡出；大火焰出现后把它盖住 -->
+  <view class="absolute left-0 right-0 bottom-[40rpx] flex justify-center">
+    <view class="w-[104rpx] h-[104rpx] {{on ? 'animate-flame-spark' : 'opacity-0'}}">
+      <image class="w-full h-full" src="/assets/fire.svg" mode="aspectFit" />
+    </view>
+  </view>
+
+  <!-- ② 大火焰：240ms 起点燃（760ms），1000ms 起持续跳动 -->
   <view class="relative w-[268rpx] h-[268rpx] {{on ? 'animate-flame-ignite' : ''}}">
     <view class="w-full h-full {{on ? 'animate-flame-flicker' : ''}}" style="transform-origin:50% 90%">
       <image class="w-full h-full" src="/assets/fire.svg" mode="aspectFit" />
     </view>
   </view>
 
-  <!-- 火星：在火焰**之后**（画在火苗上，才看得见）；同一段上升动画，靠位置 + 延迟错开。
-       升程约自身尺寸的 13 倍 —— 正好从火苗底部飘到顶端，不会飞出图区。 -->
-  <view class="absolute w-[16rpx] h-[16rpx] rounded-full bg-[#FFD08A] opacity-0 {{on ? 'animate-spark-rise' : ''}}" style="box-shadow:0 0 16rpx rgba(255,214,140,.85);left:44%;bottom:26%;animation-delay:0ms"></view>
-  <view class="absolute w-[18rpx] h-[18rpx] rounded-full bg-[#FFE8C2] opacity-0 {{on ? 'animate-spark-rise' : ''}}" style="box-shadow:0 0 16rpx rgba(255,214,140,.85);left:51%;bottom:22%;animation-delay:280ms"></view>
-  <view class="absolute w-[14rpx] h-[14rpx] rounded-full bg-[#FFC77A] opacity-0 {{on ? 'animate-spark-rise' : ''}}" style="box-shadow:0 0 16rpx rgba(255,214,140,.85);left:57%;bottom:27%;animation-delay:560ms"></view>
-  <view class="absolute w-[16rpx] h-[16rpx] rounded-full bg-[#FFD08A] opacity-0 {{on ? 'animate-spark-rise' : ''}}" style="box-shadow:0 0 16rpx rgba(255,214,140,.85);left:47%;bottom:30%;animation-delay:840ms"></view>
-  <view class="absolute w-[14rpx] h-[14rpx] rounded-full bg-[#FFE8C2] opacity-0 {{on ? 'animate-spark-rise' : ''}}" style="box-shadow:0 0 16rpx rgba(255,214,140,.85);left:54%;bottom:24%;animation-delay:1120ms"></view>
+  <!-- ③ 火星（大火焰之后，画在火苗上）；同一段上升动画，靠位置 + 延迟错开 -->
+  <view class="absolute w-[16rpx] h-[16rpx] rounded-full bg-[#FFD08A] opacity-0 {{on ? 'animate-spark-rise' : ''}}" style="box-shadow:0 0 16rpx rgba(255,214,140,.85);left:44%;bottom:26%;animation-delay:300ms"></view>
+  <view class="absolute w-[18rpx] h-[18rpx] rounded-full bg-[#FFE8C2] opacity-0 {{on ? 'animate-spark-rise' : ''}}" style="box-shadow:0 0 16rpx rgba(255,214,140,.85);left:51%;bottom:22%;animation-delay:560ms"></view>
+  <view class="absolute w-[14rpx] h-[14rpx] rounded-full bg-[#FFC77A] opacity-0 {{on ? 'animate-spark-rise' : ''}}" style="box-shadow:0 0 16rpx rgba(255,214,140,.85);left:57%;bottom:27%;animation-delay:820ms"></view>
+  <view class="absolute w-[16rpx] h-[16rpx] rounded-full bg-[#FFD08A] opacity-0 {{on ? 'animate-spark-rise' : ''}}" style="box-shadow:0 0 16rpx rgba(255,214,140,.85);left:47%;bottom:30%;animation-delay:1080ms"></view>
+  <view class="absolute w-[14rpx] h-[14rpx] rounded-full bg-[#FFE8C2] opacity-0 {{on ? 'animate-spark-rise' : ''}}" style="box-shadow:0 0 16rpx rgba(255,214,140,.85);left:54%;bottom:24%;animation-delay:1340ms"></view>
 
-  <!-- 点燃闪白（一次性，压在最上层；静态时藏起来） -->
-  <view class="absolute w-[186rpx] h-[186rpx] rounded-full opacity-0 {{on ? 'animate-flash-pop' : ''}}" style="background:radial-gradient(circle,rgba(255,255,255,0) 0%,rgba(255,228,170,.9) 38%,rgba(255,150,40,0) 72%)"></view>
+  <!-- ② 大火焰的白闪（240ms，压在最上层；静态时藏起来） -->
+  <view class="absolute w-[186rpx] h-[186rpx] rounded-full opacity-0 {{on ? 'animate-flash-pop' : ''}}" style="background:radial-gradient(circle,rgba(255,255,255,0) 0%,rgba(255,228,170,.9) 38%,rgba(255,150,40,0) 72%);animation-delay:240ms"></view>
 </view>

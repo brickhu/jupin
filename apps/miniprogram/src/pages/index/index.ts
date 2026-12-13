@@ -771,20 +771,26 @@ Page({
         /** ⭐ 主题色（不传就是默认页面配色）：连战这一步整屏品牌主色 */
         theme: { bg: 'var(--colors-primary)', fg: 'var(--colors-primary-on)' },
         /** ⭐ 不传 picture：图区走插槽（index.wxml 里的 flame-ignite）；
-         *  组件自己负责点燃动画，所以外层不要再叠 flow-pop，按钮等 820ms */
+         *  组件两段式：0ms 小火焰、240ms 大火焰爆开 → 按钮等 1000ms（240 + 760） */
         animation: 'none',
-        animationMs: 820,
-        sound: '/assets/beep.wav',
+        animationMs: 1000,
+        sounds: [
+          /** 小火焰点着 */
+          { at: 0, src: '/assets/beep.wav' },
+          /** 大火焰爆开（与冲击波 / 白闪同一个时刻） */
+          { at: 240, src: '/assets/whoosh.wav' },
+        ],
       })
     }
     steps.push({
       key: 'cookie',
       title: '+' + res.claimed + '块饼干',
       content: '饼干可以补充能量及连战天数',
-      /** 饼干同理：cookie-burst 自己弹入 + 炸碎屑，按钮等 780ms */
+      /** 饼干同理：cookie-burst 自己弹入 + 炸碎屑，按钮等 780ms；
+       *  ding 卡在 220ms（闪白 / 冲击波那一下），不是一出现就响 */
       animation: 'none',
       animationMs: 780,
-      sound: '/assets/ding.wav',
+      sounds: [{ at: 220, src: '/assets/ding.wav' }],
     })
     this.data.scratch.pendingConfirm = res
     this.data.scratch.confirmApplied = false

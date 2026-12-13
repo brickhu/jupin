@@ -13,7 +13,10 @@
  *       image: '/assets/xxx.png',        // 可选；背景图（本地 / 网络 / data URI 都行）
  *     },
  *     confirm: { text: '我知道了' },     // 可选；不传 = 「我知道了」
- *     sound: '/assets/beep.wav',         // 可选；展示这一步时播一次
+ *     sounds: [                          // 可选；按 at 卡点播（at = 从出现起算的 ms）
+ *       { at: 0, src: '/assets/beep.wav' },
+ *       { at: 240, src: '/assets/whoosh.wav' },
+ *     ],
  *     animation: 'animate-flow-pop',     // 可选；图区进场动画，默认 flow-pop 的 scale 放大
  *     animationMs: 420,                  // 可选；动画时长，确认按钮等它播完才淡入
  *     picture: { src: '/assets/fire.svg' }, // 可选；不传 = 用页面填的 picture 插槽
@@ -57,6 +60,13 @@ export interface FlowStepConfirm {
   text?: string
 }
 
+/** 一声卡点音效：`at` 是从这一步出现算起的毫秒数（动画的某个瞬间） */
+export interface FlowSoundCue {
+  at?: number
+  /** assets 路径（必须是 assets 里真实存在的文件） */
+  src?: string
+}
+
 export interface FlowPicture {
   /**
    * 默认看字段猜：有 `src` ⇒ image，有 `icon` ⇒ icon，都没有 ⇒ slot。
@@ -81,8 +91,13 @@ export interface FlowStep {
   content?: string
   theme?: FlowStepTheme
   confirm?: FlowStepConfirm
-  /** 展示这一步时播放一次的音效（assets 路径） */
+  /** 单个音效 = 第 0ms 的一声（老写法；要卡点用 sounds） */
   sound?: string
+  /**
+   * 一声或多声**卡点**音效：`at` 从这一步出现算起。
+   * 例：火焰先烧起小火焰（0ms 一声），大火焰爆开（240ms 一声）。
+   */
+  sounds?: FlowSoundCue[]
   /**
    * 图区进场动画类（UnoCSS `animate-*`，默认 `animate-flow-pop` 的 scale 放大）。
    * 传 `none` = 不播动画、立即显示（确认按钮也立即出现）。
@@ -106,7 +121,8 @@ export interface FlowStepView {
   content: string
   theme: { bg: string; fg: string; image: string }
   confirmText: string
-  sound: string
+  /** 已按时间排好序的音效（sound 会被当成 at: 0 的一声并进来） */
+  cues: Array<{ at: number; src: string }>
   /** 图区的进场动画类；空串 = 不播动画 */
   animation: string
   /** 图区动画时长（ms）—— 确认按钮等这么久才淡入 */
@@ -178,6 +194,21 @@ export function normalizePicture(raw: unknown): FlowStepView['picture'] {
   }
 }
 
+/** 一步里的音效 → 按时间排好的 cue 列表（`sound` 视为 at: 0 的一声） */
+export function normalizeCues(step: Record<string, unknown>): Array<{ at: number; src: string }> {
+  const cues: Array<{ at: number; src: string }> = []
+  const single = text(step.sound)
+  if (single) cues.push({ at: 0, src: single })
+  if (Array.isArray(step.sounds)) {
+    for (const raw of step.sounds) {
+      const cue = asRecord(raw)
+      const src = text(cue.src)
+      if (src) cues.push({ at: clampMs(cue.at, 0), src })
+    }
+  }
+  return cues.sort((a, b) => a.at - b.at)
+}
+
 /** 一步（页面传什么就接什么）→ 组件视图：缺省值、别名、时间钳制都在这里收口 */
 export function normalizeFlowStep(raw: unknown, index = 0): FlowStepView {
   const step = asRecord(raw)
@@ -198,7 +229,7 @@ export function normalizeFlowStep(raw: unknown, index = 0): FlowStepView {
         text(theme['background-image']),
     },
     confirmText: text(confirm.text) || DEFAULT_CONFIRM_TEXT,
-    sound: text(step.sound),
+    cues: normalizeCues(step),
     animation,
     animationMs: clampMs(step.animationMs, animationRaw === 'none' ? 0 : DEFAULT_ANIM_MS),
     picture: normalizePicture(step.picture),
@@ -246,6 +277,12 @@ export function flowStepWarnings(steps: unknown): string[] {
       out.push(
         `第 ${n} 步配了自定义 animation 但没给 animationMs —— 确认按钮会按默认 ${DEFAULT_ANIM_MS}ms 淡入，动画可能还没播完`,
       )
+    }
+
+    if (Array.isArray(step.sounds)) {
+      step.sounds.forEach((raw, j) => {
+        if (!text(asRecord(raw).src)) out.push(`第 ${n} 步的第 ${j + 1} 个音效没写 src`)
+      })
     }
 
     if (typeof asRecord(step.confirm).callback === 'function') {

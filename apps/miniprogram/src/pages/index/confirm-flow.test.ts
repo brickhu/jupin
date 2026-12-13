@@ -58,14 +58,19 @@ describe('确认结果的全屏串行弹窗', () => {
 
   it('⭐ 每一步可配音效；内容区有 flow-pop 进场动画', () => {
     expect(FLOW_STEPS).toContain('sound?: string')
+    expect(FLOW_STEPS).toContain('sounds?: FlowSoundCue[]')
     expect(FLOW_TS).toContain('playSound')
     expect(FLOW_TS).toContain('showStep')
     expect(FLOW_STEPS).toContain('DEFAULT_ANIMATION')
     expect(FLOW_STEPS).toContain("'animate-flow-pop'")
     expect(FLOW_WXML).toContain('current.animation')
     expect(FLOW_WXML).toContain('opacity-0 scale-50')
-    expect(PAGE).toContain("sound: '/assets/beep.wav'")
-    expect(PAGE).toContain("sound: '/assets/ding.wav'")
+    /** 音效卡在动画的两个节点上：0ms 小火焰、240ms 大火焰爆开；饼干是 220ms */
+    expect(PAGE).toContain("src: '/assets/beep.wav'")
+    expect(PAGE).toContain("src: '/assets/whoosh.wav'")
+    expect(PAGE).toContain("src: '/assets/ding.wav'")
+    expect(PAGE).toContain('at: 240')
+    expect(PAGE).toContain('at: 220')
   })
 
   it('⭐ 每一步可带 theme；页面用主题色让 s1→s2 真的有过渡', () => {
@@ -85,7 +90,7 @@ describe('确认结果的全屏串行弹窗', () => {
     expect(flow).not.toContain("picture: { src: '/assets/fire.svg' }")
     /** 图区动画由插槽里的组件负责：外层必须关掉，按钮等组件入场播完 */
     expect(flow).toContain("animation: 'none'")
-    expect(flow).toContain('animationMs: 820')
+    expect(flow).toContain('animationMs: 1000')
     expect(flow).toContain('animationMs: 780')
   })
 

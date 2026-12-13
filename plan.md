@@ -1352,7 +1352,7 @@
   （用户 2026-12-13：「改造 flow-modal 组件，支持 step 传递 theme 对象」；
   s1→s2 要主题过渡；按钮要在图片 scale 放大 / 动画播完后淡出显示）
   · steps 一步的形状收成
-    `{ key, title, content, theme: { bg, fg, image }, confirm: { text }, sound, animation, animationMs, picture }`
+    `{ key, title, content, theme: { bg, fg, image }, confirm: { text }, sound, sounds, animation, animationMs, picture }`
     （只有 `title` 必填；不传 theme = 默认页面配色）；
   · ⭐ **图区默认是插槽**：不传 `picture` ⇒ 组件画 `<slot name="picture">`，页面可放图片 / GIF /
     SVG / 自己写的动画（连战那团火焰就是点火动画的位置）；`picture: '路径'` / `{ src }` / `{ icon }`
@@ -1373,12 +1373,19 @@
     `flame-ignite`（点燃回弹 + 跳动 + 火星 + 冲击波 + 光晕）·
     `cookie-burst`（弹出回弹 + 六向碎屑 + 金色冲击波 + 光晕）；图形只用 assets 里的
     fire.svg / cookie.svg；keyframes 全部进 uno.config（不用 rpx，距离用 %）；
-    两个组件直接放进 picture 插槽，步骤 `animation: 'none'` + `animationMs` 820 / 780；
+    两个组件直接放进 picture 插槽，步骤 `animation: 'none'` + `animationMs` 1000 / 780；
   · ⚠️ flow-modal 常驻 ⇒ 组件在页面加载时已挂上，一次性动画会在看不见时播完：
     两个组件加 `run` 属性（父级传 flowVisible / flowShow），每次 false→true 重播；
-    `on=false` 时退回静态，一次性元素（冲击波 / 白闪 / 碎屑）靠 `opacity-0` 藏住。
+    `on=false` 时退回静态，一次性元素（冲击波 / 白闪 / 碎屑）靠 `opacity-0` 藏住；
+  · ⭐ 火焰改**两段式**（用户 2026-12-13）：「先燃起一道小火焰，再出现第二层大火焰」——
+    0ms 小火焰（104rpx，560ms）→ 240ms 大火焰爆开（268rpx，760ms）并同时冲击波 / 白闪 →
+    1000ms 起跳动 + 火星；确认按钮等 1000ms；
+  · ⭐ 音效支持**卡点**（`sounds: [{ at, src }]`，at 从这一步出现起算；`sound` 仍是 at:0 的简写）：
+    连战 0ms beep（小火焰）+ 240ms whoosh（大火焰）；饼干 220ms ding（落定那一下）；
+    切步 / 关闭时清掉没响的 cue，避免上一页的声音串到下一页。
   **做完的标志**：`pnpm typecheck / test / build` 绿；`flow-modal.test.ts` 钉住
-  归一化 / 告警 / 背景层过渡 / 按钮时序 / 插槽与 key 切换 / ui-kit 入口。
+  归一化 / 告警 / 背景层过渡 / 按钮时序 / 音效卡点 / 插槽与 key 切换 / ui-kit 入口；
+  `reward-animations.test.ts` 钉住 10 段 keyframes / 两段式火焰 / 音效与动画节点对齐。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
