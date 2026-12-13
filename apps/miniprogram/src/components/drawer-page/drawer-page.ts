@@ -1,16 +1,18 @@
 /**
  * ⭐ 带抽屉的页面框架。
  *
- * base / drawer 两个 slot 与 mask 同属一棵组件树；抽屉状态只在
- * SharedValue 上推进，组件内部**不 setData**，避免 worklet 绑定后
- * 实例被冻结导致显隐失效。
+ * base / drawer 两个 slot 常驻；抽屉位置只在 SharedValue `offset` 上推进，
+ * 组件内部**不 setData**。拖动由面板 touch 事件驱动，整块面板都可拖。
  */
 const WORKLET: any = (wx as any).worklet
-const { shared, timing, runOnJS } = WORKLET
-let closeCb: (() => void) | null = null
-function fireDrawerClose(): void {
-  closeCb?.()
+const { shared, timing } = WORKLET
+
+interface DragState {
+  startY: number
+  base: number
+  dragging: boolean
 }
+const DRAG = new WeakMap<object, DragState>()
 
 Component({
   options: { multipleSlots: true, styleIsolation: 'apply-shared' },
@@ -28,24 +30,22 @@ Component({
       self.full = self.status
       self.segmented = shared(false)
       self.offset = shared(screen)
-      closeCb = () => this.closeDrawer()
     },
     ready() {
       this.bindStyles()
     },
     detached() {
-      closeCb = null
+      DRAG.delete(this)
     },
   },
 
   methods: {
-    /** 打开：segmented=false 只用半屏（内容高度）；true 可在半屏/全屏间停靠 */
+    /** 打开：segmented=false 只用内容高度；true 可在半屏/全屏间停靠 */
     openDrawer(opts: { segmented?: boolean } = {}) {
       const self = this as any
       const segmented = opts.segmented === true
       self.segmented.value = segmented
-      const target = segmented ? self.half : 0
-      self.offset.value = timing(target, { duration: 220 })
+      self.offset.value = timing(segmented ? self.half : 0, { duration: 220 })
     },
 
     closeDrawer() {
@@ -57,7 +57,6 @@ Component({
     bindStyles() {
       const self = this as any
       const offset = self.offset
-      const maskY = self.maskY
       self.applyAnimatedStyle(
         '#drawer-page-panel',
         () => {
@@ -68,33 +67,43 @@ Component({
       )
     },
 
-    handlePan(e: WechatMiniprogram.CustomEvent) {
-      'worklet'
-      const state = Number((e as any).state)
-      const dy = Number((e as any).deltaY || 0)
+    onPanelTouchStart(e: WechatMiniprogram.CustomEvent) {
       const self = this as any
-      if (state === 2) {
-        const min = self.segmented.value ? self.status : 0
-        const next = Math.min(self.screenH, Math.max(min, self.offset.value + dy))
-        if (next !== self.offset.value) self.offset.value = next
+      const y = Number((e as any).touches?.[0]?.clientY)
+      if (!Number.isFinite(y)) return
+      DRAG.set(self, { startY: y, base: self.offset.value, dragging: true })
+    },
+
+    onPanelTouchMove(e: WechatMiniprogram.CustomEvent) {
+      const self = this as any
+      const drag = DRAG.get(self)
+      if (!drag?.dragging) return
+      const y = Number((e as any).touches?.[0]?.clientY)
+      if (!Number.isFinite(y)) return
+      const min = self.segmented.value ? self.status : 0
+      const next = Math.min(self.screenH, Math.max(min, drag.base + (y - drag.startY)))
+      self.offset.value = next
+    },
+
+    onPanelTouchEnd() {
+      const self = this as any
+      const drag = DRAG.get(self)
+      if (!drag?.dragging) return
+      drag.dragging = false
+      const cur = Number(self.offset.value) || 0
+      if (self.segmented.value) {
+        if (cur > self.half + 60) {
+          this.closeDrawer()
+          return
+        }
+        self.offset.value = timing(cur < self.half ? self.full : self.half, { duration: 200 })
         return
       }
-      if (state === 3 || state === 4) {
-        const cur = self.offset.value
-        if (self.segmented.value) {
-          if (cur > self.half + 60) {
-            runOnJS(fireDrawerClose)()
-            return
-          }
-          self.offset.value = timing(cur < self.half ? self.full : self.half, { duration: 200 })
-          return
-        }
-        if (cur > 60) {
-          runOnJS(fireDrawerClose)()
-          return
-        }
-        self.offset.value = timing(0, { duration: 200 })
+      if (cur > 60) {
+        this.closeDrawer()
+        return
       }
+      self.offset.value = timing(0, { duration: 200 })
     },
 
     requestClose() {
