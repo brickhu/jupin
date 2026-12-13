@@ -992,11 +992,17 @@ Page({
    * ⚠️ 失败静默：下次进入 browsing 再试；连战详情页有手工入口。
    */
   async syncStreakToast(): Promise<void> {
+    const beforeDays = this.data.streakDays
+    const beforeDone = this.data.streakDone
     const r = await syncStreak()
     if (r !== 'changed') return
-    /** 🔥N 先更新，再弹提示 */
+    /** 🔥N 先更新 */
     this.syncNav()
-    if (!this.data.streakDone) return
+    /**
+     * ⭐ 首次同步（冷启动 beforeDays=0）只更新顶栏，不弹。
+     *    只有用户这次真的把“今日已读”从 false 变 true，才提示连战天数。
+     */
+    if (beforeDays <= 0 || beforeDone || !this.data.streakDone) return
     this.toastThen('local:fire', '连战' + Math.max(1, this.data.streakDays) + '天')
   },
 
