@@ -1,5 +1,4 @@
-<drawer-page id="drawerPage" bind:close="onDrawerClose">
-  <view slot="base" class="h-screen overflow-hidden bg-page">
+<view class="h-screen overflow-hidden bg-page">
   <boot-overlay />
 
   <!--
@@ -132,10 +131,7 @@
     </view>
   </view>
 
-  </view>
-
-
-  <view slot="drawer" class="block w-full">
+  <bottom-sheet show="{{sheetKind === 'category'}}" max-height="92vh" bind:close="onDrawerClose">
       <block wx:if="{{sheetKind === 'category'}}">
         <view class="sheet-category flex flex-col gap-[24rpx] px-md pt-xs" style="padding-bottom:{{demoSafeBottom}}px">
           <view class="flex items-center gap-sm h-76 px-[24rpx] rounded-full bg-surface">
@@ -164,9 +160,9 @@
           </view>
         </view>
       </block>
+  </bottom-sheet>
 
-      <view wx:elif="{{sheetKind === 'user'}}" class="block w-full">
-        <user-sheet class="sheet-user block w-full" inline="{{true}}" show="{{true}}" safe-bottom="{{demoSafeBottom}}" />
-      </view>
-  </view>
-</drawer-page>
+  <bottom-sheet show="{{sheetKind === 'user'}}" bind:close="onDrawerClose">
+    <user-sheet class="sheet-user block w-full" inline="{{true}}" show="{{true}}" safe-bottom="{{demoSafeBottom}}" />
+  </bottom-sheet>
+</view>

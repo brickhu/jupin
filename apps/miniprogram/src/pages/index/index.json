@@ -10,14 +10,10 @@
     "shared-invite": "/components/shared-invite/shared-invite",
     "flow-modal": "/components/flow-modal/flow-modal",
     "menus": "/components/menus/menus",
-    "user-sheet": "/components/user-sheet/user-sheet",
-    "drawer-page": "/components/drawer-page/drawer-page"
+    "user-sheet": "/components/user-sheet/user-sheet"
   },
   "navigationBarTitleText": "句拼",
   "enableShareAppMessage": true,
   "enableShareTimeline": true,
-  "renderer": "skyline",
-  "componentFramework": "glass-easel",
-  "disableScroll": true,
   "navigationStyle": "custom"
 }

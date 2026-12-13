@@ -152,8 +152,6 @@ Page({
     sheetKind: '',
     /** 底部安全区（内容容器自己使用） */
     demoSafeBottom: 0,
-    /** 抽屉是否打开（只用于页面内容状态） */
-    demoOpen: false,
     /** 分类浮层「其它」入口（与用户菜单共用 menus 组件） */
     otherMenus: [
       { key: 'leaderboard', icon: 'local:leaderboard', text: '用户排行榜' },
@@ -322,7 +320,6 @@ Page({
     s.toastTimer = null
     this.data.scratch.controller?.onUnload()
     this.data.scratch.controller = null
-    if (this.data.demoOpen) overlayHidden()
   },
 
   /**
@@ -331,13 +328,7 @@ Page({
    * @param kind 内容种类
    */
   openSheet(kind: SheetKind) {
-    if (!this.data.demoOpen) overlayShown()
-    this.setData({ sheetKind: kind, demoOpen: true }, () => {
-      const page = this.selectComponent('#drawerPage') as unknown as
-        | { openDrawer: (o: { segmented: boolean }) => void }
-        | null
-      page?.openDrawer({ segmented: false })
-    })
+    this.setData({ sheetKind: kind })
   },
 
   onOpenUserSheet() {
@@ -349,13 +340,11 @@ Page({
   },
 
   onDrawerClose() {
-    if (this.data.demoOpen) overlayHidden()
-    this.setData({ demoOpen: false, sheetKind: '' })
+    this.setData({ sheetKind: '' })
   },
 
   onCloseCategory() {
-    const page = this.selectComponent('#drawerPage') as unknown as { closeDrawer: () => void } | null
-    page?.closeDrawer()
+    this.setData({ sheetKind: '' })
   },
 
   /** ⭐ 落到新的一屏 ⇒ 导航条淡回 100%，并把换句意图交给控制器 */
