@@ -136,6 +136,15 @@ const rawTheme = {
       '2xl': '64rpx',
       full: '9999rpx',
     },
+    boxShadow: {
+      sm: '0 1rpx 2rpx 0 rgba(0, 0, 0, 0.05)',
+      md: '0 4rpx 6rpx -1rpx rgba(0, 0, 0, 0.1), 0 2rpx 4rpx -2rpx rgba(0, 0, 0, 0.1)',
+      lg: '0 10rpx 15rpx -3rpx rgba(0, 0, 0, 0.1), 0 4rpx 6rpx -4rpx rgba(0, 0, 0, 0.1)',
+      xl: '0 20rpx 25rpx -5rpx rgba(0, 0, 0, 0.1), 0 10rpx 10rpx -5rpx rgba(0, 0, 0, 0.04)',
+      '2xl': '0 25rpx 50rpx -12rpx rgba(0, 0, 0, 0.25)',
+      inner: 'inset 0 2rpx 4rpx 0 rgba(0, 0, 0, 0.06)',
+      none: 'none',
+    },
   }
 
 /**
@@ -269,7 +278,16 @@ export default {
         '@keyframes rc-pulse{0%,100%{opacity:1}50%{opacity:.25}}' +
         '@keyframes uv-blink{0%,100%{opacity:1}50%{opacity:.2}}' +
         '@keyframes nv-spin{to{transform:rotate(360deg)}}' +
-        '@keyframes dock-shimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}',
+        '@keyframes dock-shimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}' +
+        /* ⭐ player：正文淡入 / 底部三团光 / 录音红点 / 检测扫光 / 等待呼吸 */
+        '@keyframes sl-body-in{from{opacity:0;transform:translateY(8rpx)}to{opacity:1;transform:none}}' +
+        '@keyframes np-sway-a{0%,100%{transform:translateX(-50%)}25%{transform:translateX(0)}50%{transform:translateX(50%)}75%{transform:translateX(0)}}' +
+        '@keyframes np-sway-b{0%,100%{transform:translateX(0)}25%{transform:translateX(-50%)}50%{transform:translateX(0)}75%{transform:translateX(50%)}}' +
+        '@keyframes np-sway-c{0%,100%{transform:translateX(50%)}25%{transform:translateX(0)}50%{transform:translateX(-50%)}75%{transform:translateX(0)}}' +
+        '@keyframes np-glow-breathe{0%,100%{opacity:.28}50%{opacity:1}}' +
+        '@keyframes rc-dot-breath{0%,100%{opacity:.55;transform:scale(.86)}50%{opacity:1;transform:scale(1)}}' +
+        '@keyframes sl-scan{0%{-webkit-mask-position:100% 0}100%{-webkit-mask-position:0% 0}}' +
+        '@keyframes sl-words-breathe{from{opacity:1}to{opacity:.5}}',
     },
   ],
 
@@ -286,6 +304,15 @@ export default {
     [/^animate-uv-blink$/, () => ({ animation: 'uv-blink 0.9s steps(2, start) infinite' })],
     [/^animate-nv-spin$/, () => ({ animation: 'nv-spin 0.7s linear infinite' })],
     [/^animate-dock-shimmer$/, () => ({ animation: 'dock-shimmer 1.2s linear infinite' })],
+    // ⭐ player：动画类（keyframes 见 preflights；组件只写 animate-*）
+    [/^animate-sl-body-in$/, () => ({ animation: 'sl-body-in 260ms ease-out both' })],
+    [/^animate-np-sway-a$/, () => ({ animation: 'np-sway-a 26s ease-in-out infinite' })],
+    [/^animate-np-sway-b$/, () => ({ animation: 'np-sway-b 26s ease-in-out infinite' })],
+    [/^animate-np-sway-c$/, () => ({ animation: 'np-sway-c 26s ease-in-out infinite' })],
+    [/^animate-np-glow-breathe$/, () => ({ animation: 'np-glow-breathe 2.8s ease-in-out infinite' })],
+    [/^animate-rc-dot$/, () => ({ animation: 'rc-dot-breath 1.2s ease-in-out infinite' })],
+    [/^animate-sl-scan$/, () => ({ animation: 'sl-scan 1.6s linear infinite' })],
+    [/^animate-sl-words-breathe$/, () => ({ animation: 'sl-words-breathe 1.1s ease-in-out infinite alternate' })],
     // 数字等宽：分数/时长要用，preset 没带这一条
     [/^tabular-nums$/, () => ({ 'font-variant-numeric': 'tabular-nums' })],
     // 句库衬线字体（首页句子 / 扫码回流弹层）

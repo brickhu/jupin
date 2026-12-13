@@ -57,7 +57,7 @@ describe('player 视图分拆', () => {
     expect(PLAYER).toContain('wx:if="{{!item.loading && index === cur}}"')
     expect(PLAYER).toContain("max-h-0 opacity-0")
     // 录音头 / 底栏 / 分数卡：外层不再用 phase 的 wx:if
-    // （swipe-block 是功能拦截层，不是视觉元素，仍允许 wx:if）
+    // （拦截层是功能元素、不是视觉元素，仍允许 wx:if）
     expect(PLAYER).not.toContain('wx:if="{{slides.length > 0 && !onEnding && phase === \'idle\'}}"')
     expect(PLAYER).not.toContain('wx:if="{{phase === \'confirm\' && item.articleId === checkArticleId}}"')
     expect(PLAYER).toContain('wx:if="{{checkScoreText && item.articleId === checkArticleId}}"')

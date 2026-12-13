@@ -3,7 +3,7 @@
   ⚠️ 本组件**只做交互与渲染**：滑屏 / loading 与主题过渡 / 底部三态 / 录音四态 /
       confirm / 原声渐变光 / 点词。数据（播放列表 / 单句五份 / 音频 / 参与 / 统计 / 提交）
       一律由页面侧控制器通过属性 playItemInfo + state 喂进来。
-  ⚠️ 组件内的 fixed / absolute 元素（dock、rc-bottom、np-glow …）依赖页面 .feed 上定义的
+  ⚠️ 组件内的 fixed / absolute 元素（dock、底部操作区、底部光层 …）依赖页面 .feed 上定义的
       CSS 变量（如 --dock-h）—— 自定义属性会沿 DOM 继承穿过组件边界，别在这里再定义一份。
   ⚠️ 组件内部**不弹 wx.showToast、不跳页**：意图全部通过 statechange 事件报给外部。
   ⚠️ WXML 注释里不许出现反引号（wxss-lint 会挂构建）；要写就写成「」。
@@ -15,8 +15,8 @@
     <view class="flex items-center gap-sm text-page-on {{phase !== 'idle' ? 'pointer-events-auto' : 'pointer-events-none'}}">
       <!-- 录音中：红点 + 计时 -->
       <block wx:if="{{phase === 'recording'}}">
-        <view class="rc-dot"></view>
-        <text class="rc-time">{{recTimeText}}</text>
+        <view class="w-[32rpx] h-[32rpx] rounded-full bg-[#EF4444] animate-rc-dot"></view>
+        <text class="text-[24rpx] tabular-nums">{{recTimeText}}</text>
       </block>
       <!-- recorded / checking：刚录的那一段 -->
       <user-voice wx:elif="{{phase === 'recorded' || phase === 'checking'}}" id="voice" src="{{voiceSrc}}" durationMs="{{voiceDurMs}}"
@@ -76,8 +76,8 @@
         </view>
         <!-- ⭐ 原声播放期间：整屏一层很淡的呼吸光 -->
         <!-- ⭐ 正文淡入：loading 屏 → 句子，内容从 0% 过渡到 100% -->
-        <view wx:if="{{!item.loading && index === cur}}" class="relative z-[1] flex-1 flex flex-col box-border px-[56rpx] pb-[260rpx] sl-body-in" style="padding-top:{{item.bodyTopRpx}}rpx">
-          <view class="flex flex-wrap {{phase === 'checking' ? 'sl-words-dim' : ''}} {{phase === 'checking' ? 'sl-words-scan' : ''}} {{npBuffering && phase === 'idle' ? 'sl-words-buffering' : ''}}">
+        <view wx:if="{{!item.loading && index === cur}}" class="relative z-[1] flex-1 flex flex-col box-border px-[56rpx] pb-[260rpx] animate-sl-body-in" style="padding-top:{{item.bodyTopRpx}}rpx">
+          <view class="flex flex-wrap {{phase === 'checking' ? 'opacity-50 [-webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,0.2)_25%,rgba(0,0,0,1)_50%,rgba(0,0,0,0.2)_75%)] [-webkit-mask-size:200%_100%] [-webkit-mask-repeat:no-repeat] animate-sl-scan' : ''}} {{npBuffering && phase === 'idle' ? 'animate-sl-words-breathe' : ''}}">
             <sentence
               parts="{{item.parts}}"
               links="{{phase === 'recording' ? item.links : emptyLinks}}"
@@ -96,12 +96,12 @@
           -->
           <view wx:if="{{checkScoreText && item.articleId === checkArticleId}}"
                 class="transition-[opacity,transform] duration-[280ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{phase === 'confirm' ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-[8rpx] pointer-events-none'}}">
-            <view class="rc-card-gap">
+            <view class="mt-[1rem]">
               <score-rings score="{{checkScoreText}}" dims="{{checkDims}}" rows="{{checkInfoRows}}" />
             </view>
-            <view wx:if="{{checkTipText}}" class="rc-tip mt-[24rpx]">
-              <text class="rc-tip-emoji">👍</text>
-              <text class="rc-tip-t">{{checkTipText}}</text>
+            <view wx:if="{{checkTipText}}" class="flex items-start gap-sm px-[4rpx] mt-[24rpx]">
+              <text class="text-[40rpx] leading-[56rpx] flex-none">👍</text>
+              <text class="flex-1 text-[24rpx] leading-[32rpx] text-page-on">{{checkTipText}}</text>
             </view>
           </view>
 
@@ -112,7 +112,7 @@
           </view>
           <!-- ⭐ IPA 占用译文的位置（整句音标）：checking 时渐隐并收掉高度 -->
           <text wx:if="{{activeIpa}}"
-                class="mt-[40rpx] text-sm leading-[1.7] opacity-[0.66] sl-ipa {{phase === 'recording' || phase === 'recorded' ? 'ipa-on' : 'ipa-off'}}"
+                class="text-sm leading-[1.7] font-jupin tracking-[0.02em] overflow-hidden transition-[opacity,max-height,margin] duration-[220ms] ease-[ease] {{phase === 'recording' || phase === 'recorded' ? 'mt-[40rpx] opacity-100 max-h-[240rpx]' : 'mt-0 opacity-0 max-h-0'}}"
                 style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">{{activeIpa}}</text>
 
           <!-- ⭐ 译文下面一行：左 = 头像堆叠 + 「N人读」+ ›；右 = 收藏 / 分享 -->
@@ -138,7 +138,7 @@
     ⚠️ disable-touch 在部分基础库上不生效（实测仍能划），所以用 catchtouchmove 兜底。
     ⚠️ checking 态不盖拦截层：句子要能点词（滑动仍由 disable-touch 挡）。
   -->
-  <view wx:if="{{phase !== 'idle'}}" class="swipe-block" catchtouchmove="noop" bindtap="onBlankTap"></view>
+  <view wx:if="{{phase !== 'idle'}}" class="fixed left-0 right-0 top-0 bottom-0 z-[91] bg-transparent" catchtouchmove="noop" bindtap="onBlankTap"></view>
 
   <!--
     -- 给改代码的人 --
@@ -148,19 +148,21 @@
     ⚠️ 只在"锁着且没有错误态"时盖：加载失败 / 超时（loadError）时 swiperLocked 已解开，
        这一屏是可滑动的普通内容，不能盖住。
   -->
-  <view wx:if="{{swiperLocked && !sentenceError}}" class="swipe-block" catchtouchmove="noop" catchtap="noop"></view>
+  <view wx:if="{{swiperLocked && !sentenceError}}" class="fixed left-0 right-0 top-0 bottom-0 z-[91] bg-transparent" catchtouchmove="noop" catchtap="noop"></view>
 
   <!-- ⭐ 录音中：底部多重渐变光，亮度跟说话强度（recLevel）走 -->
-  <view wx:if="{{phase === 'recording' && recLevel > 0.02}}" class="rec-glow" style="--rec-level:{{recLevel}}"></view>
+  <view wx:if="{{phase === 'recording' && recLevel > 0.02}}"
+        class="fixed left-[-12%] right-[-12%] bottom-[-12vh] h-[46vh] z-[90] pointer-events-none blur-[20rpx] transition-[opacity,transform] duration-[80ms] ease-linear bg-[radial-gradient(60%_80%_at_28%_100%,rgba(188,166,255,0.7),rgba(188,166,255,0)_70%),radial-gradient(55%_75%_at_72%_100%,rgba(140,226,192,0.62),rgba(140,226,192,0)_72%),radial-gradient(50%_70%_at_50%_100%,rgba(150,192,255,0.62),rgba(150,192,255,0)_75%)]"
+        style="opacity:{{recLevel}};transform:scale(calc(0.92 + {{recLevel}} * 0.12))"></view>
   <!--
     ⭐⭐ 原声播放时：底部的三团光，各自有周期/方向/相位都不同的自运动；
        包络亮度由外层统一驱动（没有包络的句子走呼吸动画）。
   -->
-  <view class="np-glow {{coverBackdrop ? 'np-glow-hide' : ''}} {{playing ? 'np-glow-on' : ''}} {{npBreath ? 'np-glow-breath' : ''}}"
+  <view class="fixed left-0 right-0 bottom-0 h-[34vh] z-[2] pointer-events-none transition-opacity {{coverBackdrop ? 'hidden' : ''}} {{playing ? 'opacity-[var(--np-opacity,0.6)] duration-[90ms] ease-linear' : 'opacity-0 duration-[420ms] ease-[ease]'}} {{playing && npBreath ? 'animate-np-glow-breathe' : ''}}"
         style="--np-opacity:{{npLevel}};--np-c1:{{glowColors[0]}};--np-c2:{{glowColors[1]}};--np-c3:{{glowColors[2]}}">
-    <view class="np-blob np-blob-1"></view>
-    <view class="np-blob np-blob-2"></view>
-    <view class="np-blob np-blob-3"></view>
+    <view class="absolute w-[100vw] h-[60vw] bottom-[-30vw] left-0 rounded-full blur-[36rpx] bg-[radial-gradient(closest-side,var(--np-c1,rgba(168,140,255,0.9)),transparent_90%)] animate-np-sway-a"></view>
+    <view class="absolute w-[100vw] h-[60vw] bottom-[-30vw] left-0 rounded-full blur-[36rpx] bg-[radial-gradient(closest-side,var(--np-c2,rgba(96,214,168,0.85)),transparent_90%)] animate-np-sway-b"></view>
+    <view class="absolute w-[100vw] h-[60vw] bottom-[-30vw] left-0 rounded-full blur-[36rpx] bg-[radial-gradient(closest-side,var(--np-c3,rgba(110,170,255,0.88)),transparent_90%)] animate-np-sway-c"></view>
   </view>
 
   <!--
@@ -236,10 +238,12 @@
     ⭐⭐ 原声加载失败（一切由音频事件驱动界面）：
        有句子、只是没声音 —— 句子照常显示，只在底部按钮区上方浮一条「原声加载失败 · 重试」。
   -->
-  <view wx:if="{{audioError && phase === 'idle'}}" class="audio-fail py-sm px-[24rpx]" bindtap="onAudioRetry">
-    <text class="audio-fail-t">原声加载失败</text>
-    <text class="audio-fail-d text-[length:20rpx]">{{audioError}}</text>
-    <text class="audio-fail-btn">重试</text>
+  <view wx:if="{{audioError && phase === 'idle'}}"
+        class="fixed left-[56rpx] right-[56rpx] bottom-[calc(160rpx_+_env(safe-area-inset-bottom))] z-[96] flex items-center gap-sm rounded-[20rpx] bg-[rgba(19,19,17,0.86)] text-primary-on py-sm px-[24rpx]"
+        bindtap="onAudioRetry">
+    <text class="text-[24rpx] font-medium">原声加载失败</text>
+    <text class="truncate flex-1 opacity-70 text-[20rpx]">{{audioError}}</text>
+    <text class="text-[24rpx] font-semibold underline">重试</text>
   </view>
 
   <!-- ⭐ 录音→检测四态的底部操作区 -->
@@ -274,34 +278,34 @@
         对比行（✓ 前高 ← 本次 / 前高 → ✓ 本次 / 首次只有一个数）+ 大按钮 + 底注。
         ⚠️ 没有返回 / 重读 / 分享：confirm 只有「确认」这一条主路（用户 2026-12-11）。
       -->
-      <view class="rc-compare mb-[24rpx]">
+      <view class="flex items-center justify-center gap-sm tabular-nums mb-[24rpx]">
         <block wx:if="{{checkFirstEver}}">
-          <view class="rc-compare-best">
-            <ui-icon class="rc-compare-ok" name="local:checked" />
-            <text class="rc-compare-v">{{checkScoreText}}</text>
+          <view class="flex items-center gap-xs">
+            <ui-icon class="text-[32rpx] text-success" name="local:checked" />
+            <text class="text-[32rpx] leading-[56rpx] text-success">{{checkScoreText}}</text>
           </view>
         </block>
         <block wx:elif="{{checkIsUpdate}}">
-          <text class="rc-compare-prev">{{checkPrevText}}</text>
-          <ui-icon class="rc-compare-arrow rc-compare-arrow-r" name="local:arrow-left" />
-          <view class="rc-compare-best">
-            <ui-icon class="rc-compare-ok" name="local:checked" />
-            <text class="rc-compare-v">{{checkScoreText}}</text>
+          <text class="text-[32rpx] leading-[56rpx] text-page-on">{{checkPrevText}}</text>
+          <ui-icon class="text-[32rpx] rotate-180" name="local:arrow-left" />
+          <view class="flex items-center gap-xs">
+            <ui-icon class="text-[32rpx] text-success" name="local:checked" />
+            <text class="text-[32rpx] leading-[56rpx] text-success">{{checkScoreText}}</text>
           </view>
         </block>
         <block wx:else>
-          <view class="rc-compare-best">
-            <ui-icon class="rc-compare-ok" name="local:checked" />
-            <text class="rc-compare-v">{{checkPrevText}}</text>
+          <view class="flex items-center gap-xs">
+            <ui-icon class="text-[32rpx] text-success" name="local:checked" />
+            <text class="text-[32rpx] leading-[56rpx] text-success">{{checkPrevText}}</text>
           </view>
-          <ui-icon class="rc-compare-arrow" name="local:arrow-left" />
-          <text class="rc-compare-cur">{{checkScoreText}}</text>
+          <ui-icon class="text-[32rpx]" name="local:arrow-left" />
+          <text class="text-[32rpx] leading-[56rpx] text-page-on">{{checkScoreText}}</text>
         </block>
       </view>
-      <view class="rc-confirm-btn {{checkBusy ? 'rc-confirm-busy pointer-events-none' : ''}}" catchtap="onConfirm">
+      <view class="w-full h-[96rpx] rounded-full bg-page-on text-page flex items-center justify-center gap-sm text-[28rpx] {{checkBusy ? 'opacity-70 pointer-events-none' : ''}}" catchtap="onConfirm">
         <spinner wx:if="{{checkBusy}}" size="32rpx" />
         <text>{{checkBusy ? '正在确认…' : checkBtnText}}</text>
       </view>
-      <text class="rc-confirm-note mt-[24rpx]">确认战绩后，系统下发饼干奖励</text>
+      <text class="block text-[24rpx] leading-[32rpx] text-center text-page-on/50 mt-[24rpx]">确认战绩后，系统下发饼干奖励</text>
     </block>
   </view>
