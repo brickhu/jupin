@@ -147,6 +147,33 @@ describe('flow-modal 的必填项告警（缺了不会报错，只会画不出�
   })
 })
 
+describe('flow-modal 的 canvas 场景', () => {
+  it('⭐ 只写 scene：动画关掉、时长取场景、音效交给场景（步骤不再写）', () => {
+    const v = normalizeFlowStep({ title: 't', picture: { type: 'canvas', scene: 'flame' } })
+    expect(v.picture.type).toBe('canvas')
+    expect(v.picture.scene).toBe('flame')
+    expect(v.animation).toBe('')
+    expect(v.animationMs).toBe(1060)
+    expect(v.cues).toEqual([])
+  })
+
+  it('步骤写 animationMs 可以覆盖场景时长（ui-kit 的「慢一点」用）', () => {
+    expect(
+      normalizeFlowStep({ title: 't', picture: { type: 'canvas', scene: 'flame' }, animationMs: 2000 })
+        .animationMs,
+    ).toBe(2000)
+  })
+
+  it('⭐ 场景名拼错 / 步骤上又写 sounds ⇒ 都要告警（一个不显示、一个不响）', () => {
+    const unknown = flowStepWarnings([{ title: 'a', picture: { type: 'canvas', scene: 'nope' } }])
+    expect(unknown.join('')).toContain('scene 不存在')
+    const dup = flowStepWarnings([
+      { title: 'a', picture: { type: 'canvas', scene: 'flame' }, sounds: [{ src: '/a.wav' }] },
+    ])
+    expect(dup.join('')).toContain('音效写在场景里')
+  })
+})
+
 describe('flow-modal 的音效卡点', () => {
   it('⭐ sound = 第 0ms 的一声；sounds 按 at 排序、负数/非数字钳到 0', () => {
     const v = normalizeFlowStep({

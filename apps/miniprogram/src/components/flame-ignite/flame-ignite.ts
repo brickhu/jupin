@@ -1,5 +1,6 @@
 /**
- * ⭐ 连战火焰 —— 基于现有 `assets/fire.svg`（拆成 fire-outer / fire-inner）的「点燃」动画（纯展示）。
+ * ⭐ 连战火焰（CSS 版，业务页已切到 Canvas 版 flame-canvas；这里保留做对比 / 降级）——
+ *    基于现有 `assets/fire.svg`（拆成 fire-outer / fire-inner）的「点燃」动画（纯展示）。
  *
  * **两段式出场**，音效卡的就是这两个点（都在 uno.config.mjs 的 keyframes 里，这里只写 animate-*）：
  *   ① 0ms：内芯小火焰先亮起（320ms）—— `flame-core-ignite`；之后 `flame-core-wobble` 小幅晃

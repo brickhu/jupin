@@ -770,12 +770,9 @@ Page({
         content: '连续战斗，继续保持',
         /** ⭐ 主题色（不传就是默认页面配色）：连战这一步整屏品牌主色 */
         theme: { bg: 'var(--colors-primary)', fg: 'var(--colors-primary-on)' },
-        /** ⭐ 不传 picture：图区走插槽（index.wxml 里的 flame-ignite）；
-         *  组件两段式：0ms 内芯小火焰、300ms 外层大火焰爆开 → 按钮等 1060ms（300 + 760） */
-        animation: 'none',
-        animationMs: 1060,
-        /** 火柴划着 → 300ms 附近火苗腾起（一个文件里就包含了这两段） */
-        sounds: [{ at: 0, src: '/assets/match.wav' }],
+        /** ⭐ Canvas 场景：绘制 + 火柴音效 + 时长（1060ms）都在 scenes.ts 的 flame 里，
+         *  这里只写一个 scene 名 —— 步骤不用再写 animation / animationMs / sounds */
+        picture: { type: 'canvas', scene: 'flame' },
       })
     }
     steps.push({

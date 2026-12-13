@@ -12,6 +12,7 @@ const COOKIE_TS = read('cookie-burst/cookie-burst.ts')
 const FLAME_WXML = stripHtml(read('flame-ignite/flame-ignite.wxml'))
 const COOKIE_WXML = stripHtml(read('cookie-burst/cookie-burst.wxml'))
 const FLOW_WXML = stripHtml(read('flow-modal/flow-modal.wxml'))
+const SCENES_SRC = read('flame-canvas/scenes.ts')
 const INDEX_WXML = stripHtml(read('../pages/index/index.wxml'))
 const INDEX_TS = read('../pages/index/index.ts')
 const INDEX_JSON = JSON.parse(read('../pages/index/index.json')) as {
@@ -120,12 +121,15 @@ describe('两个奖励动画组件', () => {
     }
   })
 
-  it('⭐ 两页都注册了组件（漏注册 = 图区空白）', () => {
+  it('⭐ 业务页用 Canvas 火焰 + CSS 饼干；ui-kit 三种都注册（漏注册 = 图区空白）', () => {
+    expect(INDEX_JSON.usingComponents['flame-canvas']).toBe('/components/flame-canvas/flame-canvas')
+    expect(INDEX_JSON.usingComponents['cookie-burst']).toBe('/components/cookie-burst/cookie-burst')
+    expect(INDEX_JSON.usingComponents['flame-ignite']).toBeUndefined()
     for (const [name, comp] of [
       ['flame-ignite', '/components/flame-ignite/flame-ignite'],
+      ['flame-canvas', '/components/flame-canvas/flame-canvas'],
       ['cookie-burst', '/components/cookie-burst/cookie-burst'],
     ] as const) {
-      expect(INDEX_JSON.usingComponents[name]).toBe(comp)
       expect(KIT_JSON.usingComponents[name]).toBe(comp)
     }
   })
@@ -159,24 +163,26 @@ describe('两个奖励动画组件', () => {
 })
 
 describe('奖励动画接进 flow-modal 的时序', () => {
-  it('⭐⭐ 图区动画交给插槽组件：步骤写 animation:none，按钮等入场播完', () => {
-    for (const [name, ts, ms] of [
-      ['首页', INDEX_TS, ['animationMs: 1060', 'animationMs: 780']],
-      ['ui-kit', KIT_TS, ['animationMs: 1060', 'animationMs: 780']],
-    ] as const) {
-      expect(ts, name).toContain("animation: 'none'")
-      for (const m of ms) expect(ts, name).toContain(m)
-    }
+  it('⭐⭐ 图区时长：Canvas 场景自带 1060ms，CSS 饼干步骤写 780ms', () => {
+    /** 连战：步骤只写 scene，时长由场景给（flow-modal 从 scenes.ts 取） */
+    expect(INDEX_TS).toContain("picture: { type: 'canvas', scene: 'flame' }")
+    expect(SCENES_SRC).toContain('durationMs: 1060')
+    /** ui-kit 的 CSS 对比步骤仍然自己写 animation:none + 1060 */
+    expect(KIT_TS).toContain("animation: 'none'")
+    expect(KIT_TS).toContain('animationMs: 1060')
+    /** 饼干两页都是 CSS，按钮等 780ms */
+    expect(INDEX_TS).toContain('animationMs: 780')
+    expect(KIT_TS).toContain('animationMs: 780')
     /** 'none' 必须真的「立即显示」，否则外层那 280ms 的 scale 会和组件入场打架 */
     expect(FLOW_WXML).toContain('enter || !current.animation')
   })
 
-  it('⭐⭐ 音效卡在动画节点上：match.wav 一条覆盖内芯点亮 → 外层爆开；饼干 220ms 叮', () => {
+  it('⭐⭐ 音效：连战的火柴声在 canvas 场景里；饼干两页都是 220ms 的叮', () => {
+    expect(SCENES_SRC).toContain("src: '/assets/match.wav'")
     for (const [name, code] of [
       ['首页', INDEX_TS],
       ['ui-kit', KIT_TS],
     ] as const) {
-      expect(code, name).toContain("src: '/assets/match.wav'")
       expect(code, name).toContain('at: 220')
     }
   })
@@ -189,14 +195,12 @@ describe('奖励动画接进 flow-modal 的时序', () => {
     expect(play).toContain("'/assets/beep.wav', '/assets/ding.wav', '/assets/match.wav'")
   })
 
-  it('⭐ 两页的 picture 插槽按 flowKey 切换两个动画组件', () => {
-    for (const [name, code] of [
-      ['首页', INDEX_WXML],
-      ['ui-kit', KIT_WXML],
-    ] as const) {
-      expect(code, name).toContain(`<flame-ignite wx:if="{{flowKey === 'streak'}}" run=`)
-      expect(code, name).toContain('<cookie-burst wx:else run=')
-    }
+  it('⭐ 业务页：streak 用 Canvas、cookie 用 CSS；ui-kit 三种都能切', () => {
+    expect(INDEX_WXML).toContain(`<flame-canvas wx:if="{{flowKey === 'streak'}}" run=`)
+    expect(INDEX_WXML).toContain('<cookie-burst wx:else run=')
+    expect(KIT_WXML).toContain(`<flame-ignite wx:if="{{flowKey === 'streak'}}" run=`)
+    expect(KIT_WXML).toContain(`<flame-canvas wx:elif="{{flowKey === 'streak-canvas'}}" run=`)
+    expect(KIT_WXML).toContain('<cookie-burst wx:else run=')
     /** run 必须接各自的"流程在展示"开关，否则第一次打开时动画已经播完了 */
     expect(INDEX_WXML).toContain('run="{{flowVisible}}"')
     expect(KIT_WXML).toContain('run="{{flowShow}}"')

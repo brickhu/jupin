@@ -1385,13 +1385,20 @@
   · ⭐ 音效支持**卡点**（`sounds: [{ at, src }]`，at 从这一步出现起算；`sound` 仍是 at:0 的简写）：
     连战改用一条 1.05s 的 `match.wav`（自合成：0–80ms 划擦、300ms 附近火苗腾起，正好盖住两层火焰）；饼干 220ms ding（落定那一下）；
     切步 / 关闭时清掉没响的 cue，避免上一页的声音串到下一页；
-  · ⭐ **Canvas 版火焰原型**（用户 2026-12-13：「Canvas 我感觉是最佳方案」）：
+  · ⭐ **Canvas 版火焰（已定为业务实现）**（用户 2026-12-13：「Canvas 我感觉是最佳方案」，随后「就做 2D 动画即可」）：
     把 fire.svg 的两条路径解析成采样多边形，逐帧叠加**摆动场**（只有火苗尖明显扭）+ 光晕 / 冲击波 / 火星 / 白闪；
-    `components/flame-canvas` 只在 ui-kit 加第 4 个入口做 A/B，业务页仍用 CSS 版（真机看完再决定切不切）；
+    `components/flame-canvas` 先在 ui-kit 做 A/B；**用户 2026-12-13 拍板「就做 2D 动画即可」** ⇒ 业务页切到 flame-canvas，WebGL 不接；
     ⚠️ canvas 必须 `type="2d"` + 按 dpr 放大 + `run=false` 停 rAF；
   · ⭐ 光场画布（用户 2026-12-13：「火焰的光被边缘遮挡了」）：画布改成 **100vw 见方**、
     以图区中心为锚点铺开（`flameBox` 只决定火焰本体大小），光晕/白闪按画布半径算 ⇒ 不再被 320rpx 图区裁掉；
     `bleed={{false}}` 时退回图区大小（ui-kit 静态预览用）；绘制函数仍是纯模块，组件只是画布宿主；
+  · 业务落地：首页 streak 步的图区 = `<flame-canvas>`（Canvas 2D），饼干步仍是 CSS `cookie-burst`；
+    CSS 版 `flame-ignite` 只留在 ui-kit 做对比 / 降级。WebGL 方案讨论过但**不接**（主包体积 / 同层 / 调试成本）；
+  · ⭐ **场景化（用户 2026-12-13：「把音效和动画直接传递到一个 canvas 属性，一段代码」）**：
+    `components/flame-canvas/scenes.ts` 注册 `{ durationMs, sounds, draw }`；步骤只写
+    `picture: { type: 'canvas', scene: 'flame' }` —— 不用再写 sounds / animation / animationMs；
+    flow-modal 从场景取按钮等待时长，canvas 组件在自己的 rAF 时钟上播场景音效；
+    函数仍不能过 WXML 数据层，所以「一段代码」= 场景模块 + 外面的 scene 名字。
     ⚠️ 构建守卫把压缩三元 `cond?.97` 误判成可选链（`?.` 后跟数字不是可选链），已修 `build.mjs` 的检查正则；
   · 🔧 **Canvas 空白修复**（用户 2026-12-13 报「canvas 无法显示」）：根因是组件加了 `virtualHost`
     ⇒ 组件节点树不完整，`createSelectorQuery` 拿不到 canvas。去掉 virtualHost；节点查询改

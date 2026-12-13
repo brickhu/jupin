@@ -13,12 +13,15 @@
  *       image: '/assets/xxx.png',        // 可选；背景图（本地 / 网络 / data URI 都行）
  *     },
  *     confirm: { text: '我知道了' },     // 可选；不传 = 「我知道了」
- *     sounds: [{ at: 0, src: '/assets/match.wav' }], // 可选；按 at 卡点播（at = 从出现起算的 ms）
- *                                      // 可多声：多段素材才拆开写，单文件里自带前后段就一条
- *     animation: 'animate-flow-pop',     // 可选；图区进场动画，默认 flow-pop 的 scale 放大
- *     animationMs: 420,                  // 可选；动画时长，确认按钮等它播完才淡入
- *     picture: { src: '/assets/fire.svg' }, // 可选；不传 = 用页面填的 picture 插槽
+ *     picture: { type: 'canvas', scene: 'flame' }, // ⭐ 一段代码：绘制 + 音效 + 时长都在 scenes.ts
  *   }
+ *
+ *   ⇒ canvas 步骤**不用**再写 sounds / animation / animationMs：
+ *     时长由场景的 durationMs 决定（flow-modal 从 scenes.ts 取），音效由 canvas 组件在
+ *     自己的动画时钟上播。只有非 canvas 步骤才需要下面这些：
+ *       sounds: [{ at: 0, src: '...' }]   // 可选；按 at 卡点播
+ *       animation / animationMs            // 可选；图区 CSS 进场类与时长
+ *       picture: { src: '...' } / { icon: '...' } / { type: 'slot' }
  *
  * ⭐⭐ **图区（picture）默认是插槽**：不传 `picture` 时，组件画 `<slot name="picture">`，
  *    页面可以往里放图片、GIF、SVG，或者一段自己写的动画（比如连战那团火焰点燃）。
@@ -38,7 +41,9 @@
  *    而且 WXSS 也读不了本地图片，所以背景图统一用 `<image>`，不用 background-image）。
  */
 
-export type FlowPictureType = 'image' | 'icon' | 'slot'
+import { canvasSceneOf } from '../flame-canvas/scenes'
+
+export type FlowPictureType = 'image' | 'icon' | 'slot' | 'canvas'
 
 export interface FlowStepTheme {
   /** 页面底色（CSS 颜色，可含 var()） */
@@ -67,7 +72,8 @@ export interface FlowSoundCue {
 
 export interface FlowPicture {
   /**
-   * 默认看字段猜：有 `src` ⇒ image，有 `icon` ⇒ icon，都没有 ⇒ slot。
+   * 默认看字段猜：有 `scene` ⇒ canvas，有 `src` ⇒ image，有 `icon` ⇒ icon，都没有 ⇒ slot。
+   * `canvas` ⇒ 页面里的 canvas 组件按 `scene` 取绘制/音效/时长（见 scenes.ts）；
    * `slot` ⇒ 组件画 `<slot name="picture">`，页面自己塞任意 WXML（图片 / 动画 / Lottie）。
    */
   type?: FlowPictureType
@@ -79,6 +85,11 @@ export interface FlowPicture {
   icon?: string
   /** icon 的颜色，默认继承主题字色 */
   color?: string
+  /**
+   * ⭐ canvas 场景名（见 components/flame-canvas/scenes.ts）：
+   *   绘制 + 音效 + 时长都在那段代码里，步骤上**不用**再写 sound(s) / animation / animationMs。
+   */
+  scene?: string
 }
 
 export interface FlowStep {
@@ -107,7 +118,7 @@ export interface FlowStep {
   animationMs?: number
   /**
    * 图区内容。**不传 = 用页面填的 picture 插槽**；
-   * 传字符串 = 图片路径简写；传对象 = image / icon / slot 三种。
+   * 传字符串 = 图片路径简写；传对象 = canvas / image / icon / slot 四种。
    */
   picture?: string | FlowPicture
 }
@@ -131,6 +142,8 @@ export interface FlowStepView {
     mode: string
     icon: string
     color: string
+    /** canvas 场景名（非 canvas 时为空串） */
+    scene: string
   }
 }
 
@@ -173,7 +186,10 @@ function clampMs(v: unknown, fallback: number): number {
 
 function pictureTypeOf(raw: Record<string, unknown>): FlowPictureType {
   const declared = text(raw.type)
-  if (declared === 'image' || declared === 'icon' || declared === 'slot') return declared
+  if (declared === 'image' || declared === 'icon' || declared === 'slot' || declared === 'canvas') {
+    return declared
+  }
+  if (text(raw.scene)) return 'canvas'
   if (text(raw.src)) return 'image'
   if (text(raw.icon)) return 'icon'
   /** 没给内容 ⇒ 插槽（组件的图区默认就是插槽） */
@@ -189,6 +205,7 @@ export function normalizePicture(raw: unknown): FlowStepView['picture'] {
     mode: text(p.mode) || DEFAULT_PICTURE_MODE,
     icon: text(p.icon),
     color: text(p.color) || DEFAULT_PICTURE_COLOR,
+    scene: text(p.scene),
   }
 }
 
@@ -212,8 +229,18 @@ export function normalizeFlowStep(raw: unknown, index = 0): FlowStepView {
   const step = asRecord(raw)
   const theme = asRecord(step.theme)
   const confirm = asRecord(step.confirm)
+  const picture = normalizePicture(step.picture)
+  /** ⭐ canvas 场景自带绘制 / 音效 / 时长：步骤上不用再写 animation / animationMs / sounds */
+  const canvasStep = picture.type === 'canvas'
+  const scene = canvasStep ? canvasSceneOf(picture.scene) : undefined
   const animationRaw = text(step.animation)
-  const animation = animationRaw === 'none' ? '' : animationRaw || DEFAULT_ANIMATION
+  const animation = canvasStep ? '' : animationRaw === 'none' ? '' : animationRaw || DEFAULT_ANIMATION
+  const durationFallback = canvasStep
+    ? scene?.durationMs ?? DEFAULT_ANIM_MS
+    : animationRaw === 'none'
+      ? 0
+      : DEFAULT_ANIM_MS
+  const animationMs = clampMs(step.animationMs, durationFallback)
   return {
     key: text(step.key) || 'step-' + (index + 1),
     title: text(step.title),
@@ -227,10 +254,11 @@ export function normalizeFlowStep(raw: unknown, index = 0): FlowStepView {
         text(theme['background-image']),
     },
     confirmText: text(confirm.text) || DEFAULT_CONFIRM_TEXT,
-    cues: normalizeCues(step),
+    /** canvas 场景的音效由组件播（见 scenes.ts），步骤上的 cue 不再重复播 */
+    cues: canvasStep ? [] : normalizeCues(step),
     animation,
-    animationMs: clampMs(step.animationMs, animationRaw === 'none' ? 0 : DEFAULT_ANIM_MS),
-    picture: normalizePicture(step.picture),
+    animationMs,
+    picture,
   }
 }
 
@@ -262,6 +290,15 @@ export function flowStepWarnings(steps: unknown): string[] {
       }
       if (type === 'icon' && !text(pic.icon)) {
         out.push(`第 ${n} 步的 picture 是 icon 但没有 icon 名`)
+      }
+      if (type === 'canvas') {
+        const sceneName = text(pic.scene)
+        if (!canvasSceneOf(sceneName)) {
+          out.push(`第 ${n} 步的 canvas scene 不存在：${sceneName || '(空)'}（见 components/flame-canvas/scenes.ts）`)
+        }
+        if (text(step.sound) || (Array.isArray(step.sounds) && step.sounds.length > 0)) {
+          out.push(`第 ${n} 步是 canvas 场景：步骤上的 sound(s) 会被忽略（音效写在场景里）`)
+        }
       }
     }
 

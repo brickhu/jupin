@@ -93,19 +93,27 @@ function dialogCase(key: string): DialogCase {
  *    这是唯一能一眼看出「按钮在等动画」的演示（真火焰动画多长就写多长）。
  */
 function flowSteps(slow: boolean, canvas = false): FlowStep[] {
+  const streak: FlowStep = canvas
+    ? {
+        key: 'streak-canvas',
+        title: '连战 3 天',
+        content: '连续战斗，继续保持',
+        theme: { bg: 'var(--colors-primary)', fg: 'var(--colors-primary-on)' },
+        /** Canvas 场景：绘制 + 火柴音效 + 时长都在 scenes.ts 的 flame 里 */
+        picture: { type: 'canvas', scene: 'flame' },
+      }
+    : {
+        key: 'streak',
+        title: '连战 3 天',
+        content: '连续战斗，继续保持',
+        theme: { bg: 'var(--colors-primary)', fg: 'var(--colors-primary-on)' },
+        animation: 'none',
+        animationMs: 1060,
+        sounds: [{ at: 0, src: '/assets/match.wav' }],
+      }
   return [
-    {
-      key: canvas ? 'streak-canvas' : 'streak',
-      title: '连战 3 天',
-      content: '连续战斗，继续保持',
-      theme: { bg: 'var(--colors-primary)', fg: 'var(--colors-primary-on)' },
-      animation: 'none',
-      animationMs: 1060,
-      /** 火柴划着 → 300ms 附近火苗腾起 */
-      sounds: [{ at: 0, src: '/assets/match.wav' }],
-      /** slow 演示：按钮等 2s 才淡入（不改动画本身，专测时序） */
-      ...(slow ? { animationMs: 2000 } : {}),
-    },
+    /** slow 演示：按钮等 2s 才淡入（不改动画本身，专测时序） */
+    slow ? { ...streak, animationMs: 2000 } : streak,
     cookieStep(),
   ]
 }

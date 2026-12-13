@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
+import { canvasSceneOf } from './scenes'
 import {
   HIGHLIGHT_D,
   INNER_D,
@@ -64,6 +65,18 @@ describe('canvas 火焰的路径解析', () => {
   })
 })
 
+describe('Canvas 场景注册表', () => {
+  it('⭐ flame 场景自带绘制 / 音效 / 时长（一段代码）', () => {
+    const scene = canvasSceneOf('flame')
+    expect(scene).toBeTruthy()
+    expect(scene?.durationMs).toBe(1060)
+    expect(scene?.sounds).toEqual([{ at: 0, src: '/assets/match.wav' }])
+    expect(typeof scene?.draw).toBe('function')
+    expect(canvasSceneOf('nope')).toBeUndefined()
+    expect(canvasSceneOf('')).toBeUndefined()
+  })
+})
+
 describe('canvas 火焰的入场时序', () => {
   it('t=0 两层都还没亮', () => {
     expect(entranceScales(0)).toEqual({ inner: 0, outer: 0 })
@@ -93,6 +106,11 @@ describe('canvas 组件源码守门', () => {
     expect(TS).toContain('cancelAnimationFrame')
     expect(TS).toContain('if (this.data.run) this.start()')
     expect(TS).toContain('this.drawSettled()')
+    /** 场景 = 一段代码：组件只按场景名取 draw/sounds/duration，不自己写死动画与音效 */
+    expect(TS).toContain('canvasSceneOf(this.data.scene)')
+    expect(TS).toContain('p.scene?.draw')
+    expect(TS).toContain('playSound(cue.src)')
+    expect(TS).toContain("scene: { type: String")
     /** virtualHost 下组件节点树不完整，节点查询可能拿不到 canvas（踩过：画布空白） */
     expect(TS).not.toContain('virtualHost')
     /** 原生 canvas 首帧可能还没挂上：nextTick + 退避重试 + 失败要显示出来 */
@@ -124,7 +142,8 @@ describe('ui-kit 里的 Canvas A/B 入口', () => {
     expect(KIT_JSON.usingComponents['flame-canvas']).toBe('/components/flame-canvas/flame-canvas')
     expect(KIT_WXML).toContain('data-case="canvas"')
     expect(KIT_WXML).toContain(`wx:elif="{{flowKey === 'streak-canvas'}}"`)
-    expect(KIT_TS).toContain("key: canvas ? 'streak-canvas' : 'streak'")
+    expect(KIT_TS).toContain("key: 'streak-canvas'")
+    expect(KIT_TS).toContain("picture: { type: 'canvas', scene: 'flame' }")
     expect(KIT_TS).toContain("case 'canvas'")
     /** 不进弹层的静态预览：用来区分「canvas 本身坏了」和「弹层里不显示」 */
     expect(KIT_WXML).toContain('<flame-canvas run="{{false}}" bleed="{{false}}" />')

@@ -90,7 +90,7 @@
     <!-- ⭐ picture 插槽：两步各一个「冲击力」动画，图形还是 assets 里那两张 SVG -->
     <view slot="picture" class="w-[320rpx] h-[320rpx] flex items-center justify-center">
       <!-- run：每次流程打开都重播一遍（组件常驻，不传就只在页面加载时播一次） -->
-      <flame-ignite wx:if="{{flowKey === 'streak'}}" run="{{flowVisible}}" />
+      <flame-canvas wx:if="{{flowKey === 'streak'}}" run="{{flowVisible}}" />
       <cookie-burst wx:else run="{{flowVisible}}" />
     </view>
   </flow-modal>

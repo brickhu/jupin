@@ -17,7 +17,9 @@
  * `run` 的语义与 flame-ignite 一致：false 时停 rAF，只画一帧「已点亮」的静态图，
  * 避免它在弹层关闭后还在后台烧 CPU。
  */
-import { SETTLED_T, drawFlame } from './flame-canvas-draw'
+import { SETTLED_T } from './flame-canvas-draw'
+import { canvasSceneOf, type CanvasScene } from './scenes'
+import { playSound } from '../../lib/audio/play'
 
 /** 每个实例一个画布 id：同一页可能有多个 canvas（弹层里 + 静态预览），别让选择器串台 */
 let uidSeq = 0
@@ -36,6 +38,10 @@ interface Internals {
   raf: number
   /** 查询重试次数 */
   tries: number
+  /** 当前场景（绘制 + 音效 + 时长） */
+  scene: CanvasScene | null
+  /** 已经响过的音效下标（每次 run=true 重置） */
+  played: boolean[]
 }
 
 const priv = (ctx: unknown): Internals => {
@@ -49,6 +55,8 @@ const priv = (ctx: unknown): Internals => {
   if (p.startAt === undefined) p.startAt = 0
   if (p.raf === undefined) p.raf = 0
   if (p.tries === undefined) p.tries = 0
+  if (p.scene === undefined) p.scene = null
+  if (p.played === undefined) p.played = []
   return p
 }
 
@@ -61,6 +69,11 @@ Component({
      * false：画布就是 320rpx 图区（ui-kit 的静态预览、需要小画布时用）。
      */
     bleed: { type: Boolean, value: true },
+    /**
+     * 场景名（见 scenes.ts）：绘制 + 音效 + 时长都在那段代码里。
+     * 步骤上写 `picture: { type: 'canvas', scene: 'flame' }`，这里由页面传同一个名字。
+     */
+    scene: { type: String, value: 'flame' },
   },
 
   data: {
@@ -120,6 +133,12 @@ Component({
             console.warn('[flame-canvas] 拿不到 canvas 节点', JSON.stringify(info ?? null))
             return
           }
+          const scene = canvasSceneOf(this.data.scene)
+          if (!scene) {
+            this.setData({ err: 'canvas 场景不存在' })
+            console.warn('[flame-canvas] 未知场景：' + String(this.data.scene))
+            return
+          }
           const canvas = info.node
           const ctx = canvas.getContext('2d')
           if (!ctx) {
@@ -131,6 +150,7 @@ Component({
           const dpr = Math.min(cap, Number(wx.getWindowInfo?.().pixelRatio) || 2)
           p.canvas = canvas
           p.ctx = ctx
+          p.scene = scene
           p.w = info.width
           p.h = info.height
           /** 火焰本体按图区盒子（320rpx）画，不跟着 100vw 画布放大 */
@@ -149,11 +169,28 @@ Component({
       if (p.running) return
       p.running = true
       p.startAt = Date.now()
+      p.played = []
+      /** ⭐ 音效和动画共用这个时钟：at<=0 的先响，其余在帧循环里跨过 at 时响 */
+      const cues = p.scene?.sounds ?? []
+      for (let i = 0; i < cues.length; i++) {
+        const cue = cues[i] as { at: number; src: string }
+        if (cue.at <= 0) {
+          playSound(cue.src)
+          p.played[i] = true
+        }
+      }
       const frame = (): void => {
         if (!p.running || !p.canvas || !p.ctx) return
         const t = (Date.now() - p.startAt) / 1000
+        for (let i = 0; i < cues.length; i++) {
+          const cue = cues[i] as { at: number; src: string }
+          if (!p.played[i] && t * 1000 >= cue.at) {
+            playSound(cue.src)
+            p.played[i] = true
+          }
+        }
         try {
-          drawFlame(p.ctx, p.w, p.h, t, p.flameBox)
+          p.scene?.draw(p.ctx, p.w, p.h, t, p.flameBox)
         } catch (e) {
           p.running = false
           this.setData({ err: 'canvas 绘制异常' })
@@ -178,7 +215,7 @@ Component({
       const p = priv(this)
       if (!p.ctx) return
       try {
-        drawFlame(p.ctx, p.w, p.h, SETTLED_T, p.flameBox)
+        p.scene?.draw(p.ctx, p.w, p.h, SETTLED_T, p.flameBox)
       } catch (e) {
         console.warn('[flame-canvas] 静态帧绘制异常：' + String(e))
       }

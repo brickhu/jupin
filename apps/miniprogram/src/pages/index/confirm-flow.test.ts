@@ -25,7 +25,7 @@ describe('确认结果的全屏串行弹窗', () => {
   })
 
   it('⭐ 有饼干才进全屏流程；未破前高直接 resolve', () => {
-    expect(PAGE_WXML).toContain('<flame-ignite')
+    expect(PAGE_WXML).toContain('<flame-canvas')
     expect(PAGE_WXML).toContain('<cookie-burst')
     expect(flow).toContain("key: 'cookie'")
     expect(flow).toContain('if (!gotCookie) return Promise.resolve()')
@@ -65,8 +65,7 @@ describe('确认结果的全屏串行弹窗', () => {
     expect(FLOW_STEPS).toContain("'animate-flow-pop'")
     expect(FLOW_WXML).toContain('current.animation')
     expect(FLOW_WXML).toContain('opacity-0 scale-50')
-    /** 连战用一条火柴声盖住「内芯点亮 → 外层爆开」；饼干是 220ms 的叮 */
-    expect(PAGE).toContain("src: '/assets/match.wav'")
+    /** 连战的火柴声在 canvas 场景里（scenes.ts）；饼干是 220ms 的叮 */
     expect(PAGE).toContain("src: '/assets/ding.wav'")
     expect(PAGE).toContain('at: 220')
   })
@@ -84,11 +83,10 @@ describe('确认结果的全屏串行弹窗', () => {
     expect(PAGE_WXML).toContain('bind:change="onFlowChange"')
     expect(PAGE).toContain('flowKey')
     expect(PAGE).toContain('onFlowChange')
-    /** 插槽那步不再传 picture —— 传了就永远画 data 图，插槽废掉 */
+    /** 连战那步只写 canvas 场景：绘制 + 音效 + 时长都在场景里 */
+    expect(flow).toContain("picture: { type: 'canvas', scene: 'flame' }")
     expect(flow).not.toContain("picture: { src: '/assets/fire.svg' }")
-    /** 图区动画由插槽里的组件负责：外层必须关掉，按钮等组件入场播完 */
-    expect(flow).toContain("animation: 'none'")
-    expect(flow).toContain('animationMs: 1060')
+    /** 饼干的 CSS 入场照旧：外层关掉 flow-pop，按钮等 780ms */
     expect(flow).toContain('animationMs: 780')
   })
 
