@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
@@ -69,8 +69,16 @@ describe('Canvas 场景注册表', () => {
   it('⭐ cookie：绘制 / 220ms 的叮 / 780ms', () => {
     const scene = canvasSceneOf('cookie')
     expect(scene?.durationMs).toBe(780)
-    expect(scene?.sounds).toEqual([{ at: 220, src: '/assets/ding.wav' }])
+    expect(scene?.sounds).toEqual([{ at: 220, src: '/assets/cookie-land.wav' }])
     expect(typeof scene?.draw).toBe('function')
+  })
+
+  it('⭐ 饼干落桌声真实存在，且播放器预热名单里有它（否则第一次会晚半拍）', () => {
+    expect(existsSync(fileURLToPath(new URL('../../assets/cookie-land.wav', import.meta.url)))).toBe(
+      true,
+    )
+    const play = read('../../lib/audio/play.ts')
+    expect(play).toContain("'/assets/cookie-land.wav'")
   })
 
   it('空名 / 拼错 ⇒ undefined（调用方负责告警）', () => {

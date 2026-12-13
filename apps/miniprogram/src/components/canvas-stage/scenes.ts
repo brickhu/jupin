@@ -38,10 +38,10 @@ const FLAME: CanvasScene = {
   draw: drawFlame,
 }
 
-/** 饼干：弹出 + 碎屑 + 金光；音效是 220ms 的叮 */
+/** 饼干：弹出 + 碎屑 + 金光；220ms 是饼干落到桌上的闷响（不是提示音） */
 const COOKIE: CanvasScene = {
   durationMs: 780,
-  sounds: [{ at: 220, src: '/assets/ding.wav' }],
+  sounds: [{ at: 220, src: '/assets/cookie-land.wav' }],
   draw: drawCookie,
 }
 

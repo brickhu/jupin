@@ -1358,7 +1358,7 @@
     步骤不再有 picture / sound / animation 字段。⚠️ 函数过不了 WXML 数据层，所以外面传场景名，
     场景代码放模块里（不是直接传函数）；
   · 场景：`flame`（fire.svg 两层路径逐帧采样 + 摆动场；0ms 内芯、300ms 外层爆开、1060ms 落定；
-    100vw 光场；match.wav）· `cookie`（程序化饼干 + 碎屑；780ms；220ms 的 ding）；
+    100vw 光场；match.wav）· `cookie`（程序化饼干 + 碎屑；780ms；220ms 的**饼干落桌**闷响 cookie-land.wav）；
   · ⭐ 切步两段动画（用户 2026-12-13）：同一个 canvas 上先播旧场景的退场
     （`SCENE_EXIT_MS = 240ms`，整体淡出 + 缩到 82%），到点才换 scene、新场景从 t=0 进场；
     退场期间确认按钮不吃点击；新场景的 durationMs 从换步后开始算。

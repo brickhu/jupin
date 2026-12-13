@@ -737,6 +737,8 @@ const CUE_VOLUME: Record<string, number> = {
    * ⚠️ 噪声成分比单音宽 ⇒ 峰值相同也更"冲"，所以比 beep/ding 低。
    */
   '/assets/match.wav': 0.5,
+  /** 饼干落桌：低频闷响为主，峰值相同也不显得吵 */
+  '/assets/cookie-land.wav': 0.65,
 }
 /**
  * ⭐ 播放一个提示音
@@ -799,7 +801,12 @@ function playCue(src: string): Promise<void> {
  *    ⚠️ 只建上下文、不播。
  */
 export function warmCues(): void {
-  for (const src of ['/assets/beep.wav', '/assets/ding.wav', '/assets/match.wav'] as const) {
+  for (const src of [
+    '/assets/beep.wav',
+    '/assets/ding.wav',
+    '/assets/match.wav',
+    '/assets/cookie-land.wav',
+  ] as const) {
     try {
       if (cues.has(src)) continue
       const a = wx.createInnerAudioContext()
