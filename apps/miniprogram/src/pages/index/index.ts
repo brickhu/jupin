@@ -33,7 +33,6 @@ import { playAudioUrl, stopAudio } from '../../lib/playback'
 import { lookupWord } from '../../lib/api/dict'
 import { fetchArticleContent } from '../../lib/content'
 import * as me from '../../lib/store'
-import { overlayHidden, overlayShown } from '../../lib/overlay-pause'
 import { ROUTES, go } from '../../lib/route'
 import { ENV } from '../../config'
 import { pageColors } from '../../lib/page-theme'
@@ -152,22 +151,8 @@ Page({
     feedError: '',
     feedDetail: '',
     canGoRecommended: false,
-    /** 词卡（点词释义）：页面保留的弹窗 */
-    wordSheet: {
-      visible: false,
-      text: '',
-      ipa: '',
-      meaning: '',
-      tip: '',
-      wi: -1,
-      dict: {
-        usphone: '',
-        ukphone: '',
-        senses: [] as string[],
-        sents: [] as { en: string; zh: string }[],
-        loaded: false,
-      },
-    },
+    /** 点词释义：只保留开关和定位，数据在 word-sheet 组件内 */
+    wordSheet: { visible: false, articleId: '', text: '', wi: -1 },
     /** confirm 态点词：逐词得分面板（与词卡共用分段抽屉） */
     scoreSheet: blankScoreSheet(),
     /** 扫码回流弹层：TA 的战绩（prd §7.11a） */
@@ -408,7 +393,7 @@ Page({
       this.openScoreSheet(wi)
       return
     }
-    void this.openWordSheet(articleId, clean, wi)
+    this.setData({ wordSheet: { visible: true, articleId, text: clean, wi } })
   },
 
   /** 导航条恢复 100% */
@@ -417,64 +402,8 @@ Page({
     if (this.data.chromeOpacity !== 1) this.setData({ chromeOpacity: 1, chromeAnim: true })
   },
 
-  // ── 词卡（词典）─────────────────────────────────────────────
-  async openWordSheet(articleId: string, clean: string, wi: number): Promise<void> {
-    overlayShown()
-    this.setData({
-      wordSheet: {
-        visible: true,
-        text: clean,
-        ipa: '',
-        meaning: '查询中…',
-        tip: '',
-        wi,
-        dict: { usphone: '', ukphone: '', senses: [], sents: [], loaded: false },
-      },
-    })
-    /** ① 词表（会话缓存）只补 IPA / tip —— 拿不到不影响查词典 */
-    let ipa = ''
-    let tip = ''
-    try {
-      const detail = await fetchArticleContent(articleId)
-      const w = detail.words?.[wi]
-      if (w) {
-        ipa = w.ipa || ''
-        tip = w.tip || ''
-      }
-    } catch {
-      /* 词表拿不到不影响查词典 */
-    }
-    if (!this.data.wordSheet.visible || this.data.wordSheet.text !== clean) return
-    this.setData({ 'wordSheet.ipa': ipa, 'wordSheet.tip': tip })
-    /** ② 词典（卡片主体） */
-    void lookupWord(clean).then(({ entry, error }) => {
-      if (!this.data.wordSheet.visible || this.data.wordSheet.text !== clean) return
-      if (!entry) {
-        this.setData({ 'wordSheet.meaning': '词典没取到：' + (error || '未知原因') })
-        return
-      }
-      this.setData({
-        'wordSheet.meaning': entry.senses[0] ?? '',
-        'wordSheet.ipa': this.data.wordSheet.ipa || (entry.usphone ? '/' + entry.usphone + '/' : ''),
-        'wordSheet.dict': {
-          usphone: entry.usphone,
-          ukphone: entry.ukphone,
-          senses: entry.senses,
-          sents: entry.sents,
-          loaded: true,
-        },
-      })
-    })
-  },
-
-  onWordClose() {
+  onWordSheetClose() {
     this.setData({ 'wordSheet.visible': false })
-    overlayHidden()
-  },
-
-  /** ⭐ 词卡里那颗喇叭 = 这个词的发音（词典音 → 插件兜底） */
-  onWordSpeak() {
-    void this.playWord(this.data.wordSheet.text)
   },
 
   async playWord(word: string): Promise<void> {

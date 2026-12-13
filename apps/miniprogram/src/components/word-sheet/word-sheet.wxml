@@ -1,0 +1,33 @@
+<!--
+  ⭐ 点词释义词卡：自带 dialog / 词典加载 / 发音。
+  ⚠️ 页面只传 show + articleId + word + index；数据生命周期都在组件里。
+-->
+<ui-dialog wx:if="{{show}}" show="{{true}}" position="bottom" bare bind:hide="onClose">
+  <view class="flex flex-col gap-sm">
+    <view class="flex items-center justify-between">
+      <text class="font-jupin text-[length:56rpx] leading-[1.2] text-page-on">{{word}}</text>
+      <view class="w-64 h-64 rounded-full bg-surface-strong flex items-center justify-center" bindtap="onSpeak">
+        <ui-icon class="text-base" name="mdi:play" />
+      </view>
+    </view>
+    <text wx:if="{{ipa}}" class="font-jupin text-sm leading-[1.4] text-page-on/50">{{ipa}}</text>
+    <scroll-view wx:if="{{dict.loaded}}" scroll-y class="flex flex-col gap-sm max-h-[46vh]">
+      <view wx:if="{{dict.usphone || dict.ukphone}}" class="flex gap-[24rpx]">
+        <text wx:if="{{dict.usphone}}" class="font-jupin text-xs text-page-on/50">美 /{{dict.usphone}}/</text>
+        <text wx:if="{{dict.ukphone}}" class="font-jupin text-xs text-page-on/50">英 /{{dict.ukphone}}/</text>
+      </view>
+      <view class="flex flex-col gap-[6rpx]">
+        <text wx:for="{{dict.senses}}" wx:key="index" class="text-sm leading-[1.5] text-page-on">{{item}}</text>
+      </view>
+      <view wx:if="{{dict.sents.length > 0}}" class="flex flex-col gap-xs mt-[4rpx]">
+        <view wx:for="{{dict.sents}}" wx:key="index" class="flex flex-col gap-[2rpx]">
+          <text class="font-jupin text-sm leading-[1.45] text-page-on">{{item.en}}</text>
+          <text class="text-xs leading-[1.45] text-page-on/50">{{item.zh}}</text>
+        </view>
+      </view>
+    </scroll-view>
+    <text wx:else class="text-base leading-[1.5] text-page-on">{{meaning}}</text>
+    <text wx:if="{{tip}}" class="text-xs leading-[1.5] text-page-on/50">{{tip}}</text>
+    <view class="mt-xs h-88 rounded-full bg-primary text-primary-on flex items-center justify-center text-sm" bindtap="onClose">关闭</view>
+  </view>
+</ui-dialog>

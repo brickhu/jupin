@@ -39,41 +39,9 @@
     <view wx:if="{{canGoRecommended}}" class="text-sm text-accent" bindtap="onGoRecommended">回到推荐</view>
   </view>
 
-  <!--
-    ⭐ 点词释义（词卡浮层）：页面保留的弹窗。
-    ⚠️ 词典与发音都在页面这一侧（数据 / 音频输出都是页面的事）。
-  -->
-  <ui-dialog wx:if="{{wordSheet.visible}}" show="{{true}}" position="bottom" bare bind:hide="onWordClose">
-    <view class="flex flex-col gap-sm">
-      <view class="flex items-center justify-between">
-        <text class="font-jupin text-[length:56rpx] leading-[1.2] text-page-on">{{wordSheet.text}}</text>
-        <view class="w-64 h-64 rounded-full bg-surface-strong flex items-center justify-center" bindtap="onWordSpeak">
-          <ui-icon class="text-base" name="mdi:play" />
-        </view>
-      </view>
-      <text wx:if="{{wordSheet.ipa}}" class="font-jupin text-sm leading-[1.4] text-page-on/50">{{wordSheet.ipa}}</text>
-      <!-- ⭐ 完整词典信息：全部义项 + 双语例句（用户 2026-12-05 定） -->
-      <scroll-view wx:if="{{wordSheet.dict.loaded}}" scroll-y class="flex flex-col gap-sm max-h-[46vh]">
-        <view wx:if="{{wordSheet.dict.usphone || wordSheet.dict.ukphone}}" class="flex gap-[24rpx]">
-          <text wx:if="{{wordSheet.dict.usphone}}" class="font-jupin text-xs text-page-on/50">美 /{{wordSheet.dict.usphone}}/</text>
-          <text wx:if="{{wordSheet.dict.ukphone}}" class="font-jupin text-xs text-page-on/50">英 /{{wordSheet.dict.ukphone}}/</text>
-        </view>
-        <view class="flex flex-col gap-[6rpx]">
-          <text wx:for="{{wordSheet.dict.senses}}" wx:key="index" class="text-sm leading-[1.5] text-page-on">{{item}}</text>
-        </view>
-        <view wx:if="{{wordSheet.dict.sents.length > 0}}" class="flex flex-col gap-xs mt-[4rpx]">
-          <view wx:for="{{wordSheet.dict.sents}}" wx:key="index" class="flex flex-col gap-[2rpx]">
-            <text class="font-jupin text-sm leading-[1.45] text-page-on">{{item.en}}</text>
-            <text class="text-xs leading-[1.45] text-page-on/50">{{item.zh}}</text>
-          </view>
-        </view>
-      </scroll-view>
-      <!-- 词典没拿到时的兜底一句话 -->
-      <text wx:else class="text-base leading-[1.5] text-page-on">{{wordSheet.meaning}}</text>
-      <text wx:if="{{wordSheet.tip}}" class="text-xs leading-[1.5] text-page-on/50">{{wordSheet.tip}}</text>
-      <view class="mt-xs h-88 rounded-full bg-primary text-primary-on flex items-center justify-center text-sm" bindtap="onWordClose">关闭</view>
-    </view>
-  </ui-dialog>
+  <!-- ⭐ 点词释义：word-sheet 组件自带 dialog / 词典 / 发音 -->
+  <word-sheet show="{{wordSheet.visible}}" article-id="{{wordSheet.articleId}}" word="{{wordSheet.text}}"
+              index="{{wordSheet.wi}}" bind:close="onWordSheetClose" />
 
   <!-- ⭐ confirm 态点词：底部抽屉展示逐词结果（分 + 诊断 + 音标）与「听我这一遍」 -->
   <bottom-sheet show="{{scoreSheet.visible}}" bind:close="onScoreClose">

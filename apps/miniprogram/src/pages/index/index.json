@@ -3,14 +3,13 @@
     "nav-bar": "/components/nav-bar/nav-bar",
     "player": "../../components/player/player",
     "boot-overlay": "/components/boot-overlay/boot-overlay",
-    "ui-icon": "/components/ui-icon/ui-icon",
-    "ui-dialog": "/components/ui-dialog/ui-dialog",
     "ui-button": "/components/ui-button/ui-button",
     "bottom-sheet": "/components/bottom-sheet/bottom-sheet",
     "shared-invite": "/components/shared-invite/shared-invite",
     "flow-modal": "/components/flow-modal/flow-modal",
     "user-sheet": "/components/user-sheet/user-sheet",
-    "category-sheet": "/components/category-sheet/category-sheet"
+    "category-sheet": "/components/category-sheet/category-sheet",
+    "word-sheet": "/components/word-sheet/word-sheet"
   },
   "navigationBarTitleText": "句拼",
   "enableShareAppMessage": true,
