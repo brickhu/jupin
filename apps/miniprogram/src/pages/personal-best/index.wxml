@@ -24,7 +24,7 @@
     <view class="pt-lg px-xl pb-[260rpx] box-border">
       <!-- 大分数 + 被采纳那一段录音 -->
       <view class="flex items-center justify-between gap-[24rpx]">
-        <view class="flex items-start text-success tabular-nums">
+        <view class="flex items-start {{scoreCls}} tabular-nums">
           <text class="text-[length:96rpx] leading-[104rpx] font-normal">{{scoreInt}}</text>
           <text wx:if="{{scoreDec}}" class="text-xl leading-[56rpx] font-normal">{{scoreDec}}</text>
         </view>

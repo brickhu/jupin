@@ -4,6 +4,7 @@ import type { ParticipationRecord, ParticipationSubmissionItem, ScoreParts } fro
 import { fetchParticipation, fetchParticipationSubmissions } from '../../lib/api/client'
 import { bestRankTextOf, bestSubtitleOf, checkInfoRowsOf } from '../../lib/check-view'
 import { navPadTop, notifyNavScroll } from '../../lib/nav'
+import { scoreClassOf } from '../../lib/score-colors'
 import { renderParts } from '../../lib/score-parts'
 import { recordTextOf } from '../../lib/share-card'
 import { shareBestRecord } from '../../lib/share-best'
@@ -46,6 +47,8 @@ Page({
     empty: false,
     scoreInt: '',
     scoreDec: '',
+    /** 总分按 score 四档取色（text-score-bad/low/normal/high） */
+    scoreCls: '',
     /** 被采纳录音的时长 / submissionId（user-voice 播放用它） */
     durationMs: 0,
     submissionId: '',
@@ -141,6 +144,7 @@ Page({
       empty: false,
       scoreInt: dot < 0 ? scoreText : scoreText.slice(0, dot),
       scoreDec: dot < 0 ? '' : scoreText.slice(dot),
+      scoreCls: scoreClassOf(scoreText),
       durationMs: Number(rec.bestDurationMs) || 0,
       submissionId: rec.bestSubmissionId ?? '',
       hasVoice: !!rec.audio || Number(rec.bestDurationMs) > 0,

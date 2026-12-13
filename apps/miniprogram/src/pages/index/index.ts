@@ -37,6 +37,7 @@ import { ROUTES, go } from '../../lib/route'
 import { ENV } from '../../config'
 import { pageColors } from '../../lib/page-theme'
 import { resolveAvatarSrc } from '../../lib/avatar'
+import { scoreClassOf } from '../../lib/score-colors'
 import { renderParts } from '../../lib/score-parts'
 import { buildShareThumb } from '../../lib/share-thumb'
 import { recordTextOf, shareCardTokensOf, type ShareCardModel } from '../../lib/share-card'
@@ -451,7 +452,7 @@ Page({
         score,
         dp: word.dp ? (dpLabel[word.dp] ?? word.dp) : '没有这一词的评分',
         stress: word.stress,
-        levelClass: score < 0 ? '' : score >= 80 ? 'text-success' : 'text-warning',
+        levelClass: scoreClassOf(score),
         badPhones: word.badPhones,
         startMs: word.startMs,
         endMs: word.endMs,

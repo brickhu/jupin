@@ -50,6 +50,7 @@
  */
 import { formatScore, plainWordsOf } from '@jushuo/shared'
 import { syllablePartsOfWord, type SyllablePart } from '../../lib/syllable-view'
+import { scoreClassOf } from '../../lib/score-colors'
 import { wordVariantOf } from '../../lib/word-colors'
 
 import { navPadTop } from '../../lib/nav'
@@ -464,6 +465,8 @@ Component({
     emptyLinks: [] as string[],
     /** confirm 态：分数卡（分 + 四个环） */
     checkScoreText: '',
+    /** 总分四档色（text-score-bad/low/normal/high） */
+    checkScoreCls: '',
     checkDims: [] as { key: string; label: string; value: string; pct: number }[],
     checkDurMs: 0,
     /** confirm 态：这一把录音的可播地址 */
@@ -472,6 +475,7 @@ Component({
     checkSubmissionId: '',
     /** ⭐ confirm 态：底部对比行（前高 / 本次 / 勾在哪边 / 首次只有一边） */
     checkPrevText: '',
+    checkPrevCls: '',
     checkIsUpdate: false,
     checkFirstEver: false,
     /** confirm 态：大按钮文案 */
@@ -1051,11 +1055,13 @@ Component({
             checkArticleId: item?.articleId ?? '',
             checkWordVariants: check.wordClasses.map(wordVariantOf),
             checkScoreText: check.scoreText,
+            checkScoreCls: scoreClassOf(check.scoreText),
             checkDims: check.dims,
             checkDurMs: check.durationMs,
             checkAudioSrc: check.audioSrc,
             checkSubmissionId: check.submissionId ?? '',
             checkPrevText: check.prevText,
+            checkPrevCls: scoreClassOf(check.prevText),
             checkIsUpdate: check.isUpdate,
             checkFirstEver: check.firstEver,
             checkBtnText: check.btnText,
@@ -1379,8 +1385,10 @@ Component({
           checkArticleId: '',
           checkWordVariants: [],
           checkScoreText: '',
+          checkScoreCls: '',
           checkDims: [],
           checkPrevText: '',
+          checkPrevCls: '',
           checkIsUpdate: false,
           checkFirstEver: false,
           checkBtnText: '',

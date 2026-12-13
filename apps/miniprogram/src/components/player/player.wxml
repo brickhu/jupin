@@ -266,24 +266,24 @@
         <block wx:if="{{checkFirstEver}}">
           <view class="flex items-center gap-xs">
             <ui-icon class="text-[32rpx] text-success" name="local:checked" />
-            <text class="text-[32rpx] leading-[56rpx] text-success">{{checkScoreText}}</text>
+            <text class="text-[32rpx] leading-[56rpx] {{checkScoreCls}}">{{checkScoreText}}</text>
           </view>
         </block>
         <block wx:elif="{{checkIsUpdate}}">
-          <text class="text-[32rpx] leading-[56rpx] text-page-on">{{checkPrevText}}</text>
+          <text class="text-[32rpx] leading-[56rpx] {{checkPrevCls}}">{{checkPrevText}}</text>
           <ui-icon class="text-[32rpx] rotate-180" name="local:arrow-left" />
           <view class="flex items-center gap-xs">
             <ui-icon class="text-[32rpx] text-success" name="local:checked" />
-            <text class="text-[32rpx] leading-[56rpx] text-success">{{checkScoreText}}</text>
+            <text class="text-[32rpx] leading-[56rpx] {{checkScoreCls}}">{{checkScoreText}}</text>
           </view>
         </block>
         <block wx:else>
           <view class="flex items-center gap-xs">
             <ui-icon class="text-[32rpx] text-success" name="local:checked" />
-            <text class="text-[32rpx] leading-[56rpx] text-success">{{checkPrevText}}</text>
+            <text class="text-[32rpx] leading-[56rpx] {{checkPrevCls}}">{{checkPrevText}}</text>
           </view>
           <ui-icon class="text-[32rpx]" name="local:arrow-left" />
-          <text class="text-[32rpx] leading-[56rpx] text-page-on">{{checkScoreText}}</text>
+          <text class="text-[32rpx] leading-[56rpx] {{checkScoreCls}}">{{checkScoreText}}</text>
         </block>
       </view>
       <view class="w-full h-[96rpx] rounded-full bg-page-on text-page flex items-center justify-center gap-sm text-[28rpx] {{checkBusy ? 'opacity-70 pointer-events-none' : ''}}" catchtap="onConfirm">

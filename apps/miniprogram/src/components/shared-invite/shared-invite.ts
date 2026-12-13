@@ -9,6 +9,7 @@
  *    （`lib/overlay-pause`，与 bottom-sheet 同一条规矩）。
  */
 import * as overlayPause from '../../lib/overlay-pause'
+import { scoreClassOf } from '../../lib/score-colors'
 
 Component({
   properties: {
@@ -35,9 +36,14 @@ Component({
     overlayCounted: false,
     /** 用户已经点过取消 / 加入（收回动画期间按钮还在，别让第二下再触发一次） */
     answered: false,
+    /** 总分四档色（text-score-bad/low/normal/high） */
+    scoreCls: '',
   },
 
   observers: {
+    scoreText(v: string) {
+      this.setData({ scoreCls: scoreClassOf(v) })
+    },
     nickname(v: string) {
       this.setData({ initial: String(v ?? '').trim().slice(0, 1) || '句' })
     },
@@ -58,6 +64,9 @@ Component({
   },
 
   lifetimes: {
+    attached() {
+      this.setData({ scoreCls: scoreClassOf(this.data.scoreText) })
+    },
     detached() {
       if (this.data.overlayCounted) {
         this.data.overlayCounted = false
