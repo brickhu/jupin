@@ -9,9 +9,7 @@
     "flow-modal": "/components/flow-modal/flow-modal",
     "user-sheet": "/components/user-sheet/user-sheet",
     "category-sheet": "/components/category-sheet/category-sheet",
-    "word-sheet": "/components/word-sheet/word-sheet",
-    "cookie-burst": "/components/cookie-burst/cookie-burst",
-    "flame-canvas": "/components/flame-canvas/flame-canvas"
+    "word-sheet": "/components/word-sheet/word-sheet"
   },
   "navigationBarTitleText": "句拼",
   "enableShareAppMessage": true,

@@ -158,52 +158,38 @@
   <!-- ═══ 10. flow-modal ═══ -->
   <view class="text-40rpx text-page-on font-medium mt-md mb-xs">flow-modal</view>
   <view class="text-24rpx text-page-on/50 mb-lg">
-    每步 theme 过渡 · 图区是 picture 插槽（图 / GIF / SVG / 自己写的动画）· 确认按钮等图区动画播完才淡入
+    每步 theme 过渡 · 图区是 canvas 场景（绘制 / 音效 / 时长同一段代码）· 确认按钮等场景播完才淡入
   </view>
 
   <view class="card p-[24rpx] mb-lg">
     <view class="flex flex-wrap gap-sm">
-      <ui-button size="md" roundness="full" data-case="two" bind:press="onOpenFlow">两步（主题过渡 + 插槽）</ui-button>
-      <ui-button variant="outline" size="md" roundness="full" data-case="slow" bind:press="onOpenFlow">慢一点（按钮等 2s）</ui-button>
-      <ui-button variant="ghost" size="md" roundness="full" data-case="one" bind:press="onOpenFlow">单步（只剩饼干）</ui-button>
-      <ui-button variant="outline" color="accent" size="md" roundness="full" data-case="canvas" bind:press="onOpenFlow">Canvas 火焰（业务用这个）</ui-button>
+      <ui-button size="md" roundness="full" data-case="two" bind:press="onOpenFlow">两步（主题过渡 + 两个场景）</ui-button>
+      <ui-button variant="outline" size="md" roundness="full" data-case="flame" bind:press="onOpenFlow">只看火焰</ui-button>
+      <ui-button variant="ghost" size="md" roundness="full" data-case="cookie" bind:press="onOpenFlow">只看饼干</ui-button>
     </view>
     <view class="text-22rpx text-page-on/50 mt-[24rpx]">
       连战那步整屏品牌主色、饼干回默认页面色 —— 这就是 s1→s2 的主题过渡。
-      图区是 slot="picture"：连战是火焰点燃（flame-ignite），饼干是弹出 + 碎屑炸开（cookie-burst），
-      图形还是 assets 里那两张 SVG。
-      「慢一点」只把 animationMs 拉到 2000ms，用来看清「图先出现、按钮后出现」。
-      最后一个是 Canvas 版火焰（逐帧重采样 + 100vw 光场）—— 业务页已经用它；前两个按钮的 CSS 版保留做对比。
+      图区只有 canvas：scene 写 'flame' / 'cookie'，绘制 + 音效 + 时长都在 canvas-stage/scenes.ts。
     </view>
   </view>
 
   <!--
-    ⭐ Canvas 诊断：不经过 flow-modal，直接画一帧「已点亮」。
+    ⭐ Canvas 静态预览：不经过 flow-modal，直接画一帧落定图（compact 画布）。
     这里能出来、弹层里出不来 ⇒ 问题在原生 canvas 与弹层的位移/层级，不在绘制代码。
   -->
   <view class="card p-[24rpx] mb-lg flex flex-col items-center">
     <view class="text-28rpx text-page-on/65 mb-xs">Canvas 静态预览（不进弹层）</view>
     <view class="text-22rpx text-page-on/50 mb-[16rpx] text-center leading-[1.5]">
-      只画一帧已点亮；这一块能出来、上面 Canvas 按钮出不来 ⇒ 问题在原生 canvas 与弹层的位移/层级
+      只画一帧落定画面；用来区分「canvas 本身」与「弹层里的原生组件」
     </view>
-    <flame-canvas run="{{false}}" bleed="{{false}}" />
+    <canvas-stage run="{{false}}" bleed="{{false}}" scene="flame" />
   </view>
 
   <!--
     ⭐ 演示用的**那一个** flow-modal：三个按钮共用，换的只是 steps。
     ⚠️ 必须常驻（不要 wx:if）：它靠 show 做出场/收起，摘掉节点就没有收起动画、也收不到 interrupt。
-    ⚠️ picture 槽只有一份 WXML ⇒ 靠 flowKey（bind:change 回传）切换每一步的图。
   -->
   <flow-modal show="{{flowShow}}" steps="{{flowSteps}}"
-              bind:change="onFlowChange" bind:confirm="onFlowConfirm"
-              bind:done="onFlowDone" bind:interrupt="onFlowInterrupt">
-    <view slot="picture" class="w-[320rpx] h-[320rpx] flex items-center justify-center">
-      <!-- 连战：火焰点燃；饼干：弹出 + 碎屑炸开（图形都是 assets 里现有的 SVG） -->
-      <!-- run：每次打开 flow-modal 都重播一遍（组件常驻，不传就只在页面加载时播一次） -->
-      <flame-ignite wx:if="{{flowKey === 'streak'}}" run="{{flowShow}}" />
-      <flame-canvas wx:elif="{{flowKey === 'streak-canvas'}}" run="{{flowShow}}" />
-      <cookie-burst wx:else run="{{flowShow}}" />
-    </view>
-  </flow-modal>
+              bind:confirm="onFlowConfirm" bind:done="onFlowDone" bind:interrupt="onFlowInterrupt" />
 
 </view>

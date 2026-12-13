@@ -25,8 +25,8 @@ describe('确认结果的全屏串行弹窗', () => {
   })
 
   it('⭐ 有饼干才进全屏流程；未破前高直接 resolve', () => {
-    expect(PAGE_WXML).toContain('<flame-canvas')
-    expect(PAGE_WXML).toContain('<cookie-burst')
+    expect(flow).toContain("scene: 'flame'")
+    expect(flow).toContain("scene: 'cookie'")
     expect(flow).toContain("key: 'cookie'")
     expect(flow).toContain('if (!gotCookie) return Promise.resolve()')
     expect(flow).toContain('if (streakChanged && streak)')
@@ -38,36 +38,32 @@ describe('确认结果的全屏串行弹窗', () => {
     expect(PAGE).toContain("this.toastThen('', '未破前高，继续加油！'")
   })
 
-  it('⭐ 组件支持 1-N 步，最后一步才 done；带默认 slot', () => {
+  it('⭐ 组件支持 1-N 步，最后一步才 done；无插槽（图区只有 canvas）', () => {
     expect(FLOW_TS).toContain("this.triggerEvent('done')")
     expect(FLOW_TS).toContain('index + 1 >= steps.length')
     expect(FLOW_STEPS).toContain('DEFAULT_CONFIRM_TEXT')
     expect(FLOW_STEPS).toContain("'我知道了'")
     expect(FLOW_WXML).toContain('{{current.confirmText}}')
-    expect(FLOW_WXML).toContain('<slot />')
+    expect(FLOW_WXML).not.toContain('<slot')
     expect(FLOW_WXML).toContain('local:checked-outline')
     expect(FLOW_TS).toContain('getMenuButtonBoundingClientRect')
     expect(FLOW_WXML).toContain('top:{{headerTop > 0 ? headerTop : 80}}px')
     expect(FLOW_WXML).toContain('{{index + 1}} / {{total}}')
     expect(FLOW_WXML).toContain('w-[640rpx]')
-    expect(FLOW_WXML).toContain('w-[320rpx]')
     expect(FLOW_WXML).toContain('mt-[128rpx]')
     expect(FLOW_WXML).toContain('mt-[32rpx]')
     expect(FLOW_WXML).toContain('var(--dock-h,104rpx)')
   })
 
-  it('⭐ 每一步可配音效；内容区有 flow-pop 进场动画', () => {
-    expect(FLOW_STEPS).toContain('sound?: string')
-    expect(FLOW_STEPS).toContain('sounds?: FlowSoundCue[]')
-    expect(FLOW_TS).toContain('playSound')
-    expect(FLOW_TS).toContain('showStep')
-    expect(FLOW_STEPS).toContain('DEFAULT_ANIMATION')
-    expect(FLOW_STEPS).toContain("'animate-flow-pop'")
-    expect(FLOW_WXML).toContain('current.animation')
-    expect(FLOW_WXML).toContain('opacity-0 scale-50')
-    /** 连战的火柴声在 canvas 场景里（scenes.ts）；饼干是 220ms 的叮 */
-    expect(PAGE).toContain("src: '/assets/ding.wav'")
-    expect(PAGE).toContain('at: 220')
+  it('⭐ 图区只有 canvas 场景；音效/时长都在场景里，步骤不再写', () => {
+    expect(FLOW_STEPS).toContain('scene: string')
+    expect(FLOW_STEPS).not.toContain('FlowSoundCue')
+    expect(FLOW_STEPS).not.toContain('picture')
+    expect(FLOW_WXML).toContain('<canvas-stage')
+    expect(FLOW_WXML).not.toContain('current.animation')
+    expect(FLOW_TS).not.toContain('playSound')
+    expect(flow).not.toContain('sounds:')
+    expect(flow).not.toContain('animationMs:')
   })
 
   it('⭐ 每一步可带 theme；页面用主题色让 s1→s2 真的有过渡', () => {
@@ -78,16 +74,14 @@ describe('确认结果的全屏串行弹窗', () => {
     expect(FLOW_WXML).toContain('color:{{current.theme.fg}}')
   })
 
-  it('⭐⭐ 连战那步走 picture 插槽：火焰在页面里，按 flowKey 切换', () => {
-    expect(PAGE_WXML).toContain('slot="picture"')
-    expect(PAGE_WXML).toContain('bind:change="onFlowChange"')
-    expect(PAGE).toContain('flowKey')
-    expect(PAGE).toContain('onFlowChange')
-    /** 连战那步只写 canvas 场景：绘制 + 音效 + 时长都在场景里 */
-    expect(flow).toContain("picture: { type: 'canvas', scene: 'flame' }")
-    expect(flow).not.toContain("picture: { src: '/assets/fire.svg' }")
-    /** 饼干的 CSS 入场照旧：外层关掉 flow-pop，按钮等 780ms */
-    expect(flow).toContain('animationMs: 780')
+  it('⭐⭐ 页面只传 steps：每个图区就是一个 scene 名字', () => {
+    expect(flow).toContain("scene: 'flame'")
+    expect(flow).toContain("scene: 'cookie'")
+    expect(flow).not.toContain('flowKey')
+    expect(flow).not.toContain('picture')
+    expect(PAGE).not.toContain('onFlowChange')
+    expect(PAGE_WXML).not.toContain('slot="picture"')
+    expect(FLOW_WXML).toContain('scene="{{current.scene}}"')
   })
 
   it('⭐ 中断也要收口：直接落账 + resolve', () => {

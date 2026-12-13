@@ -1348,66 +1348,27 @@
   · 确认成功 ⇒ 回 browsing + 跳最佳战绩页 + `+N🍪` toast；饼干规则不动（未破前高是否发少量饼干待定）；
   **做完的标志**：`pnpm check` 绿；browsing→…→confirm→最佳战绩→返回 走通；未确认重进有「待确认战绩」胶囊。
 
-- [x] **B160** **flow-modal 每步支持 theme（底色 / 字色 / 背景图）+ 确认按钮等图片动画结束再淡入**
-  （用户 2026-12-13：「改造 flow-modal 组件，支持 step 传递 theme 对象」；
-  s1→s2 要主题过渡；按钮要在图片 scale 放大 / 动画播完后淡出显示）
-  · steps 一步的形状收成
-    `{ key, title, content, theme: { bg, fg, image }, confirm: { text }, sound, sounds, animation, animationMs, picture }`
-    （只有 `title` 必填；不传 theme = 默认页面配色）；
-  · ⭐ **图区默认是插槽**：不传 `picture` ⇒ 组件画 `<slot name="picture">`，页面可放图片 / GIF /
-    SVG / 自己写的动画（连战那团火焰就是点火动画的位置）；`picture: '路径'` / `{ src }` / `{ icon }`
-    只是简单图的简写。插槽只有一份 WXML ⇒ 页面按 `bind:change` 回传的 `key` 切图
-    （打开时先设好第一步的 key，第一帧才不空）；
-  · 图区动画挪到**步骤**上（`animation` / `animationMs`，默认 flow-pop / 420ms），
-    `animationMs` 决定确认按钮等多久；自定义动画没配 `animationMs` 会告警；
-  · 主题过渡：底色 / 字色 420ms transition，背景图用两层 `<image>` 交叉淡入淡出
-    （不用 background-image：WXSS 读不了本地图，且它不能 transition）；
-  · 确认按钮 `opacity-0 → 100` 淡入，淡入前 `pointer-events-none` 不吃点击；
-    按钮用主题反色（fg 作底、bg 作字）；
-  · ⚠️ `confirm.callback` 不能写成函数（steps 过 WXML 数据层会 JSON 序列化，函数被丢掉）⇒
-    回调改成 `bind:confirm` 事件 + `key` 分发，缺必填项 / 写了 callback 时 `console.warn` 点名；
-  · 首页两条步骤迁移到新形状：连战用品牌主色 + 火焰动画、饼干回默认页面色 + 饼干动画
-    （这就是 s1→s2 的过渡）；
-  · ⭐ `pages/ui-kit` 增加 flow-modal 演示入口（两步 / 按钮等 2s / 单步），先在组件库里做效果验收。
-  · ⭐ 奖励动画（用户 2026-12-13：「饼干和火焰实现一个具有冲击力的动画，基于目前的图形」）：
-    `flame-ignite`（点燃回弹 + 跳动 + 火星 + 冲击波 + 光晕）·
-    `cookie-burst`（弹出回弹 + 六向碎屑 + 金色冲击波 + 光晕）；图形只用 assets 里的
-    fire.svg / cookie.svg；keyframes 全部进 uno.config（不用 rpx，距离用 %）；
-    两个组件直接放进 picture 插槽，步骤 `animation: 'none'` + `animationMs` 1000 / 780；
-  · ⚠️ flow-modal 常驻 ⇒ 组件在页面加载时已挂上，一次性动画会在看不见时播完：
-    两个组件加 `run` 属性（父级传 flowVisible / flowShow），每次 false→true 重播；
-    `on=false` 时退回静态，一次性元素（冲击波 / 白闪 / 碎屑）靠 `opacity-0` 藏住；
-  · ⭐ 火焰改**两层**（用户 2026-12-13）：「先点亮小火焰，再点亮大火焰，两个火焰一大一下晃动」——
-    把 `fire.svg` 拆成 `fire-outer.svg`（外层）+ `fire-inner.svg`（内芯 + 高光），同 viewBox 叠回原图：
-    0ms 内芯先亮（320ms，之后 1.1s 小幅晃，一直留着）→ 300ms 外层在它周围爆开（760ms，
-    冲击波 / 白闪同时）→ 1060ms 起外层 1.6s 大幅晃 + 火星；两团火不同步地晃；
-    确认按钮等 1060ms；
-  · ⭐ 音效支持**卡点**（`sounds: [{ at, src }]`，at 从这一步出现起算；`sound` 仍是 at:0 的简写）：
-    连战改用一条 1.05s 的 `match.wav`（自合成：0–80ms 划擦、300ms 附近火苗腾起，正好盖住两层火焰）；饼干 220ms ding（落定那一下）；
-    切步 / 关闭时清掉没响的 cue，避免上一页的声音串到下一页；
-  · ⭐ **Canvas 版火焰（已定为业务实现）**（用户 2026-12-13：「Canvas 我感觉是最佳方案」，随后「就做 2D 动画即可」）：
-    把 fire.svg 的两条路径解析成采样多边形，逐帧叠加**摆动场**（只有火苗尖明显扭）+ 光晕 / 冲击波 / 火星 / 白闪；
-    `components/flame-canvas` 先在 ui-kit 做 A/B；**用户 2026-12-13 拍板「就做 2D 动画即可」** ⇒ 业务页切到 flame-canvas，WebGL 不接；
-    ⚠️ canvas 必须 `type="2d"` + 按 dpr 放大 + `run=false` 停 rAF；
-  · ⭐ 光场画布（用户 2026-12-13：「火焰的光被边缘遮挡了」）：画布改成 **100vw 见方**、
-    以图区中心为锚点铺开（`flameBox` 只决定火焰本体大小），光晕/白闪按画布半径算 ⇒ 不再被 320rpx 图区裁掉；
-    `bleed={{false}}` 时退回图区大小（ui-kit 静态预览用）；绘制函数仍是纯模块，组件只是画布宿主；
-  · 业务落地：首页 streak 步的图区 = `<flame-canvas>`（Canvas 2D），饼干步仍是 CSS `cookie-burst`；
-    CSS 版 `flame-ignite` 只留在 ui-kit 做对比 / 降级。WebGL 方案讨论过但**不接**（主包体积 / 同层 / 调试成本）；
-  · ⭐ **场景化（用户 2026-12-13：「把音效和动画直接传递到一个 canvas 属性，一段代码」）**：
-    `components/flame-canvas/scenes.ts` 注册 `{ durationMs, sounds, draw }`；步骤只写
-    `picture: { type: 'canvas', scene: 'flame' }` —— 不用再写 sounds / animation / animationMs；
-    flow-modal 从场景取按钮等待时长，canvas 组件在自己的 rAF 时钟上播场景音效；
-    函数仍不能过 WXML 数据层，所以「一段代码」= 场景模块 + 外面的 scene 名字。
-    ⚠️ 构建守卫把压缩三元 `cond?.97` 误判成可选链（`?.` 后跟数字不是可选链），已修 `build.mjs` 的检查正则；
-  · 🔧 **Canvas 空白修复**（用户 2026-12-13 报「canvas 无法显示」）：根因是组件加了 `virtualHost`
-    ⇒ 组件节点树不完整，`createSelectorQuery` 拿不到 canvas。去掉 virtualHost；节点查询改
-    `wx.nextTick` + 退避重试（原生 canvas 首帧会慢半拍）；失败/绘制异常在画布里显示错误文字
-    （不再静默空白）；同页多个实例用 `fc-{{uid}}` 区分 id；ui-kit 加「不进弹层的静态预览」用于二分定位。
+- [x] **B160** **flow-modal：每步 theme + 唯一 canvas 场景（绘制 / 音效 / 时长一段代码）**
+  （用户 2026-12-13：改造 flow-modal 支持 step 传 theme → 火焰先小后大两层 →
+  「整体统一为 canvas，不用支持普通图片」→「音效和动画直接传递到一个 canvas 属性，一段代码」）
+  · 一步收成 `{ key, title, content, theme: { bg, fg, image }, confirm: { text }, scene }`
+    （只有 `title` / `scene` 必填；不传 theme = 默认页面配色）；
+  · ⭐ 图区只有 **canvas**：`canvas-stage` 组件按 `scene` 从 `canvas-stage/scenes.ts` 取
+    `{ durationMs, sounds, draw }` —— 绘制、卡点音效、确认按钮等待都在这一段代码里；
+    步骤不再有 picture / sound / animation 字段。⚠️ 函数过不了 WXML 数据层，所以外面传场景名，
+    场景代码放模块里（不是直接传函数）；
+  · 场景：`flame`（fire.svg 两层路径逐帧采样 + 摆动场；0ms 内芯、300ms 外层爆开、1060ms 落定；
+    100vw 光场；match.wav）· `cookie`（程序化饼干 + 碎屑；780ms；220ms 的 ding）；
+  · 主题过渡：底色 / 字色 420ms transition，背景图用两层 `<image>` 交叉淡入淡出；
+  · 确认按钮 `opacity-0 → 100` 淡入，淡入前 pointer-events-none；按钮用主题反色；
+  · ⚠️ 原生 canvas 的坑：必须 `type="2d"`、**不加 virtualHost**（节点查询会拿不到）、
+    `wx.nextTick` + 退避重试、失败/异常在画布里显示错误、`run=false` 停 rAF；100vw 光场 dpr 封顶 2；
+  · `pages/ui-kit`：静态预览（区分 canvas 本身 vs 弹层）+ 两步 / 火焰 / 饼干三种演示；
+  · 删掉 CSS 版 `flame-ignite` / `cookie-burst`、拆出来的 fire-outer/inner 与对应 keyframes；
+    构建守卫修掉压缩三元 `cond?.97` 被误判成可选链的假阳性。
   **做完的标志**：`pnpm typecheck / test / build` 绿；`flow-modal.test.ts` 钉住
-  归一化 / 告警 / 背景层过渡 / 按钮时序 / 音效卡点 / 插槽与 key 切换 / ui-kit 入口；
-  `reward-animations.test.ts` 钉住全部 keyframes / 两层火焰 / 音效与动画节点对齐；
-  `flame-canvas.test.ts` 钉住路径采样 / 入场时序 / canvas 生命周期。
+  归一化 / 告警 / 背景层过渡 / 按钮等场景时长 / 无插槽；`canvas-stage.test.ts` 钉住
+  两个场景（时长+音效）/ 路径采样 / 入场时序 / canvas 生命周期 / 100vw 光场 / ui-kit 入口。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），

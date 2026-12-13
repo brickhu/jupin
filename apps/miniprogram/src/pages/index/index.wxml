@@ -83,17 +83,11 @@
                  bind:playvoice="onSharedInvitePlayVoice" />
 
   <!-- ⭐ 确认结果的全屏串行提示：1-N 步，用户点完最后一步才回 browsing。
-       每一步的形状（theme / picture / confirm）见 components/flow-modal/flow-modal-steps.ts；
+       每一步的形状（theme / canvas scene / confirm）见 components/flow-modal/flow-modal-steps.ts；
+       图区是 canvas 场景（绘制/音效/时长在 canvas-stage/scenes.ts），页面不用再塞子组件。
        要按步回调就补 bind:confirm 绑定，用事件里的 key 分发（函数传不进 steps） -->
   <flow-modal show="{{flowVisible}}" steps="{{flowSteps}}"
-              bind:change="onFlowChange" bind:done="onFlowDone" bind:interrupt="onFlowInterrupt">
-    <!-- ⭐ picture 插槽：两步各一个「冲击力」动画，图形还是 assets 里那两张 SVG -->
-    <view slot="picture" class="w-[320rpx] h-[320rpx] flex items-center justify-center">
-      <!-- run：每次流程打开都重播一遍（组件常驻，不传就只在页面加载时播一次） -->
-      <flame-canvas wx:if="{{flowKey === 'streak'}}" run="{{flowVisible}}" />
-      <cookie-burst wx:else run="{{flowVisible}}" />
-    </view>
-  </flow-modal>
+              bind:done="onFlowDone" bind:interrupt="onFlowInterrupt" />
 
   <category-sheet show="{{categorySheetVisible}}" category="{{category}}" safe-bottom="{{safeBottom}}"
                    bind:close="onCategorySheetClose" bind:pick="onPickCategory"

@@ -135,8 +135,6 @@ Page({
     /** 确认结果的全屏串行弹窗 */
     flowVisible: false,
     flowSteps: [] as FlowStep[],
-    /** 当前这一步的 key —— 页面用它切换 picture 槽里的图（槽只有一份 WXML） */
-    flowKey: '',
     /** 当前分类（空 = 全部）—— 分类浮层的高亮 + 标题 */
     category: '',
     /** 当前页面级抽屉内容（用户面板 / 分类 / 单词释义 / 逐词得分共用一个外壳） */
@@ -740,9 +738,8 @@ Page({
    *    · 连战有变化才插 fire 步骤；饼干步骤始终有
    *    · 每一步可以有自己的 theme（底色 / 字色 / 背景图），**两步之间会过渡**
    *      （连战用品牌主色、饼干回默认页面色 —— 这就是 s1→s2 的那次主题过渡）
-   *    · 两步都不传 picture ⇒ 都用 picture 插槽（连战火焰 / 饼干到账）
-   *    · 图区的动画由两个组件自己做（flame-ignite / cookie-burst），
-   *      所以步骤上写 `animation: 'none'` + `animationMs`（按钮等入场动画播完）
+   *    · 两步都只写 canvas 场景名（flame / cookie）；
+   *      绘制 + 音效 + 时长都在 canvas-stage/scenes.ts 里，步骤不再写动画/音效字段
    *    · 组件只在最后一步 emit done；resolve 后控制器才回 browsing
    *
    * ⚠️ `confirm.callback` 不能写成函数：steps 经 WXML 传给组件时会被 JSON 序列化，
@@ -770,29 +767,20 @@ Page({
         content: '连续战斗，继续保持',
         /** ⭐ 主题色（不传就是默认页面配色）：连战这一步整屏品牌主色 */
         theme: { bg: 'var(--colors-primary)', fg: 'var(--colors-primary-on)' },
-        /** ⭐ Canvas 场景：绘制 + 火柴音效 + 时长（1060ms）都在 scenes.ts 的 flame 里，
-         *  这里只写一个 scene 名 —— 步骤不用再写 animation / animationMs / sounds */
-        picture: { type: 'canvas', scene: 'flame' },
+        /** ⭐ Canvas 场景：绘制 + 火柴音效 + 时长（1060ms）都在 canvas-stage/scenes.ts 里 */
+        scene: 'flame',
       })
     }
     steps.push({
       key: 'cookie',
       title: '+' + res.claimed + '块饼干',
       content: '饼干可以补充能量及连战天数',
-      /** 饼干同理：cookie-burst 自己弹入 + 炸碎屑，按钮等 780ms；
-       *  ding 卡在 220ms（闪白 / 冲击波那一下），不是一出现就响 */
-      animation: 'none',
-      animationMs: 780,
-      sounds: [{ at: 220, src: '/assets/ding.wav' }],
+      /** 饼干也是 canvas 场景：弹出 + 碎屑 + 220ms 的叮，时长 780ms */
+      scene: 'cookie',
     })
     this.data.scratch.pendingConfirm = res
     this.data.scratch.confirmApplied = false
-    this.setData({
-      flowVisible: true,
-      flowSteps: steps,
-      /** 先对上第一步的 key，picture 槽第一帧就不是空的 */
-      flowKey: steps[0]?.key ?? '',
-    })
+    this.setData({ flowVisible: true, flowSteps: steps })
     return new Promise<void>((resolve) => {
       this.data.scratch.flowResolve?.()
       this.data.scratch.flowResolve = resolve
@@ -802,12 +790,6 @@ Page({
   /** 最后一步点完：只 resolve，不在这里隐藏（等 browsing setData 后再收） */
   onFlowDone(): void {
     this.finishConfirmFlow(false)
-  },
-
-  /** 步骤切换：把当前 key 记下来，picture 槽据此换图 */
-  onFlowChange(e: WechatMiniprogram.CustomEvent<{ key?: string }>): void {
-    const key = String(e.detail?.key ?? '')
-    if (key && key !== this.data.flowKey) this.setData({ flowKey: key })
   },
 
   /**

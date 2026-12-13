@@ -1,23 +1,21 @@
 /**
- * ⭐ **Canvas 版连战火焰**（实验，只在 ui-kit 里做 A/B；业务页暂不接）。
+ * ⭐ **Canvas 舞台** —— flow-modal 图区的唯一渲染组件（2D canvas）。
  *
- * 为什么用 Canvas：火焰的「扭动」是**逐点重采样**出来的（见 flame-canvas-draw.ts），
- * CSS 分层图只能整层 scale/rotate，做不到液体一样的形变；火光 / 火星 / 冲击波 / 白闪也能
- * 逐帧调透明度和混合模式。代价是要自己管 canvas 尺寸、dpr、rAF 的启停。
+ * 一个组件、一个场景名：
+ *   · `scene`：`scenes.ts` 里的场景（绘制 + 音效 + 时长都在那段代码里）
+ *   · `run`：弹层是否在展示；false 时停 rAF，只画一帧落定图（省电，不做后台动画）
+ *   · `bleed`：画布是否做成 100vw 光场（true）还是 320rpx 图区（ui-kit 静态预览用）
  *
  * ⚠️ 只在小程序 Canvas 2D（type="2d"）下工作：基础库 ≥ 2.9.0 才支持同层渲染，
  *    本项目 libVersion 3.18.2。真机要复测两件事：
  *      ① 能不能跟着 flow-modal 的 translate 滑入/滑出（原生组件的经典坑）；
- *      ② 320rpx 画布在 3x 屏上的清晰度（按 dpr 放大，上限 3）。
+ *      ② 100vw 光场在大屏 2x/3x 下的清晰度与帧率（画布按 dpr 放大，光场封顶 2）。
  * ⚠️ **不要加 virtualHost**：节点查询基于组件自己的节点树；虚拟节点下 createSelectorQuery
  *    可能拿不到 canvas（踩过：组件里加 virtualHost 后画布空白）。宁多一个宿主 view。
  * ⚠️ canvas 节点要**渲染完成后**才查得到：ready 里先 wx.nextTick，失败再退避重试几次，
  *    仍失败就画成一行错误文字（不要静默空白）。
- *
- * `run` 的语义与 flame-ignite 一致：false 时停 rAF，只画一帧「已点亮」的静态图，
- * 避免它在弹层关闭后还在后台烧 CPU。
  */
-import { SETTLED_T } from './flame-canvas-draw'
+import { SETTLED_T } from './math'
 import { canvasSceneOf, type CanvasScene } from './scenes'
 import { playSound } from '../../lib/audio/play'
 
@@ -30,8 +28,8 @@ interface Internals {
   /** CSS 像素尺寸（画布的真实像素 = 它 × dpr） */
   w: number
   h: number
-  /** 火焰本体的设计尺寸（CSS px）——画布可能是 100vw 的光场，火焰仍按图区大小画 */
-  flameBox: number
+  /** 主体（火焰/饼干）的设计尺寸（CSS px）——画布可能是 100vw 光场，主体仍按图区大小画 */
+  bodyBox: number
   running: boolean
   /** 入场起点的毫秒时间戳（不用 rAF 的时间参数 —— 各端传参不一致） */
   startAt: number
@@ -40,7 +38,7 @@ interface Internals {
   tries: number
   /** 当前场景（绘制 + 音效 + 时长） */
   scene: CanvasScene | null
-  /** 已经响过的音效下标（每次 run=true 重置） */
+  /** 已经响过的音效下标（每次从头播时重置） */
   played: boolean[]
 }
 
@@ -50,7 +48,7 @@ const priv = (ctx: unknown): Internals => {
   if (p.ctx === undefined) p.ctx = null
   if (p.w === undefined) p.w = 0
   if (p.h === undefined) p.h = 0
-  if (p.flameBox === undefined) p.flameBox = 0
+  if (p.bodyBox === undefined) p.bodyBox = 0
   if (p.running === undefined) p.running = false
   if (p.startAt === undefined) p.startAt = 0
   if (p.raf === undefined) p.raf = 0
@@ -65,15 +63,12 @@ Component({
     /** 父级：这次流程是否在展示 —— 每次 false→true 都从头播 */
     run: { type: Boolean, value: false },
     /**
-     * true（默认）：画布是 100vw 见方的**光场**，火焰按 320rpx 画在正中 —— 光晕不会被图区边缘裁掉；
+     * true（默认）：画布是 100vw 见方的**光场**，主体按 320rpx 画在正中 —— 光晕不会被图区边缘裁掉；
      * false：画布就是 320rpx 图区（ui-kit 的静态预览、需要小画布时用）。
      */
     bleed: { type: Boolean, value: true },
-    /**
-     * 场景名（见 scenes.ts）：绘制 + 音效 + 时长都在那段代码里。
-     * 步骤上写 `picture: { type: 'canvas', scene: 'flame' }`，这里由页面传同一个名字。
-     */
-    scene: { type: String, value: 'flame' },
+    /** 场景名（见 scenes.ts）；步骤的 `scene` 由 flow-modal 传进来 */
+    scene: { type: String, value: '' },
   },
 
   data: {
@@ -88,11 +83,15 @@ Component({
       if (v) this.start()
       else this.stop()
     },
+    /** 切步 / 场景变化：同一块画布从头播新场景 */
+    scene() {
+      this.restart()
+    },
   },
 
   lifetimes: {
     attached() {
-      this.setData({ uid: 'fc' + ++uidSeq })
+      this.setData({ uid: 'cs' + ++uidSeq })
     },
     ready() {
       /** ⚠️ 等这一帧渲染完再查节点；查不到会退避重试 */
@@ -112,9 +111,9 @@ Component({
         return
       }
       this.createSelectorQuery()
-        .select('#fc-box-' + uid)
+        .select('#cs-box-' + uid)
         .boundingClientRect()
-        .select('#fc-' + uid)
+        .select('#cs-' + uid)
         .fields({ node: true, size: true })
         .exec((res) => {
           const box = (res?.[0] ?? null) as { width?: number; height?: number } | null
@@ -130,13 +129,7 @@ Component({
               return
             }
             this.setData({ err: 'canvas 节点获取失败' })
-            console.warn('[flame-canvas] 拿不到 canvas 节点', JSON.stringify(info ?? null))
-            return
-          }
-          const scene = canvasSceneOf(this.data.scene)
-          if (!scene) {
-            this.setData({ err: 'canvas 场景不存在' })
-            console.warn('[flame-canvas] 未知场景：' + String(this.data.scene))
+            console.warn('[canvas-stage] 拿不到 canvas 节点', JSON.stringify(info ?? null))
             return
           }
           const canvas = info.node
@@ -150,22 +143,55 @@ Component({
           const dpr = Math.min(cap, Number(wx.getWindowInfo?.().pixelRatio) || 2)
           p.canvas = canvas
           p.ctx = ctx
-          p.scene = scene
           p.w = info.width
           p.h = info.height
-          /** 火焰本体按图区盒子（320rpx）画，不跟着 100vw 画布放大 */
-          p.flameBox = Math.min(box?.width || info.width, box?.height || info.height)
+          /** 主体按图区盒子（320rpx）画，不跟着 100vw 画布放大 */
+          p.bodyBox = Math.min(box?.width || info.width, box?.height || info.height)
           canvas.width = Math.round(info.width * dpr)
           canvas.height = Math.round(info.height * dpr)
           ctx.scale(dpr, dpr)
-          if (this.data.run) this.start()
+          this.applyScene()
+          if (this.data.run && p.scene) this.start()
           else this.drawSettled()
         })
+    },
+
+    /** 把 `scene` 属性解析成场景；空名 = 流程还没开（先不报错） */
+    applyScene(): boolean {
+      const p = priv(this)
+      const name = String(this.data.scene ?? '').trim()
+      if (!name) {
+        p.scene = null
+        this.setData({ err: '' })
+        return false
+      }
+      const scene = canvasSceneOf(name)
+      if (!scene) {
+        p.scene = null
+        this.setData({ err: 'canvas 场景不存在' })
+        console.warn('[canvas-stage] 未知场景：' + name)
+        return false
+      }
+      p.scene = scene
+      this.setData({ err: '' })
+      return true
+    },
+
+    /** 切场景：停掉旧循环、重置音效，再从 t=0 播新场景 */
+    restart(): void {
+      const p = priv(this)
+      p.running = false
+      if (p.raf && p.canvas) p.canvas.cancelAnimationFrame(p.raf)
+      p.raf = 0
+      this.applyScene()
+      if (this.data.run && p.scene) this.start()
+      else this.drawSettled()
     },
 
     start(): void {
       const p = priv(this)
       if (!p.canvas || !p.ctx) return
+      if (!p.scene && !this.applyScene()) return
       if (p.running) return
       p.running = true
       p.startAt = Date.now()
@@ -190,11 +216,11 @@ Component({
           }
         }
         try {
-          p.scene?.draw(p.ctx, p.w, p.h, t, p.flameBox)
+          p.scene?.draw(p.ctx, p.w, p.h, t, p.bodyBox)
         } catch (e) {
           p.running = false
           this.setData({ err: 'canvas 绘制异常' })
-          console.warn('[flame-canvas] 绘制异常：' + String(e))
+          console.warn('[canvas-stage] 绘制异常：' + String(e))
           return
         }
         p.raf = p.canvas.requestAnimationFrame(frame)
@@ -210,14 +236,14 @@ Component({
       this.drawSettled()
     },
 
-    /** 关闭 / 隐藏时保留一团「已经点亮」的火，而不是黑掉 */
+    /** 关闭 / 隐藏时保留落定画面，而不是黑掉 */
     drawSettled(): void {
       const p = priv(this)
       if (!p.ctx) return
       try {
-        p.scene?.draw(p.ctx, p.w, p.h, SETTLED_T, p.flameBox)
+        p.scene?.draw(p.ctx, p.w, p.h, SETTLED_T, p.bodyBox)
       } catch (e) {
-        console.warn('[flame-canvas] 静态帧绘制异常：' + String(e))
+        console.warn('[canvas-stage] 静态帧绘制异常：' + String(e))
       }
     },
   },

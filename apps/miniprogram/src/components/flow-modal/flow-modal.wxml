@@ -1,5 +1,5 @@
 <!--
-  ⭐ 全屏串行提示（受控）：1-N 个步骤，每一步有自己的 theme（底色 / 字色 / 背景图）。
+  ⭐ 全屏串行提示（受控）：1-N 个步骤，每一步有自己的 theme（底色 / 字色 / 背景图）+ canvas 场景。
   版式：左上 <checked-outline> + N/M；中间 320px 信息区；底部与 browsing dock 同位置/尺寸。
 
   ⚠️ 配色必须写在**内层全屏层**上，不能只写在根节点：
@@ -12,8 +12,8 @@
   ⚠️ 背景图不用 background-image 而用 <image>：WXSS/内联样式的 background-image 读不了本地 assets，
      而且 background-image 本身不能 transition —— 交叉淡入淡出只能靠两层 <image> 的 opacity。
 
-  ⭐ 图区默认是插槽：这一步没传 picture ⇒ 画 <slot name="picture">，页面自己塞图或动画。
-     页面按 bind:change 回传的 key 切换槽里的内容（见 pages/ui-kit 里的完整演示）。
+  ⭐ 图区唯一的渲染是 <canvas-stage>：场景（绘制 / 音效 / 时长）由 current.scene 决定；
+     画布是 100vw 光场（以图区中心为锚点），所以它会溢出这一格 —— 光晕不被裁切。
 -->
 <view
   class="fixed top-0 right-0 bottom-0 left-0 z-[300] transition-[opacity,transform] duration-[280ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-full pointer-events-none'}}"
@@ -38,26 +38,14 @@
       <text class="text-base opacity-60 tabular-nums">{{index + 1}} / {{total}}</text>
     </view>
 
-    <!-- 中间信息区：固定 320px 宽；图片区 320rpx；图片→文字 64px；标题/内容 16px -->
-    <!-- ⚠️ relative 不能删：背景层是绝对定位，不加它的非定位内容会被背景图盖住 -->
+    <!-- 中间信息区：固定 320px 宽；图区是 canvas 场景；图→文字 64px；标题/内容 16px -->
     <view class="relative h-screen box-border flex items-center justify-center px-[40rpx] pb-[240rpx]">
-      <view class="w-[640rpx] max-w-full flex flex-col items-center text-center origin-center">
-        <!-- 图区：播这一步的进场动画（默认 scale 放大）；确认按钮等它播完才淡入。
-             步骤写 animation: 'none' ⇒ 图区立刻可见，把入场动画完全交给插槽里的组件 -->
-        <view class="w-[320rpx] h-[320rpx] flex items-center justify-center transition-[opacity,transform] duration-[280ms] {{enter || !current.animation ? current.animation : 'opacity-0 scale-50'}}">
-          <image wx:if="{{current.picture.type === 'image'}}" class="w-full h-full" src="{{current.picture.src}}" mode="{{current.picture.mode}}" />
-          <ui-icon wx:elif="{{current.picture.type === 'icon'}}" class="w-[268rpx] h-[268rpx] text-[268rpx]" style="color:{{current.picture.color}}" name="{{current.picture.icon}}" />
-          <!-- 没配 picture（或 type: 'slot'）⇒ 图区插槽：图片 / GIF / SVG / 自己写的动画都放这里 -->
-          <view wx:else class="w-full h-full">
-            <slot name="picture" />
-          </view>
-        </view>
-        <view class="mt-[128rpx] w-full transition-opacity duration-[300ms] {{enter ? 'opacity-100' : 'opacity-0'}}">
+      <view class="w-[640rpx] max-w-full flex flex-col items-center text-center">
+        <!-- canvas 舞台：绘制 / 音效 / 时长都在场景里；run 跟弹层同开同关 -->
+        <canvas-stage scene="{{current.scene}}" run="{{show}}" />
+        <view class="mt-[128rpx] w-full">
           <text wx:if="{{current.title}}" class="block text-[64rpx] font-semibold leading-[1.2]">{{current.title}}</text>
           <text wx:if="{{current.content}}" class="block mt-[32rpx] text-sm leading-[1.6] opacity-55">{{current.content}}</text>
-        </view>
-        <view class="w-full">
-          <slot />
         </view>
       </view>
     </view>

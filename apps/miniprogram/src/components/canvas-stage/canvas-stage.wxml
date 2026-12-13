@@ -1,23 +1,23 @@
 <!--
-  ⭐ Canvas 火焰：画布尺寸 = flow-modal 图区（320rpx 见方）。
+  ⭐ Canvas 舞台：flow-modal 图区唯一的画布（一个组件 + 一个场景名）。
   ⚠️ 必须是 type="2d"：只有 2D canvas 支持同层渲染 / Canvas.requestAnimationFrame；
      旧版 createCanvasContext 是另一套 API，也没有逐帧节点。
-  ⚠️ 所有绘制在 flame-canvas-draw.ts（纯逻辑，可在浏览器里逐帧验收），这里只留一个画布节点。
+  ⚠️ 所有绘制在 scenes.ts 注册的场景里（flame-draw.ts / cookie-draw.ts，纯逻辑，可逐帧验收）。
   ⚠️ 选择器用 id 不用 class：构建期会校验「WXML 里的类名必须有样式」，纯钩子类会被拦下。
-  ⚠️ id 带实例序号（fc-{{uid}}）：同页可能同时有弹层里和静态预览两个 canvas，不能共用一个 id。
+  ⚠️ id 带实例序号（cs-{{uid}}）：同页可能同时有弹层里和静态预览两个 canvas，不能共用一个 id。
   ⚠️ 拿不到节点 / 绘制异常时**把 canvas 摘掉**再显示错误文字：
      原生 canvas 在部分机型上会盖住普通节点，错误提示放在它下面会看不见。
 -->
-<view class="relative w-[320rpx] h-[320rpx]" id="fc-box-{{uid}}">
+<view class="relative w-[320rpx] h-[320rpx]" id="cs-box-{{uid}}">
   <!--
-    bleed：画布 = 100vw 见方，以图区中心为锚点向四周铺开（光晕不会再被图区边缘裁掉）；
-    火焰本体仍按 320rpx 画在正中（见 flame-canvas.ts 的 flameBox）。
+    bleed：画布 = 100vw 见方，以图区中心为锚点向四周铺开（光晕不会被图区边缘裁掉）；
+    主体（火焰/饼干）仍按 320rpx 画在正中（见 canvas-stage.ts 的 bodyBox）。
   -->
   <canvas
     wx:if="{{!err}}"
     type="2d"
-    id="fc-{{uid}}"
-    class="{{bleed ? 'absolute' : 'absolute top-0 right-0 bottom-0 left-0'}}"
+    id="cs-{{uid}}"
+    class="{{bleed ? 'absolute' : 'absolute top-0 right-0 bottom-0 left-0'}} {{run ? '' : 'pointer-events-none'}}"
     style="{{bleed ? 'left:50%;top:50%;width:100vw;height:100vw;margin-left:-50vw;margin-top:-50vw' : ''}}"
   ></canvas>
   <view wx:else class="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center px-[16rpx] text-center text-24rpx text-error leading-[1.4]">{{err}}</view>

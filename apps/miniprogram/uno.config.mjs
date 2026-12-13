@@ -269,31 +269,13 @@ export default {
         '@keyframes rc-pulse{0%,100%{opacity:1}50%{opacity:.25}}' +
         '@keyframes uv-blink{0%,100%{opacity:1}50%{opacity:.2}}' +
         '@keyframes nv-spin{to{transform:rotate(360deg)}}' +
-        '@keyframes dock-shimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}' +
-        '@keyframes flow-pop{0%{opacity:0;transform:scale(.5)}60%{opacity:1;transform:scale(1.05)}100%{opacity:1;transform:scale(1)}}' +
-        /**
-         * ⭐ 奖励动画（连战火焰 / 饼干到账）—— 全部基于现有 SVG，靠 transform / opacity 组合出冲击力。
-         * ⚠️ 距离用 **%**（相对元素自身），不用 rpx：@keyframes 里的 rpx 是否被 WXSS 编译器换算
-         *    不在我们的实测范围内，百分比在 WebView 里是稳的，而且粒子大小不同还能自带远近变化。
-         */
-        '@keyframes flame-core-ignite{0%{opacity:0;transform:translateY(20%) scale(.15)}70%{opacity:1;transform:translateY(0) scale(1.06)}100%{opacity:1;transform:translateY(0) scale(1)}}' +
-        '@keyframes flame-core-wobble{0%,100%{transform:scale(1) rotate(0)}30%{transform:scale(1.06,.95) rotate(-2.4deg)}55%{transform:scale(.96,1.05) rotate(1.8deg)}80%{transform:scale(1.03,.98) rotate(-1deg)}}' +
-        '@keyframes flame-ignite{0%{opacity:0;transform:translateY(10%) scale(.5) rotate(-4deg)}55%{opacity:1;transform:translateY(-2%) scale(1.16) rotate(2deg)}78%{transform:translateY(0) scale(.95) rotate(-1deg)}100%{opacity:1;transform:translateY(0) scale(1) rotate(0)}}' +
-        '@keyframes flame-flicker{0%,100%{transform:scale(1) rotate(0)}25%{transform:scale(1.05,.96) rotate(1.6deg)}50%{transform:scale(.96,1.06) rotate(-1.2deg)}75%{transform:scale(1.02,.98) rotate(.8deg)}}' +
-        '@keyframes spark-rise{0%{opacity:0;transform:translate3d(0,0,0) scale(.4)}12%{opacity:.9}70%{opacity:.6}100%{opacity:0;transform:translate3d(0,-1300%,0) scale(.85)}}' +
-        '@keyframes glow-pulse{0%,100%{opacity:.5;transform:scale(.92)}50%{opacity:.9;transform:scale(1.1)}}' +
-        '@keyframes shockwave{0%{opacity:.75;transform:scale(.25)}65%{opacity:.28}100%{opacity:0;transform:scale(2.05)}}' +
-        '@keyframes flash-pop{0%{opacity:0;transform:scale(.4)}18%{opacity:.8;transform:scale(1.05)}100%{opacity:0;transform:scale(1.5)}}' +
-        '@keyframes cookie-pop{0%{opacity:0;transform:scale(.22) rotate(-30deg)}50%{opacity:1;transform:scale(1.2) rotate(7deg)}72%{transform:scale(.9) rotate(-4deg)}88%{transform:scale(1.06) rotate(1.5deg)}100%{opacity:1;transform:scale(1) rotate(0)}}' +
-        '@keyframes cookie-bob{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-4%) rotate(-2deg)}}' +
-        '@keyframes crumb-fly{0%{opacity:0;transform:translate(0,0) scale(.3)}15%{opacity:1}70%{opacity:1}100%{opacity:0;transform:translate(900%,-140%) scale(.9)}}',
+        '@keyframes dock-shimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}',
     },
   ],
 
   rules: [
     // 需要「非 token 刻度」的动画走显式规则；组件只写 animate-bo-spin
     [/^animate-bo-spin$/, () => ({ animation: 'bo-spin 0.8s linear infinite' })],
-    [/^animate-flow-pop$/, () => ({ animation: 'flow-pop 420ms cubic-bezier(0.22, 1, 0.36, 1) both' })],
     // 骨架流光：背景渐变 + 位移动画绑在一个工具类里
     [/^animate-sk-shimmer$/, () => ({
       'background-image': 'linear-gradient(90deg, var(--colors-surface-strong) 25%, var(--colors-surface) 37%, var(--colors-surface-strong) 63%)',
@@ -304,21 +286,6 @@ export default {
     [/^animate-uv-blink$/, () => ({ animation: 'uv-blink 0.9s steps(2, start) infinite' })],
     [/^animate-nv-spin$/, () => ({ animation: 'nv-spin 0.7s linear infinite' })],
     [/^animate-dock-shimmer$/, () => ({ animation: 'dock-shimmer 1.2s linear infinite' })],
-    /**
-     * ⭐ 奖励动画：点燃 760ms / 弹入 720ms；冲击波 / 白闪是一次性的（both 保住尾帧），
-     * 跳动 / 火星 / 光晕是**落定后的环境动画**（infinite），页面把 animationMs 设成一次性那段的时长。
-     */
-    [/^animate-flame-core-ignite$/, () => ({ animation: 'flame-core-ignite 320ms cubic-bezier(.2,.9,.2,1) both' })],
-    [/^animate-flame-core-wobble$/, () => ({ animation: 'flame-core-wobble 1.1s ease-in-out .32s infinite' })],
-    [/^animate-flame-ignite$/, () => ({ animation: 'flame-ignite 760ms cubic-bezier(.2,.9,.2,1) .3s both' })],
-    [/^animate-flame-flicker$/, () => ({ animation: 'flame-flicker 1.6s ease-in-out 1.06s infinite' })],
-    [/^animate-spark-rise$/, () => ({ animation: 'spark-rise 1.6s cubic-bezier(.25,.7,.4,1) infinite' })],
-    [/^animate-glow-pulse$/, () => ({ animation: 'glow-pulse 1.8s ease-in-out infinite' })],
-    [/^animate-shockwave$/, () => ({ animation: 'shockwave 640ms cubic-bezier(.2,.7,.3,1) both' })],
-    [/^animate-flash-pop$/, () => ({ animation: 'flash-pop 300ms ease-out both' })],
-    [/^animate-cookie-pop$/, () => ({ animation: 'cookie-pop 720ms cubic-bezier(.2,.9,.2,1) both' })],
-    [/^animate-cookie-bob$/, () => ({ animation: 'cookie-bob 2.4s ease-in-out .74s infinite' })],
-    [/^animate-crumb-fly$/, () => ({ animation: 'crumb-fly 720ms ease-out both' })],
     // 数字等宽：分数/时长要用，preset 没带这一条
     [/^tabular-nums$/, () => ({ 'font-variant-numeric': 'tabular-nums' })],
     // 句库衬线字体（首页句子 / 扫码回流弹层）

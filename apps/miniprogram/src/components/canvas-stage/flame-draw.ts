@@ -2,7 +2,7 @@
  * ⭐ Canvas 火焰的**纯绘制逻辑**（不碰小程序 API，组件只负责建 canvas / 跑 rAF）。
  *
  * 为什么值得单独一个文件：
- *   · 路径解析 + 采样 + 摆动场是纯数学，可以在 vitest 里直接测（见 flame-canvas.test.ts）；
+ *   · 路径解析 + 采样 + 摆动场是纯数学，可以在 vitest 里直接测（见 canvas-stage.test.ts）；
  *   · 同一份代码既能给小程序组件用，也能在浏览器里逐帧截图验收（构建脚本把本文件 bundle 出去）。
  *
  * 画面 = fire.svg 的两层路径（外层 / 内芯+高光）**逐帧重采样**：
@@ -13,6 +13,8 @@
  * ⚠️ 坐标系是 **fire.svg 的 24×24**（不是 rpx）：组件按画布尺寸等比映射，
  *    这样 dpr / 320rpx / 未来换尺寸都不用改这里。
  */
+
+import { SETTLED_T, backOut, clamp01, smoothstep } from './math'
 
 type Ctx = WechatMiniprogram.CanvasRenderingContext.CanvasRenderingContext2D
 
@@ -133,17 +135,6 @@ const HIGHLIGHT = parsePath(HIGHLIGHT_D)
 const BASE_X = 12.4
 const BASE_Y = 23.5
 
-const clamp01 = (v: number): number => Math.min(1, Math.max(0, v))
-const smoothstep = (a: number, b: number, v: number): number => {
-  const u = clamp01((v - a) / (b - a))
-  return u * u * (3 - 2 * u)
-}
-/** 带回弹的 ease-out（0→1，途中过冲一点） */
-const backOut = (p: number): number => {
-  const c = 1.70158
-  const q = p - 1
-  return 1 + (c + 1) * q * q * q + c * q * q
-}
 
 /** 摆动场：离火根越远摆得越开；两层用不同频率/相位 ⇒ 一小一大错开着晃 */
 function wobble(x: number, y: number, t: number, amp: number, freq: number, phase: number): [number, number] {
@@ -219,7 +210,7 @@ export function entranceScales(t: number): { inner: number; outer: number } {
  * 画一帧。
  * @param w/h       画布 CSS 像素尺寸（组件已按 dpr 缩放 ctx）
  * @param t         从入场开始的秒数；`SETTLED_T` 用来画「静止态」（关闭动画里用）
- * @param flameBox  火焰本体的设计尺寸（CSS px）。画布可以比它大得多（比如 100vw 的光场），
+ * @param bodyBox  火焰本体的设计尺寸（CSS px）。画布可以比它大得多（比如 100vw 的光场），
  *                  火焰仍按这个尺寸画在**画布中心**，多出来的空间全给光晕/白闪。
  */
 export function drawFlame(
@@ -227,11 +218,11 @@ export function drawFlame(
   w: number,
   h: number,
   t: number,
-  flameBox = Math.min(w, h),
+  bodyBox = Math.min(w, h),
 ): void {
   ctx.clearRect(0, 0, w, h)
   /** 0.84：给回弹/摆动留边（同 CSS 版：268 / 320） */
-  const k = (Math.min(flameBox, w, h) / 24) * 0.84
+  const k = (Math.min(bodyBox, w, h) / 24) * 0.84
   /** 烧在画布正中：火焰坐标以画布中心为基准 */
   const ox = w / 2 - 12 * k
   const oy = h / 2 - 12 * k
@@ -351,5 +342,3 @@ export function drawFlame(
   }
 }
 
-/** 关闭动画期间用的/首屏隐藏时的「已点亮」帧 */
-export const SETTLED_T = 1.4

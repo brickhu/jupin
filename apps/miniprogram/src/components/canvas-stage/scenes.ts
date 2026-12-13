@@ -1,8 +1,8 @@
 /**
  * ⭐ **Canvas 场景注册表** —— 一段代码 = 一个场景：绘制函数 + 音效 + 时长，全在这里。
  *
- * 页面/步骤只写 `picture: { type: 'canvas', scene: 'flame' }`：
- *   · 绘制：`draw(ctx, w, h, t, flameBox)`（纯函数，见 flame-canvas-draw.ts）
+ * 步骤只写 `scene: 'flame'`：
+ *   · 绘制：`draw(ctx, w, h, t, bodyBox)`（纯函数，见 flame-draw.ts / cookie-draw.ts）
  *   · 音效：`sounds: [{ at, src }]`（at 从入场算起；由 canvas 组件在自己的 rAF 时钟上触发）
  *   · 时长：`durationMs`（flow-modal 用它决定确认按钮等多久）
  *
@@ -11,7 +11,8 @@
  *    所以「一段代码」必须放在模块里，外面只传一个可序列化的 scene 名字。
  *    想加新场景：在这里注册一项（draw + sounds + duration），页面写 scene 名即可。
  */
-import { drawFlame } from './flame-canvas-draw'
+import { drawCookie } from './cookie-draw'
+import { drawFlame } from './flame-draw'
 
 type Ctx = WechatMiniprogram.CanvasRenderingContext.CanvasRenderingContext2D
 
@@ -21,9 +22,9 @@ export interface CanvasScene {
   /** 卡点音效（at 从入场算起，组件在自己的动画时钟上触发） */
   sounds: Array<{ at: number; src: string }>
   /**
-   * 画一帧。`flameBox` 是主体（火焰/饼干）的设计尺寸，画布可能比它大（100vw 光场）。
+   * 画一帧。`bodyBox` 是主体（火焰/饼干）的设计尺寸，画布可能比它大（100vw 光场）。
    */
-  draw: (ctx: Ctx, w: number, h: number, t: number, flameBox: number) => void
+  draw: (ctx: Ctx, w: number, h: number, t: number, bodyBox: number) => void
 }
 
 /** 火焰：0ms 内芯、300ms 外层爆开（100vw 光场）；音效是一条 1.05s 的火柴声 */
@@ -33,8 +34,16 @@ const FLAME: CanvasScene = {
   draw: drawFlame,
 }
 
+/** 饼干：弹出 + 碎屑 + 金光；音效是 220ms 的叮 */
+const COOKIE: CanvasScene = {
+  durationMs: 780,
+  sounds: [{ at: 220, src: '/assets/ding.wav' }],
+  draw: drawCookie,
+}
+
 export const CANVAS_SCENES: Record<string, CanvasScene> = {
   flame: FLAME,
+  cookie: COOKIE,
 }
 
 /** 场景名 → 场景；空名 / 拼错返回 undefined（调用方负责降级 / 告警） */

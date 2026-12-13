@@ -84,38 +84,18 @@ function dialogCase(key: string): DialogCase {
 }
 
 /**
- * ⭐ flow-modal 的演示步骤 —— 和首页 confirm 流程同一种写法，但**不依赖任何业务数据**。
+ * ⭐ flow-modal 的演示步骤 —— 每一步只有一个 canvas 场景（绘制 / 音效 / 时长在 scenes.ts）。
  *
- * ⚠️ 两步都不传 `picture` ⇒ 图区走页面里的 `slot="picture"`（按 `flowKey` 换图）；
- *    图区里放的是 flame-ignite / cookie-burst 两个组件（它们自己做入场动画）。
- * ⚠️ 两步都是 `animation: 'none'`：图区动画由组件负责，外边不要再叠一层 flow-pop。
- * ⚠️ `slow` 只改 `animationMs`：动画照常播，但按钮要等 2s ——
- *    这是唯一能一眼看出「按钮在等动画」的演示（真火焰动画多长就写多长）。
+ * ⚠️ 不要往 steps 里塞函数（过 WXML 数据层会被丢掉）；场景是模块里的「一段代码」。
  */
-function flowSteps(slow: boolean, canvas = false): FlowStep[] {
-  const streak: FlowStep = canvas
-    ? {
-        key: 'streak-canvas',
-        title: '连战 3 天',
-        content: '连续战斗，继续保持',
-        theme: { bg: 'var(--colors-primary)', fg: 'var(--colors-primary-on)' },
-        /** Canvas 场景：绘制 + 火柴音效 + 时长都在 scenes.ts 的 flame 里 */
-        picture: { type: 'canvas', scene: 'flame' },
-      }
-    : {
-        key: 'streak',
-        title: '连战 3 天',
-        content: '连续战斗，继续保持',
-        theme: { bg: 'var(--colors-primary)', fg: 'var(--colors-primary-on)' },
-        animation: 'none',
-        animationMs: 1060,
-        sounds: [{ at: 0, src: '/assets/match.wav' }],
-      }
-  return [
-    /** slow 演示：按钮等 2s 才淡入（不改动画本身，专测时序） */
-    slow ? { ...streak, animationMs: 2000 } : streak,
-    cookieStep(),
-  ]
+function flameStep(): FlowStep {
+  return {
+    key: 'streak',
+    title: '连战 3 天',
+    content: '连续战斗，继续保持',
+    theme: { bg: 'var(--colors-primary)', fg: 'var(--colors-primary-on)' },
+    scene: 'flame',
+  }
 }
 
 function cookieStep(): FlowStep {
@@ -123,25 +103,19 @@ function cookieStep(): FlowStep {
     key: 'cookie',
     title: '+3 块饼干',
     content: '饼干可以补充能量及连战天数',
-    animation: 'none',
-    animationMs: 780,
-    /** 饼干落定那一下（闪白 / 冲击波） */
-    sounds: [{ at: 220, src: '/assets/ding.wav' }],
+    scene: 'cookie',
   }
 }
 
-/** 三种演示形态：两步 / 两步但按钮慢 / 单步（验证最后一步的 done） */
+/** 三种演示形态：两步（主题过渡）/ 只看火焰 / 单步（验证最后一步的 done） */
 function flowCase(key: string): FlowStep[] {
   switch (key) {
-    case 'slow':
-      return flowSteps(true)
-    case 'canvas':
-      /** Canvas 实验：机制相同，只把图区的组件换成 flame-canvas */
-      return flowSteps(false, true)
-    case 'one':
+    case 'flame':
+      return [flameStep()]
+    case 'cookie':
       return [cookieStep()]
     default:
-      return flowSteps(false)
+      return [flameStep(), cookieStep()]
   }
 }
 
@@ -173,13 +147,9 @@ Page({
     /** 这一次演示"在演什么" —— 画在 main 槽里，免得看的人分不清点的是哪一种 */
     dlgNote: '',
 
-    /**
-     * ⭐ flow-modal 演示 —— 和 ui-dialog 一样全部由页面持有（受控）。
-     * `flowKey` 是当前步的 key：picture 槽只有一份 WXML，靠它切换这一步该显示哪张图。
-     */
+    /** ⭐ flow-modal 演示 —— 全部由页面持有（受控） */
     flowShow: false,
     flowSteps: [] as FlowStep[],
-    flowKey: '',
   },
 
   onLoad() {
@@ -226,18 +196,7 @@ Page({
   onOpenFlow(e: WechatMiniprogram.BaseEvent) {
     const key = String((e.currentTarget.dataset as { case?: unknown }).case ?? '')
     const steps = flowCase(key)
-    this.setData({
-      flowShow: true,
-      flowSteps: steps,
-      /** 先对上第一步的 key —— 否则 picture 槽第一帧是空的 */
-      flowKey: steps[0]?.key ?? '',
-    })
-  },
-
-  /** 步骤切换：记下 key，让 picture 槽换图 */
-  onFlowChange(e: WechatMiniprogram.CustomEvent<{ key?: string }>) {
-    const key = String(e.detail?.key ?? '')
-    if (key) this.setData({ flowKey: key })
+    this.setData({ flowShow: true, flowSteps: steps })
   },
 
   /** 每一步点确认都会抛一次；这里只打印（演示页不做业务） */
