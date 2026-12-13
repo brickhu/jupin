@@ -50,7 +50,8 @@ export function drawCookie(
   fade = 1,
 ): void {
   ctx.globalAlpha = fade
-  const k = (Math.min(bodyBox, w, h) / 24) * 0.84
+  /** 饼干直径 = 2R，占图区 60%：k = 图区 * 0.6 / (2R) */
+  const k = (Math.min(bodyBox, w, h) * 0.6) / (2 * R)
   const cx = w / 2
   const cy = h / 2
 

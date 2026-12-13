@@ -104,6 +104,19 @@ describe('Canvas 场景注册表', () => {
   })
 })
 
+describe('主体尺寸', () => {
+  it('⭐ 火焰 / 饼干都约占图区 60%，居中', () => {
+    /** 火焰：24 单位画布 × 0.63 ⇒ 可见高度 ≈ 60% */
+    const ys = (parsePath(OUTER_D)[0]?.pts ?? []).map((pt) => pt[1])
+    const height = Math.max(...ys) - Math.min(...ys)
+    expect((height / 24) * 0.63).toBeGreaterThan(0.56)
+    expect((height / 24) * 0.63).toBeLessThan(0.64)
+    expect(FLAME_DRAW).toContain('* 0.63')
+    /** 饼干：直径 2R 占 60% */
+    expect(COOKIE_DRAW).toContain('* 0.6) / (2 * R)')
+  })
+})
+
 describe('火焰入场时序', () => {
   it('t=0 两层都还没亮', () => {
     expect(entranceScales(0)).toEqual({ inner: 0, outer: 0 })
