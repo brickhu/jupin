@@ -981,7 +981,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   /**
    * ⭐ **串行执行一次换句**：跑完再补这一轮里积压的手势。
    * ⚠️ 无论成功失败都要把锁放开、并且**不让状态留在 loading**：
-   *    `feed()` 的每条出口要么落到 browsing / ending / 错误态，要么被这里兜一次。
+   *    `feed()` 的每条出口要么落到 browsing / 错误态，要么被这里兜一次。
    */
   async function runFeed(task: () => Promise<void>): Promise<void> {
     if (feeding) return

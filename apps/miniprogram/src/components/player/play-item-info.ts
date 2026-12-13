@@ -8,15 +8,14 @@
  * ⚠️ 这里**只做形状转换**，不读 store、不发请求、不碰 `wx`：
  *    数据怎么来是调用方的事（`lib/play-item.ts` 的 `loadPlayItemInfo` 负责取）。
  *
- * ## 契约之外的三个可选块（**都有明确的"为什么非它不可"**）
+ * ## 契约之外的两个可选块（**都有明确的"为什么非它不可"**）
  *
- * 文档 §2.1 的字段只覆盖"浏览态"要画的东西。实际界面上还有三块**只有外部知道**的内容，
+ * 文档 §2.1 的字段只覆盖"浏览态"要画的东西。实际界面上还有两块**只有外部知道**的内容，
  * 而组件**没有第二根属性**能送进来（用户 2026-12-06：属性只能有 `playItemInfo` / `state`）：
  *
  * | 可选块 | 谁要 | 为什么不能由组件自己取 |
  * |---|---|---|
  * | `check` | confirm 态的分数卡 / 逐词上色 / 点评 / 录音地址 | 提交结果是数据层（组件禁止 import） |
- * | `ending` | 全部读完之后那一屏（本库 N 句 / 标签名录） | 标签名录与队列计数属于播放列表（外部持有） |
  * | `recording` | 已录态 / 检测中那一颗"听我这一遍" | 本机录音路径从组件上传给外部后，外部才是它的所有者 |
  *
  * 另外 `title` 是 `onThemeChange.title` 的来源（导航标题 = 分类名 / 品牌名）——
@@ -109,15 +108,6 @@ export interface PlayItemCheck {
   infoRows: { label: string; value: string }[]
 }
 
-/** 读完全部句子之后的收尾屏（标签名录 + 两个计数） */
-export interface PlayItemEnding {
-  /** 本库一共几句 */
-  total: number
-  /** 本次队列给了几句 */
-  count: number
-  tags: { tag: string; count: number }[]
-}
-
 /** 本机录音的可播信息（已录 / 检测中播放用） */
 export interface PlayItemRecording {
   src: string
@@ -167,8 +157,6 @@ export interface PlayItemInfo {
   links?: string[]
   /** confirm（出分待确认）界面数据 —— 只有 `state='confirm'` 时用 */
   check?: PlayItemCheck | null
-  /** 收尾屏数据 —— 有它时这一屏就是收尾屏（其余字段无意义） */
-  ending?: PlayItemEnding | null
   /** 本机录音（已录 / 检测中播放用） */
   recording?: PlayItemRecording | null
   /**
@@ -216,7 +204,6 @@ export interface PlayItemInput {
   /** ⭐ 词间连读（空串 = 不连） */
   links?: string[]
   check?: PlayItemCheck | null
-  ending?: PlayItemEnding | null
   recording?: PlayItemRecording | null
   /** ⭐ 揭开后是否自动起播（缺省 true，见 PlayItemInfo.autoPlay） */
   autoPlay?: boolean
@@ -259,7 +246,6 @@ export function buildPlayItemInfo(input: PlayItemInput): PlayItemInfo {
     wordSyllables: Array.isArray(input.wordSyllables) ? input.wordSyllables.map((x) => x.slice()) : [],
     links: Array.isArray(input.links) ? input.links.slice() : [],
     check: input.check ?? null,
-    ending: input.ending ?? null,
     recording: input.recording ?? null,
     autoPlay: input.autoPlay !== false,
   }

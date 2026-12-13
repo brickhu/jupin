@@ -78,8 +78,6 @@ const micByInstance = new WeakMap<object, MicRecorder>()
 
 /** 一屏的展示视图 —— 文案在 TS 里拼好，WXML 只负责画 */
 interface Slide {
-  /** 'story' = 一句；'ending' = 全部浏览完的收尾屏（放标签列表） */
-  kind: 'story' | 'ending'
   /** swiper 的稳定 key */
   key: string
   articleId: string
@@ -126,8 +124,6 @@ interface Slide {
   scoreText: string
   rank: number
   rankText: string
-  /** 收尾屏用的标签名录 */
-  tagItems: { tag: string; count: number }[]
 }
 
 /** 一次换页的窗口上限（内存护栏）：超过就从队首丢掉最老的 */
@@ -163,10 +159,9 @@ function splitWord(t: string): { lead: string; word: string; trail: string } {
   return { lead: m[1] ?? '', word: m[2] ?? '', trail: m[3] ?? '' }
 }
 
-/** 空白屏基座（收尾屏 / 占位屏用） */
+/** 空白屏基座（占位屏用） */
 function blankSlide(): Slide {
   return {
-    kind: 'ending',
     key: '',
     articleId: '',
     loading: false,
@@ -195,7 +190,6 @@ function blankSlide(): Slide {
     scoreText: '',
     rank: 0,
     rankText: '',
-    tagItems: [],
   }
 }
 
@@ -208,7 +202,7 @@ function blankSlide(): Slide {
  *    快速小位移会被 swiper 切走 ⇒ `onSwiperChange` 里有兜底提交。
  */
 
-const INITIAL_SLIDES: Slide[] = [{ ...blankSlide(), kind: 'story', key: '__placeholder__', loading: true }]
+const INITIAL_SLIDES: Slide[] = [{ ...blankSlide(), key: '__placeholder__', loading: true }]
 
 /**
  * ⭐ 由当前卡的背景色算三团「搭配色」—— 底部渐变光用。
@@ -366,7 +360,7 @@ Component({
     rcHeadH: 44,
     /** 顶部安全区（组件自己量；`navPadTop()` 不读业务数据） */
     navTop: 0,
-    /** 整条滑屏队列（story / ending 两种 kind） */
+    /** 整条滑屏队列 */
     slides: INITIAL_SLIDES.slice(),
     /** 当前停在第几屏 */
     cur: 0,
@@ -429,7 +423,6 @@ Component({
     /** 当前这一屏还在等外部数据（loading 屏） */
     slideLoading: false,
     /** 当前停在收尾屏（全部浏览完）—— dock 不出现 */
-    onEnding: false,
     /** 底部条的就绪态：数据齐了才画（否则透明度 0 + 骨架） */
     dockReady: false,
     dockLoading: true,
@@ -490,8 +483,6 @@ Component({
     /** confirm 态：确认请求在飞（按钮转圈 / 防连点） */
     checkBusy: false,
     /** 收尾屏：本库共几句 / 本次队列给了几句 */
-    poolTotal: 0,
-    queueCount: 0,
     /**
      * ⚠️ 不参与渲染的内部状态 —— 放 `data.scratch` 而不是自定义实例字段：
      *    小程序的 TS 会因自定义实例字段把 methods 全推成可选。
@@ -960,7 +951,6 @@ Component({
       const patch: Record<string, unknown> = {
         dockReady: false,
         dockLoading: true,
-        onEnding: false,
       }
       /**
        * ⚠️ **第一屏没有"上一句的主题"**：用外部给的这一句主题铺底（点进来不是白屏）。
@@ -1194,7 +1184,7 @@ Component({
         list.length = at + 1
         grew = true
       }
-      if (!bounce && reveal && !info.ending && at === list.length - 1) {
+      if (!bounce && reveal && at === list.length - 1) {
         list.push(this.newPlaceholder())
         grew = true
       }
@@ -1208,12 +1198,10 @@ Component({
         s.swiperIdx = cur
         jump = cur
       }
-      const theme = info.ending
-        ? { bg: '#ffffff', fg: '#131311' }
-        : { bg: info.theme.bg, fg: info.theme.fg }
+      const theme = { bg: info.theme.bg, fg: info.theme.fg }
       /**
        * ⭐ 有音频的屏：先保持 loading，等引擎真的开始出声再揭开；
-       *    没有音频的屏（收尾屏等）直接揭开。
+       *    没有音频的屏（占位 / 错误态等）直接揭开。
        *    ⚠️ 进入 loading 只在这里（数据到达那一刻）；退出由采样器单一负责（见 applyLoading）。
        *    ⚠️ 底部显隐与 slideLoading 同源，必须在同一次 setData 决定，否则底部会闪一下。
        */
@@ -1230,7 +1218,6 @@ Component({
          *    0 表示"刚开始读第一个词" ⇒ 第一个词亮、其余 50%，视觉上是"从头开始"。
          */
         ...(changedArticle ? { activeWord: -1, popWord: -1, playing: false } : {}),
-        onEnding: !!info.ending,
         activeStdMs: info.audio?.durationMs ?? 0,
         activeWords: info.words.length,
         ...(jump === null ? {} : { swiperJump: jump }),
@@ -1247,20 +1234,6 @@ Component({
         patch.coverCenterOpacity = 0.85
       }
       this.setData(patch)
-      if (info.ending) {
-        this.setData({
-          poolTotal: info.ending.total,
-          queueCount: info.ending.count,
-          dockReady: false,
-          dockLoading: false,
-          dockJoined: false,
-        })
-        if (reveal) {
-          this.restoreChrome()
-          this.emitTheme({ bg: theme.bg, fg: theme.fg, title: info.title ?? '' })
-        }
-        return
-      }
       this.applyDock(info)
       if (reveal) {
         /** ⚠️ 揭开这一屏 = 一次"落屏"：顶栏/底部按钮必须淡回 100%（否则底部永远透明度 0） */
@@ -1300,14 +1273,6 @@ Component({
 
     /** 一条 Slide 从契约对象来 */
     buildSlide(info: PlayItemInfo): Slide {
-      if (info.ending) {
-        return {
-          ...blankSlide(),
-          kind: 'ending',
-          key: '__ending__',
-          tagItems: info.ending.tags,
-        }
-      }
       const participants = info.stats.participants
       const avatars = info.avatars.slice(0, 4)
       /**
@@ -1323,7 +1288,6 @@ Component({
       const peopleText = typeof participants === 'number' ? participants + '人读' : ''
       const rank = info.mine.rank ?? 0
       return {
-        kind: 'story',
         key: info.articleId,
         articleId: info.articleId,
         loading: false,
@@ -1355,7 +1319,6 @@ Component({
         scoreText: typeof best === 'number' ? formatScore(best) : '',
         rank,
         rankText: rank > 0 && typeof participants === 'number' && participants > 0 ? '位列 ' + rank + '/' + participants : '',
-        tagItems: [],
       }
     },
 
@@ -1457,7 +1420,6 @@ Component({
        */
       const ready =
         !!info &&
-        !info.ending &&
         this.data.phase === 'idle' &&
         this.data.slides[this.data.cur]?.articleId === info.articleId
       if (!ready) {
@@ -1820,11 +1782,6 @@ Component({
 
       const target = this.data.slides[active]
       if (!target) return
-      if (target.kind === 'ending') {
-        this.setData({ onEnding: true, dockReady: false, dockLoading: false })
-        return
-      }
-      this.setData({ onEnding: false })
       /** 滑过去一定先显示 loading 屏（loading → 主题的过渡从这里开始） */
       const list = this.data.slides.slice()
       const incoming = list[active]
@@ -1899,7 +1856,7 @@ Component({
     /** 双击 ⇒ 只报意图（写入 / 回滚 / toast 都在外部控制器） */
     toggleFavByDoubleTap(): void {
       const info = this.data.scratch.item
-      if (!info || info.ending || this.data.phase !== 'idle') return
+      if (!info || this.data.phase !== 'idle') return
       this.emitStateChange({ kind: 'favorite', articleId: info.articleId, fav: !info.fav })
     },
 
@@ -1959,7 +1916,7 @@ Component({
     /** ⭐ 收藏按钮 ⇒ 只报意图（写入 / 回滚都在外部控制器） */
     onActionFav(): void {
       const info = this.data.scratch.item
-      if (!info || info.ending) return
+      if (!info) return
       this.emitStateChange({ kind: 'favorite', articleId: info.articleId, fav: !info.fav })
     },
 
@@ -1973,7 +1930,7 @@ Component({
      */
     onActionDetail(): void {
       const info = this.data.scratch.item
-      if (!info || info.ending || !info.articleId) return
+      if (!info || !info.articleId) return
       pause()
       stopVoice()
       this.emitStateChange({ kind: 'detail', articleId: info.articleId })
@@ -1982,7 +1939,7 @@ Component({
     /** ⭐ 点「N人读」/名次 ⇒ 停原声、把"看哪一句的榜单"报出去（导航归页面） */
     onOpenBoard(): void {
       const info = this.data.scratch.item
-      if (!info || info.ending) return
+      if (!info) return
       pause()
       this.emitStateChange({ kind: 'board', articleId: info.articleId })
     },
@@ -1993,14 +1950,14 @@ Component({
      */
     onOpenBest(): void {
       const info = this.data.scratch.item
-      if (!info || info.ending) return
+      if (!info) return
       this.emitStateChange({ kind: 'best', articleId: info.articleId })
     },
 
     /** ⭐ 「待确认战绩」胶囊 ⇒ 外部拉这一把的状态并**原地进 confirm**（不跳页） */
     onOpenPending(): void {
       const info = this.data.scratch.item
-      if (!info || info.ending) return
+      if (!info) return
       this.emitStateChange({ kind: 'pending', articleId: info.articleId })
     },
 
@@ -2037,7 +1994,7 @@ Component({
         return
       }
       const info = this.data.scratch.item
-      if (!info || info.ending) return
+      if (!info) return
       const wi = Number(e.detail?.index)
       const raw = (info.words.length > 0 ? info.words : plainWordsOf(info.text))[wi] ?? ''
       if (!raw) return
@@ -2056,7 +2013,7 @@ Component({
      */
     onWordLongPress(e: WechatMiniprogram.CustomEvent<{ index?: number }>): void {
       const info = this.data.scratch.item
-      if (!info || info.ending) return
+      if (!info) return
       this.data.scratch.suppressTapAt = Date.now()
       const wi = Number(e.detail?.index)
       const raw = (info.words.length > 0 ? info.words : plainWordsOf(info.text))[wi] ?? ''
@@ -2065,17 +2022,11 @@ Component({
       this.triggerEvent('wordtap', { articleId: info.articleId, word: clean, index: wi })
     },
 
-    /** 收尾屏点一个标签 ⇒ 换分类继续读（外部据此重建播放列表） */
-    onPickCategory(e: WechatMiniprogram.TouchEvent): void {
-      const tag = String(e.currentTarget.dataset.tag ?? '')
-      this.emitStateChange({ kind: 'category', tag })
-    },
-
     // ── 原声失败 ────────────────────────────────────────────────
     /** ⭐ 重试原声 ⇒ 只报意图（重新下载音频是外部的事） */
     onAudioRetry(): void {
       const info = this.data.scratch.item
-      if (!info || info.ending) return
+      if (!info) return
       this.emitStateChange({ kind: 'retry', articleId: info.articleId, stage: 'audio' })
     },
 
@@ -2401,7 +2352,6 @@ Component({
       const theme = this.data.scratch.item?.theme ?? { bg: '#ffffff', fg: '#131311' }
       return {
         ...blankSlide(),
-        kind: 'story',
         key: this.nextSlideKey(),
         articleId: '',
         loading: true,
