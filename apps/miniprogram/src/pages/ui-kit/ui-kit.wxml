@@ -169,7 +169,8 @@
     </view>
     <view class="text-22rpx text-page-on/50 mt-[24rpx]">
       连战那步整屏品牌主色、饼干回默认页面色 —— 这就是 s1→s2 的主题过渡。
-      图区是 slot="picture"：连战显示火焰（想换点燃动画就改这一段），饼干显示饼干。
+      图区是 slot="picture"：连战是火焰点燃（flame-ignite），饼干是弹出 + 碎屑炸开（cookie-burst），
+      图形还是 assets 里那两张 SVG。
       「慢一点」只把 animationMs 拉到 2000ms，用来看清「图先出现、按钮后出现」。
     </view>
   </view>
@@ -183,9 +184,10 @@
               bind:change="onFlowChange" bind:confirm="onFlowConfirm"
               bind:done="onFlowDone" bind:interrupt="onFlowInterrupt">
     <view slot="picture" class="w-[240rpx] h-[240rpx] flex items-center justify-center">
-      <!-- 连战：火焰（这里就是放「点燃」动画的地方，现在先用静态 SVG 占位） -->
-      <image wx:if="{{flowKey === 'streak'}}" class="w-full h-full" src="/assets/fire.svg" mode="aspectFit" />
-      <image wx:else class="w-full h-full" src="/assets/cookie.svg" mode="aspectFit" />
+      <!-- 连战：火焰点燃；饼干：弹出 + 碎屑炸开（图形都是 assets 里现有的 SVG） -->
+      <!-- run：每次打开 flow-modal 都重播一遍（组件常驻，不传就只在页面加载时播一次） -->
+      <flame-ignite wx:if="{{flowKey === 'streak'}}" run="{{flowShow}}" />
+      <cookie-burst wx:else run="{{flowShow}}" />
     </view>
   </flow-modal>
 

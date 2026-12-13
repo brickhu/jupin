@@ -25,8 +25,9 @@ describe('确认结果的全屏串行弹窗', () => {
   })
 
   it('⭐ 有饼干才进全屏流程；未破前高直接 resolve', () => {
-    expect(PAGE_WXML).toContain('/assets/fire.svg')
-    expect(flow).toContain("'/assets/cookie.svg'")
+    expect(PAGE_WXML).toContain('<flame-ignite')
+    expect(PAGE_WXML).toContain('<cookie-burst')
+    expect(flow).toContain("key: 'cookie'")
     expect(flow).toContain('if (!gotCookie) return Promise.resolve()')
     expect(flow).toContain('if (streakChanged && streak)')
     expect(flow).toContain('flowSteps')
@@ -82,6 +83,10 @@ describe('确认结果的全屏串行弹窗', () => {
     expect(PAGE).toContain('onFlowChange')
     /** 插槽那步不再传 picture —— 传了就永远画 data 图，插槽废掉 */
     expect(flow).not.toContain("picture: { src: '/assets/fire.svg' }")
+    /** 图区动画由插槽里的组件负责：外层必须关掉，按钮等组件入场播完 */
+    expect(flow).toContain("animation: 'none'")
+    expect(flow).toContain('animationMs: 820')
+    expect(flow).toContain('animationMs: 780')
   })
 
   it('⭐ 中断也要收口：直接落账 + resolve', () => {

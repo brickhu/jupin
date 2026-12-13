@@ -4,6 +4,8 @@
     "nav-bar": "/components/nav-bar/nav-bar",
     "ui-button": "/components/ui-button/ui-button",
     "ui-dialog": "/components/ui-dialog/ui-dialog",
-    "flow-modal": "/components/flow-modal/flow-modal"
+    "flow-modal": "/components/flow-modal/flow-modal",
+    "flame-ignite": "/components/flame-ignite/flame-ignite",
+    "cookie-burst": "/components/cookie-burst/cookie-burst"
   }
 }

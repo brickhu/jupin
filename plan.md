@@ -1366,9 +1366,17 @@
     按钮用主题反色（fg 作底、bg 作字）；
   · ⚠️ `confirm.callback` 不能写成函数（steps 过 WXML 数据层会 JSON 序列化，函数被丢掉）⇒
     回调改成 `bind:confirm` 事件 + `key` 分发，缺必填项 / 写了 callback 时 `console.warn` 点名；
-  · 首页两条步骤迁移到新形状：连战用品牌主色 + 火焰插槽、饼干回默认页面色并继续用 `{ src }` 简写
+  · 首页两条步骤迁移到新形状：连战用品牌主色 + 火焰动画、饼干回默认页面色 + 饼干动画
     （这就是 s1→s2 的过渡）；
   · ⭐ `pages/ui-kit` 增加 flow-modal 演示入口（两步 / 按钮等 2s / 单步），先在组件库里做效果验收。
+  · ⭐ 奖励动画（用户 2026-12-13：「饼干和火焰实现一个具有冲击力的动画，基于目前的图形」）：
+    `flame-ignite`（点燃回弹 + 跳动 + 火星 + 冲击波 + 光晕）·
+    `cookie-burst`（弹出回弹 + 六向碎屑 + 金色冲击波 + 光晕）；图形只用 assets 里的
+    fire.svg / cookie.svg；keyframes 全部进 uno.config（不用 rpx，距离用 %）；
+    两个组件直接放进 picture 插槽，步骤 `animation: 'none'` + `animationMs` 820 / 780；
+  · ⚠️ flow-modal 常驻 ⇒ 组件在页面加载时已挂上，一次性动画会在看不见时播完：
+    两个组件加 `run` 属性（父级传 flowVisible / flowShow），每次 false→true 重播；
+    `on=false` 时退回静态，一次性元素（冲击波 / 白闪 / 碎屑）靠 `opacity-0` 藏住。
   **做完的标志**：`pnpm typecheck / test / build` 绿；`flow-modal.test.ts` 钉住
   归一化 / 告警 / 背景层过渡 / 按钮时序 / 插槽与 key 切换 / ui-kit 入口。
 

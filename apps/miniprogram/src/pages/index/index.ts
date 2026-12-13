@@ -740,8 +740,9 @@ Page({
    *    · 连战有变化才插 fire 步骤；饼干步骤始终有
    *    · 每一步可以有自己的 theme（底色 / 字色 / 背景图），**两步之间会过渡**
    *      （连战用品牌主色、饼干回默认页面色 —— 这就是 s1→s2 的那次主题过渡）
-   *    · 连战那步**不传 picture** ⇒ 用 picture 插槽（火焰点燃动画接在 index.wxml 里）；
-   *      饼干那步用 `picture: { src }` 的简写，两种写法都能跑
+   *    · 两步都不传 picture ⇒ 都用 picture 插槽（连战火焰 / 饼干到账）
+   *    · 图区的动画由两个组件自己做（flame-ignite / cookie-burst），
+   *      所以步骤上写 `animation: 'none'` + `animationMs`（按钮等入场动画播完）
    *    · 组件只在最后一步 emit done；resolve 后控制器才回 browsing
    *
    * ⚠️ `confirm.callback` 不能写成函数：steps 经 WXML 传给组件时会被 JSON 序列化，
@@ -769,7 +770,10 @@ Page({
         content: '连续战斗，继续保持',
         /** ⭐ 主题色（不传就是默认页面配色）：连战这一步整屏品牌主色 */
         theme: { bg: 'var(--colors-primary)', fg: 'var(--colors-primary-on)' },
-        /** ⭐ 不传 picture：图区走插槽，火焰动画在 index.wxml 的 slot="picture" 里 */
+        /** ⭐ 不传 picture：图区走插槽（index.wxml 里的 flame-ignite）；
+         *  组件自己负责点燃动画，所以外层不要再叠 flow-pop，按钮等 820ms */
+        animation: 'none',
+        animationMs: 820,
         sound: '/assets/beep.wav',
       })
     }
@@ -777,7 +781,9 @@ Page({
       key: 'cookie',
       title: '+' + res.claimed + '块饼干',
       content: '饼干可以补充能量及连战天数',
-      picture: { src: '/assets/cookie.svg' },
+      /** 饼干同理：cookie-burst 自己弹入 + 炸碎屑，按钮等 780ms */
+      animation: 'none',
+      animationMs: 780,
       sound: '/assets/ding.wav',
     })
     this.data.scratch.pendingConfirm = res

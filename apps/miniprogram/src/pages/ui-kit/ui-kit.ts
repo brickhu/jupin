@@ -87,8 +87,9 @@ function dialogCase(key: string): DialogCase {
  * ⭐ flow-modal 的演示步骤 —— 和首页 confirm 流程同一种写法，但**不依赖任何业务数据**。
  *
  * ⚠️ 两步都不传 `picture` ⇒ 图区走页面里的 `slot="picture"`（按 `flowKey` 换图）；
- *    想验证「图片简写」就把某一步改成 `picture: { src: '/assets/cookie.svg' }`。
- * ⚠️ `slow` 只改 `animationMs`：图区动画照样是 420ms 的 flow-pop，但按钮要等 2s ——
+ *    图区里放的是 flame-ignite / cookie-burst 两个组件（它们自己做入场动画）。
+ * ⚠️ 两步都是 `animation: 'none'`：图区动画由组件负责，外边不要再叠一层 flow-pop。
+ * ⚠️ `slow` 只改 `animationMs`：动画照常播，但按钮要等 2s ——
  *    这是唯一能一眼看出「按钮在等动画」的演示（真火焰动画多长就写多长）。
  */
 function flowSteps(slow: boolean): FlowStep[] {
@@ -99,6 +100,8 @@ function flowSteps(slow: boolean): FlowStep[] {
       content: '连续战斗，继续保持',
       theme: { bg: 'var(--colors-primary)', fg: 'var(--colors-primary-on)' },
       sound: '/assets/beep.wav',
+      animation: 'none',
+      animationMs: 820,
       /** slow 演示：按钮等 2s 才淡入（不改动画本身，专测时序） */
       ...(slow ? { animationMs: 2000 } : {}),
     },
@@ -111,6 +114,8 @@ function cookieStep(): FlowStep {
     key: 'cookie',
     title: '+3 块饼干',
     content: '饼干可以补充能量及连战天数',
+    animation: 'none',
+    animationMs: 780,
     sound: '/assets/ding.wav',
   }
 }
