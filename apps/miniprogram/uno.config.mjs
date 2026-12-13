@@ -522,3 +522,6 @@ export function escapeWxml(code, map) {
   const out = code.replace(/(\s(?:placeholder-|hover-)?class=")([^"]*)(")/g, (_m, pre, value, post) => pre + escapeValue(value) + post)
   return { code: out, hits }
 }
+
+/** 供 ui-kit 色板 / 测试读取原始 light/dark 值（不影响 UnoCSS 产物） */
+export { rawTheme }

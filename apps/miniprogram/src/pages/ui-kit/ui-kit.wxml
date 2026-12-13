@@ -12,18 +12,21 @@
 
   <view class="text-40rpx text-page-on font-medium mt-md mb-xs">颜色 token</view>
   <view class="text-24rpx text-page-on/50 mb-lg">
-    uno.config 的 theme.colors 全量变量；色块直接用 var(--colors-*)，跟随当前明暗主题
+    uno.config 的 theme.colors 全量变量，日间 / 夜间两组；hex 就是配置里的值
   </view>
-  <view class="grid grid-cols-2 gap-sm mb-lg">
-    <view wx:for="{{colorTokens}}" wx:key="cssVar" class="card p-[20rpx] flex items-center gap-sm">
-      <view class="w-64 h-64 rounded-[16rpx] flex-none border-[1rpx] border-solid border-page-on/10"
-            style="background:var({{item.cssVar}})"></view>
-      <view class="min-w-0 flex-1">
-        <text class="block text-[24rpx] text-page-on truncate">{{item.name}}</text>
-        <text class="block text-[20rpx] text-page-on/50 truncate">{{item.cssVar}}</text>
+  <block wx:for="{{colorGroups}}" wx:for-item="g" wx:key="key">
+    <view class="text-28rpx text-page-on/65 mb-sm">{{g.label}}</view>
+    <view class="grid grid-cols-2 gap-sm mb-lg">
+      <view wx:for="{{colorTokens}}" wx:for-item="t" wx:key="cssVar" class="card p-[20rpx] flex items-center gap-sm">
+        <view class="w-64 h-64 rounded-[16rpx] flex-none border-[1rpx] border-solid border-page-on/10"
+              style="background:{{g.key === 'light' ? t.light : t.dark}}"></view>
+        <view class="min-w-0 flex-1">
+          <text class="block text-[24rpx] text-page-on truncate">{{t.name}}</text>
+          <text class="block text-[20rpx] text-page-on/50 truncate">{{g.key === 'light' ? t.light : t.dark}}</text>
+        </view>
       </view>
     </view>
-  </view>
+  </block>
 
   <view class="text-40rpx text-page-on font-medium mt-md mb-xs">ui-button</view>
   <view class="text-24rpx text-page-on/50 mb-lg">四个维度：variant · color · size · roundness</view>

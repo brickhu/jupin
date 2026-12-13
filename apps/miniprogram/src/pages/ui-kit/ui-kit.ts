@@ -125,8 +125,13 @@ Page({
   data: {
     variants: VARIANTS,
     colors: COLORS,
-    /** ⭐ uno.config 的全量颜色 token（色块用 var(--colors-*) 跟随明暗主题） */
+    /** ⭐ uno.config 的全量颜色 token（日间 / 夜间两份值） */
     colorTokens: COLOR_TOKENS,
+    /** 色板的两组：日间 / 夜间 */
+    colorGroups: [
+      { key: 'light', label: '日间（light）' },
+      { key: 'dark', label: '夜间（dark）' },
+    ],
     sizes: SIZES,
     roundness: ROUNDNESS,
     /** 导航栏总高（布局用，见 lib/nav.ts 的约定） */
