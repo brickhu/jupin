@@ -36,6 +36,8 @@ page {
    */
   --dock-h: 104rpx;
   font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+  /* ⭐ 全站默认字号：正文 base（32rpx / 设计稿 16px），子节点继承 */
+  font-size: var(--fontSize-base, 32rpx);
   color: var(--colors-page-on, #131311);
 }
 
