@@ -27,7 +27,7 @@
           bind:loading="onLoading"
           bind:statechange="onStateChange"
           bind:themechange="onThemeChange"
-          bind:chrome="onPlayerChrome"
+          bind:touchmove="onPlayerTouchMove"
           bind:wordtap="onWordTap" />
 
   <!-- ⭐ 句库错误态（组件里不再自己画）：原因 + 重试 + 锁定模式下的「回到推荐」 -->

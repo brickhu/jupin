@@ -355,10 +355,10 @@ Page({
     /* 清理播放态由组件自己负责；页面无需动作（保留事件是为了契约完整） */
   },
 
-  /** player 的 chrome 状态（手势隐藏/恢复）直接驱动顶部导航 */
-  onPlayerChrome(e: WechatMiniprogram.CustomEvent) {
-    const opacity = Number((e.detail as { opacity?: number } | undefined)?.opacity)
-    const v = opacity === 0 ? 0 : 1
+  /** 手动滑屏：顶栏跟手淡出（offset=0 时恢复） */
+  onPlayerTouchMove(e: WechatMiniprogram.CustomEvent<{ offset?: number }>) {
+    const offset = Math.abs(Number(e.detail?.offset) || 0)
+    const v = offset >= 40 ? 0 : 1
     if (this.data.chromeOpacity !== v) this.setData({ chromeOpacity: v, chromeAnim: true })
   },
 
@@ -433,6 +433,7 @@ Page({
 
   /** 导航条恢复 100% */
   restoreChrome(): void {
+    this.data.scratch.chromeFaded = false
     if (this.data.chromeOpacity !== 1) this.setData({ chromeOpacity: 1, chromeAnim: true })
   },
 
