@@ -69,7 +69,7 @@ describe('确认结果的全屏串行弹窗', () => {
 
   it('⭐ 每一步可带 theme；页面用主题色让 s1→s2 真的有过渡', () => {
     expect(PAGE).toContain("theme: { bg: '#4177C9', fg: '#ffffff' }")
-    expect(PAGE).toContain("theme: { bg: '#8C7663', fg: '#ffffff' }")
+    expect(PAGE).toContain("theme: { bg: '#FFF189', fg: '#000000' }")
     expect(PAGE).toContain("'饼干+' + res.claimed")
     expect(PAGE).toContain("key: 'streak'")
     expect(PAGE).toContain("key: 'cookie'")

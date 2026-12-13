@@ -103,7 +103,7 @@ function cookieStep(): FlowStep {
     key: 'cookie',
     title: '饼干+3',
     content: '饼干可以补充能量及连战天数',
-    theme: { bg: '#8C7663', fg: '#ffffff' },
+    theme: { bg: '#FFF189', fg: '#000000' },
     scene: 'cookie',
   }
 }

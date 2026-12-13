@@ -775,8 +775,8 @@ Page({
       key: 'cookie',
       title: '饼干+' + res.claimed,
       content: '饼干可以补充能量及连战天数',
-      /** ⭐ 饼干整屏棕底白字；场景：弹出 + 碎屑 + 220ms 的落桌声，时长 780ms */
-      theme: { bg: '#8C7663', fg: '#ffffff' },
+      /** ⭐ 饼干整屏浅黄底黑字；场景：弹出 + 碎屑 + 220ms 的落桌声，时长 780ms */
+      theme: { bg: '#FFF189', fg: '#000000' },
       scene: 'cookie',
     })
     this.data.scratch.pendingConfirm = res

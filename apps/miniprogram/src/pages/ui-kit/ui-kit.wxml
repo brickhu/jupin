@@ -168,7 +168,7 @@
       <ui-button variant="ghost" size="md" roundness="full" data-case="cookie" bind:press="onOpenFlow">只看饼干</ui-button>
     </view>
     <view class="text-22rpx text-page-on/50 mt-[24rpx]">
-      连战整屏 #4177C9、饼干整屏 #8C7663（都是白字）—— 这就是 s1→s2 的主题过渡。
+      连战整屏 #4177C9 白字、饼干整屏 #FFF189 黑字 —— 这就是 s1→s2 的主题过渡。
       图区只有 canvas：scene 写 'flame' / 'cookie'，绘制 + 音效 + 时长都在 canvas-stage/scenes.ts。
     </view>
   </view>
