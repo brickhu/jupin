@@ -21,6 +21,8 @@ function masksOf(wxss: string): Map<string, string[]> {
   const rule = /\.ui-icon-([a-z0-9-]+)\s*\{([^}]*)\}/g
   for (const m of wxss.matchAll(rule)) {
     const cls = m[1] as string
+    /** `.ui-icon-fill` 不是图标，是颜色层 */
+    if (cls === 'fill') continue
     const body = m[2] as string
     out.set(cls, [...body.matchAll(/url\("(data:image\/svg\+xml;base64,[^"]+)"\)/g)].map((u) => u[1] as string))
   }
@@ -87,13 +89,17 @@ describe('生成的图标样式（src/icons.wxss）', () => {
     expect(bad).toEqual([])
   })
 
-  it('⭐ 基类：1em 的盒子 + currentColor + contain（尺寸跟字号、每个图标撑满一格）', () => {
+  it('⭐ 基类：1em 盒子 + mask 100%，颜色由内缩 1rpx 的 fill 提供（Skyline mask 内缩）', () => {
     const base = /\.ui-icon\s*\{([^}]*)\}/.exec(WXSS)?.[1] ?? ''
     expect(base).toContain('width: 1em')
     expect(base).toContain('height: 1em')
-    expect(base).toContain('background-color: currentColor')
-    expect(base).toContain('mask-size: contain')
-    expect(base).toContain('-webkit-mask-size: contain')
+    expect(base).toContain('background-color: transparent')
+    expect(base).toContain('overflow: hidden')
+    expect(base).toContain('mask-size: 100% 100%')
+    expect(base).toContain('-webkit-mask-size: 100% 100%')
+    const fill = /\.ui-icon-fill\s*\{([^}]*)\}/.exec(WXSS)?.[1] ?? ''
+    expect(fill).toContain('top: 1rpx')
+    expect(fill).toContain('background-color: currentColor')
   })
 
   it('⚠️ 没有字体残留（换方案后不该再出现 @font-face / PUA 码位）', () => {

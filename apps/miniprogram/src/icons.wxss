@@ -4,20 +4,32 @@
 /*
  * 基础：1em × 1em 的盒子，用 mask 剪出图标，颜色吃 currentColor。
  * ⚠️ 尺寸跟着**字号**走（1em）—— 调用方照旧写 text-32rpx 这类工具类即可，不用管宽高。
- * ⚠️ mask-size: contain ⇒ 每个图标按自己的 viewBox 撑满盒子：不会一大一小，也不会被裁。
+ * ⚠️ mask-size: 100% 100% ⇒ 每个图标按自己的 viewBox 撑满盒子：不会一大一小，也不会被裁。
  */
 .ui-icon {
+  position: relative;
   display: inline-block;
   width: 1em;
   height: 1em;
   vertical-align: -0.125em;
-  background-color: currentColor;
+  overflow: hidden;
+  background-color: transparent;
   -webkit-mask-repeat: no-repeat;
   -webkit-mask-position: center;
-  -webkit-mask-size: contain;
+  -webkit-mask-size: 100% 100%;
   mask-repeat: no-repeat;
   mask-position: center;
-  mask-size: contain;
+  mask-size: 100% 100%;
+}
+
+/* Skyline 的 mask 会向内缩 1rpx；颜色由内缩的 fill 提供，避免外圈露色 */
+.ui-icon-fill {
+  position: absolute;
+  top: 1rpx;
+  right: 1rpx;
+  bottom: 1rpx;
+  left: 1rpx;
+  background-color: currentColor;
 }
 
 /* 用户声音播放（<user-voice> 组件；图标来自 .icons.json）（local:user-voice） */
