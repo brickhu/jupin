@@ -18,6 +18,8 @@ const NEXT_FRAME_MS = 20
 let dragStartY = 0
 let dragOffset = 0
 let dragActive = false
+/** 这次触摸有没有明显移动过（>4px）—— 有移动就不是 tap，抓手不能当点击收起 */
+let dragMoved = false
 
 /** 组件实例上的私有定时器（不参与渲染） */
 interface Internals {
@@ -122,6 +124,16 @@ Component({
     },
 
     onClose() {
+      /**
+       * ⚠️ 抓手上的 tap 与拖动共用同一块区域：
+       *    往上拖（底部抽屉不允许向上位移）时，手指一抬仍会补一个 tap，
+       *    如果直接 close 就会「往上拖 → 抽屉却往下收起」。
+       *    移动超过 4px 就吞掉这次 tap。
+       */
+      if (dragMoved) {
+        dragMoved = false
+        return
+      }
       this.triggerEvent('close')
     },
 
@@ -131,13 +143,16 @@ Component({
       dragStartY = touch.clientY
       dragOffset = 0
       dragActive = true
+      dragMoved = false
     },
 
     onGrabMove(e: WechatMiniprogram.TouchEvent) {
       if (!dragActive) return
       const touch = e.touches && e.touches[0]
       if (!touch) return
-      dragOffset = Math.max(0, touch.clientY - dragStartY)
+      const dy = touch.clientY - dragStartY
+      if (Math.abs(dy) > 4) dragMoved = true
+      dragOffset = Math.max(0, dy)
       this.setData({
         panelStyle: 'transform: translateY(' + dragOffset + 'px); transition: none',
       })
@@ -147,7 +162,9 @@ Component({
       if (!dragActive) return
       dragActive = false
       if (dragOffset > DRAG_CLOSE_PX) {
-        this.onClose()
+        /** 下拉收起走事件；不能再走 onClose —— 它会因为 dragMoved 把这次拖动当成 tap 吞掉 */
+        dragMoved = false
+        this.triggerEvent('close')
         this.setData({ panelStyle: '' })
         return
       }
