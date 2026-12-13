@@ -684,6 +684,7 @@ Page({
 
   onOpenCategory() {
     this.openSheet('category')
+    ;(this.selectComponent('#categoryPanel') as { ensureTags?: () => void } | null)?.ensureTags?.()
   },
 
 
