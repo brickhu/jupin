@@ -136,10 +136,6 @@ Page({
     energyPct: 0,
     streakDays: 0,
     streakDone: false,
-    /** 自定义奖励 toast（确认战绩后串行展示） */
-    toastVisible: false,
-    toastIcon: '',
-    toastText: '',
     /** 确认结果的全屏串行弹窗 */
     flowVisible: false,
     flowSteps: [] as Array<Record<string, string>>,
@@ -962,26 +958,21 @@ Page({
   },
 
   /**
-   * 自定义带图标 toast：显示 1.5s → 淡出 → 回调。
-   * ⚠️ 微信没有 toast 关闭回调；这里用 setData + 定时器作为「上一条结束」的信号。
+   * 串行提示：用原生 toast，页面只负责“上一条结束后再触发下一条”。
+   * icon 参数保留给调用方语义，原生 toast 不渲染自定义图标。
    */
-  toastThen(icon: string, text: string, done?: () => void): void {
+  toastThen(_icon: string, text: string, done?: () => void): void {
     if (!text) {
       done?.()
       return
     }
     const s = this.data.scratch
     if (s.toastTimer !== null) clearTimeout(s.toastTimer)
-    s.toastTimer = null
-    this.setData({ toastVisible: true, toastIcon: icon, toastText: text })
+    wx.showToast({ title: text, icon: 'none', duration: 1500 })
     s.toastTimer = setTimeout(() => {
-      this.setData({ toastVisible: false }, () => {
-        s.toastTimer = setTimeout(() => {
-          s.toastTimer = null
-          done?.()
-        }, 200)
-      })
-    }, 3000)
+      s.toastTimer = null
+      done?.()
+    }, 1700)
   },
 
   /**
