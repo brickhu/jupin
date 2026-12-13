@@ -54,7 +54,6 @@ function newScratch() {
     /** ⭐ 全局状态（store）订阅的注销函数：连战 / 能量用它驱动导航条 */
     unsubMe: null as null | (() => void),
     /** 能量环动画定时器 */
-    energyTimer: null as ReturnType<typeof setInterval> | null,
     /** 分类浮层是否已经拉过标签名录 */
     /** 是否已经出现过可展示内容（页面级 loading 只允许在它之前兜底一次） */
     sawReady: false,
@@ -141,7 +140,7 @@ Page({
     /** 当前页面级抽屉内容（用户面板 / 分类 / 单词释义 / 逐词得分共用一个外壳） */
     sheetKind: '',
     /** 底部安全区（内容容器自己使用） */
-    demoSafeBottom: 0,
+    safeBottom: 0,
     /** 当前环境名（错误态里显示：句库空 vs 连错环境一眼可分） */
     envName: ENV as string,
     /** ⭐ 喂给 `<player>` 的两个属性（唯一数据通道）；空对象 = 还没有任何一句 */
@@ -269,7 +268,7 @@ Page({
   onReady() {
     const info = wx.getSystemInfoSync()
     const safeBottom = Math.max(0, Math.round(info.screenHeight - (info.safeArea?.bottom ?? info.screenHeight)))
-    this.setData({ demoSafeBottom: safeBottom })
+    this.setData({ safeBottom: safeBottom })
   },
 
   noop() {},
@@ -295,8 +294,6 @@ Page({
     s.unsubMe = null
     if (s.bootTimer !== null) clearTimeout(s.bootTimer)
     s.bootTimer = null
-    if (s.energyTimer !== null) clearInterval(s.energyTimer)
-    s.energyTimer = null
     this.data.scratch.controller?.onUnload()
     this.data.scratch.controller = null
   },
@@ -673,13 +670,6 @@ Page({
   },
 
   /** ⭐ 分类面板的「全部」：清掉当前分类，回不限标签的推荐流 */
-  onClearCategory() {
-    this.closeSheet()
-    if (this.data.category === '') return
-    this.setData({ category: '', navTitle: BRAND.name })
-    this.data.scratch.controller?.setCategory('')
-  },
-
   /** ⭐ 分类浮层「其它」：menus 只抛 select，这里按 key 分发 */
   onTapItem(e: WechatMiniprogram.CustomEvent) {
     const key = (e.detail as { key?: string }).key
@@ -782,27 +772,6 @@ Page({
 
   // ── 能量环动画 ──────────────────────────────────────────────
   /** ⭐ 从当前值逐帧过渡到目标值（28ms × 14 帧，与搬家前一致） */
-  animateEnergy(to: number) {
-    const target = Math.max(0, Math.min(100, Math.round(Number(to) || 0)))
-    const s = this.data.scratch
-    if (s.energyTimer !== null) clearInterval(s.energyTimer)
-    s.energyTimer = null
-    const from = Number(this.data.energyPct) || 0
-    if (from === target) return
-    const steps = 14
-    const stepMs = 28
-    let i = 0
-    s.energyTimer = setInterval(() => {
-      i += 1
-      const v = Math.round(from + ((target - from) * i) / steps)
-      this.setData({ energyPct: v })
-      if (i >= steps) {
-        if (s.energyTimer !== null) clearInterval(s.energyTimer)
-        s.energyTimer = null
-      }
-    }, stepMs)
-  },
-
   /** 把 store 里的能量 / 连胜算进导航条（页面自己的事） */
   syncNav(done?: () => void): void {
     const user = me.getState().userInfo as

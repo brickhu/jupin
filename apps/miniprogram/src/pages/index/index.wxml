@@ -76,7 +76,7 @@
   </ui-dialog>
 
   <!-- ⭐ confirm 态点词：底部抽屉展示逐词结果（分 + 诊断 + 音标）与「听我这一遍」 -->
-  <bottom-sheet visible="{{scoreSheet.visible}}" bind:close="onScoreClose">
+  <bottom-sheet show="{{scoreSheet.visible}}" bind:close="onScoreClose">
     <view class="py-xs pb-[40rpx] flex flex-col gap-[24rpx]">
       <view class="flex items-baseline gap-sm">
         <text class="font-jupin text-[length:56rpx] text-page-on">{{scoreSheet.word}}</text>
@@ -117,7 +117,12 @@
   <!-- ⭐ 确认结果的全屏串行提示：1-N 步，用户点完最后一步才回 browsing -->
   <flow-modal show="{{flowVisible}}" steps="{{flowSteps}}" bind:done="onFlowDone" bind:interrupt="onFlowInterrupt" />
 
+  <bottom-sheet show="{{sheetKind === 'category'}}" max-height="92vh" bind:close="closeSheet">
+    <category-panel category="{{category}}" safe-bottom="{{safeBottom}}"
+                     bind:pick="onPickCategory" bind:search="onSearchShort" bind:menu="onTapItem" />
+  </bottom-sheet>
 
-
-
+  <bottom-sheet show="{{sheetKind === 'user'}}" bind:close="closeSheet">
+    <user-sheet class="sheet-user block w-full" inline="{{true}}" show="{{true}}" safe-bottom="{{safeBottom}}" />
+  </bottom-sheet>
 </view>
