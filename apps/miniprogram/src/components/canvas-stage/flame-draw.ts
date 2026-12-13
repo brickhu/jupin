@@ -8,7 +8,7 @@
  * 画面 = fire.svg 的两层路径（外层 / 内芯+高光）**逐帧重采样**：
  *   · 每个采样点按 y（离火根越远越自由）叠加一组正弦摆动 —— 火焰会像液体一样扭，
  *     这是 CSS 分层图做不到的（CSS 只能整层 scale/rotate）；
- *   · 火光、冲击波、火星、白闪都是 canvas 现画的，可逐帧控透明度与混合模式。
+ *   · 冲击波、火星都是 canvas 现画的，可逐帧控透明度与混合模式。
  *
  * ⚠️ 坐标系是 **fire.svg 的 24×24**（不是 rpx）：组件按画布尺寸等比映射，
  *    这样 dpr / 320rpx / 未来换尺寸都不用改这里。
@@ -220,7 +220,7 @@ export function entranceScales(t: number): { inner: number; outer: number } {
  * @param w/h       画布 CSS 像素尺寸（组件已按 dpr 缩放 ctx）
  * @param t         从入场开始的秒数；`SETTLED_T` 用来画「静止态」（关闭动画里用）
  * @param bodyBox  火焰本体的设计尺寸（CSS px）。画布可以比它大得多（比如 100vw 的光场），
- *                  火焰仍按这个尺寸画在**画布中心**，多出来的空间全给白闪/冲击波/火星。
+ *                  火焰仍按这个尺寸画在**画布中心**，多出来的空间给冲击波/火星留边。
  */
 export function drawFlame(
   ctx: Ctx,
@@ -237,8 +237,6 @@ export function drawFlame(
   /** 烧在画布正中：火焰坐标以画布中心为基准 */
   const ox = w / 2 - 12 * k
   const oy = h / 2 - 12 * k
-  /** 白闪半径：跟着画布走，而不是火焰本体 —— 大画布才有「光铺满顶部」的效果 */
-  const field = Math.min(w, h) * 0.46
   const { inner: innerScale, outer: outerScale } = entranceScales(t)
   const settled = t >= SETTLED_T
 
@@ -325,20 +323,4 @@ export function drawFlame(
     }
     ctx.restore()
   }
-
-  /** 白闪（外层爆开时，中心透明的暖白闪光） */
-  if (t >= 0.3 && t <= 0.62) {
-    const p = clamp01((t - 0.3) / 0.32)
-    const a = (1 - p) * 0.45
-    ctx.save()
-    ctx.globalCompositeOperation = 'lighter'
-    const flash = ctx.createRadialGradient(ox + 12.4 * k, oy + 14 * k, 0, ox + 12.4 * k, oy + 14 * k, field)
-    flash.addColorStop(0, 'rgba(255,255,255,0)')
-    flash.addColorStop(0.38, `rgba(255,228,170,${(a * 0.9).toFixed(3)})`)
-    flash.addColorStop(1, 'rgba(255,150,40,0)')
-    ctx.fillStyle = flash
-    ctx.fillRect(0, 0, w, h)
-    ctx.restore()
-  }
 }
-

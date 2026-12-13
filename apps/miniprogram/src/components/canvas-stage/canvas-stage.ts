@@ -66,7 +66,7 @@ Component({
     /** 父级：这次流程是否在展示 —— 每次 false→true 都从头播 */
     run: { type: Boolean, value: false },
     /**
-     * true（默认）：画布是 100vw 见方的**光场**，主体按 320rpx 画在正中 —— 光晕不会被图区边缘裁掉；
+     * true（默认）：画布是 100vw 见方的**光场**，主体按 320rpx 画在正中 —— 冲击波/火星不会被图区边缘裁掉；
      * false：画布就是 320rpx 图区（ui-kit 的静态预览、需要小画布时用）。
      */
     bleed: { type: Boolean, value: true },

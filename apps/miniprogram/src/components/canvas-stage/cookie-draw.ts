@@ -1,5 +1,5 @@
 /**
- * ⭐ 饼干到账（Canvas 场景）：弹出回弹 + 冲击波 + 碎屑 + 金光 + 白闪。
+ * ⭐ 饼干到账（Canvas 场景）：弹出回弹 + 冲击波 + 碎屑。
  *
  * 为什么不用 cookie.svg：统一成 canvas 后图区不再支持图片，且 SVG 作为 canvas 图像源
  * 在小程序里并不可靠；这里用「不规则圆 + 巧克力豆」程序化画，观感与原图一致。
@@ -7,7 +7,6 @@
  * 时序（与 CSS 版对齐）：
  *   0–720ms   弹出（22% → 过冲 → 回弹），720ms 后轻微浮动
  *   90–730ms  金色冲击波
- *   210–510ms 白闪
  *   240–960ms 碎屑向外炸开
  *   780ms     按钮可点了（场景 durationMs）
  */
@@ -55,8 +54,6 @@ export function drawCookie(
   const k = (Math.min(bodyBox, w, h) / 24) * 0.84
   const cx = w / 2
   const cy = h / 2
-  /** 白闪半径跟着画布走（100vw 光场时铺满顶部） */
-  const field = Math.min(w, h) * 0.46
 
   const popP = clamp01(t / 0.72)
   const scale = 0.22 + 0.78 * backOut(popP)
@@ -120,19 +117,4 @@ export function drawCookie(
     ctx.fill()
   }
   ctx.restore()
-
-  /** 白闪（210ms 起，中心透明的暖金闪光） */
-  if (t >= 0.21 && t <= 0.55) {
-    const p = clamp01((t - 0.21) / 0.32)
-    const a = (1 - p) * 0.45
-    ctx.save()
-    ctx.globalCompositeOperation = 'lighter'
-    const flash = ctx.createRadialGradient(cx, cy, 0, cx, cy, field)
-    flash.addColorStop(0, 'rgba(255,255,255,0)')
-    flash.addColorStop(0.36, `rgba(255,238,190,${(a * 0.95).toFixed(3)})`)
-    flash.addColorStop(1, 'rgba(255,190,90,0)')
-    ctx.fillStyle = flash
-    ctx.fillRect(0, 0, w, h)
-    ctx.restore()
-  }
 }
