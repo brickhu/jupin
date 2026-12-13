@@ -135,6 +135,8 @@ Page({
     /** 确认结果的全屏串行弹窗 */
     flowVisible: false,
     flowSteps: [] as FlowStep[],
+    /** 当前这一步的 key —— 页面用它切换 picture 槽里的图（槽只有一份 WXML） */
+    flowKey: '',
     /** 当前分类（空 = 全部）—— 分类浮层的高亮 + 标题 */
     category: '',
     /** 当前页面级抽屉内容（用户面板 / 分类 / 单词释义 / 逐词得分共用一个外壳） */
@@ -738,7 +740,8 @@ Page({
    *    · 连战有变化才插 fire 步骤；饼干步骤始终有
    *    · 每一步可以有自己的 theme（底色 / 字色 / 背景图），**两步之间会过渡**
    *      （连战用品牌主色、饼干回默认页面色 —— 这就是 s1→s2 的那次主题过渡）
-   *    · picture 必填（图片 / GIF / WebP / SVG；本页是两张 assets SVG）
+   *    · 连战那步**不传 picture** ⇒ 用 picture 插槽（火焰点燃动画接在 index.wxml 里）；
+   *      饼干那步用 `picture: { src }` 的简写，两种写法都能跑
    *    · 组件只在最后一步 emit done；resolve 后控制器才回 browsing
    *
    * ⚠️ `confirm.callback` 不能写成函数：steps 经 WXML 传给组件时会被 JSON 序列化，
@@ -766,7 +769,7 @@ Page({
         content: '连续战斗，继续保持',
         /** ⭐ 主题色（不传就是默认页面配色）：连战这一步整屏品牌主色 */
         theme: { bg: 'var(--colors-primary)', fg: 'var(--colors-primary-on)' },
-        picture: { src: '/assets/fire.svg' },
+        /** ⭐ 不传 picture：图区走插槽，火焰动画在 index.wxml 的 slot="picture" 里 */
         sound: '/assets/beep.wav',
       })
     }
@@ -779,7 +782,12 @@ Page({
     })
     this.data.scratch.pendingConfirm = res
     this.data.scratch.confirmApplied = false
-    this.setData({ flowVisible: true, flowSteps: steps })
+    this.setData({
+      flowVisible: true,
+      flowSteps: steps,
+      /** 先对上第一步的 key，picture 槽第一帧就不是空的 */
+      flowKey: steps[0]?.key ?? '',
+    })
     return new Promise<void>((resolve) => {
       this.data.scratch.flowResolve?.()
       this.data.scratch.flowResolve = resolve
@@ -789,6 +797,12 @@ Page({
   /** 最后一步点完：只 resolve，不在这里隐藏（等 browsing setData 后再收） */
   onFlowDone(): void {
     this.finishConfirmFlow(false)
+  },
+
+  /** 步骤切换：把当前 key 记下来，picture 槽据此换图 */
+  onFlowChange(e: WechatMiniprogram.CustomEvent<{ key?: string }>): void {
+    const key = String(e.detail?.key ?? '')
+    if (key && key !== this.data.flowKey) this.setData({ flowKey: key })
   },
 
   /**

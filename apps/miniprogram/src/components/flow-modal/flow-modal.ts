@@ -1,20 +1,27 @@
 /**
- * ⭐ 全屏串行提示（受控）：1-N 个「图片/图标 + 标题 + 可选内容」步骤，每一步可带自己的 theme。
+ * ⭐ 全屏串行提示（受控）：1-N 个步骤，每一步可带自己的 theme 与图区动画。
  *
  * steps 的完整形状与默认值见 `flow-modal-steps.ts`（唯一一处定义，别在这里再抄一份）：
- *   `{ key, title, content, theme: { bg, fg, image }, confirm: { text }, sound, picture }`
+ *   `{ key, title, content, theme: { bg, fg, image }, confirm: { text }, sound,
+ *      animation, animationMs, picture }`
+ *
+ * ⭐⭐ **图区默认是插槽**：不传 `picture` 的步骤，组件画 `<slot name="picture">` ——
+ *    页面可以放图片 / GIF / SVG，也可以放一段自己写的动画（连战那团火焰）。
+ *    页面靠 `bind:change` 回传的 `key` 在槽里切换每一步的图（见 flow-modal-steps.ts 的说明）。
  *
  * 交互（用户 2026-12-13 定）：
  *   · 每一步有自己的配色 / 背景图；**s1 → s2 是过渡**（底色、字色 420ms，背景图交叉淡入淡出）
- *   · 图片按自己的动画（默认 `animate-flow-pop` 的 scale 放大）进场；
- *     **确认按钮等这段动画播完才淡入**，所以「图先出现、按钮后出现」
+ *   · 图区按 `animation`（默认 `animate-flow-pop` 的 scale 放大）进场；
+ *     **确认按钮等 `animationMs` 播完才淡入**，所以「图先出现、按钮后出现」
  *   · 最后一步点确认后 emit('done')；被中断（切后台 / 跳走 / 销毁）emit('interrupt')
  *   · 每一步点确认都 emit('confirm', { key, index, last }) ——
  *     `confirm.callback` 不能写成函数（过 WXML 数据层会被序列化掉），页面用它按 key 分发
- *   · 默认 slot 在内容下方；`picture.type === 'slot'` 时另有 `name="picture"` 槽位
+ *   · 默认 slot 在内容下方（与 picture 槽是两回事）
  *
  * ⚠️ 组件**必须常驻**（页面不要 `wx:if`）：它是靠 `show` 做 280ms 出场/收起的，
  *    摘掉节点就没有收起动画，也拿不到 interrupt。
+ * ⚠️ 不用 `virtualHost`：这个组件没有排版上的需要（根节点就是 fixed），
+ *    没必要拿「虚拟节点 + 具名插槽」去赌基础库的兼容性 —— 默认宿主最稳。
  */
 import { getNavMetrics } from '../../lib/nav'
 import { playSound } from '../../lib/audio/play'
@@ -50,7 +57,6 @@ const priv = (ctx: unknown): Internals => {
 
 Component({
   options: {
-    virtualHost: true,
     /** ⚠️ 不声明它，模板里**只认第一个 `<slot>`** —— picture 槽位会静默不渲染 */
     multipleSlots: true,
   },
@@ -147,7 +153,7 @@ Component({
             p.confirmTimer = setTimeout(() => {
               p.confirmTimer = null
               this.setData({ showConfirm: true })
-            }, view.picture.animationMs)
+            }, view.animationMs)
             p.pruneTimer = setTimeout(() => {
               p.pruneTimer = null
               this.setData({ bgLayers: pruneBgLayers(this.data.bgLayers) })

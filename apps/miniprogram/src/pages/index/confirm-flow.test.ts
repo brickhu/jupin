@@ -25,7 +25,7 @@ describe('确认结果的全屏串行弹窗', () => {
   })
 
   it('⭐ 有饼干才进全屏流程；未破前高直接 resolve', () => {
-    expect(flow).toContain("'/assets/fire.svg'")
+    expect(PAGE_WXML).toContain('/assets/fire.svg')
     expect(flow).toContain("'/assets/cookie.svg'")
     expect(flow).toContain('if (!gotCookie) return Promise.resolve()')
     expect(flow).toContain('if (streakChanged && streak)')
@@ -59,9 +59,9 @@ describe('确认结果的全屏串行弹窗', () => {
     expect(FLOW_STEPS).toContain('sound?: string')
     expect(FLOW_TS).toContain('playSound')
     expect(FLOW_TS).toContain('showStep')
-    expect(FLOW_STEPS).toContain('DEFAULT_PICTURE_ANIMATION')
+    expect(FLOW_STEPS).toContain('DEFAULT_ANIMATION')
     expect(FLOW_STEPS).toContain("'animate-flow-pop'")
-    expect(FLOW_WXML).toContain('current.picture.animation')
+    expect(FLOW_WXML).toContain('current.animation')
     expect(FLOW_WXML).toContain('opacity-0 scale-50')
     expect(PAGE).toContain("sound: '/assets/beep.wav'")
     expect(PAGE).toContain("sound: '/assets/ding.wav'")
@@ -73,6 +73,15 @@ describe('确认结果的全屏串行弹窗', () => {
     expect(PAGE).toContain("key: 'cookie'")
     expect(FLOW_WXML).toContain('background-color:{{current.theme.bg}}')
     expect(FLOW_WXML).toContain('color:{{current.theme.fg}}')
+  })
+
+  it('⭐⭐ 连战那步走 picture 插槽：火焰在页面里，按 flowKey 切换', () => {
+    expect(PAGE_WXML).toContain('slot="picture"')
+    expect(PAGE_WXML).toContain('bind:change="onFlowChange"')
+    expect(PAGE).toContain('flowKey')
+    expect(PAGE).toContain('onFlowChange')
+    /** 插槽那步不再传 picture —— 传了就永远画 data 图，插槽废掉 */
+    expect(flow).not.toContain("picture: { src: '/assets/fire.svg' }")
   })
 
   it('⭐ 中断也要收口：直接落账 + resolve', () => {

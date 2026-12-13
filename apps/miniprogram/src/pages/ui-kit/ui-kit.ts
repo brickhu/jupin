@@ -4,15 +4,17 @@
  * ⚠️ 这是**开发用的展示页**，不是业务页：数据全在本地、不发任何请求、不写任何状态。
  *    它的价值是"改完组件样式，一屏看全部组合"，省掉在业务页里翻十个场景的功夫。
  *
- * ⚠️ 页面上**没有任何按钮会真的做事** —— onPress 只 console.log 一下，
+ * ⚠️ 页面上**除了打开演示浮层，没有任何按钮会真的做事** —— onPress 只 console.log 一下，
  *    免得"点了个假按钮没反应"被当成 bug。
  *
- * 现有两节：`ui-button`（四维度矩阵）· `ui-dialog`（两条位置 × 三个槽位的五种形态）。
+ * 现有三节：`ui-button`（四维度矩阵）· `ui-dialog`（两条位置 × 三个槽位的五种形态）·
+ * `flow-modal`（主题过渡 / 图区插槽 / 确认按钮等动画的时序）。
  */
 
 import { themeFromHash } from '@jushuo/shared'
 
 import { navPadTop } from '../../lib/nav'
+import type { FlowStep } from '../../components/flow-modal/flow-modal-steps'
 
 const VARIANTS = ['fill', 'outline', 'ghost', 'glass'] as const
 
@@ -81,6 +83,50 @@ function dialogCase(key: string): DialogCase {
   }
 }
 
+/**
+ * ⭐ flow-modal 的演示步骤 —— 和首页 confirm 流程同一种写法，但**不依赖任何业务数据**。
+ *
+ * ⚠️ 两步都不传 `picture` ⇒ 图区走页面里的 `slot="picture"`（按 `flowKey` 换图）；
+ *    想验证「图片简写」就把某一步改成 `picture: { src: '/assets/cookie.svg' }`。
+ * ⚠️ `slow` 只改 `animationMs`：图区动画照样是 420ms 的 flow-pop，但按钮要等 2s ——
+ *    这是唯一能一眼看出「按钮在等动画」的演示（真火焰动画多长就写多长）。
+ */
+function flowSteps(slow: boolean): FlowStep[] {
+  return [
+    {
+      key: 'streak',
+      title: '连战 3 天',
+      content: '连续战斗，继续保持',
+      theme: { bg: 'var(--colors-primary)', fg: 'var(--colors-primary-on)' },
+      sound: '/assets/beep.wav',
+      /** slow 演示：按钮等 2s 才淡入（不改动画本身，专测时序） */
+      ...(slow ? { animationMs: 2000 } : {}),
+    },
+    cookieStep(),
+  ]
+}
+
+function cookieStep(): FlowStep {
+  return {
+    key: 'cookie',
+    title: '+3 块饼干',
+    content: '饼干可以补充能量及连战天数',
+    sound: '/assets/ding.wav',
+  }
+}
+
+/** 三种演示形态：两步 / 两步但按钮慢 / 单步（验证最后一步的 done） */
+function flowCase(key: string): FlowStep[] {
+  switch (key) {
+    case 'slow':
+      return flowSteps(true)
+    case 'one':
+      return [cookieStep()]
+    default:
+      return flowSteps(false)
+  }
+}
+
 Page({
   data: {
     variants: VARIANTS,
@@ -108,6 +154,14 @@ Page({
     dlgClosable: true,
     /** 这一次演示"在演什么" —— 画在 main 槽里，免得看的人分不清点的是哪一种 */
     dlgNote: '',
+
+    /**
+     * ⭐ flow-modal 演示 —— 和 ui-dialog 一样全部由页面持有（受控）。
+     * `flowKey` 是当前步的 key：picture 槽只有一份 WXML，靠它切换这一步该显示哪张图。
+     */
+    flowShow: false,
+    flowSteps: [] as FlowStep[],
+    flowKey: '',
   },
 
   onLoad() {
@@ -149,5 +203,39 @@ Page({
   onDialogClose() {
     this.setData({ dlgShow: false })
   },
-})
 
+  /** ⭐ 打开 flow-modal 演示：形态由 data-case 决定 */
+  onOpenFlow(e: WechatMiniprogram.BaseEvent) {
+    const key = String((e.currentTarget.dataset as { case?: unknown }).case ?? '')
+    const steps = flowCase(key)
+    this.setData({
+      flowShow: true,
+      flowSteps: steps,
+      /** 先对上第一步的 key —— 否则 picture 槽第一帧是空的 */
+      flowKey: steps[0]?.key ?? '',
+    })
+  },
+
+  /** 步骤切换：记下 key，让 picture 槽换图 */
+  onFlowChange(e: WechatMiniprogram.CustomEvent<{ key?: string }>) {
+    const key = String(e.detail?.key ?? '')
+    if (key) this.setData({ flowKey: key })
+  },
+
+  /** 每一步点确认都会抛一次；这里只打印（演示页不做业务） */
+  onFlowConfirm(e: WechatMiniprogram.CustomEvent) {
+    console.log('[ui-kit] flow confirm', e.detail)
+  },
+
+  /** 最后一步点完：组件不自己关，由页面收 */
+  onFlowDone() {
+    console.log('[ui-kit] flow done')
+    this.setData({ flowShow: false })
+  },
+
+  /** 切后台 / 跳走 / 销毁：和业务页一样收口 */
+  onFlowInterrupt() {
+    console.log('[ui-kit] flow interrupt')
+    this.setData({ flowShow: false })
+  },
+})

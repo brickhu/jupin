@@ -85,7 +85,14 @@
   <!-- ⭐ 确认结果的全屏串行提示：1-N 步，用户点完最后一步才回 browsing。
        每一步的形状（theme / picture / confirm）见 components/flow-modal/flow-modal-steps.ts；
        要按步回调就补 bind:confirm 绑定，用事件里的 key 分发（函数传不进 steps） -->
-  <flow-modal show="{{flowVisible}}" steps="{{flowSteps}}" bind:done="onFlowDone" bind:interrupt="onFlowInterrupt" />
+  <flow-modal show="{{flowVisible}}" steps="{{flowSteps}}"
+              bind:change="onFlowChange" bind:done="onFlowDone" bind:interrupt="onFlowInterrupt">
+    <!-- ⭐ picture 插槽：连战那团火。想做成「点燃」动画就换成自己的 WXML / 动画类，
+         并把这一步的 animation / animationMs 改成动画实际用的值（按钮会等它播完才出现） -->
+    <view slot="picture" class="w-[240rpx] h-[240rpx] flex items-center justify-center">
+      <image class="w-full h-full" src="/assets/fire.svg" mode="aspectFit" />
+    </view>
+  </flow-modal>
 
   <category-sheet show="{{categorySheetVisible}}" category="{{category}}" safe-bottom="{{safeBottom}}"
                    bind:close="onCategorySheetClose" bind:pick="onPickCategory"

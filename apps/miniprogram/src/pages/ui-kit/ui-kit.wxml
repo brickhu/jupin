@@ -155,4 +155,38 @@
     </view>
   </ui-dialog>
 
+  <!-- ═══ 10. flow-modal ═══ -->
+  <view class="text-40rpx text-page-on font-medium mt-md mb-xs">flow-modal</view>
+  <view class="text-24rpx text-page-on/50 mb-lg">
+    每步 theme 过渡 · 图区是 picture 插槽（图 / GIF / SVG / 自己写的动画）· 确认按钮等图区动画播完才淡入
+  </view>
+
+  <view class="card p-[24rpx] mb-lg">
+    <view class="flex flex-wrap gap-sm">
+      <ui-button size="md" roundness="full" data-case="two" bind:press="onOpenFlow">两步（主题过渡 + 插槽）</ui-button>
+      <ui-button variant="outline" size="md" roundness="full" data-case="slow" bind:press="onOpenFlow">慢一点（按钮等 2s）</ui-button>
+      <ui-button variant="ghost" size="md" roundness="full" data-case="one" bind:press="onOpenFlow">单步（只剩饼干）</ui-button>
+    </view>
+    <view class="text-22rpx text-page-on/50 mt-[24rpx]">
+      连战那步整屏品牌主色、饼干回默认页面色 —— 这就是 s1→s2 的主题过渡。
+      图区是 slot="picture"：连战显示火焰（想换点燃动画就改这一段），饼干显示饼干。
+      「慢一点」只把 animationMs 拉到 2000ms，用来看清「图先出现、按钮后出现」。
+    </view>
+  </view>
+
+  <!--
+    ⭐ 演示用的**那一个** flow-modal：三个按钮共用，换的只是 steps。
+    ⚠️ 必须常驻（不要 wx:if）：它靠 show 做出场/收起，摘掉节点就没有收起动画、也收不到 interrupt。
+    ⚠️ picture 槽只有一份 WXML ⇒ 靠 flowKey（bind:change 回传）切换每一步的图。
+  -->
+  <flow-modal show="{{flowShow}}" steps="{{flowSteps}}"
+              bind:change="onFlowChange" bind:confirm="onFlowConfirm"
+              bind:done="onFlowDone" bind:interrupt="onFlowInterrupt">
+    <view slot="picture" class="w-[240rpx] h-[240rpx] flex items-center justify-center">
+      <!-- 连战：火焰（这里就是放「点燃」动画的地方，现在先用静态 SVG 占位） -->
+      <image wx:if="{{flowKey === 'streak'}}" class="w-full h-full" src="/assets/fire.svg" mode="aspectFit" />
+      <image wx:else class="w-full h-full" src="/assets/cookie.svg" mode="aspectFit" />
+    </view>
+  </flow-modal>
+
 </view>

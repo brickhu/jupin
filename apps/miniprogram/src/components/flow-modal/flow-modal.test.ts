@@ -3,11 +3,11 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 import {
+  DEFAULT_ANIM_MS,
+  DEFAULT_ANIMATION,
   DEFAULT_CONFIRM_TEXT,
-  DEFAULT_PICTURE_ANIMATION,
   DEFAULT_THEME_BG,
   DEFAULT_THEME_FG,
-  PICTURE_ANIM_MS,
   THEME_MS,
   emptyFlowStepView,
   flowStepWarnings,
@@ -29,6 +29,14 @@ const TS = stripTs(read('flow-modal.ts'))
 const STEPS = stripTs(read('flow-modal-steps.ts'))
 const JSON_SRC = JSON.parse(read('flow-modal.json')) as Record<string, unknown>
 
+/** ui-kit 的演示入口 —— 组件效果的主验收页 */
+const KIT_DIR = fileURLToPath(new URL('../../pages/ui-kit/', import.meta.url))
+const KIT_WXML = stripHtml(readFileSync(KIT_DIR + 'ui-kit.wxml', 'utf-8'))
+const KIT_TS = stripTs(readFileSync(KIT_DIR + 'ui-kit.ts', 'utf-8'))
+const KIT_JSON = JSON.parse(readFileSync(KIT_DIR + 'ui-kit.json', 'utf-8')) as {
+  usingComponents: Record<string, string>
+}
+
 const layer = (src: string, on: boolean, key = src): FlowBgLayer => ({ key, src, on })
 
 /**
@@ -36,26 +44,26 @@ const layer = (src: string, on: boolean, key = src): FlowBgLayer => ({ key, src,
  *
  * ⚠️ 这些错全都**不报错**，只是画错 / 静默失效：
  *    · 主题过渡写成硬切 ⇒ 两步之间"啪"地换色
- *    · 确认按钮不等图片动画 ⇒ 图和按钮同时出现（用户 2026-12-13 明确要"图先、按钮后"）
+ *    · 确认按钮不等图区动画 ⇒ 图和按钮同时出现（用户 2026-12-13 明确要"图先、按钮后"）
  *    · 背景图用 background-image ⇒ 本地 assets 读不到，而且根本不能 transition
  *    · 少了 multipleSlots ⇒ `picture` 槽位静默不渲染
  *    · confirm.callback 当函数传 ⇒ 过 WXML 数据层被序列化掉，永远不执行
+ *    · picture 槽只有一份 WXML ⇒ 不按 key 切换就会每步都显示同一张图
  */
 describe('flow-modal 的步骤归一化', () => {
-  it('⭐ 只给 title + picture 也能跑：key / theme / confirm / animation 全有默认值', () => {
-    const v = normalizeFlowStep({ title: '连战3天', picture: '/assets/fire.svg' }, 0)
+  it('⭐ 只给 title 也能跑：picture 默认是插槽，动画默认 flow-pop / 420ms', () => {
+    const v = normalizeFlowStep({ title: '连战3天' }, 0)
     expect(v.key).toBe('step-1')
     expect(v.theme).toEqual({ bg: DEFAULT_THEME_BG, fg: DEFAULT_THEME_FG, image: '' })
     expect(v.confirmText).toBe(DEFAULT_CONFIRM_TEXT)
-    expect(v.picture.type).toBe('image')
-    expect(v.picture.src).toBe('/assets/fire.svg')
-    expect(v.picture.mode).toBe('aspectFit')
-    expect(v.picture.animation).toBe(DEFAULT_PICTURE_ANIMATION)
-    expect(v.picture.animationMs).toBe(PICTURE_ANIM_MS)
+    expect(v.animation).toBe(DEFAULT_ANIMATION)
+    expect(v.animationMs).toBe(DEFAULT_ANIM_MS)
+    /** 没传 picture ⇒ 图区让页面填（slot） */
+    expect(v.picture.type).toBe('slot')
   })
 
   it('⭐ theme 三个别名都认（image / backgroundImage / background-image）', () => {
-    const base = { title: 't', picture: 'a.png' }
+    const base = { title: 't' }
     expect(normalizeFlowStep({ ...base, theme: { image: '/bg.png' } }).theme.image).toBe('/bg.png')
     expect(normalizeFlowStep({ ...base, theme: { backgroundImage: '/bg2.png' } }).theme.image).toBe(
       '/bg2.png',
@@ -66,7 +74,9 @@ describe('flow-modal 的步骤归一化', () => {
     expect(normalizeFlowStep({ ...base, theme: { bg: '  #ff00ff  ' } }).theme.bg).toBe('#ff00ff')
   })
 
-  it('⭐ picture 的三种形态：image / icon / slot', () => {
+  it('⭐ picture 的三种形态：没传 = slot，字符串 / 对象 = image / icon', () => {
+    expect(normalizePicture(undefined)).toMatchObject({ type: 'slot', src: '' })
+    expect(normalizePicture({})).toMatchObject({ type: 'slot' })
     expect(normalizePicture('/a.png')).toMatchObject({ type: 'image', src: '/a.png' })
     expect(normalizePicture({ icon: 'local:fire', color: '#f00' })).toMatchObject({
       type: 'icon',
@@ -77,18 +87,20 @@ describe('flow-modal 的步骤归一化', () => {
     expect(normalizePicture({ src: '/a.gif', mode: 'aspectFill' }).mode).toBe('aspectFill')
   })
 
-  it('⭐ 动画：默认 flow-pop；none = 不播也不等；animationMs 钳在 0–10000', () => {
-    expect(normalizePicture({ src: '/a.png' }).animation).toBe(DEFAULT_PICTURE_ANIMATION)
-    expect(normalizePicture({ src: '/a.png', animation: 'none' })).toMatchObject({
+  it('⭐ 动画在**步骤**上：默认 flow-pop；none = 不播也不等；animationMs 钳在 0–10000', () => {
+    expect(normalizeFlowStep({ title: 't' }).animation).toBe(DEFAULT_ANIMATION)
+    expect(normalizeFlowStep({ title: 't', animation: 'none' })).toMatchObject({
       animation: '',
       animationMs: 0,
     })
-    expect(normalizePicture({ src: '/a.png', animationMs: -5 }).animationMs).toBe(0)
-    expect(normalizePicture({ src: '/a.png', animationMs: 99999 }).animationMs).toBe(10000)
-    expect(normalizePicture({ src: '/a.png', animationMs: 1200 }).animationMs).toBe(1200)
-    /** 字符串不是数字：落回默认，不要 NaN */
-    expect(normalizePicture({ src: '/a.png', animationMs: '1200' as unknown as number }).animationMs).toBe(
-      PICTURE_ANIM_MS,
+    expect(normalizeFlowStep({ title: 't', animationMs: -5 }).animationMs).toBe(0)
+    expect(normalizeFlowStep({ title: 't', animationMs: 99999 }).animationMs).toBe(10000)
+    expect(normalizeFlowStep({ title: 't', animationMs: 1200 }).animationMs).toBe(1200)
+    expect(
+      normalizeFlowStep({ title: 't', animationMs: '1200' as unknown as number }).animationMs,
+    ).toBe(DEFAULT_ANIM_MS)
+    expect(normalizeFlowStep({ title: 't', animation: 'animate-flame-ignite' }).animation).toBe(
+      'animate-flame-ignite',
     )
   })
 
@@ -98,24 +110,30 @@ describe('flow-modal 的步骤归一化', () => {
 })
 
 describe('flow-modal 的必填项告警（缺了不会报错，只会画不出来）', () => {
-  it('缺 title / 缺 picture 都点名到第几步', () => {
+  it('缺 title 点名到第几步；**没传 picture 不告警**（走页面插槽）', () => {
     const w = flowStepWarnings([{ picture: '/a.png' }, { title: '只有标题' }])
     expect(w.some((x) => x.includes('第 1 步') && x.includes('title'))).toBe(true)
-    expect(w.some((x) => x.includes('第 2 步') && x.includes('picture'))).toBe(true)
+    expect(w.some((x) => x.includes('第 2 步') && x.includes('picture'))).toBe(false)
+    expect(w).toHaveLength(1)
   })
 
-  it('合法步骤不告警；slot 也算有 picture', () => {
+  it('传了 picture 但内容不完整才告警', () => {
+    expect(flowStepWarnings([{ title: 'a', picture: { type: 'image' } }]).join('')).toContain('src')
+    expect(flowStepWarnings([{ title: 'a', picture: { type: 'icon' } }]).join('')).toContain(
+      'icon 名',
+    )
+  })
+
+  it('⭐ 自定义 animation 没配 animationMs ⇒ 告警（按钮会提前淡入）', () => {
+    const w = flowStepWarnings([{ title: 'a', animation: 'animate-flame-ignite' }])
+    expect(w.join('')).toContain('animationMs')
     expect(
-      flowStepWarnings([
-        { title: 'a', picture: '/a.png' },
-        { title: 'b', picture: { icon: 'local:fire' } },
-        { title: 'c', picture: { type: 'slot' } },
-      ]),
+      flowStepWarnings([{ title: 'b', animation: 'animate-flame-ignite', animationMs: 1600 }]),
     ).toEqual([])
   })
 
   it('⭐ confirm.callback 写成函数 ⇒ 明确告警（WXML 数据层会把它丢掉）', () => {
-    const w = flowStepWarnings([{ title: 'a', picture: '/a.png', confirm: { callback: () => {} } }])
+    const w = flowStepWarnings([{ title: 'a', confirm: { callback: () => {} } }])
     expect(w.join('')).toContain('bind:confirm')
   })
 
@@ -164,8 +182,8 @@ describe('flow-modal 组件源码守门', () => {
     expect(WXML).not.toContain('background-image:')
   })
 
-  it('⭐ 确认按钮：图片动画播完才淡入，且不吃淡入前的点击', () => {
-    expect(TS).toContain('view.picture.animationMs')
+  it('⭐ 确认按钮：图区动画（或页面自己的动画）播完才淡入，且不吃淡入前的点击', () => {
+    expect(TS).toContain('view.animationMs')
     expect(TS).toContain('setData({ showConfirm: true })')
     expect(WXML).toContain("{{showConfirm ? 'opacity-100' : 'opacity-0 pointer-events-none'}}")
     expect(TS).toContain('if (!this.data.showConfirm) return')
@@ -183,18 +201,40 @@ describe('flow-modal 组件源码守门', () => {
     expect(TS).not.toContain('callback(')
   })
 
-  it('⭐ 三个槽位 / 常驻 / 主题过渡时清理定时器', () => {
+  it('⭐⭐ 图区默认是插槽：picture 没配 / type=slot 都落到 <slot name="picture">', () => {
     expect(TS).toContain('multipleSlots: true')
     expect(WXML).toContain('name="picture"')
+    expect(WXML).toContain('wx:else')
     expect(WXML).toContain('<slot />')
-    expect(TS).toContain('this.clearTimers()')
-    expect(TS).toContain('pruneBgLayers')
+    /** virtualHost + 具名插槽在部分基础库上有兼容限制 —— 这个组件不需要它 */
+    expect(TS).not.toContain('virtualHost')
     expect(JSON_SRC.styleIsolation).toBe('apply-shared')
   })
 
-  it('慢动画也能等到：animationMs 一路传到 setTimeout，而不是写死 420', () => {
-    expect(TS).toContain('view.picture.animationMs')
-    expect(TS).toContain('p.confirmTimer = setTimeout(')
-    expect(STEPS).toContain('MAX_ANIM_MS')
+  it('步骤切换会重启动画 / 清定时器 / 摘掉淡出的背景层', () => {
+    expect(TS).toContain('this.clearTimers()')
+    expect(TS).toContain('pruneBgLayers')
+    expect(TS).toContain('planBgLayers')
+  })
+})
+
+describe('ui-kit 的 flow-modal 效果测试入口', () => {
+  it('⭐ 组件已注册；三个按钮分别演示 两步 / 按钮慢 / 单步', () => {
+    expect(KIT_JSON.usingComponents['flow-modal']).toBe('/components/flow-modal/flow-modal')
+    expect(KIT_WXML).toContain('<flow-modal')
+    for (const c of ['two', 'slow', 'one']) {
+      expect(KIT_WXML, c).toContain(`data-case="${c}"`)
+    }
+    expect(KIT_TS).toContain('function flowCase(')
+    expect(KIT_TS).toContain('animationMs: 2000')
+  })
+
+  it('⭐ 演示页也走 picture 插槽，并按 flowKey 切图（一份 WXML 服务多步）', () => {
+    expect(KIT_WXML).toContain('slot="picture"')
+    expect(KIT_WXML).toContain("{{flowKey === 'streak'}}")
+    expect(KIT_WXML).toContain('bind:change="onFlowChange"')
+    expect(KIT_TS).toContain('flowKey')
+    expect(KIT_TS).toContain('onFlowDone')
+    expect(KIT_TS).toContain('flowShow: false')
   })
 })
