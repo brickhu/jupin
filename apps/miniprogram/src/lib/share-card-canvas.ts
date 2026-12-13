@@ -37,7 +37,8 @@ const TRANS_LH = 34
 const FOOTER_FONT = 24
 const FOOTER_LH = 32
 const QR_SIZE = 128
-const UNDERLINE_H = 3
+const UNDERLINE_DOT_R = 1.5
+const UNDERLINE_DOT_GAP = 6
 /** 底部三行文案前的小标记（用户稿子里的反斜杠） */
 const FOOTER_MARK = '\\ '
 /** 英文文案区顶部 = 头像底部 + 48px */
@@ -433,8 +434,14 @@ export function drawShareCard(
       ctx.fillStyle = model.fg
       ctx.fillText(item.token.text, x, lineY)
       if (item.token.underline) {
+        /** 点状下划线：每个词下面一排小圆点（用户 2026-12-13：下划线用 dot） */
         ctx.fillStyle = item.token.color
-        ctx.fillRect(x, lineY + sentenceSize + 2, item.width, UNDERLINE_H)
+        const dotY = lineY + sentenceSize + 4
+        for (let dx = UNDERLINE_DOT_R; dx < item.width - UNDERLINE_DOT_R; dx += UNDERLINE_DOT_GAP) {
+          ctx.beginPath()
+          ctx.arc(x + dx, dotY, UNDERLINE_DOT_R, 0, Math.PI * 2)
+          ctx.fill()
+        }
       }
       x += item.width + space
     }

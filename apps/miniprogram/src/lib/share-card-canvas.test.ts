@@ -10,6 +10,8 @@ function fakeCtx() {
   const coverDraws: { alpha: number; x: number; y: number; w: number; h: number }[] = []
   const strokes: { alpha: number; color: string }[] = []
   const gradients: { offset: number; color: string }[][] = []
+  const dots: { x: number; y: number; r: number; color: string }[] = []
+  let lastArc: { x: number; y: number; r: number } | null = null
   const ctx = {
     font: '',
     fillStyle: '#000',
@@ -30,9 +32,13 @@ function fakeCtx() {
     lineTo: vi.fn(),
     arcTo: vi.fn(),
     strokeRect: vi.fn(),
-    arc: vi.fn(),
+    arc: vi.fn((x: number, y: number, r: number) => {
+      lastArc = { x, y, r }
+    }),
     clip: vi.fn(),
-    fill: vi.fn(),
+    fill: vi.fn(() => {
+      if (lastArc) dots.push({ ...lastArc, color: String(ctx.fillStyle) })
+    }),
     stroke: vi.fn(() => {
       strokes.push({ alpha: ctx.globalAlpha, color: String(ctx.strokeStyle) })
     }),
@@ -55,7 +61,7 @@ function fakeCtx() {
       }
     }),
   }
-  return { ctx: ctx as unknown as ShareCanvasContext, fills, texts, draws, coverDraws, strokes, gradients }
+  return { ctx: ctx as unknown as ShareCanvasContext, fills, texts, draws, coverDraws, strokes, gradients, dots }
 }
 
 const MODEL: ShareCardModel = {
@@ -87,7 +93,7 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     expect(SHARE_CARD_SCALE).toBe(2)
   })
   it('⭐ 固定底色 / 文字色；逐词四档色；封面 15% 叠底', () => {
-    const { ctx, fills, texts, coverDraws } = fakeCtx()
+    const { ctx, fills, texts, coverDraws, dots } = fakeCtx()
     drawShareCard(ctx, MODEL, { avatar: null, qr: null, cover: null })
     expect(fills[0]).toMatchObject({ w: SHARE_CARD_W, h: SHARE_CARD_H, color: '#F1F1F1' })
     expect(texts.find((t) => t.text === '的听读挑战')?.color).toBe('#290E2A')
@@ -96,10 +102,11 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     expect(texts.find((t) => t.text === 'makes')?.color).toBe('#290E2A')
     expect(texts.find((t) => t.text === 'difficulties')?.color).toBe('#290E2A')
     expect(texts.find((t) => t.text === 'opportunities')?.color).toBe('#290E2A')
-    expect(fills.some((f) => f.color === '#FF4C4C' && f.h === 3)).toBe(true)
-    expect(fills.some((f) => f.color === '#FBCA58' && f.h === 3)).toBe(true)
-    expect(fills.some((f) => f.color === '#21B99B' && f.h === 3)).toBe(true)
-    expect(fills.some((f) => f.color === '#171217' && f.h === 3)).toBe(true)
+    expect(dots.some((d) => d.color === '#FF4C4C')).toBe(true)
+    expect(dots.some((d) => d.color === '#FBCA58')).toBe(true)
+    expect(dots.some((d) => d.color === '#21B99B')).toBe(true)
+    expect(dots.some((d) => d.color === '#171217')).toBe(true)
+    expect(dots.every((d) => d.r === 1.5)).toBe(true)
     expect(texts.find((t) => t.text === '89')?.color).toBe('#21B99B')
     expect(texts.some((t) => t.text === '悲观的人把机会弄成困难。')).toBe(true)
     expect(texts.some((t) => t.text === '小程序码')).toBe(true)
