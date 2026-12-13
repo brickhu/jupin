@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf-8')
 
-describe('Skyline 全屏层', () => {
+describe('全屏层布局', () => {
   it('⭐ 不用 inset:0 简写，改四边 longhand', () => {
     for (const p of ['sentence-cover/sentence-cover.wxml', 'flow-modal/flow-modal.wxml']) {
       const code = read(p)

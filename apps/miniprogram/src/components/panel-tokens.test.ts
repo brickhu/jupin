@@ -29,7 +29,7 @@ const read = (p: string) => strip(readFileSync(new URL(p, import.meta.url), 'utf
 const FILES = [
   'nav-bar/nav-bar.wxml',
   'user-sheet/user-sheet.wxml',
-  'bottom-sheet-skyline/bottom-sheet-skyline.wxml',
+  'bottom-sheet/bottom-sheet.wxml',
 ] as const
 const SRC = FILES.map((f) => ({ f, code: read(f) }))
 
@@ -39,11 +39,6 @@ describe('用户面板 / 导航栏：颜色全部走 token 原子类', () => {
       const bare = code.replace(/var\([^)]*\)/g, 'VAR')
       expect(bare, f + '：又出现了写死的 hex（深色下不会翻）').not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
     }
-  })
-
-  it('⭐ bottom-sheet 用 root-portal 脱离页面层叠（Skyline）', () => {
-    const sheet = SRC.find((x) => x.f === 'bottom-sheet-skyline/bottom-sheet-skyline.wxml')?.code ?? ''
-    expect(sheet).toContain('id="bs-root"')
   })
 
   it('⭐⭐ 必须真的用上 page / page.on（用户点名要的两个）', () => {
@@ -64,7 +59,7 @@ describe('用户面板 / 导航栏：颜色全部走 token 原子类', () => {
   it('⚠️ 用工具类的组件必须开 apply-shared（否则静默不生效）', () => {
     for (const p of [
       'nav-bar/nav-bar.json',
-      'bottom-sheet-skyline/bottom-sheet-skyline.json',
+      'bottom-sheet/bottom-sheet.json',
       'user-sheet/user-sheet.json',
     ]) {
       const raw = readFileSync(new URL(p, import.meta.url), 'utf-8')
