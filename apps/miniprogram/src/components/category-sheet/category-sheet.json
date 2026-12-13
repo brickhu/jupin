@@ -4,5 +4,6 @@
     "bottom-sheet": "/components/bottom-sheet/bottom-sheet",
     "ui-icon": "/components/ui-icon/ui-icon",
     "menus": "/components/menus/menus"
-  }
+  },
+  "styleIsolation": "apply-shared"
 }
