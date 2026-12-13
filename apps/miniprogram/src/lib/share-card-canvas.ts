@@ -436,7 +436,7 @@ export function drawShareCard(
       if (item.token.underline) {
         /** 点状下划线：每个词下面一排小圆点（用户 2026-12-13：下划线用 dot） */
         ctx.fillStyle = item.token.color
-        const dotY = lineY + sentenceSize + 4
+        const dotY = lineY + sentenceSize - 4
         for (let dx = UNDERLINE_DOT_R; dx < item.width - UNDERLINE_DOT_R; dx += UNDERLINE_DOT_GAP) {
           ctx.beginPath()
           ctx.arc(x + dx, dotY, UNDERLINE_DOT_R, 0, Math.PI * 2)
