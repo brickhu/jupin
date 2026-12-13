@@ -131,7 +131,7 @@
     </view>
   </view>
 
-  <bottom-sheet show="{{sheetKind === 'category'}}" max-height="92vh" bind:close="onDrawerClose">
+  <bottom-sheet show="{{sheetKind === 'category'}}" height="92vh" bind:close="onDrawerClose">
 <category-panel category="{{category}}" safe-bottom="{{demoSafeBottom}}"
                      bind:pick="onPickCategory" bind:search="onSearchShort" bind:menu="onTapItem" />
   </bottom-sheet>
