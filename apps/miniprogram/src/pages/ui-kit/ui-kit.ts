@@ -93,7 +93,7 @@ function flameStep(): FlowStep {
     key: 'streak',
     title: '连战 3 天',
     content: '连续战斗，继续保持',
-    theme: { bg: 'var(--colors-primary)', fg: 'var(--colors-primary-on)' },
+    theme: { bg: '#4177C9', fg: '#ffffff' },
     scene: 'flame',
   }
 }
@@ -101,8 +101,9 @@ function flameStep(): FlowStep {
 function cookieStep(): FlowStep {
   return {
     key: 'cookie',
-    title: '+3 块饼干',
+    title: '饼干+3',
     content: '饼干可以补充能量及连战天数',
+    theme: { bg: '#8C7663', fg: '#ffffff' },
     scene: 'cookie',
   }
 }

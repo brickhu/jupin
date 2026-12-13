@@ -765,17 +765,18 @@ Page({
         key: 'streak',
         title: '连战' + Math.max(1, streak.streakDays) + '天',
         content: '连续战斗，继续保持',
-        /** ⭐ 主题色（不传就是默认页面配色）：连战这一步整屏品牌主色 */
-        theme: { bg: 'var(--colors-primary)', fg: 'var(--colors-primary-on)' },
+        /** ⭐ 连战整屏蓝底白字 */
+        theme: { bg: '#4177C9', fg: '#ffffff' },
         /** ⭐ Canvas 场景：绘制 + 火柴音效 + 时长（1060ms）都在 canvas-stage/scenes.ts 里 */
         scene: 'flame',
       })
     }
     steps.push({
       key: 'cookie',
-      title: '+' + res.claimed + '块饼干',
+      title: '饼干+' + res.claimed,
       content: '饼干可以补充能量及连战天数',
-      /** 饼干也是 canvas 场景：弹出 + 碎屑 + 220ms 的叮，时长 780ms */
+      /** ⭐ 饼干整屏棕底白字；场景：弹出 + 碎屑 + 220ms 的落桌声，时长 780ms */
+      theme: { bg: '#8C7663', fg: '#ffffff' },
       scene: 'cookie',
     })
     this.data.scratch.pendingConfirm = res

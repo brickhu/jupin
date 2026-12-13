@@ -55,7 +55,7 @@ export function drawCookie(
   const k = (Math.min(bodyBox, w, h) / 24) * 0.84
   const cx = w / 2
   const cy = h / 2
-  /** 光场半径跟着画布走（100vw 光场时铺满顶部） */
+  /** 白闪半径跟着画布走（100vw 光场时铺满顶部） */
   const field = Math.min(w, h) * 0.46
 
   const popP = clamp01(t / 0.72)
@@ -64,17 +64,6 @@ export function drawCookie(
   const bobAge = t - 0.74
   const bob = bobAge > 0 ? 1 + 0.012 * Math.sin(2 * Math.PI * 0.8 * bobAge) : 1
   const bobRot = bobAge > 0 ? 0.02 * Math.sin(2 * Math.PI * 0.6 * bobAge) : 0
-
-  /** 金色光晕 */
-  ctx.save()
-  ctx.globalCompositeOperation = 'lighter'
-  const glowPulse = 0.5 + 0.5 * Math.sin(2 * Math.PI * 0.55 * t)
-  const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, field)
-  glow.addColorStop(0, `rgba(255,196,92,${(0.3 + 0.14 * glowPulse).toFixed(3)})`)
-  glow.addColorStop(1, 'rgba(255,170,40,0)')
-  ctx.fillStyle = glow
-  ctx.fillRect(0, 0, w, h)
-  ctx.restore()
 
   /** 冲击波（90ms 起） */
   if (t >= 0.09 && t <= 0.73) {
@@ -132,7 +121,7 @@ export function drawCookie(
   }
   ctx.restore()
 
-  /** 白闪（210ms 起，中心透明的暖金光晕） */
+  /** 白闪（210ms 起，中心透明的暖金闪光） */
   if (t >= 0.21 && t <= 0.55) {
     const p = clamp01((t - 0.21) / 0.32)
     const a = (1 - p) * 0.45
