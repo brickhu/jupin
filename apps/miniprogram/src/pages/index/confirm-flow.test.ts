@@ -25,17 +25,23 @@ describe('确认结果的全屏串行弹窗', () => {
     expect(FLOW_WXML).toContain("opacity-0 translate-y-full")
   })
 
-  it('⭐ 有饼干才进全屏流程；未破前高直接 resolve', () => {
+  it('⭐ 饼干 / 连战两种奖励独立：饼干看 claimed，连战看今日首次', () => {
     expect(flow).toContain("scene: 'flame'")
     expect(flow).toContain("scene: 'cookie'")
     expect(flow).toContain("key: 'cookie'")
-    expect(flow).toContain('if (!gotCookie) return Promise.resolve()')
-    expect(flow).toContain('if (streakChanged && streak)')
+    expect(flow).toContain('const firstToday = !!streak && !this.data.streakDone')
+    expect(flow).toContain('if (gotCookie) {')
+    expect(flow).toContain('if (firstToday && streak) {')
+    expect(flow).toContain('s.flowHadSteps = steps.length > 0')
+    expect(flow).toContain('if (steps.length === 0) return Promise.resolve()')
     expect(flow).toContain('flowSteps')
     expect(flow).toContain('res.streak as ClaimCookiesResponse')
+    /** 两步同时出现时：饼干在前、连战在后 */
+    expect(flow.indexOf("key: 'cookie'")).toBeLessThan(flow.indexOf("key: 'streak'"))
   })
 
-  it('⭐ 未破前高回 browsing 后只弹 toast', () => {
+  it('⭐ 没弹任何步骤时才提示未破前高', () => {
+    expect(PAGE).toContain('if (!gotCookie && !s.flowHadSteps)')
     expect(PAGE).toContain("this.toastThen('', '未破前高，继续加油！'")
   })
 

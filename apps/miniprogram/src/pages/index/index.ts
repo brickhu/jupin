@@ -62,6 +62,8 @@ function newScratch() {
     bootTimer: null as ReturnType<typeof setTimeout> | null,
     /** 正在走「确认 → browsing」：抑制 browsing 的自动连战 toast（本次由确认流程接管） */
     confirmFlow: false,
+    /** 这次确认是否真的弹了步骤（用于决定「未破前高」toast 是否还该出现） */
+    flowHadSteps: false,
     /** 全屏流程弹窗的 resolve（用户点完最后一步 / 中断时 resolve） */
     flowResolve: null as null | (() => void),
     /** 当前确认响应：中断时也要能立即落账 */
@@ -727,41 +729,58 @@ Page({
   /**
    * ⭐⭐ **确认成功后的落账顺序**（用户 2026-12-12 定）：
    *   ① browsing 的 setData 已完成（控制器保证）；
-   *   ② 饼干余额先落 store；
-   *   ③ 弹「+N块饼干」；
-   *   ④ toast 结束后再比对服务端 streak：不一致才 set 顶部并弹「连战N天」。
+   *   ② 饼干余额 / 连战由 applyConfirmResult 落 store；
+   *   ③ 需要时弹 1-2 个全屏步骤；最后一步点完才 resolve；
+   *   ④ 只有「饼干、连战都没弹」时才补一条「未破前高」toast。
    *
-   * ⚠️ 多个 toast **串行**：上一条的展示时间结束（timer）才触发下一条。
    * ⚠️ 不跳「最佳战绩」页 —— 确认后的反馈全部留在首页。
    */
   /**
-   * ⭐⭐ 确认结果的串行展示：1-N 个全屏步骤，用户逐步点「我知道了」。
-   *    · 连战有变化才插 fire 步骤；饼干步骤始终有
-   *    · 每一步可以有自己的 theme（底色 / 字色 / 背景图），**两步之间会过渡**
-   *      （连战用品牌主色、饼干回默认页面色 —— 这就是 s1→s2 的那次主题过渡）
+   * ⭐⭐ 确认结果的串行展示：1-2 个全屏步骤，用户逐步点「我知道了」。
+   *    · 饼干：本把真的发了饼干（新句 / 严格超越前高）⇒ 饼干 step
+   *    · 连战：今天首次参与 ⇒ 连战 step
+   *    · 两者都有时 饼干 → 连战；只有一种时就一步；都没有就直接 resolve
+   *    · 每一步可以有自己的 theme（底色 / 字色 / 背景图），**步骤之间会过渡**
+   *      （饼干浅黄 → 连战品牌蓝，或反过来只出现一步）
    *    · 两步都只写 canvas 场景名（flame / cookie）；
    *      绘制 + 音效 + 时长都在 canvas-stage/scenes.ts 里，步骤不再写动画/音效字段
    *    · 组件只在最后一步 emit done；resolve 后控制器才回 browsing
    *
    * ⚠️ `confirm.callback` 不能写成函数：steps 经 WXML 传给组件时会被 JSON 序列化，
    *    函数当场丢掉（不报错、不执行）。要按步回调就 `bind:confirm="onFlowConfirm"`，
-   *    在 handler 里按事件回传的 `key` 分发（现在两步都不需要回调，所以没绑）。
+   *    在 handler 里按事件回传的 `key` 分发（现在这些步骤都不需要回调，所以没绑）。
    */
   showConfirmFlow(res: ClaimCookiesResponse): Promise<void> {
+    const s = this.data.scratch
+    /**
+     * 两种奖励各自独立：
+     *   · 饼干：这一把真的发了饼干（服务端口径：新句或严格超越前高）
+     *   · 连战：今天**首次**参与（前端快照 streakDone 还是 false）
+     * 四种组合都要覆盖：
+     *   1. 未破前高 + 今日首次 ⇒ 只弹连战
+     *   2. 破前高/新句 + 今日首次 ⇒ 饼干 → 连战
+     *   3. 破前高/新句 + 今日非首次 ⇒ 只弹饼干
+     *   4. 未破前高 + 今日非首次 ⇒ 不弹流程，直接回 browsing
+     */
     const gotCookie = Number(res.claimed) > 0
     /**
      * ⚠️ 兼容还没升级的 dev 服务端：旧响应没有 streak。
      *    这时不显示连战步骤，稍后 refreshMe() 会拿到真实值。
      */
     const streak = res.streak as ClaimCookiesResponse['streak'] | undefined
-    /** ⭐ 未破前高：不弹全屏流程，直接回 browsing，由 applyConfirmResult 弹 toast */
-    if (!gotCookie) return Promise.resolve()
-    const beforeDays = this.data.streakDays
-    const beforeDone = this.data.streakDone
-    const streakChanged =
-      !!streak && (beforeDays !== streak.streakDays || beforeDone !== streak.readToday)
+    const firstToday = !!streak && !this.data.streakDone
     const steps: FlowStep[] = []
-    if (streakChanged && streak) {
+    if (gotCookie) {
+      steps.push({
+        key: 'cookie',
+        title: '饼干+' + res.claimed,
+        content: '饼干可以补充能量及连战天数',
+        /** ⭐ 饼干整屏浅黄底黑字；场景：弹出 + 碎屑 + 220ms 的落桌声，时长 780ms */
+        theme: { bg: '#FFF189', fg: '#000000' },
+        scene: 'cookie',
+      })
+    }
+    if (firstToday && streak) {
       steps.push({
         key: 'streak',
         title: '连战' + Math.max(1, streak.streakDays) + '天',
@@ -772,20 +791,14 @@ Page({
         scene: 'flame',
       })
     }
-    steps.push({
-      key: 'cookie',
-      title: '饼干+' + res.claimed,
-      content: '饼干可以补充能量及连战天数',
-      /** ⭐ 饼干整屏浅黄底黑字；场景：弹出 + 碎屑 + 220ms 的落桌声，时长 780ms */
-      theme: { bg: '#FFF189', fg: '#000000' },
-      scene: 'cookie',
-    })
-    this.data.scratch.pendingConfirm = res
-    this.data.scratch.confirmApplied = false
+    s.pendingConfirm = res
+    s.confirmApplied = false
+    s.flowHadSteps = steps.length > 0
+    if (steps.length === 0) return Promise.resolve()
     this.setData({ flowVisible: true, flowSteps: steps })
     return new Promise<void>((resolve) => {
-      this.data.scratch.flowResolve?.()
-      this.data.scratch.flowResolve = resolve
+      s.flowResolve?.()
+      s.flowResolve = resolve
     })
   },
 
@@ -837,8 +850,8 @@ Page({
     void refreshMe()
       .then(() => this.syncNav())
       .catch(() => {})
-    /** ⭐ 唯一剩下的 toast：未破前高；连战由 flow-modal 负责。 */
-    if (!gotCookie) this.toastThen('', '未破前高，继续加油！')
+    /** ⭐ 只有「饼干、连战都没弹」时才提示未破前高；弹过任一步骤就不再补 toast */
+    if (!gotCookie && !s.flowHadSteps) this.toastThen('', '未破前高，继续加油！')
   },
 
   /** 原生提示；不做排队，页面只表达“现在该提示什么”。 */
