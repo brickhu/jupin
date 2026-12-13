@@ -363,7 +363,8 @@ export function drawShareCard(
 
   const nameX = PAD + AVATAR_SIZE + 16
   const nameMax = scoreRight - nameX - 80
-  const nameBase = String(model.nickname || '句拼用户').trim() + '的听读挑战'
+  /** 名字固定为「的听读挑战」，不再拼昵称（用户 2026-12-13：去掉用户名） */
+  const nameBase = '的听读挑战'
   let name = nameBase
   setFont(ctx, NAME_FONT, FONT_FAMILY, '500')
   while (name.length > 1 && ctx.measureText(name).width > nameMax) name = name.slice(0, -1)

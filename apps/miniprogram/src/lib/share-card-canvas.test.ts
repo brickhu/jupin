@@ -90,7 +90,7 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     const { ctx, fills, texts, coverDraws } = fakeCtx()
     drawShareCard(ctx, MODEL, { avatar: null, qr: null, cover: null })
     expect(fills[0]).toMatchObject({ w: SHARE_CARD_W, h: SHARE_CARD_H, color: '#F1F1F1' })
-    expect(texts.find((t) => t.text === 'fei的听读挑战')?.color).toBe('#290E2A')
+    expect(texts.find((t) => t.text === '的听读挑战')?.color).toBe('#290E2A')
     /** 正文不再按分值色；分值色只在下划线（fillRect，高 3） */
     expect(texts.find((t) => t.text === 'pessimist')?.color).toBe('#290E2A')
     expect(texts.find((t) => t.text === 'makes')?.color).toBe('#290E2A')
@@ -128,7 +128,7 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     })
 
     /** 左右边距 56：头像左边、原文左边、底部文案左边都对齐 56 */
-    expect(texts.find((t) => t.text === 'fei的听读挑战')?.x).toBe(136)
+    expect(texts.find((t) => t.text === '的听读挑战')?.x).toBe(136)
     expect(texts.find((t) => t.text === 'A')?.x).toBe(56)
     /** 头像底部 120 + 48 = 168 */
     expect(texts.find((t) => t.text === 'A')?.y).toBe(168)
@@ -139,7 +139,7 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     expect(texts.find((t) => t.text === '.7')?.font).toContain('24px')
     /** 小数与整数顶边对齐（上标） */
     expect(texts.find((t) => t.text === '.7')?.y).toBe(texts.find((t) => t.text === '89')?.y)
-    expect(texts.find((t) => t.text === 'fei的听读挑战')?.font).toContain('24px')
+    expect(texts.find((t) => t.text === '的听读挑战')?.font).toContain('24px')
     expect(texts.find((t) => t.text === 'A')?.font).toContain('48px')
     expect(texts.find((t) => t.text === 'A')?.font).toContain('JupinSerif')
     expect(texts.find((t) => t.text.startsWith('悲观'))?.font).toContain('24px')
