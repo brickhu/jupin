@@ -133,7 +133,7 @@
 
   <bottom-sheet show="{{sheetKind === 'category'}}" max-height="92vh" bind:close="onDrawerClose">
       <block wx:if="{{sheetKind === 'category'}}">
-        <view class="sheet-category flex flex-col gap-[24rpx] px-md pt-xs" style="padding-bottom:{{demoSafeBottom}}px">
+        <view class="sheet-category flex flex-col gap-[24rpx] px-md pt-xs" style="min-height:92vh;padding-bottom:{{demoSafeBottom}}px">
           <view class="flex items-center gap-sm h-76 px-[24rpx] rounded-full bg-surface">
             <ui-icon class="text-base text-page-on/50" name="local:search" />
             <input class="flex-1 h-76 text-sm text-page-on" placeholder="搜索短句" placeholder-class="text-page-on/50"
