@@ -102,6 +102,6 @@ pan-gesture-handler, vertical-drag-gesture-handler {
 
 .drawer-page-root { z-index: 1; }
 .drawer-page-mask { z-index: 9999; }
-.drawer-page-panel { z-index: 10000; max-height: 100vh; }
+.drawer-page-panel { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10000; max-height: 100vh; }
 
 .drawer-page-base { z-index: 0; }

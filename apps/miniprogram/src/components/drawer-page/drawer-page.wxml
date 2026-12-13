@@ -2,7 +2,8 @@
   ⭐ 带抽屉的页面框架。
   · base slot：页面主体，常驻
   · drawer slot：抽屉内容，常驻，靠 SharedValue 移出屏幕
-  · mask 和 panel 同一状态机；组件内部不 setData
+  · mask 由页面 slot 提供（固定层）
+  · pan 手势层在 UI 线程接收拖动；里面才是视觉面板
 -->
 <view class="drawer-page-root fixed top-0 right-0 bottom-0 left-0 overflow-hidden">
   <view class="drawer-page-base absolute top-0 right-0 bottom-0 left-0">
@@ -11,16 +12,17 @@
 
   <slot name="mask" />
 
-  <view id="drawer-page-panel"
-        class="drawer-page-panel fixed left-0 right-0 bottom-0 box-border flex flex-col overflow-hidden bg-page text-page-on rounded-t-lg"
-        style="transform:translateY(100vh)"
-        bindtouchstart="onPanelTouchStart" bindtouchmove="onPanelTouchMove" bindtouchend="onPanelTouchEnd" bindtouchcancel="onPanelTouchEnd">
-    <view class="flex flex-col items-center justify-center" style="height:24px;flex-shrink:0">
-      <view class="w-72 h-8 rounded-sm bg-surface-strong"></view>
-    </view>
+  <pan-gesture-handler worklet:ongesture="handlePan">
+    <view id="drawer-page-panel"
+          class="drawer-page-panel box-border flex flex-col overflow-hidden bg-page text-page-on rounded-t-lg"
+          style="transform:translateY(100vh)">
+      <view class="flex flex-col items-center justify-center" style="height:24px;flex-shrink:0">
+        <view class="w-72 h-8 rounded-sm bg-surface-strong"></view>
+      </view>
 
-    <view class="block w-full" style="max-height:calc(100vh - 24px);overflow:hidden">
-      <slot name="drawer" />
+      <view class="block w-full" style="max-height:calc(100vh - 24px);overflow:hidden">
+        <slot name="drawer" />
+      </view>
     </view>
-  </view>
+  </pan-gesture-handler>
 </view>
