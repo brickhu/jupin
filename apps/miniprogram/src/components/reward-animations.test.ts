@@ -126,6 +126,20 @@ describe('两个奖励动画组件', () => {
       expect(code, name).toMatch(/\{\{on \? 'animate-/)
     }
   })
+
+  it('⭐ 图区尺寸四处一致：flow-modal / 两个页面的 slot / 两个组件的根节点', () => {
+    /** 尺寸只在 WXML 里写死；改一处没改其余 ⇒ 组件比图区大（压住标题）或小（留一圈空白） */
+    const size = 'w-[320rpx] h-[320rpx]'
+    for (const [name, code] of [
+      ['flow-modal', FLOW_WXML],
+      ['首页 slot', INDEX_WXML],
+      ['ui-kit slot', KIT_WXML],
+      ['flame-ignite', FLAME_WXML],
+      ['cookie-burst', COOKIE_WXML],
+    ] as const) {
+      expect(code, name).toContain(size)
+    }
+  })
 })
 
 describe('奖励动画接进 flow-modal 的时序', () => {

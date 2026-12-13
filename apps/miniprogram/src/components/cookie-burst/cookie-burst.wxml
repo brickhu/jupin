@@ -5,42 +5,42 @@
   ⚠️ 碎屑在饼干**之前**（从背后炸出去），白闪在最后。
   ⚠️ 动画类都由 {{on ? … : ''}} 控制：on=false 退回静态（碎屑/冲击波/白闪用 opacity-0 藏起来），
      父级每次打开流程把 on 从 false 翻到 true，动画才会重播（见 .ts 的 run 说明）。
-  ⚠️ 尺寸 240rpx 见方 = flow-modal 的图区；碎屑会飞出这一格，图区不裁剪。
+  ⚠️ 尺寸 320rpx 见方 = flow-modal 的图区；碎屑会飞出这一格，图区不裁剪。
 -->
-<view class="relative w-[240rpx] h-[240rpx] flex items-center justify-center">
+<view class="relative w-[320rpx] h-[320rpx] flex items-center justify-center">
   <!-- 金光（无限呼吸） -->
   <view class="absolute top-0 right-0 bottom-0 left-0 rounded-full {{on ? 'animate-glow-pulse' : 'opacity-70'}}" style="background:radial-gradient(circle,rgba(255,196,92,.5) 0%,rgba(255,170,40,0) 68%)"></view>
 
   <!-- 落定那一下的冲击波（等比饼干晚 90ms，读起来才像"砸"出来的） -->
-  <view class="absolute w-[150rpx] h-[150rpx] rounded-full border-[2rpx] opacity-0 {{on ? 'animate-shockwave' : ''}}" style="border-color:rgba(242,182,94,.8);animation-delay:90ms"></view>
+  <view class="absolute w-[200rpx] h-[200rpx] rounded-full border-[2rpx] opacity-0 {{on ? 'animate-shockwave' : ''}}" style="border-color:rgba(242,182,94,.8);animation-delay:90ms"></view>
 
   <!-- 碎屑：外层旋转定向，内层统一向右飞 -->
   <view class="absolute left-1/2 top-1/2 rotate-0">
-    <view class="w-[16rpx] h-[16rpx] rounded-full opacity-0 {{on ? 'animate-crumb-fly' : ''}}" style="background:rgba(201,139,75,1);animation-delay:240ms"></view>
+    <view class="w-[22rpx] h-[22rpx] rounded-full opacity-0 {{on ? 'animate-crumb-fly' : ''}}" style="background:rgba(201,139,75,1);animation-delay:240ms"></view>
   </view>
   <view class="absolute left-1/2 top-1/2 rotate-60">
-    <view class="w-[18rpx] h-[18rpx] rounded-full opacity-0 {{on ? 'animate-crumb-fly' : ''}}" style="background:rgba(224,180,124,1);animation-delay:300ms"></view>
+    <view class="w-[24rpx] h-[24rpx] rounded-full opacity-0 {{on ? 'animate-crumb-fly' : ''}}" style="background:rgba(224,180,124,1);animation-delay:300ms"></view>
   </view>
   <view class="absolute left-1/2 top-1/2 rotate-120">
-    <view class="w-[20rpx] h-[20rpx] rounded-full opacity-0 {{on ? 'animate-crumb-fly' : ''}}" style="background:rgba(169,112,47,1);animation-delay:260ms"></view>
+    <view class="w-[26rpx] h-[26rpx] rounded-full opacity-0 {{on ? 'animate-crumb-fly' : ''}}" style="background:rgba(169,112,47,1);animation-delay:260ms"></view>
   </view>
   <view class="absolute left-1/2 top-1/2 rotate-180">
-    <view class="w-[16rpx] h-[16rpx] rounded-full opacity-0 {{on ? 'animate-crumb-fly' : ''}}" style="background:rgba(217,164,95,1);animation-delay:330ms"></view>
+    <view class="w-[22rpx] h-[22rpx] rounded-full opacity-0 {{on ? 'animate-crumb-fly' : ''}}" style="background:rgba(217,164,95,1);animation-delay:330ms"></view>
   </view>
   <view class="absolute left-1/2 top-1/2 rotate-240">
-    <view class="w-[18rpx] h-[18rpx] rounded-full opacity-0 {{on ? 'animate-crumb-fly' : ''}}" style="background:rgba(184,122,56,1);animation-delay:250ms"></view>
+    <view class="w-[24rpx] h-[24rpx] rounded-full opacity-0 {{on ? 'animate-crumb-fly' : ''}}" style="background:rgba(184,122,56,1);animation-delay:250ms"></view>
   </view>
   <view class="absolute left-1/2 top-1/2 rotate-300">
-    <view class="w-[20rpx] h-[20rpx] rounded-full opacity-0 {{on ? 'animate-crumb-fly' : ''}}" style="background:rgba(201,139,75,1);animation-delay:310ms"></view>
+    <view class="w-[26rpx] h-[26rpx] rounded-full opacity-0 {{on ? 'animate-crumb-fly' : ''}}" style="background:rgba(201,139,75,1);animation-delay:310ms"></view>
   </view>
 
   <!-- 饼干：外层弹入（720ms），内层落定后轻微浮动（从 740ms 起） -->
-  <view class="relative w-[180rpx] h-[180rpx] {{on ? 'animate-cookie-pop' : ''}}">
+  <view class="relative w-[240rpx] h-[240rpx] {{on ? 'animate-cookie-pop' : ''}}">
     <view class="w-full h-full {{on ? 'animate-cookie-bob' : ''}}">
       <image class="w-full h-full" src="/assets/cookie.svg" mode="aspectFit" />
     </view>
   </view>
 
   <!-- 落定闪白（一次性，压在最上层；静态时藏起来） -->
-  <view class="absolute w-[170rpx] h-[170rpx] rounded-full opacity-0 {{on ? 'animate-flash-pop' : ''}}" style="background:radial-gradient(circle,rgba(255,255,255,0) 0%,rgba(255,238,190,.9) 38%,rgba(255,190,90,0) 72%);animation-delay:210ms"></view>
+  <view class="absolute w-[226rpx] h-[226rpx] rounded-full opacity-0 {{on ? 'animate-flash-pop' : ''}}" style="background:radial-gradient(circle,rgba(255,255,255,0) 0%,rgba(255,238,190,.9) 38%,rgba(255,190,90,0) 72%);animation-delay:210ms"></view>
 </view>

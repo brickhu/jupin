@@ -50,7 +50,7 @@ describe('确认结果的全屏串行弹窗', () => {
     expect(FLOW_WXML).toContain('top:{{headerTop > 0 ? headerTop : 80}}px')
     expect(FLOW_WXML).toContain('{{index + 1}} / {{total}}')
     expect(FLOW_WXML).toContain('w-[640rpx]')
-    expect(FLOW_WXML).toContain('w-[240rpx]')
+    expect(FLOW_WXML).toContain('w-[320rpx]')
     expect(FLOW_WXML).toContain('mt-[128rpx]')
     expect(FLOW_WXML).toContain('mt-[32rpx]')
     expect(FLOW_WXML).toContain('var(--dock-h,104rpx)')

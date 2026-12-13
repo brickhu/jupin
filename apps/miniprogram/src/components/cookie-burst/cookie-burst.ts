@@ -10,7 +10,7 @@
  *    一次性动画会在看不见的时候播完。父级传 `run="{{show}}"`，每次打开重播。
  *
  * ⚠️ 碎屑用「外层旋转 + 内层统一向右飞」：一段 keyframe 就够六个方向（见 WXML 的注释）。
- * ⚠️ 尺寸就是 flow-modal 图区那一格（240rpx 见方）。
+ * ⚠️ 尺寸就是 flow-modal 图区那一格（320rpx 见方）；改这里要连图区一起改（有测试钉着）。
  */
 Component({
   options: { virtualHost: true },

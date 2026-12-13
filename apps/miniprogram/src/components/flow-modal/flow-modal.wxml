@@ -38,15 +38,15 @@
       <text class="text-base opacity-60 tabular-nums">{{index + 1}} / {{total}}</text>
     </view>
 
-    <!-- 中间信息区：固定 320px 宽；图片 240rpx；图片→文字 64px；标题/内容 16px -->
+    <!-- 中间信息区：固定 320px 宽；图片区 320rpx；图片→文字 64px；标题/内容 16px -->
     <!-- ⚠️ relative 不能删：背景层是绝对定位，不加它的非定位内容会被背景图盖住 -->
     <view class="relative h-screen box-border flex items-center justify-center px-[40rpx] pb-[240rpx]">
       <view class="w-[640rpx] max-w-full flex flex-col items-center text-center origin-center">
         <!-- 图区：播这一步的进场动画（默认 scale 放大）；确认按钮等它播完才淡入。
              步骤写 animation: 'none' ⇒ 图区立刻可见，把入场动画完全交给插槽里的组件 -->
-        <view class="w-[240rpx] h-[240rpx] flex items-center justify-center transition-[opacity,transform] duration-[280ms] {{enter || !current.animation ? current.animation : 'opacity-0 scale-50'}}">
+        <view class="w-[320rpx] h-[320rpx] flex items-center justify-center transition-[opacity,transform] duration-[280ms] {{enter || !current.animation ? current.animation : 'opacity-0 scale-50'}}">
           <image wx:if="{{current.picture.type === 'image'}}" class="w-full h-full" src="{{current.picture.src}}" mode="{{current.picture.mode}}" />
-          <ui-icon wx:elif="{{current.picture.type === 'icon'}}" class="w-[240rpx] h-[240rpx] text-[240rpx]" style="color:{{current.picture.color}}" name="{{current.picture.icon}}" />
+          <ui-icon wx:elif="{{current.picture.type === 'icon'}}" class="w-[268rpx] h-[268rpx] text-[268rpx]" style="color:{{current.picture.color}}" name="{{current.picture.icon}}" />
           <!-- 没配 picture（或 type: 'slot'）⇒ 图区插槽：图片 / GIF / SVG / 自己写的动画都放这里 -->
           <view wx:else class="w-full h-full">
             <slot name="picture" />

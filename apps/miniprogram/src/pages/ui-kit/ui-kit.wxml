@@ -183,7 +183,7 @@
   <flow-modal show="{{flowShow}}" steps="{{flowSteps}}"
               bind:change="onFlowChange" bind:confirm="onFlowConfirm"
               bind:done="onFlowDone" bind:interrupt="onFlowInterrupt">
-    <view slot="picture" class="w-[240rpx] h-[240rpx] flex items-center justify-center">
+    <view slot="picture" class="w-[320rpx] h-[320rpx] flex items-center justify-center">
       <!-- 连战：火焰点燃；饼干：弹出 + 碎屑炸开（图形都是 assets 里现有的 SVG） -->
       <!-- run：每次打开 flow-modal 都重播一遍（组件常驻，不传就只在页面加载时播一次） -->
       <flame-ignite wx:if="{{flowKey === 'streak'}}" run="{{flowShow}}" />
