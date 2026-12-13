@@ -299,7 +299,9 @@ const collectEntries = (dir) => collectByExt(dir, ['.ts'])
 function assertNoModernSyntax() {
   const BANNED = [
     [/\?\?/, '?? 空值合并（ES2020）'],
-    [/\?\./, '?. 可选链（ES2020）'],
+    // ⚠️ 必须排除 `cond?.97:...` 这种写法：esbuild 压缩三元 `cond ? 0.97 : x` 会生成它，
+    //    但 JS 里 `?.` 后面跟数字**不是**可选链（`a?.5:1` 解析成三元），曾经误报一次。
+    [/\?\.[A-Za-z_$[(]/, '?. 可选链（ES2020）'],
     [/\bglobalThis\b/, 'globalThis（ES2020）'],
     [/\?\?=/, '??= 空值赋值（ES2021）'],
     [/\|\|=/, '||= 逻辑或赋值（ES2021）'],

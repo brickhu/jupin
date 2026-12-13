@@ -166,12 +166,14 @@
       <ui-button size="md" roundness="full" data-case="two" bind:press="onOpenFlow">两步（主题过渡 + 插槽）</ui-button>
       <ui-button variant="outline" size="md" roundness="full" data-case="slow" bind:press="onOpenFlow">慢一点（按钮等 2s）</ui-button>
       <ui-button variant="ghost" size="md" roundness="full" data-case="one" bind:press="onOpenFlow">单步（只剩饼干）</ui-button>
+      <ui-button variant="outline" color="accent" size="md" roundness="full" data-case="canvas" bind:press="onOpenFlow">Canvas 火焰（实验）</ui-button>
     </view>
     <view class="text-22rpx text-page-on/50 mt-[24rpx]">
       连战那步整屏品牌主色、饼干回默认页面色 —— 这就是 s1→s2 的主题过渡。
       图区是 slot="picture"：连战是火焰点燃（flame-ignite），饼干是弹出 + 碎屑炸开（cookie-burst），
       图形还是 assets 里那两张 SVG。
       「慢一点」只把 animationMs 拉到 2000ms，用来看清「图先出现、按钮后出现」。
+      最后一个是 Canvas 版火焰（逐帧重采样，形变更活）—— 只为对比，业务页仍用 CSS 版。
     </view>
   </view>
 
@@ -187,6 +189,7 @@
       <!-- 连战：火焰点燃；饼干：弹出 + 碎屑炸开（图形都是 assets 里现有的 SVG） -->
       <!-- run：每次打开 flow-modal 都重播一遍（组件常驻，不传就只在页面加载时播一次） -->
       <flame-ignite wx:if="{{flowKey === 'streak'}}" run="{{flowShow}}" />
+      <flame-canvas wx:elif="{{flowKey === 'streak-canvas'}}" run="{{flowShow}}" />
       <cookie-burst wx:else run="{{flowShow}}" />
     </view>
   </flow-modal>

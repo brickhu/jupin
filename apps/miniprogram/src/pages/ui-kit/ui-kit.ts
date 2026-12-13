@@ -92,10 +92,10 @@ function dialogCase(key: string): DialogCase {
  * ⚠️ `slow` 只改 `animationMs`：动画照常播，但按钮要等 2s ——
  *    这是唯一能一眼看出「按钮在等动画」的演示（真火焰动画多长就写多长）。
  */
-function flowSteps(slow: boolean): FlowStep[] {
+function flowSteps(slow: boolean, canvas = false): FlowStep[] {
   return [
     {
-      key: 'streak',
+      key: canvas ? 'streak-canvas' : 'streak',
       title: '连战 3 天',
       content: '连续战斗，继续保持',
       theme: { bg: 'var(--colors-primary)', fg: 'var(--colors-primary-on)' },
@@ -127,6 +127,9 @@ function flowCase(key: string): FlowStep[] {
   switch (key) {
     case 'slow':
       return flowSteps(true)
+    case 'canvas':
+      /** Canvas 实验：机制相同，只把图区的组件换成 flame-canvas */
+      return flowSteps(false, true)
     case 'one':
       return [cookieStep()]
     default:

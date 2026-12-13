@@ -6,6 +6,7 @@
     "ui-dialog": "/components/ui-dialog/ui-dialog",
     "flow-modal": "/components/flow-modal/flow-modal",
     "flame-ignite": "/components/flame-ignite/flame-ignite",
+    "flame-canvas": "/components/flame-canvas/flame-canvas",
     "cookie-burst": "/components/cookie-burst/cookie-burst"
   }
 }

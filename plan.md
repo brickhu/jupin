@@ -1384,10 +1384,16 @@
     确认按钮等 1060ms；
   · ⭐ 音效支持**卡点**（`sounds: [{ at, src }]`，at 从这一步出现起算；`sound` 仍是 at:0 的简写）：
     连战改用一条 1.05s 的 `match.wav`（自合成：0–80ms 划擦、300ms 附近火苗腾起，正好盖住两层火焰）；饼干 220ms ding（落定那一下）；
-    切步 / 关闭时清掉没响的 cue，避免上一页的声音串到下一页。
+    切步 / 关闭时清掉没响的 cue，避免上一页的声音串到下一页；
+  · ⭐ **Canvas 版火焰原型**（用户 2026-12-13：「Canvas 我感觉是最佳方案」）：
+    把 fire.svg 的两条路径解析成采样多边形，逐帧叠加**摆动场**（只有火苗尖明显扭）+ 光晕 / 冲击波 / 火星 / 白闪；
+    `components/flame-canvas` 只在 ui-kit 加第 4 个入口做 A/B，业务页仍用 CSS 版（真机看完再决定切不切）；
+    ⚠️ canvas 必须 `type="2d"` + 按 dpr 放大 + `run=false` 停 rAF；
+    ⚠️ 构建守卫把压缩三元 `cond?.97` 误判成可选链（`?.` 后跟数字不是可选链），已修 `build.mjs` 的检查正则。
   **做完的标志**：`pnpm typecheck / test / build` 绿；`flow-modal.test.ts` 钉住
   归一化 / 告警 / 背景层过渡 / 按钮时序 / 音效卡点 / 插槽与 key 切换 / ui-kit 入口；
-  `reward-animations.test.ts` 钉住全部 keyframes / 两层火焰 / 音效与动画节点对齐。
+  `reward-animations.test.ts` 钉住全部 keyframes / 两层火焰 / 音效与动画节点对齐；
+  `flame-canvas.test.ts` 钉住路径采样 / 入场时序 / canvas 生命周期。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
