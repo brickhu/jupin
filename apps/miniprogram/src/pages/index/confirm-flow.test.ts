@@ -8,6 +8,7 @@ const PAGE_WXML = readFileSync(DIR + 'index.wxml', 'utf-8') as string
 const PAGE_JSON = readFileSync(DIR + 'index.json', 'utf-8')
 const FLOW_TS = readFileSync(DIR + '../../components/flow-modal/flow-modal.ts', 'utf-8')
 const FLOW_WXML = readFileSync(DIR + '../../components/flow-modal/flow-modal.wxml', 'utf-8')
+const FLOW_STEPS = readFileSync(DIR + '../../components/flow-modal/flow-modal-steps.ts', 'utf-8')
 const CONTROLLER = readFileSync(DIR + 'player-controller.ts', 'utf-8')
 
 const flow = PAGE.slice(PAGE.indexOf('  showConfirmFlow(res: ClaimCookiesResponse)'), PAGE.indexOf('  onFlowDone('))
@@ -38,8 +39,10 @@ describe('确认结果的全屏串行弹窗', () => {
 
   it('⭐ 组件支持 1-N 步，最后一步才 done；带默认 slot', () => {
     expect(FLOW_TS).toContain("this.triggerEvent('done')")
-    expect(FLOW_TS).toContain('next >= steps.length')
-    expect(FLOW_WXML).toContain('我知道了')
+    expect(FLOW_TS).toContain('index + 1 >= steps.length')
+    expect(FLOW_STEPS).toContain('DEFAULT_CONFIRM_TEXT')
+    expect(FLOW_STEPS).toContain("'我知道了'")
+    expect(FLOW_WXML).toContain('{{current.confirmText}}')
     expect(FLOW_WXML).toContain('<slot />')
     expect(FLOW_WXML).toContain('local:checked-outline')
     expect(FLOW_TS).toContain('getMenuButtonBoundingClientRect')
@@ -53,13 +56,23 @@ describe('确认结果的全屏串行弹窗', () => {
   })
 
   it('⭐ 每一步可配音效；内容区有 flow-pop 进场动画', () => {
-    expect(FLOW_TS).toContain('sound?: string')
+    expect(FLOW_STEPS).toContain('sound?: string')
     expect(FLOW_TS).toContain('playSound')
     expect(FLOW_TS).toContain('showStep')
-    expect(FLOW_WXML).toContain('animate-flow-pop')
+    expect(FLOW_STEPS).toContain('DEFAULT_PICTURE_ANIMATION')
+    expect(FLOW_STEPS).toContain("'animate-flow-pop'")
+    expect(FLOW_WXML).toContain('current.picture.animation')
     expect(FLOW_WXML).toContain('opacity-0 scale-50')
     expect(PAGE).toContain("sound: '/assets/beep.wav'")
     expect(PAGE).toContain("sound: '/assets/ding.wav'")
+  })
+
+  it('⭐ 每一步可带 theme；页面用主题色让 s1→s2 真的有过渡', () => {
+    expect(PAGE).toContain("theme: { bg: 'var(--colors-primary)', fg: 'var(--colors-primary-on)' }")
+    expect(PAGE).toContain("key: 'streak'")
+    expect(PAGE).toContain("key: 'cookie'")
+    expect(FLOW_WXML).toContain('background-color:{{current.theme.bg}}')
+    expect(FLOW_WXML).toContain('color:{{current.theme.fg}}')
   })
 
   it('⭐ 中断也要收口：直接落账 + resolve', () => {

@@ -1,38 +1,68 @@
 <!--
-  ⭐ 全屏串行提示（受控）：1-N 个步骤。
+  ⭐ 全屏串行提示（受控）：1-N 个步骤，每一步有自己的 theme（底色 / 字色 / 背景图）。
   版式：左上 <checked-outline> + N/M；中间 320px 信息区；底部与 browsing dock 同位置/尺寸。
+
+  ⚠️ 配色必须写在**内层全屏层**上，不能只写在根节点：
+     根节点负责 280ms 的出场/收起（transform + opacity），内层负责 420ms 的主题过渡（background-color + color），
+     两种时长不一样，合成一条 transition 会互相拖累。
+  ⚠️ color 只写在内层：CSS 的 color 按**嵌套**继承，兄弟节点之间不继承 ——
+     背景层单独写 color 是没用的，内容会退回默认色。
+
+  ⚠️ 必须 absolute：Skyline 下 fixed 子元素会逃出父级的隐藏态，导致按钮单独露出来
+  ⚠️ 背景图不用 background-image 而用 <image>：WXSS/内联样式的 background-image 读不了本地 assets，
+     而且 background-image 本身不能 transition —— 交叉淡入淡出只能靠两层 <image> 的 opacity。
 -->
 <view
-  class="fixed top-0 right-0 bottom-0 left-0 z-[300] bg-page text-page-on transition-[opacity,transform] duration-[280ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-full pointer-events-none'}}"
+  class="fixed top-0 right-0 bottom-0 left-0 z-[300] transition-[opacity,transform] duration-[280ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-full pointer-events-none'}}"
   catchtouchmove="noop"
 >
-  <!-- 左上：本次流程 + 当前步 / 总步数 -->
-  <view class="absolute left-[56rpx] flex items-center gap-sm" style="top:{{headerTop > 0 ? headerTop : 80}}px;height:{{headerH}}px">
-    <ui-icon class="w-48 h-48 text-[48rpx] opacity-55" name="local:checked-outline" />
-    <text class="text-base opacity-60 tabular-nums">{{index + 1}} / {{total}}</text>
-  </view>
+  <view
+    class="absolute top-0 right-0 bottom-0 left-0 overflow-hidden transition-[background-color,color] duration-[420ms] ease-[cubic-bezier(0.22,0.61,0.36,1)]"
+    style="background-color:{{current.theme.bg}};color:{{current.theme.fg}}"
+  >
+    <!-- 背景图：新层淡入、旧层淡出（过渡结束由组件摘掉） -->
+    <image
+      wx:for="{{bgLayers}}"
+      wx:key="key"
+      class="absolute top-0 right-0 bottom-0 left-0 w-full h-full transition-opacity duration-[420ms] ease-linear {{item.on ? 'opacity-100' : 'opacity-0'}}"
+      src="{{item.src}}"
+      mode="aspectFill"
+    />
 
-  <!-- 中间信息区：固定 320px 宽；图标 120px；图标→文字 64px；标题/内容 16px -->
-  <view class="h-screen box-border flex items-center justify-center px-[40rpx] pb-[240rpx]">
-    <view class="w-[640rpx] max-w-full flex flex-col items-center text-center origin-center {{enter ? 'animate-flow-pop' : 'opacity-0 scale-50'}}">
-      <image wx:if="{{current.image}}" class="w-[240rpx] h-[240rpx]" src="{{current.image}}" mode="aspectFit" />
-      <ui-icon wx:elif="{{current.icon}}" class="w-[240rpx] h-[240rpx] text-[240rpx]" style="color:{{current.color}}" name="{{current.icon}}" />
-      <view class="mt-[128rpx] w-full">
-        <text wx:if="{{current.title}}" class="block text-[64rpx] font-semibold leading-[1.2]">{{current.title}}</text>
-        <text wx:if="{{current.content}}" class="block mt-[32rpx] text-sm leading-[1.6] opacity-55">{{current.content}}</text>
-      </view>
-      <view class="w-full">
-        <slot />
+    <!-- 左上：本次流程 + 当前步 / 总步数 -->
+    <view class="absolute left-[56rpx] flex items-center gap-sm" style="top:{{headerTop > 0 ? headerTop : 80}}px;height:{{headerH}}px">
+      <ui-icon class="w-48 h-48 text-[48rpx] opacity-55" name="local:checked-outline" />
+      <text class="text-base opacity-60 tabular-nums">{{index + 1}} / {{total}}</text>
+    </view>
+
+    <!-- 中间信息区：固定 320px 宽；图片 240rpx；图片→文字 64px；标题/内容 16px -->
+    <!-- ⚠️ relative 不能删：背景层是绝对定位，不加它的非定位内容会被背景图盖住 -->
+    <view class="relative h-screen box-border flex items-center justify-center px-[40rpx] pb-[240rpx]">
+      <view class="w-[640rpx] max-w-full flex flex-col items-center text-center origin-center">
+        <!-- 图片：自己播进场动画（默认 scale 放大）；确认按钮等它播完才淡入 -->
+        <view class="w-[240rpx] h-[240rpx] flex items-center justify-center transition-[opacity,transform] duration-[280ms] {{enter ? current.picture.animation : 'opacity-0 scale-50'}}">
+          <image wx:if="{{current.picture.type === 'image'}}" class="w-full h-full" src="{{current.picture.src}}" mode="{{current.picture.mode}}" />
+          <ui-icon wx:elif="{{current.picture.type === 'icon'}}" class="w-[240rpx] h-[240rpx] text-[240rpx]" style="color:{{current.picture.color}}" name="{{current.picture.icon}}" />
+          <view wx:elif="{{current.picture.type === 'slot'}}" class="w-full h-full">
+            <slot name="picture" />
+          </view>
+        </view>
+        <view class="mt-[128rpx] w-full transition-opacity duration-[300ms] {{enter ? 'opacity-100' : 'opacity-0'}}">
+          <text wx:if="{{current.title}}" class="block text-[64rpx] font-semibold leading-[1.2]">{{current.title}}</text>
+          <text wx:if="{{current.content}}" class="block mt-[32rpx] text-sm leading-[1.6] opacity-55">{{current.content}}</text>
+        </view>
+        <view class="w-full">
+          <slot />
+        </view>
       </view>
     </view>
-  </view>
 
-  <!-- 底部：与首页 browsing dock 同 left/right/bottom/高度 -->
-  <!-- ⭐ 必须 absolute：Skyline 下 fixed 子元素会逃出父级的隐藏态，导致按钮单独露出来 -->
-  <view class="absolute left-[56rpx] right-[56rpx] bottom-[calc(24rpx_+_env(safe-area-inset-bottom))] z-[310] flex flex-col items-center">
-    <view class="w-full h-[var(--dock-h,104rpx)] rounded-full bg-page-on text-page flex items-center justify-center text-base font-medium" catchtap="onKnow">
-      我知道了
+    <!-- 底部：与首页 browsing dock 同 left/right/bottom/高度；按钮用主题反色（fg 作底、bg 作字） -->
+    <view class="absolute left-[56rpx] right-[56rpx] bottom-[calc(24rpx_+_env(safe-area-inset-bottom))] z-[310] flex flex-col items-center transition-opacity duration-[240ms] ease-out {{showConfirm ? 'opacity-100' : 'opacity-0 pointer-events-none'}}">
+      <view class="w-full h-[var(--dock-h,104rpx)] rounded-full flex items-center justify-center text-base font-medium" style="background-color:{{current.theme.fg}};color:{{current.theme.bg}}" catchtap="onConfirm">
+        {{current.confirmText}}
+      </view>
+      <text class="block min-h-32 mt-[24rpx] text-center leading-[32rpx] text-xs opacity-50">确认信息后继续</text>
     </view>
-    <text class="block min-h-32 mt-[24rpx] text-center leading-[32rpx] text-xs opacity-50">确认信息后，点击我知道</text>
   </view>
 </view>

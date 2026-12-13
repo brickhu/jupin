@@ -1,0 +1,247 @@
+/**
+ * ⭐ flow-modal 的**纯逻辑**：把页面传进来的 `steps` 统一成组件内部视图，并算出背景图的过渡层。
+ *
+ * 一步的完整形状（`title` / `picture` 必填，其余可省）：
+ *
+ *   {
+ *     key: 'streak',                     // 事件里回传的稳定标识；不传按位置生成
+ *     title: '连战 3 天',                // 必填
+ *     content: '连续战斗，继续保持',      // 可选
+ *     theme: {                           // 可选；不传 = 页面默认配色
+ *       bg: 'var(--colors-primary)',     // 底色
+ *       fg: 'var(--colors-on)',          // 字色（标题 / 内容 / 步骤条；按钮反色用它做底）
+ *       image: '/assets/xxx.png',        // 可选；背景图（本地 / 网络 / data URI 都行）
+ *     },
+ *     confirm: { text: '我知道了' },     // 可选；不传 = 「我知道了」
+ *     sound: '/assets/beep.wav',         // 可选；展示这一步时播一次
+ *     picture: { src: '/assets/fire.svg' }, // 必填：图片 / GIF / WebP / SVG，或 icon，或 slot
+ *   }
+ *
+ * ⚠️⚠️ `confirm.callback` **不能写成函数**：steps 是经 WXML 属性传进组件的，
+ *    数据层会 JSON 序列化一次 —— 函数当场被丢掉，**不报错、不警告**，永远不执行。
+ *    回调走 `bind:confirm="onFlowConfirm"`，按事件里的 `key` 分发（等价于 callback）。
+ *    `flowStepWarnings()` 会当场点名，别让它静默失效。
+ *
+ * ⚠️ 每步的 theme 之间是**过渡**，不是硬切：底色 / 字色走 CSS transition，
+ *    背景图走两层 `<image>` 交叉淡入淡出（CSS 的 background-image 不能 transition，
+ *    而且 WXSS 也读不了本地图片，所以背景图统一用 `<image>`，不用 background-image）。
+ */
+
+export type FlowPictureType = 'image' | 'icon' | 'slot'
+
+export interface FlowStepTheme {
+  /** 页面底色（CSS 颜色，可含 var()） */
+  bg?: string
+  /** 前景色；文字继承它，确认按钮反色使用 */
+  fg?: string
+  /** 背景图：`<image mode="aspectFill">` 铺满 */
+  image?: string
+  /** `image` 的别名（兼容 backgroundImage 写法） */
+  backgroundImage?: string
+  /** `image` 的别名（用户口述就是 `background-image`） */
+  'background-image'?: string
+}
+
+export interface FlowStepConfirm {
+  /** 按钮文字；不传 = 「我知道了」 */
+  text?: string
+}
+
+export interface FlowPicture {
+  /**
+   * 默认按给出的字段猜：有 `src` ⇒ image，有 `icon` ⇒ icon，否则 image。
+   * `slot` ⇒ 组件画 `<slot name="picture">`，页面自己塞任意 WXML（视频 / Lottie / 原生动画）。
+   */
+  type?: FlowPictureType
+  /** image：图片 / GIF / WebP / SVG 资源路径（本地 assets / 网络 / data URI） */
+  src?: string
+  /** image 的裁剪方式，默认 aspectFit */
+  mode?: string
+  /** icon：`ui-icon` 的名字（见 lib/icon-names.ts） */
+  icon?: string
+  /** icon 的颜色，默认继承主题字色 */
+  color?: string
+  /**
+   * 图片自己的进场动画类（UnoCSS `animate-*`，默认 `animate-flow-pop` 的 scale 放大）。
+   * 传 `none` = 不要动画、立即显示。
+   * ⚠️ 自定义动画类必须**字面量**出现在被扫描的源码里（页面 TS 写了就行），
+   *    运行时拼出来的类名不会被构建生成。
+   */
+  animation?: string
+  /** 动画时长（ms）；确认按钮等它播完才淡入。默认 420（flow-pop 的时长），最大 10000 */
+  animationMs?: number
+}
+
+export interface FlowStep {
+  /** 事件里回传的稳定标识；不传按位置生成 `step-1` */
+  key?: string
+  /** 必填 */
+  title: string
+  content?: string
+  theme?: FlowStepTheme
+  confirm?: FlowStepConfirm
+  /** 展示这一步时播放一次的音效（assets 路径） */
+  sound?: string
+  /** 必填：图片 / 动画 / SVG / icon，或 slot */
+  picture: string | FlowPicture
+}
+
+/** 组件内部的一步（字段全部有值，WXML 不用再判空） */
+export interface FlowStepView {
+  key: string
+  title: string
+  content: string
+  theme: { bg: string; fg: string; image: string }
+  confirmText: string
+  sound: string
+  picture: {
+    type: FlowPictureType
+    src: string
+    mode: string
+    icon: string
+    color: string
+    animation: string
+    animationMs: number
+  }
+}
+
+/** 一层背景图：`on` 为 true 才不透明；旧层先淡出，再被摘掉 */
+export interface FlowBgLayer {
+  key: string
+  src: string
+  on: boolean
+}
+
+/** 主题过渡时长（ms）—— ⚠️ WXML 里的 `duration-[420ms]` 必须与它一致（测试钉着） */
+export const THEME_MS = 420
+
+/** 图片没配 animationMs 时用的时长 = flow-pop 的时长 */
+export const PICTURE_ANIM_MS = 420
+
+export const DEFAULT_CONFIRM_TEXT = '我知道了'
+export const DEFAULT_PICTURE_ANIMATION = 'animate-flow-pop'
+export const DEFAULT_THEME_BG = 'var(--colors-page)'
+export const DEFAULT_THEME_FG = 'var(--colors-page-on, #131311)'
+
+const DEFAULT_PICTURE_COLOR = 'var(--colors-page-on, #131311)'
+const DEFAULT_PICTURE_MODE = 'aspectFit'
+const MAX_ANIM_MS = 10_000
+
+const asRecord = (v: unknown): Record<string, unknown> =>
+  v && typeof v === 'object' ? (v as Record<string, unknown>) : {}
+
+/** 只认字符串 / 有限数字，其余（含纯空白）当没传 */
+function text(v: unknown): string {
+  if (typeof v === 'string') return v.trim()
+  if (typeof v === 'number' && Number.isFinite(v)) return String(v)
+  return ''
+}
+
+function clampMs(v: unknown, fallback: number): number {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return fallback
+  return Math.min(MAX_ANIM_MS, Math.max(0, Math.round(v)))
+}
+
+function pictureTypeOf(raw: Record<string, unknown>): FlowPictureType {
+  const declared = text(raw.type)
+  if (declared === 'image' || declared === 'icon' || declared === 'slot') return declared
+  if (text(raw.src)) return 'image'
+  if (text(raw.icon)) return 'icon'
+  return 'image'
+}
+
+/** 一部可序列化的 picture（字符串 = image 的简写）→ 组件视图 */
+export function normalizePicture(raw: unknown): FlowStepView['picture'] {
+  const p = typeof raw === 'string' ? { src: raw } : asRecord(raw)
+  const type = pictureTypeOf(p)
+  const animation = text(p.animation)
+  return {
+    type,
+    src: text(p.src),
+    mode: text(p.mode) || DEFAULT_PICTURE_MODE,
+    icon: text(p.icon),
+    color: text(p.color) || DEFAULT_PICTURE_COLOR,
+    animation:
+      animation === 'none'
+        ? ''
+        : animation || DEFAULT_PICTURE_ANIMATION,
+    animationMs: clampMs(p.animationMs, animation === 'none' ? 0 : PICTURE_ANIM_MS),
+  }
+}
+
+/** 一步（页面传什么就接什么）→ 组件视图：缺省值、别名、时间钳制都在这里收口 */
+export function normalizeFlowStep(raw: unknown, index = 0): FlowStepView {
+  const step = asRecord(raw)
+  const theme = asRecord(step.theme)
+  const confirm = asRecord(step.confirm)
+  const picture = normalizePicture(step.picture)
+  return {
+    key: text(step.key) || 'step-' + (index + 1),
+    title: text(step.title),
+    content: text(step.content),
+    theme: {
+      bg: text(theme.bg) || DEFAULT_THEME_BG,
+      fg: text(theme.fg) || DEFAULT_THEME_FG,
+      image:
+        text(theme.image) ||
+        text(theme.backgroundImage) ||
+        text(theme['background-image']),
+    },
+    confirmText: text(confirm.text) || DEFAULT_CONFIRM_TEXT,
+    sound: text(step.sound),
+    picture,
+  }
+}
+
+/** 组件初始 data 用的空步（避免每处各写一份字面量） */
+export function emptyFlowStepView(): FlowStepView {
+  return normalizeFlowStep({}, 0)
+}
+
+/** 必填项 / 会被数据层丢掉的回调 —— 这些都不会报错，只会静默画不出来或永远不执行 */
+export function flowStepWarnings(steps: unknown): string[] {
+  if (!Array.isArray(steps) || steps.length === 0) return ['steps 为空：至少需要一步']
+  const out: string[] = []
+  steps.forEach((raw, i) => {
+    const n = i + 1
+    const step = asRecord(raw)
+    if (!text(step.title)) out.push(`第 ${n} 步缺 title（必填）`)
+    const pic =
+      typeof step.picture === 'string' ? { src: step.picture } : asRecord(step.picture)
+    const hasPicture =
+      pictureTypeOf(pic) === 'slot' || !!text(pic.src) || !!text(pic.icon)
+    if (!hasPicture) out.push(`第 ${n} 步缺 picture（必填：图片 / 动画 / SVG / icon / slot）`)
+    if (typeof asRecord(step.confirm).callback === 'function') {
+      out.push(`第 ${n} 步的 confirm.callback 会被丢掉（steps 过 WXML 数据层会序列化）—— 回调请用 bind:confirm`)
+    }
+  })
+  return out
+}
+
+/**
+ * 决定这一步要有几层背景图：
+ *   · 新步骤没图 ⇒ 现有层全部转成淡出（不立刻删，删了就没有过渡）
+ *   · 图没变 ⇒ 原样返回（不重放淡入）
+ *   · 图变了 ⇒ 追加一层 `on:false`，等组件下一帧再点亮它
+ */
+export function planBgLayers(
+  current: FlowBgLayer[],
+  image: string,
+  key: string,
+): { layers: FlowBgLayer[]; added: string } {
+  const layers = (Array.isArray(current) ? current : []).filter(
+    (l) => l && typeof l.src === 'string' && l.src !== '',
+  )
+  const next = String(image ?? '').trim()
+  const top = layers.filter((l) => l.on).slice(-1)[0]
+  if (!next) {
+    return { layers: layers.map((l) => (l.on ? { ...l, on: false } : l)), added: '' }
+  }
+  if (top && top.src === next) return { layers, added: '' }
+  return { layers: layers.concat({ key, src: next, on: false }), added: key }
+}
+
+/** 过渡结束后只留还在显示的层（淡出的旧层要真的摘掉，否则越叠越多） */
+export function pruneBgLayers(layers: FlowBgLayer[]): FlowBgLayer[] {
+  return (Array.isArray(layers) ? layers : []).filter((l) => l && l.on)
+}

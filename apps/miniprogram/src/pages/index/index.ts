@@ -43,6 +43,7 @@ import { recordTextOf, shareCardTokensOf, type ShareCardModel } from '../../lib/
 import { parseShareLaunch } from '../../lib/share-link'
 import { createPlayerController } from './player-controller'
 import type { PlayerCheckWord, PlayerController, PlayerHandle } from './player-controller'
+import type { FlowStep } from '../../components/flow-modal/flow-modal-steps'
 import type { ClaimCookiesResponse } from '@jushuo/shared'
 
 /** 页面自己的"不参与渲染"的状态（页面实例字段，与 data 分开） */
@@ -133,7 +134,7 @@ Page({
     streakDone: false,
     /** 确认结果的全屏串行弹窗 */
     flowVisible: false,
-    flowSteps: [] as Array<Record<string, string>>,
+    flowSteps: [] as FlowStep[],
     /** 当前分类（空 = 全部）—— 分类浮层的高亮 + 标题 */
     category: '',
     /** 当前页面级抽屉内容（用户面板 / 分类 / 单词释义 / 逐词得分共用一个外壳） */
@@ -735,7 +736,14 @@ Page({
   /**
    * ⭐⭐ 确认结果的串行展示：1-N 个全屏步骤，用户逐步点「我知道了」。
    *    · 连战有变化才插 fire 步骤；饼干步骤始终有
+   *    · 每一步可以有自己的 theme（底色 / 字色 / 背景图），**两步之间会过渡**
+   *      （连战用品牌主色、饼干回默认页面色 —— 这就是 s1→s2 的那次主题过渡）
+   *    · picture 必填（图片 / GIF / WebP / SVG；本页是两张 assets SVG）
    *    · 组件只在最后一步 emit done；resolve 后控制器才回 browsing
+   *
+   * ⚠️ `confirm.callback` 不能写成函数：steps 经 WXML 传给组件时会被 JSON 序列化，
+   *    函数当场丢掉（不报错、不执行）。要按步回调就 `bind:confirm="onFlowConfirm"`，
+   *    在 handler 里按事件回传的 `key` 分发（现在两步都不需要回调，所以没绑）。
    */
   showConfirmFlow(res: ClaimCookiesResponse): Promise<void> {
     const gotCookie = Number(res.claimed) > 0
@@ -750,21 +758,23 @@ Page({
     const beforeDone = this.data.streakDone
     const streakChanged =
       !!streak && (beforeDays !== streak.streakDays || beforeDone !== streak.readToday)
-    const steps: Array<Record<string, string>> = []
+    const steps: FlowStep[] = []
     if (streakChanged && streak) {
       steps.push({
-        image: '/assets/fire.svg',
+        key: 'streak',
         title: '连战' + Math.max(1, streak.streakDays) + '天',
         content: '连续战斗，继续保持',
-        color: 'var(--colors-accent)',
+        /** ⭐ 主题色（不传就是默认页面配色）：连战这一步整屏品牌主色 */
+        theme: { bg: 'var(--colors-primary)', fg: 'var(--colors-primary-on)' },
+        picture: { src: '/assets/fire.svg' },
         sound: '/assets/beep.wav',
       })
     }
     steps.push({
-      image: '/assets/cookie.svg',
+      key: 'cookie',
       title: '+' + res.claimed + '块饼干',
       content: '饼干可以补充能量及连战天数',
-      color: '#D19B61',
+      picture: { src: '/assets/cookie.svg' },
       sound: '/assets/ding.wav',
     })
     this.data.scratch.pendingConfirm = res

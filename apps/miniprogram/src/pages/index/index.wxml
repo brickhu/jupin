@@ -82,7 +82,9 @@
                  bind:join="onSharedInviteJoin"
                  bind:playvoice="onSharedInvitePlayVoice" />
 
-  <!-- ⭐ 确认结果的全屏串行提示：1-N 步，用户点完最后一步才回 browsing -->
+  <!-- ⭐ 确认结果的全屏串行提示：1-N 步，用户点完最后一步才回 browsing。
+       每一步的形状（theme / picture / confirm）见 components/flow-modal/flow-modal-steps.ts；
+       要按步回调就补 bind:confirm 绑定，用事件里的 key 分发（函数传不进 steps） -->
   <flow-modal show="{{flowVisible}}" steps="{{flowSteps}}" bind:done="onFlowDone" bind:interrupt="onFlowInterrupt" />
 
   <category-sheet show="{{categorySheetVisible}}" category="{{category}}" safe-bottom="{{safeBottom}}"
