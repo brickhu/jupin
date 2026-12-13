@@ -10,7 +10,7 @@
     "shared-invite": "/components/shared-invite/shared-invite",
     "flow-modal": "/components/flow-modal/flow-modal",
     "user-sheet": "/components/user-sheet/user-sheet",
-    "category-panel": "/components/category-panel/category-panel"
+    "category-sheet": "/components/category-sheet/category-sheet"
   },
   "navigationBarTitleText": "句拼",
   "enableShareAppMessage": true,

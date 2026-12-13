@@ -138,7 +138,8 @@ Page({
     /** 当前分类（空 = 全部）—— 分类浮层的高亮 + 标题 */
     category: '',
     /** 当前页面级抽屉内容（用户面板 / 分类 / 单词释义 / 逐词得分共用一个外壳） */
-    sheetKind: '',
+    categorySheetVisible: false,
+    userSheetVisible: false,
     /** 底部安全区（内容容器自己使用） */
     safeBottom: 0,
     /** 当前环境名（错误态里显示：句库空 vs 连错环境一眼可分） */
@@ -304,12 +305,15 @@ Page({
    * @param kind 内容种类
    */
   onOpenUserSheet() {
-    this.setData({ sheetKind: 'user' })
+    this.setData({ userSheetVisible: true, categorySheetVisible: false })
   },
 
-  /** 抽屉关闭：bottom-sheet 的 close 事件 / 选分类后都走这里 */
-  closeSheet() {
-    this.setData({ sheetKind: '' })
+  onUserSheetClose() {
+    this.setData({ userSheetVisible: false })
+  },
+
+  onCategorySheetClose() {
+    this.setData({ categorySheetVisible: false })
   },
 
   onSweeped(e: WechatMiniprogram.CustomEvent) {
@@ -660,7 +664,7 @@ Page({
   },
 
   onOpenCategory() {
-    this.setData({ sheetKind: 'category' })
+    this.setData({ categorySheetVisible: true, userSheetVisible: false })
   },
 
 
@@ -684,7 +688,7 @@ Page({
    *    没有"全站用户排行"这个页面 —— 先明确提示，别跳到一句空的错误页。
    */
   onOpenLeaderboard() {
-    this.closeSheet()
+    this.setData({ categorySheetVisible: false })
     wx.showModal({
       title: '用户排行榜',
       content: '全站排行榜即将上线；现在可以先点句子卡片上的「N人读」看本句排名。',
@@ -695,7 +699,7 @@ Page({
 
   /** ⭐ 其它入口：常见问题（先给一段最短说明；独立 FAQ 页以后再说） */
   onOpenFaq() {
-    this.closeSheet()
+    this.setData({ categorySheetVisible: false })
     wx.showModal({
       title: '常见问题',
       content:
@@ -707,7 +711,7 @@ Page({
 
   /** ⭐ 其它入口：关于句拼 */
   onOpenAbout() {
-    this.closeSheet()
+    this.setData({ categorySheetVisible: false })
     wx.showModal({
       title: '关于' + BRAND.name,
       content: BRAND.tagline + '\n' + BRAND.pitch,
@@ -731,7 +735,7 @@ Page({
    */
   onPickCategory(e: WechatMiniprogram.CustomEvent<{ tag?: string }>) {
     const tag = String(e.detail?.tag ?? '')
-    this.closeSheet()
+    this.setData({ categorySheetVisible: false })
     if (!tag) {
       if (this.data.category === '') return
       this.setData({ category: '', navTitle: BRAND.name })

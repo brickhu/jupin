@@ -1,0 +1,7 @@
+<!--
+  ⭐ 分类抽屉：自带 bottom-sheet 外壳 + category-panel 内容。
+-->
+<bottom-sheet show="{{show}}" max-height="92vh" bind:close="onClose">
+  <category-panel category="{{category}}" safe-bottom="{{safeBottom}}"
+                   bind:pick="relayPick" bind:search="relaySearch" bind:menu="relayMenu" />
+</bottom-sheet>

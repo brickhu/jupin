@@ -117,12 +117,9 @@
   <!-- ⭐ 确认结果的全屏串行提示：1-N 步，用户点完最后一步才回 browsing -->
   <flow-modal show="{{flowVisible}}" steps="{{flowSteps}}" bind:done="onFlowDone" bind:interrupt="onFlowInterrupt" />
 
-  <bottom-sheet show="{{sheetKind === 'category'}}" max-height="92vh" bind:close="closeSheet">
-    <category-panel category="{{category}}" safe-bottom="{{safeBottom}}"
-                     bind:pick="onPickCategory" bind:search="onSearchShort" bind:menu="onTapItem" />
-  </bottom-sheet>
+  <category-sheet show="{{categorySheetVisible}}" category="{{category}}" safe-bottom="{{safeBottom}}"
+                   bind:close="onCategorySheetClose" bind:pick="onPickCategory"
+                   bind:search="onSearchShort" bind:menu="onTapItem" />
 
-  <bottom-sheet show="{{sheetKind === 'user'}}" bind:close="closeSheet">
-    <user-sheet class="sheet-user block w-full" inline="{{true}}" show="{{true}}" safe-bottom="{{safeBottom}}" />
-  </bottom-sheet>
+  <user-sheet show="{{userSheetVisible}}" safe-bottom="{{safeBottom}}" bind:close="onUserSheetClose" />
 </view>
