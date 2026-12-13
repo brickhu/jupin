@@ -16,15 +16,19 @@ import { drawFlame } from './flame-draw'
 
 type Ctx = WechatMiniprogram.CanvasRenderingContext.CanvasRenderingContext2D
 
+/** 切步时的退场时长（ms）：旧场景淡出 / 缩小，然后才播新场景（同一个 canvas 两段动画） */
+export const SCENE_EXIT_MS = 240
+
 export interface CanvasScene {
   /** 入场动画时长（ms）：确认按钮等这么久才淡入 */
   durationMs: number
   /** 卡点音效（at 从入场算起，组件在自己的动画时钟上触发） */
   sounds: Array<{ at: number; src: string }>
   /**
-   * 画一帧。`bodyBox` 是主体（火焰/饼干）的设计尺寸，画布可能比它大（100vw 光场）。
+   * 画一帧。`bodyBox` 是主体（火焰/饼干）的设计尺寸，画布可能比它大（100vw 光场）；
+   * `fade` 是整体不透明度（退场时由舞台逐帧降下来；场景自己不再 clear，舞台负责清屏）。
    */
-  draw: (ctx: Ctx, w: number, h: number, t: number, bodyBox: number) => void
+  draw: (ctx: Ctx, w: number, h: number, t: number, bodyBox: number, fade?: number) => void
 }
 
 /** 火焰：0ms 内芯、300ms 外层爆开（100vw 光场）；音效是一条 1.05s 的火柴声 */

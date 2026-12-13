@@ -129,6 +129,20 @@ describe('canvas-stage 源码守门', () => {
     expect(TS).toContain('this.restart()')
   })
 
+  it('⭐ 两段动画：退场淡出/缩小，到 SCENE_EXIT_MS 才换场景', () => {
+    expect(SCENES).toContain('SCENE_EXIT_MS = 240')
+    expect(TS).toContain('SCENE_EXIT_MS')
+    expect(TS).toContain('exit: { type: Boolean')
+    expect(TS).toContain('p.scene?.draw(p.ctx, p.w, p.h, t, p.bodyBox, 1 - ep)')
+    expect(TS).toContain('p.ctx.clearRect(0, 0, p.w, p.h)')
+    expect(TS).toContain('p.ctx.scale(s, s)')
+    /** 场景自己不再清屏/整体 alpha：舞台负责清屏并传入 fade */
+    expect(COOKIE_DRAW).not.toContain('clearRect')
+    expect(FLAME_DRAW).not.toContain('clearRect')
+    expect(COOKIE_DRAW).toContain('fade')
+    expect(FLAME_DRAW).toContain('fade')
+  })
+
   it('⭐ 原生 canvas 的坑：不要 virtualHost、nextTick + 重试、失败显示文字', () => {
     expect(TS).not.toContain('virtualHost')
     expect(TS).toContain('wx.nextTick')
@@ -151,7 +165,7 @@ describe('canvas-stage 源码守门', () => {
 describe('flow-modal 只认 canvas 场景', () => {
   it('⭐ 图区就是 <canvas-stage>，scene/run 都从当前步来', () => {
     expect(FLOW_JSON.usingComponents['canvas-stage']).toBe('/components/canvas-stage/canvas-stage')
-    expect(FLOW_WXML).toContain('<canvas-stage scene="{{current.scene}}" run="{{show}}" />')
+    expect(FLOW_WXML).toContain('<canvas-stage scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" />')
     expect(FLOW_WXML).not.toContain('slot="picture"')
     expect(FLOW_WXML).not.toContain('<ui-icon wx:elif')
   })

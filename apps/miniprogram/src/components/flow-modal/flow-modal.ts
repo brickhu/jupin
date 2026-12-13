@@ -19,6 +19,7 @@
  * ⚠️ 不用 `virtualHost`：根节点就是 fixed，没有排版需要；默认宿主最稳。
  */
 import { getNavMetrics } from '../../lib/nav'
+import { SCENE_EXIT_MS } from '../canvas-stage/scenes'
 import {
   THEME_MS,
   flowStepWarnings,
@@ -36,6 +37,8 @@ interface Internals {
   bgSeq: number
   confirmTimer: ReturnType<typeof setTimeout> | null
   pruneTimer: ReturnType<typeof setTimeout> | null
+  /** 切步退场定时器（退场动画结束才换下一步） */
+  exitTimer: ReturnType<typeof setTimeout> | null
   /** 步骤代次：切步后，上一步还没跑完的 setData 回调 / 定时器都作废 */
   stepSeq: number
   /** steps 的必填项告警只在每次打开时报一次，别在每帧 setData 里刷屏 */
@@ -47,6 +50,7 @@ const priv = (ctx: unknown): Internals => {
   if (p.bgSeq === undefined) p.bgSeq = 0
   if (p.confirmTimer === undefined) p.confirmTimer = null
   if (p.pruneTimer === undefined) p.pruneTimer = null
+  if (p.exitTimer === undefined) p.exitTimer = null
   if (p.stepSeq === undefined) p.stepSeq = 0
   if (p.warned === undefined) p.warned = false
   return p
@@ -67,6 +71,8 @@ Component({
     headerH: 32,
     /** 场景时长跑完才为 true ⇒ 确认按钮淡入（见 WXML 的 opacity 条件类） */
     showConfirm: false,
+    /** 切步退场中：canvas 先把当前场景淡出/缩小，到点才换 scene */
+    exiting: false,
     /** 主题背景图：最多两层（旧层淡出 + 新层淡入），过渡结束摘掉旧的 */
     bgLayers: [] as FlowBgLayer[],
   },
@@ -75,6 +81,7 @@ Component({
     'show, steps': function (show: boolean, steps: FlowStep[]) {
       if (!show) {
         this.clearTimers()
+        if (this.data.exiting) this.setData({ exiting: false })
         /** 关掉后，上一步没跑完的回调 / 定时器全部作废 */
         priv(this).stepSeq++
         priv(this).warned = false
@@ -166,6 +173,10 @@ Component({
         clearTimeout(p.pruneTimer)
         p.pruneTimer = null
       }
+      if (p.exitTimer) {
+        clearTimeout(p.exitTimer)
+        p.exitTimer = null
+      }
     },
 
     /** 左上步骤条对齐胶囊：展示时实时量一次；拿不到就落在状态栏下方 */
@@ -193,8 +204,8 @@ Component({
     },
 
     onConfirm(): void {
-      /** 按钮淡入前（pointer-events-none）也不吃点击 —— 双保险 */
-      if (!this.data.showConfirm) return
+      /** 按钮淡入前（pointer-events-none）也不吃点击 —— 双保险；退场中也不吃 */
+      if (!this.data.showConfirm || this.data.exiting) return
       const steps = (this.data.steps ?? []) as FlowStep[]
       const index = Number(this.data.index) || 0
       const last = index + 1 >= steps.length
@@ -207,7 +218,19 @@ Component({
         this.triggerEvent('done')
         return
       }
-      this.showStep(index + 1, steps)
+      /**
+       * ⭐ 切步 = 同一个 canvas 上两段动画：
+       *   ① 先让 canvas 把当前场景淡出/缩小（SCENE_EXIT_MS）；
+       *   ② 退场结束再换步，新场景从 t=0 进场（按钮等它的 durationMs）。
+       */
+      const p = priv(this)
+      this.setData({ showConfirm: false, exiting: true })
+      p.exitTimer = setTimeout(() => {
+        p.exitTimer = null
+        if (!this.data.show) return
+        this.setData({ exiting: false })
+        this.showStep(index + 1, steps)
+      }, SCENE_EXIT_MS)
     },
     noop() {},
   },

@@ -1359,6 +1359,10 @@
     场景代码放模块里（不是直接传函数）；
   · 场景：`flame`（fire.svg 两层路径逐帧采样 + 摆动场；0ms 内芯、300ms 外层爆开、1060ms 落定；
     100vw 光场；match.wav）· `cookie`（程序化饼干 + 碎屑；780ms；220ms 的 ding）；
+  · ⭐ 切步两段动画（用户 2026-12-13）：同一个 canvas 上先播旧场景的退场
+    （`SCENE_EXIT_MS = 240ms`，整体淡出 + 缩到 82%），到点才换 scene、新场景从 t=0 进场；
+    退场期间确认按钮不吃点击；新场景的 durationMs 从换步后开始算。
+    舞台负责 clearRect 与 fade 参数，场景绘制函数只管画（不再自己清屏）；
   · 主题过渡：底色 / 字色 420ms transition，背景图用两层 `<image>` 交叉淡入淡出；
   · 确认按钮 `opacity-0 → 100` 淡入，淡入前 pointer-events-none；按钮用主题反色；
   · ⚠️ 原生 canvas 的坑：必须 `type="2d"`、**不加 virtualHost**（节点查询会拿不到）、

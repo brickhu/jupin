@@ -42,7 +42,7 @@
     <view class="relative h-screen box-border flex items-center justify-center px-[40rpx] pb-[240rpx]">
       <view class="w-[640rpx] max-w-full flex flex-col items-center text-center">
         <!-- canvas 舞台：绘制 / 音效 / 时长都在场景里；run 跟弹层同开同关 -->
-        <canvas-stage scene="{{current.scene}}" run="{{show}}" />
+        <canvas-stage scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" />
         <view class="mt-[128rpx] w-full">
           <text wx:if="{{current.title}}" class="block text-[64rpx] font-semibold leading-[1.2]">{{current.title}}</text>
           <text wx:if="{{current.content}}" class="block mt-[32rpx] text-sm leading-[1.6] opacity-55">{{current.content}}</text>

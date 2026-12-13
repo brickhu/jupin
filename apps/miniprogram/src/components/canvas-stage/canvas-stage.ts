@@ -15,8 +15,8 @@
  * ⚠️ canvas 节点要**渲染完成后**才查得到：ready 里先 wx.nextTick，失败再退避重试几次，
  *    仍失败就画成一行错误文字（不要静默空白）。
  */
-import { SETTLED_T } from './math'
-import { canvasSceneOf, type CanvasScene } from './scenes'
+import { SETTLED_T, clamp01 } from './math'
+import { SCENE_EXIT_MS, canvasSceneOf, type CanvasScene } from './scenes'
 import { playSound } from '../../lib/audio/play'
 
 /** 每个实例一个画布 id：同一页可能有多个 canvas（弹层里 + 静态预览），别让选择器串台 */
@@ -40,6 +40,8 @@ interface Internals {
   scene: CanvasScene | null
   /** 已经响过的音效下标（每次从头播时重置） */
   played: boolean[]
+  /** 退场起点（0 = 不在退场） */
+  exitAt: number
 }
 
 const priv = (ctx: unknown): Internals => {
@@ -55,6 +57,7 @@ const priv = (ctx: unknown): Internals => {
   if (p.tries === undefined) p.tries = 0
   if (p.scene === undefined) p.scene = null
   if (p.played === undefined) p.played = []
+  if (p.exitAt === undefined) p.exitAt = 0
   return p
 }
 
@@ -69,6 +72,11 @@ Component({
     bleed: { type: Boolean, value: true },
     /** 场景名（见 scenes.ts）；步骤的 `scene` 由 flow-modal 传进来 */
     scene: { type: String, value: '' },
+    /**
+     * 退场：flow-modal 在切步时先拉 true，当前场景淡出 / 缩小（同一个 canvas），
+     * 到 SCENE_EXIT_MS 后再换 scene（新场景从 t=0 进场）。
+     */
+    exit: { type: Boolean, value: false },
   },
 
   data: {
@@ -86,6 +94,10 @@ Component({
     /** 切步 / 场景变化：同一块画布从头播新场景 */
     scene() {
       this.restart()
+    },
+    /** 退场：从这一帧开始把当前场景按 SCENE_EXIT_MS 淡出 / 缩小 */
+    exit(v: boolean) {
+      priv(this).exitAt = v ? Date.now() : 0
     },
   },
 
@@ -181,6 +193,7 @@ Component({
     restart(): void {
       const p = priv(this)
       p.running = false
+      p.exitAt = 0
       if (p.raf && p.canvas) p.canvas.cancelAnimationFrame(p.raf)
       p.raf = 0
       this.applyScene()
@@ -195,6 +208,7 @@ Component({
       if (p.running) return
       p.running = true
       p.startAt = Date.now()
+      p.exitAt = 0
       p.played = []
       /** ⭐ 音效和动画共用这个时钟：at<=0 的先响，其余在帧循环里跨过 at 时响 */
       const cues = p.scene?.sounds ?? []
@@ -215,8 +229,19 @@ Component({
             p.played[i] = true
           }
         }
+        /** ⭐ 退场：同一个 canvas 上先把旧场景淡出/缩小，flow-modal 到点后再换 scene */
+        const ep = p.exitAt ? clamp01((Date.now() - p.exitAt) / SCENE_EXIT_MS) : 0
         try {
-          p.scene?.draw(p.ctx, p.w, p.h, t, p.bodyBox)
+          p.ctx.clearRect(0, 0, p.w, p.h)
+          p.ctx.save()
+          if (ep > 0) {
+            const s = 1 - 0.18 * ep
+            p.ctx.translate(p.w / 2, p.h / 2 - p.w * 0.02 * ep)
+            p.ctx.scale(s, s)
+            p.ctx.translate(-p.w / 2, -p.h / 2)
+          }
+          p.scene?.draw(p.ctx, p.w, p.h, t, p.bodyBox, 1 - ep)
+          p.ctx.restore()
         } catch (e) {
           p.running = false
           this.setData({ err: 'canvas 绘制异常' })
@@ -241,7 +266,8 @@ Component({
       const p = priv(this)
       if (!p.ctx) return
       try {
-        p.scene?.draw(p.ctx, p.w, p.h, SETTLED_T, p.bodyBox)
+        p.ctx.clearRect(0, 0, p.w, p.h)
+        p.scene?.draw(p.ctx, p.w, p.h, SETTLED_T, p.bodyBox, 1)
       } catch (e) {
         console.warn('[canvas-stage] 静态帧绘制异常：' + String(e))
       }

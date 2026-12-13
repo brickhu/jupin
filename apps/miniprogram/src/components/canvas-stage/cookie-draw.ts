@@ -48,8 +48,10 @@ export function drawCookie(
   h: number,
   t: number,
   bodyBox = Math.min(w, h),
+  /** 1 = 正常；退场时由舞台逐帧降下来（场景自己不再 clear，舞台负责清屏） */
+  fade = 1,
 ): void {
-  ctx.clearRect(0, 0, w, h)
+  ctx.globalAlpha = fade
   const k = (Math.min(bodyBox, w, h) / 24) * 0.84
   const cx = w / 2
   const cy = h / 2
@@ -78,7 +80,7 @@ export function drawCookie(
   if (t >= 0.09 && t <= 0.73) {
     const p = clamp01((t - 0.09) / 0.64)
     ctx.save()
-    ctx.globalAlpha = 0.45 * (1 - p)
+    ctx.globalAlpha = fade * 0.45 * (1 - p)
     ctx.strokeStyle = 'rgba(242,182,94,0.9)'
     ctx.lineWidth = Math.max(1, 0.16 * k)
     ctx.beginPath()
@@ -96,7 +98,7 @@ export function drawCookie(
       const dist = (R + 0.4 + 3.8 * p) * k
       const size = (0.34 + (i % 3) * 0.12) * (1 - p * 0.4) * k
       const alpha = clamp01(p * 6) * (1 - p) * 0.9
-      ctx.globalAlpha = alpha
+      ctx.globalAlpha = fade * alpha
       ctx.fillStyle = i % 2 === 0 ? '#C98B4B' : '#8C5A25'
       ctx.beginPath()
       ctx.arc(cx + Math.cos(a) * dist, cy + Math.sin(a) * dist + 1.6 * p * p * k, size, 0, Math.PI * 2)

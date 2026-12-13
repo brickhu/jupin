@@ -169,10 +169,19 @@ interface LayerOpts {
   smallAmp: number
 }
 
-function drawLayer(ctx: Ctx, subs: FlameSubPath[], t: number, k: number, ox: number, oy: number, opts: LayerOpts): void {
+function drawLayer(
+  ctx: Ctx,
+  subs: FlameSubPath[],
+  t: number,
+  k: number,
+  ox: number,
+  oy: number,
+  opts: LayerOpts,
+  fade: number,
+): void {
   const maxArea = Math.max(...subs.map((s) => s.area), 1)
   ctx.save()
-  ctx.globalAlpha = opts.alpha
+  ctx.globalAlpha = fade * opts.alpha
   ctx.beginPath()
   for (const sub of subs) {
     const small = sub.area < maxArea * 0.08
@@ -219,8 +228,10 @@ export function drawFlame(
   h: number,
   t: number,
   bodyBox = Math.min(w, h),
+  /** 1 = 正常；退场时由舞台逐帧降下来（场景自己不再 clear，舞台负责清屏） */
+  fade = 1,
 ): void {
-  ctx.clearRect(0, 0, w, h)
+  ctx.globalAlpha = fade
   /** 0.84：给回弹/摆动留边（同 CSS 版：268 / 320） */
   const k = (Math.min(bodyBox, w, h) / 24) * 0.84
   /** 烧在画布正中：火焰坐标以画布中心为基准 */
@@ -247,7 +258,7 @@ export function drawFlame(
     const p = clamp01((t - 0.3) / 0.64)
     const r = (2 + 12 * p) * k
     ctx.save()
-    ctx.globalAlpha = 0.45 * (1 - p)
+    ctx.globalAlpha = fade * 0.45 * (1 - p)
     ctx.strokeStyle = 'rgba(255,143,31,0.9)'
     ctx.lineWidth = Math.max(1, 0.16 * k)
     ctx.beginPath()
@@ -272,7 +283,7 @@ export function drawFlame(
       alpha: settled ? 0.97 : smoothstep(0.3, 0.44, t),
       fill: g,
       smallAmp: 0.1,
-    })
+    }, fade)
   }
 
   /** 内芯小火焰（一直在晃，和外层不同频） */
@@ -289,7 +300,7 @@ export function drawFlame(
       alpha: 0.98,
       fill: gi,
       smallAmp: 0.16,
-    })
+    }, fade)
   }
 
   /** 高光 */
@@ -303,7 +314,7 @@ export function drawFlame(
       alpha: 0.55,
       fill: '#FFD469',
       smallAmp: 0.05,
-    })
+    }, fade)
   }
 
   /** 火星（叠加混合）：连续循环，不需要粒子池 */
@@ -317,7 +328,7 @@ export function drawFlame(
       const x = 7.5 + (i * 0.61) % 9 + Math.sin(2 * Math.PI * (p * 1.6 + i * 0.7)) * 0.7
       const alpha = clamp01(p * 5) * (1 - p) * 0.8
       const size = (0.16 + (i % 4) * 0.035) * (1 - p * 0.5) * k
-      ctx.globalAlpha = alpha
+      ctx.globalAlpha = fade * alpha
       ctx.fillStyle = i % 3 === 0 ? '#FFE8C2' : '#FFD08A'
       ctx.beginPath()
       ctx.arc(ox + x * k, oy + y * k, size, 0, Math.PI * 2)

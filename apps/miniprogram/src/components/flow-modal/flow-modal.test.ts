@@ -140,7 +140,7 @@ describe('flow-modal 组件源码守门', () => {
   })
 
   it('⭐ 图区只有 canvas-stage：scene 从当前步来，run 跟着弹层', () => {
-    expect(WXML).toContain('<canvas-stage scene="{{current.scene}}" run="{{show}}" />')
+    expect(WXML).toContain('<canvas-stage scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" />')
     expect(WXML).not.toContain('slot="picture"')
     expect(WXML).not.toContain('<image wx:if="{{current.picture')
   })
@@ -149,7 +149,7 @@ describe('flow-modal 组件源码守门', () => {
     expect(TS).toContain('view.durationMs')
     expect(TS).toContain('setData({ showConfirm: true })')
     expect(WXML).toContain("{{showConfirm ? 'opacity-100' : 'opacity-0 pointer-events-none'}}")
-    expect(TS).toContain('if (!this.data.showConfirm) return')
+    expect(TS).toContain('if (!this.data.showConfirm || this.data.exiting) return')
   })
 
   it('⭐ 按钮用主题反色（fg 作底、bg 作字），不再写死 bg-page-on', () => {
@@ -162,6 +162,15 @@ describe('flow-modal 组件源码守门', () => {
     expect(TS).toContain('key: this.data.current.key')
     expect(TS).toContain('last')
     expect(TS).not.toContain('callback(')
+  })
+
+  it('⭐⭐ 切步两段动画：先退场（exiting）再换步，最后一步直接 done', () => {
+    expect(TS).toContain('SCENE_EXIT_MS')
+    expect(TS).toContain('this.setData({ showConfirm: false, exiting: true })')
+    expect(TS).toContain('p.exitTimer = setTimeout')
+    /** 退场期间按钮不吃点击，避免连点跳两步 */
+    expect(TS).toContain('if (!this.data.showConfirm || this.data.exiting) return')
+    expect(WXML).toContain('exit="{{exiting}}"')
   })
 
   it('切步 / 关闭时清定时器，并用代次让上一步的回调作废', () => {
