@@ -87,23 +87,6 @@
   **做完的标志**：F0 单测通过；真实录音能稳定输出 Prosody；再用人工听感标定系数。
   · **待办**：范围/句末/曲线系数还要用更多人工评分校准；未接总分。
 
-- [ ] **B160** **flow-modal 每步支持 theme（底色 / 字色 / 背景图）+ 确认按钮等图片动画结束再淡入**
-  （用户 2026-12-13：「改造 flow-modal 组件，支持 step 传递 theme 对象」；
-  s1→s2 要主题过渡；按钮要在图片 scale 放大 / 动画播完后淡出显示）
-  · steps 一步的形状收成 `{ key, title, content, theme: { bg, fg, image }, confirm: { text }, sound, picture }`
-    （`theme` / `content` / `confirm` / `sound` 可选，`title` / `picture` 必填；不传 theme = 默认页面配色）；
-  · `picture` 支持 image（SVG / GIF / WebP，本地 assets 也行）/ icon / slot 三种；
-    自带进场动画（默认 flow-pop 的 scale 放大），`animationMs` 决定确认按钮等多久；
-  · 主题过渡：底色 / 字色 420ms transition，背景图用两层 `<image>` 交叉淡入淡出
-    （不用 background-image：WXSS 读不了本地图，且它不能 transition）；
-  · 确认按钮 `opacity-0 → 100` 淡入，淡入前 `pointer-events-none` 不吃点击；
-    按钮用主题反色（fg 作底、bg 作字）；
-  · ⚠️ `confirm.callback` 不能写成函数（steps 过 WXML 数据层会 JSON 序列化，函数被丢掉）⇒
-    回调改成 `bind:confirm` 事件 + `key` 分发，缺必填项 / 写了 callback 时 `console.warn` 点名；
-  · 首页两条步骤迁移到新形状：连战用品牌主色、饼干回默认页面色（这就是 s1→s2 的过渡）。
-  **做完的标志**：`pnpm typecheck / test / build` 绿；`flow-modal.test.ts` 钉住
-  归一化 / 告警 / 背景层过渡 / 按钮时序 / WXML 与 TS 的时长一致。
-
 ---
 
 ## 待办
@@ -1364,6 +1347,23 @@
   · 接口：恢复 `GET /api/user/participation/{articleId}/submissions`（**只回 scored**；每项补 `parts`）；
   · 确认成功 ⇒ 回 browsing + 跳最佳战绩页 + `+N🍪` toast；饼干规则不动（未破前高是否发少量饼干待定）；
   **做完的标志**：`pnpm check` 绿；browsing→…→confirm→最佳战绩→返回 走通；未确认重进有「待确认战绩」胶囊。
+
+- [x] **B160** **flow-modal 每步支持 theme（底色 / 字色 / 背景图）+ 确认按钮等图片动画结束再淡入**
+  （用户 2026-12-13：「改造 flow-modal 组件，支持 step 传递 theme 对象」；
+  s1→s2 要主题过渡；按钮要在图片 scale 放大 / 动画播完后淡出显示）
+  · steps 一步的形状收成 `{ key, title, content, theme: { bg, fg, image }, confirm: { text }, sound, picture }`
+    （`theme` / `content` / `confirm` / `sound` 可选，`title` / `picture` 必填；不传 theme = 默认页面配色）；
+  · `picture` 支持 image（SVG / GIF / WebP，本地 assets 也行）/ icon / slot 三种；
+    自带进场动画（默认 flow-pop 的 scale 放大），`animationMs` 决定确认按钮等多久；
+  · 主题过渡：底色 / 字色 420ms transition，背景图用两层 `<image>` 交叉淡入淡出
+    （不用 background-image：WXSS 读不了本地图，且它不能 transition）；
+  · 确认按钮 `opacity-0 → 100` 淡入，淡入前 `pointer-events-none` 不吃点击；
+    按钮用主题反色（fg 作底、bg 作字）；
+  · ⚠️ `confirm.callback` 不能写成函数（steps 过 WXML 数据层会 JSON 序列化，函数被丢掉）⇒
+    回调改成 `bind:confirm` 事件 + `key` 分发，缺必填项 / 写了 callback 时 `console.warn` 点名；
+  · 首页两条步骤迁移到新形状：连战用品牌主色、饼干回默认页面色（这就是 s1→s2 的过渡）。
+  **做完的标志**：`pnpm typecheck / test / build` 绿；`flow-modal.test.ts` 钉住
+  归一化 / 告警 / 背景层过渡 / 按钮时序 / WXML 与 TS 的时长一致。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
