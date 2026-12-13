@@ -6,7 +6,7 @@
      页面层就该这样表达（见 AGENTS.md 的样式方案），组件层才走 shortcuts + 变量。
   ⚠️ 类名全是**字面量**，构建期才扫得到；这里没有一处动态拼类名。
 -->
-<view class="px-[24rpx] pb-[60rpx] bg-page box-border" style="padding-top:{{navTop}}px">
+<view class="px-[24rpx] pb-[60rpx] box-border" style="padding-top:{{navTop}}px">
 
   <nav-bar id="nav" title="组件库" />
 

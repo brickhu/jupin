@@ -7,7 +7,7 @@
      · 点卡 → 回首页定位到这一句（组件 select）
      · 右上角 ♥ → 取消收藏（组件 remove，removable 打开才会画）
 -->
-<view class="bg-page min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
+<view class="min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
 
   <!-- ⭐ 启动遮罩：身份解析完成前整页盖住（见 components/boot-overlay） -->
   <boot-overlay />

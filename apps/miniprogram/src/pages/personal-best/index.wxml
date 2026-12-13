@@ -3,7 +3,7 @@
   ⚠️ 只读：不在这页重读挑战、不改任何东西；唯一动作是「分享最佳战绩」。
   ⚠️ 底部分享块是 fixed（卡片再多也能点到），正文底部要给够让位。
 -->
-<view class="min-h-screen box-border bg-page text-page-on" style="padding-top:{{navTop}}px">
+<view class="min-h-screen box-border" style="padding-top:{{navTop}}px">
   <nav-bar id="nav" title="最佳战绩" />
 
   <view wx:if="{{loading}}" class="px-xl py-[120rpx] flex flex-col items-center gap-md">

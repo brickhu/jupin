@@ -5,7 +5,7 @@
   ⚠️ 普通 WebView 页面（「app.json」 的 pages 注册即可，不开 Skyline）：这一页是长文滚动，
      整页自然滚动比 Skyline 的列表容器简单得多。
 -->
-<view class="min-h-[100vh] box-border bg-page pb-[60rpx]" style="padding-top:{{navTop}}px">
+<view class="min-h-[100vh] box-border pb-[60rpx]" style="padding-top:{{navTop}}px">
   <nav-bar id="nav" title="句子详情" />
 
   <!-- -- 给改代码的人 -- 加载中：内容只有一屏，一句话足够，不做整页骨架 -->

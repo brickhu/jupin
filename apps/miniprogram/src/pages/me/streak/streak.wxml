@@ -6,7 +6,7 @@
      顺序是「我走到哪了 → 怎么走到这的 → 还有什么没拿」，别调。
   ⚠️ 日历排版要的三个数全来自服务端（见 streak.ts 的说明），这里只负责画。
 -->
-<view class="px-[24rpx] pb-[60rpx] bg-page min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
+<view class="px-[24rpx] pb-[60rpx] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
 
   <!-- ⭐ 启动遮罩：身份解析完成前整页盖住（见 components/boot-overlay） -->
   <boot-overlay />

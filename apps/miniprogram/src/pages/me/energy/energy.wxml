@@ -6,7 +6,7 @@
   ⚠️ 价格全部来自服务端（/api/user/shop/goods），这一页一个字都不写死。
   ⚠️ 无限能量生效期内：余额显示 ♾️（截止 …），补给入口置灰、提交不扣能量（prd §7.7）。
 -->
-<view class="px-[24rpx] pb-[60rpx] bg-page min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
+<view class="px-[24rpx] pb-[60rpx] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
 
   <!-- ⭐ 启动遮罩：身份解析完成前整页盖住（见 components/boot-overlay） -->
   <boot-overlay />

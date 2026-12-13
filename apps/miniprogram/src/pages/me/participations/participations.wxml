@@ -11,7 +11,7 @@
      ⚠️ 跳转只带 ?id=（2026-09 起）：以前还要带上"上次挑战算哪天"，
         但日期现在一律由服务端在受理提交时决定，端侧不传日期。
 -->
-<view class="px-[24rpx] pb-[60rpx] bg-page min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
+<view class="px-[24rpx] pb-[60rpx] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
 
   <!-- ⭐ 启动遮罩：身份解析完成前整页盖住（见 components/boot-overlay） -->
   <boot-overlay />

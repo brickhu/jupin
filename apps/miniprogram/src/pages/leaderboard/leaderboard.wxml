@@ -5,7 +5,7 @@
 
   ⚠️ 行不跳"竞技档案页"（那一页已下线）：点一行去**那个人的主页**。
 -->
-<view class="min-h-screen box-border flex flex-col bg-page text-page-on" style="padding-top:{{navTop}}px">
+<view class="min-h-screen box-border flex flex-col" style="padding-top:{{navTop}}px">
   <nav-bar id="nav" title="排行榜" />
 
   <!-- 概要：29人参与，最高分99.9，最低分45.4，中位分60.9 -->

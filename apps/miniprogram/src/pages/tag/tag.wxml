@@ -6,7 +6,7 @@
   ⚠️ 顶栏必须自绘：Skyline 不支持原生导航栏；也**不要换回 nav-bar 组件**
      （它的返回箭头是 CSS mask 图标，Skyline 下不显示）。
 -->
-<view class="bg-page box-border" style="padding-top:{{statusBar}}px">
+<view class="box-border" style="padding-top:{{statusBar}}px">
 
   <!-- 自绘顶栏：返回 / 标签名 / 刷新 -->
   <view class="flex items-center" style="height:{{barH}}px;margin-bottom:{{gap}}px">

@@ -1,4 +1,4 @@
-<view class="h-screen overflow-hidden bg-page">
+<view class="h-screen overflow-hidden">
   <boot-overlay />
 
   <!--

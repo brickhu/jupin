@@ -11,7 +11,7 @@
      抄第二份的那一刻两边就开始各自演化。这里只负责这一页自己的说法和去处。
 -->
 <!-- ⚠️ padding-top 由 navTop 给（= 导航栏总高 + 12），不要再写 pt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] —— 见 lib/nav.ts -->
-<view class="px-[24rpx] pb-[60rpx] bg-page min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
+<view class="px-[24rpx] pb-[60rpx] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
 
   <!-- left 不填 = auto：栈深度 ≥ 1 时画「返回」 -->
   <!-- ⭐ 启动遮罩：身份解析完成前整页盖住（见 components/boot-overlay） -->

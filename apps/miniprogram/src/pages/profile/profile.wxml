@@ -10,7 +10,7 @@
   ⚠️ 这里**不放**「连战记录 / 参与场次 / 我的挑战」入口：
      那是**看的人的私有列表**，而这一页是给所有人看的（入口在用户面板菜单里）。
 -->
-<view class="px-[24rpx] pb-[60rpx] bg-page min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
+<view class="px-[24rpx] pb-[60rpx] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
 
   <!-- ⭐ 启动遮罩：身份解析完成前整页盖住（见 components/boot-overlay） -->
   <boot-overlay />
