@@ -234,10 +234,10 @@ export function drawFlame(
 ): void {
   ctx.globalAlpha = fade
   /**
-   * 火焰（24 单位画布里约占 23 单位高）映射到图区：可见高度 ≈ 60%。
-   * 0.63 = 60% / (23/24)，再留一点回弹/摆动的边。
+   * 火焰（24 单位画布里约占 23 单位高）映射到图区：可见高度 ≈ 120%（图区 320rpx 时约 384rpx）。
+   * 1.26 = 120% / (23/24)；画布是 100vw，溢出图区的部分不会被裁。
    */
-  const k = (Math.min(bodyBox, w, h) / 24) * 0.63
+  const k = (Math.min(bodyBox, w, h) / 24) * 1.26
   /** 烧在画布正中：火焰坐标以画布中心为基准 */
   const ox = w / 2 - 12 * k
   const oy = h / 2 - 12 * k

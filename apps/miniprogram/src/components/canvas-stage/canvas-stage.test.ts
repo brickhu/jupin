@@ -105,15 +105,15 @@ describe('Canvas 场景注册表', () => {
 })
 
 describe('主体尺寸', () => {
-  it('⭐ 火焰 / 饼干都约占图区 60%，居中', () => {
-    /** 火焰：24 单位画布 × 0.63 ⇒ 可见高度 ≈ 60% */
+  it('⭐ 火焰 / 饼干都约占图区 120%（用户要求从 60% 加倍），居中', () => {
+    /** 火焰：24 单位画布 × 1.26 ⇒ 可见高度 ≈ 120% */
     const ys = (parsePath(OUTER_D)[0]?.pts ?? []).map((pt) => pt[1])
     const height = Math.max(...ys) - Math.min(...ys)
-    expect((height / 24) * 0.63).toBeGreaterThan(0.56)
-    expect((height / 24) * 0.63).toBeLessThan(0.64)
-    expect(FLAME_DRAW).toContain('* 0.63')
-    /** 饼干：直径 2R 占 60% */
-    expect(COOKIE_DRAW).toContain('* 0.6) / (2 * R)')
+    expect((height / 24) * 1.26).toBeGreaterThan(1.16)
+    expect((height / 24) * 1.26).toBeLessThan(1.24)
+    expect(FLAME_DRAW).toContain('* 1.26')
+    /** 饼干：直径 2R 占 120% */
+    expect(COOKIE_DRAW).toContain('* 1.2) / (2 * R)')
   })
 })
 
