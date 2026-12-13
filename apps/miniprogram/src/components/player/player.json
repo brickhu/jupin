@@ -10,6 +10,7 @@
     "player-people": "/components/player-people/player-people",
     "player-actions": "/components/player-actions/player-actions",
     "sentence": "/components/sentence/sentence",
-    "sentence-cover": "/components/sentence-cover/sentence-cover"
+    "sentence-cover": "/components/sentence-cover/sentence-cover",
+    "spinner": "/components/spinner/spinner"
   }
 }

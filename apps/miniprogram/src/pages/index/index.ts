@@ -9,7 +9,7 @@
  * 本页只剩三件事：
  *
  *   ① `<nav-bar>`：头像 / 能量环 / 连胜 / 标题 / 下拉；
- *   ② 页面级弹窗：**词卡浮层** / **confirm 逐词抽屉** / **分类浮层**；
+ *   ② 页面级弹窗：**一副分段抽屉**承载词卡 / confirm 逐词得分 / 分类 / 用户面板
  *      （出分不再是页面：整屏原地切 `confirm` 态；「最佳战绩」是独立二级页）
  *   ③ 把 `<player>` 抛上来的事件翻译成"页面级反应"：标题色、能量环动画、连胜 toast、
  *      榜单跳转、吐司、分享。
@@ -75,12 +75,14 @@ function newScratch() {
     confirmApplied: false,
     /** 这一轮手势里导航条是否已经淡出过（过阈值 ⇒ 0%，落屏后再恢复） */
     chromeFaded: false,
+    /** 手指是否还在屏上：Skyline 的回弹 transition 会在 touchend 后继续来，必须忽略 */
+    touchActive: false,
     /** 首页浏览态分享缩略图：按 articleId 缓存 { 路径, 数据签名 }；只在点分享时生成 */
     shareThumbCache: {} as Record<string, { path: string; sig: string }>,
   }
 }
 
-/** 空白的 confirm 逐词抽屉 */
+/** 空白的 confirm 逐词得分面板 */
 function blankScoreSheet() {
   return {
     visible: false,
@@ -116,6 +118,12 @@ function blankSharedInvite() {
   }
 }
 
+/** 页面级抽屉的内容种类 */
+type SheetKind = '' | 'user' | 'category'
+
+/** worklet API 模块级引用，避免手势回调每帧解构 wx.worklet */
+const WORKLET = (wx as any).worklet
+
 Page({
   data: {
     /** 导航标题（品牌名 / 分类名）—— 由 themechange 的 title 驱动 */
@@ -125,7 +133,7 @@ Page({
     /** ⭐ 当前句子的主题背景色（导航「加入」outline 按钮的底色用它） */
     activeBg: '#ffffff',
     /** 顶栏透明度（滑动淡出） */
-    chromeOpacity: 0,
+    chromeOpacity: 1,
     chromeAnim: true,
     /** 能量环（0–100）与连胜 */
     energyPct: 0,
@@ -140,6 +148,20 @@ Page({
     flowSteps: [] as Array<Record<string, string>>,
     /** 当前分类（空 = 全部）—— 分类浮层的高亮 + 标题 */
     category: '',
+    /** 当前页面级抽屉内容（用户面板 / 分类 / 单词释义 / 逐词得分共用一个外壳） */
+    sheetKind: '',
+    /** 抽屉可用高度（屏高 − 状态栏）与底部安全区 */
+    demoMaxHeight: 0,
+    demoSafeBottom: 0,
+    /** 开关：mask 与 panel 分开，panel 延迟卸载才能播完收起动画 */
+    demoOpen: false,
+    demoPanelOpen: false,
+    demoMaskOn: false,
+    /** panel 的首帧位移（之后由 worklet 接管） */
+    demoY: null as number | null,
+    /** 分段模式：词卡 / 逐词得分从半屏起，可上拖全屏并在内部滚动 */
+    segmented: false,
+    segmentedScrollable: false,
     /** 分类浮层「其它」入口（与用户菜单共用 menus 组件） */
     otherMenus: [
       { key: 'leaderboard', icon: 'local:leaderboard', text: '用户排行榜' },
@@ -157,7 +179,6 @@ Page({
     feedDetail: '',
     canGoRecommended: false,
     /** 分类选择浮层 */
-    catVisible: false,
     catLoading: false,
     cats: [] as { tag: string; emoji: string; count: number }[],
     /** 词卡（点词释义）：页面保留的弹窗 */
@@ -176,7 +197,7 @@ Page({
         loaded: false,
       },
     },
-    /** confirm 态点词：逐词结果抽屉 */
+    /** confirm 态点词：逐词得分面板（与词卡共用分段抽屉） */
     scoreSheet: blankScoreSheet(),
     /** 扫码回流弹层：TA 的战绩（prd §7.11a） */
     sharedInvite: blankSharedInvite(),
@@ -188,6 +209,35 @@ Page({
   },
 
   onLoad(options?: Record<string, string | undefined>) {
+    /**
+     * ⭐ 页面级抽屉的 worklet 共享值。
+     * 位置只有三个：`hiddenPos`（收起）/ `halfPos`（半屏）/ `status`（全屏，让开状态栏）。
+     */
+    const { shared } = (wx as any).worklet
+    const sys = wx.getSystemInfoSync()
+    const screen = sys.screenHeight
+    const status = Math.max(0, Math.round(sys.statusBarHeight || 0))
+    const max = Math.max(0, screen - status)
+    ;(this as any).demo = {
+      trans: shared(1000),
+      scrollTop: shared(0),
+      startPan: shared(true),
+      segmented: shared(false),
+      hiddenPos: screen,
+      status,
+      maxHeight: max,
+      halfPos: Math.round(screen / 2),
+    }
+    /** ⭐ worklet 回调直接用实例字段（与示例一致，避免嵌套对象） */
+    const inst = this as any
+    inst.transY = inst.demo.trans
+    inst.scrollTop = inst.demo.scrollTop
+    inst.startPan = inst.demo.startPan
+    inst.segmented = inst.demo.segmented
+    inst.status = inst.demo.status
+    inst.halfPos = inst.demo.halfPos
+    inst.hiddenPos = inst.demo.hiddenPos
+
     /** ⭐ 统一主题：首页不再跟每句的 theme 变，固定用全局 page / page-on */
     const fixed = pageColors()
     this.setData({ activeBg: fixed.bg, activeFg: fixed.fg })
@@ -275,24 +325,31 @@ Page({
     if (launch.participationId) void this.openSharedInvite(launch.participationId, launch.audio)
   },
 
+  onReady() {
+    const demo = (this as any).demo
+    const info = wx.getSystemInfoSync()
+    const screen = info.screenHeight
+    demo.trans.value = demo.hiddenPos
+    const safeBottom = Math.max(0, Math.round(screen - (info.safeArea?.bottom ?? screen)))
+    this.setData({
+      demoMaxHeight: demo.maxHeight,
+      demoSafeBottom: safeBottom,
+      demoY: screen,
+    })
+  },
+
+  noop() {},
+
   onShow() {
     this.data.scratch.chromeFaded = false
     this.setData({ chromeOpacity: 1, chromeAnim: true })
-    /** ⭐ 从二级页 / 覆盖态回来时，全局状态可能已变 ⇒ 重算导航（🔥N 的颜色与数字） */
     this.syncNav()
-    /**
-     * ⭐⭐ **从二级列表挑了一句回来 ⇒ 立即定位（→ 同步进入这一句的 loading）**。
-     *    交接用落盘（见 lib/pending-locate）：子页 emit + navigateBack 的先后不确定，
-     *    EventChannel 实测会丢。放在 `controller.onShow()` **之前**，
-     *    避免先按旧句子刷新一轮再被覆盖。
-     */
     const pickId = takePendingLocate()
     if (pickId) this.data.scratch.controller?.locate(pickId)
     this.data.scratch.controller?.onShow()
   },
 
   onHide() {
-    /** 页面被切走时确认流程不能悬着：先收口，再暂停播放 */
     this.onFlowInterrupt()
     this.data.scratch.controller?.onHide()
   },
@@ -310,30 +367,160 @@ Page({
     s.toastTimer = null
     this.data.scratch.controller?.onUnload()
     this.data.scratch.controller = null
-    overlayHidden()
+    if (this.data.demoOpen) overlayHidden()
   },
 
-  // ── `<player>` 的事件接线 ────────────────────────────────────
   /**
-   * ⭐ **手势跟手 ⇒ 导航条淡出**（用户 2026-12-04 定：过阈值做一次整段淡出）。
-   * ⚠️ 手势在组件里，导航条在页面上 —— 这是两个"交互"之间唯一需要传的一件事。
+   * ⭐ 页面级抽屉：一副外壳承载用户面板 / 分类。
+   *
+   * @param kind 内容种类
    */
-  onTouchMove(e: WechatMiniprogram.CustomEvent) {
-    const d = (e.detail || {}) as { offset?: number }
-    const offset = Math.abs(Number(d.offset) || 0)
-    /**
-     * ⭐⭐ **顶部条的显隐只有这一条规则**（用户 2026-12-06 定）：
-     *    · 偏移 ≥ 40px ⇒ 隐藏；
-     *    · 偏移 < 40px（回弹 / 抬手 / 手势没成）⇒ 显示。
-     * ⚠️ 不要定时器、不要状态兜底 —— 手势事件本身就把"该不该显示"说清楚了。
-     */
-    if (offset >= 40) {
-      if (this.data.scratch.chromeFaded) return
-      this.data.scratch.chromeFaded = true
-      this.setData({ chromeOpacity: 0, chromeAnim: true })
+  openSheet(kind: SheetKind) {
+    const demo = (this as any).demo
+    const { timing } = WORKLET
+    if (!this.data.demoOpen) overlayShown()
+    demo.segmented.value = false
+    demo.trans.value = demo.hiddenPos
+    this.setData(
+      {
+        sheetKind: kind,
+        segmented: false,
+        demoOpen: true,
+        demoPanelOpen: true,
+        demoMaskOn: true,
+        demoY: demo.hiddenPos,
+      },
+      () => {
+        this.bindDemoPanel()
+        setTimeout(() => {
+          demo.trans.value = timing(0, { duration: 220 })
+        }, 32)
+      },
+    )
+  },
+
+  onOpenUserSheet() {
+    this.openSheet('user')
+  },
+
+  onOpenCategorySheet() {
+    this.openSheet('category')
+  },
+
+  /** 收起抽屉。 */
+  onCloseDemoSheet() {
+    const demo = (this as any).demo
+    const { timing } = WORKLET
+    if (this.data.demoOpen) overlayHidden()
+    this.setData({ segmentedScrollable: false })
+    demo.trans.value = timing(demo.hiddenPos, { duration: 220 })
+    this.setData({
+      demoOpen: false,
+      demoY: demo.hiddenPos,
+    })
+    setTimeout(() => {
+      this.setData({ demoMaskOn: false })
+    }, 220)
+    setTimeout(() => {
+      this.setData({ demoPanelOpen: false, demoY: demo.hiddenPos, sheetKind: '' })
+    }, 240)
+  },
+
+  setSegmentedScrollable(v: boolean) {
+    if (this.data.segmentedScrollable !== v) this.setData({ segmentedScrollable: v })
+  },
+
+  bindDemoPanel() {
+    const demo = (this as any).demo
+    const trans = demo.trans
+    ;(this as any).applyAnimatedStyle(
+      '.demo-sheet-panel',
+      () => {
+        'worklet'
+        return { transform: `translateY(${trans.value}px)` }
+      },
+      { immediate: true, flush: 'async' },
+      () => {},
+    )
+  },
+
+  /**
+   * 抽屉拖动。
+   *
+   * 分段模式只有两个停靠点：**半屏**与**全屏**。
+   *   · 上拖过中线 ⇒ 吸到全屏，并开放内部滚动；
+   *   · 下拖但没到「半屏 + 80px」⇒ 吸回半屏（全屏时下拖先回半屏，而不是直接关）；
+   *   · 再往下 ⇒ 关闭。
+   * ⚠️ 80px 是模块内的字面量（worklet 只可靠捕获实例字段，别塞模块常量）。
+   */
+  demoHandlePan(e: WechatMiniprogram.CustomEvent) {
+    'worklet'
+    const timing = WORKLET.timing
+    const runOnJS = WORKLET.runOnJS
+    const state = Number((e as any).state)
+    const dy = Number((e as any).deltaY || 0)
+    if (state === 2) {
+      const min = this.segmented.value ? this.status : 0
+      const cur = this.transY.value
+      const next = Math.min(this.hiddenPos, Math.max(min, cur + dy))
+      if (next === cur) return
+      this.transY.value = next
       return
     }
-    this.restoreChrome()
+    if (state === 3 || state === 4) {
+      const cur = this.transY.value
+      if (this.segmented.value) {
+        const half = this.halfPos
+        const mid = (this.status + half) / 2
+        const setScroll = this.setSegmentedScrollable.bind(this)
+        if (cur <= mid) {
+          this.transY.value = timing(this.status, { duration: 200 })
+          this.startPan.value = true
+          runOnJS(setScroll)(true)
+          return
+        }
+        if (cur <= half + 80) {
+          this.transY.value = timing(half, { duration: 200 })
+          this.startPan.value = true
+          runOnJS(setScroll)(false)
+          return
+        }
+        const close = this.onCloseDemoSheet.bind(this)
+        runOnJS(close)()
+        return
+      }
+      if (cur > 60) {
+        const close = this.onCloseDemoSheet.bind(this)
+        runOnJS(close)()
+        return
+      }
+      this.transY.value = timing(0, { duration: 200 })
+    }
+  },
+
+  demoShouldPan() {
+    'worklet'
+    return this.startPan.value
+  },
+
+  demoShouldScroll(e: WechatMiniprogram.CustomEvent) {
+    'worklet'
+    if (!this.segmented.value) return false
+    if (this.transY.value > this.status) return false
+    const dy = Number((e as any).deltaY || 0)
+    const take = this.scrollTop.value <= 0 && dy > 0
+    this.startPan.value = take
+    return !take
+  },
+
+  demoAdjustVelocity(v: number) {
+    'worklet'
+    return this.scrollTop.value <= 0 ? 0 : v
+  },
+
+  demoHandleScroll(e: WechatMiniprogram.CustomEvent) {
+    'worklet'
+    this.scrollTop.value = Number((e as any).detail?.scrollTop || 0)
   },
 
   /** ⭐ 落到新的一屏 ⇒ 导航条淡回 100%，并把换句意图交给控制器 */
@@ -356,7 +543,16 @@ Page({
     /* 清理播放态由组件自己负责；页面无需动作（保留事件是为了契约完整） */
   },
 
+  /** player 的 chrome 状态（手势隐藏/恢复）直接驱动顶部导航 */
+  onPlayerChrome(e: WechatMiniprogram.CustomEvent) {
+    const opacity = Number((e.detail as { opacity?: number } | undefined)?.opacity)
+    const v = opacity === 0 ? 0 : 1
+    if (this.data.chromeOpacity !== v) this.setData({ chromeOpacity: v, chromeAnim: true })
+  },
+
   onLoading(e: WechatMiniprogram.CustomEvent) {
+    /** 新一句 loading ⇒ 顶部必须可见（底部由 slideLoading 单独控制） */
+    this.restoreChrome()
     const d = (e.detail || {}) as { articleId?: string }
     void d
     /** 组件开始等这一句的数据 —— 真正的拉取在控制器里，这里只保证导航条是恢复态 */
@@ -425,7 +621,6 @@ Page({
 
   /** 导航条恢复 100% */
   restoreChrome(): void {
-    this.data.scratch.chromeFaded = false
     if (this.data.chromeOpacity !== 1) this.setData({ chromeOpacity: 1, chromeAnim: true })
   },
 
@@ -507,7 +702,7 @@ Page({
     if (file) await playAudioUrl(file, '插件发音', () => {})
   },
 
-  // ── confirm 逐词抽屉 ────────────────────────────────────────
+  // ── confirm 逐词得分面板 ────────────────────────────────────
   openScoreSheet(wi: number): void {
     const controller = this.data.scratch.controller
     const word: PlayerCheckWord | null = controller?.wordAt(wi) ?? null
@@ -676,8 +871,8 @@ Page({
   },
 
   async onOpenCategory() {
-    /** ⚠️ 浮层计数由 bottom-sheet 外壳自己做（同一个组件，别在这里重复登记） */
-    this.setData({ catVisible: true })
+    /** ⚠️ 浮层登记 / 暂停原声统一在 openSheet 里做，这里别再重复登记 */
+    this.openSheet('category')
     if (this.data.scratch.catsLoaded || this.data.scratch.catsLoading) return
     this.data.scratch.catsLoading = true
     this.setData({ catLoading: true })
@@ -695,7 +890,7 @@ Page({
   },
 
   onCloseCategory() {
-    this.setData({ catVisible: false })
+    this.onCloseDemoSheet()
   },
 
   /** ⭐ 搜索短句：搜索接口还没上，先明确提示，不做"点了没反应"的死输入框 */

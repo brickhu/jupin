@@ -2,7 +2,8 @@
   "component": true,
   "usingComponents": {
     "ui-icon": "/components/ui-icon/ui-icon",
-    "user-sheet": "/components/user-sheet/user-sheet"
+    "user-sheet": "/components/user-sheet/user-sheet",
+    "spinner": "/components/spinner/spinner"
   },
   "styleIsolation": "apply-shared"
 }

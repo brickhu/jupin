@@ -1,8 +1,1 @@
-/*
- * 例外④：safe-area 需要**同一个属性连续两条**（constant / env）——工具类只能出一条。
- * 其余布局/颜色/过渡全部在 WXML 里用工具类表达。
- */
-.bs-safe {
-  padding-bottom: constant(safe-area-inset-bottom);
-  padding-bottom: env(safe-area-inset-bottom);
-}
+/* 分发器无样式。 */

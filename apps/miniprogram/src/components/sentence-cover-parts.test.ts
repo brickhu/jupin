@@ -15,6 +15,11 @@ describe('sentence-cover', () => {
     expect(WXML).toContain('opacity:0.8')
   })
 
+  it('⭐ Skyline 只保留单函数 blur，不叠加 saturate', () => {
+    expect(WXML).toContain('filter:blur({{blur}}px)')
+    expect(WXML).not.toContain('saturate')
+  })
+
   it('⭐ 只受控于 show / scale / blur，不判断 phase', () => {
     expect(TS).toContain('show: { type: Boolean')
     expect(TS).toContain('scale: { type: Number')

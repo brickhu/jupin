@@ -4,7 +4,7 @@
   ⚠️ virtualHost：去掉宿主节点，每组 view 直接成为父级 flex-wrap 容器的子项。
 -->
 <block wx:for="{{parts}}" wx:key="index">
-  <view class="inline-flex items-baseline relative" style="font-size:{{fontRpx}}rpx;line-height:{{lineHeight}}">
+  <view class="inline-flex items-baseline relative transition-transform duration-[260ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{index === popWord ? 'scale-105' : 'scale-100'}}" style="font-size:{{fontRpx}}rpx;line-height:{{lineHeight}}">
     <sentence-item wx:if="{{item.lead}}" type="punct" text="{{item.lead}}" />
     <sentence-item
       wx:if="{{item.word}}"
@@ -15,7 +15,6 @@
       syllables="{{item.syllables}}"
       variant="{{recording ? 'underline' : (variants[index] || 'normal')}}"
       dim="{{activeWord >= 0 && index > activeWord}}"
-      pop="{{index === popWord}}"
       bind:tap="onItemTap"
       bind:longpress="onItemLong" />
     <sentence-item wx:if="{{item.trail}}" type="punct" text="{{item.trail}}" />

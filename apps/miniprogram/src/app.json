@@ -61,7 +61,10 @@
       "defaultDisplayBlock": true,
       "defaultContentBox": true,
       "tagNameStyleIsolation": "legacy",
-      "keyframeStyleIsolation": "legacy"
+      "keyframeStyleIsolation": "legacy",
+      "disableABTest": true,
+      "sdkVersionBegin": "3.0.1",
+      "sdkVersionEnd": "15.255.255"
     }
   },
   "sitemapLocation": "sitemap.json",

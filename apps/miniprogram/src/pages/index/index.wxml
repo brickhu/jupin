@@ -10,7 +10,7 @@
            ring-pct="{{energyPct}}" streak-days="{{streakDays}}" streak-done="{{streakDone}}"
            title-style="color:var(--colors-page-on)" fg="{{activeFg}}" bg="{{activeBg}}"
            bind:titleTap="onOpenCategory"
-           bind:barDoubleTap="onBackToLatest" />
+           bind:barDoubleTap="onBackToLatest" external-user-sheet bind:usersheet="onOpenUserSheet" />
 
   <!--
     ⭐⭐ 句子播放器（B126 v2）：**只有 2 个属性**（play-item-info / state）。
@@ -20,7 +20,6 @@
   <player id="player"
           play-item-info="{{playItemInfo}}"
           state="{{playerState}}"
-          bind:touchmove="onTouchMove"
           bind:sweeped="onSweeped"
           bind:audioplaying="onAudioPlaying"
           bind:audiopause="onAudioPause"
@@ -28,6 +27,7 @@
           bind:loading="onLoading"
           bind:statechange="onStateChange"
           bind:themechange="onThemeChange"
+          bind:chrome="onPlayerChrome"
           bind:wordtap="onWordTap" />
 
   <!-- ⭐ 句库错误态（组件里不再自己画）：原因 + 重试 + 锁定模式下的「回到推荐」 -->
@@ -76,7 +76,7 @@
   </ui-dialog>
 
   <!-- ⭐ confirm 态点词：底部抽屉展示逐词结果（分 + 诊断 + 音标）与「听我这一遍」 -->
-  <bottom-sheet show="{{scoreSheet.visible}}" bind:close="onScoreClose">
+  <bottom-sheet visible="{{scoreSheet.visible}}" bind:close="onScoreClose">
     <view class="py-xs pb-[40rpx] flex flex-col gap-[24rpx]">
       <view class="flex items-baseline gap-sm">
         <text class="font-jupin text-[length:56rpx] text-page-on">{{scoreSheet.word}}</text>
@@ -101,49 +101,7 @@
     </view>
   </bottom-sheet>
 
-  <!-- ⭐ 分类选择（导航标题下拉）：全部 + 标签名录 -->
-  <!-- ⭐ 与用户面板同一个 Skyline 抽屉外壳：顶部灰条可拖动关闭 -->
-  <bottom-sheet show="{{catVisible}}" max-height="92vh" bind:close="onCloseCategory">
-    <view class="flex flex-col gap-[24rpx] pt-xs">
-      <!-- ⭐ 搜索短句（入口先占位；搜索接口未上线时给出明确提示，不做死输入框） -->
-      <view class="flex items-center gap-sm h-76 px-[24rpx] rounded-full bg-surface">
-        <ui-icon class="text-base text-page-on/50" name="local:search" />
-        <input class="flex-1 h-76 text-sm text-page-on" placeholder="搜索短句" placeholder-class="text-page-on/50"
-               confirm-type="search" bindconfirm="onSearchShort" />
-      </view>
-
-      <view class="flex items-center justify-between">
-        <text class="text-sm text-page-on/50">分类浏览</text>
-        <text wx:if="{{category}}" class="text-sm text-accent" bindtap="onClearCategory">全部</text>
-      </view>
-
-      <view class="flex flex-col">
-        <!-- ⭐ 12 个共鸣分类：3 列 grid，灰块自动排满单元格（固定 emoji，不显示 count） -->
-        <view class="grid grid-cols-3 gap-[24rpx]">
-          <view wx:for="{{cats}}" wx:key="tag" wx:for-item="c"
-                class="box-border flex flex-col items-center justify-center gap-xs py-[24rpx] rounded-md bg-surface {{category === c.tag ? 'shadow-[inset_0_0_0_2rpx_var(--colors-accent)]' : ''}}"
-                data-tag="{{c.tag}}" bindtap="onPickCategory">
-            <text class="text-[length:56rpx] leading-[1.15]">{{c.emoji}}</text>
-            <text class="text-sm {{category === c.tag ? 'text-accent font-semibold' : 'text-page-on'}}">{{c.tag}}</text>
-          </view>
-        </view>
-        <view wx:if="{{catLoading}}" class="py-[24rpx] text-sm text-page-on/50">正在加载分类…</view>
-
-        <!-- ⭐ 其它入口（与用户菜单共用 menus 组件） -->
-        <view class="mt-[40rpx]">
-          <text class="text-sm text-page-on/50 pb-xs">其它</text>
-          <menus menus="{{otherMenus}}" bind:tap-item="onTapItem" />
-        </view>
-      </view>
-    </view>
-  </bottom-sheet>
-
-
-  <!--
-    -- 给改代码的人 --
-    ⭐ 扫码回流弹层（prd §7.11a）：分享链接打开后，盖在推荐列表上。
-    ⚠️ 取消 ⇒ 播当前推荐句；加入挑战 ⇒ 定位到分享的那一句。
-  -->
+  <!-- ⭐ 扫码回流弹层（prd §7.11a）：分享链接打开后，盖在推荐列表上。 -->
   <shared-invite show="{{sharedInvite.visible}}"
                  nickname="{{sharedInvite.nickname}}"
                  avatar-src="{{sharedInvite.avatarSrc}}"
@@ -159,18 +117,92 @@
   <!-- ⭐ 确认结果的全屏串行提示：1-N 步，用户点完最后一步才回 browsing -->
   <flow-modal show="{{flowVisible}}" steps="{{flowSteps}}" bind:done="onFlowDone" bind:interrupt="onFlowInterrupt" />
 
+  <!-- ⭐ Page 级抽屉：用户面板 / 分类共用（见 index.ts 的 demo 说明） -->
+  <view id="demo-sheet-mask"
+        class="demo-sheet-mask fixed top-0 right-0 bottom-0 left-0 bg-[rgba(0,0,0,0.45)]"
+        style="opacity:{{demoOpen ? 1 : 0}};z-index:{{demoMaskOn ? 199 : -1}};pointer-events:{{demoOpen ? 'auto' : 'none'}};transition:opacity 200ms"
+        bindtap="onCloseDemoSheet" catchtouchmove="noop"></view>
+
+  <view wx:if="{{demoPanelOpen}}" id="demo-sheet-panel"
+        class="demo-sheet-panel fixed left-0 right-0 box-border flex flex-col overflow-hidden bg-page text-page-on rounded-t-lg {{segmented ? 'top-0' : 'bottom-0'}}"
+        style="{{segmented ? 'height:' + demoMaxHeight + 'px' : 'max-height:' + demoMaxHeight + 'px'}}{{demoY === null ? '' : ';transform:translateY(' + demoY + 'px)'}}">
+    <pan-gesture-handler worklet:ongesture="demoHandlePan" style="flex-shrink:0">
+      <view class="demo-sheet-header flex flex-col items-center justify-center" style="height:24px">
+        <view class="w-72 h-8 rounded-sm bg-surface-strong"></view>
+      </view>
+    </pan-gesture-handler>
+
+    <block wx:if="{{segmented}}">
+      <pan-gesture-handler id="demo-pan" worklet:should-response-on-move="demoShouldPan"
+                           simultaneousHandlers="{{['demo-scroll']}}" worklet:ongesture="demoHandlePan"
+                           style="flex:1;display:flex;flex-direction:column;min-height:0">
+        <vertical-drag-gesture-handler id="demo-scroll" native-view="scroll-view"
+                                      worklet:should-response-on-move="demoShouldScroll"
+                                      simultaneousHandlers="{{['demo-pan']}}"
+                                      style="flex:1;display:flex;flex-direction:column;min-height:0">
+          <scroll-view scroll-y="{{segmentedScrollable}}" type="list" class="w-full"
+                       style="width:100vw;height:calc({{demoMaxHeight}}px - 24px)"
+                       worklet:adjust-deceleration-velocity="demoAdjustVelocity"
+                       worklet:onscrollupdate="demoHandleScroll">
+            <view class="flex flex-col gap-sm px-md py-sm">
+              <text class="text-lg font-semibold text-page-on">内部滚动测试</text>
+              <text class="text-sm text-page-on/50">30 行内容超过最大高度时应在面板内滚动。</text>
+              <view wx:for="{{debugRows}}" wx:key="*this" class="h-88 flex items-center rounded-sm bg-surface px-sm">
+                <text class="text-sm text-page-on">{{item}}</text>
+              </view>
+            </view>
+          </scroll-view>
+        </vertical-drag-gesture-handler>
+      </pan-gesture-handler>
+    </block>
+
+    <pan-gesture-handler wx:else id="demo-pan" worklet:ongesture="demoHandlePan"
+                         style="display:flex;flex-direction:column">
+      <block wx:if="{{sheetKind === 'category'}}">
+        <view class="sheet-category flex flex-col gap-[24rpx] px-md pt-xs" style="padding-bottom:{{demoSafeBottom}}px">
+          <view class="flex items-center gap-sm h-76 px-[24rpx] rounded-full bg-surface">
+            <ui-icon class="text-base text-page-on/50" name="local:search" />
+            <input class="flex-1 h-76 text-sm text-page-on" placeholder="搜索短句" placeholder-class="text-page-on/50"
+                   confirm-type="search" bindconfirm="onSearchShort" />
+          </view>
+          <view class="flex items-center justify-between">
+            <text class="text-sm text-page-on/50">分类浏览</text>
+            <text wx:if="{{category}}" class="text-sm text-accent" bindtap="onClearCategory">全部</text>
+          </view>
+          <view class="flex flex-col">
+            <view class="flex flex-wrap gap-[24rpx]">
+              <view wx:for="{{cats}}" wx:key="tag" wx:for-item="c"
+                    class="box-border flex flex-col items-center justify-center gap-xs py-[24rpx] rounded-md bg-surface {{category === c.tag ? 'shadow-[inset_0_0_0_2rpx_var(--colors-accent)]' : ''}}" style="flex:1 1 28%"
+                    data-tag="{{c.tag}}" bindtap="onPickCategory">
+                <text class="text-[length:56rpx] leading-[1.15]">{{c.emoji}}</text>
+                <text class="text-sm {{category === c.tag ? 'text-accent font-semibold' : 'text-page-on'}}">{{c.tag}}</text>
+              </view>
+            </view>
+            <view wx:if="{{catLoading}}" class="py-[24rpx] text-sm text-page-on/50">正在加载分类…</view>
+            <view class="mt-[40rpx]">
+              <text class="text-sm text-page-on/50 pb-xs">其它</text>
+              <menus menus="{{otherMenus}}" bind:tap-item="onTapItem" />
+            </view>
+          </view>
+        </view>
+      </block>
+
+      <view wx:elif="{{sheetKind === 'user'}}" class="block w-full">
+        <user-sheet class="sheet-user block w-full" inline="{{true}}" show="{{true}}" safe-bottom="{{demoSafeBottom}}" />
+      </view>
+    </pan-gesture-handler>
+  </view>
+
   <!--
     -- 给改代码的人 --
     ⭐ 确认战绩后的奖励 toast：图标 + 文案，串行展示（饼干 → 连战）。
     常驻 DOM，visible 只切透明度/位移，避免逐条重建。
   -->
-  <view class="fixed left-0 right-0 top-[35%] z-[200] flex justify-center pointer-events-none transition-[opacity,transform] duration-[180ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{toastVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-[8rpx]'}}">
+  <view class="fixed left-0 right-0 top-[35%] flex justify-center pointer-events-none transition-[opacity,transform] duration-[180ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{toastVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-[8rpx]'}}">
     <view class="flex items-center gap-sm max-w-[80%] px-lg py-sm rounded-full bg-[rgba(19,19,17,0.88)] text-primary-on">
       <ui-icon wx:if="{{toastIcon}}" class="w-36 h-36 text-[32rpx] flex-none" name="{{toastIcon}}" />
       <text class="text-sm">{{toastText}}</text>
     </view>
   </view>
 
-  <!-- ⭐ Android 底部安全区兜底：用全局 page 色盖住 WebView 外的固定底色 -->
-  <view class="safe-bottom safe-bottom-transparent"></view>
 </view>

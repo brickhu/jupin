@@ -63,6 +63,8 @@ const priv = (ctx: unknown): Internals & AvatarHolder => {
 
 Component({
   properties: {
+    /** true ⇒ 用户面板由宿主 Page 级 drawer 接管，本组件只发事件 */
+    externalUserSheet: { type: Boolean, value: false },
     /**
      * ⭐ 整条导航的透明度（0–1）—— 首页滑屏时跟着手指淡出/淡入（用户 2026-12-04 定）。
      * ⚠️ 只加 opacity（不改 transform/filter）：那会成为包含块，用户面板就盖不住整屏了。
@@ -402,6 +404,10 @@ Component({
           if (this.data.joinBusy) return
           this.setData({ joinBusy: true })
           void this.onRetryIdentity().finally(() => this.setData({ joinBusy: false }))
+          return
+        }
+        if (this.data.externalUserSheet) {
+          this.triggerEvent('usersheet')
           return
         }
         this.setData({ sheetOpen: true })

@@ -1,5 +1,5 @@
-<view class="flex-1 min-w-0 p-[20rpx] pb-sm rounded-2 bg-surface text-surface-on flex flex-col gap-[12rpx] custom-class">
-  <text class="text-[22rpx] text-surface-on/50 label-class">{{label}}</text>
+<view class="flex-1 min-w-0 p-base rounded-2 bg-surface text-surface-on flex flex-col gap-[12rpx] custom-class">
+  <text class="text-xs leading-[1em] text-surface-on/50 label-class">{{label}}</text>
   <view class="flex items-center justify-between gap-xs">
     <text class="text-[32rpx] font-600 text-surface-on whitespace-nowrap value-class">{{value}}</text>
     <slot />

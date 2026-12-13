@@ -70,3 +70,32 @@ page {
 .safe-bottom-transparent {
   background: transparent;
 }
+
+/* Skyline worklet 选择器钩子：applyAnimatedStyle('.bs-panel') */
+.bs-panel {}
+
+.bs-root {}
+
+.bs-mask {}
+
+/* 页面级分段抽屉：面板压住遮罩；其余是 worklet / 内容钩子 */
+.demo-sheet-root { z-index: -1; }
+
+.demo-sheet-mask {}
+
+.demo-sheet-panel { z-index: 200; }
+
+.demo-sheet-header {}
+
+.sheet-user {}
+
+.sheet-category {}
+
+pan-gesture-handler, vertical-drag-gesture-handler {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+@keyframes spinner-spin { to { transform: rotate(360deg); } }
+.spinner-image { animation: spinner-spin 0.9s linear infinite; }

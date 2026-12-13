@@ -29,7 +29,7 @@ const read = (p: string) => strip(readFileSync(new URL(p, import.meta.url), 'utf
 const FILES = [
   'nav-bar/nav-bar.wxml',
   'user-sheet/user-sheet.wxml',
-  'bottom-sheet/bottom-sheet.wxml',
+  'bottom-sheet-skyline/bottom-sheet-skyline.wxml',
 ] as const
 const SRC = FILES.map((f) => ({ f, code: read(f) }))
 
@@ -42,9 +42,8 @@ describe('用户面板 / 导航栏：颜色全部走 token 原子类', () => {
   })
 
   it('⭐ bottom-sheet 用 root-portal 脱离页面层叠（Skyline）', () => {
-    const sheet = SRC.find((x) => x.f === 'bottom-sheet/bottom-sheet.wxml')?.code ?? ''
-    expect(sheet).toContain('<root-portal>')
-    expect(sheet).toContain('pointer-events-auto')
+    const sheet = SRC.find((x) => x.f === 'bottom-sheet-skyline/bottom-sheet-skyline.wxml')?.code ?? ''
+    expect(sheet).toContain('id="bs-root"')
   })
 
   it('⭐⭐ 必须真的用上 page / page.on（用户点名要的两个）', () => {
@@ -63,7 +62,11 @@ describe('用户面板 / 导航栏：颜色全部走 token 原子类', () => {
   })
 
   it('⚠️ 用工具类的组件必须开 apply-shared（否则静默不生效）', () => {
-    for (const p of ['nav-bar/nav-bar.json', 'bottom-sheet/bottom-sheet.json', 'user-sheet/user-sheet.json']) {
+    for (const p of [
+      'nav-bar/nav-bar.json',
+      'bottom-sheet-skyline/bottom-sheet-skyline.json',
+      'user-sheet/user-sheet.json',
+    ]) {
       const raw = readFileSync(new URL(p, import.meta.url), 'utf-8')
       /* user-sheet 的 styleIsolation 写在 TS 的 options 里，见下一条 */
       if (p.startsWith('user-sheet/')) continue

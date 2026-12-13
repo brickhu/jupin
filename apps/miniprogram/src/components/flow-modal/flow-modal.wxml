@@ -3,7 +3,7 @@
   版式：左上 <checked-outline> + N/M；中间 320px 信息区；底部与 browsing dock 同位置/尺寸。
 -->
 <view
-  class="fixed inset-0 z-[300] bg-page text-page-on transition-[opacity,transform] duration-[280ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-full pointer-events-none'}}"
+  class="fixed top-0 right-0 bottom-0 left-0 z-[300] bg-page text-page-on transition-[opacity,transform] duration-[280ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-full pointer-events-none'}}"
   catchtouchmove="noop"
 >
   <!-- 左上：本次流程 + 当前步 / 总步数 -->
@@ -28,7 +28,8 @@
   </view>
 
   <!-- 底部：与首页 browsing dock 同 left/right/bottom/高度 -->
-  <view class="fixed left-[56rpx] right-[56rpx] bottom-[calc(24rpx_+_env(safe-area-inset-bottom))] z-[310] flex flex-col items-center">
+  <!-- ⭐ 必须 absolute：Skyline 下 fixed 子元素会逃出父级的隐藏态，导致按钮单独露出来 -->
+  <view class="absolute left-[56rpx] right-[56rpx] bottom-[calc(24rpx_+_env(safe-area-inset-bottom))] z-[310] flex flex-col items-center">
     <view class="w-full h-[var(--dock-h,104rpx)] rounded-full bg-page-on text-page flex items-center justify-center text-base font-medium" catchtap="onKnow">
       我知道了
     </view>

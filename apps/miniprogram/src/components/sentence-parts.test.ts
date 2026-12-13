@@ -52,6 +52,11 @@ describe('sentence-item', () => {
     expect(ITEM_WXML).toContain('transition-[opacity,transform,color')
   })
 
+  it('⭐ pop 的 scale 放在词块 view 上（Skyline 下 text transform 不可靠）', () => {
+    expect(SENTENCE_WXML).toContain("index === popWord ? 'scale-105' : 'scale-100'")
+    expect(ITEM_WXML).not.toContain('scale-105')
+  })
+
   it('⭐ 句子统一 JupinSerif（不再有 font 开关）', () => {
     expect(ITEM_WXML).toContain('font-jupin')
     expect(SENTENCE_TS).not.toContain('font: {')

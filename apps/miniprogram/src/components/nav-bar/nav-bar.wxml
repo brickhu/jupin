@@ -40,7 +40,7 @@
                · 有记录                  → 头像
              ⚠️⚠️ unknown 绝不能画成「加入」：那等于告诉一个有记录的人"你还没加入"
                 （他会以为账号没了）。点它是重试一次身份确认。 -->
-        <view wx:if="{{sessionPending}}" class="w-32 h-32 border-[4rpx] border-solid border-surface-strong border-t-accent rounded-full animate-nv-spin"></view>
+        <spinner wx:if="{{sessionPending}}" size="32rpx" stroke="4rpx" />
         <block wx:elif="{{joined}}">
           <view class="relative w-72 h-72 flex items-center justify-center flex-none">
             <!-- ⭐ 头像外圈 = 能量余额（SVG data URI，见 lib/ring.ts） -->

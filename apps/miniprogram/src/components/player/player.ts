@@ -142,7 +142,6 @@ const MAX_CARDS = 60
  */
 const THEME_TRANSITION_MS = 280
 /** 主题过渡跑完后再多锁这么久才允许下一次上下滑（节流窗口，见上面说明） */
-const SWIPE_UNLOCK_AFTER_THEME_MS = 200
 /** 滑屏时顶栏/底部按钮开始淡出的位移阈值（px） */
 const CHROME_FADE_PX = 40
 
@@ -208,7 +207,6 @@ function blankSlide(): Slide {
  *    真机上 swiper 在位移超过约 1/6 屏高时就会切，取 120px 保守一些；
  *    快速小位移会被 swiper 切走 ⇒ `onSwiperChange` 里有兜底提交。
  */
-const SWITCH_PX = 120
 
 const INITIAL_SLIDES: Slide[] = [{ ...blankSlide(), kind: 'story', key: '__placeholder__', loading: true }]
 
@@ -274,7 +272,6 @@ function mmss(ms: number): string {
 function newScratch() {
   return {
     /** ⭐ 抬手时最后一次跟手位移（touchend 判"会不会切屏"用） */
-    lastDy: 0,
     /** ⭐ 这一次切屏是否已经"原子提交"过（幂等标记） */
     committed: false,
     /** ⭐ 本次要说：这一屏是不是换了一句（见 applyBrowsing / applyInfoToCurrent） */
@@ -315,6 +312,11 @@ function newScratch() {
     /** 落屏后恢复透明度的兜底定时器 */
     chromeTimer: null as ReturnType<typeof setTimeout> | null,
     /** 滑屏锁的延迟解锁定时器（主题过渡跑完再放开，见 THEME_TRANSITION_MS） */
+    /** 手指还按着时 swiper 提前报的落点；抬手后才提交 */
+    pendingChange: null as number | null,
+    /** 抬手时的跟手位移（负=上滑，正=下滑） */
+    lastDy: 0,
+    /** browsing 渲染后延迟 200ms 解锁滑屏 */
     swipeUnlockTimer: null as ReturnType<typeof setTimeout> | null,
     /** 正在滑屏（禁止 props 回包重排 swiper） */
     swiping: false,
@@ -769,11 +771,11 @@ Component({
             /**
              * ⚠️ 不能用 wx.nextTick：真机上它可能早于首帧绘制，
              *    pop 和 read 会被合并成一次渲染 ⇒ 没有 1.05 起点，过渡消失。
-             *    等 ~32ms（两帧）确保 1.05 真的画出来。
+             *    等 180ms 确保 1.05 真的画出来，再回落。
              */
             setTimeout(() => {
               if (!s.destroyed && this.data.popWord === pop) this.setData({ popWord: -1 })
-            }, 32)
+            }, 180)
           }
         }
       }, 50)
@@ -812,8 +814,11 @@ Component({
     /** 页面卸载：断开订阅、停掉声音、丢掉没提交的录音 */
     teardown() {
       const s = this.data.scratch
+      if (s.swipeUnlockTimer !== null) {
+        clearTimeout(s.swipeUnlockTimer)
+        s.swipeUnlockTimer = null
+      }
       s.destroyed = true
-      this.clearSwipeUnlock()
       if (s.followTimer !== null) {
         clearInterval(s.followTimer)
         s.followTimer = null
@@ -900,34 +905,34 @@ Component({
     },
 
     /**
-     * ⭐ **延迟解滑屏锁**：等主题过渡（THEME_TRANSITION_MS）跑完再放开 `swiperLocked`。
-     * ⚠️ 解锁总时长 = 主题过渡 280ms + 额外 200ms（见常量说明：多锁一段是为了节流）。
-     * ⚠️ 只有"还在 loading 锁着"时才排；重复调用会重新计时（新的一句会重新锁上）。
-     * ⚠️ 卸载 / 又进 loading 时由 `clearSwipeUnlock()` 取消，避免迟到的 setData。
+     * 释放滑屏锁。
+     * delay=200：内容 browsing 后等渲染；
+     * delay=0：加载失败，立即让用户重试/滑走。
      */
-    scheduleSwipeUnlock(): void {
-      const s = this.data.scratch
-      if (s.swipeUnlockTimer !== null) clearTimeout(s.swipeUnlockTimer)
-      /** 过渡时长 + 额外节流窗口（见两个常量的说明） */
-      const delay = THEME_TRANSITION_MS + SWIPE_UNLOCK_AFTER_THEME_MS
-      s.swipeUnlockTimer = setTimeout(() => {
-        s.swipeUnlockTimer = null
-        if (s.destroyed) return
-        if (this.data.swiperLocked) this.setData({ swiperLocked: false })
-      }, delay)
-    },
-
-    clearSwipeUnlock(): void {
+    releaseSwipe(delay = 200): void {
       const s = this.data.scratch
       if (s.swipeUnlockTimer !== null) {
         clearTimeout(s.swipeUnlockTimer)
         s.swipeUnlockTimer = null
       }
+      if (!this.data.swiperLocked) return
+      if (delay <= 0) {
+        this.setData({ swiperLocked: false })
+        return
+      }
+      s.swipeUnlockTimer = setTimeout(() => {
+        s.swipeUnlockTimer = null
+        if (!s.destroyed && this.data.swiperLocked) this.setData({ swiperLocked: false })
+      }, delay)
     },
 
     /** 等数据的那一屏：画 loading、底部透明度 0、并把"这一句"收进 pendingItem */
     applyLoading(info: PlayItemInfo | null): void {
       const s = this.data.scratch
+      if (s.swipeUnlockTimer !== null) {
+        clearTimeout(s.swipeUnlockTimer)
+        s.swipeUnlockTimer = null
+      }
       /**
        * ⭐⭐ **loading 期间锁住上下滑**（用户 2026-12-08 明确：loading 不要支持上下刷屏）。
        *    两屏同时加载会互相覆盖，而且用户滑动时根本不确定自己在等哪一句。
@@ -936,8 +941,6 @@ Component({
        */
       const loadError = String(info?.loadError || '')
       if (this.data.sentenceError !== loadError) this.setData({ sentenceError: loadError })
-      /** 重新进 loading ⇒ 先取消"待解锁"，再立刻锁上（失败时载入 loadError ⇒ 直接不锁） */
-      if (!loadError) this.clearSwipeUnlock()
       if (this.data.swiperLocked !== !loadError) this.setData({ swiperLocked: !loadError })
       /**
        * ⚠️ **进入 loading 不在这里写 `activeWord`**：
@@ -983,13 +986,12 @@ Component({
       if (!info) return
       /** ⭐ 内容到了 ⇒ 清掉错误态并解锁（这两项只在 loading 期间有意义） */
       /**
-       * ⭐⭐ **滑屏锁在"主题过渡跑完"之后才放开**（用户 2026-12-08）。
-       *    这里只清错误态；锁交给 `scheduleSwipeUnlock()` ——
-       *    否则用户会在 260ms 渐变中途滑走，看到半截主题色。
-       *    加载失败 / 超时那条路**不受影响**：那种情况 `loadError` 已经让锁立刻解开（见 applyLoading）。
+       * 内容 browsing ⇒ 等这一屏真正渲染出来后再释放滑屏 200ms。
+       * ⚠️ 新的 loading 会先清掉这个 timer（见 applyLoading），
+       *    避免旧 timer 把新一句的锁提前解开。
        */
       if (this.data.sentenceError) this.setData({ sentenceError: '' })
-      if (this.data.swiperLocked) this.scheduleSwipeUnlock()
+      this.releaseSwipe(500)
       /**
        * ⭐ 回刷与换屏走同一条路：只要有 item 就当作「这一屏要展示它」（reveal=true），
        *    是否重播由播放器状态决定（同一句正在播就不重播，见 applyInfoToCurrent）。
@@ -1573,6 +1575,8 @@ Component({
     /** 手指一碰 swiper 就标记「滑动中」 */
     onFeedTouchStart(): void {
       const s = this.data.scratch
+      s.pendingChange = null
+      s.lastDy = 0
       /** ⭐ 只有"手指真的在屏上"期间才报 touchmove（见 onFeedTransition 的说明） */
       s.gestureActive = true
       if (s.chromeTimer !== null) {
@@ -1600,6 +1604,7 @@ Component({
      */
     onFeedTransition(e: WechatMiniprogram.CustomEvent<{ dy?: number; dx?: number }>): void {
       const raw = Number(e.detail?.dy ?? 0)
+      if (this.data.scratch.gestureActive) this.data.scratch.lastDy = raw
       const dy = Math.abs(raw)
       const dx = Math.abs(Number(e.detail?.dx ?? 0))
       const direction: 'up' | 'down' = raw > 0 ? 'down' : 'up'
@@ -1686,20 +1691,22 @@ Component({
       const s = this.data.scratch
       /** ⚠️ 抬手 = 手势结束：之后再来的 transition 不再算"跟手"（见 onFeedTransition） */
       s.gestureActive = false
-      /**
-       * ⭐⭐ **抬手是"会不会切屏"的判定点**（用户 2026-12-07）。
-       *
-       * 40px 只是"跟手阈值"，跨过它不代表一定会切屏（可能弹回）。
-       * 真正的判据在抬手：位移超过 `SWITCH_PX` 才算"明确要切到下一屏"。
-       * ⚠️ 判为切屏时**立刻原子地**做三件事（同一帧）：
-       *    ① 停掉上一句（音频 + 状态）；② 清掉"读到哪"；③ 让目标屏进 loading。
-       *    这样屏幕上只会是"旧屏完成态"或"新屏 loading"，不会出现旧屏被清成未读的闪黑。
-       * ⚠️ 快速小位移也可能被 swiper 切过去 ⇒ `onSwiperChange` 里做**兜底提交**（同一个函数）。
-       */
-      if (Math.abs(s.lastDy) >= SWITCH_PX) {
-        this.commitSwitch()
-      }
+      const pull = s.lastDy
       s.lastDy = 0
+      /** 第一屏继续往下拉：dy 向下为负，不切屏，只提示 */
+      if (this.data.cur === 0 && pull < -40) {
+        this.emitStateChange({ kind: 'first', articleId: this.data.slides[0]?.articleId ?? '' })
+      }
+      /**
+       * ⚠️ 抬手不 commit：commit 会停播并切 loading。
+       *    swiper 可能弹回原屏，那时 change 不触发，播放器会永久停在 loading。
+       * ⚠️ 按住期间 swiper 若提前报过落点，只在抬手后提交。
+       */
+      if (s.pendingChange !== null) {
+        const active = s.pendingChange
+        s.pendingChange = null
+        this.applySwiperChange(active)
+      }
       this.triggerEvent('touchmove', {
         offset: 0,
         articleId: this.data.slides[this.data.cur]?.articleId ?? '',
@@ -1746,6 +1753,17 @@ Component({
     onSwiperChange(e: WechatMiniprogram.CustomEvent<{ current: number }>): void {
       const s = this.data.scratch
       const active = Number(e.detail.current)
+      if (!Number.isFinite(active)) return
+      /** 手指还按着：只记落点，绝不提交/锁滑；也不能改 swiperJump（会把方向反掉） */
+      if (s.gestureActive) {
+        s.pendingChange = active
+        return
+      }
+      this.applySwiperChange(active)
+    },
+
+    applySwiperChange(active: number): void {
+      const s = this.data.scratch
       const prev = this.data.cur
       if (!Number.isFinite(active) || active === prev) return
       /**
@@ -1754,7 +1772,7 @@ Component({
        *    这里立刻把它**弹回最后一条**，并且：
        *      · **不 emit `sweeped`** ⇒ 控制器完全不知道 ⇒ 不 loading、不 load、不换句；
        *      · 不 `stop`/不清状态 ⇒ 音频继续播最后一条；
-       *      · 只 emit `statechange {kind:'end'}` ⇒ 外部只负责弹「没有更多了」。
+       *      · 只 emit `statechange {kind:'end'}` ⇒ 外部只负责弹「最后一条啦」。
        */
       const tailItem = this.data.scratch.item
       const landingTail =
@@ -1810,7 +1828,7 @@ Component({
        *    这些都由"这一屏是否就绪"**单一派生**（采样器 + applyDock），
        *    换屏时手动置一次会和它们打架 —— 那就是底部按钮反复闪现的来源。
        */
-      this.setData({ slides: list })
+      this.setData({ slides: list, swiperLocked: true })
       /** 方向：下标变大 = 往下滑（下一句）；变小 = 往上滑（上一句） */
       const direction: 'up' | 'down' = active > prev ? 'up' : 'down'
       const prevId = this.data.slides[active - 1]?.articleId || null

@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "pnpm --filter @jushuo/server dev",
     "dev:mp": "pnpm --filter @jushuo/miniprogram dev",
+    "build:mp": "pnpm --filter @jushuo/miniprogram build",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",

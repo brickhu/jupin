@@ -51,21 +51,27 @@
       <view wx:else class="relative h-screen box-border flex flex-col overflow-hidden transition-[background-color,color] duration-[280ms] {{phase !== 'idle' ? 'transition-none' : ''}}"
             style="background:var(--colors-page);color:var(--colors-page-on);padding-top:{{navTop}}px"
             bindtap="onSlideTap">
-        <!-- ⭐ 封面：图片 + 遮盖（内部两层：80% page 色 + 上下 100% page 色渐变） -->
+        <!--
+          ⭐ 封面：只画当前屏且数据已就绪。
+          ⚠️ 拖动/loading 期间不能画相邻屏封面，也不能画未加载的当前屏封面。
+        -->
         <sentence-cover
-          wx:if="{{item.coverUrl && (index === cur || index === cur - 1 || index === cur + 1)}}"
+          wx:if="{{item.coverUrl && !item.loading && index === cur}}"
           src="{{item.coverUrl}}"
           show="{{phase === 'idle'}}"
           scale="{{coverScale}}"
           blur="{{coverBlur}}" />
-        <!-- ⭐ 这一屏的数据还没齐（等外部 state='browsing'）⇒ 居中转圈 -->
-        <view wx:if="{{item.loading || index !== cur}}" class="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center">
+        <!--
+          ⭐ 只有当前屏在等数据时转圈。
+          ⚠️ 不要用 index !== cur：拖动中相邻屏会提前出现 spinner。
+        -->
+        <view wx:if="{{index === cur && item.loading}}" class="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center">
           <!-- -- 给改代码的人 -- 数据加载失败：中间「加载失败 + 重试」，此时滑屏已放开 -->
           <block wx:if="{{index === cur && sentenceError}}">
             <text class="text-base opacity-70 mb-[24rpx]">{{sentenceError}}</text>
             <view class="py-sm px-lg rounded-full border-2 border-solid border-current text-sm" catchtap="onRetrySentence">重试</view>
           </block>
-          <view wx:else class="w-44 h-44 rounded-full border-[3rpx] border-solid border-current border-t-transparent opacity-50 rc-spin"></view>
+          <spinner wx:else size="44rpx" />
         </view>
         <!-- ⭐ 原声播放期间：整屏一层很淡的呼吸光 -->
         <!-- ⭐ 正文淡入：loading 屏 → 句子，内容从 0% 过渡到 100% -->
@@ -258,7 +264,7 @@
       <text class="block min-h-32 mt-[24rpx] text-xs leading-[32rpx] opacity-50 text-center">提交检测将消耗20%能量</text>
     </block>
     <block wx:elif="{{phase === 'checking'}}">
-      <view class="w-full h-[var(--dock-h,104rpx)] rounded-full bg-[rgba(47,191,113,0.18)] text-[#1F8F52] flex items-center justify-center gap-sm text-sm"><ui-icon class="text-base rc-spin" name="local:spinner" /><text>口语检测中...</text></view>
+      <view class="w-full h-[var(--dock-h,104rpx)] rounded-full bg-[rgba(47,191,113,0.18)] text-[#1F8F52] flex items-center justify-center gap-sm text-sm"><spinner class="text-base" size="1em" /><text>口语检测中...</text></view>
       <text class="block min-h-32 mt-[24rpx] text-xs leading-[32rpx] opacity-50 text-center">本次检测消耗20%能量</text>
     </block>
     <block wx:elif="{{phase === 'confirm'}}">
@@ -292,7 +298,7 @@
         </block>
       </view>
       <view class="rc-confirm-btn {{checkBusy ? 'rc-confirm-busy pointer-events-none' : ''}}" catchtap="onConfirm">
-        <ui-icon wx:if="{{checkBusy}}" class="rc-confirm-spin" name="local:spinner" />
+        <spinner wx:if="{{checkBusy}}" size="32rpx" />
         <text>{{checkBusy ? '正在确认…' : checkBtnText}}</text>
       </view>
       <text class="rc-confirm-note mt-[24rpx]">确认战绩后，系统下发饼干奖励</text>

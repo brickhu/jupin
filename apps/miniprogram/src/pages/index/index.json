@@ -9,9 +9,14 @@
     "bottom-sheet": "/components/bottom-sheet/bottom-sheet",
     "shared-invite": "/components/shared-invite/shared-invite",
     "flow-modal": "/components/flow-modal/flow-modal",
-    "menus": "/components/menus/menus"
+    "menus": "/components/menus/menus",
+    "user-sheet": "/components/user-sheet/user-sheet"
   },
   "navigationBarTitleText": "句拼",
   "enableShareAppMessage": true,
-  "enableShareTimeline": true
+  "enableShareTimeline": true,
+  "renderer": "skyline",
+  "componentFramework": "glass-easel",
+  "disableScroll": true,
+  "navigationStyle": "custom"
 }

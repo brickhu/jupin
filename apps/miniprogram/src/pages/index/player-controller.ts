@@ -947,7 +947,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
      */
     const currentId = String(detail?.current || '')
     /** 已经在这一句上：重复的 sweeped（回弹/重复 change）不再重新 feed */
-    if (currentId && current?.articleId === currentId) return
+    /** loading 时 current 只是控制器旧值，必须重新 feed */
+    if (currentId && current?.articleId === currentId && playerState !== 'loading') return
     const byCurrent = currentId ? cards.findIndex((c) => c.articleId === currentId) : -1
     const byStep = direction === 'up' ? index + 1 : index - 1
     const target = byCurrent >= 0 ? byCurrent : byStep
@@ -1073,10 +1074,14 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
      */
     /**
      * ⭐⭐ **最后一条继续下翻**（组件本地劫持手势后只报这一件事）：
-     *    每次都弹「没有更多了」；**不触发任何 load / 状态切换**（那些根本不会发生）。
+     *    每次都弹「最后一条啦」；**不触发任何 load / 状态切换**（那些根本不会发生）。
      */
+    if (kind === 'first') {
+      host.toast('这是第一条')
+      return
+    }
     if (kind === 'end') {
-      host.toast('没有更多了')
+      host.toast('最后一条啦')
       return
     }
     if (kind === 'retry') {

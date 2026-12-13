@@ -59,8 +59,8 @@ interface MenuEntry {
 }
 
 const MENU: MenuEntry[] = [
-    { key: 'participations', icon: 'mdi:book-open-outline', text: '读过的句子' },
-    { key: 'collection', icon: 'clarity:favorite-line', text: '收藏的句子' },
+    { key: 'participations', icon: 'mdi:book-open-outline', text: '读过的金句' },
+    { key: 'collection', icon: 'clarity:favorite-line', text: '喜欢的金句' },
     /**
      * ⭐ 学习报告 —— 先占位、暂不可点（用户 2026-12 定）。
      *    disabled 由 menu-item 收起点击；label 说明原因，避免"按钮坏了"。
@@ -73,6 +73,10 @@ const MENU: MenuEntry[] = [
 Component({
   options: { styleIsolation: 'apply-shared' },
   properties: {
+    /** true ⇒ 只输出内容，外壳由首页 Page 级 drawer 负责 */
+    inline: { type: Boolean, value: false },
+    /** 宿主给的底部安全区 px；只加在内容容器上 */
+    safeBottom: { type: Number, value: 0 },
     show: {
       type: Boolean,
       value: false,

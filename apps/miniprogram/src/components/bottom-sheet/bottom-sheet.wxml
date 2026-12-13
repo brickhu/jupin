@@ -1,27 +1,3 @@
-<!--
-  ⭐ **底部抽屉**（全站共用）—— 用户面板与「已参与」战绩面板都挂它。
-  ⚠️ 遮罩和面板是**兄弟**，不是父子：遮罩上 catchtouchmove 挡底下的页面滚，
-     面板自己也要 catch —— 手指落在面板上时根本不经过遮罩。
-  ⚠️ 抓手：点一下收起；按住往下拖过阈值也收起。
--->
-<!--
-  ⭐ Skyline：整个抽屉挂到 root-portal，脱离页面祖先的 transform / 层叠上下文。
-  ⚠️ Skyline 的 z-index 只对兄弟节点生效；不脱离出去时，fixed 遮罩会被页面容器压住。
-  ⚠️ root-portal 在 WebView 同样支持（基础库 2.25.2+），所以不必分渲染器写两份。
-  ⚠️ root-portal 子树里要显式 pointer-events-auto，否则部分基础库上点不到。
--->
-<root-portal>
-  <view class="fixed left-0 top-0 right-0 bottom-0 z-[200] pointer-events-auto" wx:if="{{mounted}}">
-  <view class="absolute left-0 top-0 right-0 bottom-0 bg-[rgba(0,0,0,0.45)] transition-opacity duration-200 ease-out {{entered ? 'opacity-100' : 'opacity-0'}}" bindtap="onMaskTap" catchtouchmove="noop"></view>
-
-  <view class="bs-safe absolute left-0 right-0 bottom-0 z-[1] max-h-[78vh] box-border flex flex-col bg-surface text-surface-on rounded-t-lg px-md transition-transform duration-[220ms] ease-out {{entered ? 'translate-y-0' : 'translate-y-full'}}" style="{{panelStyle}}{{topStyle}}{{topStyle ? '' : 'max-height:' + maxHeight}}" catchtap="noop" catchtouchmove="noop">
-    <!-- ⭐ 抓手：可触发区域 = 面板顶部整条（不是只有那根灰条），点一下 / 下拉都关 -->
-    <view wx:if="{{grab}}" class="flex-none h-[52rpx] -mx-[var(--spacing-md)] flex items-center justify-center" bindtap="onClose"
-          bindtouchstart="onGrabStart" bindtouchmove="onGrabMove"
-          bindtouchend="onGrabEnd" bindtouchcancel="onGrabEnd">
-      <view class="w-72 h-8 rounded-sm bg-surface-strong"></view>
-    </view>
-    <slot />
-  </view>
-  </view>
-</root-portal>
+<bottom-sheet-skyline id="bsSkyline" bind:sheetready="forward" bind:close="onChildClose">
+  <slot />
+</bottom-sheet-skyline>
