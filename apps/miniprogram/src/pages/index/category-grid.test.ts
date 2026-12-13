@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-const WXML = readFileSync(new URL('index.wxml', import.meta.url), 'utf-8')
+const WXML = readFileSync(new URL('../../components/category-panel/category-panel.wxml', import.meta.url), 'utf-8')
 
 describe('分类浏览 · 3 列网格', () => {
   it('⭐ flex 三列，不靠手算固定宽度', () => {

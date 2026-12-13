@@ -27,7 +27,6 @@ import { speak } from '../../lib/audio/tts'
 import {
   fetchParticipationDetail,
   fetchSubmissionAudio,
-  fetchTags,
   fetchUserProfile,
 } from '../../lib/api/client'
 import { playAudioUrl, stopAudio } from '../../lib/playback'
@@ -57,8 +56,6 @@ function newScratch() {
     /** 能量环动画定时器 */
     energyTimer: null as ReturnType<typeof setInterval> | null,
     /** 分类浮层是否已经拉过标签名录 */
-    catsLoaded: false,
-    catsLoading: false,
     /** 是否已经出现过可展示内容（页面级 loading 只允许在它之前兜底一次） */
     sawReady: false,
     /** 页面级 loading 的延迟兜底定时器 */
@@ -152,12 +149,6 @@ Page({
     sheetKind: '',
     /** 底部安全区（内容容器自己使用） */
     demoSafeBottom: 0,
-    /** 分类浮层「其它」入口（与用户菜单共用 menus 组件） */
-    otherMenus: [
-      { key: 'leaderboard', icon: 'local:leaderboard', text: '用户排行榜' },
-      { key: 'faq', icon: 'local:info', text: '常见问题' },
-      { key: 'about', icon: 'local:info', text: '关于句拼' },
-    ],
     /** 当前环境名（错误态里显示：句库空 vs 连错环境一眼可分） */
     envName: ENV as string,
     /** ⭐ 喂给 `<player>` 的两个属性（唯一数据通道）；空对象 = 还没有任何一句 */
@@ -168,9 +159,6 @@ Page({
     feedError: '',
     feedDetail: '',
     canGoRecommended: false,
-    /** 分类选择浮层 */
-    catLoading: false,
-    cats: [] as { tag: string; emoji: string; count: number }[],
     /** 词卡（点词释义）：页面保留的弹窗 */
     wordSheet: {
       visible: false,
@@ -694,23 +682,8 @@ Page({
     this.data.scratch.controller?.backToLatest()
   },
 
-  async onOpenCategory() {
-    /** ⚠️ 浮层登记 / 暂停原声统一在 openSheet 里做，这里别再重复登记 */
+  onOpenCategory() {
     this.openSheet('category')
-    if (this.data.scratch.catsLoaded || this.data.scratch.catsLoading) return
-    this.data.scratch.catsLoading = true
-    this.setData({ catLoading: true })
-    try {
-      const r = await fetchTags()
-      this.data.scratch.catsLoaded = true
-      /** ⭐ 接口已固定返回 12 个共鸣标签（带 emoji），直接渲染 */
-      this.setData({ cats: r.items.map((t) => ({ tag: t.tag, emoji: t.emoji, count: t.count })) })
-    } catch {
-      /* 拉不到就先只给「全部」—— 不拦住浮层 */
-    } finally {
-      this.data.scratch.catsLoading = false
-      this.setData({ catLoading: false })
-    }
   },
 
 
@@ -786,8 +759,8 @@ Page({
    * ⚠️「全部」不是标签（没有可浏览的二级页）⇒ 仍然是"回推荐流"：
    *    把首页 feed 恢复成不限标签的那一版。
    */
-  onPickCategory(e: WechatMiniprogram.TouchEvent) {
-    const tag = String(e.currentTarget.dataset.tag ?? '')
+  onPickCategory(e: WechatMiniprogram.CustomEvent<{ tag?: string }>) {
+    const tag = String(e.detail?.tag ?? '')
     this.onCloseCategory()
     if (!tag) {
       if (this.data.category === '') return

@@ -132,34 +132,8 @@
   </view>
 
   <bottom-sheet show="{{sheetKind === 'category'}}" max-height="92vh" bind:close="onDrawerClose">
-      <block wx:if="{{sheetKind === 'category'}}">
-        <view class="sheet-category flex flex-col gap-[24rpx] px-md pt-xs" style="min-height:92vh;padding-bottom:{{demoSafeBottom}}px">
-          <view class="flex items-center gap-sm h-76 px-[24rpx] rounded-full bg-surface">
-            <ui-icon class="text-base text-page-on/50" name="local:search" />
-            <input class="flex-1 h-76 text-sm text-page-on" placeholder="搜索短句" placeholder-class="text-page-on/50"
-                   confirm-type="search" bindconfirm="onSearchShort" />
-          </view>
-          <view class="flex items-center justify-between">
-            <text class="text-sm text-page-on/50">分类浏览</text>
-            <text wx:if="{{category}}" class="text-sm text-accent" bindtap="onClearCategory">全部</text>
-          </view>
-          <view class="flex flex-col">
-            <view class="flex flex-wrap gap-[24rpx]">
-              <view wx:for="{{cats}}" wx:key="tag" wx:for-item="c"
-                    class="box-border flex flex-col items-center justify-center gap-xs py-[24rpx] rounded-md bg-surface {{category === c.tag ? 'shadow-[inset_0_0_0_2rpx_var(--colors-accent)]' : ''}}" style="flex:1 1 28%"
-                    data-tag="{{c.tag}}" bindtap="onPickCategory">
-                <text class="text-[length:56rpx] leading-[1.15]">{{c.emoji}}</text>
-                <text class="text-sm {{category === c.tag ? 'text-accent font-semibold' : 'text-page-on'}}">{{c.tag}}</text>
-              </view>
-            </view>
-            <view wx:if="{{catLoading}}" class="py-[24rpx] text-sm text-page-on/50">正在加载分类…</view>
-            <view class="mt-[40rpx]">
-              <text class="text-sm text-page-on/50 pb-xs">其它</text>
-              <menus menus="{{otherMenus}}" bind:tap-item="onTapItem" />
-            </view>
-          </view>
-        </view>
-      </block>
+<category-panel category="{{category}}" safe-bottom="{{demoSafeBottom}}"
+                     bind:pick="onPickCategory" bind:search="onSearchShort" bind:menu="onTapItem" />
   </bottom-sheet>
 
   <bottom-sheet show="{{sheetKind === 'user'}}" bind:close="onDrawerClose">
