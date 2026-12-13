@@ -71,8 +71,6 @@ page {
   background: transparent;
 }
 
-.bs-mask {}
-
 /* 页面级分段抽屉：面板压住遮罩；其余是 worklet / 内容钩子 */
 .sheet-user {}
 
