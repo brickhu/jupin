@@ -94,6 +94,13 @@ describe('Canvas 场景注册表', () => {
     }
     expect(SCENES).toContain("flame: FLAME")
     expect(SCENES).toContain("cookie: COOKIE")
+    /** 颜色直接取 SVG 平色，不做渐变（用户 2026-12-13：「直接用 svg 的单色」） */
+    expect(FLAME_DRAW).not.toContain('createLinearGradient')
+    expect(COOKIE_DRAW).not.toContain('createRadialGradient')
+    expect(FLAME_DRAW).toContain("'#FF8F1F'")
+    expect(FLAME_DRAW).toContain("'#FFB636'")
+    expect(COOKIE_DRAW).toContain("'#D19B61'")
+    expect(COOKIE_DRAW).toContain("'#332A23'")
   })
 })
 

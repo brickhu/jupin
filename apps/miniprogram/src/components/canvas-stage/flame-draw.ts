@@ -8,7 +8,8 @@
  * 画面 = fire.svg 的两层路径（外层 / 内芯+高光）**逐帧重采样**：
  *   · 每个采样点按 y（离火根越远越自由）叠加一组正弦摆动 —— 火焰会像液体一样扭，
  *     这是 CSS 分层图做不到的（CSS 只能整层 scale/rotate）；
- *   · 冲击波、火星都是 canvas 现画的，可逐帧控透明度与混合模式。
+ *   · 冲击波、火星都是 canvas 现画的，可逐帧控透明度与混合模式；
+ *   · 颜色直接用 fire.svg 的平色（#FF8F1F / #FFB636 / #FFD469），不做渐变。
  *
  * ⚠️ 坐标系是 **fire.svg 的 24×24**（不是 rpx）：组件按画布尺寸等比映射，
  *    这样 dpr / 320rpx / 未来换尺寸都不用改这里。
@@ -256,10 +257,6 @@ export function drawFlame(
 
   /** 外层大火焰 */
   if (outerScale > 0) {
-    const g = ctx.createLinearGradient(0, oy + 2 * k, 0, oy + 23.5 * k)
-    g.addColorStop(0, '#FFAD3D')
-    g.addColorStop(0.55, '#FF8F1F')
-    g.addColorStop(1, '#FF7A12')
     const flick = 1 + 0.03 * Math.sin(2 * Math.PI * 0.9 * t) + 0.018 * Math.sin(2 * Math.PI * 2.3 * t + 1)
     drawLayer(ctx, OUTER, t, k, ox, oy, {
       scale: outerScale * flick,
@@ -268,16 +265,13 @@ export function drawFlame(
       freq: 1.15,
       phase: 0,
       alpha: settled ? 0.97 : smoothstep(0.3, 0.44, t),
-      fill: g,
+      fill: '#FF8F1F',
       smallAmp: 0.1,
     }, fade)
   }
 
   /** 内芯小火焰（一直在晃，和外层不同频） */
   if (innerScale > 0) {
-    const gi = ctx.createLinearGradient(0, oy + 12 * k, 0, oy + 23.5 * k)
-    gi.addColorStop(0, '#FFD06A')
-    gi.addColorStop(1, '#FFB636')
     drawLayer(ctx, INNER, t, k, ox, oy, {
       scale: innerScale * (1 + 0.04 * Math.sin(2 * Math.PI * 1.3 * t + 2)),
       rot: 0.03 * Math.sin(2 * Math.PI * 1.1 * t + 0.7),
@@ -285,7 +279,7 @@ export function drawFlame(
       freq: 1.75,
       phase: 1.2,
       alpha: 0.98,
-      fill: gi,
+      fill: '#FFB636',
       smallAmp: 0.16,
     }, fade)
   }

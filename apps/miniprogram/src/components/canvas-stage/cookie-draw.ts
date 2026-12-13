@@ -1,8 +1,7 @@
 /**
  * ⭐ 饼干到账（Canvas 场景）：弹出回弹 + 冲击波 + 碎屑。
  *
- * 为什么不用 cookie.svg：统一成 canvas 后图区不再支持图片，且 SVG 作为 canvas 图像源
- * 在小程序里并不可靠；这里用「不规则圆 + 巧克力豆」程序化画，观感与原图一致。
+ * 颜色直接用 cookie.svg 的平色（本体 #D19B61、巧克力豆 #4F3D30 / #332A23），不做渐变。
  *
  * 时序（与 CSS 版对齐）：
  *   0–720ms   弹出（22% → 过冲 → 回弹），720ms 后轻微浮动
@@ -99,22 +98,16 @@ export function drawCookie(
   ctx.rotate(rot + bobRot)
   ctx.scale(scale * bob, scale * bob)
   const r = R * k
-  const body = ctx.createRadialGradient(-r * 0.28, -r * 0.32, r * 0.1, 0, 0, r * 1.15)
-  body.addColorStop(0, '#E5B97B')
-  body.addColorStop(0.7, '#D19B61')
-  body.addColorStop(1, '#B87A38')
+  /** cookie.svg 的平色：本体 #D19B61，巧克力豆 #4F3D30 / #332A23（不做渐变） */
   ctx.beginPath()
   cookiePath(ctx, 0, 0, r)
-  ctx.fillStyle = body
+  ctx.fillStyle = '#D19B61'
   ctx.fill()
-  ctx.strokeStyle = 'rgba(120,75,35,0.28)'
-  ctx.lineWidth = Math.max(1, 0.12 * k)
-  ctx.stroke()
-  for (const [dx, dy, cr] of CHIPS) {
+  CHIPS.forEach(([dx, dy, cr], i) => {
     ctx.beginPath()
     ctx.arc(dx * k, dy * k, cr * k, 0, Math.PI * 2)
-    ctx.fillStyle = '#5B3A24'
+    ctx.fillStyle = i % 2 === 0 ? '#332A23' : '#4F3D30'
     ctx.fill()
-  }
+  })
   ctx.restore()
 }
