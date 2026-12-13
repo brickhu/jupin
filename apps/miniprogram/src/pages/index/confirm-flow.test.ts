@@ -69,7 +69,7 @@ describe('确认结果的全屏串行弹窗', () => {
     expect(PAGE).toContain("src: '/assets/beep.wav'")
     expect(PAGE).toContain("src: '/assets/whoosh.wav'")
     expect(PAGE).toContain("src: '/assets/ding.wav'")
-    expect(PAGE).toContain('at: 240')
+    expect(PAGE).toContain('at: 300')
     expect(PAGE).toContain('at: 220')
   })
 
@@ -90,7 +90,7 @@ describe('确认结果的全屏串行弹窗', () => {
     expect(flow).not.toContain("picture: { src: '/assets/fire.svg' }")
     /** 图区动画由插槽里的组件负责：外层必须关掉，按钮等组件入场播完 */
     expect(flow).toContain("animation: 'none'")
-    expect(flow).toContain('animationMs: 1000')
+    expect(flow).toContain('animationMs: 1060')
     expect(flow).toContain('animationMs: 780')
   })
 

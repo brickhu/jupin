@@ -25,7 +25,8 @@ const KIT_JSON = JSON.parse(read('../pages/ui-kit/ui-kit.json')) as {
 
 /** 动画类 → keyframes 名（两边必须成对存在，单独写一边不报错、只是不动） */
 const ANIMS: Array<[string, string]> = [
-  ['animate-flame-spark', 'flame-spark'],
+  ['animate-flame-core-ignite', 'flame-core-ignite'],
+  ['animate-flame-core-wobble', 'flame-core-wobble'],
   ['animate-flame-ignite', 'flame-ignite'],
   ['animate-flame-flicker', 'flame-flicker'],
   ['animate-spark-rise', 'spark-rise'],
@@ -56,7 +57,7 @@ for (const m of UNO_SRC.matchAll(/@keyframes ([a-z-]+)\{([^']*)\}/g)) {
  *    · 页面忘了注册组件 ⇒ 那块直接不渲染（不报错）
  */
 describe('奖励动画的 keyframes / 规则', () => {
-  it('⭐ 十段动画都有 keyframes，且都有对应的 animate-* 规则', () => {
+  it('⭐ 每段动画都有 keyframes，且都有对应的 animate-* 规则', () => {
     for (const [cls, kf] of ANIMS) {
       expect(KEYFRAMES.has(kf), kf).toBe(true)
       expect(UNO_SRC, cls).toContain(`/^${cls}$/`)
@@ -82,19 +83,23 @@ describe('奖励动画的 keyframes / 规则', () => {
 })
 
 describe('两个奖励动画组件', () => {
-  it('⭐ 都基于现有图形，不新增资源', () => {
-    expect(FLAME_WXML).toContain('/assets/fire.svg')
+  it('⭐ 都基于现有图形：火焰用 fire.svg 拆出的两张，饼干仍是 cookie.svg', () => {
+    expect(FLAME_WXML).toContain('/assets/fire-outer.svg')
+    expect(FLAME_WXML).toContain('/assets/fire-inner.svg')
     expect(COOKIE_WXML).toContain('/assets/cookie.svg')
   })
 
-  it('⭐⭐ 火焰两段式：先小火焰，再大火焰（音效卡的就是这两个点）', () => {
-    /** 小火焰：大火焰的 <image> 之前、独立的一段动画 */
-    const small = FLAME_WXML.indexOf('animate-flame-spark')
-    const big = FLAME_WXML.indexOf('animate-flame-ignite')
-    expect(small).toBeGreaterThan(-1)
-    expect(big).toBeGreaterThan(small)
-    /** 大火焰与冲击波/白闪同一时刻（240ms） */
-    expect(FLAME_WXML).toContain('animation-delay:240ms')
+  it('⭐⭐ 火焰两层：内芯先亮、外层再爆开；两张图叠在同一画布上', () => {
+    /** fire.svg 拆成 fire-outer + fire-inner；outer 先画（在下），inner 后画（在上） */
+    const outer = FLAME_WXML.indexOf('fire-outer.svg')
+    const inner = FLAME_WXML.indexOf('fire-inner.svg')
+    expect(outer).toBeGreaterThan(-1)
+    expect(inner).toBeGreaterThan(outer)
+    expect(FLAME_WXML).toContain('animate-flame-core-ignite')
+    expect(FLAME_WXML).toContain('animate-flame-core-wobble')
+    expect(FLAME_WXML).toContain('animate-flame-ignite')
+    /** 外层与冲击波/白闪同一时刻（300ms）；内芯 0ms 先亮 */
+    expect(FLAME_WXML).toContain('animation-delay:300ms')
   })
 
   it('⭐ 火焰：点燃（一次性）+ 跳动（无限）+ 火星 + 冲击波 + 白闪', () => {
@@ -156,8 +161,8 @@ describe('两个奖励动画组件', () => {
 describe('奖励动画接进 flow-modal 的时序', () => {
   it('⭐⭐ 图区动画交给插槽组件：步骤写 animation:none，按钮等入场播完', () => {
     for (const [name, ts, ms] of [
-      ['首页', INDEX_TS, ['animationMs: 1000', 'animationMs: 780']],
-      ['ui-kit', KIT_TS, ['animationMs: 1000', 'animationMs: 780']],
+      ['首页', INDEX_TS, ['animationMs: 1060', 'animationMs: 780']],
+      ['ui-kit', KIT_TS, ['animationMs: 1060', 'animationMs: 780']],
     ] as const) {
       expect(ts, name).toContain("animation: 'none'")
       for (const m of ms) expect(ts, name).toContain(m)
@@ -172,7 +177,7 @@ describe('奖励动画接进 flow-modal 的时序', () => {
       ['ui-kit', KIT_TS],
     ] as const) {
       expect(code, name).toContain("src: '/assets/beep.wav'")
-      expect(code, name).toContain("at: 240")
+      expect(code, name).toContain("at: 300")
       expect(code, name).toContain("src: '/assets/whoosh.wav'")
       expect(code, name).toContain('at: 220')
     }

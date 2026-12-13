@@ -1,10 +1,11 @@
 /**
- * ⭐ 连战火焰 —— 基于现有 `assets/fire.svg` 的「点燃」动画（纯展示）。
+ * ⭐ 连战火焰 —— 基于现有 `assets/fire.svg`（拆成 fire-outer / fire-inner）的「点燃」动画（纯展示）。
  *
  * **两段式出场**，音效卡的就是这两个点（都在 uno.config.mjs 的 keyframes 里，这里只写 animate-*）：
- *   ① 0ms：小火焰先燃起（104rpx）—— `flame-spark 560ms`
- *   ② 240ms：大火焰爆开（268rpx，`flame-ignite 760ms`）+ 冲击波（shockwave）+ 白闪（flash-pop）
- *   ③ 1000ms 起：落定后的环境动画 —— 跳动（flame-flicker）· 光晕呼吸（glow-pulse）· 火星上升（spark-rise）
+ *   ① 0ms：内芯小火焰先亮起（320ms）—— `flame-core-ignite`；之后 `flame-core-wobble` 小幅晃
+ *   ② 300ms：外层大火焰在它周围爆开（760ms，`flame-ignite`）+ 冲击波（shockwave）+ 白闪（flash-pop）
+ *   ③ 1060ms 起：大火焰大幅晃动（flame-flicker）· 光晕呼吸（glow-pulse）· 火星上升（spark-rise）
+ *      ⇒ 一小一大两团火按不同节奏晃
  *
  * ⚠️⚠️ 为什么要有 `run`：flow-modal 是**常驻**的（不能 wx:if），图区组件在页面加载时就已经挂上，
  *    一次性动画（点燃 / 白闪 / 冲击波）会在**还看不见的时候**就播完 —— 等流程打开时只剩静态图。
@@ -13,7 +14,7 @@
  *
  * ⚠️ 尺寸就是 flow-modal 图区那一格（320rpx 见方）；改这里要连图区一起改（有测试钉着）。
  * ⚠️ 组件本身**不认识**「按钮该等多久 / 音效什么时候响」：那是步骤上的
- *    `animationMs`（这里的入场是 1000ms）与 `sounds: [{ at: 0 }, { at: 240 }]`。
+ *    `animationMs`（这里的入场是 1060ms）与 `sounds: [{ at: 0 }, { at: 300 }]`。
  */
 Component({
   options: { virtualHost: true },

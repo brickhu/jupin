@@ -276,8 +276,9 @@ export default {
          * ⚠️ 距离用 **%**（相对元素自身），不用 rpx：@keyframes 里的 rpx 是否被 WXSS 编译器换算
          *    不在我们的实测范围内，百分比在 WebView 里是稳的，而且粒子大小不同还能自带远近变化。
          */
-        '@keyframes flame-spark{0%{opacity:0;transform:translateY(20%) scale(.15)}35%{opacity:1;transform:translateY(0) scale(1.06)}60%{opacity:1;transform:translateY(-2%) scale(1.12)}100%{opacity:0;transform:translateY(-10%) scale(1.45)}}' +
-        '@keyframes flame-ignite{0%{opacity:0;transform:translateY(12%) scale(.18) rotate(-6deg)}55%{opacity:1;transform:translateY(-2%) scale(1.16) rotate(2deg)}78%{transform:translateY(0) scale(.95) rotate(-1deg)}100%{opacity:1;transform:translateY(0) scale(1) rotate(0)}}' +
+        '@keyframes flame-core-ignite{0%{opacity:0;transform:translateY(20%) scale(.15)}70%{opacity:1;transform:translateY(0) scale(1.06)}100%{opacity:1;transform:translateY(0) scale(1)}}' +
+        '@keyframes flame-core-wobble{0%,100%{transform:scale(1) rotate(0)}30%{transform:scale(1.06,.95) rotate(-2.4deg)}55%{transform:scale(.96,1.05) rotate(1.8deg)}80%{transform:scale(1.03,.98) rotate(-1deg)}}' +
+        '@keyframes flame-ignite{0%{opacity:0;transform:translateY(10%) scale(.5) rotate(-4deg)}55%{opacity:1;transform:translateY(-2%) scale(1.16) rotate(2deg)}78%{transform:translateY(0) scale(.95) rotate(-1deg)}100%{opacity:1;transform:translateY(0) scale(1) rotate(0)}}' +
         '@keyframes flame-flicker{0%,100%{transform:scale(1) rotate(0)}25%{transform:scale(1.05,.96) rotate(1.6deg)}50%{transform:scale(.96,1.06) rotate(-1.2deg)}75%{transform:scale(1.02,.98) rotate(.8deg)}}' +
         '@keyframes spark-rise{0%{opacity:0;transform:translate3d(0,0,0) scale(.4)}12%{opacity:.9}70%{opacity:.6}100%{opacity:0;transform:translate3d(0,-1300%,0) scale(.85)}}' +
         '@keyframes glow-pulse{0%,100%{opacity:.5;transform:scale(.92)}50%{opacity:.9;transform:scale(1.1)}}' +
@@ -307,9 +308,10 @@ export default {
      * ⭐ 奖励动画：点燃 760ms / 弹入 720ms；冲击波 / 白闪是一次性的（both 保住尾帧），
      * 跳动 / 火星 / 光晕是**落定后的环境动画**（infinite），页面把 animationMs 设成一次性那段的时长。
      */
-    [/^animate-flame-spark$/, () => ({ animation: 'flame-spark 560ms cubic-bezier(.2,.9,.2,1) both' })],
-    [/^animate-flame-ignite$/, () => ({ animation: 'flame-ignite 760ms cubic-bezier(.2,.9,.2,1) .24s both' })],
-    [/^animate-flame-flicker$/, () => ({ animation: 'flame-flicker 1.6s ease-in-out 1s infinite' })],
+    [/^animate-flame-core-ignite$/, () => ({ animation: 'flame-core-ignite 320ms cubic-bezier(.2,.9,.2,1) both' })],
+    [/^animate-flame-core-wobble$/, () => ({ animation: 'flame-core-wobble 1.1s ease-in-out .32s infinite' })],
+    [/^animate-flame-ignite$/, () => ({ animation: 'flame-ignite 760ms cubic-bezier(.2,.9,.2,1) .3s both' })],
+    [/^animate-flame-flicker$/, () => ({ animation: 'flame-flicker 1.6s ease-in-out 1.06s infinite' })],
     [/^animate-spark-rise$/, () => ({ animation: 'spark-rise 1.6s cubic-bezier(.25,.7,.4,1) infinite' })],
     [/^animate-glow-pulse$/, () => ({ animation: 'glow-pulse 1.8s ease-in-out infinite' })],
     [/^animate-shockwave$/, () => ({ animation: 'shockwave 640ms cubic-bezier(.2,.7,.3,1) both' })],

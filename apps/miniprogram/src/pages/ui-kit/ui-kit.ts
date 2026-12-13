@@ -100,12 +100,12 @@ function flowSteps(slow: boolean): FlowStep[] {
       content: '连续战斗，继续保持',
       theme: { bg: 'var(--colors-primary)', fg: 'var(--colors-primary-on)' },
       animation: 'none',
-      animationMs: 1000,
+      animationMs: 1060,
       sounds: [
         /** 小火焰点着 */
         { at: 0, src: '/assets/beep.wav' },
         /** 大火焰爆开 */
-        { at: 240, src: '/assets/whoosh.wav' },
+        { at: 300, src: '/assets/whoosh.wav' },
       ],
       /** slow 演示：按钮等 2s 才淡入（不改动画本身，专测时序） */
       ...(slow ? { animationMs: 2000 } : {}),

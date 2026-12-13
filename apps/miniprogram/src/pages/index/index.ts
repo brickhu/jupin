@@ -771,14 +771,14 @@ Page({
         /** ⭐ 主题色（不传就是默认页面配色）：连战这一步整屏品牌主色 */
         theme: { bg: 'var(--colors-primary)', fg: 'var(--colors-primary-on)' },
         /** ⭐ 不传 picture：图区走插槽（index.wxml 里的 flame-ignite）；
-         *  组件两段式：0ms 小火焰、240ms 大火焰爆开 → 按钮等 1000ms（240 + 760） */
+         *  组件两段式：0ms 内芯小火焰、300ms 外层大火焰爆开 → 按钮等 1060ms（300 + 760） */
         animation: 'none',
-        animationMs: 1000,
+        animationMs: 1060,
         sounds: [
           /** 小火焰点着 */
           { at: 0, src: '/assets/beep.wav' },
           /** 大火焰爆开（与冲击波 / 白闪同一个时刻） */
-          { at: 240, src: '/assets/whoosh.wav' },
+          { at: 300, src: '/assets/whoosh.wav' },
         ],
       })
     }
