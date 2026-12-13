@@ -4,5 +4,11 @@
      旧版 createCanvasContext 是另一套 API，也没有逐帧节点。
   ⚠️ 所有绘制在 flame-canvas-draw.ts（纯逻辑，可在浏览器里逐帧验收），这里只留一个画布节点。
   ⚠️ 选择器用 id 不用 class：构建期会校验「WXML 里的类名必须有样式」，纯钩子类会被拦下。
+  ⚠️ id 带实例序号（fc-{{uid}}）：同页可能同时有弹层里和静态预览两个 canvas，不能共用一个 id。
+  ⚠️ 拿不到节点 / 绘制异常时**把 canvas 摘掉**再显示错误文字：
+     原生 canvas 在部分机型上会盖住普通节点，错误提示放在它下面会看不见。
 -->
-<canvas type="2d" id="flame-canvas" class="w-[320rpx] h-[320rpx]"></canvas>
+<view class="relative w-[320rpx] h-[320rpx]">
+  <canvas wx:if="{{!err}}" type="2d" id="fc-{{uid}}" class="w-full h-full"></canvas>
+  <view wx:else class="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center px-[16rpx] text-center text-24rpx text-error leading-[1.4]">{{err}}</view>
+</view>

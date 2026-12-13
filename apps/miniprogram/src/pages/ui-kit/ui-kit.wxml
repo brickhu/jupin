@@ -178,6 +178,18 @@
   </view>
 
   <!--
+    ⭐ Canvas 诊断：不经过 flow-modal，直接画一帧「已点亮」。
+    这里能出来、弹层里出不来 ⇒ 问题在原生 canvas 与弹层的位移/层级，不在绘制代码。
+  -->
+  <view class="card p-[24rpx] mb-lg flex flex-col items-center">
+    <view class="text-28rpx text-page-on/65 mb-xs">Canvas 静态预览（不进弹层）</view>
+    <view class="text-22rpx text-page-on/50 mb-[16rpx] text-center leading-[1.5]">
+      只画一帧已点亮；这一块能出来、上面 Canvas 按钮出不来 ⇒ 问题在原生 canvas 与弹层的位移/层级
+    </view>
+    <flame-canvas run="{{false}}" />
+  </view>
+
+  <!--
     ⭐ 演示用的**那一个** flow-modal：三个按钮共用，换的只是 steps。
     ⚠️ 必须常驻（不要 wx:if）：它靠 show 做出场/收起，摘掉节点就没有收起动画、也收不到 interrupt。
     ⚠️ picture 槽只有一份 WXML ⇒ 靠 flowKey（bind:change 回传）切换每一步的图。

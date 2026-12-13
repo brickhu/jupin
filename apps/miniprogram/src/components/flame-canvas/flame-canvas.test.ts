@@ -93,6 +93,17 @@ describe('canvas 组件源码守门', () => {
     expect(TS).toContain('cancelAnimationFrame')
     expect(TS).toContain('if (this.data.run) this.start()')
     expect(TS).toContain('this.drawSettled()')
+    /** virtualHost 下组件节点树不完整，节点查询可能拿不到 canvas（踩过：画布空白） */
+    expect(TS).not.toContain('virtualHost')
+    /** 原生 canvas 首帧可能还没挂上：nextTick + 退避重试 + 失败要显示出来 */
+    expect(TS).toContain('wx.nextTick')
+    expect(TS).toContain('p.tries < 4')
+    expect(TS).toContain("err: 'canvas 节点获取失败'")
+    expect(WXML).toContain('wx:if="{{!err}}"')
+    /** 同页可能有两个 canvas（弹层 + 静态预览）：id 必须按实例分 */
+    expect(WXML).toContain('id="fc-{{uid}}"')
+    expect(TS).toContain("'#fc-' + uid")
+    expect(TS).toContain("uid: 'fc' + ++uidSeq")
   })
 
   it('⭐ 绘制逻辑是纯函数（可在浏览器里逐帧验收，不碰小程序 API）', () => {
@@ -110,5 +121,7 @@ describe('ui-kit 里的 Canvas A/B 入口', () => {
     expect(KIT_WXML).toContain(`wx:elif="{{flowKey === 'streak-canvas'}}"`)
     expect(KIT_TS).toContain("key: canvas ? 'streak-canvas' : 'streak'")
     expect(KIT_TS).toContain("case 'canvas'")
+    /** 不进弹层的静态预览：用来区分「canvas 本身坏了」和「弹层里不显示」 */
+    expect(KIT_WXML).toContain('<flame-canvas run="{{false}}" />')
   })
 })

@@ -1389,7 +1389,11 @@
     把 fire.svg 的两条路径解析成采样多边形，逐帧叠加**摆动场**（只有火苗尖明显扭）+ 光晕 / 冲击波 / 火星 / 白闪；
     `components/flame-canvas` 只在 ui-kit 加第 4 个入口做 A/B，业务页仍用 CSS 版（真机看完再决定切不切）；
     ⚠️ canvas 必须 `type="2d"` + 按 dpr 放大 + `run=false` 停 rAF；
-    ⚠️ 构建守卫把压缩三元 `cond?.97` 误判成可选链（`?.` 后跟数字不是可选链），已修 `build.mjs` 的检查正则。
+    ⚠️ 构建守卫把压缩三元 `cond?.97` 误判成可选链（`?.` 后跟数字不是可选链），已修 `build.mjs` 的检查正则；
+  · 🔧 **Canvas 空白修复**（用户 2026-12-13 报「canvas 无法显示」）：根因是组件加了 `virtualHost`
+    ⇒ 组件节点树不完整，`createSelectorQuery` 拿不到 canvas。去掉 virtualHost；节点查询改
+    `wx.nextTick` + 退避重试（原生 canvas 首帧会慢半拍）；失败/绘制异常在画布里显示错误文字
+    （不再静默空白）；同页多个实例用 `fc-{{uid}}` 区分 id；ui-kit 加「不进弹层的静态预览」用于二分定位。
   **做完的标志**：`pnpm typecheck / test / build` 绿；`flow-modal.test.ts` 钉住
   归一化 / 告警 / 背景层过渡 / 按钮时序 / 音效卡点 / 插槽与 key 切换 / ui-kit 入口；
   `reward-animations.test.ts` 钉住全部 keyframes / 两层火焰 / 音效与动画节点对齐；
