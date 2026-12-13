@@ -62,8 +62,6 @@ function newScratch() {
     bootTimer: null as ReturnType<typeof setTimeout> | null,
     /** 正在走「确认 → browsing」：抑制 browsing 的自动连战 toast（本次由确认流程接管） */
     confirmFlow: false,
-    /** 串行 toast 的等待定时器 */
-    toastTimer: null as ReturnType<typeof setTimeout> | null,
     /** 全屏流程弹窗的 resolve（用户点完最后一步 / 中断时 resolve） */
     flowResolve: null as null | (() => void),
     /** 当前确认响应：中断时也要能立即落账 */
@@ -300,8 +298,6 @@ Page({
     s.bootTimer = null
     if (s.energyTimer !== null) clearInterval(s.energyTimer)
     s.energyTimer = null
-    if (s.toastTimer !== null) clearTimeout(s.toastTimer)
-    s.toastTimer = null
     this.data.scratch.controller?.onUnload()
     this.data.scratch.controller = null
   },
@@ -804,8 +800,6 @@ Page({
     const s = this.data.scratch
     if (s.energyTimer !== null) clearInterval(s.energyTimer)
     s.energyTimer = null
-    if (s.toastTimer !== null) clearTimeout(s.toastTimer)
-    s.toastTimer = null
     const from = Number(this.data.energyPct) || 0
     if (from === target) return
     const steps = 14
@@ -949,30 +943,15 @@ Page({
      *    连战如果真有变化，再串行补一条 fire toast。
      */
     if (!gotCookie) {
-      this.toastThen('', '未破前高，继续加油！', () => {
-        if (streakChanged && streak) {
-          this.toastThen('local:fire', '连战' + Math.max(1, streak.streakDays) + '天')
-        }
-      })
+      const streakText = streakChanged && streak ? ' · 连战' + Math.max(1, streak.streakDays) + '天' : ''
+      this.toastThen('', '未破前高，继续加油！' + streakText)
     }
   },
 
-  /**
-   * 串行提示：用原生 toast，页面只负责“上一条结束后再触发下一条”。
-   * icon 参数保留给调用方语义，原生 toast 不渲染自定义图标。
-   */
-  toastThen(_icon: string, text: string, done?: () => void): void {
-    if (!text) {
-      done?.()
-      return
-    }
-    const s = this.data.scratch
-    if (s.toastTimer !== null) clearTimeout(s.toastTimer)
+  /** 原生提示；不做排队，页面只表达“现在该提示什么”。 */
+  toastThen(_icon: string, text: string): void {
+    if (!text) return
     wx.showToast({ title: text, icon: 'none', duration: 1500 })
-    s.toastTimer = setTimeout(() => {
-      s.toastTimer = null
-      done?.()
-    }, 1700)
   },
 
   /**
