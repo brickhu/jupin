@@ -1,4 +1,10 @@
-import { cachedTags, loadTags, type TagItem } from '../../lib/tags-cache'
+import { TAG_VOCABULARY } from '@jushuo/shared'
+
+/**
+ * ⭐ 分类面板：共鸣词表是**固定**的（packages/shared/src/tags.ts），
+ * 组件创建时直接生成，不请求接口、不出现打开才加载/长高。
+ */
+const CATS = TAG_VOCABULARY.map((t) => ({ tag: t.name, emoji: t.emoji, count: 0 }))
 
 /** 分类浮层「其它」入口（与用户菜单共用 menus 组件） */
 const OTHER_MENUS = [
@@ -13,36 +19,10 @@ Component({
     safeBottom: { type: Number, value: 0 },
   },
   data: {
-    cats: [] as TagItem[],
-    catLoading: false,
+    cats: CATS,
     otherMenus: OTHER_MENUS,
   },
-  lifetimes: {
-    attached() {
-      const hit = cachedTags()
-      if (hit) this.setData({ cats: hit })
-      void this.loadTags()
-    },
-  },
   methods: {
-    async loadTags() {
-      if (this.data.catLoading || this.data.cats.length > 0) return
-      this.setData({ catLoading: true })
-      try {
-        this.setData({ cats: await loadTags() })
-      } catch {
-        /* 拉不到就保持空；下次打开抽屉再试 */
-      } finally {
-        this.setData({ catLoading: false })
-      }
-    },
-
-    /** 页面打开分类时调用；命中缓存立即返回，不会重复请求 */
-    ensureTags() {
-      const hit = cachedTags()
-      if (hit && this.data.cats.length === 0) this.setData({ cats: hit })
-      void this.loadTags()
-    },
     onSearch() {
       this.triggerEvent('search')
     },

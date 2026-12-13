@@ -54,6 +54,10 @@ Component({
     },
     /** 顶部灰色拖拽块（用户面板要；录音面板不要） */
     grab: { type: Boolean, value: true },
+    /** 固定高度（如 92vh）；空 = 跟内容高度 */
+    height: { type: String, value: '' },
+    /** 内容放进内部 scroll-view（固定高度抽屉用） */
+    scroll: { type: Boolean, value: false },
     /**
      * 面板最大高度（CSS 值）—— 默认 78vh；分类面板内容多，传 92vh 让它随内容撑高。
      * ⚠️ `top` > 0 时（录音面板固定顶边）会强制 `max-height:none`，不再用这个值。

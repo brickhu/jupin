@@ -23,7 +23,6 @@
         <text class="text-sm {{category === c.tag ? 'text-accent font-semibold' : 'text-page-on'}}">{{c.tag}}</text>
       </view>
     </view>
-    <view wx:if="{{catLoading}}" class="py-[24rpx] text-sm text-page-on/50">正在加载分类…</view>
     <view class="mt-[40rpx]">
       <text class="text-sm text-page-on/50 pb-xs">其它</text>
       <menus menus="{{otherMenus}}" bind:tap-item="onMenu" />

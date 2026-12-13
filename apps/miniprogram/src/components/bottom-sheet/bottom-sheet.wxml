@@ -14,6 +14,9 @@
           bindtouchend="onGrabEnd" bindtouchcancel="onGrabEnd">
       <view class="w-[72rpx] h-8 rounded-sm bg-surface-strong"></view>
     </view>
-    <slot />
+    <scroll-view wx:if="{{scroll}}" scroll-y class="w-full" style="height:calc(100% - 52rpx);min-height:0">
+      <slot />
+    </scroll-view>
+    <slot wx:else />
   </view>
 </view>
