@@ -1298,6 +1298,15 @@ export const VocabItemSchema = z
   })
   .openapi('VocabItem')
 
+export const VocabExamStateSchema = z
+  .object({
+    phase: z.enum(['pending', 'completed']),
+    count: z.number().int(),
+    nextExamAt: z.number().int().nullable(),
+    serverNow: z.number().int(),
+  })
+  .openapi('VocabExamState')
+
 export const VocabListResponseSchema = okEnvelope(
   z
     .object({
@@ -1305,6 +1314,7 @@ export const VocabListResponseSchema = okEnvelope(
       total: z.number().int(),
       dueCount: z.number().int(),
       masteredCount: z.number().int(),
+      exam: VocabExamStateSchema,
     })
     .openapi('VocabListResponse'),
 )
@@ -1316,6 +1326,7 @@ export const VocabSummaryResponseSchema = okEnvelope(
       dueCount: z.number().int(),
       masteredCount: z.number().int(),
       todayEarned: z.number().int(),
+      exam: VocabExamStateSchema,
     })
     .openapi('VocabSummaryResponse'),
 )

@@ -1633,12 +1633,30 @@ export interface VocabItem {
   createdAt: number
 }
 
+/**
+ * ⭐ 生词小考的当前状态（用户 2026-12-14 定）：
+ *   · pending：还有待完成的小考 —— `count` = 本次小考词数；
+ *   · completed：刚完成一场小考，等下一次 —— `count` = 刚完成的小考词数，
+ *     `nextExamAt` = 完成时刻 + 24h；期间新增词不改变这个数字。
+ *   · `serverNow` 用于客户端算倒计时，避免手机时钟不准。
+ */
+export interface VocabExamState {
+  phase: 'pending' | 'completed'
+  count: number
+  /** 完成后下次小考的时间（毫秒时间戳）；pending 时为 null */
+  nextExamAt: number | null
+  /** 服务端当前时间（毫秒时间戳） */
+  serverNow: number
+}
+
 export interface VocabListResponse {
   items: VocabItem[]
   total: number
   /** 此刻已到期的词数 */
   dueCount: number
   masteredCount: number
+  /** 本次小考 / 刚完成小考的状态 */
+  exam: VocabExamState
 }
 
 /** 用户面板/生词本页顶部要的几个数（不拉整个列表） */
@@ -1648,6 +1666,8 @@ export interface VocabSummaryResponse {
   masteredCount: number
   /** 今天靠复习已经拿到多少饼干 */
   todayEarned: number
+  /** 本次小考 / 刚完成小考的状态 */
+  exam: VocabExamState
 }
 
 /** 「这个词在不在我生词本里」 */

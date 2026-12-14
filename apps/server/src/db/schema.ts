@@ -1428,7 +1428,7 @@ export const vocabWords = mysqlTable('vocab_words', {
   repetitions: int('repetitions').notNull().default(0),
   /** 累计答错次数（只增） */
   lapses: int('lapses').notNull().default(0),
-  /** 下次复习的**精确时刻**（不是自然日）—— 加入时 = now，所以新词立刻可复习 */
+  /** 下次可进入小考的**精确时刻**（不是自然日）；由小考周期决定（待完成=now，等待下次=nextExamAt） */
   dueAt: datetime('due_at', { mode: 'date', fsp: 3 }).notNull(),
   lastReviewedAt: datetime('last_reviewed_at', { mode: 'date', fsp: 3 }),
   /** 已掌握 = 不再进复习（用户手动标，不由算法自动判） */
@@ -1494,4 +1494,24 @@ export const vocabReviews = mysqlTable('vocab_reviews', {
   index('vocab_reviews_session_idx').on(t.userId, t.sessionId),
   index('vocab_reviews_user_time_idx').on(t.userId, t.reviewedAt),
   index('vocab_reviews_vocab_idx').on(t.vocabId),
+])
+
+/**
+ * ⭐ **生词小考完成记录**（用户 2026-12-14 定）—— 一场完成的小考一行。
+ *
+ * · `wordCount` = 这场小考的单词数（首页已完成态的大数字）；
+ * · `nextExamAt = completedAt + 24h`（用户：完成后倒计时重置为 24 小时）；
+ * · `sessionId` 唯一：同一场重试结算不能再次重置倒计时；
+ * · 只有**到期小考**（due）打卡，随机抽查（extra）不记录、不影响周期。
+ */
+export const vocabExams = mysqlTable('vocab_exams', {
+  id: int('id').autoincrement().primaryKey(),
+  userId: int('user_id').notNull().references(() => users.id),
+  sessionId: varchar('session_id', { length: 64 }).notNull(),
+  wordCount: int('word_count').notNull(),
+  completedAt: datetime('completed_at', { mode: 'date', fsp: 3 }).notNull(),
+  nextExamAt: datetime('next_exam_at', { mode: 'date', fsp: 3 }).notNull(),
+}, (t) => [
+  uniqueIndex('vocab_exams_session_idx').on(t.userId, t.sessionId),
+  index('vocab_exams_user_time_idx').on(t.userId, t.completedAt),
 ])

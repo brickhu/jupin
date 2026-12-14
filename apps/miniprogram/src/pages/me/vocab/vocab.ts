@@ -2,10 +2,14 @@ import { listVocab } from '../../../lib/api/client'
 import { navPadTop } from '../../../lib/nav'
 import { ROUTES, go } from '../../../lib/route'
 import { buildVocabDeco, type DecoRow } from '../../../lib/vocab-deco'
+import { examCountdownTextOf } from '../../../lib/vocab-exam'
 
 /**
  * ⭐ 生词本首页（用户 2026-12-14 设计稿的 pages/me/words/index）：
- *   · 中间：「N 个待复习生词」+「复习生词」；
+ *   · 中间是「生词小考」的两态：
+ *       - 待完成：大数字 = 本次小考词数，灰字「个生词小考待完成」+「完成小考赚饼干」；
+ *       - 已完成：大数字 = 刚完成的小考词数，绿字「个生词小考已完成」+「下次小考：X小时Y分」倒计时；
+ *       - 「随机抽查」始终在下面（extra，不赚饼干、不影响小考周期）；
  *   · 底部：「已添加 N 个生词 >」→ 生词列表；掌握 / 待掌握统计；
  *   · 整个背景装饰层：随机 10–20 个生词、4 行错位横向循环滚动、径向渐变遮罩中心透明
  *     （见 lib/vocab-deco.ts；纯装饰，pointer-events-none）。
@@ -21,6 +25,16 @@ Page({
     dueCount: 0,
     masteredCount: 0,
     starting: false,
+    /** 小考两态（服务端 vocabExamStateOf 算好） */
+    examPhase: 'pending' as 'pending' | 'completed',
+    /** 待完成=本次小考词数；已完成=刚完成的小考词数 */
+    examCount: 0,
+    /** 本地截止时刻（ms）：Date.now() + (nextExamAt - serverNow) */
+    examDeadline: 0,
+    /** 下次小考：X小时Y分 */
+    countdownText: '',
+    /** 倒计时定时器（不渲染） */
+    timer: null as ReturnType<typeof setInterval> | null,
     /** 装饰背景的行（每行已复制两份做无缝循环） */
     decoRows: [] as DecoRow[],
   },
@@ -34,6 +48,14 @@ Page({
     if (!this.data.loading) void this.load()
   },
 
+  onHide() {
+    this.stopCountdown()
+  },
+
+  onUnload() {
+    this.stopCountdown()
+  },
+
   async onPullDownRefresh() {
     await this.load()
     wx.stopPullDownRefresh()
@@ -41,17 +63,53 @@ Page({
 
   async load() {
     this.setData({ error: '' })
+    this.stopCountdown()
     try {
       const list = await listVocab()
+      const exam = list.exam
+      /** 用服务端的 serverNow 差算本地 deadline：手机时钟不准也不会算错 */
+      const left = exam.phase === 'completed' && exam.nextExamAt !== null
+        ? Math.max(0, exam.nextExamAt - exam.serverNow)
+        : 0
       this.setData({
         loading: false,
         total: list.total,
         dueCount: list.dueCount,
         masteredCount: list.masteredCount,
+        examPhase: exam.phase,
+        examCount: exam.count,
+        examDeadline: left > 0 ? Date.now() + left : 0,
+        countdownText: '',
         decoRows: buildVocabDeco(list.items.map((i) => i.word)),
       })
+      this.startCountdown()
     } catch (err) {
       this.setData({ loading: false, error: (err as Error).message || '加载失败' })
+    }
+  },
+
+  /** 已完成态每秒刷新剩余时间；到点重新拉一次（服务端会切成 pending） */
+  startCountdown() {
+    this.stopCountdown()
+    if (this.data.examPhase !== 'completed' || this.data.examDeadline <= 0) return
+    const tick = () => {
+      const left = this.data.examDeadline - Date.now()
+      if (left <= 0) {
+        this.stopCountdown()
+        this.setData({ countdownText: '0分' })
+        void this.load()
+        return
+      }
+      this.setData({ countdownText: examCountdownTextOf(left) })
+    }
+    tick()
+    this.data.timer = setInterval(tick, 1000)
+  },
+
+  stopCountdown() {
+    if (this.data.timer) {
+      clearInterval(this.data.timer)
+      this.data.timer = null
     }
   },
 
@@ -59,12 +117,20 @@ Page({
     void this.load()
   },
 
-  /** 中间按钮：有到期先复习到期的；没有到期时由复习页给「随便复习」兜底 */
+  /** 主按钮：待完成的小考 → due 小考（完成后结算饼干并重置 24h 倒计时） */
   onStart() {
-    if (this.data.starting || this.data.total === 0) return
-    const mode = this.data.dueCount > 0 ? 'due' : 'extra'
+    if (this.data.starting || this.data.examPhase !== 'pending' || this.data.examCount <= 0) return
     this.setData({ starting: true })
-    void go(ROUTES.vocabReview.url + '?mode=' + mode).finally(() => {
+    void go(ROUTES.vocabReview.url + '?mode=due').finally(() => {
+      this.setData({ starting: false })
+    })
+  },
+
+  /** 随机抽查：extra，不计入小考、不赚饼干 */
+  onRandom() {
+    if (this.data.starting || this.data.total - this.data.masteredCount <= 0) return
+    this.setData({ starting: true })
+    void go(ROUTES.vocabReview.url + '?mode=extra').finally(() => {
       this.setData({ starting: false })
     })
   },

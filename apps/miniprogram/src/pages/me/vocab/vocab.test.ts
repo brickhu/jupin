@@ -8,16 +8,21 @@ const WXML = read(DIR + 'vocab.wxml')
 const TS = read(DIR + 'vocab.ts')
 
 describe('生词本首页（设计稿 pages/me/words/index）', () => {
-  it('中间是待复习数量 + 复习按钮；底部是已添加数量 → 生词列表', () => {
-    expect(WXML).toContain('个待复习生词')
-    expect(WXML).toContain('复习生词')
-    expect(WXML).toContain("dueCount === 0 ? '随机练习' : '复习生词'")
+  it('小考两态：数量永远是本次小考的词数；底部是已添加数量 → 生词列表', () => {
+    expect(WXML).toContain('{{examCount}}')
+    expect(WXML).toContain('个生词小考待完成')
+    expect(WXML).toContain('个生词小考已完成')
+    expect(WXML).toContain('完成小考赚饼干')
+    expect(WXML).toContain('下次小考：{{countdownText}}')
+    expect(WXML).toContain('随机抽查')
     expect(WXML).toContain('mt-[15vh]')
     expect(WXML).toContain('已添加 {{total}} 个生词')
     expect(WXML).toContain('个掌握，{{total - masteredCount}}个待掌握')
     expect(TS).toContain('ROUTES.vocabList.url')
     expect(TS).toContain('onOpenList')
     expect(TS).toContain('ROUTES.vocabReview.url')
+    expect(TS).toContain('onRandom')
+    expect(TS).toContain('startCountdown')
   })
 
   it('装饰背景：100vw×40vh、top 10vh、循环横滚、径向遮罩、不挡点击', () => {
@@ -41,8 +46,9 @@ describe('生词本首页（设计稿 pages/me/words/index）', () => {
       WXML.indexOf('已添加 {{total}} 个生词'),
     )
     expect(hero).toContain('vocab-deco-scroll')
-    expect(hero).toContain('{{dueCount}}')
-    expect(hero).toContain('复习生词')
+    expect(hero).toContain('{{examCount}}')
+    expect(hero).toContain('完成小考赚饼干')
+    expect(hero).toContain('onRandom')
     expect(hero).toContain('mt-[15vh]')
     expect(hero).toContain('relative z-10 w-full flex flex-col items-center pt-[12vh]')
   })

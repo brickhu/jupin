@@ -5,7 +5,6 @@ import {
   VOCAB_REVIEW_REWARD_MAX,
   capVocabRewardByDaily,
   cleanVocabWord,
-  nextVocabDueAt,
   pickVocabOptions,
   planVocabReward,
 } from './vocab'
@@ -80,25 +79,6 @@ describe('pickVocabOptions —— 4 选 1 的选项', () => {
     const a = pickVocabOptions('opportunity', 'n. 机会', pool, 4, seq)
     const b = pickVocabOptions('opportunity', 'n. 机会', pool, 4, seq)
     expect(a).toEqual(b)
-  })
-})
-
-describe('nextVocabDueAt —— 新词次日才进待复习', () => {
-  it('中午加入 → 次日北京时间 00:00', () => {
-    // 北京时间 2026-12-14 13:00 = UTC 05:00
-    expect(nextVocabDueAt(new Date('2026-12-14T05:00:00Z')).toISOString()).toBe(
-      '2026-12-14T16:00:00.000Z',
-    )
-  })
-  it('晚上 23:30 加入 → 也是次日 00:00（再过 30 分钟）', () => {
-    expect(nextVocabDueAt(new Date('2026-12-14T15:30:00Z')).toISOString()).toBe(
-      '2026-12-14T16:00:00.000Z',
-    )
-  })
-  it('日凌晨 00:30 加入 → 次日 00:00（不是今天）', () => {
-    expect(nextVocabDueAt(new Date('2026-12-13T16:30:00Z')).toISOString()).toBe(
-      '2026-12-14T16:00:00.000Z',
-    )
   })
 })
 

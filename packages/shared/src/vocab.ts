@@ -7,8 +7,6 @@
  *    这样"选项怎么选"可以单测（随机数也由调用方注入）。
  */
 
-import { addDays, dayStartUtc, today } from './day'
-
 /** 一次复习最多取多少个到期词（prd §7.12：一次会话 20 个上限） */
 export const VOCAB_REVIEW_LIMIT = 20
 /** 「随便复习」最多取多少个（不必到期，也不发饼干） */
@@ -154,11 +152,6 @@ export interface VocabRewardPlan {
   earned: number
 }
 
-/** 新加入 / 取消已掌握的词什么时候进待复习：**次日 00:00（北京时间）** */
-export function nextVocabDueAt(now: Date = new Date()): Date {
-  return dayStartUtc(addDays(today(now), 1))
-}
-
 export function planVocabReward(input: {
   /** 这一场答对的词数 */
   correctWords: number
@@ -174,8 +167,8 @@ export function planVocabReward(input: {
 /**
  * ⭐ **当天累计再封顶 100**（用户 2026-12-14：练习间隔 1 天一次，一次最多 100 ⇒ 每天上限 100）。
  *
- * ⚠️ 只按场封顶还不够：当前「新词加入即到期」「已掌握恢复复习会把到期拉回现在」，
- *    用户可以当天再开多场。所以结算时用**当天账本已发的 vocab 复习奖励**再扣一次。
+ * ⚠️ 小考周期已按完成后 +24h 锁住；这里再用**当天账本已发的 vocab 复习奖励**兜底，
+ *    即使存在跨天时间漂移等边角，当天累计也不超过 100。
  * @param rawEarned 本场按正确率算出的金额（0–100）
  * @param earnedToday 今天已经通过生词复习拿到的饼干（从 cookie_ledger 汇总）
  */

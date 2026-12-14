@@ -133,6 +133,11 @@ const TABLE_OWNERS: Record<string, TableRule> = {
     owners: [P.vocab],
     note: 'reviewVocabWord 每次插入一行',
   },
+  /** ⭐ 小考完成记录：只增不改，一场完成的小考一行（due 才记） */
+  vocab_exams: {
+    owners: [P.vocab],
+    note: 'settleVocabReviewSession 在结算事务里记录一场小考；随机抽查不记',
+  },
   /**
    * ⭐ **刷到/读过**：播放列表的个性化数据（曝光次数 / 复习间隔 / 成绩）。
    * 唯一写入方是 services/article-views.ts（提交结算与客户端上报都走它）。

@@ -44,12 +44,17 @@
       <!-- 不是覆盖层：mask-image 直接作用在背景层上；中心 0% transparent → 80% black -->
       </view>
 
-      <!-- 前景：数量 + 灰色 label + 按钮，与背景同在一个容器里；数值顶部留 12vh -->
+      <!-- 前景：小考两态（待完成 / 已完成 + 倒计时）；数字永远是本次小考的词数 -->
       <view class="relative z-10 w-full flex flex-col items-center pt-[12vh]">
-        <text class="text-[160rpx] font-bold leading-none text-page-on">{{dueCount}}</text>
-        <text class="mt-[8rpx] text-[26rpx] leading-[1.4] text-page-on/60">个待复习生词</text>
-        <view class="mt-[15vh] w-[360rpx] h-[88rpx] rounded-full flex items-center justify-center text-sm bg-primary text-primary-on {{total === 0 ? 'opacity-40' : ''}}"
-              bindtap="onStart" hover-class="{{total === 0 ? 'none' : 'active__opacity-60'}}">{{dueCount === 0 ? '随机练习' : '复习生词'}}</view>
+        <text class="text-[160rpx] font-bold leading-none text-page-on">{{examCount}}</text>
+        <text class="mt-[8rpx] text-[26rpx] leading-[1.4] {{examPhase === 'completed' ? 'text-success' : 'text-page-on/60'}}">{{examPhase === 'completed' ? '个生词小考已完成' : '个生词小考待完成'}}</text>
+        <view wx:if="{{examPhase === 'completed'}}"
+              class="mt-[15vh] w-[360rpx] h-[88rpx] rounded-full flex items-center justify-center text-sm bg-surface-strong text-page-on/60">下次小考：{{countdownText}}</view>
+        <view wx:else
+              class="mt-[15vh] w-[360rpx] h-[88rpx] rounded-full flex items-center justify-center text-sm bg-primary text-primary-on {{examCount === 0 ? 'opacity-40' : ''}}"
+              bindtap="onStart" hover-class="{{examCount === 0 ? 'none' : 'active__opacity-60'}}">完成小考赚饼干</view>
+        <view class="mt-[24rpx] text-[26rpx] leading-[1.4] text-page-on/70 {{total - masteredCount === 0 ? 'opacity-40' : ''}}"
+              bindtap="onRandom" hover-class="{{total - masteredCount === 0 ? 'none' : 'active__opacity-60'}}">随机抽查</view>
       </view>
     </view>
 
