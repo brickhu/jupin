@@ -11,7 +11,7 @@
  *
  * 交互：
  *   · 每一步有自己的配色 / 背景图；**s1 → s2 是过渡**（底色、字色 420ms，背景图交叉淡入淡出）
- *   · 确认按钮等**场景时长**（`durationMs`）播完才淡入，所以「图先出现、按钮后出现」
+ *   · 确认按钮从 canvas `started` 事件起等**场景时长**（`durationMs`）才淡入 ——「图先出现、按钮后出现」
  *   · 最后一步点确认后 emit('done')；被中断（切后台 / 跳走 / 销毁）emit('interrupt')
  *   · 每一步点确认都 emit('confirm', { key, index, last })
  *
@@ -45,6 +45,8 @@ interface Internals {
   stepSeq: number
   /** steps 的必填项告警只在每次打开时报一次，别在每帧 setData 里刷屏 */
   warned: boolean
+  /** 已显示新步骤、但还没收到 canvas 的 started 事件（收到后从那一刻起重新计按钮等待） */
+  waitingStart: boolean
 }
 
 const priv = (ctx: unknown): Internals => {
@@ -55,6 +57,7 @@ const priv = (ctx: unknown): Internals => {
   if (p.exitTimer === undefined) p.exitTimer = null
   if (p.stepSeq === undefined) p.stepSeq = 0
   if (p.warned === undefined) p.warned = false
+  if (p.waitingStart === undefined) p.waitingStart = false
   return p
 }
 
@@ -124,7 +127,9 @@ Component({
      * 切到某一步：
      *   ① 收起按钮（场景从头播，按钮也要重新等）
      *   ② 背景图按 planBgLayers 加一层 / 淡出旧层
-     *   ③ 等场景时长（durationMs）后放确认按钮；等 THEME_MS 后摘掉淡出的背景层
+     *   ③ 先等 canvas 的 `started` 事件（含 3D 的 280ms 入场等待、组件 init 延迟），从真的开播时刻起
+     *      再等场景时长（durationMs）放确认按钮 —— 「canvas 出场动画完成后立即显示」；
+     *      这个初始定时只是 canvas 初始化失败时的兜底。等 THEME_MS 后摘掉淡出的背景层
      * ⚠️ canvas 的「从头播」由 canvas-stage 的 scene 观察者负责，这里只切 current.scene。
      */
     showStep(index: number, steps: FlowStep[]): void {
@@ -133,6 +138,7 @@ Component({
       const p = priv(this)
       this.clearTimers()
       const seq = ++p.stepSeq
+      p.waitingStart = true
       const plan = planBgLayers(this.data.bgLayers, view.theme.image, 'bg' + ++p.bgSeq)
       this.setData(
         {
@@ -157,6 +163,7 @@ Component({
            */
           p.confirmTimer = setTimeout(() => {
             p.confirmTimer = null
+            p.waitingStart = false
             if (seq !== p.stepSeq) return
             this.setData({ showConfirm: true })
           }, Math.max(MIN_CONFIRM_DELAY_MS, view.durationMs))
@@ -169,8 +176,33 @@ Component({
       )
     },
 
+    /**
+     * canvas 真的开始播了：从现在起等场景的完整 durationMs 再显示按钮。
+     * 3D 首次出场要等 flow-modal 280ms 滑入 + WebGL 初始化；只按 showStep 的时间算会早 280ms+。
+     */
+    onStageStarted(e: WechatMiniprogram.CustomEvent): void {
+      const p = priv(this)
+      if (!p.waitingStart || !this.data.show || this.data.exiting) return
+      const detail = (e?.detail ?? {}) as { scene?: unknown }
+      const scene = String(detail.scene ?? '')
+      if (scene && scene !== this.data.current.scene) return
+      p.waitingStart = false
+      if (p.confirmTimer) {
+        clearTimeout(p.confirmTimer)
+        p.confirmTimer = null
+      }
+      const seq = p.stepSeq
+      if (this.data.showConfirm) this.setData({ showConfirm: false })
+      p.confirmTimer = setTimeout(() => {
+        p.confirmTimer = null
+        if (seq !== p.stepSeq) return
+        this.setData({ showConfirm: true })
+      }, Math.max(MIN_CONFIRM_DELAY_MS, this.data.current.durationMs))
+    },
+
     clearTimers(): void {
       const p = priv(this)
+      p.waitingStart = false
       if (p.confirmTimer) {
         clearTimeout(p.confirmTimer)
         p.confirmTimer = null

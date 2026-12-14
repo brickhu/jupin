@@ -50,8 +50,8 @@
           style="transform:translateX(-50%)">
       <!-- canvas 舞台：只负责画 scene；尺寸/位置由外层正方形决定 -->
       <!-- ⚠️ 必须 wx:if：原生 canvas 不跟着弹层的 translate/opacity 走，关闭时若不摘节点会留在页面上 -->
-      <scene3d-stage wx:if="{{show && (current.scene === 'trophy' || current.scene === 'cookie')}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" />
-      <canvas-stage wx:elif="{{show}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" />
+      <scene3d-stage wx:if="{{show && (current.scene === 'trophy' || current.scene === 'cookie')}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" bind:started="onStageStarted" />
+      <canvas-stage wx:elif="{{show}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" bind:started="onStageStarted" />
     </view>
 
     <!--

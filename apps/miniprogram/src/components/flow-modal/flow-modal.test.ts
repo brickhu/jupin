@@ -214,8 +214,8 @@ describe('flow-modal 组件源码守门', () => {
   })
 
   it('⭐ trophy / cookie 两个 step 走同一个 WebGL 3D 舞台，其余 step 走 canvas-stage；run/exit 跟着弹层', () => {
-    expect(WXML).toContain(`<scene3d-stage wx:if="{{show && (current.scene === 'trophy' || current.scene === 'cookie')}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" />`)
-    expect(WXML).toContain('<canvas-stage wx:elif="{{show}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" />')
+    expect(WXML).toContain(`<scene3d-stage wx:if="{{show && (current.scene === 'trophy' || current.scene === 'cookie')}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" bind:started="onStageStarted" />`)
+    expect(WXML).toContain('<canvas-stage wx:elif="{{show}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" bind:started="onStageStarted" />')
     expect(JSON_SRC.usingComponents).toMatchObject({
       'canvas-stage': '/components/canvas-stage/canvas-stage',
       'scene3d-stage': '/components/scene3d-stage/scene3d-stage',
@@ -229,6 +229,10 @@ describe('flow-modal 组件源码守门', () => {
     expect(TS).toContain('Math.max(MIN_CONFIRM_DELAY_MS, view.durationMs)')
     expect(TS).toContain('view.durationMs')
     expect(TS).toContain('setData({ showConfirm: true })')
+    expect(WXML).toContain('bind:started="onStageStarted"')
+    expect(TS).toContain('onStageStarted')
+    expect(TS).toContain('waitingStart')
+    expect(TS).toContain('this.data.current.durationMs')
     expect(WXML).toContain("{{showConfirm ? 'opacity-100' : 'opacity-0 pointer-events-none'}}")
     expect(TS).toContain('if (!this.data.showConfirm || this.data.exiting) return')
   })

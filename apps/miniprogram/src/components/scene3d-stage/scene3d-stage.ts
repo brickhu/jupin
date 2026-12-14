@@ -243,6 +243,8 @@ Component({
         clearTimeout(p.frameWatchdog)
         p.frameWatchdog = null
       }
+      /** flow-modal 从这里起等 durationMs 才让确认按钮出现（3D 的入场等待 / init 延时都要算进去） */
+      if (replayCues) this.triggerEvent('started', { scene: this.data.scene })
       const cues = canvasSceneOf(this.data.scene)?.sounds ?? []
       if (replayCues) {
         p.played = []

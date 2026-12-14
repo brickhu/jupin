@@ -235,6 +235,8 @@ Component({
         clearTimeout(p.frameWatchdog)
         p.frameWatchdog = null
       }
+      /** flow-modal 的按钮从真实的开播时刻起等 durationMs（不是从 showStep 就开始等） */
+      if (replayCues) this.triggerEvent('started', { scene: this.data.scene })
       if (replayCues) p.played = []
       /** ⭐ 音效和动画共用这个时钟：at<=0 的先响，其余在帧循环里跨过 at 时响 */
       const cues = p.scene?.sounds ?? []

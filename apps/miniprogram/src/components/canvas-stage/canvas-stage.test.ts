@@ -167,6 +167,7 @@ describe('canvas-stage 源码守门', () => {
     expect(TS).toContain('canvasSceneOf(name)')
     expect(TS).toContain('p.scene?.draw')
     expect(TS).toContain('playSound(cue.src)')
+    expect(TS).toContain("this.triggerEvent('started'")
     expect(TS).toContain("scene: { type: String")
     expect(TS).toContain('scene() {')
     expect(TS).toContain('this.restart()')
@@ -229,8 +230,8 @@ describe('flow-modal 只认 canvas 场景', () => {
   it('⭐ 图区按 step 分流：trophy / cookie 走 WebGL 舞台，其余仍走 2D canvas-stage', () => {
     expect(FLOW_JSON.usingComponents['canvas-stage']).toBe('/components/canvas-stage/canvas-stage')
     expect(FLOW_JSON.usingComponents['scene3d-stage']).toBe('/components/scene3d-stage/scene3d-stage')
-    expect(FLOW_WXML).toContain(`<scene3d-stage wx:if="{{show && (current.scene === 'trophy' || current.scene === 'cookie')}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" />`)
-    expect(FLOW_WXML).toContain('<canvas-stage wx:elif="{{show}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" />')
+    expect(FLOW_WXML).toContain(`<scene3d-stage wx:if="{{show && (current.scene === 'trophy' || current.scene === 'cookie')}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" bind:started="onStageStarted" />`)
+    expect(FLOW_WXML).toContain('<canvas-stage wx:elif="{{show}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" bind:started="onStageStarted" />')
     expect(FLOW_WXML).not.toContain('slot="picture"')
     expect(FLOW_WXML).not.toContain('<ui-icon wx:elif')
   })

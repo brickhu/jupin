@@ -54,6 +54,7 @@ describe('scene3d-stage · flow-modal 的 WebGL 3D 舞台', () => {
   it('⭐ 音效按时钟播：trophy 0ms / cookie 220ms 都从 registry 的 sounds 取', () => {
     expect(TS).toContain('canvasSceneOf(this.data.scene)?.sounds')
     expect(TS).toContain('playSound(cue.src)')
+    expect(TS).toContain("this.triggerEvent('started'")
     expect(TS).toContain('t * 1000 >= cue.at')
     expect(TS).toContain('SCENE_EXIT_MS')
     expect(TS).toContain('exitAt')

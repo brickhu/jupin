@@ -27,6 +27,17 @@
 
 ## 在做
 
+- [ ] **B202** **确认按钮跟 canvas 真正开播对齐：出场动画完立即显示**
+  （用户 2026-12-15：所有的按钮都应该在 canvas 出场动画完成后立即显示）
+  · 根因：flow-modal 的按钮定时从 `showStep` 起算，而 3D 舞台还有 280ms 入场等待 + WebGL init 耗时，
+    按钮会早于动画结束出现。
+  · 两个舞台（canvas-stage / scene3d-stage）在 `start()` 真开播时 `triggerEvent('started', {scene})`；
+    flow-modal `<... bind:started="onStageStarted">`，收到且 scene 对得上后，重新从那一刻起等
+    `durationMs` 才 `showConfirm: true`。showStep 里的原定时留作舞台初始化失败时的兜底。
+  · `waitingStart` 防旧事件串台；clearTimers 复位。2D / 3D 同一条路径。
+  **做完的标志**：devtools 实测 cookie 按钮出现从 ~860ms 调到 ~1156ms（= init+280+780），
+  cookie→trophy 后奖杯按钮 ~1783ms（含退场 240 + 重建 + 1400）；typecheck / test / build / check:docs 绿。
+
 - [ ] **B170** **金句分享卡：自绘分享菜单 + 首页 / 详情页共用一套函数**
   （用户 2026-12-14：① 截屏拦截不做了；② 点分享按钮弹两项「转发金句给好友 / 生成金句分享卡」；
   ③ 卡片参考战绩卡，但不含用户信息与分数，小程序码指向当前句；④ 两页共享同一套逻辑和函数）

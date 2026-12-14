@@ -176,7 +176,7 @@
   <!-- ═══ 10. flow-modal ═══ -->
   <view class="text-40rpx text-page-on font-medium mt-md mb-xs">flow-modal</view>
   <view class="text-24rpx text-page-on/50 mb-lg">
-    每步 theme 过渡 · 图区是 canvas 场景（绘制 / 音效 / 时长同一段代码）· 确认按钮等场景播完才淡入
+    每步 theme 过渡 · 图区是 canvas 场景（绘制 / 音效 / 时长同一段代码）· 确认按钮等 canvas 真正开播后的 durationMs 播完才淡入
   </view>
 
   <view class="card p-[24rpx] mb-lg">
