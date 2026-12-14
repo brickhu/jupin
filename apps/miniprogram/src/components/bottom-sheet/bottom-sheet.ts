@@ -145,20 +145,24 @@ Component({
       this.triggerEvent('close')
     },
 
-    onGrabStart(e: WechatMiniprogram.TouchEvent) {
-      const touch = e.touches && e.touches[0]
-      if (!touch) return
-      dragStartY = touch.clientY
+    /**
+     * ⭐ 开始一次整面板拖动（抓手 / 内容区在 scrollTop<=0 时都走这里）。
+     *
+     * ⚠️ 词卡的 scroll-view 在顶部继续下拉时，由 word-sheet 通过 selectComponent
+     *    调这三个方法，把手势从"滚内容"切成"拖面板"；所以它们是公开方法，
+     *    不是只有抓手模板能用的私有函数。
+     */
+    beginDrag(clientY: number) {
+      dragStartY = clientY
       dragOffset = 0
       dragActive = true
       dragMoved = false
     },
 
-    onGrabMove(e: WechatMiniprogram.TouchEvent) {
+    /** 拖动中：dy 只允许向下（向上 clamp 成 0），实时写 panelStyle */
+    dragMove(clientY: number) {
       if (!dragActive) return
-      const touch = e.touches && e.touches[0]
-      if (!touch) return
-      const dy = touch.clientY - dragStartY
+      const dy = clientY - dragStartY
       if (Math.abs(dy) > 4) dragMoved = true
       dragOffset = Math.max(0, dy)
       this.setData({
@@ -166,7 +170,8 @@ Component({
       })
     },
 
-    onGrabEnd() {
+    /** 松手：过阈值收起，否则回弹 */
+    dragEnd() {
       if (!dragActive) return
       dragActive = false
       if (dragOffset > DRAG_CLOSE_PX) {
@@ -180,6 +185,22 @@ Component({
         panelStyle: 'transform: translateY(0); transition: transform ' + SLIDE_MS + 'ms ease-out;',
       })
       setTimeout(() => this.setData({ panelStyle: '' }), SLIDE_MS)
+    },
+
+    onGrabStart(e: WechatMiniprogram.TouchEvent) {
+      const touch = e.touches && e.touches[0]
+      if (!touch) return
+      this.beginDrag(touch.clientY)
+    },
+
+    onGrabMove(e: WechatMiniprogram.TouchEvent) {
+      const touch = e.touches && e.touches[0]
+      if (!touch) return
+      this.dragMove(touch.clientY)
+    },
+
+    onGrabEnd() {
+      this.dragEnd()
     },
 
     noop() {},

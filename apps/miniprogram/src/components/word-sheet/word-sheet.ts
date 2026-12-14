@@ -47,6 +47,35 @@ interface DictData {
   loaded: boolean
 }
 
+/** bottom-sheet 暴露给内容区的整面板拖动 API */
+interface SheetDragApi {
+  beginDrag(clientY: number): void
+  dragMove(clientY: number): void
+  dragEnd(): void
+}
+
+/** 组件实例上的私有手势状态（不参与渲染，避免 scroll 每帧 setData） */
+interface Internals {
+  sheetScrollTop: number
+  touchStartY: number
+  atTopAtStart: boolean
+  /** 这次手势里内容是否真的滚过（用于避免「滚到顶再拉」时面板跳一段） */
+  scrollMoved: boolean
+  touchActive: boolean
+  panelDragging: boolean
+}
+
+const priv = (ctx: unknown): Internals => {
+  const p = ctx as Internals
+  if (p.sheetScrollTop === undefined) p.sheetScrollTop = 0
+  if (p.touchStartY === undefined) p.touchStartY = 0
+  if (p.atTopAtStart === undefined) p.atTopAtStart = true
+  if (p.scrollMoved === undefined) p.scrollMoved = false
+  if (p.touchActive === undefined) p.touchActive = false
+  if (p.panelDragging === undefined) p.panelDragging = false
+  return p
+}
+
 const EMPTY_DICT: DictData = {
   headword: '',
   phonetic: { us: '', uk: '' },
@@ -102,11 +131,73 @@ Component({
   },
 
   methods: {
+    /** 记录滚动位置；只有 scrollTop<=0 时下拉才交还给整面板拖动 */
+    onSheetScroll(e: WechatMiniprogram.CustomEvent<{ scrollTop: number }>) {
+      const p = priv(this)
+      const next = Number(e.detail?.scrollTop ?? 0)
+      /** 手势中内容真的滚过（不是 0 附近的抖动）⇒ 之后到顶再拉，不能按最初的手指点算偏移 */
+      if (p.touchActive && Math.abs(next - p.sheetScrollTop) > 1) p.scrollMoved = true
+      p.sheetScrollTop = next
+    },
+
+    onSheetTouchStart(e: WechatMiniprogram.TouchEvent) {
+      const touch = e.touches && e.touches[0]
+      if (!touch) return
+      const p = priv(this)
+      p.touchStartY = touch.clientY
+      p.atTopAtStart = p.sheetScrollTop <= 0
+      p.scrollMoved = false
+      p.touchActive = true
+      p.panelDragging = false
+    },
+
+    /**
+     * ⭐ 滚动区在顶部继续下拉 ⇒ 把手势从 scroll-view 交给 bottom-sheet，
+     *    整个面板跟着手指往下走（与抓手拖动完全同一条 dragStart/Move/End）。
+     *
+     * ⚠️ 只有「已经在顶部 + 向下拉」才接管；向上滑 / 中间滚动仍然滚内容。
+     * ⚠️ 从中间滚到顶再继续下拉时，用当前手指位置作为起点，避免面板突然跳一大段。
+     */
+    onSheetTouchMove(e: WechatMiniprogram.TouchEvent) {
+      const touch = e.touches && e.touches[0]
+      if (!touch) return
+      const p = priv(this)
+      const sheet = this.selectComponent('#dict-sheet') as unknown as SheetDragApi | null
+      if (!sheet) return
+
+      if (!p.panelDragging) {
+        const dy = touch.clientY - p.touchStartY
+        if (p.sheetScrollTop > 0 || dy <= 4) return
+        p.panelDragging = true
+        sheet.beginDrag(p.atTopAtStart && !p.scrollMoved ? p.touchStartY : touch.clientY)
+        sheet.dragMove(touch.clientY)
+        return
+      }
+      sheet.dragMove(touch.clientY)
+    },
+
+    onSheetTouchEnd() {
+      const p = priv(this)
+      p.touchActive = false
+      if (!p.panelDragging) return
+      p.panelDragging = false
+      const sheet = this.selectComponent('#dict-sheet') as unknown as SheetDragApi | null
+      sheet?.dragEnd()
+    },
+
     async load() {
       const word = String(this.data.word || '')
       const articleId = String(this.data.articleId || '')
       const wi = Number(this.data.index)
       if (!word) return
+
+      const p = priv(this)
+      p.sheetScrollTop = 0
+      p.touchStartY = 0
+      p.atTopAtStart = true
+      p.scrollMoved = false
+      p.touchActive = false
+      p.panelDragging = false
 
       this.setData({
         wordDisplay: word,

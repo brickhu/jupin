@@ -20,7 +20,7 @@ const JSON_SRC = JSON.parse(read('word-sheet.json')) as {
 describe('词典查看组件', () => {
   it('用 bottom-sheet 外壳，且只从抓手下拉（内容可滚）', () => {
     expect(JSON_SRC.usingComponents['bottom-sheet']).toBe('/components/bottom-sheet/bottom-sheet')
-    expect(WXML).toContain('<bottom-sheet show="{{show}}"')
+    expect(WXML).toContain('<bottom-sheet id="dict-sheet" show="{{show}}"')
     expect(WXML).toContain('drag-from-grab="{{true}}"')
     expect(WXML).toContain('bind:close="onClose"')
   })
@@ -37,7 +37,9 @@ describe('词典查看组件', () => {
     expect(WXML).toContain('加入生词本')
     expect(WXML).toContain('从生词本移除')
     expect(WXML).toContain('linear-gradient(to bottom, transparent, var(--colors-page) 40%)')
-    expect(WXML).toContain('h-[220rpx]')
+    expect(WXML).toContain('h-[260rpx]')
+    expect(WXML).toContain('px-[40rpx] pt-[80rpx]')
+    expect(WXML).toContain('padding-bottom:calc(40rpx + env(safe-area-inset-bottom))')
     expect(TS).toContain('addVocabWord')
     expect(TS).toContain('removeVocabWord')
   })
@@ -49,6 +51,16 @@ describe('词典查看组件', () => {
     expect(WXML).toContain('text-[length:60rpx]')
     expect(WXML).toContain('text-sm')
     expect(WXML).toContain('text-xs')
+  })
+
+  it('滚动区在 scrollTop<=0 时把下拉手势交给 bottom-sheet 整面板拖动', () => {
+    expect(WXML).toContain('bindscroll="onSheetScroll"')
+    expect(WXML).toContain('bindtouchmove="onSheetTouchMove"')
+    expect(WXML).toContain('id="dict-sheet"')
+    expect(TS).toContain('beginDrag')
+    expect(TS).toContain('dragMove')
+    expect(TS).toContain('dragEnd')
+    expect(TS).toContain('sheetScrollTop')
   })
 
   it('词性 / 例句高亮 / AI 释义都用 lib/dict-view 的纯函数', () => {

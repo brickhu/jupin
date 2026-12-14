@@ -1,10 +1,10 @@
 <!--
   ⭐ 词典查看：bottom-sheet 外壳（抓手 / 遮罩 / 下拉关闭全部复用），内容按设计稿排。
   ⚠️ 底部按钮区是一条「透明 → bg-page」的渐变遮罩：内容从它下面滚过去，
-     不会在按钮上方硬切一刀。内容末尾留了 220rpx 的空块，滚到底时最后一行能露出来。
+     不会在按钮上方硬切一刀。内容末尾留了 260rpx 的空块，滚到底时最后一行能露出来。
   ⚠️ 例句高亮 / AI 释义分块在 lib/dict-view.ts（纯函数），这里只画。
 -->
-<bottom-sheet show="{{show}}" max-height="88vh" drag-from-grab="{{true}}" bind:close="onClose">
+<bottom-sheet id="dict-sheet" show="{{show}}" max-height="88vh" drag-from-grab="{{true}}" bind:close="onClose">
   <view class="flex flex-col" style="height:calc(88vh - 20px)">
     <!-- 顶部词头行：在滚动区外，固定不滚；sticky 只是显式声明"贴顶" -->
       <view class="sticky top-0 z-10 flex-none flex items-center bg-page px-md pt-[32rpx] pb-[16rpx]">
@@ -23,7 +23,7 @@
 
       <!-- 中间滚动区：全宽（滚动条贴屏幕边），固定高度；左右 padding 放在里面的内容层 -->
       <view class="relative flex-1 min-h-0">
-      <scroll-view scroll-y class="absolute left-0 top-0 right-0 bottom-0 box-border">
+      <scroll-view scroll-y bounces="{{false}}" bindscroll="onSheetScroll" bindtouchstart="onSheetTouchStart" bindtouchmove="onSheetTouchMove" bindtouchend="onSheetTouchEnd" bindtouchcancel="onSheetTouchEnd" class="absolute left-0 top-0 right-0 bottom-0 box-border">
         <view class="px-md pt-[8rpx] flex flex-col gap-[24rpx]">
 
           <!-- 英美音标 -->
@@ -85,12 +85,12 @@
         </view>
 
         <!-- 给底部渐变按钮留出滚动空间 -->
-        <view class="h-[220rpx]"></view>
+        <view class="h-[260rpx]"></view>
       </scroll-view>
 
       <!-- 底部按钮：渐变从透明过渡到页面底色，内容从下面滚过去 -->
-      <view class="absolute left-0 right-0 bottom-0 px-md pt-[48rpx]"
-            style="padding-bottom:calc(24rpx + env(safe-area-inset-bottom));background:linear-gradient(to bottom, transparent, var(--colors-page) 40%)">
+      <view class="absolute left-0 right-0 bottom-0 px-[40rpx] pt-[80rpx]"
+            style="padding-bottom:calc(40rpx + env(safe-area-inset-bottom));background:linear-gradient(to bottom, transparent, var(--colors-page) 40%)">
         <view class="h-88 rounded-full flex items-center justify-center text-sm {{!addable ? 'bg-surface-strong text-page-on/50' : (added ? 'bg-accent/20 text-accent' : 'bg-primary text-primary-on')}}"
               bindtap="onToggleVocab"
               hover-class="{{!addable || busy ? 'none' : 'active__opacity-60'}}">
