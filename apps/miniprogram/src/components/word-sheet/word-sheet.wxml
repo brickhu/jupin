@@ -42,8 +42,8 @@
     <text wx:else class="text-base leading-[1.5] text-page-on">{{meaning}}</text>
     <text wx:if="{{tip}}" class="text-xs leading-[1.5] text-page-on/50">{{tip}}</text>
     <view class="mt-xs flex gap-sm">
-      <view class="flex-1 h-88 rounded-full flex items-center justify-center text-sm {{added ? 'bg-surface-strong text-page-on/60' : 'bg-primary text-primary-on'}}"
-            bindtap="onAdd">{{added ? '已在生词本' : (adding ? '加入中…' : '加入生词本')}}</view>
+      <view class="flex-1 h-88 rounded-full flex items-center justify-center text-sm {{(added || !addable) ? 'bg-surface-strong text-page-on/50' : 'bg-primary text-primary-on'}}"
+            bindtap="onAdd">{{added ? '已在生词本' : (!addable ? '暂不可加入' : (adding ? '加入中…' : '加入生词本'))}}</view>
       <view class="w-[180rpx] h-88 rounded-full bg-surface-strong text-page-on flex items-center justify-center text-sm" bindtap="onClose">关闭</view>
     </view>
   </view>

@@ -1597,8 +1597,6 @@ export interface DictEntryView {
   mnemonics: string[]
   /** AI 释义（纯文本；没有就是空串） */
   aiDefinition: string
-  /** 来源：youdao = 有道；article = 用我们正文的词表兜底（不写词库） */
-  source: 'youdao' | 'article'
   /** 抓取时间（ms） */
   fetchedAt: number
 }

@@ -1358,8 +1358,7 @@ export const energyLedger = mysqlTable('energy_ledger', {
  * 取数顺序（唯一实现见 services/dict.ts）：
  *   ① 这张表命中 ⇒ 直接返回（同一个词第二次查**不发外网**）；
  *   ② 未命中 ⇒ 拉有道 `dict.youdao.com/jsonapi` → 解析 → upsert 到这里 → 返回；
- *   ③ 有道拿不到 ⇒ 用这句正文 `articles.words[]` 的 `ipa + meaning` 兜底，
- *      标 `source=article`，**不写这张表**（下次还会重试有道）。
+ *   ③ 有道拿不到 ⇒ 查词接口回 `entry: null`，**不拿正文兜底**（用户 2026-12-14 定）。
  *
  * ⚠️ 只存**解析后的展示字段**，不存原始 JSON：原始响应 30–200KB/词，
  *    存下来既没必要也放不下（这张表是"大家查过的词都会留一份"）。
@@ -1384,7 +1383,10 @@ export const dictEntries = mysqlTable('dict_entries', {
   mnemonics: json('mnemonics').$type<string[]>().notNull(),
   /** AI 释义（已剥 HTML 的纯文本；词典没有就是空串） */
   aiDefinition: text('ai_definition').notNull(),
-  /** youdao = 有道拉回来的；article = 正文词表兜底（兜底不写库，这里只作历史值） */
+  /**
+   * 来源（当前只有 `youdao`）。**接口不下发**，只作数据出处。
+   * ⚠️ 历史值 `article` 是早期正文兜底写进来的残缺词条；查词时会被忽略并重新拉有道覆盖。
+   */
   source: varchar('source', { length: 16 }).notNull().default('youdao'),
   /** 抓取时刻 —— 也是"这条有多旧"的唯一判据（本期不过期，留作以后刷新用） */
   fetchedAt: datetime('fetched_at', { mode: 'date', fsp: 3 }).notNull(),

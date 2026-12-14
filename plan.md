@@ -87,6 +87,16 @@
   **做完的标志**：F0 单测通过；真实录音能稳定输出 Prosody；再用人工听感标定系数。
   · **待办**：范围/句末/曲线系数还要用更多人工评分校准；未接总分。
 
+- [ ] **B164** **生词本 · 去掉 `/api/dict` 的 `articleId` 兜底（走纯词典 API）**
+  （用户 2026-12-14 定：词典接口只按词查，不掺正文提示）
+  · `GET /api/dict/:word` 不再收 `articleId`；`POST /api/user/vocab` 体里只剩 `word`；
+  · 有道失败 / 没收录 ⇒ 回 `entry: null`，词卡显示「词典没取到」且**不可加入**
+    （prd §7.12 已写「查不到的词不能加入」）；
+  · 删掉 `articleFallback` 与 `saveDictEntry` 的 article 分支；`dict_entries.source` 列保留作来源，
+    但接口不再下发；历史 `source=article` 的残缺行下次查词会被有道覆盖；
+  · 词卡仍用 `articleId` 拉正文（ipa / tip），那是内容接口，不参与词典。
+  **做完的标志**：`/api/dict/:word` 无 query；加入接口体只有 `word`；typecheck / test / build 绿。
+
 ---
 
 ## 待办
@@ -1400,6 +1410,8 @@
     （删掉端上直连 `dict.youdao.com` 的 request；本地 Storage 缓存保留）；
   · 解析器单测：英美音标、义项拆分、屈折形 `prototype`、变体、助记、AI 释义、缺字段。
   **做完的标志**：同一个词第二次查**不发外网**；词卡能显示上述字段；typecheck / test 绿。
+  · ⚠️ 2026-12-14 用户改口径：**走纯词典 API** —— 上面的「正文兜底 / `articleId` / `source=article`」
+    已移除，见 B164。
 
 - [x] **B162** **生词本 ② 用户词库 + SM-2 复习 + 饼干**
   （用户 2026-12-14 定：生词本列表返回复习时间；SM-2 记忆曲线；复习发饼干但要有上限与去重）

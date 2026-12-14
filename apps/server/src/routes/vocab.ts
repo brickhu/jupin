@@ -116,11 +116,7 @@ const addRoute = createRoute({
     body: {
       content: {
         'application/json': {
-          schema: z.object({
-            word: z.string(),
-            /** 词卡所在句子：有道失败时用它正文词表兜底（不进生词本） */
-            articleId: z.string().optional(),
-          }),
+          schema: z.object({ word: z.string() }),
         },
       },
     },
@@ -138,9 +134,7 @@ const addRoute = createRoute({
 vocabRoutes.openapi(addRoute, async (c) => {
   const body = c.req.valid('json')
   try {
-    const data = await addVocabWord(c.get('userId'), body.word, {
-      ...(body.articleId ? { articleId: body.articleId } : {}),
-    })
+    const data = await addVocabWord(c.get('userId'), body.word)
     return c.json({ ok: true as const, data }, 200)
   } catch (err) {
     if (err instanceof VocabInvalidWordError) {

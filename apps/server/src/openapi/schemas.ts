@@ -1264,7 +1264,6 @@ export const DictEntrySchema = z
     examples: z.array(DictExampleSchema),
     mnemonics: z.array(z.string()),
     aiDefinition: z.string(),
-    source: z.enum(['youdao', 'article']),
     fetchedAt: z.number().int(),
   })
   .openapi('DictEntry')

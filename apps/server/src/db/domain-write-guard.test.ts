@@ -114,7 +114,7 @@ const TABLE_OWNERS: Record<string, TableRule> = {
   /**
    * ⭐ **词典词条缓存**：全站词级缓存（prd §7.12）。
    * 唯一写入方是 lookupDictEntry —— 命中只读、未命中有道拉回来才写。
-   * ⚠️ 正文兜底（source=article）**不写这张表**，所以它只有一个写入方。
+   * ⚠️ 2026-12-14 起走纯词典 API：不再有正文兜底写入，所以只有一个写入方。
    */
   dict_entries: {
     owners: [P.dict],

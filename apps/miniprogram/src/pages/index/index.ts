@@ -462,7 +462,7 @@ Page({
     })
     /** ⭐ 释义走词典（与浏览态词卡同一条：见 lib/api/dict） */
     const clean = word.word
-    void lookupWord(clean, this.data.scratch.controller?.currentArticleId() ?? '').then(({ entry, error }) => {
+    void lookupWord(clean).then(({ entry, error }) => {
       if (!this.data.scoreSheet.visible || this.data.scoreSheet.word !== clean) return
       this.setData({
         'scoreSheet.meaning': entry?.senses?.[0] ?? '词典没取到：' + (error || '未知原因'),

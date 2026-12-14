@@ -25,7 +25,7 @@ import {
 
 import { db, type Executor } from '../db'
 import { articles, dictEntries, vocabReviews, vocabWords } from '../db/schema'
-import { lookupDictEntry, saveDictEntry } from './dict'
+import { lookupDictEntry } from './dict'
 import { grantVocabReviewCookies } from './cookies'
 
 /**
@@ -118,7 +118,6 @@ function entryOf(row: DictRow | undefined): DictEntryView | null {
     examples: row.examples ?? [],
     mnemonics: row.mnemonics ?? [],
     aiDefinition: row.aiDefinition ?? '',
-    source: row.source === 'article' ? 'article' : 'youdao',
     fetchedAt: row.fetchedAt.getTime(),
   }
 }
@@ -223,14 +222,12 @@ export async function vocabSummary(userId: number, now: Date = new Date()): Prom
  * 加入生词本（幂等）。
  *
  * ⚠️ **必须能查到词条才允许加入**：没有释义的卡片没法复习。
- *    查词失败（有道挂了、词也不在当前正文里）→ `VocabUnknownWordError`。
+ *    查词失败（有道挂了 / 没收录）→ `VocabUnknownWordError`。
  */
 export interface AddVocabOptions {
   /** 测试注入：替换有道拉取 */
   fetcher?: (word: string) => Promise<unknown>
   now?: Date
-  /** 词卡所在句子 —— 有道失败时用它正文词表兜底（不存进生词本） */
-  articleId?: string
 }
 
 export async function addVocabWord(
@@ -248,16 +245,11 @@ export async function addVocabWord(
     .limit(1)
   if (existing) return { word, added: false }
 
-  const entry = await lookupDictEntry(word, {
-    ...(opts.fetcher ? { fetcher: opts.fetcher } : {}),
-    ...(opts.articleId ? { articleId: opts.articleId } : {}),
-  })
+  const entry = await lookupDictEntry(
+    word,
+    opts.fetcher ? { fetcher: opts.fetcher } : {},
+  )
   if (!entry) throw new VocabUnknownWordError('词典里没有这个词')
-  /**
-   * ⚠️ 正文兜底（只有音标 + 句中释义）也要落一行，否则复习卡会因为
-   *    "查不到词条"而永远跳过这个词。下次查词时 `lookupDictEntry` 会再问有道并升级。
-   */
-  if (entry.source === 'article') await saveDictEntry(entry)
 
   const now = opts.now ?? new Date()
   try {

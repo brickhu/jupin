@@ -54,6 +54,8 @@ Component({
     dict: EMPTY_DICT,
     /** 已在生词本里（服务端状态；拿不到就按"未加入"画） */
     added: false,
+    /** 能不能加入 —— 只有词典查到了才可加（查不到没有释义可复习） */
+    addable: false,
     adding: false,
   },
   observers: {
@@ -89,6 +91,7 @@ Component({
         tip: '',
         dict: EMPTY_DICT,
         added: false,
+        addable: false,
         adding: false,
       })
       let ipa = ''
@@ -120,7 +123,7 @@ Component({
           })
       }
 
-      const { entry, error } = await lookupWord(clean, articleId)
+      const { entry, error } = await lookupWord(clean)
       if (!this.data.show || this.data.word !== clean) return
       if (!entry) {
         this.setData({ meaning: '词典没取到：' + (error || '未知原因') })
@@ -128,6 +131,7 @@ Component({
       }
       this.setData({
         meaning: entry.senses[0] ?? '',
+        addable: true,
         ipa: this.data.ipa || (entry.usphone ? '/' + entry.usphone + '/' : ''),
         dict: {
           usphone: entry.usphone,
@@ -146,8 +150,7 @@ Component({
     /** ⭐ 加入生词本（未加入先去加入页；已加入则该按钮不可点） */
     async onAdd() {
       const word = String(this.data.word || '')
-      const articleId = String(this.data.articleId || '')
-      if (!word || this.data.added || this.data.adding) return
+      if (!word || !this.data.addable || this.data.added || this.data.adding) return
       const auth = await ensureAuthed()
       if (auth === 'unknown') {
         wx.showToast({ title: AUTH_RETRY_HINT, icon: 'none', duration: 2000 })
@@ -156,7 +159,7 @@ Component({
       if (auth !== 'joined') return
       this.setData({ adding: true })
       try {
-        const res = await addVocabWord(word, articleId)
+        const res = await addVocabWord(word)
         this.setData({ added: true })
         wx.showToast({ title: res.added ? '已加入生词本' : '已在生词本里', icon: 'none' })
       } catch (err) {

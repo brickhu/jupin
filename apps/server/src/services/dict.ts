@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { cleanVocabWord, type DictEntryView, type DictExample, type DictVariant } from '@jushuo/shared'
 
 import { db } from '../db'
-import { articles, dictEntries } from '../db/schema'
+import { dictEntries } from '../db/schema'
 
 /**
  * ⭐⭐ **词典** —— 服务端唯一的查词入口（prd §7.12）。
@@ -15,12 +15,16 @@ import { articles, dictEntries } from '../db/schema'
  *   · 解析规则在端上，想给词卡加字段就得发新版本。
  * 现在拉取与解析都在服务端，端上只认我们自己的接口（`GET /api/dict/:word`）。
  *
- * ## 取数顺序（"先从我们数据流里取"）
+ * ## 取数顺序（纯词典 API）
  *
  *   ① `dict_entries` 命中 ⇒ 直接返回（同一个词第二次查**不发外网**）；
  *   ② 未命中 ⇒ 拉有道 jsonapi → 解析 → **写库** → 返回；
- *   ③ 有道失败 / 查不到 ⇒ 用**这句正文**的 `articles.words[]`（ipa + meaning）兜底，
- *      标 `source=article`，**不写库**（下次仍会重试有道）。
+ *   ③ 有道失败 / 查不到 ⇒ 回 `null`（端上说「词典没取到」，**不拿正文兜底**）。
+ *
+ * ⚠️ 2026-12-14 用户定：**走纯词典 API**，接口不再收 `articleId`。
+ *    「用当前这句正文的词表拼一条最小词条」那条路已删除 —— 它会把
+ *    `source=article` 的残缺词条混进词库，还要处理"下次查词升级"与
+ *    "复习卡跳过缺词条"两个边角；代价是真查不到时不能收词（prd §7.12 已写）。
  *
  * ## 存什么
  *
@@ -28,7 +32,7 @@ import { articles, dictEntries } from '../db/schema'
  * 原始 JSON（30–200KB/词）不落库。字段可能为空 —— 空就是空，不补默认值。
  *
  * ⚠️ 有道是**第三方、无 SLA 的公开接口**：任何失败都不许把查词面板变成 500，
- *    最差也要退到「正文兜底」或 `null`，并把原因写进日志。
+ *    最差退成 `null`，并把原因写进日志。
  * ⚠️ 解析器对字段形状**必须宽容**：`return-phrase` 有时是字符串、有时是 `{l:{i}}`，
  *    英语/美语音标不是每个词都有 —— 已实测（2026-12-14）。
  */
@@ -238,7 +242,6 @@ export function parseYoudaoEntry(json: unknown, query: string): DictEntryView | 
     examples,
     mnemonics: mnemonicsOf(root),
     aiDefinition: aiDefinitionOf(root),
-    source: 'youdao',
     fetchedAt: Date.now(),
   }
 }
@@ -264,15 +267,18 @@ function viewOf(row: typeof dictEntries.$inferSelect): DictEntryView {
     examples: row.examples ?? [],
     mnemonics: row.mnemonics ?? [],
     aiDefinition: row.aiDefinition ?? '',
-    /** 兜底词条从不写库，但历史行可能留着这个值 —— 原样告诉端上 */
-    source: (row.source === 'article' ? 'article' : 'youdao') as 'youdao' | 'article',
     fetchedAt: row.fetchedAt.getTime(),
   }
 }
 
-async function readFromDb(word: string): Promise<DictEntryView | null> {
+/**
+ * 读库。`source` 不对外下发，但**要在内部认**：
+ * 早期（同一天）正文兜底写进来的 `source=article` 行是残缺的，
+ * 不能当成正常词条返回 —— 下次查词时忽略它、重新问有道并覆盖。
+ */
+async function readFromDb(word: string): Promise<{ entry: DictEntryView; source: string } | null> {
   const [row] = await db.select().from(dictEntries).where(eq(dictEntries.word, word)).limit(1)
-  return row ? viewOf(row) : null
+  return row ? { entry: viewOf(row), source: row.source } : null
 }
 
 export async function saveDictEntry(entry: DictEntryView): Promise<void> {
@@ -286,59 +292,14 @@ export async function saveDictEntry(entry: DictEntryView): Promise<void> {
     examples: entry.examples,
     mnemonics: entry.mnemonics,
     aiDefinition: entry.aiDefinition,
-    source: entry.source,
+    /** 列保留作来源（当前只有有道）；接口不再下发 `source` */
+    source: 'youdao',
     fetchedAt: new Date(entry.fetchedAt),
-  }
-  /**
-   * ⚠️ 正文兜底（source=article）只**补空**，绝不覆盖已有的完整词条：
-   *    它缺例句 / 变体 / 助记 —— 用 upsert 会把一个好词条降级成残缺的。
-   *    完整词条（youdao）才允许覆盖（下次查词升级那条路）。
-   */
-  if (entry.source === 'article') {
-    await db.insert(dictEntries).ignore().values(values)
-    return
   }
   await db.insert(dictEntries).values(values).onDuplicateKeyUpdate({ set: values })
 }
 
-/**
- * 有道的兜底：**这句正文**里就有这个词的音标与句中释义。
- *
- * ⚠️ 只在这一句里找（`articleId` 由词卡带上来）—— 不扫全表：
- *    那会变成一次代价不确定的 JSON 全表搜索，而用户点的词一定来自当前这句。
- * ⚠️ 兜底结果**不写 `dict_entries`**：它缺例句/变体/助记，
- *    写进去会让下一次查词永远拿不到完整数据。
- */
-async function articleFallback(word: string, articleId: string): Promise<DictEntryView | null> {
-  if (!articleId) return null
-  const [row] = await db
-    .select({ words: articles.words })
-    .from(articles)
-    .where(eq(articles.id, articleId))
-    .limit(1)
-  const words = Array.isArray(row?.words) ? row.words : []
-  const hit = words.find((w) => cleanVocabWord(w?.text ?? '') === word)
-  if (!hit) return null
-  const ipa = str(hit.ipa).replace(/^\/+|\/+$/g, '')
-  const meaning = str(hit.meaning)
-  if (!ipa && !meaning) return null
-  return {
-    word,
-    headword: word,
-    phonetic: { us: ipa, uk: '' },
-    senses: meaning ? [meaning] : [],
-    variants: [],
-    examples: [],
-    mnemonics: [],
-    aiDefinition: '',
-    source: 'article',
-    fetchedAt: Date.now(),
-  }
-}
-
 export interface LookupDictOptions {
-  /** 词卡所在的句子 —— 有道失败时用它的词表兜底 */
-  articleId?: string
   /** 测试注入：默认走 `fetchYoudaoJson` */
   fetcher?: (word: string) => Promise<unknown>
 }
@@ -346,7 +307,7 @@ export interface LookupDictOptions {
 /**
  * ⭐ **查一个词**（服务端唯一的查词实现）。
  *
- * 保证不抛：任何第三方失败都退化成 `null` 或正文兜底。
+ * 保证不抛：任何第三方失败都退化成 `null`。
  */
 export async function lookupDictEntry(
   raw: string,
@@ -356,12 +317,8 @@ export async function lookupDictEntry(
   if (!word) return null
 
   const cached = await readFromDb(word)
-  /**
-   * ⚠️ 正文兜底写进库的那条（source=article）**不是终点**：
-   *    它只有音标 + 句中释义。下次再查这个词时先拿它兜底，
-   *    但仍然会再问一次有道 —— 拿到完整数据就覆盖升级。
-   */
-  if (cached && cached.source !== 'article') return cached
+  /** 完整的（youdao）缓存直接命中；旧的 article 行不返回，下面重新问有道覆盖它 */
+  if (cached && cached.source !== 'article') return cached.entry
 
   const fetcher = opts.fetcher ?? fetchYoudaoJson
   try {
@@ -376,6 +333,5 @@ export async function lookupDictEntry(
     console.warn('[dict] 有道查词失败（' + word + '）：' + (err as Error)?.message)
   }
 
-  /** 有道这条路断了：优先用刚才那个（可能是 article 的）缓存，其次现场从正文拼 */
-  return cached ?? articleFallback(word, opts.articleId ?? '')
+  return null
 }

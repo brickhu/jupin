@@ -129,7 +129,6 @@ describe('parseYoudaoEntry —— 有道 jsonapi → 词条', () => {
     const entry = parseYoudaoEntry(opportunity, 'opportunity')
     expect(entry?.aiDefinition).toContain('机会、机遇')
     expect(entry?.aiDefinition).not.toContain('<span')
-    expect(entry?.source).toBe('youdao')
   })
 
   it('屈折形：headword 取 prototype，word 保留用户看到的形', () => {

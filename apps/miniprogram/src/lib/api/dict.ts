@@ -5,7 +5,7 @@
  *
  * 现在走**我们自己的服务端** `GET /api/dict/:word`（`lib/api/client.ts` 的 `lookupDict`）：
  *   服务端先查词库 → 未命中从有道 jsonapi 拉 → 解析写库 → 返回；
- *   拉取失败时还能用这句正文的词表兜底（把 `articleId` 带上）。
+ *   有道查不到就回 `entry: null`（**纯词典 API，不拿正文兜底**）。
  *
  * ⚠️ 端上**不再直连 `dict.youdao.com`**：
  *   · 不用再配 `request` 合法域名（有道那个域从 request 栏可以撤了）；
@@ -58,8 +58,6 @@ export interface DictEntry {
   aiDefinition: string
   /** 词典原形（seashells → seashell） */
   headword: string
-  /** youdao = 有道；article = 正文词表兜底（只有音标 + 句中释义） */
-  source: 'youdao' | 'article'
   /** 写入时间（ms）—— 过期判断用 */
   at: number
 }
@@ -118,7 +116,6 @@ export function toDictEntry(view: DictEntryView): DictEntry {
     mnemonics: view.mnemonics,
     aiDefinition: view.aiDefinition,
     headword: view.headword,
-    source: view.source,
     at: Date.now(),
   }
 }
@@ -128,11 +125,9 @@ export function toDictEntry(view: DictEntryView): DictEntry {
  *
  * ⚠️ **失败要带原因**：`error` 是给界面的那句话 ——
  *    "没展示"分不清是没网、服务端挂了、还是词典真没有，而处理方式不同。
- * ⚠️ `articleId` 由词卡带上来：服务端在有道失败时用它那句正文兜底。
  */
 export async function lookupWord(
   raw: string,
-  articleId?: string,
 ): Promise<{ entry: DictEntry | null; error?: string }> {
   const word = cleanWord(raw)
   if (!word) return { entry: null, error: '空词' }
@@ -142,7 +137,7 @@ export async function lookupWord(
   if (hit && Date.now() - hit.at < TTL_MS) return { entry: hit }
 
   try {
-    const { entry } = await lookupDict(word, articleId)
+    const { entry } = await lookupDict(word)
     if (!entry) return { entry: null, error: '词典里查不到这个词' }
     const parsed = toDictEntry(entry)
     store[word] = parsed

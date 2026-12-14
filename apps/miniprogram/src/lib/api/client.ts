@@ -1204,14 +1204,13 @@ export function listFavorites(): Promise<FavoritesResponse> {
 /* ------------------------------------------------------------------ */
 
 /**
- * 查一个词（服务端查库 → 有道 → 写库；失败时可用 articleId 的正文兜底）。
+ * 查一个词（服务端查库 → 有道 → 写库；查不到就回 entry: null）。
  *
  * ⚠️ `entry: null` 是正常结果（词典里没这个词），不是错误 —— 调用方据此说人话。
  * ⚠️ 它是**公开**接口：未加入也能查词（和看句子一样）。
  */
-export function lookupDict(word: string, articleId?: string): Promise<DictLookupResponse> {
-  const q = articleId ? '?articleId=' + encodeURIComponent(articleId) : ''
-  return request<DictLookupResponse>('/api/dict/' + encodeURIComponent(word) + q, {
+export function lookupDict(word: string): Promise<DictLookupResponse> {
+  return request<DictLookupResponse>('/api/dict/' + encodeURIComponent(word), {
     budgetMs: LAUNCH_BUDGET_MS,
   })
 }
@@ -1234,16 +1233,11 @@ export function listVocab(): Promise<VocabListResponse> {
   return request<VocabListResponse>('/api/user/vocab', { budgetMs: LAUNCH_BUDGET_MS })
 }
 
-/**
- * 加入生词本（幂等）。
- *
- * ⚠️ `articleId` 只用于**查词兜底**（有道失败时从这句正文取音标 + 释义），
- *    不会存进生词本 —— 生词本只存单词本身。
- */
-export function addVocabWord(word: string, articleId?: string): Promise<VocabToggleResponse> {
+/** 加入生词本（幂等）—— 只传单词；查词失败时服务端回 404，端上说人话 */
+export function addVocabWord(word: string): Promise<VocabToggleResponse> {
   return request<VocabToggleResponse>('/api/user/vocab', {
     method: 'POST',
-    data: articleId ? { word, articleId } : { word },
+    data: { word },
     budgetMs: LAUNCH_BUDGET_MS,
   })
 }
