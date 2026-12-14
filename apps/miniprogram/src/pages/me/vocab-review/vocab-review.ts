@@ -11,6 +11,7 @@ import { dictAudioSrc, markDictWordKnown } from '../../../lib/audio/dict-audio'
 import { speak } from '../../../lib/audio/tts'
 import { navPadTop } from '../../../lib/nav'
 import { playAudioUrl, stopAudio } from '../../../lib/playback'
+import { playFeedbackSound } from '../../../lib/audio/play'
 import { newRequestId } from '../../../lib/request-id'
 import { ROUTES } from '../../../lib/route'
 import { intervalTextOf, progressTextOf } from '../../../lib/vocab-view'
@@ -292,6 +293,9 @@ Page({
         'feedback',
       ),
     })
+    /** ⭐ 先停题面发音，再播对错反馈音（独立提示音实例，不叠在单词发音上） */
+    stopAudio()
+    playFeedbackSound(correct)
     await this.submitAnswer(word, elapsedMs)
   },
 

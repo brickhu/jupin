@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
@@ -34,6 +34,14 @@ describe('复习页设计稿的 4 个状态', () => {
     const onNext = TS.slice(TS.indexOf('onNext()'), TS.indexOf('showResult() {'))
     expect(onNext).toContain('this.showResult()')
     expect(onNext).not.toContain('settleAndFinish')
+  })
+
+  it('选择后播正确 / 错误音效（先停题面发音）', () => {
+    expect(TS).toContain('playFeedbackSound')
+    expect(TS).toContain('playFeedbackSound(correct)')
+    expect(TS).toContain('stopAudio()\n    playFeedbackSound')
+    expect(existsSync(new URL('../../../assets/correct.wav', import.meta.url))).toBe(true)
+    expect(existsSync(new URL('../../../assets/wrong.wav', import.meta.url))).toBe(true)
   })
 
   it('进度条：已答绿/红，当前格高亮，未答灰', () => {

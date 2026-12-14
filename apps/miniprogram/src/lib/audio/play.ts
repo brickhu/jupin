@@ -740,6 +740,9 @@ const CUE_VOLUME: Record<string, number> = {
   '/assets/match.wav': 0.5,
   /** 饼干落桌：低频闷响为主，峰值相同也不显得吵 */
   '/assets/cookie-land.wav': 0.65,
+  /** 生词复习：答对（上行钟声）/ 答错（下行低音） */
+  '/assets/correct.wav': 0.6,
+  '/assets/wrong.wav': 0.5,
 }
 /**
  * ⭐ 播放一个提示音
@@ -807,6 +810,8 @@ export function warmCues(): void {
     '/assets/ding.wav',
     '/assets/match.wav',
     '/assets/cookie-land.wav',
+    '/assets/correct.wav',
+    '/assets/wrong.wav',
   ] as const) {
     try {
       if (cues.has(src)) continue
@@ -839,6 +844,14 @@ export function playDing(): void {
  */
 export function playWhoosh(): void {
   playCue('/assets/whoosh.wav')
+}
+
+/**
+ * ⭐ 生词复习答题反馈音：对 = 上行清脆钟声；错 = 下行低音。
+ * ⚠️ 用独立提示音上下文（`playCue`），不和题目发音共用播放器 —— 选完先 stopAudio()。
+ */
+export function playFeedbackSound(correct: boolean): void {
+  playCue(correct ? '/assets/correct.wav' : '/assets/wrong.wav')
 }
 
 /** ⭐ 通用提示音（组件配置了 sound 时用；路径必须在 assets 里） */
