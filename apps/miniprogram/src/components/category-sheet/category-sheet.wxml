@@ -9,9 +9,9 @@
        真正的输入框在二级页（打开即聚焦、键盘弹起）。别把它改回 input。
   -->
   <view class="flex items-center gap-sm h-76 px-[24rpx] rounded-full bg-surface"
-        hover-class="opacity-70" aria-role="button" aria-label="搜索短句" bindtap="onSearch">
+        hover-class="opacity-70" aria-role="button" aria-label="搜索金句" bindtap="onSearch">
     <ui-icon class="flex-none text-base text-page-on/50" name="local:search" />
-    <text class="flex-1 text-sm text-page-on/50">搜索短句</text>
+    <text class="flex-1 text-sm text-page-on/50">搜索金句</text>
   </view>
 
   <view class="flex items-center justify-between">

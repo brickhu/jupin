@@ -15,7 +15,7 @@
     <input id="search-input"
            class="flex-1 min-w-0 h-[72rpx] text-sm text-page-on"
            value="{{query}}" focus="{{inputFocus}}"
-           placeholder="搜索短句" placeholder-class="text-page-on/50"
+           placeholder="搜索金句" placeholder-class="text-page-on/50"
            confirm-type="search"
            bindinput="onInput" bindconfirm="onConfirm" />
     <!-- 清空按钮：只在有内容时出现；点击后键盘保持弹起 -->

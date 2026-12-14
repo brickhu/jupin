@@ -117,7 +117,7 @@ describe('句子搜索页', () => {
     expect(page.data.inputFocus).toBe(true)
     expect(page.data.navTop).toBe(92)
     expect(fetchArticleLibrary).not.toHaveBeenCalled()
-    expect(page.data.emptyText).toBe('输入关键词搜索短句')
+    expect(page.data.emptyText).toBe('输入关键词搜索金句')
   })
 
   it('⭐ 输入防抖 250ms 后才搜：q / limit / offset 正确，结果进 rows', async () => {
@@ -155,7 +155,7 @@ describe('句子搜索页', () => {
     await vi.advanceTimersByTimeAsync(500)
     expect(fetchArticleLibrary).not.toHaveBeenCalled()
     expect(page.data.rows).toEqual([])
-    expect(page.data.emptyText).toBe('输入关键词搜索短句')
+    expect(page.data.emptyText).toBe('输入关键词搜索金句')
   })
 
   it('⭐⭐ 旧关键词的请求晚回来也不会覆盖新关键词的结果', async () => {

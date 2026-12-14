@@ -14,6 +14,6 @@ describe('分类浏览 · 3 列网格', () => {
     /** 点它只负责进搜索二级页；真正的输入框在二级页（打开即聚焦、键盘弹起） */
     expect(WXML).not.toContain('<input')
     expect(WXML).toMatch(/<view[^>]*bindtap="onSearch"/)
-    expect(WXML).toContain('搜索短句')
+    expect(WXML).toContain('搜索金句')
   })
 })

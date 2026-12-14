@@ -33,7 +33,7 @@ const DEBOUNCE_MS = 250
 const FOCUS_AFTER_MS = 320
 
 /** 空关键词时的引导文案 */
-const EMPTY_PROMPT = '输入关键词搜索短句'
+const EMPTY_PROMPT = '输入关键词搜索金句'
 /** 搜了但没命中时的文案 */
 const EMPTY_RESULT = '没有找到相关句子'
 
