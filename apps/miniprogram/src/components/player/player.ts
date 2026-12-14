@@ -2027,6 +2027,15 @@ Component({
       const raw = (info.words.length > 0 ? info.words : plainWordsOf(info.text))[wi] ?? ''
       if (!raw) return
       const clean = raw.replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '') || raw
+      /**
+       * ⭐ 长按的触感反馈：轻震一下再弹词卡。
+       * ⚠️ 模拟器 / 不支持震动的设备会失败，静默即可，不能影响弹词卡。
+       */
+      try {
+        wx.vibrateShort({ type: 'light' })
+      } catch {
+        /* 没有震动能力 */
+      }
       this.triggerEvent('wordtap', { articleId: info.articleId, word: clean, index: wi })
     },
 
