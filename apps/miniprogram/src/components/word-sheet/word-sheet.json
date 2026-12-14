@@ -3,6 +3,7 @@
   "styleIsolation": "apply-shared",
   "usingComponents": {
     "bottom-sheet": "/components/bottom-sheet/bottom-sheet",
+    "spinner": "/components/spinner/spinner",
     "ui-icon": "/components/ui-icon/ui-icon"
   }
 }

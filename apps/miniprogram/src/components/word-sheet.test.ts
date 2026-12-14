@@ -44,6 +44,22 @@ describe('词典查看组件', () => {
     expect(TS).toContain('removeVocabWord')
   })
 
+  it('词典加载期间在滚动区居中画 spinner', () => {
+    expect(JSON_SRC.usingComponents.spinner).toBe('/components/spinner/spinner')
+    expect(WXML).toContain('wx:if="{{loading}}"')
+    expect(WXML).toContain('<spinner size="56rpx" />')
+    expect(WXML).toContain('items-center justify-center')
+    expect(TS).toContain('loading: true')
+    expect(TS).toContain('loading: false')
+  })
+
+  it('加载期间底部按钮可见但置灰 disabled（不盖住按钮）', () => {
+    expect(WXML).toContain("loading ? '加载中…'")
+    expect(WXML).toContain('loading || !addable')
+    expect(WXML).toContain('style="bottom:calc(208rpx + env(safe-area-inset-bottom))"')
+    expect(TS).toContain('this.data.loading')
+  })
+
   it('字号只用三档：标题 60 / 正文 28（text-sm）/ 辅助 24（text-xs）', () => {
     expect(WXML).not.toContain('text-[22rpx]')
     expect(WXML).not.toContain('text-[26rpx]')

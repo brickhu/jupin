@@ -80,22 +80,28 @@
             <text wx:if="{{tip}}" class="text-xs leading-[1.6] text-page-on/45">{{tip}}</text>
           </block>
 
-          <!-- 查询中 / 没取到 -->
-          <text wx:else class="text-sm leading-[1.6] text-page-on">{{meaning}}</text>
+          <!-- 没取到（加载中由上面的 spinner 盖住，不画这句话） -->
+          <text wx:elif="{{!loading}}" class="text-sm leading-[1.6] text-page-on">{{meaning}}</text>
         </view>
 
         <!-- 给底部渐变按钮留出滚动空间 -->
         <view class="h-[260rpx]"></view>
       </scroll-view>
 
+      <!-- 词典加载中：只盖滚动区（底部按钮仍可见、置灰 disabled），正中一个 spinner -->
+      <view wx:if="{{loading}}" class="absolute left-0 top-0 right-0 z-20 bg-page flex items-center justify-center"
+            style="bottom:calc(208rpx + env(safe-area-inset-bottom))">
+        <spinner size="56rpx" />
+      </view>
+
       <!-- 底部按钮：渐变从透明过渡到页面底色，内容从下面滚过去 -->
       <view class="absolute left-0 right-0 bottom-0 px-[40rpx] pt-[80rpx]"
             style="padding-bottom:calc(40rpx + env(safe-area-inset-bottom));background:linear-gradient(to bottom, transparent, var(--colors-page) 40%)">
-        <view class="h-88 rounded-full flex items-center justify-center text-sm {{!addable ? 'bg-surface-strong text-page-on/50' : (added ? 'bg-accent/20 text-accent' : 'bg-primary text-primary-on')}}"
+        <view class="h-88 rounded-full flex items-center justify-center text-sm {{loading || !addable ? 'bg-surface-strong text-page-on/50' : (added ? 'bg-accent/20 text-accent' : 'bg-primary text-primary-on')}}"
               bindtap="onToggleVocab"
-              hover-class="{{!addable || busy ? 'none' : 'active__opacity-60'}}">
+              hover-class="{{loading || !addable || busy ? 'none' : 'active__opacity-60'}}">
           <ui-icon class="text-[32rpx]" name="{{added ? 'local:favirite-fill' : 'local:favarite-outline'}}" />
-          <text class="ml-sm">{{!addable ? '暂不可加入' : (added ? (busy ? '移除中…' : '从生词本移除') : (busy ? '加入中…' : '加入生词本'))}}</text>
+          <text class="ml-sm">{{loading ? '加载中…' : (!addable ? '暂不可加入' : (added ? (busy ? '移除中…' : '从生词本移除') : (busy ? '加入中…' : '加入生词本')))}}</text>
         </view>
       </view>
       </view>

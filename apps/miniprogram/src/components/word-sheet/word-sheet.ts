@@ -106,6 +106,8 @@ Component({
     /** 正在播 / 选中的口音 */
     accent: 'us' as 'us' | 'uk',
     accentLabel: '美',
+    /** 词典加载中：覆盖滚动区、居中画 spinner */
+    loading: true,
     /** 已在生词本里（服务端状态；拿不到按未加入画） */
     added: false,
     /** 词典查到了才可加入（查不到没有释义可复习） */
@@ -204,6 +206,7 @@ Component({
         meaning: '查询中…',
         tip: '',
         dict: EMPTY_DICT,
+        loading: true,
         accent: 'us',
         accentLabel: '美',
         added: false,
@@ -229,7 +232,11 @@ Component({
       const { entry, error } = await lookupWord(word)
       if (!this.data.show || this.data.word !== word) return
       if (!entry) {
-        this.setData({ meaning: '词典没取到：' + (error || '未知原因'), addable: false })
+        this.setData({
+          meaning: '词典没取到：' + (error || '未知原因'),
+          loading: false,
+          addable: false,
+        })
         return
       }
 
@@ -254,6 +261,7 @@ Component({
           audio: entry.audio,
           loaded: true,
         },
+        loading: false,
         addable: true,
       })
 
@@ -315,7 +323,7 @@ Component({
      */
     async onToggleVocab() {
       const word = String(this.data.word || '')
-      if (!word || !this.data.addable || this.data.busy) return
+      if (!word || this.data.loading || !this.data.addable || this.data.busy) return
       const auth = await ensureAuthed()
       if (auth === 'unknown') {
         wx.showToast({ title: AUTH_RETRY_HINT, icon: 'none', duration: 2000 })
