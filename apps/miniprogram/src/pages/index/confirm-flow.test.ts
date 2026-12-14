@@ -62,6 +62,8 @@ describe('确认结果的全屏串行弹窗', () => {
     expect(FLOW_WXML).toContain('{{index + 1}} / {{total}}')
     expect(FLOW_WXML).toContain('w-[640rpx]')
     expect(FLOW_WXML).toContain('mt-[128rpx]')
+    /** ⭐ 标题必须在 100vw 原生 canvas 之上（否则被图区盖住，截图实锤） */
+    expect(FLOW_WXML).toContain('mt-[128rpx] w-full relative z-10')
     expect(FLOW_WXML).toContain('mt-[32rpx]')
     expect(FLOW_WXML).toContain('var(--dock-h,104rpx)')
   })
