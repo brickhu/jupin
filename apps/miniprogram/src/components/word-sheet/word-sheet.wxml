@@ -11,7 +11,7 @@
         <text class="flex-1 min-w-0 font-jupin text-[length:60rpx] leading-[1.2] text-page-on">{{wordDisplay}}</text>
         <view class="flex items-center shrink-0">
           <view class="flex items-center" bindtap="onAccent" hover-class="active__opacity-60">
-            <text class="text-[26rpx] leading-[1.2] text-page-on/70">{{accentLabel}}</text>
+            <text class="text-sm leading-[1.2] text-page-on/70">{{accentLabel}}</text>
             <text class="text-[18rpx] leading-[1.2] text-page-on/45 ml-[4rpx]">▾</text>
           </view>
           <view class="w-64 h-64 rounded-full bg-surface-strong flex items-center justify-center ml-sm"
@@ -36,52 +36,52 @@
             <!-- 义项：词性一列 + 释义一列 -->
             <view wx:if="{{dict.senses.length > 0}}" class="flex flex-col gap-[8rpx]">
               <view wx:for="{{dict.senses}}" wx:key="index" class="flex items-start">
-                <text class="w-[72rpx] shrink-0 font-jupin text-[26rpx] leading-[1.6] text-page-on/45">{{item.pos}}</text>
-                <text class="flex-1 text-[28rpx] leading-[1.6] text-page-on">{{item.text}}</text>
+                <text class="w-[72rpx] shrink-0 font-jupin text-sm leading-[1.6] text-page-on/45">{{item.pos}}</text>
+                <text class="flex-1 text-sm leading-[1.6] text-page-on">{{item.text}}</text>
               </view>
             </view>
 
             <!-- 变体：复数 / 比较级 … -->
             <view wx:if="{{dict.variants.length > 0}}" class="flex flex-col gap-[8rpx]">
               <view wx:for="{{dict.variants}}" wx:key="index" class="flex items-start">
-                <text class="w-[72rpx] shrink-0 text-[22rpx] leading-[1.6] text-page-on/40">{{item.name}}</text>
-                <text class="flex-1 text-[26rpx] leading-[1.6] text-page-on/70">{{item.value}}</text>
+                <text class="w-[72rpx] shrink-0 text-xs leading-[1.6] text-page-on/40">{{item.name}}</text>
+                <text class="flex-1 text-sm leading-[1.6] text-page-on/70">{{item.value}}</text>
               </view>
             </view>
 
             <!-- 助记 -->
             <view wx:if="{{dict.mnemonics.length > 0}}" class="flex flex-col gap-[8rpx]">
-              <text class="text-[22rpx] leading-[1.4] text-page-on/40">助记</text>
-              <text wx:for="{{dict.mnemonics}}" wx:key="index" class="text-[26rpx] leading-[1.7] text-page-on/70">{{item}}</text>
+              <text class="text-xs leading-[1.4] text-page-on/40">助记</text>
+              <text wx:for="{{dict.mnemonics}}" wx:key="index" class="text-sm leading-[1.6] text-page-on/70">{{item}}</text>
             </view>
 
             <!-- 例句：英文里目标词高亮，下面跟中文 -->
             <view wx:if="{{dict.examples.length > 0}}" class="flex flex-col gap-[16rpx]">
-              <text class="text-[22rpx] leading-[1.4] text-page-on/40">例句</text>
+              <text class="text-xs leading-[1.4] text-page-on/40">例句</text>
               <view wx:for="{{dict.examples}}" wx:key="index" class="flex flex-col gap-[4rpx]">
-                <text class="font-jupin text-[28rpx] leading-[1.55] text-page-on"><text wx:for="{{item.tokens}}" wx:for-item="t" wx:key="index" class="{{t.hit ? 'text-accent' : ''}}">{{t.text}}</text></text>
-                <text class="text-[22rpx] leading-[1.55] text-page-on/50">{{item.zh}}</text>
+                <text class="font-jupin text-sm leading-[1.6] text-page-on"><text wx:for="{{item.tokens}}" wx:for-item="t" wx:key="index" class="{{t.hit ? 'text-accent' : ''}}">{{t.text}}</text></text>
+                <text class="text-xs leading-[1.6] text-page-on/50">{{item.zh}}</text>
               </view>
             </view>
 
             <!-- AI 释义：小标题 / 段落 / 列表（行内粗体） -->
             <view wx:if="{{dict.aiBlocks.length > 0}}" class="flex flex-col gap-[12rpx]">
-              <text class="text-[22rpx] leading-[1.4] text-page-on/40">AI 释义</text>
+              <text class="text-xs leading-[1.4] text-page-on/40">AI 释义</text>
               <block wx:for="{{dict.aiBlocks}}" wx:key="index">
-                <text wx:if="{{item.type === 'heading'}}" class="block mt-[8rpx] text-[28rpx] font-semibold leading-[1.6] text-page-on"><text wx:for="{{item.segments}}" wx:for-item="seg" wx:key="index" class="{{seg.bold ? 'font-semibold' : ''}}">{{seg.text}}</text></text>
+                <text wx:if="{{item.type === 'heading'}}" class="block mt-[8rpx] text-sm font-semibold leading-[1.6] text-page-on"><text wx:for="{{item.segments}}" wx:for-item="seg" wx:key="index" class="{{seg.bold ? 'font-semibold' : ''}}">{{seg.text}}</text></text>
                 <view wx:elif="{{item.type === 'bullet'}}" class="flex items-start">
-                  <text class="shrink-0 text-[26rpx] leading-[1.7] text-page-on/40 mr-[8rpx]">·</text>
-                  <text class="flex-1 text-[26rpx] leading-[1.7] text-page-on/70"><text wx:for="{{item.segments}}" wx:for-item="seg" wx:key="index" class="{{seg.bold ? 'font-semibold' : ''}}">{{seg.text}}</text></text>
+                  <text class="shrink-0 text-sm leading-[1.6] text-page-on/40 mr-[8rpx]">·</text>
+                  <text class="flex-1 text-sm leading-[1.6] text-page-on/70"><text wx:for="{{item.segments}}" wx:for-item="seg" wx:key="index" class="{{seg.bold ? 'font-semibold' : ''}}">{{seg.text}}</text></text>
                 </view>
-                <text wx:else class="block text-[26rpx] leading-[1.7] text-page-on/70"><text wx:for="{{item.segments}}" wx:for-item="seg" wx:key="index" class="{{seg.bold ? 'font-semibold' : ''}}">{{seg.text}}</text></text>
+                <text wx:else class="block text-sm leading-[1.6] text-page-on/70"><text wx:for="{{item.segments}}" wx:for-item="seg" wx:key="index" class="{{seg.bold ? 'font-semibold' : ''}}">{{seg.text}}</text></text>
               </block>
             </view>
 
-            <text wx:if="{{tip}}" class="text-[22rpx] leading-[1.6] text-page-on/45">{{tip}}</text>
+            <text wx:if="{{tip}}" class="text-xs leading-[1.6] text-page-on/45">{{tip}}</text>
           </block>
 
           <!-- 查询中 / 没取到 -->
-          <text wx:else class="text-base leading-[1.6] text-page-on">{{meaning}}</text>
+          <text wx:else class="text-sm leading-[1.6] text-page-on">{{meaning}}</text>
         </view>
 
         <!-- 给底部渐变按钮留出滚动空间 -->

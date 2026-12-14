@@ -42,6 +42,15 @@ describe('词典查看组件', () => {
     expect(TS).toContain('removeVocabWord')
   })
 
+  it('字号只用三档：标题 60 / 正文 28（text-sm）/ 辅助 24（text-xs）', () => {
+    expect(WXML).not.toContain('text-[22rpx]')
+    expect(WXML).not.toContain('text-[26rpx]')
+    expect(WXML).not.toContain('text-[28rpx]')
+    expect(WXML).toContain('text-[length:60rpx]')
+    expect(WXML).toContain('text-sm')
+    expect(WXML).toContain('text-xs')
+  })
+
   it('词性 / 例句高亮 / AI 释义都用 lib/dict-view 的纯函数', () => {
     expect(TS).toContain('parseSenses')
     expect(TS).toContain('highlightWordSegments')
