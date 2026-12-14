@@ -87,19 +87,6 @@
   **做完的标志**：F0 单测通过；真实录音能稳定输出 Prosody；再用人工听感标定系数。
   · **待办**：范围/句末/曲线系数还要用更多人工评分校准；未接总分。
 
-- [ ] **B165** **生词复习：饼干改为整场结束后统一结算，展示改用 flow-modal**
-  （用户 2026-12-14 定：饼干统一在复习完成后下发；展示参考语音提测后的流程）
-  · `vocab_reviews` 增加 `session_id` / `was_due`：答题只记资格，**不发饼干**；
-  · 新增 `POST /api/user/vocab/review/settle`：按 sessionId 把整场捞出来，一次性算
-    （到期 + 答对、日上限 20 词、同词同日只算一次），走 `cookie_ledger`
-    （`reason=vocab_review_session`，一场只发一次、重试回放同一金额）；
-  · 端侧最后一张点「完成复习」→ 结算 → `earned>0` 时弹 flow-modal
-    （与语音共用 `cookieFlowStep`），`earned=0` 不弹；结算失败留在当前卡可重试；
-  · 答题响应不再带 `reward`，也不在每张卡上 toast「+N 🍪」；
-  · 抽 `cookieFlowStep()` 到 flow-modal-steps，语音流程与生词复习共用同一份。
-  **做完的标志**：答题时账本不变；结算一次入账、重试同一金额；flow-modal 与语音流程同款；
-  typecheck / test / build / check:docs 绿。
-
 ---
 
 ## 待办
@@ -1457,6 +1444,19 @@
     但接口不再下发；历史 `source=article` 的残缺行下次查词会被有道覆盖；
   · 词卡仍用 `articleId` 拉正文（ipa / tip），那是内容接口，不参与词典。
   **做完的标志**：`/api/dict/:word` 无 query；加入接口体只有 `word`；typecheck / test / build 绿。
+
+- [x] **B165** **生词复习：饼干改为整场结束后统一结算，展示改用 flow-modal**
+  （用户 2026-12-14 定：饼干统一在复习完成后下发；展示参考语音提测后的流程）
+  · `vocab_reviews` 增加 `session_id` / `was_due`：答题只记资格，**不发饼干**；
+  · 新增 `POST /api/user/vocab/review/settle`：按 sessionId 把整场捞出来，一次性算
+    （到期 + 答对、日上限 20 词、同词同日只算一次），走 `cookie_ledger`
+    （`reason=vocab_review_session`，一场只发一次、重试回放同一金额）；
+  · 端侧最后一张点「完成复习」→ 结算 → `earned>0` 时弹 flow-modal
+    （与语音共用 `cookieFlowStep`），`earned=0` 不弹；结算失败留在当前卡可重试；
+  · 答题响应不再带 `reward`，也不在每张卡上 toast「+N 🍪」；
+  · 抽 `cookieFlowStep()` 到 flow-modal-steps，语音流程与生词复习共用同一份。
+  **做完的标志**：答题时账本不变；结算一次入账、重试同一金额；flow-modal 与语音流程同款；
+  typecheck / test / build / check:docs 绿。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
