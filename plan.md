@@ -87,18 +87,6 @@
   **做完的标志**：F0 单测通过；真实录音能稳定输出 Prosody；再用人工听感标定系数。
   · **待办**：范围/句末/曲线系数还要用更多人工评分校准；未接总分。
 
-- [ ] **B167** **flow-modal：图区按「页面中心锚点」重排 + 确认按钮最少 200ms**
-  （用户 2026-12-14：canvas 位置要和首页口语流程一致；底边在中线上面、标题在中线下面；
-   canvas 100vw×100vw 但最大 50vw×50vh；页眉/按钮层级在 canvas 上；按钮等 canvas 播完、最少 200ms）
-  · flow-modal：图区放上半屏（`h-[50vh]` + `items-end`），文字区从 `top-[50vh]` 开始；
-    标题 `z-10`、页眉 `z-[320]`、按钮 `z-[310]`（都在原生 canvas 之上）；
-  · canvas-stage：bleed 画布 `bottom:0`（底边贴图区底边 = 页面中线），
-    `width/height:100vw` + `max-width:50vw` / `max-height:50vh`，水平居中；
-  · flow-modal：确认按钮定时改为 `Math.max(MIN_CONFIRM_DELAY_MS=200, durationMs)`；
-  · 测试钉住布局类名 / 50vw / 50vh / 200ms 下限。
-  **做完的标志**：模拟器里图区在中线以上、标题在中线以下且可见；语音/生词两流程一致；
-  typecheck / test / build 绿。
-
 ---
 
 ## 待办
@@ -1478,6 +1466,18 @@
   · 修法：标题/内容那层 `relative z-10`，抬到 canvas 之上；
     `flow-modal.test.ts` 钉住这条类名，防止以后被"整理样式"时删掉。
   **做完的标志**：真机/模拟器里「饼干+N」与 content 都可见；typecheck / test / build 绿。
+
+- [x] **B167** **flow-modal：图区按「页面中心锚点」重排 + 确认按钮最少 200ms**
+  （用户 2026-12-14：canvas 位置要和首页口语流程一致；底边在中线上面、标题在中线下面；
+   canvas 100vw×100vw 但最大 50vw×50vh；页眉/按钮层级在 canvas 上；按钮等 canvas 播完、最少 200ms）
+  · flow-modal：图区放上半屏（`h-[50vh]` + `items-end`），文字区从 `top-[50vh]` 开始；
+    标题 `z-10`、页眉 `z-[320]`、按钮 `z-[310]`（都在原生 canvas 之上）；
+  · canvas-stage：bleed 画布 `bottom:0`（底边贴图区底边 = 页面中线），
+    `width/height:100vw` + `max-width:50vw` / `max-height:50vh`，水平居中；
+  · flow-modal：确认按钮定时改为 `Math.max(MIN_CONFIRM_DELAY_MS=200, durationMs)`；
+  · 测试钉住布局类名 / 50vw / 50vh / 200ms 下限。
+  **做完的标志**：模拟器里图区在中线以上、标题在中线以下且可见；语音/生词两流程一致；
+  typecheck / test / build 绿。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
