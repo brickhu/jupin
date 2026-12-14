@@ -41,6 +41,6 @@ describe('生词本首页（设计稿 pages/me/words/index）', () => {
     expect(hero).toContain('{{dueCount}}')
     expect(hero).toContain('复习生词')
     expect(hero).toContain('mt-[15vh]')
-    expect(hero).toContain('relative z-10 w-full flex flex-col items-center pt-[10vh]')
+    expect(hero).toContain('relative z-10 w-full flex flex-col items-center pt-[12vh]')
   })
 })

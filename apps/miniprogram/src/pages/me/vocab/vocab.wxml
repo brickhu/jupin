@@ -23,10 +23,10 @@
     <!--
       一个容器：数量 + 灰色 label + 复习按钮 + 循环滚动的词块背景。
       · 背景区域固定 100vw×40vh、top 10vh；容器高度由前景内容撑开；
-      · 前景数字顶部留 10vh 内边距；背景 scroll rows 绝对铺满 → 径向遮罩 → 前景数字/按钮 z-10。
+      · 前景数字顶部留 12vh 内边距；背景 scroll rows 绝对铺满 → 径向遮罩 → 前景数字/按钮 z-10。
     -->
     <view class="fixed left-0 top-[10vh] w-[100vw] z-0">
-      <!-- 背景区域本身固定 100vw×40vh；容器高度由前景内容撑开，数值顶部留 10vh -->
+      <!-- 背景区域本身固定 100vw×40vh；容器高度由前景内容撑开，数值顶部留 12vh -->
       <view class="absolute left-0 top-0 w-full h-[40vh] overflow-hidden pointer-events-none">
       <view class="absolute top-0 right-0 bottom-0 left-0 w-full h-full flex flex-col justify-center gap-[8rpx]">
         <view wx:for="{{decoRows}}" wx:key="id" class="overflow-hidden">
@@ -45,8 +45,8 @@
             style="background:radial-gradient(circle at 50% 50%, var(--colors-page) 0%, var(--colors-page) 36%, transparent 78%)"></view>
       </view>
 
-      <!-- 前景：数量 + 灰色 label + 按钮，与背景同在一个容器里；数值顶部留 10vh -->
-      <view class="relative z-10 w-full flex flex-col items-center pt-[10vh]">
+      <!-- 前景：数量 + 灰色 label + 按钮，与背景同在一个容器里；数值顶部留 12vh -->
+      <view class="relative z-10 w-full flex flex-col items-center pt-[12vh]">
         <text class="text-[160rpx] font-bold leading-none text-page-on">{{dueCount}}</text>
         <text class="mt-[8rpx] text-[26rpx] leading-[1.4] text-page-on/60">个待复习生词</text>
         <view class="mt-[15vh] w-[360rpx] h-[88rpx] rounded-full flex items-center justify-center text-sm bg-primary text-primary-on {{total === 0 ? 'opacity-40' : ''}}"
