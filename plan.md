@@ -49,21 +49,6 @@
   · **真机报「暂时不能生成」（2026-12-14）**：dev 云还是 16:37 的构建（早于路由提交 17:39），
     `GET /api/article/<id>/wxacode` 回 text/plain 404；客户端拿不到信封 ⇒ 弹「请求失败」。
     **不是卡片逻辑的问题**；已给「请求失败」也补上「请先部署 dev 后端」的提示。待部署后复验。
-- [ ] **B177** **生词本首页改「生词小考」周期：待完成/已完成两态 + 24h 倒计时 + 数字永远是本次小考词数**
-  （用户 2026-12-14：① 上面的数字永远显示本次小考的单词；② 完成一次小考倒计时重置 24h，
-   例如 3:19 完成 → 次日 3:19；③ 小考未参与前新增词加入待完成小考数量，完成后显示刚完成数量）
-  · 新表 `vocab_exams`（sessionId 唯一、wordCount、completedAt、nextExamAt）＋迁移；`settle` 仅在 due 成功时记录，
-    重试不重置；extra 不记；
-  · `visited` `vocabExamStateOf`：completed 24h 内数字=刚完成词数；pending 数字=dueCount；
-    `addVocabWord` / 取消掌握：pending → due now（进本次），completed → due at nextExamAt（进下次，不改数字）；
-    due 小考在 24h 倒计时内不返回卡片；extra 随时可抽；
-  · 首页：`examCount` 两态文案、绿色已完成、灰色「下次小考：X小时Y分」、常驻「随机抽查」、
-    `examCountdownTextOf` + 每秒倒计时、到点重拉；保留装饰层/背景遮罩/间距；
-  · 类型 / OpenAPI：`VocabExamState`（phase/count/nextExamAt/serverNow）进 list/summary；
-  · prd §7.12 改为小考周期；删掉旧的 `nextVocabDueAt` 次日 00:00 规则。
-  **做完的标志**：冒烟——新增待完成数量增加；完成后数字保持本场词数且 due 卡被锁；新增词不改已完成数字；
-  把 nextExamAt 拨到过去后进入下一场待完成；typecheck / test / build / check:docs 绿。
-
 - [ ] **B147** **分享改为直接调 wx.showShareImageMenu（不再自绘弹层）+ 语音默认不公开 + 真机出码排查**
   （用户 2026-12-09：①「wx.showShareImageMenu 如果是现成的就直接用，不用出弹层」；
   ②「开放默认不能公开！！！用户选择才公开」；③ 真机提示小程序码没生成）
@@ -1606,6 +1591,21 @@
   （用户 2026-12-14：分类面板入口与搜索二级页 placeholder 都改为「搜索金句」）
   · `category-sheet` 入口文案 + aria-label、搜索页 input placeholder、空态引导文案统一用「金句」；
   **做完的标志**：两处都显示「搜索金句」；`pnpm typecheck / test / build` 绿。
+
+- [x] **B177** **生词本首页改「生词小考」周期：待完成/已完成两态 + 24h 倒计时 + 数字永远是本次小考词数**
+  （用户 2026-12-14：① 上面的数字永远显示本次小考的单词；② 完成一次小考倒计时重置 24h，
+   例如 3:19 完成 → 次日 3:19；③ 小考未参与前新增词加入待完成小考数量，完成后显示刚完成数量）
+  · 新表 `vocab_exams`（sessionId 唯一、wordCount、completedAt、nextExamAt）＋迁移；`settle` 仅在 due 成功时记录，
+    重试不重置；extra 不记；
+  · `visited` `vocabExamStateOf`：completed 24h 内数字=刚完成词数；pending 数字=dueCount；
+    `addVocabWord` / 取消掌握：pending → due now（进本次），completed → due at nextExamAt（进下次，不改数字）；
+    due 小考在 24h 倒计时内不返回卡片；extra 随时可抽；
+  · 首页：`examCount` 两态文案、绿色已完成、灰色「下次小考：X小时Y分」、常驻「随机抽查」、
+    `examCountdownTextOf` + 每秒倒计时、到点重拉；保留装饰层/背景遮罩/间距；
+  · 类型 / OpenAPI：`VocabExamState`（phase/count/nextExamAt/serverNow）进 list/summary；
+  · prd §7.12 改为小考周期；删掉旧的 `nextVocabDueAt` 次日 00:00 规则。
+  **做完的标志**：冒烟——新增待完成数量增加；完成后数字保持本场词数且 due 卡被锁；新增词不改已完成数字；
+  把 nextExamAt 拨到过去后进入下一场待完成；typecheck / test / build / check:docs 绿。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
