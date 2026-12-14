@@ -1,42 +1,24 @@
 <!--
-  ⭐ Canvas 舞台：flow-modal 图区唯一的画布（一个组件 + 一个场景名）。
-  ⚠️ 必须是 type="2d"：只有 2D canvas 支持同层渲染 / Canvas.requestAnimationFrame；
-     旧版 createCanvasContext 是另一套 API，也没有逐帧节点。
-  ⚠️ 所有绘制在 scenes.ts 注册的场景里（flame-draw.ts / cookie-draw.ts，纯逻辑，可逐帧验收）。
+  ⭐ Canvas 舞台：只负责画 scene（绘制 / 音效 / 时长），**不决定自己的尺寸与位置**。
+  ⚠️ 尺寸/位置由使用方给（flow-modal 的正方形、ui-kit 的 320rpx 预览框）。
+  ⚠️ 必须是 type="2d"：只有 2D canvas 支持同层渲染 / Canvas.requestAnimationFrame。
   ⚠️ 选择器用 id 不用 class：构建期会校验「WXML 里的类名必须有样式」，纯钩子类会被拦下。
   ⚠️ id 带实例序号（cs-{{uid}}）：同页可能同时有弹层里和静态预览两个 canvas，不能共用一个 id。
   ⚠️ 拿不到节点 / 绘制异常时**把 canvas 摘掉**再显示错误文字：
      原生 canvas 在部分机型上会盖住普通节点，错误提示放在它下面会看不见。
+  ⚠️ 中间那个 320rpx 的透明锚点只用来量 **内容尺寸**（bodyBox）；
+     画布铺满父容器，但火焰/饼干仍按 320rpx 画在画布正中。
 -->
-<view class="relative w-[320rpx] h-[320rpx]" id="cs-box-{{uid}}">
-  <!--
-    bleed：画布容器 = **50vw × 50vh**（页面上半屏），底边贴中线；
-      · flow-modal 把图区放在页面上半屏，所以画布底边 = 中线、顶部 = 页面顶部；
-      · 主体（火焰/饼干）画在**画布正中**（见 canvas-stage.ts 的 bodyBox）；
-      · canvas 外再套一层 overflow-hidden 的裁剪盒，原生层不会压到标题。
-  -->
-  <!--
-    bleed：canvas 容器 = **50vw × 50vh**（页面上半屏），底边贴中线；
-    图案由场景画在 canvas 的**正中**。原生画布放在普通裁剪盒里，
-    盒子 = 画布尺寸，底边停在中线，不会压到下半屏标题。
-  -->
-  <block wx:if="{{bleed}}">
-    <!-- ⚠️ 临时调试：红色 6rpx 边框，用来确认 canvas 容器的真实渲染位置；确认后删除 -->
-    <view class="absolute bottom-0 left-1/2 box-border border-[6rpx] border-solid border-error"
-          style="width:50vw;height:50vh;max-width:50vw;max-height:50vh;transform:translateX(-50%);overflow:hidden">
-      <canvas
-        wx:if="{{!err}}"
-        type="2d"
-        id="cs-{{uid}}"
-        class="block w-full h-full {{run ? '' : 'pointer-events-none'}}"
-      ></canvas>
-    </view>
-  </block>
+<view class="relative w-full h-full" id="cs-box-{{uid}}">
+  <!-- 内容尺寸锚点：不可见、不接收事件；bodyBox 从这里量 -->
+  <view class="absolute left-1/2 top-1/2 w-[320rpx] h-[320rpx] pointer-events-none"
+        style="transform:translate(-50%,-50%)" id="cs-body-{{uid}}"></view>
+
   <canvas
-    wx:else
+    wx:if="{{!err}}"
     type="2d"
     id="cs-{{uid}}"
-    class="absolute top-0 right-0 bottom-0 left-0 {{run ? '' : 'pointer-events-none'}}"
+    class="absolute top-0 right-0 bottom-0 left-0 w-full h-full {{run ? '' : 'pointer-events-none'}}"
   ></canvas>
   <view wx:if="{{err}}" class="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center px-[16rpx] text-center text-24rpx text-error leading-[1.4]">{{err}}</view>
 </view>

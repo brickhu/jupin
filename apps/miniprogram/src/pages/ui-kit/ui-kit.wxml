@@ -200,7 +200,9 @@
     <view class="text-22rpx text-page-on/50 mb-[16rpx] text-center leading-[1.5]">
       只画一帧落定画面；用来区分「canvas 本身」与「弹层里的原生组件」
     </view>
-    <canvas-stage run="{{false}}" bleed="{{false}}" scene="flame" />
+    <view class="w-[320rpx] h-[320rpx]">
+      <canvas-stage run="{{false}}" bleed="{{false}}" scene="flame" />
+    </view>
   </view>
 
   <!--

@@ -154,7 +154,10 @@ describe('flow-modal 组件源码守门', () => {
 
   it('⭐ 图区几何上就停在标题上方：overflow-hidden + 底边抬 16rpx', () => {
     expect(WXML).toContain('overflow-hidden')
-    expect(WXML).toContain('h-[50vh]')
+    expect(WXML).toContain('bottom-[50vh]')
+    expect(WXML).toContain('w-[100vw]')
+    expect(WXML).toContain('max-w-[50vh]')
+    expect(WXML).toContain('max-h-[50vh]')
     expect(WXML).toContain('top-[50vh]')
   })
 

@@ -183,17 +183,19 @@ describe('canvas-stage 源码守门', () => {
     expect(TS).toContain("'#cs-' + uid")
   })
 
-  it('⭐ 画布容器 = 50vw×50vh，底边贴中线，图案在容器正中', () => {
+  it('⭐ 画布铺满父容器；尺寸/位置由 flow-modal 的正方形决定', () => {
     expect(TS).toContain('bodyBox')
     expect(TS).toContain('bleed')
-    /** 用户 2026-12-14：容器就是上半屏 50vw×50vh，底边贴中线 */
-    expect(WXML).toContain('width:50vw;height:50vh')
-    expect(WXML).toContain('absolute bottom-0 left-1/2')
-    expect(WXML).toContain('overflow:hidden')
-    expect(WXML).toContain('max-width:50vw')
-    expect(WXML).toContain('max-height:50vh')
-    /** 原生 canvas 填满裁剪盒，不再自己 absolute + bottom */
+    /** 组件只负责铺满 + 320rpx 内容锚点 */
     expect(WXML).toContain('w-full h-full')
+    expect(WXML).toContain('cs-body-')
+    expect(TS).toContain("'#cs-body-' + uid")
+    /** flow-modal 决定正方形：100vw × 100vw，cap 50vh，底边贴中线 */
+    expect(FLOW_WXML).toContain('w-[100vw]')
+    expect(FLOW_WXML).toContain('max-w-[50vh]')
+    expect(FLOW_WXML).toContain('max-h-[50vh]')
+    expect(FLOW_WXML).toContain('bottom-[50vh]')
+    expect(FLOW_WXML).toContain('overflow-hidden')
   })
 })
 

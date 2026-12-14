@@ -4,7 +4,8 @@
  * 一个组件、一个场景名：
  *   · `scene`：`scenes.ts` 里的场景（绘制 + 音效 + 时长都在那段代码里）
  *   · `run`：弹层是否在展示；false 时停 rAF，只画一帧落定图（省电，不做后台动画）
- *   · `bleed`：画布是否做成 100vw 光场（true）还是 320rpx 图区（ui-kit 静态预览用）
+ *   · `bleed`：只影响 **dpr 上限**（flow-modal 的 100vw 画布用 2，ui-kit 的 320rpx 预览用 3）；
+ *     画布尺寸/位置完全由使用方给，组件只铺满父容器
  *
  * ⚠️ 只在小程序 Canvas 2D（type="2d"）下工作：基础库 ≥ 2.9.0 才支持同层渲染，
  *    本项目 libVersion 3.18.2。真机要复测两件事：
@@ -123,7 +124,7 @@ Component({
         return
       }
       this.createSelectorQuery()
-        .select('#cs-box-' + uid)
+        .select('#cs-body-' + uid)
         .boundingClientRect()
         .select('#cs-' + uid)
         .fields({ node: true, size: true })
@@ -157,7 +158,7 @@ Component({
           p.ctx = ctx
           p.w = info.width
           p.h = info.height
-          /** 主体按图区盒子（320rpx）画，不跟着 100vw 画布放大 */
+          /** 主体按 320rpx 内容锚点画，不跟着 100vw 画布放大 */
           p.bodyBox = Math.min(box?.width || info.width, box?.height || info.height)
           canvas.width = Math.round(info.width * dpr)
           canvas.height = Math.round(info.height * dpr)
