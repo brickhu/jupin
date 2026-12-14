@@ -14,6 +14,8 @@ import {
   type ArticleLevel,
   type StudyTip,
   type WeakPoint,
+  type DictExample,
+  type DictVariant,
 } from '@jushuo/shared'
 
 /**
@@ -1344,4 +1346,126 @@ export const energyLedger = mysqlTable('energy_ledger', {
 }, (t) => [
   uniqueIndex('energy_ledger_idem_idx').on(t.reason, t.refType, t.refId, t.userId),
   index('energy_ledger_user_idx').on(t.userId, t.createdAt),
+])
+
+/* ------------------------------------------------------------------ */
+/* ⭐ 生词本与词典（prd §7.12）                                         */
+/* ------------------------------------------------------------------ */
+
+/**
+ * ⭐⭐ **词典词条** —— 全站共用的**词级缓存**，不是"用户查词流水"。
+ *
+ * 取数顺序（唯一实现见 services/dict.ts）：
+ *   ① 这张表命中 ⇒ 直接返回（同一个词第二次查**不发外网**）；
+ *   ② 未命中 ⇒ 拉有道 `dict.youdao.com/jsonapi` → 解析 → upsert 到这里 → 返回；
+ *   ③ 有道拿不到 ⇒ 用这句正文 `articles.words[]` 的 `ipa + meaning` 兜底，
+ *      标 `source=article`，**不写这张表**（下次还会重试有道）。
+ *
+ * ⚠️ 只存**解析后的展示字段**，不存原始 JSON：原始响应 30–200KB/词，
+ *    存下来既没必要也放不下（这张表是"大家查过的词都会留一份"）。
+ * ⚠️ 词典数据有版权边界：只存展示所需字段、标注来源；要下架某条直接删行即可。
+ * ⚠️ `word` 是小写清洗后的词形（见 shared/vocab.ts 的 cleanVocabWord）——
+ *    与 `vocab_words.word` 同一个口径，否则"查过"和"加过"会对不上。
+ */
+export const dictEntries = mysqlTable('dict_entries', {
+  word: varchar('word', { length: 64 }).primaryKey(),
+  /** 词典归并后的原形（seashells → seashell）；查不到原形时等于 word */
+  headword: varchar('headword', { length: 64 }).notNull(),
+  /** 英美音标（不带斜杠；词典不给就是空串） */
+  phoneticUs: varchar('phonetic_us', { length: 64 }).notNull().default(''),
+  phoneticUk: varchar('phonetic_uk', { length: 64 }).notNull().default(''),
+  /** 全部义项（已按「；」拆条） */
+  senses: json('senses').$type<string[]>().notNull(),
+  /** 变体：复数 / 比较级 / 过去式…（有则存，多数词没有） */
+  variants: json('variants').$type<DictVariant[]>().notNull(),
+  /** 双语例句（最多 3 条） */
+  examples: json('examples').$type<DictExample[]>().notNull(),
+  /** 助记（谐音 / 词根；最多 2 条） */
+  mnemonics: json('mnemonics').$type<string[]>().notNull(),
+  /** AI 释义（已剥 HTML 的纯文本；词典没有就是空串） */
+  aiDefinition: text('ai_definition').notNull(),
+  /** youdao = 有道拉回来的；article = 正文词表兜底（兜底不写库，这里只作历史值） */
+  source: varchar('source', { length: 16 }).notNull().default('youdao'),
+  /** 抓取时刻 —— 也是"这条有多旧"的唯一判据（本期不过期，留作以后刷新用） */
+  fetchedAt: datetime('fetched_at', { mode: 'date', fsp: 3 }).notNull(),
+}, (t) => [
+  /** 按原形找同族词（"这个词家族还查过什么"）—— 生词本的干扰项也可能用到 */
+  index('dict_entries_headword_idx').on(t.headword),
+])
+
+/**
+ * ⭐⭐ **我的生词本**（一个用户一个词一行）。
+ *
+ * ⚠️ 只存**单词本身**，不存来源句子（用户 2026-12-14 定）：
+ *    复习卡回答的是"这个词是什么意思"，不是"它出自哪句"。
+ * ⚠️ `(user_id, word)` 唯一 ⇒ 重复加入是幂等的（与收藏同一个套路）。
+ * ⚠️ 记忆曲线只存**当前状态**；每次答题的流水在 `vocab_reviews`（可重算、可解释）。
+ */
+export const vocabWords = mysqlTable('vocab_words', {
+  id: int('id').autoincrement().primaryKey(),
+  userId: int('user_id').notNull().references(() => users.id),
+  /** 小写清洗后的词形（用户长按看到的形） */
+  word: varchar('word', { length: 64 }).notNull(),
+  /** 词典原形（复习卡背面显示；与 word 不同时两个都显示） */
+  headword: varchar('headword', { length: 64 }).notNull().default(''),
+  /** ⭐ SM-2 难度因子 ×100（250 = 2.5）：存整数避免浮点在库/端之间抖 */
+  ease: int('ease').notNull().default(250),
+  /** 当前间隔（天）；0 = 还没复习过 */
+  intervalDays: int('interval_days').notNull().default(0),
+  /** 连续答对次数（答错归零） */
+  repetitions: int('repetitions').notNull().default(0),
+  /** 累计答错次数（只增） */
+  lapses: int('lapses').notNull().default(0),
+  /** 下次复习的**精确时刻**（不是自然日）—— 加入时 = now，所以新词立刻可复习 */
+  dueAt: datetime('due_at', { mode: 'date', fsp: 3 }).notNull(),
+  lastReviewedAt: datetime('last_reviewed_at', { mode: 'date', fsp: 3 }),
+  /** 已掌握 = 不再进复习（用户手动标，不由算法自动判） */
+  mastered: boolean('mastered').notNull().default(false),
+  createdAt: datetime('created_at', { mode: 'date', fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+}, (t) => [
+  uniqueIndex('vocab_words_user_word_idx').on(t.userId, t.word),
+  /** 列表/复习都按「到期的排前面」查，这个索引兜住它 */
+  index('vocab_words_user_due_idx').on(t.userId, t.mastered, t.dueAt),
+])
+
+/**
+ * ⭐ **复习流水**（一次答题一行，只增不改）。
+ *
+ * ⚠️ 它是"记忆曲线怎么走过来的"的**证据**：间隔前后 / 质量分 / 用时 / 发了几块饼干。
+ *    当前状态在 `vocab_words`，两者不要互相推导 —— 流水能回答"为什么今天到期"。
+ * ⚠️ 删词时 `vocab_id` 级联删（用户的复习历史跟着词走）；`word` 留一份快照，
+ *    即使以后改了清洗规则也看得懂这条历史考的是哪个词。
+ */
+export const vocabReviews = mysqlTable('vocab_reviews', {
+  id: int('id').autoincrement().primaryKey(),
+  userId: int('user_id').notNull().references(() => users.id),
+  vocabId: int('vocab_id').notNull().references(() => vocabWords.id, { onDelete: 'cascade' }),
+  word: varchar('word', { length: 64 }).notNull(),
+  /**
+   * ⭐ **端侧生成的幂等键**（每张卡一个，重试复用同一个）。
+   *
+   * ⚠️ 为什么不是"5 秒内算重试"：那会把用户在 5 秒内对**同一个词**的第二次正常复习
+   *    也当成重试（标记已掌握又取消、然后立刻复习，实测踩到）。
+   *    重试的判据只能是"同一个动作 id" —— 与能量/饼干的 `ref_id` 同一套思路。
+   * ⚠️ 可空：老客户端不带它时服务端自己生成一个，只是那种请求不具备重试幂等性。
+   */
+  attemptId: varchar('attempt_id', { length: 64 }),
+  correct: boolean('correct').notNull(),
+  /** SM-2 质量分 0–5 */
+  quality: int('quality').notNull(),
+  /** 答题用时（毫秒；端侧没给就是 null） */
+  elapsedMs: int('elapsed_ms'),
+  /** 这次复习前后的间隔（天）—— 曲线可解释 */
+  intervalBefore: int('interval_before').notNull(),
+  intervalAfter: int('interval_after').notNull(),
+  /** 这次之后的难度因子 ×100 */
+  easeAfter: int('ease_after').notNull(),
+  /** 这次发了几块饼干（0 = 没发） */
+  reward: int('reward').notNull().default(0),
+  reviewedAt: datetime('reviewed_at', { mode: 'date', fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+}, (t) => [
+  /** ⭐ 同一张卡的重复提交只能落一行（幂等的底） */
+  uniqueIndex('vocab_reviews_attempt_idx').on(t.userId, t.attemptId),
+  index('vocab_reviews_user_time_idx').on(t.userId, t.reviewedAt),
+  index('vocab_reviews_vocab_idx').on(t.vocabId),
 ])

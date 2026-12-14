@@ -638,6 +638,20 @@
       "when": 1796879189672,
       "tag": "0091_thankful_power_pack",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "5",
+      "when": 1797224353847,
+      "tag": "0092_fair_shape",
+      "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "5",
+      "when": 1797224781489,
+      "tag": "0093_gorgeous_molly_hayes",
+      "breakpoints": true
     }
   ]
 }

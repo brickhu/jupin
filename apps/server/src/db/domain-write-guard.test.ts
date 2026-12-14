@@ -83,6 +83,10 @@ const P = {
   articleAudio: 'apps/server/src/services/article-audio.ts',
   /** ⭐ 句子封面（articles.cover）：只由 article-cover.ts 写 */
   articleCover: 'apps/server/src/services/article-cover.ts',
+  /** ⭐ 词典词条缓存（prd §7.12） */
+  dict: 'apps/server/src/services/dict.ts',
+  /** ⭐ 生词本 + 复习流水（prd §7.12） */
+  vocab: 'apps/server/src/services/vocab.ts',
 } as const
 
 interface TableRule {
@@ -106,6 +110,28 @@ const TABLE_OWNERS: Record<string, TableRule> = {
   favorites: {
     owners: [P.favorites, P.articleDelete],
     note: 'setFavorite；article-delete 在删句子时清掉引用',
+  },
+  /**
+   * ⭐ **词典词条缓存**：全站词级缓存（prd §7.12）。
+   * 唯一写入方是 lookupDictEntry —— 命中只读、未命中有道拉回来才写。
+   * ⚠️ 正文兜底（source=article）**不写这张表**，所以它只有一个写入方。
+   */
+  dict_entries: {
+    owners: [P.dict],
+    note: 'lookupDictEntry：词库未命中时有道拉取后 upsert',
+  },
+  /**
+   * ⭐ **生词本**：加入 / 移出 / 标掌握 / 复习推进都走 services/vocab.ts。
+   * ⚠️ 饼干不在这里写：`cookie_ledger` / `users.cookies` 仍归 services/cookies.ts。
+   */
+  vocab_words: {
+    owners: [P.vocab],
+    note: 'addVocabWord / removeVocabWord / setVocabMastered / reviewVocabWord',
+  },
+  /** ⭐ **复习流水**：只增不改，一次答题一行 */
+  vocab_reviews: {
+    owners: [P.vocab],
+    note: 'reviewVocabWord 每次插入一行',
   },
   /**
    * ⭐ **刷到/读过**：播放列表的个性化数据（曝光次数 / 复习间隔 / 成绩）。

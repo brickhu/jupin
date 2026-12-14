@@ -32,6 +32,15 @@ import type {
   StreakView,
   SubmissionAudioResponse,
   SubmissionStatusResponse,
+  DictLookupResponse,
+  VocabListResponse,
+  VocabSummaryResponse,
+  VocabStatusResponse,
+  VocabToggleResponse,
+  VocabRemoveResponse,
+  VocabMasterResponse,
+  VocabReviewSessionResponse,
+  VocabReviewResult,
 } from '@jushuo/shared'
 
 import { BASE_URL, CLOUD_ENV_ID, CLOUD_SERVICE, ENV_VERSION, PLATFORM, SDK_VERSION, TARGET, TRANSPORT } from '../../config'
@@ -1188,6 +1197,94 @@ export function setFavorite(articleId: string, on: boolean): Promise<{ articleId
 /** ⭐ 我的收藏列表（按收藏时间倒序） */
 export function listFavorites(): Promise<FavoritesResponse> {
   return request<FavoritesResponse>('/api/user/favorites', { budgetMs: LAUNCH_BUDGET_MS })
+}
+
+/* ------------------------------------------------------------------ */
+/* ⭐ 词典与生词本（prd §7.12）                                        */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 查一个词（服务端查库 → 有道 → 写库；失败时可用 articleId 的正文兜底）。
+ *
+ * ⚠️ `entry: null` 是正常结果（词典里没这个词），不是错误 —— 调用方据此说人话。
+ * ⚠️ 它是**公开**接口：未加入也能查词（和看句子一样）。
+ */
+export function lookupDict(word: string, articleId?: string): Promise<DictLookupResponse> {
+  const q = articleId ? '?articleId=' + encodeURIComponent(articleId) : ''
+  return request<DictLookupResponse>('/api/dict/' + encodeURIComponent(word) + q, {
+    budgetMs: LAUNCH_BUDGET_MS,
+  })
+}
+
+/** 生词本汇总（用户面板红点只拉这个） */
+export function fetchVocabSummary(): Promise<VocabSummaryResponse> {
+  return request<VocabSummaryResponse>('/api/user/vocab/summary', { budgetMs: LAUNCH_BUDGET_MS })
+}
+
+/** 这个词在不在我的生词本里 */
+export function fetchVocabStatus(word: string): Promise<VocabStatusResponse> {
+  return request<VocabStatusResponse>(
+    '/api/user/vocab/status?word=' + encodeURIComponent(word),
+    { budgetMs: LAUNCH_BUDGET_MS },
+  )
+}
+
+/** 我的生词本（到期 → 以后到期 → 已掌握） */
+export function listVocab(): Promise<VocabListResponse> {
+  return request<VocabListResponse>('/api/user/vocab', { budgetMs: LAUNCH_BUDGET_MS })
+}
+
+/**
+ * 加入生词本（幂等）。
+ *
+ * ⚠️ `articleId` 只用于**查词兜底**（有道失败时从这句正文取音标 + 释义），
+ *    不会存进生词本 —— 生词本只存单词本身。
+ */
+export function addVocabWord(word: string, articleId?: string): Promise<VocabToggleResponse> {
+  return request<VocabToggleResponse>('/api/user/vocab', {
+    method: 'POST',
+    data: articleId ? { word, articleId } : { word },
+    budgetMs: LAUNCH_BUDGET_MS,
+  })
+}
+
+/** 移出生词本（幂等） */
+export function removeVocabWord(word: string): Promise<VocabRemoveResponse> {
+  return request<VocabRemoveResponse>('/api/user/vocab/' + encodeURIComponent(word), {
+    method: 'DELETE',
+    budgetMs: LAUNCH_BUDGET_MS,
+  })
+}
+
+/** 标记 / 取消「已掌握」 */
+export function setVocabMastered(word: string, mastered: boolean): Promise<VocabMasterResponse> {
+  return request<VocabMasterResponse>(
+    '/api/user/vocab/' + encodeURIComponent(word) + '/master',
+    { method: 'POST', data: { mastered }, budgetMs: LAUNCH_BUDGET_MS },
+  )
+}
+
+/** 取一次复习会话（due = 到期，发饼干；extra = 随便复习，不发） */
+export function fetchVocabReview(mode: 'due' | 'extra' = 'due'): Promise<VocabReviewSessionResponse> {
+  return request<VocabReviewSessionResponse>(
+    '/api/user/vocab/review?mode=' + encodeURIComponent(mode),
+    { budgetMs: LAUNCH_BUDGET_MS },
+  )
+}
+
+/** 提交一次复习答案（对错与饼干都由服务端判） */
+export function submitVocabReview(
+  word: string,
+  chosen: string,
+  elapsedMs: number,
+  mode: 'due' | 'extra',
+  /** ⭐ 幂等键：同一张卡的所有重试复用同一个值（重试不会重复推进曲线/发饼干） */
+  attemptId: string,
+): Promise<VocabReviewResult> {
+  return request<VocabReviewResult>(
+    '/api/user/vocab/' + encodeURIComponent(word) + '/review',
+    { method: 'POST', data: { chosen, elapsedMs, mode, attemptId }, budgetMs: LAUNCH_BUDGET_MS },
+  )
 }
 
 /** 「这一句的参与记录」查询参数（对应 `GET /api/articles/{id}/participations`） */

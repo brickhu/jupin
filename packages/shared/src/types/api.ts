@@ -1553,3 +1553,161 @@ export interface QuotaExhaustedError {
 /** 已经下线的错误码，留个说明免得看到旧代码发懵 */
 // export interface TooFrequentError { code: 'TOO_FREQUENT'; retryAfterSec: number }
 // export interface CooldownError { code: 'COOLDOWN'; nextFreeAt: string }
+
+/* ------------------------------------------------------------------ */
+/* ⭐ 词典（`GET /api/dict/:word`）与生词本（prd §7.12）                 */
+/* ------------------------------------------------------------------ */
+
+/** 英美音标（不带斜杠，词典原样） */
+export interface DictPhonetic {
+  us: string
+  uk: string
+}
+
+/** 词形变体：`复数 → opportunities` / `比较级 → more resilient` */
+export interface DictVariant {
+  name: string
+  value: string
+}
+
+/** 一条双语例句 */
+export interface DictExample {
+  en: string
+  zh: string
+}
+
+/**
+ * ⭐ **一个词的词典视图** —— 服务端已解析、端上直接渲染的形状。
+ *
+ * ⚠️ 它不是"有道响应的镜像"：只留展示需要的字段（原始响应 30–200KB/词，
+ *    存下来没有意义）。字段可能为空（词典不给）—— 空就是空，不补默认值。
+ */
+export interface DictEntryView {
+  /** 用户查的词（小写；屈折形按用户看到的形保存） */
+  word: string
+  /** 词典归并后的原形（`seashells` → `seashell`；查不到就是 word） */
+  headword: string
+  phonetic: DictPhonetic
+  /** 全部义项（已按「；」拆条） */
+  senses: string[]
+  variants: DictVariant[]
+  /** 双语例句（最多 3 条） */
+  examples: DictExample[]
+  /** 助记（谐音 / 词根，最多 2 条；词典没有就是空数组） */
+  mnemonics: string[]
+  /** AI 释义（纯文本；没有就是空串） */
+  aiDefinition: string
+  /** 来源：youdao = 有道；article = 用我们正文的词表兜底（不写词库） */
+  source: 'youdao' | 'article'
+  /** 抓取时间（ms） */
+  fetchedAt: number
+}
+
+/** 查词结果 —— `entry: null` 是"词典里没有"，不是失败 */
+export interface DictLookupResponse {
+  entry: DictEntryView | null
+}
+
+/** 生词本里的一行 */
+export interface VocabItem {
+  word: string
+  headword: string
+  phonetic: DictPhonetic
+  /** 第一条义项（列表只展示这一条；完整义项在词卡/复习卡里） */
+  meaning: string
+  mastered: boolean
+  /** 下次复习的精确时刻（ms） */
+  dueAt: number
+  intervalDays: number
+  repetitions: number
+  lapses: number
+  createdAt: number
+}
+
+export interface VocabListResponse {
+  items: VocabItem[]
+  total: number
+  /** 此刻已到期的词数 */
+  dueCount: number
+  masteredCount: number
+}
+
+/** 用户面板/生词本页顶部要的几个数（不拉整个列表） */
+export interface VocabSummaryResponse {
+  total: number
+  dueCount: number
+  masteredCount: number
+  /** 今天靠复习已经拿到多少饼干 */
+  todayEarned: number
+  /** 今天最多给多少个词的饼干 */
+  dailyCapWords: number
+  /** 每个到期词答对发多少饼干 */
+  rewardPerWord: number
+}
+
+/** 「这个词在不在我生词本里」 */
+export interface VocabStatusResponse {
+  word: string
+  added: boolean
+  mastered: boolean
+}
+
+/** 加入 / 移出 */
+export interface VocabToggleResponse {
+  word: string
+  added: boolean
+}
+
+export interface VocabRemoveResponse {
+  word: string
+  removed: boolean
+}
+
+export interface VocabMasterResponse {
+  word: string
+  mastered: boolean
+}
+
+/**
+ * 一张复习卡。
+ *
+ * ⚠️ 正面只给 `senses`（中文释义）与 `options`（4 个英文词），
+ *    `word` 是答案 —— 端侧**必须等用户选完再揭示**。
+ * ⚠️ 选项由服务端生成（不让端侧各挑各的），顺序已打乱。
+ */
+export interface VocabReviewCard {
+  word: string
+  headword: string
+  phonetic: DictPhonetic
+  senses: string[]
+  variants: DictVariant[]
+  examples: DictExample[]
+  mnemonics: string[]
+  /** 4 个英文词（含正确答案；池子不够时可能少于 4 个） */
+  options: string[]
+}
+
+export interface VocabReviewSessionResponse {
+  /** due = 到期复习（发饼干）；extra = 随便复习（不发） */
+  mode: 'due' | 'extra'
+  cards: VocabReviewCard[]
+  dueCount: number
+  todayEarned: number
+  dailyCapWords: number
+  rewardPerWord: number
+}
+
+/** 提交一次答题后的结果（服务端是正确答案与奖励的唯一权威） */
+export interface VocabReviewResult {
+  word: string
+  correct: boolean
+  /** 这次拿到的饼干（0 = 没发） */
+  reward: number
+  nextDueAt: number
+  intervalDays: number
+  ease: number
+  repetitions: number
+  lapses: number
+  /** 答完这一题后还剩多少到期词（结算页/进度用） */
+  dueRemaining: number
+}

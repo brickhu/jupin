@@ -20,6 +20,7 @@ import { mediaRoutes } from './routes/media'
 import { cronRoutes } from './routes/cron'
 import { challengeRoutes, profileRoutes } from './routes/public'
 import { favoritesRoutes, favoritedRoutes } from './routes/favorites'
+import { dictRoutes } from './routes/dict'
 import { articleRoutes } from './routes/article'
 import { statsRoutes } from './routes/stats'
 import { tagsRoutes } from './routes/tags'
@@ -282,6 +283,11 @@ app.route('/api/users', usersRoutes)
  */
 // ⭐ 我的收藏：收/取消一个句子 + 列表（挂在 /api/user/* 下 ⇒ 自动受鉴权保护）
 app.route('/api/user/favorites', favoritesRoutes)
+/**
+ * ⭐ **词典**（公开）：先查我们的词库，未命中再拉有道并写库。
+ * ⚠️ 它不在 `/api/user/*` 下 —— 查词和看句子一样是只读内容，未加入也能用。
+ */
+app.route('/api/dict', dictRoutes)
 /**
  * ⭐ **"这一句我收藏了吗"**（`GET /api/user/favorited?articleId=`）—— 独立一条查询。
  *

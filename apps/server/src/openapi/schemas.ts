@@ -54,6 +54,21 @@ import type {
   UserSummary,
   VirtualPayData,
   WordScore,
+  DictEntryView,
+  DictLookupResponse,
+  DictPhonetic,
+  DictVariant,
+  DictExample,
+  VocabItem,
+  VocabListResponse,
+  VocabSummaryResponse,
+  VocabStatusResponse,
+  VocabToggleResponse,
+  VocabRemoveResponse,
+  VocabMasterResponse,
+  VocabReviewCard,
+  VocabReviewSessionResponse,
+  VocabReviewResult,
 } from '@jushuo/shared'
 
 /**
@@ -1225,6 +1240,139 @@ export const PublicProfileResponseSchema = okEnvelope(
     .openapi('PublicProfileResponse'),
 )
 
+/* ---------- ⭐ 词典与生词本（prd §7.12） ---------- */
+
+export const DictPhoneticSchema = z
+  .object({ us: z.string(), uk: z.string() })
+  .openapi('DictPhonetic')
+
+export const DictVariantSchema = z
+  .object({ name: z.string(), value: z.string() })
+  .openapi('DictVariant')
+
+export const DictExampleSchema = z
+  .object({ en: z.string(), zh: z.string() })
+  .openapi('DictExample')
+
+export const DictEntrySchema = z
+  .object({
+    word: z.string(),
+    headword: z.string(),
+    phonetic: DictPhoneticSchema,
+    senses: z.array(z.string()),
+    variants: z.array(DictVariantSchema),
+    examples: z.array(DictExampleSchema),
+    mnemonics: z.array(z.string()),
+    aiDefinition: z.string(),
+    source: z.enum(['youdao', 'article']),
+    fetchedAt: z.number().int(),
+  })
+  .openapi('DictEntry')
+
+/** 查词结果：`entry: null` = 词典里没有（不是失败） */
+export const DictLookupResponseSchema = okEnvelope(
+  z.object({ entry: DictEntrySchema.nullable() }).openapi('DictLookupResponse'),
+)
+
+export const VocabItemSchema = z
+  .object({
+    word: z.string(),
+    headword: z.string(),
+    phonetic: DictPhoneticSchema,
+    meaning: z.string(),
+    mastered: z.boolean(),
+    dueAt: z.number().int(),
+    intervalDays: z.number().int(),
+    repetitions: z.number().int(),
+    lapses: z.number().int(),
+    createdAt: z.number().int(),
+  })
+  .openapi('VocabItem')
+
+export const VocabListResponseSchema = okEnvelope(
+  z
+    .object({
+      items: z.array(VocabItemSchema),
+      total: z.number().int(),
+      dueCount: z.number().int(),
+      masteredCount: z.number().int(),
+    })
+    .openapi('VocabListResponse'),
+)
+
+export const VocabSummaryResponseSchema = okEnvelope(
+  z
+    .object({
+      total: z.number().int(),
+      dueCount: z.number().int(),
+      masteredCount: z.number().int(),
+      todayEarned: z.number().int(),
+      dailyCapWords: z.number().int(),
+      rewardPerWord: z.number().int(),
+    })
+    .openapi('VocabSummaryResponse'),
+)
+
+export const VocabStatusResponseSchema = okEnvelope(
+  z
+    .object({ word: z.string(), added: z.boolean(), mastered: z.boolean() })
+    .openapi('VocabStatusResponse'),
+)
+
+export const VocabToggleResponseSchema = okEnvelope(
+  z.object({ word: z.string(), added: z.boolean() }).openapi('VocabToggleResponse'),
+)
+
+export const VocabRemoveResponseSchema = okEnvelope(
+  z.object({ word: z.string(), removed: z.boolean() }).openapi('VocabRemoveResponse'),
+)
+
+export const VocabMasterResponseSchema = okEnvelope(
+  z.object({ word: z.string(), mastered: z.boolean() }).openapi('VocabMasterResponse'),
+)
+
+export const VocabReviewCardSchema = z
+  .object({
+    word: z.string(),
+    headword: z.string(),
+    phonetic: DictPhoneticSchema,
+    senses: z.array(z.string()),
+    variants: z.array(DictVariantSchema),
+    examples: z.array(DictExampleSchema),
+    mnemonics: z.array(z.string()),
+    options: z.array(z.string()),
+  })
+  .openapi('VocabReviewCard')
+
+export const VocabReviewSessionResponseSchema = okEnvelope(
+  z
+    .object({
+      mode: z.enum(['due', 'extra']),
+      cards: z.array(VocabReviewCardSchema),
+      dueCount: z.number().int(),
+      todayEarned: z.number().int(),
+      dailyCapWords: z.number().int(),
+      rewardPerWord: z.number().int(),
+    })
+    .openapi('VocabReviewSessionResponse'),
+)
+
+export const VocabReviewResultSchema = okEnvelope(
+  z
+    .object({
+      word: z.string(),
+      correct: z.boolean(),
+      reward: z.number().int(),
+      nextDueAt: z.number().int(),
+      intervalDays: z.number().int(),
+      ease: z.number(),
+      repetitions: z.number().int(),
+      lapses: z.number().int(),
+      dueRemaining: z.number().int(),
+    })
+    .openapi('VocabReviewResult'),
+)
+
 /* ---------- ⭐ 与共享 TS 类型的双向比对（漂移在这里报错） ---------- */
 
 /**
@@ -1420,3 +1568,45 @@ export const EventReportResponseSchema = okEnvelope(z.object({ recorded: z.numbe
 
 /** ⭐ 上报刷到/读完的响应（只回写入条数，不回内容） */
 export const ViewReportResponseSchema = okEnvelope(z.object({ recorded: z.number() }))
+
+/* ---------- ⭐ 词典 / 生词本的契约比对 ---------- */
+
+type _DictPhoneticParity = Equal<z.infer<typeof DictPhoneticSchema>, DictPhonetic>
+type _DictVariantParity = Equal<z.infer<typeof DictVariantSchema>, DictVariant>
+type _DictExampleParity = Equal<z.infer<typeof DictExampleSchema>, DictExample>
+type _DictEntryParity = Equal<z.infer<typeof DictEntrySchema>, DictEntryView>
+type _DictLookupParity = Equal<
+  z.infer<typeof DictLookupResponseSchema>['data'],
+  DictLookupResponse
+>
+type _VocabItemParity = Equal<z.infer<typeof VocabItemSchema>, VocabItem>
+type _VocabListParity = Equal<z.infer<typeof VocabListResponseSchema>['data'], VocabListResponse>
+type _VocabSummaryParity = Equal<
+  z.infer<typeof VocabSummaryResponseSchema>['data'],
+  VocabSummaryResponse
+>
+type _VocabStatusParity = Equal<
+  z.infer<typeof VocabStatusResponseSchema>['data'],
+  VocabStatusResponse
+>
+type _VocabToggleParity = Equal<
+  z.infer<typeof VocabToggleResponseSchema>['data'],
+  VocabToggleResponse
+>
+type _VocabRemoveParity = Equal<
+  z.infer<typeof VocabRemoveResponseSchema>['data'],
+  VocabRemoveResponse
+>
+type _VocabMasterParity = Equal<
+  z.infer<typeof VocabMasterResponseSchema>['data'],
+  VocabMasterResponse
+>
+type _VocabCardParity = Equal<z.infer<typeof VocabReviewCardSchema>, VocabReviewCard>
+type _VocabSessionParity = Equal<
+  z.infer<typeof VocabReviewSessionResponseSchema>['data'],
+  VocabReviewSessionResponse
+>
+type _VocabReviewResultParity = Equal<
+  z.infer<typeof VocabReviewResultSchema>['data'],
+  VocabReviewResult
+>
