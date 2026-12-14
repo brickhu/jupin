@@ -7,8 +7,8 @@
  * 用 WebGL 的挤压圆饼（上半扁球 + 下半扁球）与噪声巧克力豆来呈现 3D 感，
  * 配合同一套棚灯 + 环境光的 PBR 材质、真投影与底部柔边地面投影。
  *
- * 动画：0–0.55s 从中心 backOut 放大（0.14→1，整体 0.6 缩）；0.55s 后绕 Y 轴自转
- * （1.05 rad/s，0.35s 内加速），**不上下晃动**。周围一圈绿色彩色圆点从 ~0.3s 起错峰闪烁。
+ * 动画：0–0.55s 从中心 backOut 放大（0.14→1，整体 0.7 缩）；0.55s 后绕 Y 轴自转
+ * （1.05 rad/s，0.35s 内加速），**不上下晃动**。周围一圈红黄蓝圆点从 ~0.3s 起错峰闪烁。
  * 0ms 的场内音效由 stage 用 `canvasSceneOf('cookie').sounds` 播（220ms 落桌声）。
  */
 import * as THREE from '../../lib/vendor/three-bundle'
@@ -19,7 +19,7 @@ export const COOKIE3D_VIEW = 349
 export const COOKIE3D_POP_END = 0.55
 export const COOKIE3D_SPIN_SPEED = 1.05
 export const COOKIE3D_SPIN_RAMP = 0.35
-export const COOKIE3D_ART_SCALE = 0.6
+export const COOKIE3D_ART_SCALE = 0.7
 export const COOKIE3D_SHADOW_OPACITY = 0.34
 
 /** 参考图轮廓的 96 个极径（已按世界尺度换算，y 向上；平滑过两轮） */
@@ -48,20 +48,20 @@ const COOKIE_CHIPS = [
   { x: -130.5, y: 201.6, rx: 31.8, ry: 29.0 },
 ]
 
-/** 周围一圈绿色圆点：色彩在黄绿→薄荷→翠绿之间，位置避开正面饼干本体 */
-const GREEN_DOTS = [
-  { x: -306, y: 108, r: 15, color: '#8DE83F', phase: 0.2, period: 1.05, appearAt: 0.28 },
-  { x: -250, y: 248, r: 8, color: '#28DDA7', phase: 1.2, period: 0.92, appearAt: 0.36 },
-  { x: -92, y: 318, r: 10, color: '#C8F446', phase: 2.1, period: 1.16, appearAt: 0.3 },
-  { x: 112, y: 315, r: 13, color: '#3EDD80', phase: 0.7, period: 1.0, appearAt: 0.33 },
-  { x: 278, y: 232, r: 7, color: '#24D6B1', phase: 1.7, period: 0.86, appearAt: 0.42 },
-  { x: 318, y: 82, r: 10, color: '#A5F24A', phase: 0.4, period: 1.12, appearAt: 0.38 },
-  { x: 305, y: -116, r: 14, color: '#28D9A2', phase: 2.4, period: 1.04, appearAt: 0.31 },
-  { x: 238, y: -262, r: 8, color: '#B5F447', phase: 1.0, period: 0.9, appearAt: 0.46 },
-  { x: 64, y: -322, r: 11, color: '#56E16D', phase: 1.5, period: 1.08, appearAt: 0.35 },
-  { x: -128, y: -315, r: 9, color: '#2AE1A2', phase: 0.9, period: 0.95, appearAt: 0.43 },
-  { x: -278, y: -206, r: 12, color: '#8CEB50', phase: 2.0, period: 1.1, appearAt: 0.33 },
-  { x: -318, y: -58, r: 7, color: '#3FDB8A', phase: 0.0, period: 0.84, appearAt: 0.5 },
+/** 周围一圈红黄蓝圆点（坐标相对上一版向中心收近 20%，避免 0.7 饼干+彩点离得太远） */
+const COLOR_DOTS = [
+  { x: -244.8, y: 86.4, r: 15, color: '#FF4D4F', phase: 0.2, period: 1.05, appearAt: 0.28 },
+  { x: -200, y: 198.4, r: 8, color: '#FFD43B', phase: 1.2, period: 0.92, appearAt: 0.36 },
+  { x: -73.6, y: 254.4, r: 10, color: '#3D7CFF', phase: 2.1, period: 1.16, appearAt: 0.3 },
+  { x: 89.6, y: 252, r: 13, color: '#FF4D4F', phase: 0.7, period: 1.0, appearAt: 0.33 },
+  { x: 222.4, y: 185.6, r: 7, color: '#FFD43B', phase: 1.7, period: 0.86, appearAt: 0.42 },
+  { x: 254.4, y: 65.6, r: 10, color: '#3D7CFF', phase: 0.4, period: 1.12, appearAt: 0.38 },
+  { x: 244, y: -92.8, r: 14, color: '#FF4D4F', phase: 2.4, period: 1.04, appearAt: 0.31 },
+  { x: 190.4, y: -209.6, r: 8, color: '#FFD43B', phase: 1.0, period: 0.9, appearAt: 0.46 },
+  { x: 51.2, y: -257.6, r: 11, color: '#3D7CFF', phase: 1.5, period: 1.08, appearAt: 0.35 },
+  { x: -102.4, y: -252, r: 9, color: '#FF4D4F', phase: 0.9, period: 0.95, appearAt: 0.43 },
+  { x: -222.4, y: -164.8, r: 12, color: '#FFD43B', phase: 2.0, period: 1.1, appearAt: 0.33 },
+  { x: -254.4, y: -46.4, r: 7, color: '#3D7CFF', phase: 0.0, period: 0.84, appearAt: 0.5 },
 ]
 
 const H = 54
@@ -280,9 +280,9 @@ export function createCookie3DScene(canvas: any, gl: any, width: number, height:
   groundShadow.renderOrder = -10
   scene.add(groundShadow)
 
-  /** 周围一圈绿色圆点：不参与光照，用纯色 + 透明度 / 缩放闪 */
+  /** 周围一圈红黄蓝圆点：不参与光照，用纯色 + 透明度 / 缩放闪 */
   const dotGeo = new THREE.CircleGeometry(1, 24)
-  const dotMeshes = GREEN_DOTS.map((d) => {
+  const dotMeshes = COLOR_DOTS.map((d) => {
     const mat = new THREE.MeshBasicMaterial({ color: d.color, transparent: true, depthTest: false, depthWrite: false, toneMapped: false })
     const mesh = new THREE.Mesh(dotGeo, mat)
     mesh.position.set(d.x, d.y, 320)

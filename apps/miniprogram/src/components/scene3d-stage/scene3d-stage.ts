@@ -17,6 +17,9 @@ import { createCookie3DScene, type Cookie3DScene } from './cookie3d-model'
 
 let uidSeq = 0
 
+/** flow-modal 从底部滑入的时长（WXML 的 duration-[280ms]）；首次出场等它到位再开 rAF，饼干才不会先在页面底部闪一下 */
+const ENTER_SETTLE_MS = 280
+
 type Scene3DView = Trophy3DScene | Cookie3DScene
 
 interface Internals {
@@ -39,6 +42,8 @@ interface Internals {
   /** 每次 start 的代次 */
   startSeq: number
   frameWatchdog: ReturnType<typeof setTimeout> | null
+  enterTimer: ReturnType<typeof setTimeout> | null
+  entered: boolean
 }
 
 const priv = (ctx: unknown): Internals => {
@@ -57,6 +62,8 @@ const priv = (ctx: unknown): Internals => {
   if (p.lastFrameAt === undefined) p.lastFrameAt = 0
   if (p.startSeq === undefined) p.startSeq = 0
   if (p.frameWatchdog === undefined) p.frameWatchdog = null
+  if (p.enterTimer === undefined) p.enterTimer = null
+  if (p.entered === undefined) p.entered = false
   return p
 }
 
@@ -76,7 +83,7 @@ Component({
 
   observers: {
     run(v: boolean) {
-      if (v) this.start()
+      if (v) this.startAfterEnter()
       else this.stop()
     },
     /** cookie → trophy 的同一个舞台实例里换场景：旧视图丢掉，在同一 WebGL 上下文上重建 */
@@ -157,7 +164,7 @@ Component({
             p.height = height
             p.dpr = dpr
             if (!this.applyView()) return
-            if (this.data.run) this.start()
+            if (this.data.run) this.startAfterEnter()
             else this.drawSettled()
           } catch (e) {
             this.setData({ err: 'WebGL 绘制初始化失败' })
@@ -192,6 +199,18 @@ Component({
       }
     },
 
+    /** 首次播：等 flow-modal 280ms 滑入完成再开 rAF（否则饼干会在屏幕底部闪一下才到中间放大） */
+    startAfterEnter(): void {
+      const p = priv(this)
+      if (!p.view) return
+      if (p.entered) { this.start(); return }
+      if (p.enterTimer) clearTimeout(p.enterTimer)
+      p.enterTimer = setTimeout(() => {
+        p.enterTimer = null
+        if (this.data.run) this.start()
+      }, ENTER_SETTLE_MS)
+    },
+
     /** 同一舞台实例切 3D 场景（cookie ↔ trophy）：停旧循环、丢掉旧视图，上下文留着给新视图 */
     rebuildScene(): void {
       const p = priv(this)
@@ -208,6 +227,7 @@ Component({
       const p = priv(this)
       if (!p.canvas || !p.view || p.running) return
       p.running = true
+      p.entered = true
       p.startAt = Date.now()
       p.lastFrameAt = 0
       const seq = ++p.startSeq
@@ -264,6 +284,10 @@ Component({
       const p = priv(this)
       p.running = false
       p.startSeq++
+      if (p.enterTimer) {
+        clearTimeout(p.enterTimer)
+        p.enterTimer = null
+      }
       if (p.frameWatchdog) {
         clearTimeout(p.frameWatchdog)
         p.frameWatchdog = null

@@ -45,6 +45,9 @@ describe('scene3d-stage · flow-modal 的 WebGL 3D 舞台', () => {
     expect(MODEL).toContain('forceContextLoss')
     expect(COOKIE_MODEL).toContain('forceContextLoss')
     expect(TS).toContain('rebuildScene()')
+    expect(TS).toContain('startAfterEnter()')
+    expect(TS).toContain('ENTER_SETTLE_MS = 280')
+    expect(TS).toContain('enterTimer')
     expect(TS).toContain('scene() {')
   })
 
@@ -74,10 +77,13 @@ describe('scene3d-stage · flow-modal 的 WebGL 3D 舞台', () => {
     expect(MODEL).not.toMatch(/BOB_AMP|bob\b/)
   })
 
-  it('⭐ 饼干 3D：参考图轮廓 / 正反面巧克力豆 / 绿色圆点 / 投影 / 自转不上下晃', () => {
+  it('⭐ 饼干 3D：参考图轮廓 / 正反面巧克力豆 / 红黄蓝圆点 / 投影 / 自转不上下晃', () => {
     expect(COOKIE_MODEL).toContain('COOKIE_OUTLINE')
     expect(COOKIE_MODEL).toContain('COOKIE_CHIPS')
-    expect(COOKIE_MODEL).toContain('GREEN_DOTS')
+    expect(COOKIE_MODEL).toContain('COLOR_DOTS')
+    expect(COOKIE_MODEL).toContain("color: '#FF4D4F'")
+    expect(COOKIE_MODEL).toContain("color: '#FFD43B'")
+    expect(COOKIE_MODEL).toContain("color: '#3D7CFF'")
     expect(COOKIE_MODEL).toContain('makeChipGeometry')
     expect(COOKIE_MODEL).toContain('for (let i = 0; i < COOKIE_CHIPS.length; i++) addChip(COOKIE_CHIPS[i], 1, i)')
     expect(COOKIE_MODEL).toContain('addChip({ x: bx, y: by, rx: back.rx, ry: back.ry }, -1, i + 3)')
@@ -85,7 +91,7 @@ describe('scene3d-stage · flow-modal 的 WebGL 3D 舞台', () => {
     expect(COOKIE_MODEL).toContain('new THREE.CircleGeometry(1, 24)')
     expect(COOKIE_MODEL).toContain('mat.opacity =')
     expect(COOKIE_MODEL).toContain('COOKIE3D_POP_END = 0.55')
-    expect(COOKIE_MODEL).toContain('COOKIE3D_ART_SCALE = 0.6')
+    expect(COOKIE_MODEL).toContain('COOKIE3D_ART_SCALE = 0.7')
     expect(COOKIE_MODEL).toContain('const shadowScale = COOKIE3D_ART_SCALE / 0.95')
     expect(COOKIE_MODEL).toContain('cookie.rotation.y =')
     expect(COOKIE_MODEL).not.toMatch(/bob\b/)
