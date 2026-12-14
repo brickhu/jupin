@@ -44,7 +44,10 @@ describe('词典查看组件', () => {
     expect(TS).toContain('removeVocabWord')
   })
 
-  it('发音按钮：ghost + <sound>，播放中 accent 闪烁', () => {
+  it('发音按钮：ghost + <sound>，size=lg，与「美」间距 0，播放中 accent 闪烁', () => {
+    expect(WXML).toContain('size="lg"')
+    expect(WXML).not.toContain('ml-sm {{speaking')
+    expect(WXML).toContain('text-lg')
     expect(JSON_SRC.usingComponents['ui-button']).toBe('/components/ui-button/ui-button')
     expect(WXML).toContain('local:sound')
     expect(WXML).toContain('variant="ghost"')
@@ -74,11 +77,11 @@ describe('词典查看组件', () => {
     expect(WXML).not.toContain('w-[72rpx]')
   })
 
-  it('字号只用三档：标题 60 / 正文 28（text-sm）/ 辅助 24（text-xs）', () => {
+  it('字号只用三档：标题 36（text-lg）/ 正文 28（text-sm）/ 辅助 24（text-xs）', () => {
     expect(WXML).not.toContain('text-[22rpx]')
     expect(WXML).not.toContain('text-[26rpx]')
     expect(WXML).not.toContain('text-[28rpx]')
-    expect(WXML).toContain('text-[length:60rpx]')
+    expect(WXML).toContain('text-lg')
     expect(WXML).toContain('text-sm')
     expect(WXML).toContain('text-xs')
   })
