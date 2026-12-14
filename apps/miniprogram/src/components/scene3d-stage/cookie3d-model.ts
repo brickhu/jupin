@@ -5,7 +5,7 @@
  * 参考用户 2026-12-15 的饼干图片：一圈略不规则的烤饼轮廓、暖金棕色的厚软饼身、
  * 表面嵌 10 颗深棕巧克力豆。轮廓按参考图取样（96 点），正面 / 背面各有一组巧克力豆。
  * 用 WebGL 的挤压圆饼（上半扁球 + 下半扁球）与噪声巧克力豆来呈现 3D 感，
- * 配合同一套棚灯 + 环境光的 PBR 材质、真投影与底部柔边地面投影。
+ * 配合同一套棚灯 + 环境光的 PBR 材质、表面自阴影与真实的方向光地面投影。
  *
  * 动画：0–0.55s 从中心 backOut 放大（0.14→1，整体 0.85 缩）；0.55s 后绕 Y 轴自转
  * （1.05 rad/s，0.35s 内加速），**不上下晃动**。周围一圈红黄蓝圆点从 ~0.3s 起错峰闪烁。
@@ -268,19 +268,16 @@ export function createCookie3DScene(canvas: any, gl: any, width: number, height:
     addChip({ x: bx, y: by, rx: back.rx, ry: back.ry }, -1, i + 3)
   }
 
-  /** 底部柔边地面投影：屏幕对齐的一片渐隐椭圆（不需要光照） */
-  const shadowMat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, depthTest: false,
-    uniforms: { uOpacity: { value: COOKIE3D_SHADOW_OPACITY } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform float uOpacity; varying vec2 vUv; void main(){ float d = length((vUv - 0.5) * 2.0); if (d >= 1.0) discard; float a = pow(1.0 - d, 1.5) * uOpacity; gl_FragColor = vec4(0.0, 0.0, 0.0, a); }',
-  })
-  /** 投影按当前饼干尺寸同比收小并贴到饼干下沿（基准是 0.95 时代的位置） */
-  const shadowScale = COOKIE3D_ART_SCALE / 0.95
-  const groundShadow = new THREE.Mesh(new THREE.PlaneGeometry(300, 50), shadowMat)
-  groundShadow.position.set(0, -286 * shadowScale, -300 * shadowScale)
-  groundShadow.renderOrder = -10
-  scene.add(groundShadow)
+  /**
+   * 真实 3D 投影：一块只显示阴影的 ShadowMaterial 承接面，贴在饼干后方的 z=-120。
+   * 饼干本体 + 正反面巧克力豆在 key 光下实时投射（旋转时影子形状跟着变，缩放 / 退场 тоже），
+   * 不再是预先画好、与饼干无关的椭圆。
+   */
+  const shadowMat = new THREE.ShadowMaterial({ opacity: COOKIE3D_SHADOW_OPACITY })
+  const shadowGround = new THREE.Mesh(new THREE.PlaneGeometry(760, 760), shadowMat)
+  shadowGround.position.set(0, 0, -120)
+  shadowGround.receiveShadow = true
+  scene.add(shadowGround)
 
   /** 周围一圈红黄蓝圆点：不参与光照，用纯色 + 透明度 / 缩放闪 */
   const dotGeo = new THREE.CircleGeometry(1, 24)
@@ -307,8 +304,6 @@ export function createCookie3DScene(canvas: any, gl: any, width: number, height:
     cookie.rotation.y = spinAge < COOKIE3D_SPIN_RAMP
       ? (0.5 * COOKIE3D_SPIN_SPEED * spinAge * spinAge) / COOKIE3D_SPIN_RAMP
       : COOKIE3D_SPIN_SPEED * (spinAge - COOKIE3D_SPIN_RAMP / 2)
-    groundShadow.scale.setScalar(Math.max(0.01, popped * shadowScale))
-    shadowMat.uniforms.uOpacity.value = COOKIE3D_SHADOW_OPACITY * popped
     for (const { d, mesh, mat } of dotMeshes) {
       const local = t - d.appearAt
       if (local < 0) { mesh.visible = false; continue }
