@@ -49,20 +49,6 @@
   · **真机报「暂时不能生成」（2026-12-14）**：dev 云还是 16:37 的构建（早于路由提交 17:39），
     `GET /api/article/<id>/wxacode` 回 text/plain 404；客户端拿不到信封 ⇒ 弹「请求失败」。
     **不是卡片逻辑的问题**；已给「请求失败」也补上「请先部署 dev 后端」的提示。待部署后复验。
-- [ ] **B172** **生词复习饼干改按正确率（单场上限 100），不再按词数**
-  （用户 2026-12-14：按单词数量发，用户可以无限加词刷饼干；一次复习最多 100，
-   `100 × 正确率`，取整）
-  · 删除「每个到期词 2🍪 / 每日 20 词 / 同词同日只算一次 / 只算今天」旧规则；
-  · `shared/vocab.ts`：`VOCAB_REVIEW_REWARD_MAX=100`，`planVocabReward({correctWords,totalWords})`
-    = `floor(100 × correct / total)`；0 题 / 全错 → 0；正确数超总数按总数封顶；
-  · `settleVocabReviewSession`：本场流水按正确率算；`was_due` 全 false（随便复习）→ 0；
-    账本幂等仍按 sessionId（重复返回同一金额）；不再写 per-word `reward`；
-  · `todayEarned` 改从 `cookie_ledger`（reason=vocab_review_session）汇总当天；
-  · 类型/OpenAPI：去掉 `rewardedWords/dailyCapWords/rewardPerWord`，加 `maxReward=100`；
-  · prd §7.12 与 shared 单测更新。
-  **做完的标志**：全对 20 词 = 100；4 对 1 = 25；把单词加到 100 个也不会按词数加钱；
-  extra 仍 0；typecheck / test / build / check:docs 绿。
-
 - [ ] **B147** **分享改为直接调 wx.showShareImageMenu（不再自绘弹层）+ 语音默认不公开 + 真机出码排查**
   （用户 2026-12-09：①「wx.showShareImageMenu 如果是现成的就直接用，不用出弹层」；
   ②「开放默认不能公开！！！用户选择才公开」；③ 真机提示小程序码没生成）
@@ -1554,6 +1540,20 @@
   · prd §7.12 按新设计更新；测试钉住首页/列表/复习各状态与账号/进度/结算顺序。
   **做完的标志**：五个状态与设计稿一致；完成复习才结算饼干；typecheck / test / build / check:docs 绿；
   真机视觉待用户确认。
+
+- [x] **B172** **生词复习饼干改按正确率（单场上限 100），不再按词数**
+  （用户 2026-12-14：按单词数量发，用户可以无限加词刷饼干；一次复习最多 100，
+   `100 × 正确率`，取整）
+  · 删除「每个到期词 2🍪 / 每日 20 词 / 同词同日只算一次 / 只算今天」旧规则；
+  · `shared/vocab.ts`：`VOCAB_REVIEW_REWARD_MAX=100`，`planVocabReward({correctWords,totalWords})`
+    = `floor(100 × correct / total)`；0 题 / 全错 → 0；正确数超总数按总数封顶；
+  · `settleVocabReviewSession`：本场流水按正确率算；`was_due` 全 false（随便复习）→ 0；
+    账本幂等仍按 sessionId（重复返回同一金额）；不再写 per-word `reward`；
+  · `todayEarned` 改从 `cookie_ledger`（reason=vocab_review_session）汇总当天；
+  · 类型/OpenAPI：去掉 `rewardedWords/dailyCapWords/rewardPerWord`，加 `maxReward=100`；
+  · prd §7.12 与 shared 单测更新。
+  **做完的标志**：全对 20 词 = 100；4 对 1 = 25；把单词加到 100 个也不会按词数加钱；
+  extra 仍 0；typecheck / test / build / check:docs 绿。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
