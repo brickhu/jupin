@@ -27,7 +27,8 @@
     -->
     <view class="fixed left-0 top-[10vh] w-[100vw] z-0">
       <!-- 背景区域本身固定 100vw×40vh；容器高度由前景内容撑开，数值顶部留 12vh -->
-      <view class="absolute left-0 top-0 w-full h-[40vh] overflow-hidden pointer-events-none">
+      <view class="absolute left-0 top-0 w-full h-[40vh] overflow-hidden pointer-events-none"
+            style="-webkit-mask-image:radial-gradient(circle at 50% 50%, transparent 0%, black 80%);mask-image:radial-gradient(circle at 50% 50%, transparent 0%, black 80%)">
       <view class="absolute top-0 right-0 bottom-0 left-0 w-full h-full flex flex-col justify-center gap-[8rpx]">
         <view wx:for="{{decoRows}}" wx:key="id" class="overflow-hidden">
           <view class="flex w-max items-center" style="animation:vocab-deco-scroll {{item.duration}}s linear infinite {{item.reverse ? 'reverse' : ''}};margin-left:-{{item.offset}}rpx">
@@ -40,9 +41,7 @@
         </view>
       </view>
 
-      <!-- 圆形渐变遮罩：显式 24vh 半径，中心页面底色 → 22% 起开始柔化到 100% 透明（拉长渐变幅度） -->
-      <view class="absolute top-0 right-0 bottom-0 left-0 pointer-events-none"
-            style="background:radial-gradient(circle 24vh at 50% 50%, var(--colors-page) 0%, var(--colors-page) 22%, color-mix(in srgb, var(--colors-page) 84%, transparent) 36%, color-mix(in srgb, var(--colors-page) 68%, transparent) 50%, color-mix(in srgb, var(--colors-page) 48%, transparent) 64%, color-mix(in srgb, var(--colors-page) 28%, transparent) 78%, color-mix(in srgb, var(--colors-page) 12%, transparent) 90%, transparent 100%)"></view>
+      <!-- 不是覆盖层：mask-image 直接作用在背景层上；中心 0% transparent → 80% black -->
       </view>
 
       <!-- 前景：数量 + 灰色 label + 按钮，与背景同在一个容器里；数值顶部留 12vh -->
