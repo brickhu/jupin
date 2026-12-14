@@ -26,3 +26,19 @@ export function participationSharePath(participationId: string, audio = false): 
 export function participationEntrancePath(participationId: string, audio = false): string {
   return '/' + participationSharePath(participationId, audio)
 }
+
+/**
+ * ⭐⭐ **金句分享的页面路径**（prd §7.11b）—— 小程序码 / 图片消息入口共用一份。
+ *
+ * ⚠️ 与 participation 那条**语义不同**：带 `articleId` 是「锁到这一句」的普通打开
+ *    （首页 `onLoad` 据此定位），不会弹回流浮层；两条路径不能混用。
+ * ⚠️ 同样只在这里拼：服务端 `wxacode.get` 的 path 不要前导斜杠，`entrancePath` 要。
+ */
+export function articleSharePath(articleId: string): string {
+  return `pages/index/index?articleId=${articleId}`
+}
+
+/** 同一条路径，给「小程序入口」类字段用（要前导斜杠）；只差一个斜杠，别手写。 */
+export function articleEntrancePath(articleId: string): string {
+  return '/' + articleSharePath(articleId)
+}

@@ -14,7 +14,6 @@ const COMPONENTS = join(SRC, 'components')
 const ALLOWED = new Set([
   'player',
   'ui-button',
-  'share',
   'profile-form',
   'sentence-list',
   'ui-icon',

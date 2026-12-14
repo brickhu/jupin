@@ -108,5 +108,17 @@
         <text class="block mt-sm text-40rpx font-600 text-page-on leading-[1]">{{rateText}}</text>
       </view>
     </view>
+
+    <!--
+      -- 给改代码的人 --
+      ⭐ 分享金句（prd §7.11b）：与首页浏览态**共用同一个菜单组件和生成函数**，
+         只是触发按钮是整宽一条（详情页没有句屏那排动作）。
+    -->
+    <view class="mt-lg w-full flex items-center justify-center py-[24rpx] rounded-full bg-surface text-page-on text-sm"
+          bindtap="onOpenQuoteShare" hover-class="opacity-60">分享金句</view>
   </view>
+
+  <!-- 分享金句菜单：fixed 浮层挂在页面根节点（与首页同一个组件） -->
+  <quote-share show="{{quoteShareVisible}}" article-id="{{articleId}}" text="{{text}}"
+               translation="{{translation}}" cover-url="{{coverUrl}}" bind:close="onCloseQuoteShare" />
 </view>

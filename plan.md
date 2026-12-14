@@ -27,6 +27,25 @@
 
 ## 在做
 
+- [ ] **B170** **金句分享卡：自绘分享菜单 + 首页 / 详情页共用一套函数**
+  （用户 2026-12-14：① 截屏拦截不做了；② 点分享按钮弹两项「转发金句给好友 / 生成金句分享卡」；
+  ③ 卡片参考战绩卡，但不含用户信息与分数，小程序码指向当前句；④ 两页共享同一套逻辑和函数）
+  · **入口**：`components/quote-share`（分享按钮 + 自绘 `bottom-sheet`）。⚠️ 不用
+    `wx.showActionSheet`：原生菜单项只能是文字，承载不了转发所需的 `open-type="share"` 按钮；
+    「转发」那一行本身就是 share button，点一次直接进微信转发面板；
+  · **卡片**：`lib/share-quote.ts`（纯模型）+ `drawQuoteCard`（画在 `share-card-canvas.ts` 同一套几何下）：
+    640×1160、2× 导出、封面 15% 铺底、原文 JupinSerif 折行降字号、译文 50%、
+    底部三行品牌文案 + 右下小程序码；去掉头像 / 昵称 / 声波 / 分数 / 逐词下划线；
+  · **码**：新增 `GET /api/article/{id}/wxacode`（公开，path = `pages/index/index?articleId=<id>`），
+    复用 `services/wxacode.ts` 的缓存与透明底码；
+  · **文件**：`lib/share-card-files.ts` 轮转（最多 2 张、24h 清理、in-use 保护）；
+  · **两页共用**：`lib/share-quote-run.ts` 的 `shareQuoteCard(...)`，两页只负责传数据。
+  **做完的标志**：两页点分享都出菜单；转发一步进面板；生成的卡能被系统面板保存 / 发好友 / 朋友圈；
+  `pnpm typecheck / test / build / check:docs` 绿；真机验证过。
+  · **进度（2026-12-14）**：代码已落地 —— `quote-share` 菜单（页面根节点）、`shareQuoteCard`、
+  `drawQuoteCard`、通用导出 `canvas-card-export`、文件轮转 `share-card-files`、
+  `GET /api/article/{id}/wxacode`；`typecheck / test（694 + 324 + 308）/ build / check:docs` 绿。
+  **待真机验证**：转发一步进面板、出卡后系统面板的保存 / 朋友圈、以及 `USER_DATA_PATH` 兜底路径。
 - [ ] **B147** **分享改为直接调 wx.showShareImageMenu（不再自绘弹层）+ 语音默认不公开 + 真机出码排查**
   （用户 2026-12-09：①「wx.showShareImageMenu 如果是现成的就直接用，不用出弹层」；
   ②「开放默认不能公开！！！用户选择才公开」；③ 真机提示小程序码没生成）

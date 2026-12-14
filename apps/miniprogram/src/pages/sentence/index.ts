@@ -37,6 +37,8 @@ Page({
     /** 主题色卡片（句子自己的配色；缺失时按 id 推导） */
     bg: '#ffffff',
     fg: '#131311',
+    /** 这一屏看的是哪一句（页面参数；金句卡的码 / 转发路径都用它） */
+    articleId: '',
     /** 正文 / 译文 */
     text: '',
     translation: '',
@@ -62,14 +64,12 @@ Page({
     coverColor: '',
     coverCredit: '',
     coverPageUrl: '',
+    /** ⭐ 分享金句菜单（prd §7.11b） */
+    quoteShareVisible: false,
   },
 
-  /** 这一屏看的是哪一句（页面参数）—— 私有字段，不进 data */
-  articleId: '',
-
   onLoad(query?: Record<string, string | undefined>) {
-    this.setData({ navTop: navPadTop() })
-    this.articleId = String(query?.articleId ?? '').trim()
+    this.setData({ navTop: navPadTop(), articleId: String(query?.articleId ?? '').trim() })
     /** 打开右上角转发 / 朋友圈入口；标题由下面两个回调决定 */
     wx.showShareMenu?.({ menus: ['shareAppMessage', 'shareTimeline'] })
     void this.load()
@@ -84,13 +84,13 @@ Page({
   onShareAppMessage() {
     return {
       title: this.shareTitle(),
-      path: '/pages/sentence/index?articleId=' + this.articleId,
+      path: '/pages/sentence/index?articleId=' + this.data.articleId,
     }
   },
 
   /** 分享到朋友圈：朋友圈只能用 query 传参 */
   onShareTimeline() {
-    return { title: this.shareTitle(), query: 'articleId=' + this.articleId }
+    return { title: this.shareTitle(), query: 'articleId=' + this.data.articleId }
   },
 
   /** 标题的唯一拼接点 */
@@ -105,6 +105,18 @@ Page({
     void this.load()
   },
 
+  /**
+   * ⭐ 分享金句（prd §7.11b）：与首页共用同一个菜单组件和 `shareQuoteCard`。
+   * ⚠️ 转发由菜单里那颗 `open-type="share"` 按钮触发本页 `onShareAppMessage`。
+   */
+  onOpenQuoteShare() {
+    this.setData({ quoteShareVisible: true })
+  },
+
+  onCloseQuoteShare() {
+    this.setData({ quoteShareVisible: false })
+  },
+
   /** 点封面署名：复制图库照片页（小程序没有可配的外部跳转域名，先复制） */
   onCoverCredit() {
     if (!this.data.coverPageUrl) return
@@ -112,7 +124,7 @@ Page({
   },
 
   async load() {
-    const articleId = this.articleId
+    const articleId = this.data.articleId
     if (!articleId) {
       this.setData({ loading: false, error: '没有指定是哪一句' })
       return

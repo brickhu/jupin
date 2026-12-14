@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { participationEntrancePath, participationSharePath } from './share-path'
+import { articleEntrancePath, articleSharePath, participationEntrancePath, participationSharePath } from './share-path'
 
 const ID = '0123456789abcdef01234567'
 
@@ -18,5 +18,19 @@ describe('分享战绩的页面路径', () => {
     )
     expect(participationEntrancePath(ID, true)).toBe('/' + participationSharePath(ID, true))
     expect(participationEntrancePath(ID)).toBe('/' + participationSharePath(ID))
+  })
+})
+
+describe('金句分享的页面路径（prd §7.11b）', () => {
+  const ARTICLE = '0123456789abcdef'
+
+  it('⭐ 带 articleId = 锁到这一句；不带 participation / audio', () => {
+    expect(articleSharePath(ARTICLE)).toBe('pages/index/index?articleId=0123456789abcdef')
+    expect(articleSharePath(ARTICLE)).not.toContain('participation=')
+    expect(articleSharePath(ARTICLE)).not.toContain('audio=')
+  })
+
+  it('入口路径只多前导斜杠（两条路径不能混）', () => {
+    expect(articleEntrancePath(ARTICLE)).toBe('/' + articleSharePath(ARTICLE))
   })
 })

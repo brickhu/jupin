@@ -6,6 +6,7 @@ import { fetchParticipation } from './api/client'
 import * as me from './store'
 import { resolveShareCardAvatar } from './avatar'
 import { exportShareCard } from './share-card-export'
+import { openShareImageMenu } from './share-image-menu'
 import { ensureShareQrFile } from './share-qr'
 import { shareCardModelOf } from './share-card'
 
@@ -27,21 +28,6 @@ import { shareCardModelOf } from './share-card'
  */
 
 let sharing = false
-
-/** `wx.showShareImageMenu` 的本地声明（旧 typings 里可能没有） */
-type ShowShareImageMenu = (opts: {
-  path: string
-  /**
-   * ⭐ 图片消息上那个「小程序入口」点进去的路径（基础库 3.2.0+）。
-   * ⚠️ 不配的话默认是**当前页**（没有 participation 参数）—— 朋友点入口只会进首页，
-   *    不会弹「TA 的战绩」；所以必须显式配成与小程序码同一条回流路径。
-   */
-  entrancePath?: string
-  /** 是否在图片消息上带小程序入口（默认 true；这里显式写，意图清楚） */
-  needShowEntrance?: boolean
-  success?: () => void
-  fail?: (err: { errMsg?: string }) => void
-}) => void
 
 /**
  * 打开分享流程。页面只需要 `void shareBestRecord(articleId)`。
@@ -109,24 +95,11 @@ export async function shareBestRecord(articleId: string): Promise<void> {
       /** ⭐ 离屏画布生成 → 保存成本地图片 → 交给系统分享面板（页面里没有 canvas） */
       const tempFilePath = await exportShareCard(model, qrFile)
       wx.hideLoading()
-      const showMenu = (wx as unknown as { showShareImageMenu?: ShowShareImageMenu }).showShareImageMenu
-      if (typeof showMenu === 'function') {
-        showMenu({
-          path: tempFilePath,
-          /** ⭐ 图片消息的入口 = 与小程序码完全同一条回流路径（带 voice 时带 audio=true） */
-          entrancePath: participationEntrancePath(rec.id, withVoice),
-          needShowEntrance: true,
-          fail: (e) => {
-            /** 用户点取消不算错误，不弹提示 */
-            const msg = String(e?.errMsg || '')
-            if (!/cancel/i.test(msg)) wx.showToast({ title: msg || '分享失败', icon: 'none' })
-          },
-        })
-      } else {
-        /** 老基础库：退化成预览，用户长按图片保存 / 转发 */
-        wx.previewImage({ urls: [tempFilePath] })
-        wx.showToast({ title: '长按图片可保存 / 转发', icon: 'none' })
-      }
+      /** ⭐ 图片消息的入口 = 与小程序码完全同一条回流路径（带 voice 时带 audio=true） */
+      openShareImageMenu({
+        path: tempFilePath,
+        entrancePath: participationEntrancePath(rec.id, withVoice),
+      })
     } catch (err) {
       wx.hideLoading()
       /** ⚠️ 把服务端原因带出来：真机上"没生成"到底是 404 / 502 / 权限，一眼能分 */

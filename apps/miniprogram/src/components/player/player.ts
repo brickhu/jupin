@@ -1944,6 +1944,16 @@ Component({
       this.emitStateChange({ kind: 'detail', articleId: info.articleId })
     },
 
+    /**
+     * ⭐ 动作排「分享」⇒ 报给页面，由页面弹「分享金句」菜单（prd §7.11b）。
+     * ⚠️ 菜单不在这里：`bottom-sheet` 是 fixed，放进被 transform 的 swiper 里会错位。
+     */
+    onActionShare(): void {
+      const info = this.data.scratch.item
+      if (!info || !info.articleId) return
+      this.triggerEvent('share', { articleId: info.articleId })
+    },
+
     /** ⭐ 点「N人读」/名次 ⇒ 停原声、把"看哪一句的榜单"报出去（导航归页面） */
     onOpenBoard(): void {
       const info = this.data.scratch.item

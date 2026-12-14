@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-import { wxacodePathOf } from './wxacode'
+import { wxacodePathOf, wxacodePathOfArticle } from './wxacode'
 
 const SRC = fs.readFileSync(new URL('./wxacode.ts', import.meta.url), 'utf8')
 
@@ -30,5 +30,22 @@ describe('wxacodePathOf —— 分享卡小程序码的 path', () => {
 
   it('⭐ 小程序码是透明底 PNG（卡片上不要白底）', () => {
     expect(SRC).toContain('is_hyaline: true')
+  })
+})
+
+/**
+ * ⭐ 金句卡的小程序码（prd §7.11b）：扫码回到首页并**锁到这一句**。
+ *    ⚠️ 与战绩卡那条语义不同：这里没有 participation，也就不弹回流浮层。
+ */
+describe('wxacodePathOfArticle —— 金句卡小程序码的 path', () => {
+  it('只有 articleId（真实页面路径，不带前导斜杠）', () => {
+    expect(wxacodePathOfArticle('0123456789abcdef')).toBe(
+      'pages/index/index?articleId=0123456789abcdef',
+    )
+  })
+
+  it('不带 participation / audio：金句卡与战绩卡是两套地址', () => {
+    expect(wxacodePathOfArticle('0123456789abcdef')).not.toContain('participation=')
+    expect(wxacodePathOfArticle('0123456789abcdef')).not.toContain('audio=')
   })
 })

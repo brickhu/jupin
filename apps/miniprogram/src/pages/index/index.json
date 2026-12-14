@@ -9,7 +9,8 @@
     "flow-modal": "/components/flow-modal/flow-modal",
     "user-sheet": "/components/user-sheet/user-sheet",
     "category-sheet": "/components/category-sheet/category-sheet",
-    "word-sheet": "/components/word-sheet/word-sheet"
+    "word-sheet": "/components/word-sheet/word-sheet",
+    "quote-share": "/components/quote-share/quote-share"
   },
   "navigationBarTitleText": "句拼",
   "enableShareAppMessage": true,

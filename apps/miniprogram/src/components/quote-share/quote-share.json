@@ -1,0 +1,8 @@
+{
+  "component": true,
+  "styleIsolation": "apply-shared",
+  "usingComponents": {
+    "ui-icon": "/components/ui-icon/ui-icon",
+    "bottom-sheet": "/components/bottom-sheet/bottom-sheet"
+  }
+}

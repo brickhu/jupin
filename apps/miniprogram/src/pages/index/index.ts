@@ -117,6 +117,20 @@ function blankSharedInvite() {
   }
 }
 
+/**
+ * 空白的「分享金句」菜单（prd §7.11b）：内容取当前这一句，打开前填。
+ * ⚠️ 与扫码回流弹层（sharedInvite）是两件事：那个是"别人分享给我的"，这个是"我要分享"。
+ */
+function blankQuoteShare() {
+  return {
+    visible: false,
+    articleId: '',
+    text: '',
+    translation: '',
+    coverUrl: '',
+  }
+}
+
 /** 页面级抽屉的内容种类 */
 
 /** worklet API 模块级引用，避免手势回调每帧解构 wx.worklet */
@@ -163,6 +177,8 @@ Page({
     scoreSheet: blankScoreSheet(),
     /** 扫码回流弹层：TA 的战绩（prd §7.11a） */
     sharedInvite: blankSharedInvite(),
+    /** ⭐ 分享金句的底部菜单（prd §7.11b） */
+    quoteShare: blankQuoteShare(),
     /**
      * ⚠️ 不参与渲染的内部状态 —— 放 data 只是因为"组件的类型不会因自定义实例字段整体退化"；
      *    这里直接改它、不 setData，所以不会同步给渲染层。每实例一份（onLoad 里换掉）。
@@ -877,6 +893,35 @@ Page({
   onGoRecommended() {
     this.setData({ feedError: '', feedDetail: '', canGoRecommended: false })
     this.data.scratch.controller?.goRecommended()
+  },
+
+  /**
+   * ⭐ 句屏动作排「分享」⇒ 弹「分享金句」菜单（prd §7.11b）。
+   * ⚠️ 真正的转发由菜单里那颗 `open-type="share"` 按钮触发下面的 `onShareAppMessage`；
+   *    这里只把**当前这一句**装进菜单的数据（金句卡 / 缩略图都从它来）。
+   */
+  onOpenQuoteShare() {
+    const info = this.data.playItemInfo as {
+      articleId?: string
+      text?: string
+      translation?: string
+      cover?: { url?: string } | null
+    }
+    const articleId = String(info?.articleId ?? '')
+    if (!articleId || !String(info?.text ?? '').trim()) return
+    this.setData({
+      quoteShare: {
+        visible: true,
+        articleId,
+        text: String(info.text ?? ''),
+        translation: String(info.translation ?? ''),
+        coverUrl: String(info.cover?.url ?? ''),
+      },
+    })
+  },
+
+  onCloseQuoteShare() {
+    this.setData({ 'quoteShare.visible': false })
   },
 
   /**

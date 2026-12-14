@@ -1,6 +1,6 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
 import { eq } from 'drizzle-orm'
-import { DEFAULT_LANG, normalizeLang, normalizeLevel, normalizeTags } from '@jushuo/shared'
+import { ARTICLE_ID_LENGTH, DEFAULT_LANG, normalizeLang, normalizeLevel, normalizeTags } from '@jushuo/shared'
 import type { ArticleAudioDetail, ArticleDetail } from '@jushuo/shared'
 import { db } from '../db'
 import { articles } from '../db/schema'
@@ -10,11 +10,13 @@ import { listArticleParticipations } from '../services/article-participations'
 import { clampLimit, MAX_ARTICLE_LIMIT } from '../services/article-list'
 import { audiosOf, pickAudio } from '../services/article-audio'
 import { audioRefOf } from '../services/standard-audio'
+import { articleWxacodeBase64 } from '../services/wxacode'
 import type { Variables } from '../middleware/auth'
 import { defaultHook } from '../openapi'
 import {
   ArticleDetailSchema,
   ArticleParticipationsResponseSchema,
+  WxacodeResponseSchema,
   errorResponse,
 } from '../openapi/schemas'
 
@@ -218,4 +220,58 @@ articleRoutes.openapi(articleParticipationsRoute, async (c) => {
     offset: clampOffset(q.offset),
   })
   return c.json({ ok: true, data }, 200)
+})
+
+/**
+ * ⭐⭐ **金句卡上的小程序码**（`GET /api/article/{id}/wxacode`，公开，prd §7.11b）。
+ *
+ * 二维码内容 = `pages/index/index?articleId=<id>`（见 `wxacodePathOfArticle`）：
+ * 扫码打开首页，照常加载推荐流，然后**定位到这一句**。
+ *
+ * ⚠️ 公开：拿到分享图的人都能取这张码（码本身就是给所有人扫的）。
+ * ⚠️ 生成前先确认这一句还在 —— 别为不存在的句子白烧一张（微信这个接口有总量上限）。
+ * ⚠️ 与战绩卡那条（`/api/participation/{id}/wxacode`）共用同一份进程内缓存，
+ *    缓存键就是 path，两条路不会互相覆盖。
+ */
+const articleWxacodeRoute = createRoute({
+  method: 'get',
+  path: '/{id}/wxacode',
+  tags: ['句库'],
+  summary: '金句分享卡的小程序码（公开）',
+  description:
+    '返回图片的 base64（`is_hyaline:true`，透明底 PNG）。小程序码 path 固定为\n' +
+    '`pages/index/index?articleId=<id>`。\n\n' +
+    '⚠️ 按句子 id 缓存一天：同一条句子反复分享不重复生成（微信接口有总量上限）。\n' +
+    '⚠️ 缺少 WX_APPID / WX_SECRET 或微信侧报错 ⇒ 502，客户端显示具体原因。',
+  request: {
+    params: z.object({
+      id: z.string().openapi({ description: '句子 id（sha256(text) 前 16 位十六进制）' }),
+    }),
+  },
+  responses: {
+    200: {
+      content: { 'application/json': { schema: WxacodeResponseSchema } },
+      description: '成功（base64 图片）',
+    },
+    404: errorResponse('句子 id 形状不对 / 这一句不存在'),
+    502: errorResponse('微信接口调用失败（凭证 / 网络 / 页面未发布）'),
+  },
+})
+
+articleRoutes.openapi(articleWxacodeRoute, async (c) => {
+  const id = c.req.param('id')
+  /** ⚠️ 形状先挡一道：句子 id 是 sha256(text) 前 ARTICLE_ID_LENGTH 位十六进制 */
+  if (!new RegExp('^[0-9a-f]{' + ARTICLE_ID_LENGTH + '}$').test(id)) {
+    return c.json({ ok: false as const, error: '这个句子不存在' }, 404)
+  }
+  const content = await loadArticleContent(id)
+  if (!content) return c.json({ ok: false as const, error: '这个句子不存在' }, 404)
+
+  try {
+    const base64 = await articleWxacodeBase64(id)
+    return c.json({ ok: true as const, data: { base64 } }, 200)
+  } catch (err) {
+    console.warn('[wxacode] ' + (err as Error).message)
+    return c.json({ ok: false as const, error: (err as Error).message }, 502)
+  }
 })

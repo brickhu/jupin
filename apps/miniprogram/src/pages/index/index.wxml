@@ -28,7 +28,8 @@
           bind:statechange="onStateChange"
           bind:themechange="onThemeChange"
           bind:touchmove="onPlayerTouchMove"
-          bind:wordtap="onWordTap" />
+          bind:wordtap="onWordTap"
+          bind:share="onOpenQuoteShare" />
 
   <!-- ⭐ 句库错误态（组件里不再自己画）：原因 + 重试 + 锁定模式下的「回到推荐」 -->
   <view wx:if="{{feedError}}" class="fixed top-0 right-0 bottom-0 left-0 z-60 flex flex-col items-center justify-center gap-md bg-page">
@@ -68,6 +69,17 @@
       <text wx:if="{{scoreSheet.meaning}}" class="text-sm leading-[1.7] text-page-on opacity-80">{{scoreSheet.meaning}}</text>
     </view>
   </bottom-sheet>
+
+  <!--
+    ⭐ 分享金句（prd §7.11b）：句屏动作排那颗分享按钮 ⇒ 底部菜单（转发 / 生成金句卡）。
+    ⚠️ 菜单挂在页面根节点：bottom-sheet 是 fixed，放进句屏（swiper / 动画容器）里会错位。
+  -->
+  <quote-share show="{{quoteShare.visible}}"
+               article-id="{{quoteShare.articleId}}"
+               text="{{quoteShare.text}}"
+               translation="{{quoteShare.translation}}"
+               cover-url="{{quoteShare.coverUrl}}"
+               bind:close="onCloseQuoteShare" />
 
   <!-- ⭐ 扫码回流弹层（prd §7.11a）：分享链接打开后，盖在推荐列表上。 -->
   <shared-invite show="{{sharedInvite.visible}}"

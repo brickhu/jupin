@@ -10,6 +10,7 @@
  * ⚠️ 这个文件只画，不取数、不碰 wx：图片由调用方先加载好再传进来。
  */
 import type { ShareCardModel, ShareCardToken } from './share-card'
+import type { QuoteCardModel } from './share-quote'
 
 export const SHARE_CARD_W = 640
 export const SHARE_CARD_H = 1160
@@ -258,7 +259,7 @@ function drawVoiceIcon(ctx: ShareCanvasContext, model: ShareCardModel, right: nu
 
 function drawQr(
   ctx: ShareCanvasContext,
-  model: ShareCardModel,
+  fg: string,
   qr: ShareCanvasImage | null,
   x: number,
   y: number,
@@ -274,12 +275,12 @@ function drawQr(
     return
   }
   ctx.save()
-  ctx.strokeStyle = model.fg
+  ctx.strokeStyle = fg
   ctx.lineWidth = 1
   ctx.globalAlpha = 0.28
   ctx.strokeRect(x, y, size, size)
   ctx.globalAlpha = 0.55
-  ctx.fillStyle = model.fg
+  ctx.fillStyle = fg
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   setFont(ctx, 20, FONT_FAMILY)
@@ -441,7 +442,7 @@ export function drawShareCard(
   }
 
   // ── 底部文案 + 透明底小程序码 + 箭头 ──
-  drawQr(ctx, model, images.qr, qrX, qrY, QR_SIZE)
+  drawQr(ctx, model.fg, images.qr, qrX, qrY, QR_SIZE)
 
   /**
    * ⭐ 底部一行：大分数 + 灰色竖线 + 三行文案，与右侧二维码**横向中线对齐**。
@@ -495,4 +496,113 @@ export function drawShareCard(
   }
   ctx.globalAlpha = 1
 
+}
+
+/**
+ * ⭐⭐ **金句卡**（prd §7.11b）—— 与战绩卡**同一套几何**（640×1160、边距 / 字号 / 码位），
+ * 去掉用户信息（头像 / 昵称 / 声波）与分数，也**不画逐词点状下划线**：
+ * 那是"评分"的视觉语言，金句卡没有分。
+ *
+ * 版面：顶部一行品牌（左）+ 定位（右）→ 原文 → 译文 → 底部三行文案 + 右下小程序码。
+ */
+export function drawQuoteCard(
+  ctx: ShareCanvasContext,
+  model: QuoteCardModel,
+  images: { qr: ShareCanvasImage | null; cover: ShareCanvasImage | null },
+): void {
+  const W = SHARE_CARD_W
+  const H = SHARE_CARD_H
+
+  ctx.globalAlpha = 1
+  ctx.clearRect(0, 0, W, H)
+  ctx.fillStyle = model.bg
+  ctx.fillRect(0, 0, W, H)
+  drawCover(ctx, images.cover)
+
+  /** 顶部：品牌（左）/ 定位（右）—— 都是 50% 以下的小字，不抢正文 */
+  setFont(ctx, FOOTER_FONT, FONT_FAMILY)
+  ctx.fillStyle = model.fg
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'top'
+  ctx.globalAlpha = 0.5
+  ctx.fillText(model.brand, PAD, PAD)
+  if (model.kicker) {
+    ctx.textAlign = 'right'
+    ctx.globalAlpha = 0.35
+    ctx.fillText(model.kicker, W - PAD, PAD)
+  }
+  ctx.globalAlpha = 1
+
+  /**
+   * 原文：JupinSerif，折行；超长句逐级降字号（与战绩卡同一条规则）。
+   * 正文最低不越过 H-360（给译文 / 底部留空间）。
+   */
+  const sentenceTop = PAD + 112
+  const maxW = W - PAD * 2
+  const tokens: ShareCardToken[] = model.text
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((text) => ({ text, color: model.fg }))
+  let size = SENTENCE_FONT
+  let lh = Math.round(size * 1.3)
+  let lines: { token: ShareCardToken; width: number }[][] = []
+  const limit = H - 360
+  for (const s of [48, 46, 44, 42, 40, 38, 36, 34, 32, 30, 28]) {
+    setFont(ctx, s, SERIF_FONT_FAMILY)
+    const next = wrapTokens(ctx, tokens, maxW)
+    size = s
+    lh = Math.round(s * 1.3)
+    lines = next
+    if (sentenceTop + next.length * lh <= limit) break
+  }
+
+  setFont(ctx, size, SERIF_FONT_FAMILY)
+  const space = ctx.measureText(' ').width
+  ctx.fillStyle = model.fg
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'top'
+  let lineY = sentenceTop
+  for (const line of lines) {
+    let x = PAD
+    for (const item of line) {
+      ctx.fillText(item.token.text, x, lineY)
+      x += item.width + space
+    }
+    lineY += lh
+  }
+
+  /** 译文：24px、50%，最多到小程序码上方 16 */
+  const qrX = W - PAD - QR_SIZE
+  const qrY = H - PAD - QR_SIZE
+  let transTop = lineY + 24
+  if (model.translation && transTop < qrY - 16) {
+    setFont(ctx, TRANS_FONT, FONT_FAMILY)
+    const maxLines = Math.max(1, Math.floor((qrY - 16 - transTop) / TRANS_LH))
+    const transLines = clampLines(wrapChars(ctx, model.translation, maxW), maxLines)
+    ctx.fillStyle = model.fg
+    ctx.globalAlpha = 0.5
+    for (const line of transLines) {
+      ctx.fillText(line, PAD, transTop)
+      transTop += TRANS_LH
+    }
+    ctx.globalAlpha = 1
+  }
+
+  /** 底部：透明底小程序码在右，三行文案在左，与码**横向中线对齐** */
+  drawQr(ctx, model.fg, images.qr, qrX, qrY, QR_SIZE)
+  const qrCenterY = qrY + QR_SIZE / 2
+  const footerH = FOOTER_LH * 3
+  const footerTop = qrCenterY - footerH / 2
+  setFont(ctx, FOOTER_FONT, FONT_FAMILY)
+  ctx.fillStyle = model.fg
+  ctx.globalAlpha = 0.5
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'top'
+  const footer = Array.isArray(model.footer) ? model.footer : []
+  for (let i = 0; i < 3; i++) {
+    const line = footer[i]
+    if (!line) continue
+    ctx.fillText(line, PAD, footerTop + i * FOOTER_LH)
+  }
+  ctx.globalAlpha = 1
 }

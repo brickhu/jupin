@@ -904,6 +904,16 @@ export function fetchParticipationWxacode(
 }
 
 /**
+ * ⭐ **金句卡的小程序码**（公开，prd §7.11b）—— path 是 `pages/index/index?articleId=<id>`。
+ *
+ * ⚠️ 与战绩卡同一个形状（base64），落盘逻辑也共用 `lib/share-qr.ts`。
+ * ⚠️ 服务端按句子 id 缓存一天；客户端再按句子缓存一次，同句反复分享不重复下载。
+ */
+export function fetchArticleWxacode(articleId: string): Promise<WxacodeResponse> {
+  return request<WxacodeResponse>('/api/article/' + articleId + '/wxacode')
+}
+
+/**
  * ⭐ 「我是谁」—— 昵称 / 头像 / 已征服句子数 / streak。
  *
  * ⚠️ 和 login() 分开，因为它们解决的是两件事：
