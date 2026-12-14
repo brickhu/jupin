@@ -1144,6 +1144,14 @@ export const ClaimCookiesResponseSchema = okEnvelope(
       adopted: z.boolean().openapi({ description: '分 ≥ 前高即为采纳；false = 只累计次数与薄弱词' }),
       cookies: CookieViewSchema,
       streak: StreakViewSchema,
+      /** ⭐ 确认后的当前名次（getRank 口径，1-based）；0 = 没有可信的参与记录 */
+      rank: z.number().int().min(0).openapi({ description: '确认后的名次；0 = 名次取不到' }),
+      /** ⭐ 同句参与人数；0 = 取不到（端侧不得写成 0 展示） */
+      participantCount: z
+        .number()
+        .int()
+        .min(0)
+        .openapi({ description: '同句参与人数；0 = 取不到' }),
     })
     .openapi('ClaimCookiesResponse'),
 )

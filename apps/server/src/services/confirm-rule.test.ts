@@ -81,6 +81,15 @@ describe('确认流程的静态守门', () => {
     expect(CONFIRM.includes('update(participations)'), '确认流程直接写了 participations 表').toBe(false)
   })
 
+  it('⭐ 确认结果带当前的 getRank 名次 / 人数（排名提示只认服务端口径）', () => {
+    expect(CONFIRM).toContain('const currentRank = await getRank(row.articleId, userId)')
+    expect(CONFIRM).toContain('rank: currentRank.rank')
+    expect(CONFIRM).toContain('participantCount: currentRank.participantCount')
+    expect(CONFIRM.lastIndexOf('getRank(row.articleId, userId)')).toBeGreaterThan(
+      CONFIRM.indexOf('await syncParticipation('),
+    )
+  })
+
   it('⭐ 采纳用 `≥`（等于也采纳，用户定）', () => {
     expect(CONFIRM.includes('score >= previousBest'), '采纳判据不是 ≥').toBe(true)
   })

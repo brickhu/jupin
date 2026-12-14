@@ -44,6 +44,22 @@ describe('确认结果的全屏串行弹窗', () => {
     )
   })
 
+  it('⭐ 确认结果带服务端 rank / participantCount：排名步骤在饼干后、连战前，没饼干也出', () => {
+    /** 两个数只来自确认响应里的服务端口径（getRank），端侧不自己算 */
+    expect(flow).toContain('trophyFlowStep(res.rank, res.participantCount)')
+    expect(flow).toContain('if (rankStep) steps.push(rankStep)')
+    const cookie = flow.indexOf('cookieFlowStep(res.claimed)')
+    const rank = flow.indexOf('trophyFlowStep(res.rank, res.participantCount)')
+    const streak = flow.indexOf("key: 'streak'")
+    expect(cookie).toBeGreaterThan(-1)
+    expect(rank).toBeGreaterThan(cookie)
+    expect(streak).toBeGreaterThan(rank)
+    /** 没发饼干时也进入排名分支（排名不在 gotCookie 的 if 里） */
+    expect(flow.slice(flow.indexOf('if (gotCookie) {')).indexOf('trophyFlowStep')).toBeGreaterThan(
+      flow.slice(flow.indexOf('if (gotCookie) {')).indexOf('}'),
+    )
+  })
+
   it('⭐ 没弹任何步骤时才提示未破前高', () => {
     expect(PAGE).toContain('if (!gotCookie && !s.flowHadSteps)')
     expect(PAGE).toContain("this.toastThen('', '未破前高，继续加油！'")

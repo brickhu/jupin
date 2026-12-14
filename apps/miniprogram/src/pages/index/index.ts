@@ -44,7 +44,7 @@ import { recordTextOf, shareCardTokensOf, type ShareCardModel } from '../../lib/
 import { parseShareLaunch } from '../../lib/share-link'
 import { createPlayerController } from './player-controller'
 import type { PlayerCheckWord, PlayerController, PlayerHandle } from './player-controller'
-import { cookieFlowStep, type FlowStep } from '../../components/flow-modal/flow-modal-steps'
+import { cookieFlowStep, trophyFlowStep, type FlowStep } from '../../components/flow-modal/flow-modal-steps'
 import type { AudioRef, ClaimCookiesResponse, DictAudioRefs } from '@jushuo/shared'
 
 /** 页面自己的"不参与渲染"的状态（页面实例字段，与 data 分开） */
@@ -767,8 +767,9 @@ Page({
   /**
    * ⭐⭐ 确认结果的串行展示：1-2 个全屏步骤，用户逐步点「我知道了」。
    *    · 饼干：本把真的发了饼干（新句 / 严格超越前高）⇒ 饼干 step
+   *    · 排名：确认响应里的名次 / 人数可信 ⇒ 奖杯排名 step（未发饼干也要显示）
    *    · 连战：今天首次参与 ⇒ 连战 step
-   *    · 两者都有时 饼干 → 连战；只有一种时就一步；都没有就直接 resolve
+   *    · 同时出现时按 饼干 → 排名 → 连战；都没有就直接 resolve
    *    · 每一步可以有自己的 theme（底色 / 字色 / 背景图），**步骤之间会过渡**
    *      （饼干浅黄 → 连战品牌蓝，或反过来只出现一步）
    *    · 两步都只写 canvas 场景名（flame / cookie）；
@@ -803,6 +804,12 @@ Page({
       /** ⭐ 与生词复习结算共用同一步（配色 / 场景 / 文案只在这一处） */
       steps.push(cookieFlowStep(res.claimed))
     }
+    /**
+     * ⭐ 排名提示：接在饼干到账之后、连战之前；未破前高（没发饼干）也显示。
+     *    名次 / 人数只认确认响应里的服务端口径；无效时 helper 返回 null，不造这一步。
+     */
+    const rankStep = trophyFlowStep(res.rank, res.participantCount)
+    if (rankStep) steps.push(rankStep)
     if (firstToday && streak) {
       steps.push({
         key: 'streak',

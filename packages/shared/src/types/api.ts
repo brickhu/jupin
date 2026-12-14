@@ -577,6 +577,13 @@ export interface ClaimCookiesResponse {
   cookies: CookieView
   /** ⭐ 确认后的最新连战状态（服务端权威；端侧只做展示对齐） */
   streak: StreakView
+  /**
+   * ⭐ 确认之后的当前名次（1-based，getRank 同口径）。
+   * 0 = 还没有可信的参与记录 / 名次取不到（端侧不造名次提示）。
+   */
+  rank: number
+  /** 同句参与人数；0 = 取不到（端侧不得写成 0 展示） */
+  participantCount: number
 }
 
 /**

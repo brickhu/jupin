@@ -47,6 +47,9 @@ export interface ConfirmOutcome {
   cookies: CookieView
   /** ⭐ 确认后的最新连战状态（服务端权威） */
   streak: StreakView
+  /** ⭐ 确认后的当前名次与同句参与人数（与 getRank 同口径；拿不到就是 0） */
+  rank: number
+  participantCount: number
   /** 顺手清掉了几份语音（诊断用） */
   audioPurged: number
 }
@@ -93,12 +96,15 @@ export async function confirmSubmission(
 
   // ② 还没出分 ⇒ 没有可确认的东西（饼干那边也已经返回 0）
   if (row.status !== 'scored') {
+    const currentRank = await getRank(row.articleId, userId)
     return {
       confirmed: false,
       adopted: false,
       claimed: granted?.claimed ?? 0,
       cookies: granted?.cookies ?? (await readCookiesOnly(userId)),
       streak: await readStreakView(userId),
+      rank: currentRank.rank,
+      participantCount: currentRank.participantCount,
       audioPurged: 0,
     }
   }
@@ -173,8 +179,11 @@ export async function confirmSubmission(
    */
   if (freshConfirm) await recordConfirmationStats(userId, row.articleId, parseWordScores(row.wordScores))
 
-  // ⑧ 语音清理：只留参与记录指着的那一份（没被采纳的那份就在这里被删）
+  // ⑧ 语音清理：只留参与记录指着的那一份（没被采纳的那份就在这里删）
   const audioPurged = await purgeSupersededAudio(userId, row.articleId)
+
+  /** ⑨ 排名提示要显示的名次 / 人数：重算后的当前值，与榜单同一条 getRank 口径 */
+  const currentRank = await getRank(row.articleId, userId)
 
   return {
     confirmed: true,
@@ -182,6 +191,8 @@ export async function confirmSubmission(
     claimed: granted?.claimed ?? 0,
     cookies: granted?.cookies ?? (await readCookiesOnly(userId)),
     streak: await readStreakView(userId),
+    rank: currentRank.rank,
+    participantCount: currentRank.participantCount,
     audioPurged,
   }
 }
