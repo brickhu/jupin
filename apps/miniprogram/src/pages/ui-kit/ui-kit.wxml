@@ -198,9 +198,9 @@
   <view class="card p-[24rpx] mb-lg">
     <view class="text-32rpx text-page-on/75 mb-xs">排名提示 · 奖杯（已接入语音提测）</view>
     <view class="text-22rpx text-page-on/50 leading-[1.55]">
-      外形与视角直接按参考图逐像素描摹（矢量轮廓含把手洞）；归并 5 个平涂色、去掉碎阴影 / 碎高光与底座上方的大高光，轮廓经高斯平滑 + RDP + Chaikin 两轮角切磨圆。
-      0.55s 从中心放大落定，之后上下飘动；两侧星星分时出现并循环闪烁。奖杯和星星整体 0.8 缩，底部黑色椭圆柔边投影随飘动变化。
-      0ms 起播 1.12s 奖杯出现音效，紫底 #8A38F5 + 暖白 #FFF3D8。
+      排名 step 用 WebGL 3D 奖杯：杯身 / 颈圈 / 底座是车削旋转体，双耳是圆管环，五角星是圆角厚倒角拉伸体。
+      相机按参考图从前下方约 9° 仰视，能看到底座米色底面；0.55s 从中心放大后绕 Y 轴自转，不再上下晃动。
+      六颗星星分时出现并循环闪烁，底部留柔边地面投影；奖杯和星星整体 0.8 缩。0ms 起播 1.12s 奖杯出现音效，紫底 #8A38F5 + 暖白 #FFF3D8。
     </view>
     <view class="flex flex-wrap gap-sm mt-[24rpx]">
       <ui-button size="md" roundness="full" data-case="trophyBeat" bind:press="onOpenFlow">排名 · 超越读友</ui-button>
@@ -211,7 +211,7 @@
     </view>
     <view class="text-22rpx text-page-on/50 mt-[24rpx] leading-[1.55]">
       已接进语音提测确认后的 flow-modal：确认响应的服务端 rank / participantCount 有效时，按 饼干 → 排名 → 连战 排步；没发饼干也出排名，无效则不出。
-      规格：0–0.55s backOut 放大；0.55s 起 ±1.7u / 1.6s 上下浮动；两颗大四角星 + 两颗小四角星 + 两颗圆点，0.32s 起分时冒出后闪烁。
+      规格：0–0.55s backOut 放大；0.55s 起绕 Y 轴自转（1.05 rad/s，0.35s 内加速），不上下晃动；两颗大四角星 + 两颗小四角星 + 两颗圆点，0.32s 起分时冒出后闪烁。
     </view>
   </view>
 
@@ -229,9 +229,9 @@
     <view class="w-[320rpx] h-[320rpx]">
       <canvas-stage run="{{false}}" bleed="{{false}}" body-ratio="{{1}}" scene="flame" />
     </view>
-    <view class="text-24rpx text-page-on/50 mt-[24rpx] mb-xs">排名：落定帧（0.7s）</view>
+    <view class="text-24rpx text-page-on/50 mt-[24rpx] mb-xs">排名：WebGL 3D 落定帧（0.7s）</view>
     <view class="w-[320rpx] h-[320rpx]" style="background:{{trophyBg}}">
-      <canvas-stage run="{{false}}" bleed="{{false}}" scene="trophy" />
+      <trophy3d-stage run="{{false}}" bleed="{{false}}" />
     </view>
   </view>
 

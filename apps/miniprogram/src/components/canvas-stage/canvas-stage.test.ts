@@ -226,9 +226,11 @@ describe('canvas-stage 源码守门', () => {
 })
 
 describe('flow-modal 只认 canvas 场景', () => {
-  it('⭐ 图区就是 <canvas-stage>，scene/run 都从当前步来', () => {
+  it('⭐ 图区按 step 分流：trophy 走 WebGL 舞台，其余仍走 2D canvas-stage', () => {
     expect(FLOW_JSON.usingComponents['canvas-stage']).toBe('/components/canvas-stage/canvas-stage')
-    expect(FLOW_WXML).toContain('<canvas-stage wx:if="{{show}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" />')
+    expect(FLOW_JSON.usingComponents['trophy3d-stage']).toBe('/components/trophy3d-stage/trophy3d-stage')
+    expect(FLOW_WXML).toContain(`<trophy3d-stage wx:if="{{show && current.scene === 'trophy'}}" run="{{show}}" exit="{{exiting}}" />`)
+    expect(FLOW_WXML).toContain('<canvas-stage wx:elif="{{show}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" />')
     expect(FLOW_WXML).not.toContain('slot="picture"')
     expect(FLOW_WXML).not.toContain('<ui-icon wx:elif')
   })
@@ -249,7 +251,10 @@ describe('ui-kit 里的 Canvas 入口', () => {
       expect(KIT_WXML, c).not.toContain(`data-case="${c}"`)
     }
     expect(KIT_WXML).not.toContain('scene="rank"')
-    expect(KIT_WXML).toContain('scene="trophy"')
+    /** trophy 静态预览已切到 WebGL 3D 舞台；不要再走 2D canvas-stage 的旧奖杯 */
+    expect(KIT_JSON.usingComponents['trophy3d-stage']).toBe('/components/trophy3d-stage/trophy3d-stage')
+    expect(KIT_WXML).toContain('<trophy3d-stage run="{{false}}" bleed="{{false}}" />')
+    expect(KIT_WXML).not.toContain('scene="trophy"')
     expect(KIT_TS).toContain('rankSteps(3, 20)')
     expect(KIT_TS).toContain('rankSteps(1, 1)')
     expect(KIT_TS).toContain('rankSteps(5, 5)')

@@ -3,6 +3,7 @@
   "styleIsolation": "apply-shared",
   "usingComponents": {
     "ui-icon": "/components/ui-icon/ui-icon",
-    "canvas-stage": "/components/canvas-stage/canvas-stage"
+    "canvas-stage": "/components/canvas-stage/canvas-stage",
+    "trophy3d-stage": "/components/trophy3d-stage/trophy3d-stage"
   }
 }

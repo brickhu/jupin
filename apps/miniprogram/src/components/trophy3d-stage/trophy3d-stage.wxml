@@ -1,0 +1,18 @@
+<!--
+  ⭐ 排名提示 · WebGL 3D 奖杯舞台。
+  ⚠️ type="webgl"：WebGL 上下文不能从 type="2d" 的 canvas 拿；id 要带实例序号。
+  ⚠️ 退场（exit）用 CSS 透明度 + 缩放走 240ms，与旧 2D canvas 的退场同曲；flow-modal 到点后换步。
+  ⚠️ 拿不到节点 / WebGL / 初始化失败时把 canvas 摘掉再显示错误文字（原生层会盖住普通节点）。
+-->
+<view
+  class="relative w-full h-full"
+  style="opacity:{{exit ? 0 : 1}};transform:scale({{exit ? 0.82 : 1}});transform-origin:50% 50%;transition:opacity 240ms ease-out,transform 240ms ease-out;"
+>
+  <canvas
+    wx:if="{{!err}}"
+    type="webgl"
+    id="ts-{{uid}}"
+    class="absolute top-0 right-0 bottom-0 left-0 w-full h-full {{run ? '' : 'pointer-events-none'}}"
+  ></canvas>
+  <view wx:if="{{err}}" class="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center px-[16rpx] text-center text-24rpx text-error leading-[1.4]">{{err}}</view>
+</view>

@@ -12,8 +12,9 @@
   ⚠️ 背景图不用 background-image 而用 <image>：WXSS/内联样式的 background-image 读不了本地 assets，
      而且 background-image 本身不能 transition —— 交叉淡入淡出只能靠两层 <image> 的 opacity。
 
-  ⭐ 图区唯一的渲染是 <canvas-stage>：场景（绘制 / 音效 / 时长）由 current.scene 决定；
+  ⭐ 图区按 current.scene 分流：「trophy」走 <trophy3d-stage>（WebGL 3D），其余走 <canvas-stage>（2D）。
      画布是 100vw 光场（以图区中心为锚点），所以它会溢出这一格 —— 光晕不被裁切。
+     ⚠️ 两个舞台都要 wx:if="{{show}}"：原生 canvas 不跟弹层位移/透明度，隐藏时必须摘掉。
 -->
 <view
   class="fixed top-0 right-0 bottom-0 left-0 z-[300] transition-[opacity,transform] duration-[280ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-full pointer-events-none'}}"
@@ -49,7 +50,8 @@
           style="transform:translateX(-50%)">
       <!-- canvas 舞台：只负责画 scene；尺寸/位置由外层正方形决定 -->
       <!-- ⚠️ 必须 wx:if：原生 canvas 不跟着弹层的 translate/opacity 走，关闭时若不摘节点会留在页面上 -->
-      <canvas-stage wx:if="{{show}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" />
+      <trophy3d-stage wx:if="{{show && current.scene === 'trophy'}}" run="{{show}}" exit="{{exiting}}" />
+      <canvas-stage wx:elif="{{show}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" />
     </view>
 
     <!--

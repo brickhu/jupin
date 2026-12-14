@@ -1,5 +1,7 @@
 /**
- * ⭐ 排名提示候选 · 奖杯（Canvas 场景 `trophy`）。
+ * ⭐ 排名提示候选 · 奖杯（Canvas 场景 `trophy`）的 **2D 备用实现**。
+ * ⚠️ flow-modal 的 `trophy` step 已用 `trophy3d-stage` 的 WebGL 3D；本文件不再接在业务流程里，
+ *    只在 `canvas-stage` 直接调用 scene='trophy' 时使用（时长 / 音效仍是 registry 中的同一份）。
  *
  * 外形来自用户 2026-12-14 给的参考图：从原图逐像素描出矢量轮廓（见 trophy-shapes.ts），
  * 保留**原图的斜侧透视角度**——约 18° 向右下倾、非对称双耳、杯盖 / 杯身 / 底座的 3D 轮廓，

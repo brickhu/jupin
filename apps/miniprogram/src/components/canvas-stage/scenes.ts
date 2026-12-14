@@ -53,8 +53,9 @@ const COOKIE: CanvasScene = {
 }
 
 /**
- * 排名提示 · 奖杯：从中心放大 → 落定后上下飘 → 两侧星星闪烁；平涂但保留参考图的斜侧角度。
- * 0ms 起播奖杯出现音效（rising chime，1.12s）；1.4s 后按钮出现，之后漂浮 / 闪烁继续。
+ * 排名提示 · 奖杯：0.55s 放大后上下飘 → 两侧星星闪烁；平涂但保留参考图的斜侧角度。
+ * ⚠️ `flow-modal` 的 `trophy` step 已改成 `trophy3d-stage`（WebGL 3D）；这个 2D `draw` 只保留给
+ *    `canvas-stage` 直接调用时的备用 / 对照。`durationMs` / `settledMs` / `sounds` 仍由新舞台共用。
  */
 const TROPHY: CanvasScene = {
   durationMs: TROPHY_DURATION_MS,
