@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildVocabDeco } from './vocab-deco'
+import { buildVocabDeco, VOCAB_DECO_COLORS } from './vocab-deco'
 
 const words = Array.from({ length: 24 }, (_, i) => 'word' + i)
 
@@ -36,7 +36,8 @@ describe('生词本首页装饰背景', () => {
     expect(items.length).toBeGreaterThan(0)
     for (const it of items) {
       expect(['alpha', 'beta']).toContain(it.text)
-      expect(it.color.startsWith('var(--colors-')).toBe(true)
+      expect(VOCAB_DECO_COLORS).toContain(it.color)
+      expect(it.color).not.toBe('#2B142C')
       expect(it.opacity).toBeGreaterThanOrEqual(0.1)
       expect(it.opacity).toBeLessThanOrEqual(0.2)
       expect(it.scale).toBeGreaterThanOrEqual(0.8)

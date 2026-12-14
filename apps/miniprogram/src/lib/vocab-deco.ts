@@ -36,13 +36,19 @@ export interface DecoRow {
 }
 
 const ROWS = 4
-/** 主题色变量；词块随机取一个当底色（再乘 10–20% 透明度） */
-const PALETTE = [
-  'var(--colors-success)',
-  'var(--colors-accent)',
-  'var(--colors-error)',
-  'var(--colors-primary)',
-  'var(--colors-warning)',
+/**
+ * 词块随机底色：**高饱和亮色**（用户 2026-12-14 定：不要深色 / 不要主题 primary 深紫）。
+ * 透明度再随机 10–20% ⇒ 视觉上是浅色底，但色相是鲜亮的。
+ */
+export const VOCAB_DECO_COLORS = [
+  '#FF6B6B', // 珊瑚红
+  '#FF9F1C', // 橙
+  '#FFD166', // 明黄
+  '#2EC4B6', // 青绿
+  '#4D96FF', // 亮蓝
+  '#C77DFF', // 亮紫
+  '#FF5DA2', // 亮粉
+  '#06D6A0', // 翠绿
 ]
 
 function shuffled<T>(list: T[], rand: () => number): T[] {
@@ -78,7 +84,7 @@ export function buildVocabDeco(words: string[], rand: () => number = Math.random
       const baseWidth = Math.max(56, text.length * 16 + 32)
       return {
         text,
-        color: PALETTE[Math.floor(rand() * PALETTE.length) % PALETTE.length] as string,
+        color: VOCAB_DECO_COLORS[Math.floor(rand() * VOCAB_DECO_COLORS.length) % VOCAB_DECO_COLORS.length] as string,
         opacity: 0.1 + rand() * 0.1,
         scale,
         baseWidth,
