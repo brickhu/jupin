@@ -27,15 +27,6 @@
 
 ## 在做
 
-- [ ] **B208** **火光收小、去掉可见边缘**
-  （用户 2026-12-15：火光太假了，还有明确的边缘；火光范围小一点）
-  · 删掉 WebGL 里的 radial 光晕与 150vw 的大圆盘（原生 WebGL 8bit 合成下仍能看出圆边）；
-    改 flow-modal 里的 `w-[88vw] h-[102vw]` 小暖光斑：两层 gradient + `blur-[70rpx]` / `blur-[50rpx]`，
-    不再用 rounded-full 裁切；边界由 CSS blur 打散（看不见几何轮廓）。
-  · 保留 a/b 两层 opacity keyframes（2.1s / 1.35s，.48–.96）闪烁；仅 flame show 时出现，exiting 240ms 淡出，
-    pointer-events-none 不挡操作。背景主体仍是主题蓝。
-  **做完的标志**：devtools 里火光只剩火焰周围一小圈、看不出边界、闪烁自然；typecheck / test / build / check:docs 绿。
-
 - [ ] **B170** **金句分享卡：自绘分享菜单 + 首页 / 详情页共用一套函数**
   （用户 2026-12-14：① 截屏拦截不做了；② 点分享按钮弹两项「转发金句给好友 / 生成金句分享卡」；
   ③ 卡片参考战绩卡，但不含用户信息与分数，小程序码指向当前句；④ 两页共享同一套逻辑和函数）
@@ -1923,6 +1914,15 @@
   · flow-modal 在 flame step 叠 `.flame-ambient-a/b` 两层整屏暖光 + app.wxss `fire-flicker-a/b` 不同节奏闪烁，
     show 才出现、exiting 240ms 淡出、pointer-events-none。
   **做完的标志**：devtools 火焰是 WebGL、bbox 高 65%、背景火光可见闪烁；奖杯高 64.8%；typecheck / test / build / check:docs 绿。
+
+- [x] **B208** **火光收小、去掉可见边缘**
+  （用户 2026-12-15：火光太假了，还有明确的边缘；火光范围小一点）
+  · 删掉 WebGL 里的 radial 光晕与 150vw 的大圆盘（原生 WebGL 8bit 合成下仍能看出圆边）；
+    改 flow-modal 里的 `w-[88vw] h-[102vw]` 小暖光斑：两层 gradient + `blur-[70rpx]` / `blur-[50rpx]`，
+    不再用 rounded-full 裁切；边界由 CSS blur 打散（看不见几何轮廓）。
+  · 保留 a/b 两层 opacity keyframes（2.1s / 1.35s，.48–.96）闪烁；仅 flame show 时出现，exiting 240ms 淡出，
+    pointer-events-none 不挡操作。背景主体仍是主题蓝。
+  **做完的标志**：devtools 里火光只剩火焰周围一小圈、看不出边界、闪烁自然；typecheck / test / build / check:docs 绿。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
