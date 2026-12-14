@@ -20,9 +20,13 @@
   </view>
 
   <block wx:else>
-    <!-- 装饰性背景：100vw×40vh、距顶 10vh；中心被径向渐变遮住 -->
-    <view wx:if="{{decoRows.length}}" class="fixed left-0 w-[100vw] h-[40vh] overflow-hidden pointer-events-none z-0" style="top:10vh">
-      <view class="w-full h-full flex flex-col justify-center gap-[8rpx]">
+    <!--
+      一个容器：数量 + 灰色 label + 复习按钮 + 循环滚动的词块背景。
+      · 容器固定 100vw×40vh、top 10vh；
+      · 背景 scroll rows 绝对铺满 → 径向遮罩 → 前景数字/按钮 z-10（数字盖在词块上）。
+    -->
+    <view class="fixed left-0 top-[10vh] w-[100vw] h-[40vh] overflow-hidden z-0">
+      <view class="absolute top-0 right-0 bottom-0 left-0 w-full h-full flex flex-col justify-center gap-[8rpx]">
         <view wx:for="{{decoRows}}" wx:key="id" class="overflow-hidden">
           <view class="flex w-max items-center" style="animation:vocab-deco-scroll {{item.duration}}s linear infinite {{item.reverse ? 'reverse' : ''}};margin-left:-{{item.offset}}rpx">
             <!-- 占位槽 = base × scale；内层以左上角为原点 scale，槽大小正好容纳缩放后的词块，不叠加 -->
@@ -33,21 +37,22 @@
           </view>
         </view>
       </view>
+
       <!-- 圆形渐变遮罩：中心=页面底色（词块看不到）→ 边缘透明（词块显出来） -->
       <view class="absolute top-0 right-0 bottom-0 left-0 pointer-events-none"
             style="background:radial-gradient(circle at 50% 50%, var(--colors-page) 0%, var(--colors-page) 36%, transparent 78%)"></view>
+
+      <!-- 前景：数量 + 灰色 label + 按钮，与背景同在一个容器里 -->
+      <view class="relative z-10 w-full h-full flex flex-col items-center justify-center">
+        <text class="text-[160rpx] font-bold leading-none text-page-on">{{dueCount}}</text>
+        <text class="mt-[8rpx] text-[26rpx] leading-[1.4] text-page-on/60">个待复习生词</text>
+        <view class="mt-[15vh] w-[360rpx] h-[88rpx] rounded-full flex items-center justify-center text-sm bg-primary text-primary-on {{total === 0 ? 'opacity-40' : ''}}"
+              bindtap="onStart" hover-class="{{total === 0 ? 'none' : 'active__opacity-60'}}">复习生词</view>
+      </view>
     </view>
 
-    <view class="relative z-10 flex-1 flex flex-col items-center justify-center overflow-hidden py-[40rpx]">
-      <text class="relative z-10 text-[160rpx] font-bold leading-none text-page-on">{{dueCount}}</text>
-      <text class="relative z-10 mt-[8rpx] text-[26rpx] leading-[1.4] text-page-on/60">个待复习生词</text>
-
-      <view class="relative z-10 mt-[15vh] w-[360rpx] h-[88rpx] rounded-full flex items-center justify-center text-sm bg-primary text-primary-on {{total === 0 ? 'opacity-40' : ''}}"
-            bindtap="onStart" hover-class="{{total === 0 ? 'none' : 'active__opacity-60'}}">复习生词</view>
-      <text wx:if="{{total === 0}}" class="relative z-10 mt-[24rpx] text-[24rpx] text-page-on/40">读句子时长按任意单词，点「加入生词本」</text>
-    </view>
-
-    <view class="relative z-10 flex flex-col items-center pt-[24rpx]">
+    <view class="relative z-10 mt-auto flex flex-col items-center pt-[24rpx]">
+      <text wx:if="{{total === 0}}" class="mb-[24rpx] text-[24rpx] text-page-on/40">读句子时长按任意单词，点「加入生词本」</text>
       <view class="flex items-center" bindtap="onOpenList" hover-class="active__opacity-60">
         <text class="text-[30rpx] leading-[1.4] text-page-on">已添加 {{total}} 个生词</text>
         <ui-icon class="ml-xs text-[24rpx] text-page-on" name="mdi:chevron-right" />
