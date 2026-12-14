@@ -7,7 +7,7 @@
  * 用 WebGL 的挤压圆饼（上半扁球 + 下半扁球）与噪声巧克力豆来呈现 3D 感，
  * 配合同一套棚灯 + 环境光的 PBR 材质、表面自阴影与真实的方向光地面投影。
  *
- * 动画：0–0.55s 从中心 backOut 放大（0.14→1，整体 0.85 缩）；0.55s 后绕 Y 轴自转
+ * 动画：0–0.55s 从中心 backOut 放大（0.14→1，整体 0.76 缩＝主体宽 canvas 60% 内）；0.55s 后绕 Y 轴自转
  * （1.05 rad/s，0.35s 内加速），**不上下晃动**。周围一圈红黄蓝圆点从 ~0.3s 起错峰闪烁。
  * 0ms 的场内音效由 stage 用 `canvasSceneOf('cookie').sounds` 播（220ms 落桌声）。
  */
@@ -19,8 +19,8 @@ export const COOKIE3D_VIEW = 349
 export const COOKIE3D_POP_END = 0.55
 export const COOKIE3D_SPIN_SPEED = 1.05
 export const COOKIE3D_SPIN_RAMP = 0.35
-export const COOKIE3D_ART_SCALE = 0.85
-export const COOKIE3D_SHADOW_OPACITY = 0.34
+export const COOKIE3D_ART_SCALE = 0.76
+export const COOKIE3D_SHADOW_OPACITY = 0.26
 
 /** 参考图轮廓的 96 个极径（已按世界尺度换算，y 向上；平滑过两轮） */
 const COOKIE_OUTLINE = [
@@ -48,7 +48,7 @@ const COOKIE_CHIPS = [
   { x: -130.5, y: 201.6, rx: 31.8, ry: 29.0 },
 ]
 
-/** 周围一圈红黄蓝圆点（比最初向中心收近约 17%；0.85 主体下仍贴着饼边外一圈，不压到饼身） */
+/** 周围一圈红黄蓝圆点（比最初向中心收近约 17%；0.76 主体下仍围在饼边外一圈，不压到饼身） */
 const COLOR_DOTS = [
   { x: -254.59, y: 89.86, r: 15, color: '#FF4D4F', phase: 0.2, period: 1.05, appearAt: 0.28 },
   { x: -208.0, y: 206.34, r: 8, color: '#FFD43B', phase: 1.2, period: 0.92, appearAt: 0.36 },
@@ -180,7 +180,7 @@ export function createCookie3DScene(canvas: any, gl: any, width: number, height:
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 0.78
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.PCFShadowMap
+  renderer.shadowMap.type = THREE.VSMShadowMap
 
   const scene = new THREE.Scene()
   scene.background = null
@@ -195,7 +195,7 @@ export function createCookie3DScene(canvas: any, gl: any, width: number, height:
   camera.lookAt(0, 0, 0)
 
   const key = new THREE.DirectionalLight(0xfff1df, 2.2)
-  key.position.set(0, 760, 520)
+  key.position.set(0, 760, 400)
   key.castShadow = true
   key.shadow.mapSize.set(1024, 1024)
   key.shadow.camera.left = -420
@@ -205,7 +205,8 @@ export function createCookie3DScene(canvas: any, gl: any, width: number, height:
   key.shadow.camera.near = 100
   key.shadow.camera.far = 2200
   key.shadow.bias = -0.0008
-  key.shadow.radius = 6
+  key.shadow.radius = 10
+  key.shadow.blurSamples = 24
   scene.add(key)
 
   const fill = new THREE.DirectionalLight(0xffeadb, 0.72)
@@ -228,7 +229,7 @@ export function createCookie3DScene(canvas: any, gl: any, width: number, height:
 
   const cookie = new THREE.Group()
   /** 轮廓 bbox 中心 (−0.15, 0.47)，这个微移把它摆到正中心 */
-  cookie.position.set(0.15, -0.47, 0)
+  cookie.position.set(0.114, -0.357, 0)
   scene.add(cookie)
 
   const body = new THREE.Mesh(makeCookieGeometry(), cookieMat)
@@ -269,14 +270,14 @@ export function createCookie3DScene(canvas: any, gl: any, width: number, height:
   }
 
   /**
-   * 真实 3D 投影：一块只显示阴影的 ShadowMaterial 地面，在饼干下沿再往下（y=-252）。
-   * 主光在正上方、略偏前（x=0, y=760, z=520）往下打，所以影子贴着饼干底边、面积小、不会撑出画面；
-   * 饼干本体 + 正反面巧克力豆在 key 光下实时投射（旋转 / 缩放 / 退场跟着变）。
+   * 真实 3D 投影：一块只显示阴影的 ShadowMaterial 地面，跟着主体缩到饼干下沿（y=-297*ART_SCALE）。
+   * 主光在正上方、略偏前（0,760,400）往下打；VSMShadowMap + radius/blurSamples 做柔和边，
+   * 影子贴着饼干底边、面积小、不会撑出画面；本体 + 正反面巧克力豆实时投射（旋转 / 缩放 / 退场跟着变）。
    */
   const shadowMat = new THREE.ShadowMaterial({ opacity: COOKIE3D_SHADOW_OPACITY })
   const shadowGround = new THREE.Mesh(new THREE.PlaneGeometry(760, 760), shadowMat)
   shadowGround.rotation.x = -Math.PI / 2
-  shadowGround.position.set(0, -252, 0)
+  shadowGround.position.set(0, -297 * COOKIE3D_ART_SCALE, 0)
   shadowGround.receiveShadow = true
   scene.add(shadowGround)
 
