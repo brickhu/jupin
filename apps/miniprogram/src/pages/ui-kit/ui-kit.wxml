@@ -213,9 +213,30 @@
   </view>
 
   <!--
+    ⭐ 奖杯候选版（用户 2026-12-14 发来的金色奖杯 → 参考火焰风格的 2D 平涂，保留原图斜侧透视）
+    文案与 rankFlowStep 完全同源；下面只是 ui-kit 展示，不改原 rank 场景、不接业务流程。
+  -->
+  <view class="card p-[24rpx] mb-lg">
+    <view class="text-32rpx text-page-on/75 mb-xs">排名提示 · 奖杯候选（2D 透视 · 待验收）</view>
+    <view class="text-22rpx text-page-on/50 leading-[1.55]">
+      保留参考图的斜侧透视角度做 2D 平涂：金色杯身 + 杯口椭圆 + 双耳 + 带厚度的底座与斜黄牌；不转正、无渐变高光。
+      0.55s 从中心放大落定，之后上下飘动；两侧星星分时出现并循环闪烁。深梅 #2B142C + 暖白 #FFF3D8。
+      <text class="block mt-xs">原赛车版仍保留；奖杯版目前只在本页展示。</text>
+    </view>
+    <view class="flex flex-wrap gap-sm mt-[24rpx]">
+      <ui-button size="md" roundness="full" data-case="trophyBeat" bind:press="onOpenFlow">奖杯 · 超越读友</ui-button>
+      <ui-button variant="outline" size="md" roundness="full" data-case="trophyFirst" bind:press="onOpenFlow">奖杯 · 首个参与者</ui-button>
+    </view>
+    <view class="text-22rpx text-page-on/50 mt-[24rpx] leading-[1.55]">
+      规格：0–0.55s backOut 放大（0.16 → 1，过冲后落定）；0.55s 起只做 ±1.7u / 1.6s 上下浮动；
+      两颗大四角星 + 两颗小四角星 + 两颗圆点，0.32s 起分时冒出后闪烁。
+    </view>
+  </view>
+
+  <!--
     ⭐ Canvas 静态预览：不经过 flow-modal，直接画一帧落定图（compact 画布）。
     这里能出来、弹层里出不来 ⇒ 问题在原生 canvas 与弹层的位移/层级，不在绘制代码。
-    ⚠️ 弹层打开时必须摘掉这两个原生 canvas：否则预览的火焰会透过弹层浮在按钮上
+    ⚠️ 弹层打开时必须摘掉这些原生 canvas：否则预览的火焰会透过弹层浮在按钮上
         （原生 canvas 在同层渲染下仍会盖住普通节点；这是展示页自己的预览，不是弹层的层）。
   -->
   <view wx:if="{{!flowShow}}" class="card p-[24rpx] mb-lg flex flex-col items-center">
@@ -229,6 +250,10 @@
     <view class="text-24rpx text-page-on/50 mt-[24rpx] mb-xs">排名：落定帧（2.3s）</view>
     <view class="w-[320rpx] h-[320rpx]" style="background:{{rankBg}}">
       <canvas-stage run="{{false}}" bleed="{{false}}" scene="rank" />
+    </view>
+    <view class="text-24rpx text-page-on/50 mt-[24rpx] mb-xs">奖杯：落定帧（0.7s）</view>
+    <view class="w-[320rpx] h-[320rpx]" style="background:{{trophyBg}}">
+      <canvas-stage run="{{false}}" bleed="{{false}}" scene="trophy" />
     </view>
   </view>
 

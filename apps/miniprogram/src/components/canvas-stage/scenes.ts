@@ -2,7 +2,7 @@
  * ⭐ **Canvas 场景注册表** —— 一段代码 = 一个场景：绘制函数 + 音效 + 时长（+ 可选的静态落定时刻），全在这里。
  *
  * 步骤只写 `scene: 'flame'`：
- *   · 绘制：`draw(ctx, w, h, t, bodyBox)`（纯函数，见 flame-draw.ts / cookie-draw.ts / rank-draw.ts）
+ *   · 绘制：`draw(ctx, w, h, t, bodyBox)`（纯函数，见 flame-draw.ts / cookie-draw.ts / rank-draw.ts / trophy-draw.ts）
  *   · 音效：`sounds: [{ at, src }]`（at 从入场算起；由 canvas 组件在自己的 rAF 时钟上触发）
  *   · 时长：`durationMs`（flow-modal 用它决定确认按钮等多久）
  *   · 落定帧：`settledMs`（可选；静态预览取哪一刻，不传用 math.ts 的 SETTLED_T）
@@ -15,6 +15,7 @@
 import { drawCookie } from './cookie-draw'
 import { drawFlame } from './flame-draw'
 import { RANK_DURATION_MS, RANK_SETTLED_MS, drawRank } from './rank-draw'
+import { TROPHY_DURATION_MS, TROPHY_SETTLED_MS, drawTrophy } from './trophy-draw'
 
 type Ctx = WechatMiniprogram.CanvasRenderingContext.CanvasRenderingContext2D
 
@@ -63,10 +64,19 @@ const RANK: CanvasScene = {
   draw: drawRank,
 }
 
+/** 奖杯候选：从中心放大 → 落定后上下飘 → 两侧星星闪烁；平涂但保留参考图的斜侧角度 */
+const TROPHY: CanvasScene = {
+  durationMs: TROPHY_DURATION_MS,
+  settledMs: TROPHY_SETTLED_MS,
+  sounds: [],
+  draw: drawTrophy,
+}
+
 export const CANVAS_SCENES: Record<string, CanvasScene> = {
   flame: FLAME,
   cookie: COOKIE,
   rank: RANK,
+  trophy: TROPHY,
 }
 
 /** 场景名 → 场景；空名 / 拼错返回 undefined（调用方负责降级 / 告警） */

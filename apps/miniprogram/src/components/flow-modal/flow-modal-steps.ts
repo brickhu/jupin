@@ -23,6 +23,7 @@
 
 import { canvasSceneOf } from '../canvas-stage/scenes'
 import { RANK_BG, RANK_FG } from '../canvas-stage/rank-draw'
+import { TROPHY_BG, TROPHY_FG } from '../canvas-stage/trophy-draw'
 import { beatenPercentOf } from '../../lib/check-tip'
 
 export interface FlowStepTheme {
@@ -201,34 +202,50 @@ export function cookieFlowStep(earned: number): FlowStep {
 }
 
 /**
- * ⭐ **排名提示那一步**（语音确认流程用；本轮先在 ui-kit 验收动画，业务流程见 plan B179）。
- *
- * 标题固定「位列第 N」；内容只看三件事：
+ * ⭐ **排名提示**的文案口径（`rank` 赛车版与 `trophy` 奖杯候选版共用，只写一份）：
  *   · 只有自己（1 / 1）⇒「你是第一个参与者，位列最后，继续加油！」
  *   · 多人的最后一名 ⇒「位列最后，继续加油！」
- *   · 其余 ⇒「你已经超越了 N% 的读友」（`beatenPercentOf` 同一套下取整口径）
- *
- * ⚠️ 名次 / 人数拿不到、不是整数、名次 > 人数 ⇒ 返回 null：**不造这一步、不写 0%**
- *    （服务端排名的可信值还没到 / 老响应没带时，调用方直接不 push）。
- * ⚠️ 配色不是另编的：`RANK_BG` / `RANK_FG` 就是 `drawRank` 夜场画面的底色与暖白。
+ *   · 其余 ⇒「你已经超越了 N% 的读友」（沿用 `beatenPercentOf` 的下取整）
+ * ⚠️ 名次 / 人数拿不到、不是整数、名次 > 人数 ⇒ null：不造这一步、不写 0%。
  */
-export function rankFlowStep(rank: unknown, participantCount: unknown): FlowStep | null {
+function rankMessageOf(rank: unknown, participantCount: unknown): { title: string; content: string } | null {
   const r = Number(rank)
   const n = Number(participantCount)
   if (!Number.isInteger(r) || !Number.isInteger(n) || r < 1 || n < 1 || r > n) return null
   const pct = beatenPercentOf(r, n)
   if (pct === null) return null
-
   let content = '你已经超越了' + pct + '%的读友'
   if (n === 1) content = '你是第一个参与者，位列最后，继续加油！'
   else if (r === n) content = '位列最后，继续加油！'
+  return { title: '位列第' + r, content }
+}
 
+/** 排名提示 · 当前 `rank` 赛车场景（夜赛深蓝 + 暖白） */
+export function rankFlowStep(rank: unknown, participantCount: unknown): FlowStep | null {
+  const msg = rankMessageOf(rank, participantCount)
+  if (!msg) return null
   return {
     key: 'rank',
-    title: '位列第' + r,
-    content,
+    title: msg.title,
+    content: msg.content,
     /** 夜赛深蓝 + 暖白：与 rank 动画同一套主题 */
     theme: { bg: RANK_BG, fg: RANK_FG },
     scene: 'rank',
+  }
+}
+
+/**
+ * 排名提示 · **奖杯候选版**（2026-12-14）：文案与 `rankFlowStep` 完全同源，
+ * 只换成 `trophy` 场景与深梅 / 暖白主题。当前只在 ui-kit 展示，业务流程仍用 rank。
+ */
+export function trophyFlowStep(rank: unknown, participantCount: unknown): FlowStep | null {
+  const msg = rankMessageOf(rank, participantCount)
+  if (!msg) return null
+  return {
+    key: 'rank',
+    title: msg.title,
+    content: msg.content,
+    theme: { bg: TROPHY_BG, fg: TROPHY_FG },
+    scene: 'trophy',
   }
 }
