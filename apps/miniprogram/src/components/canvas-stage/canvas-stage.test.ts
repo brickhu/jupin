@@ -183,14 +183,17 @@ describe('canvas-stage 源码守门', () => {
     expect(TS).toContain("'#cs-' + uid")
   })
 
-  it('⭐ 100vw 光场：主体按 bodyBox 画在正中，光晕不被图区边缘裁掉', () => {
+  it('⭐ 100vw 光场收在 50vw×50vh 裁剪盒里，不进入标题区', () => {
     expect(TS).toContain('bodyBox')
     expect(TS).toContain('bleed')
     expect(WXML).toContain('100vw')
-    /** ⭐ 画布底边贴图区底边；最大 50vw×50vh（用户 2026-12-14 定） */
-    expect(WXML).toContain('bottom:0')
+    /** 裁剪盒底边贴图区底边；最大 50vw×50vh（用户 2026-12-14 定） */
+    expect(WXML).toContain('absolute bottom-0 left-1/2')
+    expect(WXML).toContain('overflow:hidden')
     expect(WXML).toContain('max-width:50vw')
     expect(WXML).toContain('max-height:50vh')
+    /** 原生 canvas 填满裁剪盒，不再自己 absolute + bottom */
+    expect(WXML).toContain('w-full h-full')
   })
 })
 

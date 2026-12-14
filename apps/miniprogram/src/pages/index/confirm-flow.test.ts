@@ -65,7 +65,8 @@ describe('确认结果的全屏串行弹窗', () => {
      * ⭐ 图区在上半屏、底边贴中线；标题从 50vh 开始。
      *    canvas 是原生层：图区 z-[1]，标题 z-10、页眉 z-[320]、按钮 z-[310]。
      */
-    expect(FLOW_WXML).toContain('top-0 h-[50vh]')
+    expect(FLOW_WXML).toContain('top-0')
+    expect(FLOW_WXML).toContain('h-[50vh]')
     expect(FLOW_WXML).toContain('top-[50vh]')
     expect(FLOW_WXML).toContain('mt-[64rpx]')
     expect(FLOW_WXML).toContain('z-10')

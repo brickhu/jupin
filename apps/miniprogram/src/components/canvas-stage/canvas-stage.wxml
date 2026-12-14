@@ -15,12 +15,27 @@
       · 宽度最多 50vw、高度最多 50vh，避免 100vw 画布盖住下半屏的标题；
       · 主体（火焰/饼干）仍按 320rpx 画在画布中心（见 canvas-stage.ts 的 bodyBox）。
   -->
+  <!--
+    bleed：canvas 先放进一个**普通的裁剪盒**，而不是自己 absolute + bottom。
+    这样原生画布的盒子 = 裁剪盒（max 50vw×50vh），底边停在图区底边上方，
+    不会因为原生层不认 z-index / bottom 而压到下半屏标题。
+  -->
+  <block wx:if="{{bleed}}">
+    <view class="absolute bottom-0 left-1/2"
+          style="width:100vw;height:100vw;max-width:50vw;max-height:50vh;transform:translateX(-50%);overflow:hidden">
+      <canvas
+        wx:if="{{!err}}"
+        type="2d"
+        id="cs-{{uid}}"
+        class="block w-full h-full {{run ? '' : 'pointer-events-none'}}"
+      ></canvas>
+    </view>
+  </block>
   <canvas
-    wx:if="{{!err}}"
+    wx:else
     type="2d"
     id="cs-{{uid}}"
-    class="{{bleed ? 'absolute' : 'absolute top-0 right-0 bottom-0 left-0'}} {{run ? '' : 'pointer-events-none'}}"
-    style="{{bleed ? 'left:50%;bottom:0;width:100vw;height:100vw;max-width:50vw;max-height:50vh;transform:translateX(-50%)' : ''}}"
+    class="absolute top-0 right-0 bottom-0 left-0 {{run ? '' : 'pointer-events-none'}}"
   ></canvas>
-  <view wx:else class="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center px-[16rpx] text-center text-24rpx text-error leading-[1.4]">{{err}}</view>
+  <view wx:if="{{err}}" class="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center px-[16rpx] text-center text-24rpx text-error leading-[1.4]">{{err}}</view>
 </view>

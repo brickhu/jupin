@@ -152,6 +152,12 @@ describe('flow-modal 组件源码守门', () => {
     expect(WXML).not.toContain('background-image:')
   })
 
+  it('⭐ 图区几何上就停在标题上方：overflow-hidden + 底边抬 16rpx', () => {
+    expect(WXML).toContain('overflow-hidden pb-[16rpx]')
+    expect(WXML).toContain('box-border')
+    expect(WXML).toContain('top-[50vh]')
+  })
+
   it('⭐ 图区只有 canvas-stage：scene 从当前步来，run 跟着弹层', () => {
     expect(WXML).toContain('<canvas-stage wx:if="{{show}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" />')
     expect(WXML).not.toContain('slot="picture"')
