@@ -6,14 +6,10 @@
   ⚠️ id 带实例序号（cs-{{uid}}）：同页可能同时有弹层里和静态预览两个 canvas，不能共用一个 id。
   ⚠️ 拿不到节点 / 绘制异常时**把 canvas 摘掉**再显示错误文字：
      原生 canvas 在部分机型上会盖住普通节点，错误提示放在它下面会看不见。
-  ⚠️ 中间那个 320rpx 的透明锚点只用来量 **内容尺寸**（bodyBox）；
-     画布铺满父容器，但火焰/饼干仍按 320rpx 画在画布正中。
+  ⚠️ 画布铺满父容器；主体尺寸由 bodyRatio × min(w,h) 决定（相对，不写死 px），
+     绘制原点由场景自己放在 w/2, h/2（见 flame-draw.ts / cookie-draw.ts）。
 -->
 <view class="relative w-full h-full" id="cs-box-{{uid}}">
-  <!-- 内容尺寸锚点：不可见、不接收事件；bodyBox 从这里量 -->
-  <view class="absolute left-1/2 top-1/2 w-[320rpx] h-[320rpx] pointer-events-none"
-        style="transform:translate(-50%,-50%)" id="cs-body-{{uid}}"></view>
-
   <canvas
     wx:if="{{!err}}"
     type="2d"

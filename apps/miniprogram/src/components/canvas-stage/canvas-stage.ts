@@ -6,6 +6,8 @@
  *   · `run`：弹层是否在展示；false 时停 rAF，只画一帧落定图（省电，不做后台动画）
  *   · `bleed`：只影响 **dpr 上限**（flow-modal 的 100vw 画布用 2，ui-kit 的 320rpx 预览用 3）；
  *     画布尺寸/位置完全由使用方给，组件只铺满父容器
+ *   · `bodyRatio`：主体（火焰/饼干）占 `min(w,h)` 的比例，**默认 320/750 ≈ 0.427**；
+ *     不写死 px，画布变大变小主体按比例跟着走（用户 2026-12-14 定）
  *
  * ⚠️ 只在小程序 Canvas 2D（type="2d"）下工作：基础库 ≥ 2.9.0 才支持同层渲染，
  *    本项目 libVersion 3.18.2。真机要复测两件事：
@@ -67,10 +69,16 @@ Component({
     /** 父级：这次流程是否在展示 —— 每次 false→true 都从头播 */
     run: { type: Boolean, value: false },
     /**
-     * true（默认）：画布是 100vw 见方的**光场**，主体按 320rpx 画在正中 —— 冲击波/火星不会被图区边缘裁掉；
-     * false：画布就是 320rpx 图区（ui-kit 的静态预览、需要小画布时用）。
+     * ⚠️ 现在只影响 dpr 上限：true（默认）封顶 2（flow-modal 的 100vw 画布），
+     * false 用 3（ui-kit 的 320rpx 静态预览）。画布尺寸/位置由使用方给。
      */
     bleed: { type: Boolean, value: true },
+    /**
+     * ⭐ 主体（火焰 / 饼干）占 `min(w,h)` 的比例，**默认 320/750 ≈ 0.427**。
+     * 不写死 px：画布变大变小，主体按比例跟着走（用户 2026-12-14 定）。
+     * ui-kit 的 320rpx 预览传 1（让预览里的主体铺满）。
+     */
+    bodyRatio: { type: Number, value: 320 / 750 },
     /** 场景名（见 scenes.ts）；步骤的 `scene` 由 flow-modal 传进来 */
     scene: { type: String, value: '' },
     /**
@@ -124,13 +132,10 @@ Component({
         return
       }
       this.createSelectorQuery()
-        .select('#cs-body-' + uid)
-        .boundingClientRect()
         .select('#cs-' + uid)
         .fields({ node: true, size: true })
         .exec((res) => {
-          const box = (res?.[0] ?? null) as { width?: number; height?: number } | null
-          const info = (res?.[1] ?? null) as
+          const info = (res?.[0] ?? null) as
             | { node?: WechatMiniprogram.Canvas; width?: number; height?: number }
             | null
           const p = priv(this)
@@ -158,8 +163,9 @@ Component({
           p.ctx = ctx
           p.w = info.width
           p.h = info.height
-          /** 主体按 320rpx 内容锚点画，不跟着 100vw 画布放大 */
-          p.bodyBox = Math.min(box?.width || info.width, box?.height || info.height)
+          /** 主体按画布短边的固定比例画；不写死 px，画布变大变小按比例跟着走 */
+          const ratio = Math.min(1, Math.max(0.1, Number(this.data.bodyRatio) || 320 / 750))
+          p.bodyBox = Math.min(info.width, info.height) * ratio
           canvas.width = Math.round(info.width * dpr)
           canvas.height = Math.round(info.height * dpr)
           ctx.scale(dpr, dpr)

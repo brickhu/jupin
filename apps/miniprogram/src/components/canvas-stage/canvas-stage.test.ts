@@ -183,13 +183,17 @@ describe('canvas-stage 源码守门', () => {
     expect(TS).toContain("'#cs-' + uid")
   })
 
-  it('⭐ 画布铺满父容器；尺寸/位置由 flow-modal 的正方形决定', () => {
+  it('⭐ 画布铺满父容器；主体按相对比例、绘制原点在画布中心', () => {
     expect(TS).toContain('bodyBox')
-    expect(TS).toContain('bleed')
-    /** 组件只负责铺满 + 320rpx 内容锚点 */
+    expect(TS).toContain('bodyRatio')
+    expect(TS).toContain('Math.min(info.width, info.height) * ratio')
+    expect(TS).not.toContain('cs-body')
     expect(WXML).toContain('w-full h-full')
-    expect(WXML).toContain('cs-body-')
-    expect(TS).toContain("'#cs-body-' + uid")
+    /** 绘制原点：火焰/饼干都从 w/2, h/2 出发 */
+    expect(COOKIE_DRAW).toContain('const cx = w / 2')
+    expect(COOKIE_DRAW).toContain('const cy = h / 2')
+    expect(FLAME_DRAW).toContain('const ox = w / 2')
+    expect(FLAME_DRAW).toContain('const oy = h / 2')
     /** flow-modal 决定正方形：100vw × 100vw，cap 50vh，底边贴中线 */
     expect(FLOW_WXML).toContain('w-[100vw]')
     expect(FLOW_WXML).toContain('max-w-[50vh]')
@@ -211,7 +215,7 @@ describe('flow-modal 只认 canvas 场景', () => {
 describe('ui-kit 里的 Canvas 入口', () => {
   it('⭐ 静态预览 + 三种场景演示（两步 / 火焰 / 饼干）', () => {
     expect(KIT_JSON.usingComponents['canvas-stage']).toBe('/components/canvas-stage/canvas-stage')
-    expect(KIT_WXML).toContain('<canvas-stage run="{{false}}" bleed="{{false}}" scene="flame" />')
+    expect(KIT_WXML).toContain('<canvas-stage run="{{false}}" bleed="{{false}}" body-ratio="{{1}}" scene="flame" />')
     for (const c of ['two', 'flame', 'cookie']) {
       expect(KIT_WXML, c).toContain(`data-case="${c}"`)
     }
