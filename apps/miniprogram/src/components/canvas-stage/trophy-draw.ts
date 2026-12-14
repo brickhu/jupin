@@ -23,8 +23,8 @@ import { TROPHY_SHAPES, TROPHY_SILHOUETTE, type TrophyLoop } from './trophy-shap
 
 type Ctx = WechatMiniprogram.CanvasRenderingContext.CanvasRenderingContext2D
 
-/** 奖杯主题：深紫底 + 暖白字（用户 2026-12-15 定：紫色；金色在深紫上也跳） */
-export const TROPHY_BG = '#2B142C'
+/** 奖杯主题：紫色底 + 暖白字（用户 2026-12-15 定：#8A38F5） */
+export const TROPHY_BG = '#8A38F5'
 export const TROPHY_FG = '#FFF3D8'
 /** 场景总时长（ms）：0.55s 放大完，之后持续飘动 / 闪烁；按钮等到整段落定再出现 */
 export const TROPHY_DURATION_MS = 1400

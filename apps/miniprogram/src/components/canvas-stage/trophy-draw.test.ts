@@ -45,8 +45,8 @@ describe('trophy 场景注册与画风', () => {
     expect(SCENES).toContain('trophy: TROPHY')
   })
 
-  it('⭐ 深紫主题 + 平涂奖杯；只有底部投影用径向柔边，canvas 不铺背景', () => {
-    expect(TROPHY_BG).toBe('#2B142C')
+  it('⭐ 紫底 #8A38F5 + 平涂奖杯；只有底部投影用径向柔边，canvas 不铺背景', () => {
+    expect(TROPHY_BG).toBe('#8A38F5')
     expect(TROPHY_FG).toBe('#FFF3D8')
     expect(SRC).not.toContain('createLinearGradient')
     expect(SRC.match(/createRadialGradient/g)).toHaveLength(1)
