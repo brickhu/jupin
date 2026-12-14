@@ -2,7 +2,8 @@
  * ⭐ 生词本首页的**装饰性词块背景**（用户 2026-12-14 定）：
  *   · 从用户生词本随机取 10–20 个词（不够就循环补足）；
  *   · 4 行错位排列，每行横向循环滚动（复制一份做无缝 loop）；
- *   · 每个词块随机颜色、10–20% 透明度、scale 0.8–1.5（基准 24rpx → 约 31–59rpx）；
+ *   · 每个词块随机颜色、10–20% 透明度、scale 0.8–2.5（基准 24rpx）；
+ *   · 每个词块有**缩放后的占位槽**（width/height = base × scale），flex 按占位槽排，不叠加；
  *   · 只做视觉，不参与点击（页面层 pointer-events-none）。
  * 纯函数，页面只把生词传进来；random 可注入，单测可复现。
  */
@@ -13,8 +14,14 @@ export interface DecoWord {
   color: string
   /** 0.10–0.20 */
   opacity: number
-  /** 0.8–1.5，作用在词块上（scale） */
+  /** 0.8–2.5，作用在词块上（scale） */
   scale: number
+  /** 缩放后的占位尺寸（rpx）—— flex 用这个排，视觉上不会和邻词重叠 */
+  width: number
+  height: number
+  /** 词块基准尺寸（rpx），内层按它画再 scale */
+  baseWidth: number
+  baseHeight: number
 }
 
 export interface DecoRow {
@@ -64,12 +71,22 @@ export function buildVocabDeco(words: string[], rand: () => number = Math.random
   for (let r = 0; r < ROWS; r++) {
     const line = chosen.filter((_, i) => i % ROWS === r)
     if (line.length === 0) continue
-    const one: DecoWord[] = line.map((text) => ({
-      text,
-      color: PALETTE[Math.floor(rand() * PALETTE.length) % PALETTE.length] as string,
-      opacity: 0.1 + rand() * 0.1,
-      scale: 0.8 + rand() * 0.7,
-    }))
+    const one: DecoWord[] = line.map((text) => {
+      const scale = 0.8 + rand() * 1.7
+      const baseHeight = 44
+      /** 英文词平均约 14–16rpx/字（24rpx 字号），留 32rpx 内边距，宁可多留不裁字 */
+      const baseWidth = Math.max(56, text.length * 16 + 32)
+      return {
+        text,
+        color: PALETTE[Math.floor(rand() * PALETTE.length) % PALETTE.length] as string,
+        opacity: 0.1 + rand() * 0.1,
+        scale,
+        baseWidth,
+        baseHeight,
+        width: Math.round(baseWidth * scale),
+        height: Math.round(baseHeight * scale),
+      }
+    })
     rows.push({
       id: 'row-' + r,
       /** 同一属性复制两份 —— 动画移到 -50% 时与原图完全重合，看起来无缝 */

@@ -40,7 +40,10 @@ describe('生词本首页装饰背景', () => {
       expect(it.opacity).toBeGreaterThanOrEqual(0.1)
       expect(it.opacity).toBeLessThanOrEqual(0.2)
       expect(it.scale).toBeGreaterThanOrEqual(0.8)
-      expect(it.scale).toBeLessThanOrEqual(1.5)
+      expect(it.scale).toBeLessThanOrEqual(2.5)
+      /** 占位槽 = 基准尺寸 × scale（避免只 scale 不占位导致邻词叠加） */
+      expect(it.width).toBe(Math.round(it.baseWidth * it.scale))
+      expect(it.height).toBe(Math.round(it.baseHeight * it.scale))
     }
   })
 })
