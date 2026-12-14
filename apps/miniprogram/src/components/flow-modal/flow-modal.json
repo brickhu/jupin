@@ -4,6 +4,6 @@
   "usingComponents": {
     "ui-icon": "/components/ui-icon/ui-icon",
     "canvas-stage": "/components/canvas-stage/canvas-stage",
-    "trophy3d-stage": "/components/trophy3d-stage/trophy3d-stage"
+    "scene3d-stage": "/components/scene3d-stage/scene3d-stage"
   }
 }

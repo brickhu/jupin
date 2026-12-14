@@ -10,8 +10,8 @@ const SCENES = read(DIR + '../../../components/canvas-stage/scenes.ts')
 const COOKIE = read(DIR + '../../../components/canvas-stage/cookie-draw.ts')
 
 /**
- * ⭐ 同一种奖励必须走同一条绘制函数：
- *   语音提测和生词复习都用 `cookieFlowStep` → scene='cookie' → scenes.ts → drawCookie。
+ * ⭐ 同一种奖励必须走同一条 flow step：
+ *   语音提测和生词复习都用 `cookieFlowStep` → scene='cookie' → flow-modal 的 WebGL 饼干。
  *   生词复习页**不许**自己再写一个饼干 canvas / drawCookie。
  */
 describe('生词复习的饼干奖励', () => {

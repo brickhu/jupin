@@ -93,7 +93,7 @@ describe('确认结果的全屏串行弹窗', () => {
     expect(FLOW_WXML).toContain('var(--dock-h,104rpx)')
   })
 
-  it('⭐ 图区只有 canvas 场景；音效/时长都在场景里，步骤不再写', () => {
+  it('⭐ 图区是场景舞台；音效/时长都在场景里，步骤不再写', () => {
     expect(FLOW_STEPS).toContain('scene: string')
     expect(FLOW_STEPS).not.toContain('FlowSoundCue')
     expect(FLOW_STEPS).not.toContain('picture')

@@ -213,12 +213,12 @@ describe('flow-modal 组件源码守门', () => {
     expect(WXML).toContain('top-[50vh]')
   })
 
-  it('⭐ 排名 step 走 WebGL 3d 舞台，其余 step 走 canvas-stage；run/exit 都跟着弹层', () => {
-    expect(WXML).toContain(`<trophy3d-stage wx:if="{{show && current.scene === 'trophy'}}" run="{{show}}" exit="{{exiting}}" />`)
+  it('⭐ trophy / cookie 两个 step 走同一个 WebGL 3D 舞台，其余 step 走 canvas-stage；run/exit 跟着弹层', () => {
+    expect(WXML).toContain(`<scene3d-stage wx:if="{{show && (current.scene === 'trophy' || current.scene === 'cookie')}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" />`)
     expect(WXML).toContain('<canvas-stage wx:elif="{{show}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" />')
     expect(JSON_SRC.usingComponents).toMatchObject({
       'canvas-stage': '/components/canvas-stage/canvas-stage',
-      'trophy3d-stage': '/components/trophy3d-stage/trophy3d-stage',
+      'scene3d-stage': '/components/scene3d-stage/scene3d-stage',
     })
     expect(WXML).not.toContain('slot="picture"')
     expect(WXML).not.toContain('<image wx:if="{{current.picture')

@@ -4,7 +4,7 @@
  *
  * 全部是代码生成的三维几何：杯身 / 颈圈 / 底座是 LatheGeometry，双耳是 TorusGeometry，
  * 五角星是带大圆角 + 厚倒角的 ExtrudeGeometry。这里只负责画一帧，不碰 wx.*。
- * 时钟、canvas 生命周期、音效由 trophy3d-stage 组件负责。
+ * 时钟、canvas 生命周期、音效由 scene3d-stage 组件负责。
  *
  * 世界坐标沿用设计稿的 698×682 像素坐标（x 向右、y 向上、z 朝观众），
  * 相机从前下方约 9° 仰视（能看到米色杯底），按 min(画布宽,高) 自适应。
@@ -12,7 +12,7 @@
  * ⚠️ 实测微信开发者工具的 Canvas#getContext 只接受 'webgl'（不接受 'webgl2'），
  *    所以 vendor 用 Three.js **r162**（最后一个仍支持 WebGL1 的版本）；别再升到 r163+。
  */
-import * as THREE from '../../lib/vendor/three/three.module.js'
+import * as THREE from '../../lib/vendor/three-bundle'
 import { RoomEnvironment } from '../../lib/vendor/three/addons/RoomEnvironment.js'
 
 /** 相机方形视口的半宽（世界单位） */

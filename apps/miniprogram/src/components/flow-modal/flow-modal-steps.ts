@@ -16,8 +16,9 @@
  *     scene: 'flame',                    // ⭐ 必填：canvas 场景名（见 canvas-stage/scenes.ts）
  *   }
  *
- * ⭐⭐ **图区只有 canvas**：场景代码（绘制 + 音效 + 时长）都在 `canvas-stage/scenes.ts`，
- *    步骤只写一个可序列化的 `scene` 名字 → 不再有图片 / 图标 / 插槽 / sound / animation 字段。
+ * ⭐⭐ **图区是场景舞台**：2D / 3D 场景代码（绘制 + 音效 + 时长）都以 `scene` 名字分发
+ *    （`trophy` / `cookie` 走 WebGL 3D，其余走 canvas-stage），步骤只写可序列化的 scene 名 →
+ *    不再有图片 / 图标 / 插槽 / sound / animation 字段。
  *    ⚠️ 函数不能过 WXML 数据层（JSON 序列化会丢），所以“一段代码”= 场景模块 + 外面的 scene 名。
  */
 

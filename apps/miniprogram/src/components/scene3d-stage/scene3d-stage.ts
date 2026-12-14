@@ -1,32 +1,39 @@
 /**
- * ⭐ 排名提示 · WebGL 3D 奖杯舞台（flow-modal 的 trophy step 专用）。
+ * ⭐ flow-modal 的 WebGL 3D 舞台（`trophy` 奖杯 / `cookie` 饼干两个 step）。
  *
  * 与 canvas-stage 同一套时钟契约：`run` false→true 从头播；`run` false 画落定帧（不跑 rAF）。
- * 画什么在 `trophy3d-model.ts`；这里只负责找 canvas、建 WebGL 上下文、起停 rAF、
- * 过场淡出（CSS）与 0ms 的奖杯音效。
+ * 画什么在 `trophy3d-model.ts` / `cookie3d-model.ts`；这里只负责找 canvas、建 WebGL 上下文、
+ * 起停 rAF、过场淡出（CSS）与按场景音效。切 scene 时丢掉旧视图（上下文不要丢，新的视图复用它）。
  *
  * ⚠️ 必须用 `type="webgl"` 的 canvas，节点要走 `fields({ node:true, size:true })` 查；
  *    不要把 WebGL 上下文建在 2D canvas 上（getContext('2d') 与 webgl 不能互换）。
  * ⚠️ 组件节点**不能加 virtualHost**：canvas 的 id 查询依赖真实节点。
- * ⚠️ 3D 参数只从 `trophy3d-model.ts` 来，别在这里再写一份尺寸 / 时长。
+ * ⚠️ 3D 参数只从 `trophy3d-model.ts` / `cookie3d-model.ts` 来，别在这里再写一份尺寸 / 时长。
  */
 import { canvasSceneOf } from '../canvas-stage/scenes'
 import { playSound } from '../../lib/audio/play'
 import { createTrophy3DScene, type Trophy3DScene } from './trophy3d-model'
+import { createCookie3DScene, type Cookie3DScene } from './cookie3d-model'
 
 let uidSeq = 0
 
+type Scene3DView = Trophy3DScene | Cookie3DScene
+
 interface Internals {
   canvas: any
-  view: Trophy3DScene | null
+  view: Scene3DView | null
+  gl: any
+  width: number
+  height: number
+  dpr: number
   running: boolean
   /** 入场起点的毫秒时间戳 */
   startAt: number
   raf: number
   /** 查询节点重试次数 */
   tries: number
-  /** 已经响过 0ms 音效（每次从头播重置） */
-  played: boolean
+  /** 每条音效是否已经响过（每次从头播重置） */
+  played: boolean[]
   /** 最近一次 rAF 真的跑到的时刻（首帧看门狗用） */
   lastFrameAt: number
   /** 每次 start 的代次 */
@@ -38,11 +45,15 @@ const priv = (ctx: unknown): Internals => {
   const p = ctx as Internals
   if (p.canvas === undefined) p.canvas = null
   if (p.view === undefined) p.view = null
+  if (p.gl === undefined) p.gl = null
+  if (p.width === undefined) p.width = 0
+  if (p.height === undefined) p.height = 0
+  if (p.dpr === undefined) p.dpr = 0
   if (p.running === undefined) p.running = false
   if (p.startAt === undefined) p.startAt = 0
   if (p.raf === undefined) p.raf = 0
   if (p.tries === undefined) p.tries = 0
-  if (p.played === undefined) p.played = false
+  if (p.played === undefined) p.played = []
   if (p.lastFrameAt === undefined) p.lastFrameAt = 0
   if (p.startSeq === undefined) p.startSeq = 0
   if (p.frameWatchdog === undefined) p.frameWatchdog = null
@@ -57,6 +68,8 @@ Component({
     exit: { type: Boolean, value: false },
     /** 只影响 dpr 上限：flow-modal 的大画布用 2，ui-kit 的静态小预览用 3 */
     bleed: { type: Boolean, value: true },
+    /** 要画的 3D 场景名（只认 trophy / cookie） */
+    scene: { type: String, value: '' },
   },
 
   data: { uid: '', err: '' },
@@ -66,11 +79,15 @@ Component({
       if (v) this.start()
       else this.stop()
     },
+    /** cookie → trophy 的同一个舞台实例里换场景：旧视图丢掉，在同一 WebGL 上下文上重建 */
+    scene() {
+      this.rebuildScene()
+    },
   },
 
   lifetimes: {
     attached() {
-      this.setData({ uid: 'ts' + ++uidSeq })
+      this.setData({ uid: 's3' + ++uidSeq })
     },
     ready() {
       /** 节点要等这一帧渲染完才查得到；失败会退避重试 */
@@ -82,7 +99,7 @@ Component({
       try {
         p.view?.dispose()
       } catch (e) {
-        console.warn('[trophy3d-stage] release: ' + String(e))
+        console.warn('[scene3d-stage] release: ' + String(e))
       }
       p.view = null
       p.canvas = null
@@ -97,7 +114,7 @@ Component({
         return
       }
       this.createSelectorQuery()
-        .select('#ts-' + uid)
+        .select('#s3-' + uid)
         .fields({ node: true, size: true })
         .exec((res) => {
           const info = (res?.[0] ?? null) as { node?: any; width?: number; height?: number } | null
@@ -109,7 +126,7 @@ Component({
               return
             }
             this.setData({ err: 'WebGL 画布节点获取失败' })
-            console.warn('[trophy3d-stage] 拿不到 canvas 节点', JSON.stringify(info ?? null))
+            console.warn('[scene3d-stage] 拿不到 canvas 节点', JSON.stringify(info ?? null))
             return
           }
           const canvas: any = info.node
@@ -128,23 +145,62 @@ Component({
             })
             if (!gl) {
               this.setData({ err: 'WebGL 上下文获取失败' })
-              console.warn('[trophy3d-stage] WebGL unavailable')
+              console.warn('[scene3d-stage] WebGL unavailable')
               return
             }
             /** three 的 WebGLRenderer 会在构造时挂 context lost 监听；小程序 canvas 节点没有这两个方法 */
             if (typeof canvas.addEventListener !== 'function') canvas.addEventListener = () => {}
             if (typeof canvas.removeEventListener !== 'function') canvas.removeEventListener = () => {}
-            const view = createTrophy3DScene(canvas, gl, width, height, dpr)
             p.canvas = canvas
-            p.view = view
-            this.setData({ err: '' })
+            p.gl = gl
+            p.width = width
+            p.height = height
+            p.dpr = dpr
+            if (!this.applyView()) return
             if (this.data.run) this.start()
             else this.drawSettled()
           } catch (e) {
             this.setData({ err: 'WebGL 绘制初始化失败' })
-            console.warn('[trophy3d-stage] 初始化异常：' + String(e))
+            console.warn('[scene3d-stage] 初始化异常：' + String(e))
           }
         })
+    },
+
+    /** 按当前 scene 创建视图；初始化和切场景都走这里（同一 gl 上下文） */
+    applyView(): boolean {
+      const p = priv(this)
+      const name = String(this.data.scene ?? '').trim()
+      if (!p.canvas || !p.gl || !p.width || !p.height) return false
+      try {
+        let view: Scene3DView
+        if (name === 'cookie') view = createCookie3DScene(p.canvas, p.gl, p.width, p.height, p.dpr)
+        else if (name === 'trophy') view = createTrophy3DScene(p.canvas, p.gl, p.width, p.height, p.dpr)
+        else {
+          p.view = null
+          this.setData({ err: '3D 场景不存在：' + name })
+          console.warn('[scene3d-stage] 未知场景：' + name)
+          return false
+        }
+        p.view = view
+        this.setData({ err: '' })
+        return true
+      } catch (e) {
+        p.view = null
+        this.setData({ err: 'WebGL 绘制初始化失败' })
+        console.warn('[scene3d-stage] 初始化异常：' + String(e))
+        return false
+      }
+    },
+
+    /** 同一舞台实例切 3D 场景（cookie ↔ trophy）：停旧循环、丢掉旧视图，上下文留着给新视图 */
+    rebuildScene(): void {
+      const p = priv(this)
+      if (!p.canvas || !p.gl) return
+      this.stop()
+      this.applyView()
+      p.played = []
+      if (this.data.run) this.start()
+      else this.drawSettled()
     },
 
     /** 从 t=0 开始；`replayCues=false` 是首帧看门狗重拉时用 —— 音效别再响一遍 */
@@ -159,23 +215,34 @@ Component({
         clearTimeout(p.frameWatchdog)
         p.frameWatchdog = null
       }
+      const cues = canvasSceneOf(this.data.scene)?.sounds ?? []
       if (replayCues) {
-        const cues = canvasSceneOf('trophy')?.sounds ?? []
-        for (const cue of cues) {
-          if (cue.at <= 0) playSound(cue.src)
+        p.played = []
+        for (let i = 0; i < cues.length; i++) {
+          const cue = cues[i] as { at: number; src: string }
+          if (cue.at <= 0) {
+            playSound(cue.src)
+            p.played[i] = true
+          }
         }
-        p.played = true
       }
       const frame = (): void => {
         if (!p.running || !p.canvas || !p.view) return
         p.lastFrameAt = Date.now()
         const t = (Date.now() - p.startAt) / 1000
+        for (let i = 0; i < cues.length; i++) {
+          const cue = cues[i] as { at: number; src: string }
+          if (!p.played[i] && t * 1000 >= cue.at) {
+            playSound(cue.src)
+            p.played[i] = true
+          }
+        }
         try {
           p.view.renderAt(t)
         } catch (e) {
           p.running = false
           this.setData({ err: 'WebGL 绘制异常' })
-          console.warn('[trophy3d-stage] 绘制异常：' + String(e))
+          console.warn('[scene3d-stage] 绘制异常：' + String(e))
           return
         }
         p.raf = p.canvas.requestAnimationFrame(frame)
@@ -206,14 +273,14 @@ Component({
       this.drawSettled()
     },
 
-    /** 非播放态保留一张落定帧：0.7s（缩放结束、星星已出现、轻微转角） */
+    /** 非播放态保留落定帧：trophy=0.7s（星星已出现、轻微转角）；cookie 默认用全局 SETTLED_T */
     drawSettled(): void {
       const p = priv(this)
       if (!p.view) return
       try {
-        p.view.renderAt((canvasSceneOf('trophy')?.settledMs ?? 700) / 1000)
+        p.view.renderAt((canvasSceneOf(this.data.scene)?.settledMs ?? 1400) / 1000)
       } catch (e) {
-        console.warn('[trophy3d-stage] 静态帧绘制异常：' + String(e))
+        console.warn('[scene3d-stage] 静态帧绘制异常：' + String(e))
       }
     },
   },

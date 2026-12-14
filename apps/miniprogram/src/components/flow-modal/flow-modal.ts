@@ -4,7 +4,7 @@
  * 一步的形状与默认值见 `flow-modal-steps.ts`（唯一一处定义，别在这里再抄一份）：
  *   `{ key, title, content, theme: { bg, fg, image }, confirm: { text }, scene }`
  *
- * ⭐ **图区按 scene 分流**：`trophy` 走 `<trophy3d-stage>`（WebGL 3D），其它 scene 走
+ * ⭐ **图区按 scene 分流**：`trophy` / `cookie` 走 `<scene3d-stage>`（WebGL 3D），其它 scene 走
  *    `<canvas-stage scene="{{current.scene}}" run="{{show}}" />`（2D）。绘制 / 音效 / 时长仍归
  *    对应场景代码（`canvas-stage/scenes.ts` 是时长 / 音效的唯一来源），本组件只管主题、文案、
  *    步骤条、确认按钮与收口事件。

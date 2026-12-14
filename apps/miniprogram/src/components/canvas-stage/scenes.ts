@@ -54,7 +54,7 @@ const COOKIE: CanvasScene = {
 
 /**
  * 排名提示 · 奖杯：0.55s 放大后上下飘 → 两侧星星闪烁；平涂但保留参考图的斜侧角度。
- * ⚠️ `flow-modal` 的 `trophy` step 已改成 `trophy3d-stage`（WebGL 3D）；这个 2D `draw` 只保留给
+ * ⚠️ `flow-modal` 的 `trophy` step 已改成 `scene3d-stage`（WebGL 3D）；这个 2D `draw` 只保留给
  *    `canvas-stage` 直接调用时的备用 / 对照。`durationMs` / `settledMs` / `sounds` 仍由新舞台共用。
  */
 const TROPHY: CanvasScene = {

@@ -187,7 +187,7 @@
     </view>
     <view class="text-22rpx text-page-on/50 mt-[24rpx]">
       连战整屏 #4177C9 白字、饼干整屏 #FFF189 黑字 —— 这就是 s1→s2 的主题过渡。
-      图区只有 canvas：scene 写 'flame' / 'cookie'，绘制 + 音效 + 时长都在 canvas-stage/scenes.ts。
+      图区的 trophy / cookie 是 WebGL 3D（scene3d-stage）；火焰等仍是 canvas-stage（2D）。
     </view>
   </view>
 
@@ -210,6 +210,8 @@
       <ui-button variant="outline" size="md" roundness="full" data-case="cookieTrophy" bind:press="onOpenFlow">饼干 → 排名（主题过渡）</ui-button>
     </view>
     <view class="text-22rpx text-page-on/50 mt-[24rpx] leading-[1.55]">
+      饼干是 WebGL 3D（按参考图轮廓建模，正面 10 颗 + 背面一组巧克力豆）：0.55s 放大后自转，不上下晃；
+      底部柔边投影 + 周围 12 颗绿色圆点错峰闪烁，220ms 落桌音效、780ms 后确认按钮的节奏不变。
       已接进语音提测确认后的 flow-modal：确认响应的服务端 rank / participantCount 有效时，按 饼干 → 排名 → 连战 排步；没发饼干也出排名，无效则不出。
       规格：0–0.55s backOut 放大；0.55s 起绕 Y 轴自转（1.05 rad/s，0.35s 内加速），不上下晃动；两颗大四角星 + 两颗小四角星 + 两颗圆点，0.32s 起分时冒出后闪烁。
     </view>
@@ -231,7 +233,7 @@
     </view>
     <view class="text-24rpx text-page-on/50 mt-[24rpx] mb-xs">排名：WebGL 3D 落定帧（0.7s）</view>
     <view class="w-[320rpx] h-[320rpx]" style="background:{{trophyBg}}">
-      <trophy3d-stage run="{{false}}" bleed="{{false}}" />
+      <scene3d-stage run="{{false}}" bleed="{{false}}" scene="trophy" />
     </view>
   </view>
 
