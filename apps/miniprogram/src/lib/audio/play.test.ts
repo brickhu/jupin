@@ -66,6 +66,17 @@ describe('playAudioUrl 的代次守卫 —— 停掉之后不许再出声', () =
     expect(ctx.play).toHaveBeenCalledTimes(1)
   })
 
+  it('⭐ canplay 重入（play 又触发 canplay）只起播一次，不会爆栈', async () => {
+    const { playAudioUrl } = await import('./play')
+    // ⚠️ 短音频上实测过：play() 会同步再抛一次 canplay
+    ctx.play = vi.fn(() => {
+      ctx.fireCanplay()
+    })
+    void playAudioUrl('https://x/a.mp3', '试听')
+    ctx.fireCanplay()
+    expect(ctx.play).toHaveBeenCalledTimes(1)
+  })
+
   it('⭐ stopAudio 之后【新】的一次播放不受影响', async () => {
     const { playAudioUrl, stopAudio } = await import('./play')
     stopAudio() // ⭐ 先停一次（代次 +1）

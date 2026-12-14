@@ -316,34 +316,37 @@ export function playAudioUrl(
     a.offError?.()
     a.offEnded?.()
 
+    /**
+     * ⚠️⚠️ **同一次播放只允许起播一次**。
+     *
+     * 部分基础库/短音频上 `a.play()` 会同步再抛一次 `canplay` ——
+     * 不加守卫就是 `onCanplay → play() → onCanplay → …`，
+     * 栈直接爆（用户 2026-12-14 点词典小喇叭报的 Maximum call stack）。
+     */
+    let startRequested = false
+    const start = () => {
+      if (startRequested || myGen !== generation) return
+      startRequested = true
+      /** 统一走 startWhenBuffered：本地文件立即播、远端流等缓冲完 */
+      startWhenBuffered(a, () => myGen === generation, /^https?:/i.test(src))
+    }
+
+    /** 同一次播放的 canplay 也只处理第一发（第二发直接忽略） */
+    let canplayHandled = false
     a.onCanplay(() => {
-      /* ⚠️ 起播统一走 startWhenBuffered（见下面的说明） */
-      /**
-       * ⚠️⚠️ **对不上号就别出声** ✗（⭐ 2026-10-10 加 ✓）
-       *    ⭐ 这正是"用户在取音期间点了录音"的那个窗口 ✓ ——
-       *    ⚠️ 不加这一句，`stop()` 之后它照样会播出来 ✓✓
-       */
+      /* ⚠️⚠️ **对不上号就别出声**（2026-10-10 加）：
+       *    取音期间用户点了录音 ⇒ stopAudio 把代次 +1 ⇒ 这里必须直接 return */
       if (myGen !== generation) return
-      /** 起播（统一走 startWhenBuffered：本地文件立即播、远端流等缓冲完） */
-      const start = () => {
-        if (myGen !== generation) return
-        startWhenBuffered(a, () => myGen === generation, /^https?:/i.test(src))
-      }
+      if (canplayHandled) return
+      canplayHandled = true
       /**
-       * ⚠️ **canplay 时不做任何 seek**（用户 2026-12-07 实测）：
-       *    在这类机型上"播放未开始时的 seek"会被**忽略**，做一次只会多等时间、
-       *    还可能触发引擎错误（那个「原声加载失败」的 toast）。
-       * ⇒ 位置复位统一放到 `onPlay`（已经出声之后），见那里的说明。
+       * ⚠️ **canplay 时不做 seek**（用户 2026-12-07 实测）：
+       *    播放未开始时的 seek 会被忽略，还可能触发引擎错误；
+       *    位置复位已经在设 src 时做过（见下面 `a.currentTime = 0`）。
+       *    ⚠️ 也不要在 canplay 里写 `currentTime`：短音频上它会再次触发 canplay，
+       *    配合 play() 就是上面那个栈溢出。
        */
-      if (!segment) {
-        a.startTime = 0
-        /** ⭐ 兜底复位：canplay 之后、play 之前（此时 src 一定合法） */
-        try {
-          a.currentTime = 0
-        } catch {
-          /* 忽略：上面已尝试过 */
-        }
-      }
+      if (!segment) a.startTime = 0
       start()
     })
     a.onPlay(() => {
@@ -441,10 +444,8 @@ export function playAudioUrl(
     }
     /** ⭐ 只有标准音这一个播放器维护 activeSrc；提示音是另一套实例，绝不能写它 */
     activeSrc = src
-    // ⚠️ 兜底：部分机型不触发 canplay
-    setTimeout(() => {
-      startWhenBuffered(a, () => myGen === generation, /^https?:/i.test(src))
-    }, 300)
+    // ⚠️ 兜底：部分机型不触发 canplay（start 自带"只起播一次"守卫）
+    setTimeout(start, 300)
     /**
      * ⚠️ **兜底确认"真的在播"**：`onPlay` 在部分机型（尤其是**同一条重播**、
      *    返回上一句再播）不会触发 ⇒ 调用方一直 await，`playingId` 与逐词高亮都不会启动。
