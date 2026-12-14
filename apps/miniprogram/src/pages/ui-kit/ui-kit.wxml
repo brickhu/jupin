@@ -205,6 +205,7 @@
     <view class="flex flex-wrap gap-sm mt-[24rpx]">
       <ui-button size="md" roundness="full" data-case="trophyBeat" bind:press="onOpenFlow">排名 · 超越读友</ui-button>
       <ui-button variant="outline" size="md" roundness="full" data-case="trophyFirst" bind:press="onOpenFlow">排名 · 首个参与者</ui-button>
+      <ui-button variant="outline" size="md" roundness="full" data-case="trophyBehind" bind:press="onOpenFlow">排名 · 靠后</ui-button>
       <ui-button variant="ghost" size="md" roundness="full" data-case="trophyLast" bind:press="onOpenFlow">排名 · 暂列最后</ui-button>
       <ui-button variant="outline" size="md" roundness="full" data-case="cookieTrophy" bind:press="onOpenFlow">饼干 → 排名（主题过渡）</ui-button>
     </view>

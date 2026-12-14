@@ -130,6 +130,8 @@ function flowCase(key: string): FlowStep[] {
       return rankSteps(3, 20)
     case 'trophyFirst':
       return rankSteps(1, 1)
+    case 'trophyBehind':
+      return rankSteps(15, 20)
     case 'trophyLast':
       return rankSteps(5, 5)
     case 'cookieTrophy':

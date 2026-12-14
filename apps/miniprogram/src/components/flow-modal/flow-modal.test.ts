@@ -90,25 +90,28 @@ describe('rankFlowStep —— 排名提示的文案 / 主题 / 场景', () => {
     expect(rankFlowStep(3, 20)).toEqual({
       key: 'rank',
       title: '位列第3',
-      content: '你已经超越了85%的读友',
+      content: '厉害，你打败了85%的读友',
       theme: { bg: '#8A38F5', fg: '#FFF3D8' },
       scene: 'trophy',
     })
     /** 2 / 3 ⇒ 33%，与 👍 点评同一个口径（不四舍五入成 34%） */
-    expect(rankFlowStep(2, 3)?.content).toBe('你已经超越了33%的读友')
-    expect(rankFlowStep(1, 5)?.content).toBe('你已经超越了80%的读友')
+    expect(rankFlowStep(1, 5)?.content).toBe('厉害，你打败了80%的读友')
+    /** 多人下半区：报「打败了几个读友」 */
+    expect(rankFlowStep(2, 3)?.content).toBe('不错啊，你打败了1个读友')
+    /** 正好卡在中位（2 / 4）算靠前 */
+    expect(rankFlowStep(2, 4)?.content).toBe('厉害，你打败了50%的读友')
   })
 
-  it('⭐ 只有自己：第一个参与者，也是最后一名，鼓励再来', () => {
+  it('⭐ 只有自己：你是第一个挑战者', () => {
     const step = rankFlowStep(1, 1)
     expect(step?.title).toBe('位列第1')
-    expect(step?.content).toBe('你是第一个参与者，位列最后，继续加油！')
+    expect(step?.content).toBe('你是第一个挑战者')
   })
 
   it('多人的最后一名：不写「超越 0%」，只鼓励', () => {
     const step = rankFlowStep(5, 5)
     expect(step?.title).toBe('位列第5')
-    expect(step?.content).toBe('位列最后，继续加油！')
+    expect(step?.content).toBe('这次你垫底啦，建议重读！')
   })
 
   it('⭐ 名次 / 人数不可信 ⇒ null（不造这一步、不编 0%）', () => {

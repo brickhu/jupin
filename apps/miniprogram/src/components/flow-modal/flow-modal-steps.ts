@@ -202,9 +202,10 @@ export function cookieFlowStep(earned: number): FlowStep {
 
 /**
  * ⭐ **排名提示**的文案口径（只写一份，奖杯场景与语音确认流程共用）：
- *   · 只有自己（1 / 1）⇒「你是第一个参与者，位列最后，继续加油！」
- *   · 多人的最后一名 ⇒「位列最后，继续加油！」
- *   · 其余 ⇒「你已经超越了 N% 的读友」（沿用 `beatenPercentOf` 的下取整）
+ *   · 1 人参与 ⇒「你是第一个挑战者」
+ *   · 多人最后一名 ⇒「这次你垫底啦，建议重读！」
+ *   · 多人、上半区（rank ≤ participantCount / 2）⇒「厉害，你打败了 N% 的读友」
+ *   · 多人、下半区 ⇒「不错啊，你打败了 N 个读友」（N = 参与人数 - 名次）
  * ⚠️ 名次 / 人数拿不到、不是整数、名次 > 人数 ⇒ null：不造这一步、不写 0%。
  */
 function rankMessageOf(rank: unknown, participantCount: unknown): { title: string; content: string } | null {
@@ -213,9 +214,11 @@ function rankMessageOf(rank: unknown, participantCount: unknown): { title: strin
   if (!Number.isInteger(r) || !Number.isInteger(n) || r < 1 || n < 1 || r > n) return null
   const pct = beatenPercentOf(r, n)
   if (pct === null) return null
-  let content = '你已经超越了' + pct + '%的读友'
-  if (n === 1) content = '你是第一个参与者，位列最后，继续加油！'
-  else if (r === n) content = '位列最后，继续加油！'
+  let content: string
+  if (n === 1) content = '你是第一个挑战者'
+  else if (r === n) content = '这次你垫底啦，建议重读！'
+  else if (r <= n / 2) content = '厉害，你打败了' + pct + '%的读友'
+  else content = '不错啊，你打败了' + (n - r) + '个读友'
   return { title: '位列第' + r, content }
 }
 
