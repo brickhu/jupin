@@ -2,9 +2,9 @@
  * ⭐ 排名提示候选 · 奖杯（Canvas 场景 `trophy`）。
  *
  * 参考用户 2026-12-14 给的立体金色奖杯：**2D 平涂化但保留原来的斜侧透视角度**——
- * 整座奖杯向右倾约 18°，保留杯口椭圆、双耳、带厚度的底座与斜着的黄牌。
+ * 整座奖杯向右倾约 18°，保留闭合的实心杯顶、双耳、带厚度的底座与斜着的黄牌（原图没有杯口开洞）。
  * 画法对齐火焰：金色 3–4 个平涂色 + 棕色 3 个平涂色 + 奶白；**只用硬边色块的亮面 / 暗面 /
- * 厚度 / 内壁，不用渐变、模糊或位图**——用 2D 色块画出 3D 的杯口内凹、圆杯身、管状双耳与底座厚度。
+ * 厚度 / 高光，不用渐变、模糊或位图**——用 2D 色块画出 3D 的顶盖、圆杯身、管状双耳与底座厚度。
  *
  * 动画（用户 2026-12-14 定）：
  *   · 0–0.55s  奖杯从中心点 backOut 放大（0.16 → 1，过冲后落定）
@@ -46,8 +46,6 @@ const GOLD = '#FFB636'
 const GOLD_LIGHT = '#FFD469'
 const GOLD_DEEP = '#FF8F1F'
 const GOLD_SHADE = '#F19B21'
-const MOUTH = '#D97712'
-const MOUTH_DEEP = '#9E4909'
 const CREAM = '#FFF3D0'
 const BROWN = '#6B4226'
 const BROWN_TOP = '#8C5938'
@@ -211,7 +209,7 @@ function polygonPath(ctx: Ctx, pts: Array<[number, number]>): void {
 
 /**
  * 奖杯本体（本地坐标、正向；后面整体 rotate(TROPHY_TILT) 得到参考图的斜侧角度）。
- * 全部体积都用「平涂硬边色块」表达：clip 到杯身 / 杯口里画亮面 / 暗面 / 内壁，没有渐变。
+ * 全部体积都用「平涂硬边色块」表达：clip 到杯身里画亮面 / 暗面，杯顶是一整块实心顶盖。
  */
 function drawTrophyLocal(ctx: Ctx, fade: number): void {
   ctx.save()
@@ -287,24 +285,16 @@ function drawTrophyLocal(ctx: Ctx, fade: number): void {
   roundedRectPath(ctx, -9.5, 20.8, 19, 5.2, 2.0)
   ctx.fill()
 
-  /** 杯口：先画暗橙的下沿（厚唇），再叠亮金外圈 + 深橙内口 */
+  /**
+   * 顶盖：原图的杯顶是**没有开口**的实心金色（不是能看到内壁的杯口）。
+   * 只画一块闭合的亮金椭圆；下面露出的暗橙色一圈仅是盖沿厚度，里面没有任何深色“洞”。
+   */
   ctx.fillStyle = GOLD_DEEP
   ellipsePath(ctx, 0, -20.7, 23.0, 6.1)
   ctx.fill()
   ctx.fillStyle = GOLD_LIGHT
   ellipsePath(ctx, 0, -22.0, 22.8, 5.7)
   ctx.fill()
-  ctx.fillStyle = MOUTH_DEEP
-  ellipsePath(ctx, 0, -22.4, 18.2, 3.7)
-  ctx.fill()
-  /** 内壁：在杯口内画一层偏下的暖橙面，上沿留出深色月牙 → 一眼看出杯口是凹进去的 */
-  ctx.save()
-  ellipsePath(ctx, 0, -22.4, 18.2, 3.7)
-  ctx.clip()
-  ctx.fillStyle = MOUTH
-  ellipsePath(ctx, 0, -21.7, 16.5, 3.05)
-  ctx.fill()
-  ctx.restore()
 
   /** 杯身五角星徽：先压一个向右下偏移的暗面，再叠奶白正面，做出浮雕厚度 */
   ctx.fillStyle = GOLD_DEEP

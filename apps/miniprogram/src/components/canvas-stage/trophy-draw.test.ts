@@ -61,7 +61,10 @@ describe('trophy 场景注册与画风', () => {
     expect(SRC).toContain('GOLD_SHADE')
     expect(SRC).toContain('BROWN_TOP')
     expect(SRC).toContain('BROWN_LIGHT')
-    expect(SRC).toContain('MOUTH_DEEP')
+    /** 原图没有杯口开洞：不给内口 / 内壁配深色，顶盖只由闭合的金色椭圆组成 */
+    expect(SRC).not.toContain('MOUTH')
+    expect(SRC).toContain('ellipsePath(ctx, 0, -22.0, 22.8, 5.7)')
+    expect(SRC).not.toContain('ellipsePath(ctx, 0, -22.4, 18.2, 3.7)')
   })
 
   it('⭐ 保留透视角度：整体倾斜角非 0，画的时候 rotate(motion.tilt)', () => {
