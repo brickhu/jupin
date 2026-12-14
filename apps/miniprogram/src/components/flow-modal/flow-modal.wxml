@@ -44,9 +44,8 @@
       底边贴中线（50vh），水平居中。steps 只传 scene（画布中间的内容），
       不再各自决定画布尺寸/位置。
       ⚠️ canvas 是原生层：外面必须 overflow-hidden，且整个正方形在 50vh 上方。
-      ⚠️ 红色边框是临时调试（用户要求看实际容器），确认后删除。
     -->
-    <view class="absolute left-1/2 bottom-[50vh] w-[100vw] h-[100vw] max-w-[50vh] max-h-[50vh] z-[1] overflow-hidden box-border border-[6rpx] border-solid border-error"
+    <view class="absolute left-1/2 bottom-[50vh] w-[100vw] h-[100vw] max-w-[50vh] max-h-[50vh] z-[1] overflow-hidden box-border"
           style="transform:translateX(-50%)">
       <!-- canvas 舞台：只负责画 scene；尺寸/位置由外层正方形决定 -->
       <!-- ⚠️ 必须 wx:if：原生 canvas 不跟着弹层的 translate/opacity 走，关闭时若不摘节点会留在页面上 -->
