@@ -8,13 +8,15 @@
  * ⚠️ 必须用 `type="webgl"` 的 canvas，节点要走 `fields({ node:true, size:true })` 查；
  *    不要把 WebGL 上下文建在 2D canvas 上（getContext('2d') 与 webgl 不能互换）。
  * ⚠️ 组件节点**不能加 virtualHost**：canvas 的 id 查询依赖真实节点。
- * ⚠️ 3D 参数只从 `trophy3d-model.ts` / `cookie3d-model.ts` 来，别在这里再写一份尺寸 / 时长。
+ * ⚠️ 3D 参数只从 `pages/scene3d/` 的模型来，别在这里再写一份尺寸 / 时长。
+ * ⚠️ 三个模型 + Three.js 在 `pages/scene3d` **分包**，只能 `require.async`；主包最多留 type import。
  */
 import { canvasSceneOf, SCENE_EXIT_MS } from '../canvas-stage/scenes'
 import { playSound } from '../../lib/audio/play'
-import { createTrophy3DScene, type Trophy3DScene } from './trophy3d-model'
-import { createCookie3DScene, type Cookie3DScene } from './cookie3d-model'
-import { createFlame3DScene, type Flame3DScene } from './flame3d-model'
+import type { Trophy3DScene } from '../../pages/scene3d/trophy3d-model'
+import type { Cookie3DScene } from '../../pages/scene3d/cookie3d-model'
+import type { Flame3DScene } from '../../pages/scene3d/flame3d-model'
+import { loadScene3DModels, type Scene3DModels } from './scene3d-loader'
 
 let uidSeq = 0
 
@@ -23,6 +25,12 @@ type Scene3DView = Trophy3DScene | Cookie3DScene | Flame3DScene
 interface Internals {
   canvas: any
   view: Scene3DView | null
+  /** 分包模型加载完成后的工厂；未加载时 null */
+  models: Scene3DModels | null
+  /** detached 后置 false：晚到的 load / init 回调直接丢弃 */
+  alive: boolean
+  /** 每次 init/getCanvas 的请求代次，晚到的 load 结果作废 */
+  loadSeq: number
   gl: any
   width: number
   height: number
@@ -48,6 +56,9 @@ const priv = (ctx: unknown): Internals => {
   const p = ctx as Internals
   if (p.canvas === undefined) p.canvas = null
   if (p.view === undefined) p.view = null
+  if (p.models === undefined) p.models = null
+  if (p.alive === undefined) p.alive = true
+  if (p.loadSeq === undefined) p.loadSeq = 0
   if (p.gl === undefined) p.gl = null
   if (p.width === undefined) p.width = 0
   if (p.height === undefined) p.height = 0
@@ -97,6 +108,7 @@ Component({
 
   lifetimes: {
     attached() {
+      priv(this).alive = true
       this.setData({ uid: 's3' + ++uidSeq })
     },
     ready() {
@@ -104,8 +116,10 @@ Component({
       wx.nextTick(() => this.init())
     },
     detached() {
-      this.stop()
       const p = priv(this)
+      p.alive = false
+      p.loadSeq++
+      this.stop()
       try {
         p.view?.dispose()
       } catch (e) {
@@ -166,9 +180,22 @@ Component({
             p.width = width
             p.height = height
             p.dpr = dpr
-            if (!this.applyView()) return
-            if (this.data.run) this.start()
-            else this.drawSettled()
+            const request = ++p.loadSeq
+            /** 模型 + Three.js 在 pages/scene3d 分包；require.async 第一次调用触发下载。成功后用当前 scene 建视图 */
+            loadScene3DModels().then(
+              (models) => {
+                if (!p.alive || p.loadSeq !== request || p.canvas !== canvas) return
+                p.models = models
+                if (!this.applyView()) return
+                if (this.data.run) this.start()
+                else this.drawSettled()
+              },
+              (e: unknown) => {
+                if (!p.alive || p.loadSeq !== request) return
+                this.setData({ err: '3D 资源加载失败，请稍后重试' })
+                console.warn('[scene3d-stage] 3D 分包加载失败：' + String(e))
+              },
+            )
           } catch (e) {
             this.setData({ err: 'WebGL 绘制初始化失败' })
             console.warn('[scene3d-stage] 初始化异常：' + String(e))
@@ -181,11 +208,13 @@ Component({
       const p = priv(this)
       const name = String(this.data.scene ?? '').trim()
       if (!p.canvas || !p.gl || !p.width || !p.height) return false
+      const models = p.models
+      if (!models) return false
       try {
         let view: Scene3DView
-        if (name === 'cookie') view = createCookie3DScene(p.canvas, p.gl, p.width, p.height, p.dpr)
-        else if (name === 'trophy') view = createTrophy3DScene(p.canvas, p.gl, p.width, p.height, p.dpr)
-        else if (name === 'flame') view = createFlame3DScene(p.canvas, p.gl, p.width, p.height, p.dpr)
+        if (name === 'cookie') view = models.createCookie3DScene(p.canvas, p.gl, p.width, p.height, p.dpr)
+        else if (name === 'trophy') view = models.createTrophy3DScene(p.canvas, p.gl, p.width, p.height, p.dpr)
+        else if (name === 'flame') view = models.createFlame3DScene(p.canvas, p.gl, p.width, p.height, p.dpr)
         else {
           p.view = null
           this.setData({ err: '3D 场景不存在：' + name })
@@ -209,6 +238,8 @@ Component({
       if (!p.canvas || !p.gl) return
       this.stop()
       p.exitAt = 0
+      /** init 的分包还在路上时，回来会按最新的 this.data.scene 建视图 */
+      if (!p.models) return
       this.applyView()
       p.played = []
       if (this.data.run) this.start()

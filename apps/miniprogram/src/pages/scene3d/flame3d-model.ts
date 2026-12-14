@@ -9,9 +9,9 @@
  * 背景的整屏火光闪烁由 flow-modal 的 .flame-ambient 两层叠加（见 app.wxss）。
  * 时钟契约与 trophy / cookie 完全一致：renderAt(t, exitProgress)，退场用 camera.zoom 缩到中心。
  */
-import { AdditiveBlending, BufferAttribute, BufferGeometry, CircleGeometry, Color, Mesh, MeshBasicMaterial, OrthographicCamera, SRGBColorSpace, Scene, Shape, ShapeGeometry, Vector2, WebGLRenderer } from '../../lib/vendor/three-bundle'
-import { HIGHLIGHT_D, INNER_D, OUTER_D, parsePath, type FlameSubPath } from '../canvas-stage/flame-draw'
-import { clamp01, smoothstep } from '../canvas-stage/math'
+import { AdditiveBlending, BufferAttribute, BufferGeometry, CircleGeometry, Color, Mesh, MeshBasicMaterial, OrthographicCamera, SRGBColorSpace, Scene, Shape, ShapeGeometry, Vector2, WebGLRenderer } from './three-bundle'
+import { HIGHLIGHT_D, INNER_D, OUTER_D, parsePath, type FlameSubPath } from '../../components/canvas-stage/flame-draw'
+import { clamp01, smoothstep } from '../../components/canvas-stage/math'
 
 export interface Flame3DScene {
   renderAt(t: number, exitProgress?: number): void

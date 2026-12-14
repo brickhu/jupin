@@ -12,8 +12,8 @@
  * ⚠️ 实测微信开发者工具的 Canvas#getContext 只接受 'webgl'（不接受 'webgl2'），
  *    所以 vendor 用 Three.js **r162**（最后一个仍支持 WebGL1 的版本）；别再升到 r163+。
  */
-import { ACESFilmicToneMapping, CircleGeometry, DirectionalLight, ExtrudeGeometry, Group, LatheGeometry, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, OrthographicCamera, PCFShadowMap, PMREMGenerator, PlaneGeometry, SRGBColorSpace, Scene, ShaderMaterial, Shape, ShapeGeometry, SplineCurve, TorusGeometry, Vector2, WebGLRenderer } from '../../lib/vendor/three-bundle'
-import { RoomEnvironment } from '../../lib/vendor/three/addons/RoomEnvironment.js'
+import { ACESFilmicToneMapping, CircleGeometry, DirectionalLight, ExtrudeGeometry, Group, LatheGeometry, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, OrthographicCamera, PCFShadowMap, PMREMGenerator, PlaneGeometry, SRGBColorSpace, Scene, ShaderMaterial, Shape, ShapeGeometry, SplineCurve, TorusGeometry, Vector2, WebGLRenderer } from './three-bundle'
+import { RoomEnvironment } from './RoomEnvironment.js'
 
 /** 相机方形视口的半宽（世界单位） */
 export const TROPHY3D_VIEW = 349

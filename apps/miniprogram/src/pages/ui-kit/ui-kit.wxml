@@ -239,16 +239,6 @@
     </view>
   </view>
 
-  <!-- 官方 XR-FRAME 小样（试用，不接业务） -->
-  <view class="card p-[24rpx] mb-lg">
-    <view class="text-32rpx text-page-on/75 mb-xs">XR-FRAME cookie 小样（官方内置）</view>
-    <view class="text-22rpx text-page-on/50 leading-[1.55]">形状近似：球体压扁作饼干 + 20 颗内置球体巧克力豆，4s 绕 Y 轴匀速自转；只用内置几何 / PBR 灯光，不含 Three.js。轮廓只能近似，不能对上现版的饼干边、阴影和星光。</view>
-    <view class="mt-[24rpx]"><ui-button size="md" roundness="full" bind:press="onToggleXrProbe">{{xrProbe ? '关闭 XR-FRAME cookie 小样' : '打开 XR-FRAME cookie 小样'}}</ui-button></view>
-    <view wx:if="{{xrProbe}}" class="w-full h-[560rpx] mt-[24rpx]" style="background:{{cookieBg}}">
-      <xr-probe width="560" height="560" style="display:block;width:100%;height:100%" />
-    </view>
-  </view>
-
   <!--
     ⭐ 演示用的**那一个** flow-modal：多个按钮共用，换的只是 steps。
     ⚠️ 必须常驻（不要 wx:if）：它靠 show 做出场/收起，摘掉节点就没有收起动画、也收不到 interrupt。

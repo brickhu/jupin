@@ -44,4 +44,4 @@ export {
   Vector2,
   Vector3,
   WebGLRenderer,
-} from './three/three.module.js'
+} from '../../lib/vendor/three/three.module.js'

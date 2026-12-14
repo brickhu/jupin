@@ -54,6 +54,13 @@
       "pages": [
         "index"
       ]
+    },
+    {
+      "root": "pages/scene3d",
+      "name": "scene3d",
+      "pages": [
+        "index"
+      ]
     }
   ],
   "window": {
@@ -78,5 +85,19 @@
   },
   "lazyCodeLoading": "requiredComponents",
   "darkmode": true,
-  "themeLocation": "theme.json"
+  "themeLocation": "theme.json",
+  "preloadRule": {
+    "pages/index/index": {
+      "network": "all",
+      "packages": [
+        "scene3d"
+      ]
+    },
+    "pages/me/vocab-review/vocab-review": {
+      "network": "all",
+      "packages": [
+        "scene3d"
+      ]
+    }
+  }
 }

@@ -349,7 +349,7 @@ function walkDist(dir) {
 /**
  * 拷贝 WXML / WXSS / JSON / 图片等静态资源。
  * `lib/vendor/three` 整目录不复制（许可证在同级 THREE-LICENSE.txt）：Three 的 JS 已经由
- * esbuild 打进 trophy3d-model.js；原始 three.module.js 再复制一份会让主包凭空多 1.2 MiB。
+ * esbuild 编进 `pages/scene3d/three-bundle.js` 分包；原始 three.module.js 再复制一份会白白多 1.2 MiB。
  */
 const THREE_VENDOR_SRC = join(SRC, 'lib', 'vendor', 'three')
 async function copyAssets() {

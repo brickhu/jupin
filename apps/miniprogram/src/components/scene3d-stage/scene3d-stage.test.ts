@@ -3,15 +3,17 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 const DIR = fileURLToPath(new URL('./', import.meta.url))
+const SCENE_DIR = fileURLToPath(new URL('../../pages/scene3d/', import.meta.url))
 const read = (name: string) => readFileSync(DIR + name, 'utf-8')
+const readScene = (name: string) => readFileSync(SCENE_DIR + name, 'utf-8')
 const stripHtml = (s: string) => s.replace(/<!--[\s\S]*?-->/g, ' ')
 const stripTs = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ')
 
 const TS = stripTs(read('scene3d-stage.ts'))
 const WXML = stripHtml(read('scene3d-stage.wxml'))
-const MODEL = stripTs(read('trophy3d-model.ts'))
-const COOKIE_MODEL = stripTs(read('cookie3d-model.ts'))
-const FLAME_MODEL = stripTs(read('flame3d-model.ts'))
+const MODEL = stripTs(readScene('trophy3d-model.ts'))
+const COOKIE_MODEL = stripTs(readScene('cookie3d-model.ts'))
+const FLAME_MODEL = stripTs(readScene('flame3d-model.ts'))
 
 /**
  * flow-modal 的 trophy / cookie / flame 三个 step 已从 2D 描摹切到 WebGL 3D。
@@ -113,10 +115,10 @@ describe('scene3d-stage · flow-modal 的 WebGL 3D 舞台', () => {
   })
 
   it('⭐ Three.js 只按用到的 class 导出（可 tree-shake，不整包 657K）', () => {
-    const BUNDLE = stripTs(read('../../lib/vendor/three-bundle.ts'))
+    const BUNDLE = stripTs(readScene('three-bundle.ts'))
     expect(BUNDLE).not.toContain('export *')
     expect(BUNDLE).toContain('WebGLRenderer')
-    expect(MODEL).toContain("from '../../lib/vendor/three-bundle'")
+    expect(MODEL).toContain("from './three-bundle'")
     expect(MODEL).not.toContain('import * as THREE')
     expect(COOKIE_MODEL).not.toContain('import * as THREE')
     expect(FLAME_MODEL).not.toContain('import * as THREE')
@@ -128,6 +130,35 @@ describe('scene3d-stage · flow-modal 的 WebGL 3D 舞台', () => {
     expect(TS).toContain("name === 'cookie'")
     expect(TS).toContain("name === 'trophy'")
     expect(TS).toContain("name === 'flame'")
+  })
+
+  it('⭐ Three 模型在 pages/scene3d 普通分包，主包只留类型 import + require.async', () => {
+    const LOADER = stripTs(read('scene3d-loader.ts'))
+    const MODELS = stripTs(readScene('models.ts'))
+    expect(LOADER).toContain("require.async('../../pages/scene3d/models.js')")
+    expect(TS).toContain("import type { Trophy3DScene } from '../../pages/scene3d/trophy3d-model'")
+    expect(TS).not.toContain("from '../../lib/vendor/three-bundle'")
+    expect(TS).not.toMatch(/import\s*\{[^}]*\bcreate(?:Trophy|Cookie|Flame)3DScene\b[^}]*\}\s*from/)
+    expect(MODELS).toContain('createTrophy3DScene')
+    expect(MODELS).toContain('createCookie3DScene')
+    expect(MODELS).toContain('createFlame3DScene')
+    expect(existsSync(SCENE_DIR + 'three-bundle.ts')).toBe(true)
+    expect(existsSync(DIR + 'trophy3d-model.ts')).toBe(false)
+  })
+
+  it('⭐ app.json: scene3d 普通分包 + 首页/生词复习预下载（欠流量不用等首次弹层）', () => {
+    const app = JSON.parse(readFileSync(new URL('../../app.json', import.meta.url), 'utf-8')) as {
+      subpackages: { root: string; name?: string; pages: string[]; independent?: boolean }[]
+      preloadRule: Record<string, { network?: string; packages: string[] }>
+    }
+    const pkg = app.subpackages.find((p) => p.root === 'pages/scene3d')
+    expect(pkg?.pages).toContain('index')
+    expect(pkg?.name).toBe('scene3d')
+    expect(pkg?.independent).toBeFalsy()
+    const homePreload = app.preloadRule['pages/index/index']
+    const reviewPreload = app.preloadRule['pages/me/vocab-review/vocab-review']
+    expect(homePreload?.packages).toContain('scene3d')
+    expect(reviewPreload?.packages).toContain('scene3d')
   })
 
   it('⭐ flame 也是 WebGL：三层轮廓 / 流体摆动 + 外焰高 65%', () => {
