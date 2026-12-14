@@ -69,8 +69,9 @@ describe('trophy 场景注册与画风', () => {
     expect(TROPHY_SHAPES.map((s) => s.name)).toEqual(['main', 'light', 'cream', 'brown', 'blight'])
     /** 大轮廓 + 明暗块都是逐像素从原图描出来的，不是另画一个对称图标 */
     expect(TROPHY_SILHOUETTE.reduce((n, l) => n + l.length, 0)).toBeGreaterThan(80)
-    /** 剪掉碎阴影 / 高光：明暗块只剩不到 32 条环（上一版 60+） */
-    expect(TROPHY_SHAPES.reduce((n, s) => n + s.loops.length, 0)).toBeLessThan(32)
+    /** 剪掉碎阴影 / 高光：明暗块只剩 21 条环 */
+    expect(TROPHY_SHAPES.reduce((n, s) => n + s.loops.length, 0)).toBe(21)
+    expect(TROPHY_SHAPES.reduce((n, s) => n + s.loops.reduce((m, l) => m + l.length, 0), 0)).toBeLessThan(350)
     expect(SRC).toContain('traceLoops(ctx, TROPHY_SILHOUETTE)')
     expect(SRC).toContain('TROPHY_SHAPES')
     /** 折线经两轮 Chaikin 角切磨平，不再是多边形毛刺 */
