@@ -18,8 +18,14 @@ describe('生词本首页（设计稿 pages/me/words/index）', () => {
     expect(TS).toContain('ROUTES.vocabReview.url')
   })
 
-  it('悬浮单词胶囊只是装饰，不挡点击', () => {
-    expect(WXML).toContain('floatingWords')
+  it('装饰背景：100vw×40vh、top 10vh、循环横滚、径向遮罩、不挡点击', () => {
+    expect(WXML).toContain('decoRows')
+    expect(WXML).toContain('w-[100vw]')
+    expect(WXML).toContain('h-[40vh]')
+    expect(WXML).toContain('top:10vh')
+    expect(WXML).toContain('vocab-deco-scroll')
+    expect(WXML).toContain('radial-gradient(circle at 50% 50%')
     expect(WXML).toContain('pointer-events-none')
+    expect(TS).toContain('buildVocabDeco')
   })
 })

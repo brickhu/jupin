@@ -90,4 +90,5 @@ pan-gesture-handler, vertical-drag-gesture-handler {
 }
 
 @keyframes spinner-spin { to { transform: rotate(360deg); } }
+@keyframes vocab-deco-scroll { to { transform: translateX(-50%); } }
 .spinner-image { animation: spinner-spin 0.9s linear infinite; }
