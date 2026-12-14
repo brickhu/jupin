@@ -22,7 +22,7 @@ import { BRAND, formatScore, isEnergyPassActive } from '@jushuo/shared'
 import { takePendingLocate } from '../../lib/pending-locate'
 import { refreshMe } from '../../lib/auth'
 import { syncStreak } from '../../lib/streak-sync'
-import { dictAudioUrl, markDictWordKnown } from '../../lib/audio/dict-audio'
+import { dictAudioSrc, markDictWordKnown } from '../../lib/audio/dict-audio'
 import { speak } from '../../lib/audio/tts'
 import {
   fetchParticipationDetail,
@@ -45,7 +45,7 @@ import { parseShareLaunch } from '../../lib/share-link'
 import { createPlayerController } from './player-controller'
 import type { PlayerCheckWord, PlayerController, PlayerHandle } from './player-controller'
 import { cookieFlowStep, type FlowStep } from '../../components/flow-modal/flow-modal-steps'
-import type { ClaimCookiesResponse } from '@jushuo/shared'
+import type { AudioRef, ClaimCookiesResponse, DictAudioRefs } from '@jushuo/shared'
 
 /** 页面自己的"不参与渲染"的状态（页面实例字段，与 data 分开） */
 function newScratch() {
@@ -94,6 +94,8 @@ function blankScoreSheet() {
     badPhones: [] as string[],
     startMs: 0,
     endMs: 0,
+    /** 这个词的英美发音（静态存储；null = 还没存，播时回退直连/TTS） */
+    audio: { us: null, uk: null } as DictAudioRefs,
   }
 }
 
@@ -410,11 +412,12 @@ Page({
     this.setData({ 'wordSheet.visible': false })
   },
 
-  async playWord(word: string): Promise<void> {
+  async playWord(word: string, ref?: AudioRef | null): Promise<void> {
     const clean = String(word || '')
     if (!clean) return
     stopAudio()
-    const dictUrl = dictAudioUrl(clean, 1)
+    /** ⭐ 优先我们自己的静态副本，其次有道直连 */
+    const dictUrl = await dictAudioSrc(clean, 1, ref)
     if (dictUrl) {
       try {
         await playAudioUrl(dictUrl, '词典发音', () => {})
@@ -458,6 +461,7 @@ Page({
         badPhones: word.badPhones,
         startMs: word.startMs,
         endMs: word.endMs,
+        audio: { us: null, uk: null },
       },
     })
     /** ⭐ 释义走词典（与浏览态词卡同一条：见 lib/api/dict） */
@@ -466,6 +470,7 @@ Page({
       if (!this.data.scoreSheet.visible || this.data.scoreSheet.word !== clean) return
       this.setData({
         'scoreSheet.meaning': entry?.senses?.[0] ?? '词典没取到：' + (error || '未知原因'),
+        'scoreSheet.audio': entry?.audio ?? { us: null, uk: null },
       })
     })
   },
@@ -499,7 +504,7 @@ Page({
 
   /** ⭐ 「听标准」—— 与词卡那颗喇叭同一条链路 */
   onScorePlayStd() {
-    void this.playWord(this.data.scoreSheet.word)
+    void this.playWord(this.data.scoreSheet.word, this.data.scoreSheet.audio?.us)
   },
 
   // ── 扫码回流（prd §7.11a）──────────────────────────────────

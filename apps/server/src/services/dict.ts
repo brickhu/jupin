@@ -3,6 +3,7 @@ import { cleanVocabWord, type DictEntryView, type DictExample, type DictVariant 
 
 import { db } from '../db'
 import { dictEntries } from '../db/schema'
+import { acquireDictAudioRefs, dictAudioRefsOfKeys } from './dict-audio'
 
 /**
  * ⭐⭐ **词典** —— 服务端唯一的查词入口（prd §7.12）。
@@ -242,6 +243,8 @@ export function parseYoudaoEntry(json: unknown, query: string): DictEntryView | 
     examples,
     mnemonics: mnemonicsOf(root),
     aiDefinition: aiDefinitionOf(root),
+    /** 发音在 lookupDictEntry 里补齐（这里只保证形状完整） */
+    audio: { us: null, uk: null },
     fetchedAt: Date.now(),
   }
 }
@@ -267,6 +270,7 @@ function viewOf(row: typeof dictEntries.$inferSelect): DictEntryView {
     examples: row.examples ?? [],
     mnemonics: row.mnemonics ?? [],
     aiDefinition: row.aiDefinition ?? '',
+    audio: dictAudioRefsOfKeys(row.audioUsKey, row.audioUkKey),
     fetchedAt: row.fetchedAt.getTime(),
   }
 }
@@ -276,9 +280,19 @@ function viewOf(row: typeof dictEntries.$inferSelect): DictEntryView {
  * 早期（同一天）正文兜底写进来的 `source=article` 行是残缺的，
  * 不能当成正常词条返回 —— 下次查词时忽略它、重新问有道并覆盖。
  */
-async function readFromDb(word: string): Promise<{ entry: DictEntryView; source: string } | null> {
+async function readFromDb(word: string): Promise<{
+  entry: DictEntryView
+  source: string
+  keys: { us: string | null; uk: string | null }
+} | null> {
   const [row] = await db.select().from(dictEntries).where(eq(dictEntries.word, word)).limit(1)
-  return row ? { entry: viewOf(row), source: row.source } : null
+  return row
+    ? {
+        entry: viewOf(row),
+        source: row.source,
+        keys: { us: row.audioUsKey ?? null, uk: row.audioUkKey ?? null },
+      }
+    : null
 }
 
 export async function saveDictEntry(entry: DictEntryView): Promise<void> {
@@ -318,20 +332,38 @@ export async function lookupDictEntry(
 
   const cached = await readFromDb(word)
   /** 完整的（youdao）缓存直接命中；旧的 article 行不返回，下面重新问有道覆盖它 */
-  if (cached && cached.source !== 'article') return cached.entry
-
-  const fetcher = opts.fetcher ?? fetchYoudaoJson
-  try {
-    const json = await fetcher(word)
-    const entry = parseYoudaoEntry(json, word)
-    if (entry) {
-      await saveDictEntry(entry)
-      return entry
+  let entry: DictEntryView | null = null
+  let keys: { us: string | null; uk: string | null } = { us: null, uk: null }
+  if (cached && cached.source !== 'article') {
+    entry = cached.entry
+    keys = cached.keys
+  } else {
+    const fetcher = opts.fetcher ?? fetchYoudaoJson
+    try {
+      const json = await fetcher(word)
+      const parsed = parseYoudaoEntry(json, word)
+      if (parsed) {
+        await saveDictEntry(parsed)
+        entry = parsed
+      } else {
+        console.warn('[dict] 有道没有这个词：' + word)
+      }
+    } catch (err) {
+      console.warn('[dict] 有道查词失败（' + word + '）：' + (err as Error)?.message)
     }
-    console.warn('[dict] 有道没有这个词：' + word)
-  } catch (err) {
-    console.warn('[dict] 有道查词失败（' + word + '）：' + (err as Error)?.message)
   }
+  if (!entry) return null
 
-  return null
+  /**
+   * ⭐ 发音静态存储：缺哪个口音就拉哪个，写我们的对象存储，并把 key 记回词条。
+   *    这一步失败只是 audio=null（端侧回退直连 / TTS），不影响文本返回。
+   */
+  const audio = await acquireDictAudioRefs(word, keys)
+  if (audio.changed) {
+    await db
+      .update(dictEntries)
+      .set({ audioUsKey: audio.keys.us, audioUkKey: audio.keys.uk })
+      .where(eq(dictEntries.word, word))
+  }
+  return { ...entry, audio: audio.refs }
 }

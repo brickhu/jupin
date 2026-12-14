@@ -157,8 +157,9 @@ jupin/
 - 单数 `/api/article/*`：一条句子及其子资源（内容 / 参与者 / 榜单 / timing）。
 - 复数 `/api/articles/*`：句库集合（查询 / `latest` / `today`）；详情**不在这里**。
 - `/api/stats/*`：按 ids 批量聚合（参与人数、收藏数）；结果进 store，页面不另存。
-- `/api/dict/*`：**公开**词典（音标 / 义项 / 例句 / 变体 / 助记 / AI 释义）；词级缓存，
-  未命中才拉有道并写库（见 `services/dict.ts`）。
+- `/api/dict/*`：**公开**词典（音标 / 义项 / 例句 / 变体 / 助记 / AI 释义 / 英美发音）；
+  词级缓存，未命中才拉有道并写库；发音也落我们自己的对象存储
+  （见 `services/dict.ts` / `services/dict-audio.ts`）。
 - `/api/user/*`：按用户寻址，要身份；`/api/users`（复数）是公开用户目录。
 - `/api/user/vocab/*`：我的**生词本**（加入 / 移出 / 已掌握 / SM-2 到期复习）；
   复习饼干**整场结束后统一结算**，走 `cookie_ledger`，与朗读饼干同一本账。

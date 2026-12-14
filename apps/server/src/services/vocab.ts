@@ -27,6 +27,7 @@ import {
 import { db, type Executor } from '../db'
 import { articles, dictEntries, users, vocabReviews, vocabWords } from '../db/schema'
 import { lookupDictEntry } from './dict'
+import { dictAudioRefsOfKeys } from './dict-audio'
 import { grantVocabSessionCookies } from './cookies'
 
 /**
@@ -131,6 +132,7 @@ function entryOf(row: DictRow | undefined): DictEntryView | null {
     examples: row.examples ?? [],
     mnemonics: row.mnemonics ?? [],
     aiDefinition: row.aiDefinition ?? '',
+    audio: dictAudioRefsOfKeys(row.audioUsKey, row.audioUkKey),
     fetchedAt: row.fetchedAt.getTime(),
   }
 }
@@ -389,6 +391,7 @@ function cardOf(row: VocabularyRow, entry: DictEntryView, pool: VocabCandidate[]
     variants: entry.variants,
     examples: entry.examples,
     mnemonics: entry.mnemonics,
+    audio: entry.audio,
     options: pickVocabOptions(row.word, entry.senses?.[0] ?? '', pool),
   }
 }

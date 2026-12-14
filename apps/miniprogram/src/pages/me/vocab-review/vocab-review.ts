@@ -7,7 +7,7 @@ import {
 
 import { fetchVocabReview, settleVocabReview, submitVocabReview } from '../../../lib/api/client'
 import { cookieFlowStep, type FlowStep } from '../../../components/flow-modal/flow-modal-steps'
-import { dictAudioUrl, markDictWordKnown } from '../../../lib/audio/dict-audio'
+import { dictAudioSrc, markDictWordKnown } from '../../../lib/audio/dict-audio'
 import { speak } from '../../../lib/audio/tts'
 import { navPadTop } from '../../../lib/nav'
 import { playAudioUrl, stopAudio } from '../../../lib/playback'
@@ -210,10 +210,12 @@ Page({
 
   /** ⭐ 播这一题的发音（题面）—— 失败退回微信 TTS 插件 */
   async playCurrent() {
-    const word = this.session.current?.word ?? ''
+    const card = this.session.current
+    const word = card?.word ?? ''
     if (!word) return
     stopAudio()
-    const url = dictAudioUrl(word, 1)
+    /** ⭐ 优先我们自己的静态副本，其次有道直连 */
+    const url = await dictAudioSrc(word, 1, card?.audio?.us)
     try {
       if (url) {
         await playAudioUrl(url, '词典发音', () => {})

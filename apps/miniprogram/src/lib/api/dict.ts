@@ -27,6 +27,7 @@
 import {
   VOCAB_CLIENT_CACHE_DAYS,
   VOCAB_CLIENT_CACHE_WORDS,
+  type DictAudioRefs,
   type DictEntryView,
 } from '@jushuo/shared'
 
@@ -58,11 +59,13 @@ export interface DictEntry {
   aiDefinition: string
   /** 词典原形（seashells → seashell） */
   headword: string
+  /** 英美发音（我们自己的静态存储；null = 没存到，播放时回退直连/TTS） */
+  audio: DictAudioRefs
   /** 写入时间（ms）—— 过期判断用 */
   at: number
 }
 
-const STORAGE_KEY = 'jushuo.dict.v2'
+const STORAGE_KEY = 'jushuo.dict.v3'
 /** 缓存上限：300 词 ≈ 每个 1–2KB，几百 KB 以内（常量在 shared/vocab.ts） */
 const MAX_WORDS = VOCAB_CLIENT_CACHE_WORDS
 /** 有效期：30 天 */
@@ -116,6 +119,7 @@ export function toDictEntry(view: DictEntryView): DictEntry {
     mnemonics: view.mnemonics,
     aiDefinition: view.aiDefinition,
     headword: view.headword,
+    audio: view.audio,
     at: Date.now(),
   }
 }

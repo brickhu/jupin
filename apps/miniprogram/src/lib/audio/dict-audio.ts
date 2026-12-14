@@ -24,6 +24,10 @@
  *    （共用播放器、代次守卫、区间播放都在那边，不要在这里再建一个 InnerAudioContext）。
  */
 
+import type { AudioRef } from '@jushuo/shared'
+
+import { ensureLocalAudio } from './standard'
+
 /** 口音：1 = 美音，2 = 英音（与用户 2026-12 的"美音优先"口径一致） */
 export type DictAccent = 1 | 2
 
@@ -38,10 +42,43 @@ export function dictWordOf(raw: string): string {
     .toLowerCase()
 }
 
+/**
+ * ⚠️ **直连有道的兜底地址**（不是首选）。
+ *
+ * 首选是服务端返回的 `audio` 引用（我们自己的静态存储，见 `dictAudioSrc`）；
+ * 只有那条没存到 / 取不到时，才退回这里。
+ * 真机上要能用，`https://dict.youdao.com` 仍需在 **downloadFile 合法域名** 里。
+ */
 export function dictAudioUrl(word: string, accent: DictAccent = 1): string {
   const w = dictWordOf(word)
   if (!w) return ''
   return 'https://dict.youdao.com/dictvoice?audio=' + encodeURIComponent(w) + '&type=' + accent
+}
+
+/**
+ * ⭐ **一个词的可播地址**：优先我们的静态副本，其次有道直连。
+ *
+ * - `ref` 由服务端 `/api/dict/:word` 或复习卡带回（`{ full, kind }`）；
+ * - `ensureLocalAudio` 会把它下成本地临时文件（云端走 `wx.cloud`，本机走 `/media/...`），
+ *   与标准音同一条链路；
+ * - 静态副本取不到时退回有道直连；仍失败则调用方再退微信 TTS。
+ *
+ * 返回空串 = 两条都不行，调用方去走 TTS。
+ */
+export async function dictAudioSrc(
+  word: string,
+  accent: DictAccent = 1,
+  ref?: AudioRef | null,
+): Promise<string> {
+  if (ref?.full) {
+    try {
+      const local = await ensureLocalAudio(ref.full, ref.kind)
+      if (local) return local
+    } catch {
+      /* 落盘失败就退回直连 */
+    }
+  }
+  return dictAudioUrl(word, accent)
 }
 
 /** 这个词刚才有没有成功播过（用来决定下次要不要还试词典） */

@@ -1384,6 +1384,16 @@ export const dictEntries = mysqlTable('dict_entries', {
   /** AI 释义（已剥 HTML 的纯文本；词典没有就是空串） */
   aiDefinition: text('ai_definition').notNull(),
   /**
+   * ⭐ **英美发音的对象存储 key**（`null` = 这条词还没存发音）。
+   *
+   * ⚠️ 用户 2026-12-14 定：发音要静态存储 —— 第一次查词时从有道拉一次、
+   *    写进我们的对象存储；之后播我们的副本，有道挂了也不影响已存的词。
+   * ⚠️ 存 key 而不是 URL：云端是 `cloud://` fileID、本机是 `/media/...`，
+   *    由 `services/dict-audio.ts` 按 `STORAGE` 统一翻译（与标准音同一套）。
+   */
+  audioUsKey: varchar('audio_us_key', { length: 255 }),
+  audioUkKey: varchar('audio_uk_key', { length: 255 }),
+  /**
    * 来源（当前只有 `youdao`）。**接口不下发**，只作数据出处。
    * ⚠️ 历史值 `article` 是早期正文兜底写进来的残缺词条；查词时会被忽略并重新拉有道覆盖。
    */

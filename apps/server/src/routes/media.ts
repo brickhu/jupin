@@ -74,6 +74,61 @@ mediaRoutes.openapi(mediaArticleAudioRoute, async (c) => {
 })
 
 /**
+ * ⭐ **词典发音**（`/media/dict-audio/<hash>.mp3`）—— 我们自己的静态副本。
+ *
+ * ⚠️ 与标准音同一条理由：`InnerAudioContext` 不带 Authorization 头，
+ *    所以客户端按 URL 取的媒体资源只能公开。发音是公开知识，不涉及用户数据。
+ * ⚠️ 云端不走这条（那边给的是 `cloud://` fileID，`ensureLocalAudio` 用云开发通道取）；
+ *    本机跑 `STORAGE=local` 时用它。
+ * ⚠️ 文件名是 24 位 hex（`services/dict-audio.ts` 的 hash key），
+ *    先按形状挡一道，避免手写路径直接打到存储层。
+ */
+const mediaDictAudioRoute = createRoute({
+  method: 'get',
+  path: '/dict-audio/{file}',
+  tags: ['媒体'],
+  summary: '词典发音（音频字节，静态副本）',
+  description:
+    '⚠️ 这条**不返回 JSON 信封**，直接给音频字节（`Content-Type: audio/mpeg`）。' +
+    '文件是服务端从有道拉取后存进对象存储的副本，之后不再依赖有道。',
+  request: { params: z.object({ file: z.string() }) },
+  responses: {
+    200: {
+      content: { 'audio/mpeg': { schema: z.any().openapi({ type: 'string', format: 'binary' }) } },
+      description: '音频字节流',
+    },
+    404: errorResponse('音频不存在'),
+  },
+})
+
+mediaRoutes.openapi(mediaDictAudioRoute, async (c) => {
+  const file = c.req.param('file')
+  if (!/^[0-9a-f]{24}\.mp3$/.test(file)) {
+    return c.json({ ok: false, error: '音频不存在' }, 404)
+  }
+  const key = 'dict-audio/' + file
+  const storage = getStorage()
+  if (!(await storage.exists(key))) {
+    return c.json({ ok: false, error: '音频不存在' }, 404)
+  }
+  try {
+    const bytes = await storage.get(key)
+    // ⚠️ 复制成独占 ArrayBuffer：Hono 的 Data 要的是 Uint8Array<ArrayBuffer>
+    const body = new Uint8Array(bytes.byteLength)
+    body.set(bytes)
+    return c.newResponse(body, 200, {
+      'Content-Type': 'audio/mpeg',
+      'Content-Length': String(body.byteLength),
+      // 同一个 key 永远同一段发音（hash 里带词与口音）—— 可以长缓存
+      'Cache-Control': 'public, max-age=31536000, immutable',
+    })
+  } catch (err) {
+    console.error('[media] 词典发音读取失败 ' + file + '：' + (err as Error).message)
+    return c.json({ ok: false, error: '音频暂时取不到' }, 500)
+  }
+})
+
+/**
  * ⭐ 回吐**用户自己的一段录音**（可播的 WAV）—— 列表里那个播放按钮。
  *
  * ⚠️⚠️ 为什么这条路由是**无鉴权**的、以及为什么这样是可以的：

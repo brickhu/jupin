@@ -2,7 +2,7 @@ import { fetchArticleContent } from '../../lib/content'
 import { lookupWord } from '../../lib/api/dict'
 import { addVocabWord, fetchVocabStatus } from '../../lib/api/client'
 import { AUTH_RETRY_HINT, ensureAuthed, isAuthed } from '../../lib/auth'
-import { dictAudioUrl, markDictWordKnown } from '../../lib/audio/dict-audio'
+import { dictAudioSrc, markDictWordKnown } from '../../lib/audio/dict-audio'
 import { speak } from '../../lib/audio/tts'
 import { playAudioUrl, stopAudio } from '../../lib/playback'
 import { overlayHidden, overlayShown } from '../../lib/overlay-pause'
@@ -24,6 +24,7 @@ interface DictData {
   mnemonics: string[]
   aiDefinition: string
   headword: string
+  audio: { us: { full: string; kind: 'cloud' | 'http' } | null; uk: { full: string; kind: 'cloud' | 'http' } | null }
   loaded: boolean
 }
 
@@ -36,6 +37,7 @@ const EMPTY_DICT: DictData = {
   mnemonics: [],
   aiDefinition: '',
   headword: '',
+  audio: { us: null, uk: null },
   loaded: false,
 }
 
@@ -142,6 +144,7 @@ Component({
           mnemonics: entry.mnemonics,
           aiDefinition: entry.aiDefinition,
           headword: entry.headword,
+          audio: entry.audio,
           loaded: true,
         },
       })
@@ -181,7 +184,8 @@ Component({
       const word = String(this.data.word || '')
       if (!word) return
       stopAudio()
-      const url = dictAudioUrl(word, 1)
+      /** ⭐ 优先我们自己的静态副本，其次有道直连 */
+      const url = await dictAudioSrc(word, 1, this.data.dict.audio?.us)
       try {
         if (url) {
           await playAudioUrl(url, '词典发音', () => {})

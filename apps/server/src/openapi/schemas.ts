@@ -55,6 +55,7 @@ import type {
   VirtualPayData,
   WordScore,
   DictEntryView,
+  DictAudioRefs,
   DictLookupResponse,
   DictPhonetic,
   DictVariant,
@@ -1255,6 +1256,13 @@ export const DictExampleSchema = z
   .object({ en: z.string(), zh: z.string() })
   .openapi('DictExample')
 
+export const DictAudioRefsSchema = z
+  .object({
+    us: AudioRefSchema.nullable(),
+    uk: AudioRefSchema.nullable(),
+  })
+  .openapi('DictAudioRefs')
+
 export const DictEntrySchema = z
   .object({
     word: z.string(),
@@ -1265,6 +1273,7 @@ export const DictEntrySchema = z
     examples: z.array(DictExampleSchema),
     mnemonics: z.array(z.string()),
     aiDefinition: z.string(),
+    audio: DictAudioRefsSchema,
     fetchedAt: z.number().int(),
   })
   .openapi('DictEntry')
@@ -1340,6 +1349,7 @@ export const VocabReviewCardSchema = z
     variants: z.array(DictVariantSchema),
     examples: z.array(DictExampleSchema),
     mnemonics: z.array(z.string()),
+    audio: DictAudioRefsSchema,
     options: z.array(z.string()),
   })
   .openapi('VocabReviewCard')
@@ -1587,6 +1597,7 @@ export const ViewReportResponseSchema = okEnvelope(z.object({ recorded: z.number
 type _DictPhoneticParity = Equal<z.infer<typeof DictPhoneticSchema>, DictPhonetic>
 type _DictVariantParity = Equal<z.infer<typeof DictVariantSchema>, DictVariant>
 type _DictExampleParity = Equal<z.infer<typeof DictExampleSchema>, DictExample>
+type _DictAudioRefsParity = Equal<z.infer<typeof DictAudioRefsSchema>, DictAudioRefs>
 type _DictEntryParity = Equal<z.infer<typeof DictEntrySchema>, DictEntryView>
 type _DictLookupParity = Equal<
   z.infer<typeof DictLookupResponseSchema>['data'],

@@ -1576,6 +1576,12 @@ export interface DictExample {
   zh: string
 }
 
+/** 词典发音（英美两条；`null` = 还没存到我们的存储里） */
+export interface DictAudioRefs {
+  us: AudioRef | null
+  uk: AudioRef | null
+}
+
 /**
  * ⭐ **一个词的词典视图** —— 服务端已解析、端上直接渲染的形状。
  *
@@ -1597,6 +1603,11 @@ export interface DictEntryView {
   mnemonics: string[]
   /** AI 释义（纯文本；没有就是空串） */
   aiDefinition: string
+  /**
+   * ⭐ 英美发音（我们自己的静态存储；`null` = 这条还没存）。
+   * ⚠️ 新增词条时服务端会从有道拉一次并存进对象存储，之后不再依赖有道。
+   */
+  audio: DictAudioRefs
   /** 抓取时间（ms） */
   fetchedAt: number
 }
@@ -1681,6 +1692,8 @@ export interface VocabReviewCard {
   variants: DictVariant[]
   examples: DictExample[]
   mnemonics: string[]
+  /** 英美发音（静态存储；null = 没存到，端侧回退直连/TTS） */
+  audio: DictAudioRefs
   /** 4 个英文词（含正确答案；池子不够时可能少于 4 个） */
   options: string[]
 }
