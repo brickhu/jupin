@@ -54,6 +54,16 @@ describe('trophy 场景注册与画风', () => {
     expect(SRC).not.toContain('paintNight')
   })
 
+  it('⭐ 用 2D 平涂色块画 3D 体积：clip 亮暗面 + 多层轮廓 / 底座三面', () => {
+    expect(SRC).toContain('traceBowl')
+    expect(SRC).toContain('traceHandle')
+    expect(SRC).toContain('ctx.clip()')
+    expect(SRC).toContain('GOLD_SHADE')
+    expect(SRC).toContain('BROWN_TOP')
+    expect(SRC).toContain('BROWN_LIGHT')
+    expect(SRC).toContain('MOUTH_DEEP')
+  })
+
   it('⭐ 保留透视角度：整体倾斜角非 0，画的时候 rotate(motion.tilt)', () => {
     expect(TROPHY_TILT).toBeGreaterThan(0.25)
     expect(TROPHY_TILT).toBeLessThan(0.4)

@@ -3,7 +3,8 @@
  *
  * 参考用户 2026-12-14 给的立体金色奖杯：**2D 平涂化但保留原来的斜侧透视角度**——
  * 整座奖杯向右倾约 18°，保留杯口椭圆、双耳、带厚度的底座与斜着的黄牌。
- * 画法对齐火焰：3 个金色平涂色 + 2 个棕色 + 1 个奶白，无渐变 / 投影 / 高光。
+ * 画法对齐火焰：金色 3–4 个平涂色 + 棕色 3 个平涂色 + 奶白；**只用硬边色块的亮面 / 暗面 /
+ * 厚度 / 内壁，不用渐变、模糊或位图**——用 2D 色块画出 3D 的杯口内凹、圆杯身、管状双耳与底座厚度。
  *
  * 动画（用户 2026-12-14 定）：
  *   · 0–0.55s  奖杯从中心点 backOut 放大（0.16 → 1，过冲后落定）
@@ -44,9 +45,12 @@ export const TROPHY_TIMING = {
 const GOLD = '#FFB636'
 const GOLD_LIGHT = '#FFD469'
 const GOLD_DEEP = '#FF8F1F'
+const GOLD_SHADE = '#F19B21'
 const MOUTH = '#D97712'
+const MOUTH_DEEP = '#9E4909'
 const CREAM = '#FFF3D0'
 const BROWN = '#6B4226'
+const BROWN_TOP = '#8C5938'
 const BROWN_LIGHT = '#B97A47'
 
 export interface TrophyMotion {
@@ -178,63 +182,136 @@ function star5Path(ctx: Ctx, cx: number, cy: number, r: number, rot: number): vo
   ctx.closePath()
 }
 
-/** 奖杯本体（本地坐标、正向；后面整体 rotate(TROPHY_TILT) 得到参考图的斜侧角度） */
-function drawTrophyLocal(ctx: Ctx, fade: number): void {
-  ctx.save()
-  ctx.globalAlpha = fade
-
-  /** 双耳：在后面先画；两根粗圆头弧线，金橙色平涂 */
-  ctx.strokeStyle = GOLD_DEEP
-  ctx.lineWidth = 3.4
-  ctx.lineCap = 'round'
-  ctx.lineJoin = 'round'
+/** 双耳的路径（sx = 1 右耳，-1 左耳；绘图时只用路径，不 fill） */
+function traceHandle(ctx: Ctx, sx: number): void {
   ctx.beginPath()
-  ctx.moveTo(-20.3, -14)
-  ctx.bezierCurveTo(-32.6, -19.5, -38.2, -3.5, -30.6, 4.6)
-  ctx.bezierCurveTo(-27.6, 8.2, -23.3, 7.8, -20.4, 5)
-  ctx.stroke()
-  ctx.beginPath()
-  ctx.moveTo(20.3, -14)
-  ctx.bezierCurveTo(32.6, -19.5, 38.2, -3.5, 30.6, 4.6)
-  ctx.bezierCurveTo(27.6, 8.2, 23.3, 7.8, 20.4, 5)
-  ctx.stroke()
+  ctx.moveTo(sx * 20.3, -14)
+  ctx.bezierCurveTo(sx * 32.6, -19.5, sx * 38.2, -3.5, sx * 30.6, 4.6)
+  ctx.bezierCurveTo(sx * 27.6, 8.2, sx * 23.3, 7.8, sx * 20.4, 5)
+}
 
-  /** 杯脚：短短一根圆角柱，接在杯底和底座之间 */
-  ctx.fillStyle = GOLD
-  roundedRectPath(ctx, -4.4, 8.0, 8.8, 13.5, 4.2)
-  ctx.fill()
-
-  /** 杯身：宽口、收腰、圆底；整块金色，没有明暗带 / 高光 */
+/** 杯身的闭合轮廓（宽口 → 收腰 → 圆底）；裁切明暗面时也用这一条 */
+function traceBowl(ctx: Ctx): void {
   ctx.beginPath()
   ctx.moveTo(-21.5, -20)
   ctx.bezierCurveTo(-21, -4, -14.3, 5.7, -4.5, 10.4)
   ctx.quadraticCurveTo(0, 12, 4.5, 10.4)
   ctx.bezierCurveTo(14.3, 5.7, 21, -4, 21.5, -20)
   ctx.closePath()
+}
+
+function polygonPath(ctx: Ctx, pts: Array<[number, number]>): void {
+  ctx.beginPath()
+  for (let i = 0; i < pts.length; i++) {
+    if (i === 0) ctx.moveTo(pts[i]![0], pts[i]![1])
+    else ctx.lineTo(pts[i]![0], pts[i]![1])
+  }
+  ctx.closePath()
+}
+
+/**
+ * 奖杯本体（本地坐标、正向；后面整体 rotate(TROPHY_TILT) 得到参考图的斜侧角度）。
+ * 全部体积都用「平涂硬边色块」表达：clip 到杯身 / 杯口里画亮面 / 暗面 / 内壁，没有渐变。
+ */
+function drawTrophyLocal(ctx: Ctx, fade: number): void {
+  ctx.save()
+  ctx.globalAlpha = fade
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+
+  /** 双耳：先深橙色粗管做外沿，再叠一根稍窄的金色芯 + 左上偏移，画成圆管而非扁线 */
+  for (const sx of [-1, 1]) {
+    traceHandle(ctx, sx)
+    ctx.strokeStyle = GOLD_DEEP
+    ctx.lineWidth = 4.2
+    ctx.stroke()
+    ctx.save()
+    ctx.translate(-0.25, -0.5)
+    traceHandle(ctx, sx)
+    ctx.strokeStyle = GOLD
+    ctx.lineWidth = 2.0
+    ctx.stroke()
+    ctx.restore()
+  }
+
+  /** 棕色底座的顶面（亮）与右侧面（中），先铺在杯身和杯脚后面 —— 做出一块有厚度的 3D 板 */
+  ctx.fillStyle = BROWN_TOP
+  polygonPath(ctx, [[-15.6, 16], [15.6, 16], [19.1, 12], [-12.1, 12]])
+  ctx.fill()
+  ctx.fillStyle = BROWN_LIGHT
+  polygonPath(ctx, [[15.6, 16], [19.1, 12], [19.1, 27], [15.6, 31]])
   ctx.fill()
 
-  /** 底座：先画向右下偏移的浅棕厚面，再叠深棕正面 + 招牌黄条（把 3D 厚度 2D 化） */
-  ctx.fillStyle = BROWN_LIGHT
-  roundedRectPath(ctx, -16.5, 18.1, 38, 15, 4.4)
+  /** 杯脚：短圆柱；右 1/3 一块暗面让它不是一根平条 */
+  ctx.fillStyle = GOLD
+  roundedRectPath(ctx, -4.4, 8.0, 8.8, 13.5, 4.2)
   ctx.fill()
+  ctx.save()
+  roundedRectPath(ctx, -4.4, 8.0, 8.8, 13.5, 4.2)
+  ctx.clip()
+  ctx.fillStyle = GOLD_SHADE
+  ctx.fillRect(1.5, 8.0, 3.6, 13.5)
+  ctx.restore()
+
+  /** 杯身：先整块主色，再 clip 到杯身里画右侧暗面 / 左上亮面 / 一小块硬边高光 */
+  ctx.fillStyle = GOLD
+  traceBowl(ctx)
+  ctx.fill()
+  ctx.save()
+  traceBowl(ctx)
+  ctx.clip()
+  /** 右侧 / 下部的暗面（硬边椭圆被杯身轮廓裁成月牙，不是渐变） */
+  ctx.fillStyle = GOLD_SHADE
+  ellipsePath(ctx, 14.5, -2.2, 10.8, 23)
+  ctx.fill()
+  /** 左上的亮面 */
+  ctx.fillStyle = GOLD_LIGHT
+  ellipsePath(ctx, -12.2, -10.5, 8.6, 17.5)
+  ctx.fill()
+  /** 一小块硬边高光：离原图 3D 反光更近，但保持平涂、不模糊 */
+  ctx.fillStyle = CREAM
+  ellipsePath(ctx, -14.2, -13.2, 2.0, 5.2)
+  ctx.fill()
+  ctx.restore()
+
+  /** 底座正面：深棕圆角面；顶 / 侧面的亮面在上面已经被杯身和杯脚压住，形成前后遮挡 */
   ctx.fillStyle = BROWN
   roundedRectPath(ctx, -19, 16, 38, 15, 4.4)
   ctx.fill()
+
+  /** 斜着的黄牌：先铺右下深金边，再叠浅金面，给出厚度 */
+  ctx.fillStyle = GOLD_DEEP
+  roundedRectPath(ctx, -9.0, 21.7, 19, 5.4, 2.1)
+  ctx.fill()
   ctx.fillStyle = GOLD_LIGHT
-  roundedRectPath(ctx, -9.5, 21.0, 19, 5.4, 2.0)
+  roundedRectPath(ctx, -9.5, 20.8, 19, 5.2, 2.0)
   ctx.fill()
 
-  /** 杯口：外圈亮金椭圆 + 内口深橙椭圆（略微上移，露出前唇厚度） */
-  ctx.fillStyle = GOLD_LIGHT
-  ellipsePath(ctx, 0, -22, 22.8, 5.7)
+  /** 杯口：先画暗橙的下沿（厚唇），再叠亮金外圈 + 深橙内口 */
+  ctx.fillStyle = GOLD_DEEP
+  ellipsePath(ctx, 0, -20.7, 23.0, 6.1)
   ctx.fill()
+  ctx.fillStyle = GOLD_LIGHT
+  ellipsePath(ctx, 0, -22.0, 22.8, 5.7)
+  ctx.fill()
+  ctx.fillStyle = MOUTH_DEEP
+  ellipsePath(ctx, 0, -22.4, 18.2, 3.7)
+  ctx.fill()
+  /** 内壁：在杯口内画一层偏下的暖橙面，上沿留出深色月牙 → 一眼看出杯口是凹进去的 */
+  ctx.save()
+  ellipsePath(ctx, 0, -22.4, 18.2, 3.7)
+  ctx.clip()
   ctx.fillStyle = MOUTH
-  ellipsePath(ctx, 0, -22.6, 18.2, 3.7)
+  ellipsePath(ctx, 0, -21.7, 16.5, 3.05)
   ctx.fill()
+  ctx.restore()
 
-  /** 正面的奶白五角星 */
+  /** 杯身五角星徽：先压一个向右下偏移的暗面，再叠奶白正面，做出浮雕厚度 */
+  ctx.fillStyle = GOLD_DEEP
+  star5Path(ctx, 0.85, -7.2, 8.7, 0.02)
+  ctx.fill()
   ctx.fillStyle = CREAM
-  star5Path(ctx, 0, -8.0, 8.7, 0.02)
+  star5Path(ctx, 0, -8.0, 8.55, 0.02)
   ctx.fill()
 
   ctx.restore()
