@@ -27,13 +27,6 @@
 
 ## 在做
 
-- [ ] **B199** **饼干 step 换青绿底 + 饼干 3D 缩到 0.6**
-  （用户 2026-12-15：饼干 step theme 背景 `#59D4B5`；3D 饼干尺寸缩到 0.6 左右）
-  · `cookieFlowStep().theme.bg` → `#59D4B5`（fg 仍 `#000000`）；ui-kit 的本地 cookie 演示同步读同一常量。
-  · 3D 饼干 `COOKIE3D_ART_SCALE` 0.95 → 0.6；底部投影按比例收小并贴近饼干底沿（不能留在原来 0.95 的位置）。
-  **做完的标志**：devtools 的 cookie step 是 #59D4B5 青绿底，饼干约 0.6、投影贴着底部、绿点仍闪烁；
-  typecheck / test / build / check:docs 绿。
-
 - [ ] **B170** **金句分享卡：自绘分享菜单 + 首页 / 详情页共用一套函数**
   （用户 2026-12-14：① 截屏拦截不做了；② 点分享按钮弹两项「转发金句给好友 / 生成金句分享卡」；
   ③ 卡片参考战绩卡，但不含用户信息与分数，小程序码指向当前句；④ 两页共享同一套逻辑和函数）
@@ -1839,6 +1832,13 @@
   · `flow-modal` WXML 现在 `trophy` / `cookie` 都走 `<scene3d-stage scene="{{current.scene}}">`；
     `cookie → trophy` 切步时同一 WebGL 上下文上重建视图，不复用旧饼。
   **做完的标志**：devtools 的 ui-kit 能打开 3D 饼干并自转、背面有巧克力豆、投影与绿点都在；
+  typecheck / test / build / check:docs 绿。
+
+- [x] **B199** **饼干 step 换青绿底 + 饼干 3D 缩到 0.6**
+  （用户 2026-12-15：饼干 step theme 背景 `#59D4B5`；3D 饼干尺寸缩到 0.6 左右）
+  · `cookieFlowStep().theme.bg` → `#59D4B5`（fg 仍 `#000000`）；ui-kit 的本地 cookie 演示同步读同一常量。
+  · 3D 饼干 `COOKIE3D_ART_SCALE` 0.95 → 0.6；底部投影按比例收小并贴近饼干底沿（不能留在原来 0.95 的位置）。
+  **做完的标志**：devtools 的 cookie step 是 #59D4B5 青绿底，饼干约 0.6、投影贴着底部、绿点仍闪烁；
   typecheck / test / build / check:docs 绿。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
