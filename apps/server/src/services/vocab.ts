@@ -10,6 +10,7 @@ import {
   dayStartUtc,
   easeFromStored,
   easeToStored,
+  nextVocabDueAt,
   pickVocabOptions,
   planVocabReward,
   srsNext,
@@ -41,7 +42,7 @@ import { grantVocabSessionCookies } from './cookies'
  * ## 几个刻意的决定
  *
  * · **只存单词**，不存来源句子（用户 2026-12-14 定）—— 复习卡不回答"出自哪句"。
- * · **加入即到期**（`due_at = now`）：用户刚收的词马上就能复习，不用等明天。
+ * · **新词次日才到期**：当天加入的词 `due_at = 次日 00:00（北京时间）`，不进今天的待复习列表。
  * · **选项在服务端生成**（不在端上各挑各的）：同一张卡在两种设备上题面一致，
  *   干扰项也从同一份池子里来。
  * · **饼干整场结束后一次性下发**（用户 2026-12-14 定）：答题只记 `was_due`，
@@ -255,8 +256,8 @@ export async function addVocabWord(
       userId,
       word,
       headword: entry.headword,
-      /** ⭐ 加入即到期：刚收的词马上能复习 */
-      dueAt: now,
+      /** ⭐ 新词次日 00:00 才进待复习；当天加入不立即到期 */
+      dueAt: nextVocabDueAt(now),
     })
   } catch (err) {
     /** 并发下唯一键会拦第二条 —— 那也算"已经在里面了" */
@@ -283,8 +284,8 @@ export async function removeVocabWord(userId: number, raw: string): Promise<bool
 /**
  * 标 / 取消「已掌握」。
  *
- * ⚠️ 取消掌握时 `due_at` 拉回 now —— 否则它可能是一个月前的时间，
- *    用户点回来却看不到它排在"今天到期"里。
+ * ⚠️ 取消掌握时 `due_at` 设为**次日 00:00** —— 不能拉回 now，否则当天就能
+ *    把它变回待复习、绕过"练习间隔 1 天"。
  */
 export async function setVocabMastered(
   userId: number,
@@ -302,7 +303,7 @@ export async function setVocabMastered(
   if (!row) return false
   await db
     .update(vocabWords)
-    .set({ mastered, ...(mastered ? {} : { dueAt: now }) })
+    .set({ mastered, ...(mastered ? {} : { dueAt: nextVocabDueAt(now) }) })
     .where(eq(vocabWords.id, row.id))
   return true
 }

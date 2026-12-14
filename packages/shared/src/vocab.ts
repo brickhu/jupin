@@ -7,6 +7,8 @@
  *    这样"选项怎么选"可以单测（随机数也由调用方注入）。
  */
 
+import { addDays, dayStartUtc, today } from './day'
+
 /** 一次复习最多取多少个到期词（prd §7.12：一次会话 20 个上限） */
 export const VOCAB_REVIEW_LIMIT = 20
 /** 「随便复习」最多取多少个（不必到期，也不发饼干） */
@@ -150,6 +152,11 @@ export function pickVocabOptions(
 export interface VocabRewardPlan {
   /** 这一场实际发放的饼干总数（0–100） */
   earned: number
+}
+
+/** 新加入 / 取消已掌握的词什么时候进待复习：**次日 00:00（北京时间）** */
+export function nextVocabDueAt(now: Date = new Date()): Date {
+  return dayStartUtc(addDays(today(now), 1))
 }
 
 export function planVocabReward(input: {
