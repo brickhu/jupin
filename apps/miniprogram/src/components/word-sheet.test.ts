@@ -25,6 +25,13 @@ describe('词典查看组件', () => {
     expect(WXML).toContain('bind:close="onClose"')
   })
 
+  it('顶部词头固定（sticky）并自带 padding；滚动区 px-md + 固定高度', () => {
+    expect(WXML).toContain('sticky top-0')
+    expect(WXML).toContain('px-md pt-[32rpx] pb-[16rpx]')
+    expect(WXML).toContain('height:calc(88vh - 20px)')
+    expect(WXML).toContain('box-border px-md')
+  })
+
   it('底部按钮两态：加入 / 从生词本移除，并带 bg-page 渐变遮罩', () => {
     expect(WXML).toContain('加入生词本')
     expect(WXML).toContain('从生词本移除')

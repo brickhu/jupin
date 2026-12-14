@@ -6,24 +6,25 @@
 -->
 <bottom-sheet show="{{show}}" max-height="88vh" drag-from-grab="{{true}}" bind:close="onClose">
   <view class="flex flex-col" style="height:calc(88vh - 20px)">
-    <view class="relative flex-1 min-h-0">
-      <scroll-view scroll-y class="absolute left-0 top-0 right-0 bottom-0 box-border px-md">
-        <view class="pt-[32rpx] flex flex-col gap-[24rpx]">
-
-          <!-- 词头 + 口音选择 + 发音 -->
-          <view class="flex items-center">
-            <text class="flex-1 min-w-0 font-jupin text-[length:60rpx] leading-[1.2] text-page-on">{{wordDisplay}}</text>
-            <view class="flex items-center shrink-0">
-              <view class="flex items-center" bindtap="onAccent" hover-class="active__opacity-60">
-                <text class="text-[26rpx] leading-[1.2] text-page-on/70">{{accentLabel}}</text>
-                <text class="text-[18rpx] leading-[1.2] text-page-on/45 ml-[4rpx]">▾</text>
-              </view>
-              <view class="w-64 h-64 rounded-full bg-surface-strong flex items-center justify-center ml-sm"
-                    bindtap="onSpeak" hover-class="active__opacity-60">
-                <ui-icon class="text-base text-page-on" name="mdi:play" />
-              </view>
-            </view>
+    <!-- 顶部词头行：在滚动区外，固定不滚；sticky 只是显式声明"贴顶" -->
+      <view class="sticky top-0 z-10 flex-none flex items-center bg-page px-md pt-[32rpx] pb-[16rpx]">
+        <text class="flex-1 min-w-0 font-jupin text-[length:60rpx] leading-[1.2] text-page-on">{{wordDisplay}}</text>
+        <view class="flex items-center shrink-0">
+          <view class="flex items-center" bindtap="onAccent" hover-class="active__opacity-60">
+            <text class="text-[26rpx] leading-[1.2] text-page-on/70">{{accentLabel}}</text>
+            <text class="text-[18rpx] leading-[1.2] text-page-on/45 ml-[4rpx]">▾</text>
           </view>
+          <view class="w-64 h-64 rounded-full bg-surface-strong flex items-center justify-center ml-sm"
+                bindtap="onSpeak" hover-class="active__opacity-60">
+            <ui-icon class="text-base text-page-on" name="mdi:play" />
+          </view>
+        </view>
+      </view>
+
+      <!-- 中间滚动区：固定高度（root 减去头部，flex-1），只有这里滚；px-md 是它自己的内边距 -->
+      <view class="relative flex-1 min-h-0">
+      <scroll-view scroll-y class="absolute left-0 top-0 right-0 bottom-0 box-border px-md">
+        <view class="pt-[8rpx] flex flex-col gap-[24rpx]">
 
           <!-- 英美音标 -->
           <view wx:if="{{dict.phonetic.uk || dict.phonetic.us}}" class="flex items-center gap-md">
@@ -97,6 +98,6 @@
           <text class="ml-sm">{{!addable ? '暂不可加入' : (added ? (busy ? '移除中…' : '从生词本移除') : (busy ? '加入中…' : '加入生词本'))}}</text>
         </view>
       </view>
-    </view>
+      </view>
   </view>
 </bottom-sheet>
