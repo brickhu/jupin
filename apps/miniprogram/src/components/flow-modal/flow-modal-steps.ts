@@ -76,6 +76,15 @@ export interface FlowBgLayer {
 /** 主题过渡时长（ms）—— ⚠️ WXML 里的 `duration-[420ms]` 必须与它一致（测试钉着） */
 export const THEME_MS = 420
 
+/**
+ * ⭐ 确认按钮**最早**出现的延迟（ms）。
+ *
+ * 规则（用户 2026-12-14 定）：按钮统一等 canvas 动画播完再出现；
+ * 场景没有动画 / 动画很短时，也至少等这一拍 —— 否则按钮会"啪"地跟着文字一起出现。
+ * 放在这里是为了让两个流程（语音提测 / 生词复习）共用同一个下限。
+ */
+export const MIN_CONFIRM_DELAY_MS = 200
+
 export const DEFAULT_CONFIRM_TEXT = '我知道了'
 export const DEFAULT_THEME_BG = 'var(--colors-page)'
 export const DEFAULT_THEME_FG = 'var(--colors-page-on, #131311)'

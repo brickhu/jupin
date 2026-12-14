@@ -187,6 +187,10 @@ describe('canvas-stage 源码守门', () => {
     expect(TS).toContain('bodyBox')
     expect(TS).toContain('bleed')
     expect(WXML).toContain('100vw')
+    /** ⭐ 画布底边贴图区底边；最大 50vw×50vh（用户 2026-12-14 定） */
+    expect(WXML).toContain('bottom:0')
+    expect(WXML).toContain('max-width:50vw')
+    expect(WXML).toContain('max-height:50vh')
   })
 })
 

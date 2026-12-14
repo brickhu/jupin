@@ -32,27 +32,33 @@
       mode="aspectFill"
     />
 
-    <!-- 左上：本次流程 + 当前步 / 总步数 -->
-    <view class="absolute left-[56rpx] flex items-center gap-sm" style="top:{{headerTop > 0 ? headerTop : 80}}px;height:{{headerH}}px">
+    <!-- 左上：本次流程 + 当前步 / 总步数（⭐ 必须在 100vw canvas 之上） -->
+    <view class="absolute left-[56rpx] flex items-center gap-sm z-[320]" style="top:{{headerTop > 0 ? headerTop : 80}}px;height:{{headerH}}px">
       <ui-icon class="w-48 h-48 text-[48rpx] opacity-55" name="local:checked-outline" />
       <text class="text-base opacity-60 tabular-nums">{{index + 1}} / {{total}}</text>
     </view>
 
-    <!-- 中间信息区：固定 320px 宽；图区是 canvas 场景；图→文字 64px；标题/内容 16px -->
-    <view class="relative h-screen box-border flex items-center justify-center px-[40rpx] pb-[240rpx]">
-      <view class="w-[640rpx] max-w-full flex flex-col items-center text-center">
-        <!-- canvas 舞台：绘制 / 音效 / 时长都在场景里；run 跟弹层同开同关 -->
-        <!-- ⚠️ 必须 wx:if：原生 canvas 不跟着弹层的 translate/opacity 走，关闭时若不摘节点会留在页面上（幽灵画布） -->
-        <canvas-stage wx:if="{{show}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" />
-        <!--
-          ⭐ 标题/内容必须在 canvas 之上：canvas 是 100vw 光场（原生层），
-          会把下面这段普通节点盖住（截图实锤：只有「我知道了」按钮因为 z-[310] 露出来）。
-          canvas 本身不参与 z-index 竞争 ⇒ 这里 relative + z-10 即可。
-        -->
-        <view class="mt-[128rpx] w-full relative z-10">
-          <text wx:if="{{current.title}}" class="block text-[64rpx] font-semibold leading-[1.2]">{{current.title}}</text>
-          <text wx:if="{{current.content}}" class="block mt-[32rpx] text-sm leading-[1.6] opacity-55">{{current.content}}</text>
-        </view>
+    <!--
+      ⭐ 图区：页面上半屏，底边贴中线（50vh）。
+      以页面中心为锚点：canvas 的底边在中线上，标题/内容在中线下面。
+      canvas 是 100vw×100vw 的光场，但被 max-w-[50vw] / max-h-[50vh] 收住 ——
+      尺寸规则见 canvas-stage.wxml 的 bleed 样式（此处不再自己写一份）。
+      ⚠️ canvas 是原生层：图区这层给 z-[1]，标题/页眉/按钮都必须在它上面。
+    -->
+    <view class="absolute left-0 right-0 top-0 h-[50vh] flex items-end justify-center z-[1]">
+      <!-- canvas 舞台：绘制 / 音效 / 时长都在场景里；run 跟弹层同开同关 -->
+      <!-- ⚠️ 必须 wx:if：原生 canvas 不跟着弹层的 translate/opacity 走，关闭时若不摘节点会留在页面上（幽灵画布） -->
+      <canvas-stage wx:if="{{show}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" />
+    </view>
+
+    <!--
+      ⭐ 标题/内容：从 50vh 开始，永远在中线下面。
+      z-10 高于图区（z-[1]）；canvas 是原生层，没有 z-index 竞争。
+    -->
+    <view class="absolute left-0 right-0 top-[50vh] bottom-[240rpx] flex flex-col items-center text-center px-[40rpx] z-10 overflow-y-auto">
+      <view class="w-[640rpx] max-w-full mt-[64rpx]">
+        <text wx:if="{{current.title}}" class="block text-[64rpx] font-semibold leading-[1.2]">{{current.title}}</text>
+        <text wx:if="{{current.content}}" class="block mt-[32rpx] text-sm leading-[1.6] opacity-55">{{current.content}}</text>
       </view>
     </view>
 

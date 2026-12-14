@@ -61,9 +61,16 @@ describe('确认结果的全屏串行弹窗', () => {
     expect(FLOW_WXML).toContain('top:{{headerTop > 0 ? headerTop : 80}}px')
     expect(FLOW_WXML).toContain('{{index + 1}} / {{total}}')
     expect(FLOW_WXML).toContain('w-[640rpx]')
-    expect(FLOW_WXML).toContain('mt-[128rpx]')
-    /** ⭐ 标题必须在 100vw 原生 canvas 之上（否则被图区盖住，截图实锤） */
-    expect(FLOW_WXML).toContain('mt-[128rpx] w-full relative z-10')
+    /**
+     * ⭐ 图区在上半屏、底边贴中线；标题从 50vh 开始。
+     *    canvas 是原生层：图区 z-[1]，标题 z-10、页眉 z-[320]、按钮 z-[310]。
+     */
+    expect(FLOW_WXML).toContain('top-0 h-[50vh]')
+    expect(FLOW_WXML).toContain('top-[50vh]')
+    expect(FLOW_WXML).toContain('mt-[64rpx]')
+    expect(FLOW_WXML).toContain('z-10')
+    expect(FLOW_WXML).toContain('z-[320]')
+    expect(FLOW_WXML).toContain('z-[310]')
     expect(FLOW_WXML).toContain('mt-[32rpx]')
     expect(FLOW_WXML).toContain('var(--dock-h,104rpx)')
   })

@@ -10,15 +10,17 @@
 -->
 <view class="relative w-[320rpx] h-[320rpx]" id="cs-box-{{uid}}">
   <!--
-    bleed：画布 = 100vw 见方，以图区中心为锚点向四周铺开（光晕不会被图区边缘裁掉）；
-    主体（火焰/饼干）仍按 320rpx 画在正中（见 canvas-stage.ts 的 bodyBox）。
+    bleed：画布 = 100vw 见方，但**底边贴住图区底边、最大 50vw×50vh**（用户 2026-12-14 定）：
+      · flow-modal 把图区放在页面上半屏、底边贴中线，所以画布底边 = 中线；
+      · 宽度最多 50vw、高度最多 50vh，避免 100vw 画布盖住下半屏的标题；
+      · 主体（火焰/饼干）仍按 320rpx 画在画布中心（见 canvas-stage.ts 的 bodyBox）。
   -->
   <canvas
     wx:if="{{!err}}"
     type="2d"
     id="cs-{{uid}}"
     class="{{bleed ? 'absolute' : 'absolute top-0 right-0 bottom-0 left-0'}} {{run ? '' : 'pointer-events-none'}}"
-    style="{{bleed ? 'left:50%;top:50%;width:100vw;height:100vw;margin-left:-50vw;margin-top:-50vw' : ''}}"
+    style="{{bleed ? 'left:50%;bottom:0;width:100vw;height:100vw;max-width:50vw;max-height:50vh;transform:translateX(-50%)' : ''}}"
   ></canvas>
   <view wx:else class="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center px-[16rpx] text-center text-24rpx text-error leading-[1.4]">{{err}}</view>
 </view>

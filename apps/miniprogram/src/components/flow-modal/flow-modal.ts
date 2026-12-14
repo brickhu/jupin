@@ -21,6 +21,7 @@
 import { getNavMetrics } from '../../lib/nav'
 import { SCENE_EXIT_MS } from '../canvas-stage/scenes'
 import {
+  MIN_CONFIRM_DELAY_MS,
   THEME_MS,
   flowStepWarnings,
   normalizeFlowStep,
@@ -149,11 +150,15 @@ Component({
               ),
             })
           }
+          /**
+           * ⭐ 按钮统一等 canvas 播完；场景没有动画（durationMs=0）时也至少等 200ms。
+           *    两个流程（语音提测 / 生词复习）共用这个下限，见 MIN_CONFIRM_DELAY_MS。
+           */
           p.confirmTimer = setTimeout(() => {
             p.confirmTimer = null
             if (seq !== p.stepSeq) return
             this.setData({ showConfirm: true })
-          }, view.durationMs)
+          }, Math.max(MIN_CONFIRM_DELAY_MS, view.durationMs))
           p.pruneTimer = setTimeout(() => {
             p.pruneTimer = null
             if (seq !== p.stepSeq) return

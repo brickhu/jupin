@@ -7,6 +7,7 @@ import {
   DEFAULT_THEME_BG,
   DEFAULT_THEME_FG,
   THEME_MS,
+  MIN_CONFIRM_DELAY_MS,
   cookieFlowStep,
   emptyFlowStepView,
   flowStepWarnings,
@@ -157,7 +158,9 @@ describe('flow-modal 组件源码守门', () => {
     expect(WXML).not.toContain('<image wx:if="{{current.picture')
   })
 
-  it('⭐ 确认按钮：等场景时长（durationMs）播完才淡入，且不吃淡入前的点击', () => {
+  it('⭐ 确认按钮：等 canvas 播完才淡入（最少 200ms），且不吃淡入前的点击', () => {
+    expect(MIN_CONFIRM_DELAY_MS).toBe(200)
+    expect(TS).toContain('Math.max(MIN_CONFIRM_DELAY_MS, view.durationMs)')
     expect(TS).toContain('view.durationMs')
     expect(TS).toContain('setData({ showConfirm: true })')
     expect(WXML).toContain("{{showConfirm ? 'opacity-100' : 'opacity-0 pointer-events-none'}}")
