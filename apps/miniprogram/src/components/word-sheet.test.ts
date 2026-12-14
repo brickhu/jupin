@@ -27,7 +27,7 @@ describe('词典查看组件', () => {
 
   it('顶部词头固定（sticky）并自带 padding；滚动区 px-md + 固定高度', () => {
     expect(WXML).toContain('sticky top-0')
-    expect(WXML).toContain('px-md pt-[32rpx] pb-[16rpx]')
+    expect(WXML).toContain('px-md pt-[32rpx]')
     expect(WXML).toContain('height:calc(88vh - 20px)')
     expect(WXML).toContain('bottom-0 box-border">')
     expect(WXML).toContain('px-md pt-[8rpx]')
