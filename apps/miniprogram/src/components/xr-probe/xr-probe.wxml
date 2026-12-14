@@ -1,9 +1,15 @@
-<!-- 官方 XR-FRAME 最小小样：一个内置球体 + 内置光照，用来验证当前工具/基础库能跑 -->
+<!-- 官方 XR-FRAME cookie 小样：内置球体压扁的饼干 + 20 颗巧克力豆（动态节点） -->
 <xr-scene render-system="alpha:true" bind:ready="onReady">
+  <xr-assets>
+    <xr-asset-load type="keyframe" asset-id="cookie-anim" src="/assets/xr-cookie-anim.json" />
+  </xr-assets>
   <xr-node>
-    <xr-mesh node-id="probe-sphere" position="0 0 0" scale="1 1 1" geometry="sphere" uniforms="u_baseColorFactor:0.96 0.60 0.30 1"></xr-mesh>
-    <xr-node node-id="probe-target" position="0 0 0"></xr-node>
-    <xr-camera id="probe-camera" node-id="probe-camera" position="0 0 3" clear-color="0 0 0 0" target="probe-target"></xr-camera>
+    <xr-node node-id="cookieRoot" anim-keyframe="cookie-anim" anim-autoplay="clip:spin">
+      <xr-mesh node-id="cookieBody" position="0 0 0" scale="1 1 0.22" geometry="sphere" uniforms="u_baseColorFactor:0.82 0.57 0.32 1"></xr-mesh>
+      <xr-shadow id="chipsRoot"></xr-shadow>
+    </xr-node>
+    <xr-node node-id="cookieTarget" position="0 0 0"></xr-node>
+    <xr-camera id="probe-camera" node-id="probe-camera" position="0 0 3" clear-color="0 0 0 0" target="cookieTarget"></xr-camera>
   </xr-node>
   <xr-node node-id="probe-lights">
     <xr-light type="ambient" color="1 1 1" intensity="1" />
