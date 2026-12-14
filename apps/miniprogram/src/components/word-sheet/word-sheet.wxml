@@ -7,7 +7,7 @@
 <bottom-sheet id="dict-sheet" drag-key="dict" show="{{show}}" max-height="88vh" drag-from-grab="{{true}}" bind:close="onClose">
   <view class="flex flex-col" style="height:calc(88vh - 20px)">
     <!-- 顶部词头行：在滚动区外，固定不滚；sticky 只是显式声明"贴顶" -->
-      <view class="sticky top-0 z-10 flex-none flex items-center bg-page px-md pt-[32rpx] pb-sm">
+      <view class="sticky top-0 z-10 flex-none flex items-center bg-page px-md pb-sm">
         <text class="flex-1 min-w-0 font-jupin text-lg leading-[1.2] text-page-on">{{wordDisplay}}</text>
         <view class="flex items-center shrink-0">
           <view class="flex items-center" bindtap="onAccent" hover-class="active__opacity-60">
