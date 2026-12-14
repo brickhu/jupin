@@ -11,6 +11,7 @@ describe('生词本首页（设计稿 pages/me/words/index）', () => {
   it('中间是待复习数量 + 复习按钮；底部是已添加数量 → 生词列表', () => {
     expect(WXML).toContain('个待复习生词')
     expect(WXML).toContain('复习生词')
+    expect(WXML).toContain("dueCount === 0 ? '随机练习' : '复习生词'")
     expect(WXML).toContain('mt-[15vh]')
     expect(WXML).toContain('已添加 {{total}} 个生词')
     expect(WXML).toContain('个掌握，{{total - masteredCount}}个待掌握')
