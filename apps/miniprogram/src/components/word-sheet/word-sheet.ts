@@ -1,9 +1,43 @@
 import { fetchArticleContent } from '../../lib/content'
 import { lookupWord } from '../../lib/api/dict'
+import { addVocabWord, fetchVocabStatus } from '../../lib/api/client'
+import { AUTH_RETRY_HINT, ensureAuthed, isAuthed } from '../../lib/auth'
 import { dictAudioUrl, markDictWordKnown } from '../../lib/audio/dict-audio'
 import { speak } from '../../lib/audio/tts'
 import { playAudioUrl, stopAudio } from '../../lib/playback'
 import { overlayHidden, overlayShown } from '../../lib/overlay-pause'
+
+/**
+ * ⭐ **点词释义词卡**（长按 / 点词都走它）。
+ *
+ * 数据：服务端词典（音标 / 义项 / 例句 / 变体 / 助记 / AI 释义）+ 这句正文的 ipa/tip。
+ * ⚠️ 查词走 `lib/api/dict`（服务端），端上不再直连有道。
+ * ⚠️ 「加入生词本」要身份：未加入 → `ensureAuthed()` 会把人送去加入页（与收藏同一道门）。
+ */
+
+interface DictData {
+  usphone: string
+  ukphone: string
+  senses: string[]
+  sents: { en: string; zh: string }[]
+  variants: { name: string; value: string }[]
+  mnemonics: string[]
+  aiDefinition: string
+  headword: string
+  loaded: boolean
+}
+
+const EMPTY_DICT: DictData = {
+  usphone: '',
+  ukphone: '',
+  senses: [],
+  sents: [],
+  variants: [],
+  mnemonics: [],
+  aiDefinition: '',
+  headword: '',
+  loaded: false,
+}
 
 Component({
   properties: {
@@ -17,7 +51,10 @@ Component({
     ipa: '',
     meaning: '查询中…',
     tip: '',
-    dict: { usphone: '', ukphone: '', senses: [] as string[], sents: [] as { en: string; zh: string }[], loaded: false },
+    dict: EMPTY_DICT,
+    /** 已在生词本里（服务端状态；拿不到就按"未加入"画） */
+    added: false,
+    adding: false,
   },
   observers: {
     'show, articleId, word, index'(show: boolean) {
@@ -50,7 +87,9 @@ Component({
         ipa: '',
         meaning: '查询中…',
         tip: '',
-        dict: { usphone: '', ukphone: '', senses: [], sents: [], loaded: false },
+        dict: EMPTY_DICT,
+        added: false,
+        adding: false,
       })
       let ipa = ''
       let tip = ''
@@ -66,24 +105,69 @@ Component({
       }
       if (!this.data.show || this.data.word !== clean) return
       this.setData({ ipa, tip })
-      void lookupWord(clean).then(({ entry, error }) => {
-        if (!this.data.show || this.data.word !== clean) return
-        if (!entry) {
-          this.setData({ meaning: '词典没取到：' + (error || '未知原因') })
-          return
-        }
-        this.setData({
-          meaning: entry.senses[0] ?? '',
-          ipa: this.data.ipa || (entry.usphone ? '/' + entry.usphone + '/' : ''),
-          dict: {
-            usphone: entry.usphone,
-            ukphone: entry.ukphone,
-            senses: entry.senses,
-            sents: entry.sents,
-            loaded: true,
-          },
-        })
+
+      /**
+       * ⚠️ 只在本机已知"已加入"时问状态：未加入时问会吃 403，
+       *    而那是**被动检查**，不该触发"清身份"那条全局处理。
+       */
+      if (isAuthed()) {
+        void fetchVocabStatus(clean)
+          .then((s) => {
+            if (this.data.show && this.data.word === clean) this.setData({ added: s.added })
+          })
+          .catch(() => {
+            /* 状态拿不到不影响查词；点按钮时会再走一次身份检查 */
+          })
+      }
+
+      const { entry, error } = await lookupWord(clean, articleId)
+      if (!this.data.show || this.data.word !== clean) return
+      if (!entry) {
+        this.setData({ meaning: '词典没取到：' + (error || '未知原因') })
+        return
+      }
+      this.setData({
+        meaning: entry.senses[0] ?? '',
+        ipa: this.data.ipa || (entry.usphone ? '/' + entry.usphone + '/' : ''),
+        dict: {
+          usphone: entry.usphone,
+          ukphone: entry.ukphone,
+          senses: entry.senses,
+          sents: entry.sents,
+          variants: entry.variants,
+          mnemonics: entry.mnemonics,
+          aiDefinition: entry.aiDefinition,
+          headword: entry.headword,
+          loaded: true,
+        },
       })
+    },
+
+    /** ⭐ 加入生词本（未加入先去加入页；已加入则该按钮不可点） */
+    async onAdd() {
+      const word = String(this.data.word || '')
+      const articleId = String(this.data.articleId || '')
+      if (!word || this.data.added || this.data.adding) return
+      const auth = await ensureAuthed()
+      if (auth === 'unknown') {
+        wx.showToast({ title: AUTH_RETRY_HINT, icon: 'none', duration: 2000 })
+        return
+      }
+      if (auth !== 'joined') return
+      this.setData({ adding: true })
+      try {
+        const res = await addVocabWord(word, articleId)
+        this.setData({ added: true })
+        wx.showToast({ title: res.added ? '已加入生词本' : '已在生词本里', icon: 'none' })
+      } catch (err) {
+        wx.showToast({
+          title: (err as Error).message || '加入失败，再试一次',
+          icon: 'none',
+          duration: 2000,
+        })
+      } finally {
+        this.setData({ adding: false })
+      }
     },
 
     onClose() {

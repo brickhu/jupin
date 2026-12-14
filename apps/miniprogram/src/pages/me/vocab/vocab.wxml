@@ -1,0 +1,73 @@
+<!--
+  ⭐ 「生词本」—— 今天到期 → 以后到期 → 已掌握。
+
+  ⚠️ 复习入口只有一颗按钮：有到期词「一键复习 N 个」；没有「随便复习 10 个」；
+     空生词本置灰。不给一个点了没反应的死按钮。
+  ⚠️ 一条 = 一个词（只存单词，不存来源句子）。移出 / 标已掌握都在这一行里。
+-->
+<view class="px-[24rpx] pb-[60rpx] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
+
+  <!-- ⭐ 启动遮罩：身份解析完成前整页盖住（见 components/boot-overlay） -->
+  <boot-overlay />
+  <nav-bar id="nav" title="生词本" />
+
+  <!-- ── 正在取 / 取不到 ──────────────────────────────────────── -->
+  <view class="card p-[40rpx]" wx:if="{{loading}}">
+    <text class="text-28rpx text-page-on/65">正在取生词本…</text>
+  </view>
+  <view class="card p-[40rpx]" wx:elif="{{error}}">
+    <text class="text-28rpx text-error block leading-[1.6]">{{error}}</text>
+    <view class="mt-md h-88 rounded-full bg-surface-strong text-page-on flex items-center justify-center text-sm"
+          bindtap="onRetry" hover-class="active__opacity-60">重试</view>
+  </view>
+
+  <block wx:else>
+    <!-- ── 今天要复习多少 ───────────────────────────────────────
+         ⚠️ 数字大、解释小：用户一眼要看到"还有几个词"。 -->
+    <view class="card p-md">
+      <view class="flex items-center">
+        <view class="flex-1 min-w-0">
+          <text class="text-24rpx text-page-on/50">今天待复习</text>
+          <view class="flex items-baseline mt-xs">
+            <text class="text-72rpx font-bold text-page-on leading-[1]">{{dueCount}}</text>
+            <text class="text-26rpx text-page-on/50 ml-xs">个</text>
+          </view>
+          <text class="text-22rpx text-page-on/50 block mt-sm">{{rewardLine}}</text>
+        </view>
+        <view class="shrink-0 text-right">
+          <text class="text-22rpx text-page-on/50 block">{{masteredCount}} 个已掌握</text>
+          <text class="text-22rpx text-page-on/50 block mt-xs">共 {{total}} 个</text>
+        </view>
+      </view>
+      <view class="mt-md h-88 rounded-full flex items-center justify-center text-sm {{total === 0 ? 'bg-surface-strong text-page-on/50' : 'bg-primary text-primary-on'}}"
+            bindtap="onStart" hover-class="{{total === 0 ? 'none' : 'active__opacity-60'}}">{{buttonText}}</view>
+    </view>
+
+    <!-- ── 空态 ───────────────────────────────────────────────── -->
+    <view wx:if="{{rows.length === 0}}" class="card mt-[24rpx] p-[40rpx] flex flex-col items-center">
+      <text class="text-28rpx text-page-on/65 text-center leading-[1.6]">生词本还是空的</text>
+      <text class="text-24rpx text-page-on/50 text-center leading-[1.6] mt-xs">读句子时长按任意单词，点「加入生词本」</text>
+    </view>
+
+    <!-- ── 列表 ─────────────────────────────────────────────────
+         ⚠️ 到期用 accent 色，已掌握整行压低透明度：三段的区别要一眼看得出。 -->
+    <view wx:else class="card mt-[24rpx] px-md">
+      <view wx:for="{{rows}}" wx:key="word"
+            class="py-md border-b-[1rpx] border-b-solid border-b-surface-strong last__border-b-transparent {{item.mastered ? 'opacity-60' : ''}}">
+        <view class="flex items-baseline">
+          <text class="font-jupin text-[34rpx] leading-[1.3] text-page-on">{{item.word}}</text>
+          <text wx:if="{{item.ipaText}}" class="font-jupin text-xs leading-[1.3] text-page-on/50 ml-sm">{{item.ipaText}}</text>
+          <text class="ml-auto text-22rpx leading-[1.3] {{item.mastered ? 'text-page-on/40' : (item.dueToday ? 'text-accent' : 'text-page-on/50')}}">{{item.dueText}}</text>
+        </view>
+        <text class="text-sm leading-[1.5] text-page-on/70 block mt-xs">{{item.meaning || '（暂无释义）'}}</text>
+        <view class="flex items-center gap-md mt-sm">
+          <text class="text-22rpx text-page-on/50" data-word="{{item.word}}" data-mastered="{{item.mastered ? 1 : 0}}"
+                bindtap="onMaster" hover-class="active__opacity-60">{{item.mastered ? '恢复复习' : '标为已掌握'}}</text>
+          <text class="text-22rpx text-page-on/50" data-word="{{item.word}}"
+                bindtap="onRemove" hover-class="active__opacity-60">移出</text>
+        </view>
+      </view>
+    </view>
+  </block>
+
+</view>

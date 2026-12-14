@@ -1,0 +1,320 @@
+import { VOCAB_CARD_MAX_SENSES, type VocabReviewCard, type VocabReviewResult } from '@jushuo/shared'
+
+import { fetchVocabReview, submitVocabReview } from '../../../lib/api/client'
+import { dictAudioUrl, markDictWordKnown } from '../../../lib/audio/dict-audio'
+import { speak } from '../../../lib/audio/tts'
+import { navPadTop } from '../../../lib/nav'
+import { playAudioUrl, stopAudio } from '../../../lib/playback'
+import { newRequestId } from '../../../lib/request-id'
+import { ROUTES } from '../../../lib/route'
+import { intervalTextOf, progressTextOf, summaryLineOf } from '../../../lib/vocab-view'
+
+/**
+ * ⭐ 生词复习卡（prd §7.12）—— 「听发音 + 看中文，选英文」。
+ *
+ * 流程：取到期卡（最多 20）→ 一张一张答 → 答完立刻落库 → 结算。
+ *
+ * ⚠️⚠️ 三个不能省的行为：
+ *   ① **即时提交**：每答一题就 POST，不攒到最后 —— 中途退出不丢已经答过的；
+ *   ② **提交失败留在当前卡**：给「重试」，不许静默跳过（否则奖励与曲线都丢了）；
+ *   ③ **对错以服务端为准**：端侧先给即时反馈，服务端返回后再以它覆盖（它才是权威）。
+ * ⚠️ 来源是「一键复习」还是「随便复习」决定发不发饼干（`mode` 随每次提交带上）。
+ * ⚠️ 自动播发音是这张卡的题面，不是锦上添花 —— 听不到就答不了，所以给显式播放钮兜底。
+ */
+
+type Phase = 'answering' | 'feedback' | 'done'
+
+interface SessionState {
+  mode: 'due' | 'extra'
+  cards: VocabReviewCard[]
+  index: number
+  current: VocabReviewCard | null
+  /** 卡片正面只画前两条义项（背面看全部） */
+  frontSenses: string[]
+  phase: Phase
+  chosen: string
+  correct: boolean
+  /** 这一题是否已经成功落库 */
+  submitted: boolean
+  submitting: boolean
+  submitError: string
+  /** 服务端回来的结果（下次复习时间 / 饼干） */
+  result: VocabReviewResult | null
+  nextDueText: string
+  answered: number
+  correctCount: number
+  earned: number
+  progressText: string
+  emptyText: string
+  summaryText: string
+  /** 是不是最后一张（WXML 里不写 `<` 比较） */
+  isLast: boolean
+  /** 这一张卡的答题用时（重试提交时复用，不能重算成 0） */
+  elapsedMs: number
+  /** 这一张卡的幂等键（重试复用；换卡换新的） */
+  attemptId: string
+}
+
+function blankSession(mode: 'due' | 'extra'): SessionState {
+  return {
+    mode,
+    cards: [],
+    index: 0,
+    current: null,
+    frontSenses: [],
+    phase: 'answering',
+    chosen: '',
+    correct: false,
+    submitted: false,
+    submitting: false,
+    submitError: '',
+    result: null,
+    nextDueText: '',
+    answered: 0,
+    correctCount: 0,
+    earned: 0,
+    progressText: '',
+    emptyText: '',
+    summaryText: '',
+    isLast: false,
+    elapsedMs: 0,
+    attemptId: '',
+  }
+}
+
+Page({
+  data: {
+    navTop: 0,
+    loading: true,
+    error: '',
+    ...blankSession('due'),
+  },
+
+  /** 这一张卡是什么时候出现的（算答题用时） */
+  shownAt: 0,
+  /** 本页的会话状态快照（与 data 同源，避免模板里算） */
+  session: blankSession('due'),
+
+  onLoad(options?: Record<string, string | undefined>) {
+    this.setData({ navTop: navPadTop() })
+    const mode = options?.mode === 'extra' ? 'extra' : 'due'
+    this.session = blankSession(mode)
+    this.setData({ mode })
+    void this.load()
+  },
+
+  onUnload() {
+    stopAudio()
+  },
+
+  /** 取一次会话（due / extra），拿到卡后展示第一张 */
+  async load() {
+    this.setData({ loading: true, error: '' })
+    try {
+      const mode = this.data.mode === 'extra' ? 'extra' : 'due'
+      const res = await fetchVocabReview(mode)
+      const session = blankSession(res.mode)
+      session.cards = res.cards
+      session.emptyText =
+        res.mode === 'extra'
+          ? '生词本还是空的。回到句子，长按任意单词就能加入。'
+          : res.dueCount > 0
+            /** 有到期词却拼不出卡：词典词条缺失（极少见），别把它说成"没有到期" */
+            ? '有 ' + res.dueCount + ' 个词到期，但词典数据还没准备好。稍后再试一次。'
+            : '今天没有到期的词。想多练几个，可以随便复习 10 个。'
+      this.session = session
+      this.setData({
+        loading: false,
+        mode: res.mode,
+        cards: res.cards,
+        emptyText: session.emptyText,
+        phase: res.cards.length === 0 ? 'done' : 'answering',
+      })
+      if (res.cards.length > 0) this.showCard(0)
+    } catch (err) {
+      this.setData({ loading: false, error: (err as Error).message || '加载失败' })
+    }
+  },
+
+  onRetry() {
+    void this.load()
+  },
+
+  /** 展示第 i 张卡（唯一入口 —— 计时起点也在这里） */
+  showCard(i: number) {
+    const card = this.session.cards[i]
+    if (!card) return
+    this.shownAt = Date.now()
+    this.session.index = i
+    this.session.current = card
+    this.session.frontSenses = card.senses.slice(0, VOCAB_CARD_MAX_SENSES)
+    this.session.phase = 'answering'
+    this.session.chosen = ''
+    this.session.correct = false
+    this.session.submitted = false
+    this.session.submitting = false
+    this.session.submitError = ''
+    this.session.result = null
+    this.session.nextDueText = ''
+    this.session.elapsedMs = 0
+    this.session.attemptId = newRequestId('vocab')
+    this.session.progressText = progressTextOf(i, this.session.cards.length)
+    this.session.isLast = i + 1 >= this.session.cards.length
+    this.setData({
+      index: i,
+      current: card,
+      frontSenses: this.session.frontSenses,
+      phase: 'answering',
+      chosen: '',
+      correct: false,
+      submitted: false,
+      submitting: false,
+      submitError: '',
+      result: null,
+      nextDueText: '',
+      progressText: this.session.progressText,
+      isLast: this.session.isLast,
+    })
+    this.playCurrent()
+  },
+
+  /** ⭐ 播这一题的发音（题面）—— 失败退回微信 TTS 插件 */
+  async playCurrent() {
+    const word = this.session.current?.word ?? ''
+    if (!word) return
+    stopAudio()
+    const url = dictAudioUrl(word, 1)
+    try {
+      if (url) {
+        await playAudioUrl(url, '词典发音', () => {})
+        markDictWordKnown(word)
+        return
+      }
+    } catch {
+      /* fall through */
+    }
+    const src = await speak(word)
+    if (src) await playAudioUrl(src, '插件发音', () => {})
+  },
+
+  onSpeak() {
+    void this.playCurrent()
+  },
+
+  /**
+   * 选了一个词。
+   *
+   * ⚠️ 选中即锁定（phase 转 feedback）—— 不让改答案：
+   *    改答案会让"答对"变成一次点击比赛，记忆曲线也就没意义了。
+   */
+  async onPick(e: WechatMiniprogram.TouchEvent) {
+    if (this.session.phase !== 'answering' || this.session.submitting) return
+    const word = String((e.currentTarget.dataset as { word?: string }).word ?? '')
+    const card = this.session.current
+    if (!word || !card) return
+    const elapsedMs = Math.max(0, Date.now() - this.shownAt)
+    this.session.elapsedMs = elapsedMs
+    /** 端侧先给即时反馈；服务端返回后以它为准（见 submitAnswer） */
+    const correct = word === card.word
+    this.session.chosen = word
+    this.session.correct = correct
+    this.session.phase = 'feedback'
+    this.setData({ phase: 'feedback', chosen: word, correct })
+    await this.submitAnswer(word, elapsedMs)
+  },
+
+  /** 给失败重试按钮用：同一张卡、同一个选择、同一段用时 */
+  onRetrySubmit() {
+    const word = this.session.chosen
+    if (!word || this.session.submitted || this.session.submitting) return
+    void this.submitAnswer(word, this.session.elapsedMs)
+  },
+
+  /**
+   * 落库（唯一写入口）。
+   *
+   * ⚠️ 成功后 `submitted=true`，**下一张按钮才出现**；
+   *    失败则留在当前卡、把原因写出来，让用户点「重试」。
+   * ⚠️ 答完不自动跳下一张：用户要看背面（音标 / 例句 / 助记）。
+   */
+  async submitAnswer(chosen: string, elapsedMs: number) {
+    const card = this.session.current
+    if (!card || this.session.submitting) return
+    this.session.submitting = true
+    this.setData({ submitting: true, submitError: '' })
+    try {
+      const res = await submitVocabReview(
+        card.word,
+        chosen,
+        elapsedMs,
+        this.session.mode,
+        this.session.attemptId,
+      )
+      /** 服务端才是对错的权威（端侧那一下只是即时反馈） */
+      this.session.correct = res.correct
+      this.session.result = res
+      this.session.submitted = true
+      this.session.submitting = false
+      this.session.answered += 1
+      if (res.correct) this.session.correctCount += 1
+      this.session.earned += res.reward
+      this.session.nextDueText = intervalTextOf(res.intervalDays)
+      this.setData({
+        submitting: false,
+        submitted: true,
+        correct: res.correct,
+        result: res,
+        nextDueText: this.session.nextDueText,
+        answered: this.session.answered,
+        correctCount: this.session.correctCount,
+        earned: this.session.earned,
+      })
+      if (res.reward > 0) {
+        wx.showToast({ title: '+' + res.reward + ' 🍪', icon: 'none', duration: 900 })
+      }
+    } catch (err) {
+      this.session.submitting = false
+      this.setData({
+        submitting: false,
+        submitError: (err as Error).message || '没保存成功，点重试',
+      })
+    }
+  },
+
+  /** 下一张 */
+  onNext() {
+    if (!this.session.submitted || this.session.submitting) return
+    const next = this.session.index + 1
+    if (next < this.session.cards.length) {
+      this.showCard(next)
+      return
+    }
+    this.finish()
+  },
+
+  /** 结算 */
+  finish() {
+    this.session.phase = 'done'
+    this.setData({
+      phase: 'done',
+      summaryText: summaryLineOf(this.session.answered, this.session.correctCount, this.session.earned),
+      answered: this.session.answered,
+      correctCount: this.session.correctCount,
+      earned: this.session.earned,
+    })
+  },
+
+  /** 0 到期时的兜底：换成随便复习 */
+  onExtra() {
+    this.session = blankSession('extra')
+    this.setData({ mode: 'extra', phase: 'answering', cards: [], current: null })
+    void this.load()
+  },
+
+  onBack() {
+    wx.navigateBack({
+      delta: 1,
+      fail: () => wx.reLaunch({ url: ROUTES.vocab.url }),
+    })
+  },
+})

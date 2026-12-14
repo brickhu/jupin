@@ -1,7 +1,7 @@
 declare const __MP_BUILD_TIME__: string
 import type { StreakView } from '@jushuo/shared'
 
-import { fetchMe, listFavorites } from '../../lib/api/client'
+import { fetchMe, fetchVocabSummary, listFavorites } from '../../lib/api/client'
 import { openJoinPage, openProfilePage } from '../../lib/join'
 import { resolveAvatarSrc } from '../../lib/avatar'
 import { hashAvatarUrl } from '../../lib/hash-avatar'
@@ -12,6 +12,7 @@ import {
   openParticipationsPage,
   openProfileHomePage,
   openStreakPage,
+  openVocabPage,
 } from '../../lib/challenges'
 import * as me from '../../lib/store'
 import { energyDisplay } from '@jushuo/shared'
@@ -61,6 +62,11 @@ interface MenuEntry {
 const MENU: MenuEntry[] = [
     { key: 'participations', icon: 'mdi:book-open-outline', text: '读过的金句' },
     { key: 'collection', icon: 'clarity:favorite-line', text: '喜欢的金句' },
+    /**
+     * ⭐ 生词本（prd §7.12）—— 右侧灰字是「今天 N」（有待复习才显示）。
+     * ⚠️ 图标是 bookmark 空心态：生词本是"收起来的词"，与收藏同一个语义家族。
+     */
+    { key: 'vocab', icon: 'mdi:bookmark-outline', text: '生词本' },
     /**
      * ⭐ 学习报告 —— 先占位、暂不可点（用户 2026-12 定）。
      *    disabled 由 menu-item 收起点击；label 说明原因，避免"按钮坏了"。
@@ -123,6 +129,8 @@ Component({
     challengedRounds: 0,
     streakDays: 0,
     favoritesCount: 0,
+    /** ⭐ 今天到期的生词数（菜单右侧「今天 N」） */
+    vocabDueCount: 0,
     /** 通知数（还没有通知系统，恒 0） */
     noticeCount: 0,
     /** ⭐ 能量主文案：无限期固定 100%，否则「80%」 */
@@ -195,7 +203,19 @@ Component({
             streak: p?.streak?.streakDays ?? 0,
           }
           const n = countMap[m.key]
-          return { ...m, label: m.label ?? (n === undefined ? '' : String(n)) }
+          /**
+           * ⚠️ 生词本那个数字是「**今天待复习**」而不是总数 —— 它要促成一个动作，
+           *    所以写「今天 N」；0 个就整块不显示（不画「今天 0」）。
+           */
+          const auto =
+            m.key === 'vocab'
+              ? this.data.vocabDueCount > 0
+                ? '今天 ' + this.data.vocabDueCount
+                : ''
+              : n === undefined
+                ? ''
+                : String(n)
+          return { ...m, label: m.label ?? auto }
         }),
       })
 
@@ -228,14 +248,15 @@ Component({
       } catch (err) {
         console.warn('[user-sheet] 刷新用户资料失败：' + (err as Error).message)
       }
-      /** ⭐ 收藏数：菜单要显示「收藏的句子 N」；失败就沿用上次的数字 */
-      try {
-        const r = await listFavorites()
-        this.setData({ favoritesCount: r.items.length })
-        this.refreshView()
-      } catch {
-        /* 拉不到就不显示数字，不影响面板 */
-      }
+      /**
+       * ⭐ 菜单右侧的两个数字（收藏数 / 生词本今日到期）—— **并行拉**：
+       *    串行会让面板在慢网下多等一个往返，而这两个数互不依赖。
+       * ⚠️ 任何一个失败都只沿用上次的数字，不影响面板打开。
+       */
+      const [fav, vocab] = await Promise.allSettled([listFavorites(), fetchVocabSummary()])
+      if (fav.status === 'fulfilled') this.setData({ favoritesCount: fav.value.items.length })
+      if (vocab.status === 'fulfilled') this.setData({ vocabDueCount: vocab.value.dueCount })
+      this.refreshView()
     },
 
     /**
@@ -274,6 +295,10 @@ Component({
       }
       if (key === 'collection') {
         openCollectionPage()
+        return
+      }
+      if (key === 'vocab') {
+        openVocabPage()
         return
       }
       if (key === 'home') {

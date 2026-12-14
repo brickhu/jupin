@@ -84,6 +84,7 @@ const ICONS = [
   { name: 'mdi:check', use: '金句卡 已参与角标（右下角圆形勾）' },
   { name: 'mdi:pencil-outline', use: '用户面板 昵称旁的「修改资料」铅笔' },
   { name: 'mdi:book-open-outline', use: '用户面板 菜单「读过的句子」' },
+  { name: 'mdi:bookmark-outline', use: '用户面板 菜单「生词本」' },
   // ⭐ 2026-10 加：句子卡的参与区（prd §7.2）
   // ⭐⭐ 参与区（btn-record）按**设计稿字形原名**补齐（Figma 539:871，2026-10-15）。
   //    ⚠️ 设计稿用的就是 Iconify 的 `material-symbols:*` 那一套 ⇒ **直接写原名**，

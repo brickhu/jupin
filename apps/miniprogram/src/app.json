@@ -11,6 +11,8 @@
         "edit-user/edit-user",
         "participations/participations",
         "collection/collection",
+        "vocab/vocab",
+        "vocab-review/vocab-review",
         "streak/streak",
         "energy/energy",
         "cookies/cookies"

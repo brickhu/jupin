@@ -12,7 +12,7 @@
  *    「挑战结果页」是**公开**页（分享链接进来的人也要看得到），故走 `goPublic`。
  */
 
-import { go, goOnce, goPublic } from './route'
+import { ROUTES, go, goOnce, goPublic } from './route'
 
 /** 「我的挑战」列表页 */
 /**
@@ -95,4 +95,13 @@ export function openCollectionPage(): void {
   void goOnce(COLLECTION_PAGE, COLLECTION_ROUTE)
 }
 
+/**
+ * ⭐ 「生词本」页（prd §7.12）。
+ *
+ * ⚠️ 路径取 `ROUTES.vocab`，不再另写一份字面量 —— 与复习页共用同一张路由表。
+ * ⚠️ 它在 `pages/me/` 下 ⇒ 自动过 `goOnce` 的身份门禁。
+ */
+export function openVocabPage(): void {
+  void goOnce(ROUTES.vocab.url, ROUTES.vocab.route)
+}
 

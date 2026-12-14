@@ -71,6 +71,13 @@ export const ROUTES = {
     route: 'pages/me/participations/participations',
   },
   collection: { url: '/pages/me/collection/collection', route: 'pages/me/collection/collection' },
+  /** ⭐ 生词本（二级页；用户面板菜单进来） */
+  vocab: { url: '/pages/me/vocab/vocab', route: 'pages/me/vocab/vocab' },
+  /** ⭐ 生词复习卡（二级页；生词本页的「一键复习」进来） */
+  vocabReview: {
+    url: '/pages/me/vocab-review/vocab-review',
+    route: 'pages/me/vocab-review/vocab-review',
+  },
   streak: { url: '/pages/me/streak/streak', route: 'pages/me/streak/streak' },
   energy: { url: '/pages/me/energy/energy', route: 'pages/me/energy/energy' },
 } as const
