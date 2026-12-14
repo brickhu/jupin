@@ -60,6 +60,11 @@ describe('词典查看组件', () => {
     expect(TS).toContain('this.data.loading')
   })
 
+  it('左侧词性 / 变体标签列最小宽度 20vw', () => {
+    expect(WXML).toContain('min-w-[20vw]')
+    expect(WXML).not.toContain('w-[72rpx]')
+  })
+
   it('字号只用三档：标题 60 / 正文 28（text-sm）/ 辅助 24（text-xs）', () => {
     expect(WXML).not.toContain('text-[22rpx]')
     expect(WXML).not.toContain('text-[26rpx]')

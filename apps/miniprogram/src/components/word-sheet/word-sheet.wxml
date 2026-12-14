@@ -36,7 +36,9 @@
             <!-- 义项：词性一列 + 释义一列 -->
             <view wx:if="{{dict.senses.length > 0}}" class="flex flex-col gap-[8rpx]">
               <view wx:for="{{dict.senses}}" wx:key="index" class="flex items-start">
-                <text class="w-[72rpx] shrink-0 font-jupin text-sm leading-[1.6] text-page-on/45">{{item.pos}}</text>
+                <view class="min-w-[20vw] shrink-0">
+                  <text class="font-jupin text-sm leading-[1.6] text-page-on/45">{{item.pos}}</text>
+                </view>
                 <text class="flex-1 text-sm leading-[1.6] text-page-on">{{item.text}}</text>
               </view>
             </view>
@@ -44,7 +46,9 @@
             <!-- 变体：复数 / 比较级 … -->
             <view wx:if="{{dict.variants.length > 0}}" class="flex flex-col gap-[8rpx]">
               <view wx:for="{{dict.variants}}" wx:key="index" class="flex items-start">
-                <text class="w-[72rpx] shrink-0 text-xs leading-[1.6] text-page-on/40">{{item.name}}</text>
+                <view class="min-w-[20vw] shrink-0">
+                  <text class="text-xs leading-[1.6] text-page-on/40">{{item.name}}</text>
+                </view>
                 <text class="flex-1 text-sm leading-[1.6] text-page-on/70">{{item.value}}</text>
               </view>
             </view>
