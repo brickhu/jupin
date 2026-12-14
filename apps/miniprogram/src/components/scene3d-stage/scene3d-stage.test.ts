@@ -76,6 +76,8 @@ describe('scene3d-stage · flow-modal 的 WebGL 3D 舞台', () => {
   it('⭐ 奖杯 0.55s 放大后绕 Y 自转，不再上下晃', () => {
     expect(MODEL).toContain('TROPHY3D_POP_END = 0.55')
     expect(MODEL).toContain('trophy.position.y = TROPHY3D_CENTER_Y')
+    expect(MODEL).toContain('TROPHY3D_ART_SCALE = 0.91')
+    expect(MODEL).toContain('trophy.position.x = 0')
     expect(MODEL).toContain('trophy.rotation.y =')
     expect(MODEL).not.toMatch(/BOB_AMP|bob\b/)
     expect(MODEL).toContain('camera.zoom = 1 - exit')
@@ -95,7 +97,7 @@ describe('scene3d-stage · flow-modal 的 WebGL 3D 舞台', () => {
     expect(COOKIE_MODEL).toContain('new THREE.CircleGeometry(1, 24)')
     expect(COOKIE_MODEL).toContain('mat.opacity =')
     expect(COOKIE_MODEL).toContain('COOKIE3D_POP_END = 0.55')
-    expect(COOKIE_MODEL).toContain('COOKIE3D_ART_SCALE = 0.7')
+    expect(COOKIE_MODEL).toContain('COOKIE3D_ART_SCALE = 0.85')
     expect(COOKIE_MODEL).toContain('const shadowScale = COOKIE3D_ART_SCALE / 0.95')
     expect(COOKIE_MODEL).toContain('cookie.rotation.y =')
     expect(COOKIE_MODEL).not.toMatch(/bob\b/)

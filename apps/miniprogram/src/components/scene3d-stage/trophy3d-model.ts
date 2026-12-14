@@ -23,8 +23,8 @@ export const TROPHY3D_POP_END = 0.55
 export const TROPHY3D_SPIN_SPEED = 1.05
 export const TROPHY3D_SPIN_RAMP = 0.35
 /** 奖杯和周围星星统一缩到 0.8；缩放中心以上下居中为准 */
-export const TROPHY3D_ART_SCALE = 0.8
-export const TROPHY3D_CENTER_Y = -26
+export const TROPHY3D_ART_SCALE = 0.91
+export const TROPHY3D_CENTER_Y = -20.9
 /** 0.55s 之后不做上下晃动；地面投影保留并随放大同步出现 */
 export const TROPHY3D_SHADOW_OPACITY = 0.38
 
@@ -96,7 +96,8 @@ export function createTrophy3DScene(canvas: any, gl: any, width: number, height:
   const beige = new THREE.MeshStandardMaterial({ color: 0xe0c2a8, roughness: 0.84, metalness: 0.0, envMapIntensity: 0.42 })
 
 const trophy = new THREE.Group()
-trophy.position.x = -12
+/** 主体按 bbox 居中：不再沿用参考图的 -12 偏置 */
+trophy.position.x = 0
 scene.add(trophy)
 
 function smoothProfile(points, samples = 130) {
@@ -190,7 +191,7 @@ trophy.add(star)
     { id: 'right-small', x: 76.05, y: 71.09, size: 1.8, kind: 'star', color: '#FDF3C9', phase: 2.1, period: 1.0, appearAt: 0.48, rotation: -0.12 },
     { id: 'right-dot', x: 87.52, y: 59.69, size: 1.65, kind: 'dot', color: '#FDF3C9', phase: 1.6, period: 0.85, appearAt: 0.56, rotation: 0 },
   ]
-  const SPARK_SPREAD = 1.32
+  const SPARK_SPREAD = 1.42
   function fourPointStar(r) {
     const sh = new THREE.Shape()
     for (let i = 0; i < 8; i++) {
@@ -241,7 +242,7 @@ trophy.add(star)
     trophy.rotation.y = spinAge < TROPHY3D_SPIN_RAMP
       ? (0.5 * TROPHY3D_SPIN_SPEED * spinAge * spinAge) / TROPHY3D_SPIN_RAMP
       : TROPHY3D_SPIN_SPEED * (spinAge - TROPHY3D_SPIN_RAMP / 2)
-    groundShadow.scale.setScalar(Math.max(0.01, popped))
+    groundShadow.scale.setScalar(Math.max(0.01, popped * (TROPHY3D_ART_SCALE / 0.8)))
     shadowMat.uniforms.uOpacity.value = TROPHY3D_SHADOW_OPACITY * popped
     for (const { sp, mesh, mat } of sparkMeshes) {
       const local = t - sp.appearAt
