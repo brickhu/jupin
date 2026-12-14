@@ -27,6 +27,16 @@
 
 ## 在做
 
+- [ ] **B212** **试跑官方 XR-FRAME 小样（对比 Three.js 包体/效果/性能）**
+  （用户 2026-12-15：XR-FRAME「试试啊」）
+  · 建了最小 `<xr-scene>` 小样（内置 sphere + ambient/directional light + camera），既有 ui-kit 分包入口也有主包页面验证；
+    按官方 quickstart 补 width/height 数字属性，试了 `useMultiFrameRuntime` / `useIsolateContext`。
+  · 结果：当前 DevTools Stable 2.02.2608060 / 基础库 3.18.2 一挂载就报
+    `Cannot read properties of undefined (reading 'PhysSystem')`；`wx.getXrFrameSystem()` 有 AnimationSystem/PhysicsSystem，
+    但缺初始化读取的 `PhysSystem`。主包 / 分包 / 两种工程开关都一样，无法进入效果或性能对比。
+  · 小样代码已全撤，工作区不留不可用组件；证据与下一步见 `docs/research/xr-frame-probe.md`（已登记 docs/README）。
+  **做完的标志**：结论入库、试验撤回、测试绿；待 Nightly/真机验证后再决定是否迁移一个场景。
+
 - [ ] **B170** **金句分享卡：自绘分享菜单 + 首页 / 详情页共用一套函数**
   （用户 2026-12-14：① 截屏拦截不做了；② 点分享按钮弹两项「转发金句给好友 / 生成金句分享卡」；
   ③ 卡片参考战绩卡，但不含用户信息与分数，小程序码指向当前句；④ 两页共享同一套逻辑和函数）
