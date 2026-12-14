@@ -10,7 +10,7 @@
  * ⚠️ 组件节点**不能加 virtualHost**：canvas 的 id 查询依赖真实节点。
  * ⚠️ 3D 参数只从 `trophy3d-model.ts` / `cookie3d-model.ts` 来，别在这里再写一份尺寸 / 时长。
  */
-import { canvasSceneOf } from '../canvas-stage/scenes'
+import { canvasSceneOf, SCENE_EXIT_MS } from '../canvas-stage/scenes'
 import { playSound } from '../../lib/audio/play'
 import { createTrophy3DScene, type Trophy3DScene } from './trophy3d-model'
 import { createCookie3DScene, type Cookie3DScene } from './cookie3d-model'
@@ -44,6 +44,8 @@ interface Internals {
   frameWatchdog: ReturnType<typeof setTimeout> | null
   enterTimer: ReturnType<typeof setTimeout> | null
   entered: boolean
+  /** 退场起点（0 = 不在退场）；用 WebGL 相机 zoom 缩到中心 */
+  exitAt: number
 }
 
 const priv = (ctx: unknown): Internals => {
@@ -64,6 +66,7 @@ const priv = (ctx: unknown): Internals => {
   if (p.frameWatchdog === undefined) p.frameWatchdog = null
   if (p.enterTimer === undefined) p.enterTimer = null
   if (p.entered === undefined) p.entered = false
+  if (p.exitAt === undefined) p.exitAt = 0
   return p
 }
 
@@ -71,7 +74,7 @@ Component({
   properties: {
     /** 当前流程是否在展示 —— 每次 false→true 都从头播 */
     run: { type: Boolean, value: false },
-    /** flow-modal 切步退场弹 true；用 CSS 做 240ms 透明度 + 缩放，与 2D 舞台同节奏 */
+    /** flow-modal 切步退场弹 true；240ms 内 WebGL 相机 zoom 1→0，把整幅画面缩到中心消失 */
     exit: { type: Boolean, value: false },
     /** 只影响 dpr 上限：flow-modal 的大画布用 2，ui-kit 的静态小预览用 3 */
     bleed: { type: Boolean, value: true },
@@ -89,6 +92,10 @@ Component({
     /** cookie → trophy 的同一个舞台实例里换场景：旧视图丢掉，在同一 WebGL 上下文上重建 */
     scene() {
       this.rebuildScene()
+    },
+    /** 退场用真 WebGL 缩放（父级 CSS transform 对原生 WebGL canvas 不生效，之前用户看不到离场） */
+    exit(v: boolean) {
+      priv(this).exitAt = v ? Date.now() : 0
     },
   },
 
@@ -216,6 +223,7 @@ Component({
       const p = priv(this)
       if (!p.canvas || !p.gl) return
       this.stop()
+      p.exitAt = 0
       this.applyView()
       p.played = []
       if (this.data.run) this.start()
@@ -257,8 +265,11 @@ Component({
             p.played[i] = true
           }
         }
+        const exitLinear = p.exitAt ? Math.min(1, Math.max(0, (Date.now() - p.exitAt) / SCENE_EXIT_MS)) : 0
+        /** 平滑起步：1 → 0 的缩放，结束时图形自然缩成一个点消失 */
+        const exit = exitLinear * exitLinear * (3 - 2 * exitLinear)
         try {
-          p.view.renderAt(t)
+          p.view.renderAt(t, exit)
         } catch (e) {
           p.running = false
           this.setData({ err: 'WebGL 绘制异常' })

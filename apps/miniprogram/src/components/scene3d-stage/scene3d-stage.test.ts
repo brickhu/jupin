@@ -55,8 +55,10 @@ describe('scene3d-stage · flow-modal 的 WebGL 3D 舞台', () => {
     expect(TS).toContain('canvasSceneOf(this.data.scene)?.sounds')
     expect(TS).toContain('playSound(cue.src)')
     expect(TS).toContain('t * 1000 >= cue.at')
-    expect(WXML).toContain('exit ? 0 : 1')
-    expect(WXML).toContain('240ms')
+    expect(TS).toContain('SCENE_EXIT_MS')
+    expect(TS).toContain('exitAt')
+    expect(TS).toContain('p.view.renderAt(t, exit)')
+    expect(WXML).not.toContain('opacity:{{exit')
   })
 
   it('⭐ 奖杯是真实三维几何：车削杯身 / 圆环双耳 / 厚倒角星 / 地面投影 / 星光', () => {
@@ -75,6 +77,7 @@ describe('scene3d-stage · flow-modal 的 WebGL 3D 舞台', () => {
     expect(MODEL).toContain('trophy.position.y = TROPHY3D_CENTER_Y')
     expect(MODEL).toContain('trophy.rotation.y =')
     expect(MODEL).not.toMatch(/BOB_AMP|bob\b/)
+    expect(MODEL).toContain('camera.zoom = 1 - exit')
   })
 
   it('⭐ 饼干 3D：参考图轮廓 / 正反面巧克力豆 / 红黄蓝圆点 / 投影 / 自转不上下晃', () => {
@@ -95,6 +98,7 @@ describe('scene3d-stage · flow-modal 的 WebGL 3D 舞台', () => {
     expect(COOKIE_MODEL).toContain('const shadowScale = COOKIE3D_ART_SCALE / 0.95')
     expect(COOKIE_MODEL).toContain('cookie.rotation.y =')
     expect(COOKIE_MODEL).not.toMatch(/bob\b/)
+    expect(COOKIE_MODEL).toContain('camera.zoom = 1 - exit')
   })
 
   it('⭐ vendor three.js 与许可文件跟着进包；scene 值会分派到两个模型', () => {

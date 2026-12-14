@@ -27,6 +27,16 @@
 
 ## 在做
 
+- [ ] **B201** **两幅 3D 图的确认离场：先缩小消失，再过渡背景**
+  （用户 2026-12-15：点击确认后，trophy / cookie 都要先缩小消失，再过渡背景）
+  · 根因：`scene3d-stage` 的离场原来只写在父级 view 的 CSS transform / opacity 上，
+    开发者工具里的原生 WebGL canvas 不吃父级 transform —— 实际看不到缩小。
+  · 改为真 WebGL 离场：两个模型的 `renderAt(t, exitProgress)` 用 `camera.zoom = 1 - exit`，
+    整幅画面（含星/点/投影）在 `SCENE_EXIT_MS=240ms` 内平滑缩到中心，exit=1 时清屏；
+    `scene3d-stage` 的 exit observer 记 exitAt，rAF 帧把 smoothstep 进度传进去；先缩完，flow-modal 到 240ms 后才换步 / 过渡主题背景。
+  · 删掉 WXML 上无效的 CSS exit style；trophy / cookie 共用同一条离场路径和时长。
+  **做完的标志**：devtools 连拍可见 cookie 与 trophy 都缩没后背景才开始变；typecheck / test / build / check:docs 绿。
+
 - [ ] **B170** **金句分享卡：自绘分享菜单 + 首页 / 详情页共用一套函数**
   （用户 2026-12-14：① 截屏拦截不做了；② 点分享按钮弹两项「转发金句给好友 / 生成金句分享卡」；
   ③ 卡片参考战绩卡，但不含用户信息与分数，小程序码指向当前句；④ 两页共享同一套逻辑和函数）

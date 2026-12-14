@@ -35,7 +35,7 @@ const backOut = (p) => { const c = 1.70158, q = p - 1; return 1 + (c + 1) * q * 
 
 export interface Trophy3DScene {
   /** 按入场后的秒数画一帧 */
-  renderAt(t: number): void
+  renderAt(t: number, exitProgress?: number): void
   /** 释放 WebGL 资源（组件 detach 时调用） */
   dispose(): void
 }
@@ -226,8 +226,13 @@ trophy.add(star)
   groundShadow.renderOrder = -10
   scene.add(groundShadow)
 
-  const renderAt = (time) => {
+  const renderAt = (time, exitProgress = 0) => {
     const t = Number.isFinite(time) ? Math.max(0, time) : 0
+    /** 退场统一由相机 zoom 做「整体缩到中心消失」；父级 CSS transform 对原生 WebGL canvas 不生效 */
+    const exit = clamp01(Number.isFinite(exitProgress) ? exitProgress : 0)
+    if (exit >= 1) { renderer.clear(); return }
+    camera.zoom = 1 - exit
+    camera.updateProjectionMatrix()
     const grow = clamp01(t / TROPHY3D_POP_END)
     const popped = grow < 1 ? 0.16 + 0.84 * backOut(grow) : 1
     const spinAge = Math.max(0, t - TROPHY3D_POP_END)
