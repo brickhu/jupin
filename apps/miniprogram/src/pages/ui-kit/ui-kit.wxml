@@ -187,7 +187,8 @@
     </view>
     <view class="text-22rpx text-page-on/50 mt-[24rpx]">
       连战整屏 #4177C9 白字、饼干整屏 #59D4B5 黑字 —— 这就是 s1→s2 的主题过渡。
-      图区的 trophy / cookie 是 WebGL 3D（scene3d-stage）；火焰等仍是 canvas-stage（2D）。
+      图区的 trophy / cookie / flame 都是 WebGL 3D（scene3d-stage）；2D canvas-stage 只保留备用 / 静态对照。
+      火焰高 = canvas 65%，暖色渐变 + 摆动 + 火星 + 暖光晕；背景 .flame-ambient-a/b 两层火光闪烁。
     </view>
   </view>
 
@@ -200,7 +201,7 @@
     <view class="text-22rpx text-page-on/50 leading-[1.55]">
       排名 step 用 WebGL 3D 奖杯：杯身 / 颈圈 / 底座是车削旋转体，双耳是圆管环，五角星是圆角厚倒角拉伸体。
       相机按参考图从前下方约 9° 仰视，能看到底座米色底面；0.55s 从中心放大后绕 Y 轴自转，不再上下晃动。
-      六颗星星分时出现并循环闪烁，底部留柔边地面投影；奖杯主体居中、宽约 canvas 67%。0ms 起播 1.12s 奖杯出现音效，紫底 #8A38F5 + 暖白 #FFF3D8。
+      六颗星星分时出现并循环闪烁，底部留柔边地面投影；奖杯主体居中、高度约 canvas 65% 以内（452/698=64.8%）、宽 424/698=60.7%。0ms 起播 1.12s 奖杯出现音效，紫底 #8A38F5 + 暖白 #FFF3D8。
     </view>
     <view class="flex flex-wrap gap-sm mt-[24rpx]">
       <ui-button size="md" roundness="full" data-case="trophyBeat" bind:press="onOpenFlow">排名 · 超越读友</ui-button>

@@ -23,8 +23,8 @@ export const TROPHY3D_POP_END = 0.55
 export const TROPHY3D_SPIN_SPEED = 1.05
 export const TROPHY3D_SPIN_RAMP = 0.35
 /** 奖杯和周围星星统一缩到 0.8；缩放中心以上下居中为准 */
-export const TROPHY3D_ART_SCALE = 0.91
-export const TROPHY3D_CENTER_Y = -20.9
+export const TROPHY3D_ART_SCALE = 0.82
+export const TROPHY3D_CENTER_Y = -18.4
 /** 0.55s 之后不做上下晃动；地面投影保留并随放大同步出现 */
 export const TROPHY3D_SHADOW_OPACITY = 0.38
 
@@ -191,7 +191,7 @@ trophy.add(star)
     { id: 'right-small', x: 76.05, y: 71.09, size: 1.8, kind: 'star', color: '#FDF3C9', phase: 2.1, period: 1.0, appearAt: 0.48, rotation: -0.12 },
     { id: 'right-dot', x: 87.52, y: 59.69, size: 1.65, kind: 'dot', color: '#FDF3C9', phase: 1.6, period: 0.85, appearAt: 0.56, rotation: 0 },
   ]
-  const SPARK_SPREAD = 1.42
+  const SPARK_SPREAD = 1.32
   function fourPointStar(r) {
     const sh = new THREE.Shape()
     for (let i = 0; i < 8; i++) {

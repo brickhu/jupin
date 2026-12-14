@@ -213,8 +213,17 @@ describe('flow-modal 组件源码守门', () => {
     expect(WXML).toContain('top-[50vh]')
   })
 
-  it('⭐ trophy / cookie 两个 step 走同一个 WebGL 3D 舞台，其余 step 走 canvas-stage；run/exit 跟着弹层', () => {
-    expect(WXML).toContain(`<scene3d-stage wx:if="{{show && (current.scene === 'trophy' || current.scene === 'cookie')}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" bind:started="onStageStarted" />`)
+  it('⭐ flame 的整屏背景有火光闪烁层（仅 flame step，不挡操作）', () => {
+    const wxss = readFileSync(fileURLToPath(new URL('../../app.wxss', import.meta.url)), 'utf-8')
+    expect(WXML).toContain("current.scene === 'flame'")
+    expect(WXML).toContain('flame-ambient-a')
+    expect(WXML).toContain('flame-ambient-b')
+    expect(wxss).toContain('@keyframes fire-flicker-a')
+    expect(wxss).toContain('.flame-ambient-a { animation:')
+  })
+
+  it('⭐ trophy / cookie / flame 走同一个 WebGL 3D 舞台；run/exit 跟着弹层', () => {
+    expect(WXML).toContain(`<scene3d-stage wx:if="{{show && (current.scene === 'trophy' || current.scene === 'cookie' || current.scene === 'flame')}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" bind:started="onStageStarted" />`)
     expect(WXML).toContain('<canvas-stage wx:elif="{{show}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" bind:started="onStageStarted" />')
     expect(JSON_SRC.usingComponents).toMatchObject({
       'canvas-stage': '/components/canvas-stage/canvas-stage',

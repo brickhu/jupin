@@ -27,6 +27,17 @@
 
 ## 在做
 
+- [ ] **B207** **奖杯高度≤canvas 65%；连战火焰改 WebGL（高度=65%）；背景加火光闪烁**
+  （用户 2026-12-15：奖杯小一点，高度控制在 canvas 65% 以内；火焰高度 = 画布 65%；火焰也要用 WebGL 让燃烧更真实，背景要有一点火光闪烁）
+  · trophy：`TROPHY3D_ART_SCALE` 0.91→0.82、`TROPHY3D_CENTER_Y` -20.9→-18.4、SPARK_SPREAD 1.42→1.32；
+    实测 698 画布：bbox 424×452 = 宽 60.7% / 高 64.8%，中心 (348.5,348.5)。
+  · 新增 `scene3d-stage/flame3d-model.ts`：复用 fire.svg 的三层轮廓做 ShapeGeometry，逐顶点 WebGL 摆动 +
+    渐变 / 加色暖光晕 / 火星；外焰 bbox 高严格 65%（`FLAME3D_HEIGHT_RATIO=0.65`），内芯→外焰 0–1.06s 单调入场；
+    scene3d-stage 增加 flame 分支，flow-modal 的 WebGL 分支加入 flame（不再走 2D canvas-stage）。
+  · flow-modal 在 flame step 叠 `.flame-ambient-a/b` 两层整屏暖光 + app.wxss `fire-flicker-a/b` 不同节奏闪烁，
+    show 才出现、exiting 240ms 淡出、pointer-events-none。
+  **做完的标志**：devtools 火焰是 WebGL、bbox 高 65%、背景火光可见闪烁；奖杯高 64.8%；typecheck / test / build / check:docs 绿。
+
 - [ ] **B170** **金句分享卡：自绘分享菜单 + 首页 / 详情页共用一套函数**
   （用户 2026-12-14：① 截屏拦截不做了；② 点分享按钮弹两项「转发金句给好友 / 生成金句分享卡」；
   ③ 卡片参考战绩卡，但不含用户信息与分数，小程序码指向当前句；④ 两页共享同一套逻辑和函数）

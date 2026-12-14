@@ -92,3 +92,23 @@ pan-gesture-handler, vertical-drag-gesture-handler {
 @keyframes spinner-spin { to { transform: rotate(360deg); } }
 @keyframes vocab-deco-scroll { to { transform: translateX(-50%); } }
 .spinner-image { animation: spinner-spin 0.9s linear infinite; }
+
+
+/* ⭐ 连战 flame step 的整屏火光：两层不同节奏的 opacity 闪动（flow-modal 里的 .flame-ambient-*） */
+@keyframes fire-flicker-a {
+  0%, 100% { opacity: 0.55; }
+  16% { opacity: 0.86; }
+  32% { opacity: 0.62; }
+  48% { opacity: 0.96; }
+  64% { opacity: 0.66; }
+  80% { opacity: 0.88; }
+}
+@keyframes fire-flicker-b {
+  0%, 100% { opacity: 0.42; }
+  22% { opacity: 0.7; }
+  45% { opacity: 0.5; }
+  63% { opacity: 0.88; }
+  79% { opacity: 0.58; }
+}
+.flame-ambient-a { animation: fire-flicker-a 2.1s ease-in-out infinite; }
+.flame-ambient-b { animation: fire-flicker-b 1.35s ease-in-out infinite; }

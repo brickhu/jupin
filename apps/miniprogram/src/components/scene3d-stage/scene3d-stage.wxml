@@ -1,5 +1,5 @@
 <!--
-  ⭐ flow-modal 的 WebGL 3D 舞台（trophy / cookie 共用；scene 属性选模型）。
+  ⭐ flow-modal 的 WebGL 3D 舞台（trophy / cookie / flame 共用；scene 属性选模型）。
   ⚠️ type="webgl"：WebGL 上下文不能从 type="2d" 的 canvas 拿；id 要带实例序号。
   ⚠️ 退场（exit）由 WebGL 相机 zoom 在 240ms 内 1→0，整幅画面缩到中心消失；flow-modal 到点后才换步并过渡背景。
   ⚠️ 拿不到节点 / WebGL / 初始化失败时把 canvas 摘掉再显示错误文字（原生层会盖住普通节点）。

@@ -1,8 +1,8 @@
 /**
- * ⭐ flow-modal 的 WebGL 3D 舞台（`trophy` 奖杯 / `cookie` 饼干两个 step）。
+ * ⭐ flow-modal 的 WebGL 3D 舞台（`trophy` 奖杯 / `cookie` 饼干 / `flame` 连战火焰）。
  *
  * 与 canvas-stage 同一套时钟契约：`run` false→true 从头播；`run` false 画落定帧（不跑 rAF）。
- * 画什么在 `trophy3d-model.ts` / `cookie3d-model.ts`；这里只负责找 canvas、建 WebGL 上下文、
+ * 画什么在 `trophy3d-model.ts` / `cookie3d-model.ts` / `flame3d-model.ts`；这里只负责找 canvas、建 WebGL 上下文、
  * 起停 rAF、过场淡出（CSS）与按场景音效。切 scene 时丢掉旧视图（上下文不要丢，新的视图复用它）。
  *
  * ⚠️ 必须用 `type="webgl"` 的 canvas，节点要走 `fields({ node:true, size:true })` 查；
@@ -14,13 +14,14 @@ import { canvasSceneOf, SCENE_EXIT_MS } from '../canvas-stage/scenes'
 import { playSound } from '../../lib/audio/play'
 import { createTrophy3DScene, type Trophy3DScene } from './trophy3d-model'
 import { createCookie3DScene, type Cookie3DScene } from './cookie3d-model'
+import { createFlame3DScene, type Flame3DScene } from './flame3d-model'
 
 let uidSeq = 0
 
 /** flow-modal 从底部滑入的时长（WXML 的 duration-[280ms]）；首次出场等它到位再开 rAF，饼干才不会先在页面底部闪一下 */
 const ENTER_SETTLE_MS = 280
 
-type Scene3DView = Trophy3DScene | Cookie3DScene
+type Scene3DView = Trophy3DScene | Cookie3DScene | Flame3DScene
 
 interface Internals {
   canvas: any
@@ -78,7 +79,7 @@ Component({
     exit: { type: Boolean, value: false },
     /** 只影响 dpr 上限：flow-modal 的大画布用 2，ui-kit 的静态小预览用 3 */
     bleed: { type: Boolean, value: true },
-    /** 要画的 3D 场景名（只认 trophy / cookie） */
+    /** 要画的 3D 场景名（trophy / cookie / flame） */
     scene: { type: String, value: '' },
   },
 
@@ -189,6 +190,7 @@ Component({
         let view: Scene3DView
         if (name === 'cookie') view = createCookie3DScene(p.canvas, p.gl, p.width, p.height, p.dpr)
         else if (name === 'trophy') view = createTrophy3DScene(p.canvas, p.gl, p.width, p.height, p.dpr)
+        else if (name === 'flame') view = createFlame3DScene(p.canvas, p.gl, p.width, p.height, p.dpr)
         else {
           p.view = null
           this.setData({ err: '3D 场景不存在：' + name })
@@ -310,7 +312,7 @@ Component({
       this.drawSettled()
     },
 
-    /** 非播放态保留落定帧：trophy=0.7s（星星已出现、轻微转角）；cookie 默认用全局 SETTLED_T */
+    /** 非播放态保留落定帧：trophy=0.7s（星星已出现、轻微转角）；cookie / flame 默认用全局 SETTLED_T */
     drawSettled(): void {
       const p = priv(this)
       if (!p.view) return

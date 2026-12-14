@@ -11,9 +11,10 @@ const TS = stripTs(read('scene3d-stage.ts'))
 const WXML = stripHtml(read('scene3d-stage.wxml'))
 const MODEL = stripTs(read('trophy3d-model.ts'))
 const COOKIE_MODEL = stripTs(read('cookie3d-model.ts'))
+const FLAME_MODEL = stripTs(read('flame3d-model.ts'))
 
 /**
- * flow-modal 的 trophy / cookie 两个 step 已从 2D 描摹切到 WebGL 3D。
+ * flow-modal 的 trophy / cookie / flame 三个 step 已从 2D 描摹切到 WebGL 3D。
  * 这些错不会报 JSON 错，只会让「游戏画布一张白画布」或「动画又开始上下晃」。
  */
 describe('scene3d-stage · flow-modal 的 WebGL 3D 舞台', () => {
@@ -33,6 +34,7 @@ describe('scene3d-stage · flow-modal 的 WebGL 3D 舞台', () => {
     expect(TS).toContain('canvas.addEventListener')
     expect(TS).toContain('createTrophy3DScene')
     expect(TS).toContain('createCookie3DScene')
+    expect(TS).toContain('createFlame3DScene')
   })
 
   it('⭐ 跟着 run 启停 rAF；静态预览画落定帧；离场释放上下文；同实例切 scene 会重建视图', () => {
@@ -76,7 +78,7 @@ describe('scene3d-stage · flow-modal 的 WebGL 3D 舞台', () => {
   it('⭐ 奖杯 0.55s 放大后绕 Y 自转，不再上下晃', () => {
     expect(MODEL).toContain('TROPHY3D_POP_END = 0.55')
     expect(MODEL).toContain('trophy.position.y = TROPHY3D_CENTER_Y')
-    expect(MODEL).toContain('TROPHY3D_ART_SCALE = 0.91')
+    expect(MODEL).toContain('TROPHY3D_ART_SCALE = 0.82')
     expect(MODEL).toContain('trophy.position.x = 0')
     expect(MODEL).toContain('trophy.rotation.y =')
     expect(MODEL).not.toMatch(/BOB_AMP|bob\b/)
@@ -115,5 +117,17 @@ describe('scene3d-stage · flow-modal 的 WebGL 3D 舞台', () => {
     expect(existsSync(DIR + '../../lib/vendor/THREE-LICENSE.txt')).toBe(true)
     expect(TS).toContain("name === 'cookie'")
     expect(TS).toContain("name === 'trophy'")
+    expect(TS).toContain("name === 'flame'")
+  })
+
+  it('⭐ flame 也是 WebGL：三层轮廓 / 流体摆动 / 暖光晕 + 外焰高 65%', () => {
+    expect(FLAME_MODEL).toContain('FLAME3D_HEIGHT_RATIO = 0.65')
+    expect(FLAME_MODEL).toContain('new THREE.WebGLRenderer')
+    expect(FLAME_MODEL).toContain('new THREE.ShapeGeometry')
+    expect(FLAME_MODEL).toContain('ShaderMaterial')
+    expect(FLAME_MODEL).toContain('wobbleX')
+    expect(FLAME_MODEL).toContain('uTime')
+    expect(FLAME_MODEL).toContain('camera.zoom = 1 - exit')
+    expect(FLAME_MODEL).toContain('height * FLAME3D_HEIGHT_RATIO')
   })
 })
