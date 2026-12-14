@@ -29,7 +29,8 @@ describe('词典查看组件', () => {
     expect(WXML).toContain('sticky top-0')
     expect(WXML).toContain('px-md pt-[32rpx] pb-[16rpx]')
     expect(WXML).toContain('height:calc(88vh - 20px)')
-    expect(WXML).toContain('box-border px-md')
+    expect(WXML).toContain('bottom-0 box-border">')
+    expect(WXML).toContain('px-md pt-[8rpx]')
   })
 
   it('底部按钮两态：加入 / 从生词本移除，并带 bg-page 渐变遮罩', () => {
