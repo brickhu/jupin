@@ -14,6 +14,7 @@ import {
   trophyMotionAt,
   trophySparksAt,
 } from './trophy-draw'
+import { TROPHY_SHAPES, TROPHY_SILHOUETTE } from './trophy-shapes'
 import { canvasSceneOf } from './scenes'
 
 const DIR = fileURLToPath(new URL('./', import.meta.url))
@@ -21,6 +22,9 @@ const SRC = readFileSync(DIR + 'trophy-draw.ts', 'utf-8')
   .replace(/\/\*[\s\S]*?\*\//g, ' ')
   .replace(/\/\/[^\n]*/g, ' ')
 const SCENES = readFileSync(DIR + 'scenes.ts', 'utf-8')
+const TRACE_SRC = readFileSync(DIR + 'trophy-shapes.ts', 'utf-8')
+  .replace(/\/\*[\s\S]*?\*\//g, ' ')
+  .replace(/\/\/[^\n]*/g, ' ')
 
 /**
  * ⭐ 奖杯动画守门：用户要「2D 化但保留参考图的透视角度」。
@@ -54,29 +58,41 @@ describe('trophy 场景注册与画风', () => {
     expect(SRC).not.toContain('paintNight')
   })
 
-  it('⭐ 用 2D 平涂色块画 3D 体积：clip 亮暗面 + 多层轮廓 / 底座三面', () => {
-    expect(SRC).toContain('traceBowl')
-    expect(SRC).toContain('traceHandle')
-    expect(SRC).toContain('ctx.clip()')
-    expect(SRC).toContain('GOLD_SHADE')
-    expect(SRC).toContain('BROWN_TOP')
-    expect(SRC).toContain('BROWN_LIGHT')
-    /** 原图没有杯口开洞：不给内口 / 内壁配深色，顶盖只由闭合的金色椭圆组成 */
+  it('⭐ 准确描摹外形：三环剪影（含两只耳朵的洞）+ 7 色平涂色块', () => {
+    const signedArea = (loop: Array<[number, number]>): number =>
+      loop.reduce((sum, p, i) => {
+        const q = loop[(i + 1) % loop.length]!
+        return sum + p[0] * q[1] - q[0] * p[1]
+      }, 0) / 2
+    expect(TROPHY_SILHOUETTE).toHaveLength(3)
+    expect(TROPHY_SILHOUETTE.filter((l) => signedArea(l) < 0)).toHaveLength(2)
+    expect(TROPHY_SHAPES.map((s) => s.name)).toEqual([
+      'shade',
+      'main',
+      'light',
+      'cream',
+      'bdark',
+      'brown',
+      'blight',
+    ])
+    /** 大轮廓 + 明暗块都是逐像素从原图描出来的，不是另画一个对称图标 */
+    expect(TROPHY_SILHOUETTE.reduce((n, l) => n + l.length, 0)).toBeGreaterThan(150)
+    expect(SRC).toContain('traceLoops(ctx, TROPHY_SILHOUETTE)')
+    expect(SRC).toContain('TROPHY_SHAPES')
+    /** 白 / 深色不得再被另加回去（原图闭口；7 色以外没有内壁暗色） */
     expect(SRC).not.toContain('MOUTH')
-    expect(SRC).toContain('ellipsePath(ctx, 0, -22.0, 22.8, 5.7)')
-    expect(SRC).not.toContain('ellipsePath(ctx, 0, -22.4, 18.2, 3.7)')
+    expect(TRACE_SRC).not.toContain('createLinearGradient')
   })
 
   it('⭐ 保留透视角度：整体倾斜角非 0，画的时候 rotate(motion.tilt)', () => {
     expect(TROPHY_TILT).toBeGreaterThan(0.25)
     expect(TROPHY_TILT).toBeLessThan(0.4)
     expect(SRC).toContain('ctx.rotate(motion.tilt)')
-    /** 3D 化 2D 时留下的透视锚点：杯口椭圆 + 双耳弧 + 有厚度的底座 */
-    expect(SRC).toContain('ellipsePath')
-    expect(SRC).toContain('GOLD_DEEP')
-    expect(SRC).toContain('BROWN_LIGHT')
-    expect(SRC).toContain('star5Path')
+    /** 原图轮廓描摹后按 TILT 反向转回，渲染时再 rotate 回去 → 透视角度与原图一致 */
+    expect(SRC).toContain('traceLoops(ctx, TROPHY_SILHOUETTE)')
     expect(SRC).toContain('star4Path')
+    expect(TRACE_SRC).toContain('TROPHY_SILHOUETTE')
+    expect(TRACE_SRC).toContain('TROPHY_SHAPES')
   })
 })
 
