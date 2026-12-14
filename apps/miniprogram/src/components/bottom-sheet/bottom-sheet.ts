@@ -60,6 +60,14 @@ Component({
     /** 顶部灰色拖拽块（用户面板要；录音面板不要） */
     grab: { type: Boolean, value: true },
     /**
+     * ⭐ 只允许**抓手**下拉（true）还是整块面板都能下拉（false，默认）。
+     *
+     * ⚠️ 词典/长内容面板必须给 true：整块面板都有 `catchtouchmove` 时，
+     *    里面的 `scroll-view` 会被拖拽逻辑抢走（滚动变成收抽屉）。
+     *    给 true 后面板本身不再拦 touchmove，只有抓手那一条会下拉。
+     */
+    dragFromGrab: { type: Boolean, value: false },
+    /**
      * 面板最大高度（CSS 值）—— 默认 78vh；分类面板内容多，传 92vh 让它随内容撑高。
      * ⚠️ `top` > 0 时（录音面板固定顶边）会强制 `max-height:none`，不再用这个值。
      */

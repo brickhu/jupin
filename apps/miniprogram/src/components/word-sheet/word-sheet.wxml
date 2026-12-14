@@ -1,50 +1,102 @@
 <!--
-  ⭐ 点词释义词卡：自带 dialog / 词典加载 / 发音 / 加入生词本。
-  ⚠️ 页面只传 show + articleId + word + index；数据生命周期都在组件里。
-  ⚠️ 词典数据来自服务端（lib/api/dict），端上不再直连有道。
+  ⭐ 词典查看：bottom-sheet 外壳（抓手 / 遮罩 / 下拉关闭全部复用），内容按设计稿排。
+  ⚠️ 底部按钮区是一条「透明 → bg-page」的渐变遮罩：内容从它下面滚过去，
+     不会在按钮上方硬切一刀。内容末尾留了 220rpx 的空块，滚到底时最后一行能露出来。
+  ⚠️ 例句高亮 / AI 释义分块在 lib/dict-view.ts（纯函数），这里只画。
 -->
-<ui-dialog wx:if="{{show}}" show="{{true}}" position="bottom" bare bind:hide="onClose">
-  <view class="flex flex-col gap-sm">
-    <view class="flex items-center justify-between">
-      <text class="font-jupin text-[length:56rpx] leading-[1.2] text-page-on">{{word}}</text>
-      <view class="w-64 h-64 rounded-full bg-surface-strong flex items-center justify-center" bindtap="onSpeak">
-        <ui-icon class="text-base" name="mdi:play" />
-      </view>
-    </view>
-    <text wx:if="{{ipa}}" class="font-jupin text-sm leading-[1.4] text-page-on/50">{{ipa}}</text>
-    <scroll-view wx:if="{{dict.loaded}}" scroll-y class="flex flex-col gap-sm max-h-[46vh]">
-      <text wx:if="{{dict.headword && dict.headword !== word}}" class="text-xs leading-[1.4] text-page-on/50">原形：{{dict.headword}}</text>
-      <view wx:if="{{dict.usphone || dict.ukphone}}" class="flex gap-[24rpx]">
-        <text wx:if="{{dict.usphone}}" class="font-jupin text-xs text-page-on/50">美 /{{dict.usphone}}/</text>
-        <text wx:if="{{dict.ukphone}}" class="font-jupin text-xs text-page-on/50">英 /{{dict.ukphone}}/</text>
-      </view>
-      <view wx:if="{{dict.variants.length > 0}}" class="flex flex-wrap gap-xs">
-        <text wx:for="{{dict.variants}}" wx:key="index" class="text-xs leading-[1.4] text-page-on/60">{{item.name}}：{{item.value}}</text>
-      </view>
-      <view wx:if="{{dict.senses.length > 0}}" class="flex flex-col gap-[6rpx]">
-        <text wx:for="{{dict.senses}}" wx:key="index" class="text-sm leading-[1.5] text-page-on">{{item}}</text>
-      </view>
-      <view wx:if="{{dict.sents.length > 0}}" class="flex flex-col gap-xs mt-[4rpx]">
-        <view wx:for="{{dict.sents}}" wx:key="index" class="flex flex-col gap-[2rpx]">
-          <text class="font-jupin text-sm leading-[1.45] text-page-on">{{item.en}}</text>
-          <text class="text-xs leading-[1.45] text-page-on/50">{{item.zh}}</text>
+<bottom-sheet show="{{show}}" max-height="88vh" drag-from-grab="{{true}}" bind:close="onClose">
+  <view class="flex flex-col" style="height:calc(88vh - 20px)">
+    <view class="relative flex-1 min-h-0">
+      <scroll-view scroll-y class="absolute left-0 top-0 right-0 bottom-0 box-border px-md">
+        <view class="pt-[32rpx] flex flex-col gap-[24rpx]">
+
+          <!-- 词头 + 口音选择 + 发音 -->
+          <view class="flex items-center">
+            <text class="flex-1 min-w-0 font-jupin text-[length:60rpx] leading-[1.2] text-page-on">{{wordDisplay}}</text>
+            <view class="flex items-center shrink-0">
+              <view class="flex items-center" bindtap="onAccent" hover-class="active__opacity-60">
+                <text class="text-[26rpx] leading-[1.2] text-page-on/70">{{accentLabel}}</text>
+                <text class="text-[18rpx] leading-[1.2] text-page-on/45 ml-[4rpx]">▾</text>
+              </view>
+              <view class="w-64 h-64 rounded-full bg-surface-strong flex items-center justify-center ml-sm"
+                    bindtap="onSpeak" hover-class="active__opacity-60">
+                <ui-icon class="text-base text-page-on" name="mdi:play" />
+              </view>
+            </view>
+          </view>
+
+          <!-- 英美音标 -->
+          <view wx:if="{{dict.phonetic.uk || dict.phonetic.us}}" class="flex items-center gap-md">
+            <text wx:if="{{dict.phonetic.uk}}" class="font-jupin text-xs leading-[1.4] text-page-on/50">英 /{{dict.phonetic.uk}}/</text>
+            <text wx:if="{{dict.phonetic.us}}" class="font-jupin text-xs leading-[1.4] text-page-on/50">美 /{{dict.phonetic.us}}/</text>
+          </view>
+
+          <block wx:if="{{dict.loaded}}">
+            <!-- 义项：词性一列 + 释义一列 -->
+            <view wx:if="{{dict.senses.length > 0}}" class="flex flex-col gap-[8rpx]">
+              <view wx:for="{{dict.senses}}" wx:key="index" class="flex items-start">
+                <text class="w-[72rpx] shrink-0 font-jupin text-[26rpx] leading-[1.6] text-page-on/45">{{item.pos}}</text>
+                <text class="flex-1 text-[28rpx] leading-[1.6] text-page-on">{{item.text}}</text>
+              </view>
+            </view>
+
+            <!-- 变体：复数 / 比较级 … -->
+            <view wx:if="{{dict.variants.length > 0}}" class="flex flex-col gap-[8rpx]">
+              <view wx:for="{{dict.variants}}" wx:key="index" class="flex items-start">
+                <text class="w-[72rpx] shrink-0 text-[22rpx] leading-[1.6] text-page-on/40">{{item.name}}</text>
+                <text class="flex-1 text-[26rpx] leading-[1.6] text-page-on/70">{{item.value}}</text>
+              </view>
+            </view>
+
+            <!-- 助记 -->
+            <view wx:if="{{dict.mnemonics.length > 0}}" class="flex flex-col gap-[8rpx]">
+              <text class="text-[22rpx] leading-[1.4] text-page-on/40">助记</text>
+              <text wx:for="{{dict.mnemonics}}" wx:key="index" class="text-[26rpx] leading-[1.7] text-page-on/70">{{item}}</text>
+            </view>
+
+            <!-- 例句：英文里目标词高亮，下面跟中文 -->
+            <view wx:if="{{dict.examples.length > 0}}" class="flex flex-col gap-[16rpx]">
+              <text class="text-[22rpx] leading-[1.4] text-page-on/40">例句</text>
+              <view wx:for="{{dict.examples}}" wx:key="index" class="flex flex-col gap-[4rpx]">
+                <text class="font-jupin text-[28rpx] leading-[1.55] text-page-on"><text wx:for="{{item.tokens}}" wx:for-item="t" wx:key="index" class="{{t.hit ? 'text-accent' : ''}}">{{t.text}}</text></text>
+                <text class="text-[22rpx] leading-[1.55] text-page-on/50">{{item.zh}}</text>
+              </view>
+            </view>
+
+            <!-- AI 释义：小标题 / 段落 / 列表（行内粗体） -->
+            <view wx:if="{{dict.aiBlocks.length > 0}}" class="flex flex-col gap-[12rpx]">
+              <text class="text-[22rpx] leading-[1.4] text-page-on/40">AI 释义</text>
+              <block wx:for="{{dict.aiBlocks}}" wx:key="index">
+                <text wx:if="{{item.type === 'heading'}}" class="block mt-[8rpx] text-[28rpx] font-semibold leading-[1.6] text-page-on"><text wx:for="{{item.segments}}" wx:for-item="seg" wx:key="index" class="{{seg.bold ? 'font-semibold' : ''}}">{{seg.text}}</text></text>
+                <view wx:elif="{{item.type === 'bullet'}}" class="flex items-start">
+                  <text class="shrink-0 text-[26rpx] leading-[1.7] text-page-on/40 mr-[8rpx]">·</text>
+                  <text class="flex-1 text-[26rpx] leading-[1.7] text-page-on/70"><text wx:for="{{item.segments}}" wx:for-item="seg" wx:key="index" class="{{seg.bold ? 'font-semibold' : ''}}">{{seg.text}}</text></text>
+                </view>
+                <text wx:else class="block text-[26rpx] leading-[1.7] text-page-on/70"><text wx:for="{{item.segments}}" wx:for-item="seg" wx:key="index" class="{{seg.bold ? 'font-semibold' : ''}}">{{seg.text}}</text></text>
+              </block>
+            </view>
+
+            <text wx:if="{{tip}}" class="text-[22rpx] leading-[1.6] text-page-on/45">{{tip}}</text>
+          </block>
+
+          <!-- 查询中 / 没取到 -->
+          <text wx:else class="text-base leading-[1.6] text-page-on">{{meaning}}</text>
+        </view>
+
+        <!-- 给底部渐变按钮留出滚动空间 -->
+        <view class="h-[220rpx]"></view>
+      </scroll-view>
+
+      <!-- 底部按钮：渐变从透明过渡到页面底色，内容从下面滚过去 -->
+      <view class="absolute left-0 right-0 bottom-0 px-md pt-[48rpx]"
+            style="padding-bottom:calc(24rpx + env(safe-area-inset-bottom));background:linear-gradient(to bottom, transparent, var(--colors-page) 40%)">
+        <view class="h-88 rounded-full flex items-center justify-center text-sm {{!addable ? 'bg-surface-strong text-page-on/50' : (added ? 'bg-accent/20 text-accent' : 'bg-primary text-primary-on')}}"
+              bindtap="onToggleVocab"
+              hover-class="{{!addable || busy ? 'none' : 'active__opacity-60'}}">
+          <ui-icon class="text-[32rpx]" name="{{added ? 'local:favirite-fill' : 'local:favarite-outline'}}" />
+          <text class="ml-sm">{{!addable ? '暂不可加入' : (added ? (busy ? '移除中…' : '从生词本移除') : (busy ? '加入中…' : '加入生词本'))}}</text>
         </view>
       </view>
-      <view wx:if="{{dict.mnemonics.length > 0}}" class="flex flex-col gap-[4rpx]">
-        <text class="text-xs leading-[1.4] text-page-on/50">助记</text>
-        <text wx:for="{{dict.mnemonics}}" wx:key="index" class="text-xs leading-[1.6] text-page-on/75">{{item}}</text>
-      </view>
-      <view wx:if="{{dict.aiDefinition}}" class="flex flex-col gap-[4rpx]">
-        <text class="text-xs leading-[1.4] text-page-on/50">AI 释义</text>
-        <text class="text-xs leading-[1.6] text-page-on/75">{{dict.aiDefinition}}</text>
-      </view>
-    </scroll-view>
-    <text wx:else class="text-base leading-[1.5] text-page-on">{{meaning}}</text>
-    <text wx:if="{{tip}}" class="text-xs leading-[1.5] text-page-on/50">{{tip}}</text>
-    <view class="mt-xs flex gap-sm">
-      <view class="flex-1 h-88 rounded-full flex items-center justify-center text-sm {{(added || !addable) ? 'bg-surface-strong text-page-on/50' : 'bg-primary text-primary-on'}}"
-            bindtap="onAdd">{{added ? '已在生词本' : (!addable ? '暂不可加入' : (adding ? '加入中…' : '加入生词本'))}}</view>
-      <view class="w-[180rpx] h-88 rounded-full bg-surface-strong text-page-on flex items-center justify-center text-sm" bindtap="onClose">关闭</view>
     </view>
   </view>
-</ui-dialog>
+</bottom-sheet>

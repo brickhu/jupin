@@ -7,12 +7,31 @@
 <view class="fixed left-0 top-0 right-0 bottom-0 z-[200]" style="pointer-events:{{entered ? 'auto' : 'none'}}">
   <view class="absolute left-0 top-0 right-0 bottom-0 bs-mask transition-opacity duration-200 ease-out {{entered ? 'opacity-100' : 'opacity-0'}}" bindtap="onMaskTap" catchtouchmove="noop"></view>
 
-  <view class="absolute left-0 right-0 bottom-0 z-[1] max-h-[78vh] box-border flex flex-col bg-page border-surface border-2 border-solid rounded-t-xl  shadow-lg transition-transform duration-[220ms] ease-out {{entered ? 'translate-y-0' : 'translate-y-full'}}" style="{{panelStyle}}{{topStyle}}{{topStyle ? '' : 'max-height:' + maxHeight}}" catchtap="noop"
-        bindtouchstart="onGrabStart" catchtouchmove="onGrabMove" bindtouchend="onGrabEnd" bindtouchcancel="onGrabEnd">
-    <!-- ⭐ 抓手：可触发区域 = 面板顶部整条（不是只有那根灰条），点一下 / 下拉都关 -->
-    <view wx:if="{{grab}}" class="flex-none flex items-center justify-center" style="height:20px" bindtap="onClose">
-      <view class="w-80 h-8 rounded-full bg-surface-strong"></view>
+  <view class="absolute left-0 right-0 bottom-0 z-[1] max-h-[78vh] box-border flex flex-col bg-page border-surface border-2 border-solid rounded-t-xl  shadow-lg transition-transform duration-[220ms] ease-out {{entered ? 'translate-y-0' : 'translate-y-full'}}" style="{{panelStyle}}{{topStyle}}{{topStyle ? '' : 'max-height:' + maxHeight}}" catchtap="noop">
+
+    <!--
+      ⭐ 默认：整块面板都能下拉（用户面板 / 分类面板的老交互）。
+      ⚠️ 面板本身不挂 touch 事件；这一层包住 grab + slot，才挡得住"拖到一半松手"。
+    -->
+    <view wx:if="{{!dragFromGrab}}" class="flex flex-col flex-1 min-h-0"
+          bindtouchstart="onGrabStart" catchtouchmove="onGrabMove" bindtouchend="onGrabEnd" bindtouchcancel="onGrabEnd">
+      <!-- ⭐ 抓手：可触发区域 = 面板顶部整条（不是只有那根灰条），点一下 / 下拉都关 -->
+      <view wx:if="{{grab}}" class="flex-none flex items-center justify-center" style="height:20px" bindtap="onClose">
+        <view class="w-80 h-8 rounded-full bg-surface-strong"></view>
+      </view>
+      <slot />
     </view>
-    <slot />
+
+    <!--
+      ⭐ 只从抓手下拉（词典等长内容）：面板不拦 touchmove，里面的 scroll-view 才能滚。
+      ⚠️ 抓手自己的 tap 与拖动共用同一块区域，onClose 会用 dragMoved 吞掉拖动后的补 tap。
+    -->
+    <block wx:else>
+      <view wx:if="{{grab}}" class="flex-none flex items-center justify-center" style="height:20px" bindtap="onClose"
+            bindtouchstart="onGrabStart" catchtouchmove="onGrabMove" bindtouchend="onGrabEnd" bindtouchcancel="onGrabEnd">
+        <view class="w-80 h-8 rounded-full bg-surface-strong"></view>
+      </view>
+      <slot />
+    </block>
   </view>
 </view>

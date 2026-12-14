@@ -25,4 +25,12 @@ describe('bottom-sheet 拖动样式', () => {
     expect(TS).toContain('dragMoved')
     expect(TS).toContain('if (dragMoved)')
   })
+
+  it('⭐ dragFromGrab：只有抓手挂 touch 事件，内容区可以滚动', () => {
+    expect(TS).toContain('dragFromGrab')
+    expect(WXML).toContain('wx:if="{{!dragFromGrab}}"')
+    expect(WXML).toContain('wx:else')
+    /** 抓手那条自己挂拖动；默认那条把整块包起来 */
+    expect(WXML).toContain('bindtouchstart="onGrabStart"')
+  })
 })

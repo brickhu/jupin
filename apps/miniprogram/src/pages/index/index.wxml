@@ -39,7 +39,7 @@
     <view wx:if="{{canGoRecommended}}" class="text-sm text-accent" bindtap="onGoRecommended">回到推荐</view>
   </view>
 
-  <!-- ⭐ 点词释义：word-sheet 组件自带 dialog / 词典 / 发音 -->
+  <!-- ⭐ 点词释义：word-sheet 组件自带 bottom-sheet / 词典 / 发音 -->
   <word-sheet show="{{wordSheet.visible}}" article-id="{{wordSheet.articleId}}" word="{{wordSheet.text}}"
               index="{{wordSheet.wi}}" bind:close="onWordSheetClose" />
 

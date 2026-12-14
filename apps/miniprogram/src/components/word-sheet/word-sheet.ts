@@ -1,42 +1,60 @@
+import type { DictAudioRefs } from '@jushuo/shared'
+
 import { fetchArticleContent } from '../../lib/content'
 import { lookupWord } from '../../lib/api/dict'
-import { addVocabWord, fetchVocabStatus } from '../../lib/api/client'
+import { addVocabWord, fetchVocabStatus, removeVocabWord } from '../../lib/api/client'
 import { AUTH_RETRY_HINT, ensureAuthed, isAuthed } from '../../lib/auth'
 import { dictAudioSrc, markDictWordKnown } from '../../lib/audio/dict-audio'
 import { speak } from '../../lib/audio/tts'
 import { playAudioUrl, stopAudio } from '../../lib/playback'
-import { overlayHidden, overlayShown } from '../../lib/overlay-pause'
+import {
+  displayWordOf,
+  highlightWordSegments,
+  parseAiDefinition,
+  parseSenses,
+  type AiBlock,
+  type DictSenseRow,
+  type DictToken,
+} from '../../lib/dict-view'
 
 /**
- * ⭐ **点词释义词卡**（长按 / 点词都走它）。
+ * ⭐ **词典查看组件**（长按/点词打开）—— `bottom-sheet` 外壳 + 词典排版。
  *
- * 数据：服务端词典（音标 / 义项 / 例句 / 变体 / 助记 / AI 释义）+ 这句正文的 ipa/tip。
- * ⚠️ 查词走 `lib/api/dict`（服务端），端上不再直连有道。
- * ⚠️ 「加入生词本」要身份：未加入 → `ensureAuthed()` 会把人送去加入页（与收藏同一道门）。
+ * · 外壳：抓手 / 遮罩 / 下拉关闭全部交给 `bottom-sheet`（`drag-from-grab` 让内容可滚）；
+ * · 数据：服务端词典（音标 / 义项 / 变体 / 助记 / 例句 / AI 释义 / 静态发音）；
+ * · 底部按钮：未加入「加入生词本」；已加入「从生词本移除」（图 2 的浅色态）。
+ *
+ * ⚠️ 不再自己调 `overlay-pause`：`bottom-sheet` 的 show 观察者已经统一登记，
+ *    两边都调会把"浮层数"加两次、关的时候恢复不回去。
+ * ⚠️ 例句高亮 / AI 释义分块在 `lib/dict-view.ts`（纯函数、有单测），WXML 只负责画。
  */
 
+interface DictExampleView {
+  en: string
+  zh: string
+  tokens: DictToken[]
+}
+
 interface DictData {
-  usphone: string
-  ukphone: string
-  senses: string[]
-  sents: { en: string; zh: string }[]
-  variants: { name: string; value: string }[]
-  mnemonics: string[]
-  aiDefinition: string
   headword: string
-  audio: { us: { full: string; kind: 'cloud' | 'http' } | null; uk: { full: string; kind: 'cloud' | 'http' } | null }
+  phonetic: { us: string; uk: string }
+  senses: DictSenseRow[]
+  variants: { name: string; value: string }[]
+  examples: DictExampleView[]
+  mnemonics: string[]
+  aiBlocks: AiBlock[]
+  audio: DictAudioRefs
   loaded: boolean
 }
 
 const EMPTY_DICT: DictData = {
-  usphone: '',
-  ukphone: '',
-  senses: [],
-  sents: [],
-  variants: [],
-  mnemonics: [],
-  aiDefinition: '',
   headword: '',
+  phonetic: { us: '', uk: '' },
+  senses: [],
+  variants: [],
+  examples: [],
+  mnemonics: [],
+  aiBlocks: [],
   audio: { us: null, uk: null },
   loaded: false,
 }
@@ -48,155 +66,199 @@ Component({
     word: { type: String, value: '' },
     index: { type: Number, value: -1 },
   },
+
   data: {
-    counted: false,
-    ipa: '',
+    /** 词头（有分拍时是 `sea·shell`） */
+    wordDisplay: '',
+    /** 词典没取到 / 查询中的一句话 */
     meaning: '查询中…',
     tip: '',
     dict: EMPTY_DICT,
-    /** 已在生词本里（服务端状态；拿不到就按"未加入"画） */
+    /** 正在播 / 选中的口音 */
+    accent: 'us' as 'us' | 'uk',
+    accentLabel: '美',
+    /** 已在生词本里（服务端状态；拿不到按未加入画） */
     added: false,
-    /** 能不能加入 —— 只有词典查到了才可加（查不到没有释义可复习） */
+    /** 词典查到了才可加入（查不到没有释义可复习） */
     addable: false,
-    adding: false,
+    /** 加入 / 移除进行中（防连点） */
+    busy: false,
   },
+
   observers: {
     'show, articleId, word, index'(show: boolean) {
       if (!show) {
-        this.data.counted && overlayHidden()
-        this.data.counted = false
+        stopAudio()
         return
-      }
-      if (!this.data.counted) {
-        this.data.counted = true
-        overlayShown()
       }
       void this.load()
     },
   },
+
   lifetimes: {
     detached() {
-      if (this.data.counted) overlayHidden()
-      this.data.counted = false
       stopAudio()
     },
   },
+
   methods: {
     async load() {
-      const clean = this.data.word
-      const articleId = this.data.articleId
+      const word = String(this.data.word || '')
+      const articleId = String(this.data.articleId || '')
       const wi = Number(this.data.index)
-      if (!clean) return
+      if (!word) return
+
       this.setData({
-        ipa: '',
+        wordDisplay: word,
         meaning: '查询中…',
         tip: '',
         dict: EMPTY_DICT,
+        accent: 'us',
+        accentLabel: '美',
         added: false,
         addable: false,
-        adding: false,
+        busy: false,
       })
-      let ipa = ''
-      let tip = ''
+
+      /** ① 这句正文里的分拍 / 发音提示（拿不到不影响查词典） */
+      let syllables: string[] = []
       try {
         const detail = await fetchArticleContent(articleId)
         const w = detail.words?.[wi]
         if (w) {
-          ipa = w.ipa || ''
-          tip = w.tip || ''
+          syllables = Array.isArray(w.syllables) ? w.syllables : []
+          this.setData({ tip: w.tip || '' })
         }
       } catch {
         /* 词表拿不到不影响查词典 */
       }
-      if (!this.data.show || this.data.word !== clean) return
-      this.setData({ ipa, tip })
+      if (!this.data.show || this.data.word !== word) return
 
-      /**
-       * ⚠️ 只在本机已知"已加入"时问状态：未加入时问会吃 403，
-       *    而那是**被动检查**，不该触发"清身份"那条全局处理。
-       */
+      /** ② 服务端词典（本地缓存 → 服务端 → 有道；发音是静态副本） */
+      const { entry, error } = await lookupWord(word)
+      if (!this.data.show || this.data.word !== word) return
+      if (!entry) {
+        this.setData({ meaning: '词典没取到：' + (error || '未知原因'), addable: false })
+        return
+      }
+
+      const head = entry.headword || word
+      /** 有分拍就显示带点的写法；分拍对不上时词典原形更稳（sea·shells vs seashell） */
+      const surface = displayWordOf(word, syllables)
+      this.setData({
+        meaning: entry.senses[0] ?? '',
+        wordDisplay: surface.includes('·') ? surface : displayWordOf(head, syllables),
+        dict: {
+          headword: head,
+          phonetic: { us: entry.usphone, uk: entry.ukphone },
+          senses: parseSenses(entry.senses),
+          variants: entry.variants,
+          examples: entry.sents.map((e) => ({
+            en: e.en,
+            zh: e.zh,
+            tokens: highlightWordSegments(e.en, [word, head]),
+          })),
+          mnemonics: entry.mnemonics,
+          aiBlocks: parseAiDefinition(entry.aiDefinition),
+          audio: entry.audio,
+          loaded: true,
+        },
+        addable: true,
+      })
+
+      /** ③ 已加入状态（只在本机已知"已加入"时问，避免未注册用户吃 403） */
       if (isAuthed()) {
-        void fetchVocabStatus(clean)
+        void fetchVocabStatus(word)
           .then((s) => {
-            if (this.data.show && this.data.word === clean) this.setData({ added: s.added })
+            if (this.data.show && this.data.word === word) this.setData({ added: s.added })
           })
           .catch(() => {
             /* 状态拿不到不影响查词；点按钮时会再走一次身份检查 */
           })
       }
+    },
 
-      const { entry, error } = await lookupWord(clean)
-      if (!this.data.show || this.data.word !== clean) return
-      if (!entry) {
-        this.setData({ meaning: '词典没取到：' + (error || '未知原因') })
-        return
-      }
-      this.setData({
-        meaning: entry.senses[0] ?? '',
-        addable: true,
-        ipa: this.data.ipa || (entry.usphone ? '/' + entry.usphone + '/' : ''),
-        dict: {
-          usphone: entry.usphone,
-          ukphone: entry.ukphone,
-          senses: entry.senses,
-          sents: entry.sents,
-          variants: entry.variants,
-          mnemonics: entry.mnemonics,
-          aiDefinition: entry.aiDefinition,
-          headword: entry.headword,
-          audio: entry.audio,
-          loaded: true,
+    /** 口音选择：美音 / 英音（按钮只播当前选择） */
+    onAccent() {
+      wx.showActionSheet({
+        itemList: ['美音', '英音'],
+        success: (res) => {
+          const accent = res.tapIndex === 1 ? 'uk' : 'us'
+          this.setData({ accent, accentLabel: accent === 'uk' ? '英' : '美' })
+        },
+        fail: () => {
+          /* 取消选择不做事 */
         },
       })
     },
 
-    /** ⭐ 加入生词本（未加入先去加入页；已加入则该按钮不可点） */
-    async onAdd() {
+    /** 播当前口音：静态副本优先，回退有道直连，最后微信 TTS */
+    async onSpeak() {
       const word = String(this.data.word || '')
-      if (!word || !this.data.addable || this.data.added || this.data.adding) return
+      if (!word) return
+      stopAudio()
+      const accent = this.data.accent
+      const src = await dictAudioSrc(
+        word,
+        accent === 'uk' ? 2 : 1,
+        this.data.dict.audio?.[accent],
+      )
+      try {
+        if (src) {
+          await playAudioUrl(src, '词典发音', () => {})
+          markDictWordKnown(word)
+          return
+        }
+      } catch {
+        /* 静态副本 / 直连都不行 ⇒ TTS */
+      }
+      const file = await speak(word)
+      if (file) await playAudioUrl(file, '插件发音', () => {})
+    },
+
+    /**
+     * 加入 / 移除生词本（同一个按钮的两种状态）。
+     *
+     * ⚠️ 未加入 → 先过身份门禁；已加入 → 直接移除（可再点回来，不需要二次确认）。
+     * ⚠️ 移除失败要把状态翻回去 —— 本页的真相是服务端那一份。
+     */
+    async onToggleVocab() {
+      const word = String(this.data.word || '')
+      if (!word || !this.data.addable || this.data.busy) return
       const auth = await ensureAuthed()
       if (auth === 'unknown') {
         wx.showToast({ title: AUTH_RETRY_HINT, icon: 'none', duration: 2000 })
         return
       }
       if (auth !== 'joined') return
-      this.setData({ adding: true })
+
+      const wasAdded = this.data.added
+      this.setData({ busy: true })
       try {
-        const res = await addVocabWord(word)
-        this.setData({ added: true })
-        wx.showToast({ title: res.added ? '已加入生词本' : '已在生词本里', icon: 'none' })
+        if (wasAdded) {
+          await removeVocabWord(word)
+          this.setData({ added: false })
+          wx.showToast({ title: '已从生词本移除', icon: 'none' })
+        } else {
+          const res = await addVocabWord(word)
+          this.setData({ added: true })
+          wx.showToast({ title: res.added ? '已加入生词本' : '已在生词本里', icon: 'none' })
+        }
       } catch (err) {
+        this.setData({ added: wasAdded })
         wx.showToast({
-          title: (err as Error).message || '加入失败，再试一次',
+          title: (err as Error).message || (wasAdded ? '移除失败，再试一次' : '加入失败，再试一次'),
           icon: 'none',
           duration: 2000,
         })
       } finally {
-        this.setData({ adding: false })
+        this.setData({ busy: false })
       }
     },
 
     onClose() {
-      this.triggerEvent('close')
-    },
-
-    async onSpeak() {
-      const word = String(this.data.word || '')
-      if (!word) return
       stopAudio()
-      /** ⭐ 优先我们自己的静态副本，其次有道直连 */
-      const url = await dictAudioSrc(word, 1, this.data.dict.audio?.us)
-      try {
-        if (url) {
-          await playAudioUrl(url, '词典发音', () => {})
-          markDictWordKnown(word)
-          return
-        }
-      } catch {
-        /* fall through */
-      }
-      const src = await speak(word)
-      if (src) await playAudioUrl(src, '插件发音', () => {})
+      this.triggerEvent('close')
     },
   },
 })
