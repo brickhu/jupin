@@ -40,9 +40,9 @@
         </view>
       </view>
 
-      <!-- 圆形渐变遮罩：中心=页面底色（词块看不到）→ 边缘透明（词块显出来） -->
+      <!-- 圆形渐变遮罩：显式 24vh 半径，中心页面底色 → 22% 起开始柔化到 100% 透明（拉长渐变幅度） -->
       <view class="absolute top-0 right-0 bottom-0 left-0 pointer-events-none"
-            style="background:radial-gradient(circle at 50% 50%, var(--colors-page) 0%, var(--colors-page) 36%, transparent 78%)"></view>
+            style="background:radial-gradient(circle 24vh at 50% 50%, var(--colors-page) 0%, var(--colors-page) 22%, color-mix(in srgb, var(--colors-page) 84%, transparent) 36%, color-mix(in srgb, var(--colors-page) 68%, transparent) 50%, color-mix(in srgb, var(--colors-page) 48%, transparent) 64%, color-mix(in srgb, var(--colors-page) 28%, transparent) 78%, color-mix(in srgb, var(--colors-page) 12%, transparent) 90%, transparent 100%)"></view>
       </view>
 
       <!-- 前景：数量 + 灰色 label + 按钮，与背景同在一个容器里；数值顶部留 12vh -->
