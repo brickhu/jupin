@@ -172,6 +172,8 @@ export function createFlame3DScene(canvas: any, gl: any, width: number, height: 
     if (exit >= 1) { renderer.clear(); return }
     camera.zoom = 1 - exit
     camera.updateProjectionMatrix()
+    /** 退场不只是缩：同时整体变暗到 0，火是「熄灭」而不是突然被裁走 */
+    const fade = 1 - exit
 
     /** 内芯先亮，外焰 300ms 后展开到 1060ms 完全落定；单调不超调，所以外焰 bbox 从不超过 65% */
     const innerScale = t <= 0 ? 0 : smoothstep(0, 0.32, t)
@@ -180,16 +182,16 @@ export function createFlame3DScene(canvas: any, gl: any, width: number, height: 
 
     if (outerScale > 0) {
       /** cap x 的幅度：这里只做横向抖动，不动高度 */
-      deform(outer, t, outerScale, outerScale * flickX, smoothstep(0.3, 0.44, t))
+      deform(outer, t, outerScale, outerScale * flickX, smoothstep(0.3, 0.44, t) * fade)
     } else {
       for (const mesh of outer.meshes) mesh.visible = false
     }
     if (outerScale > 0) for (const mesh of outer.meshes) mesh.visible = true
-    if (innerScale > 0) deform(inner, t, innerScale, innerScale * (1 + 0.035 * Math.sin(2 * Math.PI * 1.3 * t + 2)), 1)
+    if (innerScale > 0) deform(inner, t, innerScale, innerScale * (1 + 0.035 * Math.sin(2 * Math.PI * 1.3 * t + 2)), fade)
     else for (const mesh of inner.meshes) mesh.visible = false
     if (innerScale > 0) for (const mesh of inner.meshes) mesh.visible = true
     if (innerScale > 0.6) {
-      deform(highlight, t, innerScale, innerScale, 0.62 + 0.16 * Math.sin(2 * Math.PI * 1.7 * t))
+      deform(highlight, t, innerScale, innerScale, (0.62 + 0.16 * Math.sin(2 * Math.PI * 1.7 * t)) * fade)
       for (const mesh of highlight.meshes) mesh.visible = true
     } else for (const mesh of highlight.meshes) mesh.visible = false
 
@@ -202,7 +204,7 @@ export function createFlame3DScene(canvas: any, gl: any, width: number, height: 
       mesh.visible = true
       mesh.position.set((x - BOUNDS.cx) * S, (BOUNDS.cy - y) * S, 1)
       mesh.scale.setScalar((0.16 + (i % 4) * 0.035) * (1 - p * 0.5) * S)
-      mat.opacity = clamp01(p * 5) * (1 - p) * 0.8
+      mat.opacity = clamp01(p * 5) * (1 - p) * 0.8 * fade
     }
 
     renderer.render(scene, camera)

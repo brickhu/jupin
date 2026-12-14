@@ -95,6 +95,8 @@ Component({
      * 到 SCENE_EXIT_MS 后再换 scene（新场景从 t=0 进场）。
      */
     exit: { type: Boolean, value: false },
+    /** 步骤起点（ms）：flow-modal showStep 的时间；动画时钟从这里起算（初帧就带已经过去的初始化毫秒） */
+    startAnchor: { type: Number, value: 0 },
   },
 
   data: {
@@ -227,7 +229,8 @@ Component({
       if (!p.scene && !this.applyScene()) return
       if (p.running) return
       p.running = true
-      p.startAt = Date.now()
+      const anchor = Number(this.data.startAnchor)
+      p.startAt = anchor > 0 ? anchor : Date.now()
       p.exitAt = 0
       p.lastFrameAt = 0
       const seq = ++p.startSeq
@@ -235,8 +238,6 @@ Component({
         clearTimeout(p.frameWatchdog)
         p.frameWatchdog = null
       }
-      /** flow-modal 的按钮从真实的开播时刻起等 durationMs（不是从 showStep 就开始等） */
-      if (replayCues) this.triggerEvent('started', { scene: this.data.scene })
       if (replayCues) p.played = []
       /** ⭐ 音效和动画共用这个时钟：at<=0 的先响，其余在帧循环里跨过 at 时响 */
       const cues = p.scene?.sounds ?? []

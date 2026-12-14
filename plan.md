@@ -27,6 +27,19 @@
 
 ## 在做
 
+- [ ] **B209** **flow-modal 衔接加速：去掉 280ms 首帧空等；按钮固定时钟；最后一步也退场**
+  （用户 2026-12-15：排名 3D 在文字显示 1 秒后才出现，等太久；希望 火焰点燃→确认→熄灭→饼干放大→确认→缩小…→排名图标缩小消失；
+   背景正常过渡不管图标节奏；按钮出现时间固定）
+  · flow-modal 打开不再滑入：show 时加 `transition-none`，只有收起保留 280ms transition；3D 的
+    `ENTER_SETTLE_MS` / `startAfterEnter` / `enterTimer` 全删，init 完立即 start。
+  · `showStep` 记 `stepStartedAt`，经 `start-anchor` 传给 scene3d-stage + canvas-stage，起播 `startAt` 用它；
+    按钮从 showStep 固定等 max(durationMs,200ms)（扣掉 setData 回调已过毫秒），删除 started 事件重排、
+    waitingStart / onStageStarted / bind:started。
+  · last step 点确认也先 setData(exiting:true) → 240ms 后 done（保持 exiting 直到父级收起）；
+    非 last 仍退场后 showStep。背景 420ms 过渡不动。flame 退场在 zoom 外乘 (1-exit) 透明度 → “熄灭”。
+  **做完的标志**：devtools 初启与切步文字/图标同帧出现，不断档；按钮时刻固定在 showStep + durationMs；
+  最后一步也会缩没再收口；typecheck / test / build / check:docs 绿。
+
 - [ ] **B170** **金句分享卡：自绘分享菜单 + 首页 / 详情页共用一套函数**
   （用户 2026-12-14：① 截屏拦截不做了；② 点分享按钮弹两项「转发金句给好友 / 生成金句分享卡」；
   ③ 卡片参考战绩卡，但不含用户信息与分数，小程序码指向当前句；④ 两页共享同一套逻辑和函数）

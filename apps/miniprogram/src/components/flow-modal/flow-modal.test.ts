@@ -224,8 +224,8 @@ describe('flow-modal 组件源码守门', () => {
   })
 
   it('⭐ trophy / cookie / flame 走同一个 WebGL 3D 舞台；run/exit 跟着弹层', () => {
-    expect(WXML).toContain(`<scene3d-stage wx:if="{{show && (current.scene === 'trophy' || current.scene === 'cookie' || current.scene === 'flame')}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" bind:started="onStageStarted" />`)
-    expect(WXML).toContain('<canvas-stage wx:elif="{{show}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" bind:started="onStageStarted" />')
+    expect(WXML).toContain(`<scene3d-stage wx:if="{{show && (current.scene === 'trophy' || current.scene === 'cookie' || current.scene === 'flame')}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" start-anchor="{{stepStartedAt}}" />`)
+    expect(WXML).toContain('<canvas-stage wx:elif="{{show}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" start-anchor="{{stepStartedAt}}" />')
     expect(JSON_SRC.usingComponents).toMatchObject({
       'canvas-stage': '/components/canvas-stage/canvas-stage',
       'scene3d-stage': '/components/scene3d-stage/scene3d-stage',
@@ -239,10 +239,11 @@ describe('flow-modal 组件源码守门', () => {
     expect(TS).toContain('Math.max(MIN_CONFIRM_DELAY_MS, view.durationMs)')
     expect(TS).toContain('view.durationMs')
     expect(TS).toContain('setData({ showConfirm: true })')
-    expect(WXML).toContain('bind:started="onStageStarted"')
-    expect(TS).toContain('onStageStarted')
-    expect(TS).toContain('waitingStart')
-    expect(TS).toContain('this.data.current.durationMs')
+    expect(WXML).toContain('start-anchor="{{stepStartedAt}}"')
+    expect(TS).not.toContain('onStageStarted')
+    expect(TS).not.toContain('waitingStart')
+    expect(TS).toContain('stepStartedAt')
+    expect(TS).toContain('Date.now() - startedAt')
     expect(WXML).toContain("{{showConfirm ? 'opacity-100' : 'opacity-0 pointer-events-none'}}")
     expect(TS).toContain('if (!this.data.showConfirm || this.data.exiting) return')
   })
@@ -259,13 +260,15 @@ describe('flow-modal 组件源码守门', () => {
     expect(TS).not.toContain('callback(')
   })
 
-  it('⭐⭐ 切步两段动画：先退场（exiting）再换步，最后一步直接 done', () => {
+  it('⭐⭐ 切步两段动画：先退场（exiting）再换步；最后一步也先退场再 done', () => {
     expect(TS).toContain('SCENE_EXIT_MS')
     expect(TS).toContain('this.setData({ showConfirm: false, exiting: true })')
     expect(TS).toContain('p.exitTimer = setTimeout')
     /** 退场期间按钮不吃点击，避免连点跳两步 */
     expect(TS).toContain('if (!this.data.showConfirm || this.data.exiting) return')
     expect(WXML).toContain('exit="{{exiting}}"')
+    /** 最后一步也走 p.exitTimer：done 必须排在退场定时器之后 */
+    expect(TS.indexOf("this.triggerEvent('done')")).toBeGreaterThan(TS.indexOf('p.exitTimer = setTimeout'))
   })
 
   it('切步 / 关闭时清定时器，并用代次让上一步的回调作废', () => {

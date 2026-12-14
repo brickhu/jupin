@@ -18,9 +18,6 @@ import { createFlame3DScene, type Flame3DScene } from './flame3d-model'
 
 let uidSeq = 0
 
-/** flow-modal 从底部滑入的时长（WXML 的 duration-[280ms]）；首次出场等它到位再开 rAF，饼干才不会先在页面底部闪一下 */
-const ENTER_SETTLE_MS = 280
-
 type Scene3DView = Trophy3DScene | Cookie3DScene | Flame3DScene
 
 interface Internals {
@@ -43,8 +40,6 @@ interface Internals {
   /** 每次 start 的代次 */
   startSeq: number
   frameWatchdog: ReturnType<typeof setTimeout> | null
-  enterTimer: ReturnType<typeof setTimeout> | null
-  entered: boolean
   /** 退场起点（0 = 不在退场）；用 WebGL 相机 zoom 缩到中心 */
   exitAt: number
 }
@@ -65,8 +60,6 @@ const priv = (ctx: unknown): Internals => {
   if (p.lastFrameAt === undefined) p.lastFrameAt = 0
   if (p.startSeq === undefined) p.startSeq = 0
   if (p.frameWatchdog === undefined) p.frameWatchdog = null
-  if (p.enterTimer === undefined) p.enterTimer = null
-  if (p.entered === undefined) p.entered = false
   if (p.exitAt === undefined) p.exitAt = 0
   return p
 }
@@ -77,6 +70,8 @@ Component({
     run: { type: Boolean, value: false },
     /** flow-modal 切步退场弹 true；240ms 内 WebGL 相机 zoom 1→0，把整幅画面缩到中心消失 */
     exit: { type: Boolean, value: false },
+    /** 步骤起点（ms）：showStep 的 Date.now()。动画直接从这个时刻起算，不再等 280ms 入场 */
+    startAnchor: { type: Number, value: 0 },
     /** 只影响 dpr 上限：flow-modal 的大画布用 2，ui-kit 的静态小预览用 3 */
     bleed: { type: Boolean, value: true },
     /** 要画的 3D 场景名（trophy / cookie / flame） */
@@ -87,7 +82,7 @@ Component({
 
   observers: {
     run(v: boolean) {
-      if (v) this.startAfterEnter()
+      if (v) this.start()
       else this.stop()
     },
     /** cookie → trophy 的同一个舞台实例里换场景：旧视图丢掉，在同一 WebGL 上下文上重建 */
@@ -172,7 +167,7 @@ Component({
             p.height = height
             p.dpr = dpr
             if (!this.applyView()) return
-            if (this.data.run) this.startAfterEnter()
+            if (this.data.run) this.start()
             else this.drawSettled()
           } catch (e) {
             this.setData({ err: 'WebGL 绘制初始化失败' })
@@ -208,18 +203,6 @@ Component({
       }
     },
 
-    /** 首次播：等 flow-modal 280ms 滑入完成再开 rAF（否则饼干会在屏幕底部闪一下才到中间放大） */
-    startAfterEnter(): void {
-      const p = priv(this)
-      if (!p.view) return
-      if (p.entered) { this.start(); return }
-      if (p.enterTimer) clearTimeout(p.enterTimer)
-      p.enterTimer = setTimeout(() => {
-        p.enterTimer = null
-        if (this.data.run) this.start()
-      }, ENTER_SETTLE_MS)
-    },
-
     /** 同一舞台实例切 3D 场景（cookie ↔ trophy）：停旧循环、丢掉旧视图，上下文留着给新视图 */
     rebuildScene(): void {
       const p = priv(this)
@@ -232,21 +215,19 @@ Component({
       else this.drawSettled()
     },
 
-    /** 从 t=0 开始；`replayCues=false` 是首帧看门狗重拉时用 —— 音效别再响一遍 */
+    /** 从步骤起点开始；`replayCues=false` 是首帧看门狗重拉时用 —— 音效别再响一遍 */
     start(replayCues = true): void {
       const p = priv(this)
       if (!p.canvas || !p.view || p.running) return
       p.running = true
-      p.entered = true
-      p.startAt = Date.now()
+      const anchor = Number(this.data.startAnchor)
+      p.startAt = anchor > 0 ? anchor : Date.now()
       p.lastFrameAt = 0
       const seq = ++p.startSeq
       if (p.frameWatchdog) {
         clearTimeout(p.frameWatchdog)
         p.frameWatchdog = null
       }
-      /** flow-modal 从这里起等 durationMs 才让确认按钮出现（3D 的入场等待 / init 延时都要算进去） */
-      if (replayCues) this.triggerEvent('started', { scene: this.data.scene })
       const cues = canvasSceneOf(this.data.scene)?.sounds ?? []
       if (replayCues) {
         p.played = []
@@ -299,10 +280,6 @@ Component({
       const p = priv(this)
       p.running = false
       p.startSeq++
-      if (p.enterTimer) {
-        clearTimeout(p.enterTimer)
-        p.enterTimer = null
-      }
       if (p.frameWatchdog) {
         clearTimeout(p.frameWatchdog)
         p.frameWatchdog = null

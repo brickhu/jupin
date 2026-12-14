@@ -11,11 +11,11 @@
  *
  * 交互：
  *   · 每一步有自己的配色 / 背景图；**s1 → s2 是过渡**（底色、字色 420ms，背景图交叉淡入淡出）
- *   · 确认按钮从 canvas `started` 事件起等**场景时长**（`durationMs`）才淡入 ——「图先出现、按钮后出现」
- *   · 最后一步点确认后 emit('done')；被中断（切后台 / 跳走 / 销毁）emit('interrupt')
+ *   · 确认按钮固定等**场景时长**（`durationMs`）才淡入（从 showStep 的步骤起点计时；不随舞台 init 漂移）
+ *   · 最后一步点确认也要先退场 240ms 再 emit('done')；被中断 emit('interrupt')
  *   · 每一步点确认都 emit('confirm', { key, index, last })
  *
- * ⚠️ 组件**必须常驻**（页面不要 `wx:if`）：它是靠 `show` 做 280ms 出场/收起的，
+ * ⚠️ 组件**必须常驻**（页面不要 `wx:if`）：它是靠 `show` 做即时出现 / 280ms 收起的，
  *    摘掉节点就没有收起动画，也拿不到 interrupt。
  * ⚠️ 不用 `virtualHost`：根节点就是 fixed，没有排版需要；默认宿主最稳。
  */
@@ -45,8 +45,6 @@ interface Internals {
   stepSeq: number
   /** steps 的必填项告警只在每次打开时报一次，别在每帧 setData 里刷屏 */
   warned: boolean
-  /** 已显示新步骤、但还没收到 canvas 的 started 事件（收到后从那一刻起重新计按钮等待） */
-  waitingStart: boolean
 }
 
 const priv = (ctx: unknown): Internals => {
@@ -57,7 +55,6 @@ const priv = (ctx: unknown): Internals => {
   if (p.exitTimer === undefined) p.exitTimer = null
   if (p.stepSeq === undefined) p.stepSeq = 0
   if (p.warned === undefined) p.warned = false
-  if (p.waitingStart === undefined) p.waitingStart = false
   return p
 }
 
@@ -74,6 +71,8 @@ Component({
     /** 左上步骤条与胶囊按钮的同一水平线（px，来自系统实时胶囊位置） */
     headerTop: 0,
     headerH: 32,
+    /** 步骤起点（ms）：传给舞台做动画时钟，让开场动画在 showStep 当下就起算，不等 280ms 入场 */
+    stepStartedAt: 0,
     /** 场景时长跑完才为 true ⇒ 确认按钮淡入（见 WXML 的 opacity 条件类） */
     showConfirm: false,
     /** 切步退场中：canvas 先把当前场景淡出/缩小，到点才换 scene */
@@ -125,11 +124,10 @@ Component({
   methods: {
     /**
      * 切到某一步：
-     *   ① 收起按钮（场景从头播，按钮也要重新等）
-     *   ② 背景图按 planBgLayers 加一层 / 淡出旧层
-     *   ③ 先等 canvas 的 `started` 事件（含 3D 的 280ms 入场等待、组件 init 延迟），从真的开播时刻起
-     *      再等场景时长（durationMs）放确认按钮 —— 「canvas 出场动画完成后立即显示」；
-     *      这个初始定时只是 canvas 初始化失败时的兜底。等 THEME_MS 后摘掉淡出的背景层
+     *   ① 收起按钮，记下步骤起点 stepStartedAt；背景图按 planBgLayers 加一层 / 淡出旧层（420ms）
+     *   ② 按钮从步骤起点固定等场景时长（durationMs）后出现，不随舞台初始化时刻漂移；
+     *      舞台用同一个 stepStartedAt 做动画时钟 ⇒ 文字 / 背景 / 图标 / 按钮同一条时间线
+     *   ③ 等 THEME_MS 后摘掉淡出的背景层
      * ⚠️ canvas 的「从头播」由 canvas-stage 的 scene 观察者负责，这里只切 current.scene。
      */
     showStep(index: number, steps: FlowStep[]): void {
@@ -138,13 +136,14 @@ Component({
       const p = priv(this)
       this.clearTimers()
       const seq = ++p.stepSeq
-      p.waitingStart = true
+      const startedAt = Date.now()
       const plan = planBgLayers(this.data.bgLayers, view.theme.image, 'bg' + ++p.bgSeq)
       this.setData(
         {
           index,
           total: list.length,
           current: view,
+          stepStartedAt: startedAt,
           showConfirm: false,
           bgLayers: plan.layers,
         },
@@ -158,15 +157,15 @@ Component({
             })
           }
           /**
-           * ⭐ 按钮统一等 canvas 播完；场景没有动画（durationMs=0）时也至少等 200ms。
-           *    两个流程（语音提测 / 生词复习）共用这个下限，见 MIN_CONFIRM_DELAY_MS。
+           * ⭐ 按钮时间固定 = 步骤起点 + max(durationMs, 200ms)；不从 started / 初始化时刻重排。
+           *    扣掉 setData 回调已经走过的毫秒，保证各步的步点一致。
            */
+          const delay = Math.max(0, Math.max(MIN_CONFIRM_DELAY_MS, view.durationMs) - (Date.now() - startedAt))
           p.confirmTimer = setTimeout(() => {
             p.confirmTimer = null
-            p.waitingStart = false
             if (seq !== p.stepSeq) return
             this.setData({ showConfirm: true })
-          }, Math.max(MIN_CONFIRM_DELAY_MS, view.durationMs))
+          }, delay)
           p.pruneTimer = setTimeout(() => {
             p.pruneTimer = null
             if (seq !== p.stepSeq) return
@@ -176,33 +175,8 @@ Component({
       )
     },
 
-    /**
-     * canvas 真的开始播了：从现在起等场景的完整 durationMs 再显示按钮。
-     * 3D 首次出场要等 flow-modal 280ms 滑入 + WebGL 初始化；只按 showStep 的时间算会早 280ms+。
-     */
-    onStageStarted(e: WechatMiniprogram.CustomEvent): void {
-      const p = priv(this)
-      if (!p.waitingStart || !this.data.show || this.data.exiting) return
-      const detail = (e?.detail ?? {}) as { scene?: unknown }
-      const scene = String(detail.scene ?? '')
-      if (scene && scene !== this.data.current.scene) return
-      p.waitingStart = false
-      if (p.confirmTimer) {
-        clearTimeout(p.confirmTimer)
-        p.confirmTimer = null
-      }
-      const seq = p.stepSeq
-      if (this.data.showConfirm) this.setData({ showConfirm: false })
-      p.confirmTimer = setTimeout(() => {
-        p.confirmTimer = null
-        if (seq !== p.stepSeq) return
-        this.setData({ showConfirm: true })
-      }, Math.max(MIN_CONFIRM_DELAY_MS, this.data.current.durationMs))
-    },
-
     clearTimers(): void {
       const p = priv(this)
-      p.waitingStart = false
       if (p.confirmTimer) {
         clearTimeout(p.confirmTimer)
         p.confirmTimer = null
@@ -252,20 +226,22 @@ Component({
         index,
         last,
       })
-      if (last) {
-        this.triggerEvent('done')
-        return
-      }
       /**
-       * ⭐ 切步 = 同一个 canvas 上两段动画：
-       *   ① 先让 canvas 把当前场景淡出/缩小（SCENE_EXIT_MS）；
-       *   ② 退场结束再换步，新场景从 t=0 进场（按钮等它的 durationMs）。
+       * ⭐ 切步 / 收口 = 同一个 canvas 上两段动画：
+       *   ① 先让当前场景离场（SCENE_EXIT_MS；3D 用 camera.zoom 缩到中心，flame 同时变暗熄灭）；
+       *   ② 非最后一步：退场结束再换成下一步（新场景从同一步骤时钟进场，背景 420ms 过渡独立走）；
+       *      最后一步：退场结束才 emit done，让排名 / 连战图标也有「缩小消失」的收尾。
        */
       const p = priv(this)
       this.setData({ showConfirm: false, exiting: true })
       p.exitTimer = setTimeout(() => {
         p.exitTimer = null
         if (!this.data.show) return
+        if (last) {
+          /** 保持 exiting=true，等父级 show=false 把整层收走；别在退场终点把图标弹回来 */
+          this.triggerEvent('done')
+          return
+        }
         this.setData({ exiting: false })
         this.showStep(index + 1, steps)
       }, SCENE_EXIT_MS)
