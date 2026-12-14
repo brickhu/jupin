@@ -32,9 +32,11 @@ describe('sentence-item', () => {
     expect(ITEM_WXML).toContain("variant === 'red'")
     expect(ITEM_WXML).toContain("variant === 'yellow'")
     expect(ITEM_WXML).toContain("variant === 'green'")
-    expect(ITEM_WXML).toContain('text-score-bad')
-    expect(ITEM_WXML).toContain('text-score-low')
-    expect(ITEM_WXML).toContain('text-score-high')
+    expect(ITEM_WXML).toContain('border-b-score-bad')
+    expect(ITEM_WXML).toContain('border-b-score-low')
+    expect(ITEM_WXML).toContain('border-b-score-high')
+    expect(ITEM_WXML).toContain('border-b-dotted')
+    expect(ITEM_WXML).not.toContain('text-score-')
   })
 
   it('⭐ 点击/长按是两个独立开关，detail 都带 index + text', () => {

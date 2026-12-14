@@ -17,7 +17,7 @@ export interface ColoredWord {
   /** 稳定的 key（同一个词可能出现多次，不能用 text 当 key） */
   i: number
   text: string
-  /** 'text-score-high' / 'text-score-low' / 'text-score-bad' / ''（空 = 继承 currentColor，不上色） */
+  /** score 四档的 key：'text-score-high' / 'low' / 'bad' / ''（空 = normal，不标记） */
   cls: string
   /**
    * ⭐ 这个词的音标（⭐ 可选 ✓ —— 由调用方补进来，见 reading.ts 的说明 ✓）
@@ -57,7 +57,7 @@ export function renderWordColors(
     const lvl = w ? scoreLevelOf(w.score) : ''
     /**
      * 颜色语义：high=绿，normal=无色，low=黄，bad=红。
-     * 颜色全部来自 uno.config 的 theme.colors.score（score.bad/low/high）；
+     * 颜色全部来自 uno.config 的 theme.colors.score（score.bad/low/high），现在只用于点状下划线；
      * ok 不上色，继承 currentColor（就是 score.normal 的 page-on）。
      * ⚠️ 红不是“分数低一点”，而是“基本没读对”；黄才是“部分音错”。
      */
