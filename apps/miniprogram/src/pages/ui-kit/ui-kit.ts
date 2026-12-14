@@ -117,7 +117,7 @@ function rankSteps(rank: number, participantCount: number): FlowStep[] {
   return step ? [step] : []
 }
 
-/** 奖杯候选版：文案完全同源，只换 trophy 场景 / 深梅主题 */
+/** 奖杯候选版：文案完全同源，只换 trophy 场景 / 深红主题 */
 function trophySteps(rank: number, participantCount: number): FlowStep[] {
   const step = trophyFlowStep(rank, participantCount)
   return step ? [step] : []
@@ -175,7 +175,7 @@ Page({
     themeFg: '',
     /** ⭐ 排名动画的夜赛底色（与 flow-modal 步骤 theme 同源）—— 只用于静态预览的衬底 */
     rankBg: RANK_BG,
-    /** ⭐ 奖杯候选版的深梅底色（也用于静态预览衬底） */
+    /** ⭐ 奖杯候选版的深红底色（也用于静态预览衬底） */
     trophyBg: TROPHY_BG,
 
     /**

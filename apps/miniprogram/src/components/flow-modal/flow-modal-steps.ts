@@ -236,7 +236,7 @@ export function rankFlowStep(rank: unknown, participantCount: unknown): FlowStep
 
 /**
  * 排名提示 · **奖杯候选版**（2026-12-14）：文案与 `rankFlowStep` 完全同源，
- * 只换成 `trophy` 场景与深梅 / 暖白主题。当前只在 ui-kit 展示，业务流程仍用 rank。
+ * 只换成 `trophy` 场景与深红 / 暖白主题。当前只在 ui-kit 展示，业务流程仍用 rank。
  */
 export function trophyFlowStep(rank: unknown, participantCount: unknown): FlowStep | null {
   const msg = rankMessageOf(rank, participantCount)

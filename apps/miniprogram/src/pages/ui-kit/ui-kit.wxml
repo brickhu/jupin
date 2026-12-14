@@ -220,7 +220,7 @@
     <view class="text-32rpx text-page-on/75 mb-xs">排名提示 · 奖杯候选（2D 透视 · 待验收）</view>
     <view class="text-22rpx text-page-on/50 leading-[1.55]">
       外形与视角直接按参考图逐像素描摹（矢量轮廓含把手洞）；归并 5 个平涂色、去掉碎阴影 / 碎高光与底座上方的大高光，轮廓经更强的高斯平滑 + RDP + Chaikin 两轮角切磨圆，不转正、无渐变。
-      0.55s 从中心放大落定，之后上下飘动；两侧星星分时出现并循环闪烁。深梅 #2B142C + 暖白 #FFF3D8。
+      0.55s 从中心放大落定，之后上下飘动；两侧星星分时出现并循环闪烁。奖杯和星星整体 0.8 缩，底部黑色椭圆柔边投影随飘动变大变小、变深变浅。深红 #4A1017 + 暖白 #FFF3D8。
       <text class="block mt-xs">原赛车版仍保留；奖杯版目前只在本页展示。</text>
     </view>
     <view class="flex flex-wrap gap-sm mt-[24rpx]">

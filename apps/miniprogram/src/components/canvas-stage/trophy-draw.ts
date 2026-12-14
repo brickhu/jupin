@@ -14,7 +14,8 @@
  *   · 0.55s 起 原地上下飘动（±1.7 逻辑单位 / 1.6s 周期），不再改变大小 / 斜角
  *   · 两侧 6 颗星星 / 圆点从 0.32s 起错峰出现，之后缩放 + 透明度循环闪烁
  *
- * 画布透明：只画奖杯和星星，底色由 flow-modal 的 theme（TROPHY_BG）给。
+ * 画布透明：只画奖杯、星星和底部阴影，底色由 flow-modal 的 theme（TROPHY_BG，深红）给。
+ * 底部椭圆投影是唯一允许的柔边：用径向透明渐变画黑色椭圆，随奖杯飘动改变大小 / 深浅 / 位置。
  * 本文件不碰任何 `wx.*` / 组件 API，浏览器 / vitest 可共用同一份纯绘制函数。
  */
 import { backOut, clamp01, smoothstep } from './math'
@@ -22,8 +23,8 @@ import { TROPHY_SHAPES, TROPHY_SILHOUETTE, type TrophyLoop } from './trophy-shap
 
 type Ctx = WechatMiniprogram.CanvasRenderingContext.CanvasRenderingContext2D
 
-/** 奖杯主题：深梅底 + 暖白字（金色在深梅上最跳） */
-export const TROPHY_BG = '#2B142C'
+/** 奖杯主题：深红底 + 暖白字（金色在深红上更跳，2026-12-15 用户定） */
+export const TROPHY_BG = '#4A1017'
 export const TROPHY_FG = '#FFF3D8'
 /** 场景总时长（ms）：0.55s 放大完，之后持续飘动 / 闪烁；按钮等到整段落定再出现 */
 export const TROPHY_DURATION_MS = 1400
@@ -32,8 +33,8 @@ export const TROPHY_SETTLED_MS = 700
 
 /** 参考图的斜侧透视角度（弧度；描摹时已把整座奖杯按它反向转回，渲染时再转回去） */
 export const TROPHY_TILT = 0.32
-/** 描摹坐标已经按参考图缩放；这里是最终在 100×100 里的整体大小 */
-export const TROPHY_ART_SCALE = 1
+/** 描摹坐标已经按参考图缩放；奖杯与周围星星一起缩到 0.8 */
+export const TROPHY_ART_SCALE = 0.8
 
 export const TROPHY_TIMING = {
   /** 从中心放大到落定的时长（秒） */
@@ -43,6 +44,15 @@ export const TROPHY_TIMING = {
   floatPeriod: 1.6,
   /** 飘动从 0 渐起，不从 0 突然有速度 */
   floatRamp: 0.25,
+} as const
+
+/** 奖杯下方（画布下部）的黑色椭圆投影：落定后、未飘动时的基准几何 */
+export const TROPHY_SHADOW = {
+  x: 47.8,
+  y: 82.6,
+  rx: 15.5,
+  ry: 3.3,
+  alpha: 0.55,
 } as const
 
 /** 星空用色：来自描摹时的金 / 奶白平涂色板 */
@@ -91,6 +101,33 @@ export interface TrophySpark {
   /** 从入场算起第几秒冒出来 */
   appearAt: number
   rotation: number
+}
+
+export interface TrophyShadow {
+  x: number
+  y: number
+  rx: number
+  ry: number
+  /** 渐变中心的不透明度（0–1） */
+  alpha: number
+}
+
+/**
+ * 奖杯下方椭圆投影在某一时刻的几何（纯函数）。
+ * 与奖杯的「缩放出场 + 上下飘」同步：出场时由小到大、由淡到深；
+ * 飘低（bob 正值）时更大更深，飘高（bob 负值）时更小更浅，并跟着轻微上下移动。
+ */
+export function trophyShadowAt(t: number): TrophyShadow {
+  const motion = trophyMotionAt(t)
+  const presence = clamp01(motion.scale / TROPHY_ART_SCALE)
+  const lift = motion.bob / TROPHY_TIMING.floatAmp
+  return {
+    x: TROPHY_SHADOW.x,
+    y: TROPHY_SHADOW.y + motion.bob * 0.45,
+    rx: TROPHY_SHADOW.rx * presence * (1 + lift * 0.08),
+    ry: TROPHY_SHADOW.ry * presence * (1 + lift * 0.12),
+    alpha: TROPHY_SHADOW.alpha * presence * (1 + lift * 0.18),
+  }
 }
 
 /**
@@ -179,8 +216,29 @@ function traceLoops(ctx: Ctx, loops: TrophyLoop[]): void {
 }
 
 /**
+ * 底部椭圆投影：把单位圆按 (rx, ry) 缩放成椭圆，再铺径向透明渐变做柔边。
+ * 这是全场唯一的渐变（只属于投影本身）；奖杯和星星仍是硬边平涂。
+ */
+function drawTrophyShadow(ctx: Ctx, time: number): void {
+  const shadow = trophyShadowAt(time)
+  if (shadow.alpha <= 0 || shadow.rx <= 0 || shadow.ry <= 0) return
+  ctx.save()
+  ctx.translate(shadow.x, shadow.y)
+  ctx.scale(shadow.rx, shadow.ry)
+  const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
+  gradient.addColorStop(0, `rgba(0, 0, 0, ${shadow.alpha.toFixed(3)})`)
+  gradient.addColorStop(0.55, `rgba(0, 0, 0, ${(shadow.alpha * 0.55).toFixed(3)})`)
+  gradient.addColorStop(1, 'rgba(0, 0, 0, 0)')
+  ctx.fillStyle = gradient
+  ctx.beginPath()
+  ctx.arc(0, 0, 1, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
+}
+
+/**
  * 奖杯本体：**逐块描摹的平涂色**（局部坐标，尚未乘动画的缩放 / 摆动）。
- * 先铺 7 色剪影的底色，再依次叠上其余 6 类色块（main 类就是剪影底色，可跳过）。
+ * 先铺 5 色剪影的底色，再依次叠上其余 4 类色块（main 类就是剪影底色，可跳过）。
  * 同一色块的多个环（含反向的洞）放在一条 path 里，用 Canvas 默认的 nonzero 填充自动挖洞。
  */
 function drawTrophyLocal(ctx: Ctx, fade: number): void {
@@ -218,6 +276,9 @@ export function drawTrophy(
   ctx.scale(u, u)
   ctx.globalAlpha = fade
 
+  /** 画布下部的椭圆投影：先画在奖杯后面；它随奖杯的缩放 / 上下飘同步变化 */
+  drawTrophyShadow(ctx, time)
+
   /** 从画面正中心放大；描摹坐标反转过 TILT，这里再转回原图的斜侧角度 */
   ctx.save()
   ctx.translate(50, 50 + motion.bob)
@@ -228,7 +289,11 @@ export function drawTrophy(
   drawTrophyLocal(ctx, 1)
   ctx.restore()
 
-  /** 两边的星星 / 圆点：按参考图的屏幕位置，不跟奖杯旋转；分时出现后循环闪烁 */
+  /** 两边的星星 / 圆点也按 0.8 缩，和奖杯一起向中心收；不跟奖杯旋转，分时出现后循环闪烁 */
+  ctx.save()
+  ctx.translate(50, 50)
+  ctx.scale(TROPHY_ART_SCALE, TROPHY_ART_SCALE)
+  ctx.translate(-50, -50)
   for (const spark of trophySparksAt(time)) {
     if (spark.alpha <= 0 || spark.radius <= 0) continue
     ctx.save()
@@ -244,6 +309,7 @@ export function drawTrophy(
     }
     ctx.restore()
   }
+  ctx.restore()
 
   ctx.restore()
 }

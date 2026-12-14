@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import {
   TROPHY_ART_SCALE,
   TROPHY_BG,
+  TROPHY_SHADOW,
   TROPHY_DURATION_MS,
   TROPHY_FG,
   TROPHY_SETTLED_MS,
@@ -12,6 +13,7 @@ import {
   TROPHY_TIMING,
   TROPHY_TILT,
   trophyMotionAt,
+  trophyShadowAt,
   trophySparksAt,
 } from './trophy-draw'
 import { TROPHY_SHAPES, TROPHY_SILHOUETTE } from './trophy-shapes'
@@ -43,12 +45,12 @@ describe('trophy 场景注册与画风', () => {
     expect(SCENES).toContain('trophy: TROPHY')
   })
 
-  it('⭐ 平涂火焰 / 饼干色系 + 深梅主题；无渐变高光，canvas 不铺背景', () => {
-    expect(TROPHY_BG).toBe('#2B142C')
+  it('⭐ 深红主题 + 平涂奖杯；只有底部投影用径向柔边，canvas 不铺背景', () => {
+    expect(TROPHY_BG).toBe('#4A1017')
     expect(TROPHY_FG).toBe('#FFF3D8')
     expect(SRC).not.toContain('createLinearGradient')
-    expect(SRC).not.toContain('createRadialGradient')
-    expect(SRC).not.toContain('rgba(')
+    expect(SRC.match(/createRadialGradient/g)).toHaveLength(1)
+    expect(SRC).toContain('drawTrophyShadow')
     expect(SRC).not.toContain('shadowBlur')
     expect(SRC).not.toContain('wx.')
     expect(SRC).not.toContain('Component(')
@@ -131,5 +133,27 @@ describe('trophy 动画：中心放大 → 上下飘 → 星星闪烁', () => {
     )
     expect(new Set(leftBig.map((s) => s.radius.toFixed(2))).size).toBeGreaterThan(2)
     expect(new Set(leftBig.map((s) => s.alpha.toFixed(2))).size).toBeGreaterThan(1)
+  })
+
+  it('⭐ 0.8 缩放 + 底部椭圆柔边投影：随奖杯飘低变大变深、飘高变小变浅', () => {
+    expect(TROPHY_ART_SCALE).toBeCloseTo(0.8, 6)
+    /** 星星绘制也用同一个 0.8 缩放包起来（与奖杯一起向中心收） */
+    expect(SRC).toContain('ctx.scale(TROPHY_ART_SCALE, TROPHY_ART_SCALE)')
+    const start = trophyShadowAt(0)
+    const rest = trophyShadowAt(TROPHY_TIMING.popEnd)
+    const low = trophyShadowAt(0.9)
+    const high = trophyShadowAt(1.6)
+    /** 投影在画布下部、是横向拉长的椭圆；出场时先小 / 淡 */
+    expect(rest.x).toBe(TROPHY_SHADOW.x)
+    expect(rest.y).toBeGreaterThan(78)
+    expect(rest.y).toBeLessThan(90)
+    expect(rest.rx).toBeGreaterThan(rest.ry * 2)
+    expect(start.alpha).toBeLessThan(rest.alpha * 0.3)
+    /** 奖杯飘低（bob 正）时投影跟着下移、变大、变深；飘高时反过来 */
+    expect(low.y).toBeGreaterThan(high.y)
+    expect(low.rx).toBeGreaterThan(high.rx)
+    expect(low.ry).toBeGreaterThan(high.ry)
+    expect(low.alpha).toBeGreaterThan(high.alpha)
+    expect(SRC).toContain('drawTrophyShadow(ctx, time)')
   })
 })

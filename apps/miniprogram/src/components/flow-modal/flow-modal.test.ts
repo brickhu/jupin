@@ -135,14 +135,14 @@ describe('rankFlowStep —— 排名提示的文案 / 主题 / 场景', () => {
 })
 
 describe('trophyFlowStep —— 奖杯候选版复用同一排名口径', () => {
-  it('⭐ 文案 / key 与 rank 完全同源，只换 trophy 场景与深梅主题', () => {
+  it('⭐ 文案 / key 与 rank 完全同源，只换 trophy 场景与深红主题', () => {
     const rank = rankFlowStep(3, 20)
     const trophy = trophyFlowStep(3, 20)
     expect(trophy).toEqual({
       key: 'rank',
       title: rank?.title,
       content: rank?.content,
-      theme: { bg: '#2B142C', fg: '#FFF3D8' },
+      theme: { bg: '#4A1017', fg: '#FFF3D8' },
       scene: 'trophy',
     })
     expect(trophyFlowStep(1, 1)?.content).toBe('你是第一个参与者，位列最后，继续加油！')
