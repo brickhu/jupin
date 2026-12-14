@@ -1,10 +1,11 @@
 /**
- * ⭐ **Canvas 场景注册表** —— 一段代码 = 一个场景：绘制函数 + 音效 + 时长，全在这里。
+ * ⭐ **Canvas 场景注册表** —— 一段代码 = 一个场景：绘制函数 + 音效 + 时长（+ 可选的静态落定时刻），全在这里。
  *
  * 步骤只写 `scene: 'flame'`：
- *   · 绘制：`draw(ctx, w, h, t, bodyBox)`（纯函数，见 flame-draw.ts / cookie-draw.ts）
+ *   · 绘制：`draw(ctx, w, h, t, bodyBox)`（纯函数，见 flame-draw.ts / cookie-draw.ts / rank-draw.ts）
  *   · 音效：`sounds: [{ at, src }]`（at 从入场算起；由 canvas 组件在自己的 rAF 时钟上触发）
  *   · 时长：`durationMs`（flow-modal 用它决定确认按钮等多久）
+ *   · 落定帧：`settledMs`（可选；静态预览取哪一刻，不传用 math.ts 的 SETTLED_T）
  *
  * ⚠️ 为什么是「场景名 + 注册表」而不是直接传函数：
  *    steps / 组件 props 都走 WXML 数据层（JSON 序列化），函数会被**静默丢掉**；
@@ -13,6 +14,7 @@
  */
 import { drawCookie } from './cookie-draw'
 import { drawFlame } from './flame-draw'
+import { RANK_DURATION_MS, RANK_SETTLED_MS, drawRank } from './rank-draw'
 
 type Ctx = WechatMiniprogram.CanvasRenderingContext.CanvasRenderingContext2D
 
@@ -22,6 +24,11 @@ export const SCENE_EXIT_MS = 240
 export interface CanvasScene {
   /** 入场动画时长（ms）：确认按钮等这么久才淡入 */
   durationMs: number
+  /**
+   * 静态帧（`run=false` / 弹层关闭时）取动画的哪个时刻（ms）。
+   * 不传 = `SETTLED_T`（1.4s）。排名场景的成形在 2.3s，要单独指定，否则静态预览停在返程中间。
+   */
+  settledMs?: number
   /** 卡点音效（at 从入场算起，组件在自己的动画时钟上触发） */
   sounds: Array<{ at: number; src: string }>
   /**
@@ -45,9 +52,21 @@ const COOKIE: CanvasScene = {
   draw: drawCookie,
 }
 
+/**
+ * 排名提示 · 夜场冲刺：三车冲刺出画 → 返回中心 → 一前一后并行摆动；没有音效。
+ * 首轮 2.6s 后按钮出现，摆动继续；静态帧取 2.3s（第一轮交错成形的时刻）。
+ */
+const RANK: CanvasScene = {
+  durationMs: RANK_DURATION_MS,
+  settledMs: RANK_SETTLED_MS,
+  sounds: [],
+  draw: drawRank,
+}
+
 export const CANVAS_SCENES: Record<string, CanvasScene> = {
   flame: FLAME,
   cookie: COOKIE,
+  rank: RANK,
 }
 
 /** 场景名 → 场景；空名 / 拼错返回 undefined（调用方负责降级 / 告警） */

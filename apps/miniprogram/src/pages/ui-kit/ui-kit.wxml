@@ -192,10 +192,34 @@
   </view>
 
   <!--
+    ⭐ 排名提示 · 夜场冲刺（先在这里验收动画，尚未接入语音确认流程）
+    三种文案都走 flow-modal-steps 的 rankFlowStep；主题与场景同源（RANK_BG / rank 场景）。
+  -->
+  <view class="card p-[24rpx] mb-lg">
+    <view class="text-32rpx text-page-on/75 mb-xs">排名提示 · 夜场冲刺（待验收）</view>
+    <view class="text-22rpx text-page-on/50 leading-[1.55]">
+      红黄蓝三车：左缘冲刺出右 → 从右返回中心 → 一前一后并行摆动。湿赛道带起水花；夜赛深蓝 #0D1B2A + 暖白 #F7F4EA。
+      <text class="block mt-xs">现在只在本页展示，还没有接进语音确认的业务流程。</text>
+    </view>
+    <view class="flex flex-wrap gap-sm mt-[24rpx]">
+      <ui-button size="md" roundness="full" data-case="rankBeat" bind:press="onOpenFlow">排名 · 超越读友</ui-button>
+      <ui-button variant="outline" size="md" roundness="full" data-case="rankFirst" bind:press="onOpenFlow">排名 · 首个参与者</ui-button>
+      <ui-button variant="ghost" size="md" roundness="full" data-case="rankLast" bind:press="onOpenFlow">排名 · 暂列最后</ui-button>
+      <ui-button variant="outline" size="md" roundness="full" data-case="cookieRank" bind:press="onOpenFlow">饼干 → 排名（主题过渡）</ui-button>
+    </view>
+    <view class="text-22rpx text-page-on/50 mt-[24rpx] leading-[1.55]">
+      场景：左上先冲入的蓝车 → 黄车 → 红车；按钮等 2.6s 的整段动画播完才淡入。
+      三车分三线，落定后仍会继续交错并行（不是静止图）。
+    </view>
+  </view>
+
+  <!--
     ⭐ Canvas 静态预览：不经过 flow-modal，直接画一帧落定图（compact 画布）。
     这里能出来、弹层里出不来 ⇒ 问题在原生 canvas 与弹层的位移/层级，不在绘制代码。
+    ⚠️ 弹层打开时必须摘掉这两个原生 canvas：否则预览的火焰会透过弹层浮在按钮上
+        （原生 canvas 在同层渲染下仍会盖住普通节点；这是展示页自己的预览，不是弹层的层）。
   -->
-  <view class="card p-[24rpx] mb-lg flex flex-col items-center">
+  <view wx:if="{{!flowShow}}" class="card p-[24rpx] mb-lg flex flex-col items-center">
     <view class="text-28rpx text-page-on/65 mb-xs">Canvas 静态预览（不进弹层）</view>
     <view class="text-22rpx text-page-on/50 mb-[16rpx] text-center leading-[1.5]">
       只画一帧落定画面；用来区分「canvas 本身」与「弹层里的原生组件」
@@ -203,13 +227,17 @@
     <view class="w-[320rpx] h-[320rpx]">
       <canvas-stage run="{{false}}" bleed="{{false}}" body-ratio="{{1}}" scene="flame" />
     </view>
+    <view class="text-24rpx text-page-on/50 mt-[24rpx] mb-xs">排名：落定帧（2.3s）</view>
+    <view class="w-[320rpx] h-[320rpx]" style="background:{{rankBg}}">
+      <canvas-stage run="{{false}}" bleed="{{false}}" scene="rank" />
+    </view>
   </view>
 
   <!--
-    ⭐ 演示用的**那一个** flow-modal：三个按钮共用，换的只是 steps。
+    ⭐ 演示用的**那一个** flow-modal：多个按钮共用，换的只是 steps。
     ⚠️ 必须常驻（不要 wx:if）：它靠 show 做出场/收起，摘掉节点就没有收起动画、也收不到 interrupt。
   -->
-  <flow-modal show="{{flowShow}}" steps="{{flowSteps}}"
+  <flow-modal id="flow-demo" show="{{flowShow}}" steps="{{flowSteps}}"
               bind:confirm="onFlowConfirm" bind:done="onFlowDone" bind:interrupt="onFlowInterrupt" />
 
 </view>

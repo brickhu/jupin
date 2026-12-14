@@ -14,6 +14,7 @@ import {
   normalizeFlowStep,
   planBgLayers,
   pruneBgLayers,
+  rankFlowStep,
   type FlowBgLayer,
 } from './flow-modal-steps'
 
@@ -81,6 +82,54 @@ describe('cookieFlowStep —— 饼干到账的唯一步骤形状', () => {
     expect(step.theme).toEqual({ bg: '#FFF189', fg: '#000000' })
     expect(step.scene).toBe('cookie')
     expect(step.content).toContain('补充能量')
+  })
+})
+
+describe('rankFlowStep —— 排名提示的文案 / 主题 / 场景', () => {
+  it('⭐ 普通过线：标题「位列第 N」；百分比复用 beatenPercentOf 的下取整', () => {
+    expect(rankFlowStep(3, 20)).toEqual({
+      key: 'rank',
+      title: '位列第3',
+      content: '你已经超越了85%的读友',
+      theme: { bg: '#0D1B2A', fg: '#F7F4EA' },
+      scene: 'rank',
+    })
+    /** 2 / 3 ⇒ 33%，与 👍 点评同一个口径（不四舍五入成 34%） */
+    expect(rankFlowStep(2, 3)?.content).toBe('你已经超越了33%的读友')
+    expect(rankFlowStep(1, 5)?.content).toBe('你已经超越了80%的读友')
+  })
+
+  it('⭐ 只有自己：第一个参与者，也是最后一名，鼓励再来', () => {
+    const step = rankFlowStep(1, 1)
+    expect(step?.title).toBe('位列第1')
+    expect(step?.content).toBe('你是第一个参与者，位列最后，继续加油！')
+  })
+
+  it('多人的最后一名：不写「超越 0%」，只鼓励', () => {
+    const step = rankFlowStep(5, 5)
+    expect(step?.title).toBe('位列第5')
+    expect(step?.content).toBe('位列最后，继续加油！')
+  })
+
+  it('⭐ 名次 / 人数不可信 ⇒ null（不造这一步、不编 0%）', () => {
+    for (const [rank, total] of [
+      [0, 5],
+      [6, 5],
+      [1, 0],
+      [1.5, 5],
+      [null, 5],
+      [undefined, undefined],
+      ['', 5],
+      [NaN, 5],
+    ] as Array<[unknown, unknown]>) {
+      expect(rankFlowStep(rank, total)).toBeNull()
+    }
+  })
+
+  it('归一化后沿用 rank 场景的 2.6s，确认按钮会等完动画', () => {
+    const step = rankFlowStep(3, 20)
+    expect(step).not.toBeNull()
+    expect(normalizeFlowStep(step).durationMs).toBe(2600)
   })
 })
 

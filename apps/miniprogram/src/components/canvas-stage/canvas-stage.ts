@@ -274,7 +274,9 @@ Component({
       if (!p.ctx) return
       try {
         p.ctx.clearRect(0, 0, p.w, p.h)
-        p.scene?.draw(p.ctx, p.w, p.h, SETTLED_T, p.bodyBox, 1)
+        /** 场景可指定自己的落定帧时刻（如排名：2.3s 才成形）；默认沿用 SETTLED_T */
+        const settled = (p.scene?.settledMs ?? SETTLED_T * 1000) / 1000
+        p.scene?.draw(p.ctx, p.w, p.h, settled, p.bodyBox, 1)
       } catch (e) {
         console.warn('[canvas-stage] 静态帧绘制异常：' + String(e))
       }

@@ -15,7 +15,8 @@ import { themeFromHash } from '@jushuo/shared'
 
 import { navPadTop } from '../../lib/nav'
 import { COLOR_TOKENS } from './color-tokens'
-import type { FlowStep } from '../../components/flow-modal/flow-modal-steps'
+import { RANK_BG } from '../../components/canvas-stage/rank-draw'
+import { rankFlowStep, type FlowStep } from '../../components/flow-modal/flow-modal-steps'
 
 const VARIANTS = ['fill', 'outline', 'ghost', 'glass'] as const
 
@@ -109,13 +110,30 @@ function cookieStep(): FlowStep {
   }
 }
 
-/** 三种演示形态：两步（主题过渡）/ 只看火焰 / 单步（验证最后一步的 done） */
+/** 排名提示演示：直接走业务 helper，文案 / 主题 / 场景与将来接入流程时完全同一份 */
+function rankSteps(rank: number, participantCount: number): FlowStep[] {
+  const step = rankFlowStep(rank, participantCount)
+  return step ? [step] : []
+}
+
+/**
+ * 演示形态：两步（主题过渡）/ 只看火焰 / 只看饼干 / 排名三种文案 / 饼干 → 排名。
+ * 排名单独展示是为了验收动画；接进语音确认流程是 plan B179，不在本轮。
+ */
 function flowCase(key: string): FlowStep[] {
   switch (key) {
     case 'flame':
       return [flameStep()]
     case 'cookie':
       return [cookieStep()]
+    case 'rankBeat':
+      return rankSteps(3, 20)
+    case 'rankFirst':
+      return rankSteps(1, 1)
+    case 'rankLast':
+      return rankSteps(5, 5)
+    case 'cookieRank':
+      return [cookieStep()].concat(rankSteps(3, 20))
     default:
       return [flameStep(), cookieStep()]
   }
@@ -144,6 +162,8 @@ Page({
      */
     themeBg: '',
     themeFg: '',
+    /** ⭐ 排名动画的夜赛底色（与 flow-modal 步骤 theme 同源）—— 只用于静态预览的衬底 */
+    rankBg: RANK_BG,
 
     /**
      * ⭐ ui-dialog 演示用的四个属性 —— **全部由页面持有**（受控）。

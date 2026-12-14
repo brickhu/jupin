@@ -22,6 +22,8 @@
  */
 
 import { canvasSceneOf } from '../canvas-stage/scenes'
+import { RANK_BG, RANK_FG } from '../canvas-stage/rank-draw'
+import { beatenPercentOf } from '../../lib/check-tip'
 
 export interface FlowStepTheme {
   /** 页面底色（CSS 颜色，可含 var()） */
@@ -195,5 +197,38 @@ export function cookieFlowStep(earned: number): FlowStep {
     /** ⭐ 饼干整屏浅黄底黑字；场景：弹出 + 碎屑 + 220ms 的落桌声，时长 780ms */
     theme: { bg: '#FFF189', fg: '#000000' },
     scene: 'cookie',
+  }
+}
+
+/**
+ * ⭐ **排名提示那一步**（语音确认流程用；本轮先在 ui-kit 验收动画，业务流程见 plan B179）。
+ *
+ * 标题固定「位列第 N」；内容只看三件事：
+ *   · 只有自己（1 / 1）⇒「你是第一个参与者，位列最后，继续加油！」
+ *   · 多人的最后一名 ⇒「位列最后，继续加油！」
+ *   · 其余 ⇒「你已经超越了 N% 的读友」（`beatenPercentOf` 同一套下取整口径）
+ *
+ * ⚠️ 名次 / 人数拿不到、不是整数、名次 > 人数 ⇒ 返回 null：**不造这一步、不写 0%**
+ *    （服务端排名的可信值还没到 / 老响应没带时，调用方直接不 push）。
+ * ⚠️ 配色不是另编的：`RANK_BG` / `RANK_FG` 就是 `drawRank` 夜场画面的底色与暖白。
+ */
+export function rankFlowStep(rank: unknown, participantCount: unknown): FlowStep | null {
+  const r = Number(rank)
+  const n = Number(participantCount)
+  if (!Number.isInteger(r) || !Number.isInteger(n) || r < 1 || n < 1 || r > n) return null
+  const pct = beatenPercentOf(r, n)
+  if (pct === null) return null
+
+  let content = '你已经超越了' + pct + '%的读友'
+  if (n === 1) content = '你是第一个参与者，位列最后，继续加油！'
+  else if (r === n) content = '位列最后，继续加油！'
+
+  return {
+    key: 'rank',
+    title: '位列第' + r,
+    content,
+    /** 夜赛深蓝 + 暖白：与 rank 动画同一套主题 */
+    theme: { bg: RANK_BG, fg: RANK_FG },
+    scene: 'rank',
   }
 }

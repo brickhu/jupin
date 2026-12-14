@@ -73,6 +73,14 @@ describe('Canvas 场景注册表', () => {
     expect(typeof scene?.draw).toBe('function')
   })
 
+  it('⭐ rank：2.6s 冲程 / 2.3s 静态落定帧 / 不放音效', () => {
+    const scene = canvasSceneOf('rank')
+    expect(scene?.durationMs).toBe(2600)
+    expect(scene?.settledMs).toBe(2300)
+    expect(scene?.sounds).toEqual([])
+    expect(typeof scene?.draw).toBe('function')
+  })
+
   it('⭐ 饼干落桌声真实存在，且播放器预热名单里有它（否则第一次会晚半拍）', () => {
     expect(existsSync(fileURLToPath(new URL('../../assets/cookie-land.wav', import.meta.url)))).toBe(
       true,
@@ -146,6 +154,9 @@ describe('canvas-stage 源码守门', () => {
     expect(TS).toContain('cancelAnimationFrame')
     expect(TS).toContain('if (this.data.run && p.scene) this.start()')
     expect(TS).toContain('this.drawSettled()')
+    /** 静态预览用场景自己的落定时刻（rank=2.3s），不再被全局 SETTLED_T=1.4s 卡在动画中段 */
+    expect(TS).toContain('p.scene?.settledMs')
+    expect(TS).toContain('SETTLED_T * 1000')
   })
 
   it('⭐ 场景 = 一段代码：组件只按 scene 取 draw/sounds，切场景从头播', () => {
@@ -213,12 +224,23 @@ describe('flow-modal 只认 canvas 场景', () => {
 })
 
 describe('ui-kit 里的 Canvas 入口', () => {
-  it('⭐ 静态预览 + 三种场景演示（两步 / 火焰 / 饼干）', () => {
+  it('⭐ 静态预览 + 场景演示（两步 / 火焰 / 饼干 / 排名三种文案 + 主题过渡）', () => {
     expect(KIT_JSON.usingComponents['canvas-stage']).toBe('/components/canvas-stage/canvas-stage')
     expect(KIT_WXML).toContain('<canvas-stage run="{{false}}" bleed="{{false}}" body-ratio="{{1}}" scene="flame" />')
     for (const c of ['two', 'flame', 'cookie']) {
       expect(KIT_WXML, c).toContain(`data-case="${c}"`)
     }
+    for (const c of ['rankBeat', 'rankFirst', 'rankLast', 'cookieRank']) {
+      expect(KIT_WXML, c).toContain(`data-case="${c}"`)
+      expect(KIT_TS, c).toContain(`case '${c}':`)
+    }
+    expect(KIT_WXML).toContain('scene="rank"')
+    expect(KIT_TS).toContain('rankSteps(3, 20)')
+    expect(KIT_TS).toContain('rankSteps(1, 1)')
+    expect(KIT_TS).toContain('rankSteps(5, 5)')
+    expect(KIT_TS).toContain('rankFlowStep(rank, participantCount)')
+    /** 弹层打开时摘掉展示页的静态预览 canvas：原生 canvas 会浮在弹层按钮上 */
+    expect(KIT_WXML).toContain('wx:if="{{!flowShow}}"')
     expect(KIT_TS).toContain("scene: 'flame'")
     expect(KIT_TS).toContain("scene: 'cookie'")
   })
