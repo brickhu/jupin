@@ -35,6 +35,8 @@ import { quoteCardModelOf } from './share-quote'
 
 /** 封面加载失败时的默认图（与战绩卡同一张，包内 assets） */
 const DEFAULT_COVER = '/assets/share-card-default.jpg'
+/** 卡片右上角的麦克风（包内 PNG：canvas 不能解 SVG，图标字体也进不了画布） */
+const MIC = '/assets/share-thumb-mic.png'
 
 let sharing = false
 
@@ -82,15 +84,16 @@ export async function shareQuoteCard(src: QuoteShareSource): Promise<void> {
       draw: async (canvas) => {
         const node = canvas as unknown as ShareCanvasNode
         const ctx = node.getContext('2d')
-        const [qr, cover] = await Promise.all([
+        const [qr, cover, mic] = await Promise.all([
           loadShareCanvasImage(node, qrFile, 4000),
           /** 封面最多等 4s：拿不到就用包内默认图，别让整张卡一直等 */
           loadShareCanvasImage(node, model.coverUrl || DEFAULT_COVER, 4000),
+          loadShareCanvasImage(node, MIC, 2000),
         ])
         /** ⚠️ 码没加载出来就不要导出：那会发出一张写着「小程序码」的空框 */
         if (!qr) throw new Error('小程序码图片没加载出来，请重试')
         ctx.setTransform(SHARE_CARD_SCALE, 0, 0, SHARE_CARD_SCALE, 0, 0)
-        drawQuoteCard(ctx, model, { qr, cover })
+        drawQuoteCard(ctx, model, { qr, cover, mic })
       },
       fallbackFile: async (base64) => writeQuoteCardFile(articleId, base64),
     })

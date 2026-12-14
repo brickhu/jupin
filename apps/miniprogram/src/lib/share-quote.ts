@@ -1,19 +1,17 @@
 /**
  * ⭐⭐ **金句分享卡的数据模型**（prd §7.11b）。
  *
- * 只做**纯映射**：句子正文 / 译文 / 封面 ⇒ 画布要的字与色。
+ * 只做**纯映射**：句子正文 / 译文 / 封面 + 分享时间 ⇒ 画布要的字与色。
  * 与战绩卡（`share-card.ts`）的区别：**不含用户信息与分数**，也没有逐词分值色。
  * 画（canvas）在 `share-card-canvas.ts` 的 `drawQuoteCard`，取数在 `share-quote-run.ts`。
  */
-import { BRAND } from '@jushuo/shared'
+import { APP_TZ_OFFSET_MINUTES, BRAND } from '@jushuo/shared'
 
 import { SHARE_CARD_BG, SHARE_CARD_FG } from './share-card'
 
 export interface QuoteCardModel {
-  /** 顶部左侧：品牌名（唯一来源 `BRAND.name`） */
-  brand: string
-  /** 顶部右侧：定位（唯一来源 `BRAND.tagline`） */
-  kicker: string
+  /** 顶部分享时间：`N年N月N日 NN:NN`（应用时区，见 `shareTimeTextOf`） */
+  timeText: string
   /** 原文（已折叠空白） */
   text: string
   /** 译文（空 = 不画这一行） */
@@ -32,13 +30,42 @@ export interface QuoteCardInput {
   text: string
   translation?: string | null
   coverUrl?: string | null
+  /** 分享时刻（默认现在）；测试可注入 */
+  now?: Date
+}
+
+function pad2(n: number): string {
+  return n < 10 ? '0' + n : String(n)
+}
+
+/**
+ * 分享时间文案：`2026年12月14日 18:02`。
+ *
+ * ⚠️ 用**应用时区**换算（与「今天算哪一天」同一套偏移），不用手机本地时区：
+ *    卡片是要发出去的，同一个时刻在任何设备上必须显示成同一个时间。
+ */
+export function shareTimeTextOf(
+  now: Date = new Date(),
+  offsetMinutes: number = APP_TZ_OFFSET_MINUTES,
+): string {
+  const shifted = new Date(now.getTime() + offsetMinutes * 60_000)
+  return (
+    shifted.getUTCFullYear() +
+    '年' +
+    (shifted.getUTCMonth() + 1) +
+    '月' +
+    shifted.getUTCDate() +
+    '日 ' +
+    pad2(shifted.getUTCHours()) +
+    ':' +
+    pad2(shifted.getUTCMinutes())
+  )
 }
 
 /** 句子 ⇒ 金句卡模型（纯函数） */
 export function quoteCardModelOf(input: QuoteCardInput): QuoteCardModel {
   return {
-    brand: BRAND.name,
-    kicker: BRAND.tagline,
+    timeText: shareTimeTextOf(input.now),
     text: String(input.text ?? '').replace(/\s+/g, ' ').trim(),
     translation: String(input.translation ?? '').replace(/\s+/g, ' ').trim(),
     bg: SHARE_CARD_BG,

@@ -503,12 +503,13 @@ export function drawShareCard(
  * 去掉用户信息（头像 / 昵称 / 声波）与分数，也**不画逐词点状下划线**：
  * 那是"评分"的视觉语言，金句卡没有分。
  *
- * 版面：顶部一行品牌（左）+ 定位（右）→ 原文 → 译文 → 底部三行文案 + 右下小程序码。
+ * 版面：顶部**分享时间**（左）+ 麦克风图标（右）→ 原文 → 译文 →
+ *       底部三行文案 + 右下小程序码。
  */
 export function drawQuoteCard(
   ctx: ShareCanvasContext,
   model: QuoteCardModel,
-  images: { qr: ShareCanvasImage | null; cover: ShareCanvasImage | null },
+  images: { qr: ShareCanvasImage | null; cover: ShareCanvasImage | null; mic: ShareCanvasImage | null },
 ): void {
   const W = SHARE_CARD_W
   const H = SHARE_CARD_H
@@ -519,17 +520,20 @@ export function drawQuoteCard(
   ctx.fillRect(0, 0, W, H)
   drawCover(ctx, images.cover)
 
-  /** 顶部：品牌（左）/ 定位（右）—— 都是 50% 以下的小字，不抢正文 */
+  /**
+   * 顶部：左 = 分享时间（`N年N月N日 NN:NN`），右 = 麦克风图标。
+   * 都是 50% 的弱信息，不抢正文。
+   */
   setFont(ctx, FOOTER_FONT, FONT_FAMILY)
   ctx.fillStyle = model.fg
   ctx.textAlign = 'left'
   ctx.textBaseline = 'top'
   ctx.globalAlpha = 0.5
-  ctx.fillText(model.brand, PAD, PAD)
-  if (model.kicker) {
-    ctx.textAlign = 'right'
-    ctx.globalAlpha = 0.35
-    ctx.fillText(model.kicker, W - PAD, PAD)
+  ctx.fillText(model.timeText, PAD, PAD)
+  if (images.mic) {
+    /** 图标与时间那行**视觉居中**：36 的图标盒子中心 = 文字行中心（PAD + 10） */
+    const MIC_SIZE = 36
+    ctx.drawImage(images.mic, W - PAD - MIC_SIZE, PAD + 10 - MIC_SIZE / 2, MIC_SIZE, MIC_SIZE)
   }
   ctx.globalAlpha = 1
 

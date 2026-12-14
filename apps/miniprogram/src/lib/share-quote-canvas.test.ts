@@ -55,8 +55,7 @@ function fakeCtx() {
 }
 
 const MODEL: QuoteCardModel = {
-  brand: '句拼',
-  kicker: '英文金句朗读比拼',
+  timeText: '2026年12月14日 18:02',
   text: 'A pessimist sees difficulty in every opportunity.',
   translation: '悲观的人在每一个机会里看到困难。',
   bg: '#F1F1F1',
@@ -67,37 +66,41 @@ const MODEL: QuoteCardModel = {
 }
 
 const QR = { width: 430, height: 430, src: 'qr.png', onload: null, onerror: null }
+const MIC = { width: 128, height: 128, src: 'mic.png', onload: null, onerror: null }
 
 describe('drawQuoteCard', () => {
   it('⭐ 原文逐词画出来（折行），译文与三行底注都在', () => {
     const { ctx, texts } = fakeCtx()
-    drawQuoteCard(ctx, MODEL, { qr: QR as never, cover: null })
+    drawQuoteCard(ctx, MODEL, { qr: QR as never, cover: null, mic: MIC as never })
     const all = texts.map((t) => t.text)
     for (const word of ['A', 'pessimist', 'sees', 'difficulty', 'in', 'every', 'opportunity.']) {
       expect(all).toContain(word)
     }
     expect(all).toContain('悲观的人在每一个机会里看到困难。')
     for (const line of MODEL.footer) expect(all).toContain(line)
-    expect(all).toContain('句拼')
+    expect(all).toContain('2026年12月14日 18:02')
   })
 
   it('⭐ 不画逐词点状下划线（那是评分的语言，金句卡没有分）', () => {
     const { ctx, dots } = fakeCtx()
-    drawQuoteCard(ctx, MODEL, { qr: QR as never, cover: null })
+    drawQuoteCard(ctx, MODEL, { qr: QR as never, cover: null, mic: MIC as never })
     expect(dots).toEqual([])
   })
 
-  it('⭐ 小程序码画在右下角（与战绩卡同一个位置）', () => {
+  it('⭐ 右上角是麦克风图标，右下角是小程序码（与战绩卡同一个码位）', () => {
     const { ctx, draws } = fakeCtx()
-    drawQuoteCard(ctx, MODEL, { qr: QR as never, cover: null })
-    expect(draws).toHaveLength(1)
-    expect(draws[0]?.x).toBe(SHARE_CARD_W - 56 - 128)
-    expect(draws[0]?.y).toBe(SHARE_CARD_H - 56 - 128)
+    drawQuoteCard(ctx, MODEL, { qr: QR as never, cover: null, mic: MIC as never })
+    expect(draws).toHaveLength(2)
+    const [mic, qr] = draws
+    expect(mic?.w).toBe(36)
+    expect(mic?.x).toBe(SHARE_CARD_W - 56 - 36)
+    expect(qr?.x).toBe(SHARE_CARD_W - 56 - 128)
+    expect(qr?.y).toBe(SHARE_CARD_H - 56 - 128)
   })
 
   it('译文为空 ⇒ 不画那一行', () => {
     const { ctx, texts } = fakeCtx()
-    drawQuoteCard(ctx, { ...MODEL, translation: '' }, { qr: QR as never, cover: null })
+    drawQuoteCard(ctx, { ...MODEL, translation: '' }, { qr: QR as never, cover: null, mic: MIC as never })
     expect(texts.some((t) => t.text.includes('悲观'))).toBe(false)
   })
 })
