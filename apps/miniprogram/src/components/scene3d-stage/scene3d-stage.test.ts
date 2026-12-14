@@ -95,6 +95,8 @@ describe('scene3d-stage · flow-modal 的 WebGL 3D 舞台', () => {
     expect(COOKIE_MODEL).toContain('addChip({ x: bx, y: by, rx: back.rx, ry: back.ry }, -1, i + 3)')
     expect(COOKIE_MODEL).toContain('ShadowMaterial')
     expect(COOKIE_MODEL).toContain('shadowGround.receiveShadow = true')
+    expect(COOKIE_MODEL).toContain('key.position.set(0, 760, 520)')
+    expect(COOKIE_MODEL).toContain('shadowGround.rotation.x = -Math.PI / 2')
     expect(COOKIE_MODEL).not.toContain('new THREE.ShaderMaterial')
     expect(COOKIE_MODEL).toContain('new THREE.CircleGeometry(1, 24)')
     expect(COOKIE_MODEL).toContain('mat.opacity =')

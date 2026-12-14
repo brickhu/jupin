@@ -195,7 +195,7 @@ export function createCookie3DScene(canvas: any, gl: any, width: number, height:
   camera.lookAt(0, 0, 0)
 
   const key = new THREE.DirectionalLight(0xfff1df, 2.2)
-  key.position.set(-280, 520, 760)
+  key.position.set(0, 760, 520)
   key.castShadow = true
   key.shadow.mapSize.set(1024, 1024)
   key.shadow.camera.left = -420
@@ -269,13 +269,14 @@ export function createCookie3DScene(canvas: any, gl: any, width: number, height:
   }
 
   /**
-   * 真实 3D 投影：一块只显示阴影的 ShadowMaterial 承接面，贴在饼干后方的 z=-120。
-   * 饼干本体 + 正反面巧克力豆在 key 光下实时投射（旋转时影子形状跟着变，缩放 / 退场 тоже），
-   * 不再是预先画好、与饼干无关的椭圆。
+   * 真实 3D 投影：一块只显示阴影的 ShadowMaterial 地面，在饼干下沿再往下（y=-252）。
+   * 主光在正上方、略偏前（x=0, y=760, z=520）往下打，所以影子贴着饼干底边、面积小、不会撑出画面；
+   * 饼干本体 + 正反面巧克力豆在 key 光下实时投射（旋转 / 缩放 / 退场跟着变）。
    */
   const shadowMat = new THREE.ShadowMaterial({ opacity: COOKIE3D_SHADOW_OPACITY })
   const shadowGround = new THREE.Mesh(new THREE.PlaneGeometry(760, 760), shadowMat)
-  shadowGround.position.set(0, 0, -120)
+  shadowGround.rotation.x = -Math.PI / 2
+  shadowGround.position.set(0, -252, 0)
   shadowGround.receiveShadow = true
   scene.add(shadowGround)
 
