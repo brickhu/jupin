@@ -91,7 +91,7 @@ describe('rankFlowStep —— 排名提示的文案 / 主题 / 场景', () => {
       key: 'rank',
       title: '位列第3',
       content: '你已经超越了85%的读友',
-      theme: { bg: '#0D1B2A', fg: '#F7F4EA' },
+      theme: { bg: '#06111C', fg: '#F7F4EA' },
       scene: 'rank',
     })
     /** 2 / 3 ⇒ 33%，与 👍 点评同一个口径（不四舍五入成 34%） */

@@ -198,7 +198,7 @@
   <view class="card p-[24rpx] mb-lg">
     <view class="text-32rpx text-page-on/75 mb-xs">排名提示 · 夜场冲刺（待验收）</view>
     <view class="text-22rpx text-page-on/50 leading-[1.55]">
-      红黄蓝三车：左缘冲刺出右 → 从右返回中心 → 一前一后并行摆动。湿赛道带起水花；夜赛深蓝 #0D1B2A + 暖白 #F7F4EA。
+      红黄蓝三车：从赛道一角的透视弯道冲出来 → 干净甩镜 → 侧面直道一前一后交错竞速；湿路面带水花，近大远小。夜赛蓝 #06111C + 暖白 #F7F4EA。
       <text class="block mt-xs">现在只在本页展示，还没有接进语音确认的业务流程。</text>
     </view>
     <view class="flex flex-wrap gap-sm mt-[24rpx]">
@@ -208,8 +208,8 @@
       <ui-button variant="outline" size="md" roundness="full" data-case="cookieRank" bind:press="onOpenFlow">饼干 → 排名（主题过渡）</ui-button>
     </view>
     <view class="text-22rpx text-page-on/50 mt-[24rpx] leading-[1.55]">
-      场景：左上先冲入的蓝车 → 黄车 → 红车；按钮等 2.6s 的整段动画播完才淡入。
-      三车分三线，落定后仍会继续交错并行（不是静止图）。
+      场景：弯道里蓝车先出、黄车其次、红车最后；0.57s 后甩镜到侧面，按钮等 2.6s 的整段动画播完才淡入。
+      侧面的远 / 中 / 近三车用大小与高度差做进深，落定后仍继续交错并行。
     </view>
   </view>
 
