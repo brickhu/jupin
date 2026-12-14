@@ -1452,7 +1452,19 @@ export const vocabReviews = mysqlTable('vocab_reviews', {
    * ⚠️ 可空：老客户端不带它时服务端自己生成一个，只是那种请求不具备重试幂等性。
    */
   attemptId: varchar('attempt_id', { length: 64 }),
+  /**
+   * ⭐ **这一场复习的 id**（端侧在取卡时生成，整场复用）——
+   *    饼干在**整场结束后一次性结算**（用户 2026-12-14 定），
+   *    结算就是按这个 id 把这一场的答题行捞出来。
+   * ⚠️ 可空：老客户端 / 直接调答题接口的没有它，那些行不参与按场结算。
+   */
+  sessionId: varchar('session_id', { length: 64 }),
   correct: boolean('correct').notNull(),
+  /**
+   * ⭐ 答这一题时**这个词是否真的到期**（并且是 due 会话）——
+   *    只有它 + correct 才进结算。提前复习（extra）即使词到期也记 false。
+   */
+  wasDue: boolean('was_due').notNull().default(false),
   /** SM-2 质量分 0–5 */
   quality: int('quality').notNull(),
   /** 答题用时（毫秒；端侧没给就是 null） */
@@ -1462,12 +1474,14 @@ export const vocabReviews = mysqlTable('vocab_reviews', {
   intervalAfter: int('interval_after').notNull(),
   /** 这次之后的难度因子 ×100 */
   easeAfter: int('ease_after').notNull(),
-  /** 这次发了几块饼干（0 = 没发） */
+  /** 这次发了几块饼干 —— **结算时**写入（0 = 没发 / 还没结算） */
   reward: int('reward').notNull().default(0),
   reviewedAt: datetime('reviewed_at', { mode: 'date', fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),
 }, (t) => [
   /** ⭐ 同一张卡的重复提交只能落一行（幂等的底） */
   uniqueIndex('vocab_reviews_attempt_idx').on(t.userId, t.attemptId),
+  /** 按场结算：把这一场的答题行一次捞出来 */
+  index('vocab_reviews_session_idx').on(t.userId, t.sessionId),
   index('vocab_reviews_user_time_idx').on(t.userId, t.reviewedAt),
   index('vocab_reviews_vocab_idx').on(t.vocabId),
 ])

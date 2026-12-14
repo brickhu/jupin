@@ -11,7 +11,7 @@ import {
   easeFromStored,
   easeToStored,
   pickVocabOptions,
-  reviewRewardOf,
+  planVocabReward,
   srsNext,
   srsQualityOf,
   today,
@@ -20,13 +20,14 @@ import {
   type VocabItem,
   type VocabReviewCard,
   type VocabReviewResult,
+  type VocabSessionSettleResult,
   type VocabSummaryResponse,
 } from '@jushuo/shared'
 
 import { db, type Executor } from '../db'
-import { articles, dictEntries, vocabReviews, vocabWords } from '../db/schema'
+import { articles, dictEntries, users, vocabReviews, vocabWords } from '../db/schema'
 import { lookupDictEntry } from './dict'
-import { grantVocabReviewCookies } from './cookies'
+import { grantVocabSessionCookies } from './cookies'
 
 /**
  * ⭐⭐ **生词本 + SM-2 复习**（prd §7.12）。
@@ -42,13 +43,14 @@ import { grantVocabReviewCookies } from './cookies'
  * · **加入即到期**（`due_at = now`）：用户刚收的词马上就能复习，不用等明天。
  * · **选项在服务端生成**（不在端上各挑各的）：同一张卡在两种设备上题面一致，
  *   干扰项也从同一份池子里来。
- * · **奖励只认「到期 + 答对」**：提前复习答对也更新曲线，但不发饼干（防刷）。
- * · **重试幂等**：5 秒内对同一个词的第二次提交视为同一张卡的重试，
- *   返回上一次结果，不重复推进间隔（网络超时后客户端会重试）。
+ * · **饼干整场结束后一次性下发**（用户 2026-12-14 定）：答题只记 `was_due`，
+ *   结算时按 sessionId 把这一场捞出来，统一算、统一入账（`settleVocabReviewSession`）。
+ * · **重试幂等**：`attemptId` 是同一张卡的重试键；重试不重复推进曲线。
+ * · **一场一个 `sessionId`**：答题与结算都带上它，账本按它一场只发一次。
  *
  * ⚠️ 写入所有权：本文件只写 `vocab_words` / `vocab_reviews`；
  *    `cookie_ledger` / `users.cookies` 一律交给 `services/cookies.ts`
- *    （`grantVocabReviewCookies`），domain-write-guard 在钉这条。
+ *    （`grantVocabSessionCookies`），domain-write-guard 在钉这条。
  */
 
 /** 正文词表池的缓存时间（新句入库后最多 5 分钟进池） */
@@ -84,10 +86,21 @@ async function dueCountOf(userId: number, tx: Executor = db, now: Date = new Dat
   return countOf(row?.n)
 }
 
-/** 今天已经发过饼干的**词数**（不是饼干数） */
-async function rewardedWordsToday(userId: number, tx: Executor = db, now: Date = new Date()): Promise<number> {
-  const [row] = await tx
-    .select({ n: sql<number>`COUNT(*)` })
+/**
+ * 今天已经发过饼干的**词**（去重后的 Set）。
+ *
+ * ⚠️ 返回 Set 而不是行数：结算时要拿它同时做两件事 ——
+ *   ① 算日上限（`size`）；
+ *   ② **同词同日只算一次**：这场里如果有一个词今天已经拿过，就不再算它。
+ *     （早期按行数会把这个词算第二次。）
+ */
+async function rewardedWordsToday(
+  userId: number,
+  tx: Executor = db,
+  now: Date = new Date(),
+): Promise<Set<string>> {
+  const rows = await tx
+    .select({ word: vocabReviews.word })
     .from(vocabReviews)
     .where(
       and(
@@ -96,7 +109,7 @@ async function rewardedWordsToday(userId: number, tx: Executor = db, now: Date =
         sql`${vocabReviews.reward} > 0`,
       ),
     )
-  return countOf(row?.n)
+  return new Set(rows.map((r) => r.word))
 }
 
 async function todayEarned(userId: number, tx: Executor = db, now: Date = new Date()): Promise<number> {
@@ -465,10 +478,12 @@ export interface ReviewVocabInput {
   chosen: string
   /** 答题用时（毫秒）；只影响质量分 */
   elapsedMs?: number
-  /** due = 到期复习（发饼干）；extra = 随便复习（不发） */
+  /** due = 到期复习（进结算）；extra = 随便复习（不进结算） */
   mode?: 'due' | 'extra'
   /** 端侧幂等键：同一张卡的所有重试复用同一个值 */
   attemptId?: string
+  /** 这一场复习的 id（结算时按它把整场捞出来；端侧在取卡时生成） */
+  sessionId?: string
 }
 
 export async function reviewVocabWord(
@@ -504,7 +519,6 @@ export async function reviewVocabWord(
       return {
         word: row.word,
         correct: Boolean(prior.correct),
-        reward: Number(prior.reward ?? 0),
         nextDueAt: row.dueAt.getTime(),
         intervalDays: row.intervalDays,
         ease: easeFromStored(row.ease),
@@ -528,24 +542,11 @@ export async function reviewVocabWord(
       quality,
       now.getTime(),
     )
-    /** ⚠️ 只有「到期复习」发饼干；「随便复习」即使撞上到期词也不发（prd §7.12） */
+    /**
+     * ⚠️ 这里**不发饼干**：只有「到期 + 答对」才有资格，但发放要等**整场复习结束**
+     *    （用户 2026-12-14 定）。`wasDue` 落进流水，结算时按它 + correct 一起算。
+     */
     const wasDue = mode === 'due' && !row.mastered && row.dueAt.getTime() <= now.getTime()
-
-    let reward = 0
-    if (wasDue && correct) {
-      const used = await rewardedWordsToday(userId, tx, now)
-      const amount = reviewRewardOf({ due: true, correct: true, rewardedWordsToday: used })
-      if (amount > 0) {
-        /** ⭐ 日上限与"同词同日只发一次"由 cookies.ts 原子判（见那里的说明） */
-        reward = await grantVocabReviewCookies(tx, {
-          userId,
-          word: row.word,
-          day: today(now),
-          amount,
-          dailyWords: VOCAB_REWARD_DAILY_WORDS,
-        })
-      }
-    }
 
     const ease = easeToStored(next.state.ease)
     await tx
@@ -565,7 +566,9 @@ export async function reviewVocabWord(
       vocabId: row.id,
       word: row.word,
       attemptId,
+      sessionId: String(input.sessionId ?? '').trim().slice(0, 64) || null,
       correct,
+      wasDue,
       quality: next.quality,
       elapsedMs:
         Number.isFinite(input.elapsedMs) && input.elapsedMs !== undefined
@@ -574,20 +577,100 @@ export async function reviewVocabWord(
       intervalBefore: row.intervalDays,
       intervalAfter: next.state.intervalDays,
       easeAfter: ease,
-      reward,
+      reward: 0,
       reviewedAt: now,
     })
 
     return {
       word: row.word,
       correct,
-      reward,
       nextDueAt: next.dueAt,
       intervalDays: next.state.intervalDays,
       ease: next.state.ease,
       repetitions: next.state.repetitions,
       lapses: next.state.lapses,
       dueRemaining: await dueCountOf(userId, tx, now),
+    }
+  })
+}
+
+/**
+ * ⭐⭐ **一场复习结束后的饼干结算**（用户 2026-12-14 定：完成后一次性下发）。
+ *
+ * 只认三件事：这一场的答题流水、`was_due + correct`、今天的日上限。
+ * 结算完把这一场里**实际拿到饼干**的流水行标上 `reward`，并走 `cookie_ledger` 入账。
+ *
+ * ⚠️ **幂等**：账本 `(reason='vocab_review_session', refType='vocab_session', refId=sessionId)`
+ *    一场只发一次；重复调结算返回上一次的金额（端侧超时重试仍看到同一个数）。
+ * ⚠️ **先锁 `users` 行再数日上限**：两个并发结算同时数到 19 会各发一份。
+ *    锁在这里拿，`grantVocabSessionCookies` 只负责写（见 cookies.ts 的说明）。
+ * ⚠️ 只结算**今天**答的题（`reviewedAt >= 今天 0 点`）：
+ *    否则昨天没结算的场次今天调一次就能绕过今天的上限。
+ *
+ * @returns null = sessionId 非法 / 用户不存在；正常（含没答过题）回零值
+ */
+export async function settleVocabReviewSession(
+  userId: number,
+  rawSessionId: string,
+  now: Date = new Date(),
+): Promise<VocabSessionSettleResult | null> {
+  const sessionId = String(rawSessionId ?? '').trim().slice(0, 64)
+  if (!sessionId) return null
+
+  return db.transaction(async (tx) => {
+    /** ⭐ 先锁用户行：日上限的"数 → 写"必须原子 */
+    const [locked] = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for('update')
+      .limit(1)
+    if (!locked) return null
+
+    const rows = await tx
+      .select()
+      .from(vocabReviews)
+      .where(and(eq(vocabReviews.userId, userId), eq(vocabReviews.sessionId, sessionId)))
+      .for('update')
+
+    const totalWords = rows.length
+    const correctWords = rows.filter((r) => r.correct).length
+    const todayStart = dayStartUtc(today(now)).getTime()
+    const rewardedToday = await rewardedWordsToday(userId, tx, now)
+    const eligible = rows.filter(
+      (r) =>
+        r.wasDue &&
+        r.correct &&
+        r.reward === 0 &&
+        r.reviewedAt.getTime() >= todayStart &&
+        /** ⭐ 同一个词同一天只算一次（之前那场已经发过就不再算） */
+        !rewardedToday.has(r.word),
+    )
+    const plan = planVocabReward({
+      dueCorrectWords: eligible.length,
+      rewardedWordsToday: rewardedToday.size,
+      capWords: VOCAB_REWARD_DAILY_WORDS,
+      rewardPerWord: VOCAB_REWARD_PER_WORD,
+    })
+
+    if (plan.words > 0) {
+      const ids = eligible.slice(0, plan.words).map((r) => r.id)
+      await tx
+        .update(vocabReviews)
+        .set({ reward: VOCAB_REWARD_PER_WORD })
+        .where(inArray(vocabReviews.id, ids))
+    }
+
+    /** 重复结算时这里返回上一次的金额；金额为 0 时不写账本 */
+    const earned = await grantVocabSessionCookies(tx, { userId, sessionId, amount: plan.earned })
+
+    return {
+      earned,
+      rewardedWords: Math.floor(earned / VOCAB_REWARD_PER_WORD),
+      correctWords,
+      totalWords,
+      dailyCapWords: VOCAB_REWARD_DAILY_WORDS,
+      rewardPerWord: VOCAB_REWARD_PER_WORD,
     }
   })
 }

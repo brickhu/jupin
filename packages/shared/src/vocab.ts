@@ -139,18 +139,35 @@ export function pickVocabOptions(
 }
 
 /**
- * 一次答题能发多少饼干。
+ * ⭐ **一次复习会话的饼干结算计划**（用户 2026-12-14 定：完成整场后统一下发）。
  *
- * 三个条件同时成立才发：**这个词当时确实到期**、**答对**、**今日还没到上限**。
- * 提前复习（「随便复习」）答对也不发 —— 否则可以反复刷同一批词。
+ * 输入是这一场里「**到期 + 答对**」的词数（提前复习 / 答错的已经不算），
+ * 输出是今天还能给几个词、一共发多少饼干。
+ *
+ * ⚠️ 日上限按**词数**算，不是按"场次"算：一场 20 个词刚好是上限。
+ * ⚠️ 上限是**上限**，不是目标：只有 3 个到期词答对就只发 3 个，不凑数。
  */
-export function reviewRewardOf(input: {
-  due: boolean
-  correct: boolean
+export interface VocabRewardPlan {
+  /** 这一场实际拿到饼干的词数 */
+  words: number
+  /** 这一场实际发放的饼干总数 */
+  earned: number
+}
+
+export function planVocabReward(input: {
+  /** 这一场「到期 + 答对」的词数 */
+  dueCorrectWords: number
   /** 今天已经发过饼干的词数（不是饼干数） */
   rewardedWordsToday: number
-}): number {
-  if (!input.due || !input.correct) return 0
+  /** 每日上限（词数），默认 20 */
+  capWords?: number
+  /** 每个词发多少饼干，默认 2 */
+  rewardPerWord?: number
+}): VocabRewardPlan {
+  const due = Math.max(0, Math.floor(Number(input.dueCorrectWords) || 0))
   const used = Math.max(0, Math.floor(Number(input.rewardedWordsToday) || 0))
-  return used >= VOCAB_REWARD_DAILY_WORDS ? 0 : VOCAB_REWARD_PER_WORD
+  const cap = Math.max(0, Math.floor(Number(input.capWords ?? VOCAB_REWARD_DAILY_WORDS) || 0))
+  const perWord = Math.max(0, Math.floor(Number(input.rewardPerWord ?? VOCAB_REWARD_PER_WORD) || 0))
+  const words = Math.max(0, Math.min(due, cap - used))
+  return { words, earned: words * perWord }
 }

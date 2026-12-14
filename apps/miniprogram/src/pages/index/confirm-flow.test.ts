@@ -27,8 +27,10 @@ describe('确认结果的全屏串行弹窗', () => {
 
   it('⭐ 饼干 / 连战两种奖励独立：饼干看 claimed，连战看今日首次', () => {
     expect(flow).toContain("scene: 'flame'")
-    expect(flow).toContain("scene: 'cookie'")
-    expect(flow).toContain("key: 'cookie'")
+    /** 饼干步骤是共享 helper（语音 / 生词复习同一份），在 flow-modal-steps.ts 里 */
+    expect(flow).toContain('cookieFlowStep(res.claimed)')
+    expect(FLOW_STEPS).toContain("scene: 'cookie'")
+    expect(FLOW_STEPS).toContain("key: 'cookie'")
     expect(flow).toContain('const firstToday = !!streak && !this.data.streakDone')
     expect(flow).toContain('if (gotCookie) {')
     expect(flow).toContain('if (firstToday && streak) {')
@@ -37,7 +39,9 @@ describe('确认结果的全屏串行弹窗', () => {
     expect(flow).toContain('flowSteps')
     expect(flow).toContain('res.streak as ClaimCookiesResponse')
     /** 两步同时出现时：饼干在前、连战在后 */
-    expect(flow.indexOf("key: 'cookie'")).toBeLessThan(flow.indexOf("key: 'streak'"))
+    expect(flow.indexOf('cookieFlowStep(res.claimed)')).toBeLessThan(
+      flow.indexOf("key: 'streak'"),
+    )
   })
 
   it('⭐ 没弹任何步骤时才提示未破前高', () => {
@@ -75,17 +79,17 @@ describe('确认结果的全屏串行弹窗', () => {
 
   it('⭐ 每一步可带 theme；页面用主题色让 s1→s2 真的有过渡', () => {
     expect(PAGE).toContain("theme: { bg: '#4177C9', fg: '#ffffff' }")
-    expect(PAGE).toContain("theme: { bg: '#FFF189', fg: '#000000' }")
-    expect(PAGE).toContain("'饼干+' + res.claimed")
+    expect(FLOW_STEPS).toContain("theme: { bg: '#FFF189', fg: '#000000' }")
+    expect(FLOW_STEPS).toContain("'饼干+' +")
     expect(PAGE).toContain("key: 'streak'")
-    expect(PAGE).toContain("key: 'cookie'")
+    expect(FLOW_STEPS).toContain("key: 'cookie'")
     expect(FLOW_WXML).toContain('background-color:{{current.theme.bg}}')
     expect(FLOW_WXML).toContain('color:{{current.theme.fg}}')
   })
 
   it('⭐⭐ 页面只传 steps：每个图区就是一个 scene 名字', () => {
     expect(flow).toContain("scene: 'flame'")
-    expect(flow).toContain("scene: 'cookie'")
+    expect(FLOW_STEPS).toContain("scene: 'cookie'")
     expect(flow).not.toContain('flowKey')
     expect(flow).not.toContain('picture')
     expect(PAGE).not.toContain('onFlowChange')

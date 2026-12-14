@@ -41,6 +41,7 @@ import type {
   VocabMasterResponse,
   VocabReviewSessionResponse,
   VocabReviewResult,
+  VocabSessionSettleResult,
 } from '@jushuo/shared'
 
 import { BASE_URL, CLOUD_ENV_ID, CLOUD_SERVICE, ENV_VERSION, PLATFORM, SDK_VERSION, TARGET, TRANSPORT } from '../../config'
@@ -1272,13 +1273,33 @@ export function submitVocabReview(
   chosen: string,
   elapsedMs: number,
   mode: 'due' | 'extra',
-  /** ⭐ 幂等键：同一张卡的所有重试复用同一个值（重试不会重复推进曲线/发饼干） */
+  /** ⭐ 幂等键：同一张卡的所有重试复用同一个值（重试不会重复推进曲线） */
   attemptId: string,
+  /** ⭐ 整场复习的 id（结算时按它一次性下发饼干） */
+  sessionId: string,
 ): Promise<VocabReviewResult> {
   return request<VocabReviewResult>(
     '/api/user/vocab/' + encodeURIComponent(word) + '/review',
-    { method: 'POST', data: { chosen, elapsedMs, mode, attemptId }, budgetMs: LAUNCH_BUDGET_MS },
+    {
+      method: 'POST',
+      data: { chosen, elapsedMs, mode, attemptId, sessionId },
+      budgetMs: LAUNCH_BUDGET_MS,
+    },
   )
+}
+
+/**
+ * ⭐ **整场复习结束后结算饼干**（完成后一次性下发）。
+ *
+ * ⚠️ 幂等：同一个 `sessionId` 重复调用返回上一次的金额（超时重试不会多发）。
+ * ⚠️ `earned: 0` 时**不弹 flow-modal** —— 没拿到就不显示（prd §7.6）。
+ */
+export function settleVocabReview(sessionId: string): Promise<VocabSessionSettleResult> {
+  return request<VocabSessionSettleResult>('/api/user/vocab/review/settle', {
+    method: 'POST',
+    data: { sessionId },
+    budgetMs: LAUNCH_BUDGET_MS,
+  })
 }
 
 /** 「这一句的参与记录」查询参数（对应 `GET /api/articles/{id}/participations`） */

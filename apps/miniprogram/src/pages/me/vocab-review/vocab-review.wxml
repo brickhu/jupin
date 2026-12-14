@@ -70,7 +70,6 @@
       <view wx:if="{{phase === 'feedback'}}" class="card mt-[24rpx] p-md">
         <view class="flex items-center">
           <text class="text-28rpx font-medium {{correct ? 'text-success' : 'text-error'}}">{{correct ? '答对了' : '答错了'}}</text>
-          <text wx:if="{{submitted && result.reward > 0}}" class="ml-auto text-24rpx text-accent">+{{result.reward}} 🍪</text>
         </view>
         <view class="mt-sm flex items-baseline">
           <text class="font-jupin text-[40rpx] leading-[1.2] text-page-on">{{current.word}}</text>
@@ -100,11 +99,18 @@
           <text class="text-22rpx text-error leading-[1.5]">{{submitError}}</text>
           <text class="text-22rpx text-error font-medium ml-sm" bindtap="onRetrySubmit">重试</text>
         </view>
+        <view wx:if="{{settleError}}" class="mt-sm rounded-1 bg-[#FFECEC] px-sm py-xs">
+          <text class="text-22rpx text-error leading-[1.5]">{{settleError}}</text>
+        </view>
 
         <view wx:if="{{submitted}}" class="mt-md h-88 rounded-full bg-primary text-primary-on flex items-center justify-center text-sm"
-              bindtap="onNext" hover-class="active__opacity-60">{{isLast ? '完成复习' : '下一张'}}</view>
+              bindtap="onNext" hover-class="active__opacity-60">{{settling ? '结算中…' : (isLast ? (settleError ? '重试结算' : '完成复习') : '下一张')}}</view>
       </view>
     </block>
   </block>
+
+  <!-- ⭐ 整场复习结束后的一次性饼干（与语音提测后的确认流程同一套 flow-modal） -->
+  <flow-modal show="{{flowVisible}}" steps="{{flowSteps}}"
+              bind:done="onFlowDone" bind:interrupt="onFlowInterrupt" />
 
 </view>

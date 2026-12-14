@@ -9,6 +9,7 @@ import {
   VocabRemoveResponseSchema,
   VocabReviewResultSchema,
   VocabReviewSessionResponseSchema,
+  VocabSessionSettleResponseSchema,
   VocabStatusResponseSchema,
   VocabSummaryResponseSchema,
   VocabToggleResponseSchema,
@@ -22,6 +23,7 @@ import {
   removeVocabWord,
   reviewSession,
   reviewVocabWord,
+  settleVocabReviewSession,
   setVocabMastered,
   vocabStatus,
   vocabSummary,
@@ -223,7 +225,7 @@ const sessionRoute = createRoute({
   security: [{ userToken: [] }],
   request: {
     query: z.object({
-      /** due = 到期（发饼干）；extra = 随便复习（不发） */
+      /** due = 到期（进结算）；extra = 随便复习（不进结算） */
       mode: z.enum(['due', 'extra']).optional(),
     }),
   },
@@ -238,6 +240,49 @@ const sessionRoute = createRoute({
 vocabRoutes.openapi(sessionRoute, async (c) => {
   const mode = c.req.valid('query').mode ?? 'due'
   const data = await reviewSession(c.get('userId'), mode)
+  return c.json({ ok: true as const, data }, 200)
+})
+
+/**
+ * ⭐ **整场复习结束后的结算** —— 饼干在这里**一次性下发**（用户 2026-12-14 定）。
+ *
+ * ⚠️ 必须排在 `POST /:word/review` 之前：这两条都是 POST，
+ *    虽然路径段数不同（`/review/settle` vs `/:word/review`），但先声明更稳。
+ * ⚠️ 幂等：同一个 sessionId 重复调用返回上一次的金额（端侧超时重试不会多发）。
+ */
+const settleRoute = createRoute({
+  method: 'post',
+  path: '/review/settle',
+  tags: ['我的'],
+  summary: '结算一场复习的饼干（完成后一次性下发）',
+  security: [{ userToken: [] }],
+  request: {
+    body: {
+      content: {
+        'application/json': {
+          schema: z.object({
+            /** 端侧在取卡时生成、整场复用；与答题流水里的 sessionId 一致 */
+            sessionId: z.string().min(1).max(64),
+          }),
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      content: { 'application/json': { schema: VocabSessionSettleResponseSchema } },
+      description: '成功（earned: 0 = 这一场没发饼干，端侧不弹 flow-modal）',
+    },
+    400: errorResponse('sessionId 不合法'),
+  },
+})
+
+vocabRoutes.openapi(settleRoute, async (c) => {
+  const { sessionId } = c.req.valid('json')
+  const data = await settleVocabReviewSession(c.get('userId'), sessionId)
+  if (!data) {
+    return c.json({ ok: false as const, error: 'sessionId 不合法', code: 'INVALID_REQUEST' }, 400)
+  }
   return c.json({ ok: true as const, data }, 200)
 })
 
@@ -261,6 +306,8 @@ const reviewRoute = createRoute({
             mode: z.enum(['due', 'extra']).optional(),
             /** ⭐ 端侧幂等键：同一张卡的所有重试复用同一个值 */
             attemptId: z.string().max(64).optional(),
+            /** ⭐ 这一场复习的 id（整场复用；结算按它捞人） */
+            sessionId: z.string().max(64).optional(),
           }),
         },
       },
@@ -269,7 +316,7 @@ const reviewRoute = createRoute({
   responses: {
     200: {
       content: { 'application/json': { schema: VocabReviewResultSchema } },
-      description: '成功（correct / reward / 下次到期时间都以服务端为准）',
+      description: '成功（correct / 下次到期时间都以服务端为准；饼干在整场结算时发）',
     },
     400: errorResponse('词形或答案不合法'),
     404: errorResponse('这个词不在生词本里'),
@@ -289,6 +336,7 @@ vocabRoutes.openapi(reviewRoute, async (c) => {
     elapsedMs: body.elapsedMs,
     mode: body.mode,
     attemptId: body.attemptId,
+    sessionId: body.sessionId,
   })
   if (!data) {
     return c.json({ ok: false as const, error: '这个词不在生词本里', code: 'NOT_FOUND' }, 404)

@@ -7,6 +7,7 @@ import {
   DEFAULT_THEME_BG,
   DEFAULT_THEME_FG,
   THEME_MS,
+  cookieFlowStep,
   emptyFlowStepView,
   flowStepWarnings,
   normalizeFlowStep,
@@ -68,6 +69,17 @@ describe('flow-modal 的步骤归一化', () => {
 
   it('emptyFlowStepView 与 normalize 同源（别在两处各写一份默认值）', () => {
     expect(emptyFlowStepView()).toEqual(normalizeFlowStep({}, 0))
+  })
+})
+
+describe('cookieFlowStep —— 饼干到账的唯一步骤形状', () => {
+  it('语音提测与生词复习共用同一套配色 / 场景 / 文案', () => {
+    const step = cookieFlowStep(12)
+    expect(step.key).toBe('cookie')
+    expect(step.title).toBe('饼干+12')
+    expect(step.theme).toEqual({ bg: '#FFF189', fg: '#000000' })
+    expect(step.scene).toBe('cookie')
+    expect(step.content).toContain('补充能量')
   })
 })
 

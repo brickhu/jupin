@@ -69,6 +69,7 @@ import type {
   VocabReviewCard,
   VocabReviewSessionResponse,
   VocabReviewResult,
+  VocabSessionSettleResult,
 } from '@jushuo/shared'
 
 /**
@@ -1361,7 +1362,6 @@ export const VocabReviewResultSchema = okEnvelope(
     .object({
       word: z.string(),
       correct: z.boolean(),
-      reward: z.number().int(),
       nextDueAt: z.number().int(),
       intervalDays: z.number().int(),
       ease: z.number(),
@@ -1370,6 +1370,20 @@ export const VocabReviewResultSchema = okEnvelope(
       dueRemaining: z.number().int(),
     })
     .openapi('VocabReviewResult'),
+)
+
+/** ⭐ 一场复习结束后的结算（饼干在这里一次性下发） */
+export const VocabSessionSettleResponseSchema = okEnvelope(
+  z
+    .object({
+      earned: z.number().int(),
+      rewardedWords: z.number().int(),
+      correctWords: z.number().int(),
+      totalWords: z.number().int(),
+      dailyCapWords: z.number().int(),
+      rewardPerWord: z.number().int(),
+    })
+    .openapi('VocabSessionSettleResult'),
 )
 
 /* ---------- ⭐ 与共享 TS 类型的双向比对（漂移在这里报错） ---------- */
@@ -1608,4 +1622,8 @@ type _VocabSessionParity = Equal<
 type _VocabReviewResultParity = Equal<
   z.infer<typeof VocabReviewResultSchema>['data'],
   VocabReviewResult
+>
+type _VocabSessionSettleParity = Equal<
+  z.infer<typeof VocabSessionSettleResponseSchema>['data'],
+  VocabSessionSettleResult
 >

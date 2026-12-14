@@ -1699,8 +1699,6 @@ export interface VocabReviewSessionResponse {
 export interface VocabReviewResult {
   word: string
   correct: boolean
-  /** 这次拿到的饼干（0 = 没发） */
-  reward: number
   nextDueAt: number
   intervalDays: number
   ease: number
@@ -1708,4 +1706,26 @@ export interface VocabReviewResult {
   lapses: number
   /** 答完这一题后还剩多少到期词（结算页/进度用） */
   dueRemaining: number
+}
+
+/**
+ * ⭐ **一次复习会话的结算结果**（`POST /api/user/vocab/review/settle`）。
+ *
+ * ⚠️ 饼干是**整场复习完成后一次性下发**的（用户 2026-12-14 定），
+ *    不是每答一题发一次 —— 所以这个类型只在结算接口出现。
+ * ⚠️ `earned = 0` 时端侧**不弹 flow-modal**（prd §7.6：拿到才显示）。
+ */
+export interface VocabSessionSettleResult {
+  /** 这一场拿到的饼干总数（0 = 没发：没到期词 / 全错 / 到日上限 / 重复结算） */
+  earned: number
+  /** 拿到饼干的词数（earned / 每个词的饼干数） */
+  rewardedWords: number
+  /** 这一场答对的词数（含不发的，用于总结） */
+  correctWords: number
+  /** 这一场一共答了多少词 */
+  totalWords: number
+  /** 每天最多给多少个词的饼干 */
+  dailyCapWords: number
+  /** 每个到期词答对发多少饼干 */
+  rewardPerWord: number
 }

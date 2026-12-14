@@ -6,7 +6,7 @@ import {
   VOCAB_REWARD_PER_WORD,
   cleanVocabWord,
   pickVocabOptions,
-  reviewRewardOf,
+  planVocabReward,
 } from './vocab'
 
 describe('cleanVocabWord —— 词形清洗', () => {
@@ -82,33 +82,48 @@ describe('pickVocabOptions —— 4 选 1 的选项', () => {
   })
 })
 
-describe('reviewRewardOf —— 复习饼干的三道门槛', () => {
+describe('planVocabReward —— 整场复习完成后一次结算', () => {
   it('到期 + 答对 → 每个词 2 🍪', () => {
-    expect(reviewRewardOf({ due: true, correct: true, rewardedWordsToday: 0 })).toBe(
-      VOCAB_REWARD_PER_WORD,
-    )
+    expect(planVocabReward({ dueCorrectWords: 3, rewardedWordsToday: 0 })).toEqual({
+      words: 3,
+      earned: 3 * VOCAB_REWARD_PER_WORD,
+    })
   })
 
-  it('没到期 / 答错 → 0（提前复习不给饼干）', () => {
-    expect(reviewRewardOf({ due: false, correct: true, rewardedWordsToday: 0 })).toBe(0)
-    expect(reviewRewardOf({ due: true, correct: false, rewardedWordsToday: 0 })).toBe(0)
+  it('只有 3 个词答对就只发 3 个，不凑满上限', () => {
+    expect(planVocabReward({ dueCorrectWords: 3, rewardedWordsToday: 0 }).earned).toBe(6)
   })
 
-  it('今日到 20 个词就封顶', () => {
-    expect(reviewRewardOf({ due: true, correct: true, rewardedWordsToday: 19 })).toBe(2)
+  it('今日到 20 个词就封顶（一场 30 个也只发剩下的）', () => {
+    expect(planVocabReward({ dueCorrectWords: 5, rewardedWordsToday: 19 })).toEqual({
+      words: 1,
+      earned: 2,
+    })
     expect(
-      reviewRewardOf({
-        due: true,
-        correct: true,
+      planVocabReward({
+        dueCorrectWords: 5,
         rewardedWordsToday: VOCAB_REWARD_DAILY_WORDS,
       }),
-    ).toBe(0)
+    ).toEqual({ words: 0, earned: 0 })
     expect(
-      reviewRewardOf({
-        due: true,
-        correct: true,
+      planVocabReward({
+        dueCorrectWords: 5,
         rewardedWordsToday: VOCAB_REWARD_DAILY_WORDS + 5,
       }),
-    ).toBe(0)
+    ).toEqual({ words: 0, earned: 0 })
+  })
+
+  it('0 个到期答对 → 0（提前复习 / 全错）', () => {
+    expect(planVocabReward({ dueCorrectWords: 0, rewardedWordsToday: 0 })).toEqual({
+      words: 0,
+      earned: 0,
+    })
+  })
+
+  it('脏数据不产生负数', () => {
+    expect(planVocabReward({ dueCorrectWords: -3, rewardedWordsToday: -1 })).toEqual({
+      words: 0,
+      earned: 0,
+    })
   })
 })

@@ -1,6 +1,12 @@
-import { VOCAB_CARD_MAX_SENSES, type VocabReviewCard, type VocabReviewResult } from '@jushuo/shared'
+import {
+  VOCAB_CARD_MAX_SENSES,
+  type VocabReviewCard,
+  type VocabReviewResult,
+  type VocabSessionSettleResult,
+} from '@jushuo/shared'
 
-import { fetchVocabReview, submitVocabReview } from '../../../lib/api/client'
+import { fetchVocabReview, settleVocabReview, submitVocabReview } from '../../../lib/api/client'
+import { cookieFlowStep, type FlowStep } from '../../../components/flow-modal/flow-modal-steps'
 import { dictAudioUrl, markDictWordKnown } from '../../../lib/audio/dict-audio'
 import { speak } from '../../../lib/audio/tts'
 import { navPadTop } from '../../../lib/nav'
@@ -12,13 +18,15 @@ import { intervalTextOf, progressTextOf, summaryLineOf } from '../../../lib/voca
 /**
  * ⭐ 生词复习卡（prd §7.12）—— 「听发音 + 看中文，选英文」。
  *
- * 流程：取到期卡（最多 20）→ 一张一张答 → 答完立刻落库 → 结算。
+ * 流程：取到期卡（最多 20）→ 一张一张答 → 答完立刻落库 → **整场结束后结算饼干**。
  *
- * ⚠️⚠️ 三个不能省的行为：
+ * ⚠️⚠️ 四个不能省的行为：
  *   ① **即时提交**：每答一题就 POST，不攒到最后 —— 中途退出不丢已经答过的；
- *   ② **提交失败留在当前卡**：给「重试」，不许静默跳过（否则奖励与曲线都丢了）；
- *   ③ **对错以服务端为准**：端侧先给即时反馈，服务端返回后再以它覆盖（它才是权威）。
- * ⚠️ 来源是「一键复习」还是「随便复习」决定发不发饼干（`mode` 随每次提交带上）。
+ *      但**饼干不在答题时发**（用户 2026-12-14 定：完成后统一结算）；
+ *   ② **提交失败留在当前卡**：给「重试」，不许静默跳过（否则曲线丢了）；
+ *   ③ **对错以服务端为准**：端侧先给即时反馈，服务端返回后再以它覆盖（它才是权威）；
+ *   ④ **结算走 flow-modal**：与语音提测后的确认流程同一套饼干步骤；`earned=0` 不弹。
+ * ⚠️ 来源是「一键复习」还是「随便复习」决定进不进结算（`mode` 随每次提交带上）。
  * ⚠️ 自动播发音是这张卡的题面，不是锦上添花 —— 听不到就答不了，所以给显式播放钮兜底。
  */
 
@@ -53,6 +61,15 @@ interface SessionState {
   elapsedMs: number
   /** 这一张卡的幂等键（重试复用；换卡换新的） */
   attemptId: string
+  /** 整场复习的 id（取卡时生成；答题与结算都带它） */
+  sessionId: string
+  /** 整场结算结果（饼干是一次性下发的） */
+  settle: VocabSessionSettleResult | null
+  settling: boolean
+  settleError: string
+  /** flow-modal 的开关与步骤（饼干到账那一步与语音提测共用） */
+  flowVisible: boolean
+  flowSteps: FlowStep[]
 }
 
 function blankSession(mode: 'due' | 'extra'): SessionState {
@@ -79,6 +96,12 @@ function blankSession(mode: 'due' | 'extra'): SessionState {
     isLast: false,
     elapsedMs: 0,
     attemptId: '',
+    sessionId: '',
+    settle: null,
+    settling: false,
+    settleError: '',
+    flowVisible: false,
+    flowSteps: [],
   }
 }
 
@@ -115,6 +138,7 @@ Page({
       const res = await fetchVocabReview(mode)
       const session = blankSession(res.mode)
       session.cards = res.cards
+      session.sessionId = newRequestId('vocab-session')
       session.emptyText =
         res.mode === 'extra'
           ? '生词本还是空的。回到句子，长按任意单词就能加入。'
@@ -129,6 +153,12 @@ Page({
         cards: res.cards,
         emptyText: session.emptyText,
         phase: res.cards.length === 0 ? 'done' : 'answering',
+        sessionId: session.sessionId,
+        settle: null,
+        settling: false,
+        settleError: '',
+        flowVisible: false,
+        flowSteps: [],
       })
       if (res.cards.length > 0) this.showCard(0)
     } catch (err) {
@@ -249,6 +279,7 @@ Page({
         elapsedMs,
         this.session.mode,
         this.session.attemptId,
+        this.session.sessionId,
       )
       /** 服务端才是对错的权威（端侧那一下只是即时反馈） */
       this.session.correct = res.correct
@@ -257,7 +288,6 @@ Page({
       this.session.submitting = false
       this.session.answered += 1
       if (res.correct) this.session.correctCount += 1
-      this.session.earned += res.reward
       this.session.nextDueText = intervalTextOf(res.intervalDays)
       this.setData({
         submitting: false,
@@ -267,11 +297,7 @@ Page({
         nextDueText: this.session.nextDueText,
         answered: this.session.answered,
         correctCount: this.session.correctCount,
-        earned: this.session.earned,
       })
-      if (res.reward > 0) {
-        wx.showToast({ title: '+' + res.reward + ' 🍪', icon: 'none', duration: 900 })
-      }
     } catch (err) {
       this.session.submitting = false
       this.setData({
@@ -281,23 +307,76 @@ Page({
     }
   },
 
-  /** 下一张 */
+  /** 下一张；最后一张 → 结算 */
   onNext() {
-    if (!this.session.submitted || this.session.submitting) return
+    if (!this.session.submitted || this.session.submitting || this.session.settling) return
     const next = this.session.index + 1
     if (next < this.session.cards.length) {
       this.showCard(next)
       return
     }
+    void this.settleAndFinish()
+  },
+
+  /**
+   * ⭐ **整场结束 → 结算饼干**（用户 2026-12-14 定：完成后一次性下发）。
+   *
+   * ⚠️ 结算失败**不 finish**：留在当前卡、给「重试」—— 否则这一场的饼干就永久丢了。
+   * ⚠️ `earned=0`（全错 / 提前复习 / 到日上限）⇒ **不弹 flow-modal**，直接进总结。
+   * ⚠️ 先结算再弹：flow-modal 里显示的是服务端已经落账的数字，不是端侧算的。
+   */
+  async settleAndFinish() {
+    if (this.session.settling) return
+    this.session.settling = true
+    this.setData({ settling: true, settleError: '' })
+    try {
+      const res = await settleVocabReview(this.session.sessionId)
+      this.session.settle = res
+      this.session.earned = res.earned
+      this.session.settling = false
+      if (res.earned > 0) {
+        /** ⭐ 与语音提测后的确认流程同一步（同一份配色 / 场景 / 文案） */
+        this.setData({
+          settling: false,
+          earned: res.earned,
+          flowSteps: [cookieFlowStep(res.earned)],
+          flowVisible: true,
+        })
+        return
+      }
+      this.setData({ settling: false, earned: res.earned })
+      this.finish()
+    } catch (err) {
+      this.session.settling = false
+      this.setData({
+        settling: false,
+        settleError: (err as Error).message || '结算失败，点重试',
+      })
+    }
+  },
+
+  /** flow-modal 最后一步确认：收弹层 → 总结 */
+  onFlowDone() {
+    this.setData({ flowVisible: false })
     this.finish()
   },
 
-  /** 结算 */
+  /** flow-modal 被中断（切后台 / 跳走）：饼干已经落账，收起弹层直接总结 */
+  onFlowInterrupt() {
+    this.setData({ flowVisible: false })
+    this.finish()
+  },
+
+  /** 总结 */
   finish() {
     this.session.phase = 'done'
     this.setData({
       phase: 'done',
-      summaryText: summaryLineOf(this.session.answered, this.session.correctCount, this.session.earned),
+      summaryText: summaryLineOf(
+        this.session.answered,
+        this.session.correctCount,
+        this.session.earned,
+      ),
       answered: this.session.answered,
       correctCount: this.session.correctCount,
       earned: this.session.earned,

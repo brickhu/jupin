@@ -44,7 +44,7 @@ import { recordTextOf, shareCardTokensOf, type ShareCardModel } from '../../lib/
 import { parseShareLaunch } from '../../lib/share-link'
 import { createPlayerController } from './player-controller'
 import type { PlayerCheckWord, PlayerController, PlayerHandle } from './player-controller'
-import type { FlowStep } from '../../components/flow-modal/flow-modal-steps'
+import { cookieFlowStep, type FlowStep } from '../../components/flow-modal/flow-modal-steps'
 import type { ClaimCookiesResponse } from '@jushuo/shared'
 
 /** 页面自己的"不参与渲染"的状态（页面实例字段，与 data 分开） */
@@ -771,14 +771,8 @@ Page({
     const firstToday = !!streak && !this.data.streakDone
     const steps: FlowStep[] = []
     if (gotCookie) {
-      steps.push({
-        key: 'cookie',
-        title: '饼干+' + res.claimed,
-        content: '饼干可以补充能量及连战天数',
-        /** ⭐ 饼干整屏浅黄底黑字；场景：弹出 + 碎屑 + 220ms 的落桌声，时长 780ms */
-        theme: { bg: '#FFF189', fg: '#000000' },
-        scene: 'cookie',
-      })
+      /** ⭐ 与生词复习结算共用同一步（配色 / 场景 / 文案只在这一处） */
+      steps.push(cookieFlowStep(res.claimed))
     }
     if (firstToday && streak) {
       steps.push({

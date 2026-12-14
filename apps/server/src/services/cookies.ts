@@ -1,10 +1,9 @@
 import { countedAsRecord } from './record-rule'
-import { and, desc, eq, gte, lt, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, lt, ne, sql } from 'drizzle-orm'
 import {
   COOKIES_PER_ENERGY,
   ENERGY_DAILY_FLOOR,
   cookieAwardOf,
-  dayStartUtc,
   energyFromCookies,
   wordCountOf,
   type ArticleLevel,
@@ -322,71 +321,45 @@ export async function grantCookies(
 }
 
 /**
- * ⭐ **生词复习的饼干**（prd §7.12）—— 与 `grantCookies` 同一套账本纪律。
+ * ⭐ **生词复习的饼干**（prd §7.12）—— **整场复习结束后一次性下发**（用户 2026-12-14 定）。
  *
- * 规则（"到期 + 答对"由调用方判；日上限与去重在这里判）：
- *   · 北京时间每个自然日最多给 `dailyWords` 个词（默认 20）；
- *   · 同一个词同一天只发一次（`refId = <word>:<day>` + 账本唯一键）。
+ * 与 `grantCookies` 同一套账本纪律：
+ *   · 账本幂等键 `(reason, refType, refId, userId)` = 一场复习只发一次；
+ *   · `refId` 是端侧生成的**会话 id**（`vocab_reviews.session_id`），重试回到同一行；
+ *   · 金额由生词本服务算好（到期 + 答对 + 日上限），这里只负责入账。
  *
- * ⚠️⚠️ 日上限必须**在锁住用户行之后**再数：两个并发答题同时数到 19、
- *    同时决定可以发 ⇒ 第 21 个词也拿到饼干。顺序与 `grantCookies` 完全一致：
- *    先查重 → 锁用户行 → 再数 → 再写。
+ * ⚠️⚠️ **调用方必须已经在事务里锁住 `users` 那一行**（`SELECT … FOR UPDATE`）。
+ *    日上限的"数 → 写"要原子：如果这里再自己数一遍，数的是另一个口径（词数在
+ *    `vocab_reviews` 里，本文件不拥有那张表）。所以锁由生词本服务先拿，
+ *    本函数只做「查重 → 加余额 → 插账本」。
  * ⚠️ 它是 `cookie_ledger` / `users.cookies` 唯一写入方的一部分：
  *    生词本服务只调用它，不许自己写这两张表（domain-write-guard 在钉）。
  *
- * @returns 实际发放的饼干数（0 = 没发：重复 / 到上限 / 金额非法）
+ * @returns 实际发放的饼干数；**重复结算**时返回上一次的金额（端侧重试仍能看到同一个数）
  */
-export async function grantVocabReviewCookies(
+export async function grantVocabSessionCookies(
   tx: Executor,
-  input: {
-    userId: number
-    word: string
-    /** 应用时区的自然日（shared/day.ts 的 today()） */
-    day: string
-    amount: number
-    /** 每人每日最多给多少个词（默认 20） */
-    dailyWords?: number
-  },
+  input: { userId: number; sessionId: string; amount: number },
 ): Promise<number> {
+  const sessionId = String(input.sessionId ?? '').trim().slice(0, 64)
+  if (!sessionId) return 0
   const amount = Math.max(0, Math.floor(Number(input.amount) || 0))
-  if (amount <= 0) return 0
-  const dailyWords = Math.max(1, Math.floor(input.dailyWords ?? 20))
-  const refId = input.word + ':' + input.day
 
+  /** ⚠️ 先查重（即使 amount=0 也要查：重复结算要回放上一次的金额） */
   const [dup] = await tx
-    .select({ id: cookieLedger.id })
+    .select({ delta: cookieLedger.delta })
     .from(cookieLedger)
     .where(
       and(
-        eq(cookieLedger.reason, 'vocab_review'),
-        eq(cookieLedger.refType, 'vocab'),
-        eq(cookieLedger.refId, refId),
+        eq(cookieLedger.reason, 'vocab_review_session'),
+        eq(cookieLedger.refType, 'vocab_session'),
+        eq(cookieLedger.refId, sessionId),
         eq(cookieLedger.userId, input.userId),
       ),
     )
     .limit(1)
-  if (dup) return 0
-
-  // ⭐ 锁用户行：日上限的"数 → 写"必须原子（理由见上面那段）
-  const [locked] = await tx
-    .select({ cookies: users.cookies })
-    .from(users)
-    .where(eq(users.id, input.userId))
-    .for('update')
-    .limit(1)
-  if (!locked) return 0
-
-  const [used] = await tx
-    .select({ n: sql<number>`COUNT(*)` })
-    .from(cookieLedger)
-    .where(
-      and(
-        eq(cookieLedger.userId, input.userId),
-        eq(cookieLedger.reason, 'vocab_review'),
-        gte(cookieLedger.createdAt, dayStartUtc(input.day)),
-      ),
-    )
-  if (Number(used?.n ?? 0) >= dailyWords) return 0
+  if (dup) return Number(dup.delta ?? 0)
+  if (amount <= 0) return 0
 
   await tx
     .update(users)
@@ -396,9 +369,9 @@ export async function grantVocabReviewCookies(
   await tx.insert(cookieLedger).values({
     userId: input.userId,
     delta: amount,
-    reason: 'vocab_review',
-    refType: 'vocab',
-    refId,
+    reason: 'vocab_review_session',
+    refType: 'vocab_session',
+    refId: sessionId,
   })
 
   return amount
