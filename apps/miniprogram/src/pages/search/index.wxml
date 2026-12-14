@@ -1,0 +1,38 @@
+<!--
+  ⭐⭐ 句子搜索二级页 —— 首页分类面板的搜索按钮进来。
+
+  ⚠️ 真正的输入框只在这里（分类面板上是长得像搜索框的按钮）。
+     打开后由页面 onLoad 延迟置 focus，让键盘弹起；别把 focus 写死成 true，
+     也别删掉 node 上的 focus 绑定 —— 那样真机上键盘不会自动起来。
+  ⚠️ 列表复用 sentence-list；高度 = 视口 - 导航让位 - 搜索框（72rpx + 24rpx 下边距）。
+  ⚠️ nav-bar 是 fixed 浮层，根节点必须自己留出 navTop。
+-->
+<view class="box-border bg-page" style="padding-top:{{navTop}}px">
+  <nav-bar id="nav" title="搜索" />
+
+  <view class="box-border flex items-center gap-sm h-[72rpx] mx-[24rpx] mb-[24rpx] px-[24rpx] rounded-full bg-surface">
+    <ui-icon class="flex-none text-base text-page-on/50" name="local:search" />
+    <input id="search-input"
+           class="flex-1 min-w-0 h-[72rpx] text-sm text-page-on"
+           value="{{query}}" focus="{{inputFocus}}"
+           placeholder="搜索短句" placeholder-class="text-page-on/50"
+           confirm-type="search"
+           bindinput="onInput" bindconfirm="onConfirm" />
+    <!-- 清空按钮：只在有内容时出现；点击后键盘保持弹起 -->
+    <view wx:if="{{query}}" class="w-[56rpx] h-[56rpx] flex items-center justify-center flex-none"
+          hover-class="opacity-60" aria-role="button" aria-label="清空搜索词" bindtap="onClear">
+      <text class="text-[28rpx] leading-[1] text-page-on/50">×</text>
+    </view>
+  </view>
+
+  <sentence-list id="list"
+                 rows="{{rows}}"
+                 loading="{{loading}}"
+                 error="{{error}}"
+                 more="{{more}}"
+                 empty-text="{{emptyText}}"
+                 height="calc(100vh - {{navTop}}px - 96rpx)"
+                 bind:select="onSelect"
+                 bind:loadmore="onLoadMore"
+                 bind:retry="onRetry" />
+</view>

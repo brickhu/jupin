@@ -3,10 +3,15 @@
 -->
 <bottom-sheet show="{{show}}" max-height="92vh" bind:close="onClose">
 <view class="sheet-category flex flex-col gap-[24rpx] px-md pt-xs" style="padding-bottom:{{safeBottom}}px">
-  <view class="flex items-center gap-sm h-76 px-[24rpx] rounded-full bg-surface">
-    <ui-icon class="text-base text-page-on/50" name="local:search" />
-    <input class="flex-1 h-76 text-sm text-page-on" placeholder="搜索短句" placeholder-class="text-page-on/50"
-           confirm-type="search" bindconfirm="onSearch" />
+  <!--
+    -- 给改代码的人 --
+    ⭐ 搜索入口是「长得像搜索框的按钮」，不是输入框：点它进搜索二级页。
+       真正的输入框在二级页（打开即聚焦、键盘弹起）。别把它改回 input。
+  -->
+  <view class="flex items-center gap-sm h-76 px-[24rpx] rounded-full bg-surface"
+        hover-class="opacity-70" aria-role="button" aria-label="搜索短句" bindtap="onSearch">
+    <ui-icon class="flex-none text-base text-page-on/50" name="local:search" />
+    <text class="flex-1 text-sm text-page-on/50">搜索短句</text>
   </view>
 
   <view class="flex items-center justify-between">

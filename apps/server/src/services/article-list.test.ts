@@ -5,10 +5,12 @@ import {
   clampOffset,
   countTags,
   filterByTags,
+  filterBySearch,
   onlineAtOf,
   parseLevels,
   parseList,
   pickLatestArticles,
+  searchTermsOf,
   sortByParticipants,
 } from './article-list'
 
@@ -133,6 +135,44 @@ describe('filterByTags —— 多个标签是「任一命中」', () => {
 
   it('精确匹配标签，不做子串匹配', () => {
     expect(filterByTags(rows, ['励'])).toEqual([])
+  })
+})
+
+describe('filterBySearch —— 原文或译文包含关键词', () => {
+  const rows = [
+    { articleId: 'a', text: 'Hello, World', translation: '你好，世界' },
+    { articleId: 'b', text: 'Stay curious', translation: '保持好奇' },
+    { articleId: 'c', text: 'Another day', translation: '新的一天 hello' },
+  ]
+
+  it('原文命中（大小写不敏感）', () => {
+    expect(filterBySearch(rows, 'hello').map((r) => r.articleId)).toEqual(['a', 'c'])
+    expect(filterBySearch(rows, 'HELLO').map((r) => r.articleId)).toEqual(['a', 'c'])
+  })
+
+  it('⭐ 译文也命中（只搜原文会漏掉中文关键词）', () => {
+    expect(filterBySearch(rows, '好奇').map((r) => r.articleId)).toEqual(['b'])
+    expect(filterBySearch(rows, '世界').map((r) => r.articleId)).toEqual(['a'])
+  })
+
+  it('空关键词 / 只有空白 = 不筛', () => {
+    expect(filterBySearch(rows, undefined)).toHaveLength(3)
+    expect(filterBySearch(rows, '   ')).toHaveLength(3)
+  })
+
+  it('按空白分词、每个词都要命中（AND）', () => {
+    expect(filterBySearch(rows, 'hello 世界').map((r) => r.articleId)).toEqual(['a'])
+    expect(filterBySearch(rows, 'hello 好奇')).toEqual([])
+  })
+
+  it('全角 / 半角与多余空白归一化', () => {
+    expect(searchTermsOf('  Ｈｅｌｌｏ   World  ')).toEqual(['hello', 'world'])
+    expect(filterBySearch(rows, 'Ｈｅｌｌｏ').map((r) => r.articleId)).toEqual(['a', 'c'])
+  })
+
+  it('text / translation 为 null 也不炸', () => {
+    expect(filterBySearch([{ text: null, translation: null }], 'x')).toEqual([])
+    expect(filterBySearch([{ text: null, translation: null }], '')).toHaveLength(1)
   })
 })
 

@@ -9,4 +9,11 @@ describe('分类浏览 · 3 列网格', () => {
     expect(WXML).toContain('flex:1 1 28%')
     expect(WXML).not.toContain('grid grid-cols-3')
   })
+
+  it('⭐⭐ 顶部搜索框是「长得像搜索框的按钮」，不是输入框', () => {
+    /** 点它只负责进搜索二级页；真正的输入框在二级页（打开即聚焦、键盘弹起） */
+    expect(WXML).not.toContain('<input')
+    expect(WXML).toMatch(/<view[^>]*bindtap="onSearch"/)
+    expect(WXML).toContain('搜索短句')
+  })
 })

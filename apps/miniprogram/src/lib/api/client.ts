@@ -762,6 +762,12 @@ export function fetchLatestCards(limit = 6): Promise<LatestCardsResponse> {
 
 /** 通用句库查询的参数（对应 `GET /api/articles` 的 querystring） */
 export interface ArticleLibraryQuery {
+  /**
+   * ⭐ 句子搜索关键词（对应 `GET /api/articles?q=`）。
+   * 原文或译文包含关键词；按空白分词后全部命中（AND），大小写不敏感。
+   * 空串 / 不传 = 不筛。
+   */
+  q?: string
   /** 逗号分隔也行；数组会被拼成 `a,b`。**任一命中**（OR） */
   tags?: string | string[]
   /**
@@ -779,7 +785,8 @@ export interface ArticleLibraryQuery {
 }
 
 /**
- * ⭐ **句库查询**（`GET /api/articles`）—— 按标签 / 难度筛选，按日期 / 参与人数排序。
+ * ⭐ **句库查询 / 搜索**（`GET /api/articles`）—— 按关键词 / 标签 / 难度筛选，
+ *    按日期 / 参与人数排序。
  *
  * ⚠️ 与 `fetchLatestCards` 的分工：这个是**通用查询**（筛选 + 排序 + 数量），
  *    那个是首页那一段的固定口径（最新上线、默认 6 条）。
@@ -802,6 +809,8 @@ export function fetchTags(): Promise<TagsResponse> {
 
 export function fetchArticleLibrary(q: ArticleLibraryQuery = {}): Promise<ArticleListResponse> {
   const params: string[] = []
+  const keyword = String(q.q ?? '').trim()
+  if (keyword) params.push('q=' + encodeURIComponent(keyword))
   const tags = Array.isArray(q.tags) ? q.tags.join(',') : q.tags
   const difficulty = Array.isArray(q.difficulty) ? q.difficulty.join(',') : q.difficulty
   if (tags) params.push('tags=' + encodeURIComponent(tags))

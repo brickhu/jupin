@@ -41,6 +41,7 @@ const MAX_LATEST = 50
  * 参数口径（写进 OpenAPI，端侧照它拼）：
  *   · `tags`       逗号分隔，**任一命中**（OR）；空 = 不筛。例：`?tags=励志,旅行`
  *   · `difficulty` 逗号分隔的档位（0 A1 / 1 A2 / 2 B1 / 3 B2 / 4 C1 / 5 C2），**任一命中**；空 = 不筛
+ *   · `q`          搜索关键词：原文或译文包含每个词（空白分词后 AND），大小写不敏感；空 = 不筛
  *   · `sort`       `date`（默认，上线时间倒序）| `participants`（参与人数倒序）
  *   · `limit`      1..100，默认 **50**
  *
@@ -52,11 +53,12 @@ const listArticlesRoute = createRoute({
   method: 'get',
   path: '/',
   tags: ['句库'],
-  summary: '句库查询（标签 / 难度筛选，日期 / 参与人数排序）',
+  summary: '句库查询（关键词搜索 / 标签 / 难度筛选，日期 / 参与人数排序）',
   description:
     '公开接口。筛选与排序口径：\n\n' +
     '· `tags`：逗号分隔，**任一命中**（OR）；不传 = 不筛。例 `?tags=励志,旅行`\n' +
     '· `difficulty`：逗号分隔的档位 0/1/2/3，**任一命中**；不传 = 不筛\n' +
+    '· `q`：句子搜索关键词 —— **原文或译文**包含关键词（按空白分词后每个词都要命中，大小写不敏感）；不传 = 不筛\n' +
     '· `sort`：`date`（默认，按上线时间倒序）或 `participants`（按参与人数倒序）\n' +
     '· `limit`：1..100，默认 50\n\n' +
     '⚠️ 内容读不到的句子会被剔除（宁可少一张卡，也不给一张点进去空白的）。',
@@ -64,6 +66,8 @@ const listArticlesRoute = createRoute({
     query: z.object({
       tags: z.string().optional(),
       difficulty: z.string().optional(),
+      /** 搜索关键词：原文或译文包含它（空白分词后 AND，大小写不敏感） */
+      q: z.string().optional(),
       sort: z.enum(['date', 'participants']).optional(),
       limit: z.string().optional(),
       /** 从第几条开始（翻页；默认 0）—— 无限滚动用 */
@@ -83,6 +87,7 @@ articlesRoutes.openapi(listArticlesRoute, async (c) => {
   const res = await queryArticleCards({
     tags: parseList(q.tags),
     levels: parseLevels(q.difficulty),
+    q: q.q,
     sort: q.sort ?? 'date',
     limit: clampLimit(q.limit, DEFAULT_ARTICLE_LIMIT, MAX_ARTICLE_LIMIT),
     offset: clampOffset(q.offset),

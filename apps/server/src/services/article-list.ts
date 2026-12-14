@@ -43,6 +43,12 @@ export interface ArticleQuery {
   tags?: string[]
   /** 只要这些难度档之一；空数组 / 不传 = 不筛 */
   levels?: ArticleLevel[]
+  /**
+   * ⭐ 句子搜索关键词（`GET /api/articles?q=`）。
+   * 原文或译文包含任一关键词——按空白分词后**全部**命中（AND），大小写不敏感。
+   * 空串 / 只有空白 = 不筛。
+   */
+  q?: string
   /** 排序方式，默认 `date` */
   sort?: ArticleSort
   /** 最多几条（调用方已用 clampLimit 收窄） */
@@ -58,7 +64,7 @@ export interface ArticleQuery {
 export interface ArticleQueryResult {
   items: ArticleCard[]
   /**
-   * ⭐ **命中总数**（标签 / 难度筛完之后、分页之前）—— 无限滚动靠它 |
+   * ⭐ **命中总数**（标签 / 难度 / 搜索筛完之后、分页之前）—— 无限滚动靠它 |
    * ⚠️ 不含"正文读不到被剔除"的那些（那些本来就不该出现）。
    */
   total: number
@@ -138,6 +144,42 @@ export function clampOffset(raw: string | undefined, max = 100_000): number {
 export function filterByTags<T extends { tags: string[] | null }>(rows: T[], tags: string[]): T[] {
   if (tags.length === 0) return rows
   return rows.filter((r) => (r.tags ?? []).some((t) => tags.includes(t)))
+}
+
+/**
+ * ⭐ 搜索关键词 → 词项：统一全角 / 大小写，再按空白切开。
+ * ⚠️ 空串 / 只有空白 = 没给关键词（返回空数组）。
+ */
+export function searchTermsOf(raw: string | undefined): string[] {
+  return String(raw ?? '')
+    .normalize('NFKC')
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((term) => term !== '')
+}
+
+/**
+ * ⭐ 句子搜索：**原文或译文**包含每个关键词（AND），大小写不敏感。
+ *
+ * ⚠️ 为什么不把 `q` 直接下成 SQL `LIKE`：句库查询本来就把候选读进内存再按
+ *    标签筛（`tags` 是 JSON 列）；搜索也放在同一处，口径（原文 + 译文）与
+ *    NFKC / 大小写归一化才只写一遍，也能被单测钉住。
+ * ⚠️ 多个词之间是「全部命中」而不是「任一命中」：用户输入 `hello world` 时
+ *    想要同时包含两个词的句子，不是所有含 hello 或 world 的一大堆。
+ * ⚠️ 空关键词 = 不筛（原样返回），不是把所有行都过滤掉。
+ */
+export function filterBySearch<T extends { text?: string | null; translation?: string | null }>(
+  rows: T[],
+  raw: string | undefined,
+): T[] {
+  const terms = searchTermsOf(raw)
+  if (terms.length === 0) return rows
+  return rows.filter((row) => {
+    const haystack = ((row.text ?? '') + '\n' + (row.translation ?? ''))
+      .normalize('NFKC')
+      .toLowerCase()
+    return terms.every((term) => haystack.includes(term))
+  })
 }
 
 /**
@@ -249,23 +291,26 @@ export function pickLatestArticles<T extends LatestCandidate>(
  * 流程：取候选（难度在 SQL 里筛） → 丢掉没正文的 → 标签在内存里筛（JSON 列，见下）
  *      → 排序（date / participants） → 截断 → 补正文与竞技统计。
  *
- * ⚠️ 标签为什么在**内存**里筛、难度却在 **SQL** 里筛：
+ * ⚠️ 标签 / 搜索为什么在**内存**里筛、难度却在 **SQL** 里筛：
  *    · `difficulty` 是普通的 int 列（派生物化），`inArray` 直接走索引；
  *    · `tags` 是 **JSON 列**（`articles.tags`，2026-09 删掉了 article_tags 关联表），
  *      用 SQL 得写 `JSON_CONTAINS` 这类方言函数；而句库规模很小（几十条），
  *      内存里筛更直观、也能被单测覆盖。将来句库大到需要分页再看要不要下沉。
+ *    · 搜索要同时匹配原文与译文、还要统一全角 / 大小写（NFKC），放内存里才只有一处口径。
  *
  * ⚠️ 参与人数排序必须**先拿到全部候选的人数**再截断（不能先截断再排）——
  *    否则「参与人数最多的一句」如果在截断窗口之外，就永远排不上来。
  */
 export async function queryArticleCards(q: ArticleQuery): Promise<ArticleQueryResult> {
-  const { tags = [], levels = [], sort = 'date', limit, offset = 0 } = q
+  const { tags = [], levels = [], q: search, sort = 'date', limit, offset = 0 } = q
 
   const rows = await database
     .select({
       id: articles.id,
       // ⚠️ text 必须选出来：`hasContent()` 的判据就是它（"这句有没有正文"）
       text: articles.text,
+      // ⚠️ 搜索要同时命中译文，所以译文也得在内存筛选前拿到
+      translation: articles.translation,
       theme: articles.theme,
       lang: articles.lang,
       audios: articles.audios,
@@ -282,7 +327,8 @@ export async function queryArticleCards(q: ArticleQuery): Promise<ArticleQueryRe
     )
 
   const withContent = rows.filter((r) => hasContent(r))
-  const matched = filterByTags(withContent, tags)
+  /** ⚠️ 先标签筛再搜索筛；两个条件叠加（AND） */
+  const matched = filterBySearch(filterByTags(withContent, tags), search)
   const candidates = matched.map((r) => ({
     articleId: r.id,
     theme: r.theme,

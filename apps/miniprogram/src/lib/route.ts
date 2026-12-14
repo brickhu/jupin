@@ -48,6 +48,12 @@ export const ROUTES = {
    *    go() 没有这条入口；路径仍取这里的常量。
    */
   tag: { url: '/pages/tag/tag', route: 'pages/tag/tag' },
+  /**
+   * ⭐ 句子搜索（二级页）：首页分类面板的搜索按钮进来。
+   * ⚠️ 入口不能用 go()：打开成功后要在 navigateTo 的 success 回调里收起分类面板；
+   *    路径仍取这里的常量。
+   */
+  search: { url: '/pages/search/index', route: 'pages/search/index' },
   join: { url: '/pages/join/join', route: 'pages/join/join' },
   profileEdit: { url: '/pages/me/edit-user/edit-user', route: 'pages/me/edit-user/edit-user' },
   profileHome: { url: '/pages/profile/profile', route: 'pages/profile/profile' },
@@ -145,6 +151,21 @@ export function backToHome(articleId?: string | null): void {
     ? HOME_URL + '?articleId=' + encodeURIComponent(articleId)
     : HOME_URL
   wx.reLaunch({ url })
+}
+
+/**
+ * ⭐ 打开句子搜索二级页（分类面板的搜索按钮进来）。
+ *
+ * ⚠️ `onOpened` **只在 navigateTo 的 success 回调里**调用 —— 首页在那里收起分类面板
+ *    （用户 2026-12-14 定：打开成功才隐藏；失败时面板留在原地）。
+ * ⚠️ 不走 `go()`：go 没有 success 回调，而这里的时序是需求的一部分。
+ */
+export function openSearchPage(onOpened: () => void): void {
+  wx.navigateTo({
+    url: ROUTES.search.url,
+    success: () => onOpened(),
+    fail: () => wx.showToast({ title: '打开搜索失败', icon: 'none' }),
+  })
 }
 
 /**

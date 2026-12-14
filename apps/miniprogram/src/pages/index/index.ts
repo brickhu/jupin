@@ -33,7 +33,7 @@ import { playAudioUrl, stopAudio } from '../../lib/playback'
 import { lookupWord } from '../../lib/api/dict'
 import { fetchArticleContent } from '../../lib/content'
 import * as me from '../../lib/store'
-import { ROUTES, go } from '../../lib/route'
+import { ROUTES, go, openSearchPage } from '../../lib/route'
 import { ENV } from '../../config'
 import { pageColors } from '../../lib/page-theme'
 import { resolveAvatarSrc } from '../../lib/avatar'
@@ -622,9 +622,17 @@ Page({
   },
 
 
-  /** ⭐ 搜索短句：搜索接口还没上，先明确提示，不做"点了没反应"的死输入框 */
-  onSearchShort() {
-    wx.showToast({ title: '搜索短句即将上线', icon: 'none' })
+  /**
+   * ⭐ 打开句子搜索二级页（分类面板的搜索框是按钮，真正的输入框在二级页）。
+   *
+   * ⚠️ 分类面板要到 navigateTo **成功回调**里才收起（用户 2026-12-14 定）；
+   *    跳失败时面板留在原地，并给出提示 —— 不能让用户点了以后什么都没发生。
+   * ⚠️ 不能用 `go()`：这里要拿 navigateTo 的 success 回调。
+   */
+  onOpenSearch() {
+    openSearchPage(() => {
+      this.setData({ categorySheetVisible: false })
+    })
   },
 
   /** ⭐ 分类面板的「全部」：清掉当前分类，回不限标签的推荐流 */

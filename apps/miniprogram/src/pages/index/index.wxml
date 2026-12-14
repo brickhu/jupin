@@ -103,7 +103,7 @@
 
   <category-sheet show="{{categorySheetVisible}}" category="{{category}}" safe-bottom="{{safeBottom}}"
                    bind:close="onCategorySheetClose" bind:pick="onPickCategory"
-                   bind:search="onSearchShort" bind:menu="onTapItem" />
+                   bind:search="onOpenSearch" bind:menu="onTapItem" />
 
   <user-sheet show="{{userSheetVisible}}" safe-bottom="{{safeBottom}}" bind:close="onUserSheetClose" />
 </view>

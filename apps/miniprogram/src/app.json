@@ -48,6 +48,12 @@
       "pages": [
         "index"
       ]
+    },
+    {
+      "root": "pages/search",
+      "pages": [
+        "index"
+      ]
     }
   ],
   "window": {

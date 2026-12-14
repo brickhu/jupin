@@ -1,0 +1,9 @@
+{
+  "navigationStyle": "custom",
+  "disableScroll": true,
+  "usingComponents": {
+    "nav-bar": "/components/nav-bar/nav-bar",
+    "ui-icon": "/components/ui-icon/ui-icon",
+    "sentence-list": "/components/sentence-list/sentence-list"
+  }
+}

@@ -1192,7 +1192,7 @@ export interface ArticleListResponse {
   /** 命中的句子（正文读不到的已剔除；顺序由请求的 `sort` 决定） */
   items: ArticleCard[]
   /**
-   * ⭐ **命中总数**（标签 / 难度筛完之后、分页之前）—— 无限滚动靠它判断"还有没有下一页"：
+   * ⭐ **命中总数**（标签 / 难度 / 搜索筛完之后、分页之前）—— 无限滚动靠它判断"还有没有下一页"：
    *    `offset + items.length < total` 就还有。⚠️ 不含"正文读不到被剔除"的那些。
    */
   total: number
