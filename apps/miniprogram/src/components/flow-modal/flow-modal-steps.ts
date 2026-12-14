@@ -22,7 +22,6 @@
  */
 
 import { canvasSceneOf } from '../canvas-stage/scenes'
-import { RANK_BG, RANK_FG } from '../canvas-stage/rank-draw'
 import { TROPHY_BG, TROPHY_FG } from '../canvas-stage/trophy-draw'
 import { beatenPercentOf } from '../../lib/check-tip'
 
@@ -202,7 +201,7 @@ export function cookieFlowStep(earned: number): FlowStep {
 }
 
 /**
- * ⭐ **排名提示**的文案口径（`rank` 赛车版与 `trophy` 奖杯候选版共用，只写一份）：
+ * ⭐ **排名提示**的文案口径（只写一份，奖杯场景与语音确认流程共用）：
  *   · 只有自己（1 / 1）⇒「你是第一个参与者，位列最后，继续加油！」
  *   · 多人的最后一名 ⇒「位列最后，继续加油！」
  *   · 其余 ⇒「你已经超越了 N% 的读友」（沿用 `beatenPercentOf` 的下取整）
@@ -220,25 +219,8 @@ function rankMessageOf(rank: unknown, participantCount: unknown): { title: strin
   return { title: '位列第' + r, content }
 }
 
-/** 排名提示 · 当前 `rank` 赛车场景（夜赛深蓝 + 暖白） */
+/** 排名提示 · 奖杯场景（深紫底 + 暖白；语音确认流程的唯一排名步骤） */
 export function rankFlowStep(rank: unknown, participantCount: unknown): FlowStep | null {
-  const msg = rankMessageOf(rank, participantCount)
-  if (!msg) return null
-  return {
-    key: 'rank',
-    title: msg.title,
-    content: msg.content,
-    /** 夜赛深蓝 + 暖白：与 rank 动画同一套主题 */
-    theme: { bg: RANK_BG, fg: RANK_FG },
-    scene: 'rank',
-  }
-}
-
-/**
- * 排名提示 · **奖杯候选版**（2026-12-14）：文案与 `rankFlowStep` 完全同源，
- * 只换成 `trophy` 场景与深红 / 暖白主题。当前只在 ui-kit 展示，业务流程仍用 rank。
- */
-export function trophyFlowStep(rank: unknown, participantCount: unknown): FlowStep | null {
   const msg = rankMessageOf(rank, participantCount)
   if (!msg) return null
   return {

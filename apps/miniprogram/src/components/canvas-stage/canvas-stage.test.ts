@@ -73,28 +73,24 @@ describe('Canvas 场景注册表', () => {
     expect(typeof scene?.draw).toBe('function')
   })
 
-  it('⭐ rank：2.6s 冲程 / 2.3s 静态落定帧 / 不放音效', () => {
-    const scene = canvasSceneOf('rank')
-    expect(scene?.durationMs).toBe(2600)
-    expect(scene?.settledMs).toBe(2300)
-    expect(scene?.sounds).toEqual([])
-    expect(typeof scene?.draw).toBe('function')
-  })
-
-  it('⭐ trophy：1.4s 放大 / 0.7s 静态落定帧 / 不放音效', () => {
+  it('⭐ trophy：1.4s 放大 / 0.7s 静态落定 / 0ms 的奖杯出现音效', () => {
     const scene = canvasSceneOf('trophy')
     expect(scene?.durationMs).toBe(1400)
     expect(scene?.settledMs).toBe(700)
-    expect(scene?.sounds).toEqual([])
+    expect(scene?.sounds).toEqual([{ at: 0, src: '/assets/trophy.wav' }])
     expect(typeof scene?.draw).toBe('function')
+    /** 跑车 scene 已删除，不再在注册表里 */
+    expect(canvasSceneOf('rank')).toBeUndefined()
   })
 
-  it('⭐ 饼干落桌声真实存在，且播放器预热名单里有它（否则第一次会晚半拍）', () => {
-    expect(existsSync(fileURLToPath(new URL('../../assets/cookie-land.wav', import.meta.url)))).toBe(
-      true,
-    )
+  it('⭐ 饼干落桌声 + 奖杯出现声真实存在，且都进了提示音预热名单', () => {
     const play = read('../../lib/audio/play.ts')
-    expect(play).toContain("'/assets/cookie-land.wav'")
+    for (const wav of ['cookie-land.wav', 'trophy.wav']) {
+      expect(existsSync(fileURLToPath(new URL('../../assets/' + wav, import.meta.url)))).toBe(true)
+      expect(play).toContain(`'/assets/${wav}'`)
+    }
+    expect(play).toContain("'/assets/trophy.wav': 0.55")
+    expect(play).toContain("'/assets/trophy.wav',")
   })
 
   it('空名 / 拼错 ⇒ undefined（调用方负责告警）', () => {
@@ -162,7 +158,7 @@ describe('canvas-stage 源码守门', () => {
     expect(TS).toContain('cancelAnimationFrame')
     expect(TS).toContain('if (this.data.run && p.scene) this.start()')
     expect(TS).toContain('this.drawSettled()')
-    /** 静态预览用场景自己的落定时刻（rank=2.3s），不再被全局 SETTLED_T=1.4s 卡在动画中段 */
+    /** 静态预览用场景自己的落定时刻（trophy=0.7s），不再被全局 SETTLED_T 卡在动画中段 */
     expect(TS).toContain('p.scene?.settledMs')
     expect(TS).toContain('SETTLED_T * 1000')
   })
@@ -232,26 +228,28 @@ describe('flow-modal 只认 canvas 场景', () => {
 })
 
 describe('ui-kit 里的 Canvas 入口', () => {
-  it('⭐ 静态预览 + 场景演示（两步 / 火焰 / 饼干 / 排名 / 奖杯候选）', () => {
+  it('⭐ 静态预览 + 场景演示（两步 / 火焰 / 饼干 / 奖杯排名）', () => {
     expect(KIT_JSON.usingComponents['canvas-stage']).toBe('/components/canvas-stage/canvas-stage')
     expect(KIT_WXML).toContain('<canvas-stage run="{{false}}" bleed="{{false}}" body-ratio="{{1}}" scene="flame" />')
     for (const c of ['two', 'flame', 'cookie']) {
       expect(KIT_WXML, c).toContain(`data-case="${c}"`)
     }
-    for (const c of ['rankBeat', 'rankFirst', 'rankLast', 'cookieRank', 'trophyBeat', 'trophyFirst']) {
+    for (const c of ['trophyBeat', 'trophyFirst', 'trophyLast', 'cookieTrophy']) {
       expect(KIT_WXML, c).toContain(`data-case="${c}"`)
       expect(KIT_TS, c).toContain(`case '${c}':`)
     }
-    expect(KIT_WXML).toContain('scene="rank"')
+    for (const c of ['rankBeat', 'rankFirst', 'rankLast', 'cookieRank']) {
+      expect(KIT_WXML, c).not.toContain(`data-case="${c}"`)
+    }
+    expect(KIT_WXML).not.toContain('scene="rank"')
     expect(KIT_WXML).toContain('scene="trophy"')
-    expect(KIT_TS).toContain('trophySteps(3, 20)')
-    expect(KIT_TS).toContain('trophySteps(1, 1)')
-    expect(KIT_TS).toContain('trophyFlowStep(rank, participantCount)')
-    expect(KIT_TS).toContain('trophyBg: TROPHY_BG')
     expect(KIT_TS).toContain('rankSteps(3, 20)')
     expect(KIT_TS).toContain('rankSteps(1, 1)')
     expect(KIT_TS).toContain('rankSteps(5, 5)')
     expect(KIT_TS).toContain('rankFlowStep(rank, participantCount)')
+    expect(KIT_TS).toContain('trophyBg: TROPHY_BG')
+    expect(KIT_TS).not.toContain('trophyFlowStep')
+    expect(KIT_TS).not.toContain('RANK_BG')
     /** 弹层打开时摘掉展示页的静态预览 canvas：原生 canvas 会浮在弹层按钮上 */
     expect(KIT_WXML).toContain('wx:if="{{!flowShow}}"')
     expect(KIT_TS).toContain("scene: 'flame'")

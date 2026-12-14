@@ -15,9 +15,8 @@ import { themeFromHash } from '@jushuo/shared'
 
 import { navPadTop } from '../../lib/nav'
 import { COLOR_TOKENS } from './color-tokens'
-import { RANK_BG } from '../../components/canvas-stage/rank-draw'
 import { TROPHY_BG } from '../../components/canvas-stage/trophy-draw'
-import { rankFlowStep, trophyFlowStep, type FlowStep } from '../../components/flow-modal/flow-modal-steps'
+import { rankFlowStep, type FlowStep } from '../../components/flow-modal/flow-modal-steps'
 
 const VARIANTS = ['fill', 'outline', 'ghost', 'glass'] as const
 
@@ -111,21 +110,15 @@ function cookieStep(): FlowStep {
   }
 }
 
-/** 排名提示演示：直接走业务 helper，文案 / 主题 / 场景与将来接入流程时完全同一份 */
+/** 排名提示演示：直接走业务 helper，文案 / 深紫主题 / trophy 场景与语音确认流程同一份 */
 function rankSteps(rank: number, participantCount: number): FlowStep[] {
   const step = rankFlowStep(rank, participantCount)
   return step ? [step] : []
 }
 
-/** 奖杯候选版：文案完全同源，只换 trophy 场景 / 深红主题 */
-function trophySteps(rank: number, participantCount: number): FlowStep[] {
-  const step = trophyFlowStep(rank, participantCount)
-  return step ? [step] : []
-}
-
 /**
  * 演示形态：两步（主题过渡）/ 只看火焰 / 只看饼干 / 排名三种文案 / 饼干 → 排名。
- * 排名单独展示是为了验收动画；接进语音确认流程是 plan B179，不在本轮。
+ * 排名演示与语音确认后的 flow-modal 使用同一个 rankFlowStep（trophy 场景）。
  */
 function flowCase(key: string): FlowStep[] {
   switch (key) {
@@ -133,18 +126,14 @@ function flowCase(key: string): FlowStep[] {
       return [flameStep()]
     case 'cookie':
       return [cookieStep()]
-    case 'rankBeat':
-      return rankSteps(3, 20)
-    case 'rankFirst':
-      return rankSteps(1, 1)
-    case 'rankLast':
-      return rankSteps(5, 5)
-    case 'cookieRank':
-      return [cookieStep()].concat(rankSteps(3, 20))
     case 'trophyBeat':
-      return trophySteps(3, 20)
+      return rankSteps(3, 20)
     case 'trophyFirst':
-      return trophySteps(1, 1)
+      return rankSteps(1, 1)
+    case 'trophyLast':
+      return rankSteps(5, 5)
+    case 'cookieTrophy':
+      return [cookieStep()].concat(rankSteps(3, 20))
     default:
       return [flameStep(), cookieStep()]
   }
@@ -173,9 +162,7 @@ Page({
      */
     themeBg: '',
     themeFg: '',
-    /** ⭐ 排名动画的夜赛底色（与 flow-modal 步骤 theme 同源）—— 只用于静态预览的衬底 */
-    rankBg: RANK_BG,
-    /** ⭐ 奖杯候选版的深红底色（也用于静态预览衬底） */
+    /** ⭐ 排名提示的深紫底色（也用于静态预览衬底） */
     trophyBg: TROPHY_BG,
 
     /**

@@ -36,17 +36,17 @@ const TRACE_SRC = readFileSync(DIR + 'trophy-shapes.ts', 'utf-8')
  *   · 两边星星：左右各 3 个，分时出现，之后大小 / 透明度循环变化
  */
 describe('trophy 场景注册与画风', () => {
-  it('⭐ 一段代码：干画 + 1.4s 时长 + 0.7s 静态预览 + 无音效', () => {
+  it('⭐ 一段代码：干画 + 1.4s 时长 + 0.7s 静态预览 + 0ms 奖杯音效', () => {
     const scene = canvasSceneOf('trophy')
     expect(scene?.durationMs).toBe(TROPHY_DURATION_MS)
     expect(scene?.settledMs).toBe(TROPHY_SETTLED_MS)
-    expect(scene?.sounds).toEqual([])
+    expect(scene?.sounds).toEqual([{ at: 0, src: '/assets/trophy.wav' }])
     expect(typeof scene?.draw).toBe('function')
     expect(SCENES).toContain('trophy: TROPHY')
   })
 
-  it('⭐ 深红主题 + 平涂奖杯；只有底部投影用径向柔边，canvas 不铺背景', () => {
-    expect(TROPHY_BG).toBe('#4A1017')
+  it('⭐ 深紫主题 + 平涂奖杯；只有底部投影用径向柔边，canvas 不铺背景', () => {
+    expect(TROPHY_BG).toBe('#2B142C')
     expect(TROPHY_FG).toBe('#FFF3D8')
     expect(SRC).not.toContain('createLinearGradient')
     expect(SRC.match(/createRadialGradient/g)).toHaveLength(1)

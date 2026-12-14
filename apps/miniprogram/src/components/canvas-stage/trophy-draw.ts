@@ -14,7 +14,7 @@
  *   · 0.55s 起 原地上下飘动（±1.7 逻辑单位 / 1.6s 周期），不再改变大小 / 斜角
  *   · 两侧 6 颗星星 / 圆点从 0.32s 起错峰出现，之后缩放 + 透明度循环闪烁
  *
- * 画布透明：只画奖杯、星星和底部阴影，底色由 flow-modal 的 theme（TROPHY_BG，深红）给。
+ * 画布透明：只画奖杯、星星和底部阴影，底色由 flow-modal 的 theme（TROPHY_BG，深紫）给。
  * 底部椭圆投影是唯一允许的柔边：用径向透明渐变画黑色椭圆，随奖杯飘动改变大小 / 深浅 / 位置。
  * 本文件不碰任何 `wx.*` / 组件 API，浏览器 / vitest 可共用同一份纯绘制函数。
  */
@@ -23,8 +23,8 @@ import { TROPHY_SHAPES, TROPHY_SILHOUETTE, type TrophyLoop } from './trophy-shap
 
 type Ctx = WechatMiniprogram.CanvasRenderingContext.CanvasRenderingContext2D
 
-/** 奖杯主题：深红底 + 暖白字（金色在深红上更跳，2026-12-15 用户定） */
-export const TROPHY_BG = '#4A1017'
+/** 奖杯主题：深紫底 + 暖白字（用户 2026-12-15 定：紫色；金色在深紫上也跳） */
+export const TROPHY_BG = '#2B142C'
 export const TROPHY_FG = '#FFF3D8'
 /** 场景总时长（ms）：0.55s 放大完，之后持续飘动 / 闪烁；按钮等到整段落定再出现 */
 export const TROPHY_DURATION_MS = 1400

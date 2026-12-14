@@ -44,7 +44,7 @@ import { recordTextOf, shareCardTokensOf, type ShareCardModel } from '../../lib/
 import { parseShareLaunch } from '../../lib/share-link'
 import { createPlayerController } from './player-controller'
 import type { PlayerCheckWord, PlayerController, PlayerHandle } from './player-controller'
-import { cookieFlowStep, trophyFlowStep, type FlowStep } from '../../components/flow-modal/flow-modal-steps'
+import { cookieFlowStep, rankFlowStep, type FlowStep } from '../../components/flow-modal/flow-modal-steps'
 import type { AudioRef, ClaimCookiesResponse, DictAudioRefs } from '@jushuo/shared'
 
 /** 页面自己的"不参与渲染"的状态（页面实例字段，与 data 分开） */
@@ -808,7 +808,7 @@ Page({
      * ⭐ 排名提示：接在饼干到账之后、连战之前；未破前高（没发饼干）也显示。
      *    名次 / 人数只认确认响应里的服务端口径；无效时 helper 返回 null，不造这一步。
      */
-    const rankStep = trophyFlowStep(res.rank, res.participantCount)
+    const rankStep = rankFlowStep(res.rank, res.participantCount)
     if (rankStep) steps.push(rankStep)
     if (firstToday && streak) {
       steps.push({

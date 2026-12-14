@@ -743,6 +743,8 @@ const CUE_VOLUME: Record<string, number> = {
   /** 生词复习：答对（上行钟声）/ 答错（下行低音） */
   '/assets/correct.wav': 0.6,
   '/assets/wrong.wav': 0.5,
+  /** 奖杯出现：上行四音铃 + 高频闪烁（1.12s，自合成），峰值略低避免盖过后续文案 */
+  '/assets/trophy.wav': 0.55,
 }
 /**
  * ⭐ 播放一个提示音
@@ -812,6 +814,7 @@ export function warmCues(): void {
     '/assets/cookie-land.wav',
     '/assets/correct.wav',
     '/assets/wrong.wav',
+    '/assets/trophy.wav',
   ] as const) {
     try {
       if (cues.has(src)) continue
