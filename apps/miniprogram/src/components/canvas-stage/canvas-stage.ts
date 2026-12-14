@@ -45,6 +45,12 @@ interface Internals {
   played: boolean[]
   /** 退场起点（0 = 不在退场） */
   exitAt: number
+  /** 最近一次 rAF 帧真的跑到的时刻（首帧看门狗用） */
+  lastFrameAt: number
+  /** 每次 start 的代次：旧看门狗回来时发现代次变了就什么都不做 */
+  startSeq: number
+  /** 首帧看门狗：rAF 一次都没来的时候重新拉起一帧 */
+  frameWatchdog: ReturnType<typeof setTimeout> | null
 }
 
 const priv = (ctx: unknown): Internals => {
@@ -61,6 +67,9 @@ const priv = (ctx: unknown): Internals => {
   if (p.scene === undefined) p.scene = null
   if (p.played === undefined) p.played = []
   if (p.exitAt === undefined) p.exitAt = 0
+  if (p.lastFrameAt === undefined) p.lastFrameAt = 0
+  if (p.startSeq === undefined) p.startSeq = 0
+  if (p.frameWatchdog === undefined) p.frameWatchdog = null
   return p
 }
 
@@ -208,7 +217,11 @@ Component({
       else this.drawSettled()
     },
 
-    start(): void {
+    /**
+     * @param replayCues 重新播场景音效。首帧看门狗重拉 rAF 时传 false ——
+     *   音效已经在第一次 start 时播过，不能再响一遍。
+     */
+    start(replayCues = true): void {
       const p = priv(this)
       if (!p.canvas || !p.ctx) return
       if (!p.scene && !this.applyScene()) return
@@ -216,18 +229,27 @@ Component({
       p.running = true
       p.startAt = Date.now()
       p.exitAt = 0
-      p.played = []
+      p.lastFrameAt = 0
+      const seq = ++p.startSeq
+      if (p.frameWatchdog) {
+        clearTimeout(p.frameWatchdog)
+        p.frameWatchdog = null
+      }
+      if (replayCues) p.played = []
       /** ⭐ 音效和动画共用这个时钟：at<=0 的先响，其余在帧循环里跨过 at 时响 */
       const cues = p.scene?.sounds ?? []
-      for (let i = 0; i < cues.length; i++) {
-        const cue = cues[i] as { at: number; src: string }
-        if (cue.at <= 0) {
-          playSound(cue.src)
-          p.played[i] = true
+      if (replayCues) {
+        for (let i = 0; i < cues.length; i++) {
+          const cue = cues[i] as { at: number; src: string }
+          if (cue.at <= 0) {
+            playSound(cue.src)
+            p.played[i] = true
+          }
         }
       }
       const frame = (): void => {
         if (!p.running || !p.canvas || !p.ctx) return
+        p.lastFrameAt = Date.now()
         const t = (Date.now() - p.startAt) / 1000
         for (let i = 0; i < cues.length; i++) {
           const cue = cues[i] as { at: number; src: string }
@@ -258,11 +280,30 @@ Component({
         p.raf = p.canvas.requestAnimationFrame(frame)
       }
       p.raf = p.canvas.requestAnimationFrame(frame)
+      /**
+       * ⚠️ 首帧看门狗：画布刚由 `wx:if` 挂回来 / 弹层刚显隐切换时，
+       *    个别基础库会让第一次 requestAnimationFrame 一直不回调 —— 画面就停在了空白。
+       *    450ms 内一帧都没来 ⇒ 不重播音效地再拉一次；正常动画的第一帧早就来了，不会触发。
+       */
+      p.frameWatchdog = setTimeout(() => {
+        p.frameWatchdog = null
+        if (seq !== p.startSeq || !p.running || !this.data.run) return
+        if (p.lastFrameAt > 0 && Date.now() - p.lastFrameAt < 300) return
+        p.running = false
+        if (p.raf && p.canvas) p.canvas.cancelAnimationFrame(p.raf)
+        p.raf = 0
+        this.start(false)
+      }, 450)
     },
 
     stop(): void {
       const p = priv(this)
       p.running = false
+      p.startSeq++
+      if (p.frameWatchdog) {
+        clearTimeout(p.frameWatchdog)
+        p.frameWatchdog = null
+      }
       if (p.raf && p.canvas) p.canvas.cancelAnimationFrame(p.raf)
       p.raf = 0
       this.drawSettled()

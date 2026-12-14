@@ -186,6 +186,13 @@ describe('canvas-stage 源码守门', () => {
     expect(FLAME_DRAW).toContain('fade')
   })
 
+  it('⭐ 首帧看门狗：rAF 在场景切换后不回调时，重新拉起一帧且不重播提示音', () => {
+    expect(TS).toContain('frameWatchdog')
+    expect(TS).toContain('lastFrameAt = Date.now()')
+    expect(TS).toContain('this.start(false)')
+    expect(TS).toContain('if (replayCues) p.played = []')
+  })
+
   it('⭐ 原生 canvas 的坑：不要 virtualHost、nextTick + 重试、失败显示文字', () => {
     expect(TS).not.toContain('virtualHost')
     expect(TS).toContain('wx.nextTick')
@@ -234,7 +241,7 @@ describe('ui-kit 里的 Canvas 入口', () => {
     for (const c of ['two', 'flame', 'cookie']) {
       expect(KIT_WXML, c).toContain(`data-case="${c}"`)
     }
-    for (const c of ['trophyBeat', 'trophyFirst', 'trophyLast', 'cookieTrophy']) {
+    for (const c of ['trophyBeat', 'trophyFirst', 'trophyBehind', 'trophyLast', 'cookieTrophy']) {
       expect(KIT_WXML, c).toContain(`data-case="${c}"`)
       expect(KIT_TS, c).toContain(`case '${c}':`)
     }
@@ -246,6 +253,7 @@ describe('ui-kit 里的 Canvas 入口', () => {
     expect(KIT_TS).toContain('rankSteps(3, 20)')
     expect(KIT_TS).toContain('rankSteps(1, 1)')
     expect(KIT_TS).toContain('rankSteps(5, 5)')
+    expect(KIT_TS).toContain('rankSteps(15, 20)')
     expect(KIT_TS).toContain('rankFlowStep(rank, participantCount)')
     expect(KIT_TS).toContain('trophyBg: TROPHY_BG')
     expect(KIT_TS).not.toContain('trophyFlowStep')
