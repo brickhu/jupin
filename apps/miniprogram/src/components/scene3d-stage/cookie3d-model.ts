@@ -7,7 +7,7 @@
  * 用 WebGL 的挤压圆饼（上半扁球 + 下半扁球）与噪声巧克力豆来呈现 3D 感，
  * 配合同一套棚灯 + 环境光的 PBR 材质、真投影与底部柔边地面投影。
  *
- * 动画：0–0.55s 从中心 backOut 放大（0.14→1，整体 0.9 缩）；0.55s 后绕 Y 轴自转
+ * 动画：0–0.55s 从中心 backOut 放大（0.14→1，整体 0.6 缩）；0.55s 后绕 Y 轴自转
  * （1.05 rad/s，0.35s 内加速），**不上下晃动**。周围一圈绿色彩色圆点从 ~0.3s 起错峰闪烁。
  * 0ms 的场内音效由 stage 用 `canvasSceneOf('cookie').sounds` 播（220ms 落桌声）。
  */
@@ -19,7 +19,7 @@ export const COOKIE3D_VIEW = 349
 export const COOKIE3D_POP_END = 0.55
 export const COOKIE3D_SPIN_SPEED = 1.05
 export const COOKIE3D_SPIN_RAMP = 0.35
-export const COOKIE3D_ART_SCALE = 0.95
+export const COOKIE3D_ART_SCALE = 0.6
 export const COOKIE3D_SHADOW_OPACITY = 0.34
 
 /** 参考图轮廓的 96 个极径（已按世界尺度换算，y 向上；平滑过两轮） */
@@ -273,8 +273,10 @@ export function createCookie3DScene(canvas: any, gl: any, width: number, height:
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'uniform float uOpacity; varying vec2 vUv; void main(){ float d = length((vUv - 0.5) * 2.0); if (d >= 1.0) discard; float a = pow(1.0 - d, 1.5) * uOpacity; gl_FragColor = vec4(0.0, 0.0, 0.0, a); }',
   })
+  /** 投影按当前饼干尺寸同比收小并贴到饼干下沿（基准是 0.95 时代的位置） */
+  const shadowScale = COOKIE3D_ART_SCALE / 0.95
   const groundShadow = new THREE.Mesh(new THREE.PlaneGeometry(300, 50), shadowMat)
-  groundShadow.position.set(0, -286, -300)
+  groundShadow.position.set(0, -286 * shadowScale, -300 * shadowScale)
   groundShadow.renderOrder = -10
   scene.add(groundShadow)
 
@@ -298,7 +300,7 @@ export function createCookie3DScene(canvas: any, gl: any, width: number, height:
     cookie.rotation.y = spinAge < COOKIE3D_SPIN_RAMP
       ? (0.5 * COOKIE3D_SPIN_SPEED * spinAge * spinAge) / COOKIE3D_SPIN_RAMP
       : COOKIE3D_SPIN_SPEED * (spinAge - COOKIE3D_SPIN_RAMP / 2)
-    groundShadow.scale.setScalar(Math.max(0.01, popped))
+    groundShadow.scale.setScalar(Math.max(0.01, popped * shadowScale))
     shadowMat.uniforms.uOpacity.value = COOKIE3D_SHADOW_OPACITY * popped
     for (const { d, mesh, mat } of dotMeshes) {
       const local = t - d.appearAt

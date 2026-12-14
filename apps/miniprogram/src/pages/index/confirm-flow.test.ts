@@ -106,7 +106,7 @@ describe('确认结果的全屏串行弹窗', () => {
 
   it('⭐ 每一步可带 theme；页面用主题色让 s1→s2 真的有过渡', () => {
     expect(PAGE).toContain("theme: { bg: '#4177C9', fg: '#ffffff' }")
-    expect(FLOW_STEPS).toContain("theme: { bg: '#FFF189', fg: '#000000' }")
+    expect(FLOW_STEPS).toContain("theme: { bg: COOKIE_BG, fg: COOKIE_FG }")
     expect(FLOW_STEPS).toContain("'饼干+' +")
     expect(PAGE).toContain("key: 'streak'")
     expect(FLOW_STEPS).toContain("key: 'cookie'")

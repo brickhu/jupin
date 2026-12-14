@@ -16,7 +16,7 @@ import { themeFromHash } from '@jushuo/shared'
 import { navPadTop } from '../../lib/nav'
 import { COLOR_TOKENS } from './color-tokens'
 import { TROPHY_BG } from '../../components/canvas-stage/trophy-draw'
-import { rankFlowStep, type FlowStep } from '../../components/flow-modal/flow-modal-steps'
+import { COOKIE_BG, COOKIE_FG, rankFlowStep, type FlowStep } from '../../components/flow-modal/flow-modal-steps'
 
 const VARIANTS = ['fill', 'outline', 'ghost', 'glass'] as const
 
@@ -105,7 +105,7 @@ function cookieStep(): FlowStep {
     key: 'cookie',
     title: '饼干+3',
     content: '饼干可以补充能量及连战天数',
-    theme: { bg: '#FFF189', fg: '#000000' },
+    theme: { bg: COOKIE_BG, fg: COOKIE_FG },
     scene: 'cookie',
   }
 }

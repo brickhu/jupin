@@ -85,6 +85,8 @@ describe('scene3d-stage · flow-modal 的 WebGL 3D 舞台', () => {
     expect(COOKIE_MODEL).toContain('new THREE.CircleGeometry(1, 24)')
     expect(COOKIE_MODEL).toContain('mat.opacity =')
     expect(COOKIE_MODEL).toContain('COOKIE3D_POP_END = 0.55')
+    expect(COOKIE_MODEL).toContain('COOKIE3D_ART_SCALE = 0.6')
+    expect(COOKIE_MODEL).toContain('const shadowScale = COOKIE3D_ART_SCALE / 0.95')
     expect(COOKIE_MODEL).toContain('cookie.rotation.y =')
     expect(COOKIE_MODEL).not.toMatch(/bob\b/)
   })

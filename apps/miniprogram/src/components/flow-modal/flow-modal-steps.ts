@@ -181,12 +181,17 @@ export function pruneBgLayers(layers: FlowBgLayer[]): FlowBgLayer[] {
   return (Array.isArray(layers) ? layers : []).filter((l) => l && l.on)
 }
 
+/** 饼干到账的整屏配色（2026-12-15 用户定：青绿底 #59D4B5 + 黑字） */
+export const COOKIE_BG = '#59D4B5'
+export const COOKIE_FG = '#000000'
+
 /**
  * ⭐ **饼干到账那一步**（语音提测后的确认流程 / 生词复习结算共用）。
  *
- * 为什么要有这个函数：同样的「浅黄底 + 饼干场景 + 这句话」出现在两个流程里，
+ * 为什么要有这个函数：同样的「青绿底 + 饼干场景 + 这句话」出现在两个流程里，
  * 各写一份就会漂移（配色、场景、文案改一处漏一处）。用户 2026-12-14 定：
  * 饼干下发统一用 flow-modal，所以步骤也必须是同一份。
+ * 底色 2026-12-15 从浅黄改为青绿 `#59D4B5`（fg 仍黑字）。
  *
  * ⚠️ `earned <= 0` 不该调用它 —— 调用方先判，**没拿到就不弹**（prd §7.6）。
  */
@@ -195,8 +200,8 @@ export function cookieFlowStep(earned: number): FlowStep {
     key: 'cookie',
     title: '饼干+' + Math.max(0, Math.floor(Number(earned) || 0)),
     content: '饼干可以补充能量及连战天数',
-    /** ⭐ 饼干整屏浅黄底黑字；场景：弹出 + 碎屑 + 220ms 的落桌声，时长 780ms */
-    theme: { bg: '#FFF189', fg: '#000000' },
+    /** ⭐ 饼干整屏青绿底黑字；场景：WebGL 3D 饼干，220ms 落桌声，时长 780ms */
+    theme: { bg: COOKIE_BG, fg: COOKIE_FG },
     scene: 'cookie',
   }
 }

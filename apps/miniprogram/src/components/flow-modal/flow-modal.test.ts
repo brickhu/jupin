@@ -79,7 +79,7 @@ describe('cookieFlowStep —— 饼干到账的唯一步骤形状', () => {
     const step = cookieFlowStep(12)
     expect(step.key).toBe('cookie')
     expect(step.title).toBe('饼干+12')
-    expect(step.theme).toEqual({ bg: '#FFF189', fg: '#000000' })
+    expect(step.theme).toEqual({ bg: '#59D4B5', fg: '#000000' })
     expect(step.scene).toBe('cookie')
     expect(step.content).toContain('补充能量')
   })

@@ -186,7 +186,7 @@
       <ui-button variant="ghost" size="md" roundness="full" data-case="cookie" bind:press="onOpenFlow">只看饼干</ui-button>
     </view>
     <view class="text-22rpx text-page-on/50 mt-[24rpx]">
-      连战整屏 #4177C9 白字、饼干整屏 #FFF189 黑字 —— 这就是 s1→s2 的主题过渡。
+      连战整屏 #4177C9 白字、饼干整屏 #59D4B5 黑字 —— 这就是 s1→s2 的主题过渡。
       图区的 trophy / cookie 是 WebGL 3D（scene3d-stage）；火焰等仍是 canvas-stage（2D）。
     </view>
   </view>
