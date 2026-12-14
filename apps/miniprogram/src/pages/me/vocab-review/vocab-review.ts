@@ -13,7 +13,8 @@ import { navPadTop } from '../../../lib/nav'
 import { playAudioUrl, stopAudio } from '../../../lib/playback'
 import { newRequestId } from '../../../lib/request-id'
 import { ROUTES } from '../../../lib/route'
-import { intervalTextOf, progressTextOf, summaryLineOf } from '../../../lib/vocab-view'
+import { intervalTextOf, progressTextOf } from '../../../lib/vocab-view'
+import { progressCellsOf, type ReviewResultRow } from '../../../lib/vocab-review-view'
 
 /**
  * ⭐ 生词复习卡（prd §7.12）—— 「听发音 + 看中文，选英文」。
@@ -63,6 +64,8 @@ interface SessionState {
   attemptId: string
   /** 整场复习的 id（取卡时生成；答题与结算都带它） */
   sessionId: string
+  /** 每张卡的服务端对错（进度条 / 结果页用；null = 还没答） */
+  results: Array<boolean | null>
   /** 整场结算结果（饼干是一次性下发的） */
   settle: VocabSessionSettleResult | null
   settling: boolean
@@ -94,6 +97,7 @@ function blankSession(mode: 'due' | 'extra'): SessionState {
     emptyText: '',
     summaryText: '',
     isLast: false,
+    results: [],
     elapsedMs: 0,
     attemptId: '',
     sessionId: '',
@@ -110,6 +114,12 @@ Page({
     navTop: 0,
     loading: true,
     error: '',
+    /** 顶部「复习生词 (N)」 */
+    navTitle: '复习生词',
+    /** 进度条每格：success / error / current / pending */
+    progressCells: [] as string[],
+    /** 结果页：每张卡一行 */
+    resultRows: [] as ReviewResultRow[],
     ...blankSession('due'),
   },
 
@@ -138,6 +148,7 @@ Page({
       const res = await fetchVocabReview(mode)
       const session = blankSession(res.mode)
       session.cards = res.cards
+      session.results = new Array(res.cards.length).fill(null)
       session.sessionId = newRequestId('vocab-session')
       session.emptyText =
         res.mode === 'extra'
@@ -153,6 +164,9 @@ Page({
         cards: res.cards,
         emptyText: session.emptyText,
         phase: res.cards.length === 0 ? 'done' : 'answering',
+        navTitle: res.cards.length > 0 ? '复习生词 (' + res.cards.length + ')' : '复习生词',
+        progressCells: [],
+        resultRows: [],
         sessionId: session.sessionId,
         settle: null,
         settling: false,
@@ -204,13 +218,18 @@ Page({
       nextDueText: '',
       progressText: this.session.progressText,
       isLast: this.session.isLast,
+      progressCells: progressCellsOf(
+        this.session.cards.length,
+        this.session.results,
+        i,
+        'answering',
+      ),
     })
     this.playCurrent()
   },
 
-  /** ⭐ 播这一题的发音（题面）—— 失败退回微信 TTS 插件 */
-  async playCurrent() {
-    const card = this.session.current
+  /** ⭐ 播某一个词的发音（题面 / 结果页的喇叭共用）—— 失败退回微信 TTS 插件 */
+  async playCard(card: VocabReviewCard | null | undefined) {
     const word = card?.word ?? ''
     if (!word) return
     stopAudio()
@@ -229,8 +248,18 @@ Page({
     if (src) await playAudioUrl(src, '插件发音', () => {})
   },
 
+  async playCurrent() {
+    await this.playCard(this.session.current)
+  },
+
   onSpeak() {
     void this.playCurrent()
+  },
+
+  /** 结果页每一行的喇叭：播这一行的卡，不是 current */
+  onSpeakResult(e: WechatMiniprogram.TouchEvent) {
+    const i = Number((e.currentTarget.dataset as { index?: number }).index)
+    void this.playCard(this.session.cards[i])
   },
 
   /**
@@ -250,8 +279,19 @@ Page({
     const correct = word === card.word
     this.session.chosen = word
     this.session.correct = correct
+    this.session.results[this.session.index] = correct
     this.session.phase = 'feedback'
-    this.setData({ phase: 'feedback', chosen: word, correct })
+    this.setData({
+      phase: 'feedback',
+      chosen: word,
+      correct,
+      progressCells: progressCellsOf(
+        this.session.cards.length,
+        this.session.results,
+        this.session.index,
+        'feedback',
+      ),
+    })
     await this.submitAnswer(word, elapsedMs)
   },
 
@@ -285,6 +325,7 @@ Page({
       )
       /** 服务端才是对错的权威（端侧那一下只是即时反馈） */
       this.session.correct = res.correct
+      this.session.results[this.session.index] = res.correct
       this.session.result = res
       this.session.submitted = true
       this.session.submitting = false
@@ -299,6 +340,12 @@ Page({
         nextDueText: this.session.nextDueText,
         answered: this.session.answered,
         correctCount: this.session.correctCount,
+        progressCells: progressCellsOf(
+          this.session.cards.length,
+          this.session.results,
+          this.session.index,
+          'feedback',
+        ),
       })
     } catch (err) {
       this.session.submitting = false
@@ -309,7 +356,7 @@ Page({
     }
   },
 
-  /** 下一张；最后一张 → 结算 */
+  /** 下一张；最后一张 → **先看本次汇总**（结算在汇总页点「完成复习」才触发） */
   onNext() {
     if (!this.session.submitted || this.session.submitting || this.session.settling) return
     const next = this.session.index + 1
@@ -317,7 +364,33 @@ Page({
       this.showCard(next)
       return
     }
-    void this.settleAndFinish()
+    this.showResult()
+  },
+
+  /**
+   * ⭐ 单次复习汇总（用户 2026-12-14 设计稿 pages/me/words/result）：
+   *    每张卡 + 对错列表 + 正确/错误计数；**还没结算饼干**。
+   */
+  showResult() {
+    this.session.phase = 'done'
+    const resultRows: ReviewResultRow[] = this.session.cards.map((c, i) => ({
+      index: i + 1,
+      word: c.word,
+      correct: this.session.results[i] === true,
+      audio: c.audio,
+    }))
+    this.setData({
+      phase: 'done',
+      resultRows,
+      answered: this.session.answered,
+      correctCount: this.session.correctCount,
+      progressCells: progressCellsOf(
+        this.session.cards.length,
+        this.session.results,
+        this.session.index,
+        'done',
+      ),
+    })
   },
 
   /**
@@ -347,7 +420,7 @@ Page({
         return
       }
       this.setData({ settling: false, earned: res.earned })
-      this.finish()
+      this.leaveAfterSettle()
     } catch (err) {
       this.session.settling = false
       this.setData({
@@ -357,32 +430,28 @@ Page({
     }
   },
 
-  /** flow-modal 最后一步确认：收弹层 → 总结 */
+  /** flow-modal 最后一步确认：收弹层 → 回生词本（本次复习完成） */
   onFlowDone() {
     this.setData({ flowVisible: false })
-    this.finish()
+    this.leaveAfterSettle()
   },
 
-  /** flow-modal 被中断（切后台 / 跳走）：饼干已经落账，收起弹层直接总结 */
+  /** flow-modal 被中断（切后台 / 跳走）：饼干已经落账，收起弹层 → 回生词本 */
   onFlowInterrupt() {
     this.setData({ flowVisible: false })
-    this.finish()
+    this.leaveAfterSettle()
   },
 
-  /** 总结 */
-  finish() {
-    this.session.phase = 'done'
-    this.setData({
-      phase: 'done',
-      summaryText: summaryLineOf(
-        this.session.answered,
-        this.session.correctCount,
-        this.session.earned,
-      ),
-      answered: this.session.answered,
-      correctCount: this.session.correctCount,
-      earned: this.session.earned,
-    })
+  /** 汇总页的「完成复习」：才触发整场结算；有饼干弹 flow-modal，没饼干直接走 */
+  onFinishReview() {
+    if (this.session.phase !== 'done' || this.session.cards.length === 0) return
+    void this.settleAndFinish()
+  },
+
+  /** 结算完成（或没有饼干）→ 回上一页；失败留在汇总页 */
+  leaveAfterSettle() {
+    wx.showToast({ title: this.session.earned > 0 ? '饼干已到账' : '复习完成', icon: 'none' })
+    this.onBack()
   },
 
   /** 0 到期时的兜底：换成随便复习 */

@@ -218,15 +218,18 @@ Component({
 
       /** ① 这句正文里的分拍 / 发音提示（拿不到不影响查词典） */
       let syllables: string[] = []
-      try {
-        const detail = await fetchArticleContent(articleId)
-        const w = detail.words?.[wi]
-        if (w) {
-          syllables = Array.isArray(w.syllables) ? w.syllables : []
-          this.setData({ tip: w.tip || '' })
+      /** 从生词列表打开时没有句子（articleId 空）：不要去请求 /api/article/ */
+      if (articleId) {
+        try {
+          const detail = await fetchArticleContent(articleId)
+          const w = detail.words?.[wi]
+          if (w) {
+            syllables = Array.isArray(w.syllables) ? w.syllables : []
+            this.setData({ tip: w.tip || '' })
+          }
+        } catch {
+          /* 词表拿不到不影响查词典 */
         }
-      } catch {
-        /* 词表拿不到不影响查词典 */
       }
       if (!this.data.show || this.data.word !== word) return
 

@@ -13,6 +13,7 @@
         "collection/collection",
         "vocab/vocab",
         "vocab-review/vocab-review",
+        "vocab-list/vocab-list",
         "streak/streak",
         "energy/energy",
         "cookies/cookies"

@@ -1,33 +1,40 @@
 import type { VocabItem } from '@jushuo/shared'
 
-import {
-  fetchVocabSummary,
-  listVocab,
-  removeVocabWord,
-  setVocabMastered,
-} from '../../../lib/api/client'
+import { listVocab } from '../../../lib/api/client'
 import { navPadTop } from '../../../lib/nav'
 import { ROUTES, go } from '../../../lib/route'
-import { dueTextOf, rewardLineOf, reviewButtonText } from '../../../lib/vocab-view'
 
 /**
- * ⭐ 「生词本」—— 今天到期 → 以后到期 → 已掌握。
- *
- * 一条 = 一个词（只存单词，不存来源句子，prd §7.12）。
- * 页面只做三件事：取列表 / 去复习 / 管理（移出、标掌握）。
- *
- * ⚠️ 复习入口只有一颗按钮：有到期词 → 「一键复习 N 个」；没有 → 「随便复习 10 个」；
- *    空生词本 → 按钮置灰。**不给一个点了没反应的死按钮。**
- * ⚠️ 每次 onShow 重拉：刚复习完回来，到期数与"以后复习"必须当场变。
+ * ⭐ 生词本首页（用户 2026-12-14 设计稿的 pages/me/words/index）：
+ *   · 中间：「N 个待复习生词」+「复习生词」；
+ *   · 底部：「已添加 N 个生词 >」→ 生词列表；掌握 / 待掌握统计；
+ *   · 悬浮的淡色单词胶囊只是背景装饰（取真实生词，不参与点击）。
+ * 具体生词列表在 pages/me/vocab-list；复习在 vocab-review。
  */
 
-interface VocabRow extends VocabItem {
-  /** 列表右侧的时间文案（今天复习 / 明天 / N 天后 / 已掌握） */
-  dueText: string
-  /** `/ˌɑːpərˈtuːnəti/`；词典没给音标就是空串 */
-  ipaText: string
-  /** 今天到期（给「今天复习」上色用） */
-  dueToday: boolean
+/** 背景单词胶囊的位置（顺序固定，词从真实生词里取） */
+const CHIP_CLASSES = [
+  'left-[4%] top-[14%] -rotate-6',
+  'right-[4%] top-[20%] rotate-3',
+  'left-[-6%] top-[38%] rotate-2',
+  'right-[-4%] top-[38%] -rotate-2',
+  'left-[10%] top-[60%] -rotate-3',
+  'right-[8%] top-[64%] rotate-3',
+]
+/** 背景色用主题变量（动态 slash 类不会被 Uno 改写，改用 style + 变量） */
+const CHIP_COLORS = [
+  'var(--colors-success)',
+  'var(--colors-accent)',
+  'var(--colors-error)',
+  'var(--colors-accent)',
+  'var(--colors-primary)',
+  'var(--colors-error)',
+]
+
+interface FloatingWord {
+  text: string
+  cls: string
+  color: string
 }
 
 Page({
@@ -35,17 +42,12 @@ Page({
     navTop: 0,
     loading: true,
     error: '',
-    rows: [] as VocabRow[],
+    rows: [] as VocabItem[],
     total: 0,
     dueCount: 0,
     masteredCount: 0,
-    todayEarned: 0,
-    /** 「今天已得 N 🍪（上限 40）」 */
-    rewardLine: '',
-    /** 主按钮文案（见 reviewButtonText） */
-    buttonText: '还没有生词',
-    /** 正在发起复习（防连点） */
     starting: false,
+    floatingWords: [] as FloatingWord[],
   },
 
   onLoad() {
@@ -53,7 +55,6 @@ Page({
     void this.load()
   },
 
-  /** ⚠️ 每次回到这一页都重拉：刚复习过 / 刚移出，回来必须是新的 */
   onShow() {
     if (!this.data.loading) void this.load()
   },
@@ -66,26 +67,21 @@ Page({
   async load() {
     this.setData({ error: '' })
     try {
-      const [list, sum] = await Promise.all([listVocab(), fetchVocabSummary()])
-      const now = Date.now()
-      const rows: VocabRow[] = list.items.map((i) => ({
-        ...i,
-        dueText: i.mastered ? '已掌握' : dueTextOf(i.dueAt, now),
-        ipaText: i.phonetic.us ? '/' + i.phonetic.us + '/' : '',
-        dueToday: !i.mastered && i.dueAt <= now,
+      const list = await listVocab()
+      const floatingWords: FloatingWord[] = list.items.slice(0, CHIP_CLASSES.length).map((i, k) => ({
+        text: i.word,
+        cls: CHIP_CLASSES[k % CHIP_CLASSES.length] as string,
+        color: CHIP_COLORS[k % CHIP_COLORS.length] as string,
       }))
       this.setData({
         loading: false,
-        rows,
+        rows: list.items,
         total: list.total,
         dueCount: list.dueCount,
         masteredCount: list.masteredCount,
-        todayEarned: sum.todayEarned,
-        rewardLine: rewardLineOf(sum.todayEarned, sum.dailyCapWords, sum.rewardPerWord),
-        buttonText: reviewButtonText(list.dueCount, list.total),
+        floatingWords,
       })
     } catch (err) {
-      /** ⚠️ 失败时保留已有列表 —— 拉不到新的不该把已经看到的内容也清掉 */
       this.setData({ loading: false, error: (err as Error).message || '加载失败' })
     }
   },
@@ -94,7 +90,7 @@ Page({
     void this.load()
   },
 
-  /** ⭐ 一键复习（有到期）或随便复习（0 到期时的兜底） */
+  /** 中间按钮：有到期先复习到期的；没有到期时由复习页给「随便复习」兜底 */
   onStart() {
     if (this.data.starting || this.data.total === 0) return
     const mode = this.data.dueCount > 0 ? 'due' : 'extra'
@@ -104,52 +100,8 @@ Page({
     })
   },
 
-  /**
-   * 移出（要确认）。
-   *
-   * ⚠️ 先乐观地从列表拿掉；失败整页还原 —— 这一页的真相是服务端那份。
-   * ⚠️ 移出会**连带删掉复习流水**（schema 的级联），确认文案里已经说了。
-   */
-  async onRemove(e: WechatMiniprogram.TouchEvent) {
-    const word = String((e.currentTarget.dataset as { word?: string }).word ?? '')
-    if (!word) return
-    const ok = await new Promise<boolean>((resolve) => {
-      wx.showModal({
-        title: '移出生词本',
-        content: '移出后，这个词的复习记录也会一起删掉。',
-        confirmText: '移出',
-        confirmColor: '#FF4C4C',
-        success: (r) => resolve(Boolean(r.confirm)),
-        fail: () => resolve(false),
-      })
-    })
-    if (!ok) return
-    try {
-      await removeVocabWord(word)
-      wx.showToast({ title: '已移出', icon: 'none' })
-      await this.load()
-    } catch (err) {
-      wx.showToast({ title: (err as Error).message || '移出失败', icon: 'none', duration: 2000 })
-    }
-  },
-
-  /**
-   * 标为已掌握 / 恢复复习。
-   *
-   * ⚠️ 取消掌握会把 due_at 拉回现在（服务端做）—— 所以恢复后它立刻排在"今天复习"。
-   * ⚠️ 不乐观改本地：mastered 影响排序与到期数，让服务端那一份说了算，失败就重拉。
-   */
-  async onMaster(e: WechatMiniprogram.TouchEvent) {
-    const ds = e.currentTarget.dataset as { word?: string; mastered?: number | string }
-    const word = String(ds.word ?? '')
-    if (!word) return
-    const next = Number(ds.mastered) !== 1
-    try {
-      await setVocabMastered(word, next)
-      wx.showToast({ title: next ? '已标为掌握' : '已恢复复习', icon: 'none' })
-      await this.load()
-    } catch (err) {
-      wx.showToast({ title: (err as Error).message || '操作失败', icon: 'none', duration: 2000 })
-    }
+  /** 底部「已添加 N 个生词」→ 生词列表 */
+  onOpenList() {
+    void go(ROUTES.vocabList.url)
   },
 })

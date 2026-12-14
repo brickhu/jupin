@@ -1,0 +1,10 @@
+{
+  "navigationBarTitleText": "生词列表",
+  "enablePullDownRefresh": true,
+  "backgroundTextStyle": "dark",
+  "usingComponents": {
+    "nav-bar": "/components/nav-bar/nav-bar",
+    "ui-icon": "/components/ui-icon/ui-icon",
+    "word-sheet": "/components/word-sheet/word-sheet"
+  }
+}

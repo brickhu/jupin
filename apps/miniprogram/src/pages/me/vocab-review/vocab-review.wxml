@@ -1,28 +1,26 @@
 <!--
-  ⭐ 生词复习卡：听发音 + 看中文，选英文。
-
-  ⚠️ 选中即锁定（不给改答案）；答完先给即时反馈，再显示背面（音标 / 义项 / 例句 / 助记）。
-  ⚠️ 提交失败留在当前卡：给「重试」，不许静默跳过（否则饼干与记忆曲线都丢了）。
-  ⚠️ 只有「一键复习（到期）」发饼干；「随便复习」只更新曲线。
+  ⭐ 生词复习（设计稿 pages/me/words/review / right / wrong / result）：
+     选择 → 对错反馈 → 单次汇总 → 点「完成复习」才结算并弹饼干 flow-modal。
+  ⚠️ 每答一题仍然即时 POST（不能攒到最后）；失败留在当前卡给重试。
+  ⚠️ 汇总页只是已经提交的结果；**结算不在答完时发生**。
 -->
-<view class="px-[24rpx] pb-[60rpx] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
+<view class="px-[24rpx] pb-[60rpx] min-h-[100vh] box-border flex flex-col" style="padding-top:{{navTop}}px">
 
   <boot-overlay />
-  <nav-bar id="nav" title="复习" />
+  <nav-bar id="nav" title="{{navTitle}}" />
 
-  <!-- ── 取卡中 / 取不到 ─────────────────────────────────────── -->
-  <view class="card p-[40rpx]" wx:if="{{loading}}">
+  <view class="card p-[40rpx] mt-[24rpx]" wx:if="{{loading}}">
     <text class="text-28rpx text-page-on/65">正在准备复习卡…</text>
   </view>
-  <view class="card p-[40rpx]" wx:elif="{{error}}">
+  <view class="card p-[40rpx] mt-[24rpx]" wx:elif="{{error}}">
     <text class="text-28rpx text-error block leading-[1.6]">{{error}}</text>
     <view class="mt-md h-88 rounded-full bg-surface-strong text-page-on flex items-center justify-center text-sm"
           bindtap="onRetry" hover-class="active__opacity-60">重试</view>
   </view>
 
   <block wx:else>
-    <!-- ── 没有卡：0 到期（可随便复习）或生词本为空 ─────────────── -->
-    <view wx:if="{{phase === 'done' && cards.length === 0}}" class="card p-[40rpx] flex flex-col items-center">
+    <!-- 没有卡：0 到期（可随便复习）或生词本为空 -->
+    <view wx:if="{{phase === 'done' && cards.length === 0}}" class="card p-[40rpx] mt-[24rpx] flex flex-col items-center">
       <text class="text-28rpx text-page-on/65 text-center leading-[1.6]">{{emptyText}}</text>
       <view wx:if="{{mode === 'due'}}" class="mt-md w-full h-88 rounded-full bg-primary text-primary-on flex items-center justify-center text-sm"
             bindtap="onExtra" hover-class="active__opacity-60">随便复习 10 个词</view>
@@ -30,83 +28,92 @@
             bindtap="onBack" hover-class="active__opacity-60">回生词本</view>
     </view>
 
-    <!-- ── 复习完成 ───────────────────────────────────────────── -->
-    <view wx:elif="{{phase === 'done'}}" class="card p-[40rpx] flex flex-col items-center">
-      <text class="text-[56rpx] leading-none">🎉</text>
-      <text class="text-30rpx font-semibold text-page-on text-center leading-[1.5] mt-md">{{summaryText}}</text>
-      <text class="text-24rpx text-page-on/50 text-center leading-[1.6] mt-xs">复习记录已经保存</text>
-      <view class="mt-md w-full h-88 rounded-full bg-primary text-primary-on flex items-center justify-center text-sm"
-            bindtap="onBack" hover-class="active__opacity-60">回生词本</view>
-    </view>
-
-    <!-- ── 一张卡 ─────────────────────────────────────────────── -->
-    <block wx:else>
-      <view class="flex items-center justify-between mb-sm">
-        <text class="text-22rpx text-page-on/50">{{progressText}}{{mode === 'extra' ? ' · 随便复习' : ''}}</text>
-        <view class="w-64 h-64 rounded-full bg-surface-strong flex items-center justify-center"
-              bindtap="onSpeak" hover-class="active__opacity-60">
-          <ui-icon class="text-base" name="mdi:play" />
-        </view>
-      </view>
-
-      <!-- 正面：中文释义 + 4 个英文词 -->
-      <view class="card p-md">
-        <text class="text-22rpx text-page-on/50">听发音，选出这个词</text>
-        <view class="mt-sm flex flex-col gap-[6rpx]">
-          <text wx:for="{{frontSenses}}" wx:key="index" class="text-28rpx leading-[1.5] text-page-on">{{item}}</text>
-        </view>
-        <view class="mt-md flex flex-col gap-sm">
-          <view wx:for="{{current.options}}" wx:key="*this" data-word="{{item}}" bindtap="onPick"
-                class="h-88 rounded-full flex items-center justify-center text-sm border-[1rpx] border-solid
-                {{phase === 'feedback' && item === current.word ? 'bg-success text-success-on border-success'
-                  : (phase === 'feedback' && item === chosen && !correct ? 'bg-error text-error-on border-error'
-                    : (phase === 'feedback' ? 'bg-surface-strong text-page-on/40 border-surface-strong'
-                      : 'bg-surface-strong text-page-on border-surface-strong'))}}"
-                hover-class="{{phase === 'answering' ? 'active__opacity-60' : 'none'}}">{{item}}</view>
-        </view>
-      </view>
-
-      <!-- 背面：对错 + 完整词条 + 下次复习 -->
-      <view wx:if="{{phase === 'feedback'}}" class="card mt-[24rpx] p-md">
-        <view class="flex items-center">
-          <text class="text-28rpx font-medium {{correct ? 'text-success' : 'text-error'}}">{{correct ? '答对了' : '答错了'}}</text>
-        </view>
-        <view class="mt-sm flex items-baseline">
-          <text class="font-jupin text-[40rpx] leading-[1.2] text-page-on">{{current.word}}</text>
-          <text wx:if="{{current.phonetic.us}}" class="font-jupin text-xs leading-[1.2] text-page-on/50 ml-sm">/{{current.phonetic.us}}/</text>
-        </view>
-        <text wx:if="{{current.headword && current.headword !== current.word}}" class="text-xs text-page-on/50 block mt-xs">原形：{{current.headword}}</text>
-        <view class="mt-sm flex flex-col gap-[4rpx]">
-          <text wx:for="{{current.senses}}" wx:key="index" class="text-26rpx leading-[1.5] text-page-on">{{item}}</text>
-        </view>
-        <view wx:if="{{current.variants.length > 0}}" class="mt-sm flex flex-wrap gap-xs">
-          <text wx:for="{{current.variants}}" wx:key="index" class="text-22rpx text-page-on/60">{{item.name}}：{{item.value}}</text>
-        </view>
-        <view wx:if="{{current.examples.length > 0}}" class="mt-sm flex flex-col gap-sm">
-          <view wx:for="{{current.examples}}" wx:key="index" class="flex flex-col gap-[2rpx]">
-            <text class="font-jupin text-26rpx leading-[1.45] text-page-on">{{item.en}}</text>
-            <text class="text-22rpx leading-[1.45] text-page-on/50">{{item.zh}}</text>
+    <!-- 单次复习汇总（结果页）—— 点「完成复习」才结算 -->
+    <view wx:elif="{{phase === 'done'}}" class="flex-1 flex flex-col">
+      <view class="mt-[32rpx] flex flex-col gap-[20rpx]">
+        <view wx:for="{{resultRows}}" wx:key="index" class="flex items-center gap-sm">
+          <text class="w-[32rpx] shrink-0 text-[24rpx] leading-[1.2] text-page-on/40">{{item.index}}</text>
+          <view class="flex-1 h-[96rpx] rounded-[24rpx] px-[24rpx] flex items-center {{item.correct ? 'bg-success/15' : 'bg-error/15'}}">
+            <view class="p-xs shrink-0" data-index="{{index}}" catchtap="onSpeakResult" hover-class="active__opacity-60">
+              <ui-icon class="text-base text-page-on" name="local:sound" />
+            </view>
+            <text class="ml-sm flex-1 min-w-0 text-[30rpx] leading-[1.3] text-page-on truncate">{{item.word}}</text>
+            <view class="ml-sm w-[40rpx] h-[40rpx] rounded-full shrink-0 flex items-center justify-center {{item.correct ? 'bg-success' : 'bg-error'}}">
+              <ui-icon class="text-[24rpx] text-white" name="{{item.correct ? 'mdi:check' : 'local:close'}}" />
+            </view>
           </view>
         </view>
-        <view wx:if="{{current.mnemonics.length > 0}}" class="mt-sm flex flex-col gap-[4rpx]">
-          <text class="text-22rpx text-page-on/50">助记</text>
-          <text wx:for="{{current.mnemonics}}" wx:key="index" class="text-22rpx leading-[1.6] text-page-on/75">{{item}}</text>
-        </view>
-        <text wx:if="{{submitted}}" class="text-22rpx text-page-on/50 block mt-sm">下次复习：{{nextDueText}}</text>
+      </view>
 
-        <!-- 提交失败：留在当前卡，可重试 -->
-        <view wx:if="{{submitError}}" class="mt-sm rounded-1 bg-[#FFECEC] px-sm py-xs">
+      <view class="flex-1"></view>
+
+      <text class="text-center text-[26rpx] leading-[1.4] text-page-on">正确{{correctCount}}，错误{{answered - correctCount}}</text>
+      <view wx:if="{{settleError}}" class="mt-sm rounded-1 bg-[#FFECEC] px-sm py-xs">
+        <text class="text-22rpx text-error leading-[1.5]">{{settleError}}</text>
+      </view>
+      <view class="mt-[24rpx] h-[88rpx] rounded-full bg-primary text-primary-on flex items-center justify-center text-sm {{settling ? 'opacity-60' : ''}}"
+            bindtap="onFinishReview" hover-class="{{settling ? 'none' : 'active__opacity-60'}}">{{settling ? '结算中…' : (settleError ? '重试结算' : '完成复习')}}</view>
+    </view>
+
+    <!-- 选择态 / 对错反馈 -->
+    <view wx:else class="flex-1 flex flex-col min-h-0">
+      <!-- 顶部进度条：每张卡一格 -->
+      <view class="mt-[24rpx] flex gap-[8rpx]">
+        <view wx:for="{{progressCells}}" wx:key="index" class="flex-1 h-[8rpx] rounded-full {{item === 'success' ? 'bg-success' : (item === 'error' ? 'bg-error' : (item === 'current' ? 'bg-page-on/25' : 'bg-surface-strong'))}}"></view>
+      </view>
+
+      <!-- 选择态 -->
+      <view wx:if="{{phase === 'answering'}}" class="flex-1 flex flex-col">
+        <view class="mt-[40rpx] flex items-center justify-between">
+          <text class="text-[24rpx] leading-[1.4] text-page-on/50">听发音，选出正确的单词</text>
+          <view class="p-sm shrink-0" bindtap="onSpeak" hover-class="active__opacity-60">
+            <ui-icon class="text-base text-page-on" name="local:sound" />
+          </view>
+        </view>
+        <view class="mt-[32rpx] flex flex-col gap-[8rpx]">
+          <text wx:for="{{frontSenses}}" wx:key="index" class="text-[30rpx] font-medium leading-[1.6] text-page-on">{{item}}</text>
+        </view>
+
+        <view class="flex-1"></view>
+
+        <view class="flex flex-col gap-[20rpx] pb-[8rpx]">
+          <view wx:for="{{current.options}}" wx:key="*this" data-word="{{item}}" bindtap="onPick"
+                class="h-[96rpx] rounded-full flex items-center justify-center text-[30rpx] bg-surface-strong text-page-on"
+                hover-class="active__opacity-60">{{item}}</view>
+        </view>
+      </view>
+
+      <!-- 对错反馈 -->
+      <view wx:elif="{{phase === 'feedback'}}" class="flex-1 flex flex-col">
+        <view class="mt-[40rpx] flex items-center">
+          <view class="w-[40rpx] h-[40rpx] rounded-full shrink-0 flex items-center justify-center {{correct ? 'bg-success' : 'bg-error'}}">
+            <ui-icon class="text-[24rpx] text-white" name="{{correct ? 'mdi:check' : 'local:close'}}" />
+          </view>
+          <text class="ml-sm text-[24rpx] leading-[1.4] text-page-on/50">{{correct ? '选择正确' : '选择错误'}}</text>
+          <view class="ml-auto p-sm shrink-0" bindtap="onSpeak" hover-class="active__opacity-60">
+            <ui-icon class="text-base text-page-on" name="local:sound" />
+          </view>
+        </view>
+
+        <view class="mt-[32rpx] flex flex-col items-start">
+          <text class="font-jupin text-[56rpx] leading-[1.2] text-page-on">{{current.word}}</text>
+          <text wx:if="{{current.phonetic.us || current.phonetic.uk}}" class="mt-[8rpx] font-jupin text-[24rpx] leading-[1.4] text-page-on/50">/{{current.phonetic.us || current.phonetic.uk}}/</text>
+          <view class="mt-[24rpx] flex flex-col gap-[8rpx]">
+            <text wx:for="{{frontSenses}}" wx:key="index" class="text-[30rpx] font-medium leading-[1.6] text-page-on">{{item}}</text>
+          </view>
+        </view>
+
+        <view class="flex-1"></view>
+
+        <view wx:if="{{submitError}}" class="mb-sm rounded-1 bg-[#FFECEC] px-sm py-xs">
           <text class="text-22rpx text-error leading-[1.5]">{{submitError}}</text>
           <text class="text-22rpx text-error font-medium ml-sm" bindtap="onRetrySubmit">重试</text>
         </view>
-        <view wx:if="{{settleError}}" class="mt-sm rounded-1 bg-[#FFECEC] px-sm py-xs">
-          <text class="text-22rpx text-error leading-[1.5]">{{settleError}}</text>
-        </view>
-
-        <view wx:if="{{submitted}}" class="mt-md h-88 rounded-full bg-primary text-primary-on flex items-center justify-center text-sm"
-              bindtap="onNext" hover-class="active__opacity-60">{{settling ? '结算中…' : (isLast ? (settleError ? '重试结算' : '完成复习') : '下一张')}}</view>
+        <text wx:if="{{!submitted && submitting}}" class="mb-sm text-center text-[24rpx] text-page-on/40">保存中…</text>
+        <view wx:if="{{submitted}}" class="h-[88rpx] rounded-full bg-primary text-primary-on flex items-center justify-center text-sm"
+              bindtap="onNext" hover-class="active__opacity-60">{{isLast ? '查看结果' : '继续下一个'}}</view>
       </view>
-    </block>
+    </view>
   </block>
 
   <!-- ⭐ 整场复习结束后的一次性饼干（与语音提测后的确认流程同一套 flow-modal） -->

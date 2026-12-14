@@ -1,0 +1,44 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+import { progressCellsOf } from '../../../lib/vocab-review-view'
+
+const DIR = fileURLToPath(new URL('./', import.meta.url))
+const read = (p: string) => readFileSync(p, 'utf-8')
+const WXML = read(DIR + 'vocab-review.wxml')
+const TS = read(DIR + 'vocab-review.ts')
+
+describe('复习页设计稿的 4 个状态', () => {
+  it('选择态 / 对错反馈', () => {
+    expect(WXML).toContain('听发音，选出正确的单词')
+    expect(WXML).toContain('选择正确')
+    expect(WXML).toContain('选择错误')
+    expect(WXML).toContain('继续下一个')
+    expect(WXML).toContain('查看结果')
+    expect(WXML).toContain('frontSenses')
+    expect(WXML).toContain('current.options')
+  })
+
+  it('汇总页：每张卡一行 + 完成复习；结算在完成复习时才触发', () => {
+    expect(WXML).toContain('resultRows')
+    expect(WXML).toContain('完成复习')
+    expect(TS).toContain('showResult()')
+    expect(TS).toContain('onFinishReview')
+    expect(TS).toContain('settleAndFinish()')
+    /** 最后一张的 onNext 只到汇总，不直接结算 */
+    const onNext = TS.slice(TS.indexOf('onNext()'), TS.indexOf('showResult() {'))
+    expect(onNext).toContain('this.showResult()')
+    expect(onNext).not.toContain('settleAndFinish')
+  })
+
+  it('进度条：已答绿/红，当前格高亮，未答灰', () => {
+    expect(progressCellsOf(4, [true, false, null, null], 2, 'answering')).toEqual([
+      'success',
+      'error',
+      'current',
+      'pending',
+    ])
+    expect(progressCellsOf(2, [true, false], 1, 'done')).toEqual(['success', 'error'])
+  })
+})

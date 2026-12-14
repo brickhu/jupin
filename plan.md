@@ -46,6 +46,21 @@
   `drawQuoteCard`、通用导出 `canvas-card-export`、文件轮转 `share-card-files`、
   `GET /api/article/{id}/wxacode`；`typecheck / test（694 + 324 + 308）/ build / check:docs` 绿。
   **待真机验证**：转发一步进面板、出卡后系统面板的保存 / 朋友圈、以及 `USER_DATA_PATH` 兜底路径。
+- [ ] **B171** **生词本五页按 2026-12-14 设计稿重做（首页 / 复习选择 / 反馈 / 汇总 / 列表）**
+  （用户设计稿 `pages/me/words/index` / `review` / `right` / `wrong` / `result` / `list`：
+   ① 首页「N 个待复习生词」+「复习生词」；底部「已添加 N 个生词 >」→ 生词列表；
+   ② 复习选择态：标题「复习生词 (N)」、分段进度条、听发音选词、4 个选项在底部；
+   ③ 对错反馈：选择正确/错误 + 单词/音标/义项 +「继续下一个」/最后「查看结果」；
+   ④ 单次汇总：每张卡一行（勾/叉 + 底色）、正确/错误计数、点「完成复习」才结算并弹饼干；
+   ⑤ 生词列表：发音 / 单词 / 未掌握·已掌握 / X，点整行打开词典查看组件）
+  · 首页 `pages/me/vocab` 只做入口 + 装饰单词胶囊；新增受保护页 `pages/me/vocab-list`（路由 `vocabList`）；
+  · 复习页：`progressCells` 分段进度（success/error/current/pending）、结果行 `resultRows`；
+    `onNext` 最后一张只到汇总，`onFinishReview` 才 `settleAndFinish()`；flow-modal 确认后回上一页；
+  · 列表页：`word-sheet` 弹窗（articleId 空）、发音静态副本、状态切掌握、X 移出确认；
+  · prd §7.12 按新设计更新；测试钉住首页/列表/复习各状态与账号/进度/结算顺序。
+  **做完的标志**：五个状态与设计稿一致；完成复习才结算饼干；typecheck / test / build / check:docs 绿；
+  真机视觉待用户确认。
+
 - [ ] **B147** **分享改为直接调 wx.showShareImageMenu（不再自绘弹层）+ 语音默认不公开 + 真机出码排查**
   （用户 2026-12-09：①「wx.showShareImageMenu 如果是现成的就直接用，不用出弹层」；
   ②「开放默认不能公开！！！用户选择才公开」；③ 真机提示小程序码没生成）

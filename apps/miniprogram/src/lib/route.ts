@@ -73,7 +73,9 @@ export const ROUTES = {
   collection: { url: '/pages/me/collection/collection', route: 'pages/me/collection/collection' },
   /** ⭐ 生词本（二级页；用户面板菜单进来） */
   vocab: { url: '/pages/me/vocab/vocab', route: 'pages/me/vocab/vocab' },
-  /** ⭐ 生词复习卡（二级页；生词本页的「一键复习」进来） */
+  /** ⭐ 生词列表（二级页；生词本首页底部「已添加 N 个生词」进来） */
+  vocabList: { url: '/pages/me/vocab-list/vocab-list', route: 'pages/me/vocab-list/vocab-list' },
+  /** ⭐ 生词复习卡（二级页；生词本页的「复习生词」进来） */
   vocabReview: {
     url: '/pages/me/vocab-review/vocab-review',
     route: 'pages/me/vocab-review/vocab-review',

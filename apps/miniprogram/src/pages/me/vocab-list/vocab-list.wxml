@@ -1,0 +1,41 @@
+<!--
+  ⭐ 生词列表（pages/me/words/list 设计稿）：发音 / 单词 / 未掌握·已掌握 / 移出。
+  ⚠️ 整行点开词典弹窗；发音 / 状态 / X 都 catchtap，不能顺带打开词卡。
+-->
+<view class="px-[24rpx] pb-[60rpx] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
+  <boot-overlay />
+  <nav-bar id="nav" title="生词列表" />
+
+  <view class="card p-[40rpx] mt-[24rpx]" wx:if="{{loading}}">
+    <text class="text-28rpx text-page-on/65">正在取生词列表…</text>
+  </view>
+  <view class="card p-[40rpx] mt-[24rpx]" wx:elif="{{error}}">
+    <text class="text-28rpx text-error block leading-[1.6]">{{error}}</text>
+    <view class="mt-md h-88 rounded-full bg-surface-strong text-page-on flex items-center justify-center text-sm"
+          bindtap="onRetry" hover-class="active__opacity-60">重试</view>
+  </view>
+
+  <block wx:else>
+    <view wx:if="{{rows.length === 0}}" class="card p-[40rpx] mt-[24rpx] flex flex-col items-center">
+      <text class="text-28rpx text-page-on/65 text-center leading-[1.6]">生词本还是空的</text>
+      <text class="text-24rpx text-page-on/50 text-center leading-[1.6] mt-xs">读句子时长按任意单词，点「加入生词本」</text>
+    </view>
+
+    <view wx:else class="mt-[24rpx]">
+      <view wx:for="{{rows}}" wx:key="word" class="flex items-center h-[112rpx] border-b-[1rpx] border-b-solid border-b-surface-strong"
+            data-word="{{item.word}}" bindtap="onOpenWord" hover-class="active__opacity-60">
+        <view class="w-[72rpx] h-[72rpx] flex items-center justify-center shrink-0" data-word="{{item.word}}" catchtap="onSpeak">
+          <ui-icon class="text-[36rpx] text-page-on" name="local:sound" />
+        </view>
+        <text class="flex-1 min-w-0 text-[32rpx] text-page-on truncate">{{item.word}}</text>
+        <text class="shrink-0 text-[26rpx] {{item.mastered ? 'text-accent' : 'text-page-on/50'}}"
+              data-word="{{item.word}}" data-mastered="{{item.mastered ? 1 : 0}}" catchtap="onMaster">{{item.mastered ? '已掌握' : '未掌握'}}</text>
+        <view class="w-[72rpx] h-[72rpx] flex items-center justify-center shrink-0" data-word="{{item.word}}" catchtap="onRemove">
+          <ui-icon class="text-[32rpx] text-page-on" name="local:close" />
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <word-sheet show="{{wordSheet.visible}}" article-id="" word="{{wordSheet.word}}" index="{{-1}}" bind:close="onWordSheetClose" />
+</view>
