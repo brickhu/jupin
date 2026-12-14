@@ -4,7 +4,7 @@
   ⚠️ 每答一题仍然即时 POST（不能攒到最后）；失败留在当前卡给重试。
   ⚠️ 汇总页只是已经提交的结果；**结算不在答完时发生**。
 -->
-<view class="px-[24rpx] pb-[60rpx] min-h-[100vh] box-border flex flex-col" style="padding-top:{{navTop}}px">
+<view class="px-lg pb-[60rpx] min-h-[100vh] box-border flex flex-col" style="padding-top:{{navTop}}px">
 
   <boot-overlay />
   <nav-bar id="nav" title="{{navTitle}}" />
