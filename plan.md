@@ -27,14 +27,6 @@
 
 ## 在做
 
-- [ ] **B196** **真实提测流程中 canvas 偶发空白：rAF 看门狗兜底**
-  （用户 2026-12-15 截图反馈：真实流程里 1/2 步的奖杯画布空白）
-  · 复现走 cookie → trophy 两步；个别基础库在 `wx:if` 挂回画布 / 弹层显隐切换后
-    第一次 `requestAnimationFrame` 不回调，画面停在空白
-  · `canvas-stage` 增加首帧看门狗：start 后 450ms 内 `lastFrameAt` 没有推进 ⇒
-    清掉旧 rAF、`start(false)` 重新拉起，**不重播已经响过的音效**；每帧刷新 lastFrameAt
-  · 看门狗只在 running+run 时工作；stop / 首次正常帧都会让它不再触发
-  **做完的标志**：真实提测的 cookie→trophy 两步画布正常；typecheck / test / build / check:docs 绿。
 - [ ] **B170** **金句分享卡：自绘分享菜单 + 首页 / 详情页共用一套函数**
   （用户 2026-12-14：① 截屏拦截不做了；② 点分享按钮弹两项「转发金句给好友 / 生成金句分享卡」；
   ③ 卡片参考战绩卡，但不含用户信息与分数，小程序码指向当前句；④ 两页共享同一套逻辑和函数）
@@ -1808,6 +1800,15 @@
   · 标题仍是 `位列第 N`；名次 / 人数无效仍返回 null 不出这一步
   · 「垫底拉 / 打败的」按常用写法落成「垫底啦 / 打败了」
   **做完的标志**：四种文案有测试；typecheck / test / build / check:docs 绿。
+
+- [x] **B196** **真实提测流程中 canvas 偶发空白：rAF 看门狗兜底**
+  （用户 2026-12-15 截图反馈：真实流程里 1/2 步的奖杯画布空白）
+  · 复现走 cookie → trophy 两步；个别基础库在 `wx:if` 挂回画布 / 弹层显隐切换后
+    第一次 `requestAnimationFrame` 不回调，画面停在空白
+  · `canvas-stage` 增加首帧看门狗：start 后 450ms 内 `lastFrameAt` 没有推进 ⇒
+    清掉旧 rAF、`start(false)` 重新拉起，**不重播已经响过的音效**；每帧刷新 lastFrameAt
+  · 看门狗只在 running+run 时工作；stop / 首次正常帧都会让它不再触发
+  **做完的标志**：真实提测的 cookie→trophy 两步画布正常；typecheck / test / build / check:docs 绿。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
