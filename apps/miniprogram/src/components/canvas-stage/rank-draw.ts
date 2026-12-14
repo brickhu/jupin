@@ -1,17 +1,17 @@
 /**
  * ⭐ 排名提示（Canvas 场景 `rank`）——「夜场冲刺」。
  *
- * 两镜叙事（用户 2026-12-14 第二轮反馈）：
- *   0.00–0.57s  赛道一角的透视镜头：弯道从左远方扫到右下近景；红黄蓝三车沿弯道
- *                由小到大、由远及近冲出来，湿路面甩起水花
- *   0.57–0.70s  横向甩镜（无缝切到直道侧面，不撒满屏速度线）
- *   0.70–1.30s  侧面镜头：三车从右边回来，在屏幕中心缓停
- *   1.30–2.60s  三车一前一后错位并行；红（远/小）· 黄（中）· 蓝（近/大）
- *                三车道用大小与高度差做出透视，停格也是「从侧面看三辆车在竞速」
+ * 全片只有一个机位：赛道一角的弯道透视（用户 2026-12-14 第三轮反馈）。
+ *   0.00–0.57s  红黄蓝三车从左上沿弯道冲向右下，由小到大、从右侧出画
+ *   0.57–0.70s  空镜留一拍（不切镜头）
+ *   0.70–1.30s  三车从右侧沿同一条弯道冲向左上，停在画面中央（车头朝左上）
+ *   1.30–2.60s  在中央沿同一条透视带往返交错并行；红（上）· 黄（中）· 蓝（下）
+ *                大小随所在 s 的透视而变化，停格是同一视角的侧面竞速
  *
  * 坐标系是 100×100 的逻辑方格（真实画布按短边等比放大并居中）：
- *   · 弯道 = 三次贝塞尔中心线 + 倒数透视缩放（0.48 → 1.5）；护栏 / 路肩 / 虚线都沿同一条透视带画
- *   · 背景是干净的夜赛现场：渐变天空、看台、灯塔、湿路面、路肩；**没有**满地噪点 / 同心圆 / 棋盘格
+ *   · 弯道 = 三次贝塞尔中心线 + 倒数透视缩放（0.48 → 1.5）；路肩 / 护栏 / 车道线同一条透视带
+ *   · 背景做减法：夜空渐变、一团淡雾光、一座灯塔、湿路面、路肩、护栏、两条连续细车道线
+ *     —— 没有旧版的同心圆 / 棋盘格 / 满屏速度线 / 看台分排 / 甩镜
  *   · 车是程序化画的平涂跑车；水花是轮迹上的固定粒子 + 弧线 + 拖尾，随车一起旋转 / 透视缩放
  *   · 场景自己画整块夜景（含天空 / 路面）；RANK_BG / RANK_FG 与 flow-modal theme 同源
  *
@@ -38,17 +38,16 @@ export const RANK_TIMING = {
   weaveStart: 1.3,
   weaveRamp: 0.35,
   weavePeriod: 1.0,
-  weaveAmp: 7.0,
+  /** 并行摆动沿弯道参数 s 的幅度（约等于画面水平 ±3 个逻辑单位） */
+  weaveAmp: 0.04,
 } as const
 
 /** 车头/车尾的最远点（逻辑单位，未乘场景缩放；车宽 42.5 左右） */
 const CAR_EXTENT = 24.5
-/** 侧面镜头三车从右侧画外进场的中心点 */
-const EDGE_IN = 125
-/** 车身的纵向中心（车道）；轮子最底下 = laneY + 7.35 */
+/** 轮子的局部纵坐标与半径（车在局部坐标里画，轮底 = WHEEL_Y + WHEEL_R） */
 const WHEEL_Y = 3.2
 const WHEEL_R = 4.15
-/** 赛道一角的弯道半宽（×透视缩放）与车道的横向偏移 */
+/** 弯道半宽（×透视缩放）与车道的横向偏移 */
 const CORNER_HALF_WIDTH = 20
 const CORNER_LANE = 8.5
 
@@ -59,14 +58,10 @@ export interface RankCarSpec {
   light: string
   deep: string
   glass: string
-  /** 侧面镜头：远 / 中 / 近三车道的纵向中心（近大远小） */
-  laneY: number
-  /** 侧面镜头：车的大小（近车道更大，最后定格是三条车道上的真实竞速） */
-  sideScale: number
-  /** 弯道镜头：+1 = 远离镜头的上侧车道，-1 = 靠近镜头的下侧车道 */
+  /** 弯道车道：+1 = 远离镜头的上侧车道，0 = 中道，-1 = 靠近镜头的下侧车道 */
   cornerLane: number
-  /** 返回中心后的基准 x（三车平均 = 50） */
-  baseX: number
+  /** 从右侧沿弯道返回到画面中央的基准位置（s ∈ 0–1；三车平均值 ≈ 0.58） */
+  baseS: number
   /** 并行摆动相位：周期 1s，2.3s 的落定帧正好红 / 黄 / 蓝错成一斜线 */
   phase: number
   dashDelay: number
@@ -83,10 +78,8 @@ export const RANK_CARS: readonly RankCarSpec[] = [
     light: '#FFB6A2',
     deep: '#70171B',
     glass: '#0A1724',
-    laneY: 37,
-    sideScale: 0.86,
     cornerLane: 1,
-    baseX: 45,
+    baseS: 0.54,
     phase: -Math.PI / 2,
     dashDelay: 0.12,
     returnDelay: 0,
@@ -99,10 +92,8 @@ export const RANK_CARS: readonly RankCarSpec[] = [
     light: '#FFF1A6',
     deep: '#76510A',
     glass: '#101A20',
-    laneY: 51,
-    sideScale: 1,
     cornerLane: 0,
-    baseX: 50,
+    baseS: 0.58,
     phase: 0,
     dashDelay: 0.06,
     returnDelay: 0.04,
@@ -115,10 +106,8 @@ export const RANK_CARS: readonly RankCarSpec[] = [
     light: '#B6DBFF',
     deep: '#0B2B69',
     glass: '#071421',
-    laneY: 65,
-    sideScale: 1.14,
     cornerLane: -1,
-    baseX: 55,
+    baseS: 0.62,
     phase: Math.PI / 2,
     dashDelay: 0,
     returnDelay: 0.08,
@@ -126,7 +115,7 @@ export const RANK_CARS: readonly RankCarSpec[] = [
   },
 ]
 
-/** 最后一辆车的冲刺结束时刻；甩镜从这里开始，到 returnStart 完成 */
+/** 最后一辆车的冲刺结束时刻；之后到 returnStart 是空镜留白 */
 const CORNER_DASH_END =
   RANK_TIMING.dashStart + RANK_TIMING.dashTravel + Math.max(...RANK_CARS.map((c) => c.dashDelay))
 
@@ -215,16 +204,19 @@ export function rankCornerPoseAt(s: number, lane = 0): RankCornerPose {
 }
 
 /**
- * 某一时刻三辆车的姿态（纯函数）。永远返回三辆车；
- * `visible` 明确区分「画外 / 留白」与「已经在画面里」。
+ * 某一时刻三辆车的姿态（纯函数）。全片只有一条弯道、一个透视机位：
+ *   · 0–0.57s  沿 s 0→1 冲出去（车头朝右；越近越大）
+ *   · 0.70–1.30s 从 s=1 沿同一条弯道倒序回到各自的 baseS（车头朝左上）
+ *   · 1.30s 起  在 baseS 附近沿 s 往返摆动并互相错开（车头仍朝左上）
+ * `visible` 明确区分画外与已在画面里，绘制与测试共用这一份姿态。
  */
 export function rankFramesAt(t: number): RankFrame[] {
   const time = Math.max(0, Number.isFinite(t) ? t : 0)
   return RANK_CARS.map((spec) => {
     const base = {
       spec,
-      y: spec.laneY,
-      scale: spec.sideScale,
+      y: 0,
+      scale: 1,
       tilt: 0,
       speed: 0,
       spin: 0,
@@ -234,16 +226,10 @@ export function rankFramesAt(t: number): RankFrame[] {
     if (time < RANK_TIMING.returnStart) {
       const local = time - RANK_TIMING.dashStart - spec.dashDelay
       if (local <= 0) {
-        return {
-          ...base,
-          phase: 'dash',
-          x: -20,
-          dir: 1,
-          visible: false,
-        }
+        return { ...base, phase: 'dash', x: -20, dir: 1, visible: false }
       }
       if (local >= RANK_TIMING.dashTravel) {
-        return { ...base, phase: 'gap', x: EDGE_IN, dir: 1, visible: false }
+        return { ...base, phase: 'gap', x: 150, dir: 1, visible: false }
       }
       const s = local / RANK_TIMING.dashTravel
       const pose = rankCornerPoseAt(s, spec.cornerLane)
@@ -265,40 +251,52 @@ export function rankFramesAt(t: number): RankFrame[] {
 
     if (time < RANK_TIMING.weaveStart) {
       const local = time - RANK_TIMING.returnStart - spec.returnDelay
+      const from = rankCornerPoseAt(1, spec.cornerLane)
       if (local <= 0) {
-        return { ...base, phase: 'return', x: EDGE_IN, dir: -1, visible: false }
+        return {
+          ...base,
+          phase: 'return',
+          x: from.x,
+          y: from.y,
+          scale: from.scale,
+          dir: -1,
+          visible: false,
+        }
       }
       const p = clamp01(local / RANK_TIMING.returnTravel)
-      const x = EDGE_IN + (spec.baseX - EDGE_IN) * easeOutCubic(p)
-      const reach = (CAR_EXTENT + 4) * spec.sideScale
+      const s = 1 + (spec.baseS - 1) * easeOutCubic(p)
+      const pose = rankCornerPoseAt(s, spec.cornerLane)
+      const reach = (CAR_EXTENT + 2) * pose.scale
       return {
         ...base,
         phase: 'return',
-        x,
+        x: pose.x,
+        y: pose.y,
+        scale: pose.scale,
         dir: -1,
-        visible: x + reach > 0 && x - reach < 100,
+        visible: pose.x + reach > 0 && pose.x - reach < 100,
         speed: clamp01((1 - p) * 1.35),
-        spin: ((EDGE_IN - x) / WHEEL_R) * 1,
-        tilt: 0.012 * (1 - p),
+        spin: ((1 - s) * 170) / WHEEL_R,
+        tilt: pose.angle,
       }
     }
 
     const e = time - RANK_TIMING.weaveStart
     const weave = smoothstep(0, RANK_TIMING.weaveRamp, e)
     const angle = (Math.PI * 2 * e) / RANK_TIMING.weavePeriod
-    const x = spec.baseX + RANK_TIMING.weaveAmp * weave * Math.sin(angle + spec.phase)
-    const y = spec.laneY + 0.18 * weave * Math.sin(angle * 2 + spec.phase)
+    const s = spec.baseS + RANK_TIMING.weaveAmp * weave * Math.sin(angle + spec.phase)
+    const pose = rankCornerPoseAt(s, spec.cornerLane)
     return {
       spec,
       phase: 'weave',
-      x,
-      y,
-      scale: spec.sideScale,
+      x: pose.x,
+      y: pose.y,
+      scale: pose.scale,
       dir: -1,
       visible: true,
       speed: 0.34 * weave,
       spin: e * 5.5 + spec.seed,
-      tilt: 0.006 * weave * Math.sin(angle * 2 + spec.phase + 0.6),
+      tilt: pose.angle,
       weave,
     }
   })
@@ -334,8 +332,8 @@ function paintNight(ctx: Ctx, fade: number, horizon: number): void {
 function paintHorizonGlow(ctx: Ctx, x: number, y: number, radius: number, fade: number): void {
   ctx.save()
   const g = ctx.createRadialGradient(x, y, 0, x, y, radius)
-  g.addColorStop(0, 'rgba(143,199,225,0.25)')
-  g.addColorStop(0.45, 'rgba(76,138,169,0.11)')
+  g.addColorStop(0, 'rgba(143,199,225,0.19)')
+  g.addColorStop(0.45, 'rgba(76,138,169,0.08)')
   g.addColorStop(1, 'rgba(76,138,169,0)')
   ctx.globalAlpha = fade
   ctx.fillStyle = g
@@ -345,130 +343,37 @@ function paintHorizonGlow(ctx: Ctx, x: number, y: number, radius: number, fade: 
   ctx.restore()
 }
 
-/** 一座赛道灯塔：细杆 + 三盏并列的灯 + 冷白的光晕（大小随距离变） */
-function drawFloodlight(
-  ctx: Ctx,
-  x: number,
-  topY: number,
-  baseY: number,
-  size: number,
-  fade: number,
-): void {
+/** 唯一的远景物：一座细杆灯塔（干净夜空里只留一个坐标，不再堆建筑） */
+function drawFloodlight(ctx: Ctx, x: number, topY: number, baseY: number, size: number, fade: number): void {
   ctx.save()
   ctx.globalAlpha = fade
-  const glow = ctx.createRadialGradient(x, topY, 0, x, topY, size * 5.6)
-  glow.addColorStop(0, 'rgba(206,238,255,0.6)')
-  glow.addColorStop(0.24, 'rgba(123,194,230,0.2)')
+  const glow = ctx.createRadialGradient(x, topY, 0, x, topY, size * 5.2)
+  glow.addColorStop(0, 'rgba(206,238,255,0.52)')
+  glow.addColorStop(0.24, 'rgba(123,194,230,0.15)')
   glow.addColorStop(1, 'rgba(80,140,180,0)')
   ctx.fillStyle = glow
   ctx.beginPath()
-  ctx.arc(x, topY, size * 5.6, 0, Math.PI * 2)
+  ctx.arc(x, topY, size * 5.2, 0, Math.PI * 2)
   ctx.fill()
 
-  /** 窄窄的光束落向路面（只是很淡的一块空气，不画成一束很硬的三角形） */
-  ctx.globalAlpha = fade * 0.035
-  ctx.fillStyle = '#C8EAFF'
-  ctx.beginPath()
-  ctx.moveTo(x - size * 1.5, topY)
-  ctx.lineTo(x + size * 1.5, topY)
-  ctx.lineTo(x + size * 9, baseY + 17)
-  ctx.lineTo(x - size * 9, baseY + 17)
-  ctx.closePath()
-  ctx.fill()
-
-  /** 灯杆 */
-  ctx.globalAlpha = fade * 0.95
-  ctx.fillStyle = '#06121D'
-  ctx.fillRect(x - size * 0.18, topY, size * 0.36, baseY - topY)
-  /** 灯架 */
-  ctx.fillRect(x - size * 1.65, topY - size * 0.2, size * 3.3, size * 0.28)
+  ctx.globalAlpha = fade * 0.86
+  ctx.fillStyle = '#05111B'
+  ctx.fillRect(x - size * 0.16, topY, size * 0.32, baseY - topY)
+  ctx.fillRect(x - size * 1.45, topY - size * 0.15, size * 2.9, size * 0.22)
   for (let i = 0; i < 3; i++) {
-    ctx.globalAlpha = fade * 0.96
+    ctx.globalAlpha = fade * 0.9
     ctx.fillStyle = '#EFFAFF'
-    ctx.fillRect(x - size * 1.55 + i * size * 1.05, topY - size * 0.45, size * 0.78, size * 0.46)
+    ctx.fillRect(x - size * 1.35 + i * size * 0.95, topY - size * 0.4, size * 0.68, size * 0.4)
   }
   ctx.restore()
 }
 
-/** 弯道外侧的看台：沿弯道方向做透视斜切的顶棚 + 台阶 + 一盏暖色灯带 */
-function drawCornerStand(ctx: Ctx, fade: number): void {
-  ctx.save()
-  ctx.globalAlpha = fade
-
-  /** 看台主体（上沿向右升高，表现它沿弯道向远处退） */
-  ctx.fillStyle = '#0A1C2B'
-  ctx.beginPath()
-  ctx.moveTo(0, 28.5)
-  ctx.lineTo(44, 19.5)
-  ctx.lineTo(44, 33)
-  ctx.lineTo(0, 38.2)
-  ctx.closePath()
-  ctx.fill()
-  /** 顶棚 */
-  ctx.fillStyle = '#06131F'
-  ctx.beginPath()
-  ctx.moveTo(0, 24.8)
-  ctx.lineTo(45.5, 15)
-  ctx.lineTo(47, 18.3)
-  ctx.lineTo(0, 29)
-  ctx.closePath()
-  ctx.fill()
-  /** 看台台阶（三条顺着透视斜下去的长线） */
-  for (let i = 1; i <= 4; i++) {
-    ctx.globalAlpha = fade * 0.6
-    ctx.strokeStyle = '#1C4055'
-    ctx.lineWidth = 0.36
-    ctx.beginPath()
-    ctx.moveTo(0, 29 + i * 1.65)
-    ctx.lineTo(44, 20.4 + i * 1.65)
-    ctx.stroke()
-  }
-  /** 顶棚下的一排暖灯（越远越小、越密） */
-  for (let i = 0; i < 13; i++) {
-    const x = 3 + i * 3.3
-    const y = 24.3 - i * 0.72
-    ctx.globalAlpha = fade * (0.38 + 0.1 * (i % 3))
-    ctx.fillStyle = '#FFDFA1'
-    ctx.fillRect(x, y, 1.1 - i * 0.018, 0.5)
-  }
-  ctx.restore()
-}
-
-/** 弯道镜头里的远景：低矮的天际线 + 看台 + 灯塔，干净、层次清楚 */
+/** 弯道镜头的远景：只有天空渐变、一团很淡的雾光、一座灯塔 —— 剩下交给透视的路面 */
 function drawCornerBackdrop(ctx: Ctx, fade: number): void {
-  paintNight(ctx, fade, 40)
-  paintHorizonGlow(ctx, 54, 34, 51, fade)
-
-  /** 很远的低层建筑 / 树线剪影：一层就够 */
-  ctx.save()
-  ctx.globalAlpha = fade * 0.9
-  ctx.fillStyle = '#0A1B29'
-  ctx.beginPath()
-  ctx.moveTo(0, 31)
-  ctx.lineTo(0, 33.5)
-  ctx.lineTo(12, 33.5)
-  ctx.lineTo(12, 31.5)
-  ctx.lineTo(20, 31.5)
-  ctx.lineTo(20, 33)
-  ctx.lineTo(37, 33)
-  ctx.lineTo(37, 30.5)
-  ctx.lineTo(48, 29.5)
-  ctx.lineTo(55, 31.3)
-  ctx.lineTo(72, 30.8)
-  ctx.lineTo(72, 32.5)
-  ctx.lineTo(100, 32.5)
-  ctx.lineTo(100, 41)
-  ctx.lineTo(0, 41)
-  ctx.closePath()
-  ctx.fill()
-  ctx.restore()
-
-  drawCornerStand(ctx, fade)
-
-  /** 两座灯塔：远的小、近的大；大的那座落在弯道出口后面 */
-  drawFloodlight(ctx, 53, 9.6, 35, 0.82, fade)
-  drawFloodlight(ctx, 86, 14.2, 42, 1.08, fade)
-
+  paintNight(ctx, fade, 42)
+  paintHorizonGlow(ctx, 52, 36, 52, fade)
+  /** 在真实 flow-modal 里右上角是系统胶囊，灯塔放中间偏右才不会被它挡住 */
+  drawFloodlight(ctx, 64, 9.5, 32, 0.82, fade)
   drawCornerTrack(ctx, fade)
 }
 
@@ -479,11 +384,11 @@ function cornerEdgePoint(s: number, lateral: number): [number, number] {
 }
 
 /**
- * 弯道赛道路面 + 路肩 + 护栏 + 两条沿透视收拢的虚线。
+ * 弯道赛道路面 + 路肩 + 护栏 + 两条连续的细车道线。
  * 路面是真正的透视带（远窄近宽），不是一块背景布。
  */
 function drawCornerTrack(ctx: Ctx, fade: number): void {
-  const N = 30
+  const N = 32
   ctx.save()
   ctx.globalAlpha = fade
 
@@ -500,18 +405,32 @@ function drawCornerTrack(ctx: Ctx, fade: number): void {
   }
   ctx.closePath()
   const road = ctx.createLinearGradient(0, 34, 83, 98)
-  road.addColorStop(0, '#122A39')
-  road.addColorStop(0.52, '#0B1C29')
+  road.addColorStop(0, '#112936')
+  road.addColorStop(0.52, '#0A1B27')
   road.addColorStop(1, '#06111B')
   ctx.fillStyle = road
   ctx.fill()
 
-  /** 上侧路肩：红白相间的路缘石，沿透视带逐段变长变大 */
+  /** 两条连续的车道分隔线：比旧版的一地短虚线更安静，近处自然变宽 */
+  for (const lateral of [-4.25, 4.25]) {
+    ctx.globalAlpha = fade * 0.16
+    ctx.strokeStyle = '#D6E6F0'
+    ctx.lineWidth = 0.3
+    ctx.beginPath()
+    for (let i = 0; i <= N; i++) {
+      const [x, y] = cornerEdgePoint(i / N, lateral)
+      if (i === 0) ctx.moveTo(x, y)
+      else ctx.lineTo(x, y)
+    }
+    ctx.stroke()
+  }
+
+  /** 上侧路肩：压暗的红白路缘石，沿透视带逐段变长变大 */
   for (let i = 0; i < 28; i++) {
     const a = i / 28
     const b = (i + 1) / 28
-    ctx.globalAlpha = fade * (i % 2 === 0 ? 0.7 : 0.46)
-    ctx.fillStyle = i % 2 === 0 ? '#B0443B' : '#BBCBD4'
+    ctx.globalAlpha = fade * (i % 2 === 0 ? 0.55 : 0.34)
+    ctx.fillStyle = i % 2 === 0 ? '#8E3432' : '#92ABB9'
     ctx.beginPath()
     const [ax, ay] = cornerEdgePoint(a, 20.15)
     const [bx, by] = cornerEdgePoint(b, 20.15)
@@ -526,9 +445,9 @@ function drawCornerTrack(ctx: Ctx, fade: number): void {
   }
 
   /** 上沿的赛道白线 */
-  ctx.globalAlpha = fade * 0.58
-  ctx.strokeStyle = '#C8DFEA'
-  ctx.lineWidth = 0.4
+  ctx.globalAlpha = fade * 0.38
+  ctx.strokeStyle = '#BAD5E4'
+  ctx.lineWidth = 0.36
   ctx.beginPath()
   for (let i = 0; i <= N; i++) {
     const [x, y] = cornerEdgePoint(i / N, 20)
@@ -537,26 +456,7 @@ function drawCornerTrack(ctx: Ctx, fade: number): void {
   }
   ctx.stroke()
 
-  /** 两条车道分隔虚线：按 s 分段，近处的线段自动变长 */
-  ctx.strokeStyle = '#D6E6F0'
-  ctx.lineCap = 'round'
-  for (const lateral of [-4.25, 4.25]) {
-    for (let j = 0; j < 16; j++) {
-      if (j % 2 !== 0) continue
-      const a = 0.06 + j * 0.055
-      const b = Math.min(0.985, a + 0.032)
-      const [ax, ay] = cornerEdgePoint(a, lateral)
-      const [bx, by] = cornerEdgePoint(b, lateral)
-      ctx.globalAlpha = fade * 0.26
-      ctx.lineWidth = 0.25 + 0.4 * (a / 0.94)
-      ctx.beginPath()
-      ctx.moveTo(ax, ay)
-      ctx.lineTo(bx, by)
-      ctx.stroke()
-    }
-  }
-
-  /** 外侧护栏：薄薄一条沿弯道收束的立体护栏 + 等距立柱 */
+  /** 外侧护栏：只有一条顺弯道收束的暗带和一条上沿细线，不再画满地立柱 */
   const BASE = 22.6
   const railTop: Array<[number, number]> = []
   const railBase: Array<[number, number]> = []
@@ -565,9 +465,9 @@ function drawCornerTrack(ctx: Ctx, fade: number): void {
     const [bx, by] = cornerEdgePoint(s, BASE)
     const scale = rankCornerPoseAt(s, 0).scale
     railBase.push([bx, by])
-    railTop.push([bx, by - 2.7 * scale])
+    railTop.push([bx, by - 2.4 * scale])
   }
-  ctx.globalAlpha = fade * 0.9
+  ctx.globalAlpha = fade * 0.82
   ctx.fillStyle = '#071622'
   ctx.beginPath()
   for (let i = 0; i < railBase.length; i++) {
@@ -581,9 +481,9 @@ function drawCornerTrack(ctx: Ctx, fade: number): void {
   }
   ctx.closePath()
   ctx.fill()
-  ctx.globalAlpha = fade * 0.32
-  ctx.strokeStyle = '#9BBBCF'
-  ctx.lineWidth = 0.36
+  ctx.globalAlpha = fade * 0.24
+  ctx.strokeStyle = '#91B2C5'
+  ctx.lineWidth = 0.32
   ctx.beginPath()
   for (let i = 0; i < railTop.length; i++) {
     const p = railTop[i]!
@@ -591,124 +491,6 @@ function drawCornerTrack(ctx: Ctx, fade: number): void {
     else ctx.lineTo(p[0], p[1])
   }
   ctx.stroke()
-  for (let i = 1; i < railBase.length; i += 2) {
-    const a = railBase[i]!
-    const b = railTop[i]!
-    ctx.globalAlpha = fade * 0.24
-    ctx.strokeStyle = '#18384C'
-    ctx.lineWidth = 0.32
-    ctx.beginPath()
-    ctx.moveTo(a[0], a[1])
-    ctx.lineTo(b[0], b[1])
-    ctx.stroke()
-  }
-  ctx.restore()
-}
-
-/** 侧面镜头的夜赛背景：一缕天空 + 看台顶棚 + 灯塔 + 一个干净刹车 / 边线的直道 */
-function drawStraightBackdrop(ctx: Ctx, t: number, fade: number): void {
-  paintNight(ctx, fade, 38)
-  paintHorizonGlow(ctx, 52, 33, 55, fade)
-
-  /** 看台背后的两座灯塔（光晕会被顶棚挡住一半，像真实的夜赛） */
-  drawFloodlight(ctx, 14, 5.8, 21, 0.92, fade)
-  drawFloodlight(ctx, 84, 6.5, 20, 0.9, fade)
-
-  ctx.save()
-  ctx.globalAlpha = fade
-  /** 看台顶棚 */
-  ctx.fillStyle = '#06121E'
-  ctx.beginPath()
-  ctx.moveTo(0, 17.5)
-  ctx.lineTo(100, 16.1)
-  ctx.lineTo(100, 20.1)
-  ctx.lineTo(0, 21.2)
-  ctx.closePath()
-  ctx.fill()
-  /** 顶棚边缘的一条冷光 */
-  ctx.globalAlpha = fade * 0.28
-  ctx.fillStyle = '#6A98B0'
-  ctx.fillRect(0, 20.2, 100, 0.34)
-
-  /** 看台主体 */
-  ctx.globalAlpha = fade
-  ctx.fillStyle = '#0A1D2C'
-  ctx.fillRect(0, 20.9, 100, 15)
-  /** 看台的四排台阶（细横条，不铺满噪点） */
-  for (let i = 0; i < 4; i++) {
-    ctx.globalAlpha = fade * 0.72
-    ctx.fillStyle = '#143044'
-    ctx.fillRect(0, 23.2 + i * 2.75, 100, 0.72)
-  }
-  /** 顶棚下的一排暖灯：小、稀、压暗，不抢车 */
-  for (let i = 0; i < 12; i++) {
-    ctx.globalAlpha = fade * 0.42
-    ctx.fillStyle = '#FFDE9E'
-    ctx.fillRect(3.5 + i * 8.1, 20.9, 4.2, 0.55)
-  }
-  /** 看台纵向的支柱（5 根，暗示进深） */
-  for (let i = 0; i < 5; i++) {
-    ctx.globalAlpha = fade * 0.55
-    ctx.fillStyle = '#07131F'
-    ctx.fillRect(9 + i * 20.5, 20.9, 0.8, 15)
-  }
-  /** 场边挡板 + 一条细细的青色漆线 */
-  ctx.globalAlpha = fade
-  ctx.fillStyle = '#07131E'
-  ctx.fillRect(0, 34.2, 100, 2.7)
-  ctx.globalAlpha = fade * 0.48
-  ctx.fillStyle = '#2E708E'
-  ctx.fillRect(0, 35.15, 100, 0.4)
-  ctx.globalAlpha = fade * 0.3
-  ctx.fillStyle = '#C8DCE7'
-  ctx.fillRect(0, 34.1, 100, 0.36)
-
-  /** 赛道 */
-  const road = ctx.createLinearGradient(0, 36.5, 0, 85)
-  road.addColorStop(0, '#122935')
-  road.addColorStop(0.48, '#0C1E2B')
-  road.addColorStop(1, '#07121C')
-  ctx.globalAlpha = fade
-  ctx.fillStyle = road
-  ctx.fillRect(0, 36.5, 100, 48)
-  /** 湿地上的两道灯柱反光：竖向渐变条，不画满屏速度线 */
-  for (const x of [14, 84]) {
-    const sheen = ctx.createLinearGradient(0, 37, 0, 85)
-    sheen.addColorStop(0, 'rgba(170,219,243,0.12)')
-    sheen.addColorStop(0.5, 'rgba(125,185,217,0.04)')
-    sheen.addColorStop(1, 'rgba(125,185,217,0)')
-    ctx.fillStyle = sheen
-    ctx.fillRect(x - 2.8, 37, 5.6, 46)
-  }
-  /** 路沿的细白线 */
-  ctx.globalAlpha = fade * 0.42
-  ctx.fillStyle = '#C6DDE8'
-  ctx.fillRect(0, 36.45, 100, 0.36)
-  /** 两条车道虚线：镜头跟拍时地面向后退 */
-  const shift = mod((t - RANK_TIMING.returnStart) * 26, 15)
-  for (const y of [44.1, 58.2]) {
-    for (let i = -1; i < 8; i++) {
-      ctx.globalAlpha = fade * 0.18
-      ctx.fillStyle = '#D0E2EB'
-      ctx.fillRect(i * 15 + shift, y, 5.5, 0.3)
-    }
-  }
-  /** 底边的路肩：很克制的红白短条，用来压住画面，不铺棋盘格 */
-  for (let i = 0; i < 26; i++) {
-    ctx.globalAlpha = fade * (i % 2 === 0 ? 0.45 : 0.32)
-    ctx.fillStyle = i % 2 === 0 ? '#8C3332' : '#C9D4DA'
-    ctx.fillRect(i * 4, 85.2, 4, 1.55)
-  }
-  ctx.globalAlpha = fade * 0.28
-  ctx.fillStyle = '#C6DDE8'
-  ctx.fillRect(0, 84.7, 100, 0.35)
-  /** 最前景：一圈更暗的场边，托住三辆车 */
-  const foreground = ctx.createLinearGradient(0, 86.7, 0, 100)
-  foreground.addColorStop(0, '#050E17')
-  foreground.addColorStop(1, '#03090F')
-  ctx.globalAlpha = fade
-  ctx.fillStyle = foreground
-  ctx.fillRect(0, 86.7, 100, 13.3)
   ctx.restore()
 }
 
@@ -1024,29 +806,14 @@ function drawCarBody(ctx: Ctx, f: RankFrame, fade: number): void {
   ctx.restore()
 }
 
-/** 两镜衔接的过渡：从赛道一角的镜头甩到侧面镜头（0.57–0.70s） */
-function whipProgress(t: number): number {
-  return smoothstep(CORNER_DASH_END, RANK_TIMING.returnStart, t)
-}
-
-function drawWhipSeam(ctx: Ctx, seam: number, pan: number, fade: number): void {
-  const strength = Math.sin(Math.PI * pan) * fade
-  ctx.save()
-  ctx.globalAlpha = strength * 0.22
-  ctx.fillStyle = '#B9E0F5'
-  ctx.fillRect(seam - 0.35, 0, 0.7, 100)
-  ctx.globalAlpha = strength * 0.06
-  ctx.fillRect(seam - 5.5, 0, 5.5, 100)
-  ctx.fillRect(seam + 0.7, 0, 6.5, 100)
-  ctx.restore()
-}
-
 /**
  * 画一帧。
  *
- * 0.00–0.57s：赛道一角的透视镜头（弯道 + 看台 / 灯塔 / 护栏 / 湿路面）；
- * 0.57–0.70s：一记干净的横向甩镜，把视角切到直道侧面；
- * 0.70–2.60s：侧面镜头里三车从右侧回来 → 中心缓停 → 一前一后交错并行。
+ * 全片一镜到底、同一机位：赛道一角的弯道透视。
+ * 0–0.57s 红黄蓝从左上沿弯道冲向右下、由小到大；
+ * 0.70–1.30s 从右侧沿同一条弯道倒序冲向左上/画面中央（车头朝左上）；
+ * 1.30–2.60s 在中央沿 s 往返交错并行（同一透视带）。
+ * 背景只有夜空渐变、淡雾光、一座灯塔、弯道路面、路肩、护栏和两条细车道线。
  *
  * 场景自己画完整夜景（底色 / 天空 / 路面），theme 只是这幕夜的取色来源；
  * flow-modal 的 420ms 主题过渡仍负责画布之外的底色与字色。
@@ -1068,33 +835,9 @@ export function drawRank(
   ctx.translate((w - 100 * u) / 2, (h - 100 * u) / 2)
   ctx.scale(u, u)
 
-  const frames = rankFramesAt(time).filter((f) => f.visible)
-  const pan = whipProgress(time)
-
-  if (pan <= 0) {
-    drawCornerBackdrop(ctx, fade)
-    for (const f of frames) drawRacer(ctx, f, time, fade)
-  } else if (pan >= 1) {
-    drawStraightBackdrop(ctx, time, fade)
-    for (const f of frames) drawRacer(ctx, f, time, fade)
-  } else {
-    const seam = 100 * (1 - pan)
-    /** 左：弯道镜头往左滑出；右：直道侧面镜头从右滑入（clip 分隔，接缝干净） */
-    ctx.save()
-    ctx.beginPath()
-    ctx.rect(0, 0, seam, 100)
-    ctx.clip()
-    ctx.translate(-100 * pan, 0)
-    drawCornerBackdrop(ctx, fade)
-    ctx.restore()
-    ctx.save()
-    ctx.beginPath()
-    ctx.rect(seam, 0, 100 - seam, 100)
-    ctx.clip()
-    ctx.translate(100 * (1 - pan), 0)
-    drawStraightBackdrop(ctx, time, fade)
-    ctx.restore()
-    drawWhipSeam(ctx, seam, pan, fade)
+  drawCornerBackdrop(ctx, fade)
+  for (const f of rankFramesAt(time)) {
+    if (f.visible) drawRacer(ctx, f, time, fade)
   }
   ctx.restore()
 }
