@@ -87,6 +87,52 @@
   **做完的标志**：F0 单测通过；真实录音能稳定输出 Prosody；再用人工听感标定系数。
   · **待办**：范围/句末/曲线系数还要用更多人工评分校准；未接总分。
 
+- [ ] **B161** **生词本 ① 服务端词典（有道 jsonapi → 词库缓存 → 内容兜底）**
+  （用户 2026-12-14 定：服务端提供词典 API；先取我们的数据，取不到再从有道拉、写库、返回、端上缓存）
+  · 新表 `dict_entries`：`word`（小写词形）主键 + `headword` / 英美音标 / 义项 /
+    变体（复数·比较级…）/ 中英例句 / 助记 / AI 释义 / 来源 / 抓取时间；
+    **只存解析后的字段**，不存原始 JSON（原始响应 30–200KB/词）；
+  · `services/dict.ts`：查库命中即返回 → 未命中调 `https://dict.youdao.com/jsonapi?q=` →
+    解析（`simple` 音标 / `ec` 义项 / `expand_ec.wfs` 变体 / `blng_sents_part` 例句 /
+    `wordMnemonic` + `individual.mnemonic` 助记 / `aiDefinition` AI 释义）→ upsert → 返回；
+  · **兜底**：有道失败 / 查不到、且请求带了 `articleId` ⇒ 用这句正文的 `words[]`
+    拼一条最小词条（音标 + 句中释义），标 `source=article`，**不写词库**（下次还会重试有道）；
+  · `GET /api/dict/:word?articleId=`（公开，进 OpenAPI）+ 端上 `lookupWord` 改为调它
+    （删掉端上直连 `dict.youdao.com` 的 request；本地 Storage 缓存保留）；
+  · 解析器单测：英美音标、义项拆分、屈折形 `prototype`、变体、助记、AI 释义、缺字段。
+  **做完的标志**：同一个词第二次查**不发外网**；词卡能显示上述字段；typecheck / test 绿。
+
+- [ ] **B162** **生词本 ② 用户词库 + SM-2 复习 + 饼干**
+  （用户 2026-12-14 定：生词本列表返回复习时间；SM-2 记忆曲线；复习发饼干但要有上限与去重）
+  · 新表 `vocab_words`（`user_id + word` 唯一；ease（×100）/ interval_days / repetitions /
+    lapses / due_at / mastered / last_reviewed_at）与 `vocab_reviews`（每次答题的流水）；
+  · `shared/srs.ts`：SM-2 纯函数（默认 ease 2.5、下限 1.3；对/错 + 用时 → 质量分；
+    1 天 → 6 天 → 上次间隔 × ease；答错重置 1 天）+ 单测；
+  · 接口（全部 `/api/user/vocab/*`，进 OpenAPI、写 `security`）：列表 / 汇总 /
+    某词状态 / 加入 / 移出 / 标已掌握 / 取到期卡 / 提交一次答题；
+  · **复习卡选项**：正确词 + 3 个干扰词（本人词库 → 全局 `dict_entries` → 正文 `articles.words`），
+    同长度带、不同首字母、打乱；池子不足 4 个就少给，不硬造；
+  · **饼干**：只有「到期 + 答对」发 2 🍪；北京时间每自然日最多 20 个词；
+    账本幂等键 `reason=vocab_review, refType=vocab, refId=<word>:<day>`；
+    入账走 `services/cookies.ts`（`cookie_ledger` 的唯一写入方），不在生词本服务里直写；
+  · 先加入的词 `due_at = now`（立刻可复习）；复习**不耗能量、不算连战**。
+  **做完的标志**：`pnpm db:migrate` 能建三张表；`/api/docs` 有全部接口；
+  SM-2 / 奖励上限 / 选项生成有单测；列表按「今天到期 → 以后 → 已掌握」排。
+
+- [ ] **B163** **生词本 ③ 小程序：词卡加入 / 生词本页 / 复习卡**
+  （用户 2026-12-14 定：长按词 → 词卡加「加入生词本」；用户面板进生词本；一键复习启动 flashcards）
+  · 词卡（`components/word-sheet`）：查词走服务端；显示变体 / 助记 / AI 释义；
+    底部加「加入生词本」（已加入则显示已加入；未加入先进加入页）；
+  · 用户面板菜单新增「生词本」，右侧显示「今天 N 个待复习」；
+  · 分包新增 `pages/me/vocab`（列表：到期数 / 一键复习 / 下次复习时间 / 移出 / 已掌握）
+    与 `pages/me/vocab-review`（4 选 1、自动发音、即时对错、背面详情、结算、
+    0 到期时的「随便复习 10 个」）；
+  · 图标：`tools/iconfont/build.mjs` 的 ICONS 加一个「生词本」图标并重跑生成
+    （预算 ≤40 个 / ≤55KB）；`app.json` 分包声明同步；
+  · 复习提交失败必须留在当前卡并可重试，不许静默丢进度。
+  **做完的标志**：开发者工具走通「长按收词 → 生词本 → 复习 → 结算」；
+  发布构建主包 ≤1MB；typecheck / test / build / check:docs 绿。
+
 ---
 
 ## 待办
