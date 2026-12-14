@@ -219,7 +219,7 @@
   <view class="card p-[24rpx] mb-lg">
     <view class="text-32rpx text-page-on/75 mb-xs">排名提示 · 奖杯候选（2D 透视 · 待验收）</view>
     <view class="text-22rpx text-page-on/50 leading-[1.55]">
-      外形与视角直接按参考图逐像素描摹（矢量轮廓含把手洞）；归并 7 个平涂色，把原图高光简化成几块硬边色块，不转正、无渐变。
+      外形与视角直接按参考图逐像素描摹（矢量轮廓含把手洞）；归并 5 个平涂色、去掉碎阴影 / 碎高光，轮廓二次曲线磨平，不转正、无渐变。
       0.55s 从中心放大落定，之后上下飘动；两侧星星分时出现并循环闪烁。深梅 #2B142C + 暖白 #FFF3D8。
       <text class="block mt-xs">原赛车版仍保留；奖杯版目前只在本页展示。</text>
     </view>

@@ -5,7 +5,8 @@
  * 保留**原图的斜侧透视角度**——约 18° 向右下倾、非对称双耳、杯盖 / 杯身 / 底座的 3D 轮廓，
  * 不再自己另画一个对称的「奖杯图标」。
  *
- * 画法对齐火焰：颜色归并成 7 个平涂色（3 金 + 3 棕 + 奶白），高光 / 反光只留几个硬边色块。
+ * 画法对齐火焰：颜色归并成 5 个平涂色（金 / 亮金 / 奶白 / 棕 / 浅棕），小面积碎阴影、
+ * 碎高光都已剪掉；轮廓经 RDP 简化后再用二次曲线角切磨平。
  * **无渐变、无模糊、无位图**；3D 特征由色块与 clip 出的明暗面 / 内壁 / 底座三面表达。
  *
  * 动画（用户 2026-12-14 定）：
@@ -143,14 +144,28 @@ function star4Path(ctx: Ctx, cx: number, cy: number, r: number, rot: number): vo
   ctx.closePath()
 }
 
-/** 把描摹出来的一组环（外轮廓正绕向 + 洞反绕向）合成一条 Path2D 路径 */
+/**
+ * 把描摹出来的一组环（外轮廓正绕向 + 洞反绕向）合成一条平滑路径：
+ * 每个顶点当二次曲线的控制点、边中点当落点（corner-cutting），把 RDP 的折线磨成圆润轮廓。
+ */
 function traceLoops(ctx: Ctx, loops: TrophyLoop[]): void {
   ctx.beginPath()
   for (const loop of loops) {
-    if (loop.length === 0) continue
-    ctx.moveTo(loop[0]![0], loop[0]![1])
-    for (let i = 1; i < loop.length; i++) {
-      ctx.lineTo(loop[i]![0], loop[i]![1])
+    const n = loop.length
+    if (n === 0) continue
+    if (n < 3) {
+      ctx.moveTo(loop[0]![0], loop[0]![1])
+      for (let i = 1; i < n; i++) ctx.lineTo(loop[i]![0], loop[i]![1])
+      ctx.closePath()
+      continue
+    }
+    const last = loop[n - 1]!
+    const first = loop[0]!
+    ctx.moveTo((last[0] + first[0]) / 2, (last[1] + first[1]) / 2)
+    for (let i = 0; i < n; i++) {
+      const p = loop[i]!
+      const q = loop[(i + 1) % n]!
+      ctx.quadraticCurveTo(p[0], p[1], (p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
     }
     ctx.closePath()
   }

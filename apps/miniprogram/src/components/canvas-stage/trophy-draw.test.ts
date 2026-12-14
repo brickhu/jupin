@@ -58,7 +58,7 @@ describe('trophy 场景注册与画风', () => {
     expect(SRC).not.toContain('paintNight')
   })
 
-  it('⭐ 准确描摹外形：三环剪影（含两只耳朵的洞）+ 7 色平涂色块', () => {
+  it('⭐ 准确描摹外形并磨平：三环剪影（含两只耳朵的洞）+ 5 色平涂 + 剪掉碎高光', () => {
     const signedArea = (loop: Array<[number, number]>): number =>
       loop.reduce((sum, p, i) => {
         const q = loop[(i + 1) % loop.length]!
@@ -66,20 +66,16 @@ describe('trophy 场景注册与画风', () => {
       }, 0) / 2
     expect(TROPHY_SILHOUETTE).toHaveLength(3)
     expect(TROPHY_SILHOUETTE.filter((l) => signedArea(l) < 0)).toHaveLength(2)
-    expect(TROPHY_SHAPES.map((s) => s.name)).toEqual([
-      'shade',
-      'main',
-      'light',
-      'cream',
-      'bdark',
-      'brown',
-      'blight',
-    ])
+    expect(TROPHY_SHAPES.map((s) => s.name)).toEqual(['main', 'light', 'cream', 'brown', 'blight'])
     /** 大轮廓 + 明暗块都是逐像素从原图描出来的，不是另画一个对称图标 */
-    expect(TROPHY_SILHOUETTE.reduce((n, l) => n + l.length, 0)).toBeGreaterThan(150)
+    expect(TROPHY_SILHOUETTE.reduce((n, l) => n + l.length, 0)).toBeGreaterThan(100)
+    /** 剪掉碎阴影 / 高光：明暗块只剩不到 32 条环（上一版 60+） */
+    expect(TROPHY_SHAPES.reduce((n, s) => n + s.loops.length, 0)).toBeLessThan(32)
     expect(SRC).toContain('traceLoops(ctx, TROPHY_SILHOUETTE)')
     expect(SRC).toContain('TROPHY_SHAPES')
-    /** 白 / 深色不得再被另加回去（原图闭口；7 色以外没有内壁暗色） */
+    /** 折线经二次曲线角切磨平，不再是多边形毛刺 */
+    expect(SRC).toContain('ctx.quadraticCurveTo(p[0], p[1]')
+    /** 白 / 深色不得再被另加回去（5 色以外没有内壁暗色） */
     expect(SRC).not.toContain('MOUTH')
     expect(TRACE_SRC).not.toContain('createLinearGradient')
   })
