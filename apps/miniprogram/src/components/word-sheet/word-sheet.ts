@@ -57,6 +57,8 @@ interface Internals {
   scrollMoved: boolean
   touchActive: boolean
   panelDragging: boolean
+  /** 发音播放代次：旧音频的 onEnded 不能把新一次播放的按钮状态清掉 */
+  speakSeq: number
 }
 
 const priv = (ctx: unknown): Internals => {
@@ -67,6 +69,7 @@ const priv = (ctx: unknown): Internals => {
   if (p.scrollMoved === undefined) p.scrollMoved = false
   if (p.touchActive === undefined) p.touchActive = false
   if (p.panelDragging === undefined) p.panelDragging = false
+  if (p.speakSeq === undefined) p.speakSeq = 0
   return p
 }
 
@@ -102,6 +105,8 @@ Component({
     accentLabel: '美',
     /** 词典加载中：覆盖滚动区、居中画 spinner */
     loading: true,
+    /** 正在播这个词的发音（按钮变 accent 并闪烁） */
+    speaking: false,
     /** 已在生词本里（服务端状态；拿不到按未加入画） */
     added: false,
     /** 词典查到了才可加入（查不到没有释义可复习） */
@@ -113,7 +118,9 @@ Component({
   observers: {
     'show, articleId, word, index'(show: boolean) {
       if (!show) {
+        priv(this).speakSeq++
         stopAudio()
+        this.setData({ speaking: false })
         return
       }
       void this.load()
@@ -193,6 +200,7 @@ Component({
       p.scrollMoved = false
       p.touchActive = false
       p.panelDragging = false
+      p.speakSeq++
 
       this.setData({
         wordDisplay: word,
@@ -200,6 +208,7 @@ Component({
         tip: '',
         dict: EMPTY_DICT,
         loading: true,
+        speaking: false,
         accent: 'us',
         accentLabel: '美',
         added: false,
@@ -275,8 +284,11 @@ Component({
       wx.showActionSheet({
         itemList: ['美音', '英音'],
         success: (res) => {
+          const p = priv(this)
+          p.speakSeq++
+          stopAudio()
           const accent = res.tapIndex === 1 ? 'uk' : 'us'
-          this.setData({ accent, accentLabel: accent === 'uk' ? '英' : '美' })
+          this.setData({ speaking: false, accent, accentLabel: accent === 'uk' ? '英' : '美' })
         },
         fail: () => {
           /* 取消选择不做事 */
@@ -284,28 +296,53 @@ Component({
       })
     },
 
-    /** 播当前口音：静态副本优先，回退有道直连，最后微信 TTS */
+    /**
+     * 播当前口音：静态副本优先，回退有道直连，最后微信 TTS。
+     *
+     * · 播放中再点一次 = 停止；
+     * · 播放期间按钮用 accent + 闪烁（`speaking`），播完/出错/关掉都复位；
+     * · `speakSeq` 防止上一次的 onEnded 把新一次播放的按钮状态清掉。
+     */
     async onSpeak() {
       const word = String(this.data.word || '')
       if (!word) return
+      const p = priv(this)
+
+      if (this.data.speaking) {
+        p.speakSeq++
+        stopAudio()
+        this.setData({ speaking: false })
+        return
+      }
+
+      const seq = ++p.speakSeq
       stopAudio()
+      this.setData({ speaking: true })
+      const done = () => {
+        if (p.speakSeq === seq) this.setData({ speaking: false })
+      }
+
       const accent = this.data.accent
       const src = await dictAudioSrc(
         word,
         accent === 'uk' ? 2 : 1,
         this.data.dict.audio?.[accent],
       )
+      if (p.speakSeq !== seq) return
       try {
         if (src) {
-          await playAudioUrl(src, '词典发音', () => {})
+          await playAudioUrl(src, '词典发音', done)
           markDictWordKnown(word)
           return
         }
       } catch {
         /* 静态副本 / 直连都不行 ⇒ TTS */
       }
+      if (p.speakSeq !== seq) return
       const file = await speak(word)
-      if (file) await playAudioUrl(file, '插件发音', () => {})
+      if (p.speakSeq !== seq) return
+      if (file) await playAudioUrl(file, '插件发音', done).catch(done)
+      else done()
     },
 
     /**
@@ -349,7 +386,9 @@ Component({
     },
 
     onClose() {
+      priv(this).speakSeq++
       stopAudio()
+      this.setData({ speaking: false })
       this.triggerEvent('close')
     },
   },

@@ -44,6 +44,15 @@ describe('词典查看组件', () => {
     expect(TS).toContain('removeVocabWord')
   })
 
+  it('发音按钮：ghost + <sound>，播放中 accent 闪烁', () => {
+    expect(JSON_SRC.usingComponents['ui-button']).toBe('/components/ui-button/ui-button')
+    expect(WXML).toContain('local:sound')
+    expect(WXML).toContain('variant="ghost"')
+    expect(WXML).toContain("speaking ? 'accent' : 'primary'")
+    expect(WXML).toContain('animate-pulse')
+    expect(TS).toContain('speaking')
+  })
+
   it('词典加载期间在滚动区居中画 spinner', () => {
     expect(JSON_SRC.usingComponents.spinner).toBe('/components/spinner/spinner')
     expect(WXML).toContain('wx:if="{{loading}}"')

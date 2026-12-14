@@ -51,9 +51,7 @@ const ICONS = [
   { name: 'local:favirite-fill', use: '句子屏 收藏（已收藏）' },
   { name: 'local:info', use: '句子屏 详情' },
   { name: 'local:fire', use: '导航栏 连战火焰（来自 .icons.json 的 fire；彩色态用渐变裁同一剪影）' },
-  { name: 'local:cookie', use: '确认成功 toast 的饼干图标' },
   { name: 'local:checked', use: '已参与胶囊/战绩 已完成（图标来自 .icons.json）' },
-  { name: 'local:spinner', use: '进行中旋转指示（口语检测中等；图标来自 .icons.json）' },
   { name: 'local:share', use: '句子屏 分享' },
   {
     name: 'local:more-h',
@@ -67,6 +65,7 @@ const ICONS = [
   { name: 'local:search', use: '首页导航标题后的搜索入口（图标来自 .icons.json）' },
   { name: 'local:stop-fill', library: 'stop', use: '录音中「结束录音」（图标来自 .icons.json，避免与 mdi:stop 撞名）' },
   { name: 'local:yes', use: '已录态「提交检测口语」（图标来自 .icons.json）' },
+  { name: 'local:sound', use: '词典发音（声波喇叭；来自 .icons.json 的 <sound>）' },
   { name: 'local:ai', use: '「待确认战绩」胶囊左侧（AI；图标来自 .icons.json）' },
   {
     name: 'local:chevron-expand',

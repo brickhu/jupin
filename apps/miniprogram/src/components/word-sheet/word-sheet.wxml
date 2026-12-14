@@ -14,9 +14,10 @@
             <text class="text-sm leading-[1.2] text-page-on/70">{{accentLabel}}</text>
             <text class="text-[18rpx] leading-[1.2] text-page-on/45 ml-[4rpx]">▾</text>
           </view>
-          <view class="w-64 h-64 rounded-full bg-surface-strong flex items-center justify-center ml-sm"
-                bindtap="onSpeak" hover-class="active__opacity-60">
-            <ui-icon class="text-base text-page-on" name="mdi:play" />
+          <!-- 发音按钮：ghost；播放中切 accent 并闪烁（再点一次停） -->
+          <view class="ml-sm {{speaking ? 'animate-pulse' : ''}}">
+            <ui-button variant="ghost" color="{{speaking ? 'accent' : 'primary'}}" size="sm"
+                       roundness="full" only-icon="{{true}}" icon="local:sound" bind:press="onSpeak" />
           </view>
         </view>
       </view>
