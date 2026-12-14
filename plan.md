@@ -87,19 +87,6 @@
   **做完的标志**：F0 单测通过；真实录音能稳定输出 Prosody；再用人工听感标定系数。
   · **待办**：范围/句末/曲线系数还要用更多人工评分校准；未接总分。
 
-- [ ] **B168** **词典发音静态存储（有道拉一次 → 我们的对象存储）**
-  （用户 2026-12-14 定：发音也静态存储，"消耗不了多少存储资源"；有道以后访问不了，已存词仍可听）
-  · `dict_entries` 加 `audio_us_key` / `audio_uk_key`（迁移 0095）；
-  · `services/dict-audio.ts`：hash key（`dict-audio/<24hex>.mp3`）、
-    `acquireDictAudio`（有道 `dictvoice` → `storage.put` → 写回 key）；
-    本机引用 `/media/dict-audio/<file>`、云端 `cloud://` fileID（与标准音同一套）；
-  · `lookupDictEntry` 补齐缺失发音并回写 key；复习卡从 key 生成 `audio` 引用；
-  · 新增 `GET /media/dict-audio/:file`（本机公开字节流，长缓存）；
-  · `DictEntryView.audio` / `VocabReviewCard.audio`；端侧 `dictAudioSrc` 优先静态副本，
-    回退有道直连 → 微信 TTS；客户端词典缓存升到 v3（旧缓存没有 audio）。
-  **做完的标志**：词卡 / 复习卡播我们自己的发音；断有道后已存词仍可播；
-  存量词条按"下次被查/被加入"补；typecheck / test / build / check:docs 绿。
-
 ---
 
 ## 待办
@@ -1491,6 +1478,19 @@
   · 测试钉住布局类名 / 50vw / 50vh / 200ms 下限。
   **做完的标志**：模拟器里图区在中线以上、标题在中线以下且可见；语音/生词两流程一致；
   typecheck / test / build 绿。
+
+- [x] **B168** **词典发音静态存储（有道拉一次 → 我们的对象存储）**
+  （用户 2026-12-14 定：发音也静态存储，"消耗不了多少存储资源"；有道以后访问不了，已存词仍可听）
+  · `dict_entries` 加 `audio_us_key` / `audio_uk_key`（迁移 0095）；
+  · `services/dict-audio.ts`：hash key（`dict-audio/<24hex>.mp3`）、
+    `acquireDictAudio`（有道 `dictvoice` → `storage.put` → 写回 key）；
+    本机引用 `/media/dict-audio/<file>`、云端 `cloud://` fileID（与标准音同一套）；
+  · `lookupDictEntry` 补齐缺失发音并回写 key；复习卡从 key 生成 `audio` 引用；
+  · 新增 `GET /media/dict-audio/:file`（本机公开字节流，长缓存）；
+  · `DictEntryView.audio` / `VocabReviewCard.audio`；端侧 `dictAudioSrc` 优先静态副本，
+    回退有道直连 → 微信 TTS；客户端词典缓存升到 v3（旧缓存没有 audio）。
+  **做完的标志**：词卡 / 复习卡播我们自己的发音；断有道后已存词仍可播；
+  存量词条按"下次被查/被加入"补；typecheck / test / build / check:docs 绿。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
