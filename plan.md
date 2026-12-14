@@ -49,15 +49,6 @@
   · **真机报「暂时不能生成」（2026-12-14）**：dev 云还是 16:37 的构建（早于路由提交 17:39），
     `GET /api/article/<id>/wxacode` 回 text/plain 404；客户端拿不到信封 ⇒ 弹「请求失败」。
     **不是卡片逻辑的问题**；已给「请求失败」也补上「请先部署 dev 后端」的提示。待部署后复验。
-- [ ] **B175** **生词当日添加不立即到期，次日 00:00 才进待复习**
-  （用户 2026-12-14：关键问题是当日添加的词直接进了待复习列表；应计入次日待复习）
-  · `shared/vocab.ts`：`nextVocabDueAt(now)` = 次日北京时间 00:00；
-  · `addVocabWord`：`dueAt = nextVocabDueAt(now)`（不再 due_at=now）；
-  · `setVocabMastered(false)`（恢复未掌握）：也推到次日 00:00，避免当天绕过 1 天间隔；
-  · 当天新增后：`dueCount` 不增加、`review?mode=due` 不取到；`mode=extra` 可随机练但不发饼干；
-  · prd §7.12 / 单测更新。
-  **做完的标志**：当天加入的词不进待复习；次日 00:00 起进；恢复已掌握也次日；typecheck / test / build / check:docs 绿。
-
 - [ ] **B147** **分享改为直接调 wx.showShareImageMenu（不再自绘弹层）+ 语音默认不公开 + 真机出码排查**
   （用户 2026-12-09：①「wx.showShareImageMenu 如果是现成的就直接用，不用出弹层」；
   ②「开放默认不能公开！！！用户选择才公开」；③ 真机提示小程序码没生成）
@@ -1586,6 +1577,15 @@
   **做完的标志**：分类面板点搜索框进入搜索二级页（输入框聚焦、键盘弹起）；成功回调后分类面板隐藏；
   搜原文 / 译文都出结果；点结果回首页并锁定到该句；
   `pnpm typecheck / test / build / check:docs` 绿。
+
+- [x] **B175** **生词当日添加不立即到期，次日 00:00 才进待复习**
+  （用户 2026-12-14：关键问题是当日添加的词直接进了待复习列表；应计入次日待复习）
+  · `shared/vocab.ts`：`nextVocabDueAt(now)` = 次日北京时间 00:00；
+  · `addVocabWord`：`dueAt = nextVocabDueAt(now)`（不再 due_at=now）；
+  · `setVocabMastered(false)`（恢复未掌握）：也推到次日 00:00，避免当天绕过 1 天间隔；
+  · 当天新增后：`dueCount` 不增加、`review?mode=due` 不取到；`mode=extra` 可随机练但不发饼干；
+  · prd §7.12 / 单测更新。
+  **做完的标志**：当天加入的词不进待复习；次日 00:00 起进；恢复已掌握也次日；typecheck / test / build / check:docs 绿。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
