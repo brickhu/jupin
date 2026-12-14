@@ -164,3 +164,17 @@ export function planVocabReward(input: {
   return { earned: Math.min(VOCAB_REVIEW_REWARD_MAX, Math.floor((VOCAB_REVIEW_REWARD_MAX * correct) / total)) }
 }
 
+/**
+ * ⭐ **当天累计再封顶 100**（用户 2026-12-14：练习间隔 1 天一次，一次最多 100 ⇒ 每天上限 100）。
+ *
+ * ⚠️ 只按场封顶还不够：当前「新词加入即到期」「已掌握恢复复习会把到期拉回现在」，
+ *    用户可以当天再开多场。所以结算时用**当天账本已发的 vocab 复习奖励**再扣一次。
+ * @param rawEarned 本场按正确率算出的金额（0–100）
+ * @param earnedToday 今天已经通过生词复习拿到的饼干（从 cookie_ledger 汇总）
+ */
+export function capVocabRewardByDaily(rawEarned: number, earnedToday: number): number {
+  const raw = Math.max(0, Math.floor(Number(rawEarned) || 0))
+  const used = Math.max(0, Math.floor(Number(earnedToday) || 0))
+  return Math.max(0, Math.min(raw, VOCAB_REVIEW_REWARD_MAX - used))
+}
+

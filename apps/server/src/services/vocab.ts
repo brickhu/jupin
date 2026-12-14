@@ -5,6 +5,7 @@ import {
   VOCAB_EXTRA_LIMIT,
   VOCAB_REVIEW_LIMIT,
   VOCAB_REVIEW_REWARD_MAX,
+  capVocabRewardByDaily,
   cleanVocabWord,
   dayStartUtc,
   easeFromStored,
@@ -622,8 +623,16 @@ export async function settleVocabReviewSession(
       ? planVocabReward({ correctWords, totalWords })
       : { earned: 0 }
 
+    /**
+     * ⭐ 当天累计封顶 100：新词立即到期 / 恢复已掌握会让用户当天再开一场，
+     *    只按场封顶挡不住；这里用今天账本里已经发过的会话奖励再扣一次。
+     *    ⚠️ 重复结算时今天的账本里已经包含这一场 → plan 变 0，但 grant 会回放上一次的金额。
+     */
+    const earnedToday = await todayEarned(userId, tx, now)
+    const amount = capVocabRewardByDaily(plan.earned, earnedToday)
+
     /** 重复结算时这里返回上一次的金额；金额为 0 时不写账本 */
-    const earned = await grantVocabSessionCookies(tx, { userId, sessionId, amount: plan.earned })
+    const earned = await grantVocabSessionCookies(tx, { userId, sessionId, amount })
 
     return {
       earned,

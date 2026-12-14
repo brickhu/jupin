@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   VOCAB_OPTION_COUNT,
   VOCAB_REVIEW_REWARD_MAX,
+  capVocabRewardByDaily,
   cleanVocabWord,
   pickVocabOptions,
   planVocabReward,
@@ -107,5 +108,24 @@ describe('planVocabReward —— 一场复习按正确率，单场上限 100', (
   it('脏数据不产生负数', () => {
     expect(planVocabReward({ correctWords: -3, totalWords: 4 }).earned).toBe(0)
     expect(planVocabReward({ correctWords: 3, totalWords: -1 }).earned).toBe(0)
+  })
+})
+
+describe('capVocabRewardByDaily —— 当天累计封顶 100', () => {
+  it('今天还没拿 → 按本场金额', () => {
+    expect(capVocabRewardByDaily(75, 0)).toBe(75)
+  })
+  it('今天已经拿 75 → 本场最多 25', () => {
+    expect(capVocabRewardByDaily(100, 75)).toBe(25)
+    expect(capVocabRewardByDaily(25, 75)).toBe(25)
+  })
+  it('今天满 100 → 后续场 0', () => {
+    expect(capVocabRewardByDaily(100, 100)).toBe(0)
+    expect(capVocabRewardByDaily(50, 120)).toBe(0)
+  })
+  it('不会超过单场 100 / 不产生负数', () => {
+    expect(capVocabRewardByDaily(200, 0)).toBe(100)
+    expect(capVocabRewardByDaily(-5, 0)).toBe(0)
+    expect(capVocabRewardByDaily(80, -10)).toBe(80)
   })
 })
