@@ -87,16 +87,6 @@
   **做完的标志**：F0 单测通过；真实录音能稳定输出 Prosody；再用人工听感标定系数。
   · **待办**：范围/句末/曲线系数还要用更多人工评分校准；未接总分。
 
-- [ ] **B164** **生词本 · 去掉 `/api/dict` 的 `articleId` 兜底（走纯词典 API）**
-  （用户 2026-12-14 定：词典接口只按词查，不掺正文提示）
-  · `GET /api/dict/:word` 不再收 `articleId`；`POST /api/user/vocab` 体里只剩 `word`；
-  · 有道失败 / 没收录 ⇒ 回 `entry: null`，词卡显示「词典没取到」且**不可加入**
-    （prd §7.12 已写「查不到的词不能加入」）；
-  · 删掉 `articleFallback` 与 `saveDictEntry` 的 article 分支；`dict_entries.source` 列保留作来源，
-    但接口不再下发；历史 `source=article` 的残缺行下次查词会被有道覆盖；
-  · 词卡仍用 `articleId` 拉正文（ipa / tip），那是内容接口，不参与词典。
-  **做完的标志**：`/api/dict/:word` 无 query；加入接口体只有 `word`；typecheck / test / build 绿。
-
 ---
 
 ## 待办
@@ -1443,6 +1433,16 @@
   · 复习提交失败必须留在当前卡并可重试，不许静默丢进度。
   **做完的标志**：开发者工具走通「长按收词 → 生词本 → 复习 → 结算」；
   发布构建主包 ≤1MB；typecheck / test / build / check:docs 绿。
+
+- [x] **B164** **生词本 · 去掉 `/api/dict` 的 `articleId` 兜底（走纯词典 API）**
+  （用户 2026-12-14 定：词典接口只按词查，不掺正文提示）
+  · `GET /api/dict/:word` 不再收 `articleId`；`POST /api/user/vocab` 体里只剩 `word`；
+  · 有道失败 / 没收录 ⇒ 回 `entry: null`，词卡显示「词典没取到」且**不可加入**
+    （prd §7.12 已写「查不到的词不能加入」）；
+  · 删掉 `articleFallback` 与 `saveDictEntry` 的 article 分支；`dict_entries.source` 列保留作来源，
+    但接口不再下发；历史 `source=article` 的残缺行下次查词会被有道覆盖；
+  · 词卡仍用 `articleId` 拉正文（ipa / tip），那是内容接口，不参与词典。
+  **做完的标志**：`/api/dict/:word` 无 query；加入接口体只有 `word`；typecheck / test / build 绿。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
