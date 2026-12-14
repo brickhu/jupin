@@ -42,7 +42,7 @@
       <text class="relative z-10 text-[160rpx] font-bold leading-none text-page-on">{{dueCount}}</text>
       <text class="relative z-10 mt-[8rpx] text-[26rpx] leading-[1.4] text-page-on/60">个待复习生词</text>
 
-      <view class="relative z-10 mt-[56rpx] w-[360rpx] h-[88rpx] rounded-full flex items-center justify-center text-sm bg-primary text-primary-on {{total === 0 ? 'opacity-40' : ''}}"
+      <view class="relative z-10 mt-[15vh] w-[360rpx] h-[88rpx] rounded-full flex items-center justify-center text-sm bg-primary text-primary-on {{total === 0 ? 'opacity-40' : ''}}"
             bindtap="onStart" hover-class="{{total === 0 ? 'none' : 'active__opacity-60'}}">复习生词</view>
       <text wx:if="{{total === 0}}" class="relative z-10 mt-[24rpx] text-[24rpx] text-page-on/40">读句子时长按任意单词，点「加入生词本」</text>
     </view>
