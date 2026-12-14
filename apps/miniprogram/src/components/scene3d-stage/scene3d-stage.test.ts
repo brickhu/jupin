@@ -65,9 +65,9 @@ describe('scene3d-stage · flow-modal 的 WebGL 3D 舞台', () => {
   })
 
   it('⭐ 奖杯是真实三维几何：车削杯身 / 圆环双耳 / 厚倒角星 / 地面投影 / 星光', () => {
-    expect(MODEL).toContain('new THREE.LatheGeometry')
-    expect(MODEL).toContain('new THREE.TorusGeometry')
-    expect(MODEL).toContain('new THREE.ExtrudeGeometry')
+    expect(MODEL).toContain('new LatheGeometry')
+    expect(MODEL).toContain('new TorusGeometry')
+    expect(MODEL).toContain('new ExtrudeGeometry')
     expect(MODEL).toContain('SPARK_DATA')
     expect(MODEL).toContain('groundShadow')
     expect(MODEL).toContain('uOpacity')
@@ -99,17 +99,27 @@ describe('scene3d-stage · flow-modal 的 WebGL 3D 舞台', () => {
     expect(COOKIE_MODEL).toContain('shadowGround.receiveShadow = true')
     expect(COOKIE_MODEL).toContain('key.position.set(0, 760, 400)')
     expect(COOKIE_MODEL).toContain('shadowGround.rotation.x = -Math.PI / 2')
-    expect(COOKIE_MODEL).not.toContain('new THREE.ShaderMaterial')
-    expect(COOKIE_MODEL).toContain('new THREE.CircleGeometry(1, 24)')
+    expect(COOKIE_MODEL).not.toContain('new ShaderMaterial')
+    expect(COOKIE_MODEL).toContain('new CircleGeometry(1, 24)')
     expect(COOKIE_MODEL).toContain('mat.opacity =')
     expect(COOKIE_MODEL).toContain('COOKIE3D_POP_END = 0.55')
     expect(COOKIE_MODEL).toContain('COOKIE3D_ART_SCALE = 0.76')
-    expect(COOKIE_MODEL).toContain('THREE.VSMShadowMap')
+    expect(COOKIE_MODEL).toContain('VSMShadowMap')
     expect(COOKIE_MODEL).toContain('key.shadow.radius = 10')
     expect(COOKIE_MODEL).toContain('key.shadow.blurSamples = 24')
     expect(COOKIE_MODEL).toContain('cookie.rotation.y =')
     expect(COOKIE_MODEL).not.toMatch(/bob\b/)
     expect(COOKIE_MODEL).toContain('camera.zoom = 1 - exit')
+  })
+
+  it('⭐ Three.js 只按用到的 class 导出（可 tree-shake，不整包 657K）', () => {
+    const BUNDLE = stripTs(read('../../lib/vendor/three-bundle.ts'))
+    expect(BUNDLE).not.toContain('export *')
+    expect(BUNDLE).toContain('WebGLRenderer')
+    expect(MODEL).toContain("from '../../lib/vendor/three-bundle'")
+    expect(MODEL).not.toContain('import * as THREE')
+    expect(COOKIE_MODEL).not.toContain('import * as THREE')
+    expect(FLAME_MODEL).not.toContain('import * as THREE')
   })
 
   it('⭐ vendor three.js 与许可文件跟着进包；scene 值会分派到两个模型', () => {
@@ -122,8 +132,8 @@ describe('scene3d-stage · flow-modal 的 WebGL 3D 舞台', () => {
 
   it('⭐ flame 也是 WebGL：三层轮廓 / 流体摆动 + 外焰高 65%', () => {
     expect(FLAME_MODEL).toContain('FLAME3D_HEIGHT_RATIO = 0.65')
-    expect(FLAME_MODEL).toContain('new THREE.WebGLRenderer')
-    expect(FLAME_MODEL).toContain('new THREE.ShapeGeometry')
+    expect(FLAME_MODEL).toContain('new WebGLRenderer')
+    expect(FLAME_MODEL).toContain('new ShapeGeometry')
     expect(FLAME_MODEL).toContain('MeshBasicMaterial')
     expect(FLAME_MODEL).toContain('wobbleX')
     expect(FLAME_MODEL).toContain('camera.zoom = 1 - exit')

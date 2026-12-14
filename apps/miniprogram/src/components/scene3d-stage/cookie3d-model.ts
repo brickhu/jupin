@@ -11,7 +11,7 @@
  * （1.05 rad/s，0.35s 内加速），**不上下晃动**。周围一圈红黄蓝圆点从 ~0.3s 起错峰闪烁。
  * 0ms 的场内音效由 stage 用 `canvasSceneOf('cookie').sounds` 播（220ms 落桌声）。
  */
-import * as THREE from '../../lib/vendor/three-bundle'
+import { ACESFilmicToneMapping, BufferGeometry, CircleGeometry, DirectionalLight, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, OrthographicCamera, PMREMGenerator, PlaneGeometry, Quaternion, SRGBColorSpace, Scene, ShadowMaterial, SphereGeometry, VSMShadowMap, Vector3, WebGLRenderer } from '../../lib/vendor/three-bundle'
 import { RoomEnvironment } from '../../lib/vendor/three/addons/RoomEnvironment.js'
 
 /** 方形视口半宽（世界单位） */
@@ -126,8 +126,8 @@ function makeCookieGeometry() {
   for (let i = 0; i < ANGLE_SEGMENTS; i++) {
     idx.push(bottom, last + ((i + 1) % ANGLE_SEGMENTS), last + i)
   }
-  const geo = new THREE.BufferGeometry()
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  const geo = new BufferGeometry()
+  geo.setAttribute('position', new Float32BufferAttribute(pos, 3))
   geo.setIndex(idx)
   geo.computeVertexNormals()
   return geo
@@ -148,12 +148,12 @@ function topNormal(x, y) {
   const z = cookieTopZ(x, y)
   const dx = (cookieTopZ(x + e, y) - cookieTopZ(x - e, y)) / (2 * e)
   const dy = (cookieTopZ(x, y + e) - cookieTopZ(x, y - e)) / (2 * e)
-  return new THREE.Vector3(-dx, -dy, 1).normalize()
+  return new Vector3(-dx, -dy, 1).normalize()
 }
 
 /** 一个不规则圆球的巧克力豆几何：用几个正弦扰动做手工感，避免每颗都像圆珠 */
 function makeChipGeometry(seed) {
-  const geo = new THREE.SphereGeometry(1, 22, 16)
+  const geo = new SphereGeometry(1, 22, 16)
   const arr = geo.attributes.position
   for (let i = 0; i < arr.count; i++) {
     const x = arr.getX(i), y = arr.getY(i), z = arr.getZ(i)
@@ -173,28 +173,28 @@ export interface Cookie3DScene {
 }
 
 export function createCookie3DScene(canvas: any, gl: any, width: number, height: number, dpr: number): Cookie3DScene {
-  const renderer = new THREE.WebGLRenderer({ canvas, context: gl, antialias: true, alpha: true, preserveDrawingBuffer: true })
+  const renderer = new WebGLRenderer({ canvas, context: gl, antialias: true, alpha: true, preserveDrawingBuffer: true })
   renderer.setPixelRatio(dpr)
   renderer.setSize(width, height, false)
-  renderer.outputColorSpace = THREE.SRGBColorSpace
-  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  renderer.outputColorSpace = SRGBColorSpace
+  renderer.toneMapping = ACESFilmicToneMapping
   renderer.toneMappingExposure = 0.78
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.VSMShadowMap
+  renderer.shadowMap.type = VSMShadowMap
 
-  const scene = new THREE.Scene()
+  const scene = new Scene()
   scene.background = null
 
-  const pmrem = new THREE.PMREMGenerator(renderer)
+  const pmrem = new PMREMGenerator(renderer)
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
   pmrem.dispose()
 
   /** 略从前上方看（about 4°）—— 既有参考图的正面感觉，也能看出厚度 */
-  const camera = new THREE.OrthographicCamera(-COOKIE3D_VIEW, COOKIE3D_VIEW, COOKIE3D_VIEW, -COOKIE3D_VIEW, 1, 5000)
+  const camera = new OrthographicCamera(-COOKIE3D_VIEW, COOKIE3D_VIEW, COOKIE3D_VIEW, -COOKIE3D_VIEW, 1, 5000)
   camera.position.set(0, 90, 1450)
   camera.lookAt(0, 0, 0)
 
-  const key = new THREE.DirectionalLight(0xfff1df, 2.2)
+  const key = new DirectionalLight(0xfff1df, 2.2)
   key.position.set(0, 760, 400)
   key.castShadow = true
   key.shadow.mapSize.set(1024, 1024)
@@ -209,47 +209,47 @@ export function createCookie3DScene(canvas: any, gl: any, width: number, height:
   key.shadow.blurSamples = 24
   scene.add(key)
 
-  const fill = new THREE.DirectionalLight(0xffeadb, 0.72)
+  const fill = new DirectionalLight(0xffeadb, 0.72)
   fill.position.set(430, 80, 620)
   scene.add(fill)
 
-  const rim = new THREE.DirectionalLight(0xffffff, 0.45)
+  const rim = new DirectionalLight(0xffffff, 0.45)
   rim.position.set(80, 260, -600)
   scene.add(rim)
 
-  const bounce = new THREE.DirectionalLight(0xffd8bc, 2.0)
+  const bounce = new DirectionalLight(0xffd8bc, 2.0)
   bounce.position.set(-100, -420, 520)
   scene.add(bounce)
 
-  const cookieMat = new THREE.MeshPhysicalMaterial({
+  const cookieMat = new MeshPhysicalMaterial({
     color: 0xd09756, roughness: 0.62, metalness: 0.0, clearcoat: 0.03, clearcoatRoughness: 0.65, envMapIntensity: 0.42,
   })
-  const chipDark = new THREE.MeshStandardMaterial({ color: 0x5d3c29, roughness: 0.5, metalness: 0.0, envMapIntensity: 0.42 })
-  const chipMid = new THREE.MeshStandardMaterial({ color: 0x6f4932, roughness: 0.52, metalness: 0.0, envMapIntensity: 0.42 })
+  const chipDark = new MeshStandardMaterial({ color: 0x5d3c29, roughness: 0.5, metalness: 0.0, envMapIntensity: 0.42 })
+  const chipMid = new MeshStandardMaterial({ color: 0x6f4932, roughness: 0.52, metalness: 0.0, envMapIntensity: 0.42 })
 
-  const cookie = new THREE.Group()
+  const cookie = new Group()
   /** 轮廓 bbox 中心 (−0.15, 0.47)，这个微移把它摆到正中心 */
   cookie.position.set(0.114, -0.357, 0)
   scene.add(cookie)
 
-  const body = new THREE.Mesh(makeCookieGeometry(), cookieMat)
+  const body = new Mesh(makeCookieGeometry(), cookieMat)
   body.castShadow = true
   body.receiveShadow = true
   cookie.add(body)
 
   const chipGeos = [makeChipGeometry(0.7), makeChipGeometry(2.1), makeChipGeometry(4.3)]
-  const zAxis = new THREE.Vector3(0, 0, 1)
+  const zAxis = new Vector3(0, 0, 1)
   const addChip = (c, side, i) => {
     const geo = chipGeos[i % chipGeos.length]
     const mat = i % 2 === 0 ? chipDark : chipMid
-    const mesh = new THREE.Mesh(geo, mat)
+    const mesh = new Mesh(geo, mat)
     const rz = side > 0 ? Math.min(c.rx, c.ry) * 0.42 : Math.min(c.rx, c.ry) * 0.38
     mesh.scale.set(c.rx, c.ry, rz)
     const top = cookieTopZ(c.x, c.y)
     /** 正面法线朝 +Z；背面法线朝 -Z（用同一高度函数镜像） */
-    const n = side > 0 ? topNormal(c.x, c.y) : new THREE.Vector3(topNormal(c.x, c.y).x, topNormal(c.x, c.y).y, -1).normalize()
-    const qz = new THREE.Quaternion().setFromAxisAngle(zAxis, (i % 5 - 2) * 0.3)
-    const qn = new THREE.Quaternion().setFromUnitVectors(zAxis, n)
+    const n = side > 0 ? topNormal(c.x, c.y) : new Vector3(topNormal(c.x, c.y).x, topNormal(c.x, c.y).y, -1).normalize()
+    const qz = new Quaternion().setFromAxisAngle(zAxis, (i % 5 - 2) * 0.3)
+    const qn = new Quaternion().setFromUnitVectors(zAxis, n)
     mesh.quaternion.copy(qn).multiply(qz)
     mesh.position.set(c.x, c.y, side > 0 ? top + rz * 0.24 : -top - rz * 0.24)
     mesh.castShadow = true
@@ -274,18 +274,18 @@ export function createCookie3DScene(canvas: any, gl: any, width: number, height:
    * 主光在正上方、略偏前（0,760,400）往下打；VSMShadowMap + radius/blurSamples 做柔和边，
    * 影子贴着饼干底边、面积小、不会撑出画面；本体 + 正反面巧克力豆实时投射（旋转 / 缩放 / 退场跟着变）。
    */
-  const shadowMat = new THREE.ShadowMaterial({ opacity: COOKIE3D_SHADOW_OPACITY })
-  const shadowGround = new THREE.Mesh(new THREE.PlaneGeometry(760, 760), shadowMat)
+  const shadowMat = new ShadowMaterial({ opacity: COOKIE3D_SHADOW_OPACITY })
+  const shadowGround = new Mesh(new PlaneGeometry(760, 760), shadowMat)
   shadowGround.rotation.x = -Math.PI / 2
   shadowGround.position.set(0, -297 * COOKIE3D_ART_SCALE, 0)
   shadowGround.receiveShadow = true
   scene.add(shadowGround)
 
   /** 周围一圈红黄蓝圆点：不参与光照，用纯色 + 透明度 / 缩放闪 */
-  const dotGeo = new THREE.CircleGeometry(1, 24)
+  const dotGeo = new CircleGeometry(1, 24)
   const dotMeshes = COLOR_DOTS.map((d) => {
-    const mat = new THREE.MeshBasicMaterial({ color: d.color, transparent: true, depthTest: false, depthWrite: false, toneMapped: false })
-    const mesh = new THREE.Mesh(dotGeo, mat)
+    const mat = new MeshBasicMaterial({ color: d.color, transparent: true, depthTest: false, depthWrite: false, toneMapped: false })
+    const mesh = new Mesh(dotGeo, mat)
     mesh.position.set(d.x, d.y, 320)
     mesh.renderOrder = 20
     scene.add(mesh)

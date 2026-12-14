@@ -12,7 +12,7 @@
  * ⚠️ 实测微信开发者工具的 Canvas#getContext 只接受 'webgl'（不接受 'webgl2'），
  *    所以 vendor 用 Three.js **r162**（最后一个仍支持 WebGL1 的版本）；别再升到 r163+。
  */
-import * as THREE from '../../lib/vendor/three-bundle'
+import { ACESFilmicToneMapping, CircleGeometry, DirectionalLight, ExtrudeGeometry, Group, LatheGeometry, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, OrthographicCamera, PCFShadowMap, PMREMGenerator, PlaneGeometry, SRGBColorSpace, Scene, ShaderMaterial, Shape, ShapeGeometry, SplineCurve, TorusGeometry, Vector2, WebGLRenderer } from '../../lib/vendor/three-bundle'
 import { RoomEnvironment } from '../../lib/vendor/three/addons/RoomEnvironment.js'
 
 /** 相机方形视口的半宽（世界单位） */
@@ -41,29 +41,29 @@ export interface Trophy3DScene {
 }
 
 export function createTrophy3DScene(canvas: any, gl: any, width: number, height: number, dpr: number): Trophy3DScene {
-  const renderer = new THREE.WebGLRenderer({ canvas, context: gl, antialias: true, alpha: true, preserveDrawingBuffer: true })
+  const renderer = new WebGLRenderer({ canvas, context: gl, antialias: true, alpha: true, preserveDrawingBuffer: true })
   renderer.setPixelRatio(dpr)
   renderer.setSize(width, height, false)
-  renderer.outputColorSpace = THREE.SRGBColorSpace
-  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  renderer.outputColorSpace = SRGBColorSpace
+  renderer.toneMapping = ACESFilmicToneMapping
   renderer.toneMappingExposure = 0.78
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.PCFShadowMap
+  renderer.shadowMap.type = PCFShadowMap
 
-  const scene = new THREE.Scene()
+  const scene = new Scene()
   /** 透明底：紫色由 flow-modal 的 theme 提供，场景只画奖杯 / 星星 / 投影 */
   scene.background = null
 
-  const pmrem = new THREE.PMREMGenerator(renderer)
+  const pmrem = new PMREMGenerator(renderer)
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
   pmrem.dispose()
 
   /** 方形视口：组件放在任何正方形里都按比例缩放，不依赖具体 px */
-  const camera = new THREE.OrthographicCamera(-TROPHY3D_VIEW, TROPHY3D_VIEW, TROPHY3D_VIEW, -TROPHY3D_VIEW, 1, 5000)
+  const camera = new OrthographicCamera(-TROPHY3D_VIEW, TROPHY3D_VIEW, TROPHY3D_VIEW, -TROPHY3D_VIEW, 1, 5000)
   camera.position.set(0, -230, 1450)
   camera.lookAt(0, 0, 0)
 
-  const key = new THREE.DirectionalLight(0xfff1df, 2.2)
+  const key = new DirectionalLight(0xfff1df, 2.2)
   key.position.set(-280, 520, 760)
   key.castShadow = true
   key.shadow.mapSize.set(1024, 1024)
@@ -77,32 +77,32 @@ export function createTrophy3DScene(canvas: any, gl: any, width: number, height:
   key.shadow.radius = 6
   scene.add(key)
 
-  const fill = new THREE.DirectionalLight(0xffeadb, 0.72)
+  const fill = new DirectionalLight(0xffeadb, 0.72)
   fill.position.set(430, 80, 620)
   scene.add(fill)
 
-  const rim = new THREE.DirectionalLight(0xffffff, 0.45)
+  const rim = new DirectionalLight(0xffffff, 0.45)
   rim.position.set(80, 260, -600)
   scene.add(rim)
 
-  const bounce = new THREE.DirectionalLight(0xffd8bc, 2.0)
+  const bounce = new DirectionalLight(0xffd8bc, 2.0)
   bounce.position.set(-100, -420, 520)
   scene.add(bounce)
 
-  const orange = new THREE.MeshPhysicalMaterial({ color: 0xdd7a43, roughness: 0.55, metalness: 0.0, clearcoat: 0.16, clearcoatRoughness: 0.5, envMapIntensity: 0.42 })
-  const yellow = new THREE.MeshPhysicalMaterial({ color: 0xe4c736, roughness: 0.56, metalness: 0.0, clearcoat: 0.20, clearcoatRoughness: 0.45, envMapIntensity: 0.42 })
-  const paleYellow = new THREE.MeshPhysicalMaterial({ color: 0xebd243, roughness: 0.52, metalness: 0.0, clearcoat: 0.22, clearcoatRoughness: 0.45, envMapIntensity: 0.42 })
-  const baseYellow = new THREE.MeshPhysicalMaterial({ color: 0xe4c333, roughness: 0.48, metalness: 0.0, clearcoat: 0.22, clearcoatRoughness: 0.48, envMapIntensity: 0.42 })
-  const beige = new THREE.MeshStandardMaterial({ color: 0xe0c2a8, roughness: 0.84, metalness: 0.0, envMapIntensity: 0.42 })
+  const orange = new MeshPhysicalMaterial({ color: 0xdd7a43, roughness: 0.55, metalness: 0.0, clearcoat: 0.16, clearcoatRoughness: 0.5, envMapIntensity: 0.42 })
+  const yellow = new MeshPhysicalMaterial({ color: 0xe4c736, roughness: 0.56, metalness: 0.0, clearcoat: 0.20, clearcoatRoughness: 0.45, envMapIntensity: 0.42 })
+  const paleYellow = new MeshPhysicalMaterial({ color: 0xebd243, roughness: 0.52, metalness: 0.0, clearcoat: 0.22, clearcoatRoughness: 0.45, envMapIntensity: 0.42 })
+  const baseYellow = new MeshPhysicalMaterial({ color: 0xe4c333, roughness: 0.48, metalness: 0.0, clearcoat: 0.22, clearcoatRoughness: 0.48, envMapIntensity: 0.42 })
+  const beige = new MeshStandardMaterial({ color: 0xe0c2a8, roughness: 0.84, metalness: 0.0, envMapIntensity: 0.42 })
 
-const trophy = new THREE.Group()
+const trophy = new Group()
 /** 主体按 bbox 居中：不再沿用参考图的 -12 偏置 */
 trophy.position.x = 0
 scene.add(trophy)
 
 function smoothProfile(points, samples = 130) {
-  const curve = new THREE.SplineCurve(points.map(([r, y]) => new THREE.Vector2(r, y)))
-  return curve.getPoints(samples).map((p) => new THREE.Vector2(Math.max(0, p.x), p.y))
+  const curve = new SplineCurve(points.map(([r, y]) => new Vector2(r, y)))
+  return curve.getPoints(samples).map((p) => new Vector2(Math.max(0, p.x), p.y))
 }
 
 // Orange cup: bowl tapers to neck, ends in the lip that caps the yellow base.
@@ -113,16 +113,16 @@ const cupPoints = [
   [138, 4], [158, 21], [164, 42], [163, 80], [163, 120], [162, 165],
   [161, 205], [157, 237], [149, 258], [132, 274], [103, 285], [62, 291], [0, 294],
 ].map(([r, y]) => [r, y <= -20 ? y - NECK_EXTRA : y])
-const cupGeo = new THREE.LatheGeometry(smoothProfile(cupPoints), 112)
-const cup = new THREE.Mesh(cupGeo, orange)
+const cupGeo = new LatheGeometry(smoothProfile(cupPoints), 112)
+const cup = new Mesh(cupGeo, orange)
 cup.castShadow = true
 cup.receiveShadow = true
 trophy.add(cup)
 
 // Two round tube handles, centred on the sides of the cup (most of the inner half hides in the bowl).
 for (const sx of [-1, 1]) {
-  const hgeo = new THREE.TorusGeometry(80, 20, 40, 112)
-  const hm = new THREE.Mesh(hgeo, yellow)
+  const hgeo = new TorusGeometry(80, 20, 40, 112)
+  const hm = new Mesh(hgeo, yellow)
   hm.position.set(sx * 158.5, 141.5, 0)
   hm.castShadow = true
   hm.receiveShadow = true
@@ -135,16 +135,16 @@ const basePoints = [
   [152, -184], [150, -162], [147, -140], [142, -118], [135, -105], [126, -99],
   [112, -97.5], [90, -97], [60, -97], [0, -97],
 ]
-const baseGeo = new THREE.LatheGeometry(smoothProfile(basePoints), 112)
-const base = new THREE.Mesh(baseGeo, baseYellow)
+const baseGeo = new LatheGeometry(smoothProfile(basePoints), 112)
+const base = new Mesh(baseGeo, baseYellow)
 base.castShadow = true
 base.receiveShadow = true
-const baseRig = new THREE.Group()
+const baseRig = new Group()
 const BASE_SCALE_Y = 1
 baseRig.add(base)
 
 // Beige underside visible because the reference is viewed a touch from below.
-const beigeDisk = new THREE.Mesh(new THREE.CircleGeometry(146, 96), beige)
+const beigeDisk = new Mesh(new CircleGeometry(146, 96), beige)
 beigeDisk.rotation.x = Math.PI / 2
 beigeDisk.position.set(0, -234.2, 0)
 beigeDisk.receiveShadow = true
@@ -159,9 +159,9 @@ function starShape(outer, inner) {
   for (let i = 0; i < 10; i++) {
     const a = Math.PI / 2 + i * Math.PI / 5
     const rr = i % 2 === 0 ? outer : inner
-    pts.push(new THREE.Vector2(Math.cos(a) * rr, Math.sin(a) * rr))
+    pts.push(new Vector2(Math.cos(a) * rr, Math.sin(a) * rr))
   }
-  const s = new THREE.Shape()
+  const s = new Shape()
   for (let i = 0; i < 10; i++) {
     const p = pts[i], prev = pts[(i + 9) % 10], next = pts[(i + 1) % 10]
     const cut = i % 2 === 0 ? 0.42 : 0.32
@@ -172,11 +172,11 @@ function starShape(outer, inner) {
   s.closePath()
   return s
 }
-const starGeo = new THREE.ExtrudeGeometry(starShape(104, 52), {
+const starGeo = new ExtrudeGeometry(starShape(104, 52), {
   depth: 12, bevelEnabled: true, bevelThickness: 6.5, bevelSize: 7.0, bevelSegments: 9, curveSegments: 32,
 })
 starGeo.translate(0, 0, 0)
-const star = new THREE.Mesh(starGeo, paleYellow)
+const star = new Mesh(starGeo, paleYellow)
 star.position.set(39.5, 156, 158)
 star.castShadow = true
 star.receiveShadow = true
@@ -193,7 +193,7 @@ trophy.add(star)
   ]
   const SPARK_SPREAD = 1.32
   function fourPointStar(r) {
-    const sh = new THREE.Shape()
+    const sh = new Shape()
     for (let i = 0; i < 8; i++) {
       const a = i * Math.PI / 4
       const rr = i % 2 === 0 ? r : r * 0.28
@@ -205,9 +205,9 @@ trophy.add(star)
   }
 
   const sparkMeshes = SPARK_DATA.map((sp) => {
-    const geo = sp.kind === 'dot' ? new THREE.CircleGeometry(1, 24) : new THREE.ShapeGeometry(fourPointStar(1))
-    const mat = new THREE.MeshBasicMaterial({ color: sp.color, transparent: true, depthTest: false, depthWrite: false })
-    const mesh = new THREE.Mesh(geo, mat)
+    const geo = sp.kind === 'dot' ? new CircleGeometry(1, 24) : new ShapeGeometry(fourPointStar(1))
+    const mat = new MeshBasicMaterial({ color: sp.color, transparent: true, depthTest: false, depthWrite: false })
+    const mesh = new Mesh(geo, mat)
     const sx = 50 + (sp.x - 50) * 0.8 * SPARK_SPREAD
     const sy = 50 + (sp.y - 50) * 0.8 * SPARK_SPREAD
     mesh.position.set((sx / 100) * W - W / 2, H / 2 - (sy / 100) * H, 300)
@@ -216,13 +216,13 @@ trophy.add(star)
     return { sp, mesh, mat }
   }).map((entry) => entry)
 
-  const shadowMat = new THREE.ShaderMaterial({
+  const shadowMat = new ShaderMaterial({
     transparent: true, depthWrite: false, depthTest: false,
     uniforms: { uOpacity: { value: TROPHY3D_SHADOW_OPACITY } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'uniform float uOpacity; varying vec2 vUv; void main(){ float d = length((vUv - 0.5) * 2.0); if (d >= 1.0) discard; float a = pow(1.0 - d, 1.5) * uOpacity; gl_FragColor = vec4(0.0, 0.0, 0.0, a); }',
   })
-  const groundShadow = new THREE.Mesh(new THREE.PlaneGeometry(260, 52), shadowMat)
+  const groundShadow = new Mesh(new PlaneGeometry(260, 52), shadowMat)
   groundShadow.position.set(-12, -226, -300)
   groundShadow.renderOrder = -10
   scene.add(groundShadow)

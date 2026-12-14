@@ -27,6 +27,16 @@
 
 ## 在做
 
+- [ ] **B210** **Three.js 按需导出 / 按名导入，压缩 3D 包体**
+  （用户 2026-12-15：加入 3D 动画后整个包增加快 1M，能压缩吗）
+  · 根因：`three-bundle.ts` 用 `export *` 且三个模型 `import * as THREE` —— three-bundle 本身是独立入口，
+    export * 会把整包 Three 全保留；esbuild 的 tree-shaking 无从下手。
+  · 改法：three-bundle 改成显式导出 37 个实际用到的 class（含 RoomEnvironment 的 import）；
+    trophy / cookie / flame 三个模型改 named imports；不改渲染行为。增守门测试禁止 export * / import * as。
+  · 实测：three-bundle 672,330 → 513,412 字节（−158,918，−23.6%）；
+    dist 逻辑总字节 1.58 → 1.43 MiB，主包 1.47 → 1.32 MiB（已 esbuild minify；仅按用到的 Three 类）。
+  **做完的标志**：typecheck / test / build 全绿，三个 3D 场景无变化，体积下降。
+
 - [ ] **B170** **金句分享卡：自绘分享菜单 + 首页 / 详情页共用一套函数**
   （用户 2026-12-14：① 截屏拦截不做了；② 点分享按钮弹两项「转发金句给好友 / 生成金句分享卡」；
   ③ 卡片参考战绩卡，但不含用户信息与分数，小程序码指向当前句；④ 两页共享同一套逻辑和函数）

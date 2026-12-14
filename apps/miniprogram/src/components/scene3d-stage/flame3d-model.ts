@@ -9,7 +9,7 @@
  * 背景的整屏火光闪烁由 flow-modal 的 .flame-ambient 两层叠加（见 app.wxss）。
  * 时钟契约与 trophy / cookie 完全一致：renderAt(t, exitProgress)，退场用 camera.zoom 缩到中心。
  */
-import * as THREE from '../../lib/vendor/three-bundle'
+import { AdditiveBlending, BufferAttribute, BufferGeometry, CircleGeometry, Color, Mesh, MeshBasicMaterial, OrthographicCamera, SRGBColorSpace, Scene, Shape, ShapeGeometry, Vector2, WebGLRenderer } from '../../lib/vendor/three-bundle'
 import { HIGHLIGHT_D, INNER_D, OUTER_D, parsePath, type FlameSubPath } from '../canvas-stage/flame-draw'
 import { clamp01, smoothstep } from '../canvas-stage/math'
 
@@ -61,19 +61,19 @@ type LayerSpec = {
   smallAmp: number
 }
 
-function hexlerp(low: number, high: number, f: number): THREE.Color {
-  return new THREE.Color(low).lerp(new THREE.Color(high), f)
+function hexlerp(low: number, high: number, f: number): Color {
+  return new Color(low).lerp(new Color(high), f)
 }
 
 export function createFlame3DScene(canvas: any, gl: any, width: number, height: number, dpr: number): Flame3DScene {
-  const renderer = new THREE.WebGLRenderer({ canvas, context: gl, antialias: true, alpha: true, preserveDrawingBuffer: true })
+  const renderer = new WebGLRenderer({ canvas, context: gl, antialias: true, alpha: true, preserveDrawingBuffer: true })
   renderer.setPixelRatio(dpr)
   renderer.setSize(width, height, false)
-  renderer.outputColorSpace = THREE.SRGBColorSpace
+  renderer.outputColorSpace = SRGBColorSpace
   renderer.setClearColor(0x000000, 0)
 
-  const scene = new THREE.Scene()
-  const camera = new THREE.OrthographicCamera(-width / 2, width / 2, height / 2, -height / 2, 0.1, 20)
+  const scene = new Scene()
+  const camera = new OrthographicCamera(-width / 2, width / 2, height / 2, -height / 2, 0.1, 20)
   camera.position.set(0, 0, 3)
 
   /** 世界像素 / SVG 单位：外焰 bbox 纵向正好占 canvas 的 65% */
@@ -81,8 +81,8 @@ export function createFlame3DScene(canvas: any, gl: any, width: number, height: 
 
   type BuiltLayer = {
     specs: LayerSpec
-    meshes: THREE.Mesh[]
-    geos: THREE.BufferGeometry[]
+    meshes: Mesh[]
+    geos: BufferGeometry[]
     bases: Float32Array[]
   }
   const layers: BuiltLayer[] = []
@@ -90,13 +90,13 @@ export function createFlame3DScene(canvas: any, gl: any, width: number, height: 
 
   function buildLayer(spec: LayerSpec): BuiltLayer {
     const maxArea = Math.max(...spec.subs.map((s) => s.area), 1)
-    const meshes: THREE.Mesh[] = []
-    const geos: THREE.BufferGeometry[] = []
+    const meshes: Mesh[] = []
+    const geos: BufferGeometry[] = []
     const bases: Float32Array[] = []
     for (const sub of spec.subs) {
       const pts = sub.pts
-      const shape = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2((x - BOUNDS.cx) * S, (BOUNDS.cy - y) * S)))
-      const geo = new THREE.ShapeGeometry(shape)
+      const shape = new Shape(pts.map(([x, y]) => new Vector2((x - BOUNDS.cx) * S, (BOUNDS.cy - y) * S)))
+      const geo = new ShapeGeometry(shape)
       const pos = geo.attributes.position
       const base = new Float32Array(pos.array as Float32Array)
       /** 每顶点建立渐变：下部深暖橙，顶部亮黄；小火星也沿用所在层色 */
@@ -107,13 +107,13 @@ export function createFlame3DScene(canvas: any, gl: any, width: number, height: 
         const c = hexlerp(spec.low, spec.high, f)
         colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b
       }
-      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3))
-      const mat = new THREE.MeshBasicMaterial({
+      geo.setAttribute('color', new BufferAttribute(colors, 3))
+      const mat = new MeshBasicMaterial({
         vertexColors: true, transparent: true, opacity: spec.alpha,
         depthTest: false, depthWrite: false, toneMapped: false,
       })
       disposeList.push(geo, mat)
-      const mesh = new THREE.Mesh(geo, mat)
+      const mesh = new Mesh(geo, mat)
       mesh.frustumCulled = false
       mesh.renderOrder = sub.area < maxArea * 0.08 ? 4 : 2
       scene.add(mesh)
@@ -150,16 +150,16 @@ export function createFlame3DScene(canvas: any, gl: any, width: number, height: 
       }
       pos.needsUpdate = true
     }
-    for (const mesh of built.meshes) (mesh.material as THREE.MeshBasicMaterial).opacity = built.specs.alpha * alpha
+    for (const mesh of built.meshes) (mesh.material as MeshBasicMaterial).opacity = built.specs.alpha * alpha
   }
 
   /** 上升火星：18 颗确定性循环粒子（无状态池，和旧 2D 版同一套轨迹公式） */
-  const emberGeo = new THREE.CircleGeometry(1, 8)
+  const emberGeo = new CircleGeometry(1, 8)
   disposeList.push(emberGeo)
-  const embers: Array<{ mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; i: number }> = []
+  const embers: Array<{ mesh: Mesh; mat: MeshBasicMaterial; i: number }> = []
   for (let i = 0; i < 18; i++) {
-    const mat = new THREE.MeshBasicMaterial({ color: i % 3 === 0 ? 0xffe8c2 : 0xffd08a, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending })
-    const mesh = new THREE.Mesh(emberGeo, mat)
+    const mat = new MeshBasicMaterial({ color: i % 3 === 0 ? 0xffe8c2 : 0xffd08a, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false, blending: AdditiveBlending })
+    const mesh = new Mesh(emberGeo, mat)
     mesh.frustumCulled = false
     mesh.renderOrder = 5
     scene.add(mesh)
