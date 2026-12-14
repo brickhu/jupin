@@ -27,17 +27,6 @@
 
 ## 在做
 
-- [ ] **B215** **去掉 XR-FRAME 试验代码；Three.js 3D 渲染实现改分包异步加载**
-  （用户 2026-12-15：去掉 XR-FRAME 的测试代码，做好分包方案）
-  · 删除 `components/xr-probe`、`assets/xr-cookie-anim.json`、ui-kit 入口与其 data/method；XR-FRAME 结论留在
-    `docs/research/xr-frame-probe.md` 作证据，不再占包。
-  · 新建普通分包 `pages/scene3d`（`name: scene3d`）：迁入 three-bundle + trophy/cookie/flame 三个 model；
-    主包 `components/scene3d-stage` 只留 WXML / 控制器，模型通过 `scene3d-loader.ts` 的 `require.async` 单例加载。
-    主包不再同步 require Three。`app.json` 给首页 + 生词复习配 `preloadRule` 预下载。
-  · 加载失败留 `err` + 可重试；不改变现有 3D 时长 / 音效 / 镜头 / 退场。
-  **做完的标志**：app-config / scene3d 守卫更新；`build` 后 three-bundle.js 落到 `dist/pages/scene3d/`、
-  主包少 ~0.54MB；typecheck / test / check:docs 绿；devtools 里三个 scene 正常播。
-
 - [ ] **B170** **金句分享卡：自绘分享菜单 + 首页 / 详情页共用一套函数**
   （用户 2026-12-14：① 截屏拦截不做了；② 点分享按钮弹两项「转发金句给好友 / 生成金句分享卡」；
   ③ 卡片参考战绩卡，但不含用户信息与分数，小程序码指向当前句；④ 两页共享同一套逻辑和函数）
@@ -1994,6 +1983,17 @@
   · 观感对比：XR 版只有光滑椭球 + 球豆 + 无阴影/星光，明显不及现版 Three 的不规则边、软阴影、星光圆点。
     效果 / 性能没有定论，不迁生产；下一步若要继续，用 glTF / 自定义几何追形后再比。
   · 小样仍在 ui-kit（默认关）；doc `docs/research/xr-frame-probe.md` 更新了正确根因。
+
+- [x] **B215** **去掉 XR-FRAME 试验代码；Three.js 3D 渲染实现改分包异步加载**
+  （用户 2026-12-15：去掉 XR-FRAME 的测试代码，做好分包方案）
+  · 删除 `components/xr-probe`、`assets/xr-cookie-anim.json`、ui-kit 入口与其 data/method；XR-FRAME 结论留在
+    `docs/research/xr-frame-probe.md` 作证据，不再占包。
+  · 新建普通分包 `pages/scene3d`（`name: scene3d`）：迁入 three-bundle + trophy/cookie/flame 三个 model；
+    主包 `components/scene3d-stage` 只留 WXML / 控制器，模型通过 `scene3d-loader.ts` 的 `require.async` 单例加载。
+    主包不再同步 require Three。`app.json` 给首页 + 生词复习配 `preloadRule` 预下载。
+  · 加载失败留 `err` + 可重试；不改变现有 3D 时长 / 音效 / 镜头 / 退场。
+  **做完的标志**：app-config / scene3d 守卫更新；`build` 后 three-bundle.js 落到 `dist/pages/scene3d/`、
+  主包少 ~0.54MB；typecheck / test / check:docs 绿；devtools 里三个 scene 正常播。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
