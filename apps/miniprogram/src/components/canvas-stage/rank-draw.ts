@@ -9,10 +9,10 @@
  *                大小随所在 s 的透视而变化，停格是同一视角的侧面竞速
  *
  * 坐标系是 100×100 的逻辑方格（真实画布按短边等比放大并居中）：
- *   · 弯道 = 三次贝塞尔中心线 + 倒数透视缩放（0.48 → 1.5）；路肩 / 护栏 / 车道线同一条透视带
- *   · 背景做减法：夜空渐变、一团淡雾光、一座灯塔、湿路面、路肩、护栏、两条连续细车道线
- *     —— 没有旧版的同心圆 / 棋盘格 / 满屏速度线 / 看台分排 / 甩镜
- *   · 车是程序化画的平涂跑车；水花是轮迹上的固定粒子 + 弧线 + 拖尾，随车一起旋转 / 透视缩放
+ *   · 弯道 = 三次贝塞尔中心线 + 倒数透视缩放（0.48 → 1.5）；两条车道线与上沿细边线同一条透视带
+ *   · 全部单色平涂：纯色夜空 + 纯色路面 + 两条细线；**没有灯 / 路肩 / 护栏 / 渐变 / 高光**
+ *   · 赛车只用一种主色 + 深色玻璃 / 轮胎，去掉腰线、侧进气口、头尾灯、反光条等细节
+ *   · 水花是轮迹上的单色半透明固定粒子 + 弧线 + 拖影，随车一起旋转 / 透视缩放
  *   · 场景自己画整块夜景（含天空 / 路面）；RANK_BG / RANK_FG 与 flow-modal theme 同源
  *
  * 本文件不碰任何 `wx.*` / 组件 API，因此同一份绘制函数能在 vitest 和浏览器里逐帧验收。
@@ -53,11 +53,8 @@ const CORNER_LANE = 8.5
 
 export interface RankCarSpec {
   id: 'red' | 'yellow' | 'blue'
+  /** 每辆车唯一的主色；玻璃 / 轮胎是统一深色，不做第二种车漆色 */
   main: string
-  shade: string
-  light: string
-  deep: string
-  glass: string
   /** 弯道车道：+1 = 远离镜头的上侧车道，0 = 中道，-1 = 靠近镜头的下侧车道 */
   cornerLane: number
   /** 从右侧沿弯道返回到画面中央的基准位置（s ∈ 0–1；三车平均值 ≈ 0.58） */
@@ -74,10 +71,6 @@ export const RANK_CARS: readonly RankCarSpec[] = [
   {
     id: 'red',
     main: '#FF5548',
-    shade: '#BA2528',
-    light: '#FFB6A2',
-    deep: '#70171B',
-    glass: '#0A1724',
     cornerLane: 1,
     baseS: 0.54,
     phase: -Math.PI / 2,
@@ -88,10 +81,6 @@ export const RANK_CARS: readonly RankCarSpec[] = [
   {
     id: 'yellow',
     main: '#FFD23F',
-    shade: '#CC8E12',
-    light: '#FFF1A6',
-    deep: '#76510A',
-    glass: '#101A20',
     cornerLane: 0,
     baseS: 0.58,
     phase: 0,
@@ -102,10 +91,6 @@ export const RANK_CARS: readonly RankCarSpec[] = [
   {
     id: 'blue',
     main: '#469BFF',
-    shade: '#1D55C0',
-    light: '#B6DBFF',
-    deep: '#0B2B69',
-    glass: '#071421',
     cornerLane: -1,
     baseS: 0.62,
     phase: Math.PI / 2,
@@ -313,67 +298,18 @@ function fillEllipse(ctx: Ctx, cx: number, cy: number, rx: number, ry: number): 
   ctx.restore()
 }
 
-/** 夜赛的天空 / 底色：竖向渐变从墨蓝到地平线的水汽蓝（干净的大色块，不撒噪点） */
-function paintNight(ctx: Ctx, fade: number, horizon: number): void {
+/** 纯色夜空：只有一块干净的深蓝，不铺渐变、不撒光点 */
+function paintNight(ctx: Ctx, fade: number): void {
   ctx.save()
   ctx.globalAlpha = fade
   ctx.fillStyle = RANK_BG
   ctx.fillRect(0, 0, 100, 100)
-  const sky = ctx.createLinearGradient(0, 0, 0, horizon)
-  sky.addColorStop(0, '#06111C')
-  sky.addColorStop(0.58, '#0A1D2C')
-  sky.addColorStop(1, '#153847')
-  ctx.fillStyle = sky
-  ctx.fillRect(0, 0, 100, horizon)
   ctx.restore()
 }
 
-/** 地平线上的雾光：给夜色一点空气感，但保持干净 */
-function paintHorizonGlow(ctx: Ctx, x: number, y: number, radius: number, fade: number): void {
-  ctx.save()
-  const g = ctx.createRadialGradient(x, y, 0, x, y, radius)
-  g.addColorStop(0, 'rgba(143,199,225,0.19)')
-  g.addColorStop(0.45, 'rgba(76,138,169,0.08)')
-  g.addColorStop(1, 'rgba(76,138,169,0)')
-  ctx.globalAlpha = fade
-  ctx.fillStyle = g
-  ctx.beginPath()
-  ctx.arc(x, y, radius, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.restore()
-}
-
-/** 唯一的远景物：一座细杆灯塔（干净夜空里只留一个坐标，不再堆建筑） */
-function drawFloodlight(ctx: Ctx, x: number, topY: number, baseY: number, size: number, fade: number): void {
-  ctx.save()
-  ctx.globalAlpha = fade
-  const glow = ctx.createRadialGradient(x, topY, 0, x, topY, size * 5.2)
-  glow.addColorStop(0, 'rgba(206,238,255,0.52)')
-  glow.addColorStop(0.24, 'rgba(123,194,230,0.15)')
-  glow.addColorStop(1, 'rgba(80,140,180,0)')
-  ctx.fillStyle = glow
-  ctx.beginPath()
-  ctx.arc(x, topY, size * 5.2, 0, Math.PI * 2)
-  ctx.fill()
-
-  ctx.globalAlpha = fade * 0.86
-  ctx.fillStyle = '#05111B'
-  ctx.fillRect(x - size * 0.16, topY, size * 0.32, baseY - topY)
-  ctx.fillRect(x - size * 1.45, topY - size * 0.15, size * 2.9, size * 0.22)
-  for (let i = 0; i < 3; i++) {
-    ctx.globalAlpha = fade * 0.9
-    ctx.fillStyle = '#EFFAFF'
-    ctx.fillRect(x - size * 1.35 + i * size * 0.95, topY - size * 0.4, size * 0.68, size * 0.4)
-  }
-  ctx.restore()
-}
-
-/** 弯道镜头的远景：只有天空渐变、一团很淡的雾光、一座灯塔 —— 剩下交给透视的路面 */
+/** 弯道背景：一块纯色夜空 + 一条纯色透视路面（没有灯 / 路肩 / 护栏 / 渐变） */
 function drawCornerBackdrop(ctx: Ctx, fade: number): void {
-  paintNight(ctx, fade, 42)
-  paintHorizonGlow(ctx, 52, 36, 52, fade)
-  /** 在真实 flow-modal 里右上角是系统胶囊，灯塔放中间偏右才不会被它挡住 */
-  drawFloodlight(ctx, 64, 9.5, 32, 0.82, fade)
+  paintNight(ctx, fade)
   drawCornerTrack(ctx, fade)
 }
 
@@ -384,15 +320,14 @@ function cornerEdgePoint(s: number, lateral: number): [number, number] {
 }
 
 /**
- * 弯道赛道路面 + 路肩 + 护栏 + 两条连续的细车道线。
- * 路面是真正的透视带（远窄近宽），不是一块背景布。
+ * 唯一的路面：一条从左远到右下近的透视带。
+ * 只有三种平涂元素：路面一整块色、两条连续车道细线、上沿一条细边线。
  */
 function drawCornerTrack(ctx: Ctx, fade: number): void {
   const N = 32
   ctx.save()
   ctx.globalAlpha = fade
 
-  /** 路面：从左远方扫到右下近处；远窄近宽的带状多边形 */
   ctx.beginPath()
   for (let i = 0; i <= N; i++) {
     const [x, y] = cornerEdgePoint(i / N, CORNER_HALF_WIDTH)
@@ -404,18 +339,14 @@ function drawCornerTrack(ctx: Ctx, fade: number): void {
     ctx.lineTo(x, y)
   }
   ctx.closePath()
-  const road = ctx.createLinearGradient(0, 34, 83, 98)
-  road.addColorStop(0, '#112936')
-  road.addColorStop(0.52, '#0A1B27')
-  road.addColorStop(1, '#06111B')
-  ctx.fillStyle = road
+  ctx.fillStyle = '#0F2634'
   ctx.fill()
 
-  /** 两条连续的车道分隔线：比旧版的一地短虚线更安静，近处自然变宽 */
+  /** 两条连续的车道分隔线：同色、无渐变，近处自然随透视变宽 */
+  ctx.strokeStyle = '#23455A'
+  ctx.lineCap = 'round'
   for (const lateral of [-4.25, 4.25]) {
-    ctx.globalAlpha = fade * 0.16
-    ctx.strokeStyle = '#D6E6F0'
-    ctx.lineWidth = 0.3
+    ctx.lineWidth = 0.34
     ctx.beginPath()
     for (let i = 0; i <= N; i++) {
       const [x, y] = cornerEdgePoint(i / N, lateral)
@@ -425,79 +356,27 @@ function drawCornerTrack(ctx: Ctx, fade: number): void {
     ctx.stroke()
   }
 
-  /** 上侧路肩：压暗的红白路缘石，沿透视带逐段变长变大 */
-  for (let i = 0; i < 28; i++) {
-    const a = i / 28
-    const b = (i + 1) / 28
-    ctx.globalAlpha = fade * (i % 2 === 0 ? 0.55 : 0.34)
-    ctx.fillStyle = i % 2 === 0 ? '#8E3432' : '#92ABB9'
-    ctx.beginPath()
-    const [ax, ay] = cornerEdgePoint(a, 20.15)
-    const [bx, by] = cornerEdgePoint(b, 20.15)
-    const [cx, cy] = cornerEdgePoint(b, 22.1)
-    const [dx, dy] = cornerEdgePoint(a, 22.1)
-    ctx.moveTo(ax, ay)
-    ctx.lineTo(bx, by)
-    ctx.lineTo(cx, cy)
-    ctx.lineTo(dx, dy)
-    ctx.closePath()
-    ctx.fill()
-  }
-
-  /** 上沿的赛道白线 */
-  ctx.globalAlpha = fade * 0.38
-  ctx.strokeStyle = '#BAD5E4'
-  ctx.lineWidth = 0.36
+  /** 上沿一条细边线：把路面和夜空分开，没有红白块也没有护栏立柱 */
+  ctx.strokeStyle = '#31566C'
+  ctx.lineWidth = 0.4
   ctx.beginPath()
   for (let i = 0; i <= N; i++) {
-    const [x, y] = cornerEdgePoint(i / N, 20)
+    const [x, y] = cornerEdgePoint(i / N, CORNER_HALF_WIDTH)
     if (i === 0) ctx.moveTo(x, y)
     else ctx.lineTo(x, y)
-  }
-  ctx.stroke()
-
-  /** 外侧护栏：只有一条顺弯道收束的暗带和一条上沿细线，不再画满地立柱 */
-  const BASE = 22.6
-  const railTop: Array<[number, number]> = []
-  const railBase: Array<[number, number]> = []
-  for (let i = 0; i <= N; i++) {
-    const s = i / N
-    const [bx, by] = cornerEdgePoint(s, BASE)
-    const scale = rankCornerPoseAt(s, 0).scale
-    railBase.push([bx, by])
-    railTop.push([bx, by - 2.4 * scale])
-  }
-  ctx.globalAlpha = fade * 0.82
-  ctx.fillStyle = '#071622'
-  ctx.beginPath()
-  for (let i = 0; i < railBase.length; i++) {
-    const p = railBase[i]!
-    if (i === 0) ctx.moveTo(p[0], p[1])
-    else ctx.lineTo(p[0], p[1])
-  }
-  for (let i = railTop.length - 1; i >= 0; i--) {
-    const p = railTop[i]!
-    ctx.lineTo(p[0], p[1])
-  }
-  ctx.closePath()
-  ctx.fill()
-  ctx.globalAlpha = fade * 0.24
-  ctx.strokeStyle = '#91B2C5'
-  ctx.lineWidth = 0.32
-  ctx.beginPath()
-  for (let i = 0; i < railTop.length; i++) {
-    const p = railTop[i]!
-    if (i === 0) ctx.moveTo(p[0], p[1])
-    else ctx.lineTo(p[0], p[1])
   }
   ctx.stroke()
   ctx.restore()
 }
 
+/** 统一的深色件：玻璃 / 轮胎共用，不按车另配渐变或高光 */
+const CAR_GLASS = '#08141F'
+const CAR_TIRE = '#0A1118'
+const CAR_WATER = '#B9E8FF'
+
 /**
- * 把一辆车连同地面倒影 / 水花 / 速度拖尾一起画出来。
- * 统一用车辆局部坐标（车头 +x）：translate → rotate（弯道切线 / 车身俯仰）
- * → scale(dir × 透视大小)；水花和拖尾就自动跟着透视、朝向和大小走。
+ * 把一辆车连同贴地暗影 / 水花 / 速度拖尾一起画出来。
+ * 局部坐标（车头 +x）：translate → rotate → scale(dir × 透视大小)。
  */
 function drawRacer(ctx: Ctx, f: RankFrame, t: number, fade: number): void {
   ctx.save()
@@ -505,16 +384,10 @@ function drawRacer(ctx: Ctx, f: RankFrame, t: number, fade: number): void {
   ctx.rotate(f.tilt)
   ctx.scale(f.dir * f.scale, f.scale)
 
-  /** 车在湿地上的倒影 + 轮胎下的贴地阴影 */
+  /** 只留轮胎下一块纯色暗影；没有彩色倒影 / 地面高光 */
   ctx.save()
-  ctx.globalAlpha = fade * (0.11 + 0.08 * (1 - f.speed))
-  ctx.fillStyle = f.spec.main
-  fillEllipse(ctx, 0, 7.95, 21, 1.45)
-  ctx.globalAlpha = fade * 0.08
-  ctx.fillStyle = '#DDF3FF'
-  fillEllipse(ctx, 0, 7.95, 25, 0.5)
   ctx.globalAlpha = fade * 0.55
-  ctx.fillStyle = '#020811'
+  ctx.fillStyle = '#02080E'
   fillEllipse(ctx, 0, 7.65, 16.5, 1.15)
   ctx.restore()
 
@@ -524,22 +397,20 @@ function drawRacer(ctx: Ctx, f: RankFrame, t: number, fade: number): void {
   ctx.restore()
 }
 
-/** 车尾的速度拖影：车身后面几根彩色 / 冷白短线（越高速越长；局部坐标，已乘透视） */
+/** 车尾的速度拖影：只用车身主色的两条淡线，不再叠多种高光色 */
 function drawCarTrail(ctx: Ctx, f: RankFrame, fade: number): void {
   if (!f.visible || f.speed <= 0.04) return
   ctx.save()
   ctx.lineCap = 'round'
-  const lines: Array<[number, number, string, number]> = [
-    [-2.4, 0.48, f.spec.light, 0.15],
-    [0.4, 0.7, '#C8E9FF', 0.16],
-    [2.8, 0.42, f.spec.light, 0.11],
-    [4.3, 0.5, '#B8DEF8', 0.1],
+  ctx.strokeStyle = f.spec.main
+  const lines: Array<[number, number, number]> = [
+    [-1.6, 0.52, 0.16],
+    [2.6, 0.45, 0.1],
   ]
   for (let i = 0; i < lines.length; i++) {
-    const [dy, lw, color, baseAlpha] = lines[i]!
-    const len = (5 + i * 3.6) * (0.35 + 0.9 * f.speed)
+    const [dy, lw, baseAlpha] = lines[i]!
+    const len = (6 + i * 4.5) * (0.35 + 0.9 * f.speed)
     ctx.globalAlpha = fade * baseAlpha * (0.4 + f.speed)
-    ctx.strokeStyle = color
     ctx.lineWidth = lw
     ctx.beginPath()
     ctx.moveTo(-17.5, dy)
@@ -551,8 +422,8 @@ function drawCarTrail(ctx: Ctx, f: RankFrame, fade: number): void {
 
 /**
  * 冲刺 / 返程 / 并行时的水花（局部坐标，随车一起透视缩放）：
- *   · 两条轮迹各有一片低伏的水雾 + 3 道弧形水线（用二次曲线）
- *   · 每只轮子 16 颗固定粒子（seed 固定，只有时间在变）按抛物线起落
+ *   · 两条轮迹各有一片低伏水雾 + 2 道弧线，全部是同一个水蓝
+ *   · 每只轮子 12 颗固定粒子（seed 固定，只有时间在变）按抛物线起落
  *   · speed 控制高度 / 密度 / 透明度，停车后自然消失
  */
 function drawSpray(ctx: Ctx, f: RankFrame, t: number, fade: number): void {
@@ -563,11 +434,12 @@ function drawSpray(ctx: Ctx, f: RankFrame, t: number, fade: number): void {
   const back = -1
 
   ctx.save()
+  ctx.fillStyle = CAR_WATER
+  ctx.strokeStyle = CAR_WATER
   for (let wi = 0; wi < wheels.length; wi++) {
     const wx = wheels[wi]!
     /** 轮后低伏的水雾片 */
-    ctx.globalAlpha = fade * 0.23 * s
-    ctx.fillStyle = '#A9E1FF'
+    ctx.globalAlpha = fade * 0.2 * s
     ctx.beginPath()
     ctx.moveTo(wx, by - 0.4)
     ctx.quadraticCurveTo(wx + back * (2.5 + 5 * s), by - 1.2 - 3.2 * s, wx + back * (10 + 12 * s), by - 0.2 - 6.2 * s)
@@ -575,12 +447,11 @@ function drawSpray(ctx: Ctx, f: RankFrame, t: number, fade: number): void {
     ctx.closePath()
     ctx.fill()
 
-    /** 弧形水线（像甩起来的白色的水舌） */
-    for (let j = 0; j < 3; j++) {
-      const reach = (5 + j * 4.6) * (0.55 + 0.6 * s)
-      ctx.globalAlpha = fade * (0.42 - j * 0.075) * s
-      ctx.strokeStyle = j === 0 ? '#E8F8FF' : '#B2E3FF'
-      ctx.lineWidth = 0.78 - j * 0.14
+    /** 两道水线（单色半透明，不叠白色高光） */
+    for (let j = 0; j < 2; j++) {
+      const reach = (5.5 + j * 4.8) * (0.55 + 0.6 * s)
+      ctx.globalAlpha = fade * (0.36 - j * 0.1) * s
+      ctx.lineWidth = 0.74 - j * 0.12
       ctx.lineCap = 'round'
       ctx.beginPath()
       ctx.moveTo(wx + back * 0.5, by - 0.25)
@@ -593,8 +464,8 @@ function drawSpray(ctx: Ctx, f: RankFrame, t: number, fade: number): void {
       ctx.stroke()
     }
 
-    /** 粒子：q 随时间前进，抛物线起落；每颗自己的 seed 固定 */
-    for (let k = 0; k < 16; k++) {
+    /** 粒子：q 随时间前进，抛物线起落；每颗自己的 seed 固定，颜色只有一个水蓝 */
+    for (let k = 0; k < 12; k++) {
       const r1 = hash(f.spec.seed + k * 3.17 + wi * 11.3)
       const r2 = hash(f.spec.seed + k * 7.91 + 19.4 + wi * 5.7)
       const q = mod(t * (0.85 + r1 * 0.9) + r2 * 1.7 + k * 0.31, 1)
@@ -604,7 +475,6 @@ function drawSpray(ctx: Ctx, f: RankFrame, t: number, fade: number): void {
       const alpha = fade * s * (1 - q) * (0.62 + 0.34 * r2)
       if (alpha <= 0.015) continue
       ctx.globalAlpha = alpha
-      ctx.fillStyle = r2 > 0.68 ? '#F4FCFF' : '#BCEAFF'
       ctx.beginPath()
       ctx.arc(px, py, 0.24 + r2 * 0.72 * (1 - q * 0.35), 0, Math.PI * 2)
       ctx.fill()
@@ -613,17 +483,19 @@ function drawSpray(ctx: Ctx, f: RankFrame, t: number, fade: number): void {
   ctx.restore()
 }
 
-/** 一辆跑车（局部坐标：车头朝 +x；由外面 translate / rotate / scale(dir, 1)） */
+/**
+ * 一辆极度简化的平涂赛车（局部坐标：车头朝 +x）：
+ *   · 车身 / 尾翼只用该车唯一的主色
+ *   · 座舱玻璃是统一的深色一块；没有高光、腰线、进气口、灯、渐变
+ *   · 两个深色轮胎 + 同主色的小轮毂圆 + 一根深色轮辐（转动用）
+ */
 function drawCarBody(ctx: Ctx, f: RankFrame, fade: number): void {
   const { spec, spin } = f
-  const alpha = (a: number): void => {
-    ctx.globalAlpha = fade * a
-  }
-
   ctx.save()
-  /** 尾翼（在车身上方先画） */
-  alpha(1)
-  ctx.fillStyle = spec.shade
+  ctx.globalAlpha = fade
+
+  /** 尾翼：同主色的两块支撑 + 一块斜翼，不再画受光面 / 多层明暗 */
+  ctx.fillStyle = spec.main
   ctx.fillRect(-17.7, -7.1, 1.15, 5.0)
   ctx.fillRect(-11.8, -7.3, 1.05, 4.4)
   ctx.beginPath()
@@ -632,23 +504,11 @@ function drawCarBody(ctx: Ctx, f: RankFrame, fade: number): void {
   ctx.lineTo(-8.7, -8.45)
   ctx.lineTo(-21.3, -7.05)
   ctx.closePath()
-  ctx.fillStyle = spec.shade
   ctx.fill()
-  /** 尾翼上沿的受光面 */
-  alpha(0.92)
-  ctx.strokeStyle = spec.light
-  ctx.lineWidth = 0.5
-  ctx.lineCap = 'round'
-  ctx.beginPath()
-  ctx.moveTo(-21.6, -8.75)
-  ctx.lineTo(-9.6, -9.42)
-  ctx.stroke()
-  alpha(1)
-  ctx.fillStyle = spec.deep
   ctx.fillRect(-22.4, -9.35, 1.1, 3.4)
   ctx.fillRect(-10.1, -10.0, 1.05, 3.05)
 
-  /** 车身主轮廓 */
+  /** 车身主轮廓：整块主色，不叠阴面 / 亮带 / 侧进气口 / 灯 */
   ctx.beginPath()
   ctx.moveTo(-21.6, 1.2)
   ctx.bezierCurveTo(-19.5, -0.8, -15.0, -1.7, -10.2, -2.1)
@@ -661,67 +521,10 @@ function drawCarBody(ctx: Ctx, f: RankFrame, fade: number): void {
   ctx.lineTo(-12.4, 4.6)
   ctx.bezierCurveTo(-16.6, 4.5, -19.8, 3.4, -21.6, 1.2)
   ctx.closePath()
-  ctx.fillStyle = spec.main
   ctx.fill()
 
-  /** 车身底部的暗面（让车有体积但不靠渐变） */
-  alpha(0.82)
-  ctx.fillStyle = spec.shade
-  ctx.beginPath()
-  ctx.moveTo(-20.6, 2.6)
-  ctx.bezierCurveTo(-16.0, 3.4, -4.0, 3.7, 8.4, 3.5)
-  ctx.bezierCurveTo(14.0, 3.4, 18.8, 2.8, 21.8, 2.0)
-  ctx.lineTo(21.2, 3.1)
-  ctx.bezierCurveTo(17.6, 3.9, 13.2, 4.25, 9.4, 4.35)
-  ctx.lineTo(-12.4, 4.35)
-  ctx.bezierCurveTo(-16.3, 4.25, -19.3, 3.4, -20.6, 2.6)
-  ctx.closePath()
-  ctx.fill()
-
-  /** 前唇 + 后扩散器 */
-  alpha(1)
-  ctx.fillStyle = spec.shade
-  ctx.beginPath()
-  ctx.moveTo(14.6, 4.15)
-  ctx.lineTo(23.4, 4.65)
-  ctx.quadraticCurveTo(25.1, 5.0, 24.3, 5.7)
-  ctx.lineTo(13.2, 5.35)
-  ctx.lineTo(10.8, 4.5)
-  ctx.closePath()
-  ctx.fill()
-  ctx.beginPath()
-  ctx.moveTo(-21.5, 3.9)
-  ctx.lineTo(-16.0, 4.45)
-  ctx.lineTo(-17.0, 5.45)
-  ctx.lineTo(-22.6, 4.9)
-  ctx.closePath()
-  ctx.fill()
-
-  /** 侧面的高光腰线（平色的一条亮色漆带） */
-  alpha(0.93)
-  ctx.fillStyle = spec.light
-  ctx.beginPath()
-  ctx.moveTo(-18.6, 0.65)
-  ctx.bezierCurveTo(-11.2, -0.65, -2.8, -0.9, 4.0, -0.35)
-  ctx.bezierCurveTo(9.0, 0.05, 14.7, 0.9, 19.7, 1.75)
-  ctx.lineTo(19.1, 2.25)
-  ctx.bezierCurveTo(12.0, 1.15, 5.4, 0.6, -0.7, 0.62)
-  ctx.bezierCurveTo(-7.2, 0.63, -12.9, 1.45, -18.3, 2.4)
-  ctx.closePath()
-  ctx.fill()
-
-  /** 侧进气口 */
-  alpha(1)
-  ctx.fillStyle = spec.deep
-  ctx.beginPath()
-  ctx.moveTo(-11.0, 0.55)
-  ctx.lineTo(-4.2, 0.2)
-  ctx.lineTo(-3.3, 2.0)
-  ctx.lineTo(-10.2, 2.45)
-  ctx.closePath()
-  ctx.fill()
-
-  /** 座舱玻璃 + 一道反光 */
+  /** 座舱玻璃：统一深色一块（没有反光条） */
+  ctx.fillStyle = CAR_GLASS
   ctx.beginPath()
   ctx.moveTo(-4.9, -4.85)
   ctx.bezierCurveTo(-4.2, -6.1, -1.0, -6.45, 1.35, -6.05)
@@ -729,78 +532,27 @@ function drawCarBody(ctx: Ctx, f: RankFrame, fade: number): void {
   ctx.lineTo(0.2, -2.85)
   ctx.bezierCurveTo(-2.0, -2.95, -3.8, -3.75, -4.9, -4.85)
   ctx.closePath()
-  ctx.fillStyle = spec.glass
   ctx.fill()
-  ctx.globalAlpha = fade * 0.62
-  ctx.strokeStyle = '#B7DFFF'
-  ctx.lineWidth = 0.38
-  ctx.lineCap = 'round'
-  ctx.beginPath()
-  ctx.moveTo(-3.25, -5.35)
-  ctx.lineTo(2.55, -3.48)
-  ctx.stroke()
 
-  /** 头灯 / 尾灯 */
-  ctx.globalAlpha = fade * 0.95
-  ctx.fillStyle = '#FFF2C4'
-  ctx.beginPath()
-  ctx.moveTo(17.5, 0.15)
-  ctx.lineTo(20.7, 0.9)
-  ctx.lineTo(19.7, 1.55)
-  ctx.lineTo(17.0, 1.05)
-  ctx.closePath()
-  ctx.fill()
-  ctx.fillStyle = '#FFC17B'
-  ctx.fillRect(-21.4, 0.85, 1.4, 0.75)
-
-  /** 轮拱（只画车身底边以上的半圆，避免轮子下面留一圈黑边） */
+  /** 轮胎 = 深色圆；轮毂 = 同车主色的小圆 + 一根深色轮辐 + 中心点 */
   for (const wx of [-13, 13]) {
-    ctx.globalAlpha = fade * 1
-    ctx.fillStyle = '#07121F'
-    ctx.beginPath()
-    ctx.arc(wx, WHEEL_Y, 5.0, Math.PI, Math.PI * 2)
-    ctx.lineTo(wx + 5.0, 4.55)
-    ctx.lineTo(wx - 5.0, 4.55)
-    ctx.closePath()
-    ctx.fill()
-  }
-
-  /** 轮胎 + 轮毂 + 五根随 spin 转的轮辐 */
-  for (const wx of [-13, 13]) {
-    ctx.globalAlpha = fade * 1
-    ctx.fillStyle = '#0A0E15'
+    ctx.fillStyle = CAR_TIRE
     ctx.beginPath()
     ctx.arc(wx, WHEEL_Y, WHEEL_R, 0, Math.PI * 2)
     ctx.fill()
-    ctx.globalAlpha = fade * 0.85
-    ctx.strokeStyle = '#3A4756'
-    ctx.lineWidth = 0.55
+    ctx.fillStyle = spec.main
     ctx.beginPath()
-    ctx.arc(wx, WHEEL_Y, 3.25, 0, Math.PI * 2)
-    ctx.stroke()
-    ctx.globalAlpha = fade * 1
-    ctx.fillStyle = '#CDD5DE'
-    ctx.beginPath()
-    ctx.arc(wx, WHEEL_Y, 2.38, 0, Math.PI * 2)
+    ctx.arc(wx, WHEEL_Y, 2.15, 0, Math.PI * 2)
     ctx.fill()
     ctx.save()
     ctx.translate(wx, WHEEL_Y)
     ctx.rotate(spin)
-    ctx.strokeStyle = '#5D6A79'
-    ctx.lineWidth = 0.52
-    ctx.lineCap = 'round'
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2
-      ctx.beginPath()
-      ctx.moveTo(Math.cos(a) * 0.55, Math.sin(a) * 0.55)
-      ctx.lineTo(Math.cos(a) * 2.0, Math.sin(a) * 2.0)
-      ctx.stroke()
-    }
-    ctx.restore()
-    ctx.fillStyle = '#263340'
+    ctx.fillStyle = CAR_TIRE
+    ctx.fillRect(0.2, -0.42, 1.75, 0.84)
     ctx.beginPath()
-    ctx.arc(wx, WHEEL_Y, 0.78, 0, Math.PI * 2)
+    ctx.arc(0, 0, 0.56, 0, Math.PI * 2)
     ctx.fill()
+    ctx.restore()
   }
 
   ctx.restore()
@@ -813,7 +565,7 @@ function drawCarBody(ctx: Ctx, f: RankFrame, fade: number): void {
  * 0–0.57s 红黄蓝从左上沿弯道冲向右下、由小到大；
  * 0.70–1.30s 从右侧沿同一条弯道倒序冲向左上/画面中央（车头朝左上）；
  * 1.30–2.60s 在中央沿 s 往返交错并行（同一透视带）。
- * 背景只有夜空渐变、淡雾光、一座灯塔、弯道路面、路肩、护栏和两条细车道线。
+ * 背景只有纯色夜空、纯色弯道路面、两条细车道线和上沿一条细边线。
  *
  * 场景自己画完整夜景（底色 / 天空 / 路面），theme 只是这幕夜的取色来源；
  * flow-modal 的 420ms 主题过渡仍负责画布之外的底色与字色。

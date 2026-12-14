@@ -46,10 +46,20 @@ describe('rank 场景注册与视觉主题', () => {
     expect(RANK_CARS.map((c) => c.baseS)).toEqual([0.54, 0.58, 0.62])
   })
 
-  it('夜赛深蓝 #06111C + 暖白；唯一背景是一条透视弯道，不再有甩镜 / 看台 / 杂物', () => {
+  it('夜赛深蓝 #06111C + 暖白；全部单色平涂：无渐变、无灯、无红白路肩、无看台 / 杂物', () => {
     expect(RANK_BG).toBe('#06111C')
     expect(RANK_FG).toBe('#F7F4EA')
-    expect(SRC).toContain('createLinearGradient')
+    /** 第四轮的减法：不要渐变 / 高光，连背景的天空和路面也是纯色 */
+    expect(SRC).not.toContain('createLinearGradient')
+    expect(SRC).not.toContain('createRadialGradient')
+    expect(SRC).not.toContain('rgba(')
+    expect(SRC).not.toContain('drawFloodlight')
+    expect(SRC).not.toContain('paintHorizonGlow')
+    /** 车漆只有一种主色使用；不再有四种配色分层（shade / light / deep / 玻璃专属色） */
+    expect(SRC).not.toContain('spec.shade')
+    expect(SRC).not.toContain('spec.light')
+    expect(SRC).not.toContain('spec.deep')
+    expect(SRC).not.toContain('#8E3432')
     expect(SRC).toContain('drawCornerBackdrop')
     expect(SRC).toContain('drawCornerTrack')
     /** 第二镜沿用同一透视：没有切到平直侧拍的背景、没有甩镜 / clip 过渡 */
