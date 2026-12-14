@@ -27,18 +27,6 @@
 
 ## 在做
 
-- [ ] **B198** **饼干到账场景也切到 WebGL 3D（flow-modal 的 cookie step）**
-  （用户 2026-12-15：参考新饼干图 3D 化，放大后自转，背面也要深色颗粒、底部投影、周围绿色圆点闪烁）
-  · 共用 `scene3d-stage`（把 B197 的 trophy-only 舞台泛化成按 `scene` 选模型）；新增 `cookie3d-model.ts`：
-    参考图轮廓 96 点 → 扁球饼身（WebGL 程序生成），正面 10 颗巧克力豆按参考位置建模、背面一组镜像颗粒；
-    绿色圆点 12 颗（黄绿 / 翠绿 / 薄荷 / 青绿）、各自错峰闪烁；底部柔边地面投影。
-  · 0–0.55s 从中心 backOut 放大到 0.95（直径接近参考图占比）；0.55s 起绕 Y 轴自转（同 trophy 的 1.05 rad/s 加速曲线），
-    不上下晃。保留 cookie 场景 220ms 的落桌音效与 780ms 后的确认按钮。
-  · `flow-modal` WXML 现在 `trophy` / `cookie` 都走 `<scene3d-stage scene="{{current.scene}}">`；
-    `cookie → trophy` 切步时同一 WebGL 上下文上重建视图，不复用旧饼。
-  **做完的标志**：devtools 的 ui-kit 能打开 3D 饼干并自转、背面有巧克力豆、投影与绿点都在；
-  typecheck / test / build / check:docs 绿。
-
 - [ ] **B170** **金句分享卡：自绘分享菜单 + 首页 / 详情页共用一套函数**
   （用户 2026-12-14：① 截屏拦截不做了；② 点分享按钮弹两项「转发金句给好友 / 生成金句分享卡」；
   ③ 卡片参考战绩卡，但不含用户信息与分数，小程序码指向当前句；④ 两页共享同一套逻辑和函数）
@@ -1833,6 +1821,18 @@
   · 实测开发者工具 `Canvas#getContext` 只认 `webgl`（不认 `webgl2`），因此锁 Three r162；
     vendor 源码不复制进 dist（只留许可证）；模型 bundle 约 507KB，主包 1325KB（限额 2MB）。
   **做完的标志**：devtools 的 ui-kit 排名弹层能看到 3D 奖杯、星、投影并自转；typecheck / test / build / check:docs 绿。
+
+- [x] **B198** **饼干到账场景也切到 WebGL 3D（flow-modal 的 cookie step）**
+  （用户 2026-12-15：参考新饼干图 3D 化，放大后自转，背面也要深色颗粒、底部投影、周围绿色圆点闪烁）
+  · 共用 `scene3d-stage`（把 B197 的 trophy-only 舞台泛化成按 `scene` 选模型）；新增 `cookie3d-model.ts`：
+    参考图轮廓 96 点 → 扁球饼身（WebGL 程序生成），正面 10 颗巧克力豆按参考位置建模、背面一组镜像颗粒；
+    绿色圆点 12 颗（黄绿 / 翠绿 / 薄荷 / 青绿）、各自错峰闪烁；底部柔边地面投影。
+  · 0–0.55s 从中心 backOut 放大到 0.95（直径接近参考图占比）；0.55s 起绕 Y 轴自转（同 trophy 的 1.05 rad/s 加速曲线），
+    不上下晃。保留 cookie 场景 220ms 的落桌音效与 780ms 后的确认按钮。
+  · `flow-modal` WXML 现在 `trophy` / `cookie` 都走 `<scene3d-stage scene="{{current.scene}}">`；
+    `cookie → trophy` 切步时同一 WebGL 上下文上重建视图，不复用旧饼。
+  **做完的标志**：devtools 的 ui-kit 能打开 3D 饼干并自转、背面有巧克力豆、投影与绿点都在；
+  typecheck / test / build / check:docs 绿。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
