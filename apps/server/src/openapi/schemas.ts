@@ -1316,8 +1316,6 @@ export const VocabSummaryResponseSchema = okEnvelope(
       dueCount: z.number().int(),
       masteredCount: z.number().int(),
       todayEarned: z.number().int(),
-      dailyCapWords: z.number().int(),
-      rewardPerWord: z.number().int(),
     })
     .openapi('VocabSummaryResponse'),
 )
@@ -1361,8 +1359,6 @@ export const VocabReviewSessionResponseSchema = okEnvelope(
       cards: z.array(VocabReviewCardSchema),
       dueCount: z.number().int(),
       todayEarned: z.number().int(),
-      dailyCapWords: z.number().int(),
-      rewardPerWord: z.number().int(),
     })
     .openapi('VocabReviewSessionResponse'),
 )
@@ -1387,11 +1383,9 @@ export const VocabSessionSettleResponseSchema = okEnvelope(
   z
     .object({
       earned: z.number().int(),
-      rewardedWords: z.number().int(),
       correctWords: z.number().int(),
       totalWords: z.number().int(),
-      dailyCapWords: z.number().int(),
-      rewardPerWord: z.number().int(),
+      maxReward: z.number().int(),
     })
     .openapi('VocabSessionSettleResult'),
 )

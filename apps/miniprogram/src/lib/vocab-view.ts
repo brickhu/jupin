@@ -42,14 +42,6 @@ export function progressTextOf(index: number, total: number): string {
   return Math.min(i + 1, t) + ' / ' + t
 }
 
-/** 「今天复习已得 N 🍪」——上限为 0 时只报已得，不画一个假上限 */
-export function rewardLineOf(earned: number, capWords: number, perWord: number): string {
-  const got = Math.max(0, Math.floor(Number(earned) || 0))
-  const cap = Math.max(0, Math.floor(Number(capWords) || 0) * Math.max(0, Math.floor(Number(perWord) || 0)))
-  if (cap <= 0) return '今天已得 ' + got + ' 🍪'
-  return '今天已得 ' + got + ' 🍪（上限 ' + cap + '）'
-}
-
 /** 生词本页的按钮文案：有到期词就复习，没有就给"随便复习"的兜底 */
 export function reviewButtonText(dueCount: number, total: number): string {
   const due = Math.max(0, Math.floor(Number(dueCount) || 0))

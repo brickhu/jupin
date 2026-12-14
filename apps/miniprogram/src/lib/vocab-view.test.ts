@@ -6,7 +6,6 @@ import {
   intervalTextOf,
   progressTextOf,
   reviewButtonText,
-  rewardLineOf,
   summaryLineOf,
 } from './vocab-view'
 
@@ -48,11 +47,6 @@ describe('intervalTextOf / progressTextOf', () => {
 })
 
 describe('生词本页的文案', () => {
-  it('奖励行：有上限就报上限', () => {
-    expect(rewardLineOf(6, 20, 2)).toBe('今天已得 6 🍪（上限 40）')
-    expect(rewardLineOf(6, 0, 2)).toBe('今天已得 6 🍪')
-  })
-
   it('按钮：到期优先，其次随便复习，最后空态', () => {
     expect(reviewButtonText(25, 60)).toBe('一键复习 20 个词')
     expect(reviewButtonText(3, 60)).toBe('一键复习 3 个词')

@@ -13,10 +13,12 @@ export const VOCAB_REVIEW_LIMIT = 20
 export const VOCAB_EXTRA_LIMIT = 10
 /** 卡片选项数（1 个正确 + 3 个干扰） */
 export const VOCAB_OPTION_COUNT = 4
-/** 每个到期词答对发多少饼干 */
-export const VOCAB_REWARD_PER_WORD = 2
-/** 每个自然日最多给多少个词的饼干（= 40 🍪） */
-export const VOCAB_REWARD_DAILY_WORDS = 20
+/**
+ * ⭐ 一次**到期复习**（一场会话）最多发多少饼干（用户 2026-12-14 定）。
+ * ⚠️ 按正确率打折，不按单词数量：`floor(100 × 答对数 / 本场答题数)`。
+ *    否则用户可以无限加生词，按词数刷饼干。
+ */
+export const VOCAB_REVIEW_REWARD_MAX = 100
 /** 卡片正面最多显示几条义项（再多就成词典页了） */
 export const VOCAB_CARD_MAX_SENSES = 2
 /** 端上词典本地缓存：最多几个词 / 多少天（与 §7.12 的"缓存本地"对应） */
@@ -139,35 +141,26 @@ export function pickVocabOptions(
 }
 
 /**
- * ⭐ **一次复习会话的饼干结算计划**（用户 2026-12-14 定：完成整场后统一下发）。
+ * ⭐ **一场复习的饼干计划**（用户 2026-12-14 改：按正确率，不按词数）。
  *
- * 输入是这一场里「**到期 + 答对**」的词数（提前复习 / 答错的已经不算），
- * 输出是今天还能给几个词、一共发多少饼干。
- *
- * ⚠️ 日上限按**词数**算，不是按"场次"算：一场 20 个词刚好是上限。
- * ⚠️ 上限是**上限**，不是目标：只有 3 个到期词答对就只发 3 个，不凑数。
+ * `earned = floor(VOCAB_REVIEW_REWARD_MAX × 答对数 / 本场答题数)`，最多 100。
+ * ⚠️ 「随便复习」不调用这个计划（不发饼干）；
+ * ⚠️ 只有整场结束、点「完成复习」时才结算；同一场重复结算由账本幂等返回同一金额。
  */
 export interface VocabRewardPlan {
-  /** 这一场实际拿到饼干的词数 */
-  words: number
-  /** 这一场实际发放的饼干总数 */
+  /** 这一场实际发放的饼干总数（0–100） */
   earned: number
 }
 
 export function planVocabReward(input: {
-  /** 这一场「到期 + 答对」的词数 */
-  dueCorrectWords: number
-  /** 今天已经发过饼干的词数（不是饼干数） */
-  rewardedWordsToday: number
-  /** 每日上限（词数），默认 20 */
-  capWords?: number
-  /** 每个词发多少饼干，默认 2 */
-  rewardPerWord?: number
+  /** 这一场答对的词数 */
+  correctWords: number
+  /** 这一场一共答了多少词（本场答题数；0 → 不发） */
+  totalWords: number
 }): VocabRewardPlan {
-  const due = Math.max(0, Math.floor(Number(input.dueCorrectWords) || 0))
-  const used = Math.max(0, Math.floor(Number(input.rewardedWordsToday) || 0))
-  const cap = Math.max(0, Math.floor(Number(input.capWords ?? VOCAB_REWARD_DAILY_WORDS) || 0))
-  const perWord = Math.max(0, Math.floor(Number(input.rewardPerWord ?? VOCAB_REWARD_PER_WORD) || 0))
-  const words = Math.max(0, Math.min(due, cap - used))
-  return { words, earned: words * perWord }
+  const total = Math.max(0, Math.floor(Number(input.totalWords) || 0))
+  const correct = Math.max(0, Math.min(total, Math.floor(Number(input.correctWords) || 0)))
+  if (total <= 0) return { earned: 0 }
+  return { earned: Math.min(VOCAB_REVIEW_REWARD_MAX, Math.floor((VOCAB_REVIEW_REWARD_MAX * correct) / total)) }
 }
+

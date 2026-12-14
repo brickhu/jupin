@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   VOCAB_OPTION_COUNT,
-  VOCAB_REWARD_DAILY_WORDS,
-  VOCAB_REWARD_PER_WORD,
+  VOCAB_REVIEW_REWARD_MAX,
   cleanVocabWord,
   pickVocabOptions,
   planVocabReward,
@@ -82,48 +81,31 @@ describe('pickVocabOptions —— 4 选 1 的选项', () => {
   })
 })
 
-describe('planVocabReward —— 整场复习完成后一次结算', () => {
-  it('到期 + 答对 → 每个词 2 🍪', () => {
-    expect(planVocabReward({ dueCorrectWords: 3, rewardedWordsToday: 0 })).toEqual({
-      words: 3,
-      earned: 3 * VOCAB_REWARD_PER_WORD,
-    })
+describe('planVocabReward —— 一场复习按正确率，单场上限 100', () => {
+  it('全对 → 100（单场上限）', () => {
+    expect(planVocabReward({ correctWords: 20, totalWords: 20 })).toEqual({ earned: 100 })
+    expect(planVocabReward({ correctWords: 100, totalWords: 100 })).toEqual({ earned: 100 })
   })
 
-  it('只有 3 个词答对就只发 3 个，不凑满上限', () => {
-    expect(planVocabReward({ dueCorrectWords: 3, rewardedWordsToday: 0 }).earned).toBe(6)
+  it('100 × 正确率，向下取整', () => {
+    expect(planVocabReward({ correctWords: 1, totalWords: 4 }).earned).toBe(25)
+    expect(planVocabReward({ correctWords: 3, totalWords: 4 }).earned).toBe(75)
+    expect(planVocabReward({ correctWords: 2, totalWords: 3 }).earned).toBe(66)
+    expect(planVocabReward({ correctWords: 1, totalWords: 3 }).earned).toBe(33)
+    expect(planVocabReward({ correctWords: 10, totalWords: 20 }).earned).toBe(50)
   })
 
-  it('今日到 20 个词就封顶（一场 30 个也只发剩下的）', () => {
-    expect(planVocabReward({ dueCorrectWords: 5, rewardedWordsToday: 19 })).toEqual({
-      words: 1,
-      earned: 2,
-    })
-    expect(
-      planVocabReward({
-        dueCorrectWords: 5,
-        rewardedWordsToday: VOCAB_REWARD_DAILY_WORDS,
-      }),
-    ).toEqual({ words: 0, earned: 0 })
-    expect(
-      planVocabReward({
-        dueCorrectWords: 5,
-        rewardedWordsToday: VOCAB_REWARD_DAILY_WORDS + 5,
-      }),
-    ).toEqual({ words: 0, earned: 0 })
+  it('全错 / 0 题 → 0', () => {
+    expect(planVocabReward({ correctWords: 0, totalWords: 20 }).earned).toBe(0)
+    expect(planVocabReward({ correctWords: 0, totalWords: 0 }).earned).toBe(0)
   })
 
-  it('0 个到期答对 → 0（提前复习 / 全错）', () => {
-    expect(planVocabReward({ dueCorrectWords: 0, rewardedWordsToday: 0 })).toEqual({
-      words: 0,
-      earned: 0,
-    })
+  it('正确数超过总数按总数封顶（不产生 >100）', () => {
+    expect(planVocabReward({ correctWords: 99, totalWords: 4 }).earned).toBe(100)
   })
 
   it('脏数据不产生负数', () => {
-    expect(planVocabReward({ dueCorrectWords: -3, rewardedWordsToday: -1 })).toEqual({
-      words: 0,
-      earned: 0,
-    })
+    expect(planVocabReward({ correctWords: -3, totalWords: 4 }).earned).toBe(0)
+    expect(planVocabReward({ correctWords: 3, totalWords: -1 }).earned).toBe(0)
   })
 })

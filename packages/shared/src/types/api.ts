@@ -1648,10 +1648,6 @@ export interface VocabSummaryResponse {
   masteredCount: number
   /** 今天靠复习已经拿到多少饼干 */
   todayEarned: number
-  /** 今天最多给多少个词的饼干 */
-  dailyCapWords: number
-  /** 每个到期词答对发多少饼干 */
-  rewardPerWord: number
 }
 
 /** 「这个词在不在我生词本里」 */
@@ -1704,8 +1700,6 @@ export interface VocabReviewSessionResponse {
   cards: VocabReviewCard[]
   dueCount: number
   todayEarned: number
-  dailyCapWords: number
-  rewardPerWord: number
 }
 
 /** 提交一次答题后的结果（服务端是正确答案与奖励的唯一权威） */
@@ -1726,19 +1720,18 @@ export interface VocabReviewResult {
  *
  * ⚠️ 饼干是**整场复习完成后一次性下发**的（用户 2026-12-14 定），
  *    不是每答一题发一次 —— 所以这个类型只在结算接口出现。
+ * ⚠️ 规则（用户 2026-12-14 改）：**单场上限 100**，
+ *    `earned = floor(100 × correctWords / totalWords)`，按正确率打折，不按词数；
+ *    「随便复习」不发；同一场重复结算返回同一金额。
  * ⚠️ `earned = 0` 时端侧**不弹 flow-modal**（prd §7.6：拿到才显示）。
  */
 export interface VocabSessionSettleResult {
-  /** 这一场拿到的饼干总数（0 = 没发：没到期词 / 全错 / 到日上限 / 重复结算） */
+  /** 这一场拿到的饼干总数（0 = 没发：没到期词 / 全错 / 随便复习 / 重复结算） */
   earned: number
-  /** 拿到饼干的词数（earned / 每个词的饼干数） */
-  rewardedWords: number
-  /** 这一场答对的词数（含不发的，用于总结） */
+  /** 这一场答对的词数（用于总结） */
   correctWords: number
   /** 这一场一共答了多少词 */
   totalWords: number
-  /** 每天最多给多少个词的饼干 */
-  dailyCapWords: number
-  /** 每个到期词答对发多少饼干 */
-  rewardPerWord: number
+  /** 一场到期复习的奖励上限（100） */
+  maxReward: number
 }
