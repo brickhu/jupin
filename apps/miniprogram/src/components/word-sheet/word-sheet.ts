@@ -7,6 +7,7 @@ import { AUTH_RETRY_HINT, ensureAuthed, isAuthed } from '../../lib/auth'
 import { dictAudioSrc, markDictWordKnown } from '../../lib/audio/dict-audio'
 import { speak } from '../../lib/audio/tts'
 import { playAudioUrl, stopAudio } from '../../lib/playback'
+import { sheetDragOf } from '../../lib/sheet-drag'
 import {
   displayWordOf,
   highlightWordSegments,
@@ -45,13 +46,6 @@ interface DictData {
   aiBlocks: AiBlock[]
   audio: DictAudioRefs
   loaded: boolean
-}
-
-/** bottom-sheet 暴露给内容区的整面板拖动 API */
-interface SheetDragApi {
-  beginDrag(clientY: number): void
-  dragMove(clientY: number): void
-  dragEnd(): void
 }
 
 /** 组件实例上的私有手势状态（不参与渲染，避免 scroll 每帧 setData） */
@@ -164,7 +158,7 @@ Component({
       const touch = e.touches && e.touches[0]
       if (!touch) return
       const p = priv(this)
-      const sheet = this.selectComponent('#dict-sheet') as unknown as SheetDragApi | null
+      const sheet = sheetDragOf('dict')
       if (!sheet) return
 
       if (!p.panelDragging) {
@@ -183,8 +177,7 @@ Component({
       p.touchActive = false
       if (!p.panelDragging) return
       p.panelDragging = false
-      const sheet = this.selectComponent('#dict-sheet') as unknown as SheetDragApi | null
-      sheet?.dragEnd()
+      sheetDragOf('dict')?.dragEnd()
     },
 
     async load() {

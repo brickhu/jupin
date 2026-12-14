@@ -1,4 +1,5 @@
 import * as overlayPause from '../../lib/overlay-pause'
+import { registerSheetDrag, unregisterSheetDrag, type SheetDragApi } from '../../lib/sheet-drag'
 /**
  * ⭐ **底部抽屉（全站共用）** —— 用户面板 / 已参与战绩面板都挂它。
  *
@@ -25,6 +26,8 @@ let dragMoved = false
 interface Internals {
   openTimer: ReturnType<typeof setTimeout> | null
   closeTimer: ReturnType<typeof setTimeout> | null
+  /** 登记到 lib/sheet-drag 的那份 API（卸载时按同一个引用删） */
+  dragApi?: SheetDragApi
 }
 const priv = (ctx: unknown): Internals => {
   const p = ctx as Internals
@@ -59,6 +62,12 @@ Component({
     },
     /** 顶部灰色拖拽块（用户面板要；录音面板不要） */
     grab: { type: Boolean, value: true },
+    /**
+     * ⭐ 内容区桥接用的 key（见 lib/sheet-drag）：内容区在 scrollTop<=0 时
+     *    按这个 key 取到本实例的 beginDrag / dragMove / dragEnd。
+     *    空串 = 不登记（用户面板 / 分类面板没有可滚内容，不需要）。
+     */
+    dragKey: { type: String, value: '' },
     /**
      * ⭐ 只允许**抓手**下拉（true）还是整块面板都能下拉（false，默认）。
      *
@@ -95,8 +104,21 @@ Component({
   },
 
   lifetimes: {
+    attached() {
+      const p = priv(this)
+      const key = this.data.dragKey
+      if (!key) return
+      const api: SheetDragApi = {
+        beginDrag: (clientY: number) => this.beginDrag(clientY),
+        dragMove: (clientY: number) => this.dragMove(clientY),
+        dragEnd: () => this.dragEnd(),
+      }
+      p.dragApi = api
+      registerSheetDrag(key, api)
+    },
     detached() {
       const p = priv(this)
+      if (p.dragApi) unregisterSheetDrag(this.data.dragKey, p.dragApi)
       if (p.openTimer) clearTimeout(p.openTimer)
       if (p.closeTimer) clearTimeout(p.closeTimer)
     },

@@ -24,7 +24,7 @@
     ⭐ 只从抓手下拉（词典等长内容）：面板不拦 touchmove，里面的 scroll-view 才能滚。
     ⚠️ 抓手自己的 tap 与拖动共用同一块区域，onClose 会用 dragMoved 吞掉拖动后的补 tap。
   -->
-  <view wx:else class="absolute left-0 right-0 bottom-0 z-[1] max-h-[78vh] box-border flex flex-col bg-page border-surface border-2 border-solid rounded-t-xl  shadow-lg transition-transform duration-[220ms] ease-out {{entered ? 'translate-y-0' : 'translate-y-full'}}" style="{{panelStyle}}{{topStyle}}{{topStyle ? '' : 'max-height:' + maxHeight}}" catchtap="noop">
+  <view wx:else class="absolute left-0 right-0 bottom-0 z-[1] max-h-[78vh] box-border flex flex-col bg-page border-surface border-2 border-solid rounded-t-xl  shadow-lg transition-transform duration-[220ms] ease-out {{entered ? 'translate-y-0' : 'translate-y-full'}}" style="{{panelStyle}}{{topStyle}}{{topStyle ? '' : 'max-height:' + maxHeight}}" catchtap="noop" catchtouchmove="noop">
     <view wx:if="{{grab}}" class="flex-none flex items-center justify-center" style="height:20px" bindtap="onClose"
           bindtouchstart="onGrabStart" catchtouchmove="onGrabMove" bindtouchend="onGrabEnd" bindtouchcancel="onGrabEnd">
       <view class="w-80 h-8 rounded-full bg-surface-strong"></view>

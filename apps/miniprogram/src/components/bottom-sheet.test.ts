@@ -30,6 +30,12 @@ describe('bottom-sheet 拖动样式', () => {
     expect(TS).toContain('beginDrag(clientY: number)')
     expect(TS).toContain('dragMove(clientY: number)')
     expect(TS).toContain('dragEnd()')
+    expect(TS).toContain('registerSheetDrag')
+    expect(TS).toContain('dragKey')
+  })
+
+  it('展开的 dragFromGrab 面板自己 catchtouchmove，避免手势漏给底层 player', () => {
+    expect(WXML.match(/catchtouchmove="noop"/g)?.length ?? 0).toBeGreaterThanOrEqual(2)
   })
 
   it('⭐ dragFromGrab：只有抓手挂 touch 事件，内容区可以滚动', () => {
