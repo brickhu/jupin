@@ -200,7 +200,7 @@ export function cookieFlowStep(earned: number): FlowStep {
     key: 'cookie',
     title: '饼干+' + Math.max(0, Math.floor(Number(earned) || 0)),
     content: '饼干可以补充能量及连战天数',
-    /** ⭐ 饼干整屏青绿底黑字；场景：WebGL 3D 饼干，220ms 落桌声，时长 780ms */
+    /** ⭐ 饼干整屏青绿底黑字；场景：WebGL 3D 饼干，220ms 到账双音木琴，时长 780ms */
     theme: { bg: COOKIE_BG, fg: COOKIE_FG },
     scene: 'cookie',
   }

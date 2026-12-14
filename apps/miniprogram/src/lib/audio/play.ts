@@ -738,7 +738,7 @@ const CUE_VOLUME: Record<string, number> = {
    * ⚠️ 噪声成分比单音宽 ⇒ 峰值相同也更"冲"，所以比 beep/ding 低。
    */
   '/assets/match.wav': 0.5,
-  /** 饼干落桌：低频闷响为主，峰值相同也不显得吵 */
+  /** 饼干到账：G5→C6 轻木琴双音 + 小气泡起音，峰值 .62 / 22050Hz；比低频闷响更轻快不吵 */
   '/assets/cookie-land.wav': 0.65,
   /** 生词复习：答对（上行钟声）/ 答错（下行低音） */
   '/assets/correct.wav': 0.6,

@@ -66,7 +66,7 @@ describe('Canvas 场景注册表', () => {
     expect(typeof scene?.draw).toBe('function')
   })
 
-  it('⭐ cookie：绘制 / 220ms 的叮 / 780ms', () => {
+  it('⭐ cookie：绘制 / 220ms 的到账木琴双音 / 780ms', () => {
     const scene = canvasSceneOf('cookie')
     expect(scene?.durationMs).toBe(780)
     expect(scene?.sounds).toEqual([{ at: 220, src: '/assets/cookie-land.wav' }])
@@ -83,7 +83,7 @@ describe('Canvas 场景注册表', () => {
     expect(canvasSceneOf('rank')).toBeUndefined()
   })
 
-  it('⭐ 饼干落桌声 + 奖杯出现声真实存在，且都进了提示音预热名单', () => {
+  it('⭐ 饼干到账音 + 奖杯出现声真实存在，且都进了提示音预热名单', () => {
     const play = read('../../lib/audio/play.ts')
     for (const wav of ['cookie-land.wav', 'trophy.wav']) {
       expect(existsSync(fileURLToPath(new URL('../../assets/' + wav, import.meta.url)))).toBe(true)

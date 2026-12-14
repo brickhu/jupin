@@ -9,7 +9,7 @@
  *
  * 动画：0–0.55s 从中心 backOut 放大（0.14→1，整体 0.76 缩＝主体宽 canvas 60% 内）；0.55s 后绕 Y 轴自转
  * （1.05 rad/s，0.35s 内加速），**不上下晃动**。周围一圈红黄蓝圆点从 ~0.3s 起错峰闪烁。
- * 0ms 的场内音效由 stage 用 `canvasSceneOf('cookie').sounds` 播（220ms 落桌声）。
+ * 0ms 的场内音效由 stage 用 `canvasSceneOf('cookie').sounds` 播（220ms 到账双音木琴）。
  */
 import { ACESFilmicToneMapping, BufferGeometry, CircleGeometry, DirectionalLight, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, OrthographicCamera, PMREMGenerator, PlaneGeometry, Quaternion, SRGBColorSpace, Scene, ShadowMaterial, SphereGeometry, VSMShadowMap, Vector3, WebGLRenderer } from '../../lib/vendor/three-bundle'
 import { RoomEnvironment } from '../../lib/vendor/three/addons/RoomEnvironment.js'
