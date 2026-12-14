@@ -27,15 +27,6 @@
 
 ## 在做
 
-- [ ] **B206** **饼干再缩到 canvas 60% 内，阴影更小更柔和**
-  （用户 2026-12-15：阴影再小一点、柔和一点；饼干太大，尺寸限制在 canvas 60% 内）
-  · cookie `COOKIE3D_ART_SCALE` 0.85→0.76，`cookie.position` 对应改 (0.114,-0.357)；
-    实测主体宽 417/698=59.7%、bbox 中心 (349,349)。
-  · 主光更像顶光 `position(0,760,400)`；地面从 y=-252 跟主体收至 `-297*ART_SCALE`（约 -226）。
-    shadowMap 改 `VSMShadowMap`，radius 10、blurSamples 24，ShadowMaterial opacity 0.34→0.26；
-    阴影小一圈、边缘明显变软，仍由真实 shadow map 投出。
-  **做完的标志**：devtools 看饼干宽 ≤60% canvas、阴影更小更软不溢出；typecheck / test / build / check:docs 绿。
-
 - [ ] **B170** **金句分享卡：自绘分享菜单 + 首页 / 详情页共用一套函数**
   （用户 2026-12-14：① 截屏拦截不做了；② 点分享按钮弹两项「转发金句给好友 / 生成金句分享卡」；
   ③ 卡片参考战绩卡，但不含用户信息与分数，小程序码指向当前句；④ 两页共享同一套逻辑和函数）
@@ -1903,6 +1894,15 @@
   · 阴影承接面从身后的竖面（z=-120）改成饼干下方 y=-252 的水平地面，仍由 ShadowMaterial
     + shadow map 真投影；面积小、贴着下沿、整幅都在 canvas 内，自转时也不会与饼干相交。
   **做完的标志**：devtools 里阴影不再溢出边缘，顶光、小面积真实投影；typecheck / test / build / check:docs 绿。
+
+- [x] **B206** **饼干再缩到 canvas 60% 内，阴影更小更柔和**
+  （用户 2026-12-15：阴影再小一点、柔和一点；饼干太大，尺寸限制在 canvas 60% 内）
+  · cookie `COOKIE3D_ART_SCALE` 0.85→0.76，`cookie.position` 对应改 (0.114,-0.357)；
+    实测主体宽 417/698=59.7%、bbox 中心 (349,349)。
+  · 主光更像顶光 `position(0,760,400)`；地面从 y=-252 跟主体收至 `-297*ART_SCALE`（约 -226）。
+    shadowMap 改 `VSMShadowMap`，radius 10、blurSamples 24，ShadowMaterial opacity 0.34→0.26；
+    阴影小一圈、边缘明显变软，仍由真实 shadow map 投出。
+  **做完的标志**：devtools 看饼干宽 ≤60% canvas、阴影更小更软不溢出；typecheck / test / build / check:docs 绿。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
