@@ -1,9 +1,10 @@
 import { countedAsRecord } from './record-rule'
-import { and, desc, eq, lt, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, lt, ne, sql } from 'drizzle-orm'
 import {
   COOKIES_PER_ENERGY,
   ENERGY_DAILY_FLOOR,
   cookieAwardOf,
+  dayStartUtc,
   energyFromCookies,
   wordCountOf,
   type ArticleLevel,
@@ -318,6 +319,89 @@ export async function grantCookies(
   })
 
   return true
+}
+
+/**
+ * ⭐ **生词复习的饼干**（prd §7.12）—— 与 `grantCookies` 同一套账本纪律。
+ *
+ * 规则（"到期 + 答对"由调用方判；日上限与去重在这里判）：
+ *   · 北京时间每个自然日最多给 `dailyWords` 个词（默认 20）；
+ *   · 同一个词同一天只发一次（`refId = <word>:<day>` + 账本唯一键）。
+ *
+ * ⚠️⚠️ 日上限必须**在锁住用户行之后**再数：两个并发答题同时数到 19、
+ *    同时决定可以发 ⇒ 第 21 个词也拿到饼干。顺序与 `grantCookies` 完全一致：
+ *    先查重 → 锁用户行 → 再数 → 再写。
+ * ⚠️ 它是 `cookie_ledger` / `users.cookies` 唯一写入方的一部分：
+ *    生词本服务只调用它，不许自己写这两张表（domain-write-guard 在钉）。
+ *
+ * @returns 实际发放的饼干数（0 = 没发：重复 / 到上限 / 金额非法）
+ */
+export async function grantVocabReviewCookies(
+  tx: Executor,
+  input: {
+    userId: number
+    word: string
+    /** 应用时区的自然日（shared/day.ts 的 today()） */
+    day: string
+    amount: number
+    /** 每人每日最多给多少个词（默认 20） */
+    dailyWords?: number
+  },
+): Promise<number> {
+  const amount = Math.max(0, Math.floor(Number(input.amount) || 0))
+  if (amount <= 0) return 0
+  const dailyWords = Math.max(1, Math.floor(input.dailyWords ?? 20))
+  const refId = input.word + ':' + input.day
+
+  const [dup] = await tx
+    .select({ id: cookieLedger.id })
+    .from(cookieLedger)
+    .where(
+      and(
+        eq(cookieLedger.reason, 'vocab_review'),
+        eq(cookieLedger.refType, 'vocab'),
+        eq(cookieLedger.refId, refId),
+        eq(cookieLedger.userId, input.userId),
+      ),
+    )
+    .limit(1)
+  if (dup) return 0
+
+  // ⭐ 锁用户行：日上限的"数 → 写"必须原子（理由见上面那段）
+  const [locked] = await tx
+    .select({ cookies: users.cookies })
+    .from(users)
+    .where(eq(users.id, input.userId))
+    .for('update')
+    .limit(1)
+  if (!locked) return 0
+
+  const [used] = await tx
+    .select({ n: sql<number>`COUNT(*)` })
+    .from(cookieLedger)
+    .where(
+      and(
+        eq(cookieLedger.userId, input.userId),
+        eq(cookieLedger.reason, 'vocab_review'),
+        gte(cookieLedger.createdAt, dayStartUtc(input.day)),
+      ),
+    )
+  if (Number(used?.n ?? 0) >= dailyWords) return 0
+
+  await tx
+    .update(users)
+    .set({ cookies: sql`${users.cookies} + ${amount}` })
+    .where(eq(users.id, input.userId))
+
+  await tx.insert(cookieLedger).values({
+    userId: input.userId,
+    delta: amount,
+    reason: 'vocab_review',
+    refType: 'vocab',
+    refId,
+  })
+
+  return amount
 }
 
 /**

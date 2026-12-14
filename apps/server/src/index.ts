@@ -21,6 +21,7 @@ import { cronRoutes } from './routes/cron'
 import { challengeRoutes, profileRoutes } from './routes/public'
 import { favoritesRoutes, favoritedRoutes } from './routes/favorites'
 import { dictRoutes } from './routes/dict'
+import { vocabRoutes } from './routes/vocab'
 import { articleRoutes } from './routes/article'
 import { statsRoutes } from './routes/stats'
 import { tagsRoutes } from './routes/tags'
@@ -283,6 +284,11 @@ app.route('/api/users', usersRoutes)
  */
 // ⭐ 我的收藏：收/取消一个句子 + 列表（挂在 /api/user/* 下 ⇒ 自动受鉴权保护）
 app.route('/api/user/favorites', favoritesRoutes)
+/**
+ * ⭐ **生词本**：列表 / 加入 / 移出 / 已掌握 / 到期复习（prd §7.12）。
+ * 挂 `/api/user/vocab` ⇒ 自动受 `/api/user/*` 的鉴权保护。
+ */
+app.route('/api/user/vocab', vocabRoutes)
 /**
  * ⭐ **词典**（公开）：先查我们的词库，未命中再拉有道并写库。
  * ⚠️ 它不在 `/api/user/*` 下 —— 查词和看句子一样是只读内容，未加入也能用。
