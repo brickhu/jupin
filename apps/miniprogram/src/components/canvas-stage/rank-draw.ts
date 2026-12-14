@@ -9,7 +9,7 @@
  *                大小随所在 s 的透视而变化，停格是同一视角的侧面竞速
  *
  * 坐标系是 100×100 的逻辑方格（真实画布按短边等比放大并居中）：
- *   · 弯道 = 三次贝塞尔中心线 + 倒数透视缩放（0.48 → 1.5）；只有一条风格化的弯带
+ *   · 弯道 = 三次贝塞尔中心线 + 均匀的透视缩放（0.62 → 1.20）；只有一条风格化的弯带
  *   · **canvas 背景透明**：不铺夜空、不铺整块路面底；Theme（RANK_BG）只作 flow-modal 底色
  *   · 全部单色平涂：弯带一整块色 + 粗描边 + 两排圆头虚线；无灯 / 路肩 / 护栏 / 渐变 / 高光
  *   · 玩具小车式赛车：圆角车身 + 圆顶座舱 + 小尾翼 + 大圆轮；一个主色 + 深色玻璃 / 轮胎
@@ -48,7 +48,7 @@ const CAR_EXTENT = 24.5
 const WHEEL_Y = 3.2
 const WHEEL_R = 4.15
 /** 弯道半宽（×透视缩放）与车道的横向偏移 */
-const CORNER_HALF_WIDTH = 20
+const CORNER_HALF_WIDTH = 25
 const CORNER_LANE = 8.5
 
 export interface RankCarSpec {
@@ -112,7 +112,7 @@ export interface RankFrame {
   /** 逻辑 x（100 宽坐标系里的中心点） */
   x: number
   y: number
-  /** 透视缩放：弯道镜头由小变大（0.48 → 1.5）；侧面镜头按远 / 中 / 近车道固定 */
+  /** 透视缩放：弯道镜头由小变大（0.62 → 1.20），变化均匀、不忽宽忽窄 */
   scale: number
   /** 1 = 车头朝右（冲刺），-1 = 车头朝左（返程 / 并行） */
   dir: 1 | -1
@@ -143,7 +143,7 @@ const easeOutCubic = (p: number): number => {
 export interface RankCornerPose {
   x: number
   y: number
-  /** 透视缩放（由弯道远端的 0.48 到近端的 1.5） */
+  /** 透视缩放（由弯道远端的 0.62 到近端的 1.20，线性均匀变化） */
   scale: number
   /** 车头方向（沿弯道切线，弧度） */
   angle: number
@@ -178,8 +178,8 @@ export function rankCornerPoseAt(s: number, lane = 0): RankCornerPose {
   /** 法线朝上（+y 屏幕上 = 远侧） */
   const nx = dy / len
   const ny = -dx / len
-  /** 真正按透视取倒数：越近越大，增长越来越快（不是线性放大） */
-  const scale = 0.48 / (1 - 0.68 * u)
+  /** 线性、均匀的透视放大：近大远小但不突然膨胀（0.62 → 1.20） */
+  const scale = 0.62 + 0.58 * u
   return {
     x: x + nx * lane * CORNER_LANE * scale,
     y: y + ny * lane * CORNER_LANE * scale,
@@ -322,48 +322,50 @@ function cornerEdgePoint(s: number, lateral: number): [number, number] {
 
 /**
  * ⭐ 不画背景布：canvas 透明，只有一条风格化的弯道「飘带」——
- * 一整块平涂色 + 一圈粗描边 + 两排圆头虚线，像贴纸 / 图标，不像写实沥青路。
+ * 一整块平涂色，宽度随透视平滑变宽；**两侧边缘用一层层逐渐变淡的同心带**
+ * 融进透明（中段完全实，越靠外越透明）。没有描边 / 虚线 / 路肩 / 灯。
  * 底色由 flow-modal 的 theme（或 ui-kit 预览的容器）给。
  */
-function drawCornerTrack(ctx: Ctx, fade: number): void {
-  const N = 32
-  ctx.save()
-  ctx.globalAlpha = fade
+const TRACK_FILL = '#1B3B4F'
+/** 从外侧（1.0）到保持实心的内缘（0.36）；中间用 24 层半透明带叠出平滑渐隐 */
+const TRACK_EDGE_INNER = 0.36
+const TRACK_LAYERS = 24
 
-  /** 弯带：远窄近宽的闭合物，纯色 + 一圈平涂描边 */
+function traceTrackRibbon(ctx: Ctx, radius: number): void {
+  const N = 32
   ctx.beginPath()
   for (let i = 0; i <= N; i++) {
-    const [x, y] = cornerEdgePoint(i / N, CORNER_HALF_WIDTH)
+    const [x, y] = cornerEdgePoint(i / N, CORNER_HALF_WIDTH * radius)
     if (i === 0) ctx.moveTo(x, y)
     else ctx.lineTo(x, y)
   }
   for (let i = N; i >= 0; i--) {
-    const [x, y] = cornerEdgePoint(i / N, -CORNER_HALF_WIDTH)
+    const [x, y] = cornerEdgePoint(i / N, -CORNER_HALF_WIDTH * radius)
     ctx.lineTo(x, y)
   }
   ctx.closePath()
-  ctx.fillStyle = '#1B3B4F'
-  ctx.fill()
-  ctx.lineJoin = 'round'
-  ctx.lineWidth = 0.62
-  ctx.strokeStyle = '#5A8BA5'
-  ctx.stroke()
+}
 
-  /** 两排圆头虚线：同一个浅蓝，像手绘的赛道引导线（没有连续沥青标线） */
-  ctx.lineCap = 'round'
-  ctx.strokeStyle = '#76A9C2'
-  ctx.lineWidth = 0.7
-  for (const lateral of [-4.25, 4.25]) {
-    for (let j = 0; j < 9; j++) {
-      const a = 0.055 + j * 0.1
-      const b = Math.min(0.99, a + 0.045)
-      const [ax, ay] = cornerEdgePoint(a, lateral)
-      const [bx, by] = cornerEdgePoint(b, lateral)
-      ctx.beginPath()
-      ctx.moveTo(ax, ay)
-      ctx.lineTo(bx, by)
-      ctx.stroke()
-    }
+function drawCornerTrack(ctx: Ctx, fade: number): void {
+  ctx.save()
+  ctx.fillStyle = TRACK_FILL
+
+  /**
+   * 累计透明度 = 目标淡出曲线 O(r)（smoothstep：外侧 0 → 内缘 1）。
+   * 每层覆盖 |lateral| ≤ r×半宽，算出一个增量 alpha 后叠加；这些带都是整条
+   * 弯道的完整路径（不是沿路切段的四边形），所以不会出现竖向的接缝 / 条纹。
+   */
+  let prevOpacity = 0
+  for (let k = 0; k < TRACK_LAYERS; k++) {
+    const r = 1 - (1 - TRACK_EDGE_INNER) * (k / (TRACK_LAYERS - 1))
+    const x = clamp01((1 - r) / (1 - TRACK_EDGE_INNER))
+    const target = x * x * (3 - 2 * x)
+    const increment = prevOpacity >= 1 ? 0 : Math.min(1, Math.max(0, 1 - (1 - target) / (1 - prevOpacity)))
+    prevOpacity = target
+    if (increment <= 0) continue
+    ctx.globalAlpha = fade * increment
+    traceTrackRibbon(ctx, r)
+    ctx.fill()
   }
   ctx.restore()
 }

@@ -46,7 +46,7 @@ describe('rank 场景注册与视觉主题', () => {
     expect(RANK_CARS.map((c) => c.baseS)).toEqual([0.54, 0.58, 0.62])
   })
 
-  it('画布透明、单色平涂的玩具画风：无渐变、无灯、无路肩 / 护栏、无写实背景', () => {
+  it('画布透明、单色平涂的玩具画风；弯带两缘用多层透明度淡出，无灯 / 路肩 / 护栏 / 渐变高光', () => {
     expect(RANK_BG).toBe('#06111C')
     expect(RANK_FG).toBe('#F7F4EA')
     /** 第五轮：canvas 不再铺整块背景（透明），底色只有 theme 给 */
@@ -54,11 +54,12 @@ describe('rank 场景注册与视觉主题', () => {
     expect(SRC).not.toContain('drawCornerBackdrop')
     expect(SRC).not.toContain('fillRect(0, 0, 100, 100)')
     expect(SRC).toContain('drawCornerTrack')
-    /** 赛道是圆润的平涂弯带（粗描边 + 圆头虚线），不是写实沥青路 */
+    /** 赛道是圆润的平涂弯带；两缘的柔和淡出由多层半透明带叠出，不露硬边 */
     expect(SRC).toContain('roundedRectPath')
-    expect(SRC).toContain("ctx.lineJoin = 'round'")
-    expect(SRC).toContain("ctx.lineCap = 'round'")
-    /** 不要渐变 / 高光、不要灯 / 路肩 / 护栏 */
+    expect(SRC).toContain('TRACK_LAYERS')
+    expect(SRC).toContain('TRACK_EDGE_INNER')
+    expect(SRC).toContain('globalAlpha = fade * increment')
+    /** 不要渐变高光、不要灯 / 路肩 / 护栏 */
     expect(SRC).not.toContain('createLinearGradient')
     expect(SRC).not.toContain('createRadialGradient')
     expect(SRC).not.toContain('rgba(')
@@ -88,13 +89,15 @@ describe('rank 场景注册与视觉主题', () => {
 })
 
 describe('弯道透视 → 右侧返中 → 同一条弯道上并行（全片一镜到底）', () => {
-  it('⭐ 弯道是真正的倒数透视：远小近大，路和车沿同一方向转弯', () => {
+  it('⭐ 弯道是平滑均匀的透视：远小近大（0.62 → 1.20），路和车沿同一方向转弯', () => {
     const far = rankCornerPoseAt(0, 0)
     const mid = rankCornerPoseAt(0.5, 0)
     const near = rankCornerPoseAt(1, 0)
-    expect(far.scale).toBeCloseTo(0.48, 5)
-    expect(mid.scale).toBeGreaterThan(far.scale + 0.15)
-    expect(near.scale).toBeCloseTo(1.5, 5)
+    expect(far.scale).toBeCloseTo(0.62, 5)
+    expect(mid.scale).toBeCloseTo(0.91, 5)
+    expect(near.scale).toBeCloseTo(1.2, 5)
+    /** 宽度是线性均匀的 0.62→1.20，不再用倒数式突然膨胀 */
+    expect(near.scale - mid.scale).toBeCloseTo(mid.scale - far.scale, 5)
     expect(near.x).toBeGreaterThan(mid.x + 50)
     expect(near.y).toBeGreaterThan(mid.y + 20)
     /** 入弯时车头略朝上，出弯时车头向右下压（角度随弯道变化，不是整块平移） */
@@ -124,7 +127,7 @@ describe('弯道透视 → 右侧返中 → 同一条弯道上并行（全片一
       expect(f.tilt).toBeGreaterThan(0.1)
     }
     const later = at(0.4)
-    expect(later[2]!.scale).toBeGreaterThan(1.15)
+    expect(later[2]!.scale).toBeGreaterThan(1.1)
     expect(later[1]!.scale).toBeLessThan(later[2]!.scale)
     expect(later[0]!.x).toBeLessThan(later[1]!.x)
   })
@@ -136,21 +139,23 @@ describe('弯道透视 → 右侧返中 → 同一条弯道上并行（全片一
       expect(fs.every((f) => f.phase === 'gap')).toBe(true)
     }
     const at = (t: number) => rankFramesAt(t)
-    for (const f of at(0.8)) {
+    /** 0.8s 时红 / 黄已进画，蓝还略在右侧画外；0.85s 三车都已入画 */
+    expect(at(0.8).filter((f) => f.visible).length).toBe(2)
+    for (const f of at(0.85)) {
       expect(f.visible).toBe(true)
       expect(f.phase).toBe('return')
       expect(f.dir).toBe(-1)
-      expect(f.x).toBeGreaterThan(90)
+      expect(f.x).toBeGreaterThan(75)
       /** 车头朝左上：y 分量向上（tilt > 0 且 dir=-1 镜像后指向左上） */
       expect(Math.sin(f.tilt)).toBeGreaterThan(0)
     }
-    /** 0.8 → 1.3：三车的 x / y 都往左上收拢（不是切回水平横轨） */
+    /** 0.85 → 1.3：三车的 x / y 都往左上收拢（不是切回水平横轨） */
     for (let i = 0; i < 3; i++) {
-      expect(at(1.3)[i]!.x).toBeLessThan(at(0.8)[i]!.x)
-      expect(at(1.3)[i]!.y).toBeLessThan(at(0.8)[i]!.y)
+      expect(at(1.3)[i]!.x).toBeLessThan(at(0.85)[i]!.x)
+      expect(at(1.3)[i]!.y).toBeLessThan(at(0.85)[i]!.y)
     }
-    /** 0.8s 三车沿同一透视带：各自处在不同 s，大小不同（不是三个固定大小） */
-    expect(new Set(at(0.8).map((f) => f.scale.toFixed(2))).size).toBe(3)
+    /** 0.85s 三车沿同一透视带：各自处在不同 s，大小不同（不是三个固定大小） */
+    expect(new Set(at(0.85).map((f) => f.scale.toFixed(2))).size).toBe(3)
     /** 1.3s 落在同一弯道的三个 baseS 上（继续用同一透视角度，不是另画三条横轨） */
     for (const [i, f] of at(1.3).entries()) {
       const pose = rankCornerPoseAt(RANK_CARS[i]!.baseS, RANK_CARS[i]!.cornerLane)
@@ -164,7 +169,7 @@ describe('弯道透视 → 右侧返中 → 同一条弯道上并行（全片一
   it('⭐ 并行阶段一前一后交错：2.3s 红在左上、黄在中、蓝在右下；2.8s 前后倒过来', () => {
     const at = (t: number) => rankFramesAt(t)
     const a = at(2.3)
-    expect(a.map((f) => Math.round(f.x))).toEqual([41, 52, 64])
+    expect(a.map((f) => Math.round(f.x))).toEqual([42, 52, 63])
     expect(a[0]!.scale).toBeLessThan(a[1]!.scale)
     expect(a[1]!.scale).toBeLessThan(a[2]!.scale)
     expect(a[0]!.y).toBeLessThan(a[1]!.y)
@@ -181,8 +186,8 @@ describe('弯道透视 → 右侧返中 → 同一条弯道上并行（全片一
         expect(f.tilt).toBeGreaterThan(0.2)
         expect(f.x - 24.5 * f.scale).toBeGreaterThanOrEqual(0)
         expect(f.x + 24.5 * f.scale).toBeLessThanOrEqual(100)
-        expect(f.scale).toBeGreaterThan(0.7)
-        expect(f.scale).toBeLessThan(0.92)
+        expect(f.scale).toBeGreaterThan(0.88)
+        expect(f.scale).toBeLessThan(1.05)
       }
     }
   })
