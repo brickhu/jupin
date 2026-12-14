@@ -211,7 +211,7 @@ pnpm dev:mp          # 小程序 esbuild --watch
 |---|---|
 | AppID / 服务 | `wxc0418392e9116a01` / `jupin` |
 | dev / prod 环境 | `dev-d9gwooc6u41c18bd0` / `prod-9gjwc01kcd98d6d1` |
-| dev 域名 | `https://jupin-219743-12-1258596499.sh.run.tcloudbase.com` |
+| dev 域名 | `https://jupin-357392-12-1258596499.sh.run.tcloudbase.com` |
 
 - **发布**：push 到 `dev` / `main` → **云托管控制台流水线**构建部署。
 - **GitHub Actions 只做检查、不部署**：`.github/workflows/` 里只有 [ci.yml](.github/workflows/ci.yml)（typecheck + test + check:docs）。

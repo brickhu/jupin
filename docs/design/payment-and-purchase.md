@@ -701,7 +701,7 @@ XPAY_ENV: target === 'dev' ? '1' : '0'
 推送 URL：
 
 ~~~
-dev ： https://jupin-219743-12-1258596499.sh.run.tcloudbase.com/api/pay/notify
+dev ： https://jupin-357392-12-1258596499.sh.run.tcloudbase.com/api/pay/notify
 prod： https://jupin-219740-12-1258596499.sh.run.tcloudbase.com/api/pay/notify
 ~~~
 

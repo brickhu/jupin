@@ -11,7 +11,7 @@
 | AppID | `wxc0418392e9116a01` |
 | 环境 | dev = `dev-d9gwooc6u41c18bd0` ／ prod = `prod-9gjwc01kcd98d6d1` |
 | 服务名 | **`jupin`**（`MP_CLOUD_SERVICE`；写错报 `-601031`） |
-| 公网域名(dev) | `https://jupin-219743-12-1258596499.sh.run.tcloudbase.com`（前缀跟服务名走；旧的 `jushuo-…` 已 404） |
+| 公网域名(dev) | `https://jupin-357392-12-1258596499.sh.run.tcloudbase.com`（前缀跟服务名走；旧的 `jushuo-…` 已 404） |
 | 数据库 | 云托管 MySQL，内网 `MYSQL_ADDRESS`（`10.x.x.x:3306`） |
 
 ## 2. 发布通道（先认清哪条路是活的）
@@ -163,7 +163,7 @@ pnpm db:info                                   # 0. 看清当前真实地址与�
 # 3. 改 .env.dev 的 MYSQL_ADDRESS / MYSQL_PASSWORD（deploy 会覆盖服务配置）
 pnpm db:info                                   # 校验 .env.dev 与真实地址一致
 pnpm deploy:dev                                # 4. AUTO_MIGRATE=true 容器启动自动建表
-curl https://jupin-219743-12-1258596499.sh.run.tcloudbase.com/health
+curl https://jupin-357392-12-1258596499.sh.run.tcloudbase.com/health
 ```
 
 ⚠️ 判断能否**直接销毁**：库里只有可重建的种子数据 → 可以；有真实成绩 / 支付记录 → ⛔ 必须先导出（DMC 导出 SQL → 销毁 → 重开 → 导入）。
