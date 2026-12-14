@@ -110,7 +110,12 @@ export async function shareQuoteCard(src: QuoteShareSource): Promise<void> {
     wx.hideLoading()
     /** ⚠️ 把服务端原因带出来：真机上"没生成"到底是 404 / 502 / 权限，一眼能分 */
     const raw = String((err as Error)?.message || '').trim()
-    const hint = /404|not found|不存在|接口/i.test(raw) ? '\n如果刚更新过功能，请先部署 dev 后端。' : ''
+    /**
+     * ⚠️ 路由还没上线时，网关回的是 text/plain 的 `404 Not Found` —— 客户端拿不到信封，
+     *    最终只会得到一句笼统的「请求失败」（见 api/client.ts 的 handleResponse）。
+     *    所以「请求失败」也要带上这条提示，否则真机上根本看不出是后端没部署。
+     */
+    const hint = /404|not found|不存在|接口|请求失败/i.test(raw) ? '\n如果刚更新过功能，请先部署 dev 后端。' : ''
     wx.showModal({
       title: '暂时不能生成',
       content: (raw || '生成金句卡失败，请稍后再试') + hint,

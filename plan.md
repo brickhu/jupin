@@ -46,6 +46,9 @@
   `drawQuoteCard`、通用导出 `canvas-card-export`、文件轮转 `share-card-files`、
   `GET /api/article/{id}/wxacode`；`typecheck / test（694 + 324 + 308）/ build / check:docs` 绿。
   **待真机验证**：转发一步进面板、出卡后系统面板的保存 / 朋友圈、以及 `USER_DATA_PATH` 兜底路径。
+  · **真机报「暂时不能生成」（2026-12-14）**：dev 云还是 16:37 的构建（早于路由提交 17:39），
+    `GET /api/article/<id>/wxacode` 回 text/plain 404；客户端拿不到信封 ⇒ 弹「请求失败」。
+    **不是卡片逻辑的问题**；已给「请求失败」也补上「请先部署 dev 后端」的提示。待部署后复验。
 - [ ] **B147** **分享改为直接调 wx.showShareImageMenu（不再自绘弹层）+ 语音默认不公开 + 真机出码排查**
   （用户 2026-12-09：①「wx.showShareImageMenu 如果是现成的就直接用，不用出弹层」；
   ②「开放默认不能公开！！！用户选择才公开」；③ 真机提示小程序码没生成）
