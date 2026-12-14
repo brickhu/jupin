@@ -27,6 +27,16 @@
 
 ## 在做
 
+- [ ] **B213** **换 Nightly 后 XR-FRAME 最小球体跑通；cookie 小样仍卡在多网格**
+  （用户 2026-12-15：切到 Nightly「好了」→ 继续试 XR-FRAME）
+  · Nightly 2.02.2612142 / 基础库 3.18.2、同一项目配置：`<xr-scene>` + 内置 sphere + ambient/directional +
+    camera 正常渲染；log `[xr-frame] scene ready` → `[xr-probe] ready`。Stable 同代码报 `PhysSystem` undefined。
+  · ui-kit 保留最小 `components/xr-probe` 小样（默认关，点开才 mount）；dist 只增 ~10.7KB，XR runtime 是基础库内置。
+  · cookie 近似：内置椭球主体能显示；20 颗巧克力豆 wx:for 只出 1 颗，改 ready 后 scene.createElement + 显式
+    Transform.setArray（坐标/缩放值已确认写入）仍只见 1 颗，未查清；所以还不做 XR-FRAME 效果/性能结论。
+  · 证据更新见 `docs/research/xr-frame-probe.md`；没有迁移生产场景。
+  **做完的标志**：Nightly 跑通最小球体、小样留 ui-kit、文档对照更新、typecheck/test/build 绿。
+
 - [ ] **B170** **金句分享卡：自绘分享菜单 + 首页 / 详情页共用一套函数**
   （用户 2026-12-14：① 截屏拦截不做了；② 点分享按钮弹两项「转发金句给好友 / 生成金句分享卡」；
   ③ 卡片参考战绩卡，但不含用户信息与分数，小程序码指向当前句；④ 两页共享同一套逻辑和函数）

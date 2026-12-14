@@ -143,6 +143,8 @@ function flowCase(key: string): FlowStep[] {
 
 Page({
   data: {
+    xrProbe: false,
+    cookieBg: COOKIE_BG,
     variants: VARIANTS,
     colors: COLORS,
     /** ⭐ uno.config 的全量颜色 token（日间 / 夜间两份值） */
@@ -193,6 +195,11 @@ Page({
   onPress(e: WechatMiniprogram.CustomEvent) {
     const ds = (e.detail as { dataset?: Record<string, unknown> })?.dataset ?? {}
     console.log('[ui-kit] press', ds)
+  },
+
+  /** 官方 XR-FRAME 小样开关（仅验证） */
+  onToggleXrProbe() {
+    this.setData({ xrProbe: !this.data.xrProbe })
   },
 
   /** ⭐ 打开演示弹窗 —— 五个按钮共用这一个方法，形态由 data-case 决定 */

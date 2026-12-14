@@ -1,0 +1,12 @@
+<!-- 官方 XR-FRAME 最小小样：一个内置球体 + 内置光照，用来验证当前工具/基础库能跑 -->
+<xr-scene render-system="alpha:true" bind:ready="onReady">
+  <xr-node>
+    <xr-mesh node-id="probe-sphere" position="0 0 0" scale="1 1 1" geometry="sphere" uniforms="u_baseColorFactor:0.96 0.60 0.30 1"></xr-mesh>
+    <xr-node node-id="probe-target" position="0 0 0"></xr-node>
+    <xr-camera id="probe-camera" node-id="probe-camera" position="0 0 3" clear-color="0 0 0 0" target="probe-target"></xr-camera>
+  </xr-node>
+  <xr-node node-id="probe-lights">
+    <xr-light type="ambient" color="1 1 1" intensity="1" />
+    <xr-light type="directional" rotation="40 170 0" color="1 1 1" intensity="3" />
+  </xr-node>
+</xr-scene>
