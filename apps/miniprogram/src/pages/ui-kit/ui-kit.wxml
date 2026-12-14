@@ -198,7 +198,7 @@
   <view class="card p-[24rpx] mb-lg">
     <view class="text-32rpx text-page-on/75 mb-xs">排名提示 · 夜场冲刺（待验收）</view>
     <view class="text-22rpx text-page-on/50 leading-[1.55]">
-      红黄蓝三车在同一弯道、同一透视机位里：左上冲出 → 从右侧沿透视冲回中央 → 一前一后交错竞速；纯色平涂、无灯无路肩，湿路面带单色水花，近大远小。夜赛蓝 #06111C + 暖白 #F7F4EA。
+      红黄蓝三车在同一弯道、同一透视机位里：左上冲出 → 从右侧沿透视冲回中央 → 一前一后交错竞速。透明 canvas，赛道是纯色平涂的圆润弯带，赛车改成和火焰 / 饼干同款的圆润平涂小车。夜赛蓝 #06111C + 暖白 #F7F4EA。
       <text class="block mt-xs">现在只在本页展示，还没有接进语音确认的业务流程。</text>
     </view>
     <view class="flex flex-wrap gap-sm mt-[24rpx]">
@@ -208,7 +208,7 @@
       <ui-button variant="outline" size="md" roundness="full" data-case="cookieRank" bind:press="onOpenFlow">饼干 → 排名（主题过渡）</ui-button>
     </view>
     <view class="text-22rpx text-page-on/50 mt-[24rpx] leading-[1.55]">
-      场景：弯道里蓝车先出、黄车其次、红车最后；0.70s 起从右侧沿同一条弯道冲回左上、停在中央。按钮等 2.6s 的整段动画播完才淡入；落定后仍继续交错并行。赛车细节已简化成主色 + 深色块，不用渐变和高光。
+      场景：弯道里蓝车先出、黄车其次、红车最后；0.70s 起从右侧沿同一条弯道冲回左上、停在中央。按钮等 2.6s 的整段动画播完才淡入；落定后仍继续交错并行。没有灯 / 红白路肩 / 渐变高光，车只留圆角主色车身 + 深色玻璃 / 大圆轮。
     </view>
   </view>
 

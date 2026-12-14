@@ -46,10 +46,19 @@ describe('rank 场景注册与视觉主题', () => {
     expect(RANK_CARS.map((c) => c.baseS)).toEqual([0.54, 0.58, 0.62])
   })
 
-  it('夜赛深蓝 #06111C + 暖白；全部单色平涂：无渐变、无灯、无红白路肩、无看台 / 杂物', () => {
+  it('画布透明、单色平涂的玩具画风：无渐变、无灯、无路肩 / 护栏、无写实背景', () => {
     expect(RANK_BG).toBe('#06111C')
     expect(RANK_FG).toBe('#F7F4EA')
-    /** 第四轮的减法：不要渐变 / 高光，连背景的天空和路面也是纯色 */
+    /** 第五轮：canvas 不再铺整块背景（透明），底色只有 theme 给 */
+    expect(SRC).not.toContain('paintNight')
+    expect(SRC).not.toContain('drawCornerBackdrop')
+    expect(SRC).not.toContain('fillRect(0, 0, 100, 100)')
+    expect(SRC).toContain('drawCornerTrack')
+    /** 赛道是圆润的平涂弯带（粗描边 + 圆头虚线），不是写实沥青路 */
+    expect(SRC).toContain('roundedRectPath')
+    expect(SRC).toContain("ctx.lineJoin = 'round'")
+    expect(SRC).toContain("ctx.lineCap = 'round'")
+    /** 不要渐变 / 高光、不要灯 / 路肩 / 护栏 */
     expect(SRC).not.toContain('createLinearGradient')
     expect(SRC).not.toContain('createRadialGradient')
     expect(SRC).not.toContain('rgba(')
@@ -60,8 +69,6 @@ describe('rank 场景注册与视觉主题', () => {
     expect(SRC).not.toContain('spec.light')
     expect(SRC).not.toContain('spec.deep')
     expect(SRC).not.toContain('#8E3432')
-    expect(SRC).toContain('drawCornerBackdrop')
-    expect(SRC).toContain('drawCornerTrack')
     /** 第二镜沿用同一透视：没有切到平直侧拍的背景、没有甩镜 / clip 过渡 */
     expect(SRC).not.toContain('drawStraightBackdrop')
     expect(SRC).not.toContain('drawWhipSeam')

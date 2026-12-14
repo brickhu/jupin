@@ -1,7 +1,7 @@
 /**
  * ⭐ 排名提示（Canvas 场景 `rank`）——「夜场冲刺」。
  *
- * 全片只有一个机位：赛道一角的弯道透视（用户 2026-12-14 第三轮反馈）。
+ * 全片只有一个机位：赛道一角的弯道透视。
  *   0.00–0.57s  红黄蓝三车从左上沿弯道冲向右下，由小到大、从右侧出画
  *   0.57–0.70s  空镜留一拍（不切镜头）
  *   0.70–1.30s  三车从右侧沿同一条弯道冲向左上，停在画面中央（车头朝左上）
@@ -9,11 +9,11 @@
  *                大小随所在 s 的透视而变化，停格是同一视角的侧面竞速
  *
  * 坐标系是 100×100 的逻辑方格（真实画布按短边等比放大并居中）：
- *   · 弯道 = 三次贝塞尔中心线 + 倒数透视缩放（0.48 → 1.5）；两条车道线与上沿细边线同一条透视带
- *   · 全部单色平涂：纯色夜空 + 纯色路面 + 两条细线；**没有灯 / 路肩 / 护栏 / 渐变 / 高光**
- *   · 赛车只用一种主色 + 深色玻璃 / 轮胎，去掉腰线、侧进气口、头尾灯、反光条等细节
+ *   · 弯道 = 三次贝塞尔中心线 + 倒数透视缩放（0.48 → 1.5）；只有一条风格化的弯带
+ *   · **canvas 背景透明**：不铺夜空、不铺整块路面底；Theme（RANK_BG）只作 flow-modal 底色
+ *   · 全部单色平涂：弯带一整块色 + 粗描边 + 两排圆头虚线；无灯 / 路肩 / 护栏 / 渐变 / 高光
+ *   · 玩具小车式赛车：圆角车身 + 圆顶座舱 + 小尾翼 + 大圆轮；一个主色 + 深色玻璃 / 轮胎
  *   · 水花是轮迹上的单色半透明固定粒子 + 弧线 + 拖影，随车一起旋转 / 透视缩放
- *   · 场景自己画整块夜景（含天空 / 路面）；RANK_BG / RANK_FG 与 flow-modal theme 同源
  *
  * 本文件不碰任何 `wx.*` / 组件 API，因此同一份绘制函数能在 vitest 和浏览器里逐帧验收。
  */
@@ -298,19 +298,20 @@ function fillEllipse(ctx: Ctx, cx: number, cy: number, rx: number, ry: number): 
   ctx.restore()
 }
 
-/** 纯色夜空：只有一块干净的深蓝，不铺渐变、不撒光点 */
-function paintNight(ctx: Ctx, fade: number): void {
-  ctx.save()
-  ctx.globalAlpha = fade
-  ctx.fillStyle = RANK_BG
-  ctx.fillRect(0, 0, 100, 100)
-  ctx.restore()
-}
-
-/** 弯道背景：一块纯色夜空 + 一条纯色透视路面（没有灯 / 路肩 / 护栏 / 渐变） */
-function drawCornerBackdrop(ctx: Ctx, fade: number): void {
-  paintNight(ctx, fade)
-  drawCornerTrack(ctx, fade)
+/** 圆角矩形路径（更圆润的玩具车画风；不依赖 ctx.roundRect） */
+function roundedRectPath(ctx: Ctx, x: number, y: number, w: number, h: number, r: number): void {
+  const rr = Math.min(r, w / 2, h / 2)
+  ctx.beginPath()
+  ctx.moveTo(x + rr, y)
+  ctx.lineTo(x + w - rr, y)
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rr)
+  ctx.lineTo(x + w, y + h - rr)
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h)
+  ctx.lineTo(x + rr, y + h)
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rr)
+  ctx.lineTo(x, y + rr)
+  ctx.quadraticCurveTo(x, y, x + rr, y)
+  ctx.closePath()
 }
 
 /** 把弯道逻辑坐标（s 沿弯道, lateral 横向 × 透视缩放）投影到 100×100 画面 */
@@ -320,14 +321,16 @@ function cornerEdgePoint(s: number, lateral: number): [number, number] {
 }
 
 /**
- * 唯一的路面：一条从左远到右下近的透视带。
- * 只有三种平涂元素：路面一整块色、两条连续车道细线、上沿一条细边线。
+ * ⭐ 不画背景布：canvas 透明，只有一条风格化的弯道「飘带」——
+ * 一整块平涂色 + 一圈粗描边 + 两排圆头虚线，像贴纸 / 图标，不像写实沥青路。
+ * 底色由 flow-modal 的 theme（或 ui-kit 预览的容器）给。
  */
 function drawCornerTrack(ctx: Ctx, fade: number): void {
   const N = 32
   ctx.save()
   ctx.globalAlpha = fade
 
+  /** 弯带：远窄近宽的闭合物，纯色 + 一圈平涂描边 */
   ctx.beginPath()
   for (let i = 0; i <= N; i++) {
     const [x, y] = cornerEdgePoint(i / N, CORNER_HALF_WIDTH)
@@ -339,33 +342,29 @@ function drawCornerTrack(ctx: Ctx, fade: number): void {
     ctx.lineTo(x, y)
   }
   ctx.closePath()
-  ctx.fillStyle = '#0F2634'
+  ctx.fillStyle = '#1B3B4F'
   ctx.fill()
-
-  /** 两条连续的车道分隔线：同色、无渐变，近处自然随透视变宽 */
-  ctx.strokeStyle = '#23455A'
-  ctx.lineCap = 'round'
-  for (const lateral of [-4.25, 4.25]) {
-    ctx.lineWidth = 0.34
-    ctx.beginPath()
-    for (let i = 0; i <= N; i++) {
-      const [x, y] = cornerEdgePoint(i / N, lateral)
-      if (i === 0) ctx.moveTo(x, y)
-      else ctx.lineTo(x, y)
-    }
-    ctx.stroke()
-  }
-
-  /** 上沿一条细边线：把路面和夜空分开，没有红白块也没有护栏立柱 */
-  ctx.strokeStyle = '#31566C'
-  ctx.lineWidth = 0.4
-  ctx.beginPath()
-  for (let i = 0; i <= N; i++) {
-    const [x, y] = cornerEdgePoint(i / N, CORNER_HALF_WIDTH)
-    if (i === 0) ctx.moveTo(x, y)
-    else ctx.lineTo(x, y)
-  }
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = 0.62
+  ctx.strokeStyle = '#5A8BA5'
   ctx.stroke()
+
+  /** 两排圆头虚线：同一个浅蓝，像手绘的赛道引导线（没有连续沥青标线） */
+  ctx.lineCap = 'round'
+  ctx.strokeStyle = '#76A9C2'
+  ctx.lineWidth = 0.7
+  for (const lateral of [-4.25, 4.25]) {
+    for (let j = 0; j < 9; j++) {
+      const a = 0.055 + j * 0.1
+      const b = Math.min(0.99, a + 0.045)
+      const [ax, ay] = cornerEdgePoint(a, lateral)
+      const [bx, by] = cornerEdgePoint(b, lateral)
+      ctx.beginPath()
+      ctx.moveTo(ax, ay)
+      ctx.lineTo(bx, by)
+      ctx.stroke()
+    }
+  }
   ctx.restore()
 }
 
@@ -484,57 +483,44 @@ function drawSpray(ctx: Ctx, f: RankFrame, t: number, fade: number): void {
 }
 
 /**
- * 一辆极度简化的平涂赛车（局部坐标：车头朝 +x）：
- *   · 车身 / 尾翼只用该车唯一的主色
- *   · 座舱玻璃是统一的深色一块；没有高光、腰线、进气口、灯、渐变
- *   · 两个深色轮胎 + 同主色的小轮毂圆 + 一根深色轮辐（转动用）
+ * ⭐ 玩具小车式的平涂赛车（局部坐标：车头朝 +x）——
+ * 和火焰 / 饼干同一个画法：圆润轮廓、大色块、一个深色件，不做写实比例和高光。
+ *   · 车身 / 尾翼：该车唯一的主色（圆角车身 + 圆顶座舱 + 小尾翼）
+ *   · 座舱玻璃：统一深色；没有高光、腰线、进气口、灯、渐变
+ *   · 轮胎：深色大圆 + 同主色小轮毂 + 一根转动的深色轮辐
  */
 function drawCarBody(ctx: Ctx, f: RankFrame, fade: number): void {
   const { spec, spin } = f
   ctx.save()
   ctx.globalAlpha = fade
-
-  /** 尾翼：同主色的两块支撑 + 一块斜翼，不再画受光面 / 多层明暗 */
   ctx.fillStyle = spec.main
-  ctx.fillRect(-17.7, -7.1, 1.15, 5.0)
-  ctx.fillRect(-11.8, -7.3, 1.05, 4.4)
-  ctx.beginPath()
-  ctx.moveTo(-22, -8.85)
-  ctx.lineTo(-9.5, -9.55)
-  ctx.lineTo(-8.7, -8.45)
-  ctx.lineTo(-21.3, -7.05)
-  ctx.closePath()
-  ctx.fill()
-  ctx.fillRect(-22.4, -9.35, 1.1, 3.4)
-  ctx.fillRect(-10.1, -10.0, 1.05, 3.05)
 
-  /** 车身主轮廓：整块主色，不叠阴面 / 亮带 / 侧进气口 / 灯 */
+  /** 圆润小尾翼：两根短支撑 + 一块圆头翼板（全是主色） */
+  roundedRectPath(ctx, -20.0, -6.6, 2.1, 4.7, 1.0)
+  ctx.fill()
+  roundedRectPath(ctx, -15.1, -6.6, 2.1, 4.3, 1.0)
+  ctx.fill()
+  roundedRectPath(ctx, -24.0, -9.2, 12.4, 3.1, 1.5)
+  ctx.fill()
+
+  /** 车辆主体：一条胖胖的圆角胶囊（车头 / 车尾都圆，不再有写实的长鼻和棱线） */
+  roundedRectPath(ctx, -21.5, -2.4, 43.2, 8.0, 3.8)
+  ctx.fill()
+
+  /** 圆顶座舱：叠在车身上、同主色，合成一个玩具车轮廓 */
   ctx.beginPath()
-  ctx.moveTo(-21.6, 1.2)
-  ctx.bezierCurveTo(-19.5, -0.8, -15.0, -1.7, -10.2, -2.1)
-  ctx.bezierCurveTo(-7.0, -2.5, -5.6, -5.5, -2.4, -6.2)
-  ctx.bezierCurveTo(0.8, -6.8, 4.6, -5.9, 6.4, -3.0)
-  ctx.bezierCurveTo(8.4, -2.2, 12.0, -2.0, 15.0, -1.4)
-  ctx.bezierCurveTo(19.0, -0.8, 21.8, 0.4, 23.2, 1.7)
-  ctx.lineTo(22.1, 3.2)
-  ctx.bezierCurveTo(18.4, 4.0, 14.0, 4.4, 9.8, 4.6)
-  ctx.lineTo(-12.4, 4.6)
-  ctx.bezierCurveTo(-16.6, 4.5, -19.8, 3.4, -21.6, 1.2)
+  ctx.moveTo(-8.0, -2.2)
+  ctx.bezierCurveTo(-7.4, -7.0, -3.5, -9.0, 1.4, -8.8)
+  ctx.bezierCurveTo(6.1, -8.6, 9.1, -5.8, 10.8, -2.2)
   ctx.closePath()
   ctx.fill()
 
-  /** 座舱玻璃：统一深色一块（没有反光条） */
+  /** 一块圆角深色车窗（没有反光条 / 高光） */
   ctx.fillStyle = CAR_GLASS
-  ctx.beginPath()
-  ctx.moveTo(-4.9, -4.85)
-  ctx.bezierCurveTo(-4.2, -6.1, -1.0, -6.45, 1.35, -6.05)
-  ctx.bezierCurveTo(3.2, -5.75, 4.5, -4.25, 5.25, -2.95)
-  ctx.lineTo(0.2, -2.85)
-  ctx.bezierCurveTo(-2.0, -2.95, -3.8, -3.75, -4.9, -4.85)
-  ctx.closePath()
+  roundedRectPath(ctx, -2.8, -6.9, 9.2, 4.3, 2.0)
   ctx.fill()
 
-  /** 轮胎 = 深色圆；轮毂 = 同车主色的小圆 + 一根深色轮辐 + 中心点 */
+  /** 大圆轮：深色轮胎 + 同车主色轮毂 + 一根简单轮辐（表示转动） */
   for (const wx of [-13, 13]) {
     ctx.fillStyle = CAR_TIRE
     ctx.beginPath()
@@ -565,10 +551,8 @@ function drawCarBody(ctx: Ctx, f: RankFrame, fade: number): void {
  * 0–0.57s 红黄蓝从左上沿弯道冲向右下、由小到大；
  * 0.70–1.30s 从右侧沿同一条弯道倒序冲向左上/画面中央（车头朝左上）；
  * 1.30–2.60s 在中央沿 s 往返交错并行（同一透视带）。
- * 背景只有纯色夜空、纯色弯道路面、两条细车道线和上沿一条细边线。
- *
- * 场景自己画完整夜景（底色 / 天空 / 路面），theme 只是这幕夜的取色来源；
- * flow-modal 的 420ms 主题过渡仍负责画布之外的底色与字色。
+ * 画布**不铺底色**：只有一条纯色的风格化弯带（带粗描边和两排圆头虚线）与三辆车；
+ * 底色由 flow-modal 的 theme 给，所以画布背景透明、420ms 主题过渡仍然成立。
  */
 export function drawRank(
   ctx: Ctx,
@@ -587,7 +571,8 @@ export function drawRank(
   ctx.translate((w - 100 * u) / 2, (h - 100 * u) / 2)
   ctx.scale(u, u)
 
-  drawCornerBackdrop(ctx, fade)
+  /** ⚠️ 不画整块背景：canvas 保持透明，底色来自 {theme.bg}（ui-kit 预览由容器衬底） */
+  drawCornerTrack(ctx, fade)
   for (const f of rankFramesAt(time)) {
     if (f.visible) drawRacer(ctx, f, time, fade)
   }
