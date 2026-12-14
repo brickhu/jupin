@@ -27,18 +27,6 @@
 
 ## 在做
 
-- [ ] **B197** **排名提示奖杯接入 WebGL 3D（flow-modal 的排名 step）**
-  （用户 2026-12-15：在 WebGL 3D 原型上继续调形，然后直接接进 flow-modal 的排名 step）
-  · 新增 `trophy3d-stage`（WebGL + vendored Three.js r162）：用完销毁上下文，`run` 启停 rAF，
-    `exit` 用 CSS 240ms 淡出缩放，0ms 播 `/assets/trophy.wav`；静态预览画 0.7s 落定帧。
-  · `flow-modal` 按场景名分流：`trophy` 走 3D 舞台，其余仍是 `canvas-stage`；ui-kit 奖杯静态预览也改走 3D。
-  · 模型：车削杯身 / 颈圈 / 底座、Torus 双耳、圆角厚倒角五角星；参考图视角（前下方约 9°）、
-    杯颈加高、底座压矮、星和底座边角软化；六颗星闪烁 + 地面柔边投影。
-  · 动画：0–0.55s 从中心 backOut 放大；之后绕 Y 轴自转（1.05 rad/s，0.35s 内加速），不上下晃动。
-  · 实测开发者工具 `Canvas#getContext` 只认 `webgl`（不认 `webgl2`），因此锁 Three r162；
-    vendor 源码不复制进 dist（只留许可证）；模型 bundle 约 507KB，主包 1325KB（限额 2MB）。
-  **做完的标志**：devtools 的 ui-kit 排名弹层能看到 3D 奖杯、星、投影并自转；typecheck / test / build / check:docs 绿。
-
 - [ ] **B170** **金句分享卡：自绘分享菜单 + 首页 / 详情页共用一套函数**
   （用户 2026-12-14：① 截屏拦截不做了；② 点分享按钮弹两项「转发金句给好友 / 生成金句分享卡」；
   ③ 卡片参考战绩卡，但不含用户信息与分数，小程序码指向当前句；④ 两页共享同一套逻辑和函数）
@@ -1821,6 +1809,18 @@
     清掉旧 rAF、`start(false)` 重新拉起，**不重播已经响过的音效**；每帧刷新 lastFrameAt
   · 看门狗只在 running+run 时工作；stop / 首次正常帧都会让它不再触发
   **做完的标志**：真实提测的 cookie→trophy 两步画布正常；typecheck / test / build / check:docs 绿。
+
+- [x] **B197** **排名提示奖杯接入 WebGL 3D（flow-modal 的排名 step）**
+  （用户 2026-12-15：在 WebGL 3D 原型上继续调形，然后直接接进 flow-modal 的排名 step）
+  · 新增 `trophy3d-stage`（WebGL + vendored Three.js r162）：用完销毁上下文，`run` 启停 rAF，
+    `exit` 用 CSS 240ms 淡出缩放，0ms 播 `/assets/trophy.wav`；静态预览画 0.7s 落定帧。
+  · `flow-modal` 按场景名分流：`trophy` 走 3D 舞台，其余仍是 `canvas-stage`；ui-kit 奖杯静态预览也改走 3D。
+  · 模型：车削杯身 / 颈圈 / 底座、Torus 双耳、圆角厚倒角五角星；参考图视角（前下方约 9°）、
+    杯颈加高、底座压矮、星和底座边角软化；六颗星闪烁 + 地面柔边投影。
+  · 动画：0–0.55s 从中心 backOut 放大；之后绕 Y 轴自转（1.05 rad/s，0.35s 内加速），不上下晃动。
+  · 实测开发者工具 `Canvas#getContext` 只认 `webgl`（不认 `webgl2`），因此锁 Three r162；
+    vendor 源码不复制进 dist（只留许可证）；模型 bundle 约 507KB，主包 1325KB（限额 2MB）。
+  **做完的标志**：devtools 的 ui-kit 排名弹层能看到 3D 奖杯、星、投影并自转；typecheck / test / build / check:docs 绿。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
