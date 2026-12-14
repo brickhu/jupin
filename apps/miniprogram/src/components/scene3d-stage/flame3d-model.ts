@@ -153,29 +153,6 @@ export function createFlame3DScene(canvas: any, gl: any, width: number, height: 
     for (const mesh of built.meshes) (mesh.material as THREE.MeshBasicMaterial).opacity = built.specs.alpha * alpha
   }
 
-  /** 背景暖光：一块加色混合的径向光晕，亮度按多个不同频率轻微闪动（火光） */
-  const haloMat = new THREE.ShaderMaterial({
-    transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { uTime: { value: 0 }, uGain: { value: 0 }, uSize: { value: 1.08 } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `
-      varying vec2 vUv; uniform float uTime; uniform float uGain; uniform float uSize;
-      void main(){
-        vec2 p = (vUv - 0.5) * 2.0;
-        float d = length(p);
-        float flick = 0.78 + 0.13 * sin(6.2831853 * 0.83 * uTime) + 0.07 * sin(6.2831853 * 2.17 * uTime + 1.3) + 0.04 * sin(6.2831853 * 4.9 * uTime);
-        float g = smoothstep(uSize, 0.05, d);
-        float a = g * uGain * (0.22 + 0.13 * flick);
-        gl_FragColor = vec4(1.0, 0.63, 0.25, a);
-      }`,
-  })
-  const halo = new THREE.Mesh(new THREE.PlaneGeometry(width * 1.15, height * 1.15), haloMat)
-  halo.position.z = -2
-  halo.renderOrder = -10
-  halo.frustumCulled = false
-  disposeList.push(haloMat, halo.geometry)
-  scene.add(halo)
-
   /** 上升火星：18 颗确定性循环粒子（无状态池，和旧 2D 版同一套轨迹公式） */
   const emberGeo = new THREE.CircleGeometry(1, 8)
   disposeList.push(emberGeo)
@@ -199,7 +176,6 @@ export function createFlame3DScene(canvas: any, gl: any, width: number, height: 
     /** 内芯先亮，外焰 300ms 后展开到 1060ms 完全落定；单调不超调，所以外焰 bbox 从不超过 65% */
     const innerScale = t <= 0 ? 0 : smoothstep(0, 0.32, t)
     const outerScale = t <= 0.3 ? 0 : smoothstep(0.3, 1.06, t)
-    const settled = t >= 1.06
     const flickX = 1 + 0.028 * Math.sin(2 * Math.PI * 0.9 * t) + 0.016 * Math.sin(2 * Math.PI * 2.3 * t + 1)
 
     if (outerScale > 0) {
@@ -216,9 +192,6 @@ export function createFlame3DScene(canvas: any, gl: any, width: number, height: 
       deform(highlight, t, innerScale, innerScale, 0.62 + 0.16 * Math.sin(2 * Math.PI * 1.7 * t))
       for (const mesh of highlight.meshes) mesh.visible = true
     } else for (const mesh of highlight.meshes) mesh.visible = false
-
-    haloMat.uniforms.uTime.value = t
-    haloMat.uniforms.uGain.value = smoothstep(0, 0.45, t) * (settled ? 1 : 0.6)
 
     for (const { mesh, mat, i } of embers) {
       if (t < 0.36) { mesh.visible = false; continue }

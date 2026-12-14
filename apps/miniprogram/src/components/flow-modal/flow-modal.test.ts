@@ -213,11 +213,12 @@ describe('flow-modal 组件源码守门', () => {
     expect(WXML).toContain('top-[50vh]')
   })
 
-  it('⭐ flame 的整屏背景有火光闪烁层（仅 flame step，不挡操作）', () => {
+  it('⭐ flame 的小范围暖光：CSS blur 打散边缘，两层不同节奏闪烁；不再有整屏径向大圆盘', () => {
     const wxss = readFileSync(fileURLToPath(new URL('../../app.wxss', import.meta.url)), 'utf-8')
-    expect(WXML).toContain("current.scene === 'flame'")
     expect(WXML).toContain('flame-ambient-a')
-    expect(WXML).toContain('flame-ambient-b')
+    expect(WXML).toContain('blur-[70rpx]')
+    expect(WXML).toContain('blur-[50rpx]')
+    expect(WXML).toContain('w-[88vw] h-[102vw]')
     expect(wxss).toContain('@keyframes fire-flicker-a')
     expect(wxss).toContain('.flame-ambient-a { animation:')
   })

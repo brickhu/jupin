@@ -496,8 +496,10 @@
 - 连战火焰场景「flame」2026-12-15 改 WebGL 3D：透明画布只画火焰（三层 fire.svg 轮廓 + 竖向暖色渐变 +
   逐帧顶点摆动 + 加色暖光晕 + 上升火星），**主题外焰高度 = canvas 65%**、bbox 居中；
   内芯 0–0.32s 先亮，外焰 0.3–1.06s 单调展开（不超调，高度一直 ≤65%），之后持续燃烧；1060ms 确认按钮 / 0ms 火柴音效不变。
-  同屏的整屏背景另有 `.flame-ambient-a` / `.flame-ambient-b` 两层暖光径向渐变，用 2.1s / 1.35s 的不同节奏闪烁
-  （仅 flame step，退出 240ms 淡出，pointer-events-none 不挡操作）——背景有一点火光闪烁。
+  火光改由 flow-modal 在 flame step 叠一层 `w-[88vw] h-[102vw]` 小暖光斑：两层径向渐变 +
+  CSS `blur-[70rpx]` / `blur-[50rpx]` 把边界打散（不再用 rounded-full 裁切，也没有 150vw 大圆盘），
+  两层 opacity 用 2.1s / 1.35s 的不同节奏闪烁（.48–.96），exiting 240ms 淡出、pointer-events-none 不挡操作。
+  背景仍是原主题蓝。WebGL 内不再画 radial 光晕。
 - 离场（trophy / cookie 两个 3D step 统一，2026-12-15 定）：点击确认后，当前 3D 画面（含星 / 点 / 投影）
   在 240ms 内平滑缩到中心消失；**缩完以后** `flow-modal` 才切下一步并过渡主题背景（420ms）。
 - 确认按钮与 canvas 真正开播对齐（2026-12-15）：阶段从 `showStep` 起只做兜底定时；收到舞台的

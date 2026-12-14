@@ -94,21 +94,31 @@ pan-gesture-handler, vertical-drag-gesture-handler {
 .spinner-image { animation: spinner-spin 0.9s linear infinite; }
 
 
-/* ⭐ 连战 flame step 的整屏火光：两层不同节奏的 opacity 闪动（flow-modal 里的 .flame-ambient-*） */
+
+/* ⭐ 连战 flame step 的小范围火光：渐变的边缘由 CSS blur 打散；两层用不同节奏的 opacity 闪动 */
 @keyframes fire-flicker-a {
-  0%, 100% { opacity: 0.55; }
-  16% { opacity: 0.86; }
-  32% { opacity: 0.62; }
-  48% { opacity: 0.96; }
-  64% { opacity: 0.66; }
-  80% { opacity: 0.88; }
+  0%, 100% { opacity: 0.68; }
+  8% { opacity: 0.9; }
+  15% { opacity: 0.7; }
+  26% { opacity: 0.95; }
+  33% { opacity: 0.64; }
+  44% { opacity: 0.86; }
+  55% { opacity: 0.69; }
+  63% { opacity: 0.96; }
+  74% { opacity: 0.72; }
+  84% { opacity: 0.9; }
+  92% { opacity: 0.66; }
 }
 @keyframes fire-flicker-b {
-  0%, 100% { opacity: 0.42; }
-  22% { opacity: 0.7; }
-  45% { opacity: 0.5; }
-  63% { opacity: 0.88; }
-  79% { opacity: 0.58; }
+  0%, 100% { opacity: 0.5; }
+  12% { opacity: 0.78; }
+  22% { opacity: 0.56; }
+  31% { opacity: 0.9; }
+  44% { opacity: 0.62; }
+  53% { opacity: 0.8; }
+  66% { opacity: 0.48; }
+  76% { opacity: 0.86; }
+  88% { opacity: 0.56; }
 }
 .flame-ambient-a { animation: fire-flicker-a 2.1s ease-in-out infinite; }
 .flame-ambient-b { animation: fire-flicker-b 1.35s ease-in-out infinite; }

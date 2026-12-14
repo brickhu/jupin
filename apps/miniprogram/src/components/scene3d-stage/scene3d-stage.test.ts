@@ -120,13 +120,12 @@ describe('scene3d-stage · flow-modal 的 WebGL 3D 舞台', () => {
     expect(TS).toContain("name === 'flame'")
   })
 
-  it('⭐ flame 也是 WebGL：三层轮廓 / 流体摆动 / 暖光晕 + 外焰高 65%', () => {
+  it('⭐ flame 也是 WebGL：三层轮廓 / 流体摆动 + 外焰高 65%', () => {
     expect(FLAME_MODEL).toContain('FLAME3D_HEIGHT_RATIO = 0.65')
     expect(FLAME_MODEL).toContain('new THREE.WebGLRenderer')
     expect(FLAME_MODEL).toContain('new THREE.ShapeGeometry')
-    expect(FLAME_MODEL).toContain('ShaderMaterial')
+    expect(FLAME_MODEL).toContain('MeshBasicMaterial')
     expect(FLAME_MODEL).toContain('wobbleX')
-    expect(FLAME_MODEL).toContain('uTime')
     expect(FLAME_MODEL).toContain('camera.zoom = 1 - exit')
     expect(FLAME_MODEL).toContain('height * FLAME3D_HEIGHT_RATIO')
   })

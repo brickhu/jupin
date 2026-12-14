@@ -33,10 +33,10 @@
       mode="aspectFill"
     />
 
-    <!-- 火光氛围（仅 flame step）：两层径向暖光按不同节奏闪烁；在标题 / 火焰之下，不挡操作 -->
-    <view wx:if="{{show && current.scene === 'flame'}}" class="absolute left-1/2 top-[25vh] -translate-x-1/2 -translate-y-1/2 w-[150vw] h-[150vw] rounded-full pointer-events-none transition-opacity duration-[240ms] {{exiting ? 'opacity-0' : ''}}">
-      <view class="absolute left-0 top-0 w-full h-full rounded-full flame-ambient-a bg-[radial-gradient(closest-side,rgba(255,178,76,0.30),rgba(255,142,38,0.10)_44%,transparent_74%)]"></view>
-      <view class="absolute left-[15%] top-[12%] w-[70%] h-[70%] rounded-full flame-ambient-b bg-[radial-gradient(closest-side,rgba(255,220,142,0.25),transparent_72%)]"></view>
+    <!-- 火光氛围（仅 flame step）：小一圈的暖色光斑 + 全屏 wash；CSS blur 把边缘彻底打散 -->
+    <view wx:if="{{show && current.scene === 'flame'}}" class="absolute left-1/2 top-[25vh] -translate-x-1/2 -translate-y-1/2 w-[88vw] h-[102vw] pointer-events-none transition-opacity duration-[240ms] {{exiting ? 'opacity-0' : ''}}">
+      <view class="absolute left-0 top-0 w-full h-full blur-[70rpx] flame-ambient-a bg-[radial-gradient(closest-side,rgba(255,148,50,0.34)_0%,rgba(255,136,38,0.20)_32%,rgba(255,128,32,0.08)_58%,rgba(255,128,32,0)_86%)]"></view>
+      <view class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[64%] h-[64%] blur-[50rpx] flame-ambient-b bg-[radial-gradient(closest-side,rgba(255,206,108,0.28)_0%,rgba(255,176,72,0.10)_45%,rgba(255,176,72,0)_88%)]"></view>
     </view>
 
     <!-- 左上：本次流程 + 当前步 / 总步数（⭐ 必须在 100vw canvas 之上） -->

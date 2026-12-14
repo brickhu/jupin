@@ -188,7 +188,7 @@
     <view class="text-22rpx text-page-on/50 mt-[24rpx]">
       连战整屏 #4177C9 白字、饼干整屏 #59D4B5 黑字 —— 这就是 s1→s2 的主题过渡。
       图区的 trophy / cookie / flame 都是 WebGL 3D（scene3d-stage）；2D canvas-stage 只保留备用 / 静态对照。
-      火焰高 = canvas 65%，暖色渐变 + 摆动 + 火星 + 暖光晕；背景 .flame-ambient-a/b 两层火光闪烁。
+      火焰高 = canvas 65%，暖色渐变 + 摆动 + 火星；周围一小圈暖光斑用 CSS blur 打散边缘，两层 opacity 不同节奏闪烁。
     </view>
   </view>
 
