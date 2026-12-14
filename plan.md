@@ -27,19 +27,6 @@
 
 ## 在做
 
-- [ ] **B193** **排名提示收尾：紫色底 + 奖杯出现音效 + 删除跑车 canvas / 旧演示**
-  （用户 2026-12-15：底色换成紫色，配一个奖杯出现的音效，接入到提测流程，删除原来的跑车 canvas）
-  · `TROPHY_BG` 从 `#4A1017` 深红换成 `#2B142C` 深紫（暖白字不变）；
-    B179 的语音提测确认流程现在用 `rankFlowStep` → `trophy` 场景（确认响应里的 rank / 人数）
-  · 新增包内音效 `assets/trophy.wav`（1.12s，上行四音铃 + 高频闪烁，自合成）；
-    `trophy` 场景 `sounds: [{ at: 0, src: '/assets/trophy.wav' }]`，`CUE_VOLUME` 0.55，
-    加入 `warmCues()` 预热名单
-  · 删除 `rank-draw.ts` + `rank-draw.test.ts`，从 scenes 注册表移除 `rank`；
-    `flow-modal-steps` 只留 `rankFlowStep`（trophy 场景 / 深紫 theme），删除 `trophyFlowStep` 重复
-  · ui-kit 删掉夜场赛车的卡片、按钮与静态预览；奖杯卡片改为「排名提示 · 奖杯（已接入语音提测）」，
-    新增 `trophyLast` / `cookieTrophy` 演示 case
-  **做完的标志**：ui-kit / 语音确认都能打开紫色主题奖杯排名提示并响出现音效；`scene="rank"` 不存在；
-  typecheck / test / build / check:docs 绿。
 - [ ] **B170** **金句分享卡：自绘分享菜单 + 首页 / 详情页共用一套函数**
   （用户 2026-12-14：① 截屏拦截不做了；② 点分享按钮弹两项「转发金句给好友 / 生成金句分享卡」；
   ③ 卡片参考战绩卡，但不含用户信息与分数，小程序码指向当前句；④ 两页共享同一套逻辑和函数）
@@ -1782,6 +1769,20 @@
     跟着下移 0.45×bob、rx +8%、ry +12%、alpha +18%；飘高时相反
   · 仍只在 ui-kit 的 trophy 候选场景，原 rank / 业务流程不动
   **做完的标志**：深红底上奖杯+星星整体 0.8；底部黑色软边椭圆在奖杯下方且随飘动变化；
+  typecheck / test / build / check:docs 绿。
+
+- [x] **B193** **排名提示收尾：紫色底 + 奖杯出现音效 + 删除跑车 canvas / 旧演示**
+  （用户 2026-12-15：底色换成紫色，配一个奖杯出现的音效，接入到提测流程，删除原来的跑车 canvas）
+  · `TROPHY_BG` 从 `#4A1017` 深红换成 `#2B142C` 深紫（暖白字不变）；
+    B179 的语音提测确认流程现在用 `rankFlowStep` → `trophy` 场景（确认响应里的 rank / 人数）
+  · 新增包内音效 `assets/trophy.wav`（1.12s，上行四音铃 + 高频闪烁，自合成）；
+    `trophy` 场景 `sounds: [{ at: 0, src: '/assets/trophy.wav' }]`，`CUE_VOLUME` 0.55，
+    加入 `warmCues()` 预热名单
+  · 删除 `rank-draw.ts` + `rank-draw.test.ts`，从 scenes 注册表移除 `rank`；
+    `flow-modal-steps` 只留 `rankFlowStep`（trophy 场景 / 深紫 theme），删除 `trophyFlowStep` 重复
+  · ui-kit 删掉夜场赛车的卡片、按钮与静态预览；奖杯卡片改为「排名提示 · 奖杯（已接入语音提测）」，
+    新增 `trophyLast` / `cookieTrophy` 演示 case
+  **做完的标志**：ui-kit / 语音确认都能打开紫色主题奖杯排名提示并响出现音效；`scene="rank"` 不存在；
   typecheck / test / build / check:docs 绿。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
