@@ -10,19 +10,19 @@
 -->
 <view class="relative w-[320rpx] h-[320rpx]" id="cs-box-{{uid}}">
   <!--
-    bleed：画布 = 100vw 见方，但**底边贴住图区底边、最大 50vw×50vh**（用户 2026-12-14 定）：
-      · flow-modal 把图区放在页面上半屏、底边贴中线，所以画布底边 = 中线；
-      · 宽度最多 50vw、高度最多 50vh，避免 100vw 画布盖住下半屏的标题；
-      · 主体（火焰/饼干）仍按 320rpx 画在画布中心（见 canvas-stage.ts 的 bodyBox）。
+    bleed：画布容器 = **50vw × 50vh**（页面上半屏），底边贴中线；
+      · flow-modal 把图区放在页面上半屏，所以画布底边 = 中线、顶部 = 页面顶部；
+      · 主体（火焰/饼干）画在**画布正中**（见 canvas-stage.ts 的 bodyBox）；
+      · canvas 外再套一层 overflow-hidden 的裁剪盒，原生层不会压到标题。
   -->
   <!--
-    bleed：canvas 先放进一个**普通的裁剪盒**，而不是自己 absolute + bottom。
-    这样原生画布的盒子 = 裁剪盒（max 50vw×50vh），底边停在图区底边上方，
-    不会因为原生层不认 z-index / bottom 而压到下半屏标题。
+    bleed：canvas 容器 = **50vw × 50vh**（页面上半屏），底边贴中线；
+    图案由场景画在 canvas 的**正中**。原生画布放在普通裁剪盒里，
+    盒子 = 画布尺寸，底边停在中线，不会压到下半屏标题。
   -->
   <block wx:if="{{bleed}}">
     <view class="absolute bottom-0 left-1/2"
-          style="width:100vw;height:100vw;max-width:50vw;max-height:50vh;transform:translateX(-50%);overflow:hidden">
+          style="width:50vw;height:50vh;max-width:50vw;max-height:50vh;transform:translateX(-50%);overflow:hidden">
       <canvas
         wx:if="{{!err}}"
         type="2d"

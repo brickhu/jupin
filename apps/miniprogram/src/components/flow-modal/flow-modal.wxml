@@ -39,14 +39,14 @@
     </view>
 
     <!--
-      ⭐ 图区：页面上半屏，canvas 底边在**中线上面 16rpx**，标题从 50vh 开始。
-      canvas 是 100vw×100vw 的光场，但被收进一个 max 50vw×50vh 的裁剪盒 ——
+      ⭐ 图区：页面上半屏，canvas 容器就是 **50vw × 50vh**，底边贴中线（50vh）。
+      图案画在这个容器的**正中**；标题从 50vh 开始，永远在 canvas 下面。
       尺寸规则见 canvas-stage.wxml 的 bleed 盒（此处不再自己写一份）。
       ⚠️ canvas 是原生层，普通节点的 z-index 压不住它 ⇒ 不能只靠 z-10：
         图区必须 overflow-hidden，并让 canvas 的裁剪盒在几何上就停在标题上方。
         标题只负责从 50vh 开始，不依赖盖住 canvas。
     -->
-    <view class="absolute left-0 right-0 top-0 box-border h-[50vh] flex items-end justify-center z-[1] overflow-hidden pb-[16rpx]">
+    <view class="absolute left-0 right-0 top-0 h-[50vh] flex items-end justify-center z-[1] overflow-hidden">
       <!-- canvas 舞台：绘制 / 音效 / 时长都在场景里；run 跟弹层同开同关 -->
       <!-- ⚠️ 必须 wx:if：原生 canvas 不跟着弹层的 translate/opacity 走，关闭时若不摘节点会留在页面上（幽灵画布） -->
       <canvas-stage wx:if="{{show}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" />
