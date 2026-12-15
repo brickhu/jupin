@@ -1,39 +1,35 @@
 /**
  * flashies —— 全屏闪屏（XR-FRAME 全画，不含 HTML 叠层）。
  *
- * 相机只有一套通用语言（与 scene 无关）：预挂的 3 个图标槽位在同一个 3D 圆环上（ICON_RING=1.8，正面机位距离4.2）。
- *   · 开场：从空中高位（y≈2.4、略偏左）旋转 + 推近到 3D 空间正面；透明→背景色。
- *   · 切换：同一套「抬高拉远 → 沿弧线转到下一图标 → 推近落位」运镜；只有定格角度换，图标不换场。
- *   · 收尾：从当前正面继续转向另一侧 + 远离 3D 空间；背景、图标（alpha）与 UI 消失后 emit done。
- *   · 切换时旧图标仍在同一 3D 空间里（不隐藏、不销毁），只是随镜头转出视野。
- *   · 浮动文字 / 按钮 / 步骤指示器只在定格后淡入；点确认后随离场运镜同步淡出。
- *
- * 图标自身的入场 / 循环 / 离场动画（火焰点亮、燃烧闪烁、熄灭……）属于 scene 的模型资产层，由各资产自己播；
- * 相机不负责缩放或摆动图标。当前只剩 cookie 的绕 Y 自转 + 最终 alpha fade 占位，trophy / flame 的 XR 模型动画仍待接。
+ * 预挂的 3 个图标槽位在同一个 3D 空间的纵深序列上（X 向右、Y 起伏、Z 越来越深）：
+ *   ICON_CENTERS = [(0,.745,0), (1.25,.95,-3.8), (2.4,.65,-7.4)]。
+ *   · 相机只有一套通用语言，与 scene 无关：
+ *     开场从空中高位旋转推近到第一个图标正面；切换沿纵深继续推进（带一点横向弧线）到下一图标正面；
+ *     最后从另一侧高位远离这个 3D 空间。
+ *   · 只有定格后文字/按钮/步骤指示器才淡入；点确认后 UI 随离场运镜同步淡出。
+ *   · 3D 图标模型按 steps[i].scene 分配 cookie / trophy / flame（资产层自带动画是后续细节）。
+ *   · 切换时旧图标临时保留在空间里，进入下一屏定格阶段只显示当前图标（iconShown 遮罩）。
  */
 import { normalizeFlowStep, type FlowStep } from './flashies-steps'
 
-/** 图标排在一个围绕原点的圆环上，镜头沿外圈绕行；每个定格点距自己图标仍是 4.2 世界单位 */
-const ICON_RING = 1.8
+/** 图标在同一个 3D 空间里的纵深序列：X 向右、Y 起伏、Z 越来越深；镜头从图标前方的 4.2 单位处看它 */
 const ICON_Y = 0.745
 const ICON_SLOTS = 3
-/** 相机沿圆环走；定格时距图标仍是 4.2 世界单位（以及原来的构图） */
-const NEAR_R = 4.2 + ICON_RING
-const FAR_R = 9 + ICON_RING
+const ICON_CENTERS: Vec3[] = [
+  [0, ICON_Y, 0],
+  [1.25, 0.95, -3.8],
+  [2.4, 0.65, -7.4],
+]
 const ENTER_MS = 380
-const TRANSIT_MS = 300
-const LEAVE_MS = 380
-const ORBIT_RAD = 1.15
+const TRANSIT_MS = 360
+const LEAVE_MS = 420
 const BASE_FOV = 45
 const SPIN_RAD_PER_SEC = 1.05
 /** HUD 淡入 / 淡出（开场运镜结束才淡入；离场镜头一开始就同步淡出） */
 const UI_FADE_MS = 180
 /** HUD 放在相机前方固定距离：文本大小在推镜/换场过程中不变 */
 const HUD_DIST = 2.4
-const ICON_POSITIONS = [0, 1, 2].map((i) => {
-  const a = i * ORBIT_RAD
-  return (Math.sin(a) * ICON_RING).toFixed(4) + ' ' + ICON_Y + ' ' + (Math.cos(a) * ICON_RING).toFixed(4)
-})
+const ICON_POSITIONS = ICON_CENTERS.map((p) => p.join(' '))
 
 
 type Vec3 = [number, number, number]
@@ -44,10 +40,26 @@ interface CameraPose {
   fov: number
 }
 
-/** 某一步图标的定格正面机位（圆环上按索引等角分布，镜头看回 3D 空间中心） */
+/** 第 i 个图标的定格正面机位：相机在它正前方 4.2（同样保持 icon 在画面上方 5%/45% 的构图） */
 function homeCamera(i: number): CameraPose {
-  const a = i * ORBIT_RAD
-  return { cam: [Math.sin(a) * NEAR_R, 0, Math.cos(a) * NEAR_R], target: [0, 0, 0], fov: BASE_FOV }
+  const p = ICON_CENTERS[i] ?? ICON_CENTERS[0]!
+  return { cam: [p[0], p[1] - ICON_Y, p[2] + 4.2], target: [p[0], p[1] - ICON_Y, p[2]], fov: BASE_FOV }
+}
+
+function vlerpVec(a: Vec3, b: Vec3, t: number): Vec3 {
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+}
+
+function quadratic3(a: Vec3, ctrl: Vec3, b: Vec3, t: number): Vec3 {
+  const u = 1 - t
+  const [a0, a1, a2] = a
+  const [c0, c1, c2] = ctrl
+  const [b0, b1, b2] = b
+  return [
+    u * u * a0 + 2 * u * t * c0 + t * t * b0,
+    u * u * a1 + 2 * u * t * c1 + t * t * b1,
+    u * u * a2 + 2 * u * t * c2 + t * t * b2,
+  ]
 }
 
 type Phase = 'idle' | 'enter' | 'ui-in' | 'hold' | 'transit' | 'leave'
@@ -60,9 +72,6 @@ interface Internals {
   index: number
   phase: Phase
   startedAt: number
-  angle: number
-  fromAngle: number
-  toAngle: number
   spin: number
   lastTick: number
   buttonBusy: boolean
@@ -77,9 +86,6 @@ const priv = (ctx: unknown): Internals => {
   if (p.index === undefined) p.index = 0
   if (p.phase === undefined) p.phase = 'idle'
   if (p.startedAt === undefined) p.startedAt = 0
-  if (p.angle === undefined) p.angle = 0
-  if (p.fromAngle === undefined) p.fromAngle = 0
-  if (p.toAngle === undefined) p.toAngle = 0
   if (p.spin === undefined) p.spin = 0
   if (p.lastTick === undefined) p.lastTick = 0
   if (p.buttonBusy === undefined) p.buttonBusy = false
@@ -289,9 +295,6 @@ Component({
       p.index = 0
       p.phase = 'enter'
       p.startedAt = Date.now()
-      p.angle = 0
-      p.fromAngle = 0
-      p.toAngle = 0
       p.spin = 0
       p.lastTick = Date.now()
       p.buttonBusy = false
@@ -411,8 +414,6 @@ Component({
       p.phase = last ? 'leave' : 'transit'
       p.startedAt = Date.now()
       if (!last) this.setIconShown([p.index, p.index + 1])
-      p.fromAngle = p.angle
-      p.toAngle = p.angle + ORBIT_RAD
       /** 不再是按钮一按就瞬间消失：uiAlpha 与离场运镜同帧开始淡出，按钮仍 visible 但 phase 已挡住重复点击 */
     },
 
@@ -429,7 +430,7 @@ Component({
       p.spin += dt * SPIN_RAD_PER_SEC
       for (let i = 0; i < ICON_SLOTS; i++) {
         const iconTr = p.scene.getElementById('flashies-icon-' + i)?.getComponent(xr.Transform)
-        if (iconTr) iconTr.rotation.y = i * ORBIT_RAD + p.spin
+        if (iconTr) iconTr.rotation.y = p.spin
       }
       if (!camTr) return
 
@@ -440,11 +441,12 @@ Component({
       if (p.phase === 'enter') {
         const t = Math.min(1, (now - p.startedAt) / ENTER_MS)
         const e = easeInOut(t)
-        const r = FAR_R + (NEAR_R - FAR_R) * e
-        /** 通用开场：高处偏左上 → 正面推近（所有首屏一样，不按 scene 分）；全程 FOV 固定，背景光层不缩放 */
-        const a = p.angle - 0.62 * (1 - e)
-        const y = 2.4 * (1 - e) * (1 - e)
-        this.writePose({ cam: [Math.sin(a) * r, y, Math.cos(a) * r], target: [0, 0, 0], fov: BASE_FOV })
+        /** 通用开场：从空中高位偏左旋到第一图标正面，FOV 固定45；透明→背景色 */
+        const home = homeCamera(0)
+        const air: Vec3 = [home.cam[0] - 6.2, home.cam[1] + 2.4, home.cam[2] + 2.8]
+        const mid: Vec3 = [(air[0] + home.cam[0]) / 2, (air[1] + home.cam[1]) / 2, (air[2] + home.cam[2]) / 2]
+        const cam = quadratic3(air, [mid[0] + 1.5, mid[1] + 0.8, mid[2]], home.cam, e)
+        this.writePose({ cam, target: home.target, fov: BASE_FOV })
         this.writeBackground(mixColor([0, 0, 0, 0], bgOf(0), e))
         if (t >= 1) {
           p.phase = 'ui-in'
@@ -464,16 +466,17 @@ Component({
       } else if (p.phase === 'transit') {
         const t = Math.min(1, (now - p.startedAt) / TRANSIT_MS)
         const e = easeInOut(t)
-        const arc = Math.sin(Math.PI * e)
-        /** 通用切换：抬高 + 弧线旋转 → 推近定格到下一图标的正面；FOV 固定，背景层始终铺满画框 */
-        const r = NEAR_R + (FAR_R - NEAR_R) * arc
-        const a = p.fromAngle + (p.toAngle - p.fromAngle) * e + 0.22 * Math.sin(Math.PI * 2 * e)
-        const y = 1.55 * arc
-        this.writePose({ cam: [Math.sin(a) * r, y, Math.cos(a) * r], target: [0, 0, 0], fov: BASE_FOV })
+        /** 通用切换：沿纵深向前推进到下一图标，带一点向上/向右的弧线；不改变 FOV、不缩放背景 */
+        const from = homeCamera(p.index)
+        const to = homeCamera(p.index + 1)
+        const mid: Vec3 = [(from.cam[0] + to.cam[0]) / 2, (from.cam[1] + to.cam[1]) / 2, (from.cam[2] + to.cam[2]) / 2]
+        const ctrl: Vec3 = [mid[0] + 0.9, mid[1] + 0.5, mid[2]]
+        const cam = quadratic3(from.cam, ctrl, to.cam, e)
+        const target = vlerpVec(from.target, to.target, e)
+        this.writePose({ cam, target, fov: BASE_FOV })
         this.writeBackground(mixColor(bgOf(p.index), bgOf(p.index + 1), e))
         this.setUiAlpha(1 - easeInOut(Math.min(1, (now - p.startedAt) / UI_FADE_MS)))
         if (t >= 1) {
-          p.angle = p.toAngle
           p.index += 1
           this.setUiAlpha(0)
           this.setStepData(p.index)
@@ -487,11 +490,12 @@ Component({
       } else if (p.phase === 'leave') {
         const t = Math.min(1, (now - p.startedAt) / LEAVE_MS)
         const e = easeInOut(t)
-        /** 通用收尾：从当前正面转向另一侧并远离 3D 空间；FOV 固定（不额外缩放背景），图标自身没有缩放动画 */
-        const r = NEAR_R + (FAR_R - NEAR_R) * e
-        const a = p.fromAngle + (p.toAngle - p.fromAngle) * e + 0.16 * Math.sin(Math.PI * 2 * e)
-        const y = 1.9 * Math.sin(Math.PI * e)
-        this.writePose({ cam: [Math.sin(a) * r, y, Math.cos(a) * r], target: [0, 0, 0], fov: BASE_FOV })
+        /** 通用收尾：从当前图标前方，经另一侧（右上高位）远离 3D 空间；FOV 不缩放，图标只做 alpha 淡出 */
+        const home = homeCamera(p.index)
+        const exitCam: Vec3 = [home.target[0] + 7.2, home.target[1] + 3.2, home.target[2] + 8.2]
+        const mid: Vec3 = [(home.cam[0] + exitCam[0]) / 2, (home.cam[1] + exitCam[1]) / 2, (home.cam[2] + exitCam[2]) / 2]
+        const ctrl: Vec3 = [mid[0] + 1.1, mid[1] + 0.8, mid[2]]
+        this.writePose({ cam: quadratic3(home.cam, ctrl, exitCam, e), target: home.target, fov: BASE_FOV })
         this.writeBackground(mixColor(bgOf(p.index), [0, 0, 0, 0], e))
         this.setIconsOpacity(1 - e)
         this.setUiAlpha(1 - easeInOut(Math.min(1, (now - p.startedAt) / UI_FADE_MS)))

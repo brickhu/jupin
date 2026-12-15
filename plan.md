@@ -45,13 +45,13 @@
     删除 components/flow-modal、components/canvas-stage、components/scene3d-stage、pages/scene3d 子包与其 preloadRule；Three.js 三模型/three-bundle 全删；
     cookie.glb + flashies 的 pill/shadow/bglight 资源移到 components/flashies/assets；ui-kit 删掉旧 flow-modal + Canvas/3D 静态预览示范，只留 flashies 试用。
     测试从764→688（旧模块测试随文件删除），全部通过；typecheck/build/check:docs 通过。trophy/flame 的 XR 模型与图标自带动画仍为后续细节。
-  · 2026-12-16 运镜最终模型（用户改回「通用一套」）：所有图标（3 槽位，真实 flow 最多 3 步）预挂在同一 3D 圆环上
-    （ICON_RING=1.8）；镜头与 scene 无关：NEAR_R=6（距图标4.2）/FAR_R=10.8，HOME 角度=i*1.15。
-    首屏：高空偏左上 y2.4 + r10.8 旋转推近到正面（a -0.62→0、FOV58→45，380ms，透明→底色）；
-    切换：统一抬高（y=1.55·sinπe）+绕环旋转（a=+=1.15e+0.22·sin2πe）+半径回拉再推近+FOV45→57→45（300ms），定格到下一图标；
-    旧图标一直在3D空间里（不隐藏/不销毁），只随镜头转出视野；最后：绕过另一侧+拉远（y1.9 sinπe、FOV45→55，380ms）并让图标alpha淡出、背景透明；
-    文字/按钮/指示器只在定格后淡入，离场同帧淡出（180ms）。重写 aim target 跟随与 homeCamera(index) 索引（之前误用角度导致第二屏偏左）。
-    实测单步到 hold 576ms、两步 hold1→hold2 516ms；图标自身动画属 scene 模型层（当前仅 cookie 自转/alpha，trophy/flame 模型待接）。
+  · 2026-12-16 最新纵深序列布局（用户拍板）：ICON_CENTERS = (0,.745,0) → (1.25,.95,-3.8) → (2.4,.65,-7.4)，
+    X/Y/Z 都在递增/起伏/变深；每个图标 home = 前方4.2（target 同步取 center-(0,.745,0)，否则 Y 高的奖杯会被上裁、阴影脱节）；
+    通用相机：开场 air=home+(-6.2,+2.4,+2.8) → home0 二次贝塞尔（ctrl=mid+(1.5,.8,0)，380ms）；
+    切换 home_i→home_{i+1} 二次贝塞尔（ctrl=mid+(.9,.5,0)，纵深推进带弧线，360ms，target 同步 lerp）；
+    收尾 home→target+(7.2,3.2,8.2)（ctrl=mid+(1.1,.8,0)，420ms）；全程 FOV=45，不缩放背景；图标只 alpha 淡出；
+    UI fade 180ms；iconShown 首屏/定格只当前，切换临时当前+下一颗，到 ui-in 前收回旧图标。iconModel 按 scene 映射。
+    实拍三步：hold1 cookie、hold2 奖杯、hold3 火焰全部水平居中；第二屏 targetY 修复后构图正常。图标自身入场/循环/离场动画仍未做（后续细节）。
   · 2026-12-15 运镜加速 + 空间感：ENTER 760→380ms、TRANSIT 780→480ms、离场 780→380ms、UI fade 220→180ms；
     入场改斜角高位俯冲（a 偏移 -0.62→0、y 2.4→0 平方收束、FOV 58→45）；转场抬高 y=1.55·sin(πe) + 横向 S 摆 + FOV 45→57→45；
     离场 y=1.9·sin(πe)+侧摆、FOV45→55；HUD 跟位升级为 3D（按 cam 全向量缩到 HUD_DIST，并按俯仰角 tilt），保证背景光层随镜头铺满。
