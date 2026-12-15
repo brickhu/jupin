@@ -295,7 +295,7 @@ Component({
       } catch (e) { /* 老基础库拿不到 safeArea 时退回无安全区的定位 */ }
     },
     detached() {
-      if (this.data.show) this.triggerEvent('interrupt')
+      // wx:if 关闭弹层时也会走 detached；这是正常收尾而不是中断，不能再派 interrupt，否则父级会重复落账/导航
       priv(this).scene = null
       priv(this).ready = false
     },
