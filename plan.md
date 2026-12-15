@@ -30,6 +30,10 @@
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
+  · 2026-12-15 续：按用户反馈补最后一步「物体自身半透明消失」（glTF material u_baseColorFactor alpha，同帧镜头远离、背景回透明）；
+    下一轮重开把 alpha 与 OPAQUE 恢复。按钮改成旧 flow-modal 同款胶囊：给 glTF 圆角薄板（flashies-pill.glb）、
+    theme.fg 作底 / theme.bg 作字、104rpx 高、56rpx 左右边距、下方「确认信息后继续」；实拍像素和旧版对齐
+    （按钮 x 47–561、top 1113）。隐藏后再开保持不透明、文字正常。
   · 2026-12-15 已修：flashies 改常驻挂载后，show=false 仍把饼干和 HUD 画在页面上一直转 →
     加 `contentVisible=false` 隐藏 cookieRoot + HUD，并在隐藏 / done 时 clearColor 回透明；未完成转场验收。
   · 同日续修：`flashies-hud` 少了 `id`，onTick 的 getElementById 一直是 null（镜头换场后 HUD 不跟位）→ 补 id；

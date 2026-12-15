@@ -77,6 +77,10 @@ function mixColor(a: number[], b: number[], t: number): number[] {
   return a.map((v, i) => v + ((b[i] ?? v) - v) * t)
 }
 
+function colorString(c: number[]): string {
+  return [c[0] ?? 0, c[1] ?? 0, c[2] ?? 0].map((v) => v.toFixed(4)).join(' ') + ' 1'
+}
+
 function easeInOut(t: number): number {
   return t * t * (3 - 2 * t)
 }
@@ -100,7 +104,10 @@ Component({
     activeContent: ' ',
     confirmText: ' ',
     titleColor: '0 0 0 1',
+    /** 旧 flow-modal：按钮底用 theme.fg、字用 theme.bg */
     buttonColor: '1 1 1 1',
+    buttonBgColor: '0 0 0 1',
+    tipColor: '0 0 0 1',
     buttonVisible: false,
   },
 
@@ -141,6 +148,7 @@ Component({
 
     onAssetsLoaded() {
       priv(this).assetsReady = true
+      this.paintButton()
       this.tryStart()
     },
 
@@ -160,6 +168,8 @@ Component({
       p.lastTick = Date.now()
       p.buttonBusy = false
       this.setStepData(0)
+      this.setCookieOpacity(1)
+      this.paintButton()
       this.setData({ buttonVisible: false })
       this.writeCamera()
     },
@@ -169,13 +179,47 @@ Component({
       const view = normalizeFlowStep(steps[i], i)
       const bg = view.theme.bg || '#59D4B5'
       const fg = view.theme.fg || '#000000'
+      const tipColor = colorString(mixColor(rgba(fg, 1), rgba(bg, 1), 0.5))
       this.setData({
         activeTitle: view.title,
         activeContent: view.content,
         confirmText: view.confirmText || '我知道了',
         titleColor: rgbString(fg),
         buttonColor: rgbString(bg),
+        buttonBgColor: rgbString(fg),
+        tipColor,
       })
+      this.paintButton()
+    },
+
+    /** 给圆角胶囊 glTF 上 theme.fg 反色（glTF 的默认材质是白色） */
+    paintButton(): void {
+      const p = priv(this)
+      const xr = (wx as any).getXrFrameSystem()
+      const gltf = p.scene?.getElementById('flashies-button-gltf')?.getComponent(xr.GLTF)
+      const c = String(this.data.buttonBgColor || '').split(' ').map(Number)
+      for (const mesh of gltf?.meshes ?? []) {
+        try {
+          mesh.material?.setVector('u_baseColorFactor', xr.Vector4.createFromNumber(c[0] || 0, c[1] || 0, c[2] || 0, 1))
+        } catch (e) { /* asset 还没载入好时下一次 onAssetsLoaded 会补涂 */ }
+      }
+    },
+
+    /** 最后一步离场：饼干本体也随镜头淡出（透明）；下一次入场恢复不透明 */
+    setCookieOpacity(opacity: number): void {
+      const p = priv(this)
+      const xr = (wx as any).getXrFrameSystem()
+      const gltf = p.scene?.getElementById('flashies-cookie-gltf')?.getComponent(xr.GLTF)
+      for (const mesh of gltf?.meshes ?? []) {
+        const mat = mesh.material
+        if (!mat) continue
+        try {
+          mat.alphaMode = opacity < 0.999 ? 'BLEND' : 'OPAQUE'
+          const v = mat.getVector('u_baseColorFactor')
+          v.w = opacity
+          mat.setVector('u_baseColorFactor', v)
+        } catch (e) { /* 材质尚未加载完成：没有画出来，无须处理 */ }
+      }
     },
 
     setStepData(i: number): void {
@@ -274,6 +318,7 @@ Component({
         camTr.position.setValue(Math.sin(a) * r, 0, Math.cos(a) * r)
         const old = rgba(normalizeFlowStep(steps[count - 1], count - 1).theme.bg, 1)
         this.writeBackground(mixColor(old, [0, 0, 0, 0], e))
+        this.setCookieOpacity(1 - e)
         if (t >= 1) {
           p.phase = 'idle'
           this.setData({ contentVisible: false, buttonVisible: false, activeTitle: ' ', activeContent: ' ', confirmText: ' ' })
