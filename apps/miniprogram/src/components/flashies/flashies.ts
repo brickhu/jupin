@@ -165,11 +165,12 @@ function easeInOut(t: number): number {
 }
 
 /** 和 app.wxss 的 page 正常字体一致（XR-FRAME Text 内部把 fontFamily 写死为 Arial） */
-const PROJECT_FONT_FAMILY = "-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif"
+/** 不写死具体字体名：sans-serif 会走平台默认（iOS PingFang / Android Noto），与小程序正文一致 */
+const PROJECT_FONT_FAMILY = "sans-serif"
 
 /**
  * XR-FRAME 内置 Text._updateRenderData 把字体写死成 Arial，中文会落到难看的 fallback。
- * 装上同一段排版逻辑，只把 QueryGlyphs 的 fontFamily 换成 CSS 正常字体栈；字体注册/排版仍用官方 helper。
+ * 装上同一段排版逻辑，用平台默认 sans-serif（跟随小程序默认字体），标题按 QueryGlyphs 的 bold 标志生成真粗体，不再靠三份偏移叠字。
  */
 function installProjectFont(): void {
   const xr: any = (wx as any).getXrFrameSystem?.()
@@ -187,7 +188,7 @@ function installProjectFont(): void {
         const VBuffer = template.vertexBuffer.constructor
         const IBuffer = template.indexBuffer.constructor
         const floatsPerVertex = template.vertexBuffer._byteSize / Math.max(1, template.vertexNum * 4)
-        const glyphs = Text.QueryGlyphs(this.scene, this._value, false, false, data.size, PROJECT_FONT_FAMILY)
+        const glyphs = Text.QueryGlyphs(this.scene, this._value, data.size >= 0.9, false, data.size, PROJECT_FONT_FAMILY)
         if (!glyphs || !glyphs.length) return
         this._glyphs = glyphs
         const lines: any[] = []
