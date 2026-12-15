@@ -2,7 +2,7 @@
   <!-- -- 全屏只有这一张可见 canvas：背景层（主题底色 + bglight 径向光）→ 3D 都由同一个 WebGLRenderer 画在它里面。背景不靠外层 view 的 background / image 透出 —— 真机 getContext('webgl') 默认不透明黑底（详见 backdrop.ts 文件头） -- -->
   <canvas type="webgl" id="f3c-{{uid}}" style="position:absolute;left:0;top:0;width:100vw;height:100vh;" bindtouchstart="onCanvasTouch">
     <!-- -- HUD = 全 cover-view 覆盖层，嵌套在 webgl canvas 内（官方同层渲染写法）；所有后代必须走 cover-view / cover-image。位置/字号/颜色由 cover-hud.ts 算成内联 style；按钮用 bindtap 直接触发 clicked -- -->
-    <cover-view wx:if="{{hud}}" style="position:absolute;left:0;top:0;width:100vw;height:100vh;opacity:{{hudOpacity}};" bindtouchstart="onCanvasTouch">
+    <cover-view wx:if="{{hud}}" style="position:absolute;left:0;top:0;width:100vw;height:100vh;opacity:{{hudVisible ? 1 : 0}};transition-property:opacity;transition-duration:180ms;transition-timing-function:ease-out;" bindtouchstart="onCanvasTouch">
       <cover-view style="{{hud.cursor.style}}">{{hud.cursor.text}}</cover-view>
       <cover-view style="{{hud.title.style}}">{{hud.title.text}}</cover-view>
       <cover-view style="{{hud.desc.style}}">{{hud.desc.text}}</cover-view>

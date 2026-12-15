@@ -124,7 +124,7 @@ Component({
     /** cover-view HUD 数据（cover-hud.ts 生成；WXML 绑定） */
     hud: null,
     /** cover-view HUD 整层 opacity（与 _uiAlpha 同步） */
-    hudOpacity: 0,
+    hudVisible: false,
   },
   lifetimes: {
     created() {
@@ -338,7 +338,7 @@ Component({
         busy: false,
         loadingKey: '',
         hud: buildCoverHud(view, this._width, this._height),
-        hudOpacity: 0,
+        hudVisible: false,
       }, () => {
         if (!this._alive || !this._isOpen()) return
         /** 只查 #f3c：3D 舞台 + HUD overlay 共用这一张 canvas / 一台 renderer */
@@ -356,7 +356,7 @@ Component({
       this._loadingKey = null
       this._done = false
       this._closeRuntime()
-      this.setData({ open: false, busy: false, loadingKey: '', hud: null, hudOpacity: 0 }, () => {
+      this.setData({ open: false, busy: false, loadingKey: '', hud: null, hudVisible: false }, () => {
         if (typeof cb === 'function') setTimeout(cb, 30)
       })
     },
@@ -505,7 +505,6 @@ Component({
           this._raf = setInterval(() => {
             const now = Date.now()
             try { this.tickPhase(now) } catch (e) { /* 阶段推进失败不阻塞渲染 */ }
-            try { this._syncCoverHudOpacity() } catch (e) { /* ignore */ }
             try { this._ui?.tick?.(now) } catch (e) { /* HUD loading 旋转失败不阻塞 */ }
             if (!this._stage) return
             let renderErr = null
@@ -544,6 +543,7 @@ Component({
           this._phaseStart = now
           this._uiAlpha = 0
           this._ui?.setOpacity(0)
+          this.setData({ hudVisible: true })
           this.setBgCss(this._view.theme.bg || '#59D4B5', 1)
           try { this._stage?.settle?.('ui-in', now) } catch (e2) { /* ignore */ }
         }
@@ -585,7 +585,7 @@ Component({
             busy: false,
             loadingKey: '',
             hud: buildCoverHud(next, this._width, this._height),
-            hudOpacity: 0,
+            hudVisible: true,
           })
           try { this._stage?.settle?.('ui-in', now) } catch (e2) { /* ignore */ }
           this._ui?.setView(next, this._width, this._height)
@@ -629,6 +629,7 @@ Component({
       this._phaseStart = now
       this.setData({ busy: false, loadingKey: '' })
       this._ui?.setBusy(false, null)
+      this.setData({ hudVisible: false })
       try {
         const startAt = this._stage ? this._stage.translate(next) : now
         this._phaseStart = startAt > 0 ? startAt : now
@@ -648,7 +649,7 @@ Component({
       this._loadingKey = null
       this._phase = 'leave'
       this._phaseStart = at
-      this.setData({ busy: false, loadingKey: '' })
+      this.setData({ busy: false, loadingKey: '', hudVisible: false })
       this._ui?.setBusy(false, null)
       try {
         const startAt = this._stage ? this._stage.hide() : at
@@ -667,7 +668,7 @@ Component({
       this._busy = false
       this._loadingKey = null
       this._closeRuntime()
-      this.setData({ open: false, busy: false, loadingKey: '', hud: null, hudOpacity: 0 })
+      this.setData({ open: false, busy: false, loadingKey: '', hud: null, hudVisible: false })
       try { this.triggerEvent('done') } catch (e) { /* ignore */ }
     },
 
@@ -679,12 +680,6 @@ Component({
       const key = String(((e && e.currentTarget && e.currentTarget.dataset) || {}).key || '')
       if (key) this._handleAction(key)
     },
-    /** 把 _uiAlpha 同步到 cover-view HUD 的 opacity（仅变化时 setData，避免每帧重绘） */
-    _syncCoverHudOpacity() {
-      const a = Math.round(Math.max(0, Math.min(1, Number(this._uiAlpha) || 0)) * 1000) / 1000
-      if (Math.abs((Number(this.data.hudOpacity) || 0) - a) > 0.01) this.setData({ hudOpacity: a })
-    },
-
     onCanvasTouch(e) {
       if (!this._alive || !this._isOpen() || this._phase !== 'hold' || this._busy || !this._ui) return
       const t = (e && e.touches && e.touches[0]) || (e && e.changedTouches && e.changedTouches[0])
