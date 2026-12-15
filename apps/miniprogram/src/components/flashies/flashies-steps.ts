@@ -1,5 +1,5 @@
 /**
- * ⭐ flow-modal 的**纯逻辑**：把页面传进来的 `steps` 统一成组件视图，并算出背景图的过渡层。
+ * ⭐ flashies 的**纯逻辑**：把页面传进来的 `steps` 统一成组件视图，并算出背景图的过渡层。
  *
  * 一步的完整形状（`title` / `scene` 必填）：
  *
@@ -13,17 +13,17 @@
  *       image: '/assets/xxx.png',        // 可选；背景图（本地 / 网络 / data URI 都行）
  *     },
  *     confirm: { text: '我知道了' },     // 可选；不传 = 「我知道了」
- *     scene: 'flame',                    // ⭐ 必填：canvas 场景名（见 canvas-stage/scenes.ts）
+ *     scene: 'flame',                    // ⭐ 必填：canvas 场景名（见 flashies 的 XR 场景）
  *   }
  *
  * ⭐⭐ **图区是场景舞台**：2D / 3D 场景代码（绘制 + 音效 + 时长）都以 `scene` 名字分发
- *    （`trophy` / `cookie` / `flame` 走 WebGL 3D，canvas-stage 备用），步骤只写可序列化的 scene 名 →
+ *    （`trophy` / `cookie` / `flame` 走 WebGL 3D，flashies 备用），步骤只写可序列化的 scene 名 →
  *    不再有图片 / 图标 / 插槽 / sound / animation 字段。
  *    ⚠️ 函数不能过 WXML 数据层（JSON 序列化会丢），所以“一段代码”= 场景模块 + 外面的 scene 名。
  */
 
-import { canvasSceneOf } from '../canvas-stage/scenes'
-import { TROPHY_BG, TROPHY_FG } from '../canvas-stage/trophy-draw'
+export const TROPHY_BG = '#8A38F5'
+export const TROPHY_FG = '#FFF3D8'
 import { beatenPercentOf } from '../../lib/check-tip'
 
 export interface FlowStepTheme {
@@ -52,7 +52,7 @@ export interface FlowStep {
   content?: string
   theme?: FlowStepTheme
   confirm?: FlowStepConfirm
-  /** 必填：canvas 场景名（见 canvas-stage/scenes.ts） */
+  /** 必填：canvas 场景名（见 flashies 的 XR 场景） */
   scene: string
 }
 
@@ -108,7 +108,6 @@ export function normalizeFlowStep(raw: unknown, index = 0): FlowStepView {
   const theme = asRecord(step.theme)
   const confirm = asRecord(step.confirm)
   const sceneName = text(step.scene)
-  const scene = canvasSceneOf(sceneName)
   return {
     key: text(step.key) || 'step-' + (index + 1),
     title: text(step.title),
@@ -123,7 +122,7 @@ export function normalizeFlowStep(raw: unknown, index = 0): FlowStepView {
     },
     confirmText: text(confirm.text) || DEFAULT_CONFIRM_TEXT,
     scene: sceneName,
-    durationMs: scene?.durationMs ?? 0,
+    durationMs: 0,
   }
 }
 
@@ -141,11 +140,7 @@ export function flowStepWarnings(steps: unknown): string[] {
     const step = asRecord(raw)
     if (!text(step.title)) out.push(`第 ${n} 步缺 title（必填）`)
     const scene = text(step.scene)
-    if (!scene) {
-      out.push(`第 ${n} 步缺 scene（必填：见 components/canvas-stage/scenes.ts）`)
-    } else if (!canvasSceneOf(scene)) {
-      out.push(`第 ${n} 步的 scene 不存在：${scene}（见 components/canvas-stage/scenes.ts）`)
-    }
+    if (!scene) out.push(`第 ${n} 步缺 scene（必填：cookie / trophy / flame）`)
     if (typeof asRecord(step.confirm).callback === 'function') {
       out.push(`第 ${n} 步的 confirm.callback 会被丢掉（steps 过 WXML 数据层会序列化）—— 回调请用 bind:confirm`)
     }
@@ -190,7 +185,7 @@ export const COOKIE_FG = '#000000'
  *
  * 为什么要有这个函数：同样的「青绿底 + 饼干场景 + 这句话」出现在两个流程里，
  * 各写一份就会漂移（配色、场景、文案改一处漏一处）。用户 2026-12-14 定：
- * 饼干下发统一用 flow-modal，所以步骤也必须是同一份。
+ * 饼干下发统一用 flashies，所以步骤也必须是同一份。
  * 底色 2026-12-15 从浅黄改为青绿 `#59D4B5`（fg 仍黑字）。
  *
  * ⚠️ `earned <= 0` 不该调用它 —— 调用方先判，**没拿到就不弹**（prd §7.6）。
