@@ -113,6 +113,12 @@ function rgb3String(hex: string): string {
   return color3String(rgba(hex, 1))
 }
 
+function iconAssetOf(scene: string): string {
+  if (scene === 'trophy') return 'flashies-trophy'
+  if (scene === 'flame') return 'flashies-flame'
+  return 'flashies-cookie'
+}
+
 function easeInOut(t: number): number {
   return t * t * (3 - 2 * t)
 }
@@ -205,6 +211,7 @@ Component({
     buttonVisible: false,
     iconCount: 0,
     iconPos: ICON_POSITIONS,
+    iconModels: ['flashies-cookie', 'flashies-cookie', 'flashies-cookie'] as string[],
   },
 
   observers: {
@@ -219,7 +226,8 @@ Component({
       }
       /** xr-text 的 value 对『空 → 非空』的更新不生效；在场景创建前就放进第一步的文案 */
       const initial = (this.data.steps ?? []) as FlowStep[]
-      this.setData({ contentVisible: true, iconCount: Math.min(ICON_SLOTS, initial.length) })
+      const iconModels = [0, 1, 2].map((i) => iconAssetOf(String((initial[i] as any)?.scene || (i === 0 ? 'cookie' : ''))))
+      this.setData({ contentVisible: true, iconCount: Math.min(ICON_SLOTS, initial.length), iconModels })
       if (initial.length) this.applyStepData(0)
       this.tryStart()
     },

@@ -145,7 +145,7 @@ Page({
 
   /** flashies 试用：先用一个 cookie 闪屏验证全 XR 方案（全屏组件内部不含 view） */
   onOpenFlashies() {
-    this.setData({ flashiesShow: true, flashiesSteps: [cookieFlowStep(3)] })
+    this.setData({ flashiesShow: true, flashiesSteps: [cookieFlowStep(3), { key: 'rank', title: '位列第3', content: '厉害，你打败了85%的读友', theme: { bg: '#8A38F5', fg: '#FFF3D8' }, scene: 'trophy' }, { key: 'streak', title: '连战3天', content: '连续战斗，继续保持', theme: { bg: '#4177C9', fg: '#ffffff' }, scene: 'flame' }] })
   },
   onFlashiesDone() {
     this.setData({ flashiesShow: false })

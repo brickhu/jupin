@@ -31,6 +31,10 @@
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
   · 2026-12-16 业务接入 + 旧方案清退：index / vocab-review 的 `<flow-modal>` 已换为常驻 `<flashies>`（fixed z300，全屏 XR）；
+  · 2026-12-16 奖杯/火焰 XR 资产：从已删的 Three 奖杯几何（Lathe 杯体/底座、Torus 双耳、Extrude 星）烘成 trophy.glb（400KB，bbox 归一化到宽约550）；
+    火焰用旧 fire.svg 外焰/内芯/高光路径生成 3D 挤出层（正反双面都有内焰、FOV 内高度约616），flame.glb 401KB；
+    flashies 的 iconModels 按 steps[i].scene 映射 cookie/trophy/flame（3 个预挂槽位各自 model）。临时三步 demo 实拍 cookie→trophy→flame hold 正常（2/3、3/3 步骤条）。主包 1850KB（<2MB 限），sub107KB。
+    ⚠️ 图标自己的入场/循环/离场动画（火焰点亮/闪烁/熄灭等）还没做；当前只有旋转 loop + 最终 alpha fade。
     flashies 补回 confirm / interrupt 事件与 pageLifetimes.hide，两页 flowVisible/flowSteps → flashiesShow/flashiesSteps；两份页面 json 注册 flashies。
     步骤纯逻辑移入 `components/flashies/flashies-steps.ts`（不再依赖 canvas-stage）；所有引用更新。
     删除 components/flow-modal、components/canvas-stage、components/scene3d-stage、pages/scene3d 子包与其 preloadRule；Three.js 三模型/three-bundle 全删；
