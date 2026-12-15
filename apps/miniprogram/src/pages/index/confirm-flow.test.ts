@@ -14,12 +14,12 @@ const CONTROLLER = readFileSync(DIR + 'player-controller.ts', 'utf-8')
 const flow = PAGE.slice(PAGE.indexOf('  showConfirmFlow(res: ClaimCookiesResponse)'), PAGE.indexOf('  onFlashiesDone('))
 
 describe('确认结果的全屏 XR 串行闪屏', () => {
-  it('⭐ 页面注册并使用 flashies；常驻挂载，不能 wx:if', () => {
+  it('⭐ 页面注册并使用 flashies；隐藏时必须 wx:if 卸载，避免全屏层拦截点击', () => {
     expect(PAGE_JSON).toContain('"flashies"')
     expect(PAGE_WXML).toContain('<flashies')
     expect(PAGE_WXML).toContain('bind:done="onFlashiesDone"')
     expect(PAGE_WXML).toContain('bind:interrupt="onFlashiesInterrupt"')
-    expect(PAGE_WXML).not.toMatch(/<flashies[^>]*wx:if/)
+    expect(PAGE_WXML).toMatch(/<flashies[^>]*wx:if="\{\{flashiesShow\}\}"/)
   })
 
   it('⭐ 饼干 / 连战两种奖励独立：饼干看 claimed，连战看今日首次', () => {

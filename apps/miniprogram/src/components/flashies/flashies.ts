@@ -223,7 +223,7 @@ function installProjectFont(): void {
 
 Component({
   properties: {
-    /** 是否展示；由父级常驻挂载，show 变 false 时清状态 */
+    /** 是否展示；父级用 wx:if 挂载，show 变 false 时卸载，避免不可见 XR 画布拦截点击 */
     show: { type: Boolean, value: false },
     /** 与 flashies 同一套 FlowStep：顺序 = 播放顺序（每项 title/content/theme/confirm/scene） */
     steps: { type: Array, value: [] as FlowStep[] },
@@ -232,7 +232,7 @@ Component({
   },
 
   data: {
-    /** 常驻挂载时，show=false 也必须把 3D 场景内容藏掉（否则饼干的 canvas 会浮在页面上一直转） */
+    /** show=false 时也把 3D 场景内容藏掉（组件卸载前的一帧不留下可见画布） */
     contentVisible: false,
     /** xr-text 的 value 从空串起步后不会刷新 glyph；不可见时也用空格占位，不用空串 */
     activeTitle: ' ',
