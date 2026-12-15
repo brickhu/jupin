@@ -93,7 +93,7 @@ function makeRng(seed) {
 // ── 木柴 / 石头（与 flame.glb 的生成参数逐项一致，只把 GLB 离线烘焙搬到运行时） ───────────────
 
 function buildLogs(content) {
-  const logMat = new MeshStandardMaterial({ color: LOG_COLOR, roughness: 0.76, metalness: 0 })
+  const logMat = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.76, metalness: 0, vertexColors: true })
   const up = new Vector3(0, 1, 0)
   const meshes = []
   for (let k = 0; k < 5; k++) {
@@ -102,7 +102,13 @@ function buildLogs(content) {
     const inner = new Vector3(Math.cos(a + 0.18) * LOG_INNER_R[k], LOG_INNER_Y[k], Math.sin(a + 0.18) * LOG_INNER_R[k])
     const dir = inner.clone().sub(outer)
     const len = dir.length()
-    const mesh = new Mesh(new CylinderGeometry(LOG_RADIUS, LOG_RADIUS, len, k % 2 ? 7 : 8, 1, false), logMat)
+    const lg = new CylinderGeometry(LOG_RADIUS, LOG_RADIUS, len, k % 2 ? 7 : 8, 1, false)
+    { const pa = lg.attributes.position; const col = new Float32Array(pa.count * 3); const br = 0x5f4034
+      const brR = (br >> 16 & 255) / 255, brG = (br >> 8 & 255) / 255, brB = (br & 255) / 255
+      for (let vi = 0; vi < pa.count; vi++) { const t = (pa.getY(vi) + len / 2) / len; const hot = Math.max(0, (t - 0.55) / 0.45) ** 1.5 * 0.88
+        col[vi * 3] = brR * (1 - hot) + 1.0 * hot; col[vi * 3 + 1] = brG * (1 - hot) + 0.24 * hot; col[vi * 3 + 2] = brB * (1 - hot) + 0.035 * hot }
+      lg.setAttribute('color', new BufferAttribute(col, 3)) }
+    const mesh = new Mesh(lg, logMat)
     mesh.quaternion.setFromUnitVectors(up, dir.normalize())
     mesh.position.copy(outer).add(inner).multiplyScalar(0.5)
     mesh.castShadow = true
@@ -260,11 +266,11 @@ function makeFlameLayers() {
   {
     const rng = makeRng(0x0badf00d)
     const seeds = []
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 26; i++) {
       const tint = 0.9 + rng() * 0.2
       seeds.push({
-        x0: (rng() * 2 - 1) * 66,
-        y0: -202 + rng() * 68,
+        x0: (rng() * 2 - 1) * 80,
+        y0: -226 + rng() * 86,
         z0: (rng() * 2 - 1) * 22,
         life: 0.85 + rng() * 0.55,
         phase: rng() * 1.4,
@@ -274,8 +280,8 @@ function makeFlameLayers() {
         wobble: 8 + rng() * 9,
         wobblePhase: rng() * TAU,
         wobbleSpeed: 1.6 + rng() * 1.2,
-        size: 170 + rng() * 92,
-        alpha: 0.3 + rng() * 0.2,
+        size: 180 + rng() * 100,
+        alpha: 0.4 + rng() * 0.22,
         r0: 1.0, g0: 0.5 * tint, b0: 0.09 * tint,
         r1: 1.0, g1: 0.25 * tint, b1: 0.035 * tint,
       })
@@ -287,11 +293,11 @@ function makeFlameLayers() {
   {
     const rng = makeRng(0x51a7c0de)
     const seeds = []
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < 110; i++) {
       const tint = 0.86 + rng() * 0.28
       seeds.push({
-        x0: (rng() * 2 - 1) * 104,
-        y0: -214 + rng() * 48,
+        x0: (rng() * 2 - 1) * 110,
+        y0: -232 + rng() * 62,
         z0: (rng() * 2 - 1) * 30,
         life: 0.66 + rng() * 0.48,
         phase: rng() * 1.14,
@@ -301,8 +307,8 @@ function makeFlameLayers() {
         wobble: 10 + rng() * 12,
         wobblePhase: rng() * TAU,
         wobbleSpeed: 2.0 + rng() * 1.6,
-        size: 82 + rng() * 80,
-        alpha: 0.8 + rng() * 0.2,
+        size: 94 + rng() * 90,
+        alpha: 0.84 + rng() * 0.16,
         r0: 1.0, g0: 0.52 * tint, b0: 0.10 * tint,
         r1: 1.0, g1: 0.16 * tint, b1: 0.018 * tint,
       })
@@ -314,11 +320,11 @@ function makeFlameLayers() {
   {
     const rng = makeRng(0x2b9f4a17)
     const seeds = []
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 24; i++) {
       const tint = 0.9 + rng() * 0.2
       seeds.push({
-        x0: (rng() * 2 - 1) * 58,
-        y0: -214 + rng() * 46,
+        x0: (rng() * 2 - 1) * 64,
+        y0: -226 + rng() * 62,
         z0: (rng() * 2 - 1) * 18,
         life: 0.34 + rng() * 0.38,
         phase: rng() * 0.72,
@@ -328,8 +334,8 @@ function makeFlameLayers() {
         wobble: 4 + rng() * 5,
         wobblePhase: rng() * TAU,
         wobbleSpeed: 2.6 + rng() * 1.8,
-        size: 44 + rng() * 44,
-        alpha: 0.62 + rng() * 0.22,
+        size: 50 + rng() * 50,
+        alpha: 0.68 + rng() * 0.22,
         r0: 1.0, g0: 0.82 * tint, b0: 0.32 * tint,
         r1: 1.0, g1: 0.42 * tint, b1: 0.05 * tint,
       })
