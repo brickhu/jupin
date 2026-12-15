@@ -27,18 +27,6 @@
 
 ## 在做
 
-- [ ] **B216** **flashies 新全屏 XR-FRAME 组件 MVP：cookie 的真实 glTF + 纯 XR 文字/按钮 + 运镜**
-  （用户 2026-12-15：别只拿内置圆球糊弄，另起 flashies 全屏组件，全部画在 XR-FRAME 里，用镜头控制入场/离场）
-  · 新 `components/flashies`（json `renderer:"xr-frame"`，WXML 根只有一个 `<xr-scene>`，没有 view 叠层）：
-    标题 / 正文 / 按钮全部是 `xr-text` / `xr-mesh`；按钮挂 `cube-shape` + `bind:touch-shape`。
-  · 把现有 `cookie3d-model` 的 96 点轮廓 + 20 颗倒角豆原样烘焙成 `pages/scene3d/cookie.glb`（224KB），
-    不再用歪斜椭球假装饼干；xr-gltf 读它。
-  · 相机：入场从远推近 + 透明→背景色；确认后沿弧线推远（下一步并行换对象/换背景色）；最后一步转向远离→背景透明→done。
-    HUD 按相机位置/朝向逐帧跟随（保持屏幕距离 2.4 世界单位）；图标按帧绕 Y 自转；clearColor 逐帧 tween。
-  · ui-kit 加入试用入口（常驻挂载，非 wx:if；默认 show=false 且 pointer-events:none）。
-  · 单屏已实拍验证：真实轮廓 glTF、`xr-text` 标题/正文、黑色按钮和“我知道了”都在 XR-FRAME 内可见；typecheck / 764 测试 / build 绿。
-    ⚠️ 多步转场、trophy / flame、旧 flow-modal 业务替换都还在 B217；旧业务代码未动。
-
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
@@ -2010,6 +1998,18 @@
   · 加载失败留 `err` + 可重试；不改变现有 3D 时长 / 音效 / 镜头 / 退场。
   **做完的标志**：app-config / scene3d 守卫更新；`build` 后 three-bundle.js 落到 `dist/pages/scene3d/`、
   主包少 ~0.54MB；typecheck / test / check:docs 绿；devtools 里三个 scene 正常播。
+
+- [x] **B216** **flashies 新全屏 XR-FRAME 组件 MVP：cookie 的真实 glTF + 纯 XR 文字/按钮 + 运镜**
+  （用户 2026-12-15：别只拿内置圆球糊弄，另起 flashies 全屏组件，全部画在 XR-FRAME 里，用镜头控制入场/离场）
+  · 新 `components/flashies`（json `renderer:"xr-frame"`，WXML 根只有一个 `<xr-scene>`，没有 view 叠层）：
+    标题 / 正文 / 按钮全部是 `xr-text` / `xr-mesh`；按钮挂 `cube-shape` + `bind:touch-shape`。
+  · 把现有 `cookie3d-model` 的 96 点轮廓 + 20 颗倒角豆原样烘焙成 `pages/scene3d/cookie.glb`（224KB），
+    不再用歪斜椭球假装饼干；xr-gltf 读它。
+  · 相机：入场从远推近 + 透明→背景色；确认后沿弧线推远（下一步并行换对象/换背景色）；最后一步转向远离→背景透明→done。
+    HUD 按相机位置/朝向逐帧跟随（保持屏幕距离 2.4 世界单位）；图标按帧绕 Y 自转；clearColor 逐帧 tween。
+  · ui-kit 加入试用入口（常驻挂载，非 wx:if；默认 show=false 且 pointer-events:none）。
+  · 单屏已实拍验证：真实轮廓 glTF、`xr-text` 标题/正文、黑色按钮和“我知道了”都在 XR-FRAME 内可见；typecheck / 764 测试 / build 绿。
+    ⚠️ 多步转场、trophy / flame、旧 flow-modal 业务替换都还在 B217；旧业务代码未动。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
