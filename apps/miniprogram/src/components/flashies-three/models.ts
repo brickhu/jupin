@@ -5,7 +5,7 @@
  */
 export { createCookie3DScene } from './cookie3d-model'
 export { createTrophy3DScene } from './trophy3d-model'
-export { createFlame3DScene } from './flame3d-model'
+export { createFlameBonfire as createFlame3DScene } from './flame-bonfire'
 export type { Cookie3DScene } from './cookie3d-model'
 export type { Trophy3DScene } from './trophy3d-model'
 export type { Flame3DScene } from './flame3d-model'
