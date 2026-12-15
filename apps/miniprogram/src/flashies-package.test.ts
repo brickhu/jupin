@@ -95,7 +95,7 @@ describe('flashies-three 公共分包（分包异步化 + 占位组件）', () =
     expect(index).not.toContain('createThreeUI')
     expect(index).not.toContain("select('#f3ui-")
     expect(index).not.toContain('_ensureUi')
-    expect(index).toContain('buildCoverHud(view')
+    expect(index).toContain('buildCoverHud(this._view')
     expect(index).toContain('onHudTap')
     expect(index).toContain('renderAt(now, null)')
     expect(wxml).toContain('<cover-view')
