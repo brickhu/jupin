@@ -34,6 +34,7 @@ const UI_FADE_MS = 180
 /** HUD 放在相机前方固定距离：文本大小在推镜/换场过程中不变 */
 const HUD_DIST = 2.4
 const ICON_POSITIONS = ICON_CENTERS.map((p) => p.join(' '))
+const ICON_FIRE_POS = ICON_CENTERS.map((p) => p[0] + ' ' + (p[1] - 0.16) + ' ' + p[2])
 
 
 type Vec3 = [number, number, number]
@@ -250,6 +251,7 @@ Component({
     iconCount: 0,
     iconShown: [false, false, false] as boolean[],
     iconPos: ICON_POSITIONS,
+    iconFirePos: ICON_FIRE_POS,
     iconModels: ['flashies-cookie', 'flashies-cookie', 'flashies-cookie'] as string[],
   },
 
