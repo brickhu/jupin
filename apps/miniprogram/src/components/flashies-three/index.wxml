@@ -1,4 +1,5 @@
-<view wx:if="{{show}}" style="position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:9999;background:{{bg}};overflow:hidden">
-  <canvas type="webgl" id="f3c-{{uid}}" style="position:absolute;left:0;top:7vh;width:100vw;height:100vw;transform-origin:50% 50%;transform:{{iconTransform}};"></canvas>
+<view wx:if="{{show}}" style="position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:9999;background:{{bg}};overflow:hidden" bindtouchstart="onCanvasTouch">
+  <!-- -- 共享 3D 舞台铺满全屏（透明底；相机在 shared-stage.ts 里），主题底色由本 view 的 background 逐帧 tween -- -->
+  <canvas type="webgl" id="f3c-{{uid}}" style="position:absolute;left:0;top:0;width:100vw;height:100vh;" bindtouchstart="onCanvasTouch"></canvas>
   <canvas type="webgl" id="f3ui-{{uid}}" style="position:absolute;left:0;top:0;width:100vw;height:100vh;" bindtouchstart="onCanvasTouch"></canvas>
 </view>

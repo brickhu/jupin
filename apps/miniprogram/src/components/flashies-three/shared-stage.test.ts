@@ -1,0 +1,206 @@
+import { describe, expect, it } from 'vitest'
+import { PerspectiveCamera, Vector3 } from './three-bundle'
+import {
+  F3_FIT_WIDTH_RATIO,
+  F3_GROUND_Y,
+  f3EaseInOut,
+  f3EnterPose,
+  f3ExitPose,
+  f3HomePose,
+  f3StageMetrics,
+  f3TransitPose,
+} from './shared-stage'
+import {
+  F3_BASE_FOV,
+  F3_ENTER_MS,
+  F3_HOME_CAMERA_LIFT,
+  F3_HOME_FRONT_Z,
+  F3_HOME_SIDE_X,
+  F3_ICON_CENTERS,
+  F3_ICON_Y,
+  F3_LEAVE_MS,
+  F3_TRANSIT_MS,
+} from './timeline'
+
+/**
+ * 共享 3D 舞台的纯数学守卫：不依赖 wx / WebGL，只核对 timeline 口径、三屏同地面与定格画框比例。
+ * 实际画面（三屏实拍）另见 task-4 的 .tmp 截图；这里守住以后调 timeline 时不会被悄悄改坏。
+ */
+
+type V3 = [number, number, number]
+interface Pose {
+  cam: V3
+  target: V3
+}
+
+/** 与 models.ts 里三个模型实测包围盒（bounds）一致；三屏的 max 边都是 height */
+const MODEL_HEIGHTS: V3 = [434.6560327148438, 433.124, 300.9720514370348]
+
+/** 把 shared-stage（@ts-nocheck）返回的数组姿态收窄成三元组，方便类型检查 */
+const asPose = (p: any): Pose => ({ cam: p.cam as V3, target: p.target as V3 })
+
+/** 用与 shared-stage 同样的 fit 公式算出三屏 root 中心：底边落在 F3_GROUND_Y，最大边 = 65% 画框宽 */
+function slotCenters(width = 375, height = 812): V3[] {
+  const { targetSize } = f3StageMetrics(width, height)
+  return MODEL_HEIGHTS.map((h, i) => {
+    const scale = targetSize / h
+    const anchor = F3_ICON_CENTERS[i]!
+    return [anchor[0], F3_GROUND_Y + (h / 2) * scale, anchor[2]] as V3
+  })
+}
+
+function project(cam: V3, target: V3, aspect: number, point: V3) {
+  const c = new PerspectiveCamera(F3_BASE_FOV, aspect, 0.05, 80)
+  c.position.set(cam[0], cam[1], cam[2])
+  c.lookAt(new Vector3(target[0], target[1], target[2]))
+  c.updateMatrixWorld(true)
+  c.updateProjectionMatrix()
+  const v = new Vector3(point[0], point[1], point[2]).project(c)
+  return { x: v.x, y: v.y }
+}
+
+describe('flashies-three 共享舞台机位与画框', () => {
+  it('timeline 时长保持 XR 口径', () => {
+    expect([F3_ENTER_MS, F3_TRANSIT_MS, F3_LEAVE_MS]).toEqual([380, 360, 420])
+    expect(F3_ICON_Y).toBe(0.745)
+    expect(F3_HOME_SIDE_X).toBe(2.3)
+    expect(F3_HOME_FRONT_Z).toBe(3.4)
+    expect(F3_HOME_CAMERA_LIFT).toBe(0.55)
+    expect(F3_BASE_FOV).toBe(45)
+    // 旧 GLB 的底边落点：三屏统一到同一水平面 0.238
+    expect(F3_GROUND_Y).toBeCloseTo(0.2381, 4)
+  })
+
+  it('fit：最大边占画框宽 60–70%，三屏底边都落在 F3_GROUND_Y', () => {
+    const { targetSize, visibleWidth } = f3StageMetrics(375, 812)
+    expect(targetSize / visibleWidth).toBeCloseTo(F3_FIT_WIDTH_RATIO, 6)
+    expect(F3_FIT_WIDTH_RATIO).toBeGreaterThanOrEqual(0.6)
+    expect(F3_FIT_WIDTH_RATIO).toBeLessThanOrEqual(0.7)
+
+    slotCenters().forEach((c, i) => {
+      const h = MODEL_HEIGHTS[i]!
+      const scale = targetSize / h
+      // root 中心 − 半高 × scale ＝ 统一地面
+      expect(c[1] - (h / 2) * scale).toBeCloseTo(F3_GROUND_Y, 6)
+      // 三屏中心几乎一致（模型包围盒高度略不同，误差 < 1mm 世界单位）
+      expect(c[1]).toBeCloseTo(0.753, 2)
+    })
+  })
+
+  it('三屏 home 机位：side ±2.3 / lift .55 / front 3.4 交替，定格构图一致且中心在画框上方约 20%', () => {
+    const centers = slotCenters()
+    const aspect = 375 / 812
+    centers.forEach((c, i) => {
+      const home = asPose(f3HomePose(i, centers))
+      const side = i % 2 === 0 ? F3_HOME_SIDE_X : -F3_HOME_SIDE_X
+      expect(home.target[0]).toBeCloseTo(c[0], 6)
+      expect(home.target[1]).toBeCloseTo(c[1] - F3_ICON_Y, 6)
+      expect(home.target[2]).toBeCloseTo(c[2], 6)
+      expect(home.cam[0]).toBeCloseTo(c[0] + side, 6)
+      expect(home.cam[1]).toBeCloseTo(c[1] - F3_ICON_Y + F3_HOME_CAMERA_LIFT, 6)
+      expect(home.cam[2]).toBeCloseTo(c[2] + F3_HOME_FRONT_Z, 6)
+
+      // 投影 root 包围盒：中心在画框中心上方约 20–24%，最大边（高）占画框宽 60–70%
+      const half = f3StageMetrics(375, 812).targetSize / 2
+      const center = project(home.cam, home.target, aspect, c)
+      const top = project(home.cam, home.target, aspect, [c[0], c[1] + half, c[2]])
+      const bottom = project(home.cam, home.target, aspect, [c[0], c[1] - half, c[2]])
+      const abovePct = (center.y / 2) * 100
+      expect(abovePct).toBeGreaterThan(20)
+      expect(abovePct).toBeLessThan(24)
+      const heightPctOfWidth = Math.abs((top.y - bottom.y) / 2) * (812 / 375) * 100
+      expect(heightPctOfWidth).toBeGreaterThan(60)
+      expect(heightPctOfWidth).toBeLessThan(70)
+    })
+  })
+
+  it('enter：从空中高位二次贝塞尔推到 home；ease 端点/中点正确', () => {
+    const centers = slotCenters()
+    const home = asPose(f3HomePose(0, centers))
+    const start = asPose(f3EnterPose(0, 0, centers))
+    expect(start.cam[0]).toBeCloseTo(home.cam[0] - 6.2, 6)
+    expect(start.cam[1]).toBeCloseTo(home.cam[1] + 2.4, 6)
+    expect(start.cam[2]).toBeCloseTo(home.cam[2] + 2.8, 6)
+    expect(start.target).toEqual(home.target)
+
+    const end = asPose(f3EnterPose(0, 1, centers))
+    expect(end.cam[0]).toBeCloseTo(home.cam[0], 6)
+    expect(end.cam[1]).toBeCloseTo(home.cam[1], 6)
+    expect(end.cam[2]).toBeCloseTo(home.cam[2], 6)
+
+    // 中点：quadratic(air, ctrl, home, .5)，ctrl = 中点 + [1.5, .8, 0]
+    const air = start.cam
+    const mid: V3 = [
+      (air[0] + home.cam[0]) / 2,
+      (air[1] + home.cam[1]) / 2,
+      (air[2] + home.cam[2]) / 2,
+    ]
+    const ctrl: V3 = [mid[0] + 1.5, mid[1] + 0.8, mid[2] + 0]
+    const half = asPose(f3EnterPose(0, 0.5, centers))
+    expect(half.cam[0]).toBeCloseTo(0.25 * air[0] + 0.5 * ctrl[0] + 0.25 * home.cam[0], 6)
+    expect(half.cam[1]).toBeCloseTo(0.25 * air[1] + 0.5 * ctrl[1] + 0.25 * home.cam[1], 6)
+
+    expect(f3EaseInOut(0)).toBe(0)
+    expect(f3EaseInOut(1)).toBe(1)
+    expect(f3EaseInOut(0.5)).toBeCloseTo(0.5, 6)
+  })
+
+  it('transit：home(i) → home(i+1) 连续，控制点左右交替 ±1.6X / +0.5Y', () => {
+    const centers = slotCenters()
+    for (let i = 0; i < 2; i++) {
+      const from = asPose(f3HomePose(i, centers))
+      const to = asPose(f3HomePose(i + 1, centers))
+      const start = asPose(f3TransitPose(i, 0, centers))
+      const end = asPose(f3TransitPose(i, 1, centers))
+      expect(start.cam[0]).toBeCloseTo(from.cam[0], 6)
+      expect(start.cam[1]).toBeCloseTo(from.cam[1], 6)
+      expect(start.cam[2]).toBeCloseTo(from.cam[2], 6)
+      expect(end.cam[0]).toBeCloseTo(to.cam[0], 6)
+      expect(end.cam[1]).toBeCloseTo(to.cam[1], 6)
+      expect(end.cam[2]).toBeCloseTo(to.cam[2], 6)
+      expect(end.target[0]).toBeCloseTo(to.target[0], 6)
+      expect(end.target[2]).toBeCloseTo(to.target[2], 6)
+
+      const mid: V3 = [
+        (from.cam[0] + to.cam[0]) / 2,
+        (from.cam[1] + to.cam[1]) / 2,
+        (from.cam[2] + to.cam[2]) / 2,
+      ]
+      const sign = i % 2 === 0 ? -1 : 1
+      const ctrl: V3 = [mid[0] + sign * 1.6, mid[1] + 0.5, mid[2]]
+      const half = asPose(f3TransitPose(i, 0.5, centers))
+      expect(half.cam[0]).toBeCloseTo(0.25 * from.cam[0] + 0.5 * ctrl[0] + 0.25 * to.cam[0], 6)
+      expect(half.cam[1]).toBeCloseTo(0.25 * from.cam[1] + 0.5 * ctrl[1] + 0.25 * to.cam[1], 6)
+      expect(half.target[0]).toBeCloseTo((from.target[0] + to.target[0]) / 2, 6)
+      expect(half.target[2]).toBeCloseTo((from.target[2] + to.target[2]) / 2, 6)
+    }
+  })
+
+  it('leave：从当前 home 经右上高位远离，e=1 时 = target + [7.2, 3.2, 8.2]，target 固定', () => {
+    const centers = slotCenters()
+    for (let i = 0; i < 3; i++) {
+      const home = asPose(f3HomePose(i, centers))
+      const start = asPose(f3ExitPose(i, 0, centers))
+      expect(start.cam[0]).toBeCloseTo(home.cam[0], 6)
+      expect(start.cam[1]).toBeCloseTo(home.cam[1], 6)
+      expect(start.cam[2]).toBeCloseTo(home.cam[2], 6)
+      expect(start.target).toEqual(home.target)
+
+      const end = asPose(f3ExitPose(i, 1, centers))
+      expect(end.cam[0]).toBeCloseTo(home.target[0] + 7.2, 6)
+      expect(end.cam[1]).toBeCloseTo(home.target[1] + 3.2, 6)
+      expect(end.cam[2]).toBeCloseTo(home.target[2] + 8.2, 6)
+      expect(end.target).toEqual(home.target)
+
+      const mid: V3 = [
+        (home.cam[0] + end.cam[0]) / 2,
+        (home.cam[1] + end.cam[1]) / 2,
+        (home.cam[2] + end.cam[2]) / 2,
+      ]
+      const ctrl: V3 = [mid[0] + 1.1, mid[1] + 0.8, mid[2]]
+      const half = asPose(f3ExitPose(i, 0.5, centers))
+      expect(half.cam[0]).toBeCloseTo(0.25 * home.cam[0] + 0.5 * ctrl[0] + 0.25 * end.cam[0], 6)
+      expect(half.cam[1]).toBeCloseTo(0.25 * home.cam[1] + 0.5 * ctrl[1] + 0.25 * end.cam[1], 6)
+    }
+  })
+})
