@@ -30,6 +30,12 @@
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
+  · 2026-12-15 续：按反馈把文字组顶边改为「中线下 1 行标题字高」（实测画布 54.7%，约 62px≈标题字高）；
+    XR Text 的 `_updateRenderData` 写死 fontFamily=Arial → 重写该内部方法，仅把 QueryGlyphs 的 family 换成 app.wxss 的
+    `-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif`（同一 Typesetting/FillRenderData）；标题仍三份错位叠粗。
+    新增背景受光渐变：flashies-bglight.png（白色径向/纵向渐变）+ 透明 plane（renderQueue 400，在图标前绘制），
+    `writeBackground` 设置 u_baseColorFactor alpha 与 clearColor 同步；混合 alpha 通道固定 dst（blendSrcAlpha 0 / blendDstAlpha 1），
+    避免把带 alpha canvas 的整体 alpha 拉低而透出页面。
   · 2026-12-15 布局 v3：图标按“容器”定位——整个图标区在中线上方，容器底边=画布高度 45%（实测底边 45.06%，视觉中心约 28.2%）；文字组顶边下移到 65%（组中心约 70%）、容器仍 75% 居中折行；
     标题加粗（xr-text 无 font-weight → 三份 ±0.025 错位文本叠字）；按钮底边=底部 5% + safe-area-inset-bottom（实拍 1196px / 安全区 1261px 内），
     阴影改 renderQueue=500 修掉 -1 溢出成 uint max 盖在饼干上的问题并随图标下移；同时修出安全区数据从 wx.getWindowInfo 动态计算。

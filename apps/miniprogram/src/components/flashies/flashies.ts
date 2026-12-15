@@ -91,6 +91,63 @@ function easeInOut(t: number): number {
   return t * t * (3 - 2 * t)
 }
 
+/** 和 app.wxss 的 page 正常字体一致（XR-FRAME Text 内部把 fontFamily 写死为 Arial） */
+const PROJECT_FONT_FAMILY = "-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif"
+
+/**
+ * XR-FRAME 内置 Text._updateRenderData 把字体写死成 Arial，中文会落到难看的 fallback。
+ * 装上同一段排版逻辑，只把 QueryGlyphs 的 fontFamily 换成 CSS 正常字体栈；字体注册/排版仍用官方 helper。
+ */
+function installProjectFont(): void {
+  const xr: any = (wx as any).getXrFrameSystem?.()
+  const Text: any = xr?.Text
+  const proto: any = Text?.prototype
+  if (!proto || proto.__flashiesProjectFont) return
+  try {
+    const original = proto._updateRenderData
+    if (typeof original !== 'function') return
+    proto._updateRenderData = function (data: any) {
+      original.call(this, data)
+      try {
+        if (!this._renderDatas || !this._renderDatas.length || !this._glyphs || !this._glyphs.length) return
+        const template = this._renderDatas[0]
+        const VBuffer = template.vertexBuffer.constructor
+        const IBuffer = template.indexBuffer.constructor
+        const floatsPerVertex = template.vertexBuffer._byteSize / Math.max(1, template.vertexNum * 4)
+        const glyphs = Text.QueryGlyphs(this.scene, this._value, false, false, data.size, PROJECT_FONT_FAMILY)
+        if (!glyphs || !glyphs.length) return
+        this._glyphs = glyphs
+        const lines: any[] = []
+        const textures: any[] = []
+        Text.Typesetting(
+          glyphs, lines, textures,
+          this._width === undefined ? -1 : this._width,
+          this._height === undefined ? -1 : this._height,
+          this._lineHeight, this._anchor, this._padding, this._vertAlign, this._horzAlign,
+        )
+        const renderDatas: any[] = []
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i]
+          const count = line.length
+          if (!count) continue
+          const vertexNum = 4 * count
+          const indiceNum = 6 * count
+          const fv = new Float32Array(vertexNum * floatsPerVertex)
+          const iv = new Uint16Array(indiceNum)
+          Text.FillRenderData(fv, iv, line)
+          renderDatas.push({
+            vertexBuffer: new VBuffer(fv, this._getVertexLayout()),
+            indexBuffer: new IBuffer(iv, false),
+            vertexNum, indiceNum, texture: textures[i],
+          })
+        }
+        this._renderDatas = renderDatas
+      } catch (e) { /* 保留原 Arial 结果，不让字体增强打断 text 渲染 */ }
+    }
+    proto.__flashiesProjectFont = true
+  } catch (e) { /* 没有 XR-FRAME 环境时保持原样 */ }
+}
+
 Component({
   properties: {
     /** 是否展示；由父级常驻挂载，show 变 false 时清状态 */
@@ -142,7 +199,11 @@ Component({
   },
 
   lifetimes: {
+    created() {
+      installProjectFont()
+    },
     attached() {
+      installProjectFont()
       /** 画布底部 5% 先留空，再把按钮上抬一个 safe-area-inset-bottom；HUD 局部 1 单位 = 0.1 世界 / 透视高度约 66px */
       try {
         const info: any = (wx as any).getWindowInfo?.()
@@ -264,8 +325,14 @@ Component({
     /** 由 xr-camera 的 clear-color 写背景；alpha 0 = 透明（露出页面） */
     writeBackground(color: number[]): void {
       const p = priv(this)
-      const cam = p.scene?.getElementById('flashies-camera')?.getComponent((wx as any).getXrFrameSystem().Camera)
+      const xr = (wx as any).getXrFrameSystem()
+      const cam = p.scene?.getElementById('flashies-camera')?.getComponent(xr.Camera)
       cam?.setData?.({ clearColor: color })
+      /** 背景受光渐变层：和 clearColor 同一 alpha / 同一帧、主题色插值时也同步（不是 UI，不跟 uiAlpha） */
+      const glow = p.scene?.getElementById('flashies-bglight')?.getComponent(xr.Mesh)?.material
+      try {
+        glow?.setVector('u_baseColorFactor', xr.Vector4.createFromNumber(1, 1, 1, Number(color[3] ?? 1)))
+      } catch (e) { /* 背景材质尚未就绪时下次 writeBackground 再补 */ }
     },
 
     writeCamera(): void {

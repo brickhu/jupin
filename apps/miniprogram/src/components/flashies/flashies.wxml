@@ -4,8 +4,10 @@
     <xr-asset-load type="gltf" asset-id="flashies-cookie" src="/pages/scene3d/cookie.glb" />
     <xr-asset-load type="gltf" asset-id="flashies-pill" src="/pages/scene3d/flashies-pill.glb" />
     <xr-asset-load type="texture" asset-id="flashies-shadow" src="/pages/scene3d/flashies-shadow.png" />
+    <xr-asset-load type="texture" asset-id="flashies-bglight" src="/pages/scene3d/flashies-bglight.png" />
     <xr-asset-material asset-id="ui-text-mat" effect="simple" states="alphaMode:BLEND" />
     <xr-asset-material asset-id="flashies-shadow-mat" effect="simple" uniforms="u_baseColorMap:flashies-shadow" states="alphaMode:BLEND, depthTestWrite:false" render-queue="500" />
+    <xr-asset-material asset-id="flashies-bglight-mat" effect="simple" uniforms="u_baseColorMap:flashies-bglight,u_baseColorFactor:1 1 1 0" states="alphaMode:BLEND, depthTestWrite:false, cullOn:false, blendSrcAlpha: 0, blendDstAlpha: 1" render-queue="400" />
   </xr-assets>
   <xr-node>
     <xr-node id="flashies-cookie-root" node-id="flashies-cookie-root" visible="{{contentVisible}}">
@@ -14,14 +16,15 @@
     <xr-node node-id="flashies-aim" position="0 0 0"></xr-node>
     <xr-camera id="flashies-camera" node-id="flashies-camera" position="0 0 9" target="flashies-aim" clear-color="0 0 0 0" fov="45" near="0.05" far="60"></xr-camera>
     <xr-node id="flashies-hud" node-id="flashies-hud" position="0 0 1.8" scale="0.1 0.1 0.1">
-      <!-- 布局以画面中心为基准：图标区（容器）整体在中线上方，底边落在 -5% 高度；文字组顶边在 +15% 下方；按钮底边在底部上方 5%，再叠设备安全区 -->
+      <!-- 布局以画面中心为基准：图标区（容器）整体在中线上方，底边落在 -5% 高度；文字组顶边在中线下 1 行标题字高；按钮底边在底部上方 5%，再叠设备安全区 -->
+      <xr-mesh id="flashies-bglight" node-id="flashies-bglight" geometry="plane" rotation="90 0 0" position="0 0 0" scale="11 1 22" material="flashies-bglight-mat" />
       <xr-mesh id="flashies-shadow" node-id="flashies-shadow" geometry="plane" rotation="90 0 0" position="0 1.0 0" scale="5.4 1 1.15" material="flashies-shadow-mat" uniforms="u_baseColorFactor:0 0 0 {{uiAlpha}}" />
       <xr-text id="flashies-step" value="{{stepLabel}}" material="ui-text-mat" position="-4.05 8.35 0" size="0.42" anchor="0 0.5" uniforms="u_baseColorFactor:{{titleColor}} {{uiAlpha}}" />
       <!-- xr-text 没有 font-weight：用三份轻微错位的文本叠出粗体标题（值/颜色/alpha 均走同一个 data） -->
-      <xr-text value="{{activeTitle}}" material="ui-text-mat" position="-0.025 -3.36 0" size="1.0" width="6.8" anchor="0.5 0.5" horz-align="center" uniforms="u_baseColorFactor:{{titleColor}} {{uiAlpha}}" />
-      <xr-text id="flashies-title" value="{{activeTitle}}" material="ui-text-mat" position="0 -3.36 0" size="1.0" width="6.8" anchor="0.5 0.5" horz-align="center" uniforms="u_baseColorFactor:{{titleColor}} {{uiAlpha}}" />
-      <xr-text value="{{activeTitle}}" material="ui-text-mat" position="0.025 -3.36 0" size="1.0" width="6.8" anchor="0.5 0.5" horz-align="center" uniforms="u_baseColorFactor:{{titleColor}} {{uiAlpha}}" />
-      <xr-text id="flashies-content" value="{{activeContent}}" material="ui-text-mat" position="0 -4.64 0" size="0.45" width="6.8" anchor="0.5 0.5" horz-align="center" uniforms="u_baseColorFactor:{{contentColor}} {{uiAlpha}}" />
+      <xr-text value="{{activeTitle}}" material="ui-text-mat" position="-0.025 -1.36 0" size="1.0" width="6.8" anchor="0.5 0.5" horz-align="center" uniforms="u_baseColorFactor:{{titleColor}} {{uiAlpha}}" />
+      <xr-text id="flashies-title" value="{{activeTitle}}" material="ui-text-mat" position="0 -1.36 0" size="1.0" width="6.8" anchor="0.5 0.5" horz-align="center" uniforms="u_baseColorFactor:{{titleColor}} {{uiAlpha}}" />
+      <xr-text value="{{activeTitle}}" material="ui-text-mat" position="0.025 -1.36 0" size="1.0" width="6.8" anchor="0.5 0.5" horz-align="center" uniforms="u_baseColorFactor:{{titleColor}} {{uiAlpha}}" />
+      <xr-text id="flashies-content" value="{{activeContent}}" material="ui-text-mat" position="0 -2.64 0" size="0.45" width="6.8" anchor="0.5 0.5" horz-align="center" uniforms="u_baseColorFactor:{{contentColor}} {{uiAlpha}}" />
       <xr-node id="flashies-button" node-id="flashies-button" position="0 {{buttonY}} 0" cube-shape="size:6.9 1.25 0.5; center: 0 0 0" bind:touch-shape="onConfirmTap" visible="{{buttonVisible}}">
         <!-- 画布宽 75% 的胶囊：底边固定在画布底部上方 5%，向上扩展；按钮底 = theme.fg，字 = theme.bg；第二按钮预留下方堆叠空间 -->
         <xr-gltf id="flashies-button-gltf" model="flashies-pill" scale="0.885 1 1"></xr-gltf>
