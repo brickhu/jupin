@@ -30,6 +30,10 @@
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
+  · 2026-12-15 运镜加速 + 空间感：ENTER 760→380ms、TRANSIT 780→480ms、离场 780→380ms、UI fade 220→180ms；
+    入场改斜角高位俯冲（a 偏移 -0.62→0、y 2.4→0 平方收束、FOV 58→45）；转场抬高 y=1.55·sin(πe) + 横向 S 摆 + FOV 45→57→45；
+    离场 y=1.9·sin(πe)+侧摆、FOV45→55；HUD 跟位升级为 3D（按 cam 全向量缩到 HUD_DIST，并按俯仰角 tilt），保证背景光层随镜头铺满。
+    实拍确认 hold 画面正常：开场到 hold 598ms、离场 418ms；FOV/UV 正常。
   · 2026-12-15 续：按反馈把文字组顶边改为「中线下 1 行标题字高」（实测画布 54.7%，约 62px≈标题字高）；
     XR Text 的 `_updateRenderData` 写死 fontFamily=Arial → 重写该内部方法，仅把 QueryGlyphs 的 family 换成 app.wxss 的
     `-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif`（同一 Typesetting/FillRenderData）；标题仍三份错位叠粗。

@@ -3,10 +3,10 @@
  *
  * 一个 xr-scene 里预先挂好动画模型；调用方给 `steps` 序列（同一个 FlowStep 形状），
  * 每一步只有标题 / 文字 / 按钮文案与背景色不同。镜头负责入场 / 换场 / 离场：
- *   · 入场：相机从远处推到饼干的近处；同时透明 → 背景色 A
+ *   · 入场：相机从左上高处斜切俯冲到正面近处（FOV 58→45 收紧）；同时透明 → 背景色 A
  *   · 留在镜头前：模型自己一直绕 Y 转
- *   · 下一步：镜头沿弧线推远再推近，旧动画 → 新动画；背景色 A → B 并行
- *   · 最后一步确认：镜头转向另一边远离，背景回到透明，再 emit done
+ *   · 下一步：镜头抬高沿 3D 弧线 + S 摆推远再推近（中段 FOV 拉宽），旧动画 → 新动画；背景色 A → B 并行
+ *   · 最后一步确认：镜头升高侧摆远离（FOV 拉宽），背景/物体/UI 回透明，再 emit done
  *
  * 标题 / 文字 / 按钮都在 XR-FRAME 里（xr-text / xr-mesh + 点击轮廓），没有 view。
  * 这是新组件 MVP：只接了 cookie 的 glTF；trophy / flame 资产仍走旧 scene3d-stage。
@@ -15,12 +15,14 @@ import { normalizeFlowStep, type FlowStep } from '../flow-modal/flow-modal-steps
 
 const NEAR_R = 4.2
 const FAR_R = 9
-const ENTER_MS = 760
-const TRANSIT_MS = 780
+const ENTER_MS = 380
+const TRANSIT_MS = 480
+const LEAVE_MS = 380
 const ORBIT_RAD = 1.15
+const BASE_FOV = 45
 const SPIN_RAD_PER_SEC = 1.05
 /** HUD 淡入 / 淡出（开场运镜结束才淡入；离场镜头一开始就同步淡出） */
-const UI_FADE_MS = 220
+const UI_FADE_MS = 180
 /** HUD 放在相机前方固定距离：文本大小在推镜/换场过程中不变 */
 const HUD_DIST = 2.4
 
@@ -343,6 +345,14 @@ Component({
       const tr = camEl.getComponent(xr.Transform)
       const r = NEAR_R
       tr.position.setValue(Math.sin(p.angle) * r, 0, Math.cos(p.angle) * r)
+      camEl.getComponent(xr.Camera)?.setData?.({ fov: BASE_FOV })
+    },
+
+    /** 运镜时的焦距变化：中段拉宽、落位收紧，形成 dolly-zoom 空间感 */
+    writeFov(fov: number): void {
+      const p = priv(this)
+      const cam = p.scene?.getElementById('flashies-camera')?.getComponent((wx as any).getXrFrameSystem().Camera)
+      cam?.setData?.({ fov })
     },
 
     onConfirmTap(): void {
@@ -379,7 +389,11 @@ Component({
         const t = Math.min(1, (now - p.startedAt) / ENTER_MS)
         const e = easeInOut(t)
         const r = FAR_R + (NEAR_R - FAR_R) * e
-        camTr.position.setValue(Math.sin(p.angle) * r, 0, Math.cos(p.angle) * r)
+        /** 从左上高处、斜角远距离俯冲切入正面；FOV 从 58 收到 45，画面有纵深感 */
+        const a = p.angle - 0.62 * (1 - e)
+        const y = 2.4 * (1 - e) * (1 - e)
+        camTr.position.setValue(Math.sin(a) * r, y, Math.cos(a) * r)
+        this.writeFov(BASE_FOV + 13 * (1 - e))
         this.writeBackground(mixColor([0, 0, 0, 0], rgba(normalizeFlowStep(steps[0], 0).theme.bg, 1), e))
         if (t >= 1) {
           p.phase = 'ui-in'
@@ -398,9 +412,13 @@ Component({
       } else if (p.phase === 'transit') {
         const t = Math.min(1, (now - p.startedAt) / TRANSIT_MS)
         const e = easeInOut(t)
-        const r = NEAR_R + (FAR_R - NEAR_R) * Math.sin(Math.PI * e)
-        const a = p.fromAngle + (p.toAngle - p.fromAngle) * e
-        camTr.position.setValue(Math.sin(a) * r, 0, Math.cos(a) * r)
+        const arc = Math.sin(Math.PI * e)
+        const r = NEAR_R + (FAR_R - NEAR_R) * arc
+        /** 弧线拉远时抬高镜头，再带一点横向 S 摆；中段 FOV 拉宽 */
+        const a = p.fromAngle + (p.toAngle - p.fromAngle) * e + 0.22 * Math.sin(Math.PI * 2 * e)
+        const y = 1.55 * arc
+        camTr.position.setValue(Math.sin(a) * r, y, Math.cos(a) * r)
+        this.writeFov(BASE_FOV + 12 * arc)
         const fromBg = rgba(normalizeFlowStep(steps[p.index], p.index).theme.bg, 1)
         const toBg = rgba(normalizeFlowStep(steps[p.index + 1], p.index + 1).theme.bg, 1)
         this.writeBackground(mixColor(fromBg, toBg, e))
@@ -418,11 +436,14 @@ Component({
           this.writeCamera()
         }
       } else if (p.phase === 'leave') {
-        const t = Math.min(1, (now - p.startedAt) / TRANSIT_MS)
+        const t = Math.min(1, (now - p.startedAt) / LEAVE_MS)
         const e = easeInOut(t)
         const r = NEAR_R + (FAR_R - NEAR_R) * e
-        const a = p.fromAngle + (p.toAngle - p.fromAngle) * e
-        camTr.position.setValue(Math.sin(a) * r, 0, Math.cos(a) * r)
+        /** 离场不是平面后退：镜头同时升高、侧摆越出画框；背景/图标/UI 同步淡出 */
+        const a = p.fromAngle + (p.toAngle - p.fromAngle) * e + 0.16 * Math.sin(Math.PI * 2 * e)
+        const y = 1.9 * Math.sin(Math.PI * e)
+        camTr.position.setValue(Math.sin(a) * r, y, Math.cos(a) * r)
+        this.writeFov(BASE_FOV + 10 * e)
         const old = rgba(normalizeFlowStep(steps[count - 1], count - 1).theme.bg, 1)
         this.writeBackground(mixColor(old, [0, 0, 0, 0], e))
         this.setCookieOpacity(1 - e)
@@ -435,14 +456,16 @@ Component({
       }
       /** HUD 跟着相机：与相机的相对距离恒为 HUD_DIST（不把 HUD 挂 camera 子节点，camera 的旋转不继承给子节点） */
       const cx = Number(camTr.position.x) || 0
+      const cy = Number(camTr.position.y) || 0
       const cz = Number(camTr.position.z) || 0
-      const cr = Math.hypot(cx, cz)
+      const cr = Math.hypot(cx, cy, cz)
       const hudTr = p.scene.getElementById('flashies-hud')?.getComponent(xr.Transform)
       if (hudTr && cr > HUD_DIST) {
         const a = Math.atan2(cx, cz)
-        const hr = cr - HUD_DIST
-        hudTr.position.setValue(Math.sin(a) * hr, 0, Math.cos(a) * hr)
-        hudTr.rotation.setValue(0, a, 0)
+        const k = (cr - HUD_DIST) / cr
+        hudTr.position.setValue(cx * k, cy * k, cz * k)
+        /** 相机升到高处时 HUD 也沿视线低头，背景光渐变才铺满整个画框 */
+        hudTr.rotation.setValue(-Math.asin(cy / cr), a, 0)
       }
       void count
     },
