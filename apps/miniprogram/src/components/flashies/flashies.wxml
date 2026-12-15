@@ -1,66 +1,82 @@
-<!-- flashies：全屏闪屏全部画在这一个 XR-FRAME 场景里（没有 view 叠层） -->
-<xr-scene render-system="alpha:true" bind:ready="onReady" bind:tick="onTick">
-  <xr-assets bind:loaded="onAssetsLoaded">
-    <xr-asset-load type="gltf" asset-id="flashies-cookie" src="/components/flashies/assets/cookie.glb" />
-    <xr-asset-load type="gltf" asset-id="flashies-trophy" src="/components/flashies/assets/trophy.glb" />
-    <xr-asset-load type="gltf" asset-id="flashies-flame" src="/components/flashies/assets/flame.glb" />
-    <xr-asset-load type="gltf" asset-id="flashies-pill" src="/components/flashies/assets/flashies-pill.glb" />
-    <xr-asset-load type="texture" asset-id="flashies-shadow" src="/components/flashies/assets/flashies-shadow.png" />
-    <xr-asset-load type="texture" asset-id="flashies-bglight" src="/components/flashies/assets/flashies-bglight.png" />
-    <xr-asset-load type="texture" asset-id="flashies-spark" src="/components/flashies/assets/flashies-spark.png" />
-    <xr-asset-material asset-id="ui-text-mat" effect="simple" states="alphaMode:BLEND" />
-    <xr-asset-material asset-id="flashies-shadow-mat" effect="simple" uniforms="u_baseColorMap:flashies-shadow" states="alphaMode:BLEND, depthTestWrite:false" render-queue="500" />
-    <xr-asset-material asset-id="flashies-bglight-mat" effect="simple" uniforms="u_baseColorMap:flashies-bglight,u_baseColorFactor:1 1 1 0" states="alphaMode:BLEND, depthTestWrite:false, cullOn:false, blendSrcAlpha: 0, blendDstAlpha: 1" render-queue="400" />
-  </xr-assets>
-  <xr-node>
-    <!-- 三维空间里预挂的所有图标：纵深错位排布（X/Y/Z 序列）；镜头停在当前图标正面。
-         当前 flow 最多 3 步（cookie / rank / 连战），所以 3 个槽位；旧图标不隐藏，镜头转动时仍在空间里。 -->
-    <xr-node id="flashies-icons-root" node-id="flashies-icons-root" visible="{{contentVisible}}">
-      <xr-node visible="{{iconShown[0]}}">
-        <xr-gltf id="flashies-icon-0" model="{{iconModels[0]}}" position="{{iconPos[0]}}" scale="0.002 0.002 0.002" cast-shadow />
-        <xr-node visible="{{iconModels[0] === 'flashies-flame'}}">
-          <xr-particle id="flashies-fire-0" position="{{iconFirePos[0]}}" start-color="1 0.48 0.08 0.85" end-color="1 0.16 0.01 0" capacity="72" emit-rate="34" life-time="0.6 1.25" speed="0.35 0.85" size="0.16 0.32" angle="0 360" angular-speed="-80 80" emitter-type="BoxShape" emitter-props="minEmitBox:-0.22 0.02 -0.06,maxEmitBox:0.22 0.16 0.06,direction:0 1 0,direction2:0.15 1 0" texture="flashies-spark"></xr-particle>
-          <xr-particle id="flashies-fire-inner-0" position="{{iconFirePos[0]}}" start-color="1 0.85 0.32 0.9" end-color="1 0.42 0.05 0" capacity="40" emit-rate="25" life-time="0.3 0.7" speed="0.42 0.85" size="0.09 0.20" angle="0 360" angular-speed="-60 60" emitter-type="BoxShape" emitter-props="minEmitBox:-0.14 0.04 -0.04,maxEmitBox:0.14 0.18 0.04,direction:0 1 0,direction2:0.08 1 0" texture="flashies-spark"></xr-particle>
-        </xr-node>
-      </xr-node>
-      <xr-node visible="{{iconShown[1]}}">
-        <xr-gltf id="flashies-icon-1" model="{{iconModels[1]}}" position="{{iconPos[1]}}" scale="0.002 0.002 0.002" cast-shadow />
-        <xr-node visible="{{iconModels[1] === 'flashies-flame'}}">
-          <xr-particle id="flashies-fire-1" position="{{iconFirePos[1]}}" start-color="1 0.48 0.08 0.85" end-color="1 0.16 0.01 0" capacity="72" emit-rate="34" life-time="0.6 1.25" speed="0.35 0.85" size="0.16 0.32" angle="0 360" angular-speed="-80 80" emitter-type="BoxShape" emitter-props="minEmitBox:-0.22 0.02 -0.06,maxEmitBox:0.22 0.16 0.06,direction:0 1 0,direction2:0.15 1 0" texture="flashies-spark"></xr-particle>
-          <xr-particle id="flashies-fire-inner-1" position="{{iconFirePos[1]}}" start-color="1 0.85 0.32 0.9" end-color="1 0.42 0.05 0" capacity="40" emit-rate="25" life-time="0.3 0.7" speed="0.42 0.85" size="0.09 0.20" angle="0 360" angular-speed="-60 60" emitter-type="BoxShape" emitter-props="minEmitBox:-0.14 0.04 -0.04,maxEmitBox:0.14 0.18 0.04,direction:0 1 0,direction2:0.08 1 0" texture="flashies-spark"></xr-particle>
-        </xr-node>
-      </xr-node>
-      <xr-node visible="{{iconShown[2]}}">
-        <xr-gltf id="flashies-icon-2" model="{{iconModels[2]}}" position="{{iconPos[2]}}" scale="0.002 0.002 0.002" cast-shadow />
-        <xr-node visible="{{iconModels[2] === 'flashies-flame'}}">
-          <xr-particle id="flashies-fire-2" position="{{iconFirePos[2]}}" start-color="1 0.48 0.08 0.85" end-color="1 0.16 0.01 0" capacity="72" emit-rate="34" life-time="0.6 1.25" speed="0.35 0.85" size="0.16 0.32" angle="0 360" angular-speed="-80 80" emitter-type="BoxShape" emitter-props="minEmitBox:-0.22 0.02 -0.06,maxEmitBox:0.22 0.16 0.06,direction:0 1 0,direction2:0.15 1 0" texture="flashies-spark"></xr-particle>
-          <xr-particle id="flashies-fire-inner-2" position="{{iconFirePos[2]}}" start-color="1 0.85 0.32 0.9" end-color="1 0.42 0.05 0" capacity="40" emit-rate="25" life-time="0.3 0.7" speed="0.42 0.85" size="0.09 0.20" angle="0 360" angular-speed="-60 60" emitter-type="BoxShape" emitter-props="minEmitBox:-0.14 0.04 -0.04,maxEmitBox:0.14 0.18 0.04,direction:0 1 0,direction2:0.08 1 0" texture="flashies-spark"></xr-particle>
-        </xr-node>
-      </xr-node>
-    </xr-node>
-    <xr-node id="flashies-aim" node-id="flashies-aim" position="0 0 0"></xr-node>
-    <xr-camera id="flashies-camera" node-id="flashies-camera" position="0 0 9" target="flashies-aim" clear-color="0 0 0 0" fov="45" near="0.05" far="60"></xr-camera>
-    <xr-node id="flashies-hud" node-id="flashies-hud" position="0 0 1.8" scale="0.1 0.1 0.1">
-      <!-- 布局以画面中心为基准：图标区（容器）整体在中线上方，底边落在 -5% 高度；文字组顶边在中线下 1 行标题字高；按钮底边在底部上方 5%，再叠设备安全区 -->
-      <xr-mesh id="flashies-bglight" node-id="flashies-bglight" geometry="plane" rotation="90 0 0" position="0 0 0" scale="11 1 22" material="flashies-bglight-mat" />
-      <xr-mesh id="flashies-shadow" node-id="flashies-shadow" geometry="plane" rotation="90 0 0" position="0 0.5 0" scale="5.4 1 1.15" material="flashies-shadow-mat" uniforms="u_baseColorFactor:0 0 0 {{uiAlpha}}" />
-      <xr-text id="flashies-step" value="{{stepLabel}}" material="ui-text-mat" position="-4.05 8.35 0" size="0.42" anchor="0 0.5" uniforms="u_baseColorFactor:{{titleColor}} {{uiAlpha}}" />
-      <!-- xr-text 没有 font-weight：用三份轻微错位的文本叠出粗体标题（值/颜色/alpha 均走同一个 data） -->
-      <xr-text value="{{activeTitle}}" material="ui-text-mat" position="-0.025 -1.36 0" size="1.0" width="6.8" anchor="0.5 0.5" horz-align="center" uniforms="u_baseColorFactor:{{titleColor}} {{uiAlpha}}" />
-      <xr-text id="flashies-title" value="{{activeTitle}}" material="ui-text-mat" position="0 -1.36 0" size="1.0" width="6.8" anchor="0.5 0.5" horz-align="center" uniforms="u_baseColorFactor:{{titleColor}} {{uiAlpha}}" />
-      <xr-text value="{{activeTitle}}" material="ui-text-mat" position="0.025 -1.36 0" size="1.0" width="6.8" anchor="0.5 0.5" horz-align="center" uniforms="u_baseColorFactor:{{titleColor}} {{uiAlpha}}" />
-      <xr-text id="flashies-content" value="{{activeContent}}" material="ui-text-mat" position="0 -2.64 0" size="0.45" width="6.8" anchor="0.5 0.5" horz-align="center" uniforms="u_baseColorFactor:{{contentColor}} {{uiAlpha}}" />
-      <xr-node id="flashies-button" node-id="flashies-button" position="0 {{buttonY}} 0" cube-shape="size:6.9 1.25 0.5; center: 0 0 0" bind:touch-shape="onConfirmTap" visible="{{buttonVisible}}">
-        <!-- 画布宽 75% 的胶囊：底边固定在画布底部上方 5%，向上扩展；按钮底 = theme.fg，字 = theme.bg；第二按钮预留下方堆叠空间 -->
-        <xr-gltf id="flashies-button-gltf" model="flashies-pill" scale="0.885 1 1"></xr-gltf>
-        <xr-text id="flashies-button-text" value="{{confirmText}}" material="ui-text-mat" position="0 0 0.1" size="0.42" anchor="0.5 0.5" uniforms="u_baseColorFactor:{{buttonColor}} {{uiAlpha}}" />
-        <xr-text id="flashies-button-tip" value="确认信息后继续" material="ui-text-mat" position="0 -1.12 0" size="0.28" anchor="0.5 0.5" uniforms="u_baseColorFactor:{{tipColor}} {{uiAlpha}}" />
-      </xr-node>
-    </xr-node>
-  </xr-node>
-  <xr-node node-id="flashies-lights">
-    <xr-light type="ambient" color="1 1 1" intensity="0.9" />
-    <xr-light type="directional" rotation="40 170 0" color="1 1 1" intensity="2.6" cast-shadow />
-    <xr-light type="directional" rotation="-25 -40 0" color="1 0.92 0.82" intensity="0.65" />
-  </xr-node>
-</xr-scene>
+<!--
+  ⭐ 全屏串行提示（受控）：1-N 个步骤，每一步有自己的 theme（底色 / 字色 / 背景图）+ canvas 场景。
+  版式：左上 <checked-outline> + N/M；中间 320px 信息区；底部与 browsing dock 同位置/尺寸。
+
+  ⚠️ 配色必须写在**内层全屏层**上，不能只写在根节点：
+     根节点负责 280ms 的收起（show 时 transition-none 直接出现，避免挡住 3D 首帧），内层负责 420ms 的主题过渡（background-color + color），
+     两种时长不一样，合成一条 transition 会互相拖累。
+  ⚠️ color 只写在内层：CSS 的 color 按**嵌套**继承，兄弟节点之间不继承 ——
+     背景层单独写 color 是没用的，内容会退回默认色。
+
+  ⚠️ 必须 absolute：Skyline 下 fixed 子元素会逃出父级的隐藏态，导致按钮单独露出来
+  ⚠️ 背景图不用 background-image 而用 <image>：WXSS/内联样式的 background-image 读不了本地 assets，
+     而且 background-image 本身不能 transition —— 交叉淡入淡出只能靠两层 <image> 的 opacity。
+
+  ⭐ 图区按 current.scene 分流：trophy / cookie / flame 走 <scene3d-stage>（WebGL 3D）；canvas-stage（2D）只作备用。
+     画布是 100vw 光场（以图区中心为锚点），所以它会溢出这一格 —— 光晕不被裁切。
+     ⚠️ 两个舞台都要 wx:if="{{show}}"：原生 canvas 不跟弹层位移/透明度，隐藏时必须摘掉。
+-->
+<view
+  class="fixed top-0 right-0 bottom-0 left-0 z-[300] {{show ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-full pointer-events-none'}} {{show ? 'transition-none' : 'transition-[opacity,transform] duration-[280ms] ease-[cubic-bezier(0.22,0.61,0.36,1)]'}}"
+  catchtouchmove="noop"
+>
+  <view
+    class="absolute top-0 right-0 bottom-0 left-0 overflow-hidden transition-[background-color,color] duration-[420ms] ease-[cubic-bezier(0.22,0.61,0.36,1)]"
+    style="background-color:{{current.theme.bg}};color:{{current.theme.fg}}"
+  >
+    <!-- 背景图：新层淡入、旧层淡出（过渡结束由组件摘掉） -->
+    <image
+      wx:for="{{bgLayers}}"
+      wx:key="key"
+      class="absolute top-0 right-0 bottom-0 left-0 w-full h-full transition-opacity duration-[420ms] ease-linear {{item.on ? 'opacity-100' : 'opacity-0'}}"
+      src="{{item.src}}"
+      mode="aspectFill"
+    />
+
+    <!-- 火光氛围（仅 flame step）：小一圈的暖色光斑 + 全屏 wash；CSS blur 把边缘彻底打散 -->
+    <view wx:if="{{show && current.scene === 'flame'}}" class="absolute left-1/2 top-[25vh] -translate-x-1/2 -translate-y-1/2 w-[88vw] h-[102vw] pointer-events-none transition-opacity duration-[240ms] {{exiting ? 'opacity-0' : ''}}">
+      <view class="absolute left-0 top-0 w-full h-full blur-[70rpx] flame-ambient-a bg-[radial-gradient(closest-side,rgba(255,148,50,0.34)_0%,rgba(255,136,38,0.20)_32%,rgba(255,128,32,0.08)_58%,rgba(255,128,32,0)_86%)]"></view>
+      <view class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[64%] h-[64%] blur-[50rpx] flame-ambient-b bg-[radial-gradient(closest-side,rgba(255,206,108,0.28)_0%,rgba(255,176,72,0.10)_45%,rgba(255,176,72,0)_88%)]"></view>
+    </view>
+
+    <!-- 左上：本次流程 + 当前步 / 总步数（⭐ 必须在 100vw canvas 之上） -->
+    <view class="absolute left-[56rpx] flex items-center gap-sm z-[320]" style="top:{{headerTop > 0 ? headerTop : 80}}px;height:{{headerH}}px">
+      <ui-icon class="w-48 h-48 text-[48rpx] opacity-55" name="local:checked-outline" />
+      <text class="text-base opacity-60 tabular-nums">{{index + 1}} / {{total}}</text>
+    </view>
+
+    <!--
+      ⭐ 图区：由 flow-modal 统一决定 **正方形 canvas** 的位置与大小。
+      正方形 = 100vw × 100vw，宽高都 cap 到 50vh（用户 2026-12-14 定）；
+      底边贴中线（50vh），水平居中。steps 只传 scene（画布中间的内容），
+      不再各自决定画布尺寸/位置。
+      ⚠️ canvas 是原生层：外面必须 overflow-hidden，且整个正方形在 50vh 上方。
+    -->
+    <view class="absolute left-1/2 bottom-[50vh] w-[100vw] h-[100vw] max-w-[50vh] max-h-[50vh] z-[1] overflow-hidden box-border"
+          style="transform:translateX(-50%)">
+      <!-- canvas 舞台：只负责画 scene；尺寸/位置由外层正方形决定 -->
+      <!-- ⚠️ 必须 wx:if：原生 canvas 不跟着弹层的 translate/opacity 走，关闭时若不摘节点会留在页面上 -->
+      <scene3d-stage wx:if="{{show && (current.scene === 'trophy' || current.scene === 'cookie' || current.scene === 'flame')}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" start-anchor="{{stepStartedAt}}" />
+      <canvas-stage wx:elif="{{show}}" scene="{{current.scene}}" run="{{show}}" exit="{{exiting}}" start-anchor="{{stepStartedAt}}" />
+    </view>
+
+    <!--
+      ⭐ 标题/内容：从 50vh 开始，永远在中线下面。
+      z-10 高于图区（z-[1]）；canvas 是原生层，没有 z-index 竞争。
+    -->
+    <view class="absolute left-0 right-0 top-[50vh] bottom-[240rpx] flex flex-col items-center text-center px-[40rpx] z-10 overflow-y-auto">
+      <view class="w-[640rpx] max-w-full mt-[64rpx]">
+        <text wx:if="{{current.title}}" class="block text-[64rpx] font-semibold leading-[1.2]">{{current.title}}</text>
+        <text wx:if="{{current.content}}" class="block mt-[32rpx] text-sm leading-[1.6] opacity-55">{{current.content}}</text>
+      </view>
+    </view>
+
+    <!-- 底部：与首页 browsing dock 同 left/right/bottom/高度；按钮用主题反色（fg 作底、bg 作字） -->
+    <view class="absolute left-[56rpx] right-[56rpx] bottom-[calc(24rpx_+_env(safe-area-inset-bottom))] z-[310] flex flex-col items-center transition-opacity duration-[240ms] ease-out {{showConfirm ? 'opacity-100' : 'opacity-0 pointer-events-none'}}">
+      <view class="w-full h-[var(--dock-h,104rpx)] rounded-full flex items-center justify-center text-base font-medium" style="background-color:{{current.theme.fg}};color:{{current.theme.bg}}" catchtap="onConfirm">
+        {{current.confirmText}}
+      </view>
+      <text class="block min-h-32 mt-[24rpx] text-center leading-[32rpx] text-xs opacity-50">确认信息后继续</text>
+    </view>
+  </view>
+</view>

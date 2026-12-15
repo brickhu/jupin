@@ -55,18 +55,14 @@ describe('确认结果的全屏 XR 串行闪屏', () => {
     expect(PAGE).toContain("this.toastThen('', '未破前高，继续加油！'")
   })
 
-  it('⭐ flashies 支持 1-N 步，最后一步才 done，全 XR 不叠 HTML', () => {
+  it('⭐ flashies 支持 1-N 步，最后一步才 done，Three.js 3D + HTML UI', () => {
     expect(FLOW_TS).toContain("this.triggerEvent('done')")
     expect(FLOW_TS).toContain('index + 1 >= steps.length')
     expect(FLOW_STEPS).toContain('DEFAULT_CONFIRM_TEXT')
     expect(FLOW_STEPS).toContain("'我知道了'")
-    expect(FLOW_WXML).toContain('{{confirmText}}')
+    expect(FLOW_WXML).toContain('{{current.confirmText}}')
     expect(FLOW_WXML).not.toContain('<slot')
-    expect(FLOW_WXML).toContain('xr-scene')
-    expect(FLOW_WXML).not.toContain('<view')
-    expect(FLOW_WXML).toContain('flashies-step')
-    expect(FLOW_WXML).toContain('stepLabel')
-    expect(FLOW_WXML).toContain('{{stepLabel}}')
+    expect(FLOW_WXML).toContain('scene3d-stage')
   })
 
   it('⭐ 旧 Three / Canvas 场景机制从业务页移除，步骤仍是同一份主题/场景', () => {

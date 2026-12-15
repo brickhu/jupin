@@ -1,5 +1,9 @@
 {
   "component": true,
-  "usingComponents": {},
-  "renderer": "xr-frame"
+  "styleIsolation": "apply-shared",
+  "usingComponents": {
+    "ui-icon": "/components/ui-icon/ui-icon",
+    "canvas-stage": "/components/canvas-stage/canvas-stage",
+    "scene3d-stage": "/components/scene3d-stage/scene3d-stage"
+  }
 }
