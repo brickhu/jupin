@@ -74,7 +74,7 @@ export const F3_TRANSIT_CTRL_Y = 0.5
 export const F3_ENTER_AIR_OFFSET = [-6.2, 2.4, 2.8]
 export const F3_ENTER_CTRL_OFFSET = [1.5, 0.8, 0]
 /** 离场弧线（XR 实拍同款：exit = target + 偏移；控制点 = 中点 + 偏移） */
-export const F3_EXIT_OFFSET = [7.2, 3.2, 8.2]
+export const F3_EXIT_OFFSET = [7.2, 6.8, 8.2]
 export const F3_EXIT_CTRL_OFFSET = [1.1, 0.8, 0]
 /** 槽位 scene 缺省值：ui-kit 三步 demo 按 cookie → trophy → flame；真实步骤以 steps[i].scene 为准 */
 const DEFAULT_SLOT_SCENES = ['cookie', 'trophy', 'flame']
@@ -267,12 +267,17 @@ export function createSharedThreeStage(canvas, gl, width, height, dpr, stepScene
     let pose
     let exitProgress = 0
     let center = centers[i]
+    let transitE = 0
+    let transitBlur = 0
 
     if (phase === 'enter') {
       const e = f3EaseInOut(clamp01(elapsed / F3_ENTER_MS))
       pose = f3EnterPose(i, e, centers)
     } else if (phase === 'transit') {
-      const e = f3EaseInOut(clamp01(elapsed / F3_TRANSIT_MS))
+      const lin = clamp01(elapsed / F3_TRANSIT_MS)
+      const e = f3EaseInOut(lin)
+      transitE = e
+      transitBlur = Math.sin(Math.PI * lin) * 2.4
       pose = f3TransitPose(i, e, centers)
       center = lerp3(centers[i], centers[Math.min(SLOT_COUNT - 1, i + 1)], e)
     } else if (phase === 'leave') {
@@ -284,10 +289,13 @@ export function createSharedThreeStage(canvas, gl, width, height, dpr, stepScene
       pose = f3HomePose(i, centers)
     }
 
-    // 模型只做内部动画；退出淡出只发生在 leave
+    // 模型只做内部动画；transit 时旧图标 A 按进度淡出（exitProgress），leave 时当前图标淡出
     for (let k = 0; k < slots.length; k++) {
-      try { slots[k].model.update(modelTime, exitProgress) } catch (e) { /* 单帧动画失败不拖垮整场 */ }
+      const ex = phase === 'transit' && k === i ? transitE : exitProgress
+      try { slots[k].model.update(modelTime, ex) } catch (e) { /* 单帧动画失败不拖垮整场 */ }
     }
+    // 机位 A→B 过渡时给全屏 3D 画布加轻微 rack-focus 模糊（中段峰值 2.4px）
+    try { if (canvas && canvas.style) canvas.style.filter = transitBlur > 0.01 ? `blur(${transitBlur.toFixed(2)}px)` : '' } catch (e) { /* 某些基础库 canvas.style 不可写 */ }
 
     // 灯光整组跟随当前图标（transit 时在两屏中心之间插值），主光 target 是 group 子节点会一起走
     lighting.group.position.set(center[0], center[1], center[2])

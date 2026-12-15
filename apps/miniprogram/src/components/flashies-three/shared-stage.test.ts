@@ -176,7 +176,7 @@ describe('flashies-three 共享舞台机位与画框', () => {
     }
   })
 
-  it('leave：从当前 home 经右上高位远离，e=1 时 = target + [7.2, 3.2, 8.2]，target 固定', () => {
+  it('leave：从当前 home 经右上高位远离并转为俯拍，e=1 时 = target + [7.2, 6.8, 8.2]，target 固定', () => {
     const centers = slotCenters()
     for (let i = 0; i < 3; i++) {
       const home = asPose(f3HomePose(i, centers))
@@ -188,7 +188,7 @@ describe('flashies-three 共享舞台机位与画框', () => {
 
       const end = asPose(f3ExitPose(i, 1, centers))
       expect(end.cam[0]).toBeCloseTo(home.target[0] + 7.2, 6)
-      expect(end.cam[1]).toBeCloseTo(home.target[1] + 3.2, 6)
+      expect(end.cam[1]).toBeCloseTo(home.target[1] + 6.8, 6)
       expect(end.cam[2]).toBeCloseTo(home.target[2] + 8.2, 6)
       expect(end.target).toEqual(home.target)
 
