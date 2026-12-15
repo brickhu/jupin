@@ -48,6 +48,8 @@
 | [douyin-rewarded-ad.md](research/douyin-rewarded-ad.md) | **抖音小程序流量主（激励广告）收益调研**（准入 / 广告类型 / 结算 / 收益水位 / 与微信对照） | ⭐ 门槛远低于微信：企业主体**已上线即可申请**（个人主体 DAU ≥ 50）· ⭐ 自然月结算、每月 10 日前出结算单、**有 OpenAPI 可查收入** · ❓ **eCPM 与官方分成比例均无公开数据**，须上线后自行反推 · 能量定价逻辑可直接复用微信侧结论 |
 | [ise-response-fields.md](research/ise-response-fields.md) | 讯飞 ISE 返回字段清单（实测 XML 逐节点） | 现行依据：引擎适配层的字段口径 |
 | [scoring-standard.md](research/scoring-standard.md) | 打分标准（校准后）：参照系与权重推导 | 现行依据：五维 / 总分口径的来源 |
+| [youdao-nativeness-probe.md](research/youdao-nativeness-probe.md) | **有道结果里有没有「母语感」？**（SpeechOcean762 400 条 + 人评 prosodic） | ⚠️ 有中等总体质量信号（ρ≈.61、AUC≈.80），**不是独立韵律维度**；显式 tone/stress 字段本次全空；`speed + 停顿` 有增量（CV R² .36→.45） |
+| [tencent-soe-vs-youdao.md](research/tencent-soe-vs-youdao.md) | **腾讯新版口语评测 vs 有道 HTTP iseapi**（文档 + 同 400 条 A/B） | ⚠️ 单个指标没胜过现行：`PronFluency` ρ .603 vs 有道总分 .613，默认 `SuggestedScore` 只有 .488；组合预测人工韵律有增量（CV R² .365→.486）；400 条 `Stress` 全 false；积分不会解决偏高 |
 | [recorder-output-formats.md](research/recorder-output-formats.md) | 录音 API：**文件 ≠ 帧**（格式可不同、只有文件会上传） | 现行依据：服务端 `normalizeAudio` 的设计来源 |
 | [icon-evaluation.md](research/icon-evaluation.md) | 图标方案选型（CSS mask + Iconify） | 现行决策（文中旧成长值/解冻卡示例已在 2026-10 修正） |
 | [ondevice-kws-spike.md](research/ondevice-kws-spike.md) | 逐词实时标注的 KWS 可行性 spike | ⚠️ **未采纳**：实时逐词跟随已整体下线，仅留证据 |
