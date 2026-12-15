@@ -30,6 +30,12 @@
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
+  · 2026-12-15 布局 v2（用户给的画面规格）：图标中心到中心上移 30%（xr-gltf y=1.04，宽约 60–70% 画布）；
+    标题+描述组中心约画布 60%（标题 y=-1.46 / 描述 y=-2.75），组间=描述一行字高，描述 55% 混色透明，文本容器 6.8 单位≈75% 画布、超宽折行居中；
+    左上 `✓ 1 / N` 步骤指示器；按钮 75% 宽（6.9 单位）、底边 95% 画布（中心 y=-8.35），保留主题反色和「确认信息后继续」；
+    加柔边接触阴影（flashies-shadow.png + 低 renderQueue 的 alpha 平面）+ 主光 cast-shadow + 补光，UI 均用 alphaMode:BLEND；
+    **UI 时序**：入场运镜结束 → ui-in（220ms 共用 uiAlpha 淡入）→ hold；点确认离场运镜开始 → 同帧 sdk 淡出 → 运镜结束才换下一步文案并再淡入。
+    已在 Nightly 实测单屏 + 临时 cookieTrophy 两步：`1 / 2 → 2 / 2`、淡出后再淡入、按钮不再按点击瞬间消失。
   · 2026-12-15 续：按用户反馈补最后一步「物体自身半透明消失」（glTF material u_baseColorFactor alpha，同帧镜头远离、背景回透明）；
     下一轮重开把 alpha 与 OPAQUE 恢复。按钮改成旧 flow-modal 同款胶囊：给 glTF 圆角薄板（flashies-pill.glb）、
     theme.fg 作底 / theme.bg 作字、104rpx 高、56rpx 左右边距、下方「确认信息后继续」；实拍像素和旧版对齐

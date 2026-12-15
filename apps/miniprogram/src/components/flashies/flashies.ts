@@ -19,10 +19,12 @@ const ENTER_MS = 760
 const TRANSIT_MS = 780
 const ORBIT_RAD = 1.15
 const SPIN_RAD_PER_SEC = 1.05
+/** HUD 淡入 / 淡出（开场运镜结束才淡入；离场镜头一开始就同步淡出） */
+const UI_FADE_MS = 220
 /** HUD 放在相机前方固定距离：文本大小在推镜/换场过程中不变 */
 const HUD_DIST = 2.4
 
-type Phase = 'idle' | 'enter' | 'hold' | 'transit' | 'leave'
+type Phase = 'idle' | 'enter' | 'ui-in' | 'hold' | 'transit' | 'leave'
 
 interface Internals {
   scene: any
@@ -77,8 +79,12 @@ function mixColor(a: number[], b: number[], t: number): number[] {
   return a.map((v, i) => v + ((b[i] ?? v) - v) * t)
 }
 
-function colorString(c: number[]): string {
-  return [c[0] ?? 0, c[1] ?? 0, c[2] ?? 0].map((v) => v.toFixed(4)).join(' ') + ' 1'
+function color3String(c: number[]): string {
+  return [c[0] ?? 0, c[1] ?? 0, c[2] ?? 0].map((v) => v.toFixed(4)).join(' ')
+}
+
+function rgb3String(hex: string): string {
+  return color3String(rgba(hex, 1))
 }
 
 function easeInOut(t: number): number {
@@ -103,11 +109,15 @@ Component({
     activeTitle: ' ',
     activeContent: ' ',
     confirmText: ' ',
-    titleColor: '0 0 0 1',
+    /** 3 通道 + `uiAlpha` 拼成 uniform 的 rgba */
+    titleColor: '0 0 0',
+    contentColor: '0 0 0',
     /** 旧 flow-modal：按钮底用 theme.fg、字用 theme.bg */
-    buttonColor: '1 1 1 1',
+    buttonColor: '1 1 1',
     buttonBgColor: '0 0 0 1',
-    tipColor: '0 0 0 1',
+    tipColor: '0 0 0',
+    stepLabel: ' ',
+    uiAlpha: 0,
     buttonVisible: false,
   },
 
@@ -117,7 +127,7 @@ Component({
         priv(this).phase = 'idle'
         priv(this).started = false
         /** HUD 不走 visible=false（XR 的 xr-text 一旦被父级藏过，重新显示时不刷新 value）；用清文本代替 */
-        this.setData({ buttonVisible: false, contentVisible: false, activeTitle: ' ', activeContent: ' ', confirmText: ' ' })
+        this.setData({ uiAlpha: 0, buttonVisible: false, contentVisible: false, activeTitle: ' ', activeContent: ' ', confirmText: ' ' })
         this.writeBackground([0, 0, 0, 0])
         return
       }
@@ -167,10 +177,9 @@ Component({
       p.spin = 0
       p.lastTick = Date.now()
       p.buttonBusy = false
+      this.setData({ uiAlpha: 0, buttonVisible: false })
       this.setStepData(0)
       this.setCookieOpacity(1)
-      this.paintButton()
-      this.setData({ buttonVisible: false })
       this.writeCamera()
     },
 
@@ -179,16 +188,26 @@ Component({
       const view = normalizeFlowStep(steps[i], i)
       const bg = view.theme.bg || '#59D4B5'
       const fg = view.theme.fg || '#000000'
-      const tipColor = colorString(mixColor(rgba(fg, 1), rgba(bg, 1), 0.5))
       this.setData({
         activeTitle: view.title,
         activeContent: view.content,
         confirmText: view.confirmText || '我知道了',
-        titleColor: rgbString(fg),
-        buttonColor: rgbString(bg),
+        titleColor: rgb3String(fg),
+        /** 描述文字 55% 透明（与底色混合，视觉等价 opacity .55） */
+        contentColor: color3String(mixColor(rgba(fg, 1), rgba(bg, 1), 0.55)),
+        buttonColor: rgb3String(bg),
         buttonBgColor: rgbString(fg),
-        tipColor,
+        tipColor: color3String(mixColor(rgba(fg, 1), rgba(bg, 1), 0.5)),
+        stepLabel: '✓ ' + (i + 1) + ' / ' + ((this.data.steps ?? []) as FlowStep[]).length,
       })
+      this.paintButton()
+    },
+
+    /** UI 全部元素（文字/按钮/指示器）共用的 alpha；由运镜状态机驱动 */
+    setUiAlpha(alpha: number): void {
+      const a = Math.max(0, Math.min(1, alpha))
+      if (Math.abs(Number(this.data.uiAlpha) - a) < 0.004) return
+      this.setData({ uiAlpha: Math.round(a * 1000) / 1000 })
       this.paintButton()
     },
 
@@ -198,9 +217,11 @@ Component({
       const xr = (wx as any).getXrFrameSystem()
       const gltf = p.scene?.getElementById('flashies-button-gltf')?.getComponent(xr.GLTF)
       const c = String(this.data.buttonBgColor || '').split(' ').map(Number)
+      const a = Number(this.data.uiAlpha) || 0
       for (const mesh of gltf?.meshes ?? []) {
         try {
-          mesh.material?.setVector('u_baseColorFactor', xr.Vector4.createFromNumber(c[0] || 0, c[1] || 0, c[2] || 0, 1))
+          mesh.material.alphaMode = 'BLEND'
+          mesh.material.setVector('u_baseColorFactor', xr.Vector4.createFromNumber(c[0] || 0, c[1] || 0, c[2] || 0, a))
         } catch (e) { /* asset 还没载入好时下一次 onAssetsLoaded 会补涂 */ }
       }
     },
@@ -247,22 +268,13 @@ Component({
       const p = priv(this)
       if (p.phase !== 'hold' || p.buttonBusy) return
       p.buttonBusy = true
-      this.setData({ buttonVisible: false })
       const steps = (this.data.steps ?? []) as FlowStep[]
       const last = p.index + 1 >= steps.length
-      if (last) {
-        p.phase = 'leave'
-        p.startedAt = Date.now()
-        p.fromAngle = p.angle
-        p.toAngle = p.angle + ORBIT_RAD
-      } else {
-        p.index += 1
-        p.phase = 'transit'
-        p.startedAt = Date.now()
-        p.fromAngle = p.angle
-        p.toAngle = p.angle + ORBIT_RAD
-        this.setStepData(p.index)
-      }
+      p.phase = last ? 'leave' : 'transit'
+      p.startedAt = Date.now()
+      p.fromAngle = p.angle
+      p.toAngle = p.angle + ORBIT_RAD
+      /** 不再是按钮一按就瞬间消失：uiAlpha 与离场运镜同帧开始淡出，按钮仍 visible 但 phase 已挡住重复点击 */
     },
 
     /** 真实时间驱动：每帧只写相机 Transform / 清屏色和模型 rotation，不走 setData */
@@ -289,10 +301,18 @@ Component({
         camTr.position.setValue(Math.sin(p.angle) * r, 0, Math.cos(p.angle) * r)
         this.writeBackground(mixColor([0, 0, 0, 0], rgba(normalizeFlowStep(steps[0], 0).theme.bg, 1), e))
         if (t >= 1) {
+          p.phase = 'ui-in'
+          p.startedAt = now
+          this.writeCamera()
+          this.setData({ buttonVisible: true, uiAlpha: 0 })
+        }
+      } else if (p.phase === 'ui-in') {
+        const t = Math.min(1, (now - p.startedAt) / UI_FADE_MS)
+        this.setUiAlpha(easeInOut(t))
+        if (t >= 1) {
+          this.setUiAlpha(1)
           p.phase = 'hold'
           p.buttonBusy = false
-          this.writeCamera()
-          this.setData({ buttonVisible: true })
         }
       } else if (p.phase === 'transit') {
         const t = Math.min(1, (now - p.startedAt) / TRANSIT_MS)
@@ -300,15 +320,21 @@ Component({
         const r = NEAR_R + (FAR_R - NEAR_R) * Math.sin(Math.PI * e)
         const a = p.fromAngle + (p.toAngle - p.fromAngle) * e
         camTr.position.setValue(Math.sin(a) * r, 0, Math.cos(a) * r)
-        const fromBg = rgba(normalizeFlowStep(steps[p.index - 1], p.index - 1).theme.bg, 1)
-        const toBg = rgba(normalizeFlowStep(steps[p.index], p.index).theme.bg, 1)
+        const fromBg = rgba(normalizeFlowStep(steps[p.index], p.index).theme.bg, 1)
+        const toBg = rgba(normalizeFlowStep(steps[p.index + 1], p.index + 1).theme.bg, 1)
         this.writeBackground(mixColor(fromBg, toBg, e))
+        /** 离场运镜一开始，文本/按钮/指示器就同步淡出；下一个屏幕文本等运镜结束再更新 */
+        this.setUiAlpha(1 - easeInOut(Math.min(1, (now - p.startedAt) / UI_FADE_MS)))
         if (t >= 1) {
           p.angle = p.toAngle
-          p.phase = 'hold'
+          p.index += 1
+          this.setUiAlpha(0)
+          this.setStepData(p.index)
+          this.setData({ buttonVisible: true, uiAlpha: 0 })
+          p.phase = 'ui-in'
+          p.startedAt = now
           p.buttonBusy = false
           this.writeCamera()
-          this.setData({ buttonVisible: true })
         }
       } else if (p.phase === 'leave') {
         const t = Math.min(1, (now - p.startedAt) / TRANSIT_MS)
@@ -319,9 +345,10 @@ Component({
         const old = rgba(normalizeFlowStep(steps[count - 1], count - 1).theme.bg, 1)
         this.writeBackground(mixColor(old, [0, 0, 0, 0], e))
         this.setCookieOpacity(1 - e)
+        this.setUiAlpha(1 - easeInOut(Math.min(1, (now - p.startedAt) / UI_FADE_MS)))
         if (t >= 1) {
           p.phase = 'idle'
-          this.setData({ contentVisible: false, buttonVisible: false, activeTitle: ' ', activeContent: ' ', confirmText: ' ' })
+          this.setData({ uiAlpha: 0, contentVisible: false, buttonVisible: false, activeTitle: ' ', activeContent: ' ', confirmText: ' ' })
           this.triggerEvent('done')
         }
       }

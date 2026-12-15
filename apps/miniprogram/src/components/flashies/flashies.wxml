@@ -3,27 +3,33 @@
   <xr-assets bind:loaded="onAssetsLoaded">
     <xr-asset-load type="gltf" asset-id="flashies-cookie" src="/pages/scene3d/cookie.glb" />
     <xr-asset-load type="gltf" asset-id="flashies-pill" src="/pages/scene3d/flashies-pill.glb" />
-    <xr-asset-material asset-id="ui-text-mat" effect="simple" />
+    <xr-asset-load type="texture" asset-id="flashies-shadow" src="/pages/scene3d/flashies-shadow.png" />
+    <xr-asset-material asset-id="ui-text-mat" effect="simple" states="alphaMode:BLEND" />
+    <xr-asset-material asset-id="flashies-shadow-mat" effect="simple" uniforms="u_baseColorMap:flashies-shadow" states="alphaMode:BLEND, depthTestWrite:false" render-queue="-1" />
   </xr-assets>
   <xr-node>
     <xr-node id="flashies-cookie-root" node-id="flashies-cookie-root" visible="{{contentVisible}}">
-      <xr-gltf id="flashies-cookie-gltf" model="flashies-cookie" position="0 0.32 0" scale="0.002 0.002 0.002" />
+      <xr-gltf id="flashies-cookie-gltf" model="flashies-cookie" position="0 1.04 0" scale="0.002 0.002 0.002" cast-shadow />
     </xr-node>
     <xr-node node-id="flashies-aim" position="0 0 0"></xr-node>
     <xr-camera id="flashies-camera" node-id="flashies-camera" position="0 0 9" target="flashies-aim" clear-color="0 0 0 0" fov="45" near="0.05" far="60"></xr-camera>
     <xr-node id="flashies-hud" node-id="flashies-hud" position="0 0 1.8" scale="0.1 0.1 0.1">
-      <xr-text id="flashies-title" value="{{activeTitle}}" material="ui-text-mat" position="0 -3 0" size="1.0" anchor="0.5 0.5" uniforms="u_baseColorFactor:{{titleColor}}" />
-      <xr-text id="flashies-content" value="{{activeContent}}" material="ui-text-mat" position="0 -4.9 0" size="0.45" anchor="0.5 0.5" width="8.5" horz-align="center" uniforms="u_baseColorFactor:{{titleColor}}" />
-      <xr-node id="flashies-button" node-id="flashies-button" position="0 -7.49 0" cube-shape="size:7.8 1.25 0.5; center: 0 0 0" bind:touch-shape="onConfirmTap" visible="{{buttonVisible}}">
-        <!-- 与旧 flow-modal 对齐：左右 56rpx、104rpx 高胶囊；按钮底 = theme.fg，字 = theme.bg；下方 24rpx 灰字 -->
-        <xr-gltf id="flashies-button-gltf" model="flashies-pill"></xr-gltf>
-        <xr-text id="flashies-button-text" value="{{confirmText}}" material="ui-text-mat" position="0 0 0.1" size="0.42" anchor="0.5 0.5" uniforms="u_baseColorFactor:{{buttonColor}}" />
-        <xr-text id="flashies-button-tip" value="确认信息后继续" material="ui-text-mat" position="0 -1.12 0" size="0.28" anchor="0.5 0.5" uniforms="u_baseColorFactor:{{tipColor}}" />
+      <!-- 布局以画面中心为基准：图标中心在 -30% 高处；文字组中心在 +10% 下方；按钮底边在底部上方 5% -->
+      <xr-mesh id="flashies-shadow" node-id="flashies-shadow" geometry="plane" rotation="90 0 0" position="0 2.85 0" scale="5.4 1 1.15" material="flashies-shadow-mat" uniforms="u_baseColorFactor:0 0 0 {{uiAlpha}}" />
+      <xr-text id="flashies-step" value="{{stepLabel}}" material="ui-text-mat" position="-4.05 8.35 0" size="0.42" anchor="0 0.5" uniforms="u_baseColorFactor:{{titleColor}} {{uiAlpha}}" />
+      <xr-text id="flashies-title" value="{{activeTitle}}" material="ui-text-mat" position="0 -1.46 0" size="1.0" width="6.8" anchor="0.5 0.5" horz-align="center" uniforms="u_baseColorFactor:{{titleColor}} {{uiAlpha}}" />
+      <xr-text id="flashies-content" value="{{activeContent}}" material="ui-text-mat" position="0 -2.75 0" size="0.45" width="6.8" anchor="0.5 0.5" horz-align="center" uniforms="u_baseColorFactor:{{contentColor}} {{uiAlpha}}" />
+      <xr-node id="flashies-button" node-id="flashies-button" position="0 -8.35 0" cube-shape="size:6.9 1.25 0.5; center: 0 0 0" bind:touch-shape="onConfirmTap" visible="{{buttonVisible}}">
+        <!-- 画布宽 75% 的胶囊：底边固定在画布底部上方 5%，向上扩展；按钮底 = theme.fg，字 = theme.bg；第二按钮预留下方堆叠空间 -->
+        <xr-gltf id="flashies-button-gltf" model="flashies-pill" scale="0.885 1 1"></xr-gltf>
+        <xr-text id="flashies-button-text" value="{{confirmText}}" material="ui-text-mat" position="0 0 0.1" size="0.42" anchor="0.5 0.5" uniforms="u_baseColorFactor:{{buttonColor}} {{uiAlpha}}" />
+        <xr-text id="flashies-button-tip" value="确认信息后继续" material="ui-text-mat" position="0 -1.12 0" size="0.28" anchor="0.5 0.5" uniforms="u_baseColorFactor:{{tipColor}} {{uiAlpha}}" />
       </xr-node>
     </xr-node>
   </xr-node>
   <xr-node node-id="flashies-lights">
-    <xr-light type="ambient" color="1 1 1" intensity="1" />
-    <xr-light type="directional" rotation="40 170 0" color="1 1 1" intensity="3" />
+    <xr-light type="ambient" color="1 1 1" intensity="0.9" />
+    <xr-light type="directional" rotation="40 170 0" color="1 1 1" intensity="2.6" cast-shadow />
+    <xr-light type="directional" rotation="-25 -40 0" color="1 0.92 0.82" intensity="0.65" />
   </xr-node>
 </xr-scene>
