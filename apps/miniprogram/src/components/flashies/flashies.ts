@@ -441,10 +441,10 @@ Component({
         const t = Math.min(1, (now - p.startedAt) / ENTER_MS)
         const e = easeInOut(t)
         const r = FAR_R + (NEAR_R - FAR_R) * e
-        /** 通用开场：高处偏左上 → 正面推近（所有首屏一样，不按 scene 分） */
+        /** 通用开场：高处偏左上 → 正面推近（所有首屏一样，不按 scene 分）；全程 FOV 固定，背景光层不缩放 */
         const a = p.angle - 0.62 * (1 - e)
         const y = 2.4 * (1 - e) * (1 - e)
-        this.writePose({ cam: [Math.sin(a) * r, y, Math.cos(a) * r], target: [0, 0, 0], fov: BASE_FOV + 13 * (1 - e) })
+        this.writePose({ cam: [Math.sin(a) * r, y, Math.cos(a) * r], target: [0, 0, 0], fov: BASE_FOV })
         this.writeBackground(mixColor([0, 0, 0, 0], bgOf(0), e))
         if (t >= 1) {
           p.phase = 'ui-in'
@@ -465,11 +465,11 @@ Component({
         const t = Math.min(1, (now - p.startedAt) / TRANSIT_MS)
         const e = easeInOut(t)
         const arc = Math.sin(Math.PI * e)
-        /** 通用切换：抬高 + 弧线旋转 + 中段 FOV 拉宽 → 推近定格到下一图标的正面 */
+        /** 通用切换：抬高 + 弧线旋转 → 推近定格到下一图标的正面；FOV 固定，背景层始终铺满画框 */
         const r = NEAR_R + (FAR_R - NEAR_R) * arc
         const a = p.fromAngle + (p.toAngle - p.fromAngle) * e + 0.22 * Math.sin(Math.PI * 2 * e)
         const y = 1.55 * arc
-        this.writePose({ cam: [Math.sin(a) * r, y, Math.cos(a) * r], target: [0, 0, 0], fov: BASE_FOV + 12 * arc })
+        this.writePose({ cam: [Math.sin(a) * r, y, Math.cos(a) * r], target: [0, 0, 0], fov: BASE_FOV })
         this.writeBackground(mixColor(bgOf(p.index), bgOf(p.index + 1), e))
         this.setUiAlpha(1 - easeInOut(Math.min(1, (now - p.startedAt) / UI_FADE_MS)))
         if (t >= 1) {
@@ -487,11 +487,11 @@ Component({
       } else if (p.phase === 'leave') {
         const t = Math.min(1, (now - p.startedAt) / LEAVE_MS)
         const e = easeInOut(t)
-        /** 通用收尾：从当前正面转向另一侧并远离 3D 空间；图标自身没有缩放动画 */
+        /** 通用收尾：从当前正面转向另一侧并远离 3D 空间；FOV 固定（不额外缩放背景），图标自身没有缩放动画 */
         const r = NEAR_R + (FAR_R - NEAR_R) * e
         const a = p.fromAngle + (p.toAngle - p.fromAngle) * e + 0.16 * Math.sin(Math.PI * 2 * e)
         const y = 1.9 * Math.sin(Math.PI * e)
-        this.writePose({ cam: [Math.sin(a) * r, y, Math.cos(a) * r], target: [0, 0, 0], fov: BASE_FOV + 10 * e })
+        this.writePose({ cam: [Math.sin(a) * r, y, Math.cos(a) * r], target: [0, 0, 0], fov: BASE_FOV })
         this.writeBackground(mixColor(bgOf(p.index), [0, 0, 0, 0], e))
         this.setIconsOpacity(1 - e)
         this.setUiAlpha(1 - easeInOut(Math.min(1, (now - p.startedAt) / UI_FADE_MS)))

@@ -38,6 +38,8 @@
   · 2026-12-16 实拍发现首屏右侧露出下一颗火焰（预挂图标全可见）→ 加 `iconShown[3]`：
     首屏/定格只显示当前 icon；点确认切换时临时显示当前+下一颗；到了下一屏 `ui-in` 前立刻收回旧图标。
     实拍 hold1 `[true,false,false]`（无火焰边角）、hold2 `[false,true,false]`；切换过程保留视觉连续性。
+  · 2026-12-16 修复「切换时整块背景收缩」：相机确实在同一个3D世界里沿弧线移动，但背景光渐变层挂在 HUD 前（随相机走），
+    运镜中段把 FOV 45→57→45 会把它投影面积缩小→出现一圈纯 clearColor 收缩。去掉所有 FOV 变化，全程 BASE_FOV=45（实测 hold/transit/mid/hold2 都是45）。
     flashies 补回 confirm / interrupt 事件与 pageLifetimes.hide，两页 flowVisible/flowSteps → flashiesShow/flashiesSteps；两份页面 json 注册 flashies。
     步骤纯逻辑移入 `components/flashies/flashies-steps.ts`（不再依赖 canvas-stage）；所有引用更新。
     删除 components/flow-modal、components/canvas-stage、components/scene3d-stage、pages/scene3d 子包与其 preloadRule；Three.js 三模型/three-bundle 全删；
