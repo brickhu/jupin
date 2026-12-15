@@ -24,6 +24,8 @@ const ICON_CENTERS: Vec3[] = [
 /** 镜头在队列的左右前侧交替（约34°）看图标：奇数屏右前、偶数屏左前；相机同时沿 Z 从近到远推进 */
 const HOME_SIDE_X = 2.3
 const HOME_FRONT_Z = 3.4
+/** 镜头略高于瞄准点：从正面平视过渡到适度俯瞰，能看见石/木的顶面 */
+const HOME_CAMERA_LIFT = 0.55
 const ENTER_MS = 380
 const TRANSIT_MS = 360
 const LEAVE_MS = 420
@@ -34,7 +36,6 @@ const UI_FADE_MS = 180
 /** HUD 放在相机前方固定距离：文本大小在推镜/换场过程中不变 */
 const HUD_DIST = 2.4
 const ICON_POSITIONS = ICON_CENTERS.map((p) => p.join(' '))
-const ICON_FLAME_POS = ICON_CENTERS.map((p) => p[0] + ' ' + (p[1] - 0.18) + ' ' + p[2])
 const ICON_FIRE_POS = ICON_CENTERS.map((p) => p[0] + ' ' + (p[1] - 0.64) + ' ' + p[2])
 
 
@@ -50,7 +51,7 @@ interface CameraPose {
 function homeCamera(i: number): CameraPose {
   const p = ICON_CENTERS[i] ?? ICON_CENTERS[0]!
   const side = (i % 2 === 0 ? 1 : -1) * HOME_SIDE_X
-  return { cam: [p[0] + side, p[1] - ICON_Y, p[2] + HOME_FRONT_Z], target: [p[0], p[1] - ICON_Y, p[2]], fov: BASE_FOV }
+  return { cam: [p[0] + side, p[1] - ICON_Y + HOME_CAMERA_LIFT, p[2] + HOME_FRONT_Z], target: [p[0], p[1] - ICON_Y, p[2]], fov: BASE_FOV }
 }
 
 function vlerpVec(a: Vec3, b: Vec3, t: number): Vec3 {
@@ -234,7 +235,6 @@ Component({
     /** 常驻挂载时，show=false 也必须把 3D 场景内容藏掉（否则饼干的 canvas 会浮在页面上一直转） */
     contentVisible: false,
     /** xr-text 的 value 从空串起步后不会刷新 glyph；不可见时也用空格占位，不用空串 */
-    shadowY: 1.0,
     activeTitle: ' ',
     activeContent: ' ',
     confirmText: ' ',
@@ -253,7 +253,6 @@ Component({
     iconCount: 0,
     iconShown: [false, false, false] as boolean[],
     iconPos: ICON_POSITIONS,
-    iconFlamePos: ICON_FLAME_POS,
     iconFirePos: ICON_FIRE_POS,
     iconModels: ['flashies-cookie', 'flashies-cookie', 'flashies-cookie'] as string[],
   },
@@ -350,7 +349,6 @@ Component({
       const bg = view.theme.bg || '#59D4B5'
       const fg = view.theme.fg || '#000000'
       this.setData({
-        shadowY: String((steps[i] as any)?.scene || 'cookie') === 'flame' ? -0.8 : 1.0,
         activeTitle: view.title,
         activeContent: view.content,
         confirmText: view.confirmText || '我知道了',
