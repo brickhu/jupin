@@ -1,6 +1,6 @@
 // @ts-nocheck -- vendored three.js build is JS-only; this module is the cookie scene sibling of trophy3d-model.ts.
 /**
- * ⭐ 饼干到账 · WebGL 3D 饼干（flow-modal 的 `cookie` step）。
+ * ⭐ 饼干到账 · 3D 饼干（flow-modal 的 `cookie` step）。
  *
  * 参考用户 2026-12-15 的饼干图片：一圈略不规则的烤饼轮廓、暖金棕色的厚软饼身、
  * 表面嵌 10 颗深棕巧克力豆。轮廓按参考图取样（96 点），正面 / 背面各有一组巧克力豆。
@@ -8,11 +8,16 @@
  * 配合同一套棚灯 + 环境光的 PBR 材质、表面自阴影与真实的方向光地面投影。
  *
  * 动画：0–0.55s 从中心 backOut 放大（0.14→1，整体 0.76 缩＝主体宽 canvas 60% 内）；0.55s 后绕 Y 轴自转
- * （1.05 rad/s，0.35s 内加速），**不上下晃动**。周围一圈红黄蓝圆点从 ~0.3s 起错峰闪烁。
- * 0ms 的场内音效由 stage 用 `canvasSceneOf('cookie').sounds` 播（220ms 到账双音木琴）。
+ * （1.05 rad/s，0.35s 内加速），**不上下晃动**。
+ *
+ * 两种用法（约定见 models.ts）：
+ *   · `createCookie3DModel()` 只产出几何 `root` / 材质 / `update(t)`，可直接加入任意共享 Three.Scene
+ *     （root 原点＝静止姿态包围盒中心，root 自身不动；动画都在 root 内层 art 上）；
+ *   · `createCookie3DScene(...)` 是旧的「独立 WebGLRenderer + 正交相机」包装（ui-kit 的独立舞台仍在用）。
  */
-import { ACESFilmicToneMapping, BufferGeometry, CircleGeometry, DirectionalLight, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, OrthographicCamera, PMREMGenerator, PlaneGeometry, Quaternion, SRGBColorSpace, Scene, ShadowMaterial, SphereGeometry, VSMShadowMap, Vector3, WebGLRenderer } from './three-bundle'
+import { ACESFilmicToneMapping, BufferGeometry, DirectionalLight, Float32BufferAttribute, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, OrthographicCamera, PMREMGenerator, PlaneGeometry, Quaternion, SRGBColorSpace, Scene, ShadowMaterial, SphereGeometry, VSMShadowMap, Vector3, WebGLRenderer } from './three-bundle'
 import { RoomEnvironment } from './RoomEnvironment.js'
+import type { FlashiesModel } from './models'
 
 /** 方形视口半宽（世界单位） */
 export const COOKIE3D_VIEW = 349
@@ -46,22 +51,6 @@ const COOKIE_CHIPS = [
   { x: 177.3, y: 142.2, rx: 31.8, ry: 32.3 },
   { x: 35.6, y: 212.9, rx: 36.0, ry: 29.0 },
   { x: -130.5, y: 201.6, rx: 31.8, ry: 29.0 },
-]
-
-/** 周围一圈红黄蓝圆点（比最初向中心收近约 17%；0.76 主体下仍围在饼边外一圈，不压到饼身） */
-const COLOR_DOTS = [
-  { x: -254.59, y: 89.86, r: 15, color: '#FF4D4F', phase: 0.2, period: 1.05, appearAt: 0.28 },
-  { x: -208.0, y: 206.34, r: 8, color: '#FFD43B', phase: 1.2, period: 0.92, appearAt: 0.36 },
-  { x: -76.54, y: 264.58, r: 10, color: '#3D7CFF', phase: 2.1, period: 1.16, appearAt: 0.3 },
-  { x: 93.18, y: 262.08, r: 13, color: '#FF4D4F', phase: 0.7, period: 1.0, appearAt: 0.33 },
-  { x: 231.3, y: 193.02, r: 7, color: '#FFD43B', phase: 1.7, period: 0.86, appearAt: 0.42 },
-  { x: 264.58, y: 68.22, r: 10, color: '#3D7CFF', phase: 0.4, period: 1.12, appearAt: 0.38 },
-  { x: 253.76, y: -96.51, r: 14, color: '#FF4D4F', phase: 2.4, period: 1.04, appearAt: 0.31 },
-  { x: 198.02, y: -217.98, r: 8, color: '#FFD43B', phase: 1.0, period: 0.9, appearAt: 0.46 },
-  { x: 53.25, y: -267.9, r: 11, color: '#3D7CFF', phase: 1.5, period: 1.08, appearAt: 0.35 },
-  { x: -106.5, y: -262.08, r: 9, color: '#FF4D4F', phase: 0.9, period: 0.95, appearAt: 0.43 },
-  { x: -231.3, y: -171.39, r: 12, color: '#FFD43B', phase: 2.0, period: 1.1, appearAt: 0.33 },
-  { x: -264.58, y: -48.26, r: 7, color: '#3D7CFF', phase: 0.0, period: 0.84, appearAt: 0.5 },
 ]
 
 const H = 54
@@ -165,6 +154,35 @@ function makeChipGeometry(seed) {
   return geo
 }
 
+/** 旧独立舞台里饼干组的偏移（= 轮廓 bbox 中心 × ART_SCALE 取反，让旧构图仍以场景原点为中心） */
+const LEGACY_COOKIE_GROUP_POSITION = [0.114, -0.357, 0]
+
+/** 用各 mesh 的 geometry.boundingBox 在 group 局部坐标里量出静止姿态的真实包围盒 */
+function measureGroup(group) {
+  group.updateMatrixWorld(true)
+  const min = [Infinity, Infinity, Infinity]
+  const max = [-Infinity, -Infinity, -Infinity]
+  const v = new Vector3()
+  group.traverse((obj) => {
+    if (!obj.isMesh || !obj.geometry) return
+    const geo = obj.geometry
+    if (!geo.boundingBox) geo.computeBoundingBox()
+    const bb = geo.boundingBox
+    if (!bb) return
+    for (let xi = 0; xi < 2; xi++) for (let yi = 0; yi < 2; yi++) for (let zi = 0; zi < 2; zi++) {
+      v.set(xi ? bb.max.x : bb.min.x, yi ? bb.max.y : bb.min.y, zi ? bb.max.z : bb.min.z).applyMatrix4(obj.matrixWorld)
+      min[0] = Math.min(min[0], v.x); min[1] = Math.min(min[1], v.y); min[2] = Math.min(min[2], v.z)
+      max[0] = Math.max(max[0], v.x); max[1] = Math.max(max[1], v.y); max[2] = Math.max(max[2], v.z)
+    }
+  })
+  return {
+    min, max,
+    width: max[0] - min[0], height: max[1] - min[1], depth: max[2] - min[2],
+    center: [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2],
+  }
+}
+
+export interface Cookie3DModel extends FlashiesModel {}
 export interface Cookie3DScene {
   /** 按入场后的秒数画一帧 */
   renderAt(t: number, exitProgress?: number): void
@@ -172,6 +190,134 @@ export interface Cookie3DScene {
   dispose(): void
 }
 
+/**
+ * 只建饼干几何 + 材质 + 动画更新，不碰 renderer / camera / scene / 灯光 / 环境。
+ * root 的原点＝静止姿态（t≥0.55s）的视觉包围盒中心；root 本身不带缩放/旋转，调用方可自由摆位与 fit。
+ * 旧版单独渲染时把 root.position 设为 legacyPosition，即可复现原来的世界坐标。
+ */
+export function createCookie3DModel(): Cookie3DModel {
+  const root = new Group()
+  const art = new Group()
+  root.add(art)
+
+  const cookieMat = new MeshPhysicalMaterial({
+    color: 0xd09756, roughness: 0.62, metalness: 0.0, clearcoat: 0.03, clearcoatRoughness: 0.65, envMapIntensity: 0.42,
+  })
+  const chipDark = new MeshStandardMaterial({ color: 0x5d3c29, roughness: 0.5, metalness: 0.0, envMapIntensity: 0.42 })
+  const chipMid = new MeshStandardMaterial({ color: 0x6f4932, roughness: 0.52, metalness: 0.0, envMapIntensity: 0.42 })
+
+  /** 几何先按参考图原始坐标建在 cookie 里，量完包围盒后再平移，使 art 原点 = 包围盒中心 */
+  const cookie = new Group()
+  art.add(cookie)
+
+  const body = new Mesh(makeCookieGeometry(), cookieMat)
+  body.castShadow = true
+  body.receiveShadow = true
+  cookie.add(body)
+
+  const chipGeos = [makeChipGeometry(0.7), makeChipGeometry(2.1), makeChipGeometry(4.3)]
+  const zAxis = new Vector3(0, 0, 1)
+  const addChip = (c, side, i) => {
+    const geo = chipGeos[i % chipGeos.length]
+    const mat = i % 2 === 0 ? chipDark : chipMid
+    const mesh = new Mesh(geo, mat)
+    const rz = side > 0 ? Math.min(c.rx, c.ry) * 0.42 : Math.min(c.rx, c.ry) * 0.38
+    mesh.scale.set(c.rx, c.ry, rz)
+    const top = cookieTopZ(c.x, c.y)
+    /** 正面法线朝 +Z；背面法线朝 -Z（用同一高度函数镜像） */
+    const n = side > 0 ? topNormal(c.x, c.y) : new Vector3(topNormal(c.x, c.y).x, topNormal(c.x, c.y).y, -1).normalize()
+    const qz = new Quaternion().setFromAxisAngle(zAxis, (i % 5 - 2) * 0.3)
+    const qn = new Quaternion().setFromUnitVectors(zAxis, n)
+    mesh.quaternion.copy(qn).multiply(qz)
+    mesh.position.set(c.x, c.y, side > 0 ? top + rz * 0.24 : -top - rz * 0.24)
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    cookie.add(mesh)
+  }
+
+  for (let i = 0; i < COOKIE_CHIPS.length; i++) addChip(COOKIE_CHIPS[i], 1, i)
+  /** 背面也是同样的深色颗粒：位置镜像、大小略作变化；转到后面不会只有一张素饼 */
+  for (let i = 0; i < COOKIE_CHIPS.length; i++) {
+    const c = COOKIE_CHIPS[i]
+    const back = { x: -c.x, y: -c.y, rx: c.rx * (i % 3 === 0 ? 0.92 : 0.96), ry: c.ry * (i % 4 === 0 ? 0.9 : 0.95) }
+    /** 避免正背完全重叠；轻轻转一点，让背面看起来是自己烤的 */
+    const a = 0.12
+    const bx = back.x * Math.cos(a) - back.y * Math.sin(a)
+    const by = back.x * Math.sin(a) + back.y * Math.cos(a)
+    addChip({ x: bx, y: by, rx: back.rx, ry: back.ry }, -1, i + 3)
+  }
+
+  /** 原始坐标下的包围盒：之后把 cookie 平移到 -center，art 绕原点缩放/自转就是绕视觉中心 */
+  root.updateMatrixWorld(true)
+  const raw = measureGroup(cookie)
+  cookie.position.set(-raw.center[0], -raw.center[1], -raw.center[2])
+
+  const bounds = {
+    width: raw.width * COOKIE3D_ART_SCALE,
+    height: raw.height * COOKIE3D_ART_SCALE,
+    depth: raw.depth * COOKIE3D_ART_SCALE,
+  }
+  const legacyPosition = [
+    LEGACY_COOKIE_GROUP_POSITION[0] + raw.center[0] * COOKIE3D_ART_SCALE,
+    LEGACY_COOKIE_GROUP_POSITION[1] + raw.center[1] * COOKIE3D_ART_SCALE,
+    LEGACY_COOKIE_GROUP_POSITION[2] + raw.center[2] * COOKIE3D_ART_SCALE,
+  ]
+
+  /**
+   * 真实 3D 投影：一块只显示阴影的 ShadowMaterial 水平地面，放在饼干下沿（旧世界 y=-297*ART_SCALE）。
+   * 主光在正上方、略偏前往下打；VSMShadowMap + radius/blurSamples 做柔和边，
+   * 影子贴着饼干底边、面积小、不会撑出画面；本体 + 正反面巧克力豆实时投射（旋转 / 缩放 / 退场跟着变）。
+   * 地面不进 art（不随饼干自转/放大），root 局部坐标 = 旧世界坐标 - legacyPosition。
+   */
+  const shadowMat = new ShadowMaterial({ opacity: COOKIE3D_SHADOW_OPACITY })
+  const shadowGround = new Mesh(new PlaneGeometry(760, 760), shadowMat)
+  shadowGround.rotation.x = -Math.PI / 2
+  shadowGround.position.set(
+    -legacyPosition[0],
+    -297 * COOKIE3D_ART_SCALE - legacyPosition[1],
+    -legacyPosition[2],
+  )
+  shadowGround.receiveShadow = true
+  root.add(shadowGround)
+
+  const finishMats = [cookieMat, chipDark, chipMid]
+  const setFade = (fade) => {
+    const transparent = fade < 1
+    for (const mat of finishMats) {
+      if (mat.transparent !== transparent) mat.transparent = transparent
+      mat.opacity = fade
+    }
+    shadowMat.opacity = COOKIE3D_SHADOW_OPACITY * fade
+  }
+
+  const update = (time, exitProgress = 0) => {
+    const t = Number.isFinite(time) ? Math.max(0, time) : 0
+    const exit = clamp01(Number.isFinite(exitProgress) ? exitProgress : 0)
+    const grow = clamp01(t / COOKIE3D_POP_END)
+    const popped = grow < 1 ? 0.14 + 0.86 * backOut(grow) : 1
+    const spinAge = Math.max(0, t - COOKIE3D_POP_END)
+    art.scale.setScalar(COOKIE3D_ART_SCALE * popped)
+    art.rotation.y = spinAge < COOKIE3D_SPIN_RAMP
+      ? (0.5 * COOKIE3D_SPIN_SPEED * spinAge * spinAge) / COOKIE3D_SPIN_RAMP
+      : COOKIE3D_SPIN_SPEED * (spinAge - COOKIE3D_SPIN_RAMP / 2)
+    /** 退场只做透明度（不再用相机 zoom）：共享舞台由相机/转场负责，模型只管材质淡出 */
+    setFade(1 - exit)
+  }
+
+  const dispose = () => {
+    root.traverse((obj) => {
+      if (!obj.isMesh) return
+      try { obj.geometry?.dispose?.() } catch (e) { /* best-effort */ }
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
+      for (const mat of mats) { try { mat?.dispose?.() } catch (e) { /* best-effort */ } }
+    })
+  }
+
+  update(0)
+  return { root, bounds, legacyPosition, update, dispose }
+}
+
+/** 旧「独立 WebGLRenderer + 正交相机」包装：ui-kit 的 flashies-three 仍走这里，画面与之前一致。 */
 export function createCookie3DScene(canvas: any, gl: any, width: number, height: number, dpr: number): Cookie3DScene {
   const renderer = new WebGLRenderer({ canvas, context: gl, antialias: true, alpha: true, preserveDrawingBuffer: true })
   renderer.setPixelRatio(dpr)
@@ -221,86 +367,23 @@ export function createCookie3DScene(canvas: any, gl: any, width: number, height:
   bounce.position.set(-100, -420, 520)
   scene.add(bounce)
 
-  const cookieMat = new MeshPhysicalMaterial({
-    color: 0xd09756, roughness: 0.62, metalness: 0.0, clearcoat: 0.03, clearcoatRoughness: 0.65, envMapIntensity: 0.42,
-  })
-  const chipDark = new MeshStandardMaterial({ color: 0x5d3c29, roughness: 0.5, metalness: 0.0, envMapIntensity: 0.42 })
-  const chipMid = new MeshStandardMaterial({ color: 0x6f4932, roughness: 0.52, metalness: 0.0, envMapIntensity: 0.42 })
-
-  const cookie = new Group()
-  /** 轮廓 bbox 中心 (−0.15, 0.47)，这个微移把它摆到正中心 */
-  cookie.position.set(0.114, -0.357, 0)
-  scene.add(cookie)
-
-  const body = new Mesh(makeCookieGeometry(), cookieMat)
-  body.castShadow = true
-  body.receiveShadow = true
-  cookie.add(body)
-
-  const chipGeos = [makeChipGeometry(0.7), makeChipGeometry(2.1), makeChipGeometry(4.3)]
-  const zAxis = new Vector3(0, 0, 1)
-  const addChip = (c, side, i) => {
-    const geo = chipGeos[i % chipGeos.length]
-    const mat = i % 2 === 0 ? chipDark : chipMid
-    const mesh = new Mesh(geo, mat)
-    const rz = side > 0 ? Math.min(c.rx, c.ry) * 0.42 : Math.min(c.rx, c.ry) * 0.38
-    mesh.scale.set(c.rx, c.ry, rz)
-    const top = cookieTopZ(c.x, c.y)
-    /** 正面法线朝 +Z；背面法线朝 -Z（用同一高度函数镜像） */
-    const n = side > 0 ? topNormal(c.x, c.y) : new Vector3(topNormal(c.x, c.y).x, topNormal(c.x, c.y).y, -1).normalize()
-    const qz = new Quaternion().setFromAxisAngle(zAxis, (i % 5 - 2) * 0.3)
-    const qn = new Quaternion().setFromUnitVectors(zAxis, n)
-    mesh.quaternion.copy(qn).multiply(qz)
-    mesh.position.set(c.x, c.y, side > 0 ? top + rz * 0.24 : -top - rz * 0.24)
-    mesh.castShadow = true
-    mesh.receiveShadow = true
-    cookie.add(mesh)
-  }
-
-  for (let i = 0; i < COOKIE_CHIPS.length; i++) addChip(COOKIE_CHIPS[i], 1, i)
-  /** 背面也是同样的深色颗粒：位置镜像、大小略作变化；转到后面不会只有一张素饼 */
-  for (let i = 0; i < COOKIE_CHIPS.length; i++) {
-    const c = COOKIE_CHIPS[i]
-    const back = { x: -c.x, y: -c.y, rx: c.rx * (i % 3 === 0 ? 0.92 : 0.96), ry: c.ry * (i % 4 === 0 ? 0.9 : 0.95) }
-    /** 避免正背完全重叠；轻轻转一点，让背面看起来是自己烤的 */
-    const a = 0.12
-    const bx = back.x * Math.cos(a) - back.y * Math.sin(a)
-    const by = back.x * Math.sin(a) + back.y * Math.cos(a)
-    addChip({ x: bx, y: by, rx: back.rx, ry: back.ry }, -1, i + 3)
-  }
-
-  /**
-   * 真实 3D 投影：一块只显示阴影的 ShadowMaterial 地面，跟着主体缩到饼干下沿（y=-297*ART_SCALE）。
-   * 主光在正上方、略偏前（0,760,400）往下打；VSMShadowMap + radius/blurSamples 做柔和边，
-   * 影子贴着饼干底边、面积小、不会撑出画面；本体 + 正反面巧克力豆实时投射（旋转 / 缩放 / 退场跟着变）。
-   */
-  const shadowMat = new ShadowMaterial({ opacity: COOKIE3D_SHADOW_OPACITY })
-  const shadowGround = new Mesh(new PlaneGeometry(760, 760), shadowMat)
-  shadowGround.rotation.x = -Math.PI / 2
-  shadowGround.position.set(0, -297 * COOKIE3D_ART_SCALE, 0)
-  shadowGround.receiveShadow = true
-  scene.add(shadowGround)
+  const model = createCookie3DModel()
+  model.root.position.set(model.legacyPosition[0], model.legacyPosition[1], model.legacyPosition[2])
+  scene.add(model.root)
 
   const renderAt = (time, exitProgress = 0) => {
-    const t = Number.isFinite(time) ? Math.max(0, time) : 0
-    /** 退场统一由相机 zoom 做「整体缩到中心消失」；父级 CSS transform 对原生 WebGL canvas 不生效 */
     const exit = clamp01(Number.isFinite(exitProgress) ? exitProgress : 0)
     if (exit >= 1) { renderer.clear(); return }
     camera.zoom = 1 - exit
     camera.updateProjectionMatrix()
-    const grow = clamp01(t / COOKIE3D_POP_END)
-    const popped = grow < 1 ? 0.14 + 0.86 * backOut(grow) : 1
-    const spinAge = Math.max(0, t - COOKIE3D_POP_END)
-    cookie.scale.setScalar(COOKIE3D_ART_SCALE * popped)
-    cookie.rotation.y = spinAge < COOKIE3D_SPIN_RAMP
-      ? (0.5 * COOKIE3D_SPIN_SPEED * spinAge * spinAge) / COOKIE3D_SPIN_RAMP
-      : COOKIE3D_SPIN_SPEED * (spinAge - COOKIE3D_SPIN_RAMP / 2)
+    model.update(time)
     renderer.render(scene, camera)
   }
 
   return {
     renderAt,
     dispose() {
+      try { model.dispose() } catch (e) { /* best-effort */ }
       try { scene.environment?.dispose?.() } catch (e) { /* best-effort */ }
       /** r162 的 renderer.dispose() 会读 self.cancelAnimationFrame；小程序没有 self，直接丢上下文 */
       try { renderer.forceContextLoss?.() } catch (e) { /* best-effort */ }
