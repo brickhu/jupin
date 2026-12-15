@@ -261,13 +261,16 @@ void main() {
 #ifdef WX_RECEIVE_SHADOW
   sh = shadowCalculation(v_worldPos);
 #endif
-  gl_FragData[0] = vec4(u_shadowColor.rgb, u_shadowColor.a * sh);
+  gl_FragData[0] = vec4(u_shadowColor.rgb, u_shadowColor.a * (1.0 - sh));
 }`,
       ],
     }))
     xr.__flashiesShadowCatcherRegistered = true
   } catch (e) { console.warn('[flashies] shadow catcher effect', e) }
 }
+
+// 必须早于 xr-asset-material 解析：模块加载时就注册自定义 effect
+try { installShadowCatcherEffect() } catch (e) { /* no xr env */ }
 
 Component({
   properties: {
