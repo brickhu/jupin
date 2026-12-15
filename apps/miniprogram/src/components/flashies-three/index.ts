@@ -4,12 +4,14 @@ import { createThreeStage } from './stage'
 import { createThreeUI } from './ui'
 
 let uidSeq = 0
+const ENTER_MS = 380
+const UI_FADE_MS = 180
 const TRANSIT_MS = 360
 const LEAVE_MS = 420
 
 Component({
   properties: { show: { type: Boolean, value: false }, steps: { type: Array, value: [] }, width: { type: Number, value: 0 }, height: { type: Number, value: 0 } },
-  data: { uid: '', index: 0, total: 0, activeTitle: '', activeContent: '', confirmText: '', bg: '#59D4B5', fg: '#000', uiOpacity: 1, top: 48 },
+  data: { uid: '', index: 0, total: 0, activeTitle: '', activeContent: '', confirmText: '', bg: '#59D4B5', fg: '#000', uiOpacity: 1, iconTransform: 'translateY(-20%)', top: 48 },
   lifetimes: {
     created() { this.setData({ uid: 'x' + ++uidSeq }); this._alive = true },
     attached() {
@@ -26,20 +28,22 @@ Component({
       if (!show) this.dispose()
       else {
         const steps = this.data.steps || []
-        this.setData({ total: steps.length, index: 0, uiOpacity: 1 })
-        this.showStep(0)
+        this.setData({ total: steps.length, index: 0 })
+        this.showStep(0, 'enter', Date.now())
       }
     },
   },
   methods: {
-    showStep(i) {
+    showStep(i, phase, start) {
       const steps = this.data.steps || []
       if (!steps.length) return
       const v = normalizeFlowStep(steps[i], i)
       this._view = v
-      this.setData({ index: i, activeTitle: v.title, activeContent: v.content, confirmText: v.confirmText || '我知道了', bg: v.theme.bg || '#59D4B5', fg: v.theme.fg || '#000', uiOpacity: 1 })
+      this.setData({ index: i, activeTitle: v.title, activeContent: v.content, confirmText: v.confirmText || '我知道了', bg: v.theme.bg || '#59D4B5', fg: v.theme.fg || '#000', iconTransform: 'translateY(-20%)' })
+      this._phase = phase || 'hold'; this._phaseStart = start || Date.now()
       this.mountScene(i)
       this.ensureUi()
+      if (this._ui) this._ui.setOpacity(phase === 'hold' ? 1 : 0)
     },
     ensureUi() {
       if (this._ui) { if (this._view) this._ui.setStep(this._view, this.data.index, this.data.total, this._width, this._height); return }
@@ -47,7 +51,11 @@ Component({
       q.select('#f3ui-' + this.data.uid).fields({ node: true, size: true }).exec((res) => {
         const n = res && res[0] && res[0].node
         if (!n) return
-        try { this._ui = createThreeUI(n, this._width, this._height, this._dpr); this._ui.setStep(this._view, this.data.index, this.data.total, this._width, this._height) } catch (e) { console.warn('[flashies-three] ui', e) }
+        try {
+          this._ui = createThreeUI(n, this._width, this._height, this._dpr)
+          this._ui.setStep(this._view, this.data.index, this.data.total, this._width, this._height)
+          this._ui.setOpacity(this._phase === 'hold' ? 1 : 0)
+        } catch (e) { console.warn('[flashies-three] ui', e) }
       })
     },
     dispose() {
@@ -75,7 +83,7 @@ Component({
         try {
           this._stage = createThreeStage(String(steps[i]?.scene || 'cookie'), canvas, gl, w, h, dpr)
           this._started = Date.now()
-          this._raf = setInterval(() => { try { this._stage?.renderAt((Date.now() - this._started) / 1000, 0) } catch (e) {} }, 16)
+          this._raf = setInterval(() => { try { this._stage?.renderAt((Date.now() - this._started) / 1000, 0) } catch (e) {} this.tickPhase(Date.now()) }, 16)
         } catch (e) { console.warn('[flashies-three] stage', e) }
       })
     },
@@ -84,22 +92,35 @@ Component({
       if (t && this._ui && this._ui.hit(t.clientX, t.clientY)) this.onConfirm()
     },
     onConfirm() {
-      if (this._busy) return
-      this._busy = true
+      if (this._phase !== 'hold') return
       const steps = this.data.steps || []
       const i = this.data.index
       const last = i >= steps.length - 1
       const v = normalizeFlowStep(steps[i], i)
       this.triggerEvent('confirm', { key: v.key, index: i, last })
-      this.setData({ uiOpacity: 0 })
-      try { this._ui?.setOpacity(0) } catch (e) {}
-      this._timer = setTimeout(() => {
-        this._timer = null; this._busy = false
-        if (last) {
-          this.triggerEvent('done'); this.setData({ uiOpacity: 1 }); try { this._ui?.setOpacity(1) } catch (e) {}
-        } else this.splitStep(i + 1)
-      }, last ? LEAVE_MS : TRANSIT_MS)
+      this._phase = last ? 'leave' : 'transit'; this._phaseStart = Date.now()
     },
-    splitStep(next) { this.showStep(next) },
+    tickPhase(now) {
+      const elapsed = now - this._phaseStart
+      if (this._phase === 'enter') {
+        if (elapsed >= ENTER_MS) { this._phase = 'ui-in'; this._phaseStart = now; this._ui?.setOpacity(0) }
+      } else if (this._phase === 'ui-in') {
+        const e = Math.min(1, elapsed / UI_FADE_MS); this._ui?.setOpacity(e)
+        if (e >= 1) { this._phase = 'hold'; this._phaseStart = now }
+      } else if (this._phase === 'transit') {
+        const e = Math.min(1, elapsed / TRANSIT_MS)
+        const tri = Math.sin(Math.PI * e); const dir = this.data.index % 2 === 0 ? -1 : 1
+        const dx = dir * tri * this._width * 0.10
+        const sc = 1 - tri * 0.14
+        this.setData({ iconTransform: `translate(${dx}px, -20%) scale(${sc})` })
+        this._ui?.setOpacity(Math.max(0, 1 - elapsed / UI_FADE_MS))
+        if (e >= 1) { const next = this.data.index + 1; this.showStep(next, 'ui-in', now) }
+      } else if (this._phase === 'leave') {
+        const e = Math.min(1, elapsed / LEAVE_MS)
+        this._ui?.setOpacity(Math.max(0, 1 - elapsed / UI_FADE_MS))
+        this.setData({ iconTransform: `translateY(-20%) scale(${1 - e * 0.14})` })
+        if (e >= 1 && !this._done) { this._done = true; this.triggerEvent('done') }
+      }
+    },
   },
 })
