@@ -30,6 +30,8 @@
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
+  · 2026-12-15 已修：flashies 改常驻挂载后，show=false 仍把饼干和 HUD 画在页面上一直转 →
+    加 `contentVisible=false` 隐藏 cookieRoot + HUD，并在隐藏 / done 时 clearColor 回透明；未完成转场验收。
 
 - [ ] **B170** **金句分享卡：自绘分享菜单 + 首页 / 详情页共用一套函数**
   （用户 2026-12-14：① 截屏拦截不做了；② 点分享按钮弹两项「转发金句给好友 / 生成金句分享卡」；

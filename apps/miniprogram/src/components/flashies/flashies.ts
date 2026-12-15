@@ -93,6 +93,8 @@ Component({
   },
 
   data: {
+    /** 常驻挂载时，show=false 也必须把 3D 场景内容藏掉（否则饼干的 canvas 会浮在页面上一直转） */
+    contentVisible: false,
     activeTitle: '',
     activeContent: '',
     confirmText: '我知道了',
@@ -106,9 +108,11 @@ Component({
       if (!show) {
         priv(this).phase = 'idle'
         priv(this).started = false
-        this.setData({ buttonVisible: false })
+        this.setData({ buttonVisible: false, contentVisible: false })
+        this.writeBackground([0, 0, 0, 0])
         return
       }
+      this.setData({ contentVisible: true })
       /** xr-text 的 value 对『空 → 非空』的更新不生效；在场景创建前就放进第一步的文案 */
       const initial = (this.data.steps ?? []) as FlowStep[]
       if (initial.length) this.applyStepData(0)
@@ -270,6 +274,7 @@ Component({
         this.writeBackground(mixColor(old, [0, 0, 0, 0], e))
         if (t >= 1) {
           p.phase = 'idle'
+          this.setData({ contentVisible: false })
           this.triggerEvent('done')
         }
       }
