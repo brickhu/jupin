@@ -95,9 +95,10 @@ Component({
   data: {
     /** 常驻挂载时，show=false 也必须把 3D 场景内容藏掉（否则饼干的 canvas 会浮在页面上一直转） */
     contentVisible: false,
-    activeTitle: '',
-    activeContent: '',
-    confirmText: '我知道了',
+    /** xr-text 的 value 从空串起步后不会刷新 glyph；不可见时也用空格占位，不用空串 */
+    activeTitle: ' ',
+    activeContent: ' ',
+    confirmText: ' ',
     titleColor: '0 0 0 1',
     buttonColor: '1 1 1 1',
     buttonVisible: false,
@@ -108,7 +109,8 @@ Component({
       if (!show) {
         priv(this).phase = 'idle'
         priv(this).started = false
-        this.setData({ buttonVisible: false, contentVisible: false })
+        /** HUD 不走 visible=false（XR 的 xr-text 一旦被父级藏过，重新显示时不刷新 value）；用清文本代替 */
+        this.setData({ buttonVisible: false, contentVisible: false, activeTitle: ' ', activeContent: ' ', confirmText: ' ' })
         this.writeBackground([0, 0, 0, 0])
         return
       }
@@ -274,7 +276,7 @@ Component({
         this.writeBackground(mixColor(old, [0, 0, 0, 0], e))
         if (t >= 1) {
           p.phase = 'idle'
-          this.setData({ contentVisible: false })
+          this.setData({ contentVisible: false, buttonVisible: false, activeTitle: ' ', activeContent: ' ', confirmText: ' ' })
           this.triggerEvent('done')
         }
       }

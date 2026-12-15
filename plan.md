@@ -32,6 +32,10 @@
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
   · 2026-12-15 已修：flashies 改常驻挂载后，show=false 仍把饼干和 HUD 画在页面上一直转 →
     加 `contentVisible=false` 隐藏 cookieRoot + HUD，并在隐藏 / done 时 clearColor 回透明；未完成转场验收。
+  · 同日续修：`flashies-hud` 少了 `id`，onTick 的 getElementById 一直是 null（镜头换场后 HUD 不跟位）→ 补 id；
+    xr-text 不能以空串起步（后续赋值不刷新 glyph）→ 不可见用空格占位、隐藏时清成空格。
+    已在 Nightly 实拍：隐藏后无残留；从隐藏再点开，真实 glTF + xr-text 标题/正文 + 按钮正常。
+    多步转场仍待正式验收（automator 注入 steps 的路径未走到组件 property，仍需用页面方法验收一次）。
 
 - [ ] **B170** **金句分享卡：自绘分享菜单 + 首页 / 详情页共用一套函数**
   （用户 2026-12-14：① 截屏拦截不做了；② 点分享按钮弹两项「转发金句给好友 / 生成金句分享卡」；
