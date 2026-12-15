@@ -40,6 +40,7 @@
 import { playSound } from '../../../../lib/audio/play'
 import { createSharedThreeStage } from './shared-stage'
 import { createHudUI } from './ui'
+import { buildCoverHud } from './cover-hud'
 import { createSceneSoundTimeline } from './sounds'
 import { normalizeView } from './view'
 import { F3_ENTER_MS, F3_UI_FADE_MS, F3_TRANSIT_MS, F3_LEAVE_MS } from './timeline'
@@ -120,8 +121,10 @@ Component({
     desc: '',
     busy: false,
     loadingKey: '',
-    /** ui-kit 实验：cover-view 覆盖探针（所有节点 cover-view，嵌套在 canvas 内） */
-    coverTest: false,
+    /** cover-view HUD 数据（cover-hud.ts 生成；WXML 绑定） */
+    hud: null,
+    /** cover-view HUD 整层 opacity（与 _uiAlpha 同步） */
+    hudOpacity: 0,
   },
   lifetimes: {
     created() {
@@ -189,15 +192,13 @@ Component({
      * 若当前已在显示：先完全关掉（销毁 canvas 节点）再重新入场，保证是新一次流程。
      * @returns boolean 是否受理
      */
-    show(view, opts) {
+    show(view) {
       const parsed = normalizeView(view)
       if (!parsed.ok) {
         this._emitFailed(parsed.problem === 'scene' ? 'scene' : 'show', parsed.error)
         return false
       }
       if (!this._alive) return false
-      const coverTest = !!(opts && opts.coverTest)
-      this.setData({ coverTest })
       this._pendingView = null
       this._pendingHide = false
       const active = this._phase !== 'idle' || !!this.data.open
@@ -336,6 +337,8 @@ Component({
         viewOpacity: this._glAlpha === false ? 0 : 1,
         busy: false,
         loadingKey: '',
+        hud: buildCoverHud(view, this._width, this._height),
+        hudOpacity: 0,
       }, () => {
         if (!this._alive || !this._isOpen()) return
         /** 只查 #f3c：3D 舞台 + HUD overlay 共用这一张 canvas / 一台 renderer */
@@ -353,7 +356,7 @@ Component({
       this._loadingKey = null
       this._done = false
       this._closeRuntime()
-      this.setData({ open: false, busy: false, loadingKey: '', coverTest: false }, () => {
+      this.setData({ open: false, busy: false, loadingKey: '', hud: null, hudOpacity: 0 }, () => {
         if (typeof cb === 'function') setTimeout(cb, 30)
       })
     },
@@ -502,16 +505,17 @@ Component({
           this._raf = setInterval(() => {
             const now = Date.now()
             try { this.tickPhase(now) } catch (e) { /* 阶段推进失败不阻塞渲染 */ }
+            try { this._syncCoverHudOpacity() } catch (e) { /* ignore */ }
             try { this._ui?.tick?.(now) } catch (e) { /* HUD loading 旋转失败不阻塞 */ }
             if (!this._stage) return
             let renderErr = null
             /** 同一台 renderer：先 3D，再 clearDepth + 正交 HUD overlay（ui.overlay） */
-            try { this._stage.renderAt(now, this._ui ? this._ui.overlay : null) } catch (e) { renderErr = e }
+            try { this._stage.renderAt(now, null) } catch (e) { renderErr = e }
             /** 渲染成功即清零：只把「连续」异常当致命（偶发一帧异常不累计） */
             if (renderErr) this._noteRenderError(renderErr)
             else if (this._renderErrors) this._renderErrors = 0
           }, 16)
-          try { stage.renderAt(startAt, this._ui ? this._ui.overlay : null) } catch (e) { this._noteRenderError(e) }
+          try { stage.renderAt(startAt, null) } catch (e) { this._noteRenderError(e) }
         } catch (e) {
           try { this._stage?.dispose?.() } catch (e2) { /* ignore */ }
           this._stage = null
@@ -580,6 +584,8 @@ Component({
             bgLightOpacity: 1,
             busy: false,
             loadingKey: '',
+            hud: buildCoverHud(next, this._width, this._height),
+            hudOpacity: 0,
           })
           try { this._stage?.settle?.('ui-in', now) } catch (e2) { /* ignore */ }
           this._ui?.setView(next, this._width, this._height)
@@ -661,15 +667,22 @@ Component({
       this._busy = false
       this._loadingKey = null
       this._closeRuntime()
-      this.setData({ open: false, busy: false, loadingKey: '' })
+      this.setData({ open: false, busy: false, loadingKey: '', hud: null, hudOpacity: 0 })
       try { this.triggerEvent('done') } catch (e) { /* ignore */ }
     },
 
     // ───────────────────────────── 触摸 / 点击 ─────────────────────────────
 
-    /** cover-view 实验层：触摸转发到 onCanvasTouch；点白色提示块时给一个可见反馈（证明 cover-view 能收到点击） */
-    onCoverProbeTap() {
-      try { wx.showToast({ title: 'cover-view 点击成功', icon: 'none' }) } catch (e) { /* ignore */ }
+    /** cover-view HUD 按钮点击：data-key 直接走同一个 _handleAction（busy 锁、loading、clicked 事件都复用） */
+    onHudTap(e) {
+      if (!this._alive || !this._isOpen() || this._phase !== 'hold' || this._busy) return
+      const key = String(((e && e.currentTarget && e.currentTarget.dataset) || {}).key || '')
+      if (key) this._handleAction(key)
+    },
+    /** 把 _uiAlpha 同步到 cover-view HUD 的 opacity（仅变化时 setData，避免每帧重绘） */
+    _syncCoverHudOpacity() {
+      const a = Math.round(Math.max(0, Math.min(1, Number(this._uiAlpha) || 0)) * 1000) / 1000
+      if (Math.abs((Number(this.data.hudOpacity) || 0) - a) > 0.01) this.setData({ hudOpacity: a })
     },
 
     onCanvasTouch(e) {

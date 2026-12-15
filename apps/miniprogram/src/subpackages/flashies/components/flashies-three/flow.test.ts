@@ -614,18 +614,19 @@ describe('flashies-three 命令式流程（组件实例 + 假时钟）', () => {
     expect(named(events, 'done')).toHaveLength(0)
   })
 
-  it('HUD 与 3D 共用同一台 renderer：stage.renderAt 每帧收到 ui.overlay（不是第二个 canvas）', () => {
+  it('HUD 已切到 WXML cover-view：buildCoverHud 数据就绪，3D renderer 不再叠加 CanvasTexture overlay', () => {
     const { inst } = makeInstance()
     inst.show(SINGLE)
     advance(700)
     expect(inst.debugState().phase).toBe('hold')
     const stage = stages[0]!
-    const ui = uis[0]!
-    expect(ui.overlay).toBeTruthy()
+    expect(inst.data.hud).toBeTruthy()
+    expect(inst.data.hud.cursor.text).toBe('第 1 步 · 饼干到账')
+    expect(inst.data.hud.title.text).toBe('饼干+3')
+    expect(inst.data.hud.buttons[0].style).toContain('position:absolute')
+    expect(inst.data.hud.buttons.map((b: any) => b.key)).toEqual(['next'])
     expect(stage.overlays.length).toBeGreaterThan(0)
-    expect(stage.overlays[stage.overlays.length - 1]).toBe(ui.overlay)
-    /** 挂载时只查询 #f3c 一个 canvas（不再有 #f3ui 的 selectorQuery） */
-    expect(stage.overlays.every((o: any) => o === ui.overlay)).toBe(true)
+    expect(stage.overlays.every((o: any) => o === null)).toBe(true)
   })
 
   it('挂载重试：WebGL 上下文偶发 null → 不立刻关，重试拿到后正常进 hold', () => {

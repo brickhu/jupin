@@ -72,7 +72,7 @@ describe('flashies-three 公共分包（分包异步化 + 占位组件）', () =
     }
   })
 
-  it('WXML 只有一张全屏 WebGL canvas（#f3c）；HUD 并入同一 renderer 的 overlay pass，无第二张 canvas', () => {
+  it('WXML 只有一张全屏 WebGL canvas（#f3c）；HUD 是嵌套在 canvas 内的 cover-view，无第二张 canvas', () => {
     const dir = SRC + SUB + '/components/flashies-three/'
     const wxml = readFileSync(dir + 'index.wxml', 'utf-8')
     const canvases = wxml.match(/<canvas\b[^>]*>/g) || []
@@ -95,7 +95,12 @@ describe('flashies-three 公共分包（分包异步化 + 占位组件）', () =
     expect(index).not.toContain('createThreeUI')
     expect(index).not.toContain("select('#f3ui-")
     expect(index).not.toContain('_ensureUi')
-    expect(index).toContain('renderAt(now, this._ui ? this._ui.overlay : null)')
+    expect(index).toContain('buildCoverHud(view')
+    expect(index).toContain('onHudTap')
+    expect(index).toContain('renderAt(now, null)')
+    expect(wxml).toContain('<cover-view')
+    expect(wxml).toContain('bindtap="onHudTap"')
+    expect(wxml).not.toContain('<block')
 
     const stage = readFileSync(dir + 'shared-stage.ts', 'utf-8')
     expect(stage).toContain('f3RenderLayers')
