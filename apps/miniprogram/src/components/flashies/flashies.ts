@@ -469,11 +469,12 @@ Component({
       } else if (p.phase === 'transit') {
         const t = Math.min(1, (now - p.startedAt) / TRANSIT_MS)
         const e = easeInOut(t)
-        /** 通用切换：沿纵深向前推进到下一图标，带一点向上/向右的弧线；不改变 FOV、不缩放背景 */
+        /** 通用切换：沿纵深向前推进；横向左右交替摆（S 形交错），FOV 固定、不缩放背景 */
         const from = homeCamera(p.index)
         const to = homeCamera(p.index + 1)
         const mid: Vec3 = [(from.cam[0] + to.cam[0]) / 2, (from.cam[1] + to.cam[1]) / 2, (from.cam[2] + to.cam[2]) / 2]
-        const ctrl: Vec3 = [mid[0] + 0.9, mid[1] + 0.5, mid[2]]
+        const sway = (p.index % 2 === 0 ? -1 : 1) * 1.6
+        const ctrl: Vec3 = [mid[0] + sway, mid[1] + 0.5, mid[2]]
         const cam = quadratic3(from.cam, ctrl, to.cam, e)
         const target = vlerpVec(from.target, to.target, e)
         this.writePose({ cam, target, fov: BASE_FOV })
