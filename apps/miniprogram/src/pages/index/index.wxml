@@ -95,7 +95,7 @@
                  bind:playvoice="onSharedInvitePlayVoice" />
 
   <!-- 确认结果的全屏 XR 闪屏（1-N 步）：flashies 常驻，show 控制；步骤形状见 components/flashies/flashies-steps.ts -->
-  <flashies id="flashies-flow" show="{{flashiesShow}}" steps="{{flashiesSteps}}"
+  <flashies wx:if="{{flashiesShow}}" id="flashies-flow" show="{{flashiesShow}}" steps="{{flashiesSteps}}"
             style="display:block;position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:300;pointer-events:{{flashiesShow ? 'auto' : 'none'}}"
             bind:done="onFlashiesDone" bind:interrupt="onFlashiesInterrupt" />
 

@@ -117,7 +117,7 @@
   </block>
 
   <!-- 整场复习结束后的一次性饼干（与语音提测后的确认流程同一套 flashies 步骤） -->
-  <flashies id="flashies-flow" show="{{flashiesShow}}" steps="{{flashiesSteps}}"
+  <flashies wx:if="{{flashiesShow}}" id="flashies-flow" show="{{flashiesShow}}" steps="{{flashiesSteps}}"
             style="display:block;position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:300;pointer-events:{{flashiesShow ? 'auto' : 'none'}}"
             bind:done="onFlashiesDone" bind:interrupt="onFlashiesInterrupt" />
 
