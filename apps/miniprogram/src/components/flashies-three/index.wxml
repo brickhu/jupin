@@ -1,0 +1,10 @@
+<view wx:if="{{show}}" style="position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:300;background:{{bg}};color:{{fg}};overflow:hidden;opacity:{{uiOpacity}}">
+  <canvas type="webgl" id="f3c-{{uid}}" style="position:absolute;left:0;top:0;width:100vw;height:100vh;transform:translateY(-20%);"></canvas>
+  <view style="position:absolute;left:24px;top:{{top}}px;opacity:.65;font-size:18px;">✓ {{index + 1}} / {{total}}</view>
+  <view style="position:absolute;left:0;right:0;top:50%;text-align:center;font-size:38px;font-weight:700;">{{activeTitle}}</view>
+  <view style="position:absolute;left:8%;right:8%;top:57%;text-align:center;font-size:22px;opacity:.65;">{{activeContent}}</view>
+  <view style="position:absolute;left:8%;right:8%;bottom:110px;text-align:center;">
+    <view bindtap="onConfirm" style="height:50px;border-radius:25px;background:{{fg}};color:{{bg}};font-size:22px;line-height:50px;">{{confirmText}}</view>
+    <view style="margin-top:12px;font-size:14px;opacity:.5;">确认信息后继续</view>
+  </view>
+</view>

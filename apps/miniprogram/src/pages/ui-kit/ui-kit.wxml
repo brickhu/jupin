@@ -181,6 +181,6 @@
   </view>
 
   <!-- flashies 试验挂载：show + steps + 像素宽高；内部是纯 XR-FRAME 场景 -->
-  <flashies wx:if="{{flashiesShow}}" id="flashies-demo" show="{{flashiesShow}}" steps="{{flashiesSteps}}" width="{{flashiesW}}" height="{{flashiesH}}" style="display:block;position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:50;pointer-events:{{flashiesShow ? 'auto' : 'none'}}" bind:done="onFlashiesDone" />
+  <flashies-three wx:if="{{flashiesShow}}" id="flashies-demo" show="{{flashiesShow}}" steps="{{flashiesSteps}}" width="{{flashiesW}}" height="{{flashiesH}}" style="display:block;position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:50;pointer-events:{{flashiesShow ? 'auto' : 'none'}}" bind:done="onFlashiesDone" />
 
 </view>
