@@ -72,18 +72,53 @@ describe('flashies-three 公共分包（分包异步化 + 占位组件）', () =
     }
   })
 
-  it('HUD 用 Canvas 2D（全屏只剩 1 个 WebGL 上下文），不再用 offscreen canvas 贴图', () => {
+  it('WXML 只有一张全屏 WebGL canvas（#f3c）；HUD 并入同一 renderer 的 overlay pass，无第二张 canvas', () => {
     const dir = SRC + SUB + '/components/flashies-three/'
     const wxml = readFileSync(dir + 'index.wxml', 'utf-8')
-    expect(wxml.match(/type="webgl"/g) || []).toHaveLength(1)
-    const hudTag = (wxml.match(/<canvas[^>]*id="f3ui-\{\{uid\}\}"[^>]*>/) || [''])[0]
-    expect(hudTag).toContain('type="2d"')
+    const canvases = wxml.match(/<canvas\b[^>]*>/g) || []
+    expect(canvases).toHaveLength(1)
+    expect(canvases[0]).toContain('type="webgl"')
+    expect(canvases[0]).toContain('id="f3c-{{uid}}"')
+    expect(wxml).not.toContain('f3ui')
+    expect(wxml).not.toContain('type="2d"')
+
     const ui = readFileSync(dir + 'ui.ts', 'utf-8')
     expect(ui).toContain('createHudUI')
-    expect(ui).not.toContain("from './three-bundle'")
-    expect(ui).not.toContain('createOffscreenCanvas')
+    expect(ui).toContain('CanvasTexture')
+    expect(ui).toContain('OrthographicCamera')
+    expect(ui).toContain('overlay')
+    expect(ui).not.toContain("getContext('webgl')")
+    expect(ui).not.toContain('createThreeUI')
+    expect(ui).toContain('createOffscreenCanvas') // 1024×1624 级别的整屏 HUD 纹理走离屏 2D（不再第二张可见 canvas）
+
     const index = readFileSync(dir + 'index.ts', 'utf-8')
     expect(index).not.toContain('createThreeUI')
+    expect(index).not.toContain("select('#f3ui-")
+    expect(index).not.toContain('_ensureUi')
+    expect(index).toContain('renderAt(now, this._ui ? this._ui.overlay : null)')
+
+    const stage = readFileSync(dir + 'shared-stage.ts', 'utf-8')
+    expect(stage).toContain('f3RenderLayers')
+    expect(stage).toContain('createFlashiesBackdrop')
+    expect(stage).toContain('clearDepth()')
+    expect(stage).toContain('renderer.autoClear = false')
+    expect(stage).toContain('renderer.clear(true, true, true)')
+
+    /**
+     * 真机黑底修复：getContext 必须带 alpha:true（官方 tip），且背景（底色 + bglight）画进同一 canvas 的
+     * backdrop pass（先于 3D）—— 不再依赖外层 view 的 background / <image> 透出。
+     */
+    expect(index).toContain("getContext('webgl', { alpha: true, premultipliedAlpha: true })")
+    expect(index).toContain('setBackdrop')
+    expect(wxml).not.toContain('<image')
+    expect(wxml).not.toContain('background:{{bg}}')
+    expect(wxml).toContain('opacity:{{viewOpacity}}')
+    const backdrop = readFileSync(dir + 'backdrop.ts', 'utf-8')
+    expect(backdrop).toContain('createFlashiesBackdrop')
+    expect(backdrop).toContain('ShaderMaterial')
+    expect(backdrop).toContain('uBg')
+    expect(backdrop).toContain('uLightOpacity')
+    expect(backdrop).toContain('flashies-bglight.png')
   })
 
   it('页面只 type-only 引 view 类型 + 用 waitForFlashies 等就绪（运行时不直接 require 分包 JS）', () => {
@@ -119,13 +154,18 @@ describe('flashies-three 公共分包（分包异步化 + 占位组件）', () =
   })
 
 
-  it('flashies-three WXML 里的资源路径跟着分包走（bglight 不再指主包旧路径）', () => {
+  it('bglight 资源路径跟着分包走：不再在 WXML 里 <image>，由 backdrop.ts 用离屏 2D 加载（同分包绝对路径）', () => {
     const dir = SRC + SUB + '/components/flashies-three/'
     const wxml = readFileSync(dir + 'index.wxml', 'utf-8')
-    const src = (wxml.match(/<image[^>]*\bsrc="(\/[^"]+)"/) || [])[1] || ''
+    expect(wxml).not.toContain('<image')
+    const backdrop = readFileSync(dir + 'backdrop.ts', 'utf-8')
+    const m = /LIGHT_SRC = '(\/[^']+)'/.exec(backdrop) || []
+    const src = m[1] || ''
     expect(src).toContain('/subpackages/flashies/components/flashies-three/')
-    expect(existsSync(SRC + src.slice(1)), 'image src 指向的文件不存在: ' + src).toBe(true)
-    expect(wxml).not.toContain('src="/components/flashies-three/')
+    expect(src).toContain('flashies-bglight.png')
+    expect(existsSync(SRC + src.slice(1)), 'backdrop LIGHT_SRC 指向的文件不存在: ' + src).toBe(true)
+    expect(existsSync(dir + 'flashies-bglight.png')).toBe(true)
+    expect(backdrop).not.toContain('components/flashies-three/flashies-bglight.png'.replace('components/flashies-three', 'components/flashies/'))
   })
 
   it('src 里不再有 XR-FRAME / 旧 flashies 代码残留', () => {

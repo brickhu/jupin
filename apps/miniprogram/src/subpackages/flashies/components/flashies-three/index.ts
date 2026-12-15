@@ -22,13 +22,17 @@
  *   cookie 220ms cookie-land.wav / trophy 0ms trophy.wav / flame 0ms match.wav，每个 cue 只响一次。
  *   show 的时钟起点 = enter 开始；translate 的时钟起点 = transit 开始。
  *
- * 结构：
- *   · #f3c 全屏 WebGL canvas：shared-stage.ts 里一个 Scene + 一台 PerspectiveCamera，
- *     按 view.scene 的模型做 enter / transit / leave 真 3D 运镜；canvas 透明，主题底色由外层 view 提供并逐帧 tween；
- *     整屏 bglight 径向浅色光层（flashies-bglight.png）垫在两张原生 canvas 下面，opacity 跟底色 alpha 同步。
- *   · #f3ui 全屏透明 **Canvas 2D**：ui.ts 直画步骤条（cursor 文本）/ 标题 / 正文 / 多 action 按钮 / tip
- *     （全屏只保留 #f3c 一个 WebGL 上下文；真机上第二个 getContext('webgl') 可能拿不到上下文）。
- *   · 本文件是流程状态机与时钟：阶段切换时把 show/translate/settle/hide 交给 shared-stage，每帧用同一个 Date.now() 调 renderAt。
+ * 结构（全屏只有一张可见 webgl canvas #f3c；同一台 WebGLRenderer 分三层画，顺序见 shared-stage.f3RenderLayers）：
+ *   · 背景层（backdrop.ts）：主题底色 + bglight 径向浅色光层（flashies-bglight.png）—— WebGL screen-space
+ *     全屏 pass，**先于 3D**。enter 0→1 / leave 1→0 的底色淡入淡出、transit 两色 crossfade 都由 backdrop 输出；
+ *     不再靠外层 view 的 CSS background / <image> 透出（真机 getContext('webgl') 默认不透明黑底）。
+ *     _mountScene 里 getContext 显式 `{ alpha: true, premultipliedAlpha: true }`；若设备仍不给 alpha 画布，
+ *     降级为 backdrop 不透明 + 外层 view `opacity:{{viewOpacity}}` 淡入淡出（绝不黑底）。
+ *   · 3D 舞台（shared-stage.ts）：一个 Scene + 一台 PerspectiveCamera + 模型池，按 view.scene 做 enter/transit/leave 运镜；
+ *   · HUD（ui.ts）：离屏 2D 画布画步骤条（cursor 文本）/ 标题 / 正文 / 多 action 按钮 / tip → CanvasTexture 全屏 plane，
+ *     由**同一台 WebGLRenderer** 在 3D 之后 clearDepth 再画（正交 overlay pass）。不再有第二张可见 canvas / 第二个 WebGL 上下文。
+ *   · 本文件是流程状态机与时钟：阶段切换时把 show/translate/settle/hide 交给 shared-stage，每帧用同一个 Date.now() 调 renderAt；
+ *     setBgCss() 每拍把底色 rgb / alpha / bglight 交给 stage.setBackdrop（uniform，不重传纹理）。
  *
  * 阶段时长（timeline.ts）：enter 380 → ui-in 180（UI 淡入）→ hold（等确认）→ transit 360 → … → leave 420。
  * 只有 hold 能点；按住 await-command：点击后进入 hold+busy（loading），直到父级 translate/hide。
@@ -74,6 +78,20 @@ function cssRgb(rgb, alpha) {
   const a = Math.round(Math.min(1, Math.max(0, alpha)) * 1000) / 1000
   return `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a})`
 }
+/** CSS 颜色（#hex / rgb() / rgba()）→ { rgb:[0..255], alpha:0..1 }；解析失败兜底 FALLBACK_RGB / 0 */
+function parseCssColor(css) {
+  const s = String(css == null ? '' : css).trim()
+  const m = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/.exec(s)
+  if (m) {
+    return {
+      rgb: [Math.round(Number(m[1])), Math.round(Number(m[2])), Math.round(Number(m[3]))],
+      alpha: m[4] == null ? 1 : Math.min(1, Math.max(0, Number(m[4]))),
+    }
+  }
+  const hex = parseHexRgb(s)
+  if (hex) return { rgb: hex, alpha: 1 }
+  return { rgb: FALLBACK_RGB.slice(), alpha: 0 }
+}
 /** 底色 tween：把 a→b 的 sRGB 分量线性混合，返回 CSS rgba（alpha 默认 1） */
 function mixCss(a, b, t, alpha = 1) {
   const A = parseHexRgb(a) || FALLBACK_RGB
@@ -94,6 +112,8 @@ Component({
     open: false,
     bg: '#59D4B5',
     bgLightOpacity: 0,
+    /** 仅当设备拿不到 alpha WebGL 画布时的降级：enter/leave 用整层 CSS opacity 淡入淡出（见 backdrop.ts 文件头） */
+    viewOpacity: 1,
     fg: '#000',
     cursor: '',
     title: '',
@@ -118,13 +138,17 @@ Component({
       this._ui = null
       this._mounting = false
       this._tries = 0
-      this._uiTries = 0
       this._mountWatchdog = null
       this._renderErrors = 0
       this._lastError = null
       this._uiAlpha = 0
       this._bgCss = null
       this._bgLight = null
+      /** 当前底色（WebGL backdrop 用）：rgb 0..255 + alpha 0..1 */
+      this._bgRgb = FALLBACK_RGB.slice()
+      this._bgAlpha = 0
+      /** gl.getContextAttributes().alpha —— 真机若拿不到透明画布则走 viewOpacity 降级 */
+      this._glAlpha = null
       this._sound = createSceneSoundTimeline((src) => { try { playSound(src) } catch (e) { /* 音效失败不影响流程 */ } })
       // 先给默认尺寸：show() 可能在 attached 前被调用（选择器查询失败会重试，attached 再刷新尺寸）
       const wi = (typeof wx !== 'undefined' && wx.getWindowInfo ? wx.getWindowInfo() : null) || {}
@@ -243,6 +267,10 @@ Component({
         actions: this._view ? this._view.actions.map((a) => a.key) : [],
         /** 最近一次 failed 的 { stage, error, at }（真机排查 / 自动化核对用；下次 show 复位） */
         lastError: this._lastError || null,
+        /** WebGL 背景层现状（底色 rgb / alpha / bglight 是否加载） */
+        backdrop: this._stage && this._stage.backdrop ? this._stage.backdrop() : null,
+        /** 真机拿到的 WebGL 画布是否带 alpha（false ⇒ 走 viewOpacity 降级，不会黑底） */
+        glAlpha: this._glAlpha,
         stage: this._stage ? this._stage.debug() : null,
         ui: this._ui && this._ui.hudState ? this._ui.hudState() : null,
         sound: this._sound ? this._sound.debug() : null,
@@ -277,7 +305,6 @@ Component({
       this._bgLight = null
       this._uiAlpha = 0
       this._tries = 0
-      this._uiTries = 0
       this._mounting = false
       this._lastError = null
       this._renderErrors = 0
@@ -286,9 +313,12 @@ Component({
        *    真实业务页会因此被滚回顶部（"回首页"）。ui-kit 底部打开空白由 ui-kit.onOpenFlashies 自己归零。
        */
       const bgHex = view.theme.bg || '#59D4B5'
-      const bgCss = cssRgb(parseHexRgb(bgHex) || FALLBACK_RGB, 0)
+      const bgRgb = parseHexRgb(bgHex) || FALLBACK_RGB
+      const bgCss = cssRgb(bgRgb, 0)
       this._bgCss = bgCss
       this._bgLight = 0
+      this._bgRgb = bgRgb
+      this._bgAlpha = 0
       this._startMountWatchdog()
       this.setData({
         open: true,
@@ -298,11 +328,13 @@ Component({
         fg: view.theme.fg || '#000',
         bg: bgCss,
         bgLightOpacity: 0,
+        /** alpha 画布可用时整层始终不透明（底色透明度由 WebGL backdrop 输出）；拿不到 alpha 才用它做淡入淡出 */
+        viewOpacity: this._glAlpha === false ? 0 : 1,
         busy: false,
         loadingKey: '',
       }, () => {
         if (!this._alive || !this._isOpen()) return
-        this._ensureUi()
+        /** 只查 #f3c：3D 舞台 + HUD overlay 共用这一张 canvas / 一台 renderer */
         this._mountScene()
       })
     },
@@ -324,7 +356,6 @@ Component({
     _closeRuntime() {
       if (this._raf) { clearInterval(this._raf); this._raf = null }
       if (this._stageRetry) { clearTimeout(this._stageRetry); this._stageRetry = null }
-      if (this._uiRetry) { clearTimeout(this._uiRetry); this._uiRetry = null }
       this._clearMountWatchdog()
       this._renderErrors = 0
       try { this._stage?.dispose?.() } catch (e) { /* best-effort */ }
@@ -344,7 +375,22 @@ Component({
       if (css === this._bgCss && la === this._bgLight) return
       this._bgCss = css
       this._bgLight = la
-      this.setData({ bg: css, bgLightOpacity: la })
+      const parsed = parseCssColor(css)
+      this._bgRgb = parsed.rgb
+      this._bgAlpha = parsed.alpha
+      /**
+       * 背景画进 WebGL backdrop（同 canvas，先于 3D）：
+       *   · alpha 画布可用 → 传入真实 alpha（enter 0→1 / leave 1→0 由 WebGL 输出透明，透出页面）；view opacity 恒 1；
+       *   · 拿不到 alpha 画布（降级）→ backdrop 恒不透明 alpha=1，底色淡入淡出改由外层 view 的 CSS opacity（= 当前 alpha）。
+       */
+      try {
+        this._stage?.setBackdrop?.(parsed.rgb, this._glAlpha === false ? 1 : parsed.alpha, la)
+      } catch (e) { /* 背景层异常不影响流程 */ }
+      this.setData({
+        bg: css,
+        bgLightOpacity: la,
+        viewOpacity: this._glAlpha === false ? parsed.alpha : 1,
+      })
     },
 
     // ───────────────────────────── 挂载重试 / 看门狗 / 失败收口 ─────────────────────────────
@@ -365,7 +411,7 @@ Component({
     },
     _mountDiag() {
       return 'stage=' + (this._stage ? 'ok' : 'none') + ', ui=' + (this._ui ? 'ok' : 'none') +
-        ', phase=' + (this._phase || 'idle') + ', tries=' + (this._tries || 0) + '/' + (this._uiTries || 0)
+        ', phase=' + (this._phase || 'idle') + ', tries=' + (this._tries || 0)
     },
 
     /**
@@ -375,16 +421,6 @@ Component({
     _failMount(stage, error) {
       this._emitFailed(stage, error)
       this._closeNow()
-    },
-
-    _retryUi(error) {
-      const tries = this._uiTries || 0
-      if (tries < MOUNT_MAX_TRIES) {
-        this._uiTries = tries + 1
-        this._uiRetry = setTimeout(() => this._ensureUi(), MOUNT_RETRY_MS)
-        return
-      }
-      this._failMount('mount', error + '（已重试 ' + (tries + 1) + ' 次）')
     },
 
     _retryStage(error) {
@@ -397,34 +433,6 @@ Component({
       }
       this._mounting = false
       this._failMount('mount', error + '（已重试 ' + (tries + 1) + ' 次）')
-    },
-
-    /** 取 HUD 的 2D canvas 节点（占位替换 / wx:if 挂载在真机上可能晚几拍）→ Canvas 2D HUD */
-    _ensureUi() {
-      if (this._ui || !this._isOpen()) return
-      const token = this._openToken
-      const q = this.createSelectorQuery()
-      q.select('#f3ui-' + this.data.uid).fields({ node: true, size: true }).exec((res) => {
-        if (!this._alive || !this._isOpen() || this._ui || token !== this._openToken) return
-        const n = res && res[0] && res[0].node
-        if (!n) { this._retryUi('找不到 HUD canvas 节点'); return }
-        let ctx = null
-        try { ctx = n.getContext ? n.getContext('2d') : null } catch (e) { ctx = null }
-        if (!ctx) { this._retryUi('HUD canvas 无法获取 2D 上下文'); return }
-        this._uiTries = 0
-        if (typeof n.addEventListener !== 'function') n.addEventListener = () => {}
-        if (typeof n.removeEventListener !== 'function') n.removeEventListener = () => {}
-        try {
-          this._ui = createHudUI(n, this._width, this._height, this._dpr)
-          this._ui.setView(this._view, this._width, this._height)
-          this._ui.setBusy(this._busy, this._loadingKey)
-          this._ui.setOpacity(this._uiAlpha)
-          if (this._phase === 'hold') this._clearMountWatchdog()
-        } catch (e) {
-          this._ui = null
-          this._failMount('mount', 'HUD 初始化失败：' + (e && e.message ? e.message : e))
-        }
-      })
     },
 
     /** 取 3D canvas 节点 + WebGL 上下文 → 共享 Three 舞台；节点 / 上下文拿不到都重试，最后才失败收口 */
@@ -441,9 +449,22 @@ Component({
         const canvas = info.node
         const w = this._width, h = this._height, dpr = this._dpr
         try { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr) } catch (e) { /* ignore */ }
-        let gl = null; try { gl = canvas.getContext('webgl') } catch (e) { /* ignore */ }
+        /**
+         * ⚠️ 必须显式 { alpha:true, premultipliedAlpha:true }：真机 getContext('webgl') 默认不透明黑底，
+         *    外层 view 的 bg / bglight 透不出来（WebGLRenderer 的 alpha:true 对已创建 context 无效）。
+         *    官方文档 tip：「WebGL 支持通过 getContext('webgl', { alpha: true }) 获取透明背景的画布」。
+         *    背景本身现在由 backdrop pass 画在 canvas 里（见 backdrop.ts），alpha 只用于 enter/leave 透出页面。
+         */
+        let gl = null; try { gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true }) } catch (e) { /* ignore */ }
         if (!gl) { this._retryStage('3D canvas 无法获取 WebGL 上下文'); return }
         this._tries = 0
+        /** 真机是否真的给了 alpha 画布（拿不到 → 走 viewOpacity 降级，绝不再黑底） */
+        try {
+          const attrs = typeof gl.getContextAttributes === 'function' ? gl.getContextAttributes() : null
+          this._glAlpha = !!(attrs && attrs.alpha)
+        } catch (e) { this._glAlpha = false }
+        /** 拿不到 alpha 画布：立刻把整层 opacity 归 0（从透明开始淡入；否则挂载首帧会闪一下整屏底色） */
+        if (this._glAlpha === false) { try { this.setData({ viewOpacity: 0 }) } catch (e) { /* ignore */ } }
         // WeChat canvas nodes have no DOM event listeners; Three.WebGLRenderer references them, so polyfill like the old stage.
         if (typeof canvas.addEventListener !== 'function') canvas.addEventListener = () => {}
         if (typeof canvas.removeEventListener !== 'function') canvas.removeEventListener = () => {}
@@ -453,6 +474,21 @@ Component({
           if (!this._alive || !this._isOpen() || !this._view || token !== this._openToken) { try { stage.dispose() } catch (e) { /* ignore */ } return }
           this._stage = stage
           const view = this._view
+          /** 第一帧前把当前底色/alpha/bglight 交给 WebGL backdrop（_openWith 初始化的是 alpha 0 的底色） */
+          try {
+            this._stage.setBackdrop?.(this._bgRgb, this._glAlpha === false ? 1 : this._bgAlpha, this._bgLight == null ? 0 : this._bgLight)
+          } catch (e) { /* ignore */ }
+          /** HUD 与 3D 同一台 renderer：离屏 2D → CanvasTexture → 正交 overlay（renderAt 第二参）；失败同样收口 */
+          try {
+            this._ui = createHudUI(w, h, dpr)
+            this._ui.setView(view, w, h)
+            this._ui.setBusy(this._busy, this._loadingKey)
+            this._ui.setOpacity(this._uiAlpha)
+          } catch (e) {
+            this._ui = null
+            this._failMount('mount', 'HUD 初始化失败：' + (e && e.message ? e.message : e))
+            return
+          }
           // 建第一屏模型耗时不计入 enter：stage.show 以建完模型后的 Date.now() 作为 enter 起点
           const startAt = stage.show(view)
           this._phase = 'enter'
@@ -465,12 +501,13 @@ Component({
             try { this._ui?.tick?.(now) } catch (e) { /* HUD loading 旋转失败不阻塞 */ }
             if (!this._stage) return
             let renderErr = null
-            try { this._stage.renderAt(now) } catch (e) { renderErr = e }
+            /** 同一台 renderer：先 3D，再 clearDepth + 正交 HUD overlay（ui.overlay） */
+            try { this._stage.renderAt(now, this._ui ? this._ui.overlay : null) } catch (e) { renderErr = e }
             /** 渲染成功即清零：只把「连续」异常当致命（偶发一帧异常不累计） */
             if (renderErr) this._noteRenderError(renderErr)
             else if (this._renderErrors) this._renderErrors = 0
           }, 16)
-          try { stage.renderAt(startAt) } catch (e) { this._noteRenderError(e) }
+          try { stage.renderAt(startAt, this._ui ? this._ui.overlay : null) } catch (e) { this._noteRenderError(e) }
         } catch (e) {
           try { this._stage?.dispose?.() } catch (e2) { /* ignore */ }
           this._stage = null

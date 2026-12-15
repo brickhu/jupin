@@ -1,22 +1,27 @@
 // @ts-nocheck
 /**
- * flashies-three 的 HUD 层：一张透明全屏 **Canvas 2D**（<canvas type="2d">）直画步骤条 / 标题 / 正文 / 按钮 / tip。
+ * flashies-three 的 HUD 层：**画到离屏 2D canvas → CanvasTexture → 全屏 plane**，由 3D 舞台的**同一台
+ * WebGLRenderer / 同一张可见 canvas（#f3c）**在 3D 之后做一次正交 overlay pass。
  *
- * ⚠️ 真机坑：同屏两张 WebGL canvas 时，第二张 canvas 的 getContext('webgl') 可能拿不到上下文 /
- *    抢不到 GPU 资源 ⇒ HUD 永远不出现，overlay 留在屏上像「黑屏」。HUD 全是 2D 文字与胶囊 ⇒
- *    改用 Canvas 2D 直画：全屏只剩 3D 舞台一个 WebGL 上下文，也不再需要离屏 canvas 贴图
- *    （真机少一层依赖）。canvas 节点由 index.ts 的 selectorQuery 取到。
+ * ⚠️ 真机/用户要求：页面上只允许一张可见的全屏 WebGL canvas（不再有第二张 2D/WebGL canvas）。
+ *    · WXML 只有 `<canvas type="webgl" id="f3c-…">`；本模块不创建 canvas 节点，也不碰 WebGL 上下文；
+ *    · HUD 内容用 wx.createOffscreenCanvas({type:'2d'}) 画（share-card 导出已在真机用同一 API）；
+ *    · index.ts 把 `overlay`（scene + OrthographicCamera）传给 shared-stage.renderAt(now, overlay)：
+ *      先画 3D scene → `renderer.clearDepth()` → 关 autoClear 再画 HUD overlay（全屏 plane）。
+ *    · opacity 不烘焙进纹理：改材质 opacity（setOpacity 不重绘/不重传纹理）；busy 时按钮 0.55 透明度
+ *      烘焙在纹理里；loading spinner 是 overlay scene 里单独的小 plane（tick(now) 改 rotation.z，无纹理重传）。
  *
- * 布局（与 ui-layout.ts 共用同一份几何，按实拍标定）：
- *   · 屏幕 CSS 像素坐标：原点屏幕中心；1 HUD 单位 u = 窗口 CSS 高 / HUD_VISIBLE_HEIGHT；
- *     屏幕 px = (w/2 + x_hud, h/2 - y_hud)。
+ * 布局（与 ui-layout.ts 共用同一份几何，按实拍标定；1 HUD 单位 u = CSS 高 / HUD_VISIBLE_HEIGHT）：
+ *   · 屏幕 CSS 像素坐标：原点屏幕中心；屏幕 px = (w/2 + x_hud, h/2 - y_hud)。
  *   · 步骤条：cursor 原样显示；plane 宽 8.1u，按 cursorPlacement 左 / 中 / 右对齐（+0.6px 基线补偿）；
  *   · 标题 (0, TITLE_Y*u) / 正文 (0, CONTENT_Y*u) 宽 6.8u 居中；tip 在按钮底行下方 TIP_OFFSET_Y*u；
  *   · 按钮：layoutActionButtons 的 (x,y,w,h)（单按钮 6.9u×1.25u，底边 -8.35u + safeInset）；busy 时
  *     整颗 0.55 透明度且不可命中；loading 时被点按钮左侧画旋转圆弧（tick(now) 驱动，900ms/圈）。
  *   · 颜色：步骤 / 标题 = theme.fg；正文 = mix(fg,bg,.55)；tip = mix(fg,bg,.5)；按钮底 fg、字 bg。
  *   · 字重统一 400（实拍：标题的 bold 没有更粗字形）；字号 / 纵向位置见 ui-layout.ts 的 *_SIZE / *_Y。
+ *   · 材质 toneMapped:false + texture.colorSpace=SRGB：颜色按画布原样输出（与 2D 直画观感一致，不吃 ACES）。
  */
+import { CanvasTexture, Mesh, MeshBasicMaterial, OrthographicCamera, PlaneGeometry, Scene, SRGBColorSpace } from './three-bundle'
 import {
   BUTTON_BOTTOM_Y,
   BUTTON_TEXT_DY,
@@ -52,7 +57,7 @@ function mixColor(fgHex, bgHex, t) {
   return 'rgb(' + a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',') + ')'
 }
 
-/** 文字排版：按字符折行（按画布 2D 的 measureText），像素口径与原 PlaneGeometry 贴图一致 */
+/** 2D 文字排版：按字符折行（measureText），像素口径与原 PlaneGeometry 贴图一致 */
 function wrapLines(ctx, text, fontSize, maxWidth) {
   ctx.font = `400 ${fontSize}px ${FONT}`
   const lines = []
@@ -68,21 +73,51 @@ function wrapLines(ctx, text, fontSize, maxWidth) {
 }
 
 /**
- * @param canvas <canvas type="2d"> 节点
+ * 创建 HUD overlay（不创建可见 canvas、不拿 WebGL 上下文；只建离屏 2D 画布 + 纹理 + 正交 overlay scene）。
  * @param w 窗口 CSS 宽（逻辑像素）
  * @param h 窗口 CSS 高
- * @param dpr 设备像素比（index.ts 已封顶，避免真机大画布爆显存）
+ * @param dpr 设备像素比（index.ts 已封顶 2）
+ * @returns { setView, setBusy, setOpacity, hitAction, hit, tick, render, hudState, dispose, overlay }
+ *   overlay = { scene, camera }，交给 shared-stage.renderAt 在 3D 之后画。
  */
-export function createHudUI(canvas, w, h, dpr) {
+export function createHudUI(w, h, dpr) {
   const cssW = Number(w) > 0 ? Number(w) : 375
   const cssH = Number(h) > 0 ? Number(h) : 667
   const ratio = Math.max(1, Number(dpr) || 2)
+  const pxW = Math.max(1, Math.round(cssW * ratio))
+  const pxH = Math.max(1, Math.round(cssH * ratio))
+
+  if (typeof wx === 'undefined' || typeof wx.createOffscreenCanvas !== 'function') {
+    throw new Error('当前基础库不支持 wx.createOffscreenCanvas（HUD 无法绘制）')
+  }
+  const surface = wx.createOffscreenCanvas({ type: '2d', width: pxW, height: pxH })
+  if (!surface || typeof surface.getContext !== 'function') throw new Error('HUD 离屏画布创建失败')
   /** 先定画布像素尺寸（会重置 2D 状态），再拿 context 并做 dpr 缩放 */
-  canvas.width = Math.max(1, Math.round(cssW * ratio))
-  canvas.height = Math.max(1, Math.round(cssH * ratio))
-  const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('HUD canvas 无法获取 2D 上下文')
+  surface.width = pxW
+  surface.height = pxH
+  const ctx = surface.getContext('2d')
+  if (!ctx) throw new Error('HUD 离屏画布无法获取 2D 上下文')
   ctx.scale(ratio, ratio)
+
+  // ── overlay：一个全屏 plane（整张 HUD 纹理）+ spinner 小 plane；正交相机取屏幕 CSS 像素坐标 ──
+  const scene = new Scene()
+  const camera = new OrthographicCamera(-cssW / 2, cssW / 2, cssH / 2, -cssH / 2, -1000, 1000)
+  const texture = new CanvasTexture(surface)
+  texture.colorSpace = SRGBColorSpace
+  const material = new MeshBasicMaterial({
+    map: texture,
+    transparent: true,
+    opacity: 1,
+    depthTest: false,
+    depthWrite: false,
+    toneMapped: false,
+  })
+  const mesh = new Mesh(new PlaneGeometry(cssW, cssH), material)
+  mesh.position.set(0, 0, 0)
+  mesh.frustumCulled = false
+  mesh.renderOrder = 0
+  scene.add(mesh)
+  const overlay = { scene, camera }
 
   let opacity = 1
   let currentView = null
@@ -90,8 +125,10 @@ export function createHudUI(canvas, w, h, dpr) {
   let loadingKey = null
   /** @type {Array<{key:string,label:string,x:number,y:number,w:number,h:number,fontSize:number,textW:number}>} */
   let buttonEntries = []
-  /** @type {{x:number,y:number,size:number,angle:number}|null} */
+  /** @type {{x:number,y:number,size:number,color:string}|null} */
   let spinnerEntry = null
+  let spinnerMesh = null
+  let spinnerMaterial = null
   /** @type {Array<Record<string, any>>} */
   let textBlocks = []
 
@@ -135,12 +172,14 @@ export function createHudUI(canvas, w, h, dpr) {
     return out
   }
 
-  /** 按当前 view + busy 状态重排按钮 / spinner（不画；下一次 render 统一画） */
+  /** 按当前 view + busy 状态重排按钮 / spinner（只算几何；绘制与纹理更新在 paint / syncSpinner） */
   function buildButtons() {
     buttonEntries = []
     spinnerEntry = null
-    if (!currentView) return
+    if (!currentView) { syncSpinner(); return }
     const u = cssH / HUD_VISIBLE_HEIGHT
+    const theme = currentView.theme || {}
+    const bg = theme.bg || '#59D4B5'
     const layouts = layoutActionButtons(currentView.actions || [], u, safeInset)
     for (const b of layouts) {
       const maxTextW = Math.max(0.2 * u, b.w - BUTTON_TEXT_PAD * u)
@@ -159,10 +198,65 @@ export function createHudUI(canvas, w, h, dpr) {
         const size = 0.46 * u
         const gap = 0.12 * u
         const offset = Math.min(target.textW / 2 + gap + size / 2, target.w / 2 - 0.14 * u - size / 2)
-        spinnerEntry = { x: target.x - Math.max(0, offset), y: target.y, size, angle: 0 }
+        spinnerEntry = { x: target.x - Math.max(0, offset), y: target.y, size, color: bg }
       }
     }
+    syncSpinner()
   }
+
+  // ───────────────────────────── spinner（overlay 里单独小 plane，旋转不重传纹理） ─────────────────────────────
+
+  function clearSpinner() {
+    if (spinnerMesh) {
+      try { scene.remove(spinnerMesh) } catch (e) { /* ignore */ }
+      try { spinnerMesh.geometry?.dispose?.() } catch (e) { /* ignore */ }
+      try { spinnerMaterial?.map?.dispose?.() } catch (e) { /* ignore */ }
+      try { spinnerMaterial?.dispose?.() } catch (e) { /* ignore */ }
+    }
+    spinnerMesh = null
+    spinnerMaterial = null
+  }
+
+  function syncSpinner() {
+    clearSpinner()
+    if (!spinnerEntry) return
+    try {
+      const size = spinnerEntry.size
+      const px = Math.max(1, Math.round(size * ratio))
+      const c = wx.createOffscreenCanvas({ type: '2d', width: px, height: px })
+      const g = c.getContext('2d')
+      if (!g) return
+      g.scale(ratio, ratio)
+      g.strokeStyle = spinnerEntry.color
+      g.lineWidth = Math.max(1.4, size * 0.16)
+      g.lineCap = 'round'
+      g.beginPath()
+      g.arc(size / 2, size / 2, size * 0.32, -Math.PI * 0.5, Math.PI * 0.9)
+      g.stroke()
+      const stex = new CanvasTexture(c)
+      stex.colorSpace = SRGBColorSpace
+      const smat = new MeshBasicMaterial({
+        map: stex,
+        transparent: true,
+        opacity,
+        depthTest: false,
+        depthWrite: false,
+        toneMapped: false,
+      })
+      const sm = new Mesh(new PlaneGeometry(size, size), smat)
+      sm.position.set(spinnerEntry.x, spinnerEntry.y, 0)
+      sm.frustumCulled = false
+      sm.renderOrder = 1
+      scene.add(sm)
+      spinnerMesh = sm
+      spinnerMaterial = smat
+    } catch (e) {
+      /** spinner 贴图失败只丢 loading 圆弧，不影响按钮/HUD/流程 */
+      clearSpinner()
+    }
+  }
+
+  // ───────────────────────────── 纹理绘制（离屏 2D → CanvasTexture 重新上传） ─────────────────────────────
 
   function traceCapsule(x, y, cw, ch) {
     const r = ch / 2
@@ -175,63 +269,45 @@ export function createHudUI(canvas, w, h, dpr) {
     ctx.closePath()
   }
 
-  function render() {
+  /** 重画整张 HUD 纹理（文字 + 按钮胶囊；不含 opacity —— opacity 走材质；spinner 是独立 plane） */
+  function paint() {
     try {
       ctx.globalAlpha = 1
       ctx.clearRect(0, 0, cssW, cssH)
-      if (!currentView) return
-      if (opacity <= 0) return
+      if (currentView) {
+        // 文本：步骤条 / 标题 / 正文 / tip
+        for (const b of textBlocks) {
+          ctx.font = `400 ${b.fontSize}px ${FONT}`
+          ctx.fillStyle = b.color
+          ctx.textAlign = b.textAlign
+          ctx.textBaseline = 'middle'
+          const top = b.centerY - b.height / 2
+          for (let i = 0; i < b.lines.length; i++) ctx.fillText(b.lines[i], b.x, top + b.lineHeight * (i + 0.5))
+        }
 
-      // 文本：步骤条 / 标题 / 正文 / tip
-      ctx.globalAlpha = opacity
-      for (const b of textBlocks) {
-        ctx.font = `400 ${b.fontSize}px ${FONT}`
-        ctx.fillStyle = b.color
-        ctx.textAlign = b.textAlign
-        ctx.textBaseline = 'middle'
-        const top = b.centerY - b.height / 2
-        for (let i = 0; i < b.lines.length; i++) ctx.fillText(b.lines[i], b.x, top + b.lineHeight * (i + 0.5))
-      }
-
-      // 按钮胶囊 + 字：busy 时整颗（含字）0.55 透明度
-      const theme = currentView.theme || {}
-      const fg = theme.fg || '#000000'
-      const bg = theme.bg || '#59D4B5'
-      for (const b of buttonEntries) {
-        const cx = cssW / 2 + b.x
-        const cy = cssH / 2 - b.y
-        ctx.globalAlpha = opacity * (busy ? 0.55 : 1)
-        traceCapsule(cx - b.w / 2, cy - b.h / 2, b.w, b.h)
-        ctx.fillStyle = fg
-        ctx.fill()
-        ctx.fillStyle = bg
-        ctx.font = `400 ${b.fontSize}px ${FONT}`
-        ctx.textAlign = 'center'
-        ctx.textBaseline = 'middle'
-        ctx.fillText(b.label, cx, cy + BUTTON_TEXT_DY)
-      }
-
-      // loading spinner：旋转圆弧（不乘 disabled 的 0.55，与旧贴图材质同口径）
-      if (spinnerEntry) {
-        const cx = cssW / 2 + spinnerEntry.x
-        const cy = cssH / 2 - spinnerEntry.y
-        const size = spinnerEntry.size
-        ctx.globalAlpha = opacity
-        ctx.strokeStyle = bg
-        ctx.lineWidth = Math.max(1.4, size * 0.16)
-        ctx.lineCap = 'round'
-        if (typeof ctx.save === 'function') ctx.save()
-        ctx.translate(cx, cy)
-        if (typeof ctx.rotate === 'function') ctx.rotate(spinnerEntry.angle || 0)
-        ctx.beginPath()
-        ctx.arc(0, 0, size * 0.32, -Math.PI * 0.5, Math.PI * 0.9)
-        ctx.stroke()
-        if (typeof ctx.restore === 'function') ctx.restore()
+        // 按钮胶囊 + 字：busy 时整颗（含字）0.55 透明度（烘焙进纹理，与旧贴图同口径）
+        const theme = currentView.theme || {}
+        const fg = theme.fg || '#000000'
+        const bg = theme.bg || '#59D4B5'
+        for (const b of buttonEntries) {
+          const cx = cssW / 2 + b.x
+          const cy = cssH / 2 - b.y
+          ctx.globalAlpha = busy ? 0.55 : 1
+          traceCapsule(cx - b.w / 2, cy - b.h / 2, b.w, b.h)
+          ctx.fillStyle = fg
+          ctx.fill()
+          ctx.fillStyle = bg
+          ctx.font = `400 ${b.fontSize}px ${FONT}`
+          ctx.textAlign = 'center'
+          ctx.textBaseline = 'middle'
+          ctx.fillText(b.label, cx, cy + BUTTON_TEXT_DY)
+        }
       }
     } catch (e) {
-      /* 单帧绘制异常不打断流程；index.ts 的时钟仍会推进 */
+      /* 单次绘制异常不打断流程；下一屏 setView 会重画 */
     } finally {
       ctx.globalAlpha = 1
+      try { texture.needsUpdate = true } catch (e) { /* ignore */ }
     }
   }
 
@@ -244,7 +320,7 @@ export function createHudUI(canvas, w, h, dpr) {
     if (currentView && currentView.theme == null) currentView.theme = { fg: '#000000', bg: '#59D4B5' }
     textBlocks = currentView ? textsFor(currentView) : []
     buildButtons()
-    render()
+    paint()
   }
 
   /** 点击后立刻 disabled + loading；传 false 解锁（父级 translate / hide 后由 index.ts 调用） */
@@ -255,23 +331,24 @@ export function createHudUI(canvas, w, h, dpr) {
     busy = b
     loadingKey = k
     buildButtons()
-    render()
+    paint()
   }
 
+  /** 只改材质透明度（不重绘、不重传纹理）；3D 之后 overlay 的 alpha 跟随它 */
   function setOpacity(v) {
     opacity = Number.isFinite(Number(v)) ? Math.min(1, Math.max(0, Number(v))) : 0
-    render()
+    material.opacity = opacity
+    if (spinnerMaterial) spinnerMaterial.opacity = opacity
   }
 
   function hitAction(px, py) { return hitButtonAt(buttonEntries, px, py, cssW, cssH, busy) }
   function hit(px, py) { return !!hitAction(px, py) }
 
-  /** 每帧：busy 时转 spinner（只在 loading 等待期有开销；非 busy 不重绘） */
+  /** 每帧：busy 时转 spinner（只改 rotation.z，不重传纹理；非 busy 不做事） */
   function tick(now) {
-    if (!busy || !spinnerEntry) return
+    if (!busy || !spinnerMesh) return
     const t = Number.isFinite(Number(now)) ? Number(now) : 0
-    spinnerEntry.angle = ((t % 900) / 900) * Math.PI * 2
-    render()
+    spinnerMesh.rotation.z = -((t % 900) / 900) * Math.PI * 2
   }
 
   function hudState() {
@@ -304,12 +381,17 @@ export function createHudUI(canvas, w, h, dpr) {
   }
 
   function dispose() {
+    clearSpinner()
+    try { scene.remove(mesh) } catch (e) { /* ignore */ }
+    try { mesh.geometry?.dispose?.() } catch (e) { /* ignore */ }
+    try { material.dispose() } catch (e) { /* ignore */ }
+    try { texture.dispose() } catch (e) { /* ignore */ }
+    try { if (typeof scene.clear === 'function') scene.clear() } catch (e) { /* ignore */ }
     currentView = null
+    textBlocks = []
     buttonEntries = []
     spinnerEntry = null
-    textBlocks = []
-    try { ctx.globalAlpha = 1; ctx.clearRect(0, 0, cssW, cssH) } catch (e) { /* best-effort */ }
   }
 
-  return { setView, setBusy, setOpacity, hitAction, hit, tick, render, hudState, dispose }
+  return { setView, setBusy, setOpacity, hitAction, hit, tick, render: paint, hudState, dispose, overlay }
 }

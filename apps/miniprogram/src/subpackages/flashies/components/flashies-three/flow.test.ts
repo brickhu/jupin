@@ -49,6 +49,9 @@ function makeFakeStage() {
     scene: '',
     calls: [] as Array<[string, string?]>,
     renderCalls: 0,
+    overlays: [] as any[],
+    backdropCalls: [] as any[],
+    _bd: { rgb: [0, 0, 0], alpha: 0, light: 0 },
     disposed: 0,
     show(view: FlashiesView) {
       stage.calls.push(['show', view.scene])
@@ -74,8 +77,17 @@ function makeFakeStage() {
       stage.phase = 'leave'
       return Date.now()
     },
-    renderAt() {
+    renderAt(_now?: number, overlay?: any) {
       stage.renderCalls += 1
+      stage.overlays.push(overlay)
+    },
+    setBackdrop(rgb: number[], alpha: number, light: number) {
+      const rgbCopy = Array.isArray(rgb) ? rgb.slice() : rgb
+      stage._bd = { rgb: rgbCopy, alpha, light }
+      stage.backdropCalls.push({ rgb: rgbCopy, alpha, light })
+    },
+    backdrop() {
+      return { rgb: stage._bd.rgb, alpha: stage._bd.alpha, light: stage._bd.light, hasLight: false }
     },
     debug() {
       return { phase: stage.phase, index: stage.index, scene: stage.scene }
@@ -95,6 +107,8 @@ function makeFakeUi(w: number, h: number) {
     loadingKey: null as string | null,
     opacity: 1,
     disposed: 0,
+    /** HUD 的 overlay { scene, camera }（真实 ui 返回；index 传给 stage.renderAt 第二参） */
+    overlay: { scene: { hud: 'plane' }, camera: { hud: 'ortho' } },
     setView(v: FlashiesView) {
       ui.view = v
       ui.buttons = layoutActionButtons(v.actions, hudUnit(h), 34)
@@ -134,9 +148,16 @@ function makeFakeUi(w: number, h: number) {
 
 type QueryPlan = (selector: string, call: number) => any
 
-function fakeCanvasNode(getContext?: (type: string) => any) {
+let getContextCalls: Array<{ type: string; opts: any }> = []
+
+function fakeCanvasNode(getContext?: (type: string, opts?: any) => any) {
   return {
-    getContext: getContext || (() => ({})),
+    getContext: (type: string, opts?: any) => {
+      getContextCalls.push({ type, opts })
+      if (getContext) return getContext(type, opts)
+      /** 默认模拟 alpha 画布（真机 getContext('webgl', {alpha:true}) 成功）：_glAlpha=true → WebGL 输出真实 alpha */
+      return type === 'webgl' ? { getContextAttributes: () => ({ alpha: true }) } : {}
+    },
     addEventListener: () => {},
     removeEventListener: () => {},
     width: 0,
@@ -224,12 +245,13 @@ beforeEach(() => {
   stages = []
   uis = []
   played = []
+  getContextCalls = []
   hoisted.stageFactory = () => {
     const s = makeFakeStage()
     stages.push(s)
     return s
   }
-  hoisted.uiFactory = (_c: any, w: number, h: number) => {
+  hoisted.uiFactory = (w: number, h: number) => {
     const u = makeFakeUi(w, h)
     uis.push(u)
     return u
@@ -573,18 +595,15 @@ describe('flashies-three 命令式流程（组件实例 + 假时钟）', () => {
     advance(500)
     expect(named(events, 'done')).toHaveLength(0)
   })
-  it('挂载失败：HUD 节点一直找不到 → 重试后 failed mount + 关闭 overlay（不残留 open 黑层）', () => {
-    const { inst, events } = makeInstance((sel) => (sel.startsWith('#f3ui') ? null : fakeCanvasNode()))
+  it('挂载失败：HUD 初始化抛错（离屏画布 / 纹理失败）→ failed mount + 关闭 overlay + stage dispose', () => {
+    hoisted.uiFactory = () => { throw new Error('offscreen boom') }
+    const { inst, events } = makeInstance()
     expect(inst.show(SINGLE)).toBe(true)
-    expect(inst.data.open).toBe(true) // 先开层（等节点）
-    advance(1000)
-    expect(inst.data.open).toBe(true) // 还在重试窗口内，不提前放弃
-    expect(named(events, 'failed')).toHaveLength(0)
-    advance(2400) // 25 × 120ms 重试耗尽
     const failed = named(events, 'failed')
     expect(failed).toHaveLength(1)
     expect(failed[0]!.detail).toMatchObject({ stage: 'mount' })
-    expect(String(failed[0]!.detail.error)).toContain('找不到 HUD canvas 节点')
+    expect(String(failed[0]!.detail.error)).toContain('HUD 初始化失败')
+    expect(String(failed[0]!.detail.error)).toContain('offscreen boom')
     expect(inst.debugState().open).toBe(false)
     expect(inst.data.open).toBe(false)
     expect(inst.debugState().phase).toBe('idle')
@@ -595,19 +614,18 @@ describe('flashies-three 命令式流程（组件实例 + 假时钟）', () => {
     expect(named(events, 'done')).toHaveLength(0)
   })
 
-  it('挂载失败：HUD 2D 上下文拿不到 → 重试后 failed mount + 关闭 overlay', () => {
-    const { inst, events } = makeInstance((sel) =>
-      sel.startsWith('#f3ui') ? fakeCanvasNode((type) => (type === '2d' ? null : {})) : fakeCanvasNode(),
-    )
-    expect(inst.show(SINGLE)).toBe(true)
-    advance(3400)
-    const failed = named(events, 'failed')
-    expect(failed).toHaveLength(1)
-    expect(failed[0]!.detail).toMatchObject({ stage: 'mount' })
-    expect(String(failed[0]!.detail.error)).toContain('2D 上下文')
-    expect(inst.debugState().open).toBe(false)
-    expect(inst.data.open).toBe(false)
-    expect(stages[0]!.disposed).toBe(1)
+  it('HUD 与 3D 共用同一台 renderer：stage.renderAt 每帧收到 ui.overlay（不是第二个 canvas）', () => {
+    const { inst } = makeInstance()
+    inst.show(SINGLE)
+    advance(700)
+    expect(inst.debugState().phase).toBe('hold')
+    const stage = stages[0]!
+    const ui = uis[0]!
+    expect(ui.overlay).toBeTruthy()
+    expect(stage.overlays.length).toBeGreaterThan(0)
+    expect(stage.overlays[stage.overlays.length - 1]).toBe(ui.overlay)
+    /** 挂载时只查询 #f3c 一个 canvas（不再有 #f3ui 的 selectorQuery） */
+    expect(stage.overlays.every((o: any) => o === ui.overlay)).toBe(true)
   })
 
   it('挂载重试：WebGL 上下文偶发 null → 不立刻关，重试拿到后正常进 hold', () => {
@@ -630,7 +648,7 @@ describe('flashies-three 命令式流程（组件实例 + 假时钟）', () => {
     expect(named(events, 'done')).toHaveLength(1)
   })
 
-  it('挂载失败：WebGL 上下文一直 null → 重试耗尽 failed mount + 关闭 overlay（HUD 也 dispose）', () => {
+  it('挂载失败：WebGL 上下文一直 null → 重试耗尽 failed mount + 关闭 overlay（未创建 HUD）', () => {
     const { inst, events } = makeInstance((sel) =>
       sel.startsWith('#f3c') ? fakeCanvasNode((type) => (type === 'webgl' ? null : {})) : fakeCanvasNode(),
     )
@@ -643,7 +661,8 @@ describe('flashies-three 命令式流程（组件实例 + 假时钟）', () => {
     expect(inst.debugState().open).toBe(false)
     expect(inst.data.open).toBe(false)
     expect(inst._ui).toBeNull()
-    expect(uis[0]!.disposed).toBe(1)
+    /** UI 在 stage 成功后才建；stage 永远起不来 ⇒ 没有 HUD 可 dispose */
+    expect(uis).toHaveLength(0)
   })
 
   it('挂载看门狗：selectorQuery 回调永远不回来 → 8s 后 failed mount 超时 + 关闭 overlay', () => {
@@ -661,22 +680,6 @@ describe('flashies-three 命令式流程（组件实例 + 假时钟）', () => {
     expect(inst.debugState().open).toBe(false)
     expect(inst.data.open).toBe(false)
     expect(inst.debugState().phase).toBe('idle')
-  })
-
-  it('挂载重试：HUD 晚到（前 3 次 null）→ 期间不判死，等到了照常 hold 且有 HUD', () => {
-    let uiTries = 0
-    const { inst, events } = makeInstance((sel) =>
-      sel.startsWith('#f3ui') ? (++uiTries <= 3 ? null : fakeCanvasNode()) : fakeCanvasNode(),
-    )
-    inst.show(SINGLE)
-    advance(700)
-    expect(named(events, 'failed')).toHaveLength(0)
-    expect(inst._ui).not.toBeNull()
-    expect(inst.debugState().phase).toBe('hold')
-    expect(inst._ui.hudState().view.cursor).toBe(SINGLE.cursor)
-    inst.hide()
-    advance(500)
-    expect(named(events, 'done')).toHaveLength(1)
   })
 
   it('渲染连续异常（3 次）→ failed mount + 关闭 overlay（不带着黑 canvas 挂住）', () => {
@@ -702,4 +705,81 @@ describe('flashies-three 命令式流程（组件实例 + 假时钟）', () => {
     expect(named(events, 'done')).toHaveLength(0)
   })
 
+  it('WebGL 背景层：theme 底色 + alpha 淡入淡出 + bglight 由 stage.setBackdrop 传入（同一 canvas，先于 3D）', () => {
+    const { inst, events } = makeInstance()
+    inst.show(SINGLE)
+    /** getContext 必须显式要 alpha + premultipliedAlpha（真机默认 getContext('webgl') 是不透明黑底） */
+    expect(getContextCalls.some((c) => c.type === 'webgl' && c.opts && c.opts.alpha === true && c.opts.premultipliedAlpha === true)).toBe(true)
+    const stage = stages[0]!
+    /** 挂载时先给 alpha 0 的底色（不黑）；enter 淡入到主题色 */
+    expect(stage.backdropCalls[0]).toMatchObject({ rgb: [89, 212, 181], alpha: 0, light: 0 })
+    advance(190)
+    const mid = stage.backdropCalls[stage.backdropCalls.length - 1]
+    expect(mid.rgb).toEqual([89, 212, 181])
+    expect(mid.alpha).toBeGreaterThan(0)
+    expect(mid.alpha).toBeLessThan(1)
+    expect(mid.light).toBeCloseTo(mid.alpha, 5)
+    advance(600)
+    expect(inst.debugState().phase).toBe('hold')
+    const hold1 = stage.backdropCalls[stage.backdropCalls.length - 1]
+    expect(hold1.rgb).toEqual([89, 212, 181])
+    expect(hold1.alpha).toBe(1)
+    expect(hold1.light).toBe(1)
+    expect(inst.data.viewOpacity).toBe(1)
+    expect(inst.debugState().backdrop).toMatchObject({ rgb: [89, 212, 181], alpha: 1, light: 1 })
+
+    // 第 2 屏 trophy（#8A38F5 = [138,56,245]）：transit 用两屏底色中间色（alpha 1），hold2 = 目标色
+    tap(inst, 'next')
+    inst.translate({ ...SINGLE, cursor: '第 2 步', title: 'B', scene: 'trophy', theme: { bg: '#8A38F5', fg: '#FFF3D8' }, actions: [{ key: 'next', label: '继续' }] })
+    advance(180)
+    const tm = stage.backdropCalls[stage.backdropCalls.length - 1]
+    expect(tm.alpha).toBe(1)
+    expect(tm.rgb[1]).toBeLessThan(212) // green 降低
+    expect(tm.rgb[2]).toBeGreaterThan(181) // blue 升高
+    advance(500)
+    expect(inst.debugState().phase).toBe('hold')
+    const hold2 = stage.backdropCalls[stage.backdropCalls.length - 1]
+    expect(hold2.rgb).toEqual([138, 56, 245])
+    expect(hold2.alpha).toBe(1)
+    expect(hold2.light).toBe(1)
+
+    // 离场：底色 alpha / bglight 一起 1→0
+    inst.hide()
+    advance(120)
+    const lv = stage.backdropCalls[stage.backdropCalls.length - 1]
+    expect(lv.alpha).toBeGreaterThan(0)
+    expect(lv.alpha).toBeLessThan(1)
+    expect(lv.light).toBeCloseTo(lv.alpha, 5)
+    advance(500)
+    expect(named(events, 'done')).toHaveLength(1)
+  })
+
+  it('alpha 画布不可用（getContextAttributes().alpha=false）→ 降级：backdrop 不透明 + viewOpacity 跟随底色 alpha 淡入淡出', () => {
+    let node: any = null
+    const { inst, events } = makeInstance(() => {
+      if (!node) node = fakeCanvasNode((type) => (type === 'webgl' ? { getContextAttributes: () => ({ alpha: false }) } : {}))
+      return node
+    })
+    inst.show(SINGLE)
+    const stage = stages[0]!
+    /** 降级：backdrop 始终不透明 alpha=1（否则会在黑底上变暗），淡入淡出交给外层 view opacity */
+    expect(stage.backdropCalls[0]).toMatchObject({ alpha: 1, light: 0 })
+    advance(190)
+    const last = stage.backdropCalls[stage.backdropCalls.length - 1]
+    expect(last.alpha).toBe(1)
+    expect(last.light).toBeGreaterThan(0)
+    expect(last.light).toBeLessThan(1)
+    expect(inst.data.viewOpacity).toBeGreaterThan(0)
+    expect(inst.data.viewOpacity).toBeLessThan(1)
+    advance(600)
+    expect(inst.debugState().phase).toBe('hold')
+    expect(inst.data.viewOpacity).toBe(1)
+    expect(stage.backdropCalls[stage.backdropCalls.length - 1].alpha).toBe(1)
+    inst.hide()
+    advance(120)
+    expect(inst.data.viewOpacity).toBeGreaterThan(0)
+    expect(inst.data.viewOpacity).toBeLessThan(1)
+    advance(500)
+    expect(named(events, 'done')).toHaveLength(1)
+  })
 })

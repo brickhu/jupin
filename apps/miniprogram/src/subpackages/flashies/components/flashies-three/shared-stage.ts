@@ -41,20 +41,20 @@
  *
  * ── 驱动方式 ─────────────────────────────────────────────────────────────────
  * index.ts 的阶段状态机只在阶段切换时调 show / translate / settle / hide；
- * 每帧调用 `renderAt(nowMs)`（同一个 Date.now() 时钟）。模型自身的 `update(t, exitProgress)`
+ * 每帧调用 `renderAt(nowMs, overlay?)`（同一个 Date.now() 时钟）。模型自身的 `update(t, exitProgress)`
  * 只负责自转/粒子/材质淡出，root 的摆放、灯光跟随与相机都由本模块负责。
+ * `overlay` = HUD 的 `{ scene, camera }`（见 ui.ts）：3D scene 画完后，同一台 renderer 上
+ * `clearDepth()` + 关 autoClear 再画一遍正交 HUD（全屏 plane）——**全屏只有这一张 webgl canvas**。
  *
- * ── 画布层级与背景色（真机兼容） ─────────────────────────────────────────────
- * 3D 舞台独占一个 WebGL canvas（#f3c）；HUD 是另一张 <canvas type="2d">（#f3ui）直画（见 ui.ts）。
- * ⚠️ 此前 HUD 也是 WebGL canvas 时，真机上第二个 getContext('webgl') 可能拿不到上下文（HUD 永远不出现、
- *    overlay 留在屏上像黑屏）⇒ **不要再给 HUD 加第二个 WebGL 上下文**。
- * 本机微信开发者工具实测：两张 canvas 叠放时 #f3c（3D）仍可能画在 #f3ui（HUD）之上，DOM 顺序 /
- * z-index / transform 改不了（早期方块 #f3c 只盖住上半屏，所以没暴露）。
- * ⇒ 3D canvas 必须保持透明（clear alpha 0），让下方 HUD canvas 透出来；主题底色由外层 view 的
- *   `background:{{bg}}` 提供，enter / transit / leave 的颜色 tween 也由 index.ts 逐帧 setData 驱动。
- *   整屏 bglight 径向光层是外层 view 里的一张普通 <image>（flashies-bglight.png，垫在两张 canvas
- *   下面，opacity 跟底色 alpha 同步）——不要把它塞进 3D canvas：3D 在最上层，会把 HUD 盖住。
- * 本模块不画背景色（不要再把 clearColor 设成不透明，否则 HUD 会被整个盖住）。
+ * ── 单画布 / 背景色（真机兼容） ───────────────────────────────────────────────
+ * 全屏只有一张可见的 `<canvas type="webgl" id="f3c-…">`：3D 舞台 + HUD overlay 都用这一台
+ * WebGLRenderer / 这一个 WebGL 上下文。⚠️ 不要再加第二张可见 canvas，也不要给 HUD 单独
+ * getContext('webgl')（真机上第二个 WebGL 上下文可能拿不到 → HUD 不出现、overlay 挂黑）。
+ * 画布保持透明（clear alpha 0）：主题底色由外层 view 的 `background:{{bg}}` 提供，enter / transit /
+ * leave 的颜色 tween 也由 index.ts 逐帧 setData 驱动；bglight 径向光层是外层 view 的一张普通
+ * <image>（flashies-bglight.png，垫在 canvas 下面，opacity 跟底色 alpha 同步）。
+ * 本模块不画背景色（clearColor 设成不透明会把 view 底色/bglight 整个盖住）。
+ * transit 中段的 canvas.style.filter 模糊作用在整张 canvas（HUD 此时同时在淡出，视觉与之前一致）。
  *
  * ⚠️ 画布必须与窗口同尺寸（width/height = windowWidth/windowHeight，CSS 100vw×100vh）：
  * 透视投影的 aspect 和 65% 画框宽 fit 都按这张全屏画框算。
@@ -69,6 +69,7 @@ import {
   WebGLRenderer,
 } from './three-bundle'
 import { createFlashiesEnvironment, createFlashiesLighting, createFlashiesModel } from './models'
+import { createFlashiesBackdrop } from './backdrop'
 import {
   F3_BASE_FOV,
   F3_ENTER_MS,
@@ -198,13 +199,43 @@ function sceneKindOf(view) {
 }
 
 /**
+ * ⭐ 一帧的分层渲染（纯函数，方便单测）：**同一台 WebGLRenderer / 同一张可见 canvas**。
+ *   clear(color+depth+stencil) → backdrop(主题底色 + bglight) → clearDepth → 3D → clearDepth → HUD overlay
+ * 全程 `autoClear=false`（手动 clear），结束/异常都恢复 autoClear（否则下一帧不再清屏）。
+ * backdrop / overlay 缺任一项则跳过对应层。
+ * @param renderer Three.WebGLRenderer（或同形 fake，单测用）
+ * @param layers   { backdrop?, main: { scene, camera }, overlay? }
+ */
+export function f3RenderLayers(renderer, layers) {
+  if (!renderer || !layers || !layers.main || !layers.main.scene || !layers.main.camera) return
+  const backdrop = layers.backdrop
+  const overlay = layers.overlay
+  const prevAutoClear = renderer.autoClear
+  renderer.autoClear = false
+  try {
+    /** 清成透明（clearColor alpha 0）：后续各层自己铺满/叠加；backdrop 用 NoBlending 写预乘 RGBA */
+    renderer.clear(true, true, true)
+    if (backdrop && backdrop.scene && backdrop.camera) renderer.render(backdrop.scene, backdrop.camera)
+    renderer.clearDepth()
+    renderer.render(layers.main.scene, layers.main.camera)
+    if (overlay && overlay.scene && overlay.camera) {
+      renderer.clearDepth()
+      renderer.render(overlay.scene, overlay.camera)
+    }
+  } finally {
+    renderer.autoClear = prevAutoClear
+  }
+}
+
+/**
  * 创建共享全屏舞台（模型按需建、按 scene 复用）。
  * 返回：
  *   · show(view)、translate(view)、hide()：命令式生命周期入口，返回该阶段时钟起点 ms；
  *   · settle(phase, now?)：enter → ui-in → hold / transit 结束切到新槽位；
- *   · renderAt(nowMs)：每帧渲染（相机 + 模型 update + 灯光）；
+ *   · renderAt(nowMs, overlay?)：每帧渲染（背景层 → 相机 + 模型 update + 灯光 → HUD overlay）；
+ *   · setBackdrop(rgb, alpha, light)：主题底色 / 透明度 / bglight 光层（index.setBgCss 每拍调）；
  *   · debug()：只读状态（验收脚本核对阶段 / 槽位 / 相机用）；
- *   · dispose()：释放所有模型、环境贴图与 renderer（不碰 canvas 的 DOM 节点）。
+ *   · dispose()：释放所有模型、环境贴图、背景层与 renderer（不碰 canvas 的 DOM 节点）。
  */
 export function createSharedThreeStage(canvas, gl, width, height, dpr) {
   const w = Math.max(1, Number(width) || 375)
@@ -222,6 +253,15 @@ export function createSharedThreeStage(canvas, gl, width, height, dpr) {
   renderer.shadowMap.type = VSMShadowMap
   /** 透明底：背景色由外层 view 提供，不能在这里清成不透明（见文件头平台陷阱） */
   renderer.setClearColor(0x000000, 0)
+
+  /**
+   * 背景层：**画在这同一张 WebGL canvas 里**（先于 3D）。不能靠外层 view 的 CSS bg / <image> 透出：
+   * 真机 `getContext('webgl')` 默认不透明黑底（详见 backdrop.ts 文件头）。
+   */
+  const backdrop = createFlashiesBackdrop(w, h)
+  function setBackdrop(rgb, alpha, light) {
+    try { backdrop.set(rgb, alpha, light) } catch (e) { /* 背景层异常不拖垮 3D */ }
+  }
 
   const scene = new Scene()
   scene.background = null
@@ -348,7 +388,11 @@ export function createSharedThreeStage(canvas, gl, width, height, dpr) {
     return phaseStart
   }
 
-  function renderAt(nowMs) {
+  /**
+   * 每帧渲染。`overlay` = HUD 的 { scene, camera }：3D scene 画完后，同一台 renderer 上
+   * `clearDepth()` → `autoClear=false` → 再画一遍正交 HUD（全屏 plane），画完恢复 autoClear。
+   */
+  function renderAt(nowMs, overlay) {
     if (disposed || !current) return
     const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now()
     const elapsed = Math.max(0, now - phaseStart)
@@ -402,7 +446,17 @@ export function createSharedThreeStage(canvas, gl, width, height, dpr) {
     camera.lookAt(look)
     lastPose = pose
 
-    renderer.render(scene, camera)
+    /**
+     * 分层渲染（同一个 WebGLRenderer）：
+     *   backdrop（主题底色 + bglight，预乘 alpha 写全屏）→ 3D → clearDepth → HUD overlay。
+     * 之前是 `renderer.render(scene, camera)`（autoClear 清屏）再单独 overlay；现在统一由 f3RenderLayers 管
+     * clear / autoClear，否则 3D 的 autoClear 会把已画好的背景清掉。
+     */
+    f3RenderLayers(renderer, {
+      backdrop: { scene: backdrop.scene, camera: backdrop.camera },
+      main: { scene, camera },
+      overlay,
+    })
   }
 
   function debug() {
@@ -437,11 +491,12 @@ export function createSharedThreeStage(canvas, gl, width, height, dpr) {
     incoming = null
     try { lighting.key?.shadow?.map?.dispose?.() } catch (e) { /* best-effort */ }
     try { scene.environment?.dispose?.() } catch (e) { /* best-effort */ }
+    try { backdrop.dispose() } catch (e) { /* best-effort */ }
     /** r162 的 renderer.dispose() 会走 WebGLAnimation.stop() 读 self.cancelAnimationFrame（小程序没有 self）；
      *  与旧独立舞台一样直接丢上下文，整段 try 住。 */
     try { renderer.dispose() } catch (e) { /* best-effort */ }
     try { renderer.forceContextLoss?.() } catch (e) { /* best-effort */ }
   }
 
-  return { show, translate, settle, hide, renderAt, debug, dispose }
+  return { show, translate, settle, hide, renderAt, setBackdrop, backdrop: backdrop.debug, debug, dispose }
 }

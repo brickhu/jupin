@@ -1,10 +1,13 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { createHudUI } from './ui'
 import type { FlashiesView } from './view'
 
 /**
- * HUD 已从第二张 WebGL canvas（Three CanvasTexture）改成 **Canvas 2D 直画**（真机只保留 1 个 WebGL 上下文）。
- * 这里用假 2D context 跑真实 createHudUI：排版/命中/loading 状态/透明度/dispose 都得与旧的 hudState 契约一致。
+ * HUD 已并入 3D 的同一张可见 WebGL canvas：离屏 2D 画布 → CanvasTexture 全屏 plane → 同一 renderer
+ * 的正交 overlay pass。这里用假离屏 2D context 跑真实 createHudUI：
+ *   · 不再有可见的第二张 canvas / 第二次 getContext('webgl')；
+ *   · 排版 / 命中 / busy / spinner / opacity 仍与 2D 直画版一致（hudState 契约不变）；
+ *   · opacity 走材质、spinner 走独立小 plane 旋转 → 都不重传整张纹理。
  */
 
 type Call = [string, ...any[]]
@@ -44,6 +47,28 @@ function fakeCtx() {
   return ctx
 }
 
+let contexts: any[] = []
+let surfaces: any[] = []
+
+beforeEach(() => {
+  contexts = []
+  surfaces = []
+  ;(globalThis as any).wx = {
+    getWindowInfo: () => ({ windowWidth: 375, windowHeight: 812, pixelRatio: 2, safeArea: { bottom: 778 } }),
+    createOffscreenCanvas: (opts: any) => {
+      const ctx = fakeCtx()
+      const s: any = {
+        width: opts && opts.width ? opts.width : 1,
+        height: opts && opts.height ? opts.height : 1,
+        getContext: (t: string) => (t === '2d' ? ctx : null),
+      }
+      contexts.push(ctx)
+      surfaces.push(s)
+      return s
+    },
+  }
+})
+
 const VIEW: FlashiesView = {
   cursor: '第 1 步',
   title: '饼干+3',
@@ -58,22 +83,32 @@ const VIEW: FlashiesView = {
   cursorPlacement: 'left',
 }
 
-beforeAll(() => {
-  ;(globalThis as any).wx = {
-    getWindowInfo: () => ({ windowWidth: 375, windowHeight: 812, pixelRatio: 2, safeArea: { bottom: 778 } }),
-  }
-})
-
-describe('flashies-three HUD（Canvas 2D）', () => {
-  it('按 dpr 设画布像素尺寸并 scale；setView 画 cursor/title/desc/tip/按钮', () => {
-    const ctx = fakeCtx()
-    const canvas = { width: 0, height: 0, getContext: (t: string) => (t === '2d' ? ctx : null) }
-    const ui = createHudUI(canvas, 375, 812, 2)
-    expect(canvas.width).toBe(750)
-    expect(canvas.height).toBe(1624)
+describe('flashies-three HUD（离屏 2D → CanvasTexture → 同一 WebGLRenderer overlay）', () => {
+  it('创建离屏 2D 画布（dpr 放大）→ 全屏 plane + 正交相机 overlay；setView 重画纹理并画 cursor/title/desc/tip/按钮', () => {
+    const ui = createHudUI(375, 812, 2)
+    expect(surfaces).toHaveLength(1)
+    expect(surfaces[0].width).toBe(750)
+    expect(surfaces[0].height).toBe(1624)
+    const ctx = contexts[0]
     expect(ctx.calls).toContainEqual(['scale', 2, 2])
 
+    const overlay = ui.overlay
+    expect(overlay).toBeTruthy()
+    expect(overlay.camera.isOrthographicCamera).toBe(true)
+    expect(overlay.scene.children).toHaveLength(1)
+    const mesh = overlay.scene.children[0]
+    expect(mesh.geometry.parameters.width).toBe(375)
+    expect(mesh.geometry.parameters.height).toBe(812)
+    expect(mesh.material.transparent).toBe(true)
+    expect(mesh.material.depthTest).toBe(false)
+    expect(mesh.material.depthWrite).toBe(false)
+    expect(mesh.material.toneMapped).toBe(false)
+    expect(mesh.material.map.isCanvasTexture).toBe(true)
+    expect(mesh.material.opacity).toBe(1)
+
+    const v0 = mesh.material.map.version
     ui.setView(VIEW)
+    expect(mesh.material.map.version).toBeGreaterThan(v0)
     const texts = ctx.calls.filter((c: Call) => c[0] === 'fillText').map((c: Call) => c[1])
     expect(texts).toContain('第 1 步')
     expect(texts).toContain('饼干+3')
@@ -91,11 +126,10 @@ describe('flashies-three HUD（Canvas 2D）', () => {
     expect(st.spinner).toBe(false)
   })
 
-  it('命中用 layoutActionButtons 的同一份坐标；busy 时整颗 disabled 且 hitAction 为 null、spinner 出现', () => {
-    const ctx = fakeCtx()
-    const canvas = { width: 0, height: 0, getContext: () => ctx }
-    const ui = createHudUI(canvas, 375, 812, 2)
+  it('命中用 layoutActionButtons 同一份坐标；busy → 整颗 disabled / hit null / spinner 独立 plane 旋转（不重传纹理）', () => {
+    const ui = createHudUI(375, 812, 2)
     ui.setView(VIEW)
+    const mesh = ui.overlay.scene.children[0]
     const b = ui.hudState().buttons[1]!
     const px = 375 / 2 + b.x
     const py = 812 / 2 - b.y
@@ -112,34 +146,61 @@ describe('flashies-three HUD（Canvas 2D）', () => {
     expect(busy.buttons.find((x: any) => x.key === 'next')?.loading).toBe(true)
     expect(busy.buttons.find((x: any) => x.key === 'skip')?.loading).toBe(false)
     expect(busy.spinner).toBe(true)
-    const arcCalls = ctx.calls.filter((c: Call) => c[0] === 'arc').length
-    ui.tick(123)
-    expect(ctx.calls.filter((c: Call) => c[0] === 'arc').length).toBeGreaterThan(arcCalls)
 
-    // 解锁（translate / hide 之后由 index.ts 调）
+    /** spinner 是 overlay scene 里单独的 plane（renderOrder 1），旋转不重画/上传主纹理 */
+    const scene = ui.overlay.scene
+    expect(scene.children).toHaveLength(2)
+    const spinner = scene.children.find((m: any) => m.renderOrder === 1)
+    expect(spinner).toBeTruthy()
+    const vBefore = mesh.material.map.version
+    ui.tick(123)
+    expect(spinner.rotation.z).toBeCloseTo(-((123 % 900) / 900) * Math.PI * 2, 6)
+    ui.tick(456)
+    expect(spinner.rotation.z).toBeCloseTo(-((456 % 900) / 900) * Math.PI * 2, 6)
+    expect(mesh.material.map.version).toBe(vBefore)
+
     ui.setBusy(false, null)
     expect(ui.hitAction(px, py)).toBe('next')
     expect(ui.hudState().spinner).toBe(false)
+    expect(scene.children).toHaveLength(1)
 
-    // 透明度：setOpacity(0) 时不再绘制文字/按钮（只 clear）
-    ui.setOpacity(0)
-    expect(ui.hudState().opacity).toBe(0)
-    const before = ctx.calls.filter((c: Call) => c[0] === 'fillText').length
-    ui.setOpacity(0)
-    expect(ctx.calls.filter((c: Call) => c[0] === 'fillText').length).toBe(before)
+    /** opacity 走材质（含 spinner），不重绘主纹理 */
+    ui.setBusy(true, 'next')
+    const v2 = mesh.material.map.version
+    ui.setOpacity(0.5)
+    expect(ui.hudState().opacity).toBe(0.5)
+    expect(mesh.material.opacity).toBe(0.5)
+    expect(scene.children.find((m: any) => m.renderOrder === 1).material.opacity).toBe(0.5)
+    expect(mesh.material.map.version).toBe(v2)
+    ui.setBusy(false, null)
     ui.setOpacity(1)
-    expect(ui.hudState().opacity).toBe(1)
+    expect(mesh.material.opacity).toBe(1)
   })
 
-  it('dispose 清掉当前 view / 按钮并可重复调用', () => {
-    const ctx = fakeCtx()
-    const canvas = { width: 0, height: 0, getContext: () => ctx }
-    const ui = createHudUI(canvas, 375, 812, 2)
+  it('没有 wx.createOffscreenCanvas / 拿不到 2D context → 抛错（index 会按 HUD 初始化失败收口）', () => {
+    const saved = (globalThis as any).wx
+    try {
+      ;(globalThis as any).wx = { getWindowInfo: () => ({ windowHeight: 812, safeArea: { bottom: 778 } }) }
+      expect(() => createHudUI(375, 812, 2)).toThrow('createOffscreenCanvas')
+
+      ;(globalThis as any).wx = {
+        getWindowInfo: () => ({ windowHeight: 812, safeArea: { bottom: 778 } }),
+        createOffscreenCanvas: () => ({ width: 1, height: 1, getContext: () => null }),
+      }
+      expect(() => createHudUI(375, 812, 2)).toThrow('2D 上下文')
+    } finally {
+      ;(globalThis as any).wx = saved
+    }
+  })
+
+  it('dispose 清理 overlay scene / 状态，可重复调用', () => {
+    const ui = createHudUI(375, 812, 2)
     ui.setView(VIEW)
     ui.dispose()
     ui.dispose()
     expect(ui.hudState().view).toBeNull()
     expect(ui.hudState().buttons).toEqual([])
+    expect(ui.overlay.scene.children).toEqual([])
     expect(ui.hitAction(187, 700)).toBeNull()
   })
 })

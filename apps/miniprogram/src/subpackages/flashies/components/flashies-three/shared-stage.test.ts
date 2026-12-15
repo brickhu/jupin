@@ -9,6 +9,7 @@ import {
   f3EnterPose,
   f3ExitPose,
   f3HomePose,
+  f3RenderLayers,
   f3SlotAnchor,
   f3StageMetrics,
   f3TransitPose,
@@ -267,5 +268,87 @@ describe('flashies-three 槽位纵深延伸（任意步数）', () => {
     expect(end.cam[0]).toBeCloseTo(home3.target[0] + 7.2, 6)
     expect(end.cam[1]).toBeCloseTo(home3.target[1] + 9.5, 6)
     expect(end.cam[2]).toBeCloseTo(home3.target[2] + 8.2, 6)
+  })
+})
+
+
+/**
+ * 分层渲染（同一台 WebGLRenderer / 同一张可见 canvas）：
+ *   clear → backdrop(主题底色+bglight) → clearDepth → 3D → clearDepth → HUD overlay
+ * 全程 autoClear=false（手动 clear），结束/异常都必须恢复 autoClear；缺层则跳过对应步。
+ */
+describe('flashies-three 单 canvas 分层渲染 f3RenderLayers', () => {
+  function fakeRenderer(throwOnScene?: any) {
+    const calls: any[] = []
+    const renderer: any = {
+      autoClear: true,
+      render(scene: any, camera: any) {
+        calls.push(['render', scene, camera, renderer.autoClear])
+        if (throwOnScene && scene === throwOnScene) throw new Error('layer boom')
+      },
+      clear(...args: any[]) {
+        calls.push(['clear', ...args, renderer.autoClear])
+      },
+      clearDepth() {
+        calls.push(['clearDepth', renderer.autoClear])
+      },
+    }
+    return { renderer, calls }
+  }
+
+  const backdrop = { scene: { layer: 'backdrop' }, camera: { cam: 'bg' } }
+  const main = { scene: { layer: 'main3d' }, camera: { cam: 'main' } }
+  const overlay = { scene: { layer: 'hud' }, camera: { cam: 'hud' } }
+
+  it('顺序：clear(color+depth+stencil) → backdrop → clearDepth → 3D → clearDepth → HUD overlay；全程 autoClear=false，结束恢复 true', () => {
+    const { renderer, calls } = fakeRenderer()
+    f3RenderLayers(renderer, { backdrop, main, overlay })
+    expect(calls).toEqual([
+      ['clear', true, true, true, false],
+      ['render', backdrop.scene, backdrop.camera, false],
+      ['clearDepth', false],
+      ['render', main.scene, main.camera, false],
+      ['clearDepth', false],
+      ['render', overlay.scene, overlay.camera, false],
+    ])
+    expect(renderer.autoClear).toBe(true)
+  })
+
+  it('没有 overlay / backdrop 时跳过对应层（3D 仍 clearDepth 后画；无 overlay 不再 clearDepth）', () => {
+    const { renderer, calls } = fakeRenderer()
+    f3RenderLayers(renderer, { main, overlay: null })
+    expect(calls).toEqual([
+      ['clear', true, true, true, false],
+      ['clearDepth', false],
+      ['render', main.scene, main.camera, false],
+    ])
+    const two = fakeRenderer()
+    f3RenderLayers(two.renderer, { backdrop, main })
+    expect(two.calls).toEqual([
+      ['clear', true, true, true, false],
+      ['render', backdrop.scene, backdrop.camera, false],
+      ['clearDepth', false],
+      ['render', main.scene, main.camera, false],
+    ])
+  })
+
+  it('某层渲染抛错 → autoClear 仍恢复原值（不让下一帧 3D 不清屏）；原本 false 就恢复成 false', () => {
+    const bad = fakeRenderer(main.scene)
+    expect(() => f3RenderLayers(bad.renderer, { backdrop, main, overlay })).toThrow('layer boom')
+    expect(bad.renderer.autoClear).toBe(true)
+
+    const r2 = fakeRenderer()
+    r2.renderer.autoClear = false
+    f3RenderLayers(r2.renderer, { main })
+    expect(r2.renderer.autoClear).toBe(false)
+  })
+
+  it('缺 main → no-op（不 clear、不动 autoClear）', () => {
+    for (const layers of [null, undefined, {}, { main: {} }]) {
+      const { renderer, calls } = fakeRenderer()
+      f3RenderLayers(renderer, layers)
+      expect(calls).toEqual([])
+      expect(renderer.autoClear).toBe(true)
+    }
   })
 })
