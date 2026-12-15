@@ -239,11 +239,21 @@
     </view>
   </view>
 
+  <!-- 新全屏组件 flashies 试用：画布 / 标题 / 文字 / 按钮全在 XR-FRAME 里 -->
+  <view class="card p-[24rpx] mb-lg">
+    <view class="text-32rpx text-page-on/75 mb-xs">flashies 全屏 XR-FRAME 小样</view>
+    <view class="text-22rpx text-page-on/50 leading-[1.55]">一个 xr-scene 全套：饼干读真 glTF 几何、标题/文字/按钮是 xr-text + 可点击轮廓、镜头推近 / 转场 / 脱离由 Transform 驱动、背景色走 camera.clearColor 过渡。没有 HTML 叠加。</view>
+    <view class="mt-[24rpx]"><ui-button size="md" roundness="full" bind:press="onOpenFlashies">打开 flashies（cookie 一步）</ui-button></view>
+  </view>
+
   <!--
     ⭐ 演示用的**那一个** flow-modal：多个按钮共用，换的只是 steps。
     ⚠️ 必须常驻（不要 wx:if）：它靠 show 做出场/收起，摘掉节点就没有收起动画、也收不到 interrupt。
   -->
   <flow-modal id="flow-demo" show="{{flowShow}}" steps="{{flowSteps}}"
               bind:confirm="onFlowConfirm" bind:done="onFlowDone" bind:interrupt="onFlowInterrupt" />
+
+  <!-- flashies 试验挂载：show + steps + 像素宽高；内部是纯 XR-FRAME 场景 -->
+  <flashies id="flashies-demo" show="{{flashiesShow}}" steps="{{flashiesSteps}}" width="{{flashiesW}}" height="{{flashiesH}}" style="display:block;position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:50;pointer-events:{{flashiesShow ? 'auto' : 'none'}}" bind:done="onFlashiesDone" />
 
 </view>

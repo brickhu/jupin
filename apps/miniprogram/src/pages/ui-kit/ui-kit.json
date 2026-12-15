@@ -6,6 +6,7 @@
     "ui-dialog": "/components/ui-dialog/ui-dialog",
     "flow-modal": "/components/flow-modal/flow-modal",
     "canvas-stage": "/components/canvas-stage/canvas-stage",
-    "scene3d-stage": "/components/scene3d-stage/scene3d-stage"
+    "scene3d-stage": "/components/scene3d-stage/scene3d-stage",
+    "flashies": "/components/flashies/flashies"
   }
 }

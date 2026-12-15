@@ -181,18 +181,37 @@ Page({
     /** ⭐ flow-modal 演示 —— 全部由页面持有（受控） */
     flowShow: false,
     flowSteps: [] as FlowStep[],
+    /** flashies 试用（全屏 XR-FRAME） */
+    flashiesShow: false,
+    flashiesSteps: [] as FlowStep[],
+    flashiesW: 0,
+    flashiesH: 0,
   },
 
   onLoad() {
     // ⚠️ 展示页不做业务取数，但顶部要避开导航栏 —— 沿用项目统一的 navPadTop()
     const theme = themeFromHash('ui-kit-演示')
-    this.setData({ navTop: navPadTop(), themeBg: theme.background, themeFg: theme.foreground })
+    const info = wx.getWindowInfo?.()
+    const dpr = Math.max(1, Number(info?.pixelRatio) || 2)
+    this.setData({
+      navTop: navPadTop(), themeBg: theme.background, themeFg: theme.foreground,
+      flashiesW: Math.round((info?.windowWidth || 375) * dpr),
+      flashiesH: Math.round((info?.windowHeight || 667) * dpr),
+    })
   },
 
   /** 所有按钮的 press 都落这里：只打印，不做任何事 */
   onPress(e: WechatMiniprogram.CustomEvent) {
     const ds = (e.detail as { dataset?: Record<string, unknown> })?.dataset ?? {}
     console.log('[ui-kit] press', ds)
+  },
+
+  /** flashies 试用：先用一个 cookie 闪屏验证全 XR 方案（全屏组件内部不含 view） */
+  onOpenFlashies() {
+    this.setData({ flashiesShow: true, flashiesSteps: flowCase('cookie') })
+  },
+  onFlashiesDone() {
+    this.setData({ flashiesShow: false })
   },
 
   /** ⭐ 打开演示弹窗 —— 五个按钮共用这一个方法，形态由 data-case 决定 */

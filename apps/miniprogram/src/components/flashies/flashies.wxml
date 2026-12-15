@@ -1,0 +1,27 @@
+<!-- flashies：全屏闪屏全部画在这一个 XR-FRAME 场景里（没有 view 叠层） -->
+<xr-scene render-system="alpha:true" bind:ready="onReady" bind:tick="onTick">
+  <xr-assets bind:loaded="onAssetsLoaded">
+    <xr-asset-load type="gltf" asset-id="flashies-cookie" src="/pages/scene3d/cookie.glb" />
+    <xr-asset-material asset-id="ui-text-mat" effect="simple" />
+    <xr-asset-material asset-id="ui-button-mat" effect="simple" uniforms="u_baseColorFactor:0.03 0.03 0.03 1" />
+  </xr-assets>
+  <xr-node>
+    <xr-node id="flashies-cookie-root" node-id="flashies-cookie-root">
+      <xr-gltf model="flashies-cookie" position="0 0.32 0" scale="0.002 0.002 0.002" />
+    </xr-node>
+    <xr-node node-id="flashies-aim" position="0 0 0"></xr-node>
+    <xr-camera id="flashies-camera" node-id="flashies-camera" position="0 0 9" target="flashies-aim" clear-color="0 0 0 0" fov="45" near="0.05" far="60"></xr-camera>
+    <xr-node node-id="flashies-hud" position="0 0 1.8" scale="0.1 0.1 0.1">
+      <xr-text id="flashies-title" value="{{activeTitle}}" material="ui-text-mat" position="0 -3 0" size="1.0" anchor="0.5 0.5" uniforms="u_baseColorFactor:{{titleColor}}" />
+      <xr-text id="flashies-content" value="{{activeContent}}" material="ui-text-mat" position="0 -4.9 0" size="0.45" anchor="0.5 0.5" width="8.5" uniforms="u_baseColorFactor:{{titleColor}}" />
+      <xr-node node-id="flashies-button" position="0 -8 0" cube-shape="size:8.2 1.7 0.5; center: 0 0 0" bind:touch-shape="onConfirmTap" visible="{{buttonVisible}}">
+        <xr-mesh geometry="cube" scale="8.2 1.7 0.08" material="ui-button-mat" />
+        <xr-text value="{{confirmText}}" material="ui-text-mat" position="0 0 0.1" size="0.6" anchor="0.5 0.5" uniforms="u_baseColorFactor:{{buttonColor}}" />
+      </xr-node>
+    </xr-node>
+  </xr-node>
+  <xr-node node-id="flashies-lights">
+    <xr-light type="ambient" color="1 1 1" intensity="1" />
+    <xr-light type="directional" rotation="40 170 0" color="1 1 1" intensity="3" />
+  </xr-node>
+</xr-scene>

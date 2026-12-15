@@ -1,0 +1,290 @@
+/**
+ * flashies —— 全屏闪屏（XR-FRAME 全画，不含 HTML 叠层）。
+ *
+ * 一个 xr-scene 里预先挂好动画模型；调用方给 `steps` 序列（同一个 FlowStep 形状），
+ * 每一步只有标题 / 文字 / 按钮文案与背景色不同。镜头负责入场 / 换场 / 离场：
+ *   · 入场：相机从远处推到饼干的近处；同时透明 → 背景色 A
+ *   · 留在镜头前：模型自己一直绕 Y 转
+ *   · 下一步：镜头沿弧线推远再推近，旧动画 → 新动画；背景色 A → B 并行
+ *   · 最后一步确认：镜头转向另一边远离，背景回到透明，再 emit done
+ *
+ * 标题 / 文字 / 按钮都在 XR-FRAME 里（xr-text / xr-mesh + 点击轮廓），没有 view。
+ * 这是新组件 MVP：只接了 cookie 的 glTF；trophy / flame 资产仍走旧 scene3d-stage。
+ */
+import { normalizeFlowStep, type FlowStep } from '../flow-modal/flow-modal-steps'
+
+const NEAR_R = 4.2
+const FAR_R = 9
+const ENTER_MS = 760
+const TRANSIT_MS = 780
+const ORBIT_RAD = 1.15
+const SPIN_RAD_PER_SEC = 1.05
+/** HUD 放在相机前方固定距离：文本大小在推镜/换场过程中不变 */
+const HUD_DIST = 2.4
+
+type Phase = 'idle' | 'enter' | 'hold' | 'transit' | 'leave'
+
+interface Internals {
+  scene: any
+  ready: boolean
+  assetsReady: boolean
+  started: boolean
+  index: number
+  phase: Phase
+  startedAt: number
+  angle: number
+  fromAngle: number
+  toAngle: number
+  spin: number
+  lastTick: number
+  buttonBusy: boolean
+}
+
+const priv = (ctx: unknown): Internals => {
+  const p = ctx as Internals
+  if (p.scene === undefined) p.scene = null
+  if (p.ready === undefined) p.ready = false
+  if (p.assetsReady === undefined) p.assetsReady = false
+  if (p.started === undefined) p.started = false
+  if (p.index === undefined) p.index = 0
+  if (p.phase === undefined) p.phase = 'idle'
+  if (p.startedAt === undefined) p.startedAt = 0
+  if (p.angle === undefined) p.angle = 0
+  if (p.fromAngle === undefined) p.fromAngle = 0
+  if (p.toAngle === undefined) p.toAngle = 0
+  if (p.spin === undefined) p.spin = 0
+  if (p.lastTick === undefined) p.lastTick = 0
+  if (p.buttonBusy === undefined) p.buttonBusy = false
+  return p
+}
+
+/** #RRGGBB → [0..1, 0..1, 0..1, a]（背景由 clearColor 直接写） */
+function rgba(hex: string, a: number): [number, number, number, number] {
+  const s = String(hex || '').trim().replace('#', '')
+  const full = s.length === 3 ? s.split('').map((c) => c + c).join('') : s
+  const n = parseInt(full, 16)
+  if (!Number.isFinite(n) || full.length !== 6) return [0, 0, 0, a]
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, a]
+}
+
+/** 给 xr-text 的 uniforms 用：不带 alpha 的 "r g b 1" */
+function rgbString(hex: string): string {
+  const c = rgba(hex, 1)
+  return c[0].toFixed(4) + ' ' + c[1].toFixed(4) + ' ' + c[2].toFixed(4) + ' 1'
+}
+
+function mixColor(a: number[], b: number[], t: number): number[] {
+  return a.map((v, i) => v + ((b[i] ?? v) - v) * t)
+}
+
+function easeInOut(t: number): number {
+  return t * t * (3 - 2 * t)
+}
+
+Component({
+  properties: {
+    /** 是否展示；由父级常驻挂载，show 变 false 时清状态 */
+    show: { type: Boolean, value: false },
+    /** 与 flow-modal 同一套 FlowStep：顺序 = 播放顺序（每项 title/content/theme/confirm/scene） */
+    steps: { type: Array, value: [] as FlowStep[] },
+    /** XR-FRAME 内部渲染尺寸（像素 = CSS 宽高 × dpr）；和现有 scene3d-stage 的契约一样 */
+    width: { type: Number, value: 0 },
+    height: { type: Number, value: 0 },
+  },
+
+  data: {
+    activeTitle: '',
+    activeContent: '',
+    confirmText: '我知道了',
+    titleColor: '0 0 0 1',
+    buttonColor: '1 1 1 1',
+    buttonVisible: false,
+  },
+
+  observers: {
+    'show, steps'(show: boolean) {
+      if (!show) {
+        priv(this).phase = 'idle'
+        priv(this).started = false
+        this.setData({ buttonVisible: false })
+        return
+      }
+      /** xr-text 的 value 对『空 → 非空』的更新不生效；在场景创建前就放进第一步的文案 */
+      const initial = (this.data.steps ?? []) as FlowStep[]
+      if (initial.length) this.applyStepData(0)
+      this.tryStart()
+    },
+  },
+
+  lifetimes: {
+    detached() {
+      priv(this).scene = null
+      priv(this).ready = false
+    },
+  },
+
+  methods: {
+    onReady(e: WechatMiniprogram.CustomEvent) {
+      const p = priv(this)
+      p.scene = (e as any).detail?.value ?? null
+      p.ready = !!p.scene
+      /** 第二次 mount 时缓存过的 gltf 可能不会再触发 assets loaded；到 ready 就直接开始，gltf 晚到会自己出现 */
+      p.assetsReady = true
+      this.tryStart()
+    },
+
+    onAssetsLoaded() {
+      priv(this).assetsReady = true
+      this.tryStart()
+    },
+
+    tryStart(): void {
+      const p = priv(this)
+      if (!this.data.show || !p.ready || !p.assetsReady || p.started) return
+      const steps = (this.data.steps ?? []) as FlowStep[]
+      if (!steps.length) return
+      p.started = true
+      p.index = 0
+      p.phase = 'enter'
+      p.startedAt = Date.now()
+      p.angle = 0
+      p.fromAngle = 0
+      p.toAngle = 0
+      p.spin = 0
+      p.lastTick = Date.now()
+      p.buttonBusy = false
+      this.setStepData(0)
+      this.setData({ buttonVisible: false })
+      this.writeCamera()
+    },
+
+    applyStepData(i: number): void {
+      const steps = (this.data.steps ?? []) as FlowStep[]
+      const view = normalizeFlowStep(steps[i], i)
+      const bg = view.theme.bg || '#59D4B5'
+      const fg = view.theme.fg || '#000000'
+      this.setData({
+        activeTitle: view.title,
+        activeContent: view.content,
+        confirmText: view.confirmText || '我知道了',
+        titleColor: rgbString(fg),
+        buttonColor: rgbString(bg),
+      })
+    },
+
+    setStepData(i: number): void {
+      this.applyStepData(i)
+    },
+
+    /** 由 xr-camera 的 clear-color 写背景；alpha 0 = 透明（露出页面） */
+    writeBackground(color: number[]): void {
+      const p = priv(this)
+      const cam = p.scene?.getElementById('flashies-camera')?.getComponent((wx as any).getXrFrameSystem().Camera)
+      cam?.setData?.({ clearColor: color })
+    },
+
+    writeCamera(): void {
+      const p = priv(this)
+      const camEl = p.scene?.getElementById('flashies-camera')
+      if (!camEl) return
+      const xr = (wx as any).getXrFrameSystem()
+      const tr = camEl.getComponent(xr.Transform)
+      const r = NEAR_R
+      tr.position.setValue(Math.sin(p.angle) * r, 0, Math.cos(p.angle) * r)
+    },
+
+    onConfirmTap(): void {
+      const p = priv(this)
+      if (p.phase !== 'hold' || p.buttonBusy) return
+      p.buttonBusy = true
+      this.setData({ buttonVisible: false })
+      const steps = (this.data.steps ?? []) as FlowStep[]
+      const last = p.index + 1 >= steps.length
+      if (last) {
+        p.phase = 'leave'
+        p.startedAt = Date.now()
+        p.fromAngle = p.angle
+        p.toAngle = p.angle + ORBIT_RAD
+      } else {
+        p.index += 1
+        p.phase = 'transit'
+        p.startedAt = Date.now()
+        p.fromAngle = p.angle
+        p.toAngle = p.angle + ORBIT_RAD
+        this.setStepData(p.index)
+      }
+    },
+
+    /** 真实时间驱动：每帧只写相机 Transform / 清屏色和模型 rotation，不走 setData */
+    onTick(): void {
+      const p = priv(this)
+      const now = Date.now()
+      const dt = p.lastTick ? Math.min(0.1, (now - p.lastTick) / 1000) : 0
+      p.lastTick = now
+      if (!p.scene) return
+      const xr = (wx as any).getXrFrameSystem()
+      const camEl = p.scene.getElementById('flashies-camera')
+      const camTr = camEl?.getComponent(xr.Transform)
+      const cookieEl = p.scene.getElementById('flashies-cookie-root')
+      const cookieTr = cookieEl?.getComponent(xr.Transform)
+      if (cookieTr) cookieTr.rotation.y = (p.spin += dt * SPIN_RAD_PER_SEC * 180 / Math.PI)
+      if (!camTr) return
+
+      const steps = (this.data.steps ?? []) as FlowStep[]
+      const count = steps.length
+      if (p.phase === 'enter') {
+        const t = Math.min(1, (now - p.startedAt) / ENTER_MS)
+        const e = easeInOut(t)
+        const r = FAR_R + (NEAR_R - FAR_R) * e
+        camTr.position.setValue(Math.sin(p.angle) * r, 0, Math.cos(p.angle) * r)
+        this.writeBackground(mixColor([0, 0, 0, 0], rgba(normalizeFlowStep(steps[0], 0).theme.bg, 1), e))
+        if (t >= 1) {
+          p.phase = 'hold'
+          p.buttonBusy = false
+          this.writeCamera()
+          this.setData({ buttonVisible: true })
+        }
+      } else if (p.phase === 'transit') {
+        const t = Math.min(1, (now - p.startedAt) / TRANSIT_MS)
+        const e = easeInOut(t)
+        const r = NEAR_R + (FAR_R - NEAR_R) * Math.sin(Math.PI * e)
+        const a = p.fromAngle + (p.toAngle - p.fromAngle) * e
+        camTr.position.setValue(Math.sin(a) * r, 0, Math.cos(a) * r)
+        const fromBg = rgba(normalizeFlowStep(steps[p.index - 1], p.index - 1).theme.bg, 1)
+        const toBg = rgba(normalizeFlowStep(steps[p.index], p.index).theme.bg, 1)
+        this.writeBackground(mixColor(fromBg, toBg, e))
+        if (t >= 1) {
+          p.angle = p.toAngle
+          p.phase = 'hold'
+          p.buttonBusy = false
+          this.writeCamera()
+          this.setData({ buttonVisible: true })
+        }
+      } else if (p.phase === 'leave') {
+        const t = Math.min(1, (now - p.startedAt) / TRANSIT_MS)
+        const e = easeInOut(t)
+        const r = NEAR_R + (FAR_R - NEAR_R) * e
+        const a = p.fromAngle + (p.toAngle - p.fromAngle) * e
+        camTr.position.setValue(Math.sin(a) * r, 0, Math.cos(a) * r)
+        const old = rgba(normalizeFlowStep(steps[count - 1], count - 1).theme.bg, 1)
+        this.writeBackground(mixColor(old, [0, 0, 0, 0], e))
+        if (t >= 1) {
+          p.phase = 'idle'
+          this.triggerEvent('done')
+        }
+      }
+      /** HUD 跟着相机：与相机的相对距离恒为 HUD_DIST（不把 HUD 挂 camera 子节点，camera 的旋转不继承给子节点） */
+      const cx = Number(camTr.position.x) || 0
+      const cz = Number(camTr.position.z) || 0
+      const cr = Math.hypot(cx, cz)
+      const hudTr = p.scene.getElementById('flashies-hud')?.getComponent(xr.Transform)
+      if (hudTr && cr > HUD_DIST) {
+        const a = Math.atan2(cx, cz)
+        const hr = cr - HUD_DIST
+        hudTr.position.setValue(Math.sin(a) * hr, 0, Math.cos(a) * hr)
+        hudTr.rotation.setValue(0, (a * 180) / Math.PI, 0)
+      }
+      void count
+    },
+  },
+})
