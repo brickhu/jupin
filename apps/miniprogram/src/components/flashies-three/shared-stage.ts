@@ -74,8 +74,8 @@ export const F3_TRANSIT_CTRL_Y = 0.5
 export const F3_ENTER_AIR_OFFSET = [-6.2, 2.4, 2.8]
 export const F3_ENTER_CTRL_OFFSET = [1.5, 0.8, 0]
 /** 离场弧线（XR 实拍同款：exit = target + 偏移；控制点 = 中点 + 偏移） */
-export const F3_EXIT_OFFSET = [7.2, 6.8, 8.2]
-export const F3_EXIT_CTRL_OFFSET = [1.1, 0.8, 0]
+export const F3_EXIT_OFFSET = [7.2, 9.5, 8.2]
+export const F3_EXIT_CTRL_OFFSET = [1.1, 2.8, 0]
 /** 槽位 scene 缺省值：ui-kit 三步 demo 按 cookie → trophy → flame；真实步骤以 steps[i].scene 为准 */
 const DEFAULT_SLOT_SCENES = ['cookie', 'trophy', 'flame']
 const SLOT_COUNT = 3

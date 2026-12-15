@@ -176,7 +176,7 @@ describe('flashies-three 共享舞台机位与画框', () => {
     }
   })
 
-  it('leave：从当前 home 经右上高位远离并转为俯拍，e=1 时 = target + [7.2, 6.8, 8.2]，target 固定', () => {
+  it('leave：从当前 home 经右上高位远离并转为俯拍，e=1 时 = target + [7.2, 9.5, 8.2]，target 固定', () => {
     const centers = slotCenters()
     for (let i = 0; i < 3; i++) {
       const home = asPose(f3HomePose(i, centers))
@@ -188,7 +188,7 @@ describe('flashies-three 共享舞台机位与画框', () => {
 
       const end = asPose(f3ExitPose(i, 1, centers))
       expect(end.cam[0]).toBeCloseTo(home.target[0] + 7.2, 6)
-      expect(end.cam[1]).toBeCloseTo(home.target[1] + 6.8, 6)
+      expect(end.cam[1]).toBeCloseTo(home.target[1] + 9.5, 6)
       expect(end.cam[2]).toBeCloseTo(home.target[2] + 8.2, 6)
       expect(end.target).toEqual(home.target)
 
@@ -197,7 +197,7 @@ describe('flashies-three 共享舞台机位与画框', () => {
         (home.cam[1] + end.cam[1]) / 2,
         (home.cam[2] + end.cam[2]) / 2,
       ]
-      const ctrl: V3 = [mid[0] + 1.1, mid[1] + 0.8, mid[2]]
+      const ctrl: V3 = [mid[0] + 1.1, mid[1] + 2.8, mid[2]]
       const half = asPose(f3ExitPose(i, 0.5, centers))
       expect(half.cam[0]).toBeCloseTo(0.25 * home.cam[0] + 0.5 * ctrl[0] + 0.25 * end.cam[0], 6)
       expect(half.cam[1]).toBeCloseTo(0.25 * home.cam[1] + 0.5 * ctrl[1] + 0.25 * end.cam[1], 6)
