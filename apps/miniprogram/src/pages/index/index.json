@@ -6,7 +6,7 @@
     "ui-button": "/components/ui-button/ui-button",
     "bottom-sheet": "/components/bottom-sheet/bottom-sheet",
     "shared-invite": "/components/shared-invite/shared-invite",
-    "flashies": "/components/flashies-three/index",
+    "flashies": "/components/flashies/flashies",
     "user-sheet": "/components/user-sheet/user-sheet",
     "category-sheet": "/components/category-sheet/category-sheet",
     "word-sheet": "/components/word-sheet/word-sheet",
