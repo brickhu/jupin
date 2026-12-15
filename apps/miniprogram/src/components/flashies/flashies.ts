@@ -36,8 +36,8 @@ const UI_FADE_MS = 180
 /** HUD 放在相机前方固定距离：文本大小在推镜/换场过程中不变 */
 const HUD_DIST = 2.4
 /** 各 GLB 实测底部 y 差异补偿：三者在 scale 0.0018 下底面统一到 world y≈0.238 */
-const ICON_VISUAL_X = [0, 0, -0.079]
-const ICON_VISUAL_LIFT = [0, -0.02, 0.396]
+const ICON_VISUAL_X = [0.0338, 0.0338, -0.0452]
+const ICON_VISUAL_LIFT = [-0.0773, -0.0683, 0.3694]
 const ICON_POSITIONS = ICON_CENTERS.map((p, i) => [p[0] + ICON_VISUAL_X[i]!, p[1] + ICON_VISUAL_LIFT[i]!, p[2]].join(' '))
 const ICON_FIRE_POS = ICON_CENTERS.map((p, i) => (p[0] + ICON_VISUAL_X[i]!) + ' ' + (p[1] - 0.58 + ICON_VISUAL_LIFT[i]!) + ' ' + p[2])
 
