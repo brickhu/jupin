@@ -8,14 +8,53 @@
  *    免得"点了个假按钮没反应"被当成 bug。
  *
  * 现有四节：**颜色 token**（uno.config 的全量色板）· `ui-button`（四维度矩阵）·
- * `ui-dialog`（两条位置 × 三个槽位的五种形态）· `flashies`（全屏 XR 闪屏试用）。
+ * `ui-dialog`（两条位置 × 三个槽位的五种形态）· `flashies-three`（全屏 Three 闪屏试用）。
  */
 
 import { themeFromHash } from '@jushuo/shared'
 
 import { navPadTop } from '../../lib/nav'
 import { COLOR_TOKENS } from './color-tokens'
-import { cookieFlowStep, type FlowStep } from '../../components/flashies/flashies-steps'
+import { cookieFlowStep } from '../../components/flashies/flashies-steps'
+import type { FlashiesViewInput } from '../../components/flashies-three/view'
+
+/** flashies-three 的命令面（页面通过 selectComponent('#flashies-demo') 拿到） */
+interface FlashiesFlowHandle {
+  show(view: FlashiesViewInput): boolean
+  translate(view: FlashiesViewInput): boolean
+  hide(): boolean
+}
+
+/** 演示用的三屏（与业务页同形：scenes cookie → trophy → flame；cursor 必填、actionKey 由页面分发下一屏 / hide） */
+function flashiesDemoViews(): FlashiesViewInput[] {
+  const cookie = cookieFlowStep(3)
+  return [
+    {
+      cursor: '✓ 1 / 3',
+      title: cookie.title,
+      desc: cookie.content || '',
+      scene: cookie.scene,
+      theme: cookie.theme,
+      actions: [{ key: cookie.key || 'cookie', label: '我知道了' }],
+    },
+    {
+      cursor: '✓ 2 / 3',
+      title: '位列第3',
+      desc: '厉害，你打败了85%的读友',
+      scene: 'trophy',
+      theme: { bg: '#8A38F5', fg: '#FFF3D8' },
+      actions: [{ key: 'rank', label: '我知道了' }],
+    },
+    {
+      cursor: '✓ 3 / 3',
+      title: '连战3天',
+      desc: '连续战斗，继续保持',
+      scene: 'flame',
+      theme: { bg: '#4177C9', fg: '#ffffff' },
+      actions: [{ key: 'streak', label: '我知道了' }],
+    },
+  ]
+}
 
 const VARIANTS = ['fill', 'outline', 'ghost', 'glass'] as const
 
@@ -118,23 +157,16 @@ Page({
     /** 这一次演示"在演什么" —— 画在 main 槽里，免得看的人分不清点的是哪一种 */
     dlgNote: '',
 
-    /** flashies 试用（全屏 XR-FRAME） */
-    flashiesShow: false,
-    flashiesSteps: [] as FlowStep[],
-    flashiesW: 0,
-    flashiesH: 0,
   },
+
+  /** flashies-three 演示流程的 view 序列与当前屏（页面控制器；组件不持有 steps） */
+  flashiesViews: [] as FlashiesViewInput[],
+  flashiesIndex: 0,
 
   onLoad() {
     // ⚠️ 展示页不做业务取数，但顶部要避开导航栏 —— 沿用项目统一的 navPadTop()
     const theme = themeFromHash('ui-kit-演示')
-    const info = wx.getWindowInfo?.()
-    const dpr = Math.max(1, Number(info?.pixelRatio) || 2)
-    this.setData({
-      navTop: navPadTop(), themeBg: theme.background, themeFg: theme.foreground,
-      flashiesW: Math.round((info?.windowWidth || 375) * dpr),
-      flashiesH: Math.round((info?.windowHeight || 667) * dpr),
-    })
+    this.setData({ navTop: navPadTop(), themeBg: theme.background, themeFg: theme.foreground })
   },
 
   /** 所有按钮的 press 都落这里：只打印，不做任何事 */
@@ -143,12 +175,37 @@ Page({
     console.log('[ui-kit] press', ds)
   },
 
-  /** flashies 试用：先用一个 cookie 闪屏验证全 XR 方案（全屏组件内部不含 view） */
+  /** flashies-three 演示：命令式 show → clicked 里 translate / hide → done（视图与业务页同形） */
   onOpenFlashies() {
-    this.setData({ flashiesShow: true, flashiesSteps: [cookieFlowStep(3), { key: 'rank', title: '位列第3', content: '厉害，你打败了85%的读友', theme: { bg: '#8A38F5', fg: '#FFF3D8' }, scene: 'trophy' }, { key: 'streak', title: '连战3天', content: '连续战斗，继续保持', theme: { bg: '#4177C9', fg: '#ffffff' }, scene: 'flame' }] })
+    const flow = this.selectComponent('#flashies-demo') as unknown as FlashiesFlowHandle | null
+    if (!flow) return
+    this.flashiesViews = flashiesDemoViews()
+    this.flashiesIndex = 0
+    const first = this.flashiesViews[0]
+    if (first) flow.show(first)
+  },
+  onFlashiesClicked(e: WechatMiniprogram.CustomEvent) {
+    const flow = this.selectComponent('#flashies-demo') as unknown as FlashiesFlowHandle | null
+    if (!flow) return
+    const key = String(((e.detail || {}) as { actionKey?: string }).actionKey || '')
+    const cur = this.flashiesViews[this.flashiesIndex]
+    if (!cur) return
+    if (key && key !== (cur.actions?.[0]?.key || '')) return
+    const next = this.flashiesViews[this.flashiesIndex + 1]
+    if (!next) {
+      flow.hide()
+      return
+    }
+    this.flashiesIndex += 1
+    flow.translate(next)
+  },
+  onFlashiesFailed(e: WechatMiniprogram.CustomEvent) {
+    const d = (e.detail || {}) as { stage?: string; error?: string }
+    console.warn('[flashies-three] failed:', d.stage || '', d.error || '')
   },
   onFlashiesDone() {
-    this.setData({ flashiesShow: false })
+    this.flashiesViews = []
+    this.flashiesIndex = 0
   },
 
   /** ⭐ 打开演示弹窗 —— 五个按钮共用这一个方法，形态由 data-case 决定 */

@@ -94,10 +94,11 @@
                  bind:join="onSharedInviteJoin"
                  bind:playvoice="onSharedInvitePlayVoice" />
 
-  <!-- 确认结果的全屏 XR 闪屏（1-N 步）：flashies 用 wx:if 挂载（隐藏时卸载，避免全屏层拦截点击）；步骤形状见 components/flashies/flashies-steps.ts -->
-  <flashies wx:if="{{flashiesShow}}" id="flashies-flow" show="{{flashiesShow}}" steps="{{flashiesSteps}}" width="{{flashiesW}}" height="{{flashiesH}}"
-            style="display:block;position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:300;pointer-events:{{flashiesShow ? 'auto' : 'none'}}"
-            bind:done="onFlashiesDone" bind:interrupt="onFlashiesInterrupt" />
+  <!-- 确认结果的全屏 Three 闪屏：flashies-three 常驻挂载，页面 selectComponent('#flashies-flow') 调 show/translate/hide；
+       全屏层显隐与 canvas 卸载由组件按自己的 open 管（不 wx:if，也不传 show/steps）；clicked 里由页面决定下一屏或 hide -->
+  <flashies-three id="flashies-flow"
+                  bind:clicked="onFlashiesClicked" bind:failed="onFlashiesFailed"
+                  bind:done="onFlashiesDone" bind:interrupt="onFlashiesInterrupt" />
 
   <category-sheet show="{{categorySheetVisible}}" category="{{category}}" safe-bottom="{{safeBottom}}"
                    bind:close="onCategorySheetClose" bind:pick="onPickCategory"

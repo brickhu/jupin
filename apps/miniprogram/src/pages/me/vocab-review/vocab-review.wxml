@@ -1,6 +1,6 @@
 <!--
   ⭐ 生词复习（设计稿 pages/me/words/review / right / wrong / result）：
-     选择 → 对错反馈 → 单次汇总 → 点「完成复习」才结算并弹饼干 flashies。
+     选择 → 对错反馈 → 单次汇总 → 点「完成复习」才结算并弹饼干 flashies-three。
   ⚠️ 每答一题仍然即时 POST（不能攒到最后）；失败留在当前卡给重试。
   ⚠️ 汇总页只是已经提交的结果；**结算不在答完时发生**。
 -->
@@ -116,9 +116,10 @@
     </view>
   </block>
 
-  <!-- 整场复习结束后的一次性饼干（与语音提测后的确认流程同一套 flashies 步骤） -->
-  <flashies wx:if="{{flashiesShow}}" id="flashies-flow" show="{{flashiesShow}}" steps="{{flashiesSteps}}" width="{{flashiesW}}" height="{{flashiesH}}"
-            style="display:block;position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:300;pointer-events:{{flashiesShow ? 'auto' : 'none'}}"
-            bind:done="onFlashiesDone" bind:interrupt="onFlashiesInterrupt" />
+  <!-- 整场复习结束后的一次性饼干（与语音提测后的确认流程同一份 cookieFlowStep 视图）：
+       flashies-three 常驻挂载，页面 selectComponent('#flashies-flow') 调 show / hide；全屏层显隐由组件按 open 管 -->
+  <flashies-three id="flashies-flow"
+                  bind:clicked="onFlashiesClicked" bind:failed="onFlashiesFailed"
+                  bind:done="onFlashiesDone" bind:interrupt="onFlashiesInterrupt" />
 
 </view>

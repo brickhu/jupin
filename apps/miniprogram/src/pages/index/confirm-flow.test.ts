@@ -6,48 +6,103 @@ const DIR = fileURLToPath(new URL('./', import.meta.url))
 const PAGE = readFileSync(DIR + 'index.ts', 'utf-8')
 const PAGE_WXML = readFileSync(DIR + 'index.wxml', 'utf-8') as string
 const PAGE_JSON = readFileSync(DIR + 'index.json', 'utf-8')
-const FLOW_TS = readFileSync(DIR + '../../components/flashies/flashies.ts', 'utf-8')
-const FLOW_WXML = readFileSync(DIR + '../../components/flashies/flashies.wxml', 'utf-8')
 const FLOW_STEPS = readFileSync(DIR + '../../components/flashies/flashies-steps.ts', 'utf-8')
 const CONTROLLER = readFileSync(DIR + 'player-controller.ts', 'utf-8')
 
-const flow = PAGE.slice(PAGE.indexOf('  showConfirmFlow(res: ClaimCookiesResponse)'), PAGE.indexOf('  onFlashiesDone('))
+/** 页面构建 1-3 屏的业务判断（showConfirmFlow 本体） */
+const FLOW = PAGE.slice(
+  PAGE.indexOf('  showConfirmFlow(res: ClaimCookiesResponse)'),
+  PAGE.indexOf('  onFlashiesClicked('),
+)
+/** 命令式 API 的页面控制器：showConfirmFlow → clicked / failed / done / interrupt → finishConfirmFlow */
+const COMMAND = PAGE.slice(
+  PAGE.indexOf('  showConfirmFlow(res: ClaimCookiesResponse)'),
+  PAGE.indexOf('  finishConfirmFlow('),
+)
+const CLICKED = PAGE.slice(PAGE.indexOf('  onFlashiesClicked('), PAGE.indexOf('  onFlashiesFailed('))
 
-describe('确认结果的全屏 XR 串行闪屏', () => {
-  it('⭐ 页面注册并使用 flashies；隐藏时必须 wx:if 卸载，避免全屏层拦截点击', () => {
-    expect(PAGE_JSON).toContain('"flashies"')
-    expect(PAGE_WXML).toContain('<flashies')
+describe('确认结果的全屏 flashies-three 串行闪屏', () => {
+  it('⭐ 页面注册 flashies-three 并常驻挂载；新 API 事件 clicked/failed/done/interrupt 全接上', () => {
+    expect(PAGE_JSON).toContain('"flashies-three"')
+    expect(PAGE_JSON).toContain('"/components/flashies-three/index"')
+    expect(PAGE_JSON).not.toMatch(/"flashies"\s*:/)
+    expect(PAGE_WXML).toContain('<flashies-three')
+    expect(PAGE_WXML).toContain('id="flashies-flow"')
+    expect(PAGE_WXML).toContain('bind:clicked="onFlashiesClicked"')
+    expect(PAGE_WXML).toContain('bind:failed="onFlashiesFailed"')
     expect(PAGE_WXML).toContain('bind:done="onFlashiesDone"')
     expect(PAGE_WXML).toContain('bind:interrupt="onFlashiesInterrupt"')
-    expect(PAGE_WXML).toMatch(/<flashies[^>]*wx:if="\{\{flashiesShow\}\}"/)
+    /** 新 API 不传 steps / show 数组流，也不 wx:if 卸载（组件自己按 open 显隐并卸载 canvas） */
+    expect(PAGE_WXML).not.toMatch(/<flashies-three[^>]*\bsteps=/)
+    expect(PAGE_WXML).not.toMatch(/<flashies-three[^>]*\bshow=/)
+    expect(PAGE_WXML).not.toMatch(/<flashies-three[^>]*wx:if=/)
+    expect(PAGE_WXML).not.toMatch(/<flashies\s/)
   })
 
-  it('⭐ 饼干 / 连战两种奖励独立：饼干看 claimed，连战看今日首次', () => {
-    expect(flow).toContain("scene: 'flame'")
-    expect(flow).toContain('cookieFlowStep(res.claimed)')
-    expect(FLOW_STEPS).toContain("scene: 'cookie'")
-    expect(FLOW_STEPS).toContain("key: 'cookie'")
-    expect(flow).toContain('const firstToday = !!streak && !this.data.streakDone')
-    expect(flow).toContain('if (gotCookie) {')
-    expect(flow).toContain('if (firstToday && streak) {')
-    expect(flow).toContain('s.flowHadSteps = steps.length > 0')
-    expect(flow).toContain('if (steps.length === 0) return Promise.resolve()')
-    expect(flow).toContain('flashiesSteps')
-    expect(flow).toContain('res.streak as ClaimCookiesResponse')
-    expect(flow.indexOf('cookieFlowStep(res.claimed)')).toBeLessThan(flow.indexOf("key: 'streak'"))
-  })
-
-  it('⭐ 排名在饼干后、连战前，没饼干也出', () => {
-    expect(flow).toContain('rankFlowStep(res.rank, res.participantCount)')
-    expect(flow).toContain('if (rankStep) steps.push(rankStep)')
-    const cookie = flow.indexOf('cookieFlowStep(res.claimed)')
-    const rank = flow.indexOf('rankFlowStep(res.rank, res.participantCount)')
-    const streak = flow.indexOf("key: 'streak'")
+  it('⭐ 饼干 / 排名 / 连战三种奖励独立且按序：饼干 → 排名 → 连战（排名没饼干也出）', () => {
+    expect(FLOW).toContain('cookieFlowStep(res.claimed)')
+    expect(FLOW).toContain('rankFlowStep(res.rank, res.participantCount)')
+    expect(FLOW).toContain('const firstToday = !!streak && !this.data.streakDone')
+    expect(FLOW).toContain('if (gotCookie) {')
+    expect(FLOW).toContain('if (rankStep) steps.push(rankStep)')
+    expect(FLOW).toContain('if (firstToday && streak) {')
+    expect(FLOW).toContain("key: 'streak'")
+    expect(FLOW).toContain("scene: 'flame'")
+    expect(FLOW).toContain("theme: { bg: '#4177C9', fg: '#ffffff' }")
+    const cookie = FLOW.indexOf('cookieFlowStep(res.claimed)')
+    const rank = FLOW.indexOf('rankFlowStep(res.rank, res.participantCount)')
+    const streak = FLOW.indexOf("key: 'streak'")
+    expect(cookie).toBeGreaterThan(-1)
     expect(rank).toBeGreaterThan(cookie)
     expect(streak).toBeGreaterThan(rank)
-    expect(flow.slice(flow.indexOf('if (gotCookie) {')).indexOf('rankFlowStep')).toBeGreaterThan(
-      flow.slice(flow.indexOf('if (gotCookie) {')).indexOf('}'),
+    /** 排名 push 在 gotCookie 的 if 块之外（未发饼干也要弹） */
+    expect(FLOW.indexOf('if (rankStep) steps.push(rankStep)')).toBeGreaterThan(
+      FLOW.indexOf('cookieFlowStep(res.claimed)'),
     )
+    expect(FLOW.indexOf('if (rankStep) steps.push(rankStep)')).toBeGreaterThan(
+      FLOW.indexOf('if (gotCookie) {'),
+    )
+  })
+
+  it('⭐ FlowStep → view：cursor 原样给 `✓ i / total`，actionKey 沿用 step.key，不走 WXML 数据层', () => {
+    expect(PAGE).toContain("cursor: '✓ ' + (i + 1) + ' / ' + total")
+    expect(PAGE).toContain('title: step.title')
+    expect(PAGE).toContain('desc: step.content ||')
+    expect(PAGE).toContain('scene: step.scene')
+    expect(PAGE).toContain("actions: [{ key: step.key || 'step-' + (i + 1), label: step.confirm?.text || DEFAULT_CONFIRM_TEXT }]")
+    expect(FLOW).not.toContain('setData')
+    expect(FLOW).not.toContain('flashiesSteps')
+    expect(PAGE).not.toContain('flashiesShow')
+    expect(PAGE).not.toContain('onConfirmTap')
+  })
+
+  it('⭐ 页面控制器：show(第一屏) → translate(下一屏) / hide(最后屏) → done；failed 也收口不挂 Promise', () => {
+    expect(COMMAND).toContain("selectComponent('#flashies-flow')")
+    expect(FLOW).toContain('const first = views[0]')
+    expect(FLOW).toContain('flow.show(first)')
+    expect(FLOW).toContain('const views = flashiesViewsOf(steps)')
+    expect(FLOW).toContain('s.flowViews = views')
+    expect(FLOW).toContain('s.flowIndex = 0')
+    expect(CLICKED).toContain("const key = String(((e.detail || {}) as { actionKey?: string }).actionKey || '')")
+    expect(CLICKED).toContain('const cur = s.flowViews[s.flowIndex]')
+    expect(CLICKED).toContain('const next = s.flowViews[s.flowIndex + 1]')
+    expect(CLICKED).toContain('flow.translate(next)')
+    expect(CLICKED).toContain('flow.hide()')
+    expect(CLICKED).toContain('this.finishConfirmFlow(false)')
+    expect(COMMAND).toContain('onFlashiesFailed(e: WechatMiniprogram.CustomEvent)')
+    expect(COMMAND).toContain("console.warn('[flashies-three] failed:'")
+    expect(COMMAND).toContain("if (d.stage === 'render') return")
+    expect(COMMAND).toContain('if (!this.data.scratch.flowResolve) return')
+    expect(COMMAND).toContain('onFlashiesDone')
+  })
+
+  it('⭐ 1-3 屏可串行：最后一步才 hide + done；空步骤直接 resolve', () => {
+    expect(FLOW).toContain('s.flowHadSteps = steps.length > 0')
+    expect(FLOW).toContain('if (steps.length === 0) return Promise.resolve()')
+    expect(CLICKED).toContain('if (!next) {')
+    expect(CLICKED).toContain('flow.hide()')
+    expect(CLICKED).toContain('s.flowIndex += 1')
+    expect(COMMAND).toContain('onFlashiesDone(): void {\n    this.finishConfirmFlow(false)')
   })
 
   it('⭐ 没弹任何步骤时才提示未破前高', () => {
@@ -55,43 +110,31 @@ describe('确认结果的全屏 XR 串行闪屏', () => {
     expect(PAGE).toContain("this.toastThen('', '未破前高，继续加油！'")
   })
 
-  it('⭐ flashies 支持 1-N 步，最后一步才 done，全 XR 不叠 HTML', () => {
-    expect(FLOW_TS).toContain("this.triggerEvent('done')")
-    expect(FLOW_TS).toContain('index + 1 >= steps.length')
-    expect(FLOW_STEPS).toContain('DEFAULT_CONFIRM_TEXT')
-    expect(FLOW_STEPS).toContain("'我知道了'")
-    expect(FLOW_WXML).toContain('{{confirmText}}')
-    expect(FLOW_WXML).not.toContain('<slot')
-    expect(FLOW_WXML).toContain('xr-scene')
-    expect(FLOW_WXML).not.toContain('<view')
-    expect(FLOW_WXML).toContain('flashies-step')
-    expect(FLOW_WXML).toContain('stepLabel')
-    expect(FLOW_WXML).toContain('{{stepLabel}}')
-  })
-
   it('⭐ 旧 Three / Canvas 场景机制从业务页移除，步骤仍是同一份主题/场景', () => {
     expect(FLOW_STEPS).toContain('scene: string')
     expect(FLOW_STEPS).not.toContain('FlowSoundCue')
-    expect(flow).not.toContain('sounds:')
-    expect(flow).not.toContain('animationMs:')
+    expect(FLOW).not.toContain('sounds:')
+    expect(FLOW).not.toContain('animationMs:')
     expect(PAGE).not.toContain('scene3d-stage')
     expect(FLOW_STEPS).toContain("theme: { bg: COOKIE_BG, fg: COOKIE_FG }")
     expect(FLOW_STEPS).toContain("'饼干+' +")
-    expect(flow).toContain("theme: { bg: '#4177C9', fg: '#ffffff' }")
     expect(FLOW_STEPS).toContain("key: 'cookie'")
+    expect(FLOW_STEPS).toContain("scene: 'cookie'")
     expect(PAGE).toContain("key: 'streak'")
-    expect(flow).not.toContain('flowKey')
-    expect(flow).not.toContain('picture')
+    expect(FLOW).not.toContain('flowKey')
+    expect(FLOW).not.toContain('picture')
     expect(PAGE).not.toContain('onFlowChange')
     expect(PAGE_WXML).not.toContain('slot="picture"')
   })
 
-  it('⭐ 中断也要收口：直接落账 + resolve', () => {
-    expect(FLOW_TS).toContain("triggerEvent('interrupt')")
+  it('⭐ 中断也要收口：hide 收层 + 直接落账 + resolve', () => {
     expect(PAGE).toContain('onFlashiesInterrupt')
     expect(PAGE).toContain('finishConfirmFlow(true)')
     expect(PAGE).toContain('pendingConfirm')
     expect(PAGE).toContain('confirmApplied')
+    expect(COMMAND).toContain("try { flow?.hide?.() } catch (e)")
+    expect(PAGE).toContain('if (interrupted) {')
+    expect(PAGE).toContain('if (res) this.applyConfirmResult(res)')
   })
 
   it('⭐ 控制器先等全屏流程，再切 browsing / 落数据', () => {

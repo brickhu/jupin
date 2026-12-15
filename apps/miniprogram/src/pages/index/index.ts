@@ -44,8 +44,33 @@ import { recordTextOf, shareCardTokensOf, type ShareCardModel } from '../../lib/
 import { parseShareLaunch } from '../../lib/share-link'
 import { createPlayerController } from './player-controller'
 import type { PlayerCheckWord, PlayerController, PlayerHandle } from './player-controller'
-import { cookieFlowStep, rankFlowStep, type FlowStep } from '../../components/flashies/flashies-steps'
+import { cookieFlowStep, rankFlowStep, DEFAULT_CONFIRM_TEXT, type FlowStep } from '../../components/flashies/flashies-steps'
+import type { FlashiesViewInput } from '../../components/flashies-three/view'
 import type { AudioRef, ClaimCookiesResponse, DictAudioRefs } from '@jushuo/shared'
+
+/** flashies-three 的命令面（页面通过 selectComponent('#flashies-flow') 拿到） */
+interface FlashiesFlowHandle {
+  show(view: FlashiesViewInput): boolean
+  translate(view: FlashiesViewInput): boolean
+  hide(): boolean
+}
+
+/**
+ * 共享的 FlowStep（cookieFlowStep / rankFlowStep / 连战步骤）→ flashies-three view：
+ *   · cursor 原样给旧步骤条文案 `✓ i / total`（组件不推算总步数）；
+ *   · actionKey 沿用 step.key（cookie / rank / streak），clicked 里据此决定 translate / hide。
+ */
+function flashiesViewsOf(steps: FlowStep[]): FlashiesViewInput[] {
+  const total = steps.length
+  return steps.map((step, i) => ({
+    cursor: '✓ ' + (i + 1) + ' / ' + total,
+    title: step.title,
+    desc: step.content || '',
+    scene: step.scene,
+    theme: step.theme,
+    actions: [{ key: step.key || 'step-' + (i + 1), label: step.confirm?.text || DEFAULT_CONFIRM_TEXT }],
+  }))
+}
 
 /** 页面自己的"不参与渲染"的状态（页面实例字段，与 data 分开） */
 function newScratch() {
@@ -66,6 +91,10 @@ function newScratch() {
     flowHadSteps: false,
     /** 全屏流程弹窗的 resolve（用户点完最后一步 / 中断时 resolve） */
     flowResolve: null as null | (() => void),
+    /** 全屏确认流程的 view 序列（页面依次 show/translate/hide；actionKey = 原 step.key） */
+    flowViews: [] as FlashiesViewInput[],
+    /** 当前在全屏流程的第几屏（0 起） */
+    flowIndex: 0,
     /** 当前确认响应：中断时也要能立即落账 */
     pendingConfirm: null as ClaimCookiesResponse | null,
     /** 确认数据是否已经落过（中断会先落，控制器随后不再重复） */
@@ -151,11 +180,6 @@ Page({
     energyPct: 0,
     streakDays: 0,
     streakDone: false,
-    /** 确认结果的全屏串行弹窗 */
-    flashiesShow: false,
-    flashiesSteps: [] as FlowStep[],
-    flashiesW: 0,
-    flashiesH: 0,
     /** 当前分类（空 = 全部）—— 分类浮层的高亮 + 标题 */
     category: '',
     /** 当前页面级抽屉内容（用户面板 / 分类 / 单词释义 / 逐词得分共用一个外壳） */
@@ -190,9 +214,7 @@ Page({
 
   onLoad(options?: Record<string, string | undefined>) {
     const fixed = pageColors()
-    const wi = wx.getWindowInfo?.()
-    const dpr = Math.max(1, Number(wi?.pixelRatio) || 2)
-    this.setData({ activeBg: fixed.bg, activeFg: fixed.fg, flashiesW: Math.round((wi?.windowWidth || 375) * dpr), flashiesH: Math.round((wi?.windowHeight || 667) * dpr) })
+    this.setData({ activeBg: fixed.bg, activeFg: fixed.fg })
     this.data.scratch = newScratch()
     const controller = createPlayerController({
       setData: (patch: Record<string, unknown>, done?: () => void) => {
@@ -763,26 +785,24 @@ Page({
    * ⭐⭐ **确认成功后的落账顺序**（用户 2026-12-12 定）：
    *   ① browsing 的 setData 已完成（控制器保证）；
    *   ② 饼干余额 / 连战由 applyConfirmResult 落 store；
-   *   ③ 需要时弹 1-2 个全屏步骤；最后一步点完才 resolve；
+   *   ③ 需要时弹 1-3 屏全屏闪屏（flashies-three）；最后一步点完、离场播完才 resolve；
    *   ④ 只有「饼干、连战都没弹」时才补一条「未破前高」toast。
    *
    * ⚠️ 不跳「最佳战绩」页 —— 确认后的反馈全部留在首页。
    */
   /**
-   * ⭐⭐ 确认结果的串行展示：1-2 个全屏步骤，用户逐步点「我知道了」。
-   *    · 饼干：本把真的发了饼干（新句 / 严格超越前高）⇒ 饼干 step
-   *    · 排名：确认响应里的名次 / 人数可信 ⇒ 奖杯排名 step（未发饼干也要显示）
-   *    · 连战：今天首次参与 ⇒ 连战 step
+   * ⭐⭐ 确认结果的串行展示（flashies-three 命令式 API）：1-3 屏，页面自己控流程。
+   *    · 饼干：本把真的发了饼干（新句 / 严格超越前高）⇒ 饼干屏
+   *    · 排名：确认响应里的名次 / 人数可信 ⇒ 奖杯排名屏（未发饼干也要显示）
+   *    · 连战：今天首次参与 ⇒ 连战屏
    *    · 同时出现时按 饼干 → 排名 → 连战；都没有就直接 resolve
-   *    · 每一步可以有自己的 theme（底色 / 字色 / 背景图），**步骤之间会过渡**
-   *      （饼干浅黄 → 连战品牌蓝，或反过来只出现一步）
-   *    · 两步都只写 canvas 场景名（flame / cookie）；
-   *      绘制 + 音效 + 时长都在 flashies 的 XR 场景 里，步骤不再写动画/音效字段
-   *    · 组件只在最后一步 emit done；resolve 后控制器才回 browsing
+   *    · 每屏的配色 / 场景 / 文案仍来自 cookieFlowStep / rankFlowStep 与这里；
+   *      cursor 原样显示 `✓ i / total`，actionKey 沿用 step.key（cookie / rank / streak）
+   *    · show(view) → clicked(actionKey) 里 translate(下一屏) / hide()（最后一屏）→ done 才 resolve；
+   *      failed（参数 / 挂载失败）也收口 resolve，绝不让确认 Promise 挂住
+   *    · resolve 后控制器切 browsing，再 applyConfirmResult 落 store（原有落账顺序不变）
    *
-   * ⚠️ `confirm.callback` 不能写成函数：steps 经 WXML 传给组件时会被 JSON 序列化，
-   *    函数当场丢掉（不报错、不执行）。要按步回调就 `bind:confirm="onFlowConfirm"`，
-   *    在 handler 里按事件回传的 `key` 分发（现在这些步骤都不需要回调，所以没绑）。
+   * ⚠️ 组件常驻挂载（不 wx:if）；全屏层显隐 / canvas 卸载由组件按 open 自己管，不拦截页面点击。
    */
   showConfirmFlow(res: ClaimCookiesResponse): Promise<void> {
     const s = this.data.scratch
@@ -821,7 +841,7 @@ Page({
         content: '连续战斗，继续保持',
         /** ⭐ 连战整屏蓝底白字 */
         theme: { bg: '#4177C9', fg: '#ffffff' },
-        /** ⭐ Canvas 场景：绘制 + 火柴音效 + 时长（1060ms）都在 flashies 的 XR 场景 里 */
+        /** ⭐ 场景：flashies-three 的火焰（音效随 scene 入场时钟触发） */
         scene: 'flame',
       })
     }
@@ -829,24 +849,76 @@ Page({
     s.confirmApplied = false
     s.flowHadSteps = steps.length > 0
     if (steps.length === 0) return Promise.resolve()
-    this.setData({ flashiesShow: true, flashiesSteps: steps })
+    const flow = this.selectComponent('#flashies-flow') as unknown as FlashiesFlowHandle | null
+    if (!flow || typeof flow.show !== 'function') return Promise.resolve()
+    const views = flashiesViewsOf(steps)
+    const first = views[0]
+    if (!first) return Promise.resolve()
+    s.flowViews = views
+    s.flowIndex = 0
     return new Promise<void>((resolve) => {
       s.flowResolve?.()
       s.flowResolve = resolve
+      /** 命令式 API：页面先 show 第一屏；参数不合法 / 组件拒绝时立刻收口，不让 Promise 挂住 */
+      if (!flow.show(first)) this.finishConfirmFlow(false)
     })
   },
 
-  /** 最后一步点完：只 resolve，不在这里隐藏（等 browsing setData 后再收） */
+  /**
+   * ⭐ 闪屏里点了按钮：组件已把按钮锁成 loading，页面决定下一屏还是收尾。
+   *    · 还有下一屏 ⇒ translate(next)
+   *    · 最后一屏 ⇒ hide()（离场动画播完组件才 emit done → finishConfirmFlow）
+   */
+  onFlashiesClicked(e: WechatMiniprogram.CustomEvent): void {
+    const s = this.data.scratch
+    const key = String(((e.detail || {}) as { actionKey?: string }).actionKey || '')
+    const cur = s.flowViews[s.flowIndex]
+    if (!cur) return
+    /** 只认当前这一屏的按钮（陈旧 / 不匹配的 actionKey 不推进流程） */
+    const expected = cur.actions?.[0]?.key || ''
+    if (expected && key && key !== expected) return
+    const flow = this.selectComponent('#flashies-flow') as unknown as FlashiesFlowHandle | null
+    if (!flow) {
+      this.finishConfirmFlow(false)
+      return
+    }
+    const next = s.flowViews[s.flowIndex + 1]
+    if (!next) {
+      if (!flow.hide()) this.finishConfirmFlow(false)
+      return
+    }
+    s.flowIndex += 1
+    if (!flow.translate(next)) this.finishConfirmFlow(false)
+  },
+
+  /**
+   * flashies-three 上报 failed：
+   *   · show / translate / scene / mount → 致命：收口，别让确认 Promise 挂住；
+   *   · render（转场启动异常）→ 组件时钟仍会走完这一屏，只记日志，不提前 resolve。
+   */
+  onFlashiesFailed(e: WechatMiniprogram.CustomEvent): void {
+    const d = (e.detail || {}) as { stage?: string; error?: string }
+    console.warn('[flashies-three] failed:', d.stage || '', d.error || '')
+    if (d.stage === 'render') return
+    if (!this.data.scratch.flowResolve) return
+    this.finishConfirmFlow(false)
+  },
+
+  /** 离场播完（done）：resolve → 控制器切 browsing / 落账 */
   onFlashiesDone(): void {
     this.finishConfirmFlow(false)
   },
 
   /**
    * ⭐ 流程被中断（切后台 / 跳走 / 组件销毁）：
-   *    不能只 resolve 把 Promise 挂住；这里直接落账并隐藏，避免用户回来时
+   *    不能只 resolve 把 Promise 挂住；先收起全屏流程，再直接落账，避免用户回来时
    *    「确认了但饼干/连战没更新」。
    */
   onFlashiesInterrupt(): void {
+    const s = this.data.scratch
+    if (!s.flowResolve) return
+    const flow = this.selectComponent('#flashies-flow') as unknown as FlashiesFlowHandle | null
+    try { flow?.hide?.() } catch (e) { /* 收尾尽力而为 */ }
     this.finishConfirmFlow(true)
   },
 
@@ -855,10 +927,11 @@ Page({
     const resolve = s.flowResolve
     if (!resolve) return
     s.flowResolve = null
+    s.flowViews = []
+    s.flowIndex = 0
     if (interrupted) {
       const res = s.pendingConfirm
       s.pendingConfirm = null
-      this.setData({ flashiesShow: false })
       if (res) this.applyConfirmResult(res)
     }
     resolve()
@@ -876,7 +949,6 @@ Page({
     s.pendingConfirm = null
     const gotCookie = Number(res.claimed) > 0
     const streak = res.streak as ClaimCookiesResponse['streak'] | undefined
-    this.setData({ flashiesShow: false })
     me.applyCookieBalance(res.cookies.balance)
     if (streak) me.applyStreakView(streak)
     this.syncNav()
@@ -896,7 +968,7 @@ Page({
 
   /**
    * 连战状态对齐：只更新全局状态 / 顶栏，不再弹 toast。
-   * 连战提示已由确认后的 flashies 负责。
+   * 连战提示已由确认后的 flashies-three 负责。
    */
   async syncStreakState(): Promise<void> {
     const r = await syncStreak()
