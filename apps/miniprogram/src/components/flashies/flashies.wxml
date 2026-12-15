@@ -10,8 +10,18 @@
     <xr-asset-material asset-id="flashies-bglight-mat" effect="simple" uniforms="u_baseColorMap:flashies-bglight,u_baseColorFactor:1 1 1 0" states="alphaMode:BLEND, depthTestWrite:false, cullOn:false, blendSrcAlpha: 0, blendDstAlpha: 1" render-queue="400" />
   </xr-assets>
   <xr-node>
-    <xr-node id="flashies-cookie-root" node-id="flashies-cookie-root" visible="{{contentVisible}}">
-      <xr-gltf id="flashies-cookie-gltf" model="flashies-cookie" position="0 0.745 0" scale="0.002 0.002 0.002" cast-shadow />
+    <!-- 三维空间里预挂的所有图标：同一个圆心环上等角排开；镜头停在第 i 个正面。
+         当前 flow 最多 3 步（cookie / rank / 连战），所以 3 个槽位；旧图标不隐藏，镜头转动时仍在空间里。 -->
+    <xr-node id="flashies-icons-root" node-id="flashies-icons-root" visible="{{contentVisible}}">
+      <xr-node visible="{{iconCount > 0}}">
+        <xr-gltf id="flashies-icon-0" model="flashies-cookie" position="{{iconPos[0]}}" scale="0.002 0.002 0.002" cast-shadow />
+      </xr-node>
+      <xr-node visible="{{iconCount > 1}}">
+        <xr-gltf id="flashies-icon-1" model="flashies-cookie" position="{{iconPos[1]}}" scale="0.002 0.002 0.002" cast-shadow />
+      </xr-node>
+      <xr-node visible="{{iconCount > 2}}">
+        <xr-gltf id="flashies-icon-2" model="flashies-cookie" position="{{iconPos[2]}}" scale="0.002 0.002 0.002" cast-shadow />
+      </xr-node>
     </xr-node>
     <xr-node node-id="flashies-aim" position="0 0 0"></xr-node>
     <xr-camera id="flashies-camera" node-id="flashies-camera" position="0 0 9" target="flashies-aim" clear-color="0 0 0 0" fov="45" near="0.05" far="60"></xr-camera>

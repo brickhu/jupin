@@ -30,6 +30,15 @@
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
+  · 2026-12-16 运镜模型重做（用户拍板）：不再用统一 enter/transit/leave 弧线。所有图标（3 槽位，真实 flow 最多 3 步）
+    预挂在同一 3D 圆环（ICON_RING=1.8，HOME 距离4.2）；新增 SCENE_CINE：
+      cookie  entry(yaw -1.02°,dist4.55,y.12,fov53,380ms) / exit(yaw.98°,dist4.65,y.25,fov48,380ms)
+      flame   entry(yaw-.28°,dist4.65,y3.2,fov58,460ms) / exit(yaw.78°,dist8.4,y.75,fov54,420ms)
+      trophy  entry(yaw-.92°,dist4.55,y-1.15,fov53,440ms) / exit(yaw.62°,dist8.4,y3.05,fov49,420ms)
+    入场/离场是绕该图标本地的 pose 插值；切换是 Bézier（当前 exit 方向→下一 entry 起的切线，240ms），
+    再播下一图标自己的 enter，最后 ui-in；期间旧图标保持可见（不淡出）。aim 节点随轨迹移动，HUD 按 camera→aim 视线重新贴合。
+    实测 cookie 两步 demo：hold1 586ms；confirm→hold2 901ms（link 240 + trophy entry 440 + ui 180），退出 444ms；
+    最终 demo 已恢复单步 cookie；trophy/flame 模型资产仍未接（轨迹已配）。
   · 2026-12-15 运镜加速 + 空间感：ENTER 760→380ms、TRANSIT 780→480ms、离场 780→380ms、UI fade 220→180ms；
     入场改斜角高位俯冲（a 偏移 -0.62→0、y 2.4→0 平方收束、FOV 58→45）；转场抬高 y=1.55·sin(πe) + 横向 S 摆 + FOV 45→57→45；
     离场 y=1.9·sin(πe)+侧摆、FOV45→55；HUD 跟位升级为 3D（按 cam 全向量缩到 HUD_DIST，并按俯仰角 tilt），保证背景光层随镜头铺满。

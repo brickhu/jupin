@@ -1,23 +1,26 @@
 /**
  * flashies —— 全屏闪屏（XR-FRAME 全画，不含 HTML 叠层）。
  *
- * 一个 xr-scene 里预先挂好动画模型；调用方给 `steps` 序列（同一个 FlowStep 形状），
- * 每一步只有标题 / 文字 / 按钮文案与背景色不同。镜头负责入场 / 换场 / 离场：
- *   · 入场：相机从左上高处斜切俯冲到正面近处（FOV 58→45 收紧）；同时透明 → 背景色 A
- *   · 留在镜头前：模型自己一直绕 Y 转
- *   · 下一步：镜头抬高沿 3D 弧线 + S 摆推远再推近（中段 FOV 拉宽），旧动画 → 新动画；背景色 A → B 并行
- *   · 最后一步确认：镜头升高侧摆远离（FOV 拉宽），背景/物体/UI 回透明，再 emit done
+ * 一个 xr-scene 里把三个图标槽位预挂在同一个 3D 空间（围绕原点的圆环）：
+ *   · 每个 scene 有自己的镜头语言（SCENE_CINE）：cookie 边缘→正面、flame 空中下压→正面、trophy 左下→正面；
+ *     每套都有独立的 entry / exit 机位、时长与 FOV。
+ *   · 入场：该 scene 的 entry 起点 → HOME_POSE（定格正对图标；图标按索引绕光轴漂移为环形分布）。
+ *   · 定格：只有停稳后才淡入文字 / 按钮 / 步骤指示器；图标自己继续绕 Y 自转。
+ *   · 切换：从当前 HOME 出发，用当前 scene.exit 方向作贝塞尔控制、下一 scene.entry 起点作终点；
+ *     接着播放下一 scene 的 entry → 下一 HOME。旧图标不销毁、不隐藏，仍在空间里，镜头转走即可见它的延续。
+ *   · 最后确认：按该 scene 的 exit 机位离开（再次降 alpha），背景/UI 同步淡出。
  *
- * 标题 / 文字 / 按钮都在 XR-FRAME 里（xr-text / xr-mesh + 点击轮廓），没有 view。
- * 这是新组件 MVP：只接了 cookie 的 glTF；trophy / flame 资产仍走旧 scene3d-stage。
+ * 标题 / 文字 / 按钮 / 步骤条都在 XR-FRAME 里，没有 view。背景由 clearColor + bglight 渐变层组成。
+ * 当前 MVP 只接了 cookie glTF；trophy / flame 的模型资产仍待接，但它们各自的镜头轨迹已可运行。
  */
 import { normalizeFlowStep, type FlowStep } from '../flow-modal/flow-modal-steps'
 
-const NEAR_R = 4.2
-const FAR_R = 9
+/** 图标排在一个围绕原点的圆环上，镜头沿外圈绕行；每个定格点距自己图标仍是 4.2 世界单位 */
+const ICON_RING = 1.8
+const ICON_Y = 0.745
+const ICON_SLOTS = 3
 const ENTER_MS = 380
-const TRANSIT_MS = 480
-const LEAVE_MS = 380
+const TRANSIT_MS = 240
 const ORBIT_RAD = 1.15
 const BASE_FOV = 45
 const SPIN_RAD_PER_SEC = 1.05
@@ -25,6 +28,120 @@ const SPIN_RAD_PER_SEC = 1.05
 const UI_FADE_MS = 180
 /** HUD 放在相机前方固定距离：文本大小在推镜/换场过程中不变 */
 const HUD_DIST = 2.4
+const ICON_POSITIONS = [0, 1, 2].map((i) => {
+  const a = i * ORBIT_RAD
+  return (Math.sin(a) * ICON_RING).toFixed(4) + ' ' + ICON_Y + ' ' + (Math.cos(a) * ICON_RING).toFixed(4)
+})
+
+
+type Vec3 = [number, number, number]
+
+/** 相对某个图标 home 正面的机位：yaw 绕图标局部 y 偏航，dist 是离图标的距离，y 是相机绝对高度 */
+interface CinePose {
+  yaw: number
+  dist: number
+  y: number
+  fov: number
+}
+
+interface SceneCine {
+  entry: CinePose
+  exit: CinePose
+  enterMs: number
+  exitMs: number
+}
+
+/** 镜头定格位：沿用画面布局（图标在中线上方、文字 HUD 自动跟相机） */
+const HOME_POSE: CinePose = { yaw: 0, dist: 4.2, y: 0, fov: 45 }
+
+/**
+ * 每个图标一套独立镜头语言（绕图标本体，不是统一绕原点）：
+ *  - 饼干：从边缘近侧旋转推近到正面；最后离场时转去另一侧边缘。
+ *  - 火焰：从空中高位俯冲 + 下压，旋到正面；从另一侧拉远。
+ *  - 奖杯：从左下低位旋到正面；离场从右上高位远离。
+ * 非末屏的「离场」在 transit 阶段作为贝塞尔控制方向，终点对齐下一个图标的 entry 起点（动作首尾相接）。
+ */
+const SCENE_CINE: Record<string, SceneCine> = {
+  cookie: {
+    entry: { yaw: -1.02, dist: 4.55, y: 0.12, fov: 53 },
+    exit: { yaw: 0.98, dist: 4.65, y: 0.25, fov: 48 },
+    enterMs: 380,
+    exitMs: 380,
+  },
+  flame: {
+    entry: { yaw: -0.28, dist: 4.65, y: 3.2, fov: 58 },
+    exit: { yaw: 0.78, dist: 8.4, y: 0.75, fov: 54 },
+    enterMs: 460,
+    exitMs: 420,
+  },
+  trophy: {
+    entry: { yaw: -0.92, dist: 4.55, y: -1.15, fov: 53 },
+    exit: { yaw: 0.62, dist: 8.4, y: 3.05, fov: 49 },
+    enterMs: 440,
+    exitMs: 420,
+  },
+}
+
+function cineOf(scene: string): SceneCine {
+  return SCENE_CINE[scene] ?? SCENE_CINE.cookie!
+}
+
+/** 图标圆环上的序号 -> 世界机位（camera + aim target + fov）。yaw 以该图标正面为 0。 */
+function worldPose(i: number, pose: CinePose): { cam: Vec3; target: Vec3; fov: number } {
+  const base = i * ORBIT_RAD
+  const d = base + pose.yaw
+  const px = Math.sin(base) * ICON_RING
+  const pz = Math.cos(base) * ICON_RING
+  const ox = Math.sin(d)
+  const oz = Math.cos(d)
+  return {
+    cam: [px + ox * pose.dist, pose.y, pz + oz * pose.dist],
+    target: [px - ox * ICON_RING, 0, pz - oz * ICON_RING],
+    fov: pose.fov,
+  }
+}
+
+function lerpPose(a: CinePose, b: CinePose, t: number): CinePose {
+  return {
+    yaw: a.yaw + (b.yaw - a.yaw) * t,
+    dist: a.dist + (b.dist - a.dist) * t,
+    y: a.y + (b.y - a.y) * t,
+    fov: a.fov + (b.fov - a.fov) * t,
+  }
+}
+
+function vlerp(a: Vec3, b: Vec3, t: number): Vec3 {
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+}
+
+function vsub(a: Vec3, b: Vec3): Vec3 {
+  return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+function vadd(a: Vec3, b: Vec3): Vec3 {
+  return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+}
+
+function vmul(a: Vec3, k: number): Vec3 {
+  return [a[0] * k, a[1] * k, a[2] * k]
+}
+
+/** 三次贝塞尔：从 A 的 home 出发，控制点顺 A 的 exit 方向，按 B 的 entry 切线收进 B 的 entry 起点 */
+function bezier3(a: Vec3, b: Vec3, c: Vec3, d: Vec3, t: number): Vec3 {
+  const u = 1 - t
+  const [a0, a1, a2] = a
+  const [b0, b1, b2] = b
+  const [c0, c1, c2] = c
+  const [d0, d1, d2] = d
+  const mix = (p0: number, p1: number, p2: number, p3: number) =>
+    u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3
+  return [mix(a0, b0, c0, d0), mix(a1, b1, c1, d1), mix(a2, b2, c2, d2)]
+}
+
+function bezierNum(a: number, b: number, c: number, d: number, t: number): number {
+  const u = 1 - t
+  return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d
+}
 
 type Phase = 'idle' | 'enter' | 'ui-in' | 'hold' | 'transit' | 'leave'
 
@@ -180,6 +297,8 @@ Component({
     /** 底部按钮中心（HUD 局部坐标）；attached 时按安全区向上抬 */
     buttonY: -8.35,
     buttonVisible: false,
+    iconCount: 0,
+    iconPos: ICON_POSITIONS,
   },
 
   observers: {
@@ -188,13 +307,13 @@ Component({
         priv(this).phase = 'idle'
         priv(this).started = false
         /** HUD 不走 visible=false（XR 的 xr-text 一旦被父级藏过，重新显示时不刷新 value）；用清文本代替 */
-        this.setData({ uiAlpha: 0, buttonVisible: false, contentVisible: false, activeTitle: ' ', activeContent: ' ', confirmText: ' ' })
+        this.setData({ uiAlpha: 0, buttonVisible: false, contentVisible: false, iconCount: 0, activeTitle: ' ', activeContent: ' ', confirmText: ' ' })
         this.writeBackground([0, 0, 0, 0])
         return
       }
-      this.setData({ contentVisible: true })
       /** xr-text 的 value 对『空 → 非空』的更新不生效；在场景创建前就放进第一步的文案 */
       const initial = (this.data.steps ?? []) as FlowStep[]
+      this.setData({ contentVisible: true, iconCount: Math.min(ICON_SLOTS, initial.length) })
       if (initial.length) this.applyStepData(0)
       this.tryStart()
     },
@@ -248,16 +367,14 @@ Component({
       p.index = 0
       p.phase = 'enter'
       p.startedAt = Date.now()
-      p.angle = 0
-      p.fromAngle = 0
-      p.toAngle = 0
       p.spin = 0
       p.lastTick = Date.now()
       p.buttonBusy = false
       this.setData({ uiAlpha: 0, buttonVisible: false })
       this.setStepData(0)
-      this.setCookieOpacity(1)
-      this.writeCamera()
+      this.setIconsOpacity(1)
+      const cine = cineOf(String((steps[0] as any)?.scene || 'cookie'))
+      this.writePose(worldPose(0, cine.entry))
     },
 
     applyStepData(i: number): void {
@@ -303,20 +420,22 @@ Component({
       }
     },
 
-    /** 最后一步离场：饼干本体也随镜头淡出（透明）；下一次入场恢复不透明 */
-    setCookieOpacity(opacity: number): void {
+    /** 最后一步离场：三维里预挂的图标全部同步淡出（透明）；下一次入场恢复不透明。中间换场不淡旧图标 */
+    setIconsOpacity(opacity: number): void {
       const p = priv(this)
       const xr = (wx as any).getXrFrameSystem()
-      const gltf = p.scene?.getElementById('flashies-cookie-gltf')?.getComponent(xr.GLTF)
-      for (const mesh of gltf?.meshes ?? []) {
-        const mat = mesh.material
-        if (!mat) continue
-        try {
-          mat.alphaMode = opacity < 0.999 ? 'BLEND' : 'OPAQUE'
-          const v = mat.getVector('u_baseColorFactor')
-          v.w = opacity
-          mat.setVector('u_baseColorFactor', v)
-        } catch (e) { /* 材质尚未加载完成：没有画出来，无须处理 */ }
+      for (let i = 0; i < ICON_SLOTS; i++) {
+        const gltf = p.scene?.getElementById('flashies-icon-' + i)?.getComponent(xr.GLTF)
+        for (const mesh of gltf?.meshes ?? []) {
+          const mat = mesh.material
+          if (!mat) continue
+          try {
+            mat.alphaMode = opacity < 0.999 ? 'BLEND' : 'OPAQUE'
+            const v = mat.getVector('u_baseColorFactor')
+            v.w = opacity
+            mat.setVector('u_baseColorFactor', v)
+          } catch (e) { /* 材质尚未加载完成：没有画出来，无须处理 */ }
+        }
       }
     },
 
@@ -337,22 +456,16 @@ Component({
       } catch (e) { /* 背景材质尚未就绪时下次 writeBackground 再补 */ }
     },
 
-    writeCamera(): void {
+    /** 把一组世界机位写进 camera/aim/fov；HUD 随后按 camera→aim 的视线自动跟上 */
+    writePose(pose: { cam: Vec3; target: Vec3; fov: number }): void {
       const p = priv(this)
-      const camEl = p.scene?.getElementById('flashies-camera')
-      if (!camEl) return
+      const scene = p.scene
+      if (!scene) return
       const xr = (wx as any).getXrFrameSystem()
-      const tr = camEl.getComponent(xr.Transform)
-      const r = NEAR_R
-      tr.position.setValue(Math.sin(p.angle) * r, 0, Math.cos(p.angle) * r)
-      camEl.getComponent(xr.Camera)?.setData?.({ fov: BASE_FOV })
-    },
-
-    /** 运镜时的焦距变化：中段拉宽、落位收紧，形成 dolly-zoom 空间感 */
-    writeFov(fov: number): void {
-      const p = priv(this)
-      const cam = p.scene?.getElementById('flashies-camera')?.getComponent((wx as any).getXrFrameSystem().Camera)
-      cam?.setData?.({ fov })
+      const camEl = scene.getElementById('flashies-camera')
+      camEl?.getComponent(xr.Transform)?.position.setValue(pose.cam[0], pose.cam[1], pose.cam[2])
+      camEl?.getComponent(xr.Camera)?.setData?.({ fov: pose.fov })
+      scene.getElementById('flashies-aim')?.getComponent(xr.Transform)?.position.setValue(pose.target[0], pose.target[1], pose.target[2])
     },
 
     onConfirmTap(): void {
@@ -363,8 +476,6 @@ Component({
       const last = p.index + 1 >= steps.length
       p.phase = last ? 'leave' : 'transit'
       p.startedAt = Date.now()
-      p.fromAngle = p.angle
-      p.toAngle = p.angle + ORBIT_RAD
       /** 不再是按钮一按就瞬间消失：uiAlpha 与离场运镜同帧开始淡出，按钮仍 visible 但 phase 已挡住重复点击 */
     },
 
@@ -378,27 +489,30 @@ Component({
       const xr = (wx as any).getXrFrameSystem()
       const camEl = p.scene.getElementById('flashies-camera')
       const camTr = camEl?.getComponent(xr.Transform)
-      const cookieEl = p.scene.getElementById('flashies-cookie-root')
-      const cookieTr = cookieEl?.getComponent(xr.Transform)
-      if (cookieTr) cookieTr.rotation.y = (p.spin += dt * SPIN_RAD_PER_SEC)
+      p.spin += dt * SPIN_RAD_PER_SEC
+      for (let i = 0; i < ICON_SLOTS; i++) {
+        const iconTr = p.scene.getElementById('flashies-icon-' + i)?.getComponent(xr.Transform)
+        if (iconTr) iconTr.rotation.y = i * ORBIT_RAD + p.spin
+      }
       if (!camTr) return
 
       const steps = (this.data.steps ?? []) as FlowStep[]
       const count = steps.length
+      const sceneName = (i: number) => String((steps[i] as any)?.scene || 'cookie')
+      const bgOf = (i: number) => rgba(normalizeFlowStep(steps[i], i).theme.bg, 1)
+
       if (p.phase === 'enter') {
-        const t = Math.min(1, (now - p.startedAt) / ENTER_MS)
+        const idx = p.index
+        const cine = cineOf(sceneName(idx))
+        const t = Math.min(1, (now - p.startedAt) / (cine.enterMs || ENTER_MS))
         const e = easeInOut(t)
-        const r = FAR_R + (NEAR_R - FAR_R) * e
-        /** 从左上高处、斜角远距离俯冲切入正面；FOV 从 58 收到 45，画面有纵深感 */
-        const a = p.angle - 0.62 * (1 - e)
-        const y = 2.4 * (1 - e) * (1 - e)
-        camTr.position.setValue(Math.sin(a) * r, y, Math.cos(a) * r)
-        this.writeFov(BASE_FOV + 13 * (1 - e))
-        this.writeBackground(mixColor([0, 0, 0, 0], rgba(normalizeFlowStep(steps[0], 0).theme.bg, 1), e))
+        this.writePose(worldPose(idx, lerpPose(cine.entry, HOME_POSE, e)))
+        if (idx === 0) this.writeBackground(mixColor([0, 0, 0, 0], bgOf(0), e))
+        else this.writeBackground(bgOf(idx))
         if (t >= 1) {
+          this.writePose(worldPose(idx, HOME_POSE))
           p.phase = 'ui-in'
           p.startedAt = now
-          this.writeCamera()
           this.setData({ buttonVisible: true, uiAlpha: 0 })
         }
       } else if (p.phase === 'ui-in') {
@@ -410,43 +524,43 @@ Component({
           p.buttonBusy = false
         }
       } else if (p.phase === 'transit') {
+        const cur = p.index
+        const next = cur + 1
         const t = Math.min(1, (now - p.startedAt) / TRANSIT_MS)
         const e = easeInOut(t)
-        const arc = Math.sin(Math.PI * e)
-        const r = NEAR_R + (FAR_R - NEAR_R) * arc
-        /** 弧线拉远时抬高镜头，再带一点横向 S 摆；中段 FOV 拉宽 */
-        const a = p.fromAngle + (p.toAngle - p.fromAngle) * e + 0.22 * Math.sin(Math.PI * 2 * e)
-        const y = 1.55 * arc
-        camTr.position.setValue(Math.sin(a) * r, y, Math.cos(a) * r)
-        this.writeFov(BASE_FOV + 12 * arc)
-        const fromBg = rgba(normalizeFlowStep(steps[p.index], p.index).theme.bg, 1)
-        const toBg = rgba(normalizeFlowStep(steps[p.index + 1], p.index + 1).theme.bg, 1)
-        this.writeBackground(mixColor(fromBg, toBg, e))
-        /** 离场运镜一开始，文本/按钮/指示器就同步淡出；下一个屏幕文本等运镜结束再更新 */
+        const fromHome = worldPose(cur, HOME_POSE)
+        const fromExit = worldPose(cur, cineOf(sceneName(cur)).exit)
+        const toEntry = worldPose(next, cineOf(sceneName(next)).entry)
+        const toHome = worldPose(next, HOME_POSE)
+        /** A 的离场方向是贝塞尔起点切线；B 的入场切线收在终点；A 的 exit、B 的 entry 无缝接上 */
+        const c1cam = vadd(fromHome.cam, vmul(vsub(fromExit.cam, fromHome.cam), 0.55))
+        const c2cam = vadd(toEntry.cam, vmul(vsub(toHome.cam, toEntry.cam), 0.25))
+        const c1t = vadd(fromHome.target, vmul(vsub(fromExit.target, fromHome.target), 0.55))
+        const c2t = vadd(toEntry.target, vmul(vsub(toHome.target, toEntry.target), 0.25))
+        this.writePose({
+          cam: bezier3(fromHome.cam, c1cam, c2cam, toEntry.cam, e),
+          target: bezier3(fromHome.target, c1t, c2t, toEntry.target, e),
+          fov: bezierNum(fromHome.fov, fromExit.fov, toHome.fov, toEntry.fov, e),
+        })
+        this.writeBackground(mixColor(bgOf(cur), bgOf(next), e))
         this.setUiAlpha(1 - easeInOut(Math.min(1, (now - p.startedAt) / UI_FADE_MS)))
         if (t >= 1) {
-          p.angle = p.toAngle
-          p.index += 1
+          p.index = next
+          this.writePose(toEntry)
           this.setUiAlpha(0)
-          this.setStepData(p.index)
-          this.setData({ buttonVisible: true, uiAlpha: 0 })
-          p.phase = 'ui-in'
+          this.setStepData(next)
+          p.phase = 'enter'
           p.startedAt = now
-          p.buttonBusy = false
-          this.writeCamera()
+          this.setData({ buttonVisible: true, uiAlpha: 0 })
         }
       } else if (p.phase === 'leave') {
-        const t = Math.min(1, (now - p.startedAt) / LEAVE_MS)
+        const idx = p.index
+        const cine = cineOf(sceneName(idx))
+        const t = Math.min(1, (now - p.startedAt) / (cine.exitMs || 380))
         const e = easeInOut(t)
-        const r = NEAR_R + (FAR_R - NEAR_R) * e
-        /** 离场不是平面后退：镜头同时升高、侧摆越出画框；背景/图标/UI 同步淡出 */
-        const a = p.fromAngle + (p.toAngle - p.fromAngle) * e + 0.16 * Math.sin(Math.PI * 2 * e)
-        const y = 1.9 * Math.sin(Math.PI * e)
-        camTr.position.setValue(Math.sin(a) * r, y, Math.cos(a) * r)
-        this.writeFov(BASE_FOV + 10 * e)
-        const old = rgba(normalizeFlowStep(steps[count - 1], count - 1).theme.bg, 1)
-        this.writeBackground(mixColor(old, [0, 0, 0, 0], e))
-        this.setCookieOpacity(1 - e)
+        this.writePose(worldPose(idx, lerpPose(HOME_POSE, cine.exit, e)))
+        this.writeBackground(mixColor(bgOf(idx), [0, 0, 0, 0], e))
+        this.setIconsOpacity(1 - e)
         this.setUiAlpha(1 - easeInOut(Math.min(1, (now - p.startedAt) / UI_FADE_MS)))
         if (t >= 1) {
           p.phase = 'idle'
@@ -455,19 +569,24 @@ Component({
         }
       }
       /** HUD 跟着相机：与相机的相对距离恒为 HUD_DIST（不把 HUD 挂 camera 子节点，camera 的旋转不继承给子节点） */
+      const aimTr = p.scene.getElementById('flashies-aim')?.getComponent(xr.Transform)
       const cx = Number(camTr.position.x) || 0
       const cy = Number(camTr.position.y) || 0
       const cz = Number(camTr.position.z) || 0
-      const cr = Math.hypot(cx, cy, cz)
+      const tx = Number(aimTr?.position.x) || 0
+      const ty = Number(aimTr?.position.y) || 0
+      const tz = Number(aimTr?.position.z) || 0
+      const dx = cx - tx
+      const dy = cy - ty
+      const dz = cz - tz
+      const dist = Math.hypot(dx, dy, dz)
       const hudTr = p.scene.getElementById('flashies-hud')?.getComponent(xr.Transform)
-      if (hudTr && cr > HUD_DIST) {
-        const a = Math.atan2(cx, cz)
-        const k = (cr - HUD_DIST) / cr
-        hudTr.position.setValue(cx * k, cy * k, cz * k)
-        /** 相机升到高处时 HUD 也沿视线低头，背景光渐变才铺满整个画框 */
-        hudTr.rotation.setValue(-Math.asin(cy / cr), a, 0)
+      if (hudTr && dist > HUD_DIST) {
+        /** HUD 永远挂在 camera→aim 的视线前方 HUD_DIST 处，并反转朝回相机（含俯仰）；光渐变层/阴影才铺满视角 */
+        const k = HUD_DIST / dist
+        hudTr.position.setValue(cx - dx * k, cy - dy * k, cz - dz * k)
+        hudTr.rotation.setValue(-Math.asin(dy / dist), Math.atan2(dx, dz), 0)
       }
-      void count
     },
   },
 })
