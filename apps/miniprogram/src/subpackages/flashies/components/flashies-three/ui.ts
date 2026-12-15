@@ -42,22 +42,6 @@ import {
 
 const FONT = "-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif"
 
-function parseHex(hex) {
-  const s = String(hex || '').trim().replace('#', '')
-  const full = s.length === 3 ? s.split('').map((c) => c + c).join('') : s
-  const n = parseInt(full, 16)
-  if (!Number.isFinite(n) || full.length !== 6) return null
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
-}
-
-/** 前景色与底色按 t 混合；无法解析（如 CSS var()）时按黑色兜底 */
-function mixColor(fgHex, bgHex, t) {
-  const a = parseHex(fgHex) || [0, 0, 0]
-  const b = parseHex(bgHex) || [0, 0, 0]
-  return 'rgb(' + a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',') + ')'
-}
-
-/** 2D 文字排版：按字符折行（measureText），像素口径与原 PlaneGeometry 贴图一致 */
 function wrapLines(ctx, text, fontSize, maxWidth) {
   ctx.font = `400 ${fontSize}px ${FONT}`
   const lines = []
@@ -139,7 +123,7 @@ export function createHudUI(w, h, dpr) {
   const safeInset = Number.isFinite(safeBottom) && safeBottom > 0 ? Math.max(0, winH - safeBottom) : 0
 
   /** 一段文字的排版：centerY 是文字块中心（CSS px，原点左上）；左 / 右对齐时 x 是对齐起点 */
-  function layoutText(text, sizePx, color, maxWidthPx, centerX, centerY, align) {
+  function layoutText(text, sizePx, color, maxWidthPx, centerX, centerY, align, alpha = 1) {
     const lines = wrapLines(ctx, text, sizePx, maxWidthPx)
     const lh = Math.ceil(sizePx * 1.35)
     const height = Math.max(lh, lines.length * lh)
@@ -148,7 +132,7 @@ export function createHudUI(w, h, dpr) {
     let textAlign = 'center'
     if (align === 'left') { x = centerX - width / 2; textAlign = 'left' }
     else if (align === 'right') { x = centerX + width / 2; textAlign = 'right' }
-    return { lines, fontSize: sizePx, color, x, centerY, height, lineHeight: lh, textAlign }
+    return { lines, fontSize: sizePx, color, alpha, x, centerY, height, lineHeight: lh, textAlign }
   }
 
   function textsFor(view) {
@@ -162,12 +146,12 @@ export function createHudUI(w, h, dpr) {
     out.push(layoutText(view.cursor || ' ', STEP_SIZE * u, fg, 8.1 * u, cssW / 2 + cur.x, cssH / 2 - STEP_Y * u, cur.align))
     /** 标题：居中；字重 400（与实拍一致：标题的 bold 标志没有生成更粗字形） */
     out.push(layoutText(view.title || ' ', TITLE_SIZE * u, fg, 6.8 * u, cssW / 2, cssH / 2 - TITLE_Y * u, 'center'))
-    /** 正文：55% 前景色与底色混合 */
-    out.push(layoutText(view.desc || ' ', CONTENT_SIZE * u, mixColor(fg, bg, 0.55), 6.8 * u, cssW / 2, cssH / 2 - CONTENT_Y * u, 'center'))
-    /** tip：底行按钮中心下方 1.12u，50% 混合色；tip 传 '' 时可隐藏 */
+    /** 正文：前景色 + 55% 真实 alpha（透出当前 bg/bglight，不再预混底色） */
+    out.push(layoutText(view.desc || ' ', CONTENT_SIZE * u, fg, 6.8 * u, cssW / 2, cssH / 2 - CONTENT_Y * u, 'center', 0.55))
+    /** tip：底行按钮中心下方 1.12u，前景色 + 50% 真实 alpha；tip 传 '' 时可隐藏 */
     if (view.tip) {
       const by = BUTTON_BOTTOM_Y * u + safeInset
-      out.push(layoutText(view.tip, TIP_SIZE * u, mixColor(fg, bg, 0.5), 6.8 * u, cssW / 2, cssH / 2 - (by + TIP_OFFSET_Y * u), 'center'))
+      out.push(layoutText(view.tip, TIP_SIZE * u, fg, 6.8 * u, cssW / 2, cssH / 2 - (by + TIP_OFFSET_Y * u), 'center', 0.5))
     }
     return out
   }
@@ -279,11 +263,13 @@ export function createHudUI(w, h, dpr) {
         for (const b of textBlocks) {
           ctx.font = `400 ${b.fontSize}px ${FONT}`
           ctx.fillStyle = b.color
+          ctx.globalAlpha = b.alpha == null ? 1 : b.alpha
           ctx.textAlign = b.textAlign
           ctx.textBaseline = 'middle'
           const top = b.centerY - b.height / 2
           for (let i = 0; i < b.lines.length; i++) ctx.fillText(b.lines[i], b.x, top + b.lineHeight * (i + 0.5))
         }
+        ctx.globalAlpha = 1
 
         // 按钮胶囊 + 字：busy 时整颗（含字）0.55 透明度（烘焙进纹理，与旧贴图同口径）
         const theme = currentView.theme || {}
