@@ -42,7 +42,7 @@ describe('生词复习的饼干奖励（flashies-three 命令式）', () => {
   it('单屏 show → clicked → hide → done；earned=0 不弹；中断 / 失败也收口回生词本', () => {
     expect(TS).toContain('if (res.earned > 0) {')
     expect(TS).toContain('this.showEarnedFlashies(res.earned)')
-    expect(TS).toContain("cursor: '✓ 1 / 1'")
+    expect(TS).toContain("cursor: '第 1 步'")
     expect(TS).toContain("title: step.title")
     expect(TS).toContain("actions: [{ key: step.key || 'cookie', label: step.confirm?.text || DEFAULT_CONFIRM_TEXT }]")
     expect(TS).toContain("if (key && key !== 'cookie') return")

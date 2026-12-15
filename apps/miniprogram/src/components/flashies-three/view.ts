@@ -10,7 +10,7 @@
  *
  * view（FlashiesViewInput）：
  *   {
- *     cursor: '第 1 步',              // ⭐ 必填字符串：原样显示（如 '第 1 步' / '✓ 1 / 3'）；
+ *     cursor: '第 1 步',              // ⭐ 必填字符串：原样显示（如 '第 1 步'，不带总步数）；
  *                                     //    组件不推算「第几屏 / 共几屏」，缺 cursor 走 failed 事件
  *     title: '饼干+3',                // 可选
  *     desc: '饼干可以补充能量及连战天数', // 可选；旧字段名 content 当别名兼容
@@ -148,7 +148,7 @@ export function normalizeView(raw: unknown): NormalizeViewResult {
     return {
       ok: false,
       problem: 'cursor',
-      error: 'cursor 必填：每次 show/translate 都要传字符串（如 "第 1 步" 或 "✓ 1 / 3"）',
+      error: 'cursor 必填：每次 show/translate 都要传字符串（如 "第 1 步"，不带总步数）',
     }
   }
   const sceneRaw = text(r.scene)
@@ -184,7 +184,7 @@ export function normalizeView(raw: unknown): NormalizeViewResult {
  * ⚠️ 这是兼容层，不是新 API 的一部分：新页面只调用 show/translate/hide，不再传 steps。
  *
  * 口径对齐迁移前：
- *   · cursor 仍显示成 `✓ i / total`（旧步骤条文案）；
+ *   · cursor 只显示成 `第 N 步`（不带总步数）；
  *   · desc 取旧 content；actions 取旧 confirm.text（缺省「我知道了」），action key = step.key；
  *   · scene 缺省按槽位 cookie / trophy / flame 补齐，未知 scene 回退 cookie（与旧 normalizeScenes 一致）。
  */
@@ -199,7 +199,7 @@ export function normalizeLegacySteps(rawSteps: unknown): { views: FlashiesView[]
     const scene: FlashiesScene =
       sceneRaw === 'trophy' || sceneRaw === 'flame' ? sceneRaw : sceneRaw ? 'cookie' : fallback
     const result = normalizeView({
-      cursor: '✓ ' + (i + 1) + ' / ' + total,
+      cursor: '第 ' + (i + 1) + ' 步',
       title: step.title,
       desc: step.content,
       scene,

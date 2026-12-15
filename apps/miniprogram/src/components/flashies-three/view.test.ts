@@ -118,13 +118,13 @@ describe('flashies-three view 契约', () => {
 })
 
 describe('flashies-three 旧 steps adapter（只服务未迁移页面）', () => {
-  it('FlowStep[] → view[]：cursor 仍是 ✓ i / total，desc=content，action key=step.key / label=confirm.text', () => {
+  it('FlowStep[] → view[]：cursor 是 第 N 步（不带总步数），desc=content，action key=step.key / label=confirm.text', () => {
     const { views } = normalizeLegacySteps([
       { key: 'cookie', title: '饼干+3', content: '饼干可以补充能量', theme: { bg: '#59D4B5', fg: '#000000' }, scene: 'cookie' },
       { key: 'rank', title: '位列第3', content: '厉害，你打败了85%的读友', theme: { bg: '#8A38F5', fg: '#FFF3D8' }, scene: 'trophy', confirm: { text: '下一步' } },
       { key: 'streak', title: '连战3天', content: '连续战斗，继续保持', theme: { bg: '#4177C9', fg: '#ffffff' }, scene: 'flame' },
     ])
-    expect(views.map((v) => v.cursor)).toEqual(['✓ 1 / 3', '✓ 2 / 3', '✓ 3 / 3'])
+    expect(views.map((v) => v.cursor)).toEqual(['第 1 步', '第 2 步', '第 3 步'])
     expect(views.map((v) => v.title)).toEqual(['饼干+3', '位列第3', '连战3天'])
     expect(views.map((v) => v.desc)).toEqual(['饼干可以补充能量', '厉害，你打败了85%的读友', '连续战斗，继续保持'])
     expect(views.map((v) => v.scene)).toEqual(['cookie', 'trophy', 'flame'])

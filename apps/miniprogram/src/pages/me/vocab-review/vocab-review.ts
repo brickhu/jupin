@@ -444,14 +444,14 @@ Page({
 
   /**
    * 结算后的饼干到账全屏（flashies-three 命令式 API）：
-   *   · 视图来自共享的 cookieFlowStep（配色 / 场景 / 文案只在这一处），cursor 沿用旧步骤条 `✓ 1 / 1`；
+   *   · 视图来自共享的 cookieFlowStep（配色 / 场景 / 文案只在这一处），cursor 只给 `第 1 步`（不传总步数）；
    *   · 单屏：show → clicked（组件已锁 loading）→ hide → done → 回生词本；
    *   · 中断（切后台 / 跳走）→ hide 收层，饼干已落账，同样回生词本。
    */
   showEarnedFlashies(earned: number) {
     const step = cookieFlowStep(earned)
     const view: FlashiesViewInput = {
-      cursor: '✓ 1 / 1',
+      cursor: '第 1 步',
       title: step.title,
       desc: step.content || '',
       scene: step.scene,

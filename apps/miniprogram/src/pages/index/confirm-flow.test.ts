@@ -64,8 +64,8 @@ describe('确认结果的全屏 flashies-three 串行闪屏', () => {
     )
   })
 
-  it('⭐ FlowStep → view：cursor 原样给 `✓ i / total`，actionKey 沿用 step.key，不走 WXML 数据层', () => {
-    expect(PAGE).toContain("cursor: '✓ ' + (i + 1) + ' / ' + total")
+  it('⭐ FlowStep → view：cursor 只给 `第 N 步`（不传总步数），actionKey 沿用 step.key，不走 WXML 数据层', () => {
+    expect(PAGE).toContain("cursor: '第 ' + (i + 1) + ' 步'")
     expect(PAGE).toContain('title: step.title')
     expect(PAGE).toContain('desc: step.content ||')
     expect(PAGE).toContain('scene: step.scene')

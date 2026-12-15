@@ -30,7 +30,7 @@ function flashiesDemoViews(): FlashiesViewInput[] {
   const cookie = cookieFlowStep(3)
   return [
     {
-      cursor: '✓ 1 / 3',
+      cursor: '第 1 步',
       title: cookie.title,
       desc: cookie.content || '',
       scene: cookie.scene,
@@ -38,7 +38,7 @@ function flashiesDemoViews(): FlashiesViewInput[] {
       actions: [{ key: cookie.key || 'cookie', label: '我知道了' }],
     },
     {
-      cursor: '✓ 2 / 3',
+      cursor: '第 2 步',
       title: '位列第3',
       desc: '厉害，你打败了85%的读友',
       scene: 'trophy',
@@ -46,7 +46,7 @@ function flashiesDemoViews(): FlashiesViewInput[] {
       actions: [{ key: 'rank', label: '我知道了' }],
     },
     {
-      cursor: '✓ 3 / 3',
+      cursor: '第 3 步',
       title: '连战3天',
       desc: '连续战斗，继续保持',
       scene: 'flame',

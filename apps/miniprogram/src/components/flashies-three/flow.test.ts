@@ -473,7 +473,7 @@ describe('flashies-three 命令式流程（组件实例 + 假时钟）', () => {
     expect(named(events, 'done')).toHaveLength(1)
   })
 
-  it('旧 steps adapter：show+steps 自动三步（confirm / done 照旧），cursor 仍是 ✓ i / total', () => {
+  it('旧 steps adapter：show+steps 自动三步（confirm / done 照旧），cursor 只显示 第 N 步（不带总步数）', () => {
     const { inst, events } = makeInstance()
     inst.data.steps = [
       { key: 'cookie', title: '饼干+3', content: '饼干可以补充能量', theme: { bg: '#59D4B5', fg: '#000000' }, scene: 'cookie' },
@@ -486,7 +486,7 @@ describe('flashies-three 命令式流程（组件实例 + 假时钟）', () => {
     expect(inst.debugState().legacy).toBe(true)
     advance(700)
     expect(inst.debugState().phase).toBe('hold')
-    expect(inst._ui.hudState().view.cursor).toBe('✓ 1 / 3')
+    expect(inst._ui.hudState().view.cursor).toBe('第 1 步')
     expect(inst._ui.hudState().buttons.map((x: AnyRecord) => x.key)).toEqual(['cookie'])
 
     tap(inst, 'cookie')
@@ -496,13 +496,13 @@ describe('flashies-three 命令式流程（组件实例 + 假时钟）', () => {
     expect(inst.debugState().phase).toBe('transit')
     advance(700)
     expect(inst.debugState().phase).toBe('hold')
-    expect(inst._ui.hudState().view.cursor).toBe('✓ 2 / 3')
+    expect(inst._ui.hudState().view.cursor).toBe('第 2 步')
     expect(played).toEqual(['/assets/cookie-land.wav', '/assets/trophy.wav'])
 
     tap(inst, 'rank')
     expect(named(events, 'confirm')[1]).toEqual({ name: 'confirm', detail: { key: 'rank', index: 1, last: false } })
     advance(700)
-    expect(inst._ui.hudState().view.cursor).toBe('✓ 3 / 3')
+    expect(inst._ui.hudState().view.cursor).toBe('第 3 步')
     expect(played).toEqual(['/assets/cookie-land.wav', '/assets/trophy.wav', '/assets/match.wav'])
 
     tap(inst, 'streak')

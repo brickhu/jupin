@@ -57,13 +57,12 @@ interface FlashiesFlowHandle {
 
 /**
  * 共享的 FlowStep（cookieFlowStep / rankFlowStep / 连战步骤）→ flashies-three view：
- *   · cursor 原样给旧步骤条文案 `✓ i / total`（组件不推算总步数）；
+ *   · cursor 只给 `第 N 步`，不传总步数（组件不推算总步数）；
  *   · actionKey 沿用 step.key（cookie / rank / streak），clicked 里据此决定 translate / hide。
  */
 function flashiesViewsOf(steps: FlowStep[]): FlashiesViewInput[] {
-  const total = steps.length
   return steps.map((step, i) => ({
-    cursor: '✓ ' + (i + 1) + ' / ' + total,
+    cursor: '第 ' + (i + 1) + ' 步',
     title: step.title,
     desc: step.content || '',
     scene: step.scene,
@@ -797,7 +796,7 @@ Page({
    *    · 连战：今天首次参与 ⇒ 连战屏
    *    · 同时出现时按 饼干 → 排名 → 连战；都没有就直接 resolve
    *    · 每屏的配色 / 场景 / 文案仍来自 cookieFlowStep / rankFlowStep 与这里；
-   *      cursor 原样显示 `✓ i / total`，actionKey 沿用 step.key（cookie / rank / streak）
+   *      cursor 原样显示 `第 N 步`（不传总步数），actionKey 沿用 step.key（cookie / rank / streak）
    *    · show(view) → clicked(actionKey) 里 translate(下一屏) / hide()（最后一屏）→ done 才 resolve；
    *      failed（参数 / 挂载失败）也收口 resolve，绝不让确认 Promise 挂住
    *    · resolve 后控制器切 browsing，再 applyConfirmResult 落 store（原有落账顺序不变）
