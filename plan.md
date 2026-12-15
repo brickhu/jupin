@@ -71,6 +71,10 @@
     **火焰 self animation**：startFlameAnim 在火焰出场时把 u_emissiveFactor 归零 + u_baseColorFactor alpha=0（玻璃未亮）；420ms 内 lit=easeInOut 透明→打亮；
     hold 时按 sin 调发光（灯光闪烁）；最后 leave 时 u_emissiveFactor 随进度归零（熄灯）+ 既有 alpha 淡出。入口实测 alpha 0→.19→.98→1，
     emissive hold 采样 .08→.11 有 flicker。flame.glb 293KB（减 tessellation），主包约1744KB。
+  · 2026-12-16 火焰参考：用户给 Spline 公开页 (Bonfire - Particles)；headless Chrome 加载到 __app，getAllObjects 得 28 对象
+    （2 个 Particle Emitter、6 Capsule 木柴、4 Cylinder、Directional Light 等），页面内嵌 splinecode 22298B 已取；Spline 专属格式不能直接入 XR。
+    按页面的 particle 思路试做：flame.glb 改成 Lathe 体积火舌(3层)+胶囊木柴(总326K?)；另加 flashies-spark.png 的 xr-particle 只在 flame slot（按 iconModels）发射。
+    ⚠️ 实拍：体积版比挤出板圆润，但火舌/木柴/粒子层仍没达到参考图，xr-particle 参数可能未正确生效——此轮仍不算复刻完成，待重做。
   · 2026-12-15 运镜加速 + 空间感：ENTER 760→380ms、TRANSIT 780→480ms、离场 780→380ms、UI fade 220→180ms；
     入场改斜角高位俯冲（a 偏移 -0.62→0、y 2.4→0 平方收束、FOV 58→45）；转场抬高 y=1.55·sin(πe) + 横向 S 摆 + FOV 45→57→45；
     离场 y=1.9·sin(πe)+侧摆、FOV45→55；HUD 跟位升级为 3D（按 cam 全向量缩到 HUD_DIST，并按俯仰角 tilt），保证背景光层随镜头铺满。
