@@ -233,7 +233,7 @@ Component({
       const camTr = camEl?.getComponent(xr.Transform)
       const cookieEl = p.scene.getElementById('flashies-cookie-root')
       const cookieTr = cookieEl?.getComponent(xr.Transform)
-      if (cookieTr) cookieTr.rotation.y = (p.spin += dt * SPIN_RAD_PER_SEC * 180 / Math.PI)
+      if (cookieTr) cookieTr.rotation.y = (p.spin += dt * SPIN_RAD_PER_SEC)
       if (!camTr) return
 
       const steps = (this.data.steps ?? []) as FlowStep[]
@@ -289,7 +289,7 @@ Component({
         const a = Math.atan2(cx, cz)
         const hr = cr - HUD_DIST
         hudTr.position.setValue(Math.sin(a) * hr, 0, Math.cos(a) * hr)
-        hudTr.rotation.setValue(0, (a * 180) / Math.PI, 0)
+        hudTr.rotation.setValue(0, a, 0)
       }
       void count
     },
