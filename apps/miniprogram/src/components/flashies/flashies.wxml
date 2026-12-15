@@ -15,13 +15,13 @@
     <!-- 三维空间里预挂的所有图标：同一个圆心环上等角排开；镜头停在第 i 个正面。
          当前 flow 最多 3 步（cookie / rank / 连战），所以 3 个槽位；旧图标不隐藏，镜头转动时仍在空间里。 -->
     <xr-node id="flashies-icons-root" node-id="flashies-icons-root" visible="{{contentVisible}}">
-      <xr-node visible="{{iconCount > 0}}">
+      <xr-node visible="{{iconShown[0]}}">
         <xr-gltf id="flashies-icon-0" model="{{iconModels[0]}}" position="{{iconPos[0]}}" scale="0.002 0.002 0.002" cast-shadow />
       </xr-node>
-      <xr-node visible="{{iconCount > 1}}">
+      <xr-node visible="{{iconShown[1]}}">
         <xr-gltf id="flashies-icon-1" model="{{iconModels[1]}}" position="{{iconPos[1]}}" scale="0.002 0.002 0.002" cast-shadow />
       </xr-node>
-      <xr-node visible="{{iconCount > 2}}">
+      <xr-node visible="{{iconShown[2]}}">
         <xr-gltf id="flashies-icon-2" model="{{iconModels[2]}}" position="{{iconPos[2]}}" scale="0.002 0.002 0.002" cast-shadow />
       </xr-node>
     </xr-node>

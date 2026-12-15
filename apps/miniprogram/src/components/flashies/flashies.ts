@@ -210,6 +210,7 @@ Component({
     buttonY: -8.35,
     buttonVisible: false,
     iconCount: 0,
+    iconShown: [false, false, false] as boolean[],
     iconPos: ICON_POSITIONS,
     iconModels: ['flashies-cookie', 'flashies-cookie', 'flashies-cookie'] as string[],
   },
@@ -220,7 +221,7 @@ Component({
         priv(this).phase = 'idle'
         priv(this).started = false
         /** HUD 不走 visible=false（XR 的 xr-text 一旦被父级藏过，重新显示时不刷新 value）；用清文本代替 */
-        this.setData({ uiAlpha: 0, buttonVisible: false, contentVisible: false, iconCount: 0, activeTitle: ' ', activeContent: ' ', confirmText: ' ' })
+        this.setData({ uiAlpha: 0, buttonVisible: false, contentVisible: false, iconCount: 0, iconShown: [false, false, false], activeTitle: ' ', activeContent: ' ', confirmText: ' ' })
         this.writeBackground([0, 0, 0, 0])
         return
       }
@@ -296,6 +297,7 @@ Component({
       p.buttonBusy = false
       this.setData({ uiAlpha: 0, buttonVisible: false })
       this.setStepData(0)
+      this.setIconShown([0])
       this.setIconsOpacity(1)
       this.writePose(homeCamera(0))
     },
@@ -341,6 +343,13 @@ Component({
           mesh.material.setVector('u_baseColorFactor', xr.Vector4.createFromNumber(c[0] || 0, c[1] || 0, c[2] || 0, a))
         } catch (e) { /* asset 还没载入好时下一次 onAssetsLoaded 会补涂 */ }
       }
+    },
+
+    /** 只显示当前图标的槽位；切换期间临时显示「当前 + 下一个」，进入下一屏的入场阶段仍保留旧图标，定格前收回 */
+    setIconShown(list: number[]): void {
+      const next = [false, false, false]
+      for (const i of list) if (i >= 0 && i < ICON_SLOTS) next[i] = true
+      this.setData({ iconShown: next })
     },
 
     /** 最后一步离场：三维里预挂的图标全部同步淡出（透明）；下一次入场恢复不透明。中间换场不淡旧图标 */
@@ -401,6 +410,7 @@ Component({
       this.triggerEvent('confirm', { key: current.key, index: p.index, last })
       p.phase = last ? 'leave' : 'transit'
       p.startedAt = Date.now()
+      if (!last) this.setIconShown([p.index, p.index + 1])
       p.fromAngle = p.angle
       p.toAngle = p.angle + ORBIT_RAD
       /** 不再是按钮一按就瞬间消失：uiAlpha 与离场运镜同帧开始淡出，按钮仍 visible 但 phase 已挡住重复点击 */
@@ -439,6 +449,7 @@ Component({
         if (t >= 1) {
           p.phase = 'ui-in'
           p.startedAt = now
+          this.setIconShown([p.index])
           this.writePose(homeCamera(p.index))
           this.setData({ buttonVisible: true, uiAlpha: 0 })
         }
@@ -466,6 +477,7 @@ Component({
           p.index += 1
           this.setUiAlpha(0)
           this.setStepData(p.index)
+          this.setIconShown([p.index])
           p.phase = 'ui-in'
           p.startedAt = now
           p.buttonBusy = false

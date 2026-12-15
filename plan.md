@@ -35,6 +35,9 @@
     火焰用旧 fire.svg 外焰/内芯/高光路径生成 3D 挤出层（正反双面都有内焰、FOV 内高度约616），flame.glb 401KB；
     flashies 的 iconModels 按 steps[i].scene 映射 cookie/trophy/flame（3 个预挂槽位各自 model）。临时三步 demo 实拍 cookie→trophy→flame hold 正常（2/3、3/3 步骤条）。主包 1850KB（<2MB 限），sub107KB。
     ⚠️ 图标自己的入场/循环/离场动画（火焰点亮/闪烁/熄灭等）还没做；当前只有旋转 loop + 最终 alpha fade。
+  · 2026-12-16 实拍发现首屏右侧露出下一颗火焰（预挂图标全可见）→ 加 `iconShown[3]`：
+    首屏/定格只显示当前 icon；点确认切换时临时显示当前+下一颗；到了下一屏 `ui-in` 前立刻收回旧图标。
+    实拍 hold1 `[true,false,false]`（无火焰边角）、hold2 `[false,true,false]`；切换过程保留视觉连续性。
     flashies 补回 confirm / interrupt 事件与 pageLifetimes.hide，两页 flowVisible/flowSteps → flashiesShow/flashiesSteps；两份页面 json 注册 flashies。
     步骤纯逻辑移入 `components/flashies/flashies-steps.ts`（不再依赖 canvas-stage）；所有引用更新。
     删除 components/flow-modal、components/canvas-stage、components/scene3d-stage、pages/scene3d 子包与其 preloadRule；Three.js 三模型/three-bundle 全删；
