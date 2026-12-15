@@ -165,8 +165,8 @@ function easeInOut(t: number): number {
 }
 
 /** 和 app.wxss 的 page 正常字体一致（XR-FRAME Text 内部把 fontFamily 写死为 Arial） */
-/** 不写死具体字体名：sans-serif 会走平台默认（iOS PingFang / Android Noto），与小程序正文一致 */
-const PROJECT_FONT_FAMILY = "sans-serif"
+/** 与 app.wxss 的 page font-family 完全一致：XR Text 要手动传字体名，这里继承页面默认字体栈 */
+const PROJECT_FONT_FAMILY = "-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif"
 
 /**
  * XR-FRAME 内置 Text._updateRenderData 把字体写死成 Arial，中文会落到难看的 fallback。

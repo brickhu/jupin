@@ -45,7 +45,7 @@
       <xr-mesh id="flashies-bglight" node-id="flashies-bglight" geometry="plane" rotation="90 0 0" position="0 0 0" scale="11 1 22" material="flashies-bglight-mat" />
       <xr-mesh id="flashies-shadow" node-id="flashies-shadow" geometry="plane" rotation="90 0 0" position="0 0.5 0" scale="5.4 1 1.15" material="flashies-shadow-mat" uniforms="u_baseColorFactor:0 0 0 {{uiAlpha}}" />
       <xr-text id="flashies-step" value="{{stepLabel}}" material="ui-text-mat" position="-4.05 8.35 0" size="0.42" anchor="0 0.5" uniforms="u_baseColorFactor:{{titleColor}} {{uiAlpha}}" />
-      <!-- 单份 xr-text；标题和正文共用同一 sans-serif 字体/同一字重，避免粗体回退成另一套字形 -->
+      <!-- 单份 xr-text；标题和正文共用同一个继承自 app.wxss 的页面字体栈/同一字重，避免粗体回退成另一套字形 -->
       <xr-text id="flashies-title" value="{{activeTitle}}" material="ui-text-mat" position="0 -1.36 0" size="1.0" width="6.8" anchor="0.5 0.5" horz-align="center" uniforms="u_baseColorFactor:{{titleColor}} {{uiAlpha}}" />
       <xr-text id="flashies-content" value="{{activeContent}}" material="ui-text-mat" position="0 -2.64 0" size="0.45" width="6.8" anchor="0.5 0.5" horz-align="center" uniforms="u_baseColorFactor:{{contentColor}} {{uiAlpha}}" />
       <xr-node id="flashies-button" node-id="flashies-button" position="0 {{buttonY}} 0" cube-shape="size:6.9 1.25 0.5; center: 0 0 0" bind:touch-shape="onConfirmTap" visible="{{buttonVisible}}">
