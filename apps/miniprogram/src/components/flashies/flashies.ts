@@ -291,7 +291,11 @@ Component({
         const inset = winH > 0 ? Math.max(0, winH - safeBottom) : 0
         const fov = (45 * Math.PI) / 180
         const hudLocalHeight = (2 * HUD_DIST * Math.tan(fov / 2)) / 0.1
-        this.setData({ buttonY: -8.35 + (inset / Math.max(1, winH)) * hudLocalHeight })
+        // 真实业务页没有传 width/height（只有 ui-kit 传）；xr-frame 需要物理像素画布尺寸，否则只有 300px 窄条/不进 ready
+        const dpr = Math.max(1, Number(info?.pixelRatio) || 2)
+        const width = Number(this.data.width) || Math.round((Number(info?.windowWidth) || 375) * dpr)
+        const height = Number(this.data.height) || Math.round((Number(info?.windowHeight) || 667) * dpr)
+        this.setData({ width, height, buttonY: -8.35 + (inset / Math.max(1, winH)) * hudLocalHeight })
       } catch (e) { /* 老基础库拿不到 safeArea 时退回无安全区的定位 */ }
     },
     detached() {

@@ -121,6 +121,8 @@ Page({
     progressCells: [] as string[],
     /** 结果页：每张卡一行 */
     resultRows: [] as ReviewResultRow[],
+    flashiesW: 0,
+    flashiesH: 0,
     ...blankSession('due'),
   },
 
@@ -130,7 +132,9 @@ Page({
   session: blankSession('due'),
 
   onLoad(options?: Record<string, string | undefined>) {
-    this.setData({ navTop: navPadTop() })
+    const wi = wx.getWindowInfo?.()
+    const dpr = Math.max(1, Number(wi?.pixelRatio) || 2)
+    this.setData({ navTop: navPadTop(), flashiesW: Math.round((wi?.windowWidth || 375) * dpr), flashiesH: Math.round((wi?.windowHeight || 667) * dpr) })
     const mode = options?.mode === 'extra' ? 'extra' : 'due'
     this.session = blankSession(mode)
     this.setData({ mode })

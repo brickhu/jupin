@@ -154,6 +154,8 @@ Page({
     /** 确认结果的全屏串行弹窗 */
     flashiesShow: false,
     flashiesSteps: [] as FlowStep[],
+    flashiesW: 0,
+    flashiesH: 0,
     /** 当前分类（空 = 全部）—— 分类浮层的高亮 + 标题 */
     category: '',
     /** 当前页面级抽屉内容（用户面板 / 分类 / 单词释义 / 逐词得分共用一个外壳） */
@@ -188,7 +190,9 @@ Page({
 
   onLoad(options?: Record<string, string | undefined>) {
     const fixed = pageColors()
-    this.setData({ activeBg: fixed.bg, activeFg: fixed.fg })
+    const wi = wx.getWindowInfo?.()
+    const dpr = Math.max(1, Number(wi?.pixelRatio) || 2)
+    this.setData({ activeBg: fixed.bg, activeFg: fixed.fg, flashiesW: Math.round((wi?.windowWidth || 375) * dpr), flashiesH: Math.round((wi?.windowHeight || 667) * dpr) })
     this.data.scratch = newScratch()
     const controller = createPlayerController({
       setData: (patch: Record<string, unknown>, done?: () => void) => {

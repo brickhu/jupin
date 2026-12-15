@@ -95,7 +95,7 @@
                  bind:playvoice="onSharedInvitePlayVoice" />
 
   <!-- 确认结果的全屏 XR 闪屏（1-N 步）：flashies 用 wx:if 挂载（隐藏时卸载，避免全屏层拦截点击）；步骤形状见 components/flashies/flashies-steps.ts -->
-  <flashies wx:if="{{flashiesShow}}" id="flashies-flow" show="{{flashiesShow}}" steps="{{flashiesSteps}}"
+  <flashies wx:if="{{flashiesShow}}" id="flashies-flow" show="{{flashiesShow}}" steps="{{flashiesSteps}}" width="{{flashiesW}}" height="{{flashiesH}}"
             style="display:block;position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:300;pointer-events:{{flashiesShow ? 'auto' : 'none'}}"
             bind:done="onFlashiesDone" bind:interrupt="onFlashiesInterrupt" />
 
