@@ -188,7 +188,7 @@ function installProjectFont(): void {
         const VBuffer = template.vertexBuffer.constructor
         const IBuffer = template.indexBuffer.constructor
         const floatsPerVertex = template.vertexBuffer._byteSize / Math.max(1, template.vertexNum * 4)
-        const glyphs = Text.QueryGlyphs(this.scene, this._value, data.size >= 0.9, false, data.size, PROJECT_FONT_FAMILY)
+        const glyphs = Text.QueryGlyphs(this.scene, this._value, false, false, data.size, PROJECT_FONT_FAMILY)
         if (!glyphs || !glyphs.length) return
         this._glyphs = glyphs
         const lines: any[] = []
