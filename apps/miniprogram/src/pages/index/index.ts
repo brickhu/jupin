@@ -785,12 +785,12 @@ Page({
    */
   /**
    * ⭐⭐ 确认结果的串行展示（flashies-three 命令式 API）：1-3 屏，页面自己控流程。
+   *    · 固定顺序：排名 → 饼干 → 连战
+   *    · 排名：**每次确认必弹**（位于第一屏）；名次 / 人数有效时用服务端口径，无效时走兜底文案不编数字
    *    · 饼干：本把真的发了饼干（新句 / 严格超越前高）⇒ 饼干屏
-   *    · 排名：确认响应里的名次 / 人数可信 ⇒ 奖杯排名屏（未发饼干也要显示）
-   *    · 连战：今天首次参与 ⇒ 连战屏
-   *    · 同时出现时按 饼干 → 排名 → 连战；都没有就直接 resolve
-   *    · 每屏的配色 / 场景 / 文案仍来自 cookieFlowStep / rankFlowStep 与这里；
-   *      cursor 原样显示 `第 N 步`（不传总步数），actionKey 沿用 step.key（cookie / rank / streak）
+   *    · 连战：今天**首次**参与（前端快照 streakDone 还是 false）⇒ 连战屏
+   *    · 每屏的配色 / 场景 / 文案来自 cookieFlowStep / rankFlowStep 与这里；
+   *      cursor 原样显示 `第 N 步`（不传总步数），actionKey 沿用 step.key（rank / cookie / streak）
    *    · show(view) → clicked(actionKey) 里 translate(下一屏) / hide()（最后一屏）→ done 才 resolve；
    *      failed（参数 / 挂载失败）也收口 resolve，绝不让确认 Promise 挂住
    *    · resolve 后控制器切 browsing，再 applyConfirmResult 落 store（原有落账顺序不变）
@@ -800,14 +800,9 @@ Page({
   showConfirmFlow(res: ClaimCookiesResponse): Promise<void> {
     const s = this.data.scratch
     /**
-     * 两种奖励各自独立：
+     * 两个奖励条件各自独立（排名不受它们影响，永远先弹）：
      *   · 饼干：这一把真的发了饼干（服务端口径：新句或严格超越前高）
      *   · 连战：今天**首次**参与（前端快照 streakDone 还是 false）
-     * 四种组合都要覆盖：
-     *   1. 未破前高 + 今日首次 ⇒ 只弹连战
-     *   2. 破前高/新句 + 今日首次 ⇒ 饼干 → 连战
-     *   3. 破前高/新句 + 今日非首次 ⇒ 只弹饼干
-     *   4. 未破前高 + 今日非首次 ⇒ 不弹流程，直接回 browsing
      */
     const gotCookie = Number(res.claimed) > 0
     /**
@@ -817,16 +812,22 @@ Page({
     const streak = res.streak as ClaimCookiesResponse['streak'] | undefined
     const firstToday = !!streak && !this.data.streakDone
     const steps: FlowStep[] = []
+    /**
+     * ⭐ 新顺序（用户 2026-12-16 定）：排名 → 饼干 → 连战。
+     *    排名每次确认必弹：名次 / 人数有效时用服务端口径；无效时不编数字，走「本次挑战完成」兜底文案。
+     */
+    const rankStep = rankFlowStep(res.rank, res.participantCount) || {
+      key: 'rank',
+      title: '本次挑战完成',
+      content: '成绩已记录，继续加油！',
+      theme: { bg: '#8A38F5', fg: '#FFF3D8' },
+      scene: 'trophy',
+    }
+    steps.push(rankStep)
     if (gotCookie) {
       /** ⭐ 与生词复习结算共用同一步（配色 / 场景 / 文案只在这一处） */
       steps.push(cookieFlowStep(res.claimed))
     }
-    /**
-     * ⭐ 排名提示：接在饼干到账之后、连战之前；未破前高（没发饼干）也显示。
-     *    名次 / 人数只认确认响应里的服务端口径；无效时 helper 返回 null，不造这一步。
-     */
-    const rankStep = rankFlowStep(res.rank, res.participantCount)
-    if (rankStep) steps.push(rankStep)
     if (firstToday && streak) {
       steps.push({
         key: 'streak',
