@@ -1,16 +1,4 @@
 <view wx:if="{{open}}" style="position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:9999;overflow:hidden;opacity:{{viewOpacity}}" bindtouchstart="onCanvasTouch">
-  <!-- -- 全屏只有这一张可见 canvas：背景层（主题底色 + bglight 径向光）→ 3D 都由同一个 WebGLRenderer 画在它里面。背景不靠外层 view 的 background / image 透出 —— 真机 getContext('webgl') 默认不透明黑底（详见 backdrop.ts 文件头） -- -->
-  <canvas type="webgl" id="f3c-{{uid}}" style="position:absolute;left:0;top:0;width:100vw;height:100vh;" bindtouchstart="onCanvasTouch">
-    <!-- -- HUD = 全 cover-view 覆盖层，嵌套在 webgl canvas 内（官方同层渲染写法）；所有后代必须走 cover-view / cover-image。位置/字号/颜色由 cover-hud.ts 算成内联 style；按钮用 bindtap 直接触发 clicked -- -->
-    <cover-view wx:if="{{hud}}" style="position:absolute;left:0;top:0;width:100vw;height:100vh;" bindtouchstart="onCanvasTouch">
-      <cover-view style="{{hud.cursor.style}}">{{hud.cursor.text}}</cover-view>
-      <cover-view style="{{hud.title.style}}">{{hud.title.text}}</cover-view>
-      <cover-view style="{{hud.desc.style}}">{{hud.desc.text}}</cover-view>
-      <cover-view wx:if="{{hud.tip}}" style="{{hud.tip.style}}">{{hud.tip.text}}</cover-view>
-      <cover-view wx:for="{{hud.buttons}}" wx:key="key" style="{{item.style}}opacity:{{busy ? 0.55 : 1}};" data-key="{{item.key}}" bindtap="onHudTap" hover-class="none">
-        <cover-view style="{{item.labelStyle}}">{{item.label}}</cover-view>
-      </cover-view>
-      <cover-view wx:for="{{hud.buttons}}" wx:key="key" wx:if="{{busy && loadingKey === item.key}}" style="{{item.ringStyle}}"></cover-view>
-    </cover-view>
-  </canvas>
+  <!-- -- 全屏只有这一张可见 canvas：背景层（主题底色 + bglight 径向光）→ 3D → HUD overlay，全由同一个 WebGLRenderer 画在这一张 canvas 里。背景不再靠外层 view 的 background / image 标签透出 —— 真机 getContext('webgl') 默认不透明黑底，外层透不出来（详见 backdrop.ts 文件头） -- -->
+  <canvas type="webgl" id="f3c-{{uid}}" style="position:absolute;left:0;top:0;width:100vw;height:100vh;" bindtouchstart="onCanvasTouch"></canvas>
 </view>

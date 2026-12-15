@@ -40,7 +40,6 @@
 import { playSound } from '../../../../lib/audio/play'
 import { createSharedThreeStage } from './shared-stage'
 import { createHudUI } from './ui'
-import { buildCoverHud } from './cover-hud'
 import { createSceneSoundTimeline } from './sounds'
 import { normalizeView } from './view'
 import { F3_ENTER_MS, F3_UI_FADE_MS, F3_TRANSIT_MS, F3_LEAVE_MS } from './timeline'
@@ -121,8 +120,6 @@ Component({
     desc: '',
     busy: false,
     loadingKey: '',
-    /** cover-view HUD 数据（cover-hud.ts 生成；WXML 绑定）；null 时整层不渲染 */
-    hud: null,
   },
   lifetimes: {
     created() {
@@ -335,7 +332,6 @@ Component({
         viewOpacity: this._glAlpha === false ? 0 : 1,
         busy: false,
         loadingKey: '',
-        hud: null,
       }, () => {
         if (!this._alive || !this._isOpen()) return
         /** 只查 #f3c：3D 舞台 + HUD overlay 共用这一张 canvas / 一台 renderer */
@@ -353,7 +349,7 @@ Component({
       this._loadingKey = null
       this._done = false
       this._closeRuntime()
-      this.setData({ open: false, busy: false, loadingKey: '', hud: null }, () => {
+      this.setData({ open: false, busy: false, loadingKey: '' }, () => {
         if (typeof cb === 'function') setTimeout(cb, 30)
       })
     },
@@ -506,12 +502,12 @@ Component({
             if (!this._stage) return
             let renderErr = null
             /** 同一台 renderer：先 3D，再 clearDepth + 正交 HUD overlay（ui.overlay） */
-            try { this._stage.renderAt(now, null) } catch (e) { renderErr = e }
+            try { this._stage.renderAt(now, this._ui ? this._ui.overlay : null) } catch (e) { renderErr = e }
             /** 渲染成功即清零：只把「连续」异常当致命（偶发一帧异常不累计） */
             if (renderErr) this._noteRenderError(renderErr)
             else if (this._renderErrors) this._renderErrors = 0
           }, 16)
-          try { stage.renderAt(startAt, null) } catch (e) { this._noteRenderError(e) }
+          try { stage.renderAt(startAt, this._ui ? this._ui.overlay : null) } catch (e) { this._noteRenderError(e) }
         } catch (e) {
           try { this._stage?.dispose?.() } catch (e2) { /* ignore */ }
           this._stage = null
@@ -540,7 +536,6 @@ Component({
           this._phaseStart = now
           this._uiAlpha = 0
           this._ui?.setOpacity(0)
-          this.setData({ hud: buildCoverHud(this._view, this._width, this._height) })
           this.setBgCss(this._view.theme.bg || '#59D4B5', 1)
           try { this._stage?.settle?.('ui-in', now) } catch (e2) { /* ignore */ }
         }
@@ -581,7 +576,6 @@ Component({
             bgLightOpacity: 1,
             busy: false,
             loadingKey: '',
-            hud: buildCoverHud(next, this._width, this._height),
           })
           try { this._stage?.settle?.('ui-in', now) } catch (e2) { /* ignore */ }
           this._ui?.setView(next, this._width, this._height)
@@ -625,7 +619,6 @@ Component({
       this._phaseStart = now
       this.setData({ busy: false, loadingKey: '' })
       this._ui?.setBusy(false, null)
-      this.setData({ hud: null })
       try {
         const startAt = this._stage ? this._stage.translate(next) : now
         this._phaseStart = startAt > 0 ? startAt : now
@@ -645,7 +638,7 @@ Component({
       this._loadingKey = null
       this._phase = 'leave'
       this._phaseStart = at
-      this.setData({ busy: false, loadingKey: '', hud: null })
+      this.setData({ busy: false, loadingKey: '' })
       this._ui?.setBusy(false, null)
       try {
         const startAt = this._stage ? this._stage.hide() : at
@@ -664,18 +657,12 @@ Component({
       this._busy = false
       this._loadingKey = null
       this._closeRuntime()
-      this.setData({ open: false, busy: false, loadingKey: '', hud: null })
+      this.setData({ open: false, busy: false, loadingKey: '' })
       try { this.triggerEvent('done') } catch (e) { /* ignore */ }
     },
 
     // ───────────────────────────── 触摸 / 点击 ─────────────────────────────
 
-    /** cover-view HUD 按钮点击：data-key 直接走同一个 _handleAction（busy 锁、loading、clicked 事件都复用） */
-    onHudTap(e) {
-      if (!this._alive || !this._isOpen() || this._phase !== 'hold' || this._busy) return
-      const key = String(((e && e.currentTarget && e.currentTarget.dataset) || {}).key || '')
-      if (key) this._handleAction(key)
-    },
     onCanvasTouch(e) {
       if (!this._alive || !this._isOpen() || this._phase !== 'hold' || this._busy || !this._ui) return
       const t = (e && e.touches && e.touches[0]) || (e && e.changedTouches && e.changedTouches[0])

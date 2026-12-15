@@ -1,5 +1,0 @@
-/* cover-view HUD 的结构性样式；具体字号 / 位置 / 颜色都在 cover-hud.ts 算成内联 style。 */
-@keyframes f3CoverSpin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
