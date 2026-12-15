@@ -5,8 +5,9 @@
  * 结构：
  *   · #f3c 全屏 WebGL canvas（100vw×100vh）：shared-stage.ts 里一个 Scene 放三个槽位的模型 root，
  *     一台 PerspectiveCamera 沿 timeline.ts 的 F3 机位规则做 enter / ui-in / hold / transit / leave 运镜；
- *     不再用方块画布 + CSS transform/scale 近似转场。3D canvas 保持透明，主题底色由外层 view 提供并逐帧 tween
- *     （微信 canvas 叠放顺序见 shared-stage 文件头的平台陷阱）。
+ *     不再用方块画布 + CSS transform/scale 近似转场。3D canvas 保持透明，主题底色由外层 view 提供并逐帧 tween；
+ *     XR 同款整屏 bglight 径向浅色光层（flashies-bglight.png）是外层 view 里的一张普通 <image>，垫在两张原生
+ *     canvas 下面、opacity 跟底色 alpha 同步（微信 canvas 叠放顺序见 shared-stage 文件头的平台陷阱）。
  *   · #f3ui 全屏透明 HUD canvas：ui.ts 的 CanvasTexture 标题 / 正文 / 按钮 / 步骤条，点击命中仍走 hit()。
  *   · 本文件是流程状态机与时钟：阶段切换时把 (index, phase, startMs) 交给 shared stage，
  *     每帧用同一个 Date.now() 调 renderAt；UI 的淡入淡出也由这里按阶段驱动。
@@ -53,7 +54,7 @@ function easeInOut(t) { return t * t * (3 - 2 * t) }
 
 Component({
   properties: { show: { type: Boolean, value: false }, steps: { type: Array, value: [] }, width: { type: Number, value: 0 }, height: { type: Number, value: 0 } },
-  data: { uid: '', index: 0, total: 0, activeTitle: '', activeContent: '', confirmText: '', bg: '#59D4B5', fg: '#000', uiOpacity: 1, top: 48 },
+  data: { uid: '', index: 0, total: 0, activeTitle: '', activeContent: '', confirmText: '', bg: '#59D4B5', bgLightOpacity: 0, fg: '#000', uiOpacity: 1, top: 48 },
   lifetimes: {
     created() { this.setData({ uid: 'x' + ++uidSeq }); this._alive = true },
     attached() {
@@ -86,11 +87,18 @@ Component({
       if (!this._stage) return
       this._stage.setStep(i, phase, start)
     },
-    /** 底色由外层 view 的 background 画在两张透明 canvas 下面（见 shared-stage 的层级陷阱注释）；相同颜色不重复 setData */
-    setBgCss(css) {
-      if (css === this._bgCss) return
+    /**
+     * 底色由外层 view 的 background 画在两张透明 canvas 下面（见 shared-stage 的层级陷阱注释）；
+     * `light` 是 XR 同款整屏 bglight 光层的 opacity —— 与底色 alpha 同步（enter 透明→1、transit 保持 1、leave 1→透明），
+     * 对应 XR `writeBackground` 里把 clearColor 的 alpha 同时写进 bglight 材质的 u_baseColorFactor.a。
+     * 两个值都没变就不 setData。
+     */
+    setBgCss(css, light) {
+      const la = Math.round(Math.min(1, Math.max(0, light == null ? 1 : light)) * 1000) / 1000
+      if (css === this._bgCss && la === this._bgLight) return
       this._bgCss = css
-      this.setData({ bg: css })
+      this._bgLight = la
+      this.setData({ bg: css, bgLightOpacity: la })
     },
     startFlow() {
       if (!this._alive || !this.data.show || !this._width || this._phase) return
@@ -109,8 +117,10 @@ Component({
       const bgHex = v.theme.bg || '#59D4B5'
       // enter 从透明淡入主题色；其余阶段直接是完整主题色（transit 的颜色由 tickPhase 逐帧 tween）
       const bgCss = (phase || 'hold') === 'enter' ? cssRgb(parseHexRgb(bgHex) || FALLBACK_RGB, 0) : bgHex
+      const bgLight = (phase || 'hold') === 'enter' ? 0 : 1
       this._bgCss = bgCss
-      this.setData({ index: i, activeTitle: v.title, activeContent: v.content, confirmText: v.confirmText || '我知道了', bg: bgCss, fg: v.theme.fg || '#000' })
+      this._bgLight = bgLight
+      this.setData({ index: i, activeTitle: v.title, activeContent: v.content, confirmText: v.confirmText || '我知道了', bg: bgCss, bgLightOpacity: bgLight, fg: v.theme.fg || '#000' })
       this._phase = phase || 'hold'; this._phaseStart = start || Date.now()
       if (this._stage) this.syncStage(i, this._phase, this._phaseStart)
       else setTimeout(() => this.mountScene(), 0)
@@ -206,11 +216,11 @@ Component({
       const elapsed = now - this._phaseStart
       if (this._phase === 'enter') {
         const e = easeInOut(Math.min(1, elapsed / ENTER_MS))
-        this.setBgCss(cssRgb(parseHexRgb(this.bgOf(this.data.index)) || FALLBACK_RGB, e))
+        this.setBgCss(cssRgb(parseHexRgb(this.bgOf(this.data.index)) || FALLBACK_RGB, e), e)
         if (elapsed >= ENTER_MS) {
           this._phase = 'ui-in'; this._phaseStart = now
           this._ui?.setOpacity(0)
-          this.setBgCss(this.bgOf(this.data.index) || '#59D4B5')
+          this.setBgCss(this.bgOf(this.data.index) || '#59D4B5', 1)
           this.syncStage(this.data.index, 'ui-in', now)
         }
       } else if (this._phase === 'ui-in') {
@@ -222,12 +232,12 @@ Component({
       } else if (this._phase === 'transit') {
         const e = Math.min(1, elapsed / TRANSIT_MS)
         const i = this.data.index
-        this.setBgCss(mixCss(this.bgOf(i), this.bgOf(i + 1), easeInOut(e)))
+        this.setBgCss(mixCss(this.bgOf(i), this.bgOf(i + 1), easeInOut(e)), 1)
         this._ui?.setOpacity(Math.max(0, 1 - elapsed / UI_FADE_MS))
         if (e >= 1) { const next = this.data.index + 1; this.showStep(next, 'ui-in', now) }
       } else if (this._phase === 'leave') {
         const e = Math.min(1, elapsed / LEAVE_MS)
-        this.setBgCss(cssRgb(parseHexRgb(this.bgOf(this.data.index)) || FALLBACK_RGB, 1 - easeInOut(e)))
+        this.setBgCss(cssRgb(parseHexRgb(this.bgOf(this.data.index)) || FALLBACK_RGB, 1 - easeInOut(e)), 1 - easeInOut(e))
         this._ui?.setOpacity(Math.max(0, 1 - elapsed / UI_FADE_MS))
         if (e >= 1 && !this._done) { this._done = true; this.triggerEvent('done') }
       }
