@@ -39,8 +39,9 @@
         </xr-node>
       </xr-node>
     </xr-node>
-    <xr-node visible="{{iconShown[2] && iconModels[2] === 'flashies-flame'}}">
-      <xr-mesh id="flashies-ground" geometry="plane" rotation="0 0 0" position="1.8 0.238 -11" scale="1.15 1 1.0" material="flashies-ground-mat" uniforms="u_baseColorFactor:0.25 0.47 0.79 0" receive-shadow />
+    <xr-node visible="{{contentVisible}}">
+      <!-- 一张贯穿三个图标 X/Z 位置的公共水平面：y 固定，shadow-only 透明接收投影 -->
+      <xr-mesh id="flashies-ground" geometry="plane" rotation="0 0 0" position="0.9 0.238 -5.5" scale="4.2 1 18" material="flashies-ground-mat" uniforms="u_baseColorFactor:0.25 0.47 0.79 0" receive-shadow />
     </xr-node>
     <xr-node id="flashies-aim" node-id="flashies-aim" position="0 0 0"></xr-node>
     <xr-camera id="flashies-camera" node-id="flashies-camera" position="0 0 9" target="flashies-aim" clear-color="0 0 0 0" fov="45" near="0.05" far="60" post-process="fxaa"></xr-camera>
