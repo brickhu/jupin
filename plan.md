@@ -45,7 +45,7 @@
     删除 components/flow-modal、components/canvas-stage、components/scene3d-stage、pages/scene3d 子包与其 preloadRule；Three.js 三模型/three-bundle 全删；
     cookie.glb + flashies 的 pill/shadow/bglight 资源移到 components/flashies/assets；ui-kit 删掉旧 flow-modal + Canvas/3D 静态预览示范，只留 flashies 试用。
     测试从764→688（旧模块测试随文件删除），全部通过；typecheck/build/check:docs 通过。trophy/flame 的 XR 模型与图标自带动画仍为后续细节。
-  · 2026-12-16 最新纵深序列布局（用户拍板）：ICON_CENTERS = (0,.745,0) → (0,.745,-5.5) → (0,.745,-11.0)，
+  · 2026-12-16 最新纵深序列布局（用户拍板）：ICON_CENTERS = (0,.745,0) → (0.9,.95,-5.5) → (1.8,.65,-11.0)（纵深为主 + X/Y 错位），
     X/Y/Z 都在递增/起伏/变深；每个图标 home = 前方4.2（target 同步取 center-(0,.745,0)，否则 Y 高的奖杯会被上裁、阴影脱节）；
     通用相机：开场 air=home+(-6.2,+2.4,+2.8) → home0 二次贝塞尔（ctrl=mid+(1.5,.8,0)，380ms）；
     切换 home_i→home_{i+1} 二次贝塞尔（ctrl=mid+(.9,.5,0)，纵深推进带弧线，360ms，target 同步 lerp）；
@@ -57,6 +57,8 @@
     用户再明确「第一个最前，第二个更远，镜头侧视角从近到远」→ 改成纯 Z 纵队（X/Y 相同，Z=0/-5.5/-11）；
     机位在右前侧约34°（HOME_SIDE_X=2.3、HOME_FRONT_Z=3.4），每屏同一构图；相机 Z 3.4→-2.1→-7.6 沿队列从近到远推进，
     X 保持2.3 + 贝塞尔弧线小摆（ctrl=mid+(.9,.5,0)）；实拍第二屏相机 (2.3,0,-2.1)，title/步骤正常，画面无裁切。
+    用户再问「从近到远错位站立」→ 恢复 X/Y 错位但保留强 Z 步距：第2站 (0.9,.95,-5.5)、第3站 (1.8,.65,-11)；
+    相机 home 仍是图标 + (2.3, -ICON_Y, 3.4)（右前侧34°侧视）；实拍第二屏 cam (3.2,0.2,-2.1)，title「位列第3」正常。
   · 2026-12-15 运镜加速 + 空间感：ENTER 760→380ms、TRANSIT 780→480ms、离场 780→380ms、UI fade 220→180ms；
     入场改斜角高位俯冲（a 偏移 -0.62→0、y 2.4→0 平方收束、FOV 58→45）；转场抬高 y=1.55·sin(πe) + 横向 S 摆 + FOV 45→57→45；
     离场 y=1.9·sin(πe)+侧摆、FOV45→55；HUD 跟位升级为 3D（按 cam 全向量缩到 HUD_DIST，并按俯仰角 tilt），保证背景光层随镜头铺满。
