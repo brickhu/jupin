@@ -45,13 +45,15 @@
     删除 components/flow-modal、components/canvas-stage、components/scene3d-stage、pages/scene3d 子包与其 preloadRule；Three.js 三模型/three-bundle 全删；
     cookie.glb + flashies 的 pill/shadow/bglight 资源移到 components/flashies/assets；ui-kit 删掉旧 flow-modal + Canvas/3D 静态预览示范，只留 flashies 试用。
     测试从764→688（旧模块测试随文件删除），全部通过；typecheck/build/check:docs 通过。trophy/flame 的 XR 模型与图标自带动画仍为后续细节。
-  · 2026-12-16 最新纵深序列布局（用户拍板）：ICON_CENTERS = (0,.745,0) → (1.25,.95,-3.8) → (2.4,.65,-7.4)，
+  · 2026-12-16 最新纵深序列布局（用户拍板）：ICON_CENTERS = (0,.745,0) → (0.9,.95,-5.5) → (1.8,.65,-11.0)，
     X/Y/Z 都在递增/起伏/变深；每个图标 home = 前方4.2（target 同步取 center-(0,.745,0)，否则 Y 高的奖杯会被上裁、阴影脱节）；
     通用相机：开场 air=home+(-6.2,+2.4,+2.8) → home0 二次贝塞尔（ctrl=mid+(1.5,.8,0)，380ms）；
     切换 home_i→home_{i+1} 二次贝塞尔（ctrl=mid+(.9,.5,0)，纵深推进带弧线，360ms，target 同步 lerp）；
     收尾 home→target+(7.2,3.2,8.2)（ctrl=mid+(1.1,.8,0)，420ms）；全程 FOV=45，不缩放背景；图标只 alpha 淡出；
     UI fade 180ms；iconShown 首屏/定格只当前，切换临时当前+下一颗，到 ui-in 前收回旧图标。iconModel 按 scene 映射。
     实拍三步：hold1 cookie、hold2 奖杯、hold3 火焰全部水平居中；第二屏 targetY 修复后构图正常。图标自身入场/循环/离场动画仍未做（后续细节）。
+    用户反馈「没有Z轴推进」后又把纵深拉大：Z=0/-5.5/-11，相机 Z=4.2→-1.3→-6.8（每步推进5.5，X只移.9），
+    实测 transit 采样 z 4.2→3.88→0.93→-1.29→hold -1.3，单调向前；X/Y 只做小幅弧线（贝塞尔控制点 mid+(.9,.5,0)）。
   · 2026-12-15 运镜加速 + 空间感：ENTER 760→380ms、TRANSIT 780→480ms、离场 780→380ms、UI fade 220→180ms；
     入场改斜角高位俯冲（a 偏移 -0.62→0、y 2.4→0 平方收束、FOV 58→45）；转场抬高 y=1.55·sin(πe) + 横向 S 摆 + FOV 45→57→45；
     离场 y=1.9·sin(πe)+侧摆、FOV45→55；HUD 跟位升级为 3D（按 cam 全向量缩到 HUD_DIST，并按俯仰角 tilt），保证背景光层随镜头铺满。
