@@ -2,8 +2,8 @@
  * flashies —— 全屏闪屏（XR-FRAME 全画，不含 HTML 叠层）。
  *
  * 预挂的 3 个图标槽位在同一个 3D 空间的纵深序列上（X 向右、Y 起伏、Z 越来越深）：
- *   ICON_CENTERS = [(0,.745,0), (0.9,.95,-5.5), (1.8,.65,-11.0)]。
- *   · 相机只有一套通用语言，与 scene 无关：
+ *   ICON_CENTERS = [(0,.745,0), (0,.745,-5.5), (0,.745,-11)]（纯纵深队列；相机在右前侧约34°）。
+ *   · 相机只有一套通用语言，与 scene 无关（右前侧视角，约34°）：
  *     开场从空中高位旋转推近到第一个图标正面；切换沿纵深继续推进（带一点横向弧线）到下一图标正面；
  *     最后从另一侧高位远离这个 3D 空间。
  *   · 只有定格后文字/按钮/步骤指示器才淡入；点确认后 UI 随离场运镜同步淡出。
@@ -17,9 +17,12 @@ const ICON_Y = 0.745
 const ICON_SLOTS = 3
 const ICON_CENTERS: Vec3[] = [
   [0, ICON_Y, 0],
-  [0.9, 0.95, -5.5],
-  [1.8, 0.65, -11.0],
+  [0, ICON_Y, -5.5],
+  [0, ICON_Y, -11.0],
 ]
+/** 镜头在队列的右前侧（侧视角，约34°）看图标；每个 home 的构图一致，相机沿 Z 从近到远推进 */
+const HOME_SIDE_X = 2.3
+const HOME_FRONT_Z = 3.4
 const ENTER_MS = 380
 const TRANSIT_MS = 360
 const LEAVE_MS = 420
@@ -43,7 +46,7 @@ interface CameraPose {
 /** 第 i 个图标的定格正面机位：相机在它正前方 4.2（同样保持 icon 在画面上方 5%/45% 的构图） */
 function homeCamera(i: number): CameraPose {
   const p = ICON_CENTERS[i] ?? ICON_CENTERS[0]!
-  return { cam: [p[0], p[1] - ICON_Y, p[2] + 4.2], target: [p[0], p[1] - ICON_Y, p[2]], fov: BASE_FOV }
+  return { cam: [p[0] + HOME_SIDE_X, p[1] - ICON_Y, p[2] + HOME_FRONT_Z], target: [p[0], p[1] - ICON_Y, p[2]], fov: BASE_FOV }
 }
 
 function vlerpVec(a: Vec3, b: Vec3, t: number): Vec3 {
