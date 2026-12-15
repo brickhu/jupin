@@ -9,7 +9,7 @@
     <xr-asset-load type="texture" asset-id="flashies-bglight" src="/components/flashies/assets/flashies-bglight.png" />
     <xr-asset-load type="texture" asset-id="flashies-spark" src="/components/flashies/assets/flashies-spark.png" />
     <xr-asset-material asset-id="ui-text-mat" effect="simple" states="alphaMode:BLEND" />
-    <xr-asset-material asset-id="flashies-ground-mat" effect="simple" uniforms="u_baseColorMap:flashies-shadow,u_baseColorFactor:0.06 0.12 0.24 0.42" states="alphaMode:BLEND, depthWrite:false, cullOn:false" render-queue="10" />
+    <xr-asset-material asset-id="flashies-ground-mat" effect="flashies-shadow-catcher" />
     <xr-asset-material asset-id="flashies-shadow-mat" effect="simple" uniforms="u_baseColorMap:flashies-shadow" states="alphaMode:BLEND, depthTestWrite:false" render-queue="500" />
     <xr-asset-material asset-id="flashies-bglight-mat" effect="simple" uniforms="u_baseColorMap:flashies-bglight,u_baseColorFactor:1 1 1 0" states="alphaMode:BLEND, depthTestWrite:false, cullOn:false, blendSrcAlpha: 0, blendDstAlpha: 1" render-queue="400" />
   </xr-assets>
@@ -41,7 +41,7 @@
     </xr-node>
     <xr-node visible="{{contentVisible}}">
       <!-- 一张贯穿三个图标 X/Z 位置的公共水平面：y 固定，shadow-only 透明接收投影 -->
-      <xr-mesh id="flashies-ground" geometry="plane" rotation="0 0 0" position="0.9 0.238 -5.5" scale="5.2 1 20" material="flashies-ground-mat" />
+      <xr-mesh id="flashies-ground" geometry="plane" rotation="0 0 0" position="0.9 0.238 -5.5" scale="4.2 1 18" material="flashies-ground-mat" receive-shadow />
     </xr-node>
     <xr-node id="flashies-aim" node-id="flashies-aim" position="0 0 0"></xr-node>
     <xr-camera id="flashies-camera" node-id="flashies-camera" position="0 0 9" target="flashies-aim" clear-color="0 0 0 0" fov="45" near="0.05" far="60" post-process="fxaa"></xr-camera>
