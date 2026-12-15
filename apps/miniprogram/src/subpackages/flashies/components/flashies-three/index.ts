@@ -120,6 +120,8 @@ Component({
     desc: '',
     busy: false,
     loadingKey: '',
+    /** ui-kit 实验：cover-view 覆盖探针（所有节点 cover-view，嵌套在 canvas 内） */
+    coverTest: false,
   },
   lifetimes: {
     created() {
@@ -187,13 +189,15 @@ Component({
      * 若当前已在显示：先完全关掉（销毁 canvas 节点）再重新入场，保证是新一次流程。
      * @returns boolean 是否受理
      */
-    show(view) {
+    show(view, opts) {
       const parsed = normalizeView(view)
       if (!parsed.ok) {
         this._emitFailed(parsed.problem === 'scene' ? 'scene' : 'show', parsed.error)
         return false
       }
       if (!this._alive) return false
+      const coverTest = !!(opts && opts.coverTest)
+      this.setData({ coverTest })
       this._pendingView = null
       this._pendingHide = false
       const active = this._phase !== 'idle' || !!this.data.open
@@ -349,7 +353,7 @@ Component({
       this._loadingKey = null
       this._done = false
       this._closeRuntime()
-      this.setData({ open: false, busy: false, loadingKey: '' }, () => {
+      this.setData({ open: false, busy: false, loadingKey: '', coverTest: false }, () => {
         if (typeof cb === 'function') setTimeout(cb, 30)
       })
     },

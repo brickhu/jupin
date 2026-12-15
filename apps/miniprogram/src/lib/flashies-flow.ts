@@ -21,7 +21,7 @@ import type { FlashiesViewInput } from '../subpackages/flashies/components/flash
 
 /** flashies-three 的命令面（真实组件实例上都有） */
 export interface FlashiesFlowHandle {
-  show(view: FlashiesViewInput): boolean
+  show(view: FlashiesViewInput, opts?: { coverTest?: boolean }): boolean
   translate(view: FlashiesViewInput): boolean
   hide(): boolean
 }

@@ -194,6 +194,20 @@ Page({
       }
     })
   },
+  /** cover-view HUD 真机实验入口：同一组件，只多传 { coverTest:true }；DevTools 可能看不到覆盖层（已知限制） */
+  onOpenCoverHudExperiment() {
+    try { wx.pageScrollTo({ scrollTop: 0, duration: 0 }) } catch (e) { /* ignore */ }
+    this.flashiesViews = flashiesDemoViews()
+    this.flashiesIndex = 0
+    const views = this.flashiesViews
+    void waitForFlashies(this, { selector: '#flashies-demo' }).then((flow) => {
+      if (!flow || this.flashiesViews !== views) return
+      const first = views[0]
+      if (!first) return
+      try { flow.show(first, { coverTest: true }) } catch (e) { console.warn('[flashies-three cover experiment] show 异常:', e) }
+    })
+  },
+
   onFlashiesClicked(e: WechatMiniprogram.CustomEvent) {
     const flow = this.selectComponent('#flashies-demo') as unknown as FlashiesFlowHandle | null
     if (!flow) return
