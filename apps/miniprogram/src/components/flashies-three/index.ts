@@ -102,6 +102,8 @@ Component({
     },
     startFlow() {
       if (!this._alive || !this.data.show || !this._width || this._phase) return
+      // ui-kit 的打开按钮在页面底部；直接用当前滚动位置挂全屏 canvas 会得到整屏空白，先归零再启动
+      try { wx.pageScrollTo({ scrollTop: 0, duration: 0 }) } catch (e) { /* ignore */ }
       const steps = this.data.steps || []
       if (!steps.length) return
       this._done = false
