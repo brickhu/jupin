@@ -786,7 +786,7 @@ Page({
   /**
    * ⭐⭐ 确认结果的串行展示（flashies-three 命令式 API）：1-3 屏，页面自己控流程。
    *    · 固定顺序：排名 → 饼干 → 连战
-   *    · 排名：**每次确认必弹**（位于第一屏）；名次 / 人数有效时用服务端口径，无效时走兜底文案不编数字
+   *    · 排名：**位于第一屏、每次确认必弹**；名次 / 人数来自确认后实时拉取的用户最佳战绩排名
    *    · 饼干：本把真的发了饼干（新句 / 严格超越前高）⇒ 饼干屏
    *    · 连战：今天**首次**参与（前端快照 streakDone 还是 false）⇒ 连战屏
    *    · 每屏的配色 / 场景 / 文案来自 cookieFlowStep / rankFlowStep 与这里；
@@ -814,16 +814,11 @@ Page({
     const steps: FlowStep[] = []
     /**
      * ⭐ 新顺序（用户 2026-12-16 定）：排名 → 饼干 → 连战。
-     *    排名每次确认必弹：名次 / 人数有效时用服务端口径；无效时不编数字，走「本次挑战完成」兜底文案。
+     *    排名固定第一屏、每次确认必弹；rank / participantCount 由 controller 在确认后
+     *    重新拉取的实时参与记录（用户最佳战绩的当前名次）带来；无效时不编造文案，不建这一步。
      */
-    const rankStep = rankFlowStep(res.rank, res.participantCount) || {
-      key: 'rank',
-      title: '本次挑战完成',
-      content: '成绩已记录，继续加油！',
-      theme: { bg: '#8A38F5', fg: '#FFF3D8' },
-      scene: 'trophy',
-    }
-    steps.push(rankStep)
+    const rankStep = rankFlowStep(res.rank, res.participantCount)
+    if (rankStep) steps.push(rankStep)
     if (gotCookie) {
       /** ⭐ 与生词复习结算共用同一步（配色 / 场景 / 文案只在这一处） */
       steps.push(cookieFlowStep(res.claimed))

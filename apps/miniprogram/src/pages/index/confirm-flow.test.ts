@@ -42,10 +42,10 @@ describe('确认结果的全屏 flashies-three 串行闪屏', () => {
     expect(PAGE_WXML).not.toMatch(/<flashies\s/)
   })
 
-  it('⭐ 固定顺序：排名 → 饼干 → 连战；排名每次必弹（无效名次也走兜底），饼干/连战按条件弹', () => {
+  it('⭐ 固定顺序：排名 → 饼干 → 连战；排名每次必弹，饼干/连战按条件弹', () => {
     expect(FLOW).toContain('rankFlowStep(res.rank, res.participantCount)')
-    expect(FLOW).toContain("title: '本次挑战完成'")
-    expect(FLOW).toContain('steps.push(rankStep)')
+    expect(FLOW).not.toContain('本次挑战完成')
+    expect(FLOW).toContain('if (rankStep) steps.push(rankStep)')
     expect(FLOW).toContain('cookieFlowStep(res.claimed)')
     expect(FLOW).toContain('const firstToday = !!streak && !this.data.streakDone')
     expect(FLOW).toContain('if (gotCookie) {')
@@ -53,7 +53,7 @@ describe('确认结果的全屏 flashies-three 串行闪屏', () => {
     expect(FLOW).toContain("key: 'streak'")
     expect(FLOW).toContain("scene: 'flame'")
     expect(FLOW).toContain("theme: { bg: '#4177C9', fg: '#ffffff' }")
-    const rank = FLOW.indexOf('steps.push(rankStep)')
+    const rank = FLOW.indexOf('if (rankStep) steps.push(rankStep)')
     const cookie = FLOW.indexOf('cookieFlowStep(res.claimed)')
     const streak = FLOW.indexOf("key: 'streak'")
     expect(rank).toBeGreaterThan(-1)
@@ -73,6 +73,13 @@ describe('确认结果的全屏 flashies-three 串行闪屏', () => {
     expect(FLOW).not.toContain('flashiesSteps')
     expect(PAGE).not.toContain('flashiesShow')
     expect(PAGE).not.toContain('onConfirmTap')
+  })
+
+  it('⭐ 确认成功后重新拉实时参与记录（最佳战绩当前排名）并写 store，再带入 flash', () => {
+    expect(CONTROLLER).toContain('fetchParticipation(articleId)')
+    expect(CONTROLLER).toContain('me.applyParticipation(articleId, live)')
+    expect(CONTROLLER).toContain('flowRes = { ...res, rank: live.rank, participantCount: live.participantCount }')
+    expect(CONTROLLER).toContain('host.showConfirmFlow?.(flowRes, articleId)')
   })
 
   it('⭐ 页面控制器：show(第一屏) → translate(下一屏) / hide(最后屏) → done；failed 也收口不挂 Promise', () => {

@@ -60,6 +60,7 @@ import {
   confirmSubmission,
   fetchArticleParticipations,
   fetchFavorited,
+  fetchParticipation,
   fetchPlaylist,
   fetchSubmissionStatus,
   fetchTags,
@@ -1560,12 +1561,27 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     pendingSubmissionId = ''
     checkView = null
     /**
+     * ⭐ 排名实时值：确认成功后重新拉 /api/user/participation/{articleId}（用户最佳战绩的当前名次）。
+     *    名次不是固定的（别的参与者会变），不能只拿提交时的快照；这份记录同时写 store，
+     *    让回到 browsing 后页面上的名次也立即更新。
+     */
+    let flowRes = res
+    try {
+      const live = await fetchParticipation(articleId)
+      if (live) {
+        me.applyParticipation(articleId, live)
+        flowRes = { ...res, rank: live.rank, participantCount: live.participantCount }
+      }
+    } catch {
+      /* 实时排名拿不到：沿用 confirm 响应里的 rank / participantCount，不阻塞确认流程 */
+    }
+    /**
      * ⭐⭐ **先让用户看完确认结果（1-N 个全屏步骤）**，再切 browsing。
      *    ⚠️ 按钮 spinner/disabled 一直保持到全屏流程结束、browsing 真正画完。
      */
     host.setConfirmFlow?.(true)
     try {
-      await host.showConfirmFlow?.(res, articleId)
+      await host.showConfirmFlow?.(flowRes, articleId)
     } catch (err) {
       /**
        * ⚠️ 页面流程抛错不能把 confirm 卡死：继续回 browsing；
