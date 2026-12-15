@@ -267,11 +267,14 @@ export function createSharedThreeStage(canvas, gl, width, height, dpr, stepScene
     let pose
     let exitProgress = 0
     let center = centers[i]
+    let enterE = 0
     let transitE = 0
+    let leaveE = 0
     let transitBlur = 0
 
     if (phase === 'enter') {
       const e = f3EaseInOut(clamp01(elapsed / F3_ENTER_MS))
+      enterE = e
       pose = f3EnterPose(i, e, centers)
     } else if (phase === 'transit') {
       const lin = clamp01(elapsed / F3_TRANSIT_MS)
@@ -282,16 +285,19 @@ export function createSharedThreeStage(canvas, gl, width, height, dpr, stepScene
       center = lerp3(centers[i], centers[Math.min(SLOT_COUNT - 1, i + 1)], e)
     } else if (phase === 'leave') {
       const e = f3EaseInOut(clamp01(elapsed / F3_LEAVE_MS))
+      leaveE = e
       pose = f3ExitPose(i, e, centers)
-      exitProgress = e
     } else {
       // ui-in / hold / idle：定格 home
       pose = f3HomePose(i, centers)
     }
 
-    // 模型只做内部动画；transit 时旧图标 A 按进度淡出（exitProgress），leave 时当前图标淡出
+    // 元素的透明度规则与步骤无关：只要出现就 0→1，只要消失就 1→0（enter / transit / leave 都走这一条）
     for (let k = 0; k < slots.length; k++) {
-      const ex = phase === 'transit' && k === i ? transitE : exitProgress
+      let ex = 0
+      if (phase === 'enter' && k === i) ex = 1 - enterE
+      else if (phase === 'transit' && (k === i || k === i + 1)) ex = 1 - transitE
+      else if (phase === 'leave' && k === i) ex = leaveE
       try { slots[k].model.update(modelTime, ex) } catch (e) { /* 单帧动画失败不拖垮整场 */ }
     }
     // 机位 A→B 过渡时给全屏 3D 画布加轻微 rack-focus 模糊（中段峰值 2.4px）
