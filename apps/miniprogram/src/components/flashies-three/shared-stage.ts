@@ -93,9 +93,6 @@ const quadratic3 = (a, ctrl, b, t) => {
 }
 /** XR flashies 的缓动：t²(3−2t) */
 export function f3EaseInOut(t) {
-
-/** 0→1 backOut（只有很小过冲），供图标出场放大用。 */
-function easeOutBack(t: number): number { const c = 1.70158; const u = clamp01(t) - 1; return 1 + (c + 1) * u * u * u + c * u * u }
   return t * t * (3 - 2 * t)
 }
 
@@ -285,16 +282,6 @@ export function createSharedThreeStage(canvas, gl, width, height, dpr, stepScene
     } else {
       // ui-in / hold / idle：定格 home
       pose = f3HomePose(i, centers)
-    }
-
-    // 出场/离场：新图标在 transit 中 0.86→1 放大，首屏 enter 同样 0.86→1；leave 时 1→0.86 收拢淡出
-    const scaleE = phase === 'enter' ? clamp01(elapsed / F3_ENTER_MS) : phase === 'transit' ? clamp01(elapsed / F3_TRANSIT_MS) : phase === 'leave' ? clamp01(elapsed / F3_LEAVE_MS) : 1
-    for (let k = 0; k < slots.length; k++) {
-      let sf = 1
-      if (phase === 'enter' && k === i) sf = 0.86 + 0.14 * easeOutBack(scaleE)
-      else if (phase === 'transit' && k === i + 1) sf = 0.86 + 0.14 * easeOutBack(scaleE)
-      else if (phase === 'leave' && k === i) sf = 1 - 0.14 * f3EaseInOut(scaleE)
-      slots[k].model.root.scale.setScalar(slots[k].scale * sf)
     }
 
     // 模型只做内部动画；退出淡出只发生在 leave
