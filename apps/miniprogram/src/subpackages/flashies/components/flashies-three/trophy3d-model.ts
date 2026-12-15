@@ -1,8 +1,8 @@
 // @ts-nocheck -- vendored three.js build is JS-only; this module keeps the scene code close to the WebGL preview.
 /**
- * ⭐ 排名提示 · 3D 奖杯（WebGL / three.js）——与 XR 当前 trophy.glb 同形的程序化重建。
+ * ⭐ 排名提示 · 3D 奖杯（程序化代码几何，不加载任何 GLB）。
  *
- * 基准：components/flashies/assets/trophy.glb（不能 runtime 加载 GLB；这里按它的几何/分段/材质参数重建）。
+ * 基准：旧版参考 GLB 的几何/分段/材质参数（GLB 已随旧组件清退，运行时不再读取）。
  *   · 杯身 / 颈圈 / 底座：LatheGeometry（SplineCurve 轮廓，杯 24 采样 × 30 段，底座 24 采样 × 26 段）；
  *     双耳 TorusGeometry(80,20,9,22)；底座米色圆盘 CircleGeometry(146,32)；
  *     五角星 ExtrudeGeometry（大圆角 + 厚倒角，bevelSegments 2 / curveSegments 4）。
@@ -10,34 +10,25 @@
  *     星 0xebd243/.52、底座 0xe4c333/.48、米色底 0xe0c2a8/.84，metalness 0。
  *   · 尺寸：包围盒归一化到高 433.124（= 旧程序化模型高度，共享舞台 fit 不变），root 原点＝包围盒中心。
  *   · 动画：从 t=0 起绕 Y 轴匀速 1.05 rad/s 自转（无弹入缩放、**没有金色闪星**）；exitProgress 只做材质淡出。
- *     初始相位对齐 XR hold-2 实拍帧（该帧约转 218°，共享舞台的 hold-2 约在挂载后 2.8s）：
- *     `TROPHY3D_SPIN_PHASE = 0.86 rad`，于是定格时的星星位置（左侧）与 XR 参考帧一致。
- *     XR 的奖杯没有地面投影（地面只给 flame），默认不建影子；
- *     `shadow:'billboard'` 只留给旧独立正交相机的竖直面片影。
+ *     初始相位对齐参考 hold-2 实拍帧（该帧约转 218°，共享舞台的 hold-2 约在挂载后 2.8s）：
+ *     `TROPHY3D_SPIN_PHASE = 0.86 rad`，于是定格时的星星位置（左侧）与参考帧一致。
+ *     奖杯没有地面投影（地面只给 flame），不建影子。
  *
- * 两种用法（约定见 models.ts）：
- *   · `createTrophy3DModel()` 只产出几何 `root` / 材质 / `update(t)`，可加入共享 Three.Scene；
- *   · `createTrophy3DScene(...)` 是旧「独立 WebGLRenderer + 正交相机」包装（保留原签名）。
+ * 用法（约定见 models.ts）：`createTrophy3DModel()` 只产出几何 `root` / 材质 / `update(t)`，
+ * 可加入共享 Three.Scene；渲染器 / 相机 / 灯光 / 环境由 shared-stage 统一提供。
  *
  * ⚠️ 实测微信开发者工具的 Canvas#getContext 只接受 'webgl'（不接受 'webgl2'），
  *    所以 vendor 用 Three.js **r162**（最后一个仍支持 WebGL1 的版本）；别再升到 r163+。
  */
-import { ACESFilmicToneMapping, CircleGeometry, DirectionalLight, ExtrudeGeometry, Group, LatheGeometry, Mesh, MeshStandardMaterial, OrthographicCamera, PCFShadowMap, PMREMGenerator, PlaneGeometry, SRGBColorSpace, Scene, ShaderMaterial, Shape, SplineCurve, TorusGeometry, Vector2, Vector3, WebGLRenderer } from './three-bundle'
-import { RoomEnvironment } from './RoomEnvironment.js'
+import { CircleGeometry, ExtrudeGeometry, Group, LatheGeometry, Mesh, MeshStandardMaterial, Shape, SplineCurve, TorusGeometry, Vector2, Vector3 } from './three-bundle'
 import type { FlashiesModel } from './models'
 
-/** 相机方形视口的半宽（世界单位，旧独立正交相机用） */
-export const TROPHY3D_VIEW = 349
-/** XR 的图标自转：从拿到场景起匀速 1.05 rad/s，无加速段 */
+/** 图标自转：从拿到场景起匀速 1.05 rad/s，无加速段 */
 export const TROPHY3D_SPIN_SPEED = 1.05
-/** 初始自转相位（rad）：对齐 XR hold-2 实拍帧的朝向（见文件头） */
+/** 初始自转相位（rad）：对齐参考 hold-2 实拍帧的朝向（见文件头） */
 export const TROPHY3D_SPIN_PHASE = 0.86
 /** 奖杯原始几何统一缩到 0.82（与 GLB 归一化后的比例一致：宽 423.94 / 高 433.124） */
 export const TROPHY3D_ART_SCALE = 0.82
-/** 旧独立正交舞台里奖杯组的 y 偏移（固定）；只用于推导 legacyPosition */
-export const TROPHY3D_CENTER_Y = -18.4
-/** 旧独立正交舞台的竖直面片影不透明度（共享舞台不建影子） */
-export const TROPHY3D_SHADOW_OPACITY = 0.38
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v))
 
@@ -66,29 +57,9 @@ function measureGroup(group) {
   }
 }
 
-export interface Trophy3DModelOptions {
-  /**
-   * 地面投影：
-   *   · `'billboard'` 旧正交相机下的竖直渐变面片（z=-300，仅旧独立舞台包装用）；
-   *   · `'none'` / `'ground'` 都不建影子——XR GLB 的奖杯没有地面投影（地面只给 flame），
-   *     共享舞台传 `'ground'` 时同样不建，避免多出一块 XR 没有的椭圆影。
-   */
-  shadow?: 'ground' | 'billboard' | 'none'
-}
+export interface Trophy3DModel extends FlashiesModel {}
 
-export interface Trophy3DModel extends FlashiesModel {
-  shadowMode: 'billboard' | 'none'
-}
-
-export interface Trophy3DScene {
-  /** 按入场后的秒数画一帧 */
-  renderAt(t: number, exitProgress?: number): void
-  /** 释放 WebGL 资源（组件 detach 时调用） */
-  dispose(): void
-}
-
-export function createTrophy3DModel(options: Trophy3DModelOptions = {}): Trophy3DModel {
-  const shadowMode = options.shadow === 'billboard' ? 'billboard' : 'none'
+export function createTrophy3DModel(): Trophy3DModel {
   const root = new Group()
   const art = new Group()
   root.add(art)
@@ -191,49 +162,18 @@ export function createTrophy3DModel(options: Trophy3DModelOptions = {}): Trophy3
     height: raw.height * TROPHY3D_ART_SCALE,
     depth: raw.depth * TROPHY3D_ART_SCALE,
   }
-  /** 旧独立舞台：trophy 组原本在 (0, TROPHY3D_CENTER_Y, 0) + 原始坐标×ART_SCALE；root 原点应落在旧世界包围盒中心 */
-  const legacyPosition = [
-    raw.center[0] * TROPHY3D_ART_SCALE,
-    TROPHY3D_CENTER_Y + raw.center[1] * TROPHY3D_ART_SCALE,
-    raw.center[2] * TROPHY3D_ART_SCALE,
-  ]
-
-  /** 仅旧独立正交舞台用：竖直面片影（z=-300）投影到杯底下方；共享舞台不建影子 */
-  let shadowMat = null
-  let groundShadow = null
-  let shadowBaseScale = 1
-  if (shadowMode === 'billboard') {
-    const billboard = true
-    shadowMat = new ShaderMaterial({
-      transparent: true, depthWrite: false, depthTest: !billboard,
-      uniforms: { uOpacity: { value: TROPHY3D_SHADOW_OPACITY } },
-      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'uniform float uOpacity; varying vec2 vUv; void main(){ float d = length((vUv - 0.5) * 2.0); if (d >= 1.0) discard; float a = pow(1.0 - d, 1.5) * uOpacity; gl_FragColor = vec4(0.0, 0.0, 0.0, a); }',
-    })
-    groundShadow = new Mesh(new PlaneGeometry(260, 52), shadowMat)
-    groundShadow.position.set(-12 - legacyPosition[0], -226 - legacyPosition[1], -300 - legacyPosition[2])
-    shadowBaseScale = TROPHY3D_ART_SCALE / 0.8
-    groundShadow.renderOrder = -10
-    root.add(groundShadow)
-  }
-
   const update = (time, exitProgress = 0) => {
     const t = Number.isFinite(time) ? Math.max(0, time) : 0
     const exit = clamp01(Number.isFinite(exitProgress) ? exitProgress : 0)
     const fade = 1 - exit
     art.scale.setScalar(TROPHY3D_ART_SCALE)
-    /** XR：从拿到场景起就绕 Y 轴匀速自转（没有弹入缩放/加速段） */
+    /** 从拿到场景起就绕 Y 轴匀速自转（没有弹入缩放/加速段） */
     art.rotation.y = t * TROPHY3D_SPIN_SPEED + TROPHY3D_SPIN_PHASE
 
     const transparent = fade < 1
     for (const mat of finishMats) {
       if (mat.transparent !== transparent) mat.transparent = transparent
       mat.opacity = fade
-    }
-
-    if (groundShadow) {
-      groundShadow.scale.setScalar(shadowBaseScale)
-      shadowMat.uniforms.uOpacity.value = TROPHY3D_SHADOW_OPACITY * fade
     }
   }
 
@@ -247,80 +187,5 @@ export function createTrophy3DModel(options: Trophy3DModelOptions = {}): Trophy3
   }
 
   update(0)
-  return { root, bounds, legacyPosition, shadowMode, update, dispose }
-}
-
-/** 旧「独立 WebGLRenderer + 正交相机」包装：保留原签名（ui-kit 现在走 shared-stage）。 */
-export function createTrophy3DScene(canvas: any, gl: any, width: number, height: number, dpr: number): Trophy3DScene {
-  const renderer = new WebGLRenderer({ canvas, context: gl, antialias: true, alpha: true, preserveDrawingBuffer: true })
-  renderer.setPixelRatio(dpr)
-  renderer.setSize(width, height, false)
-  renderer.outputColorSpace = SRGBColorSpace
-  renderer.toneMapping = ACESFilmicToneMapping
-  renderer.toneMappingExposure = 0.78
-  renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = PCFShadowMap
-
-  const scene = new Scene()
-  /** 透明底：紫色由 flow-modal 的 theme 提供，场景只画奖杯 / 投影 */
-  scene.background = null
-
-  const pmrem = new PMREMGenerator(renderer)
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
-  pmrem.dispose()
-
-  /** 方形视口：组件放在任何正方形里都按比例缩放，不依赖具体 px */
-  const camera = new OrthographicCamera(-TROPHY3D_VIEW, TROPHY3D_VIEW, TROPHY3D_VIEW, -TROPHY3D_VIEW, 1, 5000)
-  camera.position.set(0, -230, 1450)
-  camera.lookAt(0, 0, 0)
-
-  const key = new DirectionalLight(0xfff1df, 2.2)
-  key.position.set(-280, 520, 760)
-  key.castShadow = true
-  key.shadow.mapSize.set(1024, 1024)
-  key.shadow.camera.left = -420
-  key.shadow.camera.right = 420
-  key.shadow.camera.top = 420
-  key.shadow.camera.bottom = -420
-  key.shadow.camera.near = 100
-  key.shadow.camera.far = 2200
-  key.shadow.bias = -0.0008
-  key.shadow.radius = 6
-  scene.add(key)
-
-  const fill = new DirectionalLight(0xffeadb, 0.72)
-  fill.position.set(430, 80, 620)
-  scene.add(fill)
-
-  const rim = new DirectionalLight(0xffffff, 0.45)
-  rim.position.set(80, 260, -600)
-  scene.add(rim)
-
-  const bounce = new DirectionalLight(0xffd8bc, 2.0)
-  bounce.position.set(-100, -420, 520)
-  scene.add(bounce)
-
-  /** 旧正交相机看到的是杯底下方 → 继续用竖直面片影，保持原构图 */
-  const model = createTrophy3DModel({ shadow: 'billboard' })
-  model.root.position.set(model.legacyPosition[0], model.legacyPosition[1], model.legacyPosition[2])
-  scene.add(model.root)
-
-  const renderAt = (time, exitProgress = 0) => {
-    const exit = clamp01(Number.isFinite(exitProgress) ? exitProgress : 0)
-    if (exit >= 1) { renderer.clear(); return }
-    camera.zoom = 1 - exit
-    camera.updateProjectionMatrix()
-    model.update(time)
-    renderer.render(scene, camera)
-  }
-
-  return {
-    renderAt,
-    dispose() {
-      try { model.dispose() } catch (e) { /* best-effort */ }
-      try { scene.environment?.dispose?.() } catch (e) { /* best-effort */ }
-      /** r162 的 renderer.dispose() 会读 self.cancelAnimationFrame；小程序没有 self，直接丢上下文 */
-      try { renderer.forceContextLoss?.() } catch (e) { /* best-effort */ }
-    },
-  }
+  return { root, bounds, update, dispose }
 }

@@ -54,6 +54,10 @@
       "pages": [
         "index"
       ]
+    },
+    {
+      "root": "subpackages/flashies",
+      "pages": []
     }
   ],
   "window": {

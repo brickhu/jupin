@@ -11,7 +11,7 @@ describe('flashies-three 场景音效', () => {
     expect(SCENE_ENTER_SOUNDS.flame).toEqual([{ at: 0, src: '/assets/match.wav' }])
   })
 
-  it('返回副本 + 未知 scene 回落 cookie（与 XR 口径一致）', () => {
+  it('返回副本 + 未知 scene 回落 cookie', () => {
     const a = sceneEnterSounds('cookie')
     expect(a).toEqual([{ at: 220, src: '/assets/cookie-land.wav' }])
     a[0]!.at = 999

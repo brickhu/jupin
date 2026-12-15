@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 const DIR = fileURLToPath(new URL('./', import.meta.url))
 const read = (p: string) => readFileSync(p, 'utf-8')
 const TS = read(DIR + 'ui-kit.ts')
-const FLASHIES = read(DIR + '../../components/flashies-three/index.ts')
+const FLASHIES = read(DIR + '../../subpackages/flashies/components/flashies-three/index.ts')
 
 /**
  * ⚠️ 回归：`wx.pageScrollTo({ scrollTop: 0 })` 曾放在 flashies-three 的通用 show() 里，
@@ -25,6 +25,7 @@ describe('ui-kit 底部打开 flashies 的 scroll 归零（不放进组件通用
 
   it('⭐ ui-kit 演示仍用命令式三屏（show → clicked 里 translate / hide → done），不传 show/steps', () => {
     expect(TS).toContain("selectComponent('#flashies-demo')")
+    expect(TS).toContain("waitForFlashies(this, { selector: '#flashies-demo' })")
     expect(TS).toContain('flow.show(')
     expect(TS).toContain('flow.translate(next)')
     expect(TS).toContain('flow.hide()')
@@ -32,5 +33,9 @@ describe('ui-kit 底部打开 flashies 的 scroll 归零（不放进组件通用
     expect(wxml).toContain('<flashies-three id="flashies-demo"')
     expect(wxml).not.toMatch(/<flashies-three[^>]*\bsteps=/)
     expect(wxml).not.toMatch(/<flashies-three[^>]*\bshow=/)
+    /** 分包异步化：组件在 subpackages/flashies，页面 JSON 配占位 view */
+    const json = read(DIR + 'ui-kit.json')
+    expect(json).toContain('"/subpackages/flashies/components/flashies-three/index"')
+    expect(json).toMatch(/"flashies-three"\s*:\s*"view"/)
   })
 })

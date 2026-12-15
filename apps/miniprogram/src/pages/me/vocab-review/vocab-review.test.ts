@@ -7,7 +7,7 @@ const read = (p: string) => readFileSync(p, 'utf-8')
 const TS = read(DIR + 'vocab-review.ts')
 const WXML = read(DIR + 'vocab-review.wxml')
 const JSON_SRC = read(DIR + 'vocab-review.json')
-const STEPS = read(DIR + '../../../components/flashies/flashies-steps.ts')
+const STEPS = read(DIR + '../../../lib/flashies-steps.ts')
 
 /**
  * 语音提测和生词复习都用 `cookieFlowStep` → scene='cookie'，现在由 flashies-three 播放。
@@ -20,6 +20,8 @@ describe('生词复习的饼干奖励（flashies-three 命令式）', () => {
     expect(TS).toContain('flow.show(view)')
     expect(TS).toContain('flow.hide()')
     expect(TS).toContain('onFlashiesClicked')
+    /** 分包异步化：等占位替换成真组件再 show；等待期间被中断就放弃 */
+    expect(TS).toContain('waitForFlashies(this, { alive: () => this.flashiesOpen })')
     expect(TS).not.toContain('flashiesSteps')
     expect(TS).not.toContain('drawCookie')
     expect(WXML).toContain('<flashies-three')
@@ -33,7 +35,9 @@ describe('生词复习的饼干奖励（flashies-three 命令式）', () => {
     expect(WXML).not.toMatch(/<flashies-three[^>]*\bshow=/)
     expect(WXML).not.toMatch(/<flashies-three[^>]*wx:if=/)
     expect(JSON_SRC).toContain('"flashies-three"')
-    expect(JSON_SRC).toContain('"/components/flashies-three/index"')
+    expect(JSON_SRC).toContain('"/subpackages/flashies/components/flashies-three/index"')
+    expect(JSON_SRC).toContain('"componentPlaceholder"')
+    expect(JSON_SRC).toMatch(/"flashies-three"\s*:\s*"view"/)
     expect(JSON_SRC).not.toMatch(/"flashies"\s*:/)
     expect(STEPS).toContain('export function cookieFlowStep')
     expect(STEPS).toContain("scene: 'cookie'")

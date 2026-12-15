@@ -4,12 +4,11 @@ import {
   DEFAULT_THEME_BG,
   DEFAULT_THEME_FG,
   DEFAULT_TIP,
-  normalizeLegacySteps,
   normalizeView,
 } from './view'
 
 /**
- * flashies-three 的 view 契约（命令式 API）：cursor 必填、desc/actions 归一化、旧 steps adapter 映射。
+ * flashies-three 的 view 契约（命令式 API）：cursor 必填、desc/actions 归一化。
  */
 describe('flashies-three view 契约', () => {
   it('cursor 必填：缺 / 空白 / 非字符串都返回 cursor 错误（由 index 上报 failed）', () => {
@@ -114,39 +113,5 @@ describe('flashies-three view 契约', () => {
       expect(bad.problem).toBe('scene')
       expect(bad.error).toContain('unicorn')
     }
-  })
-})
-
-describe('flashies-three 旧 steps adapter（只服务未迁移页面）', () => {
-  it('FlowStep[] → view[]：cursor 是 第 N 步（不带总步数），desc=content，action key=step.key / label=confirm.text', () => {
-    const { views } = normalizeLegacySteps([
-      { key: 'cookie', title: '饼干+3', content: '饼干可以补充能量', theme: { bg: '#59D4B5', fg: '#000000' }, scene: 'cookie' },
-      { key: 'rank', title: '位列第3', content: '厉害，你打败了85%的读友', theme: { bg: '#8A38F5', fg: '#FFF3D8' }, scene: 'trophy', confirm: { text: '下一步' } },
-      { key: 'streak', title: '连战3天', content: '连续战斗，继续保持', theme: { bg: '#4177C9', fg: '#ffffff' }, scene: 'flame' },
-    ])
-    expect(views.map((v) => v.cursor)).toEqual(['第 1 步', '第 2 步', '第 3 步'])
-    expect(views.map((v) => v.title)).toEqual(['饼干+3', '位列第3', '连战3天'])
-    expect(views.map((v) => v.desc)).toEqual(['饼干可以补充能量', '厉害，你打败了85%的读友', '连续战斗，继续保持'])
-    expect(views.map((v) => v.scene)).toEqual(['cookie', 'trophy', 'flame'])
-    expect(views[0]!.actions).toEqual([{ key: 'cookie', label: '我知道了' }])
-    expect(views[1]!.actions).toEqual([{ key: 'rank', label: '下一步' }])
-    expect(views[2]!.theme).toEqual({ bg: '#4177C9', fg: '#ffffff' })
-    expect(views[0]!.cursorPlacement).toBe('left')
-  })
-
-  it('scene 缺省按槽位 cookie/trophy/flame 补齐，未知 scene 回落 cookie（旧 normalizeScenes 口径）', () => {
-    const { views } = normalizeLegacySteps([
-      { title: 'a' },
-      { title: 'b', scene: 'nope' },
-      { title: 'c' },
-      { title: 'd' },
-    ])
-    expect(views.map((v) => v.scene)).toEqual(['cookie', 'cookie', 'flame', 'cookie'])
-  })
-
-  it('空 / 非数组 steps → 空 views（旧 startFlow 对空 steps 静默不启动）', () => {
-    expect(normalizeLegacySteps([]).views).toEqual([])
-    expect(normalizeLegacySteps(undefined).views).toEqual([])
-    expect(normalizeLegacySteps('x').views).toEqual([])
   })
 })

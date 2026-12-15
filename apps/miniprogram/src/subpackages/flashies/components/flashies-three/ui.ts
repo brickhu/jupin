@@ -2,7 +2,7 @@
 /**
  * flashies-three 的 HUD 层：在一张透明全屏 WebGL canvas 上用 CanvasTexture + plane 画步骤条 / 标题 / 正文 / 按钮 / tip。
  *
- * ⭐ 布局与配色口径对齐 XR flashies 的 HUD（flashies.wxml 里 xr-text / flashies-button 的本地坐标）：
+ * ⭐ 布局与配色口径（沿用旧版 HUD 的文本 / 按钮本地坐标，按实拍标定）：
  *   - HUD 挂在相机→aim 视线前方 2.4（HUD_DIST）、fov 45°、节点 scale 0.1
  *     ⇒ 屏幕高度 = (2 × 2.4 × tan(22.5°)) / 0.1 ≈ 19.88 个 HUD 局部单位
  *     ⇒ 1 个 HUD 单位 = h / 19.88 个 CSS px（h = 窗口 CSS 高，所有纵向尺寸随屏高缩放）。
@@ -16,9 +16,9 @@
  *     被点的那颗按钮左侧加一个旋转 spinner（tick(now) 驱动旋转）；直到父级 translate/hide 后 setBusy(false)。
  *   - 命中（hitAction）读的就是按钮同一份场景坐标矩形，不另算一套；busy 时直接返回 null。
  *
- * 字号 / 字重 / 纵向位置按 XR 实拍标定：XR Text 的 size 换算成 CSS 字号略小于 1:1（约 0.95 倍），
+ * 字号 / 字重 / 纵向位置按实拍标定：旧 HUD 的 size 换算成 CSS 字号略小于 1:1（约 0.95 倍），
  * 标题的 bold 标志在实拍里没有产生更粗字形（与正文同为常规字重），Canvas 行框里的字形中心与
- * XR 锚点也有几 px 基线偏差；改布局时要以实拍像素为准（见 ui-layout.ts 的 *_SIZE / *_Y 常量）。
+ * 旧 HUD 锚点也有几 px 基线偏差；改布局时要以实拍像素为准（见 ui-layout.ts 的 *_SIZE / *_Y 常量）。
  */
 import { CanvasTexture, Mesh, MeshBasicMaterial, OrthographicCamera, PlaneGeometry, Scene, SRGBColorSpace, WebGLRenderer } from './three-bundle'
 import {
@@ -49,7 +49,7 @@ function parseHex(hex) {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
 }
 
-/** 与 XR 的 mixColor(fg, bg, t) 同口径；无法解析（如 CSS var()）时按 XR 的 rgba() 兜底成黑色 */
+/** 前景色与底色按 t 混合；无法解析（如 CSS var()）时按 rgba() 兜底成黑色 */
 function mixColor(fgHex, bgHex, t) {
   const a = parseHex(fgHex) || [0, 0, 0]
   const b = parseHex(bgHex) || [0, 0, 0]
@@ -135,7 +135,7 @@ export function createThreeUI(canvas, gl, w, h, dpr) {
   let textMeshes = []
   let buttonEntries = []
   let spinnerEntry = null
-  // 按钮底边 = 画布底部 5% 再叠 safe-area：XR 用 inset 把按钮整体上抬，这里用同一份 CSS px 安全区
+  // 按钮底边 = 画布底部 5% 再叠 safe-area：用同一份 CSS px 安全区把按钮整体上抬
   const win = wx.getWindowInfo ? wx.getWindowInfo() : {}
   const winH = Number(win.windowHeight) || h
   const safeBottom = Number(win.safeArea && win.safeArea.bottom)
@@ -218,7 +218,7 @@ export function createThreeUI(canvas, gl, w, h, dpr) {
     const step = makeTextCanvas(currentView.cursor || ' ', STEP_SIZE * u, fg, '400', 8.1 * u, dpr, cur.align)
     textMeshes.push(add(step.tex, step.w, step.h, cur.x, STEP_Y * u))
 
-    // 标题：居中；字重 400（与 XR 实拍一致，XR 标题的 bold 标志没有生成更粗字形）
+    // 标题：居中；字重 400（与实拍一致：标题的 bold 标志没有生成更粗字形）
     const title = makeTextCanvas(currentView.title || ' ', TITLE_SIZE * u, fg, '400', 6.8 * u, dpr)
     textMeshes.push(add(title.tex, title.w, title.h, 0, TITLE_Y * u))
 

@@ -18,11 +18,11 @@
  * 三屏的底边统一落在 F3_GROUND_Y（= F3_ICON_CENTERS[0].y − 0.5069 = 0.238）这张水平面上：
  *   `scale = 0.65 × 2 × dist × tan(fov/2) × aspect / max(bounds.width, bounds.height)`
  *   `root.position.y = F3_GROUND_Y + bounds.height / 2 × scale`
- * 于是屏上最大边 ≈ 画框宽的 68%（要求 60–70%），中心在画框中心上方 ≈ 22%（XR 实拍 22.7%）。
+ * 于是屏上最大边 ≈ 画框宽的 68%（要求 60–70%），中心在画框中心上方 ≈ 22%（实拍约 22.7%）。
  * 旧的 F3_VISUAL_X / F3_VISUAL_LIFT 是给 GLB 做「视觉中心 / 底面」补偿的；新模型已把 root 原点
  * 规整到包围盒中心，再叠加旧偏移会让三屏底边离开同一 groundY，所以这里不用它们。
  *
- * ── 机位（与 XR flashies 的 timeline 一致）────────────────────────────────────
+ * ── 机位（与 timeline.ts 的常量一致）──────────────────────────────────────────
  *  · home：相对当前 root 中心，相机在 (side = ±2.3, lift = 0.55, front = 3.4)，瞄准 root 下方 F3_ICON_Y；
  *    i 为偶数时 side=+2.3（右前）、i 为奇数时 side=−2.3（左前）。
  *  · enter（F3_ENTER_MS=380）：从空中高位（home.cam + [-6.2, +2.4, +2.8]）沿二次贝塞尔推到 home，
@@ -32,7 +32,7 @@
  *    左右交替。
  *  · leave（F3_LEAVE_MS=420）：经右上高位（target + [7.2, 3.2, 8.2]）远离，控制点在中点 + [1.1, 0.8, 0]；
  *    模型按 exitProgress 淡出。
- *  所有进度都先过 easeInOut(t) = t²(3−2t)（与 XR 同一曲线）。
+ *  所有进度都先过 easeInOut(t) = t²(3−2t)。
  *
  * ── 模型池 ───────────────────────────────────────────────────────────────────
  * 模型创建（几何/材质/粒子贴图）很贵，所以按 scene 缓存：current 与 incoming 各占一个 inUse 模型；
@@ -49,7 +49,7 @@
  * DOM 顺序 / z-index / transform 都改不了（早期方块 #f3c 只盖住上半屏，所以没暴露）。
  * ⇒ 3D canvas 必须保持透明（clear alpha 0），让下方 HUD canvas 透出来；主题底色由外层 view 的
  *   `background:{{bg}}` 提供，enter / transit / leave 的颜色 tween 也由 index.ts 逐帧 setData 驱动。
- *   XR 同款整屏 bglight 径向光层是外层 view 里的一张普通 <image>（flashies-bglight.png，垫在两张原生
+ *   整屏 bglight 径向光层是外层 view 里的一张普通 <image>（flashies-bglight.png，垫在两张原生
  *   canvas 下面，opacity 跟底色 alpha 同步）——不要把它塞进 3D canvas：3D 在最上层，会把 HUD 盖住。
  * 本模块不画背景色（不要再把 clearColor 设成不透明，否则 HUD 会被整个盖住）。
  *
@@ -88,10 +88,10 @@ export const F3_ANCHOR_STEP_Z = -5.5
 /** transit 控制点相对相机路径中点的偏移（左右交替 ±1.6X，+0.5Y） */
 export const F3_TRANSIT_SWAY_X = 1.6
 export const F3_TRANSIT_CTRL_Y = 0.5
-/** 入场弧线（XR 实拍同款：air = home.cam + 偏移；控制点 = 中点 + 偏移） */
+/** 入场弧线（air = home.cam + 偏移；控制点 = 中点 + 偏移） */
 export const F3_ENTER_AIR_OFFSET = [-6.2, 2.4, 2.8]
 export const F3_ENTER_CTRL_OFFSET = [1.5, 0.8, 0]
-/** 离场弧线（XR 实拍同款：exit = target + 偏移；控制点 = 中点 + 偏移） */
+/** 离场弧线（exit = target + 偏移；控制点 = 中点 + 偏移） */
 export const F3_EXIT_OFFSET = [7.2, 9.5, 8.2]
 export const F3_EXIT_CTRL_OFFSET = [1.1, 2.8, 0]
 
@@ -106,7 +106,7 @@ const quadratic3 = (a, ctrl, b, t) => {
     u * u * a[2] + 2 * u * t * ctrl[2] + t * t * b[2],
   ]
 }
-/** XR flashies 的缓动：t²(3−2t) */
+/** 缓动：t²(3−2t) */
 export function f3EaseInOut(t) {
   return t * t * (3 - 2 * t)
 }
@@ -250,7 +250,7 @@ export function createSharedThreeStage(canvas, gl, width, height, dpr) {
     for (const entry of pool) {
       if (entry.kind === kind && !entry.inUse) { entry.inUse = true; return entry }
     }
-    const model = createFlashiesModel(kind, { shadow: 'ground' })
+    const model = createFlashiesModel(kind)
     const entry = { kind, model, inUse: true }
     pool.push(entry)
     scene.add(model.root)
@@ -279,7 +279,7 @@ export function createSharedThreeStage(canvas, gl, width, height, dpr) {
     slot.entry.model.root.visible = false
   }
 
-  /** 只显示当前屏（transit 时同时保留旧屏与新屏）：与旧 XR 的 iconShown 口径一致。 */
+  /** 只显示当前屏（transit 时同时保留旧屏与新屏）：与旧版槽位显隐口径一致。 */
   function applyVisibility() {
     for (const entry of pool) {
       const visible = !!((current && entry === current.entry) || (phase === 'transit' && incoming && entry === incoming.entry))

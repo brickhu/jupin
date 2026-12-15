@@ -2,7 +2,7 @@
  * flashies-three HUD 的**纯几何**：字号 / 纵向锚点 / 多 action 按钮布局 / 像素命中。
  * 不依赖 wx / Three，供 ui.ts 绘制与单测（以及自动化按按钮中心点击）共用同一份坐标。
  *
- * 坐标口径（与 XR flashies 实拍标定一致，见 ui.ts 文件头）：
+ * 坐标口径（按实拍像素标定，见 ui.ts 文件头）：
  *   · HUD 局部单位：屏幕高 = HUD_VISIBLE_HEIGHT ≈ 19.88u；u = 窗口 CSS 高 / 19.88；
  *   · 步骤条（cursor）：左锚点 (-4.05u, 8.3u)，文字原样显示 view.cursor；
  *   · 标题 y=-1.4u、正文 y=-2.655u；按钮底边 y=-8.35u + safe-area，胶囊高 1.25u；
@@ -13,19 +13,19 @@ import type { FlashiesAction, FlashiesCursorPlacement } from './view'
 /** 屏幕高度对应的 HUD 局部单位数（相机前方 2.4 / fov 45 / 节点 scale 0.1），约 19.88 */
 export const HUD_VISIBLE_HEIGHT = (2 * 2.4 * Math.tan((45 * Math.PI) / 360)) / 0.1
 
-/** XR HUD 标称字号 × 实拍换算系数（XR Text 的 size 与 CSS 字号不是精确 1:1） */
+/** HUD 标称字号 × 实拍换算系数（旧 HUD 的 size 与 CSS 字号不是精确 1:1） */
 export const TITLE_SIZE = 0.968
 export const CONTENT_SIZE = 0.435
 export const STEP_SIZE = 0.4
 export const BUTTON_TEXT_SIZE = 0.412
 export const TIP_SIZE = 0.28
 
-/** 纵向标定（HUD 单位）：字形有基线偏移，按实拍把行框挪到与 XR 相同的像素位置 */
+/** 纵向标定（HUD 单位）：字形有基线偏移，按实拍把行框挪到标定的像素位置 */
 export const STEP_Y = 8.3
 export const TITLE_Y = -1.4
 export const CONTENT_Y = -2.655
 export const TIP_OFFSET_Y = -1.12
-/** 实拍基线补偿：步骤条 glyph 左留白比 XR 小 → 右移 0.6 CSS px；按钮字在胶囊里要再下移 2 CSS px */
+/** 实拍基线补偿：步骤条 glyph 左留白偏小 → 右移 0.6 CSS px；按钮字在胶囊里要再下移 2 CSS px */
 export const STEP_DX = 0.6
 export const BUTTON_TEXT_DY = 2.0
 

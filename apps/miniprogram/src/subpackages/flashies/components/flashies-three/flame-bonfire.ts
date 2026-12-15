@@ -1,58 +1,52 @@
 // @ts-nocheck
 /**
- * ⭐ 连战「篝火」· 与 XR flame.glb 同形的代码几何（5 根粗木柴 + 9 块宽石堆）+ 程序化粒子火 / 柔光。
+ * ⭐ 连战「篝火」· 程序化代码几何（5 根粗木柴 + 9 块宽石堆）+ 程序化粒子火 / 柔光（不加载任何 GLB）。
  *
- * 基准：apps/miniprogram/src/components/flashies/assets/flame.glb（只读它的布局参数，运行时**不读 GLB**）。
- * 从 GLB 解出的静止几何（根节点 x 缩放 1.25 后的旧世界坐标；底边 y=-350，包围盒
+ * 基准：旧版参考 GLB 的布局参数（GLB 已随旧组件清退，运行时不再读取）。
+ * 参考静止几何（根节点 x 缩放 1.25 后的参考世界坐标；底边 y=-350，包围盒
  * x[-226.4,254.9] y[-350,-143.1] z[-187.8,195.7] = 481.4 × 206.9 × 383.5）：
  *   · 木柴 5 根：半径 20（粗柴），长 161.2 / 203.4 / 172.8 / 218.8 / 185.8；外端落在半径
  *     88 / 132 / 98 / 146 / 108 的地面圈（y=-330），内端在 y=-188 / -158 / -178 / -150 / -170 向中心靠拢；
- *     径向 8 / 7 节交替；材质 roughness .76、metalness 0（GLB 原色 0x704330，共享棚灯比 XR 偏亮偏红，
- *     这里按实拍压到 0x5f4034 以对齐 XR 的深棕木柴）。
+ *     径向 8 / 7 节交替；材质 roughness .76、metalness 0（参考原色 0x704330，共享棚灯下偏亮偏红，
+ *     这里按实拍压到 0x5f4034 以对齐深棕木柴）。
  *   · 石头 9 块：DodecahedronGeometry(1, 0) 低面数，半径 155 围一圈（y=-304±5），缩放
  *     (46+7·(k%3), 34+6·(k%2), 42+5·(k%3))，旋转 (.3k, .8k, .2k)；底部 20% 顶点压平贴地；
  *     每个三角面一组顶点色（GLB 是 [.88v,.73v,.50v]、v 0.78–1.0；共享灯光下偏白，按实拍调成
  *     [.92v,.74v,.45v]、v 0.76–1.0）→ 浅黄石堆的明暗切面；材质白底（靠顶点色）、roughness .94、metalness 0。
- *   · 火不在 GLB 里 —— XR 用两层 xr-particle（flashies-spark 64px 径向软点）烧出橙色火团：
+ *   · 火不在参考几何里 —— 旧版用两层粒子（64px 径向软点）烧出橙色火团：
  *     外层 start (1,.48,.08,.85) → end (1,.16,.01,0)、size 0.16–0.32 world、life .6–1.25s、speed .35–.85；
  *     内层 start (1,.85,.32,.9) → end (1,.42,.05,0)、size .09–.20 world、life .3–.7s；
- *     发射盒约 ±0.22 × 0.02–0.16 × ±0.06 world，向上升。换算到旧世界单位（0.16 world ≈ 75 单位）
- *     并用一套程序化 Points shader 重现（逐粒子尺寸/颜色/透明度 + 高斯软点）。为了让火团像 XR 实拍那样
+ *     发射盒约 ±0.22 × 0.02–0.16 × ±0.06 world，向上升。换算到参考世界单位（0.16 world ≈ 75 单位）
+ *     并用一套程序化 Points shader 重现（逐粒子尺寸/颜色/透明度 + 高斯软点）。为了让火团像参考实拍那样
  *     是一整团连续的橙色（而不是一颗颗火星），这里分四层：body（18 个大而慢的软团，撑起主体）、
- *     outer（70 颗 XR 外层火舌）、inner（16 颗亮黄火芯，留在柴堆口附近）、halo（14 个大尺寸低透明
- *     橙色软点，补 XR 实拍里火团外那圈柔和发光；模型内没有 XR 的 bglight 层）。
- *     ⚠️ 火用**正常 alpha 混合**（不是 AdditiveBlending）：XR 的橙色会把蓝底整个盖掉（实拍 R>G>B），
- *     加法混色只能把蓝底越加越亮，永远出不来橙色。粒子不随木柴自转（XR 只转 xr-gltf，xr-particle 不转）。
- *   · 地面：XR 的地面只给 flame（cookie/trophy 没有影子）；共享舞台里主光是 VSM 软影，这里加一块
+ *     outer（70 颗外层火舌）、inner（16 颗亮黄火芯，留在柴堆口附近）、halo（14 个大尺寸低透明
+ *     橙色软点，补实拍里火团外那圈柔和发光；模型内没有 bglight 层）。
+ *     ⚠️ 火用**正常 alpha 混合**（不是 AdditiveBlending）：参考实拍的橙色会把蓝底整个盖掉（R>G>B），
+ *     加法混色只能把蓝底越加越亮，永远出不来橙色。粒子不随木柴自转（旧版只转模型，粒子不转）。
+ *   · 地面：旧版的地面只给 flame（cookie/trophy 没有影子）；共享舞台里主光是 VSM 软影，这里加一块
  *     ShadowMaterial 水平面接住木柴/石头的投影（与 cookie 的 ShadowMaterial 同一口径，opacity .22）。
- *   · 画面尺寸：stage 按画框宽 65% fit；GLB 的轴对齐宽 481.4 在 34° 侧前机位下的可见投影 ≈ 441，
- *     且 XR 原版对 flame 的固定缩放 0.002336 = 1.02993/441 —— 所以 fit 包围盒宽取 441，屏上大小对齐 XR。
+ *   · 画面尺寸：stage 按画框宽 65% fit；参考几何的轴对齐宽 481.4 在 34° 侧前机位下的可见投影 ≈ 441，
+ *     且旧版对 flame 的固定缩放 0.002336 = 1.02993/441 —— 所以 fit 包围盒宽取 441，屏上大小对齐参考实拍。
  *
- * 两种用法（约定见 models.ts）：
+ * 用法（约定见 models.ts）：
  *   · `createFlameBonfireModel()`：root 原点＝静止姿态（含粒子/光晕可见轨迹）的视觉包围盒中心；
  *     root 自身不带缩放/旋转，位置/缩放由共享舞台按画框 fit；木柴+石头在 art 里绕 Y 自转 1.05 rad/s；
- *   · `createFlameBonfire(...)`：旧的「独立 WebGLRenderer + 正交相机」包装（旧入口兼容）。
+ *     渲染器 / 相机 / 灯光 / 环境由 shared-stage 统一提供。
  */
 import {
   BufferAttribute,
   BufferGeometry,
   CylinderGeometry,
   DodecahedronGeometry,
-  DirectionalLight,
   Group,
   Mesh,
   MeshStandardMaterial,
-  OrthographicCamera,
   PlaneGeometry,
   Points,
-  Scene,
   ShaderMaterial,
   ShadowMaterial,
-  SRGBColorSpace,
   Vector2,
   Vector3,
-  WebGLRenderer,
-  AmbientLight,
 } from './three-bundle'
 import type { FlashiesModel } from './models'
 
@@ -73,7 +67,7 @@ const ROCK_COUNT = 9
 const ROCK_RING_R = 155
 const ROCK_Y = -304
 
-/** 初始自转相位（rad）：对齐 XR hold-3 实拍帧（XR 该帧 ≈ 转 0.35 rad；共享舞台 hold-3 约在挂载后 3.1s） */
+/** 初始自转相位（rad）：对齐参考 hold-3 实拍帧（该帧 ≈ 转 0.35 rad；共享舞台 hold-3 约在挂载后 3.1s） */
 const FLAME_SPIN_PHASE = 3.38
 
 /** 共享舞台的地面投影：太淡会像悬空，太重会抢火的光；与奖杯/饼干同一张 ShadowMaterial 口径。 */
@@ -228,7 +222,7 @@ void main() {
   // 点大小换算：aSize 是模型局部单位，× 模型世界缩放（stage 设的 root.scale）= world 尺寸；
   // 透视相机下 world→像素 = world * projectionMatrix[1][1] * 画布高/2 / -z
   // （projectionMatrix[1][1] = cot(fov/2)；⚠️ 比 Three 内置 PointsMaterial 的 scale=height/2 多这一项，
-  //   否则粒子会比 XR 的 0.16–0.32 world 小 2.4 倍，火团就散成小火星了）。
+  //   否则粒子会比参考的 0.16–0.32 world 小 2.4 倍，火团就散成小火星了）。
   float worldScale = length(modelMatrix[1].xyz);
   gl_PointSize = max(1.0, aSize * worldScale * uPixelScale * projectionMatrix[1][1] / max(0.001, -mvPosition.z));
   gl_Position = projectionMatrix * mvPosition;
@@ -253,16 +247,16 @@ void main() {
 `
 
 /**
- * 火团四层种子：火焰主体（body，大而慢的橙色软团）+ 外层（outer，XR 的 72 容量/34 发射率那一层）
- * + 亮黄火芯（inner，XR 的 40/25 那层）+ 柔光（halo，补 XR 实拍里火团外那圈发光）。
- * 尺寸/速度按 XR 的 world 口径换算：1 旧世界单位 ≈ 1.03/481.4 world（stage 按 481.4 的长边 fit 到
- * 65% 画框宽），所以 XR 的 0.16–0.32 world ≈ 75–150 单位；速度 .35–.85 world/s ≈ 165–400 单位/s。
+ * 火团四层种子：火焰主体（body，大而慢的橙色软团）+ 外层（outer，旧版的 72 容量/34 发射率那一层）
+ * + 亮黄火芯（inner，旧版的 40/25 那层）+ 柔光（halo，补实拍里火团外那圈发光）。
+ * 尺寸/速度按旧版的 world 口径换算：1 旧世界单位 ≈ 1.03/481.4 world（stage 按 481.4 的长边 fit 到
+ * 65% 画框宽），所以旧版的 0.16–0.32 world ≈ 75–150 单位；速度 .35–.85 world/s ≈ 165–400 单位/s。
  * (x0,y0,z0) 是发射点（旧世界坐标；地面 y=-350，柴堆顶约 y=-143），速度单位＝旧世界单位/秒。
  */
 function makeFlameLayers() {
   const layers = []
 
-  // 主体：大尺寸慢速橙色软团 —— 对应 XR 实拍里那团连续的橙色火焰本体（不是一颗颗火星）
+  // 主体：大尺寸慢速橙色软团 —— 对应实拍里那团连续的橙色火焰本体（不是一颗颗火星）
   {
     const rng = makeRng(0x0badf00d)
     const seeds = []
@@ -289,7 +283,7 @@ function makeFlameLayers() {
     layers.push({ kind: 'body', seeds, falloff: 3.4, depthTest: true, renderOrder: 29 })
   }
 
-  // 外层：橙色火团（XR: capacity 72 / emit 34 / life .6–1.25 / size .16–.32 / start 1,.48,.08,.85 → end 1,.16,.01,0）
+  // 外层：橙色火团（旧版: capacity 72 / emit 34 / life .6–1.25 / size .16–.32 / start 1,.48,.08,.85 → end 1,.16,.01,0）
   {
     const rng = makeRng(0x51a7c0de)
     const seeds = []
@@ -316,7 +310,7 @@ function makeFlameLayers() {
     layers.push({ kind: 'outer', seeds, falloff: 4.3, depthTest: true, renderOrder: 30 })
   }
 
-  // 内层：亮黄火芯（XR: capacity 40 / emit 25 / life .3–.7 / size .09–.20 / start 1,.85,.32,.9 → end 1,.42,.05,0）
+  // 内层：亮黄火芯（旧版: capacity 40 / emit 25 / life .3–.7 / size .09–.20 / start 1,.85,.32,.9 → end 1,.42,.05,0）
   {
     const rng = makeRng(0x2b9f4a17)
     const seeds = []
@@ -343,7 +337,7 @@ function makeFlameLayers() {
     layers.push({ kind: 'inner', seeds, falloff: 4.8, depthTest: true, renderOrder: 31 })
   }
 
-  // 光晕：大而淡的橙色软点（XR 实拍里火团外那圈柔和发光；Three 原版没有 bglight 层，这里补在模型内）
+  // 光晕：大而淡的橙色软点（实拍里火团外那圈柔和发光；模型内没有 bglight 层，这里补上）
   {
     const rng = makeRng(0x7e11c0a5)
     const seeds = []
@@ -458,7 +452,7 @@ function buildFlamePoints(layer, center) {
     },
     vertexShader: FIRE_VERT,
     fragmentShader: FIRE_FRAG,
-    // ⚠️ 用正常 alpha 混合，不是 AdditiveBlending：XR 的橙色火团会把蓝底完全盖掉
+    // ⚠️ 用正常 alpha 混合，不是 AdditiveBlending：旧版的橙色火团会把蓝底完全盖掉
     // （实拍色 R>G>B，如 238,151,64；加法混色只能把蓝底越加越亮，永远出不来橙色）
     transparent: true,
     depthWrite: false,
@@ -498,20 +492,15 @@ function writeFlamePoints(buf, tt, fade) {
 
 export interface FlameBonfireModel extends FlashiesModel {}
 
-export interface FlameBonfireScene {
-  renderAt(t: number, exitProgress?: number): void
-  dispose(): void
-}
-
 export function createFlameBonfireModel(): FlameBonfireModel {
   const root = new Group()
-  /** 自转组：木柴+石头（XR 只转 xr-gltf，粒子是不转的兄弟节点） */
+  /** 自转组：木柴+石头（旧版只转模型，粒子是不转的兄弟节点） */
   const art = new Group()
   root.add(art)
   const content = new Group()
   content.scale.x = GLB_X_SCALE
   art.add(content)
-  /** 粒子/光晕组：不随 art 自转（与 XR 的 xr-particle 一致） */
+  /** 粒子/光晕组：不随 art 自转（与旧版粒子一致） */
   const fireRoot = new Group()
   root.add(fireRoot)
 
@@ -533,11 +522,11 @@ export function createFlameBonfireModel(): FlameBonfireModel {
   /**
    * ⚠️ bounds 是给共享舞台 fit 用的**画框包围盒**，不是机械的轴对齐 AABB：
    *   · 宽取 F3_FIT_EDGE = 441 而不是 GLB 的 481.4：宽石圈躺在水平面上，相机在 34° 侧前方看，
-   *     481 的轴对齐宽投到画面上只有 ~441（≈ 0.92 倍）；XR 原版对 flame 用的固定缩放 0.002336
-   *     = 共享舞台 65% fit 的 1.03 world / 441 —— 取 441 才能让三屏里火焰的画面大小和 XR 实拍一致
+   *     481 的轴对齐宽投到画面上只有 ~441（≈ 0.92 倍）；旧版对 flame 用的固定缩放 0.002336
+   *     = 共享舞台 65% fit 的 1.03 world / 441 —— 取 441 才能让三屏里火焰的画面大小和参考实拍一致
    *     （直接拿 481 去 fit 会小 8.4%，石堆/木柴都明显小一圈）。
    *   · 高也封顶在 441（F3_FIT_EDGE）：光晕/淡尾迹可以略微越出这个框（只影响 fit 输入，不会被裁），
-   *     但 fit 的长边始终是 441 → scale 恒为 1.02993/441 = 0.002335（≈ XR 的 0.002336）；
+   *     但 fit 的长边始终是 441 → scale 恒为 1.02993/441 = 0.002335（≈ 旧版的 0.002336）；
    *   · 底边仍是真实几何的 y=-350（stage 用它对齐 F3_GROUND_Y）。
    */
   const F3_FIT_EDGE = 441
@@ -550,8 +539,6 @@ export function createFlameBonfireModel(): FlameBonfireModel {
     height: rawMax[1] - rawMin[1],
     depth: rawMax[2] - rawMin[2],
   }
-  /** 旧独立舞台：root 在原点时旧世界坐标 = 原坐标；root 原点（包围盒中心）在旧世界的位置 */
-  const legacyPosition = [center[0], center[1], center[2]]
 
   // 把几何归到「root 原点＝包围盒中心」：content 平移到 -center（再乘 x*1.25 后 = 旧世界 − center）
   content.position.set(-center[0], -center[1], -center[2])
@@ -607,36 +594,5 @@ export function createFlameBonfireModel(): FlameBonfireModel {
   }
 
   update(0)
-  return { root, bounds, legacyPosition, update, dispose }
-}
-
-/** 旧「独立 WebGLRenderer + 正交相机」包装（兼容旧入口；共享舞台不走这里）。 */
-export function createFlameBonfire(canvas, gl, width, height, dpr) {
-  const renderer = new WebGLRenderer({ canvas, context: gl, antialias: true, alpha: true, preserveDrawingBuffer: true })
-  renderer.setPixelRatio(dpr); renderer.setSize(width, height, false); renderer.outputColorSpace = SRGBColorSpace
-  const scene = new Scene(); scene.background = null
-  const camera = new OrthographicCamera(-width / 2, width / 2, width / 2, -width / 2, 1, 2000); camera.position.set(0, 0, 1000); camera.lookAt(0, 0, 0)
-  scene.add(new AmbientLight(0xffffff, 1.6))
-  const key = new DirectionalLight(0xfff0dd, 2.6); key.position.set(-150, 260, 400); scene.add(key)
-  const fill = new DirectionalLight(0xbfd8ff, 1.0); fill.position.set(200, 60, 300); scene.add(fill)
-
-  const model = createFlameBonfireModel()
-  // 旧正交舞台：按模型最大边 fit 进方形画框并居中（新火焰比旧版宽很多，不能再按旧世界坐标直接摆）
-  const fit = (Math.min(width, height) * 0.82) / Math.max(model.bounds.width, model.bounds.height)
-  model.root.scale.setScalar(fit)
-  scene.add(model.root)
-
-  function renderAt(t, exitProgress = 0) {
-    const exit = clamp01(Number.isFinite(exitProgress) ? exitProgress : 0)
-    if (exit >= 1) { renderer.clear(); return }
-    model.update(t)
-    renderer.render(scene, camera)
-  }
-  return {
-    renderAt,
-    dispose() {
-      try { model.dispose() } catch (e) { /* best-effort */ }
-      try { renderer.dispose() } catch (e) { /* best-effort */ }
-    },
-  }
+  return { root, bounds, update, dispose }
 }

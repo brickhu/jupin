@@ -1,5 +1,5 @@
 /**
- * ⭐ flashies 的**纯逻辑**：把页面传进来的 `steps` 统一成组件视图，并算出背景图的过渡层。
+ * ⭐ flashies 的**步骤描述 / 纯逻辑**（页面与 flashies-three 共用；从旧组件目录迁到 lib/）。
  *
  * 一步的完整形状（`title` / `scene` 必填）：
  *
@@ -13,18 +13,20 @@
  *       image: '/assets/xxx.png',        // 可选；背景图（本地 / 网络 / data URI 都行）
  *     },
  *     confirm: { text: '我知道了' },     // 可选；不传 = 「我知道了」
- *     scene: 'flame',                    // ⭐ 必填：canvas 场景名（见 flashies 的 XR 场景）
+ *     scene: 'flame',                    // ⭐ 必填：场景名 cookie / trophy / flame（flashies-three 的三个 scene）
  *   }
  *
- * ⭐⭐ **图区是场景舞台**：2D / 3D 场景代码（绘制 + 音效 + 时长）都以 `scene` 名字分发
- *    （`trophy` / `cookie` / `flame` 走 WebGL 3D，flashies 备用），步骤只写可序列化的 scene 名 →
- *    不再有图片 / 图标 / 插槽 / sound / animation 字段。
- *    ⚠️ 函数不能过 WXML 数据层（JSON 序列化会丢），所以“一段代码”= 场景模块 + 外面的 scene 名。
+ * ⭐⭐ **图区是场景舞台**：绘制 + 音效都以 `scene` 名字分发（`trophy` / `cookie` / `flame` 走
+ *    flashies-three 的 WebGL 3D），步骤只写可序列化的 scene 名 → 不再有图片 / 图标 / 插槽 /
+ *    sound / animation 字段。
+ *
+ * ⚠️ 页面现在用 flashies-three 的命令式 API，直接消费 `cookieFlowStep` / `rankFlowStep` /
+ *    `FlowStep` / `DEFAULT_CONFIRM_TEXT`；其余的归一化 / 背景层 helper 保留原 API（不删功能）。
  */
 
 export const TROPHY_BG = '#8A38F5'
 export const TROPHY_FG = '#FFF3D8'
-import { beatenPercentOf } from '../../lib/check-tip'
+import { beatenPercentOf } from './check-tip'
 
 export interface FlowStepTheme {
   /** 页面底色（CSS 颜色，可含 var()） */
@@ -52,7 +54,7 @@ export interface FlowStep {
   content?: string
   theme?: FlowStepTheme
   confirm?: FlowStepConfirm
-  /** 必填：canvas 场景名（见 flashies 的 XR 场景） */
+  /** 必填：场景名 cookie / trophy / flame（flashies-three 的三个 scene） */
   scene: string
 }
 
@@ -195,7 +197,7 @@ export function cookieFlowStep(earned: number): FlowStep {
     key: 'cookie',
     title: '饼干+' + Math.max(0, Math.floor(Number(earned) || 0)),
     content: '饼干可以补充能量及连战天数',
-    /** ⭐ 饼干整屏青绿底黑字；场景：WebGL 3D 饼干，220ms 到账双音木琴，时长 780ms */
+    /** ⭐ 饼干整屏青绿底黑字；场景：flashies-three 的 cookie（220ms 到账音） */
     theme: { bg: COOKIE_BG, fg: COOKIE_FG },
     scene: 'cookie',
   }

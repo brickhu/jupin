@@ -4,7 +4,7 @@ import type { FlashiesView } from './view'
 
 /**
  * 把组件当真的跑一遍（不是只测纯函数）：用桩抓住 `Component({...})`，造实例 + 假时钟，
- * 走 show / translate / hide、fake touch 命中、clicked / failed / done、旧 steps adapter 与 detached dispose。
+ * 走 show / translate / hide、fake touch 命中、clicked / failed / done 与 detached dispose。
  * 3D 舞台 / HUD / 播放器全部打桩，只验证状态机、事件与调用顺序。
  */
 
@@ -15,7 +15,6 @@ interface CapturedConfig {
   data: Record<string, any>
   methods: Record<string, (...args: any[]) => any>
   lifetimes: { created: () => void; attached: () => void; detached: () => void }
-  observers: Record<string, (...args: any[]) => void>
 }
 
 const WIN_W = 375
@@ -34,7 +33,7 @@ vi.mock('./shared-stage', () => ({
 vi.mock('./ui', () => ({
   createThreeUI: (...args: any[]) => hoisted.uiFactory!(...args),
 }))
-vi.mock('../../lib/audio/play', () => ({
+vi.mock('../../../../lib/audio/play', () => ({
   playSound: (src: string) => hoisted.playSound!(src),
 }))
 
@@ -471,56 +470,6 @@ describe('flashies-three 命令式流程（组件实例 + 假时钟）', () => {
     inst.hide()
     advance(500)
     expect(named(events, 'done')).toHaveLength(1)
-  })
-
-  it('旧 steps adapter：show+steps 自动三步（confirm / done 照旧），cursor 只显示 第 N 步（不带总步数）', () => {
-    const { inst, events } = makeInstance()
-    inst.data.steps = [
-      { key: 'cookie', title: '饼干+3', content: '饼干可以补充能量', theme: { bg: '#59D4B5', fg: '#000000' }, scene: 'cookie' },
-      { key: 'rank', title: '位列第3', content: '厉害，你打败了85%的读友', theme: { bg: '#8A38F5', fg: '#FFF3D8' }, scene: 'trophy' },
-      { key: 'streak', title: '连战3天', content: '连续战斗，继续保持', theme: { bg: '#4177C9', fg: '#ffffff' }, scene: 'flame' },
-    ]
-    inst.data.show = true
-    cfg!.observers['show, steps']!.call(inst, true)
-    expect(inst.debugState().phase).toBe('enter')
-    expect(inst.debugState().legacy).toBe(true)
-    advance(700)
-    expect(inst.debugState().phase).toBe('hold')
-    expect(inst._ui.hudState().view.cursor).toBe('第 1 步')
-    expect(inst._ui.hudState().buttons.map((x: AnyRecord) => x.key)).toEqual(['cookie'])
-
-    tap(inst, 'cookie')
-    // 旧 adapter：emit confirm 后组件自己立刻切下一步，不 emit clicked
-    expect(named(events, 'confirm')).toEqual([{ name: 'confirm', detail: { key: 'cookie', index: 0, last: false } }])
-    expect(named(events, 'clicked')).toHaveLength(0)
-    expect(inst.debugState().phase).toBe('transit')
-    advance(700)
-    expect(inst.debugState().phase).toBe('hold')
-    expect(inst._ui.hudState().view.cursor).toBe('第 2 步')
-    expect(played).toEqual(['/assets/cookie-land.wav', '/assets/trophy.wav'])
-
-    tap(inst, 'rank')
-    expect(named(events, 'confirm')[1]).toEqual({ name: 'confirm', detail: { key: 'rank', index: 1, last: false } })
-    advance(700)
-    expect(inst._ui.hudState().view.cursor).toBe('第 3 步')
-    expect(played).toEqual(['/assets/cookie-land.wav', '/assets/trophy.wav', '/assets/match.wav'])
-
-    tap(inst, 'streak')
-    expect(named(events, 'confirm')[2]).toEqual({ name: 'confirm', detail: { key: 'streak', index: 2, last: true } })
-    advance(500)
-    expect(named(events, 'done')).toHaveLength(1)
-    expect(inst.debugState().open).toBe(false)
-    expect(stages[0]!.disposed).toBe(1)
-    expect(uis[0]!.disposed).toBe(1)
-
-    // 页面收到 done 后按旧方式把 show 置 false → observer 不再报错
-    inst.data.show = false
-    cfg!.observers['show, steps']!.call(inst, false)
-    expect(inst.debugState().open).toBe(false)
-    // 空 steps：旧行为静默不启动
-    inst.data.steps = []
-    cfg!.observers['show, steps']!.call(inst, true)
-    expect(inst.debugState().phase).toBe('idle')
   })
 
   it('窗口销毁：detached 释放舞台与 HUD、停掉时钟并 emit interrupt；之后不再渲染', () => {

@@ -15,7 +15,7 @@
 import { loadEnv } from '../../tools/env.mjs'
 import { build, context } from 'esbuild'
 import { cp, rm, mkdir, readdir, writeFile } from 'node:fs/promises'
-import { existsSync, readFileSync, readdirSync, watch, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync, watch, writeFileSync } from 'node:fs'
 import { join, resolve, dirname, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createGenerator } from 'unocss'
@@ -349,7 +349,8 @@ function walkDist(dir) {
 /**
  * 拷贝 WXML / WXSS / JSON / 图片等静态资源。
  * `lib/vendor/three` 整目录不复制（许可证在同级 THREE-LICENSE.txt）：Three 的 JS 已经由
- * esbuild 编进 `pages/scene3d/three-bundle.js` 分包；原始 three.module.js 再复制一份会白白多 1.2 MiB。
+ * esbuild 编进 `subpackages/flashies/components/flashies-three/three-bundle.js` 分包；
+ * 原始 three.module.js 再复制一份会白白多 1.2 MiB。
  */
 const THREE_VENDOR_SRC = join(SRC, 'lib', 'vendor', 'three')
 async function copyAssets() {
@@ -621,7 +622,7 @@ function assertSharedModulesExternal() {
   // ⚠️ **组件也要查**：nav-bar 的头像、user-sheet 的战绩都读着同一个 store。
   //    只查 pages 的话，组件那份被内联进来时这条断言完全看不见 ——
   //    而症状和页面那份一模一样（跨页面状态又变成各存各的），一样难查。
-  const roots = [resolve(DIST, 'pages'), resolve(DIST, 'components')].filter((d) => existsSync(d))
+  const roots = [resolve(DIST, 'pages'), resolve(DIST, 'components'), resolve(DIST, 'subpackages')].filter((d) => existsSync(d))
 
   for (const file of roots.flatMap((d) => walkJs(d))) {
     const src = readFileSync(file, 'utf8')
@@ -686,6 +687,66 @@ function assertRequiresResolve() {
   }
 }
 
+/**
+ * ⭐ 包体统计 + 微信单包 2 MiB 上限守卫（构建期就拦，不等真机传不上去）。
+ *
+ * 主包 = 不属于任何分包 root 的文件；分包 = app.json subpackages 各自 root 下的文件。
+ * 重组件（three-bundle / 三个 3D 模型 / HUD）在 `subpackages/flashies` 里，靠
+ * 「分包异步化 + 占位组件」加载；主包只剩轻量页面/组件代码。
+ * ⚠️ 输出每一包大小 + 最大的 8 个文件，方便一眼看出主包又胖回去了。
+ */
+const PACKAGE_LIMIT = 2 * 1024 * 1024
+function reportPackageSizes() {
+  const app = JSON.parse(readFileSync(join(DIST, 'app.json'), 'utf8'))
+  const roots = (app.subpackages || app.subPackages || []).map((s) => String(s.root || '')).filter(Boolean)
+  const subs = new Map()
+  for (const r of roots) subs.set(r, { bytes: 0, files: 0 })
+  const main = { bytes: 0, files: 0 }
+  const all = []
+  for (const f of walkDist(DIST)) {
+    const rel = relative(DIST, f).replace(/\\/g, '/')
+    const bytes = statSync(f).size
+    all.push({ rel, bytes })
+    const root = roots.find((r) => rel === r || rel.startsWith(r + '/'))
+    if (root) {
+      const e = subs.get(root)
+      if (e) {
+        e.bytes += bytes
+        e.files += 1
+      }
+    } else {
+      main.bytes += bytes
+      main.files += 1
+    }
+  }
+  const kib = (n) => (n / 1024).toFixed(1) + ' KiB'
+  const mib = (n) => (n / 1048576).toFixed(3) + ' MiB'
+  const total = all.reduce((a, s) => a + s.bytes, 0)
+  console.log(`[size] 主包 ${kib(main.bytes)}（${mib(main.bytes)}，${main.files} 文件）`)
+  for (const r of roots) {
+    const e = subs.get(r)
+    if (e && e.files > 0) console.log(`[size] 分包 ${r} ${kib(e.bytes)}（${e.files} 文件）`)
+  }
+  console.log(`[size] 总计 ${kib(total)}（${mib(total)}，${all.length} 文件）`)
+  console.log(
+    '[size] 最大的 8 个文件：' +
+      all
+        .slice()
+        .sort((a, b) => b.bytes - a.bytes)
+        .slice(0, 8)
+        .map((s) => `${s.rel} ${kib(s.bytes)}`)
+        .join(' · '),
+  )
+  const over = []
+  if (main.bytes > PACKAGE_LIMIT) over.push('主包 ' + mib(main.bytes))
+  for (const [r, e] of subs) if (e.files > 0 && e.bytes > PACKAGE_LIMIT) over.push('分包 ' + r + ' ' + mib(e.bytes))
+  if (over.length > 0) {
+    console.error('❌ 包体超过微信单包 2 MiB 上限：' + over.join('、'))
+    console.error('   修法：把重代码 / 资源挪进分包（参考 subpackages/flashies 的组件分包），不要删业务功能。')
+    process.exit(1)
+  }
+}
+
 async function run() {
   await rm(DIST, { recursive: true, force: true })
   await mkdir(DIST, { recursive: true })
@@ -715,6 +776,7 @@ async function run() {
   assertNoModernSyntax()
   assertSharedModulesExternal()
   assertRequiresResolve()
+  reportPackageSizes()
 
   if (WATCH) watchStaticAssets()
   console.log(WATCH ? '[build] 初始构建完成，等待变更…' : '[build] ✅ 完成 → dist/')

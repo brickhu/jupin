@@ -160,7 +160,7 @@ describe('生成的图标样式（src/icons.wxss）', () => {
   it('⭐ 页面 / 组件 / lib 里不许出现裸 SVG 图标（必须走 icons.wxss / ui-icon）', async () => {
     const { readdirSync, statSync, readFileSync } = await import('node:fs')
     const { join } = await import('node:path')
-    const roots = ['components', 'pages', 'lib']
+    const roots = ['components', 'pages', 'lib', 'subpackages']
     const bad: string[] = []
     const walk = (dir: string) => {
       for (const n of readdirSync(dir)) {
@@ -195,6 +195,7 @@ describe('生成的图标样式（src/icons.wxss）', () => {
     }
     walk(HERE + 'components')
     walk(HERE + 'pages')
+    walk(HERE + 'subpackages')
 
     const bad: string[] = []
     for (const f of files) {

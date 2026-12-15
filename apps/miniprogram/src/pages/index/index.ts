@@ -44,16 +44,10 @@ import { recordTextOf, shareCardTokensOf, type ShareCardModel } from '../../lib/
 import { parseShareLaunch } from '../../lib/share-link'
 import { createPlayerController } from './player-controller'
 import type { PlayerCheckWord, PlayerController, PlayerHandle } from './player-controller'
-import { cookieFlowStep, rankFlowStep, DEFAULT_CONFIRM_TEXT, type FlowStep } from '../../components/flashies/flashies-steps'
-import type { FlashiesViewInput } from '../../components/flashies-three/view'
+import { cookieFlowStep, rankFlowStep, DEFAULT_CONFIRM_TEXT, type FlowStep } from '../../lib/flashies-steps'
+import { waitForFlashies, type FlashiesFlowHandle } from '../../lib/flashies-flow'
+import type { FlashiesViewInput } from '../../subpackages/flashies/components/flashies-three/view'
 import type { AudioRef, ClaimCookiesResponse, DictAudioRefs } from '@jushuo/shared'
-
-/** flashies-three 的命令面（页面通过 selectComponent('#flashies-flow') 拿到） */
-interface FlashiesFlowHandle {
-  show(view: FlashiesViewInput): boolean
-  translate(view: FlashiesViewInput): boolean
-  hide(): boolean
-}
 
 /**
  * 共享的 FlowStep（cookieFlowStep / rankFlowStep / 连战步骤）→ flashies-three view：
@@ -848,19 +842,33 @@ Page({
     s.confirmApplied = false
     s.flowHadSteps = steps.length > 0
     if (steps.length === 0) return Promise.resolve()
-    const flow = this.selectComponent('#flashies-flow') as unknown as FlashiesFlowHandle | null
-    if (!flow || typeof flow.show !== 'function') return Promise.resolve()
     const views = flashiesViewsOf(steps)
-    const first = views[0]
-    if (!first) return Promise.resolve()
+    if (!views.length) return Promise.resolve()
     s.flowViews = views
     s.flowIndex = 0
     return new Promise<void>((resolve) => {
       s.flowResolve?.()
       s.flowResolve = resolve
-      /** 命令式 API：页面先 show 第一屏；参数不合法 / 组件拒绝时立刻收口，不让 Promise 挂住 */
-      if (!flow.show(first)) this.finishConfirmFlow(false)
+      /**
+       * 分包异步化：flashies-three 在 `subpackages/flashies` 里（占位 view → 真组件）。
+       * 组件就绪前 selectComponent 拿不到实例 ⇒ 等 `waitForFlashies` 就绪后再 show；
+       * 等待期间被中断 / 超时都要收口（见 showFlashiesWhenReady / failFlashies）。
+       */
+      void this.showFlashiesWhenReady(views)
     })
+  },
+
+  /** 等分包里的 flashies-three 就绪 → show 第一屏；中断/超时/参数问题都只收口，不挂住确认 Promise */
+  async showFlashiesWhenReady(views: FlashiesViewInput[]): Promise<void> {
+    const s = this.data.scratch
+    const flow = await waitForFlashies(this, { alive: () => !!s.flowResolve })
+    if (!s.flowResolve) return
+    const first = views[0]
+    if (!flow || !first) {
+      this.failFlashies('mount', 'flashies-three 分包组件未就绪')
+      return
+    }
+    if (!flow.show(first)) this.finishConfirmFlow(false)
   },
 
   /**
@@ -897,8 +905,13 @@ Page({
    */
   onFlashiesFailed(e: WechatMiniprogram.CustomEvent): void {
     const d = (e.detail || {}) as { stage?: string; error?: string }
-    console.warn('[flashies-three] failed:', d.stage || '', d.error || '')
-    if (d.stage === 'render') return
+    this.failFlashies(d.stage || '', d.error || '')
+  },
+
+  /** 统一的失败收口：render 只记日志（转场时钟会走完）；其余致命失败立刻 resolve，别挂住确认 Promise */
+  failFlashies(stage: string, error: string): void {
+    console.warn('[flashies-three] failed:', stage, error)
+    if (stage === 'render') return
     if (!this.data.scratch.flowResolve) return
     this.finishConfirmFlow(false)
   },

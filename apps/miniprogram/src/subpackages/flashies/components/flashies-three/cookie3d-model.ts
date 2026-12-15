@@ -1,33 +1,29 @@
 // @ts-nocheck -- vendored three.js build is JS-only; this module is the cookie scene sibling of trophy3d-model.ts.
 /**
- * ⭐ 饼干到账 · 3D 饼干（flow-modal 的 `cookie` step）——与 XR 当前 cookie.glb 同形的程序化重建。
+ * ⭐ 饼干到账 · 3D 饼干（程序化代码几何，不加载任何 GLB）。
  *
- * 基准：components/flashies/assets/cookie.glb（不能 runtime 加载 GLB；这里按它的顶点/分段/材质参数重建）。
+ * 基准：旧版参考 GLB 的顶点/分段/材质参数（GLB 已随旧组件清退，运行时不再读取）。
  *   · 饼身：48 段极角 × 20 段纬度（顶底极点 + 48×19 环）的极坐标扁球——GLB 饼身 914 顶点 / 1824 三角；
  *     轮廓按 48 段等角取极径，厚度 ±54、幂次 0.62 与低频起伏同 GLB。
  *   · 巧克力豆：正反各 10 颗，SphereGeometry(1, 12, 8) + 正弦噪声（117 顶点/颗）；位置、朝向、缩放与 GLB 节点矩阵一致。
  *   · 材质：饼身 MeshPhysical 0xd09756 / roughness .62 / clearcoat .03；豆 0x5d3c29(.5) 与 0x6f4932(.52)。
  *   · 尺寸：整体包围盒归一化到高 434.656（= 旧程序化模型高度，共享舞台 fit 不变），root 原点＝包围盒中心。
  *   · 动画：从 t=0 起绕 Y 轴匀速 1.05 rad/s 自转（无弹入缩放）；exitProgress 只做材质淡出。
- *     初始相位对齐 XR hold-1 实拍帧（该帧约在挂载后 1.36s / 转 86°，共享舞台的 hold-1 约在 1.0s）：
- *     `COOKIE3D_SPIN_PHASE = 0.44 rad`，于是挂载后约 1.03s 的定格朝向与 XR 参考帧一致。
- *   · 不烘焙地面投影：XR 的 cookie 没有地面影子（地面只给 flame）；模型不带阴影接收面。
+ *     初始相位对齐参考 hold-1 实拍帧（该帧约在挂载后 1.36s / 转 86°，共享舞台的 hold-1 约在 1.0s）：
+ *     `COOKIE3D_SPIN_PHASE = 0.44 rad`，于是挂载后约 1.03s 的定格朝向与参考帧一致。
+ *   · 不烘焙地面投影：参考里的 cookie 没有地面影子（地面只给 flame）；模型不带阴影接收面。
  *
- * 两种用法（约定见 models.ts）：
- *   · `createCookie3DModel()` 只产出几何 `root` / 材质 / `update(t)`，可直接加入共享 Three.Scene；
- *   · `createCookie3DScene(...)` 是旧「独立 WebGLRenderer + 正交相机」包装（保留原签名）。
+ * 用法（约定见 models.ts）：`createCookie3DModel()` 只产出几何 `root` / 材质 / `update(t)`，
+ * 可直接加入共享 Three.Scene；渲染器 / 相机 / 灯光 / 环境由 shared-stage 统一提供。
  */
-import { ACESFilmicToneMapping, BufferGeometry, DirectionalLight, Float32BufferAttribute, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, OrthographicCamera, PMREMGenerator, Quaternion, SRGBColorSpace, Scene, SphereGeometry, Vector3, WebGLRenderer } from './three-bundle'
-import { RoomEnvironment } from './RoomEnvironment.js'
+import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Quaternion, SphereGeometry, Vector3 } from './three-bundle'
 import type { FlashiesModel } from './models'
 
-/** 方形视口半宽（世界单位，旧独立正交相机用） */
-export const COOKIE3D_VIEW = 349
-/** XR 的图标自转：从拿到场景起匀速 1.05 rad/s，无加速段 */
+/** 图标自转：从拿到场景起匀速 1.05 rad/s，无加速段 */
 export const COOKIE3D_SPIN_SPEED = 1.05
-/** 初始自转相位（rad）：对齐 XR hold-1 实拍帧的朝向（见文件头） */
+/** 初始自转相位（rad）：对齐参考 hold-1 实拍帧的朝向（见文件头） */
 export const COOKIE3D_SPIN_PHASE = 0.44
-/** XR GLB 的饼身包围盒高度；共享舞台按它做 65% 画框 fit（三屏底边统一 groundY） */
+/** 参考饼身包围盒高度；共享舞台按它做 65% 画框 fit（三屏底边统一 groundY） */
 export const COOKIE3D_TARGET_HEIGHT = 434.6560327148438
 
 /** 48 段等角轮廓的极径（每 7.5° 一个，y 向上；首段起绕一圈，和 GLB 饼身一致） */
@@ -178,17 +174,9 @@ function measureGroup(group) {
 }
 
 export interface Cookie3DModel extends FlashiesModel {}
-export interface Cookie3DScene {
-  /** 按入场后的秒数画一帧 */
-  renderAt(t: number, exitProgress?: number): void
-  /** 释放资源（组件 detach 时调用） */
-  dispose(): void
-}
-
 /**
  * 只建饼干几何 + 材质 + 动画更新，不碰 renderer / camera / scene / 灯光 / 环境。
  * root 的原点＝静止姿态的视觉包围盒中心；root 本身不带缩放/旋转，调用方自由摆位与 fit。
- * 旧版单独渲染时把 root.position 设为 legacyPosition，即可复现原来的世界坐标。
  */
 export function createCookie3DModel(): Cookie3DModel {
   const root = new Group()
@@ -246,7 +234,7 @@ export function createCookie3DModel(): Cookie3DModel {
   root.updateMatrixWorld(true)
   const raw = measureGroup(cookie)
   cookie.position.set(-raw.center[0], -raw.center[1], -raw.center[2])
-  /** 归一化到 XR 图标高度（434.656）——共享舞台的 fit/groundY 数值沿用旧口径 */
+  /** 归一化到参考图标高度（434.656）——共享舞台的 fit/groundY 数值沿用旧口径 */
   const normalize = COOKIE3D_TARGET_HEIGHT / raw.height
 
   const bounds = {
@@ -254,9 +242,6 @@ export function createCookie3DModel(): Cookie3DModel {
     height: raw.height * normalize,
     depth: raw.depth * normalize,
   }
-  /** 旧独立正交相机看的是场景原点 → root 摆在原点（新包围盒已居中）；共享舞台不使用这个字段 */
-  const legacyPosition = [0, 0, 0]
-
   const finishMats = [cookieMat, chipDark, chipMid]
   const setFade = (fade) => {
     const transparent = fade < 1
@@ -270,7 +255,7 @@ export function createCookie3DModel(): Cookie3DModel {
     const t = Number.isFinite(time) ? Math.max(0, time) : 0
     const exit = clamp01(Number.isFinite(exitProgress) ? exitProgress : 0)
     art.scale.setScalar(normalize)
-    /** XR：从拿到场景起就绕 Y 轴匀速自转（没有弹入缩放/加速段） */
+    /** 从拿到场景起就绕 Y 轴匀速自转（没有弹入缩放/加速段） */
     art.rotation.y = t * COOKIE3D_SPIN_SPEED + COOKIE3D_SPIN_PHASE
     /** 退场只做透明度（相机 zoom/远场由舞台负责）：模型只管材质淡出 */
     setFade(1 - exit)
@@ -286,66 +271,5 @@ export function createCookie3DModel(): Cookie3DModel {
   }
 
   update(0)
-  return { root, bounds, legacyPosition, update, dispose }
-}
-
-/** 旧「独立 WebGLRenderer + 正交相机」包装：保留原签名（ui-kit 现在走 shared-stage）。 */
-export function createCookie3DScene(canvas: any, gl: any, width: number, height: number, dpr: number): Cookie3DScene {
-  const renderer = new WebGLRenderer({ canvas, context: gl, antialias: true, alpha: true, preserveDrawingBuffer: true })
-  renderer.setPixelRatio(dpr)
-  renderer.setSize(width, height, false)
-  renderer.outputColorSpace = SRGBColorSpace
-  renderer.toneMapping = ACESFilmicToneMapping
-  renderer.toneMappingExposure = 0.78
-
-  const scene = new Scene()
-  scene.background = null
-
-  const pmrem = new PMREMGenerator(renderer)
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
-  pmrem.dispose()
-
-  /** 略从前上方看（about 4°）—— 既有参考图的正面感觉，也能看出厚度 */
-  const camera = new OrthographicCamera(-COOKIE3D_VIEW, COOKIE3D_VIEW, COOKIE3D_VIEW, -COOKIE3D_VIEW, 1, 5000)
-  camera.position.set(0, 90, 1450)
-  camera.lookAt(0, 0, 0)
-
-  const key = new DirectionalLight(0xfff1df, 2.2)
-  key.position.set(0, 760, 400)
-  scene.add(key)
-
-  const fill = new DirectionalLight(0xffeadb, 0.72)
-  fill.position.set(430, 80, 620)
-  scene.add(fill)
-
-  const rim = new DirectionalLight(0xffffff, 0.45)
-  rim.position.set(80, 260, -600)
-  scene.add(rim)
-
-  const bounce = new DirectionalLight(0xffd8bc, 2.0)
-  bounce.position.set(-100, -420, 520)
-  scene.add(bounce)
-
-  const model = createCookie3DModel()
-  model.root.position.set(model.legacyPosition[0], model.legacyPosition[1], model.legacyPosition[2])
-  scene.add(model.root)
-
-  const renderAt = (time, exitProgress = 0) => {
-    const exit = clamp01(Number.isFinite(exitProgress) ? exitProgress : 0)
-    if (exit >= 1) { renderer.clear(); return }
-    camera.zoom = 1 - exit
-    camera.updateProjectionMatrix()
-    model.update(time)
-    renderer.render(scene, camera)
-  }
-
-  return {
-    renderAt,
-    dispose() {
-      try { model.dispose() } catch (e) { /* best-effort */ }
-      try { scene.environment?.dispose?.() } catch (e) { /* best-effort */ }
-      /** r162 的 renderer.dispose() 会读 self.cancelAnimationFrame；小程序没有 self，直接丢上下文 */
-      try { renderer.forceContextLoss?.() } catch (e) { /* best-effort */ }
-    },
-  }
+  return { root, bounds, update, dispose }
 }

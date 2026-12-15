@@ -1,7 +1,7 @@
 /**
  * ⭐ flashies-three 的场景音效：**音效属于 scene 的入场动画时钟**，不由 view 额外传 sound。
  *
- * 与 XR flashies 同一张表、同一口径（见 components/flashies/flashies.ts 的 SCENE_ENTER_SOUNDS）：
+ * 固定配套表（唯一来源；scene 决定音效，view 不传 sound）：
  *   · cookie：入场 220ms 落地闷响 /assets/cookie-land.wav
  *   · trophy：入场 0ms 出场声 /assets/trophy.wav
  *   · flame：入场 0ms 火柴声 /assets/match.wav
@@ -28,7 +28,7 @@ export const SCENE_ENTER_SOUNDS: Record<string, readonly SceneSoundCue[]> = {
   flame: [{ at: 0, src: '/assets/match.wav' }],
 }
 
-/** 取某 scene 的入场音效 cue（未知 scene 回落 cookie，与 XR 口径一致）；返回副本，调用方乱改不影响表 */
+/** 取某 scene 的入场音效 cue（未知 scene 回落 cookie）；返回副本，调用方乱改不影响表 */
 export function sceneEnterSounds(scene: string): SceneSoundCue[] {
   const cues = SCENE_ENTER_SOUNDS[scene] || SCENE_ENTER_SOUNDS.cookie || []
   return cues.map((c) => ({ at: c.at, src: c.src }))

@@ -63,7 +63,7 @@ function project(cam: V3, target: V3, aspect: number, point: V3) {
 }
 
 describe('flashies-three 共享舞台机位与画框', () => {
-  it('timeline 时长保持 XR 口径', () => {
+  it('timeline 时长保持既定口径', () => {
     expect([F3_ENTER_MS, F3_TRANSIT_MS, F3_LEAVE_MS]).toEqual([380, 360, 420])
     expect(F3_ICON_Y).toBe(0.745)
     expect(F3_HOME_SIDE_X).toBe(2.3)

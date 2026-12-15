@@ -6,8 +6,9 @@ import {
 } from '@jushuo/shared'
 
 import { fetchVocabReview, settleVocabReview, submitVocabReview } from '../../../lib/api/client'
-import { cookieFlowStep, DEFAULT_CONFIRM_TEXT } from '../../../components/flashies/flashies-steps'
-import type { FlashiesViewInput } from '../../../components/flashies-three/view'
+import { cookieFlowStep, DEFAULT_CONFIRM_TEXT } from '../../../lib/flashies-steps'
+import { waitForFlashies, type FlashiesFlowHandle } from '../../../lib/flashies-flow'
+import type { FlashiesViewInput } from '../../../subpackages/flashies/components/flashies-three/view'
 import { dictAudioSrc, markDictWordKnown } from '../../../lib/audio/dict-audio'
 import { speak } from '../../../lib/audio/tts'
 import { navPadTop } from '../../../lib/nav'
@@ -32,12 +33,6 @@ import { progressCellsOf, type ReviewResultRow } from '../../../lib/vocab-review
  * ⚠️ 来源是「一键复习」还是「随便复习」决定进不进结算（`mode` 随每次提交带上）。
  * ⚠️ 自动播发音是这张卡的题面，不是锦上添花 —— 听不到就答不了，所以给显式播放钮兜底。
  */
-
-/** flashies-three 的命令面（页面通过 selectComponent('#flashies-flow') 拿到） */
-interface FlashiesFlowHandle {
-  show(view: FlashiesViewInput): boolean
-  hide(): boolean
-}
 
 type Phase = 'answering' | 'feedback' | 'done'
 
@@ -447,6 +442,7 @@ Page({
    *   · 视图来自共享的 cookieFlowStep（配色 / 场景 / 文案只在这一处），cursor 只给 `第 1 步`（不传总步数）；
    *   · 单屏：show → clicked（组件已锁 loading）→ hide → done → 回生词本；
    *   · 中断（切后台 / 跳走）→ hide 收层，饼干已落账，同样回生词本。
+   *   · 分包异步化：flashies-three 在 `subpackages/flashies`；等占位替换成真组件后再 show。
    */
   showEarnedFlashies(earned: number) {
     const step = cookieFlowStep(earned)
@@ -459,8 +455,11 @@ Page({
       actions: [{ key: step.key || 'cookie', label: step.confirm?.text || DEFAULT_CONFIRM_TEXT }],
     }
     this.flashiesOpen = true
-    const flow = this.selectComponent('#flashies-flow') as unknown as FlashiesFlowHandle | null
-    if (!flow || typeof flow.show !== 'function' || !flow.show(view)) this.finishFlashiesLeave()
+    /** 等分包里的真组件就绪再 show；等待期间被中断（flashiesOpen→false）就放弃，不挂起 */
+    void waitForFlashies(this, { alive: () => this.flashiesOpen }).then((flow) => {
+      if (!this.flashiesOpen) return
+      if (!flow || !flow.show(view)) this.finishFlashiesLeave()
+    })
   },
 
   /** 饼干屏只有一屏：点了按钮 → hide（组件已锁 loading），离场播完 done 才离开 */

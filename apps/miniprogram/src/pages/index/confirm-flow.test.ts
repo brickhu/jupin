@@ -6,7 +6,7 @@ const DIR = fileURLToPath(new URL('./', import.meta.url))
 const PAGE = readFileSync(DIR + 'index.ts', 'utf-8')
 const PAGE_WXML = readFileSync(DIR + 'index.wxml', 'utf-8') as string
 const PAGE_JSON = readFileSync(DIR + 'index.json', 'utf-8')
-const FLOW_STEPS = readFileSync(DIR + '../../components/flashies/flashies-steps.ts', 'utf-8')
+const FLOW_STEPS = readFileSync(DIR + '../../lib/flashies-steps.ts', 'utf-8')
 const CONTROLLER = readFileSync(DIR + 'player-controller.ts', 'utf-8')
 
 /** 页面构建 1-3 屏的业务判断（showConfirmFlow 本体） */
@@ -24,7 +24,10 @@ const CLICKED = PAGE.slice(PAGE.indexOf('  onFlashiesClicked('), PAGE.indexOf(' 
 describe('确认结果的全屏 flashies-three 串行闪屏', () => {
   it('⭐ 页面注册 flashies-three 并常驻挂载；新 API 事件 clicked/failed/done/interrupt 全接上', () => {
     expect(PAGE_JSON).toContain('"flashies-three"')
-    expect(PAGE_JSON).toContain('"/components/flashies-three/index"')
+    expect(PAGE_JSON).toContain('"/subpackages/flashies/components/flashies-three/index"')
+    /** 分包异步化：跨分包组件必须配占位组件（首帧先渲染 view，分包下载完后替换） */
+    expect(PAGE_JSON).toContain('"componentPlaceholder"')
+    expect(PAGE_JSON).toMatch(/"flashies-three"\s*:\s*"view"/)
     expect(PAGE_JSON).not.toMatch(/"flashies"\s*:/)
     expect(PAGE_WXML).toContain('<flashies-three')
     expect(PAGE_WXML).toContain('id="flashies-flow"')
@@ -83,6 +86,12 @@ describe('确认结果的全屏 flashies-three 串行闪屏', () => {
     expect(FLOW).toContain('const views = flashiesViewsOf(steps)')
     expect(FLOW).toContain('s.flowViews = views')
     expect(FLOW).toContain('s.flowIndex = 0')
+    /** 分包异步化：先等占位替换成真组件（waitForFlashies），再 show；中断/超时都要收口 */
+    expect(FLOW).toContain('void this.showFlashiesWhenReady(views)')
+    expect(FLOW).toContain('waitForFlashies(this, { alive: () => !!s.flowResolve })')
+    expect(FLOW).toContain('if (!s.flowResolve) return')
+    expect(COMMAND).toContain("this.failFlashies('mount', 'flashies-three 分包组件未就绪')")
+    expect(PAGE).toContain('import { waitForFlashies, type FlashiesFlowHandle } from \'../../lib/flashies-flow\'')
     expect(CLICKED).toContain("const key = String(((e.detail || {}) as { actionKey?: string }).actionKey || '')")
     expect(CLICKED).toContain('const cur = s.flowViews[s.flowIndex]')
     expect(CLICKED).toContain('const next = s.flowViews[s.flowIndex + 1]')
@@ -91,7 +100,7 @@ describe('确认结果的全屏 flashies-three 串行闪屏', () => {
     expect(CLICKED).toContain('this.finishConfirmFlow(false)')
     expect(COMMAND).toContain('onFlashiesFailed(e: WechatMiniprogram.CustomEvent)')
     expect(COMMAND).toContain("console.warn('[flashies-three] failed:'")
-    expect(COMMAND).toContain("if (d.stage === 'render') return")
+    expect(COMMAND).toContain("if (stage === 'render') return")
     expect(COMMAND).toContain('if (!this.data.scratch.flowResolve) return')
     expect(COMMAND).toContain('onFlashiesDone')
   })

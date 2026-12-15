@@ -15,15 +15,9 @@ import { themeFromHash } from '@jushuo/shared'
 
 import { navPadTop } from '../../lib/nav'
 import { COLOR_TOKENS } from './color-tokens'
-import { cookieFlowStep } from '../../components/flashies/flashies-steps'
-import type { FlashiesViewInput } from '../../components/flashies-three/view'
-
-/** flashies-three 的命令面（页面通过 selectComponent('#flashies-demo') 拿到） */
-interface FlashiesFlowHandle {
-  show(view: FlashiesViewInput): boolean
-  translate(view: FlashiesViewInput): boolean
-  hide(): boolean
-}
+import { cookieFlowStep } from '../../lib/flashies-steps'
+import { waitForFlashies, type FlashiesFlowHandle } from '../../lib/flashies-flow'
+import type { FlashiesViewInput } from '../../subpackages/flashies/components/flashies-three/view'
 
 /** 演示用的三屏（与业务页同形：scenes cookie → trophy → flame；cursor 必填、actionKey 由页面分发下一屏 / hide） */
 function flashiesDemoViews(): FlashiesViewInput[] {
@@ -177,8 +171,6 @@ Page({
 
   /** flashies-three 演示：命令式 show → clicked 里 translate / hide → done（视图与业务页同形） */
   onOpenFlashies() {
-    const flow = this.selectComponent('#flashies-demo') as unknown as FlashiesFlowHandle | null
-    if (!flow) return
     /**
      * ⚠️ ui-kit 的打开按钮在页面底部：全屏 canvas 用 fixed 挂载时若页面仍停在底部，整屏会空白。
      * 这里只归零**本演示页**的滚动位置；不要放进 flashies-three 的通用 show() ——
@@ -187,8 +179,16 @@ Page({
     try { wx.pageScrollTo({ scrollTop: 0, duration: 0 }) } catch (e) { /* ignore */ }
     this.flashiesViews = flashiesDemoViews()
     this.flashiesIndex = 0
-    const first = this.flashiesViews[0]
-    if (first) flow.show(first)
+    const views = this.flashiesViews
+    /**
+     * 分包异步化：flashies-three 在 `subpackages/flashies` 里，首帧只有占位 view。
+     * 等真组件就绪再 show；等待期间又点了一次（views 被换掉）就不抢着开旧的。
+     */
+    void waitForFlashies(this, { selector: '#flashies-demo' }).then((flow) => {
+      if (!flow || this.flashiesViews !== views) return
+      const first = views[0]
+      if (first) flow.show(first)
+    })
   },
   onFlashiesClicked(e: WechatMiniprogram.CustomEvent) {
     const flow = this.selectComponent('#flashies-demo') as unknown as FlashiesFlowHandle | null

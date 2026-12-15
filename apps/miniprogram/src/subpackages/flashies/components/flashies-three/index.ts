@@ -4,7 +4,7 @@
  *
  * ⭐ 对外 API（命令式；组件不持有 steps[] / index / next / 总步数）：
  *
- *   const f = this.selectComponent('#flashies')
+ *   const f = this.selectComponent('#flashies-flow')
  *   f.show(view)       // 入场 enter(380ms) → ui-in(180ms) → hold（等动作）
  *   f.translate(view)  // 相机 transit(360ms) → 新一屏 ui-in → hold
  *   f.hide()           // 离场 leave(420ms) → done
@@ -12,7 +12,7 @@
  *   bind:clicked="onClicked"   // detail { actionKey }：点一次后按钮立刻 disabled+loading，
  *                              //   锁住重复点击，等父级调用 translate(view) 或 hide() 才继续
  *   bind:failed="onFailed"     // detail { stage, error }；stage = show / translate / scene / mount
- *   bind:done="onDone"         // hide() 的离场动画播完（也兼容旧 steps 流程最后一屏）
+ *   bind:done="onDone"         // hide() 的离场动画播完
  *   bind:interrupt="..."       // 组件在显示中被销毁（detached）时通知父级
  *
  * view 形状见 view.ts（cursor 必填字符串、原样显示，组件不推算总步数；缺 cursor → failed）。
@@ -25,24 +25,18 @@
  * 结构：
  *   · #f3c 全屏 WebGL canvas：shared-stage.ts 里一个 Scene + 一台 PerspectiveCamera，
  *     按 view.scene 的模型做 enter / transit / leave 真 3D 运镜；canvas 透明，主题底色由外层 view 提供并逐帧 tween；
- *     XR 同款整屏 bglight 径向浅色光层（flashies-bglight.png）垫在两张原生 canvas 下面，opacity 跟底色 alpha 同步。
+ *     整屏 bglight 径向浅色光层（flashies-bglight.png）垫在两张原生 canvas 下面，opacity 跟底色 alpha 同步。
  *   · #f3ui 全屏透明 HUD canvas：ui.ts 的 CanvasTexture 步骤条（cursor 文本）/ 标题 / 正文 / 多 action 按钮 / tip。
  *   · 本文件是流程状态机与时钟：阶段切换时把 show/translate/settle/hide 交给 shared-stage，每帧用同一个 Date.now() 调 renderAt。
  *
  * 阶段时长（timeline.ts）：enter 380 → ui-in 180（UI 淡入）→ hold（等确认）→ transit 360 → … → leave 420。
  * 只有 hold 能点；按住 await-command：点击后进入 hold+busy（loading），直到父级 translate/hide。
- *
- * ── 旧 steps API adapter（只用于尚未迁移的页面 / ui-kit demo）──────────────────
- *   保留 props `show` + `steps`：观察 show=true → normalizeLegacySteps 转成 view 序列 → 内部走同一套
- *   show/translate/hide；点按钮时 emit 旧 `confirm { key, index, last }` 并**自动**切下一步 / 最后一屏离场
- *   （与迁移前行为一致），最后 emit `done`。新页面不要再用这两个 prop，改用方法 + clicked/failed。
- *   迁移完成后这段 adapter 可整体删除。
  */
-import { playSound } from '../../lib/audio/play'
+import { playSound } from '../../../../lib/audio/play'
 import { createSharedThreeStage } from './shared-stage'
 import { createThreeUI } from './ui'
 import { createSceneSoundTimeline } from './sounds'
-import { normalizeLegacySteps, normalizeView } from './view'
+import { normalizeView } from './view'
 import { F3_ENTER_MS, F3_UI_FADE_MS, F3_TRANSIT_MS, F3_LEAVE_MS } from './timeline'
 
 let uidSeq = 0
@@ -64,7 +58,7 @@ function cssRgb(rgb, alpha) {
   const a = Math.round(Math.min(1, Math.max(0, alpha)) * 1000) / 1000
   return `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a})`
 }
-/** 与 XR 同一套底色 tween：把 a→b 的 sRGB 分量线性混合，返回 CSS rgba（alpha 默认 1） */
+/** 底色 tween：把 a→b 的 sRGB 分量线性混合，返回 CSS rgba（alpha 默认 1） */
 function mixCss(a, b, t, alpha = 1) {
   const A = parseHexRgb(a) || FALLBACK_RGB
   const B = parseHexRgb(b) || FALLBACK_RGB
@@ -78,17 +72,9 @@ function mixCss(a, b, t, alpha = 1) {
 function easeInOut(t) { return t * t * (3 - 2 * t) }
 
 Component({
-  properties: {
-    /** ⚠️ 旧 steps API adapter 专用：父级控制显隐；新 API 请直接调 show()/hide()，不要传 show/steps */
-    show: { type: Boolean, value: false },
-    /** ⚠️ 旧 steps API adapter 专用：FlowStep[]；新 API 没有 steps 数组 */
-    steps: { type: Array, value: [] },
-    width: { type: Number, value: 0 },
-    height: { type: Number, value: 0 },
-  },
   data: {
     uid: '',
-    /** 根 view 的 wx:if（新 API 的 show()/hide() 与旧 adapter 都只改它） */
+    /** 根 view 的 wx:if（show()/hide() 改它；隐藏时卸载 canvas） */
     open: false,
     bg: '#59D4B5',
     bgLightOpacity: 0,
@@ -110,8 +96,6 @@ Component({
       this._nextView = null
       this._pendingView = null
       this._pendingHide = false
-      this._legacy = null
-      this._legacyActive = false
       this._done = false
       this._openToken = 0
       this._stage = null
@@ -131,12 +115,10 @@ Component({
     },
     attached() {
       const wi = wx.getWindowInfo?.() || {}
-      // 全屏画框用 CSS 尺寸（windowWidth/windowHeight）+ pixelRatio；旧 XR 的 width/height props 是物理像素，不能直接当 CSS 像素用
+      // 全屏画框用 CSS 尺寸（windowWidth/windowHeight）+ pixelRatio
       this._width = Number(wi.windowWidth) || 375
       this._height = Number(wi.windowHeight) || 667
       this._dpr = Math.max(1, Number(wi.pixelRatio) || 2)
-      // wx:if 新挂载且旧 show=true 时，observer 可能不触发；attached 也要启动一次旧 adapter
-      if (this.data.show) this._startLegacyFlow()
     },
     detached() {
       const wasOpen = this._isOpen() || !!this.data.open
@@ -149,16 +131,8 @@ Component({
       this._pendingHide = false
       this._busy = false
       this._loadingKey = null
-      this._legacy = null
-      this._legacyActive = false
       this._closeRuntime()
       if (wasOpen) { try { this.triggerEvent('interrupt') } catch (e) { /* ignore */ } }
-    },
-  },
-  observers: {
-    'show, steps'(show) {
-      if (show) this._startLegacyFlow()
-      else this._stopLegacyFlow()
     },
   },
   methods: {
@@ -177,8 +151,6 @@ Component({
         return false
       }
       if (!this._alive) return false
-      this._legacy = null
-      this._legacyActive = false
       this._pendingView = null
       this._pendingHide = false
       const active = this._phase !== 'idle' || !!this.data.open
@@ -247,7 +219,6 @@ Component({
         title: this._view ? this._view.title : '',
         scene: this._view ? this._view.scene : '',
         actions: this._view ? this._view.actions.map((a) => a.key) : [],
-        legacy: !!this._legacyActive,
         stage: this._stage ? this._stage.debug() : null,
         ui: this._ui && this._ui.hudState ? this._ui.hudState() : null,
         sound: this._sound ? this._sound.debug() : null,
@@ -316,8 +287,6 @@ Component({
       this._loadingKey = null
       this._done = false
       this._closeRuntime()
-      this._legacy = null
-      this._legacyActive = false
       this.setData({ open: false, busy: false, loadingKey: '' }, () => {
         if (typeof cb === 'function') setTimeout(cb, 30)
       })
@@ -557,8 +526,6 @@ Component({
       this._busy = false
       this._loadingKey = null
       this._closeRuntime()
-      this._legacy = null
-      this._legacyActive = false
       this.setData({ open: false, busy: false, loadingKey: '' })
       try { this.triggerEvent('done') } catch (e) { /* ignore */ }
     },
@@ -579,45 +546,12 @@ Component({
       const view = this._view
       const action = view.actions.find((a) => a.key === actionKey)
       if (!action) return
-      // 旧 steps adapter：行为与迁移前一致 —— emit confirm 后组件立刻自动切下一步 / 最后一步离场
-      if (this._legacyActive && this._legacy) {
-        const i = this._legacy.index
-        const last = i >= this._legacy.total - 1
-        try { this.triggerEvent('confirm', { key: actionKey, index: i, last }) } catch (e) { /* ignore */ }
-        this._legacy.index = i + 1
-        if (last) this._startLeave()
-        else {
-          const next = this._legacy.views[i + 1]
-          if (next) this._startTransit(next)
-          else this._startLeave()
-        }
-        return
-      }
-      // 新 API：先锁按钮立刻 disabled+loading，再只通知 actionKey；等父级 translate(view) 或 hide()
+      // 先锁按钮立刻 disabled+loading，再只通知 actionKey；等父级 translate(view) 或 hide()
       this._busy = true
       this._loadingKey = actionKey
       this.setData({ busy: true, loadingKey: actionKey })
       this._ui?.setBusy(true, actionKey)
       try { this.triggerEvent('clicked', { actionKey }) } catch (e) { /* ignore */ }
-    },
-
-    // ───────────────────────────── 旧 steps API adapter ─────────────────────────────
-
-    _startLegacyFlow() {
-      if (!this._alive || this._legacyActive) return
-      if (this._phase !== 'idle' || this.data.open) return // 新 API 正在显示，不被旧 prop 抢
-      const { views } = normalizeLegacySteps(this.data.steps)
-      if (!views.length) return
-      this._legacy = { views, index: 0, total: views.length }
-      this._legacyActive = true
-      this._openWith(views[0])
-    },
-
-    _stopLegacyFlow() {
-      this._legacy = null
-      this._legacyActive = false
-      this._openToken = (this._openToken || 0) + 1
-      if (this._phase !== 'idle' || this.data.open) this._closeNow()
     },
   },
 })

@@ -6,7 +6,7 @@
     "ui-button": "/components/ui-button/ui-button",
     "bottom-sheet": "/components/bottom-sheet/bottom-sheet",
     "shared-invite": "/components/shared-invite/shared-invite",
-    "flashies-three": "/components/flashies-three/index",
+    "flashies-three": "/subpackages/flashies/components/flashies-three/index",
     "user-sheet": "/components/user-sheet/user-sheet",
     "category-sheet": "/components/category-sheet/category-sheet",
     "word-sheet": "/components/word-sheet/word-sheet",
@@ -15,5 +15,8 @@
   "navigationBarTitleText": "句拼",
   "enableShareAppMessage": true,
   "enableShareTimeline": true,
-  "navigationStyle": "custom"
+  "navigationStyle": "custom",
+  "componentPlaceholder": {
+    "flashies-three": "view"
+  }
 }

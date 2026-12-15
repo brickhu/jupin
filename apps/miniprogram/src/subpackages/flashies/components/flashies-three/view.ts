@@ -26,9 +26,6 @@
  *
  * view 不再持有 steps[] / index / next：切下一屏由父级在 clicked 里决定调用 translate(view) 还是 hide()。
  */
-import { normalizeFlowStep } from '../flashies/flashies-steps'
-import type { FlowStep } from '../flashies/flashies-steps'
-
 export type FlashiesScene = 'cookie' | 'trophy' | 'flame'
 export type FlashiesCursorPlacement = 'left' | 'center' | 'right'
 
@@ -82,9 +79,6 @@ export const DEFAULT_ACTION_LABEL = '我知道了'
 export const DEFAULT_TIP = '确认信息后继续'
 export const DEFAULT_SCENE: FlashiesScene = 'cookie'
 export const FLASHIES_SCENES: readonly FlashiesScene[] = ['cookie', 'trophy', 'flame']
-
-/** 旧 steps 槽位缺 scene 时的兜底（与原 shared-stage 的 DEFAULT_SLOT_SCENES 一致） */
-export const LEGACY_SLOT_SCENES: readonly FlashiesScene[] = ['cookie', 'trophy', 'flame']
 
 const asRecord = (v: unknown): Record<string, unknown> =>
   v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {}
@@ -177,36 +171,4 @@ export function normalizeView(raw: unknown): NormalizeViewResult {
       cursorPlacement: placementOf(r),
     },
   }
-}
-
-/**
- * 旧 steps API adapter：把旧的 FlowStep[] 转成 view 列表（只用于尚未迁移的页面 / ui-kit demo）。
- * ⚠️ 这是兼容层，不是新 API 的一部分：新页面只调用 show/translate/hide，不再传 steps。
- *
- * 口径对齐迁移前：
- *   · cursor 只显示成 `第 N 步`（不带总步数）；
- *   · desc 取旧 content；actions 取旧 confirm.text（缺省「我知道了」），action key = step.key；
- *   · scene 缺省按槽位 cookie / trophy / flame 补齐，未知 scene 回退 cookie（与旧 normalizeScenes 一致）。
- */
-export function normalizeLegacySteps(rawSteps: unknown): { views: FlashiesView[] } {
-  if (!Array.isArray(rawSteps) || rawSteps.length === 0) return { views: [] }
-  const total = rawSteps.length
-  const views: FlashiesView[] = []
-  for (let i = 0; i < total; i++) {
-    const step = normalizeFlowStep(rawSteps[i] as FlowStep | undefined, i)
-    const sceneRaw = step.scene
-    const fallback: FlashiesScene = LEGACY_SLOT_SCENES[i % LEGACY_SLOT_SCENES.length] || 'cookie'
-    const scene: FlashiesScene =
-      sceneRaw === 'trophy' || sceneRaw === 'flame' ? sceneRaw : sceneRaw ? 'cookie' : fallback
-    const result = normalizeView({
-      cursor: '第 ' + (i + 1) + ' 步',
-      title: step.title,
-      desc: step.content,
-      scene,
-      theme: { bg: step.theme.bg, fg: step.theme.fg },
-      actions: [{ key: step.key, label: step.confirmText || DEFAULT_ACTION_LABEL }],
-    })
-    if (result.ok) views.push(result.view)
-  }
-  return { views }
 }
