@@ -7,7 +7,6 @@
     <xr-asset-load type="gltf" asset-id="flashies-pill" src="/components/flashies/assets/flashies-pill.glb" />
     <xr-asset-load type="texture" asset-id="flashies-shadow" src="/components/flashies/assets/flashies-shadow.png" />
     <xr-asset-load type="texture" asset-id="flashies-bglight" src="/components/flashies/assets/flashies-bglight.png" />
-    <xr-asset-load type="texture" asset-id="flashies-spark" src="/components/flashies/assets/flashies-spark.png" />
     <xr-asset-material asset-id="ui-text-mat" effect="simple" states="alphaMode:BLEND" />
     <xr-asset-material asset-id="flashies-shadow-mat" effect="simple" uniforms="u_baseColorMap:flashies-shadow" states="alphaMode:BLEND, depthTestWrite:false" render-queue="500" />
     <xr-asset-material asset-id="flashies-bglight-mat" effect="simple" uniforms="u_baseColorMap:flashies-bglight,u_baseColorFactor:1 1 1 0" states="alphaMode:BLEND, depthTestWrite:false, cullOn:false, blendSrcAlpha: 0, blendDstAlpha: 1" render-queue="400" />
@@ -18,15 +17,12 @@
     <xr-node id="flashies-icons-root" node-id="flashies-icons-root" visible="{{contentVisible}}">
       <xr-node visible="{{iconShown[0]}}">
         <xr-gltf id="flashies-icon-0" model="{{iconModels[0]}}" position="{{iconPos[0]}}" scale="0.002 0.002 0.002" cast-shadow />
-        <xr-particle wx:if="{{iconModels[0] === 'flashies-flame'}}" position="{{iconSparkPos[0]}}" start-color="1 0.86 0.35 0.95" end-color="1 0.25 0.02 0" capacity="48" emit-rate="38" life-time="0.45 0.9" speed="0.35 0.95" size="0.04 0.12" angle="0 360" angular-speed="-90 90" emitter-type="BoxShape" emitter-props="minEmitBox:-0.22 -0.4 -0.08,maxEmitBox:0.22 0.1 0.08,direction:0 1 0,direction2:0.25 1 0" texture="flashies-spark"></xr-particle>
       </xr-node>
       <xr-node visible="{{iconShown[1]}}">
         <xr-gltf id="flashies-icon-1" model="{{iconModels[1]}}" position="{{iconPos[1]}}" scale="0.002 0.002 0.002" cast-shadow />
-        <xr-particle wx:if="{{iconModels[1] === 'flashies-flame'}}" position="{{iconSparkPos[1]}}" start-color="1 0.86 0.35 0.95" end-color="1 0.25 0.02 0" capacity="48" emit-rate="38" life-time="0.45 0.9" speed="0.35 0.95" size="0.04 0.12" angle="0 360" angular-speed="-90 90" emitter-type="BoxShape" emitter-props="minEmitBox:-0.22 -0.4 -0.08,maxEmitBox:0.22 0.1 0.08,direction:0 1 0,direction2:0.25 1 0" texture="flashies-spark"></xr-particle>
       </xr-node>
       <xr-node visible="{{iconShown[2]}}">
         <xr-gltf id="flashies-icon-2" model="{{iconModels[2]}}" position="{{iconPos[2]}}" scale="0.002 0.002 0.002" cast-shadow />
-        <xr-particle wx:if="{{iconModels[2] === 'flashies-flame'}}" position="{{iconSparkPos[2]}}" start-color="1 0.86 0.35 0.95" end-color="1 0.25 0.02 0" capacity="48" emit-rate="38" life-time="0.45 0.9" speed="0.35 0.95" size="0.04 0.12" angle="0 360" angular-speed="-90 90" emitter-type="BoxShape" emitter-props="minEmitBox:-0.22 -0.4 -0.08,maxEmitBox:0.22 0.1 0.08,direction:0 1 0,direction2:0.25 1 0" texture="flashies-spark"></xr-particle>
       </xr-node>
     </xr-node>
     <xr-node id="flashies-aim" node-id="flashies-aim" position="0 0 0"></xr-node>
