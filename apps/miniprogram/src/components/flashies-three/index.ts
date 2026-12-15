@@ -281,8 +281,10 @@ Component({
       this._tries = 0
       this._uiTries = 0
       this._mounting = false
-      // ui-kit 的打开按钮在页面底部；直接用当前滚动位置挂全屏 canvas 会得到整屏空白，先归零再启动
-      try { wx.pageScrollTo({ scrollTop: 0, duration: 0 }) } catch (e) { /* ignore */ }
+      /**
+       * ⚠️ 不要在这里 `wx.pageScrollTo`：全屏 canvas 用 fixed 挂载，与页面滚动位置无关；
+       *    真实业务页会因此被滚回顶部（"回首页"）。ui-kit 底部打开空白由 ui-kit.onOpenFlashies 自己归零。
+       */
       const bgHex = view.theme.bg || '#59D4B5'
       const bgCss = cssRgb(parseHexRgb(bgHex) || FALLBACK_RGB, 0)
       this._bgCss = bgCss

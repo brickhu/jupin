@@ -102,3 +102,132 @@ describe('stopCues —— 提示音也得停', () => {
     expect(ctx.stop).toHaveBeenCalled()
   })
 })
+
+/**
+ * ⭐⭐ 提示音默认走同一个 WebAudioContext（不再用 InnerAudioContext 抢音频会话）。
+ *    真机反馈：flash 音效一响，首页 player 的 WebAudio 就哑了 / 被挂起。
+ *    ⇒ 默认路径用 WebAudio cue；InnerAudioContext 只作老基础库 / 解码失败的兜底。
+ */
+function installWebCueWx(opts: { decodeOk?: boolean } = {}) {
+  const state = {
+    decodeOk: opts.decodeOk !== false,
+    decoded: 0,
+    resumed: 0,
+    sources: [] as Array<{
+      buffer: { duration: number } | null
+      onended: (() => void) | null
+      connect: (n: unknown) => void
+      start: (when?: number, offset?: number) => void
+      stop: () => void
+      started: boolean
+      stopped: boolean
+    }>,
+  }
+  const webCtx = {
+    state: 'running' as string,
+    currentTime: 0,
+    destination: {},
+    resume: async () => {
+      state.resumed += 1
+      webCtx.state = 'running'
+    },
+    decodeAudioData: (
+      _data: ArrayBuffer,
+      ok: (b: { duration: number }) => void,
+      fail: (e: unknown) => void,
+    ) => {
+      state.decoded += 1
+      if (state.decodeOk) ok({ duration: 0.2 })
+      else fail(new Error('wav decode unsupported'))
+    },
+    createGain: () => ({ gain: { value: 1 }, connect: () => undefined }),
+    createBufferSource: () => {
+      const s = {
+        buffer: null as { duration: number } | null,
+        onended: null as (() => void) | null,
+        connect: () => undefined,
+        start: () => {
+          s.started = true
+        },
+        stop: () => {
+          s.stopped = true
+        },
+        started: false,
+        stopped: false,
+      }
+      state.sources.push(s)
+      return s
+    },
+  }
+  const innerContexts: Array<ReturnType<typeof fakeCtx>> = []
+  ;(globalThis as unknown as { wx: unknown }).wx = {
+    createWebAudioContext: () => webCtx,
+    getFileSystemManager: () => ({
+      readFile: (o: { success: (r: { data: ArrayBuffer }) => void }) => {
+        o.success({ data: new ArrayBuffer(8) })
+      },
+    }),
+    createInnerAudioContext: () => {
+      const c = fakeCtx()
+      innerContexts.push(c)
+      return c
+    },
+  }
+  return { state, webCtx, innerContexts }
+}
+
+describe('提示音默认走 WebAudioContext（不碰 InnerAudioContext）', () => {
+  it('⭐ warmCues 预解码 + playSound 走 WebAudio：不创建/不 play InnerAudioContext', async () => {
+    const env = installWebCueWx()
+    const { warmCues, playSound } = await import('./play')
+    warmCues()
+    await new Promise((r) => setTimeout(r, 0))
+    /** 8 个包内 wav 全部预解码；没建任何 InnerAudioContext */
+    expect(env.state.decoded).toBe(8)
+    expect(env.innerContexts.length).toBe(0)
+    playSound('/assets/trophy.wav')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(env.state.sources.length).toBe(1)
+    expect(env.state.sources[0]?.started).toBe(true)
+    expect(env.innerContexts.length).toBe(0)
+    env.state.sources[0]?.onended?.()
+  })
+
+  it('⭐ WebAudio context 被挂起时：标准音与音效起播前都会 resume', async () => {
+    const env = installWebCueWx()
+    env.webCtx.state = 'suspended'
+    const { playSound } = await import('./play')
+    const W = await import('./webaudio')
+    await W.playWebAudio('/tmp/a.mp3', 0)
+    expect(env.state.resumed).toBe(1)
+    expect(env.webCtx.state).toBe('running')
+    env.webCtx.state = 'suspended'
+    playSound('/assets/match.wav')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(env.state.resumed).toBe(2)
+    expect(env.webCtx.state).toBe('running')
+  })
+
+  it('⭐ 音效解码失败才回退 InnerAudioContext 兜底（playBeep 仍能响完）', async () => {
+    const env = installWebCueWx({ decodeOk: false })
+    const { playBeep } = await import('./play')
+    const done = playBeep()
+    await new Promise((r) => setTimeout(r, 0))
+    expect(env.state.sources.length).toBe(0)
+    expect(env.innerContexts.length).toBe(1)
+    expect(env.innerContexts[0]?.play).toHaveBeenCalled()
+    env.innerContexts[0]?.fireCanplay()
+    await done
+  })
+
+  it('⭐ stopCues 也停 WebAudio 音效源（默认路径）', async () => {
+    const env = installWebCueWx()
+    const { playSound, stopCues } = await import('./play')
+    playSound('/assets/match.wav')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(env.state.sources.length).toBe(1)
+    stopCues()
+    expect(env.state.sources[0]?.stopped).toBe(true)
+    expect(env.innerContexts.length).toBe(0)
+  })
+})

@@ -24,10 +24,20 @@ function makeFakeCtx() {
     sources: [] as FakeSource[],
     decodeCount: 0,
     gainValue: 1,
+    /** 底层 WebAudioContext.state（模拟真机被挂起） */
+    ctxState: 'running' as string,
+    resumeCalls: 0,
   }
   const ctx = {
     get currentTime() {
       return state.currentTime
+    },
+    get state() {
+      return state.ctxState
+    },
+    resume: async () => {
+      state.resumeCalls += 1
+      state.ctxState = 'running'
     },
     destination: {},
     decodeAudioData: (data: ArrayBuffer, ok: (b: { duration: number }) => void) => {
@@ -151,5 +161,61 @@ describe('webaudio 播放内核', () => {
     mod.stopWebAudio()
     expect(ended).toHaveBeenCalledTimes(1)
     expect(mod.elapsedMs()).toBe(0)
+  })
+
+  it('⭐ context 被挂起（suspended）⇒ 起播前先 resume，再用恢复后的时钟起播', async () => {
+    fake.state.ctxState = 'suspended'
+    await mod.playWebAudio('/tmp/a.mp3', 0)
+    expect(fake.state.resumeCalls).toBe(1)
+    expect(fake.state.ctxState).toBe('running')
+    expect(fake.state.sources.length).toBe(1)
+    expect(mod.webAudioStatus()).toBe('playing')
+    expect(mod.webAudioDiag().state).toBe('running')
+  })
+
+  it('⭐ 短音效走同一个 WebAudioContext：可与标准音混播，不碰标准音的状态/位置', async () => {
+    await mod.playWebAudio('/tmp/a.mp3', 0)
+    fake.state.currentTime = 0.5
+    expect(mod.elapsedMs()).toBe(500)
+    const done = mod.playWebAudioCue('/assets/match.wav', { volume: 0.5 })
+    await new Promise((r) => setTimeout(r, 0))
+    /** 标准音一个 source + 音效一个 source；标准音状态/位置纹丝不动 */
+    expect(fake.state.sources.length).toBe(2)
+    expect(fake.state.sources[1]?.started).not.toBeNull()
+    expect(mod.webAudioStatus()).toBe('playing')
+    expect(mod.elapsedMs()).toBe(500)
+    expect(mod.webAudioDiag().cueActive).toBe(1)
+    /** 音效自然播完：done resolve、cueActive 归零，标准音继续 */
+    fake.state.sources[1]?.onended?.()
+    await done
+    expect(mod.webAudioDiag().cueActive).toBe(0)
+    expect(mod.webAudioStatus()).toBe('playing')
+  })
+
+  it('⭐ 播音效前若 context 挂起也会 resume（音效不能哑火）', async () => {
+    fake.state.ctxState = 'suspended'
+    const done = mod.playWebAudioCue('/assets/trophy.wav', { volume: 0.55 })
+    await new Promise((r) => setTimeout(r, 0))
+    expect(fake.state.resumeCalls).toBe(1)
+    expect(fake.state.sources.length).toBe(1)
+    fake.state.sources[0]?.onended?.()
+    await done
+  })
+
+  it('⭐ preloadWebAudioCues 预解码只做一次；stopWebAudioCues 停音效但不碰标准音', async () => {
+    mod.preloadWebAudioCues(['/assets/match.wav', '/assets/match.wav'])
+    await new Promise((r) => setTimeout(r, 0))
+    expect(fake.state.decodeCount).toBe(1)
+    await mod.playWebAudio('/tmp/a.mp3', 0)
+    const done = mod.playWebAudioCue('/assets/match.wav')
+    await new Promise((r) => setTimeout(r, 0))
+    /** /tmp/a.mp3 解码一次 + match.wav 预解码一次（播放复用缓存） */
+    expect(fake.state.decodeCount).toBe(2)
+    const cueSource = fake.state.sources[1]
+    mod.stopWebAudioCues()
+    await done
+    expect(cueSource?.stopped).toBe(true)
+    expect(mod.webAudioStatus()).toBe('playing')
+    expect(mod.webAudioDiag().cueActive).toBe(0)
   })
 })

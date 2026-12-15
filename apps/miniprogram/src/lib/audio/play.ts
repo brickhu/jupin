@@ -21,6 +21,7 @@
 
 import { BASE_URL } from '../../config'
 import { resolveCloudFileUrl } from '../cloud-file'
+import { playWebAudioCue, preloadWebAudioCues, stopWebAudioCues, webAudioAvailable } from './webaudio'
 
 /** 拿不到 onPlay / onError 时的兜底：不能让调用方永远挂着 */
 const PLAY_TIMEOUT_MS = 10_000
@@ -568,6 +569,13 @@ function startSegment(
  *    ⭐ 但既然叫 `stopAllAudio`，⭐ **就该真的全停** ✓
  */
 export function stopCues(): void {
+  /** ⭐ 默认路径：WebAudio 音效（与标准音同一个 context）—— 停掉正在响的 cue source */
+  try {
+    stopWebAudioCues()
+  } catch {
+    /* 没建过 context 时忽略 */
+  }
+  /** 兜底路径：WebAudio 不可用 / 回退 InnerAudioContext 时建的那些实例 */
   for (const a of cues.values()) {
     try {
       a.stop()
@@ -754,11 +762,10 @@ const CUE_VOLUME: Record<string, number> = {
 const CUE_FALLBACK_MS = 350
 
 /**
- * ⭐ 播一条提示音，**返回一个在它播完时 resolve 的 Promise**。
- * ⚠️ 录音开始前必须等它响完再开麦 —— 否则"嘟"会被录进用户的录音里
- *    （麦克风就在旁边，这不是"有点吵"，是直接污染录音）。
+ * 回退路径：包内 wav 用独立的 InnerAudioContext 播（每个音一个实例）。
+ * ⚠️ 只在 WebAudio 不可用 / 音效解码失败时走这里 —— 默认路径见下面的 playCue。
  */
-function playCue(src: string): Promise<void> {
+function playInnerCue(src: string): Promise<void> {
   return new Promise<void>((resolve) => {
     let a: WechatMiniprogram.InnerAudioContext | undefined
     try {
@@ -801,21 +808,62 @@ function playCue(src: string): Promise<void> {
     }
   })
 }
+
+/** 解码 / 起播失败过的音效：记住并直接走 InnerAudioContext 兜底，避免每次先失败再回退 */
+const innerCueForced = new Set<string>()
+
 /**
- * ⭐ **预热提示音**：先把 InnerAudioContext 建好（创建 + 设 src 在真机上要一两百毫秒），
- *    否则第一次「嘟」会晚于点击 —— 录音跟着它晚起，用户就等于被截掉开头。
- *    ⚠️ 只建上下文、不播。
+ * ⭐ 播一条提示音，**返回一个在它播完时 resolve 的 Promise**。
+ * ⚠️ 录音开始前必须等它响完再开麦 —— 否则"嘟"会被录进用户的录音里
+ *    （麦克风就在旁边，这不是"有点吵"，是直接污染录音）。
+ *
+ * ⭐ 默认走**同一个 WebAudioContext**（webaudio.playWebAudioCue）：
+ *    与标准音天然混播，不申请/切换系统音频会话 —— 不会把首页 player 的 WebAudio 挂起。
+ *    ⚠️ InnerAudioContext 只作兜底：WebAudio 不可用（老基础库）或该音效解码失败时才用。
+ */
+function playCue(src: string): Promise<void> {
+  const volume = CUE_VOLUME[src] ?? 0.7
+  if (webAudioAvailable() && !innerCueForced.has(src)) {
+    return playWebAudioCue(src, { volume }).catch((err) => {
+      innerCueForced.add(src)
+      console.warn(
+        '[play] WebAudio 音效失败，回退 InnerAudioContext（' +
+          src +
+          '）：' +
+          String((err && (err as Error).message) || err).slice(0, 120),
+      )
+      return playInnerCue(src)
+    })
+  }
+  return playInnerCue(src)
+}
+
+/** 所有短音效（与 CUE_VOLUME 一一对应；WebAudio 预热 / 不支持时建 InnerAudioContext 兜底） */
+const CUE_SRCS = [
+  '/assets/beep.wav',
+  '/assets/ding.wav',
+  '/assets/whoosh.wav',
+  '/assets/match.wav',
+  '/assets/cookie-land.wav',
+  '/assets/correct.wav',
+  '/assets/wrong.wav',
+  '/assets/trophy.wav',
+] as const
+
+/**
+ * ⭐ **预热提示音**：
+ *    · 默认路径（有 WebAudio）：预读 + 预解码包内 wav 到 WebAudio 缓存（第一次「嘟」不用等解码），
+ *      **不创建 InnerAudioContext**（避免它参与音频会话）；
+ *    · 兜底路径（老基础库没有 WebAudio）：仍先把 InnerAudioContext 建好（创建 + 设 src 在真机上
+ *      要一两百毫秒），否则第一次「嘟」会晚于点击 —— 录音跟着它晚起，用户就等于被截掉开头。
+ *    ⚠️ 只预热、不播。
  */
 export function warmCues(): void {
-  for (const src of [
-    '/assets/beep.wav',
-    '/assets/ding.wav',
-    '/assets/match.wav',
-    '/assets/cookie-land.wav',
-    '/assets/correct.wav',
-    '/assets/wrong.wav',
-    '/assets/trophy.wav',
-  ] as const) {
+  if (webAudioAvailable()) {
+    preloadWebAudioCues(CUE_SRCS)
+    return
+  }
+  for (const src of CUE_SRCS) {
     try {
       if (cues.has(src)) continue
       const a = wx.createInnerAudioContext()

@@ -1,0 +1,36 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+const DIR = fileURLToPath(new URL('./', import.meta.url))
+const read = (p: string) => readFileSync(p, 'utf-8')
+const TS = read(DIR + 'ui-kit.ts')
+const FLASHIES = read(DIR + '../../components/flashies-three/index.ts')
+
+/**
+ * ⚠️ 回归：`wx.pageScrollTo({ scrollTop: 0 })` 曾放在 flashies-three 的通用 show() 里，
+ *    只为解决「ui-kit 打开按钮在页面底部 → 全屏 canvas 打开后整屏空白」。
+ *    但真实业务页（首页 / 生词复习）会因此被滚回顶部（用户反馈的"回首页"）。
+ * ⇒ scroll 归零只属于 ui-kit 演示页：放在 onOpenFlashies，show 之前；
+ *    组件通用 show() 里不许再出现 pageScrollTo。
+ */
+describe('ui-kit 底部打开 flashies 的 scroll 归零（不放进组件通用 show）', () => {
+  it('⭐ scroll 归零只在 ui-kit.onOpenFlashies（show 之前），flashies-three 通用 show 不滚动页面', () => {
+    expect(FLASHIES).not.toContain('wx.pageScrollTo(')
+    expect(TS).toContain('wx.pageScrollTo')
+    const open = TS.slice(TS.indexOf('onOpenFlashies()'), TS.indexOf('onFlashiesClicked('))
+    expect(open).toContain('wx.pageScrollTo')
+    expect(open.indexOf('wx.pageScrollTo')).toBeLessThan(open.indexOf('flow.show('))
+  })
+
+  it('⭐ ui-kit 演示仍用命令式三屏（show → clicked 里 translate / hide → done），不传 show/steps', () => {
+    expect(TS).toContain("selectComponent('#flashies-demo')")
+    expect(TS).toContain('flow.show(')
+    expect(TS).toContain('flow.translate(next)')
+    expect(TS).toContain('flow.hide()')
+    const wxml = read(DIR + 'ui-kit.wxml')
+    expect(wxml).toContain('<flashies-three id="flashies-demo"')
+    expect(wxml).not.toMatch(/<flashies-three[^>]*\bsteps=/)
+    expect(wxml).not.toMatch(/<flashies-three[^>]*\bshow=/)
+  })
+})

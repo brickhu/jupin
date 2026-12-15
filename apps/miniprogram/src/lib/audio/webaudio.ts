@@ -38,6 +38,10 @@ interface WebAudioGain {
 interface WebAudioCtx {
   currentTime: number
   destination: unknown
+  /** 'suspended' | 'running' | 'closed'（基础库 2.19+ 有；旧版读不到就当 running） */
+  state?: string
+  /** 把被挂起的上下文恢复为 running（真机被系统/别的音频打断后必须调） */
+  resume?: () => Promise<void>
   decodeAudioData: (
     data: ArrayBuffer,
     ok: (buf: WebAudioBuffer) => void,
@@ -73,6 +77,25 @@ let ctx: WebAudioCtx | null = null
 function audioCtx(): WebAudioCtx {
   if (!ctx) ctx = ctxFactory()
   return ctx
+}
+
+/**
+ * ⭐ 确保 WebAudioContext 处于 running 再起播。
+ *
+ * ⚠️⚠️ 真机上 WebAudioContext 可能被挂起（state='suspended'）：
+ *    · 系统音频打断（来电 / 闹钟 / 别的 App 抢音频）；
+ *    · 之前用 InnerAudioContext 播提示音时，音频会话切换也可能把它挂起。
+ *    挂起后 `currentTime` 不再前进、source 出来也没声 —— 而我们的状态机以为还在播
+ *    ⇒ 逐词/光冻住、之后点播放也一直没声。
+ *    ⚠️ 之前整个项目从没调用过 `resume()` / 没读过 `state`。
+ *    ⇒ 每次起播前检查一次；读不到 state / 没有 resume 的旧基础库直接跳过。
+ */
+async function ensureRunning(ac: WebAudioCtx): Promise<void> {
+  try {
+    if (ac.state === 'suspended' && typeof ac.resume === 'function') await ac.resume()
+  } catch {
+    /* 恢复失败不阻断起播尝试；下一次播放前会再试 */
+  }
 }
 
 /** ⭐ 解码缓存：src ⇒ AudioBuffer（同一句只解码一次） */
@@ -244,6 +267,8 @@ function stopSource(): void {
 export async function playWebAudio(src: string, fromMs = 0, opts: { loop?: boolean } = {}): Promise<void> {
   const buffer = await decodeAudio(src)
   const ac = audioCtx()
+  /** ⚠️ 先恢复上下文再取时钟：挂起期间的 currentTime 不会走 */
+  await ensureRunning(ac)
   stopSource()
   if (!gain) {
     gain = ac.createGain()
@@ -351,6 +376,7 @@ function stopVoiceSource(): void {
 export async function playVoice(src: string, fromMs = 0): Promise<void> {
   const buffer = await decodeAudio(src)
   const ac = audioCtx()
+  await ensureRunning(ac)
   stopVoiceSource()
   if (!voiceGain) {
     voiceGain = ac.createGain()
@@ -402,7 +428,184 @@ export function stopVoice(): void {
   voiceStartedAt = 0
 }
 
+/* ── 短音效（flash scene cue / 录音与答题提示音）：同一个 WebAudioContext ──────────
+ *
+ * ⚠️⚠️ 为什么不走 InnerAudioContext：
+ *    · 真机上 InnerAudioContext 会申请系统音频会话；在 WebAudio 正在播放/刚播完时
+ *      播提示音，可能把 WebAudioContext 挂起/抢走音频焦点 ⇒ player 无声、状态机还在播；
+ *    · 两套引擎（WebAudio 标准音 + InnerAudio 提示音）本来就容易互相打断。
+ * ⇒ 短音效也走这一个 WebAudioContext：与标准音天然混播，不切音频会话。
+ *    包内 wav 用 FileSystemManager.readFile → decodeAudioData（单独缓存，不与句子的
+ *    8 条解码缓存争淘汰位）。
+ * ⚠️ 不支持 WebAudio / 解码失败时由调用方（lib/audio/play）回退 InnerAudioContext。
+ * ⚠️ 本组函数**不碰** status / currentSrc / source / endedHandler（那是标准音的）。
+ */
+
+interface ActiveCue {
+  source: WebAudioSource
+  finish: () => void
+}
+const activeCues = new Set<ActiveCue>()
+/** 音效缓冲缓存：src ⇒ AudioBuffer；独立于 bufferCache（不会被句子挤出） */
+const cueBufferCache = new Map<string, Promise<WebAudioBuffer>>()
+
+/**
+ * 读**包内** wav。⚠️ 不能走 readArrayBuffer：它会把 `/assets/...` 当服务端相对路径补 BASE_URL，
+ * 而音效是代码包资源，只认 FileSystemManager 的包内路径。
+ */
+function readPackageAudio(src: string): Promise<ArrayBuffer> {
+  return new Promise<ArrayBuffer>((resolve, reject) => {
+    try {
+      wx.getFileSystemManager().readFile({
+        filePath: src,
+        success: (res) => {
+          const data = res.data as ArrayBuffer
+          if (data && typeof (data as { byteLength?: number }).byteLength === 'number') resolve(data)
+          else reject(new Error('音效数据为空'))
+        },
+        fail: (res) => reject(new Error((res && res.errMsg) || '音效读取失败')),
+      })
+    } catch (err) {
+      reject(err instanceof Error ? err : new Error('音效读取失败'))
+    }
+  })
+}
+
+/** 解一条包内音效（带独立缓存；失败会删除缓存项允许重试） */
+function decodeCue(src: string): Promise<WebAudioBuffer> {
+  const hit = cueBufferCache.get(src)
+  if (hit) return hit
+  const job = readPackageAudio(src)
+    .then(
+      (data) =>
+        new Promise<WebAudioBuffer>((resolve, reject) => {
+          audioCtx().decodeAudioData(data, resolve, (err) => reject(new Error('音效解码失败：' + String(err))))
+        }),
+    )
+    .catch((err) => {
+      cueBufferCache.delete(src)
+      throw err
+    })
+  cueBufferCache.set(src, job)
+  return job
+}
+
+/**
+ * ⭐ 预热音效缓冲（app 启动 / 首次使用时调一次）：先把包内 wav 读出来解码，第一次响不用等。
+ * ⚠️ 异步、失败静默（播放时会回退 InnerAudioContext）。
+ */
+export function preloadWebAudioCues(srcs: readonly string[]): void {
+  for (const src of srcs || []) {
+    if (!src) continue
+    try {
+      void decodeCue(src).catch(() => {
+        /* 解码失败：由 playCue 回退 InnerAudioContext */
+      })
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+/** 停掉所有正在响的 WebAudio 音效（各自 done 立刻 resolve） */
+export function stopWebAudioCues(): void {
+  for (const cue of Array.from(activeCues)) {
+    try {
+      cue.source.onended = null
+      cue.source.stop()
+    } catch {
+      /* 已经停了 */
+    }
+    cue.finish()
+  }
+}
+
+/**
+ * 播一条包内短音效（**同一个 WebAudioContext**）。
+ * 返回的 Promise 在播完 / 被 stopWebAudioCues 停掉时 resolve；
+ * 读文件、解码、起播失败时 reject（调用方据此回退 InnerAudioContext）。
+ * @param opts.volume 0~1；缺省 0.7
+ */
+export async function playWebAudioCue(src: string, opts: { volume?: number } = {}): Promise<void> {
+  const ac = audioCtx()
+  await ensureRunning(ac)
+  const buffer = await decodeCue(src)
+  const s = ac.createBufferSource()
+  s.buffer = buffer
+  try {
+    const g = ac.createGain()
+    const v = Number(opts.volume)
+    g.gain.value = Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.7
+    s.connect(g)
+    g.connect(ac.destination)
+  } catch {
+    /** 个别基础库 createGain 不可用：直连 destination（音量退回素材峰值） */
+    try {
+      s.connect(ac.destination)
+    } catch {
+      /* 连接失败交给 start()/调用方兜底 */
+    }
+  }
+  return new Promise<void>((resolve, reject) => {
+    let settled = false
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const entry: ActiveCue = {
+      source: s,
+      finish: () => {
+        if (settled) return
+        settled = true
+        if (timer !== null) {
+          clearTimeout(timer)
+          timer = null
+        }
+        activeCues.delete(entry)
+        resolve()
+      },
+    }
+    activeCues.add(entry)
+    s.onended = () => entry.finish()
+    const durMs = Number(buffer.duration) > 0 ? Number(buffer.duration) * 1000 : 350
+    timer = setTimeout(() => entry.finish(), Math.max(350, Math.round(durMs) + 150))
+    try {
+      s.start(0)
+    } catch (err) {
+      settled = true
+      if (timer !== null) clearTimeout(timer)
+      activeCues.delete(entry)
+      try {
+        s.onended = null
+      } catch {
+        /* ignore */
+      }
+      reject(err instanceof Error ? err : new Error('音效播放失败'))
+    }
+  })
+}
+
+/**
+ * 只读诊断（自动化 / 排查"WebAudio 是否被挂起"用）：不改变任何状态。
+ * state 取底层 WebAudioContext.state（真机被挂起时是 'suspended'）。
+ */
+export function webAudioDiag(): {
+  hasCtx: boolean
+  state: string
+  status: WebAudioStatus
+  elapsedMs: number
+  src: string
+  cueActive: number
+} {
+  return {
+    hasCtx: !!ctx,
+    state: ctx && typeof ctx.state === 'string' ? ctx.state : 'unknown',
+    status,
+    elapsedMs: Math.round(elapsedMs()),
+    src: currentSrc,
+    cueActive: activeCues.size,
+  }
+}
+
 /** 仅供测试/诊断：清空解码缓存 */
 export function __clearWebAudioCache(): void {
   bufferCache.clear()
+  cueBufferCache.clear()
 }

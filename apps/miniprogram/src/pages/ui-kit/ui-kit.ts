@@ -179,6 +179,12 @@ Page({
   onOpenFlashies() {
     const flow = this.selectComponent('#flashies-demo') as unknown as FlashiesFlowHandle | null
     if (!flow) return
+    /**
+     * ⚠️ ui-kit 的打开按钮在页面底部：全屏 canvas 用 fixed 挂载时若页面仍停在底部，整屏会空白。
+     * 这里只归零**本演示页**的滚动位置；不要放进 flashies-three 的通用 show() ——
+     * 真实业务页（首页 / 生词复习）会因此被滚回顶部。
+     */
+    try { wx.pageScrollTo({ scrollTop: 0, duration: 0 }) } catch (e) { /* ignore */ }
     this.flashiesViews = flashiesDemoViews()
     this.flashiesIndex = 0
     const first = this.flashiesViews[0]
