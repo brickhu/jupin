@@ -2,12 +2,13 @@
 import { normalizeFlowStep } from '../flashies/flashies-steps'
 import { createThreeStage } from './stage'
 import { createThreeUI } from './ui'
+import { F3_ENTER_MS, F3_UI_FADE_MS, F3_TRANSIT_MS, F3_LEAVE_MS } from './timeline'
 
 let uidSeq = 0
-const ENTER_MS = 380
-const UI_FADE_MS = 180
-const TRANSIT_MS = 360
-const LEAVE_MS = 420
+const ENTER_MS = F3_ENTER_MS
+const UI_FADE_MS = F3_UI_FADE_MS
+const TRANSIT_MS = F3_TRANSIT_MS
+const LEAVE_MS = F3_LEAVE_MS
 
 Component({
   properties: { show: { type: Boolean, value: false }, steps: { type: Array, value: [] }, width: { type: Number, value: 0 }, height: { type: Number, value: 0 } },
