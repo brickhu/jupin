@@ -39,7 +39,7 @@
       </xr-node>
     </xr-node>
     <xr-node id="flashies-aim" node-id="flashies-aim" position="0 0 0"></xr-node>
-    <xr-camera id="flashies-camera" node-id="flashies-camera" position="0 0 9" target="flashies-aim" clear-color="0 0 0 0" fov="45" near="0.05" far="60"></xr-camera>
+    <xr-camera id="flashies-camera" node-id="flashies-camera" position="0 0 9" target="flashies-aim" clear-color="0 0 0 0" fov="45" near="0.05" far="60" post-process="fxaa"></xr-camera>
     <xr-node id="flashies-hud" node-id="flashies-hud" position="0 0 1.8" scale="0.1 0.1 0.1">
       <!-- 布局以画面中心为基准：图标区（容器）整体在中线上方，底边落在 -5% 高度；文字组顶边在中线下 1 行标题字高；按钮底边在底部上方 5%，再叠设备安全区 -->
       <xr-mesh id="flashies-bglight" node-id="flashies-bglight" geometry="plane" rotation="90 0 0" position="0 0 0" scale="11 1 22" material="flashies-bglight-mat" />
