@@ -281,17 +281,6 @@ export function createCookie3DScene(canvas: any, gl: any, width: number, height:
   shadowGround.receiveShadow = true
   scene.add(shadowGround)
 
-  /** 周围一圈红黄蓝圆点：不参与光照，用纯色 + 透明度 / 缩放闪 */
-  const dotGeo = new CircleGeometry(1, 24)
-  const dotMeshes = COLOR_DOTS.map((d) => {
-    const mat = new MeshBasicMaterial({ color: d.color, transparent: true, depthTest: false, depthWrite: false, toneMapped: false })
-    const mesh = new Mesh(dotGeo, mat)
-    mesh.position.set(d.x, d.y, 320)
-    mesh.renderOrder = 20
-    scene.add(mesh)
-    return { d, mesh, mat }
-  })
-
   const renderAt = (time, exitProgress = 0) => {
     const t = Number.isFinite(time) ? Math.max(0, time) : 0
     /** 退场统一由相机 zoom 做「整体缩到中心消失」；父级 CSS transform 对原生 WebGL canvas 不生效 */
@@ -306,15 +295,6 @@ export function createCookie3DScene(canvas: any, gl: any, width: number, height:
     cookie.rotation.y = spinAge < COOKIE3D_SPIN_RAMP
       ? (0.5 * COOKIE3D_SPIN_SPEED * spinAge * spinAge) / COOKIE3D_SPIN_RAMP
       : COOKIE3D_SPIN_SPEED * (spinAge - COOKIE3D_SPIN_RAMP / 2)
-    for (const { d, mesh, mat } of dotMeshes) {
-      const local = t - d.appearAt
-      if (local < 0) { mesh.visible = false; continue }
-      const appear = local < 0.26 ? backOut(clamp01(local / 0.26)) : 1
-      const wave = 0.5 + 0.5 * Math.sin((TWO_PI * local) / d.period + d.phase)
-      mesh.visible = true
-      mesh.scale.setScalar(d.r * appear * (0.62 + 0.38 * wave))
-      mat.opacity = clamp01(appear * (0.5 + 0.5 * wave))
-    }
     renderer.render(scene, camera)
   }
 
