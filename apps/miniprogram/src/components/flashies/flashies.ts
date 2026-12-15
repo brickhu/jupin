@@ -234,6 +234,7 @@ Component({
     /** 常驻挂载时，show=false 也必须把 3D 场景内容藏掉（否则饼干的 canvas 会浮在页面上一直转） */
     contentVisible: false,
     /** xr-text 的 value 从空串起步后不会刷新 glyph；不可见时也用空格占位，不用空串 */
+    shadowY: 1.0,
     activeTitle: ' ',
     activeContent: ' ',
     confirmText: ' ',
@@ -349,6 +350,7 @@ Component({
       const bg = view.theme.bg || '#59D4B5'
       const fg = view.theme.fg || '#000000'
       this.setData({
+        shadowY: String((steps[i] as any)?.scene || 'cookie') === 'flame' ? -0.8 : 1.0,
         activeTitle: view.title,
         activeContent: view.content,
         confirmText: view.confirmText || '我知道了',
