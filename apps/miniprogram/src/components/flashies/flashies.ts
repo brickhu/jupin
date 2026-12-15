@@ -225,6 +225,50 @@ function installProjectFont(): void {
   } catch (e) { /* 没有 XR-FRAME 环境时保持原样 */ }
 }
 
+
+/** 透明底色上只显示投影：receive-shadow 的阴影强度写进 alpha，不受光处完全透明（XR-FRAME 自定义 effect） */
+function installShadowCatcherEffect(): void {
+  const xr: any = (wx as any).getXrFrameSystem?.()
+  if (!xr || xr.__flashiesShadowCatcherRegistered) return
+  try {
+    xr.registerEffect('flashies-shadow-catcher', (scene: any) => scene.createEffect({
+      name: 'flashies-shadow-catcher',
+      properties: [{ key: 'u_shadowColor', type: xr.EUniformType.FLOAT4, default: [0.04, 0.07, 0.13, 0.55] }],
+      defaultRenderQueue: 3000,
+      passes: [{
+        renderStates: { cullOn: false, blendOn: true, depthWrite: false },
+        lightMode: 'ForwardBase',
+        useMaterialRenderStates: true,
+        shaders: [0, 1],
+      }],
+      shaders: [
+        `#version 100
+attribute vec3 a_position;
+uniform mat4 u_view;
+uniform mat4 u_projection;
+uniform mat4 u_world;
+varying highp vec3 v_worldPos;
+void main() {
+  v_worldPos = (u_world * vec4(a_position, 1.0)).xyz;
+  gl_Position = u_projection * u_view * u_world * vec4(a_position, 1.0);
+}`,
+        `#version 100
+precision mediump float;
+uniform highp vec4 u_shadowColor;
+varying highp vec3 v_worldPos;
+void main() {
+  float sh = 0.0;
+#ifdef WX_RECEIVE_SHADOW
+  sh = shadowCalculation(v_worldPos);
+#endif
+  gl_FragData[0] = vec4(u_shadowColor.rgb, u_shadowColor.a * sh);
+}`,
+      ],
+    }))
+    xr.__flashiesShadowCatcherRegistered = true
+  } catch (e) { console.warn('[flashies] shadow catcher effect', e) }
+}
+
 Component({
   properties: {
     /** 是否展示；父级用 wx:if 挂载，show 变 false 时卸载，避免不可见 XR 画布拦截点击 */
@@ -284,9 +328,11 @@ Component({
   lifetimes: {
     created() {
       installProjectFont()
+      installShadowCatcherEffect()
     },
     attached() {
       installProjectFont()
+      installShadowCatcherEffect()
       /** 画布底部 5% 先留空，再把按钮上抬一个 safe-area-inset-bottom；HUD 局部 1 单位 = 0.1 世界 / 透视高度约 66px */
       try {
         const info: any = (wx as any).getWindowInfo?.()
