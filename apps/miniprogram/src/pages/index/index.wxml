@@ -94,12 +94,10 @@
                  bind:join="onSharedInviteJoin"
                  bind:playvoice="onSharedInvitePlayVoice" />
 
-  <!-- ⭐ 确认结果的全屏串行提示：1-N 步，用户点完最后一步才回 browsing。
-       每一步的形状（theme / canvas scene / confirm）见 components/flow-modal/flow-modal-steps.ts；
-       图区是 canvas 场景（绘制/音效/时长在 canvas-stage/scenes.ts），页面不用再塞子组件。
-       要按步回调就补 bind:confirm 绑定，用事件里的 key 分发（函数传不进 steps） -->
-  <flow-modal show="{{flowVisible}}" steps="{{flowSteps}}"
-              bind:done="onFlowDone" bind:interrupt="onFlowInterrupt" />
+  <!-- 确认结果的全屏 XR 闪屏（1-N 步）：flashies 常驻，show 控制；步骤形状见 components/flashies/flashies-steps.ts -->
+  <flashies id="flashies-flow" show="{{flashiesShow}}" steps="{{flashiesSteps}}"
+            style="display:block;position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:300;pointer-events:{{flashiesShow ? 'auto' : 'none'}}"
+            bind:done="onFlashiesDone" bind:interrupt="onFlashiesInterrupt" />
 
   <category-sheet show="{{categorySheetVisible}}" category="{{category}}" safe-bottom="{{safeBottom}}"
                    bind:close="onCategorySheetClose" bind:pick="onPickCategory"

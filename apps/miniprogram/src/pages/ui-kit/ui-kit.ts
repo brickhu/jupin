@@ -8,15 +8,14 @@
  *    免得"点了个假按钮没反应"被当成 bug。
  *
  * 现有四节：**颜色 token**（uno.config 的全量色板）· `ui-button`（四维度矩阵）·
- * `ui-dialog`（两条位置 × 三个槽位的五种形态）· `flow-modal`（场景 / 主题过渡 / 按钮时序）。
+ * `ui-dialog`（两条位置 × 三个槽位的五种形态）· `flashies`（全屏 XR 闪屏试用）。
  */
 
 import { themeFromHash } from '@jushuo/shared'
 
 import { navPadTop } from '../../lib/nav'
 import { COLOR_TOKENS } from './color-tokens'
-import { TROPHY_BG } from '../../components/canvas-stage/trophy-draw'
-import { COOKIE_BG, COOKIE_FG, rankFlowStep, type FlowStep } from '../../components/flow-modal/flow-modal-steps'
+import { cookieFlowStep, type FlowStep } from '../../components/flashies/flashies-steps'
 
 const VARIANTS = ['fill', 'outline', 'ghost', 'glass'] as const
 
@@ -85,62 +84,6 @@ function dialogCase(key: string): DialogCase {
   }
 }
 
-/**
- * ⭐ flow-modal 的演示步骤 —— 每一步只有一个 canvas 场景（绘制 / 音效 / 时长在 scenes.ts）。
- *
- * ⚠️ 不要往 steps 里塞函数（过 WXML 数据层会被丢掉）；场景是模块里的「一段代码」。
- */
-function flameStep(): FlowStep {
-  return {
-    key: 'streak',
-    title: '连战 3 天',
-    content: '连续战斗，继续保持',
-    theme: { bg: '#4177C9', fg: '#ffffff' },
-    scene: 'flame',
-  }
-}
-
-function cookieStep(): FlowStep {
-  return {
-    key: 'cookie',
-    title: '饼干+3',
-    content: '饼干可以补充能量及连战天数',
-    theme: { bg: COOKIE_BG, fg: COOKIE_FG },
-    scene: 'cookie',
-  }
-}
-
-/** 排名提示演示：直接走业务 helper，文案 / 深紫主题 / trophy 场景与语音确认流程同一份 */
-function rankSteps(rank: number, participantCount: number): FlowStep[] {
-  const step = rankFlowStep(rank, participantCount)
-  return step ? [step] : []
-}
-
-/**
- * 演示形态：两步（主题过渡）/ 只看火焰 / 只看饼干 / 排名三种文案 / 饼干 → 排名。
- * 排名演示与语音确认后的 flow-modal 使用同一个 rankFlowStep（trophy 场景）。
- */
-function flowCase(key: string): FlowStep[] {
-  switch (key) {
-    case 'flame':
-      return [flameStep()]
-    case 'cookie':
-      return [cookieStep()]
-    case 'trophyBeat':
-      return rankSteps(3, 20)
-    case 'trophyFirst':
-      return rankSteps(1, 1)
-    case 'trophyBehind':
-      return rankSteps(15, 20)
-    case 'trophyLast':
-      return rankSteps(5, 5)
-    case 'cookieTrophy':
-      return [cookieStep()].concat(rankSteps(3, 20))
-    default:
-      return [flameStep(), cookieStep()]
-  }
-}
-
 Page({
   data: {
     variants: VARIANTS,
@@ -164,9 +107,6 @@ Page({
      */
     themeBg: '',
     themeFg: '',
-    /** ⭐ 排名提示的深紫底色（也用于静态预览衬底） */
-    trophyBg: TROPHY_BG,
-
     /**
      * ⭐ ui-dialog 演示用的四个属性 —— **全部由页面持有**（受控）。
      * ⚠️ 组件自己不关自己：点遮罩只抛 hide，关不关由这里说了算。
@@ -178,9 +118,6 @@ Page({
     /** 这一次演示"在演什么" —— 画在 main 槽里，免得看的人分不清点的是哪一种 */
     dlgNote: '',
 
-    /** ⭐ flow-modal 演示 —— 全部由页面持有（受控） */
-    flowShow: false,
-    flowSteps: [] as FlowStep[],
     /** flashies 试用（全屏 XR-FRAME） */
     flashiesShow: false,
     flashiesSteps: [] as FlowStep[],
@@ -208,7 +145,7 @@ Page({
 
   /** flashies 试用：先用一个 cookie 闪屏验证全 XR 方案（全屏组件内部不含 view） */
   onOpenFlashies() {
-    this.setData({ flashiesShow: true, flashiesSteps: flowCase('cookie') })
+    this.setData({ flashiesShow: true, flashiesSteps: [cookieFlowStep(3)] })
   },
   onFlashiesDone() {
     this.setData({ flashiesShow: false })
@@ -242,27 +179,5 @@ Page({
     this.setData({ dlgShow: false })
   },
 
-  /** ⭐ 打开 flow-modal 演示：形态由 data-case 决定 */
-  onOpenFlow(e: WechatMiniprogram.BaseEvent) {
-    const key = String((e.currentTarget.dataset as { case?: unknown }).case ?? '')
-    const steps = flowCase(key)
-    this.setData({ flowShow: true, flowSteps: steps })
-  },
 
-  /** 每一步点确认都会抛一次；这里只打印（演示页不做业务） */
-  onFlowConfirm(e: WechatMiniprogram.CustomEvent) {
-    console.log('[ui-kit] flow confirm', e.detail)
-  },
-
-  /** 最后一步点完：组件不自己关，由页面收 */
-  onFlowDone() {
-    console.log('[ui-kit] flow done')
-    this.setData({ flowShow: false })
-  },
-
-  /** 切后台 / 跳走 / 销毁：和业务页一样收口 */
-  onFlowInterrupt() {
-    console.log('[ui-kit] flow interrupt')
-    this.setData({ flowShow: false })
-  },
 })

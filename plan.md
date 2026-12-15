@@ -30,6 +30,12 @@
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
+  · 2026-12-16 业务接入 + 旧方案清退：index / vocab-review 的 `<flow-modal>` 已换为常驻 `<flashies>`（fixed z300，全屏 XR）；
+    flashies 补回 confirm / interrupt 事件与 pageLifetimes.hide，两页 flowVisible/flowSteps → flashiesShow/flashiesSteps；两份页面 json 注册 flashies。
+    步骤纯逻辑移入 `components/flashies/flashies-steps.ts`（不再依赖 canvas-stage）；所有引用更新。
+    删除 components/flow-modal、components/canvas-stage、components/scene3d-stage、pages/scene3d 子包与其 preloadRule；Three.js 三模型/three-bundle 全删；
+    cookie.glb + flashies 的 pill/shadow/bglight 资源移到 components/flashies/assets；ui-kit 删掉旧 flow-modal + Canvas/3D 静态预览示范，只留 flashies 试用。
+    测试从764→688（旧模块测试随文件删除），全部通过；typecheck/build/check:docs 通过。trophy/flame 的 XR 模型与图标自带动画仍为后续细节。
   · 2026-12-16 运镜最终模型（用户改回「通用一套」）：所有图标（3 槽位，真实 flow 最多 3 步）预挂在同一 3D 圆环上
     （ICON_RING=1.8）；镜头与 scene 无关：NEAR_R=6（距图标4.2）/FAR_R=10.8，HOME 角度=i*1.15。
     首屏：高空偏左上 y2.4 + r10.8 旋转推近到正面（a -0.62→0、FOV58→45，380ms，透明→底色）；

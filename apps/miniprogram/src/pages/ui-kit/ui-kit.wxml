@@ -1,5 +1,5 @@
 <!--
-  ⭐ 组件库展示页 —— 颜色 token + ui-button 四维度 + ui-dialog + flow-modal，肉眼验收用。
+  ⭐ 组件库展示页 —— 颜色 token + ui-button 四维度 + ui-dialog + flashies，肉眼验收用。
 
   ⚠️ 这是开发用的展示页，不是业务页：不发请求、不写状态，按钮点了只 console.log。
   ⚠️ 本页**刻意全用原子类**（UnoCSS）而不是另写一份页面 WXSS ——
@@ -173,85 +173,12 @@
     </view>
   </ui-dialog>
 
-  <!-- ═══ 10. flow-modal ═══ -->
-  <view class="text-40rpx text-page-on font-medium mt-md mb-xs">flow-modal</view>
-  <view class="text-24rpx text-page-on/50 mb-lg">
-    每步 theme 过渡 · 图区是 WebGL 场景（绘制 / 音效 / 时长同一段代码）· showStep 记步骤起点，动画与按钮都按这条固定时间线：按钮 = 起点 + durationMs
-  </view>
-
-  <view class="card p-[24rpx] mb-lg">
-    <view class="flex flex-wrap gap-sm">
-      <ui-button size="md" roundness="full" data-case="two" bind:press="onOpenFlow">两步（主题过渡 + 两个场景）</ui-button>
-      <ui-button variant="outline" size="md" roundness="full" data-case="flame" bind:press="onOpenFlow">只看火焰</ui-button>
-      <ui-button variant="ghost" size="md" roundness="full" data-case="cookie" bind:press="onOpenFlow">只看饼干</ui-button>
-    </view>
-    <view class="text-22rpx text-page-on/50 mt-[24rpx]">
-      连战整屏 #4177C9 白字、饼干整屏 #59D4B5 黑字 —— 这就是 s1→s2 的主题过渡。
-      图区的 trophy / cookie / flame 都是 WebGL 3D（scene3d-stage）；2D canvas-stage 只保留备用 / 静态对照。
-      火焰高 = canvas 65%，暖色渐变 + 摆动 + 火星；周围一小圈暖光斑用 CSS blur 打散边缘，两层 opacity 不同节奏闪烁。
-    </view>
-  </view>
-
-  <!--
-    ⭐ 排名提示 · 奖杯（已接入语音提测的确认流程）
-    三种文案都走 flow-modal-steps 的 rankFlowStep；深紫主题 + trophy 场景 + 出现音效。
-  -->
-  <view class="card p-[24rpx] mb-lg">
-    <view class="text-32rpx text-page-on/75 mb-xs">排名提示 · 奖杯（已接入语音提测）</view>
-    <view class="text-22rpx text-page-on/50 leading-[1.55]">
-      排名 step 用 WebGL 3D 奖杯：杯身 / 颈圈 / 底座是车削旋转体，双耳是圆管环，五角星是圆角厚倒角拉伸体。
-      相机按参考图从前下方约 9° 仰视，能看到底座米色底面；0.55s 从中心放大后绕 Y 轴自转，不再上下晃动。
-      六颗星星分时出现并循环闪烁，底部留柔边地面投影；奖杯主体居中、高度约 canvas 65% 以内（452/698=64.8%）、宽 424/698=60.7%。0ms 起播 1.12s 奖杯出现音效，紫底 #8A38F5 + 暖白 #FFF3D8。
-    </view>
-    <view class="flex flex-wrap gap-sm mt-[24rpx]">
-      <ui-button size="md" roundness="full" data-case="trophyBeat" bind:press="onOpenFlow">排名 · 超越读友</ui-button>
-      <ui-button variant="outline" size="md" roundness="full" data-case="trophyFirst" bind:press="onOpenFlow">排名 · 首个参与者</ui-button>
-      <ui-button variant="outline" size="md" roundness="full" data-case="trophyBehind" bind:press="onOpenFlow">排名 · 靠后</ui-button>
-      <ui-button variant="ghost" size="md" roundness="full" data-case="trophyLast" bind:press="onOpenFlow">排名 · 暂列最后</ui-button>
-      <ui-button variant="outline" size="md" roundness="full" data-case="cookieTrophy" bind:press="onOpenFlow">饼干 → 排名（主题过渡）</ui-button>
-    </view>
-    <view class="text-22rpx text-page-on/50 mt-[24rpx] leading-[1.55]">
-      饼干是 WebGL 3D（按参考图轮廓建模，正面 10 颗 + 背面一组巧克力豆）：0.55s 放大后自转，不上下晃；
-      主体居中、宽约 canvas 60% 以内（0.76）；顶部往下打的真实 3D 软投影（ShadowMaterial 地面 + VSM shadow map，阴影更小更柔和，贴着下沿不溢出）+ 周围 12 颗红 / 黄 / 蓝圆点向中心收近后错峰闪烁，220ms 双音木琴到账音、780ms 后确认按钮的节奏不变。
-      已接进语音提测确认后的 flow-modal：确认响应的服务端 rank / participantCount 有效时，按 饼干 → 排名 → 连战 排步；没发饼干也出排名，无效则不出。
-      离场：点击确认后当前 3D 画面先 240ms 缩到中心消失，随后才换步并过渡主题背景。
-      规格：0–0.55s backOut 放大；0.55s 起绕 Y 轴自转（1.05 rad/s，0.35s 内加速），不上下晃动；两颗大四角星 + 两颗小四角星 + 两颗圆点，0.32s 起分时冒出后闪烁。
-    </view>
-  </view>
-
-  <!--
-    ⭐ Canvas 静态预览：不经过 flow-modal，直接画一帧落定图（compact 画布）。
-    这里能出来、弹层里出不来 ⇒ 问题在原生 canvas 与弹层的位移/层级，不在绘制代码。
-    ⚠️ 弹层打开时必须摘掉这些原生 canvas：否则预览的火焰会透过弹层浮在按钮上
-        （原生 canvas 在同层渲染下仍会盖住普通节点；这是展示页自己的预览，不是弹层的层）。
-  -->
-  <view wx:if="{{!flowShow}}" class="card p-[24rpx] mb-lg flex flex-col items-center">
-    <view class="text-28rpx text-page-on/65 mb-xs">Canvas 静态预览（不进弹层）</view>
-    <view class="text-22rpx text-page-on/50 mb-[16rpx] text-center leading-[1.5]">
-      只画一帧落定画面；用来区分「canvas 本身」与「弹层里的原生组件」
-    </view>
-    <view class="w-[320rpx] h-[320rpx]">
-      <canvas-stage run="{{false}}" bleed="{{false}}" body-ratio="{{1}}" scene="flame" />
-    </view>
-    <view class="text-24rpx text-page-on/50 mt-[24rpx] mb-xs">排名：WebGL 3D 落定帧（0.7s）</view>
-    <view class="w-[320rpx] h-[320rpx]" style="background:{{trophyBg}}">
-      <scene3d-stage run="{{false}}" bleed="{{false}}" scene="trophy" />
-    </view>
-  </view>
-
   <!-- 新全屏组件 flashies 试用：画布 / 标题 / 文字 / 按钮全在 XR-FRAME 里 -->
   <view class="card p-[24rpx] mb-lg">
     <view class="text-32rpx text-page-on/75 mb-xs">flashies 全屏 XR-FRAME 小样</view>
     <view class="text-22rpx text-page-on/50 leading-[1.55]">一个 xr-scene 全套：饼干读真 glTF 几何、标题/文字/按钮是 xr-text + 可点击轮廓、镜头推近 / 转场 / 脱离由 Transform 驱动、背景色走 camera.clearColor 过渡。没有 HTML 叠加。</view>
     <view class="mt-[24rpx]"><ui-button size="md" roundness="full" bind:press="onOpenFlashies">打开 flashies（cookie 一步）</ui-button></view>
   </view>
-
-  <!--
-    ⭐ 演示用的**那一个** flow-modal：多个按钮共用，换的只是 steps。
-    ⚠️ 必须常驻（不要 wx:if）：它靠 show 做出场/收起，摘掉节点就没有收起动画、也收不到 interrupt。
-  -->
-  <flow-modal id="flow-demo" show="{{flowShow}}" steps="{{flowSteps}}"
-              bind:confirm="onFlowConfirm" bind:done="onFlowDone" bind:interrupt="onFlowInterrupt" />
 
   <!-- flashies 试验挂载：show + steps + 像素宽高；内部是纯 XR-FRAME 场景 -->
   <flashies id="flashies-demo" show="{{flashiesShow}}" steps="{{flashiesSteps}}" width="{{flashiesW}}" height="{{flashiesH}}" style="display:block;position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:50;pointer-events:{{flashiesShow ? 'auto' : 'none'}}" bind:done="onFlashiesDone" />

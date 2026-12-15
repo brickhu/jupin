@@ -44,7 +44,7 @@ import { recordTextOf, shareCardTokensOf, type ShareCardModel } from '../../lib/
 import { parseShareLaunch } from '../../lib/share-link'
 import { createPlayerController } from './player-controller'
 import type { PlayerCheckWord, PlayerController, PlayerHandle } from './player-controller'
-import { cookieFlowStep, rankFlowStep, type FlowStep } from '../../components/flow-modal/flow-modal-steps'
+import { cookieFlowStep, rankFlowStep, type FlowStep } from '../../components/flashies/flashies-steps'
 import type { AudioRef, ClaimCookiesResponse, DictAudioRefs } from '@jushuo/shared'
 
 /** 页面自己的"不参与渲染"的状态（页面实例字段，与 data 分开） */
@@ -152,8 +152,8 @@ Page({
     streakDays: 0,
     streakDone: false,
     /** 确认结果的全屏串行弹窗 */
-    flowVisible: false,
-    flowSteps: [] as FlowStep[],
+    flashiesShow: false,
+    flashiesSteps: [] as FlowStep[],
     /** 当前分类（空 = 全部）—— 分类浮层的高亮 + 标题 */
     category: '',
     /** 当前页面级抽屉内容（用户面板 / 分类 / 单词释义 / 逐词得分共用一个外壳） */
@@ -291,12 +291,12 @@ Page({
   },
 
   onHide() {
-    this.onFlowInterrupt()
+    this.onFlashiesInterrupt()
     this.data.scratch.controller?.onHide()
   },
 
   onUnload() {
-    this.onFlowInterrupt()
+    this.onFlashiesInterrupt()
     const s = this.data.scratch
     s.unsubMe?.()
     s.unsubMe = null
@@ -773,7 +773,7 @@ Page({
    *    · 每一步可以有自己的 theme（底色 / 字色 / 背景图），**步骤之间会过渡**
    *      （饼干浅黄 → 连战品牌蓝，或反过来只出现一步）
    *    · 两步都只写 canvas 场景名（flame / cookie）；
-   *      绘制 + 音效 + 时长都在 canvas-stage/scenes.ts 里，步骤不再写动画/音效字段
+   *      绘制 + 音效 + 时长都在 flashies 的 XR 场景 里，步骤不再写动画/音效字段
    *    · 组件只在最后一步 emit done；resolve 后控制器才回 browsing
    *
    * ⚠️ `confirm.callback` 不能写成函数：steps 经 WXML 传给组件时会被 JSON 序列化，
@@ -817,7 +817,7 @@ Page({
         content: '连续战斗，继续保持',
         /** ⭐ 连战整屏蓝底白字 */
         theme: { bg: '#4177C9', fg: '#ffffff' },
-        /** ⭐ Canvas 场景：绘制 + 火柴音效 + 时长（1060ms）都在 canvas-stage/scenes.ts 里 */
+        /** ⭐ Canvas 场景：绘制 + 火柴音效 + 时长（1060ms）都在 flashies 的 XR 场景 里 */
         scene: 'flame',
       })
     }
@@ -825,7 +825,7 @@ Page({
     s.confirmApplied = false
     s.flowHadSteps = steps.length > 0
     if (steps.length === 0) return Promise.resolve()
-    this.setData({ flowVisible: true, flowSteps: steps })
+    this.setData({ flashiesShow: true, flashiesSteps: steps })
     return new Promise<void>((resolve) => {
       s.flowResolve?.()
       s.flowResolve = resolve
@@ -833,7 +833,7 @@ Page({
   },
 
   /** 最后一步点完：只 resolve，不在这里隐藏（等 browsing setData 后再收） */
-  onFlowDone(): void {
+  onFlashiesDone(): void {
     this.finishConfirmFlow(false)
   },
 
@@ -842,7 +842,7 @@ Page({
    *    不能只 resolve 把 Promise 挂住；这里直接落账并隐藏，避免用户回来时
    *    「确认了但饼干/连战没更新」。
    */
-  onFlowInterrupt(): void {
+  onFlashiesInterrupt(): void {
     this.finishConfirmFlow(true)
   },
 
@@ -854,7 +854,7 @@ Page({
     if (interrupted) {
       const res = s.pendingConfirm
       s.pendingConfirm = null
-      this.setData({ flowVisible: false })
+      this.setData({ flashiesShow: false })
       if (res) this.applyConfirmResult(res)
     }
     resolve()
@@ -872,7 +872,7 @@ Page({
     s.pendingConfirm = null
     const gotCookie = Number(res.claimed) > 0
     const streak = res.streak as ClaimCookiesResponse['streak'] | undefined
-    this.setData({ flowVisible: false })
+    this.setData({ flashiesShow: false })
     me.applyCookieBalance(res.cookies.balance)
     if (streak) me.applyStreakView(streak)
     this.syncNav()
@@ -892,7 +892,7 @@ Page({
 
   /**
    * 连战状态对齐：只更新全局状态 / 顶栏，不再弹 toast。
-   * 连战提示已由确认后的 flow-modal 负责。
+   * 连战提示已由确认后的 flashies 负责。
    */
   async syncStreakState(): Promise<void> {
     const r = await syncStreak()

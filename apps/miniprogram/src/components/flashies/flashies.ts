@@ -11,7 +11,7 @@
  * 图标自身的入场 / 循环 / 离场动画（火焰点亮、燃烧闪烁、熄灭……）属于 scene 的模型资产层，由各资产自己播；
  * 相机不负责缩放或摆动图标。当前只剩 cookie 的绕 Y 自转 + 最终 alpha fade 占位，trophy / flame 的 XR 模型动画仍待接。
  */
-import { normalizeFlowStep, type FlowStep } from '../flow-modal/flow-modal-steps'
+import { normalizeFlowStep, type FlowStep } from './flashies-steps'
 
 /** 图标排在一个围绕原点的圆环上，镜头沿外圈绕行；每个定格点距自己图标仍是 4.2 世界单位 */
 const ICON_RING = 1.8
@@ -178,9 +178,8 @@ Component({
   properties: {
     /** 是否展示；由父级常驻挂载，show 变 false 时清状态 */
     show: { type: Boolean, value: false },
-    /** 与 flow-modal 同一套 FlowStep：顺序 = 播放顺序（每项 title/content/theme/confirm/scene） */
+    /** 与 flashies 同一套 FlowStep：顺序 = 播放顺序（每项 title/content/theme/confirm/scene） */
     steps: { type: Array, value: [] as FlowStep[] },
-    /** XR-FRAME 内部渲染尺寸（像素 = CSS 宽高 × dpr）；和现有 scene3d-stage 的契约一样 */
     width: { type: Number, value: 0 },
     height: { type: Number, value: 0 },
   },
@@ -195,7 +194,7 @@ Component({
     /** 3 通道 + `uiAlpha` 拼成 uniform 的 rgba */
     titleColor: '0 0 0',
     contentColor: '0 0 0',
-    /** 旧 flow-modal：按钮底用 theme.fg、字用 theme.bg */
+    /** 旧 flashies：按钮底用 theme.fg、字用 theme.bg */
     buttonColor: '1 1 1',
     buttonBgColor: '0 0 0 1',
     tipColor: '0 0 0',
@@ -244,8 +243,15 @@ Component({
       } catch (e) { /* 老基础库拿不到 safeArea 时退回无安全区的定位 */ }
     },
     detached() {
+      if (this.data.show) this.triggerEvent('interrupt')
       priv(this).scene = null
       priv(this).ready = false
+    },
+  },
+
+  pageLifetimes: {
+    hide() {
+      if (this.data.show) this.triggerEvent('interrupt')
     },
   },
 
@@ -383,6 +389,8 @@ Component({
       p.buttonBusy = true
       const steps = (this.data.steps ?? []) as FlowStep[]
       const last = p.index + 1 >= steps.length
+      const current = normalizeFlowStep(steps[p.index], p.index)
+      this.triggerEvent('confirm', { key: current.key, index: p.index, last })
       p.phase = last ? 'leave' : 'transit'
       p.startedAt = Date.now()
       p.fromAngle = p.angle

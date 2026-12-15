@@ -6,7 +6,7 @@ import {
 } from '@jushuo/shared'
 
 import { fetchVocabReview, settleVocabReview, submitVocabReview } from '../../../lib/api/client'
-import { cookieFlowStep, type FlowStep } from '../../../components/flow-modal/flow-modal-steps'
+import { cookieFlowStep, type FlowStep } from '../../../components/flashies/flashies-steps'
 import { dictAudioSrc, markDictWordKnown } from '../../../lib/audio/dict-audio'
 import { speak } from '../../../lib/audio/tts'
 import { navPadTop } from '../../../lib/nav'
@@ -27,7 +27,7 @@ import { progressCellsOf, type ReviewResultRow } from '../../../lib/vocab-review
  *      但**饼干不在答题时发**（用户 2026-12-14 定：完成后统一结算）；
  *   ② **提交失败留在当前卡**：给「重试」，不许静默跳过（否则曲线丢了）；
  *   ③ **对错以服务端为准**：端侧先给即时反馈，服务端返回后再以它覆盖（它才是权威）；
- *   ④ **结算走 flow-modal**：与语音提测后的确认流程同一套饼干步骤；`earned=0` 不弹。
+ *   ④ **结算走 flashies**：与语音提测后的确认流程同一套饼干步骤；`earned=0` 不弹。
  * ⚠️ 来源是「一键复习」还是「随便复习」决定进不进结算（`mode` 随每次提交带上）。
  * ⚠️ 自动播发音是这张卡的题面，不是锦上添花 —— 听不到就答不了，所以给显式播放钮兜底。
  */
@@ -71,9 +71,9 @@ interface SessionState {
   settle: VocabSessionSettleResult | null
   settling: boolean
   settleError: string
-  /** flow-modal 的开关与步骤（饼干到账那一步与语音提测共用） */
-  flowVisible: boolean
-  flowSteps: FlowStep[]
+  /** flashies 的开关与步骤（饼干到账那一步与语音提测共用） */
+  flashiesShow: boolean
+  flashiesSteps: FlowStep[]
 }
 
 function blankSession(mode: 'due' | 'extra'): SessionState {
@@ -105,8 +105,8 @@ function blankSession(mode: 'due' | 'extra'): SessionState {
     settle: null,
     settling: false,
     settleError: '',
-    flowVisible: false,
-    flowSteps: [],
+    flashiesShow: false,
+    flashiesSteps: [],
   }
 }
 
@@ -172,8 +172,8 @@ Page({
         settle: null,
         settling: false,
         settleError: '',
-        flowVisible: false,
-        flowSteps: [],
+        flashiesShow: false,
+        flashiesSteps: [],
       })
       if (res.cards.length > 0) this.showCard(0)
     } catch (err) {
@@ -401,8 +401,8 @@ Page({
    * ⭐ **整场结束 → 结算饼干**（用户 2026-12-14 定：完成后一次性下发）。
    *
    * ⚠️ 结算失败**不 finish**：留在当前卡、给「重试」—— 否则这一场的饼干就永久丢了。
-   * ⚠️ `earned=0`（全错 / 提前复习 / 到日上限）⇒ **不弹 flow-modal**，直接进总结。
-   * ⚠️ 先结算再弹：flow-modal 里显示的是服务端已经落账的数字，不是端侧算的。
+   * ⚠️ `earned=0`（全错 / 提前复习 / 到日上限）⇒ **不弹 flashies**，直接进总结。
+   * ⚠️ 先结算再弹：flashies 里显示的是服务端已经落账的数字，不是端侧算的。
    */
   async settleAndFinish() {
     if (this.session.settling) return
@@ -418,8 +418,8 @@ Page({
         this.setData({
           settling: false,
           earned: res.earned,
-          flowSteps: [cookieFlowStep(res.earned)],
-          flowVisible: true,
+          flashiesSteps: [cookieFlowStep(res.earned)],
+          flashiesShow: true,
         })
         return
       }
@@ -434,19 +434,19 @@ Page({
     }
   },
 
-  /** flow-modal 最后一步确认：收弹层 → 回生词本（本次复习完成） */
-  onFlowDone() {
-    this.setData({ flowVisible: false })
+  /** flashies 最后一步确认：收弹层 → 回生词本（本次复习完成） */
+  onFlashiesDone() {
+    this.setData({ flashiesShow: false })
     this.leaveAfterSettle()
   },
 
-  /** flow-modal 被中断（切后台 / 跳走）：饼干已经落账，收起弹层 → 回生词本 */
-  onFlowInterrupt() {
-    this.setData({ flowVisible: false })
+  /** flashies 被中断（切后台 / 跳走）：饼干已经落账，收起弹层 → 回生词本 */
+  onFlashiesInterrupt() {
+    this.setData({ flashiesShow: false })
     this.leaveAfterSettle()
   },
 
-  /** 汇总页的「完成复习」：才触发整场结算；有饼干弹 flow-modal，没饼干直接走 */
+  /** 汇总页的「完成复习」：才触发整场结算；有饼干弹 flashies，没饼干直接走 */
   onFinishReview() {
     if (this.session.phase !== 'done' || this.session.cards.length === 0) return
     void this.settleAndFinish()

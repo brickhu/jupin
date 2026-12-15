@@ -1,10 +1,10 @@
 <!-- flashies：全屏闪屏全部画在这一个 XR-FRAME 场景里（没有 view 叠层） -->
 <xr-scene render-system="alpha:true" bind:ready="onReady" bind:tick="onTick">
   <xr-assets bind:loaded="onAssetsLoaded">
-    <xr-asset-load type="gltf" asset-id="flashies-cookie" src="/pages/scene3d/cookie.glb" />
-    <xr-asset-load type="gltf" asset-id="flashies-pill" src="/pages/scene3d/flashies-pill.glb" />
-    <xr-asset-load type="texture" asset-id="flashies-shadow" src="/pages/scene3d/flashies-shadow.png" />
-    <xr-asset-load type="texture" asset-id="flashies-bglight" src="/pages/scene3d/flashies-bglight.png" />
+    <xr-asset-load type="gltf" asset-id="flashies-cookie" src="/components/flashies/assets/cookie.glb" />
+    <xr-asset-load type="gltf" asset-id="flashies-pill" src="/components/flashies/assets/flashies-pill.glb" />
+    <xr-asset-load type="texture" asset-id="flashies-shadow" src="/components/flashies/assets/flashies-shadow.png" />
+    <xr-asset-load type="texture" asset-id="flashies-bglight" src="/components/flashies/assets/flashies-bglight.png" />
     <xr-asset-material asset-id="ui-text-mat" effect="simple" states="alphaMode:BLEND" />
     <xr-asset-material asset-id="flashies-shadow-mat" effect="simple" uniforms="u_baseColorMap:flashies-shadow" states="alphaMode:BLEND, depthTestWrite:false" render-queue="500" />
     <xr-asset-material asset-id="flashies-bglight-mat" effect="simple" uniforms="u_baseColorMap:flashies-bglight,u_baseColorFactor:1 1 1 0" states="alphaMode:BLEND, depthTestWrite:false, cullOn:false, blendSrcAlpha: 0, blendDstAlpha: 1" render-queue="400" />

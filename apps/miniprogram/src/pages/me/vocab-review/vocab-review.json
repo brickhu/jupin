@@ -4,6 +4,6 @@
   "usingComponents": {
     "nav-bar": "/components/nav-bar/nav-bar",
     "ui-icon": "/components/ui-icon/ui-icon",
-    "flow-modal": "/components/flow-modal/flow-modal"
+    "flashies": "/components/flashies/flashies"
   }
 }

@@ -1311,7 +1311,7 @@ export function submitVocabReview(
  * ⭐ **整场复习结束后结算饼干**（完成后一次性下发）。
  *
  * ⚠️ 幂等：同一个 `sessionId` 重复调用返回上一次的金额（超时重试不会多发）。
- * ⚠️ `earned: 0` 时**不弹 flow-modal** —— 没拿到就不显示（prd §7.6）。
+ * ⚠️ `earned: 0` 时**不弹 flashies** —— 没拿到就不显示（prd §7.6）。
  */
 export function settleVocabReview(sessionId: string): Promise<VocabSessionSettleResult> {
   return request<VocabSessionSettleResult>('/api/user/vocab/review/settle', {

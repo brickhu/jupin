@@ -4,9 +4,6 @@
     "nav-bar": "/components/nav-bar/nav-bar",
     "ui-button": "/components/ui-button/ui-button",
     "ui-dialog": "/components/ui-dialog/ui-dialog",
-    "flow-modal": "/components/flow-modal/flow-modal",
-    "canvas-stage": "/components/canvas-stage/canvas-stage",
-    "scene3d-stage": "/components/scene3d-stage/scene3d-stage",
     "flashies": "/components/flashies/flashies"
   }
 }

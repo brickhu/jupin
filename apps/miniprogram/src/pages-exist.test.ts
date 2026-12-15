@@ -40,7 +40,7 @@ describe('页面引用与实际页面一致', () => {
     const missing = new Map<string, string[]>()
     for (const f of files) {
       const src = readFileSync(f, 'utf-8')
-      /** 只认「恰好是一个页面路径」的字符串；`/pages/scene3d/cookie.glb` 这类静态资源后缀不算页面 */
+      /** 只认「恰好是一个页面路径」的字符串；例如 `/pages/foo/bar.png` 这类静态资源后缀不算页面 */
       for (const m of src.matchAll(/['"`](\/pages\/[A-Za-z0-9/_-]+)(?=['"`?#\s]|$)/g)) {
         const raw = (m[1] ?? '').slice(1)
         /** ⚠️ `/pages/me/` 这种是**前缀**（门禁清单用的），不是一页 ⇒ 跳过 */
