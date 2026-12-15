@@ -667,6 +667,11 @@ Component({
 
     // ───────────────────────────── 触摸 / 点击 ─────────────────────────────
 
+    /** cover-view 实验层：触摸转发到 onCanvasTouch；点白色提示块时给一个可见反馈（证明 cover-view 能收到点击） */
+    onCoverProbeTap() {
+      try { wx.showToast({ title: 'cover-view 点击成功', icon: 'none' }) } catch (e) { /* ignore */ }
+    },
+
     onCanvasTouch(e) {
       if (!this._alive || !this._isOpen() || this._phase !== 'hold' || this._busy || !this._ui) return
       const t = (e && e.touches && e.touches[0]) || (e && e.changedTouches && e.changedTouches[0])
