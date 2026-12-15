@@ -11,6 +11,7 @@
  *   · 切换时旧图标临时保留在空间里，进入下一屏定格阶段只显示当前图标（iconShown 遮罩）。
  */
 import { normalizeFlowStep, type FlowStep } from './flashies-steps'
+import { playSound } from '../../lib/audio/play'
 
 /** 图标在同一个 3D 空间里的纵深序列：X 向右、Y 起伏、Z 越来越深；镜头从图标前方的 4.2 单位处看它 */
 const ICON_Y = 0.745
@@ -79,6 +80,9 @@ interface Internals {
   spin: number
   lastTick: number
   buttonBusy: boolean
+  soundStep: number
+  soundStart: number
+  soundFired: boolean[]
 }
 
 const priv = (ctx: unknown): Internals => {
@@ -93,6 +97,9 @@ const priv = (ctx: unknown): Internals => {
   if (p.spin === undefined) p.spin = 0
   if (p.lastTick === undefined) p.lastTick = 0
   if (p.buttonBusy === undefined) p.buttonBusy = false
+  if (p.soundStep === undefined) p.soundStep = -1
+  if (p.soundStart === undefined) p.soundStart = 0
+  if (p.soundFired === undefined) p.soundFired = []
   return p
 }
 
@@ -127,6 +134,20 @@ function iconAssetOf(scene: string): string {
   if (scene === 'trophy') return 'flashies-trophy'
   if (scene === 'flame') return 'flashies-flame'
   return 'flashies-cookie'
+}
+
+/**
+ * 图标自己的入场动画时间轴（不是相机的时间轴）：at 从该图标开始“出场”起算，触发它自己的声音。
+ * 例如饼干 220ms 落地闷响、奖杯/火焰 0ms 出场声。音效属于 scene 动画，后续真实图标动画也共用这条表。
+ */
+const SCENE_ENTER_SOUNDS: Record<string, Array<{ at: number; src: string }>> = {
+  cookie: [{ at: 220, src: '/assets/cookie-land.wav' }],
+  trophy: [{ at: 0, src: '/assets/trophy.wav' }],
+  flame: [{ at: 0, src: '/assets/match.wav' }],
+}
+
+function sceneEnterSounds(scene: string): Array<{ at: number; src: string }> {
+  return SCENE_ENTER_SOUNDS[scene] ?? SCENE_ENTER_SOUNDS.cookie ?? []
 }
 
 function easeInOut(t: number): number {
@@ -230,6 +251,7 @@ Component({
       if (!show) {
         priv(this).phase = 'idle'
         priv(this).started = false
+        priv(this).soundStep = -1
         /** HUD 不走 visible=false（XR 的 xr-text 一旦被父级藏过，重新显示时不刷新 value）；用清文本代替 */
         this.setData({ uiAlpha: 0, buttonVisible: false, contentVisible: false, iconCount: 0, iconShown: [false, false, false], activeTitle: ' ', activeContent: ' ', confirmText: ' ' })
         this.writeBackground([0, 0, 0, 0])
@@ -307,6 +329,7 @@ Component({
       this.setIconShown([0])
       this.setIconsOpacity(1)
       this.writePose(homeCamera(0))
+      this.beginIconSound(0, p.startedAt)
     },
 
     applyStepData(i: number): void {
@@ -327,6 +350,41 @@ Component({
         stepLabel: '✓ ' + (i + 1) + ' / ' + ((this.data.steps ?? []) as FlowStep[]).length,
       })
       this.paintButton()
+    },
+
+    /** 某一步的图标开始“出场”：重置它自己的入场动画音效时间轴；at=0 的立即响 */
+    beginIconSound(step: number, now: number): void {
+      const steps = (this.data.steps ?? []) as FlowStep[]
+      const scene = String((steps[step] as any)?.scene || 'cookie')
+      const cues = sceneEnterSounds(scene)
+      const p = priv(this)
+      p.soundStep = step
+      p.soundStart = now
+      p.soundFired = cues.map(() => false)
+      for (let i = 0; i < cues.length; i++) {
+        const cue = cues[i]
+        if (cue && cue.at <= 0) {
+          p.soundFired[i] = true
+          playSound(cue.src)
+        }
+      }
+    },
+
+    /** 每帧沿该图标自己的入场动画时钟触发音效（每个 cue 仅一次） */
+    tickIconSound(now: number): void {
+      const p = priv(this)
+      if (p.soundStep < 0) return
+      const steps = (this.data.steps ?? []) as FlowStep[]
+      const scene = String((steps[p.soundStep] as any)?.scene || 'cookie')
+      const cues = sceneEnterSounds(scene)
+      for (let i = 0; i < cues.length; i++) {
+        const cue = cues[i]
+        if (!cue || p.soundFired[i]) continue
+        if (now - p.soundStart >= cue.at) {
+          p.soundFired[i] = true
+          playSound(cue.src)
+        }
+      }
     },
 
     /** UI 全部元素（文字/按钮/指示器）共用的 alpha；由运镜状态机驱动 */
@@ -417,7 +475,10 @@ Component({
       this.triggerEvent('confirm', { key: current.key, index: p.index, last })
       p.phase = last ? 'leave' : 'transit'
       p.startedAt = Date.now()
-      if (!last) this.setIconShown([p.index, p.index + 1])
+      if (!last) {
+        this.setIconShown([p.index, p.index + 1])
+        this.beginIconSound(p.index + 1, p.startedAt)
+      }
       /** 不再是按钮一按就瞬间消失：uiAlpha 与离场运镜同帧开始淡出，按钮仍 visible 但 phase 已挡住重复点击 */
     },
 
@@ -437,6 +498,7 @@ Component({
         if (iconTr) iconTr.rotation.y = p.spin
       }
       if (!camTr) return
+      this.tickIconSound(now)
 
       const steps = (this.data.steps ?? []) as FlowStep[]
       const count = steps.length

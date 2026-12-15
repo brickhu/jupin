@@ -64,6 +64,9 @@
     仍看不到左右交错 → 真正把侧视角机位按屏交替：home0 右前 x2.3、home1 左前 x-1.4、home2 右前 x4.1。
     实测 seg1 x 2.3→1.24→-0.55→-1.33→-1.4（明显跨到左侧），seg2 -1.4→-.33→2.17→3.76→4.1（跨到右侧）；
     Z 同时 3.4→-2.1→-7.6 推进。不是再挪一点点控制点了，是整段机位左右跨中线交替。
+  · 2026-12-16 音效归图标自己的入场动画：新增 SCENE_ENTER_SOUNDS（cookie 220ms cookie-land.wav；trophy 0ms trophy.wav；flame 0ms match.wav），
+    beginIconSound 在首次图标出场 / 切换开始下一图标出场时重置并起该 scene 的 cue 时钟，tickIconSound 每帧按 at 触发且仅一次；不是相机时间轴回调。
+    实测：cookie 开始时 fired=[false] → 220ms 后 [true]；点确认切到奖杯即 soundStep=1、fired=[true]（0ms cue）。隐藏/下一次开始会重置。
   · 2026-12-15 运镜加速 + 空间感：ENTER 760→380ms、TRANSIT 780→480ms、离场 780→380ms、UI fade 220→180ms；
     入场改斜角高位俯冲（a 偏移 -0.62→0、y 2.4→0 平方收束、FOV 58→45）；转场抬高 y=1.55·sin(πe) + 横向 S 摆 + FOV 45→57→45；
     离场 y=1.9·sin(πe)+侧摆、FOV45→55；HUD 跟位升级为 3D（按 cam 全向量缩到 HUD_DIST，并按俯仰角 tilt），保证背景光层随镜头铺满。
