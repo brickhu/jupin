@@ -67,6 +67,10 @@
   · 2026-12-16 音效归图标自己的入场动画：新增 SCENE_ENTER_SOUNDS（cookie 220ms cookie-land.wav；trophy 0ms trophy.wav；flame 0ms match.wav），
     beginIconSound 在首次图标出场 / 切换开始下一图标出场时重置并起该 scene 的 cue 时钟，tickIconSound 每帧按 at 触发且仅一次；不是相机时间轴回调。
     实测：cookie 开始时 fired=[false] → 220ms 后 [true]；点确认切到奖杯即 soundStep=1、fired=[true]（0ms cue）。隐藏/下一次开始会重置。
+  · 2026-12-16 火焰复刻参考图：flame.glb 加 5 根圆角木柴围在 XZ 地面（y-292，r92），火焰外/内/高光层加大倒角成蓬松立体；
+    **火焰 self animation**：startFlameAnim 在火焰出场时把 u_emissiveFactor 归零 + u_baseColorFactor alpha=0（玻璃未亮）；420ms 内 lit=easeInOut 透明→打亮；
+    hold 时按 sin 调发光（灯光闪烁）；最后 leave 时 u_emissiveFactor 随进度归零（熄灯）+ 既有 alpha 淡出。入口实测 alpha 0→.19→.98→1，
+    emissive hold 采样 .08→.11 有 flicker。flame.glb 293KB（减 tessellation），主包约1744KB。
   · 2026-12-15 运镜加速 + 空间感：ENTER 760→380ms、TRANSIT 780→480ms、离场 780→380ms、UI fade 220→180ms；
     入场改斜角高位俯冲（a 偏移 -0.62→0、y 2.4→0 平方收束、FOV 58→45）；转场抬高 y=1.55·sin(πe) + 横向 S 摆 + FOV 45→57→45；
     离场 y=1.9·sin(πe)+侧摆、FOV45→55；HUD 跟位升级为 3D（按 cam 全向量缩到 HUD_DIST，并按俯仰角 tilt），保证背景光层随镜头铺满。

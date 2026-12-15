@@ -67,6 +67,11 @@ function quadratic3(a: Vec3, ctrl: Vec3, b: Vec3, t: number): Vec3 {
   ]
 }
 
+interface FlamePiece { mat: any; emissive: number[]; color: number[] }
+interface FlameAnim { step: number; start: number; pieces: FlamePiece[] }
+
+const FLAME_LIGHT_MS = 420
+
 type Phase = 'idle' | 'enter' | 'ui-in' | 'hold' | 'transit' | 'leave'
 
 interface Internals {
@@ -83,6 +88,7 @@ interface Internals {
   soundStep: number
   soundStart: number
   soundFired: boolean[]
+  flameAnim: FlameAnim | null
 }
 
 const priv = (ctx: unknown): Internals => {
@@ -100,6 +106,7 @@ const priv = (ctx: unknown): Internals => {
   if (p.soundStep === undefined) p.soundStep = -1
   if (p.soundStart === undefined) p.soundStart = 0
   if (p.soundFired === undefined) p.soundFired = []
+  if (p.flameAnim === undefined) p.flameAnim = null
   return p
 }
 
@@ -368,6 +375,7 @@ Component({
           playSound(cue.src)
         }
       }
+      this.startFlameAnim(step, now)
     },
 
     /** 每帧沿该图标自己的入场动画时钟触发音效（每个 cue 仅一次） */
@@ -384,6 +392,56 @@ Component({
           p.soundFired[i] = true
           playSound(cue.src)
         }
+      }
+    },
+
+    /** 火焰自己的出场动画：从全透明（玻璃未点亮）→打亮；记录每块材质的原始发光色 */
+    startFlameAnim(step: number, now: number): void {
+      const p = priv(this)
+      p.flameAnim = null
+      const steps = (this.data.steps ?? []) as FlowStep[]
+      if (String((steps[step] as any)?.scene || 'cookie') !== 'flame') return
+      const xr = (wx as any).getXrFrameSystem()
+      const gltf = p.scene?.getElementById('flashies-icon-' + step)?.getComponent(xr.GLTF)
+      const pieces: FlamePiece[] = []
+      for (const mesh of gltf?.meshes ?? []) {
+        const mat = mesh.material
+        if (!mat) continue
+        let base = (mat as any).__flashiesFlameBase
+        if (!base) {
+          const ev = mat.getVector('u_emissiveFactor')
+          const cv = mat.getVector('u_baseColorFactor')
+          base = { e: ev?._raw ? Array.from(ev._raw as ArrayLike<number>) : [0, 0, 0], c: cv?._raw ? Array.from(cv._raw as ArrayLike<number>) : [1, 1, 1, 1] }
+          ;(mat as any).__flashiesFlameBase = base
+        }
+        try { mat.alphaMode = 'BLEND' } catch (e) { /* ignore */ }
+        pieces.push({ mat, emissive: base.e, color: base.c })
+      }
+      p.flameAnim = { step, start: now, pieces }
+    },
+
+    /** 逐帧：入场透明→亮起并带发光；定格时灯光呼吸/闪烁；最后离场时灯灭（alpha 由 setIconsOpacity 同步淡出） */
+    tickFlameAnim(now: number): void {
+      const p = priv(this)
+      const anim = p.flameAnim
+      if (!anim || p.soundStep !== anim.step) return
+      const xr = (wx as any).getXrFrameSystem()
+      const elapsed = now - anim.start
+      const t = Math.max(0, Math.min(1, elapsed / FLAME_LIGHT_MS))
+      const lit = easeInOut(t)
+      const flick = 0.86 + 0.14 * Math.sin(elapsed * 0.012) + 0.06 * Math.sin(elapsed * 0.021 + 1.3)
+      let dim = 1
+      if (p.phase === 'leave' && p.index === anim.step) dim = Math.max(0, 1 - (now - p.startedAt) / LEAVE_MS)
+      const factor = lit * flick * dim
+      for (const piece of anim.pieces) {
+        try {
+          const [er = 0, eg = 0, eb = 0] = piece.emissive
+          const [cr = 1, cg = 1, cb = 1] = piece.color
+          piece.mat.setVector('u_emissiveFactor', xr.Vector3.createFromNumber(er * factor, eg * factor, eb * factor))
+          if (p.phase !== 'leave') {
+            piece.mat.setVector('u_baseColorFactor', xr.Vector4.createFromNumber(cr, cg, cb, lit))
+          }
+        } catch (e) { /* miss 一个 uniform 不影响其它材质 */ }
       }
     },
 
@@ -499,6 +557,7 @@ Component({
       }
       if (!camTr) return
       this.tickIconSound(now)
+      this.tickFlameAnim(now)
 
       const steps = (this.data.steps ?? []) as FlowStep[]
       const count = steps.length
