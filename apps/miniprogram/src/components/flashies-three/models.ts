@@ -62,7 +62,10 @@ export interface FlashiesModel {
 export type FlashiesModelKind = 'cookie' | 'trophy' | 'flame'
 
 export interface FlashiesModelOptions {
-  /** 仅 trophy 用：地面投影形态（共享透视舞台默认 'ground'，旧独立舞台用 'billboard'） */
+  /**
+   * 仅 trophy 用：'billboard' 只给旧独立正交舞台（竖直面片影）；'ground' / 'none' 都不建影子——
+   * XR 的 trophy GLB 没有地面投影（地面只给 flame），共享舞台传 'ground' 时同样无影。
+   */
   shadow?: 'ground' | 'billboard' | 'none'
 }
 

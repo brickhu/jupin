@@ -1,45 +1,44 @@
 // @ts-nocheck -- vendored three.js build is JS-only; this module is the cookie scene sibling of trophy3d-model.ts.
 /**
- * ⭐ 饼干到账 · 3D 饼干（flow-modal 的 `cookie` step）。
+ * ⭐ 饼干到账 · 3D 饼干（flow-modal 的 `cookie` step）——与 XR 当前 cookie.glb 同形的程序化重建。
  *
- * 参考用户 2026-12-15 的饼干图片：一圈略不规则的烤饼轮廓、暖金棕色的厚软饼身、
- * 表面嵌 10 颗深棕巧克力豆。轮廓按参考图取样（96 点），正面 / 背面各有一组巧克力豆。
- * 用 WebGL 的挤压圆饼（上半扁球 + 下半扁球）与噪声巧克力豆来呈现 3D 感，
- * 配合同一套棚灯 + 环境光的 PBR 材质、表面自阴影与真实的方向光地面投影。
- *
- * 动画：0–0.55s 从中心 backOut 放大（0.14→1，整体 0.76 缩＝主体宽 canvas 60% 内）；0.55s 后绕 Y 轴自转
- * （1.05 rad/s，0.35s 内加速），**不上下晃动**。
+ * 基准：components/flashies/assets/cookie.glb（不能 runtime 加载 GLB；这里按它的顶点/分段/材质参数重建）。
+ *   · 饼身：48 段极角 × 20 段纬度（顶底极点 + 48×19 环）的极坐标扁球——GLB 饼身 914 顶点 / 1824 三角；
+ *     轮廓按 48 段等角取极径，厚度 ±54、幂次 0.62 与低频起伏同 GLB。
+ *   · 巧克力豆：正反各 10 颗，SphereGeometry(1, 12, 8) + 正弦噪声（117 顶点/颗）；位置、朝向、缩放与 GLB 节点矩阵一致。
+ *   · 材质：饼身 MeshPhysical 0xd09756 / roughness .62 / clearcoat .03；豆 0x5d3c29(.5) 与 0x6f4932(.52)。
+ *   · 尺寸：整体包围盒归一化到高 434.656（= 旧程序化模型高度，共享舞台 fit 不变），root 原点＝包围盒中心。
+ *   · 动画：从 t=0 起绕 Y 轴匀速 1.05 rad/s 自转（无弹入缩放）；exitProgress 只做材质淡出。
+ *     初始相位对齐 XR hold-1 实拍帧（该帧约在挂载后 1.36s / 转 86°，共享舞台的 hold-1 约在 1.0s）：
+ *     `COOKIE3D_SPIN_PHASE = 0.44 rad`，于是挂载后约 1.03s 的定格朝向与 XR 参考帧一致。
+ *   · 不烘焙地面投影：XR 的 cookie 没有地面影子（地面只给 flame）；模型不带阴影接收面。
  *
  * 两种用法（约定见 models.ts）：
- *   · `createCookie3DModel()` 只产出几何 `root` / 材质 / `update(t)`，可直接加入任意共享 Three.Scene
- *     （root 原点＝静止姿态包围盒中心，root 自身不动；动画都在 root 内层 art 上）；
- *   · `createCookie3DScene(...)` 是旧的「独立 WebGLRenderer + 正交相机」包装（ui-kit 的独立舞台仍在用）。
+ *   · `createCookie3DModel()` 只产出几何 `root` / 材质 / `update(t)`，可直接加入共享 Three.Scene；
+ *   · `createCookie3DScene(...)` 是旧「独立 WebGLRenderer + 正交相机」包装（保留原签名）。
  */
-import { ACESFilmicToneMapping, BufferGeometry, DirectionalLight, Float32BufferAttribute, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, OrthographicCamera, PMREMGenerator, PlaneGeometry, Quaternion, SRGBColorSpace, Scene, ShadowMaterial, SphereGeometry, VSMShadowMap, Vector3, WebGLRenderer } from './three-bundle'
+import { ACESFilmicToneMapping, BufferGeometry, DirectionalLight, Float32BufferAttribute, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, OrthographicCamera, PMREMGenerator, Quaternion, SRGBColorSpace, Scene, SphereGeometry, Vector3, WebGLRenderer } from './three-bundle'
 import { RoomEnvironment } from './RoomEnvironment.js'
 import type { FlashiesModel } from './models'
 
-/** 方形视口半宽（世界单位） */
+/** 方形视口半宽（世界单位，旧独立正交相机用） */
 export const COOKIE3D_VIEW = 349
-export const COOKIE3D_POP_END = 0.55
+/** XR 的图标自转：从拿到场景起匀速 1.05 rad/s，无加速段 */
 export const COOKIE3D_SPIN_SPEED = 1.05
-export const COOKIE3D_SPIN_RAMP = 0.35
-export const COOKIE3D_ART_SCALE = 0.76
-export const COOKIE3D_SHADOW_OPACITY = 0.26
+/** 初始自转相位（rad）：对齐 XR hold-1 实拍帧的朝向（见文件头） */
+export const COOKIE3D_SPIN_PHASE = 0.44
+/** XR GLB 的饼身包围盒高度；共享舞台按它做 65% 画框 fit（三屏底边统一 groundY） */
+export const COOKIE3D_TARGET_HEIGHT = 434.6560327148438
 
-/** 参考图轮廓的 96 个极径（已按世界尺度换算，y 向上；平滑过两轮） */
+/** 48 段等角轮廓的极径（每 7.5° 一个，y 向上；首段起绕一圈，和 GLB 饼身一致） */
 const COOKIE_OUTLINE = [
   278.1, 278.1, 278.1, 278.6, 279.6, 280.7, 281.3, 281.1, 280.5, 280.6, 281.8, 283.7,
   285.3, 286.5, 287.5, 288.2, 288.4, 287.4, 285.1, 282.5, 280.9, 281.2, 282.7, 284.0,
   285.1, 286.9, 288.9, 289.7, 289.0, 287.4, 285.1, 282.1, 279.2, 277.8, 278.2, 279.5,
   281.2, 282.6, 283.3, 282.9, 281.7, 279.9, 278.2, 277.0, 276.5, 276.9, 277.7, 278.3,
-  278.4, 278.1, 278.1, 278.5, 279.3, 280.4, 281.0, 280.9, 280.2, 280.1, 281.1, 283.3,
-  286.0, 288.0, 288.8, 288.3, 286.8, 284.6, 282.6, 281.3, 280.8, 281.6, 283.3, 284.5,
-  285.1, 286.1, 287.1, 286.5, 284.3, 282.0, 281.1, 281.8, 283.4, 285.1, 286.4, 287.1,
-  287.3, 287.1, 286.5, 285.4, 284.1, 283.0, 282.0, 280.6, 279.2, 278.3, 278.1, 278.1,
 ]
 
-/** 饼干正面 10 颗巧克力豆：位置 / 外半径来自参考图（世界坐标） */
+/** 饼干正面 10 颗巧克力豆：位置 / 外半径来自参考图（世界坐标）；背面 10 颗由同一组数据镜像生成 */
 const COOKIE_CHIPS = [
   { x: 198.4, y: -68.3, rx: 33.7, ry: 31.8 },
   { x: 99.2, y: 71.1, rx: 53.8, ry: 51.9 },
@@ -54,13 +53,12 @@ const COOKIE_CHIPS = [
 ]
 
 const H = 54
-const ANGLE_SEGMENTS = 96
-const LAT_SEGMENTS = 40
+const ANGLE_SEGMENTS = 48
+const LAT_SEGMENTS = 20
 const P = 0.62
 const TWO_PI = Math.PI * 2
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v))
-const backOut = (p) => { const c = 1.70158, q = p - 1; return 1 + (c + 1) * q * q * q + c * q * q }
 
 function outlineAt(angle) {
   const u = ((angle / TWO_PI) % 1 + 1) % 1
@@ -140,9 +138,9 @@ function topNormal(x, y) {
   return new Vector3(-dx, -dy, 1).normalize()
 }
 
-/** 一个不规则圆球的巧克力豆几何：用几个正弦扰动做手工感，避免每颗都像圆珠 */
+/** 一个不规则圆球的巧克力豆几何（GLB 用 SphereGeometry(1,12,8) + 正弦扰动）：避免每颗都像圆珠 */
 function makeChipGeometry(seed) {
-  const geo = new SphereGeometry(1, 22, 16)
+  const geo = new SphereGeometry(1, 12, 8)
   const arr = geo.attributes.position
   for (let i = 0; i < arr.count; i++) {
     const x = arr.getX(i), y = arr.getY(i), z = arr.getZ(i)
@@ -153,9 +151,6 @@ function makeChipGeometry(seed) {
   geo.computeVertexNormals()
   return geo
 }
-
-/** 旧独立舞台里饼干组的偏移（= 轮廓 bbox 中心 × ART_SCALE 取反，让旧构图仍以场景原点为中心） */
-const LEGACY_COOKIE_GROUP_POSITION = [0.114, -0.357, 0]
 
 /** 用各 mesh 的 geometry.boundingBox 在 group 局部坐标里量出静止姿态的真实包围盒 */
 function measureGroup(group) {
@@ -192,7 +187,7 @@ export interface Cookie3DScene {
 
 /**
  * 只建饼干几何 + 材质 + 动画更新，不碰 renderer / camera / scene / 灯光 / 环境。
- * root 的原点＝静止姿态（t≥0.55s）的视觉包围盒中心；root 本身不带缩放/旋转，调用方可自由摆位与 fit。
+ * root 的原点＝静止姿态的视觉包围盒中心；root 本身不带缩放/旋转，调用方自由摆位与 fit。
  * 旧版单独渲染时把 root.position 设为 legacyPosition，即可复现原来的世界坐标。
  */
 export function createCookie3DModel(): Cookie3DModel {
@@ -206,7 +201,7 @@ export function createCookie3DModel(): Cookie3DModel {
   const chipDark = new MeshStandardMaterial({ color: 0x5d3c29, roughness: 0.5, metalness: 0.0, envMapIntensity: 0.42 })
   const chipMid = new MeshStandardMaterial({ color: 0x6f4932, roughness: 0.52, metalness: 0.0, envMapIntensity: 0.42 })
 
-  /** 几何先按参考图原始坐标建在 cookie 里，量完包围盒后再平移，使 art 原点 = 包围盒中心 */
+  /** 几何先按 GLB 原始坐标建在 cookie 里，量完包围盒后再平移，使 art 原点 = 包围盒中心 */
   const cookie = new Group()
   art.add(cookie)
 
@@ -247,38 +242,20 @@ export function createCookie3DModel(): Cookie3DModel {
     addChip({ x: bx, y: by, rx: back.rx, ry: back.ry }, -1, i + 3)
   }
 
-  /** 原始坐标下的包围盒：之后把 cookie 平移到 -center，art 绕原点缩放/自转就是绕视觉中心 */
+  /** 原始坐标下的包围盒：之后把 cookie 平移到 -center，art 绕原点自转就是绕视觉中心 */
   root.updateMatrixWorld(true)
   const raw = measureGroup(cookie)
   cookie.position.set(-raw.center[0], -raw.center[1], -raw.center[2])
+  /** 归一化到 XR 图标高度（434.656）——共享舞台的 fit/groundY 数值沿用旧口径 */
+  const normalize = COOKIE3D_TARGET_HEIGHT / raw.height
 
   const bounds = {
-    width: raw.width * COOKIE3D_ART_SCALE,
-    height: raw.height * COOKIE3D_ART_SCALE,
-    depth: raw.depth * COOKIE3D_ART_SCALE,
+    width: raw.width * normalize,
+    height: raw.height * normalize,
+    depth: raw.depth * normalize,
   }
-  const legacyPosition = [
-    LEGACY_COOKIE_GROUP_POSITION[0] + raw.center[0] * COOKIE3D_ART_SCALE,
-    LEGACY_COOKIE_GROUP_POSITION[1] + raw.center[1] * COOKIE3D_ART_SCALE,
-    LEGACY_COOKIE_GROUP_POSITION[2] + raw.center[2] * COOKIE3D_ART_SCALE,
-  ]
-
-  /**
-   * 真实 3D 投影：一块只显示阴影的 ShadowMaterial 水平地面，放在饼干下沿（旧世界 y=-297*ART_SCALE）。
-   * 主光在正上方、略偏前往下打；VSMShadowMap + radius/blurSamples 做柔和边，
-   * 影子贴着饼干底边、面积小、不会撑出画面；本体 + 正反面巧克力豆实时投射（旋转 / 缩放 / 退场跟着变）。
-   * 地面不进 art（不随饼干自转/放大），root 局部坐标 = 旧世界坐标 - legacyPosition。
-   */
-  const shadowMat = new ShadowMaterial({ opacity: COOKIE3D_SHADOW_OPACITY })
-  const shadowGround = new Mesh(new PlaneGeometry(760, 760), shadowMat)
-  shadowGround.rotation.x = -Math.PI / 2
-  shadowGround.position.set(
-    -legacyPosition[0],
-    -297 * COOKIE3D_ART_SCALE - legacyPosition[1],
-    -legacyPosition[2],
-  )
-  shadowGround.receiveShadow = true
-  root.add(shadowGround)
+  /** 旧独立正交相机看的是场景原点 → root 摆在原点（新包围盒已居中）；共享舞台不使用这个字段 */
+  const legacyPosition = [0, 0, 0]
 
   const finishMats = [cookieMat, chipDark, chipMid]
   const setFade = (fade) => {
@@ -287,20 +264,15 @@ export function createCookie3DModel(): Cookie3DModel {
       if (mat.transparent !== transparent) mat.transparent = transparent
       mat.opacity = fade
     }
-    shadowMat.opacity = COOKIE3D_SHADOW_OPACITY * fade
   }
 
   const update = (time, exitProgress = 0) => {
     const t = Number.isFinite(time) ? Math.max(0, time) : 0
     const exit = clamp01(Number.isFinite(exitProgress) ? exitProgress : 0)
-    const grow = clamp01(t / COOKIE3D_POP_END)
-    const popped = grow < 1 ? 0.14 + 0.86 * backOut(grow) : 1
-    const spinAge = Math.max(0, t - COOKIE3D_POP_END)
-    art.scale.setScalar(COOKIE3D_ART_SCALE * popped)
-    art.rotation.y = spinAge < COOKIE3D_SPIN_RAMP
-      ? (0.5 * COOKIE3D_SPIN_SPEED * spinAge * spinAge) / COOKIE3D_SPIN_RAMP
-      : COOKIE3D_SPIN_SPEED * (spinAge - COOKIE3D_SPIN_RAMP / 2)
-    /** 退场只做透明度（不再用相机 zoom）：共享舞台由相机/转场负责，模型只管材质淡出 */
+    art.scale.setScalar(normalize)
+    /** XR：从拿到场景起就绕 Y 轴匀速自转（没有弹入缩放/加速段） */
+    art.rotation.y = t * COOKIE3D_SPIN_SPEED + COOKIE3D_SPIN_PHASE
+    /** 退场只做透明度（相机 zoom/远场由舞台负责）：模型只管材质淡出 */
     setFade(1 - exit)
   }
 
@@ -317,7 +289,7 @@ export function createCookie3DModel(): Cookie3DModel {
   return { root, bounds, legacyPosition, update, dispose }
 }
 
-/** 旧「独立 WebGLRenderer + 正交相机」包装：ui-kit 的 flashies-three 仍走这里，画面与之前一致。 */
+/** 旧「独立 WebGLRenderer + 正交相机」包装：保留原签名（ui-kit 现在走 shared-stage）。 */
 export function createCookie3DScene(canvas: any, gl: any, width: number, height: number, dpr: number): Cookie3DScene {
   const renderer = new WebGLRenderer({ canvas, context: gl, antialias: true, alpha: true, preserveDrawingBuffer: true })
   renderer.setPixelRatio(dpr)
@@ -325,8 +297,6 @@ export function createCookie3DScene(canvas: any, gl: any, width: number, height:
   renderer.outputColorSpace = SRGBColorSpace
   renderer.toneMapping = ACESFilmicToneMapping
   renderer.toneMappingExposure = 0.78
-  renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = VSMShadowMap
 
   const scene = new Scene()
   scene.background = null
@@ -342,17 +312,6 @@ export function createCookie3DScene(canvas: any, gl: any, width: number, height:
 
   const key = new DirectionalLight(0xfff1df, 2.2)
   key.position.set(0, 760, 400)
-  key.castShadow = true
-  key.shadow.mapSize.set(1024, 1024)
-  key.shadow.camera.left = -420
-  key.shadow.camera.right = 420
-  key.shadow.camera.top = 420
-  key.shadow.camera.bottom = -420
-  key.shadow.camera.near = 100
-  key.shadow.camera.far = 2200
-  key.shadow.bias = -0.0008
-  key.shadow.radius = 10
-  key.shadow.blurSamples = 24
   scene.add(key)
 
   const fill = new DirectionalLight(0xffeadb, 0.72)
