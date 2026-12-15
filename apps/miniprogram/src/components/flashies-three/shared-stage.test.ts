@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { PerspectiveCamera, Vector3 } from './three-bundle'
 import {
+  F3_ANCHOR_STEP_X,
+  F3_ANCHOR_STEP_Z,
   F3_FIT_WIDTH_RATIO,
   F3_GROUND_Y,
   f3EaseInOut,
   f3EnterPose,
   f3ExitPose,
   f3HomePose,
+  f3SlotAnchor,
   f3StageMetrics,
   f3TransitPose,
 } from './shared-stage'
@@ -202,5 +205,67 @@ describe('flashies-three 共享舞台机位与画框', () => {
       expect(half.cam[0]).toBeCloseTo(0.25 * home.cam[0] + 0.5 * ctrl[0] + 0.25 * end.cam[0], 6)
       expect(half.cam[1]).toBeCloseTo(0.25 * home.cam[1] + 0.5 * ctrl[1] + 0.25 * end.cam[1], 6)
     }
+  })
+})
+
+/**
+ * 命令式 API 不再限制「一共 3 步」：槽位按 view 序号继续向纵深延伸（x=0.9i / z=−5.5i），
+ * 前三个槽位与旧三屏 F3_ICON_CENTERS 的 x/z 完全一致；第 4 个槽位起仍沿用同一套 home / transit / exit 公式。
+ */
+describe('flashies-three 槽位纵深延伸（任意步数）', () => {
+  /** 按 anchor 序号与模型高度算 root 中心；前 3 个模型高度用实测值，之后循环取一个同量级高度 */
+  function extendedCenters(count: number): V3[] {
+    const { targetSize } = f3StageMetrics(375, 812)
+    const out: V3[] = []
+    for (let i = 0; i < count; i++) {
+      const h = MODEL_HEIGHTS[i % MODEL_HEIGHTS.length]!
+      const scale = targetSize / h
+      const a = f3SlotAnchor(i)
+      out.push([a.x, F3_GROUND_Y + (h / 2) * scale, a.z])
+    }
+    return out
+  }
+
+  it('前三个槽位锚点与 F3_ICON_CENTERS 的 x/z 一致；步距 x=+0.9 / z=-5.5', () => {
+    expect([F3_ANCHOR_STEP_X, F3_ANCHOR_STEP_Z]).toEqual([0.9, -5.5])
+    for (let i = 0; i < 3; i++) {
+      const a = f3SlotAnchor(i)
+      expect(a.x).toBeCloseTo(F3_ICON_CENTERS[i]![0], 6)
+      expect(a.z).toBeCloseTo(F3_ICON_CENTERS[i]![2], 6)
+    }
+    expect(f3SlotAnchor(3)).toEqual({ x: 2.7, z: -16.5 })
+    expect(f3SlotAnchor(4).x).toBeCloseTo(3.6, 10)
+    expect(f3SlotAnchor(4).z).toBe(-22)
+    expect(f3SlotAnchor(-2)).toEqual({ x: 0, z: 0 })
+  })
+
+  it('第 4 个槽位（i=3）：home 仍按 side 交替（奇数 → 左前 -2.3）；第 3→4 段 transit 终点 = home(3)', () => {
+    const centers = extendedCenters(4)
+    const c3 = centers[3]!
+    const home3 = asPose(f3HomePose(3, centers))
+    expect(home3.target[0]).toBeCloseTo(c3[0], 6)
+    expect(home3.target[1]).toBeCloseTo(c3[1] - F3_ICON_Y, 6)
+    expect(home3.target[2]).toBeCloseTo(c3[2], 6)
+    const side3 = 3 % 2 === 0 ? F3_HOME_SIDE_X : -F3_HOME_SIDE_X
+    expect(home3.cam[0]).toBeCloseTo(c3[0] + side3, 6)
+    expect(home3.cam[1]).toBeCloseTo(c3[1] - F3_ICON_Y + F3_HOME_CAMERA_LIFT, 6)
+    expect(home3.cam[2]).toBeCloseTo(c3[2] + F3_HOME_FRONT_Z, 6)
+
+    // transit(2 → 3) 起点 = home(2)，终点 = home(3)
+    const from2 = asPose(f3HomePose(2, centers))
+    const t0 = asPose(f3TransitPose(2, 0, centers))
+    const t1 = asPose(f3TransitPose(2, 1, centers))
+    expect(t0.cam[0]).toBeCloseTo(from2.cam[0], 6)
+    expect(t1.cam[0]).toBeCloseTo(home3.cam[0], 6)
+    expect(t1.cam[1]).toBeCloseTo(home3.cam[1], 6)
+    expect(t1.cam[2]).toBeCloseTo(home3.cam[2], 6)
+    expect(t1.target[0]).toBeCloseTo(home3.target[0], 6)
+    expect(t1.target[2]).toBeCloseTo(home3.target[2], 6)
+
+    // leave 从 home(3) 出发，终点 = target + [7.2, 9.5, 8.2]
+    const end = asPose(f3ExitPose(3, 1, centers))
+    expect(end.cam[0]).toBeCloseTo(home3.target[0] + 7.2, 6)
+    expect(end.cam[1]).toBeCloseTo(home3.target[1] + 9.5, 6)
+    expect(end.cam[2]).toBeCloseTo(home3.target[2] + 8.2, 6)
   })
 })

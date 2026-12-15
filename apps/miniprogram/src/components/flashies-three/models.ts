@@ -1,8 +1,7 @@
 // @ts-nocheck -- RoomEnvironment is JS-only and three-bundle re-exports the untyped vendor build (see three-bundle.ts).
 /**
- * ⭐ 3D 分包对外唯一入口：主包的 `scene3d-stage` 通过 `require.async` 指到这里。
- * ⚠️ 主包只能 `require.async` 这个文件，**不能静态 import** 这里或下面任何模型，
- *    否则 Three.js 又被并回主包（分包就白拆了）。
+ * ⭐ 3D 模型的唯一入口：shared-stage.ts（共享 Scene 舞台）与旧独立渲染包装都从这里取模型，
+ *    ui-kit 的 flashies-three 也经 shared-stage 走 `createFlashiesModel`。
  *
  * ── 模型契约（共享 Scene 用）──────────────────────────────────────────────
  * 每个程序化模型都通过 `createXxxModel()` 暴露一个**不含 renderer / camera / scene / 灯光**的几何 root：
@@ -31,8 +30,9 @@
  *   cookie≈0.00237、trophy≈0.00238、flame≈0.00342 → root.y≈0.753（F3_ICON_Y=0.745），
  *   中心在画框中心上方约 22%，最大边≈68% 画框宽度、屏幕 y≈96..350（与 XR hold 实拍 91..343 对齐）。
  *
- * 旧的独立渲染包装（`createCookie3DScene` / `createTrophy3DScene` / `createFlame3DScene`）仍保留原签名，
- * ui-kit 的 flashies-three 继续走它们；它们内部复用同一套模型 builder。
+ * 旧的独立渲染包装（`createCookie3DScene` / `createTrophy3DScene` / `createFlame3DScene`）仍保留原签名
+ * （供仍引用它们的旧调用方）；当前 flashies-three 的 show/translate/hide 流程走 shared-stage 的共享 Scene，
+ * 直接用 `createFlashiesModel` + 共享灯光/环境。
  */
 import { AmbientLight, DirectionalLight, Group, PMREMGenerator } from './three-bundle'
 import { RoomEnvironment } from './RoomEnvironment.js'

@@ -2,9 +2,19 @@
 /**
  * flashies-three 的共享全屏舞台：**一个 Scene + 一台透视相机 + 一个全屏 WebGLRenderer**。
  *
+ * ── 命令式生命周期（由 index.ts 的 show/translate/hide 驱动）──────────────────
+ *   · show(view)：给第 0 个槽位建（或复用）该 scene 的模型，摆到 home(0)，从空中入场 enter（380ms）；
+ *   · translate(view)：给下一个槽位（序号 +1）准备该 scene 的模型，做 home(i) → home(i+1) 的 transit（360ms）；
+ *     转场结束由 index.ts 调 settle('ui-in')，把 current 切到新槽位、旧槽位模型回到池里（隐藏）；
+ *   · hide()：从当前 home 走 leave（420ms）离场；
+ *   · settle(phase, now)：enter 结束 → ui-in → hold 的阶段切换（相机姿态不变，只切阶段/可见性）；
+ *   · renderAt(nowMs)：每帧渲染（相机 + 模型 update + 灯光）；debug() 只读状态；dispose() 释放全部模型与 renderer。
+ * 组件自己不持有 steps[] / 总步数 / 下一步是谁：槽位序号就是「本次 show 之后的第几个 view」。
+ *
  * ── 空间 ─────────────────────────────────────────────────────────────────────
- * 三个槽位（第 i 步的图标）共用同一套世界坐标：x / z 取 F3_ICON_CENTERS[i] 的纵深序列，
- * 每个槽位按 `steps[i].scene` 建 cookie / trophy / flame 的 root（`createFlashiesModel`），
+ * 第 i 个槽位的锚点沿用旧三屏的纵深序列：x = 0.9i、z = −5.5i（前三个与 F3_ICON_CENTERS 的 x/z 完全一致；
+ * 之后按同一步距继续向纵深延伸，所以任意长度的 view 序列都能沿用同一套机位公式）。
+ * 每个槽位按 `view.scene` 建 cookie / trophy / flame 的 root（`createFlashiesModel`），
  * 三屏的底边统一落在 F3_GROUND_Y（= F3_ICON_CENTERS[0].y − 0.5069 = 0.238）这张水平面上：
  *   `scale = 0.65 × 2 × dist × tan(fov/2) × aspect / max(bounds.width, bounds.height)`
  *   `root.position.y = F3_GROUND_Y + bounds.height / 2 × scale`
@@ -24,10 +34,15 @@
  *    模型按 exitProgress 淡出。
  *  所有进度都先过 easeInOut(t) = t²(3−2t)（与 XR 同一曲线）。
  *
+ * ── 模型池 ───────────────────────────────────────────────────────────────────
+ * 模型创建（几何/材质/粒子贴图）很贵，所以按 scene 缓存：current 与 incoming 各占一个 inUse 模型；
+ * 转场完成后旧模型回到池里（root.visible=false），下一屏同 scene 时直接复用；只有「当前 scene 被连续复用」
+ * 才多建一个同 kind 实例。dispose() 统一释放。
+ *
  * ── 驱动方式 ─────────────────────────────────────────────────────────────────
- * index.ts 的阶段状态机只在阶段切换时调用 `setStep(index, phase, startMs)`；
+ * index.ts 的阶段状态机只在阶段切换时调 show / translate / settle / hide；
  * 每帧调用 `renderAt(nowMs)`（同一个 Date.now() 时钟）。模型自身的 `update(t, exitProgress)`
- * 只负责弹入/自转/粒子/材质淡出，root 的摆放、灯光跟随与相机都由本模块负责。
+ * 只负责自转/粒子/材质淡出，root 的摆放、灯光跟随与相机都由本模块负责。
  *
  * ── 平台陷阱：画布层级与背景色 ───────────────────────────────────────────────
  * 本机微信开发者工具实测：同屏两张 WebGL canvas 叠放时，#f3c（3D）始终画在 #f3ui（HUD）之上，
@@ -67,6 +82,9 @@ import {
 export const F3_GROUND_Y = F3_ICON_CENTERS[0][1] - 0.5069
 /** 定格时图标最长边占画框宽度的比例（要求 60–70%；取 65% 作 fit 目标，投影后约 67.7%）。 */
 export const F3_FIT_WIDTH_RATIO = 0.65
+/** 槽位纵深步距：第 i 个槽位锚点 x = 0.9i、z = −5.5i（前三个与 F3_ICON_CENTERS 的 x/z 对齐） */
+export const F3_ANCHOR_STEP_X = 0.9
+export const F3_ANCHOR_STEP_Z = -5.5
 /** transit 控制点相对相机路径中点的偏移（左右交替 ±1.6X，+0.5Y） */
 export const F3_TRANSIT_SWAY_X = 1.6
 export const F3_TRANSIT_CTRL_Y = 0.5
@@ -76,9 +94,6 @@ export const F3_ENTER_CTRL_OFFSET = [1.5, 0.8, 0]
 /** 离场弧线（XR 实拍同款：exit = target + 偏移；控制点 = 中点 + 偏移） */
 export const F3_EXIT_OFFSET = [7.2, 9.5, 8.2]
 export const F3_EXIT_CTRL_OFFSET = [1.1, 2.8, 0]
-/** 槽位 scene 缺省值：ui-kit 三步 demo 按 cookie → trophy → flame；真实步骤以 steps[i].scene 为准 */
-const DEFAULT_SLOT_SCENES = ['cookie', 'trophy', 'flame']
-const SLOT_COUNT = 3
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v))
 const lerp = (a, b, t) => a + (b - a) * t
@@ -94,6 +109,12 @@ const quadratic3 = (a, ctrl, b, t) => {
 /** XR flashies 的缓动：t²(3−2t) */
 export function f3EaseInOut(t) {
   return t * t * (3 - 2 * t)
+}
+
+/** 第 i 个槽位的锚点（x / z）：前三个与 F3_ICON_CENTERS 一致，之后按同一步距向纵深延伸 */
+export function f3SlotAnchor(index) {
+  const i = Math.max(0, Number(index) || 0)
+  return { x: F3_ANCHOR_STEP_X * i, z: F3_ANCHOR_STEP_Z * i || 0 }
 }
 
 /** 旧默认中心：x/z 取 F3_ICON_CENTERS，y 统一用 F3_ICON_Y（共享舞台的 root 中心会被 fit 到 ≈0.753） */
@@ -167,23 +188,22 @@ export function f3ExitPose(i, e, centers = DEFAULT_CENTERS) {
   return { cam: quadratic3(home.cam, ctrl, exit, e), target: home.target.slice() }
 }
 
-function normalizeScenes(stepScenes) {
-  const out = []
-  for (let i = 0; i < SLOT_COUNT; i++) {
-    const raw = stepScenes && stepScenes[i] ? String(stepScenes[i]) : DEFAULT_SLOT_SCENES[i]
-    out.push(raw === 'trophy' || raw === 'flame' ? raw : 'cookie')
-  }
-  return out
+/** view.scene → 固定三种 scene 之一（未知/缺省回落 cookie；index 已先校验并上报 failed） */
+function sceneKindOf(view) {
+  const s = String((view && view.scene) || '')
+  return s === 'trophy' || s === 'flame' ? s : 'cookie'
 }
 
 /**
- * 创建共享全屏舞台。返回：
- *   · setStep(index, phase, startMs)：阶段切换（enter / ui-in / hold / transit / leave）；
+ * 创建共享全屏舞台（模型按需建、按 scene 复用）。
+ * 返回：
+ *   · show(view)、translate(view)、hide()：命令式生命周期入口，返回该阶段时钟起点 ms；
+ *   · settle(phase, now?)：enter → ui-in → hold / transit 结束切到新槽位；
  *   · renderAt(nowMs)：每帧渲染（相机 + 模型 update + 灯光）；
- *   · debug()：只读状态（验收脚本核对 root 落点 / 画框比例用）；
- *   · dispose()：释放三个模型、环境贴图与 renderer（不碰 canvas 的 DOM 节点）。
+ *   · debug()：只读状态（验收脚本核对阶段 / 槽位 / 相机用）；
+ *   · dispose()：释放所有模型、环境贴图与 renderer（不碰 canvas 的 DOM 节点）。
  */
-export function createSharedThreeStage(canvas, gl, width, height, dpr, stepScenes) {
+export function createSharedThreeStage(canvas, gl, width, height, dpr) {
   const w = Math.max(1, Number(width) || 375)
   const h = Math.max(1, Number(height) || 667)
   const pixelRatio = Math.max(1, Number(dpr) || 2)
@@ -204,102 +224,169 @@ export function createSharedThreeStage(canvas, gl, width, height, dpr, stepScene
   const environment = createFlashiesEnvironment(renderer)
   scene.environment = environment
 
-  const scenes = normalizeScenes(stepScenes)
   const metrics = f3StageMetrics(w, h)
-  const slots = []
-  for (let i = 0; i < SLOT_COUNT; i++) {
-    const model = createFlashiesModel(scenes[i], { shadow: 'ground' })
-    const longest = Math.max(model.bounds.width, model.bounds.height, 1)
-    const scale = metrics.targetSize / longest
-    const rootY = F3_GROUND_Y + (model.bounds.height / 2) * scale
-    const anchor = F3_ICON_CENTERS[i] || F3_ICON_CENTERS[0]
-    model.root.position.set(anchor[0], rootY, anchor[2])
-    model.root.scale.setScalar(scale)
-    scene.add(model.root)
-    slots.push({ model, scale, rootY, center: [anchor[0], rootY, anchor[2]] })
-  }
-  const centers = slots.map((slot) => slot.center)
-
   const lighting = createFlashiesLighting()
   scene.add(lighting.group)
 
   const camera = new PerspectiveCamera(F3_BASE_FOV, w / h, 0.05, 80)
-  camera.position.set(centers[0][0] + F3_HOME_SIDE_X, centers[0][1] - F3_ICON_Y + F3_HOME_CAMERA_LIFT, centers[0][2] + F3_HOME_FRONT_Z)
-  camera.lookAt(centers[0][0], centers[0][1] - F3_ICON_Y, centers[0][2])
-  camera.updateMatrixWorld(true)
-
   const look = new Vector3()
 
-  let index = 0
+  /** 模型池：{kind, model, inUse}；current / incoming 通过 inUse 占用，其余隐藏复用 */
+  const pool = []
+  /** 按槽位序号（= 本次 show 后的第几个 view）记 root 中心；f3HomePose/f3TransitPose/f3ExitPose 共用 */
+  const centers = []
+  /** debug：本次流程各槽位的 scene 名 */
+  let sceneByAnchor = []
+  /** 当前槽位 / 转场目标槽位：{kind, entry, anchor, center, scale, rootY} */
+  let current = null
+  let incoming = null
   let phase = 'enter'
   let phaseStart = Date.now()
   let startedAt = null
   let disposed = false
   let lastPose = null
 
-  /**
-   * 只显示当前屏（transit 时同时保留旧屏与新屏）：与 XR 的 iconShown 口径一致。
-   * 不隐藏的话，enter 从空中高位俯冲时会看见后面两屏的图标（trophy / flame）排在背景里。
-   */
+  function acquireEntry(kind) {
+    for (const entry of pool) {
+      if (entry.kind === kind && !entry.inUse) { entry.inUse = true; return entry }
+    }
+    const model = createFlashiesModel(kind, { shadow: 'ground' })
+    const entry = { kind, model, inUse: true }
+    pool.push(entry)
+    scene.add(model.root)
+    return entry
+  }
+
+  function slotFor(kind, anchor) {
+    const entry = acquireEntry(kind)
+    const model = entry.model
+    const longest = Math.max(model.bounds.width, model.bounds.height, 1)
+    const scale = metrics.targetSize / longest
+    const rootY = F3_GROUND_Y + (model.bounds.height / 2) * scale
+    const pos = f3SlotAnchor(anchor)
+    model.root.position.set(pos.x, rootY, pos.z)
+    model.root.scale.setScalar(scale)
+    model.root.visible = false
+    const center = [pos.x, rootY, pos.z]
+    centers[anchor] = center
+    sceneByAnchor[anchor] = kind
+    return { kind, entry, anchor, center, scale, rootY }
+  }
+
+  function releaseSlot(slot) {
+    if (!slot) return
+    slot.entry.inUse = false
+    slot.entry.model.root.visible = false
+  }
+
+  /** 只显示当前屏（transit 时同时保留旧屏与新屏）：与旧 XR 的 iconShown 口径一致。 */
   function applyVisibility() {
-    for (let k = 0; k < slots.length; k++) {
-      slots[k].model.root.visible = k === index || (phase === 'transit' && k === index + 1)
+    for (const entry of pool) {
+      const visible = !!((current && entry === current.entry) || (phase === 'transit' && incoming && entry === incoming.entry))
+      entry.model.root.visible = visible
     }
   }
-  applyVisibility()
 
-  function setStep(nextIndex, nextPhase, startMs) {
-    if (disposed) return
-    index = Math.max(0, Math.min(SLOT_COUNT - 1, Number(nextIndex) || 0))
-    phase = nextPhase || 'hold'
-    phaseStart = Number.isFinite(Number(startMs)) ? Number(startMs) : Date.now()
-    if (startedAt == null) startedAt = phaseStart
+  /** 开始一屏新流程：槽位从 0 开始，enter 从空中入场；返回阶段时钟起点（模型建好后） */
+  function show(view) {
+    if (disposed) return Date.now()
+    releaseSlot(current)
+    releaseSlot(incoming)
+    current = null
+    incoming = null
+    centers.length = 0
+    sceneByAnchor = []
+    current = slotFor(sceneKindOf(view), 0)
+    phase = 'enter'
+    phaseStart = Date.now()
+    startedAt = phaseStart
     applyVisibility()
+    try { current.entry.model.update(0, 1) } catch (e) { /* 单帧动画失败不拖垮整场 */ }
+    return phaseStart
+  }
+
+  /** 换到下一屏：新槽位序号 = 当前 + 1；返回 transit 时钟起点（模型建好后） */
+  function translate(view) {
+    if (disposed || !current) return Date.now()
+    if (incoming) { releaseSlot(incoming); incoming = null }
+    incoming = slotFor(sceneKindOf(view), current.anchor + 1)
+    phase = 'transit'
+    phaseStart = Date.now()
+    applyVisibility()
+    return phaseStart
+  }
+
+  /** transit 结束 → 把 current 切到 incoming（旧模型回池）；或 enter / ui-in / hold 之间切阶段 */
+  function settle(nextPhase, nowMs) {
+    if (disposed) return Date.now()
+    if (incoming) {
+      releaseSlot(current)
+      current = incoming
+      incoming = null
+    }
+    phase = nextPhase || 'hold'
+    phaseStart = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now()
+    applyVisibility()
+    return phaseStart
+  }
+
+  /** 离场：从当前屏 home 走 leave；转场中途 hide 则先落到新屏再离场 */
+  function hide() {
+    if (disposed || !current) return Date.now()
+    if (incoming) {
+      releaseSlot(current)
+      current = incoming
+      incoming = null
+    }
+    phase = 'leave'
+    phaseStart = Date.now()
+    applyVisibility()
+    return phaseStart
   }
 
   function renderAt(nowMs) {
-    if (disposed) return
+    if (disposed || !current) return
     const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now()
     const elapsed = Math.max(0, now - phaseStart)
     const modelTime = startedAt == null ? 0 : Math.max(0, now - startedAt) / 1000
-    const i = index
+    const ci = current.anchor
 
     let pose
-    let exitProgress = 0
-    let center = centers[i]
-    let enterE = 0
-    let transitE = 0
-    let leaveE = 0
+    let exitCurrent = 0
+    let exitIncoming = 0
+    let center = current.center
     let transitBlur = 0
 
     if (phase === 'enter') {
       const e = f3EaseInOut(clamp01(elapsed / F3_ENTER_MS))
-      enterE = e
-      pose = f3EnterPose(i, e, centers)
-    } else if (phase === 'transit') {
+      exitCurrent = 1 - e
+      pose = f3EnterPose(ci, e, centers)
+    } else if (phase === 'transit' && incoming) {
       const lin = clamp01(elapsed / F3_TRANSIT_MS)
       const e = f3EaseInOut(lin)
-      transitE = e
+      exitCurrent = 1 - e
+      exitIncoming = 1 - e
       transitBlur = Math.sin(Math.PI * lin) * 2.4
-      pose = f3TransitPose(i, e, centers)
-      center = lerp3(centers[i], centers[Math.min(SLOT_COUNT - 1, i + 1)], e)
+      pose = f3TransitPose(ci, e, centers)
+      center = lerp3(current.center, incoming.center, e)
     } else if (phase === 'leave') {
       const e = f3EaseInOut(clamp01(elapsed / F3_LEAVE_MS))
-      leaveE = e
-      pose = f3ExitPose(i, e, centers)
+      exitCurrent = e
+      pose = f3ExitPose(ci, e, centers)
     } else {
-      // ui-in / hold / idle：定格 home
-      pose = f3HomePose(i, centers)
+      // ui-in / hold：定格 home
+      pose = f3HomePose(ci, centers)
     }
 
-    // 元素的透明度规则与步骤无关：只要出现就 0→1，只要消失就 1→0（enter / transit / leave 都走这一条）
-    for (let k = 0; k < slots.length; k++) {
-      let ex = 0
-      if (phase === 'enter' && k === i) ex = 1 - enterE
-      else if (phase === 'transit' && (k === i || k === i + 1)) ex = 1 - transitE
-      else if (phase === 'leave' && k === i) ex = leaveE
-      try { slots[k].model.update(modelTime, ex) } catch (e) { /* 单帧动画失败不拖垮整场 */ }
-    }
+    // 元素透明度规则与步骤无关：出现 0→1、转场交叉淡出、离场 1→0（与迁移前同一公式）
+    try {
+      if (phase === 'transit' && incoming) {
+        current.entry.model.update(modelTime, exitCurrent)
+        incoming.entry.model.update(modelTime, exitIncoming)
+      } else {
+        current.entry.model.update(modelTime, exitCurrent)
+      }
+    } catch (e) { /* 单帧动画失败不拖垮整场 */ }
     // 机位 A→B 过渡时给全屏 3D 画布加轻微 rack-focus 模糊（中段峰值 2.4px）
     try { if (canvas && canvas.style) canvas.style.filter = transitBlur > 0.01 ? `blur(${transitBlur.toFixed(2)}px)` : '' } catch (e) { /* 某些基础库 canvas.style 不可写 */ }
 
@@ -321,24 +408,29 @@ export function createSharedThreeStage(canvas, gl, width, height, dpr, stepScene
       aspect: metrics.aspect,
       targetSize: metrics.targetSize,
       groundY: F3_GROUND_Y,
-      index,
       phase,
+      phaseStart,
+      index: current ? current.anchor : -1,
+      scene: current ? current.kind : '',
+      fromIndex: phase === 'transit' && current ? current.anchor : -1,
+      toIndex: phase === 'transit' && incoming ? incoming.anchor : -1,
+      scenes: sceneByAnchor.slice(),
+      slots: sceneByAnchor
+        .map((kind, k) => (centers[k] ? { scene: kind, center: centers[k] } : null))
+        .filter(Boolean),
       cam: lastPose ? lastPose.cam : null,
       target: lastPose ? lastPose.target : null,
-      scenes,
-      slots: slots.map((slot, k) => ({
-        scene: scenes[k],
-        center: slot.center,
-        scale: slot.scale,
-        bounds: { width: slot.model.bounds.width, height: slot.model.bounds.height, depth: slot.model.bounds.depth },
-      })),
+      pool: pool.map((e) => ({ kind: e.kind, inUse: e.inUse })),
     }
   }
 
   function dispose() {
     if (disposed) return
     disposed = true
-    for (const slot of slots) { try { slot.model.dispose() } catch (e) { /* best-effort */ } }
+    for (const entry of pool) { try { entry.model.dispose() } catch (e) { /* best-effort */ } }
+    pool.length = 0
+    current = null
+    incoming = null
     try { lighting.key?.shadow?.map?.dispose?.() } catch (e) { /* best-effort */ }
     try { scene.environment?.dispose?.() } catch (e) { /* best-effort */ }
     /** r162 的 renderer.dispose() 会走 WebGLAnimation.stop() 读 self.cancelAnimationFrame（小程序没有 self）；
@@ -347,5 +439,5 @@ export function createSharedThreeStage(canvas, gl, width, height, dpr, stepScene
     try { renderer.forceContextLoss?.() } catch (e) { /* best-effort */ }
   }
 
-  return { setStep, renderAt, debug, dispose }
+  return { show, translate, settle, hide, renderAt, debug, dispose }
 }
