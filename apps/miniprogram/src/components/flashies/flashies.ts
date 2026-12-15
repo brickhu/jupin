@@ -118,6 +118,8 @@ Component({
     tipColor: '0 0 0',
     stepLabel: ' ',
     uiAlpha: 0,
+    /** 底部按钮中心（HUD 局部坐标）；attached 时按安全区向上抬 */
+    buttonY: -8.35,
     buttonVisible: false,
   },
 
@@ -140,6 +142,18 @@ Component({
   },
 
   lifetimes: {
+    attached() {
+      /** 画布底部 5% 先留空，再把按钮上抬一个 safe-area-inset-bottom；HUD 局部 1 单位 = 0.1 世界 / 透视高度约 66px */
+      try {
+        const info: any = (wx as any).getWindowInfo?.()
+        const winH = Number(info?.windowHeight) || 0
+        const safeBottom = Number(info?.safeArea?.bottom) || winH
+        const inset = winH > 0 ? Math.max(0, winH - safeBottom) : 0
+        const fov = (45 * Math.PI) / 180
+        const hudLocalHeight = (2 * HUD_DIST * Math.tan(fov / 2)) / 0.1
+        this.setData({ buttonY: -8.35 + (inset / Math.max(1, winH)) * hudLocalHeight })
+      } catch (e) { /* 老基础库拿不到 safeArea 时退回无安全区的定位 */ }
+    },
     detached() {
       priv(this).scene = null
       priv(this).ready = false
