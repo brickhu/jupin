@@ -48,10 +48,10 @@ describe('app.json 页面声明（含分包）', () => {
     expect(new Set(full).size, '同一个页面被声明了两次').toBe(full.length)
     expect(main.length, '主包不能为空').toBeGreaterThan(0)
 
-    const dir = new URL('./pages/', import.meta.url)
+    /** ⚠️ 页面路径是相对 src 根（`pages/...` 或共享分包 `subpackages/...`），不能假定都在 pages/ 下 */
+    const root = new URL('./', import.meta.url)
     const missing = full.filter((page) => {
-      const rel = page.replace(/^pages\//, '')
-      return !existsSync(new URL(rel + '.ts', dir)) || !existsSync(new URL(rel + '.json', dir))
+      return !existsSync(new URL(page + '.ts', root)) || !existsSync(new URL(page + '.json', root))
     })
     expect(missing, '这些页面在 app.json 里声明了但源码不存在').toEqual([])
   })

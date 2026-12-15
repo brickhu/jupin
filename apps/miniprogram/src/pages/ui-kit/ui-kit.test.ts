@@ -38,4 +38,12 @@ describe('ui-kit 底部打开 flashies 的 scroll 归零（不放进组件通用
     expect(json).toContain('"/subpackages/flashies/components/flashies-three/index"')
     expect(json).toMatch(/"flashies-three"\s*:\s*"view"/)
   })
+
+  it('⭐ flashies failed：render 只记日志；致命失败复位演示状态 + 用户可见 toast（不静默）', () => {
+    const failed = TS.slice(TS.indexOf('onFlashiesFailed('), TS.indexOf('onFlashiesDone('))
+    expect(failed).toContain("if (d.stage === 'render') return")
+    expect(failed).toContain("wx.showToast({ title: '闪屏加载失败', icon: 'none' })")
+    expect(failed).toContain('this.flashiesViews = []')
+    expect(failed).toContain('this.flashiesIndex = 0')
+  })
 })

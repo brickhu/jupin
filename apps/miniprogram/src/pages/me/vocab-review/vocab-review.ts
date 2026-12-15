@@ -458,7 +458,9 @@ Page({
     /** 等分包里的真组件就绪再 show；等待期间被中断（flashiesOpen→false）就放弃，不挂起 */
     void waitForFlashies(this, { alive: () => this.flashiesOpen }).then((flow) => {
       if (!this.flashiesOpen) return
-      if (!flow || !flow.show(view)) this.finishFlashiesLeave()
+      let shown = false
+      try { shown = !!flow && flow.show(view) } catch (e) { console.warn('[flashies-three] show 异常:', e) }
+      if (!shown) this.finishFlashiesLeave()
     })
   },
 
@@ -468,13 +470,19 @@ Page({
     const key = String(((e.detail || {}) as { actionKey?: string }).actionKey || '')
     if (key && key !== 'cookie') return
     const flow = this.selectComponent('#flashies-flow') as unknown as FlashiesFlowHandle | null
-    if (!flow || !flow.hide()) this.finishFlashiesLeave()
+    let hidden = false
+    try { hidden = !!flow && !!flow.hide() } catch (e) { console.warn('[flashies-three] hide 异常:', e) }
+    if (!hidden) this.finishFlashiesLeave()
   },
 
-  /** flashies-three 上报 failed（参数 / 挂载失败）：饼干已结算，不再挂住，直接回生词本 */
+  /**
+   * flashies-three 上报 failed：参数 / 挂载失败 = 饼干已结算，不再挂住，直接回生词本（leaveAfterSettle 会 toast）。
+   * render（转场启动异常）：组件时钟会走完这一屏，只记日志不提前离开。
+   */
   onFlashiesFailed(e: WechatMiniprogram.CustomEvent) {
     const d = (e.detail || {}) as { stage?: string; error?: string }
     console.warn('[flashies-three] failed:', d.stage || '', d.error || '')
+    if (d.stage === 'render') return
     this.finishFlashiesLeave()
   },
 

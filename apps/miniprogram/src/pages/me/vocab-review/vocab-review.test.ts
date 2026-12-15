@@ -54,5 +54,7 @@ describe('生词复习的饼干奖励（flashies-three 命令式）', () => {
     expect(TS).toContain('if (this.flashiesOpen) this.onFlashiesInterrupt()')
     expect(TS).toContain('finishFlashiesLeave()')
     expect(TS).toContain('onFlashiesFailed')
+    /** render（转场启动异常）只记日志；其余失败 → 回生词本（leaveAfterSettle 的 toast 用户可见） */
+    expect(TS).toContain("if (d.stage === 'render') return")
   })
 })

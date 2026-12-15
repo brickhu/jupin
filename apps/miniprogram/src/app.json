@@ -57,9 +57,31 @@
     },
     {
       "root": "subpackages/flashies",
-      "pages": []
+      "pages": [
+        "index"
+      ]
     }
   ],
+  "preloadRule": {
+    "pages/index/index": {
+      "network": "all",
+      "packages": [
+        "subpackages/flashies"
+      ]
+    },
+    "pages/me/vocab-review/vocab-review": {
+      "network": "all",
+      "packages": [
+        "subpackages/flashies"
+      ]
+    },
+    "pages/ui-kit/ui-kit": {
+      "network": "all",
+      "packages": [
+        "subpackages/flashies"
+      ]
+    }
+  },
   "window": {
     "navigationStyle": "custom",
     "navigationBarTitleText": "句拼",

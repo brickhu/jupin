@@ -31,7 +31,7 @@ vi.mock('./shared-stage', () => ({
   createSharedThreeStage: (...args: any[]) => hoisted.stageFactory!(...args),
 }))
 vi.mock('./ui', () => ({
-  createThreeUI: (...args: any[]) => hoisted.uiFactory!(...args),
+  createHudUI: (...args: any[]) => hoisted.uiFactory!(...args),
 }))
 vi.mock('../../../../lib/audio/play', () => ({
   playSound: (src: string) => hoisted.playSound!(src),
@@ -132,11 +132,28 @@ function makeFakeUi(w: number, h: number) {
   return ui
 }
 
-function makeInstance(): { inst: AnyRecord; events: Listener[] } {
+type QueryPlan = (selector: string, call: number) => any
+
+function fakeCanvasNode(getContext?: (type: string) => any) {
+  return {
+    getContext: getContext || (() => ({})),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    width: 0,
+    height: 0,
+    style: {},
+  }
+}
+
+/**
+ * @param plan 模拟真机挂载时机：返回节点 / null（重试）/ undefined（selectorQuery 回调丢失）
+ */
+function makeInstance(plan?: QueryPlan): { inst: AnyRecord; events: Listener[] } {
   const c = cfg as CapturedConfig
   const data: Record<string, any> = JSON.parse(JSON.stringify(c.data))
   const events: Listener[] = []
   const inst: AnyRecord = { data, is: 'flashies-three' }
+  const queryCounts: Record<string, number> = {}
   inst.setData = (patch: Record<string, any>, cb?: () => void) => {
     Object.assign(data, patch)
     if (typeof cb === 'function') cb()
@@ -145,23 +162,15 @@ function makeInstance(): { inst: AnyRecord; events: Listener[] } {
     events.push({ name, detail })
   }
   inst.createSelectorQuery = () => ({
-    select() {
+    select(selector: string) {
       return {
         fields() {
           return {
             exec(cb: (res: any[]) => void) {
-              cb([
-                {
-                  node: {
-                    getContext: () => ({}),
-                    addEventListener: () => {},
-                    removeEventListener: () => {},
-                    width: 0,
-                    height: 0,
-                    style: {},
-                  },
-                },
-              ])
+              const call = (queryCounts[selector] = (queryCounts[selector] || 0) + 1)
+              const node = plan ? plan(selector, call) : fakeCanvasNode()
+              if (node === undefined) return // 模拟 selectorQuery 回调永远不回来
+              cb([{ node, size: { width: 375, height: 812 } }])
             },
           }
         },
@@ -220,7 +229,7 @@ beforeEach(() => {
     stages.push(s)
     return s
   }
-  hoisted.uiFactory = (_c: any, _g: any, w: number, h: number) => {
+  hoisted.uiFactory = (_c: any, w: number, h: number) => {
     const u = makeFakeUi(w, h)
     uis.push(u)
     return u
@@ -410,7 +419,7 @@ describe('flashies-three 命令式流程（组件实例 + 假时钟）', () => {
     expect(named(events, 'done')).toHaveLength(1)
   })
 
-  it('缺 cursor / 未知 scene / 未显示时 translate → failed {stage,error}，不打开也不破坏当前流程', () => {
+  it('缺 cursor / 未知 scene / 未显示时 translate → failed {stage,error}；已打开流程收到坏 view 也必须关 overlay（不卡 busy）', () => {
     const { inst, events } = makeInstance()
     expect(inst.show({ title: '没 cursor', scene: 'cookie' })).toBe(false)
     expect(named(events, 'failed')).toEqual([
@@ -429,23 +438,27 @@ describe('flashies-three 命令式流程（组件实例 + 假时钟）', () => {
     expect(inst.translate({ cursor: '第 2 步' })).toBe(false)
     expect(named(events, 'failed')[2]).toMatchObject({ detail: { stage: 'translate' } })
 
-    // 正常流程中传坏 view：报 failed，当前 hold+busy 保持不变（等父级重新给对 view 或 hide）
+    // 正常流程中传坏 view：报 failed 并**立刻关 overlay**（否则 hold+busy 永远没人解锁 = 挂死）
     inst.show(SINGLE)
     advance(700)
     tap(inst, 'next')
+    expect(inst.debugState().phase).toBe('hold')
+    expect(inst.debugState().busy).toBe(true)
     expect(inst.translate({ title: '没 cursor' })).toBe(false)
     expect(named(events, 'failed')[3]).toEqual({
       name: 'failed',
       detail: { stage: 'translate', error: expect.stringContaining('cursor 必填') },
     })
-    expect(inst.debugState().phase).toBe('hold')
-    expect(inst.debugState().busy).toBe(true)
-    expect(inst.debugState().cursor).toBe(SINGLE.cursor)
+    expect(inst.debugState().phase).toBe('idle')
+    expect(inst.debugState().open).toBe(false)
+    expect(inst.data.open).toBe(false)
+    expect(stages[0]!.disposed).toBe(1)
+    expect(inst.debugState().lastError).toMatchObject({ stage: 'translate' })
     expect(stages[0]!.calls.filter((c: any[]) => c[0] === 'translate')).toHaveLength(0)
 
     inst.hide()
     advance(500)
-    expect(named(events, 'done')).toHaveLength(1)
+    expect(named(events, 'done')).toHaveLength(0)
   })
 
   it('show 在显示中再次调用：先关掉旧流程再重新入场（不会复用旧 canvas/旧 clock）', () => {
@@ -538,10 +551,10 @@ describe('flashies-three 命令式流程（组件实例 + 假时钟）', () => {
     // 三个 scene 的 0ms/220ms cue 各响一次（cookie 220ms 在首屏 hold 前响；trophy/flame 转场起点响）
     expect(played).toEqual(['/assets/cookie-land.wav', '/assets/trophy.wav', '/assets/match.wav'])
     expect(inst.translate({ title: '没 cursor' })).toBe(false)
-    inst.hide()
-    advance(500)
-    expect(named(events, 'done')).toHaveLength(1)
+    /** 坏 translate 会直接收口关 overlay（不留在 hold+busy），所以之后没有 done 事件 */
     expect(named(events, 'failed')).toHaveLength(1)
+    expect(inst.debugState().open).toBe(false)
+    expect(inst.data.open).toBe(false)
   })
 
   it('挂载失败：stage 抛错 → failed { stage:"mount", error }，组件关掉不残留 open', () => {
@@ -560,4 +573,133 @@ describe('flashies-three 命令式流程（组件实例 + 假时钟）', () => {
     advance(500)
     expect(named(events, 'done')).toHaveLength(0)
   })
+  it('挂载失败：HUD 节点一直找不到 → 重试后 failed mount + 关闭 overlay（不残留 open 黑层）', () => {
+    const { inst, events } = makeInstance((sel) => (sel.startsWith('#f3ui') ? null : fakeCanvasNode()))
+    expect(inst.show(SINGLE)).toBe(true)
+    expect(inst.data.open).toBe(true) // 先开层（等节点）
+    advance(1000)
+    expect(inst.data.open).toBe(true) // 还在重试窗口内，不提前放弃
+    expect(named(events, 'failed')).toHaveLength(0)
+    advance(2400) // 25 × 120ms 重试耗尽
+    const failed = named(events, 'failed')
+    expect(failed).toHaveLength(1)
+    expect(failed[0]!.detail).toMatchObject({ stage: 'mount' })
+    expect(String(failed[0]!.detail.error)).toContain('找不到 HUD canvas 节点')
+    expect(inst.debugState().open).toBe(false)
+    expect(inst.data.open).toBe(false)
+    expect(inst.debugState().phase).toBe('idle')
+    expect(inst._ui).toBeNull()
+    expect(stages[0]!.disposed).toBe(1)
+    expect(inst.debugState().lastError).toMatchObject({ stage: 'mount' })
+    advance(500)
+    expect(named(events, 'done')).toHaveLength(0)
+  })
+
+  it('挂载失败：HUD 2D 上下文拿不到 → 重试后 failed mount + 关闭 overlay', () => {
+    const { inst, events } = makeInstance((sel) =>
+      sel.startsWith('#f3ui') ? fakeCanvasNode((type) => (type === '2d' ? null : {})) : fakeCanvasNode(),
+    )
+    expect(inst.show(SINGLE)).toBe(true)
+    advance(3400)
+    const failed = named(events, 'failed')
+    expect(failed).toHaveLength(1)
+    expect(failed[0]!.detail).toMatchObject({ stage: 'mount' })
+    expect(String(failed[0]!.detail.error)).toContain('2D 上下文')
+    expect(inst.debugState().open).toBe(false)
+    expect(inst.data.open).toBe(false)
+    expect(stages[0]!.disposed).toBe(1)
+  })
+
+  it('挂载重试：WebGL 上下文偶发 null → 不立刻关，重试拿到后正常进 hold', () => {
+    let glTries = 0
+    const { inst, events } = makeInstance((sel) =>
+      sel.startsWith('#f3c')
+        ? fakeCanvasNode((type) => (type === 'webgl' ? (++glTries <= 2 ? null : {}) : {}))
+        : fakeCanvasNode(),
+    )
+    expect(inst.show(SINGLE)).toBe(true)
+    advance(300) // 2 次重试 ≈ 240ms
+    expect(named(events, 'failed')).toHaveLength(0)
+    expect(inst._stage).not.toBeNull()
+    advance(700)
+    expect(inst.debugState().phase).toBe('hold')
+    expect(glTries).toBe(3)
+    expect(named(events, 'failed')).toHaveLength(0)
+    inst.hide()
+    advance(500)
+    expect(named(events, 'done')).toHaveLength(1)
+  })
+
+  it('挂载失败：WebGL 上下文一直 null → 重试耗尽 failed mount + 关闭 overlay（HUD 也 dispose）', () => {
+    const { inst, events } = makeInstance((sel) =>
+      sel.startsWith('#f3c') ? fakeCanvasNode((type) => (type === 'webgl' ? null : {})) : fakeCanvasNode(),
+    )
+    inst.show(SINGLE)
+    advance(3400)
+    const failed = named(events, 'failed')
+    expect(failed).toHaveLength(1)
+    expect(failed[0]!.detail).toMatchObject({ stage: 'mount' })
+    expect(String(failed[0]!.detail.error)).toContain('WebGL 上下文')
+    expect(inst.debugState().open).toBe(false)
+    expect(inst.data.open).toBe(false)
+    expect(inst._ui).toBeNull()
+    expect(uis[0]!.disposed).toBe(1)
+  })
+
+  it('挂载看门狗：selectorQuery 回调永远不回来 → 8s 后 failed mount 超时 + 关闭 overlay', () => {
+    const { inst, events } = makeInstance(() => undefined)
+    inst.show(SINGLE)
+    expect(inst.data.open).toBe(true)
+    advance(7000)
+    expect(named(events, 'failed')).toHaveLength(0) // 还没到 8s 看门狗
+    advance(1200)
+    const failed = named(events, 'failed')
+    expect(failed).toHaveLength(1)
+    expect(failed[0]!.detail).toMatchObject({ stage: 'mount' })
+    expect(String(failed[0]!.detail.error)).toContain('挂载超时')
+    expect(String(failed[0]!.detail.error)).toContain('stage=none')
+    expect(inst.debugState().open).toBe(false)
+    expect(inst.data.open).toBe(false)
+    expect(inst.debugState().phase).toBe('idle')
+  })
+
+  it('挂载重试：HUD 晚到（前 3 次 null）→ 期间不判死，等到了照常 hold 且有 HUD', () => {
+    let uiTries = 0
+    const { inst, events } = makeInstance((sel) =>
+      sel.startsWith('#f3ui') ? (++uiTries <= 3 ? null : fakeCanvasNode()) : fakeCanvasNode(),
+    )
+    inst.show(SINGLE)
+    advance(700)
+    expect(named(events, 'failed')).toHaveLength(0)
+    expect(inst._ui).not.toBeNull()
+    expect(inst.debugState().phase).toBe('hold')
+    expect(inst._ui.hudState().view.cursor).toBe(SINGLE.cursor)
+    inst.hide()
+    advance(500)
+    expect(named(events, 'done')).toHaveLength(1)
+  })
+
+  it('渲染连续异常（3 次）→ failed mount + 关闭 overlay（不带着黑 canvas 挂住）', () => {
+    hoisted.stageFactory = () => {
+      const s = makeFakeStage()
+      s.renderAt = () => { throw new Error('render boom') }
+      stages.push(s)
+      return s
+    }
+    const { inst, events } = makeInstance()
+    inst.show(SINGLE)
+    advance(120)
+    const failed = named(events, 'failed')
+    expect(failed).toHaveLength(1)
+    expect(failed[0]!.detail).toMatchObject({ stage: 'mount' })
+    expect(String(failed[0]!.detail.error)).toContain('3D 渲染异常')
+    expect(String(failed[0]!.detail.error)).toContain('render boom')
+    expect(inst.debugState().open).toBe(false)
+    expect(inst.data.open).toBe(false)
+    expect(stages[0]!.disposed).toBe(1)
+    advance(300)
+    expect(named(events, 'failed')).toHaveLength(1)
+    expect(named(events, 'done')).toHaveLength(0)
+  })
+
 })

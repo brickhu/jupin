@@ -31,7 +31,13 @@ function walk(dir: string, out: string[] = []): string[] {
 
 describe('flashies-three 公共分包（分包异步化 + 占位组件）', () => {
   it('app.json 声明 subpackages/flashies；重组件在分包，主包 components 里不再有它', () => {
-    expect(APP.subpackages?.some((p) => p.root === SUB)).toBe(true)
+    const sub = APP.subpackages?.find((p) => p.root === SUB)
+    expect(sub).toBeTruthy()
+    /** 分包必须至少有一个页面（占位入口页 index；真机分包下载 / preloadRule 才被认可） */
+    expect(sub?.pages).toEqual(['index'])
+    expect(existsSync(SRC + SUB + '/index.ts')).toBe(true)
+    expect(existsSync(SRC + SUB + '/index.json')).toBe(true)
+    expect(existsSync(SRC + SUB + '/index.wxml')).toBe(true)
     expect(existsSync(SRC + SUB + '/components/flashies-three/index.ts')).toBe(true)
     expect(existsSync(SRC + SUB + '/components/flashies-three/index.json')).toBe(true)
     expect(existsSync(SRC + SUB + '/components/flashies-three/three-bundle.ts')).toBe(true)
@@ -58,12 +64,26 @@ describe('flashies-three 公共分包（分包异步化 + 占位组件）', () =
     }
   })
 
-  it('无页面分包不配 preloadRule（DevTools 校验只认带 pages 的分包，会报 not found）', () => {
-    const sub = APP.subpackages?.find((p) => p.root === SUB)
-    expect(sub?.pages).toEqual([])
+  it('preloadRule：进入 index / vocab-review / ui-kit 就预下载 flashies 分包（占位页让分包合法可预载）', () => {
     for (const page of ['pages/index/index', 'pages/me/vocab-review/vocab-review', 'pages/ui-kit/ui-kit']) {
-      expect(APP.preloadRule?.[page], page).toBeUndefined()
+      const rule = APP.preloadRule?.[page]
+      expect(rule, page).toBeTruthy()
+      expect(rule?.packages, page).toContain(SUB)
     }
+  })
+
+  it('HUD 用 Canvas 2D（全屏只剩 1 个 WebGL 上下文），不再用 offscreen canvas 贴图', () => {
+    const dir = SRC + SUB + '/components/flashies-three/'
+    const wxml = readFileSync(dir + 'index.wxml', 'utf-8')
+    expect(wxml.match(/type="webgl"/g) || []).toHaveLength(1)
+    const hudTag = (wxml.match(/<canvas[^>]*id="f3ui-\{\{uid\}\}"[^>]*>/) || [''])[0]
+    expect(hudTag).toContain('type="2d"')
+    const ui = readFileSync(dir + 'ui.ts', 'utf-8')
+    expect(ui).toContain('createHudUI')
+    expect(ui).not.toContain("from './three-bundle'")
+    expect(ui).not.toContain('createOffscreenCanvas')
+    const index = readFileSync(dir + 'index.ts', 'utf-8')
+    expect(index).not.toContain('createThreeUI')
   })
 
   it('页面只 type-only 引 view 类型 + 用 waitForFlashies 等就绪（运行时不直接 require 分包 JS）', () => {

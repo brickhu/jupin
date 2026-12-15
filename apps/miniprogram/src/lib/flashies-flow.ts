@@ -11,12 +11,11 @@
  * ⇒ 页面在 show 之前用 `waitForFlashies()` 等它就绪；超时 / 流程被中断返回 null，
  *    由调用方按 failed 收口（绝不能把确认 Promise 挂住）。
  *
- * 分包下载由「跨分包组件引用 + 占位组件」在页面首次渲染后自动触发（组件常驻在 WXML 里，
- * 所以页面一渲染就会开始下载，正常在用户打开 flash 之前就已经就绪）。
- * ⚠️ 这个分包只有组件、`pages: []`（WeChat 允许；组件引用/异步加载照常工作，实测 runtime 的
- *    `__wxConfig.subpackages` 里有它）。但**不能配 preloadRule**：DevTools 的构建校验只认
- *    「带页面」的分包，会报 `["preloadRule"]["..."]["packages"][0]: subpackages/flashies/ not found`
- *    直接让模拟器起不来 ⇒ 就绪由占位自动下载 + 这里的轮询兜底。
+ * 分包下载：`subpackages/flashies` 是**公共组件分包**，里面只有一个占位入口页 `index`（微信分包必须
+ * 至少有一个页面；空 pages 时 DevTools 能跑、但 preloadRule 校验只认带页面的分包，真机下载也没有
+ * 官方保证）。业务页在 app.json 的 preloadRule 里预下载它；组件常驻 WXML，占位组件在页面渲染后
+ * 自动触发下载并替换，正常在用户打开 flash 之前就已经就绪。
+ * 这里的轮询只是兜底（真机慢 / 分包注入晚）；超时按 failed 收口，不把确认 Promise 挂住。
  */
 import type { FlashiesViewInput } from '../subpackages/flashies/components/flashies-three/view'
 
@@ -32,7 +31,7 @@ export const FLASHIES_FLOW_SELECTOR = '#flashies-flow'
 /** ui-kit 演示的组件 id */
 export const FLASHIES_DEMO_SELECTOR = '#flashies-demo'
 /** 等分包组件就绪的上限；超时按 failed 收口（不把流程挂死） */
-export const FLASHIES_READY_TIMEOUT_MS = 3000
+export const FLASHIES_READY_TIMEOUT_MS = 6000 // 真机分包下载 + 注入可能慢；超时后页面 toast + 收口
 const POLL_MS = 40
 
 export interface WaitFlashiesOptions {

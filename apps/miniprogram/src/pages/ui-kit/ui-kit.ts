@@ -187,7 +187,11 @@ Page({
     void waitForFlashies(this, { selector: '#flashies-demo' }).then((flow) => {
       if (!flow || this.flashiesViews !== views) return
       const first = views[0]
-      if (first) flow.show(first)
+      if (!first) return
+      try { flow.show(first) } catch (e) {
+        console.warn('[flashies-three] show 异常:', e)
+        this.onFlashiesFailed({ detail: { stage: 'show', error: String((e && (e as Error).message) || e) } } as unknown as WechatMiniprogram.CustomEvent)
+      }
     })
   },
   onFlashiesClicked(e: WechatMiniprogram.CustomEvent) {
@@ -199,15 +203,20 @@ Page({
     if (key && key !== (cur.actions?.[0]?.key || '')) return
     const next = this.flashiesViews[this.flashiesIndex + 1]
     if (!next) {
-      flow.hide()
+      try { flow.hide() } catch (e) { console.warn('[flashies-three] hide 异常:', e) }
       return
     }
     this.flashiesIndex += 1
-    flow.translate(next)
+    try { flow.translate(next) } catch (e) { console.warn('[flashies-three] translate 异常:', e) }
   },
   onFlashiesFailed(e: WechatMiniprogram.CustomEvent) {
     const d = (e.detail || {}) as { stage?: string; error?: string }
     console.warn('[flashies-three] failed:', d.stage || '', d.error || '')
+    /** render（转场启动异常）组件时钟会走完，只记日志；其余致命失败组件已关 overlay，这里复位演示状态 + 提示用户 */
+    if (d.stage === 'render') return
+    this.flashiesViews = []
+    this.flashiesIndex = 0
+    try { wx.showToast({ title: '闪屏加载失败', icon: 'none' }) } catch (e) { /* ignore */ }
   },
   onFlashiesDone() {
     this.flashiesViews = []

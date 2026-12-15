@@ -1,7 +1,8 @@
 <view wx:if="{{open}}" style="position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:9999;background:{{bg}};overflow:hidden" bindtouchstart="onCanvasTouch">
   <!-- -- 共享 3D 舞台铺满全屏（透明底；相机在 shared-stage.ts 里），主题底色由本 view 的 background 逐帧 tween -- -->
-  <!-- -- 整屏 bglight 径向浅色光层（flashies-bglight.png 就在本组件目录）：垫在两张原生 canvas 下面（opacity 跟底色 alpha 同步）；普通 image 在 canvas 之下，不会挡 HUD/3D -- -->
+  <!-- -- 整屏 bglight 径向浅色光层（flashies-bglight.png 就在本组件目录）：垫在两张 canvas 下面（opacity 跟底色 alpha 同步）；普通 image 在 canvas 之下，不会挡 HUD/3D -- -->
   <image src="/subpackages/flashies/components/flashies-three/flashies-bglight.png" mode="scaleToFill" style="position:absolute;left:0;top:0;width:100vw;height:100vh;opacity:{{bgLightOpacity}};pointer-events:none;" />
+  <!-- -- 全屏只有这一个 WebGL 上下文（3D 舞台）；HUD 用 2D canvas，真机不再第二个 getContext('webgl') -- -->
   <canvas type="webgl" id="f3c-{{uid}}" style="position:absolute;left:0;top:0;width:100vw;height:100vh;" bindtouchstart="onCanvasTouch"></canvas>
-  <canvas type="webgl" id="f3ui-{{uid}}" style="position:absolute;left:0;top:0;width:100vw;height:100vh;" bindtouchstart="onCanvasTouch"></canvas>
+  <canvas type="2d" id="f3ui-{{uid}}" style="position:absolute;left:0;top:0;width:100vw;height:100vh;" bindtouchstart="onCanvasTouch"></canvas>
 </view>

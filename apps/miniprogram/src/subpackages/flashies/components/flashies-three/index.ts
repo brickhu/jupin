@@ -26,7 +26,8 @@
  *   · #f3c 全屏 WebGL canvas：shared-stage.ts 里一个 Scene + 一台 PerspectiveCamera，
  *     按 view.scene 的模型做 enter / transit / leave 真 3D 运镜；canvas 透明，主题底色由外层 view 提供并逐帧 tween；
  *     整屏 bglight 径向浅色光层（flashies-bglight.png）垫在两张原生 canvas 下面，opacity 跟底色 alpha 同步。
- *   · #f3ui 全屏透明 HUD canvas：ui.ts 的 CanvasTexture 步骤条（cursor 文本）/ 标题 / 正文 / 多 action 按钮 / tip。
+ *   · #f3ui 全屏透明 **Canvas 2D**：ui.ts 直画步骤条（cursor 文本）/ 标题 / 正文 / 多 action 按钮 / tip
+ *     （全屏只保留 #f3c 一个 WebGL 上下文；真机上第二个 getContext('webgl') 可能拿不到上下文）。
  *   · 本文件是流程状态机与时钟：阶段切换时把 show/translate/settle/hide 交给 shared-stage，每帧用同一个 Date.now() 调 renderAt。
  *
  * 阶段时长（timeline.ts）：enter 380 → ui-in 180（UI 淡入）→ hold（等确认）→ transit 360 → … → leave 420。
@@ -34,7 +35,7 @@
  */
 import { playSound } from '../../../../lib/audio/play'
 import { createSharedThreeStage } from './shared-stage'
-import { createThreeUI } from './ui'
+import { createHudUI } from './ui'
 import { createSceneSoundTimeline } from './sounds'
 import { normalizeView } from './view'
 import { F3_ENTER_MS, F3_UI_FADE_MS, F3_TRANSIT_MS, F3_LEAVE_MS } from './timeline'
@@ -45,6 +46,21 @@ const UI_FADE_MS = F3_UI_FADE_MS
 const TRANSIT_MS = F3_TRANSIT_MS
 const LEAVE_MS = F3_LEAVE_MS
 const FALLBACK_RGB = [89, 212, 181]
+/**
+ * 挂载重试：真机 selectorQuery / getContext 可能晚几拍或偶发 null（尤其 A 系列 / 老机型），
+ * 不能一次拿不到就判死。25 × 120ms ≈ 3s 找节点 + 拿上下文；UI 与 3D 并行各自重试。
+ */
+const MOUNT_RETRY_MS = 120
+const MOUNT_MAX_TRIES = 25
+/** 总挂载看门狗：selectorQuery 回调丢失 / 上下文一直拿不到，也必须在此时限内 failed + 关闭 overlay（不静默留黑层） */
+const MOUNT_WATCHDOG_MS = 8000
+/** 连续渲染异常达到这个次数 ⇒ 判定舞台不可用（failed + 关闭 overlay），不带着黑 canvas 挂住 */
+const RENDER_ERROR_LIMIT = 3
+
+/** 设备像素比封顶 2：真机 3x 屏的 1170×2532 WebGL 画布 + VSM 阴影太重，降一档换稳定 */
+function dprOf(wi) {
+  return Math.min(2, Math.max(1, Number(wi && wi.pixelRatio) || 2))
+}
 
 /** '#RGB' / '#RRGGBB' → [r,g,b]；解析失败返回 null（调用方用 FALLBACK_RGB 兜底） */
 function parseHexRgb(hex) {
@@ -103,6 +119,9 @@ Component({
       this._mounting = false
       this._tries = 0
       this._uiTries = 0
+      this._mountWatchdog = null
+      this._renderErrors = 0
+      this._lastError = null
       this._uiAlpha = 0
       this._bgCss = null
       this._bgLight = null
@@ -111,14 +130,14 @@ Component({
       const wi = (typeof wx !== 'undefined' && wx.getWindowInfo ? wx.getWindowInfo() : null) || {}
       this._width = Number(wi.windowWidth) || 375
       this._height = Number(wi.windowHeight) || 667
-      this._dpr = Math.max(1, Number(wi.pixelRatio) || 2)
+      this._dpr = dprOf(wi)
     },
     attached() {
       const wi = wx.getWindowInfo?.() || {}
-      // 全屏画框用 CSS 尺寸（windowWidth/windowHeight）+ pixelRatio
+      // 全屏画框用 CSS 尺寸（windowWidth/windowHeight）+ pixelRatio（封顶 2 见 dprOf）
       this._width = Number(wi.windowWidth) || 375
       this._height = Number(wi.windowHeight) || 667
-      this._dpr = Math.max(1, Number(wi.pixelRatio) || 2)
+      this._dpr = dprOf(wi)
     },
     detached() {
       const wasOpen = this._isOpen() || !!this.data.open
@@ -176,11 +195,14 @@ Component({
     translate(view) {
       const parsed = normalizeView(view)
       if (!parsed.ok) {
+        /** 换屏参数错 ⇒ 收口：overlay 不能停在 busy/不可点（页面收到 failed 也会收尾） */
         this._emitFailed(parsed.problem === 'scene' ? 'scene' : 'translate', parsed.error)
+        this._closeNow()
         return false
       }
       if (!this._alive || !this._isOpen() || this._phase === 'leave' || this._phase === 'idle') {
         this._emitFailed('translate', '当前没有正在显示的流程：先 show(view) 再 translate(view)')
+        this._closeNow()
         return false
       }
       this._pendingView = parsed.view
@@ -219,6 +241,8 @@ Component({
         title: this._view ? this._view.title : '',
         scene: this._view ? this._view.scene : '',
         actions: this._view ? this._view.actions.map((a) => a.key) : [],
+        /** 最近一次 failed 的 { stage, error, at }（真机排查 / 自动化核对用；下次 show 复位） */
+        lastError: this._lastError || null,
         stage: this._stage ? this._stage.debug() : null,
         ui: this._ui && this._ui.hudState ? this._ui.hudState() : null,
         sound: this._sound ? this._sound.debug() : null,
@@ -228,7 +252,10 @@ Component({
     // ───────────────────────────── 事件 / 状态机内部 ─────────────────────────────
 
     _emitFailed(stage, error) {
-      try { this.triggerEvent('failed', { stage: String(stage), error: String(error) }) } catch (e) { /* ignore */ }
+      const msg = String(error)
+      this._lastError = { stage: String(stage), error: msg, at: Date.now() }
+      try { console.error('[flashies-three] failed:', stage, msg) } catch (e) { /* ignore */ }
+      try { this.triggerEvent('failed', { stage: String(stage), error: msg }) } catch (e) { /* ignore */ }
     },
     _isOpen() {
       return !!this.data.open && this._phase !== 'idle'
@@ -252,6 +279,8 @@ Component({
       this._tries = 0
       this._uiTries = 0
       this._mounting = false
+      this._lastError = null
+      this._renderErrors = 0
       /**
        * ⚠️ 不要在这里 `wx.pageScrollTo`：全屏 canvas 用 fixed 挂载，与页面滚动位置无关；
        *    真实业务页会因此被滚回顶部（"回首页"）。ui-kit 底部打开空白由 ui-kit.onOpenFlashies 自己归零。
@@ -260,6 +289,7 @@ Component({
       const bgCss = cssRgb(parseHexRgb(bgHex) || FALLBACK_RGB, 0)
       this._bgCss = bgCss
       this._bgLight = 0
+      this._startMountWatchdog()
       this.setData({
         open: true,
         cursor: view.cursor,
@@ -295,6 +325,8 @@ Component({
       if (this._raf) { clearInterval(this._raf); this._raf = null }
       if (this._stageRetry) { clearTimeout(this._stageRetry); this._stageRetry = null }
       if (this._uiRetry) { clearTimeout(this._uiRetry); this._uiRetry = null }
+      this._clearMountWatchdog()
+      this._renderErrors = 0
       try { this._stage?.dispose?.() } catch (e) { /* best-effort */ }
       try { this._ui?.dispose?.() } catch (e) { /* best-effort */ }
       this._stage = null
@@ -315,62 +347,110 @@ Component({
       this.setData({ bg: css, bgLightOpacity: la })
     },
 
+    // ───────────────────────────── 挂载重试 / 看门狗 / 失败收口 ─────────────────────────────
+
+    /** 总挂载看门狗：从 show 开始计时；到 hold 且 HUD 已就绪才算挂载成功 */
+    _startMountWatchdog() {
+      this._clearMountWatchdog()
+      const token = this._openToken
+      this._mountWatchdog = setTimeout(() => {
+        this._mountWatchdog = null
+        if (!this._alive || token !== this._openToken || !this._isOpen()) return
+        if (this._phase === 'hold' && this._ui) return
+        this._failMount('mount', '闪屏挂载超时（' + this._mountDiag() + '）')
+      }, MOUNT_WATCHDOG_MS)
+    },
+    _clearMountWatchdog() {
+      if (this._mountWatchdog) { clearTimeout(this._mountWatchdog); this._mountWatchdog = null }
+    },
+    _mountDiag() {
+      return 'stage=' + (this._stage ? 'ok' : 'none') + ', ui=' + (this._ui ? 'ok' : 'none') +
+        ', phase=' + (this._phase || 'idle') + ', tries=' + (this._tries || 0) + '/' + (this._uiTries || 0)
+    },
+
+    /**
+     * 致命失败统一收口：记录 lastError + 打日志 + 回传 failed + **立刻关 overlay**。
+     * 任何 mount / UI / 上下文 / 渲染失败都必须走这里 —— 不能只 emitFailed 把 open:true 留在屏上。
+     */
+    _failMount(stage, error) {
+      this._emitFailed(stage, error)
+      this._closeNow()
+    },
+
+    _retryUi(error) {
+      const tries = this._uiTries || 0
+      if (tries < MOUNT_MAX_TRIES) {
+        this._uiTries = tries + 1
+        this._uiRetry = setTimeout(() => this._ensureUi(), MOUNT_RETRY_MS)
+        return
+      }
+      this._failMount('mount', error + '（已重试 ' + (tries + 1) + ' 次）')
+    },
+
+    _retryStage(error) {
+      const tries = this._tries || 0
+      if (tries < MOUNT_MAX_TRIES) {
+        this._tries = tries + 1
+        this._mounting = false
+        this._stageRetry = setTimeout(() => this._mountScene(), MOUNT_RETRY_MS)
+        return
+      }
+      this._mounting = false
+      this._failMount('mount', error + '（已重试 ' + (tries + 1) + ' 次）')
+    },
+
+    /** 取 HUD 的 2D canvas 节点（占位替换 / wx:if 挂载在真机上可能晚几拍）→ Canvas 2D HUD */
     _ensureUi() {
       if (this._ui || !this._isOpen()) return
+      const token = this._openToken
       const q = this.createSelectorQuery()
       q.select('#f3ui-' + this.data.uid).fields({ node: true, size: true }).exec((res) => {
-        if (!this._alive || !this._isOpen() || this._ui) return
+        if (!this._alive || !this._isOpen() || this._ui || token !== this._openToken) return
         const n = res && res[0] && res[0].node
-        if (!n) {
-          const tries = this._uiTries || 0
-          if (tries < 12) { this._uiTries = tries + 1; this._uiRetry = setTimeout(() => this._ensureUi(), 80) }
-          else this._emitFailed('mount', '找不到 HUD canvas 节点')
-          return
-        }
+        if (!n) { this._retryUi('找不到 HUD canvas 节点'); return }
+        let ctx = null
+        try { ctx = n.getContext ? n.getContext('2d') : null } catch (e) { ctx = null }
+        if (!ctx) { this._retryUi('HUD canvas 无法获取 2D 上下文'); return }
         this._uiTries = 0
         if (typeof n.addEventListener !== 'function') n.addEventListener = () => {}
         if (typeof n.removeEventListener !== 'function') n.removeEventListener = () => {}
-        let gl = null; try { gl = n.getContext('webgl') } catch (e) { /* ignore */ }
-        if (!gl) { this._emitFailed('mount', 'HUD canvas 无法获取 WebGL 上下文'); return }
         try {
-          this._ui = createThreeUI(n, gl, this._width, this._height, this._dpr)
+          this._ui = createHudUI(n, this._width, this._height, this._dpr)
           this._ui.setView(this._view, this._width, this._height)
           this._ui.setBusy(this._busy, this._loadingKey)
           this._ui.setOpacity(this._uiAlpha)
+          if (this._phase === 'hold') this._clearMountWatchdog()
         } catch (e) {
           this._ui = null
-          this._emitFailed('mount', 'HUD 初始化失败：' + (e && e.message ? e.message : e))
+          this._failMount('mount', 'HUD 初始化失败：' + (e && e.message ? e.message : e))
         }
       })
     },
 
+    /** 取 3D canvas 节点 + WebGL 上下文 → 共享 Three 舞台；节点 / 上下文拿不到都重试，最后才失败收口 */
     _mountScene() {
       if (!this._isOpen() || this._stage || this._mounting) return
       this._mounting = true
-      const tries = this._tries || 0
+      const token = this._openToken
       const q = this.createSelectorQuery()
       q.select('#f3c-' + this.data.uid).fields({ node: true, size: true }).exec((res) => {
         this._mounting = false
-        if (!this._alive || !this._isOpen() || this._stage) return
+        if (!this._alive || !this._isOpen() || this._stage || token !== this._openToken) return
         const info = res && res[0]
-        if (!info || !info.node) {
-          if (tries < 12) { this._tries = tries + 1; this._stageRetry = setTimeout(() => this._mountScene(), 80) }
-          else { this._emitFailed('mount', '找不到 3D canvas 节点'); this._closeNow() }
-          return
-        }
-        this._tries = 0
+        if (!info || !info.node) { this._retryStage('找不到 3D canvas 节点'); return }
         const canvas = info.node
         const w = this._width, h = this._height, dpr = this._dpr
         try { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr) } catch (e) { /* ignore */ }
         let gl = null; try { gl = canvas.getContext('webgl') } catch (e) { /* ignore */ }
-        if (!gl) { this._emitFailed('mount', '3D canvas 无法获取 WebGL 上下文'); this._closeNow(); return }
+        if (!gl) { this._retryStage('3D canvas 无法获取 WebGL 上下文'); return }
+        this._tries = 0
         // WeChat canvas nodes have no DOM event listeners; Three.WebGLRenderer references them, so polyfill like the old stage.
         if (typeof canvas.addEventListener !== 'function') canvas.addEventListener = () => {}
         if (typeof canvas.removeEventListener !== 'function') canvas.removeEventListener = () => {}
         let stage = null
         try {
           stage = createSharedThreeStage(canvas, gl, w, h, dpr)
-          if (!this._alive || !this._isOpen() || !this._view) { try { stage.dispose() } catch (e) { /* ignore */ } return }
+          if (!this._alive || !this._isOpen() || !this._view || token !== this._openToken) { try { stage.dispose() } catch (e) { /* ignore */ } return }
           this._stage = stage
           const view = this._view
           // 建第一屏模型耗时不计入 enter：stage.show 以建完模型后的 Date.now() 作为 enter 起点
@@ -383,16 +463,28 @@ Component({
             const now = Date.now()
             try { this.tickPhase(now) } catch (e) { /* 阶段推进失败不阻塞渲染 */ }
             try { this._ui?.tick?.(now) } catch (e) { /* HUD loading 旋转失败不阻塞 */ }
-            try { this._stage?.renderAt(now) } catch (e) { /* 单帧异常不中断循环 */ }
+            if (!this._stage) return
+            let renderErr = null
+            try { this._stage.renderAt(now) } catch (e) { renderErr = e }
+            /** 渲染成功即清零：只把「连续」异常当致命（偶发一帧异常不累计） */
+            if (renderErr) this._noteRenderError(renderErr)
+            else if (this._renderErrors) this._renderErrors = 0
           }, 16)
-          try { stage.renderAt(startAt) } catch (e) { /* ignore */ }
+          try { stage.renderAt(startAt) } catch (e) { this._noteRenderError(e) }
         } catch (e) {
           try { this._stage?.dispose?.() } catch (e2) { /* ignore */ }
           this._stage = null
-          this._emitFailed('mount', '3D 舞台初始化失败：' + (e && e.message ? e.message : e))
-          this._closeNow()
+          this._failMount('mount', '3D 舞台初始化失败：' + (e && e.message ? e.message : e))
         }
       })
+    },
+
+    /** 渲染连续抛错 ⇒ 舞台不可用：关 overlay + failed（stage 用 mount，页面按致命处理） */
+    _noteRenderError(e) {
+      this._renderErrors = (this._renderErrors || 0) + 1
+      if (this._renderErrors >= RENDER_ERROR_LIMIT) {
+        this._failMount('mount', '3D 渲染异常：' + (e && e.message ? e.message : e))
+      }
     },
 
     tickPhase(now) {
@@ -418,6 +510,8 @@ Component({
           this._phase = 'hold'
           this._phaseStart = now
           try { this._stage?.settle?.('hold', now) } catch (e2) { /* ignore */ }
+          /** 到 hold 且 HUD 已就绪才算挂载成功；HUD 没来的话看门狗继续兜底 */
+          if (this._ui) this._clearMountWatchdog()
           this._drainPending(now)
         }
       } else if (phase === 'transit') {

@@ -868,7 +868,15 @@ Page({
       this.failFlashies('mount', 'flashies-three 分包组件未就绪')
       return
     }
-    if (!flow.show(first)) this.finishConfirmFlow(false)
+    /** show 抛异常也必须收口（不能把确认 Promise 挂住 / 留黑层）；失败按 show 上报 */
+    try {
+      if (flow.show(first)) return
+    } catch (e) {
+      console.warn('[flashies-three] show 异常:', e)
+      this.failFlashies('show', String((e && (e as Error).message) || e))
+      return
+    }
+    this.finishConfirmFlow(false)
   },
 
   /**
@@ -891,11 +899,15 @@ Page({
     }
     const next = s.flowViews[s.flowIndex + 1]
     if (!next) {
-      if (!flow.hide()) this.finishConfirmFlow(false)
+      let hidden = false
+      try { hidden = !!flow.hide() } catch (e) { console.warn('[flashies-three] hide 异常:', e) }
+      if (!hidden) this.finishConfirmFlow(false)
       return
     }
     s.flowIndex += 1
-    if (!flow.translate(next)) this.finishConfirmFlow(false)
+    let moved = false
+    try { moved = !!flow.translate(next) } catch (e) { console.warn('[flashies-three] translate 异常:', e) }
+    if (!moved) this.finishConfirmFlow(false)
   },
 
   /**
@@ -913,6 +925,13 @@ Page({
     console.warn('[flashies-three] failed:', stage, error)
     if (stage === 'render') return
     if (!this.data.scratch.flowResolve) return
+    /**
+     * 组件致命失败时已自己关 overlay（_failMount → _closeNow）；这里再兜底 hide 一次（防老版本/异常残留），
+     * 并给用户可见提示 —— 绝不能静默停在黑/空屏或直接跳走。
+     */
+    const flow = this.selectComponent('#flashies-flow') as unknown as FlashiesFlowHandle | null
+    try { flow?.hide?.() } catch (e) { /* 收尾尽力而为 */ }
+    this.toastThen('', '闪屏加载失败')
     this.finishConfirmFlow(false)
   },
 

@@ -101,6 +101,9 @@ describe('确认结果的全屏 flashies-three 串行闪屏', () => {
     expect(COMMAND).toContain('onFlashiesFailed(e: WechatMiniprogram.CustomEvent)')
     expect(COMMAND).toContain("console.warn('[flashies-three] failed:'")
     expect(COMMAND).toContain("if (stage === 'render') return")
+    /** 致命失败：兜底 hide + 用户可见 toast + resolve（不能静默挂黑） */
+    expect(COMMAND).toContain("try { flow?.hide?.() } catch (e)")
+    expect(COMMAND).toContain("this.toastThen('', '闪屏加载失败')")
     expect(COMMAND).toContain('if (!this.data.scratch.flowResolve) return')
     expect(COMMAND).toContain('onFlashiesDone')
   })

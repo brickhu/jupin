@@ -44,13 +44,16 @@
  * 每帧调用 `renderAt(nowMs)`（同一个 Date.now() 时钟）。模型自身的 `update(t, exitProgress)`
  * 只负责自转/粒子/材质淡出，root 的摆放、灯光跟随与相机都由本模块负责。
  *
- * ── 平台陷阱：画布层级与背景色 ───────────────────────────────────────────────
- * 本机微信开发者工具实测：同屏两张 WebGL canvas 叠放时，#f3c（3D）始终画在 #f3ui（HUD）之上，
- * DOM 顺序 / z-index / transform 都改不了（早期方块 #f3c 只盖住上半屏，所以没暴露）。
+ * ── 画布层级与背景色（真机兼容） ─────────────────────────────────────────────
+ * 3D 舞台独占一个 WebGL canvas（#f3c）；HUD 是另一张 <canvas type="2d">（#f3ui）直画（见 ui.ts）。
+ * ⚠️ 此前 HUD 也是 WebGL canvas 时，真机上第二个 getContext('webgl') 可能拿不到上下文（HUD 永远不出现、
+ *    overlay 留在屏上像黑屏）⇒ **不要再给 HUD 加第二个 WebGL 上下文**。
+ * 本机微信开发者工具实测：两张 canvas 叠放时 #f3c（3D）仍可能画在 #f3ui（HUD）之上，DOM 顺序 /
+ * z-index / transform 改不了（早期方块 #f3c 只盖住上半屏，所以没暴露）。
  * ⇒ 3D canvas 必须保持透明（clear alpha 0），让下方 HUD canvas 透出来；主题底色由外层 view 的
  *   `background:{{bg}}` 提供，enter / transit / leave 的颜色 tween 也由 index.ts 逐帧 setData 驱动。
- *   整屏 bglight 径向光层是外层 view 里的一张普通 <image>（flashies-bglight.png，垫在两张原生
- *   canvas 下面，opacity 跟底色 alpha 同步）——不要把它塞进 3D canvas：3D 在最上层，会把 HUD 盖住。
+ *   整屏 bglight 径向光层是外层 view 里的一张普通 <image>（flashies-bglight.png，垫在两张 canvas
+ *   下面，opacity 跟底色 alpha 同步）——不要把它塞进 3D canvas：3D 在最上层，会把 HUD 盖住。
  * 本模块不画背景色（不要再把 clearColor 设成不透明，否则 HUD 会被整个盖住）。
  *
  * ⚠️ 画布必须与窗口同尺寸（width/height = windowWidth/windowHeight，CSS 100vw×100vh）：
@@ -208,7 +211,8 @@ export function createSharedThreeStage(canvas, gl, width, height, dpr) {
   const h = Math.max(1, Number(height) || 667)
   const pixelRatio = Math.max(1, Number(dpr) || 2)
 
-  const renderer = new WebGLRenderer({ canvas, context: gl, antialias: true, alpha: true, preserveDrawingBuffer: true })
+  /** preserveDrawingBuffer:false（默认）：舞台每帧都重绘，真机不需要保留绘制缓冲（省显存/带宽） */
+  const renderer = new WebGLRenderer({ canvas, context: gl, antialias: true, alpha: true })
   renderer.setPixelRatio(pixelRatio)
   renderer.setSize(w, h, false)
   renderer.outputColorSpace = SRGBColorSpace
