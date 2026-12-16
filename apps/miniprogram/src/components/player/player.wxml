@@ -174,7 +174,7 @@
       <ui-button variant="fill" size="104rpx" roundness="full" width="full" icon="local:mic" disabled="{{micChecking}}" bind:press="onRecord"><text class="font-medium">朗读金句，评测上榜</text></ui-button>
     </view>
     <!-- -- 给改代码的人 -- 上次出分后没确认（关掉小程序）⇒ 底部是这颗「待确认战绩」胶囊，点它回 confirm -->
-    <view wx:elif="{{dockPendingText}}" class="w-full" style="--btn-fg:{{dockFg}}">
+    <view wx:elif="{{dockPendingText}}" class="w-full">
       <ui-button variant="outline" size="104rpx" roundness="full" width="full" bind:press="onOpenPending">
       <view class="w-full flex items-center justify-between">
         <view class="flex items-center">
@@ -190,7 +190,7 @@
     </view>
     <!-- ⭐ 已参与：战绩胶囊 + 右侧快捷重录 -->
     <view wx:else class="flex items-center gap-[24rpx]">
-      <view class="flex-1 min-w-0" style="--btn-fg:{{dockFg}}">
+      <view class="flex-1 min-w-0">
         <ui-button variant="outline" size="104rpx" roundness="full" width="full" bind:press="onOpenBest">
           <view class="w-full flex items-center justify-between">
             <view class="flex items-center">
@@ -246,13 +246,13 @@
     </block>
     <block wx:elif="{{phase === 'recorded'}}">
       <view class="w-full flex items-center gap-[24rpx]">
-        <view class="flex-none" style="--btn-fg:{{dockFg}}">
+        <view class="flex-none">
           <ui-button variant="outline" size="104rpx" roundness="full" onlyIcon icon="local:close" bind:press="onRecDiscard" />
         </view>
         <view class="flex-1 player-dock-submit">
           <ui-button variant="fill" size="104rpx" roundness="full" width="full" icon="local:yes" bind:press="onRecSubmit"><text class="font-medium">提交检测口语</text></ui-button>
         </view>
-        <view class="flex-none" style="--btn-fg:{{dockFg}}">
+        <view class="flex-none">
           <ui-button variant="outline" size="104rpx" roundness="full" onlyIcon icon="local:mic" disabled="{{micChecking}}" bind:press="onRecRedo" />
         </view>
       </view>
