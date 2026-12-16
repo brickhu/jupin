@@ -20,10 +20,10 @@
       </block>
       <!-- recorded / checking：刚录的那一段 -->
       <user-voice wx:elif="{{phase === 'recorded' || phase === 'checking'}}" id="voice" src="{{voiceSrc}}" durationMs="{{voiceDurMs}}"
-                  bind:error="onVoiceError" />
+                  bind:error="onVoiceError" bind:playing="onVoicePlaying" />
       <!-- ⭐ confirm：同一颗 user-voice；地址来自**这一把**的提交结果（不是最佳战绩） -->
       <user-voice wx:elif="{{phase === 'confirm'}}" id="voice" src="{{checkAudioSrc}}" submissionId="{{checkSubmissionId}}" durationMs="{{checkDurMs}}"
-                  bind:error="onVoiceError" />
+                  bind:error="onVoiceError" bind:playing="onVoicePlaying" />
     </view>
   </view>
 
@@ -273,13 +273,10 @@
       <view class="w-full h-[2rpx] bg-page-on/15 mb-[24px]"></view>
       <view class="w-full flex items-end justify-between gap-md">
         <view class="min-w-0 flex-1">
-          <text class="block text-[24rpx] leading-[32rpx] text-page-on/50">{{checkFirstEver ? '首次挑战' : (checkIsUpdate ? '更新最佳战绩' : '保留最佳战绩')}}</text>
+          <text class="block text-[24rpx] leading-[32rpx] text-page-on/50">{{checkFirstEver ? '最佳战绩' : (checkIsUpdate ? '更新最佳战绩' : '保留最佳战绩')}}</text>
           <view class="flex items-center gap-sm mt-[6rpx] tabular-nums">
             <block wx:if="{{checkFirstEver}}">
-              <view>
-                <text class="block text-[24rpx] leading-[32rpx] text-page-on/50">最佳战绩：</text>
-                <text class="block text-[44rpx] leading-[56rpx] {{checkScoreCls}}">{{checkScoreText}}</text>
-              </view>
+              <text class="block text-[44rpx] leading-[56rpx] {{checkScoreCls}}">{{checkScoreText}}</text>
             </block>
             <block wx:elif="{{checkIsUpdate}}">
               <text class="text-[40rpx] leading-[52rpx] text-page-on/50">{{checkPrevText}}</text>
