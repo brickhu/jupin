@@ -10,7 +10,7 @@
 
 export type Variant = 'fill' | 'outline' | 'ghost' | 'glass'
 export type BtnColor = 'primary' | 'accent' | 'success' | 'warning' | 'error'
-export type Size = 'sm' | 'md' | 'lg' | 'xl' | 'dock'
+export type Size = 'sm' | 'md' | 'lg' | 'xl'
 export type Roundness = 'sm' | 'md' | 'lg' | 'full'
 export type IconPosition = 'start' | 'end'
 
@@ -25,7 +25,7 @@ export const VARIANTS: readonly Variant[] = ['fill', 'outline', 'ghost', 'glass'
 export const COLORS: readonly BtnColor[] = [
   'primary', 'accent', 'success', 'warning', 'error',
 ]
-export const SIZES: readonly Size[] = ['sm', 'md', 'lg', 'xl', 'dock']
+export const SIZES: readonly Size[] = ['sm', 'md', 'lg', 'xl']
 export const ROUNDNESSES: readonly Roundness[] = ['sm', 'md', 'lg', 'full']
 
 /**
@@ -72,6 +72,19 @@ export function pickValue<T extends string>(
   return legacy[v] ?? fallback
 }
 
+/**
+ * 自定义尺寸 —— `size` 不只限于四个预设：也可以传 CSS 长度（104rpx / 52px）或纯数字（按 rpx）。
+ * 例：<ui-button size="104rpx">；高度/命中区由 --ub-size 控制，字号走 ub-s-custom（lg 档）。
+ * ⚠️ 只认数字/长度，不把任意字符串拼进 style，避免调用方传坏值。
+ */
+export function customSizeOf(raw: unknown): string | null {
+  const v = String(raw ?? '').trim()
+  if (!v || (SIZES as readonly string[]).includes(v)) return null
+  if (/^\d+(?:\.\d+)?(?:rpx|px)$/.test(v)) return v
+  if (/^\d+(?:\.\d+)?$/.test(v)) return v + 'rpx'
+  return null
+}
+
 export interface ButtonAttrs {
   variant: unknown
   color: unknown
@@ -97,17 +110,20 @@ export interface ButtonAttrs {
  *   --ub-fg = 外部 --btn-fg，否则 theme 反色
  * ⚠️ 外部覆盖必须用**另一个属性名**（--btn-*），否则会自引用成环。
  */
-export function buttonStyle(a: Pick<ButtonAttrs, 'color'>): string {
+export function buttonStyle(a: Pick<ButtonAttrs, 'color'> & { size?: unknown }): string {
   const color = pickValue<BtnColor>(a.color, COLORS, LEGACY_COLOR, 'primary')
+  const custom = customSizeOf(a.size)
   return (
     '--ub-bg: var(--btn-bg, var(--colors-' + color + ')); ' +
-    '--ub-fg: var(--btn-fg, var(--colors-' + color + '-on))'
+    '--ub-fg: var(--btn-fg, var(--colors-' + color + '-on))' +
+    (custom ? ';--ub-size:' + custom : '')
   )
 }
 
 export function buttonClasses(a: ButtonAttrs): string {
   const variant = pickValue<Variant>(a.variant, VARIANTS, LEGACY_VARIANT, 'fill')
   const color = pickValue<BtnColor>(a.color, COLORS, LEGACY_COLOR, 'primary')
+  const customSize = customSizeOf(a.size) !== null
   const size = pickValue<Size>(a.size, SIZES, {}, 'md')
   const roundness = pickValue<Roundness>(a.roundness, ROUNDNESSES, LEGACY_ROUNDNESS, 'md')
   const iconPosition: IconPosition = a.iconPosition === 'end' ? 'end' : 'start'
@@ -117,7 +133,7 @@ export function buttonClasses(a: ButtonAttrs): string {
     'ub-base', // 布局（flex / 居中 / 边框 / line-height）
     a.onlyIcon ? 'ub-square' : 'ub-tall', // 正方形 vs 内容宽 —— 二选一，绝不并存
     'ub-' + variant,
-    'ub-s-' + size,
+    'ub-s-' + (customSize ? 'custom' : size),
     'ub-r-' + roundness,
     a.disabled ? 'ub-disabled' : '',
     a.loading ? 'ub-loading' : '',

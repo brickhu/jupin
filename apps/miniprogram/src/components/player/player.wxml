@@ -171,10 +171,10 @@
     <view class="w-full">
     <view wx:if="{{!dockReady}}" class="w-full h-104 rounded-full bg-[length:200%_100%] bg-[linear-gradient(90deg,rgba(19,19,17,0.06)_25%,rgba(19,19,17,0.12)_50%,rgba(19,19,17,0.06)_75%)] animate-dock-shimmer"></view>
     <view wx:elif="{{!dockJoined && !dockPendingText}}" class="w-full">
-      <ui-button variant="fill" size="dock" roundness="full" width="full" icon="local:mic" disabled="{{micChecking}}" bind:press="onRecord"><text class="font-medium">朗读金句，评测上榜</text></ui-button>
+      <ui-button variant="fill" size="104rpx" roundness="full" width="full" icon="local:mic" disabled="{{micChecking}}" bind:press="onRecord"><text class="font-medium">朗读金句，评测上榜</text></ui-button>
     </view>
     <!-- -- 给改代码的人 -- 上次出分后没确认（关掉小程序）⇒ 底部是这颗「待确认战绩」胶囊，点它回 confirm -->
-    <ui-button wx:elif="{{dockPendingText}}" variant="outline" size="dock" roundness="full" width="full" bind:press="onOpenPending">
+    <ui-button wx:elif="{{dockPendingText}}" variant="outline" size="104rpx" roundness="full" width="full" bind:press="onOpenPending">
       <view class="w-full flex items-center justify-between">
         <view class="flex items-center">
           <ui-icon class="w-44 h-44 text-[length:44rpx] flex-none animate-dock-ai-breathe" name="local:ai" />
@@ -189,7 +189,7 @@
     <!-- ⭐ 已参与：战绩胶囊 + 右侧快捷重录 -->
     <view wx:else class="flex items-center gap-[24rpx]">
       <view class="flex-1 min-w-0">
-        <ui-button variant="outline" size="dock" roundness="full" width="full" bind:press="onOpenBest">
+        <ui-button variant="outline" size="104rpx" roundness="full" width="full" bind:press="onOpenBest">
           <view class="w-full flex items-center justify-between">
             <view class="flex items-center">
           <ui-icon class="text-[length:48rpx]" name="local:checked" />
@@ -229,7 +229,7 @@
       <!-- -- 给改代码的人 -- 快捷录音（重新调整）：图标与 recorded 的重录统一为 <mic> -->
       <!-- -- 给改代码的人 -- 快捷「重读挑战」：与底部 CTA 同一条配色（底 = 主题文字色，图标 = 主题背景色） -->
       <view class="flex-none">
-        <ui-button variant="fill" size="dock" roundness="full" onlyIcon icon="local:mic" disabled="{{micChecking}}" bind:press="onRecord" />
+        <ui-button variant="fill" size="104rpx" roundness="full" onlyIcon icon="local:mic" disabled="{{micChecking}}" bind:press="onRecord" />
       </view>
     </view>
 
@@ -238,27 +238,27 @@
     </block>
     <block wx:elif="{{phase === 'recording'}}">
       <view class="w-full player-dock-stop">
-        <ui-button variant="fill" size="dock" roundness="full" width="full" icon="local:stop-fill" bind:press="onRecStop"><text class="font-medium">结束录音</text></ui-button>
+        <ui-button variant="fill" size="104rpx" roundness="full" width="full" icon="local:stop-fill" bind:press="onRecStop"><text class="font-medium">结束录音</text></ui-button>
       </view>
       <text class="block min-h-32 mt-[24rpx] text-xs leading-[32rpx] opacity-50 text-center">录音中，朗读完句子自动结束</text>
     </block>
     <block wx:elif="{{phase === 'recorded'}}">
       <view class="w-full flex items-center gap-[24rpx]">
         <view class="flex-none">
-          <ui-button variant="outline" size="dock" roundness="full" onlyIcon icon="local:close" bind:press="onRecDiscard" />
+          <ui-button variant="outline" size="104rpx" roundness="full" onlyIcon icon="local:close" bind:press="onRecDiscard" />
         </view>
         <view class="flex-1 player-dock-submit">
-          <ui-button variant="fill" size="dock" roundness="full" width="full" icon="local:yes" bind:press="onRecSubmit"><text class="font-medium">提交检测口语</text></ui-button>
+          <ui-button variant="fill" size="104rpx" roundness="full" width="full" icon="local:yes" bind:press="onRecSubmit"><text class="font-medium">提交检测口语</text></ui-button>
         </view>
         <view class="flex-none">
-          <ui-button variant="outline" size="dock" roundness="full" onlyIcon icon="local:mic" disabled="{{micChecking}}" bind:press="onRecRedo" />
+          <ui-button variant="outline" size="104rpx" roundness="full" onlyIcon icon="local:mic" disabled="{{micChecking}}" bind:press="onRecRedo" />
         </view>
       </view>
       <text class="block min-h-32 mt-[24rpx] text-xs leading-[32rpx] opacity-50 text-center">提交检测将消耗20%能量</text>
     </block>
     <block wx:elif="{{phase === 'checking'}}">
       <view class="w-full player-dock-checking">
-        <ui-button variant="fill" size="dock" roundness="full" width="full" loading="{{true}}"><text class="text-sm">口语检测中...</text></ui-button>
+        <ui-button variant="fill" size="104rpx" roundness="full" width="full" loading="{{true}}"><text class="text-sm">口语检测中...</text></ui-button>
       </view>
       <text class="block min-h-32 mt-[24rpx] text-xs leading-[32rpx] opacity-50 text-center">本次检测消耗20%能量</text>
     </block>
@@ -294,7 +294,7 @@
         <view class="flex-none {{checkBusy ? 'opacity-70' : 'animate-check-confirm-pulse'}}"
               style="--btn-bg:{{checkIsUpdate || checkFirstEver ? 'var(--colors-accent)' : 'var(--colors-page-on)'}};--btn-fg:{{checkIsUpdate || checkFirstEver ? 'var(--colors-primary-on)' : 'var(--colors-page)'}}"
               aria-role="button" aria-label="{{checkBtnText}}">
-          <ui-button variant="fill" size="dock" roundness="full" onlyIcon icon="local:yes" loading="{{checkBusy}}" bind:press="onConfirm" />
+          <ui-button variant="fill" size="104rpx" roundness="full" onlyIcon icon="local:yes" loading="{{checkBusy}}" bind:press="onConfirm" />
         </view>
       </view>
     </block>

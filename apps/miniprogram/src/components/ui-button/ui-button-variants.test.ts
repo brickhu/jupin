@@ -128,7 +128,19 @@ describe('ui-button 类名拼装', () => {
     expect(cls).toContain('ub-glass')
     expect(cls).toContain('ub-s-xl')
     expect(cls).toContain('ub-r-full')
-    expect(buttonClasses({ ...base, size: 'dock' })).toContain('ub-s-dock')
+  })
+
+  it('⭐ size 支持自定义长度：104rpx / 52px / 纯数字按 rpx；走 ub-s-custom + 内联 --ub-size', () => {
+    const cls = buttonClasses({ ...base, size: '104rpx' })
+    expect(cls).toContain('ub-s-custom')
+    expect(cls).not.toContain('ub-s-md')
+    expect(buttonStyle({ color: 'primary', size: '104rpx' })).toContain(';--ub-size:104rpx')
+    expect(buttonStyle({ color: 'primary', size: 104 })).toContain(';--ub-size:104rpx')
+    expect(buttonStyle({ color: 'primary', size: '52px' })).toContain(';--ub-size:52px')
+    // 不合法字符串不拼进 style，按预设 md 回退
+    const bad = buttonClasses({ ...base, size: 'url(x)' })
+    expect(bad).toContain('ub-s-md')
+    expect(buttonStyle({ color: 'primary', size: 'url(x)' })).not.toContain('--ub-size')
   })
 
   it('整体拼装：没有空串、没有多余空格', () => {

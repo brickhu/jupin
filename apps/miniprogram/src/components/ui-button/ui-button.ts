@@ -10,7 +10,7 @@ import type { ArticleTheme } from '@jushuo/shared'
  *    这里把「形态」和「语义」分开，四个维度（取值定义在 ui-button-variants.ts）：
  *      · variant   = 长什么样（fill / outline / ghost / glass）
  *      · color     = 什么语义（primary / accent / success / warning / error）
- *      · size      = 多大（sm / md / lg / xl）
+ *      · size      = 多大（sm / md / lg / xl；也可传自定义长度，如 104rpx / 52px）
  *      · roundness = 多圆（sm / md / lg / full）
  *    组合由组件算，调用方只说这四件事。
  *
@@ -63,7 +63,7 @@ Component({
      * primary(默认) | accent | success | warning | error
      */
     color: { type: String, value: 'primary' },
-    /** sm | md(默认) | lg | xl | dock（底部操作区 104rpx，跟随 --dock-h） */
+    /** sm | md(默认) | lg | xl；也可传自定义长度（如 104rpx / 52px） */
     size: { type: String, value: 'md' },
     /** sm | md(默认) | lg | full */
     roundness: { type: String, value: 'md' },
@@ -129,7 +129,7 @@ Component({
         // ⚠️ loading 时图标换成转圈（icon 位置不变，按钮不跳）
         iconName: d.loading === true ? 'mdi:loading' : assertIconName(d.icon as string),
         style:
-          buttonStyle({ color: d.color }) +
+          buttonStyle({ color: d.color, size: d.size }) +
           (typeof width === 'number' && width > 0 ? ';width:' + width + 'px' : ''),
       })
     },
