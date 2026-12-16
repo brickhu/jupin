@@ -935,7 +935,8 @@
     `share-card/fonts/jupin-serif-v1.ttf`，写根 `.env` 的 `MP_SHARE_FONT_URL_DEV/PROD` =
     `https://<对象存储 CdnDomain>/<key>`，再由 build define → `config.SHARE_FONT_URL` 烘进客户端）；
     客户端只把该 URL 作为 loadFontFace source，不再 wx.cloud.uploadFile / getTempFileURL（没有临时地址、每会话不用换址）。
-    缺 URL 才退回 Data URL。
+    ⚠️ 加载按 fallback 顺序：先 SHARE_FONT_URL（https），失败 / 超时 / status≠loaded 就退回
+    `__JUPIN_FONT_SOURCE__` 的包内 Data URL；两个都失败才用 UI 同栈的 `JupinSerif → Georgia → Times → Songti SC → serif` 回退。
     ⚠️ canvas 的 family alias 用独立的 `JupinSerifCanvas`（不能叫 JupinSerif：WXSS 的 @font-face 已占用同名家族），
     `ctx.font` 写带引号的单 family `"JupinSerifCanvas"`。
     ⚠️ 真机 SDK 3.18.2 没有 `canvas.loadFont`，社区说的本地文件路线已删掉。

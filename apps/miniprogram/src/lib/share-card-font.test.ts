@@ -68,6 +68,27 @@ describe('Canvas JupinSerif 真机字体加载', () => {
     expect(canvas.canvasSerifFontFamilyOf()).toBe('"JupinSerifCanvas"')
   })
 
+  it('⭐ HTTPS 字体源失败 → DataURL fallback 成功，仍算加载成功', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const sources: string[] = []
+    vi.stubGlobal('__JUPIN_FONT_SOURCE__', 'url("data:font/ttf;charset=utf-8;base64,AAAA")')
+    vi.stubGlobal('wx', {
+      loadFontFace: (opts: { source: string; fail?: (err: unknown) => void; success?: (res: { status: string }) => void }) => {
+        sources.push(String(opts.source))
+        if (sources.length === 1) opts.fail?.({ errMsg: 'network error' })
+        else opts.success?.({ status: 'loaded' })
+      },
+    })
+    const mod = await import('./share-card-export')
+    expect(await mod.ensureCanvasFont()).toBe(true)
+    expect(sources.length).toBe(2)
+    expect(sources[0]).toBe('https://test-cdn.example/jupin-serif-v1.ttf')
+    expect(sources[1]).toContain('data:font/ttf;charset=utf-8;base64')
+    const canvas = await import('./share-card-canvas')
+    expect(canvas.canvasSerifFontFamilyOf()).toBe('"JupinSerifCanvas"')
+    warn.mockRestore()
+  })
+
   it('失败不缓存：下次分享重试；仍失败则照常返回 false（不阻塞绘制兜底）', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     let loads = 0
@@ -81,7 +102,8 @@ describe('Canvas JupinSerif 真机字体加载', () => {
     const mod = await import('./share-card-export')
     expect(await mod.ensureCanvasFont()).toBe(false)
     expect(await mod.ensureCanvasFont()).toBe(false)
-    expect(loads).toBe(2)
+    /** 每次尝试两个源：HTTPS → DataURL（fallback） */
+    expect(loads).toBe(4)
     expect(warn).toHaveBeenCalled()
     await import('./share-card-canvas').then((canvas) => {
       expect(canvas.canvasSerifFontFamilyOf()).toContain('Georgia')
