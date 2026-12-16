@@ -27,15 +27,6 @@
 
 ## 在做
 
-- [ ] **B256** **撤掉 canvas.loadFont（3.18.2 真机没有这个 API），改回页面上下文的 wx.loadFontFace**（2026-12-17 用户）
-  · 用户真机日志：`[share] 当前 canvas 没有 loadFont（基础库不支持），继续用 loadFontFace 的结果` ——
-    社区文章说的 `canvas.loadFont` 在 SDK 3.18.2 不存在；B255 的本地文件路线全部删掉。
-  · 之前 loadFontFace 都是 App.onLaunch 预热（global:true）或更早的 offscreen+WOFF2/名字未改。
-    现在改成：去掉 App.onLaunch 预热、去掉 global，首次在 `exportShareCard`（页面上下文）里加载；
-    scopes 仍是 ['webview','native']、desc 400、TTF、内部 family=JupinSerif、单引号 family。
-    成功一次缓存（失败/超时才下次重试），不在每次绘制里反复 load。
-  · 做完的标志：测试去掉 loadFontFile path、断言 app 不预热 / 无 global；typecheck/test/build 通过；真机确认。
-
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
@@ -2400,6 +2391,15 @@
   · 每张 canvas 只 `canvas.loadFont(path)` 一次（WeakMap 缓存）：返回的内部 family 原样塞给 `ctx.font`（不自己编 alias）；
     空返回则带第二参 'JupinSerif'；注册后等 120ms 再画；不支持 loadFont 才退回 loadFontFace 结果。
   · 做完的标志：字体测试断言本地文件写入一次 / 同一 canvas 只 loadFont 一次 / family 用返回值；typecheck/test/build 通过。
+
+- [x] **B256** **撤掉 canvas.loadFont（3.18.2 真机没有这个 API），改回页面上下文的 wx.loadFontFace**（2026-12-17 用户）
+  · 用户真机日志：`[share] 当前 canvas 没有 loadFont（基础库不支持），继续用 loadFontFace 的结果` ——
+    社区文章说的 `canvas.loadFont` 在 SDK 3.18.2 不存在；B255 的本地文件路线全部删掉。
+  · 之前 loadFontFace 都是 App.onLaunch 预热（global:true）或更早的 offscreen+WOFF2/名字未改。
+    现在改成：去掉 App.onLaunch 预热、去掉 global，首次在 `exportShareCard`（页面上下文）里加载；
+    scopes 仍是 ['webview','native']、desc 400、TTF、内部 family=JupinSerif、单引号 family。
+    成功一次缓存（失败/超时才下次重试），不在每次绘制里反复 load。
+  · 做完的标志：测试去掉 loadFontFile path、断言 app 不预热 / 无 global；typecheck/test/build 通过；真机确认。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
