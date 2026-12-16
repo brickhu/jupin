@@ -65,25 +65,29 @@ describe('sentence-item', () => {
     }
   })
 
-  it('⭐ 逐词评分档给词块铺 30% 分值色背景，且只铺内容区（不含左右内边距；recording / plain 不铺）', () => {
+  it('⭐ 逐词评分档：20% 分值色背景铺满词块，右缘 1px 分值色内阴影（recording / plain 不铺）', () => {
     const syll = /<view wx:if="\{\{syllables\.length\}\}"[^>]*class="([^"]*)"/.exec(ITEM_WXML)?.[1] ?? ''
     const plain = /<view wx:else[^>]*class="([^"]*)"/.exec(ITEM_WXML)?.[1] ?? ''
     for (const cls of [syll, plain]) {
-      expect(cls).toContain("variant === 'red' ? 'bg-score-bad/30'")
-      expect(cls).toContain("variant === 'yellow' ? 'bg-score-low/30'")
-      expect(cls).toContain("variant === 'green' ? 'bg-score-high/30'")
-      // ⚠️ score.normal 是 var 别名，bg-score-normal/30 会丢掉 alpha ⇒ 用 page-on/30
-      expect(cls).toContain("variant === 'normal' ? 'bg-page-on/30'")
-      // 背景只铺内容区：px-[0.15em] 还在，但左右内边距不吃色（词块之间才有间隙）
+      expect(cls).toContain("variant === 'red' ? 'bg-score-bad/20 shadow-[inset_-1px_0_0_0_var(--colors-score-bad)]'")
+      expect(cls).toContain("variant === 'yellow' ? 'bg-score-low/20 shadow-[inset_-1px_0_0_0_var(--colors-score-low)]'")
+      expect(cls).toContain("variant === 'green' ? 'bg-score-high/20 shadow-[inset_-1px_0_0_0_var(--colors-score-high)]'")
+      // ⚠️ score.normal 是 var 别名，bg-score-normal/20 会丢掉 alpha ⇒ 用 page-on/20
+      expect(cls).toContain("variant === 'normal' ? 'bg-page-on/20 shadow-[inset_-1px_0_0_0_var(--colors-page-on)]'")
+      // 色块拉通：px-[0.15em] 还在，但背景覆盖它（不再用 bg-clip-content 裁掉内边距）
       expect(cls).toContain('px-[0.15em]')
-      expect(cls).toContain('bg-clip-content')
-      expect(cls).toContain('transition-[opacity,background-color]')
+      expect(cls).not.toContain('bg-clip-content')
+      expect(cls).toContain('transition-[opacity,background-color,box-shadow]')
     }
-    // 四种档位各铺一处 × 两条分支；underline（录音）没有背景
-    for (const bg of ['bg-score-bad/30', 'bg-score-low/30', 'bg-score-high/30', 'bg-page-on/30']) {
+    // 四种档位各两处（两条分支）；underline（录音）没有背景
+    for (const bg of ['bg-score-bad/20', 'bg-score-low/20', 'bg-score-high/20', 'bg-page-on/20']) {
       expect(ITEM_WXML.split(bg).length - 1).toBe(2)
     }
-    expect(ITEM_WXML).not.toContain('bg-score-normal/30')
+    for (const shadow of ['var(--colors-score-bad)', 'var(--colors-score-low)', 'var(--colors-score-high)', 'var(--colors-page-on)']) {
+      expect(ITEM_WXML.split('shadow-[inset_-1px_0_0_0_' + shadow + ']').length - 1).toBe(2)
+    }
+    expect(ITEM_WXML).not.toContain('bg-clip-content')
+    expect(ITEM_WXML).not.toContain('bg-score-normal/20')
   })
 
   it('⭐ 点击/长按是两个独立开关，detail 都带 index + text', () => {

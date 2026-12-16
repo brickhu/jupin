@@ -12,7 +12,7 @@
 </block>
 <block wx:else>
   <!-- ⭐ 有音节时**始终**用同一组 span，下划线只切 opacity —— 录音态切换不重建 DOM -->
-  <view wx:if="{{syllables.length}}" class="inline-flex items-baseline px-[0.15em] bg-clip-content font-jupin transition-[opacity,background-color] duration-[260ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{dim ? 'opacity-50' : 'opacity-100'}} {{variant === 'red' ? 'bg-score-bad/30' : variant === 'yellow' ? 'bg-score-low/30' : variant === 'green' ? 'bg-score-high/30' : variant === 'normal' ? 'bg-page-on/30' : ''}}"
+  <view wx:if="{{syllables.length}}" class="inline-flex items-baseline px-[0.15em] font-jupin transition-[opacity,background-color,box-shadow] duration-[260ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{dim ? 'opacity-50' : 'opacity-100'}} {{variant === 'red' ? 'bg-score-bad/20 shadow-[inset_-1px_0_0_0_var(--colors-score-bad)]' : variant === 'yellow' ? 'bg-score-low/20 shadow-[inset_-1px_0_0_0_var(--colors-score-low)]' : variant === 'green' ? 'bg-score-high/20 shadow-[inset_-1px_0_0_0_var(--colors-score-high)]' : variant === 'normal' ? 'bg-page-on/20 shadow-[inset_-1px_0_0_0_var(--colors-page-on)]' : ''}}"
         catchtap="onTap" bindlongpress="onLong">
     <view wx:for="{{syllables}}" wx:key="index" wx:for-item="syl" class="inline-block relative">
       <text class="transition-[color] duration-[260ms]">{{syl.pre}}{{syl.lead}}{{syl.rest}}</text>
@@ -22,7 +22,7 @@
   </view>
   <!-- -- 给改代码的人 -- 无音节（最佳战绩页的 parts 不带 syllables）走这条：线同样绝对定位，不能改成词块边框 -->
   <view wx:else
-        class="inline-block relative align-baseline bg-clip-content px-[0.15em] font-jupin transition-[opacity,background-color] duration-[260ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{dim ? 'opacity-50' : 'opacity-100'}} {{variant === 'red' ? 'bg-score-bad/30' : variant === 'yellow' ? 'bg-score-low/30' : variant === 'green' ? 'bg-score-high/30' : variant === 'normal' ? 'bg-page-on/30' : ''}}"
+        class="inline-block relative align-baseline px-[0.15em] font-jupin transition-[opacity,background-color,box-shadow] duration-[260ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{dim ? 'opacity-50' : 'opacity-100'}} {{variant === 'red' ? 'bg-score-bad/20 shadow-[inset_-1px_0_0_0_var(--colors-score-bad)]' : variant === 'yellow' ? 'bg-score-low/20 shadow-[inset_-1px_0_0_0_var(--colors-score-low)]' : variant === 'green' ? 'bg-score-high/20 shadow-[inset_-1px_0_0_0_var(--colors-score-high)]' : variant === 'normal' ? 'bg-page-on/20 shadow-[inset_-1px_0_0_0_var(--colors-page-on)]' : ''}}"
         catchtap="onTap" bindlongpress="onLong">
     <text>{{text}}</text>
     <view class="absolute left-[5%] right-[5%] bottom-0 transition-[opacity,border-color] duration-[260ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{variant === 'underline' ? 'border-b-[1px] border-b-solid border-b-current' : variant === 'red' ? 'border-b-[3rpx] border-b-dotted border-b-score-bad' : variant === 'yellow' ? 'border-b-[3rpx] border-b-dotted border-b-score-low' : variant === 'green' ? 'border-b-[3rpx] border-b-dotted border-b-score-high' : variant === 'normal' ? 'border-b-[3rpx] border-b-dotted border-b-current' : 'opacity-0'}}"></view>

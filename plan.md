@@ -27,6 +27,14 @@
 
 ## 在做
 
+- [ ] **B230** **逐词背景拉通为 20%，右侧补 1px 分值色内阴影**（2026-12-16 用户）
+  · 用户：「算了，直接拉通色块，右侧增加1px的内阴影，透明度改为20%」
+  · 撤掉 B229 的 `bg-clip-content`：背景重新铺满词块（含左右 `px-[0.15em]`）；四档 `/30` → `/20`。
+  · 每个评分词块右缘加 `inset -1px 0 0 0` 内阴影，颜色用对应分值色（normal 用 page-on）；
+    `box-shadow` 也进 260ms 过渡。
+  · 做完的标志：sentence-item 两条分支都带 20% 背景 + 右侧 1px 内阴影、没有 `bg-clip-content`；
+    构建产物含四条内阴影规则；sentence-parts 守门测试。
+
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
