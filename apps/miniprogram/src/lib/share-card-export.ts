@@ -22,6 +22,7 @@ import {
 } from './share-card-canvas'
 import { exportOffscreenCard, unlink, writeBase64, type OffscreenCanvasLike } from './canvas-card-export'
 import type { ShareCardModel } from './share-card'
+import { CLOUD_ENV_ID } from '../config'
 
 /** 固定文件名：每次覆盖上一张，避免 USER_DATA_PATH 越攒越多 */
 const CARD_FILE = () => wx.env.USER_DATA_PATH + '/share-card-latest.jpg'
@@ -38,6 +39,17 @@ const CARD_FILE = () => wx.env.USER_DATA_PATH + '/share-card-latest.jpg'
 declare const __JUPIN_FONT_SOURCE__: string
 const CANVAS_FONT_CLOUD_FILE_ID_KEY = 'jushuo.shareCard.fontFileId.v1'
 const CANVAS_FONT_OWNER_KEY = 'jushuo.shareCard.fontOwner.v1'
+/**
+ * ⭐ 共享字体：**一次上传到云存储，全体用户共用**，绝不能每个用户各传一份。
+ *    2026-12-17 用 wxcloud storage:upload 上传到 `share-card/fonts/jupin-serif-v1.ttf`
+ *    （dev 环境，32964 字节，与 fonts.wxss 内嵌的 TTF 一致）。
+ *    fileID = cloud://<env>.<bucket>/<key>；bucket 从 storage:list 的 Name 取得。
+ *    新增环境时先上传同一文件，再把它的 fileID 加进来。
+ */
+const SHARED_CANVAS_FONT_FILE_IDS: Record<string, string> = {
+  'dev-d9gwooc6u41c18bd0':
+    'cloud://dev-d9gwooc6u41c18bd0.6465-dev-d9gwooc6u41c18bd0-1258596499/share-card/fonts/jupin-serif-v1.ttf',
+}
 
 /**
  * `canvas.loadFont` 在 SDK 3.18.2 上不存在（真机日志证实）；`wx.loadFontFace` + Data URL 又 loaded 但 Canvas 不命中。
@@ -93,7 +105,9 @@ export function ensureCanvasFontHttpsSource(): Promise<string | null> {
     if (!cloud || typeof cloud.uploadFile !== 'function' || typeof cloud.getTempFileURL !== 'function') return null
     const filePath = await ensureCanvasFontFile()
     if (!filePath) return null
-    let fileID = storageText(CANVAS_FONT_CLOUD_FILE_ID_KEY)
+    /** 优先用全体用户共用的一份字体；只有还没共享上传的环境才走“本地首传”（临时兜底） */
+    let fileID = SHARED_CANVAS_FONT_FILE_IDS[CLOUD_ENV_ID] ?? ''
+    if (!fileID) fileID = storageText(CANVAS_FONT_CLOUD_FILE_ID_KEY)
     if (!fileID) {
       fileID = await new Promise<string>((resolve) => {
         try {

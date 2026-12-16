@@ -181,3 +181,11 @@ describe('HTTPS 云字体源（wx.cloud 上传 TTF → getTempFileURL → loadFo
     expect(writes).toBe(1)
   })
 })
+
+describe('字体共享一份（不是每个用户上传一次）', () => {
+  it('⭐ 先按环境取已上传的共享 fileID，再只换临时 https URL', () => {
+    expect(EXPORT).toContain("'dev-d9gwooc6u41c18bd0':")
+    expect(EXPORT).toContain('share-card/fonts/jupin-serif-v1.ttf')
+    expect(EXPORT).toContain('SHARED_CANVAS_FONT_FILE_IDS[CLOUD_ENV_ID]')
+  })
+})
