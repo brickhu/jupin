@@ -27,14 +27,6 @@
 
 ## 在做
 
-- [ ] **B255** **改走 `canvas.loadFont` + USER_DATA 本地 TTF（不再依赖 base64 的 loadFontFace）**（2026-12-17 用户）
-  · 用户：loadFontFace + base64 在真机始终不命中（即便 loaded）→「你按照后面说的方式试试」。
-  · 已写本地 TTF：`__JUPIN_FONT_SOURCE__` 的 base64 写到 `USER_DATA_PATH/jupin-serif-canvas.ttf`，每个 app 生命周期只写一次；
-    App.onLaunch 预热写文件。
-  · 每张 canvas 只 `canvas.loadFont(path)` 一次（WeakMap 缓存）：返回的内部 family 原样塞给 `ctx.font`（不自己编 alias）；
-    空返回则带第二参 'JupinSerif'；注册后等 120ms 再画；不支持 loadFont 才退回 loadFontFace 结果。
-  · 做完的标志：字体测试断言本地文件写入一次 / 同一 canvas 只 loadFont 一次 / family 用返回值；typecheck/test/build 通过。
-
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
@@ -2391,6 +2383,14 @@
     同一份改名后的 WOFF（281 glyph / JupinSerif）用 fontTools 转 TTF（32964 B），
     fonts.wxss 的 data URI 改为 `data:font/ttf;base64,...`，build.mjs 仍自动读取 MIME。
   · 做完的标志：字体测试的魔数改成 TrueType（0x00010000）、长度 >30KB；typecheck/test/build 通过；真机确认。
+
+- [x] **B255** **改走 `canvas.loadFont` + USER_DATA 本地 TTF（不再依赖 base64 的 loadFontFace）**（2026-12-17 用户）
+  · 用户：loadFontFace + base64 在真机始终不命中（即便 loaded）→「你按照后面说的方式试试」。
+  · 已写本地 TTF：`__JUPIN_FONT_SOURCE__` 的 base64 写到 `USER_DATA_PATH/jupin-serif-canvas.ttf`，每个 app 生命周期只写一次；
+    App.onLaunch 预热写文件。
+  · 每张 canvas 只 `canvas.loadFont(path)` 一次（WeakMap 缓存）：返回的内部 family 原样塞给 `ctx.font`（不自己编 alias）；
+    空返回则带第二参 'JupinSerif'；注册后等 120ms 再画；不支持 loadFont 才退回 loadFontFace 结果。
+  · 做完的标志：字体测试断言本地文件写入一次 / 同一 canvas 只 loadFont 一次 / family 用返回值；typecheck/test/build 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
