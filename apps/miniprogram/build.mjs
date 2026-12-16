@@ -74,8 +74,8 @@ const INJECT = {
   __MP_PROD_ENV_ID__: 'MP_PROD_ENV_ID',
   __MP_CLOUD_SERVICE__: 'MP_CLOUD_SERVICE',
   /** ⭐ tools/deploy-cloud.mjs 上传共享字体后写入根 .env（环境初始化），不是手填 */
-  __MP_SHARE_FONT_FILE_ID_DEV__: 'MP_SHARE_FONT_FILE_ID_DEV',
-  __MP_SHARE_FONT_FILE_ID_PROD__: 'MP_SHARE_FONT_FILE_ID_PROD',
+  __MP_SHARE_FONT_URL_DEV__: 'MP_SHARE_FONT_URL_DEV',
+  __MP_SHARE_FONT_URL_PROD__: 'MP_SHARE_FONT_URL_PROD',
 }
 
 /** 这几项缺失会让某个环境静默不可用，所以直接让构建失败而不是产出坏包 */

@@ -61,6 +61,8 @@ describe('Canvas JupinSerif 真机字体加载', () => {
     expect(lastOpts.global).toBeFalsy()
     expect(lastOpts.scopes).toEqual(['webview', 'native'])
     expect(lastOpts.desc).toEqual({ style: 'normal', weight: '400' })
+    /** ⭐ source 是 build define 注入的稳定 CDN URL（不是 Data URL，也不是临时地址） */
+    expect(lastOpts.source).toBe('https://test-cdn.example/jupin-serif-v1.ttf')
     /** 成功后在真机 Canvas 里只写单个 family（带 fallback 列表会被忽略） */
     const canvas = await import('./share-card-canvas')
     expect(canvas.canvasSerifFontFamilyOf()).toBe('"JupinSerifCanvas"')
@@ -143,54 +145,17 @@ describe('战绩分享改用页面真实 canvas 2d（离屏 canvas 字体兼容�
 })
 
 
-describe('HTTPS 云字体源（wx.cloud 上传 TTF → getTempFileURL → loadFontFace）', () => {
-  it('⭐ 云存储临时地址优先于 DataURL；文件上传 / 换址成功后缓存，不重复 upload', async () => {
-    const store = new Map<string, string>()
-    let writes = 0
-    let uploads = 0
-    let loadOpts: Record<string, unknown> | undefined
-    vi.stubGlobal('__JUPIN_FONT_SOURCE__', 'url("data:font/ttf;charset=utf-8;base64,AAAA")')
-    vi.stubGlobal('wx', {
-      env: { USER_DATA_PATH: '/userdata' },
-      getStorageSync: (k: string) => store.get(k) ?? '',
-      setStorageSync: (k: string, v: string) => { store.set(k, v) },
-      getFileSystemManager: () => ({
-        writeFile: (opts: { success?: () => void }) => { writes += 1; opts.success?.() },
-      }),
-      cloud: {
-        uploadFile: (opts: { success?: (res: { fileID: string }) => void }) => {
-          uploads += 1
-          opts.success?.({ fileID: 'cloud://font-1' })
-        },
-        getTempFileURL: async () => ({ fileList: [{ tempFileURL: 'https://tmp.example/font.ttf' }] }),
-      },
-      loadFontFace: (opts: Record<string, unknown> & { success?: (res: { status: string }) => void }) => {
-        loadOpts = opts
-        opts.success?.({ status: 'loaded' })
-      },
-    })
-    const mod = await import('./share-card-export')
-    expect(await mod.ensureCanvasFont()).toBe(true)
-    expect(loadOpts?.source).toBe('https://tmp.example/font.ttf')
-    expect(loadOpts?.family).toBe('JupinSerifCanvas')
-    expect(loadOpts?.scopes).toEqual(['webview', 'native'])
-    expect(writes).toBe(1)
-    expect(uploads).toBe(1)
-    expect(store.get('jushuo.shareCard.fontFileId.v1')).toBe('cloud://font-1')
 
-    expect(await mod.ensureCanvasFont()).toBe(true)
-    expect(uploads).toBe(1)
-    expect(writes).toBe(1)
-  })
-})
-
-describe('字体共享一份（不是每个用户上传一次）', () => {
-  it('⭐ 共享字体 fileID 来自环境初始化写 .env → build define → config → share-card-export', () => {
+describe('稳定 HTTPS 字体源（环境初始化 CdnDomain URL）', () => {
+  it('⭐ deploy 初始化把 CdnDomain URL 写 .env → build define → config.SHARE_FONT_URL → loadFontFace', () => {
     expect(DEPLOY).toContain('ensureSharedCanvasFont')
-    expect(DEPLOY).toContain('MP_SHARE_FONT_FILE_ID_DEV')
+    expect(DEPLOY).toContain('CdnDomain')
+    expect(DEPLOY).toContain('MP_SHARE_FONT_URL_DEV')
     expect(DEPLOY).toContain('share-card/fonts/jupin-serif-v1.ttf')
-    expect(BUILD).toContain('__MP_SHARE_FONT_FILE_ID_DEV__')
-    expect(CFG).toContain('SHARE_FONT_FILE_ID')
-    expect(EXPORT).toContain('SHARE_FONT_FILE_ID')
+    expect(BUILD).toContain('__MP_SHARE_FONT_URL_DEV__')
+    expect(CFG).toContain('SHARE_FONT_URL')
+    expect(EXPORT).toContain('SHARE_FONT_URL')
+    expect(EXPORT).not.toContain('getTempFileURL')
+    expect(EXPORT).not.toContain('uploadFile')
   })
 })

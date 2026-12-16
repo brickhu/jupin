@@ -61,7 +61,8 @@ async function resolveStorageConfig(envId) {
     const list = envs?.EnvList ?? envs ?? []
     const found = list.find((e) => e.EnvId === envId)
     const s = found?.Storages?.[0]
-    return s ? { bucket: s.Bucket, region: s.Region } : null
+    const cdnDomain = String(s?.CdnDomain ?? '').replace(/^https?:\/\//, '').replace(/\/$/, '')
+    return s ? { bucket: s.Bucket, region: s.Region, cdnDomain } : null
   } catch (err) {
     console.warn('⚠️ 读取对象存储配置失败：' + (err.Message ?? err.message ?? err))
     return null
@@ -72,11 +73,12 @@ async function resolveStorageConfig(envId) {
  * ⭐ 分享卡画布字体：**环境初始化时上传一份共享 TTF**（不是每个用户上传）。
  *    - 源：apps/miniprogram/src/fonts.wxss 里的 base64（和包内 UI 字体同一份）
  *    - 目标：对象存储 share-card/fonts/jupin-serif-v1.ttf
- *    - 结果：把 cloud://<env>.<bucket>/<key> 写入根 .env 的
- *      MP_SHARE_FONT_FILE_ID_DEV / _PROD，随后小程序构建用 define 烘进 config.ts。
+ *    - 结果：把稳定的 https CDN URL（Storages[].CdnDomain + key）写入根 .env 的
+ *      MP_SHARE_FONT_URL_DEV / _PROD，随后小程序构建用 define 烘进 config.ts。
+ *      （不再走 wx.cloud.getTempFileURL 的临时地址）
  *    ⚠️ 每次部署上传一次（32KB，幂等覆盖）；不用手动抄 fileID。
  */
-async function ensureSharedCanvasFont(envId, bucket) {
+async function ensureSharedCanvasFont(envId, bucket, cdnDomain) {
   const text = fs.readFileSync(path.join(ROOT, 'apps/miniprogram/src/fonts.wxss'), 'utf8')
   const b64 = text.match(/data:font\/ttf;base64,([A-Za-z0-9+/=]+)/)?.[1] ?? ''
   if (!b64) {
@@ -91,11 +93,15 @@ async function ensureSharedCanvasFont(envId, bucket) {
     console.warn('⚠️ 分享卡共享字体上传失败（不影响部署，但分享卡字体可能不生效）：' + (err.message ?? err))
     return
   }
-  const key = `cloud://${envId}.${bucket}/share-card/fonts/jupin-serif-v1.ttf`
-  const envKey = target === 'prod' ? 'MP_SHARE_FONT_FILE_ID_PROD' : 'MP_SHARE_FONT_FILE_ID_DEV'
-  writeEnvVar(path.join(ROOT, '.env'), envKey, key)
-  process.env[envKey] = key
-  console.log(`· 分享卡共享字体已上传（${envKey} 已写入根 .env）`)
+  if (!cdnDomain) {
+    console.warn('⚠️ 没读到对象存储 CdnDomain，写不了分享卡字体 URL')
+    return
+  }
+  const url = `https://${cdnDomain}/share-card/fonts/jupin-serif-v1.ttf`
+  const envKey = target === 'prod' ? 'MP_SHARE_FONT_URL_PROD' : 'MP_SHARE_FONT_URL_DEV'
+  writeEnvVar(path.join(ROOT, '.env'), envKey, url)
+  process.env[envKey] = url
+  console.log(`· 分享卡共享字体已上传（${envKey} 已写入根 .env，稳定 CDN URL）`)
 }
 
 // ---- 参数 ----
@@ -642,7 +648,7 @@ if (storageCfg) {
 }
 
 // ⭐ 环境初始化的一部分：共享字体只在这里上传一份，小程序端只换临时地址（不再每个用户上传）
-if (storageCfg) await ensureSharedCanvasFont(envId, storageCfg.bucket)
+if (storageCfg) await ensureSharedCanvasFont(envId, storageCfg.bucket, storageCfg.cdnDomain)
 
 const missing = ['MYSQL_ADDRESS', 'MYSQL_USERNAME', 'MYSQL_PASSWORD'].filter((k) => !params[k])
 if (missing.length) {

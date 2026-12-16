@@ -22,7 +22,7 @@ import {
 } from './share-card-canvas'
 import { exportOffscreenCard, unlink, writeBase64, type OffscreenCanvasLike } from './canvas-card-export'
 import type { ShareCardModel } from './share-card'
-import { SHARE_FONT_FILE_ID } from '../config'
+import { SHARE_FONT_URL } from '../config'
 
 /** 固定文件名：每次覆盖上一张，避免 USER_DATA_PATH 越攒越多 */
 const CARD_FILE = () => wx.env.USER_DATA_PATH + '/share-card-latest.jpg'
@@ -37,108 +37,15 @@ const CARD_FILE = () => wx.env.USER_DATA_PATH + '/share-card-latest.jpg'
  * ⚠️ 金句卡也用这一个（`lib/share-thumb.ts` 也 import 它）：字体只注册一份。
  */
 declare const __JUPIN_FONT_SOURCE__: string
-const CANVAS_FONT_CLOUD_FILE_ID_KEY = 'jushuo.shareCard.fontFileId.v1'
-const CANVAS_FONT_OWNER_KEY = 'jushuo.shareCard.fontOwner.v1'
-/**
- * 云存储兜底（未配置共享 fileID 的环境）：把 TTF base64 写到 USER_DATA，供 wx.cloud.uploadFile 使用。
- * 写文件 / fileID / https URL 都是会话级缓存；成功一次不再重复。
- */
-let canvasFontFileReady: Promise<string | null> | null = null
-function ensureCanvasFontFile(): Promise<string | null> {
-  if (canvasFontFileReady) return canvasFontFileReady
-  const source = typeof __JUPIN_FONT_SOURCE__ === 'string' ? __JUPIN_FONT_SOURCE__ : ''
-  const base64 = source.match(/;base64,([A-Za-z0-9+/=]+)/)?.[1] ?? ''
-  if (!base64) return Promise.resolve(null)
-  const filePath = wx.env.USER_DATA_PATH + '/jupin-serif-canvas.ttf'
-  const ready = writeBase64(filePath, base64)
-    .then(() => filePath)
-    .catch((err) => {
-      console.warn('[share] JupinSerif 本地 TTF 写入失败', err)
-      return null
-    })
-  canvasFontFileReady = ready
-  void ready.then((p) => {
-    if (!p && canvasFontFileReady === ready) canvasFontFileReady = null
-  })
-  return ready
-}
-
-function storageText(key: string): string {
-  try { return String(wx.getStorageSync(key) || '') } catch { return '' }
-}
-function setStorageText(key: string, value: string): void {
-  try { wx.setStorageSync(key, value) } catch { /* 存不了就下次再换一个 fileID */ }
-}
-function canvasFontCloudPath(): string {
-  let owner = storageText(CANVAS_FONT_OWNER_KEY)
-  if (!owner) {
-    owner = Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
-    setStorageText(CANVAS_FONT_OWNER_KEY, owner)
-  }
-  return 'share-card/fonts/' + owner + '/jupin-serif-v1.ttf'
-}
-
-interface CloudFontApi {
-  uploadFile?: (opts: Record<string, unknown>) => unknown
-  getTempFileURL?: (opts: { fileList: string[] }) => Promise<{ fileList?: { tempFileURL?: string }[] }>
-}
-
-let canvasFontHttpsReady: Promise<string | null> | null = null
-/** 拿到可给 loadFontFace 的 https 字体地址（云端 TTF） */
+/** 稳定的共享字体 URL（tools/deploy-cloud.mjs 上传后写入 .env → build define → config）。 */
 export function ensureCanvasFontHttpsSource(): Promise<string | null> {
-  if (canvasFontHttpsReady) return canvasFontHttpsReady
-  const ready = (async (): Promise<string | null> => {
-    const cloud = (wx as unknown as { cloud?: CloudFontApi }).cloud
-    if (!cloud || typeof cloud.uploadFile !== 'function' || typeof cloud.getTempFileURL !== 'function') return null
-    const filePath = await ensureCanvasFontFile()
-    if (!filePath) return null
-    /** 优先用全体用户共用的一份字体；只有还没共享上传的环境才走“本地首传”（临时兜底） */
-    let fileID = SHARE_FONT_FILE_ID || ''
-    if (!fileID) fileID = storageText(CANVAS_FONT_CLOUD_FILE_ID_KEY)
-    if (!fileID) {
-      fileID = await new Promise<string>((resolve) => {
-        try {
-          cloud.uploadFile!({
-            cloudPath: canvasFontCloudPath(),
-            filePath,
-            success: (res: { fileID?: string }) => resolve(String(res?.fileID ?? '')),
-            fail: (err: unknown) => {
-              console.warn('[share] JupinSerif 字体上传云存储失败', err)
-              resolve('')
-            },
-          })
-        } catch (err) {
-          console.warn('[share] JupinSerif 字体上传云存储抛错', err)
-          resolve('')
-        }
-      })
-      if (fileID) setStorageText(CANVAS_FONT_CLOUD_FILE_ID_KEY, fileID)
-    }
-    if (!fileID) return null
-    try {
-      const res = await cloud.getTempFileURL!({ fileList: [fileID] })
-      const url = String(res?.fileList?.[0]?.tempFileURL ?? '')
-      if (!/^https:\/\//.test(url)) {
-        console.warn('[share] JupinSerif 云端字体临时地址不是 https', url)
-        return null
-      }
-      console.info('[share] JupinSerif HTTPS 字体源 =', url)
-      return url
-    } catch (err) {
-      console.warn('[share] JupinSerif 云端字体临时地址失败', err)
-      return null
-    }
-  })()
-  canvasFontHttpsReady = ready
-  void ready.then((url) => {
-    if (!url && canvasFontHttpsReady === ready) canvasFontHttpsReady = null
-  })
-  return ready
+  const url = SHARE_FONT_URL
+  return Promise.resolve(/^https:\/\//.test(url) ? url : null)
 }
 
 /**
  * 画布字体：`fonts.wxss` 的 JupinSerif 只作用于 WXSS；Canvas 2D 必须再用 `wx.loadFontFace` 注册。
- * 字体源：优先云存储 https URL（Data URL + scopes native 真机 loaded 但 Canvas 不命中）；取不到才退回 Data URL。
+ * 字体源：环境初始化上传到对象存储 CdnDomain 的稳定 https URL（Data URL 真机 loaded 但不命中）；缺 URL 才退回 Data URL。
  * 成功一次后缓存，后续分享 / 每次绘制都不再 load；只有失败 / 超时才在下次分享重试。
  * 失败 / 超时继续画（退回系统 serif），不阻塞分享。
  *

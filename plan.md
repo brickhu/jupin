@@ -27,6 +27,17 @@
 
 ## 在做
 
+- [ ] **B261** **共享字体改用稳定的 CdnDomain 静态 URL（替代 fileID + getTempFileURL）**（2026-12-17 用户）
+  · 用户：「最好找一个可以共享稳定的静态资源环境」。
+  · 已验证 dev 对象存储自带 `Storages[0].CdnDomain = 6465-dev-…tcb.qcloud.la`：
+    `https://<cdnDomain>/share-card/fonts/jupin-serif-v1.ttf` 直接 200 / application/x-font-ttf / 32964B，
+    sha256 与包内 TTF 一致；同一域名是环境级稳定入口（不走临时签名 URL）。
+  · deploy 初始化：上传后写 `MP_SHARE_FONT_URL_DEV/PROD = https://<CdnDomain>/<key>` 到根 .env；
+    build define `__MP_SHARE_FONT_URL_DEV/PROD__` → config `SHARE_FONT_URL` → loadFontFace 的 source。
+  · 删除客户端所有 wx.cloud.uploadFile / getTempFileURL / fileID / 本地 owner 上传兜底代码 —— 共享一份字体的 URL，
+    客户端只 fetch 静态 URL；不再每个用户上传、不再每次会话换临时 URL。
+  · 做完的标志：fonts 测试断言 source = define 注入的 CDN URL，EXPORT 不含 getTempFileURL/uploadFile；typecheck/test/build 通过。
+
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
