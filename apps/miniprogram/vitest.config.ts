@@ -21,5 +21,7 @@ export default defineConfig({
     __MP_PROD_ENV_ID__: JSON.stringify('prod-test'),
     __MP_CLOUD_SERVICE__: JSON.stringify('jupin'),
     __MP_BUILD_TIME__: JSON.stringify('2026-01-01T00:00:00.000Z'),
+    __MP_SHARE_FONT_FILE_ID_DEV__: JSON.stringify(''),
+    __MP_SHARE_FONT_FILE_ID_PROD__: JSON.stringify(''),
   },
 })

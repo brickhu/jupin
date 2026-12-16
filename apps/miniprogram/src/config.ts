@@ -36,6 +36,8 @@ declare const __MP_DEV_ENV_ID__: string
 declare const __MP_PROD_ENV_ID__: string
 declare const __MP_CLOUD_SERVICE__: string
 declare const __MP_BUILD_TIME__: string
+declare const __MP_SHARE_FONT_FILE_ID_DEV__: string
+declare const __MP_SHARE_FONT_FILE_ID_PROD__: string
 
 export type EnvName = 'local' | 'dev' | 'prod'
 
@@ -181,6 +183,10 @@ const active = ENVS[ENV]
 export const TRANSPORT = active.transport
 export const BASE_URL = active.httpUrl
 export const CLOUD_ENV_ID = active.cloudEnvId
+
+/** ⭐ 分享卡画布共享字体的 fileID（tools/deploy-cloud.mjs 上传后自动写入 .env，再由 build define 注入） */
+export const SHARE_FONT_FILE_ID =
+  ENV === 'prod' ? __MP_SHARE_FONT_FILE_ID_PROD__ : __MP_SHARE_FONT_FILE_ID_DEV__
 
 
 // ----------------------------------------------------------------

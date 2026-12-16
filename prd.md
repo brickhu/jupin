@@ -931,7 +931,9 @@
     Canvas 2D 用 `wx.loadFontFace({ family:'JupinSerifCanvas', source, scopes:['webview','native'],
     desc:{style:'normal',weight:'400'} })` 在**页面上下文**的首次导出时加载（不要 App.onLaunch 预热、不设 global），
     成功一次缓存；失败 / 超时才下次重试。⚠️ `source` 用**云存储 HTTPS URL**（Data URL + native 真机 loaded 但不命中）：
-    **全体用户共用同一份已上传的 TTF**（dev 的共享 fileID 已在 `SHARED_CANVAS_FONT_FILE_IDS` 按 CLOUD_ENV_ID 固定），
+    **全体用户共用同一份已上传的 TTF**（环境初始化时 `tools/deploy-cloud.mjs` 上传到云存储
+    `share-card/fonts/jupin-serif-v1.ttf`，把 fileID 写进根 `.env` 的 `MP_SHARE_FONT_FILE_ID_DEV/PROD`，
+    再由 build define → `config.SHARE_FONT_FILE_ID` 烘进客户端），
     客户端只做 `wx.cloud.getTempFileURL`（https 地址会话缓存）→ loadFontFace；
     没配置共享 fileID 的环境才临时走「写 USER_DATA → wx.cloud.uploadFile」的本地兜底（不能每个用户都传）。
     云不可用才退回 Data URL。

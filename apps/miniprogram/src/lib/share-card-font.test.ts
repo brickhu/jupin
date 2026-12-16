@@ -7,6 +7,8 @@ const FONTS = read('../fonts.wxss')
 const BUILD = read('../../build.mjs')
 const CANVAS = read('./share-card-canvas.ts')
 const EXPORT = read('./share-card-export.ts')
+const CFG = read('../config.ts')
+const DEPLOY = read('../../../../tools/deploy-cloud.mjs')
 const CANVAS_EXPORT = read('./canvas-card-export.ts')
 const BEST = read('./share-best.ts')
 const BEST_TS = read('../pages/personal-best/index.ts')
@@ -183,9 +185,12 @@ describe('HTTPS 云字体源（wx.cloud 上传 TTF → getTempFileURL → loadFo
 })
 
 describe('字体共享一份（不是每个用户上传一次）', () => {
-  it('⭐ 先按环境取已上传的共享 fileID，再只换临时 https URL', () => {
-    expect(EXPORT).toContain("'dev-d9gwooc6u41c18bd0':")
-    expect(EXPORT).toContain('share-card/fonts/jupin-serif-v1.ttf')
-    expect(EXPORT).toContain('SHARED_CANVAS_FONT_FILE_IDS[CLOUD_ENV_ID]')
+  it('⭐ 共享字体 fileID 来自环境初始化写 .env → build define → config → share-card-export', () => {
+    expect(DEPLOY).toContain('ensureSharedCanvasFont')
+    expect(DEPLOY).toContain('MP_SHARE_FONT_FILE_ID_DEV')
+    expect(DEPLOY).toContain('share-card/fonts/jupin-serif-v1.ttf')
+    expect(BUILD).toContain('__MP_SHARE_FONT_FILE_ID_DEV__')
+    expect(CFG).toContain('SHARE_FONT_FILE_ID')
+    expect(EXPORT).toContain('SHARE_FONT_FILE_ID')
   })
 })

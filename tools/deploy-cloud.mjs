@@ -23,6 +23,7 @@
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import fs, { mkdirSync, rmSync } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { resolve, dirname } from 'node:path'
@@ -65,6 +66,36 @@ async function resolveStorageConfig(envId) {
     console.warn('⚠️ 读取对象存储配置失败：' + (err.Message ?? err.message ?? err))
     return null
   }
+}
+
+/**
+ * ⭐ 分享卡画布字体：**环境初始化时上传一份共享 TTF**（不是每个用户上传）。
+ *    - 源：apps/miniprogram/src/fonts.wxss 里的 base64（和包内 UI 字体同一份）
+ *    - 目标：对象存储 share-card/fonts/jupin-serif-v1.ttf
+ *    - 结果：把 cloud://<env>.<bucket>/<key> 写入根 .env 的
+ *      MP_SHARE_FONT_FILE_ID_DEV / _PROD，随后小程序构建用 define 烘进 config.ts。
+ *    ⚠️ 每次部署上传一次（32KB，幂等覆盖）；不用手动抄 fileID。
+ */
+async function ensureSharedCanvasFont(envId, bucket) {
+  const text = fs.readFileSync(path.join(ROOT, 'apps/miniprogram/src/fonts.wxss'), 'utf8')
+  const b64 = text.match(/data:font\/ttf;base64,([A-Za-z0-9+/=]+)/)?.[1] ?? ''
+  if (!b64) {
+    console.warn('⚠️ fonts.wxss 里没有 TTF base64，跳到共享字体上传失败（分享卡字体不会生效）')
+    return
+  }
+  const tmp = path.join(os.tmpdir(), 'jupin-serif-v1.ttf')
+  fs.writeFileSync(tmp, Buffer.from(b64, 'base64'))
+  try {
+    wxcloud(['storage:upload', tmp, '--remotePath', 'share-card/fonts/', '--envId', envId])
+  } catch (err) {
+    console.warn('⚠️ 分享卡共享字体上传失败（不影响部署，但分享卡字体可能不生效）：' + (err.message ?? err))
+    return
+  }
+  const key = `cloud://${envId}.${bucket}/share-card/fonts/jupin-serif-v1.ttf`
+  const envKey = target === 'prod' ? 'MP_SHARE_FONT_FILE_ID_PROD' : 'MP_SHARE_FONT_FILE_ID_DEV'
+  writeEnvVar(path.join(ROOT, '.env'), envKey, key)
+  process.env[envKey] = key
+  console.log(`· 分享卡共享字体已上传（${envKey} 已写入根 .env）`)
 }
 
 // ---- 参数 ----
@@ -609,6 +640,9 @@ if (storageCfg) {
 } else {
   console.warn('⚠️ 没能读到对象存储配置 —— 提交链路读音频会失败')
 }
+
+// ⭐ 环境初始化的一部分：共享字体只在这里上传一份，小程序端只换临时地址（不再每个用户上传）
+if (storageCfg) await ensureSharedCanvasFont(envId, storageCfg.bucket)
 
 const missing = ['MYSQL_ADDRESS', 'MYSQL_USERNAME', 'MYSQL_PASSWORD'].filter((k) => !params[k])
 if (missing.length) {
