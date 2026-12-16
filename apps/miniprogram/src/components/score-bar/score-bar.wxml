@@ -1,7 +1,7 @@
 <view class="flex items-center gap-[18rpx]">
   <text class="w-[72rpx] flex-none text-[26rpx] leading-[32rpx] text-page-on/50">{{label}}</text>
-  <view class="h-[16rpx] min-w-0 flex-1 rounded-full overflow-hidden" style="background:{{track}}">
-    <view class="h-full rounded-full" style="width:{{width}}%;background:{{color}};transition:width 760ms cubic-bezier(0.22,1,0.36,1) {{delay}}ms"></view>
+  <view class="h-[16rpx] min-w-0 flex-1 overflow-hidden" style="background:{{track}}">
+    <view class="h-full" style="width:{{width}}%;background:{{color}};transition:width 760ms cubic-bezier(0.22,1,0.36,1) {{delay}}ms"></view>
   </view>
   <text class="w-[86rpx] flex-none text-right text-[26rpx] leading-[32rpx] tabular-nums">{{value}}</text>
 </view>

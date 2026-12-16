@@ -2,7 +2,7 @@
  * ⭐ 句子渲染器（player / 最佳战绩共用）。
  *
  * parts    = [{ lead, word, trail, syllables? }]（标点在词两侧，下标与词一一对应）
- * variants = ['normal' | 'red' | 'yellow' | 'green']（逐词评分色；缺省 normal）
+ * variants = ['normal' | 'red' | 'yellow' | 'green']（逐词评分色；缺省 plain 不画线）
  * links    = 与 parts 对齐的连读标记（真值 = 画一条弧）
  * recording= true 时文字走音节下划线（underline）
  * activeWord / popWord = 阅读推进态：未读 50% / 刚到 1.05 倍

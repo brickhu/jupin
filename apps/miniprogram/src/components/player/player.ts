@@ -482,6 +482,8 @@ Component({
     checkBtnText: '',
     /** confirm 态：👍 点评行（空 = 整行不渲染） */
     checkTipText: '',
+    /** 这一把是这句的第几次挑战（0 = 老数据没有） */
+    checkAttemptNo: 0,
     /** confirm 态：展开的提交信息 */
     checkInfoRows: [] as { label: string; value: string }[],
     /** confirm 态：确认请求在飞（按钮转圈 / 防连点） */
@@ -1066,6 +1068,7 @@ Component({
             checkFirstEver: check.firstEver,
             checkBtnText: check.btnText,
             checkTipText: check.tipText,
+            checkAttemptNo: check.attemptNo ?? 0,
             checkInfoRows: check.infoRows,
             voiceSrc: '',
             voiceDurMs: check.durationMs,
@@ -1394,6 +1397,7 @@ Component({
           checkBtnText: '',
           checkTipText: '',
           checkInfoRows: [],
+          checkAttemptNo: 0,
           checkBusy: false,
         })
       }

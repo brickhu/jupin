@@ -1446,6 +1446,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       isUpdate: cmp.isUpdate,
       firstEver: cmp.firstEver,
       btnText: cmp.btnText,
+      attemptNo: typeof r.attempts === 'number' ? r.attempts : 0,
       tipText: checkTipOf({ rank: r.rank, participantCount: r.participantCount, words: r.words }),
       infoRows: checkInfoRowsOf({
         createdAt: r.createdAt,

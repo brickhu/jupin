@@ -102,6 +102,8 @@ export interface PlayItemCheck {
   firstEver: boolean
   /** 大按钮文案（点它就是确认） */
   btnText: string
+  /** 这一把是这句的第几次挑战（从 1 开始；0/缺失 = 不显示） */
+  attemptNo?: number
   /** 👍 点评行（空 = 整行不渲染） */
   tipText: string
   /** 展开的提交信息（提交时间 / 引擎 / 第几次 / 时长） */

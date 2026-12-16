@@ -13,7 +13,7 @@
       index="{{index}}"
      
       syllables="{{item.syllables}}"
-      variant="{{recording ? 'underline' : (variants[index] || 'normal')}}"
+      variant="{{recording ? 'underline' : (variants[index] || 'plain')}}"
       dim="{{activeWord >= 0 && index > activeWord}}"
       bind:tap="onItemTap"
       bind:longpress="onItemLong" />

@@ -3,8 +3,8 @@
   ⚠️ 数字是 0–9 的竖轨；只靠 inline style 改 translateY、CSS transition 滚动。
      不要换回“直接 setData 文本”——那样没有滚动过程。
 -->
-<view class="flex items-end gap-[24rpx]">
-  <view class="min-w-0 flex-1 flex flex-col gap-[20rpx]">
+<view class="flex items-end justify-between gap-[24rpx]">
+  <view class="min-w-0 flex-none flex flex-col gap-[20rpx]" style="width:50%;max-width:160px">
     <score-bar
       wx:for="{{rows}}"
       wx:key="key"
@@ -17,24 +17,24 @@
     />
   </view>
 
-  <view class="flex flex-none items-start font-jupin text-[112rpx] leading-[1em] tabular-nums">
-    <view wx:if="{{showHundred}}" class="inline-block w-[58rpx] h-[1em] overflow-hidden leading-[1em]">
+  <view class="flex flex-none items-start font-jupin text-[72px] leading-[1em] tabular-nums">
+    <view wx:if="{{showHundred}}" class="inline-block w-[44px] h-[1em] overflow-hidden leading-[1em]">
       <view class="flex flex-col leading-[1em] will-change-transform" style="transform:translateY(-{{digitHundred}}em);transition:transform 900ms cubic-bezier(0.22,1,0.36,1) 90ms">
         <text wx:for="{{rollDigits}}" wx:key="*this" class="block h-[1em] leading-[1em] text-center">{{item}}</text>
       </view>
     </view>
-    <view class="inline-block w-[58rpx] h-[1em] overflow-hidden leading-[1em]">
+    <view class="inline-block w-[44px] h-[1em] overflow-hidden leading-[1em]">
       <view class="flex flex-col leading-[1em] will-change-transform" style="transform:translateY(-{{digitTens}}em);transition:transform 900ms cubic-bezier(0.22,1,0.36,1) 90ms">
         <text wx:for="{{rollDigits}}" wx:key="*this" class="block h-[1em] leading-[1em] text-center">{{item}}</text>
       </view>
     </view>
-    <view class="inline-block w-[58rpx] h-[1em] overflow-hidden leading-[1em]">
+    <view class="inline-block w-[44px] h-[1em] overflow-hidden leading-[1em]">
       <view class="flex flex-col leading-[1em] will-change-transform" style="transform:translateY(-{{digitOnes}}em);transition:transform 900ms cubic-bezier(0.22,1,0.36,1) 90ms">
         <text wx:for="{{rollDigits}}" wx:key="*this" class="block h-[1em] leading-[1em] text-center">{{item}}</text>
       </view>
     </view>
-    <text class="block h-[1em] leading-[1em] px-[2rpx] text-[52rpx]">.</text>
-    <view class="inline-block w-[40rpx] h-[1em] overflow-hidden text-[56rpx] leading-[1em]">
+    <text class="block w-[10px] h-[1em] leading-[1em] text-[24px] text-center">.</text>
+    <view class="inline-block w-[18px] h-[1em] overflow-hidden text-[24px] leading-[1em]">
       <view class="flex flex-col leading-[1em] will-change-transform" style="transform:translateY(-{{digitTenths}}em);transition:transform 900ms cubic-bezier(0.22,1,0.36,1) 90ms">
         <text wx:for="{{rollDigits}}" wx:key="*this" class="block h-[1em] leading-[1em] text-center">{{item}}</text>
       </view>

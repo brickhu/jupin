@@ -17,7 +17,7 @@ const BEST_WXML = read('../pages/personal-best/index.wxml')
 
 /**
  * ⭐ 句子组件（sentence / sentence-item）—— 两处共用，守门三件事：
- *    · atom 支持 text/punct/link + normal/underline/red/yellow/green
+ *    · atom 支持 text/punct/link + plain/normal/underline/red/yellow/green
  *    · 两层都是 virtualHost（否则宿主节点会把 flex 排版/基线撑歪）
  *    · player 与最佳战绩走同一份 variant 映射，不再各自写红黄绿
  */
@@ -27,7 +27,9 @@ describe('sentence-item', () => {
     expect(ITEM_WXML).toContain('{{text}}')
   })
 
-  it('⭐ 支持 normal / underline / red / yellow / green 五种 variant', () => {
+  it('⭐ 支持 plain / normal / underline / red / yellow / green', () => {
+    expect(ITEM_WXML).toContain("variant === 'normal'")
+    expect(ITEM_WXML).toContain('border-b-current')
     expect(ITEM_WXML).toContain("variant === 'underline'")
     expect(ITEM_WXML).toContain("variant === 'red'")
     expect(ITEM_WXML).toContain("variant === 'yellow'")
@@ -113,8 +115,9 @@ describe('两处调用', () => {
     expect(wordVariantOf('text-score-high')).toBe('green')
     expect(wordVariantOf('text-score-low')).toBe('yellow')
     expect(wordVariantOf('text-score-bad')).toBe('red')
-    expect(wordVariantOf('')).toBe('normal')
-    expect(wordVariantOf('text-primary')).toBe('normal')
+    expect(wordVariantOf('')).toBe('plain')
+    expect(wordVariantOf('text-primary')).toBe('plain')
+    expect(wordVariantOf('text-score-normal')).toBe('normal')
     /** 旧语义类仍兼容（老数据 / 外部调用） */
     expect(wordVariantOf('text-success')).toBe('green')
     expect(wordVariantOf('text-warning')).toBe('yellow')

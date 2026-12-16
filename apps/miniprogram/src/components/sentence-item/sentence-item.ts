@@ -2,8 +2,10 @@
  * ⭐ 句子原子：文字 / 标点 / 连读弧。
  *
  * type    text | punct | link
- * variant normal | underline | red | yellow | green
+ * variant plain | normal | underline | red | yellow | green
+ *   · normal = 60–84 的正常分：page-on 点状下划线
  *   · red / yellow / green = 逐词评分色（映射到 theme.colors.score 的 bad/low/high 的点状下划线）
+ *   · plain = 未评分：不画下划线
  *   · underline = 录音态音节线
  * dim        = 阅读推进的瞬时态（还没读到）
  *
@@ -17,7 +19,7 @@ Component({
     type: { type: String, value: 'text' },
     /** link 是否显示；false 也保留 DOM，只做透明度过渡 */
     show: { type: Boolean, value: false },
-    variant: { type: String, value: 'normal' },
+    variant: { type: String, value: 'plain' },
     text: { type: String, value: '' },
     syllables: { type: Array, value: [] as { pre: string; lead: string; rest: string }[] },
     index: { type: Number, value: 0 },

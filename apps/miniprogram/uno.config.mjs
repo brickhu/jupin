@@ -295,7 +295,8 @@ export default {
         '@keyframes np-glow-breathe{0%,100%{opacity:.28}50%{opacity:1}}' +
         '@keyframes rc-dot-breath{0%,100%{opacity:.55;transform:scale(.86)}50%{opacity:1;transform:scale(1)}}' +
         '@keyframes sl-scan{0%{-webkit-mask-position:100% 0}100%{-webkit-mask-position:0% 0}}' +
-        '@keyframes sl-words-breathe{from{opacity:1}to{opacity:.5}}',
+        '@keyframes sl-words-breathe{from{opacity:1}to{opacity:.5}}' +
+        '@keyframes dock-ai-breathe{0%,100%{color:var(--colors-accent);opacity:1;transform:scale(1)}50%{color:var(--colors-page-on);opacity:.55;transform:scale(.88)}}',
     },
   ],
 
@@ -321,6 +322,7 @@ export default {
     [/^animate-rc-dot$/, () => ({ animation: 'rc-dot-breath 1.2s ease-in-out infinite' })],
     [/^animate-sl-scan$/, () => ({ animation: 'sl-scan 1.6s linear infinite' })],
     [/^animate-sl-words-breathe$/, () => ({ animation: 'sl-words-breathe 1.1s ease-in-out infinite alternate' })],
+    [/^animate-dock-ai-breathe$/, () => ({ animation: 'dock-ai-breathe 1.6s ease-in-out infinite' })],
     // 数字等宽：分数/时长要用，preset 没带这一条
     [/^tabular-nums$/, () => ({ 'font-variant-numeric': 'tabular-nums' })],
     // 句库衬线字体（首页句子 / 扫码回流弹层）

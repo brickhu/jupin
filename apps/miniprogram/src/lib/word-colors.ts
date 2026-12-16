@@ -34,12 +34,16 @@ export interface ColoredWord {
  * ⭐ 把 `renderWordColors` 产出的 class 翻成 sentence-item 的 variant。
  * ⚠️ 两处（player confirm / 最佳战绩）共用这一个映射，避免颜色语义漂移。
  */
-export function wordVariantOf(cls: string): 'normal' | 'red' | 'yellow' | 'green' {
+export function wordVariantOf(cls: string): 'plain' | 'normal' | 'red' | 'yellow' | 'green' {
+  // 评分正常（60–84）= normal：要画 page-on 点状下划线
+  if (cls === 'text-score-normal') return 'normal'
+  // 没有评分 / 对不上 / 旧数据 = plain：不画下划线（不能冒充“正常得分”）
+  if (!cls) return 'plain'
   // score token（新）与旧语义类都认：老数据 / 外部可能还传 success/warning/error
   if (cls === 'text-score-high' || cls === 'text-success') return 'green'
   if (cls === 'text-score-low' || cls === 'text-warning') return 'yellow'
   if (cls === 'text-score-bad' || cls === 'text-error') return 'red'
-  return 'normal'
+  return 'plain'
 }
 
 export function renderWordColors(
@@ -51,7 +55,7 @@ export function renderWordColors(
   return plain.map((t, i) => {
     const at = align[i]
     const w = at === null || at === undefined ? undefined : scored[at]
-    // ⚠️ 对不上（插入 / 漏读，或老成绩没有逐词）→ 不上色，继承 currentColor，不猜
+    // ⚠️ 对不上（插入 / 漏读，或老成绩没有逐词）→ 不上色，不猜
     // ⚠️ 正常词也继承 currentColor（不是固定墨色）：卡片换成主题底之后，
     //    固定墨色在深色主题上会看不见 —— 颜色一律跟着 currentColor 走。
     const lvl = w ? scoreLevelOf(w.score) : ''
@@ -61,7 +65,9 @@ export function renderWordColors(
      * ok 不上色，继承 currentColor（就是 score.normal 的 page-on）。
      * ⚠️ 红不是“分数低一点”，而是“基本没读对”；黄才是“部分音错”。
      */
-    if (!lvl || lvl === 'normal') return { i, text: t, cls: '' }
+    if (!lvl) return { i, text: t, cls: '' }
+    // 60–84（normal）也有下划线：用 page-on 的 currentColor，不是绿/黄/红
+    if (lvl === 'normal') return { i, text: t, cls: 'text-score-normal' }
     if (lvl === 'high') return { i, text: t, cls: 'text-score-high' }
     if (lvl === 'low') return { i, text: t, cls: 'text-score-low' }
     return { i, text: t, cls: 'text-score-bad' }
