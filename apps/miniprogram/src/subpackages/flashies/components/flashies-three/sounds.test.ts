@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SCENE_ENTER_SOUNDS, createSceneSoundTimeline, sceneEnterSounds } from './sounds'
+import { HIDE_SOUND_SRC, SCENE_ENTER_SOUNDS, createSceneSoundTimeline, sceneEnterSounds } from './sounds'
 
 /**
  * 场景音效归 scene 的入场动画时钟：cookie 220ms / trophy 0ms / flame 0ms；每 cue 只响一次。
@@ -70,5 +70,25 @@ describe('flashies-three 场景音效', () => {
     expect(tl.debug().fired).toEqual([true])
     tl.tick(3100)
     expect(tl.debug().fired).toEqual([true])
+  })
+})
+
+
+describe('flashies-three 统一离场「收起」音', () => {
+  it('任何 scene 真正离场都只播一次 whoosh；未响的入场 cue 不再补响', () => {
+    const played: string[] = []
+    const tl = createSceneSoundTimeline((src) => played.push(src))
+    tl.begin('cookie', 1000)
+    expect(played).toEqual([])
+    tl.leave()
+    expect(played).toEqual([HIDE_SOUND_SRC])
+    tl.leave() // 重复 hide 不重复响
+    tl.tick(1220)
+    expect(played).toEqual([HIDE_SOUND_SRC])
+    tl.reset()
+    tl.begin('trophy', 2000)
+    expect(played).toEqual([HIDE_SOUND_SRC, '/assets/trophy.wav'])
+    tl.leave()
+    expect(played).toEqual([HIDE_SOUND_SRC, '/assets/trophy.wav', HIDE_SOUND_SRC])
   })
 })

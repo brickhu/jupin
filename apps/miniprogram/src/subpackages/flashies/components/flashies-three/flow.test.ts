@@ -347,7 +347,7 @@ describe('flashies-three 命令式流程（组件实例 + 假时钟）', () => {
     const renders = stages[0]!.renderCalls
     advance(300)
     expect(stages[0]!.renderCalls).toBe(renders)
-    expect(played).toEqual(['/assets/cookie-land.wav']) // 离场不再响 / 不重复
+    expect(played).toEqual(['/assets/cookie-land.wav', '/assets/whoosh.wav']) // 离场统一播一次收紧音 / 不重复
   })
 
   it('A → B translate：await 父级命令 → transit → B 的 hold；cursor 原样换成 B，clicked 各自 actionKey', () => {
@@ -407,7 +407,7 @@ describe('flashies-three 命令式流程（组件实例 + 假时钟）', () => {
     advance(500)
     expect(named(events, 'done')).toHaveLength(1)
     expect(inst.debugState().open).toBe(false)
-    expect(played).toEqual(['/assets/cookie-land.wav', '/assets/trophy.wav']) // match/trophy 没重播
+    expect(played).toEqual(['/assets/cookie-land.wav', '/assets/trophy.wav', '/assets/whoosh.wav']) // 入场音没重播；最后一次 hide 播统一收起音
   })
 
   it('多 actions：按各自命中区触发对应 actionKey；busy 时全部锁住', () => {

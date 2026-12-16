@@ -644,7 +644,8 @@ Component({
         const startAt = this._stage ? this._stage.hide() : at
         this._phaseStart = startAt > 0 ? startAt : at
       } catch (e) { /* ignore */ }
-      try { this._sound.reset() } catch (e) { /* ignore */ }
+      // 统一「收起」音：所有 scene 共用，只在真正 enter leave（离场运镜开始）时响一次
+      try { this._sound.leave() } catch (e) { /* ignore */ }
       return true
     },
 

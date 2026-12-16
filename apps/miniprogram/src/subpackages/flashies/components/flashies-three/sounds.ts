@@ -10,6 +10,7 @@
  *   · show(view)：舞台挂载完成、enter 运镜开始（stage.show 的 start 时间）；
  *   · translate(view)：transit 运镜开始（stage.translate 的 start 时间）。
  * 每个 cue 在一个 scene 入场周期内只响一次；离开 / 重新 show / dispose 都重置。
+ * 离场：不论哪个 scene，都统一播一次 /assets/whoosh.wav（下降扫频「收起」音，沿用现有已调音量的 whoosh）。
  *
  * 本模块纯逻辑（不直接 import wx / 音频单例）：`begin` 与 `tick` 用调用方传入的毫秒时钟，
  * 播放函数由 index.ts 注入（那里用 lib/audio/play 的全局单例 playSound），方便单测。
@@ -27,6 +28,9 @@ export const SCENE_ENTER_SOUNDS: Record<string, readonly SceneSoundCue[]> = {
   trophy: [{ at: 0, src: '/assets/trophy.wav' }],
   flame: [{ at: 0, src: '/assets/match.wav' }],
 }
+
+/** 统一离场（收起）音效：scene 无关，只在真正进入 leave 时响一次 */
+export const HIDE_SOUND_SRC = '/assets/whoosh.wav'
 
 /** 取某 scene 的入场音效 cue（未知 scene 回落 cookie）；返回副本，调用方乱改不影响表 */
 export function sceneEnterSounds(scene: string): SceneSoundCue[] {
@@ -46,7 +50,9 @@ export interface SceneSoundTimeline {
   begin(scene: string, nowMs: number): void
   /** 每帧调用：按入场时钟触发尚未响的 cue（每 cue 仅一次） */
   tick(nowMs: number): void
-  /** 离场 / 销毁：停掉未触发的 cue */
+  /** 开始离场：停掉入场 cue 并统一播一次「收起」音（同一轮只响一次） */
+  leave(): void
+  /** 离场 / 销毁：停掉未触发的 cue、清空状态 */
   reset(): void
   /** 只读状态（单测 / 自动化核对用） */
   debug(): SceneSoundState
@@ -61,6 +67,7 @@ export function createSceneSoundTimeline(play: (src: string) => void): SceneSoun
   let start = 0
   let cues: SceneSoundCue[] = []
   let fired: boolean[] = []
+  let leaveFired = false
 
   const safePlay = (src: string) => {
     try {
@@ -77,6 +84,7 @@ export function createSceneSoundTimeline(play: (src: string) => void): SceneSoun
       fired = cues.map(() => false)
       start = Number.isFinite(nowMs) ? nowMs : 0
       active = true
+      leaveFired = false
       for (let i = 0; i < cues.length; i++) {
         const cue = cues[i]
         if (cue && cue.at <= 0) {
@@ -97,12 +105,20 @@ export function createSceneSoundTimeline(play: (src: string) => void): SceneSoun
         }
       }
     },
+    leave() {
+      // 离场后入场 cue 没响的都不再响；统一收起音一轮只响一次（hide 可能被重复调用）
+      if (leaveFired) return
+      leaveFired = true
+      active = false
+      safePlay(HIDE_SOUND_SRC)
+    },
     reset() {
       active = false
       scene = ''
       start = 0
       cues = []
       fired = []
+      leaveFired = false
     },
     debug() {
       return { active, scene, start, fired: fired.slice() }
