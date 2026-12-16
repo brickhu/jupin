@@ -54,7 +54,7 @@ describe('sentence-item', () => {
     }
     /**
      * ⚠️ 旧写法把 border-bottom + leading-none 加在词块上 ⇒ 带 trail 标点的词块
-     * （标点仍是 1.34 行高）与同排其他词基线错开（截图 possible / simpler 下沉，B227）。
+     * （标点仍继承句子行高）与同排其他词基线错开（截图 possible / simpler 下沉，B227）。
      */
     expect(ITEM_WXML).not.toContain('leading-none')
     expect(ITEM_WXML).not.toContain('border-b-score-')
@@ -154,6 +154,12 @@ describe('两处调用', () => {
     expect(PLAYER_WXML).toContain('<sentence')
     expect(PLAYER_WXML).not.toContain('data-wi=')
     expect(PLAYER_TS).toContain('wordVariantOf')
+  })
+
+  it('⭐ 播放/确认页词块行高 1.3（sentence 默认值同步；最佳战绩仍固定 64rpx）', () => {
+    expect(PLAYER_WXML).toContain('lineHeight="1.3"')
+    expect(SENTENCE_TS).toContain("lineHeight: { type: String, value: '1.3' }")
+    expect(BEST_WXML).toContain('lineHeight="64rpx"')
   })
 
   it('⭐ 连读弧只在录音态出现（浏览态不能画 links）', () => {

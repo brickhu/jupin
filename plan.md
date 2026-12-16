@@ -27,6 +27,11 @@
 
 ## 在做
 
+- [ ] **B234** **播放/确认页词块行高 1.34 → 1.3 试一下**（2026-12-16 用户）
+  · 用户：「改成1.3 试试」
+  · player 传给 `<sentence>` 的 `lineHeight` 与 sentence 的默认值都改 1.3；最佳战绩页仍用固定 64rpx，不动。
+  · 做完的标志：player 行高 1.3（字号仍 40–64rpx 自适应）；已有布局 / 背景 / padding 不变；构建 + 测试通过。
+
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。

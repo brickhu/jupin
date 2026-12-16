@@ -27,7 +27,7 @@ Component({
     activeWord: { type: Number, value: -1 },
     popWord: { type: Number, value: -1 },
     fontRpx: { type: Number, value: 32 },
-    lineHeight: { type: String, value: '1.34' },
+    lineHeight: { type: String, value: '1.3' },
   },
 
   methods: {
