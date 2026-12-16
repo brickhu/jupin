@@ -69,8 +69,20 @@ const ASSESSMENT_COLOR: Record<string, string> = {
 /** 英文文案区顶部 = 头像底部 + 48px */
 const SENTENCE_TOP = HEADER_TOP + AVATAR_SIZE + 48
 const FONT_FAMILY = '"Noto Sans", "PingFang SC", "Helvetica Neue", Arial, sans-serif'
-/** 英文原文用衬线：与 UI 的 font-jupin 同一字体栈（JupinSerif → Georgia → Times → Songti SC → serif） */
-const SERIF_FONT_FAMILY = '"JupinSerif", Georgia, "Times New Roman", "Songti SC", serif'
+/** Canvas 衬线回退栈：与 UI 的 font-jupin 一致（JupinSerif → Georgia → Times → Songti SC → serif） */
+const SERIF_FALLBACK_FAMILY = '"JupinSerif", Georgia, "Times New Roman", "Songti SC", serif'
+/**
+ * Canvas 2D 真机上 `ctx.font` 带 fallback 字体列表时可能直接忽略自定义字体；
+ * `wx.loadFontFace` 注册成功后只写单个 `JupinSerif`（社区实踩），失败才用回退栈。
+ */
+let canvasSerifFontFamily = SERIF_FALLBACK_FAMILY
+/** 字体加载成功后由 share-card-export 调；真机 Canvas 只认单一 family */
+export function setCanvasSerifFontLoaded(loaded: boolean): void {
+  canvasSerifFontFamily = loaded ? 'JupinSerif' : SERIF_FALLBACK_FAMILY
+}
+export function canvasSerifFontFamilyOf(): string {
+  return canvasSerifFontFamily
+}
 
 export interface ShareCanvasImage {
   width: number
@@ -444,7 +456,7 @@ export function drawShareCard(
   /** 给译文 / 底部留空间：原文最低不越过 760 */
   const sentenceLimit = H - 320
   for (const size of [48, 46, 44, 42, 40, 38, 36, 34, 32, 30, 28]) {
-    setFont(ctx, size, SERIF_FONT_FAMILY)
+    setFont(ctx, size, canvasSerifFontFamily)
     const next = wrapWordBlocks(ctx, model.tokens, sentenceMaxW)
     const lh = size + WORD_BOX_PAD_Y * 2 + WORD_BOX_GAP
     sentenceSize = size
@@ -453,7 +465,7 @@ export function drawShareCard(
     const used = next.length === 0 ? 0 : next.length * lh - WORD_BOX_GAP
     if (sentenceTop + used <= sentenceLimit) break
   }
-  setFont(ctx, sentenceSize, SERIF_FONT_FAMILY)
+  setFont(ctx, sentenceSize, canvasSerifFontFamily)
   ctx.textAlign = 'left'
   ctx.textBaseline = 'top'
   let lineY = sentenceTop
@@ -519,13 +531,13 @@ export function drawShareCard(
   ctx.textAlign = 'left'
   ctx.textBaseline = 'top'
   if (scoreInt) {
-    setFont(ctx, SCORE_INT_FONT, SERIF_FONT_FAMILY, SCORE_WEIGHT)
+    setFont(ctx, SCORE_INT_FONT, canvasSerifFontFamily, SCORE_WEIGHT)
     intW = ctx.measureText(scoreInt).width
     scoreW += intW
     ctx.fillText(scoreInt, PAD, scoreTop)
   }
   if (scoreDec) {
-    setFont(ctx, SCORE_DEC_FONT, SERIF_FONT_FAMILY, SCORE_WEIGHT)
+    setFont(ctx, SCORE_DEC_FONT, canvasSerifFontFamily, SCORE_WEIGHT)
     scoreW += ctx.measureText(scoreDec).width
     ctx.fillText(scoreDec, PAD + intW, scoreTop)
   }
@@ -614,7 +626,7 @@ export function drawQuoteCard(
   let lines: { token: ShareCardToken; width: number }[][] = []
   const limit = H - 360
   for (const s of [48, 46, 44, 42, 40, 38, 36, 34, 32, 30, 28]) {
-    setFont(ctx, s, SERIF_FONT_FAMILY)
+    setFont(ctx, s, canvasSerifFontFamily)
     const next = wrapTokens(ctx, tokens, maxW)
     size = s
     lh = Math.round(s * 1.3)
@@ -622,7 +634,7 @@ export function drawQuoteCard(
     if (sentenceTop + next.length * lh <= limit) break
   }
 
-  setFont(ctx, size, SERIF_FONT_FAMILY)
+  setFont(ctx, size, canvasSerifFontFamily)
   const space = ctx.measureText(' ').width
   ctx.fillStyle = model.fg
   ctx.textAlign = 'left'

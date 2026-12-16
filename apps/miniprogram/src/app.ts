@@ -13,6 +13,7 @@ import { pageColors } from './lib/page-theme'
 import { clearAllMeta } from './lib/item-cache'
 import { clearAudioCache } from './lib/audio/standard'
 import { loadTags } from './lib/tags-cache'
+import { ensureCanvasFont } from './lib/share-card-export'
 
 /**
  * 小程序入口。
@@ -161,6 +162,11 @@ App({
      *    于是来回怀疑代码。这一行把「构建时刻 + 打到哪儿」摆在控制台最前面。
      */
     console.log(`[app] 构建于 ${BUILD_TIME} · 环境 ${ENV} · ${TARGET}`)
+    /**
+     * 分享卡画布字体预热：wx.loadFontFace 与 WXSS 的 @font-face 是两条加载链，
+     * Canvas 2D 必须单独注册（scopes:['native']）。成功一次后全局缓存，不占分享时的等待。
+     */
+    void ensureCanvasFont()
     /**
      * ⭐ 缓存触发器：**每次新构建只清一次**。
      *    音频/timing 是在服务端重生成的，但端上无法靠 URL 判断内容变没变；

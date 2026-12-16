@@ -927,8 +927,10 @@
     （即 `theme.colors.assessment` 的 accent / fluency / accuracy 三个值；旧的 80×12 分值条和
     灰色竖线 / 三行底栏文案删掉）。
   - ⚠️ 画布字体：`fonts.wxss` 与 `__JUPIN_FONT_SOURCE__` 用 **WOFF**（不是 WOFF2，低版本 iOS 的
-    `wx.loadFontFace` 不兼容）；Canvas 2D 用 `wx.loadFontFace({ scopes:['native'] })`，成功一次后全局缓存
-    （后续绘制 / 分享不再重复 load；只有失败 / 超时才下次重试）。画布 serif 回退栈与 UI 的 `font-jupin` 一致。
+    `wx.loadFontFace` 不兼容）；Canvas 2D 用 `wx.loadFontFace({ scopes:['native'] })`，App.onLaunch 预热，
+    成功一次后全局缓存（后续绘制 / 分享不再重复 load；只有失败 / 超时才下次重试）。
+    ⚠️ 注册成功后画布 `ctx.font` **只写单个 `JupinSerif`**（真机 Canvas 带 fallback 列表会忽略自定义字体）；
+    失败才用与 UI `font-jupin` 一致的回退栈（JupinSerif → Georgia → Times → Songti SC → serif）。
   - ⚠️ 金句卡不跟改：仍 640×1160、#F1F1F1、封面 15% 叠底、二维码 128。
 - **两个选择的本质是两个 URL**：
   · 不带语音：`pages/index/index?participation=<参与 id>`

@@ -16,6 +16,7 @@ import {
   SHARE_CARD_W,
   drawShareCard,
   loadShareCanvasImage,
+  setCanvasSerifFontLoaded,
   type ShareCanvasNode,
 } from './share-card-canvas'
 import { exportOffscreenCard, unlink, writeBase64 } from './canvas-card-export'
@@ -79,6 +80,8 @@ export function ensureCanvasFont(): Promise<boolean> {
   fontReady = ready
   /** 成功才缓存；失败不把一次坏结果留成永久状态，下次分享会再试一次 */
   void ready.then((ok) => {
+    /** 真机 Canvas 2D 用单 family 才认（带 fallback 列表会忽略 JupinSerif）；失败才用 UI 同款回退栈 */
+    setCanvasSerifFontLoaded(ok)
     if (!ok && fontReady === ready) fontReady = null
   })
   return ready

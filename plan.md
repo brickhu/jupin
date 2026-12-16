@@ -27,6 +27,16 @@
 
 ## 在做
 
+- [ ] **B245** **Canvas 2D 真机字体仍不生效：ctx.font 只写单 family + App.onLaunch 预热**（2026-12-17 用户）
+  · 用户：「真机上依然没生效」。
+  · 查到的社区实踩：真机 Canvas 2D 的 `ctx.font` 带 `"JupinSerif", Georgia, ...` fallback 列表时可能直接忽略自定义字体
+    （UI 的 CSS `font-family` 可以带列表）；写单个 family 才能稳定命中。官方 docs 也确认 `scopes:['native']`。
+  · 修：`setCanvasSerifFontLoaded(loaded)`：成功后 `canvasSerifFontFamily = 'JupinSerif'`（单 family、无引号），
+    失败才用 UI 同款回退栈 `"JupinSerif", Georgia, "Times New Roman", "Songti SC", serif`；所有画布 serif 的 setFont 都用它。
+  · App.onLaunch 里 `void ensureCanvasFont()` 预热：等用户点分享时字体早已 load 成功；
+    成功缓存仍然只 load 一次；失败才在下次调用重试。
+  · 做完的标志：字体测试断言成功→单 family、失败→回退栈；app 启动预热；typecheck/test/build 通过。
+
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。

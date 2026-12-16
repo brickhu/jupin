@@ -26,8 +26,9 @@ describe('Canvas JupinSerif 真机字体加载', () => {
   })
 
   it('⭐ 画布字体栈与 UI font-jupin 一致（JupinSerif → Georgia → Times → Songti SC → serif）', () => {
-    expect(CANVAS).toContain('const SERIF_FONT_FAMILY = \'"JupinSerif", Georgia, "Times New Roman", "Songti SC", serif\'')
+    expect(CANVAS).toContain('const SERIF_FALLBACK_FAMILY = \'"JupinSerif", Georgia, "Times New Roman", "Songti SC", serif\'')
     expect(CANVAS).not.toContain('"Noto Serif"')
+    expect(CANVAS).toContain("canvasSerifFontFamily = loaded ? 'JupinSerif' : SERIF_FALLBACK_FAMILY")
   })
 
   it('⭐ ensureCanvasFont 成功一次后缓存，重复分享不重复 loadFontFace', async () => {
@@ -45,6 +46,9 @@ describe('Canvas JupinSerif 真机字体加载', () => {
     expect(b).toBe(true)
     expect(await mod.ensureCanvasFont()).toBe(true)
     expect(loads).toBe(1)
+    /** 成功后在真机 Canvas 里只写单个 family（带 fallback 列表会被忽略） */
+    const canvas = await import('./share-card-canvas')
+    expect(canvas.canvasSerifFontFamilyOf()).toBe('JupinSerif')
   })
 
   it('失败不缓存：下次分享重试；仍失败则照常返回 false（不阻塞绘制兜底）', async () => {
@@ -62,6 +66,9 @@ describe('Canvas JupinSerif 真机字体加载', () => {
     expect(await mod.ensureCanvasFont()).toBe(false)
     expect(loads).toBe(2)
     expect(warn).toHaveBeenCalled()
+    await import('./share-card-canvas').then((canvas) => {
+      expect(canvas.canvasSerifFontFamilyOf()).toContain('Georgia')
+    })
     warn.mockRestore()
   })
 
@@ -74,6 +81,6 @@ describe('Canvas JupinSerif 真机字体加载', () => {
 describe('字体加载代码不是每次绘制都调', () => {
   it('exportShareCard 只在导出入口 await ensureCanvasFont（绘制函数里没有 loadFontFace）', () => {
     expect((EXPORT.match(/await ensureCanvasFont\(\)/g) ?? []).length).toBe(1)
-    expect(CANVAS).not.toContain('loadFontFace')
+    expect(CANVAS).not.toContain('loadFontFace(')
   })
 })
