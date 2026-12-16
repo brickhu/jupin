@@ -50,6 +50,8 @@
 | [scoring-standard.md](research/scoring-standard.md) | 打分标准（校准后）：参照系与权重推导 | 现行依据：五维 / 总分口径的来源 |
 | [youdao-nativeness-probe.md](research/youdao-nativeness-probe.md) | **有道结果里有没有「母语感」？**（SpeechOcean762 400 条 + 人评 prosodic） | ⚠️ 有中等总体质量信号（ρ≈.61、AUC≈.80），**不是独立韵律维度**；显式 tone/stress 字段本次全空；`speed + 停顿` 有增量（CV R² .36→.45） |
 | [tencent-soe-vs-youdao.md](research/tencent-soe-vs-youdao.md) | **腾讯新版口语评测 vs 有道 HTTP iseapi**（文档 + 同 400 条 A/B） | ⚠️ 单个指标没胜过现行：`PronFluency` ρ .603 vs 有道总分 .613，默认 `SuggestedScore` 只有 .488；组合预测人工韵律有增量（CV R² .365→.486）；400 条 `Stress` 全 false；积分不会解决偏高 |
+| [standard-audio-similarity-probe.md](research/standard-audio-similarity-probe.md) | **和 TTS 标准音的发音近似度**（5 条 dev 录音；MFCC-DTW） | ⚠️ 能出分但**很依赖参考音色**（US/UK 参考下排名会变）；只含音素谱形，不含流利/语调；不能直接进总分 |
+| [ark-native-similarity-probe.md](research/ark-native-similarity-probe.md) | **火山方舟判官：标准音 vs 用户音的四维母语近似度**（节奏/韵律/停顿/口音） | ❌ 不能替代自研：5 人均分 47–54，重跑波动最大 18.8，自比仅 67–73，与自研排序不相关 |
 | [recorder-output-formats.md](research/recorder-output-formats.md) | 录音 API：**文件 ≠ 帧**（格式可不同、只有文件会上传） | 现行依据：服务端 `normalizeAudio` 的设计来源 |
 | [icon-evaluation.md](research/icon-evaluation.md) | 图标方案选型（CSS mask + Iconify） | 现行决策（文中旧成长值/解冻卡示例已在 2026-10 修正） |
 | [ondevice-kws-spike.md](research/ondevice-kws-spike.md) | 逐词实时标注的 KWS 可行性 spike | ⚠️ **未采纳**：实时逐词跟随已整体下线，仅留证据 |

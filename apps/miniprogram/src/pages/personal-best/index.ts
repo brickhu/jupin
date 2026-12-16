@@ -23,7 +23,7 @@ import { renderWordColors, wordVariantOf } from '../../lib/word-colors'
  *
  *   · `GET /api/user/participation/{articleId}` —— 被采纳那份的分数 / 四维 / 逐词 / 录音 / 名次 / 次数；
  *   · `GET /api/user/participation/{articleId}/submissions` —— 逐次成绩（**只回有分的**），
- *     每张卡要它那一把的 `parts` 画四个环。
+ *     每张卡要它那一把的 `parts` 画分项环。
  *
  * ⚠️ 两份都是"我"的（走 `/api/user/*`，鉴权），不是公开分享详情。
  * ⚠️ 逐次接口失败 ⇒ **只隐藏卡片区**，不把整页判失败：分数 / 句子 / 名次都还能看。

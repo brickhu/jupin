@@ -1,12 +1,15 @@
 /**
- * ⭐ 一句话的总分（2026-12-10 定）：
+ * ⭐ 一句话的总分（2026-12-16 定，v4）：
  *
- *   发音 0.6  +  流利 0.2  +  词汇 0.2
- *   最后 × 完整度
+ *   0.50×地道 + 0.25×准确 + 0.25×流利
+ *   − 0.02×(100−词均) − 0.01×(100−音节均) − 0.01×(100−pitch) − (100−完整度)
  *
- * · 发音 / 流利：直接取引擎的句子级 accuracy / fluency；
- * · 词汇：所有单词分数之和 / 参考词数；
- * · 完整度：读到的词数 / 参考词数（0–100，最后当乘数）；
+ * · 地道 / 准确 / 流利：直接取讯飞句级 standard / accuracy / fluency；
+ * · 词均：讯飞返回的全部 word.total_score 的算术平均（漏读词按 0 分在内）；
+ *   音节均：全部 syll_score 的平均；
+ * · pitch：本地 F0 语调相似度（用户音 vs 同句默认标准音，0–100）；
+ * · 完整度：0–100 的**有效**完整度（>99 按 100，85–99 先由服务端做漏读修复）。
+ * · 四项扣减是**缺口**：越高越好，越高扣得越少。缺数据不按 0 分扣。
  * · 原始分保留 **5 位小数**（给排行榜拉开并列），展示时统一 1 位。
  *
  * ⚠️ 纯函数、零依赖：这类规则最容易错在边界上，必须能在 Node 里逐条钉住
@@ -15,13 +18,26 @@
 import { WORD_GREEN_LINE, WORD_RED_LINE, WORD_YELLOW_LINE } from './constants/index'
 
 export const SCORE_WEIGHTS = {
-  /** 发音 = 引擎 accuracy_score / 有道 pronunciation */
-  accuracy: 0.6,
-  /** 流利 = 引擎 fluency_score / 有道 fluency */
-  fluency: 0.2,
-  /** 词汇 = 所有词分之和 / 参考词数 */
-  vocabulary: 0.2,
+  /** 地道 = 讯飞 standard_score */
+  standard: 0.5,
+  /** 准确 = 讯飞 accuracy_score */
+  accuracy: 0.25,
+  /** 流利 = 讯飞 fluency_score */
+  fluency: 0.25,
 } as const
+
+/** 四个 0–100 细节分各自的扣分率：乘「距满分还差多少」 */
+export const SCORE_DEDUCTION_RATES = {
+  wordMean: 0.02,
+  syllableMean: 0.01,
+  pitch: 0.01,
+  completeness: 1,
+} as const
+
+/** 讯飞完整度低于此值：这次不算（不出分） */
+export const COMPLETENESS_MIN = 85
+/** 讯飞完整度高于此值：按满分算（避免 99.x 的浮点尾巴被扣） */
+export const COMPLETENESS_SNAP = 99
 
 /** 判定「长停顿」的阈值（毫秒）—— 单个句子内部，词间超过它就是一次卡顿 */
 const LONG_GAP_MS = 400
@@ -30,6 +46,8 @@ export interface ScorableWord {
   score: number
   /** 增漏信息；拿不到时按 normal 处理 */
   dp?: 'normal' | 'omission' | 'insertion' | 'repetition' | 'mispronunciation'
+  /** 音节分；讯飞返回。缺这个字段 = 引擎没给，不是「音节都是 0 分」 */
+  sylls?: { score: number }[]
 }
 
 export interface SentenceSignals {
@@ -38,16 +56,22 @@ export interface SentenceSignals {
   fluency?: number
   standard?: number
   integrity?: number
+  /** 音节平均分（0–100）；未传时从 words[].sylls 现算 */
+  syllableMean?: number
+  /** 用户与标准音的 pitch 相似度（0–100）；未传/无参照时不扣这一项 */
+  pitch?: number
+  /**
+   * 词均（0–100）的显式覆盖。
+   * ⚠️ 误漏读修复后，被修复的词不进入词均分母 —— 由调用方传修复后的均值。
+   */
+  wordMean?: number
   /** 音节级检错率 0..1（引擎没返回 syll 时为 undefined） */
   syllableErrorRate?: number
   /** 词间长停顿的**次数** */
   longGapCount?: number
   /** 最长的一次词间停顿（毫秒） */
   longestGapMs?: number
-  /**
-   * 参考文本的词数 —— 有道返回的 words 可能不含漏读词，
-   * 必须由调用方传入参考词数，否则“少读”会被平均掉。
-   */
+  /** 参考文本的词数 —— 只用于绿词率 / 完整度兜底（词均按返回词数平均） */
   referenceWordCount?: number
 }
 
@@ -60,12 +84,20 @@ export type ScoreParts = Omit<ScoreBreakdown, 'score'>
 export interface ScoreBreakdown {
   /** 最终分（0–100，原始值保留 5 位小数） */
   score: number
-  /** 三个计分项，各自 0–100 —— 给诊断/展示用 */
+  /** 新口径的三个基础项，各自 0–100 */
+  standard: number
   accuracy: number
   fluency: number
-  vocabulary: number
-  /** 完整度（0–100）—— 最后作为乘数，不是加权项 */
+  /** 词均 / 音节均 / pitch 相似度，0–100（用于扣减与解释） */
+  wordMean: number
+  syllableMean: number
+  pitch: number
+  /** 完整度的展示用别名（0–100） */
   completeness: number
+  /** 旧版「词汇」字段：等于 wordMean，保留给历史调用方 */
+  vocabulary: number
+  /** 口径版本；新记录是 v4，老记录没有 */
+  version?: 'v4'
   /** 最差的那个词 —— 只给诊断用，不参与加权 */
   weakness: number
   /** 读准率（绿词占比，0–100）—— 榜单并列时的排序键，不参与总分 */
@@ -102,50 +134,66 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
   if (words.length === 0) return null
 
   const scores = words.map((w) => (Number.isFinite(w.score) ? w.score : 0))
-  /** 词均/绿词率的分母都用参考词数；漏读词按 0 分留在分母里 */
+  /** 词均 = 讯飞返回的 word.total_score 平均（含 0 分漏读词；不含 sil） */
+  const mean = scores.reduce((a, b) => a + b, 0) / scores.length
+  /** 绿词率的分母沿用参考词数（诊断排序用；旧字段保留） */
   const wordCount = signals.referenceWordCount && signals.referenceWordCount > 0
     ? signals.referenceWordCount
     : words.length
-  const mean = scores.reduce((a, b) => a + b, 0) / wordCount
   const green = scores.filter((v) => v >= WORD_GREEN_LINE).length
   const greenRatio = green / wordCount
 
-  /**
-   * 三个计分项 + 一个乘数：
-   * · accuracy / fluency 直接取引擎的句子级；
-   * · vocabulary 是**词分均值**（sum / 词数），不是绿词率；
-   * · completeness 是**覆盖率**，最后乘到总分上。
-   * 缺引擎字段时用词均值兜底，避免把「没拿到」当成 0 分。
-   */
-  const accuracy = clamp100(signals.accuracy ?? mean)
-  const fluency = clamp100(signals.fluency ?? mean)
-  const vocabulary = clamp100(mean)
+  const wordMean = clamp100(signals.wordMean ?? mean)
+  const syllScores = words.flatMap((w) => (w.sylls ?? []).map((s) => s.score)).filter(Number.isFinite)
+  const syllableMean = clamp100(
+    signals.syllableMean ?? (syllScores.length ? syllScores.reduce((a, b) => a + b, 0) / syllScores.length : 100),
+  )
 
   /**
-   * 完整度 = 真正读到的词 / 参考词数。
-   * ⚠️ 有道返回的 words 可能不包含漏读词，所以优先用调用方传的 referenceWordCount；
-   *    没传时退回 words.length（讯飞会把 omission 也放进 words，且带 dp）。
+   * 三个基础项：缺标准度时退回准确度（老引擎/mock 没有地道分），
+   * 缺准确度/流利度时用词均兜底。缺 pitch 时不扣，而不是按 0 分重罚。
+   */
+  const standard = clamp100(signals.standard ?? signals.accuracy ?? mean)
+  const accuracy = clamp100(signals.accuracy ?? mean)
+  const fluency = clamp100(signals.fluency ?? mean)
+  const pitch = clamp100(signals.pitch ?? 100)
+
+  /**
+   * 完整度：优先用引擎给的值（原生 0–100），没有才用词覆盖率。
+   * >99 的浮点尾巴按 100（用户 2026-12-16 定）；<85 的拦截在 checkValidity。
+   * ⚠️ 85–99 的漏读修复在服务端做；这里拿到的 integrity 应是修复后的值。
    */
   const readWords = words.filter((w) => w.dp !== 'omission').length
   const referenceWords = signals.referenceWordCount && signals.referenceWordCount > 0
     ? signals.referenceWordCount
     : words.length
-  const coverage = Math.max(0, Math.min(1, readWords / referenceWords))
-  const completeness = clamp100(coverage * 100)
+  const coverage = referenceWords > 0 ? readWords / referenceWords : 1
+  const rawCompleteness = clamp100(signals.integrity ?? coverage * 100)
+  const completeness = rawCompleteness > COMPLETENESS_SNAP ? 100 : rawCompleteness
 
   const base = clamp100(
-    SCORE_WEIGHTS.accuracy * accuracy +
-      SCORE_WEIGHTS.fluency * fluency +
-      SCORE_WEIGHTS.vocabulary * vocabulary,
+    SCORE_WEIGHTS.standard * standard +
+      SCORE_WEIGHTS.accuracy * accuracy +
+      SCORE_WEIGHTS.fluency * fluency,
   )
-  const score = clamp100(base * coverage)
+  const deductions =
+    SCORE_DEDUCTION_RATES.wordMean * (100 - wordMean) +
+    SCORE_DEDUCTION_RATES.syllableMean * (100 - syllableMean) +
+    SCORE_DEDUCTION_RATES.pitch * (100 - pitch) +
+    SCORE_DEDUCTION_RATES.completeness * (100 - completeness)
+  const score = clamp100(base - deductions)
 
   return {
     score: round5(score),
+    standard: round1(standard),
     accuracy: round1(accuracy),
     fluency: round1(fluency),
-    vocabulary: round5(vocabulary),
+    wordMean: round5(wordMean),
+    syllableMean: round1(syllableMean),
+    pitch: round1(pitch),
+    vocabulary: round5(wordMean),
     completeness: round1(completeness),
+    version: 'v4',
     /** ⭐ 最差的那个词 —— **只给诊断用**，不参与加权 */
     weakness: round1(Math.min(...scores)),
     /** ⭐ 读准率（绿词占比）—— 只给并列排序/展示用 */
@@ -155,26 +203,17 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
 }
 
 /**
- * ⭐⭐ **有效性判定**（2026-12-04 定）—— 判「这次算不算一次朗读」，在**打分之前**。
- *
- * 判据只有一条：**完整度 < 80% 且 读准率 < 50%** ⇒ 这不是在读这句话。
- * 实测依据（docs/design/speaking-assessment.md §4.1）：
- *   参考「don't count the days, let days count!」，音频读成「don't count 你妈的 let 那一天」，
- *   讯飞 complete 57.1 / 读准 25 ⇒ 旧口径给 49 分。这类必须**不出分**。
- *
- * ⚠️ 为什么是「且」不是「或」：只用完整度会冤枉口音重的人（词没被识别 ≠ 没读），
- *    只用读准率会冤枉读得慢但读全的人。两个都低才说明读的不是这句。
- * ⚠️ 另外两种无效由**引擎侧**判：`is_rejected`（乱读/没声音）、
- *    `except_info ≠ 0`（信噪比太低），它们更早返回，见 engines/xfyun.ts。
+ * ⭐⭐ **有效性判定**（2026-12-16 定，v4）—— 打分之前拦：
+ *   · 没有词级数据 ⇒ CONTENT_MISMATCH；
+ *   · 讯飞 integrity <85 ⇒ INCOMPLETE_READING（85–99 的误漏读修复在服务端）；
+ *   · 引擎侧 is_rejected / except_info ≠0 更早抛，见 engines/xfyun.ts。
  */
-export type InvalidCode = 'CONTENT_MISMATCH'
+export type InvalidCode = 'CONTENT_MISMATCH' | 'INCOMPLETE_READING'
 
 export function checkValidity(words: ScorableWord[], signals: SentenceSignals = {}): InvalidCode | null {
   if (words.length === 0) return 'CONTENT_MISMATCH'
   const complete = signals.integrity === undefined ? 100 : signals.integrity
-  const scores = words.map((w) => (Number.isFinite(w.score) ? w.score : 0))
-  const greenRatio = scores.filter((v) => v >= WORD_GREEN_LINE).length / scores.length
-  if (complete < 80 && greenRatio * 100 < 50) return 'CONTENT_MISMATCH'
+  if (complete < COMPLETENESS_MIN) return 'INCOMPLETE_READING'
   return null
 }
 

@@ -4,13 +4,13 @@ import { scoreClassOf } from '../../lib/score-colors'
 /**
  * ⭐⭐ **分数环卡**（设计稿 `1. pages/index/confirm` / `2.pages/personal-best/index`）。
  *
- * 一张卡 = 总分 + 发音 · 流利 · 词汇 · 完整 四个环；右侧箭头展开「这一把的提交信息」。
+ * 一张卡 = 总分 + 地道 · 精准 · 流利 三个环；右侧箭头展开「这一把的提交信息」。
  * 三个地方用它：confirm 态（这一把）、最佳战绩页的逐次卡（每一把）。
  *
  * ## 为什么另做一个组件（不改 `score-card`）
  *
  * `score-card` 是**进度条**版，句库列表 / 「我的挑战」在用它（一列四行条）。
- * 这次稿子要的是**四个环 + 分数并排**，两种形状摆在同一张卡上没法兼顾；
+ * 这次稿子要的是**分项环 + 分数并排**，两种形状摆在同一张卡上没法兼顾；
  * 硬改老组件会让那些页面的排版一起变。⇒ 新的一个，老的不动。
  *
  * ## 环怎么画
@@ -43,7 +43,7 @@ Component({
   properties: {
     /** 总分，**已格式化**（'98.7'；'—' = 没有） */
     score: { type: String, value: '' },
-    /** 四个分项：`[{ label, pct }]`（pct 0–100；缺项由调用方补 0） */
+    /** 分项：`[{ label, pct }]`（pct 0–100；缺项由调用方补 0） */
     dims: { type: Array, value: [] },
     /** 展开后的提交信息行：`[{ label, value }]`（空 = 不可展开） */
     rows: { type: Array, value: [] },
@@ -54,7 +54,7 @@ Component({
     int: '',
     /** 小数部分（'.7'；没有就是空串） */
     dec: '',
-    /** 四个环的 data URI（与 dims 同序） */
+    /** 分项环的 data URI（与 dims 同序） */
     rings: [] as string[],
     /** 总分按 score 四档取色（text-score-bad/low/normal/high；空 = 继承） */
     scoreCls: '',
@@ -79,7 +79,7 @@ Component({
   },
 
   methods: {
-    /** 分数拆整数 / 小数 + 四个环的 data URI（唯一实现） */
+    /** 分数拆整数 / 小数 + 分项环的 data URI（唯一实现） */
     refresh() {
       const dims = (this.data.dims || []) as DimView[]
       const raw = String(this.data.score || '')

@@ -75,7 +75,11 @@ export interface WordPhoneDetail {
 }
 
 /**
- * ⭐ 讯飞 ISE 的四个**句级维度**（需要 extra_ability: multi_dimension 才会返回）。
+ * ⭐ 讯飞 ISE 的四个**句级原始维度**（需要 extra_ability: multi_dimension 才会返回）。
+ *
+ * ⚠️ 下面先记引擎原始 total 的推导；**这不是我们产品的总分口径**。
+ *    产品 v4 用 50% 地道 + 25% 准确 + 25% 流利，再扣词均/音节均/pitch/完整度，
+ *    见 `packages/shared/src/scoring.ts`。
  *
  * ⚠️ 掌握它们的真实关系，否则界面上很容易把话说过头：
  *
@@ -98,13 +102,13 @@ export interface WordPhoneDetail {
  * 实测结构见 apps/server/scripts/dump-ise-xml.ts。
  */
 export interface ScoreDimensions {
-  /** 准确度 —— 权重 0.5 */
+  /** 准确度（引擎原始句级；v4 中占 25%） */
   accuracy: number
-  /** 流利度 —— 权重 0.3 */
+  /** 流利度（引擎原始句级；v4 中占 25%） */
   fluency: number
-  /** 标准度 —— 权重 0.2（音节/重音层面与标准音的接近程度） */
+  /** 标准度/地道（引擎原始句级；v4 中占 50%） */
   standard: number
-  /** 完整度 —— **乘性因子**，漏读/增读会直接压低总分 */
+  /** 完整度（v4：<85 不出分；>99 按 100；85–99 先做漏读复核） */
   integrity: number
 }
 
@@ -184,7 +188,7 @@ export interface SubmissionStatusResponse {
   failKind?: 'invalid' | 'infra'
   /**
    * ⭐ 细分错误码（只在 `failKind === 'invalid'` 时可能有）：
-   *   `VOICE_NOT_DETECTED` / `AUDIO_QUALITY_LOW` / `CONTENT_MISMATCH`
+   *   `VOICE_NOT_DETECTED` / `AUDIO_QUALITY_LOW` / `CONTENT_MISMATCH` / `INCOMPLETE_READING`
    * ⚠️ 端侧按它给**不同的提示**（环境太吵 / 没听清 / 没检测到朗读），
    *    不要拿 error 文案去匹配。
    */

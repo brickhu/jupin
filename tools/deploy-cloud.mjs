@@ -492,6 +492,11 @@ for (const k of XFYUN_KEYS) {
   if (process.env[k]) params[k] = process.env[k]
 }
 
+// 火山方舟 System One：完整度 85–99 的漏读复核（只在有 key 时启用）
+for (const k of ['ARK_API_KEY', 'ARK_MODEL', 'ARK_ENDPOINT']) {
+  if (process.env[k]) params[k] = process.env[k]
+}
+
 /**
  * ⭐ 虚拟支付凭据（见 docs/design/payment-and-purchase.md §9）。
  *

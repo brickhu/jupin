@@ -19,62 +19,85 @@ import {
 const w = (score: number, dp?: 'omission' | 'mispronunciation' | 'insertion' | 'repetition') => ({ score, ...(dp ? { dp } : {}) })
 const same = (score: number, n: number) => Array.from({ length: n }, () => w(score))
 
-describe('scoreSentence —— 发音 0.6 / 流利 0.2 / 词汇 0.2 × 完整度', () => {
+describe('scoreSentence —— 地道 50 / 准确 25 / 流利 25 + 四项缺口扣分', () => {
   it('没有词 → null（调用方退回引擎总分，不要给 0 分）', () => {
     expect(sentenceScore([])).toBeNull()
   })
 
-  it('⭐ 发音/流利取引擎；词汇取词分均值；完整度取覆盖率', () => {
-    const r = scoreSentence([w(90), w(80), w(70)], { accuracy: 88, fluency: 77, standard: 66, integrity: 55 })
+  it('⭐ 权重：地道 50 / 准确 25 / 流利 25，和为 1', () => {
+    expect(SCORE_WEIGHTS.standard).toBe(0.5)
+    expect(SCORE_WEIGHTS.accuracy).toBe(0.25)
+    expect(SCORE_WEIGHTS.fluency).toBe(0.25)
+    expect(SCORE_WEIGHTS.standard + SCORE_WEIGHTS.accuracy + SCORE_WEIGHTS.fluency).toBeCloseTo(1, 8)
+  })
+
+  it('⭐⭐ 四项扣减都是「100−分」的缺口，分数越高扣得越少', () => {
+    const r = scoreSentence([w(90), w(80), w(70)], {
+      standard: 66, accuracy: 88, fluency: 77, integrity: 90,
+      syllableMean: 90, pitch: 80,
+    })
+    // 0.5×66 + 0.25×88 + 0.25×77 = 74.25
+    // 0.02×20 + 0.01×10 + 0.01×20 + (100−90) = 10.7
+    expect(r?.score).toBeCloseTo(63.55, 5)
+    expect(r?.standard).toBe(66)
     expect(r?.accuracy).toBe(88)
     expect(r?.fluency).toBe(77)
-    expect(r?.vocabulary).toBe(80)
-    // 3 个词都读到了（没有 omission），完整度是 100，不看 integrity 55
+    expect(r?.wordMean).toBe(80)
+    expect(r?.syllableMean).toBe(90)
+    expect(r?.pitch).toBe(80)
+    expect(r?.completeness).toBe(90)
+    expect(r?.vocabulary).toBe(80) // 旧字段别名
+    expect(r?.version).toBe('v4')
+  })
+
+  it('⭐ 完整度 >99 按 100（99.x 的浮点尾巴不扣）', () => {
+    const r = scoreSentence(same(80, 5), {
+      standard: 80, accuracy: 80, fluency: 80, integrity: 99.1,
+      syllableMean: 100, pitch: 100,
+    })
     expect(r?.completeness).toBe(100)
+    // 80 − 0.02×20 − 0 = 79.6
+    expect(r?.score).toBeCloseTo(79.6, 5)
   })
 
-  it('⭐ 权重：发音 60 / 流利 20 / 词汇 20，和为 1；完整度是乘数', () => {
-    expect(SCORE_WEIGHTS.accuracy).toBe(0.6)
-    expect(SCORE_WEIGHTS.fluency).toBe(0.2)
-    expect(SCORE_WEIGHTS.vocabulary).toBe(0.2)
-    expect(SCORE_WEIGHTS.accuracy + SCORE_WEIGHTS.fluency + SCORE_WEIGHTS.vocabulary).toBeCloseTo(1, 8)
-    expect('completeness' in SCORE_WEIGHTS).toBe(false)
+  it('⭐ 音节均从 words[].sylls 现算；缺 syllableMean / pitch 时不按 0 分扣', () => {
+    const words = [
+      { score: 100, sylls: [{ score: 80 }, { score: 100 }] },
+      { score: 100, sylls: [{ score: 100 }] },
+    ]
+    const r = scoreSentence(words, { standard: 100, accuracy: 100, fluency: 100, integrity: 100 })
+    expect(r?.syllableMean).toBe(93.3)
+    expect(r?.pitch).toBe(100)
   })
 
-  it('⭐ 加权算例：60×发音 + 20×流利 + 20×词汇，再乘完整度', () => {
-    const r = scoreSentence(same(50, 5), { accuracy: 100, fluency: 50, integrity: 100 })
-    // 0.6×100 + 0.2×50 + 0.2×50 = 60 + 10 + 10 = 80；5 个词全读到 ⇒ ×1
-    expect(r?.score).toBe(80)
-  })
-
-  it('⭐⭐ 词级分布通过「词汇」进入总分', () => {
-    const dims = { accuracy: 80, fluency: 80, integrity: 100 }
+  it('⭐⭐ 词级分布通过「词均」进入扣分（0.02，不再是 0.2 权重）', () => {
+    const dims = { standard: 80, accuracy: 80, fluency: 80, integrity: 100, syllableMean: 100, pitch: 100 }
     const flat = scoreSentence(same(80, 10), dims)
     const spiky = scoreSentence([...same(95, 9), w(20)], dims)
-    // 词汇 80 vs 87.5，差 7.5 × 0.2 = 1.5
-    expect(spiky?.score).toBeGreaterThan(flat?.score ?? 0)
-    expect((spiky?.score ?? 0) - (flat?.score ?? 0)).toBeCloseTo(1.5, 5)
+    // 词均 80 vs 87.5；扣减差 0.02×7.5 = 0.15
+    expect((spiky?.score ?? 0) - (flat?.score ?? 0)).toBeCloseTo(0.15, 5)
   })
 
-  it('⭐⭐ 少读一个词：完整度当乘数，直接打折', () => {
+  it('⭐⭐ 少读一个词：完整度 75 ⇒ 扣 25 分，而不是乘数', () => {
     const r = scoreSentence(
       [w(90), w(90), w(90), w(0, 'omission')],
-      { accuracy: 90, fluency: 90, referenceWordCount: 4 },
+      { standard: 90, accuracy: 90, fluency: 90, referenceWordCount: 4 },
     )
-    // 词均 = (90×3 + 0) / 4 = 67.5 → base = 85.5；3/4 读到 ⇒ 完整度 75
+    // 词均 67.5 ⇒ 扣 0.65；完整度 75 ⇒ 扣 25；90 − 0.65 − 25 = 64.35
     expect(r?.completeness).toBe(75)
-    expect(r?.score).toBeCloseTo(64.125, 5)
+    expect(r?.score).toBeCloseTo(64.35, 5)
   })
 
   it('⭐ referenceWordCount=0 / 缺失时退回 words.length，不能除成 1', () => {
     const r = scoreSentence(same(80, 4), { referenceWordCount: 0 })
-    expect(r?.vocabulary).toBe(80)
+    expect(r?.wordMean).toBe(80)
     expect(r?.completeness).toBe(100)
   })
 
   it('拿不到引擎分时用词级分兜底（不崩、不给 0）', () => {
     const r = scoreSentence(same(90, 11), {})
-    expect(r?.score).toBeGreaterThan(80)
+    expect(r?.standard).toBe(90)
+    expect(r?.score).toBeCloseTo(89.8, 5)
   })
 
   it('⭐ weakness = 最差的那个词；wordCorrect = 绿词率（只做诊断/排序）', () => {
@@ -95,12 +118,17 @@ describe('scoreSentence —— 发音 0.6 / 流利 0.2 / 词汇 0.2 × 完整度
   })
 
   it('分项都在 0–100 之间（展示用）', () => {
-    const r = scoreSentence(same(50, 5), { accuracy: 50, fluency: 50, standard: 50, integrity: 50 })
-    for (const k of ['weakness', 'accuracy', 'fluency', 'vocabulary', 'completeness'] as const) {
+    const r = scoreSentence(same(50, 5), {
+      accuracy: 50, fluency: 50, standard: 50, integrity: 50,
+      syllableMean: 50, pitch: 50,
+    })
+    for (const k of [
+      'standard', 'accuracy', 'fluency', 'wordMean', 'syllableMean', 'pitch', 'completeness',
+      'weakness', 'vocabulary', 'wordCorrect',
+    ] as const) {
       expect(r?.[k]).toBeGreaterThanOrEqual(0)
       expect(r?.[k]).toBeLessThanOrEqual(100)
     }
-    expect(r?.score).toBe(50)
   })
 })
 
@@ -109,15 +137,21 @@ describe('scoreSentence —— 发音 0.6 / 流利 0.2 / 词汇 0.2 × 完整度
  * 实测依据：中英混读（完整 57.1 / 读准 25）在旧口径下拿了 49 分，
  * 这类必须不出分（见 docs/design/speaking-assessment.md §4.1）。
  */
-describe('checkValidity —— 内容不符就不出分', () => {
-  it('⭐⭐ 完整低 + 读准低 ⇒ 内容不符', () => {
+describe('checkValidity —— 完整度 <85 不出分', () => {
+  it('⭐ 完整度 <85 ⇒ INCOMPLETE_READING', () => {
     const words = [...same(90, 2), ...Array.from({ length: 6 }, () => w(0))]
-    expect(checkValidity(words, { integrity: 57.1 })).toBe('CONTENT_MISMATCH')
+    expect(checkValidity(words, { integrity: 57.1 })).toBe('INCOMPLETE_READING')
   })
 
-  it('⚠️ 只完整低、读得准 ⇒ 不判（口音重的人会被误识别成漏读）', () => {
-    const words = [...same(90, 6), ...Array.from({ length: 2 }, () => w(0))]
-    expect(checkValidity(words, { integrity: 70 })).toBeNull()
+  it('⭐ 85 是边界：84.9 不出分，85 通过', () => {
+    const words = [...same(90, 5), ...Array.from({ length: 2 }, () => w(0))]
+    expect(checkValidity(words, { integrity: 84.9 })).toBe('INCOMPLETE_READING')
+    expect(checkValidity(words, { integrity: 85 })).toBeNull()
+  })
+
+  it('⭐ 85–99 仍通过（由服务端做漏读修复）', () => {
+    expect(checkValidity(same(90, 7), { integrity: 96.3 })).toBeNull()
+    expect(checkValidity(same(90, 7), { integrity: 99 })).toBeNull()
   })
 
   it('⚠️ 只读准低、读全了 ⇒ 不判（读得差但确实在读）', () => {

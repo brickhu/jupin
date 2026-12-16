@@ -162,6 +162,14 @@ const schema = z.object({
   YDS_APP_SECRET: z.string().optional(),
 
   /**
+   * 火山方舟 System One：85–99 完整度时，对讯飞 0 时长 omission 做「读了 / 漏读」复核。
+   * 只在有 ARK_API_KEY 时启用；没有就跳过复核（不能因复核故障拖垮主评分）。
+   */
+  ARK_API_KEY: z.string().optional(),
+  ARK_MODEL: z.string().optional(),
+  ARK_ENDPOINT: z.string().url().optional(),
+
+  /**
    * 对象存储实现。
    * ⚠️ 音频必须走对象存储直传 —— 小程序→云托管服务的请求体上限是 100KiB
    *   （官方文档明写，超限报业务错误码 -606001），20 秒音频约 640KB 远超限制。

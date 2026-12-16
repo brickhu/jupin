@@ -463,7 +463,7 @@ Component({
     emptyVariants: [] as string[],
     /** 浏览/检测/confirm 不画连读弧，只有录音态传真实 links */
     emptyLinks: [] as string[],
-    /** confirm 态：分数卡（分 + 四个环） */
+    /** confirm 态：分数卡（分 + 分项环） */
     checkScoreText: '',
     /** 总分四档色（text-score-bad/low/normal/high） */
     checkScoreCls: '',

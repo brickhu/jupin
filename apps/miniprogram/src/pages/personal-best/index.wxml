@@ -41,7 +41,7 @@
       <view class="mt-lg h-[1rpx] bg-page-on/10"></view>
       <text wx:if="{{subtitle}}" class="block mt-lg text-xs leading-[32rpx] text-page-on">{{subtitle}}</text>
 
-      <!-- 逐次成绩卡：分数 + 四个环，点开看这一把的提交信息（旧 → 新） -->
+      <!-- 逐次成绩卡：分数 + 分项环，点开看这一把的提交信息（旧 → 新） -->
       <view wx:if="{{cards.length}}" class="mt-lg flex flex-col gap-lg">
         <score-rings wx:for="{{cards}}" wx:key="seq" score="{{item.scoreText}}" dims="{{item.dims}}" rows="{{item.infoRows}}" />
       </view>

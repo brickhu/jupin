@@ -1,6 +1,16 @@
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
-import { checkValidity, scoreSentence, speechGaps, wordCountOf } from '@jushuo/shared'
-import type { InvalidCode, ScoreBreakdown } from '@jushuo/shared'
+import {
+  checkValidity,
+  COMPLETENESS_MIN,
+  COMPLETENESS_SNAP,
+  compareProsody,
+  f0Track,
+  pcmInt16ToFloat32,
+  scoreSentence,
+  speechGaps,
+  wordCountOf,
+} from '@jushuo/shared'
+import type { F0Frame, InvalidCode, ScoreBreakdown } from '@jushuo/shared'
 import type { StreakDelta } from '@jushuo/shared'
 import type { ScoreResult } from '../engines/types'
 import { db } from '../db'
@@ -18,6 +28,40 @@ import { getMyBest } from './leaderboard'
 import { syncParticipation } from './participations'
 import { normalizeAudio, PCM_BYTES_PER_SEC } from './audio'
 import { archiveRecording } from './recording'
+import { audiosOf, pickAudio } from './article-audio'
+import { repairOmissions } from './omission-repair'
+
+/**
+ * 标准音的 F0 参照按「句子 + 实际取用的标准音」在**进程内**缓存。
+ * ⚠️ 这里只做本地音频分析（解码 + YIN），**不调讯飞**：pitch 是本地算的，
+ *    讯飞只评用户音频一次。
+ */
+const standardF0Cache = new Map<string, Promise<F0Frame[] | null>>()
+
+async function standardF0Track(article: {
+  id: string
+  lang: string | null
+  audios: unknown
+}): Promise<F0Frame[] | null> {
+  const audio = pickAudio(audiosOf(article.audios), null, article.lang ?? 'en')
+  if (!audio) return null
+  const key = `${article.id}|${audio.key}`
+  const hit = standardF0Cache.get(key)
+  if (hit) return hit
+  const pending = (async () => {
+    const bytes = await getStorage().get(audio.key)
+    const normalized = await normalizeAudio(bytes)
+    return f0Track(pcmInt16ToFloat32(normalized.pcm))
+  })()
+  standardF0Cache.set(key, pending)
+  try {
+    return await pending
+  } catch (err) {
+    standardF0Cache.delete(key)
+    console.warn('[scoring] 标准音 F0 参照拿不到（不扣 pitch 项）：' + (err as Error).message)
+    return null
+  }
+}
 
 /**
  * ⭐ 打分任务 —— 全产品唯一花钱的地方，也是唯一「慢」的地方。
@@ -176,6 +220,7 @@ let audioDurationMs = Math.round((audio.byteLength / PCM_BYTES_PER_SEC) * 1000)
 /** 归一化后的 16k PCM —— 打分用它，打完之后再拿它编一份 mp3 存档 */
 let pcmForArchive: Uint8Array | null = null
 let result
+let refText = ''
 
 try {
   // ⭐⭐ 归一化 —— 客户端传上来的**不一定是裸 PCM**：同一份代码，
@@ -198,7 +243,7 @@ try {
   audioDurationMs = Math.round((normalized.pcm.byteLength / PCM_BYTES_PER_SEC) * 1000)
   mark.normalized = Date.now()
 
-  const refText = await loadArticleRefText(article.id)
+  refText = await loadArticleRefText(article.id)
   result = await getEngine().score({ refText, audio: normalized.pcm })
   mark.engineDone = Date.now()
 } catch (err) {
@@ -219,9 +264,13 @@ try {
 }
 
 /**
- * 总分口径（2026-12-10 定）：`(0.6×发音 + 0.2×流利 + 0.2×词均) × 完整度`。
- * · 发音/流利取引擎句级；词均 = 词分之和 / 参考词数；
- * · 完整度 = 读到词数 / 参考词数，作为乘数（见 shared/scoring.ts）。
+ * 总分口径（2026-12-16 定，v4）：
+ *   0.50×地道 + 0.25×准确 + 0.25×流利
+ *   − 0.02×(100−词均) − 0.01×(100−音节均) − 0.01×(100−pitch) − (100−完整度)
+ *
+ * ⚠️ 完整度 <85 的这次已经由 checkValidity 判掉，不会落分；
+ *    85–99 先让 System One 复核 0 时长 omission（误判则从均值分母剔除），
+ *    >99 由 shared 的 scoreSentence 按 100 算。
  *
  * ⚠️ 词级数据缺失时退回引擎总分，而不是记 0 分：
  *    「这次没拿到词级数据」和「我读了一整句全错」是两件事，
@@ -239,11 +288,7 @@ const referenceWordCount = Array.isArray(article.words) && article.words.length 
   : wordCountOf(article.text ?? '')
 
 /**
- * ⭐⭐ **内容有效性**（2026-12-04 定）—— 在打分**之前**判「这次算不算一次朗读」。
- *
- * 判据：完整度 < 80% 且 读准率 < 50%（见 @jushuo/shared 的 checkValidity）。
- * 实测：参考「don't count the days, let days count!」读成「don't count 你妈的 …」时，
- *      讯飞给完整 57.1 / 读准 25，旧口径算出 49 分 —— 这类必须**不出分**。
+ * ⭐⭐ **完整性门槛**（2026-12-16 定）—— 讯飞原始 integrity <85 一律不出分。
  * ⚠️ 引擎侧的两种无效（乱读 / 信噪比太低）更早就在 xfyun.ts 抛掉了，走不到这里。
  */
 const invalid = checkValidity(words, {
@@ -251,12 +296,66 @@ const invalid = checkValidity(words, {
   ...(result.syllableErrorRate === undefined ? {} : { syllableErrorRate: result.syllableErrorRate }),
 })
 // ⚠️ 不在这里判失败：调用方决定（同步链路直接 400，异步链路落 failed）。
+
+/**
+ * 85–99 的完整度只可能是「错点/少点」的边界带：对照 System One 的复核，
+ * 把 0 时长 omission 中的假漏读剔出去。出错/无 key/model 判漏读都保留原判。
+ */
+let effectiveIntegrity = result.dimensions?.integrity
+let repairedWordMean: number | undefined
+let repairedSyllableMean: number | undefined
+if (
+  !invalid &&
+  effectiveIntegrity !== undefined &&
+  effectiveIntegrity >= COMPLETENESS_MIN &&
+  effectiveIntegrity <= COMPLETENESS_SNAP &&
+  pcmForArchive
+) {
+  const repaired = await repairOmissions({
+    words,
+    refText,
+    pcm: pcmForArchive,
+    rawIntegrity: effectiveIntegrity,
+    referenceWordCount,
+  })
+  if (repaired) {
+    effectiveIntegrity = repaired.integrity
+    repairedWordMean = repaired.wordMean
+    if (repaired.syllableMean !== undefined) repairedSyllableMean = repaired.syllableMean
+    console.log(
+      '[scoring] 复核实为已读，撤销 omission：' +
+        repaired.fixed.map((x) => `${x.ordinal}×${x.word}`).join('、') +
+        `；完整度 ${result.dimensions?.integrity} → ${repaired.integrity.toFixed(1)}`,
+    )
+  }
+}
+
+/**
+ * pitch 相似度 = 本地 F0 语调对比（用户音 vs 同句标准音）：
+ * f0Track 提基频 → 相对半音 → compareProsody（曲线 / 音域 / 句末）。
+ * ⚠️ 用户音频用刚解码的 PCM，本地算；标准音 F0 进程内缓存。**不再额外调讯飞**。
+ * 没有参照 / F0 提取失败时为 undefined，scoreSentence 对 undefined 不扣这一项。
+ */
+let pitch: number | undefined
+if (!invalid && pcmForArchive) {
+  try {
+    const userF0 = f0Track(pcmInt16ToFloat32(pcmForArchive))
+    const refF0 = await standardF0Track(article)
+    if (refF0) pitch = compareProsody(userF0, refF0)?.score ?? undefined
+  } catch (err) {
+    console.warn('[scoring] pitch 相似度计算失败（不扣 pitch 项）：' + (err as Error).message)
+  }
+}
 const breakdown = scoreSentence(words, {
   ...(result.dimensions ?? {}),
   ...(result.syllableErrorRate === undefined ? {} : { syllableErrorRate: result.syllableErrorRate }),
   longGapCount: gaps.longGapCount,
   longestGapMs: gaps.longestGapMs,
   referenceWordCount,
+  ...(effectiveIntegrity === undefined ? {} : { integrity: effectiveIntegrity }),
+  ...(repairedWordMean === undefined ? {} : { wordMean: repairedWordMean }),
+  ...(repairedSyllableMean === undefined ? {} : { syllableMean: repairedSyllableMean }),
+  ...(pitch === undefined ? {} : { pitch }),
 })
 const score = breakdown?.score ?? Math.round(result.total)
 if (!breakdown) {
@@ -445,7 +544,11 @@ export async function runScoring(submissionId: string): Promise<void> {
       return fail(submissionId, (err as Error).message, kind, code)
     }
     if (computed.invalid) {
-      return fail(submissionId, '读的内容与原文不符，请对照原文重读', 'invalid', computed.invalid)
+      const error =
+        computed.invalid === 'INCOMPLETE_READING'
+          ? '这次读得不够完整，请把整句读完再提交'
+          : '读的内容与原文不符，请对照原文重读'
+      return fail(submissionId, error, 'invalid', computed.invalid)
     }
     const { result, breakdown, score, audioBytes, audioDurationMs, pcmForArchive } = computed
 

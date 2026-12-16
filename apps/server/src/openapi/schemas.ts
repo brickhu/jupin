@@ -319,10 +319,16 @@ export const CookieAwardViewSchema = z
 
 export const ScorePartsSchema = z
   .object({
+    /** 2026-12-16 v4：地道 / 准确 / 流利 + 四个缺口扣分 */
+    standard: z.number(),
     accuracy: z.number(),
     fluency: z.number(),
+    wordMean: z.number(),
+    syllableMean: z.number(),
+    pitch: z.number(),
     vocabulary: z.number(),
     completeness: z.number(),
+    version: z.literal('v4').optional(),
     weakness: z.number(),
     /** ⭐ 读准率（绿词占比，0–100）—— 榜单并列排序用 */
     wordCorrect: z.number(),
@@ -692,7 +698,7 @@ export const SubmissionStatusResponseSchema = okEnvelope(
       /**
        * ⭐ 细分错误码（只在 failed 且 failKind='invalid' 时可能有）：
        * VOICE_NOT_DETECTED（没检测到朗读）/ AUDIO_QUALITY_LOW（环境太吵）/
-       * CONTENT_MISMATCH（内容与原文不符）。端侧按它给不同提示。
+       * CONTENT_MISMATCH（内容与原文不符）/ INCOMPLETE_READING（完整度<85）。端侧按它给不同提示。
        */
       code: z.string().optional(),
 
