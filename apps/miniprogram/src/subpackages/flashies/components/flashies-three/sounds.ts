@@ -10,7 +10,7 @@
  *   · show(view)：舞台挂载完成、enter 运镜开始（stage.show 的 start 时间）；
  *   · translate(view)：transit 运镜开始（stage.translate 的 start 时间）。
  * 每个 cue 在一个 scene 入场周期内只响一次；离开 / 重新 show / dispose 都重置。
- * 离场：不论哪个 scene，都统一播一次 /assets/whoosh.wav（下降扫频「收起」音，沿用现有已调音量的 whoosh）。
+ * 离场：不论哪个 scene，都统一播一次 /assets/collapse.wav（柔和下行收拢音，像小物件被收起来）。
  *
  * 本模块纯逻辑（不直接 import wx / 音频单例）：`begin` 与 `tick` 用调用方传入的毫秒时钟，
  * 播放函数由 index.ts 注入（那里用 lib/audio/play 的全局单例 playSound），方便单测。
@@ -30,7 +30,7 @@ export const SCENE_ENTER_SOUNDS: Record<string, readonly SceneSoundCue[]> = {
 }
 
 /** 统一离场（收起）音效：scene 无关，只在真正进入 leave 时响一次 */
-export const HIDE_SOUND_SRC = '/assets/whoosh.wav'
+export const HIDE_SOUND_SRC = '/assets/collapse.wav'
 
 /** 取某 scene 的入场音效 cue（未知 scene 回落 cookie）；返回副本，调用方乱改不影响表 */
 export function sceneEnterSounds(scene: string): SceneSoundCue[] {

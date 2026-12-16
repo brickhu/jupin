@@ -740,8 +740,9 @@ const cues = new Map<string, WechatMiniprogram.InnerAudioContext>()
 const CUE_VOLUME: Record<string, number> = {
   '/assets/beep.wav': 0.7,
   '/assets/ding.wav': 0.7,
-  /** 闪屏离场 / 收起音：扫频+噪声跨频段宽、听感冲，音量压到 0.16 */
-  '/assets/whoosh.wav': 0.16,
+  '/assets/whoosh.wav': 0.35,
+  /** 闪屏离场「收起」：柔和下行收拢音，像小物件被收起来（不是扫频噪声 whoosh） */
+  '/assets/collapse.wav': 0.32,
   /**
    * 火柴划着 + 火苗腾起（1.05s，自合成）：前 80ms 是划擦，300ms 附近是火苗腾起。
    * ⚠️ 噪声成分比单音宽 ⇒ 峰值相同也更"冲"，所以比 beep/ding 低。

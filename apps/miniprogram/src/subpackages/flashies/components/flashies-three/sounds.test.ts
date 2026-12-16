@@ -75,7 +75,7 @@ describe('flashies-three 场景音效', () => {
 
 
 describe('flashies-three 统一离场「收起」音', () => {
-  it('任何 scene 真正离场都只播一次 whoosh；未响的入场 cue 不再补响', () => {
+  it('任何 scene 真正离场都只播一次 collapse；未响的入场 cue 不再补响', () => {
     const played: string[] = []
     const tl = createSceneSoundTimeline((src) => played.push(src))
     tl.begin('cookie', 1000)
