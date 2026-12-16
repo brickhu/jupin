@@ -35,7 +35,6 @@
 import { playerState as playbackState, stopAudio, stop as stopStandardAudio } from '../../lib/playback'
 import {
   ENERGY_PER_CHALLENGE,
-  alignWordScores,
   formatScore,
   isEnergyPassActive,
   plainWordsOf,
@@ -90,6 +89,7 @@ import { checkTipOf } from '../../lib/check-tip'
 import { renderParts } from '../../lib/score-parts'
 import * as me from '../../lib/store'
 import { renderWordColors } from '../../lib/word-colors'
+import { wordScoreDetailsOf, type WordScoreDetail } from '../../lib/word-score-detail'
 import { knownTagsOf } from '@jushuo/shared'
 import { buildPlayItemInfo } from '../../components/player/play-item-info'
 import type { PlayItemCheck, PlayItemInfo, PlayerState } from '../../components/player/play-item-info'
@@ -151,30 +151,17 @@ export interface CheckingPayload {
 }
 
 /**
- * ⭐⭐ **confirm 态点词抽屉要的数据**（逐词分数 + 词表音标 / 重音）。
+ * ⭐⭐ **confirm 态点词抽屉要的数据**（逐词分数 + 词表音标 / 重音 / 音节 / 音素明细）。
  *
  * ⚠️ 来源是**这一把的提交结果**（`SubmitResponse.words`）—— 不是参与记录里的"最好那份"：
  *    confirm 展示的就是这一把，点词也只能看这一把的逐词分。
- * ⚠️ `sylls` / `phones` 那层明细**不进这里**：首页的词抽屉只画到「分数 / 错法 / 读不准的音」，
- *    音素全量曾经在结果页里（那个页面已删，用户 2026-12-11）。
+ * ⚠️ 对齐 / 文案 / 分值色统一在 `lib/word-score-detail.ts`：确认页与最佳战绩页共用。
  */
-export interface PlayerCheckWord {
-  word: string
-  ipa: string
-  stress: string
-  score: number
-  dp: string
-  startMs: number
-  endMs: number
-  badPhones: string[]
-}
-
-/** confirm 态页面侧要的附加数据（点词抽屉用） */
 export interface PlayerCheckView {
   articleId: string
   text: string
   submissionId: string
-  words: PlayerCheckWord[]
+  words: WordScoreDetail[]
 }
 
 /** `<player>` 的公开方法（页面通过 selectComponent 调；只允许这四个 + 内部用到的生命周期） */
@@ -268,7 +255,7 @@ export interface PlayerController {
   /** confirm 态：确认战绩（唯一真正的结算） */
   confirmCheck(): void
   /** confirm 态点词：取这一词的逐词结果（没有就返回 null） */
-  wordAt(index: number): PlayerCheckWord | null
+  wordAt(index: number): WordScoreDetail | null
   /**
    * ⭐ confirm 这一把的 submission id（「听我这一遍」按它取录音）。
    * 空串 = 当前不在 confirm 态 / 还没有结果。
@@ -1457,31 +1444,14 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     }
   }
 
-  /** confirm 点词抽屉：这一把的逐词分 + 词表音标 / 重音（对不齐就整词保留、不猜） */
+  /** confirm 点词抽屉：这一把的逐词分 + 词表音标 / 重音 / 音节 / 音素（对不齐就整词保留、不猜） */
   function checkWordViewOf(
     articleId: string,
     text: string,
     r: SubmitResponse,
     submissionId: string,
   ): PlayerCheckView | null {
-    const plain = plainWordsOf(text)
-    const scored = (r.words ?? []) as { word?: string; score: number; dp?: string; startMs?: number; endMs?: number; badPhones?: string[] }[]
-    const align = alignWordScores(text, scored.map((w) => String(w.word ?? '')))
-    const words: PlayerCheckWord[] = plain.map((w, i) => {
-      const at = align[i]
-      const hit = at === null || at === undefined ? null : scored[at]
-      const dw = currentDetail?.words?.[i]
-      return {
-        word: w,
-        ipa: String(dw?.ipa ?? ''),
-        stress: dw?.stress === 1 ? '重读' : dw?.stress === -1 ? '弱读' : dw ? '普通' : '',
-        score: hit ? Math.round(hit.score) : -1,
-        dp: hit?.dp ?? '',
-        startMs: Number(hit?.startMs ?? 0),
-        endMs: Number(hit?.endMs ?? 0),
-        badPhones: Array.isArray(hit?.badPhones) ? hit!.badPhones! : [],
-      }
-    })
+    const words = wordScoreDetailsOf(text, r.words ?? [], currentDetail?.words ?? null)
     return { articleId, text, submissionId, words }
   }
 
@@ -1997,7 +1967,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     backToLatest,
     shareInfo,
     confirmCheck: () => void confirmCheck(),
-    wordAt(i: number): PlayerCheckWord | null {
+    wordAt(i: number): WordScoreDetail | null {
       return checkView?.words[i] ?? null
     },
     checkSubmissionId(): string {

@@ -4,7 +4,7 @@
     "player": "../../components/player/player",
     "boot-overlay": "/components/boot-overlay/boot-overlay",
     "ui-button": "/components/ui-button/ui-button",
-    "bottom-sheet": "/components/bottom-sheet/bottom-sheet",
+    "word-score-sheet": "/components/word-score-sheet/word-score-sheet",
     "shared-invite": "/components/shared-invite/shared-invite",
     "flashies-three": "/subpackages/flashies/components/flashies-three/index",
     "user-sheet": "/components/user-sheet/user-sheet",

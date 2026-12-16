@@ -22,32 +22,28 @@ import { BRAND, formatScore, isEnergyPassActive } from '@jushuo/shared'
 import { takePendingLocate } from '../../lib/pending-locate'
 import { refreshMe } from '../../lib/auth'
 import { syncStreak } from '../../lib/streak-sync'
-import { dictAudioSrc, markDictWordKnown } from '../../lib/audio/dict-audio'
-import { speak } from '../../lib/audio/tts'
 import {
   fetchParticipationDetail,
-  fetchSubmissionAudio,
   fetchUserProfile,
 } from '../../lib/api/client'
 import { playAudioUrl, stopAudio } from '../../lib/playback'
-import { lookupWord } from '../../lib/api/dict'
 import { fetchArticleContent } from '../../lib/content'
 import * as me from '../../lib/store'
 import { ROUTES, go, openSearchPage } from '../../lib/route'
 import { ENV } from '../../config'
 import { pageColors } from '../../lib/page-theme'
 import { resolveAvatarSrc } from '../../lib/avatar'
-import { scoreClassOf } from '../../lib/score-colors'
 import { renderParts } from '../../lib/score-parts'
+import { emptyWordScoreDetail, type WordScoreDetail } from '../../lib/word-score-detail'
 import { buildShareThumb } from '../../lib/share-thumb'
 import { recordTextOf, shareCardTokensOf, type ShareCardModel } from '../../lib/share-card'
 import { parseShareLaunch } from '../../lib/share-link'
 import { createPlayerController } from './player-controller'
-import type { PlayerCheckWord, PlayerController, PlayerHandle } from './player-controller'
+import type { PlayerController, PlayerHandle } from './player-controller'
 import { cookieFlowStep, rankFlowStep, DEFAULT_CONFIRM_TEXT, type FlowStep } from '../../lib/flashies-steps'
 import { waitForFlashies, type FlashiesFlowHandle } from '../../lib/flashies-flow'
 import type { FlashiesViewInput } from '../../subpackages/flashies/components/flashies-three/view'
-import type { AudioRef, ClaimCookiesResponse, DictAudioRefs } from '@jushuo/shared'
+import type { ClaimCookiesResponse } from '@jushuo/shared'
 
 /**
  * 共享的 FlowStep（cookieFlowStep / rankFlowStep / 连战步骤）→ flashies-three view：
@@ -98,26 +94,6 @@ function newScratch() {
     touchActive: false,
     /** 首页浏览态分享缩略图：按 articleId 缓存 { 路径, 数据签名 }；只在点分享时生成 */
     shareThumbCache: {} as Record<string, { path: string; sig: string }>,
-  }
-}
-
-/** 空白的 confirm 逐词得分面板 */
-function blankScoreSheet() {
-  return {
-    visible: false,
-    wi: -1,
-    word: '',
-    ipa: '',
-    meaning: '',
-    score: -1,
-    dp: '',
-    stress: '',
-    levelClass: '',
-    badPhones: [] as string[],
-    startMs: 0,
-    endMs: 0,
-    /** 这个词的英美发音（静态存储；null = 还没存，播时回退直连/TTS） */
-    audio: { us: null, uk: null } as DictAudioRefs,
   }
 }
 
@@ -192,8 +168,8 @@ Page({
     canGoRecommended: false,
     /** 点词释义：只保留开关和定位，数据在 word-sheet 组件内 */
     wordSheet: { visible: false, articleId: '', text: '', wi: -1 },
-    /** confirm 态点词：逐词得分面板（与词卡共用分段抽屉） */
-    scoreSheet: blankScoreSheet(),
+    /** confirm 态点词：词级评分明细（新组件 word-score-sheet） */
+    wordScore: { visible: false, detail: null as WordScoreDetail | null, submissionId: '' },
     /** 扫码回流弹层：TA 的战绩（prd §7.11a） */
     sharedInvite: blankSharedInvite(),
     /** ⭐ 分享金句的底部菜单（prd §7.11b） */
@@ -431,7 +407,14 @@ Page({
     if (!articleId || !clean) return
     const wi = Number(d.index)
     if (this.data.playerState === 'confirm') {
-      this.openScoreSheet(wi)
+      const controller = this.data.scratch.controller
+      this.setData({
+        wordScore: {
+          visible: true,
+          detail: controller?.wordAt(wi) ?? emptyWordScoreDetail(clean),
+          submissionId: controller?.checkSubmissionId() ?? '',
+        },
+      })
       return
     }
     this.setData({ wordSheet: { visible: true, articleId, text: clean, wi } })
@@ -447,99 +430,9 @@ Page({
     this.setData({ 'wordSheet.visible': false })
   },
 
-  async playWord(word: string, ref?: AudioRef | null): Promise<void> {
-    const clean = String(word || '')
-    if (!clean) return
-    stopAudio()
-    /** ⭐ 优先我们自己的静态副本，其次有道直连 */
-    const dictUrl = await dictAudioSrc(clean, 1, ref)
-    if (dictUrl) {
-      try {
-        await playAudioUrl(dictUrl, '词典发音', () => {})
-        markDictWordKnown(clean)
-        return
-      } catch {
-        /* 词典没这条 / 网络 / 白名单 ⇒ 下一步 */
-      }
-    }
-    const file = await speak(clean)
-    if (file) await playAudioUrl(file, '插件发音', () => {})
-  },
-
-  // ── confirm 逐词得分面板 ────────────────────────────────────
-  openScoreSheet(wi: number): void {
-    const controller = this.data.scratch.controller
-    const word: PlayerCheckWord | null = controller?.wordAt(wi) ?? null
-    if (!word) {
-      this.setData({ scoreSheet: { ...blankScoreSheet(), visible: true, wi } })
-      return
-    }
-    const dpLabel: Record<string, string> = {
-      normal: '发音正常',
-      omission: '漏读',
-      insertion: '多读',
-      repetition: '重复读',
-      mispronunciation: '发音不准',
-    }
-    const score = word.score
-    this.setData({
-      scoreSheet: {
-        visible: true,
-        wi,
-        word: word.word,
-        ipa: word.ipa,
-        meaning: '查询中…',
-        score,
-        dp: word.dp ? (dpLabel[word.dp] ?? word.dp) : '没有这一词的评分',
-        stress: word.stress,
-        levelClass: scoreClassOf(score),
-        badPhones: word.badPhones,
-        startMs: word.startMs,
-        endMs: word.endMs,
-        audio: { us: null, uk: null },
-      },
-    })
-    /** ⭐ 释义走词典（与浏览态词卡同一条：见 lib/api/dict） */
-    const clean = word.word
-    void lookupWord(clean).then(({ entry, error }) => {
-      if (!this.data.scoreSheet.visible || this.data.scoreSheet.word !== clean) return
-      this.setData({
-        'scoreSheet.meaning': entry?.senses?.[0] ?? '词典没取到：' + (error || '未知原因'),
-        'scoreSheet.audio': entry?.audio ?? { us: null, uk: null },
-      })
-    })
-  },
-
-  onScoreClose() {
-    this.setData({ 'scoreSheet.visible': false })
-  },
-
-  /** ⭐ 「听我这一遍」—— 只播这个词在我录音里的那一段 */
-  async onScorePlayMine() {
-    const { startMs, endMs, word } = this.data.scoreSheet
-    if (!(endMs > startMs)) {
-      wx.showToast({ title: '这一遍没有分段录音', icon: 'none' })
-      return
-    }
-    const sid = this.data.scratch.controller?.checkSubmissionId() ?? ''
-    if (!sid) {
-      wx.showToast({ title: '这一遍没有分段录音', icon: 'none' })
-      return
-    }
-    try {
-      const r = await fetchSubmissionAudio(sid)
-      const src = r.audio?.src
-      if (!src) throw new Error('录音已经不在了')
-      stopAudio()
-      await playAudioUrl(src, '我的发音', () => {}, { startMs, endMs })
-    } catch (err) {
-      wx.showToast({ title: (err as Error).message || '放不出来', icon: 'none' })
-    }
-  },
-
-  /** ⭐ 「听标准」—— 与词卡那颗喇叭同一条链路 */
-  onScorePlayStd() {
-    void this.playWord(this.data.scoreSheet.word, this.data.scoreSheet.audio?.us)
+  /** 词级评分抽屉关闭（内容 / 释义 / 试听都在 word-score-sheet 里） */
+  onWordScoreClose() {
+    this.setData({ 'wordScore.visible': false })
   },
 
   // ── 扫码回流（prd §7.11a）──────────────────────────────────

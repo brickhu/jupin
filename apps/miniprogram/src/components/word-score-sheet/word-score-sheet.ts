@@ -1,0 +1,131 @@
+import type { DictAudioRefs } from '@jushuo/shared'
+
+import { fetchSubmissionAudio } from '../../lib/api/client'
+import { lookupWord } from '../../lib/api/dict'
+import { dictAudioSrc, markDictWordKnown } from '../../lib/audio/dict-audio'
+import { speak } from '../../lib/audio/tts'
+import { playAudioUrl, stopAudio } from '../../lib/playback'
+import { wordScoreViewOf, type WordScoreDetail } from '../../lib/word-score-detail'
+
+/**
+ * ⭐ **词级评分明细抽屉**（bottom-sheet 外壳）—— 确认页 / 最佳战绩页共用。
+ *
+ * 显示：分数 / 错法 / 句重音 / 读不准的音 / 音节明细 / 音素明细 / 释义，
+ * 并可「听我这一遍」（只播这个词的录音区间）与「听标准」。
+ *
+ * · 入参 `detail` 用 `lib/word-score-detail.ts` 造（两页共用同一套对齐 / 映射）；
+ * · `submissionId` 是「听我这一遍」取录音要的提交 id（确认页 = 这一把，最佳战绩 = 被采纳那份）；
+ * · 释义 / 标准发音按 word 调词典（与 word-sheet 同一条 lookupWord 缓存）；
+ * · 外壳（遮罩 / 抓手 / 上滑动画 / 下拉关闭）全部交给 bottom-sheet，不自己再写一份。
+ *
+ * ⚠️ 不再在页面里内联一份：旧的 `pages/index` 逐词 bottom-sheet 已删（2026-12-16）。
+ */
+
+interface Internals {
+  /** 词典查询代次：关掉/换词后，上一次的异步结果不能再覆盖当前词的释义 */
+  lookupSeq: number
+}
+
+const priv = (ctx: unknown): Internals => {
+  const p = ctx as Internals
+  if (p.lookupSeq === undefined) p.lookupSeq = 0
+  return p
+}
+
+Component({
+  properties: {
+    show: { type: Boolean, value: false },
+    /** WordScoreDetail（lib/word-score-detail.ts）；没有评分时也可传（显示「—」） */
+    detail: { type: Object, value: {} as WordScoreDetail },
+    /** 「听我这一遍」的提交 id（取这段录音用） */
+    submissionId: { type: String, value: '' },
+  },
+
+  data: {
+    view: wordScoreViewOf(null),
+    /** 词典释义（加载中时是「查询中…」） */
+    meaning: '',
+  },
+
+  observers: {
+    'show, detail'(show: boolean, detail: WordScoreDetail | null) {
+      const p = priv(this)
+      p.lookupSeq++
+      if (!show) return
+      const view = wordScoreViewOf(detail)
+      this.setData({ view, meaning: view.word ? '查询中…' : '' })
+      if (view.word) void this.loadMeaning(view.word)
+    },
+  },
+
+  lifetimes: {
+    detached() {
+      priv(this).lookupSeq++
+    },
+  },
+
+  methods: {
+    onClose() {
+      this.triggerEvent('close')
+    },
+
+    async loadMeaning(word: string) {
+      const p = priv(this)
+      const seq = ++p.lookupSeq
+      const { entry, error } = await lookupWord(word)
+      if (seq !== p.lookupSeq) return
+      if (!this.data.show || this.data.view.word !== word) return
+      this.setData({
+        meaning: entry?.senses?.[0] ?? '词典没取到：' + (error || '未知原因'),
+      })
+    },
+
+    /** 只播这个词在「这一遍」录音里的那一段 */
+    async onPlayMine() {
+      const detail = this.data.detail as WordScoreDetail | null
+      if (!detail) return
+      if (!(detail.endMs > detail.startMs)) {
+        wx.showToast({ title: '这一遍没有分段录音', icon: 'none' })
+        return
+      }
+      const sid = String(this.data.submissionId || '')
+      if (!sid) {
+        wx.showToast({ title: '这一遍没有分段录音', icon: 'none' })
+        return
+      }
+      try {
+        const r = await fetchSubmissionAudio(sid)
+        const src = r.audio?.src
+        if (!src) throw new Error('录音已经不在了')
+        stopAudio()
+        await playAudioUrl(src, '我的发音', () => {}, { startMs: detail.startMs, endMs: detail.endMs })
+      } catch (err) {
+        wx.showToast({ title: (err as Error).message || '放不出来', icon: 'none' })
+      }
+    },
+
+    /** 听标准：静态词典音频优先 → 有道直连 → 微信 TTS */
+    async onPlayStd() {
+      const word = String(this.data.view.word || '')
+      if (!word) return
+      stopAudio()
+      try {
+        const ref: DictAudioRefs['us'] | null = (await lookupWord(word)).entry?.audio?.us ?? null
+        const src = await dictAudioSrc(word, 1, ref)
+        if (src) {
+          await playAudioUrl(src, '标准发音', () => {})
+          markDictWordKnown(word)
+          return
+        }
+      } catch {
+        /* 词典音频不行 ⇒ 退 TTS */
+      }
+      try {
+        const file = await speak(word)
+        if (file) await playAudioUrl(file, '标准发音', () => {})
+      } catch (err) {
+        wx.showToast({ title: (err as Error).message || '放不出来', icon: 'none' })
+      }
+    },
+  },
+})

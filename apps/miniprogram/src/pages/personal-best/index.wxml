@@ -36,7 +36,8 @@
       <!-- 逐词上色的句子（读的是参与记录里的词表快照，不重新拉正文） -->
       <!-- -- 给改代码的人 -- 与 player 同一套词块间距：词块间 1px gap（B231） -->
       <view class="mt-lg flex flex-wrap items-end gap-[1px]">
-        <sentence parts="{{sentenceParts}}" variants="{{sentenceVariants}}" fontRpx="{{44}}" lineHeight="64rpx" />
+        <sentence parts="{{sentenceParts}}" variants="{{sentenceVariants}}" fontRpx="{{44}}" lineHeight="64rpx"
+                  bind:itemtap="onWordTap" />
       </view>
 
       <view class="mt-lg h-[1rpx] bg-page-on/10"></view>
@@ -59,4 +60,8 @@
       <text wx:if="{{rankText}}" class="block mt-[24rpx] min-h-32 text-xs leading-[32rpx] text-page-on/50">{{rankText}}</text>
     </view>
   </block>
+
+  <!-- ⭐ 点词块：词级评分明细（与确认页共用 word-score-sheet，bottom-sheet 外壳） -->
+  <word-score-sheet show="{{wordScore.visible}}" detail="{{wordScore.detail}}" submission-id="{{wordScore.submissionId}}"
+                    bind:close="onWordScoreClose" />
 </view>

@@ -9,6 +9,7 @@ import { renderParts } from '../../lib/score-parts'
 import { recordTextOf } from '../../lib/share-card'
 import { shareBestRecord } from '../../lib/share-best'
 import { renderWordColors, wordVariantOf } from '../../lib/word-colors'
+import { wordScoreDetailsOf, type WordScoreDetail } from '../../lib/word-score-detail'
 
 /**
  * ⭐⭐ **「最佳战绩」二级页**（用户 2026-12-11 定；设计稿 `2.pages/personal-best/index`）。
@@ -57,6 +58,8 @@ Page({
     /** 逐词着色的句子 */
     sentenceParts: [] as { lead: string; word: string; trail: string }[],
     sentenceVariants: [] as string[],
+    /** 词级评分抽屉（点词块打开）：当前词明细 + 被采纳那份的提交 id */
+    wordScore: { visible: false, detail: null as WordScoreDetail | null, submissionId: '' },
     /** 「累计挑战 N 次，最高得分从第 X 次挑战中产生」 */
     subtitle: '',
     /** 「位列第 R，共 M 人参与」 */
@@ -67,6 +70,8 @@ Page({
 
   /** 这一屏看的是哪一句（页面参数，不进 data） */
   articleId: '',
+  /** 按词下标对齐的评分明细（点击时取一个；不整份进渲染 data） */
+  wordDetails: [] as WordScoreDetail[],
 
   onLoad(query: Record<string, string | undefined>) {
     this.setData({ navTop: navPadTop() })
@@ -138,6 +143,7 @@ Page({
         infoRows: checkInfoRowsOf({ createdAt: i.createdAt, attempts: i.seq }),
       }))
     const wordViews = renderWordColors(text, (rec.wordScores ?? []) as never)
+    this.wordDetails = wordScoreDetailsOf(text, rec.wordScores ?? [], rec.words)
     return {
       loading: false,
       error: '',
@@ -160,6 +166,20 @@ Page({
   onVoiceError(e: WechatMiniprogram.CustomEvent) {
     const msg = String((e.detail as { message?: string } | undefined)?.message || '')
     if (msg) wx.showToast({ title: msg, icon: 'none' })
+  },
+
+  /** ⭐ 点词块 ⇒ 打开词级评分明细（与确认页共用 word-score-sheet；读被采纳那份的分） */
+  onWordTap(e: WechatMiniprogram.CustomEvent<{ index?: number }>) {
+    const i = Number((e.detail as { index?: number } | undefined)?.index)
+    const detail = Number.isFinite(i) ? this.wordDetails[i] : undefined
+    if (!detail) return
+    this.setData({
+      wordScore: { visible: true, detail, submissionId: this.data.submissionId },
+    })
+  },
+
+  onWordScoreClose() {
+    this.setData({ 'wordScore.visible': false })
   },
 
   /** 分享最佳战绩（带不带语音由 lib 里的 ActionSheet 问；本页只触发） */

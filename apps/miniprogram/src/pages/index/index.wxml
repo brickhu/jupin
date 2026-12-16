@@ -44,31 +44,9 @@
   <word-sheet show="{{wordSheet.visible}}" article-id="{{wordSheet.articleId}}" word="{{wordSheet.text}}"
               index="{{wordSheet.wi}}" bind:close="onWordSheetClose" />
 
-  <!-- ⭐ confirm 态点词：底部抽屉展示逐词结果（分 + 诊断 + 音标）与「听我这一遍」 -->
-  <bottom-sheet show="{{scoreSheet.visible}}" bind:close="onScoreClose">
-    <view class="py-xs pb-[40rpx] flex flex-col gap-[24rpx]">
-      <view class="flex items-baseline gap-sm">
-        <text class="font-jupin text-[length:56rpx] text-page-on">{{scoreSheet.word}}</text>
-        <text wx:if="{{scoreSheet.ipa}}" class="font-jupin text-sm text-page-on/50">{{scoreSheet.ipa}}</text>
-      </view>
-      <view class="flex items-baseline gap-[24rpx]">
-        <text class="text-[length:72rpx] font-normal {{scoreSheet.levelClass || 'text-page-on'}}">{{scoreSheet.score >= 0 ? scoreSheet.score : '—'}}</text>
-        <text class="text-sm text-page-on/50">{{scoreSheet.dp}}</text>
-        <text wx:if="{{scoreSheet.stress}}" class="text-xs px-sm py-[4rpx] rounded-full text-page-on/50 border-2 border-solid border-[rgba(19,19,17,0.12)]">{{scoreSheet.stress}}</text>
-      </view>
-      <!-- ⭐ 读不准的具体音素（引擎检出时才有；这是「错在哪」的答案） -->
-      <view wx:if="{{scoreSheet.badPhones.length}}" class="flex items-center flex-wrap gap-sm mt-sm">
-        <text class="text-xs text-page-on/65">读不准的音</text>
-        <text wx:for="{{scoreSheet.badPhones}}" wx:key="*this" class="text-sm text-warning font-semibold">/{{item}}/</text>
-      </view>
-      <!-- ⭐ A/B 试听：我这一遍 vs 标准 —— 光看分数不知道差在哪，听一下最直接 -->
-      <view class="flex gap-sm mt-[24rpx]">
-        <ui-button size="sm" variant="ghost" bind:press="onScorePlayMine">听我这一遍</ui-button>
-        <ui-button size="sm" variant="ghost" bind:press="onScorePlayStd">听标准</ui-button>
-      </view>
-      <text wx:if="{{scoreSheet.meaning}}" class="text-sm leading-[1.7] text-page-on opacity-80">{{scoreSheet.meaning}}</text>
-    </view>
-  </bottom-sheet>
+  <!-- ⭐ confirm 态点词：词级评分明细（与最佳战绩页共用 word-score-sheet，bottom-sheet 外壳） -->
+  <word-score-sheet show="{{wordScore.visible}}" detail="{{wordScore.detail}}" submission-id="{{wordScore.submissionId}}"
+                    bind:close="onWordScoreClose" />
 
   <!--
     ⭐ 分享金句（prd §7.11b）：句屏动作排那颗分享按钮 ⇒ 底部菜单（转发 / 生成金句卡）。

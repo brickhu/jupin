@@ -1,0 +1,79 @@
+<!--
+  ⭐ 词级评分明细（确认页 / 最佳战绩页共用）：bottom-sheet 外壳 + 分数 / 问题明细 / 试听。
+  ⚠️ 外壳（遮罩 / 抓手 / 下拉关闭）全部交给 bottom-sheet；长内容用 scroll-view，
+     所以 bottom-sheet 要 drag-from-grab（内容区才滚得动）。
+  ⚠️ 所有展示文案 / 颜色 class 在 lib/word-score-detail.ts 的 wordScoreViewOf 里算好，
+     WXML 不做比较 / 字符串处理（部分基础库会把小于号当标签）。
+-->
+<bottom-sheet id="word-score-sheet" show="{{show}}" max-height="78vh" drag-from-grab="{{true}}" bind:close="onClose">
+  <view class="flex flex-col" style="height:calc(78vh - 20px)">
+    <!-- 词头固定：词 + 音标 -->
+    <view class="flex-none flex items-baseline gap-sm px-md pt-[8rpx] pb-sm">
+      <text class="font-jupin text-lg leading-[1.2] text-page-on">{{view.word}}</text>
+      <text wx:if="{{view.ipa}}" class="font-jupin text-xs leading-[1.4] text-page-on/50">{{view.ipa}}</text>
+    </view>
+
+    <view class="relative flex-1 min-h-0">
+      <scroll-view scroll-y show-scrollbar="{{false}}" class="absolute left-0 top-0 right-0 bottom-0">
+        <view class="px-md pt-[8rpx] pb-[56rpx] flex flex-col gap-[24rpx]">
+          <!-- 分数 + 错法 + 句重音 -->
+          <view class="flex items-baseline gap-[24rpx]">
+            <text class="text-[length:72rpx] leading-none font-normal {{view.scoreClass || 'text-page-on'}}">{{view.scoreText}}</text>
+            <text wx:if="{{view.dpLabel}}" class="text-sm leading-[1.4] text-page-on/50">{{view.dpLabel}}</text>
+            <text wx:if="{{view.stress}}" class="text-xs px-sm py-[4rpx] rounded-full text-page-on/50 border-2 border-solid border-page-on/10">{{view.stress}}</text>
+          </view>
+
+          <!-- 读不准的具体音素（引擎检出时才有） -->
+          <view wx:if="{{view.badPhones.length}}" class="flex items-center flex-wrap gap-sm">
+            <text class="text-xs text-page-on/65">读不准的音</text>
+            <text wx:for="{{view.badPhones}}" wx:key="*this" class="text-sm text-warning font-semibold">/{{item}}/</text>
+          </view>
+
+          <!-- 音节明细：读了什么 / 哪一拍错了 -->
+          <view wx:if="{{view.sylls.length}}" class="flex flex-col gap-[8rpx]">
+            <text class="text-xs leading-[1.4] text-page-on/40">音节</text>
+            <view wx:for="{{view.sylls}}" wx:key="index" class="flex items-baseline gap-sm py-[6rpx] border-b-[1rpx] border-b-solid border-page-on/10">
+              <text class="flex-1 font-jupin text-sm leading-[1.6] text-page-on">{{item.text}}</text>
+              <text class="text-sm leading-[1.6] tabular-nums {{item.bad ? 'text-warning' : 'text-page-on/50'}}">{{item.scoreText}}</text>
+              <text wx:if="{{item.bad}}" class="text-[20rpx] leading-[1.4] text-warning">读错</text>
+            </view>
+          </view>
+
+          <!-- 音素明细：有道（分数 / 对错 / 读成 / 重音 / 时间）或讯飞（gwpp） -->
+          <view wx:if="{{view.phones.length}}" class="flex flex-col gap-[8rpx]">
+            <text class="text-xs leading-[1.4] text-page-on/40">{{view.phoneTitle}}</text>
+            <block wx:if="{{view.phoneMode === 'youdao'}}">
+              <view wx:for="{{view.phones}}" wx:key="index" class="flex flex-col gap-[4rpx] py-[8rpx] border-b-[1rpx] border-b-solid border-page-on/10">
+                <view class="flex items-center justify-between">
+                  <text class="font-jupin text-sm leading-[1.6] text-page-on">/{{item.text}}/</text>
+                  <view class="flex items-center gap-sm">
+                    <text wx:if="{{item.scoreText}}" class="text-xs leading-[1.6] tabular-nums text-page-on/50">{{item.scoreText}}</text>
+                    <text class="text-sm leading-[1.6] {{item.bad ? 'text-warning' : 'text-success'}}">{{item.judgeText}}</text>
+                  </view>
+                </view>
+                <text wx:if="{{item.detailText}}" class="text-[20rpx] leading-[1.5] text-page-on/50">{{item.detailText}}</text>
+              </view>
+            </block>
+            <view wx:else class="flex flex-wrap gap-sm">
+              <view wx:for="{{view.phones}}" wx:key="index" class="flex items-baseline gap-[4rpx] px-sm py-[4rpx] rounded-[12rpx] {{item.bad ? 'bg-warning/20' : 'bg-page-on/10'}}">
+                <text class="font-jupin text-sm leading-[1.6] {{item.bad ? 'text-warning' : 'text-page-on'}}">{{item.text}}</text>
+                <text class="text-[18rpx] leading-[1.4] tabular-nums opacity-50">{{item.gwppText}}</text>
+              </view>
+            </view>
+          </view>
+
+          <text wx:if="{{!view.sylls.length && !view.phones.length}}" class="text-sm leading-[1.6] text-page-on/50">这个词没有音节 / 音素明细（mock 引擎或历史数据）</text>
+
+          <!-- A/B 试听：我这一遍 vs 标准 -->
+          <view class="flex gap-sm">
+            <ui-button size="sm" variant="ghost" bind:press="onPlayMine">听我这一遍</ui-button>
+            <ui-button size="sm" variant="ghost" bind:press="onPlayStd">听标准</ui-button>
+          </view>
+
+          <!-- 词典释义（与词卡同一条 lookupWord 缓存） -->
+          <text wx:if="{{meaning}}" class="text-sm leading-[1.7] text-page-on opacity-80">{{meaning}}</text>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+</bottom-sheet>
