@@ -54,6 +54,8 @@ export interface ShareCardToken {
 export interface ShareCardDim {
   key: string
   label: string
+  /** 展示用的一位小数分值（与 App 内维度条同一口径，如 '93.4'） */
+  value: string
   pct: number
 }
 
@@ -142,7 +144,12 @@ export function shareCardModelOf(input: ShareCardInput): ShareCardModel {
     translation: String(input.detail?.translation ?? '').trim(),
     bg: SHARE_CARD_BG,
     fg: SHARE_CARD_FG,
-    dims: renderParts(record.scoreParts ?? null).map((d) => ({ key: d.key, label: d.label, pct: d.pct })),
+    dims: renderParts(record.scoreParts ?? null).map((d) => ({
+      key: d.key,
+      label: d.label,
+      value: d.value,
+      pct: d.pct,
+    })),
     voiceOpen: input.voiceOpen === true,
     participationId: String(record.id ?? ''),
     articleId: String(record.articleId ?? ''),

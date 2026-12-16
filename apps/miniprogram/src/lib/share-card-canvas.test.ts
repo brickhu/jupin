@@ -66,9 +66,9 @@ const MODEL: ShareCardModel = {
   bg: '#FDFDFD',
   fg: '#290E2A',
   dims: [
-    { key: 'standard', label: '地道', pct: 80 },
-    { key: 'accuracy', label: '精准', pct: 90 },
-    { key: 'fluency', label: '流利', pct: 70 },
+    { key: 'standard', label: '地道', value: '80.1', pct: 80 },
+    { key: 'accuracy', label: '精准', value: '90.2', pct: 90 },
+    { key: 'fluency', label: '流利', value: '70.3', pct: 70 },
   ],
   voiceOpen: false,
   participationId: '0123456789abcdef01234567',
@@ -112,24 +112,29 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     expect(String(drawShareCard)).not.toContain('UNDERLINE_DOT')
   })
 
-  it('⭐ 底部三个维度条：80×12，assessment 色 + 20% 轨道，与总分并排', () => {
+  it('⭐ 底部三个维度：直接显示数值（不画分值条），数值用各自测评维度的专用色', () => {
     const { ctx, fills, texts } = fakeCtx()
     drawShareCard(ctx, MODEL, { avatar: null, qr: null })
-    // 满色填充：宽 = 80 × pct%
-    expect(fills).toContainEqual(expect.objectContaining({ color: '#8A38F5', alpha: 1, w: 64, h: 12 }))
-    expect(fills).toContainEqual(expect.objectContaining({ color: '#21B99B', alpha: 1, w: 72, h: 12 }))
-    expect(fills).toContainEqual(expect.objectContaining({ color: '#EF7203', alpha: 1, w: 56, h: 12 }))
-    // 轨道：同色 20%，宽 80
-    for (const color of ['#8A38F5', '#21B99B', '#EF7203']) {
-      expect(fills.some((f) => f.color === color && f.alpha === 0.2 && f.w === 80 && f.h === 12)).toBe(true)
-    }
-    // 三个标签在总分右侧
+    // 不再画 80×12 的条
+    expect(fills.some((f) => f.h === 12 && ['#8A38F5', '#21B99B', '#EF7203'].includes(f.color))).toBe(false)
+
+    // 标签 + 数值，数值颜色分别对应：地道紫 / 精准橙 / 流利青绿
+    const expected: [string, string, string][] = [
+      ['地道：', '80.1', '#8A38F5'],
+      ['精准：', '90.2', '#EF7203'],
+      ['流利：', '70.3', '#21B99B'],
+    ]
     const scoreX = texts.find((t) => t.text === '89')?.x ?? 0
-    for (const label of ['地道', '精准', '流利']) {
-      const t = texts.find((x) => x.text === label)
-      expect(t).toBeTruthy()
-      expect(t!.x).toBeGreaterThan(scoreX)
-      expect(t!.alpha).toBe(0.5)
+    for (const [label, value, color] of expected) {
+      const l = texts.find((x) => x.text === label)
+      const v = texts.find((x) => x.text === value)
+      expect(l).toBeTruthy()
+      expect(v).toBeTruthy()
+      expect(l!.x).toBeGreaterThan(scoreX)
+      expect(l!.alpha).toBe(0.5)
+      expect(v!.color).toBe(color)
+      expect(v!.font).toContain('20px')
+      expect(v!.x).toBeGreaterThan(l!.x)
     }
   })
 
@@ -143,9 +148,9 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     expect(int?.font).toContain('500')
     expect(int?.color).toBe('#000000')
     expect(dec?.font).toContain('32px')
-    // ⭐ 整数位比小数位下移 8px（2026-12-17 用户）
+    // ⭐ 整数位与小数位顶边对齐（用户 2026-12-17：真机渲染不同，撤掉下移 8px）
     expect(dec?.y).toBe(1004)
-    expect(int?.y).toBe(1012)
+    expect(int?.y).toBe(1004)
 
     // 二维码 104，右下角距边 56；中线 1052
     expect(draws).toContainEqual({ x: 480, y: 1000, w: 104, h: 104 })
@@ -164,7 +169,7 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
 
     const trans = texts.find((t) => t.text.startsWith('悲观'))
     expect(trans?.font).toContain('20px')
-    for (const label of ['地道', '精准', '流利']) {
+    for (const label of ['地道：', '精准：', '流利：']) {
       expect(texts.find((t) => t.text === label)?.font).toContain('20px')
     }
   })

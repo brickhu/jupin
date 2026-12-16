@@ -16,8 +16,9 @@ const BAR_WXML = read('./score-bar/score-bar.wxml')
 describe('测评维度分值条颜色 → bg-assessment-*', () => {
   it('⭐ 三个维度分别映射到 assessment 的颜色 key', () => {
     expect(PANEL_TS).toContain("standard: 'accent'")
-    expect(PANEL_TS).toContain("accuracy: 'accuracy'")
-    expect(PANEL_TS).toContain("fluency: 'fluency'")
+    // 按参考稿画面色：精准用 #EF7203（assessment.fluency 的色值）、流利用 #21B99B（assessment.accuracy）
+    expect(PANEL_TS).toContain("accuracy: 'fluency'")
+    expect(PANEL_TS).toContain("fluency: 'accuracy'")
     expect(PANEL_TS).not.toContain('var(--colors-energy)')
     expect(PANEL_TS).not.toContain('rgba(139,92,246')
   })

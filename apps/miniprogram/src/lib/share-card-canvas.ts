@@ -34,8 +34,6 @@ const SCORE_COLOR = '#000000'
 const SCORE_WEIGHT = '500'
 const SCORE_INT_FONT = 96
 const SCORE_DEC_FONT = 32
-/** 整数位相对小数位下移 8px（用户 2026-12-17） */
-const SCORE_INT_OFFSET_Y = 8
 const SENTENCE_FONT = 48
 const TRANS_FONT = 24
 const TRANS_LH = 34
@@ -51,21 +49,22 @@ const BEST_QR_SIZE = 104
 const WORD_BOX_PAD_X = 8
 const WORD_BOX_PAD_Y = 8
 const WORD_BOX_GAP = 2
-/** 底部三个测评维度条：80×12 / 行距 16 / 标签 20px */
+/** 底部三个测评维度：直接显示「标签：数值」（不再画 80×12 的条），三行 20px / 行高 28 */
 const DIM_FONT = 20
-const DIM_BAR_W = 80
-const DIM_BAR_H = 12
-const DIM_ROW_GAP = 16
+const DIM_ROW_H = 28
 const DIM_LABEL_GAP = 16
 const DIM_GAP = 24
-/** assessment 色（画布镜像 uno.config；与 score 的分值色是两套） */
+/**
+ * 三个测评维度的数值专用色（按参考稿画面：地道紫 / 精准橙 / 流利青绿）。
+ * 画布拿不到 CSS 变量，只能镜像为 hex。
+ */
 const ASSESSMENT_COLOR: Record<string, string> = {
-  /** 地道 */
+  /** 地道 — assessment.accent */
   standard: '#8A38F5',
-  /** 精准 */
-  accuracy: '#21B99B',
-  /** 流利 */
-  fluency: '#EF7203',
+  /** 精准 — 橙 */
+  accuracy: '#EF7203',
+  /** 流利 — 青绿 */
+  fluency: '#21B99B',
 }
 /** 英文文案区顶部 = 头像底部 + 48px */
 const SENTENCE_TOP = HEADER_TOP + AVATAR_SIZE + 48
@@ -523,7 +522,7 @@ export function drawShareCard(
     setFont(ctx, SCORE_INT_FONT, SERIF_FONT_FAMILY, SCORE_WEIGHT)
     intW = ctx.measureText(scoreInt).width
     scoreW += intW
-    ctx.fillText(scoreInt, PAD, scoreTop + SCORE_INT_OFFSET_Y)
+    ctx.fillText(scoreInt, PAD, scoreTop)
   }
   if (scoreDec) {
     setFont(ctx, SCORE_DEC_FONT, SERIF_FONT_FAMILY, SCORE_WEIGHT)
@@ -531,37 +530,31 @@ export function drawShareCard(
     ctx.fillText(scoreDec, PAD + intW, scoreTop)
   }
 
-  /** ⭐ 三个测评维度的分值条：总分右侧，80×12，同一组与二维码横向中线对齐 */
+  /** ⭐ 三个测评维度：总分右侧直接显示「标签：数值」（不再画小条），整组与二维码横向中线对齐 */
   const dims = (Array.isArray(model.dims) ? model.dims : []).slice(0, 3)
   if (dims.length > 0) {
     setFont(ctx, DIM_FONT, FONT_FAMILY)
+    const labels = dims.map((d) => String(d.label ?? '') + '：')
     let labelW = 0
-    for (const d of dims) labelW = Math.max(labelW, ctx.measureText(String(d.label ?? '')).width)
+    for (const label of labels) labelW = Math.max(labelW, ctx.measureText(label).width)
     const dimX = PAD + scoreW + DIM_GAP
-    const barX = dimX + labelW + DIM_LABEL_GAP
-    const blockH = dims.length * DIM_BAR_H + (dims.length - 1) * DIM_ROW_GAP
+    const valueX = dimX + labelW + DIM_LABEL_GAP
+    const blockH = dims.length * DIM_ROW_H
     const dimTop = qrCenterY - blockH / 2
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'middle'
     for (let i = 0; i < dims.length; i++) {
       const d = dims[i]!
-      const rowTop = dimTop + i * (DIM_BAR_H + DIM_ROW_GAP)
+      const rowMid = dimTop + i * DIM_ROW_H + DIM_ROW_H / 2
       const color = ASSESSMENT_COLOR[String(d.key ?? '')] ?? model.fg
-      const pct = Math.max(0, Math.min(100, Number(d.pct) || 0))
 
-      /** 标签：50% 弱化，与条垂直居中 */
-      setFont(ctx, DIM_FONT, FONT_FAMILY)
+      /** 标签：50% 弱化；数值：用对应测评维度的专用色 */
       ctx.fillStyle = model.fg
       ctx.globalAlpha = 0.5
-      ctx.textAlign = 'left'
-      ctx.textBaseline = 'middle'
-      ctx.fillText(String(d.label ?? ''), dimX, rowTop + DIM_BAR_H / 2)
+      ctx.fillText(labels[i]!, dimX, rowMid)
       ctx.globalAlpha = 1
-
-      /** 轨道：同色 20% 透明；填充：assessment 原色，宽 = 80 × pct% */
       ctx.fillStyle = color
-      ctx.globalAlpha = 0.2
-      ctx.fillRect(barX, rowTop, DIM_BAR_W, DIM_BAR_H)
-      ctx.globalAlpha = 1
-      ctx.fillRect(barX, rowTop, (DIM_BAR_W * pct) / 100, DIM_BAR_H)
+      ctx.fillText(String(d.value ?? '—'), valueX, rowMid)
     }
   }
 

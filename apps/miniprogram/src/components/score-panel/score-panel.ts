@@ -10,10 +10,12 @@ import { scoreDigitsOf } from '../../lib/score-digits'
 
 /**
  * 三个测评维度的颜色 key —— 落到 score-bar 的 bg-assessment-* 工具类（uno.config 的 assessment）。
- * 地道(standard) → assessment.accent；精准(accuracy) → assessment.accuracy；流利(fluency) → assessment.fluency。
+ * ⚠️ 颜色按统一测评色的画面（参考稿 / 分享卡同款）：地道紫、精准橙、流利青绿。
+ *    注意 uno.config 里 #EF7203 的 key 是 assessment.fluency、#21B99B 的 key 是 assessment.accuracy
+ *    —— key 名与这里的中文维度名相反，别按 key 名字面硬对（按画面色走）。
  */
 type DimTone = 'accent' | 'accuracy' | 'fluency'
-const TONE_OF: Record<string, DimTone> = { standard: 'accent', accuracy: 'accuracy', fluency: 'fluency' }
+const TONE_OF: Record<string, DimTone> = { standard: 'accent', accuracy: 'fluency', fluency: 'accuracy' }
 
 const timers = new WeakMap<object, ReturnType<typeof setTimeout>>()
 type BarRow = { key: string; label: string; value: string; pct: number; tone: DimTone; delay: number }

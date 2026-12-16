@@ -106,6 +106,7 @@ describe('shareCardModelOf —— 卡片模型', () => {
       }),
     })
     expect(model.dims.map((d) => d.label)).toEqual(['地道', '精准', '流利'])
+    expect(model.dims.map((d) => d.value)).toEqual(['80.3', '90.6', '70.2'])
     expect(model.dims.map((d) => Math.round(d.pct))).toEqual([80, 91, 70])
   })
 
