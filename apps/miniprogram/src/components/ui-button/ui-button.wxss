@@ -13,7 +13,7 @@
  *   fill    : bg=--ub-bg  border=--ub-bg      text=--ub-fg
  *   outline : bg=--ub-bg 0%（透明）  border=--ub-bg 100%  text=--ub-bg
  *   ghost   : bg=透明      border=透明          text=--ub-bg
- *   glass   : bg=--ub-bg 10% + 边框 --ub-bg 50% + 模糊  text=--ub-bg
+ *   glass   : bg=--ub-bg 5% + 边框 --ub-bg 50% + 模糊  text=--ub-bg
  * ⚠️ 外部覆盖仍走 --btn-bg / --btn-fg；disabled 按 variant 各自 color-mix。
  */
 
@@ -97,10 +97,10 @@
 }
 
 /*
- * glass：用 --ub-bg 做 **10% 透明底** + **50% 透明边框** + 背景模糊；文字/图标用 --ub-bg。
+ * glass：用 --ub-bg 做 **5% 透明底** + **50% 透明边框** + 背景模糊；文字/图标用 --ub-bg。
  *
  * ⭐ 底色/边框**从 --ub-bg 实时算**：
- *      bg = color-mix(in srgb, var(--ub-bg) 10%, transparent)
+ *      bg = color-mix(in srgb, var(--ub-bg) 5%, transparent)
  *      border = color-mix(in srgb, var(--ub-bg) 50%, transparent)
  *    ⇒ 卡片里的按钮配动态主题色时，玻璃底/边框也跟着走。
  *
@@ -109,11 +109,11 @@
  *    ⚠️ 别删它（由 src/wxss-color-mix.test.ts 守着）。
  * ⚠️ 「--btn-glass」 仍是底色的可选覆盖口子（不对外主推）。
  * ⚠️ backdrop-filter 在小程序里支持不稳（Skyline 不支持）⇒ 它是**增强**：
- *    不生效时就是纯 10% 半透明底，布局与字色都不变，不会白屏或错位。
+ *    不生效时就是纯 5% 半透明底，布局与字色都不变，不会白屏或错位。
  */
 .ub-glass {
   background-color: var(--ub-bg);
-  background-color: var(--btn-glass, color-mix(in srgb, var(--ub-bg) 10%, transparent));
+  background-color: var(--btn-glass, color-mix(in srgb, var(--ub-bg) 5%, transparent));
   border-color: var(--ub-bg);
   border-color: color-mix(in srgb, var(--ub-bg) 50%, transparent);
   color: var(--ub-bg);
@@ -142,7 +142,7 @@
 }
 .ub-disabled.ub-glass {
   background-color: var(--ub-bg);
-  background-color: color-mix(in srgb, var(--ub-bg) 5%, transparent);
+  background-color: color-mix(in srgb, var(--ub-bg) 2.5%, transparent);
   border-color: var(--ub-bg);
   border-color: color-mix(in srgb, var(--ub-bg) 25%, transparent);
   color: var(--ub-bg);
