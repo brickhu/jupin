@@ -33,10 +33,12 @@ describe('Canvas JupinSerif 真机字体加载', () => {
 
   it('⭐ ensureCanvasFont 成功一次后缓存，重复分享不重复 loadFontFace', async () => {
     let loads = 0
+    let lastOpts: Record<string, unknown> = {}
     vi.stubGlobal('__JUPIN_FONT_SOURCE__', 'url("data:font/woff;charset=utf-8;base64,AAAA")')
     vi.stubGlobal('wx', {
-      loadFontFace: (opts: { success?: () => void }) => {
+      loadFontFace: (opts: { success?: () => void } & Record<string, unknown>) => {
         loads += 1
+        lastOpts = opts
         Promise.resolve().then(() => opts.success?.())
       },
     })
@@ -46,6 +48,9 @@ describe('Canvas JupinSerif 真机字体加载', () => {
     expect(b).toBe(true)
     expect(await mod.ensureCanvasFont()).toBe(true)
     expect(loads).toBe(1)
+    /** ⭐ 必须在 App.onLaunch 以 global:true 调用（官方文档：否则只在调用页面生效、offscreen canvas 不命中） */
+    expect(lastOpts.global).toBe(true)
+    expect(lastOpts.scopes).toEqual(['native'])
     /** 成功后在真机 Canvas 里只写单个 family（带 fallback 列表会被忽略） */
     const canvas = await import('./share-card-canvas')
     expect(canvas.canvasSerifFontFamilyOf()).toBe('JupinSerif')
@@ -82,5 +87,10 @@ describe('字体加载代码不是每次绘制都调', () => {
   it('exportShareCard 只在导出入口 await ensureCanvasFont（绘制函数里没有 loadFontFace）', () => {
     expect((EXPORT.match(/await ensureCanvasFont\(\)/g) ?? []).length).toBe(1)
     expect(CANVAS).not.toContain('loadFontFace(')
+  })
+
+  it('App.onLaunch 预热一次（global:true 需在 app.js 调用）', () => {
+    const APP = read('../app.ts')
+    expect(APP).toContain('void ensureCanvasFont()')
   })
 })

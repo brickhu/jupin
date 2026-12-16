@@ -27,6 +27,13 @@
 
 ## 在做
 
+- [ ] **B246** **Canvas 字体 global:true（单 family 后变黑体的修复）**（2026-12-17 用户）
+  · 用户：「更不对，直接加载黑体了」——说明 B245 的单 family 生效后 `JupinSerif` 在 Canvas 2D 里没被命中。
+  · 查官方文档：`global` 默认 false，「2.10.0 起支持全局生效，需在 app.js 中调用」；B245 仅在 App.onLaunch 调用、
+    没设 `global:true`，注册只按页面作用域，离屏 canvas 拿不到。
+  · 修：`ensureCanvasFont` 的 `loadFontFace` 加 `global: true`（调用点已在 App.onLaunch 预热）；保留成功后单 family。
+  · 做完的标志：字体测试断言 opts.global===true / scopes===['native']，app.ts 有预热；typecheck/test/build 通过。
+
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。

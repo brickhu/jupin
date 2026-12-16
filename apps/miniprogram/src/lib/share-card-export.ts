@@ -60,6 +60,7 @@ export function ensureCanvasFont(): Promise<boolean> {
       load({
         family: 'JupinSerif',
         source,
+        global: true,
         scopes: ['native'],
         success: () => {
           clearTimeout(timer)
