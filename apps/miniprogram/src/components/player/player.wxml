@@ -285,7 +285,7 @@
             </block>
           </view>
         </view>
-        <view class="flex-none w-[96rpx] h-[96rpx] rounded-full flex items-center justify-center {{checkIsUpdate || checkFirstEver ? 'bg-accent text-primary-on' : 'bg-page-on text-page'}} {{checkBusy ? 'opacity-70 pointer-events-none' : ''}}"
+        <view class="flex-none w-104 h-104 rounded-full flex items-center justify-center {{checkIsUpdate || checkFirstEver ? 'bg-accent text-primary-on' : 'bg-page-on text-page'}} {{checkBusy ? 'opacity-70 pointer-events-none' : ''}}"
               catchtap="onConfirm" aria-role="button" aria-label="{{checkBtnText}}">
           <spinner wx:if="{{checkBusy}}" size="32rpx" />
           <ui-icon wx:else class="w-40 h-40 text-[44rpx] leading-[44rpx]" name="local:yes" />
