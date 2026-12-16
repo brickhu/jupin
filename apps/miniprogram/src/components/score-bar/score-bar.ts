@@ -1,0 +1,48 @@
+/**
+ * 分值条：标签 + 彩色轨道 + 数字。
+ *
+ * ⚠️ 初始宽度固定为 0；挂载/传值后下一拍才写目标宽度，靠 CSS transition 从 0 涨到
+ *    pct。不要直接用 width:{{pct}}% —— 首帧就是目标值，不会有动画。
+ */
+const timers = new WeakMap<object, ReturnType<typeof setTimeout>>()
+
+Component({
+  options: { virtualHost: true },
+  properties: {
+    label: { type: String, value: '' },
+    value: { type: String, value: '—' },
+    pct: { type: Number, value: 0 },
+    color: { type: String, value: '#8b5cf6' },
+    track: { type: String, value: 'rgba(139,92,246,0.16)' },
+    delay: { type: Number, value: 0 },
+  },
+  data: { width: 0 },
+  lifetimes: {
+    attached() {
+      this.schedule()
+    },
+    detached() {
+      const t = timers.get(this)
+      if (t) clearTimeout(t)
+    },
+  },
+  observers: {
+    pct() {
+      this.schedule()
+    },
+  },
+  methods: {
+    schedule() {
+      const old = timers.get(this)
+      if (old) clearTimeout(old)
+      const target = Math.max(0, Math.min(100, Number(this.data.pct) || 0))
+      this.setData({ width: 0 })
+      timers.set(
+        this,
+        setTimeout(() => {
+          this.setData({ width: target })
+        }, 60),
+      )
+    },
+  },
+})

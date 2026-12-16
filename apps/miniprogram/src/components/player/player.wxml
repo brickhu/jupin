@@ -75,18 +75,13 @@
               bind:itemlongpress="onWordLongPress" />
           </view>
           <!--
-            ⭐ confirm：分数环卡 + 👍 点评（设计稿 1. pages/index/confirm）。
-            ⚠️ 卡上的分项环与「展开提交信息」都在 <score-rings> 里（组件自管展开态）。
+            ⭐ confirm：新分值面板（设计稿 1. pages/index/confirm）；点评文案已去掉。
+            ⚠️ 三条「地道/精准/流利」的分值条与右侧大总分都在 <score-panel> 里；
+               这里只负责把它推到内容底部，其它扣分维度不上界面。
           -->
           <view wx:if="{{checkScoreText && item.articleId === checkArticleId}}"
-                class="transition-[opacity,transform] duration-[280ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{phase === 'confirm' ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-[8rpx] pointer-events-none'}}">
-            <view class="mt-[1rem]">
-              <score-rings score="{{checkScoreText}}" dims="{{checkDims}}" rows="{{checkInfoRows}}" />
-            </view>
-            <view wx:if="{{checkTipText}}" class="flex items-start gap-sm px-[4rpx] mt-[24rpx]">
-              <text class="text-[40rpx] leading-[56rpx] flex-none">👍</text>
-              <text class="flex-1 text-[24rpx] leading-[32rpx] text-page-on">{{checkTipText}}</text>
-            </view>
+                class="mt-auto transition-[opacity,transform] duration-[280ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{phase === 'confirm' ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-[8rpx] pointer-events-none'}}">
+            <score-panel score="{{checkScoreText}}" dims="{{checkDims}}" />
           </view>
 
           <view wx:if="{{item.translation}}"
@@ -258,37 +253,35 @@
     </block>
     <block wx:elif="{{phase === 'confirm'}}">
       <!--
-        ⭐ confirm 态（设计稿 1. pages/index/confirm）：
-        对比行（✓ 前高 ← 本次 / 前高 → ✓ 本次 / 首次只有一个数）+ 大按钮 + 底注。
-        ⚠️ 没有返回 / 重读 / 分享：confirm 只有「确认」这一条主路（用户 2026-12-11）。
+        ⭐ confirm 态布局（2026-12-16 用户给图）：
+        分隔线 + 左「最佳战绩标签 / 前高 → 本次」+ 右圆形确认键。
+        ⚠️ 没有返回 / 重读 / 分享：confirm 只有「确认」这一条主路。
       -->
-      <view class="flex items-center justify-center gap-sm tabular-nums mb-[24rpx]">
-        <block wx:if="{{checkFirstEver}}">
-          <view class="flex items-center gap-xs">
-            <ui-icon class="text-[32rpx] text-success" name="local:checked" />
-            <text class="text-[32rpx] leading-[56rpx] {{checkScoreCls}}">{{checkScoreText}}</text>
+      <view class="w-full h-[2rpx] bg-page-on/15 mb-[22rpx]"></view>
+      <view class="w-full flex items-end justify-between gap-md">
+        <view class="min-w-0 flex-1">
+          <text class="block text-[24rpx] leading-[32rpx] text-page-on/50">{{checkFirstEver ? '首次挑战' : (checkIsUpdate ? '更新最佳战绩' : '最佳战绩保留')}}</text>
+          <view class="flex items-center gap-sm mt-[6rpx] tabular-nums">
+            <block wx:if="{{checkFirstEver}}">
+              <text class="text-[44rpx] leading-[56rpx] {{checkScoreCls}}">{{checkScoreText}}</text>
+            </block>
+            <block wx:elif="{{checkIsUpdate}}">
+              <text class="text-[40rpx] leading-[52rpx] text-page-on/50">{{checkPrevText}}</text>
+              <text class="text-[28rpx] leading-[40rpx] text-page-on/40">→</text>
+              <text class="text-[44rpx] leading-[56rpx] {{checkScoreCls}}">{{checkScoreText}}</text>
+            </block>
+            <block wx:else>
+              <text class="text-[44rpx] leading-[56rpx] {{checkPrevCls}}">{{checkPrevText}}</text>
+              <text class="text-[28rpx] leading-[40rpx] text-page-on/40">→</text>
+              <text class="text-[40rpx] leading-[52rpx] text-page-on/50">{{checkScoreText}}</text>
+            </block>
           </view>
-        </block>
-        <block wx:elif="{{checkIsUpdate}}">
-          <text class="text-[32rpx] leading-[56rpx] {{checkPrevCls}}">{{checkPrevText}}</text>
-          <ui-icon class="text-[32rpx] rotate-180" name="local:arrow-left" />
-          <view class="flex items-center gap-xs">
-            <ui-icon class="text-[32rpx] text-success" name="local:checked" />
-            <text class="text-[32rpx] leading-[56rpx] {{checkScoreCls}}">{{checkScoreText}}</text>
-          </view>
-        </block>
-        <block wx:else>
-          <view class="flex items-center gap-xs">
-            <ui-icon class="text-[32rpx] text-success" name="local:checked" />
-            <text class="text-[32rpx] leading-[56rpx] {{checkPrevCls}}">{{checkPrevText}}</text>
-          </view>
-          <ui-icon class="text-[32rpx]" name="local:arrow-left" />
-          <text class="text-[32rpx] leading-[56rpx] {{checkScoreCls}}">{{checkScoreText}}</text>
-        </block>
-      </view>
-      <view class="w-full h-[96rpx] rounded-full bg-page-on text-page flex items-center justify-center gap-sm text-[28rpx] {{checkBusy ? 'opacity-70 pointer-events-none' : ''}}" catchtap="onConfirm">
-        <spinner wx:if="{{checkBusy}}" size="32rpx" />
-        <text>{{checkBusy ? '正在确认…' : checkBtnText}}</text>
+        </view>
+        <view class="flex-none w-[96rpx] h-[96rpx] rounded-full bg-accent text-primary-on flex items-center justify-center {{checkBusy ? 'opacity-70 pointer-events-none' : ''}}"
+              catchtap="onConfirm" aria-role="button" aria-label="{{checkBtnText}}">
+          <spinner wx:if="{{checkBusy}}" size="32rpx" />
+          <ui-icon wx:else class="w-40 h-40 text-[44rpx] leading-[44rpx]" name="local:yes" />
+        </view>
       </view>
       <text class="block text-[24rpx] leading-[32rpx] text-center text-page-on/50 mt-[24rpx]">确认战绩后，系统下发饼干奖励</text>
     </block>

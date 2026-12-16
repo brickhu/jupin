@@ -307,6 +307,7 @@
     复核“读了” ⇒ 撤销该 omission，并从词均、音节均分母里剔除该词及其音节；修复后完整度重算。
   · 新 `scoreParts` 保留 `standard/accuracy/fluency/wordMean/syllableMean/pitch/completeness`，旧成绩不回溯。
   · 结果页只展示 **地道 / 精准 / 流利** 三项；词均、音节均、pitch、完整度只作后台算分维度，不显示。旧成绩没有 `standard` 就显示「—」。
+  · 2026-12-16 confirm 页新布局：`score-bar`（标签/彩条/分数）+ `score-panel`（三条张到 pct、右侧逐位滚轮总分从 00.0 起）；底部改分隔线 + 前高→本次 + 圆形确认。条用 CSS width transition，总分用逐位 translateY transition，不逐帧 setData。
   **做完的标志**：纯函数单测 + 修复器单测；两句 9 人 + Abby/Betty 数值与离线表一致（舍入内）；旧记录仍可渲染；`pnpm check` 绿。
 
 - [ ] **B154** **句子封面（cover）：本地生产 → 静态存储 → 展示背景**
