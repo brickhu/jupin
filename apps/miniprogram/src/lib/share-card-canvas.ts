@@ -39,6 +39,8 @@ const SCORE_INT_OFFSET_Y = 8
 const SENTENCE_FONT = 48
 const TRANS_FONT = 24
 const TRANS_LH = 34
+/** 战绩卡译文 20px（用户 2026-12-17）；金句卡仍是 TRANS_FONT 24 */
+const BEST_TRANS_FONT = 20
 const FOOTER_FONT = 20
 const FOOTER_LH = 28
 /** 金句卡码位（历史尺寸，保持不动） */
@@ -421,8 +423,8 @@ export function drawShareCard(
 
   const nameX = PAD + AVATAR_SIZE + 16
   const nameMax = voiceRight - 40 - nameX - 16
-  /** 头像旁：用户名 + 的听读挑战（用户 2026-12-14 重新加回用户名，20px） */
-  const nameBase = String(model.nickname || '句拼用户').trim() + '的听读挑战'
+  /** 头像旁：`<username>的金句听读`（用户 2026-12-17 改文案，20px） */
+  const nameBase = String(model.nickname || '句拼用户').trim() + '的金句听读'
   let name = nameBase
   setFont(ctx, NAME_FONT, FONT_FAMILY, '500')
   while (name.length > 1 && ctx.measureText(name).width > nameMax) name = name.slice(0, -1)
@@ -482,7 +484,7 @@ export function drawShareCard(
   const qrY = H - PAD - BEST_QR_SIZE
   let transTop = lineY + 20
   if (model.translation && transTop < qrY - 16) {
-    setFont(ctx, TRANS_FONT, FONT_FAMILY)
+    setFont(ctx, BEST_TRANS_FONT, FONT_FAMILY)
     const maxLines = Math.max(1, Math.floor((qrY - 16 - transTop) / TRANS_LH))
     const transLines = clampLines(wrapChars(ctx, model.translation, sentenceMaxW), maxLines)
     ctx.fillStyle = model.fg
