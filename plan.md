@@ -27,17 +27,6 @@
 
 ## 在做
 
-- [ ] **B240** **最佳战绩分享卡按新稿改版**（2026-12-17 用户截图 + 5 条）
-  · 用户：「最佳战绩分享，我希望你参照这张图改一下」：① #FDFDFD 纯色底、去掉背景图 / 渐变；
-    ② 逐词改「20% score 色背景块 + 黑字」；③ 底部总分旁加 3 条 80×12 assessment 色维度条；
-    ④ 总分整数 96 / 小数 32；⑥ 小程序码 104。
-  · share-card 模型：`bg` #FDFDFD（金句卡另用 #F1F1F1）、`tokens.scored`（无分不铺）、
-    新增 `dims`（renderParts(scoreParts)），删 `coverUrl` / `footer`；分享不再加载封面。
-  · canvas：drawShareCard 不再 drawCover / 不再传 cover；词块 8px 内边距 + 2px gap，分值色 @20%；
-    底部删灰竖线 + 三行文案，换成三条维度条；整数 96 / 小数 32 / 码 104。
-    ⚠️ 金句卡保持原样（#F1F1F1、封面叠底、码 128）。
-  · 做完的标志：canvas 守门测试覆盖纯色底 / 20% 色块 / 三条维度条 / 字号 / 码 104；金句卡测试不变。
-
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
@@ -2274,6 +2263,17 @@
     score 四档色的 share-card / participations（normal 也变 #0A7178）。
   · 做完的标志：词块 WXML 无 `bg-page-on/20`；构建产物里 `bg-score-normal/20` 是
     `rgba(var(--colors-score-normal-rgb), 0.2)`、三个 `bg-assessment-*` 类存在；相关守门测试通过。
+
+- [x] **B240** **最佳战绩分享卡按新稿改版**（2026-12-17 用户截图 + 5 条）
+  · 用户：「最佳战绩分享，我希望你参照这张图改一下」：① #FDFDFD 纯色底、去掉背景图 / 渐变；
+    ② 逐词改「20% score 色背景块 + 黑字」；③ 底部总分旁加 3 条 80×12 assessment 色维度条；
+    ④ 总分整数 96 / 小数 32；⑥ 小程序码 104。
+  · share-card 模型：`bg` #FDFDFD（金句卡另用 #F1F1F1）、`tokens.scored`（无分不铺）、
+    新增 `dims`（renderParts(scoreParts)），删 `coverUrl` / `footer`；分享不再加载封面。
+  · canvas：drawShareCard 不再 drawCover / 不再传 cover；词块 8px 内边距 + 2px gap，分值色 @20%；
+    底部删灰竖线 + 三行文案，换成三条维度条；整数 96 / 小数 32 / 码 104。
+    ⚠️ 金句卡保持原样（#F1F1F1、封面叠底、码 128）。
+  · 做完的标志：canvas 守门测试覆盖纯色底 / 20% 色块 / 三条维度条 / 字号 / 码 104；金句卡测试不变。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
