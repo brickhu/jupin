@@ -69,8 +69,8 @@ const ASSESSMENT_COLOR: Record<string, string> = {
 /** 英文文案区顶部 = 头像底部 + 48px */
 const SENTENCE_TOP = HEADER_TOP + AVATAR_SIZE + 48
 const FONT_FAMILY = '"Noto Sans", "PingFang SC", "Helvetica Neue", Arial, sans-serif'
-/** 英文原文用衬线：稿子是 Noto Serif；设备没有时退到系统 serif（不要退成 sans） */
-const SERIF_FONT_FAMILY = '"JupinSerif", "Noto Serif", Georgia, "Times New Roman", serif'
+/** 英文原文用衬线：与 UI 的 font-jupin 同一字体栈（JupinSerif → Georgia → Times → Songti SC → serif） */
+const SERIF_FONT_FAMILY = '"JupinSerif", Georgia, "Times New Roman", "Songti SC", serif'
 
 export interface ShareCanvasImage {
   width: number

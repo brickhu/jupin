@@ -20,7 +20,8 @@ const TEXT_PAD_BOTTOM = 128
 const PAD = 44
 const BG = '#EFEFEF'
 const FG = '#000000'
-const FONT = '"JupinSerif", Georgia, "Times New Roman", serif'
+/** 与 UI 的 font-jupin / 战绩卡同一个字体栈 */
+const FONT = '"JupinSerif", Georgia, "Times New Roman", "Songti SC", serif'
 const MIC = '/assets/share-thumb-mic.png'
 
 interface CanvasImageLike {

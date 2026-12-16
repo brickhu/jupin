@@ -27,6 +27,17 @@
 
 ## 在做
 
+- [ ] **B244** **修分享卡 JupinSerif 真机 loadFontFace 失败（WOFF + 只加载一次）**（2026-12-17 用户）
+  · 用户：「loadFontFace 应该是真机上没有load成功，这个想办法解决！查资料！」「不应该每次绘制都load一次」
+  · 官方文档：`wx.loadFontFace` 建议 TTF / WOFF，**WOFF2 低版本 iOS 不兼容**；`scopes:['native']` 才在 Canvas 2D 生效。
+    现在的 `fonts.wxss` 是 WOFF2（fontTools 确认 `wOF2`），真机 canvas 注册失败后静默退回 serif。
+  · 修：同一份 Noto Serif Latin 子集用 fontTools 无损转 WOFF（wOFF，18.4KB）替换 `fonts.wxss` 的 base64；
+    `build.mjs` 的 `__JUPIN_FONT_SOURCE__` 从 CSS 读 MIME（不再写死 woff2），加 `charset=utf-8`。
+  · 缓存：`ensureCanvasFont` 成功后的 Promise 全局缓存（一次启动只 load 一次，不在每次绘制 / 每次分享里重复）；
+    只有 fail / 超时才清缓存，下次分享重试。超时 1500→3000ms，fail / 超时打 `[share]` 日志。
+  · 画布 serif fallback 栈对齐 UI 的 font-jupin（去掉 Noto Serif，补 Songti SC）；share-thumb 同栈。
+  · 做完的标志：字体测试（wOFF 魔数、MIME、缓存只调一次、失败重试）通过；构建产物 `__JUPIN_FONT_SOURCE__` 是 font/woff。
+
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。

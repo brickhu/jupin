@@ -27,41 +27,61 @@ const CARD_FILE = () => wx.env.USER_DATA_PATH + '/share-card-latest.jpg'
 /**
  * 画布字体：`fonts.wxss` 的 JupinSerif 只作用于 WXSS；
  * Canvas 2D 必须再用 `loadFontFace({ scopes:['native'] })` 注册一次。
- * 失败 / 超时都继续画（退回系统 serif），不阻塞分享。
+ * 字体源是 WOFF（不是 WOFF2：官方建议 TTF/WOFF，WOFF2 低版本 iOS 不兼容真机注册失败）。
+ * ⭐ 成功一次后缓存，后续分享 / 每次绘制都不再 load；只有失败 / 超时才在下次分享重试。
+ * 失败 / 超时继续画（退回系统 serif），不阻塞分享。
  *
  * ⚠️ 金句卡也用这一个（`lib/share-thumb.ts` 也 import 它）：字体只注册一份。
  */
 declare const __JUPIN_FONT_SOURCE__: string
-let fontReady: Promise<void> | null = null
-export function ensureCanvasFont(): Promise<void> {
+let fontReady: Promise<boolean> | null = null
+export function ensureCanvasFont(): Promise<boolean> {
   if (fontReady) return fontReady
-  fontReady = new Promise<void>((resolve) => {
+  const ready = new Promise<boolean>((resolve) => {
     const source = typeof __JUPIN_FONT_SOURCE__ === 'string' ? __JUPIN_FONT_SOURCE__ : ''
     const load = (wx as unknown as { loadFontFace?: (opts: Record<string, unknown>) => void }).loadFontFace
     if (!source || typeof load !== 'function') {
-      resolve()
+      console.warn('[share] JupinSerif 字体源缺失或 wx.loadFontFace 不可用，退回系统 serif')
+      resolve(false)
       return
     }
     let done = false
-    const finish = (): void => {
+    const finish = (ok: boolean): void => {
       if (done) return
       done = true
-      resolve()
+      resolve(ok)
     }
-    setTimeout(finish, 1500)
+    const timer = setTimeout(() => {
+      console.warn('[share] JupinSerif loadFontFace 超时，退回系统 serif')
+      finish(false)
+    }, 3000)
     try {
       load({
         family: 'JupinSerif',
         source,
         scopes: ['native'],
-        success: finish,
-        fail: finish,
+        success: () => {
+          clearTimeout(timer)
+          finish(true)
+        },
+        fail: (res: unknown) => {
+          clearTimeout(timer)
+          console.warn('[share] JupinSerif loadFontFace 失败，退回系统 serif', res)
+          finish(false)
+        },
       })
-    } catch {
-      finish()
+    } catch (err) {
+      clearTimeout(timer)
+      console.warn('[share] JupinSerif loadFontFace 抛错，退回系统 serif', err)
+      finish(false)
     }
   })
-  return fontReady
+  fontReady = ready
+  /** 成功才缓存；失败不把一次坏结果留成永久状态，下次分享会再试一次 */
+  void ready.then((ok) => {
+    if (!ok && fontReady === ready) fontReady = null
+  })
+  return ready
 }
 
 /**

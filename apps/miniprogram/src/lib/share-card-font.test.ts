@@ -1,0 +1,79 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+const read = (p: string) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf-8')
+const FONTS = read('../fonts.wxss')
+const BUILD = read('../../build.mjs')
+const CANVAS = read('./share-card-canvas.ts')
+const EXPORT = read('./share-card-export.ts')
+
+describe('Canvas JupinSerif 真机字体加载', () => {
+  it('⭐ 字体源是 WOFF（不是 WOFF2）；base64 解出来是合法 wOFF', () => {
+    expect(FONTS).toContain('data:font/woff;base64,')
+    expect(FONTS).not.toContain('data:font/woff2')
+    const b64 = FONTS.match(/data:font\/woff;base64,([A-Za-z0-9+/=]+)/)?.[1] ?? ''
+    expect(b64.length).toBeGreaterThan(10000)
+    const bytes = Buffer.from(b64, 'base64')
+    expect(bytes.subarray(0, 4).toString('latin1')).toBe('wOFF')
+    expect(bytes.length).toBeGreaterThan(15000)
+  })
+
+  it('⭐ build 的 __JUPIN_FONT_SOURCE__ 从 fonts.wxss 读 MIME（不再写死 woff2）', () => {
+    expect(BUILD).toContain('const FONT_MIME = FONT_WXSS.match')
+    expect(BUILD).toContain('data:${FONT_MIME};charset=utf-8;base64,${FONT_BASE64}')
+    expect(BUILD).not.toContain('data:font/woff2')
+  })
+
+  it('⭐ 画布字体栈与 UI font-jupin 一致（JupinSerif → Georgia → Times → Songti SC → serif）', () => {
+    expect(CANVAS).toContain('const SERIF_FONT_FAMILY = \'"JupinSerif", Georgia, "Times New Roman", "Songti SC", serif\'')
+    expect(CANVAS).not.toContain('"Noto Serif"')
+  })
+
+  it('⭐ ensureCanvasFont 成功一次后缓存，重复分享不重复 loadFontFace', async () => {
+    let loads = 0
+    vi.stubGlobal('__JUPIN_FONT_SOURCE__', 'url("data:font/woff;charset=utf-8;base64,AAAA")')
+    vi.stubGlobal('wx', {
+      loadFontFace: (opts: { success?: () => void }) => {
+        loads += 1
+        Promise.resolve().then(() => opts.success?.())
+      },
+    })
+    const mod = await import('./share-card-export')
+    const [a, b] = await Promise.all([mod.ensureCanvasFont(), mod.ensureCanvasFont()])
+    expect(a).toBe(true)
+    expect(b).toBe(true)
+    expect(await mod.ensureCanvasFont()).toBe(true)
+    expect(loads).toBe(1)
+  })
+
+  it('失败不缓存：下次分享重试；仍失败则照常返回 false（不阻塞绘制兜底）', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    let loads = 0
+    vi.stubGlobal('__JUPIN_FONT_SOURCE__', 'url("data:font/woff;charset=utf-8;base64,AAAA")')
+    vi.stubGlobal('wx', {
+      loadFontFace: (opts: { fail?: (err: unknown) => void }) => {
+        loads += 1
+        opts.fail?.({ errMsg: 'network error' })
+      },
+    })
+    const mod = await import('./share-card-export')
+    expect(await mod.ensureCanvasFont()).toBe(false)
+    expect(await mod.ensureCanvasFont()).toBe(false)
+    expect(loads).toBe(2)
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.resetModules()
+  })
+})
+
+describe('字体加载代码不是每次绘制都调', () => {
+  it('exportShareCard 只在导出入口 await ensureCanvasFont（绘制函数里没有 loadFontFace）', () => {
+    expect((EXPORT.match(/await ensureCanvasFont\(\)/g) ?? []).length).toBe(1)
+    expect(CANVAS).not.toContain('loadFontFace')
+  })
+})
