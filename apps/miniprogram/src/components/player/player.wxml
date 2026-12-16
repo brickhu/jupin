@@ -129,11 +129,12 @@
   </view>
 
   <!--
-    ⭐ 录音/已录/检测/出分四态：盖一层透明拦截层，彻底禁掉换屏。
+    ⭐ 录音 / 已录 / 检测三态：盖一层透明拦截层，彻底禁掉换屏（只挡手势，不播声音）。
     ⚠️ disable-touch 在部分基础库上不生效（实测仍能划），所以用 catchtouchmove 兜底。
-    ⚠️ checking 态不盖拦截层：句子要能点词（滑动仍由 disable-touch 挡）。
+    ⚠️ confirm 不盖拦截层：词块要能点开评分明细（滑动仍由 disable-touch 挡）。
+    ⚠️ 点屏幕不播用户录音：播放只走左上角 user-voice 按钮（图标 + 时长都在这颗按钮里）。
   -->
-  <view wx:if="{{phase !== 'idle'}}" class="fixed left-0 right-0 top-0 bottom-0 z-[91] bg-transparent" catchtouchmove="noop" bindtap="onBlankTap"></view>
+  <view wx:if="{{phase === 'recording' || phase === 'recorded' || phase === 'checking'}}" class="fixed left-0 right-0 top-0 bottom-0 z-[91] bg-transparent" catchtouchmove="noop"></view>
 
   <!--
     -- 给改代码的人 --

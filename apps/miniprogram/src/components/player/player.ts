@@ -2062,14 +2062,6 @@ Component({
     },
 
     // ── 录音四态 ────────────────────────────────────────────────
-    /** 透明拦截层点空白：recorded / checking / confirm 里等价于点顶部「用户声音」 */
-    onBlankTap(): void {
-      const phase = this.data.phase
-      if (phase !== 'recorded' && phase !== 'checking' && phase !== 'confirm') return
-      const voice = this.selectComponent('#voice') as { onTap?: () => void } | null
-      voice?.onTap?.()
-    },
-
     /** 空处理器：给拦截层吞掉触摸事件用 */
     noop() {},
 
