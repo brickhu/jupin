@@ -27,13 +27,6 @@
 
 ## 在做
 
-- [ ] **B253** **Canvas 单 family 改为带引号 `"JupinSerif"`**（2026-12-17 用户真机日志）
-  · 用户日志确认：onShare 触发、查询到页面 canvas node、`canvasSerifFontFamilyOf() = JupinSerif`、图片导出成功，
-    但图片仍是黑体。说明 `wx.loadFontFace` loaded + 页面 canvas 已就绪，问题在 Canvas 的 `ctx.font` 匹配。
-  · 目前写的是无引号 `48px JupinSerif`；Canvas 2D 规范/CSS font 语法对族名建议加引号，
-    改成单个带引号 family：`ctx.font = '48px "JupinSerif"'`（仍不带 fallback 列表）。
-  · 做完的标志：canvas getter / 测试断言 `"JupinSerif"`；typecheck/test/build 通过。
-
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
@@ -2376,6 +2369,13 @@
   · B251 去掉后真机 `Can't find variable: __wxAppCode__` / `Page route 错误(system error)`，页面都打不开了 —— 立刻回滚。
   · `app.json` 恢复 `"lazyCodeLoading": "requiredComponents"`；flashies 的 `i.functions` 仍另行定位，不能再动这个开关。
   · 做完的标志：恢复后 typecheck/test/build 通过；真机能重新打开页面。
+
+- [x] **B253** **Canvas 单 family 改为带引号 `"JupinSerif"`**（2026-12-17 用户真机日志）
+  · 用户日志确认：onShare 触发、查询到页面 canvas node、`canvasSerifFontFamilyOf() = JupinSerif`、图片导出成功，
+    但图片仍是黑体。说明 `wx.loadFontFace` loaded + 页面 canvas 已就绪，问题在 Canvas 的 `ctx.font` 匹配。
+  · 目前写的是无引号 `48px JupinSerif`；Canvas 2D 规范/CSS font 语法对族名建议加引号，
+    改成单个带引号 family：`ctx.font = '48px "JupinSerif"'`（仍不带 fallback 列表）。
+  · 做完的标志：canvas getter / 测试断言 `"JupinSerif"`；typecheck/test/build 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
