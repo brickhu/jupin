@@ -177,7 +177,7 @@
       <view class="flex-1 h-104 rounded-full border-2 border-solid border-current bg-transparent flex items-center justify-between px-[24rpx]" bindtap="onOpenBest">
         <view class="flex items-center">
           <ui-icon class="text-[length:48rpx]" name="local:checked" />
-          <text class="ml-sm text-sm opacity-50">最佳战绩：</text>
+          <text class="ml-sm text-sm opacity-50">最高分：</text>
           <view class="text-sm font-bold inline-flex items-end tabular-nums">
             <view wx:if="{{dockScore.h >= 0}}" class="inline-block h-[1em] overflow-hidden leading-none">
               <view class="flex flex-col leading-none will-change-transform transition-transform duration-[620ms] ease-[cubic-bezier(0.22,1,0.36,1)]" style="transform:translateY(-{{dockScore.h}}em)">
