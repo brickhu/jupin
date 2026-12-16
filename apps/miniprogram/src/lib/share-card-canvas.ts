@@ -78,7 +78,7 @@ const SERIF_FALLBACK_FAMILY = '"JupinSerif", Georgia, "Times New Roman", "Songti
 let canvasSerifFontFamily = SERIF_FALLBACK_FAMILY
 /** 字体加载成功后由 share-card-export 调；真机 Canvas 只认单一 family */
 export function setCanvasSerifFontLoaded(loaded: boolean): void {
-  canvasSerifFontFamily = loaded ? 'JupinSerif' : SERIF_FALLBACK_FAMILY
+  canvasSerifFontFamily = loaded ? '"JupinSerif"' : SERIF_FALLBACK_FAMILY
 }
 export function canvasSerifFontFamilyOf(): string {
   return canvasSerifFontFamily

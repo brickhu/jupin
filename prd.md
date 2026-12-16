@@ -937,7 +937,7 @@
     ⚠️ 战绩卡的画布是页面里一张移出屏幕的**真实 `<canvas type="2d">` 节点**（不是 `wx.createOffscreenCanvas`）：
     离屏 canvas 的自定义字体在部分机型 / 基础库（3.8.7 之前）不生效，`loadFontFace` 成功也画成系统字体。
     取不到节点才退回离屏画布；金句卡仍走离屏 canvas。
-    ⚠️ 注册成功后画布 `ctx.font` **只写单个 `JupinSerif`**（真机 Canvas 带 fallback 列表会忽略自定义字体）；
+    ⚠️ 注册成功后画布 `ctx.font` **只写带引号的单个 `"JupinSerif"`**（真机 Canvas 带 fallback 列表会忽略自定义字体）；
     失败才用与 UI `font-jupin` 一致的回退栈（JupinSerif → Georgia → Times → Songti SC → serif）。
   - ⚠️ 金句卡不跟改：仍 640×1160、#F1F1F1、封面 15% 叠底、二维码 128。
 - **两个选择的本质是两个 URL**：
