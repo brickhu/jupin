@@ -27,14 +27,6 @@
 
 ## 在做
 
-- [ ] **B237** **去掉「点屏幕播用户录音」；确认页词块恢复可点**（2026-12-16 用户）
-  · 用户：「战绩确认页，点击词块打不开，因为点击事件被用户录音事件劫持了，你这样吧，把点击屏幕报饭用户录音的事件删了吧，
-    播放用户录音只能点击左上角的用户声音按钮（点击区域包括图标和时间）可播」
-  · 删 `player.onBlankTap` + 透明拦截层上的 `bindtap`（原：recorded / checking / confirm 点空白 = 调 user-voice.onTap）。
-  · 透明拦截层只在 recording / recorded / checking 挡手势；confirm 不盖，词块 click 才能到达 sentence。
-  · 左上角 `<user-voice>` 自己的 catchtap 保留（图标 + 时长在同一个可点 view 里）→ 唯一播放入口。
-  · 做完的标志：WXML / TS 无 onBlankTap；confirm 不盖拦截层；wordtap 链仍通；构建 / 测试通过。
-
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
@@ -2242,6 +2234,14 @@
     （数据 = rec.wordScores + bestSubmissionId）。
   · 核对：confirm 点击链（sentence itemtap → player wordtap → index）还在；之前没有独立评分组件，只有 index 内联抽屉。
   · 做完的标志：两页用同一组件；旧内联抽屉已删；明细映射 / 组件 / 接线守门测试通过；构建通过。
+
+- [x] **B237** **去掉「点屏幕播用户录音」；确认页词块恢复可点**（2026-12-16 用户）
+  · 用户：「战绩确认页，点击词块打不开，因为点击事件被用户录音事件劫持了，你这样吧，把点击屏幕报饭用户录音的事件删了吧，
+    播放用户录音只能点击左上角的用户声音按钮（点击区域包括图标和时间）可播」
+  · 删 `player.onBlankTap` + 透明拦截层上的 `bindtap`（原：recorded / checking / confirm 点空白 = 调 user-voice.onTap）。
+  · 透明拦截层只在 recording / recorded / checking 挡手势；confirm 不盖，词块 click 才能到达 sentence。
+  · 左上角 `<user-voice>` 自己的 catchtap 保留（图标 + 时长在同一个可点 view 里）→ 唯一播放入口。
+  · 做完的标志：WXML / TS 无 onBlankTap；confirm 不盖拦截层；wordtap 链仍通；构建 / 测试通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
