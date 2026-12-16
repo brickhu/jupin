@@ -928,12 +928,12 @@
     （即 `theme.colors.assessment` 的 accent / fluency / accuracy 三个值；旧的 80×12 分值条和
     灰色竖线 / 三行底栏文案删掉）。
   - ⚠️ 画布字体：`fonts.wxss` 与 `__JUPIN_FONT_SOURCE__` 用 **TTF**（不是 WOFF/WOFF2）。
-    真机验证 `wx.loadFontFace` + base64 虽然 success/loaded，但 Canvas 2D 仍画系统字体；改用
-    **`canvas.loadFont(USER_DATA 本地 .ttf)`**：启动时把 TTF base64 写进 `USER_DATA_PATH/jupin-serif-canvas.ttf`（每个 app 生命周期写一次），
-    每张 canvas 只调一次 `canvas.loadFont(path)`（WeakMap 缓存），并用返回的内部 family 原样写 `ctx.font`（空返回才带第二参别名），
-    注册后等约 120ms 再画。基础库没有 loadFont 才继续用 loadFontFace 的结果。
-    ⚠️ 字体内部 name 表 family 也改成 `JupinSerif`（原来是 Noto Serif）—— 真机 Canvas 2D 按内部 family 匹配；
-    281 个 glyph 与原版权名保留。失败 / 不支持时回退 UI `font-jupin` 同栈 `JupinSerif → Georgia → Times → Songti SC → serif`。
+    Canvas 2D 用 `wx.loadFontFace({ family:'JupinSerif', source, scopes:['webview','native'],
+    desc:{style:'normal',weight:'400'} })` 在**页面上下文**的首次导出时加载（不要 App.onLaunch 预热、不设 global），
+    成功一次缓存；失败 / 超时才下次重试。`ctx.font` 用带引号的单 family `"JupinSerif"`。
+    ⚠️ 真机 SDK 3.18.2 没有 `canvas.loadFont`，社区说的本地文件路线已删掉。
+    ⚠️ 字体内部 name 表 family 也改成 `JupinSerif`（原来是 Noto Serif）；281 个 glyph 与原版权名保留。
+    失败时回退 UI `font-jupin` 同栈 `JupinSerif → Georgia → Times → Songti SC → serif`。
     ⚠️ 战绩卡的画布是页面里一张移出屏幕的**真实 `<canvas type="2d">` 节点**（不是 `wx.createOffscreenCanvas`）；
     取不到节点才退回离屏画布；金句卡仍走离屏 canvas。
   - ⚠️ 金句卡不跟改：仍 640×1160、#F1F1F1、封面 15% 叠底、二维码 128。

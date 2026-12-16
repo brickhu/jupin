@@ -80,11 +80,6 @@ let canvasSerifFontFamily = SERIF_FALLBACK_FAMILY
 export function setCanvasSerifFontLoaded(loaded: boolean): void {
   canvasSerifFontFamily = loaded ? '"JupinSerif"' : SERIF_FALLBACK_FAMILY
 }
-/** canvas.loadFont(本地 ttf) 返回的族名：原样写进 ctx.font（不自己编 alias）；空则回退栈 */
-export function setCanvasSerifFontFamily(family: string | null | undefined): void {
-  const f = String(family ?? '').trim()
-  canvasSerifFontFamily = f || SERIF_FALLBACK_FAMILY
-}
 export function canvasSerifFontFamilyOf(): string {
   return canvasSerifFontFamily
 }
