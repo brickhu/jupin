@@ -27,15 +27,6 @@
 
 ## 在做
 
-- [ ] **B238** **隔天确认旧的待确认成绩时，连战 flash 不该冒充"今天连战"**（2026-12-16 用户）
-  · 用户：「1月12号提交检测但未确认的成绩，到了1月13号点击确认，居然算成了1月13日的连战」+「两条待确认成绩单点击后都提示连战了」
-  · 数据核对（user 315）：streak_days=18 / last_read_date=2026-12-16 没变；7 条 12-16 提交的待确认在
-    12-17 00:12 确认后 streak_delta 全是 counted:false。**连战日期没有算错**，错的是确认 flash：
-    firstToday 只看前端旧快照 `!streakDone`，没看服务端返回的 `streak.readToday` ⇒ 隔天确认又弹「连战」。
-  · 修法：`firstToday = !!streak && streak.readToday && !this.data.streakDone`（只有确属今天的连战才弹）；
-    连战日期仍由 settle 时 `dayKey(submissions.created_at)` 定，confirm 不改 last_read_date。
-  · 做完的标志：跨天确认的旧成绩不弹连战屏；今天首次仍弹；confirm-flow 守门测试 + 构建通过。
-
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
@@ -2251,6 +2242,15 @@
   · 透明拦截层只在 recording / recorded / checking 挡手势；confirm 不盖，词块 click 才能到达 sentence。
   · 左上角 `<user-voice>` 自己的 catchtap 保留（图标 + 时长在同一个可点 view 里）→ 唯一播放入口。
   · 做完的标志：WXML / TS 无 onBlankTap；confirm 不盖拦截层；wordtap 链仍通；构建 / 测试通过。
+
+- [x] **B238** **隔天确认旧的待确认成绩时，连战 flash 不该冒充"今天连战"**（2026-12-16 用户）
+  · 用户：「1月12号提交检测但未确认的成绩，到了1月13号点击确认，居然算成了1月13日的连战」+「两条待确认成绩单点击后都提示连战了」
+  · 数据核对（user 315）：streak_days=18 / last_read_date=2026-12-16 没变；7 条 12-16 提交的待确认在
+    12-17 00:12 确认后 streak_delta 全是 counted:false。**连战日期没有算错**，错的是确认 flash：
+    firstToday 只看前端旧快照 `!streakDone`，没看服务端返回的 `streak.readToday` ⇒ 隔天确认又弹「连战」。
+  · 修法：`firstToday = !!streak && streak.readToday && !this.data.streakDone`（只有确属今天的连战才弹）；
+    连战日期仍由 settle 时 `dayKey(submissions.created_at)` 定，confirm 不改 last_read_date。
+  · 做完的标志：跨天确认的旧成绩不弹连战屏；今天首次仍弹；confirm-flow 守门测试 + 构建通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
