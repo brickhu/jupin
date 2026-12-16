@@ -914,7 +914,8 @@
 **产品怎么回应**：最佳战绩页的「分享最佳战绩」按钮 ⇒
 
 1. 先弹微信原生 **ActionSheet**：「分享最佳战绩 / 分享最佳战绩及语音 / 取消」；
-2. 选择后关掉 ActionSheet，用**离屏画布（`wx.createOffscreenCanvas`）**生成对应 URL 的卡片，
+2. 选择后关掉 ActionSheet，用**页面里移出屏幕的真实 `<canvas type="2d">` 节点**生成对应 URL 的卡片
+   （取不到节点才退回 `wx.createOffscreenCanvas`；离屏 canvas 的自定义字体在部分基础库不生效），
    写成本地图片，再调 `wx.showShareImageMenu`（**不自己画分享弹层**）。
 
 - **卡片**（2026-12-17 新版战绩卡）：**640×1160、无圆角、`#FDFDFD` 纯色底**；不叠句子封面图、不画渐变。
@@ -928,10 +929,13 @@
     灰色竖线 / 三行底栏文案删掉）。
   - ⚠️ 画布字体：`fonts.wxss` 与 `__JUPIN_FONT_SOURCE__` 用 **WOFF**（不是 WOFF2，低版本 iOS 的
     `wx.loadFontFace` 不兼容）；Canvas 2D 用 `wx.loadFontFace({ global:true, scopes:['native'] })`，App.onLaunch 预热
-    （`global:true` 必须在 app.js 调用，否则只在调用页面生效、离屏 canvas 拿不到），
+    （`global:true` 必须在 app.js 调用），
     成功一次后全局缓存（后续绘制 / 分享不再重复 load；只有失败 / 超时才下次重试）。
     ⚠️ 字体内部 name 表 family 也改成 `JupinSerif`（原来是 Noto Serif）—— 真机 Canvas 2D 按内部 family 匹配，
     仅靠 WXSS `@font-face` 的别名不够；281 个 glyph 与原版权名保留。
+    ⚠️ 战绩卡的画布是页面里一张移出屏幕的**真实 `<canvas type="2d">` 节点**（不是 `wx.createOffscreenCanvas`）：
+    离屏 canvas 的自定义字体在部分机型 / 基础库（3.8.7 之前）不生效，`loadFontFace` 成功也画成系统字体。
+    取不到节点才退回离屏画布；金句卡仍走离屏 canvas。
     ⚠️ 注册成功后画布 `ctx.font` **只写单个 `JupinSerif`**（真机 Canvas 带 fallback 列表会忽略自定义字体）；
     失败才用与 UI `font-jupin` 一致的回退栈（JupinSerif → Georgia → Times → Songti SC → serif）。
   - ⚠️ 金句卡不跟改：仍 640×1160、#F1F1F1、封面 15% 叠底、二维码 128。

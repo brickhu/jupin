@@ -626,7 +626,7 @@ export function drawQuoteCard(
   let lines: { token: ShareCardToken; width: number }[][] = []
   const limit = H - 360
   for (const s of [48, 46, 44, 42, 40, 38, 36, 34, 32, 30, 28]) {
-    setFont(ctx, s, canvasSerifFontFamily)
+    setFont(ctx, s, SERIF_FALLBACK_FAMILY)
     const next = wrapTokens(ctx, tokens, maxW)
     size = s
     lh = Math.round(s * 1.3)
@@ -634,7 +634,7 @@ export function drawQuoteCard(
     if (sentenceTop + next.length * lh <= limit) break
   }
 
-  setFont(ctx, size, canvasSerifFontFamily)
+  setFont(ctx, size, SERIF_FALLBACK_FAMILY)
   const space = ctx.measureText(' ').width
   ctx.fillStyle = model.fg
   ctx.textAlign = 'left'

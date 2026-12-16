@@ -7,6 +7,10 @@ const FONTS = read('../fonts.wxss')
 const BUILD = read('../../build.mjs')
 const CANVAS = read('./share-card-canvas.ts')
 const EXPORT = read('./share-card-export.ts')
+const CANVAS_EXPORT = read('./canvas-card-export.ts')
+const BEST = read('./share-best.ts')
+const BEST_TS = read('../pages/personal-best/index.ts')
+const BEST_WXML = read('../pages/personal-best/index.wxml')
 
 describe('Canvas JupinSerif 真机字体加载', () => {
   it('⭐ 字体源是 WOFF（不是 WOFF2）；base64 解出来是合法 wOFF', () => {
@@ -79,6 +83,20 @@ describe('Canvas JupinSerif 真机字体加载', () => {
     warn.mockRestore()
   })
 
+  it('success 回调但 res.status 不是 loaded：仍算失败，不用单 family 赌字体已加载', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.stubGlobal('__JUPIN_FONT_SOURCE__', 'url("data:font/woff;charset=utf-8;base64,AAAA")')
+    vi.stubGlobal('wx', {
+      loadFontFace: (opts: { success?: (res: { status?: string }) => void }) => {
+        opts.success?.({ status: 'error' })
+      },
+    })
+    const mod = await import('./share-card-export')
+    expect(await mod.ensureCanvasFont()).toBe(false)
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.resetModules()
@@ -94,5 +112,28 @@ describe('字体加载代码不是每次绘制都调', () => {
   it('App.onLaunch 预热一次（global:true 需在 app.js 调用）', () => {
     const APP = read('../app.ts')
     expect(APP).toContain('void ensureCanvasFont()')
+  })
+})
+
+describe('战绩分享改用页面真实 canvas 2d（离屏 canvas 字体兼容性）', () => {
+  it('⭐ 页面有隐藏 canvas 2d，onShare 取到 node 才调 shareBestRecord', () => {
+    expect(BEST_WXML).toContain('<canvas type="2d" id="share-card-canvas"')
+    expect(BEST_WXML).toContain('left:-9999px')
+    expect(BEST_TS).toContain("select('#share-card-canvas')")
+    expect(BEST_TS).toContain('shareBestRecord(this.articleId, node)')
+  })
+
+  it('⭐ shareBestRecord → exportShareCard → exportOffscreenCard 可以把该 node 一路传下去', () => {
+    expect(BEST).toContain('shareCanvas?: WechatMiniprogram.Canvas | null')
+    expect(EXPORT).toContain('presetCanvas?: OffscreenCanvasLike')
+    expect(EXPORT).toContain('presetCanvas,')
+    expect(CANVAS_EXPORT).toContain('presetCanvas?: OffscreenCanvasLike')
+    expect(CANVAS_EXPORT).toContain('presetCanvas ??')
+  })
+
+  it('⚖️ 金句卡还走离屏 canvas 与 UI 回退栈，不被战绩卡的单 family 连累', () => {
+    const quote = CANVAS.slice(CANVAS.indexOf('export function drawQuoteCard'))
+    expect(quote).not.toContain('canvasSerifFontFamily')
+    expect(quote).toContain('SERIF_FALLBACK_FAMILY')
   })
 })

@@ -8,6 +8,7 @@ import { exportShareCard } from './share-card-export'
 import { openShareImageMenu } from './share-image-menu'
 import { ensureShareQrFile } from './share-qr'
 import { shareCardModelOf } from './share-card'
+import type { OffscreenCanvasLike } from './canvas-card-export'
 
 /**
  * ⭐⭐ **分享最佳战绩**（prd §7.11a）—— 从首页 pb 态搬到「最佳战绩」二级页（用户 2026-12-11）。
@@ -32,7 +33,11 @@ let sharing = false
  * 打开分享流程。页面只需要 `void shareBestRecord(articleId)`。
  * 重复点击直接忽略（第一张卡还在生成时再点一次会生成两张、弹两次系统面板）。
  */
-export async function shareBestRecord(articleId: string): Promise<void> {
+export async function shareBestRecord(
+  articleId: string,
+  /** 页面上的真实 <canvas type="2d"> 节点（可取不到 ⇒ 退回离屏画布） */
+  shareCanvas?: WechatMiniprogram.Canvas | null,
+): Promise<void> {
   if (!articleId || sharing) return
   sharing = true
   try {
@@ -90,7 +95,11 @@ export async function shareBestRecord(articleId: string): Promise<void> {
     try {
       const qrFile = await ensureShareQrFile(rec.id, withVoice)
       /** ⭐ 离屏画布生成 → 保存成本地图片 → 交给系统分享面板（页面里没有 canvas） */
-      const tempFilePath = await exportShareCard(model, qrFile)
+      const tempFilePath = await exportShareCard(
+        model,
+        qrFile,
+        (shareCanvas ?? undefined) as unknown as OffscreenCanvasLike | undefined,
+      )
       wx.hideLoading()
       /** ⭐ 图片消息的入口 = 与小程序码完全同一条回流路径（带 voice 时带 audio=true） */
       openShareImageMenu({

@@ -64,4 +64,8 @@
   <!-- ⭐ 点词块：词级评分明细（与确认页共用 word-score-sheet，bottom-sheet 外壳） -->
   <word-score-sheet show="{{wordScore.visible}}" detail="{{wordScore.detail}}" submission-id="{{wordScore.submissionId}}"
                     bind:close="onWordScoreClose" />
+
+  <!-- -- 给改代码的人 -- 战绩分享画布：真实的 canvas 2d，移出屏幕不盖页面。
+       离屏 canvas 的自定义字体在部分机型 / 基础库不生效（loadFontFace 成功也画成系统字体），所以分享卡改用这个节点。 -->
+  <canvas type="2d" id="share-card-canvas" style="position:fixed;left:-9999px;top:0;width:640px;height:1160px;pointer-events:none"></canvas>
 </view>

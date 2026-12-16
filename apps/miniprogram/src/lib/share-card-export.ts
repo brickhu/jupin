@@ -19,7 +19,7 @@ import {
   setCanvasSerifFontLoaded,
   type ShareCanvasNode,
 } from './share-card-canvas'
-import { exportOffscreenCard, unlink, writeBase64 } from './canvas-card-export'
+import { exportOffscreenCard, unlink, writeBase64, type OffscreenCanvasLike } from './canvas-card-export'
 import type { ShareCardModel } from './share-card'
 
 /** 固定文件名：每次覆盖上一张，避免 USER_DATA_PATH 越攒越多 */
@@ -62,8 +62,16 @@ export function ensureCanvasFont(): Promise<boolean> {
         source,
         global: true,
         scopes: ['native'],
-        success: () => {
+        success: (res: { status?: string } | undefined) => {
           clearTimeout(timer)
+          /** ⚠️ success 回调的 res.status 才是「字体加载结果」（loaded / error）；不能看到 success 就当已加载 */
+          const status = String(res?.status ?? 'loaded')
+          if (status !== 'loaded') {
+            console.warn('[share] JupinSerif loadFontFace 状态=' + status + '，退回系统 serif')
+            finish(false)
+            return
+          }
+          console.info('[share] JupinSerif loadFontFace', status)
           finish(true)
         },
         fail: (res: unknown) => {
@@ -94,33 +102,40 @@ export function ensureCanvasFont(): Promise<boolean> {
  * @param qrFile 小程序码本地路径（已由页面取好）
  * @throws 任何一步失败都抛人话，页面弹「暂时不能分享」
  */
-export async function exportShareCard(model: ShareCardModel, qrFile: string): Promise<string> {
+export async function exportShareCard(
+  model: ShareCardModel,
+  qrFile: string,
+  presetCanvas?: OffscreenCanvasLike,
+): Promise<string> {
   await ensureCanvasFont()
-  return exportOffscreenCard({
-    width: SHARE_CARD_W * SHARE_CARD_SCALE,
-    height: SHARE_CARD_H * SHARE_CARD_SCALE,
-    label: '战绩卡',
-    draw: async (canvas) => {
-      const node = canvas as unknown as ShareCanvasNode
-      const ctx = node.getContext('2d')
+  return exportOffscreenCard(
+    {
+      width: SHARE_CARD_W * SHARE_CARD_SCALE,
+      height: SHARE_CARD_H * SHARE_CARD_SCALE,
+      label: '战绩卡',
+      draw: async (canvas) => {
+        const node = canvas as unknown as ShareCanvasNode
+        const ctx = node.getContext('2d')
 
-      const [avatar, qr] = await Promise.all([
-        /** 头像网络图最多等 2.5s：等不到就画占位字，别让整张卡一直等 */
-        loadShareCanvasImage(node, model.avatarUrl, 2500),
-        loadShareCanvasImage(node, qrFile, 4000),
-      ])
-      /** ⚠️ 码没加载出来就不要导出：那会发出一张写着「小程序码」的空框 */
-      if (!qr) throw new Error('小程序码图片没加载出来，请重试')
+        const [avatar, qr] = await Promise.all([
+          /** 头像网络图最多等 2.5s：等不到就画占位字，别让整张卡一直等 */
+          loadShareCanvasImage(node, model.avatarUrl, 2500),
+          loadShareCanvasImage(node, qrFile, 4000),
+        ])
+        /** ⚠️ 码没加载出来就不要导出：那会发出一张写着「小程序码」的空框 */
+        if (!qr) throw new Error('小程序码图片没加载出来，请重试')
 
-      ctx.setTransform(SHARE_CARD_SCALE, 0, 0, SHARE_CARD_SCALE, 0, 0)
-      drawShareCard(ctx, model, { avatar, qr })
+        ctx.setTransform(SHARE_CARD_SCALE, 0, 0, SHARE_CARD_SCALE, 0, 0)
+        drawShareCard(ctx, model, { avatar, qr })
+      },
+      fallbackFile: async (base64) => {
+        const filePath = CARD_FILE()
+        /** 先删旧图再写（固定文件名），避免系统分享面板读到上一张 / 半张 */
+        await unlink(filePath)
+        await writeBase64(filePath, base64)
+        return filePath
+      },
     },
-    fallbackFile: async (base64) => {
-      const filePath = CARD_FILE()
-      /** 先删旧图再写（固定文件名），避免系统分享面板读到上一张 / 半张 */
-      await unlink(filePath)
-      await writeBase64(filePath, base64)
-      return filePath
-    },
-  })
+    presetCanvas,
+  )
 }

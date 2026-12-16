@@ -102,13 +102,20 @@ async function verify(filePath: string): Promise<boolean> {
  * 生成一张卡片，返回**本地图片路径**（临时路径优先，兜底落磁盘）。
  * @throws 两步都失败时抛人话，页面弹「暂时不能生成」
  */
-export async function exportOffscreenCard(job: CardExportJob): Promise<string> {
-  const canvas = wx.createOffscreenCanvas({
-    type: '2d',
-    width: job.width,
-    height: job.height,
-  }) as unknown as OffscreenCanvasLike
-  if (!canvas?.getContext) throw new Error('离屏画布创建失败')
+export async function exportOffscreenCard(job: CardExportJob, presetCanvas?: OffscreenCanvasLike): Promise<string> {
+  /**
+   * ⚠️ 离屏 Canvas 2D 的自定义字体在部分机型 / 基础库（3.8.7 之前）不生效：
+   *    loadFontFace 成功但画出来是系统字体。战绩卡现在从页面传真实 <canvas type="2d"> 节点进来；
+   *    金句卡仍不传，继续走 wx.createOffscreenCanvas。
+   */
+  const canvas =
+    presetCanvas ??
+    (wx.createOffscreenCanvas({
+      type: '2d',
+      width: job.width,
+      height: job.height,
+    }) as unknown as OffscreenCanvasLike)
+  if (!canvas?.getContext) throw new Error(presetCanvas ? '页面分享画布不可用' : '离屏画布创建失败')
   canvas.width = job.width
   canvas.height = job.height
 
