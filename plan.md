@@ -27,6 +27,15 @@
 
 ## 在做
 
+- [ ] **B258** **字体源改走云存储 HTTPS URL（社区实踩 Data URL + native 在真机 loaded 但不生效）**（2026-12-17 用户）
+  · 用户日志：页面 node、页面上下文 loadFontFace loaded、family `"JupinSerifCanvas"` 都有，图仍黑。
+  · 官方文档说 source 可为 https 或 Data URL；社区文章说 Data URL + scopes native 真机常 network error / 不生效。
+  · 修：`__JUPIN_FONT_SOURCE__` TTF base64 → 写 `USER_DATA_PATH/jupin-serif-canvas.ttf`（会话缓存）
+    → `wx.cloud.uploadFile`（按本地持久 owner 的 cloudPath，fileID 写 storage）
+    → `wx.cloud.getTempFileURL`（https URL 会话缓存）→ `wx.loadFontFace({ source: 该 https URL })`。
+    云不可用 / 取不到 URL 才退回 Data URL；成功仍缓存一次，失败才下次重试。
+  · 做完的标志：云源测试断言 source 用 https（不是 data:）、只 upload / write 一次；typecheck/test/build 通过；真机确认。
+
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。

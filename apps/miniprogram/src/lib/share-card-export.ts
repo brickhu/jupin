@@ -36,60 +36,171 @@ const CARD_FILE = () => wx.env.USER_DATA_PATH + '/share-card-latest.jpg'
  * ⚠️ 金句卡也用这一个（`lib/share-thumb.ts` 也 import 它）：字体只注册一份。
  */
 declare const __JUPIN_FONT_SOURCE__: string
+const CANVAS_FONT_CLOUD_FILE_ID_KEY = 'jushuo.shareCard.fontFileId.v1'
+const CANVAS_FONT_OWNER_KEY = 'jushuo.shareCard.fontOwner.v1'
+
+/**
+ * `canvas.loadFont` 在 SDK 3.18.2 上不存在（真机日志证实）；`wx.loadFontFace` + Data URL 又 loaded 但 Canvas 不命中。
+ * 剩下的官方路径是 **https URL**：把同一份 TTF base64 写到 USER_DATA → wx.cloud.uploadFile → getTempFileURL → loadFontFace。
+ * 本地文件 / fileID / https URL 都是会话级缓存；只有失败才下次重试。
+ */
+let canvasFontFileReady: Promise<string | null> | null = null
+function ensureCanvasFontFile(): Promise<string | null> {
+  if (canvasFontFileReady) return canvasFontFileReady
+  const source = typeof __JUPIN_FONT_SOURCE__ === 'string' ? __JUPIN_FONT_SOURCE__ : ''
+  const base64 = source.match(/;base64,([A-Za-z0-9+/=]+)/)?.[1] ?? ''
+  if (!base64) return Promise.resolve(null)
+  const filePath = wx.env.USER_DATA_PATH + '/jupin-serif-canvas.ttf'
+  const ready = writeBase64(filePath, base64)
+    .then(() => filePath)
+    .catch((err) => {
+      console.warn('[share] JupinSerif 本地 TTF 写入失败', err)
+      return null
+    })
+  canvasFontFileReady = ready
+  void ready.then((p) => {
+    if (!p && canvasFontFileReady === ready) canvasFontFileReady = null
+  })
+  return ready
+}
+
+function storageText(key: string): string {
+  try { return String(wx.getStorageSync(key) || '') } catch { return '' }
+}
+function setStorageText(key: string, value: string): void {
+  try { wx.setStorageSync(key, value) } catch { /* 存不了就下次再换一个 fileID */ }
+}
+function canvasFontCloudPath(): string {
+  let owner = storageText(CANVAS_FONT_OWNER_KEY)
+  if (!owner) {
+    owner = Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
+    setStorageText(CANVAS_FONT_OWNER_KEY, owner)
+  }
+  return 'share-card/fonts/' + owner + '/jupin-serif-v1.ttf'
+}
+
+interface CloudFontApi {
+  uploadFile?: (opts: Record<string, unknown>) => unknown
+  getTempFileURL?: (opts: { fileList: string[] }) => Promise<{ fileList?: { tempFileURL?: string }[] }>
+}
+
+let canvasFontHttpsReady: Promise<string | null> | null = null
+/** 拿到可给 loadFontFace 的 https 字体地址（云端 TTF） */
+export function ensureCanvasFontHttpsSource(): Promise<string | null> {
+  if (canvasFontHttpsReady) return canvasFontHttpsReady
+  const ready = (async (): Promise<string | null> => {
+    const cloud = (wx as unknown as { cloud?: CloudFontApi }).cloud
+    if (!cloud || typeof cloud.uploadFile !== 'function' || typeof cloud.getTempFileURL !== 'function') return null
+    const filePath = await ensureCanvasFontFile()
+    if (!filePath) return null
+    let fileID = storageText(CANVAS_FONT_CLOUD_FILE_ID_KEY)
+    if (!fileID) {
+      fileID = await new Promise<string>((resolve) => {
+        try {
+          cloud.uploadFile!({
+            cloudPath: canvasFontCloudPath(),
+            filePath,
+            success: (res: { fileID?: string }) => resolve(String(res?.fileID ?? '')),
+            fail: (err: unknown) => {
+              console.warn('[share] JupinSerif 字体上传云存储失败', err)
+              resolve('')
+            },
+          })
+        } catch (err) {
+          console.warn('[share] JupinSerif 字体上传云存储抛错', err)
+          resolve('')
+        }
+      })
+      if (fileID) setStorageText(CANVAS_FONT_CLOUD_FILE_ID_KEY, fileID)
+    }
+    if (!fileID) return null
+    try {
+      const res = await cloud.getTempFileURL!({ fileList: [fileID] })
+      const url = String(res?.fileList?.[0]?.tempFileURL ?? '')
+      if (!/^https:\/\//.test(url)) {
+        console.warn('[share] JupinSerif 云端字体临时地址不是 https', url)
+        return null
+      }
+      console.info('[share] JupinSerif HTTPS 字体源 =', url)
+      return url
+    } catch (err) {
+      console.warn('[share] JupinSerif 云端字体临时地址失败', err)
+      return null
+    }
+  })()
+  canvasFontHttpsReady = ready
+  void ready.then((url) => {
+    if (!url && canvasFontHttpsReady === ready) canvasFontHttpsReady = null
+  })
+  return ready
+}
+
+/**
+ * 画布字体：`fonts.wxss` 的 JupinSerif 只作用于 WXSS；Canvas 2D 必须再用 `wx.loadFontFace` 注册。
+ * 字体源：优先云存储 https URL（Data URL + scopes native 真机 loaded 但 Canvas 不命中）；取不到才退回 Data URL。
+ * 成功一次后缓存，后续分享 / 每次绘制都不再 load；只有失败 / 超时才在下次分享重试。
+ * 失败 / 超时继续画（退回系统 serif），不阻塞分享。
+ *
+ * ⚠️ 金句卡也用这一个（`lib/share-thumb.ts` 也 import 它）：字体只注册一份。
+ */
 let fontReady: Promise<boolean> | null = null
 export function ensureCanvasFont(): Promise<boolean> {
   if (fontReady) return fontReady
-  const ready = new Promise<boolean>((resolve) => {
-    const source = typeof __JUPIN_FONT_SOURCE__ === 'string' ? __JUPIN_FONT_SOURCE__ : ''
+  const ready = (async (): Promise<boolean> => {
+    let source = ''
+    try { source = (await ensureCanvasFontHttpsSource()) ?? '' } catch { source = '' }
+    if (!source) source = typeof __JUPIN_FONT_SOURCE__ === 'string' ? __JUPIN_FONT_SOURCE__ : ''
     const load = (wx as unknown as { loadFontFace?: (opts: Record<string, unknown>) => void }).loadFontFace
     if (!source || typeof load !== 'function') {
       console.warn('[share] JupinSerif 字体源缺失或 wx.loadFontFace 不可用，退回系统 serif')
-      resolve(false)
-      return
+      return false
     }
-    let done = false
-    const finish = (ok: boolean): void => {
-      if (done) return
-      done = true
-      resolve(ok)
-    }
-    const timer = setTimeout(() => {
-      console.warn('[share] JupinSerif loadFontFace 超时，退回系统 serif')
-      finish(false)
-    }, 3000)
-    try {
-      load({
-        /** ⚠️ 不能叫 JupinSerif —— WXSS @font-face 已占用同名家族；用独立 alias 才注册进 Canvas */
-        family: 'JupinSerifCanvas',
-        source,
-        /** 官方示例是 webview + native；只给 native 时真机可能“loaded”但 Canvas 不命中 */
-        scopes: ['webview', 'native'],
-        desc: { style: 'normal', weight: '400' },
-        success: (res: { status?: string } | undefined) => {
-          clearTimeout(timer)
-          /** ⚠️ success 回调的 res.status 才是「字体加载结果」（loaded / error）；不能看到 success 就当已加载 */
-          const status = String(res?.status ?? 'loaded')
-          if (status !== 'loaded') {
-            console.warn('[share] JupinSerif loadFontFace 状态=' + status + '，退回系统 serif')
+    console.info('[share] JupinSerif loadFontFace 源 = ' + (/^https:\/\//.test(source) ? 'HTTPS' : 'DataURL'))
+    return await new Promise<boolean>((resolve) => {
+      let done = false
+      const finish = (ok: boolean): void => {
+        if (done) return
+        done = true
+        resolve(ok)
+      }
+      const timer = setTimeout(() => {
+        console.warn('[share] JupinSerif loadFontFace 超时，退回系统 serif')
+        finish(false)
+      }, 3000)
+      try {
+        load({
+          /** ⚠️ 不能叫 JupinSerif —— WXSS @font-face 已占用同名家族；用独立 alias 才注册进 Canvas */
+          family: 'JupinSerifCanvas',
+          source,
+          /** 官方示例是 webview + native；只给 native 时真机可能“loaded”但 Canvas 不命中 */
+          scopes: ['webview', 'native'],
+          desc: { style: 'normal', weight: '400' },
+          success: (res: { status?: string } | undefined) => {
+            clearTimeout(timer)
+            /** ⚠️ success 回调的 res.status 才是「字体加载结果」（loaded / error）；不能看到 success 就当已加载 */
+            const status = String(res?.status ?? 'loaded')
+            if (status !== 'loaded') {
+              console.warn('[share] JupinSerif loadFontFace 状态=' + status + '，退回系统 serif')
+              finish(false)
+              return
+            }
+            const sdk = (wx as unknown as { getAppBaseInfo?: () => { SDKVersion?: string } }).getAppBaseInfo?.()?.SDKVersion ?? ''
+            console.info('[share] JupinSerif loadFontFace', status, 'SDK=' + sdk)
+            finish(true)
+          },
+          fail: (res: unknown) => {
+            clearTimeout(timer)
+            console.warn('[share] JupinSerif loadFontFace 失败，退回系统 serif', res)
             finish(false)
-            return
-          }
-          const sdk = (wx as unknown as { getAppBaseInfo?: () => { SDKVersion?: string } }).getAppBaseInfo?.()?.SDKVersion ?? ''
-          console.info('[share] JupinSerif loadFontFace', status, 'SDK=' + sdk)
-          finish(true)
-        },
-        fail: (res: unknown) => {
-          clearTimeout(timer)
-          console.warn('[share] JupinSerif loadFontFace 失败，退回系统 serif', res)
-          finish(false)
-        },
-      })
-    } catch (err) {
-      clearTimeout(timer)
-      console.warn('[share] JupinSerif loadFontFace 抛错，退回系统 serif', err)
-      finish(false)
-    }
-  })
+          },
+        })
+      } catch (err) {
+        clearTimeout(timer)
+        console.warn('[share] JupinSerif loadFontFace 抛错，退回系统 serif', err)
+        finish(false)
+      }
+    })
+  })()
   fontReady = ready
   /** 成功才缓存；失败不把一次坏结果留成永久状态，下次分享会再试一次 */
   void ready.then((ok) => {

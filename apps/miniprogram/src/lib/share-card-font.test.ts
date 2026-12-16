@@ -140,3 +140,44 @@ describe('战绩分享改用页面真实 canvas 2d（离屏 canvas 字体兼容�
   })
 })
 
+
+describe('HTTPS 云字体源（wx.cloud 上传 TTF → getTempFileURL → loadFontFace）', () => {
+  it('⭐ 云存储临时地址优先于 DataURL；文件上传 / 换址成功后缓存，不重复 upload', async () => {
+    const store = new Map<string, string>()
+    let writes = 0
+    let uploads = 0
+    let loadOpts: Record<string, unknown> | undefined
+    vi.stubGlobal('__JUPIN_FONT_SOURCE__', 'url("data:font/ttf;charset=utf-8;base64,AAAA")')
+    vi.stubGlobal('wx', {
+      env: { USER_DATA_PATH: '/userdata' },
+      getStorageSync: (k: string) => store.get(k) ?? '',
+      setStorageSync: (k: string, v: string) => { store.set(k, v) },
+      getFileSystemManager: () => ({
+        writeFile: (opts: { success?: () => void }) => { writes += 1; opts.success?.() },
+      }),
+      cloud: {
+        uploadFile: (opts: { success?: (res: { fileID: string }) => void }) => {
+          uploads += 1
+          opts.success?.({ fileID: 'cloud://font-1' })
+        },
+        getTempFileURL: async () => ({ fileList: [{ tempFileURL: 'https://tmp.example/font.ttf' }] }),
+      },
+      loadFontFace: (opts: Record<string, unknown> & { success?: (res: { status: string }) => void }) => {
+        loadOpts = opts
+        opts.success?.({ status: 'loaded' })
+      },
+    })
+    const mod = await import('./share-card-export')
+    expect(await mod.ensureCanvasFont()).toBe(true)
+    expect(loadOpts?.source).toBe('https://tmp.example/font.ttf')
+    expect(loadOpts?.family).toBe('JupinSerifCanvas')
+    expect(loadOpts?.scopes).toEqual(['webview', 'native'])
+    expect(writes).toBe(1)
+    expect(uploads).toBe(1)
+    expect(store.get('jushuo.shareCard.fontFileId.v1')).toBe('cloud://font-1')
+
+    expect(await mod.ensureCanvasFont()).toBe(true)
+    expect(uploads).toBe(1)
+    expect(writes).toBe(1)
+  })
+})

@@ -930,8 +930,11 @@
   - ⚠️ 画布字体：`fonts.wxss` 与 `__JUPIN_FONT_SOURCE__` 用 **TTF**（不是 WOFF/WOFF2）。
     Canvas 2D 用 `wx.loadFontFace({ family:'JupinSerifCanvas', source, scopes:['webview','native'],
     desc:{style:'normal',weight:'400'} })` 在**页面上下文**的首次导出时加载（不要 App.onLaunch 预热、不设 global），
-    成功一次缓存；失败 / 超时才下次重试。⚠️ canvas 的 family alias 用独立的 `JupinSerifCanvas`（不能叫 JupinSerif：
-    WXSS 的 @font-face 已占用同名家族），`ctx.font` 写带引号的单 family `"JupinSerifCanvas"`。
+    成功一次缓存；失败 / 超时才下次重试。⚠️ `source` 用**云存储 HTTPS URL**（Data URL + native 真机 loaded 但不命中）：
+    TTF base64 写 USER_DATA → `wx.cloud.uploadFile`（按本地 owner 的固定 cloudPath，fileID 入 storage）→
+    `wx.cloud.getTempFileURL`（https 地址会话缓存）→ loadFontFace；云不可用才退回 Data URL。
+    ⚠️ canvas 的 family alias 用独立的 `JupinSerifCanvas`（不能叫 JupinSerif：WXSS 的 @font-face 已占用同名家族），
+    `ctx.font` 写带引号的单 family `"JupinSerifCanvas"`。
     ⚠️ 真机 SDK 3.18.2 没有 `canvas.loadFont`，社区说的本地文件路线已删掉。
     ⚠️ 字体内部 name 表 family 也改成 `JupinSerif`（原来是 Noto Serif）；281 个 glyph 与原版权名保留。
     失败时回退 UI `font-jupin` 同栈 `JupinSerif → Georgia → Times → Songti SC → serif`。
