@@ -27,17 +27,6 @@
 
 ## 在做
 
-- [ ] **B248** **战绩分享卡改用页面真实 canvas 2d（离屏 canvas 自定义字体兼容性）**（2026-12-17 用户）
-  · 用户：「依然是黑体，也没任何错误提示」。
-  · 查资料：第三方 wxml2canvas-2d README 明确「离屏画布模式下，大部分设备均不支持画布使用自定义字体
-    （小程序基础库 v3.8.7 及以上已修复）」。我们之前一直是 `wx.createOffscreenCanvas` → 无失败日志但字体不命中。
-  · 修：`personal-best` 页加一张移出屏幕的真实 `<canvas type="2d" id="share-card-canvas">`；
-    onShare 用 selectorQuery 取 node 传给 `shareBestRecord(articleId, node)` → `exportShareCard(..., presetCanvas)`；
-    `exportOffscreenCard` 接受 presetCanvas，不再新建离屏画布。取不到 node 才退回离屏。
-  · 同时：`loadFontFace` success 回调的 `res.status` 必须是 `loaded` 才算成功（之前只看 success 就信了），并打 info / warn；
-    金句卡仍走离屏 canvas + UI 回退字体栈，不被战绩卡单 family 连累。
-  · 做完的标志：字体测试（隐藏 canvas / 传 node / 金句卡回退栈 / status）通过；typecheck/test/build 通过；真机确认。
-
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
@@ -2341,6 +2330,17 @@
   · 修：fontTools 重写 name ID 1/3/4/6 → `JupinSerif`（`JupinSerif Regular` / `JupinSerif-Regular`），
     保留版权名 / 281 glyph；重新压 WOFF 替换 `fonts.wxss` base64（24584 字符）。
   · 做完的标志：fontTools 确认 name ID 1/4/6 = JupinSerif、glyph=281；字体 MIME WOFF + 缓存测试仍通过；构建 / 测试通过。
+
+- [x] **B248** **战绩分享卡改用页面真实 canvas 2d（离屏 canvas 自定义字体兼容性）**（2026-12-17 用户）
+  · 用户：「依然是黑体，也没任何错误提示」。
+  · 查资料：第三方 wxml2canvas-2d README 明确「离屏画布模式下，大部分设备均不支持画布使用自定义字体
+    （小程序基础库 v3.8.7 及以上已修复）」。我们之前一直是 `wx.createOffscreenCanvas` → 无失败日志但字体不命中。
+  · 修：`personal-best` 页加一张移出屏幕的真实 `<canvas type="2d" id="share-card-canvas">`；
+    onShare 用 selectorQuery 取 node 传给 `shareBestRecord(articleId, node)` → `exportShareCard(..., presetCanvas)`；
+    `exportOffscreenCard` 接受 presetCanvas，不再新建离屏画布。取不到 node 才退回离屏。
+  · 同时：`loadFontFace` success 回调的 `res.status` 必须是 `loaded` 才算成功（之前只看 success 就信了），并打 info / warn；
+    金句卡仍走离屏 canvas + UI 回退字体栈，不被战绩卡单 family 连累。
+  · 做完的标志：字体测试（隐藏 canvas / 传 node / 金句卡回退栈 / status）通过；typecheck/test/build 通过；真机确认。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
