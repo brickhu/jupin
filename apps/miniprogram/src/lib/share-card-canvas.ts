@@ -34,6 +34,8 @@ const SCORE_COLOR = '#000000'
 const SCORE_WEIGHT = '500'
 const SCORE_INT_FONT = 96
 const SCORE_DEC_FONT = 32
+/** 整数位相对小数位下移 8px（用户 2026-12-17） */
+const SCORE_INT_OFFSET_Y = 8
 const SENTENCE_FONT = 48
 const TRANS_FONT = 24
 const TRANS_LH = 34
@@ -519,7 +521,7 @@ export function drawShareCard(
     setFont(ctx, SCORE_INT_FONT, SERIF_FONT_FAMILY, SCORE_WEIGHT)
     intW = ctx.measureText(scoreInt).width
     scoreW += intW
-    ctx.fillText(scoreInt, PAD, scoreTop)
+    ctx.fillText(scoreInt, PAD, scoreTop + SCORE_INT_OFFSET_Y)
   }
   if (scoreDec) {
     setFont(ctx, SCORE_DEC_FONT, SERIF_FONT_FAMILY, SCORE_WEIGHT)

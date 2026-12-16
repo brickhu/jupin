@@ -143,12 +143,12 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     expect(int?.font).toContain('500')
     expect(int?.color).toBe('#000000')
     expect(dec?.font).toContain('32px')
-    expect(dec?.y).toBe(int?.y)
+    // ⭐ 整数位比小数位下移 8px（2026-12-17 用户）
+    expect(dec?.y).toBe(1004)
+    expect(int?.y).toBe(1012)
 
     // 二维码 104，右下角距边 56；中线 1052
     expect(draws).toContainEqual({ x: 480, y: 1000, w: 104, h: 104 })
-    expect(int?.y).toBe(1004)
-
     // 不再画旧的竖线与三行底栏文案
     expect(fills.some((f) => f.color === '#D9D9D9')).toBe(false)
     expect(texts.some((t) => t.text === '听读金句' || t.text === '口语测评' || t.text === '挑战上榜')).toBe(false)
