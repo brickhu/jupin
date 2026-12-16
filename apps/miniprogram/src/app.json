@@ -102,6 +102,7 @@
       "provider": "wx069ba97219f66d99"
     }
   },
+  "lazyCodeLoading": "requiredComponents",
   "darkmode": true,
   "themeLocation": "theme.json"
 }

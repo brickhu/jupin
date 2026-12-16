@@ -27,6 +27,11 @@
 
 ## 在做
 
+- [ ] **B252** **恢复 `lazyCodeLoading: requiredComponents`（撤销 B251 的验证改动）**（2026-12-17）
+  · B251 去掉后真机 `Can't find variable: __wxAppCode__` / `Page route 错误(system error)`，页面都打不开了 —— 立刻回滚。
+  · `app.json` 恢复 `"lazyCodeLoading": "requiredComponents"`；flashies 的 `i.functions` 仍另行定位，不能再动这个开关。
+  · 做完的标志：恢复后 typecheck/test/build 通过；真机能重新打开页面。
+
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
