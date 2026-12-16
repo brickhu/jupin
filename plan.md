@@ -27,6 +27,14 @@
 
 ## 在做
 
+- [ ] **B247** **Canvas 2D 字体改内部 family 名：Noto Serif → JupinSerif**（2026-12-17 用户）
+  · 用户：「依然不行」（global:true 后仍不生效）。
+  · 查资料：真机 Canvas 2D 按字体**内部 name 表 family** 匹配；WXSS `@font-face` 的别名只在 WebView 有效。
+    fontTools 看原字体：name ID 1 还是 `Noto Serif`（CSS 写的是 JupinSerif）—— 真机匹配不上。
+  · 修：fontTools 重写 name ID 1/3/4/6 → `JupinSerif`（`JupinSerif Regular` / `JupinSerif-Regular`），
+    保留版权名 / 281 glyph；重新压 WOFF 替换 `fonts.wxss` base64（24584 字符）。
+  · 做完的标志：fontTools 确认 name ID 1/4/6 = JupinSerif、glyph=281；字体 MIME WOFF + 缓存测试仍通过；构建 / 测试通过。
+
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。

@@ -930,6 +930,8 @@
     `wx.loadFontFace` 不兼容）；Canvas 2D 用 `wx.loadFontFace({ global:true, scopes:['native'] })`，App.onLaunch 预热
     （`global:true` 必须在 app.js 调用，否则只在调用页面生效、离屏 canvas 拿不到），
     成功一次后全局缓存（后续绘制 / 分享不再重复 load；只有失败 / 超时才下次重试）。
+    ⚠️ 字体内部 name 表 family 也改成 `JupinSerif`（原来是 Noto Serif）—— 真机 Canvas 2D 按内部 family 匹配，
+    仅靠 WXSS `@font-face` 的别名不够；281 个 glyph 与原版权名保留。
     ⚠️ 注册成功后画布 `ctx.font` **只写单个 `JupinSerif`**（真机 Canvas 带 fallback 列表会忽略自定义字体）；
     失败才用与 UI `font-jupin` 一致的回退栈（JupinSerif → Georgia → Times → Songti SC → serif）。
   - ⚠️ 金句卡不跟改：仍 640×1160、#F1F1F1、封面 15% 叠底、二维码 128。

@@ -12,6 +12,8 @@ describe('Canvas JupinSerif 真机字体加载', () => {
   it('⭐ 字体源是 WOFF（不是 WOFF2）；base64 解出来是合法 wOFF', () => {
     expect(FONTS).toContain('data:font/woff;base64,')
     expect(FONTS).not.toContain('data:font/woff2')
+    /** fontTools 已把内部 name 表 family 从 Noto Serif 改为 JupinSerif（真机 Canvas 按内部 family 匹配） */
+    expect(FONTS).toContain('内部 name 表 family 也改成 JupinSerif')
     const b64 = FONTS.match(/data:font\/woff;base64,([A-Za-z0-9+/=]+)/)?.[1] ?? ''
     expect(b64.length).toBeGreaterThan(10000)
     const bytes = Buffer.from(b64, 'base64')
