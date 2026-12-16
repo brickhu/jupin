@@ -156,9 +156,9 @@ describe('两处调用', () => {
     expect(PLAYER_TS).toContain('wordVariantOf')
   })
 
-  it('⭐ 播放/确认页词块行高 1.3（sentence 默认值同步；最佳战绩仍固定 64rpx）', () => {
-    expect(PLAYER_WXML).toContain('lineHeight="1.3"')
-    expect(SENTENCE_TS).toContain("lineHeight: { type: String, value: '1.3' }")
+  it('⭐ 播放/确认页词块行高 1.32（sentence 默认值同步；最佳战绩仍固定 64rpx）', () => {
+    expect(PLAYER_WXML).toContain('lineHeight="1.32"')
+    expect(SENTENCE_TS).toContain("lineHeight: { type: String, value: '1.32' }")
     expect(BEST_WXML).toContain('lineHeight="64rpx"')
   })
 
