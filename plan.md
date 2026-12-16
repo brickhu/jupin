@@ -27,16 +27,6 @@
 
 ## 在做
 
-- [ ] **B259** **字体共享一份：不再每个用户上传（共享云存储 fileID）**（2026-12-17 用户）
-  · 用户：「你不可能每个用户都传一次吧？」
-  · 已用 `wxcloud storage:upload` 把 TTF 上传到 dev 云存储 `share-card/fonts/jupin-serif-v1.ttf`（32964 B）；
-    从 storage:list 的 bucket 拼出共享 fileID：
-    `cloud://dev-d9gwooc6u41c18bd0.6465-dev-d9gwooc6u41c18bd0-1258596499/share-card/fonts/jupin-serif-v1.ttf`。
-  · `ensureCanvasFontHttpsSource` 先按 `CLOUD_ENV_ID` 取这个固定 fileID → 只调 `getTempFileURL` → loadFontFace；
-    不再 uploadFile（dev）。原本的本地 owner + upload 只留作未配置共享 fileID 的环境的临时兜底；
-    本机 CLI 只有 dev 环境权限，prod 需在有权限时传同一文件再补映射。
-  · 做完的标志：字体测试断言共享 dev fileID / 按 CLOUD_ENV_ID 先取；typecheck/test/build 通过；真机确认。
-
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
@@ -2426,6 +2416,16 @@
     → `wx.cloud.getTempFileURL`（https URL 会话缓存）→ `wx.loadFontFace({ source: 该 https URL })`。
     云不可用 / 取不到 URL 才退回 Data URL；成功仍缓存一次，失败才下次重试。
   · 做完的标志：云源测试断言 source 用 https（不是 data:）、只 upload / write 一次；typecheck/test/build 通过；真机确认。
+
+- [x] **B259** **字体共享一份：不再每个用户上传（共享云存储 fileID）**（2026-12-17 用户）
+  · 用户：「你不可能每个用户都传一次吧？」
+  · 已用 `wxcloud storage:upload` 把 TTF 上传到 dev 云存储 `share-card/fonts/jupin-serif-v1.ttf`（32964 B）；
+    从 storage:list 的 bucket 拼出共享 fileID：
+    `cloud://dev-d9gwooc6u41c18bd0.6465-dev-d9gwooc6u41c18bd0-1258596499/share-card/fonts/jupin-serif-v1.ttf`。
+  · `ensureCanvasFontHttpsSource` 先按 `CLOUD_ENV_ID` 取这个固定 fileID → 只调 `getTempFileURL` → loadFontFace；
+    不再 uploadFile（dev）。原本的本地 owner + upload 只留作未配置共享 fileID 的环境的临时兜底；
+    本机 CLI 只有 dev 环境权限，prod 需在有权限时传同一文件再补映射。
+  · 做完的标志：字体测试断言共享 dev fileID / 按 CLOUD_ENV_ID 先取；typecheck/test/build 通过；真机确认。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
