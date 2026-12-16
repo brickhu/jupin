@@ -1,7 +1,7 @@
 /**
- * ⭐⭐ **把 `ShareCardModel` 画成一张 640×1080 的图**（prd §7.11a）。
+ * ⭐⭐ **把 `ShareCardModel` 画成一张 640×1160 的图**（prd §7.11a）。
  *
- * 设计坐标就是**最终像素**（640×1080，dpr=1）：稿子是 320×541，这里按 2 倍落像素。
+ * 设计坐标就是**最终像素**（640×1160，dpr=1）。
  * 边距 / 头像 / 字号 / 二维码全部用最终像素，不再从 750×1000 等比缩。
  *
  * ⚠️ 卡片**没有圆角**（用户 2026-12-09）：四角是方的，整张图填满。
@@ -14,7 +14,7 @@ import type { QuoteCardModel } from './share-quote'
 
 export const SHARE_CARD_W = 640
 export const SHARE_CARD_H = 1160
-/** 导出倍率：设计坐标仍是 640×1080，实际输出 1280×2160（高分屏不糊） */
+/** 导出倍率：设计坐标仍是 640×1160，实际输出 1280×2320（高分屏不糊） */
 export const SHARE_CARD_SCALE = 2
 
 /** 与 uno.config.mjs 的 success / warning 语义色一致（画布拿不到 token） */
@@ -22,7 +22,7 @@ const COLOR_SUCCESS = '#21B99B'
 const COLOR_WHITE = '#FFFFFF'
 
 /**
- * ⭐ 640×1080 的**最终像素**布局（用户 2026-12-09 给的稿 320×541 的 2 倍）。
+ * ⭐ 640×1160 的**最终像素**布局。
  * 不再从 750×1000 等比缩 —— 那会得到 44 边距 / 52 头像 / 154 码，全对不上稿。
  */
 const PAD = 56
@@ -32,18 +32,37 @@ const AVATAR_R = AVATAR_SIZE / 2
 const NAME_FONT = 20
 const SCORE_COLOR = '#000000'
 const SCORE_WEIGHT = '500'
-const DIVIDER_COLOR = '#D9D9D9'
-const DIVIDER_W = 2
-const SCORE_INT_FONT = 100
-const SCORE_DEC_FONT = 40
+const SCORE_INT_FONT = 96
+const SCORE_DEC_FONT = 32
 const SENTENCE_FONT = 48
 const TRANS_FONT = 24
 const TRANS_LH = 34
 const FOOTER_FONT = 20
 const FOOTER_LH = 28
+/** 金句卡码位（历史尺寸，保持不动） */
 const QR_SIZE = 128
-const UNDERLINE_DOT_R = 1.5
-const UNDERLINE_DOT_GAP = 6
+/** 战绩卡：用户 2026-12-17 定 104 */
+const BEST_QR_SIZE = 104
+/** 逐词色块：四边 8px 内边距、词块间 2px 空隙（参照 640 宽稿） */
+const WORD_BOX_PAD_X = 8
+const WORD_BOX_PAD_Y = 8
+const WORD_BOX_GAP = 2
+/** 底部三个测评维度条：80×12 / 行距 16 / 标签 20px */
+const DIM_FONT = 20
+const DIM_BAR_W = 80
+const DIM_BAR_H = 12
+const DIM_ROW_GAP = 16
+const DIM_LABEL_GAP = 16
+const DIM_GAP = 24
+/** assessment 色（画布镜像 uno.config；与 score 的分值色是两套） */
+const ASSESSMENT_COLOR: Record<string, string> = {
+  /** 地道 */
+  standard: '#8A38F5',
+  /** 精准 */
+  accuracy: '#21B99B',
+  /** 流利 */
+  fluency: '#EF7203',
+}
 /** 英文文案区顶部 = 头像底部 + 48px */
 const SENTENCE_TOP = HEADER_TOP + AVATAR_SIZE + 48
 const FONT_FAMILY = '"Noto Sans", "PingFang SC", "Helvetica Neue", Arial, sans-serif'
@@ -163,6 +182,42 @@ function wrapTokens(
     }
     width = line.length === 0 ? w : width + space + w
     line.push({ token, width: w })
+  }
+  if (line.length > 0) lines.push(line)
+  return lines
+}
+
+interface WordBlockItem {
+  token: ShareCardToken
+  /** 文字本身的宽度（不含色块内边距） */
+  width: number
+  /** 词块宽度 = 文字宽 + 左右 8px */
+  boxW: number
+}
+
+/**
+ * ⭐ 逐词色块折行：每个词 = 文字 + 左右 8px 内边距；词块之间（横向 / 纵向）2px 空隙。
+ * 返回的行按原文顺序，`token.scored` 决定要不要画 20% 分值色背景。
+ */
+function wrapWordBlocks(
+  ctx: ShareCanvasContext,
+  tokens: ShareCardToken[],
+  maxWidth: number,
+): WordBlockItem[][] {
+  const lines: WordBlockItem[][] = []
+  let line: WordBlockItem[] = []
+  let used = 0
+  for (const token of tokens) {
+    const width = ctx.measureText(token.text).width
+    const boxW = width + WORD_BOX_PAD_X * 2
+    const gap = line.length > 0 ? WORD_BOX_GAP : 0
+    if (line.length > 0 && used + gap + boxW > maxWidth) {
+      lines.push(line)
+      line = []
+      used = 0
+    }
+    used += (line.length > 0 ? WORD_BOX_GAP : 0) + boxW
+    line.push({ token, width, boxW })
   }
   if (line.length > 0) lines.push(line)
   return lines
@@ -337,12 +392,12 @@ function drawCover(
 
 /**
  * 画一张分享卡（640×1160，无圆角）。
- * @param images 已加载好的头像 / 小程序码 / 句子封面（null = 画占位 / 不叠加）
+ * @param images 已加载好的头像 / 小程序码（null = 画占位 / 不画）
  */
 export function drawShareCard(
   ctx: ShareCanvasContext,
   model: ShareCardModel,
-  images: { avatar: ShareCanvasImage | null; qr: ShareCanvasImage | null; cover: ShareCanvasImage | null },
+  images: { avatar: ShareCanvasImage | null; qr: ShareCanvasImage | null },
 ): void {
   const W = SHARE_CARD_W
   const H = SHARE_CARD_H
@@ -350,12 +405,11 @@ export function drawShareCard(
   ctx.globalAlpha = 1
   ctx.clearRect(0, 0, W, H)
 
-  // ── 卡面：固定 #F1F1F1；句子封面以 15% 透明度铺底 ──
+  // ── 卡面：固定 #FDFDFD 纯色（用户 2026-12-17：去掉封面图 / 渐变背景）──
   ctx.fillStyle = model.bg
   ctx.fillRect(0, 0, W, H)
-  drawCover(ctx, images.cover)
 
-  // ── 头部：头像 / 名字 / 声波（全部按 640×1080 的最终像素）──
+  // ── 头部：头像 / 名字 / 声波（全部按 640×1160 的最终像素）──
   const avatarCx = PAD + AVATAR_R
   const avatarCy = HEADER_TOP + AVATAR_R
   drawAvatar(ctx, model, images.avatar, avatarCx, avatarCy, AVATAR_R)
@@ -378,53 +432,52 @@ export function drawShareCard(
   ctx.fillText(name, nameX, avatarCy + 8)
   ctx.globalAlpha = 1
 
-  // ── 原文：48px JupinSerif，折行；超长句才逐级降字号，逐词按分值色上色 ──
+  // ── 原文：48px JupinSerif 折行；有分的词铺 20% 分值色背景块 + 卡片文字色；超长逐级降字号 ──
   const sentenceTop = SENTENCE_TOP
   const sentenceMaxW = W - PAD * 2
   let sentenceSize = SENTENCE_FONT
-  let sentenceLh = Math.round(sentenceSize * 1.3)
-  let lines: { token: ShareCardToken; width: number }[][] = []
+  let sentenceLh = sentenceSize + WORD_BOX_PAD_Y * 2 + WORD_BOX_GAP
+  let lines: WordBlockItem[][] = []
   /** 给译文 / 底部留空间：原文最低不越过 760 */
   const sentenceLimit = H - 320
   for (const size of [48, 46, 44, 42, 40, 38, 36, 34, 32, 30, 28]) {
     setFont(ctx, size, SERIF_FONT_FAMILY)
-    const next = wrapTokens(ctx, model.tokens, sentenceMaxW)
-    const lh = Math.round(size * 1.3)
+    const next = wrapWordBlocks(ctx, model.tokens, sentenceMaxW)
+    const lh = size + WORD_BOX_PAD_Y * 2 + WORD_BOX_GAP
     sentenceSize = size
     sentenceLh = lh
     lines = next
-    if (sentenceTop + next.length * lh <= sentenceLimit) break
+    const used = next.length === 0 ? 0 : next.length * lh - WORD_BOX_GAP
+    if (sentenceTop + used <= sentenceLimit) break
   }
   setFont(ctx, sentenceSize, SERIF_FONT_FAMILY)
-  const space = ctx.measureText(' ').width
   ctx.textAlign = 'left'
   ctx.textBaseline = 'top'
-  ctx.fillStyle = model.fg
   let lineY = sentenceTop
+  const wordBoxH = sentenceSize + WORD_BOX_PAD_Y * 2
   for (const line of lines) {
     let x = PAD
     for (const item of line) {
-      /** 正文统一用卡片 fg；分值色只画在下划线上（用户 2026-12-13 定的「带颜色的下划线」） */
-      ctx.fillStyle = model.fg
-      ctx.fillText(item.token.text, x, lineY)
-      if (item.token.underline) {
-        /** 点状下划线：每个词下面一排小圆点（用户 2026-12-13：下划线用 dot） */
+      /**
+       * ⭐ 逐词标色 = 20% 分值色背景块 + 卡片文字色（用户 2026-12-17）：
+       *    不再画下划线点；没有分（scored=false）不铺底色。
+       */
+      if (item.token.scored) {
+        ctx.globalAlpha = 0.2
         ctx.fillStyle = item.token.color
-        const dotY = lineY + sentenceSize - 4
-        for (let dx = UNDERLINE_DOT_R; dx < item.width - UNDERLINE_DOT_R; dx += UNDERLINE_DOT_GAP) {
-          ctx.beginPath()
-          ctx.arc(x + dx, dotY, UNDERLINE_DOT_R, 0, Math.PI * 2)
-          ctx.fill()
-        }
+        ctx.fillRect(x, lineY, item.boxW, wordBoxH)
+        ctx.globalAlpha = 1
       }
-      x += item.width + space
+      ctx.fillStyle = model.fg
+      ctx.fillText(item.token.text, x + WORD_BOX_PAD_X, lineY + WORD_BOX_PAD_Y)
+      x += item.boxW + WORD_BOX_GAP
     }
     lineY += sentenceLh
   }
 
   // ── 译文：24px，透明度 50%，最多到二维码上方 16 ──
-  const qrX = W - PAD - QR_SIZE
-  const qrY = H - PAD - QR_SIZE
+  const qrX = W - PAD - BEST_QR_SIZE
+  const qrY = H - PAD - BEST_QR_SIZE
   let transTop = lineY + 20
   if (model.translation && transTop < qrY - 16) {
     setFont(ctx, TRANS_FONT, FONT_FAMILY)
@@ -441,19 +494,17 @@ export function drawShareCard(
     ctx.globalAlpha = 1
   }
 
-  // ── 底部文案 + 透明底小程序码 + 箭头 ──
-  drawQr(ctx, model.fg, images.qr, qrX, qrY, QR_SIZE)
+  // ── 底部：大分数 + 三个测评维度条 + 透明底 104 小程序码 ──
+  drawQr(ctx, model.fg, images.qr, qrX, qrY, BEST_QR_SIZE)
 
   /**
-   * ⭐ 底部一行：大分数 + 灰色竖线 + 三行文案，与右侧二维码**横向中线对齐**。
-   *    用户 2026-12-14：分数从头部移到底部，JupinSerif 加粗纯黑（整数 100 / 小数 40）。
+   * ⭐ 底部一行：大分数 + 三个测评维度条，与右侧二维码**横向中线对齐**（用户 2026-12-17）。
+   *    分数：JupinSerif 500 纯黑，整数 96 / 小数 32。
+   *    维度条：80×12，颜色来自 colors.assessment（standard→accent / accuracy→accuracy / fluency→fluency）。
    */
-  const qrCenterY = qrY + QR_SIZE / 2
-  const footerLines = 3
-  const footerH = FOOTER_LH * footerLines
-  const footerTop = qrCenterY - footerH / 2
+  const qrCenterY = qrY + BEST_QR_SIZE / 2
 
-  /** 分数：整数 100 / 小数 40，顶边对齐；纯黑、JupinSerif 加粗 */
+  /** 分数：整数 96 / 小数 32，顶边对齐；纯黑、JupinSerif 加粗 */
   const scoreText = String(model.scoreText ?? '').trim()
   const dot = scoreText.indexOf('.')
   const scoreInt = dot >= 0 ? scoreText.slice(0, dot) : scoreText
@@ -476,25 +527,39 @@ export function drawShareCard(
     ctx.fillText(scoreDec, PAD + intW, scoreTop)
   }
 
-  /** 分数与文案之间的灰色竖线 */
-  const dividerX = PAD + scoreW + 32
-  ctx.fillStyle = DIVIDER_COLOR
-  ctx.fillRect(dividerX, footerTop, DIVIDER_W, footerH)
+  /** ⭐ 三个测评维度的分值条：总分右侧，80×12，同一组与二维码横向中线对齐 */
+  const dims = (Array.isArray(model.dims) ? model.dims : []).slice(0, 3)
+  if (dims.length > 0) {
+    setFont(ctx, DIM_FONT, FONT_FAMILY)
+    let labelW = 0
+    for (const d of dims) labelW = Math.max(labelW, ctx.measureText(String(d.label ?? '')).width)
+    const dimX = PAD + scoreW + DIM_GAP
+    const barX = dimX + labelW + DIM_LABEL_GAP
+    const blockH = dims.length * DIM_BAR_H + (dims.length - 1) * DIM_ROW_GAP
+    const dimTop = qrCenterY - blockH / 2
+    for (let i = 0; i < dims.length; i++) {
+      const d = dims[i]!
+      const rowTop = dimTop + i * (DIM_BAR_H + DIM_ROW_GAP)
+      const color = ASSESSMENT_COLOR[String(d.key ?? '')] ?? model.fg
+      const pct = Math.max(0, Math.min(100, Number(d.pct) || 0))
 
-  setFont(ctx, FOOTER_FONT, FONT_FAMILY)
-  ctx.fillStyle = model.fg
-  /** 底部文案 50% 透明度 */
-  ctx.globalAlpha = 0.5
-  ctx.textAlign = 'left'
-  ctx.textBaseline = 'top'
-  const footer = Array.isArray(model.footer) ? model.footer : []
-  const footerX = dividerX + DIVIDER_W + 24
-  for (let i = 0; i < footerLines; i++) {
-    const line = footer[i]
-    if (!line) continue
-    ctx.fillText(line, footerX, footerTop + i * FOOTER_LH)
+      /** 标签：50% 弱化，与条垂直居中 */
+      setFont(ctx, DIM_FONT, FONT_FAMILY)
+      ctx.fillStyle = model.fg
+      ctx.globalAlpha = 0.5
+      ctx.textAlign = 'left'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(String(d.label ?? ''), dimX, rowTop + DIM_BAR_H / 2)
+      ctx.globalAlpha = 1
+
+      /** 轨道：同色 20% 透明；填充：assessment 原色，宽 = 80 × pct% */
+      ctx.fillStyle = color
+      ctx.globalAlpha = 0.2
+      ctx.fillRect(barX, rowTop, DIM_BAR_W, DIM_BAR_H)
+      ctx.globalAlpha = 1
+      ctx.fillRect(barX, rowTop, (DIM_BAR_W * pct) / 100, DIM_BAR_H)
+    }
   }
-  ctx.globalAlpha = 1
 
 }
 

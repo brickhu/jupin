@@ -7,7 +7,7 @@
  */
 import { APP_TZ_OFFSET_MINUTES, BRAND } from '@jushuo/shared'
 
-import { SHARE_CARD_BG, SHARE_CARD_FG } from './share-card'
+import { SHARE_CARD_FG, SHARE_QUOTE_BG } from './share-card'
 
 export interface QuoteCardModel {
   /** 顶部分享时间：`N年N月N日 NN:NN`（应用时区，见 `shareTimeTextOf`） */
@@ -68,7 +68,7 @@ export function quoteCardModelOf(input: QuoteCardInput): QuoteCardModel {
     timeText: shareTimeTextOf(input.now),
     text: String(input.text ?? '').replace(/\s+/g, ' ').trim(),
     translation: String(input.translation ?? '').replace(/\s+/g, ' ').trim(),
-    bg: SHARE_CARD_BG,
+    bg: SHARE_QUOTE_BG,
     fg: SHARE_CARD_FG,
     coverUrl: String(input.coverUrl ?? '').trim(),
     footer: [...BRAND.shareCardFooter],

@@ -8,14 +8,17 @@
  * ⚠️ 原文来自**参与记录的词表快照**（不是当前句库）：分享的是"当时那一次"，
  *    句子后来改过 / 下架，卡片照样自足。只有快照为空（内容缺口）才退回 `detail.text`。
  */
-import { BRAND, alignWordScores, formatScore, plainWordsOf } from '@jushuo/shared'
+import { alignWordScores, formatScore, plainWordsOf } from '@jushuo/shared'
 import type { ArticleDetail, ParticipationRecord } from '@jushuo/shared'
 
 import { scoreLevelOf } from './score-colors'
+import { renderParts } from './score-parts'
 
-/** ⭐ 分享卡固定视觉：底色 / 基础文字色（用户 2026-12-10 定） */
-export const SHARE_CARD_BG = '#F1F1F1'
+/** ⭐ 战绩卡固定视觉：纯色底（用户 2026-12-17 定：去掉封面图）+ 基础文字色 */
+export const SHARE_CARD_BG = '#FDFDFD'
 export const SHARE_CARD_FG = '#290E2A'
+/** 金句卡仍是旧的 #F1F1F1 底 + 封面叠底（与战绩卡不是同一套背景） */
+export const SHARE_QUOTE_BG = '#F1F1F1'
 
 /** 统一的四档分值色：镜像 uno.config 的 theme.colors.score（画布拿不到 CSS 变量） */
 const COLOR_BAD = '#FF4C4C'
@@ -36,15 +39,22 @@ export function shareScoreColorOf(score: number): string {
 }
 
 /**
- * ⭐ 分享卡逐词 token —— 文本 + 分值色。
- *   无色 = SHARE_CARD_FG；红/黄/绿与全站逐词上色一致。
+ * ⭐ 分享卡逐词 token —— 文本 + 分值色（画 20% 词块底色用）。
+ *   无词分 = COLOR_BASE 且 scored=false（不画背景）。
  */
 export interface ShareCardToken {
   text: string
-  /** 分值色：画在词块下划线上（正文仍用卡片 fg） */
+  /** 分值色：词块背景用它 @20% alpha；正文仍是卡片 fg */
   color: string
-  /** true = 这个词有分值色，画一条彩色下划线；normal / 标点不画 */
-  underline?: boolean
+  /** true = 这个词有分值色，画 20% 背景块；未评分（无词分）不画 */
+  scored?: boolean
+}
+
+/** 底部三个测评维度条的数据（只带这条卡片要的画法字段） */
+export interface ShareCardDim {
+  key: string
+  label: string
+  pct: number
 }
 
 export interface ShareCardModel {
@@ -60,14 +70,12 @@ export interface ShareCardModel {
   tokens: ShareCardToken[]
   /** 译文（空 = 不画这一行） */
   translation: string
-  /** 卡片背景色（固定 #F1F1F1） */
+  /** 卡片背景色（战绩卡：固定 #FDFDFD 纯色，不叠封面） */
   bg: string
   /** 卡片正文色（固定 #290E2A） */
   fg: string
-  /** 句子封面地址（已解析成 canvas 可加载的地址）；空 = 不叠加 */
-  coverUrl: string
-  /** 卡片底部三行文案（唯一来源：`BRAND.shareCardFooter`） */
-  footer: string[]
+  /** 底部总分旁边的三个测评维度分值条（地道 / 精准 / 流利；缺数据 = []） */
+  dims: ShareCardDim[]
   /**
    * ⭐ 这次分享有没有开放语音（ActionSheet 选择）。
    * 画布据此把声波图标画成正常 / 静音态。
@@ -102,13 +110,13 @@ export function shareCardTokensOf(
     const at = align[i]
     const word = at === null || at === undefined ? undefined : scored[at]
     /** 没有词分：单词也要标（基础文字色），纯标点不标 */
-    if (!word) return { text: token, color: COLOR_BASE, underline: /[A-Za-z0-9]/.test(token) }
+    if (!word) return { text: token, color: COLOR_BASE, scored: false }
     const level = scoreLevelOf(word.score)
-    if (level === 'high') return { text: token, color: COLOR_HIGH, underline: true }
-    if (level === 'low') return { text: token, color: COLOR_LOW, underline: true }
-    if (level === 'bad') return { text: token, color: COLOR_BAD, underline: true }
-    /** normal 也要标：下划线用 score.normal 的颜色，不是不画 */
-    return { text: token, color: COLOR_NORMAL, underline: true }
+    if (level === 'high') return { text: token, color: COLOR_HIGH, scored: true }
+    if (level === 'low') return { text: token, color: COLOR_LOW, scored: true }
+    if (level === 'bad') return { text: token, color: COLOR_BAD, scored: true }
+    /** normal 也有自己的分值色，同样铺 20% 背景块 */
+    return { text: token, color: COLOR_NORMAL, scored: true }
   })
 }
 
@@ -117,8 +125,6 @@ export interface ShareCardInput {
   nickname?: string | null
   avatarUrl?: string | null
   detail?: ArticleDetail | null
-  /** 已解析的句子封面地址（cloud:// 已换成临时 URL；空 = 不叠加） */
-  coverUrl?: string
   /** ⭐ 这次分享有没有开放语音（默认 false；开关暂不做，保留字段给画布画静音态） */
   voiceOpen?: boolean
 }
@@ -136,8 +142,7 @@ export function shareCardModelOf(input: ShareCardInput): ShareCardModel {
     translation: String(input.detail?.translation ?? '').trim(),
     bg: SHARE_CARD_BG,
     fg: SHARE_CARD_FG,
-    coverUrl: String(input.coverUrl ?? '').trim(),
-    footer: [...BRAND.shareCardFooter],
+    dims: renderParts(record.scoreParts ?? null).map((d) => ({ key: d.key, label: d.label, pct: d.pct })),
     voiceOpen: input.voiceOpen === true,
     participationId: String(record.id ?? ''),
     articleId: String(record.articleId ?? ''),

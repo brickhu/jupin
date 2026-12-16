@@ -1,7 +1,6 @@
 import { participationEntrancePath } from '@jushuo/shared'
 
 import { fetchArticleContent } from './content'
-import { ensureLocalCover } from './cover-cache'
 import { fetchParticipation } from './api/client'
 import * as me from './store'
 import { resolveShareCardAvatar } from './avatar'
@@ -78,13 +77,11 @@ export async function shareBestRecord(articleId: string): Promise<void> {
     }
     const user = me.getState().userInfo
     const avatarUrl = await resolveShareCardAvatar(user?.avatarUrl, rec.userId)
-    const coverUrl = await ensureLocalCover(detail?.cover ?? null).catch(() => '')
     const model = shareCardModelOf({
       record: rec,
       nickname: user?.nickname,
       avatarUrl,
       detail,
-      coverUrl,
       /** ⭐ 语音选择同时决定卡片声波态 + 小程序码 URL */
       voiceOpen: withVoice,
     })
