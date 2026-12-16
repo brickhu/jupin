@@ -194,7 +194,7 @@
         <ui-button variant="glass" size="104rpx" roundness="full" width="full" bind:press="onOpenBest">
           <view class="w-full flex items-center justify-between">
             <view class="flex items-center">
-          <ui-icon class="text-[length:48rpx]" name="local:checked" />
+          <ui-icon class="text-[length:48rpx] text-success" name="local:checked" />
           <text class="ml-sm text-sm opacity-50">最高分：</text>
           <view class="text-sm font-bold inline-flex items-end tabular-nums">
             <view wx:if="{{dockScore.h >= 0}}" class="inline-block h-[1em] overflow-hidden leading-none">
