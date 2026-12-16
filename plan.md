@@ -27,19 +27,6 @@
 
 ## 在做
 
-- [ ] **B236** **词级评分明细抽成 `word-score-sheet`（bottom-sheet），确认页 + 最佳战绩页点词块都打开**（2026-12-16 用户）
-  · 用户：「采用bottom-sheet封装一个词级评分的组件，然后再最佳战绩和战绩确认页单击词块，可以打开产看这个词的分数及问题明细，
-    我记得之前你好像做过一个类似的组件，现在好像把点击事件弄掉了，你确认下，如果有就统一用新的，删除旧的」
-  · 新增 `components/word-score-sheet`（bottom-sheet 外壳）：分数 / 错法 / 句重音 / 读不准的音 /
-    音节明细 / 音素明细 / 释义 / 听我这一遍 / 听标准。
-  · 新增 `lib/word-score-detail.ts`：两页共用的对齐（`alignWordScores`）+ 展示视图；对不上 score=-1 不猜。
-    confirm 的 `PlayerCheckView.words` 改用它（这次把 sylls / phones 也带上）。
-  · 确认页：删内联 `<bottom-sheet show="{{scoreSheet.visible}}">`、scoreSheet 状态 / handlers / playWord；
-    改用 word-score-sheet。最佳战绩页：`<sentence bind:itemtap="onWordTap">` → 同一个组件
-    （数据 = rec.wordScores + bestSubmissionId）。
-  · 核对：confirm 点击链（sentence itemtap → player wordtap → index）还在；之前没有独立评分组件，只有 index 内联抽屉。
-  · 做完的标志：两页用同一组件；旧内联抽屉已删；明细映射 / 组件 / 接线守门测试通过；构建通过。
-
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
@@ -2234,6 +2221,19 @@
   · 用户：「改成1.32」
   · `lineHeight`（player 传入值 + sentence 默认值）都从 1.3 改 1.32；最佳战绩仍固定 64rpx，不动。
   · 做完的标志：player / sentence 默认都是 1.32；构建 + 测试通过。
+
+- [x] **B236** **词级评分明细抽成 `word-score-sheet`（bottom-sheet），确认页 + 最佳战绩页点词块都打开**（2026-12-16 用户）
+  · 用户：「采用bottom-sheet封装一个词级评分的组件，然后再最佳战绩和战绩确认页单击词块，可以打开产看这个词的分数及问题明细，
+    我记得之前你好像做过一个类似的组件，现在好像把点击事件弄掉了，你确认下，如果有就统一用新的，删除旧的」
+  · 新增 `components/word-score-sheet`（bottom-sheet 外壳）：分数 / 错法 / 句重音 / 读不准的音 /
+    音节明细 / 音素明细 / 释义 / 听我这一遍 / 听标准。
+  · 新增 `lib/word-score-detail.ts`：两页共用的对齐（`alignWordScores`）+ 展示视图；对不上 score=-1 不猜。
+    confirm 的 `PlayerCheckView.words` 改用它（这次把 sylls / phones 也带上）。
+  · 确认页：删内联 `<bottom-sheet show="{{scoreSheet.visible}}">`、scoreSheet 状态 / handlers / playWord；
+    改用 word-score-sheet。最佳战绩页：`<sentence bind:itemtap="onWordTap">` → 同一个组件
+    （数据 = rec.wordScores + bestSubmissionId）。
+  · 核对：confirm 点击链（sentence itemtap → player wordtap → index）还在；之前没有独立评分组件，只有 index 内联抽屉。
+  · 做完的标志：两页用同一组件；旧内联抽屉已删；明细映射 / 组件 / 接线守门测试通过；构建通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
