@@ -128,6 +128,7 @@ describe('ui-button 类名拼装', () => {
     expect(cls).toContain('ub-glass')
     expect(cls).toContain('ub-s-xl')
     expect(cls).toContain('ub-r-full')
+    expect(buttonClasses({ ...base, size: 'dock' })).toContain('ub-s-dock')
   })
 
   it('整体拼装：没有空串、没有多余空格', () => {

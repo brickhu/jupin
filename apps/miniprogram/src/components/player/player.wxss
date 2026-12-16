@@ -10,3 +10,13 @@
 :host {
   display: block;
 }
+
+
+/*
+ * ⭐ 底部录音流程的固定设计色（不是主题语义色，不进 token）：
+ *    --btn-bg / --btn-fg 是 ui-button 对外承认的颜色覆盖口子。
+ *    红=结束录音，绿=提交检测，浅绿=检测中占位。
+ */
+.player-dock-stop { --btn-bg: #EF4444; --btn-fg: var(--colors-primary-on); }
+.player-dock-submit { --btn-bg: #2FBF71; --btn-fg: var(--colors-primary-on); }
+.player-dock-checking { --btn-bg: rgba(47, 191, 113, 0.18); --btn-fg: #1F8F52; }

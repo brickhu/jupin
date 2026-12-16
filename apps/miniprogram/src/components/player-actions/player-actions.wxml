@@ -3,19 +3,15 @@
   ⚠️ 状态不在这里：只拿 fav，点击只抛 fav / detail；分享仍靠 <share> 的 open-type。
 -->
 <view class="flex items-center gap-xs" catchtap="noop">
-  <view class="w-64 h-64 min-w-64 m-0 p-0 rounded-full bg-transparent border-0 box-border leading-none flex items-center justify-center flex-none overflow-visible"
-        catchtap="onFav">
-    <ui-icon class="text-base opacity-[0.72] {{fav ? 'opacity-100 text-page-on' : ''}}"
-             name="{{fav ? 'local:favirite-fill' : 'local:favarite-outline'}}" />
+  <view class="flex-none {{fav ? 'text-page-on' : 'opacity-[0.72]'}}" style="--btn-bg:currentColor;--btn-fg:currentColor">
+    <ui-button variant="ghost" size="sm" roundness="full" onlyIcon icon="{{fav ? 'local:favirite-fill' : 'local:favarite-outline'}}" bind:press="onFav" />
   </view>
   <!-- -- 给改代码的人 -- 分享：点了由页面弹「分享金句」菜单（prd §7.11b）；菜单挂在页面根节点 -->
-  <view class="w-64 h-64 min-w-64 m-0 p-0 rounded-full bg-transparent border-0 box-border leading-none flex items-center justify-center flex-none overflow-visible"
-        catchtap="onShare">
-    <ui-icon class="text-base opacity-[0.72]" name="local:share" />
+  <view class="flex-none opacity-[0.72]" style="--btn-bg:currentColor;--btn-fg:currentColor">
+    <ui-button variant="ghost" size="sm" roundness="full" onlyIcon icon="local:share" bind:press="onShare" />
   </view>
   <!-- -- 给改代码的人 -- 浏览态「查看句子详情」：与收藏 / 分享同尺寸，图标来自 .icons.json 的 <more-h> -->
-  <view class="w-64 h-64 min-w-64 m-0 p-0 rounded-full bg-transparent border-0 box-border leading-none flex items-center justify-center flex-none overflow-visible"
-        catchtap="onDetail">
-    <ui-icon class="text-base opacity-[0.72]" name="local:more-h" />
+  <view class="flex-none opacity-[0.72]" style="--btn-bg:currentColor;--btn-fg:currentColor">
+    <ui-button variant="ghost" size="sm" roundness="full" onlyIcon icon="local:more-h" bind:press="onDetail" />
   </view>
 </view>

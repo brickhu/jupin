@@ -54,14 +54,16 @@
           <!-- -- 给改代码的人 -- 数据加载失败：中间「加载失败 + 重试」，此时滑屏已放开 -->
           <block wx:if="{{index === cur && sentenceError}}">
             <text class="text-base opacity-70 mb-[24rpx]">{{sentenceError}}</text>
-            <view class="py-sm px-lg rounded-full border-2 border-solid border-current text-sm" catchtap="onRetrySentence">重试</view>
+            <view style="--btn-bg:currentColor;--btn-fg:currentColor">
+              <ui-button size="sm" variant="outline" roundness="full" bind:press="onRetrySentence"><text class="text-sm">重试</text></ui-button>
+            </view>
           </block>
           <spinner wx:else size="44rpx" />
         </view>
         <!-- ⭐ 原声播放期间：整屏一层很淡的呼吸光 -->
         <!-- ⭐ 正文淡入：loading 屏 → 句子，内容从 0% 过渡到 100% -->
         <view wx:if="{{!item.loading && index === cur}}" class="relative z-[1] flex-1 flex flex-col box-border px-[56rpx] pb-[260rpx] animate-sl-body-in" style="padding-top:{{item.bodyTopRpx}}rpx">
-          <view class="flex flex-wrap {{phase === 'checking' ? 'opacity-50 [-webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,0.2)_25%,rgba(0,0,0,1)_50%,rgba(0,0,0,0.2)_75%)] [-webkit-mask-size:200%_100%] [-webkit-mask-repeat:no-repeat] animate-sl-scan' : ''}} {{npBuffering && phase === 'idle' ? 'animate-sl-words-breathe' : ''}}">
+          <view class="flex flex-wrap {{npBuffering && phase === 'idle' ? 'animate-sl-words-breathe' : ''}}">
             <sentence
               parts="{{item.parts}}"
               links="{{phase === 'recording' ? item.links : emptyLinks}}"
@@ -118,6 +120,14 @@
   </swiper>
 
   <!--
+    ⭐ checking：整屏背景绿色渐变光带扫描（在正文 z-1 之下、只做背景）。
+    只有一条纵向绿色渐变光带 2.8s 从上扫到下，不再叠中央径向呼吸光。
+  -->
+  <view wx:if="{{phase === 'checking'}}" class="fixed left-0 right-0 top-0 bottom-0 z-0 overflow-hidden pointer-events-none">
+    <view class="absolute left-[-20%] right-[-20%] top-0 h-[72vh] bg-[linear-gradient(180deg,rgba(47,191,113,0)_0%,rgba(47,191,113,0.05)_22%,rgba(47,191,113,0.3)_50%,rgba(47,191,113,0.05)_78%,rgba(47,191,113,0)_100%)] blur-[40rpx] animate-check-light-sweep"></view>
+  </view>
+
+  <!--
     ⭐ 录音/已录/检测/出分四态：盖一层透明拦截层，彻底禁掉换屏。
     ⚠️ disable-touch 在部分基础库上不生效（实测仍能划），所以用 catchtouchmove 兜底。
     ⚠️ checking 态不盖拦截层：句子要能点词（滑动仍由 disable-touch 挡）。
@@ -150,32 +160,38 @@
   </view>
 
   <!--
-    ⭐⭐ 底部条只画"确定的那个状态"：数据还在 loading ⇒ 整条透明度 0 + 骨架；
-        state='browsing' ⇒ 直接渲染目标态，再做 0→100% 淡入。
+    ⭐ 底部 footer：只有一个 fixed 容器，里面按 phase 切换按钮。
+    ⚠️ 不能再拆成两个 fixed 叠着：浏览条淡出的 320ms 会和录音按钮重叠。
+    浏览态保留原来的淡入；录音/已录/检测/确认态直接替换内容。
   -->
   <view wx:if="{{slides.length > 0}}"
-        class="fixed left-[56rpx] right-[56rpx] bottom-[calc(24rpx_+_env(safe-area-inset-bottom))] z-90 transition-opacity duration-[320ms] ease {{phase === 'idle' ? '' : 'pointer-events-none'}}"
-        style="color:{{dockFg}};--dock-bg:{{dockBg}};opacity:{{phase === 'idle' && dockReady && !slideLoading ? chromeOpacity : 0}}">
+        class="fixed left-[56rpx] right-[56rpx] bottom-[calc(24rpx_+_env(safe-area-inset-bottom))] z-96 flex flex-col items-center transition-opacity duration-[320ms] ease"
+        style="color:{{dockFg}};--dock-bg:{{dockBg}};--btn-bg:{{dockFg}};--btn-fg:{{dockBg}};opacity:{{phase === 'idle' ? (dockReady && !slideLoading ? chromeOpacity : 0) : 1}}">
+    <block wx:if="{{phase === 'idle'}}">
+    <view class="w-full">
     <view wx:if="{{!dockReady}}" class="w-full h-104 rounded-full bg-[length:200%_100%] bg-[linear-gradient(90deg,rgba(19,19,17,0.06)_25%,rgba(19,19,17,0.12)_50%,rgba(19,19,17,0.06)_75%)] animate-dock-shimmer"></view>
-    <view wx:elif="{{!dockJoined && !dockPendingText}}" class="h-104 rounded-full flex items-center justify-center gap-sm {{micChecking ? 'opacity-50 pointer-events-none' : ''}}" style="background:{{dockFg}};color:{{dockBg}}" bindtap="onRecord">
-      <ui-icon class="text-lg" name="local:mic" />
-      <text class="text-base font-medium">朗读金句，加入挑战</text>
+    <view wx:elif="{{!dockJoined && !dockPendingText}}" class="w-full">
+      <ui-button variant="fill" size="dock" roundness="full" width="full" icon="local:mic" disabled="{{micChecking}}" bind:press="onRecord"><text class="font-medium">朗读金句，评测上榜</text></ui-button>
     </view>
     <!-- -- 给改代码的人 -- 上次出分后没确认（关掉小程序）⇒ 底部是这颗「待确认战绩」胶囊，点它回 confirm -->
-    <view wx:elif="{{dockPendingText}}" class="h-104 box-border rounded-full border-2 border-solid border-current bg-transparent flex items-center justify-between px-[24rpx]" bindtap="onOpenPending">
-      <view class="flex items-center">
-        <ui-icon class="w-44 h-44 text-[length:44rpx] flex-none animate-dock-ai-breathe" name="local:ai" />
-        <text class="ml-sm text-sm opacity-50">待确认战绩：</text>
-        <text class="text-sm font-bold">{{dockPendingText}}</text>
+    <ui-button wx:elif="{{dockPendingText}}" variant="outline" size="dock" roundness="full" width="full" bind:press="onOpenPending">
+      <view class="w-full flex items-center justify-between">
+        <view class="flex items-center">
+          <ui-icon class="w-44 h-44 text-[length:44rpx] flex-none animate-dock-ai-breathe" name="local:ai" />
+          <text class="ml-sm text-sm opacity-50">待确认战绩：</text>
+          <text class="text-sm font-bold">{{dockPendingText}}</text>
+        </view>
+        <view class="flex items-center gap-[4rpx]">
+          <ui-icon class="w-40 h-40 text-xl flex-none" name="local:checked-outline" />
+        </view>
       </view>
-      <view class="flex items-center gap-[4rpx]">
-        <ui-icon class="w-40 h-40 text-xl flex-none" name="local:checked-outline" />
-      </view>
-    </view>
+    </ui-button>
     <!-- ⭐ 已参与：战绩胶囊 + 右侧快捷重录 -->
     <view wx:else class="flex items-center gap-[24rpx]">
-      <view class="flex-1 h-104 rounded-full border-2 border-solid border-current bg-transparent flex items-center justify-between px-[24rpx]" bindtap="onOpenBest">
-        <view class="flex items-center">
+      <view class="flex-1 min-w-0">
+        <ui-button variant="outline" size="dock" roundness="full" width="full" bind:press="onOpenBest">
+          <view class="w-full flex items-center justify-between">
+            <view class="flex items-center">
           <ui-icon class="text-[length:48rpx]" name="local:checked" />
           <text class="ml-sm text-sm opacity-50">最高分：</text>
           <view class="text-sm font-bold inline-flex items-end tabular-nums">
@@ -207,53 +223,43 @@
           <text class="text-sm opacity-50">{{dockRankTotal}}</text>
           <ui-icon class="w-32 h-32 text-base leading-[32rpx] opacity-60" name="mdi:chevron-right" />
         </view>
+          </view>
+        </ui-button>
       </view>
       <!-- -- 给改代码的人 -- 快捷录音（重新调整）：图标与 recorded 的重录统一为 <mic> -->
       <!-- -- 给改代码的人 -- 快捷「重读挑战」：与底部 CTA 同一条配色（底 = 主题文字色，图标 = 主题背景色） -->
-      <view class="w-104 h-104 rounded-full bg-primary text-primary-on flex items-center justify-center flex-none {{micChecking ? 'opacity-50 pointer-events-none' : ''}}" style="background:{{dockFg}};color:{{dockBg}}" catchtap="onRecord">
-        <ui-icon class="w-40 h-40 text-xl leading-[40rpx]" name="local:mic" />
+      <view class="flex-none">
+        <ui-button variant="fill" size="dock" roundness="full" onlyIcon icon="local:mic" disabled="{{micChecking}}" bind:press="onRecord" />
       </view>
     </view>
 
     <text class="block min-h-32 mt-[24rpx] text-center leading-[32rpx] text-xs opacity-50">滑动切句，长按单词看释义</text>
-  </view>
-
-  <!--
-    ⭐⭐ 原声加载失败（一切由音频事件驱动界面）：
-       有句子、只是没声音 —— 句子照常显示，只在底部按钮区上方浮一条「原声加载失败 · 重试」。
-  -->
-  <view wx:if="{{audioError && phase === 'idle'}}"
-        class="fixed left-[56rpx] right-[56rpx] bottom-[calc(160rpx_+_env(safe-area-inset-bottom))] z-[96] flex items-center gap-sm rounded-[20rpx] bg-[rgba(19,19,17,0.86)] text-primary-on py-sm px-[24rpx]"
-        bindtap="onAudioRetry">
-    <text class="text-[24rpx] font-medium">原声加载失败</text>
-    <text class="truncate flex-1 opacity-70 text-[20rpx]">{{audioError}}</text>
-    <text class="text-[24rpx] font-semibold underline">重试</text>
-  </view>
-
-  <!-- ⭐ 录音→检测四态的底部操作区 -->
-  <view class="fixed left-[56rpx] right-[56rpx] bottom-[calc(24rpx_+_env(safe-area-inset-bottom))] z-96 flex flex-col items-center text-page-on transition-opacity duration-[260ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{phase !== 'idle' ? 'opacity-100' : 'opacity-0 pointer-events-none'}}">
-    <block wx:if="{{phase === 'recording'}}">
-      <view class="w-full h-[var(--dock-h,104rpx)] rounded-full bg-[#EF4444] text-primary-on flex items-center justify-center gap-sm text-base font-medium" bindtap="onRecStop">
-        <ui-icon class="w-32 h-32 text-base leading-[32rpx]" name="local:stop-fill" />
-        <text>结束录音</text>
+    </view>
+    </block>
+    <block wx:elif="{{phase === 'recording'}}">
+      <view class="w-full player-dock-stop">
+        <ui-button variant="fill" size="dock" roundness="full" width="full" icon="local:stop-fill" bind:press="onRecStop"><text class="font-medium">结束录音</text></ui-button>
       </view>
       <text class="block min-h-32 mt-[24rpx] text-xs leading-[32rpx] opacity-50 text-center">录音中，朗读完句子自动结束</text>
     </block>
     <block wx:elif="{{phase === 'recorded'}}">
       <view class="w-full flex items-center gap-[24rpx]">
-        <view class="w-[var(--dock-h,104rpx)] h-[var(--dock-h,104rpx)] rounded-full border-2 border-solid border-current flex items-center justify-center flex-none" catchtap="onRecDiscard"><ui-icon class="text-xl" name="local:close" /></view>
-        <view class="flex-1 h-[var(--dock-h,104rpx)] rounded-full bg-[#2FBF71] text-primary-on flex items-center justify-center gap-sm text-base font-medium" bindtap="onRecSubmit">
-          <ui-icon class="w-32 h-32 text-base leading-[32rpx]" name="local:yes" />
-          <text>提交检测口语</text>
+        <view class="flex-none">
+          <ui-button variant="outline" size="dock" roundness="full" onlyIcon icon="local:close" bind:press="onRecDiscard" />
         </view>
-        <view class="w-[var(--dock-h,104rpx)] h-[var(--dock-h,104rpx)] rounded-full border-2 border-solid border-current flex items-center justify-center flex-none {{micChecking ? 'opacity-50 pointer-events-none' : ''}}" catchtap="onRecRedo">
-          <ui-icon class="w-40 h-40 text-xl leading-[40rpx]" name="local:mic" />
+        <view class="flex-1 player-dock-submit">
+          <ui-button variant="fill" size="dock" roundness="full" width="full" icon="local:yes" bind:press="onRecSubmit"><text class="font-medium">提交检测口语</text></ui-button>
+        </view>
+        <view class="flex-none">
+          <ui-button variant="outline" size="dock" roundness="full" onlyIcon icon="local:mic" disabled="{{micChecking}}" bind:press="onRecRedo" />
         </view>
       </view>
       <text class="block min-h-32 mt-[24rpx] text-xs leading-[32rpx] opacity-50 text-center">提交检测将消耗20%能量</text>
     </block>
     <block wx:elif="{{phase === 'checking'}}">
-      <view class="w-full h-[var(--dock-h,104rpx)] rounded-full bg-[rgba(47,191,113,0.18)] text-[#1F8F52] flex items-center justify-center gap-sm text-sm"><spinner class="text-base" size="1em" /><text>口语检测中...</text></view>
+      <view class="w-full player-dock-checking">
+        <ui-button variant="fill" size="dock" roundness="full" width="full" loading="{{true}}"><text class="text-sm">口语检测中...</text></ui-button>
+      </view>
       <text class="block min-h-32 mt-[24rpx] text-xs leading-[32rpx] opacity-50 text-center">本次检测消耗20%能量</text>
     </block>
     <block wx:elif="{{phase === 'confirm'}}">
@@ -285,11 +291,25 @@
             </block>
           </view>
         </view>
-        <view class="flex-none w-104 h-104 rounded-full flex items-center justify-center {{checkIsUpdate || checkFirstEver ? 'bg-accent text-primary-on' : 'bg-page-on text-page'}} {{checkBusy ? 'opacity-70 pointer-events-none' : ''}}"
-              catchtap="onConfirm" aria-role="button" aria-label="{{checkBtnText}}">
-          <spinner wx:if="{{checkBusy}}" size="32rpx" />
-          <ui-icon wx:else class="w-40 h-40 text-[44rpx] leading-[44rpx]" name="local:yes" />
+        <view class="flex-none {{checkBusy ? 'opacity-70' : 'animate-check-confirm-pulse'}}"
+              style="--btn-bg:{{checkIsUpdate || checkFirstEver ? 'var(--colors-accent)' : 'var(--colors-page-on)'}};--btn-fg:{{checkIsUpdate || checkFirstEver ? 'var(--colors-primary-on)' : 'var(--colors-page)'}}"
+              aria-role="button" aria-label="{{checkBtnText}}">
+          <ui-button variant="fill" size="dock" roundness="full" onlyIcon icon="local:yes" loading="{{checkBusy}}" bind:press="onConfirm" />
         </view>
       </view>
     </block>
   </view>
+
+
+  <!--
+    ⭐⭐ 原声加载失败（一切由音频事件驱动界面）：
+       有句子、只是没声音 —— 句子照常显示，只在底部按钮区上方浮一条「原声加载失败 · 重试」。
+  -->
+  <view wx:if="{{audioError && phase === 'idle'}}"
+        class="fixed left-[56rpx] right-[56rpx] bottom-[calc(160rpx_+_env(safe-area-inset-bottom))] z-[96] flex items-center gap-sm rounded-[20rpx] bg-[rgba(19,19,17,0.86)] text-primary-on py-sm px-[24rpx]"
+        bindtap="onAudioRetry">
+    <text class="text-[24rpx] font-medium">原声加载失败</text>
+    <text class="truncate flex-1 opacity-70 text-[20rpx]">{{audioError}}</text>
+    <text class="text-[24rpx] font-semibold underline">重试</text>
+  </view>
+

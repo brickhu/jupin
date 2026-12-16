@@ -10,7 +10,7 @@
 
 export type Variant = 'fill' | 'outline' | 'ghost' | 'glass'
 export type BtnColor = 'primary' | 'accent' | 'success' | 'warning' | 'error'
-export type Size = 'sm' | 'md' | 'lg' | 'xl'
+export type Size = 'sm' | 'md' | 'lg' | 'xl' | 'dock'
 export type Roundness = 'sm' | 'md' | 'lg' | 'full'
 export type IconPosition = 'start' | 'end'
 
@@ -25,7 +25,7 @@ export const VARIANTS: readonly Variant[] = ['fill', 'outline', 'ghost', 'glass'
 export const COLORS: readonly BtnColor[] = [
   'primary', 'accent', 'success', 'warning', 'error',
 ]
-export const SIZES: readonly Size[] = ['sm', 'md', 'lg', 'xl']
+export const SIZES: readonly Size[] = ['sm', 'md', 'lg', 'xl', 'dock']
 export const ROUNDNESSES: readonly Roundness[] = ['sm', 'md', 'lg', 'full']
 
 /**

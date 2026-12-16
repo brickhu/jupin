@@ -63,7 +63,7 @@ Component({
      * primary(默认) | accent | success | warning | error
      */
     color: { type: String, value: 'primary' },
-    /** sm | md(默认) | lg | xl */
+    /** sm | md(默认) | lg | xl | dock（底部操作区 104rpx，跟随 --dock-h） */
     size: { type: String, value: 'md' },
     /** sm | md(默认) | lg | full */
     roundness: { type: String, value: 'md' },

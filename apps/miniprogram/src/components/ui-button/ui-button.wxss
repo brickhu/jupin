@@ -48,9 +48,15 @@
 .ub-full { width: 100%; }
 
 .ub-s-sm { --ub-size: var(--spacing-xl); --ub-pad: var(--spacing-md); font-size: var(--fontSize-xs, 24rpx); line-height: 32rpx; }
+/* sm 只有图标（句子屏右侧收藏/分享/详情）：命中区 64rpx，图标维持 32rpx 视觉 */
+.ub-s-sm.ub-square { font-size: var(--fontSize-base, 32rpx); line-height: 32rpx; }
 .ub-s-md { --ub-size: var(--spacing-2xl); --ub-pad: var(--spacing-md); font-size: var(--fontSize-sm, 28rpx); line-height: 36rpx; }
 .ub-s-lg { --ub-size: var(--spacing-3xl); --ub-pad: var(--spacing-lg); font-size: var(--fontSize-base, 32rpx); line-height: 40rpx; }
 .ub-s-xl { --ub-size: var(--spacing-4xl); --ub-pad: var(--spacing-xl); font-size: var(--fontSize-lg, 36rpx); line-height: 44rpx; }
+/* dock：句子页底部操作区专用档（浏览 / 录音 / 已录 / 检测 / confirm 同高，跟随 --dock-h） */
+.ub-s-dock { --ub-size: var(--dock-h, 104rpx); --ub-pad: var(--spacing-base, 24rpx); font-size: var(--fontSize-base, 32rpx); line-height: 40rpx; }
+/* 只有图标的 dock 钮（确认 / 重录 / 放弃）用 40rpx 图标，与周边图标同档 */
+.ub-s-dock.ub-square { font-size: var(--fontSize-xl, 40rpx); line-height: 40rpx; }
 
 .ub-tall {
   height: var(--ub-size, var(--spacing-2xl));
