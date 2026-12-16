@@ -11,8 +11,7 @@
       label="{{item.label}}"
       value="{{item.value}}"
       pct="{{item.pct}}"
-      color="{{item.color}}"
-      track="{{item.track}}"
+      tone="{{item.tone}}"
       delay="{{item.delay}}"
     />
   </view>

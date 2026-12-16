@@ -20,9 +20,11 @@ export const SHARE_CARD_FG = '#290E2A'
 /** 统一的四档分值色：镜像 uno.config 的 theme.colors.score（画布拿不到 CSS 变量） */
 const COLOR_BAD = '#FF4C4C'
 const COLOR_LOW = '#FBCA58'
-/** 分享卡是固定浅色卡，normal 用 page-on 的浅色值 */
-const COLOR_NORMAL = '#171217'
+/** 60–84：与全站 score.normal 同一个色值 */
+const COLOR_NORMAL = '#0A7178'
 const COLOR_HIGH = '#13a200'
+/** 没有词分 / 对不上时的正文色（不是分值色） */
+const COLOR_BASE = '#171217'
 
 /** 总分也按同一套分值色 */
 export function shareScoreColorOf(score: number): string {
@@ -99,13 +101,13 @@ export function shareCardTokensOf(
   return plain.map((token, i) => {
     const at = align[i]
     const word = at === null || at === undefined ? undefined : scored[at]
-    /** 没有词分：单词也要标（黑色），纯标点不标 */
-    if (!word) return { text: token, color: COLOR_NORMAL, underline: /[A-Za-z0-9]/.test(token) }
+    /** 没有词分：单词也要标（基础文字色），纯标点不标 */
+    if (!word) return { text: token, color: COLOR_BASE, underline: /[A-Za-z0-9]/.test(token) }
     const level = scoreLevelOf(word.score)
     if (level === 'high') return { text: token, color: COLOR_HIGH, underline: true }
     if (level === 'low') return { text: token, color: COLOR_LOW, underline: true }
     if (level === 'bad') return { text: token, color: COLOR_BAD, underline: true }
-    /** normal 也要标：下划线用黑色（page-on 浅色值），不是不画 */
+    /** normal 也要标：下划线用 score.normal 的颜色，不是不画 */
     return { text: token, color: COLOR_NORMAL, underline: true }
   })
 }

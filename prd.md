@@ -386,9 +386,13 @@
   旧确认页内联的 `scoreSheet` 抽屉已删。
 - ⭐ **结果标色只用背景、不用评分下划线**：下划线只属于 recording 的音节线（绝对定位、不占布局）——
   不能用词块边框 / `leading-none` 画评分线，不然带标点的词会和同排其他词基线错开（B227）。
-- ⭐ **逐词评分只用背景色**：得分档（bad / low / high）用对应分值色的 20% alpha 铺满整个词块，
-  normal 用 `page-on` 的 20%；recording 与未评分（plain）的词块不铺。
+- ⭐ **逐词评分只用背景色**：四档（bad / low / normal / high）都直接用 `theme.colors.score` 的
+  颜色变量做 20% alpha 铺满整个词块（normal 也用 `score.normal`，不再借 `page-on`）；
+  recording 与未评分（plain）的词块不铺。
   结果态评分不画下划线（`underline` 只属于 recording 的音节线）。
+- ⭐ **三个测评维度的分值条颜色用 `theme.colors.assessment`**：地道 = `assessment-accent`、
+  精准 = `assessment-accuracy`、流利 = `assessment-fluency`；条与轨道都直接用对应的
+  `bg-assessment-*` 工具类（轨道同色低透明度）。
 - ⭐ **评分词块的尺寸**：词块左右内边距各 `0.14em`，**上下无内边距（py 0）**；
   调 `<sentence>` 的 flex-wrap 容器设 1px 的 `gap`（词块之间 1px）。
 - ⭐ **播放 / 确认页的词块行高是 `1.32`**（字号 × 1.32；最佳战绩页仍是固定 64rpx 行高）。

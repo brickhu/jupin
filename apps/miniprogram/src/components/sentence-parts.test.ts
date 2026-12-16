@@ -36,7 +36,7 @@ describe('sentence-item', () => {
     expect(ITEM_WXML).toContain('bg-score-bad/20')
     expect(ITEM_WXML).toContain('bg-score-low/20')
     expect(ITEM_WXML).toContain('bg-score-high/20')
-    expect(ITEM_WXML).toContain('bg-page-on/20')
+    expect(ITEM_WXML).toContain('bg-score-normal/20')
     expect(ITEM_WXML).not.toContain('border-b-score-')
     expect(ITEM_WXML).not.toContain('border-b-dotted')
     expect(ITEM_WXML).not.toContain('text-score-')
@@ -72,8 +72,8 @@ describe('sentence-item', () => {
       expect(cls).toContain("variant === 'red' ? 'bg-score-bad/20'")
       expect(cls).toContain("variant === 'yellow' ? 'bg-score-low/20'")
       expect(cls).toContain("variant === 'green' ? 'bg-score-high/20'")
-      // ⚠️ score.normal 是 var 别名，bg-score-normal/20 会丢掉 alpha ⇒ 用 page-on/20
-      expect(cls).toContain("variant === 'normal' ? 'bg-page-on/20'")
+      // normal 也是 score 的第四档：用 score-normal 的 20% 透明（不再借 page-on）
+      expect(cls).toContain("variant === 'normal' ? 'bg-score-normal/20'")
       // 只保留左右内边距 0.14em；上下内边距为 0（py 去掉）
       expect(cls).toContain('px-[0.14em]')
       expect(cls).not.toContain('p-[0.14em]')
@@ -85,12 +85,12 @@ describe('sentence-item', () => {
       expect(cls).toContain('transition-[opacity,background-color]')
     }
     // 四种档位各两处（两条分支）；underline（录音）没有背景
-    for (const bg of ['bg-score-bad/20', 'bg-score-low/20', 'bg-score-high/20', 'bg-page-on/20']) {
+    for (const bg of ['bg-score-bad/20', 'bg-score-low/20', 'bg-score-high/20', 'bg-score-normal/20']) {
       expect(ITEM_WXML.split(bg).length - 1).toBe(2)
     }
     expect(ITEM_WXML).not.toContain('bg-clip-content')
     expect(ITEM_WXML).not.toContain('shadow-[inset')
-    expect(ITEM_WXML).not.toContain('bg-score-normal/20')
+    expect(ITEM_WXML).not.toContain('bg-page-on/20')
     // sentence 的 flex 容器（player / 最佳战绩）给词块 1px gap
     expect(PLAYER_WXML).toContain('flex flex-wrap gap-[1px]')
     expect(BEST_WXML).toContain('flex flex-wrap items-end gap-[1px]')

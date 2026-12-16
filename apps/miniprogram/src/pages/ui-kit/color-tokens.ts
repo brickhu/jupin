@@ -7,8 +7,8 @@
  *    （名称 + light + dark），漏一个 / 改一个 hex 都会红。
  * ⚠️ 没有 dark 覆盖的 token（warning / error / success / energy / score 等）夜间沿用浅色值 ——
  *    这就是 `preflights` 里 dark 那组的实际行为。
- * ⚠️ 值可以是 hex，也可以是 `var(--colors-*)`（如 score-normal 跟随 page-on）；后者
- *    没有 `-rgb` 通道，不能用 `text-score-normal/50` 这类 alpha 修饰符。
+ * ⚠️ 值可以是 hex，也可以是 `var(--colors-*)`；后者没有 `-rgb` 通道，
+ *    不能用 `text-xxx/50` 这类 alpha 修饰符（当前 rawTheme 全是 hex）。
  */
 export interface ColorToken {
   /** token 路径（不含 --colors- 前缀），如 `primary-weak` / `page-on` */
@@ -56,9 +56,13 @@ export const COLOR_TOKENS: ColorToken[] = [
   // page
   token('page', '#FEFEFF', '#171217'),
   token('page-on', '#171217', '#FEFEFF'),
-  // score（统一分值；没有 dark 覆盖，normal 跟着 page-on 走）
+  // score（统一分值；没有 dark 覆盖）
   token('score-bad', '#FF4C4C', '#FF4C4C'),
   token('score-low', '#FBCA58', '#FBCA58'),
-  token('score-normal', 'var(--colors-page-on)', 'var(--colors-page-on)'),
+  token('score-normal', '#0A7178', '#0A7178'),
   token('score-high', '#13a200', '#13a200'),
+  // assessment（统一测评色：地道 / 精准 / 流利；没有 dark 覆盖）
+  token('assessment-accent', '#8A38F5', '#8A38F5'),
+  token('assessment-fluency', '#EF7203', '#EF7203'),
+  token('assessment-accuracy', '#21B99B', '#21B99B'),
 ]

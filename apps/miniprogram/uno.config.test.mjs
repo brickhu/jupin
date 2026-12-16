@@ -119,15 +119,17 @@ describe('生成的 WXSS 满足小程序约束', () => {
     expect(css).toContain('--colors-primary-rgb:43, 20, 44')
   })
 
-  it('逐词评分背景：20% 分值色；normal 的 var 别名必须走 page-on/20；词块 px-[0.14em]（无 py）+ flex gap-[1px]', async () => {
+  it('逐词评分背景：四档直接用 score 色 /20（含 score-normal）；词块 px-[0.14em]（无 py）+ flex gap-[1px]', async () => {
     const { css } = await gen(
-      '<view class="flex flex-wrap gap-[1px] bg-score-bad/20 bg-score-low/20 bg-score-high/20 bg-page-on/20 bg-score-normal/20 ' +
+      '<view class="flex flex-wrap gap-[1px] bg-score-bad/20 bg-score-low/20 bg-score-high/20 bg-score-normal/20 ' +
         'px-[0.14em]">',
     )
     expect(css).toContain('rgba(var(--colors-score-bad-rgb), 0.2)')
     expect(css).toContain('rgba(var(--colors-score-low-rgb), 0.2)')
     expect(css).toContain('rgba(var(--colors-score-high-rgb), 0.2)')
-    expect(css).toContain('rgba(var(--colors-page-on-rgb), 0.2)')
+    // ⭐ normal 也走 score 自己的颜色变量（hex 有 -rgb 通道，/20 直接产出 alpha）
+    expect(css).toContain('rgba(var(--colors-score-normal-rgb), 0.2)')
+    expect(css).toContain('--colors-score-normal-rgb:10, 113, 120')
     // 评分不再用内阴影 / 下划线：只有背景色
     expect(css).not.toContain('inset -1px')
     // 词块只左右内边距各 0.14em（没有上下 padding）· flex 的词块间距 1px
@@ -137,8 +139,21 @@ describe('生成的 WXSS 满足小程序约束', () => {
     expect(css).not.toContain('padding-bottom')
     expect(css).not.toContain('padding:1px')
     expect(css).toContain('gap:1px')
-    // ⚠️ 前提：score.normal 是 var(--colors-page-on)，Uno 的 /20 对它不产生 alpha ⇒ 界面不能用它
-    expect(css).toContain('background-color:var(--colors-score-normal)')
+    // ⚠️ 不能再退回 page-on：词块底色只认 score.normal
+    expect(css).not.toContain('background-color:rgba(var(--colors-page-on-rgb), 0.2)')
+  })
+
+  it('测评维度色：bg-assessment-* 直接用 theme.colors.assessment 的变量', async () => {
+    const { css } = await gen(
+      '<view class="bg-assessment-accent bg-assessment-accuracy bg-assessment-fluency bg-assessment-accent/16">',
+    )
+    expect(css).toContain('rgba(var(--colors-assessment-accent-rgb), var(--un-bg-opacity))')
+    expect(css).toContain('rgba(var(--colors-assessment-accuracy-rgb), var(--un-bg-opacity))')
+    expect(css).toContain('rgba(var(--colors-assessment-fluency-rgb), var(--un-bg-opacity))')
+    expect(css).toContain('rgba(var(--colors-assessment-accent-rgb), 0.16)')
+    expect(css).toContain('--colors-assessment-accent-rgb:138, 56, 245')
+    expect(css).toContain('--colors-assessment-fluency-rgb:239, 114, 3')
+    expect(css).toContain('--colors-assessment-accuracy-rgb:33, 185, 155')
   })
 
   it('没用到的类不产出（按需生成）', async () => {

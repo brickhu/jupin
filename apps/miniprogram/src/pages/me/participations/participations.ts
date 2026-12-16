@@ -85,7 +85,7 @@ function toRow(r: ParticipationRecord): Row {
   const UNDERLINE: Record<string, string> = {
     'text-score-bad': '#FF4C4C',
     'text-score-low': '#FBCA58',
-    'text-score-normal': 'currentColor',
+    'text-score-normal': '#0A7178',
     'text-score-high': '#13a200',
   }
   const rich: RichNode[] = renderWordColors(text, r.wordScores ?? []).map((w) => ({

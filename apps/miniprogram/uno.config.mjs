@@ -108,8 +108,14 @@ const rawTheme = {
       score: {
         bad: '#FF4C4C', // 逐词 <40
         low: '#FBCA58', // 40–59
-        normal: "var(--colors-page-on)", // 60–84（无色，继承页面字色）
+        normal: "#0A7178", // 60–84（独立分值色，有 -rgb 通道，可直接 /20 做透明）
         high: '#13a200', // 85–100
+      },
+      // --- 统一测评色（与 score 不同，score 是分值，assessment 是测评维度） ---
+      assessment: {
+        accent: '#8A38F5', 
+        fluency: "#EF7203",
+        accuracy: "#21B99B",
       }
     },
     spacing: {

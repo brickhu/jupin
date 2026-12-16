@@ -8,14 +8,15 @@
  */
 import { scoreDigitsOf } from '../../lib/score-digits'
 
-const COLORS: Record<string, { color: string; track: string }> = {
-  standard: { color: 'var(--colors-energy)', track: 'rgba(139,92,246,0.16)' },
-  accuracy: { color: 'var(--colors-accent)', track: 'rgba(239,114,3,0.14)' },
-  fluency: { color: 'var(--colors-success)', track: 'rgba(33,185,155,0.16)' },
-}
+/**
+ * 三个测评维度的颜色 key —— 落到 score-bar 的 bg-assessment-* 工具类（uno.config 的 assessment）。
+ * 地道(standard) → assessment.accent；精准(accuracy) → assessment.accuracy；流利(fluency) → assessment.fluency。
+ */
+type DimTone = 'accent' | 'accuracy' | 'fluency'
+const TONE_OF: Record<string, DimTone> = { standard: 'accent', accuracy: 'accuracy', fluency: 'fluency' }
 
 const timers = new WeakMap<object, ReturnType<typeof setTimeout>>()
-type BarRow = { key: string; label: string; value: string; pct: number; color: string; track: string; delay: number }
+type BarRow = { key: string; label: string; value: string; pct: number; tone: DimTone; delay: number }
 
 Component({
   options: { virtualHost: true },
@@ -58,14 +59,12 @@ Component({
       this.setData({
         rows: dims.slice(0, 3).map((d, i) => {
           const key = String(d.key ?? '')
-          const c = COLORS[key] ?? { color: 'var(--colors-page-on)', track: 'rgba(23,18,23,0.12)' }
           return {
             key,
             label: String(d.label ?? ''),
             value: String(d.value ?? '—'),
             pct: Math.max(0, Math.min(100, Number(d.pct) || 0)),
-            color: c.color,
-            track: c.track,
+            tone: TONE_OF[key] ?? 'accent',
             delay: i * 80,
           }
         }),

@@ -12,8 +12,8 @@ Component({
     label: { type: String, value: '' },
     value: { type: String, value: '—' },
     pct: { type: Number, value: 0 },
-    color: { type: String, value: '#8b5cf6' },
-    track: { type: String, value: 'rgba(139,92,246,0.16)' },
+    /** 维度色：'accent' | 'accuracy' | 'fluency' → WXML 里映射到 bg-assessment-* */
+    tone: { type: String, value: 'accent' },
     delay: { type: Number, value: 0 },
   },
   data: { width: 0 },
