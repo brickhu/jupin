@@ -27,18 +27,6 @@
 
 ## 在做
 
-- [ ] **B239** **用新的 UNO 颜色变量：词块底色走 score-normal 的 20%（不再 page-on）；三条测评维度条走 assessment 色**（2026-12-17 用户）
-  · 用户更新了 uno.config：`score.normal: '#0A7178'`（变成 hex，有 `-rgb` 通道）；新增
-    `assessment.{accent:'#8A38F5', fluency:'#EF7203', accuracy:'#21B99B'}`。
-  · `sentence-item` 两条分支的 `bg-page-on/20` → `bg-score-normal/20`（Uno 的 `/20` 现在产出
-    `rgba(var(--colors-score-normal-rgb), 0.2)`）；其它三档保持 `bg-score-*/20`。
-  · `score-panel` / `score-bar` 的颜色从内联色值改成 `bg-assessment-*`：standard(地道)→accent、
-    accuracy(精准)→accuracy、fluency(流利)→fluency；轨道用同色低透明度。删旧的 COLORS / color / track 属性。
-  · 同步 `ui-kit/color-tokens.ts`（score-normal 新值 + assessment 三项），以及硬编码镜像
-    score 四档色的 share-card / participations（normal 也变 #0A7178）。
-  · 做完的标志：词块 WXML 无 `bg-page-on/20`；构建产物里 `bg-score-normal/20` 是
-    `rgba(var(--colors-score-normal-rgb), 0.2)`、三个 `bg-assessment-*` 类存在；相关守门测试通过。
-
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
@@ -2263,6 +2251,18 @@
   · 修法：`firstToday = !!streak && streak.readToday && !this.data.streakDone`（只有确属今天的连战才弹）；
     连战日期仍由 settle 时 `dayKey(submissions.created_at)` 定，confirm 不改 last_read_date。
   · 做完的标志：跨天确认的旧成绩不弹连战屏；今天首次仍弹；confirm-flow 守门测试 + 构建通过。
+
+- [x] **B239** **用新的 UNO 颜色变量：词块底色走 score-normal 的 20%（不再 page-on）；三条测评维度条走 assessment 色**（2026-12-17 用户）
+  · 用户更新了 uno.config：`score.normal: '#0A7178'`（变成 hex，有 `-rgb` 通道）；新增
+    `assessment.{accent:'#8A38F5', fluency:'#EF7203', accuracy:'#21B99B'}`。
+  · `sentence-item` 两条分支的 `bg-page-on/20` → `bg-score-normal/20`（Uno 的 `/20` 现在产出
+    `rgba(var(--colors-score-normal-rgb), 0.2)`）；其它三档保持 `bg-score-*/20`。
+  · `score-panel` / `score-bar` 的颜色从内联色值改成 `bg-assessment-*`：standard(地道)→accent、
+    accuracy(精准)→accuracy、fluency(流利)→fluency；轨道用同色低透明度。删旧的 COLORS / color / track 属性。
+  · 同步 `ui-kit/color-tokens.ts`（score-normal 新值 + assessment 三项），以及硬编码镜像
+    score 四档色的 share-card / participations（normal 也变 #0A7178）。
+  · 做完的标志：词块 WXML 无 `bg-page-on/20`；构建产物里 `bg-score-normal/20` 是
+    `rgba(var(--colors-score-normal-rgb), 0.2)`、三个 `bg-assessment-*` 类存在；相关守门测试通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
