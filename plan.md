@@ -27,15 +27,6 @@
 
 ## 在做
 
-- [ ] **B260** **共享字体上传并入环境初始化（deploy-cloud）；fileID 不再手填映射**（2026-12-17 用户）
-  · 用户：「这个我建议做到环境初始化过程中」（指 prod 的共享上传 + fileID 映射）。
-  · `tools/deploy-cloud.mjs` 在 resolveStorageConfig 之后：从 fonts.wxss 解 TTF 写临时文件 →
-    `wxcloud storage:upload ...share-card/fonts/jupin-serif-v1.ttf` → 拼 `cloud://<env>.<bucket>/<key>` →
-    writeEnvVar 根 .env 的 `MP_SHARE_FONT_FILE_ID_DEV` / `_PROD`。每次部署上传一次（32KB，幂等）。
-  · build.mjs 注入 `__MP_SHARE_FONT_FILE_ID_DEV/PROD__` → config.ts `SHARE_FONT_FILE_ID` → share-card-export 使用；
-    代码里原先写死的 dev fileID map 已删。缺 fileID 的环境仍走本地首传兜底（临时）。
-  · 做完的标志：字体测试覆盖 deploy 上传步骤/env→define→config 链路；typecheck/test/build 通过。
-
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
@@ -2435,6 +2426,15 @@
     不再 uploadFile（dev）。原本的本地 owner + upload 只留作未配置共享 fileID 的环境的临时兜底；
     本机 CLI 只有 dev 环境权限，prod 需在有权限时传同一文件再补映射。
   · 做完的标志：字体测试断言共享 dev fileID / 按 CLOUD_ENV_ID 先取；typecheck/test/build 通过；真机确认。
+
+- [x] **B260** **共享字体上传并入环境初始化（deploy-cloud）；fileID 不再手填映射**（2026-12-17 用户）
+  · 用户：「这个我建议做到环境初始化过程中」（指 prod 的共享上传 + fileID 映射）。
+  · `tools/deploy-cloud.mjs` 在 resolveStorageConfig 之后：从 fonts.wxss 解 TTF 写临时文件 →
+    `wxcloud storage:upload ...share-card/fonts/jupin-serif-v1.ttf` → 拼 `cloud://<env>.<bucket>/<key>` →
+    writeEnvVar 根 .env 的 `MP_SHARE_FONT_FILE_ID_DEV` / `_PROD`。每次部署上传一次（32KB，幂等）。
+  · build.mjs 注入 `__MP_SHARE_FONT_FILE_ID_DEV/PROD__` → config.ts `SHARE_FONT_FILE_ID` → share-card-export 使用；
+    代码里原先写死的 dev fileID map 已删。缺 fileID 的环境仍走本地首传兜底（临时）。
+  · 做完的标志：字体测试覆盖 deploy 上传步骤/env→define→config 链路；typecheck/test/build 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
