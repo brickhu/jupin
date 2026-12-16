@@ -776,9 +776,9 @@ Page({
 
   /**
    * ⭐⭐ **确认成功后的落账顺序**（用户 2026-12-12 定）：
-   *   ① browsing 的 setData 已完成（控制器保证）；
-   *   ② 饼干余额 / 连战由 applyConfirmResult 落 store；
-   *   ③ 需要时弹 1-3 屏全屏闪屏（flashies-three）；最后一步点完、离场播完才 resolve；
+   *   ① 弹出 flash 的同一拍，后面 player 已切到 browsing（控制器先 setData，再启动 flash）；
+   *   ② 闪屏出现前就调用 applyConfirmResult 落 store（饼干余额 / 连战等）；
+   *   ③ flashies-three 按排名 → 饼干 → 连战串行展示；最后一步点完、离场播完才 resolve；
    *   ④ 只有「饼干、连战都没弹」时才补一条「未破前高」toast。
    *
    * ⚠️ 不跳「最佳战绩」页 —— 确认后的反馈全部留在首页。
@@ -793,7 +793,7 @@ Page({
    *      cursor 原样显示 `第 N 步`（不传总步数），actionKey 沿用 step.key（rank / cookie / streak）
    *    · show(view) → clicked(actionKey) 里 translate(下一屏) / hide()（最后一屏）→ done 才 resolve；
    *      failed（参数 / 挂载失败）也收口 resolve，绝不让确认 Promise 挂住
-   *    · resolve 后控制器切 browsing，再 applyConfirmResult 落 store（原有落账顺序不变）
+   *    · 控制器不等 resolve：先切 browsing + applyConfirmResult 落 store，再展示 flash；resolve 只表示 flash 收尾
    *
    * ⚠️ 组件常驻挂载（不 wx:if）；全屏层显隐 / canvas 卸载由组件按 open 自己管，不拦截页面点击。
    */
@@ -931,7 +931,7 @@ Page({
     this.finishConfirmFlow(false)
   },
 
-  /** 离场播完（done）：resolve → 控制器切 browsing / 落账 */
+  /** 离场播完（done）：resolve → 控制器收 confirmFlow 标记 / 后台刷新 */
   onFlashiesDone(): void {
     this.finishConfirmFlow(false)
   },

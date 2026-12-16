@@ -94,8 +94,13 @@ import { knownTagsOf } from '@jushuo/shared'
 import { buildPlayItemInfo } from '../../components/player/play-item-info'
 import type { PlayItemCheck, PlayItemInfo, PlayerState } from '../../components/player/play-item-info'
 
-/** 服务端判「这次不算朗读」的三个错误码（与 engines/types.ts 的 checkValidity 对齐） */
-const INVALID_CODES = ['VOICE_NOT_DETECTED', 'AUDIO_QUALITY_LOW', 'CONTENT_MISMATCH']
+/** 服务端判「这次不算朗读」的错误码（与 engines/types.ts / checkValidity 对齐） */
+const INVALID_CODES = [
+  'VOICE_NOT_DETECTED',
+  'AUDIO_QUALITY_LOW',
+  'CONTENT_MISMATCH',
+  'INCOMPLETE_READING',
+]
 
 /** 一次拉多少句 */
 const PAGE_SIZE = 10
@@ -207,11 +212,11 @@ export interface PlayerControllerHost {
   setConfirmFlow?: (v: boolean) => void
   /**
    * ⭐ 展示确认结果（1-N 个全屏步骤）。返回的 Promise 在用户点完最后一步后 resolve；
-   *    控制器等它 resolve 才切 browsing。
+   *    ⚠️ 控制器不等它 resolve 才切 browsing：先 setData browsing，再启动 flash。
    */
   showConfirmFlow?: (res: ClaimCookiesResponse, articleId: string) => Promise<void>
   /**
-   * ⭐ browsing 的 setData 完成之后，把响应里的饼干 / 连战等数据落下去。
+   * ⭐ browsing 的 setData 发出后、flash 出现前，把响应里的饼干 / 连战等数据落下去。
    */
   applyConfirmResult?: (res: ClaimCookiesResponse, articleId: string) => void
   /**
@@ -1414,7 +1419,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   }
 
   /**
-   * 这一把 → confirm 的界面数据（分数 + 四个环 / 对比行与按钮 / 👍 点评 / 提交信息）。
+   * 这一把 → confirm 的界面数据（分数 + 分项环 / 对比行与按钮 / 👍 点评 / 提交信息）。
    * ⚠️ 所有"怎么说这句话"的口径都在 lib（`check-view` / `check-tip`），这里只做拼装。
    */
   function checkOf(articleId: string, r: SubmitResponse, submissionId: string): PlayItemCheck {
@@ -1529,10 +1534,10 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   /**
    * confirm 态：确认（唯一真正的结算）。
    *
-   * ⚠️ 成功之后的顺序是固定的：
-   *    ① 全屏串行展示确认结果（streak / cookie），用户逐步「我知道了」；
-   *    ② 回浏览态，等 setData 完成后再落 cookies / streak / 能量；
-   *    ③ 后台重拉参与 / 头像 / 人数。
+   * ⚠️ 成功之后的新顺序（用户 2026-12-16 定）：
+   *    ① 先切 browsing（player 页面在 flash 入场时已经是浏览态）；
+   *    ② 启动全屏 flash，并立即 applyConfirmResult 落 cookies / streak / 能量；
+   *    ③ 用户点完 flash 后收 confirmFlow 标记，后台重拉参与 / 头像 / 人数。
    * ⚠️ **不跳「最佳战绩」页**（用户 2026-12-12 定）。
    * ⚠️ 失败**不离开 confirm**：解除 busy 让用户重试（原因 toast）。
    */
@@ -1576,24 +1581,37 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       /* 实时排名拿不到：沿用 confirm 响应里的 rank / participantCount，不阻塞确认流程 */
     }
     /**
-     * ⭐⭐ **先让用户看完确认结果（1-N 个全屏步骤）**，再切 browsing。
-     *    ⚠️ 按钮 spinner/disabled 一直保持到全屏流程结束、browsing 真正画完。
+     * ⭐⭐ 新顺序（用户 2026-12-16 定）：flash 弹出的同时，后面的 player 页面已经切到 browsing。
+     *    · 先置 confirmFlow=true（抑制 browsing 触发的 syncStreakState，确认结果由 applyConfirmResult 接管）
+     *    · 把当前成绩单从 confirm 状态收成 browsing（check=null / pending=null），setData 先发出去
+     *    · 启动 showConfirmFlow（它同步建立 flash 状态；真正 show 要等分包组件就绪）
+     *    · 立刻 applyConfirmResult 落账（cookie/streak/store），再 await 整个 flash
+     *    · flash 离场 done 后只负责收 confirmFlow 标记 + 后台刷新
+     *    ⚠️ 不能 await showConfirmFlow 之后才切 browsing，否则 flash 入场时后面还是 confirm 态。
      */
     host.setConfirmFlow?.(true)
+    const info = current
+    if (info && info.articleId === articleId) {
+      const next = { ...withLiveData(info), check: null }
+      next.mine = { ...next.mine, pending: null }
+      current = next
+      host.setData({ playItemInfo: next, playerState: 'browsing' })
+    }
+    playerState = 'browsing'
+    checkBusy = false
+    host.player()?.setCheckBusy?.(false)
+
+    let flowPromise: Promise<void> | undefined
     try {
-      await host.showConfirmFlow?.(flowRes, articleId)
+      flowPromise = host.showConfirmFlow?.(flowRes, articleId)
     } catch (err) {
-      /**
-       * ⚠️ 页面流程抛错不能把 confirm 卡死：继续回 browsing；
-       *    页面 applyConfirmResult 会收掉可能残留的 flow。
-       *    （真机旧 dev 服务端缺 streak 时曾在这里抛 TypeError。）
-       */
       console.warn('[confirm] showConfirmFlow failed', err)
     }
-    const info = current
+    /** showConfirmFlow 同步段已设好 pendingConfirm/flowResolve；此刻落账，flash 入场时背景数据已更新 */
+    host.applyConfirmResult?.(res, articleId)
+
     /**
      * 后台刷新（页面自己会再拉一遍，这里是为了返回首页时数据已经对）。
-     * 放在 browsing/apply 之后，避免在弹窗背后先改一轮。
      */
     const refreshAfterConfirm = () =>
       void (async () => {
@@ -1610,26 +1628,20 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         }
         patchCurrent(articleId)
       })()
-    if (info && info.articleId === articleId) {
-      const next = { ...withLiveData(info), check: null }
-      next.mine = { ...next.mine, pending: null }
-      current = next
-      host.setData({ playItemInfo: next, playerState: 'browsing' }, () => {
-        playerState = 'browsing'
-        checkBusy = false
-        host.player()?.setCheckBusy?.(false)
-        host.applyConfirmResult?.(res, articleId)
-        host.setConfirmFlow?.(false)
-        refreshAfterConfirm()
-      })
-    } else {
-      playerState = 'browsing'
-      checkBusy = false
-      host.player()?.setCheckBusy?.(false)
-      host.applyConfirmResult?.(res, articleId)
-      host.setConfirmFlow?.(false)
-      refreshAfterConfirm()
+
+    if (flowPromise) {
+      try {
+        await flowPromise
+      } catch (err) {
+        /**
+         * ⚠️ 页面流程抛错不能把 confirm 卡死：继续收尾；
+         *    页面 applyConfirmResult 已经提前落账。
+         */
+        console.warn('[confirm] showConfirmFlow failed', err)
+      }
     }
+    host.setConfirmFlow?.(false)
+    refreshAfterConfirm()
   }
 
   // ── 收藏 / 原声重试 ─────────────────────────────────────────
