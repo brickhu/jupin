@@ -27,6 +27,13 @@
 
 ## 在做
 
+- [ ] **B254** **字体源从 WOFF 换成 TTF（真机 Canvas 仍不命中）**（2026-12-17 用户）
+  · 用户日志：页面 node 已取到、loadFontFace loaded、family = JupinSerif，但图仍黑体；上次加引号也无变化。
+  · 官方只建议 TTF / WOFF；我们 WOFF 仍不命中，下一步直接改用 TrueType。
+    同一份改名后的 WOFF（281 glyph / JupinSerif）用 fontTools 转 TTF（32964 B），
+    fonts.wxss 的 data URI 改为 `data:font/ttf;base64,...`，build.mjs 仍自动读取 MIME。
+  · 做完的标志：字体测试的魔数改成 TrueType（0x00010000）、长度 >30KB；typecheck/test/build 通过；真机确认。
+
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。

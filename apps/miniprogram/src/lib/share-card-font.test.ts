@@ -13,16 +13,17 @@ const BEST_TS = read('../pages/personal-best/index.ts')
 const BEST_WXML = read('../pages/personal-best/index.wxml')
 
 describe('Canvas JupinSerif 真机字体加载', () => {
-  it('⭐ 字体源是 WOFF（不是 WOFF2）；base64 解出来是合法 wOFF', () => {
-    expect(FONTS).toContain('data:font/woff;base64,')
+  it('⭐ 字体源是 TTF（不是 WOFF/WOFF2）；base64 解出来是合法 TrueType', () => {
+    expect(FONTS).toContain('data:font/ttf;base64,')
     expect(FONTS).not.toContain('data:font/woff2')
+    expect(FONTS).not.toContain('data:font/woff;base64,')
     /** fontTools 已把内部 name 表 family 从 Noto Serif 改为 JupinSerif（真机 Canvas 按内部 family 匹配） */
     expect(FONTS).toContain('内部 name 表 family 也改成 JupinSerif')
-    const b64 = FONTS.match(/data:font\/woff;base64,([A-Za-z0-9+/=]+)/)?.[1] ?? ''
-    expect(b64.length).toBeGreaterThan(10000)
+    const b64 = FONTS.match(/data:font\/ttf;base64,([A-Za-z0-9+/=]+)/)?.[1] ?? ''
+    expect(b64.length).toBeGreaterThan(40000)
     const bytes = Buffer.from(b64, 'base64')
-    expect(bytes.subarray(0, 4).toString('latin1')).toBe('wOFF')
-    expect(bytes.length).toBeGreaterThan(15000)
+    expect(bytes.readUInt32BE(0)).toBe(0x00010000)
+    expect(bytes.length).toBeGreaterThan(30000)
   })
 
   it('⭐ build 的 __JUPIN_FONT_SOURCE__ 从 fonts.wxss 读 MIME（不再写死 woff2）', () => {
@@ -40,7 +41,7 @@ describe('Canvas JupinSerif 真机字体加载', () => {
   it('⭐ ensureCanvasFont 成功一次后缓存，重复分享不重复 loadFontFace', async () => {
     let loads = 0
     let lastOpts: Record<string, unknown> = {}
-    vi.stubGlobal('__JUPIN_FONT_SOURCE__', 'url("data:font/woff;charset=utf-8;base64,AAAA")')
+    vi.stubGlobal('__JUPIN_FONT_SOURCE__', 'url("data:font/ttf;charset=utf-8;base64,AAAA")')
     vi.stubGlobal('wx', {
       loadFontFace: (opts: { success?: () => void } & Record<string, unknown>) => {
         loads += 1
@@ -66,7 +67,7 @@ describe('Canvas JupinSerif 真机字体加载', () => {
   it('失败不缓存：下次分享重试；仍失败则照常返回 false（不阻塞绘制兜底）', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     let loads = 0
-    vi.stubGlobal('__JUPIN_FONT_SOURCE__', 'url("data:font/woff;charset=utf-8;base64,AAAA")')
+    vi.stubGlobal('__JUPIN_FONT_SOURCE__', 'url("data:font/ttf;charset=utf-8;base64,AAAA")')
     vi.stubGlobal('wx', {
       loadFontFace: (opts: { fail?: (err: unknown) => void }) => {
         loads += 1
@@ -86,7 +87,7 @@ describe('Canvas JupinSerif 真机字体加载', () => {
 
   it('success 回调但 res.status 不是 loaded：仍算失败，不用单 family 赌字体已加载', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    vi.stubGlobal('__JUPIN_FONT_SOURCE__', 'url("data:font/woff;charset=utf-8;base64,AAAA")')
+    vi.stubGlobal('__JUPIN_FONT_SOURCE__', 'url("data:font/ttf;charset=utf-8;base64,AAAA")')
     vi.stubGlobal('wx', {
       loadFontFace: (opts: { success?: (res: { status?: string }) => void }) => {
         opts.success?.({ status: 'error' })

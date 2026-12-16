@@ -97,8 +97,8 @@ for (const [token, envKey] of Object.entries(INJECT)) {
 define.__MP_BUILD_TIME__ = JSON.stringify(new Date().toISOString())
 
 /**
- * ⭐ 画布用的自定义字体源：从 `fonts.wxss` 里取出同一份 base64（现在是 WOFF，不是 WOFF2：
- *    wx.loadFontFace 文档建议 TTF/WOFF，WOFF2 低版本 iOS 不兼容，真机上 Canvas 会拿不到字体）。
+ * ⭐ 画布用的自定义字体源：从 `fonts.wxss` 里取出同一份 base64（现在是 TTF，不是 WOFF2：
+ *    wx.loadFontFace 文档建议 TTF/WOFF，WOFF2 低版本 iOS 不兼容；真机 Canvas 仍不命中时优先 TTF）。
  *    WXSS 的 @font-face 只作用于 UI；Canvas 2D 必须再 `wx.loadFontFace({ scopes:['native'] })`
  *    注册一次，否则英文会退回系统 serif —— 界面与分享卡会不一致。
  *    ⚠️ 不另存一份字体文件：这里直接复用 fonts.wxss 的 base64，保持单一来源。

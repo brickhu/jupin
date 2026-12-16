@@ -29,7 +29,7 @@ const CARD_FILE = () => wx.env.USER_DATA_PATH + '/share-card-latest.jpg'
 /**
  * 画布字体：`fonts.wxss` 的 JupinSerif 只作用于 WXSS；
  * Canvas 2D 必须再用 `loadFontFace({ scopes:['native'] })` 注册一次。
- * 字体源是 WOFF（不是 WOFF2：官方建议 TTF/WOFF，WOFF2 低版本 iOS 不兼容真机注册失败）。
+ * 字体源是 TTF（不是 WOFF/WOFF2：官方建议 TTF/WOFF，WOFF2 低版本 iOS 不兼容；真机 Canvas 仍不命中时优先 TTF）。
  * ⭐ 成功一次后缓存，后续分享 / 每次绘制都不再 load；只有失败 / 超时才在下次分享重试。
  * 失败 / 超时继续画（退回系统 serif），不阻塞分享。
  *

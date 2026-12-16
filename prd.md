@@ -927,7 +927,7 @@
     数值颜色用对应维度专用色 —— 地道 `#8A38F5`、精准 `#EF7203`、流利 `#21B99B`
     （即 `theme.colors.assessment` 的 accent / fluency / accuracy 三个值；旧的 80×12 分值条和
     灰色竖线 / 三行底栏文案删掉）。
-  - ⚠️ 画布字体：`fonts.wxss` 与 `__JUPIN_FONT_SOURCE__` 用 **WOFF**（不是 WOFF2，低版本 iOS 的
+  - ⚠️ 画布字体：`fonts.wxss` 与 `__JUPIN_FONT_SOURCE__` 用 **TTF**（不是 WOFF/WOFF2；WOFF2 低版本 iOS 的
     `wx.loadFontFace` 不兼容）；Canvas 2D 用 `wx.loadFontFace({ global:true, scopes:['webview','native'],
     desc:{style:'normal',weight:'400'} })`，App.onLaunch 预热
     （`global:true` 必须在 app.js 调用），
