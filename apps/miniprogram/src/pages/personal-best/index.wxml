@@ -34,7 +34,8 @@
       </view>
 
       <!-- 逐词上色的句子（读的是参与记录里的词表快照，不重新拉正文） -->
-      <view class="mt-lg flex flex-wrap items-end">
+      <!-- -- 给改代码的人 -- 与 player 同一套词块间距：词块间 1px gap（B231） -->
+      <view class="mt-lg flex flex-wrap items-end gap-[1px]">
         <sentence parts="{{sentenceParts}}" variants="{{sentenceVariants}}" fontRpx="{{44}}" lineHeight="64rpx" />
       </view>
 

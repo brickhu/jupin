@@ -3,15 +3,15 @@
  *
  * type    text | punct | link
  * variant plain | normal | underline | red | yellow | green
- *   · normal = 60–84 的正常分：page-on 点状下划线
- *   · red / yellow / green = 逐词评分色（映射到 theme.colors.score 的 bad/low/high 的点状下划线）
- *   · plain = 未评分：不画下划线
+ *   · normal = 60–84 的正常分：page-on 的 20% 背景
+ *   · red / yellow / green = 逐词评分色（映射到 theme.colors.score 的 bad/low/high 的 20% 背景）
+ *   · plain = 未评分：不铺背景
  *   · underline = 录音态音节线
- * ⚠️ 所有线都画在词块内的**绝对定位**元素上（不占布局）：variant 只换线型和线色，
- *    不能改词块的行高 / padding / 边框，否则带标点的词会与同排其他词的基线错开（B227）。
- * ⚠️ red / yellow / green / normal 还给词块容器铺各自分值色的 20% 背景（normal = page-on/20，
- *    score.normal 是 var 别名，Uno 的 /20 对 var 值不生效）；recording / plain 不铺。
- *    背景铺满整个词块（含左右内边距）；每个评分词块右缘再加 1px 的分值色内阴影作分隔。
+ * ⚠️ **结果标色只用背景色**：normal / red / yellow / green 不再画下划线（下划线只属于 recording）。
+ *    normal 的 score.normal 是 var 别名，Uno 的 /20 对它不生效 ⇒ 用 page-on/20。
+ * ⚠️ 下划线仍画在词块内的**绝对定位**元素上（不占布局）：不能改词块的行高 / 边框，
+ *    否则带标点的词会与同排其他词的基线错开（B227）。
+ * ⚠️ 词块内边距上下左右各 1px（p-[1px]）；调用方 flex-wrap 容器给 1px gap（B231）。
  * dim        = 阅读推进的瞬时态（还没读到）
  *
  * ⚠️ 它**不知道 phase、不改状态**：父级 sentence 把当前状态翻成 props。

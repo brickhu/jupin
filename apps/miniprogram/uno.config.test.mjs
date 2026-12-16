@@ -119,20 +119,20 @@ describe('生成的 WXSS 满足小程序约束', () => {
     expect(css).toContain('--colors-primary-rgb:43, 20, 44')
   })
 
-  it('逐词评分背景：分值色 20% 铺满 + 右缘 1px 分值色内阴影；normal 的 var 别名必须走 page-on/20', async () => {
+  it('逐词评分背景：20% 分值色；normal 的 var 别名必须走 page-on/20；词块 p-[1px] + flex gap-[1px]', async () => {
     const { css } = await gen(
-      '<view class="bg-score-bad/20 bg-score-low/20 bg-score-high/20 bg-page-on/20 bg-score-normal/20 ' +
-        'shadow-[inset_-1px_0_0_0_var(--colors-score-bad)] shadow-[inset_-1px_0_0_0_var(--colors-score-low)] ' +
-        'shadow-[inset_-1px_0_0_0_var(--colors-score-high)] shadow-[inset_-1px_0_0_0_var(--colors-page-on)]">',
+      '<view class="flex flex-wrap gap-[1px] bg-score-bad/20 bg-score-low/20 bg-score-high/20 bg-page-on/20 bg-score-normal/20 ' +
+        'p-[1px]">',
     )
     expect(css).toContain('rgba(var(--colors-score-bad-rgb), 0.2)')
     expect(css).toContain('rgba(var(--colors-score-low-rgb), 0.2)')
     expect(css).toContain('rgba(var(--colors-score-high-rgb), 0.2)')
     expect(css).toContain('rgba(var(--colors-page-on-rgb), 0.2)')
-    // 右缘 1px 内阴影：inset -1px 0 0 0 <分值色>
-    for (const tone of ['score-bad', 'score-low', 'score-high', 'page-on']) {
-      expect(css).toContain('inset -1px 0 0 0 var(--un-shadow-color, var(--colors-' + tone + '))')
-    }
+    // 评分不再用内阴影 / 下划线：只有背景色
+    expect(css).not.toContain('inset -1px')
+    // 词块内边距上下左右各 1px · flex 的词块间距 1px
+    expect(css).toContain('padding:1px')
+    expect(css).toContain('gap:1px')
     // ⚠️ 前提：score.normal 是 var(--colors-page-on)，Uno 的 /20 对它不产生 alpha ⇒ 界面不能用它
     expect(css).toContain('background-color:var(--colors-score-normal)')
   })

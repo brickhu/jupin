@@ -29,20 +29,21 @@ describe('sentence-item', () => {
 
   it('⭐ 支持 plain / normal / underline / red / yellow / green', () => {
     expect(ITEM_WXML).toContain("variant === 'normal'")
-    expect(ITEM_WXML).toContain('border-b-current')
     expect(ITEM_WXML).toContain("variant === 'underline'")
     expect(ITEM_WXML).toContain("variant === 'red'")
     expect(ITEM_WXML).toContain("variant === 'yellow'")
     expect(ITEM_WXML).toContain("variant === 'green'")
-    expect(ITEM_WXML).toContain('border-b-score-bad')
-    expect(ITEM_WXML).toContain('border-b-score-low')
-    expect(ITEM_WXML).toContain('border-b-score-high')
-    expect(ITEM_WXML).toContain('border-b-dotted')
+    expect(ITEM_WXML).toContain('bg-score-bad/20')
+    expect(ITEM_WXML).toContain('bg-score-low/20')
+    expect(ITEM_WXML).toContain('bg-score-high/20')
+    expect(ITEM_WXML).toContain('bg-page-on/20')
+    expect(ITEM_WXML).not.toContain('border-b-score-')
+    expect(ITEM_WXML).not.toContain('border-b-dotted')
     expect(ITEM_WXML).not.toContain('text-score-')
   })
 
-  it('⭐⭐ 逐词评分线不占布局：词块容器不带 border / leading-none，线在绝对定位层', () => {
-    /** 词块容器 = 排版（行高 / 基线）的唯一负责者；variant 只该切线的样式 */
+  it('⭐⭐ 评分只用背景色：词块不带 border / leading-none，也没有评分下划线（underline 只属于 recording）', () => {
+    /** 词块容器 = 排版（行高 / 基线）的唯一负责者；评分色只该换背景 */
     const syll = /<view wx:if="\{\{syllables\.length\}\}"[^>]*class="([^"]*)"/.exec(ITEM_WXML)
     const plain = /<view wx:else[^>]*class="([^"]*)"/.exec(ITEM_WXML)
     expect(syll?.[1]).toBeTruthy()
@@ -56,38 +57,40 @@ describe('sentence-item', () => {
      * （标点仍是 1.34 行高）与同排其他词基线错开（截图 possible / simpler 下沉，B227）。
      */
     expect(ITEM_WXML).not.toContain('leading-none')
-    const scored = [...ITEM_WXML.matchAll(/<view\b[^>]*class="([^"]*border-b-score-[^"]*)"/g)]
-    expect(scored.length).toBeGreaterThanOrEqual(2)
-    for (const m of scored) {
-      expect(m[1]).toContain('absolute')
-      expect(m[1]).toContain('border-b-dotted')
-      expect(m[1]).toContain('bottom-0')
-    }
+    expect(ITEM_WXML).not.toContain('border-b-score-')
+    expect(ITEM_WXML).not.toContain('border-b-dotted')
+    // 线只切 recording 的 underline，不再按 red / yellow / green / normal 画评分线
+    expect(ITEM_WXML).toContain("{{variant === 'underline' ? 'opacity-35' : 'opacity-0'}}")
+    expect(ITEM_WXML).toContain('h-[1px] bg-current')
+    expect(ITEM_WXML).not.toContain("variant === 'red' ? 'border")
   })
 
-  it('⭐ 逐词评分档：20% 分值色背景铺满词块，右缘 1px 分值色内阴影（recording / plain 不铺）', () => {
+  it('⭐ 逐词评分档只铺 20% 分值色背景（无下划线、无内阴影）；词块 p-[1px] + flex gap-[1px]', () => {
     const syll = /<view wx:if="\{\{syllables\.length\}\}"[^>]*class="([^"]*)"/.exec(ITEM_WXML)?.[1] ?? ''
     const plain = /<view wx:else[^>]*class="([^"]*)"/.exec(ITEM_WXML)?.[1] ?? ''
     for (const cls of [syll, plain]) {
-      expect(cls).toContain("variant === 'red' ? 'bg-score-bad/20 shadow-[inset_-1px_0_0_0_var(--colors-score-bad)]'")
-      expect(cls).toContain("variant === 'yellow' ? 'bg-score-low/20 shadow-[inset_-1px_0_0_0_var(--colors-score-low)]'")
-      expect(cls).toContain("variant === 'green' ? 'bg-score-high/20 shadow-[inset_-1px_0_0_0_var(--colors-score-high)]'")
+      expect(cls).toContain("variant === 'red' ? 'bg-score-bad/20'")
+      expect(cls).toContain("variant === 'yellow' ? 'bg-score-low/20'")
+      expect(cls).toContain("variant === 'green' ? 'bg-score-high/20'")
       // ⚠️ score.normal 是 var 别名，bg-score-normal/20 会丢掉 alpha ⇒ 用 page-on/20
-      expect(cls).toContain("variant === 'normal' ? 'bg-page-on/20 shadow-[inset_-1px_0_0_0_var(--colors-page-on)]'")
-      // 色块拉通：px-[0.15em] 还在，但背景覆盖它（不再用 bg-clip-content 裁掉内边距）
-      expect(cls).toContain('px-[0.15em]')
+      expect(cls).toContain("variant === 'normal' ? 'bg-page-on/20'")
+      // 词块内边距上下左右各 1px（替换原来的 px-[0.15em]）
+      expect(cls).toContain('p-[1px]')
+      expect(cls).not.toContain('px-[0.15em]')
       expect(cls).not.toContain('bg-clip-content')
-      expect(cls).toContain('transition-[opacity,background-color,box-shadow]')
+      expect(cls).not.toContain('shadow-')
+      expect(cls).toContain('transition-[opacity,background-color]')
     }
     // 四种档位各两处（两条分支）；underline（录音）没有背景
     for (const bg of ['bg-score-bad/20', 'bg-score-low/20', 'bg-score-high/20', 'bg-page-on/20']) {
       expect(ITEM_WXML.split(bg).length - 1).toBe(2)
     }
-    for (const shadow of ['var(--colors-score-bad)', 'var(--colors-score-low)', 'var(--colors-score-high)', 'var(--colors-page-on)']) {
-      expect(ITEM_WXML.split('shadow-[inset_-1px_0_0_0_' + shadow + ']').length - 1).toBe(2)
-    }
     expect(ITEM_WXML).not.toContain('bg-clip-content')
+    expect(ITEM_WXML).not.toContain('shadow-[inset')
     expect(ITEM_WXML).not.toContain('bg-score-normal/20')
+    // sentence 的 flex 容器（player / 最佳战绩）给词块 1px gap
+    expect(PLAYER_WXML).toContain('flex flex-wrap gap-[1px]')
+    expect(BEST_WXML).toContain('flex flex-wrap items-end gap-[1px]')
   })
 
   it('⭐ 点击/长按是两个独立开关，detail 都带 index + text', () => {
@@ -101,8 +104,8 @@ describe('sentence-item', () => {
     expect(ITEM_WXML).not.toContain('pointer-events-none')
   })
 
-  it('⭐ 逐词线的颜色变化要有过渡（黑→红/黄/绿不瞬切）', () => {
-    expect(ITEM_WXML).toContain('transition-[opacity,border-color]')
+  it('⭐ 逐词背景色的变化要有过渡（黑→红/黄/绿不瞬切）', () => {
+    expect(ITEM_WXML).toContain('transition-[opacity,background-color]')
   })
 
   it('⭐ pop 的 scale 放在词块 view 上（Skyline 下 text transform 不可靠）', () => {

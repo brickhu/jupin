@@ -27,6 +27,15 @@
 
 ## 在做
 
+- [ ] **B231** **词块内边距上下左右各 1px + sentence flex 加 1px gap；评分只留背景色、去掉 underline**（2026-12-16 用户）
+  · 用户：「哎，算了，你没get到，你按我说的改，你把所有词块组件的内边距上下左右各见1，
+    然后再sentence的flex中设置1px的词块gap, 然后结果标色，统一用背景色，去掉underline」
+  · 词块容器 `px-[0.15em]` → `p-[1px]`（上下左右各 1px）。
+  · 调 `<sentence>` 的 flex-wrap 容器（player / 最佳战绩）加 `gap-[1px]`。
+  · 结果态评分只留 20% 分值色背景：去掉评分点状下划线（recording 的音节线仍在）、去掉右侧内阴影。
+  · 做完的标志：WXML 不再有评分 border 线 / 内阴影；两条分支都 p-[1px] + 背景；两个 flex 父容器都 gap-[1px]；
+    守门测试与构建通过。
+
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
