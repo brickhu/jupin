@@ -27,6 +27,14 @@
 
 ## 在做
 
+- [ ] **B250** **点分享就报 flashies 子包错、selector 回调不回来：加 onShare 入口 / 查询完成日志**（2026-12-17 用户）
+  · 用户：点击分享战绩卡，日志里除了 `subpackages/flashies/...` 的 `i.functions` 报错外，没有
+    `[share] 战绩卡 canvas 2d = 页面节点` / `没取到 share-card-canvas 节点` 这两行。
+  · 说明 onShare 里的 `createSelectorQuery` 可能根本没回调（或回调前脚本被 flashies 子包预载错打断）。
+  · 加日志：onShare 第一行「[share] onShare 点击」、无 articleId 时 warning、`exec` 回调的「查询完成」；
+    下一轮用它确认是点击事件没进、query 没回，还是节点为空。
+  · 做完的标志：typecheck/test/build 通过，请用户反馈这三行里哪些出现、ActionSheet 是否弹出。
+
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
