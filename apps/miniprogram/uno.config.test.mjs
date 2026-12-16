@@ -119,15 +119,18 @@ describe('生成的 WXSS 满足小程序约束', () => {
     expect(css).toContain('--colors-primary-rgb:43, 20, 44')
   })
 
-  it('逐词评分背景：bad / low / high 的分值色 50%；normal 的 var 别名必须走 page-on/50', async () => {
+  it('逐词评分背景：bad / low / high 的分值色 30%，只铺内容区；normal 的 var 别名必须走 page-on/30', async () => {
     const { css } = await gen(
-      '<view class="bg-score-bad/50 bg-score-low/50 bg-score-high/50 bg-page-on/50 bg-score-normal/50">',
+      '<view class="bg-score-bad/30 bg-score-low/30 bg-score-high/30 bg-page-on/30 bg-clip-content bg-score-normal/30">',
     )
-    expect(css).toContain('rgba(var(--colors-score-bad-rgb), 0.5)')
-    expect(css).toContain('rgba(var(--colors-score-low-rgb), 0.5)')
-    expect(css).toContain('rgba(var(--colors-score-high-rgb), 0.5)')
-    expect(css).toContain('rgba(var(--colors-page-on-rgb), 0.5)')
-    // ⚠️ 前提：score.normal 是 var(--colors-page-on)，Uno 的 /50 对它不产生 alpha ⇒ 界面不能用它
+    expect(css).toContain('rgba(var(--colors-score-bad-rgb), 0.3)')
+    expect(css).toContain('rgba(var(--colors-score-low-rgb), 0.3)')
+    expect(css).toContain('rgba(var(--colors-score-high-rgb), 0.3)')
+    expect(css).toContain('rgba(var(--colors-page-on-rgb), 0.3)')
+    // 背景只铺内容区：左右 padding 仍占位，但不吃色（词块之间不会再连成一片）
+    expect(css).toContain('background-clip:content-box')
+    expect(css).toContain('-webkit-background-clip:content-box')
+    // ⚠️ 前提：score.normal 是 var(--colors-page-on)，Uno 的 /30 对它不产生 alpha ⇒ 界面不能用它
     expect(css).toContain('background-color:var(--colors-score-normal)')
   })
 

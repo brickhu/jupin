@@ -9,8 +9,9 @@
  *   · underline = 录音态音节线
  * ⚠️ 所有线都画在词块内的**绝对定位**元素上（不占布局）：variant 只换线型和线色，
  *    不能改词块的行高 / padding / 边框，否则带标点的词会与同排其他词的基线错开（B227）。
- * ⚠️ red / yellow / green / normal 还给词块容器铺各自分值色的 50% 背景（normal = page-on/50，
- *    score.normal 是 var 别名，Uno 的 /50 对 var 值不生效）；recording / plain 不铺。
+ * ⚠️ red / yellow / green / normal 还给词块容器铺各自分值色的 30% 背景（normal = page-on/30，
+ *    score.normal 是 var 别名，Uno 的 /30 对 var 值不生效）；recording / plain 不铺。
+ *    背景只铺内容区（bg-clip-content）：左右 px-[0.15em] 的内边距不吃色，词块之间才有间隙。
  * dim        = 阅读推进的瞬时态（还没读到）
  *
  * ⚠️ 它**不知道 phase、不改状态**：父级 sentence 把当前状态翻成 props。

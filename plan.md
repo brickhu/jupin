@@ -27,6 +27,13 @@
 
 ## 在做
 
+- [ ] **B229** **逐词词块背景去掉左右内边距铺色，透明度 50% → 30%**（2026-12-16 用户）
+  · 用户：「词块背景能否左右不覆盖内边距呢？现在连成一片了，透明修改为30%」
+  · 词块保留 `px-[0.15em]`；背景加 `bg-clip-content`（`-webkit-background-clip: content-box`），只铺内容区。
+  · 四档评分背景 `/50` → `/30`（bad / low / high + normal 的 page-on），其余不变。
+  · 做完的标志：sentence-item 两条分支的评分背景都是 `bg-clip-content` + `/30`；
+    sentence-parts 守门测试；构建产物产出 `background-clip:content-box` 与 `rgba(..., 0.3)`。
+
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
