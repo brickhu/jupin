@@ -27,6 +27,13 @@
 
 ## 在做
 
+- [ ] **B251** **验证 flashies 子包 `i.functions` 报错：去掉 `lazyCodeLoading: requiredComponents`**（2026-12-17 用户）
+  · 微信社区同类「启动/进入页面就报 undefined is not an object」多例解决办法：删掉 app.json 的
+    `lazyCodeLoading: requiredComponents`（和 preloadRule / 热重载一起出现过 bug）。
+  · 我们的点击路径现在可能被 `batchInjectComponents` 里 flashies 子包的 require 错误打断，selectorQuery 不回。
+  · 先移除该配置验证分享按钮是否恢复；如果验证有效再决定是否保留（会失去按需注入优化）。
+  · 做完的标志：typecheck/test/build 通过；真机确认 flashies 报错和分享点击。
+
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
