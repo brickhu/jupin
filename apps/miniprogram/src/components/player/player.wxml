@@ -55,7 +55,7 @@
           <block wx:if="{{index === cur && sentenceError}}">
             <text class="text-base opacity-70 mb-[24rpx]">{{sentenceError}}</text>
             <view style="--btn-bg:currentColor;--btn-fg:currentColor">
-              <ui-button size="sm" variant="outline" roundness="full" bind:press="onRetrySentence"><text class="text-sm">重试</text></ui-button>
+              <ui-button size="sm" variant="glass" roundness="full" bind:press="onRetrySentence"><text class="text-sm">重试</text></ui-button>
             </view>
           </block>
           <spinner wx:else size="44rpx" />
@@ -175,7 +175,7 @@
     </view>
     <!-- -- 给改代码的人 -- 上次出分后没确认（关掉小程序）⇒ 底部是这颗「待确认战绩」胶囊，点它回 confirm -->
     <view wx:elif="{{dockPendingText}}" class="w-full">
-      <ui-button variant="outline" size="104rpx" roundness="full" width="full" bind:press="onOpenPending">
+      <ui-button variant="glass" size="104rpx" roundness="full" width="full" bind:press="onOpenPending">
       <view class="w-full flex items-center justify-between">
         <view class="flex items-center">
           <ui-icon class="w-44 h-44 text-[length:44rpx] flex-none animate-dock-ai-breathe" name="local:ai" />
@@ -191,7 +191,7 @@
     <!-- ⭐ 已参与：战绩胶囊 + 右侧快捷重录 -->
     <view wx:else class="flex items-center gap-[24rpx]">
       <view class="flex-1 min-w-0">
-        <ui-button variant="outline" size="104rpx" roundness="full" width="full" bind:press="onOpenBest">
+        <ui-button variant="glass" size="104rpx" roundness="full" width="full" bind:press="onOpenBest">
           <view class="w-full flex items-center justify-between">
             <view class="flex items-center">
           <ui-icon class="text-[length:48rpx]" name="local:checked" />
@@ -247,13 +247,13 @@
     <block wx:elif="{{phase === 'recorded'}}">
       <view class="w-full flex items-center gap-[24rpx]">
         <view class="flex-none">
-          <ui-button variant="outline" size="104rpx" roundness="full" onlyIcon icon="local:close" bind:press="onRecDiscard" />
+          <ui-button variant="glass" size="104rpx" roundness="full" onlyIcon icon="local:close" bind:press="onRecDiscard" />
         </view>
         <view class="flex-1 player-dock-submit">
           <ui-button variant="fill" size="104rpx" roundness="full" width="full" icon="local:yes" bind:press="onRecSubmit"><text class="font-medium">提交检测口语</text></ui-button>
         </view>
         <view class="flex-none">
-          <ui-button variant="outline" size="104rpx" roundness="full" onlyIcon icon="local:mic" disabled="{{micChecking}}" bind:press="onRecRedo" />
+          <ui-button variant="glass" size="104rpx" roundness="full" onlyIcon icon="local:mic" disabled="{{micChecking}}" bind:press="onRecRedo" />
         </view>
       </view>
       <text class="block min-h-32 mt-[24rpx] text-xs leading-[32rpx] opacity-50 text-center">提交检测将消耗20%能量</text>

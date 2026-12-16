@@ -25,6 +25,8 @@ describe('player 按钮统一走 ui-button', () => {
       expect(PLAYER, h).not.toMatch(new RegExp(`<(view|button)[^>]*\\b(bindtap|catchtap)="${h}"`))
     }
     expect(PLAYER).toContain('size="104rpx"')
+    expect(PLAYER).not.toContain('variant="outline"')
+    expect(PLAYER).toContain('variant="glass"')
   })
 
   it('句子屏右侧收藏 / 分享 / 详情也走 ui-button onlyIcon', () => {
