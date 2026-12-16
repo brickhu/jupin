@@ -73,12 +73,13 @@ const FONT_FAMILY = '"Noto Sans", "PingFang SC", "Helvetica Neue", Arial, sans-s
 const SERIF_FALLBACK_FAMILY = '"JupinSerif", Georgia, "Times New Roman", "Songti SC", serif'
 /**
  * Canvas 2D 真机上 `ctx.font` 带 fallback 字体列表时可能直接忽略自定义字体；
- * `wx.loadFontFace` 注册成功后只写单个 `JupinSerif`（社区实踩），失败才用回退栈。
+ * `wx.loadFontFace` 用**独立于 WXSS @font-face 的 family 名**（避免同名冲突），成功后只写单个 family。
  */
+const CANVAS_SERIF_FAMILY = 'JupinSerifCanvas'
 let canvasSerifFontFamily = SERIF_FALLBACK_FAMILY
 /** 字体加载成功后由 share-card-export 调；真机 Canvas 只认单一 family */
 export function setCanvasSerifFontLoaded(loaded: boolean): void {
-  canvasSerifFontFamily = loaded ? '"JupinSerif"' : SERIF_FALLBACK_FAMILY
+  canvasSerifFontFamily = loaded ? '"' + CANVAS_SERIF_FAMILY + '"' : SERIF_FALLBACK_FAMILY
 }
 export function canvasSerifFontFamilyOf(): string {
   return canvasSerifFontFamily

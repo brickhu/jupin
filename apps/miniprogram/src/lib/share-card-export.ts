@@ -59,7 +59,8 @@ export function ensureCanvasFont(): Promise<boolean> {
     }, 3000)
     try {
       load({
-        family: 'JupinSerif',
+        /** ⚠️ 不能叫 JupinSerif —— WXSS @font-face 已占用同名家族；用独立 alias 才注册进 Canvas */
+        family: 'JupinSerifCanvas',
         source,
         /** 官方示例是 webview + native；只给 native 时真机可能“loaded”但 Canvas 不命中 */
         scopes: ['webview', 'native'],
