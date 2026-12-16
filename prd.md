@@ -927,18 +927,15 @@
     数值颜色用对应维度专用色 —— 地道 `#8A38F5`、精准 `#EF7203`、流利 `#21B99B`
     （即 `theme.colors.assessment` 的 accent / fluency / accuracy 三个值；旧的 80×12 分值条和
     灰色竖线 / 三行底栏文案删掉）。
-  - ⚠️ 画布字体：`fonts.wxss` 与 `__JUPIN_FONT_SOURCE__` 用 **TTF**（不是 WOFF/WOFF2；WOFF2 低版本 iOS 的
-    `wx.loadFontFace` 不兼容）；Canvas 2D 用 `wx.loadFontFace({ global:true, scopes:['webview','native'],
-    desc:{style:'normal',weight:'400'} })`，App.onLaunch 预热
-    （`global:true` 必须在 app.js 调用），
-    成功一次后全局缓存（后续绘制 / 分享不再重复 load；只有失败 / 超时才下次重试）。
-    ⚠️ 字体内部 name 表 family 也改成 `JupinSerif`（原来是 Noto Serif）—— 真机 Canvas 2D 按内部 family 匹配，
-    仅靠 WXSS `@font-face` 的别名不够；281 个 glyph 与原版权名保留。
-    ⚠️ 战绩卡的画布是页面里一张移出屏幕的**真实 `<canvas type="2d">` 节点**（不是 `wx.createOffscreenCanvas`）：
-    离屏 canvas 的自定义字体在部分机型 / 基础库（3.8.7 之前）不生效，`loadFontFace` 成功也画成系统字体。
+  - ⚠️ 画布字体：`fonts.wxss` 与 `__JUPIN_FONT_SOURCE__` 用 **TTF**（不是 WOFF/WOFF2）。
+    真机验证 `wx.loadFontFace` + base64 虽然 success/loaded，但 Canvas 2D 仍画系统字体；改用
+    **`canvas.loadFont(USER_DATA 本地 .ttf)`**：启动时把 TTF base64 写进 `USER_DATA_PATH/jupin-serif-canvas.ttf`（每个 app 生命周期写一次），
+    每张 canvas 只调一次 `canvas.loadFont(path)`（WeakMap 缓存），并用返回的内部 family 原样写 `ctx.font`（空返回才带第二参别名），
+    注册后等约 120ms 再画。基础库没有 loadFont 才继续用 loadFontFace 的结果。
+    ⚠️ 字体内部 name 表 family 也改成 `JupinSerif`（原来是 Noto Serif）—— 真机 Canvas 2D 按内部 family 匹配；
+    281 个 glyph 与原版权名保留。失败 / 不支持时回退 UI `font-jupin` 同栈 `JupinSerif → Georgia → Times → Songti SC → serif`。
+    ⚠️ 战绩卡的画布是页面里一张移出屏幕的**真实 `<canvas type="2d">` 节点**（不是 `wx.createOffscreenCanvas`）；
     取不到节点才退回离屏画布；金句卡仍走离屏 canvas。
-    ⚠️ 注册成功后画布 `ctx.font` **只写带引号的单个 `"JupinSerif"`**（真机 Canvas 带 fallback 列表会忽略自定义字体）；
-    失败才用与 UI `font-jupin` 一致的回退栈（JupinSerif → Georgia → Times → Songti SC → serif）。
   - ⚠️ 金句卡不跟改：仍 640×1160、#F1F1F1、封面 15% 叠底、二维码 128。
 - **两个选择的本质是两个 URL**：
   · 不带语音：`pages/index/index?participation=<参与 id>`

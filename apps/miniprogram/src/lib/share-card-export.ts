@@ -17,6 +17,7 @@ import {
   drawShareCard,
   canvasSerifFontFamilyOf,
   loadShareCanvasImage,
+  setCanvasSerifFontFamily,
   setCanvasSerifFontLoaded,
   type ShareCanvasNode,
 } from './share-card-canvas'
@@ -101,6 +102,73 @@ export function ensureCanvasFont(): Promise<boolean> {
 }
 
 /**
+ * `wx.loadFontFace` + base64 在真机 Canvas 2D 上一直不命中（loaded 但画出来是系统黑体）。
+ * Canvas 2D 的 `canvas.loadFont` 只认**本地文件路径**：把同一份 TTF 写进 USER_DATA，再交给 canvas 注册。
+ * 文件每个 app 生命周期只写一次（成功或失败均缓存；失败下次导出再试）。
+ */
+let canvasFontFileReady: Promise<string | null> | null = null
+export function ensureCanvasFontFile(): Promise<string | null> {
+  if (canvasFontFileReady) return canvasFontFileReady
+  const source = typeof __JUPIN_FONT_SOURCE__ === 'string' ? __JUPIN_FONT_SOURCE__ : ''
+  const base64 = source.match(/;base64,([A-Za-z0-9+/=]+)/)?.[1] ?? ''
+  if (!base64) {
+    console.warn('[share] JupinSerif 字体源缺失，无法写本地 TTF')
+    return Promise.resolve(null)
+  }
+  const filePath = wx.env.USER_DATA_PATH + '/jupin-serif-canvas.ttf'
+  const ready = writeBase64(filePath, base64)
+    .then(() => {
+      console.info('[share] JupinSerif 本地 TTF 已写入', filePath)
+      return filePath
+    })
+    .catch((err) => {
+      console.warn('[share] JupinSerif 本地 TTF 写入失败', err)
+      return null
+    })
+  canvasFontFileReady = ready
+  void ready.then((p) => {
+    if (!p && canvasFontFileReady === ready) canvasFontFileReady = null
+  })
+  return ready
+}
+
+/** 一张 canvas 只调一次 canvas.loadFont（WeakMap 缓存）；返回字体族名 / null */
+const canvasFontFamilyCache = new WeakMap<object, string>()
+export async function loadCanvasFontLocal(canvas: OffscreenCanvasLike): Promise<string | null> {
+  const cached = canvasFontFamilyCache.get(canvas)
+  if (cached) return cached
+  const path = await ensureCanvasFontFile()
+  if (!path) return null
+  const loadFont = (canvas as unknown as {
+    loadFont?: (filePath: string, fallbackFamily?: string) => string
+  }).loadFont
+  if (typeof loadFont !== 'function') {
+    console.warn('[share] 当前 canvas 没有 loadFont（基础库不支持），继续用 loadFontFace 的结果')
+    return null
+  }
+  try {
+    let family = loadFont.call(canvas, path)
+    if (typeof family !== 'string' || !family.trim()) {
+      /** 有的基础库版本要第二参；成功后返回空，用文档里的别名兜底 */
+      loadFont.call(canvas, path, 'JupinSerif')
+      family = 'JupinSerif'
+    }
+    const name = String(family ?? '').trim()
+    if (!name) return null
+    canvasFontFamilyCache.set(canvas, name)
+    /** ⚠️ 直接用 canvas.loadFont 返回的内部 family（不能再写 CSS 别名） */
+    setCanvasSerifFontFamily(name)
+    /** 真机注册后要喘一口气再画（社区实踩约 120ms） */
+    await new Promise<void>((r) => setTimeout(r, 120))
+    console.info('[share] canvas.loadFont 成功 family =', name)
+    return name
+  } catch (err) {
+    console.warn('[share] canvas.loadFont 失败', err)
+    return null
+  }
+}
+
+/**
  * 生成分享卡并返回**本地图片路径**。
  * @param model 卡片模型
  * @param qrFile 小程序码本地路径（已由页面取好）
@@ -112,7 +180,6 @@ export async function exportShareCard(
   presetCanvas?: OffscreenCanvasLike,
 ): Promise<string> {
   await ensureCanvasFont()
-  console.info('[share] 战绩卡 canvas 字体 family =', canvasSerifFontFamilyOf())
   return exportOffscreenCard(
     {
       width: SHARE_CARD_W * SHARE_CARD_SCALE,
@@ -121,6 +188,17 @@ export async function exportShareCard(
       draw: async (canvas) => {
         const node = canvas as unknown as ShareCanvasNode
         const ctx = node.getContext('2d')
+
+        /**
+         * ⭐ 先走 Canvas 2D 自己的 `canvas.loadFont(本地 TTF)`（USER_DATA）。
+         *    `wx.loadFontFace` + base64 在真机一直 loaded 但 canvas 不命中；loadFont 返回的内部 family 直接用于 ctx.font。
+         */
+        const localFamily = await loadCanvasFontLocal(canvas)
+        console.info(
+          '[share] 战绩卡 canvas 字体 family =',
+          canvasSerifFontFamilyOf(),
+          localFamily ? '(canvas.loadFont)' : '(loadFontFace)',
+        )
 
         const [avatar, qr] = await Promise.all([
           /** 头像网络图最多等 2.5s：等不到就画占位字，别让整张卡一直等 */

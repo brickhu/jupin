@@ -13,7 +13,7 @@ import { pageColors } from './lib/page-theme'
 import { clearAllMeta } from './lib/item-cache'
 import { clearAudioCache } from './lib/audio/standard'
 import { loadTags } from './lib/tags-cache'
-import { ensureCanvasFont } from './lib/share-card-export'
+import { ensureCanvasFont, ensureCanvasFontFile } from './lib/share-card-export'
 
 /**
  * 小程序入口。
@@ -167,6 +167,8 @@ App({
      * Canvas 2D 必须单独注册（scopes:['native']）。成功一次后全局缓存，不占分享时的等待。
      */
     void ensureCanvasFont()
+    /** Canvas 2D 的 canvas.loadFont 只认本地文件：启动即把 TTF base64 写到 USER_DATA，只写一次 */
+    void ensureCanvasFontFile()
     /**
      * ⭐ 缓存触发器：**每次新构建只清一次**。
      *    音频/timing 是在服务端重生成的，但端上无法靠 URL 判断内容变没变；

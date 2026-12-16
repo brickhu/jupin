@@ -114,6 +114,7 @@ describe('字体加载代码不是每次绘制都调', () => {
   it('App.onLaunch 预热一次（global:true 需在 app.js 调用）', () => {
     const APP = read('../app.ts')
     expect(APP).toContain('void ensureCanvasFont()')
+    expect(APP).toContain('void ensureCanvasFontFile()')
   })
 })
 
@@ -137,5 +138,40 @@ describe('战绩分享改用页面真实 canvas 2d（离屏 canvas 字体兼容�
     const quote = CANVAS.slice(CANVAS.indexOf('export function drawQuoteCard'))
     expect(quote).not.toContain('canvasSerifFontFamily')
     expect(quote).toContain('SERIF_FALLBACK_FAMILY')
+  })
+})
+
+describe('canvas.loadFont 本地 TTF 路线', () => {
+  it('⭐ 把 TTF base64 写进 USER_DATA；同一张 canvas 只 loadFont 一次（WeakMap 缓存）', async () => {
+    let writes = 0
+    let calls = 0
+    let loadedPath = ''
+    const fakeCanvas = {
+      loadFont: (path: string) => {
+        calls += 1
+        loadedPath = path
+        return 'JupinSerif'
+      },
+    }
+    vi.stubGlobal('__JUPIN_FONT_SOURCE__', 'url("data:font/ttf;charset=utf-8;base64,AAAA")')
+    vi.stubGlobal('wx', {
+      env: { USER_DATA_PATH: '/userdata' },
+      getFileSystemManager: () => ({
+        writeFile: (opts: { success?: () => void }) => {
+          writes += 1
+          opts.success?.()
+        },
+      }),
+    })
+    const mod = await import('./share-card-export')
+    const first = await mod.loadCanvasFontLocal(fakeCanvas as never)
+    const second = await mod.loadCanvasFontLocal(fakeCanvas as never)
+    expect(first).toBe('JupinSerif')
+    expect(second).toBe('JupinSerif')
+    expect(writes).toBe(1)
+    expect(calls).toBe(1)
+    expect(loadedPath).toBe('/userdata/jupin-serif-canvas.ttf')
+    const canvas = await import('./share-card-canvas')
+    expect(canvas.canvasSerifFontFamilyOf()).toBe('JupinSerif')
   })
 })
