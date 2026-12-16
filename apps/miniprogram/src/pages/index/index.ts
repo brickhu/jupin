@@ -22,6 +22,7 @@ import { BRAND, formatScore, isEnergyPassActive } from '@jushuo/shared'
 import { takePendingLocate } from '../../lib/pending-locate'
 import { refreshMe } from '../../lib/auth'
 import { syncStreak } from '../../lib/streak-sync'
+import { shouldFlashStreak } from '../../lib/streak-flash'
 import {
   fetchParticipationDetail,
   fetchUserProfile,
@@ -681,7 +682,7 @@ Page({
    *    · 固定顺序：排名 → 饼干 → 连战
    *    · 排名：**位于第一屏、每次确认必弹**；名次 / 人数来自确认后实时拉取的用户最佳战绩排名
    *    · 饼干：本把真的发了饼干（新句 / 严格超越前高）⇒ 饼干屏
-   *    · 连战：今天**首次**参与（前端快照 streakDone 还是 false）⇒ 连战屏
+   *    · 连战：这一笔是「今天已计入的首次连战」（服务端 streak.readToday 且前端快照 streakDone=false）⇒ 连战屏
    *    · 每屏的配色 / 场景 / 文案来自 cookieFlowStep / rankFlowStep 与这里；
    *      cursor 原样显示 `第 N 步`（不传总步数），actionKey 沿用 step.key（rank / cookie / streak）
    *    · show(view) → clicked(actionKey) 里 translate(下一屏) / hide()（最后一屏）→ done 才 resolve；
@@ -695,7 +696,7 @@ Page({
     /**
      * 两个奖励条件各自独立（排名不受它们影响，永远先弹）：
      *   · 饼干：这一把真的发了饼干（服务端口径：新句或严格超越前高）
-     *   · 连战：今天**首次**参与（前端快照 streakDone 还是 false）
+     *   · 连战：这一笔是「今天已计入的首次连战」（服务端 streak.readToday 且前端快照 streakDone=false）
      */
     const gotCookie = Number(res.claimed) > 0
     /**
@@ -703,7 +704,12 @@ Page({
      *    这时不显示连战步骤，稍后 refreshMe() 会拿到真实值。
      */
     const streak = res.streak as ClaimCookiesResponse['streak'] | undefined
-    const firstToday = !!streak && !this.data.streakDone
+    /**
+     * ⚠️ 不能只看前端旧快照 `!streakDone`：跨天确认昨天的待确认成绩时，快照也是 false
+     *    （今天还没读），但那一笔的连战已在昨天 settle 时计入（last_read_date 还是昨天）。
+     *    服务端返回的 `streak.readToday` 才是「今天有计入」的权威值 —— 隔天确认旧成绩时不弹连战。
+     */
+    const firstToday = shouldFlashStreak(streak, this.data.streakDone)
     const steps: FlowStep[] = []
     /**
      * ⭐ 新顺序（用户 2026-12-16 定）：排名 → 饼干 → 连战。

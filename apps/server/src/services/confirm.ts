@@ -34,6 +34,9 @@ import type { CookieView, StreakView, WeakPoint, WordScore } from '@jushuo/share
  * ⚠️ **清理只在确认这里发生**（不在出分时、也不在下次提交时）。
  * ⚠️ 用户**永不确认** ⇒ 那次语音**不清理**，状态永久停在 `scored`（prd §7.2 明写）。
  * ⚠️ **不能碰还在 `scoring` 的那些行**：它们的音频正在被引擎读，删了就打完分了。
+ * ⚠️ **连战不在这里计入 / 不重算日期**：`recordRead` 只在 settle，日期用
+ *    `dayKey(submissions.created_at)`。隔天确认昨天的待确认成绩时 last_read_date 仍是昨天，
+ *    返回的 `streak.readToday` 为 false —— 客户端不能把它当"今天连战"弹屏。
  */
 
 /** 这一列只表达"确认"，不表达"领饼干" —— 但两者是同一个用户动作，所以出口一起给 */

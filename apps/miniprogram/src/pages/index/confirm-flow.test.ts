@@ -47,7 +47,7 @@ describe('确认结果的全屏 flashies-three 串行闪屏', () => {
     expect(FLOW).not.toContain('本次挑战完成')
     expect(FLOW).toContain('if (rankStep) steps.push(rankStep)')
     expect(FLOW).toContain('cookieFlowStep(res.claimed)')
-    expect(FLOW).toContain('const firstToday = !!streak && !this.data.streakDone')
+    expect(FLOW).toContain('const firstToday = shouldFlashStreak(streak, this.data.streakDone)')
     expect(FLOW).toContain('if (gotCookie) {')
     expect(FLOW).toContain('if (firstToday && streak) {')
     expect(FLOW).toContain("key: 'streak'")
@@ -123,6 +123,11 @@ describe('确认结果的全屏 flashies-three 串行闪屏', () => {
   it('⭐ 没弹任何步骤时才提示未破前高', () => {
     expect(PAGE).toContain('if (!gotCookie && !s.flowHadSteps)')
     expect(PAGE).toContain("this.toastThen('', '未破前高，继续加油！'")
+  })
+
+  it('⭐ 隔天确认昨天待确认的成绩不弹连战：必须看服务端 readToday，不能只看前端旧 streakDone', () => {
+    expect(FLOW).toContain('shouldFlashStreak(streak, this.data.streakDone)')
+    expect(FLOW).not.toContain('const firstToday = !!streak && !this.data.streakDone')
   })
 
   it('⭐ 旧 Three / Canvas 场景机制从业务页移除，步骤仍是同一份主题/场景', () => {

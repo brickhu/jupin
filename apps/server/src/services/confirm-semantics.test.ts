@@ -111,4 +111,14 @@ describe('确认口径 —— 参与记录只认已确认的提交', () => {
       '这些文件也碰了 confirmedAt —— 判据一旦散开就会与"算不算战绩"漂：\n' + offenders.join('\n'),
     ).toEqual([])
   })
+
+  it('⭐⭐ 连战的日期归出分那一刻的 submissions.created_at，确认不重算、不补记今天', () => {
+    const confirm = read('services/confirm.ts')
+    const settle = read('services/settle.ts')
+    // 确认只读连战状态给端侧；不能在这里再调 recordRead / 改 last_read_date
+    expect(confirm).not.toContain('recordRead(')
+    expect(confirm).not.toContain('applyRead(')
+    // 结算按提交创建的自然日（北京时间）计入连战
+    expect(settle).toContain('recordRead(userId, dayKey(row.createdAt))')
+  })
 })
