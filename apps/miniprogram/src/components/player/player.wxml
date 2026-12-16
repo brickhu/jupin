@@ -63,7 +63,7 @@
         <!-- ⭐ 原声播放期间：整屏一层很淡的呼吸光 -->
         <!-- ⭐ 正文淡入：loading 屏 → 句子，内容从 0% 过渡到 100% -->
         <view wx:if="{{!item.loading && index === cur}}" class="relative z-[1] flex-1 flex flex-col box-border px-[56rpx] pb-[260rpx] animate-sl-body-in" style="padding-top:{{item.bodyTopRpx}}rpx">
-          <!-- -- 给改代码的人 -- 词块间 1px gap（词块自身四边 padding = 0.14em，见 sentence-item，B231） -->
+          <!-- -- 给改代码的人 -- 词块间 1px gap（词块自身只左右 padding = 0.14em、无上下 padding，见 sentence-item，B231） -->
           <view class="flex flex-wrap gap-[1px] {{npBuffering && phase === 'idle' ? 'animate-sl-words-breathe' : ''}}">
             <sentence
               parts="{{item.parts}}"

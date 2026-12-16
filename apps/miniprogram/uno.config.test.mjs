@@ -119,10 +119,10 @@ describe('生成的 WXSS 满足小程序约束', () => {
     expect(css).toContain('--colors-primary-rgb:43, 20, 44')
   })
 
-  it('逐词评分背景：20% 分值色；normal 的 var 别名必须走 page-on/20；词块 p-[0.14em] + flex gap-[1px]', async () => {
+  it('逐词评分背景：20% 分值色；normal 的 var 别名必须走 page-on/20；词块 px-[0.14em]（无 py）+ flex gap-[1px]', async () => {
     const { css } = await gen(
       '<view class="flex flex-wrap gap-[1px] bg-score-bad/20 bg-score-low/20 bg-score-high/20 bg-page-on/20 bg-score-normal/20 ' +
-        'p-[0.14em]">',
+        'px-[0.14em]">',
     )
     expect(css).toContain('rgba(var(--colors-score-bad-rgb), 0.2)')
     expect(css).toContain('rgba(var(--colors-score-low-rgb), 0.2)')
@@ -130,8 +130,11 @@ describe('生成的 WXSS 满足小程序约束', () => {
     expect(css).toContain('rgba(var(--colors-page-on-rgb), 0.2)')
     // 评分不再用内阴影 / 下划线：只有背景色
     expect(css).not.toContain('inset -1px')
-    // 词块内边距上下左右各 0.14em · flex 的词块间距 1px
-    expect(css).toContain('padding:0.14em')
+    // 词块只左右内边距各 0.14em（没有上下 padding）· flex 的词块间距 1px
+    expect(css).toContain('padding-left:0.14em')
+    expect(css).toContain('padding-right:0.14em')
+    expect(css).not.toContain('padding-top')
+    expect(css).not.toContain('padding-bottom')
     expect(css).not.toContain('padding:1px')
     expect(css).toContain('gap:1px')
     // ⚠️ 前提：score.normal 是 var(--colors-page-on)，Uno 的 /20 对它不产生 alpha ⇒ 界面不能用它
