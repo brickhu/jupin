@@ -65,7 +65,7 @@ describe('sentence-item', () => {
     expect(ITEM_WXML).not.toContain("variant === 'red' ? 'border")
   })
 
-  it('⭐ 逐词评分档只铺 20% 分值色背景（无下划线、无内阴影）；词块 p-[1px] + flex gap-[1px]', () => {
+  it('⭐ 逐词评分档只铺 20% 分值色背景（无下划线、无内阴影）；词块 p-[0.14em] + flex gap-[1px]', () => {
     const syll = /<view wx:if="\{\{syllables\.length\}\}"[^>]*class="([^"]*)"/.exec(ITEM_WXML)?.[1] ?? ''
     const plain = /<view wx:else[^>]*class="([^"]*)"/.exec(ITEM_WXML)?.[1] ?? ''
     for (const cls of [syll, plain]) {
@@ -74,8 +74,9 @@ describe('sentence-item', () => {
       expect(cls).toContain("variant === 'green' ? 'bg-score-high/20'")
       // ⚠️ score.normal 是 var 别名，bg-score-normal/20 会丢掉 alpha ⇒ 用 page-on/20
       expect(cls).toContain("variant === 'normal' ? 'bg-page-on/20'")
-      // 词块内边距上下左右各 1px（替换原来的 px-[0.15em]）
-      expect(cls).toContain('p-[1px]')
+      // 词块内边距上下左右各 0.14em（原 0.15em，不是四边 1px）
+      expect(cls).toContain('p-[0.14em]')
+      expect(cls).not.toContain('p-[1px]')
       expect(cls).not.toContain('px-[0.15em]')
       expect(cls).not.toContain('bg-clip-content')
       expect(cls).not.toContain('shadow-')
