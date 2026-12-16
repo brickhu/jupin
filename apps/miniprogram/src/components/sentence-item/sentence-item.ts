@@ -7,6 +7,8 @@
  *   · red / yellow / green = 逐词评分色（映射到 theme.colors.score 的 bad/low/high 的点状下划线）
  *   · plain = 未评分：不画下划线
  *   · underline = 录音态音节线
+ * ⚠️ 所有线都画在词块内的**绝对定位**元素上（不占布局）：variant 只换线型和线色，
+ *    不能改词块的行高 / padding / 边框，否则带标点的词会与同排其他词的基线错开（B227）。
  * dim        = 阅读推进的瞬时态（还没读到）
  *
  * ⚠️ 它**不知道 phase、不改状态**：父级 sentence 把当前状态翻成 props。

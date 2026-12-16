@@ -41,6 +41,30 @@ describe('sentence-item', () => {
     expect(ITEM_WXML).not.toContain('text-score-')
   })
 
+  it('⭐⭐ 逐词评分线不占布局：词块容器不带 border / leading-none，线在绝对定位层', () => {
+    /** 词块容器 = 排版（行高 / 基线）的唯一负责者；variant 只该切线的样式 */
+    const syll = /<view wx:if="\{\{syllables\.length\}\}"[^>]*class="([^"]*)"/.exec(ITEM_WXML)
+    const plain = /<view wx:else[^>]*class="([^"]*)"/.exec(ITEM_WXML)
+    expect(syll?.[1]).toBeTruthy()
+    expect(plain?.[1]).toBeTruthy()
+    for (const cls of [syll![1], plain![1]]) {
+      expect(cls).not.toContain('border-b-')
+      expect(cls).not.toContain('leading-none')
+    }
+    /**
+     * ⚠️ 旧写法把 border-bottom + leading-none 加在词块上 ⇒ 带 trail 标点的词块
+     * （标点仍是 1.34 行高）与同排其他词基线错开（截图 possible / simpler 下沉，B227）。
+     */
+    expect(ITEM_WXML).not.toContain('leading-none')
+    const scored = [...ITEM_WXML.matchAll(/<view\b[^>]*class="([^"]*border-b-score-[^"]*)"/g)]
+    expect(scored.length).toBeGreaterThanOrEqual(2)
+    for (const m of scored) {
+      expect(m[1]).toContain('absolute')
+      expect(m[1]).toContain('border-b-dotted')
+      expect(m[1]).toContain('bottom-0')
+    }
+  })
+
   it('⭐ 点击/长按是两个独立开关，detail 都带 index + text', () => {
     expect(ITEM_TS).toContain('tappable')
     expect(ITEM_TS).toContain('longpressable')
@@ -52,8 +76,8 @@ describe('sentence-item', () => {
     expect(ITEM_WXML).not.toContain('pointer-events-none')
   })
 
-  it('⭐ 词块颜色变化要有过渡（黑→红/黄/绿不瞬切）', () => {
-    expect(ITEM_WXML).toContain('transition-[opacity,transform,color')
+  it('⭐ 逐词线的颜色变化要有过渡（黑→红/黄/绿不瞬切）', () => {
+    expect(ITEM_WXML).toContain('transition-[opacity,border-color]')
   })
 
   it('⭐ pop 的 scale 放在词块 view 上（Skyline 下 text transform 不可靠）', () => {

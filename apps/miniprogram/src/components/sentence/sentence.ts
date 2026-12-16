@@ -6,6 +6,7 @@
  * links    = 与 parts 对齐的连读标记（真值 = 画一条弧）
  * recording= true 时文字走音节下划线（underline）
  * activeWord / popWord = 阅读推进态：未读 50% / 刚到 1.05 倍
+ * ⚠️ 逐词评分线（variants）与录音的音节线同一套排版：线绝对定位、不占布局；只换线型 / 颜色。
  *
  * ⚠️ 它**不判断 phase、不调接口**：player 把 phase 翻成 props，最佳战绩只传 parts + variants。
  * ⚠️ virtualHost：让每组词块直接成为父级 flex-wrap 的子项，避免宿主节点把行高/基线撑歪。
