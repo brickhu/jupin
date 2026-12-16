@@ -15,6 +15,7 @@ import {
   SHARE_CARD_SCALE,
   SHARE_CARD_W,
   drawShareCard,
+  canvasSerifFontFamilyOf,
   loadShareCanvasImage,
   setCanvasSerifFontLoaded,
   type ShareCanvasNode,
@@ -61,7 +62,9 @@ export function ensureCanvasFont(): Promise<boolean> {
         family: 'JupinSerif',
         source,
         global: true,
-        scopes: ['native'],
+        /** 官方示例是 webview + native；只给 native 时真机可能“loaded”但 Canvas 不命中 */
+        scopes: ['webview', 'native'],
+        desc: { style: 'normal', weight: '400' },
         success: (res: { status?: string } | undefined) => {
           clearTimeout(timer)
           /** ⚠️ success 回调的 res.status 才是「字体加载结果」（loaded / error）；不能看到 success 就当已加载 */
@@ -71,7 +74,8 @@ export function ensureCanvasFont(): Promise<boolean> {
             finish(false)
             return
           }
-          console.info('[share] JupinSerif loadFontFace', status)
+          const sdk = (wx as unknown as { getAppBaseInfo?: () => { SDKVersion?: string } }).getAppBaseInfo?.()?.SDKVersion ?? ''
+          console.info('[share] JupinSerif loadFontFace', status, 'SDK=' + sdk)
           finish(true)
         },
         fail: (res: unknown) => {
@@ -108,6 +112,7 @@ export async function exportShareCard(
   presetCanvas?: OffscreenCanvasLike,
 ): Promise<string> {
   await ensureCanvasFont()
+  console.info('[share] 战绩卡 canvas 字体 family =', canvasSerifFontFamilyOf())
   return exportOffscreenCard(
     {
       width: SHARE_CARD_W * SHARE_CARD_SCALE,

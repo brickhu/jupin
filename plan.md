@@ -27,6 +27,14 @@
 
 ## 在做
 
+- [ ] **B249** **loadFontFace 已 loaded 但真机仍黑体：补 webview 作用域 + desc，加诊断日志**（2026-12-17 用户）
+  · 用户日志：`[share] JupinSerif loadFontFace loaded`，但战绩卡依然是黑体。
+  · 官方迁移指南示例的 scopes 是 `['webview', 'native']`（我们上几轮只传了 native，虽然有 success/loaded）；
+    补上 webview，并加 `desc:{style:'normal',weight:'400'}`。成功后仍写单 `JupinSerif`。
+  · 加诊断：loaded 日志带 `wx.getAppBaseInfo().SDKVersion`；页面取到 canvas node 时打「页面节点」；
+    exportShareCard 打当前实际的 `canvasSerifFontFamilyOf()` family。真机若仍黑，用这三行确认 SDK 版本与是否命中页面画布。
+  · 做完的标志：font 测试断言 scopes 双值 / desc / node 传递；typecheck/test/build 通过。
+
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。

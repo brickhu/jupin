@@ -928,7 +928,8 @@
     （即 `theme.colors.assessment` 的 accent / fluency / accuracy 三个值；旧的 80×12 分值条和
     灰色竖线 / 三行底栏文案删掉）。
   - ⚠️ 画布字体：`fonts.wxss` 与 `__JUPIN_FONT_SOURCE__` 用 **WOFF**（不是 WOFF2，低版本 iOS 的
-    `wx.loadFontFace` 不兼容）；Canvas 2D 用 `wx.loadFontFace({ global:true, scopes:['native'] })`，App.onLaunch 预热
+    `wx.loadFontFace` 不兼容）；Canvas 2D 用 `wx.loadFontFace({ global:true, scopes:['webview','native'],
+    desc:{style:'normal',weight:'400'} })`，App.onLaunch 预热
     （`global:true` 必须在 app.js 调用），
     成功一次后全局缓存（后续绘制 / 分享不再重复 load；只有失败 / 超时才下次重试）。
     ⚠️ 字体内部 name 表 family 也改成 `JupinSerif`（原来是 Noto Serif）—— 真机 Canvas 2D 按内部 family 匹配，

@@ -56,7 +56,8 @@ describe('Canvas JupinSerif 真机字体加载', () => {
     expect(loads).toBe(1)
     /** ⭐ 必须在 App.onLaunch 以 global:true 调用（官方文档：否则只在调用页面生效、offscreen canvas 不命中） */
     expect(lastOpts.global).toBe(true)
-    expect(lastOpts.scopes).toEqual(['native'])
+    expect(lastOpts.scopes).toEqual(['webview', 'native'])
+    expect(lastOpts.desc).toEqual({ style: 'normal', weight: '400' })
     /** 成功后在真机 Canvas 里只写单个 family（带 fallback 列表会被忽略） */
     const canvas = await import('./share-card-canvas')
     expect(canvas.canvasSerifFontFamilyOf()).toBe('JupinSerif')

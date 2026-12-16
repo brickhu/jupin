@@ -195,6 +195,7 @@ Page({
       .exec((res) => {
         const node = ((res?.[0] as { node?: WechatMiniprogram.Canvas } | undefined)?.node) ?? null
         if (!node) console.warn('[share] 没取到 share-card-canvas 节点，退回离屏画布')
+        else console.info('[share] 战绩卡 canvas 2d = 页面节点')
         void shareBestRecord(this.articleId, node)
       })
   },
