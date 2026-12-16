@@ -27,14 +27,6 @@
 
 ## 在做
 
-- [ ] **B262** **客户端字体加载加 fallback：HTTPS 失败 → 包内 DataURL → 系统 serif 回退栈**（2026-12-17 用户）
-  · 用户：「客户端字体加载还是要把fallback加上」。
-  · `ensureCanvasFont` 现在按顺序试两个源：① SHARE_FONT_URL（环境 CdnDomain 稳定 https URL）；
-    ② `__JUPIN_FONT_SOURCE__` 的 TTF DataURL（包内 fonts.wxss 同一份）。每个源 3 秒超时，只有 status=loaded 算成功。
-  · HTTPS 失败 / timeout / status≠loaded 会立刻试 DataURL；任一成功仍缓存成功（后续不重复 load）；
-    两个都失败 → setCanvasSerifFontLoaded(false) → ctx.font 用 UI 同栈回退（JupinSerif → Georgia → Times → Songti SC → serif）。
-  · 做完的标志：字体测试补「HTTPS fail → DataURL 成功」与双源都失败的重试次数；typecheck/test/build 通过。
-
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
@@ -2454,6 +2446,14 @@
   · 删除客户端所有 wx.cloud.uploadFile / getTempFileURL / fileID / 本地 owner 上传兜底代码 —— 共享一份字体的 URL，
     客户端只 fetch 静态 URL；不再每个用户上传、不再每次会话换临时 URL。
   · 做完的标志：fonts 测试断言 source = define 注入的 CDN URL，EXPORT 不含 getTempFileURL/uploadFile；typecheck/test/build 通过。
+
+- [x] **B262** **客户端字体加载加 fallback：HTTPS 失败 → 包内 DataURL → 系统 serif 回退栈**（2026-12-17 用户）
+  · 用户：「客户端字体加载还是要把fallback加上」。
+  · `ensureCanvasFont` 现在按顺序试两个源：① SHARE_FONT_URL（环境 CdnDomain 稳定 https URL）；
+    ② `__JUPIN_FONT_SOURCE__` 的 TTF DataURL（包内 fonts.wxss 同一份）。每个源 3 秒超时，只有 status=loaded 算成功。
+  · HTTPS 失败 / timeout / status≠loaded 会立刻试 DataURL；任一成功仍缓存成功（后续不重复 load）；
+    两个都失败 → setCanvasSerifFontLoaded(false) → ctx.font 用 UI 同栈回退（JupinSerif → Georgia → Times → Songti SC → serif）。
+  · 做完的标志：字体测试补「HTTPS fail → DataURL 成功」与双源都失败的重试次数；typecheck/test/build 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
