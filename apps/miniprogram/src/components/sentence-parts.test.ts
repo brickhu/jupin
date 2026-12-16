@@ -65,6 +65,24 @@ describe('sentence-item', () => {
     }
   })
 
+  it('⭐ 逐词评分档给词块铺 50% 分值色背景（recording / plain 不铺）', () => {
+    const syll = /<view wx:if="\{\{syllables\.length\}\}"[^>]*class="([^"]*)"/.exec(ITEM_WXML)?.[1] ?? ''
+    const plain = /<view wx:else[^>]*class="([^"]*)"/.exec(ITEM_WXML)?.[1] ?? ''
+    for (const cls of [syll, plain]) {
+      expect(cls).toContain("variant === 'red' ? 'bg-score-bad/50'")
+      expect(cls).toContain("variant === 'yellow' ? 'bg-score-low/50'")
+      expect(cls).toContain("variant === 'green' ? 'bg-score-high/50'")
+      // ⚠️ score.normal 是 var 别名，bg-score-normal/50 会丢掉 alpha ⇒ 用 page-on/50
+      expect(cls).toContain("variant === 'normal' ? 'bg-page-on/50'")
+      expect(cls).toContain('transition-[opacity,background-color]')
+    }
+    // 四种档位各铺一处 × 两条分支；underline（录音）没有背景
+    for (const bg of ['bg-score-bad/50', 'bg-score-low/50', 'bg-score-high/50', 'bg-page-on/50']) {
+      expect(ITEM_WXML.split(bg).length - 1).toBe(2)
+    }
+    expect(ITEM_WXML).not.toContain('bg-score-normal/50')
+  })
+
   it('⭐ 点击/长按是两个独立开关，detail 都带 index + text', () => {
     expect(ITEM_TS).toContain('tappable')
     expect(ITEM_TS).toContain('longpressable')

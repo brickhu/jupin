@@ -27,6 +27,14 @@
 
 ## 在做
 
+- [ ] **B228** **逐词评分词块加分值色 50% 背景**（2026-12-16 用户）
+  · 用户：「词块增加一个分值色的背景把，分值色的50%作为词块背景」
+  · 只给有评分的词块铺背景：red / yellow / green 用 score.bad / low / high 的 50% alpha；
+    normal 的 `score.normal` 是 `page-on` 的别名（Uno 的 `/50` 对 var 值不生效）⇒ 用 `bg-page-on/50`。
+  · 背景加在词块容器（含原有 padding），recording / plain 不加；背景色随 260ms 过渡，不涉布局。
+  · 做完的标志：confirm 与最佳战绩（sentence-item 两条分支）都有四种档位的 50% 背景；
+    sentence-parts 守门测试覆盖；构建产物里四个背景类都产出 rgba(..., 0.5)。
+
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。

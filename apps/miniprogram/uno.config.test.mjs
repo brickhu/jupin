@@ -119,6 +119,18 @@ describe('生成的 WXSS 满足小程序约束', () => {
     expect(css).toContain('--colors-primary-rgb:43, 20, 44')
   })
 
+  it('逐词评分背景：bad / low / high 的分值色 50%；normal 的 var 别名必须走 page-on/50', async () => {
+    const { css } = await gen(
+      '<view class="bg-score-bad/50 bg-score-low/50 bg-score-high/50 bg-page-on/50 bg-score-normal/50">',
+    )
+    expect(css).toContain('rgba(var(--colors-score-bad-rgb), 0.5)')
+    expect(css).toContain('rgba(var(--colors-score-low-rgb), 0.5)')
+    expect(css).toContain('rgba(var(--colors-score-high-rgb), 0.5)')
+    expect(css).toContain('rgba(var(--colors-page-on-rgb), 0.5)')
+    // ⚠️ 前提：score.normal 是 var(--colors-page-on)，Uno 的 /50 对它不产生 alpha ⇒ 界面不能用它
+    expect(css).toContain('background-color:var(--colors-score-normal)')
+  })
+
   it('没用到的类不产出（按需生成）', async () => {
     const { matched } = await gen('<view class="flex">')
     expect(matched.has('flex')).toBe(true)
