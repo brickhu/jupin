@@ -17,11 +17,12 @@
  *      ⇒ 症状是「对齐校验失败：本地分词 49 个词，引擎返回 14 个 segment」。
  *      现在按「是不是上一块的延续」分块，再把各块按**块时长偏移**拼成全局时间轴。
  *
- *   ②b **连字符会被引擎拆开**：subsistence-oriented → 2 段、market-driven → 2 段、
+ *   ②b **词内横线会被引擎拆开**：subsistence-oriented → 2 段、market-driven → 2 段、
  *      historians-turned-sociologists → 3 段、multi-directional → 2 段；
+ *      Unicode 横线同理：receive—until → receive + until。
  *      而 shared 的 `plainWordsOf` **不拆**（它只按空白切）。
- *      ⇒ 「逐项相等」根本不成立，要按**本地词消费引擎段**（用 '-' 拼起来能对上就算），
- *        见 alignToWords。
+ *      ⇒ 「逐项相等」根本不成立，要按**本地词消费引擎段**（把横线两侧片段拼起来能对上就算），
+ *        见 alignToWords 的 DASH_RE。
  *
  *   ③ `segments[].text` 与**空格分词**的关系是「本地一个词 = 引擎 1…N 段」（见 ②b）——
  *      这与 plainWordsOf / 词表 / 逐词上色共用同一条规则。spec 第九节要求
@@ -129,10 +130,11 @@ function readEnv(): FishEnv {
  *
  * ⚠️⚠️ 实测出来的两条规则（2026-09 用真实内容 dump，见文件头 ②/②b）：
  *    ① 引擎**剥掉词首/词尾的标点**："it." → "it"、"fatal:" → "fatal"（词数不变）；
- *    ② 引擎**把连字符拆开**："subsistence-oriented" → "subsistence" + "oriented"、
- *       "historians-turned-sociologists" → 3 段 —— 而 plainWordsOf **不拆**，词数会变多。
+ *    ② 引擎**把词内横线拆开**："subsistence-oriented" → "subsistence" + "oriented"、
+ *       "historians-turned-sociologists" → 3 段、receive—until → receive + until ——
+ *       而 plainWordsOf **不拆**，词数会变多。
  *    ⇒ 所以不能逐项比对：得**按本地词去消费引擎段**（本地一个词吃掉 1…N 段，
- *      用 '-' 拼起来能对上就算），吃完必须一段不剩。
+ *      横线两侧片段逐个能对上就算），吃完必须一段不剩。
  *
  * ⚠️ 归一化**保留内部连字符与撇号**：don't / well-known 是词内的东西，不能被剥掉。
  */
@@ -167,6 +169,13 @@ function comparableToken(w: string): string {
   return /^\d+$/.test(t) ? (NUM_WORD[t] ?? t) : t
 }
 
+/**
+ * 词内横线：Unicode Dash_Punctuation（‐ ‑ ‒ – — ― 等）与数学 minus。
+ * ⚠️ 引擎把它们当词边界拆成多段（实测 receive—until）；本地 `plainWordsOf` 只按空白切，
+ *    所以必须在**比对时**拆成片段，最后再把时间区间合并回一个本地词。
+ */
+const DASH_RE = /[\p{Pd}\u2212]/u
+
 export function alignToWords(text: string, segments: AlignmentSegment[]): AlignmentSegment[] {
   const words = plainWordsOf(text)
   /**
@@ -185,7 +194,17 @@ export function alignToWords(text: string, segments: AlignmentSegment[]): Alignm
   const out: AlignmentSegment[] = []
   let i = 0
   for (const w of words) {
-    const parts = normalizeToken(w).split('-').filter(Boolean)
+    /**
+     * 先试整词对一段：引擎不一定拆所有横线（也可能把带标点的词整段给出）。
+     * 只有整词对不上时，才按词内横线拆成片段去消费引擎段。
+     */
+    const whole = usable[i]
+    if (whole && comparableToken(whole.text) === comparableToken(w)) {
+      out.push({ text: w, start: whole.start, end: whole.end })
+      i++
+      continue
+    }
+    const parts = normalizeToken(w).split(DASH_RE).filter(Boolean)
     if (parts.length === 0) {
       // 纯符号 token（"—" / "--"）：没有可发音的内容，给一个零长度的点，不吃引擎段
       const at = out.length > 0 ? out[out.length - 1]!.end : (segments[0]?.start ?? 0)
@@ -197,8 +216,8 @@ export function alignToWords(text: string, segments: AlignmentSegment[]): Alignm
       const s = usable[i]
       if (!s || comparableToken(s.text) !== comparableToken(part)) {
         throw new Error(
-          `对齐校验失败：本地第 ${out.length} 个词 ${JSON.stringify(w)} 需要引擎段 ` +
-            `${JSON.stringify(part)}，实际拿到 ${JSON.stringify(s?.text ?? null)}（第 ${i} 段）。\n` +
+          `对齐校验失败：本地第 ${out.length + 1} 个词 ${JSON.stringify(w)} 需要引擎段 ` +
+            `${JSON.stringify(part)}，实际拿到 ${JSON.stringify(s?.text ?? null)}（第 ${i + 1} 段）。\n` +
             `  本地：${JSON.stringify(words)}\n  引擎：${JSON.stringify(segments.map((x) => x.text))}`,
         )
       }

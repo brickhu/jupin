@@ -27,6 +27,11 @@
 
 ## 在做
 
+- [ ] **B268** **对齐器支持词内 Unicode 横线（receive—until）**（2026-12-17 用户）
+  · 用户原句：plainWordsOf 按空白切成 22 个本地词，第 18 个是 receive—until；引擎把 em dash 当词边界拆成 23 段（receive / until）。旧 alignToWords 只按 ASCII '-' 拆，于是这里抛「对齐校验失败」。
+  · alignToWords：先试整词对一段（引擎不拆时也能通过），否则按 Unicode 横线（Dash_Punctuation + U+2212）拆片段逐段消费，再合并回一个本地词（start=首段、end=末段）；本地词表 / 时间戳条数不变；硬校验不放松。报错序号改 1-based。
+  · 回归：用户原句 22 词 / 23 段夹具必须通过，receive—until 覆盖 receive.start → until.end；既有连字符 / 缺段 / 错词用例保持通过。
+  **做完的标志**：该句能完成对齐；fishaudio 单测、pipeline typecheck 通过。
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
@@ -236,6 +241,13 @@
   原描述（背景，保留）：现在的 `submissions.ai_comment` / `ai_advice` 只针对**单次**结果现在 `submissions.ai_comment` / `ai_advice` 只针对**单次**讯飞结果，历史不参与、不连续。方向是提到 `participations` 层级（人 × 句子），再往上做**用户级系统性短板**（跨句，「你最近三句都在 /θ/ 上栽」）—— ⚠️ 但 `participations` 是**重算式派生表**（契约写在 schema.ts：整表重建前后必须一模一样），而 AI 建议不可复现，**不能直接写进去**（重建会抹掉它，或被迫在重建时跳过它而破坏契约）⇒ 需另开一张建议表，或明确破例。**连续性也不该靠把原始历史塞给 LLM**：先把 (人×句) 的 submissions 聚合成结构化事实（错音频次 / 逐词短板 / 五维趋势），再让 LLM 说人话 —— 待你选**做哪一层**（单句 / 个人 / 都要）
 
 ### B. 工程
+
+- [ ] **B269** **句库生成管线收口：一个入口、一套真相、失败可续跑**（2026-12-17 用户定；先由 B268 止血）
+  · 入口：把 admin/server.ts 的 runIngest 抽成 tools/pipeline 的 generateDraft()（LLM → 词表 → 两音色 TTS → 上传 → timing → 草稿）；admin 只调它并显示进度；删掉或明确废弃 pipeline/steps 里不再是真实流程的 stubs。
+  · 真相：正文在 articles 表，content/audio 是本机音频产物；admin README 与代码注释里的 content/articles JSON / 旧 fish 流程统一改掉；对齐器从 fishaudio.ts 独立成纯模块，fish 合成只留在明确标记的旧工具里。
+  · 可续跑：只有「正文 + 两音色音频 + 两音色 timing」齐了才算 done；缺什么补什么，批量跳过不能只看库里有没有正文；上传 / timing 失败不得当成功；发布前检查完整性。
+  · 守门：真实引擎返回的对齐夹具（含 Unicode 横线 / 数字 / 标点）+ 状态转换测试；不调用付费引擎。
+  **做完的标志**：生成新句只走一个入口；部分失败的原样重跑能补齐且不重复扣费；同一条句子的完整 / 缺失状态可由测试判定；README 不再有两套真相口径。
 
 - [ ] **B218** ~~评分引擎切腾讯新版 SOE~~（2026-12-16 用户改回讯飞；由 **B226** 取代，不实施）
   · `apps/server/src/engines/` 下新增 `tencent.ts`：WSS `wss://soe.cloud.tencent.com/soe/api/<appid>`，沿用已实测签名参数；

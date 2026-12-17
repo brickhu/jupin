@@ -144,3 +144,45 @@ describe('alignToWords —— 一个本地词 = 引擎 1…N 段', () => {
     expect(() => alignToWords(TEXT, wrong)).toThrow(/对齐校验失败/)
   })
 })
+
+describe('alignToWords —— 词内 Unicode 横线（receive—until）', () => {
+  /**
+   * 用户 2026-12-17 的真实报错原句：
+   * plainWordsOf 按空白切成 22 个词，第 18 个是 receive—until；
+   * 引擎把 em dash 当词边界，给了 23 段（receive / until 分开）——
+   * 旧实现只 split('-')，会在 receive—until 处抛「对齐校验失败」。
+   */
+  const TEXT =
+    'The way an experience ends is more important to us than the total amount of pleasure we receive—until we think about it.'
+  const ENGINE_WORDS = [
+    'The', 'way', 'an', 'experience', 'ends', 'is', 'more', 'important', 'to', 'us', 'than',
+    'the', 'total', 'amount', 'of', 'pleasure', 'we', 'receive', 'until', 'we', 'think',
+    'about', 'it.',
+  ]
+
+  it('⭐ 22 个本地词对得上 23 个引擎段，receive—until 吃掉 receive → until', () => {
+    const segments = ENGINE_WORDS.map((text, i) => seg(text, i * 0.1, (i + 1) * 0.1))
+    const aligned = alignToWords(TEXT, segments)
+    expect(aligned.map((s) => s.text)).toEqual(plainWordsOf(TEXT))
+    expect(aligned).toHaveLength(22)
+    expect(aligned[17]!.text).toBe('receive—until')
+    expect(aligned[17]!.start).toBeCloseTo(1.7, 6)
+    expect(aligned[17]!.end).toBeCloseTo(1.9, 6)
+  })
+
+  it('其余 Unicode 横线（en dash / minus / non-breaking hyphen）同样按片段消费', () => {
+    for (const dash of ['\u2013', '\u2212', '\u2011', '\u2010', '\u2015']) {
+      const word = 're' + dash + 'ceive'
+      const aligned = alignToWords('we ' + word, [seg('we', 0, 0.2), seg('re', 0.2, 0.3), seg('ceive', 0.3, 0.5)])
+      expect(aligned[1]!.text, dash).toBe(word)
+      expect(aligned[1]!.start, dash).toBeCloseTo(0.2, 6)
+      expect(aligned[1]!.end, dash).toBeCloseTo(0.5, 6)
+    }
+  })
+
+  it('引擎不拆时整词对一段也能过', () => {
+    const aligned = alignToWords('we well-known', [seg('we', 0, 0.2), seg('well-known', 0.2, 0.5)])
+    expect(aligned.map((s) => s.text)).toEqual(['we', 'well-known'])
+    expect(aligned[1]!.end).toBeCloseTo(0.5, 6)
+  })
+})
