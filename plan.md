@@ -27,15 +27,6 @@
 
 ## 在做
 
-- [ ] **B298** **停止生成挑战宣言（challenge）：skill / 新生成句不再产出，数据库留空**（2026-12-18 用户定）
-  · 用户：「现在句库中每次都要生成一句挑战宣言，我个人认为没必要。现在用不上了，可以skill中去掉这个字段生成，数据库中留空即可」
-  · `article-meta.ts`：LLM 提示词 / 输出 schema 去掉 challenge；`ArticleCandidate` 去掉 challenge；
-    朗读建议的提示词改成不依赖 challenge 的独立文案（仍按难度档位定开场语气）；admin「批量新增」共用这一入口，一并停止。
-  · jupin：候选 → 草稿 → 推送都不再带 challenge（`PendingRecord` 去掉该字段；`pendingProblems` 不再要求挑战宣言）；
-    admin 批量新增候选也去掉挑战宣言输入框。**DB 的 challenge 列与存量值不动**（新句留空 null）。
-  **做完的标志**：`gradeArticles` 返回的候选没有 challenge；jupin pending 记录/预览没有 challenge；
-    新句 PUT 不带 challenge（新行 DB 为 null）；旧句 challenge 列与值不改；typecheck / test / check:docs 通过；commit 带 `plan B298`。
-
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。
@@ -2730,6 +2721,15 @@
     ghost `ui-button` 的颜色取外层字体色，不再用固定 `primary`；图标仍用 `local:sound`。
   **做完的标志**：词典面板发音图标常态为页面字体色、播放中为 accent 并闪烁；相关测试 / 小程序 build / typecheck 通过；
     commit 带 `plan B297`。
+
+- [x] **B298** **停止生成挑战宣言（challenge）：skill / 新生成句不再产出，数据库留空**（2026-12-18 用户定）
+  · 用户：「现在句库中每次都要生成一句挑战宣言，我个人认为没必要。现在用不上了，可以skill中去掉这个字段生成，数据库中留空即可」
+  · `article-meta.ts`：LLM 提示词 / 输出 schema 去掉 challenge；`ArticleCandidate` 去掉 challenge；
+    朗读建议的提示词改成不依赖 challenge 的独立文案（仍按难度档位定开场语气）；admin「批量新增」共用这一入口，一并停止。
+  · jupin：候选 → 草稿 → 推送都不再带 challenge（`PendingRecord` 去掉该字段；`pendingProblems` 不再要求挑战宣言）；
+    admin 批量新增候选也去掉挑战宣言输入框。**DB 的 challenge 列与存量值不动**（新句留空 null）。
+  **做完的标志**：`gradeArticles` 返回的候选没有 challenge；jupin pending 记录/预览没有 challenge；
+    新句 PUT 不带 challenge（新行 DB 为 null）；旧句 challenge 列与值不改；typecheck / test / check:docs 通过；commit 带 `plan B298`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
