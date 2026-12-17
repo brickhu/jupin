@@ -27,11 +27,6 @@
 
 ## 在做
 
-- [ ] **B288** **推荐顺序纠偏：没刷到过的按参与人数硬排在前；老句重读每 N 条穿插 1 条（最久没参与 → 人多）**（2026-12-17 用户定）
-  · 用户原话：「你没搞对顺序吧，我认为一律以先上用户没读过的句子，参与人数高的更优先，然后老句重读可以没N条穿插一条，优先推荐最近参与时间较久了，参与人数多的。」
-  · 去掉加权求和：第一层 = 没刷到过的句子（cutoff 前无 article_views 行）一律先上，按累计参与人数 desc → 并列才用个人适配度（level / 历史完播率 / 新鲜度 / 到期）→ seed 噪声；第二层 = 已刷到过的老句：每 `REREAD_EVERY` = 5 条新句后穿插 1 条，按「距上次参与 / 刷到最久 → 参与人数 desc → 适配度」；新句用完接剩余老句。`lastTouchedAt` = 有 participations.lastAt 用 lastAt，否则 articleViews.lastSeenAt。
-  · 去掉 Gumbel 噪声与「opportunity 权重 0.5」；W 只剩并列细排权重。freshScore 的 now 由调用方传入（不再逐调用 Date.now ⇒ 同 seed 结果不稳）。
-  **做完的标志**：orderPlaylist 单测覆盖「没刷到过一律在前」「没刷到过按参与人数排（level 不反超）」「每 5 条新句插 1 条老句、新句用完接老句」「老句按最久未参与 → 参与人数」；typecheck / test / check:docs 通过；commit 带 `plan B288`。
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
@@ -2641,6 +2636,12 @@
   · 一并修：热度分被 freshRows 先到覆盖成 0（hot 只在 hotRows 行里，merged.has 直接 return）；Gumbel 噪声 0.35 把所有权重差都盖掉（改 0.04）。
   · `cutoff` 快照扩大：`firstSeenAt <= cutoff` 才算「刷到过」；参与人数 / 完播统计也截止到 cutoff。性别不进排序（无可用的偏好信号）。
   **做完的标志**：`services/playlist.ts` 与单测覆盖「没刷到过 × 人多 > 其余」「users.level 生效」「历史完播率生效」；typecheck / test / check:docs 通过（`plan:status --strict` 的既有旧记录报错与本任务无关）；commit 带 `plan B287`。
+
+- [x] **B288** **推荐顺序纠偏：没刷到过的按参与人数硬排在前；老句重读每 N 条穿插 1 条（最久没参与 → 人多）**（2026-12-17 用户定）
+  · 用户原话：「你没搞对顺序吧，我认为一律以先上用户没读过的句子，参与人数高的更优先，然后老句重读可以没N条穿插一条，优先推荐最近参与时间较久了，参与人数多的。」
+  · 去掉加权求和：第一层 = 没刷到过的句子（cutoff 前无 article_views 行）一律先上，按累计参与人数 desc → 并列才用个人适配度（level / 历史完播率 / 新鲜度 / 到期）→ seed 噪声；第二层 = 已刷到过的老句：每 `REREAD_EVERY` = 5 条新句后穿插 1 条，按「距上次参与 / 刷到最久 → 参与人数 desc → 适配度」；新句用完接剩余老句。`lastTouchedAt` = 有 participations.lastAt 用 lastAt，否则 articleViews.lastSeenAt。
+  · 去掉 Gumbel 噪声与「opportunity 权重 0.5」；W 只剩并列细排权重。freshScore 的 now 由调用方传入（不再逐调用 Date.now ⇒ 同 seed 结果不稳）。
+  **做完的标志**：orderPlaylist 单测覆盖「没刷到过一律在前」「没刷到过按参与人数排（level 不反超）」「每 5 条新句插 1 条老句、新句用完接老句」「老句按最久未参与 → 参与人数」；typecheck / test / check:docs 通过；commit 带 `plan B288`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
