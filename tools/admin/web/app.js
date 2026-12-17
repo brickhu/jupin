@@ -1900,8 +1900,22 @@ function renderPending() {
     coverTd.appendChild(im)
     tr.appendChild(coverTd)
 
-    tr.appendChild(cell(rec.text, "en"))
-    tr.appendChild(cell(rec.translation || "—", "zh"))
+    const sentenceTd = document.createElement("td")
+    const en = document.createElement("div")
+    en.className = "en"
+    en.textContent = rec.text
+    sentenceTd.appendChild(en)
+    const zh = document.createElement("div")
+    zh.className = "zh muted"
+    zh.textContent = rec.translation || "—"
+    sentenceTd.appendChild(zh)
+    if (Array.isArray(rec.tags) && rec.tags.length) {
+      const tags = document.createElement("div")
+      tags.className = "muted tiny pending-note"
+      tags.textContent = rec.tags.join(" / ")
+      sentenceTd.appendChild(tags)
+    }
+    tr.appendChild(sentenceTd)
     tr.appendChild(cell(levelLabel(rec.difficulty), "c-diff nowrap"))
 
     const audioTd = document.createElement("td")
@@ -1919,17 +1933,19 @@ function renderPending() {
     audioTd.appendChild(audioRow)
     tr.appendChild(audioTd)
 
-    tr.appendChild(cell(fmtTime(rec.createdAt), "nowrap"))
-
     const envTd = document.createElement("td")
     state.envs.forEach(function (item) {
       const badge = document.createElement("span")
       const at = rec.publishes && rec.publishes[item.mode]
       badge.className = "badge pending-env-badge" + (at ? " live" : "")
-      badge.textContent = item.label + (at ? " ✓" : " —")
+      badge.textContent = (ENV_LABEL[item.mode] || item.mode) + (at ? " ✓" : " —")
       if (at) badge.title = "发布于 " + fmtTime(at)
       envTd.appendChild(badge)
     })
+    const born = document.createElement("div")
+    born.className = "muted tiny"
+    born.textContent = "生成于 " + fmtTime(rec.createdAt)
+    envTd.appendChild(born)
     tr.appendChild(envTd)
 
     tbody.appendChild(tr)
