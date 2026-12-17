@@ -5,36 +5,31 @@ import { describe, expect, it } from 'vitest'
 import { pendingRefOf } from './participations'
 
 /**
- * ⭐⭐ 「待确认战绩」看**参与行自己的状态**（`status='pending'` + `pending_submission_id`），
- * 不是再去 submissions 里挑「最近一条未确认」。
+ * ⭐⭐ 「待确认战绩」只看 participation 上的 `pending_submission_id` 指针：
+ * 有值 = 这一句有待确认的成绩单，为空 = 没有。
  *
- * 每次提交出分：状态切回 pending、指针指向这一条；用户点「更新最佳」或「保留最佳」
- * 确认后：状态转 confirmed、指针清空。确认掉指针那条之后，历史上别的未确认提交
- * 不该再被翻出来变成无端冒出的「待确认战绩」胶囊。
+ * 提交出分时把这一条的 ID 写进指针；用户点「更新最佳」或「保留最佳」确认后清空。
+ * 不再从 submissions 里按时间挑「最近未确认」—— 那样确认掉指针那条后，
+ * 历史上别的未确认提交会被重新翻出来，变成无端冒出的「待确认战绩」胶囊。
  */
-describe('待确认战绩 · 参与行状态', () => {
-  it('⭐ pending + 有指针 ⇒ 待确认就是指针指向的 submission', () => {
-    expect(pendingRefOf({ status: 'pending', pendingRef: 'aaaaaaaaaaaaaaaa' })).toBe('aaaaaaaaaaaaaaaa')
+describe('待确认战绩 · participation.pending_submission_id', () => {
+  it('⭐ 指针有值 ⇒ 待确认就是它；空 / undefined ⇒ 没有待确认', () => {
+    expect(pendingRefOf('aaaaaaaaaaaaaaaa')).toBe('aaaaaaaaaaaaaaaa')
+    expect(pendingRefOf(null)).toBeNull()
+    expect(pendingRefOf(undefined)).toBeNull()
+    expect(pendingRefOf('')).toBeNull()
   })
 
-  it('⭐ confirmed ⇒ 没有待确认（即使旧指针还在也不读）', () => {
-    expect(pendingRefOf({ status: 'confirmed', pendingRef: 'aaaaaaaaaaaaaaaa' })).toBeNull()
-  })
-
-  it('pending 但没有指针 ⇒ 没有待确认', () => {
-    expect(pendingRefOf({ status: 'pending', pendingRef: null })).toBeNull()
-    expect(pendingRefOf({ status: 'pending', pendingRef: undefined })).toBeNull()
-    expect(pendingRefOf({})).toBeNull()
-  })
-
-  it('⭐⭐ 提交要把参与行切回 pending（已有行也一样）；读接口用参与行指针，不再按时间挑未确认', () => {
+  it('⭐⭐ 读接口用参与行指针（不按时间挑未确认）；提交切回 pending，确认清空', () => {
     const src = readFileSync(fileURLToPath(new URL('./participations.ts', import.meta.url)), 'utf-8')
-    expect(src).toContain("onDuplicateKeyUpdate({ set: { pendingSubmissionId: submissionId, status: 'pending' } })")
-    expect(src).toContain('pendingSubmissionOf(row.userId, row.articleId, row.pendingRef, row.status)')
+    expect(src).toContain('pendingSubmissionOf(row.userId, row.articleId, row.pendingRef)')
     /** 旧读法：直接查所有 scored 未确认、按 createdAt 倒序取最近 —— 已删 */
     expect(src).not.toContain('orderBy(desc(submissions.createdAt))')
-    /** 两处读取都要把参与行的状态 / 指针选出来 */
+    /** 两处读取都要把参与行的 pending 指针选出来 */
     expect(src.match(/pendingRef: participations\.pendingSubmissionId/g)?.length).toBe(2)
-    expect(src.match(/status: participations\.status/g)?.length).toBe(2)
+    /** 提交时写指针并切回 pending（已有行也一样） */
+    expect(src).toContain("onDuplicateKeyUpdate({ set: { pendingSubmissionId: submissionId, status: 'pending' } })")
+    /** 确认时清空指针 */
+    expect(src).toContain('pendingSubmissionId: null,')
   })
 })

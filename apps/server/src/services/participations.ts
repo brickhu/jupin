@@ -482,13 +482,11 @@ export interface ParticipationRecordSource {
   audioDurationMs?: number | null
   /** 累计薄弱词汇（JSON 文本） */
   weakPoints?: string | null
-  /** 参与行状态列（`pending` / `confirmed`）—— 内部判定待确认用，不对外输出 */
-  status?: string | null
   /** 参与行上的待确认指针（DB 列 `pending_submission_id`）—— 内部用，不对外输出 */
   pendingRef?: string | null
   /**
-   * 这一句上**待确认**的成绩单 —— ⚠️ **读时派生**（见 shared 的说明），不是这一行的列。
-   * 由两个读取函数按参与行状态（`status='pending'` + `pendingRef`）解析后塞进来。
+   * 这一句上**待确认**的成绩单 —— 由参与行的 `pendingRef` 指针解析后塞进来。
+   * （见 shared 的说明）
    */
   pendingSubmissionId?: string | null
   pendingScore?: number | null
@@ -691,34 +689,23 @@ export async function recordConfirmationStats(
 }
 
 /**
- * ⭐⭐ **「待确认战绩」看参与行自己的状态，不是再去 submissions 里挑一条。**
+ * ⭐⭐ **待确认战绩 = participation 上的 `pending_submission_id` 指针。**
  *
- * 状态机的唯一口径（用户 2026-12-18 纠正）：
- *   · 每次提交出分：参与行 `status='pending'` + `pending_submission_id = 这一条`
- *     （`ensurePendingParticipation`，已有行也要切回 pending）；
- *   · 用户在 confirm 点「更新最佳」或「保留最佳」→ 同样是确认这一条：
- *     `confirmed_at` 写上、`status='confirmed'`、`pending_submission_id=null`
- *     （`recordConfirmationStats`）。两种按钮都会清掉待确认；
- *   · 对外读取时，**只有参与行是 pending 且指针还在**才把指针那条当待确认。
- *
- * ⚠️ 旧读法直接查「这一句上所有 scored 未确认里最近的一条」会绕过参与行状态：
- *    确认了指针那条之后，历史上没确认的其它提交（低分重读）会被重新翻出来，
- *    变成无端冒出的「待确认战绩」胶囊。读参与行指针就不会。
+ * 它有值 ⇔ 这条参与上有一份刚出分、还没确认的成绩单；为空 ⇔ 没有待确认。
+ * 每次提交出分把这一条的 ID 写进指针（`ensurePendingParticipation`）；
+ * 用户点「更新最佳」或「保留最佳」确认后清空（`recordConfirmationStats`）。
+ * 首页拉到了 participation 就直接看这个字段，不再从 submissions 里按时间或最佳去挑。
  */
-export function pendingRefOf(row: {
-  status?: string | null
-  pendingRef?: string | null
-}): string | null {
-  return row.status === 'pending' && row.pendingRef ? row.pendingRef : null
+export function pendingRefOf(pendingRef: string | null | undefined): string | null {
+  return pendingRef || null
 }
 
 async function pendingSubmissionOf(
   userId: number,
   articleId: string,
   pendingRef: string | null | undefined,
-  status: string | null | undefined,
 ): Promise<{ id: string; score: number | null } | null> {
-  const submissionId = pendingRefOf({ status, pendingRef })
+  const submissionId = pendingRefOf(pendingRef)
   if (!submissionId) return null
   const [row] = await db
     .select({ id: submissions.id, score: submissions.score })
@@ -728,8 +715,6 @@ async function pendingSubmissionOf(
         eq(submissions.id, submissionId),
         eq(submissions.userId, userId),
         eq(submissions.articleId, articleId),
-        eq(submissions.status, 'scored'),
-        isNull(submissions.confirmedAt),
       ),
     )
     .limit(1)
@@ -738,14 +723,9 @@ async function pendingSubmissionOf(
 
 /** 把参与行的「待确认」指针与分数塞进记录源（两个读取口共用，别各查一次） */
 async function withPending<
-  T extends {
-    userId: number
-    articleId: string
-    status?: string | null
-    pendingRef?: string | null
-  },
+  T extends { userId: number; articleId: string; pendingRef?: string | null },
 >(row: T) {
-  const p = await pendingSubmissionOf(row.userId, row.articleId, row.pendingRef, row.status)
+  const p = await pendingSubmissionOf(row.userId, row.articleId, row.pendingRef)
   return { ...row, pendingSubmissionId: p?.id ?? null, pendingScore: p?.score ?? null }
 }
 
@@ -798,8 +778,7 @@ export async function participationRecordById(
       audioUrl: participations.audioUrl,
       bestAudioKey: submissions.audioKey,
       bestDurationMs: participations.audioDurationMs,
-      /** ⭐ 待确认看参与行自己的状态：status='pending' 时读取 pending_submission_id 指针 */
-      status: participations.status,
+      /** ⭐ 待确认只看这个指针：有值就有待确认，空就没有 */
       pendingRef: participations.pendingSubmissionId,
       bestSubmissionId: participations.bestSubmissionId,
       bestWordScores: submissions.wordScores,
@@ -813,8 +792,8 @@ export async function participationRecordById(
 
   if (!row) return null
   /**
-   * ⚠️ pending 是**读时派生**的（不是这一行的列，见 shared 的说明）——
-   *    每个读取口各查一次，两条路才给同一个答案。
+   * ⚠️ 待确认只看参与行自己的 `pending_submission_id` 指针（有值 = 有待确认，空 = 没有），
+   *    `withPending` 再取指针那条的分数；不再从 submissions 里另挑一条。
    */
   const record = toParticipationRecord(
     await withPending(row),
@@ -878,8 +857,7 @@ export async function participationRecordOf(
       bestAudioKey: submissions.audioKey,
       /** ⚠️ 映射函数读的是 bestDurationMs（记录里的字段名），这里按名取，别让时长恒为 0 */
       bestDurationMs: participations.audioDurationMs,
-      /** ⭐ 待确认看参与行自己的状态：status='pending' 时读取 pending_submission_id 指针 */
-      status: participations.status,
+      /** ⭐ 待确认只看这个指针：有值就有待确认，空就没有 */
       pendingRef: participations.pendingSubmissionId,
       bestSubmissionId: participations.bestSubmissionId,
       bestWordScores: submissions.wordScores,

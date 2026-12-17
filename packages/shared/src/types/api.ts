@@ -1527,12 +1527,11 @@ export interface ParticipationRecord {
   /**
    * ⭐⭐ 这一句上**待确认**的那份成绩单（没有就是 null）。
    *
-   * ⚠️⚠️ 判据是**参与行自己的状态**：`participations.status='pending'` 时，取
-   *    `pending_submission_id` 指针指向的那条提交（已出分未确认）。
-   *    每次提交出分都把状态切回 pending、指针指向这一条；用户点「更新最佳」或
-   *    「保留最佳」确认后，状态转 confirmed、指针清空。
-   *    **不是**从 submissions 里挑「最近的未确认」—— 那会绕过参与行状态，确认掉
-   *    指针那条后还会把历史上别的未确认提交重新翻出来。
+   * ⚠️⚠️ 判据就是**参与行上的 `pending_submission_id` 指针**：有值 = 这一句有待确认的
+   *    成绩单（指针指向的那条提交），为空 = 没有待确认。每次提交出分把这一条的 ID
+   *    写进指针；用户点「更新最佳」或「保留最佳」确认后清空指针。
+   *    **不是**从 submissions 里挑「最近的未确认」—— 那会确认掉指针那条后，
+   *    又把历史上别的未确认提交重新翻出来。
    */
   pendingSubmissionId: string | null
   /** ⭐ 待确认那一把的分数（null = 没有 / 还没出分） */

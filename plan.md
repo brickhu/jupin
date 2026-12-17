@@ -27,6 +27,15 @@
 
 ## 在做
 
+- [ ] **B304** **待确认只读 participation.pending_submission_id：有值就显示胶囊，空就没有**
+  · 用户：「participations 有一个 unconfirm 的字段，直接存待确认的成绩单 ID；拉取句子的
+    participation，有这个 ID 就把首页按钮显示为待确认成绩的胶囊，为空就代表没有待确认」。
+  · B303 读口径仍叠了 `status='pending'` 条件；按用户口径简化成**只看
+    `pending_submission_id` 这一个指针**（代码里就是这个名字，不是 unconfirm_id）。
+    两处 participation 读取都带出 `pendingRef`，`withPending` 只拿指针去取分数；
+    提交时写指针、确认时清空不变。
+  **做完的标志**：待确认判断只依赖 `pending_submission_id`；存在 / 空 / 残缺分支有单测；
+    typecheck / test / check:docs 绿；commit 带 `plan B304`。
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。

@@ -991,7 +991,7 @@ export const participations = mysqlTable('participations', {
   status: varchar('status', { length: 16 }).notNull().default('confirmed'),
   /**
    * ⭐ 待确认的 submission（提交时写、确认时清空）。
-   *    ⚠️ 它和 `status='pending'` 一起构成「这一句有没有待确认成绩单」的唯一读口径：
+   *    ⚠️ 它就是「这一句有没有待确认成绩单」的唯一读口径：有值 = 有待确认，空 = 没有。
    *    提交时写入这条、确认（「更新最佳」或「保留最佳」）时清空。读接口不再自己
    *    从 submissions 里挑「最近一条未确认」（那会把旧的未确认提交重新翻出来）。
    */
