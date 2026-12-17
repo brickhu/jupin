@@ -27,14 +27,6 @@
 
 ## 在做
 
-- [ ] **B293** **修改资料页去条款 / footer，改显示加入时间；头像文案按状态切换**（2026-12-18 用户定）
-  · `profile-form` 的条款与 footer 只在加入页（registerMode）显示；修改资料页在原条款位显示一行灰字
-    「加入于YYYY年M月D日 HH:mm」，时间来自 `/api/user/me` 的 `createdAt`（服务端用户行创建时刻，按北京时间）；
-    修改资料页不再为固定 footer 预留 160rpx。
-  · `ui-avatar-picker` 去掉固定「头像」label：无头像显示「添加头像」，已有头像显示「修改头像」；`aria-label` 共用同一句。
-  **做完的标志**：接口类型 / OpenAPI / 服务端响应都带 `createdAt`；加入页仍有条款与 footer，修改资料页显示真实加入时间灰字；
-    头像两种状态文案正确；相关单测、typecheck、build、check:docs 通过；commit 带 `plan B293`。
-
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。
@@ -2692,6 +2684,14 @@
     同时计算背景与边框（50% / 2.5%），outline / ghost 的背景与边框都明确为 `transparent`。
   **做完的标志**：`ui-button` 禁用态样式守门测试覆盖所有 variant 与共用 alpha；小程序 build / typecheck / test 通过；
     commit 带 `plan B292`。
+
+- [x] **B293** **修改资料页去条款 / footer，改显示加入时间；头像文案按状态切换**（2026-12-18 用户定）
+  · `profile-form` 的条款与 footer 只在加入页（registerMode）显示；修改资料页在原条款位显示一行灰字
+    「加入于YYYY年M月D日 HH:mm」，时间来自 `/api/user/me` 的 `createdAt`（服务端用户行创建时刻，按北京时间）；
+    修改资料页不再为固定 footer 预留 160rpx。
+  · `ui-avatar-picker` 去掉固定「头像」label：无头像显示「添加头像」，已有头像显示「修改头像」；`aria-label` 共用同一句。
+  **做完的标志**：接口类型 / OpenAPI / 服务端响应都带 `createdAt`；加入页仍有条款与 footer，修改资料页显示真实加入时间灰字；
+    头像两种状态文案正确；相关单测、typecheck、build、check:docs 通过；commit 带 `plan B293`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
