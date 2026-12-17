@@ -1,11 +1,7 @@
 /**
- * ⭐ jupin skill 的「草稿确认 / 推送」页面服务。
+ * ⭐ jupin skill 的草稿 / 推送操作库。
  *
- * 和句库管理台（tools/admin）分开：这里不登录、不做句库列表；
- * 只读写本机 content/pending 的草稿，并在用户确认后把草稿推送到所选环境。
- *
- *   pnpm -s jupin review --port 0       # skill 每次运行时起一次，退出即停
- *   pnpm -s jupin review --host 0.0.0.0 # 同网段的人免登录打开（无鉴权，谨慎）
+ * 静态预览 + 对话式操作：没有常驻 webserver；这里只放「改草稿 / 重建音频 / 推送到环境」的复用函数。
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { existsSync } from 'node:fs'
@@ -248,7 +244,7 @@ async function adminApiUploadPendingCover(
   return { ok: false, error: json.error ?? 'HTTP ' + res.status + '：' + text.slice(0, 200) }
 }
 
-async function publishPendingToEnv(mode: Mode, rec: PendingRecord): Promise<void> {
+export async function publishPendingToEnv(mode: Mode, rec: PendingRecord): Promise<void> {
   const current = await fetchArticle(mode, rec.id)
   if (current && String(current.text ?? '') !== rec.text) {
     throw new Error('id 冲突：这个环境的 ' + rec.id + ' 已有另一段正文，拒绝覆盖')
@@ -288,11 +284,12 @@ async function publishPendingToEnv(mode: Mode, rec: PendingRecord): Promise<void
   const cover = await adminApiUploadPendingCover(mode, rec)
   if (!cover.ok) throw new Error('上传封面失败：' + (cover.error ?? '未知原因'))
 
-  await upsertArticle(mode, { ...input, publish: true })
+  // ⭐ 推送到远程一律是草稿；上架由编辑人员去 admin 做
+  await upsertArticle(mode, { ...input, publish: false })
   await pendingStore.markPublished(rec.id, mode)
 }
 
-async function rebuildPendingAudio(rec: PendingRecord): Promise<void> {
+export async function rebuildPendingAudio(rec: PendingRecord): Promise<void> {
   const made: Array<{
     voice: string
     accent: 'us' | 'uk'
@@ -338,7 +335,7 @@ async function rebuildPendingAudio(rec: PendingRecord): Promise<void> {
   }))
 }
 
-async function savePendingCover(
+export async function savePendingCover(
   rec: PendingRecord,
   full: Uint8Array,
   thumb: Uint8Array,
@@ -709,32 +706,5 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   return send(res, 404, 'not found')
 }
 
-let finishReview: () => void = () => {}
-const server = createServer((req, res) => {
-  handle(req, res).catch((err) => {
-    console.error('[jupin] ' + (err as Error).message)
-    if (!res.headersSent) fail(res, err, 500)
-    else res.end()
-  })
-})
-finishReview = () => {
-  server.close(() => process.exit(0))
-  setTimeout(() => process.exit(0), 1000).unref()
-}
-server.listen(PORT, HOST, () => {
-  const bound = server.address()
-  const actualPort = bound && typeof bound === 'object' ? bound.port : PORT
-  const urls: string[] = []
-  if (HOST === '0.0.0.0' || HOST === '::') {
-    for (const list of Object.values(networkInterfaces())) {
-      for (const n of list ?? []) if (n.family === 'IPv4' && !n.internal) urls.push('http://' + n.address + ':' + actualPort)
-    }
-    if (urls.length === 0) urls.push('http://127.0.0.1:' + actualPort)
-  } else {
-    urls.push('http://' + (HOST.includes(':') ? '[' + HOST + ']' : HOST) + ':' + actualPort)
-  }
-  console.log('\n⭐ jupin 草稿确认页（免登录）：' + urls.join('  |  '))
-  console.log('   免登录；草稿目录：' + pendingStore.dir)
-  console.log('   编辑 / 推送完成后，在页面点「完成并关闭」或「取消并关闭」，这个临时服务会自己退出。')
-  if (HOST !== '127.0.0.1' && HOST !== 'localhost') console.log('   ⚠️ 已对局域网开放且免鉴权；只应在可信网络里使用（只想本机看可加 --host 127.0.0.1）')
-})
+// 旧的确认页 webserver 已下线；本文件现在只作为「草稿 / 推送」的工具函数库。
+const finishReview = () => {}

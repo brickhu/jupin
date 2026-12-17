@@ -1,7 +1,7 @@
 /**
  * ⭐ jupin skill 的「待发布区」—— 生成完、还没写进任何环境的内容住在这里。
  *
- * 一条候选 = `content/pending/<id>/` 里的 `record.json` + 音频 / 封面文件：
+ * 一条候选 = `.jupin/pending/<id>/` 里的 `record.json` + 音频 / 封面文件：
  *   · 该目录**在本机**，不是任何环境的 articles 表；发布由 admin 显式选择环境后才发生；
  *   · 记录里带齐发布所需的一切（正文 / 译文 / 难度 / 标签 / 词表 / instruction /
  *     两音色音频与 timing / 封面 meta），所以发布不依赖生成进程还在不在；
@@ -75,7 +75,8 @@ export interface PendingRecord {
   publishes: Partial<Record<PendingMode, string>>
 }
 
-export const DEFAULT_PENDING_DIR = resolve(ROOT, 'content', 'pending')
+/** ⚠️ 跟着单次 skill 对话走，放在本地工程的 `.jupin/`；发布完会清理 */
+export const DEFAULT_PENDING_DIR = resolve(ROOT, '.jupin', 'pending')
 
 const ID_RE = new RegExp('^[0-9a-f]{' + ARTICLE_ID_LENGTH + '}$')
 

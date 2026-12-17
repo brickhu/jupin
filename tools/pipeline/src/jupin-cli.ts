@@ -1,26 +1,28 @@
 #!/usr/bin/env node
 /**
- * ⭐ jupin skill 的命令行：把「用户选中的句子」做成结构化草稿，并起一次性的确认页。
+ * ⭐ jupin skill 的命令行：把「用户选中的句子」做成 .jupin 里的结构化草稿 + 静态预览，并在对话内推送。
  *
  *   pnpm -s jupin prepare --input <文本文件> [--out <draft.json>]
  *   pnpm -s jupin build   --draft <draft.json> --pick 1,3
- *   pnpm -s jupin review  --port 0
+ *   pnpm -s jupin preview
+ *   pnpm -s jupin push --ids 1,3 --envs dev,prod
  *
  * 分工：
  *   · prepare —— 只调 LLM（纠错 / 译文 / 难度 / 标签 / 词表），产出句子表；**不调 TTS**；
- *   · build   —— 只有用户确认后才跑：两音色 TTS → 逐词时间戳 → 封面 → 写 content/pending/；
- *   · 发布      —— 不由 CLI / skill 做，用户去 admin 的「待发布」页勾环境发布。
+ *   · build   —— 只有用户确认后才跑：两音色 TTS → 逐词时间戳 → 封面 → 写 .jupin/pending/；
+ *   · preview —— 生成 .jupin/preview.html（纯静态、无 webserver）；
+ *   · push    —— 对话里确认环境后推送，**一律草稿 isActive=false**，上架由编辑人员去 admin。
  *
- * ⚠️ 所有内容只落在本机（content/pending/ 与 content/audio 缓存），
- *    **不写任何环境的 articles 表**；发布是 admin 的事。
+ * ⚠️ 生成物只在 .jupin/ 与本机 content/audio 缓存；推送才写环境，且不自动上架。
  */
 
-import { mkdir, readFile, writeFile, copyFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rm, writeFile, copyFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 
 import { DEFAULT_LANG, articleIdOf, profileOf, voiceOf } from '@jushuo/shared'
 
-import { loadEnv, ROOT } from '../../env.mjs'
+import { MODES, loadEnv, ROOT, envFileOf, parseEnvFile } from '../../env.mjs'
+import { writePreview } from '../../jupin/preview'
 import { gradeArticles } from './lib/article-meta'
 import { produceStandardAudio } from './lib/audio-assets'
 import { generateCoverArt } from './lib/cover-art'
@@ -46,6 +48,47 @@ function flagValue(name: string): string {
   return i >= 0 ? String(argv[i + 1] ?? '') : ''
 }
 
+/** ⭐ 拆句后统一查 local / dev / prod：远程已有的句子标出来，build 不再重复生成。 */
+async function annotateRemoteExistence(candidates: DraftCandidate[]): Promise<string[]> {
+  const ids = new Set(candidates.map((c) => c.id))
+  const found = new Map<string, string[]>()
+  const warnings: string[] = []
+  const common = parseEnvFile(resolve(ROOT, '.env'))
+  await Promise.all(
+    MODES.map(async (mode) => {
+      const env = parseEnvFile(envFileOf(mode))
+      const base = (env.ADMIN_API_URL || common.ADMIN_API_URL || (mode === 'local' ? 'http://127.0.0.1:8899' : '')).replace(/\/+$/, '')
+      const token = env.ADMIN_TOKEN || common.ADMIN_TOKEN
+      if (!base || !token) {
+        warnings.push(mode + ' 没配 ADMIN_API_URL / ADMIN_TOKEN，跳过查重')
+        return
+      }
+      try {
+        const res = await fetch(base + '/api/admin/articles?ids=' + encodeURIComponent([...ids].join(',')), {
+          headers: { Authorization: 'Bearer ' + token },
+          signal: AbortSignal.timeout(8000),
+        })
+        const j = (await res.json().catch(() => ({}))) as { ok?: boolean; data?: { items?: Array<{ id?: string }> }; error?: string }
+        if (!res.ok || !j.ok) {
+          warnings.push(mode + ' 查询失败：' + (j.error || 'HTTP ' + res.status))
+          return
+        }
+        for (const it of j.data?.items ?? []) {
+          if (!it.id || !ids.has(it.id)) continue
+          found.set(it.id, [...(found.get(it.id) ?? []), mode])
+        }
+      } catch (err) {
+        warnings.push(mode + ' 查询失败：' + (err as Error).message)
+      }
+    }),
+  )
+  for (const c of candidates) {
+    const hits = found.get(c.id)
+    if (hits && hits.length) c.existsIn = hits
+  }
+  return warnings
+}
+
 function usage(): never {
   console.error(
     [
@@ -54,8 +97,10 @@ function usage(): never {
       '    —— 纠错 / 译文 / 难度 / 标签 / 词表；只出候选表，不调 TTS、不写入任何环境',
       '  pnpm -s jupin build --draft <draft.json> --pick 1,3',
       '    —— 对用户选中的编号生成两音色标准音 + 时间戳 + 封面，存为本机 jupin 草稿',
-      '  pnpm -s jupin review --port 0',
-      '    —— 起一次性的草稿确认页（免登录；页面点完成 / 取消即停）',
+      '  pnpm -s jupin preview',
+      '    —— 从 .jupin 的草稿 JSON 生成静态预览页 .jupin/preview.html',
+      '  pnpm -s jupin push --ids 1,3 --envs dev,prod',
+      '    —— 推到所选环境（**一律草稿**）；全成功就清理本批临时文件',
       '',
       '用户选择写 1,3,5 或 1-3；全选用 all。',
     ].join('\n'),
@@ -76,8 +121,12 @@ async function main(): Promise<void> {
     await build()
     return
   }
-  if (command === 'review') {
-    await import('../../jupin/server')
+  if (command === 'preview') {
+    await preview()
+    return
+  }
+  if (command === 'push') {
+    await push()
     return
   }
   usage()
@@ -94,11 +143,13 @@ async function main(): Promise<void> {
 
     const pendingIds = new Set((await store.list()).map((r) => r.id))
     const candidates = prepareCandidates(list, pendingIds)
+    const warnings = await annotateRemoteExistence(candidates)
+    for (const w of warnings) console.error('⚠️ ' + w)
     const draft: JupinDraft = { version: 1, createdAt: new Date().toISOString(), candidates }
 
     const outPath = flagValue('out')
       ? resolve(process.cwd(), flagValue('out'))
-      : resolve(ROOT, 'content', 'jupin-drafts', 'draft-' + Date.now() + '.json')
+      : resolve(ROOT, '.jupin', 'draft.json')
     await mkdir(dirname(outPath), { recursive: true })
     await writeFile(outPath, JSON.stringify(draft, null, 2) + '\n', 'utf8')
 
@@ -148,9 +199,12 @@ async function main(): Promise<void> {
       }
     }
 
-    console.log('\n待发布：新增 ' + built + ' · 已存在跳过 ' + skipped + ' · 失败 ' + failed)
-    if (built + skipped > 0) {
-      console.log('→ 下一步：pnpm -s jupin review --port 0（把打印出来的 URL 给用户；免登录编辑并确认推送）')
+    console.log('\n草稿：新增 ' + built + ' · 已存在跳过 ' + skipped + ' · 失败 ' + failed)
+    if (built > 0) {
+      const list = await store.list()
+      const previewPath = await writePreview(list)
+      console.log('PREVIEW=' + previewPath)
+      console.log('→ 把 .jupin/preview.html 给用户看；要改哪条在对话里说，要推送就等用户说「推送」后弹环境选择。')
     }
     if (failed > 0) process.exitCode = 1
 
@@ -172,6 +226,10 @@ async function main(): Promise<void> {
       if (problems.length > 0) throw new Error(problems.join('；'))
 
       const id = articleIdOf(text)
+      if (c.existsIn && c.existsIn.length) {
+        console.log('⏭ #' + c.index + ' 远程已存在（' + c.existsIn.join(' / ') + '），跳过生成：' + id)
+        return 'skipped'
+      }
       const existing = await store.get(id)
       if (existing) {
         console.log('⏭ #' + c.index + ' 已在待发布，跳过：' + id + '  ' + text.slice(0, 60))
@@ -243,6 +301,73 @@ async function main(): Promise<void> {
       return 'built'
     }
   }
+  async function preview(): Promise<void> {
+    const list = await store.list()
+    const out = await writePreview(list)
+    console.log('PREVIEW=' + out)
+    console.log('共 ' + list.length + ' 条草稿：')
+    list.forEach((r, i) => console.log('  #' + (i + 1) + '  ' + r.id + '  ' + r.text.slice(0, 70)))
+  }
+
+  /**
+   * ⭐ 全成功才清理；某条只要有一个环境失败就保留（可重试）。
+   * 推送后的环境条目**一律是草稿**（见 publishPendingToEnv）。
+   */
+  async function push(): Promise<void> {
+    const list = await store.list()
+    if (list.length === 0) throw new Error('没有待推送的草稿')
+    const rawPick = flagValue('ids') || flagValue('pick')
+    if (!rawPick) throw new Error('缺少 --ids（按 .jupin/preview.html 的 # 编号，如 1,3 或 all）')
+    const picks = parsePick(rawPick, list.length)
+    const rawEnvs = flagValue('envs') || flagValue('env')
+    const envs = [...new Set(rawEnvs.split(/[,，、\s]+/).filter(Boolean))]
+    const badEnvs = envs.filter((e) => !(MODES as readonly string[]).includes(e))
+    if (badEnvs.length) throw new Error('未知环境：' + badEnvs.join(' / ') + '（可用：' + MODES.join(' / ') + '）')
+    if (envs.length === 0) throw new Error('缺少 --envs（例如 dev 或 local,dev）')
+
+    const { publishPendingToEnv } = await import('../../jupin/ops')
+    const results: Array<{ index: number; id: string; mode: string; ok: boolean; error?: string }> = []
+    for (const n of picks) {
+      const rec = list[n - 1]!
+      for (const mode of envs) {
+        try {
+          await publishPendingToEnv(mode as (typeof MODES)[number], rec)
+          results.push({ index: n, id: rec.id, mode, ok: true })
+          console.log('✓ #' + n + ' → ' + mode + '（草稿）')
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err)
+          results.push({ index: n, id: rec.id, mode, ok: false, error: message })
+          console.log('✗ #' + n + ' → ' + mode + '：' + message)
+        }
+      }
+    }
+
+    const okCount = results.filter((r) => r.ok).length
+    const bad = results.filter((r) => !r.ok)
+    console.log('\n推送结果：成功 ' + okCount + ' · 失败 ' + bad.length)
+    for (const b of bad) console.log('  ✗ #' + b.index + ' ' + b.id + ' → ' + b.mode + '：' + b.error)
+
+    // 只有「该条选的所有环境都成功」才清理；失败项留着重试
+    const failedIds = new Set(bad.map((b) => b.id))
+    for (const n of picks) {
+      const id = list[n - 1]!.id
+      if (failedIds.has(id)) continue
+      await store.remove(id)
+      await rm(resolve(ROOT, 'content', 'audio', id + '.mp3'), { force: true }).catch(() => {})
+      await rm(resolve(ROOT, 'content', 'audio', id + '.uk.mp3'), { force: true }).catch(() => {})
+    }
+    const remaining = await store.list()
+    if (remaining.length) {
+      const out = await writePreview(remaining)
+      console.log('PREVIEW=' + out + '（还有 ' + remaining.length + ' 条草稿未清）')
+    } else {
+      await rm(resolve(ROOT, '.jupin'), { recursive: true, force: true })
+      console.log('🧹 .jupin 临时文件已清理（draft / preview / 草稿资产）')
+    }
+    console.log('远程是草稿状态 isActive=false —— 请到 admin 的句库里发布上架。')
+    if (bad.length) process.exitCode = 1
+  }
+
 }
 
 main().catch((err) => {

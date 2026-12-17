@@ -24,6 +24,8 @@ export interface DraftCandidate extends Omit<ArticleCandidate, 'text'> {
   emphasis: string[]
   /** 该 id 已在 content/pending 里（仅展示用，build 会跳过重复） */
   alreadyPending?: boolean
+  /** 拆句后查远程：哪些环境已经有这条（有就不再生成） */
+  existsIn?: string[]
 }
 
 export interface JupinDraft {
@@ -106,11 +108,11 @@ export function candidateTable(candidates: DraftCandidate[]): string {
     '|---|---|---|---|---|---|',
   ]
   for (const c of candidates) {
-    const note = c.rejected
-      ? '不收：' + (c.rejectReason || '不符合标准')
-      : c.alreadyPending
-        ? '已在待发布'
-        : ''
+    const notes: string[] = []
+    if (c.rejected) notes.push('不收：' + (c.rejectReason || '不符合标准'))
+    if (c.alreadyPending) notes.push('已在待发布')
+    if (c.existsIn && c.existsIn.length) notes.push('远程已存在：' + c.existsIn.join(' / '))
+    const note = notes.join('；')
     lines.push(
       '| ' +
         [

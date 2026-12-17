@@ -106,6 +106,9 @@ apps/miniprogram/src/subpackages/kws/*.int8.bin
 #    ⇒ 它进 git 的唯一效果是**每次部署都把代码包撑大** ✗（实测上传要 6 分钟）
 content/
 
+# skill 单次对话的临时草稿 / 静态预览（发布完就清理）——不是内容真相
+.jupin/
+
 # ⚠️ 部署脚本生成的"干净构建目录"（`git archive HEAD` 解出来的 ✓ 每次重建 ✓）
 .deploy-stage/
 

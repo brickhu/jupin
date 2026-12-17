@@ -1,0 +1,124 @@
+/**
+ * ⭐ 单次对话的「草稿静态预览页」—— 只读，无 JS、无服务端。
+ *
+ * 由 `.jupin/pending/**` 的 JSON + 本地文件生成一份 `.jupin/preview.html`。
+ * 用户看这一页；要改哪条、推哪些环境，都在 DSH 对话里说，skill 改 JSON 后重出这一页。
+ */
+
+import { mkdir, writeFile } from 'node:fs/promises'
+import { dirname, resolve } from 'node:path'
+
+import { ROOT } from '../env.mjs'
+import type { PendingRecord } from '../pipeline/src/lib/pending-store'
+
+export const PREVIEW_PATH = resolve(ROOT, '.jupin', 'preview.html')
+
+function esc(v: unknown): string {
+  return String(v ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+function renderWords(rec: PendingRecord): string {
+  if (!rec.words.length) return '<p class="muted">（还没有词表）</p>'
+  const rows = rec.words
+    .map((w, i) => {
+      const link = rec.links[i] ? `<div class="link">‿ ${esc(rec.links[i])}</div>` : ''
+      return (
+        `<tr><td>${i + 1}</td><td><b>${esc(w.text)}</b><div class="mono">${esc(w.ipa)}</div></td>` +
+        `<td>${esc(w.stress === 1 ? '重读' : w.stress === -1 ? '弱读' : '普通')}</td>` +
+        `<td>${esc(w.syllables.join(' · '))}</td><td>${esc(w.meaning)}</td><td>${esc(w.tip)}</td></tr>${link}`
+      )
+    })
+    .join('')
+  return `<table class="words"><thead><tr><th>#</th><th>词 / 音标</th><th>句重音</th><th>音节</th><th>句中义</th><th>发音技巧</th></tr></thead><tbody>${rows}</tbody></table>`
+}
+
+function renderDraft(rec: PendingRecord, index: number): string {
+  const cover = `pending/${esc(rec.id)}/cover.thumb.jpg`
+  const audios = rec.audios
+    .map(
+      (a) =>
+        `<div class="audio"><span>${esc(a.voice)}</span><audio controls preload="none" src="pending/${esc(rec.id)}/${esc(a.file)}"></audio></div>`,
+    )
+    .join('')
+  const pushed = Object.entries(rec.publishes || {})
+    .map(([mode, at]) => `${esc(mode)} @ ${esc(at)}`)
+    .join(' · ')
+  const tips = (rec.tips || [])
+    .map((t) => `<li><span class="tag">${esc(t.kind === 'reading' ? '朗读' : '语法')}</span>${esc(t.text)}</li>`)
+    .join('')
+  return `
+  <article class="draft" id="${esc(rec.id)}">
+    <div class="top"><span class="num">#${index}</span><code>${esc(rec.id)}</code>${pushed ? `<span class="badge">已推送：${pushed}</span>` : ''}</div>
+    <div class="grid">
+      <img class="cover" src="${cover}" alt="封面" />
+      <div>
+        <h2>${esc(rec.text)}</h2>
+        <p class="zh">${esc(rec.translation)}</p>
+        <p><span class="badge">${esc(rec.difficulty ?? '未定')}</span> ${esc((rec.tags || []).join(' / '))}</p>
+        <p><b>挑战宣言</b> ${esc(rec.challenge)}</p>
+        <p><b>念法</b> <span class="mono">${esc(rec.instruction || '（中性）')}</span></p>
+        <ul>${tips}</ul>
+        ${audios}
+      </div>
+    </div>
+    <details><summary>词表（${rec.words.length} 词）</summary>${renderWords(rec)}</details>
+  </article>`
+}
+
+export function renderPreview(records: PendingRecord[], title = 'jupin · 待确认草稿'): string {
+  const body = records.length
+    ? records.map((r, i) => renderDraft(r, i + 1)).join('\n')
+    : '<p class="empty">没有待确认的草稿。</p>'
+  return `<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>${esc(title)}</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: #0e1016; color: #e7e9ef; font: 15px/1.65 system-ui, -apple-system, "PingFang SC", sans-serif; }
+  header { max-width: 1040px; margin: 0 auto 18px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  header p { color: #8b93a7; margin: 4px 0; }
+  main { max-width: 1040px; margin: 0 auto; }
+  .draft { background: #161a22; border: 1px solid #262c38; border-radius: 14px; padding: 18px 20px; margin: 0 0 18px; }
+  .top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: #8b93a7; font-size: 12px; margin-bottom: 10px; }
+  .num { background: #2a1c3d; color: #c7c9ff; border-radius: 999px; padding: 1px 9px; font-weight: 600; }
+  .badge { border: 1px solid #3b2c58; background: #21182e; color: #c7c9ff; border-radius: 999px; padding: 1px 8px; font-size: 12px; margin-right: 4px; }
+  .grid { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+  .cover { width: 240px; height: 135px; object-fit: cover; border-radius: 8px; background: #111; flex: none; }
+  .grid > div { min-width: 260px; flex: 1; }
+  h2 { font-size: 21px; margin: 0 0 4px; line-height: 1.4; }
+  .zh { color: #aeb5c4; margin: 0 0 8px; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #9eb0c8; }
+  .audio { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 12px; color: #8b93a7; }
+  audio { height: 30px; }
+  ul { margin: 6px 0; padding-left: 18px; }
+  .tag { color: #8b93a7; margin-right: 6px; font-size: 12px; }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; color: #8b93a7; }
+  table.words { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
+  .words th, .words td { border-bottom: 1px solid #262c38; text-align: left; padding: 6px 8px; vertical-align: top; }
+  .link { color: #c7c9ff; padding: 2px 8px 6px 24px; font-size: 12px; }
+  .empty { color: #8b93a7; text-align: center; padding: 48px 0; }
+  footer { max-width: 1040px; margin: 24px auto 0; color: #8b93a7; font-size: 12px; }
+</style></head>
+<body>
+<header>
+  <h1>jupin · 待确认草稿</h1>
+  <p>静态预览（不看服务、免登录）。要改字段 / 推送环境，请在对话里告诉 jupin；比如「把第 2 条译文改成…」「推送 1、3 到 dev」。</p>
+  <p>推送成功后远程是<strong>草稿</strong>，编辑人员去 admin 的句库里发布上架。本次推送完成会清理 .jupin 临时文件。</p>
+</header>
+<main>${body}</main>
+<footer>生成时间：${esc(new Date().toISOString())} · 共 ${records.length} 条草稿</footer>
+</body></html>`
+}
+
+export async function writePreview(records: PendingRecord[], outPath: string = PREVIEW_PATH): Promise<string> {
+  await mkdir(dirname(outPath), { recursive: true })
+  await writeFile(outPath, renderPreview(records), 'utf8')
+  return outPath
+}

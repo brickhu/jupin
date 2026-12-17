@@ -5,5 +5,5 @@
     "types": ["node"],
     "paths": { "@jushuo/shared": ["../../packages/shared/src/index.ts"] }
   },
-  "include": ["server.ts"]
+  "include": ["ops.ts"]
 }

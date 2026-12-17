@@ -27,6 +27,11 @@
 
 ## 在做
 
+- [ ] **B276** **jupin 改为 .jupin JSON + 静态预览 + 对话内推送（最终口径）**（2026-12-17 用户）
+  · skill 的单次状态只落本地工程 `.jupin/`：`draft.json`、`pending/<id>/record.json` + 资产、`preview.html`。预览是统一模板的纯静态 HTML，无 webserver、无登录页、不属于 admin。
+  · prepare 拆句后统一查 local / dev / prod；远程已有同 id 的候选标出并跳过生成。build 之后写出 preview。
+  · 所有编辑 / 选择 / 推送都在对话里完成；用户说「推送」先弹 local/dev/prod 多选，再 `jupin push --ids --envs`。推送一律 `isActive=false` 草稿，编辑人员去 admin 上架；全成功后及时清理本批 `.jupin` 临时文件。
+  **做完的标志**：`.jupin` 流程可用；静态预览生成；查重、草稿推送、清理 smoke；typecheck、docs 过。
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
