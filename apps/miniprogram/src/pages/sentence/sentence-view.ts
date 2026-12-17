@@ -9,7 +9,6 @@
  */
 import { knownTagsOf } from '@jushuo/shared'
 import type { ArticleDetail } from '@jushuo/shared'
-import { translationWithAuthor } from '../../lib/article-text'
 
 /** 还没拉到的数字怎么显示：`—` 是「未知」，绝不用 0 代替（0 是"确实没有"这个答案） */
 export const UNKNOWN_TEXT = '—'
@@ -31,6 +30,8 @@ export interface SentenceView {
   fg: string
   text: string
   translation: string
+  /** 作者署名；'' = 没有（译文尾部独立的 inline-block，不拼进译文） */
+  author: string
   /** CEFR 档位（A1…C2）；'' = 内容里没有（老正文），不补默认值 */
   difficultyLabel: string
   tags: string[]
@@ -93,8 +94,9 @@ export function buildSentenceView(
     bg: 'var(--colors-page)',
     fg: 'var(--colors-page-on, #131311)',
     text: String(detail.text ?? '').trim(),
-    /** ⭐ 译文尾部带作者署名（有 author 才拼 ` — name`，没有就原样） */
-    translation: translationWithAuthor(detail.translation, detail.author),
+    translation: String(detail.translation ?? '').trim(),
+    /** ⭐ 译文尾部的作者署名（独立 inline-block 展示；没有就不显示） */
+    author: String(detail.author ?? '').trim(),
     difficultyLabel,
     /** ⭐ 只显示 12 个共鸣标签；老标签留在数据里，但不进前端 */
     tags: knownTagsOf(detail.tags),

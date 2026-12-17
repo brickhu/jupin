@@ -97,13 +97,14 @@
           </view>
 
           <!--
-            ⭐ 译文（有 author 时尾部已拼「 — name」）；idle 的 max-height 按实际行数算（不写死 400rpx，
-               否则长译文 + 署名会被裁）。收起动画仍走 max-height，由 inline style 把它切到 0。
+            ⭐ 译文尾部是独立的 inline-block 署名「— name」：一行放得下同行，放不下整块折到下一行。
+               idle 的 max-height 按实际行数算（不写死 400rpx，否则长译文 + 署名会被裁）；
+               收起动画仍走 max-height，由 inline style 把它切到 0。
           -->
           <view wx:if="{{item.translation}}"
                 class="overflow-hidden transition-[opacity,max-height,margin] duration-[280ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{phase === 'idle' ? 'mt-[40rpx] opacity-[0.66]' : 'mt-0 opacity-0 pointer-events-none'}}"
                 style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx;max-height:{{phase === 'idle' ? item.translationMaxRpx : 0}}rpx">
-            <text class="text-sm leading-[1.7]">{{item.translation}}</text>
+            <text class="text-sm leading-[1.6]">{{item.translation}}</text><text wx:if="{{item.author}}" class="inline-block ml-[0.35em] text-sm leading-[1.6]">— {{item.author}}</text>
           </view>
           <!-- ⭐ IPA 占用译文的位置（整句音标）：checking 时渐隐并收掉高度 -->
           <text wx:if="{{activeIpa}}"

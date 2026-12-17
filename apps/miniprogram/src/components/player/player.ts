@@ -55,7 +55,6 @@ import { wordVariantOf } from '../../lib/word-colors'
 import { confirmRevealTimeline } from '../../lib/confirm-reveal'
 import { voiceFeedbackSrcOf } from '../../lib/voice-feedback'
 import { translationBoxMaxRpx } from '../../lib/article-font'
-import { translationWithAuthor } from '../../lib/article-text'
 
 import { navPadTop } from '../../lib/nav'
 import { stopVoice, webAudioStatus } from '../../lib/audio/webaudio'
@@ -102,6 +101,8 @@ interface Slide {
   /** 我收藏过这一句吗 */
   fav: boolean
   translation: string
+  /** 作者署名（空串 = 没有）—— 译文尾部独立的 inline-block，一行放不下会折到下一行 */
+  author: string
   /** idle 态译文容器的 max-height（rpx）—— 按实际折行算，不能写死 400rpx 把署名裁掉 */
   translationMaxRpx: number
   bg: string
@@ -170,6 +171,7 @@ function blankSlide(): Slide {
     bodyTopRpx: 0,
     fav: false,
     translation: '',
+    author: '',
     translationMaxRpx: 0,
     bg: '#ffffff',
     fg: '#131311',
@@ -1394,7 +1396,8 @@ Component({
         insetRpx: Math.round(Math.max(0, info.fontRpx) * 0.15),
         bodyTopRpx: Math.round(Math.max(0, info.fontRpx) * 0.8),
         fav: info.fav,
-        translation: translationWithAuthor(info.translation, info.author),
+        translation: info.translation,
+        author: info.author,
         translationMaxRpx: translationBoxMaxRpx(info.translation, info.author, info.fontRpx),
         bg: info.theme.bg,
         fg: info.theme.fg,

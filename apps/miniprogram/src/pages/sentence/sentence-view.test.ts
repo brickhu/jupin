@@ -59,11 +59,11 @@ describe('句子详情页 · 视图模型', () => {
     expect(known.favoritesText).toBe('0')
   })
 
-  it('⭐ 译文尾部带作者署名：有 author 才拼 ` — name`，没有就原样', () => {
-    expect(buildSentenceView(detailOf({ author: 'Rumi' }), stats(null, null)).translation)
-      .toBe('敏捷的棕色狐狸跃过懒狗。 — Rumi')
-    expect(buildSentenceView(detailOf({ author: null }), stats(null, null)).translation)
-      .toBe('敏捷的棕色狐狸跃过懒狗。')
+  it('⭐ 作者署名是独立字段（不拼进译文）：有 author 照搬，没有给空串', () => {
+    const withAuthor = buildSentenceView(detailOf({ author: 'Rumi' }), stats(null, null))
+    expect(withAuthor.translation).toBe('敏捷的棕色狐狸跃过懒狗。')
+    expect(withAuthor.author).toBe('Rumi')
+    expect(buildSentenceView(detailOf({ author: null }), stats(null, null)).author).toBe('')
   })
 
   it('⭐⭐ challenge / tips 为空 ⇒ 空串 / 空数组（整块不显示），不补默认文案', () => {

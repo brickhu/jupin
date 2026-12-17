@@ -63,8 +63,11 @@ describe('player 视图分拆', () => {
     expect(PLAYER).toContain('wx:if="{{checkScoreText && item.articleId === checkArticleId}}"')
   })
 
-  it('⭐ 译文尾部带作者署名；idle max-height 按行数算（不再写死 400rpx 把署名裁掉）', () => {
-    expect(PLAYER_TS).toContain('translationWithAuthor(info.translation, info.author)')
+  it('⭐ 作者署名是译文尾部独立的 inline-block（不拼进译文字符串）；译文行高 1.6，idle max-height 按行数算', () => {
+    expect(PLAYER).toContain('wx:if="{{item.author}}"')
+    expect(PLAYER).toContain('inline-block ml-[0.35em]')
+    expect(PLAYER).toContain('leading-[1.6]')
+    expect(PLAYER_TS).toContain('author: info.author')
     expect(PLAYER).toContain('item.translationMaxRpx')
     expect(PLAYER).not.toContain('max-h-[400rpx]')
   })

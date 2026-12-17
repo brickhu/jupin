@@ -30,7 +30,9 @@
     <!-- -- 给改代码的人 -- 主题色卡片：正文 + 译文（颜色取句子自己的主题，与首页那一屏一致） -->
     <view class="rounded-2.5 px-[40rpx] py-[40rpx] box-border" style="background:{{bg}};color:{{fg}}">
       <text class="block text-[40rpx] leading-[1.55] font-medium">{{text}}</text>
-      <text class="block mt-md text-[26rpx] leading-[1.6] opacity-70" wx:if="{{translation}}">{{translation}}</text>
+      <view class="mt-md opacity-70" wx:if="{{translation}}">
+        <text class="text-[26rpx] leading-[1.6]">{{translation}}</text><text wx:if="{{author}}" class="inline-block ml-[0.35em] text-[26rpx] leading-[1.6]">— {{author}}</text>
+      </view>
     </view>
 
     <!-- -- 给改代码的人 -- 难度 / 标签：缺失的整枚不画，不补默认档位（老正文没有难度是正常事） -->

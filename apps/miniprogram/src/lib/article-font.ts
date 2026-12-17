@@ -1,26 +1,25 @@
 /**
  * 句子屏（首页 `<player>`）的**字号 × 高度预算** —— 纯函数，可单测。
  *
- * 词块区的字号不再只看正文长度：整屏除词块之外还要放译文（可能带 ` — author`）、
- * 底部动作行（头像人数 + 收藏 / 分享 / 详情），以及按钮容器上方的留白（`pb-[260rpx]`）。
+ * 词块区的字号不再只看正文长度：整屏除词块之外还要放译文、译文尾部的作者署名
+ * （独立 `inline-block`：同一行放不下就整体折到下一行）、底部动作行
+ * （头像人数 + 收藏 / 分享 / 详情），以及按钮容器上方的留白（`pb-[260rpx]`）。
  * 字号太大或译文太长时，译文 / 署名会被挤进按钮容器甚至被屏幕裁掉 ——
  * 所以这里把词块区的目标高度先减掉其它部分，再用原来的平方根估算法算字号。
  *
  * 布局常量与 `components/player/player.wxml` 对齐：
  *   · 内容左右 padding 56rpx、底部 padding 260rpx；
- *   · 译文 text-sm（28rpx）行高 1.7 → 47.6rpx；上距 40rpx；缩进取字号最大时的 10rpx（64×0.15）算宽；
+ *   · 译文 text-sm（28rpx）行高 1.6 → 44.8rpx；上距 40rpx；缩进取字号最大时的 10rpx（64×0.15）算宽；
+ *   · 署名 `— name` 是 inline-block，与译文之间 `ml-[0.35em]`；
  *   · 底部动作行 = 上距 24rpx + 高 64rpx（size sm = spacing-xl）。
  * 这些值大了就少给词块一点高度（安全），不要反过来让译文被裁。
  */
-import { translationWithAuthor } from './article-text'
-
-/** 内容区内宽（750rpx 屏宽 − 左右各 56rpx） */
 const CONTENT_WIDTH_RPX = 750 - 56 * 2
 /** 译文左右缩进取字号 64rpx 时的值（round(64 × 0.15) = 10rpx） */
 const TRANSLATION_INSET_MAX_RPX = 10
-/** `<text class="text-sm leading-[1.7]">`：28rpx × 1.7 */
+/** `<text class="text-sm leading-[1.6]">`：28rpx × 1.6 */
 const TRANSLATION_FONT_RPX = 28
-const TRANSLATION_LINE_RPX = TRANSLATION_FONT_RPX * 1.7
+const TRANSLATION_LINE_RPX = TRANSLATION_FONT_RPX * 1.6
 /** 译文区上方的 `mt-[40rpx]` */
 const TRANSLATION_GAP_RPX = 40
 /** 内容容器的 `pb-[260rpx]`（按钮容器占位 + 上方留白） */
@@ -34,6 +33,8 @@ const WORD_TARGET_RATIO = 0.38
 /** 旧字号估算用的平均字宽（em）与行高系数 */
 const WORD_CHAR_EM = 0.5
 const WORD_LINE_FACTOR = 1.35
+/** 署名 inline-block 与译文之间的 `ml-[0.35em]`（按 em 折成行宽单位） */
+const AUTHOR_GAP_EM = 0.35
 
 const FONT_MIN_RPX = 40
 const FONT_MAX_RPX = 64
@@ -46,10 +47,21 @@ function charEm(ch: string): number {
   return 0.6
 }
 
-/** 按「字符占位宽 / 行宽」贪心折行，返回估算的行数（空串 = 0 行） */
-export function visualLineCount(text: string, widthRpx: number, fontRpx: number): number {
-  if (!text) return 0
-  const maxUnits = Math.max(1, widthRpx / Math.max(1, fontRpx))
+function unitsOf(text: string): number {
+  let units = 0
+  for (const ch of text) units += charEm(ch)
+  return units
+}
+
+interface WrapInfo {
+  lines: number
+  /** 最后一行已用的宽度（em 单位）—— 判断署名 inline-block 能不能跟它同行 */
+  lastUnits: number
+}
+
+/** 按「字符占位宽 / 行宽」贪心折行；空串 = 0 行 */
+function wrapInfo(text: string, maxUnits: number): WrapInfo {
+  if (!text) return { lines: 0, lastUnits: 0 }
   let lines = 1
   let used = 0
   for (const ch of text) {
@@ -66,17 +78,39 @@ export function visualLineCount(text: string, widthRpx: number, fontRpx: number)
       used += em
     }
   }
-  return lines
+  return { lines, lastUnits: used }
 }
 
-/** 译文（含署名）按字号 f 折行时估算的行数 */
+/** 一段文本按字号折行后的行数（空串 = 0 行） */
+export function visualLineCount(text: string, widthRpx: number, fontRpx: number): number {
+  return wrapInfo(text, Math.max(1, widthRpx / Math.max(1, fontRpx))).lines
+}
+
+/**
+ * 译文 + 尾部作者的估算行数。
+ *
+ * ⭐ 作者是独立 inline-block（`— name` + 左侧 `ml-[0.35em]`）：
+ *   · 译文最后一行还剩得下整块署名 ⇒ 与译文同行，行数不增加；
+ *   · 放不下 ⇒ 整块折到下一行（不是把破折号 / 名字拆开）；名字比整行还长时，块内再折行。
+ */
 export function translationLineCount(
   translation: string | null | undefined,
   author: string | null | undefined,
   widthRpx: number = CONTENT_WIDTH_RPX - TRANSLATION_INSET_MAX_RPX * 2,
   fontRpx: number = TRANSLATION_FONT_RPX,
 ): number {
-  return visualLineCount(translationWithAuthor(translation, author), widthRpx, fontRpx)
+  const text = String(translation ?? '').trim()
+  if (!text) return 0
+  const maxUnits = Math.max(1, widthRpx / Math.max(1, fontRpx))
+  const wrapped = wrapInfo(text, maxUnits)
+  const name = String(author ?? '').trim()
+  if (!name) return wrapped.lines
+
+  const blockUnits = unitsOf('— ' + name)
+  if (blockUnits <= maxUnits && wrapped.lastUnits + AUTHOR_GAP_EM + blockUnits <= maxUnits + 1e-6) {
+    return wrapped.lines
+  }
+  return wrapped.lines + Math.max(1, Math.ceil(blockUnits / maxUnits))
 }
 
 /**
@@ -90,10 +124,10 @@ export function translationBoxMaxRpx(
   author: string | null | undefined,
   fontRpx: number,
 ): number {
-  const text = translationWithAuthor(translation, author)
+  const text = String(translation ?? '').trim()
   if (!text) return 0
   const inset = Math.round(Math.max(0, fontRpx) * 0.15)
-  const lines = visualLineCount(text, CONTENT_WIDTH_RPX - inset * 2, TRANSLATION_FONT_RPX)
+  const lines = translationLineCount(translation, author, CONTENT_WIDTH_RPX - inset * 2)
   return Math.ceil((lines + 1) * TRANSLATION_LINE_RPX)
 }
 
@@ -128,8 +162,8 @@ export function articleFontRpx(input: ArticleFontInput): number {
   const textWidthRpx = Math.max(120, W - 70) * rpxPerPx
   const len = Math.max(8, String(input.text ?? '').length)
 
-  const translation = translationWithAuthor(input.translation, input.author)
-  const translationLines = translation ? translationLineCount(input.translation, input.author) + 1 : 0
+  const hasTranslation = String(input.translation ?? '').trim() !== ''
+  const translationLines = hasTranslation ? translationLineCount(input.translation, input.author) + 1 : 0
   const translationBlockRpx =
     translationLines > 0 ? TRANSLATION_GAP_RPX + translationLines * TRANSLATION_LINE_RPX : 0
 

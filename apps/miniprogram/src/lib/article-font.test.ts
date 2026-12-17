@@ -58,10 +58,14 @@ describe('译文折行估算', () => {
     expect(translationLineCount('中'.repeat(23), null)).toBe(2)
   })
 
-  it('⭐ 署名算进折行：同一段译文加 author 后行数不会更少', () => {
-    const translation = '中'.repeat(20)
-    expect(translationLineCount(translation, 'Rumi')).toBeGreaterThanOrEqual(translationLineCount(translation, null))
-    expect(translationLineCount(translation, 'Rumi')).toBe(2)
+  it('⭐⭐ 署名是独立的 inline-block：一行放得下同行，放不下整块折到下一行', () => {
+    /** 15 个全角 +「 — Rumi」（3.3em + 0.35em 间距）仍在 22.07em 的行宽内 ⇒ 同行 */
+    expect(translationLineCount('中'.repeat(15), 'Rumi')).toBe(1)
+    /** 20 个全角只剩 2em，放不下整块署名 ⇒ 署名折到第 2 行（不是把破折号 / 名字拆开） */
+    expect(translationLineCount('中'.repeat(20), 'Rumi')).toBe(2)
+    expect(translationLineCount('中'.repeat(20), null)).toBe(1)
+    /** 署名本身比整行还长 ⇒ 折到下一行后块内再折行 */
+    expect(translationLineCount('中'.repeat(15), 'A'.repeat(40))).toBe(3)
   })
 
   it('⭐⭐ 译文容器的 max-height 随行数增长：有 author 时比无 author 更大，且不会写死 400', () => {
@@ -70,6 +74,10 @@ describe('译文折行估算', () => {
     const withAuthor = translationBoxMaxRpx(t, 'Rumi', 52)
     expect(withAuthor).toBeGreaterThan(noAuthor)
     expect(translationBoxMaxRpx('长'.repeat(200), 'Rumi', 46)).toBeGreaterThan(400)
+  })
+
+  it('⭐ 译文行高按 1.6（28rpx × 1.6 = 44.8rpx）算：一行文案 + 1 行余量 = 90rpx', () => {
+    expect(translationBoxMaxRpx('中'.repeat(15), null, 52)).toBe(90)
   })
 
   it('没有译文 ⇒ max-height 0', () => {
