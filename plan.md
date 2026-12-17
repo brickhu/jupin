@@ -27,17 +27,6 @@
 
 ## 在做
 
-- [ ] **B280** **标点类容器：不铺背景 + 50% 透明（分享卡 / sentence 两处）**（2026-12-17 用户）
-  · 用户：「标点符号类容器，不要标背景色，且透明为50%」「这个在 sentence组件中也要应用这个规则」
-    「我看是句库生产没拆标点符号导致的」。
-  · ⚠️ 句库 `words[].text` 含标点是既定契约（与 plainWordsOf / 评分下标一一对应，B137 未做）——
-    不改数据、不动下标；拆标点只在展示层（shared `splitWordPunctuation`，player 原 splitWord 收编）。
-  · 分享卡：词块背景只包「词」（前后标点在外面）；前 / 后标点与纯标点 token 不铺背景、文字 50% 透明；
-    无字母的纯标点 token 永不 scored。
-  · sentence：personal-best 的 sentenceParts 走同一 split（此前 lead/trail 恒空，标点混在 word 里）；
-    sentence-item 的 punct 分支已无背景 + opacity-50（规则落在这里），player 改共用 shared helper。
-  · 做完的标志：分享卡 "grateful." 只剩 grateful 有背景 / "." 50%；纯标点 token 无背景；
-    personal-best 的 <sentence> 同样；测试覆盖 shared split / canvas / sentence 守门；build 通过。
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
@@ -2591,6 +2580,18 @@
     见 B137）；`I’m` 的撇号在词内，拆标点也不会改变它。
   · 做完的标志：`alignWordScores('I survived … I’m grateful.', [… "i'm" …])` 的 I’m 对上索引 6；
     shareCardTokensOf 里 I’m 照常 scored=true；shared / miniprogram 测试通过。
+
+- [x] **B280** **标点类容器：不铺背景 + 50% 透明（分享卡 / sentence 两处）**（2026-12-17 用户）
+  · 用户：「标点符号类容器，不要标背景色，且透明为50%」「这个在 sentence组件中也要应用这个规则」
+    「我看是句库生产没拆标点符号导致的」。
+  · ⚠️ 句库 `words[].text` 含标点是既定契约（与 plainWordsOf / 评分下标一一对应，B137 未做）——
+    不改数据、不动下标；拆标点只在展示层（shared `splitWordPunctuation`，player 原 splitWord 收编）。
+  · 分享卡：词块背景只包「词」（前后标点在外面）；前 / 后标点与纯标点 token 不铺背景、文字 50% 透明；
+    无字母的纯标点 token 永不 scored。
+  · sentence：personal-best 的 sentenceParts 走同一 split（此前 lead/trail 恒空，标点混在 word 里）；
+    sentence-item 的 punct 分支已无背景 + opacity-50（规则落在这里），player 改共用 shared helper。
+  · 做完的标志：分享卡 "grateful." 只剩 grateful 有背景 / "." 50%；纯标点 token 无背景；
+    personal-best 的 <sentence> 同样；测试覆盖 shared split / canvas / sentence 守门；build 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
