@@ -139,6 +139,11 @@ export interface PlayItemInfo {
   /** 逐词切好的形式（点词、高亮都用它） */
   words: string[]
   translation: string
+  /**
+   * ⭐ 这句话是谁说的（`articles.author`）—— 空串 = 没有署名。
+   *    有值时显示在译文尾部（`译文 — 名字`）；不参与正文 / 词块。
+   */
+  author: string
   theme: PlayItemTheme
   /** ⭐ 背景封面；null = 没有，退回主题色 */
   cover?: PlayItemCover | null
@@ -205,6 +210,8 @@ export interface PlayItemInput {
   text: string
   words: string[]
   translation?: string
+  /** 作者署名（缺省 / null / 空串 = 没有署名） */
+  author?: string | null
   theme: PlayItemTheme
   cover?: PlayItemCover | null
   audio?: PlayItemInfo['audio']
@@ -242,6 +249,7 @@ export function buildPlayItemInfo(input: PlayItemInput): PlayItemInfo {
     text: input.text,
     words: input.words,
     translation: input.translation ?? '',
+    author: typeof input.author === 'string' ? input.author.trim() : '',
     theme: input.theme,
     cover: input.cover ?? null,
     audio: input.audio ?? null,

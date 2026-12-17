@@ -96,9 +96,13 @@
             <score-panel score="{{checkScoreText}}" dims="{{checkDims}}" revealDelay="{{checkScoreDelayMs}}" />
           </view>
 
+          <!--
+            ⭐ 译文（有 author 时尾部已拼「 — name」）；idle 的 max-height 按实际行数算（不写死 400rpx，
+               否则长译文 + 署名会被裁）。收起动画仍走 max-height，由 inline style 把它切到 0。
+          -->
           <view wx:if="{{item.translation}}"
-                class="overflow-hidden transition-[opacity,max-height,margin] duration-[280ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{phase === 'idle' ? 'mt-[40rpx] max-h-[400rpx] opacity-[0.66]' : 'mt-0 max-h-0 opacity-0 pointer-events-none'}}"
-                style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">
+                class="overflow-hidden transition-[opacity,max-height,margin] duration-[280ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{phase === 'idle' ? 'mt-[40rpx] opacity-[0.66]' : 'mt-0 opacity-0 pointer-events-none'}}"
+                style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx;max-height:{{phase === 'idle' ? item.translationMaxRpx : 0}}rpx">
             <text class="text-sm leading-[1.7]">{{item.translation}}</text>
           </view>
           <!-- ⭐ IPA 占用译文的位置（整句音标）：checking 时渐隐并收掉高度 -->

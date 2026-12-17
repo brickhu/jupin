@@ -40,6 +40,12 @@ describe('PlayItemInfo 契约', () => {
     expect(info.avatars).toHaveLength(4)
   })
 
+  it('⭐ 作者署名：有就带下来，缺省 / null 归一化成空串（没有署名不显示）', () => {
+    expect(buildPlayItemInfo(base).author).toBe('')
+    expect(buildPlayItemInfo({ ...base, author: null }).author).toBe('')
+    expect(buildPlayItemInfo({ ...base, author: '  Rumi  ' }).author).toBe('Rumi')
+  })
+
   it('isPlayItemReady：没有 id / 正文 / 音频地址时不算就绪', () => {
     expect(isPlayItemReady(null)).toBe(false)
     expect(isPlayItemReady(buildPlayItemInfo({ ...base, articleId: '' }))).toBe(false)

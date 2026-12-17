@@ -54,6 +54,8 @@ import { scoreClassOf } from '../../lib/score-colors'
 import { wordVariantOf } from '../../lib/word-colors'
 import { confirmRevealTimeline } from '../../lib/confirm-reveal'
 import { voiceFeedbackSrcOf } from '../../lib/voice-feedback'
+import { translationBoxMaxRpx } from '../../lib/article-font'
+import { translationWithAuthor } from '../../lib/article-text'
 
 import { navPadTop } from '../../lib/nav'
 import { stopVoice, webAudioStatus } from '../../lib/audio/webaudio'
@@ -100,6 +102,8 @@ interface Slide {
   /** 我收藏过这一句吗 */
   fav: boolean
   translation: string
+  /** idle 态译文容器的 max-height（rpx）—— 按实际折行算，不能写死 400rpx 把署名裁掉 */
+  translationMaxRpx: number
   bg: string
   fg: string
   /** ⭐ 封面背景（已解析地址；空串 = 没有） */
@@ -166,6 +170,7 @@ function blankSlide(): Slide {
     bodyTopRpx: 0,
     fav: false,
     translation: '',
+    translationMaxRpx: 0,
     bg: '#ffffff',
     fg: '#131311',
     coverUrl: '',
@@ -1389,7 +1394,8 @@ Component({
         insetRpx: Math.round(Math.max(0, info.fontRpx) * 0.15),
         bodyTopRpx: Math.round(Math.max(0, info.fontRpx) * 0.8),
         fav: info.fav,
-        translation: info.translation,
+        translation: translationWithAuthor(info.translation, info.author),
+        translationMaxRpx: translationBoxMaxRpx(info.translation, info.author, info.fontRpx),
         bg: info.theme.bg,
         fg: info.theme.fg,
         coverUrl: info.cover?.url ?? '',

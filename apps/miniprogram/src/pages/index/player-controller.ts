@@ -88,6 +88,8 @@ import { checkInfoRowsOf, compareViewOf } from '../../lib/check-view'
 import { checkTipOf } from '../../lib/check-tip'
 import { voiceFeedbackOf } from '../../lib/voice-feedback'
 import { renderParts } from '../../lib/score-parts'
+import { articleFontRpx } from '../../lib/article-font'
+import { navPadTop } from '../../lib/nav'
 import * as me from '../../lib/store'
 import { renderWordColors } from '../../lib/word-colors'
 import { wordScoreDetailsOf, type WordScoreDetail } from '../../lib/word-score-detail'
@@ -367,19 +369,24 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     host.setData(patch)
   }
 
-  /** 按正文字符数分四档字号（与 v1 一致：1px = 2rpx） */
-  function fontRpxFor(text: string): number {
+  /**
+   * 句子屏字号（rpx）—— 按正文长度分档，并把译文（含署名）与底部动作行的高度先扣掉，
+   * 词块区不能把译文 / 署名挤到按钮容器里（纯算法与常量在 lib/article-font.ts）。
+   */
+  function fontRpxFor(text: string, translation: string, author: string | null | undefined): number {
     try {
       win = win ?? (wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync())
     } catch {
       return 62
     }
-    const targetH = win.windowHeight * 0.38
-    const textW = Math.max(120, win.windowWidth - 70)
-    const len = Math.max(8, text.length)
-    const px = Math.sqrt((targetH * textW) / (len * 0.5 * 1.35))
-    const rpx = Math.round(px * (750 / win.windowWidth))
-    return Math.max(40, Math.min(64, rpx))
+    return articleFontRpx({
+      text,
+      translation,
+      author,
+      windowWidth: win.windowWidth,
+      windowHeight: win.windowHeight,
+      navTopPx: navPadTop(),
+    })
   }
 
   /** 从 store / 本页缓存里把"活数据"（参与 / 统计 / 头像 / 收藏）拼进一句 */
@@ -453,6 +460,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       articleId: id,
       text: detail.text,
       words: plainWordsOf(detail.text),
+      author: detail.author ?? card.author ?? null,
       translation: detail.translation,
       cover: detail.cover && coverSrc
         ? {
@@ -474,7 +482,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         : null,
       timing,
       fav: favCache[id] === true,
-      fontRpx: fontRpxFor(detail.text),
+      fontRpx: fontRpxFor(detail.text, detail.translation, detail.author),
       title: titleOf(),
       challenge: detail.challenge,
       wordIpas: (detail.words ?? []).map((w) => String(w.ipa ?? '')),
