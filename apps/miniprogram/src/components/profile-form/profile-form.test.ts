@@ -131,4 +131,11 @@ describe('profile-form 的统一表单', () => {
     expect(TS).toContain("this.setData({ avatarPath, avatarSrc: avatarPath }, () => this.refreshValidation())")
     expect(TS).toContain("this.setData({ bio: e.detail?.value ?? '' }, () => this.refreshValidation())")
   })
+
+  it('修改资料保存成功后把新值设为基线，按钮重新禁用（页面不跳走）', () => {
+    expect(TS).toContain('if (!this.data.registerMode) this.markSavedProfile()')
+    expect(TS).toContain('markSavedProfile()')
+    expect(TS).toContain('canSubmit: false,')
+    expect(TS).toContain("avatarPath: '',")
+  })
 })

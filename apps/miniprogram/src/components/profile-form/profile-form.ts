@@ -195,6 +195,26 @@ Component({
       })
     },
 
+    /**
+     * 修改资料保存成功且留在当页：把当前有效值设为新基线并清掉已上传的本地头像路径，
+     * 让按钮回到 disabled，直到用户再次修改（见 profileFormDirty）。
+     */
+    markSavedProfile() {
+      this.setData(
+        {
+          initialProfile: {
+            nickname: String(this.data.nickname ?? '').trim(),
+            genderIndex: this.data.genderIndex,
+            age: this.data.age,
+            bio: String(this.data.bio ?? '').trim(),
+          },
+          avatarPath: '',
+          canSubmit: false,
+        },
+        () => this.refreshValidation(),
+      )
+    },
+
     onChooseAvatar(e: WechatMiniprogram.CustomEvent<{ avatarUrl: string }>) {
       if (this.data.saving) return
       // 这只是临时路径，不是能落库的地址；提交时才上传（见 uploadAvatar）
@@ -309,6 +329,8 @@ Component({
         // 只补完整 /me 的派生数据；成功与否已经由上面的返回值定死，不 await。
         void refreshMe()
         succeeded = true
+        // 修改资料页保存后不跳走：立刻把新值设为基线，按钮重新禁用
+        if (!this.data.registerMode) this.markSavedProfile()
       } catch (err) {
         failure = (err as Error).message || '保存失败，请重试'
         console.warn('[profile-form] 提交失败：' + failure)

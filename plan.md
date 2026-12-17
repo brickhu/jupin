@@ -27,6 +27,13 @@
 
 ## 在做
 
+- [ ] **B296** **修改资料保存成功：留在当页 toast，不跳页，并把新值设为 dirty 基线**（2026-12-18 用户定）
+  · `edit-user` 的 `onSaved` 不再 navigateBack / reLaunch，只 `wx.showToast({ title: '资料修改成功', icon: 'none' })`。
+  · 表单保存成功后把当前昵称 / 性别 / 年龄 / 简介写回 `initialProfile`、清 `avatarPath` 并立刻 `canSubmit:false`，
+    再 `refreshValidation`：页面留下时按钮回到无改动 disabled，再次修改才会重新可点；加入页流程不变。
+  **做完的标志**：页面保存测试断言只 toast 不导航；表单测试覆盖保存后基线重置；小程序 typecheck / test / build、check:docs 通过；
+    commit 带 `plan B296`。
+
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。

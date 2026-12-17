@@ -1,4 +1,3 @@
-import { HOME_PAGE } from '../../../lib/join'
 import { navPadTop } from '../../../lib/nav'
 import { stopProfileEntryGuard, syncProfileEntryGuard } from '../../../lib/profile-entry'
 
@@ -42,12 +41,8 @@ Page({
     wx.showToast({ title: e.detail?.message || '保存失败', icon: 'none' })
   },
 
-  /** 保存成功 → 回上一页；页面栈被清过就兜底回首页 */
+  /** 保存成功 → 留在当前页，只 toast；表单自己把新值设成 dirty 基线 */
   onSaved() {
-    if (getCurrentPages().length > 1) {
-      wx.navigateBack({ delta: 1, fail: () => wx.reLaunch({ url: HOME_PAGE }) })
-      return
-    }
-    wx.reLaunch({ url: HOME_PAGE })
+    wx.showToast({ title: '资料修改成功', icon: 'none' })
   },
 })
