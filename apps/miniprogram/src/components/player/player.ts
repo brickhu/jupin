@@ -48,7 +48,7 @@
  * 所以本组件只把"录完了"这件事连同一段本机录音路径报出去（`statechange` 的
  * `state:'recorded'`），绝不上传、不轮询。
  */
-import { formatScore, plainWordsOf } from '@jushuo/shared'
+import { formatScore, plainWordsOf, splitWordPunctuation } from '@jushuo/shared'
 import { syllablePartsOfWord, type SyllablePart } from '../../lib/syllable-view'
 import { scoreClassOf } from '../../lib/score-colors'
 import { wordVariantOf } from '../../lib/word-colors'
@@ -150,16 +150,6 @@ interface Recorded {
   durationMs: number
   voicedMs: number
   peakRms: number
-}
-
-/**
- * ⭐ 把一个词拆成「前标点 / 词 / 后标点」—— 渲染时标点单独一块。
- * ⚠️ 只把词首/词尾的标点拆出去；词内撇号（Don't）与连字符保留在词里。
- */
-function splitWord(t: string): { lead: string; word: string; trail: string } {
-  const m = /^([^A-Za-z0-9']*)([\s\S]*?)([^A-Za-z0-9']*)$/.exec(t)
-  if (!m) return { lead: '', word: t, trail: '' }
-  return { lead: m[1] ?? '', word: m[2] ?? '', trail: m[3] ?? '' }
 }
 
 /** 空白屏基座（占位屏用） */
@@ -1393,7 +1383,7 @@ Component({
         words: info.words.length > 0 ? info.words : plainWordsOf(info.text),
         links: info.links ?? [],
         parts: (info.words.length > 0 ? info.words : plainWordsOf(info.text)).map((w, i) => {
-          const p = splitWord(w)
+          const p = splitWordPunctuation(w)
           return { ...p, syllables: syllablePartsOfWord(p.word, (info.wordSyllables ?? [])[i]) }
         }),
         insetRpx: Math.round(Math.max(0, info.fontRpx) * 0.15),

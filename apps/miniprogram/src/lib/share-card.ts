@@ -109,6 +109,8 @@ export function shareCardTokensOf(
   const plain = plainWordsOf(text)
   const align = alignWordScores(text, scored.map((w) => String(w.word ?? '')))
   return plain.map((token, i) => {
+    /** 纯标点（— / ...）没有词可评分：永不铺背景，展示时 50% 透明度由画布处理 */
+    if (!/[A-Za-z0-9]/.test(token)) return { text: token, color: COLOR_BASE, scored: false }
     const at = align[i]
     const word = at === null || at === undefined ? undefined : scored[at]
     /** 没有词分：单词也要标（基础文字色），纯标点不标 */

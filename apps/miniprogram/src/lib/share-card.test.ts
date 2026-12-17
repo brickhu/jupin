@@ -79,6 +79,15 @@ describe('shareCardTokensOf —— 逐词分值色', () => {
       { text: 'grateful.', color: '#FF4C4C', scored: true },
     ])
   })
+
+  it('⭐ 纯标点 token 永不 scored（引擎碰巧给了分也不铺背景）', () => {
+    const tokens = shareCardTokensOf('Wait — what?', [
+      { word: 'Wait', score: 90 },
+      { word: '—', score: 80 },
+      { word: 'what', score: 90 },
+    ])
+    expect(tokens.find((t) => t.text === '—')).toEqual({ text: '—', color: '#171217', scored: false })
+  })
 })
 
 describe('shareCardModelOf —— 卡片模型', () => {

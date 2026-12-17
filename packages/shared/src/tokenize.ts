@@ -20,6 +20,29 @@ export function plainWordsOf(text: string): string[] {
   return String(text ?? '').split(/\s+/).filter(Boolean)
 }
 
+/** 一个 `plainWordsOf` token 的展示拆分（前标点 / 词 / 后标点） */
+export interface WordPunctuationParts {
+  lead: string
+  word: string
+  trail: string
+}
+
+/**
+ * ⭐ 把一个 `plainWordsOf` token 拆成「前标点 / 词 / 后标点」——**只给展示用**。
+ *
+ * ⚠️ 这不改变 token 下标，也不改变 `plainWordsOf` / `words` 的含标点契约：
+ *    对齐、点词、评分下标仍按整 token 算。只把标点从**词块背景**里分出去
+ *    （标点不铺背景、50% 透明度）。
+ * ⚠️ 只剥词首 / 词尾标点；词内撇号（Don't / I’m）与连字符留在词里。
+ *    纯标点 token（— / ...）整段进 lead，word 为空。
+ */
+export function splitWordPunctuation(token: string): WordPunctuationParts {
+  const text = String(token ?? '')
+  const m = /^([^A-Za-z0-9']*)([\s\S]*?)([^A-Za-z0-9']*)$/.exec(text)
+  if (!m) return { lead: '', word: text, trail: '' }
+  return { lead: m[1] ?? '', word: m[2] ?? '', trail: m[3] ?? '' }
+}
+
 /**
  * ⭐ **正文有多少个单词** —— 饼干金额的乘数（prd §7.6：`得分 × 难度系数 × 单词数`）。
  *

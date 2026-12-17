@@ -154,6 +154,19 @@ describe('sentence-item', () => {
     expect(ITEM_TS).toContain('virtualHost: true')
     expect(existsSync(DIR + 'sentence-item/sentence-item.wxss')).toBe(false)
   })
+
+  it('⭐ 标点类容器：punct 分支无背景 + 50% 透明；两处 sentence 的 parts 都拆出 lead/trail', () => {
+    const punctBranch = /<block wx:elif="\{\{type === 'punct'\}\}">([\s\S]*?)<\/block>/.exec(ITEM_WXML)?.[1] ?? ''
+    expect(punctBranch).toContain('opacity-50')
+    expect(punctBranch).not.toContain('bg-score')
+    // player 与最佳战绩共用 shared 的拆标点（后者此前 lead/trail 恒空，标点混在 word 里被铺了背景）
+    expect(PLAYER_TS).toContain('splitWordPunctuation(w)')
+    const BEST_TS = read('../pages/personal-best/index.ts')
+    expect(BEST_TS).toContain('splitWordPunctuation(w.text)')
+    expect(BEST_TS).not.toContain("lead: '', word: w.text, trail: ''")
+    expect(SENTENCE_WXML).toContain('<sentence-item wx:if="{{item.lead}}" type="punct"')
+    expect(SENTENCE_WXML).toContain('<sentence-item wx:if="{{item.trail}}" type="punct"')
+  })
 })
 
 describe('sentence', () => {

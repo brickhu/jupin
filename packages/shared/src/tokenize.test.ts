@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { plainWordsOf, wordCountOf } from './tokenize'
+import { plainWordsOf, splitWordPunctuation, wordCountOf } from './tokenize'
 
 /**
  * ⚠️ 这条测试守的是**下标契约**，不是「切词好不好看」：
@@ -28,6 +28,29 @@ describe('plainWordsOf —— 切词规则的唯一定义', () => {
 
   it('中文/混排不会被拆开（它只按空白切）', () => {
     expect(plainWordsOf('hello 世界 world')).toEqual(['hello', '世界', 'world'])
+  })
+})
+
+/**
+ * ⭐ 展示层拆标点（不改 plainWordsOf 的含标点 token 契约）。
+ *    sentence 与分享卡共用这一份，避免「分享卡拆了、sentence 没拆」的口径漂移。
+ */
+describe('splitWordPunctuation —— 词块展示时把标点摘出去', () => {
+  it('词尾 / 词首标点分到 trail / lead，词本身不带标点', () => {
+    expect(splitWordPunctuation('grateful.')).toEqual({ lead: '', word: 'grateful', trail: '.' })
+    expect(splitWordPunctuation('"Hello,"')).toEqual({ lead: '"', word: 'Hello', trail: ',"' })
+    expect(splitWordPunctuation('(word)')).toEqual({ lead: '(', word: 'word', trail: ')' })
+  })
+
+  it('词内撇号 / 连字符留在 word（不把 I’m 或 mother-in-law 拆开）', () => {
+    expect(splitWordPunctuation('I’m')).toEqual({ lead: '', word: 'I’m', trail: '' })
+    expect(splitWordPunctuation("don't,")).toEqual({ lead: '', word: "don't", trail: ',' })
+    expect(splitWordPunctuation('mother-in-law')).toEqual({ lead: '', word: 'mother-in-law', trail: '' })
+  })
+
+  it('纯标点 token 整段进 lead、word 为空（不铺背景）', () => {
+    expect(splitWordPunctuation('—')).toEqual({ lead: '—', word: '', trail: '' })
+    expect(splitWordPunctuation('...')).toEqual({ lead: '...', word: '', trail: '' })
   })
 })
 

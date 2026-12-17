@@ -9,6 +9,8 @@
  *    QR 直接落在卡片 theme 背景色上。
  * ⚠️ 这个文件只画，不取数、不碰 wx：图片由调用方先加载好再传进来。
  */
+import { splitWordPunctuation } from '@jushuo/shared'
+
 import type { ShareCardModel, ShareCardToken } from './share-card'
 import type { QuoteCardModel } from './share-quote'
 
@@ -218,14 +220,23 @@ function wrapTokens(
 
 interface WordBlockItem {
   token: ShareCardToken
-  /** 文字本身的宽度（不含色块内边距） */
-  width: number
-  /** 词块宽度 = 文字宽 + 左右 8px */
+  /** 前标点 / 词 / 后标点：只有 word 进评分背景块，标点不进、50% 透明度画 */
+  lead: string
+  word: string
+  trail: string
+  leadW: number
+  wordW: number
+  trailW: number
+  /** 纯标点 token（没有字母数字）⇒ 无背景、50% 透明度 */
+  punctOnly: boolean
+  /** 整个 token 的排版占位宽（含词块内边距与标点；纯标点不加内边距） */
   boxW: number
 }
 
 /**
- * ⭐ 逐词色块折行：每个词 = 文字 + 左右 padX 内边距；词块之间（横向 / 纵向）gap。
+ * ⭐ 逐词色块折行：评分背景块只包「词 + 左右 padX 内边距」；
+ *    标点（lead / trail）与纯标点 token 仍占同样的排版宽度，但不进背景块（50% 透明度画）。
+ *    词块之间（横向 / 纵向）gap。
  * 返回的行按原文顺序，`token.scored` 决定要不要画 20% 分值色背景。
  */
 function wrapWordBlocks(
@@ -239,15 +250,19 @@ function wrapWordBlocks(
   let line: WordBlockItem[] = []
   let used = 0
   for (const token of tokens) {
-    const width = ctx.measureText(token.text).width
-    const boxW = width + padX * 2
+    const { lead, word, trail } = splitWordPunctuation(token.text)
+    const leadW = lead ? ctx.measureText(lead).width : 0
+    const wordW = word ? ctx.measureText(word).width : 0
+    const trailW = trail ? ctx.measureText(trail).width : 0
+    const punctOnly = !/[A-Za-z0-9]/.test(word)
+    const boxW = leadW + wordW + trailW + (punctOnly ? 0 : padX * 2)
     if (line.length > 0 && used + gap + boxW > maxWidth) {
       lines.push(line)
       line = []
       used = 0
     }
     used += (line.length > 0 ? gap : 0) + boxW
-    line.push({ token, width, boxW })
+    line.push({ token, lead, word, trail, leadW, wordW, trailW, punctOnly, boxW })
   }
   if (line.length > 0) lines.push(line)
   return lines
@@ -570,18 +585,40 @@ export function drawShareCard(
   for (const line of sentence.lines) {
     let x = PAD
     for (const item of line) {
+      if (item.punctOnly) {
+        /** 纯标点 token：不铺背景、文字 50% 透明度（与 <sentence> 的 punct 分支同规则） */
+        ctx.globalAlpha = 0.5
+        ctx.fillStyle = model.fg
+        ctx.fillText(item.token.text, x, lineY + sentence.pad)
+        ctx.globalAlpha = 1
+        x += item.boxW + sentence.gap
+        continue
+      }
+      const wordX = x + item.leadW
+      if (item.lead) {
+        ctx.globalAlpha = 0.5
+        ctx.fillStyle = model.fg
+        ctx.fillText(item.lead, x, lineY + sentence.pad)
+        ctx.globalAlpha = 1
+      }
       /**
        * ⭐ 逐词标色 = 20% 分值色背景块 + 卡片文字色（用户 2026-12-17）：
-       *    不再画下划线点；没有分（scored=false）不铺底色。
+       *    不再画下划线点；没有分（scored=false）不铺底色；标点不进背景块。
        */
       if (item.token.scored) {
         ctx.globalAlpha = 0.2
         ctx.fillStyle = item.token.color
-        ctx.fillRect(x, lineY, item.boxW, wordBoxH)
+        ctx.fillRect(wordX, lineY, item.wordW + sentence.pad * 2, wordBoxH)
         ctx.globalAlpha = 1
       }
       ctx.fillStyle = model.fg
-      ctx.fillText(item.token.text, x + sentence.pad, lineY + sentence.pad)
+      ctx.fillText(item.word, wordX + sentence.pad, lineY + sentence.pad)
+      if (item.trail) {
+        ctx.globalAlpha = 0.5
+        ctx.fillStyle = model.fg
+        ctx.fillText(item.trail, wordX + item.wordW + sentence.pad * 2, lineY + sentence.pad)
+        ctx.globalAlpha = 1
+      }
       x += item.boxW + sentence.gap
     }
     lineY += lineStep

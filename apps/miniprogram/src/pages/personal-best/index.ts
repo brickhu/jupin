@@ -1,4 +1,4 @@
-import { formatScore } from '@jushuo/shared'
+import { formatScore, splitWordPunctuation } from '@jushuo/shared'
 import type { ParticipationRecord, ParticipationSubmissionItem, ScoreParts } from '@jushuo/shared'
 
 import { fetchParticipation, fetchParticipationSubmissions } from '../../lib/api/client'
@@ -154,7 +154,7 @@ Page({
       durationMs: Number(rec.bestDurationMs) || 0,
       submissionId: rec.bestSubmissionId ?? '',
       hasVoice: !!rec.audio || Number(rec.bestDurationMs) > 0,
-      sentenceParts: wordViews.map((w) => ({ lead: '', word: w.text, trail: '' })),
+      sentenceParts: wordViews.map((w) => splitWordPunctuation(w.text)),
       sentenceVariants: wordViews.map((w) => wordVariantOf(w.cls ?? '')),
       subtitle: bestSubtitleOf(Number(rec.attempts) || items.length, bestSeq),
       rankText: bestRankTextOf(rec.rank, rec.participantCount),

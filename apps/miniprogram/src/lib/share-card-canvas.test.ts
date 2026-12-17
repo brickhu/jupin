@@ -175,6 +175,45 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     expect(texts.some((t) => t.alpha === 0.5 && t.y > 168 && t.y < 1000)).toBe(false)
   })
 
+  it('⭐ 标点不进评分背景块：grateful 有背景、词尾 "." 50% 透明', () => {
+    const { ctx, fills, texts } = fakeCtx()
+    drawShareCard(
+      ctx,
+      {
+        ...MODEL,
+        tokens: [{ text: 'grateful.', color: '#13a200', scored: true }],
+        translation: '',
+      },
+      { avatar: null, qr: null },
+    )
+    // 96px：grateful 8 字符×32=256，加左右 pad 16×2 ⇒ 背景宽 288（不含 "."）
+    expect(fills).toContainEqual({ x: 56, y: 168, w: 288, h: 128, color: '#13a200', alpha: 0.2 })
+    expect(fills.some((f) => f.alpha === 0.2 && f.w === 320)).toBe(false)
+    expect(texts.find((t) => t.text === 'grateful')?.alpha).toBe(1)
+    expect(texts.find((t) => t.text === 'grateful')?.x).toBe(72)
+    const dot = texts.find((t) => t.text === '.')
+    expect(dot?.alpha).toBe(0.5)
+    // 背景块 56..344 结束处紧接标点（不额外加内边距 / gap）
+    expect(dot?.x).toBe(344)
+  })
+
+  it('⭐ 纯标点 token：不铺背景（即使 scored=true），文字 50% 透明', () => {
+    const { ctx, fills, texts } = fakeCtx()
+    drawShareCard(
+      ctx,
+      {
+        ...MODEL,
+        tokens: [{ text: '—', color: '#FF4C4C', scored: true }],
+        translation: '',
+      },
+      { avatar: null, qr: null },
+    )
+    expect(fills.some((f) => f.alpha === 0.2)).toBe(false)
+    const dash = texts.find((t) => t.text === '—')
+    expect(dash?.alpha).toBe(0.5)
+    expect(dash?.x).toBe(56)
+  })
+
   it('⭐ 底部三个维度：直接显示数值（不画分值条），数值用各自测评维度的专用色', () => {
     const { ctx, fills, texts } = fakeCtx()
     drawShareCard(ctx, MODEL, { avatar: null, qr: null })
