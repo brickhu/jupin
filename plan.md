@@ -27,6 +27,13 @@
 
 ## 在做
 
+- [ ] **B270** **句库生产改成 jupin skill + admin 待发布 / 多环境发布**（2026-12-17 用户定）
+  · 新 DSH skill `jupin`（触发：显式调用、jupin / 句拼 / 添加金句）：支持粘贴 1–N 句、金句网页 URL、RSS、quote 图片；
+    先获取内容并拆句纠错，给用户一张句子表勾选；选中的才生成（两音色 TTS + 逐词时间戳 + 封面 + 词表等字段），存进本机 `content/pending/`，不写任何环境。
+  · admin 新增「待发布」页：列待发布候选（含封面 / 试听 / 字段），勾选后选一个或多个环境（local / dev / prod）发布；
+    发布按环境记状态，失败留草稿可重试。原 admin「新增句子」入口撤下，admin 只做查 / 改 / 发布。
+  **做完的标志**：skill 能从粘贴文本 / 图片出候选表，用户确认后 pending 可见；admin 可勾选多环境发布成功；
+    单测覆盖候选选择解析、pending 读写、封面纯逻辑；用 local 真环境冒烟过 pending → 发布；typecheck、测试通过。
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。

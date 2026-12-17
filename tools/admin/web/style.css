@@ -345,3 +345,14 @@ audio { width: 100%; margin-top: 6px; }
 .read-audio-name { font-size: 12px; opacity: .65; white-space: nowrap; }
 .read-audio .read-play { padding: 6px 12px; font-size: 12px; }
 .read-audio .read-time { min-width: 82px; text-align: right; }
+
+/* ---------- 待发布（jupin skill 产出） ---------- */
+.env-check { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; font-size: 13px; cursor: pointer; }
+.env-check input { width: auto; margin: 0; }
+.env-check:has(input:disabled) { color: var(--muted); cursor: default; }
+.pending-env-badge { display: inline-block; margin: 0 6px 4px 0; }
+.pending-pick-col { width: 34px; }
+.pending-pick-col input { width: auto; margin: 0; }
+.pending-audio { display: flex; gap: 4px; white-space: nowrap; }
+.pending-audio button { padding: 5px 9px; font-size: 12px; }
+.pending-note { margin-top: 2px; }

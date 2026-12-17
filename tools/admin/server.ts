@@ -53,6 +53,7 @@ import { timingItemsOf } from '../pipeline/src/lib/word-timing'
 import { gradeArticles } from '../pipeline/src/lib/article-meta'
 import { buildWordInfo } from '../pipeline/src/lib/word-info'
 import type { ArticleCandidate } from '../pipeline/src/lib/article-meta'
+import { createPendingStore, type PendingRecord } from '../pipeline/src/lib/pending-store'
 import { themeFromHash } from '../../packages/shared/src/theme'
 import { ARTICLE_ID_LENGTH } from '../../packages/shared/src/constants'
 import { contentPathOf } from '../../packages/shared/src/content-path'
@@ -67,6 +68,9 @@ import { addDays, isValidDay, today } from '../../packages/shared/src/day'
 
 const HERE = fileURLToPath(new URL('.', import.meta.url))
 const WEB_DIR = join(HERE, 'web')
+
+/** ⭐ jupin skill 产出的待发布区（本机文件，不属于任何环境；发布才由用户在这里发起） */
+const pendingStore = createPendingStore()
 
 /**
  * ⚠️⚠️ **提示词与规则是进程启动时读进内存的** —— 改了它们**不重启**，生成出来的还是旧口径，
@@ -369,6 +373,99 @@ async function adminApiUploadTiming(
   }
   if (res.ok && json.ok) return { ok: true }
   return { ok: false, error: json.error ?? 'HTTP ' + res.status + '：' + text.slice(0, 200) }
+}
+
+/* ================================================================
+ * ⭐ 待发布 → 环境（jupin skill 的发布出口）
+ * ================================================================ */
+
+/** 上传待发布记录里的封面两档图（meta 与 server 的 /cover 接口同形） */
+async function adminApiUploadPendingCover(
+  mode: Mode,
+  rec: PendingRecord,
+): Promise<AdminApiResult> {
+  const base = serverUrlOf(mode)
+  const token = varsOf(mode).ADMIN_TOKEN
+  if (!base) throw new Error('.env.' + mode + ' 里没有 ADMIN_API_URL')
+  if (!token) throw new Error('.env.' + mode + ' 里没有 ADMIN_TOKEN')
+
+  const fullPath = pendingStore.assetPath(rec.id, rec.cover.fullFile)
+  const thumbPath = pendingStore.assetPath(rec.id, rec.cover.thumbFile)
+  if (!fullPath || !thumbPath || !existsSync(fullPath) || !existsSync(thumbPath)) {
+    return { ok: false, error: '待发布的封面文件缺失（' + rec.id + '）' }
+  }
+  const form = new FormData()
+  form.set('full', new Blob([new Uint8Array(await readFile(fullPath))], { type: 'image/jpeg' }), 'full.jpg')
+  form.set('thumb', new Blob([new Uint8Array(await readFile(thumbPath))], { type: 'image/jpeg' }), 'thumb.jpg')
+  form.set('meta', JSON.stringify(rec.cover.meta))
+  const res = await fetch(base + '/api/admin/articles/' + rec.id + '/cover', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token },
+    body: form,
+  })
+  const text = await res.text()
+  let json: { ok?: boolean; error?: string } = {}
+  try {
+    json = JSON.parse(text) as { ok?: boolean; error?: string }
+  } catch {
+    /* 非 JSON（如网关 502 页面）——下面按状态码报 */
+  }
+  if (res.ok && json.ok) return { ok: true }
+  return { ok: false, error: json.error ?? 'HTTP ' + res.status + '：' + text.slice(0, 200) }
+}
+
+/**
+ * 把一条待发布候选发布到**一个**环境。
+ *
+ * ⚠️ 顺序固定：先建/更新为草稿 → 传两音色音频 → 传各自的 timing → 传封面 → 最后置 isActive。
+ *    任何一步失败，这一条在该环境都**还不是已上线状态**（草稿可重试补齐）；
+ *    绝不能先上线再补资产 —— 那样用户会看到一条没声音 / 没时间戳的句子。
+ * ⚠️ 该环境已有同 id 且已上线 ⇒ 视作已发布（不重传、不重复扣费）。
+ */
+async function publishPendingToEnv(mode: Mode, rec: PendingRecord): Promise<void> {
+  const current = await fetchArticle(mode, rec.id)
+  if (current && String(current.text ?? '') !== rec.text) {
+    throw new Error('id 冲突：这个环境的 ' + rec.id + ' 已有另一段正文，拒绝覆盖')
+  }
+  if (current && current.isActive === true) {
+    await pendingStore.markPublished(rec.id, mode)
+    return
+  }
+
+  const input = {
+    id: rec.id,
+    text: rec.text,
+    translation: rec.translation,
+    lang: rec.lang,
+    difficulty: rec.difficulty,
+    challenge: rec.challenge,
+    tips: rec.tips,
+    tags: rec.tags,
+    instruction: rec.instruction,
+    words: rec.words,
+    links: rec.links,
+  }
+  // 先把这一行建成草稿：后面哪个资产失败都不会露出半成品给用户
+  await upsertArticle(mode, { ...input, publish: false })
+
+  for (const a of rec.audios) {
+    const path = pendingStore.assetPath(rec.id, a.file)
+    if (!path || !existsSync(path)) throw new Error('待发布音频缺失：' + a.file)
+    const up = await adminApiUploadAudio(mode, rec.id, await readFile(path), a.voice)
+    if (!up.ok) {
+      throw new Error('上传音频失败（' + (voiceOf(a.voice)?.label ?? a.voice) + '）：' + (up.error ?? '未知原因'))
+    }
+    const tp = await adminApiUploadTiming(mode, rec.id, a.voice, a.timing)
+    if (!tp.ok) {
+      throw new Error('写入时间戳失败（' + (voiceOf(a.voice)?.label ?? a.voice) + '）：' + (tp.error ?? '未知原因'))
+    }
+  }
+
+  const cover = await adminApiUploadPendingCover(mode, rec)
+  if (!cover.ok) throw new Error('上传封面失败：' + (cover.error ?? '未知原因'))
+
+  await upsertArticle(mode, { ...input, publish: true })
+  await pendingStore.markPublished(rec.id, mode)
 }
 
 const STATE_FILE = join(HERE, '.state.json')
@@ -683,6 +780,7 @@ const MIME: Record<string, string> = {
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
+  '.jpg': 'image/jpeg',
   '.mp3': 'audio/mpeg',
 }
 
@@ -1514,6 +1612,64 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (path === '/api/logout' && req.method === 'POST') {
     res.setHeader('Set-Cookie', 'jushuo_admin=; Path=/; Max-Age=0')
     return ok(res, {})
+  }
+
+  // ---- 待发布（jupin skill 产出；发布由用户在这里显式选环境）----
+  if (path === '/api/pending' && req.method === 'GET') {
+    return ok(res, { items: await pendingStore.list() })
+  }
+
+  const pendingOne = /^\/api\/pending\/([0-9a-f]{16})$/.exec(path)
+  if (pendingOne && req.method === 'DELETE') {
+    const removed = await pendingStore.remove(pendingOne[1]!)
+    if (!removed) return fail(res, '待发布项不存在', 404)
+    return ok(res, { id: pendingOne[1] })
+  }
+
+  const pendingAsset = /^\/api\/pending\/([0-9a-f]{16})\/(cover\.jpg|cover\.thumb\.jpg|audio\/(?:us|uk)\.mp3)$/.exec(path)
+  if (pendingAsset && req.method === 'GET') {
+    const id = pendingAsset[1]!
+    const rec = await pendingStore.get(id)
+    if (!rec) return fail(res, '待发布项不存在', 404)
+    let file = ''
+    if (pendingAsset[2] === 'cover.jpg') file = rec.cover.fullFile
+    else if (pendingAsset[2] === 'cover.thumb.jpg') file = rec.cover.thumbFile
+    else {
+      const accent = pendingAsset[2] === 'audio/us.mp3' ? 'us' : 'uk'
+      const audioRec = rec.audios.find((a) => a.accent === accent)
+      if (!audioRec) return fail(res, '这个音色还没有音频', 404)
+      file = audioRec.file
+    }
+    const abs = pendingStore.assetPath(id, file)
+    if (!abs || !existsSync(abs)) return fail(res, '待发布文件不存在', 404)
+    return serveFile(req, res, abs)
+  }
+
+  if (path === '/api/pending/publish' && req.method === 'POST') {
+    const b = await body(req)
+    const ids = Array.isArray(b.ids) ? [...new Set(b.ids.map(String))] : []
+    const wanted = Array.isArray(b.envs) ? b.envs.map(String) : []
+    const modes = [...new Set(wanted)].filter((m): m is Mode => (MODES as readonly string[]).includes(m))
+    if (ids.length === 0) return fail(res, '先勾选要发布的句子')
+    if (modes.length === 0) return fail(res, '先选择要发布的环境')
+
+    const results: Array<{ id: string; mode: Mode; ok: boolean; error?: string }> = []
+    for (const id of ids) {
+      for (const mode of modes) {
+        const rec = await pendingStore.get(id)
+        if (!rec) {
+          results.push({ id, mode, ok: false, error: '待发布项不存在' })
+          continue
+        }
+        try {
+          await publishPendingToEnv(mode, rec)
+          results.push({ id, mode, ok: true })
+        } catch (err) {
+          results.push({ id, mode, ok: false, error: (err as Error).message })
+        }
+      }
+    }
+    return ok(res, { results })
   }
 
   // ---- 环境 ----

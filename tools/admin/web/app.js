@@ -99,6 +99,10 @@ const state = {
   envs: [],
   pickedEnv: "local",
   list: [],
+  /** jupin skill 的待发布候选（与详情页的 pending 草稿是两回事） */
+  pendingRecords: [],
+  /** 待发布页勾选的目标环境：{ local: true, ... } */
+  pendingEnvPick: {},
   detail: null,
   detailWords: [],
   edit: null,
@@ -282,6 +286,7 @@ $("#login-form").addEventListener("submit", async function (ev) {
 $("#logout").addEventListener("click", async function () {
   await api("/api/logout", { method: "POST" }).catch(function () {})
   state.authed = false
+  state.pendingEnvPick = {}
   closeEditor()
   history.replaceState({}, "", "/articles")
   renderAuth()
@@ -320,6 +325,7 @@ function parseRoute(path) {
     return id ? { view: "detail", id: id } : { view: "library" }
   }
   if (path === "/energy") return { view: "energy" }
+  if (path === "/pending") return { view: "pending" }
   if (path === "/account") return { view: "account" }
   return { view: "library" }
 }
@@ -330,7 +336,7 @@ function navigate(path) {
 }
 
 function showView(name) {
-  ["library", "detail", "energy", "account"].forEach(function (v) {
+  ["library", "detail", "pending", "energy", "account"].forEach(function (v) {
     const node = document.getElementById("view-" + v)
     if (node) node.hidden = v !== name
   })
@@ -347,6 +353,7 @@ function render() {
   showView(route.view)
   if (route.view === "library") loadList()
   else if (route.view === "detail") loadDetail(route.id)
+  else if (route.view === "pending") loadPending()
   else if (route.view === "account") renderAccount()
 }
 
@@ -1388,7 +1395,6 @@ $("#wd-form").addEventListener("submit", function (e) { e.preventDefault(); save
 
 /* ============================ 内容编辑抽屉 ============================ */
 
-$("#add-btn").addEventListener("click", function () { openCreate() })
 $("#ed-close").addEventListener("click", function () { closeEditor() })
 $("#ed-split").addEventListener("click", function () { runSplit() })
 $("#ed-ingest").addEventListener("click", function () { runIngest() })
@@ -1790,6 +1796,188 @@ async function publishSelected() {
  */
 
 
+
+/* ============================ 待发布（jupin skill 产出） ============================ */
+
+let pendingAudio = null
+
+/**
+ * 待发布列表来自**本机文件**（jupin skill 的 content/pending），不是当前环境的 articles。
+ * 发布时才由服务端按用户勾选的环境逐个写：建草稿 → 传音频 → 传 timing → 传封面 → 置上线。
+ */
+async function loadPending() {
+  errBox("#pending-error", "")
+  try {
+    if (state.envs.length === 0) await loadEnvs()
+    const data = await api("/api/pending")
+    state.pendingRecords = data.items || []
+    renderPending()
+  } catch (e) {
+    errBox("#pending-error", e.message)
+    state.pendingRecords = []
+    renderPending()
+  }
+}
+
+function renderPendingEnvs() {
+  const box = $("#pending-envs")
+  box.textContent = ""
+  const reachable = state.envs.filter(function (e) { return e.reachable })
+  if (Object.keys(state.pendingEnvPick).length === 0) {
+    const pick = reachable.find(function (e) { return e.mode === state.env }) || reachable[0]
+    if (pick) state.pendingEnvPick[pick.mode] = true
+  }
+  const head = document.createElement("span")
+  head.className = "muted tiny"
+  head.textContent = "发布到："
+  box.appendChild(head)
+  state.envs.forEach(function (item) {
+    const label = document.createElement("label")
+    label.className = "env-check"
+    const cb = document.createElement("input")
+    cb.type = "checkbox"
+    cb.value = item.mode
+    cb.disabled = !item.reachable
+    cb.checked = !!state.pendingEnvPick[item.mode] && item.reachable
+    cb.addEventListener("change", function () {
+      if (cb.checked) state.pendingEnvPick[item.mode] = true
+      else delete state.pendingEnvPick[item.mode]
+      renderPendingPublishState()
+    })
+    label.appendChild(cb)
+    label.appendChild(document.createTextNode(" " + item.label + (item.reachable ? "" : "（不可用）")))
+    box.appendChild(label)
+  })
+}
+
+function renderPendingPublishState() {
+  const boxes = Array.from(document.querySelectorAll("#pending-rows .pending-check"))
+  const checked = boxes.filter(function (cb) { return cb.checked })
+  const anyEnv = state.envs.some(function (e) { return e.reachable && state.pendingEnvPick[e.mode] })
+  $("#pending-publish").disabled = !(checked.length > 0 && anyEnv)
+  $("#pending-all").checked = boxes.length > 0 && checked.length === boxes.length
+}
+
+function playPendingAudio(rec, audioRec) {
+  try {
+    if (pendingAudio) pendingAudio.pause()
+    pendingAudio = new Audio("/api/pending/" + rec.id + "/audio/" + audioRec.accent + ".mp3")
+    pendingAudio.play().catch(function (e) { toast("试听失败：" + e.message, true) })
+  } catch (e) {
+    toast("试听失败：" + e.message, true)
+  }
+}
+
+function renderPending() {
+  const tbody = $("#pending-rows")
+  tbody.textContent = ""
+  $("#pending-count").textContent = state.pendingRecords.length + " 条"
+  $("#pending-empty").hidden = state.pendingRecords.length > 0
+  $("#pending-all").disabled = state.pendingRecords.length === 0
+  renderPendingEnvs()
+
+  state.pendingRecords.forEach(function (rec) {
+    const tr = document.createElement("tr")
+    tr.title = rec.id
+
+    const pickTd = document.createElement("td")
+    pickTd.className = "pending-pick-col"
+    const cb = document.createElement("input")
+    cb.type = "checkbox"
+    cb.className = "pending-check"
+    cb.value = rec.id
+    cb.addEventListener("change", renderPendingPublishState)
+    pickTd.appendChild(cb)
+    tr.appendChild(pickTd)
+
+    const coverTd = document.createElement("td")
+    coverTd.className = "c-cover"
+    const im = document.createElement("img")
+    im.className = "row-cover"
+    im.alt = "封面"
+    im.loading = "lazy"
+    im.src = "/api/pending/" + rec.id + "/cover.thumb.jpg?v=" + encodeURIComponent(rec.createdAt || "")
+    coverTd.appendChild(im)
+    tr.appendChild(coverTd)
+
+    tr.appendChild(cell(rec.text, "en"))
+    tr.appendChild(cell(rec.translation || "—", "zh"))
+    tr.appendChild(cell(levelLabel(rec.difficulty), "c-diff nowrap"))
+
+    const audioTd = document.createElement("td")
+    const audioRow = document.createElement("div")
+    audioRow.className = "pending-audio"
+    ;(rec.audios || []).forEach(function (a) {
+      const b = document.createElement("button")
+      b.type = "button"
+      b.className = "play"
+      b.textContent = "▶ " + (a.accent === "uk" ? "英" : "美")
+      b.title = "试听" + (a.accent === "uk" ? "英音" : "美音") + "标准音"
+      b.addEventListener("click", function () { playPendingAudio(rec, a) })
+      audioRow.appendChild(b)
+    })
+    audioTd.appendChild(audioRow)
+    tr.appendChild(audioTd)
+
+    tr.appendChild(cell(fmtTime(rec.createdAt), "nowrap"))
+
+    const envTd = document.createElement("td")
+    state.envs.forEach(function (item) {
+      const badge = document.createElement("span")
+      const at = rec.publishes && rec.publishes[item.mode]
+      badge.className = "badge pending-env-badge" + (at ? " live" : "")
+      badge.textContent = item.label + (at ? " ✓" : " —")
+      if (at) badge.title = "发布于 " + fmtTime(at)
+      envTd.appendChild(badge)
+    })
+    tr.appendChild(envTd)
+
+    tbody.appendChild(tr)
+  })
+  renderPendingPublishState()
+}
+
+async function publishPendingSelected() {
+  if (state.busy) return
+  const ids = Array.from(document.querySelectorAll("#pending-rows .pending-check:checked"))
+    .map(function (cb) { return cb.value })
+  const envs = state.envs
+    .filter(function (e) { return e.reachable && state.pendingEnvPick[e.mode] })
+    .map(function (e) { return e.mode })
+  errBox("#pending-error", "")
+  if (ids.length === 0) { errBox("#pending-error", "先勾选要发布的句子"); return }
+  if (envs.length === 0) { errBox("#pending-error", "先选择至少一个可用环境"); return }
+  state.busy = true
+  $("#pending-publish").disabled = true
+  try {
+    const data = await api("/api/pending/publish", { method: "POST", body: { ids: ids, envs: envs } })
+    const results = data.results || []
+    const okList = results.filter(function (x) { return x.ok })
+    const bad = results.filter(function (x) { return !x.ok })
+    if (bad.length) {
+      errBox("#pending-error", "部分失败：" + bad.map(function (x) {
+        return x.id + " → " + x.mode + "：" + (x.error || "未知")
+      }).join("；"))
+      toast("发布完成：成功 " + okList.length + "，失败 " + bad.length, true)
+    } else {
+      toast("已发布 " + okList.length + " 项")
+    }
+    await loadPending()
+  } catch (e) {
+    errBox("#pending-error", e.message)
+  } finally {
+    state.busy = false
+    renderPendingPublishState()
+  }
+}
+
+$("#pending-refresh").addEventListener("click", function () { loadPending() })
+$("#pending-all").addEventListener("change", function (ev) {
+  const want = ev.target.checked
+  document.querySelectorAll("#pending-rows .pending-check").forEach(function (cb) { cb.checked = want })
+  renderPendingPublishState()
+})
+$("#pending-publish").addEventListener("click", function () { publishPendingSelected() })
 
 /* ============================ 管理员账号 ============================ */
 

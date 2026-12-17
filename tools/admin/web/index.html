@@ -32,6 +32,7 @@
       <div class="brand">句拼<span id="env-badge" class="env-badge">—</span></div>
       <nav class="menu">
         <button type="button" data-view="library" class="nav active">句库</button>
+        <button type="button" data-view="pending" class="nav">待发布</button>
         <button type="button" data-view="energy" class="nav">能量</button>
         <button type="button" data-view="account" class="nav">管理员账号</button>
         <button type="button" id="logout" class="nav">退出</button>
@@ -45,7 +46,7 @@
           <input id="q" type="search" placeholder="搜英文原句或中文译文…" autocomplete="off" />
           <span id="count" class="muted tiny"></span>
           <span class="grow"></span>
-          <button type="button" id="add-btn" class="primary">新增句子</button>
+          <span class="muted tiny">添加句子：对助手说「jupin」或「添加金句」</span>
         </div>
         <p id="list-error" class="error" hidden></p>
         <table class="list">
@@ -64,6 +65,42 @@
           <tbody id="rows"></tbody>
         </table>
         <p id="empty" class="muted empty" hidden>这个环境里还没有句子。</p>
+      </section>
+
+      <!-- 待发布（jupin skill 产出；发布由用户在这里选环境） -->
+      <section id="view-pending" class="view" hidden>
+        <div class="toolbar">
+          <strong>待发布</strong>
+          <span id="pending-count" class="muted tiny"></span>
+          <span class="grow"></span>
+          <button type="button" id="pending-refresh" class="ghost">刷新</button>
+        </div>
+        <p class="muted tiny">
+          这里只放 jupin skill 生成、还没发布到任何环境的句子。勾选要发布的句子与一个或多个环境，再点发布；
+          发布成功的句子去「句库」里查看和修改。
+        </p>
+        <div class="toolbar" id="pending-envs"></div>
+        <div class="toolbar">
+          <button type="button" class="ghost" id="pending-publish" disabled>发布所选</button>
+          <span class="muted tiny">发布可选任意可用环境；当前登录环境只影响「句库」页读写哪个库。</span>
+        </div>
+        <p id="pending-error" class="error" hidden></p>
+        <table class="list">
+          <thead>
+            <tr>
+              <th class="c-pick"><input type="checkbox" id="pending-all" aria-label="全选" /></th>
+              <th class="c-cover">封面</th>
+              <th>英文原句</th>
+              <th>译文</th>
+              <th class="c-diff">难度</th>
+              <th>试听</th>
+              <th>生成时间</th>
+              <th>已发布环境</th>
+            </tr>
+          </thead>
+          <tbody id="pending-rows"></tbody>
+        </table>
+        <p id="pending-empty" class="muted empty" hidden>还没有待发布句子。用 jupin skill 添加金句吧。</p>
       </section>
 
       <!-- 句子详情（/article/<id>） -->
