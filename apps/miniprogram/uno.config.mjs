@@ -302,7 +302,9 @@ export default {
         '@keyframes rc-dot-breath{0%,100%{opacity:.55;transform:scale(.86)}50%{opacity:1;transform:scale(1)}}' +
         '@keyframes sl-scan{0%{-webkit-mask-position:100% 0}100%{-webkit-mask-position:0% 0}}' +
         '@keyframes sl-words-breathe{from{opacity:1}to{opacity:.5}}' +
-        '@keyframes dock-ai-breathe{0%,100%{color:var(--colors-accent);opacity:1;transform:scale(1)}50%{color:var(--colors-page-on);opacity:.55;transform:scale(.88)}}',
+        '@keyframes dock-ai-breathe{0%,100%{color:var(--colors-accent);opacity:1;transform:scale(1)}50%{color:var(--colors-page-on);opacity:.55;transform:scale(.88)}}' +
+        /* ⭐ 结果页逐词底色：只写 from，to 用词块自己的 score 背景色（由 variant 的 bg-score-…/20 决定） */
+        '@keyframes word-fill{from{background-color:transparent}}',
     },
   ],
 
@@ -327,6 +329,8 @@ export default {
     [/^animate-np-glow-breathe$/, () => ({ animation: 'np-glow-breathe 2.8s ease-in-out infinite' })],
     [/^animate-rc-dot$/, () => ({ animation: 'rc-dot-breath 1.2s ease-in-out infinite' })],
     [/^animate-sl-scan$/, () => ({ animation: 'sl-scan 1.6s linear infinite' })],
+    // ⭐ 结果页逐词上色：只有评分词块挂它；逐词节拍来自内联 animation-delay（index × 60ms）
+    [/^animate-word-fill$/, () => ({ animation: 'word-fill 240ms ease-out both' })],
     [/^animate-sl-words-breathe$/, () => ({ animation: 'sl-words-breathe 1.1s ease-in-out infinite alternate' })],
     [/^animate-dock-ai-breathe$/, () => ({ animation: 'dock-ai-breathe 1.6s ease-in-out infinite' })],
     // 数字等宽：分数/时长要用，preset 没带这一条

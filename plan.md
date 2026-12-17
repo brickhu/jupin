@@ -237,6 +237,15 @@
 
 ### B. 工程
 
+- [ ] **B263** **结果页逐词底色依次上色（纯 CSS）**（2026-12-17 用户定）
+  · 用户：「现在所有词都是有颜色的，你直接实现」—— 确认战绩（confirm）与「最佳战绩」页进入结果态时，
+    评分词块的底色按词序从左到右依次淡入，不再整句同时出现。
+  · `sentence-item` 的评分词块（四档 variant）挂 `animate-word-fill`：keyframes 仍在 uno.config 的 getCSS
+    集中区，`animation: word-fill 240ms ease-out both`；内联 `animation-delay: index * 60ms` 逐词错开。
+    plain / underline（recording）不带动画；不改分数口径与既有颜色。
+  · 做完的标志：确认页与最佳战绩页进入时底色依次淡入；离开结果态再进入能重播；录音 / 浏览不触发；
+    新增 WXML 结构 / Uno 产物守门测试；`pnpm check` 绿。
+
 - [ ] **B218** ~~评分引擎切腾讯新版 SOE~~（2026-12-16 用户改回讯飞；由 **B226** 取代，不实施）
   · `apps/server/src/engines/` 下新增 `tencent.ts`：WSS `wss://soe.cloud.tencent.com/soe/api/<appid>`，沿用已实测签名参数；
     `server_engine_type=16k_en`、`eval_mode=1`、`rec_mode=1`；握手 code=0 后发 16k PCM → `{"type":"end"}` → 等 `final=1`。

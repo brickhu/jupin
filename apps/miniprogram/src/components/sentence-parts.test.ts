@@ -111,6 +111,28 @@ describe('sentence-item', () => {
     expect(ITEM_WXML).toContain('transition-[opacity,background-color]')
   })
 
+  it('⭐ 结果态逐词底色依次淡入：只有四个评分 variant 挂 animate-word-fill，延迟 = index × 60ms', () => {
+    const syllTag = /<view wx:if="\{\{syllables\.length\}\}"[^>]*>/.exec(ITEM_WXML)?.[0] ?? ''
+    const plainTag = /<view wx:else[^>]*>/.exec(ITEM_WXML)?.[0] ?? ''
+    for (const tag of [syllTag, plainTag]) {
+      expect(tag).toContain(
+        "variant === 'red' || variant === 'yellow' || variant === 'green' || variant === 'normal' ? 'animate-word-fill' : ''",
+      )
+      expect(tag).toContain('style="animation-delay:{{index * 60}}ms"')
+    }
+    // 两条词块分支各一处（标点 / link 分支不应该有）
+    expect(ITEM_WXML.split('animate-word-fill').length - 1).toBe(2)
+    expect(ITEM_WXML.split('animation-delay').length - 1).toBe(2)
+    // 未评分（plain）与录音（underline）不在这个集合里 ⇒ 不播结果态动画
+    const animateExpr =
+      /\{\{(variant === 'red' \|\| variant === 'yellow' \|\| variant === 'green' \|\| variant === 'normal') \? 'animate-word-fill' : ''\}\}/.exec(
+        ITEM_WXML,
+      )?.[1] ?? ''
+    expect(animateExpr).toContain('normal')
+    expect(animateExpr).not.toContain('plain')
+    expect(animateExpr).not.toContain('underline')
+  })
+
   it('⭐ pop 的 scale 放在词块 view 上（Skyline 下 text transform 不可靠）', () => {
     expect(SENTENCE_WXML).toContain("index === popWord ? 'scale-105' : 'scale-100'")
     expect(ITEM_WXML).not.toContain('scale-105')

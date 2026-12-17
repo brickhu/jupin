@@ -7,6 +7,8 @@
  * recording= true 时文字走音节下划线（underline）
  * activeWord / popWord = 阅读推进态：未读 50% / 刚到 1.05 倍
  * ⚠️ variants 的逐词评分标色只用词块背景（20% 分值色），不画下划线；下划线只属于 recording。
+ * ⭐ confirm / 最佳战绩的结果态里，评分词块的底色按词序依次淡入（sentence-item 的 animate-word-fill +
+ *    index 驱动的 animation-delay）。plain / underline 不动 —— 所以只有结果态会播。
  * ⚠️ 调用方的 flex-wrap 容器要带 gap-[1px]（词块间 1px）：player / 最佳战绩两处都是。
  *
  * ⚠️ 它**不判断 phase、不调接口**：player 把 phase 翻成 props，最佳战绩只传 parts + variants。

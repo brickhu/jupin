@@ -143,6 +143,16 @@ describe('生成的 WXSS 满足小程序约束', () => {
     expect(css).not.toContain('background-color:rgba(var(--colors-page-on-rgb), 0.2)')
   })
 
+  it('结果页逐词上色：animate-word-fill 产出透明→自身底色的 keyframe，时长 240ms ease-out', async () => {
+    const { css } = await gen('<view class="animate-word-fill bg-score-high/20">')
+    expect(css).toMatch(/@keyframes\s+word-fill\s*\{\s*from\s*\{\s*background-color:\s*transparent\s*;?\s*\}\s*\}/)
+    expect(css).toMatch(/\.animate-word-fill\s*\{\s*animation:\s*word-fill 240ms ease-out both\s*;?\s*\}/)
+    // 只写 from ⇒ 终点是词块自己的 score 色（bg-score-*/20）；不能在 keyframe 里写死颜色
+    const kf = css.match(/@keyframes\s+word-fill\s*\{[^]*?\}\}/)?.[0] ?? ''
+    expect(kf).toContain('background-color:transparent')
+    expect(kf).not.toMatch(/rgba\(|var\(|#[0-9a-fA-F]{3,6}/)
+  })
+
   it('测评维度色：bg-assessment-* 直接用 theme.colors.assessment 的变量', async () => {
     const { css } = await gen(
       '<view class="bg-assessment-accent bg-assessment-accuracy bg-assessment-fluency bg-assessment-accent/16">',
