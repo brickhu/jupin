@@ -1,0 +1,19 @@
+<!-- -- 给改代码的人 --
+  方形命中区里画 176rpx（88px）圆；未选头像时中间是 48rpx（24px）的加号格。
+  button 的平台默认皮肤只在 WXSS 里重置（例外⑤），其余尺寸/颜色全走 UnoCSS。
+-->
+<view class="flex flex-col items-center gap-sm">
+  <button class="ap-button !w-176 !h-176 flex-none"
+          open-type="chooseAvatar"
+          disabled="{{disabled}}"
+          hover-class="{{disabled ? 'none' : 'opacity-70'}}"
+          bindchooseavatar="onChooseAvatar">
+    <view class="w-176 h-176 box-border rounded-full overflow-hidden bg-surface border-2 border-solid border-surface-strong flex items-center justify-center {{disabled ? 'opacity-50' : ''}}">
+      <image wx:if="{{src}}" class="w-full h-full block" src="{{src}}" mode="aspectFill" />
+      <view wx:else class="w-48 h-48 flex items-center justify-center">
+        <text class="text-[48rpx] leading-none font-light text-page-on">+</text>
+      </view>
+    </view>
+  </button>
+  <text wx:if="{{label}}" class="text-base text-page-on">{{label}}</text>
+</view>

@@ -27,6 +27,18 @@
 
 ## 在做
 
+- [ ] **B291** **加入页 / 修改资料页改版：统一表单规格、头像与下拉组件、条款和提交 loading**（2026-12-18 用户定）
+  · 按用户给的两张「加入句拼」图重排：四块（头像 / 表单 / 条款 / 按钮）纵向 `gap=xl`，按钮用 `ui-button` 的 `xl + accent`；
+    底部两行说明 `text-xs`，固定在底部安全区上方 16px；
+  · 输入行统一 `text-sm`、可输入高度 32px、label 槽最小 72px / 宽 24%、行 `gap=sm`、`py=sm / px=xs`；
+    错误项 label 变红（统一组件 prop）；下拉箭头 12×12 放在 24×24 容器中居中；
+  · 头像选择器 88×88、中间 + 24×24，头像 / 下拉 / 条款 / 字段行均组件化；加入页补上性别、年龄（选填）与必勾服务条款，
+    修改资料页继续保留简介；昵称必填且 10 字内；
+  · 统一校验失败时确认按钮 disabled；提交时按钮 loading、导航栏 loading（返回位置换 spinner 且禁止返回）、
+    全部表单控件 disabled；失败 `wx.showToast('加入失败')` 并释放状态；成功回首页并 toast「恭喜你成为句拼的一员」。
+  **做完的标志**：两页布局与组件规则一致；规则单测 + WXML 守门测试 + 小程序 build / typecheck / test / check:docs 通过；
+    commit 带 `plan B291`。
+
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。

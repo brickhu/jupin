@@ -1,9 +1,9 @@
 <!-- -- 给改代码的人 --
-  多行输入：宽度占满字段槽，最小高度 / 字号 / 行高与资料表单里的简介一致。
+  多行输入：宽度占满字段槽，text-sm、最小高 64rpx、行高 1.6，与单行输入同一套规格。
   ⚠️ auto-height 必须是 Boolean 属性透传，否则简介不会随内容长高。
   ⚠️ placeholder-class 的字面量留在这里 —— build 才会把它改写成可用的转义类名。
 -->
-<textarea class="w-full min-h-120 text-32rpx text-page-on leading-[1.6]"
+<textarea class="w-full min-h-64 text-sm text-page-on leading-[1.6] {{disabled ? 'opacity-50' : ''}}"
           value="{{value}}"
           maxlength="{{maxlength}}"
           placeholder="{{placeholder}}"

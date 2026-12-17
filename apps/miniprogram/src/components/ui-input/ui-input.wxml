@@ -1,9 +1,9 @@
 <!-- -- 给改代码的人 --
-  单行输入：尺寸 / 字号 / 色值都取自 theme token；对齐由 align 决定。
+  单行输入：text-sm、高 64rpx（32px）；尺寸 / 字号 / 色值都取自 theme token；对齐由 align 决定。
   ⚠️ type / value / maxlength / focus 必须传到原生 input 上，否则微信昵称等原生能力失效。
   ⚠️ placeholder-class 的字面量留在这里 —— build 才会把它改写成可用的转义类名。
 -->
-<input class="w-full h-88 text-32rpx text-page-on {{align === 'right' ? 'text-right' : 'text-left'}}"
+<input class="w-full h-64 text-sm text-page-on {{align === 'right' ? 'text-right' : 'text-left'}} {{disabled ? 'opacity-50' : ''}}"
        type="{{type}}"
        value="{{value}}"
        maxlength="{{maxlength}}"

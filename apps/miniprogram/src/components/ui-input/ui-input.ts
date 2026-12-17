@@ -10,6 +10,7 @@
  *    用户点进输入框，键盘上方才出现他的微信昵称可以一键填入。
  * ⚠️ 对齐只有 left / right 两种（默认 left）：类名在 WXML 里按条件切换，
  *    不拿到 TS 里拼 —— TS 里的 slash 类不会被 build 改写，会静默失效。
+ * ⚠️ 统一规格：`text-sm`、输入区高 64rpx（32px）；提交中由调用方传 disabled。
  * ⚠️ placeholder 的颜色固定成主题的 page-on/50；改主题只改 token，不在调用方各写一份。
  * ⚠️ ui-input.json 的 styleIsolation: apply-shared 不能删 ——
  *    UnoCSS 工具类都在 app.wxss 里，默认隔离时输入框的尺寸 / 颜色会静默失效。
@@ -29,7 +30,7 @@ Component({
     /** 聚焦（由调用方控制；例如加入页等转场结束后再聚焦昵称框） */
     focus: { type: Boolean, value: false },
     disabled: { type: Boolean, value: false },
-    /** 文本对齐：left（默认）| right —— 表单里带左侧标签时用 right */
+    /** 文本对齐：left（默认）| right */
     align: { type: String, value: 'left' },
     /** 键盘右下角按钮文案：done / go / next / search / send */
     confirmType: { type: String, value: 'done' },

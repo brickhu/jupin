@@ -25,14 +25,19 @@
       leaveDisabled = 确认请求在飞：左侧压暗且不响应（见 nav-bar.ts 的同名属性）。
     -->
     <view class="flex items-center flex-none pl-[24rpx] box-border {{leaveDisabled ? 'opacity-35' : ''}}" style="width:{{sideWidth}}px;"
-          bindtap="onLeftTap" hover-class="{{leaveDisabled ? 'none' : 'opacity-55'}}">
+          bindtap="onLeftTap" hover-class="{{leaveDisabled || loading ? 'none' : 'opacity-55'}}">
+      <!--
+        ⭐ loading：左侧统一变成转圈（先于 avatar / home / back 三种模式判断），
+        同时 onLeftTap 会 return，返回按钮不再响应任何点击。
+      -->
+      <spinner wx:if="{{loading}}" size="32rpx" stroke="4rpx" />
       <!--
         ⭐ 首页这一格：还没加入时是「加入」按钮，加入之后是头像。
 
         ⚠️ 头像是**真实照片**；没配过就用由 user id 生成的 hash-avatar
            （见 lib/avatar.ts，唯一规则；不再用默认占位图 / 昵称首字）。
       -->
-      <block wx:if="{{leftMode === 'avatar'}}">
+      <block wx:elif="{{leftMode === 'avatar'}}">
         <!-- ⭐ 三种状态，判据见 store 的 SessionState：
                · checking（还在问）      → spinner
                · unknown（问不到，断网）  → 「重新连接」，**不画「加入」**

@@ -5,76 +5,111 @@ import { describe, expect, it } from 'vitest'
 const DIR = fileURLToPath(new URL('./', import.meta.url))
 const read = (name: string) => readFileSync(DIR + name, 'utf8')
 const WXML = read('profile-form.wxml').replace(/<!--[\s\S]*?-->/g, ' ')
+const FLAT = WXML.replace(/\s+/g, ' ')
+const TS = read('profile-form.ts').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ')
 const JSON_SRC = JSON.parse(read('profile-form.json')) as {
   styleIsolation?: string
   usingComponents?: Record<string, string>
 }
 
 /**
- * ⭐ 资料表单的守门：加入页 / 修改资料页的文本输入都必须走自研组件，
- *    不让原生 input / textarea 再回到这份共用表单里。
- * ⚠️ 同时钉住微信昵称、数字键盘、自动增高等只在原生节点上生效的属性真的传下去了。
+ * ⭐ 资料表单的守门：加入页 / 修改资料页共用同一份布局、控件、校验与提交状态。
+ * ⚠️ 不让裸 input / textarea 或未注册的新控件回到这份表单里。
  */
-describe('profile-form 的输入框全部走自研组件', () => {
-  it('不再直接写原生 input / textarea', () => {
-    expect(WXML).not.toMatch(/<(?:input|textarea)\b/)
-  })
-
-  it('三个自研组件都注册在 usingComponents，且组件本体 apply-shared', () => {
+describe('profile-form 的统一表单', () => {
+  it('样式隔离与全部共享控件都注册在 usingComponents', () => {
     expect(JSON_SRC.styleIsolation).toBe('apply-shared')
     expect(JSON_SRC.usingComponents).toMatchObject({
+      'ui-avatar-picker': '/components/ui-avatar-picker/ui-avatar-picker',
+      'ui-button': '/components/ui-button/ui-button',
+      'ui-checkbox': '/components/ui-checkbox/ui-checkbox',
       'ui-field': '/components/ui-field/ui-field',
       'ui-input': '/components/ui-input/ui-input',
+      'ui-select': '/components/ui-select/ui-select',
       'ui-textarea': '/components/ui-textarea/ui-textarea',
     })
   })
 
-  it('昵称：微信昵称输入、长度、聚焦、右对齐、受控值与事件都保留', () => {
-    expect(WXML).toContain('<ui-field label="昵称">')
-    expect(WXML).toMatch(/<ui-input[^>]*type="nickname"/)
+  it('不再直接写原生 input / textarea，四块固定按头像 → 表单 → 条款 → 按钮排布', () => {
+    expect(WXML).not.toMatch(/<(?:input|textarea)\b/)
+    expect(WXML).toContain('<view class="flex flex-col gap-xl">')
+    const order = ['<ui-avatar-picker', '<ui-field label="昵称"', '<ui-checkbox', '<ui-button']
+      .map((needle) => FLAT.indexOf(needle))
+    expect(order.every((i) => i >= 0)).toBe(true)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+  })
+
+  it('昵称：必填标记 / 错误态 / 微信昵称能力 / 服务端 32 字上限（本地校验 10 字）', () => {
+    expect(FLAT).toContain('<ui-field label="昵称" required="{{true}}" error="{{nicknameError}}" disabled="{{saving}}">')
     for (const attr of [
+      '<ui-input type="nickname"',
       'maxlength="{{32}}"',
-      'placeholder="填写昵称"',
-      'align="right"',
-      'focus="{{focusNickname}}"',
+      'placeholder="10个字内"',
       'value="{{nickname}}"',
+      'focus="{{focusNickname}}"',
       'bind:input="onNickname"',
-      'bind:blur="onNickname"',
+      'bind:blur="onNicknameBlur"',
     ]) {
-      expect(WXML, attr).toContain(attr)
+      expect(FLAT, attr).toContain(attr)
     }
   })
 
-  it('年龄：数字键盘、3 位长度、值与输入事件都保留', () => {
-    expect(WXML).toContain('<ui-field label="年龄">')
-    for (const attr of [
-      'type="number"',
-      'maxlength="{{3}}"',
-      'placeholder="6–120（选填）"',
-      'value="{{ageText}}"',
-      'bind:input="onAge"',
-    ]) {
-      expect(WXML, attr).toContain(attr)
-    }
+  it('性别与年龄走同一个 ui-select：日期选择器、统一 placeholder、可回传错误态', () => {
+    expect(FLAT).toContain('<ui-field label="性别" disabled="{{saving}}">')
+    expect(FLAT).toContain('mode="selector"')
+    expect(FLAT).toContain('placeholder="点击选择"')
+    expect(FLAT).toContain('bind:change="onGender"')
+    expect(FLAT).toContain('<ui-field label="年龄" error="{{ageError}}" disabled="{{saving}}">')
+    expect(FLAT).toContain('mode="date"')
+    expect(FLAT).toContain('placeholder="年/月/日"')
+    expect(FLAT).toContain('start="{{birthDateStart}}" end="{{birthDateEnd}}"')
+    expect(FLAT).toContain('bind:change="onAgeChange"')
   })
 
-  it('简介：标签在上、自动增高、200 字上限、值与输入事件都保留', () => {
-    expect(WXML).toContain('<ui-field label="简介" vertical="{{true}}">')
-    expect(WXML).toMatch(/<ui-textarea[^>]*maxlength="\{\{200\}\}"/)
+  it('简介只在 showBio=true 时出现，仍走 ui-textarea 且自动增高', () => {
+    expect(FLAT).toContain('<block wx:if="{{showBio}}">')
+    expect(FLAT).toContain('<ui-field label="简介" vertical="{{true}}" disabled="{{saving}}">')
     for (const attr of [
+      '<ui-textarea maxlength="{{200}}"',
       'auto-height="{{true}}"',
       'placeholder="介绍一下自己（选填）"',
       'value="{{bio}}"',
       'bind:input="onBio"',
     ]) {
-      expect(WXML, attr).toContain(attr)
+      expect(FLAT, attr).toContain(attr)
     }
   })
 
-  it('头像与性别也用同一套字段行，标签与控件槽不再各写一遍', () => {
-    expect(WXML).toContain('<ui-field label="头像">')
-    expect(WXML).toContain('<ui-field label="性别">')
-    expect(WXML).toContain('open-type="chooseAvatar"')
-    expect(WXML).toContain('bindchange="onGender"')
+  it('勾选控件与确认按钮：条款文案、按钮 xl + accent、loading / disabled 双向联动', () => {
+    expect(FLAT).toContain('<ui-checkbox checked="{{agreed}}" disabled="{{saving}}" bind:change="onAgreeChange" />')
+    expect(WXML).toContain('「句拼服务条款」')
+    for (const attr of [
+      '<ui-button variant="fill" color="accent" size="xl" roundness="full" width="full"',
+      'loading="{{saving}}"',
+      'disabled="{{!canSubmit}}"',
+      'bind:press="onSubmit"',
+      '>{{submitLabel}}</ui-button>',
+    ]) {
+      expect(FLAT, attr).toContain(attr)
+    }
+  })
+
+  it('提交中所有可交互表单控件都 disabled；底部文案 xs 且固定在安全区上方 16px', () => {
+    const controls = FLAT.match(/<(ui-avatar-picker|ui-input|ui-select|ui-checkbox|ui-textarea)\b[^>]*>/g) ?? []
+    expect(controls.length).toBeGreaterThanOrEqual(6)
+    for (const tag of controls) expect(tag).toContain('disabled="{{saving}}"')
+    expect(FLAT).toContain('bottom-[calc(32rpx_+_env(safe-area-inset-bottom))]')
+    expect(FLAT).toContain('text-xs')
+    expect(WXML).toContain('wx:for="{{footerLines}}"')
+  })
+
+  it('提交：未通过校验不执行；busy / saved / failed 事件与 finally 释放状态都在', () => {
+    expect(TS).toContain('if (this.data.saving || !this.data.canSubmit) return')
+    expect(TS).toContain("this.triggerEvent('busychange', { saving: true })")
+    expect(TS).toContain("this.triggerEvent('busychange', { saving: false })")
+    expect(TS).toContain("this.triggerEvent('saved')")
+    expect(TS).toContain("this.triggerEvent('failed', { message: failure })")
+    expect(TS).toContain('this.setData({ saving: false })')
+    expect(TS).toContain('footerLines: [...BRAND.profileFooter]')
   })
 })

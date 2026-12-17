@@ -1,28 +1,15 @@
 <!--
-  ⭐ 「加入句拼」页 —— 用户从「一个打开小程序的人」变成「榜上有名字的人」的地方。
-
-  ⚠️ 它是一整**页**，不是弹层。弹层那版出过两个具体问题：
-     · 点头像授权时，微信自己的选头像浮层要盖在我们的 mask 上 —— 两层灰叠在一起
-     · 键盘一弹，半屏面板被顶得七零八落
-     页面没有这些问题：系统浮层盖的是页面，键盘把页面整体上推，各归各的。
-
-  ⚠️ 表单本身在 components/profile-form 里，**和「修改资料」页共用同一个** ——
-     真正要紧的不是那两行排版，是保存那一步（上传头像 → 落库 → 更新全局 state），
-     抄第二份的那一刻两边就开始各自演化。这里只负责这一页自己的说法和去处。
+  ⭐ 「加入句拼」页 —— 表单本体与「修改资料」页共用 profile-form。
+  ⚠️ px-lg 是页面左右留白；pt-2xl 是导航栏下到头像的第一段留白。
+     padding-bottom 给固定底部定位文案让出可滚动空间，避免按钮被压住。
+  ⚠️ nav loading 与 form saving 同步：进入提交后返回位是 spinner，不能返回。
 -->
-<!-- ⚠️ padding-top 由 navTop 给（= 导航栏总高 + 12），不要再写 pt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] —— 见 lib/nav.ts -->
-<view class="px-base pb-xl min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
-
-  <!-- left 不填 = auto：栈深度 ≥ 1 时画「返回」 -->
-  <!-- ⭐ 启动遮罩：身份解析完成前整页盖住（见 components/boot-overlay） -->
+<view class="px-lg pb-[calc(160rpx_+_env(safe-area-inset-bottom))] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
   <boot-overlay />
-  <nav-bar id="nav" title="加入句拼" />
+  <nav-bar id="nav" title="加入句拼" loading="{{submitting}}" />
 
-  <!-- autoFocus：新人进来就把微信昵称摆到键盘上方（见组件里的说明）
-       ⭐ registerMode：这一页的「确认加入」就是**注册**（唯一建 users 行的地方）——
-          提交时会调 POST /api/auth/register，见 profile-form 的说明 -->
-  <profile-form submit-label="确认加入" auto-focus="{{true}}" register-mode="{{true}}" bind:saved="onSaved" />
-
-
-
+  <view class="pt-2xl">
+    <profile-form submit-label="确认加入" auto-focus="{{true}}" register-mode="{{true}}"
+                  bind:busychange="onBusyChange" bind:saved="onSaved" bind:failed="onFailed" />
+  </view>
 </view>

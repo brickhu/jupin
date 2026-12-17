@@ -2,8 +2,12 @@
   "component": true,
   "styleIsolation": "apply-shared",
   "usingComponents": {
+    "ui-avatar-picker": "/components/ui-avatar-picker/ui-avatar-picker",
+    "ui-button": "/components/ui-button/ui-button",
+    "ui-checkbox": "/components/ui-checkbox/ui-checkbox",
     "ui-field": "/components/ui-field/ui-field",
     "ui-input": "/components/ui-input/ui-input",
+    "ui-select": "/components/ui-select/ui-select",
     "ui-textarea": "/components/ui-textarea/ui-textarea"
   }
 }

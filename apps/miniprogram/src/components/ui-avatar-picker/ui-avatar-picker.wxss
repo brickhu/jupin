@@ -1,0 +1,21 @@
+/*
+ * 例外⑤：原生 chooseAvatar button 的默认皮肤重置。
+ *
+ * 小程序给 button 的默认 margin / padding / ::after 边框/尺寸，工具类盖不到伪元素；
+ * 圆形、底色、边框、加号尺寸仍在 WXML 里用 UnoCSS。
+ */
+.ap-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  margin: 0 auto;
+  line-height: 1;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+}
+
+.ap-button::after {
+  border: none;
+}

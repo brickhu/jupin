@@ -34,7 +34,8 @@ describe('ui-textarea 契约', () => {
     ]) {
       expect(WXML, attr).toContain(attr)
     }
-    expect(WXML).toContain('w-full min-h-120 text-32rpx text-page-on leading-[1.6]')
+    expect(WXML).toContain('w-full min-h-64 text-sm text-page-on leading-[1.6]')
+    expect(WXML).toContain("{{disabled ? 'opacity-50' : ''}}")
     expect(WXML).toMatch(/<textarea\b/)
   })
 

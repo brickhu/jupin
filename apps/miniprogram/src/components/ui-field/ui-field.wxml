@@ -2,10 +2,13 @@
   默认同行：标签在左，控件槽在右并占满剩余宽度（min-w-0 防止输入框把行撑破）。
   vertical=true 时标签在上、控件槽在下方（多行文本）。
   ⚠️ 标签为空时不画标签 —— 只用控件槽时不会在左边留一个空块。
+  ⚠️ 错误态只有这一份：error=true 时标签（含星号）变红；行距/内边距/slot 宽度都是共享规格。
 -->
-<view class="{{vertical ? 'pt-[24rpx] px-md pb-md' : 'flex items-center justify-between h-112 px-md'}}">
-  <text wx:if="{{label}}" class="text-30rpx text-page-on {{vertical ? 'block mb-sm' : 'flex-none'}}">{{label}}</text>
-  <view class="{{vertical ? '' : 'flex-1 min-w-0 ml-[24rpx] flex justify-end'}}">
+<view class="{{vertical ? 'flex flex-col gap-sm py-sm px-xs' : 'flex items-center gap-sm py-sm px-xs'}} {{disabled ? 'opacity-50' : ''}}">
+  <view wx:if="{{label}}" class="{{vertical ? 'w-full' : 'w-[24%] min-w-144 flex-none box-border'}}">
+    <text class="text-sm leading-[36rpx] {{error ? 'text-error' : 'text-page-on'}}">{{label}}<text wx:if="{{required}}" class="{{error ? 'text-error' : 'text-page-on'}}">*</text></text>
+  </view>
+  <view class="{{vertical ? 'w-full' : 'flex-1 min-w-0'}}">
     <slot />
   </view>
 </view>

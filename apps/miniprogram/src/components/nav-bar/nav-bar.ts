@@ -115,6 +115,12 @@ Component({
      */
     leaveDisabled: { type: Boolean, value: false },
     /**
+     * ⭐ 整条导航栏的 loading 态 —— 页面提交（加入 / 保存资料）期间传 true：
+     *    · 左侧（返回 / 回首页 / 加入）统一换成 spinner，不允许任何左侧动作；
+     *    · 标题仍显示，页面自己的表单同时也 disabled，两者由同一个 saving 状态驱动。
+     */
+    loading: { type: Boolean, value: false },
+    /**
      * ⭐ 覆盖标题颜色（内联 style）——首页的背景是**句子的主题色**（始终浅色），
      *    暗色模式下 `--colors-page-on` 会翻成白色、贴在浅底上看不见。传 `color:<句子 fg>`。
      *    ⚠️ 只作用在标题 + 下拉箭头，不影响其它页面。
@@ -382,8 +388,8 @@ Component({
     },
 
     onLeftTap() {
-      /** ⚠️ 确认请求在飞时返回不可用（见 leaveDisabled 的说明） */
-      if (this.data.leaveDisabled) return
+      /** ⚠️ 确认请求在飞 / 导航 loading 时，左侧一律不可用 */
+      if (this.data.leaveDisabled || this.data.loading) return
       if (this.data.leftMode === 'avatar') {
         // ⚠️ 身份还在解析中：这一格是 spinner，不接受点击（也避免误触重试）
         if (this.data.sessionPending) return

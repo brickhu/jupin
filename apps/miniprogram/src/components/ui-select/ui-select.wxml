@@ -1,0 +1,19 @@
+<!-- -- 给改代码的人 --
+  原生 picker 负责弹层与系统选择；视觉只有一行 text-sm + 右侧 24px 箭头的 24px 容器。
+  ⚠️ 箭头是图标而不是字符；尺寸由 text-xs（24rpx）决定，旋转只改方向。
+-->
+<picker class="block w-full"
+        mode="{{mode}}"
+        range="{{options}}"
+        value="{{value}}"
+        start="{{start}}"
+        end="{{end}}"
+        disabled="{{disabled}}"
+        bindchange="onChange">
+  <view class="h-64 flex items-center gap-sm text-sm">
+    <text class="flex-1 min-w-0 truncate {{display ? 'text-page-on' : 'text-page-on/45'}} {{disabled ? 'opacity-50' : ''}}">{{display || placeholder}}</text>
+    <view class="w-48 h-48 flex-none flex items-center justify-center">
+      <ui-icon name="mdi:chevron-right" class="text-xs leading-none rotate-90 text-page-on/60 {{disabled ? 'opacity-50' : ''}}" />
+    </view>
+  </view>
+</picker>

@@ -9,7 +9,7 @@ const TS = read('ui-field.ts').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^
 const JSON_SRC = JSON.parse(read('ui-field.json')) as Record<string, unknown>
 
 /**
- * ⭐ ui-field 的守门：标签 + 控件槽，只排版不管值。
+ * ⭐ ui-field 的守门：统一输入行的尺寸 / 间距，以及错误态 label 的统一红色。
  * ⚠️ 两种排布都要在：默认同行（标签左、控件右），多行文本的 vertical=true（标签在上）。
  */
 describe('ui-field 契约', () => {
@@ -27,16 +27,30 @@ describe('ui-field 契约', () => {
     expect(WXML).toContain('wx:if="{{label}}"')
   })
 
-  it('同行排布：控件槽占满剩余宽度并靠右；vertical 时改为标签在上', () => {
-    expect(WXML).toContain('flex items-center justify-between h-112 px-md')
-    expect(WXML).toContain('flex-1 min-w-0 ml-[24rpx] flex justify-end')
-    expect(WXML).toContain("vertical ? 'pt-[24rpx] px-md pb-md'")
-    expect(WXML).toContain("vertical ? 'block mb-sm' : 'flex-none'")
+  it('标准行：py-sm / px-xs、gap-sm、text-sm、label 24% 且最小 144rpx', () => {
+    for (const cls of [
+      'flex items-center gap-sm py-sm px-xs',
+      'w-[24%] min-w-144 flex-none box-border',
+      'text-sm leading-[36rpx]',
+      'flex-1 min-w-0',
+      "vertical ? 'w-full' : 'w-[24%] min-w-144 flex-none box-border'",
+    ]) {
+      expect(WXML).toContain(cls)
+    }
   })
 
-  it('只声明布局属性；根节点虚拟化，不新增宿主层', () => {
+  it('错误态统一由 error 驱动：label（含必填星号）变红；禁用整行淡化', () => {
+    expect(WXML).toContain("{{error ? 'text-error' : 'text-page-on'}}")
+    expect(WXML).toContain('wx:if="{{required}}"')
+    expect(WXML).toContain("{{disabled ? 'opacity-50' : ''}}")
+  })
+
+  it('声明排布 / 校验 / 禁用属性；根节点虚拟化，不新增宿主层', () => {
     expect(TS).toContain('options: { virtualHost: true }')
     expect(TS).toContain('label: { type: String, value: \'\' }')
     expect(TS).toContain('vertical: { type: Boolean, value: false }')
+    expect(TS).toContain('required: { type: Boolean, value: false }')
+    expect(TS).toContain('error: { type: Boolean, value: false }')
+    expect(TS).toContain('disabled: { type: Boolean, value: false }')
   })
 })

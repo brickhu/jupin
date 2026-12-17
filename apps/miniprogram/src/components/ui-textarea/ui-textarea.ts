@@ -6,7 +6,8 @@
  *   · 事件：input / blur / focus / confirm，e.detail 与原生事件一致。
  *
  * ⚠️ auto-height 默认 false（与原生 textarea 一致）；要随内容长高的调用方显式传 true。
- * ⚠️ placeholder 颜色固定成主题的 page-on/50；行高 1.6 是多行正文的排版口径。
+ * ⚠️ 与单行输入同一套字号（text-sm）；最小高度 64rpx，行高 1.6 是多行正文的排版口径。
+ * ⚠️ placeholder 颜色固定成主题的 page-on/50。
  * ⚠️ ui-textarea.json 的 styleIsolation: apply-shared 不能删 ——
  *    UnoCSS 工具类都在 app.wxss 里，默认隔离时尺寸 / 颜色会静默失效。
  * ⚠️ virtualHost 让原生 textarea 直接落在父级布局里，不额外生一层无意义的宿主节点。

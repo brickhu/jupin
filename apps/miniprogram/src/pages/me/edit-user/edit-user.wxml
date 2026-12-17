@@ -1,21 +1,14 @@
 <!--
-  ⭐ 「修改资料」页 —— 已经加入的人回来改昵称 / 头像 / 性别 / 年龄 / 简介的地方。
-
-  ⚠️ 它和「加入句拼」页长得像，但不是同一件事，所以是**两个页面**：
-     · 加入页是"你还没有名字，先认领一个"，进来就自动弹键盘、按钮写「确认加入」
-     · 这一页是"你已经在了，来补全资料"，不弹键盘、按钮写「保存」
-     把两件事挤进一个页面，用户会分不清"我到底加入了没有"。
-
-  ⚠️ 表单本身是同一个组件（components/profile-form）——
-     full="{{true}}" 让这一页显示全部字段；加入页不传就是只显示昵称 + 头像。
+  ⭐ 「修改资料」页 —— 与加入页同一套布局与控件，额外多一个简介字段（show-bio=true）。
+  ⚠️ 不再另插一段说明文案：头像 / 表单 / 条款 / 按钮四块的节奏要与加入页完全一致。
+  ⚠️ 提交中 navbar 也 loading（返回位 spinner），与 form 的 saving 同一状态。
 -->
-<view class="px-[24rpx] pb-[60rpx] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
-
-  <!-- ⭐ 启动遮罩：身份解析完成前整页盖住（见 components/boot-overlay） -->
+<view class="px-lg pb-[calc(160rpx_+_env(safe-area-inset-bottom))] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
   <boot-overlay />
-  <nav-bar id="nav" title="修改资料" />
+  <nav-bar id="nav" title="修改资料" loading="{{submitting}}" />
 
-  <text class="text-26rpx text-page-on/65 block px-xs mb-[20rpx] leading-[1.6]">改完之后，榜单上显示的就是新的名字和头像。</text>
-
-  <profile-form submit-label="保存" full="{{true}}" bind:saved="onSaved" />
+  <view class="pt-2xl">
+    <profile-form submit-label="保存" show-bio="{{true}}"
+                  bind:busychange="onBusyChange" bind:saved="onSaved" bind:failed="onFailed" />
+  </view>
 </view>
