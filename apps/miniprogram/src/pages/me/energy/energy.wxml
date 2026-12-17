@@ -98,7 +98,9 @@
           wx:for="{{packs}}" wx:key="code"
           data-code="{{item.code}}" bindtap="onBuy"
           hover-class="{{item.sellable ? 'active__opacity-60' : ''}}">
-      <view class="w-[84rpx] h-[84rpx] rounded-[22rpx] bg-warning flex items-center justify-center mr-[24rpx] shrink-0">
+      <!-- ⭐ 道具图按商品码取自本地静态资源；认不出来的码退回 ∞ 占位块 -->
+      <image wx:if="{{item.image}}" class="w-[84rpx] h-[84rpx] mr-[24rpx] shrink-0" src="{{item.image}}" mode="aspectFit" />
+      <view wx:else class="w-[84rpx] h-[84rpx] rounded-[22rpx] bg-warning flex items-center justify-center mr-[24rpx] shrink-0">
         <ui-icon class="text-[46rpx] text-white" name="mdi:infinity" />
       </view>
       <view class="flex-1 min-w-0">

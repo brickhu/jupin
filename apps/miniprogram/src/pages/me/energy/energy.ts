@@ -55,6 +55,17 @@ const REASON_TEXT: Record<string, string> = {
   ad_reward: '看视频',
 }
 
+/**
+ * ⭐ 商品码 → 道具图（打包在小程序里的静态资源，200×200；单日 / 单月 / 全年）。
+ * ⚠️ 图可以写在端侧（随版本发布）；价格不行，价格一律从服务端拿。
+ * ⚠️ 认不出来的商品码不给图 —— WXML 用 ∞ 占位块兜底，新档位先上不会把卡片弄坏。
+ */
+const GOODS_IMAGE: Record<string, string> = {
+  infinite_energy_1d: '/assets/energy/1d.png',
+  infinite_energy_1m: '/assets/energy/1m.png',
+  infinite_energy_1y: '/assets/energy/1y.png',
+}
+
 /** 一位小数都不留的角标数：价格统一用「元」显示，整数元就不带小数点 */
 function yuanText(fen: number): string {
   const yuan = fen / 100
@@ -223,7 +234,7 @@ Page({
      * ⭐ 只有无限能量包（`kind === 'infinite_energy'`）。
      * ⚠️ 旧的「买 N% 能量」三档已下线；这里按 kind 过滤，端侧不写死商品码。
      */
-    packs: [] as (ShopGoodsItem & { priceText: string })[],
+    packs: [] as (ShopGoodsItem & { priceText: string; image: string })[],
     /** 0 现网 / 1 沙箱 —— 沙箱时页面上要标出来，免得测试时以为花的是真钱 */
     payEnv: 0,
 
@@ -301,7 +312,11 @@ Page({
         hasMore: energy.nextBefore !== null,
         packs: shop.items
           .filter((g) => g.kind === GOODS_KIND.infiniteEnergy)
-          .map((g) => ({ ...g, priceText: '¥' + yuanText(g.priceFen) })),
+          .map((g) => ({
+            ...g,
+            priceText: '¥' + yuanText(g.priceFen),
+            image: GOODS_IMAGE[g.code] ?? '',
+          })),
         payEnv: shop.payEnv,
       })
     } catch (err) {
