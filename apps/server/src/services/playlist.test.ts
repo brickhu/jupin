@@ -97,7 +97,7 @@ describe('spread —— 同标签最多连 2 句', () => {
   })
 })
 
-describe('orderPlaylist —— 配额与确定性', () => {
+describe('orderPlaylist —— 排序与确定性', () => {
   it('同一个 seed 结果完全一致（翻页不漂移）', () => {
     const cands = Array.from({ length: 30 }, (_, i) => mk('a' + i, ['X']))
     const a = orderPlaylist(cands, 7, 'seed-1').map((c) => c.articleId)

@@ -141,7 +141,7 @@ function hash01(a: string, b: string, seed: string): number {
 }
 
 /**
- * Gumbel-Top-k 的 key：`utility / τ + Gumbel`。
+ * Gumbel-Top-k 的 key：`utility + GUMBEL_SCALE × Gumbel`。
  *
  * ⚠️ 这是"加权随机抽样"的主流做法：分数高的更容易排前面，但**不是每次同一批**；
  *    同一个 seed 下结果完全可复现（所以能翻页）。
