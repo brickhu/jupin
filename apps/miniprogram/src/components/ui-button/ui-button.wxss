@@ -15,6 +15,8 @@
  *   ghost   : bg=透明      border=透明          text=--ub-bg
  *   glass   : bg=--ub-bg 5% + 边框 --ub-bg 50% + 模糊  text=--ub-bg
  * ⚠️ 外部覆盖仍走 --btn-bg / --btn-fg；disabled 按 variant 各自 color-mix。
+ * ⚠️ 禁用态不画高光渐变；有底的 fill / glass 用同一个 --ub-disabled-alpha 同时算
+ *    背景与边框，透明无底的 outline / ghost 则两者都明确为 transparent。
  */
 
 /*
@@ -121,30 +123,36 @@
   backdrop-filter: blur(20rpx);
 }
 
+/* 禁用态统一去掉高光渐变（所有 variant 都经过这里） */
+.ub-disabled { background-image: none; }
+
 .ub-disabled.ub-fill {
+  --ub-disabled-alpha: 50%;
   background-color: var(--ub-bg);
-  background-color: color-mix(in srgb, var(--ub-bg) 50%, transparent);
-  background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0));
+  background-color: color-mix(in srgb, var(--ub-bg) var(--ub-disabled-alpha), transparent);
   border-color: var(--ub-bg);
-  border-color: color-mix(in srgb, var(--ub-bg) 50%, transparent);
+  border-color: color-mix(in srgb, var(--ub-bg) var(--ub-disabled-alpha), transparent);
   color: var(--ub-fg);
   color: color-mix(in srgb, var(--ub-fg) 50%, transparent);
 }
 .ub-disabled.ub-outline {
-  border-color: var(--ub-bg);
-  border-color: color-mix(in srgb, var(--ub-bg) 50%, transparent);
+  background-color: transparent;
+  border-color: transparent;
   color: var(--ub-bg);
   color: color-mix(in srgb, var(--ub-bg) 50%, transparent);
 }
 .ub-disabled.ub-ghost {
+  background-color: transparent;
+  border-color: transparent;
   color: var(--ub-bg);
   color: color-mix(in srgb, var(--ub-bg) 50%, transparent);
 }
 .ub-disabled.ub-glass {
+  --ub-disabled-alpha: 2.5%;
   background-color: var(--ub-bg);
-  background-color: color-mix(in srgb, var(--ub-bg) 2.5%, transparent);
+  background-color: color-mix(in srgb, var(--ub-bg) var(--ub-disabled-alpha), transparent);
   border-color: var(--ub-bg);
-  border-color: color-mix(in srgb, var(--ub-bg) 25%, transparent);
+  border-color: color-mix(in srgb, var(--ub-bg) var(--ub-disabled-alpha), transparent);
   color: var(--ub-bg);
   color: color-mix(in srgb, var(--ub-bg) 50%, transparent);
 }
