@@ -70,7 +70,7 @@ import {
   stopAudio,
   subscribePlayer,
 } from '../../lib/playback'
-import type { PlayItemCheck, PlayItemInfo, PlayItemStats, PlayerState } from './play-item-info'
+import type { PlayItemCheck, PlayItemInfo, PlayerState } from './play-item-info'
 
 /** ⭐ 统一主题：所有句子页都用全局 page / page-on，不再跟每句 theme 变 */
 const PAGE_BG = 'var(--colors-page)'
@@ -438,8 +438,8 @@ Component({
     dockScoreText: '',
     /** 0–9 的竖条内容 */
     rollDigits: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'],
-    dockRankNum: '',
-    dockRankTotal: '',
+    /** 浏览态胶囊右侧名次文案：`No.N`（不显示总人数） */
+    dockRankText: '',
     dockPendingText: '',
     dockFg: PAGE_FG,
     dockBg: PAGE_BG,
@@ -1412,9 +1412,7 @@ Component({
 
     /** 底部三态（CTA / 待确认 / 战绩胶囊）+ 分数滚动 + 人数 */
     applyDock(info: PlayItemInfo): void {
-      const stats: PlayItemStats = info.stats
       const rank = info.mine.rank ?? 0
-      const total = stats.participants
       this.setData({
         dockJoined: info.mine.joined,
         /** ⚠️ 参与未知不能画未参与 CTA：保持骨架，等 store 有结论后再 applyDock */
@@ -1426,8 +1424,7 @@ Component({
           info.mine.pending && typeof info.mine.pending.score === 'number'
             ? formatScore(info.mine.pending.score)
             : '',
-        dockRankNum: rank > 0 ? String(rank) : '',
-        dockRankTotal: rank > 0 && typeof total === 'number' ? '/' + total : '',
+        dockRankText: rank > 0 ? 'No.' + rank : '',
       })
       this.syncDockScore(info.mine.bestScore !== null ? formatScore(info.mine.bestScore) : '')
     },

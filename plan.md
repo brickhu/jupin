@@ -27,6 +27,11 @@
 
 ## 在做
 
+- [ ] **B286** **浏览态战绩胶囊：名次改 `No.N`（不带总人数）+ 分享按钮前 8px；左侧文案改「最佳：」**（2026-12-17 用户）
+  · 用户：「1. 1/1 修改为：No.N, 和分享按钮之间预留8px的间距；2. 左侧文案简化为：最佳: 87.5」。
+  · player.applyDock：rank → `dockRankText = rank > 0 ? 'No.' + rank : ''`（不再拼 `/总人数`，旧 dockRankTotal 删掉）；
+    右侧 group gap 4rpx → 8px；左侧「最高分：」→「最佳：」。
+  · 做完的标志：rank=3 时显示 `No.3`；No.3 与分享按钮之间 8px；左侧显示「最佳：87.5」；测试 / build 绿。
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。

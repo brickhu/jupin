@@ -201,7 +201,7 @@
           <view class="w-full flex items-center justify-between">
             <view class="flex items-center">
           <ui-icon class="text-[length:48rpx] text-success" name="local:checked" />
-          <text class="ml-sm text-sm opacity-50">最高分：</text>
+          <text class="ml-sm text-sm opacity-50">最佳：</text>
           <view class="text-sm font-bold inline-flex items-end tabular-nums">
             <view wx:if="{{dockScore.h >= 0}}" class="inline-block h-[1em] overflow-hidden leading-none">
               <view class="flex flex-col leading-none will-change-transform transition-transform duration-[620ms] ease-[cubic-bezier(0.22,1,0.36,1)]" style="transform:translateY(-{{dockScore.h}}em)">
@@ -226,9 +226,8 @@
             </view>
           </view>
         </view>
-        <view class="flex items-center gap-[4rpx]">
-          <text class="text-sm font-bold">{{dockRankNum}}</text>
-          <text class="text-sm opacity-50">{{dockRankTotal}}</text>
+        <view class="flex items-center gap-[8px]">
+          <text wx:if="{{dockRankText}}" class="text-sm font-bold">{{dockRankText}}</text>
           <!-- -- 给改代码的人 -- 独立分享按钮：24×24px 命中区；内层 ui-button 自己 capture tap，不触发外层胶囊的 onOpenBest -->
           <ui-button variant="ghost" size="24px" roundness="full" onlyIcon icon="local:share"
                      bind:press="onOpenShareBest" />
