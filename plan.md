@@ -27,13 +27,6 @@
 
 ## 在做
 
-- [ ] **B301** **作者署名改成独立 inline-block（不是拼进译文文本），译文行高降到 1.6**
-  · 用户：「author 单独做成一个inner-block, 一行放不下就折行，译文区域的行高可以减小一点」。
-  · 「— name」单独 `<text class="inline-block">`（与译文间距 `ml-[0.35em]`），与译文同为 1.6 行高；
-    译文最后一行放得下就同行，放不下整块折到下一行，太长时块内再折。
-  · 高度预算 / max-height 的折行估算跟着改成 inline-block 规则，行高 44.8rpx；句子详情页同样。
-  **做完的标志**：两处译文署名都是独立 inline-block；1.6 行高；预算单测覆盖同行 / 折行；
-    typecheck / test / check:docs 绿；commit 带 `plan B301`。
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。
@@ -2762,6 +2755,14 @@
   **做完的标志**：有 `author` 的句子在句子屏 / 详情页译文尾部有 `— name`，无 `author` 原样；
     长译文 / 长署名的字号变小且译文完整可见；新增字号预算 / 展示单测，typecheck / test / check:docs 绿；
     commit 带 `plan B300`。
+
+- [x] **B301** **作者署名改成独立 inline-block（不是拼进译文文本），译文行高降到 1.6**
+  · 用户：「author 单独做成一个inner-block, 一行放不下就折行，译文区域的行高可以减小一点」。
+  · 「— name」单独 `<text class="inline-block">`（与译文间距 `ml-[0.35em]`），与译文同为 1.6 行高；
+    译文最后一行放得下就同行，放不下整块折到下一行，太长时块内再折。
+  · 高度预算 / max-height 的折行估算跟着改成 inline-block 规则，行高 44.8rpx；句子详情页同样。
+  **做完的标志**：两处译文署名都是独立 inline-block；1.6 行高；预算单测覆盖同行 / 折行；
+    typecheck / test / check:docs 绿；commit 带 `plan B301`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
