@@ -237,17 +237,6 @@
 
 ### B. 工程
 
-- [ ] **B264** **confirm 入场顺序：逐词上色 → 分数（分值条与总分同拍）→ footer**（2026-12-17 用户定）
-  · 用户：「footer基本上把占位放好，然后完成词块逐个上色动画，然后显示底部分数，
-    分值条和总分的数字动画同步执行，然后再显示底部按钮」。
-  · `lib/confirm-reveal.ts` 按词数算时间轴：`scoreMs = (n−1)×60 + 240 + 80`；
-    `footerMs = scoreMs + 180 + 900 + 120`。confirm 的分数块用 `animation-delay: checkScoreDelayMs`，
-    `score-panel` 用 `revealDelay`：三条分值条与总分滚轮统一在 +180ms 起跑（去掉原来逐条 80ms 错开）；
-    footer 整块从 confirm 起占位、`animate-sl-body-in` + `animation-delay: checkFooterDelayMs` 淡入，
-    到点前 `pointer-events-none`，`checkFooterReady` 的计时器 + `onConfirm` 双挡。
-  · 做完的标志：确认页按顺序只播一次；词数不同时基准跟着变；无词分 / 重进 confirm 不出负延迟；
-    离开 confirm 清掉 footer 计时器；相关守门测试 + `pnpm check`。
-
 - [ ] **B218** ~~评分引擎切腾讯新版 SOE~~（2026-12-16 用户改回讯飞；由 **B226** 取代，不实施）
   · `apps/server/src/engines/` 下新增 `tencent.ts`：WSS `wss://soe.cloud.tencent.com/soe/api/<appid>`，沿用已实测签名参数；
     `server_engine_type=16k_en`、`eval_mode=1`、`rec_mode=1`；握手 code=0 后发 16k PCM → `{"type":"end"}` → 等 `final=1`。
@@ -2474,6 +2463,17 @@
     plain / underline（recording）不带动画；不改分数口径与既有颜色。
   · 做完的标志：确认页与最佳战绩页进入时底色依次淡入；离开结果态再进入能重播；录音 / 浏览不触发；
     新增 WXML 结构 / Uno 产物守门测试；`pnpm check` 绿。
+
+- [x] **B264** **confirm 入场顺序：逐词上色 → 分数（分值条与总分同拍）→ footer**（2026-12-17 用户定）
+  · 用户：「footer基本上把占位放好，然后完成词块逐个上色动画，然后显示底部分数，
+    分值条和总分的数字动画同步执行，然后再显示底部按钮」。
+  · `lib/confirm-reveal.ts` 按词数算时间轴：`scoreMs = (n−1)×60 + 240 + 80`；
+    `footerMs = scoreMs + 180 + 900 + 120`。confirm 的分数块用 `animation-delay: checkScoreDelayMs`，
+    `score-panel` 用 `revealDelay`：三条分值条与总分滚轮统一在 +180ms 起跑（去掉原来逐条 80ms 错开）；
+    footer 整块从 confirm 起占位、`animate-sl-body-in` + `animation-delay: checkFooterDelayMs` 淡入，
+    到点前 `pointer-events-none`，`checkFooterReady` 的计时器 + `onConfirm` 双挡。
+  · 做完的标志：确认页按顺序只播一次；词数不同时基准跟着变；无词分 / 重进 confirm 不出负延迟；
+    离开 confirm 清掉 footer 计时器；相关守门测试 + `pnpm check`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
