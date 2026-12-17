@@ -1335,6 +1335,11 @@ export interface ProfileUpdateResponse {
 
 export interface MeResponse {
   id: number
+  /**
+   * 加入时间（ISO，用户行创建时刻）—— 修改资料页的「加入于…」用它。
+   * ⚠️ 服务端时间，不是设备本地时钟。
+   */
+  createdAt: string
   nickname: string | null
   avatarUrl: string | null
   /** 性别：'male' | 'female'；null = 未填 */

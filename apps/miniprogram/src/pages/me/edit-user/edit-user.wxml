@@ -1,9 +1,10 @@
 <!--
-  ⭐ 「修改资料」页 —— 与加入页同一套布局与控件，额外多一个简介字段（show-bio=true）。
-  ⚠️ 不再另插一段说明文案：头像 / 表单 / 条款 / 按钮四块的节奏要与加入页完全一致。
+  ⭐ 「修改资料」页 —— 与加入页共用表单与控件，额外多一个简介字段（show-bio=true）。
+  ⚠️ 这里不显示服务条款，也不显示固定底部文案：原条款位改为一行灰字加入时间。
+  ⚠️ 没有 footer 后底部留白收回到普通安全区，不再为固定文案预留 160rpx。
   ⚠️ 提交中 navbar 也 loading（返回位 spinner），与 form 的 saving 同一状态。
 -->
-<view class="px-lg pb-[calc(160rpx_+_env(safe-area-inset-bottom))] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
+<view class="px-lg pb-[calc(48rpx_+_env(safe-area-inset-bottom))] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
   <boot-overlay />
   <nav-bar id="nav" title="修改资料" loading="{{submitting}}" />
 

@@ -61,3 +61,15 @@ export function agoText(iso: string | null | undefined, now: number = Date.now()
   if (p.y === beijingParts(now).y) return pad2(p.m) + '-' + pad2(p.d) + ' ' + clock
   return p.y + '-' + pad2(p.m) + '-' + pad2(p.d) + ' ' + clock
 }
+
+/**
+ * 修改资料页的「加入于…」—— 精确到分钟，按北京时间（与服务端时间口径一致）。
+ * ⚠️ 拿不到 / 解析不了就返回空串，让调用方不画带 Invalid Date 的假文案。
+ */
+export function joinedAtText(iso: string | null | undefined): string {
+  if (!iso) return ''
+  const t = new Date(iso).getTime()
+  if (!Number.isFinite(t)) return ''
+  const p = beijingParts(t)
+  return '加入于' + p.y + '年' + p.m + '月' + p.d + '日 ' + p.hh + ':' + p.mm
+}

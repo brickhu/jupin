@@ -35,6 +35,7 @@ export async function buildMeView(user: User): Promise<MeResponse> {
 
   return {
     id: user.id,
+    createdAt: user.createdAt.toISOString(),
     nickname: user.nickname,
     avatarUrl: user.avatarUrl,
     gender: (user.gender ?? null) as 'male' | 'female' | null,

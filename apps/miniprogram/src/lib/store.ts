@@ -392,6 +392,7 @@ function ensureUserInfo(): MeResponse {
   return (
     state.userInfo ?? {
       id: 0,
+      createdAt: '',
       nickname: null,
       avatarUrl: null,
       gender: null,
@@ -724,4 +725,3 @@ export function applyProfilePatch(patch: ProfileUpdateResponse): void {
 export function reset(): void {
   commit(emptyState())
 }
-

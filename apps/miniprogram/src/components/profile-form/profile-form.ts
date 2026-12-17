@@ -7,6 +7,7 @@ import { resolveCloudFileUrl } from '../../lib/cloud-file'
 import { refreshMe } from '../../lib/join'
 import { requireIdentity } from '../../lib/auth'
 import * as me from '../../lib/store'
+import { joinedAtText as formatJoinedAt } from '../../lib/time'
 import {
   ageFromBirthDate,
   ageInvalid,
@@ -20,14 +21,15 @@ import {
 /**
  * ⭐ 资料表单 —— 「加入句拼」和「修改资料」共用同一个。
  *
- * 排版四块：头像 → 输入表单 → 服务条款 → 确认按钮（根布局 gap-xl）；
- * 两行定位文案固定在底部安全区上方 16px，不跟着表单滚动。
+ * 加入页四块：头像 → 输入表单 → 服务条款 → 确认按钮（根布局 gap-xl），
+ * 两行定位文案固定在底部安全区上方 16px；修改资料页不显示条款和底部文案。
  *
  * ⚠️ 两个页面的差别用属性传进来：
  *    · submitLabel —— 按钮说「确认加入」还是「保存」
  *    · autoFocus   —— 新人要自动聚焦昵称框，来改资料的人不要
  *    · showBio     —— 修改资料页保留简介；加入页不展示简介
- *    · registerMode—— 加入页提交时调 register()；这是全站唯一会建 users 行的地方
+ *    · registerMode—— 加入页提交时调 register()；这是全站唯一会建 users 行的地方，
+ *                      同时决定是否显示条款与底部 footer（修改资料页都不显示）
  *
  * ⚠️⚠️ 头像有两个字段，别合并：
  *    · avatarSrc  —— 显示用。已有头像先换成临时地址；用户重新选后立即换成本地临时路径。
@@ -35,7 +37,7 @@ import {
  *
  * ⚠️ 校验规则住 profile-form-rules.ts：
  *    · 昵称必填且 10 个 Unicode 字符内；超长 / 空白失焦时 label 红
- *    · 条款必须勾选；年龄选填，由出生日期折算为 6–120 岁
+ *    · 加入页条款必须勾选（修改资料页不展示条款）；年龄选填，由出生日期折算为 6–120 岁
  *    · canSubmit=false 时确认按钮 disabled；saving 时全表单禁用
  *
  * ⚠️ 保存这一步必须共用：头像上传换 fileID → 落库 → 用返回更新全局 state。
@@ -95,11 +97,13 @@ Component({
     saving: false,
     nicknameTouched: false,
     nicknameError: false,
-    /** 加入默认不勾；修改资料默认已同意（已经在句拼里） */
+    /** 加入页需勾选条款；修改资料页不展示条款，校验时视作已满足 */
     agreed: false,
     canSubmit: false,
     /** 定位文案唯一来源：packages/shared/src/brand.ts */
     footerLines: [...BRAND.profileFooter],
+    /** 修改资料页的灰字「加入于…」；拿不到 createdAt 时为空串 */
+    joinedAtText: '',
   },
 
   lifetimes: {
@@ -126,6 +130,7 @@ Component({
           bio: p?.bio ?? '',
           agreed: this.data.registerMode !== true,
           nicknameTouched: false,
+          joinedAtText: formatJoinedAt(p?.createdAt),
         },
         () => this.refreshValidation(),
       )
@@ -157,7 +162,7 @@ Component({
         nicknameError: nicknameErrorVisible(nickname, this.data.nicknameTouched === true),
         canSubmit: canSubmitProfile({
           nickname,
-          agreed: this.data.agreed === true,
+          agreed: this.data.registerMode !== true || this.data.agreed === true,
           age: this.data.age,
         }),
       })

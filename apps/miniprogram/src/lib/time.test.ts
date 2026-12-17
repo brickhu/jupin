@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { agoText } from './time'
+import { agoText, joinedAtText } from './time'
 
 /**
  * ⚠️ 这些断言钉的是**用户看到的那一行字**，不是格式偏好：
@@ -56,5 +56,19 @@ describe('agoText —— 挑战记录的时间（精确到分）', () => {
 
   it('设备时钟比服务端慢（时间在未来）不显示成负数', () => {
     expect(agoText(at(-90_000), NOW)).toBe('刚刚')
+  })
+})
+
+describe('joinedAtText —— 修改资料页的加入时间', () => {
+  it('按北京时间显示「加入于N年N月N日 HH:MM」', () => {
+    expect(joinedAtText('2026-09-20T16:05:00Z')).toBe('加入于2026年9月21日 00:05')
+    expect(joinedAtText('2025-03-05T01:03:00Z')).toBe('加入于2025年3月5日 09:03')
+  })
+
+  it('拿不到 / 解析不了时间返回空串，不画 Invalid Date', () => {
+    expect(joinedAtText(null)).toBe('')
+    expect(joinedAtText(undefined)).toBe('')
+    expect(joinedAtText('')).toBe('')
+    expect(joinedAtText('昨天')).toBe('')
   })
 })

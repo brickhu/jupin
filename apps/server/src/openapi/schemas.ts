@@ -607,6 +607,9 @@ export const MeResponseSchema = okEnvelope(
   z
     .object({
       id: z.number().int(),
+      createdAt: z.string().openapi({
+        description: '加入时间（ISO，用户行创建时刻）',
+      }),
       nickname: z.string().nullable(),
       /** ⚠️ 云存储 fileID（cloud://…），端侧要换址 */
       avatarUrl: z.string().nullable(),

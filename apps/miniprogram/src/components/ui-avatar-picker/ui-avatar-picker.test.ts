@@ -32,6 +32,14 @@ describe('ui-avatar-picker 契约', () => {
     expect(FLAT).toContain('wx:if="{{src}}"')
   })
 
+  it('头像下方文案按 src 切换：无头像「添加头像」，有头像「修改头像」；aria-label 共用', () => {
+    expect(FLAT).toContain('aria-label="{{actionLabel}}"')
+    expect(FLAT).toContain('>{{actionLabel}}</text>')
+    expect(TS).toContain("const actionLabel = src ? '修改头像' : '添加头像'")
+    expect(TS).toContain('syncActionLabel')
+    expect(TS).toContain("actionLabel: '添加头像'")
+  })
+
   it('只抛 choose；disabled 时吞掉事件', () => {
     expect(TS).toContain('if (this.data.disabled) return')
     expect(TS).toContain("this.triggerEvent('choose', { avatarUrl })")
