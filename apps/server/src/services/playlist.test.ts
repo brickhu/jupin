@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { nextIntervalDays } from './article-views'
-import { decodeCursor, encodeCursor, fitScore, orderPlaylist, spread, W } from './playlist'
+import { decodeCursor, encodeCursor, fitScore, orderPlaylist, REREAD_EVERY, spread } from './playlist'
 import { levelFromSamples } from './user-level'
 
 const createdAt = () => new Date('2026-11-01T00:00:00Z')
@@ -13,6 +13,7 @@ const mk = (
     unseen?: number
     participants?: number
     difficulty?: 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2'
+    lastTouchedAt?: number
     due?: number
   } = {},
 ) => ({
@@ -27,6 +28,7 @@ const mk = (
   audios: null,
   participants: opts.participants ?? 0,
   unseen: opts.unseen ?? 1,
+  lastTouchedAt: opts.lastTouchedAt ?? 0,
   due: opts.due ?? 0,
 })
 
@@ -118,39 +120,63 @@ describe('orderPlaylist —— 排序与确定性', () => {
   })
 })
 
-describe('推荐排序 —— 「没刷到过 × 参与人数」是最大的一项', () => {
+describe('推荐排序 —— 没刷到过的一律先上，按参与人数排；老句每 N 条穿插 1 条', () => {
   const profile = { levelRank: 2, completionByRank: [] }
 
-  it('opportunity 是最大的单项权重（0.5，其余每一项都小于它）', () => {
-    expect(W.opportunity).toBeGreaterThan(W.level)
-    expect(W.opportunity).toBeGreaterThan(W.completion)
-    expect(W.opportunity).toBeGreaterThan(W.fresh)
-    expect(W.opportunity).toBeGreaterThan(W.due)
-    expect(W.opportunity).toBeGreaterThan(W.random)
+  it('没刷到过的句子一律先于刷到过的（哪怕它参与人数更少）', () => {
+    const fresh = mk('fresh', ['X'], { participants: 1 })
+    const seen = mk('seen', ['X'], { participants: 999, unseen: 0, lastTouchedAt: 1 })
+    const out = orderPlaylist([seen, fresh], 7, 'seed').map((c) => c.articleId)
+    expect(out).toEqual(['fresh', 'seen'])
   })
 
-  it('都没刷到过：参与人数越多，utility 越高', () => {
-    const hot = mk('hot', ['X'], { participants: 100 })
-    const cold = mk('cold', ['X'], { participants: 1 })
-    expect(fitScore(hot, profile, 100)).toBeGreaterThan(fitScore(cold, profile, 100))
+  it('都没刷到过：参与人数越多越先（英语水平不能反超参与人数）', () => {
+    const hotFar = mk('hot', ['X'], { participants: 100, difficulty: 'C2' })
+    const coldAtLevel = mk('cold', ['X'], { participants: 1, difficulty: 'B1' })
+    const out = orderPlaylist([coldAtLevel, hotFar], 7, 'seed').map((c) => c.articleId)
+    expect(out).toEqual(['hot', 'cold'])
   })
 
-  it('没刷到过 × 人多 > 已刷到过 × 人更多：刷到过的拿不到 opportunity 分', () => {
-    const unseenHot = mk('a', ['X'], { participants: 100 })
-    const seenHot = mk('b', ['X'], { participants: 1000, unseen: 0 })
-    expect(fitScore(unseenHot, profile, 1000)).toBeGreaterThan(fitScore(seenHot, profile, 1000))
+  it(`每 ${REREAD_EVERY} 条没刷到过的句子后穿插 1 条老句；新句用完再接剩余老句`, () => {
+    const fresh = Array.from({ length: 12 }, (_, i) => mk('n' + i, ['X'], { participants: 100 - i }))
+    const old = [
+      mk('o1', ['X'], { unseen: 0, lastTouchedAt: 1, participants: 5 }),
+      mk('o2', ['X'], { unseen: 0, lastTouchedAt: 2, participants: 5 }),
+      mk('o3', ['X'], { unseen: 0, lastTouchedAt: 3, participants: 5 }),
+      mk('o4', ['X'], { unseen: 0, lastTouchedAt: 4, participants: 5 }),
+    ]
+    const out = orderPlaylist([...fresh, ...old], 7, 'seed').map((c) => c.articleId)
+    expect(out.slice(0, 5)).toEqual(['n0', 'n1', 'n2', 'n3', 'n4'])
+    expect(out[5]).toBe('o1')
+    expect(out.slice(6, 11)).toEqual(['n5', 'n6', 'n7', 'n8', 'n9'])
+    expect(out[11]).toBe('o2')
+    expect(out.slice(12)).toEqual(['n10', 'n11', 'o3', 'o4'])
   })
 
-  it('英语水平：难度离 users.level − 1 越近，分越高', () => {
+  it('老句重读：距上次参与越久越优先（参与人数再多也不能插队）', () => {
+    const longAgo = mk('longAgo', ['X'], { unseen: 0, participants: 1, lastTouchedAt: 100 })
+    const recent = mk('recent', ['X'], { unseen: 0, participants: 999, lastTouchedAt: 900 })
+    const out = orderPlaylist([recent, longAgo], 7, 'seed').map((c) => c.articleId)
+    expect(out).toEqual(['longAgo', 'recent'])
+  })
+
+  it('老句重读：同样久没参与，参与人数多的先', () => {
+    const few = mk('few', ['X'], { unseen: 0, participants: 1, lastTouchedAt: 500 })
+    const many = mk('many', ['X'], { unseen: 0, participants: 50, lastTouchedAt: 500 })
+    const out = orderPlaylist([few, many], 7, 'seed').map((c) => c.articleId)
+    expect(out).toEqual(['many', 'few'])
+  })
+
+  it('并列时才用个人适配度：英语水平离 users.level − 1 越近，分越高', () => {
     const atLevel = mk('a', ['X'], { difficulty: 'B1' })
     const far = mk('b', ['X'], { difficulty: 'C2' })
-    expect(fitScore(atLevel, profile, 100)).toBeGreaterThan(fitScore(far, profile, 100))
+    expect(fitScore(atLevel, profile)).toBeGreaterThan(fitScore(far, profile))
   })
 
   it('历史完播率：这个难度档的完播率高，分越高', () => {
     const c = mk('a', ['X'], { difficulty: 'B1' })
-    const low = fitScore(c, { levelRank: 2, completionByRank: [null, null, 0.2, null, null, null] }, 100)
-    const high = fitScore(c, { levelRank: 2, completionByRank: [null, null, 0.9, null, null, null] }, 100)
+    const low = fitScore(c, { levelRank: 2, completionByRank: [null, null, 0.2, null, null, null] })
+    const high = fitScore(c, { levelRank: 2, completionByRank: [null, null, 0.9, null, null, null] })
     expect(high).toBeGreaterThan(low)
   })
 })

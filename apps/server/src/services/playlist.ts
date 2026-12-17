@@ -3,14 +3,15 @@
  *
  * ## 排序（用户 2026-12-17 定）
  *
- * 一路候选打一个 utility 分，从高到低：
- *   1. **没刷到过 × 参与人数**（权重最大）：本轮开始前没刷到过（没有 article_views 行）
- *      且参与人数越多越靠前。参与人数是**累计、去重**的 participations 行数 —— 不是播放量；
- *   2. **英语水平**：`users.level`（1..6，真实成绩推出来）−1 就是目标难度档位；
- *   3. **历史完播率**：这个用户在各难度档的 `complete / play`（按档平滑，没数据的档中性）；
- *   4. 小项：上线新鲜度、复习到期程度、seed 决定的小随机（Gumbel，只打散，不盖过主项）。
+ * **两层、严格先后（不是加权求和）**：
+ *   1. **没刷到过**（本轮 cutoff 前没有 article_views 行）的句子**一律先上**，按**累计参与人数**
+ *      （去重 participations 行数，不混播放量）从高到低；人数相同的才看个人适配度
+ *      （英语水平 / 历史完播率 / 新鲜度 / 到期）与 seed 噪声。
+ *   2. **老句重读**：已刷到过的句子每 `REREAD_EVERY` 条新句**穿插 1 条**；按
+ *      「距上次参与最久 → 参与人数多 → 个人适配度」排序。
  *
- * 权重见 `W`：**opportunity 一项 = 0.5，其余每一项都 ≤ 0.2**。
+ * ⚠️ 英语水平 / 历史完播率只在**同一优先级、同一参与人数**里分先后（`fitScore`），
+ *    不是主排序；个人画像在 `loadPlaylistProfile`。
  *
  * ## 召回（三路，各 ≤100）
  *   · 最新内容池：按上线时间倒序（保证新句看得到）
@@ -25,7 +26,7 @@
  * ## 分类
  *
  * 分类是**召回层的硬过滤**（不放宽、不混入别的分类），见 `tag` 参数。
- * 主标签（`tags[0]`）命中时给一点点软加权 —— 这是"分类因子"，不是过滤器。
+ * 主标签（`tags[0]`）命中时给一点点软加权（只在并列时起作用）—— 不是过滤器。
  */
 import { and, desc, eq, inArray, lte, sql } from 'drizzle-orm'
 
@@ -55,19 +56,17 @@ const RECALL_LIMIT = 100
 /** 一批多少条 */
 export const PLAYLIST_BATCH = 10
 /**
- * ⭐ utility 权重 —— 用户 2026-12-17 定：**「没刷到过 × 参与人数」这一项最大**。
- * ⚠️ 改权重时必须保住 opportunity 是最大的单项；不然「优先未刷到过的热门句」就不成立。
+ * ⭐ **并列细排**（`fitScore`）的权重 —— 只在「同一优先级、同一参与人数」时用来分先后。
+ * ⚠️ 它不是主排序：主排序见 `orderPlaylist` 的两层（没刷到过 → 参与人数）。
  */
 export const W = {
-  opportunity: 0.5,
-  level: 0.2,
-  completion: 0.12,
-  fresh: 0.05,
-  due: 0.08,
-  random: 0.05,
+  level: 0.5,
+  completion: 0.25,
+  fresh: 0.1,
+  due: 0.1,
 } as const
-/** Gumbel 温度：只用来打散近似同分的候选 —— 太大会把 utility 的差距整个淹没 */
-const GUMBEL_SCALE = 0.04
+/** 每这么多条「没刷到过」的新句后，穿插 1 条已刷到过的老句重读 */
+export const REREAD_EVERY = 5
 /** 新鲜度衰减半衰期（天） */
 const FRESH_HALF_LIFE_DAYS = 14
 /** 历史完播率的平滑：每个难度档先按中性 50% 补这么多次「播放」再算 */
@@ -111,6 +110,11 @@ interface Candidate {
   participants: number
   /** 1 = 本轮开始前（cutoff）没刷到过；0 = 刷到过 */
   unseen: number
+  /**
+   * 「最近参与 / 刷到」的时刻（ms）：有参与用 participations.lastAt，没参与过用
+   * articleViews.lastSeenAt —— 老句重读时**越小（越久没碰）越优先**。
+   */
+  lastTouchedAt: number
   /** 到期复习程度 0..1 */
   due: number
 }
@@ -141,19 +145,6 @@ function hash01(a: string, b: string, seed: string): number {
 }
 
 /**
- * Gumbel-Top-k 的 key：`utility + GUMBEL_SCALE × Gumbel`。
- *
- * ⚠️ 这是"加权随机抽样"的主流做法：分数高的更容易排前面，但**不是每次同一批**；
- *    同一个 seed 下结果完全可复现（所以能翻页）。
- * ⚠️ 不要换成 `utility + Math.random()` —— 那样每次都变，翻页必重复。
- */
-function gumbelKey(utility: number, uid: number, articleId: string, seed: string): number {
-  const u = Math.min(0.999999, Math.max(0.000001, hash01(String(uid), articleId, seed)))
-  const g = -Math.log(-Math.log(u))
-  return utility + GUMBEL_SCALE * g
-}
-
-/**
  * 难度匹配度：把标签换成档位序号再与目标序号比（0 = 完全匹配，越大越不匹配）。
  * ⚠️ `targetRank` 是**序号语义**（0..5 = A1..C2）；调用方传 `users.level − 1`。
  */
@@ -162,29 +153,28 @@ function levelMatch(difficulty: ArticleLevel, targetRank: number): number {
   return Math.max(0, 1 - Math.abs(rank - targetRank) / 5)
 }
 
-function freshScore(publishedAt: Date | null, createdAt: Date): number {
+function freshScore(publishedAt: Date | null, createdAt: Date, now: number): number {
   const at = (publishedAt ?? createdAt).getTime()
-  const days = Math.max(0, (Date.now() - at) / (24 * 60 * 60 * 1000))
+  const days = Math.max(0, (now - at) / (24 * 60 * 60 * 1000))
   return Math.pow(0.5, days / FRESH_HALF_LIFE_DAYS)
 }
 
 /**
- * 一个候选的 utility（不含 seed 随机项）—— 导出给单测。
- * ⚠️ 最大的一项是 `W.opportunity`（没刷到过 × 参与人数归一）；其余因子只是微调。
+ * 个人适配度（**并列细排**，不是主排序）—— 导出给单测。
+ * ⚠️ 只在「同样没刷到过、参与人数也相同」或「同等老」的候选之间比大小。
  */
 export function fitScore(
   c: Candidate,
   profile: PlaylistProfile,
-  maxParticipants: number,
   tag?: string,
+  now: number = Date.now(),
 ): number {
   const rank = rankOf(c.difficulty) ?? 2
   const completion = profile.completionByRank[rank] ?? NEUTRAL_COMPLETION
   return (
-    W.opportunity * (c.unseen ? c.participants / Math.max(1, maxParticipants) : 0) +
     W.level * levelMatch(c.difficulty, profile.levelRank) +
     W.completion * completion +
-    W.fresh * freshScore(c.publishedAt, c.createdAt) +
+    W.fresh * freshScore(c.publishedAt, c.createdAt, now) +
     W.due * c.due +
     /** 分类因子：主标签命中给一点点软加权（不是过滤器） */
     (tag && c.tags[0] === tag ? 0.05 : 0)
@@ -279,11 +269,20 @@ export async function recallCandidates(q: {
   const views =
     q.userId > 0
       ? await db
-          .select({ articleId: articleViews.articleId, firstSeenAt: articleViews.firstSeenAt, dueAt: articleViews.dueAt, intervalDays: articleViews.intervalDays })
+          .select({ articleId: articleViews.articleId, firstSeenAt: articleViews.firstSeenAt, lastSeenAt: articleViews.lastSeenAt, dueAt: articleViews.dueAt, intervalDays: articleViews.intervalDays })
           .from(articleViews)
           .where(eq(articleViews.userId, q.userId))
       : []
   const viewById = new Map(views.map((v) => [v.articleId, v]))
+  /** 我在每句上的最近一次参与时刻（participations.lastAt = 最近一次已出分挑战） */
+  const myParticipations =
+    q.userId > 0
+      ? await db
+          .select({ articleId: participations.articleId, lastAt: participations.lastAt })
+          .from(participations)
+          .where(eq(participations.userId, q.userId))
+      : []
+  const lastParticipatedAt = new Map(myParticipations.map((p) => [p.articleId, new Date(p.lastAt).getTime()]))
   const now = Date.now()
 
   const merged = new Map<string, Candidate>()
@@ -295,6 +294,8 @@ export async function recallCandidates(q: {
     const v = viewById.get(row.id)
     /** 「刷到过」= 本轮 cutoff 之前就有 article_views 行（播放事件也会建行）；之后的不算 */
     const seenBefore = !!v?.firstSeenAt && new Date(v.firstSeenAt).getTime() <= q.cutoff
+    const lastSeenAt = v?.lastSeenAt ? new Date(v.lastSeenAt).getTime() : 0
+    const lastAt = lastParticipatedAt.get(row.id) ?? 0
     /** 到期程度：越过期越接近 1 */
     let due = 0
     if (v?.dueAt) {
@@ -314,6 +315,8 @@ export async function recallCandidates(q: {
       audios: row.audios,
       participants: 0,
       unseen: seenBefore ? 0 : 1,
+      /** 有参与过就按「最近一次参与」；只刷到没参与过 ⇒ 退回用最近一次刷到 */
+      lastTouchedAt: lastAt || lastSeenAt,
       due,
     })
   }
@@ -347,8 +350,11 @@ export async function recallCandidates(q: {
 
 /**
  * 生成**整条**队列（确定性），然后由调用方按 offset 切片。
- * ⚠️ 不再按「配额池」分组：全部候选按 utility 从高到低排（用户 2026-12-17 定：
- *    「没刷到过 × 参与人数」的权重最大，而不是被配额切成固定比例）。
+ *
+ * ⚠️ 两层排序（用户 2026-12-17 定，**不是加权求和**）：
+ *   ① 没刷到过的句子一律先上：参与人数从高到低 → 个人适配度 → seed 噪声；
+ *   ② 每 `REREAD_EVERY` 条新句穿插 1 条老句重读：距上次参与最久 → 参与人数多 → 适配度 → seed 噪声。
+ *   新句用完后就按老句的次序接上去。
  */
 export function orderPlaylist(
   cands: Candidate[],
@@ -356,20 +362,31 @@ export function orderPlaylist(
   seed: string,
   tag?: string,
   profile: PlaylistProfile = DEFAULT_PROFILE,
+  now: number = Date.now(),
 ): Candidate[] {
-  const maxParticipants = Math.max(1, ...cands.map((c) => c.participants))
-  const scored = cands.map((c) => {
-    const utility =
-      fitScore(c, profile, maxParticipants, tag) + W.random * hash01(String(userId), c.articleId, seed)
-    return { c, key: gumbelKey(utility, userId, c.articleId, seed) }
-  })
-
-  const sorted = scored.sort((a, b) => b.key - a.key).map((x) => x.c)
-  /** 同标签最多连 2 句：只在每批 10 条内打散，不改跨批顺序 */
-  const out: Candidate[] = []
-  for (let i = 0; i < sorted.length; i += PLAYLIST_BATCH) {
-    out.push(...spread(sorted.slice(i, i + PLAYLIST_BATCH)))
+  const fit = new Map<string, number>()
+  const tie = new Map<string, number>()
+  for (const c of cands) {
+    fit.set(c.articleId, fitScore(c, profile, tag, now))
+    tie.set(c.articleId, hash01(String(userId), c.articleId, seed))
   }
+  const byFitThenTie = (a: Candidate, b: Candidate): number =>
+    fit.get(b.articleId)! - fit.get(a.articleId)! || tie.get(b.articleId)! - tie.get(a.articleId)!
+
+  const unseen = cands
+    .filter((c) => c.unseen === 1)
+    .sort((a, b) => b.participants - a.participants || byFitThenTie(a, b))
+  const reread = cands
+    .filter((c) => c.unseen === 0)
+    .sort((a, b) => a.lastTouchedAt - b.lastTouchedAt || b.participants - a.participants || byFitThenTie(a, b))
+
+  const out: Candidate[] = []
+  let r = 0
+  for (let i = 0; i < unseen.length; i++) {
+    out.push(unseen[i]!)
+    if ((i + 1) % REREAD_EVERY === 0 && r < reread.length) out.push(reread[r++]!)
+  }
+  while (r < reread.length) out.push(reread[r++]!)
   return out
 }
 
@@ -447,7 +464,7 @@ export async function buildPlaylist(q: PlaylistQuery): Promise<PlaylistResult> {
   const { offset, cutoff } = decodeCursor(q.cursor)
   const cands = await recallCandidates({ userId: q.userId, tag: q.tag, cutoff })
   const profile = await loadPlaylistProfile(q.userId, cutoff)
-  const ordered = orderPlaylist(cands, q.userId, q.seed, q.tag, profile)
+  const ordered = orderPlaylist(cands, q.userId, q.seed, q.tag, profile, cutoff)
 
   /** 指定句：置顶且不移位（用户点进来就是要看这首） */
   if (q.lockId) {
