@@ -13,7 +13,7 @@
   <view class="h-64 flex items-center gap-sm text-sm">
     <text class="flex-1 min-w-0 truncate {{display ? 'text-page-on' : 'text-page-on/45'}} {{disabled ? 'opacity-50' : ''}}">{{display || placeholder}}</text>
     <view class="w-48 h-48 flex-none flex items-center justify-center">
-      <ui-icon name="mdi:chevron-right" class="text-xs leading-none rotate-90 text-page-on/60 {{disabled ? 'opacity-50' : ''}}" />
+      <ui-icon name="local:dropdown" class="text-xs leading-none text-page-on/60 {{disabled ? 'opacity-50' : ''}}" />
     </view>
   </view>
 </picker>

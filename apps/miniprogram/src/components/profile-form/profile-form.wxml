@@ -51,7 +51,7 @@
     </view>
   </view>
 
-  <ui-button variant="fill" color="accent" size="xl" roundness="full" width="full"
+  <ui-button variant="fill" color="accent" size="lg" roundness="full" width="full"
              loading="{{saving}}" disabled="{{!canSubmit}}" bind:press="onSubmit">{{submitLabel}}</ui-button>
 </view>
 

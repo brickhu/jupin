@@ -80,11 +80,11 @@ describe('profile-form 的统一表单', () => {
     }
   })
 
-  it('勾选控件与确认按钮：条款文案、按钮 xl + accent、loading / disabled 双向联动', () => {
+  it('勾选控件与确认按钮：条款文案、按钮 lg + accent、loading / disabled 双向联动', () => {
     expect(FLAT).toContain('<ui-checkbox checked="{{agreed}}" disabled="{{saving}}" bind:change="onAgreeChange" />')
     expect(WXML).toContain('「句拼服务条款」')
     for (const attr of [
-      '<ui-button variant="fill" color="accent" size="xl" roundness="full" width="full"',
+      '<ui-button variant="fill" color="accent" size="lg" roundness="full" width="full"',
       'loading="{{saving}}"',
       'disabled="{{!canSubmit}}"',
       'bind:press="onSubmit"',

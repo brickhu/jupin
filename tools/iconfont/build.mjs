@@ -72,6 +72,12 @@ const ICONS = [
     use: '分数环卡右侧「展开这一把的提交信息」（图标来自 .icons.json 的 <chevron-expand>）',
   },
   { name: 'local:checked-outline', use: '「待确认战绩」胶囊右侧（空心勾；图标来自 .icons.json）' },
+  { name: 'local:plus', use: '加入 / 修改资料：头像选择器中间的加号（图标来自 .icons.json 的 <plus>）' },
+  {
+    name: 'local:dropdown',
+    library: 'Dropdown',
+    use: '加入 / 修改资料：下拉选择器右侧的箭头（图标来自 .icons.json 的 <Dropdown>）',
+  },
   { name: 'mdi:play', use: '卡片/结果页 播放' },
   { name: 'mdi:loading', use: '音频按钮 loading（旋转的弧）' },
   { name: 'mdi:chevron-right', use: '卡片/排名行 进入' },

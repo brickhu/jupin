@@ -6,12 +6,13 @@
   <button class="ap-button !w-176 !h-176 flex-none"
           open-type="chooseAvatar"
           disabled="{{disabled}}"
+          aria-label="{{label}}"
           hover-class="{{disabled ? 'none' : 'opacity-70'}}"
           bindchooseavatar="onChooseAvatar">
     <view class="w-176 h-176 box-border rounded-full overflow-hidden bg-surface border-2 border-solid border-surface-strong flex items-center justify-center {{disabled ? 'opacity-50' : ''}}">
       <image wx:if="{{src}}" class="w-full h-full block" src="{{src}}" mode="aspectFill" />
       <view wx:else class="w-48 h-48 flex items-center justify-center">
-        <text class="text-[48rpx] leading-none font-light text-page-on">+</text>
+        <ui-icon name="local:plus" class="text-[48rpx] leading-none text-page-on" />
       </view>
     </view>
   </button>
