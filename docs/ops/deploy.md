@@ -250,6 +250,14 @@ GET http://api.weixin.qq.com/_/cos/getauth   // ① 取临时密钥（容器内�
 - 查法：`pnpm db:info`（打印集群 ID / 版本 / 状态 / 内外网地址，并比对 `.env.<env>`）。
 - 修正：改 `.env.dev` 的 `MYSQL_ADDRESS` 再 `pnpm deploy:dev`（本地文件的 `MYSQL_*` 覆盖服务配置；控制台改配置要求「没有部署任务在跑」，否则 `ResourceInUse`）。
 
+### 本地 dev 容器的 `ECONNREFUSED …:3306`
+
+先看 `docker compose ps`：`jushuo-db` 是不是 healthy。Docker 重启后会并行拉起容器
+（compose 的 `depends_on` 只在 `compose up` 时生效），`jushuo-api` 可能比数据库早 ~1 秒起来，
+`drizzle-kit migrate` 立刻 ECONNREFUSED。entrypoint 现在会等 `DATABASE_URL` 的 host:port
+（1 秒一次、最多 60 秒）再迁移；还不行看 `docker compose logs api`。
+云托管上报这个错才按上一节查地址（本地报错先别改 `.env.dev`）。
+
 ### 常用核查
 
 ```bash

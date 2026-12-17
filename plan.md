@@ -241,6 +241,15 @@
 
 ### B. 工程
 
+- [ ] **B307** **本地 dev 容器：迁移前等 MySQL 可连接（Docker 重启后 api 比 db 先起来）**（2026-12-18 报）
+  · 现象：`pnpm dev:docker` 的 api 容器报 `drizzle-kit migrate` → `ECONNREFUSED 192.168.165.2:3306`；
+    时间戳显示 `jushuo-api` 比 `jushuo-db` 早 1.2s 启动（Docker 重启并行拉起容器时
+    compose 的 `depends_on: service_healthy` 没兜住）。
+  · `apps/server/docker-entrypoint.dev.sh` 在 migrate 之前用 node `net` 轮询
+    `DATABASE_URL` 的 host:port，1s 一次、最多 60s，连上才往下走。
+  **做完的标志**：db 晚起时 entrypoint 会等（不超过 60s）再迁移；正常启动多一行「数据库可连接」；
+    `sh -n` 通过；commit 带 `plan B307`。
+
 - [ ] **B269** **句库生成管线收口：一个入口、一套真相、失败可续跑**（2026-12-17 用户定；先由 B268 止血）
   · 入口：把 admin/server.ts 的 runIngest 抽成 tools/pipeline 的 generateDraft()（LLM → 词表 → 两音色 TTS → 上传 → timing → 草稿）；admin 只调它并显示进度；删掉或明确废弃 pipeline/steps 里不再是真实流程的 stubs。
   · 真相：正文在 articles 表，content/audio 是本机音频产物；admin README 与代码注释里的 content/articles JSON / 旧 fish 流程统一改掉；对齐器从 fishaudio.ts 独立成纯模块，fish 合成只留在明确标记的旧工具里。
