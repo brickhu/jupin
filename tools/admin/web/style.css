@@ -356,3 +356,6 @@ audio { width: 100%; margin-top: 6px; }
 .pending-audio { display: flex; gap: 4px; white-space: nowrap; }
 .pending-audio button { padding: 5px 9px; font-size: 12px; }
 .pending-note { margin-top: 2px; }
+.pending-table-wrap { overflow-x: auto; }
+.pending-table-wrap table.list { min-width: 1040px; }
+.pending-table-wrap th:nth-child(3), .pending-table-wrap td:nth-child(3) { min-width: 360px; }
