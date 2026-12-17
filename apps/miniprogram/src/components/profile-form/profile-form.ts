@@ -16,6 +16,7 @@ import {
   canSubmitProfile,
   localDateString,
   nicknameErrorVisible,
+  profileFormDirty,
 } from './profile-form-rules'
 
 /**
@@ -38,7 +39,7 @@ import {
  * ⚠️ 校验规则住 profile-form-rules.ts：
  *    · 昵称必填且 10 个 Unicode 字符内；超长 / 空白失焦时 label 红
  *    · 加入页条款必须勾选（修改资料页不展示条款）；年龄选填，由出生日期折算为 6–120 岁
- *    · canSubmit=false 时确认按钮 disabled；saving 时全表单禁用
+ *    · canSubmit=false 时确认按钮 disabled；修改资料页无改动也禁用；saving 时全表单禁用
  *
  * ⚠️ 保存这一步必须共用：头像上传换 fileID → 落库 → 用返回更新全局 state。
  *    两个页面各抄一份，行为迟早会分叉。
@@ -104,6 +105,8 @@ Component({
     footerLines: [...BRAND.profileFooter],
     /** 修改资料页的灰字「加入于…」；拿不到 createdAt 时为空串 */
     joinedAtText: '',
+    /** 刚载入时的有效值快照 —— 修改资料页拿它判断“有没有改动” */
+    initialProfile: { nickname: '', genderIndex: 0, age: null as number | null, bio: '' },
   },
 
   lifetimes: {
@@ -115,6 +118,13 @@ Component({
       const bounds = birthDateBounds(today)
       const age = typeof p?.age === 'number' && !ageInvalid(p.age) ? p.age : null
       const birthDate = birthDateForAge(age ?? DEFAULT_AGE_FOR_PICKER, today)
+      const bio = p?.bio ?? ''
+      const initialProfile = {
+        nickname: nickname.trim(),
+        genderIndex,
+        age,
+        bio: bio.trim(),
+      }
 
       this.setData(
         {
@@ -127,7 +137,8 @@ Component({
           age,
           ageLabel: age === null ? '' : age + '岁',
           ageError: false,
-          bio: p?.bio ?? '',
+          bio,
+          initialProfile,
           agreed: this.data.registerMode !== true,
           nicknameTouched: false,
           joinedAtText: formatJoinedAt(p?.createdAt),
@@ -158,13 +169,29 @@ Component({
     /** 把当前昵称 / 条款 / 年龄翻成 label 错误态与按钮 disabled */
     refreshValidation() {
       const nickname = String(this.data.nickname ?? '')
+      const changed = profileFormDirty(
+        this.data.initialProfile,
+        {
+          nickname,
+          genderIndex: this.data.genderIndex,
+          age: this.data.age,
+          bio: String(this.data.bio ?? ''),
+        },
+        {
+          avatarChanged: String(this.data.avatarPath ?? '') !== '',
+          compareBio: this.data.showBio === true,
+        },
+      )
       this.setData({
         nicknameError: nicknameErrorVisible(nickname, this.data.nicknameTouched === true),
-        canSubmit: canSubmitProfile({
-          nickname,
-          agreed: this.data.registerMode !== true || this.data.agreed === true,
-          age: this.data.age,
-        }),
+        canSubmit:
+          !this.data.ageError &&
+          canSubmitProfile({
+            nickname,
+            agreed: this.data.registerMode !== true || this.data.agreed === true,
+            age: this.data.age,
+          }) &&
+          (this.data.registerMode === true || changed),
       })
     },
 
@@ -173,7 +200,7 @@ Component({
       // 这只是临时路径，不是能落库的地址；提交时才上传（见 uploadAvatar）
       const avatarPath = e.detail?.avatarUrl ?? ''
       if (!avatarPath) return
-      this.setData({ avatarPath, avatarSrc: avatarPath })
+      this.setData({ avatarPath, avatarSrc: avatarPath }, () => this.refreshValidation())
     },
 
     onNickname(e: WechatMiniprogram.Input) {
@@ -213,7 +240,7 @@ Component({
     },
 
     onBio(e: WechatMiniprogram.Input) {
-      this.setData({ bio: e.detail?.value ?? '' })
+      this.setData({ bio: e.detail?.value ?? '' }, () => this.refreshValidation())
     },
 
     onAgreeChange(e: WechatMiniprogram.CustomEvent<{ checked: boolean }>) {

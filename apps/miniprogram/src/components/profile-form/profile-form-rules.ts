@@ -1,5 +1,5 @@
 /**
- * 资料表单的纯规则 —— 昵称 / 条款 / 年龄日期。
+ * 资料表单的纯规则 —— 昵称 / 条款 / 年龄日期 / 是否有改动。
  *
  * ⚠️ 这里不碰 wx、不碰页面 data：校验口径能被单测钉住，
  *    WXML 只负责把结果显示成 label 红色 / 按钮 disabled。
@@ -76,6 +76,33 @@ export function canSubmitProfile(input: {
   age: number | null
 }): boolean {
   return nicknameIssue(input.nickname) === '' && input.agreed === true && !ageInvalid(input.age)
+}
+
+/** 资料快照（只含会被保存的可编辑值；头像另用 avatarPath 是否新选判断） */
+export interface ProfileFormSnapshot {
+  nickname: string
+  genderIndex: number
+  age: number | null
+  bio: string
+}
+
+/**
+ * 修改资料页的「有没有改动」。
+ * ⚠️ 比较的是**提交后的有效值**（昵称 / 简介 trim，年龄按整数），
+ *    所以只加空格、选回同岁日期、未改任何项都不会点亮保存按钮。
+ * ⚠️ avatarChanged 由表单的 avatarPath 是否为本次新选决定；showBio=false 时简介不参与。
+ */
+export function profileFormDirty(
+  initial: ProfileFormSnapshot,
+  current: ProfileFormSnapshot,
+  options: { avatarChanged: boolean; compareBio: boolean },
+): boolean {
+  if (options.avatarChanged) return true
+  if (initial.nickname.trim() !== current.nickname.trim()) return true
+  if (initial.genderIndex !== current.genderIndex) return true
+  if (initial.age !== current.age) return true
+  if (options.compareBio && initial.bio.trim() !== current.bio.trim()) return true
+  return false
 }
 
 /** 由出生日期（YYYY-MM-DD）折算周岁；非法 / 未来日期返回 null */

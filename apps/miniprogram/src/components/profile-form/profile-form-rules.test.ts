@@ -10,6 +10,7 @@ import {
   nicknameErrorVisible,
   nicknameIssue,
   nicknameLength,
+  profileFormDirty,
 } from './profile-form-rules'
 
 describe('资料表单规则：昵称', () => {
@@ -65,5 +66,24 @@ describe('资料表单规则：年龄日期', () => {
   it('日期选择范围覆盖 6–120 岁；本地日期是 picker 的 YYYY-MM-DD', () => {
     expect(birthDateBounds('2026-12-18')).toEqual({ start: '1906-12-18', end: '2020-12-18' })
     expect(localDateString(new Date(2026, 11, 18, 9, 30))).toBe('2026-12-18')
+  })
+})
+
+describe('资料表单规则：修改资料页的 dirty 判断', () => {
+  const initial = { nickname: '句拼', genderIndex: 1, age: 20, bio: '你好' }
+
+  it('没有任何改动 → 不 dirty（包括只加首尾空格 / 简介不比较）', () => {
+    expect(profileFormDirty(initial, { ...initial }, { avatarChanged: false, compareBio: true })).toBe(false)
+    expect(profileFormDirty(initial, { ...initial, nickname: '  句拼  ' }, { avatarChanged: false, compareBio: true })).toBe(false)
+    expect(profileFormDirty(initial, { ...initial, bio: '完全不同' }, { avatarChanged: false, compareBio: false })).toBe(false)
+  })
+
+  it('昵称 / 性别 / 年龄 / 简介 / 新头像任一有效改动 → dirty', () => {
+    const opts = { avatarChanged: false, compareBio: true }
+    expect(profileFormDirty(initial, { ...initial, nickname: '新名字' }, opts)).toBe(true)
+    expect(profileFormDirty(initial, { ...initial, genderIndex: 2 }, opts)).toBe(true)
+    expect(profileFormDirty(initial, { ...initial, age: 21 }, opts)).toBe(true)
+    expect(profileFormDirty(initial, { ...initial, bio: '新简介' }, opts)).toBe(true)
+    expect(profileFormDirty(initial, { ...initial }, { avatarChanged: true, compareBio: true })).toBe(true)
   })
 })

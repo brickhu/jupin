@@ -122,4 +122,13 @@ describe('profile-form 的统一表单', () => {
     expect(TS).toContain('this.setData({ saving: false })')
     expect(TS).toContain('footerLines: [...BRAND.profileFooter]')
   })
+
+  it('修改资料页：没有有效改动时 canSubmit=false；选新头像 / 改简介也会重算', () => {
+    expect(TS).toContain('const changed = profileFormDirty(')
+    expect(TS).toContain('this.data.initialProfile,')
+    expect(TS).toContain('(this.data.registerMode === true || changed)')
+    expect(TS).toContain('initialProfile,')
+    expect(TS).toContain("this.setData({ avatarPath, avatarSrc: avatarPath }, () => this.refreshValidation())")
+    expect(TS).toContain("this.setData({ bio: e.detail?.value ?? '' }, () => this.refreshValidation())")
+  })
 })
