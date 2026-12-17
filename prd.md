@@ -395,8 +395,8 @@
   plain / recording（underline）的词块不触发。
 - ⭐ **confirm 的入场顺序**：进入 confirm 后先播逐词底色；最后一个词结束 + 80ms 才淡入底部分数
   （👍 行 + `score-panel`）；三条分值条与总分滚轮在分数淡入后 180ms 同一拍起跑
-  （分值条 760ms、总分 900ms）；分值条跑完后 footer（分隔线 + 前高 → 本次 + 圆形确认键）
-  就淡入，不等 900ms 的总分滚轮（两者尾部短时重叠）。footer 从 confirm 开始就占好同高位置（透明、`pointer-events-none`），
+  （分值条 760ms、总分 900ms）；footer（分隔线 + 前高 → 本次 + 圆形确认键）与底部分数
+  同一刻淡入，不等分值条 / 总分动画跑完。footer 从 confirm 开始就占好同高位置（透明、`pointer-events-none`），
   到点前点不到确认。延迟由 `lib/confirm-reveal.ts` 按词数算成 `checkScoreDelayMs` /
   `checkFooterDelayMs`（`animation-delay` 与 `score-panel` 的 `revealDelay`）。
 - ⭐ **三个测评维度的分值条颜色用 `theme.colors.assessment`**：地道 = `assessment-accent`、

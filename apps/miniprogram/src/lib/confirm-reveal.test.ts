@@ -15,20 +15,20 @@ import {
 const read = (p: string) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf-8')
 
 describe('confirmRevealTimeline —— confirm 入场时间轴', () => {
-  it('⭐ 词动画全部结束后才到分数面板，分数动画结束后才到 footer', () => {
+  it('⭐ 词动画全部结束后才到分数面板，footer 与分数同一刻出现', () => {
     const t = confirmRevealTimeline(10)
     // 第 10 个词：9×60 开始、240ms 结束 = 780
     expect(t.scoreMs).toBe((10 - 1) * WORD_STAGGER_MS + WORD_FILL_MS + CONFIRM_SCORE_GAP_MS)
     expect(t.scoreMs).toBe(860)
-    // footer 跟分值条结束走（180 + 760），不等 900ms 的总分滚轮
-    expect(t.footerMs).toBe(t.scoreMs + SCORE_LEAD_MS + SCORE_BAR_MS)
-    expect(t.footerMs).toBe(1800)
+    // footer 与底部分数同一刻淡入：不等分值条（180 + 760）也不等总分滚轮（180 + 900）
+    expect(t.footerMs).toBe(t.scoreMs)
+    expect(t.footerMs).toBeLessThan(t.scoreMs + SCORE_LEAD_MS + SCORE_BAR_MS)
     expect(t.footerMs).toBeLessThan(t.scoreMs + SCORE_LEAD_MS + SCORE_ROLL_MS)
   })
 
   it('一个词与零个词也给出合法、不倒退的时间轴', () => {
-    expect(confirmRevealTimeline(1)).toEqual({ scoreMs: 320, footerMs: 1260 })
-    expect(confirmRevealTimeline(0)).toEqual({ scoreMs: 80, footerMs: 1020 })
+    expect(confirmRevealTimeline(1)).toEqual({ scoreMs: 320, footerMs: 320 })
+    expect(confirmRevealTimeline(0)).toEqual({ scoreMs: 80, footerMs: 80 })
     // 词越多，后面越晚；同输入稳定
     expect(confirmRevealTimeline(4).scoreMs).toBeGreaterThan(confirmRevealTimeline(3).scoreMs)
     expect(confirmRevealTimeline(5)).toEqual(confirmRevealTimeline(5))
