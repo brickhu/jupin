@@ -241,6 +241,13 @@
 
 ### B. 工程
 
+- [ ] **B308** **背景乐在句子原声播放时保持可闻：不再压到近乎无声**（2026-12-18 用户反馈）
+  · 用户：「背景音乐它只在句子不播放的时候，会播放，一说话，就停止了」。
+  · B306 的让位（duck）把音量压到 0.025（约 −54dBFS）≈ 听不见。改成 0.12（约 −41dBFS，
+    只比基准 0.2 轻约 4dB，仍能听见）；录音态停 / 覆盖态停的规则不变。
+  **做完的标志**：标准音响起时 radio 仍可闻（单测钉住 duck ≥ 基准 40%）；PRD 7.1d 口径同步；
+    typecheck / test 绿；commit 带 `plan B308`。
+
 - [ ] **B269** **句库生成管线收口：一个入口、一套真相、失败可续跑**（2026-12-17 用户定；先由 B268 止血）
   · 入口：把 admin/server.ts 的 runIngest 抽成 tools/pipeline 的 generateDraft()（LLM → 词表 → 两音色 TTS → 上传 → timing → 草稿）；admin 只调它并显示进度；删掉或明确废弃 pipeline/steps 里不再是真实流程的 stubs。
   · 真相：正文在 articles 表，content/audio 是本机音频产物；admin README 与代码注释里的 content/articles JSON / 旧 fish 流程统一改掉；对齐器从 fishaudio.ts 独立成纯模块，fish 合成只留在明确标记的旧工具里。

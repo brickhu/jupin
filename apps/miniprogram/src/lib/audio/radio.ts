@@ -19,7 +19,8 @@
  *
  * ## 让位（duck）
  *
- * 标准音 / 录音回放 / 提示音 / 词典发音在响时，背景乐压到 `DUCK_VOLUME`（几乎听不见），
+ * 标准音 / 录音回放 / 提示音 / 词典发音在响时，背景乐只**轻微压低**到 `DUCK_VOLUME`
+ * （仍能听见；2026-12-18 用户反馈「一说话，就停止了」—— 不能压到近乎无声），
  * 结束后回到 `BASE_VOLUME`。判断来自三个音频内核的现状（WebAudio 标准音、
  * WebAudio 录音旁路、WebAudio 音效、InnerAudioContext）—— 它们没有统一的「正在出声」事件，
  * 所以**只有背景乐自己在响时**每 `DUCK_POLL_MS` 看一眼，平时没有定时器。
@@ -48,11 +49,11 @@ const PREF_KEY = 'jushuo.radio.on'
 
 /**
  * 音量（线性增益，0~1）。
- * 素材本身 RMS ≈ −22 dBFS；0.2 ⇒ 播出来的均方根 ≈ −36 dBFS（比标准音轻约 16dB），
- * 0.025 ⇒ ≈ −54 dBFS（几乎听不见）。
+ * 素材本身 RMS ≈ −22 dBFS；0.2 ⇒ 播出来的均方根 ≈ −36 dBFS（比标准音轻约 16dB）。
+ * 说话时只压到 0.12 ⇒ ≈ −41 dBFS（比基准轻约 4dB，仍然听得到）。
  */
 const BASE_VOLUME = 0.2
-const DUCK_VOLUME = 0.025
+const DUCK_VOLUME = 0.12
 /** 只看一眼「别人是不是在响」—— 120ms 以内压下去 / 回上来就够，且只在播放中轮询 */
 const DUCK_POLL_MS = 120
 

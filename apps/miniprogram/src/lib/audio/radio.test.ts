@@ -205,7 +205,7 @@ describe('背景乐电台 · 开关与场景', () => {
 })
 
 describe('背景乐电台 · 让位（duck）', () => {
-  it('标准音响起 → 压到几乎听不见；结束后回到基准音量', async () => {
+  it('标准音响起 → 只轻微压低、仍然可闻（不是静音）；结束后回到基准音量', async () => {
     radio.radioEnterFeed()
     await flush()
     const base = h.state.volume
@@ -215,7 +215,8 @@ describe('背景乐电台 · 让位（duck）', () => {
     radio.radioSyncVolume()
     const ducked = h.state.volume
     expect(ducked).toBeLessThan(base)
-    expect(ducked / base).toBeLessThan(0.25)
+    /** ⚠️ 用户 2026-12-18 反馈「一说话，就停止了」：不能再压到近乎无声 */
+    expect(ducked / base).toBeGreaterThanOrEqual(0.4)
 
     /** 不立刻调 sync，轮询也会在 120ms 内回上来 */
     h.state.standardStatus = 'idle'
