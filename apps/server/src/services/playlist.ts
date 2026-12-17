@@ -390,26 +390,6 @@ export function orderPlaylist(
   return out
 }
 
-/** "同标签最多连 2 句"的贪心打散（简单、确定性、不会丢条目） */
-export function spread<T extends { tags: string[] }>(items: T[]): T[] {
-  const rest = [...items]
-  const out: T[] = []
-  while (rest.length > 0) {
-    let pick = 0
-    for (let i = 0; i < rest.length; i++) {
-      const tag = rest[i]!.tags[0] ?? ''
-      const tail = out.slice(-2).map((x) => x.tags[0] ?? '')
-      const sameTag = tail.length === 2 && tail[0] === tag && tail[1] === tag
-      if (!sameTag) {
-        pick = i
-        break
-      }
-    }
-    out.push(rest.splice(pick, 1)[0]!)
-  }
-  return out
-}
-
 /**
  * 推荐的个人画像：英语水平（users.level）+ 各难度档历史完播率（article_events）。
  * ⚠️ 完播率用「播了几次 / 播完几次」的事件比，不是估的；样本少按中性 50% 平滑。

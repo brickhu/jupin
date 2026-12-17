@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { nextIntervalDays } from './article-views'
-import { decodeCursor, encodeCursor, fitScore, orderPlaylist, REREAD_EVERY, spread } from './playlist'
+import { decodeCursor, encodeCursor, fitScore, orderPlaylist, REREAD_EVERY } from './playlist'
 import { levelFromSamples } from './user-level'
 
 const createdAt = () => new Date('2026-11-01T00:00:00Z')
@@ -87,18 +87,6 @@ describe('cursor —— 无状态、可复现', () => {
   })
 })
 
-describe('spread —— 同标签最多连 2 句', () => {
-  it('把三连的 A 打散', () => {
-    const items = [{ tags: ['A'] }, { tags: ['A'] }, { tags: ['A'] }, { tags: ['B'] }]
-    const out = spread(items)
-    const tags = out.map((x) => x.tags[0])
-    for (let i = 2; i < tags.length; i++) {
-      expect(tags[i] === tags[i - 1] && tags[i - 1] === tags[i - 2]).toBe(false)
-    }
-    expect(out.length).toBe(4)
-  })
-})
-
 describe('orderPlaylist —— 排序与确定性', () => {
   it('同一个 seed 结果完全一致（翻页不漂移）', () => {
     const cands = Array.from({ length: 30 }, (_, i) => mk('a' + i, ['X']))
@@ -114,7 +102,7 @@ describe('orderPlaylist —— 排序与确定性', () => {
     expect(a).not.toBe(b)
   })
 
-  it('条目一个不丢（打散不吞内容）', () => {
+  it('条目一个不丢', () => {
     const cands = Array.from({ length: 17 }, (_, i) => mk('a' + i, [i % 2 === 0 ? 'X' : 'Y']))
     expect(orderPlaylist(cands, 7, 's').length).toBe(17)
   })
