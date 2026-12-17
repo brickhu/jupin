@@ -27,6 +27,16 @@
 
 ## 在做
 
+- [ ] **B266** **加入页的输入框收成自研组件**（2026-12-17 用户定）
+  · 新增 `ui-field`（字段行：标签 + 控件槽）、`ui-input`（单行）、`ui-textarea`（多行）；
+    原生输入框的 value / placeholder / maxlength / focus / disabled / type / 事件全部由组件透传，
+    样式只走 UnoCSS，组件 JSON 带 `styleIsolation: apply-shared`；
+  · `profile-form` 的每一行改用 `ui-field`（头像 / 性别 / 昵称 / 年龄 / 简介），
+    昵称 / 年龄 / 简介由 `ui-input` / `ui-textarea` 渲染（加入页与修改资料页共用同一份表单）；
+    保留微信昵称输入（`type="nickname"`）、年龄数字键盘、简介自动增高与原有事件处理；
+  · 守门测试钉住：事件透传、属性透传、「profile-form 不再有裸 input / textarea」和 JSON 注册；
+  **做完的标志**：加入页 / 修改资料页不再直接写原生输入框；typecheck、相关单测与小程序 build 通过。
+
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。

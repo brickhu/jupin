@@ -1,5 +1,9 @@
 {
   "component": true,
   "styleIsolation": "apply-shared",
-  "usingComponents": {}
+  "usingComponents": {
+    "ui-field": "/components/ui-field/ui-field",
+    "ui-input": "/components/ui-input/ui-input",
+    "ui-textarea": "/components/ui-textarea/ui-textarea"
+  }
 }

@@ -8,62 +8,57 @@
 
   ⚠️⚠️ 头像和昵称**读不到**，只能各点一下 —— 这是微信的规矩：
      · <button open-type="chooseAvatar"> 用户点了，微信才弹「用微信头像 / 从相册选」
-     · <input type="nickname"> 用户点进输入框，键盘上方才出现他的微信昵称
+     · ui-input 把 type="nickname" 原样落到原生 input 上，微信才会在键盘上方给出昵称
      2022-10-25 起 wx.getUserProfile / wx.getUserInfo 一律只返回匿名数据。
      ⇒ 所以加入页进来就**自动聚焦昵称框**，微信昵称悬在键盘上等他一键填入。
 
   ⚠️ 头像显示的是 avatarSrc：
      · 已有头像 → 进来就把它换址填上（这是「修改」而不是「重新提交」）
      · 重新选了 → 立刻换成刚选的本地图
+
+  ⚠️ 每一行都是 ui-field（标签 + 控件槽）；文本控件只用 ui-input / ui-textarea。
+     不再在这里直接写原生输入框 —— 样式、事件透传与微信昵称能力都收在组件里。
 -->
 <view class="bg-surface rounded-md overflow-hidden">
   <!-- 头像：控件本身就是 chooseAvatar 按钮，点它微信弹「用微信头像 / 从相册选 / 拍照」 -->
-  <view class="flex items-center justify-between h-112 px-md">
-    <text class="text-30rpx text-page-on flex-none">头像</text>
+  <ui-field label="头像">
     <button class="pf-avatar w-88 h-88 flex-none" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar">
       <image wx:if="{{avatarSrc}}" class="flex items-center justify-center w-88 h-88 rounded-full bg-[#EEECFD]" src="{{avatarSrc}}" mode="aspectFill" />
       <view wx:else class="flex items-center justify-center w-88 h-88 rounded-full bg-[#EEECFD]">
         <text class="text-36rpx text-accent leading-[1]">＋</text>
       </view>
     </button>
-  </view>
+  </ui-field>
 
   <view class="h-[1rpx] bg-surface-strong ml-md"></view>
 
   <!-- 昵称：type="nickname" 会让微信把他的昵称挂在键盘上方，一点就填 -->
-  <view class="flex items-center justify-between h-112 px-md">
-    <text class="text-30rpx text-page-on flex-none">昵称</text>
-    <input class="flex-1 ml-[24rpx] h-88 text-32rpx text-page-on text-right" type="nickname" maxlength="32"
-           placeholder="填写昵称" placeholder-class="text-page-on/50"
-           focus="{{focusNickname}}" value="{{nickname}}"
-           bindinput="onNickname" bindblur="onNickname" />
-  </view>
+  <ui-field label="昵称">
+    <ui-input type="nickname" maxlength="{{32}}" placeholder="填写昵称" align="right"
+              focus="{{focusNickname}}" value="{{nickname}}"
+              bind:input="onNickname" bind:blur="onNickname" />
+  </ui-field>
 
   <!-- ⭐ 以下三行只有「修改资料」页显示（full=true）—— 加入页只要昵称 + 头像 -->
   <block wx:if="{{full}}">
     <view class="h-[1rpx] bg-surface-strong ml-md"></view>
-    <view class="flex items-center justify-between h-112 px-md">
-      <text class="text-30rpx text-page-on flex-none">性别</text>
-      <picker class="flex-1 ml-[24rpx]" mode="selector" range="{{genderOptions}}" value="{{genderIndex}}" bindchange="onGender">
+    <ui-field label="性别">
+      <picker class="w-full" mode="selector" range="{{genderOptions}}" value="{{genderIndex}}" bindchange="onGender">
         <view class="h-88 leading-[88rpx] text-32rpx text-page-on text-right {{genderIndex === 0 ? 'opacity-40' : ''}}">{{genderLabel}}</view>
       </picker>
-    </view>
+    </ui-field>
 
     <view class="h-[1rpx] bg-surface-strong ml-md"></view>
-    <view class="flex items-center justify-between h-112 px-md">
-      <text class="text-30rpx text-page-on flex-none">年龄</text>
-      <input class="flex-1 ml-[24rpx] h-88 text-32rpx text-page-on text-right" type="number" maxlength="3"
-             placeholder="6–120（选填）" placeholder-class="text-page-on/50"
-             value="{{ageText}}" bindinput="onAge" />
-    </view>
+    <ui-field label="年龄">
+      <ui-input type="number" maxlength="{{3}}" placeholder="6–120（选填）" align="right"
+                value="{{ageText}}" bind:input="onAge" />
+    </ui-field>
 
     <view class="h-[1rpx] bg-surface-strong ml-md"></view>
-    <view class="pt-[24rpx] px-md pb-md">
-      <text class="text-30rpx text-page-on flex-none block mb-sm">简介</text>
-      <textarea class="w-full min-h-120 text-32rpx text-page-on leading-[1.6]" maxlength="200" auto-height
-                placeholder="介绍一下自己（选填）" placeholder-class="text-page-on/50"
-                value="{{bio}}" bindinput="onBio" />
-    </view>
+    <ui-field label="简介" vertical="{{true}}">
+      <ui-textarea maxlength="{{200}}" auto-height="{{true}}" placeholder="介绍一下自己（选填）"
+                   value="{{bio}}" bind:input="onBio" />
+    </ui-field>
   </block>
 </view>
 

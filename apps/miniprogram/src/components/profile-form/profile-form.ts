@@ -28,6 +28,9 @@ import * as me from '../../lib/store'
  *    · avatarPath —— **仅当用户重新选了头像**时才有的本地临时文件。
  *                    提交时只有它非空才上传；否则不传 avatarUrl，服务端保持原样。
  *
+ * ⚠️ 表单控件不在这一层：字段行是 ui-field，单行 / 多行输入是 ui-input / ui-textarea。
+ *    这里只负责资料的值、校验与保存。
+ *
  * ⚠️⚠️ profile-form.json 里那句 "styleIsolation": "apply-shared" **不能删**。
  *
  *    小程序自定义组件默认样式隔离（isolated），而**app.wxss 里的类样式进不了组件** ——
