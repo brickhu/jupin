@@ -262,6 +262,7 @@ function promptJoin(): Promise<boolean> {
 
 function goJoin(): void {
   // ⚠️ 加入页是**公开页**（正是"没记录"时的去处）：走 goPublic，不要再过 guard（会死循环）
+  // ⚠️ 已加入的人打开 join 时由 lib/profile-entry 的入口守卫替换到修改资料页
   // ⚠️ once=true：已经在加入页就不再压一层（auth 每次拦下都会跳这里）
   goPublic(JOIN_URL, true)
 }

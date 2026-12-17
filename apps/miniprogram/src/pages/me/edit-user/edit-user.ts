@@ -1,5 +1,6 @@
 import { HOME_PAGE } from '../../../lib/join'
 import { navPadTop } from '../../../lib/nav'
+import { stopProfileEntryGuard, syncProfileEntryGuard } from '../../../lib/profile-entry'
 
 /**
  * ⭐ 「修改资料」页 —— 改昵称 / 头像 / 性别 / 年龄 / 简介（私有表单）。
@@ -8,6 +9,7 @@ import { navPadTop } from '../../../lib/nav'
  *    · 加入页提交按钮「确认加入」、自动聚焦、不展示简介、提交走 register；
  *    · 这一页按钮「保存」、不自动聚焦、show-bio=true（额外保留简介）、提交走 saveProfile。
  * ⚠️ 提交期间同样把 loading 传给导航栏、锁住表单；保存失败恢复状态并 toast。
+ * ⚠️ 入口互斥：未加入的人打开这一页会被直接替换到加入页（见 lib/profile-entry）。
  */
 Page({
   data: {
@@ -19,6 +21,16 @@ Page({
 
   onLoad() {
     this.setData({ navTop: navPadTop() })
+    syncProfileEntryGuard(this, 'edit')
+  },
+
+  onShow() {
+    // session 还在 pending 时由守卫订阅；这里在回到页面时重试判断
+    syncProfileEntryGuard(this, 'edit')
+  },
+
+  onUnload() {
+    stopProfileEntryGuard(this)
   },
 
   onBusyChange(e: WechatMiniprogram.CustomEvent<{ saving?: boolean }>) {

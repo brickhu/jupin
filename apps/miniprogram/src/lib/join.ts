@@ -26,6 +26,7 @@ export { go, replace, goPublic, goOnce, back, JOIN_URL, HOME_URL } from './route
  *    「确认加入」才会建出来**（见 components/profile-form 的 register 模式）。
  *    ⇒ 不加入 = 只能只读浏览：挑战、能量、参与记录、收藏都用不了。
  * ⚠️ 它是**公开页**：auth 拦下之后统一落到这里，所以这里绝不能走带守卫的 go()。
+ * ⚠️ 已加入的人打开加入页时，页面自己的入口守卫会把它 replace 成修改资料页。
  */
 export function openJoinPage(): void {
   // ⚠️ once=true：已经是那一页就不再压一层
