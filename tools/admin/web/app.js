@@ -1948,9 +1948,50 @@ function renderPending() {
     envTd.appendChild(born)
     tr.appendChild(envTd)
 
+    const actionTd = document.createElement("td")
+    const delBtn = document.createElement("button")
+    delBtn.type = "button"
+    delBtn.className = "ghost danger"
+    delBtn.textContent = "移除"
+    delBtn.title = "只删本机待发布候选，不影响已发布到环境的句子"
+    delBtn.addEventListener("click", function () { removePending(rec) })
+    actionTd.appendChild(delBtn)
+    tr.appendChild(actionTd)
+
     tbody.appendChild(tr)
   })
   renderPendingPublishState()
+}
+
+/**
+ * ⭐ 移除本地待发布候选 —— 只删本机 content/pending，**不是下架**。
+ * 已发布到环境的文章不动；确认框里把这点写清楚，免得更谨慎的人不敢删。
+ */
+async function removePending(rec) {
+  if (state.busy) return
+  const published = (state.envs || [])
+    .filter(function (e) { return rec.publishes && rec.publishes[e.mode] })
+    .map(function (e) { return ENV_LABEL[e.mode] || e.mode })
+  const msg = "移除这条本地待发布候选？\n\n" + String(rec.text || "").slice(0, 120) +
+    "\n\n只删本机 content/pending 里的候选、音频和封面；" +
+    (published.length
+      ? "已经发布到 " + published.join(" / ") + " 的句子不会被下架或删除。"
+      : "不会动任何环境。")
+  if (!window.confirm(msg)) return
+  state.busy = true
+  errBox("#pending-error", "")
+  try {
+    await api("/api/pending/" + encodeURIComponent(rec.id), { method: "DELETE" })
+    state.pendingRecords = state.pendingRecords.filter(function (r) { return r.id !== rec.id })
+    renderPending()
+    toast("已移除本地待发布")
+  } catch (e) {
+    errBox("#pending-error", e.message)
+    toast(e.message, true)
+  } finally {
+    state.busy = false
+    renderPendingPublishState()
+  }
 }
 
 async function publishPendingSelected() {
