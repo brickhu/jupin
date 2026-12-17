@@ -53,11 +53,12 @@ import { syllablePartsOfWord, type SyllablePart } from '../../lib/syllable-view'
 import { scoreClassOf } from '../../lib/score-colors'
 import { wordVariantOf } from '../../lib/word-colors'
 import { confirmRevealTimeline } from '../../lib/confirm-reveal'
+import { voiceFeedbackSrcOf } from '../../lib/voice-feedback'
 
 import { navPadTop } from '../../lib/nav'
 import { stopVoice, webAudioStatus } from '../../lib/audio/webaudio'
 import { createMicRecorder, type MicRecorder } from '../../lib/audio/mic-recorder'
-import { isAudioPlaying } from '../../lib/audio/play'
+import { isAudioPlaying, playButtonClick, playSound, stopCues } from '../../lib/audio/play'
 import {
   pause,
   playTrack,
@@ -69,7 +70,7 @@ import {
   stopAudio,
   subscribePlayer,
 } from '../../lib/playback'
-import type { PlayItemInfo, PlayItemStats, PlayerState } from './play-item-info'
+import type { PlayItemCheck, PlayItemInfo, PlayItemStats, PlayerState } from './play-item-info'
 
 /** ⭐ 统一主题：所有句子页都用全局 page / page-on，不再跟每句 theme 变 */
 const PAGE_BG = 'var(--colors-page)'
@@ -291,6 +292,15 @@ function newScratch() {
     destroyed: false,
     /** 上一次点击的时间戳 —— 双击收藏用（< 350ms 认作双击） */
     lastTapAt: 0,
+    /** 本次点「开始录音」的时间戳：只给 mic-perf 分段计时用 */
+    micClickAt: 0,
+    /** 刚刚录完进入 recorded：这一次要自动放用户录音（只消费一次） */
+    autoPlayVoice: false,
+    /** 录完自动播放用户录音的延迟计时器（离开 recorded / 点检测要取消） */
+    autoPlayVoiceTimer: null as ReturnType<typeof setTimeout> | null,
+    /** 出分人声反馈：延迟计时器 + 已排队的 submission+key（同一把只播一次） */
+    voiceFeedbackTimer: null as ReturnType<typeof setTimeout> | null,
+    voiceFeedbackFor: '',
     /** ⭐ confirm 入场：footer 到点解禁的计时器（离开 confirm / 重进时清掉） */
     checkFooterTimer: null as ReturnType<typeof setTimeout> | null,
     /** ⭐ confirm 入场：同一次确认的 key（livePatch 再进来时不再重置 / 重播） */
@@ -843,6 +853,7 @@ Component({
       s.unsubBuffer?.()
       s.unsubBuffer = null
       this.stopRecTimer()
+      this.stopVoiceFeedback()
       this.stopConfirmFooterReveal()
       stopAudio()
       this.disposeMic()
@@ -891,16 +902,27 @@ Component({
             ? state
             : 'idle'
       if (this.data.phase !== phase) {
-        const leavingConfirm = phase !== 'confirm' && this.data.phase === 'confirm'
-        if (leavingConfirm) {
+        /** 离开 confirm 时停掉尚未播 / 正在播的人声反馈，并取消 footer 的解禁计时器 */
+        if (phase !== 'confirm' && this.data.phase === 'confirm') {
+          this.stopVoiceFeedback()
           this.stopConfirmFooterReveal()
           this.data.scratch.confirmRevealKey = ''
         }
-        this.setData(
-          leavingConfirm
-            ? { phase, checkFooterReady: false, checkScoreDelayMs: 0, checkFooterDelayMs: 0 }
-            : { phase },
-        )
+        /** 离开 recorded 时取消尚未触发的「自动播放刚录的录音」 */
+        if (phase !== 'recorded' && this.data.scratch.autoPlayVoiceTimer !== null) {
+          clearTimeout(this.data.scratch.autoPlayVoiceTimer)
+          this.data.scratch.autoPlayVoiceTimer = null
+        }
+        /** 授权通过、真的进入 recording 才解除 onRecord 的同步锁 */
+        const phasePatch: Record<string, unknown> = { phase }
+        if (phase === 'recording' && this.data.micChecking) phasePatch.micChecking = false
+        if (phase !== 'confirm' && this.data.phase === 'confirm') {
+          /** 别让上一轮的「可点 / 延迟」留在 data 里污染下一次 confirm */
+          phasePatch.checkFooterReady = false
+          phasePatch.checkScoreDelayMs = 0
+          phasePatch.checkFooterDelayMs = 0
+        }
+        this.setData(phasePatch)
         if (phase === 'idle') this.clearCheckView()
         /**
          * ⚠️⚠️ **从浏览态进入覆盖态（录音 / 已录 / 检测中 / confirm）时，直接 `stop()` 而不是 `pause()`**
@@ -914,7 +936,9 @@ Component({
          */
         if (phase !== 'idle') {
           this.data.scratch.userPaused = false
-          stopPlayer()
+          /** 停原声放在权限通过、真的进入录音态之后（点一下只查权限，不提前停播） */
+          if (phase === 'recording') this.stopAllSound()
+          else stopPlayer()
           /**
            * ⚠️⚠️ **停音频还不够，必须同时把 `activeWord` 清成 -1**（用户 2026-12-07）。
            *
@@ -1055,8 +1079,26 @@ Component({
         const rec = this.data.scratch.recording
         const src = rec?.audioPath || item?.recording?.src || ''
         const dur = rec?.durationMs || item?.recording?.durationMs || 0
-        this.setData({ voiceSrc: src, voiceDurMs: dur })
-        if (rec) this.setData({ recTimeText: mmss(dur) })
+        const autoPlay = state === 'recorded' && this.data.scratch.autoPlayVoice
+        this.data.scratch.autoPlayVoice = false
+        const voicePatch: Record<string, unknown> = { voiceSrc: src, voiceDurMs: dur }
+        if (rec) voicePatch.recTimeText = mmss(dur)
+        this.setData(voicePatch)
+        if (autoPlay) {
+          /**
+           * 录完先由 mic-recorder 响 220ms 提示音；等它收尾再自动放一遍录音。
+           * 计时器存下来：用户点「提交检测 / 删除 / 重录」时立刻取消，不能把录音又放起来。
+           */
+          if (this.data.scratch.autoPlayVoiceTimer !== null) {
+            clearTimeout(this.data.scratch.autoPlayVoiceTimer)
+          }
+          this.data.scratch.autoPlayVoiceTimer = setTimeout(() => {
+            this.data.scratch.autoPlayVoiceTimer = null
+            if (this.data.scratch.destroyed || this.data.phase !== 'recorded') return
+            const voice = this.selectComponent('#voice') as { autoPlay?: () => void } | null
+            voice?.autoPlay?.()
+          }, 240)
+        }
       } else if (state === 'recording') {
         /**
          * ⭐ 权限已通过、状态真的切到 recording 时才开麦。
@@ -1072,6 +1114,8 @@ Component({
         if (cur) this.setData({ activeIpa: this.ipaOf(cur) })
         if (!this.micOf()) this.startMic()
         this.startRecTimer()
+        const clickAt = this.data.scratch.micClickAt
+        if (clickAt) console.info('[mic-perf] click→recordingUI ' + (Date.now() - clickAt) + 'ms')
       } else if (state === 'confirm') {
         this.stopRecTimer()
         const check = item?.check ?? null
@@ -1112,6 +1156,7 @@ Component({
           }
           this.setData(patch)
           if (firstReveal) this.armConfirmFooterReveal(timeline.footerMs)
+          this.queueVoiceFeedback(check, item?.articleId ?? '')
         }
       }
     },
@@ -1377,7 +1422,8 @@ Component({
       const total = stats.participants
       this.setData({
         dockJoined: info.mine.joined,
-        dockReady: true,
+        /** ⚠️ 参与未知不能画未参与 CTA：保持骨架，等 store 有结论后再 applyDock */
+        dockReady: info.participationReady !== false,
         dockLoading: false,
         dockFg: PAGE_FG,
         dockBg: PAGE_BG,
@@ -1534,6 +1580,7 @@ Component({
 
     /** 暂停（保留位置） */
     pause(): void {
+      if (this.data.phase === 'confirm') this.stopVoiceFeedback()
       this.data.scratch.userPaused = true
       pause()
     },
@@ -2065,6 +2112,8 @@ Component({
       const raw = (info.words.length > 0 ? info.words : plainWordsOf(info.text))[wi] ?? ''
       if (!raw) return
       this.data.scratch.suppressTapAt = Date.now()
+      /** 点词会进词卡 / 听单词发音：先让人声反馈让路 */
+      this.stopVoiceFeedback()
       const clean = raw.replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '') || raw
       this.triggerEvent('wordtap', { articleId: info.articleId, word: clean, index: wi })
     },
@@ -2094,6 +2143,7 @@ Component({
       } catch {
         /* 没有震动能力 */
       }
+      if (this.data.phase === 'confirm') this.stopVoiceFeedback()
       this.triggerEvent('wordtap', { articleId: info.articleId, word: clean, index: wi })
     },
 
@@ -2125,7 +2175,14 @@ Component({
        *    否则用户连点会重复弹授权框 / 重复发请求。
        */
       if (this.data.micChecking) return
-      this.stopAllSound()
+      /**
+       * ⚠️ 同步上锁：不能等页面的 statechange 回调里才 setMicChecking(true)，
+       *    否则从点击到回写这段时间连点会重复发 statechange / 重复弹授权；
+       *    成功进 recording 后由 applyPhase 解锁，拒绝 / 取消由控制器解锁。
+       */
+      const clickAt = Date.now()
+      this.data.scratch.micClickAt = clickAt
+      this.setData({ micChecking: true })
       this.clearRecording()
       /**
        * ⚠️ **不在这里打开录音面板**（用户 2026-12-07）：
@@ -2137,7 +2194,7 @@ Component({
         kind: 'state',
         state: 'recording',
         articleId: info?.articleId ?? '',
-        payload: { startedAt: Date.now() },
+        payload: { startedAt: clickAt },
       })
     },
 
@@ -2187,6 +2244,8 @@ Component({
     onRecorderStarted(): void {
       this.data.scratch.recordingPending = false
       this.startRecTimer()
+      const clickAt = this.data.scratch.micClickAt
+      if (clickAt) console.info('[mic-perf] click→recorderStarted ' + (Date.now() - clickAt) + 'ms')
     },
 
     /** 录音音量（0–1）⇒ 驱动底部多重渐变光 */
@@ -2227,6 +2286,7 @@ Component({
         recTimeText: mmss(durationMs),
         recLevel: 0,
       })
+      this.data.scratch.autoPlayVoice = true
       const info = this.data.scratch.item
       this.emitStateChange({
         kind: 'state',
@@ -2256,13 +2316,81 @@ Component({
       })
     },
 
+    /**
+     * ⭐ 出分确认页的固定人声反馈（9 选 1）。
+     * 只对**新出分**带 key 的 check 排队；同一次提交同一句只排一次（重渲染不重播）。
+     * 延迟 300ms 等面板先出来；任何用户主动听录音 / 点词 / 确认都会先停掉它。
+     */
+    queueVoiceFeedback(check: PlayItemCheck, articleId: string): void {
+      const key = check.voiceFeedbackKey
+      const src = voiceFeedbackSrcOf(key)
+      if (!src) return
+      const s = this.data.scratch
+      const marker = articleId + ':' + (check.submissionId ?? '') + ':' + key
+      if (s.voiceFeedbackFor === marker) return
+      s.voiceFeedbackFor = marker
+      if (s.voiceFeedbackTimer !== null) clearTimeout(s.voiceFeedbackTimer)
+      s.voiceFeedbackTimer = setTimeout(() => {
+        s.voiceFeedbackTimer = null
+        if (s.destroyed || this.data.phase !== 'confirm') return
+        playSound(src)
+      }, 300)
+    },
+
+    /** 停掉出分人声反馈（含还没到 300ms 的排队）；不影响用户录音的旁路通道 */
+    stopVoiceFeedback(): void {
+      const s = this.data.scratch
+      if (s.voiceFeedbackTimer !== null) {
+        clearTimeout(s.voiceFeedbackTimer)
+        s.voiceFeedbackTimer = null
+      }
+      stopCues()
+    },
+
+    /**
+     * ⭐ confirm 的 footer 到点解禁（之前 pointer-events-none，动画没出来就点不到确认）。
+     * 视觉上的延迟是 WXML 的 animation-delay；这里只负责"到点之后可点"。
+     */
+    armConfirmFooterReveal(ms: number): void {
+      this.stopConfirmFooterReveal()
+      const s = this.data.scratch
+      s.checkFooterTimer = setTimeout(() => {
+        s.checkFooterTimer = null
+        if (s.destroyed || this.data.phase !== 'confirm') return
+        this.setData({ checkFooterReady: true })
+      }, Math.max(0, Number(ms) || 0))
+    },
+
+    stopConfirmFooterReveal(): void {
+      const s = this.data.scratch
+      if (s.checkFooterTimer !== null) {
+        clearTimeout(s.checkFooterTimer)
+        s.checkFooterTimer = null
+      }
+    },
+
+    /** user-voice 开始播放 = 用户要听自己的录音，人声反馈让路 */
+    onVoicePlaying(e: WechatMiniprogram.CustomEvent<{ playing?: boolean }>): void {
+      if (this.data.phase === 'confirm' && e.detail?.playing) this.stopVoiceFeedback()
+    },
+
     /** 结束录音（手动） */
     onRecStop(): void {
       this.micOf()?.stop()
     },
 
+    /** 取消尚未触发的「录完自动放一遍」计时器（一次性） */
+    cancelAutoPlayVoice(): void {
+      if (this.data.scratch.autoPlayVoiceTimer !== null) {
+        clearTimeout(this.data.scratch.autoPlayVoiceTimer)
+        this.data.scratch.autoPlayVoiceTimer = null
+      }
+      this.data.scratch.autoPlayVoice = false
+    },
+
     /** 已录态：× 删除这一段录音 */
     onRecDiscard(): void {
+      this.cancelAutoPlayVoice()
       this.disposeMic()
       this.clearRecording()
       this.stopRecTimer()
@@ -2278,6 +2406,7 @@ Component({
 
     /** 已录态：↺ 重录（丢掉这一段直接开新的一次） */
     onRecRedo(): void {
+      this.cancelAutoPlayVoice()
       this.disposeMic()
       this.clearRecording()
       this.setData({ voiceSrc: '', voiceDurMs: 0 })
@@ -2292,6 +2421,15 @@ Component({
       const rec = this.data.scratch.recording
       const info = this.data.scratch.item
       if (!rec || !info) return
+      /**
+       * ⭐ 用户点「提交检测」：先取消还在排队的自动播放，再立即 stop 用户自己的录音，
+       *    最后才响按钮点击音 —— 不能等控制器权限/门禁那一串 await 回来才停。
+       */
+      this.cancelAutoPlayVoice()
+      const voice = this.selectComponent('#voice') as { stop?: () => void } | null
+      if (voice?.stop) voice.stop()
+      else this.stopAllSound()
+      playButtonClick()
       this.emitStateChange({
         kind: 'state',
         state: 'checking',
@@ -2315,6 +2453,7 @@ Component({
      */
     onConfirm(): void {
       if (this.data.checkBusy || !this.data.checkFooterReady) return
+      this.stopVoiceFeedback()
       this.emitStateChange({ kind: 'confirm' })
     },
 
@@ -2326,28 +2465,6 @@ Component({
       const next = v === true
       if (this.data.checkBusy === next) return
       this.setData({ checkBusy: next })
-    },
-
-    /**
-     * ⭐ confirm 的 footer 到点解禁（之前 pointer-events-none，动画没出来就点不到确认）。
-     * 视觉上的延迟是 WXML 的 animation-delay；这里只负责"到点之后可点"。
-     */
-    armConfirmFooterReveal(ms: number): void {
-      this.stopConfirmFooterReveal()
-      const s = this.data.scratch
-      s.checkFooterTimer = setTimeout(() => {
-        s.checkFooterTimer = null
-        if (s.destroyed || this.data.phase !== 'confirm') return
-        this.setData({ checkFooterReady: true })
-      }, Math.max(0, Number(ms) || 0))
-    },
-
-    stopConfirmFooterReveal(): void {
-      const s = this.data.scratch
-      if (s.checkFooterTimer !== null) {
-        clearTimeout(s.checkFooterTimer)
-        s.checkFooterTimer = null
-      }
     },
 
     /** 录音计时器 */

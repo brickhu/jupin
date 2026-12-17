@@ -25,6 +25,8 @@
  */
 
 /** 句子封面（URL 已解析成可放进 image 的地址） */
+import type { VoiceFeedbackKey } from '../../lib/voice-feedback'
+
 export interface PlayItemCover {
   url: string
   credit: string
@@ -104,6 +106,11 @@ export interface PlayItemCheck {
   btnText: string
   /** 这一把是这句的第几次挑战（从 1 开始；0/缺失 = 不显示） */
   attemptNo?: number
+  /**
+   * ⭐ 出分面板的固定人声反馈（9 选 1）：
+   *    只有新出分（applyResult）才带；从「待确认战绩」回看不带、不能重播。
+   */
+  voiceFeedbackKey?: VoiceFeedbackKey
   /** 👍 点评行（空 = 整行不渲染） */
   tipText: string
   /** 展开的提交信息（提交时间 / 引擎 / 第几次 / 时长） */
@@ -136,6 +143,12 @@ export interface PlayItemInfo {
   audio: { src: string; durationMs: number; kind: 'us' | 'uk' } | null
   timing: PlayItemTiming | null
   mine: PlayItemMine
+  /**
+   * ⭐ 参与记录是否已经有结论（store 里 loaded）。
+   *    false = 还不知道「我参没参与」—— 底部必须保持骨架，不能拿 joined=false 画未参与 CTA。
+   *    缺省（老调用方 / 测试手写对象）按已知处理；withLiveData 会显式写。
+   */
+  participationReady?: boolean
   stats: PlayItemStats
   /** 参与人头像（最多 4 个；槽位预留由组件自己做） */
   avatars: string[]

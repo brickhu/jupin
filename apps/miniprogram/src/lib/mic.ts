@@ -16,7 +16,6 @@
  * ⚠️ 本模块只做"权限"这一件事，不开麦、不录音（那是 `lib/audio/mic-recorder.ts` 的职责）。
  */
 
-type AuthSetting = Record<string, boolean | undefined>
 
 /** 读当前授权状态（异步接口，老基础库也只有这一个）：true/false/undefined 三态 */
 function micAuthState(): Promise<'granted' | 'denied' | 'unasked'> {
@@ -31,20 +30,6 @@ function micAuthState(): Promise<'granted' | 'denied' | 'unasked'> {
       })
     } catch {
       resolve('unasked')
-    }
-  })
-}
-
-/** 同步形态不可用时用异步的再问一次（只在需要时调用） */
-function getSettingAsync(): Promise<AuthSetting> {
-  return new Promise((resolve) => {
-    try {
-      wx.getSetting({
-        success: (res) => resolve((res.authSetting || {}) as AuthSetting),
-        fail: () => resolve({}),
-      })
-    } catch {
-      resolve({})
     }
   })
 }
@@ -89,20 +74,34 @@ function guideToSetting(): void {
  * ⭐ **进录音态之前调用**：返回 true 才允许把状态切到 `recording`。
  * ⚠️ 会**在 browsing 态**弹系统的麦克风授权框 / 引导弹窗，绝不会先切状态再问。
  */
+/**
+ * ⭐ 进程内缓存：本次已确认授权后不再每次点击都等 wx.getSetting。
+ * 页面 onShow（例如从系统设置返回）会调 resetMicPermissionCache 重新核对；
+ * 只缓存 granted，不缓存 denied/unasked。
+ */
+let grantedCache = false
+
+export function resetMicPermissionCache(): void {
+  grantedCache = false
+}
+
 export async function ensureMicPermission(): Promise<boolean> {
-  let state = await micAuthState()
-  if (state === 'granted') return true
+  if (grantedCache) return true
+  const state = await micAuthState()
+  if (state === 'granted') {
+    grantedCache = true
+    return true
+  }
   if (state === 'denied') {
-    /** 再确认一次（可能刚才在设置里刚打开） */
-    const again = await micAuthState()
-    if (again === 'granted') return true
     guideToSetting()
     return false
   }
-  /** 还没问过 ⇒ 弹系统授权框 */
+  /** 还没问过 ⇒ 弹系统授权框；失败就直接去设置引导，不重复 getSetting */
   const ok = await authorizeMic()
-  if (ok) return true
-  /** 刚被拒绝；如果之前就被标成 false，走"去设置"引导 */
-  if ((await micAuthState()) !== 'granted') guideToSetting()
+  if (ok) {
+    grantedCache = true
+    return true
+  }
+  guideToSetting()
   return false
 }

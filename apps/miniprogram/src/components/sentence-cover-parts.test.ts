@@ -15,6 +15,11 @@ describe('sentence-cover', () => {
     expect(WXML).toContain('opacity:{{centerOpacity}}')
   })
 
+  it('⭐ show 只在外层做一次 opacity 过渡，图片和遮罩不各自淡', () => {
+    expect(WXML).toContain('style="opacity:{{show ? 1 : 0}};transition:opacity 500ms"')
+    expect(WXML.match(/opacity:\{\{show \? 1 : 0\}\}/g)?.length).toBe(1)
+  })
+
   it('⭐ Skyline 只保留单函数 blur，不叠加 saturate', () => {
     expect(WXML).toContain('filter:blur({{blur}}px)')
     expect(WXML).not.toContain('saturate')

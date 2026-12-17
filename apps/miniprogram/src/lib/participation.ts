@@ -20,15 +20,18 @@ import * as me from './store'
  *      ⇒ 把"没问到"写成 null，界面就会肯定地告诉用户"你还没参与过" —— 而那是错的。
  *
  * ⚠️ 两条去重：**已拉过的不再问**（`participationOf().loaded`）、
- *    **正在拉的不再问**（`inflight`）—— 列表与详情会同时问同一句。
+ *    **正在拉的同句调用共享同一个 Promise 并等它完成**（`inflight`）。
+ *    ⚠️ 后者不能"看见 in-flight 就直接 return"：首页预取和真正滑到这一屏的
+ *       loadPlayItemInfo 会同时问，直接 return 会让后者把"还不知道"当成
+ *       participationReady=false，底部永久显示「朗读金句，评测上榜」。
  * ⚠️ 一屏最多同时打 `CONCURRENCY` 个：首页一次要问七八句，不设上限就是一次并发风暴。
  */
 
 /** 同时进行的请求数上限 */
 const CONCURRENCY = 4
 
-/** 正在拉的句子 id —— 同 id 合并，别打两次 */
-const inflight = new Set<string>()
+/** 正在拉的句子 id → 这次请求的 Promise（同 id 的调用都 await 它，而不是直接返回） */
+const inflight = new Map<string, Promise<void>>()
 
 /**
  * ⭐⭐ **批量取数**（列表用）：把这批句子的参与状态拉齐并写进 store。
@@ -39,45 +42,59 @@ export async function ensureParticipation(
   articleIds: string[],
   opts: { force?: boolean } = {},
 ): Promise<void> {
-  const ids = unique(articleIds).filter(
-    (id) => (opts.force === true || !me.participationOf(id).loaded) && !inflight.has(id),
-  )
-  if (ids.length === 0) return
-
-  const state = me.getState()
-
-  /**
-   * ⚠️ 本机已知「还没加入句拼」（服务端答复过）⇒ 这些句子必然是"没参与过"，
-   *    **一个请求都不发**（接口会回 403 —— 一次注定被拒的请求只会刷日志），
-   *    批量落 null（一次 commit，见 applyParticipations）。
-   */
-  if (!state.userInfo) {
-    if (state.session === 'ready') {
-      me.applyParticipations(ids.map((articleId) => ({ articleId, record: null })))
+  const wanted = unique(articleIds)
+  /** 已经在飞的请求：本次调用必须等它结束（不能直接 return 让调用方以为"已问完"） */
+  const waits: Promise<void>[] = []
+  const ids: string[] = []
+  for (const id of wanted) {
+    if (opts.force !== true && me.participationOf(id).loaded) continue
+    const running = inflight.get(id)
+    if (running) {
+      waits.push(running)
+      continue
     }
-    // session 为 'pending'/'unknown'：保持未知 —— 别把"还不知道"写成"没参与"
-    return
+    ids.push(id)
   }
 
-  ids.forEach((id) => inflight.add(id))
-  /** 拿到的结论（记录或 null）—— "没问到"的**不进这个数组** */
-  const results: { articleId: string; record: ParticipationRecord | null }[] = []
-  try {
-    const queue = [...ids]
-    const worker = async (): Promise<void> => {
-      for (;;) {
-        const id = queue.shift()
-        if (id === undefined) return
-        const record = await fetchOne(id)
-        if (record !== undefined) results.push({ articleId: id, record })
+  if (ids.length > 0) {
+    const state = me.getState()
+    /**
+     * ⚠️ 本机已知「还没加入句拼」（服务端答复过）⇒ 这些句子必然是"没参与过"，
+     *    **一个请求都不发**（接口会回 403 —— 一次注定被拒的请求只会刷日志），
+     *    批量落 null（一次 commit，见 applyParticipations）。
+     */
+    if (!state.userInfo) {
+      if (state.session === 'ready') {
+        me.applyParticipations(ids.map((articleId) => ({ articleId, record: null })))
       }
+      // session 为 'pending'/'unknown'：保持未知 —— 别把"还不知道"写成"没参与"
+    } else {
+      const run = (async (): Promise<void> => {
+        /** 拿到的结论（记录或 null）—— "没问到"的**不进这个数组** */
+        const results: { articleId: string; record: ParticipationRecord | null }[] = []
+        try {
+          const queue = [...ids]
+          const worker = async (): Promise<void> => {
+            for (;;) {
+              const id = queue.shift()
+              if (id === undefined) return
+              const record = await fetchOne(id)
+              if (record !== undefined) results.push({ articleId: id, record })
+            }
+          }
+          await Promise.all(Array.from({ length: Math.min(CONCURRENCY, ids.length) }, worker))
+          // ⚠️ 一次 commit 写完整批：一屏 7 张卡不该触发 7 次重画
+          if (results.length > 0) me.applyParticipations(results)
+        } finally {
+          ids.forEach((id) => inflight.delete(id))
+        }
+      })()
+      ids.forEach((id) => inflight.set(id, run))
+      waits.push(run)
     }
-    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, ids.length) }, worker))
-    // ⚠️ 一次 commit 写完整批：一屏 7 张卡不该触发 7 次重画
-    if (results.length > 0) me.applyParticipations(results)
-  } finally {
-    ids.forEach((id) => inflight.delete(id))
   }
+
+  if (waits.length > 0) await Promise.all(waits)
 }
 
 /**

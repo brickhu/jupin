@@ -52,7 +52,7 @@ import type {
 } from '@jushuo/shared'
 
 import { BRAND } from '@jushuo/shared'
-import { ensureMicPermission } from '../../lib/mic'
+import { ensureMicPermission, resetMicPermissionCache } from '../../lib/mic'
 
 import {
   ApiError,
@@ -77,7 +77,7 @@ import { invalidateParticipation } from '../../lib/item-cache'
 import { saveNextBatch } from '../../lib/next-batch'
 import { loadPlayItemInfo } from '../../lib/play-item'
 import { newSeed } from '../../lib/playlist-queue'
-import { refreshParticipation } from '../../lib/participation'
+import { ensureParticipation, refreshParticipation } from '../../lib/participation'
 import { ROUTES, go } from '../../lib/route'
 import { ensureStats } from '../../lib/stats'
 import { flushBehaviors, trackPause, trackSkip } from '../../lib/behaviors'
@@ -86,6 +86,7 @@ import { openEnergyPage } from '../../lib/challenges'
 import { clearParticipate, loadParticipate, saveParticipate, type ParticipateCache } from '../../lib/participate-cache'
 import { checkInfoRowsOf, compareViewOf } from '../../lib/check-view'
 import { checkTipOf } from '../../lib/check-tip'
+import { voiceFeedbackKeyOf } from '../../lib/voice-feedback'
 import { renderParts } from '../../lib/score-parts'
 import * as me from '../../lib/store'
 import { renderWordColors } from '../../lib/word-colors'
@@ -384,7 +385,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   /** 从 store / 本页缓存里把"活数据"（参与 / 统计 / 头像 / 收藏）拼进一句 */
   function withLiveData(info: PlayItemInfo): PlayItemInfo {
     const id = info.articleId
-    const record = me.participationOf(id).record
+    const participation = me.participationOf(id)
+    const record = participation.record
     const stats = me.getArticleStats(id)
     const favCount = me.getFavoriteCount(id)
     /**
@@ -397,6 +399,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     const participants = knownCounts.length > 0 ? Math.max(...knownCounts) : null
     return {
       ...info,
+      /** true = 有结论（参与 / 明确没参与）；false = 还不知道 ⇒ applyDock 画骨架 */
+      participationReady: participation.loaded,
       mine: {
         joined: !!record && !!record.bestSubmissionId,
         bestScore: record ? Number(record.bestScore) : null,
@@ -836,6 +840,14 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         })
         .catch(() => {})
     }
+    /**
+     * ⚠️ 参与记录在 loadPlayItemInfo 里已经等过；如果那次没问到（超时/断网）或
+     *    同句的预取请求还在飞，这里兜底等它、拿到后统一 patchCurrent。
+     *    ⚠️ 不能只等 stats / avatars：它们可能先回来，而 bottom 的 joined 仍是未知。
+     */
+    const participationTask = me.participationOf(articleId).loaded
+      ? Promise.resolve()
+      : ensureParticipation([articleId]).catch(() => {})
     const cached = avatarsCache[articleId]
     let avatarTask: Promise<void> = Promise.resolve()
     if (force || !cached || Date.now() - cached.at > 60_000) {
@@ -853,7 +865,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     } catch {
       /* 统计失败保持未知（不写 0） */
     }
-    await avatarTask
+    await Promise.all([avatarTask, participationTask])
     if (destroyed) return
     patchCurrent(articleId)
   }
@@ -1007,6 +1019,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     if (kind === 'state') {
       const state = String(detail.state || '') as PlayerState
       if (state === 'recording') {
+        /** 「点一下」的时刻由组件带过来，用来给权限等待 / 切态分段计时 */
+        const clickAt = Number((detail.payload as { startedAt?: number } | undefined)?.startedAt) || Date.now()
         /**
          * ⭐⭐ **先在 browsing 态把麦克风权限问清楚，再切录音态**（用户 2026-12-07）。
          *
@@ -1019,18 +1033,25 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         void (async () => {
           if (destroyed) return
           /**
-           * ⭐ **检查期间把"开始录音"入口全部 disabled**（用户 2026-12-07），
-           *    检查结束（无论同意 / 拒绝 / 取消）立刻恢复 —— 取消授权也不能把按钮卡死。
+           * ⭐ **检查期间把"开始录音"入口全部 disabled**（用户 2026-12-07）；
+           *    点下时组件已同步上锁。拒绝 / 取消在这里恢复，同意时等 recording 相位
+           *    真正生效后由 applyPhase 恢复 —— 取消授权也不能把按钮卡死。
            */
           host.player()?.setMicChecking?.(true)
           let ok = false
+          const permStartAt = Date.now()
           try {
             ok = await ensureMicPermission()
           } finally {
-            host.player()?.setMicChecking?.(false)
+            console.info(
+              '[mic-perf] permission ' + (Date.now() - permStartAt) + 'ms · click→permission ' + (Date.now() - clickAt) + 'ms · ok=' + ok,
+            )
+            /** 成功时不在这里解锁：等组件 state 真的切到 recording，由 applyPhase 解锁 */
+            if (!ok) host.player()?.setMicChecking?.(false)
           }
           if (destroyed || !ok) return
           setState('recording')
+          console.info('[mic-perf] click→setState ' + (Date.now() - clickAt) + 'ms')
         })()
         return
       }
@@ -1398,7 +1419,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     pendingSubmissionId = submissionId
     const articleId = resultArticle || info.articleId
     const next = withLiveData(info)
-    next.check = checkOf(articleId, r, submissionId)
+    next.check = checkOf(articleId, r, submissionId, true)
     checkView = checkWordViewOf(articleId, String(r.text || info.text), r, submissionId)
     current = next
     setProps({ playItemInfo: next, playerState: 'confirm' })
@@ -1409,7 +1430,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
    * 这一把 → confirm 的界面数据（分数 + 分项环 / 对比行与按钮 / 👍 点评 / 提交信息）。
    * ⚠️ 所有"怎么说这句话"的口径都在 lib（`check-view` / `check-tip`），这里只做拼装。
    */
-  function checkOf(articleId: string, r: SubmitResponse, submissionId: string): PlayItemCheck {
+  function checkOf(articleId: string, r: SubmitResponse, submissionId: string, withVoiceFeedback = false): PlayItemCheck {
     const text = String(r.text || '') || current?.text || ''
     const cmp = compareViewOf(Number(r.score) || 0, r.previousBest)
     const cache = loadParticipate(articleId)
@@ -1434,6 +1455,17 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       firstEver: cmp.firstEver,
       btnText: cmp.btnText,
       attemptNo: typeof r.attempts === 'number' ? r.attempts : 0,
+      /**
+       * fresh 出分才给人声反馈 key；`openPending` 只回看那一把 —— 不重播，
+       * 也不传「这是一次新成绩」的假信号。
+       */
+      voiceFeedbackKey: withVoiceFeedback
+        ? voiceFeedbackKeyOf({
+            firstEver: cmp.firstEver,
+            isUpdate: cmp.isUpdate,
+            parts: r.parts as ScoreParts | undefined,
+          }) ?? undefined
+        : undefined,
       tipText: checkTipOf({ rank: r.rank, participantCount: r.participantCount, words: r.words }),
       infoRows: checkInfoRowsOf({
         createdAt: r.createdAt,
@@ -1906,6 +1938,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
 
   function onShow(): void {
     if (destroyed) return
+    /** 从系统设置 / 后台回来可能改过权限：不要拿上次的 granted 缓存下结论 */
+    resetMicPermissionCache()
     /** 回到本页：只恢复界面数据（不自动续播 —— 恢复只能点句子空白处） */
     if (current?.articleId) {
       void refreshParticipation(current.articleId)

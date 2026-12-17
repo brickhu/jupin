@@ -73,6 +73,8 @@ Component({
     durationText: '',
     /** ⭐ 播放计时器（放 data 只因 Component 不接受顶层自定义字段；从不 setData 它） */
     tickTimer: null as ReturnType<typeof setInterval> | null,
+    /** 播放代次：stop 后让还在 await 的 onTap 收尾时不把录音又播起来 */
+    playSeq: 0,
   },
 
   observers: {
@@ -128,6 +130,7 @@ Component({
     },
 
     stop() {
+      this.data.playSeq += 1
       this.stopTick()
       if (webAudioAvailable()) {
         setVoiceEndedHandler(null)
@@ -135,6 +138,15 @@ Component({
       }
       else stopAudio()
       this.setData({ state: 'unplay', durationText: this.totalText() })
+    },
+
+    /**
+     * ⭐ 进入 recorded 后由 player 自动调用：只从「未播」启动一次。
+     * 用户已经手动点了播放 / 暂停 / loading 时不要抢状态（否则再调 onTap 会把播放暂停）。
+     */
+    autoPlay(): void {
+      if (this.data.state !== 'unplay') return
+      void this.onTap()
     },
 
     async onTap() {
@@ -167,6 +179,7 @@ Component({
       }
 
       this.setData({ state: 'loading' })
+      const seq = this.data.playSeq
       try {
         let url = ''
         /**
@@ -189,6 +202,7 @@ Component({
           const r = await fetchSubmissionAudio(submissionId)
           url = r.audio?.src ?? ''
         }
+        if (seq !== this.data.playSeq) return
         if (!url) {
           this.setData({ state: 'unplay' })
           this.triggerEvent('error', { message: '这段录音已经不在了' })
@@ -214,10 +228,12 @@ Component({
             this.triggerEvent('playing', { playing: false })
           })
         }
+        if (seq !== this.data.playSeq) return
         this.setData({ state: 'playing', durationText: progressText(0) })
         this.startTick()
         this.triggerEvent('playing', { playing: true })
       } catch {
+        if (seq !== this.data.playSeq) return
         this.setData({ state: 'unplay' })
         this.triggerEvent('error', { message: '这段录音播不出来' })
       }

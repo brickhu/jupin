@@ -20,6 +20,9 @@ vi.mock('../../lib/audio/play', () => ({
   stopAndResetAudio: () => undefined,
   setBufferingHandler: () => undefined,
   setAudioStartHandler: () => undefined,
+  playSound: vi.fn(),
+  stopCues: vi.fn(),
+  playButtonClick: vi.fn(),
   playbackTime: () => 0.6,
   currentAudioDuration: () => 3,
   /** ⚠️ 前两帧报 false：模拟 InnerAudioContext.paused 异步翻转（回刷时真实情况） */
@@ -310,5 +313,79 @@ describe('player · 滑屏不弹回', () => {
      *    失败态一定要画出来，并且**滑屏必须是放开的**（否则用户滑不到 C）。
      *    "滑走之后外部去加载 C" 由控制器的 `onSweeped` 保证。
      */
+  })
+})
+
+describe('player · 底部参与态', () => {
+  it('参与记录未知时不冒充未参与 CTA；有结论后才显示最高分胶囊', async () => {
+    await import('./player')
+    const p = makeInstance()
+    ;(p.boot as () => void)()
+    const base = info('a1', 'one two')
+
+    const unknown = {
+      ...base,
+      participationReady: false,
+      mine: { ...base.mine, joined: false, bestScore: null },
+    }
+    ;(p as { data: Record<string, unknown> }).data.playItemInfo = unknown
+    ;(p as { data: Record<string, unknown> }).data.state = 'browsing'
+    ;(p.syncFromProps as () => void)()
+    expect((p.data as { dockReady: boolean }).dockReady).toBe(false)
+
+    const ready = {
+      ...base,
+      participationReady: true,
+      mine: { ...base.mine, joined: true, bestScore: 88 },
+    }
+    ;(p as { data: Record<string, unknown> }).data.playItemInfo = ready
+    ;(p.syncFromProps as () => void)()
+    const dock = p.data as { dockReady: boolean; dockJoined: boolean }
+    expect(dock.dockReady).toBe(true)
+    expect(dock.dockJoined).toBe(true)
+  })
+})
+
+
+describe('player · 出分人声反馈', () => {
+  it('confirm 出现 300ms 后只播一次；同提交重渲染不重播，用户播放录音/确认可取消', async () => {
+    await import('./player')
+    const audio = await import('../../lib/audio/play')
+    const played = vi.mocked(audio.playSound)
+    const stopped = vi.mocked(audio.stopCues)
+    played.mockClear(); stopped.mockClear()
+    const p = makeInstance()
+    ;(p.boot as () => void)()
+    ;(p as { data: Record<string, unknown> }).data.phase = 'confirm'
+
+    const check = {
+      voiceFeedbackKey: 'newhigh-standard',
+      submissionId: 'sub-1',
+    }
+    vi.useFakeTimers()
+    try {
+      ;(p.queueVoiceFeedback as (c: unknown, a: string) => void)(check as never, 'a1')
+      expect(played).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(300)
+      expect(played).toHaveBeenCalledTimes(1)
+      expect(played.mock.calls[0]?.[0]).toBe('/assets/voice-feedback/newhigh-standard.mp3')
+      /** 同一次提交的 setData / live patch 再次进来：不重排、不重播 */
+      ;(p.queueVoiceFeedback as (c: unknown, a: string) => void)(check as never, 'a1')
+      vi.advanceTimersByTime(300)
+      expect(played).toHaveBeenCalledTimes(1)
+
+      /** 离开 confirm：取消还没到点的排队 */
+      played.mockClear(); stopped.mockClear()
+      ;(p.queueVoiceFeedback as (c: unknown, a: string) => void)(
+        { ...check, voiceFeedbackKey: 'keep-fluency', submissionId: 'sub-2' } as never,
+        'a1',
+      )
+      ;(p.stopVoiceFeedback as () => void)()
+      vi.advanceTimersByTime(300)
+      expect(played).not.toHaveBeenCalled()
+      expect(stopped).toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

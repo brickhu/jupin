@@ -3,19 +3,19 @@
   ⚠️ 遮盖 = page 色均匀层（centerOpacity）+ 上下 100% page 色渐变
      （10% 全遮 → 60% 最透 → 95% 全遮；首尾 stop 会自动铺到 0% / 100%）。
 -->
-<view wx:if="{{src}}" class="absolute top-0 right-0 bottom-0 left-0 overflow-hidden pointer-events-none">
+<view wx:if="{{src}}" class="absolute top-0 right-0 bottom-0 left-0 overflow-hidden pointer-events-none" style="opacity:{{show ? 1 : 0}};transition:opacity 500ms">
   <!-- ① 图片 -->
   <view class="absolute top-0 right-0 bottom-0 left-0" style="transform:scale({{scale}});transition:transform 350ms cubic-bezier(0.22,0.8,0.28,1)">
     <image
-      class="absolute top-0 right-0 bottom-0 left-0 w-full h-full transition-opacity duration-[500ms]"
-      style="opacity:{{show ? 1 : 0}};filter:blur({{blur}}px);left:-4%;top:-4%;width:108%;height:108%;right:auto;bottom:auto;transition:opacity 500ms,filter 350ms"
+      class="absolute top-0 right-0 bottom-0 left-0 w-full h-full"
+      style="filter:blur({{blur}}px);left:-4%;top:-4%;width:108%;height:108%;right:auto;bottom:auto;transition:filter 350ms"
       src="{{src}}"
       mode="aspectFill"
     />
   </view>
 
-  <!-- ② 遮盖：整体随 phase 淡入淡出 -->
-  <view class="absolute" style="left:-4%;top:-4%;width:108%;height:108%;opacity:{{show ? 1 : 0}};filter:blur({{blur}}px);transition:opacity 500ms,filter 350ms">
+  <!-- ② 遮盖：和图片一起由最外层 opacity 统一淡入淡出（不要各自过渡） -->
+  <view class="absolute" style="left:-4%;top:-4%;width:108%;height:108%;filter:blur({{blur}}px);transition:filter 350ms">
     <view class="absolute top-0 right-0 bottom-0 left-0 bg-page" style="opacity:{{centerOpacity}};transition:opacity 350ms"></view>
     <view class="absolute top-0 right-0 bottom-0 left-0" style="background:linear-gradient(180deg,var(--colors-page) 10%,transparent 60%,var(--colors-page) 95%)"></view>
   </view>

@@ -182,6 +182,9 @@ function ensureRewardedAd(): WechatMiniprogram.RewardedVideoAd | null {
 /** 发奖重试的间隔（毫秒）—— 退避，别把刚抖一下的网又打满 */
 const AD_CLAIM_RETRY_DELAYS = [800, 1600]
 
+/** 广告 show 没回调、也没 onClose 的兜底：到点必须结束「播放中…」，不能让按钮永久禁用 */
+const AD_OPEN_TIMEOUT_MS = 15_000
+
 Page({
   data: {
     navTop: 0,
@@ -249,6 +252,8 @@ Page({
      *    重试也用它（换个 id 服务端就会再发一次）。
      */
     adRequestId: '',
+    /** 广告调起看门狗：只存在页面实例里，不参与渲染（不 setData 它） */
+    adOpenWatchdog: null as ReturnType<typeof setTimeout> | null,
   },
 
   onLoad() {
@@ -257,6 +262,10 @@ Page({
     void this.load()
     /** ⚠️ 上一轮"看完了没到账"的那几笔，进来先补 —— 见 lib/ad-energy.ts 的队列说明 */
     void this.retryPendingClaims()
+  },
+
+  onUnload() {
+    this.clearAdOpenWatchdog()
   },
 
   onPageScroll(e: WechatMiniprogram.Page.IPageScrollOption) {
@@ -411,17 +420,33 @@ Page({
       }
     })
     /**
-     * ⚠️ 加载失败**不算发奖失败**（用户还没看）—— 只把面板文案换成原因。
-     *    ⚠️ 同时要把"等待态"清掉：`onError` 之后 `onClose` 不会来，
-     *    不清的话按钮会永久卡在"播放中…"。
+     * ⚠️ 调起中（adRequestId 非空）的 onError 可能先于 show() 的 reject 到达。
+     *    这里只写文案，不能清 adRequestId / adRewarding：show 的 catch 还要 load→show 重试，
+     *    重试成功时 onClose 必须还能用这个 id 发奖。最终失败由重试链的 catch 或看门狗统一恢复。
      */
     ad.onError((err) => {
-      this.setData({
-        adRewarding: false,
-        adRequestId: '',
-        adNote: adErrorText((err as { errCode?: number } | undefined)?.errCode),
-      })
+      this.setData({ adNote: adErrorText((err as { errCode?: number } | undefined)?.errCode) })
     })
+  },
+
+  /** 取消广告调起看门狗（关闭 / 失败 / 重新调起时先清） */
+  clearAdOpenWatchdog(): void {
+    if (this.data.adOpenWatchdog !== null) {
+      clearTimeout(this.data.adOpenWatchdog)
+      this.data.adOpenWatchdog = null
+    }
+  },
+
+  /**
+   * ⭐ 广告调起的唯一收尾：清等待态 + 还幂等键 + 写失败文案 + toast。
+   *    只有仍是本次 requestId 时才生效，避免旧请求的回调把新一次调起清掉。
+   */
+  failAdOpening(requestId: string, err?: { errCode?: number }): void {
+    if (!requestId || this.data.adRequestId !== requestId) return
+    this.clearAdOpenWatchdog()
+    const text = adErrorText(err?.errCode)
+    this.setData({ adRewarding: false, adRequestId: '', adNote: text })
+    wx.showToast({ title: text, icon: 'none' })
   },
 
   /**
@@ -446,23 +471,46 @@ Page({
       wx.showToast({ title: '当前微信版本暂不支持广告，升级微信后再试', icon: 'none' })
       return
     }
-    this.setData({ adRewarding: true, adRequestId: newRequestId('ad'), adNote: '广告播放中…' })
+    const requestId = newRequestId('ad')
+    this.setData({ adRewarding: true, adRequestId: requestId, adNote: '广告播放中…' })
+    this.clearAdOpenWatchdog()
+    /** 兜底：show 同步抛错、Promise 永不落地、onClose 丢失，都不能永远停在「播放中…」 */
+    this.data.adOpenWatchdog = setTimeout(() => {
+      this.data.adOpenWatchdog = null
+      if (this.data.adRequestId !== requestId) return
+      this.failAdOpening(requestId)
+    }, AD_OPEN_TIMEOUT_MS)
 
     /**
      * ⚠️ 官方推荐写法：`show()` 失败先 `load()` 再 `show()` 一次。
-     *    ⚠️ 两次都失败 ⇒ **什么都没发生**（没进入播放 ⇒ `onClose` 不会来），
-     *    所以这里必须自己把等待态清掉，并把原因写到面板上。
+     *    ⚠️ `show()` 也可能**同步 throw**（不是返回 rejected promise）——
+     *    必须包成 Promise，否则 adRewarding=true 会永久卡在「播放中…」。
+     *    ⚠️ 只有最终重试链失败才统一收尾；中间 onError 先到时不能清 requestId，
+     *    否则重试成功的广告关掉后没有幂等键，看完不发奖。
      */
-    ad.show()
-      .catch(() => ad.load().then(() => ad.show()))
-      .catch((err: { errCode?: number } | undefined) => {
-        this.setData({
-          adRewarding: false,
-          adRequestId: '',
-          adNote: adErrorText(err?.errCode),
+    const stillOpening = (): boolean => this.data.adRequestId === requestId
+    const opening = Promise.resolve()
+      .then(() => ad.show())
+      .catch(() => {
+        if (!stillOpening()) return
+        return ad.load().then(() => {
+          if (!stillOpening()) return
+          this.setData({ adNote: '广告播放中…' })
+          return ad.show()
         })
-        wx.showToast({ title: adErrorText(err?.errCode), icon: 'none' })
       })
+    /**
+     * show 成功 = 广告已经开始展示（接下来等 onClose，不是等“调起完成”）→
+     * 这时必须撤掉看门狗，否则看视频超过 15s 会被误判调起失败、清掉等待发奖的 requestId。
+     */
+    void opening.then(
+      () => {
+        if (stillOpening()) this.clearAdOpenWatchdog()
+      },
+      (err: { errCode?: number } | undefined) => {
+        this.failAdOpening(requestId, err)
+      },
+    )
   },
 
   /**
@@ -473,8 +521,9 @@ Page({
    *    列为**二级违规**（可冻结权限并扣当月收入）。这条不能"通融一下"。
    */
   async onAdClosed(isEnded: boolean) {
+    this.clearAdOpenWatchdog()
     const requestId = this.data.adRequestId
-    this.setData({ adRewarding: false, adRequestId: '' })
+    this.setData({ adRewarding: false, adRequestId: '', adNote: adRewardPromiseText() })
     if (!isEnded) {
       wx.showToast({ title: '要看完整个视频才有能量哦', icon: 'none' })
       return

@@ -52,6 +52,8 @@ export interface QwenSynthesis {
   voice: string
   /** 本次用的表达指令（null = 中性朗读） */
   instruction: string | null
+  /** 本次用的语速倍率（默认 1.0） */
+  rate: number
   /** 「这份音频是怎么来的」指纹 —— 落进 content/audio/manifest.json */
   fingerprint: string
   cached: boolean
@@ -98,13 +100,18 @@ export function fingerprintOf(
   voice: string,
   instruction: string | null,
   model: string,
+  rate = 1,
 ): string {
   const h = (s: string) => createHash('sha1').update(s).digest('hex').slice(0, 12)
-  return `qwen-http:${model}:${voice}${instruction ? ':' + h(instruction) : ''}:${h(text)}`
+  /** 默认 rate=1 不带标记：既有 manifest 指纹不变 */
+  const rateTag = rate === 1 ? '' : ':rate=' + rate
+  return `qwen-http:${model}:${voice}${instruction ? ':' + h(instruction) : ''}${rateTag}:${h(text)}`
 }
 
-function cacheKeyOf(text: string, voice: string, instruction: string | null, model: string): string {
-  return createHash('sha1').update(`http2\n${model}\n${voice}\n${instruction ?? ''}\n${text}`).digest('hex')
+function cacheKeyOf(text: string, voice: string, instruction: string | null, model: string, rate = 1): string {
+  /** 默认 rate=1 与旧 cache key 完全一致；非默认才加后缀，避免旧缓存全部失效 */
+  const ratePart = rate === 1 ? '' : '\nrate=' + rate
+  return createHash('sha1').update(`http2\n${model}\n${voice}\n${instruction ?? ''}\n${text}${ratePart}`).digest('hex')
 }
 
 /**
@@ -118,10 +125,10 @@ function cacheKeyOf(text: string, voice: string, instruction: string | null, mod
  */
 export function readCachedAlignment(
   text: string,
-  opts: { voice: string; instruction?: string | null },
+  opts: { voice: string; instruction?: string | null; rate?: number },
 ): Alignment | null {
   const instruction = (opts.instruction ?? '').trim() || null
-  const key = cacheKeyOf(text, opts.voice, instruction, modelOf())
+  const key = cacheKeyOf(text, opts.voice, instruction, modelOf(), opts.rate ?? 1)
   const alignPath = resolve(CACHE_DIR, `${key}.json`)
   if (!existsSync(alignPath)) return null
   try {
@@ -218,6 +225,7 @@ function requestOnce(
   text: string,
   voice: string,
   instruction: string | null,
+  rate = 1,
 ): Promise<{ audio: Buffer; words: WordTs[] }> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
@@ -239,6 +247,7 @@ function requestOnce(
             format: 'mp3',
             sample_rate: 24000,
             word_timestamp_enabled: true,
+            ...(rate === 1 ? {} : { rate }),
             ...(instruction ? { instruction } : {}),
           },
         }),
@@ -293,15 +302,18 @@ function requestOnce(
  * @param text  要朗读的英文（**正文原样**，不含任何标签 —— 见文件头「行内标签禁用」）
  * @param opts.voice - 音色（口音由它决定）
  * @param opts.instruction - 表达指令（null = 中性）
+ * @param opts.rate - 语速倍率（0.5–2.0，默认 1.0）
  * @param opts.cache - 默认 true
  */
 export async function synthesizeQwen(
   text: string,
-  opts: { voice: string; instruction?: string | null; cache?: boolean; allowEqualTiming?: boolean },
+  opts: { voice: string; instruction?: string | null; rate?: number; cache?: boolean; allowEqualTiming?: boolean },
 ): Promise<QwenSynthesis> {
   const env = readEnv()
   const instruction = (opts.instruction ?? '').trim() || null
   const voice = opts.voice
+  const rate = opts.rate ?? 1
+  if (!Number.isFinite(rate) || rate < 0.5 || rate > 2) throw new Error('qwen rate 必须在 [0.5, 2.0] 内')
   /**
    * ⚠️ 行内标签是**明令禁止**的（会把时间戳降级成等分，见文件头「行内标签禁用」）：
    *    正文里出现 `[...]` / `【...】` 就直接炸，别让它悄悄进到引擎里。
@@ -312,8 +324,8 @@ export async function synthesizeQwen(
     )
   }
 
-  const key = cacheKeyOf(text, voice, instruction, env.model)
-  const fingerprint = fingerprintOf(text, voice, instruction, env.model)
+  const key = cacheKeyOf(text, voice, instruction, env.model, rate)
+  const fingerprint = fingerprintOf(text, voice, instruction, env.model, rate)
   const audioPath = resolve(CACHE_DIR, `${key}.mp3`)
   const alignPath = resolve(CACHE_DIR, `${key}.json`)
 
@@ -328,12 +340,13 @@ export async function synthesizeQwen(
       text,
       voice,
       instruction,
+      rate,
       fingerprint,
       cached: true,
     }
   }
 
-  const { audio, words } = await requestOnce(env, text, voice, instruction)
+  const { audio, words } = await requestOnce(env, text, voice, instruction, rate)
   if (audio.byteLength === 0) throw new Error('qwen-tts 没有返回音频')
 
   // ⚠️ 见文件头 ①／②：毫秒转秒后交给**同一条**对齐断言（标点由 alignToWords 自己剥）
@@ -353,7 +366,7 @@ export async function synthesizeQwen(
   await writeFile(audioPath, audio)
   await writeFile(alignPath, JSON.stringify(aligned, null, 2))
 
-  return { audio, alignment: aligned, text, voice, instruction, fingerprint, cached: false }
+  return { audio, alignment: aligned, text, voice, instruction, rate, fingerprint, cached: false }
 }
 
 /** 词数（日志用）—— 与对齐口径同一处实现 */

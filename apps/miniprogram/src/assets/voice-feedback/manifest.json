@@ -1,0 +1,115 @@
+{
+  "provider": "fish-audio",
+  "model": "drama-3",
+  "voiceKey": "selene",
+  "voiceId": "b347db033a6549378b48d00acb0d06cd",
+  "voiceTitle": "Selene",
+  "voiceTags": [
+    "female",
+    "middle-aged",
+    "narration",
+    "soft",
+    "calm",
+    "gentle",
+    "intimate",
+    "breathy",
+    "asmr"
+  ],
+  "format": "mp3",
+  "mp3Bitrate": 32,
+  "sampleRate": 22050,
+  "channels": 1,
+  "language": "zh-CN",
+  "emotionTags": {
+    "first": "happy",
+    "newHigh": "excited",
+    "keep": "optimistic"
+  },
+  "generatedAt": "2026-12-16T09:43:00.152Z",
+  "clips": [
+    {
+      "key": "first-standard",
+      "outcome": "first",
+      "dimension": "standard",
+      "emotion": "happy",
+      "text": "开局漂亮，读得很地道！",
+      "file": "first-standard.mp3",
+      "voiceId": "b347db033a6549378b48d00acb0d06cd"
+    },
+    {
+      "key": "first-accuracy",
+      "outcome": "first",
+      "dimension": "accuracy",
+      "emotion": "happy",
+      "text": "第一遍就读那么准，真不错！",
+      "file": "first-accuracy.mp3",
+      "voiceId": "b347db033a6549378b48d00acb0d06cd"
+    },
+    {
+      "key": "first-fluency",
+      "outcome": "first",
+      "dimension": "fluency",
+      "emotion": "happy",
+      "text": "真流利，开局漂亮！",
+      "file": "first-fluency.mp3",
+      "voiceId": "b347db033a6549378b48d00acb0d06cd"
+    },
+    {
+      "key": "newhigh-standard",
+      "outcome": "newHigh",
+      "dimension": "standard",
+      "emotion": "excited",
+      "text": "地道像母语者，刷新最佳！",
+      "file": "newhigh-standard.mp3",
+      "voiceId": "b347db033a6549378b48d00acb0d06cd"
+    },
+    {
+      "key": "newhigh-accuracy",
+      "outcome": "newHigh",
+      "dimension": "accuracy",
+      "emotion": "excited",
+      "text": "精准度拉满，超越前高了！",
+      "file": "newhigh-accuracy.mp3",
+      "voiceId": "b347db033a6549378b48d00acb0d06cd"
+    },
+    {
+      "key": "newhigh-fluency",
+      "outcome": "newHigh",
+      "dimension": "fluency",
+      "emotion": "excited",
+      "text": "越来越流利了，最佳记录刷新了！",
+      "file": "newhigh-fluency.mp3",
+      "voiceId": "b347db033a6549378b48d00acb0d06cd"
+    },
+    {
+      "key": "keep-standard",
+      "outcome": "keep",
+      "dimension": "standard",
+      "emotion": "optimistic",
+      "text": "虽然没有突破前高，但是依然地道！",
+      "file": "keep-standard.mp3",
+      "voiceId": "b347db033a6549378b48d00acb0d06cd"
+    },
+    {
+      "key": "keep-accuracy",
+      "outcome": "keep",
+      "dimension": "accuracy",
+      "emotion": "optimistic",
+      "text": "读得够精准，不过比上次还差一点！",
+      "file": "keep-accuracy.mp3",
+      "voiceId": "b347db033a6549378b48d00acb0d06cd"
+    },
+    {
+      "key": "keep-fluency",
+      "outcome": "keep",
+      "dimension": "fluency",
+      "emotion": "optimistic",
+      "text": "依然流利，再读准一点就能突破前高啦！",
+      "file": "keep-fluency.mp3",
+      "voiceId": "b347db033a6549378b48d00acb0d06cd"
+    }
+  ],
+  "sourceBitrate": 64,
+  "compressed": true,
+  "compression": "ffmpeg libmp3lame · 32kbps · 22050Hz · mono"
+}

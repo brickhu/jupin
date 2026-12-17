@@ -753,6 +753,18 @@ const CUE_VOLUME: Record<string, number> = {
   /** 生词复习：答对（上行钟声）/ 答错（下行低音） */
   '/assets/correct.wav': 0.6,
   '/assets/wrong.wav': 0.5,
+  /** 按钮点击的短促确认音（2026-12-16） */
+  '/assets/click.wav': 0.45,
+  /** 出分确认页固定人声反馈（Selene / drama-3）—— 9 条完整句子，不是短提示音 */
+  '/assets/voice-feedback/first-standard.mp3': 0.75,
+  '/assets/voice-feedback/first-accuracy.mp3': 0.75,
+  '/assets/voice-feedback/first-fluency.mp3': 0.75,
+  '/assets/voice-feedback/newhigh-standard.mp3': 0.75,
+  '/assets/voice-feedback/newhigh-accuracy.mp3': 0.75,
+  '/assets/voice-feedback/newhigh-fluency.mp3': 0.75,
+  '/assets/voice-feedback/keep-standard.mp3': 0.75,
+  '/assets/voice-feedback/keep-accuracy.mp3': 0.75,
+  '/assets/voice-feedback/keep-fluency.mp3': 0.75,
   /** 奖杯出现：上行四音铃 + 高频闪烁（1.12s，自合成），峰值略低避免盖过后续文案 */
   '/assets/trophy.wav': 0.55,
 }
@@ -850,6 +862,16 @@ const CUE_SRCS = [
   '/assets/correct.wav',
   '/assets/wrong.wav',
   '/assets/trophy.wav',
+  '/assets/click.wav',
+  '/assets/voice-feedback/first-standard.mp3',
+  '/assets/voice-feedback/first-accuracy.mp3',
+  '/assets/voice-feedback/first-fluency.mp3',
+  '/assets/voice-feedback/newhigh-standard.mp3',
+  '/assets/voice-feedback/newhigh-accuracy.mp3',
+  '/assets/voice-feedback/newhigh-fluency.mp3',
+  '/assets/voice-feedback/keep-standard.mp3',
+  '/assets/voice-feedback/keep-accuracy.mp3',
+  '/assets/voice-feedback/keep-fluency.mp3',
 ] as const
 
 /**
@@ -888,6 +910,10 @@ export function playBeep(): Promise<void> {
 /** ⭐ 录音**结束**：「叮」（⭐ 清脆、带泛音 ⇒ 像"收到了"✓） */
 export function playDing(): void {
   playCue('/assets/ding.wav')
+}
+/** ⭐ 按钮点击的短促确认音（例如「提交检测口语」）；不是录音开始/结束的提示音 */
+export function playButtonClick(): void {
+  void playCue('/assets/click.wav')
 }
 /**
  * ⭐ **「嗖」—— 「重新挑战」的听觉回应**（⭐ 用户 2026-10-09 要的 ✓）

@@ -114,10 +114,18 @@ describe('loadParticipation —— 三态与"不写不该写的"', () => {
     let resolve!: (v: unknown) => void
     fetchParticipation.mockImplementation(() => new Promise((r) => (resolve = r)))
     const p1 = participation.loadParticipation('a7')
-    const p2 = participation.loadParticipation('a7')
+    let secondDone = false
+    const p2 = participation.loadParticipation('a7').then(() => {
+      secondDone = true
+    })
+    /** ⚠️ 只去重、不等待 ⇒ 这里 p2 会在请求完成前就 resolve；首页会画未参与 CTA */
+    await new Promise((r) => setTimeout(r, 0))
+    expect(secondDone).toBe(false)
+    expect(store.participationOf('a7').loaded).toBe(false)
     resolve(record('a7'))
     await Promise.all([p1, p2])
     expect(fetchParticipation).toHaveBeenCalledTimes(1)
+    expect(store.participationOf('a7').loaded).toBe(true)
   })
 })
 
