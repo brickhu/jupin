@@ -27,6 +27,16 @@
 
 ## 在做
 
+- [ ] **B302** **「待确认战绩」只认当前最佳战绩：低分未确认不再变成僵尸胶囊**
+  · 用户：「怎么local环境老是会无端出一些待确认的胶囊？？？这里肯定有逻辑问题，你好好查一查」。
+  · 查本地库：确实有 `scored` 未确认的提交；其中两条低于当前最佳（`cookies_earned=0`），
+    但 `pendingSubmissionOf` 取「所有未确认里最近的一条」—— 出分即算数之后，低分重读
+    既不改变战绩也没有饼干可领，却仍被画成「待确认战绩」，确认旧的一条还可能顶出下一条。
+  · 改成只看 `participations.bestSubmissionId` 指向的**当前最佳战绩**那条：
+    `status='scored'` 且 `confirmed_at IS NULL` 才是 pending；当前最佳确认后，
+    其他低分的未确认提交不会再被翻出来。`pending_submission_id` 列只是遗留写法、不是读口径。
+  **做完的标志**：低分未确认不再出现待确认胶囊；当前最佳未确认照旧提醒；
+    派生判据有单测；typecheck / test / check:docs 绿；commit 带 `plan B302`。
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。

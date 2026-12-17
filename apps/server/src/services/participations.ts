@@ -598,15 +598,11 @@ export async function applyConfirmation(
 
 
 /**
- * ⭐ **这一句上待确认的那份成绩单**（读时派生，见 shared 的 ParticipationRecord 说明）。
- *
- * 判据与"确认"正好互斥：**已出分 + 未确认**，取最近的一条。
- * ⚠️ 那个 `status='scored'` 不能少：`scoring` 的还没出分（没有可确认的东西），
- *    `failed` 的更不算 —— 它们都不该在界面上显示成"你有一份没提交的成绩单"。
- */
-/**
  * ⭐⭐ **第一次提交时建参与行**（用户 2026-12-03 定）—— 三态共用一行：
- *    `status='pending'` + `pendingSubmissionId`；已有行只更新待确认指针（不碰最佳成绩）。
+ *    `status='pending'` + `pendingSubmissionId`；已有行只更新这个遗留指针（不碰最佳成绩）。
+ *
+ * ⚠️ `pending_submission_id` 列只做历史记录，**不用于读**：对外「待确认战绩」由
+ *    `pendingSubmissionOf()` 读时派生（只看当前最佳战绩那条提交是否未确认）。
  *
  * ⚠️ 唯一写入方规则：`participations` 只允许本文件写（见 db/domain-write-guard.test.ts）。
  * ⚠️ 与路由的「锁能量 + 落 submission」在**同一个事务**里，保证不会出现"有提交无参与行"。
@@ -685,29 +681,57 @@ export async function recordConfirmationStats(
     .where(and(eq(participations.userId, userId), eq(participations.articleId, articleId)))
 }
 
-export async function pendingSubmissionOf(
+/**
+ * ⭐⭐ **「待确认战绩」只认当前最佳战绩那条提交**。
+ *
+ * 出分即算数之后，低分重读的分数本来就不会替换最佳战绩、饼干也是 0：它没确认
+ * 既不影响战绩也没有奖励可领，**不是**用户还需要回来处理的一份「战绩」。
+ * 旧口径取「所有已出分未确认里最近的一条」，于是每次低于前高的重读在关掉小程序后
+ * 都会变成一颗无端冒出来的「待确认战绩」胶囊，确认掉一条旧的还可能再顶出下一条。
+ *
+ * 现在只看 `participations.bestSubmissionId` 指向的那一条：它 `scored` 且还没确认
+ * 才算 pending。当前最佳一旦确认，其他低分的未确认提交不会再被翻出来。
+ */
+export function pendingOfBestSubmission(
+  candidate:
+    | { id: string; status: string; score: string | number | null; confirmedAt: Date | null }
+    | null
+    | undefined,
+): { id: string; score: number | null } | null {
+  if (!candidate || candidate.status !== 'scored' || candidate.confirmedAt !== null) return null
+  return { id: candidate.id, score: candidate.score === null ? null : Number(candidate.score) }
+}
+
+async function pendingSubmissionOf(
   userId: number,
   articleId: string,
+  bestSubmissionId: string | null | undefined,
 ): Promise<{ id: string; score: number | null } | null> {
+  if (!bestSubmissionId) return null
   const [row] = await db
-    .select({ id: submissions.id, score: submissions.score })
+    .select({
+      id: submissions.id,
+      status: submissions.status,
+      score: submissions.score,
+      confirmedAt: submissions.confirmedAt,
+    })
     .from(submissions)
     .where(
       and(
+        eq(submissions.id, bestSubmissionId),
         eq(submissions.userId, userId),
         eq(submissions.articleId, articleId),
-        eq(submissions.status, 'scored'),
-        isNull(submissions.confirmedAt),
       ),
     )
-    .orderBy(desc(submissions.createdAt))
     .limit(1)
-  return row ? { id: row.id, score: row.score === null ? null : Number(row.score) } : null
+  return pendingOfBestSubmission(row)
 }
 
 /** 把「待确认」指针与分数塞进记录源（两个读取口共用，别各查一次） */
-async function withPending<T extends { userId: number; articleId: string }>(row: T) {
-  const p = await pendingSubmissionOf(row.userId, row.articleId)
+async function withPending<
+  T extends { userId: number; articleId: string; bestSubmissionId: string | null | undefined },
+>(row: T) {
+  const p = await pendingSubmissionOf(row.userId, row.articleId, row.bestSubmissionId)
   return { ...row, pendingSubmissionId: p?.id ?? null, pendingScore: p?.score ?? null }
 }
 

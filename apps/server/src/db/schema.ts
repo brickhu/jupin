@@ -991,7 +991,9 @@ export const participations = mysqlTable('participations', {
   status: varchar('status', { length: 16 }).notNull().default('confirmed'),
   /**
    * ⭐ 待确认的 submission（提交时写、确认时清空）。
-   *    ⚠️ 与 `pendingSubmissionOf()` 的派生结果必须一致；派生用于兜底与重建。
+   *    ⚠️ **历史遗留列，不是读取口径**：提交时写的是「这次提交」，不一定是最佳战绩。
+   *    对外「待确认」由 `pendingSubmissionOf()` 读时派生：只看 `bestSubmissionId`
+   *    那条提交是否已出分且未确认（低分未确认的提交不算）。
    */
   pendingSubmissionId: varchar('pending_submission_id', { length: SUBMISSION_ID_LENGTH }),
   /**
