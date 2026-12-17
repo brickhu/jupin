@@ -27,11 +27,6 @@
 
 ## 在做
 
-- [ ] **B268** **对齐器支持词内 Unicode 横线（receive—until）**（2026-12-17 用户）
-  · 用户原句：plainWordsOf 按空白切成 22 个本地词，第 18 个是 receive—until；引擎把 em dash 当词边界拆成 23 段（receive / until）。旧 alignToWords 只按 ASCII '-' 拆，于是这里抛「对齐校验失败」。
-  · alignToWords：先试整词对一段（引擎不拆时也能通过），否则按 Unicode 横线（Dash_Punctuation + U+2212）拆片段逐段消费，再合并回一个本地词（start=首段、end=末段）；本地词表 / 时间戳条数不变；硬校验不放松。报错序号改 1-based。
-  · 回归：用户原句 22 词 / 23 段夹具必须通过，receive—until 覆盖 receive.start → until.end；既有连字符 / 缺段 / 错词用例保持通过。
-  **做完的标志**：该句能完成对齐；fishaudio 单测、pipeline typecheck 通过。
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
@@ -2510,6 +2505,12 @@
     保留微信昵称输入（`type="nickname"`）、年龄数字键盘、简介自动增高与原有事件处理；
   · 守门测试钉住：事件透传、属性透传、「profile-form 不再有裸 input / textarea」和 JSON 注册；
   **做完的标志**：加入页 / 修改资料页不再直接写原生输入框；typecheck、相关单测与小程序 build 通过。
+
+- [x] **B268** **对齐器支持词内 Unicode 横线（receive—until）**（2026-12-17 用户）
+  · 用户原句：plainWordsOf 按空白切成 22 个本地词，第 18 个是 receive—until；引擎把 em dash 当词边界拆成 23 段（receive / until）。旧 alignToWords 只按 ASCII '-' 拆，于是这里抛「对齐校验失败」。
+  · alignToWords：先试整词对一段（引擎不拆时也能通过），否则按 Unicode 横线（Dash_Punctuation + U+2212）拆片段逐段消费，再合并回一个本地词（start=首段、end=末段）；本地词表 / 时间戳条数不变；硬校验不放松。报错序号改 1-based。
+  · 回归：用户原句 22 词 / 23 段夹具必须通过，receive—until 覆盖 receive.start → until.end；既有连字符 / 缺段 / 错词用例保持通过。
+  **做完的标志**：该句能完成对齐；fishaudio 单测、pipeline typecheck 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
