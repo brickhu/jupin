@@ -74,6 +74,13 @@ const ARENA_WIDE_ALLOWED: Array<{ file: string; nth: number; why: string }> = [
       'listArticleStats：公开的**聚合统计**（人数 / 最高 / 最低），按定义要看所有人的行；' +
       '出去的是三个聚合值，不含任何单个用户的成绩。',
   },
+  {
+    file: 'services/playlist.ts',
+    nth: 1,
+    why:
+      '推荐排序用的**参与人数**：按 articleId 聚合 COUNT（GROUP BY article_id），只看人数、' +
+      '不读任何人的分数或画像；结果只进 Candidate.participants 参与打分，不返回给客户端。',
+  },
 ]
 
 function files(): string[] {

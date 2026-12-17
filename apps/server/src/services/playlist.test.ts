@@ -1,10 +1,34 @@
 import { describe, expect, it } from 'vitest'
 
 import { nextIntervalDays } from './article-views'
-import { decodeCursor, encodeCursor, orderPlaylist, spread } from './playlist'
+import { decodeCursor, encodeCursor, fitScore, orderPlaylist, spread, W } from './playlist'
 import { levelFromSamples } from './user-level'
 
 const createdAt = () => new Date('2026-11-01T00:00:00Z')
+
+const mk = (
+  id: string,
+  tags: string[],
+  opts: {
+    unseen?: number
+    participants?: number
+    difficulty?: 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2'
+    due?: number
+  } = {},
+) => ({
+  articleId: id,
+  text: id,
+  tags,
+  difficulty: opts.difficulty ?? ('B2' as const),
+  publishedAt: new Date('2026-12-01T00:00:00Z'),
+  createdAt: new Date('2026-12-01T00:00:00Z'),
+  theme: null,
+  lang: 'en' as const,
+  audios: null,
+  participants: opts.participants ?? 0,
+  unseen: opts.unseen ?? 1,
+  due: opts.due ?? 0,
+})
 
 describe('levelFromSamples —— 能力等级由成绩推，不让用户选', () => {
   it('样本不足（< 5）⇒ A2 起步，不猜', () => {
@@ -74,22 +98,6 @@ describe('spread —— 同标签最多连 2 句', () => {
 })
 
 describe('orderPlaylist —— 配额与确定性', () => {
-  const mk = (id: string, tags: string[], opts: { unread?: number; due?: number } = {}) => ({
-    articleId: id,
-    text: id,
-    tags,
-    difficulty: 'B2' as const,
-    publishedAt: new Date(),
-    createdAt: new Date(),
-    theme: null,
-    lang: 'en' as const,
-    audios: null,
-    hot: 0,
-    unread: opts.unread ?? 1,
-    due: opts.due ?? 0,
-    isReview: false,
-  })
-
   it('同一个 seed 结果完全一致（翻页不漂移）', () => {
     const cands = Array.from({ length: 30 }, (_, i) => mk('a' + i, ['X']))
     const a = orderPlaylist(cands, 7, 'seed-1').map((c) => c.articleId)
@@ -107,6 +115,43 @@ describe('orderPlaylist —— 配额与确定性', () => {
   it('条目一个不丢（打散不吞内容）', () => {
     const cands = Array.from({ length: 17 }, (_, i) => mk('a' + i, [i % 2 === 0 ? 'X' : 'Y']))
     expect(orderPlaylist(cands, 7, 's').length).toBe(17)
+  })
+})
+
+describe('推荐排序 —— 「没刷到过 × 参与人数」是最大的一项', () => {
+  const profile = { levelRank: 2, completionByRank: [] }
+
+  it('opportunity 是最大的单项权重（0.5，其余每一项都小于它）', () => {
+    expect(W.opportunity).toBeGreaterThan(W.level)
+    expect(W.opportunity).toBeGreaterThan(W.completion)
+    expect(W.opportunity).toBeGreaterThan(W.fresh)
+    expect(W.opportunity).toBeGreaterThan(W.due)
+    expect(W.opportunity).toBeGreaterThan(W.random)
+  })
+
+  it('都没刷到过：参与人数越多，utility 越高', () => {
+    const hot = mk('hot', ['X'], { participants: 100 })
+    const cold = mk('cold', ['X'], { participants: 1 })
+    expect(fitScore(hot, profile, 100)).toBeGreaterThan(fitScore(cold, profile, 100))
+  })
+
+  it('没刷到过 × 人多 > 已刷到过 × 人更多：刷到过的拿不到 opportunity 分', () => {
+    const unseenHot = mk('a', ['X'], { participants: 100 })
+    const seenHot = mk('b', ['X'], { participants: 1000, unseen: 0 })
+    expect(fitScore(unseenHot, profile, 1000)).toBeGreaterThan(fitScore(seenHot, profile, 1000))
+  })
+
+  it('英语水平：难度离 users.level − 1 越近，分越高', () => {
+    const atLevel = mk('a', ['X'], { difficulty: 'B1' })
+    const far = mk('b', ['X'], { difficulty: 'C2' })
+    expect(fitScore(atLevel, profile, 100)).toBeGreaterThan(fitScore(far, profile, 100))
+  })
+
+  it('历史完播率：这个难度档的完播率高，分越高', () => {
+    const c = mk('a', ['X'], { difficulty: 'B1' })
+    const low = fitScore(c, { levelRank: 2, completionByRank: [null, null, 0.2, null, null, null] }, 100)
+    const high = fitScore(c, { levelRank: 2, completionByRank: [null, null, 0.9, null, null, null] }, 100)
+    expect(high).toBeGreaterThan(low)
   })
 })
 

@@ -1,33 +1,36 @@
 /**
- * ⭐⭐⭐ **播放列表** —— 「下一首听什么」的唯一实现（用户 2026-12-05 定）。
+ * ⭐⭐⭐ **播放列表** —— 「下一首听什么」的唯一实现。
  *
- * ## 结构（照抄抖音/汽水的漏斗，只是每层换成规则）
+ * ## 排序（用户 2026-12-17 定）
  *
- *   召回（三路，各 ≤100）  →  粗排（一个 utility 分）  →  重排（配额 + 打散）  →  切页
- *   · 新内容池：按上线时间倒序（保证新句看得到）
- *   · 高热度池：按参与人数倒序（用户定的"热度"维度）
- *   · 复习池  ：`article_views.due_at <= now` 按到期程度倒序（艾宾浩斯）
+ * 一路候选打一个 utility 分，从高到低：
+ *   1. **没刷到过 × 参与人数**（权重最大）：本轮开始前没刷到过（没有 article_views 行）
+ *      且参与人数越多越靠前。参与人数是**累计、去重**的 participations 行数 —— 不是播放量；
+ *   2. **英语水平**：`users.level`（1..6，真实成绩推出来）−1 就是目标难度档位；
+ *   3. **历史完播率**：这个用户在各难度档的 `complete / play`（按档平滑，没数据的档中性）；
+ *   4. 小项：上线新鲜度、复习到期程度、seed 决定的小随机（Gumbel，只打散，不盖过主项）。
+ *
+ * 权重见 `W`：**opportunity 一项 = 0.5，其余每一项都 ≤ 0.2**。
+ *
+ * ## 召回（三路，各 ≤100）
+ *   · 最新内容池：按上线时间倒序（保证新句看得到）
+ *   · 热门池：按**累计参与人数**倒序（不掺播放量）
+ *   · 复习池：`article_views.due_at <= now` 的到期句
  *
  * ## 快照（为什么不串页）
- *
- * `seed` 不变时结果必须**可复现**：候选池用 `publishedAt <= cutoff` 固定下来，
- * 排序里的随机项用 `hash(uid, articleId, seed)`（不是 Math.random）。
- * `cutoff` 存在 `cursor` 里 —— 服务端无状态，翻页不漂移。
- *
- * ## 配额（一批 10 条怎么拼）
- *
- *   5 新句 + 3 复习 + 2 探索（不够就从另一类补），然后"同标签最多连 2 句"打散。
- *   ⚠️ 配额只在**生成整条序列**时用；分页只是切这条序列，所以翻页不会重排。
+ * `cutoff` 存在 `cursor` 里：`published_at <= cutoff`；**firstSeenAt <= cutoff 才算"刷到过"**；
+ * 参与人数与完播统计也只算到 cutoff。本轮开始后才发生的浏览/播放不会把句子从「没刷到过」
+ * 翻成「刷到过」⇒ 同一轮的 offset 不漂。排序里的随机项用 `hash(uid, articleId, seed)`。
  *
  * ## 分类
  *
  * 分类是**召回层的硬过滤**（不放宽、不混入别的分类），见 `tag` 参数。
  * 主标签（`tags[0]`）命中时给一点点软加权 —— 这是"分类因子"，不是过滤器。
  */
-import { and, desc, eq, lte, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, lte, sql } from 'drizzle-orm'
 
 import { db } from '../db'
-import { articleViews, articles, participations } from '../db/schema'
+import { articleEvents, articleViews, articles, participations, users } from '../db/schema'
 import type { ArticleCard, ArticleLevel, ArticleTheme } from '@jushuo/shared'
 import {
   DEFAULT_LANG,
@@ -45,19 +48,31 @@ import { getArenaStatsBatch } from './leaderboard'
 import { loadArticleContent } from './content'
 import { audioRefOf } from './standard-audio'
 import { audiosOf, pickAudio } from './article-audio'
+import { DEFAULT_LEVEL } from './user-level'
 
 /** 每路召回的上限 */
 const RECALL_LIMIT = 100
 /** 一批多少条 */
 export const PLAYLIST_BATCH = 10
-/** 配额：新句 / 复习 / 探索 */
-const QUOTA = { fresh: 5, review: 3, explore: 2 } as const
-/** utility 权重（初值，别当定论） */
-const W = { unread: 0.3, level: 0.2, fresh: 0.15, hot: 0.15, due: 0.1, random: 0.1 } as const
-/** "最近刷过"的时间窗：30 天内算刷过（海量句库时不能永久排除） */
-const SEEN_WINDOW_MS = 30 * 24 * 60 * 60 * 1000
+/**
+ * ⭐ utility 权重 —— 用户 2026-12-17 定：**「没刷到过 × 参与人数」这一项最大**。
+ * ⚠️ 改权重时必须保住 opportunity 是最大的单项；不然「优先未刷到过的热门句」就不成立。
+ */
+export const W = {
+  opportunity: 0.5,
+  level: 0.2,
+  completion: 0.12,
+  fresh: 0.05,
+  due: 0.08,
+  random: 0.05,
+} as const
+/** Gumbel 温度：只用来打散近似同分的候选 —— 太大会把 utility 的差距整个淹没 */
+const GUMBEL_SCALE = 0.04
 /** 新鲜度衰减半衰期（天） */
 const FRESH_HALF_LIFE_DAYS = 14
+/** 历史完播率的平滑：每个难度档先按中性 50% 补这么多次「播放」再算 */
+const COMPLETION_PRIOR_PLAYS = 5
+const NEUTRAL_COMPLETION = 0.5
 
 export interface PlaylistQuery {
   /** 0 = 匿名（无个性化） */
@@ -92,13 +107,26 @@ interface Candidate {
   theme: ArticleTheme | null
   lang: LangTag
   audios: ArticleAudioRecord[] | null
-  hot: number
-  /** 未读（1 = 30 天内没刷过） */
-  unread: number
+  /** 累计参与人数（去重；participations 一人一句一行） */
+  participants: number
+  /** 1 = 本轮开始前（cutoff）没刷到过；0 = 刷到过 */
+  unseen: number
   /** 到期复习程度 0..1 */
   due: number
-  /** 是否属于复习池 */
-  isReview: boolean
+}
+
+/** 推荐的个人画像：英语水平 + 历史完播率 */
+export interface PlaylistProfile {
+  /** 目标难度档位 0..5（users.level − 1）；匿名 / 没有档案时用 DEFAULT_LEVEL − 1 */
+  levelRank: number
+  /** 各难度档（0=A1 … 5=C2）的历史完播率；null = 这一档还没播过 */
+  completionByRank: ReadonlyArray<number | null>
+}
+
+/** 没有个人画像（匿名 / 新用户）时的中性档 */
+export const DEFAULT_PROFILE: PlaylistProfile = {
+  levelRank: DEFAULT_LEVEL - 1,
+  completionByRank: [],
 }
 
 /** 字符串 → [0,1) 的稳定哈希（FNV-1a 变体，够用且实现只有几行） */
@@ -122,22 +150,45 @@ function hash01(a: string, b: string, seed: string): number {
 function gumbelKey(utility: number, uid: number, articleId: string, seed: string): number {
   const u = Math.min(0.999999, Math.max(0.000001, hash01(String(uid), articleId, seed)))
   const g = -Math.log(-Math.log(u))
-  return utility + 0.35 * g
+  return utility + GUMBEL_SCALE * g
 }
 
 /**
  * 难度匹配度：把标签换成档位序号再与目标序号比（0 = 完全匹配，越大越不匹配）。
- * ⚠️ `level` 仍是**序号语义**（0..5）；调用方只传一个常量目标档。
+ * ⚠️ `targetRank` 是**序号语义**（0..5 = A1..C2）；调用方传 `users.level − 1`。
  */
-function levelMatch(difficulty: ArticleLevel, level: number): number {
+function levelMatch(difficulty: ArticleLevel, targetRank: number): number {
   const rank = rankOf(difficulty) ?? 2
-  return Math.max(0, 1 - Math.abs(rank - level) / 5)
+  return Math.max(0, 1 - Math.abs(rank - targetRank) / 5)
 }
 
 function freshScore(publishedAt: Date | null, createdAt: Date): number {
   const at = (publishedAt ?? createdAt).getTime()
   const days = Math.max(0, (Date.now() - at) / (24 * 60 * 60 * 1000))
   return Math.pow(0.5, days / FRESH_HALF_LIFE_DAYS)
+}
+
+/**
+ * 一个候选的 utility（不含 seed 随机项）—— 导出给单测。
+ * ⚠️ 最大的一项是 `W.opportunity`（没刷到过 × 参与人数归一）；其余因子只是微调。
+ */
+export function fitScore(
+  c: Candidate,
+  profile: PlaylistProfile,
+  maxParticipants: number,
+  tag?: string,
+): number {
+  const rank = rankOf(c.difficulty) ?? 2
+  const completion = profile.completionByRank[rank] ?? NEUTRAL_COMPLETION
+  return (
+    W.opportunity * (c.unseen ? c.participants / Math.max(1, maxParticipants) : 0) +
+    W.level * levelMatch(c.difficulty, profile.levelRank) +
+    W.completion * completion +
+    W.fresh * freshScore(c.publishedAt, c.createdAt) +
+    W.due * c.due +
+    /** 分类因子：主标签命中给一点点软加权（不是过滤器） */
+    (tag && c.tags[0] === tag ? 0.05 : 0)
+  )
 }
 
 /** 把 cursor 解成 `{offset, cutoff}`；坏 cursor 当作"从头开始" */
@@ -196,22 +247,21 @@ export async function recallCandidates(q: {
     .orderBy(desc(sql`COALESCE(${articles.publishedAt}, ${articles.createdAt})`))
     .limit(RECALL_LIMIT)
 
-  /** ② 高热度池：按参与人数 */
   /**
-   * ⚠️ 热度两路都算：**播放量**（听的人多）+ **参与人数**（读的人多）——
-   *    只看其中一路会出现"很多人点开但没读"或"读了但从没听"的偏差。
+   * ② 高参与池：按**累计参与人数**（participations 一人一句一行 ⇒ COUNT 就是去重人数）。
+   * ⚠️ 不掺播放量：播放是「点开听」，参与是「真的读过」。
+   * ⚠️ `firstAt <= cutoff` 快照：本轮新产生的参与不改本轮排序。
    */
   const hotRows = await db
-    .select({
-      ...cols,
-      hot: sql<number>`COUNT(${participations.id})`,
-      playCount: articles.playCount,
-    })
+    .select(cols)
     .from(articles)
-    .leftJoin(participations, eq(participations.articleId, articles.id))
+    .leftJoin(
+      participations,
+      and(eq(participations.articleId, articles.id), lte(participations.firstAt, cutoffDate)),
+    )
     .where(base)
     .groupBy(articles.id)
-    .orderBy(desc(sql`${articles.playCount} + COUNT(${participations.id})`))
+    .orderBy(desc(sql`COUNT(${participations.userId})`), desc(articles.id))
     .limit(RECALL_LIMIT)
 
   /** ③ 复习池：这个用户到期的句子 */
@@ -225,11 +275,11 @@ export async function recallCandidates(q: {
           .limit(RECALL_LIMIT)
       : []
 
-  /** 这个用户的全部浏览记录（判"未读"与"到期"） */
+  /** 这个用户的全部浏览记录（判「本轮开始前刷到过没」与「到期」） */
   const views =
     q.userId > 0
       ? await db
-          .select({ articleId: articleViews.articleId, lastSeenAt: articleViews.lastSeenAt, dueAt: articleViews.dueAt, intervalDays: articleViews.intervalDays })
+          .select({ articleId: articleViews.articleId, firstSeenAt: articleViews.firstSeenAt, dueAt: articleViews.dueAt, intervalDays: articleViews.intervalDays })
           .from(articleViews)
           .where(eq(articleViews.userId, q.userId))
       : []
@@ -237,14 +287,14 @@ export async function recallCandidates(q: {
   const now = Date.now()
 
   const merged = new Map<string, Candidate>()
-  const add = (row: (typeof freshRows)[number] & { hot?: number }): void => {
+  const add = (row: (typeof freshRows)[number]): void => {
     if (!row?.id || merged.has(row.id)) return
     if (!hasContent(row)) return
     const tags = normalizeTags(row.tags)
     if (q.tag && !filterByTags([row], [q.tag]).length) return
     const v = viewById.get(row.id)
-    const lastSeen = v?.lastSeenAt ? new Date(v.lastSeenAt).getTime() : 0
-    const unread = lastSeen > 0 && now - lastSeen < SEEN_WINDOW_MS ? 0 : 1
+    /** 「刷到过」= 本轮 cutoff 之前就有 article_views 行（播放事件也会建行）；之后的不算 */
+    const seenBefore = !!v?.firstSeenAt && new Date(v.firstSeenAt).getTime() <= q.cutoff
     /** 到期程度：越过期越接近 1 */
     let due = 0
     if (v?.dueAt) {
@@ -262,10 +312,9 @@ export async function recallCandidates(q: {
       theme: row.theme,
       lang: normalizeLang(row.lang) ?? DEFAULT_LANG,
       audios: row.audios,
-      hot: Number(row.hot ?? 0) + Number((row as { playCount?: number }).playCount ?? 0),
-      unread,
+      participants: 0,
+      unseen: seenBefore ? 0 : 1,
       due,
-      isReview: !!v && due > 0,
     })
   }
 
@@ -275,44 +324,51 @@ export async function recallCandidates(q: {
     const hit = await db.select(cols).from(articles).where(and(eq(articles.id, r.articleId), base)).limit(1)
     if (hit[0]) add(hit[0])
   }
+
+  /**
+   * 参与人数在合并完之后统一填 —— ⚠️ 不能跟着「先到的那一路」走：
+   * 之前 freshRows 先 add，hot 只存在于 hotRows 行里，已存在就 return ⇒ 热度被静默丢了。
+   * 这里对**所有**候选按 id 查一次（同样只算 firstAt <= cutoff 的参与）。
+   */
+  const ids = Array.from(merged.keys())
+  if (ids.length > 0) {
+    const counts = await db
+      .select({ articleId: participations.articleId, n: sql<number>`COUNT(*)` })
+      .from(participations)
+      .where(and(inArray(participations.articleId, ids), lte(participations.firstAt, cutoffDate)))
+      .groupBy(participations.articleId)
+    for (const r of counts) {
+      const c = merged.get(r.articleId)
+      if (c) c.participants = Number(r.n) || 0
+    }
+  }
   return Array.from(merged.values())
 }
 
 /**
  * 生成**整条**队列（确定性），然后由调用方按 offset 切片。
- * ⚠️ 分成"整条"而不是"一批"，是为了配额与打散在跨批时也成立（翻页不重排）。
+ * ⚠️ 不再按「配额池」分组：全部候选按 utility 从高到低排（用户 2026-12-17 定：
+ *    「没刷到过 × 参与人数」的权重最大，而不是被配额切成固定比例）。
  */
-export function orderPlaylist(cands: Candidate[], userId: number, seed: string, tag?: string): Candidate[] {
-  const maxHot = Math.max(1, ...cands.map((c) => c.hot))
+export function orderPlaylist(
+  cands: Candidate[],
+  userId: number,
+  seed: string,
+  tag?: string,
+  profile: PlaylistProfile = DEFAULT_PROFILE,
+): Candidate[] {
+  const maxParticipants = Math.max(1, ...cands.map((c) => c.participants))
   const scored = cands.map((c) => {
     const utility =
-      W.unread * c.unread +
-      W.level * levelMatch(c.difficulty, 3) +
-      W.fresh * freshScore(c.publishedAt, c.createdAt) +
-      W.hot * (c.hot / maxHot) +
-      W.due * c.due +
-      /** 分类因子：主标签命中给一点软加权（不是过滤器） */
-      (tag && c.tags[0] === tag ? 0.05 : 0) +
-      W.random * hash01(String(userId), c.articleId, seed)
+      fitScore(c, profile, maxParticipants, tag) + W.random * hash01(String(userId), c.articleId, seed)
     return { c, key: gumbelKey(utility, userId, c.articleId, seed) }
   })
 
-  const byKey = (a: { key: number }, b: { key: number }) => b.key - a.key
-  const freshPool = scored.filter((x) => !x.c.isReview && x.c.unread === 1).sort(byKey)
-  const reviewPool = scored.filter((x) => x.c.isReview).sort(byKey)
-  const explorePool = scored.filter((x) => !x.c.isReview && x.c.unread === 0).sort(byKey)
-
-  /** 按配额拼成一块一块（每块 = 一批），块内按"同标签最多连 2"打散 */
+  const sorted = scored.sort((a, b) => b.key - a.key).map((x) => x.c)
+  /** 同标签最多连 2 句：只在每批 10 条内打散，不改跨批顺序 */
   const out: Candidate[] = []
-  const take = (pool: { c: Candidate }[], n: number): Candidate[] => {
-    const got: Candidate[] = []
-    while (got.length < n && pool.length > 0) got.push(pool.shift()!.c)
-    return got
-  }
-  while (freshPool.length + reviewPool.length + explorePool.length > 0) {
-    const block = [...take(freshPool, QUOTA.fresh), ...take(reviewPool, QUOTA.review), ...take(explorePool, QUOTA.explore)]
-    if (block.length === 0) break
-    out.push(...spread(block))
+  for (let i = 0; i < sorted.length; i += PLAYLIST_BATCH) {
+    out.push(...spread(sorted.slice(i, i + PLAYLIST_BATCH)))
   }
   return out
 }
@@ -337,12 +393,61 @@ export function spread<T extends { tags: string[] }>(items: T[]): T[] {
   return out
 }
 
+/**
+ * 推荐的个人画像：英语水平（users.level）+ 各难度档历史完播率（article_events）。
+ * ⚠️ 完播率用「播了几次 / 播完几次」的事件比，不是估的；样本少按中性 50% 平滑。
+ * ⚠️ 只算 cutoff 之前的行为 —— 本轮内的新播放不改变本轮排序。
+ */
+export async function loadPlaylistProfile(userId: number, cutoff: number): Promise<PlaylistProfile> {
+  if (!Number.isFinite(userId) || userId <= 0) return DEFAULT_PROFILE
+  const [u] = await db.select({ level: users.level }).from(users).where(eq(users.id, userId)).limit(1)
+  const rawLevel = Number(u?.level)
+  const levelRank =
+    Number.isFinite(rawLevel) && rawLevel >= 1 && rawLevel <= 6 ? rawLevel - 1 : DEFAULT_PROFILE.levelRank
+
+  const rows = await db
+    .select({ difficulty: articles.difficulty, kind: articleEvents.kind, n: sql<number>`COUNT(*)` })
+    .from(articleEvents)
+    .innerJoin(articles, eq(articles.id, articleEvents.articleId))
+    .where(
+      and(
+        eq(articleEvents.userId, userId),
+        inArray(articleEvents.kind, ['play', 'complete']),
+        lte(articleEvents.at, new Date(cutoff)),
+      ),
+    )
+    .groupBy(articles.difficulty, articleEvents.kind)
+
+  const tally: Array<{ play: number; complete: number } | null> = Array.from({ length: 6 }, () => null)
+  for (const r of rows) {
+    const rank = rankOf(r.difficulty)
+    if (rank === null) continue
+    let t = tally[rank]
+    if (!t) {
+      t = { play: 0, complete: 0 }
+      tally[rank] = t
+    }
+    const n = Number(r.n) || 0
+    if (r.kind === 'play') t.play += n
+    else if (r.kind === 'complete') t.complete += n
+  }
+
+  const completionByRank = tally.map((t) => {
+    if (!t || t.play <= 0) return null
+    const complete = Math.min(t.complete, t.play)
+    /** 平滑到中性 50%：1 次样本不至于给 1.0 / 0.0 的极端值 */
+    return (complete + NEUTRAL_COMPLETION * COMPLETION_PRIOR_PLAYS) / (t.play + COMPLETION_PRIOR_PLAYS)
+  })
+  return { levelRank, completionByRank }
+}
+
 /** 主入口 */
 export async function buildPlaylist(q: PlaylistQuery): Promise<PlaylistResult> {
   const limit = Math.min(30, Math.max(1, q.limit ?? PLAYLIST_BATCH))
   const { offset, cutoff } = decodeCursor(q.cursor)
   const cands = await recallCandidates({ userId: q.userId, tag: q.tag, cutoff })
-  const ordered = orderPlaylist(cands, q.userId, q.seed, q.tag)
+  const profile = await loadPlaylistProfile(q.userId, cutoff)
+  const ordered = orderPlaylist(cands, q.userId, q.seed, q.tag, profile)
 
   /** 指定句：置顶且不移位（用户点进来就是要看这首） */
   if (q.lockId) {
