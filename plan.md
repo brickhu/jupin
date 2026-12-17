@@ -27,14 +27,6 @@
 
 ## 在做
 
-- [ ] **B295** **修改资料页：没有任何有效改动时保存按钮 disabled**（2026-12-18 用户定）
-  · 表单记录载入时的有效值快照（昵称 / 性别 / 年龄 / 简介）；修改资料页只有校验通过且
-    **当前有效值相对快照有改动**（或本次新选了头像）才让 `canSubmit=true`。昵称 / 简介比较 trim 后的值，
-    年龄比较提交用的周岁整数，只在简介显示时比较简介；加入页不受 dirty 限制。
-  · 选新头像、改简介后也重算按钮状态；年龄非法（ageError）不得放行。
-  **做完的标志**：dirty 纯规则与表单接线测试覆盖「未改动 / 改回原值 / 只加空格 → disabled」、「任一有效改动 / 新头像 → enabled」、
-    加入页不受影响；小程序 typecheck / test / build、check:docs 通过；commit 带 `plan B295`。
-
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。
@@ -2708,6 +2700,14 @@
     两页 onLoad / onShow 接守卫，onUnload 退订。
   **做完的标志**：纯决策与 store 广播测试覆盖双向跳转、pending/unknown、注册成功不误跳、退订；
     小程序 typecheck / test / build、check:docs 通过；commit 带 `plan B294`。
+
+- [x] **B295** **修改资料页：没有任何有效改动时保存按钮 disabled**（2026-12-18 用户定）
+  · 表单记录载入时的有效值快照（昵称 / 性别 / 年龄 / 简介）；修改资料页只有校验通过且
+    **当前有效值相对快照有改动**（或本次新选了头像）才让 `canSubmit=true`。昵称 / 简介比较 trim 后的值，
+    年龄比较提交用的周岁整数，只在简介显示时比较简介；加入页不受 dirty 限制。
+  · 选新头像、改简介后也重算按钮状态；年龄非法（ageError）不得放行。
+  **做完的标志**：dirty 纯规则与表单接线测试覆盖「未改动 / 改回原值 / 只加空格 → disabled」、「任一有效改动 / 新头像 → enabled」、
+    加入页不受影响；小程序 typecheck / test / build、check:docs 通过；commit 带 `plan B295`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
