@@ -42,7 +42,7 @@ export const CEFR_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const
 export type ArticleLevel = (typeof CEFR_LEVELS)[number]
 
 /**
- * ⭐ **学习建议**（`articles.tips`）：朗读建议 / 语法建议……同一种东西的不同 kind。
+ * ⭐ **学习建议**（`articles.tips`）：朗读技巧 / 语法理解……同一种东西的不同 kind（各 3–5 条）。
  *
  * ⚠️ 它取代了原来单独的一句 `advice`：一个 key、多种建议，前端按 kind 分组渲染。
  * ⚠️ 派生内容（LLM 生成、可原地更新），只在详情下发；不进卡片、不参与评分。
@@ -54,19 +54,21 @@ export interface StudyTip {
 }
 
 /**
- * 学习建议的收口：只认两个 kind、丢掉空文本、最多 6 条（**不编内容**）。
+ * 学习建议的收口：只认两个 kind、丢掉空文本、**每类最多 5 条**（共 10 条，**不编内容**）。
+ * ⭐ 用户 2026-12-18：朗读技巧 / 语法理解各 3–5 条（按句子复杂度）。
  * ⚠️ 服务端写入与内容生产侧共用这一份，避免两处对"什么算合法建议"各说各话。
  */
 export function normalizeTips(v: unknown): StudyTip[] {
   if (!Array.isArray(v)) return []
   const out: StudyTip[] = []
+  const counts = { reading: 0, grammar: 0 }
   for (const item of v) {
     const x = (item ?? {}) as { kind?: unknown; text?: unknown }
     const kind = x.kind === 'grammar' ? 'grammar' : x.kind === 'reading' ? 'reading' : null
     const text = typeof x.text === 'string' ? x.text.trim() : ''
-    if (!kind || !text) continue
+    if (!kind || !text || counts[kind] >= 5) continue
+    counts[kind]++
     out.push({ kind, text })
-    if (out.length >= 6) break
   }
   return out
 }

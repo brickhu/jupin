@@ -62,21 +62,26 @@
 
     <!--
       -- 给改代码的人 --
-      挑战宣言 / 学习建议（朗读 / 语法）：没有的块**不画**（不编一句补上）。
+      挑战宣言 / 朗读技巧 / 语法理解：没有的块**不画**（不编一句补上）。
+      朗读技巧、语法理解各自 3–5 条，各自编号 1. 2. 3. … 展示。
       全都缺时，整块连外框都不出现。
     -->
-    <view class="card mt-lg px-md py-md" wx:if="{{challenge || tips.length}}">
+    <view class="card mt-lg px-md py-md" wx:if="{{challenge || readingTips.length || grammarTips.length}}">
       <view wx:if="{{challenge}}">
         <text class="block text-22rpx text-page-on/50">挑战宣言</text>
         <text class="block mt-sm text-28rpx leading-[1.7] text-page-on">{{challenge}}</text>
       </view>
-      <view
-        wx:for="{{tips}}"
-        wx:key="index"
-        class="{{challenge || index > 0 ? 'mt-md' : ''}}"
-      >
-        <text class="block text-22rpx text-page-on/50">{{item.label}}</text>
-        <text class="block mt-sm text-28rpx leading-[1.7] text-page-on">{{item.text}}</text>
+      <view wx:if="{{readingTips.length}}" class="{{challenge ? 'mt-md' : ''}}">
+        <text class="block text-22rpx text-page-on/50">朗读技巧</text>
+        <view class="mt-sm" wx:for="{{readingTips}}" wx:key="index">
+          <text class="block text-28rpx leading-[1.7] text-page-on">{{index + 1}}. {{item}}</text>
+        </view>
+      </view>
+      <view wx:if="{{grammarTips.length}}" class="{{challenge || readingTips.length ? 'mt-md' : ''}}">
+        <text class="block text-22rpx text-page-on/50">语法理解</text>
+        <view class="mt-sm" wx:for="{{grammarTips}}" wx:key="index">
+          <text class="block text-28rpx leading-[1.7] text-page-on">{{index + 1}}. {{item}}</text>
+        </view>
       </view>
     </view>
 

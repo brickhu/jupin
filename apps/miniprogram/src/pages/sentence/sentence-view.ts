@@ -36,8 +36,10 @@ export interface SentenceView {
   words: SentenceWordView[]
   /** '' = 没有（整块不显示） */
   challenge: string
-  /** ⭐ 学习建议（朗读 / 语法…）；空数组 = 整块不显示 */
-  tips: Array<{ kind: 'reading' | 'grammar'; label: string; text: string }>
+  /** ⭐ 朗读技巧（3–5 条，按展示顺序）；空数组 = 这一组不显示 */
+  readingTips: string[]
+  /** ⭐ 语法理解（3–5 条，按展示顺序）；空数组 = 这一组不显示 */
+  grammarTips: string[]
   /** 参与人数；'—' = 还没拉到 */
   participantsText: string
   /** 收藏人数；'—' = 还没拉到 */
@@ -97,17 +99,20 @@ export function buildSentenceView(
     words,
     challenge: String(detail.challenge ?? '').trim(),
     /**
-     * ⭐ 学习建议：**两种 kind 都显示**（朗读 / 语法），各自一个小标题。
+     * ⭐ 学习建议：按 kind 分成「朗读技巧」「语法理解」两组，各自 3–5 条、按顺序编号显示。
      * ⚠️ 空文本条目丢掉；全空 ⇒ 这一块不显示（不补默认文案）。
      */
-    tips: (detail.tips ?? [])
-      .map((t) => ({
-        kind: t.kind,
-        label: t.kind === 'grammar' ? '语法建议' : '朗读建议',
-        text: String(t.text ?? '').trim(),
-      }))
-      .filter((t) => t.text !== ''),
+    readingTips: tipTextsOf(detail.tips, 'reading'),
+    grammarTips: tipTextsOf(detail.tips, 'grammar'),
     participantsText: countText(stats.participants),
     favoritesText: countText(stats.favorites),
   }
+}
+
+/** 取某一类学习建议的文本（保序、丢空） */
+function tipTextsOf(tips: ArticleDetail['tips'], kind: 'reading' | 'grammar'): string[] {
+  return (tips ?? [])
+    .filter((t) => t && t.kind === kind)
+    .map((t) => String(t.text ?? '').trim())
+    .filter((text) => text !== '')
 }

@@ -47,9 +47,11 @@ Page({
     tags: [] as string[],
     /** 词表（原词 / 音标 / 句重音） */
     words: [] as SentenceWordView[],
-    /** 挑战宣言 / 学习建议（空 = 这一句没有，整块不显示） */
+    /** 挑战宣言（空 = 这一句没有，不显示） */
     challenge: '',
-    tips: [] as SentenceView['tips'],
+    /** 朗读技巧 / 语法理解（各 3–5 条；空 = 这一组 / 整块不显示） */
+    readingTips: [] as SentenceView['readingTips'],
+    grammarTips: [] as SentenceView['grammarTips'],
     /** 参与人数 / 收藏人数（`—` = 还没拉到；0 是答案，照实写 0） */
     participantsText: UNKNOWN_TEXT,
     favoritesText: UNKNOWN_TEXT,

@@ -62,21 +62,25 @@ describe('句子详情页 · 视图模型', () => {
   it('⭐⭐ challenge / tips 为空 ⇒ 空串 / 空数组（整块不显示），不补默认文案', () => {
     const v = buildSentenceView(detailOf({ challenge: null, tips: [] }), stats(null, null))
     expect(v.challenge).toBe('')
-    expect(v.tips).toEqual([])
+    expect(v.readingTips).toEqual([])
+    expect(v.grammarTips).toEqual([])
   })
 
-  it('⭐⭐ 两种 kind 都显示，各自带小标题', () => {
+  it('⭐⭐ 按 kind 分成两组、各自保序：朗读技巧 / 语法理解各多条，空文本丢掉', () => {
     const v = buildSentenceView(
       detailOf({
         tips: [
           { kind: 'reading', text: 'quick 的 /kw/ 别拆' },
           { kind: 'grammar', text: 'over 这里是介词短语作状语' },
+          { kind: 'reading', text: '  ' },
+          { kind: 'grammar', text: 'who 引导定语从句' },
+          { kind: 'reading', text: 'and 弱读' },
         ],
       }),
       stats(null, null),
     )
-    expect(v.tips.map((t) => t.label)).toEqual(['朗读建议', '语法建议'])
-    expect(v.tips.map((t) => t.text)).toEqual(['quick 的 /kw/ 别拆', 'over 这里是介词短语作状语'])
+    expect(v.readingTips).toEqual(['quick 的 /kw/ 别拆', 'and 弱读'])
+    expect(v.grammarTips).toEqual(['over 这里是介词短语作状语', 'who 引导定语从句'])
   })
 
   it('⭐⭐ 只显示 12 个共鸣标签：老标签留在数据里也不出现', () => {
@@ -125,5 +129,12 @@ describe('句子详情页 · 视图模型', () => {
     const wxml = readFileSync(new URL('./index.wxml', import.meta.url), 'utf-8')
     expect(wxml).not.toContain('<image')
     expect(wxml).not.toContain('coverColor')
+  })
+
+  it('⭐ 朗读技巧 / 语法理解各自成组，编号 1. 2. 3. 展示', () => {
+    const wxml = readFileSync(new URL('./index.wxml', import.meta.url), 'utf-8')
+    expect(wxml).toContain('>朗读技巧<')
+    expect(wxml).toContain('>语法理解<')
+    expect(wxml).toContain('{{index + 1}}. {{item}}')
   })
 })

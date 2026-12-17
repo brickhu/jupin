@@ -627,20 +627,29 @@ function curTips() {
   return Array.isArray(t) ? t : []
 }
 
-/** 取某一种学习建议（reading / grammar） */
-function tipOf(tips, kind) {
-  const hit = (tips || []).filter(function (t) { return t && t.kind === kind })[0]
-  return hit ? String(hit.text || "") : ""
+/** 取某一种学习建议的所有文本（reading / grammar，保序、丢空） */
+function tipTextsOf(tips, kind) {
+  return (tips || [])
+    .filter(function (t) { return t && t.kind === kind })
+    .map(function (t) { return String(t.text || "").trim() })
+    .filter(function (t) { return t !== "" })
 }
-/** 换某一种学习建议（其余 kind 原样保留；空文本 = 删掉这一条） */
-function withTip(tips, kind, text) {
+/** 换某一种学习建议的多条文本（其余 kind 原样保留） */
+function withTipTexts(tips, kind, texts) {
   const rest = (tips || []).filter(function (t) { return t && t.kind !== kind })
-  return text ? [{ kind: kind, text: text }].concat(rest) : rest
+  const rows = (texts || []).filter(function (t) { return t }).map(function (text) { return { kind: kind, text: text } })
+  return rows.concat(rest)
 }
-function readingTipOf(tips) { return tipOf(tips, "reading") }
-function withReadingTip(tips, text) { return withTip(tips, "reading", text) }
-function grammarTipOf(tips) { return tipOf(tips, "grammar") }
-function withGrammarTip(tips, text) { return withTip(tips, "grammar", text) }
+function readingTipsOf(tips) { return tipTextsOf(tips, "reading") }
+function grammarTipsOf(tips) { return tipTextsOf(tips, "grammar") }
+/** 每行一条 tip → 非空字符串数组（一行一条，统一 trim / 丢空行） */
+function tipLinesOf(value) {
+  return String(value || "").split(/\r?\n/).map(function (s) { return s.trim() }).filter(function (s) { return s !== "" })
+}
+/** 详情页只读展示：编号 + 每行一条（CSS white-space: pre-line） */
+function tipsText(tips, kind) {
+  return tipTextsOf(tips, kind).map(function (t, i) { return (i + 1) + ". " + t }).join("\n")
+}
 
 function fillDetail(d) {
   $("#detail-body").hidden = false
@@ -707,8 +716,8 @@ function renderDetailValues(d) {
 
   /** ⭐ 给用户看的「朗读建议及收益」—— 运营就是照它审的（"读者读了会不会想张嘴"） */
   $("#dt-challenge").textContent = pick("challenge", d.challenge) || "—"
-  $("#dt-advice").textContent = readingTipOf(curTips()) || "—"
-  $("#dt-grammar").textContent = grammarTipOf(curTips()) || "—"
+  $("#dt-advice").textContent = tipsText(curTips(), "reading") || "—"
+  $("#dt-grammar").textContent = tipsText(curTips(), "grammar") || "—"
   /**
    * ⭐ 念法（一句自然语言指令）—— **只影响标准音**，不改文案。
    *    ⚠️ 空 = 中性朗读（老内容就是这样），显示成一个可看懂的词，而不是空白。
@@ -918,23 +927,31 @@ function openInlineEditor(field) {
   }
 
   if (field === "advice") {
-    // ⚠️ 朗读建议是**产品文案**（tips 里 kind=reading 的那一条），运营可以直接改
+    // ⚠️ 朗读技巧（tips 里 kind=reading，多条）；每行一条，回车确定，Shift+回车换行
+    const ta = document.createElement("textarea")
+    ta.rows = 5
+    ta.value = readingTipsOf(curTips()).join("\n")
+    ta.placeholder = "朗读技巧：每行一条（3–5 条）"
     startInlineEdit(
       $("#dt-advice"),
-      textInput(readingTipOf(curTips())),
-      function (el) { return el.value.trim() },
-      function (v) { setPending("tips", withReadingTip(curTips(), v)) },
+      ta,
+      function (el) { return tipLinesOf(el.value) },
+      function (v) { setPending("tips", withTipTexts(curTips(), "reading", v)) },
     )
     return
   }
 
   if (field === "grammar") {
-    // ⚠️ 语法建议（tips 里 kind=grammar 的那一条），运营可直接改
+    // ⚠️ 语法理解（tips 里 kind=grammar，多条）；每行一条
+    const ta = document.createElement("textarea")
+    ta.rows = 5
+    ta.value = grammarTipsOf(curTips()).join("\n")
+    ta.placeholder = "语法理解：每行一条（3–5 条）"
     startInlineEdit(
       $("#dt-grammar"),
-      textInput(grammarTipOf(curTips())),
-      function (el) { return el.value.trim() },
-      function (v) { setPending("tips", withGrammarTip(curTips(), v)) },
+      ta,
+      function (el) { return tipLinesOf(el.value) },
+      function (v) { setPending("tips", withTipTexts(curTips(), "grammar", v)) },
     )
     return
   }
@@ -1615,22 +1632,20 @@ function candidateRow(it) {
   row.appendChild(mk("念法", ins))
   li.appendChild(row)
 
-  const advice = document.createElement("input")
-  advice.type = "text"
+  // ⭐ 朗读技巧：3–5 条，**每行一条**（读回时按行拆回 tips）
+  const advice = document.createElement("textarea")
+  advice.rows = 4
   advice.className = "cand-advice"
-  // ⭐ 学习建议里的「朗读建议」那一条（tips[].kind === "reading"）
-  const rt = (it.tips || []).filter(function (t) { return t && t.kind === "reading" })[0]
-  advice.value = rt ? rt.text : ""
-  advice.placeholder = "朗读建议（把挑战框小）：真难的就三点…攻下就一气呵成"
+  advice.value = readingTipsOf(it.tips).join("\n")
+  advice.placeholder = "朗读技巧（每行一条，3–5 条）：to 弱读成 t，和后面的词连起来更顺…"
   li.appendChild(advice)
 
-  const grammar = document.createElement("input")
-  grammar.type = "text"
+  // ⭐ 语法理解：3–5 条，**每行一条**
+  const grammar = document.createElement("textarea")
+  grammar.rows = 4
   grammar.className = "cand-grammar"
-  // ⭐ 学习建议里的「语法建议」那一条（tips[].kind === "grammar"）
-  const gt = (it.tips || []).filter(function (t) { return t && t.kind === "grammar" })[0]
-  grammar.value = gt ? gt.text : ""
-  grammar.placeholder = "语法建议（≤60 字）：Not only 放句首 ⇒ 主句倒装…"
+  grammar.value = grammarTipsOf(it.tips).join("\n")
+  grammar.placeholder = "语法理解（每行一条，3–5 条）：先讲主谓宾骨架，再拆从句 / 修饰…"
   li.appendChild(grammar)
 
   /**
@@ -1671,8 +1686,8 @@ function collectCandidates() {
       instruction: li.querySelector(".cand-instruction").value.trim() || null,
       tips: (function (reading, grammar) {
         const out = []
-        if (reading.trim()) out.push({ kind: "reading", text: reading.trim() })
-        if (grammar.trim()) out.push({ kind: "grammar", text: grammar.trim() })
+        tipLinesOf(reading).forEach(function (text) { out.push({ kind: "reading", text: text }) })
+        tipLinesOf(grammar).forEach(function (text) { out.push({ kind: "grammar", text: text }) })
         return out
       })(li.querySelector(".cand-advice").value, li.querySelector(".cand-grammar").value),
       /**

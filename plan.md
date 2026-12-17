@@ -27,6 +27,20 @@
 
 ## 在做
 
+- [ ] **B299** **学习建议升级：朗读技巧 / 语法理解各 3–5 条、内容更具体**（2026-12-18 用户定）
+  · 用户：「我觉得现在的朗读技巧，语法理解上我觉得写得太简单了」＋例：
+    朗读「把 to 的发音简化为 t，会让连读更顺畅」「from it 的 m 和 it 连起来读成 mit，听感更地道」；
+    语法「从结构上看就是标准的主谓宾，XXX 是主语，XXX 是谓语，XXX 是宾语，其他本质都是修饰词」；
+    「一般根据句子的复杂度各自拆分为 3-5 条 tips」。
+  · `article-meta.ts` 的 tips 提示词重写：reading 改成 3–5 条**具体发音技巧**（哪几个词 + 实际怎么读 + 为什么更顺 / 更地道；
+    弱读 / 省音 / 连读 / 重音 / 停顿 / 语调）；grammar 改成 3–5 条**结构拆解**（先主谓宾 / 主系表等骨架，再讲从句 / 修饰 / 时态…）。
+    旧的「一句 100 字朗读建议 + 跟挑战宣言拼段 + 按档位开场白」那套口令删掉。
+  · `normalizeTips` 上限 6 → 10（两类各最多 5 条）；客户端详情页按「朗读技巧」「语法理解」分组、编号 1. 2. 3. 展示；
+    admin 批量新增候选 + 句库详情支持多条 tips 的查看 / 编辑（每行一条，不丢多条）。
+  · 实跑 `jupin prepare` 2 句：A2 句 4 reading + 4 grammar；B2 句 4 + 5；候选里没有 challenge。
+  **做完的标志**：提示词要求两类各 3–5 条并给出具体写法示例；`normalizeTips` 能收两类各 5 条（共 10）；
+    详情页两类分组编号显示；admin 候选 / 详情多条编辑不丢条；typecheck / test / check:docs 通过；commit 带 `plan B299`。
+
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。
