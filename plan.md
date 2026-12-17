@@ -27,12 +27,6 @@
 
 ## 在做
 
-- [ ] **B297** **词典面板发音图标跟随字体色**（2026-12-18 用户反馈）
-  · 词头右侧发音按钮的 wrapper 用 `text-page-on`（播放中 `text-accent`）并设 `--btn-bg:currentColor`，
-    ghost `ui-button` 的颜色取外层字体色，不再用固定 `primary`；图标仍用 `local:sound`。
-  **做完的标志**：词典面板发音图标常态为页面字体色、播放中为 accent 并闪烁；相关测试 / 小程序 build / typecheck 通过；
-    commit 带 `plan B297`。
-
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。
@@ -2721,6 +2715,12 @@
     再 `refreshValidation`：页面留下时按钮回到无改动 disabled，再次修改才会重新可点；加入页流程不变。
   **做完的标志**：页面保存测试断言只 toast 不导航；表单测试覆盖保存后基线重置；小程序 typecheck / test / build、check:docs 通过；
     commit 带 `plan B296`。
+
+- [x] **B297** **词典面板发音图标跟随字体色**（2026-12-18 用户反馈）
+  · 词头右侧发音按钮的 wrapper 用 `text-page-on`（播放中 `text-accent`）并设 `--btn-bg:currentColor`，
+    ghost `ui-button` 的颜色取外层字体色，不再用固定 `primary`；图标仍用 `local:sound`。
+  **做完的标志**：词典面板发音图标常态为页面字体色、播放中为 accent 并闪烁；相关测试 / 小程序 build / typecheck 通过；
+    commit 带 `plan B297`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
