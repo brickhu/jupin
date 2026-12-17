@@ -27,11 +27,6 @@
 
 ## 在做
 
-- [ ] **B286** **浏览态战绩胶囊：名次改 `No.N`（不带总人数）+ 分享按钮前 8px；左侧文案改「最佳：」**（2026-12-17 用户）
-  · 用户：「1. 1/1 修改为：No.N, 和分享按钮之间预留8px的间距；2. 左侧文案简化为：最佳: 87.5」。
-  · player.applyDock：rank → `dockRankText = rank > 0 ? 'No.' + rank : ''`（不再拼 `/总人数`，旧 dockRankTotal 删掉）；
-    右侧 group gap 4rpx → 8px；左侧「最高分：」→「最佳：」。
-  · 做完的标志：rank=3 时显示 `No.3`；No.3 与分享按钮之间 8px；左侧显示「最佳：87.5」；测试 / build 绿。
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
@@ -2628,6 +2623,12 @@
     与出卡流程；首页也放同款隐藏 `<canvas type="2d" id="share-card-canvas">` 供真实字体 canvas。
   · 做完的标志：点胶囊主体进最佳战绩；点分享（24×24）只弹 ActionSheet；两页共用同一取 canvas + 分享 helper；
     测试 / build 绿。
+
+- [x] **B286** **浏览态战绩胶囊：名次改 `No.N`（不带总人数）+ 分享按钮前 8px；左侧文案改「最佳：」**（2026-12-17 用户）
+  · 用户：「1. 1/1 修改为：No.N, 和分享按钮之间预留8px的间距；2. 左侧文案简化为：最佳: 87.5」。
+  · player.applyDock：rank → `dockRankText = rank > 0 ? 'No.' + rank : ''`（不再拼 `/总人数`，旧 dockRankTotal 删掉）；
+    右侧 group gap 4rpx → 8px；左侧「最高分：」→「最佳：」。
+  · 做完的标志：rank=3 时显示 `No.3`；No.3 与分享按钮之间 8px；左侧显示「最佳：87.5」；测试 / build 绿。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
