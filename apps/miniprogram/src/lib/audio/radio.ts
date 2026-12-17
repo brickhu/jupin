@@ -19,9 +19,9 @@
  *
  * ## 让位（duck）
  *
- * 标准音 / 录音回放 / 提示音 / 词典发音在响时，背景乐只**轻微压低**到 `DUCK_VOLUME`
- * （仍能听见；2026-12-18 用户反馈「一说话，就停止了」—— 不能压到近乎无声），
- * 结束后回到 `BASE_VOLUME`。判断来自三个音频内核的现状（WebAudio 标准音、
+ * 标准音 / 录音回放 / 提示音 / 词典发音在响时，背景乐**淡淡地淡出**到 `DUCK_VOLUME`（0），
+ * 结束后再淡入回 `BASE_VOLUME` —— 2026-12-18 用户定：让位是对的，但不要一刀切静音，
+ * 要有「淡淡的消失」的过渡；否则太吵。判断来自三个音频内核的现状（WebAudio 标准音、
  * WebAudio 录音旁路、WebAudio 音效、InnerAudioContext）—— 它们没有统一的「正在出声」事件，
  * 所以**只有背景乐自己在响时**每 `DUCK_POLL_MS` 看一眼，平时没有定时器。
  *
@@ -50,12 +50,17 @@ const PREF_KEY = 'jushuo.radio.on'
 /**
  * 音量（线性增益，0~1）。
  * 素材本身 RMS ≈ −22 dBFS；0.2 ⇒ 播出来的均方根 ≈ −36 dBFS（比标准音轻约 16dB）。
- * 说话时只压到 0.12 ⇒ ≈ −41 dBFS（比基准轻约 4dB，仍然听得到）。
+ * 说话时淡出到 0（声音没了，source 还在走，位置不断）。
  */
 const BASE_VOLUME = 0.2
-const DUCK_VOLUME = 0.12
+const DUCK_VOLUME = 0
 /** 只看一眼「别人是不是在响」—— 120ms 以内压下去 / 回上来就够，且只在播放中轮询 */
 const DUCK_POLL_MS = 120
+/** 淡出（有人说话）/ 淡入（声音停了）的时长：不是一刀切，是「淡淡的消失」 */
+const FADE_OUT_MS = 280
+const FADE_IN_MS = 600
+/** 音量渐变每 30ms 走一步（纯 JS 改 gain.value，不依赖各基础库的 AudioParam 自动化） */
+const FADE_TICK_MS = 30
 
 /** 用户开关（默认开）。读不到存储就按默认开。 */
 function readOn(): boolean {
@@ -83,6 +88,13 @@ let starting = false
 let seq = 0
 let duckTimer: ReturnType<typeof setInterval> | null = null
 let ducked: boolean | null = null
+/** 当前实际用的音量（淡入淡出途中的值）。只写进背景乐自己的 gain。 */
+let currentVolume = BASE_VOLUME
+let fadeTimer: ReturnType<typeof setInterval> | null = null
+let fadeFrom = 0
+let fadeTo = 0
+let fadeElapsed = 0
+let fadeDuration = 0
 let retryTimer: ReturnType<typeof setTimeout> | null = null
 let retryCount = 0
 
@@ -104,11 +116,50 @@ function othersPlaying(): boolean {
   )
 }
 
+function stopFadeTimer(): void {
+  if (fadeTimer !== null) {
+    clearInterval(fadeTimer)
+    fadeTimer = null
+  }
+}
+
+function fadeTick(): void {
+  fadeElapsed += FADE_TICK_MS
+  const t = fadeDuration > 0 ? Math.min(1, fadeElapsed / fadeDuration) : 1
+  /** smoothstep：起头 / 收尾都轻，不是线性的"咔"一下 */
+  const eased = t * t * (3 - 2 * t)
+  currentVolume = fadeFrom + (fadeTo - fadeFrom) * eased
+  setWebAudioLoopVolume(currentVolume)
+  if (t >= 1) {
+    currentVolume = fadeTo
+    stopFadeTimer()
+  }
+}
+
+/** 用一小段时间把音量滑到 target（纯 JS 步进，测试里 fake timers 可推进） */
+function fadeVolumeTo(target: number, ms: number): void {
+  if (fadeTimer !== null && fadeTo === target) return
+  if (fadeTimer === null && currentVolume === target) return
+  fadeFrom = currentVolume
+  fadeTo = target
+  fadeElapsed = 0
+  fadeDuration = ms
+  if (fadeTimer === null) fadeTimer = setInterval(fadeTick, FADE_TICK_MS)
+}
+
 function applyVolume(): void {
   const next = othersPlaying()
   if (ducked === next) return
   ducked = next
-  setWebAudioLoopVolume(next ? DUCK_VOLUME : BASE_VOLUME)
+  fadeVolumeTo(next ? DUCK_VOLUME : BASE_VOLUME, next ? FADE_OUT_MS : FADE_IN_MS)
+}
+
+/** 起播 / 停播的那一瞬：直接摆在正确档位（不带着上一回的中间值出声） */
+function snapVolume(): void {
+  stopFadeTimer()
+  ducked = othersPlaying()
+  currentVolume = ducked ? DUCK_VOLUME : BASE_VOLUME
+  setWebAudioLoopVolume(currentVolume)
 }
 
 function stopDuckTimer(): void {
@@ -116,6 +167,7 @@ function stopDuckTimer(): void {
     clearInterval(duckTimer)
     duckTimer = null
   }
+  stopFadeTimer()
   ducked = null
 }
 
@@ -178,8 +230,7 @@ async function beginPlay(): Promise<void> {
   const my = ++seq
   try {
     /** 先按「别人是否在响」定好起播音量，再真正出声（避免前 120ms 的残留音量） */
-    ducked = null
-    applyVolume()
+    snapVolume()
     await playWebAudioLoop(RADIO_SRC, savedMs)
     if (my !== seq) return
     if (!wanted()) {

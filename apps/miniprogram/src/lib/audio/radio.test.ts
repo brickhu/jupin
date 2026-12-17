@@ -204,8 +204,8 @@ describe('背景乐电台 · 开关与场景', () => {
   })
 })
 
-describe('背景乐电台 · 让位（duck）', () => {
-  it('标准音响起 → 只轻微压低、仍然可闻（不是静音）；结束后回到基准音量', async () => {
+describe('背景乐电台 · 让位（duck）：淡淡的淡出，不是一刀切', () => {
+  it('标准音响起 → 淡出到 0（中间有过渡）；结束后淡入回基准音量', async () => {
     radio.radioEnterFeed()
     await flush()
     const base = h.state.volume
@@ -213,47 +213,61 @@ describe('背景乐电台 · 让位（duck）', () => {
 
     h.state.standardStatus = 'playing'
     radio.radioSyncVolume()
-    const ducked = h.state.volume
-    expect(ducked).toBeLessThan(base)
-    /** ⚠️ 用户 2026-12-18 反馈「一说话，就停止了」：不能再压到近乎无声 */
-    expect(ducked / base).toBeGreaterThanOrEqual(0.4)
-
-    /** 不立刻调 sync，轮询也会在 120ms 内回上来 */
-    h.state.standardStatus = 'idle'
-    await vi.advanceTimersByTimeAsync(120)
+    /** 刚触发：还没走第一帧，仍在原音量 —— 不是立刻跳到 0 */
     expect(h.state.volume).toBe(base)
 
-    /** 反向也走轮询：别人开始响 → 自动压下去 */
-    h.state.standardStatus = 'playing'
     await vi.advanceTimersByTimeAsync(120)
-    expect(h.state.volume).toBe(ducked)
+    const mid = h.state.volume
+    expect(mid).toBeGreaterThan(0)
+    expect(mid).toBeLessThan(base)
+
+    await vi.advanceTimersByTimeAsync(180) // 总计 300ms > 280ms 淡出时长
+    expect(h.state.volume).toBe(0)
+
+    /** 声音结束：轮询发现（或页面调 radioSyncVolume）→ 600ms 淡入，不是立刻回到基准 */
+    h.state.standardStatus = 'idle'
+    await vi.advanceTimersByTimeAsync(120)
+    expect(h.state.volume).toBeGreaterThan(0)
+    expect(h.state.volume).toBeLessThan(base)
+    await vi.advanceTimersByTimeAsync(600)
+    expect(h.state.volume).toBe(base)
+
+    /** 反向也走轮询：别人开始响 → 自动淡出 */
+    h.state.standardStatus = 'playing'
+    await vi.advanceTimersByTimeAsync(120) // 轮询发现
+    await vi.advanceTimersByTimeAsync(300) // 淡出走完
+    expect(h.state.volume).toBe(0)
   })
 
-  it('录音回放 / 提示音 / InnerAudio 词典发音，任一在响都要让位', async () => {
+  it('录音回放 / 提示音 / InnerAudio 词典发音，任一在响都要淡出，停了淡入', async () => {
     radio.radioEnterFeed()
     await flush()
     const base = h.state.volume
+    const settleOut = async () => {
+      radio.radioSyncVolume()
+      await vi.advanceTimersByTimeAsync(300)
+      expect(h.state.volume).toBe(0)
+    }
+    const settleIn = async () => {
+      radio.radioSyncVolume()
+      await vi.advanceTimersByTimeAsync(600)
+      expect(h.state.volume).toBe(base)
+    }
 
     h.state.voiceStatus = 'playing'
-    await vi.advanceTimersByTimeAsync(120)
-    expect(h.state.volume).toBeLessThan(base)
+    await settleOut()
     h.state.voiceStatus = 'idle'
-    await vi.advanceTimersByTimeAsync(120)
-    expect(h.state.volume).toBe(base)
+    await settleIn()
 
     h.state.cueActive = true
-    await vi.advanceTimersByTimeAsync(120)
-    expect(h.state.volume).toBeLessThan(base)
+    await settleOut()
     h.state.cueActive = false
-    await vi.advanceTimersByTimeAsync(120)
-    expect(h.state.volume).toBe(base)
+    await settleIn()
 
     h.state.innerPlaying = true
-    await vi.advanceTimersByTimeAsync(120)
-    expect(h.state.volume).toBeLessThan(base)
+    await settleOut()
     h.state.innerPlaying = false
-    await vi.advanceTimersByTimeAsync(120)
-    expect(h.state.volume).toBe(base)
+    await settleIn()
   })
 
   it('没在放时 radioSyncVolume 什么都不做（不会凭空起播）', async () => {
@@ -263,17 +277,25 @@ describe('背景乐电台 · 让位（duck）', () => {
     expect(h.state.loopStatus).toBe('idle')
   })
 
-  it('在响的时候有人说话，停掉再回来仍然是让位后的音量（不把基准音量带回来）', async () => {
+  it('说话中离开再回来：仍按让位后的音量（0）起播，不把基准音量带回来', async () => {
     radio.radioEnterFeed()
     await flush()
+    const base = h.state.volume
     h.state.standardStatus = 'playing'
     radio.radioSyncVolume()
-    const ducked = h.state.volume
+    await vi.advanceTimersByTimeAsync(300)
+    expect(h.state.volume).toBe(0)
+
     radio.radioLeaveFeed()
     radio.radioEnterFeed()
     await flush()
     expect(h.state.playCalls.length).toBe(2)
-    expect(h.state.volume).toBe(ducked)
+    expect(h.state.volume).toBe(0)
+
+    h.state.standardStatus = 'idle'
+    await vi.advanceTimersByTimeAsync(120)
+    await vi.advanceTimersByTimeAsync(600)
+    expect(h.state.volume).toBe(base)
   })
 
   it('WebAudioContext 被词典发音挂起：轮询发现后重起（起播会 ensureRunning 叫醒）', async () => {

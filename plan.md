@@ -241,6 +241,14 @@
 
 ### B. 工程
 
+- [ ] **B309** **背景乐让位改成平滑淡出 / 淡入（说话时「淡淡的消失」）**（2026-12-18 用户定）
+  · 用户：「你的逻辑是对的，在说话期间，音乐最好淡淡的消失，要不然听起来太吵了」。
+  · 收回 B308 的「压到 0.12 仍可闻」：DUCK_VOLUME 回 0，但用 30ms 步进的 smoothstep
+    280ms 淡出 / 600ms 淡入（纯 JS 改 gain.value，不依赖各基础库的 AudioParam 自动化）。
+  · 硬停（录音 / 覆盖态 / 离开首页）照旧立即停。
+  **做完的标志**：单测钉住中间音量（120ms 时 0<v<base，300ms 到 0；结束后 120ms 回到途中、600ms 到 base）；
+    PRD 7.1d 同步；typecheck / test 通过；commit 带 `plan B309`。
+
 - [ ] **B269** **句库生成管线收口：一个入口、一套真相、失败可续跑**（2026-12-17 用户定；先由 B268 止血）
   · 入口：把 admin/server.ts 的 runIngest 抽成 tools/pipeline 的 generateDraft()（LLM → 词表 → 两音色 TTS → 上传 → timing → 草稿）；admin 只调它并显示进度；删掉或明确废弃 pipeline/steps 里不再是真实流程的 stubs。
   · 真相：正文在 articles 表，content/audio 是本机音频产物；admin README 与代码注释里的 content/articles JSON / 旧 fish 流程统一改掉；对齐器从 fishaudio.ts 独立成纯模块，fish 合成只留在明确标记的旧工具里。
