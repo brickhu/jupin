@@ -1,4 +1,4 @@
-import { formatScore, splitWordPunctuation } from '@jushuo/shared'
+import { formatScore } from '@jushuo/shared'
 import type { ParticipationRecord, ParticipationSubmissionItem, ScoreParts } from '@jushuo/shared'
 
 import { fetchParticipation, fetchParticipationSubmissions } from '../../lib/api/client'
@@ -154,7 +154,8 @@ Page({
       durationMs: Number(rec.bestDurationMs) || 0,
       submissionId: rec.bestSubmissionId ?? '',
       hasVoice: !!rec.audio || Number(rec.bestDurationMs) > 0,
-      sentenceParts: wordViews.map((w) => splitWordPunctuation(w.text)),
+      /** 原样交给 <sentence>：拆标点在组件里统一做（shared splitWordBlock） */
+      sentenceParts: wordViews.map((w) => ({ lead: '', word: w.text, trail: '' })),
       sentenceVariants: wordViews.map((w) => wordVariantOf(w.cls ?? '')),
       subtitle: bestSubtitleOf(Number(rec.attempts) || items.length, bestSeq),
       rankText: bestRankTextOf(rec.rank, rec.participantCount),

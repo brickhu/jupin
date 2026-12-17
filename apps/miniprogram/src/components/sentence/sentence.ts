@@ -11,14 +11,40 @@
  *    index 驱动的 animation-delay）。plain / underline 不动 —— 所以只有结果态会播。
  * ⚠️ 调用方的 flex-wrap 容器要带 gap-[1px]（词块间 1px）：player / 最佳战绩两处都是。
  *
+ * ⭐ **组件自己拆词块**：把 word 里粘着的词首 / 词尾标点拆到 lead / trail（shared `splitWordBlock`，
+ *    与分享卡 Canvas 同一个函数）；调用方传原始 word 即可，已经拆过的也幂等。
+ *    （未拆标点的词块会把标点一起铺进评分背景，标点类容器应当是 无背景 + 50% 透明。）
+ *
  * ⚠️ 它**不判断 phase、不调接口**：player 把 phase 翻成 props，最佳战绩只传 parts + variants。
  * ⚠️ virtualHost：让每组词块直接成为父级 flex-wrap 的子项，避免宿主节点把行高/基线撑歪。
  */
+import { splitWordBlock } from '@jushuo/shared'
+
+interface SentencePart {
+  lead?: string
+  word?: string
+  trail?: string
+  syllables?: unknown[]
+}
+
+/** 传入的 word 可能带标点（最佳战绩）或已经拆好（player）：统一归到 lead / word / trail。 */
+function splitSentenceParts(parts: SentencePart[]): SentencePart[] {
+  return (Array.isArray(parts) ? parts : []).map((part) => ({
+    ...part,
+    ...splitWordBlock(part),
+  }))
+}
+
 Component({
   options: { virtualHost: true },
 
+  data: {
+    /** 组件侧归一化后的 parts（WXML 只认这一份） */
+    viewParts: [] as SentencePart[],
+  },
+
   properties: {
-    parts: { type: Array, value: [] as { lead: string; word: string; trail: string; syllables?: unknown[] }[] },
+    parts: { type: Array, value: [] as SentencePart[] },
     links: { type: Array, value: [] as boolean[] },
     variants: { type: Array, value: [] as string[] },
     recording: { type: Boolean, value: false },
@@ -32,7 +58,23 @@ Component({
     lineHeight: { type: String, value: '1.32' },
   },
 
+  lifetimes: {
+    attached() {
+      this.syncViewParts()
+    },
+  },
+
+  observers: {
+    parts() {
+      this.syncViewParts()
+    },
+  },
+
   methods: {
+    syncViewParts(): void {
+      this.setData({ viewParts: splitSentenceParts(this.data.parts as SentencePart[]) })
+    },
+
     onItemTap(e: WechatMiniprogram.CustomEvent<{ index?: number }>): void {
       this.triggerEvent('itemtap', e.detail)
     },

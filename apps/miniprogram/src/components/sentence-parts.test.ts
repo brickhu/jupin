@@ -155,15 +155,20 @@ describe('sentence-item', () => {
     expect(existsSync(DIR + 'sentence-item/sentence-item.wxss')).toBe(false)
   })
 
-  it('⭐ 标点类容器：punct 分支无背景 + 50% 透明；两处 sentence 的 parts 都拆出 lead/trail', () => {
+  it('⭐ 标点类容器：punct 分支无背景 + 50% 透明；sentence 组件自己拆词块（shared splitWordBlock）', () => {
     const punctBranch = /<block wx:elif="\{\{type === 'punct'\}\}">([\s\S]*?)<\/block>/.exec(ITEM_WXML)?.[1] ?? ''
     expect(punctBranch).toContain('opacity-50')
     expect(punctBranch).not.toContain('bg-score')
-    // player 与最佳战绩共用 shared 的拆标点（后者此前 lead/trail 恒空，标点混在 word 里被铺了背景）
-    expect(PLAYER_TS).toContain('splitWordPunctuation(w)')
+    // 拆词块在组件里统一做：WXML 只认组件归一化后的 viewParts
+    expect(SENTENCE_TS).toContain('splitWordBlock')
+    expect(SENTENCE_TS).toContain('viewParts')
+    expect(SENTENCE_TS).toContain('observers:')
+    expect(SENTENCE_WXML).toContain('wx:for="{{viewParts}}"')
+    // player 因 syllables 需要无标点词形，仍用同一个 shared 函数；最佳战绩只喂原始 word
+    expect(PLAYER_TS).toContain('splitWordBlock(w)')
     const BEST_TS = read('../pages/personal-best/index.ts')
-    expect(BEST_TS).toContain('splitWordPunctuation(w.text)')
-    expect(BEST_TS).not.toContain("lead: '', word: w.text, trail: ''")
+    expect(BEST_TS).toContain("lead: '', word: w.text, trail: ''")
+    expect(BEST_TS).not.toContain('splitWordPunctuation')
     expect(SENTENCE_WXML).toContain('<sentence-item wx:if="{{item.lead}}" type="punct"')
     expect(SENTENCE_WXML).toContain('<sentence-item wx:if="{{item.trail}}" type="punct"')
   })

@@ -43,6 +43,30 @@ export function splitWordPunctuation(token: string): WordPunctuationParts {
   return { lead: m[1] ?? '', word: m[2] ?? '', trail: m[3] ?? '' }
 }
 
+/** 一个带可选 lead/trail 的词块输入（页面 / 组件、分享卡都吃这一份） */
+export interface WordBlockSource {
+  lead?: string
+  word?: string
+  trail?: string
+}
+
+/**
+ * ⭐ **词块展示拆分的唯一入口**（sentence 组件与分享卡 Canvas 共用）。
+ *    · 传 token 字符串：直接拆词首 / 词尾标点；
+ *    · 传已有 lead / word / trail 的 part：把 word 里的首尾标点并进来（幂等）。
+ *    （sentence 组件收到的 word 可能带标点，也可能已经拆好 —— 两种都归到同一结果。）
+ * ⚠️ 只做展示拆分；不改 plainWordsOf / words 的含标点 token 契约与评分下标。
+ */
+export function splitWordBlock(part: string | WordBlockSource): WordPunctuationParts {
+  if (typeof part === 'string') return splitWordPunctuation(part)
+  const core = splitWordPunctuation(String(part.word ?? ''))
+  return {
+    lead: String(part.lead ?? '') + core.lead,
+    word: core.word,
+    trail: core.trail + String(part.trail ?? ''),
+  }
+}
+
 /**
  * ⭐ **正文有多少个单词** —— 饼干金额的乘数（prd §7.6：`得分 × 难度系数 × 单词数`）。
  *

@@ -48,7 +48,7 @@
  * 所以本组件只把"录完了"这件事连同一段本机录音路径报出去（`statechange` 的
  * `state:'recorded'`），绝不上传、不轮询。
  */
-import { formatScore, plainWordsOf, splitWordPunctuation } from '@jushuo/shared'
+import { formatScore, plainWordsOf, splitWordBlock } from '@jushuo/shared'
 import { syllablePartsOfWord, type SyllablePart } from '../../lib/syllable-view'
 import { scoreClassOf } from '../../lib/score-colors'
 import { wordVariantOf } from '../../lib/word-colors'
@@ -1383,7 +1383,7 @@ Component({
         words: info.words.length > 0 ? info.words : plainWordsOf(info.text),
         links: info.links ?? [],
         parts: (info.words.length > 0 ? info.words : plainWordsOf(info.text)).map((w, i) => {
-          const p = splitWordPunctuation(w)
+          const p = splitWordBlock(w)
           return { ...p, syllables: syllablePartsOfWord(p.word, (info.wordSyllables ?? [])[i]) }
         }),
         insetRpx: Math.round(Math.max(0, info.fontRpx) * 0.15),

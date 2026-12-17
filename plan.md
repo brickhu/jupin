@@ -27,6 +27,14 @@
 
 ## 在做
 
+- [ ] **B281** **sentence 组件自己拆词块（页面只传 word），拆词块统一走 shared 一个函数**（2026-12-17 用户）
+  · 用户：「那你前端 sententce 组件要做好词块拆分，整个词块拆分建议你共享一个函数」。
+  · `<sentence>` 内部新增 `viewParts`（observers + attached 同步）：把传入 `parts[].word` 里粘着的
+    词首 / 词尾标点拆开、与已有 lead/trail 拼接；纯标点 token 进 lead。拆词块只走 shared
+    `splitWordBlock`（内部复用 splitWordPunctuation；分享卡 Canvas 同一入口）。
+  · 最佳战绩页只传原始 word（撤掉页面侧拆）；player 因 syllables 需要无标点词形仍保留 split。
+  · 做完的标志：给 `<sentence parts=[{word:'grateful.'}]>` 渲染出 word='grateful' + trail='.'；
+    标点无背景 + 50% 透明；sentence 组件不再靠调用页面预先拆；测试 / typecheck / build 通过。
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。

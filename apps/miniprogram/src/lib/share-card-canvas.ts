@@ -9,7 +9,7 @@
  *    QR 直接落在卡片 theme 背景色上。
  * ⚠️ 这个文件只画，不取数、不碰 wx：图片由调用方先加载好再传进来。
  */
-import { splitWordPunctuation } from '@jushuo/shared'
+import { splitWordBlock } from '@jushuo/shared'
 
 import type { ShareCardModel, ShareCardToken } from './share-card'
 import type { QuoteCardModel } from './share-quote'
@@ -250,7 +250,7 @@ function wrapWordBlocks(
   let line: WordBlockItem[] = []
   let used = 0
   for (const token of tokens) {
-    const { lead, word, trail } = splitWordPunctuation(token.text)
+    const { lead, word, trail } = splitWordBlock(token.text)
     const leadW = lead ? ctx.measureText(lead).width : 0
     const wordW = word ? ctx.measureText(word).width : 0
     const trailW = trail ? ctx.measureText(trail).width : 0
