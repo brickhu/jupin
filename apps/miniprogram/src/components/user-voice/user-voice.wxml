@@ -3,5 +3,5 @@
   <!-- 图标 16px（1em 跟字号，750 设计宽下 1px = 2rpx）、时长数字 12px。
        ⚠️ 播放中用主题强调色 + 闪烁；尺寸/颜色全部走 UnoCSS 工具类（apply-shared 已开）。 -->
   <ui-icon class="text-xl {{state === 'playing' ? 'text-accent animate-uv-blink' : ''}}" name="local:user-voice" />
-  <text wx:if="{{durationText}}" class="text-24rpx opacity-55">{{durationText}}</text>
+  <text wx:if="{{durationText}}" class="text-xs opacity-55">{{durationText}}</text>
 </view>
