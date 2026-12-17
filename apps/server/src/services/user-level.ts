@@ -14,10 +14,11 @@
  *    同一个句子反复刷会把平均分拉向"熟练"，而被反复刷的往往是**已经会**的那句。
  * ⚠️ 只在提交结算后调一次（增量），不做定时任务。
  */
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 
 import { db } from '../db'
 import { articles, participations, users } from '../db/schema'
+import { confirmedParticipation } from './participation-filter'
 
 /** 目标平均分：难度"刚好合适"的位置 */
 const TARGET_SCORE = 82
@@ -74,7 +75,8 @@ export async function refreshUserLevel(userId: number): Promise<number | null> {
       .select({ score: participations.bestScore, difficulty: articles.difficulty })
       .from(participations)
       .innerJoin(articles, eq(articles.id, participations.articleId))
-      .where(eq(participations.userId, userId))
+      /** ⚠️ 待确认的参与行 best 仍是初始 0，不能拿来算等级（只认已确认的参与） */
+      .where(and(eq(participations.userId, userId), confirmedParticipation))
     /** ⚠️ `best_score` 是 decimal（驱动给字符串）；-1 = 还没成绩，纯函数里会滤掉 */
     const level = levelFromSamples(
       rows.map((r) => ({ difficulty: Number(r.difficulty), score: Number(r.score) })),

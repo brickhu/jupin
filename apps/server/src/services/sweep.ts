@@ -4,6 +4,7 @@ import { db } from '../db'
 import { submissions } from '../db/schema'
 import { markScoringFailed, purgeFailedSubmissions } from './scoring'
 import { settle } from './settle'
+import { countedAsRecord } from './record-rule'
 
 /**
  * ⭐⭐ **与请求无关的兜底清扫**（2026-09 加，修的是两个"永久性"缺陷）。
@@ -110,8 +111,10 @@ export async function sweepStaleSubmissions(force = false): Promise<SweepResult>
   }
 
   /**
-   * ---- ② 已出分但没结算：补跑 settle ----
+   * ---- ② 已确认但没结算：补跑 settle ----
    * ⚠️ 取一批"最老的"未结算行；`settle` 自己会再确认一次状态与分数是否齐备。
+   * ⚠️ 必须带 `countedAsRecord()`（已确认）：还没确认的 submission 只是成绩单，
+   *    不能替用户结算成战果（饼干 / 连战等确认后才发）。
    */
   try {
     const unsettled = await db
@@ -121,6 +124,7 @@ export async function sweepStaleSubmissions(force = false): Promise<SweepResult>
         and(
           eq(submissions.status, 'scored'),
           isNull(submissions.cookiesEarned),
+          countedAsRecord(),
           // ⚠️ 只补"已经不是刚出分"的那些：正常流程里 settle 就在写分数之后几秒内跑，
           //    不排除刚刚出分的行会让兜底与正常流程抢同一条（虽然 settle 有原子认领，
           //    但少一次无意义的争抢更好）

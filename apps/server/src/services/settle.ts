@@ -8,10 +8,14 @@ import type { CookieAward } from '@jushuo/shared'
 import { arenaSnapshot, computeCookies, highestInSentence, sentenceTraitsOf } from './cookies'
 import { evaluateRewards, type GrantedReward } from './rewards'
 import { recordRead } from './streak'
+import { countedAsRecord } from './record-rule'
 
 /**
- * ⭐⭐ **打分成功之后的唯一结算入口**。
+ * ⭐⭐ **确认之后的唯一结算入口**（用户 2026-12-18 定：出分和提交战果拆开）。
  * 规格：docs/design/growth-and-energy.md 与 docs/design/reward-system.md。
+ *
+ * ⚠️ 必须已经 `confirmed_at`（`countedAsRecord()`）；调用点在确认事务里。
+ *    出分时不再调它 —— 那只是拿到成绩单。
  *
  * ~~~
  * ① streak（只算天数，不碰卡）
@@ -23,8 +27,8 @@ import { recordRead } from './streak'
  *    打分是异步的、结果由轮询取回，这条路上「再来一次」的机会太多，
  *    每多一个入口就多一次重复发奖的机会。
  *
- * ⚠️ 调用点必须在「分数**已经落库**、且这条 run 确实是写入者」之后
- *    （services/scoring.ts 里那个 affectedRows === 1 的分支）。
+ * ⚠️ 调用点：`services/confirm.ts` 写入 confirmed_at 之后；兜底 `services/sweep.ts`
+ *    只对已确认且还没结算的行补跑。打分的 finalize 路径不调它。
  *
  * ⚠️ 幂等靠 submissions.cookies_earned IS NULL 这个守卫：
  *    饼干的累加不像发奖那样有唯一键兜底（流水上的唯一键是第二道保险），
@@ -73,7 +77,11 @@ export async function settle(userId: number, submissionId: string): Promise<Sett
 }
 
 async function settleInner(userId: number, submissionId: string): Promise<SettleResult | null> {
-  const [row] = await db.select().from(submissions).where(eq(submissions.id, submissionId)).limit(1)
+  const [row] = await db
+    .select()
+    .from(submissions)
+    .where(and(eq(submissions.id, submissionId), countedAsRecord()))
+    .limit(1)
   if (!row || row.status !== 'scored' || row.score === null) return null
   // ⚠️ 已经结算过（cookies_earned 有值）→ 直接退出。
   //    合法的 0 也会写 0，所以判据是 null 而不是 falsy。

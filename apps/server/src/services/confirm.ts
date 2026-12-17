@@ -6,37 +6,36 @@ import { participations, submissions } from '../db/schema'
 import { claimCookies, readCookies } from './cookies'
 import { applyConfirmation, recordConfirmationStats, syncParticipation } from './participations'
 import { getBestExcluding, getRank } from './leaderboard'
+import { settle } from './settle'
 import { readStreakView } from './streak'
 import { mergeWeakPoints, weakPointsOf } from './weak-points'
 import type { CookieView, StreakView, WeakPoint, WordScore } from '@jushuo/shared'
 
 /**
- * ⭐⭐ **确认 —— 唯一真正的结算**（prd §7.2，用户 2026-10 定）。
+ * ⭐⭐ **确认 —— 唯一真正的结算**（prd §7.2，用户 2026-12-18 定：出分和提交战果拆开）。
  *
- * ## 为什么要有它
+ * 出分只写成绩单 + `participations.pending_submission_id` 指针；用户点「更新最佳」或
+ * 「保留最佳」都会走到这里：
+ *   写 `confirmed_at` → settle 算饼干 / 连战 / 奖励 → 发饼干流水 → 重算参与记录
+ *   （分数 ≥ 已确认前高才替换最佳）→ 清空待确认指针。
  *
- * 出分之后用户可以**忽略那个面板**（甚至关掉小程序）。那时这一把**不该算进战绩** ——
- * 所以「出分」与「算数」必须是两个时刻，中间那一步就是这里：
- *
- *   出分（settle，算好分数 + 饼干快照） ⇒ **用户确认** ⇒ 写 `confirmed_at` ⇒ 参与记录才更新
- *
- * ⚠️⚠️ **参与记录的口径不在这里** —— 判据是 `services/participations.ts` 的 `scoredOf()`
- *    里那一行 `isNotNull(submissions.confirmedAt)`（**只有那一处**）。
- *    本文件只负责"把这一列写上"，然后调那个唯一的写入方。
+ * ⚠️⚠️ **参与记录的口径不在这里** —— 判据是 `services/record-rule.ts` 的
+ *    `countedAsRecord()`（`confirmed_at IS NOT NULL`，**只有那一处**）。
  *
  * ## 语音文件的生命周期（跟着参与记录走）
  *
  * ⭐ 全站**只保留"当前最高分那一份"语音**：
- *   · 新分 > 前高 ⇒ 它成为参与记录指向的那一份（旧的那份在本次清理里被删）
+ *   · 新分 ≥ 前高 ⇒ 它成为参与记录指向的那一份（旧的那份在本次清理里被删）
  *   · 新分 < 前高 ⇒ 它自己那份被删，参与记录不动
  *   ⇒ 两句话其实是同一条规则：**除"当前最好"以外的语音，全部删掉**。
  *
  * ⚠️ **清理只在确认这里发生**（不在出分时、也不在下次提交时）。
- * ⚠️ 用户**永不确认** ⇒ 那次语音**不清理**，状态永久停在 `scored`（prd §7.2 明写）。
+ * ⚠️ 用户**永不确认** ⇒ 那次语音**不清理**，状态永久停在 `scored`（不算战绩）。
  * ⚠️ **不能碰还在 `scoring` 的那些行**：它们的音频正在被引擎读，删了就打完分了。
- * ⚠️ **连战不在这里计入 / 不重算日期**：`recordRead` 只在 settle，日期用
- *    `dayKey(submissions.created_at)`。隔天确认昨天的待确认成绩时 last_read_date 仍是昨天，
- *    返回的 `streak.readToday` 为 false —— 客户端不能把它当"今天连战"弹屏。
+ * ⚠️ **连战在确认这里结算**（通过 settle 的 recordRead）；但归属日期用
+ *    `dayKey(submissions.created_at)` —— 提交那一刻的北京时间自然日，不是确认日。
+ *    隔天确认昨天的待确认成绩时 last_read_date 仍是昨天，返回的 `streak.readToday`
+ *    为 false —— 客户端不能把它当"今天连战"弹屏。
  */
 
 /** 这一列只表达"确认"，不表达"领饼干" —— 但两者是同一个用户动作，所以出口一起给 */
@@ -90,21 +89,14 @@ export async function confirmSubmission(
 
   if (!row) return null
 
-  /**
-   * ① 饼干：沿用现有实现（读结算时落下的快照 + 查重）。
-   * ⚠️ 顺序在"标记确认"**之前**不是必需的（快照与参与记录无关），
-   *    但放前面更贴合语义：确认这个动作本来就包含"把这一把的奖励入账"。
-   */
-  const granted = await claimCookies(userId, submissionId)
-
-  // ② 还没出分 ⇒ 没有可确认的东西（饼干那边也已经返回 0）
+  // ① 还没出分 ⇒ 没有可确认的东西
   if (row.status !== 'scored') {
     const currentRank = await getRank(row.articleId, userId)
     return {
       confirmed: false,
       adopted: false,
-      claimed: granted?.claimed ?? 0,
-      cookies: granted?.cookies ?? (await readCookiesOnly(userId)),
+      claimed: 0,
+      cookies: await readCookiesOnly(userId),
       streak: await readStreakView(userId),
       rank: currentRank.rank,
       participantCount: currentRank.participantCount,
@@ -113,10 +105,9 @@ export async function confirmSubmission(
   }
 
   /**
-   * ③ ⭐⭐ **采纳与否 —— 拿"已出分的最高前高"比**（判据见 record-rule.ts）。
+   * ② ⭐⭐ **采纳与否 —— 拿"已确认的最高前高"比**（判据见 record-rule.ts）。
    *
-   * ⚠️ 前高与战绩同一口径：**出分即算数**（不再要求确认过）——
-   *    拿一个不同口径的分当参照，就会出现"明明超越了却显示没超越"。
+   * — 出分和提交战果拆开后，前高只认 confirmed_at 非空的提交，和榜单同一口径。
    * ⚠️ **`≥` 就算采纳**：等于也换 —— 同分但这次明细/录音更能代表当下。
    */
   const score = row.score === null ? null : Number(row.score)
@@ -133,7 +124,23 @@ export async function confirmSubmission(
     .set({ confirmedAt: new Date() })
     .where(and(eq(submissions.id, submissionId), isNull(submissions.confirmedAt)))
   /** ⚠️ 只有**本次真的标记成功**才累加统计 —— 否则重复确认会把同一份成绩单算两次 */
-  const freshConfirm = Number((marked as unknown as { affectedRows?: number })?.affectedRows ?? 0) > 0
+  /** ⚠️ drizzle 的 MySQL update 返回 [ResultSetHeader, fields] 数组——不是带 affectedRows 的对象 */
+  const freshConfirm = Number((marked as unknown as [{ affectedRows?: number }])[0]?.affectedRows ?? 0) > 0
+
+  /**
+   * ④.5 ⭐⭐ **确认后才结算战果**（用户 2026-12-18 定：出分和提交战果拆开）。
+   *
+   * 必须放在写 `confirmed_at` **之后**：`settle` 的 `countedAsRecord()` 只看已确认的提交。
+   * 它算饼干快照 / 连战（日期仍用 `submissions.created_at` 的北京时间自然日）/ 奖励；
+   * `cookies_earned IS NULL` 守卫让重复确认不会重复结算。
+   * ⚠️ 还没结算过的已确认行也要走到这里（崩溃恢复）—— 不按 `freshConfirm` 跳过。
+   */
+  await settle(userId, submissionId)
+
+  /**
+   * ④.6 饼干发放入账（读上一步算好的 cookies_earned 快照，幂等）。
+   */
+  const granted = await claimCookies(userId, submissionId)
 
   /**
    * ⑤ **薄弱词汇累计**：`新的 = 老的 + 这份成绩单的`（合并，不是覆盖）。
@@ -150,7 +157,7 @@ export async function confirmSubmission(
 
   /**
    * ⑥ 参与记录的**派生列** —— 唯一写入方（services/participations.ts）。
-   * ⚠️ 必须在 ④ **之后**：确认会改掉"待确认指针"（`pending_submission_id` 是读时派生）。
+   * ⚠️ 必须在 ④ **之后**（`confirmed_at` 已写入）——参与聚合只统计已确认的提交。
    * ⚠️ 它**只写派生列**（见 upsertOne），所以碰不到下面那些"算不出来的状态"。
    */
   await syncParticipation(userId, row.articleId)
@@ -160,7 +167,7 @@ export async function confirmSubmission(
    *   · 被采纳 ⇒ **分数明细 / 录音换成这一份**（分数本身由 ⑥ 的聚合给出）
    *   · 没采纳 ⇒ 这三样**都不动**（只进不退）
    *   · **两条路都要**：薄弱词累计
-   *     （"待确认指针"是**读时派生**的 —— 这一步把它标成确认之后，它自然就不再是那条）
+   *   · `recordConfirmationStats` 随后会清空待确认指针并写 confirmed 状态。
    */
   await applyConfirmation({
     userId,
@@ -180,7 +187,19 @@ export async function confirmSubmission(
    *   · lastRank：确认那一刻的名次与人数（用来算「距上次参与名次变化」）；
    *   · 顺手把 `pendingSubmissionId` 清掉、`status` 转 confirmed（三态从此进「已参与」）。
    */
-  if (freshConfirm) await recordConfirmationStats(userId, row.articleId, parseWordScores(row.wordScores))
+  if (freshConfirm) {
+    await recordConfirmationStats(userId, row.articleId, parseWordScores(row.wordScores))
+    /**
+     * ⭐ `users.level` 由 participations.bestScore 推出来；最佳战绩直到这一刻才可能变，
+     *    所以在确认后刷新（失败不影响确认）。
+     */
+    try {
+      const { refreshUserLevel } = await import('./user-level')
+      await refreshUserLevel(userId)
+    } catch (err) {
+      console.warn('[confirm] 能力等级没更新（不影响确认）：' + (err as Error).message)
+    }
+  }
 
   // ⑧ 语音清理：只留参与记录指着的那一份（没被采纳的那份就在这里删）
   const audioPurged = await purgeSupersededAudio(userId, row.articleId)

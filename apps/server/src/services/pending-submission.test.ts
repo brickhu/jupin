@@ -28,7 +28,9 @@ describe('待确认战绩 · participation.pending_submission_id', () => {
     /** 两处读取都要把参与行的 pending 指针选出来 */
     expect(src.match(/pendingRef: participations\.pendingSubmissionId/g)?.length).toBe(2)
     /** 提交时写指针并切回 pending（已有行也一样） */
-    expect(src).toContain("onDuplicateKeyUpdate({ set: { pendingSubmissionId: submissionId, status: 'pending' } })")
+    expect(src).toMatch(/pendingSubmissionId: submissionId[\s\S]*status: 'pending'/)
+    /** 提交出分时 attempts 按 scored 提交数现算（+1），不改 best（等确认） */
+    expect(src).toContain('attempts: sql`(select count(*) from ${submissions}')
     /** 确认时清空指针 */
     expect(src).toContain('pendingSubmissionId: null,')
   })

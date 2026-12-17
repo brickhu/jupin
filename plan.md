@@ -27,6 +27,19 @@
 
 ## 在做
 
+- [ ] **B305** **出分与提交战果拆成两阶段：出分只出成绩单，确认才结算并替换最佳**
+  · 用户 2026-12-18 同意「两阶段」：提交 → 讯飞 → 有效才写 submission + pending 指针
+    + attempts+1；用户点确认（更新最佳 / 保留最佳 同一个接口）才清指针、算饼干、连战、
+    替换最佳（≥ 已确认前高）、写流水、返回 flash 数据。连战归属日仍用 `created_at`。
+  · `countedAsRecord()` 改回 `confirmed_at IS NOT NULL`（榜单 / 前高 / 饼干分位）；
+    `computeParticipation` 拆分：attempts/firstAt/lastAt 数所有 scored（含待确认），
+    best/worst/cookies 只算已确认；`settle` 从 finalizeScored 移到 confirm（先 mark confirmed
+    再 settle，再 claimCookies，再 syncParticipation）；sweep 只补已确认未结算。
+  · 顺手修 `freshConfirm` 的 affectedRows 读取（drizzle MySQL 返回数组，原来读
+    `.affectedRows` 恒 undefined → `recordConfirmationStats` 不跑、待确认指针不清）。
+  **做完的标志**：出分不改 best/榜单/饼干/连战；确认后最佳才可能变更、pending 清空、
+    cookies/streak 入账；临时用户端到端验证通过；typecheck / test / check:docs 绿；
+    commit 带 `plan B305`。
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。

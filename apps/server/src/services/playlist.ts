@@ -46,6 +46,7 @@ import {
 import { filterByTags } from './article-list'
 import { hasContent } from './content'
 import { getArenaStatsBatch } from './leaderboard'
+import { confirmedParticipation } from './participation-filter'
 import { loadArticleContent } from './content'
 import { audioRefOf } from './standard-audio'
 import { audiosOf, pickAudio } from './article-audio'
@@ -338,7 +339,7 @@ export async function recallCandidates(q: {
     const counts = await db
       .select({ articleId: participations.articleId, n: sql<number>`COUNT(*)` })
       .from(participations)
-      .where(and(inArray(participations.articleId, ids), lte(participations.firstAt, cutoffDate)))
+      .where(and(inArray(participations.articleId, ids), lte(participations.firstAt, cutoffDate), confirmedParticipation))
       .groupBy(participations.articleId)
     for (const r of counts) {
       const c = merged.get(r.articleId)

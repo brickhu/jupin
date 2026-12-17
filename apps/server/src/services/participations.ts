@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, isNull, max, min, or, sum } from 'drizzle-orm'
+import { and, asc, count, desc, eq, isNull, max, min, or, sql, sum } from 'drizzle-orm'
 
 import { db } from '../db'
 import { participationIdOf } from '@jushuo/shared'
@@ -25,8 +25,10 @@ import { articles, participations, submissions } from '../db/schema'
  *    「自增漏了一次就永远差一」这种只有对账才能发现的漂移 ——
  *    0034 删掉的 participant_count / conquered_count 正是那样坏掉的。
  *
- * ⚠️ 口径与 conquest 一致：**只算 status = scored 的挑战** ——
+ * ⚠️ 口径：**已确认的 `status='scored'` 挑战**才进最佳 / 榜单（`countedAsRecord()`）——
  *    「音频读不出来 / 引擎判无效」那几次不算参与。
+ *    ⚠️ 只有 `attempts` / `firstAt` / `lastAt` 例外：所有有效出分提交（含待确认）都计入
+ *    （用户 2026-12-18：提交出分即参与次数 +1，但最佳战绩等确认后才算）。
  * ⚠️ **对比标准**（bestSubmissionId）= 按榜单的三键全序
  *    （分数降序 → 首次达到该分的时刻升序 → id 升序）取第一条。
  *    所以「我拿什么去比」与「我在榜上排第几」共用同一个定义，不可能各说各话。
@@ -68,7 +70,7 @@ function scoredOf(userId: number, articleId: string) {
     eq(submissions.userId, userId),
     eq(submissions.articleId, articleId),
     eq(submissions.status, 'scored'),
-    /** ⭐⭐ **出分即算数**：判据在 `record-rule.ts`（**一处**，别抄） */
+    /** ⭐⭐ **确认才算数**：判据在 `record-rule.ts`（**一处**，别抄） */
     countedAsRecord(),
   )
 }
@@ -83,6 +85,15 @@ function scoredOf(userId: number, articleId: string) {
  * ⚠️ 但 **best / worst / first / last 仍只按 `scored` 算**（见 `scoredOf`）——
  *    `failed` 那次没有分数，混进去会让"最低分"变成 null。
  */
+/** 这一句上**所有已出分**的提交（含未确认的）—— 只给 attempts / firstAt / lastAt 用 */
+function allScoredOf(userId: number, articleId: string) {
+  return and(
+    eq(submissions.userId, userId),
+    eq(submissions.articleId, articleId),
+    eq(submissions.status, 'scored'),
+  )
+}
+
 function attemptedOf(userId: number, articleId: string) {
   return and(
     eq(submissions.userId, userId),
@@ -104,43 +115,52 @@ async function computeParticipation(
   database: Database,
 ): Promise<ParticipationRow | null> {
   /**
-   * ⚠️⚠️ **这一行只由"有分"的提交撑起来**（`scored`）—— 不改这个口径，原因很硬：
-   *
-   *    `participations.best_submission_id` 与 `reached_at` 是 **NOT NULL** ——
-   *    "我的最高分是哪一次"必须存在。而一个**只有 failed** 的句子根本没有最高分，
-   *    于是**写不出这一行**（真实事故：我一度把 attempts 改成 scored+failed，
-   *    结果聚合里 best/worst 变 null，守卫抛"聚合缺字段"，整行都写不进去）。
-   *
-   *    ⇒ 「检测跑到了但没出分」那一次**不计入这里**；它"算一次挑战"体现在
-   *      **列表**上（`/api/user/article-records` 连 failed 一起返回），
-   *      卡片上的次数直接数那个列表的行数 —— 两边同一个来源，不会打架。
+   * ⭐ attempts / firstAt / lastAt 数的是「这一句上所有有效出分的提交」——
+   *    包括**还没确认**的那一条（用户 2026-12-18：提交出分即参与次数 +1）。
+   *    它只是行动计数，不代表成绩已经上榜。
+   */
+  const [attemptsAgg] = await database
+    .select({
+      attempts: count(),
+      firstAt: min(submissions.createdAt),
+      lastAt: max(submissions.createdAt),
+    })
+    .from(submissions)
+    .where(allScoredOf(userId, articleId))
+
+  if (!attemptsAgg || Number(attemptsAgg.attempts ?? 0) === 0) return null
+
+  /**
+   * ⭐ best / worst / cookies 只统计**已确认**的提交（`countedAsRecord()`）。
+   *    还没确认过任何一条时返回 null —— participation 行由 `ensurePendingParticipation`
+   *    保持 pending（bestSubmissionId 为 null，榜单的 confirmedParticipation 会排除它）。
    */
   const [agg] = await database
     .select({
-      attempts: count(),
       best: max(submissions.score),
       worst: min(submissions.score),
-      firstAt: min(submissions.createdAt),
-      lastAt: max(submissions.createdAt),
       /**
-       * ⭐⭐ 三项**成长值累计**（用户 2026-09 要求）：这条参与下每次挑战各加一点，
-       *    这里汇总成一行 —— 口径与 attempts 完全一致（**只算 scored**）。
-       * ⚠️ 没出分的那次本来就没加成长值（成长值在 settle 时才写进 submissions），
-       *    把它算进来只会凭空多出 0 或旧值。
+       * ⭐⭐ 累计成长值：这条参与下已确认的每次挑战之和。
        */
       cookies: sum(submissions.cookiesEarned),
     })
     .from(submissions)
     .where(scoredOf(userId, articleId))
 
-  if (!agg || Number(agg.attempts ?? 0) === 0) return null
-
+  if (
+    !agg ||
+    agg.best === null ||
+    agg.best === undefined ||
+    agg.worst === null ||
+    agg.worst === undefined
+  ) {
+    return null
+  }
 
   /**
-   * ⭐ 对比标准 = 全序的第一条。
+   * ⭐ 对比标准 = 已确认提交按全序的第一条。
    * ⚠️ 三个键与 services/leaderboard.ts 的排序**逐字相同**：
-   *    分数降序 → reachedAt 升序 → userId 升序。所以「最高分挑战」天然就是
-   *    「同分时先达到的那条」，榜单的同分先后也就不用再单独解释一遍。
+   *    分数降序 → reachedAt 升序 → userId 升序。
    */
   const [best] = await database
     .select({ id: submissions.id, createdAt: submissions.createdAt })
@@ -149,57 +169,33 @@ async function computeParticipation(
     .orderBy(desc(submissions.score), asc(submissions.createdAt), asc(submissions.id))
     .limit(1)
 
-  /** ⚠️ 这里原来还会查一次"最近那次挑战的 schedule_date"（last_schedule_date 那一列）——
-   *  该列 2026-09 删除（没有任何读它的地方），这条查询也随之去掉。 */
+  if (!best || !attemptsAgg.firstAt || !attemptsAgg.lastAt) return null
 
-  if (
-    !best ||
-    agg.best === null ||
-    agg.best === undefined ||
-    agg.worst === null ||
-    agg.worst === undefined ||
-    !agg.firstAt ||
-    !agg.lastAt
-  ) {
-    // attempts > 0 时上面几个聚合必然非空 —— 真到这一步说明数据坏了。
-    // ⚠️ 宁可不写，也不要写半行（半行会让榜单显示一个错的分数）
-    throw new Error(
-      '参与记录算不出来（submissions 聚合缺字段）：user=' + userId + ' article=' + articleId,
-    )
-  }
+  /**
+   * ⭐ 取这一句的**快照来源**：词表 + 连读标注。
+   */
+  const [art] = await database
+    .select({ words: articles.words, links: articles.links })
+    .from(articles)
+    .where(eq(articles.id, articleId))
+    .limit(1)
 
-    /**
-     * ⭐ 取这一句的**快照来源**：词表 + 连读标注。
-     * ⚠️ 句子查不到（只有"没有任何用户数据"时才允许被删）时**不报错**，
-     *    这一次给 null；`upsertOne` 走的是 upsert，真查不到就记 null ——
-     *    记 null 比编一份快照诚实。
-     */
-    const [art] = await database
-      .select({ words: articles.words, links: articles.links })
-      .from(articles)
-      .where(eq(articles.id, articleId))
-      .limit(1)
-
-    /** ⚠️ 与 words 同源、同一次读取：连读标注快照 */
-    const words = art?.words ?? null
-    const links = art?.links ?? null
+  const words = art?.words ?? null
+  const links = art?.links ?? null
 
   return {
-      words,
-      links,
+    words,
+    links,
     userId,
     articleId,
     id: participationIdOf(userId, articleId),
-    attempts: Number(agg.attempts),
-    // ⚠️ SUM() 在 MySQL 上回来是 DECIMAL（字符串），且没有行时是 null ⇒ 一律 Number + 兜底 0
+    attempts: Number(attemptsAgg.attempts),
     cookies: Number(agg.cookies ?? 0),
-    // ⚠️ DECIMAL 读回来是字符串，原样带过去（drizzle 的 decimal 列就要字符串）
     bestScore: String(agg.best),
     worstScore: String(agg.worst),
-    firstAt: agg.firstAt,
-    lastAt: agg.lastAt,
+    firstAt: attemptsAgg.firstAt,
+    lastAt: attemptsAgg.lastAt,
     bestSubmissionId: best.id,
-    // ⚠️ 不变量：reachedAt = 对比标准那一条的 created_at
     reachedAt: best.createdAt,
   }
 }
@@ -623,7 +619,7 @@ export async function ensurePendingParticipation(
       id: participationIdOf(userId, articleId),
       userId,
       articleId,
-      attempts: 0,
+      attempts: 1,
       bestScore: '0.00000',
       worstScore: '0.00000',
       cookies: 0,
@@ -636,10 +632,18 @@ export async function ensurePendingParticipation(
       pendingSubmissionId: submissionId,
     })
     /**
-     * ⚠️ `status` 必须一起切回 `pending`：之前只写指针、状态留着上次确认的
-     *    `confirmed`，参与行的状态就和指针互相打架（读状态判断待确认会漏）。
+     * ⚠️ `status` 必须一起切回 `pending`；attempts 用**现算的已出分提交数**，
+     *    不做 `attempts + 1` —— 同一提交幂等重发 / 并发时不能把次数重复加。
+     *    提交即算一次参与（用户 2026-12-18），不需要等确认。
      */
-    .onDuplicateKeyUpdate({ set: { pendingSubmissionId: submissionId, status: 'pending' } })
+    .onDuplicateKeyUpdate({
+      set: {
+        pendingSubmissionId: submissionId,
+        status: 'pending',
+        attempts: sql`(select count(*) from ${submissions} where ${submissions.userId} = ${userId} and ${submissions.articleId} = ${articleId} and ${submissions.status} = 'scored')`,
+        lastAt: now,
+      },
+    })
 }
 
 /**

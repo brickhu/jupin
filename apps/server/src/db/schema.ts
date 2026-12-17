@@ -982,11 +982,10 @@ export const participations = mysqlTable('participations', {
   lastRank: int('last_rank'),
   lastRankCount: int('last_rank_count'),
   /**
-   * ⭐⭐ **参与状态**（用户 2026-12-03 定）：
-   *    · `pending`   —— 已出分、**用户还没手工确认**（成绩已经算数，只差饼干与标注）；
-   *    · `confirmed` —— 用户已确认（发过饼干）。
-   *    ⚠️ 行在**第一次出分**时创建 —— 出分即算数（判据见 services/record-rule.ts），
-   *       确认只把状态改成 confirmed 并发饼干。
+   * ⭐⭐ **参与状态**（用户 2026-12-03 定；2026-12-18 两阶段拆分）：
+   *    · `pending`   —— 已出分、**还没确认**（不算战绩、不上榜、没有饼干）；
+   *    · `confirmed` —— 用户已确认（结算最佳战绩 / 发饼干 / 连战）。
+   *    ⚠️ 行在**第一次提交出分**时创建；确认时由 services/confirm.ts 切到 confirmed。
    */
   status: varchar('status', { length: 16 }).notNull().default('confirmed'),
   /**

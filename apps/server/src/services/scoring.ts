@@ -22,7 +22,6 @@ import { getStorage } from '../storage'
 import { trackInvalid } from './submission'
 import { MAX_INVALID_PER_DAY } from '@jushuo/shared'
 import { releaseChallengeEnergy } from './energy'
-import { settle } from './settle'
 import { loadArticleRefText } from './content'
 import { getMyBest } from './leaderboard'
 import { syncParticipation } from './participations'
@@ -367,12 +366,14 @@ if (!breakdown) {
 }
 
 /**
- * ⭐⭐ **把已经算好的分数落成"成绩"** —— 参与记录 / 存档 / 结算都在这里。
+ * ⭐⭐ **成绩单收尾 —— 只写这次提交自己的资料，不做战果结算**。
+ *
+ * 用户 2026-12-18 定：**出分和提交战果拆开**。这里只做存档 / 阅读记录 /
+ * 无效计数清零这些「这次提交自己的事」；best / 榜单 / 饼干 / 连战 / 参与聚合
+ * 全部等用户确认后由 `confirmSubmission` 结算。
  *
  * ⚠️ 它假设**行已经存在且已经是 `scored`**（同步链路在建行时就写好了分数，
  *    异步链路是 `runScoring` 先 UPDATE 再调它）。
- * ⚠️ 顺序不能动：`settle` 必须在分数落库之后（它要拿这个分跟历史比），
- *    `syncParticipation` 必须是派生索引的最后一步。
  */
 export async function finalizeScored(input: {
   userId: number
@@ -389,37 +390,12 @@ export async function finalizeScored(input: {
    * ⚠️ 这一行**必须在翻 scored 之后**：它就是"用户等到分数"的那一刻。
    */
   /**
-   * ⭐⭐ **参与记录跟着结算一起更新**（唯一写入方见 services/participations.ts）。
+   * ⭐⭐ **阅读记录（推荐输入）**：这一句"读过了 + 得了多少分" ⇒ 艾宾浩斯的复习间隔；
+   *    **不在提交链路之外单独记**。它只是推荐输入，不是战果。
+   *    （`users.level` 按 participation.bestScore 算，必须等确认后由 confirm 刷新。）
    *
-   * ⚠️ 位置：分数已经落库**之后**。它是派生索引 —— 这一步失败不该让一条已经成立的
-   *    成绩变成 failed（所以整块 try 住、只 warn），对账/重建能把它补回来。
-   * ⚠️ 传的是 (userId, articleId)：参与的单位是**句子**（一句 = 一个竞技场），
-   *    不是"这次提交"—— 一次挑战只更新那一行参与。
+   * ⚠️ 失败不影响成绩：它只是推荐输入，不是成绩本身。
    */
-  try {
-    await syncParticipation(userId, articleId)
-  } catch (err) {
-    console.warn(
-      '[scoring] 参与记录没跟上（可重建）id=' + submissionId + '：' + (err as Error).message,
-    )
-  }
-
-  /**
-   * ⭐⭐ **两个推荐维度的数据跟着结算一起更新**（用户 2026-12-05 定）。
-   *
-   *   ① `users.level`：由"各难度上的平均分"推出来的能力档（A1–C2），
-   *      播放列表的"难度匹配"读它；
-   *   ② `article_views`：这一句"读过了 + 得了多少分" ⇒ 艾宾浩斯的复习间隔；
-   *      **不在提交链路之外单独记**，否则"读过"和"刷到"会分成两套口径。
-   *
-   * ⚠️ 两件都**失败不影响结算**：它们只是推荐输入，不是成绩本身。
-   */
-  try {
-    const { refreshUserLevel } = await import('./user-level')
-    await refreshUserLevel(userId)
-  } catch (err) {
-    console.warn('[scoring] 能力等级没更新（不影响成绩）：' + (err as Error).message)
-  }
   try {
     /** ⚠️ 成绩从**刚落的这一行**读（`finalizeScored` 拿不到分数本身） */
     const [row] = await db
@@ -471,36 +447,7 @@ export async function finalizeScored(input: {
   //    这里只剩「这次是有效提交，把无效计数清零」。
   await db.update(users).set({ invalidCount: 0 }).where(eq(users.id, userId))
 
-  // ---- ⭐ Streak：今天读了一句 ----
-  //
-  // ⚠️ 位置很关键：**必须在「真实打分成功」之后**。
-  //    放到受理那一步会让「音频读不出来 / 引擎拒绝」也算作今天读过 ——
-  //    streak 一旦能靠失败拿到，它就不再代表任何东西。
-  //
-  // ⚠️⚠️ 而「是哪一天」用的是 **submissions.created_at（受理那一刻）**，
-  //    不是打分完成的时刻，也**不是** challenge_date：
-  //
-  //      · challenge_date 是「首页那张列表上的哪一格」，用户可以对**往日**的挑战
-  //        点「再次挑战」，那时它是个过去的日期 —— 拿它记 streak，
-  //        等于允许用户回到过去补签，或者反过来把今天的读记成上周的。
-  //        **streak 与首页的日期列表无关。**
-  //
-  //      · 也不能用「此刻」（today()）：受理和打分完成之间隔着 10–20 秒，
-  //        跨零点时会把一次 23:59 的提交记到第二天；
-  //        更糟的是打分被接管重跑时，可能已经过去好几个小时、甚至跨天。
-  //        用户「实际提交的时间」是受理那一刻，它不随时间流逝而改变。
-  // ⭐⭐ 打分成功之后的**唯一结算入口**：streak + 三个成长指标 + 奖励规则，
-//    全在 services/settle.ts 里（轮询 / 重放 / 接管都不结算）。
-//    ⚠️ 位置必须在「分数已经落库」之后 —— 成长值要拿这个分去跟历史比。
-const settled = await settle(userId, submissionId)
-if (settled) {
-  console.log(
-    '[scoring] 结算 id=' + submissionId +
-      ' streak=' + settled.streakDays +
-      ' cookies=' + settled.cookies.earned +
-      ' rewards=' + settled.rewards.length,
-  )
-}
+
 
 }
 
