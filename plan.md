@@ -237,19 +237,6 @@
 
 ### B. 工程
 
-- [ ] **B265** **confirm 反馈改为按三维分 6 类（新 6 条人声 + 顶部点评替换）**（2026-12-17 用户定）
-  · 用户：声音太闷 + 6 类规则：全 ≥90 → excellence「💯 太惊艳了！」；地道最高 → impressive accent!
-    「👍 口音很地道！」；流利最高 → very fluent!「👍 很流利！」；精准最高 → very accurate!「👍 很精准！」；
-    全 <60 → not bad!「👏 还不错！」；全 <40 → keep it up!「💪 继续加油！」。用户更正：Authentic accent → impressive accent。
-  · `lib/voice-feedback.ts`：`voiceFeedbackOf(parts)` → `{ key, emoji, text }`；优先级 全≥90 → 全<40 → 全<60 →
-    最高维（同分按 地道→精准→流利）；缺维不做「全部」判断。confirm 顶部那行「👍 第N次挑战」有分时换成
-    这个 emoji + 文案，缺分才回退旧文案。人声用 Shihan / drama-3 的 6 条英文短句
-    （`tools/generate-feedback-audio.mjs` + manifest 同步）；play.ts 的 CUE_SRCS / CUE_VOLUME 换新 key、旧 9 条音频删掉。
-  · 「待确认战绩」胶囊 → `openPending` 也带 `voiceFeedbackKey`（不再只在 applyResult 新出分才带）；
-    `queueVoiceFeedback` 原有的同提交 marker 去重保留（同一页面会话只播一次）。
-  · 做完的标志：6 类优先级 / 边界 / 缺分单测；WXML 文案切换 + controller 两入口都有 key；
-    旧 9 条音频删掉；typecheck / test / build 绿。
-
 - [ ] **B218** ~~评分引擎切腾讯新版 SOE~~（2026-12-16 用户改回讯飞；由 **B226** 取代，不实施）
   · `apps/server/src/engines/` 下新增 `tencent.ts`：WSS `wss://soe.cloud.tencent.com/soe/api/<appid>`，沿用已实测签名参数；
     `server_engine_type=16k_en`、`eval_mode=1`、`rec_mode=1`；握手 code=0 后发 16k PCM → `{"type":"end"}` → 等 `final=1`。
@@ -2488,6 +2475,19 @@
     到点前 `pointer-events-none`，`checkFooterReady` 的计时器 + `onConfirm` 双挡。
   · 做完的标志：确认页按顺序只播一次；词数不同时基准跟着变；无词分 / 重进 confirm 不出负延迟；
     离开 confirm 清掉 footer 计时器；相关守门测试 + `pnpm check`。
+
+- [x] **B265** **confirm 反馈改为按三维分 6 类（新 6 条人声 + 顶部点评替换）**（2026-12-17 用户定）
+  · 用户：声音太闷 + 6 类规则：全 ≥90 → excellence「💯 太惊艳了！」；地道最高 → impressive accent!
+    「👍 口音很地道！」；流利最高 → very fluent!「👍 很流利！」；精准最高 → very accurate!「👍 很精准！」；
+    全 <60 → not bad!「👏 还不错！」；全 <40 → keep it up!「💪 继续加油！」。用户更正：Authentic accent → impressive accent。
+  · `lib/voice-feedback.ts`：`voiceFeedbackOf(parts)` → `{ key, emoji, text }`；优先级 全≥90 → 全<40 → 全<60 →
+    最高维（同分按 地道→精准→流利）；缺维不做「全部」判断。confirm 顶部那行「👍 第N次挑战」有分时换成
+    这个 emoji + 文案，缺分才回退旧文案。人声用 Shihan / drama-3 的 6 条英文短句
+    （`tools/generate-feedback-audio.mjs` + manifest 同步）；play.ts 的 CUE_SRCS / CUE_VOLUME 换新 key、旧 9 条音频删掉。
+  · 「待确认战绩」胶囊 → `openPending` 也带 `voiceFeedbackKey`（不再只在 applyResult 新出分才带）；
+    `queueVoiceFeedback` 原有的同提交 marker 去重保留（同一页面会话只播一次）。
+  · 做完的标志：6 类优先级 / 边界 / 缺分单测；WXML 文案切换 + controller 两入口都有 key；
+    旧 9 条音频删掉；typecheck / test / build 绿。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
