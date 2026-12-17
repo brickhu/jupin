@@ -87,6 +87,7 @@ export async function loadArticleContent(articleId: string): Promise<ArticleCont
     .select({
       id: articles.id,
       text: articles.text,
+      author: articles.author,
       translation: articles.translation,
       words: articles.words,
       links: articles.links,
@@ -107,6 +108,7 @@ export async function loadArticleContent(articleId: string): Promise<ArticleCont
   return {
     id: row.id,
     text: row.text,
+    author: row.author ?? null,
     translation: row.translation ?? '',
     words: row.words ?? [],
     ...(row.links ? { links: row.links } : {}),

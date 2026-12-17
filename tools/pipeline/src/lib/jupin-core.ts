@@ -5,7 +5,7 @@
  * 真正的取值与生成在 `tools/pipeline/src/jupin-cli.ts`。
  */
 
-import { articleIdOf, plainWordsOf, stripAttribution } from '@jushuo/shared'
+import { articleIdOf, plainWordsOf, splitAttribution } from '@jushuo/shared'
 import type { ArticleLevel, StudyTip } from '@jushuo/shared'
 
 import type { ArticleCandidate } from './article-meta'
@@ -36,18 +36,20 @@ export interface JupinDraft {
 
 /**
  * gradeArticles 的输出 → 候选表：
- *   · 纠错后顺手去掉句尾署名（管理台同一条规则）；
+ *   · 句尾署名拆进独立的 `author`（不留在正文里，管理台同一条规则）；
  *   · 词表 / 连读**按最终正文重算** —— 正文一旦被改，旧词表就与下标脱节；
  *   · 重新算 id（id = sha256(text) 前 16 位，正文一变就是另一条）。
  */
 export function prepareCandidates(list: ArticleCandidate[], pendingIds: Set<string> = new Set()): DraftCandidate[] {
   return list.map((c, i) => {
-    const text = stripAttribution(c.text).trim() || c.text.trim()
+    const split = splitAttribution(c.text)
+    const text = split.text.trim() || c.text.trim()
     const info = buildWordInfo({ text, meanings: c.meanings })
     const id = articleIdOf(text)
     return {
       ...c,
       text,
+      author: c.author ?? split.author ?? null,
       words: info.words,
       links: info.links,
       index: i + 1,
@@ -101,11 +103,11 @@ export function cellText(v: unknown): string {
     .trim()
 }
 
-/** 给用户确认的表格（# / 纠错后正文 / 译文 / 难度 / 标签 / 备注） */
+/** 给用户确认的表格（# / 纠错后正文 / 作者 / 译文 / 难度 / 标签 / 备注） */
 export function candidateTable(candidates: DraftCandidate[]): string {
   const lines = [
-    '| # | 英文（纠错后） | 译文 | 难度 | 标签 | 备注 |',
-    '|---|---|---|---|---|---|',
+    '| # | 英文（纠错后） | 作者 | 译文 | 难度 | 标签 | 备注 |',
+    '|---|---|---|---|---|---|---|',
   ]
   for (const c of candidates) {
     const notes: string[] = []
@@ -118,6 +120,7 @@ export function candidateTable(candidates: DraftCandidate[]): string {
         [
           c.index,
           cellText(c.text),
+          cellText(c.author) || '—',
           cellText(c.translation) || '—',
           c.difficulty ?? '—',
           c.tags.length ? c.tags.join(' / ') : '—',

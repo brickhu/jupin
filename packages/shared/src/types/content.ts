@@ -150,6 +150,11 @@ export interface ArticleContent {
    */
   id: string  /** 句子原文 —— 评分的参考文本 */
   text: string
+  /**
+   * ⭐ **这句话是谁说的**（`articles.author`）—— 可空，可留空
+   *    （不知道 / 没有署名 = null）；按原文署名拆出，不拼回正文。
+   */
+  author?: string | null
   translation: string
   /**
    * ⭐ **词表**（朗读页逐词显示与点按的全部数据）—— 见 ArticleWordItem。
@@ -199,7 +204,7 @@ export interface ArticleContent {
    */
   challenge?: string
   /**
-   * ⭐ **这句该怎么念** —— 一句给 TTS 的自然语言指令（≤100 字符）。
+   * ⭐ **这句该怎么念** —— 给 TTS 的自然语言指令（≤200 字符；新句由标签风格+强调词拼装）。
    *
    * ⚠️ 它描述的是**念法**，不是文案：只喂 TTS，不展示给用户，也不进公开接口
    *    （规则与黑名单见 shared/instruction.ts）。

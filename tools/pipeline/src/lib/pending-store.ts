@@ -17,7 +17,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
 
-import { ARTICLE_ID_LENGTH } from '@jushuo/shared'
+import { ARTICLE_ID_LENGTH, normalizeAuthor } from '@jushuo/shared'
 import type { ArticleLevel, ArticleWordItem, StudyTip } from '@jushuo/shared'
 
 import { ROOT } from '../../../env.mjs'
@@ -58,6 +58,8 @@ export interface PendingRecord {
   version: 1
   id: string
   text: string
+  /** ⭐ 这句话是谁说的（句尾署名拆出来的；可空） */
+  author: string | null
   translation: string
   lang: string
   difficulty: ArticleLevel | null
@@ -134,7 +136,9 @@ export function createPendingStore(baseDir: string = DEFAULT_PENDING_DIR) {
       if (!isPendingId(id)) return null
       try {
         const raw = JSON.parse(await readFile(recordPathOf(id), 'utf8')) as unknown
-        return looksLikeRecord(raw, id) ? raw : null
+        if (!looksLikeRecord(raw, id)) return null
+        /** 老记录的 author 可能缺省 —— 统一补成 null（没有署名），不让 undefined 漏进接口 */
+        return { ...raw, author: normalizeAuthor(raw.author) }
       } catch {
         return null
       }

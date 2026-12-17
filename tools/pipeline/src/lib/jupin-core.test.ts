@@ -60,8 +60,9 @@ describe('候选表', () => {
         ...over,
       }) as DraftCandidate
     const s = candidateTable([row({}), row({ index: 2, rejected: true, rejectReason: '没有共鸣点' })])
-    expect(s).toContain('| 1 | Stay hungry. | 保持求知 | B1 | 成长 | — |')
-    expect(s).toContain('| 2 | Stay hungry. | 保持求知 | B1 | 成长 | 不收：没有共鸣点 |')
+    expect(s).toContain('| 1 | Stay hungry. | — | 保持求知 | B1 | 成长 | — |')
+    expect(s).toContain('| 2 | Stay hungry. | — | 保持求知 | B1 | 成长 | 不收：没有共鸣点 |')
+    expect(candidateTable([row({ author: 'Rumi' })])).toContain('| 1 | Stay hungry. | Rumi | 保持求知 | B1 | 成长 | — |')
   })
 })
 
@@ -90,6 +91,7 @@ describe('prepareCandidates —— gradeArticles 之后的最后一道归一', (
     expect(out!.id).toBe(articleIdOf(text))
     expect(out!.text).toBe(text)
     expect(out!.id).not.toBe(articleIdOf(raw))
+    expect(out!.author).toBe('Anonymous')
     expect(out!.words).toHaveLength(plainWordsOf(text).length)
     expect(out!.links).toHaveLength(plainWordsOf(text).length - 1)
     expect(out!.emphasis).toEqual([])

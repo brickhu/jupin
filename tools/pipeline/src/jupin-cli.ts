@@ -280,6 +280,7 @@ async function main(): Promise<void> {
         version: 1,
         id,
         text,
+        author: c.author ?? null,
         translation: c.translation,
         lang: DEFAULT_LANG,
         difficulty: c.difficulty,

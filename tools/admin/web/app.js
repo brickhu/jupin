@@ -106,7 +106,7 @@ const state = {
   /** 详情页里「改了但还没提交」的字段（也会写进 localStorage 草稿） */
   pending: {},
   /** ⭐ 念法指令的长度上限（服务端下发，前端不硬编码） */
-  instructionMax: 100,
+  instructionMax: 200,
   editorMode: "create",
   playingId: null,
   busy: false,
@@ -458,6 +458,7 @@ function renderList() {
     tr.appendChild(coverTd)
 
     tr.appendChild(cell(row.text || row.id.slice(0, 12) + "…", "en"))
+    tr.appendChild(cell(row.author || "—", "c-author"))
     tr.appendChild(cell(row.translation || "—", "zh"))
     // ⭐ 一个档位 + 它的加权分（三个判据分只在详情 / 候选里展开）
     tr.appendChild(cell(levelLabel(row.difficulty), "c-diff nowrap"))
@@ -686,6 +687,7 @@ function fillDetail(d) {
  */
 function renderDetailValues(d) {
   $("#dt-translation").textContent = pick("translation", d.translation) || "（还没有译文）"
+  $("#dt-author").textContent = pick("author", d.author) || "—"
 
   const live = pick("isActive", d.isActive === true || d.isActive === 1)
   const st = $("#dt-status")
@@ -870,6 +872,16 @@ function openInlineEditor(field) {
     return
   }
 
+  if (field === "author") {
+    startInlineEdit(
+      $("#dt-author"),
+      textInput(pick("author", d.author) || "", { placeholder: "留空 = 没有署名" }),
+      function (el) { return el.value.trim() || null },
+      function (v) { setPending("author", v) },
+    )
+    return
+  }
+
   if (field === "tags") {
     startInlineEdit(
       $("#dt-tags"),
@@ -929,12 +941,12 @@ function openInlineEditor(field) {
 
   if (field === "instruction") {
     /**
-     * ⭐ 念法 = 一句自然语言指令（≤100 字符）。
+     * ⭐ 念法 = 一句自然语言指令（上限由服务端下发；新句由标签风格 + 强调词机器拼装）。
      *    ⚠️ 长度上限来自服务端（d.instructionMax），前端不硬编码。
      *    ⚠️ 改完**不会自动换声音**：要点右边的 🔊 重新生成（省得改着玩也花钱）。
      *    ⚠️ 留空 = 中性朗读，不是错误。
      */
-    const max = Number(d.instructionMax) || 100
+    const max = Number(d.instructionMax) || 200
     const inp = textInput(pick("instruction", d.instruction) || "", {
       placeholder: "如：Calm and warm, slight pause after 'days,', stress 'count'.",
       maxLength: max,
@@ -1031,6 +1043,7 @@ async function updateArticle() {
   const has = function (k) { return Object.prototype.hasOwnProperty.call(p, k) }
   const body = {}
   if (has("translation")) body.translation = p.translation
+  if (has("author")) body.author = p.author
   if (has("difficulty")) body.difficulty = p.difficulty
   if (has("challenge")) body.challenge = p.challenge
   if (has("tips")) body.tips = p.tips
@@ -1589,15 +1602,15 @@ function candidateRow(it) {
   const tags = tagPickers(it.tags || [])
   row.appendChild(mk("标签", tags))
   /**
-   * ⭐ 念法：一句自然语言指令（≤100 字符），英音/美音两个版本共用。
+   * ⭐ 念法：新句由标签风格 + LLM 强调词机器拼装（上限由服务端下发），英音/美音共用。
    *    ⚠️ 长度上限来自服务端（`/api/split` 的 instructionMax）。
    */
   const ins = document.createElement("input")
   ins.type = "text"
   ins.className = "cand-instruction"
-  ins.maxLength = Number(state.instructionMax) || 100
+  ins.maxLength = Number(state.instructionMax) || 200
   ins.value = it.instruction || ""
-  ins.placeholder = "念法指令（≤100 字符）：Calm and warm, slight pause after 'days,'…"
+  ins.placeholder = "念法指令（机器拼装，可微调）：Calm and warm, slight pause after 'days,'…"
   row.appendChild(mk("念法", ins))
   li.appendChild(row)
 

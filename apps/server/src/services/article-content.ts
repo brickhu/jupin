@@ -3,6 +3,7 @@ import {
   normalizeInstruction,
   normalizeLang,
   normalizeLevel,
+  normalizeAuthor,
   normalizeTags,
   normalizeTips,
   type ArticleContent,
@@ -32,6 +33,8 @@ import { eq } from 'drizzle-orm'
 
 export interface ArticleContentColumns {
   text: string
+  /** ⭐ 这句话是谁说的；null = 没有署名 */
+  author: string | null
   translation: string
   /** ⭐ 语言（ISO 639-1；只在新行上生效，已有行不可改） */
   lang: LangTag
@@ -50,6 +53,7 @@ export interface ArticleContentColumns {
 /** 把内容形状（或表单字段）**规范化**成各列的值 —— 纯函数，好测 */
 export function contentColumnsOf(c: {
   text: string
+  author?: unknown
   translation?: string
   lang?: unknown
   words?: unknown
@@ -62,6 +66,7 @@ export function contentColumnsOf(c: {
 }): ArticleContentColumns {
   return {
     text: c.text.trim(),
+    author: normalizeAuthor(c.author),
     translation: (c.translation ?? '').trim(),
     lang: normalizeLang(c.lang) ?? DEFAULT_LANG,
     words: (Array.isArray(c.words) ? c.words : []) as ArticleWordItem[],
@@ -80,6 +85,7 @@ export function contentColumnsOf(c: {
 export function columnsFromArticleContent(c: ArticleContent): ArticleContentColumns {
   return contentColumnsOf({
     text: c.text,
+    author: c.author ?? null,
     translation: c.translation,
     lang: c.lang,
     words: c.words,

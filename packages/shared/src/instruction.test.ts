@@ -45,7 +45,7 @@ describe('表达指令（instruction）', () => {
   it('instructionsProblem 说清为什么不行（给管理台看）', () => {
     expect(instructionProblem('Calm and clear.')).toBeNull()
     expect(instructionProblem('')).toMatch(/为空/)
-    expect(instructionProblem('x'.repeat(200))).toMatch(/太长/)
+    expect(instructionProblem('x'.repeat(INSTRUCTION_MAX + 1))).toMatch(/太长/)
     expect(instructionProblem('with an American accent')).toMatch(/口音/)
   })
 })

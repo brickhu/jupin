@@ -1795,6 +1795,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     const lockedCard: ArticleCard = {
       articleId: id,
       text: detail.text,
+      author: detail.author ?? null,
       translation: detail.translation,
       lang: detail.lang ?? 'en',
       difficulty: detail.difficulty,

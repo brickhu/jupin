@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { assertRealTiming, parseSseEvent } from './qwen-tts'
+import { assertRealTiming, fingerprintOf, parseSseEvent } from './qwen-tts'
 
 /**
  * 夹具抄的是**真实返回**（2026-12-11 dump，HTTP SSE）：
@@ -76,5 +76,15 @@ describe('assertRealTiming', () => {
   it('3 个词以内不判（短句本来就可能接近等长）', () => {
     const three = [0, 400, 800].map((t) => ({ text: 'w', start: t / 1000, end: (t + 400) / 1000 }))
     expect(() => assertRealTiming(three)).not.toThrow()
+  })
+})
+
+describe('fingerprintOf · rate', () => {
+  it('默认 rate=1 的旧指纹不变；非默认 rate 进入指纹，旧缓存不会误命中', () => {
+    const old = fingerprintOf('Same sentence.', 'Donna_v3.1', 'Calm.', 'qwen-audio-3.1-tts-flash')
+    expect(fingerprintOf('Same sentence.', 'Donna_v3.1', 'Calm.', 'qwen-audio-3.1-tts-flash', 1)).toBe(old)
+    const faster = fingerprintOf('Same sentence.', 'Donna_v3.1', 'Calm.', 'qwen-audio-3.1-tts-flash', 1.35)
+    expect(faster).not.toBe(old)
+    expect(faster).toContain(':rate=1.35:')
   })
 })

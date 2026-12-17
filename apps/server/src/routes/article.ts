@@ -145,6 +145,7 @@ const articleDetailRoute = createRoute({
   const detail: ArticleDetail = {
     id: content.id,
     text: content.text,
+    author: content.author ?? null,
     translation: content.translation,
     words: Array.isArray(content.words) ? content.words : [],
     // ⭐ 词间连读标注：与 words 一一对应（老正文没有 ⇒ 空数组，客户端按"都没标"渲染）

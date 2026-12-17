@@ -128,6 +128,7 @@ adminRoutes.openapi(adminListRoute, async (c) => {
     .select({
       id: articles.id,
       text: articles.text,
+      author: articles.author,
       translation: articles.translation,
       lang: articles.lang,
       difficulty: articles.difficulty,
@@ -297,6 +298,7 @@ adminRoutes.openapi(adminWriteRoute, async (c) => {
   const pick = <T>(k: string, fallback: T): T => (has(k) ? (body[k] as T) : fallback)
   const cols = contentColumnsOf({
     text,
+    author: pick('author', existing?.author ?? null),
     translation: pick('translation', existing?.translation ?? ''),
     lang: pick('lang', existing?.lang ?? DEFAULT_LANG),
     difficulty: pick('difficulty', existing?.difficulty ?? null),

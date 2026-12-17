@@ -460,6 +460,7 @@ export async function buildPlaylist(q: PlaylistQuery): Promise<PlaylistResult> {
     items.push({
       articleId: c.articleId,
       text: content?.text ?? c.text,
+      author: content?.author ?? null,
       translation: content?.translation ?? '',
       difficulty: normalizeLevel(content?.difficulty) ?? c.difficulty,
       lang: (c.lang ?? 'en') as ArticleCard['lang'],

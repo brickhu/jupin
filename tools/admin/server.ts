@@ -47,7 +47,7 @@ import { parseRange } from '../../apps/server/src/lib/http-range'
  *    类型仍按包名走 tsconfig 的 `paths`（见下面其它 import），两条路都通。
  */
 import { articleIdOf } from '../../packages/shared/src/article-id'
-import { stripAttribution } from '../../packages/shared/src/paragraphs'
+import { normalizeAuthor } from '../../packages/shared/src/paragraphs'
 import { produceStandardAudio } from '../pipeline/src/lib/audio-assets'
 import { timingItemsOf } from '../pipeline/src/lib/word-timing'
 import { gradeArticles } from '../pipeline/src/lib/article-meta'
@@ -62,7 +62,7 @@ import { DEFAULT_LANG, normalizeLang, profileOf } from '../../packages/shared/sr
 import { VOICES, voiceOf } from '../../packages/shared/src/voices'
 import { TAG_VOCABULARY, filterKnownTags, normalizeTags, unknownTagsOf } from '../../packages/shared/src/tags'
 import { normalizeTips } from '../../packages/shared/src/types/content'
-import { EMPATHY_INSTRUCTION, INSTRUCTION_MAX, instructionProblem, normalizeInstruction } from '../../packages/shared/src/instruction'
+import { INSTRUCTION_MAX, instructionProblem, normalizeInstruction } from '../../packages/shared/src/instruction'
 import { addDays, isValidDay, today } from '../../packages/shared/src/day'
 
 const HERE = fileURLToPath(new URL('.', import.meta.url))
@@ -752,6 +752,7 @@ async function contentOf(mode: Mode, id: string): Promise<Record<string, unknown
   return {
     id: row.id,
     text: row.text,
+    author: row.author ?? null,
     translation: row.translation ?? '',
     words: row.words ?? [],
     ...(row.links ? { links: row.links } : {}),
@@ -795,6 +796,7 @@ async function listArticles(mode: Mode, q: string, limit: number) {
       /** ⭐ 这一句的音频条目（一个音色一条） */
       audios: Array.isArray(r.audios) ? r.audios : [],
       text: typeof r.text === 'string' ? r.text : null,
+      author: typeof r.author === 'string' ? r.author : null,
       translation: typeof r.translation === 'string' ? r.translation : null,
       /**
        * ⚠️ 标签用服务端给的那一列（`articles.tags`，由正文物化）。
@@ -926,6 +928,8 @@ async function upsertArticle(
   input: {
     id: string
     text: string
+    /** ⭐ 这句话是谁说的；不传 = 保持库里现状；null = 没有署名 */
+    author?: string | null
     translation: string
     /** ⭐ 语言（只在新建时生效；服务端拒绝改已存在行的 lang） */
     lang?: string
@@ -948,6 +952,7 @@ async function upsertArticle(
 
   const res = await adminApi(mode, 'PUT', '/api/admin/articles/' + input.id, {
     text: input.text,
+    ...(input.author !== undefined ? { author: input.author } : {}),
     translation: input.translation,
     ...(input.lang ? { lang: input.lang } : {}),
     difficulty: input.difficulty,
@@ -993,6 +998,8 @@ interface SplitItem extends ArticleCandidate {
 interface IngestResult {
   id: string
   text: string
+  /** ⭐ 这句话是谁说的（句尾署名拆出来的） */
+  author: string | null
   translation: string
   /** 难度标签（A1..C2）；未定时 null（界面据此标红） */
   difficulty: ArticleLevel | null
@@ -1023,7 +1030,8 @@ async function runSplit(job: Job, text: string): Promise<void> {
    *    放在这里而不是 prompt 里：署名形式很固定，代码比模型稳；而且它在算 articleId 之前，
    *    所以落库的正文与 id 一致。
    */
-  const list = (await gradeArticles(text)).map((c) => ({ ...c, text: stripAttribution(c.text) }))
+  /** gradeArticles 已经按 splitAttribution 把句尾署名拆成 `author`（与 jupin skill 同一入口） */
+  const list = await gradeArticles(text)
   const items: SplitItem[] = []
   const seen = new Set<string>()
   /**
@@ -1057,6 +1065,7 @@ async function runSplit(job: Job, text: string): Promise<void> {
       job.log.push('    ❌ 不符合标准：' + (it.rejectReason || '没有共鸣点'))
     } else {
       job.log.push('    标签：' + it.tags.join(' / ') + '    宣言：' + it.challenge)
+      if (it.emphasis?.length) job.log.push('    强调词：' + it.emphasis.join(' / '))
       for (const tip of it.tips) job.log.push('    [' + tip.kind + '] ' + tip.text)
     }
   }
@@ -1114,13 +1123,17 @@ function generateCover(mode: Mode, id: string): Promise<{ ok: boolean; error?: s
 }
 
 async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<void> {
+  /**
+   * ⭐ 新生成句的 instruction 由 gradeArticles 用「标签风格 + LLM 强调词」拼好，
+   *    这里**不再**用旧的统一 EMPATHY_INSTRUCTION 覆盖；旧句不走这段。
+   */
   const items = incoming
-    .map((it) => ({ ...it, text: String(it.text ?? '').trim(), instruction: EMPATHY_INSTRUCTION }))
+    .map((it) => ({ ...it, text: String(it.text ?? '').trim() }))
     .filter((it) => it.text !== '')
     .map((it) => ({ ...it, id: articleIdOf(it.text) }))
   const results: IngestResult[] = []
   const base = (it: SplitItem): Omit<IngestResult, 'status' | 'error'> => ({
-    id: it.id, text: it.text, translation: it.translation,
+    id: it.id, text: it.text, author: it.author ?? null, translation: it.translation,
     difficulty: it.difficulty, challenge: it.challenge, tips: it.tips, tags: it.tags,
     instruction: it.instruction,
   })
@@ -1252,7 +1265,7 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
   for (const { p, prod } of ok) {
     try {
       await upsertArticle(mode, {
-        id: p.it.id, text: p.it.text, translation: p.it.translation,
+        id: p.it.id, text: p.it.text, author: p.it.author ?? null, translation: p.it.translation,
         lang: DEFAULT_LANG,
         difficulty: p.it.difficulty,
         challenge: p.it.challenge, tips: p.it.tips, tags: p.it.tags, publish: false,
@@ -1852,6 +1865,11 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
     const translation = String(b.translation ?? c.translation ?? '').trim()
     /**
+     * ⭐ 作者署名：句库里的手改入口（可清空 = null）。不传就沿用旧值；
+     *    它只是附属内容列，不参与 articleId，也不会触发重新生成音频。
+     */
+    const author = normalizeAuthor(b.author !== undefined ? b.author : c.author)
+    /**
      * ⭐ 难度：**不传就沿用旧值** —— 保存译文 / 标签不该把难度弄丢。
      * ⚠️ 现在它是**标签**（A1..C2），由运营在下拉里直接选；不再是"三个分算出来"。
      */
@@ -1921,6 +1939,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const publish = await upsertArticle(S.env, {
       id,
       text: String(c.text ?? ''),
+      author,
       translation,
       difficulty,
       challenge,
@@ -1933,6 +1952,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     })
     return ok(res, {
       id,
+      author,
       translation,
       difficulty,
       challenge,

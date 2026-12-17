@@ -1,4 +1,4 @@
-import { stripAttribution } from './paragraphs'
+import { splitAttribution, stripAttribution } from './paragraphs'
 import { describe, expect, it } from 'vitest'
 import { splitParagraphs } from './paragraphs'
 
@@ -63,5 +63,45 @@ describe('stripAttribution', () => {
   it('没有署名原样返回', () => {
     const s = 'The best way to predict the future is to invent it.'
     expect(stripAttribution(s)).toBe(s)
+  })
+})
+
+describe('splitAttribution —— 署名单独保存，不留在正文里', () => {
+  it('拆出 em dash 后的作者（用户给的两个例子）', () => {
+    expect(
+      splitAttribution('“You are not a drop in the ocean. You are the entire ocean in a drop.” — Rumi'),
+    ).toEqual({
+      text: '“You are not a drop in the ocean. You are the entire ocean in a drop.”',
+      author: 'Rumi',
+    })
+    expect(
+      splitAttribution(
+        'The splendid thing about falling apart silently... is that you can start over as many times as you like. — Sanober Khan',
+      ),
+    ).toEqual({
+      text: 'The splendid thing about falling apart silently... is that you can start over as many times as you like.',
+      author: 'Sanober Khan',
+    })
+  })
+
+  it('双连字符也认；by 前缀不进入作者字段', () => {
+    expect(splitAttribution('Read more books. -- Sanober Khan')).toEqual({
+      text: 'Read more books.',
+      author: 'Sanober Khan',
+    })
+    expect(splitAttribution('Read more books. — by Maya Angelou')).toEqual({
+      text: 'Read more books.',
+      author: 'Maya Angelou',
+    })
+  })
+
+  it('没有署名 / 误伤风险（句中破折号、整句太短）⇒ author = null，正文不动', () => {
+    const sentence = 'He paused — and then he left the room quietly.'
+    expect(splitAttribution(sentence)).toEqual({ text: sentence, author: null })
+    expect(splitAttribution('Hi — Bob')).toEqual({ text: 'Hi — Bob', author: null })
+    expect(splitAttribution('The best way to predict the future is to invent it.')).toEqual({
+      text: 'The best way to predict the future is to invent it.',
+      author: null,
+    })
   })
 })

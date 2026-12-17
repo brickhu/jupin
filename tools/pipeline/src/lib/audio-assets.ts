@@ -113,11 +113,13 @@ async function transcode(src: string, dst: string): Promise<void> {
  * @param opts.instruction - ⭐ 这句该怎么念（`articles.instruction`）。空 = 中性朗读。
  *        ⚠️ 它进**缓存键与清单指纹**（见 qwen-tts 的 cacheKeyOf / fingerprintOf）：
  *        改了指令重跑会**真的重新合成**，而不是命中旧 mp3。
+ * @param opts.rate - Qwen 语速倍率（默认 1.0 = 旧缓存口径），可选项。
+ *        它也进缓存键与指纹，所以同一句不同语速的缓存不会互相误命中。
  */
 export async function produceStandardAudio(
   articleId: string,
   text: string,
-  opts: { force?: boolean; instruction?: string | null; accent?: Accent } = {},
+  opts: { force?: boolean; instruction?: string | null; accent?: Accent; rate?: number } = {},
 ): Promise<ProduceResult> {
   const accent = opts.accent ?? 'us'
   const fullPath = audioPathOfAccent(articleId, accent)
@@ -129,6 +131,7 @@ export async function produceStandardAudio(
     const cached = await synthesizeQwen(text, {
       voice,
       instruction: opts.instruction,
+      rate: opts.rate,
       cache: true,
       allowEqualTiming: true,
     })
@@ -144,6 +147,7 @@ export async function produceStandardAudio(
   const synth = await synthesizeQwen(text, {
     voice,
     instruction: opts.instruction,
+    rate: opts.rate,
     allowEqualTiming: true,
   })
   const { audio } = synth

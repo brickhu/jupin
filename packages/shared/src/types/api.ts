@@ -848,6 +848,8 @@ export interface ArticleCover {
 export interface ArticleDetail {
   id: string
   text: string
+  /** ⭐ 这句话是谁说的；null = 没有署名 */
+  author: string | null
   translation: string
   words: ArticleWordItem[]
   /** ⭐ 词间连读标注（与 words 一一对应；`links[i]` 描述 words[i] 与 words[i+1] 之间；"" = 不连） */
@@ -1041,6 +1043,8 @@ export interface ArticleCard {
   articleId: string
   /** 句子原文 */
   text: string
+  /** ⭐ 这句话是谁说的；null = 没有署名 */
+  author: string | null
   translation: string
   /** ⭐ 语言（ISO 639-1） */
   lang: LangTag

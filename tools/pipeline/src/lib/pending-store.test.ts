@@ -24,6 +24,7 @@ function record(over: Partial<PendingRecord> = {}): PendingRecord {
     version: 1,
     id: articleIdOf(text),
     text,
+    author: null,
     translation: '你好世界',
     lang: 'en',
     difficulty: 'A1',

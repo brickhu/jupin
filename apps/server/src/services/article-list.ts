@@ -366,6 +366,7 @@ export async function queryArticleCards(q: ArticleQuery): Promise<ArticleQueryRe
     out.push({
       articleId: row.articleId,
       text: content?.text ?? '',
+      author: content?.author ?? null,
       translation: content?.translation ?? '',
       // ⚠️ 内容可能比代码旧 ⇒ 一律过规范化，认不出就是 null / []，**不补默认档位**
       difficulty: normalizeLevel(content?.difficulty),

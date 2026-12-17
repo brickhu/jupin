@@ -249,6 +249,13 @@ export const articles = mysqlTable('articles', {
    * ⚠️ 它是**一切派生值的源头**：词表由它切出、字数/判据由它算。
    */
   text: text('text'),
+  /**
+   * ⭐ **这句话是谁说的**（句尾署名，如 `— Rumi` 里的 `Rumi`）—— 可为空。
+   *
+   * ⚠️ 它是内容字段，**不参与 `articleId`**（id 仍只由 `text` 算）——改署名不算换句子。
+   * ⚠️ 正文 `text` 里不再带句尾署名；老句 `author = null`，不回溯、不猜。
+   */
+  author: varchar('author', { length: 64 }),
   /** 译文（运营可改；与原文一样属于"内容本身"） */
   translation: text('translation'),
   /**
@@ -273,7 +280,7 @@ export const articles = mysqlTable('articles', {
    */
   tips: json('tips').$type<StudyTip[]>(),
   /**
-   * ⭐ **这句该怎么念** —— 一句自然语言指令（≤100 字符，规则见 shared/instruction.ts）。
+   * ⭐ **这句该怎么念** —— 一句自然语言指令（≤200 字符，规则见 shared/instruction.ts）。
    *
    * ⚠️ 它不是文案、不展示给用户：**只喂给 TTS**（合成时作为 `instruction` 参数），
    *    决定这句标准音是"平实地念"还是"带一点鼓励的笑意"。

@@ -18,6 +18,7 @@ import { normalizeTips } from '../../packages/shared/src/types/content'
 import type { ArticleLevel, ArticleWordItem, ArticleWordStress, StudyTip } from '../../packages/shared/src/types/content'
 import { INSTRUCTION_MAX, instructionProblem, normalizeInstruction } from '../../packages/shared/src/instruction'
 import { articleIdOf } from '../../packages/shared/src/article-id'
+import { normalizeAuthor } from '../../packages/shared/src/paragraphs'
 import { plainWordsOf } from '../../packages/shared/src/tokenize'
 import { MODES, ROOT, envFileOf, parseEnvFile, loadEnv } from '../env.mjs'
 import { gradeArticles } from '../pipeline/src/lib/article-meta'
@@ -112,6 +113,8 @@ async function upsertArticle(
   input: {
     id: string
     text: string
+    /** ⭐ 这句话是谁说的；不传 = 保持库里现状；null = 没有署名 */
+    author?: string | null
     translation: string
     /** ⭐ 语言（只在新建时生效；服务端拒绝改已存在行的 lang） */
     lang?: string
@@ -134,6 +137,7 @@ async function upsertArticle(
 
   const res = await adminApi(mode, 'PUT', '/api/admin/articles/' + input.id, {
     text: input.text,
+    ...(input.author !== undefined ? { author: input.author } : {}),
     translation: input.translation,
     ...(input.lang ? { lang: input.lang } : {}),
     difficulty: input.difficulty,
@@ -255,6 +259,7 @@ export async function publishPendingToEnv(mode: Mode, rec: PendingRecord): Promi
   const input = {
     id: rec.id,
     text: rec.text,
+    author: rec.author ?? null,
     translation: rec.translation,
     lang: rec.lang,
     difficulty: rec.difficulty,
@@ -528,6 +533,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       const v = String(b.translation ?? '').trim()
       if (!v) return fail(res, '译文不能为空')
       rec.translation = v
+    }
+    if (has('author')) {
+      rec.author = normalizeAuthor(b.author)
     }
     if (has('difficulty')) {
       const v = normalizeLevel(b.difficulty)

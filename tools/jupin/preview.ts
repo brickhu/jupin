@@ -5,7 +5,7 @@
  * 用户看这一页；要改哪条、推哪些环境，都在 DSH 对话里说，skill 改 JSON 后重出这一页。
  */
 
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 
 import { ROOT } from '../env.mjs'
@@ -36,12 +36,24 @@ function renderWords(rec: PendingRecord): string {
   return `<table class="words"><thead><tr><th>#</th><th>词 / 音标</th><th>句重音</th><th>音节</th><th>句中义</th><th>发音技巧</th></tr></thead><tbody>${rows}</tbody></table>`
 }
 
-function renderDraft(rec: PendingRecord, index: number): string {
-  const cover = `pending/${esc(rec.id)}/cover.thumb.jpg`
+/**
+ * 文件卡片 / srcdoc 之类只给源码、不按 `preview.html` 所在目录取相对路径的查看方式里，
+ * 同目录的封面和音频会 404 —— 所以写盘时把资产内嵌成 data URL，预览页单文件自包含。
+ */
+type InlineAssets = ReadonlyMap<string, string>
+
+function assetSrc(rel: string, inline: InlineAssets): string {
+  return esc(inline.get(rel) ?? rel)
+}
+
+function renderDraft(rec: PendingRecord, index: number, inline: InlineAssets): string {
+  const cover = `pending/${rec.id}/cover.thumb.jpg`
   const audios = rec.audios
     .map(
-      (a) =>
-        `<div class="audio"><span>${esc(a.voice)}</span><audio controls preload="none" src="pending/${esc(rec.id)}/${esc(a.file)}"></audio></div>`,
+      (a) => {
+        const rel = `pending/${rec.id}/${a.file}`
+        return `<div class="audio"><span>${esc(a.voice)}</span><audio controls preload="none" src="${assetSrc(rel, inline)}"></audio></div>`
+      },
     )
     .join('')
   const pushed = Object.entries(rec.publishes || {})
@@ -54,9 +66,10 @@ function renderDraft(rec: PendingRecord, index: number): string {
   <article class="draft" id="${esc(rec.id)}">
     <div class="top"><span class="num">#${index}</span><code>${esc(rec.id)}</code>${pushed ? `<span class="badge">已推送：${pushed}</span>` : ''}</div>
     <div class="grid">
-      <img class="cover" src="${cover}" alt="封面" />
+      <img class="cover" src="${assetSrc(cover, inline)}" alt="封面" />
       <div>
         <h2>${esc(rec.text)}</h2>
+        ${rec.author ? `<p class="author">— ${esc(rec.author)}</p>` : ''}
         <p class="zh">${esc(rec.translation)}</p>
         <p><span class="badge">${esc(rec.difficulty ?? '未定')}</span> ${esc((rec.tags || []).join(' / '))}</p>
         <p><b>挑战宣言</b> ${esc(rec.challenge)}</p>
@@ -69,9 +82,13 @@ function renderDraft(rec: PendingRecord, index: number): string {
   </article>`
 }
 
-export function renderPreview(records: PendingRecord[], title = 'jupin · 待确认草稿'): string {
+export function renderPreview(
+  records: PendingRecord[],
+  title = 'jupin · 待确认草稿',
+  inline: InlineAssets = new Map(),
+): string {
   const body = records.length
-    ? records.map((r, i) => renderDraft(r, i + 1)).join('\n')
+    ? records.map((r, i) => renderDraft(r, i + 1, inline)).join('\n')
     : '<p class="empty">没有待确认的草稿。</p>'
   return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -92,6 +109,7 @@ export function renderPreview(records: PendingRecord[], title = 'jupin · 待确
   .cover { width: 240px; height: 135px; object-fit: cover; border-radius: 8px; background: #111; flex: none; }
   .grid > div { min-width: 260px; flex: 1; }
   h2 { font-size: 21px; margin: 0 0 4px; line-height: 1.4; }
+  .author { color: #c7c9ff; font-size: 14px; margin: 0 0 4px; }
   .zh { color: #aeb5c4; margin: 0 0 8px; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #9eb0c8; }
   .audio { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 12px; color: #8b93a7; }
@@ -119,6 +137,22 @@ export function renderPreview(records: PendingRecord[], title = 'jupin · 待确
 
 export async function writePreview(records: PendingRecord[], outPath: string = PREVIEW_PATH): Promise<string> {
   await mkdir(dirname(outPath), { recursive: true })
-  await writeFile(outPath, renderPreview(records), 'utf8')
+  const dir = dirname(outPath)
+  const inline = new Map<string, string>()
+  for (const rec of records) {
+    const files = [
+      { rel: `pending/${rec.id}/cover.thumb.jpg`, mime: 'image/jpeg' },
+      ...rec.audios.map((a) => ({ rel: `pending/${rec.id}/${a.file}`, mime: 'audio/mpeg' })),
+    ]
+    for (const { rel, mime } of files) {
+      try {
+        const buf = await readFile(resolve(dir, rel))
+        inline.set(rel, `data:${mime};base64,${buf.toString('base64')}`)
+      } catch {
+        // 资产缺了（比如草稿没生成完）就退回相对路径，让页面自己显示破图 / 不可播。
+      }
+    }
+  }
+  await writeFile(outPath, renderPreview(records, undefined, inline), 'utf8')
   return outPath
 }

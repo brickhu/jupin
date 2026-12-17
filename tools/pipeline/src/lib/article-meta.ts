@@ -24,12 +24,13 @@
  */
 
 import {
-  INSTRUCTION_MAX,
-  normalizeInstruction,
+  buildSpeechInstruction,
+  normalizeEmphasis,
   normalizeLevel,
   filterKnownTags,
   normalizeTags,
   normalizeTips,
+  splitAttribution,
   splitParagraphs,
   tagsPromptSection,
   unknownTagsOf,
@@ -43,6 +44,8 @@ import { chatJsonWithTools } from './llm'
 export interface ArticleCandidate {
   /** ⭐ **纠错后的正文** —— 它会成为正文，并据此算 id（见文件头） */
   text: string
+  /** ⭐ 这句话是谁说的（句尾 `— Rumi` 拆出来的；没有署名 = null） */
+  author: string | null
   translation: string
   /** ⭐ 朗读难度标签（A1..C2）—— 模型直接给，代码只做 normalizeLevel 校验 */
   difficulty: ArticleLevel | null
@@ -70,13 +73,18 @@ export interface ArticleCandidate {
   meanings: Array<{ w: string; m: string }>
   tags: string[]
   /**
-   * ⭐ **这句该怎么念** —— 一句给 TTS 的自然语言指令（≤100 字符）。
+   * ⭐ 这句该怎么念 —— **机器用「标签风格 + 强调词」拼装**的英文 instruction。
    *
-   * ⚠️ 它决定合成出来的**声音**（情绪 / 语速 / 停顿），不改文案、不展示给用户。
-   * ⚠️ 由 LLM 按**句意**写（同一次调用），运营可改 —— 改完要重生成这句的标准音。
-   * ⚠️ 不合法（超长 / 写了口音或人设）就是 null（= 中性朗读），不补默认值。
+   * ⚠️ LLM 不再自由写整段指令：它只挑下面 `emphasis` 里的 0–2 个原文强调词。
+   * ⚠️ 它决定合成出来的声音（情绪 / 语速 / 停顿），不改文案、不展示给用户；
+   *    运营可在 admin 里微调，改完要重生成这句的标准音。
    */
   instruction: string | null
+  /**
+   * ⭐ LLM 从这句话里挑出的 0–2 个强调词/短语（必须逐字来自正文）。
+   * 机器把它们拼成 instruction 的「停一下并重读」句子。
+   */
+  emphasis: string[]
   /**
    * 给用户看的**第一句**：挑战宣言（判决 + 依据）。
    * ⚠️ 它还兼作小程序分享卡标题 —— 客户端会拼成「朗读挑战:」+ challenge，所以有**硬字数上限**。
@@ -214,15 +222,11 @@ ${tagsPromptSection()}
   · 6–14 个字，说人话，不要「释义：」这种前缀；
   · 同一个词在一段里出现两次只写一条（按词形给，不按位置）。
 
-【念法】给每一段写一条 **instruction**（**这句话该怎么念**），英文，**≤ ${INSTRUCTION_MAX} 个字符**：
-  · 只写三件事：**情绪、语速、停顿/重音**；可以给一个很小的画面感（"as if sharing a secret"）；
-  · **不写口音/语种/音色**（American / British / accent / male / female 一律不许）——
-    口音由音色决定；
-  · **不写人设或背景故事**（"你是一位 19 世纪贵族"这种一律不许），也**不许表演腔**
-    （大笑 / 耳语 / 尖叫 / 哭腔）；
-  · 读者是中国英语学习者：念得**清楚、可模仿**，可以有起伏，但不能把词读变形；
-  · **按句意选情绪，别默认 calm**；同一批里相邻的句子不要撞同一个开头。
-⚠️ 长度会校验：超过 ${INSTRUCTION_MAX} 字符或撞黑名单的那条会被丢弃（= 这句没有指令）。
+【强调词】给每一段挑 0–2 个 **emphasis**（强调词）：
+  · 只能从**你输出的 text**里逐字复制，可以是单词或短语；不要改词形、不要加引号或序号；
+  · 挑出最值得重读、停顿的 1–2 个，不要选 the / of / you 这类功能词；宁缺毋滥，没有就 []；
+  · 不写语气、语速、人设或演绎风格 —— 这些由机器按标签模板统一生成。
+⚠️ 机器只收逐字来自原文的强调词；找不到合法的就只保留风格底稿。
 
 【输出】只输出 JSON，不要任何解释。
 ⚠️ articles 的**条数必须等于输入段数**，每条带 index（第几段，从 1 开始）。
@@ -280,6 +284,13 @@ function listMeanings(raw: unknown): Array<{ w: string; m: string }> {
 export async function gradeArticles(input: string): Promise<ArticleCandidate[]> {
   const paragraphs = splitParagraphs(input)
   if (paragraphs.length === 0) return []
+  /**
+   * ⭐ 句尾署名先由**代码**拆出去（`— Rumi` / `-- Sanober Khan` / `— by …`）：
+   *    · 作者进独立的 `author` 字段，正文只剩句子本身，`articleId = sha256(text)` 不再把署名算进去；
+   *    · 必须在 LLM 之前做 —— 让模型只看正文、不去"纠错"或重写人名。
+   *    没匹配上就是 `author: null`，绝不猜。
+   */
+  const parts = paragraphs.map((p) => splitAttribution(p))
 
   // 带上段号再交给模型 —— 回来的 index 是「对回哪一段」的唯一依据
   /**
@@ -288,10 +299,10 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
    *    由模型照提示词里的表落 L1–L6。代码只做加权算术（`difficultyFromScores`），
    *    **不替模型定任何一维的档**。
    */
-  const numbered = paragraphs
+  const numbered = parts
     .map((p, i) => {
-      const n = p.length
-      return '【第 ' + (i + 1) + ' 段】（长度 ' + n + ' 字符）' + p
+      const n = p.text.length
+      return '【第 ' + (i + 1) + ' 段】（长度 ' + n + ' 字符）' + p.text
     })
     .join('\n\n')
   const raw = await chatJsonWithTools<{ articles?: unknown }>(
@@ -306,18 +317,19 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
   for (const item of list) {
     const a = (item ?? {}) as Record<string, unknown>
     const idx = Number(a.index)
-    if (Number.isInteger(idx) && idx >= 1 && idx <= paragraphs.length) byIndex.set(idx, a)
+    if (Number.isInteger(idx) && idx >= 1 && idx <= parts.length) byIndex.set(idx, a)
   }
 
-  return paragraphs.map((p, i) => {
+  return parts.map((p, i) => {
     const a = byIndex.get(i + 1)
     if (!a) {
       // ⚠️ 模型没给这一段 ⇒ 用原文占位（档位留空，界面会拦住不让生成）
       //    ⚠️ words/links 仍然按**原文**算出来（音节/音标/重音与纠错无关）——
       //       这样界面上至少能看到这一段的词表，而不是一片空白。
-      const fallback = buildWordInfo({ text: p })
+      const fallback = buildWordInfo({ text: p.text })
       return {
-        text: p,
+        text: p.text,
+        author: p.author,
         translation: '',
         difficulty: null,
         tips: [],
@@ -326,6 +338,7 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
         meanings: [],
         tags: [],
         instruction: null,
+        emphasis: [],
         challenge: '',
         rejected: false,
         rejectReason: '',
@@ -336,7 +349,11 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
     //    scores 认不出时才退回模型报的 difficulty —— 那说明这次判据没给全，
     //    留一个「有档位没判据」的记录，总比整条丢掉强（正文校验会盯住这种）。
     // ⚠️ 纠错后的 text 为空（模型抽风）就退回原文 —— 宁可没纠错，也不能丢这一条
-    const corrected = text === '' ? p : text
+    const corrected = text === '' ? p.text : text
+    /** 模型若又把署名写回正文，这里同样拆出来（作者优先用送 LLM 前解析到的） */
+    const final = splitAttribution(corrected)
+    const finalText = final.text || corrected
+    const author = p.author ?? final.author
     /**
      * ⭐ 词表按**纠错之后**的正文算 —— 它必须和最终写进 JSON 的 text 是同一个字符串，
      *    否则下标会和评分引擎的逐词分数错位（"点这个词、看那个词的诊断"）。
@@ -344,7 +361,7 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
      *    而同一个词在句子里出现两次意思也一样。
      */
     // ⭐ 词表按**纠错后的正文**算；释义按词形查（归一化在 buildWordInfo 里，只有那一处）
-    const info = buildWordInfo({ text: corrected, meanings: listMeanings(a.words) })
+    const info = buildWordInfo({ text: finalText, meanings: listMeanings(a.words) })
     /**
      * ⭐ 标签只认共鸣词表：越界一律丢；一个都不剩（或模型自己说 reject）⇒ 拒收。
      *    ⚠️ 拒收不是错误：这句内容不符合我们的标准，不该花钱生成音频、更不该入库。
@@ -357,8 +374,10 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
       ? String(a.reason ?? '').trim() ||
         (unknown.length > 0 ? '标签越界：' + unknown.join(' / ') : '没有共鸣点')
       : ''
+    const emphasis = normalizeEmphasis(finalText, a.emphasis)
     return {
-      text: corrected,
+      text: finalText,
+      author,
       translation: String(a.translation ?? '').trim(),
       difficulty: normalizeLevel(a.difficulty),
       tips: normalizeTips(listTips(a)),
@@ -368,8 +387,9 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
       tags,
       rejected,
       rejectReason,
-      // ⚠️ 没给 / 超长 / 撞黑名单 = null（中性朗读）—— 不补默认值
-      instruction: normalizeInstruction(a.instruction),
+      // ⭐ LLM 只给强调词；instruction 是机器用标签风格 + 强调词拼出来的
+      emphasis,
+      instruction: buildSpeechInstruction(finalText, tags, emphasis),
       challenge: String(a.challenge ?? '').trim(),
     }
   })

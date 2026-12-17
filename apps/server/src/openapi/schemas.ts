@@ -151,6 +151,7 @@ export const ArticleCardSchema = z
   .object({
     articleId: z.string(),
     text: z.string(),
+    author: z.string().nullable(),
     translation: z.string(),
     lang: LangSchema,
     difficulty: ArticleLevelSchema.nullable(),
@@ -871,6 +872,7 @@ export const ArticleDetailSchema = okEnvelope(
     .object({
       id: z.string(),
       text: z.string(),
+      author: z.string().nullable(),
       translation: z.string(),
       words: z.array(ArticleWordItemSchema),
       links: z.array(z.string()),
@@ -951,12 +953,13 @@ export const AdminArticleRowSchema = z
   .object({
     id: z.string(),
     text: z.string().nullable(),
+    author: z.string().nullable(),
     translation: z.string().nullable(),
     lang: LangSchema,
     challenge: z.string().nullable(),
     tips: z.array(StudyTipSchema),
     /**
-     * ⭐ 念法指令（一句自然语言，≤100 字符，见 shared 的 instruction.ts）——
+     * ⭐ 念法指令（一句自然语言，≤200 字符，见 shared 的 instruction.ts）——
      * **只喂 TTS**，不展示给用户，所以公开接口（ArticleDetail / ArticleCard）不带它。
      */
     instruction: z.string().nullable(),
