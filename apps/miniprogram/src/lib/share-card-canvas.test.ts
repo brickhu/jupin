@@ -37,7 +37,12 @@ function fakeCtx() {
     fillText: vi.fn((text: string, x: number, y: number) => {
       texts.push({ text, color: String(ctx.fillStyle), font: ctx.font, x, y, alpha: ctx.globalAlpha })
     }),
-    measureText: vi.fn((text: string) => ({ width: String(text).length * 16 })),
+    /** 按当前 ctx.font 的字号量宽（48px 时每字符 16px）——字号自适应才量得出来 */
+    measureText: vi.fn((text: string) => {
+      const m = /(\d+(?:\.\d+)?)px/.exec(ctx.font)
+      const size = m ? Number(m[1]) : 48
+      return { width: String(text).length * 16 * (size / 48) }
+    }),
     createLinearGradient: vi.fn(() => {
       const stops: { offset: number; color: string }[] = []
       gradients.push(stops)
@@ -98,18 +103,73 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     for (const word of ['pessimist', 'makes', 'difficulties', 'opportunities']) {
       expect(texts.find((t) => t.text === word)?.color).toBe('#290E2A')
     }
-    // 有分词：色块 20% alpha，48px 字 + 上下各 8px 内边距 = 64 高
+    /**
+     * 这个模型是短句 ⇒ 自适应到上限 96px；词块内边距也等比放大到 16（不是固定 8）。
+     * 4 行 × 128 高 + 3 × 4 行距 = 524，固定占位不变；空余高度分给行距 / 译文间距。
+     */
     for (const color of ['#FF4C4C', '#FBCA58', '#0A7178', '#13a200']) {
-      expect(fills.some((f) => f.color === color && f.alpha === 0.2 && f.h === 64)).toBe(true)
+      expect(fills.some((f) => f.color === color && f.alpha === 0.2 && f.h === 128)).toBe(true)
     }
-    // 第一个色块：A 未评分不铺底，pessimist 从 56+32+2=90 开始；宽 = 9*16 + 16
-    expect(fills).toContainEqual({ x: 90, y: 168, w: 160, h: 64, color: '#FF4C4C', alpha: 0.2 })
-    expect(texts.find((t) => t.text === 'pessimist')?.x).toBe(98)
-    expect(texts.find((t) => t.text === 'pessimist')?.y).toBe(176)
+    // 第一个色块：A 未评分不铺底；A 盒宽 = 32 + 32 = 64，再加 4 gap ⇒ pessimist 从 x=124 开始。
+    expect(fills).toContainEqual({ x: 124, y: 168, w: 320, h: 128, color: '#FF4C4C', alpha: 0.2 })
+    expect(texts.find((t) => t.text === 'pessimist')?.x).toBe(140)
+    expect(texts.find((t) => t.text === 'pessimist')?.y).toBe(184)
+    expect(texts.find((t) => t.text === 'pessimist')?.font).toContain('96px')
     // 未评分词 A 不铺背景
     expect(fills.some((f) => f.color === '#171217' && f.alpha === 0.2)).toBe(false)
     // 不再画点状下划线（fake 的 arc 不记点了也能从源码断言）
     expect(String(drawShareCard)).not.toContain('UNDERLINE_DOT')
+  })
+
+  it('⭐ 短句自动放大到 96 并铺满内容区；译文底边停在页脚上方 48（y=952）', () => {
+    const { ctx, fills, texts } = fakeCtx()
+    drawShareCard(ctx, MODEL, { avatar: null, qr: null })
+    // 4 行各自的色块顶边：行距 = 128 + 4 + (784 − 524 − 20 − 34)/4 = 132 + 51.5
+    const blockTops = fills.filter((f) => f.alpha === 0.2).map((f) => f.y)
+    expect(blockTops).toEqual([168, 351.5, 535, 718.5])
+    // 译文 20px 一行，y=918..952（内容区下沿 = 952）——不再紧贴原文后、空出下面一大段
+    const trans = texts.find((t) => t.text.startsWith('悲观'))
+    expect(trans?.y).toBe(918)
+    expect(trans?.font).toContain('20px')
+    // 最后一行词块底（846.5）与译文之间仍 >= 20 的间距（这里是 71.5）
+    expect(918 - (718.5 + 128)).toBeGreaterThanOrEqual(20)
+    // 页脚主内容（二维码顶 = 1000）没有被挤到：底边 952 上还留着 48
+    expect(952 + 48).toBe(1000)
+  })
+
+  it('⭐ 长句自动缩小字号（<96），仍按最大可放字号并贴底，不压页脚', () => {
+    const text =
+      'A pessimist is one who makes difficulties of his opportunities and an optimist is one who makes opportunities of his difficulties.'
+    const { ctx, fills, texts } = fakeCtx()
+    drawShareCard(
+      ctx,
+      {
+        ...MODEL,
+        tokens: text.split(/\s+/).map((t) => ({ text: t, color: '#FF4C4C', scored: true })),
+        translation: '悲观的人把机会弄成困难，乐观的人把困难变成机会。',
+      },
+      { avatar: null, qr: null },
+    )
+    const first = texts.find((t) => t.text === 'A' && t.font.includes('JupinSerif'))
+    expect(first?.font).toContain('74px')
+    // 内边距 / gap 随 74px 等比：pad = round(74×8/48) = 12 → 块高 74 + 24 = 98
+    expect(fills.some((f) => f.alpha === 0.2 && f.h === 98)).toBe(true)
+    expect(fills.some((f) => f.alpha === 0.2 && f.h === 128)).toBe(false)
+    // 译文仍 20px 且底边贴 952（此处 2 行 ⇒ 顶边 952 − 68 = 884）
+    const transLines = texts.filter((t) => t.alpha === 0.5 && /Lì|悲观/.test(t.text))
+    expect(transLines.length).toBeGreaterThan(0)
+    const lastTrans = texts.filter((t) => t.alpha === 0.5 && t.y >= 800 && t.y < 1000).at(-1)
+    expect(lastTrans?.font).toContain('20px')
+    expect(lastTrans ? lastTrans.y + 34 : 0).toBeCloseTo(952, 5)
+  })
+
+  it('⭐ 没有译文时：剩余高度分给词块行距，最后一行词块底 = 952', () => {
+    const { ctx, texts, fills } = fakeCtx()
+    drawShareCard(ctx, { ...MODEL, translation: '' }, { avatar: null, qr: null })
+    const lastBlock = fills.filter((f) => f.alpha === 0.2).at(-1)
+    // 短句 96px、4 行；行距分掉余量后最后一块底边 = 168 + (4−1)×行距 + 128 = 952
+    expect(lastBlock ? lastBlock.y + lastBlock.h : 0).toBe(952)
+    expect(texts.some((t) => t.alpha === 0.5 && t.y > 168 && t.y < 1000)).toBe(false)
   })
 
   it('⭐ 底部三个维度：直接显示数值（不画分值条），数值用各自测评维度的专用色', () => {

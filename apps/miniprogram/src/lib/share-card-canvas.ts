@@ -45,9 +45,8 @@ const FOOTER_LH = 28
 const QR_SIZE = 128
 /** 战绩卡：用户 2026-12-17 定 104 */
 const BEST_QR_SIZE = 104
-/** 逐词色块：四边 8px 内边距、词块间 2px 空隙（参照 640 宽稿） */
-const WORD_BOX_PAD_X = 8
-const WORD_BOX_PAD_Y = 8
+/** 逐词色块 48px 基准：四边 8px 内边距、词块间 2px 空隙（实际随字号等比缩放） */
+const WORD_BOX_PAD = 8
 const WORD_BOX_GAP = 2
 /** 底部三个测评维度：直接显示「标签：数值」（不再画 80×12 的条），三行 20px / 行高 28 */
 const DIM_FONT = 20
@@ -68,6 +67,20 @@ const ASSESSMENT_COLOR: Record<string, string> = {
 }
 /** 英文文案区顶部 = 头像底部 + 48px */
 const SENTENCE_TOP = HEADER_TOP + AVATAR_SIZE + 48
+/**
+ * ⭐ 战绩卡内容区（原文 + 译文）：
+ *   上 = 头部下 48（y=168）；下 = 页脚（小程序码顶 1000）上 48（y=952）。
+ *   字号自适应 + 纵向余量分配都在这块里算，不侵入头 / 尾。
+ */
+const CONTENT_GAP = 48
+const CONTENT_TOP = SENTENCE_TOP
+const CONTENT_BOTTOM = SHARE_CARD_H - PAD - BEST_QR_SIZE - CONTENT_GAP
+const CONTENT_H = CONTENT_BOTTOM - CONTENT_TOP
+/** 原文自适应字号区间（上限与总分 96 同号，避免抢分） */
+const SENTENCE_FONT_MAX = 96
+const SENTENCE_FONT_MIN = 16
+/** 原文与译文之间的最小间距 */
+const TRANS_MIN_GAP = 20
 const FONT_FAMILY = '"Noto Sans", "PingFang SC", "Helvetica Neue", Arial, sans-serif'
 /** Canvas 衬线回退栈：与 UI 的 font-jupin 一致（JupinSerif → Georgia → Times → Songti SC → serif） */
 const SERIF_FALLBACK_FAMILY = '"JupinSerif", Georgia, "Times New Roman", "Songti SC", serif'
@@ -212,31 +225,62 @@ interface WordBlockItem {
 }
 
 /**
- * ⭐ 逐词色块折行：每个词 = 文字 + 左右 8px 内边距；词块之间（横向 / 纵向）2px 空隙。
+ * ⭐ 逐词色块折行：每个词 = 文字 + 左右 padX 内边距；词块之间（横向 / 纵向）gap。
  * 返回的行按原文顺序，`token.scored` 决定要不要画 20% 分值色背景。
  */
 function wrapWordBlocks(
   ctx: ShareCanvasContext,
   tokens: ShareCardToken[],
   maxWidth: number,
+  padX: number,
+  gap: number,
 ): WordBlockItem[][] {
   const lines: WordBlockItem[][] = []
   let line: WordBlockItem[] = []
   let used = 0
   for (const token of tokens) {
     const width = ctx.measureText(token.text).width
-    const boxW = width + WORD_BOX_PAD_X * 2
-    const gap = line.length > 0 ? WORD_BOX_GAP : 0
+    const boxW = width + padX * 2
     if (line.length > 0 && used + gap + boxW > maxWidth) {
       lines.push(line)
       line = []
       used = 0
     }
-    used += (line.length > 0 ? WORD_BOX_GAP : 0) + boxW
+    used += (line.length > 0 ? gap : 0) + boxW
     line.push({ token, width, boxW })
   }
   if (line.length > 0) lines.push(line)
   return lines
+}
+
+/** 词块内边距 / 横纵间隙随字号等比缩放（48px 基准 = 8px / 2px） */
+function wordBoxPadOf(size: number): number {
+  return Math.max(4, Math.round((size * WORD_BOX_PAD) / SENTENCE_FONT))
+}
+
+function wordBoxGapOf(size: number): number {
+  return Math.max(1, Math.round((size * WORD_BOX_GAP) / SENTENCE_FONT))
+}
+
+/** 一行词块（含内边距与间隙）能否放进内容宽：单个长词也不许横向溢出 */
+function wordLinesFit(lines: WordBlockItem[][], maxWidth: number, gap: number): boolean {
+  for (const line of lines) {
+    let w = 0
+    for (const item of line) w += item.boxW
+    w += gap * Math.max(0, line.length - 1)
+    if (w > maxWidth + 0.01) return false
+  }
+  return true
+}
+
+interface SentenceLayout {
+  size: number
+  pad: number
+  gap: number
+  lineBoxH: number
+  lineH: number
+  lines: WordBlockItem[][]
+  blockH: number
 }
 
 /** 中文 / 混合文本按字符折行（英文单词被拆开是可接受的：译文以中文为主） */
@@ -448,30 +492,87 @@ export function drawShareCard(
   ctx.fillText(name, nameX, avatarCy + 8)
   ctx.globalAlpha = 1
 
-  // ── 原文：48px JupinSerif 折行；有分的词铺 20% 分值色背景块 + 卡片文字色；超长逐级降字号 ──
-  const sentenceTop = SENTENCE_TOP
+  // ── 原文 + 译文：铺满内容区（头部下 48 → 页脚上 48）──
+  const sentenceTop = CONTENT_TOP
   const sentenceMaxW = W - PAD * 2
-  let sentenceSize = SENTENCE_FONT
-  let sentenceLh = sentenceSize + WORD_BOX_PAD_Y * 2 + WORD_BOX_GAP
-  let lines: WordBlockItem[][] = []
-  /** 给译文 / 底部留空间：原文最低不越过 760 */
-  const sentenceLimit = H - 320
-  for (const size of [48, 46, 44, 42, 40, 38, 36, 34, 32, 30, 28]) {
+  setFont(ctx, BEST_TRANS_FONT, FONT_FAMILY)
+  const allTransLines = model.translation ? wrapChars(ctx, model.translation, sentenceMaxW) : []
+  const hasTrans = allTransLines.length > 0
+
+  /**
+   * ⭐ 原文自适应字号：从 96 往下找**放得下的最大字号**。
+   *    词块内边距 / 间隙随字号等比缩放；判据是「词块行 + 译文（完整行数）≤ 内容区高」，
+   *    任一长词横向溢出当前字号也跳过（换来一个更小字号重新折行）。
+   */
+  let sentence: SentenceLayout | null = null
+  let transLines: string[] = []
+  let fallback: SentenceLayout | null = null
+  for (let size = SENTENCE_FONT_MAX; size >= SENTENCE_FONT_MIN; size--) {
+    const pad = wordBoxPadOf(size)
+    const gap = wordBoxGapOf(size)
     setFont(ctx, size, canvasSerifFontFamily)
-    const next = wrapWordBlocks(ctx, model.tokens, sentenceMaxW)
-    const lh = size + WORD_BOX_PAD_Y * 2 + WORD_BOX_GAP
-    sentenceSize = size
-    sentenceLh = lh
-    lines = next
-    const used = next.length === 0 ? 0 : next.length * lh - WORD_BOX_GAP
-    if (sentenceTop + used <= sentenceLimit) break
+    const lines = wrapWordBlocks(ctx, model.tokens, sentenceMaxW, pad, gap)
+    if (!wordLinesFit(lines, sentenceMaxW, gap)) continue
+    const lineBoxH = size + pad * 2
+    const lineH = lineBoxH + gap
+    const blockH = lines.length === 0 ? 0 : lines.length * lineH - gap
+    if (blockH > CONTENT_H) continue
+    const next: SentenceLayout = { size, pad, gap, lineBoxH, lineH, lines, blockH }
+    if (!fallback) fallback = next
+    const total = blockH + (hasTrans ? TRANS_MIN_GAP + allTransLines.length * TRANS_LH : 0)
+    if (total <= CONTENT_H) {
+      sentence = next
+      transLines = allTransLines
+      break
+    }
   }
-  setFont(ctx, sentenceSize, canvasSerifFontFamily)
+  if (!sentence) {
+    /**
+     * 极端长句：最小字号也放不下完整译文 ⇒ 用还放得下的最大原文版式，译文按剩余高度截断（尾行 …）。
+     * 最小字号连原文都放不下时仍用最小字号照画（不静默丢字）。
+     */
+    sentence = fallback
+    if (!sentence) {
+      const pad = wordBoxPadOf(SENTENCE_FONT_MIN)
+      const gap = wordBoxGapOf(SENTENCE_FONT_MIN)
+      setFont(ctx, SENTENCE_FONT_MIN, canvasSerifFontFamily)
+      const lines = wrapWordBlocks(ctx, model.tokens, sentenceMaxW, pad, gap)
+      const lineBoxH = SENTENCE_FONT_MIN + pad * 2
+      const lineH = lineBoxH + gap
+      sentence = {
+        size: SENTENCE_FONT_MIN,
+        pad,
+        gap,
+        lineBoxH,
+        lineH,
+        lines,
+        blockH: lines.length === 0 ? 0 : lines.length * lineH - gap,
+      }
+    }
+    if (hasTrans) {
+      const room = CONTENT_H - sentence.blockH - TRANS_MIN_GAP
+      const maxLines = Math.floor(room / TRANS_LH)
+      transLines = maxLines > 0 ? clampLines(allTransLines, maxLines) : []
+    }
+  }
+
+  /**
+   * ⭐ 剩余高度均分到所有纵向空隙（词块行距 + 词块→译文之间）：
+   *    第一行贴内容区顶（168）、译文最后一行底贴内容区底（952）。
+   *    没有译文时剩余全分给词块行距；只有一行且没译文时没有空隙可分，保持顶对齐。
+   */
+  const gapCount = Math.max(0, sentence.lines.length - 1) + (transLines.length > 0 ? 1 : 0)
+  const usedMin = sentence.blockH + (transLines.length > 0 ? TRANS_MIN_GAP + transLines.length * TRANS_LH : 0)
+  const extra = Math.max(0, CONTENT_H - usedMin)
+  const extraPerGap = gapCount > 0 ? extra / gapCount : 0
+  const lineStep = sentence.lineH + extraPerGap
+  const wordBoxH = sentence.lineBoxH
+
+  setFont(ctx, sentence.size, canvasSerifFontFamily)
   ctx.textAlign = 'left'
   ctx.textBaseline = 'top'
   let lineY = sentenceTop
-  const wordBoxH = sentenceSize + WORD_BOX_PAD_Y * 2
-  for (const line of lines) {
+  for (const line of sentence.lines) {
     let x = PAD
     for (const item of line) {
       /**
@@ -485,20 +586,19 @@ export function drawShareCard(
         ctx.globalAlpha = 1
       }
       ctx.fillStyle = model.fg
-      ctx.fillText(item.token.text, x + WORD_BOX_PAD_X, lineY + WORD_BOX_PAD_Y)
-      x += item.boxW + WORD_BOX_GAP
+      ctx.fillText(item.token.text, x + sentence.pad, lineY + sentence.pad)
+      x += item.boxW + sentence.gap
     }
-    lineY += sentenceLh
+    lineY += lineStep
   }
 
-  // ── 译文：24px，透明度 50%，最多到二维码上方 16 ──
-  const qrX = W - PAD - BEST_QR_SIZE
-  const qrY = H - PAD - BEST_QR_SIZE
-  let transTop = lineY + 20
-  if (model.translation && transTop < qrY - 16) {
+  // ── 译文：20px / 50%，整组底边贴内容区下沿（页脚上方 48）──
+  if (transLines.length > 0) {
+    const sentenceBottom = sentence.lines.length === 0
+      ? sentenceTop
+      : sentenceTop + (sentence.lines.length - 1) * lineStep + wordBoxH
+    let transTop = sentenceBottom + TRANS_MIN_GAP + extraPerGap
     setFont(ctx, BEST_TRANS_FONT, FONT_FAMILY)
-    const maxLines = Math.max(1, Math.floor((qrY - 16 - transTop) / TRANS_LH))
-    const transLines = clampLines(wrapChars(ctx, model.translation, sentenceMaxW), maxLines)
     ctx.fillStyle = model.fg
     ctx.globalAlpha = 0.5
     ctx.textAlign = 'left'
@@ -511,6 +611,8 @@ export function drawShareCard(
   }
 
   // ── 底部：大分数 + 三个测评维度条 + 透明底 104 小程序码 ──
+  const qrX = W - PAD - BEST_QR_SIZE
+  const qrY = H - PAD - BEST_QR_SIZE
   drawQr(ctx, model.fg, images.qr, qrX, qrY, BEST_QR_SIZE)
 
   /**
