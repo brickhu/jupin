@@ -69,12 +69,12 @@ const ASSESSMENT_COLOR: Record<string, string> = {
 const SENTENCE_TOP = HEADER_TOP + AVATAR_SIZE + 48
 /**
  * ⭐ 战绩卡内容区（原文 + 译文）：
- *   上 = 头部下 48（y=168）；下 = 页脚（小程序码顶 1000）上 48（y=952）。
+ *   上 = 头部下 48（y=168）；下 = 页脚（小程序码顶 1000）上 72（y=928）。
  *   字号自适应 + 纵向余量分配都在这块里算，不侵入头 / 尾。
  */
-const CONTENT_GAP = 48
+const CONTENT_BOTTOM_GAP = 72
 const CONTENT_TOP = SENTENCE_TOP
-const CONTENT_BOTTOM = SHARE_CARD_H - PAD - BEST_QR_SIZE - CONTENT_GAP
+const CONTENT_BOTTOM = SHARE_CARD_H - PAD - BEST_QR_SIZE - CONTENT_BOTTOM_GAP
 const CONTENT_H = CONTENT_BOTTOM - CONTENT_TOP
 /** 原文自适应字号区间（上限与总分 96 同号，避免抢分） */
 const SENTENCE_FONT_MAX = 96
@@ -253,13 +253,9 @@ function wrapWordBlocks(
   return lines
 }
 
-/** 词块内边距 / 横纵间隙随字号等比缩放（48px 基准 = 8px / 2px） */
+/** 词块四边内边距随字号等比缩放（48px 基准 = 8px）；词块之间的横纵 gap 固定 2px */
 function wordBoxPadOf(size: number): number {
   return Math.max(4, Math.round((size * WORD_BOX_PAD) / SENTENCE_FONT))
-}
-
-function wordBoxGapOf(size: number): number {
-  return Math.max(1, Math.round((size * WORD_BOX_GAP) / SENTENCE_FONT))
 }
 
 /** 一行词块（含内边距与间隙）能否放进内容宽：单个长词也不许横向溢出 */
@@ -492,7 +488,7 @@ export function drawShareCard(
   ctx.fillText(name, nameX, avatarCy + 8)
   ctx.globalAlpha = 1
 
-  // ── 原文 + 译文：铺满内容区（头部下 48 → 页脚上 48）──
+  // ── 原文 + 译文：铺满内容区（头部下 48 → 页脚上 72）──
   const sentenceTop = CONTENT_TOP
   const sentenceMaxW = W - PAD * 2
   setFont(ctx, BEST_TRANS_FONT, FONT_FAMILY)
@@ -501,7 +497,8 @@ export function drawShareCard(
 
   /**
    * ⭐ 原文自适应字号：从 96 往下找**放得下的最大字号**。
-   *    词块内边距 / 间隙随字号等比缩放；判据是「词块行 + 译文（完整行数）≤ 内容区高」，
+   *    词块内边距随字号等比、词块之间的横纵 gap 固定 2px；
+   *    判据是「词块行 + 译文（完整行数）≤ 内容区高」，
    *    任一长词横向溢出当前字号也跳过（换来一个更小字号重新折行）。
    */
   let sentence: SentenceLayout | null = null
@@ -509,7 +506,7 @@ export function drawShareCard(
   let fallback: SentenceLayout | null = null
   for (let size = SENTENCE_FONT_MAX; size >= SENTENCE_FONT_MIN; size--) {
     const pad = wordBoxPadOf(size)
-    const gap = wordBoxGapOf(size)
+    const gap = WORD_BOX_GAP
     setFont(ctx, size, canvasSerifFontFamily)
     const lines = wrapWordBlocks(ctx, model.tokens, sentenceMaxW, pad, gap)
     if (!wordLinesFit(lines, sentenceMaxW, gap)) continue
@@ -534,7 +531,7 @@ export function drawShareCard(
     sentence = fallback
     if (!sentence) {
       const pad = wordBoxPadOf(SENTENCE_FONT_MIN)
-      const gap = wordBoxGapOf(SENTENCE_FONT_MIN)
+      const gap = WORD_BOX_GAP
       setFont(ctx, SENTENCE_FONT_MIN, canvasSerifFontFamily)
       const lines = wrapWordBlocks(ctx, model.tokens, sentenceMaxW, pad, gap)
       const lineBoxH = SENTENCE_FONT_MIN + pad * 2
@@ -557,15 +554,13 @@ export function drawShareCard(
   }
 
   /**
-   * ⭐ 剩余高度均分到所有纵向空隙（词块行距 + 词块→译文之间）：
-   *    第一行贴内容区顶（168）、译文最后一行底贴内容区底（952）。
-   *    没有译文时剩余全分给词块行距；只有一行且没译文时没有空隙可分，保持顶对齐。
+   * ⭐ 词块行距固定 2px（不参与分配）；剩余高度只留给词块→译文之间：
+   *    第一行贴内容区顶（168）、译文最后一行底贴内容区底（928）。
+   *    没有译文时剩余高度不分配，词块保持顶对齐 + 固定 2px 行距。
    */
-  const gapCount = Math.max(0, sentence.lines.length - 1) + (transLines.length > 0 ? 1 : 0)
   const usedMin = sentence.blockH + (transLines.length > 0 ? TRANS_MIN_GAP + transLines.length * TRANS_LH : 0)
   const extra = Math.max(0, CONTENT_H - usedMin)
-  const extraPerGap = gapCount > 0 ? extra / gapCount : 0
-  const lineStep = sentence.lineH + extraPerGap
+  const lineStep = sentence.lineH
   const wordBoxH = sentence.lineBoxH
 
   setFont(ctx, sentence.size, canvasSerifFontFamily)
@@ -592,12 +587,12 @@ export function drawShareCard(
     lineY += lineStep
   }
 
-  // ── 译文：20px / 50%，整组底边贴内容区下沿（页脚上方 48）──
+  // ── 译文：20px / 50%，整组底边贴内容区下沿（页脚上方 72）──
   if (transLines.length > 0) {
     const sentenceBottom = sentence.lines.length === 0
       ? sentenceTop
       : sentenceTop + (sentence.lines.length - 1) * lineStep + wordBoxH
-    let transTop = sentenceBottom + TRANS_MIN_GAP + extraPerGap
+    let transTop = sentenceBottom + TRANS_MIN_GAP + extra
     setFont(ctx, BEST_TRANS_FONT, FONT_FAMILY)
     ctx.fillStyle = model.fg
     ctx.globalAlpha = 0.5

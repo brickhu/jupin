@@ -105,14 +105,14 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     }
     /**
      * 这个模型是短句 ⇒ 自适应到上限 96px；词块内边距也等比放大到 16（不是固定 8）。
-     * 4 行 × 128 高 + 3 × 4 行距 = 524，固定占位不变；空余高度分给行距 / 译文间距。
+     * 词块之间横纵 gap 固定 2px：4 行 × 128 高 + 3 × 2 行距 = 518。
      */
     for (const color of ['#FF4C4C', '#FBCA58', '#0A7178', '#13a200']) {
       expect(fills.some((f) => f.color === color && f.alpha === 0.2 && f.h === 128)).toBe(true)
     }
-    // 第一个色块：A 未评分不铺底；A 盒宽 = 32 + 32 = 64，再加 4 gap ⇒ pessimist 从 x=124 开始。
-    expect(fills).toContainEqual({ x: 124, y: 168, w: 320, h: 128, color: '#FF4C4C', alpha: 0.2 })
-    expect(texts.find((t) => t.text === 'pessimist')?.x).toBe(140)
+    // 第一个色块：A 未评分不铺底；A 盒宽 = 32 + 32 = 64，再加固定 2px gap ⇒ pessimist 从 x=122 开始。
+    expect(fills).toContainEqual({ x: 122, y: 168, w: 320, h: 128, color: '#FF4C4C', alpha: 0.2 })
+    expect(texts.find((t) => t.text === 'pessimist')?.x).toBe(138)
     expect(texts.find((t) => t.text === 'pessimist')?.y).toBe(184)
     expect(texts.find((t) => t.text === 'pessimist')?.font).toContain('96px')
     // 未评分词 A 不铺背景
@@ -121,20 +121,21 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     expect(String(drawShareCard)).not.toContain('UNDERLINE_DOT')
   })
 
-  it('⭐ 短句自动放大到 96 并铺满内容区；译文底边停在页脚上方 48（y=952）', () => {
+  it('⭐ 短句自动放大到 96；词块横纵 gap 固定 2px，译文底边停在页脚上方 72（y=928）', () => {
     const { ctx, fills, texts } = fakeCtx()
     drawShareCard(ctx, MODEL, { avatar: null, qr: null })
-    // 4 行各自的色块顶边：行距 = 128 + 4 + (784 − 524 − 20 − 34)/4 = 132 + 51.5
+    // 4 行各自的色块顶边：行距固定 = 128 + 2 = 130（不再被剩余高度拉开）
     const blockTops = fills.filter((f) => f.alpha === 0.2).map((f) => f.y)
-    expect(blockTops).toEqual([168, 351.5, 535, 718.5])
-    // 译文 20px 一行，y=918..952（内容区下沿 = 952）——不再紧贴原文后、空出下面一大段
+    expect(blockTops).toEqual([168, 298, 428, 558])
+    expect(blockTops.slice(1).map((y, i) => y - blockTops[i]!)).toEqual([130, 130, 130])
+    // 译文 20px 一行，y=894..928（内容区下沿 = 页脚 1000 − 72）
     const trans = texts.find((t) => t.text.startsWith('悲观'))
-    expect(trans?.y).toBe(918)
+    expect(trans?.y).toBe(894)
     expect(trans?.font).toContain('20px')
-    // 最后一行词块底（846.5）与译文之间仍 >= 20 的间距（这里是 71.5）
-    expect(918 - (718.5 + 128)).toBeGreaterThanOrEqual(20)
-    // 页脚主内容（二维码顶 = 1000）没有被挤到：底边 952 上还留着 48
-    expect(952 + 48).toBe(1000)
+    // 剩余高度只留给词块→译文之间（最后一行词块底 686 → 译文 894，间距 208）。
+    expect(894 - (558 + 128)).toBeGreaterThanOrEqual(20)
+    // 页脚主内容（二维码顶 = 1000）没有被挤到：底边 928 上还留着 72
+    expect(928 + 72).toBe(1000)
   })
 
   it('⭐ 长句自动缩小字号（<96），仍按最大可放字号并贴底，不压页脚', () => {
@@ -155,20 +156,22 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     // 内边距 / gap 随 74px 等比：pad = round(74×8/48) = 12 → 块高 74 + 24 = 98
     expect(fills.some((f) => f.alpha === 0.2 && f.h === 98)).toBe(true)
     expect(fills.some((f) => f.alpha === 0.2 && f.h === 128)).toBe(false)
-    // 译文仍 20px 且底边贴 952（此处 2 行 ⇒ 顶边 952 − 68 = 884）
+    // 译文仍 20px 且底边贴 928（页脚上方 72）
     const transLines = texts.filter((t) => t.alpha === 0.5 && /Lì|悲观/.test(t.text))
     expect(transLines.length).toBeGreaterThan(0)
     const lastTrans = texts.filter((t) => t.alpha === 0.5 && t.y >= 800 && t.y < 1000).at(-1)
     expect(lastTrans?.font).toContain('20px')
-    expect(lastTrans ? lastTrans.y + 34 : 0).toBeCloseTo(952, 5)
+    expect(lastTrans ? lastTrans.y + 34 : 0).toBeCloseTo(928, 5)
   })
 
-  it('⭐ 没有译文时：剩余高度分给词块行距，最后一行词块底 = 952', () => {
+  it('⭐ 没有译文时：不分剩余高度，词块行距仍是固定 2px', () => {
     const { ctx, texts, fills } = fakeCtx()
     drawShareCard(ctx, { ...MODEL, translation: '' }, { avatar: null, qr: null })
+    const blockTops = fills.filter((f) => f.alpha === 0.2).map((f) => f.y)
+    expect(blockTops).toEqual([168, 298, 428, 558])
     const lastBlock = fills.filter((f) => f.alpha === 0.2).at(-1)
-    // 短句 96px、4 行；行距分掉余量后最后一块底边 = 168 + (4−1)×行距 + 128 = 952
-    expect(lastBlock ? lastBlock.y + lastBlock.h : 0).toBe(952)
+    // 短句 96px、4 行；固定 2px 行距 ⇒ 最后一块底边 = 168 + (4−1)×130 + 128 = 686
+    expect(lastBlock ? lastBlock.y + lastBlock.h : 0).toBe(686)
     expect(texts.some((t) => t.alpha === 0.5 && t.y > 168 && t.y < 1000)).toBe(false)
   })
 
