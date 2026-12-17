@@ -102,6 +102,28 @@
           </table>
         </div>
         <p id="pending-empty" class="muted empty" hidden>还没有待发布句子。用 jupin skill 添加金句吧。</p>
+
+        <!-- 编辑待发布草稿：只改文本字段。正文 / 词表 / 音频 / 封面是生成快照，不在这里改。 -->
+        <dialog id="pe-dialog" class="wd-dialog">
+          <form method="dialog" id="pe-form">
+            <h3>编辑待发布草稿</h3>
+            <label class="block">英文正文（生成快照，不能在这里改）
+              <textarea id="pe-text" rows="2" readonly></textarea>
+            </label>
+            <label class="block">译文<textarea id="pe-translation" rows="2"></textarea></label>
+            <label class="block">难度<select id="pe-difficulty"></select></label>
+            <label class="block">标签<select id="pe-tag"></select></label>
+            <label class="block">挑战宣言<input id="pe-challenge" type="text" maxlength="24" /></label>
+            <label class="block">朗读建议<input id="pe-reading" type="text" /></label>
+            <label class="block">语法建议<input id="pe-grammar" type="text" /></label>
+            <p class="muted tiny">只改文本字段；正文 / 词表 / 音频 / 封面是生成快照。已上线的环境不会自动同步这次修改。</p>
+            <p class="error" id="pe-error" hidden></p>
+            <div class="row end">
+              <button type="button" class="ghost" id="pe-cancel">取消</button>
+              <button type="submit" class="primary" id="pe-save">保存修改</button>
+            </div>
+          </form>
+        </dialog>
       </section>
 
       <!-- 句子详情（/article/<id>） -->

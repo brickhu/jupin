@@ -1810,6 +1810,7 @@ async function loadPending() {
   try {
     if (state.envs.length === 0) await loadEnvs()
     const data = await api("/api/pending")
+    applyServerConsts(data)
     state.pendingRecords = data.items || []
     renderPending()
   } catch (e) {
@@ -1949,6 +1950,14 @@ function renderPending() {
     tr.appendChild(envTd)
 
     const actionTd = document.createElement("td")
+    actionTd.className = "pending-actions"
+    const editBtn = document.createElement("button")
+    editBtn.type = "button"
+    editBtn.className = "ghost"
+    editBtn.textContent = "编辑"
+    editBtn.title = "编辑草稿的译文 / 难度 / 标签 / 挑战宣言 / 学习建议"
+    editBtn.addEventListener("click", function () { openPendingEditor(rec) })
+    actionTd.appendChild(editBtn)
     const delBtn = document.createElement("button")
     delBtn.type = "button"
     delBtn.className = "ghost danger"
@@ -1961,6 +1970,84 @@ function renderPending() {
     tbody.appendChild(tr)
   })
   renderPendingPublishState()
+}
+
+let editingPendingId = null
+
+/**
+ * 打开待发布草稿的编辑对话框。
+ * ⚠️ 只编辑不依赖重新生成音频的文本字段 —— 正文 / 词表 / 音频 / 封面是生成快照。
+ */
+function openPendingEditor(rec) {
+  editingPendingId = rec.id
+  $("#pe-text").value = rec.text || ""
+  $("#pe-translation").value = rec.translation || ""
+  const diff = $("#pe-difficulty")
+  diff.textContent = ""
+  levelOptions().forEach(function (lv) {
+    const o = document.createElement("option")
+    o.value = lv
+    o.textContent = lv
+    diff.appendChild(o)
+  })
+  diff.value = levelLabel(rec.difficulty)
+  const tag = $("#pe-tag")
+  tag.textContent = ""
+  const vocab = state.tagsVocabulary || []
+  vocab.forEach(function (t) {
+    const o = document.createElement("option")
+    o.value = t.name
+    o.textContent = t.name
+    tag.appendChild(o)
+  })
+  const curTag = (rec.tags || [])[0] || ""
+  if (curTag && !vocab.some(function (t) { return t.name === curTag })) {
+    const o = document.createElement("option")
+    o.value = curTag
+    o.textContent = curTag + "（旧）"
+    tag.appendChild(o)
+  }
+  tag.value = curTag
+  $("#pe-challenge").value = rec.challenge || ""
+  $("#pe-reading").value = readingTipOf(rec.tips)
+  $("#pe-grammar").value = grammarTipOf(rec.tips)
+  errBox("#pe-error", "")
+  $("#pe-save").disabled = false
+  $("#pe-dialog").showModal()
+}
+
+async function savePendingEditor(ev) {
+  ev.preventDefault()
+  if (!editingPendingId || state.busy) return
+  const id = editingPendingId
+  const reading = $("#pe-reading").value.trim()
+  const grammar = $("#pe-grammar").value.trim()
+  const tips = []
+  if (reading) tips.push({ kind: "reading", text: reading })
+  if (grammar) tips.push({ kind: "grammar", text: grammar })
+  const tag = $("#pe-tag").value
+  const payload = {
+    translation: $("#pe-translation").value.trim(),
+    difficulty: $("#pe-difficulty").value,
+    tags: tag ? [tag] : [],
+    challenge: $("#pe-challenge").value.trim(),
+    tips: tips,
+  }
+  state.busy = true
+  $("#pe-save").disabled = true
+  errBox("#pe-error", "")
+  try {
+    await api("/api/pending/" + encodeURIComponent(id), { method: "PUT", body: payload })
+    $("#pe-dialog").close()
+    editingPendingId = null
+    await loadPending()
+    toast("已保存待发布修改")
+  } catch (e) {
+    errBox("#pe-error", e.message)
+  } finally {
+    state.busy = false
+    $("#pe-save").disabled = false
+  }
 }
 
 /**
@@ -2035,6 +2122,9 @@ $("#pending-all").addEventListener("change", function (ev) {
   renderPendingPublishState()
 })
 $("#pending-publish").addEventListener("click", function () { publishPendingSelected() })
+$("#pe-cancel").addEventListener("click", function () { $("#pe-dialog").close() })
+$("#pe-form").addEventListener("submit", savePendingEditor)
+$("#pe-dialog").addEventListener("close", function () { editingPendingId = null })
 
 /* ============================ 管理员账号 ============================ */
 

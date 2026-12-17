@@ -1616,10 +1616,57 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   // ---- 待发布（jupin skill 产出；发布由用户在这里显式选环境）----
   if (path === '/api/pending' && req.method === 'GET') {
-    return ok(res, { items: await pendingStore.list() })
+    return ok(res, {
+      items: await pendingStore.list(),
+      /** 待发布页的编辑表单与句库共用同一套词表 / 难度刻度（不另抄一份） */
+      levelLabels: CEFR_LEVELS,
+      tagsVocabulary: TAG_VOCABULARY,
+    })
   }
 
   const pendingOne = /^\/api\/pending\/([0-9a-f]{16})$/.exec(path)
+  /**
+   * ⭐ 只改「不依赖重新生成音频」的文本字段。
+   * ⚠️ 正文 / 词表 / 音频 / 封面是同一份生成快照，不从这里改：
+   *    改正文会换 id（另一条），改 instruction 得重生成标准音 —— 那是另一条路。
+   */
+  if (pendingOne && req.method === 'PUT') {
+    const id = pendingOne[1]!
+    const rec = await pendingStore.get(id)
+    if (!rec) return fail(res, '待发布项不存在', 404)
+    const b = await body(req)
+    const has = (k: string) => Object.prototype.hasOwnProperty.call(b, k)
+
+    if (has('translation')) {
+      const v = String(b.translation ?? '').trim()
+      if (!v) return fail(res, '译文不能为空')
+      rec.translation = v
+    }
+    if (has('difficulty')) {
+      const v = normalizeLevel(b.difficulty)
+      if (v === null) return fail(res, '难度必须是 A1 / A2 / B1 / B2 / C1 / C2 之一')
+      rec.difficulty = v
+    }
+    if (has('tags')) {
+      const raw = normalizeTags(Array.isArray(b.tags) ? b.tags : [])
+      const unknown = unknownTagsOf(raw)
+      if (unknown.length > 0) return fail(res, '标签不在词表内：' + unknown.join(' / '))
+      const tags = filterKnownTags(raw)
+      if (tags.length === 0) return fail(res, '至少保留 1 个共鸣标签')
+      rec.tags = tags
+    }
+    if (has('challenge')) {
+      const v = String(b.challenge ?? '').trim()
+      if (!v) return fail(res, '挑战宣言不能为空')
+      rec.challenge = v
+    }
+    if (has('tips')) {
+      rec.tips = normalizeTips(b.tips)
+    }
+    await pendingStore.save(rec)
+    return ok(res, { item: rec })
+  }
+
   if (pendingOne && req.method === 'DELETE') {
     const removed = await pendingStore.remove(pendingOne[1]!)
     if (!removed) return fail(res, '待发布项不存在', 404)
