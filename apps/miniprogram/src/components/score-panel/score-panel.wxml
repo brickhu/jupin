@@ -12,29 +12,29 @@
       value="{{item.value}}"
       pct="{{item.pct}}"
       tone="{{item.tone}}"
-      delay="{{item.delay}}"
+      delay="{{item.delay + revealDelay}}"
     />
   </view>
 
   <view class="flex flex-none items-start font-jupin text-[72px] leading-[1em] tabular-nums">
     <view wx:if="{{showHundred}}" class="inline-block w-[44px] h-[1em] overflow-hidden leading-[1em]">
-      <view class="flex flex-col leading-[1em] will-change-transform" style="transform:translateY(-{{digitHundred}}em);transition:transform 900ms cubic-bezier(0.22,1,0.36,1) 90ms">
+      <view class="flex flex-col leading-[1em] will-change-transform" style="transform:translateY(-{{digitHundred}}em);transition:transform 900ms cubic-bezier(0.22,1,0.36,1) {{revealDelay + 90}}ms">
         <text wx:for="{{rollDigits}}" wx:key="*this" class="block h-[1em] leading-[1em] text-center">{{item}}</text>
       </view>
     </view>
     <view class="inline-block w-[44px] h-[1em] overflow-hidden leading-[1em]">
-      <view class="flex flex-col leading-[1em] will-change-transform" style="transform:translateY(-{{digitTens}}em);transition:transform 900ms cubic-bezier(0.22,1,0.36,1) 90ms">
+      <view class="flex flex-col leading-[1em] will-change-transform" style="transform:translateY(-{{digitTens}}em);transition:transform 900ms cubic-bezier(0.22,1,0.36,1) {{revealDelay + 90}}ms">
         <text wx:for="{{rollDigits}}" wx:key="*this" class="block h-[1em] leading-[1em] text-center">{{item}}</text>
       </view>
     </view>
     <view class="inline-block w-[44px] h-[1em] overflow-hidden leading-[1em]">
-      <view class="flex flex-col leading-[1em] will-change-transform" style="transform:translateY(-{{digitOnes}}em);transition:transform 900ms cubic-bezier(0.22,1,0.36,1) 90ms">
+      <view class="flex flex-col leading-[1em] will-change-transform" style="transform:translateY(-{{digitOnes}}em);transition:transform 900ms cubic-bezier(0.22,1,0.36,1) {{revealDelay + 90}}ms">
         <text wx:for="{{rollDigits}}" wx:key="*this" class="block h-[1em] leading-[1em] text-center">{{item}}</text>
       </view>
     </view>
     <text class="block w-[10px] h-[1em] leading-[1em] text-[24px] text-center">.</text>
     <view class="inline-block w-[18px] h-[1em] overflow-hidden text-[24px] leading-[1em]">
-      <view class="flex flex-col leading-[1em] will-change-transform" style="transform:translateY(-{{digitTenths}}em);transition:transform 900ms cubic-bezier(0.22,1,0.36,1) 90ms">
+      <view class="flex flex-col leading-[1em] will-change-transform" style="transform:translateY(-{{digitTenths}}em);transition:transform 900ms cubic-bezier(0.22,1,0.36,1) {{revealDelay + 90}}ms">
         <text wx:for="{{rollDigits}}" wx:key="*this" class="block h-[1em] leading-[1em] text-center">{{item}}</text>
       </view>
     </view>

@@ -393,6 +393,12 @@
 - ⭐ **结果态的逐词底色依次淡入**：confirm 与最佳战绩页进入结果态时，评分词块按词序依次显示底色——
   每个词 240ms ease-out 淡入，相邻词延迟 60ms；离开结果态再进入会重播。
   plain / recording（underline）的词块不触发。
+- ⭐ **confirm 的入场顺序**：进入 confirm 后先播逐词底色；最后一个词结束 + 80ms 才淡入底部分数
+  （👍 行 + `score-panel`）；三条分值条与总分滚轮在分数淡入后 180ms 同一拍起跑
+  （分值条 760ms、总分 900ms）；分数动画结束后再等 120ms，footer（分隔线 + 前高 → 本次 +
+  圆形确认键）才淡入。footer 从 confirm 开始就占好同高位置（透明、`pointer-events-none`），
+  到点前点不到确认。延迟由 `lib/confirm-reveal.ts` 按词数算成 `checkScoreDelayMs` /
+  `checkFooterDelayMs`（`animation-delay` 与 `score-panel` 的 `revealDelay`）。
 - ⭐ **三个测评维度的分值条颜色用 `theme.colors.assessment`**：地道 = `assessment-accent`、
   精准 = `assessment-accuracy`、流利 = `assessment-fluency`；条与轨道都直接用对应的
   `bg-assessment-*` 工具类（轨道同色低透明度）。

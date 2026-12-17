@@ -52,6 +52,7 @@ import { formatScore, plainWordsOf } from '@jushuo/shared'
 import { syllablePartsOfWord, type SyllablePart } from '../../lib/syllable-view'
 import { scoreClassOf } from '../../lib/score-colors'
 import { wordVariantOf } from '../../lib/word-colors'
+import { confirmRevealTimeline } from '../../lib/confirm-reveal'
 
 import { navPadTop } from '../../lib/nav'
 import { stopVoice, webAudioStatus } from '../../lib/audio/webaudio'
@@ -290,6 +291,10 @@ function newScratch() {
     destroyed: false,
     /** 上一次点击的时间戳 —— 双击收藏用（< 350ms 认作双击） */
     lastTapAt: 0,
+    /** ⭐ confirm 入场：footer 到点解禁的计时器（离开 confirm / 重进时清掉） */
+    checkFooterTimer: null as ReturnType<typeof setTimeout> | null,
+    /** ⭐ confirm 入场：同一次确认的 key（livePatch 再进来时不再重置 / 重播） */
+    confirmRevealKey: '',
     /** 候选单击（等一等看是不是双击第一下）的定时器；双击时清掉 */
     tapTimer: null as ReturnType<typeof setTimeout> | null,
     /** 长按触发时刻：此后 ~600ms 内的 tap 都是长按的尾巴，直接忽略 */
@@ -484,6 +489,14 @@ Component({
     checkTipText: '',
     /** 这一把是这句的第几次挑战（0 = 老数据没有） */
     checkAttemptNo: 0,
+    /**
+     * ⭐ confirm 入场时间轴（从进入 confirm 起算的 ms）：词动画结束 → 分数 → footer。
+     * WXML 直接把它们当 animation-delay / revealDelay 用（见 lib/confirm-reveal）。
+     */
+    checkScoreDelayMs: 0,
+    checkFooterDelayMs: 0,
+    /** footer 到点后才允许点确认；之前只有占位（pointer-events-none） */
+    checkFooterReady: false,
     /** confirm 态：展开的提交信息 */
     checkInfoRows: [] as { label: string; value: string }[],
     /** confirm 态：确认请求在飞（按钮转圈 / 防连点） */
@@ -830,6 +843,7 @@ Component({
       s.unsubBuffer?.()
       s.unsubBuffer = null
       this.stopRecTimer()
+      this.stopConfirmFooterReveal()
       stopAudio()
       this.disposeMic()
     },
@@ -877,7 +891,16 @@ Component({
             ? state
             : 'idle'
       if (this.data.phase !== phase) {
-        this.setData({ phase })
+        const leavingConfirm = phase !== 'confirm' && this.data.phase === 'confirm'
+        if (leavingConfirm) {
+          this.stopConfirmFooterReveal()
+          this.data.scratch.confirmRevealKey = ''
+        }
+        this.setData(
+          leavingConfirm
+            ? { phase, checkFooterReady: false, checkScoreDelayMs: 0, checkFooterDelayMs: 0 }
+            : { phase },
+        )
         if (phase === 'idle') this.clearCheckView()
         /**
          * ⚠️⚠️ **从浏览态进入覆盖态（录音 / 已录 / 检测中 / confirm）时，直接 `stop()` 而不是 `pause()`**
@@ -1053,7 +1076,15 @@ Component({
         this.stopRecTimer()
         const check = item?.check ?? null
         if (check) {
-          this.setData({
+          const timeline = confirmRevealTimeline(check.wordClasses.length)
+          /**
+           * ⚠️ confirm 期间父级还会因收藏 / 人数 / 头像晚到而就地刷新 playItemInfo 并再进来一次
+           *    （livePatch）。同一次确认的战绩只播一次入场：同一个 key 不再重置 footer 占位 / 计时器。
+           */
+          const revealKey =
+            (item?.articleId ?? '') + ':' + (check.submissionId ?? '') + ':' + check.scoreText
+          const firstReveal = this.data.scratch.confirmRevealKey !== revealKey
+          const patch: Record<string, unknown> = {
             checkArticleId: item?.articleId ?? '',
             checkWordVariants: check.wordClasses.map(wordVariantOf),
             checkScoreText: check.scoreText,
@@ -1072,7 +1103,15 @@ Component({
             checkInfoRows: check.infoRows,
             voiceSrc: '',
             voiceDurMs: check.durationMs,
-          })
+          }
+          if (firstReveal) {
+            patch.checkScoreDelayMs = timeline.scoreMs
+            patch.checkFooterDelayMs = timeline.footerMs
+            patch.checkFooterReady = false
+            this.data.scratch.confirmRevealKey = revealKey
+          }
+          this.setData(patch)
+          if (firstReveal) this.armConfirmFooterReveal(timeline.footerMs)
         }
       }
     },
@@ -1383,6 +1422,8 @@ Component({
 
     /** 清掉 confirm 态挂在正文上的那些染色 / 分数卡 / 提交信息 */
     clearCheckView(): void {
+      this.stopConfirmFooterReveal()
+      this.data.scratch.confirmRevealKey = ''
       if (this.data.checkArticleId || this.data.checkWordVariants.length > 0 || this.data.checkScoreText) {
         this.setData({
           checkArticleId: '',
@@ -1398,6 +1439,9 @@ Component({
           checkTipText: '',
           checkInfoRows: [],
           checkAttemptNo: 0,
+          checkScoreDelayMs: 0,
+          checkFooterDelayMs: 0,
+          checkFooterReady: false,
           checkBusy: false,
         })
       }
@@ -2270,7 +2314,7 @@ Component({
      * ⚠️ 请求在飞时忽略连点（控制器那边还有一道）。
      */
     onConfirm(): void {
-      if (this.data.checkBusy) return
+      if (this.data.checkBusy || !this.data.checkFooterReady) return
       this.emitStateChange({ kind: 'confirm' })
     },
 
@@ -2282,6 +2326,28 @@ Component({
       const next = v === true
       if (this.data.checkBusy === next) return
       this.setData({ checkBusy: next })
+    },
+
+    /**
+     * ⭐ confirm 的 footer 到点解禁（之前 pointer-events-none，动画没出来就点不到确认）。
+     * 视觉上的延迟是 WXML 的 animation-delay；这里只负责"到点之后可点"。
+     */
+    armConfirmFooterReveal(ms: number): void {
+      this.stopConfirmFooterReveal()
+      const s = this.data.scratch
+      s.checkFooterTimer = setTimeout(() => {
+        s.checkFooterTimer = null
+        if (s.destroyed || this.data.phase !== 'confirm') return
+        this.setData({ checkFooterReady: true })
+      }, Math.max(0, Number(ms) || 0))
+    },
+
+    stopConfirmFooterReveal(): void {
+      const s = this.data.scratch
+      if (s.checkFooterTimer !== null) {
+        clearTimeout(s.checkFooterTimer)
+        s.checkFooterTimer = null
+      }
     },
 
     /** 录音计时器 */

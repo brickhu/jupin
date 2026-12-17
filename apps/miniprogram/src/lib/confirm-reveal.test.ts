@@ -1,0 +1,51 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+import {
+  CONFIRM_FOOTER_GAP_MS,
+  CONFIRM_SCORE_GAP_MS,
+  SCORE_LEAD_MS,
+  SCORE_ROLL_MS,
+  WORD_FILL_MS,
+  WORD_STAGGER_MS,
+  confirmRevealTimeline,
+} from './confirm-reveal'
+
+const read = (p: string) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf-8')
+
+describe('confirmRevealTimeline —— confirm 入场时间轴', () => {
+  it('⭐ 词动画全部结束后才到分数面板，分数动画结束后才到 footer', () => {
+    const t = confirmRevealTimeline(10)
+    // 第 10 个词：9×60 开始、240ms 结束 = 780
+    expect(t.scoreMs).toBe((10 - 1) * WORD_STAGGER_MS + WORD_FILL_MS + CONFIRM_SCORE_GAP_MS)
+    expect(t.scoreMs).toBe(860)
+    expect(t.footerMs).toBe(t.scoreMs + SCORE_LEAD_MS + SCORE_ROLL_MS + CONFIRM_FOOTER_GAP_MS)
+    expect(t.footerMs).toBe(2060)
+  })
+
+  it('一个词与零个词也给出合法、不倒退的时间轴', () => {
+    expect(confirmRevealTimeline(1)).toEqual({ scoreMs: 320, footerMs: 1520 })
+    expect(confirmRevealTimeline(0)).toEqual({ scoreMs: 80, footerMs: 1280 })
+    // 词越多，后面越晚；同输入稳定
+    expect(confirmRevealTimeline(4).scoreMs).toBeGreaterThan(confirmRevealTimeline(3).scoreMs)
+    expect(confirmRevealTimeline(5)).toEqual(confirmRevealTimeline(5))
+    // 非法输入按 0 处理，不能变成 NaN 传给 animation-delay
+    expect(confirmRevealTimeline(Number.NaN)).toEqual(confirmRevealTimeline(0))
+  })
+
+  it('⭐ 时长常量与实现同源：词动画 60/240、分数同拍 180、总分滚 900', () => {
+    const sentenceItem = read('../components/sentence-item/sentence-item.wxml')
+    const uno = read('../../uno.config.mjs')
+    const panel = read('../components/score-panel/score-panel.ts')
+    const panelWxml = read('../components/score-panel/score-panel.wxml')
+    expect(sentenceItem).toContain(`animation-delay:{{index * ${WORD_STAGGER_MS}}}ms`)
+    expect(uno).toContain(`word-fill ${WORD_FILL_MS}ms ease-out both`)
+    // 分值条：挂载后 60ms 写 width 的定时 + 120ms delay = 180ms；总分：90ms 定时 + 90ms delay = 180ms
+    expect(panel).toContain('const BAR_LEAD_MS = 120')
+    expect(panelWxml).toContain('delay="{{item.delay + revealDelay}}"')
+    expect(panelWxml).toContain('revealDelay + 90')
+    expect(SCORE_LEAD_MS).toBe(120 + 60)
+    expect(SCORE_LEAD_MS).toBe(90 + 90)
+  })
+})

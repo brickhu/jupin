@@ -2,8 +2,10 @@
  * 分值面板：三条分值条 + 右侧超大总分。
  *
  * ⚠️ 动画只写 data，CSS 负责过渡：
- *   · 三条分条在 score-bar 里 width:0 → pct（错开 80ms）；
+ *   · 三条分条在 score-bar 里 width:0 → pct；
  *   · 总分逐位滚轮从 0 滚到目标（00.0 → 98.9）：每格 0–9 竖排，只改 translateY。
+ * ⭐ confirm 入场：`revealDelay`（页面按词数算好的绝对延迟）让上面两套动画一起等词块上完色；
+ *    三条分值条与总分滚轮在同一拍起跑（都等于 revealDelay + 180ms），不是逐条错开。
  * 不再挂 score-rings 的环卡：这里是确认页专用的新版布局。
  */
 import { scoreDigitsOf } from '../../lib/score-digits'
@@ -20,6 +22,13 @@ const TONE_OF: Record<string, DimTone> = { standard: 'accent', accuracy: 'fluenc
 const timers = new WeakMap<object, ReturnType<typeof setTimeout>>()
 type BarRow = { key: string; label: string; value: string; pct: number; tone: DimTone; delay: number }
 
+/**
+ * score-bar 挂载后 60ms 才写目标 width（自己在 score-bar 里），这里再等 120ms → 180ms；
+ * 总分是挂载后 90ms 写目标、WXML 再 transition-delay 90ms → 也是 180ms。
+ * 两条链路要对齐，改一个必须同时改另一个。
+ */
+const BAR_LEAD_MS = 120
+
 Component({
   options: { virtualHost: true },
   properties: {
@@ -27,6 +36,8 @@ Component({
     score: { type: String, value: '0.0' },
     /** renderParts 的输出：{ key,label,value,pct }[]；只取地道/精准/流利 */
     dims: { type: Array, value: [] },
+    /** 页面算好的确认页入场延迟（ms）：词块依次上完色后才让分值条 / 总分滚轮起跑 */
+    revealDelay: { type: Number, value: 0 },
   },
   data: {
     rows: [] as BarRow[],
@@ -59,7 +70,7 @@ Component({
     prepareDims() {
       const dims = (this.data.dims || []) as { key?: string; label?: string; value?: string; pct?: number }[]
       this.setData({
-        rows: dims.slice(0, 3).map((d, i) => {
+        rows: dims.slice(0, 3).map((d) => {
           const key = String(d.key ?? '')
           return {
             key,
@@ -67,7 +78,7 @@ Component({
             value: String(d.value ?? '—'),
             pct: Math.max(0, Math.min(100, Number(d.pct) || 0)),
             tone: TONE_OF[key] ?? 'accent',
-            delay: i * 80,
+            delay: BAR_LEAD_MS,
           }
         }),
       })

@@ -81,15 +81,18 @@
             ⭐ confirm：新分值面板（设计稿 1. pages/index/confirm）；点评文案已去掉。
             ⚠️ 三条「地道/精准/流利」的分值条与右侧大总分都在 <score-panel> 里；
                这里只负责把它推到内容底部，其它扣分维度不上界面。
+            ⭐ 入场：等逐词上色全部结束（checkScoreDelayMs）才淡入；score-panel 里的分值条 /
+               总分滚轮再等 revealDelay 同一拍起跑。
           -->
           <view wx:if="{{checkScoreText && item.articleId === checkArticleId}}"
-                class="mt-auto mb-[24px] transition-[opacity,transform] duration-[280ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{phase === 'confirm' ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-[8rpx] pointer-events-none'}}">
+                class="mt-auto mb-[24px] transition-[opacity,transform] duration-[280ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{phase === 'confirm' ? 'opacity-100 translate-y-0 animate-sl-body-in' : 'opacity-0 translate-y-[8rpx] pointer-events-none'}}"
+                style="animation-delay:{{checkScoreDelayMs}}ms">
             <view class="flex items-center gap-sm px-[4rpx] mb-[24rpx]">
               <text class="text-[40rpx] leading-[56rpx]">👍</text>
               <text wx:if="{{checkAttemptNo > 0}}" class="text-[26rpx] leading-[36rpx] text-page-on/60">第{{checkAttemptNo}}次挑战</text>
               <text wx:else class="text-[26rpx] leading-[36rpx] text-page-on/60">本次挑战</text>
             </view>
-            <score-panel score="{{checkScoreText}}" dims="{{checkDims}}" />
+            <score-panel score="{{checkScoreText}}" dims="{{checkDims}}" revealDelay="{{checkScoreDelayMs}}" />
           </view>
 
           <view wx:if="{{item.translation}}"
@@ -271,7 +274,11 @@
         ⭐ confirm 态布局（2026-12-16 用户给图）：
         分隔线 + 左「最佳战绩标签 / 前高 → 本次」+ 右圆形确认键。
         ⚠️ 没有返回 / 重读 / 分享：confirm 只有「确认」这一条主路。
+        ⭐ 整块从 confirm 开始就占好位置（opacity 由 animation 的 from 帧藏住）：
+           等词块上完色 → 分数条与总分滚轮跑完 → 才淡入；到点前 pointer-events-none 不能点。
       -->
+      <view class="w-full animate-sl-body-in {{checkFooterReady ? '' : 'pointer-events-none'}}"
+            style="animation-delay:{{checkFooterDelayMs}}ms">
       <view class="w-full h-[2rpx] bg-page-on/15 mb-[24px]"></view>
       <view class="w-full flex items-end justify-between gap-md">
         <view class="min-w-0 flex-1">
@@ -297,6 +304,7 @@
               aria-role="button" aria-label="{{checkBtnText}}">
           <ui-button variant="fill" size="104rpx" roundness="full" onlyIcon icon="local:yes" loading="{{checkBusy}}" bind:press="onConfirm" />
         </view>
+      </view>
       </view>
     </block>
   </view>
