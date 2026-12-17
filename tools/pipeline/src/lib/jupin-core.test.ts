@@ -67,7 +67,7 @@ describe('候选表', () => {
 
 describe('prepareCandidates —— gradeArticles 之后的最后一道归一', () => {
   const raw = 'The best is yet to come. — Anonymous'
-  const candidate: ArticleCandidate = {
+  const candidate = {
     text: raw,
     translation: '最好的尚未来临。',
     difficulty: 'B1',
@@ -79,8 +79,9 @@ describe('prepareCandidates —— gradeArticles 之后的最后一道归一', (
     meanings: [],
     tags: ['成长'],
     instruction: 'Read it warmly.',
+    emphasis: [],
     challenge: '这句要慢慢读',
-  }
+  } as unknown as ArticleCandidate
 
   it('去署名后按最终正文重算词表 + 连读 + id，并沿用 emphasis 缺省', () => {
     const text = stripAttribution(raw)
