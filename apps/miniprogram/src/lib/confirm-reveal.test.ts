@@ -3,8 +3,8 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 import {
-  CONFIRM_FOOTER_GAP_MS,
   CONFIRM_SCORE_GAP_MS,
+  SCORE_BAR_MS,
   SCORE_LEAD_MS,
   SCORE_ROLL_MS,
   WORD_FILL_MS,
@@ -20,13 +20,15 @@ describe('confirmRevealTimeline —— confirm 入场时间轴', () => {
     // 第 10 个词：9×60 开始、240ms 结束 = 780
     expect(t.scoreMs).toBe((10 - 1) * WORD_STAGGER_MS + WORD_FILL_MS + CONFIRM_SCORE_GAP_MS)
     expect(t.scoreMs).toBe(860)
-    expect(t.footerMs).toBe(t.scoreMs + SCORE_LEAD_MS + SCORE_ROLL_MS + CONFIRM_FOOTER_GAP_MS)
-    expect(t.footerMs).toBe(2060)
+    // footer 跟分值条结束走（180 + 760），不等 900ms 的总分滚轮
+    expect(t.footerMs).toBe(t.scoreMs + SCORE_LEAD_MS + SCORE_BAR_MS)
+    expect(t.footerMs).toBe(1800)
+    expect(t.footerMs).toBeLessThan(t.scoreMs + SCORE_LEAD_MS + SCORE_ROLL_MS)
   })
 
   it('一个词与零个词也给出合法、不倒退的时间轴', () => {
-    expect(confirmRevealTimeline(1)).toEqual({ scoreMs: 320, footerMs: 1520 })
-    expect(confirmRevealTimeline(0)).toEqual({ scoreMs: 80, footerMs: 1280 })
+    expect(confirmRevealTimeline(1)).toEqual({ scoreMs: 320, footerMs: 1260 })
+    expect(confirmRevealTimeline(0)).toEqual({ scoreMs: 80, footerMs: 1020 })
     // 词越多，后面越晚；同输入稳定
     expect(confirmRevealTimeline(4).scoreMs).toBeGreaterThan(confirmRevealTimeline(3).scoreMs)
     expect(confirmRevealTimeline(5)).toEqual(confirmRevealTimeline(5))

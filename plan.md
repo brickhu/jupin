@@ -2468,7 +2468,8 @@
   · 用户：「footer基本上把占位放好，然后完成词块逐个上色动画，然后显示底部分数，
     分值条和总分的数字动画同步执行，然后再显示底部按钮」。
   · `lib/confirm-reveal.ts` 按词数算时间轴：`scoreMs = (n−1)×60 + 240 + 80`；
-    `footerMs = scoreMs + 180 + 900 + 120`。confirm 的分数块用 `animation-delay: checkScoreDelayMs`，
+    `footerMs = scoreMs + 180 + 760`（分值条跑完就出 footer，不等 900ms 的总分滚轮）。
+    confirm 的分数块用 `animation-delay: checkScoreDelayMs`，
     `score-panel` 用 `revealDelay`：三条分值条与总分滚轮统一在 +180ms 起跑（去掉原来逐条 80ms 错开）；
     footer 整块从 confirm 起占位、`animate-sl-body-in` + `animation-delay: checkFooterDelayMs` 淡入，
     到点前 `pointer-events-none`，`checkFooterReady` 的计时器 + `onConfirm` 双挡。

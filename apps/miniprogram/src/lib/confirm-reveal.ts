@@ -2,6 +2,7 @@
  * ⭐ confirm（战绩确认页）的入场时间轴（毫秒）。
  *
  * 顺序：逐词底色 → 底部分数（分值条 + 总分滚轮同时起跑）→ footer 的确认按钮。
+ * footer 等**分值条**跑完就出现（760ms），不等 900ms 的总分滚轮（两者尾部短时重叠）。
  * ⚠️ 时间轴是「进入 confirm」起的绝对偏移；页面只把两个数放进 data，
  *    WXML 用 `animation-delay` / 组件的 `revealDelay` 消费，不靠一连串 setTimeout 接力。
  *
@@ -16,10 +17,10 @@ export const WORD_FILL_MS = 240
 export const CONFIRM_SCORE_GAP_MS = 80
 /** 分值条 / 总分滚轮相对 revealDelay 的统一起跑时间（60+120 = 90+90 = 180） */
 export const SCORE_LEAD_MS = 180
-/** 总分滚轮 900ms（比 760ms 的分值条长，等它结束） */
+/** 总分滚轮 900ms */
 export const SCORE_ROLL_MS = 900
-/** 分数动画结束 → footer 的确认按钮出现 */
-export const CONFIRM_FOOTER_GAP_MS = 120
+/** 分值条 760ms：footer 从分值条结束起出现，不等总分滚完 */
+export const SCORE_BAR_MS = 760
 
 export interface ConfirmRevealTimeline {
   /** 进入 confirm 后，分数面板（连同上面的 👍 行）淡入的时刻 */
@@ -34,6 +35,6 @@ export function confirmRevealTimeline(wordCount: number): ConfirmRevealTimeline 
   const scoreMs = wordEndMs + CONFIRM_SCORE_GAP_MS
   return {
     scoreMs,
-    footerMs: scoreMs + SCORE_LEAD_MS + SCORE_ROLL_MS + CONFIRM_FOOTER_GAP_MS,
+    footerMs: scoreMs + SCORE_LEAD_MS + SCORE_BAR_MS,
   }
 }

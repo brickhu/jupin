@@ -275,7 +275,8 @@
         分隔线 + 左「最佳战绩标签 / 前高 → 本次」+ 右圆形确认键。
         ⚠️ 没有返回 / 重读 / 分享：confirm 只有「确认」这一条主路。
         ⭐ 整块从 confirm 开始就占好位置（opacity 由 animation 的 from 帧藏住）：
-           等词块上完色 → 分数条与总分滚轮跑完 → 才淡入；到点前 pointer-events-none 不能点。
+           等词块上完色 → 分数条与总分滚轮开跑 → 分值条跑完就淡入（不等总分滚完）；
+           到点前 pointer-events-none 不能点。
       -->
       <view class="w-full animate-sl-body-in {{checkFooterReady ? '' : 'pointer-events-none'}}"
             style="animation-delay:{{checkFooterDelayMs}}ms">
