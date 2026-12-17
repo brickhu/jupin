@@ -571,12 +571,9 @@ export function drawShareCard(
   }
 
   /**
-   * ⭐ 词块行距固定 2px（不参与分配）；剩余高度只留给词块→译文之间：
-   *    第一行贴内容区顶（168）、译文最后一行底贴内容区底（928）。
-   *    没有译文时剩余高度不分配，词块保持顶对齐 + 固定 2px 行距。
+   * ⭐ 所有间距都固定：词块行距 2px、词块→译文 20px，不拿剩余高度去撑开任何一处。
+   *    第一行贴内容区顶（168），译文紧跟最后一行词块之后；内容不必强撑到内容区底（928）。
    */
-  const usedMin = sentence.blockH + (transLines.length > 0 ? TRANS_MIN_GAP + transLines.length * BEST_TRANS_LH : 0)
-  const extra = Math.max(0, CONTENT_H - usedMin)
   const lineStep = sentence.lineH
   const wordBoxH = sentence.lineBoxH
 
@@ -626,12 +623,12 @@ export function drawShareCard(
     lineY += lineStep
   }
 
-  // ── 译文：20px / 50%，整组底边贴内容区下沿（页脚上方 72）──
+  // ── 译文：20px / 行高 22 / 50%，紧跟词块后固定 20px（不吸剩余高度）──
   if (transLines.length > 0) {
     const sentenceBottom = sentence.lines.length === 0
       ? sentenceTop
       : sentenceTop + (sentence.lines.length - 1) * lineStep + wordBoxH
-    let transTop = sentenceBottom + TRANS_MIN_GAP + extra
+    let transTop = sentenceBottom + TRANS_MIN_GAP
     setFont(ctx, BEST_TRANS_FONT, FONT_FAMILY)
     ctx.fillStyle = model.fg
     ctx.globalAlpha = 0.5

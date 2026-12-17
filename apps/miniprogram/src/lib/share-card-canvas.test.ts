@@ -121,24 +121,23 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     expect(String(drawShareCard)).not.toContain('UNDERLINE_DOT')
   })
 
-  it('⭐ 短句自动放大到 96；词块横纵 gap 固定 2px，译文底边停在页脚上方 72（y=928）', () => {
+  it('⭐ 短句自动放大到 96；词块横纵 gap 固定 2px，译文紧跟词块固定 20px', () => {
     const { ctx, fills, texts } = fakeCtx()
     drawShareCard(ctx, MODEL, { avatar: null, qr: null })
     // 4 行各自的色块顶边：行距固定 = 128 + 2 = 130（不再被剩余高度拉开）
     const blockTops = fills.filter((f) => f.alpha === 0.2).map((f) => f.y)
     expect(blockTops).toEqual([168, 298, 428, 558])
     expect(blockTops.slice(1).map((y, i) => y - blockTops[i]!)).toEqual([130, 130, 130])
-    // 译文 20px 一行、行高 1.1（22px），y=906..928（内容区下沿 = 页脚 1000 − 72）
+    // 译文 20px 一行、行高 1.1（22px）：最后一行词块底 686 + 固定 20 ⇒ y=706..728
     const trans = texts.find((t) => t.text.startsWith('悲观'))
-    expect(trans?.y).toBe(906)
+    expect(trans?.y).toBe(706)
     expect(trans?.font).toContain('20px')
-    // 剩余高度只留给词块→译文之间（最后一行词块底 686 → 译文 906，间距 220）。
-    expect(906 - (558 + 128)).toBeGreaterThanOrEqual(20)
-    // 页脚主内容（二维码顶 = 1000）没有被挤到：底边 928 上还留着 72
-    expect(928 + 72).toBe(1000)
+    // 词块→译文 固定 20px，不再把剩余高度塞在这里
+    expect(706 - (558 + 128)).toBe(20)
+    expect(706 + 22).toBeLessThanOrEqual(928)
   })
 
-  it('⭐ 长句自动缩小字号（<96），仍按最大可放字号并贴底，不压页脚', () => {
+  it('⭐ 长句自动缩小字号（<96），译文紧跟词块固定 20px，不压页脚', () => {
     const text =
       'A pessimist is one who makes difficulties of his opportunities and an optimist is one who makes opportunities of his difficulties.'
     const { ctx, fills, texts } = fakeCtx()
@@ -156,21 +155,22 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     // 内边距 / gap 随 74px 等比：pad = round(74×8/48) = 12 → 块高 74 + 24 = 98
     expect(fills.some((f) => f.alpha === 0.2 && f.h === 98)).toBe(true)
     expect(fills.some((f) => f.alpha === 0.2 && f.h === 128)).toBe(false)
-    // 译文仍 20px 且底边贴 928（页脚上方 72）
+    // 译文仍 20px，且与最后一行词块固定相隔 20px
     const transLines = texts.filter((t) => t.alpha === 0.5 && /Lì|悲观/.test(t.text))
     expect(transLines.length).toBeGreaterThan(0)
     const lastTrans = texts.filter((t) => t.alpha === 0.5 && t.y >= 800 && t.y < 1000).at(-1)
     expect(lastTrans?.font).toContain('20px')
-    expect(lastTrans ? lastTrans.y + 22 : 0).toBeCloseTo(928, 5)
+    const lastBlockBottom = Math.max(...fills.filter((f) => f.alpha === 0.2).map((f) => f.y + f.h))
+    expect(lastTrans ? lastTrans.y - lastBlockBottom : 0).toBe(20)
   })
 
   it('⭐ 战绩卡译文行高 = 1.1（20px ⇒ 22px），多行也按 22 排', () => {
     const { ctx, texts } = fakeCtx()
     drawShareCard(ctx, { ...MODEL, translation: '译文'.repeat(50) }, { avatar: null, qr: null })
-    const lines = texts.filter((t) => t.alpha === 0.5 && t.y >= 800 && t.y < 928 && t.text.includes('译文'))
+    const lines = texts.filter((t) => t.alpha === 0.5 && t.text.includes('译文'))
     expect(lines.length).toBeGreaterThanOrEqual(2)
     expect(lines[1]!.y - lines[0]!.y).toBe(22)
-    expect(lines.at(-1)!.y + 22).toBe(928)
+    expect(lines[0]!.y).toBe(706)
   })
 
   it('⭐ 没有译文时：不分剩余高度，词块行距仍是固定 2px', () => {
