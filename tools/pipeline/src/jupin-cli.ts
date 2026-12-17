@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
- * ⭐ jupin skill 的命令行：把「用户选中的句子」做成 admin 的待发布候选。
+ * ⭐ jupin skill 的命令行：把「用户选中的句子」做成结构化草稿，并起一次性的确认页。
  *
  *   pnpm -s jupin prepare --input <文本文件> [--out <draft.json>]
  *   pnpm -s jupin build   --draft <draft.json> --pick 1,3
+ *   pnpm -s jupin review  --port 0
  *
  * 分工：
  *   · prepare —— 只调 LLM（纠错 / 译文 / 难度 / 标签 / 词表），产出句子表；**不调 TTS**；
@@ -52,7 +53,9 @@ function usage(): never {
       '  pnpm -s jupin prepare --input <文本文件> [--out <draft.json>]',
       '    —— 纠错 / 译文 / 难度 / 标签 / 词表；只出候选表，不调 TTS、不写入任何环境',
       '  pnpm -s jupin build --draft <draft.json> --pick 1,3',
-      '    —— 对用户选中的编号生成两音色标准音 + 时间戳 + 封面，存到 admin 待发布区',
+      '    —— 对用户选中的编号生成两音色标准音 + 时间戳 + 封面，存为本机 jupin 草稿',
+      '  pnpm -s jupin review --port 0',
+      '    —— 起一次性的草稿确认页（免登录；页面点完成 / 取消即停）',
       '',
       '用户选择写 1,3,5 或 1-3；全选用 all。',
     ].join('\n'),
@@ -71,6 +74,10 @@ async function main(): Promise<void> {
   }
   if (command === 'build') {
     await build()
+    return
+  }
+  if (command === 'review') {
+    await import('../../jupin/server')
     return
   }
   usage()
@@ -143,7 +150,7 @@ async function main(): Promise<void> {
 
     console.log('\n待发布：新增 ' + built + ' · 已存在跳过 ' + skipped + ' · 失败 ' + failed)
     if (built + skipped > 0) {
-      console.log('→ 打开 admin 的「待发布」页（http://127.0.0.1:4983/pending），勾选要发布的环境后发布。')
+      console.log('→ 下一步：pnpm -s jupin review --port 0（把打印出来的 URL 给用户；免登录编辑并确认推送）')
     }
     if (failed > 0) process.exitCode = 1
 

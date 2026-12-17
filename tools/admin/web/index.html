@@ -32,7 +32,6 @@
       <div class="brand">句拼<span id="env-badge" class="env-badge">—</span></div>
       <nav class="menu">
         <button type="button" data-view="library" class="nav active">句库</button>
-        <button type="button" data-view="pending" class="nav">待发布</button>
         <button type="button" data-view="energy" class="nav">能量</button>
         <button type="button" data-view="account" class="nav">管理员账号</button>
         <button type="button" id="logout" class="nav">退出</button>
@@ -65,111 +64,6 @@
           <tbody id="rows"></tbody>
         </table>
         <p id="empty" class="muted empty" hidden>这个环境里还没有句子。</p>
-      </section>
-
-      <!-- 待发布（jupin skill 产出；发布由用户在这里选环境） -->
-      <section id="view-pending" class="view" hidden>
-        <div class="toolbar">
-          <strong>待发布</strong>
-          <span id="pending-count" class="muted tiny"></span>
-          <span class="grow"></span>
-          <button type="button" id="pending-refresh" class="ghost">刷新</button>
-        </div>
-        <p class="muted tiny">
-          这里只放 jupin skill 生成、还没发布到任何环境的句子。勾选要发布的句子与一个或多个环境，再点发布；
-          发布成功的句子去「句库」里查看和修改。
-        </p>
-        <div class="toolbar" id="pending-envs"></div>
-        <div class="toolbar">
-          <button type="button" class="ghost" id="pending-publish" disabled>发布所选</button>
-          <span class="muted tiny">发布可选任意可用环境；当前登录环境只影响「句库」页读写哪个库。</span>
-        </div>
-        <p id="pending-error" class="error" hidden></p>
-        <div class="pending-table-wrap">
-          <table class="list">
-            <thead>
-              <tr>
-                <th class="c-pick"><input type="checkbox" id="pending-all" aria-label="全选" /></th>
-                <th class="c-cover">封面</th>
-                <th>句子（原文 / 译文）</th>
-                <th class="c-diff">难度</th>
-                <th>试听</th>
-                <th>发布状态</th>
-                <th>操作</th>
-              </tr>
-            </thead>
-            <tbody id="pending-rows"></tbody>
-          </table>
-        </div>
-        <p id="pending-empty" class="muted empty" hidden>还没有待发布句子。用 jupin skill 添加金句吧。</p>
-
-        <!-- 编辑待发布草稿：与句库详情同一套可改项（文字 / 词表 / 封面）；发布时同步到所选环境 -->
-        <dialog id="pe-dialog" class="wd-dialog">
-          <form method="dialog" id="pe-form">
-            <h3>编辑待发布草稿</h3>
-            <label class="block">英文正文（改了会换 id，并重算词表、重抓封面、重生成音频）
-              <textarea id="pe-text" rows="2"></textarea>
-            </label>
-            <label class="block">译文<textarea id="pe-translation" rows="2"></textarea></label>
-            <label class="block">难度<select id="pe-difficulty"></select></label>
-            <label class="block">标签<select id="pe-tag"></select></label>
-            <label class="block">挑战宣言<input id="pe-challenge" type="text" maxlength="24" /></label>
-            <label class="block">朗读建议<input id="pe-reading" type="text" /></label>
-            <label class="block">语法建议<input id="pe-grammar" type="text" /></label>
-            <label class="block">念法 instruction<input id="pe-instruction" type="text" /></label>
-            <div class="block">
-              <span class="muted tiny">封面</span>
-              <div class="pe-cover-row">
-                <img id="pe-cover" class="pe-cover" alt="封面" />
-                <button type="button" class="ghost" id="pe-cover-auto">自动重抓</button>
-                <button type="button" class="ghost" id="pe-cover-upload">上传图片</button>
-                <input type="file" id="pe-cover-file" accept="image/*" hidden />
-              </div>
-              <div class="row">
-                <input id="pe-cover-url" type="url" placeholder="或粘贴图片 URL…" autocomplete="off" />
-                <button type="button" class="ghost" id="pe-cover-url-btn">用 URL</button>
-              </div>
-            </div>
-            <div class="block">
-              <span class="muted tiny">词表（点「改」修改这个词；保存主表单后生效）</span>
-              <div id="pe-words" class="pe-words"></div>
-            </div>
-            <p class="muted tiny">
-              保存时如果改了正文或念法，会重新调用 TTS（两音色 + 时间戳）并重新抓封面，可能要几十秒；
-              词表 / 连读随正文自动重算。已上线的环境重新勾选发布时会用这份草稿覆盖更新。
-            </p>
-            <p class="error" id="pe-error" hidden></p>
-            <div class="row end">
-              <button type="button" class="ghost" id="pe-cancel">取消</button>
-              <button type="submit" class="primary" id="pe-save">保存修改</button>
-            </div>
-          </form>
-        </dialog>
-        <dialog id="pw-dialog" class="wd-dialog">
-          <form method="dialog" id="pw-form">
-            <h3>改这个词（待发布草稿）</h3>
-            <p class="muted tiny" id="pw-hint"></p>
-            <label class="block">单词<input id="pw-text" readonly /></label>
-            <label class="block">音标<input id="pw-ipa" type="text" /></label>
-            <label class="block">句重音
-              <select id="pw-stress">
-                <option value="-1">弱读</option>
-                <option value="0">普通</option>
-                <option value="1">重读</option>
-              </select>
-            </label>
-            <label class="block">音节<span class="muted tiny">用空格分开，拼回来必须等于原词</span>
-              <input id="pw-syllables" type="text" />
-            </label>
-            <label class="block">句中义<input id="pw-meaning" type="text" /></label>
-            <label class="block">发音技巧<input id="pw-tip" type="text" /></label>
-            <p class="error" id="pw-error" hidden></p>
-            <div class="row end">
-              <button type="button" class="ghost" id="pw-cancel">取消</button>
-              <button type="submit" class="primary" id="pw-save">确定改这个词</button>
-            </div>
-          </form>
-        </dialog>
       </section>
 
       <!-- 句子详情（/article/<id>） -->

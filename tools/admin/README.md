@@ -5,7 +5,7 @@ pnpm admin                 # → http://127.0.0.1:4983
 pnpm admin -- --port 4984  # 换端口
 ```
 
-句库管理：**查 / 改 / 发布**；添加句子走 DSH 的 `jupin` skill。
+句库管理：**查 / 改 / 发布**；添加句子走 DSH 的 `jupin` skill（它自带一次性的草稿确认页，不是 admin 的功能）。
 
 ## 编辑模型：行内改、草稿留在本地、**一个**「更新」按钮
 
@@ -187,19 +187,18 @@ range 请求时才把媒体标成 seekable，否则 `audio.seekable` 是 `[0,0]`
 所以「发布进库但没部署」不会让某一天的朗读页打不开（宁可池子小一点）。
 用 `/health?deep=1` 的 `missingCount` 看这个差集。
 
-## 新增句子：jupin skill → 待发布 → 发布（2026-12-17 起）
+## 新增句子：jupin skill → 草稿确认页 → 推送（2026-12-17 起）
 
-admin 只做**查 / 改 / 发布**；添加一条或多条句子走 DSH 的 `jupin` skill
+admin 只做**句库的查 / 改**；添加一条或多条句子走 DSH 的 `jupin` skill
 （触发：jupin / 句拼 / 添加金句；skill 文件在 `~/.agents/skills/jupin/SKILL.md`）。
 
 1. 用户在对话里给 1–N 条英文、一个金句网页 URL、一个 RSS 或一张 quote 图片。
 2. skill 先收集 + 纠错，调 `pnpm -s jupin prepare` 出句子表，等用户选编号（这一步不调 TTS）。
 3. 用户确认后 `pnpm -s jupin build --draft <draft> --pick 1,3`：Qwen 两音色标准音 + 各自 timing + 封面 + 词表等字段，
    全部写进本机 `content/pending/<id>/`（**还不属于任何环境**）。
-4. 用户打开 admin 的「待发布」页（`/pending`），勾选句子和一个或多个环境（local / dev / prod），点发布。
-   服务端按环境：先建草稿 → 传音频 + timing + 封面 → 最后置 `isActive=true`；
-   任一资产失败该项仍在草稿，可重试补齐；该环境已上线就跳过。
-5. 发布后在「句库」里照旧改译文 / 标签 / 难度等；改文案 = 新增一条（id = content hash）。
+4. skill 用 `pnpm -s jupin review --port 0` 起一次性的**免登录草稿确认页**（不是 admin）。编辑器可打开、全量编辑草稿，勾选 1–N 条与一个或多个环境（local / dev / prod）推送；已有则更新，没有则创建，页面显示 loading 与逐项结果。
+   页面点「完成并关闭 / 取消并关闭」后临时服务退出；也可在页面删除草稿。
+5. 推送后在「句库」里照旧改译文 / 标签 / 难度等；改文案 = 新增一条（id = content hash）。
 
 旧 admin 的「新增句子」按钮 + 批量拆句 / 生成 / 发布抽屉已撤下；
 `/api/split`、`/api/ingest` 不再是内容入口（后台旧代码尚未删除，别再把它们接回界面）。

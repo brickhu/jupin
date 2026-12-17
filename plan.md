@@ -27,6 +27,11 @@
 
 ## 在做
 
+- [ ] **B275** **草稿确认页归 skill：一次性临时页面，admin 只管句库**（2026-12-17 用户）
+  · 新增 `jupin review --port 0`（tools/jupin/server.ts + web）：免登录列出草稿，提供全量编辑、选 1–N 条 × 一个或多个环境推送、loading、逐项结果、删除草稿、取消并关闭；远端有则更新、无则创建。
+  · 页面是本次 skill 运行的一部分：用 `--port 0` 起临时端口，用户点「完成 / 取消并关闭」后进程自己退出，不做常驻服务；admin 清退「待发布」页和 `/api/pending*`。
+  · 推送规则（同一套）：改正文 / 念法重算音频 timing；已有则覆盖更新，不存在才创建；每个环境失败互不影响，可重试。
+  **做完的标志**：`jupin review --port 0` 输出临时 URL、页面可用、完成后服务退出；admin 无待发布入口；编辑 / 推送 / 结果 / 删草稿 / 取消 smoke 通过；typecheck、docs 过。
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。
