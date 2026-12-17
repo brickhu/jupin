@@ -1811,6 +1811,7 @@ async function loadPending() {
     if (state.envs.length === 0) await loadEnvs()
     const data = await api("/api/pending")
     applyServerConsts(data)
+    if (Number(data.instructionMax)) state.instructionMax = Number(data.instructionMax)
     state.pendingRecords = data.items || []
     renderPending()
   } catch (e) {
@@ -2011,6 +2012,9 @@ function openPendingEditor(rec) {
   $("#pe-challenge").value = rec.challenge || ""
   $("#pe-reading").value = readingTipOf(rec.tips)
   $("#pe-grammar").value = grammarTipOf(rec.tips)
+  const instruction = $("#pe-instruction")
+  instruction.maxLength = Number(state.instructionMax) || 200
+  instruction.value = rec.instruction || ""
   errBox("#pe-error", "")
   $("#pe-save").disabled = false
   $("#pe-dialog").showModal()
@@ -2027,14 +2031,17 @@ async function savePendingEditor(ev) {
   if (grammar) tips.push({ kind: "grammar", text: grammar })
   const tag = $("#pe-tag").value
   const payload = {
+    text: $("#pe-text").value.trim(),
     translation: $("#pe-translation").value.trim(),
     difficulty: $("#pe-difficulty").value,
     tags: tag ? [tag] : [],
     challenge: $("#pe-challenge").value.trim(),
     tips: tips,
+    instruction: $("#pe-instruction").value.trim(),
   }
   state.busy = true
   $("#pe-save").disabled = true
+  $("#pe-save").textContent = "保存中…"
   errBox("#pe-error", "")
   try {
     await api("/api/pending/" + encodeURIComponent(id), { method: "PUT", body: payload })
@@ -2047,6 +2054,7 @@ async function savePendingEditor(ev) {
   } finally {
     state.busy = false
     $("#pe-save").disabled = false
+    $("#pe-save").textContent = "保存修改"
   }
 }
 

@@ -19,8 +19,8 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { readFile, unlink, writeFile } from 'node:fs/promises'
-import { basename, extname, join, resolve, sep } from 'node:path'
+import { copyFile, mkdir, readFile, unlink, writeFile } from 'node:fs/promises'
+import { basename, dirname, extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFile } from 'node:child_process'
 import { createRequire } from 'node:module'
@@ -49,6 +49,7 @@ import { parseRange } from '../../apps/server/src/lib/http-range'
 import { articleIdOf } from '../../packages/shared/src/article-id'
 import { stripAttribution } from '../../packages/shared/src/paragraphs'
 import { produceStandardAudio } from '../pipeline/src/lib/audio-assets'
+import { generateCoverArt } from '../pipeline/src/lib/cover-art'
 import { timingItemsOf } from '../pipeline/src/lib/word-timing'
 import { gradeArticles } from '../pipeline/src/lib/article-meta'
 import { buildWordInfo } from '../pipeline/src/lib/word-info'
@@ -466,6 +467,56 @@ async function publishPendingToEnv(mode: Mode, rec: PendingRecord): Promise<void
 
   await upsertArticle(mode, { ...input, publish: true })
   await pendingStore.markPublished(rec.id, mode)
+}
+
+/**
+ * ⭐ 重新生成待发布候选的两音色标准音 + timing（改正文 / 改念法后走这里）。
+ * 先把两音色都合成成功，再覆盖 pending 文件；任一步失败旧文件不动。
+ */
+async function rebuildPendingAudio(rec: PendingRecord): Promise<void> {
+  const made: Array<{
+    voice: string
+    accent: 'us' | 'uk'
+    file: string
+    durationMs: number
+    timing: Array<{ startMs: number; endMs: number }>
+    audioPath: string
+  }> = []
+  for (const voice of profileOf(DEFAULT_LANG).voices) {
+    const accent = voiceOf(voice)?.accent === 'uk' ? 'uk' : 'us'
+    const prod = await produceStandardAudio(rec.id, rec.text, {
+      force: true,
+      instruction: rec.instruction,
+      accent,
+    })
+    const timing = timingItemsOf(rec.text, prod.alignment)
+    if (!timing) {
+      throw new Error('新音频的对齐段数 ' + prod.alignment.segments.length + ' 与正文词数对不上（未保存）')
+    }
+    made.push({
+      voice,
+      accent,
+      file: accent + '.mp3',
+      durationMs: Math.round(prod.alignment.audioDuration * 1000),
+      timing,
+      audioPath: prod.audioPath,
+    })
+  }
+  const base = pendingStore.assetPath(rec.id, 'us.mp3')
+  if (!base) throw new Error('非法的待发布 id')
+  await mkdir(dirname(base), { recursive: true })
+  for (const m of made) {
+    const dest = pendingStore.assetPath(rec.id, m.file)
+    if (!dest) throw new Error('非法的待发布音频文件名：' + m.file)
+    await copyFile(m.audioPath, dest)
+  }
+  rec.audios = made.map((m) => ({
+    voice: m.voice,
+    accent: m.accent,
+    file: m.file,
+    durationMs: m.durationMs,
+    timing: m.timing,
+  }))
 }
 
 const STATE_FILE = join(HERE, '.state.json')
@@ -1621,6 +1672,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       /** 待发布页的编辑表单与句库共用同一套词表 / 难度刻度（不另抄一份） */
       levelLabels: CEFR_LEVELS,
       tagsVocabulary: TAG_VOCABULARY,
+      instructionMax: INSTRUCTION_MAX,
     })
   }
 
@@ -1636,6 +1688,20 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (!rec) return fail(res, '待发布项不存在', 404)
     const b = await body(req)
     const has = (k: string) => Object.prototype.hasOwnProperty.call(b, k)
+    const oldText = rec.text
+    const oldInstruction = rec.instruction
+
+    if (has('text')) {
+      const v = String(b.text ?? '').trim()
+      if (!v) return fail(res, '正文不能为空')
+      rec.text = v
+      rec.id = articleIdOf(v)
+    }
+    if (has('instruction')) {
+      const why = instructionProblem(b.instruction)
+      if (why) return fail(res, why, 400)
+      rec.instruction = normalizeInstruction(b.instruction)
+    }
 
     if (has('translation')) {
       const v = String(b.translation ?? '').trim()
@@ -1663,7 +1729,56 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (has('tips')) {
       rec.tips = normalizeTips(b.tips)
     }
-    await pendingStore.save(rec)
+
+    const textChanged = rec.text !== oldText
+    const audioChanged = textChanged || rec.instruction !== oldInstruction
+    if (textChanged && rec.id !== id) {
+      if (await pendingStore.get(rec.id)) return fail(res, '已经有同样正文的待发布项：' + rec.id, 409)
+    }
+    try {
+      if (textChanged) {
+        /**
+         * 正文变了 = 新 id + 新词表：词表按最终正文重算，LLM 只提供句中释义。
+         * 封面试抓新的；抓不到 / 没 key 就沿用旧封面（仍会复制到新 id 目录）。
+         */
+        const fresh = await gradeArticles(rec.text)
+        const info = buildWordInfo({ text: rec.text, meanings: fresh[0]?.meanings ?? [] })
+        rec.words = info.words
+        rec.links = info.links
+        if (rec.id !== id) {
+          const base = pendingStore.assetPath(rec.id, 'us.mp3')
+          if (!base) return fail(res, '非法的待发布 id')
+          await mkdir(dirname(base), { recursive: true })
+          for (const key of ['fullFile', 'thumbFile'] as const) {
+            const srcPath = pendingStore.assetPath(id, rec.cover[key])
+            const dstPath = pendingStore.assetPath(rec.id, rec.cover[key])
+            if (srcPath && dstPath && existsSync(srcPath)) await copyFile(srcPath, dstPath)
+          }
+          rec.publishes = {}
+        }
+        try {
+          const art = await generateCoverArt(
+            { text: rec.text, translation: rec.translation, tags: rec.tags },
+            { pixabayKey: process.env.PIXABAY_API_KEY, pexelsKey: process.env.PEXELS_API_KEY },
+          )
+          if (art) {
+            const fullDest = pendingStore.assetPath(rec.id, 'cover.jpg')
+            const thumbDest = pendingStore.assetPath(rec.id, 'cover.thumb.jpg')
+            if (!fullDest || !thumbDest) throw new Error('非法的待发布封面文件名')
+            await writeFile(fullDest, art.full)
+            await writeFile(thumbDest, art.thumb)
+            rec.cover = { fullFile: 'cover.jpg', thumbFile: 'cover.thumb.jpg', meta: art.meta }
+          }
+        } catch (err) {
+          console.warn('[pending] 新正文的封面没抓到，沿用旧封面：' + (err as Error).message)
+        }
+      }
+      if (audioChanged) await rebuildPendingAudio(rec)
+      await pendingStore.save(rec)
+      if (rec.id !== id) await pendingStore.remove(id)
+    } catch (err) {
+      return fail(res, '重新生成失败，未保存：' + (err as Error).message, 500)
+    }
     return ok(res, { item: rec })
   }
 
