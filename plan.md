@@ -2635,7 +2635,7 @@
   · 加权：`没刷到过 × 参与人数归一` 0.5（最大）；`users.level`（旧代码写死目标 B2，从未真读这个字段）0.2；各难度档历史完播率 0.12；新鲜度 0.05 / 到期复习 0.08 / seed 小随机 0.05。去掉按固定配额的三个池子。
   · 一并修：热度分被 freshRows 先到覆盖成 0（hot 只在 hotRows 行里，merged.has 直接 return）；Gumbel 噪声 0.35 把所有权重差都盖掉（改 0.04）。
   · `cutoff` 快照扩大：`firstSeenAt <= cutoff` 才算「刷到过」；参与人数 / 完播统计也截止到 cutoff。性别不进排序（无可用的偏好信号）。
-  **做完的标志**：`services/playlist.ts` 与单测覆盖「没刷到过 × 人多 > 其余」「users.level 生效」「历史完播率生效」；`pnpm check` 通过；commit 带 `plan B287`。
+  **做完的标志**：`services/playlist.ts` 与单测覆盖「没刷到过 × 人多 > 其余」「users.level 生效」「历史完播率生效」；typecheck / test / check:docs 通过（`plan:status --strict` 的既有旧记录报错与本任务无关）；commit 带 `plan B287`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
