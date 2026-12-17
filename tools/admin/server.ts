@@ -935,7 +935,8 @@ async function upsertArticle(
     lang?: string
     /** ⭐ 难度标签（A1..C2）；null = 还没评过级 */
     difficulty: ArticleLevel | null
-    challenge: string
+    /** 老句的挑战宣言（已停用，不再生成）；详情页手改旧值时原样带回；不传 = 沿用库里 */
+    challenge?: string
     tips: StudyTip[]
     tags: string[]
     /** ⭐ 念法指令（只喂 TTS）；不传 = 保持库里现状 */
@@ -956,7 +957,7 @@ async function upsertArticle(
     translation: input.translation,
     ...(input.lang ? { lang: input.lang } : {}),
     difficulty: input.difficulty,
-    challenge: input.challenge,
+    ...(input.challenge !== undefined ? { challenge: input.challenge } : {}),
     tips: input.tips,
     tags: input.tags,
     ...(input.instruction !== undefined ? { instruction: input.instruction } : {}),
@@ -1003,7 +1004,6 @@ interface IngestResult {
   translation: string
   /** 难度标签（A1..C2）；未定时 null（界面据此标红） */
   difficulty: ArticleLevel | null
-  challenge: string
   tips: StudyTip[]
   tags: string[]
   /** ⭐ 念法指令（界面上可改；null = 中性朗读） */
@@ -1064,7 +1064,7 @@ async function runSplit(job: Job, text: string): Promise<void> {
     if (it.rejected) {
       job.log.push('    ❌ 不符合标准：' + (it.rejectReason || '没有共鸣点'))
     } else {
-      job.log.push('    标签：' + it.tags.join(' / ') + '    宣言：' + it.challenge)
+      job.log.push('    标签：' + it.tags.join(' / '))
       if (it.emphasis?.length) job.log.push('    强调词：' + it.emphasis.join(' / '))
       for (const tip of it.tips) job.log.push('    [' + tip.kind + '] ' + tip.text)
     }
@@ -1134,7 +1134,7 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
   const results: IngestResult[] = []
   const base = (it: SplitItem): Omit<IngestResult, 'status' | 'error'> => ({
     id: it.id, text: it.text, author: it.author ?? null, translation: it.translation,
-    difficulty: it.difficulty, challenge: it.challenge, tips: it.tips, tags: it.tags,
+    difficulty: it.difficulty, tips: it.tips, tags: it.tags,
     instruction: it.instruction,
   })
 
@@ -1268,7 +1268,7 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
         id: p.it.id, text: p.it.text, author: p.it.author ?? null, translation: p.it.translation,
         lang: DEFAULT_LANG,
         difficulty: p.it.difficulty,
-        challenge: p.it.challenge, tips: p.it.tips, tags: p.it.tags, publish: false,
+        tips: p.it.tips, tags: p.it.tags, publish: false,
         instruction: p.it.instruction,
         // ⚠️ 词表必须一起写：它原来靠"第①步写文件"带进去，文件没了就得显式传
         words: p.words, links: p.links,

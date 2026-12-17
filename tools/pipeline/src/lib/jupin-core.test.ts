@@ -49,7 +49,6 @@ describe('候选表', () => {
         tags: ['成长'],
         rejected: false,
         rejectReason: '',
-        challenge: '短',
         tips: [],
         words: [],
         links: [],
@@ -81,7 +80,6 @@ describe('prepareCandidates —— gradeArticles 之后的最后一道归一', (
     tags: ['成长'],
     instruction: 'Read it warmly.',
     emphasis: [],
-    challenge: '这句要慢慢读',
   } as unknown as ArticleCandidate
 
   it('去署名后按最终正文重算词表 + 连读 + id，并沿用 emphasis 缺省', () => {
@@ -109,7 +107,6 @@ describe('pendingProblems —— 生成前必须齐的字段', () => {
     difficulty: 'A1',
     tips: [],
     tags: ['治愈'],
-    challenge: '短句',
     rejected: false,
     words: [{}, {}],
   })
@@ -119,13 +116,12 @@ describe('pendingProblems —— 生成前必须齐的字段', () => {
   })
 
   it('缺字段逐项说人话，不猜不补', () => {
-    const bad = { ...base(), translation: '', difficulty: null, tags: [], challenge: '', rejected: true, rejectReason: '标签越界' }
+    const bad = { ...base(), translation: '', difficulty: null, tags: [], rejected: true, rejectReason: '标签越界' }
     const messages = pendingProblems(bad)
     expect(messages).toContain('不符合标准：标签越界')
     expect(messages).toContain('缺少译文')
     expect(messages).toContain('缺少难度档位（A1–C2）')
     expect(messages).toContain('没有共鸣标签')
-    expect(messages).toContain('缺少挑战宣言')
   })
 
   it('词表条数与正文词数对不上也要拦', () => {

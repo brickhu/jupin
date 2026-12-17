@@ -138,7 +138,6 @@ export interface PendingFields {
   difficulty: ArticleLevel | null
   tips: StudyTip[]
   tags: string[]
-  challenge: string
   rejected: boolean
   rejectReason?: string
   words: unknown[]
@@ -147,7 +146,7 @@ export interface PendingFields {
 /**
  * 生成之前的完整度检查（**不猜不补**）：
  * 与 admin 的入库门槛一致（拒收 / 无标签 / 无难度），再加 pending 必须具备的
- * 译文与挑战宣言；缺了就直接把原因列出来，别把半条内容存进待发布。
+ * 译文；缺了就直接把原因列出来，别把半条内容存进待发布。
  */
 export function pendingProblems(c: PendingFields): string[] {
   const out: string[] = []
@@ -159,6 +158,5 @@ export function pendingProblems(c: PendingFields): string[] {
   if (!String(c.translation ?? '').trim()) out.push('缺少译文')
   if (c.difficulty === null) out.push('缺少难度档位（A1–C2）')
   if (c.tags.length === 0) out.push('没有共鸣标签')
-  if (!String(c.challenge ?? '').trim()) out.push('缺少挑战宣言')
   return out
 }

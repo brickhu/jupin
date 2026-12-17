@@ -120,7 +120,6 @@ async function upsertArticle(
     lang?: string
     /** ⭐ 难度标签（A1..C2）；null = 还没评过级 */
     difficulty: ArticleLevel | null
-    challenge: string
     tips: StudyTip[]
     tags: string[]
     /** ⭐ 念法指令（只喂 TTS）；不传 = 保持库里现状 */
@@ -141,7 +140,6 @@ async function upsertArticle(
     translation: input.translation,
     ...(input.lang ? { lang: input.lang } : {}),
     difficulty: input.difficulty,
-    challenge: input.challenge,
     tips: input.tips,
     tags: input.tags,
     ...(input.instruction !== undefined ? { instruction: input.instruction } : {}),
@@ -263,7 +261,6 @@ export async function publishPendingToEnv(mode: Mode, rec: PendingRecord): Promi
     translation: rec.translation,
     lang: rec.lang,
     difficulty: rec.difficulty,
-    challenge: rec.challenge,
     tips: rec.tips,
     tags: rec.tags,
     instruction: rec.instruction,
@@ -549,11 +546,6 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       const tags = filterKnownTags(raw)
       if (tags.length === 0) return fail(res, '至少保留 1 个共鸣标签')
       rec.tags = tags
-    }
-    if (has('challenge')) {
-      const v = String(b.challenge ?? '').trim()
-      if (!v) return fail(res, '挑战宣言不能为空')
-      rec.challenge = v
     }
     if (has('tips')) {
       rec.tips = normalizeTips(b.tips)

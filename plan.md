@@ -27,6 +27,15 @@
 
 ## 在做
 
+- [ ] **B298** **停止生成挑战宣言（challenge）：skill / 新生成句不再产出，数据库留空**（2026-12-18 用户定）
+  · 用户：「现在句库中每次都要生成一句挑战宣言，我个人认为没必要。现在用不上了，可以skill中去掉这个字段生成，数据库中留空即可」
+  · `article-meta.ts`：LLM 提示词 / 输出 schema 去掉 challenge；`ArticleCandidate` 去掉 challenge；
+    朗读建议的提示词改成不依赖 challenge 的独立文案（仍按难度档位定开场语气）；admin「批量新增」共用这一入口，一并停止。
+  · jupin：候选 → 草稿 → 推送都不再带 challenge（`PendingRecord` 去掉该字段；`pendingProblems` 不再要求挑战宣言）；
+    admin 批量新增候选也去掉挑战宣言输入框。**DB 的 challenge 列与存量值不动**（新句留空 null）。
+  **做完的标志**：`gradeArticles` 返回的候选没有 challenge；jupin pending 记录/预览没有 challenge；
+    新句 PUT 不带 challenge（新行 DB 为 null）；旧句 challenge 列与值不改；typecheck / test / check:docs 通过；commit 带 `plan B298`。
+
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。
@@ -225,7 +234,7 @@
   ⚠️ 2026-09-28 已按用户指示执行（**比原建议更彻底**：连那行小字一起删，不是换句人话）——
   落地见 B34 那一笔 commit；本条 checkbox 等 B34 的 `plan B34` 提交把它一起带过
 - [ ] **A15** **「我在哪一档」界面只留一个数**：不再同时表达「我的档位 / 这一句的档位 / 是否兜底换档」（内部 `myLevel` / `level` / `degraded` 可留）—— 建议：**只留一个**（现状是界面一个都没显示，所以这条是「决定怎么显示」）
-- [ ] **A16** **挑战宣言 / 朗读建议**（`challenge` / `advice`）：接口已返回、客户端从没渲染；**A 补上 / B 砍掉，待你拍板** —— ⚠️ 不是「没人要」：你早先明说要，当时的要求是「挑战宣言当作分享卡标题」+「金句页把两句拼成一段」；分享卡标题现在走客户端的 `buildShareTitle`，没用 `challenge`
+- [ ] **A16** **挑战宣言 / 朗读建议**（`challenge` / `advice`）：接口已返回、客户端从没渲染；**A 补上 / B 砍掉，待你拍板** —— ⚠️ 不是「没人要」：你早先明说要，当时的要求是「挑战宣言当作分享卡标题」+「金句页把两句拼成一段」；分享卡标题现在走客户端的 `buildShareTitle`，没用 `challenge` —— **2026-12-18 用户定：challenge 不再生成（B298），库里留空、旧值不动；朗读建议 tips 继续生成。**
 - [ ] **A17** **主题 tags 的展示**：只有「我的收藏」每一行一行小字，没有任何按标签的筛选入口 —— 建议：**砍展示、留数据**（将来做筛选要用）
 - [ ] **A18** **AI 诊断放到哪一层** ⭐ **2026-10-15 定了：先做「单句层」**
   ⇒ 结论三条，实现分别落在 **B82**（结构化事实 + 累计薄弱词汇写进 `participations`）与

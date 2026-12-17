@@ -1615,15 +1615,6 @@ function candidateRow(it) {
   row.appendChild(mk("念法", ins))
   li.appendChild(row)
 
-  const challenge = document.createElement("input")
-  challenge.type = "text"
-  challenge.className = "cand-challenge"
-  // ⚠️ 18 字是**分享卡标题**的硬约束（拼上「朗读挑战:」后两行约 25 字）—— 界面上要看得见
-  challenge.maxLength = 24
-  challenge.value = it.challenge || ""
-  challenge.placeholder = "挑战宣言（≤18 字，兼分享卡标题）：这句是真硬，母语者都读不顺"
-  li.appendChild(challenge)
-
   const advice = document.createElement("input")
   advice.type = "text"
   advice.className = "cand-advice"
@@ -1678,7 +1669,6 @@ function collectCandidates() {
       difficulty: li.querySelector(".cand-diff").value,
       tags: pickedTags(li),
       instruction: li.querySelector(".cand-instruction").value.trim() || null,
-      challenge: li.querySelector(".cand-challenge").value.trim(),
       tips: (function (reading, grammar) {
         const out = []
         if (reading.trim()) out.push({ kind: "reading", text: reading.trim() })

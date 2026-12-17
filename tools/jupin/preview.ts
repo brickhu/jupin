@@ -72,7 +72,6 @@ function renderDraft(rec: PendingRecord, index: number, inline: InlineAssets): s
         ${rec.author ? `<p class="author">— ${esc(rec.author)}</p>` : ''}
         <p class="zh">${esc(rec.translation)}</p>
         <p><span class="badge">${esc(rec.difficulty ?? '未定')}</span> ${esc((rec.tags || []).join(' / '))}</p>
-        <p><b>挑战宣言</b> ${esc(rec.challenge)}</p>
         <p><b>念法</b> <span class="mono">${esc(rec.instruction || '（中性）')}</span></p>
         <ul>${tips}</ul>
         ${audios}

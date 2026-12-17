@@ -28,7 +28,6 @@ function record(over: Partial<PendingRecord> = {}): PendingRecord {
     translation: '你好世界',
     lang: 'en',
     difficulty: 'A1',
-    challenge: '短句不难，读顺才有味',
     tips: [],
     tags: ['治愈'],
     instruction: null,
@@ -50,7 +49,7 @@ function record(over: Partial<PendingRecord> = {}): PendingRecord {
       meta: {
         source: 'pexels',
         width: 1280,
-        height: 720,
+        height: 1280,
         color: '#111111',
         alt: '',
         pageUrl: 'https://example.test/photo',

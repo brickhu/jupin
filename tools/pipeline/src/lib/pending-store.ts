@@ -63,7 +63,6 @@ export interface PendingRecord {
   translation: string
   lang: string
   difficulty: ArticleLevel | null
-  challenge: string
   tips: StudyTip[]
   tags: string[]
   instruction: string | null
