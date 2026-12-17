@@ -14,9 +14,9 @@
             <text class="text-sm leading-[1.2] text-page-on/70">{{accentLabel}}</text>
             <text class="text-[18rpx] leading-[1.2] text-page-on/45 ml-[4rpx]">▾</text>
           </view>
-          <!-- 发音按钮：ghost；播放中切 accent 并闪烁（再点一次停）；与「美」间距 0 -->
-          <view class="{{speaking ? 'animate-pulse' : ''}}">
-            <ui-button variant="ghost" color="{{speaking ? 'accent' : 'primary'}}" size="lg"
+          <!-- 发音按钮：ghost；常态跟随页面字体色，播放中切 accent 并闪烁（再点一次停）；与「美」间距 0 -->
+          <view class="{{speaking ? 'text-accent animate-pulse' : 'text-page-on'}}" style="--btn-bg:currentColor">
+            <ui-button variant="ghost" size="lg"
                        roundness="full" only-icon="{{true}}" icon="local:sound" bind:press="onSpeak" />
           </view>
         </view>

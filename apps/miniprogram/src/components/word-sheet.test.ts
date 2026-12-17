@@ -44,15 +44,16 @@ describe('词典查看组件', () => {
     expect(TS).toContain('removeVocabWord')
   })
 
-  it('发音按钮：ghost + <sound>，size=lg，与「美」间距 0，播放中 accent 闪烁', () => {
+  it('发音按钮：ghost + <sound>，size=lg，与「美」间距 0；常态跟随字体色、播放中 accent 闪烁', () => {
     expect(WXML).toContain('size="lg"')
     expect(WXML).not.toContain('ml-sm {{speaking')
     expect(WXML).toContain('text-lg')
     expect(JSON_SRC.usingComponents['ui-button']).toBe('/components/ui-button/ui-button')
     expect(WXML).toContain('local:sound')
     expect(WXML).toContain('variant="ghost"')
-    expect(WXML).toContain("speaking ? 'accent' : 'primary'")
-    expect(WXML).toContain('animate-pulse')
+    expect(WXML).toContain("speaking ? 'text-accent animate-pulse' : 'text-page-on'")
+    expect(WXML).toContain('style="--btn-bg:currentColor"')
+    expect(WXML).not.toContain("speaking ? 'accent' : 'primary'")
     expect(TS).toContain('speaking')
   })
 
