@@ -13,6 +13,8 @@ const CANVAS_EXPORT = read('./canvas-card-export.ts')
 const BEST = read('./share-best.ts')
 const BEST_TS = read('../pages/personal-best/index.ts')
 const BEST_WXML = read('../pages/personal-best/index.wxml')
+const HOME_TS = read('../pages/index/index.ts')
+const HOME_WXML = read('../pages/index/index.wxml')
 
 describe('Canvas JupinSerif 真机字体加载', () => {
   it('⭐ 字体源是 TTF（不是 WOFF/WOFF2）；base64 解出来是合法 TrueType', () => {
@@ -147,8 +149,13 @@ describe('战绩分享改用页面真实 canvas 2d（离屏 canvas 字体兼容�
   it('⭐ 页面有隐藏 canvas 2d，onShare 取到 node 才调 shareBestRecord', () => {
     expect(BEST_WXML).toContain('<canvas type="2d" id="share-card-canvas"')
     expect(BEST_WXML).toContain('left:-9999px')
-    expect(BEST_TS).toContain("select('#share-card-canvas')")
-    expect(BEST_TS).toContain('shareBestRecord(this.articleId, node)')
+    expect(BEST_TS).toContain('shareBestRecordFromPage(this, this.articleId')
+    expect(BEST).toContain("select('#share-card-canvas')")
+    expect(BEST).toContain('shareBestRecord(articleId, node)')
+    // 浏览态胶囊的分享入口共用同一套：首页也有页面级 canvas
+    expect(HOME_WXML).toContain('<canvas type="2d" id="share-card-canvas"')
+    expect(HOME_WXML).toContain('left:-9999px')
+    expect(HOME_TS).toContain('shareBestRecordFromPage(this, articleId)')
   })
 
   it('⭐ shareBestRecord → exportShareCard → exportOffscreenCard 可以把该 node 一路传下去', () => {

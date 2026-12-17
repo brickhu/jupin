@@ -7,7 +7,7 @@ import { navPadTop, notifyNavScroll } from '../../lib/nav'
 import { scoreClassOf } from '../../lib/score-colors'
 import { renderParts } from '../../lib/score-parts'
 import { recordTextOf } from '../../lib/share-card'
-import { shareBestRecord } from '../../lib/share-best'
+import { shareBestRecordFromPage } from '../../lib/share-best'
 import { renderWordColors, wordVariantOf } from '../../lib/word-colors'
 import { wordScoreDetailsOf, type WordScoreDetail } from '../../lib/word-score-detail'
 
@@ -185,25 +185,7 @@ Page({
 
   /** 分享最佳战绩（带不带语音由 lib 里的 ActionSheet 问；本页只触发） */
   onShare() {
-    console.info('[share] onShare 点击')
-    if (!this.articleId) {
-      console.warn('[share] 暂无 articleId，不能分享')
-      return
-    }
-    /**
-     * 离屏 Canvas 2D 的自定义字体在部分设备不生效（loadFontFace 成功但画出来是系统字体）。
-     * 取页面上的真实 canvas 2d 节点给分享卡；取不到时 shareBestRecord 会退回离屏画布。
-     */
-    this.createSelectorQuery()
-      .select('#share-card-canvas')
-      .fields({ node: true, size: true })
-      .exec((res) => {
-        console.info('[share] share-card-canvas 查询完成', Array.isArray(res) && res.length > 0)
-        const node = ((res?.[0] as { node?: WechatMiniprogram.Canvas } | undefined)?.node) ?? null
-        if (!node) console.warn('[share] 没取到 share-card-canvas 节点，退回离屏画布')
-        else console.info('[share] 战绩卡 canvas 2d = 页面节点')
-        void shareBestRecord(this.articleId, node)
-      })
+    shareBestRecordFromPage(this, this.articleId || '')
   },
 
   /** 空态 / 错误态的「返回」：直接退这一页（首页还在栈底） */

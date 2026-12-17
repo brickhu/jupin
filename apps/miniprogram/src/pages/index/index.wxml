@@ -83,4 +83,8 @@
                    bind:search="onOpenSearch" bind:menu="onTapItem" />
 
   <user-sheet show="{{userSheetVisible}}" safe-bottom="{{safeBottom}}" bind:close="onUserSheetClose" />
+
+  <!-- -- 给改代码的人 -- 战绩分享画布（同最佳战绩页）：浏览态胶囊的分享也走真实 canvas 2d。
+       离屏 canvas 的自定义字体在部分机型不生效，所以放在页面里、移出屏幕、不盖页面。 -->
+  <canvas type="2d" id="share-card-canvas" style="position:fixed;left:-9999px;top:0;width:640px;height:1160px;pointer-events:none"></canvas>
 </view>

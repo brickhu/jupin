@@ -122,3 +122,35 @@ export async function shareBestRecord(
     sharing = false
   }
 }
+
+/** 能提供页面级 `<canvas type="2d">` 的宿主（Page 实例 / 测试替身） */
+export interface ShareCanvasPage {
+  createSelectorQuery(): WechatMiniprogram.SelectorQuery
+}
+
+/**
+ * ⭐ **页面级分享入口**：先从页面取真实 canvas 2d 节点，再走 `shareBestRecord`。
+ *
+ * 最佳战绩页 / 首页浏览态的战绩胶囊共用这一条。
+ * ⚠️ 离屏 Canvas 2D 的自定义字体在部分设备不生效（loadFontFace 成功也画成系统字体）——
+ *    所以两个页面都放了一张移出屏幕的 `<canvas type="2d" id="share-card-canvas">`；
+ *    这里查询节点传给 `shareBestRecord`，取不到时它自己回退离屏画布。
+ */
+export function shareBestRecordFromPage(page: ShareCanvasPage, articleId: string): void {
+  console.info('[share] onShare 点击')
+  if (!articleId) {
+    console.warn('[share] 暂无 articleId，不能分享')
+    return
+  }
+  page
+    .createSelectorQuery()
+    .select('#share-card-canvas')
+    .fields({ node: true, size: true })
+    .exec((res) => {
+      console.info('[share] share-card-canvas 查询完成', Array.isArray(res) && res.length > 0)
+      const node = ((res?.[0] as { node?: WechatMiniprogram.Canvas } | undefined)?.node) ?? null
+      if (!node) console.warn('[share] 没取到 share-card-canvas 节点，退回离屏画布')
+      else console.info('[share] 战绩卡 canvas 2d = 页面节点')
+      void shareBestRecord(articleId, node)
+    })
+}

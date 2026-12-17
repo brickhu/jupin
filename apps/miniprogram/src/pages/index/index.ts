@@ -37,6 +37,7 @@ import { resolveAvatarSrc } from '../../lib/avatar'
 import { renderParts } from '../../lib/score-parts'
 import { emptyWordScoreDetail, type WordScoreDetail } from '../../lib/word-score-detail'
 import { buildShareThumb } from '../../lib/share-thumb'
+import { shareBestRecordFromPage } from '../../lib/share-best'
 import { recordTextOf, shareCardTokensOf, type ShareCardModel } from '../../lib/share-card'
 import { parseShareLaunch } from '../../lib/share-link'
 import { createPlayerController } from './player-controller'
@@ -364,6 +365,15 @@ Page({
     if (d.kind === 'board') {
       const articleId = String(d.articleId || '')
       if (articleId) void go(ROUTES.leaderboard.url + '?articleId=' + encodeURIComponent(articleId))
+      return
+    }
+    /**
+     * ⭐ 浏览态战绩胶囊里的分享按钮 ⇒ 弹「分享最佳战绩」的 ActionSheet（与最佳战绩页同一套）。
+     * ⚠️ 只由分享按钮抛这个 kind；整颗胶囊仍是 `best`（跳最佳战绩页）。
+     */
+    if (d.kind === 'shareBest') {
+      const articleId = String(d.articleId || '')
+      if (articleId) shareBestRecordFromPage(this, articleId)
       return
     }
     this.data.scratch.controller?.onStateChange(d)

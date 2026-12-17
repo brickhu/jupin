@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 const DIR = fileURLToPath(new URL('./', import.meta.url))
 const PLAYER = readFileSync(DIR + 'player.wxml', 'utf-8')
+const PLAYER_TS = readFileSync(DIR + 'player.ts', 'utf-8')
 const ACTIONS = readFileSync(DIR + '../player-actions/player-actions.wxml', 'utf-8')
 
 /** 首页 player 里所有交互按钮都必须走统一 ui-button（B57）；蒙层 / 整卡点击不算按钮 */
@@ -13,6 +14,7 @@ describe('player 按钮统一走 ui-button', () => {
       'onRecord',
       'onOpenPending',
       'onOpenBest',
+      'onOpenShareBest',
       'onRetrySentence',
       'onRecStop',
       'onRecSubmit',
@@ -36,5 +38,15 @@ describe('player 按钮统一走 ui-button', () => {
       expect(ACTIONS, h).toContain(`bind:press="${h}"`)
       expect(ACTIONS, h).not.toMatch(new RegExp(`<(view|button)[^>]*\\b(bindtap|catchtap)="${h}"`))
     }
+  })
+
+  it('⭐ 浏览态已参与胶囊的分享按钮独立可点（24×24px），不触发整颗胶囊的 onOpenBest', () => {
+    expect(PLAYER).toContain('bind:press="onOpenShareBest"')
+    expect(PLAYER).toContain('icon="local:share"')
+    expect(PLAYER).toContain('size="24px"')
+    expect(PLAYER).toContain('onlyIcon')
+    // 分享按钮是内层 ui-button（自带 catchtap）：不会冒泡触发外层 onOpenBest 的 press
+    expect(PLAYER).toContain('bind:press="onOpenBest"')
+    expect(PLAYER_TS).toContain("emitStateChange({ kind: 'shareBest'")
   })
 })

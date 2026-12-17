@@ -27,6 +27,15 @@
 
 ## 在做
 
+- [ ] **B285** **浏览态战绩胶囊：「分享战绩」按钮（24×24 点击区）→ 同一个 ActionSheet**（2026-12-17 用户截图）
+  · 用户：「我想在浏览台的这个胶囊按钮上增加一个直接分享战绩的按钮：1. 点击整合胶囊到最佳战绩；
+    2. 点击分享按钮（点击区 24*24px），弹出分享选择的 actionsheet」。
+  · player 已参与胶囊右侧加 ui-button onlyIcon size="24px"（icon local:share）；内层 ui-button 的 catchtap
+    吃掉点击，不冒泡到外层「整胶囊」ui-button（onOpenBest 不动）；新增 statechange kind=shareBest。
+  · 页面收到 shareBest → shareBestRecordFromPage：复用 `shareBestRecord` 的 ActionSheet（分享最佳战绩 / 及语音）
+    与出卡流程；首页也放同款隐藏 `<canvas type="2d" id="share-card-canvas">` 供真实字体 canvas。
+  · 做完的标志：点胶囊主体进最佳战绩；点分享（24×24）只弹 ActionSheet；两页共用同一取 canvas + 分享 helper；
+    测试 / build 绿。
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。

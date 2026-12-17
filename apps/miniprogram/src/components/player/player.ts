@@ -2064,6 +2064,17 @@ Component({
       this.emitStateChange({ kind: 'best', articleId: info.articleId })
     },
 
+    /**
+     * ⭐ 浏览态·战绩胶囊里的「分享战绩」按钮 ⇒ 只报意图。
+     *    它与整颗胶囊的 onOpenBest 是两条路：按钮自己 catch 掉了 tap（内层 ui-button），
+     *    ActionSheet / 出卡 / 取页面 canvas 都在页面那边（同一个 shareBestRecordFromPage）。
+     */
+    onOpenShareBest(): void {
+      const info = this.data.scratch.item
+      if (!info || !info.articleId) return
+      this.emitStateChange({ kind: 'shareBest', articleId: info.articleId })
+    },
+
     /** ⭐ 「待确认战绩」胶囊 ⇒ 外部拉这一把的状态并**原地进 confirm**（不跳页） */
     onOpenPending(): void {
       const info = this.data.scratch.item
