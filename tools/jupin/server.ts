@@ -10,6 +10,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { existsSync } from 'node:fs'
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { networkInterfaces } from 'node:os'
 import { dirname, extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -39,7 +40,8 @@ type Mode = (typeof MODES)[number]
 
 const args = process.argv.slice(2)
 const PORT = args.includes('--port') ? Number(args[args.indexOf('--port') + 1]) : 4984
-const HOST = args.includes('--host') ? String(args[args.indexOf('--host') + 1] ?? '') : (process.env.JUPIN_REVIEW_HOST || '127.0.0.1')
+// 默认对同网段开放（用户要「大家免登录打开」）；只想本机看就传 --host 127.0.0.1。
+const HOST = args.includes('--host') ? String(args[args.indexOf('--host') + 1] ?? '') : (process.env.JUPIN_REVIEW_HOST || '0.0.0.0')
 
 interface AdminApiResult { ok: boolean; error?: string }
 
@@ -722,8 +724,17 @@ finishReview = () => {
 server.listen(PORT, HOST, () => {
   const bound = server.address()
   const actualPort = bound && typeof bound === 'object' ? bound.port : PORT
-  console.log('\n⭐ jupin 草稿确认页：http://' + (HOST === '0.0.0.0' ? '<本机局域网 IP>' : HOST) + ':' + actualPort)
+  const urls: string[] = []
+  if (HOST === '0.0.0.0' || HOST === '::') {
+    for (const list of Object.values(networkInterfaces())) {
+      for (const n of list ?? []) if (n.family === 'IPv4' && !n.internal) urls.push('http://' + n.address + ':' + actualPort)
+    }
+    if (urls.length === 0) urls.push('http://127.0.0.1:' + actualPort)
+  } else {
+    urls.push('http://' + (HOST.includes(':') ? '[' + HOST + ']' : HOST) + ':' + actualPort)
+  }
+  console.log('\n⭐ jupin 草稿确认页（免登录）：' + urls.join('  |  '))
   console.log('   免登录；草稿目录：' + pendingStore.dir)
   console.log('   编辑 / 推送完成后，在页面点「完成并关闭」或「取消并关闭」，这个临时服务会自己退出。')
-  if (HOST !== '127.0.0.1' && HOST !== 'localhost') console.log('   ⚠️ 已对局域网开放且无鉴权；只应在可信网络里使用')
+  if (HOST !== '127.0.0.1' && HOST !== 'localhost') console.log('   ⚠️ 已对局域网开放且免鉴权；只应在可信网络里使用（只想本机看可加 --host 127.0.0.1）')
 })
