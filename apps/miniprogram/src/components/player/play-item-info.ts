@@ -107,10 +107,13 @@ export interface PlayItemCheck {
   /** 这一把是这句的第几次挑战（从 1 开始；0/缺失 = 不显示） */
   attemptNo?: number
   /**
-   * ⭐ 出分面板的固定人声反馈（9 选 1）：
-   *    只有新出分（applyResult）才带；从「待确认战绩」回看不带、不能重播。
+   * ⭐ 出分面板的人声反馈（6 类，按三项维度分选）：
+   *    从 checking 出分、从「待确认战绩」胶囊进 confirm 都会带；同一次提交同页只播一遍。
    */
   voiceFeedbackKey?: VoiceFeedbackKey
+  /** 替换 confirm 顶部「👍 第N次挑战」的提示（空 = 缺维分，回退旧文案） */
+  praiseEmoji?: string
+  praiseText?: string
   /** 👍 点评行（空 = 整行不渲染） */
   tipText: string
   /** 展开的提交信息（提交时间 / 引擎 / 第几次 / 时长） */

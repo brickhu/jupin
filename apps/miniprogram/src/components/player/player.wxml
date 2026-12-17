@@ -88,8 +88,9 @@
                 class="mt-auto mb-[24px] transition-[opacity,transform] duration-[280ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{phase === 'confirm' ? 'opacity-100 translate-y-0 animate-sl-body-in' : 'opacity-0 translate-y-[8rpx] pointer-events-none'}}"
                 style="animation-delay:{{checkScoreDelayMs}}ms">
             <view class="flex items-center gap-sm px-[4rpx] mb-[24rpx]">
-              <text class="text-[40rpx] leading-[56rpx]">👍</text>
-              <text wx:if="{{checkAttemptNo > 0}}" class="text-[26rpx] leading-[36rpx] text-page-on/60">第{{checkAttemptNo}}次挑战</text>
+              <text class="text-[40rpx] leading-[56rpx]">{{checkPraiseEmoji || '👍'}}</text>
+              <text wx:if="{{checkPraiseText}}" class="text-[26rpx] leading-[36rpx] text-page-on/60">{{checkPraiseText}}</text>
+              <text wx:elif="{{checkAttemptNo > 0}}" class="text-[26rpx] leading-[36rpx] text-page-on/60">第{{checkAttemptNo}}次挑战</text>
               <text wx:else class="text-[26rpx] leading-[36rpx] text-page-on/60">本次挑战</text>
             </view>
             <score-panel score="{{checkScoreText}}" dims="{{checkDims}}" revealDelay="{{checkScoreDelayMs}}" />

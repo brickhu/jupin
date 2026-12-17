@@ -86,7 +86,7 @@ import { openEnergyPage } from '../../lib/challenges'
 import { clearParticipate, loadParticipate, saveParticipate, type ParticipateCache } from '../../lib/participate-cache'
 import { checkInfoRowsOf, compareViewOf } from '../../lib/check-view'
 import { checkTipOf } from '../../lib/check-tip'
-import { voiceFeedbackKeyOf } from '../../lib/voice-feedback'
+import { voiceFeedbackOf } from '../../lib/voice-feedback'
 import { renderParts } from '../../lib/score-parts'
 import * as me from '../../lib/store'
 import { renderWordColors } from '../../lib/word-colors'
@@ -1419,7 +1419,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     pendingSubmissionId = submissionId
     const articleId = resultArticle || info.articleId
     const next = withLiveData(info)
-    next.check = checkOf(articleId, r, submissionId, true)
+    next.check = checkOf(articleId, r, submissionId)
     checkView = checkWordViewOf(articleId, String(r.text || info.text), r, submissionId)
     current = next
     setProps({ playItemInfo: next, playerState: 'confirm' })
@@ -1430,10 +1430,12 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
    * 这一把 → confirm 的界面数据（分数 + 分项环 / 对比行与按钮 / 👍 点评 / 提交信息）。
    * ⚠️ 所有"怎么说这句话"的口径都在 lib（`check-view` / `check-tip`），这里只做拼装。
    */
-  function checkOf(articleId: string, r: SubmitResponse, submissionId: string, withVoiceFeedback = false): PlayItemCheck {
+  function checkOf(articleId: string, r: SubmitResponse, submissionId: string): PlayItemCheck {
     const text = String(r.text || '') || current?.text || ''
     const cmp = compareViewOf(Number(r.score) || 0, r.previousBest)
     const cache = loadParticipate(articleId)
+    /** 三维分 → 人声 + 面板提示（同一套判据，6 类）；缺分时为 null */
+    const feedback = voiceFeedbackOf(r.parts as ScoreParts | undefined)
     return {
       scoreText: formatScore(Number(r.score) || 0),
       dims: renderParts(r.parts as ScoreParts | undefined).map((d) => ({
@@ -1456,16 +1458,13 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       btnText: cmp.btnText,
       attemptNo: typeof r.attempts === 'number' ? r.attempts : 0,
       /**
-       * fresh 出分才给人声反馈 key；`openPending` 只回看那一把 —— 不重播，
-       * 也不传「这是一次新成绩」的假信号。
+       * ⭐ 声音只跟三维分走（不是“第一次 / 刷新 / 保留”的旧口径）。
+       * 从 checking 出分和从「待确认战绩」胶囊进 confirm 都带 —— 两处都要播。
        */
-      voiceFeedbackKey: withVoiceFeedback
-        ? voiceFeedbackKeyOf({
-            firstEver: cmp.firstEver,
-            isUpdate: cmp.isUpdate,
-            parts: r.parts as ScoreParts | undefined,
-          }) ?? undefined
-        : undefined,
+      voiceFeedbackKey: feedback?.key,
+      /** 替换 confirm 顶部「👍 第N次挑战」的提示（空 = 缺分，WXML 回退旧文案） */
+      praiseEmoji: feedback?.emoji ?? '',
+      praiseText: feedback?.text ?? '',
       tipText: checkTipOf({ rank: r.rank, participantCount: r.participantCount, words: r.words }),
       infoRows: checkInfoRowsOf({
         createdAt: r.createdAt,

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 生成出分面板的 9 条人声反馈（Fish Audio）。
+ * 生成出分面板的 6 条人声反馈（Fish Audio）：按三项维度分分档（excellence / 三个最高维 / 两个低分档）。
  *
  *   node tools/generate-feedback-audio.mjs            # 只报告要生成什么，不发请求
  *   node tools/generate-feedback-audio.mjs --apply    # 真合成（会产生 Fish 调用 / 免费额度）
@@ -8,8 +8,8 @@
  *   node tools/generate-feedback-audio.mjs --apply --voice shihan --out content/voice-feedback-shihan
  *   node tools/generate-feedback-audio.mjs --apply --voice selene --model drama-3 --out content/voice-feedback-selene
  *
- * 默认音色：Selene（drama-3 + 英文音色库里的柔和女声，用户选定）；也可 --voice daxuesheng / shihan 对比。
- * 9 条 = 3 个结果 × 3 个维度；每条都是完整句子，不在运行时拼接。
+ * 默认音色：Shihan（drama-3，清晰有力）；--voice selene / daxuesheng 仍可用来对比。
+ * 6 条 = 6 个得分档；每条都是完整句子，不在运行时拼接。
  * 情绪标签走 Fish 的 `[happy] / [excited] / [optimistic]` 文本控制。
  * 输出：apps/miniprogram/src/assets/voice-feedback/<key>.mp3 + manifest.json
  */
@@ -46,27 +46,26 @@ const VOICES = {
     tags: ['female', 'middle-aged', 'narration', 'soft', 'calm', 'gentle', 'intimate', 'breathy', 'asmr'],
   },
 }
-const VOICE_KEY = argValue('--voice') || 'selene'
+const VOICE_KEY = argValue('--voice') || 'shihan'
 const VOICE = VOICES[VOICE_KEY]
 if (!VOICE) throw new Error('未知音色：' + VOICE_KEY)
 const OUT_DIR = argValue('--out')
   ? resolve(ROOT, argValue('--out'))
   : resolve(ROOT, 'apps/miniprogram/src/assets/voice-feedback')
-const MODEL = argValue('--model') || process.env.FISH_MODEL || 's2.1-pro-free'
+const MODEL = argValue('--model') || process.env.FISH_MODEL || 'drama-3'
 const APPLY = process.argv.includes('--apply')
 const FORCE = process.argv.includes('--force')
 const COMPRESS = !process.argv.includes('--no-compress')
+/** 六条都是英文短句 */
+const LANGUAGE = 'en-US'
 
 const CLIPS = [
-  { key: 'first-standard', outcome: 'first', dimension: 'standard', emotion: 'happy', text: '开局漂亮，读得很地道！' },
-  { key: 'first-accuracy', outcome: 'first', dimension: 'accuracy', emotion: 'happy', text: '第一遍就读那么准，真不错！' },
-  { key: 'first-fluency', outcome: 'first', dimension: 'fluency', emotion: 'happy', text: '真流利，开局漂亮！' },
-  { key: 'newhigh-standard', outcome: 'newHigh', dimension: 'standard', emotion: 'excited', text: '地道像母语者，刷新最佳！' },
-  { key: 'newhigh-accuracy', outcome: 'newHigh', dimension: 'accuracy', emotion: 'excited', text: '精准度拉满，超越前高了！' },
-  { key: 'newhigh-fluency', outcome: 'newHigh', dimension: 'fluency', emotion: 'excited', text: '越来越流利了，最佳记录刷新了！' },
-  { key: 'keep-standard', outcome: 'keep', dimension: 'standard', emotion: 'optimistic', text: '虽然没有突破前高，但是依然地道！' },
-  { key: 'keep-accuracy', outcome: 'keep', dimension: 'accuracy', emotion: 'optimistic', text: '读得够精准，不过比上次还差一点！' },
-  { key: 'keep-fluency', outcome: 'keep', dimension: 'fluency', emotion: 'optimistic', text: '依然流利，再读准一点就能突破前高啦！' },
+  { key: 'excellence', emotion: 'excited', text: 'Excellence!' },
+  { key: 'impressive-accent', emotion: 'happy', text: 'Impressive accent!' },
+  { key: 'very-fluent', emotion: 'happy', text: 'Very fluent!' },
+  { key: 'very-accurate', emotion: 'happy', text: 'Very accurate!' },
+  { key: 'not-bad', emotion: 'happy', text: 'Not bad!' },
+  { key: 'keep-it-up', emotion: 'optimistic', text: 'Keep it up!' },
 ]
 
 function fishEnv() {
@@ -85,7 +84,7 @@ function synthesize(env, clip) {
     reference_id: VOICE.id,
     format: 'mp3',
     mp3_bitrate: 64,
-    language: 'zh-CN',
+    language: LANGUAGE,
   })
   const url = new URL(env.baseUrl + '/v1/tts')
   return new Promise((resolvePromise, reject) => {
@@ -131,7 +130,7 @@ async function main() {
   const model = { id: VOICE.id, title: VOICE.title }
   console.log('音色 key：' + VOICE_KEY)
   console.log('音色：' + model.title + '（' + model.id + '）')
-  console.log('模型：' + MODEL + ' · 9 条 · mp3 64kbps')
+  console.log('模型：' + MODEL + ' · 6 条 · mp3 64kbps')
   for (const clip of CLIPS) {
     console.log('  ' + clip.key + ' [' + clip.emotion + '] ' + clip.text)
   }
@@ -171,7 +170,7 @@ async function main() {
         execFileSync('ffmpeg', [
           '-hide_banner', '-loglevel', 'error', '-y', '-i', rawTmp,
           '-map_metadata', '-1', '-codec:a', 'libmp3lame', '-b:a', '32k',
-          '-ar', '22050', '-ac', '1', tmp,
+          '-ar', '22050', '-ac', '1', '-f', 'mp3', tmp,
         ])
         await unlink(rawTmp)
         await rename(tmp, outPath)
@@ -198,13 +197,11 @@ async function main() {
     channels: 1,
     sourceBitrate: 64,
     compressed: COMPRESS,
-    language: 'zh-CN',
-    emotionTags: { first: 'happy', newHigh: 'excited', keep: 'optimistic' },
+    language: LANGUAGE,
+    emotionTags: Object.fromEntries(CLIPS.map((clip) => [clip.key, clip.emotion])),
     generatedAt: new Date().toISOString(),
     clips: CLIPS.map((clip) => ({
       key: clip.key,
-      outcome: clip.outcome,
-      dimension: clip.dimension,
       emotion: clip.emotion,
       text: clip.text,
       file: clip.key + '.mp3',

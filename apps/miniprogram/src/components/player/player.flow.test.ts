@@ -359,7 +359,7 @@ describe('player · 出分人声反馈', () => {
     ;(p as { data: Record<string, unknown> }).data.phase = 'confirm'
 
     const check = {
-      voiceFeedbackKey: 'newhigh-standard',
+      voiceFeedbackKey: 'excellence',
       submissionId: 'sub-1',
     }
     vi.useFakeTimers()
@@ -368,7 +368,7 @@ describe('player · 出分人声反馈', () => {
       expect(played).not.toHaveBeenCalled()
       vi.advanceTimersByTime(300)
       expect(played).toHaveBeenCalledTimes(1)
-      expect(played.mock.calls[0]?.[0]).toBe('/assets/voice-feedback/newhigh-standard.mp3')
+      expect(played.mock.calls[0]?.[0]).toBe('/assets/voice-feedback/excellence.mp3')
       /** 同一次提交的 setData / live patch 再次进来：不重排、不重播 */
       ;(p.queueVoiceFeedback as (c: unknown, a: string) => void)(check as never, 'a1')
       vi.advanceTimersByTime(300)
@@ -377,7 +377,7 @@ describe('player · 出分人声反馈', () => {
       /** 离开 confirm：取消还没到点的排队 */
       played.mockClear(); stopped.mockClear()
       ;(p.queueVoiceFeedback as (c: unknown, a: string) => void)(
-        { ...check, voiceFeedbackKey: 'keep-fluency', submissionId: 'sub-2' } as never,
+        { ...check, voiceFeedbackKey: 'keep-it-up', submissionId: 'sub-2' } as never,
         'a1',
       )
       ;(p.stopVoiceFeedback as () => void)()

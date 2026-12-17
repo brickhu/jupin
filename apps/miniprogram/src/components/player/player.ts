@@ -499,6 +499,9 @@ Component({
     checkTipText: '',
     /** 这一把是这句的第几次挑战（0 = 老数据没有） */
     checkAttemptNo: 0,
+    /** ⭐ confirm 顶部的得分点评（替代「👍 第N次挑战」）；空 = 缺维分，WXML 回退旧文案 */
+    checkPraiseEmoji: '',
+    checkPraiseText: '',
     /**
      * ⭐ confirm 入场时间轴（从进入 confirm 起算的 ms）：词动画结束 → 分数 → footer。
      * WXML 直接把它们当 animation-delay / revealDelay 用（见 lib/confirm-reveal）。
@@ -1144,6 +1147,8 @@ Component({
             checkBtnText: check.btnText,
             checkTipText: check.tipText,
             checkAttemptNo: check.attemptNo ?? 0,
+            checkPraiseEmoji: check.praiseEmoji ?? '',
+            checkPraiseText: check.praiseText ?? '',
             checkInfoRows: check.infoRows,
             voiceSrc: '',
             voiceDurMs: check.durationMs,
@@ -1485,6 +1490,8 @@ Component({
           checkTipText: '',
           checkInfoRows: [],
           checkAttemptNo: 0,
+          checkPraiseEmoji: '',
+          checkPraiseText: '',
           checkScoreDelayMs: 0,
           checkFooterDelayMs: 0,
           checkFooterReady: false,
@@ -2317,9 +2324,10 @@ Component({
     },
 
     /**
-     * ⭐ 出分确认页的固定人声反馈（9 选 1）。
-     * 只对**新出分**带 key 的 check 排队；同一次提交同一句只排一次（重渲染不重播）。
-     * 延迟 300ms 等面板先出来；任何用户主动听录音 / 点词 / 确认都会先停掉它。
+     * ⭐ 出分确认页的人声反馈（6 类，按三项维度分选）。
+     * 从 checking 出分、从「待确认战绩」胶囊回看，confirm 出现时都排；
+     * 同一次提交同一句只排一次（重渲染不重播）。
+     * 延迟 300ms 起播；任何用户主动听录音 / 点词 / 确认都会先停掉它。
      */
     queueVoiceFeedback(check: PlayItemCheck, articleId: string): void {
       const key = check.voiceFeedbackKey

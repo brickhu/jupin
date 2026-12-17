@@ -755,16 +755,13 @@ const CUE_VOLUME: Record<string, number> = {
   '/assets/wrong.wav': 0.5,
   /** 按钮点击的短促确认音（2026-12-16） */
   '/assets/click.wav': 0.45,
-  /** 出分确认页固定人声反馈（Selene / drama-3）—— 9 条完整句子，不是短提示音 */
-  '/assets/voice-feedback/first-standard.mp3': 0.75,
-  '/assets/voice-feedback/first-accuracy.mp3': 0.75,
-  '/assets/voice-feedback/first-fluency.mp3': 0.75,
-  '/assets/voice-feedback/newhigh-standard.mp3': 0.75,
-  '/assets/voice-feedback/newhigh-accuracy.mp3': 0.75,
-  '/assets/voice-feedback/newhigh-fluency.mp3': 0.75,
-  '/assets/voice-feedback/keep-standard.mp3': 0.75,
-  '/assets/voice-feedback/keep-accuracy.mp3': 0.75,
-  '/assets/voice-feedback/keep-fluency.mp3': 0.75,
+  /** 出分确认页人声反馈（6 类）—— 每条一个完整短句，不是短提示音 */
+  '/assets/voice-feedback/excellence.mp3': 0.75,
+  '/assets/voice-feedback/impressive-accent.mp3': 0.75,
+  '/assets/voice-feedback/very-fluent.mp3': 0.75,
+  '/assets/voice-feedback/very-accurate.mp3': 0.75,
+  '/assets/voice-feedback/not-bad.mp3': 0.75,
+  '/assets/voice-feedback/keep-it-up.mp3': 0.75,
   /** 奖杯出现：上行四音铃 + 高频闪烁（1.12s，自合成），峰值略低避免盖过后续文案 */
   '/assets/trophy.wav': 0.55,
 }
@@ -863,15 +860,12 @@ const CUE_SRCS = [
   '/assets/wrong.wav',
   '/assets/trophy.wav',
   '/assets/click.wav',
-  '/assets/voice-feedback/first-standard.mp3',
-  '/assets/voice-feedback/first-accuracy.mp3',
-  '/assets/voice-feedback/first-fluency.mp3',
-  '/assets/voice-feedback/newhigh-standard.mp3',
-  '/assets/voice-feedback/newhigh-accuracy.mp3',
-  '/assets/voice-feedback/newhigh-fluency.mp3',
-  '/assets/voice-feedback/keep-standard.mp3',
-  '/assets/voice-feedback/keep-accuracy.mp3',
-  '/assets/voice-feedback/keep-fluency.mp3',
+  '/assets/voice-feedback/excellence.mp3',
+  '/assets/voice-feedback/impressive-accent.mp3',
+  '/assets/voice-feedback/very-fluent.mp3',
+  '/assets/voice-feedback/very-accurate.mp3',
+  '/assets/voice-feedback/not-bad.mp3',
+  '/assets/voice-feedback/keep-it-up.mp3',
 ] as const
 
 /**
