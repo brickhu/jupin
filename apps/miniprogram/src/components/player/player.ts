@@ -14,10 +14,10 @@
  *
  * | 通道 | 内容 |
  * |---|---|
- * | 属性 | `playItemInfo` · `state` |
+ * | 属性 | `playItemInfo` · `state` · `radioOn`（B306 背景乐开关的显示态） |
  * | 方法 | `play(fromMs?)` · `pause()` · `stop()` · `setRecord(recording)` |
  * | 事件 | `touchmove` / `sweeped` / `audioplaying` / `audiopause` / `audiostop` /
- * |      | `loading` / `statechange` / `themechange` / `wordtap` |
+ * |      | `loading` / `statechange` / `themechange` / `wordtap` / `radiotoggle` |
  *
  * ⚠️ 事件名按微信规范是**小写**（WXML 里 `bind:touchmove`），
  *    文档里写的 `onTouchMove` 是**页面侧处理器名**（`bind:touchmove="onTouchMove"`）。
@@ -365,6 +365,8 @@ Component({
     playItemInfo: { type: Object, value: {} as Record<string, unknown> },
     /** 六态：loading / browsing / recording / recorded / checking / confirm */
     state: { type: String, value: 'loading' },
+    /** ⭐ 背景乐电台是否开着（B306）：组件只显示，开关由页面翻转后回写 */
+    radioOn: { type: Boolean, value: true },
   },
 
   data: {
@@ -1964,6 +1966,15 @@ Component({
       const info = this.data.scratch.item
       if (!info || this.data.phase !== 'idle') return
       this.emitStateChange({ kind: 'favorite', articleId: info.articleId, fav: !info.fav })
+    },
+
+    /**
+     * ⭐ 背景乐电台开关（B306）：组件只报告意图，开关状态 / 持久化在页面（`radioOn` 回写）。
+     * ⚠️ 它和句子原声是两套控制：这里不碰播放器状态，也不停当前这一句。
+     */
+    onRadioToggle(): void {
+      if (this.data.phase !== 'idle') return
+      this.triggerEvent('radiotoggle')
     },
 
     /** 单击正文空白处：暂停 / 继续 / 从头播（原 onSlideTap 的行为） */

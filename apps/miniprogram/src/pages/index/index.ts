@@ -28,6 +28,14 @@ import {
   fetchUserProfile,
 } from '../../lib/api/client'
 import { playAudioUrl, stopAudio } from '../../lib/playback'
+import {
+  radioEnterFeed,
+  radioIsOn,
+  radioLeaveFeed,
+  radioSetBrowsing,
+  radioSyncVolume,
+  radioToggle,
+} from '../../lib/audio/radio'
 import { fetchArticleContent } from '../../lib/content'
 import * as me from '../../lib/store'
 import { ROUTES, go, openSearchPage } from '../../lib/route'
@@ -163,6 +171,8 @@ Page({
     /** ⭐ 喂给 `<player>` 的两个属性（唯一数据通道）；空对象 = 还没有任何一句 */
     playItemInfo: {} as Record<string, unknown>,
     playerState: 'loading' as string,
+    /** 背景乐电台的开关（用户 2026-12-18 定；默认开，选择存本机） */
+    radioOn: true,
     /** 页面级 loading（组件迟迟没就绪的兜底） */
     /** 句库错误态（页面级：组件里不再自己画） */
     feedError: '',
@@ -185,11 +195,22 @@ Page({
 
   onLoad(options?: Record<string, string | undefined>) {
     const fixed = pageColors()
-    this.setData({ activeBg: fixed.bg, activeFg: fixed.fg })
+    this.setData({ activeBg: fixed.bg, activeFg: fixed.fg, radioOn: radioIsOn() })
     this.data.scratch = newScratch()
     const controller = createPlayerController({
       setData: (patch: Record<string, unknown>, done?: () => void) => {
         this.setData(patch, done)
+        /**
+         * ⭐ 背景乐电台只在「刷句子」的两态（loading / browsing）响：
+         *    进入录音 / 已录 / 检测 / confirm 一律先停（麦克风在旁边，不能录进去）。
+         * ⚠️ confirm 后的 flashies 庆祝态表面仍是 browsing，但 `confirmFlow` 没结束 —— 也停。
+         */
+        if (typeof patch.playerState === 'string') {
+          radioSetBrowsing(
+            !this.data.scratch.confirmFlow &&
+              (patch.playerState === 'browsing' || patch.playerState === 'loading'),
+          )
+        }
         /** 首屏一旦有可展示内容（或明确失败）就撤掉页面级 loading 兜底 */
         const settled = patch.playerState === 'browsing' || !!patch.feedError
         /**
@@ -222,6 +243,9 @@ Page({
       },
       setConfirmFlow: (v: boolean) => {
         this.data.scratch.confirmFlow = v
+        /** 庆祝闪屏结束、真正回到浏览态时再把电台续上（上面 setData 也会算一遍，这里补上收尾这一下） */
+        const state = this.data.playerState
+        radioSetBrowsing(!v && (state === 'browsing' || state === 'loading'))
       },
       showConfirmFlow: (res: ClaimCookiesResponse) => this.showConfirmFlow(res),
       applyConfirmResult: (res: ClaimCookiesResponse) => {
@@ -282,17 +306,20 @@ Page({
     this.data.scratch.chromeFaded = false
     this.setData({ chromeOpacity: 1, chromeAnim: true })
     this.syncNav()
+    radioEnterFeed()
     const pickId = takePendingLocate()
     if (pickId) this.data.scratch.controller?.locate(pickId)
     this.data.scratch.controller?.onShow()
   },
 
   onHide() {
+    radioLeaveFeed()
     this.onFlashiesInterrupt()
     this.data.scratch.controller?.onHide()
   },
 
   onUnload() {
+    radioLeaveFeed()
     this.onFlashiesInterrupt()
     const s = this.data.scratch
     s.unsubMe?.()
@@ -328,15 +355,29 @@ Page({
   /** ⭐ 原声开始播 ⇒ 顶栏 / 底部一定显示 */
   onAudioPlaying() {
     this.restoreChrome()
+    /** 原声一响，背景乐立刻让位（不等 120ms 的轮询） */
+    radioSyncVolume()
   },
 
   /** ⭐ 暂停（保留位置）⇒ 只做行为埋点 */
   onAudioPause(e: WechatMiniprogram.CustomEvent) {
     this.data.scratch.controller?.onAudioPause((e.detail || {}) as never)
+    radioSyncVolume()
   },
 
   onAudioStop() {
     /* 清理播放态由组件自己负责；页面无需动作（保留事件是为了契约完整） */
+    radioSyncVolume()
+  },
+
+  /**
+   * ⭐ 背景乐电台的开关（用户 2026-12-18 定）：只翻它自己的开关，
+   *    不影响句子原声；选择存本机，下次进来延续。
+   */
+  onRadioToggle() {
+    const on = radioToggle()
+    this.setData({ radioOn: on })
+    wx.showToast({ title: on ? '背景乐已开启' : '背景乐已暂停', icon: 'none' })
   },
 
   /** 手动滑屏：顶栏跟手淡出（offset=0 时恢复） */

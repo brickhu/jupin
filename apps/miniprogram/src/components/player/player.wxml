@@ -247,7 +247,17 @@
       </view>
     </view>
 
-    <text class="block min-h-32 mt-[24rpx] text-center leading-[32rpx] text-xs opacity-50">滑动切句，长按单词看释义</text>
+    <!--
+      ⭐ 背景乐电台（B306）：和句子原声**各自独立**的开关 —— 只翻它自己的播放 / 暂停，
+      不碰原声。状态由页面 radioOn 回写（点一下 → 页面 radioToggle → setData）。
+    -->
+    <view class="w-full min-h-32 mt-[24rpx] flex items-center justify-center gap-[16rpx]">
+      <text class="leading-[32rpx] text-xs opacity-50">滑动切句，长按单词看释义</text>
+      <view class="h-[44rpx] px-[16rpx] rounded-full flex items-center justify-center box-border border-[1rpx] border-solid border-page-on/20 {{radioOn ? 'opacity-70' : 'opacity-40'}}"
+            catchtap="onRadioToggle">
+        <text class="text-[22rpx] leading-none">♪ 背景乐 {{radioOn ? '开' : '关'}}</text>
+      </view>
+    </view>
     </view>
     </block>
     <block wx:elif="{{phase === 'recording'}}">

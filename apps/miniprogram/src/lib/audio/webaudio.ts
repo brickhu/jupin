@@ -30,6 +30,8 @@ interface WebAudioSource {
   connect: (node: unknown) => void
   start: (when?: number, offset?: number) => void
   stop: () => void
+  /** ⭐ 背景乐用：无限循环（微信的 BufferSourceNode 支持，见官方文档） */
+  loop?: boolean
 }
 interface WebAudioGain {
   gain: { value: number }
@@ -330,6 +332,115 @@ export function setWebAudioVolume(v: number): void {
   gain.gain.value = Math.max(0, Math.min(1, v))
 }
 
+/* ── 背景乐通道（radio）：一条包内音频的无限循环 ─────────────────────
+ *
+ * ⚠️ 为什么单独一条通道：标准音 / 录音回放 / 音效各有自己的 source、gain 与时钟；
+ *    背景乐与它们**可以同时响**（刷句子时一直在），但位置和生命周期互不相干。
+ *    共用标准音那一路的话，换一句就会把背景乐掐掉。
+ * ⚠️ 这条通道只管「循环放 / 停 / 改音量」；什么时候该响、压多低（duck）
+ *    全在 `lib/audio/radio.ts`（首页电台的业务状态机）。
+ */
+
+let loopStatus: WebAudioStatus = 'idle'
+let loopOffsetMs = 0
+let loopStartedAt = 0
+let loopSource: WebAudioSource | null = null
+let loopGain: WebAudioGain | null = null
+let loopVolume = 0.2
+let loopDurationMs = 0
+/**
+ * ⚠️ 异步起播的**代次**：`playWebAudioLoop` 要等解码；等待期间被 stop
+ *    或又发起一次播放 ⇒ 旧的那次回来必须直接 return（否则停了照样出声）。
+ */
+let loopToken = 0
+
+export function webAudioLoopStatus(): WebAudioStatus {
+  return loopStatus
+}
+
+/** 这条循环音频的总长（毫秒）。还没解过码 / 读不到就是 0。 */
+export function webAudioLoopDurationMs(): number {
+  return loopDurationMs
+}
+
+/** 当前播到哪（毫秒，从本次 start 的 offset 起算；播放中由音频时钟推进） */
+export function webAudioLoopElapsedMs(): number {
+  if (loopStatus !== 'playing') return 0
+  const passed = (audioCtx().currentTime - loopStartedAt) * 1000
+  return Math.max(0, loopOffsetMs + passed)
+}
+
+function stopLoopSource(): void {
+  if (!loopSource) return
+  try {
+    loopSource.onended = null
+    loopSource.stop()
+  } catch {
+    /* 已经停了 */
+  }
+  loopSource = null
+}
+
+/**
+ * 循环播一条**包内**音频（和音效一样走 FileSystemManager + decodeAudioData 缓存）。
+ * `fromMs` 是「从循环的哪一秒接着放」—— 暂停 / 切页回来接着上次的位置。
+ */
+export async function playWebAudioLoop(src: string, fromMs = 0): Promise<void> {
+  const myToken = ++loopToken
+  const buffer = await decodePackageAudio(src)
+  if (myToken !== loopToken) return
+  const ac = audioCtx()
+  await ensureRunning(ac)
+  if (myToken !== loopToken) return
+  stopLoopSource()
+  if (!loopGain) {
+    loopGain = ac.createGain()
+    loopGain.connect(ac.destination)
+  }
+  loopGain.gain.value = loopVolume
+
+  const durationMs = Math.max(0, Number(buffer.duration) * 1000)
+  const wantMs = Math.max(0, Math.round(fromMs))
+  const startMs = durationMs > 0 ? wantMs % durationMs : wantMs
+  const s = ac.createBufferSource()
+  s.buffer = buffer
+  s.loop = true
+  s.connect(loopGain)
+  loopDurationMs = durationMs
+  loopOffsetMs = startMs
+  loopStartedAt = ac.currentTime
+  loopStatus = 'playing'
+  loopSource = s
+  s.onended = () => {
+    /** 正常 loop=true 时不会走到这里；万一某基础库不认 loop，至少把状态清干净 */
+    if (loopSource !== s) return
+    loopStatus = 'idle'
+    loopSource = null
+  }
+  try {
+    s.start(0, loopOffsetMs / 1000)
+  } catch (err) {
+    loopStatus = 'idle'
+    loopSource = null
+    throw err instanceof Error ? err : new Error('背景乐播放失败')
+  }
+}
+
+/** 停掉循环（位置归零）。radio 的业务状态机在停之前自己记下「接着放的位置」。 */
+export function stopWebAudioLoop(): void {
+  loopToken += 1
+  stopLoopSource()
+  loopStatus = 'idle'
+  loopOffsetMs = 0
+  loopStartedAt = 0
+}
+
+/** 设置背景乐音量（0~1；没有 gain 时先记下，起播时生效） */
+export function setWebAudioLoopVolume(v: number): void {
+  loopVolume = Math.max(0, Math.min(1, v))
+  if (loopGain) loopGain.gain.value = loopVolume
+}
+
 
 /* ── 旁路通道：用户录音 / 试听（与标准音互不影响，可同时存在）────────────
  * ⚠️ 为什么不复用上面那一路：标准音与"用户自己的录音"是**两路独立声音**，
@@ -449,6 +560,11 @@ const activeCues = new Set<ActiveCue>()
 /** 音效缓冲缓存：src ⇒ AudioBuffer；独立于 bufferCache（不会被句子挤出） */
 const cueBufferCache = new Map<string, Promise<WebAudioBuffer>>()
 
+/** 当前有没有正在响的 WebAudio 短音效 —— 背景乐据此让位（lib/audio/radio.ts） */
+export function hasActiveWebAudioCues(): boolean {
+  return activeCues.size > 0
+}
+
 /**
  * 读**包内** wav。⚠️ 不能走 readArrayBuffer：它会把 `/assets/...` 当服务端相对路径补 BASE_URL，
  * 而音效是代码包资源，只认 FileSystemManager 的包内路径。
@@ -471,8 +587,8 @@ function readPackageAudio(src: string): Promise<ArrayBuffer> {
   })
 }
 
-/** 解一条包内音效（带独立缓存；失败会删除缓存项允许重试） */
-function decodeCue(src: string): Promise<WebAudioBuffer> {
+/** 解一条包内音频（音效 / 背景乐共用；带独立缓存，失败会删除缓存项允许重试） */
+function decodePackageAudio(src: string): Promise<WebAudioBuffer> {
   const hit = cueBufferCache.get(src)
   if (hit) return hit
   const job = readPackageAudio(src)
@@ -498,7 +614,7 @@ export function preloadWebAudioCues(srcs: readonly string[]): void {
   for (const src of srcs || []) {
     if (!src) continue
     try {
-      void decodeCue(src).catch(() => {
+      void decodePackageAudio(src).catch(() => {
         /* 解码失败：由 playCue 回退 InnerAudioContext */
       })
     } catch {
@@ -529,7 +645,7 @@ export function stopWebAudioCues(): void {
 export async function playWebAudioCue(src: string, opts: { volume?: number } = {}): Promise<void> {
   const ac = audioCtx()
   await ensureRunning(ac)
-  const buffer = await decodeCue(src)
+  const buffer = await decodePackageAudio(src)
   const s = ac.createBufferSource()
   s.buffer = buffer
   try {

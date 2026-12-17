@@ -20,6 +20,7 @@
   <player id="player"
           play-item-info="{{playItemInfo}}"
           state="{{playerState}}"
+          radio-on="{{radioOn}}"
           bind:sweeped="onSweeped"
           bind:audioplaying="onAudioPlaying"
           bind:audiopause="onAudioPause"
@@ -29,6 +30,7 @@
           bind:themechange="onThemeChange"
           bind:touchmove="onPlayerTouchMove"
           bind:wordtap="onWordTap"
+          bind:radiotoggle="onRadioToggle"
           bind:share="onOpenQuoteShare" />
 
   <!-- ⭐ 句库错误态（组件里不再自己画）：原因 + 重试 + 锁定模式下的「回到推荐」 -->
