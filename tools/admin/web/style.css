@@ -361,3 +361,9 @@ audio { width: 100%; margin-top: 6px; }
 .pending-table-wrap th:nth-child(3), .pending-table-wrap td:nth-child(3) { min-width: 360px; }
 .pending-actions { white-space: nowrap; }
 .pending-actions button { padding: 5px 9px; font-size: 12px; margin-right: 4px; }
+.pe-cover-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.pe-cover { width: 128px; height: 72px; object-fit: cover; border-radius: 8px; background: #111; flex: none; }
+.pe-words { max-height: 220px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; margin-top: 6px; padding: 2px 10px; }
+.pe-word { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.pe-word:last-child { border-bottom: none; }
+.pe-word small { color: var(--muted); margin-left: 6px; }

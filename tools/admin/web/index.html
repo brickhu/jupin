@@ -103,7 +103,7 @@
         </div>
         <p id="pending-empty" class="muted empty" hidden>还没有待发布句子。用 jupin skill 添加金句吧。</p>
 
-        <!-- 编辑待发布草稿：只改文本字段。正文 / 词表 / 音频 / 封面是生成快照，不在这里改。 -->
+        <!-- 编辑待发布草稿：与句库详情同一套可改项（文字 / 词表 / 封面）；发布时同步到所选环境 -->
         <dialog id="pe-dialog" class="wd-dialog">
           <form method="dialog" id="pe-form">
             <h3>编辑待发布草稿</h3>
@@ -117,14 +117,56 @@
             <label class="block">朗读建议<input id="pe-reading" type="text" /></label>
             <label class="block">语法建议<input id="pe-grammar" type="text" /></label>
             <label class="block">念法 instruction<input id="pe-instruction" type="text" /></label>
+            <div class="block">
+              <span class="muted tiny">封面</span>
+              <div class="pe-cover-row">
+                <img id="pe-cover" class="pe-cover" alt="封面" />
+                <button type="button" class="ghost" id="pe-cover-auto">自动重抓</button>
+                <button type="button" class="ghost" id="pe-cover-upload">上传图片</button>
+                <input type="file" id="pe-cover-file" accept="image/*" hidden />
+              </div>
+              <div class="row">
+                <input id="pe-cover-url" type="url" placeholder="或粘贴图片 URL…" autocomplete="off" />
+                <button type="button" class="ghost" id="pe-cover-url-btn">用 URL</button>
+              </div>
+            </div>
+            <div class="block">
+              <span class="muted tiny">词表（点「改」修改这个词；保存主表单后生效）</span>
+              <div id="pe-words" class="pe-words"></div>
+            </div>
             <p class="muted tiny">
               保存时如果改了正文或念法，会重新调用 TTS（两音色 + 时间戳）并重新抓封面，可能要几十秒；
-              词表 / 连读随正文自动重算。已上线的环境不会自动同步这次修改。
+              词表 / 连读随正文自动重算。已上线的环境重新勾选发布时会用这份草稿覆盖更新。
             </p>
             <p class="error" id="pe-error" hidden></p>
             <div class="row end">
               <button type="button" class="ghost" id="pe-cancel">取消</button>
               <button type="submit" class="primary" id="pe-save">保存修改</button>
+            </div>
+          </form>
+        </dialog>
+        <dialog id="pw-dialog" class="wd-dialog">
+          <form method="dialog" id="pw-form">
+            <h3>改这个词（待发布草稿）</h3>
+            <p class="muted tiny" id="pw-hint"></p>
+            <label class="block">单词<input id="pw-text" readonly /></label>
+            <label class="block">音标<input id="pw-ipa" type="text" /></label>
+            <label class="block">句重音
+              <select id="pw-stress">
+                <option value="-1">弱读</option>
+                <option value="0">普通</option>
+                <option value="1">重读</option>
+              </select>
+            </label>
+            <label class="block">音节<span class="muted tiny">用空格分开，拼回来必须等于原词</span>
+              <input id="pw-syllables" type="text" />
+            </label>
+            <label class="block">句中义<input id="pw-meaning" type="text" /></label>
+            <label class="block">发音技巧<input id="pw-tip" type="text" /></label>
+            <p class="error" id="pw-error" hidden></p>
+            <div class="row end">
+              <button type="button" class="ghost" id="pw-cancel">取消</button>
+              <button type="submit" class="primary" id="pw-save">确定改这个词</button>
             </div>
           </form>
         </dialog>

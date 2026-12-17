@@ -428,10 +428,8 @@ async function publishPendingToEnv(mode: Mode, rec: PendingRecord): Promise<void
   if (current && String(current.text ?? '') !== rec.text) {
     throw new Error('id 冲突：这个环境的 ' + rec.id + ' 已有另一段正文，拒绝覆盖')
   }
-  if (current && current.isActive === true) {
-    await pendingStore.markPublished(rec.id, mode)
-    return
-  }
+  /** 重新勾选已上线的环境 = 用当前草稿快照覆盖更新（不是跳过） */
+  const wasActive = current && current.isActive === true
 
   const input = {
     id: rec.id,
@@ -446,8 +444,8 @@ async function publishPendingToEnv(mode: Mode, rec: PendingRecord): Promise<void
     words: rec.words,
     links: rec.links,
   }
-  // 先把这一行建成草稿：后面哪个资产失败都不会露出半成品给用户
-  await upsertArticle(mode, { ...input, publish: false })
+  // 新行 / 草稿：先建草稿，资产失败也不会露出半成品；已上线的行保持上线，最后统一写字段
+  if (!wasActive) await upsertArticle(mode, { ...input, publish: false })
 
   for (const a of rec.audios) {
     const path = pendingStore.assetPath(rec.id, a.file)
@@ -517,6 +515,22 @@ async function rebuildPendingAudio(rec: PendingRecord): Promise<void> {
     durationMs: m.durationMs,
     timing: m.timing,
   }))
+}
+
+/** 写待发布封面的两档文件 + meta（手工上传 / 自动搜图共用） */
+async function savePendingCover(
+  rec: PendingRecord,
+  full: Uint8Array,
+  thumb: Uint8Array,
+  meta: PendingRecord['cover']['meta'],
+): Promise<void> {
+  const fullDest = pendingStore.assetPath(rec.id, 'cover.jpg')
+  const thumbDest = pendingStore.assetPath(rec.id, 'cover.thumb.jpg')
+  if (!fullDest || !thumbDest) throw new Error('非法的待发布封面文件名')
+  await writeFile(fullDest, full)
+  await writeFile(thumbDest, thumb)
+  rec.cover = { fullFile: 'cover.jpg', thumbFile: 'cover.thumb.jpg', meta }
+  await pendingStore.save(rec)
 }
 
 const STATE_FILE = join(HERE, '.state.json')
@@ -1732,6 +1746,11 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
     const textChanged = rec.text !== oldText
     const audioChanged = textChanged || rec.instruction !== oldInstruction
+    if (!textChanged && has('words')) {
+      const v = validateWordTable(rec.text, b.words, rec.links)
+      if (v.error) return fail(res, v.error)
+      rec.words = v.words!
+    }
     if (textChanged && rec.id !== id) {
       if (await pendingStore.get(rec.id)) return fail(res, '已经有同样正文的待发布项：' + rec.id, 409)
     }
@@ -1786,6 +1805,48 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const removed = await pendingStore.remove(pendingOne[1]!)
     if (!removed) return fail(res, '待发布项不存在', 404)
     return ok(res, { id: pendingOne[1] })
+  }
+
+  const pendingCoverAuto = /^\/api\/pending\/([0-9a-f]{16})\/cover\/auto$/.exec(path)
+  if (pendingCoverAuto && req.method === 'POST') {
+    const rec = await pendingStore.get(pendingCoverAuto[1]!)
+    if (!rec) return fail(res, '待发布项不存在', 404)
+    const art = await generateCoverArt(
+      { text: rec.text, translation: rec.translation, tags: rec.tags },
+      { pixabayKey: process.env.PIXABAY_API_KEY, pexelsKey: process.env.PEXELS_API_KEY },
+    )
+    if (!art) return fail(res, '没搜到可用的封面图', 502)
+    await savePendingCover(rec, art.full, art.thumb, art.meta)
+    return ok(res, { item: rec })
+  }
+
+  const pendingCover = /^\/api\/pending\/([0-9a-f]{16})\/cover$/.exec(path)
+  if (pendingCover && req.method === 'POST') {
+    const rec = await pendingStore.get(pendingCover[1]!)
+    if (!rec) return fail(res, '待发布项不存在', 404)
+    const b = await body(req)
+    const full = Buffer.from(String(b.full ?? ''), 'base64')
+    const thumb = Buffer.from(String(b.thumb ?? ''), 'base64')
+    if (full.length === 0 || thumb.length === 0) return fail(res, '缺少 full / thumb 图片数据')
+    const m = b.meta && typeof b.meta === 'object' ? (b.meta as Record<string, unknown>) : {}
+    const source = m.source === 'pixabay' || m.source === 'pexels' ? m.source : 'manual'
+    const photographer =
+      m.photographer && typeof m.photographer === 'object'
+        ? (m.photographer as Record<string, unknown>)
+        : {}
+    const meta: PendingRecord['cover']['meta'] = {
+      source,
+      width: Number(m.width) > 0 ? Math.round(Number(m.width)) : 1280,
+      height: Number(m.height) > 0 ? Math.round(Number(m.height)) : 720,
+      color: String(m.color ?? '#111111'),
+      alt: String(m.alt ?? '手工封面'),
+      pageUrl: String(m.pageUrl ?? ''),
+      photographer: { name: String(photographer.name ?? 'Manual'), url: String(photographer.url ?? '') },
+      license: String(m.license ?? 'manual'),
+      query: String(m.query ?? 'manual'),
+    }
+    await savePendingCover(rec, full, thumb, meta)
+    return ok(res, { item: rec })
   }
 
   const pendingAsset = /^\/api\/pending\/([0-9a-f]{16})\/(cover\.jpg|cover\.thumb\.jpg|audio\/(?:us|uk)\.mp3)$/.exec(path)

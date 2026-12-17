@@ -1974,6 +1974,9 @@ function renderPending() {
 }
 
 let editingPendingId = null
+let pendingEditWords = []
+let pendingEditText = ""
+let pendingEditWordIndex = -1
 
 /**
  * 打开待发布草稿的编辑对话框。
@@ -1981,6 +1984,8 @@ let editingPendingId = null
  */
 function openPendingEditor(rec) {
   editingPendingId = rec.id
+  pendingEditText = rec.text || ""
+  pendingEditWords = JSON.parse(JSON.stringify(rec.words || []))
   $("#pe-text").value = rec.text || ""
   $("#pe-translation").value = rec.translation || ""
   const diff = $("#pe-difficulty")
@@ -2015,6 +2020,9 @@ function openPendingEditor(rec) {
   const instruction = $("#pe-instruction")
   instruction.maxLength = Number(state.instructionMax) || 200
   instruction.value = rec.instruction || ""
+  $("#pe-cover").src = "/api/pending/" + rec.id + "/cover.thumb.jpg?t=" + Date.now()
+  $("#pe-cover-url").value = ""
+  renderPendingWords()
   errBox("#pe-error", "")
   $("#pe-save").disabled = false
   $("#pe-dialog").showModal()
@@ -2030,8 +2038,9 @@ async function savePendingEditor(ev) {
   if (reading) tips.push({ kind: "reading", text: reading })
   if (grammar) tips.push({ kind: "grammar", text: grammar })
   const tag = $("#pe-tag").value
+  const textNow = $("#pe-text").value.trim()
   const payload = {
-    text: $("#pe-text").value.trim(),
+    text: textNow,
     translation: $("#pe-translation").value.trim(),
     difficulty: $("#pe-difficulty").value,
     tags: tag ? [tag] : [],
@@ -2039,6 +2048,8 @@ async function savePendingEditor(ev) {
     tips: tips,
     instruction: $("#pe-instruction").value.trim(),
   }
+  /** 词表只对同一正文有效；改了正文就让服务端按新正文重算，别把旧词表带上去 */
+  if (textNow === pendingEditText) payload.words = pendingEditWords
   state.busy = true
   $("#pe-save").disabled = true
   $("#pe-save").textContent = "保存中…"
@@ -2055,6 +2066,135 @@ async function savePendingEditor(ev) {
     state.busy = false
     $("#pe-save").disabled = false
     $("#pe-save").textContent = "保存修改"
+  }
+}
+
+function renderPendingWords() {
+  const box = $("#pe-words")
+  box.textContent = ""
+  if (pendingEditWords.length === 0) {
+    const p = document.createElement("p")
+    p.className = "muted tiny"
+    p.textContent = "这条还没有词表。"
+    box.appendChild(p)
+    return
+  }
+  pendingEditWords.forEach(function (w, i) {
+    const row = document.createElement("div")
+    row.className = "pe-word"
+    const left = document.createElement("span")
+    const word = document.createElement("b")
+    word.textContent = w.text || ""
+    left.appendChild(word)
+    const info = document.createElement("small")
+    info.textContent = [w.ipa || "", Array.isArray(w.syllables) ? w.syllables.join("·") : ""]
+      .filter(Boolean).join(" / ")
+    left.appendChild(info)
+    row.appendChild(left)
+    const btn = document.createElement("button")
+    btn.type = "button"
+    btn.className = "ghost"
+    btn.textContent = "改"
+    btn.title = "改这个词的音标 / 句重音 / 音节 / 释义 / 技巧"
+    btn.addEventListener("click", function () { openPendingWordDialog(i) })
+    row.appendChild(btn)
+    box.appendChild(row)
+  })
+}
+
+function openPendingWordDialog(i) {
+  const w = pendingEditWords[i]
+  if (!w) return
+  pendingEditWordIndex = i
+  $("#pw-text").value = w.text || ""
+  $("#pw-hint").textContent = "第 " + (i + 1) + " 个词（单词本身不可改；下标必须与正文一致）"
+  $("#pw-ipa").value = w.ipa || ""
+  $("#pw-stress").value = String(w.stress === undefined ? 0 : w.stress)
+  $("#pw-syllables").value = (w.syllables || []).join(" ")
+  $("#pw-meaning").value = w.meaning || ""
+  $("#pw-tip").value = w.tip || ""
+  errBox("#pw-error", "")
+  $("#pw-dialog").showModal()
+}
+
+function savePendingWordDialog(ev) {
+  ev.preventDefault()
+  const i = pendingEditWordIndex
+  const w = pendingEditWords[i]
+  if (!w) return
+  const syllables = $("#pw-syllables").value.split(/\s+/).filter(Boolean)
+  if (syllables.join("") !== w.text) {
+    errBox("#pw-error", "音节拼回来是「" + syllables.join("") + "」，原词是「" + w.text + "」——对不上")
+    return
+  }
+  pendingEditWords = pendingEditWords.slice()
+  pendingEditWords[i] = {
+    text: w.text,
+    stress: Number($("#pw-stress").value),
+    syllables: syllables,
+    ipa: $("#pw-ipa").value.trim(),
+    meaning: $("#pw-meaning").value.trim(),
+    tip: $("#pw-tip").value.trim(),
+  }
+  renderPendingWords()
+  $("#pw-dialog").close()
+}
+
+function blobToBase64(blob) {
+  return new Promise(function (resolve, reject) {
+    const reader = new FileReader()
+    reader.onload = function () {
+      const s = String(reader.result || "")
+      resolve(s.slice(s.indexOf(",") + 1))
+    }
+    reader.onerror = function () { reject(new Error("图片读取失败")) }
+    reader.readAsDataURL(blob)
+  })
+}
+
+/** 待发布封面：浏览器居中裁成 16:9 → 两档 JPEG → base64 给本地 admin 写文件 */
+async function uploadPendingCover(img, meta) {
+  const rec = state.pendingRecords.find(function (r) { return r.id === editingPendingId })
+  if (!rec) throw new Error("待发布项不存在")
+  state.busy = true
+  try {
+    const full = await imageToJpeg(img, COVER_W, COVER_H)
+    const thumb = await imageToJpeg(img, 640, 360)
+    const data = await api("/api/pending/" + encodeURIComponent(rec.id) + "/cover", {
+      method: "POST",
+      body: {
+        full: await blobToBase64(full),
+        thumb: await blobToBase64(thumb),
+        meta: {
+          source: "manual", width: COVER_W, height: COVER_H, color: "#111111",
+          alt: meta.alt || "手工封面", pageUrl: meta.pageUrl || "",
+          photographer: { name: "Manual", url: "" }, license: "manual", query: meta.query || "manual",
+        },
+      },
+    })
+    Object.assign(rec, data.item)
+    $("#pe-cover").src = "/api/pending/" + rec.id + "/cover.thumb.jpg?t=" + Date.now()
+    toast("封面已更新")
+  } finally {
+    state.busy = false
+  }
+}
+
+async function autoPendingCover() {
+  if (state.busy) return
+  const rec = state.pendingRecords.find(function (r) { return r.id === editingPendingId })
+  if (!rec) return
+  state.busy = true
+  try {
+    toast("正在自动搜图…")
+    const data = await api("/api/pending/" + encodeURIComponent(rec.id) + "/cover/auto", { method: "POST" })
+    Object.assign(rec, data.item)
+    $("#pe-cover").src = "/api/pending/" + rec.id + "/cover.thumb.jpg?t=" + Date.now()
+    toast("封面已重抓")
+  } catch (e) {
+    errBox("#pe-error", e.message || "自动选图失败")
+  } finally {
+    state.busy = false
   }
 }
 
@@ -2132,7 +2272,42 @@ $("#pending-all").addEventListener("change", function (ev) {
 $("#pending-publish").addEventListener("click", function () { publishPendingSelected() })
 $("#pe-cancel").addEventListener("click", function () { $("#pe-dialog").close() })
 $("#pe-form").addEventListener("submit", savePendingEditor)
-$("#pe-dialog").addEventListener("close", function () { editingPendingId = null })
+$("#pe-dialog").addEventListener("close", function () {
+  editingPendingId = null
+  pendingEditWords = []
+  pendingEditText = ""
+})
+$("#pw-cancel").addEventListener("click", function () { $("#pw-dialog").close() })
+$("#pw-form").addEventListener("submit", savePendingWordDialog)
+$("#pe-cover-auto").addEventListener("click", function () { autoPendingCover() })
+$("#pe-cover-upload").addEventListener("click", function () { $("#pe-cover-file").click() })
+$("#pe-cover-file").addEventListener("change", async function (ev) {
+  const input = ev.target
+  const file = input.files && input.files[0]
+  if (!file) return
+  const obj = URL.createObjectURL(file)
+  try {
+    toast("正在处理封面…")
+    const img = await loadImage(obj)
+    await uploadPendingCover(img, { alt: "手工上传", query: "manual" })
+  } catch (e) {
+    errBox("#pe-error", e.message || "封面更新失败")
+  } finally {
+    URL.revokeObjectURL(obj)
+    input.value = ""
+  }
+})
+$("#pe-cover-url-btn").addEventListener("click", async function () {
+  const raw = String($("#pe-cover-url").value || "").trim()
+  if (!raw) return
+  try {
+    toast("正在拉取图片…")
+    const img = await loadImage("/api/cover/proxy?url=" + encodeURIComponent(raw))
+    await uploadPendingCover(img, { alt: "手工 URL", pageUrl: raw, query: "manual-url" })
+  } catch (e) {
+    errBox("#pe-error", e.message || "URL 图片加载失败")
+  }
+})
 
 /* ============================ 管理员账号 ============================ */
 
