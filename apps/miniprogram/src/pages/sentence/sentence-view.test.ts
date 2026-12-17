@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import type { ArticleDetail } from '@jushuo/shared'
@@ -118,5 +119,11 @@ describe('句子详情页 · 视图模型', () => {
     expect(countText(NaN)).toBe('—')
     expect(countText(undefined)).toBe('—')
     expect(countText(0)).toBe('0')
+  })
+
+  it('⭐ 详情页不显示封面图（封面只做首页句子屏的全屏背景）', () => {
+    const wxml = readFileSync(new URL('./index.wxml', import.meta.url), 'utf-8')
+    expect(wxml).not.toContain('<image')
+    expect(wxml).not.toContain('coverColor')
   })
 })

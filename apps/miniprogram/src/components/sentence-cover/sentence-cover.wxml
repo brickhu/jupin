@@ -1,11 +1,13 @@
 <!--
   ⭐ 句子封面：图片 + 遮盖。
+  ⭐ 封面是 1:1 正方形：aspectFill 在竖屏下按高度铺满、横向居中裁（不拉伸）。
   ⚠️ 遮盖 = page 色均匀层（centerOpacity）+ 上下 100% page 色渐变
      （10% 全遮 → 60% 最透 → 95% 全遮；首尾 stop 会自动铺到 0% / 100%）。
 -->
 <view wx:if="{{src}}" class="absolute top-0 right-0 bottom-0 left-0 overflow-hidden pointer-events-none" style="opacity:{{show ? 1 : 0}};transition:opacity 500ms">
   <!-- ① 图片 -->
   <view class="absolute top-0 right-0 bottom-0 left-0" style="transform:scale({{scale}});transition:transform 350ms cubic-bezier(0.22,0.8,0.28,1)">
+    <!-- 1:1 封面 → 按高度铺满整屏，超出部分横向居中裁 -->
     <image
       class="absolute top-0 right-0 bottom-0 left-0 w-full h-full"
       style="filter:blur({{blur}}px);left:-4%;top:-4%;width:108%;height:108%;right:auto;bottom:auto;transition:filter 350ms"

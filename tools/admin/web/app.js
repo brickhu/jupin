@@ -1134,10 +1134,11 @@ document.querySelectorAll("audio[data-audio]").forEach(function (a) {
 
 /**
  * ⭐ 手工换封面：默认由 covers:fetch 选一张，编辑不满意时可上传或贴 URL。
- * 浏览器统一**居中裁成 16:9**（1280×720 / 640×360），服务端只负责存储。
+ * 浏览器统一**居中裁成 1:1 正方形**（1280×1280 / 640×640），服务端只负责存储。
+ * ⭐ 封面只在首页句子屏做全屏背景：竖屏按高度铺满、横向居中裁。
  */
 const COVER_W = 1280
-const COVER_H = 720
+const COVER_H = 1280
 
 function loadImage(src) {
   return new Promise((resolve, reject) => {
@@ -1148,7 +1149,7 @@ function loadImage(src) {
   })
 }
 
-/** 居中裁成 16:9 再画到目标尺寸 */
+/** 居中裁成 1:1 再画到目标尺寸 */
 async function imageToJpeg(img, w, h) {
   const canvas = document.createElement("canvas")
   canvas.width = w
@@ -1173,7 +1174,7 @@ async function imageToJpeg(img, w, h) {
 
 async function uploadManualCover(img, meta) {
   const full = await imageToJpeg(img, COVER_W, COVER_H)
-  const thumb = await imageToJpeg(img, 640, 360)
+  const thumb = await imageToJpeg(img, 640, 640)
   const form = new FormData()
   form.append("full", full, "full.jpg")
   form.append("thumb", thumb, "thumb.jpg")

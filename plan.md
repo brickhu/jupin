@@ -192,6 +192,16 @@
   **做完的标志**：F0 单测通过；真实录音能稳定输出 Prosody；再用人工听感标定系数。
   · **待办**：范围/句末/曲线系数还要用更多人工评分校准；未接总分。
 
+- [ ] **B289** **封面改 1:1 正方形：只做首页全屏背景；详情页不再显示封面图**（2026-12-17 用户定）
+  · 封面生产（jupin build / fetch-covers / admin 手工换图）统一**居中裁成正方形**：full 1280×1280、thumb 640×640；
+    meta 的 width / height 记实际尺寸；jupin 静态预览的缩略图框也改正方形。
+  · 首页句子屏 `<sentence-cover>` 用 `aspectFill`：正方形在竖屏下按高度铺满、横向居中裁，不拉伸。
+  · 句子详情页删掉顶部整宽封面图（连带只供它的 coverColor / coverCredit / coverPageUrl / onCoverCredit 与视图字段）；
+    分享金句卡 / 分享缩略图里的封面底图不动（详情的 `coverUrl` 仅留给金句卡）。
+  · 已上 dev 的 0ccc5ed44921370c：按原图重裁 1:1（1280×1280 / 640×640）并更新 dev 封面（仍是已上架状态）。
+  **做完的标志**：新生成 / 手工上传的封面都是 1280×1280（thumb 640×640）；详情页 WXML 里没有封面 `<image>`；
+    首页背景仍按 `aspectFill` 铺满；preview 正方形；SKILL.md 的封面尺寸同步；typecheck / test / check:docs 通过；commit 带 `plan B289`。
+
 ---
 
 ## 待办

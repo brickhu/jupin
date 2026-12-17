@@ -25,6 +25,10 @@ describe('sentence-cover', () => {
     expect(WXML).not.toContain('saturate')
   })
 
+  it('⭐ 1:1 封面按高度铺满：aspectFill（横向居中裁，不拉伸）', () => {
+    expect(WXML).toContain('mode="aspectFill"')
+  })
+
   it('⭐ 只受控于 show / scale / blur，不判断 phase', () => {
     expect(TS).toContain('show: { type: Boolean')
     expect(TS).toContain('scale: { type: Number')

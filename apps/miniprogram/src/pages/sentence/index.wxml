@@ -2,6 +2,7 @@
   句子详情（只读二级页）——
   从首页浏览态动作排的「查看句子详情」进来：组件先停声，控制器转达，页面负责跳。
   本页只取数、只展示，不加任何写操作或新交互；返回 / 回首页由共享 nav-bar 按页面栈决定。
+  ⚠️ 这一页不显示封面图：封面只在首页句子屏做全屏背景。
   ⚠️ 普通 WebView 页面（「app.json」 的 pages 注册即可，不开 Skyline）：这一页是长文滚动，
      整页自然滚动比 Skyline 的列表容器简单得多。
 -->
@@ -26,13 +27,6 @@
   </view>
 
   <view class="px-md pt-[24rpx]" wx:else>
-    <!-- -- 给改代码的人 -- 封面：整宽横图 + 压暗，保证卡片上的正文对比度；没有图就整块不画 -->
-    <view class="relative h-[360rpx] rounded-md overflow-hidden mb-[24rpx]" wx:if="{{coverUrl}}" style="background:{{coverColor}}">
-      <image class="w-full h-full block [filter:saturate(40%)]" src="{{coverUrl}}" mode="aspectFill" />
-      <view class="absolute top-0 right-0 bottom-0 left-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.05)_0%,rgba(0,0,0,0.35)_100%)]"></view>
-      <view class="absolute top-0 right-0 bottom-0 left-0 bg-[url(/assets/noise.png)] bg-repeat opacity-30 pointer-events-none"></view>
-    </view>
-
     <!-- -- 给改代码的人 -- 主题色卡片：正文 + 译文（颜色取句子自己的主题，与首页那一屏一致） -->
     <view class="rounded-2.5 px-[40rpx] py-[40rpx] box-border" style="background:{{bg}};color:{{fg}}">
       <text class="block text-[40rpx] leading-[1.55] font-medium">{{text}}</text>

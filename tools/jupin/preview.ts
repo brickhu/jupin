@@ -106,7 +106,7 @@ export function renderPreview(
   .num { background: #2a1c3d; color: #c7c9ff; border-radius: 999px; padding: 1px 9px; font-weight: 600; }
   .badge { border: 1px solid #3b2c58; background: #21182e; color: #c7c9ff; border-radius: 999px; padding: 1px 8px; font-size: 12px; margin-right: 4px; }
   .grid { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
-  .cover { width: 240px; height: 135px; object-fit: cover; border-radius: 8px; background: #111; flex: none; }
+  .cover { width: 160px; height: 160px; object-fit: cover; border-radius: 8px; background: #111; flex: none; }
   .grid > div { min-width: 260px; flex: 1; }
   h2 { font-size: 21px; margin: 0 0 4px; line-height: 1.4; }
   .author { color: #c7c9ff; font-size: 14px; margin: 0 0 4px; }

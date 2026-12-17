@@ -261,8 +261,9 @@ const COVER_SCRIPT = fileURLToPath(new URL('../../../lib/cover-image.py', import
 const METRICS_SCRIPT = fileURLToPath(new URL('../../../lib/cover-metrics.py', import.meta.url))
 
 /**
- * 本地只做「缩放到目标宽 + 压 JPEG」，**不模糊**：
+ * 本地只做「**居中裁成 1:1 正方形** + 缩到目标边长 + 压 JPEG」，**不模糊**：
  * 干净靠"选图"保证（只选 gradient/abstract 背景），不靠后期糊掉。
+ * ⚠️ 封面只在首页句子屏做全屏背景：竖屏按高度铺满、横向居中裁 —— 所以存的就是正方形。
  */
 async function processCover(bytes: Uint8Array, width: number, quality = 86): Promise<Uint8Array> {
   const src = join(tmpdir(), 'jupin-cover-src-' + Date.now() + '-' + Math.random().toString(16).slice(2) + '.jpg')

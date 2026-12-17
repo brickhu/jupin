@@ -59,11 +59,8 @@ Page({
      */
     playsText: UNKNOWN_TEXT,
     rateText: UNKNOWN_TEXT,
-    /** ⭐ 封面（地址在 load 里解析；空 = 没有） */
+    /** ⭐ 封面地址：只给「分享金句」的卡片当底图；本页不显示封面图（封面只做首页全屏背景） */
     coverUrl: '',
-    coverColor: '',
-    coverCredit: '',
-    coverPageUrl: '',
     /** ⭐ 分享金句菜单（prd §7.11b） */
     quoteShareVisible: false,
   },
@@ -115,12 +112,6 @@ Page({
 
   onCloseQuoteShare() {
     this.setData({ quoteShareVisible: false })
-  },
-
-  /** 点封面署名：复制图库照片页（小程序没有可配的外部跳转域名，先复制） */
-  onCoverCredit() {
-    if (!this.data.coverPageUrl) return
-    wx.setClipboardData({ data: this.data.coverPageUrl })
   },
 
   async load() {

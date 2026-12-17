@@ -652,7 +652,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const meta: PendingRecord['cover']['meta'] = {
       source,
       width: Number(m.width) > 0 ? Math.round(Number(m.width)) : 1280,
-      height: Number(m.height) > 0 ? Math.round(Number(m.height)) : 720,
+      height: Number(m.height) > 0 ? Math.round(Number(m.height)) : 1280,
       color: String(m.color ?? '#111111'),
       alt: String(m.alt ?? '手工封面'),
       pageUrl: String(m.pageUrl ?? ''),
