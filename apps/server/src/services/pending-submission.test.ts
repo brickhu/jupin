@@ -2,37 +2,39 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-import { pendingOfBestSubmission } from './participations'
+import { pendingRefOf } from './participations'
 
 /**
- * ⭐⭐ 「待确认战绩」的判据：**只看当前最佳战绩那条提交**（`participations.bestSubmissionId`）。
+ * ⭐⭐ 「待确认战绩」看**参与行自己的状态**（`status='pending'` + `pending_submission_id`），
+ * 不是再去 submissions 里挑「最近一条未确认」。
  *
- * 出分即算数之后，低分重读（没破前高）的 `cookies_earned` 是 0，也不会改变战绩；
- * 它们未确认不该一直变出「待确认战绩」胶囊。旧口径（所有未确认里取最近）会让
- * 每次低于前高的重读都变成一颗无端提醒，确认掉一条旧的还会再顶出下一条。
+ * 每次提交出分：状态切回 pending、指针指向这一条；用户点「更新最佳」或「保留最佳」
+ * 确认后：状态转 confirmed、指针清空。确认掉指针那条之后，历史上别的未确认提交
+ * 不该再被翻出来变成无端冒出的「待确认战绩」胶囊。
  */
-const best = { id: 's1', status: 'scored', score: '92.72471', confirmedAt: null }
-
-describe('待确认战绩 · 只认当前最佳', () => {
-  it('⭐ 当前最佳已出分且未确认 ⇒ 待确认（分数转数字）', () => {
-    expect(pendingOfBestSubmission(best)).toEqual({ id: 's1', score: 92.72471 })
+describe('待确认战绩 · 参与行状态', () => {
+  it('⭐ pending + 有指针 ⇒ 待确认就是指针指向的 submission', () => {
+    expect(pendingRefOf({ status: 'pending', pendingRef: 'aaaaaaaaaaaaaaaa' })).toBe('aaaaaaaaaaaaaaaa')
   })
 
-  it('⭐ 当前最佳已确认 ⇒ 没有待确认', () => {
-    expect(pendingOfBestSubmission({ ...best, confirmedAt: new Date('2026-12-17T17:37:10Z') })).toBeNull()
+  it('⭐ confirmed ⇒ 没有待确认（即使旧指针还在也不读）', () => {
+    expect(pendingRefOf({ status: 'confirmed', pendingRef: 'aaaaaaaaaaaaaaaa' })).toBeNull()
   })
 
-  it('还没出分 / 失败 / 没有最佳战绩 ⇒ 都没有待确认', () => {
-    expect(pendingOfBestSubmission({ ...best, status: 'scoring' })).toBeNull()
-    expect(pendingOfBestSubmission({ ...best, status: 'failed' })).toBeNull()
-    expect(pendingOfBestSubmission(null)).toBeNull()
-    expect(pendingOfBestSubmission(undefined)).toBeNull()
+  it('pending 但没有指针 ⇒ 没有待确认', () => {
+    expect(pendingRefOf({ status: 'pending', pendingRef: null })).toBeNull()
+    expect(pendingRefOf({ status: 'pending', pendingRef: undefined })).toBeNull()
+    expect(pendingRefOf({})).toBeNull()
   })
 
-  it('⭐⭐ 读取口径必须用 withPending(row.bestSubmissionId)，不再是「任何未确认里最近的一条」', () => {
+  it('⭐⭐ 提交要把参与行切回 pending（已有行也一样）；读接口用参与行指针，不再按时间挑未确认', () => {
     const src = readFileSync(fileURLToPath(new URL('./participations.ts', import.meta.url)), 'utf-8')
-    expect(src).toContain('pendingSubmissionOf(row.userId, row.articleId, row.bestSubmissionId)')
-    expect(src).toContain('eq(submissions.id, bestSubmissionId)')
+    expect(src).toContain("onDuplicateKeyUpdate({ set: { pendingSubmissionId: submissionId, status: 'pending' } })")
+    expect(src).toContain('pendingSubmissionOf(row.userId, row.articleId, row.pendingRef, row.status)')
+    /** 旧读法：直接查所有 scored 未确认、按 createdAt 倒序取最近 —— 已删 */
     expect(src).not.toContain('orderBy(desc(submissions.createdAt))')
+    /** 两处读取都要把参与行的状态 / 指针选出来 */
+    expect(src.match(/pendingRef: participations\.pendingSubmissionId/g)?.length).toBe(2)
+    expect(src.match(/status: participations\.status/g)?.length).toBe(2)
   })
 })

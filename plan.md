@@ -27,6 +27,17 @@
 
 ## 在做
 
+- [ ] **B303** **纠正 B302：待确认战绩由参与行状态决定（`status='pending'` + `pending_submission_id` 指针）**
+  · 用户：「现在难道不是在分值拿到后，点击“更新最佳” or "保留最佳"去改变participation的状态？
+    来判断这条参与上是否有未确认的submission?」
+  · 不该拿 `bestSubmissionId` 当待确认判据（B302 错了）。参与行自己的状态才是来源：
+    每次提交出分 → `status='pending'` + 指针=这一条；点「更新最佳」或「保留最佳」→ confirm
+    → `status='confirmed'` + 指针清空。
+  · 修 `ensurePendingParticipation` 的 `onDuplicateKeyUpdate` 漏写 `status='pending'`；
+    两处读取按参与行状态 + 指针取待确认（分数从指针那条 submissions 取）；
+    不再从 submissions 里按 createdAt 挑「最近的未确认」—— 那样会把旧的未确认一直翻出来。
+  **做完的标志**：读取只用参与行状态 / 指针；提交会切回 pending、确认会清空；
+    单测 / typecheck / test / check:docs 绿；commit 带 `plan B303`。
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。
@@ -2774,6 +2785,8 @@
     其他低分的未确认提交不会再被翻出来。`pending_submission_id` 列只是遗留写法、不是读口径。
   **做完的标志**：低分未确认不再出现待确认胶囊；当前最佳未确认照旧提醒；
     派生判据有单测；typecheck / test / check:docs 绿；commit 带 `plan B302`。
+  · ⚠️ 2026-12-18 用户纠正：待确认看参与行状态（`status` / `pending_submission_id`），
+    不是 `bestSubmissionId`；已被 **B303** 改回。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
