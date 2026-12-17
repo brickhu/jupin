@@ -27,6 +27,15 @@
 
 ## 在做
 
+- [ ] **B279** **修逐词对齐：原文弯撇号 I’m 对不上引擎 i'm ⇒ 该词不标色**（2026-12-17 用户截图）
+  · 用户：「为什么 I'm会存在不标色的情况？」。实例：文章原文 `I’m`（U+2019）而讯飞词表给 `i'm`（ASCII），
+    `norm` 只留 ASCII 撇号 ⇒ 原文被归一化成 im、引擎是 i'm，LCS 对不上 ⇒ scored=false 不铺色。
+  · 归一化在这唯一入口统一弯 / 全角撇号到 ASCII `'`（同根因也会影响结果页 / 词级明细的对齐）；
+    不改切词与对照逻辑，真漏词仍不铺色。
+  · ⚠️ 不是「句库生产没拆标点」：`plainWordsOf` 的 token 与 words / 评分下标必须一致（words 本来含标点，
+    见 B137）；`I’m` 的撇号在词内，拆标点也不会改变它。
+  · 做完的标志：`alignWordScores('I survived … I’m grateful.', [… "i'm" …])` 的 I’m 对上索引 6；
+    shareCardTokensOf 里 I’m 照常 scored=true；shared / miniprogram 测试通过。
 - [ ] **B217** **flashies 全屏组件接完整的流程**（待做）
   · 转场验收（HUD 随镜头、背景 tween、最后一步透明+done）；把 trophy / flame 也转成 glTF 或 XR 几何；
   · 用 `<flashies>` 取代旧 `flow-modal` 的 3D flow（或逐页灰度）；补齐 step/按钮/中断/定时契约与真机验证。

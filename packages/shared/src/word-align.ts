@@ -18,9 +18,18 @@
 
 import { plainWordsOf } from './tokenize'
 
-/** 归一化：小写 + 只留字母数字和撇号（it. → it；The → the） */
+/**
+ * 归一化：小写 + 弯 / 全角撇号统一成 ASCII `'` + 只留字母数字和撇号
+ * （it. → it；The → the；I’m → i'm）。
+ *
+ * ⚠️ 原文排版常用弯撇号 `I’m`（U+2019），引擎词表给的是直撇号 `i'm`（ASCII）。
+ *    不统一的话原文被剥成 im、引擎是 i'm ⇒ 对不上 ⇒ 这个词被判成「没对上」不铺色。
+ */
 function norm(w: string): string {
-  return w.toLowerCase().replace(/[^a-z0-9']/g, '')
+  return w
+    .toLowerCase()
+    .replace(/[\u2018\u2019\u201a\u201b\u02bc\uff07`´]/g, "'")
+    .replace(/[^a-z0-9']/g, '')
 }
 
 /**

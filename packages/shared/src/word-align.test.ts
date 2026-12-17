@@ -30,6 +30,12 @@ describe('alignWordScores —— 引擎词表对齐到参考原文', () => {
     expect(alignWordScores(ref, ['THE', 'way', 'it'])).toEqual([0, 1, 2])
   })
 
+  it('⭐ 原文弯撇号 I’m 与引擎直撇号 i\'m 是同一个词（不能把 I’m 当成漏词）', () => {
+    const ref = 'I survived so much privately and I’m grateful.'
+    const eng = ['i', 'survived', 'so', 'much', 'privately', 'and', "i'm", 'grateful']
+    expect(alignWordScores(ref, eng)).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
+  })
+
   it('重复词按位置对齐，不会整体前移（the 出现两次）', () => {
     const ref = 'the cat the dog'
     expect(alignWordScores(ref, ['the', 'cat', 'the', 'dog'])).toEqual([0, 1, 2, 3])

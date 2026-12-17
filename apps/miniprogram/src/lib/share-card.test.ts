@@ -68,6 +68,17 @@ describe('shareCardTokensOf —— 逐词分值色', () => {
       { text: 'four', color: '#13a200', scored: true },
     ])
   })
+
+  it('⭐ 原文用弯撇号 I’m、引擎词表用直撇号 i\'m：归一化后照样上色，不丢词', () => {
+    const tokens = shareCardTokensOf('I’m grateful.', [
+      { word: "i'm", score: 90 },
+      { word: 'grateful', score: 30 },
+    ])
+    expect(tokens).toEqual([
+      { text: 'I’m', color: '#13a200', scored: true },
+      { text: 'grateful.', color: '#FF4C4C', scored: true },
+    ])
+  })
 })
 
 describe('shareCardModelOf —— 卡片模型', () => {
