@@ -41,6 +41,8 @@ const TRANS_FONT = 24
 const TRANS_LH = 34
 /** 战绩卡译文 20px（用户 2026-12-17）；金句卡仍是 TRANS_FONT 24 */
 const BEST_TRANS_FONT = 20
+/** 战绩卡译文行高 = 字号 × 1.1（用户 2026-12-17）；金句卡仍用 TRANS_LH 34 */
+const BEST_TRANS_LH = Math.round(BEST_TRANS_FONT * 1.1)
 const FOOTER_FONT = 20
 const FOOTER_LH = 28
 /** 金句卡码位（历史尺寸，保持不动） */
@@ -531,7 +533,7 @@ export function drawShareCard(
     if (blockH > CONTENT_H) continue
     const next: SentenceLayout = { size, pad, gap, lineBoxH, lineH, lines, blockH }
     if (!fallback) fallback = next
-    const total = blockH + (hasTrans ? TRANS_MIN_GAP + allTransLines.length * TRANS_LH : 0)
+    const total = blockH + (hasTrans ? TRANS_MIN_GAP + allTransLines.length * BEST_TRANS_LH : 0)
     if (total <= CONTENT_H) {
       sentence = next
       transLines = allTransLines
@@ -563,7 +565,7 @@ export function drawShareCard(
     }
     if (hasTrans) {
       const room = CONTENT_H - sentence.blockH - TRANS_MIN_GAP
-      const maxLines = Math.floor(room / TRANS_LH)
+      const maxLines = Math.floor(room / BEST_TRANS_LH)
       transLines = maxLines > 0 ? clampLines(allTransLines, maxLines) : []
     }
   }
@@ -573,7 +575,7 @@ export function drawShareCard(
    *    第一行贴内容区顶（168）、译文最后一行底贴内容区底（928）。
    *    没有译文时剩余高度不分配，词块保持顶对齐 + 固定 2px 行距。
    */
-  const usedMin = sentence.blockH + (transLines.length > 0 ? TRANS_MIN_GAP + transLines.length * TRANS_LH : 0)
+  const usedMin = sentence.blockH + (transLines.length > 0 ? TRANS_MIN_GAP + transLines.length * BEST_TRANS_LH : 0)
   const extra = Math.max(0, CONTENT_H - usedMin)
   const lineStep = sentence.lineH
   const wordBoxH = sentence.lineBoxH
@@ -637,7 +639,7 @@ export function drawShareCard(
     ctx.textBaseline = 'top'
     for (const line of transLines) {
       ctx.fillText(line, PAD, transTop)
-      transTop += TRANS_LH
+      transTop += BEST_TRANS_LH
     }
     ctx.globalAlpha = 1
   }
