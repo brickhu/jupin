@@ -42,6 +42,19 @@ import { sweepStaleSubmissions } from '../services/sweep'
  */
 export const cronRoutes = new OpenAPIHono({ defaultHook })
 
+/**
+ * ⭐ `/health` 的「容器内 cron 到底跑没跑」自述。
+ *
+ * ⚠️ cron 是容器内 **localhost** 调用的 —— 微信云托管的 accesslog 只记网关进来的请求，
+ *    看不到它。所以没有这个的话，"cron 起没起来"只能靠猜。
+ *   lastSweepAt：最近一次 /api/cron/sweep 开始处理的时间（ms）；null = 从没跑过
+ *   lastSweepOk：最近一次有没有走到返回（false = 中途抛了）
+ */
+export const cronRuntime: { lastSweepAt: number | null; lastSweepOk: boolean } = {
+  lastSweepAt: null,
+  lastSweepOk: false,
+}
+
 /** 定长比较，避免用时间侧信道猜口令（与 routes/admin.ts 同一实现） */
 function sameSecret(a: string, b: string): boolean {
   const ab = Buffer.from(a)
@@ -99,6 +112,8 @@ const sweepRoute = createRoute({
 })
 
 cronRoutes.openapi(sweepRoute, async (c) => {
+  cronRuntime.lastSweepAt = Date.now()
+  cronRuntime.lastSweepOk = false
   /**
    * ⚠️⚠️ 传 `force = true`：默认那次 60 秒节流是给"每个请求都可能来一下"设计的，
    *    现在由容器内 crond **每分钟**调一次（见 Dockerfile + tools/cron-sweep.sh）；
@@ -153,5 +168,6 @@ cronRoutes.openapi(sweepRoute, async (c) => {
   } catch {
     /* ⚠️ 没有 body / 不是 json ⇒ 就是普通的定时清扫 ✓ */
   }
+  cronRuntime.lastSweepOk = true
   return c.json({ ok: true as const, data: { ...r, orders, inspect, probe } }, 200)
 })

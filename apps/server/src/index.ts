@@ -17,7 +17,7 @@ import { uploadsRoutes } from './routes/uploads'
 import { userRoutes } from './routes/user'
 import { playlistRoutes, userPlaylistRoutes } from './routes/playlist'
 import { mediaRoutes } from './routes/media'
-import { cronRoutes } from './routes/cron'
+import { cronRoutes, cronRuntime } from './routes/cron'
 import { challengeRoutes, profileRoutes } from './routes/public'
 import { favoritesRoutes, favoritedRoutes } from './routes/favorites'
 import { dictRoutes } from './routes/dict'
@@ -134,6 +134,15 @@ app.get('/health', async (c) => {
          * ⚠️ 三方不一致的表现是支付时报 -15013，而那时人不会想到「库里还是旧价」。
          */
         prices: await goodsPriceMap(),
+      },
+      /**
+       * ⭐ 容器内 crond 的兜底查单有没有真的在跑。
+       * ⚠️ 它打的是 localhost —— 云托管 accesslog 看不到；必须由进程自己报。
+       *    null / 很旧 = cron 没起或卡住；lastSweepOk=false = 最近一次中途失败。
+       */
+      cron: {
+        lastSweepAt: cronRuntime.lastSweepAt,
+        lastSweepOk: cronRuntime.lastSweepOk,
       },
       envError: envError ?? undefined,
       storage,

@@ -2849,13 +2849,15 @@
   · 修：docker build 加 `--platform linux/amd64`；注释记清症状。
   **做完的标志**：`--image` 部署的版本 normal、`/health` 的 build sha 是本提交；commit 带 `plan B313`。
 
-- [x] **B314** **支付自动到账兜底：容器内 crond 每分钟调 `/api/cron/sweep`；只回查近 1 小时的 pending**
+- [ ] **B315** **支付自动到账兜底：容器内 crond 每分钟调 `/api/cron/sweep`；只回查近 1 小时的 pending**
+  ⚠️ 原写 B314 —— 与并行进行的 playlist 任务撞号，改 B315（B314 归 playlist）。
   · 之前 dev 一直接不到平台发货推送、也没有任何定时触发器 ⇒ 支付后立刻退出小程序只能永远 pending。
   · 按云托管官方做法在容器内起 busybox crond（Dockerfile `crond -b` + `tools/cron-sweep.crontab`），
     `tools/cron-sweep.sh` 从 PID1 environ 取 `CRON_SECRET` → wget 本机 `/api/cron/sweep`；
     同一路由同时跑 `sweepStaleSubmissions` 与 `sweepStaleOrders`。
   · `sweepStaleOrders` 加 1 小时年龄上限（更老的废单不再每分钟打微信）；`minAgeMs=3min` 不变。
-  **做完的标志**：dev 访问日志每分钟有 `/api/cron/sweep` 200；无 pending 时 checked=0；typecheck/test 绿；commit 带 `plan B314`。
+  · `/health.cron.lastSweepAt / lastSweepOk`（进程自述）：cron 打的是 localhost，云托管 accesslog 看不到它。
+  **做完的标志**：`/health.cron.lastSweepAt` 每分钟在涨；无 pending 时 checked=0；typecheck/test 绿；commit 带 `plan B315`。
 
 - [x] **B314** **推荐顺序再纠偏：按「参与过」分桶；没参与过的按人数；参与过的每 5 条穿插，被超越的最优先**（2026-12-18 用户定）
   · 用户原话：「用户没有参与的句子一律优先，用户没参与过的句子中，参与人数（热度）因子最大；用户参与过的句子，间歇性穿插强化，最大优先级是用户参与过，但是排名被超越的那种。」
