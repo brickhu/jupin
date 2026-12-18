@@ -12,7 +12,11 @@ const CARD_TS = read('../../components/leaderboard-card/leaderboard-card.ts')
 const CARD_NO_COMMENT = CARD.replace(/<!--[\s\S]*?-->/g, '')
 const STACK = read('../../components/avatar-stack/avatar-stack.wxml')
 const VOICE = read('../../components/user-voice/user-voice.ts')
+const SHEET_TS = read('../../components/word-score-sheet/word-score-sheet.ts')
 const BAR = read('../../components/score-bar/score-bar.wxml')
+const PAGE_JSON = JSON.parse(read('./leaderboard.json')) as {
+  usingComponents?: Record<string, string>
+}
 const APP = JSON.parse(read('../../app.json')) as { subpackages: { root: string; pages: string[] }[] }
 
 /**
@@ -103,6 +107,26 @@ describe('排行榜首页（2026-12-18 改版）', () => {
     expect(PAGE).toContain("content: '仅限参与者可收听上榜者语音'")
     expect(PAGE).toContain('showCancel: false')
     expect(PAGE).toContain("confirmText: '我知道了'")
+  })
+
+  it('点词块弹统一的 word-score-sheet：带 index + participationId → 现取完整逐词明细', () => {
+    expect(CARD_NO_COMMENT).toContain('bind:itemtap="onWordTap"')
+    expect(CARD_TS).toContain("triggerEvent('wordtap'")
+    expect(CARD_TS).toContain('participationId: this.data.participationId')
+    expect(WXML).toContain('bind:wordtap="onWordTap"')
+    expect(WXML).toContain('<word-score-sheet')
+    expect(PAGE_JSON.usingComponents?.['word-score-sheet']).toBe('/components/word-score-sheet/word-score-sheet')
+    expect(PAGE).toContain('wordScoreDetailsOf(')
+    expect(PAGE).toContain('fetchParticipationDetail(participationId)')
+    expect(PAGE).toContain('onWordScoreClose()')
+  })
+
+  it('词级面板的「听我这一遍」在排行榜走公开的参与录音；未参与者仍抛 listendenied', () => {
+    expect(SHEET_TS).toContain('fetchParticipationAudio(participationId)')
+    expect(SHEET_TS).toContain("this.triggerEvent('listendenied')")
+    expect(SHEET_TS).toContain('canListen')
+    expect(WXML).toContain('can-listen="{{wordScore.canListen}}"')
+    expect(WXML).toContain('bind:close="onWordScoreClose"')
   })
 
   it('点赞是页面级动作：card 抛 like → 乐观更新 → 以服务端 likeCount 为准', () => {

@@ -23,7 +23,7 @@
   <scroll-view scroll-y class="mt-[31rpx] min-h-0 flex-1 w-full">
     <view class="flex flex-wrap items-end gap-[1px]">
       <sentence parts="{{parts}}" variants="{{variants}}" fontRpx="{{46}}" lineHeight="62rpx"
-                tappable="{{false}}" longpressable="{{false}}" />
+                tappable="{{true}}" longpressable="{{false}}" bind:itemtap="onWordTap" />
     </view>
   </scroll-view>
 

@@ -1,6 +1,6 @@
 import type { DictAudioRefs } from '@jushuo/shared'
 
-import { fetchSubmissionAudio } from '../../lib/api/client'
+import { fetchParticipationAudio, fetchSubmissionAudio } from '../../lib/api/client'
 import { lookupWord } from '../../lib/api/dict'
 import { dictAudioSrc, markDictWordKnown } from '../../lib/audio/dict-audio'
 import { speak } from '../../lib/audio/tts'
@@ -39,6 +39,16 @@ Component({
     detail: { type: Object, value: {} as WordScoreDetail },
     /** 「听我这一遍」的提交 id（取这段录音用） */
     submissionId: { type: String, value: '' },
+    /**
+     * ⭐ 排行榜场景：按**参与记录**取被采纳录音（公开可听，`GET /api/participation/{id}/audio`）。
+     *    ⚠️ 不能拿 submissionId 代替：那条接口只放行本人，别人点会 403。
+     */
+    participationId: { type: String, value: '' },
+    /**
+     * 当前用户能不能听这段「上榜者语音」（排行榜口径：仅本句参与者可听）。
+     * false ⇒ 点「听我这一遍」不取音频、不播放，只抛 `listendenied` 事件，由页面弹统一提示。
+     */
+    canListen: { type: Boolean, value: true },
   },
 
   data: {
@@ -82,19 +92,25 @@ Component({
 
     /** 只播这个词在「这一遍」录音里的那一段 */
     async onPlayMine() {
+      if (!this.data.canListen) {
+        this.triggerEvent('listendenied')
+        return
+      }
       const detail = this.data.detail as WordScoreDetail | null
       if (!detail) return
       if (!(detail.endMs > detail.startMs)) {
         wx.showToast({ title: '这一遍没有分段录音', icon: 'none' })
         return
       }
+      const participationId = String(this.data.participationId || '')
       const sid = String(this.data.submissionId || '')
-      if (!sid) {
+      if (!sid && !participationId) {
         wx.showToast({ title: '这一遍没有分段录音', icon: 'none' })
         return
       }
       try {
-        const r = await fetchSubmissionAudio(sid)
+        /** 排行榜：按参与记录公开点听；其它页面（确认页 / 最佳战绩）仍按 submissionId 走本人通道 */
+        const r = participationId ? await fetchParticipationAudio(participationId) : await fetchSubmissionAudio(sid)
         const src = r.audio?.src
         if (!src) throw new Error('录音已经不在了')
         stopAudio()

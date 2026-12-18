@@ -45,7 +45,7 @@
                                 timeText="{{item.timeText}}" likeCount="{{item.likeCount}}" liked="{{item.liked}}"
                                 canListen="{{participated}}"
                                 bind:like="onLike" bind:user="onUserTap" bind:voiceerror="onVoiceError"
-                                bind:listendenied="onListenDenied" />
+                                bind:listendenied="onListenDenied" bind:wordtap="onWordTap" />
             </view>
           </swiper-item>
         </swiper>
@@ -82,4 +82,9 @@
         <ui-icon class="text-[24rpx] text-page-on/50" name="mdi:chevron-right" />
       </view>
   </view>
+
+  <!-- 点词块：统一的词级评分明细面板（与确认页 / 最佳战绩共用 word-score-sheet） -->
+  <word-score-sheet show="{{wordScore.visible}}" detail="{{wordScore.detail}}"
+                    participation-id="{{wordScore.participationId}}" can-listen="{{wordScore.canListen}}"
+                    bind:close="onWordScoreClose" bind:listendenied="onListenDenied" />
 </view>

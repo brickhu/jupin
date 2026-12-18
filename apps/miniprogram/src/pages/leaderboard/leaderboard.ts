@@ -1,8 +1,9 @@
-import type { ArticleParticipationRow, ParticipationRecord } from '@jushuo/shared'
+import type { ArticleParticipationRow, ArticleWordItem, ParticipationRecord } from '@jushuo/shared'
 
 import {
   fetchArticleParticipations,
   fetchMyParticipationLikes,
+  fetchParticipationDetail,
   setParticipationLike,
 } from '../../lib/api/client'
 import { AUTH_RETRY_HINT, ensureAuthed } from '../../lib/auth'
@@ -12,6 +13,7 @@ import { navPadTop, notifyNavScroll } from '../../lib/nav'
 import { loadParticipation } from '../../lib/participation'
 import { ROUTES, backToHome, go } from '../../lib/route'
 import * as me from '../../lib/store'
+import { wordScoreDetailsOf, type WordScoreDetail } from '../../lib/word-score-detail'
 
 import {
   leaderboardCardOf,
@@ -66,6 +68,14 @@ Page({
 
     /** 「最新参与」入口的头像堆栈 */
     recentAvatars: [] as string[],
+
+    /** 词级评分面板（点词块打开；统一的 word-score-sheet 组件） */
+    wordScore: {
+      visible: false,
+      detail: null as WordScoreDetail | null,
+      participationId: '',
+      canListen: true,
+    },
   },
 
   /** 这一屏看的是哪一句（页面参数） */
@@ -78,6 +88,11 @@ Page({
   likeInFlight: new Set<string>(),
   /** 榜单代数：重新 load 后，旧的「加载更多」回来作废 */
   listGeneration: 0,
+  /** 原句正文 / 词表：造逐词明细（ipa / stress）用，与 fetchArticleContent 同一份 */
+  articleText: '',
+  articleWords: [] as ArticleWordItem[],
+  /** 参与 id → 按词下标对齐的完整逐词明细（点词块时才拉；同一张卡只拉一次） */
+  wordDetailCache: new Map<string, WordScoreDetail[]>(),
 
   onLoad(query: Record<string, string | undefined>) {
     this.setData({ navTop: navPadTop() })
@@ -122,6 +137,9 @@ Page({
 
       const sentence = leaderboardSentenceOf(detail.text, null)
       this.baseSentence = sentence
+      this.articleText = detail.text
+      this.articleWords = detail.words
+      this.wordDetailCache.clear()
       this.likedIds = new Set(likes?.ids ?? [])
 
       const rowsWithAvatars: RowWithAvatar[] = await attachAvatarSrc(page.items)
@@ -259,6 +277,59 @@ Page({
       showCancel: false,
       confirmText: '我知道了',
     })
+  },
+
+  /**
+   * 点词块 → 打开统一的词级评分明细面板（word-score-sheet）。
+   * 榜单行只带精简的 word+score（上色够用）；完整逐词明细（音素 / 音节 / 错法 / 时间）
+   * 按参与 id 点开时现取（`fetchParticipationDetail`），并按参与 id 缓存。
+   * ⚠️ 未参与者的听音仍受限：sheet 里「听我这一遍」点下去会抛 listendenied，
+   *    由这一页的 `onListenDenied` 弹同一个 wx.showModal。
+   */
+  async onWordTap(e: WechatMiniprogram.CustomEvent<{ index?: number; participationId?: string }>) {
+    const index = Number(e.detail?.index)
+    const participationId = String(e.detail?.participationId || '')
+    if (!Number.isFinite(index) || index < 0 || !participationId) return
+    const generation = this.listGeneration
+    try {
+      let details = this.wordDetailCache.get(participationId)
+      if (!details) {
+        wx.showLoading({ title: '加载中', mask: true })
+        let rec: ParticipationRecord | null
+        try {
+          rec = await fetchParticipationDetail(participationId)
+        } finally {
+          wx.hideLoading()
+        }
+        if (!rec) {
+          wx.showToast({ title: '这条战绩不在了', icon: 'none' })
+          return
+        }
+        details = wordScoreDetailsOf(
+          this.articleText,
+          rec.wordScores ?? [],
+          rec.words?.length ? rec.words : this.articleWords,
+        )
+        this.wordDetailCache.set(participationId, details)
+      }
+      if (generation !== this.listGeneration) return
+      const detail = details[index]
+      if (!detail) return
+      this.setData({
+        wordScore: {
+          visible: true,
+          detail,
+          participationId,
+          canListen: this.data.participated,
+        },
+      })
+    } catch (err) {
+      wx.showToast({ title: (err as Error).message || '词块评分加载失败', icon: 'none' })
+    }
+  },
+
+  onWordScoreClose() {
+    this.setData({ 'wordScore.visible': false })
   },
 
   /**

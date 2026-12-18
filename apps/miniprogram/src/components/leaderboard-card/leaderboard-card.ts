@@ -56,5 +56,13 @@ Component({
     onListenDenied() {
       this.triggerEvent('listendenied')
     },
+
+    /** 点词块 → 页面按这一行的完整逐词分明细打开统一的 word-score-sheet */
+    onWordTap(e: WechatMiniprogram.CustomEvent<{ index?: number }>) {
+      this.triggerEvent('wordtap', {
+        index: Number(e.detail?.index),
+        participationId: this.data.participationId,
+      })
+    },
   },
 })
