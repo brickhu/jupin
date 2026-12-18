@@ -7,6 +7,7 @@ import {
   F3_FIT_WIDTH_RATIO,
   F3_GROUND_Y,
   F3_INFINITY_Y_OFFSET,
+  F3_INFINITY_Y_HEIGHT_RATIO,
   F3_FRONT_HOME_DIST,
   F3_SIDE_HOME_DIST,
   f3EaseInOut,
@@ -18,6 +19,7 @@ import {
   f3StageMetrics,
   f3TransitPose,
 } from './shared-stage'
+import { createInfinity3DModel } from './infinity3d-model'
 import {
   F3_BASE_FOV,
   F3_ENTER_MS,
@@ -396,9 +398,19 @@ describe('infinity 正面机位的 fit 补偿（与饼干同屏宽）', () => {
     expect(src).toContain('const scale = (metrics.targetSize * fit) / longest')
   })
 
-  it('infinity 使用专属向下偏移，其它场景保持统一地面位置', () => {
+  it('infinity 使用专属向下偏移，再用自身高度的 20% 继续下移；其它场景保持统一地面位置', () => {
     expect(F3_INFINITY_Y_OFFSET).toBeLessThan(0)
+    expect(F3_INFINITY_Y_HEIGHT_RATIO).toBe(-0.2)
     const src = readFileSync(new URL('./shared-stage.ts', import.meta.url), 'utf-8')
-    expect(src).toContain("(kind === 'infinity' ? F3_INFINITY_Y_OFFSET : 0)")
+    expect(src).toContain('F3_INFINITY_Y_OFFSET + F3_INFINITY_Y_HEIGHT_RATIO * model.bounds.height * scale')
+    // 375×812：extra = -20% × 图形世界高度（≈ -0.089 世界单位）
+    const m = createInfinity3DModel()
+    const { targetSize } = f3StageMetrics(375, 812)
+    const scale = (targetSize * (F3_FRONT_HOME_DIST / F3_SIDE_HOME_DIST)) / Math.max(m.bounds.width, m.bounds.height, 1)
+    const heightWorld = m.bounds.height * scale
+    const extra = F3_INFINITY_Y_HEIGHT_RATIO * heightWorld
+    expect(extra).toBeCloseTo(-0.2 * heightWorld, 6)
+    expect(extra).toBeLessThan(-0.08)
+    expect(extra).toBeGreaterThan(-0.1)
   })
 })

@@ -27,6 +27,11 @@
 
 ## 在做
 
+- [ ] **B324** **无限能量环在画布中再下移 20% 图形高度**（用户 2026-12-18）
+  · `shared-stage.slotFor`：infinity 的 rootY 在原有 `F3_INFINITY_Y_OFFSET=-0.12` 基础上再加
+    `F3_INFINITY_Y_HEIGHT_RATIO(-0.2) × model.bounds.height × scale`（按图形自身世界高度，跟屏幕/缩放走；
+    375×812 下 extra ≈ -0.089 世界单位 ≈ 屏高 3.1%）。其它 scene 不动；阴影/自转组随 root 一起下移。
+  **做完的标志**：shared-stage 数值断言通过；miniprogram typecheck/test/build 通过；commit 带 `plan B324`。
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。
