@@ -55,6 +55,16 @@ describe('能量页 · 吃饼干前确认框（wx.showModal）', () => {
     expect(body).toContain('const left = Math.max(0, balance - cost)')
   })
 
+  it('兑换成功 toast「能量补充到100%」；随后的 load() 让数字 + 圆环补间', () => {
+    // toast 里的百分比用 dailyFloor（100），不写死
+    const toastAt = body.indexOf("wx.showToast({ title: '能量补充到' + floor + '%', icon: 'none' })")
+    expect(toastAt).toBeGreaterThan(-1)
+    // 成功后 refreshMe() → load()（load 里对能量变多走 animateEnergyUp）
+    const loadAt = body.indexOf('await this.load()', toastAt)
+    expect(loadAt).toBeGreaterThan(toastAt)
+    expect(TS).toContain('if (animate) this.animateEnergyUp(prevEnergy, energy.energy)')
+  })
+
   it('只有确认才兑换：取消直接 return；兑换（exchanging / requestId）在确认之后', () => {
     const modal = body.indexOf('wx.showModal({')
     const cancelGate = body.indexOf('if (!confirmed) return')

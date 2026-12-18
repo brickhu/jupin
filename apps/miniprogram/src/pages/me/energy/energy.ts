@@ -471,7 +471,8 @@ Page({
     try {
       const r = await exchangeCookies(requestId)
       if (r.ok) {
-        wx.showToast({ title: '能量已补满', icon: 'none' })
+        /** ⭐ 成功 toast：能量补充到 100%（数字 / 圆环的补间由随后的 load() 触发），用户 2026-12-18 */
+        wx.showToast({ title: '能量补充到' + floor + '%', icon: 'none' })
         /**
          * ⚠️ 余额变了（饼干变少、能量变多）⇒ 刷新全局那份 ——
          *    导航栏 / 用户面板 / 连战页都读它，只刷本页会出现两处数字不一样。
