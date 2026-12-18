@@ -11,8 +11,12 @@
       <image class="w-[46rpx] h-[46rpx] rounded-full flex-none bg-surface-strong" src="{{avatar}}" mode="aspectFill" />
       <text class="text-[24rpx] leading-[32rpx] text-page-on/50 truncate">{{nickname}}</text>
     </view>
-    <user-voice class="flex-none" reverse="{{true}}" compact="{{true}}" durationMs="{{durationMs}}" participationId="{{participationId}}"
-                bind:error="onVoiceError" />
+    <view class="relative flex-none flex items-center">
+      <user-voice reverse="{{true}}" compact="{{true}}" durationMs="{{durationMs}}" participationId="{{participationId}}"
+                  bind:error="onVoiceError" />
+      <!-- 未参与者：透明遮罩接住点击，不触发 user-voice 的播放；只向上抛 listendenied 让页面弹提示 -->
+      <view wx:if="{{!canListen}}" class="absolute inset-0 z-10" catchtap="onListenDenied"></view>
+    </view>
   </view>
 
   <!-- 句子区吃掉卡片的剩余高度：屏矮时卡片随之变矮，句子在卡内滚动，不把底部的分数 / 状态 / 按钮挤出屏幕 -->

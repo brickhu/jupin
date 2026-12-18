@@ -43,7 +43,9 @@
                                 dims="{{item.dims}}" parts="{{item.parts}}" variants="{{item.variants}}"
                                 durationMs="{{item.durationMs}}" participationId="{{item.participationId}}"
                                 timeText="{{item.timeText}}" likeCount="{{item.likeCount}}" liked="{{item.liked}}"
-                                bind:like="onLike" bind:user="onUserTap" bind:voiceerror="onVoiceError" />
+                                canListen="{{participated}}"
+                                bind:like="onLike" bind:user="onUserTap" bind:voiceerror="onVoiceError"
+                                bind:listendenied="onListenDenied" />
             </view>
           </swiper-item>
         </swiper>

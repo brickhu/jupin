@@ -248,6 +248,20 @@ Page({
   },
 
   /**
+   * 未参与者点卡片顶部的录音按钮：不播放、不发音频请求，按产品口径弹提示。
+   * ⚠️ 拦截发生在 leaderboard-card 的透明遮罩上（user-voice 的 catchtap 会吞掉冒泡，
+   *    所以不能靠在父级 bindtap 上拦）。
+   */
+  onListenDenied() {
+    wx.showModal({
+      title: '无法收听录音',
+      content: '仅限参与者可收听上榜者语音',
+      showCancel: false,
+      confirmText: '我知道了',
+    })
+  },
+
+  /**
    * 点赞 / 取消：先过全站 auth 门禁（未加入 → 加入页），再乐观改本行数字与心形，
    * 以服务端回来的 `likeCount` 为准；失败回滚并按普通 toast 说清楚。
    * ⚠️ 不能用「谁的用户 id 等于我」来判断赞没赞 —— 赞的是**别人的参与记录**。

@@ -93,6 +93,18 @@ describe('排行榜首页（2026-12-18 改版）', () => {
     expect(VOICE).toContain('fetchSubmissionAudio')
   })
 
+  it('未参与者点顶部录音按钮：遮罩拦住播放 → 页面 wx.showModal 提示', () => {
+    expect(CARD_NO_COMMENT).toContain('wx:if="{{!canListen}}"')
+    expect(CARD_NO_COMMENT).toContain('catchtap="onListenDenied"')
+    expect(CARD_TS).toContain("triggerEvent('listendenied')")
+    expect(WXML).toContain('canListen="{{participated}}"')
+    expect(WXML).toContain('bind:listendenied="onListenDenied"')
+    expect(PAGE).toContain("title: '无法收听录音'")
+    expect(PAGE).toContain("content: '仅限参与者可收听上榜者语音'")
+    expect(PAGE).toContain('showCancel: false')
+    expect(PAGE).toContain("confirmText: '我知道了'")
+  })
+
   it('点赞是页面级动作：card 抛 like → 乐观更新 → 以服务端 likeCount 为准', () => {
     expect(CARD).toContain('catchtap="onLikeTap"')
     expect(CARD_TS).toContain("triggerEvent('like'")

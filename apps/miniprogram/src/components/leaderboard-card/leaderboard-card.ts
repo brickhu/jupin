@@ -32,6 +32,12 @@ Component({
     timeText: { type: String, value: '' },
     likeCount: { type: Number, value: 0 },
     liked: { type: Boolean, value: false },
+    /**
+     * ⭐ 当前看我的人是不是已经参与过这一句（页面传 `participated`）。
+     *    false ⇒ 顶上的录音按钮被一层透明遮罩接住：不播放、不请求音频，
+     *    只抛 `listendenied` 事件（页面弹「仅限参与者可收听上榜者语音」）。
+     */
+    canListen: { type: Boolean, value: true },
   },
 
   methods: {
@@ -45,6 +51,10 @@ Component({
 
     onVoiceError(e: WechatMiniprogram.CustomEvent<{ message?: string }>) {
       this.triggerEvent('voiceerror', { message: e.detail?.message || '' })
+    },
+
+    onListenDenied() {
+      this.triggerEvent('listendenied')
     },
   },
 })
