@@ -27,6 +27,14 @@
 
 ## 在做
 
+- [ ] **B318** **无限能量 flash 的 ∞ 按用户新参考图精确复刻**（2026-12-18 用户：「准确复刻这个形状」）
+  · 参考图（800×800，深色背景）：∞ 外包围盒 489×254 px（宽:高 1.925）、带宽 84 px、两洞各 109×87 px
+    （洞心 x=±106、y=0）、交叉在原点。旧 B317 的「方玻璃扭转」整条作废。
+  · 中心线改成 Gerono 族 + 谐波修正：`x=cos t`、`y=(0.85587 − 0.25716·cos2t + 0.057284·cos4t)·sin t·cos t`，
+    扫圆角带（半宽 0.2051、半厚 0.10、超椭圆指数 0.55）→ 与参考 mask 的 IoU **0.984**。
+    z 错开 `Z_SEP=0.06`（t≈π/2 段在后、3π/2 段在前）→ 左上→右下那段压在上方，与参考同向。
+  · 截面去掉扭转；`infinityCenter` 加 z 的前后偏置；测试换成「参考图的宽高比 / 交叉 z 顺序 / 对称」。
+  **做完的标志**：预演与参考并排形状一致（宽高比、带宽、洞位）；miniprogram test / typecheck / build 通过；commit 带 `plan B318`。
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。

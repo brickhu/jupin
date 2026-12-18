@@ -25,13 +25,26 @@ describe('infinity3d-model —— 玻璃 ∞ + 流动渐变', () => {
     expect(q[1]).toBeCloseTo(0, 6)
   })
 
-  it('方形截面绕切线扭（TWIST_AMP≠0）：在 t=π/2 的宽度方向上带了 z 分量', () => {
-    const geo: any = buildInfinityGeometry(1)
-    const W = INFINITY_CROSS_SEGMENTS + 1
-    const i = Math.floor(INFINITY_PATH_SEGMENTS / 4)
-    const z = geo.attributes.position.getZ(i * W)
-    // 中心线在 t=π/2 的 z=Z_TWIST(0.2)；不扭的话截面宽方向的 z 也是 0.2
-    expect(z).toBeGreaterThan(0.3)
+  it('按参考图拟合的 ∞ 比例：外包围宽:高 ≈ 1.92；洞两侧对称、交叉在原点', () => {
+    const m = createInfinity3DModel()
+    // 参考图 489 × 254 px → 1.925；我们 fit 的 2.410 / 1.256 → 1.919
+    expect(m.bounds.width / m.bounds.height).toBeGreaterThan(1.88)
+    expect(m.bounds.width / m.bounds.height).toBeLessThan(1.96)
+    // t=π/3 → x=0.5，y 按谐波 = 0.4139（参考图量出的中心线在 x'=−0.5 也 ≈0.41）
+    const p = infinityCenter(Math.PI / 3)
+    expect(p[0]).toBeCloseTo(0.5, 6)
+    expect(p[1]).toBeCloseTo(0.4139, 3)
+    // 交叉处 z 前后错开：t=π/2 那段在后面（负）、3π/2 那段在前面
+    expect(infinityCenter(Math.PI / 2)[2]).toBeLessThan(0)
+    expect(infinityCenter(3 * Math.PI / 2)[2]).toBeGreaterThan(0)
+    // 上下对称：t→−t（x 同、y 反）；左右对称：t→π+t（x 反、y 同）
+    const a = infinityCenter(0.4) as [number, number, number]
+    const b = infinityCenter(-0.4) as [number, number, number]
+    expect(a[0]).toBeCloseTo(b[0], 6)
+    expect(a[1]).toBeCloseTo(-b[1], 6)
+    const c = infinityCenter(Math.PI + 0.4) as [number, number, number]
+    expect(c[0]).toBeCloseTo(-a[0], 6)
+    expect(c[1]).toBeCloseTo(a[1], 6)
   })
 
   it('bounds：宽是长边、高为正；模型造出两层网格（内层渐变 + 外层玻璃）', () => {

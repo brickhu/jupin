@@ -1,13 +1,16 @@
 // @ts-nocheck -- vendored three.js is JS-only; 这个模型与其它程序化模型同一约定（见 models.ts）
 /**
- * ⭐ 无限能量激活 flash 的 3D 图标：**一条方形玻璃被扭成 ∞ + 里面流动的红蓝渐变**。
+ * ⭐ 无限能量激活 flash 的 3D 图标：**玻璃 ∞ 带 + 里面流动的红蓝渐变**。
  *
- * 造型来自用户给的参考图（一个玻璃质感的 ∞ 环）。这里用纯程序化几何，不加载 GLB：
- *   · 中心线：Gerono 双纽线 x=cos t、y=sin t·cos t·1.06（宽:高 ≈ 2:1，接近参考图的 ∞）；
- *     再叠一点 z = 0.20·sin t 的扭转 —— ∞ 的交叉处两根带子一前一后，不是一张平面贴纸。
- *   · 截面：**方形**超椭圆沿中心线扫掠（半宽 .19 / 半厚 .07，圆角很硬，指数 .18）；
- *     再绕切线按 `TWIST_AMP=0.9·sin t` 来回扭 —— 远看是方块玻璃条被拧成 ∞，不是一根圆管。
- *     交叉处两根带子 z 方向一前一后（Z_TWIST），从正面看**中间明确相交 / 叠压**。
+ * 造型按用户 2026-12-18 给的参考图**按像素拟合**（纯程序化几何，不加载 GLB）：
+ *   · 参考图里 ∞ 的外包围盒 489 × 254 px（宽:高 = 1.93），带宽 84 px，
+ *     左右两个洞 109 × 87 px、洞心在 x = ±106 px。把中心线写成 Gerono 族的谐波修正
+ *     `x = cos t`、`y = (B0 + B1·cos2t + B2·cos4t)·sin t·cos t`，
+ *     再扫一条半宽 0.2051 的带 → 与参考 mask 的 IoU 0.984（拟合值见下面 B0/B1/B2）。
+ *   · 交叉点就是原点（t = π/2 与 3π/2）；两根带子 z 方向错开一点点（`Z_SEP`），
+ *     正面看**上面那段（左上→右下）在前、左下→右上那段在后**，与参考图的叠压一致。
+ *   · 截面是圆角玻璃带（半宽 0.205 / 半厚 0.10、超椭圆指数 0.55），**不做绕切线扭转**
+ *     （上一版「方玻璃扭转」已被这张参考图取代）。
  *     外层是「玻璃壳」，内层按 .82 缩放，是玻璃里的渐变液体。
  *   · 渐变不是贴图：内层 ShaderMaterial 用 uv 沿环的 **u** 做红/蓝/紫/青波形，
  *     `uTime` 让波一直沿环流动（没有停顿；update 每帧把 t 喂进来）。
@@ -34,27 +37,38 @@ const TAU = Math.PI * 2
 export const INFINITY_PATH_SEGMENTS = 240
 /** 截面一圈采样数。 */
 export const INFINITY_CROSS_SEGMENTS = 20
-const HALF_WIDTH = 0.19
-const HALF_DEPTH = 0.07
-const Y_SCALE = 1.06
-const Z_TWIST = 0.2
-/** 超椭圆指数：1=椭圆，越小越方；0.18 = 四个角很硬的方形玻璃条。 */
-const CROSS_POWER = 0.18
-/** 截面绕切线来回扭的最大角度（rad）——「方形玻璃被扭成 ∞」的那一下。 */
-const TWIST_AMP = 0.9
+const HALF_WIDTH = 0.2051
+const HALF_DEPTH = 0.1
+/**
+ * ∞ 中心线的 y 谐波系数（相对 x 幅度 = 1）——拟合参考图得到：
+ * B0=0.85587 / B1=−0.25716 / B2=0.05728。
+ */
+const B0 = 0.855867
+const B1 = -0.25716
+const B2 = 0.057284
+/** 交叉处前后错开的 z 幅度：t≈π/2 那段在后面（−Z_SEP）、t≈3π/2 那段在前面（+Z_SEP）。 */
+export const INFINITY_Z_SEP = 0.06
+/** 超椭圆指数：1=椭圆，越小越方；0.55 = 圆角玻璃带（不是方条，也不是圆管）。 */
+const CROSS_POWER = 0.55
 /** 内层「液体」相对外壳的截面缩放（留出可见的玻璃厚度）。 */
 const LIQUID_SCALE = 0.82
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v))
 const sgnPow = (v, p) => Math.sign(v) * Math.pow(Math.abs(v), p)
 
-/** ∞ 的中心线（静止姿态，Z 轴朝相机）。测试用，也方便以后调比例。 */
+/** ∞ 的中心线（静止姿态，Z 轴朝相机）：`x=cos t` + 三段 cos 谐波 y；z 只用于交叉处的前后排序。 */
 export function infinityCenter(t) {
-  return [Math.cos(t), Math.sin(t) * Math.cos(t) * Y_SCALE, Z_TWIST * Math.sin(t)]
+  const s = Math.sin(t)
+  const c = Math.cos(t)
+  return [
+    c,
+    (B0 + B1 * Math.cos(2 * t) + B2 * Math.cos(4 * t)) * s * c,
+    -INFINITY_Z_SEP * s,
+  ]
 }
 
 /**
- * 沿 ∞ 扫掠一条**方形**截面的玻璃带（带绕切线的扭转）。`crossScale` 用于内层（小于 1，缩在玻璃壳里面）。
+ * 沿 ∞ 扫掠一条圆角玻璃带。`crossScale` 用于内层（小于 1，缩在玻璃壳里面）。
  * 返回的 BufferGeometry 还没有居中（调用方用外层的 bbox 统一 translate）。
  */
 export function buildInfinityGeometry(crossScale = 1) {
@@ -66,10 +80,13 @@ export function buildInfinityGeometry(crossScale = 1) {
   for (let i = 0; i < N; i++) {
     const t = (i / N) * TAU
     const p = infinityCenter(t)
-    // 解析切向：d/dt [cos t, sin t cos t * Y, Z sin t]
-    let tx = -Math.sin(t)
-    let ty = Math.cos(2 * t) * Y_SCALE
-    let tz = Z_TWIST * Math.cos(t)
+    // 数值切向（中心线是谐波 + z 小偏置，直接差分最稳）
+    const eps = 1e-4
+    const a0 = infinityCenter(t - eps)
+    const a1 = infinityCenter(t + eps)
+    let tx = a1[0] - a0[0]
+    let ty = a1[1] - a0[1]
+    let tz = a1[2] - a0[2]
     const tl = Math.hypot(tx, ty, tz) || 1
     tx /= tl; ty /= tl; tz /= tl
     /**
@@ -86,20 +103,13 @@ export function buildInfinityGeometry(crossScale = 1) {
     const by = sz * tx - sx * tz
     const bz = sx * ty - sy * tx
 
-    // 截面绕切线扭一下：宽方向 W = S·cosφ + B·sinφ，厚方向 T = −S·sinφ + B·cosφ
-    const tw = TWIST_AMP * Math.sin(t)
-    const ct = Math.cos(tw)
-    const st = Math.sin(tw)
-    const wx = sx * ct + bx * st, wy = sy * ct + by * st, wz = sz * ct + bz * st
-    const hx = -sx * st + bx * ct, hy = -sy * st + by * ct, hz = -sz * st + bz * ct
-
     for (let j = 0; j < M; j++) {
       const a = (j / M) * TAU
       const ca = sgnPow(Math.cos(a), CROSS_POWER) * HALF_WIDTH * crossScale
       const cb = sgnPow(Math.sin(a), CROSS_POWER) * HALF_DEPTH * crossScale
-      pos[k] = p[0] + wx * ca + hx * cb
-      pos[k + 1] = p[1] + wy * ca + hy * cb
-      pos[k + 2] = p[2] + wz * ca + hz * cb
+      pos[k] = p[0] + sx * ca + bx * cb
+      pos[k + 1] = p[1] + sy * ca + by * cb
+      pos[k + 2] = p[2] + sz * ca + bz * cb
       k += 3
     }
   }
