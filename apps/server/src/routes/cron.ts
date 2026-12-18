@@ -101,7 +101,8 @@ const sweepRoute = createRoute({
 cronRoutes.openapi(sweepRoute, async (c) => {
   /**
    * ⚠️⚠️ 传 `force = true`：默认那次 60 秒节流是给"每个请求都可能来一下"设计的，
-   *    而定时触发器**一天只来几次** —— 被节流掉就等于这一次白跑。
+   *    现在由容器内 crond **每分钟**调一次（见 Dockerfile + tools/cron-sweep.sh）；
+   *    force 让每次 cron 都真扫，不赌上一分钟有没有人来过。
    */
   const r = await sweepStaleSubmissions(true)
   /**

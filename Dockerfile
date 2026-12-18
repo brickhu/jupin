@@ -123,5 +123,13 @@ COPY --from=build /app/apps/server/drizzle ./drizzle
 COPY --from=build /app/apps/server/dist/index.mjs ./index.mjs
 COPY --from=build /app/apps/server/dist/index.mjs.map ./index.mjs.map
 
+# ⭐⭐ **支付/清扫的定时兜底** —— 云托管没有外部的 cron，官方做法是容器内 crond。
+#    `tools/cron-sweep.sh` 每分钟 POST 一次本机 /api/cron/sweep；它自己从 PID1 的 environ
+#    读 CRON_SECRET（cron 子进程不保证继承容器 env）。
+#    ⚠️ 必须**先起 crond，再 exec node**；alpine 自带 busybox 的 crond 与 wget。
+COPY tools/cron-sweep.sh ./cron-sweep.sh
+COPY tools/cron-sweep.crontab /etc/crontabs/root
+RUN chmod 755 ./cron-sweep.sh && chmod 600 /etc/crontabs/root
+
 EXPOSE 3000
-CMD ["node", "index.mjs"]
+CMD ["sh", "-c", "crond -b; exec node index.mjs"]

@@ -524,6 +524,12 @@ export async function sweepStaleOrders(
    *    ⇒ ⭐ 给一个够大的数 ✓（⭐ 它是按 createdAt 升序 ✓ 老的先扫 ✓）
    */
   limit = 200,
+  /**
+   * ⚠️ **只回查最近 1 小时的 pending 单**：现在由容器内 crond 每分钟扫一次
+   *    （见 Dockerfile + tools/cron-sweep.sh）；没有上限的话，用户点开购买窗又退掉的废单
+   *    会被**每分钟问一次微信**、永远问下去。1 小时远大于「付完立刻退出」的兜底窗口。
+   */
+  maxAgeMs = 60 * 60_000,
 ): Promise<{
   checked: number
   delivered: number
@@ -546,14 +552,16 @@ export async function sweepStaleOrders(
     deliveredAt: string | null
   }[]
 }> {
-  const { and, eq, lt } = await import('drizzle-orm')
+  const { and, eq, gt, lt } = await import('drizzle-orm')
+  const now = Date.now()
   const rows = await db
     .select({ outTradeNo: payments.outTradeNo, payEnv: payments.payEnv })
     .from(payments)
     .where(
       and(
         eq(payments.status, 'pending'),
-        lt(payments.createdAt, new Date(Date.now() - minAgeMs)),
+        lt(payments.createdAt, new Date(now - minAgeMs)),
+        gt(payments.createdAt, new Date(now - maxAgeMs)),
       ),
     )
     .orderBy(payments.createdAt)

@@ -1,0 +1,3 @@
+# 容器内 crond 的 root crontab（Dockerfile 把它放到 /etc/crontabs/root）。
+# 每分钟调一次本机的 /api/cron/sweep（= 判失败退能量 + 补结算 + 最近 1h 的支付查单）。
+* * * * * /app/cron-sweep.sh
