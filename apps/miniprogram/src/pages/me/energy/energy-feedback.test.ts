@@ -22,7 +22,7 @@ describe('能量页 · 看广告补能量反馈', () => {
     expect(TS).toContain('const animate = !this.data.loading && !display.infinite && !this.data.infinite && energy.energy > prevEnergy')
     expect(TS).toContain('if (animate) this.animateEnergyUp(prevEnergy, energy.energy)')
     // 动画期间不要把显示字段直接写成终值（避免先跳后动）
-    expect(TS).toContain('energyText: animate ? this.data.energyText : display.text')
+    expect(TS).toContain('energyText: animate ? this.data.energyText : balanceText')
     expect(TS).toContain('energyRing: animate ? this.data.energyRing : ringDataUri(')
   })
 
