@@ -9,8 +9,8 @@ import { ENERGY_REASON, addEnergy } from './energy'
 import { extendEnergyPass } from './energy-pass'
 import { findGoods, sellableIssue, type ShopItem } from './goods'
 import {
-  XPAY_ORDER_STATUS,
   buildPayData,
+  isXpayPaidStatus,
   notifyProvideGoods,
   type PayData,
   queryXpayOrder,
@@ -292,7 +292,8 @@ export async function deliverOrder(input: DeliverInput): Promise<DeliverResult> 
  * ## ⚠️ 顺序有意
  *
  *    ① ⭐ **先看本地**：已经是 paid 就直接返回 ✓（⭐ 省一次外部调用 ✓）
- *    ② ⭐ 查微信 ⇒ ⚠️ 只有 `status === 2`（已支付待发货）才发 ✓
+ *    ② ⭐ 查微信 ⇒ ⚠️ 只要 `status` 是「已付款」（2 待发货 / 3 发货中 / 4 已发货）就发 ✓
+ *       —— 只认 2 会漏：实测沙箱支付成功后 1 秒状态就变 3，查单由此永远不进发货 ✓
  *    ③ ⭐ 走 `deliverOrder` 发货 ✓
  *    ④ ⭐ **回告微信**（`notify_provide_goods`）✓ ——
  *       ⚠️ 走查单这条路发的货，微信侧**不知道** ✗
@@ -378,7 +379,7 @@ export async function syncOrderFromWx(outTradeNo: string): Promise<DeliverResult
    * ⚠️ 注意：**查单接口自己是会抛错的** ✗（⭐ 比如"数据不存在"✓）——
    *    那个错由调用方（sweep / 路由）catch ✓，⭐ 这里只判"有没有拿到订单" ✓
    */
-  if (!order || order.status !== XPAY_ORDER_STATUS.paidWaitingDeliver) {
+  if (!order || !isXpayPaidStatus(order.status)) {
     return { ok: false as const, reason: 'unknown' as const }
   }
 

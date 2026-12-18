@@ -170,13 +170,30 @@ const WX_API_BASE = 'https://api.weixin.qq.com'
 /**
  * ⭐ **订单状态码**（⭐ 官方定义 ✓）
  *
- * ⚠️ 只列出我们**真的会判**的那一个 ✗ —— ⚠️ 其余的（关单 / 退款中 / 已退款…）
- *    我们现在不处理 ✓ ⇒ ⭐ 不预先铺一张表 ✓（⭐ 铺了也没人维护 ✓）
+ * ⚠️ 只列出我们**真的会判**的已付款状态 ✓ —— 退款 / 关单等暂不处理 ✓
  */
 export const XPAY_ORDER_STATUS = {
-  /** ⭐ **2 = 已支付待发货** ✓ —— 这就是发货的触发点 ✓ */
   paidWaitingDeliver: 2,
+  shipping: 3,
+  shipped: 4,
 } as const
+
+/**
+ * ⭐ **这个状态是不是「用户已经付过钱」** —— 2 已支付待发货 / 3 发货中 / 4 已发货。
+ *
+ * ⚠️⚠️ 不能只认 2：实测（2026-12-17 沙箱单）支付成功后 1 秒，微信侧状态就变成 3，
+ *    此时我们的 `payments.status` 仍是 pending（推送没到）⇒ 只认 2 会永远不发；
+ *    定时兜底也一样（扫的时候早就是 3 了）。
+ * ⚠️ 3 「发货中」官方写「勿重复发货」—— 这由**我们自己**的幂等兜
+ *    （`deliverOrder` 的 `payments.status === 'paid'` + 行锁），不是靠否定 3 这个状态。
+ */
+export function isXpayPaidStatus(status: unknown): boolean {
+  return (
+    status === XPAY_ORDER_STATUS.paidWaitingDeliver ||
+    status === XPAY_ORDER_STATUS.shipping ||
+    status === XPAY_ORDER_STATUS.shipped
+  )
+}
 
 /**
  * ⭐⭐ **`query_order` —— 主动查单**（⭐ 用户 2026-10-09 要的 ✓）

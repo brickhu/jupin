@@ -1,7 +1,15 @@
 import { createHmac } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-import { XPAY_MODE, XPAY_URI, buildSignData, calcPaySig, calcSignature } from './xpay'
+import {
+  XPAY_MODE,
+  XPAY_URI,
+  buildSignData,
+  calcPaySig,
+  calcSignature,
+  isXpayPaidStatus,
+} from './xpay'
 
 /**
  * ⭐⭐ 这里有一条**官方测试向量**（微信支付文档《签名详解》里给的断言值）。
@@ -86,3 +94,30 @@ describe('signData 构造', () => {
 
 /** ⚠️ 错误码翻译的用例搬去了 packages/shared/src/xpay.test.ts —— 那张表在 shared 里，
  *    因为端侧同样要用它（wx.requestVirtualPayment 的 fail 会拿到 errCode）。 */
+
+/**
+ * ⭐⭐ 发货判据是「已付款」，不只是「待发货」。
+ *
+ * 真实事故（2026-12-17）：Android 沙箱单支付成功后 1 秒，微信侧状态就从 2 变成 3；
+ * 我们的查单兜底认死 `status === 2` ⇒ 5 次 check 全部 delivered:false，
+ * 用户已经付了钱但能量一直没到账。2 / 3 / 4 都是已付款，3「发货中」也不是「别发货」。
+ */
+describe('微信订单状态 —— 已付款的判据', () => {
+  it('2 待发货 / 3 发货中 / 4 已发货 都算已付款', () => {
+    expect(isXpayPaidStatus(2)).toBe(true)
+    expect(isXpayPaidStatus(3)).toBe(true)
+    expect(isXpayPaidStatus(4)).toBe(true)
+  })
+
+  it('未支付 / 关闭 / 退款 / 垃圾值 都不算已付款', () => {
+    for (const v of [0, 1, 5, 6, 7, 8, 9, 10, undefined, null, '2', 'paid', NaN]) {
+      expect(isXpayPaidStatus(v), String(v)).toBe(false)
+    }
+  })
+
+  it('查单发货必须用这个判据 —— 不许再写回只认 status 2', () => {
+    const src = readFileSync(new URL('./order.ts', import.meta.url), 'utf-8')
+    expect(src).toContain('isXpayPaidStatus(order.status)')
+    expect(src).not.toContain('order.status !== XPAY_ORDER_STATUS.paidWaitingDeliver')
+  })
+})
