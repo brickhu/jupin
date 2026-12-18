@@ -241,14 +241,6 @@
 
 ### B. 工程
 
-- [ ] **B310** **回退首页背景乐电台（B306 / B308 / B309）**（2026-12-18 用户定）
-  · 用户：「算了，把背景音乐功能关掉，没多大意义，回退到这个功能之前」。
-  · 删除新增的 radio 模块 / 测试 / 音频素材 / 生成脚本；
-    把 player / index / webaudio / guard 的改动恢复到加功能之前 `b72e57eb`；PRD 删掉 §7.1d。
-  · 保留 B307（dev 容器等 MySQL）不变。
-  **做完的标志**：全仓库搜不到背景乐 / radio 残留；`git diff b72e57eb` 只剩 B307 那三处改动；
-    typecheck / test / build / check:docs 通过；commit 带 `plan B310`。
-
 - [ ] **B269** **句库生成管线收口：一个入口、一套真相、失败可续跑**（2026-12-17 用户定；先由 B268 止血）
   · 入口：把 admin/server.ts 的 runIngest 抽成 tools/pipeline 的 generateDraft()（LLM → 词表 → 两音色 TTS → 上传 → timing → 草稿）；admin 只调它并显示进度；删掉或明确废弃 pipeline/steps 里不再是真实流程的 stubs。
   · 真相：正文在 articles 表，content/audio 是本机音频产物；admin README 与代码注释里的 content/articles JSON / 旧 fish 流程统一改掉；对齐器从 fishaudio.ts 独立成纯模块，fish 合成只留在明确标记的旧工具里。
@@ -2829,6 +2821,14 @@
     `DATABASE_URL` 的 host:port，1s 一次、最多 60s，连上才往下走。
   **做完的标志**：db 晚起时 entrypoint 会等（不超过 60s）再迁移；正常启动多一行「数据库可连接」；
     `sh -n` 通过；commit 带 `plan B307`。
+
+- [x] **B310** **回退首页背景乐电台（B306 / B308 / B309）**（2026-12-18 用户定）
+  · 用户：「算了，把背景音乐功能关掉，没多大意义，回退到这个功能之前」。
+  · 删除新增的 radio 模块 / 测试 / 音频素材 / 生成脚本；
+    把 player / index / webaudio / guard 的改动恢复到加功能之前 `b72e57eb`；PRD 删掉 §7.1d。
+  · 保留 B307（dev 容器等 MySQL）不变。
+  **做完的标志**：全仓库搜不到背景乐 / radio 残留；`git diff b72e57eb` 只剩 B307 那三处改动；
+    typecheck / test / build / check:docs 通过；commit 带 `plan B310`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
