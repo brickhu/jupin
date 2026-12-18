@@ -27,12 +27,6 @@
 
 ## 在做
 
-- [ ] **B311** **支付到账：微信侧已付款状态 2 / 3 / 4 都走幂等发货**
-  · 2026-12-17 Android 沙箱单：支付成功后 1 秒微信侧 `query_order.status` 就从 2 变成 3（发货中），
-    而 `syncOrderFromWx` 只认 2 ⇒ 5 次 check 全 `delivered:false`、用户已付款但能量没到。
-  · 修：`isXpayPaidStatus(2|3|4)` 判「已付款」，是否真的发仍由 `deliverOrder` 的行锁 + `payments.status` 幂等兜；
-    `xpay.test.ts` 加状态用例 + 源码守门（不许写回只认 2）。
-  **做完的标志**：单测通过、typecheck 通过；commit 带 `plan B311`。
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。
@@ -2835,6 +2829,13 @@
   · 保留 B307（dev 容器等 MySQL）不变。
   **做完的标志**：全仓库搜不到背景乐 / radio 残留；`git diff b72e57eb` 只剩 B307 那三处改动；
     typecheck / test / build / check:docs 通过；commit 带 `plan B310`。
+
+- [x] **B311** **支付到账：微信侧已付款状态 2 / 3 / 4 都走幂等发货**
+  · 2026-12-17 Android 沙箱单：支付成功后 1 秒微信侧 `query_order.status` 就从 2 变成 3（发货中），
+    而 `syncOrderFromWx` 只认 2 ⇒ 5 次 check 全 `delivered:false`、用户已付款但能量没到。
+  · 修：`isXpayPaidStatus(2|3|4)` 判「已付款」，是否真的发仍由 `deliverOrder` 的行锁 + `payments.status` 幂等兜；
+    `xpay.test.ts` 加状态用例 + 源码守门（不许写回只认 2）。
+  **做完的标志**：单测通过、typecheck 通过；commit 带 `plan B311`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
