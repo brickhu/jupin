@@ -27,14 +27,6 @@
 
 ## 在做
 
-- [ ] **B320** **无限能量 flash：玻璃外壳 + 红蓝液体循环流动 + 形状自转**（用户 2026-12-18：「我需要这个柱状是玻璃质感，红色蓝色液体在这个容器中循环流动，然后这个形状自己转动」）
-  · 回到两层：外层透明玻璃壳（菲涅耳掠射 + 高光 + 双面 + depthWrite=false，alpha 0.035 起；
-    不是 B318 那圈硬描边），内层 0.8 倍截面液体；玻璃 renderOrder 2 → 液体之后。
-  · 液体：uv.x 沿环 + uTime 的循环波形（红→紫→蓝→青）+ 截面 v 上的晃动；wobble 相位必须用
-    around 的整数倍频率（否则 u 的 0↔1 seam 处不连续，实测一条硬线）；uv.y 改成 (f+r)/4 让 v 走满一圈。
-  · 自转：`art.rotation.y = t * INFINITY_SPIN_SPEED (0.9)`（与奖杯同一做法：转 art 不动 root）。
-  · 形状仍是 B318 的参考图拟合（IoU .984）。测试：两层网格 / 玻璃透明双面不写深度 / 内层更小 / rotation.y 跟 t。
-  **做完的标志**：预演可见透明玻璃壁里液体在流、不同 t 形状在转；typecheck/test/build 通过；commit 带 `plan B320`。
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。
@@ -2906,6 +2898,15 @@
   · 着色器：流动红紫蓝青渐变（uv.x + uTime）+ 两盏定向光 + 高光（菱形切面明暗 + 棱线），无 rim。
   · 形状仍是 B318 的参考图拟合（IoU .984）；测试改为断言「单层网格 / 硬棱法线不同 / seam 法线一致」。
   **做完的标志**：预演没有一圈亮边、带子两个切面可见；miniprogram typecheck/test/build 通过；commit 带 `plan B319`。
+
+- [x] **B320** **无限能量 flash：玻璃外壳 + 红蓝液体循环流动 + 形状自转**（用户 2026-12-18：「我需要这个柱状是玻璃质感，红色蓝色液体在这个容器中循环流动，然后这个形状自己转动」）
+  · 回到两层：外层透明玻璃壳（菲涅耳掠射 + 高光 + 双面 + depthWrite=false，alpha 0.035 起；
+    不是 B318 那圈硬描边），内层 0.8 倍截面液体；玻璃 renderOrder 2 → 液体之后。
+  · 液体：uv.x 沿环 + uTime 的循环波形（红→紫→蓝→青）+ 截面 v 上的晃动；wobble 相位必须用
+    around 的整数倍频率（否则 u 的 0↔1 seam 处不连续，实测一条硬线）；uv.y 改成 (f+r)/4 让 v 走满一圈。
+  · 自转：`art.rotation.y = t * INFINITY_SPIN_SPEED (0.9)`（与奖杯同一做法：转 art 不动 root）。
+  · 形状仍是 B318 的参考图拟合（IoU .984）。测试：两层网格 / 玻璃透明双面不写深度 / 内层更小 / rotation.y 跟 t。
+  **做完的标志**：预演可见透明玻璃壁里液体在流、不同 t 形状在转；typecheck/test/build 通过；commit 带 `plan B320`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
