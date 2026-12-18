@@ -27,14 +27,6 @@
 
 ## 在做
 
-- [ ] **B326** **修 infinity 下移不生效：偏移只挪模型 root，不挪取景中心 centers**（用户 2026-12-18：「位移完全不生效啊，你是移动这个元素在空间中的Z轴吧？」）
-  · 根因：`slotFor` 把 rootY（含偏移）同时写进 `centers[anchor]`，而 `f3HomePose` 的 target/cam 都由 centers 派生
-    → 相机跟着一起下移，屏幕上纹丝不动。另一对话的 `F3_INFINITY_Y_OFFSET=-0.12` 也是同样原因（一直没生效）。
-  · 修：`baseY = F3_GROUND_Y + h/2×scale`（无偏移）→ `centers[anchor] = [x, baseY, z]`（相机 target / 灯光组用）；
-    模型 rootY = baseY + `F3_INFINITY_Y_HEIGHT_RATIO(-0.2) × h × scale`。删掉无效的 F3_INFINITY_Y_OFFSET。
-    ⇒ 屏上真实下移 20% 图形高度：375×812 下 0.089 世界单位 ≈ 屏高 3.1%，中心 23.3% → 26.4%。
-  · 测试改为断言「yOffset 只进 rootY、centers 用 baseY」+ 数值（-0.089 world / 屏高 3.1%）。
-  **做完的标志**：预演里 icon 中心下移 3.1% 屏高；typecheck/test/build 通过；commit 带 `plan B326`。
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。
@@ -2951,6 +2943,15 @@
   · 能量页 `showInfiniteFlash` 与 ui-kit 测试入口的 `cursor` 从「无限能量」→「第 1 步」（单屏 = 第 1 步；
     与 cookie 单屏 flash 同一个口径；`flashiesViewsOf` 的多屏流程仍是 `第 N 步`）。测试同步断言。
   **做完的标志**：typecheck/test/build 通过；commit 带 `plan B325`。
+
+- [x] **B326** **修 infinity 下移不生效：偏移只挪模型 root，不挪取景中心 centers**（用户 2026-12-18：「位移完全不生效啊，你是移动这个元素在空间中的Z轴吧？」）
+  · 根因：`slotFor` 把 rootY（含偏移）同时写进 `centers[anchor]`，而 `f3HomePose` 的 target/cam 都由 centers 派生
+    → 相机跟着一起下移，屏幕上纹丝不动。另一对话的 `F3_INFINITY_Y_OFFSET=-0.12` 也是同样原因（一直没生效）。
+  · 修：`baseY = F3_GROUND_Y + h/2×scale`（无偏移）→ `centers[anchor] = [x, baseY, z]`（相机 target / 灯光组用）；
+    模型 rootY = baseY + `F3_INFINITY_Y_HEIGHT_RATIO(-0.2) × h × scale`。删掉无效的 F3_INFINITY_Y_OFFSET。
+    ⇒ 屏上真实下移 20% 图形高度：375×812 下 0.089 世界单位 ≈ 屏高 3.1%，中心 23.3% → 26.4%。
+  · 测试改为断言「yOffset 只进 rootY、centers 用 baseY」+ 数值（-0.089 world / 屏高 3.1%）。
+  **做完的标志**：预演里 icon 中心下移 3.1% 屏高；typecheck/test/build 通过；commit 带 `plan B326`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
