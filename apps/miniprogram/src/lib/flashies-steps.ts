@@ -204,22 +204,22 @@ export function cookieFlowStep(earned: number): FlowStep {
   }
 }
 
-/** 无限能量激活 flash 的整屏配色（深紫底 + 暖白字；与玻璃 ∞ 里的红蓝流光合在一起） */
-export const INFINITE_ENERGY_BG = '#1B123C'
+/** 无限能量 flash 的整屏配色（#502C8E 紫底 + 暖白字；用户 2026-12-18 定） */
+export const INFINITE_ENERGY_BG = '#502C8E'
 export const INFINITE_ENERGY_FG = '#FFF5E8'
 
 /**
  * ⭐ **无限能量到账那一步**（能量页购买成功 / ui-kit 测试入口共用一份）。
  *
- * ⚠️ 文案只在这里：title 固定「无限能量已激活」，content 是服务端给的
+ * ⚠️ 文案只在这里：title 固定「无限能量激活」（用户 2026-12-18 简化），content 是服务端给的
  *    `energyInfiniteUntil` 经 `energyPassExpireText` 的「N年N月N日NN:NN失效」。
  *    不要传 undefined —— 传空串时 flash 只显示标题，不编一个假日期。
- * ⚠️ scene = 'infinity'（玻璃 ∞ + 红蓝流动渐变），没有入场音效（统一离场音仍是 collapse）。
+ * ⚠️ scene = 'infinity'（玻璃 ∞ + 红蓝流动渐变；入场 110ms 液体流过管道音效）。
  */
 export function infiniteEnergyFlashStep(until: string | null | undefined): FlowStep {
   return {
     key: 'infinity',
-    title: '无限能量已激活',
+    title: '无限能量激活',
     content: energyPassExpireText(until),
     theme: { bg: INFINITE_ENERGY_BG, fg: INFINITE_ENERGY_FG },
     confirm: { text: '我知道了' },

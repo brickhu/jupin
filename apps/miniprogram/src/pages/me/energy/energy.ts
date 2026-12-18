@@ -798,7 +798,7 @@ Page({
         /** ⚠️ 支付成功但货还没到：说清是「到账延迟」，而不是「失败」 */
         wx.showToast({ title: '支付成功，到账可能要一会儿 —— 稍后会自动到账', icon: 'none', duration: 2600 })
       } else if (pass) {
-        /** ⭐ 到账后的「无限能量已激活」flash：标题 / 失效时刻由这里给全屏组件 */
+        /** ⭐ 到账后的「无限能量激活」flash：标题 / 失效时刻由这里给全屏组件 */
         this.showInfiniteFlash(passUntil)
       } else {
         wx.showToast({ title: '已到账 +' + order.points + ' 点', icon: 'none' })

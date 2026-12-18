@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 /**
  * ⭐ 无限能量到账 flash 接到能量页的守门：
  *   · 页面真的注册了分包组件 + placeholder + preloadRule（否则真机首帧拿不到实例）；
- *   · 到账后（waitPassArrival 返回新截止时间）才 show「无限能量已激活」；
+ *   · 到账后（waitPassArrival 返回新截止时间）才 show「无限能量激活」；
  *   · 视图来自共享的 infiniteEnergyFlashStep（文案 / 配色 / scene 只有一份）；
  *   · 单屏的 clicked → hide → done；onHide / onUnload 也要收口。
  */
@@ -17,7 +17,7 @@ const JSON_ = JSON.parse(readFileSync(DIR + 'energy.json', 'utf-8')) as {
   componentPlaceholder?: Record<string, string>
 }
 
-describe('能量页 · 无限能量已激活 flash', () => {
+describe('能量页 · 无限能量激活 flash', () => {
   it('注册 flashies-three + placeholder；app.json 进 energy 就预下载分包', () => {
     expect(JSON_.usingComponents?.['flashies-three']).toBe('/subpackages/flashies/components/flashies-three/index')
     expect(JSON_.componentPlaceholder?.['flashies-three']).toBe('view')
@@ -42,6 +42,10 @@ describe('能量页 · 无限能量已激活 flash', () => {
     expect(TS).toContain("scene: step.scene")
     expect(TS).toContain("cursor: '无限能量'")
     expect(TS).toContain('waitForFlashies(this, { alive: () => this.flashiesOpen })')
+    // 文案 / 配色来自同一份 flashies-steps：标题「无限能量激活」、bg #502C8E
+    const steps = readFileSync(new URL('../../../lib/flashies-steps.ts', import.meta.url), 'utf-8')
+    expect(steps).toContain("title: '无限能量激活'")
+    expect(steps).toContain("INFINITE_ENERGY_BG = '#502C8E'")
     // 到账前不能提前 show（避免余额还是旧值时闪屏）
     const arr = TS.indexOf('passUntil = await waitPassArrival')
     const show = TS.indexOf('this.showInfiniteFlash(passUntil)')
