@@ -59,6 +59,15 @@ describe('能量流水 · 独立页面', () => {
   })
 })
 
+describe('购买无限能量包 · 能量流水里的权益条目', () => {
+  it('reason infinite_pass → 「购买无限能量包」；delta=0 显示 ∞、绿色入账', () => {
+    expect(LEDGER_TS).toContain("infinite_pass: '购买无限能量包'")
+    expect(LEDGER_TS).toContain("if (item.reason === 'infinite_pass')")
+    expect(LEDGER_TS).toContain("deltaText: '∞'")
+    expect(LEDGER_TS).toContain('income: true')
+  })
+})
+
 describe('流水条目 · 饼干流水与能量流水共享组件', () => {
   it('饼干流水页也换成 <ledger-item> 并在 cookies.json 登记（不再自己写行模板）', () => {
     expect(COOKIES_WXML).toContain('<ledger-item wx:for="{{rows}}" wx:key="id"')

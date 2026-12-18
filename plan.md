@@ -27,6 +27,17 @@
 
 ## 在做
 
+- [ ] **B332** **无限能量包购买记录一条能量流水（权益流水 delta=0）**（用户 2026-12-18：「无限能量购买，不记录一条能量流水？」）
+  · server `ENERGY_REASON.infinitePass = 'infinite_pass'`；`services/energy.ts` 新增
+    `recordInfinitePassPurchase(ex, { userId, outTradeNo })` → `insert(energyLedger).ignore()`，delta=0、
+    reason=infinite_pass、refType='purchase'、refId=outTradeNo（energy_ledger 唯一写入方仍是 energy.ts）。
+  · `energy-pass.ts` `extendEnergyPass(ex, userId, days, outTradeNo, now?)`：延长截止日后同一事务记流水；
+    `order.ts` 发货调用传 `pay.outTradeNo`（幂等 refId；重复推送 / 查单兜底只留一行）。
+    delta=0 不改 users.energy、不影响 `db:energy` 对账 SUM(delta)。
+  · miniprogram `ledger.ts`：REASON_TEXT 加 `infinite_pass: '购买无限能量包'`；toRow 对 infinite_pass
+    显示 `deltaText: '∞'`、income: true（绿色），不显示「−0」。
+  · 测试：server 新增 `services/infinite-pass-ledger.test.ts` 静态守门；miniprogram `energy-ledger.test.ts` 补断言。
+  **做完的标志**：server + shared + miniprogram typecheck/test 通过、miniprogram build 通过；commit 带 `plan B332`。
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。

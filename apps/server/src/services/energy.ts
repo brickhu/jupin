@@ -59,6 +59,12 @@ export const ENERGY_REASON = {
    *    两者一起构成幂等键，所以连点 / 重试不会被发两次。
    */
   adReward: 'ad_reward',
+  /**
+   * ⭐ 购买无限能量包（用户 2026-12-18：「无限能量购买，不记录一条能量流水？」）——
+   *   **权益流水**：`delta = 0`（不改 `users.energy`，只延长截止时间），
+   *   让能量流水里也能看到「购买无限能量包」这一笔（见 recordInfinitePassPurchase）。
+   */
+  infinitePass: 'infinite_pass',
 } as const
 
 /** 读余额（行锁住的版本，供事务内部复用） */
@@ -276,6 +282,35 @@ export async function releaseChallengeEnergy(userId: number, submissionId: strin
     })
     return true
   })
+}
+
+/**
+ * ⭐⭐ **无限能量包购买的权益流水**（用户 2026-12-18：购买无限能量要记一条能量流水）。
+ *
+ * ⚠️ `delta = 0`：买无限能量包不改点数余额（`users.energy` 不动，只延长截止时间），
+ *    所以流水里的变动值是 0。但**仍然写一行**到 `energy_ledger` —— 能量流水页据此展示
+ *    「购买无限能量包」这笔（端侧把 delta=0 的那条显示成 ∞，绿色）。
+ * ⚠️ 对账 `pnpm db:energy` 的口径是 `SUM(energy_ledger.delta) = users.energy` —— delta=0 不影响它。
+ * ⚠️ 幂等键 = `(reason='infinite_pass', refType='purchase', refId=outTradeNo, userId)`：
+ *    同一笔订单重复发货（推送重试 / 查单兜底）也只会留一行（`.ignore()` + unique index 兜底）。
+ * ⚠️ 只由 services/energy-pass.ts 的 extendEnergyPass 在发货同一事务里调用（本文件是
+ *    energy_ledger 的唯一写入方，见 domain-write-guard）。
+ */
+export async function recordInfinitePassPurchase(
+  ex: Executor,
+  input: { userId: number; outTradeNo: string },
+): Promise<void> {
+  if (!input.outTradeNo) return
+  await ex
+    .insert(energyLedger)
+    .ignore()
+    .values({
+      userId: input.userId,
+      delta: 0,
+      reason: ENERGY_REASON.infinitePass,
+      refType: 'purchase',
+      refId: input.outTradeNo,
+    })
 }
 
 /**

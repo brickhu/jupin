@@ -221,7 +221,8 @@ export async function deliverOrder(input: DeliverInput): Promise<DeliverResult> 
      *
      * ⚠️⚠️ 两条路**互斥**，别混：
      *    · energy          → 往 `users.energy` 加点数（写 energy_ledger）
-     *    · infiniteEnergy  → 只写 `users.energy_infinite_until`（**不写任何流水**）
+     *    · infiniteEnergy  → 延长 `users.energy_infinite_until`，并在 energy_ledger 记一行权益流水
+     *                        （reason='infinite_pass'、delta=0、refType='purchase'、refId=outTradeNo）
      */
     if (pay.goodsKind === GOODS_KIND.energy) {
       await addEnergy(tx, {
@@ -235,9 +236,10 @@ export async function deliverOrder(input: DeliverInput): Promise<DeliverResult> 
       /**
        * `goodsAmount` 对无限能量包来说是**生效天数**（下单时快照）。
        * ⚠️ 叠加 / 从现有截止日续，纯函数在 shared/energy-pass.ts。
-       * ⚠️ 这里**不加能量、不写流水**：生效期的凭证只有那个截止时间列。
+       * ⚠️ 这里**不加能量余额**（生效凭证是截止时间列）；但会在 energy_ledger 记一行
+       *    delta=0 的「购买无限能量包」权益流水（outTradeNo 当 refId，幂等）。
        */
-      await extendEnergyPass(tx, pay.userId, pay.goodsAmount)
+      await extendEnergyPass(tx, pay.userId, pay.goodsAmount, pay.outTradeNo)
     } else {
       /**
        * ⚠️ 走到这里说明订单的商品种类我们不认识 —— 包括**历史订单里的 'unfreeze'**

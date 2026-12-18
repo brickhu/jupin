@@ -31,6 +31,8 @@ const REASON_TEXT: Record<string, string> = {
   exchange: '吃饼干兑换',
   /** 补签扣的能量（prd §7.8） */
   streak_makeup: '补签',
+  /** ⭐ 购买无限能量包（权益流水：delta=0，右侧显示 ∞，绿色；用户 2026-12-18） */
+  infinite_pass: '购买无限能量包',
 }
 
 interface LedgerRow {
@@ -43,6 +45,13 @@ interface LedgerRow {
 }
 
 function toRow(item: EnergyLedgerItem): LedgerRow {
+  /**
+   * ⭐ 无限能量包购买：delta=0 的权益流水（不改点数），右侧不显示「−0」而显示 ∞（入账绿）。
+   * ⚠️ 其它 delta=0 的行不存在（服务端有「没补就不写」的守卫）—— 这里按 reason 识别最稳。
+   */
+  if (item.reason === 'infinite_pass') {
+    return { id: item.id, label: REASON_TEXT.infinite_pass ?? '购买无限能量包', deltaText: '∞', timeText: agoText(item.createdAt), income: true }
+  }
   const income = item.delta > 0
   return {
     id: item.id,
