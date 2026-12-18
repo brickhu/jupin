@@ -27,15 +27,6 @@
 
 ## 在做
 
-- [ ] **B316** **无限能量「已激活」flash：玻璃 ∞ + 红蓝渐变持续流动 + 正面机位 + 能量页接入 + ui-kit 入口**
-  · 新 scene `infinity`：程序化环带（Gerono 双纽线扫掠圆角矩形截面 + z 轻扭转），
-    内层 ShaderMaterial 红/紫/蓝/青沿 uv.x 用 uTime 持续流动，外层玻璃壳（菲涅耳 + 高光 + 虹彩边）；不依赖 transmission / WebGL2。
-    seam 复制顶点让 uv 0→1 连续（位置 / 法线从闭合拓扑抄）——第一版 uv 回绕会在环带出现亮线。
-  · `infinity` 的 home 机位 **side=0（正面）**；enter / transit / leave 的时长与弧线同通用 flash（f3*Pose 加 kinds 参数），其它 scene 不动。
-  · `infiniteEnergyFlashStep(until)` 共享 title「无限能量已激活」/ desc「YYYY年MM月DD日HH:MM失效」/ scene infinity / 深紫底暖白；
-    能量页：waitPassArrival 返回新截止时间 → show → clicked → hide → done；没到账不弹，闪屏失败回落 toast「无限能量已开通」；
-    注册 flashies-three + placeholder + preloadRule；ui-kit 的 flashies 小节加「打开『无限能量已激活』flash」测试入口（单屏）。
-  **做完的标志**：∞ 预演截图无 seam、红蓝渐变在流；miniprogram typecheck/test 通过；commit 带 `plan B316`。
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。
@@ -2872,6 +2863,16 @@
   · `sweepStaleOrders` 加 1 小时年龄上限（更老的废单不再每分钟打微信）；`minAgeMs=3min` 不变。
   · `/health.cron.lastSweepAt / lastSweepOk`（进程自述）：cron 打的是 localhost，云托管 accesslog 看不到它。
   **做完的标志**：`/health.cron.lastSweepAt` 每分钟在涨；无 pending 时 checked=0；typecheck/test 绿；commit 带 `plan B315`。
+
+- [x] **B316** **无限能量「已激活」flash：玻璃 ∞ + 红蓝渐变持续流动 + 正面机位 + 能量页接入 + ui-kit 入口**
+  · 新 scene `infinity`：程序化环带（Gerono 双纽线扫掠圆角矩形截面 + z 轻扭转），
+    内层 ShaderMaterial 红/紫/蓝/青沿 uv.x 用 uTime 持续流动，外层玻璃壳（菲涅耳 + 高光 + 虹彩边）；不依赖 transmission / WebGL2。
+    seam 复制顶点让 uv 0→1 连续（位置 / 法线从闭合拓扑抄）——第一版 uv 回绕会在环带出现亮线。
+  · `infinity` 的 home 机位 **side=0（正面）**；enter / transit / leave 的时长与弧线同通用 flash（f3*Pose 加 kinds 参数），其它 scene 不动。
+  · `infiniteEnergyFlashStep(until)` 共享 title「无限能量已激活」/ desc「YYYY年MM月DD日HH:MM失效」/ scene infinity / 深紫底暖白；
+    能量页：waitPassArrival 返回新截止时间 → show → clicked → hide → done；没到账不弹，闪屏失败回落 toast「无限能量已开通」；
+    注册 flashies-three + placeholder + preloadRule；ui-kit 的 flashies 小节加「打开『无限能量已激活』flash」测试入口（单屏）。
+  **做完的标志**：∞ 预演截图无 seam、红蓝渐变在流；miniprogram typecheck/test 通过；commit 带 `plan B316`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
