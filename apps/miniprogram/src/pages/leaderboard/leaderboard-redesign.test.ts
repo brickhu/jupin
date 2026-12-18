@@ -53,6 +53,13 @@ describe('排行榜首页（2026-12-18 改版）', () => {
     expect(BAR).toContain('compact')
   })
 
+  it('点赞按钮容器 32×32px（64rpx）/ 心形图标 16×16px（32rpx）；分值区块与底部点赞行间距 gap-base（12px）', () => {
+    expect(CARD_NO_COMMENT).toContain('w-[64rpx] h-[64rpx]')
+    expect(CARD_NO_COMMENT).toContain('text-[32rpx]')
+    expect(CARD_NO_COMMENT).toContain('flex flex-col gap-base')
+    expect(CARD_NO_COMMENT).not.toContain('flex flex-col gap-[16rpx]')
+  })
+
   it('点听走公开的参与录音接口（不是只放行本人的 submission 音频）', () => {
     expect(VOICE).toContain('fetchParticipationAudio(participationId)')
     expect(VOICE).toContain("participationId: { type: String")
