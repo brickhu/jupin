@@ -54,7 +54,12 @@ const ICONS = [
   { name: 'local:checked', use: '已参与胶囊/战绩 已完成（图标来自 .icons.json）' },
   {
     name: 'local:heart-outline',
-    use: '排行榜参与卡的点赞按钮（心形；已赞用 text-error 主题色 + 淡底区分，来自 .icons.json）',
+    use: '排行榜点赞未赞（空心桃心，来自 .icons.json）',
+  },
+  {
+    name: 'local:heart-fill',
+    as: 'heart-solid',
+    use: '排行榜点赞已赞（实心桃心，来自 .icons.json；as 别名与空心 heart-outline 区分）',
   },
   { name: 'local:share', use: '句子屏 分享' },
   {
@@ -95,14 +100,10 @@ const ICONS = [
   { name: 'mdi:book-open-outline', use: '用户面板 菜单「读过的句子」' },
   { name: 'mdi:bookmark-outline', use: '用户面板 菜单「生词本」' },
   // ⭐ 2026-10 加：句子卡的参与区（prd §7.2）
-  // ⭐⭐ 参与区（btn-record）按**设计稿字形原名**补齐（Figma 539:871，2026-10-15）。
-  //    ⚠️ 设计稿用的就是 Iconify 的 `material-symbols:*` 那一套 ⇒ **直接写原名**，
-  //    不要换成"形状差不多的 mdi"（笔画与尺寸跟设计稿对不上）。
-  //    ⚠️ 类名统一加 `ms-` 前缀：`material-symbols:check` 与 `mdi:check` 会撞类名
-  //       （撞名由 assertNoClash 拦下，`as` 是显式别名）。
+  //    ⚠️ 2026-12 清掉旧参与区留下的 `material-symbols:check`（已无 UI 在用）——
+  //       图标预算 ≤ 40，腾出的名额给点赞的实心桃心。
   { name: 'local:mic', use: '录音 / 重录按钮（统一麦克风）' },
   { name: 'local:close', use: 'recorded 态左侧放弃录音' },
-  { name: 'material-symbols:check', as: 'ms-check', use: '参与区 recoded · 确认提交 14×14' },
   // ⭐ 能量页（2026-12 改版）：余额环中间的状态图标 / 无限能量包 / 规则帮助
   { name: 'mdi:lightning-bolt', use: '能量页 余额环中间（普通能量）' },
   { name: 'mdi:infinity', use: '能量页 无限能量（余额环与商品图标）' },
@@ -149,10 +150,9 @@ const mdOf = (name) => name.split(':').slice(1).join(':')
 /**
  * 类名 = 图标短名（`mdi:check` → `check`）。
  *
- * ⚠️ 两个集合里**同名的图标会撞类名**（`mdi:check` 与 `material-symbols:check`）——
+ * ⚠️ 两个集合里**同名的图标会撞类名** ——
  *    撞了由 `assertNoClash()` 拦下，那时给其中一个写 `as: 'xxx'` 显式起别名。
- * ⭐ 本仓库的约定：**material-symbols 那套一律加 `ms-` 前缀**
- *    （`as: 'ms-check'`）—— 一眼看得出它来自哪个集合，也顺手避开全部撞名。
+ *    例：`local:heart-fill` 用 `as: 'heart-solid'`（与空心 `heart-outline` 成对命名）。
  */
 const clsOf = (icon) => icon.as ?? mdOf(icon.name)
 

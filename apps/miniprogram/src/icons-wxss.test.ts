@@ -36,7 +36,7 @@ const nameList = [...NAMES.matchAll(/^ {2}'([a-z0-9-]+:[a-z0-9-]+)',/gm)].map((m
  * ⚠️⚠️ **类名要用生成物里的 `ICON_CLASSES`，不能从 iconify 名现算**（2026-10-15 修）。
  *
  *    类名**不总是**"冒号后面那一段"：写了 `as` 别名的图标不是
- *    （`material-symbols:check` 的类名是 `ms-check`，不是 `check` —— 后者已经被 `mdi:check` 占了）。
+ *    （`local:heart-fill` 的类名是 `heart-solid`，不是 `heart-fill`）。
  *    原来这里现算 ⇒ 与 wxss 里真实定义的类名对不上，测试红、而**真机上是图标静默不画**。
  *    ⭐ `ICON_CLASSES` 与 `ICON_NAMES` **同序**（同一个 ICONS 数组生成）——
  *      下面的 viewBox 那条就是靠这个同序关系拿到集合画布的。
@@ -112,7 +112,7 @@ describe('生成的图标样式（src/icons.wxss）', () => {
    * ⭐⭐ 守的是**「名字 → 类名」这条解析链**（2026-10-15 补，别名机制的守卫）。
    *
    * ⚠️⚠️ 出事的样子：`iconClassOf` 按"冒号后面那一段"现算类名，而某个图标写了 `as` 别名
-   *    （`material-symbols:check` 的类名是 `ms-check`）⇒ 拼出 `ui-icon-check`，
+   *    （`local:heart-fill` 的类名是 `heart-solid`）⇒ 拼出 `ui-icon-heart-fill`，
    *    而 wxss 里根本没有这个类 ⇒ **图标静默不画，只有一块空白**，控制台也不报错。
    *
    *    ⇒ 逐条把名单里每个名字解析一遍，断言它拼出来的类**在 wxss 里真的存在**。
@@ -131,11 +131,11 @@ describe('生成的图标样式（src/icons.wxss）', () => {
     expect(missing, '这些名字解析出来的类在 icons.wxss 里不存在 ⇒ 真机上图标不画').toEqual([])
   })
 
-  it('⭐ 别名确实生效（material-symbols:check 不能解析成 mdi 的 check）', async () => {
+  it('⭐ 别名确实生效（local:heart-fill 的类名是 heart-solid）', async () => {
     const mod = (await import('./lib/icon-names')) as {
       iconClassOf: (n: string) => string
     }
-    expect(mod.iconClassOf('material-symbols:check')).toBe('ui-icon-ms-check')
+    expect(mod.iconClassOf('local:heart-fill')).toBe('ui-icon-heart-solid')
     expect(mod.iconClassOf('mdi:check')).toBe('ui-icon-check')
     // 没写别名的照旧是"冒号后面那一段"
     expect(mod.iconClassOf('mdi:chevron-right')).toBe('ui-icon-chevron-right')
@@ -145,10 +145,10 @@ describe('生成的图标样式（src/icons.wxss）', () => {
    * ⭐⭐ 守的是**「写进 WXML 的名字」必须是 iconify 原名**（2026-10-15 加）。
    *
    * ⚠️⚠️ `<ui-icon name="…">` / `<ui-button icon="…">` 的入参是 **iconify 名**
-   *    （`material-symbols:check`），由 `isIconName()` 校验、`iconClassOf()` 转类名。
-   *    写成**类名/别名**（`ms-check`）会怎样：`isIconName` 判否 ⇒ **图标静默不画**，
+   *    （`local:heart-fill`），由 `isIconName()` 校验、`iconClassOf()` 转类名。
+   *    写成**类名/别名**（`heart-solid`）会怎样：`isIconName` 判否 ⇒ **图标静默不画**，
    *    只留一块空白，控制台之外没有任何报错（这个仓库栽过好几次）。
-   *    ⚠️ 别名（`as: 'ms-check'`）只存在于 **CSS 类名**那一侧，不是 WXML 的入参。
+   *    ⚠️ 别名（`as: 'heart-solid'`）只存在于 **CSS 类名**那一侧，不是 WXML 的入参。
    */
   /**
    * ⭐⭐ 新增界面**不许再手写图标**。

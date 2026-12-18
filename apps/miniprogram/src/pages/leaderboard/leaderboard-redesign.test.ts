@@ -63,11 +63,17 @@ describe('排行榜首页（2026-12-18 改版）', () => {
     expect(CARD_NO_COMMENT).not.toContain('pb-[46rpx]')
   })
 
-  it('点赞按钮容器 32×32px（64rpx）/ 心形图标 16×16px（32rpx）；分值区块与底部点赞行间距 gap-base（12px）', () => {
+  it('点赞按钮容器 32×32px（64rpx）/ 心形图标 16×16px（32rpx）；分值区块与底部点赞行间距 gap-md（16px）', () => {
     expect(CARD_NO_COMMENT).toContain('w-[64rpx] h-[64rpx]')
     expect(CARD_NO_COMMENT).toContain('text-[32rpx]')
-    expect(CARD_NO_COMMENT).toContain('flex flex-col gap-base')
+    expect(CARD_NO_COMMENT).toContain('flex flex-col gap-md')
+    expect(CARD_NO_COMMENT).not.toContain('flex flex-col gap-base')
     expect(CARD_NO_COMMENT).not.toContain('flex flex-col gap-[16rpx]')
+  })
+
+  it('点赞后桃心换成实心 icon：未赞 heart-outline → 已赞 heart-fill', () => {
+    expect(CARD_NO_COMMENT).toContain("liked ? 'local:heart-fill' : 'local:heart-outline'")
+    expect(CARD_NO_COMMENT).toContain("liked ? 'text-error' : 'text-page-on'")
   })
 
   it('点听走公开的参与录音接口（不是只放行本人的 submission 音频）', () => {

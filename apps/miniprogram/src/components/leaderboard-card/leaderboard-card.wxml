@@ -20,8 +20,8 @@
               tappable="{{false}}" longpressable="{{false}}" />
   </view>
 
-  <!-- 分值区块 ↔ 底部名次 / 点赞行：12px = gap-base（24rpx） -->
-  <view class="mt-auto flex flex-col gap-base">
+  <!-- 分值区块 ↔ 底部名次 / 点赞行：16px = gap-md（32rpx） -->
+  <view class="mt-auto flex flex-col gap-md">
     <view class="flex items-center justify-between">
       <view class="flex items-start tabular-nums font-jupin">
         <text class="text-[92rpx] leading-[92rpx]">{{scoreInt}}</text>
@@ -42,7 +42,8 @@
         <text class="text-[24rpx] leading-[32rpx] tabular-nums {{liked ? 'text-error' : 'text-page-on/50'}}">{{likeCount}}</text>
         <!-- 点赞按钮：容器 32×32px（64rpx），中间心形图标 16×16px（32rpx） -->
         <view class="w-[64rpx] h-[64rpx] rounded-full flex items-center justify-center {{liked ? 'bg-error/10' : ''}}">
-          <ui-icon class="text-[32rpx] {{liked ? 'text-error' : 'text-page-on'}}" name="local:heart-outline" />
+          <ui-icon class="text-[32rpx] {{liked ? 'text-error' : 'text-page-on'}}"
+                    name="{{liked ? 'local:heart-fill' : 'local:heart-outline'}}" />
         </view>
       </view>
     </view>
