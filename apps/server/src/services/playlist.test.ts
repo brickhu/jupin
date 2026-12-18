@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { nextIntervalDays } from './article-views'
-import { decodeCursor, encodeCursor, fitScore, orderPlaylist, REREAD_EVERY } from './playlist'
+import { decodeCursor, encodeCursor, fitScore, orderPlaylist, REREAD_EVERY, wasOvertaken } from './playlist'
 import { levelFromSamples } from './user-level'
 
 const createdAt = () => new Date('2026-11-01T00:00:00Z')
@@ -10,10 +10,11 @@ const mk = (
   id: string,
   tags: string[],
   opts: {
-    unseen?: number
+    participated?: number
     participants?: number
     difficulty?: 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2'
-    lastTouchedAt?: number
+    lastParticipatedAt?: number
+    overtaken?: number
     due?: number
   } = {},
 ) => ({
@@ -27,8 +28,9 @@ const mk = (
   lang: 'en' as const,
   audios: null,
   participants: opts.participants ?? 0,
-  unseen: opts.unseen ?? 1,
-  lastTouchedAt: opts.lastTouchedAt ?? 0,
+  participated: opts.participated ?? 0,
+  lastParticipatedAt: opts.lastParticipatedAt ?? 0,
+  overtaken: opts.overtaken ?? 0,
   due: opts.due ?? 0,
 })
 
@@ -108,30 +110,30 @@ describe('orderPlaylist —— 排序与确定性', () => {
   })
 })
 
-describe('推荐排序 —— 没刷到过的一律先上，按参与人数排；老句每 N 条穿插 1 条', () => {
+describe('推荐排序 —— 没参与过的一律先上，按参与人数排；参与过的每 N 条穿插 1 条', () => {
   const profile = { levelRank: 2, completionByRank: [] }
 
-  it('没刷到过的句子一律先于刷到过的（哪怕它参与人数更少）', () => {
+  it('没参与过的句子一律先于参与过的（哪怕它参与人数更少）', () => {
     const fresh = mk('fresh', ['X'], { participants: 1 })
-    const seen = mk('seen', ['X'], { participants: 999, unseen: 0, lastTouchedAt: 1 })
-    const out = orderPlaylist([seen, fresh], 7, 'seed').map((c) => c.articleId)
-    expect(out).toEqual(['fresh', 'seen'])
+    const joined = mk('joined', ['X'], { participants: 999, participated: 1, lastParticipatedAt: 1 })
+    const out = orderPlaylist([joined, fresh], 7, 'seed').map((c) => c.articleId)
+    expect(out).toEqual(['fresh', 'joined'])
   })
 
-  it('都没刷到过：参与人数越多越先（英语水平不能反超参与人数）', () => {
+  it('都没参与过：参与人数越多越先（英语水平不能反超参与人数）', () => {
     const hotFar = mk('hot', ['X'], { participants: 100, difficulty: 'C2' })
     const coldAtLevel = mk('cold', ['X'], { participants: 1, difficulty: 'B1' })
     const out = orderPlaylist([coldAtLevel, hotFar], 7, 'seed').map((c) => c.articleId)
     expect(out).toEqual(['hot', 'cold'])
   })
 
-  it(`每 ${REREAD_EVERY} 条没刷到过的句子后穿插 1 条老句；新句用完再接剩余老句`, () => {
+  it(`每 ${REREAD_EVERY} 条没参与过的句子后穿插 1 条参与过的；没参与过的用完再接剩余参与过的`, () => {
     const fresh = Array.from({ length: 12 }, (_, i) => mk('n' + i, ['X'], { participants: 100 - i }))
     const old = [
-      mk('o1', ['X'], { unseen: 0, lastTouchedAt: 1, participants: 5 }),
-      mk('o2', ['X'], { unseen: 0, lastTouchedAt: 2, participants: 5 }),
-      mk('o3', ['X'], { unseen: 0, lastTouchedAt: 3, participants: 5 }),
-      mk('o4', ['X'], { unseen: 0, lastTouchedAt: 4, participants: 5 }),
+      mk('o1', ['X'], { participated: 1, lastParticipatedAt: 1, participants: 5 }),
+      mk('o2', ['X'], { participated: 1, lastParticipatedAt: 2, participants: 5 }),
+      mk('o3', ['X'], { participated: 1, lastParticipatedAt: 3, participants: 5 }),
+      mk('o4', ['X'], { participated: 1, lastParticipatedAt: 4, participants: 5 }),
     ]
     const out = orderPlaylist([...fresh, ...old], 7, 'seed').map((c) => c.articleId)
     expect(out.slice(0, 5)).toEqual(['n0', 'n1', 'n2', 'n3', 'n4'])
@@ -141,16 +143,33 @@ describe('推荐排序 —— 没刷到过的一律先上，按参与人数排�
     expect(out.slice(12)).toEqual(['n10', 'n11', 'o3', 'o4'])
   })
 
-  it('老句重读：距上次参与越久越优先（参与人数再多也不能插队）', () => {
-    const longAgo = mk('longAgo', ['X'], { unseen: 0, participants: 1, lastTouchedAt: 100 })
-    const recent = mk('recent', ['X'], { unseen: 0, participants: 999, lastTouchedAt: 900 })
+  it('参与过的：排名被超越的最优先（哪怕它刚参与过、人数也少）', () => {
+    const overtaken = mk('overtaken', ['X'], {
+      participated: 1,
+      overtaken: 1,
+      participants: 1,
+      lastParticipatedAt: 900,
+    })
+    const normal = mk('normal', ['X'], {
+      participated: 1,
+      overtaken: 0,
+      participants: 999,
+      lastParticipatedAt: 100,
+    })
+    const out = orderPlaylist([normal, overtaken], 7, 'seed').map((c) => c.articleId)
+    expect(out).toEqual(['overtaken', 'normal'])
+  })
+
+  it('老句强化：没有被超越时，距上次参与越久越优先（参与人数再多也不能插队）', () => {
+    const longAgo = mk('longAgo', ['X'], { participated: 1, participants: 1, lastParticipatedAt: 100 })
+    const recent = mk('recent', ['X'], { participated: 1, participants: 999, lastParticipatedAt: 900 })
     const out = orderPlaylist([recent, longAgo], 7, 'seed').map((c) => c.articleId)
     expect(out).toEqual(['longAgo', 'recent'])
   })
 
-  it('老句重读：同样久没参与，参与人数多的先', () => {
-    const few = mk('few', ['X'], { unseen: 0, participants: 1, lastTouchedAt: 500 })
-    const many = mk('many', ['X'], { unseen: 0, participants: 50, lastTouchedAt: 500 })
+  it('老句强化：同样久没参与，参与人数多的先', () => {
+    const few = mk('few', ['X'], { participated: 1, participants: 1, lastParticipatedAt: 500 })
+    const many = mk('many', ['X'], { participated: 1, participants: 50, lastParticipatedAt: 500 })
     const out = orderPlaylist([few, many], 7, 'seed').map((c) => c.articleId)
     expect(out).toEqual(['many', 'few'])
   })
@@ -166,6 +185,21 @@ describe('推荐排序 —— 没刷到过的一律先上，按参与人数排�
     const low = fitScore(c, { levelRank: 2, completionByRank: [null, null, 0.2, null, null, null] })
     const high = fitScore(c, { levelRank: 2, completionByRank: [null, null, 0.9, null, null, null] })
     expect(high).toBeGreaterThan(low)
+  })
+})
+
+describe('wasOvertaken —— 参与过但排名被超越', () => {
+  it('当前名次比确认时的 last_rank 差 ⇒ true；持平 / 上升 ⇒ false', () => {
+    expect(wasOvertaken(3, 5)).toBe(true)
+    expect(wasOvertaken(3, 3)).toBe(false)
+    expect(wasOvertaken(3, 2)).toBe(false)
+  })
+  it('没有 last_rank 的旧行：榜上有人在前（名次 > 1）就算被超越；第 1 名不算', () => {
+    expect(wasOvertaken(null, 2)).toBe(true)
+    expect(wasOvertaken(undefined, 1)).toBe(false)
+  })
+  it('没有当前名次（没参与过）⇒ false', () => {
+    expect(wasOvertaken(1, null)).toBe(false)
   })
 })
 

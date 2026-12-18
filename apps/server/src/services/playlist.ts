@@ -1,14 +1,15 @@
 /**
  * ⭐⭐⭐ **播放列表** —— 「下一首听什么」的唯一实现。
  *
- * ## 排序（用户 2026-12-17 定）
+ * ## 排序（用户 2026-12-18 定）
  *
  * **两层、严格先后（不是加权求和）**：
- *   1. **没刷到过**（本轮 cutoff 前没有 article_views 行）的句子**一律先上**，按**累计参与人数**
- *      （去重 participations 行数，不混播放量）从高到低；人数相同的才看个人适配度
+ *   1. **我没参与过**（没有已确认的 participation）的句子**一律先上**，按**累计参与人数**
+ *      （已确认、去重 participations 行数，不混播放量）从高到低；人数相同的才看个人适配度
  *      （英语水平 / 历史完播率 / 新鲜度 / 到期）与 seed 噪声。
- *   2. **老句重读**：已刷到过的句子每 `REREAD_EVERY` 条新句**穿插 1 条**；按
- *      「距上次参与最久 → 参与人数多 → 个人适配度」排序。
+ *   2. **我参与过的句子**：每 `REREAD_EVERY` 条没参与过的句子**穿插 1 条**强化；第一优先是
+ *      **排名被超越**的（当前名次比 `last_rank` 差；没有名次快照的旧行按「榜上有人在前」），
+ *      然后按「距上次参与最久 → 参与人数多 → 个人适配度」。
  *
  * ⚠️ 英语水平 / 历史完播率只在**同一优先级、同一参与人数**里分先后（`fitScore`），
  *    不是主排序；个人画像在 `loadPlaylistProfile`。
@@ -18,10 +19,9 @@
  *   · 热门池：按**累计参与人数**倒序（不掺播放量）
  *   · 复习池：`article_views.due_at <= now` 的到期句
  *
- * ## 快照（为什么不串页）
- * `cutoff` 存在 `cursor` 里：`published_at <= cutoff`；**firstSeenAt <= cutoff 才算"刷到过"**；
- * 参与人数与完播统计也只算到 cutoff。本轮开始后才发生的浏览/播放不会把句子从「没刷到过」
- * 翻成「刷到过」⇒ 同一轮的 offset 不漂。排序里的随机项用 `hash(uid, articleId, seed)`。
+ * ## 快照
+ * `cutoff` 存在 `cursor` 里：`published_at <= cutoff`；参与人数与完播统计也只算到 cutoff。
+ * 排序里的随机项用 `hash(uid, articleId, seed)`。⚠️「我参没参与」「当前名次」是实时读的。
  *
  * ## 分类
  *
@@ -58,7 +58,7 @@ const RECALL_LIMIT = 100
 export const PLAYLIST_BATCH = 10
 /**
  * ⭐ **并列细排**（`fitScore`）的权重 —— 只在「同一优先级、同一参与人数」时用来分先后。
- * ⚠️ 它不是主排序：主排序见 `orderPlaylist` 的两层（没刷到过 → 参与人数）。
+ * ⚠️ 它不是主排序：主排序见 `orderPlaylist` 的两层（没参与过 → 参与人数）。
  */
 export const W = {
   level: 0.5,
@@ -66,7 +66,7 @@ export const W = {
   fresh: 0.1,
   due: 0.1,
 } as const
-/** 每这么多条「没刷到过」的新句后，穿插 1 条已刷到过的老句重读 */
+/** 每这么多条「没参与过」的句子后，穿插 1 条参与过的老句强化 */
 export const REREAD_EVERY = 5
 /** 新鲜度衰减半衰期（天） */
 const FRESH_HALF_LIFE_DAYS = 14
@@ -107,15 +107,14 @@ interface Candidate {
   theme: ArticleTheme | null
   lang: LangTag
   audios: ArticleAudioRecord[] | null
-  /** 累计参与人数（去重；participations 一人一句一行） */
+  /** 累计参与人数（只算已确认；participations 一人一句一行） */
   participants: number
-  /** 1 = 本轮开始前（cutoff）没刷到过；0 = 刷到过 */
-  unseen: number
-  /**
-   * 「最近参与 / 刷到」的时刻（ms）：有参与用 participations.lastAt，没参与过用
-   * articleViews.lastSeenAt —— 老句重读时**越小（越久没碰）越优先**。
-   */
-  lastTouchedAt: number
+  /** 1 = 我参与过（有已确认的 participation 行）；0 = 没参与过 */
+  participated: number
+  /** 我最近一次参与的时刻（ms）；没参与过 = 0。参与过的句子**越小（越久没碰）越优先** */
+  lastParticipatedAt: number
+  /** 1 = 我参与过、但排名被超越（当前名次比确认时差 / 没有快照时榜上有人在前） */
+  overtaken: number
   /** 到期复习程度 0..1 */
   due: number
 }
@@ -162,7 +161,7 @@ function freshScore(publishedAt: Date | null, createdAt: Date, now: number): num
 
 /**
  * 个人适配度（**并列细排**，不是主排序）—— 导出给单测。
- * ⚠️ 只在「同样没刷到过、参与人数也相同」或「同等老」的候选之间比大小。
+ * ⚠️ 只在「同样没参与过、参与人数也相同」或「同等老」的候选之间比大小。
  */
 export function fitScore(
   c: Candidate,
@@ -248,7 +247,7 @@ export async function recallCandidates(q: {
     .from(articles)
     .leftJoin(
       participations,
-      and(eq(participations.articleId, articles.id), lte(participations.firstAt, cutoffDate)),
+      and(eq(participations.articleId, articles.id), lte(participations.firstAt, cutoffDate), confirmedParticipation),
     )
     .where(base)
     .groupBy(articles.id)
@@ -266,24 +265,28 @@ export async function recallCandidates(q: {
           .limit(RECALL_LIMIT)
       : []
 
-  /** 这个用户的全部浏览记录（判「本轮开始前刷到过没」与「到期」） */
+  /** 这个用户每条句子的复习到期状态（「刷到过」不再参与排序） */
   const views =
     q.userId > 0
       ? await db
-          .select({ articleId: articleViews.articleId, firstSeenAt: articleViews.firstSeenAt, lastSeenAt: articleViews.lastSeenAt, dueAt: articleViews.dueAt, intervalDays: articleViews.intervalDays })
+          .select({ articleId: articleViews.articleId, dueAt: articleViews.dueAt, intervalDays: articleViews.intervalDays })
           .from(articleViews)
           .where(eq(articleViews.userId, q.userId))
       : []
   const viewById = new Map(views.map((v) => [v.articleId, v]))
-  /** 我在每句上的最近一次参与时刻（participations.lastAt = 最近一次已出分挑战） */
+  /** 我已确认的参与：判「参没参与过」+ 上次参与时间 + 确认时名次快照 */
   const myParticipations =
     q.userId > 0
       ? await db
-          .select({ articleId: participations.articleId, lastAt: participations.lastAt })
+          .select({
+            articleId: participations.articleId,
+            lastAt: participations.lastAt,
+            lastRank: participations.lastRank,
+          })
           .from(participations)
-          .where(eq(participations.userId, q.userId))
+          .where(and(eq(participations.userId, q.userId), confirmedParticipation))
       : []
-  const lastParticipatedAt = new Map(myParticipations.map((p) => [p.articleId, new Date(p.lastAt).getTime()]))
+  const mineById = new Map(myParticipations.map((p) => [p.articleId, p]))
   const now = Date.now()
 
   const merged = new Map<string, Candidate>()
@@ -293,10 +296,7 @@ export async function recallCandidates(q: {
     const tags = normalizeTags(row.tags)
     if (q.tag && !filterByTags([row], [q.tag]).length) return
     const v = viewById.get(row.id)
-    /** 「刷到过」= 本轮 cutoff 之前就有 article_views 行（播放事件也会建行）；之后的不算 */
-    const seenBefore = !!v?.firstSeenAt && new Date(v.firstSeenAt).getTime() <= q.cutoff
-    const lastSeenAt = v?.lastSeenAt ? new Date(v.lastSeenAt).getTime() : 0
-    const lastAt = lastParticipatedAt.get(row.id) ?? 0
+    const mine = mineById.get(row.id)
     /** 到期程度：越过期越接近 1 */
     let due = 0
     if (v?.dueAt) {
@@ -315,9 +315,9 @@ export async function recallCandidates(q: {
       lang: normalizeLang(row.lang) ?? DEFAULT_LANG,
       audios: row.audios,
       participants: 0,
-      unseen: seenBefore ? 0 : 1,
-      /** 有参与过就按「最近一次参与」；只刷到没参与过 ⇒ 退回用最近一次刷到 */
-      lastTouchedAt: lastAt || lastSeenAt,
+      participated: mine ? 1 : 0,
+      lastParticipatedAt: mine ? new Date(mine.lastAt).getTime() : 0,
+      overtaken: 0,
       due,
     })
   }
@@ -330,7 +330,7 @@ export async function recallCandidates(q: {
   }
 
   /**
-   * 参与人数在合并完之后统一填 —— ⚠️ 不能跟着「先到的那一路」走：
+   * 累计参与人数在合并完之后统一填（只算已确认）—— ⚠️ 不能跟着「先到的那一路」走：
    * 之前 freshRows 先 add，hot 只存在于 hotRows 行里，已存在就 return ⇒ 热度被静默丢了。
    * 这里对**所有**候选按 id 查一次（同样只算 firstAt <= cutoff 的参与）。
    */
@@ -346,16 +346,62 @@ export async function recallCandidates(q: {
       if (c) c.participants = Number(r.n) || 0
     }
   }
+
+  /**
+   * ⭐ 我参与过的候选的**当前名次** —— 用来判「排名被超越」。
+   * 与榜单同一个三键全序（分数 desc → 达到时刻 asc → userId asc），一次窗口查询算完（不要 N+1）。
+   */
+  const joinedIds = myParticipations.map((p) => p.articleId).filter((id) => merged.has(id))
+  if (joinedIds.length > 0) {
+    const result = await db.execute(sql`
+      SELECT article_id, cur_rank
+      FROM (
+        SELECT article_id, user_id,
+          ROW_NUMBER() OVER (
+            PARTITION BY article_id
+            ORDER BY best_score DESC, reached_at ASC, user_id ASC
+          ) AS cur_rank
+        FROM participations
+        WHERE best_submission_id IS NOT NULL
+          AND article_id IN (${sql.join(joinedIds.map((id) => sql`${id}`), sql`, `)})
+      ) t
+      WHERE user_id = ${q.userId}
+    `)
+    /** mysql2 的 db.execute 返回 `[rows, fields]`（drizzle 的 TS 类型没对上这个形状） */
+    const rankRows = result[0] as unknown as Array<{ article_id: string; cur_rank: number }>
+    const rankById = new Map(rankRows.map((r) => [r.article_id, Number(r.cur_rank)]))
+    for (const p of myParticipations) {
+      const c = merged.get(p.articleId)
+      if (c) c.overtaken = wasOvertaken(p.lastRank, rankById.get(p.articleId)) ? 1 : 0
+    }
+  }
   return Array.from(merged.values())
+}
+
+/**
+ * 「排名被超越」判据：
+ *   · 有确认时快照（`participations.last_rank`）⇒ 当前名次 > 当时名次就是被超越了；
+ *   · 旧数据没有快照（null）⇒ 退而看「榜上有没有人在我前面」（当前名次 > 1）。
+ * 没参与过（currentRank 为空）一律 false。
+ */
+export function wasOvertaken(
+  lastRank: number | null | undefined,
+  currentRank: number | null | undefined,
+): boolean {
+  const cur = Number(currentRank)
+  if (!Number.isFinite(cur) || cur <= 0) return false
+  const last = Number(lastRank)
+  if (lastRank === null || lastRank === undefined || !Number.isFinite(last) || last <= 0) return cur > 1
+  return cur > last
 }
 
 /**
  * 生成**整条**队列（确定性），然后由调用方按 offset 切片。
  *
- * ⚠️ 两层排序（用户 2026-12-17 定，**不是加权求和**）：
- *   ① 没刷到过的句子一律先上：参与人数从高到低 → 个人适配度 → seed 噪声；
- *   ② 每 `REREAD_EVERY` 条新句穿插 1 条老句重读：距上次参与最久 → 参与人数多 → 适配度 → seed 噪声。
- *   新句用完后就按老句的次序接上去。
+ * ⚠️ 两层排序（用户 2026-12-18 定，**不是加权求和**）：
+ *   ① 我没参与过的句子一律先上：参与人数从高到低 → 个人适配度 → seed 噪声；
+ *   ② 每 `REREAD_EVERY` 条没参与过的句子穿插 1 条我参与过的：排名被超越 → 距上次参与最久 →
+ *      参与人数多 → 适配度 → seed 噪声。没参与过的用完后就按这个次序接上参与过的。
  */
 export function orderPlaylist(
   cands: Candidate[],
@@ -374,20 +420,26 @@ export function orderPlaylist(
   const byFitThenTie = (a: Candidate, b: Candidate): number =>
     fit.get(b.articleId)! - fit.get(a.articleId)! || tie.get(b.articleId)! - tie.get(a.articleId)!
 
-  const unseen = cands
-    .filter((c) => c.unseen === 1)
+  const notJoined = cands
+    .filter((c) => c.participated === 0)
     .sort((a, b) => b.participants - a.participants || byFitThenTie(a, b))
-  const reread = cands
-    .filter((c) => c.unseen === 0)
-    .sort((a, b) => a.lastTouchedAt - b.lastTouchedAt || b.participants - a.participants || byFitThenTie(a, b))
+  const joined = cands
+    .filter((c) => c.participated === 1)
+    .sort(
+      (a, b) =>
+        b.overtaken - a.overtaken ||
+        a.lastParticipatedAt - b.lastParticipatedAt ||
+        b.participants - a.participants ||
+        byFitThenTie(a, b),
+    )
 
   const out: Candidate[] = []
   let r = 0
-  for (let i = 0; i < unseen.length; i++) {
-    out.push(unseen[i]!)
-    if ((i + 1) % REREAD_EVERY === 0 && r < reread.length) out.push(reread[r++]!)
+  for (let i = 0; i < notJoined.length; i++) {
+    out.push(notJoined[i]!)
+    if ((i + 1) % REREAD_EVERY === 0 && r < joined.length) out.push(joined[r++]!)
   }
-  while (r < reread.length) out.push(reread[r++]!)
+  while (r < joined.length) out.push(joined[r++]!)
   return out
 }
 
