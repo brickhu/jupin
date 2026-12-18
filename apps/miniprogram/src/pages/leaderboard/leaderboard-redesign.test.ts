@@ -53,6 +53,10 @@ describe('排行榜首页（2026-12-18 改版）', () => {
     expect(BAR).toContain('compact')
   })
 
+  it('维度分值区域整体右侧留内边距 pr-xs（8rpx）', () => {
+    expect(CARD_NO_COMMENT).toContain('gap-[10rpx] pr-xs')
+  })
+
   it('灰色卡片内边距：上下统一 py-md（32rpx），不再用旧的 pt-[40rpx] / pb-[46rpx]', () => {
     expect(CARD_NO_COMMENT).toContain('px-[38rpx] py-md')
     expect(CARD_NO_COMMENT).not.toContain('pt-[40rpx]')

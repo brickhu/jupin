@@ -27,7 +27,7 @@
         <text class="text-[92rpx] leading-[92rpx]">{{scoreInt}}</text>
         <text wx:if="{{scoreDec}}" class="text-[32rpx] leading-[36rpx]">{{scoreDec}}</text>
       </view>
-      <view wx:if="{{dims.length}}" class="w-[300rpx] flex-none flex flex-col gap-[10rpx]">
+      <view wx:if="{{dims.length}}" class="w-[300rpx] flex-none flex flex-col gap-[10rpx] pr-xs">
         <score-bar wx:for="{{dims}}" wx:key="key" label="{{item.label}}" value="{{item.value}}"
                    pct="{{item.pct}}" tone="{{item.tone}}" compact="{{true}}" />
       </view>
