@@ -123,6 +123,11 @@ export function f3SlotAnchor(index) {
   return { x: F3_ANCHOR_STEP_X * i, z: F3_ANCHOR_STEP_Z * i || 0 }
 }
 
+/** 通用机位（side=±2.3 / lift .55 / front 3.4）到图标的距离 */
+export const F3_SIDE_HOME_DIST = Math.hypot(F3_HOME_SIDE_X, F3_HOME_CAMERA_LIFT, F3_HOME_FRONT_Z)
+/** infinity 的正面机位（side=0）到图标的距离 —— 比通用机位近 ~17%，fit 要按比值缩 */
+export const F3_FRONT_HOME_DIST = Math.hypot(F3_HOME_CAMERA_LIFT, F3_HOME_FRONT_Z)
+
 /** 旧默认中心：x/z 取 F3_ICON_CENTERS，y 统一用 F3_ICON_Y（共享舞台的 root 中心会被 fit 到 ≈0.753） */
 const DEFAULT_CENTERS = F3_ICON_CENTERS.map((p) => [p[0], F3_ICON_Y, p[2]])
 
@@ -313,7 +318,13 @@ export function createSharedThreeStage(canvas, gl, width, height, dpr) {
     const entry = acquireEntry(kind)
     const model = entry.model
     const longest = Math.max(model.bounds.width, model.bounds.height, 1)
-    const scale = metrics.targetSize / longest
+    /**
+     * ⚠️ `metrics.targetSize` 是按**通用机位**（side=±2.3，距离 ≈4.14）算的 65% 画框宽；
+     *    `infinity` 的 home 是正面机位（side=0，距离 ≈3.44）→ 同一个目标尺寸会显得大 ~20%。
+     *    按距离比缩一下：屏幕上的宽度才和饼干一样是 65% 画框宽（用户 2026-12-18：「位置不对，参考饼干的位置」）。
+     */
+    const fit = kind === 'infinity' ? F3_FRONT_HOME_DIST / F3_SIDE_HOME_DIST : 1
+    const scale = (metrics.targetSize * fit) / longest
     const rootY = F3_GROUND_Y + (model.bounds.height / 2) * scale
     const pos = f3SlotAnchor(anchor)
     model.root.position.set(pos.x, rootY, pos.z)

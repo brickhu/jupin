@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { PerspectiveCamera, Vector3 } from './three-bundle'
 import {
@@ -5,6 +6,8 @@ import {
   F3_ANCHOR_STEP_Z,
   F3_FIT_WIDTH_RATIO,
   F3_GROUND_Y,
+  F3_FRONT_HOME_DIST,
+  F3_SIDE_HOME_DIST,
   f3EaseInOut,
   f3EnterPose,
   f3ExitPose,
@@ -377,5 +380,18 @@ describe('flashies-three 单 canvas 分层渲染 f3RenderLayers', () => {
       expect(calls).toEqual([])
       expect(renderer.autoClear).toBe(true)
     }
+  })
+})
+
+describe('infinity 正面机位的 fit 补偿（与饼干同屏宽）', () => {
+  it('side=0 离相机近 → fit 系数 = 正面距离 / 通用距离（≈0.83），屏幕宽度仍是 65% 画框', () => {
+    expect(F3_FRONT_HOME_DIST).toBeLessThan(F3_SIDE_HOME_DIST)
+    expect(F3_FRONT_HOME_DIST / F3_SIDE_HOME_DIST).toBeCloseTo(
+      Math.hypot(0.55, 3.4) / Math.hypot(2.3, 0.55, 3.4),
+      6,
+    )
+    const src = readFileSync(new URL('./shared-stage.ts', import.meta.url), 'utf-8')
+    expect(src).toContain("const fit = kind === 'infinity' ? F3_FRONT_HOME_DIST / F3_SIDE_HOME_DIST : 1")
+    expect(src).toContain('const scale = (metrics.targetSize * fit) / longest')
   })
 })
