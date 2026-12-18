@@ -1,6 +1,6 @@
 // @ts-nocheck -- vendored three.js is JS-only; 这个模型与其它程序化模型同一约定（见 models.ts）
 /**
- * ⭐ 无限能量激活 flash 的 3D 图标：**菱形截面的玻璃 ∞ + 里面流动的红蓝渐变**。
+ * ⭐ 无限能量激活 flash 的 3D 图标：**菱形截面的玻璃 ∞ 管，里面红蓝液体循环流动，整体自转**。
  *
  * 形状按用户 2026-12-18 的参考图**按像素拟合**（纯程序化几何，不加载 GLB）：
  *   · 参考图里外包围盒 489 × 254 px（宽:高 = 1.93），带宽 84 px，左右两个洞各 109 × 87 px、洞心 x = ±106 px。
@@ -8,17 +8,21 @@
  *     扫半宽 0.2051 的带 → 与参考 mask 的 IoU 0.984（B0/B1/B2 见下）。
  *   · 交叉点就是原点（t = π/2、3π/2）；两段在 z 上错开 `Z_SEP`：
  *     左上→右下（t≈3π/2）那段在前、左下→右上那段在后，与参考图的叠压一致。
- *   · 截面是**菱形**：四个尖面 (side=±W, z=0) 与 (side=0, z=±D)。整条带是一个**单层非索引网格**
- *     → 每个三角面平法线：正面看到的两个切面各有自己的明暗，中间一条棱线，
- *     而不是「圆管 + 外面套一层玻璃壳」。
- *   · 玻璃感全在着色器里：红/紫/蓝/青渐变沿 uv.x 用 uTime 流动；菱形切面吃定向光 + 高光。
- *     **没有独立的玻璃壳 / 没有一圈亮边描线**（用户 2026-12-18：「为什么非要周围放一个边线」）。
+ *   · 截面是**菱形**（四个尖面 side=±W / z=±D），几何按「4 条切面 strip」建：面内沿 t 共享顶点 →
+ *     平滑，棱线处各面独立 → 硬棱；uv.y 绕截面走满一圈（(f+r)/4）。
+ *   · **两层**（用户 2026-12-18：「柱状是玻璃质感，红色蓝色液体在这个容器中循环流动」）：
+ *       inner = 液体（0.8 倍截面，不透明；红/紫/蓝/青沿 uv.x 用 uTime 循环流动，截面方向带晃动）
+ *       outer = 玻璃外壳（透明 · 菲涅耳掠射泛白 · 高光 · 双面 · depthWrite=false，renderOrder 2 → 画在液体后）
+ *     ⚠️ 玻璃的 alpha 从 0.035 起步：正视几乎透明（看到里面的液体），只有掠射边缘才亮一点 ——
+ *     不是一圈实线描边（上一版被用户指「为什么非要周围放一个边线」）。
+ *   · **自转**：update 里 `art.rotation.y = t * INFINITY_SPIN_SPEED`（Y 轴匀速，和奖杯一个做法：
+ *     转的是 art 组，不是 root；root 的 position/scale 归共享舞台）。
  *   · 不依赖 transmission / WebGL2（小程序 canvas 只给 WebGL1 也成立）。
  *
- * 约定（见 models.ts）：root 原点 = 包围盒中心；update(t, exitProgress) 只改 uniform，
- * 不动 root 的 position/scale/rotation；相机 / 灯光 / 环境由共享舞台给。**不自转**。
+ * 约定（见 models.ts）：root 原点 = 包围盒中心；update(t, exitProgress) 只改 uniform 与 art 旋转，
+ * 不动 root 的 position/scale/rotation；相机 / 灯光 / 环境由共享舞台给。
  */
-import { BufferAttribute, BufferGeometry, Group, Mesh, ShaderMaterial } from './three-bundle'
+import { BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, ShaderMaterial } from './three-bundle'
 import type { FlashiesModel } from './models'
 
 const TAU = Math.PI * 2
@@ -60,7 +64,7 @@ export function infinityCenter(t) {
  * 要「菱形玻璃」，棱必须是尖的，而面内沿 t 必须光滑（不然会是一圈圈的条纹）。
  * 返回的 BufferGeometry 还没有居中（调用方用外层的 bbox 统一平移）。
  */
-export function buildInfinityGeometry() {
+export function buildInfinityGeometry(crossScale = 1) {
   const N = INFINITY_PATH_SEGMENTS
   const pos: number[] = []
   const uv: number[] = []
@@ -98,10 +102,10 @@ export function buildInfinityGeometry() {
       // 这一 strip 的两个棱：a=f·90° → (f+1)·90°（菱形四个尖角）
       for (let r = 0; r < 2; r++) {
         const a = ((f + r) * Math.PI) / 2
-        const ca = Math.cos(a) * HALF_WIDTH
-        const cb = Math.sin(a) * HALF_DEPTH
+        const ca = Math.cos(a) * HALF_WIDTH * crossScale
+        const cb = Math.sin(a) * HALF_DEPTH * crossScale
         pos.push(p[0] + sx * ca + bx * cb, p[1] + sy * ca + by * cb, p[2] + sz * ca + bz * cb)
-        uv.push(i / N, r)
+        uv.push(i / N, (f + r) / CORNERS)
       }
     }
     for (let i = 0; i < N; i++) {
@@ -149,8 +153,11 @@ void main() {
 `
 
 /**
- * 玻璃带（单层）：流动的红蓝渐变 + 菱形切面的明暗 + 高光。
- * ⚠️ 只剩一层表面 —— 不再有外圈玻璃壳 / 描边线（用户 2026-12-18）。玻璃感来自着色器本身的明暗。
+ * ⭐ 玻璃外壳：**透明**的玻璃管壁（不是实心色块）。
+ *   · 正视几乎透明（让里面的液体透出来）；掠射（边缘）才泛白 —— 这是菲涅耳玻璃，不再是「描边线」。
+ *   · 白色高光 + 顺光渐变；alpha = 0.05 起，最大 0.8。
+ *   · 不写深度（depthWrite=false），画在液体之后（renderOrder 2）；
+ *     double side —— 背面也要能看到，才有「管壁两层」的玻璃厚度。
  */
 const GLASS_FRAG = `
 uniform float uTime;
@@ -160,53 +167,99 @@ varying vec3 vN;
 varying vec3 vV;
 
 void main() {
-  float around = vUv.x * 6.2831853;
-  float f = around - uTime * 0.8;
-  vec3 red = vec3(1.0, 0.10, 0.30);
-  vec3 purple = vec3(0.58, 0.17, 0.95);
-  vec3 blue = vec3(0.05, 0.33, 1.0);
-  vec3 cyan = vec3(0.24, 0.84, 1.0);
-  float a = 0.5 + 0.5 * sin(f);
-  float b = 0.5 + 0.5 * sin(f + 2.2);
-  vec3 base = mix(red, purple, a);
-  base = mix(base, blue, b * 0.8);
-  base = mix(base, cyan, max(0.0, sin(f * 2.0 - 0.6)) * 0.16);
-
   vec3 N = normalize(vN);
   vec3 V = normalize(vV);
-  vec3 L1 = normalize(vec3(-0.42, 0.66, 0.62));
-  vec3 L2 = normalize(vec3(0.55, -0.25, 0.72));
-  float ndl = max(dot(N, L1), 0.0) * 0.9 + max(dot(N, L2), 0.0) * 0.35;
-  vec3 H = normalize(L1 + V);
+  float facing = clamp(abs(dot(N, V)), 0.0, 1.0);
+  float fres = pow(1.0 - facing, 3.2);
+  vec3 L = normalize(vec3(-0.42, 0.66, 0.62));
+  vec3 H = normalize(L + V);
   float ndh = max(dot(N, H), 0.0);
-  float spec = pow(ndh, 16.0) * 0.35 + pow(ndh, 56.0) * 0.55;
-  vec3 col = base * (0.42 + 0.78 * ndl);
-  col += vec3(1.0, 0.97, 0.94) * spec;
-  gl_FragColor = vec4(col, uFade);
+  float spec = pow(ndh, 56.0);
+  float sheen = pow(ndh, 10.0) * 0.16;
+  vec3 col = mix(vec3(0.62, 0.78, 1.0), vec3(1.0), fres) + vec3(1.0) * spec;
+  float a = (0.035 + 0.26 * fres + 0.85 * spec + sheen) * uFade;
+  gl_FragColor = vec4(col, clamp(a, 0.0, 0.85));
 }
 `
+
+/**
+ * ⭐ 玻璃管里的**红蓝液体**：沿 u（绕 ∞ 一圈）一直循环流动，截面方向带一点晃动。
+ * 同一套波形里红 → 紫 → 蓝 → 青走成一个环；`uTime` 让它们一直往前跑（没有停顿）。
+ */
+const LIQUID_FRAG = `
+uniform float uTime;
+uniform float uFade;
+varying vec2 vUv;
+varying vec3 vN;
+varying vec3 vV;
+
+void main() {
+  float around = vUv.x * 6.2831853;
+  float f = around - uTime * 0.9;
+  // ⚠️ wobble 的相位里只能出现 around 的整数倍频率（否则 u 的 0↔1 seam 处不连续 → 接缝一条硬线）
+  float v = vUv.y * 2.0;
+  float wobble = 0.55 * sin(v * 6.2831853 + uTime * 0.5 + f);
+  float s = 0.5 + 0.5 * sin(f + wobble);
+  float s2 = 0.5 + 0.5 * sin(f + 2.4 + wobble * 0.6);
+  vec3 red = vec3(1.0, 0.08, 0.22);
+  vec3 pink = vec3(1.0, 0.25, 0.55);
+  vec3 blue = vec3(0.04, 0.24, 1.0);
+  vec3 cyan = vec3(0.18, 0.72, 1.0);
+  vec3 col = mix(red, pink, smoothstep(0.6, 1.0, s));
+  col = mix(col, blue, smoothstep(0.35, 0.95, s2));
+  col = mix(col, cyan, 0.25 * max(0.0, sin(f * 2.0 + 1.0)));
+  // 液体在管内的深浅（截面位置）
+  float shade = 0.72 + 0.35 * abs(cos(v * 6.2831853));
+  gl_FragColor = vec4(col * shade, uFade);
+}
+`
+
+/** 自转速度（rad/s）：整只 ∞ 绕 Y 轴匀速转（与奖杯同一套做法：转 art，不动 root）。 */
+export const INFINITY_SPIN_SPEED = 0.9
 
 export interface Infinity3DModel extends FlashiesModel {}
 
 export function createInfinity3DModel(): Infinity3DModel {
   const root = new Group()
-  const geo = buildInfinityGeometry()
-  geo.computeBoundingBox()
-  const bb = geo.boundingBox
+  /** 自转组：所有几何都在它下面，update 只转它（不用 root，root 的 position/scale 归舞台） */
+  const art = new Group()
+  root.add(art)
+
+  /** 玻璃外壳（外层，稍大） */
+  const outerGeo = buildInfinityGeometry(1)
+  outerGeo.computeBoundingBox()
+  const bb = outerGeo.boundingBox
   const cx = (bb.min.x + bb.max.x) / 2
   const cy = (bb.min.y + bb.max.y) / 2
   const cz = (bb.min.z + bb.max.z) / 2
-  geo.translate(-cx, -cy, -cz)
+  outerGeo.translate(-cx, -cy, -cz)
 
-  const mat = new ShaderMaterial({
+  /** 里面的液体（内层，缩一圈 → 管壁有厚度） */
+  const innerGeo = buildInfinityGeometry(0.8)
+  innerGeo.translate(-cx, -cy, -cz)
+
+  const liquid = new ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uFade: { value: 1 } },
+    vertexShader: VERT,
+    fragmentShader: LIQUID_FRAG,
+    transparent: true,
+    depthWrite: true,
+  })
+  const innerMesh = new Mesh(innerGeo, liquid)
+  innerMesh.renderOrder = 1
+  art.add(innerMesh)
+
+  const glass = new ShaderMaterial({
     uniforms: { uTime: { value: 0 }, uFade: { value: 1 } },
     vertexShader: VERT,
     fragmentShader: GLASS_FRAG,
     transparent: true,
-    depthWrite: true,
+    depthWrite: false,
+    side: DoubleSide,
   })
-  const mesh = new Mesh(geo, mat)
-  root.add(mesh)
+  const outerMesh = new Mesh(outerGeo, glass)
+  outerMesh.renderOrder = 2
+  art.add(outerMesh)
 
   const bounds = {
     width: bb.max.x - bb.min.x,
@@ -217,13 +270,19 @@ export function createInfinity3DModel(): Infinity3DModel {
   const update = (time, exitProgress = 0) => {
     const t = Number.isFinite(time) ? Math.max(0, time) : 0
     const fade = 1 - clamp01(Number.isFinite(exitProgress) ? exitProgress : 0)
-    mat.uniforms.uTime.value = t
-    mat.uniforms.uFade.value = fade
+    liquid.uniforms.uTime.value = t
+    glass.uniforms.uTime.value = t
+    liquid.uniforms.uFade.value = fade
+    glass.uniforms.uFade.value = fade
+    /** ⭐ 形状自己匀速转（Y 轴）—— 与奖杯一样，从拿到场景的那一拍起 */
+    art.rotation.y = t * INFINITY_SPIN_SPEED
   }
 
   const dispose = () => {
-    try { geo.dispose?.() } catch (e) { /* best-effort */ }
-    try { mat.dispose?.() } catch (e) { /* best-effort */ }
+    try { outerGeo.dispose?.() } catch (e) { /* best-effort */ }
+    try { innerGeo.dispose?.() } catch (e) { /* best-effort */ }
+    try { liquid.dispose?.() } catch (e) { /* best-effort */ }
+    try { glass.dispose?.() } catch (e) { /* best-effort */ }
   }
 
   update(0)

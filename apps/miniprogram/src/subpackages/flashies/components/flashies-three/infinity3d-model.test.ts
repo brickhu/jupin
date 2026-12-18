@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   INFINITY_CROSS_SEGMENTS,
   INFINITY_PATH_SEGMENTS,
+  INFINITY_SPIN_SPEED,
   buildInfinityGeometry,
   createInfinity3DModel,
   infinityCenter,
@@ -47,16 +48,39 @@ describe('infinity3d-model —— 玻璃 ∞ + 流动渐变', () => {
     expect(c[1]).toBeCloseTo(a[1], 6)
   })
 
-  it('bounds：宽是长边、高为正；⭐ 只有一层网格（没有外层玻璃壳 / 描边）', () => {
+  it('bounds：宽是长边；两层 —— 内层液体（先画）+ 外层透明玻璃（后画）；⭐ 形状自己绕 Y 轴转', () => {
     const m = createInfinity3DModel()
     expect(m.bounds.width).toBeGreaterThan(m.bounds.height)
     expect(m.bounds.height).toBeGreaterThan(0.5)
     const meshes: any[] = []
     m.root.traverse((o: any) => { if (o.isMesh) meshes.push(o) })
-    // 用户 2026-12-18：「为什么非要周围放一个边线」→ 单层菱形玻璃带，不许再挂第二层壳
-    expect(meshes).toHaveLength(1)
-    expect(m.root.children).toHaveLength(1)
+    // 液体 + 玻璃外壳（用户 2026-12-18：玻璃质感 + 红蓝液体在容器里流动）
+    expect(meshes).toHaveLength(2)
+    expect(meshes.map((o) => o.renderOrder).sort()).toEqual([1, 2])
     for (const o of meshes) expect(o.material.uniforms.uTime).toBeTruthy()
+    // 玻璃那层必须是透明的、不写深度、双面（要看到管壁两层）
+    const glass = meshes.find((o) => o.renderOrder === 2)
+    expect(glass.material.transparent).toBe(true)
+    expect(glass.material.depthWrite).toBe(false)
+    expect(glass.material.side).toBe(2 /* THREE.DoubleSide */)
+    // 内层液体截面比外壳小一圈（管壁有厚度）：看 z 方向的「厚」
+    const sizes = meshes.map((o) => {
+      o.geometry.computeBoundingBox()
+      const b = o.geometry.boundingBox
+      return b.max.z - b.min.z
+    })
+    const ratio = Math.min(...sizes) / Math.max(...sizes)
+    expect(ratio).toBeLessThan(0.9)
+    expect(ratio).toBeGreaterThan(0.75)
+
+    // ⭐ 自转：update(t) 只转 art 组；root 自身不被改（位置/缩放归舞台）
+    const art = m.root.children[0] as any
+    expect(art.rotation.y).toBeCloseTo(0, 6)
+    m.update(1.25, 0)
+    expect(art.rotation.y).toBeCloseTo(1.25 * INFINITY_SPIN_SPEED, 6)
+    m.update(2.5, 0)
+    expect(art.rotation.y).toBeCloseTo(2.5 * INFINITY_SPIN_SPEED, 6)
+    expect(m.root.rotation.y).toBe(0)
   })
 
   it('update：uTime 跟着 t 走；退出进度把 uFade 降到 0、回来又能回到 1', () => {
