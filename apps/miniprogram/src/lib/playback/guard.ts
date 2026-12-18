@@ -20,7 +20,6 @@
  */
 import { isAudioPlaying, playbackTime, setExternalPauseHandler } from '../audio/play'
 import { pause, playerState, resyncFromAudio } from '../player'
-import { radioInterrupt, radioLeaveFeed, radioResumeAfterInterrupt } from '../audio/radio'
 
 let bound = false
 
@@ -33,12 +32,7 @@ export function bindPlaybackGuard(): void {
   bound = true
 
   try {
-    if (typeof wx.onAppHide === 'function')
-      wx.onAppHide(() => {
-        pause('auto')
-        /** 背景乐电台也停（页面 onHide 一般也会调；幂等，多这一下防漏） */
-        radioLeaveFeed()
-      })
+    if (typeof wx.onAppHide === 'function') wx.onAppHide(() => pause('auto'))
   } catch {
     /* 老基础库没有：不阻断启动 */
   }
@@ -52,19 +46,12 @@ export function bindPlaybackGuard(): void {
   try {
     /**
      * ⚠️ 系统音频打断（来电 / 闹钟 / 别的 App 抢音频 / 锁屏）。
-     *    原声**刻意不注册恢复**：注意力已经不在句子上，突然出声比静音更吓人 ——
-     *    恢复只能由用户点句子空白处。背景乐电台则按自己的开关在打断结束时续上。
+     *    `onAudioInterruptionEnd` **刻意不注册**：注意力已经不在句子上，
+     *    突然出声比静音更吓人 —— 恢复只能由用户点句子空白处。
      */
     const onBegin = (wx as unknown as { onAudioInterruptionBegin?: (cb: () => void) => void })
       .onAudioInterruptionBegin
-    if (typeof onBegin === 'function')
-      onBegin(() => {
-        pause('auto')
-        radioInterrupt()
-      })
-    const onEnd = (wx as unknown as { onAudioInterruptionEnd?: (cb: () => void) => void })
-      .onAudioInterruptionEnd
-    if (typeof onEnd === 'function') onEnd(() => radioResumeAfterInterrupt())
+    if (typeof onBegin === 'function') onBegin(() => pause('auto'))
   } catch {
     /* 同上 */
   }

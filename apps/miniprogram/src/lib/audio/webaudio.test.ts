@@ -16,7 +16,6 @@ interface FakeSource {
   stop: () => void
   started: { when?: number; offset?: number } | null
   stopped: boolean
-  loop?: boolean
 }
 
 function makeFakeCtx() {
@@ -218,59 +217,5 @@ describe('webaudio 播放内核', () => {
     expect(cueSource?.stopped).toBe(true)
     expect(mod.webAudioStatus()).toBe('playing')
     expect(mod.webAudioDiag().cueActive).toBe(0)
-  })
-
-  it('⭐ 背景乐循环通道：loop=true、从 fromMs 起、位置由音频时钟推进；不碰标准音', async () => {
-    await mod.playWebAudioLoop('/assets/radio-loop.mp3', 0)
-    expect(mod.webAudioLoopStatus()).toBe('playing')
-    expect(fake.state.sources.length).toBe(1)
-    expect(fake.state.sources[0]?.loop).toBe(true)
-    expect(fake.state.sources[0]?.started?.offset).toBe(0)
-    fake.state.currentTime = 1.25
-    expect(mod.webAudioLoopElapsedMs()).toBe(1250)
-    expect(mod.webAudioLoopDurationMs()).toBe(3000)
-
-    /** 标准音与循环各走各的：开始标准音不会停掉循环 */
-    await mod.playWebAudio('/tmp/a.mp3', 0)
-    expect(mod.webAudioStatus()).toBe('playing')
-    expect(mod.webAudioLoopStatus()).toBe('playing')
-    expect(mod.webAudioLoopElapsedMs()).toBe(1250)
-  })
-
-  it('⭐ 背景乐 fromMs 取模到循环内；停掉只停循环，标准音照旧', async () => {
-    await mod.playWebAudio('/tmp/a.mp3', 0)
-    await mod.playWebAudioLoop('/assets/radio-loop.mp3', 4000) // 3 秒循环 → 1000
-    const loopSource = fake.state.sources[1]
-    expect(loopSource?.started?.offset).toBe(1)
-    expect(mod.webAudioLoopElapsedMs()).toBe(1000)
-
-    mod.stopWebAudioLoop()
-    expect(loopSource?.stopped).toBe(true)
-    expect(mod.webAudioLoopStatus()).toBe('idle')
-    expect(mod.webAudioLoopElapsedMs()).toBe(0)
-    expect(mod.webAudioStatus()).toBe('playing')
-  })
-
-  it('⭐ 背景乐音量是独立的 gain；没起播先设也作数（起播用它）', async () => {
-    mod.setWebAudioLoopVolume(0.12)
-    await mod.playWebAudioLoop('/assets/radio-loop.mp3', 0)
-    expect(fake.state.gainValue).toBe(0.12)
-    mod.setWebAudioLoopVolume(0.03)
-    expect(fake.state.gainValue).toBe(0.03)
-  })
-
-  it('⭐ 解码途中被 stop：回来不许再起播（代次守卫）', async () => {
-    const pending: { finish?: () => void } = {}
-    fake.ctx.decodeAudioData = ((_data: ArrayBuffer, ok: (b: { duration: number }) => void) => {
-      pending.finish = () => ok({ duration: 3 })
-    }) as typeof fake.ctx.decodeAudioData
-    const p = mod.playWebAudioLoop('/assets/radio-loop.mp3', 0)
-    mod.stopWebAudioLoop()
-    /** 让读文件那条 Promise 链走到 decodeAudioData，再放行解码 */
-    await new Promise((r) => setTimeout(r, 0))
-    pending.finish?.()
-    await p
-    expect(mod.webAudioLoopStatus()).toBe('idle')
-    expect(fake.state.sources.length).toBe(0)
   })
 })
