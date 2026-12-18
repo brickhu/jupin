@@ -63,7 +63,7 @@
       </view>
 
       <!-- 参与 / 重新挑战 → 回首页并锁定这一句 -->
-      <view class="mx-[40rpx] mt-[46rpx] h-[92rpx] rounded-full bg-primary text-primary-on flex items-center justify-center gap-[16rpx]"
+      <view class="self-stretch mx-[40rpx] mt-[46rpx] h-[92rpx] rounded-full bg-primary text-primary-on flex items-center justify-center gap-[16rpx]"
             bindtap="onChallengeTap" hover-class="active__opacity-60">
         <ui-icon class="text-[40rpx]" name="local:mic" />
         <text class="text-[28rpx] leading-[40rpx]">{{ctaText}}</text>
