@@ -3,12 +3,12 @@
   ⚠️ 颜色只从 assessment 变量来：tone → bg-assessment-*（accent / accuracy / fluency），
      不再写内联色值；轨道用同色 16% 透明。
 -->
-<view class="flex items-center gap-[18rpx]">
-  <text class="w-[72rpx] flex-none text-[26rpx] leading-[32rpx] text-page-on/50">{{label}}</text>
-  <view class="relative h-[16rpx] min-w-0 flex-1 overflow-hidden">
+<view class="flex items-center {{compact ? 'gap-[16rpx]' : 'gap-[18rpx]'}}">
+  <text class="{{compact ? 'w-[44rpx] text-[20rpx] leading-[24rpx]' : 'w-[72rpx] text-[26rpx] leading-[32rpx]'}} flex-none text-page-on/50">{{label}}</text>
+  <view class="relative {{compact ? 'h-[12rpx]' : 'h-[16rpx]'}} min-w-0 flex-1 overflow-hidden">
     <view class="absolute inset-0 {{tone === 'accuracy' ? 'bg-assessment-accuracy/16' : tone === 'fluency' ? 'bg-assessment-fluency/16' : 'bg-assessment-accent/16'}}"></view>
     <view class="relative h-full {{tone === 'accuracy' ? 'bg-assessment-accuracy' : tone === 'fluency' ? 'bg-assessment-fluency' : 'bg-assessment-accent'}}"
           style="width:{{width}}%;transition:width 760ms cubic-bezier(0.22,1,0.36,1) {{delay}}ms"></view>
   </view>
-  <text class="w-[86rpx] flex-none text-right text-[26rpx] leading-[32rpx] tabular-nums">{{value}}</text>
+  <text class="{{compact ? 'w-[54rpx] text-[20rpx] leading-[24rpx]' : 'w-[86rpx] text-[26rpx] leading-[32rpx]'}} flex-none text-right tabular-nums">{{value}}</text>
 </view>

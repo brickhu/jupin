@@ -1023,6 +1023,30 @@ export const participations = mysqlTable('participations', {
   index('participations_user_time_idx').on(t.userId, t.lastAt),
 ])
 
+/**
+ * ⭐⭐ **参与点赞**（2026-12-18 用户定）—— 赞的是**参与记录**（`participations` 一人一句一行），
+ *    不是某一次 submission。
+ *
+ * ⚠️ 主键是 `(participation_id, user_id)`：一个人对同一条参与记录最多赞一次（一个开关，
+ *    不是流水）；PUT/DELETE 都幂等，所以端侧可以乐观更新。
+ * ⚠️ 点赞对象是参与记录（派生地址，重建前后不变）。`participationId` 直接指向 `participations.id`
+ *    （外键 ON DELETE CASCADE：重建清掉孤儿参与行时，那些点赞跟着清掉，不留无主数据）。
+ *    `userId` 是**点赞的人**（不是被赞参与记录的主人）——自己也可以给自己点。
+ */
+export const participationLikes = mysqlTable('participation_likes', {
+  participationId: varchar('participation_id', { length: PARTICIPATION_ID_LENGTH })
+    .notNull()
+    .references(() => participations.id, { onDelete: 'cascade' }),
+  /** 点赞的人 */
+  userId: int('user_id').notNull().references(() => users.id),
+  createdAt: datetime('created_at', { mode: 'date', fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+}, (t) => [
+  /** ⭐ 一条参与记录最多被同一个人赞一次（开关） */
+  primaryKey({ columns: [t.participationId, t.userId] }),
+  /** 「我在这一句赞过谁」/ 按人看我点过的赞 */
+  index('participation_likes_user_time_idx').on(t.userId, t.createdAt),
+])
+
 /** 订阅记录 */
 export const subscriptions = mysqlTable('subscriptions', {
   id: int('id').autoincrement().primaryKey(),

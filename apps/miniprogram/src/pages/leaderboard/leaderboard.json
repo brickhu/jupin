@@ -2,6 +2,8 @@
   "navigationStyle": "custom",
   "usingComponents": {
     "nav-bar": "/components/nav-bar/nav-bar",
-    "ui-icon": "/components/ui-icon/ui-icon"
+    "ui-icon": "/components/ui-icon/ui-icon",
+    "leaderboard-card": "/components/leaderboard-card/leaderboard-card",
+    "avatar-stack": "/components/avatar-stack/avatar-stack"
   }
 }

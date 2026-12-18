@@ -1,15 +1,12 @@
 <!--
-  ⭐ 排行榜（独立页，用户 2026-12-05 定）—— 原来它是首页里的一个抽屉，
-     现在改成独立页面：内容与抽屉一致（概要 / 名次列表 / 我的那一句），
-     但可以分享、可以返回、不遮住句子。
-
-  ⚠️ 行不跳"竞技档案页"（那一页已下线）：点一行去**那个人的主页**。
+  ⭐ 排行榜首页（2026-12-18 改版，设计稿 1551:5201）—— 按名次顺序横向滑动的参与卡。
+  ⚠️ 卡片 / 头像堆栈已组件化：leaderboard-card（内含 sentence / score-bar / user-voice）· avatar-stack。
+  ⚠️ 数据全部由页面 leaderboard.ts 映射好；本模板只负责排版与事件。
+  ⚠️ 下面的「我的参与状态」在未参与时是「你还没有参与这一句」+ 参与挑战；
+     已参与时是「你的最佳得分 X，位列第 N」+ 重读一次，再次冲榜（箭头 → 最佳战绩）。
 -->
-<view class="min-h-screen box-border flex flex-col" style="padding-top:{{navTop}}px">
-  <nav-bar id="nav" title="排行榜" />
-
-  <!-- 概要：29人参与，最高分99.9，最低分45.4，中位分60.9 -->
-  <view wx:if="{{summary}}" class="mx-[40rpx] mt-xs py-[24rpx] text-center text-sm text-page-on/50 border-t-[1rpx] border-b-[1rpx] border-solid border-page-on/10">{{summary}}</view>
+<view class="min-h-screen box-border flex flex-col pb-[calc(40rpx_+_env(safe-area-inset-bottom))]" style="padding-top:{{navTop}}px">
+  <nav-bar id="nav" title="听读排行榜" />
 
   <!-- 加载中 -->
   <view wx:if="{{loading}}" class="flex-1 flex flex-col items-center justify-center gap-[24rpx] px-[40rpx]">
@@ -22,25 +19,63 @@
     <view class="py-sm px-lg rounded-full border-2 border-solid border-current text-sm" bindtap="onRetry">重试</view>
   </view>
 
-  <!-- 一句人话都没有 -->
-  <view wx:elif="{{rows.length === 0}}" class="flex-1 flex flex-col items-center justify-center gap-[24rpx] px-[40rpx]">
-    <text class="text-sm text-page-on/50 text-center">还没有人在这句上留下成绩</text>
-  </view>
-
-  <scroll-view wx:else scroll-y class="flex-1 min-h-0 px-[40rpx] box-border">
-    <view wx:for="{{rows}}" wx:key="rank" class="flex items-center gap-[24rpx] h-96" data-u="{{item.userId}}" bindtap="onTapRow">
-      <text class="w-56 flex-none text-base tabular-nums text-page-on/50 {{item.rank === 1 ? 'text-[#17C3A2]' : item.rank === 2 ? 'text-[#7B5CFF]' : item.rank === 3 ? 'text-[#EF8F1F]' : ''}}">{{item.rank}}</text>
-      <image class="w-56 h-56 rounded-full flex-none bg-page-on/10" src="{{item.avatar}}" mode="aspectFill" />
-      <view class="flex-1 min-w-0 flex items-baseline gap-[6rpx]">
-        <text class="text-base truncate {{item.isMe ? 'text-accent' : ''}}">{{item.nickname}}</text>
-        <text wx:if="{{item.isMe}}" class="text-xs text-page-on/50 flex-none">（你）</text>
+  <block wx:else>
+    <view class="flex flex-col items-center">
+      <!-- 顶部：当前名次 / 总参与人数（左右箭头翻一张） -->
+      <view wx:if="{{total > 0}}" class="mt-[8rpx] flex items-center gap-[8rpx] text-[24rpx] leading-[32rpx]">
+        <view class="p-[8rpx]" bindtap="onPrevTap">
+          <ui-icon class="text-[24rpx] {{current <= 0 ? 'opacity-30' : ''}}" name="mdi:chevron-left" />
+        </view>
+        <text class="tabular-nums">{{current + 1}}<text class="text-page-on/50">/{{total}}</text></text>
+        <view class="p-[8rpx]" bindtap="onNextTap">
+          <ui-icon class="text-[24rpx] {{current >= total - 1 ? 'opacity-30' : ''}}" name="mdi:chevron-right" />
+        </view>
       </view>
-      <text class="w-[130rpx] text-right text-xs text-page-on/50 flex-none">{{item.timeText}}</text>
-      <text class="w-96 text-right text-base font-bold tabular-nums flex-none {{item.score >= 90 ? 'text-[#17C3A2]' : item.score >= 80 ? 'text-[#7B5CFF]' : item.score >= 60 ? 'text-accent' : 'text-page-on'}}">{{item.scoreText}}</text>
-      <ui-icon class="w-32 h-32 text-base flex-none opacity-55" name="mdi:chevron-right" />
-    </view>
-  </scroll-view>
 
-  <!-- 我那一句：最佳得分 / 名次 / 还差几分 -->
-  <view wx:if="{{footer}}" class="flex-none py-[24rpx] px-[40rpx] pb-[calc(24rpx_+_env(safe-area-inset-bottom))] text-center text-sm text-page-on/50 border-t-[1rpx] border-t-solid border-page-on/10">{{footer}}</view>
+      <!-- 横向滚动的排行榜参与卡（按名次） -->
+      <view wx:if="{{rows.length}}" class="w-full mt-[46rpx] px-[40rpx] box-border">
+        <swiper class="h-[985rpx]" current="{{current}}" duration="300" bindchange="onSwiperChange">
+          <swiper-item wx:for="{{rows}}" wx:key="participationId">
+            <leaderboard-card rank="{{item.rank}}" userId="{{item.userId}}" nickname="{{item.nickname}}"
+                              avatar="{{item.avatar}}" scoreInt="{{item.scoreInt}}" scoreDec="{{item.scoreDec}}"
+                              dims="{{item.dims}}" parts="{{item.parts}}" variants="{{item.variants}}"
+                              durationMs="{{item.durationMs}}" participationId="{{item.participationId}}"
+                              timeText="{{item.timeText}}" likeCount="{{item.likeCount}}" liked="{{item.liked}}"
+                              bind:like="onLike" bind:user="onUserTap" bind:voiceerror="onVoiceError" />
+          </swiper-item>
+        </swiper>
+      </view>
+
+      <!-- 还没人参与：不摆一张假卡 -->
+      <view wx:else class="w-full mt-[46rpx] px-[40rpx] box-border">
+        <view class="h-[360rpx] rounded-lg bg-surface flex items-center justify-center">
+          <text class="text-sm text-page-on/50">还没有人在这句上留下成绩</text>
+        </view>
+      </view>
+
+      <!-- 我的参与状态：已参与 → 最佳战绩；未参与 → 一句提示（整行不跳页） -->
+      <view class="mt-[46rpx] px-[40rpx] flex items-center justify-center" bindtap="onStatusTap">
+        <view class="flex items-center gap-[18rpx] text-[24rpx] leading-[32rpx] text-page-on/50">
+          <ui-icon wx:if="{{participated}}" class="text-[32rpx] text-page-on" name="local:checked" />
+          <text>{{myText}}</text>
+          <ui-icon wx:if="{{participated}}" class="text-[24rpx] text-page-on/50" name="mdi:chevron-right" />
+        </view>
+      </view>
+
+      <!-- 参与 / 重新挑战 → 回首页并锁定这一句 -->
+      <view class="mx-[40rpx] mt-[46rpx] h-[92rpx] rounded-full bg-primary text-primary-on flex items-center justify-center gap-[16rpx]"
+            bindtap="onChallengeTap" hover-class="active__opacity-60">
+        <ui-icon class="text-[40rpx]" name="local:mic" />
+        <text class="text-[28rpx] leading-[40rpx]">{{ctaText}}</text>
+      </view>
+
+      <!-- 最新参与：头像堆栈 + 文案 → 本句的参与动态 -->
+      <view wx:if="{{total > 0}}" class="mt-[46rpx] flex items-center justify-center gap-[8rpx]"
+            bindtap="onOpenNewest" hover-class="active__opacity-60">
+        <avatar-stack avatars="{{recentAvatars}}" />
+        <text class="text-[24rpx] leading-[32rpx] text-page-on/50">最新参与</text>
+        <ui-icon class="text-[24rpx] text-page-on/50" name="mdi:chevron-right" />
+      </view>
+    </view>
+  </block>
 </view>

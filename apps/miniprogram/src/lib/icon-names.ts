@@ -16,6 +16,7 @@ export const ICON_NAMES = [
   'local:info', // 句子屏 详情
   'local:fire', // 导航栏 连战火焰（来自 .icons.json 的 fire；彩色态用渐变裁同一剪影）
   'local:checked', // 已参与胶囊/战绩 已完成（图标来自 .icons.json）
+  'local:heart-outline', // 排行榜参与卡的点赞按钮（心形；已赞用 text-error 主题色 + 淡底区分，来自 .icons.json）
   'local:share', // 句子屏 分享
   'local:more-h', // 句子屏 浏览态动作排「查看句子详情」（收藏 / 分享之后；图标来自 .icons.json 的 <more-h>）
   'local:arrow-left', // 返回（导航栏 / recorded 与 pb 底部左侧按钮；图标来自 .icons.json）
@@ -58,7 +59,7 @@ export type IconName = (typeof ICON_NAMES)[number]
  * ⭐ 存在的理由：类名**不总是**"冒号后面那一段"—— 写了别名的图标不是。
  *    测试拿它与 `icons.wxss` 里真实定义的类名逐一对账。
  */
-export const ICON_CLASSES = ['user-voice', 'favarite-outline', 'favirite-fill', 'info', 'fire', 'checked', 'share', 'more-h', 'arrow-left', 'leaderboard', 'search', 'stop-fill', 'yes', 'sound', 'ai', 'chevron-expand', 'checked-outline', 'plus', 'dropdown', 'play', 'loading', 'chevron-right', 'chevron-left', 'share-variant', 'home', 'clipboard-text-outline', 'bell-outline', 'check', 'pencil-outline', 'book-open-outline', 'bookmark-outline', 'mic', 'close', 'ms-check', 'lightning-bolt', 'infinity', 'help-circle-outline', 'favorite-line', 'favorite-solid'] as const
+export const ICON_CLASSES = ['user-voice', 'favarite-outline', 'favirite-fill', 'info', 'fire', 'checked', 'heart-outline', 'share', 'more-h', 'arrow-left', 'leaderboard', 'search', 'stop-fill', 'yes', 'sound', 'ai', 'chevron-expand', 'checked-outline', 'plus', 'dropdown', 'play', 'loading', 'chevron-right', 'chevron-left', 'share-variant', 'home', 'clipboard-text-outline', 'bell-outline', 'check', 'pencil-outline', 'book-open-outline', 'bookmark-outline', 'mic', 'close', 'ms-check', 'lightning-bolt', 'infinity', 'help-circle-outline', 'favorite-line', 'favorite-solid'] as const
 
 /** ⭐ 只有**写了别名**的图标才出现在这里；没写的就是冒号后面那一段 */
 const CLASS_SUFFIX: Readonly<Record<string, string>> = {

@@ -1,0 +1,39 @@
+<!--
+  ⭐ 最新参与（2026-12-18，设计稿 1551:5530）—— 本句参与者的动态列表。
+  一行 = 头像 + 「发起第 N 次挑战，最佳战绩 X」+ 相对时间，按 participations.lastAt 倒序。
+  ⚠️ 列表是**一人一行**（参与记录），不是每一次 submission 的流水。
+-->
+<view class="min-h-screen box-border px-[40rpx] pb-[60rpx]" style="padding-top:{{navTop}}px">
+  <nav-bar id="nav" title="最新参与" />
+
+  <view wx:if="{{loading}}" class="pt-[240rpx] flex flex-col items-center">
+    <text class="text-sm text-page-on/50">正在取最新参与…</text>
+  </view>
+
+  <view wx:elif="{{error}}" class="pt-[240rpx] flex flex-col items-center gap-[24rpx]">
+    <text class="text-sm text-page-on/50 text-center">{{error}}</text>
+    <view class="py-sm px-lg rounded-full border-2 border-solid border-current text-sm" bindtap="onRetry">重试</view>
+  </view>
+
+  <view wx:elif="{{rows.length === 0}}" class="pt-[240rpx] flex flex-col items-center">
+    <text class="text-sm text-page-on/50">还没有人参与这一句</text>
+  </view>
+
+  <block wx:else>
+    <view class="pt-[48rpx]">
+      <view wx:for="{{rows}}" wx:key="participationId" class="flex items-center gap-[14rpx] py-[8rpx]">
+        <image class="w-[56rpx] h-[56rpx] rounded-full flex-none bg-surface-strong" src="{{item.avatar}}" mode="aspectFill" />
+        <view class="flex-1 min-w-0 flex items-center justify-between gap-[16rpx]">
+          <text class="text-sm text-page-on truncate">{{item.text}}</text>
+          <text class="text-[24rpx] leading-[32rpx] text-page-on/50 flex-none">{{item.timeText}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 还有更早的 → 手动兜底；滚到底也会 onReachBottom 自动续 -->
+    <view wx:if="{{rows.length < total}}" class="mt-[16rpx] text-center py-[24rpx] text-[24rpx] leading-[32rpx] text-page-on/50"
+          bindtap="onMore">
+      {{loadingMore ? '加载中…' : '加载更多'}}
+    </view>
+  </block>
+</view>

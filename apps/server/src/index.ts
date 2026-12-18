@@ -20,6 +20,7 @@ import { mediaRoutes } from './routes/media'
 import { cronRoutes, cronRuntime } from './routes/cron'
 import { challengeRoutes, profileRoutes } from './routes/public'
 import { favoritesRoutes, favoritedRoutes } from './routes/favorites'
+import { participationLikesRoutes } from './routes/participation-likes'
 import { dictRoutes } from './routes/dict'
 import { vocabRoutes } from './routes/vocab'
 import { articleRoutes } from './routes/article'
@@ -293,6 +294,11 @@ app.route('/api/users', usersRoutes)
  */
 // ⭐ 我的收藏：收/取消一个句子 + 列表（挂在 /api/user/* 下 ⇒ 自动受鉴权保护）
 app.route('/api/user/favorites', favoritesRoutes)
+/**
+ * ⭐ **参与点赞**（2026-12-18）—— 赞的是参与记录（一人一句一行），不是 submission。
+ * 挂 `/api/user/*` 下 ⇒ 走全站 authMiddleware（点赞要身份）。
+ */
+app.route('/api/user/participation-likes', participationLikesRoutes)
 /**
  * ⭐ **生词本**：列表 / 加入 / 移出 / 已掌握 / 到期复习（prd §7.12）。
  * 挂 `/api/user/vocab` ⇒ 自动受 `/api/user/*` 的鉴权保护。

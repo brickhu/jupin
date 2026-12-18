@@ -52,6 +52,10 @@ const ICONS = [
   { name: 'local:info', use: '句子屏 详情' },
   { name: 'local:fire', use: '导航栏 连战火焰（来自 .icons.json 的 fire；彩色态用渐变裁同一剪影）' },
   { name: 'local:checked', use: '已参与胶囊/战绩 已完成（图标来自 .icons.json）' },
+  {
+    name: 'local:heart-outline',
+    use: '排行榜参与卡的点赞按钮（心形；已赞用 text-error 主题色 + 淡底区分，来自 .icons.json）',
+  },
   { name: 'local:share', use: '句子屏 分享' },
   {
     name: 'local:more-h',

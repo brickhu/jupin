@@ -4,6 +4,8 @@ import type {
   PlaylistResponse,
   ViewReportResponse,
   ArticleParticipationsResponse,
+  ParticipationLikeResponse,
+  MyParticipationLikesResponse,
   ArticleStatsResponse,
   TagsResponse,
   EnergyResponse,
@@ -1360,6 +1362,30 @@ export function fetchArticleParticipations(
 }
 
 /**
+ * ⭐ **我在这句点过赞的参与记录 id**（鉴权）—— 排行榜卡片据此标「已赞」。
+ * ⚠️ 「我赞没赞」只在鉴权接口给：公开的榜单行只带 likeCount（谁看都一样）。
+ */
+export function fetchMyParticipationLikes(articleId: string): Promise<MyParticipationLikesResponse> {
+  return request<MyParticipationLikesResponse>(
+    '/api/user/participation-likes?articleId=' + encodeURIComponent(articleId),
+  )
+}
+
+/**
+ * ⭐ **参与点赞 / 取消**（鉴权）—— 赞的是参与记录，不是 submission。
+ * PUT 点赞 / DELETE 取消，都幂等；返回这次请求之后的权威 likeCount。
+ */
+export function setParticipationLike(
+  participationId: string,
+  liked: boolean,
+): Promise<ParticipationLikeResponse> {
+  return request<ParticipationLikeResponse>(
+    '/api/user/participation-likes/' + encodeURIComponent(participationId),
+    { method: liked ? 'PUT' : 'DELETE' },
+  )
+}
+
+/**
  * ⭐⭐ **参与统计**（`GET /api/stats/participation?ids=a,b,c`，公开）—— 批量。
  *
  * 用户 2026-09 定的结构（L1 解耦）：人数 / 最高 / 最低**不挂在句子卡片上** ——
@@ -1551,4 +1577,18 @@ export function fetchUserProfile(userId: number): Promise<UserProfileResponse> {
 export function fetchSubmissionAudio(submissionId: string): Promise<SubmissionAudioResponse> {
   /** ⚠️ 别人的录音默认听不到（服务端只放行本人）；这个接口只给本人那几条路用 */
   return request<SubmissionAudioResponse>('/api/challenge/' + submissionId + '/audio')
+}
+
+/**
+ * ⭐ **排行榜卡片的点听**（公开）—— 取这条**参与记录**被采纳那一份录音的可播地址。
+ *
+ * ⚠️ 这是「录音默认不公开」的例外（2026-12-18 用户定「参与者可以点击收听」）：
+ *    只对**排行榜上被采纳的录音**开放；不是用 submission id 去要别人的成绩单录音
+ *    （那条路 `/api/challenge/{sid}/audio` 仍只有本人能取）。
+ * ⚠️ 地址每次现取（会过期），不要缓存成永久链接。
+ */
+export function fetchParticipationAudio(participationId: string): Promise<SubmissionAudioResponse> {
+  return request<SubmissionAudioResponse>(
+    '/api/participation/' + encodeURIComponent(participationId) + '/audio',
+  )
 }

@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest'
+import type { ArticleParticipationRow, ParticipationRecord, ScoreParts } from '@jushuo/shared'
+
+import {
+  leaderboardCardOf,
+  leaderboardDimsOf,
+  leaderboardSentenceOf,
+  myStandingOf,
+  newestRowOf,
+  type SentenceView,
+} from './leaderboard-view'
+
+const ID = 'a'.repeat(24)
+
+function row(over: Partial<ArticleParticipationRow> = {}): ArticleParticipationRow {
+  return {
+    rank: 1,
+    participationId: ID,
+    userId: 7,
+    nickname: 'fei',
+    avatarUrl: null,
+    attempts: 3,
+    bestScore: 98.5,
+    lastAt: new Date().toISOString(),
+    reachedAt: new Date(Date.now() - 2 * 86_400_000).toISOString(),
+    scoreParts: null,
+    wordScores: null,
+    bestSubmissionId: 's1',
+    bestDurationMs: 23_000,
+    likeCount: 23,
+    ...over,
+  }
+}
+
+describe('排行榜卡片视图（leaderboard-view）', () => {
+  it('三个维度条：标签 / 值走 renderParts，tone 与确认页同一张映射（地道紫 / 精准橙 / 流利青绿）', () => {
+    const parts = {
+      standard: 98.7,
+      accuracy: 87.6,
+      fluency: 33.5,
+    } as unknown as ScoreParts
+    const dims = leaderboardDimsOf(parts)
+    expect(dims.map((d) => d.label)).toEqual(['地道', '精准', '流利'])
+    expect(dims.map((d) => d.value)).toEqual(['98.7', '87.6', '33.5'])
+    expect(dims.map((d) => d.tone)).toEqual(['accent', 'fluency', 'accuracy'])
+    expect(dims.map((d) => d.pct)).toEqual([99, 88, 34])
+  })
+
+  it('没有分数明细 ⇒ 维度条为空数组（不补 0、不假装读过）', () => {
+    expect(leaderboardDimsOf(null)).toEqual([])
+  })
+
+  it('逐词底色：有 wordScores 时按同一套四档映射；没有时一律 plain', () => {
+    const text = 'Always remember that you are absolutely unique.'
+    const plain = leaderboardSentenceOf(text, null)
+    expect(plain.parts.map((p) => p.word)).toEqual(text.split(' '))
+    expect(plain.variants.every((v) => v === 'plain')).toBe(true)
+
+    const scored = leaderboardSentenceOf(text, [
+      { word: 'Always', score: 98 },
+      { word: 'remember', score: 30 },
+      { word: 'that', score: 70 },
+    ])
+    expect(scored.variants[0]).toBe('green')
+    expect(scored.variants[1]).toBe('red')
+    expect(scored.variants[2]).toBe('normal')
+    expect(scored.variants[3]).toBe('plain')
+  })
+
+  it('卡片：分数拆整数 / 小数，上榜时间用 reachedAt 且带「上榜」，保留点赞数与 liked', () => {
+    const text = 'Always remember that you are absolutely unique.'
+    const sentence: SentenceView = leaderboardSentenceOf(text, null)
+    const base = row()
+    const card = leaderboardCardOf(
+      { ...base, avatarSrc: 'avatar://7' },
+      sentence,
+      {
+        wordScores: [
+          { word: 'Always', score: 98 },
+          { word: 'remember', score: 30 },
+        ],
+        liked: true,
+      },
+    )
+    expect(card.scoreInt).toBe('98')
+    expect(card.scoreDec).toBe('.5')
+    expect(card.timeText.endsWith('上榜')).toBe(true)
+    expect(card.likeCount).toBe(23)
+    expect(card.liked).toBe(true)
+    expect(card.avatar).toBe('avatar://7')
+    expect(card.variants[0]).toBe('green')
+    expect(card.variants[1]).toBe('red')
+    expect(card.dims).toEqual([])
+    expect(card.durationMs).toBe(23_000)
+  })
+
+  it('「已参与」看 bestSubmissionId：待确认的参与记录不算已参与', () => {
+    expect(myStandingOf(null)).toEqual({
+      participated: false,
+      text: '你还没有参与这一句',
+      ctaText: '参与挑战',
+    })
+    expect(myStandingOf({ bestSubmissionId: '', bestScore: 0, rank: 0 } as ParticipationRecord).participated).toBe(false)
+  })
+
+  it('已参与文案是「你的最佳得分X，位列第N」+ 主按钮「重读一次，再次冲榜」', () => {
+    const s = myStandingOf({ bestSubmissionId: 's1', bestScore: 88.8, rank: 5 } as ParticipationRecord)
+    expect(s.participated).toBe(true)
+    expect(s.text).toBe('你的最佳得分88.8，位列第5')
+    expect(s.ctaText).toBe('重读一次，再次冲榜')
+  })
+
+  it('最新参与一行：发起第 N 次挑战 + 最佳战绩 X（N=attempts，X=bestScore），时间取 lastAt', () => {
+    const v = newestRowOf({ ...row({ attempts: 3, bestScore: 98.5 }), avatarSrc: 'avatar://7' })
+    expect(v.text).toBe('发起第3次挑战，最佳战绩98.5')
+    expect(v.timeText).not.toBe('')
+    expect(v.avatar).toBe('avatar://7')
+    expect(v.participationId).toBe(ID)
+  })
+})

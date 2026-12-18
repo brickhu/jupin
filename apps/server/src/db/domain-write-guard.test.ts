@@ -64,6 +64,7 @@ const P = {
   confirm: 'apps/server/src/services/confirm.ts',
   submissionsRoute: 'apps/server/src/routes/submissions.ts',
   favorites: 'apps/server/src/services/favorites.ts',
+  participationLikes: 'apps/server/src/services/participation-likes.ts',
   userService: 'apps/server/src/services/user.ts',
   userRoute: 'apps/server/src/routes/user.ts',
   authRoute: 'apps/server/src/routes/auth.ts',
@@ -110,6 +111,14 @@ const TABLE_OWNERS: Record<string, TableRule> = {
   favorites: {
     owners: [P.favorites, P.articleDelete],
     note: 'setFavorite；article-delete 在删句子时清掉引用',
+  },
+  /**
+   * ⭐ **参与点赞**（2026-12-18）：赞的是参与记录（一人一句一行），不是 submission。
+   * 唯一写入方 services/participation-likes.ts（setParticipationLike）；子表随参与行级联删。
+   */
+  participation_likes: {
+    owners: [P.participationLikes],
+    note: 'setParticipationLike（点赞 / 取消）；参与行被重建清掉时由外键级联删除',
   },
   /**
    * ⭐ **词典词条缓存**：全站词级缓存（prd §7.12）。

@@ -1,0 +1,162 @@
+import { formatScore } from '@jushuo/shared'
+import type { ArticleParticipationRow, ParticipationRecord, ScoreParts } from '@jushuo/shared'
+
+import { renderParts } from '../../lib/score-parts'
+import { relTimeText } from '../../lib/time-text'
+import { renderWordColors, wordVariantOf } from '../../lib/word-colors'
+
+/**
+ * ⭐ **排行榜 / 最新参与的纯视图映射**（不取数、不调 wx API —— 可以直接单测）。
+ *
+ * 口径：
+ *   · 卡片分数 / 维度条走 `renderParts`（与结果页、最佳战绩同一套「地道 / 精准 / 流利」）；
+ *   · 逐词底色走 `renderWordColors`（与结果页、最佳战绩同一套四档分值与对齐）；
+ *   · 上榜时间取 `reachedAt`（达到最佳分的时刻），不是 `lastAt`；
+ *   · 最新参与的时间取 `lastAt`（最近一次已出分 submission 的 createdAt）。
+ */
+
+export type DimTone = 'accent' | 'accuracy' | 'fluency'
+
+/** 维度 → score-bar 的 tone。与 score-panel 同一张映射表（按画面色，不是按 key 字面）。 */
+const DIM_TONE: Record<string, DimTone> = { standard: 'accent', accuracy: 'fluency', fluency: 'accuracy' }
+
+export interface LeaderboardDimView {
+  key: string
+  label: string
+  value: string
+  pct: number
+  tone: DimTone
+}
+
+export interface SentenceView {
+  parts: { lead: string; word: string; trail: string }[]
+  variants: string[]
+}
+
+export interface LeaderboardCardView {
+  participationId: string
+  userId: number
+  rank: number
+  nickname: string
+  avatar: string
+  scoreText: string
+  scoreInt: string
+  scoreDec: string
+  dims: LeaderboardDimView[]
+  parts: SentenceView['parts']
+  variants: string[]
+  durationMs: number
+  timeText: string
+  likeCount: number
+  liked: boolean
+}
+
+export interface MyStandingView {
+  /** 已参与（榜单口径：有已确认的参与） */
+  participated: boolean
+  /** `你的最佳得分 X，位列第 N` / `你还没有参与这一句` */
+  text: string
+  /** 主按钮文案：参与挑战 / 重读一次，再次冲榜 */
+  ctaText: string
+}
+
+/** 三个维度条（没有分数明细 ⇒ [] —— 不补 0，不假装读了 0 分） */
+export function leaderboardDimsOf(scoreParts?: ScoreParts | null): LeaderboardDimView[] {
+  return renderParts(scoreParts ?? null).map((d) => ({
+    key: d.key,
+    label: d.label,
+    value: d.value,
+    pct: Math.round(d.pct),
+    tone: DIM_TONE[d.key] ?? 'accent',
+  }))
+}
+
+/**
+ * 原句的逐词块 + 这一位用户的逐词分值底色。
+ * `words` 是词表快照（含标点）；逐词分按 `renderWordColors` 的同一套对齐。
+ */
+export function leaderboardSentenceOf(
+  text: string,
+  wordScores?: { word: string; score: number }[] | null,
+): SentenceView {
+  const views = renderWordColors(text ?? '', wordScores ?? [])
+  return {
+    parts: views.map((w) => ({ lead: '', word: w.text, trail: '' })),
+    variants: views.map((w) => wordVariantOf(w.cls || '')),
+  }
+}
+
+/** 一行参与记录 → 排行榜卡片（`sentence` 已单独算，按行拼 variants；`liked` 来自我的点赞集合） */
+export function leaderboardCardOf(
+  row: ArticleParticipationRow & { avatarSrc?: string },
+  sentence: SentenceView,
+  opts: { wordScores?: { word: string; score: number }[] | null; liked?: boolean },
+): LeaderboardCardView {
+  const scoreText = formatScore(Number(row.bestScore))
+  const dot = scoreText.indexOf('.')
+  /** ⭐ 逐词底色是「这一行自己的被采纳成绩」的；`sentence.parts` 是全句公共的文本块 */
+  const own = opts.wordScores
+    ? leaderboardSentenceOf(
+        sentence.parts.map((p) => p.word).join(' '),
+        opts.wordScores,
+      )
+    : sentence
+  const time = relTimeText(row.reachedAt)
+  return {
+    participationId: row.participationId,
+    userId: Number(row.userId),
+    rank: Number(row.rank),
+    nickname: row.nickname,
+    avatar: row.avatarSrc || '',
+    scoreText,
+    scoreInt: dot < 0 ? scoreText : scoreText.slice(0, dot),
+    scoreDec: dot < 0 ? '' : scoreText.slice(dot),
+    dims: leaderboardDimsOf(row.scoreParts),
+    parts: sentence.parts,
+    variants: own.variants,
+    durationMs: Number(row.bestDurationMs) || 0,
+    timeText: time ? time + '上榜' : '',
+    likeCount: Number(row.likeCount) || 0,
+    liked: opts.liked === true,
+  }
+}
+
+/**
+ * 「我的参与状态」。⚠️ 判「已参与」必须看 `bestSubmissionId`：待确认的参与行也可能
+ * 被 `/api/user/participation/{articleId}` 读出来（bestScore=0、bestSubmissionId 空），
+ * 但那还没有上榜，不能显示成「你的最佳得分 0，位列第 0」。
+ */
+export function myStandingOf(record: ParticipationRecord | null | undefined): MyStandingView {
+  const ok = !!record && !!record.bestSubmissionId
+  if (!ok) {
+    return { participated: false, text: '你还没有参与这一句', ctaText: '参与挑战' }
+  }
+  return {
+    participated: true,
+    text: '你的最佳得分' + formatScore(Number(record.bestScore)) + '，位列第' + record.rank,
+    ctaText: '重读一次，再次冲榜',
+  }
+}
+
+export interface NewestRowView {
+  participationId: string
+  userId: number
+  avatar: string
+  /** `发起第 N 次挑战，最佳战绩 X`（N=attempts，X=bestScore） */
+  text: string
+  /** 相对时间（按 lastAt） */
+  timeText: string
+}
+
+/** 最新参与的一行 —— 名次 / 分数 / 次数都是参与记录上的公开值 */
+export function newestRowOf(
+  row: ArticleParticipationRow & { avatarSrc?: string },
+): NewestRowView {
+  return {
+    participationId: row.participationId,
+    userId: Number(row.userId),
+    avatar: row.avatarSrc || '',
+    text: '发起第' + Number(row.attempts) + '次挑战，最佳战绩' + formatScore(Number(row.bestScore)),
+    timeText: relTimeText(row.lastAt),
+  }
+}

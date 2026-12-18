@@ -1,0 +1,93 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+
+const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf-8')
+
+const PAGE = read('./leaderboard.ts')
+const WXML = read('./leaderboard.wxml')
+const NEWEST = read('./newest.ts')
+const NEWEST_WXML = read('./newest.wxml')
+const CARD = read('../../components/leaderboard-card/leaderboard-card.wxml')
+const CARD_TS = read('../../components/leaderboard-card/leaderboard-card.ts')
+const CARD_NO_COMMENT = CARD.replace(/<!--[\s\S]*?-->/g, '')
+const STACK = read('../../components/avatar-stack/avatar-stack.wxml')
+const VOICE = read('../../components/user-voice/user-voice.ts')
+const BAR = read('../../components/score-bar/score-bar.wxml')
+const APP = JSON.parse(read('../../app.json')) as { subpackages: { root: string; pages: string[] }[] }
+
+/**
+ * ⭐ 2026-12-18 排行榜改版的设计契约（静态守门）：
+ *   横向 swiper 的参与卡 + 页面级点赞 + 我的参与状态 + 最新参与入口 / 最新参与页。
+ * ⚠️ 这些「接线」在 tsc 里看不出（WXML 事件名写错、组件漏注册都是静默空白）。
+ */
+describe('排行榜首页（2026-12-18 改版）', () => {
+  it('横向 swiper 按名次（sort=score）分页：首屏 20，滑近末尾自动续页', () => {
+    expect(PAGE).toContain('PAGE_SIZE = 20')
+    expect(PAGE).toContain("sort: 'score'")
+    expect(PAGE).toContain('offset')
+    expect(PAGE).toContain('onSwiperChange')
+    expect(PAGE).toContain('loadMore()')
+    expect(WXML).toContain('<swiper')
+    expect(WXML).toContain('bindchange="onSwiperChange"')
+    expect(WXML).toContain('<leaderboard-card')
+    expect(WXML).toContain('current + 1')
+    expect(WXML).not.toContain('<scroll-view')
+  })
+
+  it('参与卡组件嵌套现成组件：sentence（逐词上色）+ score-bar（compact 维度条）+ user-voice', () => {
+    expect(CARD).toContain('<sentence')
+    expect(CARD).toContain('<score-bar')
+    expect(CARD).toContain('compact="{{true}}"')
+    expect(CARD).toContain('<user-voice')
+    expect(CARD).toContain('participationId="{{participationId}}"')
+    expect(CARD_NO_COMMENT).not.toContain('submissionId')
+    expect(BAR).toContain('compact')
+  })
+
+  it('点听走公开的参与录音接口（不是只放行本人的 submission 音频）', () => {
+    expect(VOICE).toContain('fetchParticipationAudio(participationId)')
+    expect(VOICE).toContain("participationId: { type: String")
+    expect(VOICE).toContain('fetchSubmissionAudio')
+  })
+
+  it('点赞是页面级动作：card 抛 like → 乐观更新 → 以服务端 likeCount 为准', () => {
+    expect(CARD).toContain('catchtap="onLikeTap"')
+    expect(CARD_TS).toContain("triggerEvent('like'")
+    expect(WXML).toContain('bind:like="onLike"')
+    expect(PAGE).toContain('setParticipationLike(')
+    expect(PAGE).toContain('ensureAuthed()')
+    expect(PAGE).toContain('likeCount')
+    expect(PAGE).toContain('likeInFlight')
+  })
+
+  it('我的参与状态：已参与 → 最佳战绩页；未参与文案 + 主按钮回首页锁定这一句', () => {
+    expect(PAGE).toContain('ROUTES.personalBest.url')
+    expect(PAGE).toContain('backToHome(this.articleId)')
+    expect(PAGE).toContain('myStandingOf(')
+    expect(PAGE).toContain('participated')
+    expect(WXML).toContain('onStatusTap')
+    expect(WXML).toContain('onChallengeTap')
+    expect(WXML).toContain('{{myText}}')
+    expect(WXML).toContain('{{ctaText}}')
+  })
+
+  it('底部最新参与入口：avatar-stack + 文案 → pages/leaderboard/newest（带 articleId）', () => {
+    expect(WXML).toContain('<avatar-stack')
+    expect(WXML).toContain('最新参与')
+    expect(WXML).toContain('onOpenNewest')
+    expect(PAGE).toContain('ROUTES.leaderboardNewest.url')
+    expect(STACK).toContain('-ml-[12rpx]')
+    expect(APP.subpackages.find((p) => p.root === 'pages/leaderboard')?.pages).toContain('newest')
+  })
+})
+
+describe('最新参与页（2026-12-18）', () => {
+  it('本句参与者按 sort=time（lastAt 倒序），分页与滚到底续页', () => {
+    expect(NEWEST).toContain("sort: 'time'")
+    expect(NEWEST).toContain('fetchArticleParticipations')
+    expect(NEWEST).toContain('onReachBottom')
+    expect(NEWEST).toContain('loadMore()')
+    expect(NEWEST_WXML).toContain('{{item.text}}')
+    expect(NEWEST_WXML).toContain('{{item.timeText}}')
+  })
+})

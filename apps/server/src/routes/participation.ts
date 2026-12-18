@@ -4,6 +4,7 @@ import { defaultHook } from '../openapi'
 import {
   errorResponse,
   ParticipationRecordResponseSchema,
+  SubmissionAudioResponseSchema,
   WxacodeResponseSchema,
 } from '../openapi/schemas'
 import { participationRecordById } from '../services/participations'
@@ -73,6 +74,53 @@ participationRoutes.openapi(detailRoute, async (c) => {
   const withAudio = c.req.query('audio') === 'true'
   const record = await participationRecordById(id, { withAudio })
   return c.json({ ok: true as const, data: record }, 200)
+})
+
+/**
+ * ⭐ **排行榜卡片的点听**（`GET /api/participation/{id}/audio`，公开）—— 2026-12-18 用户定
+ * 「参与者可以点击收听」。
+ *
+ * ⚠️ 这是「录音默认不公开」（prd §7.11）的**明确例外**：排行榜上**被采纳的那一份**录音
+ *    可以公开收听；别用它把「每次提交的临时成绩单录音」也放出来 —— 那条路仍然只有本人能取
+ *    （`/api/challenge/{sid}/audio` 的 owner 判据不动）。
+ * ⚠️ 地址要**现场解析**（`participationRecordById(..., {withAudio:true})`）：
+ *    落库的 audio_url 可能是过期临时地址；解析不出来 ⇒ audio 为 null（不报错）。
+ * ⚠️ 不返回整个参与记录（那还带 words / wordScores 等大字段）—— 这里只给播放要的地址。
+ */
+const audioRoute = createRoute({
+  method: 'get',
+  path: '/{id}/audio',
+  tags: ['参与'],
+  summary: '排行榜上这条参与记录的被采纳录音（公开，可点听）',
+  request: {
+    params: z.object({
+      id: z.string().openapi({ description: '参与记录 id = participations.id（24 位十六进制）' }),
+    }),
+  },
+  responses: {
+    200: {
+      content: { 'application/json': { schema: SubmissionAudioResponseSchema } },
+      description: '成功（audio 为 null = 这条参与没有可播的录音）',
+    },
+    404: errorResponse('地址形状不对（不是 24 位十六进制）'),
+  },
+})
+
+participationRoutes.openapi(audioRoute, async (c) => {
+  const id = c.req.param('id')
+  if (!/^[0-9a-f]{24}$/.test(id)) {
+    return c.json({ ok: false as const, error: '这个参与记录不存在' }, 404)
+  }
+  const record = await participationRecordById(id, { withAudio: true })
+  if (!record?.audio) return c.json({ ok: true as const, data: { audio: null } }, 200)
+  const src = record.audio.url
+  return c.json(
+    {
+      ok: true as const,
+      data: { audio: { kind: /^cloud:\/\//.test(src) ? ('cloud' as const) : ('http' as const), src } },
+    },
+    200,
+  )
 })
 
 /**

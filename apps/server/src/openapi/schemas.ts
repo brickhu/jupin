@@ -9,6 +9,9 @@ import type {
   ArticleStatsResponse,
   ArticleParticipationRow,
   ArticleParticipationsResponse,
+  ParticipationWordScore,
+  ParticipationLikeResponse,
+  MyParticipationLikesResponse,
   TagCount,
   TagsResponse,
   ParticipationSubmissionItem,
@@ -919,6 +922,11 @@ export const ArticleStatsResponseSchema = okEnvelope(
  *    句子数据走 `/api/articles/{id}`、榜单/参与者走这一条、我的参与走
  *    `/api/user/participation/{articleId}`、收藏走 `/api/user/favorited`。
  */
+/** 排行榜卡片逐词上色只需要 word + score（不含音素明细） */
+export const ParticipationWordScoreSchema = z
+  .object({ word: z.string(), score: z.number() })
+  .openapi('ParticipationWordScore')
+
 export const ArticleParticipationRowSchema = z
   .object({
     /** 名次：按最高分全序算，与 `sort` 无关 */
@@ -931,6 +939,13 @@ export const ArticleParticipationRowSchema = z
     attempts: z.number().int(),
     bestScore: z.number(),
     lastAt: z.string(),
+    /** 达到当前最高分的时刻（卡片上的「X前上榜」） */
+    reachedAt: z.string(),
+    scoreParts: ScorePartsSchema.nullable(),
+    wordScores: z.array(ParticipationWordScoreSchema).nullable(),
+    bestSubmissionId: z.string(),
+    bestDurationMs: z.number().int(),
+    likeCount: z.number().int(),
   })
   .openapi('ArticleParticipationRow')
 
@@ -942,6 +957,22 @@ export const ArticleParticipationsResponseSchema = okEnvelope(
       total: z.number().int(),
     })
     .openapi('ArticleParticipationsResponse'),
+)
+
+/** 参与点赞的响应 —— PUT 赞 / DELETE 取消（都幂等），带这次请求之后的权威点赞数 */
+export const ParticipationLikeResponseSchema = okEnvelope(
+  z
+    .object({
+      participationId: z.string(),
+      liked: z.boolean(),
+      likeCount: z.number().int(),
+    })
+    .openapi('ParticipationLikeResponse'),
+)
+
+/** `GET /api/user/participation-likes?articleId=…` —— 我在这一句点过赞的参与记录 id */
+export const MyParticipationLikesResponseSchema = okEnvelope(
+  z.object({ ids: z.array(z.string()) }).openapi('MyParticipationLikesResponse'),
 )
 
 
@@ -1502,9 +1533,21 @@ type _ArticleParticipationRowParity = Equal<
   z.infer<typeof ArticleParticipationRowSchema>,
   ArticleParticipationRow
 >
+type _ParticipationWordScoreParity = Equal<
+  z.infer<typeof ParticipationWordScoreSchema>,
+  ParticipationWordScore
+>
 type _ArticleParticipationsParity = Equal<
   z.infer<typeof ArticleParticipationsResponseSchema>['data'],
   ArticleParticipationsResponse
+>
+type _ParticipationLikeParity = Equal<
+  z.infer<typeof ParticipationLikeResponseSchema>['data'],
+  ParticipationLikeResponse
+>
+type _MyParticipationLikesParity = Equal<
+  z.infer<typeof MyParticipationLikesResponseSchema>['data'],
+  MyParticipationLikesResponse
 >
 type _TokenParity = Equal<z.infer<typeof TokenResponseSchema>['data'], TokenResponse>
 type _UserSummaryParity = Equal<z.infer<typeof UserSummarySchema>, UserSummary>
@@ -1580,7 +1623,10 @@ const _parityChecks: [
   _ArticleStatsParity,
   _ArticleStatsResParity,
   _ArticleParticipationRowParity,
+  _ParticipationWordScoreParity,
   _ArticleParticipationsParity,
+  _ParticipationLikeParity,
+  _MyParticipationLikesParity,
   _TokenParity,
   _UserSummaryParity,
   _UserListParity,
@@ -1594,7 +1640,7 @@ const _parityChecks: [
   _FavCountItemParity,
   _FavCountsParity,
   _SubAudioParity,
-] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true]
+] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true]
 void _parityChecks
 
 /**

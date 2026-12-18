@@ -29,7 +29,8 @@
     {
       "root": "pages/leaderboard",
       "pages": [
-        "leaderboard"
+        "leaderboard",
+        "newest"
       ]
     },
     {

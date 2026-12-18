@@ -1118,6 +1118,12 @@ export interface ArticleStatsResponse {
  * ⚠️ 没有 `isMe`：这一条是公开接口，认不出看的人是谁；
  *    端侧拿 `userId` 跟自己的 id 比即可（见 store 的 userInfo.id）。
  */
+/** ⭐ 排行榜卡片逐词上色所需的**精简**词分（只 word + score；不含音素明细） */
+export interface ParticipationWordScore {
+  word: string
+  score: number
+}
+
 export interface ArticleParticipationRow {
   /** ⭐ 名次（按最高分全序算；同分按"谁先拿到"再按 uid，与榜单口径一致） */
   rank: number
@@ -1137,6 +1143,24 @@ export interface ArticleParticipationRow {
   bestScore: number
   /** ⭐ 最新一次参与时间（ISO） */
   lastAt: string
+  /**
+   * ⭐ **上榜时间**（达到当前最高分的时刻，ISO）= `participations.reachedAt`
+   *    —— 卡片上的「5天前上榜」。不是 lastAt（最后一次参与）。
+   */
+  reachedAt: string
+  /**
+   * ⭐ 被采纳那一份的分数明细（地道 / 精准 / 流利；老数据 / 没有明细 ⇒ null）。
+   *    ⚠️ 端侧走 `renderParts` 展示三项，缺项不补 0。
+   */
+  scoreParts: ScoreParts | null
+  /** ⭐ 被采纳那一份的逐词分（精简，只 word+score）；没有 / 老数据 ⇒ null */
+  wordScores: ParticipationWordScore[] | null
+  /** ⭐ 被采纳那份提交的 id（没有时是空串） */
+  bestSubmissionId: string
+  /** ⭐ 被采纳录音的时长（毫秒；0 = 没有） */
+  bestDurationMs: number
+  /** ⭐ 这条参与记录的点赞数（公开聚合值） */
+  likeCount: number
 }
 
 /** `GET /api/articles/{id}/participations` 的响应 */
@@ -1144,6 +1168,24 @@ export interface ArticleParticipationsResponse {
   items: ArticleParticipationRow[]
   /** 该句参与者总数（分页判据：`offset + items.length < total` 就还有下一页） */
   total: number
+}
+
+/**
+ * ⭐ **参与点赞**（2026-12-18）—— 赞的是**参与记录**（`participations` 一人一句一行），
+ * 不是某次 submission。`PUT` 点赞 / `DELETE` 取消，都是幂等的；`likeCount` 是公开聚合值。
+ * `GET /api/user/participation-likes?articleId=…` 只回**我**在这一句点赞过的参与记录 id。
+ */
+export interface ParticipationLikeResponse {
+  participationId: string
+  /** 这次请求之后我赞没赞（PUT 恒 true / DELETE 恒 false） */
+  liked: boolean
+  /** 这次请求之后的点赞数（权威值） */
+  likeCount: number
+}
+
+/** `GET /api/user/participation-likes?articleId=…` 的响应（只含我点过赞的参与记录 id） */
+export interface MyParticipationLikesResponse {
+  ids: string[]
 }
 
 

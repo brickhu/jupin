@@ -1,0 +1,12 @@
+<!--
+  ⭐ 头像堆栈（排行榜「最新参与」入口用）。
+  ⚠️ 只负责排版与去重后的头像列表；点不点由宿主决定（宿主外面包可点区域）。
+  ⚠️ 后一个盖住前一个（gap -6px 的设计稿）：DOM 靠后的 z-index 更高，所以按 index 递减。
+-->
+<view wx:if="{{list.length}}" class="flex items-center">
+  <view wx:for="{{list}}" wx:key="index"
+        class="relative w-[32rpx] h-[32rpx] flex-none box-border overflow-hidden rounded-full border-[2rpx] border-solid border-page bg-[#F7B773] -ml-[12rpx] first__ml-0"
+        style="z-index:{{list.length - index}}">
+    <image class="w-full h-full" src="{{item}}" mode="aspectFill" />
+  </view>
+</view>

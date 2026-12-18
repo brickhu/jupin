@@ -60,6 +60,8 @@ export const ROUTES = {
   profileHome: { url: '/pages/profile/profile', route: 'pages/profile/profile' },
   /** ⭐ 排行榜（独立页；首页点「N 人朗读」/名次进来） */
   leaderboard: { url: '/pages/leaderboard/leaderboard', route: 'pages/leaderboard/leaderboard' },
+  /** ⭐ 最新参与（排行榜底部入口；本句的最新参与者动态，带 articleId） */
+  leaderboardNewest: { url: '/pages/leaderboard/newest', route: 'pages/leaderboard/newest' },
   /**
    * ⭐ 句子详情（二级页，**只读**）：首页浏览态动作排的「查看句子详情」进来。
    * ⚠️ 它**不在** PROTECTED 里：内容本来就是公开的（游客也能看句库），

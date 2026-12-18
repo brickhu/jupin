@@ -1,9 +1,15 @@
 import { and, asc, count, desc, eq, inArray, max, min, sql } from 'drizzle-orm'
-import type { ArticleParticipationRow, ArticleStats } from '@jushuo/shared'
+import type {
+  ArticleParticipationRow,
+  ArticleStats,
+  ParticipationWordScore,
+  ScoreParts,
+  WordScore,
+} from '@jushuo/shared'
 
 import { db } from '../db'
 import { confirmedParticipation } from './participation-filter'
-import { participations, users } from '../db/schema'
+import { participationLikes, participations, submissions, users } from '../db/schema'
 
 /**
  * ⭐⭐ **参与资源**（`/api/participations/*`）。
@@ -29,6 +35,15 @@ export type ParticipationSort = 'time' | 'score'
 export interface ArticleParticipationsResult {
   items: ArticleParticipationRow[]
   total: number
+}
+
+function parseJson<T>(text: string | null | undefined): T | null {
+  if (!text) return null
+  try {
+    return JSON.parse(text) as T
+  } catch {
+    return null
+  }
 }
 
 export async function listArticleParticipations(
@@ -60,9 +75,28 @@ export async function listArticleParticipations(
         attempts: participations.attempts,
         bestScore: participations.bestScore,
         lastAt: participations.lastAt,
+        /** ⭐ 卡片要的「上榜时间」= 达到最高分的时刻（不是 lastAt） */
+        reachedAt: participations.reachedAt,
+        /** ⭐ 被采纳那份的分数明细 / 逐词分 / 录音时长 / 提交 id */
+        scoreParts: participations.scoreParts,
+        bestWordScores: submissions.wordScores,
+        bestSubmissionId: participations.bestSubmissionId,
+        bestDurationMs: participations.audioDurationMs,
+        /**
+         * ⭐ 点赞数：这条参与记录被多少人赞过（公开聚合值，谁看都一样）。
+         *    ⚠️ 子查询按 participation_id 数，不读「我赞没赞」—— 后者走
+         *    `/api/user/participation-likes`，公开接口不带「我的」字段。
+         */
+        likeCount: sql<number>`(select count(*) from ${participationLikes} where ${participationLikes.participationId} = ${participations.id})`,
       })
       .from(participations)
       .leftJoin(users, eq(users.id, participations.userId))
+      /**
+       * ⭐ 被采纳的那一份 submission（bestSubmissionId）—— 逐词分 / 分数明细在它身上。
+       *    leftJoin：pending 的参与行没有 bestSubmissionId（已被 confirmedParticipation 挡掉，
+       *    但保留 leftJoin 的语义，别让 join 写法决定榜单有没有这一行）。
+       */
+      .leftJoin(submissions, eq(submissions.id, participations.bestSubmissionId))
       .where(and(confirmedParticipation, eq(participations.articleId, articleId)))
       .orderBy(...orderBy)
       .limit(opts.limit)
@@ -73,19 +107,44 @@ export async function listArticleParticipations(
       .where(and(confirmedParticipation, eq(participations.articleId, articleId))),
   ])
 
-  const items: ArticleParticipationRow[] = rows.map((r) => ({
-    // ⚠️ 窗口函数回来的是 BIGINT（mysql2 可能给 number 也可能给 string）——统一成数字
-    rank: Number(r.rank),
-    participationId: r.participationId,
-    userId: r.userId,
-    // ⚠️ 与榜单同一条兜底：没起名字的人显示成「挑战者」，不在服务端编昵称
-    nickname: r.nickname ?? '挑战者',
-    avatarUrl: r.avatarUrl ?? null,
-    attempts: Number(r.attempts ?? 0),
-    // ⚠️ DECIMAL 读回来是字符串，出去一律 Number（同 participations 其它接口的口径）
-    bestScore: Number(r.bestScore),
-    lastAt: r.lastAt instanceof Date ? r.lastAt.toISOString() : String(r.lastAt),
-  }))
+  const items: ArticleParticipationRow[] = rows.map((r) => {
+    const lastAt = r.lastAt instanceof Date ? r.lastAt.toISOString() : String(r.lastAt)
+    const rawWordScores = parseJson<WordScore[]>(r.bestWordScores)
+    /**
+     * ⚠️ 只给 `word + score`：榜单卡片逐词上色用不到音素 / 音节 / 起止时间，
+     *    整份 WordScore 会让一页 20 张卡的响应变成几十上百 KB。
+     *    需要完整逐词明细的看参与详情（它是单独那条接口的事）。
+     */
+    const wordScores: ParticipationWordScore[] | null = rawWordScores
+      ? rawWordScores
+          .filter((w) => w && typeof w.word === 'string' && Number.isFinite(Number(w.score)))
+          .map((w) => ({ word: w.word, score: Number(w.score) }))
+      : null
+    return {
+      // ⚠️ 窗口函数回来的是 BIGINT（mysql2 可能给 number 也可能给 string）——统一成数字
+      rank: Number(r.rank),
+      participationId: r.participationId,
+      userId: r.userId,
+      // ⚠️ 与榜单同一条兜底：没起名字的人显示成「挑战者」，不在服务端编昵称
+      nickname: r.nickname ?? '挑战者',
+      avatarUrl: r.avatarUrl ?? null,
+      attempts: Number(r.attempts ?? 0),
+      // ⚠️ DECIMAL 读回来是字符串，出去一律 Number（同 participations 其它接口的口径）
+      bestScore: Number(r.bestScore),
+      lastAt,
+      reachedAt:
+        r.reachedAt instanceof Date
+          ? r.reachedAt.toISOString()
+          : r.reachedAt
+            ? new Date(String(r.reachedAt)).toISOString()
+            : lastAt,
+      scoreParts: parseJson<ScoreParts>(r.scoreParts),
+      wordScores,
+      bestSubmissionId: r.bestSubmissionId ?? '',
+      bestDurationMs: Number(r.bestDurationMs ?? 0),
+      likeCount: Number(r.likeCount ?? 0),
+    }
+  })
 
   return { items, total: Number(totals[0]?.n ?? 0) }
 }

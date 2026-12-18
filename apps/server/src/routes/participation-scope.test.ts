@@ -75,6 +75,13 @@ const ARENA_WIDE_ALLOWED: Array<{ file: string; nth: number; why: string }> = [
       '出去的是三个聚合值，不含任何单个用户的成绩。',
   },
   {
+    file: 'services/participation-likes.ts',
+    nth: 1,
+    why:
+      'setParticipationLike：按**参与 id**（公开的派生地址）校验这一行还在榜上，才能给 TA 点赞 —— ' +
+      '它不返回任何人的成绩、也不把这一行当成「我的」；被赞的人与点赞的人由调用方分别按 id 指定。',
+  },
+  {
     file: 'services/playlist.ts',
     nth: 2,
     why:

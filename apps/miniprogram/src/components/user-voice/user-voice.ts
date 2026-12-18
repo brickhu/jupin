@@ -1,6 +1,6 @@
 import { formatDuration } from '@jushuo/shared'
 
-import { fetchSubmissionAudio } from '../../lib/api/client'
+import { fetchParticipationAudio, fetchSubmissionAudio } from '../../lib/api/client'
 /**
  * ⚠️ **用户录音改走 Web Audio 的"旁路通道"**（用户 2026-12-07）。
  *    它与标准音共用同一个音频时钟与解码缓存，但 source / gain / 位置各自独立 ——
@@ -56,10 +56,21 @@ Component({
     src: { type: String, value: '' },
     /** 已提交的那一段（没有 src 时用） */
     submissionId: { type: String, value: '' },
+    /**
+     * ⭐ **排行榜卡片上的参与记录 id**（公开可点听，2026-12-18）——
+     * 与 submissionId 的区别：submissionId 那条路只放行本人，不能拿来听别人的录音。
+     * 有它时按参与记录地址取**被采纳那一份**的录音（`GET /api/participation/{id}/audio`）。
+     */
+    participationId: { type: String, value: '' },
     /** 时长（毫秒）—— 0 = 不显示 */
     durationMs: { type: Number, value: 0 },
     /** 右侧跟不跟时长 */
     showDuration: { type: Boolean, value: true },
+    /**
+     * ⭐ 紧凑档（排行榜卡片用）：图标 32rpx、间距 gap-sm（8px）——
+     * 对齐设计稿 1551:5201 卡片右上角的「00:23 + 波形」；默认档给首页 / 最佳战绩。
+     */
+    compact: { type: Boolean, value: false },
     /**
      * ⭐ **倒序**：时长在左、波形在右（设计稿「最佳战绩」页头部的排法）。
      *    ⚠️ 只改这一处的排布，播放/暂停的交互与尺寸都不变。
@@ -172,8 +183,9 @@ Component({
       if (this.data.state === 'loading') return
       const src = this.data.src
       const submissionId = this.data.submissionId
+      const participationId = this.data.participationId
       /** ⚠️ 没有音源就**明说**（静默返回在真机上看起来就是"点了没反应"） */
-      if (!src && !submissionId) {
+      if (!src && !submissionId && !participationId) {
         this.triggerEvent('error', { message: '没有录音地址' })
         return
       }
@@ -189,7 +201,19 @@ Component({
          *    服务端 `/api/challenge/:id/audio` 会**现场解析**成当前可播地址，
          *    所以只要知道是哪一条提交，就优先用它；失败再退回传进来的 src。
          */
-        if (submissionId) {
+        /**
+         * ⭐ 排行榜卡片：按**参与记录**取被采纳的录音（公开可听）。
+         *    ⚠️ 不能走 `fetchSubmissionAudio`：那条接口只放行本人，别人点会 403。
+         */
+        if (participationId) {
+          try {
+            const r = await fetchParticipationAudio(participationId)
+            url = r.audio?.src ?? ''
+          } catch {
+            /* 没有可播录音 ⇒ 走下面的兜底 */
+          }
+        }
+        if (!url && submissionId) {
           try {
             const r = await fetchSubmissionAudio(submissionId)
             url = r.audio?.src ?? ''
@@ -198,7 +222,7 @@ Component({
           }
         }
         if (!url) url = src
-        if (!url) {
+        if (!url && !participationId) {
           const r = await fetchSubmissionAudio(submissionId)
           url = r.audio?.src ?? ''
         }
