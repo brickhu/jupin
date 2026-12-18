@@ -407,8 +407,13 @@ function buildAndPushImage(tag) {
     input: pass,
     stdio: ['pipe', 'inherit', 'inherit'],
   })
-  console.log(`· docker build -f Dockerfile -t ${tag} .`)
-  run('docker', ['build', '-f', 'Dockerfile', '-t', tag, '.'])
+  /**
+   * ⚠️⚠️ **必须显式指定 linux/amd64**：本机是 Apple Silicon ⇒ `docker build` 默认产出
+   *    linux/arm64 镜像，云托管的容器是 amd64 ⇒ 起不来（只报 initenv.sh 的
+   *    "cannot exec in a stopped state"，看不出真正原因）。2026-12-18 实测踩到。
+   */
+  console.log(`· docker build --platform linux/amd64 -f Dockerfile -t ${tag} .`)
+  run('docker', ['build', '--platform', 'linux/amd64', '-f', 'Dockerfile', '-t', tag, '.'])
   console.log(`· docker push ${tag}`)
   run('docker', ['push', tag])
 }
