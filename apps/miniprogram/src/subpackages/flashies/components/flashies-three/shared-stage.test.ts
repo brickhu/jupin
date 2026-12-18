@@ -6,7 +6,6 @@ import {
   F3_ANCHOR_STEP_Z,
   F3_FIT_WIDTH_RATIO,
   F3_GROUND_Y,
-  F3_INFINITY_Y_OFFSET,
   F3_INFINITY_Y_HEIGHT_RATIO,
   F3_FRONT_HOME_DIST,
   F3_SIDE_HOME_DIST,
@@ -398,19 +397,26 @@ describe('infinity 正面机位的 fit 补偿（与饼干同屏宽）', () => {
     expect(src).toContain('const scale = (metrics.targetSize * fit) / longest')
   })
 
-  it('infinity 使用专属向下偏移，再用自身高度的 20% 继续下移；其它场景保持统一地面位置', () => {
-    expect(F3_INFINITY_Y_OFFSET).toBeLessThan(0)
+  it('infinity 只把模型下移 20% 图形高度（取景中心不动，否则相机跟着走 → 位移无效）', () => {
     expect(F3_INFINITY_Y_HEIGHT_RATIO).toBe(-0.2)
     const src = readFileSync(new URL('./shared-stage.ts', import.meta.url), 'utf-8')
-    expect(src).toContain('F3_INFINITY_Y_OFFSET + F3_INFINITY_Y_HEIGHT_RATIO * model.bounds.height * scale')
-    // 375×812：extra = -20% × 图形世界高度（≈ -0.089 世界单位）
+    // 偏移只加在模型 root 的 y 上；centers（相机 target / 灯光组用）必须用不含偏移的 baseY
+    expect(src).toContain("const yOffset = kind === 'infinity' ? F3_INFINITY_Y_HEIGHT_RATIO * model.bounds.height * scale : 0")
+    expect(src).toContain('const rootY = baseY + yOffset')
+    expect(src).toContain('const center = [pos.x, baseY, pos.z]')
+    expect(src).not.toContain('const center = [pos.x, rootY, pos.z]')
+    // 数值：375×812 → 20% × 图形世界高度 ≈ 0.089 世界单位 ≈ 屏高 3.1%
     const m = createInfinity3DModel()
     const { targetSize } = f3StageMetrics(375, 812)
     const scale = (targetSize * (F3_FRONT_HOME_DIST / F3_SIDE_HOME_DIST)) / Math.max(m.bounds.width, m.bounds.height, 1)
     const heightWorld = m.bounds.height * scale
-    const extra = F3_INFINITY_Y_HEIGHT_RATIO * heightWorld
-    expect(extra).toBeCloseTo(-0.2 * heightWorld, 6)
-    expect(extra).toBeLessThan(-0.08)
-    expect(extra).toBeGreaterThan(-0.1)
+    const yOffset = F3_INFINITY_Y_HEIGHT_RATIO * heightWorld
+    expect(yOffset).toBeCloseTo(-0.2 * heightWorld, 6)
+    expect(yOffset).toBeLessThan(-0.08)
+    expect(yOffset).toBeGreaterThan(-0.1)
+    const ndc = Math.abs(yOffset) / (F3_FRONT_HOME_DIST * Math.tan((F3_BASE_FOV * Math.PI) / 360))
+    const screenFrac = ndc / 2
+    expect(screenFrac).toBeGreaterThan(0.025)
+    expect(screenFrac).toBeLessThan(0.04)
   })
 })

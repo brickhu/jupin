@@ -16,7 +16,7 @@
  * 之后按同一步距继续向纵深延伸，所以任意长度的 view 序列都能沿用同一套机位公式）。
  * 每个槽位按 `view.scene` 建 cookie / trophy / flame / infinity 的 root（`createFlashiesModel`），
  * 三屏的底边统一落在 F3_GROUND_Y（= F3_ICON_CENTERS[0].y − 0.5069 = 0.238）这张水平面上；
- * infinity（无限能量环）额外应用 F3_INFINITY_Y_OFFSET + F3_INFINITY_Y_HEIGHT_RATIO×自身高度 下移，其余场景不偏移：
+ * infinity（无限能量环）额外按自身高度的 F3_INFINITY_Y_HEIGHT_RATIO 下移 —— 只挪模型 root，不动取景中心（否则相机跟着走，位移无效），其余场景不偏移：
  *   `scale = 0.65 × 2 × dist × tan(fov/2) × aspect / max(bounds.width, bounds.height)`
  *   `root.position.y = F3_GROUND_Y + bounds.height / 2 × scale`
  * 于是屏上最大边 ≈ 画框宽的 68%（要求 60–70%），中心在画框中心上方 ≈ 22%（实拍约 22.7%）。
@@ -87,11 +87,11 @@ import {
 
 /** 三屏统一的地面高度（世界 y）：0.745 − 0.5069 = 0.238；三屏 root 的底边都落在这里。 */
 export const F3_GROUND_Y = F3_ICON_CENTERS[0][1] - 0.5069
-/** 无限能量 ∞ 环在画布内向下微移；只影响 infinity，不动其它 flash 图标。 */
-export const F3_INFINITY_Y_OFFSET = -0.12
 /**
- * infinity 再按**图形自身高度**的比例下移：-0.20 = 下移 20% 图形高度（用户 2026-12-18）。
- * 注意是「世界长度的 20% 图形高度」＝ `bounds.height * scale * ratio`，换机型/屏幕也跟着图形大小走。
+ * ⭐ infinity 在画布内下移 = 图形自身高度的比例：-0.20 = 下移 20% 图形高度（用户 2026-12-18）。
+ * ⚠️ 只作用在 `model.root.position.y`，**绝不能**算进 `centers`（相机 target 从它派生）——
+ *    之前 F3_INFINITY_Y_OFFSET=-0.12 与高度比都加在 rootY，而 centers 也用了 rootY →
+ *    相机跟着一起下移，屏幕上纹丝不动（用户 2026-12-18：「位移完全不生效」）。
  */
 export const F3_INFINITY_Y_HEIGHT_RATIO = -0.2
 /** 定格时图标最长边占画框宽度的比例（要求 60–70%；取 65% 作 fit 目标，投影后约 67.7%）。 */
@@ -333,17 +333,16 @@ export function createSharedThreeStage(canvas, gl, width, height, dpr) {
      */
     const fit = kind === 'infinity' ? F3_FRONT_HOME_DIST / F3_SIDE_HOME_DIST : 1
     const scale = (metrics.targetSize * fit) / longest
-    const rootY =
-      F3_GROUND_Y +
-      (model.bounds.height / 2) * scale +
-      (kind === 'infinity'
-        ? F3_INFINITY_Y_OFFSET + F3_INFINITY_Y_HEIGHT_RATIO * model.bounds.height * scale
-        : 0)
+    /** 槽位中心（不含 infinity 下移）：相机 target / 灯光组都认它 */
+    const baseY = F3_GROUND_Y + (model.bounds.height / 2) * scale
+    /** ∞ 专属下移：只移动模型本身（世界单位的 20% 图形高度 = bounds.height * scale * ratio） */
+    const yOffset = kind === 'infinity' ? F3_INFINITY_Y_HEIGHT_RATIO * model.bounds.height * scale : 0
+    const rootY = baseY + yOffset
     const pos = f3SlotAnchor(anchor)
     model.root.position.set(pos.x, rootY, pos.z)
     model.root.scale.setScalar(scale)
     model.root.visible = false
-    const center = [pos.x, rootY, pos.z]
+    const center = [pos.x, baseY, pos.z]
     centers[anchor] = center
     sceneByAnchor[anchor] = kind
     return { kind, entry, anchor, center, scale, rootY }
