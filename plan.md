@@ -27,12 +27,6 @@
 
 ## 在做
 
-- [ ] **B317** **无限能量 flash 的 ∞ 造型重做：方形玻璃条扭转 + 中段明确相交**（用户 2026-12-18：「太丑了！」）
-  · B316 那版截面太圆、像一根粗管。这一版把截面改成接近方形的超椭圆（.19 × .07，指数 .18），
-    并绕切线按 `TWIST_AMP=0.9·sin t` 来回扭 —— 是**一块方形玻璃条被拧成 ∞**；
-    z 的 `.20·sin t` 继续让交叉处一前一后，从正面看**中间两段明确相交 / 叠压**。
-  · 颜色渐变 / 玻璃壳 / 正面机位 / 能量页接入 / ui-kit 入口沿用 B316。
-  **做完的标志**：预演截图是「扭了方玻璃」的 ∞、中段可见交叉；miniprogram test / typecheck / build 通过；commit 带 `plan B317`。
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。
@@ -2879,6 +2873,13 @@
     能量页：waitPassArrival 返回新截止时间 → show → clicked → hide → done；没到账不弹，闪屏失败回落 toast「无限能量已开通」；
     注册 flashies-three + placeholder + preloadRule；ui-kit 的 flashies 小节加「打开『无限能量已激活』flash」测试入口（单屏）。
   **做完的标志**：∞ 预演截图无 seam、红蓝渐变在流；miniprogram typecheck/test 通过；commit 带 `plan B316`。
+
+- [x] **B317** **无限能量 flash 的 ∞ 造型重做：方形玻璃条扭转 + 中段明确相交**（用户 2026-12-18：「太丑了！」）
+  · B316 那版截面太圆、像一根粗管。这一版把截面改成接近方形的超椭圆（.19 × .07，指数 .18），
+    并绕切线按 `TWIST_AMP=0.9·sin t` 来回扭 —— 是**一块方形玻璃条被拧成 ∞**；
+    z 的 `.20·sin t` 继续让交叉处一前一后，从正面看**中间两段明确相交 / 叠压**。
+  · 颜色渐变 / 玻璃壳 / 正面机位 / 能量页接入 / ui-kit 入口沿用 B316。
+  **做完的标志**：预演截图是「扭了方玻璃」的 ∞、中段可见交叉；miniprogram test / typecheck / build 通过；commit 带 `plan B317`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
