@@ -6,6 +6,7 @@ import {
   energyPassEndAt,
   energyPassEndText,
   energyPassExpireText,
+  energyPassRemainingText,
   isEnergyPassActive,
 } from './energy-pass'
 
@@ -84,5 +85,24 @@ describe('无限能量激活 flash 的失效文案', () => {
     const local = new Date(2026, 11, 20, 11, 45)
     expect(energyPassExpireText(local.toISOString())).toBe('2026年12月20日11:45失效')
     for (const v of [null, undefined, '', 'not-a-date']) expect(energyPassExpireText(v)).toBe('')
+  })
+})
+
+describe('无限能量 · 余额下方的剩余时间文案（用户 2026-12-18）', () => {
+  const now = at('2026-12-18T19:00:00+08:00')
+
+  it('♾️无限能量将于N天N小时后失效；小时向上取整（刚买 1 天包 = 1天0小时）', () => {
+    const day = (h: number) => new Date(now.getTime() + h * 3_600_000)
+    expect(energyPassRemainingText(day(24), now)).toBe('♾️无限能量将于1天0小时后失效')
+    expect(energyPassRemainingText(day(24.5), now)).toBe('♾️无限能量将于1天1小时后失效')
+    expect(energyPassRemainingText(day(30 * 24), now)).toBe('♾️无限能量将于30天0小时后失效')
+    // 剩不到 1 小时 → 0天1小时（不是 0天0小时）
+    expect(energyPassRemainingText(new Date(now.getTime() + 60_000), now)).toBe('♾️无限能量将于0天1小时后失效')
+  })
+
+  it('已过期 / 刚好到期 / 坏值 → 空串（不渲染）', () => {
+    for (const v of [null, undefined, '', 'not-a-date', now, new Date(now.getTime() - 1)]) {
+      expect(energyPassRemainingText(v, now)).toBe('')
+    }
   })
 })

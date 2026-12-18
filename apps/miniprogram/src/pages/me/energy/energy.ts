@@ -3,6 +3,7 @@ import {
   COOKIES_PER_ENERGY,
   GOODS_KIND,
   energyDisplay,
+  energyPassRemainingText,
 } from '@jushuo/shared'
 import type { AdEnergyResponse, ShopGoodsItem } from '@jushuo/shared'
 import { explainXpayError } from '@jushuo/shared'
@@ -188,8 +189,10 @@ Page({
     energyInfiniteUntil: null as string | null,
     /** ⭐ 生效期显示 ♾️；否则是「80%」 */
     energyText: '0%',
-    /** ⭐ 「截止2026年12月07日」—— 只在生效期有值 */
+    /** ⭐ 「截止2026年12月07日」—— 只在生效期有值（购买区当前生效中 / 帮助文案用） */
     energyEndText: '',
+    /** ⭐ 余额下方「♾️无限能量将于N天N小时后失效」—— 生效期才有（用户 2026-12-18） */
+    energyRemainText: '',
     infinite: false,
     /** ⭐ 余额环（SVG data URI）；无限能量时画满环 */
     energyRing: '',
@@ -306,6 +309,7 @@ Page({
         infinite: display.infinite,
         energyText: animate ? this.data.energyText : balanceText,
         energyEndText: display.endText,
+        energyRemainText: display.infinite ? energyPassRemainingText(energy.energyInfiniteUntil) : '',
         energyRing: animate ? this.data.energyRing : ringDataUri(display.infinite ? 100 : energy.energy, '#8b5cf6'),
         perChallenge: energy.perChallenge,
         dailyFloor: energy.dailyFloor,

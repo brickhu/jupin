@@ -86,6 +86,28 @@ export function energyPassExpireText(until: string | Date | null | undefined): s
   )
 }
 
+/**
+ * ⭐ 「♾️无限能量将于N天N小时后失效」—— 能量页余额下方的倒计时文案（用户 2026-12-18）。
+ *
+ * ⚠️ 小时**向上取整**后再拆成「N天N小时」：刚买 1 天包显示「1天0小时」而不是「0天23小时」；
+ *    剩不到 1 小时显示「0天1小时」；已过期 / 解析不出来返回空串（调用方据此不渲染这一行）。
+ * ⚠️ 与 energyPassEndText / energyPassExpireText 不同：这是**相对当前时刻**的剩余量，
+ *    调用方必须传入 `now`（页面在每次 load 时取一次；不自己跑定时器）。
+ */
+export function energyPassRemainingText(
+  until: string | Date | null | undefined,
+  now: Date = new Date(),
+): string {
+  const t = timeOf(until)
+  if (t === null) return ''
+  const left = t - now.getTime()
+  if (left <= 0) return ''
+  const totalHours = Math.ceil(left / 3_600_000)
+  const days = Math.floor(totalHours / 24)
+  const hours = totalHours % 24
+  return '♾️无限能量将于' + days + '天' + hours + '小时后失效'
+}
+
 export interface EnergyDisplay {
   /** 是否处于无限能量生效期 */
   infinite: boolean

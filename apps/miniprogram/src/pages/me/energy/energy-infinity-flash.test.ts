@@ -76,4 +76,13 @@ describe('能量页 · 无限能量激活 flash', () => {
     expect(block).not.toContain('生效中')
     expect(block).not.toContain('无限能量生效中')
   })
+
+  it('生效期余额下方显示「♾️无限能量将于N天N小时后失效」（相对当前时刻），下方文案更新', () => {
+    expect(TS).toContain("energyRemainText: display.infinite ? energyPassRemainingText(energy.energyInfiniteUntil) : ''")
+    expect(WXML).toContain('wx:if="{{infinite}}">{{energyRemainText}}</text>')
+    // 购买区的「当前生效中 · 截止…」仍用 energyEndText（绝对日期）
+    expect(WXML).toContain('当前生效中 · {{energyEndText}}')
+    expect(WXML).toContain('无限能量生效期间，提交口语测评不消耗能量，也不产生流水；')
+    expect(WXML).not.toContain('截止前提交口语测评不消耗能量')
+  })
 })

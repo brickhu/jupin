@@ -26,7 +26,8 @@
         <view class="flex items-baseline mt-xs">
           <text class="text-72rpx font-bold text-page-on leading-[1]">{{energyText}}</text>
         </view>
-        <text class="text-22rpx text-page-on/50 block mt-sm" wx:if="{{infinite}}">{{energyEndText}}</text>
+        <!-- ⭐ 余额下方：♾️无限能量将于N天N小时后失效（相对当前时刻的剩余量，用户 2026-12-18） -->
+        <text class="text-22rpx text-page-on/50 block mt-sm" wx:if="{{infinite}}">{{energyRemainText}}</text>
       </view>
       <!-- ⭐ 环是 SVG data URI（真机不渲染 conic-gradient，见 lib/ring.ts）；中间叠一个状态图标 -->
       <view class="w-[120rpx] h-[120rpx] shrink-0 relative">
@@ -41,7 +42,7 @@
 
     <view class="flex items-start">
       <text class="flex-1 text-24rpx text-page-on/65 leading-[1.6]" wx:if="{{!infinite}}">每次口语测评消耗 {{perChallenge}}% 的能量，每日 24 点自动恢复能量至 {{dailyFloor}}%</text>
-      <text class="flex-1 text-24rpx text-page-on/65 leading-[1.6]" wx:else>无限能量生效中 —— 截止前提交口语测评不消耗能量，也不产生流水</text>
+      <text class="flex-1 text-24rpx text-page-on/65 leading-[1.6]" wx:else>无限能量生效期间，提交口语测评不消耗能量，也不产生流水；</text>
       <view class="shrink-0 ml-sm p-xs" bindtap="onHelp" hover-class="active__opacity-60">
         <ui-icon class="text-[36rpx] text-page-on/50" name="mdi:help-circle-outline" />
       </view>
