@@ -27,11 +27,6 @@
 
 ## 在做
 
-- [ ] **B313** **修 `deploy --image` 的镜像架构：本机 docker build 要显式 `--platform linux/amd64`**
-  · 2026-12-18 实测：Apple Silicon 上 `docker build` 默认出 linux/arm64 镜像，
-    推到云托管后容器起不来（只报 initenv.sh 的 `cannot exec in a stopped state`）⇒ 版本卡在 creating。
-  · 修：docker build 加 `--platform linux/amd64`；注释记清症状。
-  **做完的标志**：`--image` 部署的版本 normal、`/health` 的 build sha 是本提交；commit 带 `plan B313`。
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。
@@ -2847,6 +2842,12 @@
     但脚本把完整 `ccr.../repo:tag` 传给 `--libraryImage` ⇒ CLI 用它跟 `Images[].Tag` 比 ⇒ 报「镜像不存在」。
   · 修：只传 `:` 后面的 tag；注释写清这个 CLI 契约。
   **做完的标志**：`--image` 部署能过；commit 带 `plan B312`。
+
+- [x] **B313** **修 `deploy --image` 的镜像架构：本机 docker build 要显式 `--platform linux/amd64`**
+  · 2026-12-18 实测：Apple Silicon 上 `docker build` 默认出 linux/arm64 镜像，
+    推到云托管后容器起不来（只报 initenv.sh 的 `cannot exec in a stopped state`）⇒ 版本卡在 creating。
+  · 修：docker build 加 `--platform linux/amd64`；注释记清症状。
+  **做完的标志**：`--image` 部署的版本 normal、`/health` 的 build sha 是本提交；commit 带 `plan B313`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
