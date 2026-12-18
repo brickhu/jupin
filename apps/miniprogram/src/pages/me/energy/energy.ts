@@ -332,18 +332,23 @@ Page({
        */
       const prevEnergy = Number(this.data.energy) || 0
       const animate = !this.data.loading && !display.infinite && !this.data.infinite && energy.energy > prevEnergy
+      /**
+       * ⭐ 无限能量生效期内：余额下面的大字显示 **100%**（不再显示 ♾️），
+       *    右侧圆环照常画满，圆心用无限图标（与用户面板同一口径，用户 2026-12-18）。
+       */
+      const balanceText = display.infinite ? '100%' : display.text
       this.setData({
         loading: false,
         energy: energy.energy,
         energyInfiniteUntil: energy.energyInfiniteUntil,
         infinite: display.infinite,
-        energyText: animate ? this.data.energyText : display.text,
+        energyText: animate ? this.data.energyText : balanceText,
         energyEndText: display.endText,
         energyRing: animate ? this.data.energyRing : ringDataUri(display.infinite ? 100 : energy.energy, '#8b5cf6'),
         perChallenge: energy.perChallenge,
         dailyFloor: energy.dailyFloor,
         ...cookie,
-        adNote: display.infinite ? '无限能量生效中，无需补充' : adRewardPromiseText(),
+        adNote: adRewardPromiseText(),
         rows: energy.items.map(toRow),
         hasMore: energy.nextBefore !== null,
         packs: shop.items

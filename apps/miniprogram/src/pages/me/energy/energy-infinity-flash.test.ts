@@ -60,4 +60,20 @@ describe('能量页 · 无限能量激活 flash', () => {
     expect(TS).toContain('if (this.flashiesOpen) this.onFlashiesInterrupt()')
     expect(TS).toContain('this.flashiesOpen = false')
   })
+
+  it('无限能量生效期内：余额大字 100%（不是 ♾️）、右侧圆环满 + ∞ 图标；补给区块整块隐藏', () => {
+    expect(TS).toContain("const balanceText = display.infinite ? '100%' : display.text")
+    expect(TS).toContain('energyText: animate ? this.data.energyText : balanceText')
+    // 右侧圆环：生效期画满（ringDataUri(100)）+ 圆心无限图标（原有）
+    expect(TS).toContain('ringDataUri(display.infinite ? 100 : energy.energy')
+    expect(WXML).toContain('name="{{infinite ? \'mdi:infinity\' : \'mdi:lightning-bolt\'}}"')
+    // 补给区块（看广告 + 吃饼干）整块 wx:if="{{!infinite}}"
+    const at = WXML.indexOf('── ② 补给')
+    const tagStart = WXML.indexOf('<view class="card', at)
+    const tagEnd = WXML.indexOf('>', tagStart)
+    expect(WXML.slice(tagStart, tagEnd)).toContain('wx:if="{{!infinite}}"')
+    const block = WXML.slice(tagStart, WXML.indexOf('── ③', tagStart))
+    expect(block).not.toContain('生效中')
+    expect(block).not.toContain('无限能量生效中')
+  })
 })

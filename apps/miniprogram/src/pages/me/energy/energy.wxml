@@ -50,18 +50,17 @@
 
   <!-- ── ② 补给（不花钱的两条路）─────────────────────────────
      ⭐ 看广告 +N% 与吃饼干补满都不花钱，所以排在购买之前。
-     ⚠️ 无限能量生效期内两个入口都置灰：补了也用不上，只会白看广告 / 白花饼干。 -->
-  <view class="card mt-[24rpx] px-md">
+     ⚠️ 无限能量生效期内整块隐藏（用户 2026-12-18：补了也用不上，看广告 / 吃饼干区块直接不显示）。 -->
+  <view class="card mt-[24rpx] px-md" wx:if="{{!infinite}}">
     <!-- 看广告 -->
     <view class="flex items-center py-md border-b-[1rpx] border-b-solid border-b-surface-strong">
       <view class="flex-1 min-w-0 pr-[24rpx]">
         <text class="text-28rpx font-medium text-page-on block">看广告补给+{{adReward}}%</text>
         <text class="text-22rpx text-page-on/50 block mt-xs">{{adNote}}</text>
       </view>
-      <view class="shrink-0 px-lg py-[18rpx] rounded-full text-26rpx font-medium {{adRewarding || infinite || energy >= dailyFloor ? 'bg-surface-strong text-page-on/50' : 'bg-primary text-primary-on'}}"
-            bindtap="onAdReward" hover-class="{{adRewarding || infinite || energy >= dailyFloor ? '' : 'active__opacity-60'}}">
+      <view class="shrink-0 px-lg py-[18rpx] rounded-full text-26rpx font-medium {{adRewarding || energy >= dailyFloor ? 'bg-surface-strong text-page-on/50' : 'bg-primary text-primary-on'}}"
+            bindtap="onAdReward" hover-class="{{adRewarding || energy >= dailyFloor ? '' : 'active__opacity-60'}}">
         <text wx:if="{{adRewarding}}">播放中…</text>
-        <text wx:elif="{{infinite}}">生效中</text>
         <text wx:elif="{{energy >= dailyFloor}}">已满</text>
         <text wx:else>看广告</text>
       </view>
@@ -71,14 +70,12 @@
     <view class="flex items-center py-md">
       <view class="flex-1 min-w-0 pr-[24rpx]">
         <text class="text-28rpx font-medium text-page-on block">吃饼干补给至{{dailyFloor}}%</text>
-        <text class="text-22rpx text-page-on/50 block mt-xs" wx:if="{{infinite}}">无限能量生效中，无需补充</text>
-        <text class="text-22rpx text-page-on/50 block mt-xs" wx:elif="{{cookieNeed > 0}}">补足当前能量条需消耗 {{cookieCost}} 块饼干</text>
+        <text class="text-22rpx text-page-on/50 block mt-xs" wx:if="{{cookieNeed > 0}}">补足当前能量条需消耗 {{cookieCost}} 块饼干</text>
         <text class="text-22rpx text-page-on/50 block mt-xs" wx:else>能量已经是满的</text>
       </view>
-      <view class="shrink-0 px-lg py-[18rpx] rounded-full text-26rpx font-medium {{exchanging || infinite || !cookieCanExchange ? 'bg-surface-strong text-page-on/50' : 'bg-primary text-primary-on'}}"
-            bindtap="onExchange" hover-class="{{exchanging || infinite || !cookieCanExchange ? '' : 'active__opacity-60'}}">
+      <view class="shrink-0 px-lg py-[18rpx] rounded-full text-26rpx font-medium {{exchanging || !cookieCanExchange ? 'bg-surface-strong text-page-on/50' : 'bg-primary text-primary-on'}}"
+            bindtap="onExchange" hover-class="{{exchanging || !cookieCanExchange ? '' : 'active__opacity-60'}}">
         <text wx:if="{{exchanging}}">兑换中…</text>
-        <text wx:elif="{{infinite}}">生效中</text>
         <text wx:elif="{{cookieNeed <= 0}}">已满</text>
         <text wx:elif="{{cookieCanExchange}}">吃饼干</text>
         <text wx:else>饼干不够</text>
