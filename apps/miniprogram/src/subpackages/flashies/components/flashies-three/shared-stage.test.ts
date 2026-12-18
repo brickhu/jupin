@@ -6,6 +6,7 @@ import {
   F3_ANCHOR_STEP_Z,
   F3_FIT_WIDTH_RATIO,
   F3_GROUND_Y,
+  F3_INFINITY_Y_OFFSET,
   F3_FRONT_HOME_DIST,
   F3_SIDE_HOME_DIST,
   f3EaseInOut,
@@ -393,5 +394,11 @@ describe('infinity 正面机位的 fit 补偿（与饼干同屏宽）', () => {
     const src = readFileSync(new URL('./shared-stage.ts', import.meta.url), 'utf-8')
     expect(src).toContain("const fit = kind === 'infinity' ? F3_FRONT_HOME_DIST / F3_SIDE_HOME_DIST : 1")
     expect(src).toContain('const scale = (metrics.targetSize * fit) / longest')
+  })
+
+  it('infinity 使用专属向下偏移，其它场景保持统一地面位置', () => {
+    expect(F3_INFINITY_Y_OFFSET).toBeLessThan(0)
+    const src = readFileSync(new URL('./shared-stage.ts', import.meta.url), 'utf-8')
+    expect(src).toContain("(kind === 'infinity' ? F3_INFINITY_Y_OFFSET : 0)")
   })
 })

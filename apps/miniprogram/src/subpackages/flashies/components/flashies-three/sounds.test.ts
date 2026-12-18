@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { HIDE_SOUND_SRC, SCENE_ENTER_SOUNDS, createSceneSoundTimeline, sceneEnterSounds } from './sounds'
 
@@ -5,13 +6,16 @@ import { HIDE_SOUND_SRC, SCENE_ENTER_SOUNDS, createSceneSoundTimeline, sceneEnte
  * 场景音效归 scene 的入场动画时钟：cookie 220ms / trophy 0ms / flame 0ms；每 cue 只响一次。
  */
 describe('flashies-three 场景音效', () => {
-  it('固定配套表：cookie 220ms cookie-land；trophy 0ms trophy；flame 0ms match', () => {
+  it('固定配套表：cookie / trophy / flame / infinity 各自使用对应入场 cue', () => {
     expect(SCENE_ENTER_SOUNDS.cookie).toEqual([{ at: 220, src: '/assets/cookie-land.wav' }])
     expect(SCENE_ENTER_SOUNDS.trophy).toEqual([{ at: 0, src: '/assets/trophy.wav' }])
     expect(SCENE_ENTER_SOUNDS.flame).toEqual([{ at: 0, src: '/assets/match.wav' }])
-    // infinity（无限能量 flash）没有入场音效；不能回落到 cookie 的落地声
-    expect(SCENE_ENTER_SOUNDS.infinity).toEqual([])
-    expect(sceneEnterSounds('infinity')).toEqual([])
+    expect(SCENE_ENTER_SOUNDS.infinity).toEqual([{ at: 110, src: '/assets/liquid-glass-flow.wav' }])
+    expect(sceneEnterSounds('infinity')).toEqual([{ at: 110, src: '/assets/liquid-glass-flow.wav' }])
+  })
+
+  it('infinity 的液体玻璃管道音效资源存在于小程序静态资产目录', () => {
+    expect(existsSync(new URL('../../../../assets/liquid-glass-flow.wav', import.meta.url))).toBe(true)
   })
 
   it('返回副本 + 未知 scene 回落 cookie', () => {
@@ -48,6 +52,19 @@ describe('flashies-three 场景音效', () => {
     expect(played).toEqual(['/assets/trophy.wav', '/assets/match.wav'])
     tl.tick(7500)
     expect(played).toEqual(['/assets/trophy.wav', '/assets/match.wav'])
+  })
+
+  it('infinity：入场 110ms 播放液体流过玻璃管道声，且只响一次', () => {
+    const played: string[] = []
+    const tl = createSceneSoundTimeline((src) => played.push(src))
+    tl.begin('infinity', 4000)
+    expect(played).toEqual([])
+    tl.tick(4109)
+    expect(played).toEqual([])
+    tl.tick(4110)
+    expect(played).toEqual(['/assets/liquid-glass-flow.wav'])
+    tl.tick(4200)
+    expect(played).toEqual(['/assets/liquid-glass-flow.wav'])
   })
 
   it('reset 会停掉未触发的 cue；切 scene 重新起时钟；播放抛错不影响状态', () => {

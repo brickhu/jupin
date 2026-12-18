@@ -14,7 +14,7 @@ import {
  * ⭐ 无限能量 flash 的 3D 图标守卫（用户 2026-12-18 实拍反馈后的口径）：
  *   · 形状是参考图拟合的 ∞（宽:高 1.93、交叉在原点）；
  *   · **一层圆润玻璃体** —— 不是「外壳+内芯」割裂的两层，不是硬棱菱形（边角割手）；
- *   · 自转：update 转 art 组；玻璃体 castShadow，身后竖着 ShadowMaterial 接收面（水平地面看不到）。
+ *   · 自转：update 转 art 组；柔影用独立的径向渐变平面，不参与真实阴影映射。
  */
 describe('infinity3d-model —— 圆润玻璃 ∞ + 流动渐变 + 自转 + 阴影', () => {
   it('中心线是 ∞：x 宽 2、y 上下对称；中心零点过交叉处', () => {
@@ -48,7 +48,7 @@ describe('infinity3d-model —— 圆润玻璃 ∞ + 流动渐变 + 自转 + 阴
     expect(c[1]).toBeCloseTo(a[1], 6)
   })
 
-  it('⭐ 一层玻璃体（不是外壳+内芯）+ 有厚度 + 自转 + 身后阴影', () => {
+  it('⭐ 一层玻璃体（不是外壳+内芯）+ 有厚度 + 自转 + 独立柔影', () => {
     const m = createInfinity3DModel()
     expect(m.bounds.width).toBeGreaterThan(m.bounds.height)
     expect(m.bounds.height).toBeGreaterThan(0.5)
@@ -62,18 +62,20 @@ describe('infinity3d-model —— 圆润玻璃 ∞ + 流动渐变 + 自转 + 阴
     const mesh = artMeshes[0]
     expect(mesh.material.uniforms.uTime).toBeTruthy()
     expect(mesh.material.transparent).toBe(true)
-    expect(mesh.castShadow).toBe(true)
+    expect(mesh.castShadow).toBe(false)
 
-    // 阴影：ShadowMaterial 接收面竖在身后（z<0），挂在 root 不跟 art 转；淡出一起淡
-    const shadow: any = (m.root.children as any[]).find((c: any) => c.material && c.material.isShadowMaterial)
+    // 柔影：普通半透明平面固定在 root，不参与真实阴影映射，也不跟 art 自转；淡出一起淡
+    const shadow: any = (m.root.children as any[]).find((c: any) => c.material && c.material.isMeshBasicMaterial)
     expect(shadow).toBeTruthy()
-    expect(shadow.receiveShadow).toBe(true)
+    expect(shadow.receiveShadow).not.toBe(true)
+    expect(shadow.material.depthTest).toBe(false)
+    expect(shadow.material.depthWrite).toBe(false)
     expect(art.children.includes(shadow)).toBe(false)
     expect(shadow.position.z).toBeLessThan(-0.2)
     m.update(1.25, 1)
     expect(shadow.material.opacity).toBe(0)
     m.update(1.25, 0)
-    expect(shadow.material.opacity).toBeGreaterThan(0.2)
+    expect(shadow.material.opacity).toBeGreaterThan(0.1)
 
     // 自转：update(t) 只转 art 组；root 自身不被改（位置/缩放归舞台）
     m.update(0, 0)
@@ -88,7 +90,7 @@ describe('infinity3d-model —— 圆润玻璃 ∞ + 流动渐变 + 自转 + 阴
   it('update：uTime 跟着 t 走；退出进度把 uFade 降到 0、回来又能回到 1', () => {
     const m = createInfinity3DModel()
     const mats: any[] = []
-    // 只有玻璃体带 uTime（阴影的 ShadowMaterial 没有）
+    // 只有玻璃体带 uTime（柔影是静态墙面层）
     m.root.traverse((o: any) => { if (o.isMesh && o.material.uniforms && o.material.uniforms.uTime) mats.push(o.material) })
     expect(mats).toHaveLength(1)
     m.update(1.25, 0)

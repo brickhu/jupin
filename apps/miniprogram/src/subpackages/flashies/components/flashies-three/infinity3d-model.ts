@@ -15,8 +15,8 @@
  *     上方主光 + 右前补光（与饼干同一套棚灯方向：models.createFlashiesLighting）+ 掠射泛白 + 高光；
  *     微透（alpha 0.88→1.0 掠射）：交叉处能透出后面那段，更像玻璃。
  *   · **自转**：update 里 `art.rotation.y = t * INFINITY_SPIN_SPEED`（转 art 组，不动 root）。
- *   · **阴影**：共享主光（VSM）把 ∞ 的影子投到身后竖着的 ShadowMaterial 接收面上（z=-0.30；水平地面在 9° 俯角下看不到）；
- *     认主光方向（前上）→ 影子落在图标下方。
+ *   · **柔影**：不使用 cast/receiveShadow 的真实阴影（墙地地平线和模型裁切区会把硬影切成两段）；
+ *     改为独立的墙面柔光层，固定在不自转的 root 上、随槽位一起移动，避免随图标动画容器裁切。
  *   · **画面位置**：正面机位比通用机位离相机近 ~17% → shared-stage 的 slotFor 对 infinity 按距离比缩 fit，
  *     屏幕宽度 = 65% 画框（与饼干同款），垂直中心同锚点。
  *   · 不依赖 transmission / WebGL2（小程序 canvas 只给 WebGL1 也成立）。
@@ -27,10 +27,11 @@
 import {
   BufferAttribute,
   BufferGeometry,
+  CanvasTexture,
   Group,
   Mesh,
+  MeshBasicMaterial,
   PlaneGeometry,
-  ShadowMaterial,
   ShaderMaterial,
 } from './three-bundle'
 import type { FlashiesModel } from './models'
@@ -253,7 +254,7 @@ export function createInfinity3DModel(): Infinity3DModel {
     depthWrite: true,
   })
   const mesh = new Mesh(geo, mat)
-  mesh.castShadow = true
+  mesh.castShadow = false
   art.add(mesh)
 
   const bounds = {
@@ -263,18 +264,36 @@ export function createInfinity3DModel(): Infinity3DModel {
   }
 
   /**
-   * ⭐ 空间里的阴影（用户 2026-12-18）：
-   *   · 共享舞台的主光是 VSM 带阴影的（models.createFlashiesLighting 的 key.castShadow）；
-   *     ⚠️ 不能放「水平地面」：flash 相机俯角只有 9.2°，水平面侧过来只剩一条线 / 被 ∞ 自己挡住。
-   *   · 用 ShadowMaterial 平面**竖在 ∞ 后面**（z=-0.30：主光从正上偏前来，投影向下错开 ≈ 0.20 世界 ≈ 0.57 模型单位）；
-   *     挂在 root（不转）而不是 art：墙不跟着 ∞ 转；淡出时 shadowMat.opacity 跟着 1→0。
+   * 柔和的墙面接触光：用径向渐变 alpha 的贴图替代真实投影，避免墙地地平线和动画容器形成硬切口。
+   * 平面挂在 root 而非 art：不随 ∞ 自转，但随槽位移动；离场时与模型一起淡出。
    */
-  const SHADOW_OPACITY = 0.30
+  const SHADOW_OPACITY = 0.14
   const SHADOW_PLANE_Z = -0.30
-  const shadowMat = new ShadowMaterial({ opacity: SHADOW_OPACITY, transparent: true, depthWrite: false })
-  const shadowPlane = new Mesh(new PlaneGeometry(4.2, 3.2), shadowMat)
+  const shadowCanvas = typeof wx !== 'undefined' && wx.createOffscreenCanvas
+    ? wx.createOffscreenCanvas({ type: '2d', width: 128, height: 128 })
+    : null
+  const shadowTexture = shadowCanvas ? new CanvasTexture(shadowCanvas) : null
+  if (shadowCanvas) {
+    const ctx = shadowCanvas.getContext('2d')
+    const gradient = ctx.createRadialGradient(64, 64, 4, 64, 64, 62)
+    gradient.addColorStop(0, 'rgba(20, 14, 34, 0.42)')
+    gradient.addColorStop(0.42, 'rgba(20, 14, 34, 0.20)')
+    gradient.addColorStop(1, 'rgba(20, 14, 34, 0)')
+    ctx.clearRect(0, 0, 128, 128)
+    ctx.fillStyle = gradient
+    ctx.fillRect(0, 0, 128, 128)
+    shadowTexture.needsUpdate = true
+  }
+  const shadowMat = new MeshBasicMaterial({
+    color: 0x502c8e,
+    map: shadowTexture,
+    transparent: true,
+    opacity: SHADOW_OPACITY,
+    depthWrite: false,
+    depthTest: false,
+  })
+  const shadowPlane = new Mesh(new PlaneGeometry(3.0, 2.2), shadowMat)
   shadowPlane.position.set(0, -0.18, SHADOW_PLANE_Z)
-  shadowPlane.receiveShadow = true
   shadowPlane.renderOrder = -10
   root.add(shadowPlane)
 
@@ -293,6 +312,7 @@ export function createInfinity3DModel(): Infinity3DModel {
     try { mat.dispose?.() } catch (e) { /* best-effort */ }
     try { shadowPlane.geometry.dispose?.() } catch (e) { /* best-effort */ }
     try { shadowMat.dispose?.() } catch (e) { /* best-effort */ }
+    try { shadowTexture?.dispose?.() } catch (e) { /* best-effort */ }
   }
 
   update(0)

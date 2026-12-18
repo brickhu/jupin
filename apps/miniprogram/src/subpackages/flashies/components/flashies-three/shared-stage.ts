@@ -15,7 +15,8 @@
  * 第 i 个槽位的锚点沿用旧三屏的纵深序列：x = 0.9i、z = −5.5i（前三个与 F3_ICON_CENTERS 的 x/z 完全一致；
  * 之后按同一步距继续向纵深延伸，所以任意长度的 view 序列都能沿用同一套机位公式）。
  * 每个槽位按 `view.scene` 建 cookie / trophy / flame / infinity 的 root（`createFlashiesModel`），
- * 三屏的底边统一落在 F3_GROUND_Y（= F3_ICON_CENTERS[0].y − 0.5069 = 0.238）这张水平面上：
+ * 三屏的底边统一落在 F3_GROUND_Y（= F3_ICON_CENTERS[0].y − 0.5069 = 0.238）这张水平面上；
+ * infinity（无限能量环）额外应用 F3_INFINITY_Y_OFFSET 轻微下移，其余场景不偏移：
  *   `scale = 0.65 × 2 × dist × tan(fov/2) × aspect / max(bounds.width, bounds.height)`
  *   `root.position.y = F3_GROUND_Y + bounds.height / 2 × scale`
  * 于是屏上最大边 ≈ 画框宽的 68%（要求 60–70%），中心在画框中心上方 ≈ 22%（实拍约 22.7%）。
@@ -86,6 +87,8 @@ import {
 
 /** 三屏统一的地面高度（世界 y）：0.745 − 0.5069 = 0.238；三屏 root 的底边都落在这里。 */
 export const F3_GROUND_Y = F3_ICON_CENTERS[0][1] - 0.5069
+/** 无限能量 ∞ 环在画布内向下微移；只影响 infinity，不动其它 flash 图标。 */
+export const F3_INFINITY_Y_OFFSET = -0.12
 /** 定格时图标最长边占画框宽度的比例（要求 60–70%；取 65% 作 fit 目标，投影后约 67.7%）。 */
 export const F3_FIT_WIDTH_RATIO = 0.65
 /** 槽位纵深步距：第 i 个槽位锚点 x = 0.9i、z = −5.5i（前三个与 F3_ICON_CENTERS 的 x/z 对齐） */
@@ -325,7 +328,7 @@ export function createSharedThreeStage(canvas, gl, width, height, dpr) {
      */
     const fit = kind === 'infinity' ? F3_FRONT_HOME_DIST / F3_SIDE_HOME_DIST : 1
     const scale = (metrics.targetSize * fit) / longest
-    const rootY = F3_GROUND_Y + (model.bounds.height / 2) * scale
+    const rootY = F3_GROUND_Y + (model.bounds.height / 2) * scale + (kind === 'infinity' ? F3_INFINITY_Y_OFFSET : 0)
     const pos = f3SlotAnchor(anchor)
     model.root.position.set(pos.x, rootY, pos.z)
     model.root.scale.setScalar(scale)
