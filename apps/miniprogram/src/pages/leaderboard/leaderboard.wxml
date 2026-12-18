@@ -33,15 +33,18 @@
       </view>
 
       <!-- 横向滚动的排行榜参与卡（按名次） -->
-      <view wx:if="{{rows.length}}" class="w-full mt-[30rpx] px-[40rpx] box-border">
+      <view wx:if="{{rows.length}}" class="w-full mt-[30rpx]">
         <swiper class="h-[985rpx]" current="{{current}}" duration="300" bindchange="onSwiperChange">
           <swiper-item wx:for="{{rows}}" wx:key="participationId">
-            <leaderboard-card rank="{{item.rank}}" userId="{{item.userId}}" nickname="{{item.nickname}}"
-                              avatar="{{item.avatar}}" scoreInt="{{item.scoreInt}}" scoreDec="{{item.scoreDec}}"
-                              dims="{{item.dims}}" parts="{{item.parts}}" variants="{{item.variants}}"
-                              durationMs="{{item.durationMs}}" participationId="{{item.participationId}}"
-                              timeText="{{item.timeText}}" likeCount="{{item.likeCount}}" liked="{{item.liked}}"
-                              bind:like="onLike" bind:user="onUserTap" bind:voiceerror="onVoiceError" />
+            <!-- swiper 拉通全屏（滑动区域到左右边沿）；卡片本身仍居中、尺寸不变 —— 页边距放在 item 里 -->
+            <view class="h-full box-border px-[40rpx]">
+              <leaderboard-card rank="{{item.rank}}" userId="{{item.userId}}" nickname="{{item.nickname}}"
+                                avatar="{{item.avatar}}" scoreInt="{{item.scoreInt}}" scoreDec="{{item.scoreDec}}"
+                                dims="{{item.dims}}" parts="{{item.parts}}" variants="{{item.variants}}"
+                                durationMs="{{item.durationMs}}" participationId="{{item.participationId}}"
+                                timeText="{{item.timeText}}" likeCount="{{item.likeCount}}" liked="{{item.liked}}"
+                                bind:like="onLike" bind:user="onUserTap" bind:voiceerror="onVoiceError" />
+            </view>
           </swiper-item>
         </swiper>
       </view>

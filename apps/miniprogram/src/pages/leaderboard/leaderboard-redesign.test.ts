@@ -34,6 +34,15 @@ describe('排行榜首页（2026-12-18 改版）', () => {
     expect(WXML).not.toContain('<scroll-view')
   })
 
+  it('swiper 拉通全屏（可滑区域到左右边沿）；卡片仍居中、页边距放在 swiper-item 里', () => {
+    expect(WXML).toContain('class="w-full mt-[30rpx]"')
+    expect(WXML).toContain('<view class="h-full box-border px-[40rpx]">')
+    expect(WXML).not.toContain('mt-[30rpx] px-[40rpx]')
+    // 卡片本体仍是原来的宽度（由 item 内左右各 40rpx 的页边距决定）
+    expect(WXML.match(/<swiper-item/g)?.length).toBe(1)
+    expect(WXML.match(/<leaderboard-card/g)?.length).toBe(1)
+  })
+
   it('参与卡组件嵌套现成组件：sentence（逐词上色）+ score-bar（compact 维度条）+ user-voice', () => {
     expect(CARD).toContain('<sentence')
     expect(CARD).toContain('<score-bar')
