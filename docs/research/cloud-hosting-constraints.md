@@ -123,19 +123,24 @@
 本来就不可靠」。那句反对的是 `setInterval` 那种**进程内的**定时器；
 而云托管定时触发器是**平台级**的：到点起一个新实例、打一次接口 ✓ 不冲突。
 
-### 配置（只能在微信云托管控制台做，`tools/deploy-cloud.mjs` 不管触发器）
+### 配置（2026-12-18 起的实际做法：**容器内 crond**）
 
-1. 给服务配一个环境变量 `CRON_SECRET`（够长的随机串）
-2. 控制台 → 定时触发器 → 新增：
-   - Cron：`0 21 * * *`（每天 21:00，北京时间）
-   - 请求：`POST https://<你的服务域名>/api/cron/sweep`
-   - Header：`Authorization: Bearer <CRON_SECRET>`
-3. ⚠️ 与 `ADMIN_TOKEN` 同一条规矩：**没配 = 503、配错 = 401**，绝不"没配就放行"
-4. ⚠️ 用**专用**的 `CRON_SECRET` 而不复用 `ADMIN_TOKEN`：控制台里的口令更容易被看到，
-   而两件事的爆炸半径差很远（前者只能触发一次幂等清扫，后者能发布/删除文章）
+> 早先这条写的是「控制台 → 定时触发器 → 新增」——**那条路没有配过，也不是现在的依赖**。
+> 官方给云托管的做法是容器内 cron（《微信云托管服务内定时触发执行命令或访问 URL 地址》），现在是照它做的。
 
-**已验证**：接口本身（`apps/server/src/routes/cron.ts`）。
-**尚未验证**：控制台里配触发器这一步（需云环境就绪）。
+1. `CRON_SECRET` 在服务环境变量里（没配 = 503、配错 = 401，绝不"没配就放行"）。
+2. `Dockerfile` 把 `tools/cron-sweep.crontab` 放到 `/etc/crontabs/root`，
+   `CMD` 是 `sh -c "crond -b; exec node index.mjs"` ⇒ 每分钟跑 `/app/cron-sweep.sh`。
+3. `tools/cron-sweep.sh` 从 PID1 的 `/proc/1/environ` 取 `CRON_SECRET`（cron 子进程不保证继承 env），
+   wget 本机 `http://127.0.0.1:3000/api/cron/sweep`（与外部同一个路由）。
+   ⚠️ 它打的是 localhost —— 云托管 accesslog 看不到 ⇒ 用 `/health.cron.lastSweepAt / lastSweepOk`
+   自证"cron 真在跑"（每分钟在涨、ok=true）。
+4. `sweepStaleOrders` 只回查**最近 1 小时**的 pending（`maxAgeMs`）：更老的废单不再每分钟打微信。
+5. ⚠️ 用**专用**的 `CRON_SECRET` 而不复用 `ADMIN_TOKEN`：爆炸半径差很远
+   （前者只能触发一次幂等清扫，后者能发布/删除文章）。
+
+**已验证（2026-12-18 dev）**：`/health.cron.lastSweepAt` 每分钟 +1、`lastSweepOk=true`；
+无 recent pending 时 `checked=0`（接口本身见 `apps/server/src/routes/cron.ts`）。
 
 ---
 
