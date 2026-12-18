@@ -33,7 +33,7 @@
       </view>
 
       <!-- 横向滚动的排行榜参与卡（按名次） -->
-      <view wx:if="{{rows.length}}" class="w-full mt-[46rpx] px-[40rpx] box-border">
+      <view wx:if="{{rows.length}}" class="w-full mt-[30rpx] px-[40rpx] box-border">
         <swiper class="h-[985rpx]" current="{{current}}" duration="300" bindchange="onSwiperChange">
           <swiper-item wx:for="{{rows}}" wx:key="participationId">
             <leaderboard-card rank="{{item.rank}}" userId="{{item.userId}}" nickname="{{item.nickname}}"
