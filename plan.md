@@ -27,13 +27,6 @@
 
 ## 在做
 
-- [ ] **B329** **无限能量期间能量页：余额大字 100% + 环比满 ∞ 图标；补给区块整块隐藏**（用户 2026-12-18）
-  · `load()`：`balanceText = display.infinite ? '100%' : display.text`；`energyText` 用 balanceText。
-    右侧圆环仍 `ringDataUri(100)` + 圆心 `mdi:infinity`（原有）。
-  · WXML：②「补给（看广告 + 吃饼干）」卡加 `wx:if="{{!infinite}}"`，删掉块内 `生效中` 置灰分支与 `无限能量生效中，无需补充` 文案；
-    `adNote` 始终是 `adRewardPromiseText()`。
-  · 测试：`energy-infinity-flash.test.ts` 新增静态守门（100% / ∞ 图标 / 区块 wx:if）。
-  **做完的标志**：typecheck/test/build 通过；commit 带 `plan B329`。
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。
@@ -2976,6 +2969,14 @@
     随后 `refreshMe()` + `load()`，`load()` 的 `animateEnergyUp(prev, 100)` 照常触发数字与圆环补间（B327 的逻辑）。
   · 守门测试 `energy-feedback.test.ts`：断言成功 toast 文案 + 它之后的 `await this.load()`。
   **做完的标志**：typecheck/test/build 通过；commit 带 `plan B328`。
+
+- [x] **B329** **无限能量期间能量页：余额大字 100% + 环比满 ∞ 图标；补给区块整块隐藏**（用户 2026-12-18）
+  · `load()`：`balanceText = display.infinite ? '100%' : display.text`；`energyText` 用 balanceText。
+    右侧圆环仍 `ringDataUri(100)` + 圆心 `mdi:infinity`（原有）。
+  · WXML：②「补给（看广告 + 吃饼干）」卡加 `wx:if="{{!infinite}}"`，删掉块内 `生效中` 置灰分支与 `无限能量生效中，无需补充` 文案；
+    `adNote` 始终是 `adRewardPromiseText()`。
+  · 测试：`energy-infinity-flash.test.ts` 新增静态守门（100% / ∞ 图标 / 区块 wx:if）。
+  **做完的标志**：typecheck/test/build 通过；commit 带 `plan B329`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
