@@ -27,13 +27,6 @@
 
 ## 在做
 
-- [ ] **B314** **支付自动到账兜底：容器内 crond 每分钟调 `/api/cron/sweep`；只回查近 1 小时的 pending**
-  · 之前 dev 一直接不到平台发货推送、也没有任何定时触发器 ⇒ 支付后立刻退出小程序只能永远 pending。
-  · 按云托管官方做法在容器内起 busybox crond（Dockerfile `crond -b` + `tools/cron-sweep.crontab`），
-    `tools/cron-sweep.sh` 从 PID1 environ 取 `CRON_SECRET` → wget 本机 `/api/cron/sweep`；
-    同一路由同时跑 `sweepStaleSubmissions` 与 `sweepStaleOrders`。
-  · `sweepStaleOrders` 加 1 小时年龄上限（更老的废单不再每分钟打微信）；`minAgeMs=3min` 不变。
-  **做完的标志**：dev 访问日志每分钟有 `/api/cron/sweep` 200；无 pending 时 checked=0；typecheck/test 绿；commit 带 `plan B314`。
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。
@@ -2855,6 +2848,14 @@
     推到云托管后容器起不来（只报 initenv.sh 的 `cannot exec in a stopped state`）⇒ 版本卡在 creating。
   · 修：docker build 加 `--platform linux/amd64`；注释记清症状。
   **做完的标志**：`--image` 部署的版本 normal、`/health` 的 build sha 是本提交；commit 带 `plan B313`。
+
+- [x] **B314** **支付自动到账兜底：容器内 crond 每分钟调 `/api/cron/sweep`；只回查近 1 小时的 pending**
+  · 之前 dev 一直接不到平台发货推送、也没有任何定时触发器 ⇒ 支付后立刻退出小程序只能永远 pending。
+  · 按云托管官方做法在容器内起 busybox crond（Dockerfile `crond -b` + `tools/cron-sweep.crontab`），
+    `tools/cron-sweep.sh` 从 PID1 environ 取 `CRON_SECRET` → wget 本机 `/api/cron/sweep`；
+    同一路由同时跑 `sweepStaleSubmissions` 与 `sweepStaleOrders`。
+  · `sweepStaleOrders` 加 1 小时年龄上限（更老的废单不再每分钟打微信）；`minAgeMs=3min` 不变。
+  **做完的标志**：dev 访问日志每分钟有 `/api/cron/sweep` 200；无 pending 时 checked=0；typecheck/test 绿；commit 带 `plan B314`。
 
 - [x] **B314** **推荐顺序再纠偏：按「参与过」分桶；没参与过的按人数；参与过的每 5 条穿插，被超越的最优先**（2026-12-18 用户定）
   · 用户原话：「用户没有参与的句子一律优先，用户没参与过的句子中，参与人数（热度）因子最大；用户参与过的句子，间歇性穿插强化，最大优先级是用户参与过，但是排名被超越的那种。」
