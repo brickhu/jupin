@@ -27,21 +27,6 @@
 
 ## 在做
 
-- [ ] **B333** **排行榜首页改版：横向 swiper 参与卡 + 参与点赞 + 最新参与动态**（用户 2026-12-18）
-  · 设计稿：排行榜首页 `1551:5201` / 最新参与 `1551:5530`；
-    用户拍板：最新参与 = 当前句的最新参与者（按 `participations.lastAt` 倒序）；点赞 = 赞参与记录（一人限一次、可取消、自己也能点）；
-    swiper 分页懒加载（首屏 20 张，滑近末尾自动加载下一批）；状态行箭头去「最佳战绩」页；卡片录音可点击收听。
-  · 新组件 `leaderboard-card`（头像+昵称 / 时长+波形 / 逐词上色句子=`sentence` / 总分 + `score-bar`×3 /
-    `No.名次` + 上榜时间 / 点赞）与 `avatar-stack`；页面改按名次横向 swiper + 顶部「当前/总人数」指示 +
-    下方我的参与状态（已参与：最佳得分 / 名次 → 个人最佳战绩；未参与：你还没有参与这一句）+ 主按钮回到首页锁句 +
-    底部最新参与入口（最近 5 个头像 + 文案）→ `pages/leaderboard/newest`。
-  · 新页 `pages/leaderboard/newest`（分包内）＝ 本句最新参与者列表（`sort=time`，`lastAt` 倒序）：
-    头像 + 「发起第 N 次挑战，最佳战绩 X」（N=`attempts`，X=`bestScore`）+ 相对时间。
-  · 服务端：`ArticleParticipationRow` 补 `reachedAt / scoreParts / wordScores(只 word+score) / bestSubmissionId / bestDurationMs / likeCount`；
-    新表 `participation_likes`（`participationId + userId` 复合主键）与 `GET /api/user/participation-likes?articleId=`、
-    `PUT|DELETE /api/user/participation-likes/{participationId}`；新增公开 `GET /api/participation/{id}/audio`
-    （排行榜上被采纳的录音可点听）；PRD §7.4 / §7.11 / §10 同步（录音公开口径是用户明确的例外）。
-  **做完的标志**：shared/server/miniprogram typecheck + test 通过；miniprogram build 通过；commit 带 `plan B333`。
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。
@@ -3025,6 +3010,22 @@
     显示 `deltaText: '∞'`、income: true（绿色），不显示「−0」。
   · 测试：server 新增 `services/infinite-pass-ledger.test.ts` 静态守门；miniprogram `energy-ledger.test.ts` 补断言。
   **做完的标志**：server + shared + miniprogram typecheck/test 通过、miniprogram build 通过；commit 带 `plan B332`。
+
+- [x] **B333** **排行榜首页改版：横向 swiper 参与卡 + 参与点赞 + 最新参与动态**（用户 2026-12-18）
+  · 设计稿：排行榜首页 `1551:5201` / 最新参与 `1551:5530`；
+    用户拍板：最新参与 = 当前句的最新参与者（按 `participations.lastAt` 倒序）；点赞 = 赞参与记录（一人限一次、可取消、自己也能点）；
+    swiper 分页懒加载（首屏 20 张，滑近末尾自动加载下一批）；状态行箭头去「最佳战绩」页；卡片录音可点击收听。
+  · 新组件 `leaderboard-card`（头像+昵称 / 时长+波形 / 逐词上色句子=`sentence` / 总分 + `score-bar`×3 /
+    `No.名次` + 上榜时间 / 点赞）与 `avatar-stack`；页面改按名次横向 swiper + 顶部「当前/总人数」指示 +
+    下方我的参与状态（已参与：最佳得分 / 名次 → 个人最佳战绩；未参与：你还没有参与这一句）+ 主按钮回到首页锁句 +
+    底部最新参与入口（最近 5 个头像 + 文案）→ `pages/leaderboard/newest`。
+  · 新页 `pages/leaderboard/newest`（分包内）＝ 本句最新参与者列表（`sort=time`，`lastAt` 倒序）：
+    头像 + 「发起第 N 次挑战，最佳战绩 X」（N=`attempts`，X=`bestScore`）+ 相对时间。
+  · 服务端：`ArticleParticipationRow` 补 `reachedAt / scoreParts / wordScores(只 word+score) / bestSubmissionId / bestDurationMs / likeCount`；
+    新表 `participation_likes`（`participationId + userId` 复合主键）与 `GET /api/user/participation-likes?articleId=`、
+    `PUT|DELETE /api/user/participation-likes/{participationId}`；新增公开 `GET /api/participation/{id}/audio`
+    （排行榜上被采纳的录音可点听）；PRD §7.4 / §7.11 / §10 同步（录音公开口径是用户明确的例外）。
+  **做完的标志**：shared/server/miniprogram typecheck + test 通过；miniprogram build 通过；commit 带 `plan B333`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
