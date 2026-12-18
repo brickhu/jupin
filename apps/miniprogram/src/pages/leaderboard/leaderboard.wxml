@@ -22,7 +22,7 @@
   <block wx:else>
     <view class="flex flex-col items-center">
       <!-- 顶部：当前名次 / 总参与人数（左右箭头翻一张） -->
-      <view wx:if="{{total > 0}}" class="mt-[8rpx] flex items-center gap-[8rpx] text-[24rpx] leading-[32rpx]">
+      <view wx:if="{{total > 0}}" class="flex items-center gap-[8rpx] text-[24rpx] leading-[32rpx]">
         <view class="p-[8rpx]" bindtap="onPrevTap">
           <ui-icon class="text-[24rpx] {{current <= 0 ? 'opacity-30' : ''}}" name="mdi:chevron-left" />
         </view>
