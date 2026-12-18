@@ -5,7 +5,7 @@
      录音用 user-voice（走参与记录的公开点听，不是 submissionId 的本人通道）。
   ⚠️ 卡片本身不取数：所有内容由页面映射好（leaderboard-view.ts）。
 -->
-<view class="h-[985rpx] box-border rounded-lg bg-surface px-[38rpx] py-md flex flex-col text-page-on">
+<view class="h-full min-h-0 box-border rounded-lg bg-surface px-[38rpx] py-md flex flex-col text-page-on">
   <view class="flex items-center justify-between h-[62rpx] flex-none">
     <view class="flex items-center gap-[16rpx] min-w-0" bindtap="onUserTap" hover-class="active__opacity-60">
       <image class="w-[46rpx] h-[46rpx] rounded-full flex-none bg-surface-strong" src="{{avatar}}" mode="aspectFill" />
@@ -15,10 +15,13 @@
                 bind:error="onVoiceError" />
   </view>
 
-  <view class="mt-[31rpx] flex flex-wrap items-end gap-[1px]">
-    <sentence parts="{{parts}}" variants="{{variants}}" fontRpx="{{46}}" lineHeight="62rpx"
-              tappable="{{false}}" longpressable="{{false}}" />
-  </view>
+  <!-- 句子区吃掉卡片的剩余高度：屏矮时卡片随之变矮，句子在卡内滚动，不把底部的分数 / 状态 / 按钮挤出屏幕 -->
+  <scroll-view scroll-y class="mt-[31rpx] min-h-0 flex-1 w-full">
+    <view class="flex flex-wrap items-end gap-[1px]">
+      <sentence parts="{{parts}}" variants="{{variants}}" fontRpx="{{46}}" lineHeight="62rpx"
+                tappable="{{false}}" longpressable="{{false}}" />
+    </view>
+  </scroll-view>
 
   <!-- 分值区块 ↔ 底部名次 / 点赞行：16px = gap-md（32rpx） -->
   <view class="mt-auto flex flex-col gap-md">

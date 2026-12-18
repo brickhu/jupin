@@ -35,12 +35,23 @@ describe('排行榜首页（2026-12-18 改版）', () => {
   })
 
   it('swiper 拉通全屏（可滑区域到左右边沿）；卡片仍居中、页边距放在 swiper-item 里', () => {
-    expect(WXML).toContain('class="w-full mt-[30rpx]"')
+    expect(WXML).toContain('class="w-full mt-[30rpx] flex-1 min-h-0"')
     expect(WXML).toContain('<view class="h-full box-border px-[40rpx]">')
     expect(WXML).not.toContain('mt-[30rpx] px-[40rpx]')
     // 卡片本体仍是原来的宽度（由 item 内左右各 40rpx 的页边距决定）
     expect(WXML.match(/<swiper-item/g)?.length).toBe(1)
     expect(WXML.match(/<leaderboard-card/g)?.length).toBe(1)
+  })
+
+  it('整屏高度固定：swiper 吃剩余高度，swiper / swiper-item / 灰色卡片都用 h-full（不写死 985rpx）', () => {
+    expect(WXML).toContain('h-screen overflow-hidden')
+    expect(WXML).toContain('flex-1 min-h-0 w-full flex flex-col items-center')
+    expect(WXML).toContain('<swiper class="h-full"')
+    expect(WXML).not.toContain('h-[985rpx]')
+    expect(CARD_NO_COMMENT).toContain('h-full min-h-0')
+    expect(CARD_NO_COMMENT).not.toContain('h-[985rpx]')
+    // 句子区缩到不够高时在卡内滚动，不把卡片的底部区块挤出可视区
+    expect(CARD_NO_COMMENT).toContain('<scroll-view scroll-y class="mt-[31rpx] min-h-0 flex-1 w-full">')
   })
 
   it('参与卡组件嵌套现成组件：sentence（逐词上色）+ score-bar（compact 维度条）+ user-voice', () => {
