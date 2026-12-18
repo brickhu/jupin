@@ -780,7 +780,16 @@ const argv = [
  *    CLI 靠 libraryImage 决定"不构建、直接拉"，但缺了 targetDir 它会去问交互式问题
  *    （CI 里没有 stdin ⇒ 卡到超时）。
  */
-if (useImage) argv.push('--libraryImage', imageTag)
+if (useImage) {
+  /**
+   * ⚠️⚠️ CLI 的 `--libraryImage` 实际要的是 `DescribeCloudBaseRunImages` 里的 **Tag**
+   *    （如 `788d9eb14ed8`），不是完整 ImageUrl。
+   *    传完整 URL 会让 CLI 的 `Images.find(({ Tag }) => Tag === flags.libraryImage)` 落空，
+   *    报「镜像不存在」—— 而镜像明明已经 push 成功、也出现在 Images 列表里（2026-12-18 实测）。
+   */
+  const libraryImageTag = imageTag.slice(imageTag.lastIndexOf(':') + 1)
+  argv.push('--libraryImage', libraryImageTag)
+}
 if (firstDeploy) {
   console.log(`· ${SERVICE} 还没有任何版本 —— 首次部署，不带 --override`)
 } else {

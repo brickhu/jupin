@@ -27,6 +27,11 @@
 
 ## 在做
 
+- [ ] **B312** **修 `deploy --image` 的 `--libraryImage`：CLI 要的是 Tag，不是完整 ImageUrl**
+  · 2026-12-18 实测：docker push 成功、镜像也进了 `DescribeCloudBaseRunImages`（Tag=`788d9eb14ed8`），
+    但脚本把完整 `ccr.../repo:tag` 传给 `--libraryImage` ⇒ CLI 用它跟 `Images[].Tag` 比 ⇒ 报「镜像不存在」。
+  · 修：只传 `:` 后面的 tag；注释写清这个 CLI 契约。
+  **做完的标志**：`--image` 部署能过；commit 带 `plan B312`。
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。
