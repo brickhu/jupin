@@ -27,6 +27,13 @@
 
 ## 在做
 
+- [ ] **B321** **无限能量 flash：加厚 + 液体切面吃光 + 空间阴影**（用户 2026-12-18：「这个形状没有厚度？？？还有这个形状透视到空间中没有阴影？」）
+  · HALF_DEPTH .12 → .16（总厚 .32 vs 带宽 .41）；液体着色器加 N·L 明暗（之前只有 uv 颜色，没有法线光照 → 转起来像纸片）。
+  · 阴影：共享主光（VSM）把 ∞ 的影子投到 ShadowMaterial 接收面上。⚠️ 水平地面不行 ——
+    flash 相机俯角只有 9.2°，水平面侧视只剩一条线、且被 ∞ 自身挡住（实测）；
+    改成竖在身后的背景墙（PlaneGeometry 4.2×3.2 @ z=-.25），影子落在图标下方 ≈ .38。
+    平面挂 root（不转），随 uFade 淡出；liquid/glass 网格 castShadow=true。
+  **做完的标志**：预演能看到切面明暗与影子；typecheck/test/build 通过；commit 带 `plan B321`。
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。

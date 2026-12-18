@@ -54,17 +54,21 @@ describe('infinity3d-model —— 玻璃 ∞ + 流动渐变', () => {
     expect(m.bounds.height).toBeGreaterThan(0.5)
     const meshes: any[] = []
     m.root.traverse((o: any) => { if (o.isMesh) meshes.push(o) })
+    // ⚠️ traverse 会把阴影平面也算 mesh：只看 art 组里的（液体 + 玻璃外壳）
+    const art0 = m.root.children[0] as any
+    const artMeshes = meshes.filter((o) => art0.children.includes(o))
     // 液体 + 玻璃外壳（用户 2026-12-18：玻璃质感 + 红蓝液体在容器里流动）
-    expect(meshes).toHaveLength(2)
-    expect(meshes.map((o) => o.renderOrder).sort()).toEqual([1, 2])
-    for (const o of meshes) expect(o.material.uniforms.uTime).toBeTruthy()
+    expect(artMeshes).toHaveLength(2)
+    const meshes2 = artMeshes
+    expect(meshes2.map((o) => o.renderOrder).sort()).toEqual([1, 2])
+    for (const o of meshes2) expect(o.material.uniforms.uTime).toBeTruthy()
     // 玻璃那层必须是透明的、不写深度、双面（要看到管壁两层）
-    const glass = meshes.find((o) => o.renderOrder === 2)
+    const glass = meshes2.find((o) => o.renderOrder === 2)
     expect(glass.material.transparent).toBe(true)
     expect(glass.material.depthWrite).toBe(false)
     expect(glass.material.side).toBe(2 /* THREE.DoubleSide */)
     // 内层液体截面比外壳小一圈（管壁有厚度）：看 z 方向的「厚」
-    const sizes = meshes.map((o) => {
+    const sizes = meshes2.map((o) => {
       o.geometry.computeBoundingBox()
       const b = o.geometry.boundingBox
       return b.max.z - b.min.z
@@ -72,9 +76,23 @@ describe('infinity3d-model —— 玻璃 ∞ + 流动渐变', () => {
     const ratio = Math.min(...sizes) / Math.max(...sizes)
     expect(ratio).toBeLessThan(0.9)
     expect(ratio).toBeGreaterThan(0.75)
+    // ⭐ 空间里的阴影：有接收 ShadowMaterial 平面、不随 art 转；几何都 castShadow
+    const shadow: any = (m.root.children as any[]).find((c: any) => c.material && c.material.isShadowMaterial)
+    expect(shadow).toBeTruthy()
+    expect(shadow.receiveShadow).toBe(true)
+    expect(art0.children.includes(shadow)).toBe(false)
+    // 阴影面是竖在 ∞ 后面的背景墙（水平地面在这个平视相机的机位下看不到）
+    expect(shadow.position.z).toBeLessThan(0)
+    for (const o of art0.children) expect(o.castShadow).toBe(true)
+    // 淡出时阴影也一起淡
+    m.update(1.25, 1)
+    expect(shadow.material.opacity).toBe(0)
+    m.update(1.25, 0)
+    expect(shadow.material.opacity).toBeGreaterThan(0.2)
 
     // ⭐ 自转：update(t) 只转 art 组；root 自身不被改（位置/缩放归舞台）
     const art = m.root.children[0] as any
+    m.update(0, 0)
     expect(art.rotation.y).toBeCloseTo(0, 6)
     m.update(1.25, 0)
     expect(art.rotation.y).toBeCloseTo(1.25 * INFINITY_SPIN_SPEED, 6)
@@ -86,7 +104,9 @@ describe('infinity3d-model —— 玻璃 ∞ + 流动渐变', () => {
   it('update：uTime 跟着 t 走；退出进度把 uFade 降到 0、回来又能回到 1', () => {
     const m = createInfinity3DModel()
     const mats: any[] = []
-    m.root.traverse((o: any) => { if (o.isMesh) mats.push(o.material) })
+    // 只取液体 + 玻璃（都有 uniforms.uTime）；阴影平面的 ShadowMaterial 没有
+    m.root.traverse((o: any) => { if (o.isMesh && o.material.uniforms && o.material.uniforms.uTime) mats.push(o.material) })
+    expect(mats).toHaveLength(2)
     m.update(1.25, 0)
     for (const mat of mats) expect(mat.uniforms.uTime.value).toBeCloseTo(1.25, 6)
     m.update(1.25, 1)

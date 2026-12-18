@@ -17,12 +17,23 @@
  *     不是一圈实线描边（上一版被用户指「为什么非要周围放一个边线」）。
  *   · **自转**：update 里 `art.rotation.y = t * INFINITY_SPIN_SPEED`（Y 轴匀速，和奖杯一个做法：
  *     转的是 art 组，不是 root；root 的 position/scale 归共享舞台）。
+ *   · **厚度**：菱形截面半厚 0.16（总厚 0.32，带宽 0.41）；液体着色器带 N·L 明暗（否则转起来像纸片）。
+ *   · **空间阴影**：共享主光（VSM）→ ShadowMaterial 接收面竖在身后当背景墙（水平地面在 9° 俯角的相机下看不到）。
  *   · 不依赖 transmission / WebGL2（小程序 canvas 只给 WebGL1 也成立）。
  *
  * 约定（见 models.ts）：root 原点 = 包围盒中心；update(t, exitProgress) 只改 uniform 与 art 旋转，
  * 不动 root 的 position/scale/rotation；相机 / 灯光 / 环境由共享舞台给。
  */
-import { BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, ShaderMaterial } from './three-bundle'
+import {
+  BufferAttribute,
+  BufferGeometry,
+  DoubleSide,
+  Group,
+  Mesh,
+  PlaneGeometry,
+  ShadowMaterial,
+  ShaderMaterial,
+} from './three-bundle'
 import type { FlashiesModel } from './models'
 
 const TAU = Math.PI * 2
@@ -32,8 +43,8 @@ export const INFINITY_PATH_SEGMENTS = 240
 export const INFINITY_CROSS_SEGMENTS = 20
 /** 带在画面内的半宽（相对 x 幅度 = 1）。 */
 const HALF_WIDTH = 0.2051
-/** 菱形截面的半厚（z）：从中棱到两侧边缘。 */
-const HALF_DEPTH = 0.12
+/** 菱形截面的半厚（z）：从中棱到两侧边缘（加厚到 .16 —— 要能看出「有厚度」，转起来才像立体的柱）。 */
+const HALF_DEPTH = 0.16
 /**
  * ∞ 中心线的 y 谐波系数（相对 x 幅度 = 1）——拟合参考图得到：
  * B0=0.85587 / B1=−0.25716 / B2=0.05728。
@@ -208,8 +219,11 @@ void main() {
   vec3 col = mix(red, pink, smoothstep(0.6, 1.0, s));
   col = mix(col, blue, smoothstep(0.35, 0.95, s2));
   col = mix(col, cyan, 0.25 * max(0.0, sin(f * 2.0 + 1.0)));
-  // 液体在管内的深浅（截面位置）
-  float shade = 0.72 + 0.35 * abs(cos(v * 6.2831853));
+  // 液体也有厚度：菱形切面的法线吃光（不给明暗的话，转起来只是一块平色 → 看着「没厚度」）
+  vec3 N = normalize(vN);
+  vec3 L = normalize(vec3(-0.42, 0.66, 0.62));
+  float ndl = max(dot(N, L), 0.0);
+  float shade = 0.40 + 0.70 * ndl + 0.16 * abs(cos(v * 6.2831853));
   gl_FragColor = vec4(col * shade, uFade);
 }
 `
@@ -247,6 +261,7 @@ export function createInfinity3DModel(): Infinity3DModel {
   })
   const innerMesh = new Mesh(innerGeo, liquid)
   innerMesh.renderOrder = 1
+  innerMesh.castShadow = true
   art.add(innerMesh)
 
   const glass = new ShaderMaterial({
@@ -259,6 +274,7 @@ export function createInfinity3DModel(): Infinity3DModel {
   })
   const outerMesh = new Mesh(outerGeo, glass)
   outerMesh.renderOrder = 2
+  outerMesh.castShadow = true
   art.add(outerMesh)
 
   const bounds = {
@@ -267,6 +283,23 @@ export function createInfinity3DModel(): Infinity3DModel {
     depth: bb.max.z - bb.min.z,
   }
 
+  /**
+   * ⭐ 空间里的阴影（用户 2026-12-18：「这个形状透视到空间中没有阴影？」）：
+   *   共享舞台的主光是 VSM 带阴影的（models.createFlashiesLighting 的 key.castShadow）。
+   *   ⚠️ 不能放「水平地面」：flash 相机几乎是平视（俯角 9.2°），水平面侧过来只剩一条线
+   *      （实测：shadow 被 ∞ 自己挡住 / 只露一条缝）。⇒ 把 ShadowMaterial 平面**竖在 ∞ 后面**
+   *      当背景墙（z = -0.25）：主光从上前方来，投出的影子落在图标下方一点（≈ 下移 0.38）。
+   *   ⚠️ 挂在 root（不转）而不是 art：墙不跟着 ∞ 转。
+   *   ⚠️ 淡出时 shadowMat.opacity 跟着 1→0。
+   */
+  const SHADOW_OPACITY = 0.34
+  const shadowMat = new ShadowMaterial({ opacity: SHADOW_OPACITY, transparent: true, depthWrite: false })
+  const shadowPlane = new Mesh(new PlaneGeometry(4.2, 3.2), shadowMat)
+  shadowPlane.position.set(0, -0.25, -0.25)
+  shadowPlane.receiveShadow = true
+  shadowPlane.renderOrder = -10
+  root.add(shadowPlane)
+
   const update = (time, exitProgress = 0) => {
     const t = Number.isFinite(time) ? Math.max(0, time) : 0
     const fade = 1 - clamp01(Number.isFinite(exitProgress) ? exitProgress : 0)
@@ -274,6 +307,7 @@ export function createInfinity3DModel(): Infinity3DModel {
     glass.uniforms.uTime.value = t
     liquid.uniforms.uFade.value = fade
     glass.uniforms.uFade.value = fade
+    shadowMat.opacity = SHADOW_OPACITY * fade
     /** ⭐ 形状自己匀速转（Y 轴）—— 与奖杯一样，从拿到场景的那一拍起 */
     art.rotation.y = t * INFINITY_SPIN_SPEED
   }
@@ -283,6 +317,8 @@ export function createInfinity3DModel(): Infinity3DModel {
     try { innerGeo.dispose?.() } catch (e) { /* best-effort */ }
     try { liquid.dispose?.() } catch (e) { /* best-effort */ }
     try { glass.dispose?.() } catch (e) { /* best-effort */ }
+    try { shadowPlane.geometry.dispose?.() } catch (e) { /* best-effort */ }
+    try { shadowMat.dispose?.() } catch (e) { /* best-effort */ }
   }
 
   update(0)
