@@ -14,7 +14,7 @@
  * ── 空间 ─────────────────────────────────────────────────────────────────────
  * 第 i 个槽位的锚点沿用旧三屏的纵深序列：x = 0.9i、z = −5.5i（前三个与 F3_ICON_CENTERS 的 x/z 完全一致；
  * 之后按同一步距继续向纵深延伸，所以任意长度的 view 序列都能沿用同一套机位公式）。
- * 每个槽位按 `view.scene` 建 cookie / trophy / flame 的 root（`createFlashiesModel`），
+ * 每个槽位按 `view.scene` 建 cookie / trophy / flame / infinity 的 root（`createFlashiesModel`），
  * 三屏的底边统一落在 F3_GROUND_Y（= F3_ICON_CENTERS[0].y − 0.5069 = 0.238）这张水平面上：
  *   `scale = 0.65 × 2 × dist × tan(fov/2) × aspect / max(bounds.width, bounds.height)`
  *   `root.position.y = F3_GROUND_Y + bounds.height / 2 × scale`
@@ -25,6 +25,8 @@
  * ── 机位（与 timeline.ts 的常量一致）──────────────────────────────────────────
  *  · home：相对当前 root 中心，相机在 (side = ±2.3, lift = 0.55, front = 3.4)，瞄准 root 下方 F3_ICON_Y；
  *    i 为偶数时 side=+2.3（右前）、i 为奇数时 side=−2.3（左前）。
+ *    ⚠️ **infinity scene 的 home 是正面机位（side=0）**（用户 2026-12-18 定：flash 的 camera 默认正面视角）；
+ *    其余 enter / transit / leave 的弧线、时长与通用 flash 一字不改。
  *  · enter（F3_ENTER_MS=380）：从空中高位（home.cam + [-6.2, +2.4, +2.8]）沿二次贝塞尔推到 home，
  *    控制点在路径中点 + [1.5, 0.8, 0]。
  *  · ui-in（F3_UI_FADE_MS，UI 由 ui.ts 淡入）/ hold：定格 home。
@@ -139,10 +141,16 @@ export function f3StageMetrics(width, height) {
   return { width: w, height: h, aspect, dist, visibleHeight, visibleWidth, targetSize: F3_FIT_WIDTH_RATIO * visibleWidth }
 }
 
-/** 第 i 屏的 home 机位：相对该屏 root 中心（centers[i]），side ±2.3 / lift .55 / front 3.4，目标 = root 下方 F3_ICON_Y。 */
-export function f3HomePose(i, centers = DEFAULT_CENTERS) {
+/**
+ * 第 i 屏的 home 机位：相对该屏 root 中心（centers[i]），side ±2.3 / lift .55 / front 3.4，
+ * 目标 = root 下方 F3_ICON_Y。
+ * ⚠️ `kinds` 是各槽位的 scene 名（shared-stage 传 sceneByAnchor）：'infinity' 时 side=0（正面）。
+ *    不传 kinds 的老调用（单测 / 别处）保持原交替机位。
+ */
+export function f3HomePose(i, centers = DEFAULT_CENTERS, kinds: any = null) {
   const c = centers[i] || centers[centers.length - 1] || DEFAULT_CENTERS[0]
-  const side = (i % 2 === 0 ? 1 : -1) * F3_HOME_SIDE_X
+  const front = Array.isArray(kinds) && kinds[i] === 'infinity'
+  const side = front ? 0 : (i % 2 === 0 ? 1 : -1) * F3_HOME_SIDE_X
   return {
     cam: [c[0] + side, c[1] - F3_ICON_Y + F3_HOME_CAMERA_LIFT, c[2] + F3_HOME_FRONT_Z],
     target: [c[0], c[1] - F3_ICON_Y, c[2]],
@@ -150,8 +158,8 @@ export function f3HomePose(i, centers = DEFAULT_CENTERS) {
 }
 
 /** 入场：从 home 左上后方空中沿弧线推到 home（fixed target），e 0→1（已 eased）。 */
-export function f3EnterPose(i, e, centers = DEFAULT_CENTERS) {
-  const home = f3HomePose(i, centers)
+export function f3EnterPose(i, e, centers = DEFAULT_CENTERS, kinds: any = null) {
+  const home = f3HomePose(i, centers, kinds)
   const air = [
     home.cam[0] + F3_ENTER_AIR_OFFSET[0],
     home.cam[1] + F3_ENTER_AIR_OFFSET[1],
@@ -167,9 +175,9 @@ export function f3EnterPose(i, e, centers = DEFAULT_CENTERS) {
 }
 
 /** 转场：home(i) → home(i+1)，控制点交替 ±1.6X / +0.5Y，target 线性插值；e 0→1（已 eased）。 */
-export function f3TransitPose(i, e, centers = DEFAULT_CENTERS) {
-  const from = f3HomePose(i, centers)
-  const to = f3HomePose(i + 1, centers)
+export function f3TransitPose(i, e, centers = DEFAULT_CENTERS, kinds: any = null) {
+  const from = f3HomePose(i, centers, kinds)
+  const to = f3HomePose(i + 1, centers, kinds)
   const mid = [0, 1, 2].map((k) => (from.cam[k] + to.cam[k]) / 2)
   const sign = i % 2 === 0 ? -1 : 1
   const ctrl = [mid[0] + sign * F3_TRANSIT_SWAY_X, mid[1] + F3_TRANSIT_CTRL_Y, mid[2]]
@@ -180,8 +188,8 @@ export function f3TransitPose(i, e, centers = DEFAULT_CENTERS) {
 }
 
 /** 离场：从 home 经右上高位远离（exit = target + [7.2, 3.2, 8.2]），target 固定；e 0→1（已 eased）。 */
-export function f3ExitPose(i, e, centers = DEFAULT_CENTERS) {
-  const home = f3HomePose(i, centers)
+export function f3ExitPose(i, e, centers = DEFAULT_CENTERS, kinds: any = null) {
+  const home = f3HomePose(i, centers, kinds)
   const exit = [
     home.target[0] + F3_EXIT_OFFSET[0],
     home.target[1] + F3_EXIT_OFFSET[1],
@@ -195,7 +203,7 @@ export function f3ExitPose(i, e, centers = DEFAULT_CENTERS) {
 /** view.scene → 固定三种 scene 之一（未知/缺省回落 cookie；index 已先校验并上报 failed） */
 function sceneKindOf(view) {
   const s = String((view && view.scene) || '')
-  return s === 'trophy' || s === 'flame' ? s : 'cookie'
+  return s === 'trophy' || s === 'flame' || s === 'infinity' ? s : 'cookie'
 }
 
 /**
@@ -408,22 +416,22 @@ export function createSharedThreeStage(canvas, gl, width, height, dpr) {
     if (phase === 'enter') {
       const e = f3EaseInOut(clamp01(elapsed / F3_ENTER_MS))
       exitCurrent = 1 - e
-      pose = f3EnterPose(ci, e, centers)
+      pose = f3EnterPose(ci, e, centers, sceneByAnchor)
     } else if (phase === 'transit' && incoming) {
       const lin = clamp01(elapsed / F3_TRANSIT_MS)
       const e = f3EaseInOut(lin)
       exitCurrent = 1 - e
       exitIncoming = 1 - e
       transitBlur = Math.sin(Math.PI * lin) * 2.4
-      pose = f3TransitPose(ci, e, centers)
+      pose = f3TransitPose(ci, e, centers, sceneByAnchor)
       center = lerp3(current.center, incoming.center, e)
     } else if (phase === 'leave') {
       const e = f3EaseInOut(clamp01(elapsed / F3_LEAVE_MS))
       exitCurrent = e
-      pose = f3ExitPose(ci, e, centers)
+      pose = f3ExitPose(ci, e, centers, sceneByAnchor)
     } else {
       // ui-in / hold：定格 home
-      pose = f3HomePose(ci, centers)
+      pose = f3HomePose(ci, centers, sceneByAnchor)
     }
 
     // 元素透明度规则与步骤无关：出现 0→1、转场交叉淡出、离场 1→0（与迁移前同一公式）

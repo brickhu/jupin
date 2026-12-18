@@ -118,6 +118,33 @@ describe('flashies-three 共享舞台机位与画框', () => {
     })
   })
 
+  it('⭐ infinity 的 home 是正面机位（side=0）；enter / exit 弧线与通用 flash 一字不改', () => {
+    const centers = slotCenters()
+    const c = centers[0]!
+    const kinds = ['infinity']
+    const home = asPose(f3HomePose(0, centers, kinds))
+    // 正面：没有左右偏移；上下 / 前后与通用 home 相同
+    expect(home.cam[0]).toBeCloseTo(c[0], 6)
+    expect(home.cam[1]).toBeCloseTo(c[1] - F3_ICON_Y + F3_HOME_CAMERA_LIFT, 6)
+    expect(home.cam[2]).toBeCloseTo(c[2] + F3_HOME_FRONT_Z, 6)
+    expect(home.target[0]).toBeCloseTo(c[0], 6)
+    expect(home.target[1]).toBeCloseTo(c[1] - F3_ICON_Y, 6)
+
+    // 轨迹还是通用 flash 的那条：air 偏移 / 离场终点不变
+    const start = asPose(f3EnterPose(0, 0, centers, kinds))
+    expect(start.cam[0]).toBeCloseTo(home.cam[0] - 6.2, 6)
+    expect(start.cam[1]).toBeCloseTo(home.cam[1] + 2.4, 6)
+    expect(start.cam[2]).toBeCloseTo(home.cam[2] + 2.8, 6)
+    const exit = asPose(f3ExitPose(0, 1, centers, kinds))
+    expect(exit.cam[0]).toBeCloseTo(home.target[0] + 7.2, 6)
+    expect(exit.cam[1]).toBeCloseTo(home.target[1] + 9.5, 6)
+    expect(exit.cam[2]).toBeCloseTo(home.target[2] + 8.2, 6)
+
+    // 非 infinity 的 scene 仍是原来的 ±2.3 交替（kinds 不影响它们）
+    expect(asPose(f3HomePose(0, centers, ['trophy'])).cam[0]).toBeCloseTo(c[0] + F3_HOME_SIDE_X, 6)
+    expect(asPose(f3HomePose(1, centers, ['trophy'])).cam[0]).toBeCloseTo(centers[1]![0] - F3_HOME_SIDE_X, 6)
+  })
+
   it('enter：从空中高位二次贝塞尔推到 home；ease 端点/中点正确', () => {
     const centers = slotCenters()
     const home = asPose(f3HomePose(0, centers))

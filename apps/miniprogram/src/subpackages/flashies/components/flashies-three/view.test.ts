@@ -114,4 +114,10 @@ describe('flashies-three view 契约', () => {
       expect(bad.error).toContain('unicorn')
     }
   })
+
+  it('新增 infinity scene（无限能量 flash）能通过 normalizeView；它不是未知 scene', () => {
+    const r = normalizeView({ cursor: '无限能量', scene: 'infinity', title: '无限能量已激活' })
+    expect(r.ok).toBe(true)
+    if (r.ok) expect(r.view.scene).toBe('infinity')
+  })
 })

@@ -139,4 +139,10 @@
     <text class="text-24rpx text-error leading-[1.6]">{{error}}</text>
     <text class="text-24rpx text-accent ml-sm" bindtap="onRetry">重试</text>
   </view>
+
+  <!-- 无限能量到账的全屏 flash：常驻挂载（与 index / vocab-review 同一用法），
+       显隐 / canvas 卸载由组件按 open 自己管；页面 selectComponent('#flashies-flow') 调 show/hide -->
+  <flashies-three id="flashies-flow"
+                  bind:clicked="onFlashiesClicked" bind:failed="onFlashiesFailed"
+                  bind:done="onFlashiesDone" bind:interrupt="onFlashiesInterrupt" />
 </view>

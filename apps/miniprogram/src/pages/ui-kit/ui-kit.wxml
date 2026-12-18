@@ -178,6 +178,7 @@
     <view class="text-32rpx text-page-on/75 mb-xs">flashies-three 全屏 Three.js 小样</view>
     <view class="text-22rpx text-page-on/50 leading-[1.55]">共享 Scene + PerspectiveCamera + HUD：饼干 / 奖杯 / 火焰真 3D 运镜，标题 / 文字 / 按钮 / 步骤条在 HUD canvas。页面用 show() / translate() / hide() 自己控流程。</view>
     <view class="mt-[24rpx]"><ui-button size="md" roundness="full" bind:press="onOpenFlashies">打开 flashies（饼干 → 奖杯 → 火焰）</ui-button></view>
+    <view class="mt-[24rpx]"><ui-button size="md" roundness="full" bind:press="onOpenInfinityFlashies">打开「无限能量已激活」flash</ui-button></view>
   </view>
 
   <!-- flashies-three 演示挂载：常驻挂载，页面 selectComponent('#flashies-demo') 调 show/translate/hide；不传 show/steps -->

@@ -5,6 +5,7 @@
  *   · cookie：入场 220ms 落地闷响 /assets/cookie-land.wav
  *   · trophy：入场 0ms 出场声 /assets/trophy.wav
  *   · flame：入场 0ms 火柴声 /assets/match.wav
+ *   · infinity：入场**无音效**（用户没要；统一离场音仍照旧）
  *
  * 时钟起点 = 该 scene 开始入场的那一刻：
  *   · show(view)：舞台挂载完成、enter 运镜开始（stage.show 的 start 时间）；
@@ -27,6 +28,7 @@ export const SCENE_ENTER_SOUNDS: Record<string, readonly SceneSoundCue[]> = {
   cookie: [{ at: 220, src: '/assets/cookie-land.wav' }],
   trophy: [{ at: 0, src: '/assets/trophy.wav' }],
   flame: [{ at: 0, src: '/assets/match.wav' }],
+  infinity: [],
 }
 
 /** 统一离场（收起）音效：scene 无关，只在真正进入 leave 时响一次 */

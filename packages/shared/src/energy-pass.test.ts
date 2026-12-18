@@ -5,6 +5,7 @@ import {
   energyDisplay,
   energyPassEndAt,
   energyPassEndText,
+  energyPassExpireText,
   isEnergyPassActive,
 } from './energy-pass'
 
@@ -70,5 +71,18 @@ describe('无限能量包 · 展示', () => {
   it('截止文案对非法值返回空串（调用方据此不渲染那一行）', () => {
     expect(energyPassEndText(null)).toBe('')
     expect(energyPassEndText('nope')).toBe('')
+  })
+})
+
+describe('无限能量激活 flash 的失效文案', () => {
+  it('日期 + 时分（24 小时、两位补零）+ 失效', () => {
+    expect(energyPassExpireText(new Date(2026, 11, 20, 9, 5, 59))).toBe('2026年12月20日09:05失效')
+    expect(energyPassExpireText(new Date(2026, 0, 2, 23, 7, 0))).toBe('2026年01月02日23:07失效')
+  })
+
+  it('ISO 串也按本机时区解析；坏值 / 空值返回空串', () => {
+    const local = new Date(2026, 11, 20, 11, 45)
+    expect(energyPassExpireText(local.toISOString())).toBe('2026年12月20日11:45失效')
+    for (const v of [null, undefined, '', 'not-a-date']) expect(energyPassExpireText(v)).toBe('')
   })
 })

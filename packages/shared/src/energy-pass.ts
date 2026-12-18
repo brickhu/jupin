@@ -69,6 +69,23 @@ export function energyPassEndText(until: string | Date | null | undefined): stri
   return '截止' + d.getFullYear() + '年' + pad2(d.getMonth() + 1) + '月' + pad2(d.getDate()) + '日'
 }
 
+/**
+ * ⭐ 无限能量激活 flash 的 desc：`2026年12月20日11:45失效`。
+ *
+ * ⚠️ 与 energyPassEndText 同一时区口径（本机时区），但**必须带时分** ——
+ *    flash 说的是一次购买的结果，用户会拿它和能量页的「截止…」对一下。
+ * ⚠️ 解析不出来返回空串（flash 侧仍显示标题，不编一个假日期）。
+ */
+export function energyPassExpireText(until: string | Date | null | undefined): string {
+  const t = timeOf(until)
+  if (t === null) return ''
+  const d = new Date(t)
+  return (
+    d.getFullYear() + '年' + pad2(d.getMonth() + 1) + '月' + pad2(d.getDate()) + '日' +
+    pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + '失效'
+  )
+}
+
 export interface EnergyDisplay {
   /** 是否处于无限能量生效期 */
   infinite: boolean

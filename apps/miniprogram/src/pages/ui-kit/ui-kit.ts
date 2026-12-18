@@ -15,7 +15,7 @@ import { themeFromHash } from '@jushuo/shared'
 
 import { navPadTop } from '../../lib/nav'
 import { COLOR_TOKENS } from './color-tokens'
-import { cookieFlowStep } from '../../lib/flashies-steps'
+import { cookieFlowStep, infiniteEnergyFlashStep } from '../../lib/flashies-steps'
 import { waitForFlashies, type FlashiesFlowHandle } from '../../lib/flashies-flow'
 import type { FlashiesViewInput } from '../../subpackages/flashies/components/flashies-three/view'
 
@@ -46,6 +46,22 @@ function flashiesDemoViews(): FlashiesViewInput[] {
       scene: 'flame',
       theme: { bg: '#4177C9', fg: '#ffffff' },
       actions: [{ key: 'streak', label: '我知道了' }],
+    },
+  ]
+}
+
+/** 无限能量激活 flash 的测试入口（与能量页同一份文案 / 配色 / scene；失效时间取 30 天后，展示用） */
+function infiniteEnergyFlashDemoViews(): FlashiesViewInput[] {
+  const step = infiniteEnergyFlashStep(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString())
+  return [
+    {
+      cursor: '无限能量',
+      title: step.title,
+      desc: step.content || '',
+      scene: step.scene,
+      theme: step.theme,
+      actions: [{ key: step.key || 'infinity', label: step.confirm?.text || '我知道了' }],
+      tip: '',
     },
   ]
 }
@@ -171,22 +187,32 @@ Page({
 
   /** flashies-three 演示：命令式 show → clicked 里 translate / hide → done（视图与业务页同形） */
   onOpenFlashies() {
+    this.openFlashiesDemo(flashiesDemoViews())
+  },
+
+  /** 无限能量「已激活」flash 的测试入口：单屏，点「我知道了」→ hide → done */
+  onOpenInfinityFlashies() {
+    this.openFlashiesDemo(infiniteEnergyFlashDemoViews())
+  },
+
+  /** ui-kit 演示的公共打开逻辑（两部演示共用；scroll 归零只属于这个展示页，不放进通用 show） */
+  openFlashiesDemo(views: FlashiesViewInput[]) {
     /**
      * ⚠️ ui-kit 的打开按钮在页面底部：全屏 canvas 用 fixed 挂载时若页面仍停在底部，整屏会空白。
      * 这里只归零**本演示页**的滚动位置；不要放进 flashies-three 的通用 show() ——
      * 真实业务页（首页 / 生词复习）会因此被滚回顶部。
      */
     try { wx.pageScrollTo({ scrollTop: 0, duration: 0 }) } catch (e) { /* ignore */ }
-    this.flashiesViews = flashiesDemoViews()
+    this.flashiesViews = views
     this.flashiesIndex = 0
-    const views = this.flashiesViews
+    const picked = this.flashiesViews
     /**
      * 分包异步化：flashies-three 在 `subpackages/flashies` 里，首帧只有占位 view。
      * 等真组件就绪再 show；等待期间又点了一次（views 被换掉）就不抢着开旧的。
      */
     void waitForFlashies(this, { selector: '#flashies-demo' }).then((flow) => {
-      if (!flow || this.flashiesViews !== views) return
-      const first = views[0]
+      if (!flow || this.flashiesViews !== picked) return
+      const first = picked[0]
       if (!first) return
       try { flow.show(first) } catch (e) {
         console.warn('[flashies-three] show 异常:', e)

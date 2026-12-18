@@ -9,6 +9,9 @@ describe('flashies-three 场景音效', () => {
     expect(SCENE_ENTER_SOUNDS.cookie).toEqual([{ at: 220, src: '/assets/cookie-land.wav' }])
     expect(SCENE_ENTER_SOUNDS.trophy).toEqual([{ at: 0, src: '/assets/trophy.wav' }])
     expect(SCENE_ENTER_SOUNDS.flame).toEqual([{ at: 0, src: '/assets/match.wav' }])
+    // infinity（无限能量 flash）没有入场音效；不能回落到 cookie 的落地声
+    expect(SCENE_ENTER_SOUNDS.infinity).toEqual([])
+    expect(sceneEnterSounds('infinity')).toEqual([])
   })
 
   it('返回副本 + 未知 scene 回落 cookie', () => {

@@ -14,7 +14,7 @@
  *                                     //    组件不推算「第几屏 / 共几屏」，缺 cursor 走 failed 事件
  *     title: '饼干+3',                // 可选
  *     desc: '饼干可以补充能量及连战天数', // 可选；旧字段名 content 当别名兼容
- *     scene: 'cookie',                // 可选（默认 cookie）：cookie / trophy / flame；scene 自带固定音效
+ *     scene: 'cookie',                // 可选（默认 cookie）：cookie / trophy / flame / infinity；scene 自带固定音效
  *     theme: { bg: '#59D4B5', fg: '#000' }, // 可选；缺省青绿底黑字
  *     actions: [{ key: 'next', label: '继续' }], // 可选；缺省一个 { key:'confirm', label:'我知道了' }
  *     cursorPlacement: 'left',        // 可选：left（默认）/ center / right —— 步骤条那一行文字的对齐
@@ -26,7 +26,7 @@
  *
  * view 不再持有 steps[] / index / next：切下一屏由父级在 clicked 里决定调用 translate(view) 还是 hide()。
  */
-export type FlashiesScene = 'cookie' | 'trophy' | 'flame'
+export type FlashiesScene = 'cookie' | 'trophy' | 'flame' | 'infinity'
 export type FlashiesCursorPlacement = 'left' | 'center' | 'right'
 
 export interface FlashiesAction {
@@ -78,7 +78,7 @@ export const DEFAULT_THEME_FG = '#000000'
 export const DEFAULT_ACTION_LABEL = '我知道了'
 export const DEFAULT_TIP = '确认信息后继续'
 export const DEFAULT_SCENE: FlashiesScene = 'cookie'
-export const FLASHIES_SCENES: readonly FlashiesScene[] = ['cookie', 'trophy', 'flame']
+export const FLASHIES_SCENES: readonly FlashiesScene[] = ['cookie', 'trophy', 'flame', 'infinity']
 
 const asRecord = (v: unknown): Record<string, unknown> =>
   v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {}
@@ -92,7 +92,7 @@ function text(v: unknown): string {
 
 function sceneOf(v: unknown): FlashiesScene | null {
   const s = text(v)
-  return s === 'cookie' || s === 'trophy' || s === 'flame' ? s : null
+  return s === 'cookie' || s === 'trophy' || s === 'flame' || s === 'infinity' ? s : null
 }
 
 function placementOf(raw: Record<string, unknown>): FlashiesCursorPlacement {
@@ -150,7 +150,7 @@ export function normalizeView(raw: unknown): NormalizeViewResult {
     return {
       ok: false,
       problem: 'scene',
-      error: '不支持的 scene "' + sceneRaw + '"（只支持 cookie / trophy / flame）',
+      error: '不支持的 scene "' + sceneRaw + '"（只支持 cookie / trophy / flame / infinity）',
     }
   }
   const theme = asRecord(r.theme)

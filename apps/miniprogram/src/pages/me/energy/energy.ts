@@ -1,4 +1,9 @@
-import { AD_ENERGY_REWARD, COOKIES_PER_ENERGY, GOODS_KIND, energyDisplay } from '@jushuo/shared'
+import {
+  AD_ENERGY_REWARD,
+  COOKIES_PER_ENERGY,
+  GOODS_KIND,
+  energyDisplay,
+} from '@jushuo/shared'
 import type { AdEnergyResponse, EnergyLedgerItem, ShopGoodsItem } from '@jushuo/shared'
 import { explainXpayError } from '@jushuo/shared'
 
@@ -26,6 +31,9 @@ import { newRequestId } from '../../../lib/request-id'
 import { navPadTop, notifyNavScroll } from '../../../lib/nav'
 import { ringDataUri } from '../../../lib/ring'
 import { agoText } from '../../../lib/time'
+import { waitForFlashies, type FlashiesFlowHandle } from '../../../lib/flashies-flow'
+import type { FlashiesViewInput } from '../../../subpackages/flashies/components/flashies-three/view'
+import { DEFAULT_CONFIRM_TEXT, infiniteEnergyFlashStep } from '../../../lib/flashies-steps'
 
 /**
  * ⭐ 「能量补给」—— 余额 → 看广告 / 吃饼干 → 无限能量包 → 流水。
@@ -150,7 +158,7 @@ async function waitArrival(prevEnergy: number, outTradeNo: string): Promise<bool
 async function waitPassArrival(
   outTradeNo: string,
   beforeUntil: string | null,
-): Promise<boolean> {
+): Promise<string | null> {
   const before = beforeUntil ? new Date(beforeUntil).getTime() : 0
   for (let i = 0; i < 5; i++) {
     await new Promise((resolve) => setTimeout(resolve, 2000))
@@ -160,12 +168,12 @@ async function waitPassArrival(
     try {
       const res = await fetchEnergy()
       const until = res.energyInfiniteUntil ? new Date(res.energyInfiniteUntil).getTime() : 0
-      if (until > before) return true
+      if (until > before) return res.energyInfiniteUntil || null
     } catch {
       /* 拉不到就再试一次 */
     }
   }
-  return false
+  return null
 }
 
 /**
@@ -267,6 +275,9 @@ Page({
     adOpenWatchdog: null as ReturnType<typeof setTimeout> | null,
   },
 
+  /** ⭐ flashies-three 全屏流程是否在显示（done / interrupt / failed 只收尾一次） */
+  flashiesOpen: false,
+
   onLoad() {
     this.setData({ navTop: navPadTop() })
     this.bindAd()
@@ -276,7 +287,13 @@ Page({
   },
 
   onUnload() {
+    this.flashiesOpen = false
     this.clearAdOpenWatchdog()
+  },
+
+  /** 切后台 / 跳走：常驻组件自己不会通知 interrupt；由页面接住同一语义 */
+  onHide() {
+    if (this.flashiesOpen) this.onFlashiesInterrupt()
   },
 
   onPageScroll(e: WechatMiniprogram.Page.IPageScrollOption) {
@@ -767,16 +784,22 @@ Page({
       }
 
       const pass = order.kind === 'infinite_energy'
-      const arrived = pass
-        ? await waitPassArrival(order.outTradeNo, beforeUntil)
-        : await waitArrival(beforeEnergy, order.outTradeNo)
+      let passUntil: string | null = null
+      let arrived = false
+      if (pass) {
+        passUntil = await waitPassArrival(order.outTradeNo, beforeUntil)
+        arrived = passUntil !== null
+      } else {
+        arrived = await waitArrival(beforeEnergy, order.outTradeNo)
+      }
       await this.load()
       void refreshMe()
       if (!arrived) {
         /** ⚠️ 支付成功但货还没到：说清是「到账延迟」，而不是「失败」 */
         wx.showToast({ title: '支付成功，到账可能要一会儿 —— 稍后会自动到账', icon: 'none', duration: 2600 })
       } else if (pass) {
-        wx.showToast({ title: '无限能量已开通', icon: 'none' })
+        /** ⭐ 到账后的「无限能量已激活」flash：标题 / 失效时刻由这里给全屏组件 */
+        this.showInfiniteFlash(passUntil)
       } else {
         wx.showToast({ title: '已到账 +' + order.points + ' 点', icon: 'none' })
       }
@@ -785,6 +808,71 @@ Page({
     } finally {
       this.setData({ paying: false, payingCode: '' })
     }
+  },
+
+  /**
+   * ⭐ 无限能量到账后的全屏 flash（单屏）：
+   *   show → 用户点「我知道了」→ hide（离场 420ms）→ done；failed/mount 超时兜底 toast；
+   *   切后台 / 跳走由 onHide → onFlashiesInterrupt 收起。
+   *
+   * ⚠️ 「N年N月N日NN:NN失效」取的是服务端返回的 energyInfiniteUntil（不是端侧自己算）；
+   *    flash 只是把已到账的事实讲清楚，**不改任何余额 / 截止日**。
+   */
+  showInfiniteFlash(until: string | null) {
+    const step = infiniteEnergyFlashStep(until)
+    const view: FlashiesViewInput = {
+      cursor: '无限能量',
+      title: step.title,
+      desc: step.content || '',
+      scene: step.scene,
+      theme: step.theme,
+      actions: [{ key: step.key || 'infinity', label: step.confirm?.text || DEFAULT_CONFIRM_TEXT }],
+      tip: '',
+    }
+    this.flashiesOpen = true
+    void waitForFlashies(this, { alive: () => this.flashiesOpen }).then((flow) => {
+      if (!this.flashiesOpen) return
+      let shown = false
+      try { shown = !!flow && flow.show(view) } catch (e) { console.warn('[flashies-three] show 异常:', e) }
+      if (!shown) this.finishInfiniteFlash('无限能量已开通')
+    })
+  },
+
+  /** 单屏只有「我知道了」：点了就 hide（组件已锁 loading），离场 done 后才收尾 */
+  onFlashiesClicked(e: WechatMiniprogram.CustomEvent) {
+    if (!this.flashiesOpen) return
+    const key = String(((e.detail || {}) as { actionKey?: string }).actionKey || '')
+    if (key && key !== 'infinity') return
+    const flow = this.selectComponent('#flashies-flow') as unknown as FlashiesFlowHandle | null
+    let hidden = false
+    try { hidden = !!flow && flow.hide() } catch (e) { console.warn('[flashies-three] hide 异常:', e) }
+    if (!hidden) this.finishInfiniteFlash()
+  },
+
+  /** render 转场异常组件时钟会走完；其余致命失败立刻收口，别留着黑层（到账本身已经成功） */
+  onFlashiesFailed(e: WechatMiniprogram.CustomEvent) {
+    const d = (e.detail || {}) as { stage?: string; error?: string }
+    console.warn('[flashies-three] failed:', d.stage || '', d.error || '')
+    if (d.stage === 'render') return
+    this.finishInfiniteFlash('无限能量已开通')
+  },
+
+  onFlashiesDone() {
+    this.finishInfiniteFlash()
+  },
+
+  onFlashiesInterrupt() {
+    if (!this.flashiesOpen) return
+    const flow = this.selectComponent('#flashies-flow') as unknown as FlashiesFlowHandle | null
+    try { flow?.hide?.() } catch (e) { /* 收尾尽力而为 */ }
+    this.finishInfiniteFlash()
+  },
+
+  /** done / interrupt / failed 共用收尾；只走一次。fallbackText 只在闪屏起不来时提示一下 */
+  finishInfiniteFlash(fallbackText?: string) {
+    if (!this.flashiesOpen) return
+    this.flashiesOpen = false
+    if (fallbackText) wx.showToast({ title: fallbackText, icon: 'none' })
   },
 
   /**

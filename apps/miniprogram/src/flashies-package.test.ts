@@ -53,8 +53,8 @@ describe('flashies-three 公共分包（分包异步化 + 占位组件）', () =
     expect(steps).toContain('export function rankFlowStep')
   })
 
-  it('三个使用页都跨分包引用 flashies-three，并配 componentPlaceholder（占位 view）', () => {
-    for (const rel of ['pages/index/index.json', 'pages/me/vocab-review/vocab-review.json', 'pages/ui-kit/ui-kit.json']) {
+  it('四个使用页都跨分包引用 flashies-three，并配 componentPlaceholder（占位 view）', () => {
+    for (const rel of ['pages/index/index.json', 'pages/me/vocab-review/vocab-review.json', 'pages/ui-kit/ui-kit.json', 'pages/me/energy/energy.json']) {
       const json = JSON.parse(readFileSync(SRC + rel, 'utf-8')) as {
         usingComponents?: Record<string, string>
         componentPlaceholder?: Record<string, string>
@@ -64,8 +64,8 @@ describe('flashies-three 公共分包（分包异步化 + 占位组件）', () =
     }
   })
 
-  it('preloadRule：进入 index / vocab-review / ui-kit 就预下载 flashies 分包（占位页让分包合法可预载）', () => {
-    for (const page of ['pages/index/index', 'pages/me/vocab-review/vocab-review', 'pages/ui-kit/ui-kit']) {
+  it('preloadRule：进入 index / vocab-review / ui-kit / energy 就预下载 flashies 分包（占位页让分包合法可预载）', () => {
+    for (const page of ['pages/index/index', 'pages/me/vocab-review/vocab-review', 'pages/ui-kit/ui-kit', 'pages/me/energy/energy']) {
       const rule = APP.preloadRule?.[page]
       expect(rule, page).toBeTruthy()
       expect(rule?.packages, page).toContain(SUB)
@@ -122,7 +122,7 @@ describe('flashies-three 公共分包（分包异步化 + 占位组件）', () =
   })
 
   it('页面只 type-only 引 view 类型 + 用 waitForFlashies 等就绪（运行时不直接 require 分包 JS）', () => {
-    for (const rel of ['pages/index/index.ts', 'pages/me/vocab-review/vocab-review.ts', 'pages/ui-kit/ui-kit.ts']) {
+    for (const rel of ['pages/index/index.ts', 'pages/me/vocab-review/vocab-review.ts', 'pages/ui-kit/ui-kit.ts', 'pages/me/energy/energy.ts']) {
       const src = readFileSync(SRC + rel, 'utf-8')
       expect(src, rel).toMatch(/import type \{ FlashiesViewInput \} from '[^']*subpackages\/flashies\/components\/flashies-three\/view'/)
       expect(src, rel).toMatch(/import \{[^}]*waitForFlashies[^}]*\} from '[^']*lib\/flashies-flow'/)
@@ -196,7 +196,7 @@ describe('flashies-three 公共分包（分包异步化 + 占位组件）', () =
     }
     expect(bad).toEqual([])
     /** 共享舞台 / 模型 / HUD / 音频这些必须还在 */
-    for (const keep of ['shared-stage.ts', 'models.ts', 'cookie3d-model.ts', 'trophy3d-model.ts', 'flame-bonfire.ts', 'ui.ts', 'ui-layout.ts', 'sounds.ts', 'view.ts', 'timeline.ts', 'three-bundle.ts']) {
+    for (const keep of ['shared-stage.ts', 'models.ts', 'cookie3d-model.ts', 'trophy3d-model.ts', 'flame-bonfire.ts', 'infinity3d-model.ts', 'ui.ts', 'ui-layout.ts', 'sounds.ts', 'view.ts', 'timeline.ts', 'three-bundle.ts']) {
       expect(existsSync(dir + keep), keep).toBe(true)
     }
   })

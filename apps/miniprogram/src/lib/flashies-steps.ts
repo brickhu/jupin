@@ -13,7 +13,7 @@
  *       image: '/assets/xxx.png',        // 可选；背景图（本地 / 网络 / data URI 都行）
  *     },
  *     confirm: { text: '我知道了' },     // 可选；不传 = 「我知道了」
- *     scene: 'flame',                    // ⭐ 必填：场景名 cookie / trophy / flame（flashies-three 的三个 scene）
+ *     scene: 'flame',                    // ⭐ 必填：场景名 cookie / trophy / flame / infinity（flashies-three 的 scene）
  *   }
  *
  * ⭐⭐ **图区是场景舞台**：绘制 + 音效都以 `scene` 名字分发（`trophy` / `cookie` / `flame` 走
@@ -27,6 +27,7 @@
 export const TROPHY_BG = '#8A38F5'
 export const TROPHY_FG = '#FFF3D8'
 import { beatenPercentOf } from './check-tip'
+import { energyPassExpireText } from '@jushuo/shared'
 
 export interface FlowStepTheme {
   /** 页面底色（CSS 颜色，可含 var()） */
@@ -54,7 +55,7 @@ export interface FlowStep {
   content?: string
   theme?: FlowStepTheme
   confirm?: FlowStepConfirm
-  /** 必填：场景名 cookie / trophy / flame（flashies-three 的三个 scene） */
+  /** 必填：场景名 cookie / trophy / flame / infinity（flashies-three 的 scene） */
   scene: string
 }
 
@@ -142,7 +143,7 @@ export function flowStepWarnings(steps: unknown): string[] {
     const step = asRecord(raw)
     if (!text(step.title)) out.push(`第 ${n} 步缺 title（必填）`)
     const scene = text(step.scene)
-    if (!scene) out.push(`第 ${n} 步缺 scene（必填：cookie / trophy / flame）`)
+    if (!scene) out.push(`第 ${n} 步缺 scene（必填：cookie / trophy / flame / infinity）`)
     if (typeof asRecord(step.confirm).callback === 'function') {
       out.push(`第 ${n} 步的 confirm.callback 会被丢掉（steps 过 WXML 数据层会序列化）—— 回调请用 bind:confirm`)
     }
@@ -200,6 +201,29 @@ export function cookieFlowStep(earned: number): FlowStep {
     /** ⭐ 饼干整屏青绿底黑字；场景：flashies-three 的 cookie（220ms 到账音） */
     theme: { bg: COOKIE_BG, fg: COOKIE_FG },
     scene: 'cookie',
+  }
+}
+
+/** 无限能量激活 flash 的整屏配色（深紫底 + 暖白字；与玻璃 ∞ 里的红蓝流光合在一起） */
+export const INFINITE_ENERGY_BG = '#1B123C'
+export const INFINITE_ENERGY_FG = '#FFF5E8'
+
+/**
+ * ⭐ **无限能量到账那一步**（能量页购买成功 / ui-kit 测试入口共用一份）。
+ *
+ * ⚠️ 文案只在这里：title 固定「无限能量已激活」，content 是服务端给的
+ *    `energyInfiniteUntil` 经 `energyPassExpireText` 的「N年N月N日NN:NN失效」。
+ *    不要传 undefined —— 传空串时 flash 只显示标题，不编一个假日期。
+ * ⚠️ scene = 'infinity'（玻璃 ∞ + 红蓝流动渐变），没有入场音效（统一离场音仍是 collapse）。
+ */
+export function infiniteEnergyFlashStep(until: string | null | undefined): FlowStep {
+  return {
+    key: 'infinity',
+    title: '无限能量已激活',
+    content: energyPassExpireText(until),
+    theme: { bg: INFINITE_ENERGY_BG, fg: INFINITE_ENERGY_FG },
+    confirm: { text: '我知道了' },
+    scene: 'infinity',
   }
 }
 

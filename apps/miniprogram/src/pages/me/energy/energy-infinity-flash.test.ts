@@ -1,0 +1,59 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+/**
+ * ⭐ 无限能量到账 flash 接到能量页的守门：
+ *   · 页面真的注册了分包组件 + placeholder + preloadRule（否则真机首帧拿不到实例）；
+ *   · 到账后（waitPassArrival 返回新截止时间）才 show「无限能量已激活」；
+ *   · 视图来自共享的 infiniteEnergyFlashStep（文案 / 配色 / scene 只有一份）；
+ *   · 单屏的 clicked → hide → done；onHide / onUnload 也要收口。
+ */
+const DIR = fileURLToPath(new URL('./', import.meta.url))
+const TS = readFileSync(DIR + 'energy.ts', 'utf-8')
+const WXML = readFileSync(DIR + 'energy.wxml', 'utf-8')
+const JSON_ = JSON.parse(readFileSync(DIR + 'energy.json', 'utf-8')) as {
+  usingComponents?: Record<string, string>
+  componentPlaceholder?: Record<string, string>
+}
+
+describe('能量页 · 无限能量已激活 flash', () => {
+  it('注册 flashies-three + placeholder；app.json 进 energy 就预下载分包', () => {
+    expect(JSON_.usingComponents?.['flashies-three']).toBe('/subpackages/flashies/components/flashies-three/index')
+    expect(JSON_.componentPlaceholder?.['flashies-three']).toBe('view')
+    const app = JSON.parse(readFileSync(DIR + '../../../app.json', 'utf-8')) as {
+      preloadRule?: Record<string, { packages?: string[] }>
+    }
+    expect(app.preloadRule?.['pages/me/energy/energy']?.packages).toContain('subpackages/flashies')
+  })
+
+  it('WXML 常驻挂载 #flashies-flow，clicked / failed / done / interrupt 四个事件都接住', () => {
+    const at = WXML.indexOf('<flashies-three id="flashies-flow"')
+    expect(at).toBeGreaterThan(-1)
+    const tag = WXML.slice(at, WXML.indexOf('/>', at) + 2)
+    for (const h of ['bind:clicked="onFlashiesClicked"', 'bind:failed="onFlashiesFailed"', 'bind:done="onFlashiesDone"', 'bind:interrupt="onFlashiesInterrupt"']) {
+      expect(tag).toContain(h)
+    }
+  })
+
+  it('到账后 show：waitPassArrival 返回新截止时间；视图来自 infiniteEnergyFlashStep', () => {
+    expect(TS).toContain('this.showInfiniteFlash(passUntil)')
+    expect(TS).toContain('infiniteEnergyFlashStep(until)')
+    expect(TS).toContain("scene: step.scene")
+    expect(TS).toContain("cursor: '无限能量'")
+    expect(TS).toContain('waitForFlashies(this, { alive: () => this.flashiesOpen })')
+    // 到账前不能提前 show（避免余额还是旧值时闪屏）
+    const arr = TS.indexOf('passUntil = await waitPassArrival')
+    const show = TS.indexOf('this.showInfiniteFlash(passUntil)')
+    expect(arr).toBeGreaterThan(-1)
+    expect(show).toBeGreaterThan(arr)
+  })
+
+  it('单屏 clicked 只认 infinity 并 hide；onHide / onUnload 都收口', () => {
+    expect(TS).toContain("if (key && key !== 'infinity') return")
+    expect(TS).toContain('flow.hide()')
+    expect(TS).toContain('onHide() {')
+    expect(TS).toContain('if (this.flashiesOpen) this.onFlashiesInterrupt()')
+    expect(TS).toContain('this.flashiesOpen = false')
+  })
+})
