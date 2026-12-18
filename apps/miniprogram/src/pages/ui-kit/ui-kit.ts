@@ -55,7 +55,7 @@ function infiniteEnergyFlashDemoViews(): FlashiesViewInput[] {
   const step = infiniteEnergyFlashStep(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString())
   return [
     {
-      cursor: '无限能量',
+      cursor: '第 1 步',
       title: step.title,
       desc: step.content || '',
       scene: step.scene,

@@ -40,7 +40,7 @@ describe('能量页 · 无限能量激活 flash', () => {
     expect(TS).toContain('this.showInfiniteFlash(passUntil)')
     expect(TS).toContain('infiniteEnergyFlashStep(until)')
     expect(TS).toContain("scene: step.scene")
-    expect(TS).toContain("cursor: '无限能量'")
+    expect(TS).toContain("cursor: '第 1 步'")
     expect(TS).toContain('waitForFlashies(this, { alive: () => this.flashiesOpen })')
     // 文案 / 配色来自同一份 flashies-steps：标题「无限能量激活」、bg #502C8E
     const steps = readFileSync(new URL('../../../lib/flashies-steps.ts', import.meta.url), 'utf-8')

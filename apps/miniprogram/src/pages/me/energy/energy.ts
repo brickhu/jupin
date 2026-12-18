@@ -821,7 +821,7 @@ Page({
   showInfiniteFlash(until: string | null) {
     const step = infiniteEnergyFlashStep(until)
     const view: FlashiesViewInput = {
-      cursor: '无限能量',
+      cursor: '第 1 步',
       title: step.title,
       desc: step.content || '',
       scene: step.scene,
