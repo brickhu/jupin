@@ -47,14 +47,15 @@ describe('infinity3d-model —— 玻璃 ∞ + 流动渐变', () => {
     expect(c[1]).toBeCloseTo(a[1], 6)
   })
 
-  it('bounds：宽是长边、高为正；模型造出两层网格（内层渐变 + 外层玻璃）', () => {
+  it('bounds：宽是长边、高为正；⭐ 只有一层网格（没有外层玻璃壳 / 描边）', () => {
     const m = createInfinity3DModel()
     expect(m.bounds.width).toBeGreaterThan(m.bounds.height)
     expect(m.bounds.height).toBeGreaterThan(0.5)
     const meshes: any[] = []
     m.root.traverse((o: any) => { if (o.isMesh) meshes.push(o) })
-    expect(meshes).toHaveLength(2)
-    expect(meshes.map((o) => o.renderOrder).sort()).toEqual([1, 2])
+    // 用户 2026-12-18：「为什么非要周围放一个边线」→ 单层菱形玻璃带，不许再挂第二层壳
+    expect(meshes).toHaveLength(1)
+    expect(m.root.children).toHaveLength(1)
     for (const o of meshes) expect(o.material.uniforms.uTime).toBeTruthy()
   })
 
@@ -70,38 +71,51 @@ describe('infinity3d-model —— 玻璃 ∞ + 流动渐变', () => {
     for (const mat of mats) expect(mat.uniforms.uFade.value).toBe(1)
   })
 
-  it('seam 无缝：u 首尾两排位置/法线一致、uv.x 从 0 到 1；normal 朝外', () => {
-    const geo: any = buildInfinityGeometry(1)
+  it('4 条菱形切面 strip：面内沿 t 平滑、棱线硬（相邻面法线不同）；seam 位置闭合、uv.x 0→1', () => {
+    const geo: any = buildInfinityGeometry()
     const N = INFINITY_PATH_SEGMENTS
-    const M = INFINITY_CROSS_SEGMENTS
-    const W = M + 1
     const pos = geo.attributes.position
     const nor = geo.attributes.normal
     const uv = geo.attributes.uv
-    const at = (i: number, j: number) => i * W + j
-    for (let j = 0; j <= M; j++) {
-      const a = at(0, j)
-      const b = at(N, j)
-      expect(pos.getX(a)).toBeCloseTo(pos.getX(b), 6)
-      expect(pos.getY(a)).toBeCloseTo(pos.getY(b), 6)
-      expect(pos.getZ(a)).toBeCloseTo(pos.getZ(b), 6)
-      expect(nor.getX(a)).toBeCloseTo(nor.getX(b), 6)
-      expect(nor.getY(a)).toBeCloseTo(nor.getY(b), 6)
-      expect(nor.getZ(a)).toBeCloseTo(nor.getZ(b), 6)
-      expect(uv.getX(a)).toBe(0)
-      expect(uv.getX(b)).toBe(1)
+    // 4 个切面 × (N+1) 个 t 采样 × 2 条棱
+    expect(pos.count).toBe(4 * (N + 1) * 2)
+    expect(geo.index.count).toBe(4 * N * 6)
+    /** 第 f 面、第 i 个 t、第 r 条棱（r=0 → 棱角 a=f·90°；r=1 → a=(f+1)·90°） */
+    const at = (f: number, i: number, r: number) => f * (N + 1) * 2 + i * 2 + r
+
+    for (let f = 0; f < 4; f++) {
+      for (let r = 0; r < 2; r++) {
+        const a = at(f, 0, r)
+        const b = at(f, N, r)
+        // 首尾（t=0 与 t=2π）位置闭合，但 uv.x 分别是 0 / 1（不横穿整段）
+        for (const k of ['X', 'Y', 'Z'] as const) {
+          expect(pos['get' + k](a)).toBeCloseTo(pos['get' + k](b), 6)
+        }
+        expect(uv.getX(a)).toBe(0)
+        expect(uv.getX(b)).toBe(1)
+        // 同一面的法线沿 t 连续 → 最后一格和第一格完全一致（seam 法线已抄成同一份）
+        for (const k of ['X', 'Y', 'Z'] as const) {
+          expect(nor['get' + k](a)).toBeCloseTo(nor['get' + k](b), 6)
+        }
+      }
     }
-    for (let i = 0; i <= N; i++) {
-      const a = at(i, 0)
-      const b = at(i, M)
-      expect(uv.getY(a)).toBe(0)
-      expect(uv.getY(b)).toBe(1)
-      expect(pos.getX(a)).toBeCloseTo(pos.getX(b), 6)
-      expect(pos.getY(a)).toBeCloseTo(pos.getY(b), 6)
-      expect(pos.getZ(a)).toBeCloseTo(pos.getZ(b), 6)
+
+    // 棱线：相邻两面的同名跑线顶点位置相同、法线不同（硬棱，不是圆管）
+    for (let f = 0; f < 4; f++) {
+      for (let i = 0; i <= N; i += 30) {
+        const a = at(f, i, 1)
+        const b = at((f + 1) % 4, i, 0)
+        for (const k of ['X', 'Y', 'Z'] as const) {
+          expect(pos['get' + k](a)).toBeCloseTo(pos['get' + k](b), 6)
+        }
+        const dot =
+          nor.getX(a) * nor.getX(b) + nor.getY(a) * nor.getY(b) + nor.getZ(a) * nor.getZ(b)
+        expect(dot).toBeLessThan(0.95)
+      }
     }
-    // t=0 的最右端，顶点应在中心线 +x 一侧且法线朝外 → +x
-    expect(pos.getX(at(0, 0))).toBeGreaterThan(1)
-    expect(nor.getX(at(0, 0))).toBeGreaterThan(0.5)
+
+    // t=0 的最右棱（a=0 → side=+W）应在中心线 +x 一侧，法线朝外也有 +x 分量
+    expect(pos.getX(at(0, 0, 0))).toBeGreaterThan(1)
+    expect(nor.getX(at(0, 0, 0))).toBeGreaterThan(0.3)
   })
 })
