@@ -22,13 +22,10 @@
   <!-- ── ② 流水（设计稿：无卡片容器，列表直接铺在页面上）───── -->
   <text class="block text-30rpx text-page-on/50 mt-[56rpx] mb-sm">流水</text>
 
-  <view class="flex items-start justify-between py-[40rpx] border-b-[1rpx] border-b-solid border-b-surface-strong" wx:for="{{rows}}" wx:key="id">
-    <view class="flex-1 min-w-0">
-      <text class="text-32rpx text-page-on">{{item.label}}</text>
-      <text class="text-26rpx text-page-on/50 block mt-xs">{{item.timeText}}</text>
-    </view>
-    <text class="text-32rpx font-medium {{item.income ? 'text-success' : 'text-error'}}">{{item.deltaText}}</text>
-  </view>
+  <!-- ⭐ 条目走共享组件 ledger-item（与能量流水同一份，用户 2026-12-18） -->
+  <ledger-item wx:for="{{rows}}" wx:key="id"
+               label="{{item.label}}" time="{{item.timeText}}"
+               delta="{{item.deltaText}}" income="{{item.income}}" />
 
   <!-- 空态：说清"怎么才会有"，而不是只说"没有" -->
   <text class="text-24rpx text-page-on/50 block py-xl text-center" wx:if="{{!loading && rows.length === 0}}">还没有流水 —— 读一句并确认成绩就会有</text>

@@ -27,6 +27,18 @@
 
 ## 在做
 
+- [ ] **B330** **能量流水独立成页 + 流水条目抽成共享组件（饼干流水 / 能量流水共用）**（用户 2026-12-18）
+  · 新页 `pages/me/energy/ledger`（`ledger.ts/wxml/json`）：`app.json` 的 pages/me 分包加 `energy/ledger`；
+    `ROUTES.energyLedger = { url: '/pages/me/energy/ledger', route: 'pages/me/energy/ledger' }`。
+    页面用 `fetchEnergy(before=last.id)` 游标翻页，reason→文案映射（含 exchange / streak_makeup）搬到这里；
+    空态 / 加载中 / 重试 / 下拉刷新 / 「加载更早的」。
+  · 能量页：删除 rows/hasMore/loadingMore/onMore/REASON_TEXT/toRow 与内嵌列表 WXML；
+    底部留「能量流水」入口卡片（`mdi:chevron-right`）→ `onOpenLedger` → `go(ROUTES.energyLedger.url)`。
+  · 新组件 `components/ledger-item`（`component: true` + `styleIsolation: apply-shared`）：
+    props label / time / delta / income；左侧名目+时间、右侧变动值（入账 text-success / 出账 text-error）。
+    饼干页 `cookies.wxml` 换成 `<ledger-item>` 并在 `cookies.json` 登记；ledger 页同样登记并使用。
+  · 测试：新增 `pages/me/energy/energy-ledger.test.ts` 守门（路由/登记/入口/分页/共享组件）。
+  **做完的标志**：typecheck/test/build 通过（component-registration、pages-exist、app-config 全过）；commit 带 `plan B330`。
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。

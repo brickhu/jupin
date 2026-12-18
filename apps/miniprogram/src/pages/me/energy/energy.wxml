@@ -112,23 +112,16 @@
     <text class="text-20rpx text-page-on/50 block mt-sm">无限能量包不会自动续费；提前续费从当前截止日往后叠加</text>
   </view>
 
-  <!-- ── ④ 流水 ───────────────────────────────────────────── -->
+  <!-- ── ④ 能量流水入口（列表挪到独立页 pages/me/energy/ledger，用户 2026-12-18）── -->
   <view class="mt-[40rpx]">
     <text class="text-28rpx text-page-on/65 font-medium px-xs">流水</text>
-
-    <view class="flex items-center py-md border-b-[1rpx] border-b-solid border-b-surface-strong" wx:for="{{rows}}" wx:key="id">
+    <view class="card mt-sm px-md flex items-center justify-between py-md" bindtap="onOpenLedger" hover-class="active__opacity-60">
       <view class="flex-1 min-w-0">
-        <text class="text-26rpx text-page-on block">{{item.label}}</text>
-        <text class="text-20rpx text-page-on/50 block mt-[2rpx]">{{item.timeText}}</text>
+        <text class="text-28rpx text-page-on block">能量流水</text>
+        <text class="text-22rpx text-page-on/50 block mt-xs">看每一笔能量是怎么来、怎么没的</text>
       </view>
-      <!-- ⚠️ 入账绿、出账红：一眼能扫出「哪几笔是花钱的」 -->
-      <text class="text-28rpx font-medium {{item.income ? 'text-success' : 'text-error'}}">{{item.deltaText}}</text>
+      <ui-icon class="text-[40rpx] text-page-on/50 shrink-0" name="mdi:chevron-right" />
     </view>
-
-    <view class="text-center py-[24rpx]" wx:if="{{hasMore}}" bindtap="onMore" hover-class="active__opacity-60">
-      <text class="text-24rpx text-accent">{{loadingMore ? '加载中…' : '看更早的'}}</text>
-    </view>
-    <text class="text-22rpx text-page-on/50 block text-center py-md" wx:elif="{{rows.length === 0 && !loading}}">还没有任何记录</text>
   </view>
 
   <!-- ── 连不上 ────────────────────────────────────────────── -->

@@ -4,7 +4,7 @@ import {
   GOODS_KIND,
   energyDisplay,
 } from '@jushuo/shared'
-import type { AdEnergyResponse, EnergyLedgerItem, ShopGoodsItem } from '@jushuo/shared'
+import type { AdEnergyResponse, ShopGoodsItem } from '@jushuo/shared'
 import { explainXpayError } from '@jushuo/shared'
 
 import {
@@ -28,40 +28,28 @@ import { AD_UNIT_ID } from '../../../config'
 import { refreshMe } from '../../../lib/join'
 import { getState } from '../../../lib/store'
 import { newRequestId } from '../../../lib/request-id'
+import { ROUTES, go } from '../../../lib/route'
 import { navPadTop, notifyNavScroll } from '../../../lib/nav'
 import { ringDataUri } from '../../../lib/ring'
-import { agoText } from '../../../lib/time'
 import { waitForFlashies, type FlashiesFlowHandle } from '../../../lib/flashies-flow'
 import type { FlashiesViewInput } from '../../../subpackages/flashies/components/flashies-three/view'
 import { DEFAULT_CONFIRM_TEXT, infiniteEnergyFlashStep } from '../../../lib/flashies-steps'
 
 /**
- * ⭐ 「能量补给」—— 余额 → 看广告 / 吃饼干 → 无限能量包 → 流水。
+ * ⭐ 「能量补给」—— 余额 → 看广告 / 吃饼干 → 无限能量包；底部入口进独立的「能量流水」页
+ *    （`pages/me/energy/ledger`，`go(ROUTES.energyLedger.url)`；用户 2026-12-18 把流水列表从本页挪走）。
  *
- * ⚠️⚠️ 三条不变量（都来自 docs/design/payment-and-purchase.md）：
+ * ⚠️⚠️ 两条不变量（都来自 docs/design/payment-and-purchase.md）：
  *
  * 1. **价格只从服务端拿**，端侧一份都不写死 —— 小程序审核 1–3 天，
  *    价格绑在发版上就等于不能调价。
  * 2. **发货不认这里的 success 回调**：支付成功后货是靠**平台推送**到账的
  *    （买能量 → 余额涨；买无限能量包 → 截止日往后挪）。
  *    端侧只负责「等一会儿再看」，而不是直接改本地数字。
- * 3. **文案由 reason 映射**（服务端只给原文）—— 加一个 reason 不用改接口。
+ *
+ * ⚠️ 流水条目的 reason→文案映射在 `ledger.ts`；条目展示是共享组件 `components/ledger-item`
+ *    （与饼干流水同一份组件）。本页不再存流水 rows / 分页状态。
  */
-
-/**
- * reason → 文案。
- * ⚠️ 只映射**固定的几个**；奖励规则的 code 不在这里硬编码（那会随规则表变），
- *    统一落到「奖励」—— 用户关心的是「多了点数」，不是哪条规则发的。
- */
-const REASON_TEXT: Record<string, string> = {
-  purchase: '充值',
-  daily_topup: '每日补足',
-  challenge_hold: '挑战消耗',
-  challenge_release: '挑战失败退回',
-  admin: '运营调整',
-  /** ⭐ 看激励视频广告补的能量（prd §7.7）—— 用户要认得出"这笔是看广告来的" */
-  ad_reward: '看视频',
-}
 
 /**
  * ⭐ 商品码 → 道具图（打包在小程序里的静态资源，200×200；单日 / 单月 / 全年）。
@@ -78,27 +66,6 @@ const GOODS_IMAGE: Record<string, string> = {
 function yuanText(fen: number): string {
   const yuan = fen / 100
   return Number.isInteger(yuan) ? String(yuan) : yuan.toFixed(2)
-}
-
-interface LedgerRow {
-  id: number
-  label: string
-  deltaText: string
-  timeText: string
-  /** 入账（绿）还是出账（红）—— 颜色由它决定，不由 delta 正负现算 */
-  income: boolean
-}
-
-function toRow(item: EnergyLedgerItem): LedgerRow {
-  const income = item.delta > 0
-  return {
-    id: item.id,
-    /** ⚠️ 认不出来的一律叫「奖励」：奖励规则的 code 会变，不该硬编码在端侧 */
-    label: REASON_TEXT[item.reason] ?? '奖励',
-    deltaText: (income ? '+' : '−') + Math.abs(item.delta),
-    timeText: agoText(item.createdAt),
-    income,
-  }
 }
 
 /** 支付成功后等余额「涨上来」—— 最多试 3 次。⚠️ 推送可能有几秒延迟，不是失败 */
@@ -252,11 +219,6 @@ Page({
     /** 0 现网 / 1 沙箱 —— 沙箱时页面上要标出来，免得测试时以为花的是真钱 */
     payEnv: 0,
 
-    rows: [] as LedgerRow[],
-    /** 还有没有更早的流水 */
-    hasMore: false,
-    loadingMore: false,
-
     paying: false,
     /** 正在买的商品码 —— 只让那一张卡片转圈 */
     payingCode: '',
@@ -349,8 +311,6 @@ Page({
         dailyFloor: energy.dailyFloor,
         ...cookie,
         adNote: adRewardPromiseText(),
-        rows: energy.items.map(toRow),
-        hasMore: energy.nextBefore !== null,
         packs: shop.items
           .filter((g) => g.kind === GOODS_KIND.infiniteEnergy)
           .map((g) => ({
@@ -742,23 +702,12 @@ Page({
     }
   },
 
-  /** 翻更早的流水（游标：拿最后一条的 id 当 before） */
-  async onMore() {
-    if (this.data.loadingMore || !this.data.hasMore) return
-    const last = this.data.rows[this.data.rows.length - 1]
-    if (!last) return
-    this.setData({ loadingMore: true })
-    try {
-      const res = await fetchEnergy(last.id)
-      this.setData({
-        rows: this.data.rows.concat(res.items.map(toRow)),
-        hasMore: res.nextBefore !== null,
-      })
-    } catch (err) {
-      wx.showToast({ title: (err as Error).message || '加载失败', icon: 'none' })
-    } finally {
-      this.setData({ loadingMore: false })
-    }
+  /**
+   * ⭐ 进入独立的「能量流水」页（能量页底部入口，用户 2026-12-18）。
+   * ⚠️ 仍走全站唯一跳页入口 `go(ROUTES.…url)`（受保护页由 ensureAuthed 校验）。
+   */
+  onOpenLedger() {
+    void go(ROUTES.energyLedger.url)
   },
 
   /**

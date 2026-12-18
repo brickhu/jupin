@@ -89,6 +89,8 @@ export const ROUTES = {
   },
   streak: { url: '/pages/me/streak/streak', route: 'pages/me/streak/streak' },
   energy: { url: '/pages/me/energy/energy', route: 'pages/me/energy/energy' },
+  /** ⭐ 能量流水（独立页；能量页底部入口进来，用户 2026-12-18） */
+  energyLedger: { url: '/pages/me/energy/ledger', route: 'pages/me/energy/ledger' },
 } as const
 
 /** 加入页 —— 认不出身份时统一落到这里（用户 2026-09 定的去处） */

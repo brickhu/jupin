@@ -16,6 +16,7 @@
         "vocab-list/vocab-list",
         "streak/streak",
         "energy/energy",
+        "energy/ledger",
         "cookies/cookies"
       ]
     },

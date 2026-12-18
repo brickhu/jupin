@@ -1,0 +1,9 @@
+{
+  "navigationBarTitleText": "能量流水",
+  "enablePullDownRefresh": true,
+  "backgroundTextStyle": "dark",
+  "usingComponents": {
+    "nav-bar": "/components/nav-bar/nav-bar",
+    "ledger-item": "/components/ledger-item/ledger-item"
+  }
+}

@@ -1,0 +1,11 @@
+<!--
+  ⭐ 流水条目（饼干流水 + 能量流水共用）。
+  ⚠️ 行间距 / 颜色统一在这里：白底页直接铺列表，底部一条分隔线；右侧变动值入账绿出账红。
+-->
+<view class="flex items-center py-[28rpx] border-b-[1rpx] border-b-solid border-b-surface-strong">
+  <view class="flex-1 min-w-0">
+    <text class="text-28rpx text-page-on block">{{label}}</text>
+    <text class="text-24rpx text-page-on/50 block mt-[4rpx]">{{time}}</text>
+  </view>
+  <text class="shrink-0 ml-md text-30rpx font-medium {{income ? 'text-success' : 'text-error'}}">{{delta}}</text>
+</view>
