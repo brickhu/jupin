@@ -2849,7 +2849,12 @@
   · 修：docker build 加 `--platform linux/amd64`；注释记清症状。
   **做完的标志**：`--image` 部署的版本 normal、`/health` 的 build sha 是本提交；commit 带 `plan B313`。
 
-- [ ] **B315** **支付自动到账兜底：容器内 crond 每分钟调 `/api/cron/sweep`；只回查近 1 小时的 pending**
+- [x] **B314** **推荐顺序再纠偏：按「参与过」分桶；没参与过的按人数；参与过的每 5 条穿插，被超越的最优先**（2026-12-18 用户定）
+  · 用户原话：「用户没有参与的句子一律优先，用户没参与过的句子中，参与人数（热度）因子最大；用户参与过的句子，间歇性穿插强化，最大优先级是用户参与过，但是排名被超越的那种。」
+  · 把 B288 的「没刷到过（article_views）」改成「没参与过（已确认 participation）」：没参与过的一律先上，按累计已确认参与人数 → 并列才个人适配度；参与过的（已确认）每 REREAD_EVERY=5 条穿插 1 条：被超越（当前名次 > last_rank；无快照退化为当前名次 >1）→ 距上次参与最久 → 参与人数 → 并列。`participants` 计数、hot 召回 join 都加 confirmedParticipation；新增窗口函数批量算当前名次。
+  **做完的标志**：playlist 单测覆盖「没参与过一律在前」「没参与过按参与人数（level 不反超）」「每 5 条插 1 条参与过的」「被超越的最优先」「被超越后距上次参与→参与人数」「wasOvertaken」；typecheck / test / check:docs 通过；commit 带 `plan B314`。
+
+- [x] **B315** **支付自动到账兜底：容器内 crond 每分钟调 `/api/cron/sweep`；只回查近 1 小时的 pending**
   ⚠️ 原写 B314 —— 与并行进行的 playlist 任务撞号，改 B315（B314 归 playlist）。
   · 之前 dev 一直接不到平台发货推送、也没有任何定时触发器 ⇒ 支付后立刻退出小程序只能永远 pending。
   · 按云托管官方做法在容器内起 busybox crond（Dockerfile `crond -b` + `tools/cron-sweep.crontab`），
@@ -2858,11 +2863,6 @@
   · `sweepStaleOrders` 加 1 小时年龄上限（更老的废单不再每分钟打微信）；`minAgeMs=3min` 不变。
   · `/health.cron.lastSweepAt / lastSweepOk`（进程自述）：cron 打的是 localhost，云托管 accesslog 看不到它。
   **做完的标志**：`/health.cron.lastSweepAt` 每分钟在涨；无 pending 时 checked=0；typecheck/test 绿；commit 带 `plan B315`。
-
-- [x] **B314** **推荐顺序再纠偏：按「参与过」分桶；没参与过的按人数；参与过的每 5 条穿插，被超越的最优先**（2026-12-18 用户定）
-  · 用户原话：「用户没有参与的句子一律优先，用户没参与过的句子中，参与人数（热度）因子最大；用户参与过的句子，间歇性穿插强化，最大优先级是用户参与过，但是排名被超越的那种。」
-  · 把 B288 的「没刷到过（article_views）」改成「没参与过（已确认 participation）」：没参与过的一律先上，按累计已确认参与人数 → 并列才个人适配度；参与过的（已确认）每 REREAD_EVERY=5 条穿插 1 条：被超越（当前名次 > last_rank；无快照退化为当前名次 >1）→ 距上次参与最久 → 参与人数 → 并列。`participants` 计数、hot 召回 join 都加 confirmedParticipation；新增窗口函数批量算当前名次。
-  **做完的标志**：playlist 单测覆盖「没参与过一律在前」「没参与过按参与人数（level 不反超）」「每 5 条插 1 条参与过的」「被超越的最优先」「被超越后距上次参与→参与人数」「wasOvertaken」；typecheck / test / check:docs 通过；commit 带 `plan B314`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
