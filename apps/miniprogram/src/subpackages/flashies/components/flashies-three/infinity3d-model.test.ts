@@ -25,6 +25,15 @@ describe('infinity3d-model —— 玻璃 ∞ + 流动渐变', () => {
     expect(q[1]).toBeCloseTo(0, 6)
   })
 
+  it('方形截面绕切线扭（TWIST_AMP≠0）：在 t=π/2 的宽度方向上带了 z 分量', () => {
+    const geo: any = buildInfinityGeometry(1)
+    const W = INFINITY_CROSS_SEGMENTS + 1
+    const i = Math.floor(INFINITY_PATH_SEGMENTS / 4)
+    const z = geo.attributes.position.getZ(i * W)
+    // 中心线在 t=π/2 的 z=Z_TWIST(0.2)；不扭的话截面宽方向的 z 也是 0.2
+    expect(z).toBeGreaterThan(0.3)
+  })
+
   it('bounds：宽是长边、高为正；模型造出两层网格（内层渐变 + 外层玻璃）', () => {
     const m = createInfinity3DModel()
     expect(m.bounds.width).toBeGreaterThan(m.bounds.height)

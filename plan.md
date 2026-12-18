@@ -27,6 +27,12 @@
 
 ## 在做
 
+- [ ] **B317** **无限能量 flash 的 ∞ 造型重做：方形玻璃条扭转 + 中段明确相交**（用户 2026-12-18：「太丑了！」）
+  · B316 那版截面太圆、像一根粗管。这一版把截面改成接近方形的超椭圆（.19 × .07，指数 .18），
+    并绕切线按 `TWIST_AMP=0.9·sin t` 来回扭 —— 是**一块方形玻璃条被拧成 ∞**；
+    z 的 `.20·sin t` 继续让交叉处一前一后，从正面看**中间两段明确相交 / 叠压**。
+  · 颜色渐变 / 玻璃壳 / 正面机位 / 能量页接入 / ui-kit 入口沿用 B316。
+  **做完的标志**：预演截图是「扭了方玻璃」的 ∞、中段可见交叉；miniprogram test / typecheck / build 通过；commit 带 `plan B317`。
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。

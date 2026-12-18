@@ -1,11 +1,13 @@
 // @ts-nocheck -- vendored three.js is JS-only; 这个模型与其它程序化模型同一约定（见 models.ts）
 /**
- * ⭐ 无限能量激活 flash 的 3D 图标：**玻璃 ∞ 带 + 里面流动的红蓝渐变**。
+ * ⭐ 无限能量激活 flash 的 3D 图标：**一条方形玻璃被扭成 ∞ + 里面流动的红蓝渐变**。
  *
  * 造型来自用户给的参考图（一个玻璃质感的 ∞ 环）。这里用纯程序化几何，不加载 GLB：
  *   · 中心线：Gerono 双纽线 x=cos t、y=sin t·cos t·1.06（宽:高 ≈ 2:1，接近参考图的 ∞）；
  *     再叠一点 z = 0.20·sin t 的扭转 —— ∞ 的交叉处两根带子一前一后，不是一张平面贴纸。
- *   · 截面：超椭圆（圆角矩形）沿中心线扫掠；半宽 .145 / 半厚 .105（相对整只 ∞ 的 2.3 宽）。
+ *   · 截面：**方形**超椭圆沿中心线扫掠（半宽 .19 / 半厚 .07，圆角很硬，指数 .18）；
+ *     再绕切线按 `TWIST_AMP=0.9·sin t` 来回扭 —— 远看是方块玻璃条被拧成 ∞，不是一根圆管。
+ *     交叉处两根带子 z 方向一前一后（Z_TWIST），从正面看**中间明确相交 / 叠压**。
  *     外层是「玻璃壳」，内层按 .82 缩放，是玻璃里的渐变液体。
  *   · 渐变不是贴图：内层 ShaderMaterial 用 uv 沿环的 **u** 做红/蓝/紫/青波形，
  *     `uTime` 让波一直沿环流动（没有停顿；update 每帧把 t 喂进来）。
@@ -32,12 +34,14 @@ const TAU = Math.PI * 2
 export const INFINITY_PATH_SEGMENTS = 240
 /** 截面一圈采样数。 */
 export const INFINITY_CROSS_SEGMENTS = 20
-const HALF_WIDTH = 0.145
-const HALF_DEPTH = 0.105
+const HALF_WIDTH = 0.19
+const HALF_DEPTH = 0.07
 const Y_SCALE = 1.06
 const Z_TWIST = 0.2
-/** 超椭圆指数：1=椭圆，越小越方；0.62 接近参考图的圆角玻璃带。 */
-const CROSS_POWER = 0.62
+/** 超椭圆指数：1=椭圆，越小越方；0.18 = 四个角很硬的方形玻璃条。 */
+const CROSS_POWER = 0.18
+/** 截面绕切线来回扭的最大角度（rad）——「方形玻璃被扭成 ∞」的那一下。 */
+const TWIST_AMP = 0.9
 /** 内层「液体」相对外壳的截面缩放（留出可见的玻璃厚度）。 */
 const LIQUID_SCALE = 0.82
 
@@ -50,7 +54,7 @@ export function infinityCenter(t) {
 }
 
 /**
- * 沿 ∞ 扫掠一条超椭圆截面的管带。`crossScale` 用于内层（小于 1，缩在玻璃壳里面）。
+ * 沿 ∞ 扫掠一条**方形**截面的玻璃带（带绕切线的扭转）。`crossScale` 用于内层（小于 1，缩在玻璃壳里面）。
  * 返回的 BufferGeometry 还没有居中（调用方用外层的 bbox 统一 translate）。
  */
 export function buildInfinityGeometry(crossScale = 1) {
@@ -82,13 +86,20 @@ export function buildInfinityGeometry(crossScale = 1) {
     const by = sz * tx - sx * tz
     const bz = sx * ty - sy * tx
 
+    // 截面绕切线扭一下：宽方向 W = S·cosφ + B·sinφ，厚方向 T = −S·sinφ + B·cosφ
+    const tw = TWIST_AMP * Math.sin(t)
+    const ct = Math.cos(tw)
+    const st = Math.sin(tw)
+    const wx = sx * ct + bx * st, wy = sy * ct + by * st, wz = sz * ct + bz * st
+    const hx = -sx * st + bx * ct, hy = -sy * st + by * ct, hz = -sz * st + bz * ct
+
     for (let j = 0; j < M; j++) {
       const a = (j / M) * TAU
       const ca = sgnPow(Math.cos(a), CROSS_POWER) * HALF_WIDTH * crossScale
       const cb = sgnPow(Math.sin(a), CROSS_POWER) * HALF_DEPTH * crossScale
-      pos[k] = p[0] + sx * ca + bx * cb
-      pos[k + 1] = p[1] + sy * ca + by * cb
-      pos[k + 2] = p[2] + sz * ca + bz * cb
+      pos[k] = p[0] + wx * ca + hx * cb
+      pos[k + 1] = p[1] + wy * ca + hy * cb
+      pos[k + 2] = p[2] + wz * ca + hz * cb
       k += 3
     }
   }
