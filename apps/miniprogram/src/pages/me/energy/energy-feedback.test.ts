@@ -1,0 +1,74 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+/**
+ * ⭐ 能量页两条反馈口径（用户 2026-12-18）：
+ *   ① 看广告补 20% 成功后：toast「能量补给20%」；顶部能量数字 + 圆环做增长动画。
+ *   ② 吃饼干补满前：先 wx.showModal 确认 —— 文案带「扣除 N 块饼干 / 补足到 100% / 剩余 N 块」，
+ *      【取消】什么都不做，【确认】才开始兑换（requestId 在确认之后才领）。
+ */
+const DIR = fileURLToPath(new URL('./', import.meta.url))
+const TS = readFileSync(DIR + 'energy.ts', 'utf-8')
+const AD = readFileSync(DIR + '../../../lib/ad-energy.ts', 'utf-8')
+
+describe('能量页 · 看广告补能量反馈', () => {
+  it('成功 toast 是「能量补给20%」（数字来自 AD_ENERGY_REWARD）', () => {
+    expect(AD).toContain("return '能量补给' + AD_ENERGY_REWARD + '%'")
+    expect(TS).toContain('const toast = adRewardToast(res)')
+  })
+
+  it('load() 里能量变多（非首次 / 非无限）→ 顶部数字与圆环做补间动画', () => {
+    expect(TS).toContain('const animate = !this.data.loading && !display.infinite && !this.data.infinite && energy.energy > prevEnergy')
+    expect(TS).toContain('if (animate) this.animateEnergyUp(prevEnergy, energy.energy)')
+    // 动画期间不要把显示字段直接写成终值（避免先跳后动）
+    expect(TS).toContain('energyText: animate ? this.data.energyText : display.text')
+    expect(TS).toContain('energyRing: animate ? this.data.energyRing : ringDataUri(')
+  })
+
+  it('animateEnergyUp：easeOutCubic 逐帧改 energyText 和 energyRing；可停；离开页面会停', () => {
+    expect(TS).toContain('animateEnergyUp(fromPct: number, toPct: number)')
+    expect(TS).toContain('const eased = 1 - Math.pow(1 - k, 3)')
+    expect(TS).toContain("this.setData({ energyText: Math.round(v) + '%', energyRing: ringDataUri(v, ENERGY_RING_COLOR) })")
+    expect(TS).toContain('this.energyAnimTimer = setInterval(tick, ENERGY_ANIM_STEP_MS)')
+    expect(TS).toContain('stopEnergyAnim()')
+    expect(TS).toContain('this.stopEnergyAnim()')
+    // data.energy 立刻是服务端权威值，动画只改显示字段
+    expect(TS).toContain('energy: energy.energy,')
+  })
+})
+
+describe('能量页 · 吃饼干前确认框（wx.showModal）', () => {
+  const at = TS.indexOf('async onExchange()')
+  const body = TS.slice(at, TS.indexOf('/* ------', at))
+
+  it('弹确认框：标题 / 内容（扣 N 块、补足到 floor%、剩 M 块）/ 取消 + 确认', () => {
+    expect(body).toContain('wx.showModal({')
+    expect(body).toContain("title: '扣除饼干 ' + cost + ' 块'")
+    expect(body).toContain("content: '将扣除' + cost + '块饼干，将能量补足到' + floor + '%，剩余饼干' + left + '块'")
+    expect(body).toContain("cancelText: '取消'")
+    expect(body).toContain("confirmText: '确认'")
+    // 数从 data 现取：cost / floor / balance（剩余 = 余额 − cost）
+    expect(body).toContain('const cost = Number(this.data.cookieCost) || 0')
+    expect(body).toContain('const floor = Number(this.data.dailyFloor) || 100')
+    expect(body).toContain('const balance = Number(this.data.cookieBalance) || 0')
+    expect(body).toContain('const left = Math.max(0, balance - cost)')
+  })
+
+  it('只有确认才兑换：取消直接 return；兑换（exchanging / requestId）在确认之后', () => {
+    const modal = body.indexOf('wx.showModal({')
+    const cancelGate = body.indexOf('if (!confirmed) return')
+    const exchanging = body.indexOf('this.setData({ exchanging: true })')
+    const rid = body.indexOf("newRequestId('exchange')")
+    const api = body.indexOf('exchangeCookies(requestId)')
+    expect(modal).toBeGreaterThan(-1)
+    expect(cancelGate).toBeGreaterThan(modal)
+    expect(exchanging).toBeGreaterThan(cancelGate)
+    expect(rid).toBeGreaterThan(exchanging)
+    expect(api).toBeGreaterThan(rid)
+    // 防连点：弹窗期间 exchangeAsking 挡住重复弹窗
+    expect(body).toContain('this.data.exchanging || this.exchangeAsking')
+    expect(body).toContain('this.exchangeAsking = true')
+    expect(body).toContain('this.exchangeAsking = false')
+  })
+})

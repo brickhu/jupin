@@ -204,6 +204,12 @@ const AD_CLAIM_RETRY_DELAYS = [800, 1600]
 /** 广告 show 没回调、也没 onClose 的兜底：到点必须结束「播放中…」，不能让按钮永久禁用 */
 const AD_OPEN_TIMEOUT_MS = 15_000
 
+/** ⭐ 顶部能量数字 / 圆环的增长补间（用户 2026-12-18）：总时长 / 步进 */
+const ENERGY_ANIM_MS = 600
+const ENERGY_ANIM_STEP_MS = 30
+/** 动画里能量环的颜色（与 load() 的固定色一致） */
+const ENERGY_RING_COLOR = '#8b5cf6'
+
 Page({
   data: {
     navTop: 0,
@@ -277,6 +283,10 @@ Page({
 
   /** ⭐ flashies-three 全屏流程是否在显示（done / interrupt / failed 只收尾一次） */
   flashiesOpen: false,
+  /** ⭐ 顶部能量数字 / 圆环补间的定时器（不进 data：不参与渲染） */
+  energyAnimTimer: null as ReturnType<typeof setInterval> | null,
+  /** ⭐ 吃饼干的确认框是否正开着（防连点弹多个 showModal） */
+  exchangeAsking: false,
 
   onLoad() {
     this.setData({ navTop: navPadTop() })
@@ -289,6 +299,7 @@ Page({
   onUnload() {
     this.flashiesOpen = false
     this.clearAdOpenWatchdog()
+    this.stopEnergyAnim()
   },
 
   /** 切后台 / 跳走：常驻组件自己不会通知 interrupt；由页面接住同一语义 */
@@ -306,6 +317,7 @@ Page({
 
   /** 商品 + 余额 + 第一页流水。品牌页面的「一次拉完」——不要拆成三个先后到达的空白 */
   async load() {
+    this.stopEnergyAnim()
     this.setData({ error: '' })
     try {
       const [energy, shop] = await Promise.all([fetchEnergy(), fetchShopGoods()])
@@ -313,14 +325,21 @@ Page({
       const display = energyDisplay(energy.energy, energy.energyInfiniteUntil)
       /** ⭐ 先按**这次拿到的**能量算兑换信息（不能读 this.data 里上一次的值） */
       const cookie = this.cookieData(energy.energy, energy.dailyFloor, display.infinite)
+      /**
+       * ⭐ 顶部数字 / 圆环的能量增长补间（用户 2026-12-18：看广告成功 → 「能量补给20%」、
+       *   数字与圆环都要动起来）。只在「非首次加载、非无限能量、能量变多」时做；
+       *   `data.energy` 立刻写服务端权威值，动画只改显示字段 `energyText` / `energyRing`。
+       */
+      const prevEnergy = Number(this.data.energy) || 0
+      const animate = !this.data.loading && !display.infinite && !this.data.infinite && energy.energy > prevEnergy
       this.setData({
         loading: false,
         energy: energy.energy,
         energyInfiniteUntil: energy.energyInfiniteUntil,
         infinite: display.infinite,
-        energyText: display.text,
+        energyText: animate ? this.data.energyText : display.text,
         energyEndText: display.endText,
-        energyRing: ringDataUri(display.infinite ? 100 : energy.energy, '#8b5cf6'),
+        energyRing: animate ? this.data.energyRing : ringDataUri(display.infinite ? 100 : energy.energy, '#8b5cf6'),
         perChallenge: energy.perChallenge,
         dailyFloor: energy.dailyFloor,
         ...cookie,
@@ -336,9 +355,40 @@ Page({
           })),
         payEnv: shop.payEnv,
       })
+      if (animate) this.animateEnergyUp(prevEnergy, energy.energy)
     } catch (err) {
       // ⚠️ 失败时保留已经画出来的内容 —— 拉不到新的不该把看到的也清掉
       this.setData({ loading: false, error: (err as Error).message || '加载失败' })
+    }
+  },
+
+  /**
+   * ⭐ 顶部能量数字 + 圆环的增长补间（用户 2026-12-18）：
+   *   easeOutCubic 从旧值跑到新值：每帧同时刷新 `energyText`（四舍五入的 N%）与
+   *   `energyRing`（`ringDataUri(v)` 重画 SVG 进度环）→ 数字跳动 + 圆环一起长满。
+   *   ⚠️ 只改显示字段；`data.energy` 已在 load() 里写成服务端权威值（动画不回写业务字段）。
+   */
+  animateEnergyUp(fromPct: number, toPct: number) {
+    this.stopEnergyAnim()
+    const from = Math.max(0, Math.min(100, Number(fromPct) || 0))
+    const to = Math.max(0, Math.min(100, Number(toPct) || 0))
+    if (!(to > from)) return
+    const t0 = Date.now()
+    const tick = () => {
+      const k = Math.min(1, (Date.now() - t0) / ENERGY_ANIM_MS)
+      const eased = 1 - Math.pow(1 - k, 3)
+      const v = from + (to - from) * eased
+      this.setData({ energyText: Math.round(v) + '%', energyRing: ringDataUri(v, ENERGY_RING_COLOR) })
+      if (k >= 1) this.stopEnergyAnim()
+    }
+    this.energyAnimTimer = setInterval(tick, ENERGY_ANIM_STEP_MS)
+  },
+
+  /** 停掉进行中的能量补间（重新 load / 离开页面） */
+  stopEnergyAnim() {
+    if (this.energyAnimTimer !== null) {
+      clearInterval(this.energyAnimTimer)
+      this.energyAnimTimer = null
     }
   },
 
@@ -388,7 +438,33 @@ Page({
       wx.showToast({ title: '无限能量生效中，无需补充', icon: 'none' })
       return
     }
-    if (this.data.exchanging || !this.data.cookieCanExchange) return
+    if (this.data.exchanging || this.exchangeAsking || !this.data.cookieCanExchange) return
+    const cost = Number(this.data.cookieCost) || 0
+    const floor = Number(this.data.dailyFloor) || 100
+    const balance = Number(this.data.cookieBalance) || 0
+    const left = Math.max(0, balance - cost)
+    /**
+     * ⭐ 吃饼干前先弹确认框（用户 2026-12-18）：把「扣多少 / 补到多少 / 还剩多少」一次说清。
+     *   wx.showModal 是异步回调 → 包成 Promise；取消 = 什么都不做（不置 exchanging、不领 requestId）。
+     *   ⚠️ 防连点：弹框期间置 exchangeAsking，避免一次点击叠多个弹窗。
+     */
+    this.exchangeAsking = true
+    let confirmed = false
+    try {
+      confirmed = await new Promise<boolean>((resolve) => {
+        wx.showModal({
+          title: '扣除饼干 ' + cost + ' 块',
+          content: '将扣除' + cost + '块饼干，将能量补足到' + floor + '%，剩余饼干' + left + '块',
+          cancelText: '取消',
+          confirmText: '确认',
+          success: (res) => resolve(!!res.confirm),
+          fail: () => resolve(false),
+        })
+      })
+    } finally {
+      this.exchangeAsking = false
+    }
+    if (!confirmed) return
     this.setData({ exchanging: true })
     // ⚠️ 在动作开始时就定下来，之后的重试都用它（幂等的前提）
     const requestId = newRequestId('exchange')

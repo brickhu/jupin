@@ -27,6 +27,16 @@
 
 ## 在做
 
+- [ ] **B327** **能量页两条反馈：看广告成功 toast「能量补给20%」+ 数字/圆环补间；吃饼干先 wx.showModal 确认**（用户 2026-12-18）
+  · `lib/ad-energy.ts` 的 `adRewardToast`：`'能量已恢复'` → `'能量补给' + AD_ENERGY_REWARD + '%'`（= 「能量补给20%」）。
+  · `energy.ts`：`load()` 里非首次、非无限、能量变多 → 不直接写终值，调 `animateEnergyUp(prev, new)`
+    （600ms / 30ms 步进 / easeOutCubic；逐帧改 `energyText` 与 `energyRing = ringDataUri(v)`）；
+    `data.energy` 仍是权威值立刻更新；`stopEnergyAnim()` 在重新 load / onUnload 清定时器。
+  · `onExchange()`：先弹 `wx.showModal` —— 标题「扣除饼干 N 块」、
+    正文「将扣除 N 块饼干，将能量补足到 100%，剩余饼干 M 块」、取消 / 确认；取消直接 return，
+    确认后才 `exchanging=true` + `newRequestId('exchange')` + `exchangeCookies`；弹窗期间 `exchangeAsking` 防连点。
+  · 测试：改 ad-energy.test 的 toast 断言；新增 `pages/me/energy/energy-feedback.test.ts` 静态守门。
+  **做完的标志**：typecheck/test/build 通过；commit 带 `plan B327`。
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。
