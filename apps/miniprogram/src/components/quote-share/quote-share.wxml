@@ -1,30 +1,9 @@
 <!--
   -- 给改代码的人 --
   ⭐ 分享金句的底部菜单（prd §7.11b）。触发按钮在页面里，这里只受控于 show。
-  ⚠️「转发金句给好友」必须是 <button open-type="share">：
-     小程序里只有用户点它才能拉起转发面板（原生 ActionSheet 装不下按钮）。
-  ⚠️ 按钮用工具类压掉原生皮肤（块级 / padding / margin / 行高 / ::after 边框）；
-     变体分隔符是两个下划线（after__border-none）。
+  ⚠️ 外壳是统一的 action-sheet：标题「分享这一句」+ 转发 / 生成分享卡 / 取消。
+  ⚠️「转发金句给好友」需要原生 <button open-type="share">（用户点它才能拉起转发面板）；
+     action-sheet 的菜单项用 openType: 'share' 声明，由它渲染原生按钮并复用同一行样式。
 -->
-<bottom-sheet show="{{show}}" bind:close="onClose">
-  <view class="flex flex-col gap-[16rpx] px-lg pt-[8rpx] pb-[calc(24rpx+env(safe-area-inset-bottom))]">
-    <text class="text-22rpx text-page-on/50">分享这一句</text>
-
-    <!-- ⭐ 这一行是 share button：点了直接进微信转发面板（页面卡片 + 缩略图） -->
-    <button class="w-full flex items-center justify-start px-[32rpx] py-[28rpx] m-0 rounded-md bg-surface border-0 text-left text-base text-page-on leading-none after__border-none"
-            open-type="share" bindtap="onForward" hover-class="opacity-60">
-      转发金句给好友
-    </button>
-
-    <!-- 这一行生成图片卡：离屏画布 → 系统图片面板（保存 / 发好友 / 朋友圈） -->
-    <button class="w-full flex items-center justify-start px-[32rpx] py-[28rpx] m-0 rounded-md bg-surface border-0 text-left text-base text-page-on leading-none after__border-none"
-            bindtap="onCard" hover-class="opacity-60">
-      生成金句分享卡
-    </button>
-
-    <button class="w-full flex items-center justify-center px-[32rpx] py-[24rpx] m-0 rounded-md bg-transparent border-0 text-left text-base text-page-on/50 leading-none after__border-none"
-            bindtap="onClose" hover-class="opacity-60">
-      取消
-    </button>
-  </view>
-</bottom-sheet>
+<action-sheet show="{{show}}" title="分享这一句" menus="{{menus}}"
+              bind:select="onSelect" bind:close="onClose" />

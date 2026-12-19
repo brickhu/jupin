@@ -5,8 +5,10 @@ import { normalizeMenus, type ActionSheetRow } from './action-sheet-model'
  * ⭐ **ActionSheet 弹出式菜单**（参考 WeUI）：从底部上滑的菜单，遮罩 + 标题 + 菜单 + 取消。
  *
  * 对外契约：
- * - `show` 受控开关；`title` 空则不画标题；`menus` 为 `{ key?, label, desc?, warn?, disabled? }`；
+ * - `show` 受控开关；`title` 空则不画标题；`menus` 为 `{ key?, label, desc?, warn?, disabled?, openType? }`；
  *   `showCancel` 默认 true，`cancelText` 默认「取消」；`maskClosable` 默认 true。
+ *   `openType: 'share'` 的可用项渲染为原生 `<button open-type="share">`（其余值忽略），
+ *   让需要原生转发按钮的宿主也能复用同一套 ActionSheet 外观与事件。
  * - 用户操作关闭统一走 `dismiss()`：先 `setData({ show:false })` 走收起动画，再抛事件。
  *   点菜单先抛 `select`（`{ key, index, item }`），再抛 `close`（`{ source:'select', key, index, item }`）；
  *   遮罩 / 取消只抛 `close`（`{ source:'mask' | 'cancel' }`）。
@@ -48,7 +50,7 @@ Component({
     },
     /** 可选标题（居中说明文字）；空串不画标题块。 */
     title: { type: String, value: '' },
-    /** 菜单项数组；文本只取 label（不读 text 等其他字段），异常项在 normalizeMenus 里丢弃。 */
+    /** 菜单项数组；文本只取 label，异常项在 normalizeMenus 里丢弃；openType 只认 'share'。 */
     menus: {
       type: Array,
       value: [],

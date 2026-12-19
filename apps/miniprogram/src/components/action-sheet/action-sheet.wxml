@@ -1,7 +1,8 @@
 <!--
   ⭐ ActionSheet（参考 WeUI 弹出式菜单）：遮罩 + 底部菜单面板，居中标题 / 菜单 / 取消分组。
   ⚠️ 受控 show：组件自关闭时先 setData 置 show=false 再抛 close；用户关闭路径都抛 close（detail.source）。
-  ⚠️ 菜单由 menus 数据驱动：{ key, label, desc?, warn?, disabled? }；warn 走 error 色，disabled 不响应。
+  ⚠️ 菜单由 menus 数据驱动：{ key, label, desc?, warn?, disabled?, openType? }；warn 走 error 色，disabled 不响应。
+  ⚠️ openType='share' 且可用时渲染原生 button[open-type=share]（微信只允许用户点原生 share 按钮拉起转发面板）；禁用项仍用 view。
   ⚠️ 取消组与菜单组之间留 16rpx 的 bg-surface 间隔；底部安全区统一落在面板 bg-page 上。
   ⚠️ 仅 WXML + UnoCSS：不建 WXSS；json 已开 apply-shared，否则工具类不生效。
 -->
@@ -20,15 +21,25 @@
             style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;">{{title}}</text>
     </view>
 
-    <!-- 菜单组：34rpx 居中；首行不画上边线（标题已有下边线）。 -->
+    <!-- 菜单组：34rpx 居中；首行不画上边线（标题已有下边线）。分隔线放到外层，普通行与原生分享行共用。 -->
     <view wx:if="{{rows.length}}" class="flex-none">
       <view wx:for="{{rows}}" wx:key="key" wx:for-index="index"
-            class="box-border flex flex-col items-center justify-center px-[48rpx] py-[32rpx] text-center bg-page border-t-2 border-t-solid border-page-on/10 first__border-t-0 {{item.disabled ? 'opacity-40' : ''}}"
-            data-index="{{index}}" bindtap="onItemTap"
-            hover-class="{{item.disabled ? 'none' : 'bg-page-on/5'}}"
-            aria-role="button" aria-disabled="{{item.disabled}}" aria-label="{{item.label}}">
-        <text class="block text-[34rpx] leading-[1.4] {{item.warn ? 'text-error' : 'text-page-on'}}">{{item.label}}</text>
-        <text wx:if="{{item.desc}}" class="block mt-[4rpx] text-[24rpx] leading-[1.4] text-page-on/50">{{item.desc}}</text>
+            class="border-t-2 border-t-solid border-page-on/10 first__border-t-0">
+        <button wx:if="{{item.openType === 'share' && !item.disabled}}"
+                class="w-full box-border flex flex-col items-center justify-center px-[48rpx] py-[32rpx] m-0 rounded-none bg-page border-0 text-center leading-[1.4] after__border-none"
+                open-type="share" data-index="{{index}}" bindtap="onItemTap"
+                hover-class="bg-page-on/5" aria-label="{{item.label}}">
+          <text class="block text-[34rpx] leading-[1.4] {{item.warn ? 'text-error' : 'text-page-on'}}">{{item.label}}</text>
+          <text wx:if="{{item.desc}}" class="block mt-[4rpx] text-[24rpx] leading-[1.4] text-page-on/50">{{item.desc}}</text>
+        </button>
+        <view wx:else
+              class="box-border flex flex-col items-center justify-center px-[48rpx] py-[32rpx] text-center bg-page {{item.disabled ? 'opacity-40' : ''}}"
+              data-index="{{index}}" bindtap="onItemTap"
+              hover-class="{{item.disabled ? 'none' : 'bg-page-on/5'}}"
+              aria-role="button" aria-disabled="{{item.disabled}}" aria-label="{{item.label}}">
+          <text class="block text-[34rpx] leading-[1.4] {{item.warn ? 'text-error' : 'text-page-on'}}">{{item.label}}</text>
+          <text wx:if="{{item.desc}}" class="block mt-[4rpx] text-[24rpx] leading-[1.4] text-page-on/50">{{item.desc}}</text>
+        </view>
       </view>
     </view>
 

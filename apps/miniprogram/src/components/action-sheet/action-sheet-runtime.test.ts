@@ -105,7 +105,9 @@ describe('action-sheet 的显示 / 收起动画', () => {
   it('attached 初值 true 自动打开并从 menus 生成 rows；detached 清理未触发的定时器', () => {
     const inst = mount({ show: true, menus: [{ key: 'a', label: '菜单 A' }] })
     inst.attached()
-    expect(inst.data.rows).toEqual([{ key: 'a', label: '菜单 A', desc: '', warn: false, disabled: false }])
+    expect(inst.data.rows).toEqual([
+      { key: 'a', label: '菜单 A', desc: '', warn: false, disabled: false, openType: '' },
+    ])
     expect(inst.data.mounted).toBe(true)
     vi.advanceTimersByTime(20)
     expect(inst.data.entered).toBe(true)
@@ -133,7 +135,7 @@ describe('action-sheet 的关闭路径', () => {
     expect(inst.events[0]?.detail).toEqual({
       key: 'forward',
       index: 0,
-      item: { key: 'forward', label: '转发给好友', desc: '', warn: false, disabled: false },
+      item: { key: 'forward', label: '转发给好友', desc: '', warn: false, disabled: false, openType: '' },
     })
     expect(inst.events[1]?.detail).toMatchObject({ source: 'select', key: 'forward', index: 0 })
 
@@ -160,6 +162,26 @@ describe('action-sheet 的关闭路径', () => {
     expect(inst.data.show).toBe(false)
     expect(inst.events.map((e) => e.name)).toEqual(['select', 'close'])
     expect(inst.events[0]?.detail).toMatchObject({ key: 'ok', index: 1 })
+  })
+
+  it('openType=share 的菜单项走同一条 select → close 流程，detail 带 openType', () => {
+    const inst = mount({
+      show: true,
+      menus: [
+        { key: 'forward', label: '转发金句给好友', openType: 'share' },
+        { key: 'card', label: '生成金句分享卡' },
+      ],
+    })
+    inst.attached()
+    inst.onItemTap(tap(0))
+    expect(inst.data.show).toBe(false)
+    expect(inst.events.map((e) => e.name)).toEqual(['select', 'close'])
+    expect(inst.events[0]?.detail).toEqual({
+      key: 'forward',
+      index: 0,
+      item: { key: 'forward', label: '转发金句给好友', desc: '', warn: false, disabled: false, openType: 'share' },
+    })
+    expect(inst.events[1]?.detail).toMatchObject({ source: 'select', key: 'forward', index: 0 })
   })
 
   it('maskClosable=false 点遮罩无反应；true 抛 close(mask)；取消抛 close(cancel)', () => {

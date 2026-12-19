@@ -14,19 +14,19 @@ const JSON_SRC = JSON.parse(read('action-sheet.json')) as {
 }
 
 describe('action-sheet 菜单归一化', () => {
-  it('label / desc / key / warn / disabled 归一化，缺省 key 用原始下标兜底', () => {
+  it('label / desc / key / warn / disabled / openType 归一化，缺省 key 用原始下标兜底', () => {
     expect(
       normalizeMenus([
-        { key: 'forward', label: '转发给好友' },
+        { key: 'forward', label: '转发给好友', openType: 'share' },
         { label: '删除', desc: '删除后不可恢复', warn: true },
         { key: 7, label: '数字 key', disabled: true },
-        { key: 'bad-type', label: '字段类型兜底', desc: 123, warn: 'yes' },
+        { key: 'bad-type', label: '字段类型兜底', desc: 123, warn: 'yes', openType: 'getUserProfile' },
       ]),
     ).toEqual([
-      { key: 'forward', label: '转发给好友', desc: '', warn: false, disabled: false },
-      { key: '1', label: '删除', desc: '删除后不可恢复', warn: true, disabled: false },
-      { key: '7', label: '数字 key', desc: '', warn: false, disabled: true },
-      { key: 'bad-type', label: '字段类型兜底', desc: '', warn: false, disabled: false },
+      { key: 'forward', label: '转发给好友', desc: '', warn: false, disabled: false, openType: 'share' },
+      { key: '1', label: '删除', desc: '删除后不可恢复', warn: true, disabled: false, openType: '' },
+      { key: '7', label: '数字 key', desc: '', warn: false, disabled: true, openType: '' },
+      { key: 'bad-type', label: '字段类型兜底', desc: '', warn: false, disabled: false, openType: '' },
     ])
   })
 
@@ -35,7 +35,7 @@ describe('action-sheet 菜单归一化', () => {
     expect(normalizeMenus(null)).toEqual([])
     expect(normalizeMenus('menus')).toEqual([])
     expect(normalizeMenus([null, 1, 'x', {}, { label: '' }, { key: 'ok', label: '可用' }])).toEqual([
-      { key: 'ok', label: '可用', desc: '', warn: false, disabled: false },
+      { key: 'ok', label: '可用', desc: '', warn: false, disabled: false, openType: '' },
     ])
   })
 })
@@ -169,6 +169,19 @@ describe('action-sheet 模板与视觉', () => {
     expect(WXML).toContain("{{item.disabled ? 'opacity-40' : ''}}")
     expect(WXML).toContain("hover-class=\"{{item.disabled ? 'none' : 'bg-page-on/5'}}\"")
     expect(WXML).toContain('aria-role="button" aria-disabled="{{item.disabled}}" aria-label="{{item.label}}"')
+  })
+
+  it('openType=share 的可用项渲染原生 share button；禁用分享项仍走普通行', () => {
+    expect(WXML).toContain("wx:if=\"{{item.openType === 'share' && !item.disabled}}\"")
+    expect(WXML).toContain('open-type="share" data-index="{{index}}" bindtap="onItemTap"')
+    expect(WXML).toContain('hover-class="bg-page-on/5" aria-label="{{item.label}}"')
+    expect(WXML).toContain('w-full box-border flex flex-col items-center justify-center px-[48rpx] py-[32rpx] m-0 rounded-none bg-page border-0 text-center leading-[1.4] after__border-none')
+    expect(WXML).toContain('<view wx:else')
+    expect(WXML).toContain('first__border-t-0')
+    const model = readFileSync(DIR + 'action-sheet-model.ts', 'utf-8')
+    expect(model).toContain("openType?: 'share'")
+    expect(model).toContain("openType: item.openType === 'share' ? 'share' : ''")
+    expect(TS).toContain('{ key?, label, desc?, warn?, disabled?, openType? }')
   })
 
   it('取消与菜单之间有 16rpx 的 bg-surface 分隔带；取消组可隐藏 / 改字', () => {
