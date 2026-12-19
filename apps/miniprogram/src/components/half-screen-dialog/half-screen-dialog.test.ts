@@ -236,9 +236,9 @@ describe('half-screen-dialog 的精简标题条与安全区', () => {
     expect(WXML).toContain('aria-role="button"')
     expect(WXML).toContain('name="local:close"')
     expect(JSON_SRC.usingComponents).toEqual({ 'ui-icon': '/components/ui-icon/ui-icon' })
-    expect(WXML).toContain('min-h-[48px]')
+    expect(WXML).toContain('min-h-[56px]')
     expect(WXML).not.toContain('min-h-[64px]')
-    expect(UI_KIT).toContain('slot="titlebar" class="flex items-center justify-between min-h-[48px]"')
+    expect(UI_KIT).toContain('slot="titlebar" class="flex items-center justify-between min-h-[56px]"')
   })
 
   it('默认关闭钮为 24×24px ghost 点击区，图标 16×16px，默认不带文字', () => {
@@ -329,9 +329,11 @@ describe('half-screen-dialog 的精简标题条与安全区', () => {
   })
 
   it('主题工具类、styleIsolation、多 slot 与 220ms 收起动画保持', () => {
-    for (const token of ['bg-page', 'text-page-on', 'rounded-lg', 'border-surface', 'border-2', 'border-solid', 'shadow-lg']) {
+    for (const token of ['bg-page', 'text-page-on', 'rounded-t-lg', 'border-surface', 'border-2', 'border-solid', 'shadow-lg']) {
       expect(WXML).toContain(token)
     }
+    expect(WXML).not.toContain('rounded-lg')
+    expect(WXML).not.toContain('rounded-b-')
     expect(WXML).not.toContain('rounded-t-xl')
     expect(WXML).not.toContain('rounded-xl')
     expect(JSON_SRC.component).toBe(true)

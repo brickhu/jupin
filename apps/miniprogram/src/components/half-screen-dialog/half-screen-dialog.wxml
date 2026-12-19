@@ -15,7 +15,7 @@
     fit-content=高度 auto / 75vh 上限；fixed=titlebar 窗口外部 height；large=屏幕高度减状态条高（带 height 时是两段式起点）。
     top / bottom 同时留给 large / 上滑全屏，底部安全区统一落在面板。
   -->
-  <view class="absolute left-0 right-0 bottom-0 z-[1] box-border flex flex-col min-h-0 bg-page text-page-on rounded-lg border-surface border-2 border-solid shadow-lg transition-transform duration-[220ms] ease-out {{entered ? 'translate-y-0' : 'translate-y-full'}}"
+  <view class="absolute left-0 right-0 bottom-0 z-[1] box-border flex flex-col min-h-0 bg-page text-page-on rounded-t-lg border-surface border-2 border-solid shadow-lg transition-transform duration-[220ms] ease-out {{entered ? 'translate-y-0' : 'translate-y-full'}}"
         style="{{windowStyle}}{{panelStyle}}padding-bottom:constant(safe-area-inset-bottom);padding-bottom:env(safe-area-inset-bottom);"
         catchtap="noop" catchtouchmove="onDragMove" bindtouchstart="onPanelDragStart" bindtouchend="onDragEnd" bindtouchcancel="onDragCancel">
     <!-- 抓手行总高 36px。 -->
@@ -33,7 +33,7 @@
     <view class="flex-none px-[24px]">
       <!-- 插槽有内容时通过全局 :empty 规则隐藏下面的默认标题条（小程序不支持 slot fallback）。 -->
       <view class="hsd-titlebar-slot"><slot name="titlebar" /></view>
-      <view wx:if="{{title && !grabber}}" class="hsd-titlebar-default flex items-center justify-between gap-sm min-h-[48px]">
+      <view wx:if="{{title && !grabber}}" class="hsd-titlebar-default flex items-center justify-between gap-sm min-h-[56px]">
         <view class="min-w-0 flex-1 text-[30rpx] leading-[1.4] font-medium truncate">{{title}}</view>
         <!-- ⚠️ 不要给关闭钮加 catchtouchstart：会截断 bindtap；面板拖动按无位移抬手处理，不会误吞单击。 -->
         <view wx:if="{{closable}}" class="flex-none w-[24px] h-[24px] flex items-center justify-center bg-transparent rounded-full"

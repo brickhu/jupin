@@ -5,7 +5,7 @@
 -->
 <half-screen-dialog show="{{show}}" mode="fixed" height="calc(100vh - 180rpx)"
                     bind:close="onDialogClose">
-  <view slot="titlebar" class="flex items-center justify-between gap-sm min-h-[48px]">
+  <view slot="titlebar" class="flex items-center justify-between gap-sm min-h-[56px]">
     <view class="min-w-0 flex-1 text-lg leading-[1.4] font-medium text-page-on truncate">听读挑战邀请</view>
     <view class="flex-none w-[24px] h-[24px] flex items-center justify-center" aria-role="button" aria-label="关闭"
           hover-class="opacity-60" bindtap="onTitleClose">
@@ -17,11 +17,11 @@
     <!--
       卡片高度吃满剩余视口（不再用 985rpx 封顶，和排行榜页的 flex-1 卡一样伸缩）：
       100vh − 顶距 180rpx − 内容上 16rpx − footer 里随屏宽缩放的 124rpx（状态行 32rpx + 按钮 92rpx）
-      − 固定 102px（titlebar 48 + footer 上 16 / 间隔 24 / 下 8 + 边框 4 + 2px 余地）− 底部安全区。
+      − 固定 110px（titlebar 56 + footer 上 16 / 间隔 24 / 下 8 + 边框 4 + 2px 余地）− 底部安全区。
       ⚠️ 不能把 footer / 行高写死成 px：rpx 随屏宽变，换宽度会溢出出滚动条。
     -->
     <view wx:if="{{card}}" class="w-full"
-          style="height:calc(100vh - 320rpx - 136px);height:calc(100vh - 320rpx - 102px - env(safe-area-inset-bottom));">
+          style="height:calc(100vh - 320rpx - 144px);height:calc(100vh - 320rpx - 110px - env(safe-area-inset-bottom));">
       <leaderboard-card rank="{{card.rank}}" userId="{{card.userId}}" nickname="{{card.nickname}}"
                         avatar="{{card.avatar}}" scoreInt="{{card.scoreInt}}" scoreDec="{{card.scoreDec}}"
                         dims="{{card.dims}}" parts="{{card.parts}}" variants="{{card.variants}}"
