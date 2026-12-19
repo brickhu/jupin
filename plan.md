@@ -241,11 +241,6 @@
 
 ### B. 工程
 
-- [ ] **B341** **句子详情 / 首页的分享金句菜单改用 `action-sheet`**（用户 2026-12-19：「把句子下面那个分享按钮点击后，用新的action-sheet来实现」）
-  · `quote-share` 外壳从 `half-screen-dialog` 换为 `action-sheet`：标题「分享这一句」，菜单「转发金句给好友」（`openType: 'share'`）与「生成金句分享卡」，取消沿用默认；仍由首页浏览态与句子详情页共用，对外 `show` / `close` 与 `shareQuoteCard` 调用不变。
-  · `action-sheet` 菜单项支持 `openType?: 'share'`：可用项渲染原生 `<button open-type="share">`（与普通行共用分隔线、字号、间距与 select → close 事件；禁用项仍走普通禁用行），普通项仍是 view，其他 openType 值忽略；微信只允许用户点击原生 share button 拉起转发面板。
-  · 更新 half-screen 迁移测试的消费者列表（quote-share 归 action-sheet）、action-sheet 与 quote-share 测试、PRD；typecheck / build / test / docs 通过；commit 带 `plan B341`。
-
 - [ ] **B269** **句库生成管线收口：一个入口、一套真相、失败可续跑**（2026-12-17 用户定；先由 B268 止血）
   · 入口：把 admin/server.ts 的 runIngest 抽成 tools/pipeline 的 generateDraft()（LLM → 词表 → 两音色 TTS → 上传 → timing → 草稿）；admin 只调它并显示进度；删掉或明确废弃 pipeline/steps 里不再是真实流程的 stubs。
   · 真相：正文在 articles 表，content/audio 是本机音频产物；admin README 与代码注释里的 content/articles JSON / 旧 fish 流程统一改掉；对齐器从 fishaudio.ts 独立成纯模块，fish 合成只留在明确标记的旧工具里。
@@ -3038,6 +3033,11 @@
   · 视觉按 WeUI ActionSheet 结构与项目 token：标题 24rpx 半透明居中、菜单主文案 34rpx 居中、`desc` 24rpx 半透明、`warn` 用 `text-error`；菜单组与取消组之间 16rpx 的 `bg-surface` 分隔带；面板 `rounded-t-lg bg-page text-page-on shadow-lg`，底部安全区统一落在面板；只用 WXML + UnoCSS，不建 WXSS。
   · ui-kit 增加三种演示：标准（标题 + 副标题 + 负向项 + 取消）、无标题、仅菜单（无取消 + 禁用项）；页面在 `close` 里同步 `show=false`。
   **做完的标志**：组件单测 / 运行时测试覆盖接口、关闭路径、动画、禁用项、遮罩开关、安全区与事件细节；ui-kit 可逐一打开三种演示；`pnpm typecheck / test / build / check:docs` 通过；commit 带 `plan B340`。
+
+- [x] **B341** **句子详情 / 首页的分享金句菜单改用 `action-sheet`**（用户 2026-12-19：「把句子下面那个分享按钮点击后，用新的action-sheet来实现」）
+  · `quote-share` 外壳从 `half-screen-dialog` 换为 `action-sheet`：标题「分享这一句」，菜单「转发金句给好友」（`openType: 'share'`）与「生成金句分享卡」，取消沿用默认；仍由首页浏览态与句子详情页共用，对外 `show` / `close` 与 `shareQuoteCard` 调用不变。
+  · `action-sheet` 菜单项支持 `openType?: 'share'`：可用项渲染原生 `<button open-type="share">`（与普通行共用分隔线、字号、间距与 select → close 事件；禁用项仍走普通禁用行），普通项仍是 view，其他 openType 值忽略；微信只允许用户点击原生 share button 拉起转发面板。
+  · 更新 half-screen 迁移测试的消费者列表（quote-share 归 action-sheet）、action-sheet 与 quote-share 测试、PRD；typecheck / build / test / docs 通过；commit 带 `plan B341`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
