@@ -27,6 +27,10 @@
 
 ## 在做
 
+- [ ] **B352** **标题条统一改回 min-h-[64px]**（用户 2026-12-20：「标题条统一改成min-h-[64px]」）
+  · `half-screen-dialog` 默认标题条、ui-kit titlebar 示例、shared-invite 自定义 titlebar 均 `min-h-[56px]` → `min-h-[64px]`；
+    shared-invite 卡片动态高度同步扣减（titlebar 56→64，−110px→−118px / 兜底 −144→−152px）。
+  **做完的标志**：typecheck / test / build 通过；模拟器确认标题条 64px、卡片仍吃满；commit 带 `plan B352`。
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。

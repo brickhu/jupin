@@ -31,7 +31,7 @@ describe('shared-invite — 听读挑战邀请半屏', () => {
     expect(WXML).toContain('mode="fixed"')
     expect(WXML).toContain('height="calc(100vh - 180rpx)"')
     expect(WXML).toContain('slot="titlebar"')
-    expect(WXML).toContain('class="flex items-center justify-between gap-sm min-h-[56px]"')
+    expect(WXML).toContain('class="flex items-center justify-between gap-sm min-h-[64px]"')
     expect(WXML).toContain('听读挑战邀请')
     expect(WXML).toContain('slot="footer"')
     expect(WXML).not.toContain('<ui-dialog')
@@ -81,8 +81,8 @@ describe('shared-invite — 听读挑战邀请半屏', () => {
   })
 
   it('卡片动态高度吃满视口：内容顶不留白，rpx 部分跟着屏宽换算（304rpx）而不是写死 px', () => {
-    expect(WXML).toContain('height:calc(100vh - 304rpx - 144px)')
-    expect(WXML).toContain('height:calc(100vh - 304rpx - 110px - env(safe-area-inset-bottom))')
+    expect(WXML).toContain('height:calc(100vh - 304rpx - 152px)')
+    expect(WXML).toContain('height:calc(100vh - 304rpx - 118px - env(safe-area-inset-bottom))')
     // 不再用设计稿 985rpx 封顶：剩余视口多少，卡片就多高（小屏由卡片内部 scroll-view 滚）
     expect(WXML).not.toContain('max-height:985rpx')
   })
