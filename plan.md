@@ -27,6 +27,10 @@
 
 ## 在做
 
+- [ ] **B349** **shared-invite 内容区去掉 985rpx 固定上限，吃满剩余视口**（用户 2026-12-20：「shared-invite 中间的内容区是固定高度的？？」）
+  · 卡片 wrapper 的 `max-height:985rpx` 删掉，只保留 `height:calc(100vh - 180rpx - 172px - env(safe-area-inset-bottom))` 的剩余高度；
+    与排行榜页的 `flex-1` 卡片一样随视口伸缩（小屏时由卡片内部句子区 scroll-view 滚动）。
+  **做完的标志**：typecheck / test / build 通过；模拟器确认内容和标题条 / footer 一起占满、无外层滚动条；commit 带 `plan B349`。
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。

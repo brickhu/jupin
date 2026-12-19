@@ -78,10 +78,11 @@ describe('shared-invite — 听读挑战邀请半屏', () => {
     expect(PAGE).not.toContain('player.play(0)')
   })
 
-  it('卡片动态高度扣的是 titlebar 48 + footer 110：省下的高度都还给卡片', () => {
-    expect(WXML).toContain('height:calc(100vh - 180rpx - 206px)')
-    expect(WXML).toContain('height:calc(100vh - 180rpx - 172px - env(safe-area-inset-bottom))')
-    expect(WXML).toContain('footer 110')
+  it('卡片动态高度吃满视口：rpx 部分跟着屏宽换算（320rpx）而不是写死 px', () => {
+    expect(WXML).toContain('height:calc(100vh - 320rpx - 136px)')
+    expect(WXML).toContain('height:calc(100vh - 320rpx - 102px - env(safe-area-inset-bottom))')
+    // 不再用设计稿 985rpx 封顶：剩余视口多少，卡片就多高（小屏由卡片内部 scroll-view 滚）
+    expect(WXML).not.toContain('max-height:985rpx')
   })
 
   it('词级面板排在 shared-invite 之后：同 z 层打开时要盖住邀请半屏', () => {

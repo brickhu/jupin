@@ -15,11 +15,13 @@
 
   <view slot="content" class="px-[40rpx] pt-[16rpx]" style="margin-bottom:-24px;">
     <!--
-      卡片高度 = 减去半屏顶距 180rpx、titlebar 48、footer 110（含底部 8px）、边框 4、内容上 8、底部安全区后剩下的全部（内容底 24px 用负 margin 抵掉）；
-      高屏沿用设计稿的 985rpx 以内，不撑出滚动条（env 之前先给无安全区机型的兜底）。
+      卡片高度吃满剩余视口（不再用 985rpx 封顶，和排行榜页的 flex-1 卡一样伸缩）：
+      100vh − 顶距 180rpx − 内容上 16rpx − footer 里随屏宽缩放的 124rpx（状态行 32rpx + 按钮 92rpx）
+      − 固定 102px（titlebar 48 + footer 上 16 / 间隔 24 / 下 8 + 边框 4 + 2px 余地）− 底部安全区。
+      ⚠️ 不能把 footer / 行高写死成 px：rpx 随屏宽变，换宽度会溢出出滚动条。
     -->
     <view wx:if="{{card}}" class="w-full"
-          style="height:calc(100vh - 180rpx - 206px);height:calc(100vh - 180rpx - 172px - env(safe-area-inset-bottom));max-height:985rpx;">
+          style="height:calc(100vh - 320rpx - 136px);height:calc(100vh - 320rpx - 102px - env(safe-area-inset-bottom));">
       <leaderboard-card rank="{{card.rank}}" userId="{{card.userId}}" nickname="{{card.nickname}}"
                         avatar="{{card.avatar}}" scoreInt="{{card.scoreInt}}" scoreDec="{{card.scoreDec}}"
                         dims="{{card.dims}}" parts="{{card.parts}}" variants="{{card.variants}}"
