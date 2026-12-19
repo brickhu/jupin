@@ -7,6 +7,7 @@
     "score-rings": "/components/score-rings/score-rings",
     "skeleton": "/components/skeleton/skeleton",
     "sentence": "/components/sentence/sentence",
-    "word-score-sheet": "/components/word-score-sheet/word-score-sheet"
+    "word-score-sheet": "/components/word-score-sheet/word-score-sheet",
+    "best-share": "/components/best-share/best-share"
   }
 }

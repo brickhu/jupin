@@ -1,0 +1,7 @@
+<!--
+  -- 给改代码的人 --
+  ⭐ 最佳战绩分享的选项菜单（prd §7.11a）：统一用 action-sheet。
+  ⚠️ 标题不配：action-sheet 不显示标题条；只放两项菜单 + 默认取消。
+  ⚠️ 这里只负责问「带不带语音」并抛 pick；取页面 canvas / 出卡 / 系统面板由页面和 lib/share-best 做。
+-->
+<action-sheet show="{{show}}" menus="{{menus}}" bind:select="onSelect" bind:close="onClose" />

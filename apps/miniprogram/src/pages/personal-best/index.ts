@@ -60,6 +60,8 @@ Page({
     sentenceVariants: [] as string[],
     /** 词级评分抽屉（点词块打开）：当前词明细 + 被采纳那份的提交 id */
     wordScore: { visible: false, detail: null as WordScoreDetail | null, submissionId: '' },
+    /** 最佳战绩分享菜单（统一 action-sheet）：先选带不带语音，选定后再由页面取 canvas 出卡 */
+    bestShare: { visible: false, articleId: '' },
     /** 「累计挑战 N 次，最高得分从第 X 次挑战中产生」 */
     subtitle: '',
     /** 「位列第 R，共 M 人参与」 */
@@ -183,9 +185,22 @@ Page({
     this.setData({ 'wordScore.visible': false })
   },
 
-  /** 分享最佳战绩（带不带语音由 lib 里的 ActionSheet 问；本页只触发） */
+  /** 分享最佳战绩：先弹统一的 action-sheet 选带不带语音；选定后由本页取 canvas 出卡。 */
   onShare() {
-    shareBestRecordFromPage(this, this.articleId || '')
+    const articleId = this.articleId || ''
+    if (!articleId) return
+    this.setData({ bestShare: { visible: true, articleId } })
+  },
+
+  onBestSharePick(e: WechatMiniprogram.CustomEvent) {
+    const d = (e.detail || {}) as { articleId?: string; withVoice?: boolean }
+    const articleId = String(d.articleId || this.articleId || '')
+    if (!articleId) return
+    shareBestRecordFromPage(this, articleId, d.withVoice === true)
+  },
+
+  onBestShareClose() {
+    this.setData({ 'bestShare.visible': false })
   },
 
   /** 空态 / 错误态的「返回」：直接退这一页（首页还在栈底） */

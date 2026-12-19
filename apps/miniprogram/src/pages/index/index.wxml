@@ -59,6 +59,10 @@
                cover-url="{{quoteShare.coverUrl}}"
                bind:close="onCloseQuoteShare" />
 
+  <!-- 分享最佳战绩选项：与最佳战绩页共用 best-share（action-sheet 封装；不配标题，不显示标题条） -->
+  <best-share show="{{bestShare.visible}}" article-id="{{bestShare.articleId}}"
+              bind:pick="onBestSharePick" bind:close="onBestShareClose" />
+
   <!-- ⭐ 扫码回流弹层（prd §7.11a）：分享链接打开后，盖在推荐列表上。 -->
   <shared-invite show="{{sharedInvite.visible}}"
                  nickname="{{sharedInvite.nickname}}"

@@ -176,6 +176,8 @@ Page({
     sharedInvite: blankSharedInvite(),
     /** ⭐ 分享金句的底部菜单（prd §7.11b） */
     quoteShare: blankQuoteShare(),
+    /** ⭐ 最佳战绩分享菜单（prd §7.11a）：统一 action-sheet，先选带不带语音 */
+    bestShare: { visible: false, articleId: '' },
     /**
      * ⚠️ 不参与渲染的内部状态 —— 放 data 只是因为"组件的类型不会因自定义实例字段整体退化"；
      *    这里直接改它、不 setData，所以不会同步给渲染层。每实例一份（onLoad 里换掉）。
@@ -368,12 +370,12 @@ Page({
       return
     }
     /**
-     * ⭐ 浏览态战绩胶囊里的分享按钮 ⇒ 弹「分享最佳战绩」的 ActionSheet（与最佳战绩页同一套）。
+     * ⭐ 浏览态战绩胶囊里的分享按钮 ⇒ 弹「分享最佳战绩」的 action-sheet（与最佳战绩页同一套）。
      * ⚠️ 只由分享按钮抛这个 kind；整颗胶囊仍是 `best`（跳最佳战绩页）。
      */
     if (d.kind === 'shareBest') {
       const articleId = String(d.articleId || '')
-      if (articleId) shareBestRecordFromPage(this, articleId)
+      if (articleId) this.setData({ bestShare: { visible: true, articleId } })
       return
     }
     this.data.scratch.controller?.onStateChange(d)
@@ -949,6 +951,18 @@ Page({
 
   onCloseQuoteShare() {
     this.setData({ 'quoteShare.visible': false })
+  },
+
+  /** 最佳战绩分享：选定带不带语音后，由页面取自己的 canvas 节点再出卡。 */
+  onBestSharePick(e: WechatMiniprogram.CustomEvent) {
+    const d = (e.detail || {}) as { articleId?: string; withVoice?: boolean }
+    const articleId = String(d.articleId || this.data.bestShare.articleId || '')
+    if (!articleId) return
+    shareBestRecordFromPage(this, articleId, d.withVoice === true)
+  },
+
+  onBestShareClose() {
+    this.setData({ 'bestShare.visible': false })
   },
 
   /**

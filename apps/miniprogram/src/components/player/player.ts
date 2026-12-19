@@ -2073,7 +2073,7 @@ Component({
     /**
      * ⭐ 浏览态·战绩胶囊里的「分享战绩」按钮 ⇒ 只报意图。
      *    它与整颗胶囊的 onOpenBest 是两条路：按钮自己 catch 掉了 tap（内层 ui-button），
-     *    ActionSheet / 出卡 / 取页面 canvas 都在页面那边（同一个 shareBestRecordFromPage）。
+     *    弹 best-share（action-sheet）/ 出卡 / 取页面 canvas 都在页面那边（同一个 shareBestRecordFromPage）。
      */
     onOpenShareBest(): void {
       const info = this.data.scratch.item

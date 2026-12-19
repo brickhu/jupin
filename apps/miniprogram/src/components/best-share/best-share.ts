@@ -1,0 +1,43 @@
+/**
+ * ⭐ **最佳战绩分享的选项菜单**（prd §7.11a）—— 最佳战绩页与首页浏览态共用。
+ *
+ * 统一用自研 `action-sheet`：不配标题，不显示标题条；菜单两项「分享最佳战绩」「分享最佳战绩及语音」，
+ * 取消走组件默认。选中后只抛 `pick`（`{ articleId, withVoice }`），**不在这里出卡**：
+ * 页面收到后查自己的真实 `<canvas type="2d">`，再走 `shareBestRecordFromPage` / `shareBestRecord`。
+ * ⚠️ action-sheet 自关闭后还会抛 `close`，这里原样透传给页面把 show 同步成 false。
+ */
+import type { ActionSheetMenuItem } from '../action-sheet/action-sheet-model'
+
+const BEST_SHARE_MENUS: ActionSheetMenuItem[] = [
+  { key: 'plain', label: '分享最佳战绩' },
+  { key: 'voice', label: '分享最佳战绩及语音' },
+]
+
+Component({
+  properties: {
+    /** 受控开关：关闭时抛 `close`，改不改由页面决定 */
+    show: { type: Boolean, value: false },
+    /** 当前要分享哪一句（随 pick 带回页面） */
+    articleId: { type: String, value: '' },
+  },
+
+  data: {
+    menus: BEST_SHARE_MENUS,
+  },
+
+  methods: {
+    onClose(): void {
+      this.triggerEvent('close')
+    },
+
+    /** plain / voice → withVoice；未知 key 不响应。 */
+    onSelect(e: WechatMiniprogram.CustomEvent) {
+      const key = String(((e.detail || {}) as { key?: unknown }).key ?? '')
+      if (key !== 'plain' && key !== 'voice') return
+      this.triggerEvent('pick', {
+        articleId: this.data.articleId,
+        withVoice: key === 'voice',
+      })
+    },
+  },
+})

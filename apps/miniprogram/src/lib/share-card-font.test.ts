@@ -146,16 +146,21 @@ describe('字体加载代码不是每次绘制都调', () => {
 })
 
 describe('战绩分享改用页面真实 canvas 2d（离屏 canvas 字体兼容性）', () => {
-  it('⭐ 页面有隐藏 canvas 2d，onShare 取到 node 才调 shareBestRecord', () => {
+  it('⭐ 页面有隐藏 canvas 2d；分享先弹 best-share，选定后取 node 调 shareBestRecord', () => {
     expect(BEST_WXML).toContain('<canvas type="2d" id="share-card-canvas"')
     expect(BEST_WXML).toContain('left:-9999px')
-    expect(BEST_TS).toContain('shareBestRecordFromPage(this, this.articleId')
+    expect(BEST_WXML).toContain('<best-share show="{{bestShare.visible}}" article-id="{{bestShare.articleId}}"')
+    expect(BEST_TS).toContain('this.setData({ bestShare: { visible: true, articleId } })')
+    expect(BEST_TS).toContain('shareBestRecordFromPage(this, articleId, d.withVoice === true)')
     expect(BEST).toContain("select('#share-card-canvas')")
-    expect(BEST).toContain('shareBestRecord(articleId, node)')
-    // 浏览态胶囊的分享入口共用同一套：首页也有页面级 canvas
+    expect(BEST).toContain('shareBestRecord(articleId, withVoice, node)')
+    expect(BEST).not.toContain('wx.showActionSheet')
+    // 浏览态胶囊的分享入口共用同一套：首页也有页面级 canvas + 同一个 best-share
     expect(HOME_WXML).toContain('<canvas type="2d" id="share-card-canvas"')
     expect(HOME_WXML).toContain('left:-9999px')
-    expect(HOME_TS).toContain('shareBestRecordFromPage(this, articleId)')
+    expect(HOME_WXML).toContain('<best-share show="{{bestShare.visible}}" article-id="{{bestShare.articleId}}"')
+    expect(HOME_TS).toContain('this.setData({ bestShare: { visible: true, articleId } })')
+    expect(HOME_TS).toContain('shareBestRecordFromPage(this, articleId, d.withVoice === true)')
   })
 
   it('⭐ shareBestRecord → exportShareCard → exportOffscreenCard 可以把该 node 一路传下去', () => {

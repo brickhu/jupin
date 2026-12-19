@@ -14,8 +14,8 @@ import type { OffscreenCanvasLike } from './canvas-card-export'
  * ⭐⭐ **分享最佳战绩**（prd §7.11a）—— 从首页 pb 态搬到「最佳战绩」二级页（用户 2026-12-11）。
  *
  * 交互与内容**一点没变**，只是入口换了页面：
- *   ① 原生 ActionSheet 问「带不带语音」；
- *   ② 拉参与记录 + 句子详情，拼分享卡模型；
+ *   ① 页面用 `best-share`（自研 `action-sheet`）问「带不带语音」；
+ *   ② 选定后带着 `withVoice` 拉参与记录 + 句子详情，拼分享卡模型；
  *   ③ 离屏画布生成 640×1080 的卡片 → 本地 JPEG；
  *   ④ `wx.showShareImageMenu` 交给系统面板（保存 / 发朋友 / 朋友圈）。
  *
@@ -30,38 +30,19 @@ import type { OffscreenCanvasLike } from './canvas-card-export'
 let sharing = false
 
 /**
- * 打开分享流程。页面只需要 `void shareBestRecord(articleId)`。
+ * 打开分享流程（「带不带语音」已由调用方的 action-sheet 选好）。
  * 重复点击直接忽略（第一张卡还在生成时再点一次会生成两张、弹两次系统面板）。
  */
 export async function shareBestRecord(
   articleId: string,
+  withVoice: boolean,
   /** 页面上的真实 <canvas type="2d"> 节点（可取不到 ⇒ 退回离屏画布） */
   shareCanvas?: WechatMiniprogram.Canvas | null,
 ): Promise<void> {
   if (!articleId || sharing) return
   sharing = true
+  const voiceOpen = withVoice === true
   try {
-    /**
-     * ① 先问「带不带语音」—— 用微信原生 ActionSheet（自带取消）。
-     *    `tapIndex`：0 = 不带语音，1 = 带语音；取消走 fail（errMsg 含 cancel）。
-     */
-    const withVoice = await new Promise<boolean | null>((resolve) => {
-      wx.showActionSheet({
-        itemList: ['分享最佳战绩', '分享最佳战绩及语音'],
-        success: (r) => {
-          if (r.tapIndex === 0) resolve(false)
-          else if (r.tapIndex === 1) resolve(true)
-          else resolve(null)
-        },
-        fail: (e) => {
-          const msg = String(e?.errMsg || '')
-          if (!/cancel/i.test(msg)) wx.showToast({ title: msg || '打开分享菜单失败', icon: 'none' })
-          resolve(null)
-        },
-      })
-    })
-    if (withVoice === null) return
-
     let rec = me.participationOf(articleId).record
     if (!rec) {
       try {
@@ -88,12 +69,12 @@ export async function shareBestRecord(
       avatarUrl,
       detail,
       /** ⭐ 语音选择同时决定卡片声波态 + 小程序码 URL */
-      voiceOpen: withVoice,
+      voiceOpen,
     })
 
     wx.showLoading({ title: '正在生成分享卡', mask: true })
     try {
-      const qrFile = await ensureShareQrFile(rec.id, withVoice)
+      const qrFile = await ensureShareQrFile(rec.id, voiceOpen)
       /** ⭐ 离屏画布生成 → 保存成本地图片 → 交给系统分享面板（页面里没有 canvas） */
       const tempFilePath = await exportShareCard(
         model,
@@ -104,7 +85,7 @@ export async function shareBestRecord(
       /** ⭐ 图片消息的入口 = 与小程序码完全同一条回流路径（带 voice 时带 audio=true） */
       openShareImageMenu({
         path: tempFilePath,
-        entrancePath: participationEntrancePath(rec.id, withVoice),
+        entrancePath: participationEntrancePath(rec.id, voiceOpen),
       })
     } catch (err) {
       wx.hideLoading()
@@ -136,7 +117,11 @@ export interface ShareCanvasPage {
  *    所以两个页面都放了一张移出屏幕的 `<canvas type="2d" id="share-card-canvas">`；
  *    这里查询节点传给 `shareBestRecord`，取不到时它自己回退离屏画布。
  */
-export function shareBestRecordFromPage(page: ShareCanvasPage, articleId: string): void {
+export function shareBestRecordFromPage(
+  page: ShareCanvasPage,
+  articleId: string,
+  withVoice: boolean,
+): void {
   console.info('[share] onShare 点击')
   if (!articleId) {
     console.warn('[share] 暂无 articleId，不能分享')
@@ -151,6 +136,6 @@ export function shareBestRecordFromPage(page: ShareCanvasPage, articleId: string
       const node = ((res?.[0] as { node?: WechatMiniprogram.Canvas } | undefined)?.node) ?? null
       if (!node) console.warn('[share] 没取到 share-card-canvas 节点，退回离屏画布')
       else console.info('[share] 战绩卡 canvas 2d = 页面节点')
-      void shareBestRecord(articleId, node)
+      void shareBestRecord(articleId, withVoice, node)
     })
 }

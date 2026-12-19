@@ -10,7 +10,8 @@
     "user-sheet": "/components/user-sheet/user-sheet",
     "category-sheet": "/components/category-sheet/category-sheet",
     "word-sheet": "/components/word-sheet/word-sheet",
-    "quote-share": "/components/quote-share/quote-share"
+    "quote-share": "/components/quote-share/quote-share",
+    "best-share": "/components/best-share/best-share"
   },
   "navigationBarTitleText": "句拼",
   "enableShareAppMessage": true,

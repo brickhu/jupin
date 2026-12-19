@@ -241,6 +241,11 @@
 
 ### B. 工程
 
+- [ ] **B344** **最佳战绩分享的 ActionSheet 也统一用自研 `action-sheet`**（用户 2026-12-19：「把最佳战绩分享的action-sheet也统一封装为我们自己开发的」）
+  · 新增 `best-share` 外壳组件（action-sheet）：不配标题（不显示标题条），菜单「分享最佳战绩」「分享最佳战绩及语音」+ 默认取消；选 plain / voice 抛 `pick`（`{ articleId, withVoice }`），close 透传；不直接调分享。
+  · 最佳战绩页「分享最佳战绩」与首页浏览态战绩胶囊分享按钮都只打开 `<best-share>`；选定后由页面调 `shareBestRecordFromPage(page, articleId, withVoice)` 取页面 canvas，再走 `shareBestRecord(articleId, withVoice, node)`。`lib/share-best.ts` 删除 `wx.showActionSheet`，不再自己问选项。
+  · 生成卡片 / `sharing` 防连点 / URL / 错误提示保持；更新 share-card-font 测试、新增 best-share 测试、PRD §7.11a；typecheck / build / test / docs 通过；commit 带 `plan B344`。
+
 - [ ] **B269** **句库生成管线收口：一个入口、一套真相、失败可续跑**（2026-12-17 用户定；先由 B268 止血）
   · 入口：把 admin/server.ts 的 runIngest 抽成 tools/pipeline 的 generateDraft()（LLM → 词表 → 两音色 TTS → 上传 → timing → 草稿）；admin 只调它并显示进度；删掉或明确废弃 pipeline/steps 里不再是真实流程的 stubs。
   · 真相：正文在 articles 表，content/audio 是本机音频产物；admin README 与代码注释里的 content/articles JSON / 旧 fish 流程统一改掉；对齐器从 fishaudio.ts 独立成纯模块，fish 合成只留在明确标记的旧工具里。
