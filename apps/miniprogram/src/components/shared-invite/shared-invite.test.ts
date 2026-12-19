@@ -77,6 +77,12 @@ describe('shared-invite — 听读挑战邀请半屏', () => {
     expect(PAGE).not.toContain('player.play(0)')
   })
 
+  it('卡片动态高度扣的是 footer 114（12px 底边距）：不把省下的 12px 变成卡片下方空白', () => {
+    expect(WXML).toContain('height:calc(100vh - 180rpx - 226px)')
+    expect(WXML).toContain('height:calc(100vh - 180rpx - 192px - env(safe-area-inset-bottom))')
+    expect(WXML).toContain('footer 114')
+  })
+
   it('词级面板排在 shared-invite 之后：同 z 层打开时要盖住邀请半屏', () => {
     expect(PAGE_WXML.indexOf('<word-score-sheet')).toBeGreaterThan(PAGE_WXML.indexOf('<shared-invite'))
   })

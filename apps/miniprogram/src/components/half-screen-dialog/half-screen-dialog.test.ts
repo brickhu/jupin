@@ -305,6 +305,11 @@ describe('half-screen-dialog 的精简标题条与安全区', () => {
     expect(windowStyleOf({ mode: 'large', metrics: METRICS })).toContain('height:768px')
   })
 
+  it('footer 槽的安全区外底边距只有 12px（上 16 / 左右 24）', () => {
+    expect(WXML).toContain('class="hsd-footer-slot flex-none px-[24px] pt-[16px] pb-[12px]"')
+    expect(WXML).not.toContain('hsd-footer-slot flex-none px-[24px] pt-[16px] pb-[24px]')
+  })
+
   it('面板根接拖动并拦底页滚动；content 仍可独立滚动，边界才把手势交给面板', () => {
     expect(WXML).toContain('<scroll-view')
     expect(WXML).toContain('scroll-y="true"')
