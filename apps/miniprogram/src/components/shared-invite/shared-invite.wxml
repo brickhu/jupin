@@ -13,15 +13,15 @@
     </view>
   </view>
 
-  <view slot="content" class="px-[40rpx] pt-[16rpx]" style="margin-bottom:-24px;">
+  <view slot="content" class="px-[40rpx]" style="margin-bottom:-24px;">
     <!--
       卡片高度吃满剩余视口（不再用 985rpx 封顶，和排行榜页的 flex-1 卡一样伸缩）：
-      100vh − 顶距 180rpx − 内容上 16rpx − footer 里随屏宽缩放的 124rpx（状态行 32rpx + 按钮 92rpx）
+      100vh − 顶距 180rpx − footer 里随屏宽缩放的 124rpx（状态行 32rpx + 按钮 92rpx）
       − 固定 110px（titlebar 56 + footer 上 16 / 间隔 24 / 下 8 + 边框 4 + 2px 余地）− 底部安全区。
       ⚠️ 不能把 footer / 行高写死成 px：rpx 随屏宽变，换宽度会溢出出滚动条。
     -->
     <view wx:if="{{card}}" class="w-full"
-          style="height:calc(100vh - 320rpx - 144px);height:calc(100vh - 320rpx - 110px - env(safe-area-inset-bottom));">
+          style="height:calc(100vh - 304rpx - 144px);height:calc(100vh - 304rpx - 110px - env(safe-area-inset-bottom));">
       <leaderboard-card rank="{{card.rank}}" userId="{{card.userId}}" nickname="{{card.nickname}}"
                         avatar="{{card.avatar}}" scoreInt="{{card.scoreInt}}" scoreDec="{{card.scoreDec}}"
                         dims="{{card.dims}}" parts="{{card.parts}}" variants="{{card.variants}}"
