@@ -241,11 +241,6 @@
 
 ### B. 工程
 
-- [ ] **B343** **action-sheet 高度按内容自适应 + 空标题整块不渲染**（用户 2026-12-19：「1. 高度要自适应啊！！！ 2. 标题是可选项，不配标题，标题条就没必要显示」）
-  · 面板显式 `h-auto`（由标题 / 菜单 / 取消撑高，不设固定高度）；菜单组与取消组之间的间隔从 `h-sm`（尺寸刻度 220rpx）改为 `h-[16rpx]`，避免被命名高度拉成一大块空白。⚠️ `h-*` 是尺寸刻度，不跟 spacing 的 `sm` 走。
-  · 标题统一归一化为 `titleText`（trim 后为空就不渲染标题块）；`title` 属性变化和挂载都同步，未配 / 纯空白标题不占高度、不留分隔线。
-  · 更新测试与 PRD；typecheck / build / 全量 test / check:docs 通过；commit 带 `plan B343`。
-
 - [ ] **B269** **句库生成管线收口：一个入口、一套真相、失败可续跑**（2026-12-17 用户定；先由 B268 止血）
   · 入口：把 admin/server.ts 的 runIngest 抽成 tools/pipeline 的 generateDraft()（LLM → 词表 → 两音色 TTS → 上传 → timing → 草稿）；admin 只调它并显示进度；删掉或明确废弃 pipeline/steps 里不再是真实流程的 stubs。
   · 真相：正文在 articles 表，content/audio 是本机音频产物；admin README 与代码注释里的 content/articles JSON / 旧 fish 流程统一改掉；对齐器从 fishaudio.ts 独立成纯模块，fish 合成只留在明确标记的旧工具里。
@@ -3043,6 +3038,11 @@
   · `quote-share` 外壳从 `half-screen-dialog` 换为 `action-sheet`：标题「分享这一句」，菜单「转发金句给好友」（`openType: 'share'`）与「生成金句分享卡」，取消沿用默认；仍由首页浏览态与句子详情页共用，对外 `show` / `close` 与 `shareQuoteCard` 调用不变。
   · `action-sheet` 菜单项支持 `openType?: 'share'`：可用项渲染原生 `<button open-type="share">`（与普通行共用分隔线、字号、间距与 select → close 事件；禁用项仍走普通禁用行），普通项仍是 view，其他 openType 值忽略；微信只允许用户点击原生 share button 拉起转发面板。
   · 更新 half-screen 迁移测试的消费者列表（quote-share 归 action-sheet）、action-sheet 与 quote-share 测试、PRD；typecheck / build / test / docs 通过；commit 带 `plan B341`。
+
+- [x] **B343** **action-sheet 高度按内容自适应 + 空标题整块不渲染**（用户 2026-12-19：「1. 高度要自适应啊！！！ 2. 标题是可选项，不配标题，标题条就没必要显示」）
+  · 面板显式 `h-auto`（由标题 / 菜单 / 取消撑高，不设固定高度）；菜单组与取消组之间的间隔从 `h-sm`（尺寸刻度 220rpx）改为 `h-[16rpx]`，避免被命名高度拉成一大块空白。⚠️ `h-*` 是尺寸刻度，不跟 spacing 的 `sm` 走。
+  · 标题统一归一化为 `titleText`（trim 后为空就不渲染标题块）；`title` 属性变化和挂载都同步，未配 / 纯空白标题不占高度、不留分隔线。
+  · 更新测试与 PRD；typecheck / build / 全量 test / check:docs 通过；commit 带 `plan B343`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
