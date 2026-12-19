@@ -306,7 +306,7 @@ describe('half-screen-dialog 的精简标题条与安全区', () => {
   })
 
   it('footer 槽的安全区外底边距只有 12px（上 16 / 左右 24）', () => {
-    expect(WXML).toContain('class="hsd-footer-slot flex-none px-[24px] pt-[16px] pb-[12px]"')
+    expect(WXML).toContain('class="hsd-footer-slot flex-none px-[24px] pt-[16px] pb-[8px]"')
     expect(WXML).not.toContain('hsd-footer-slot flex-none px-[24px] pt-[16px] pb-[24px]')
   })
 

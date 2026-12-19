@@ -52,7 +52,7 @@
       </view>
     </scroll-view>
 
-    <view class="hsd-footer-slot flex-none px-[24px] pt-[16px] pb-[12px]">
+    <view class="hsd-footer-slot flex-none px-[24px] pt-[16px] pb-[8px]">
       <slot name="footer" />
     </view>
   </view>
