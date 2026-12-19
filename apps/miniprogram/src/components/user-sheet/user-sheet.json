@@ -2,7 +2,7 @@
   "component": true,
   "usingComponents": {
     "ui-icon": "/components/ui-icon/ui-icon",
-    "bottom-sheet": "/components/bottom-sheet/bottom-sheet",
+    "half-screen-dialog": "/components/half-screen-dialog/half-screen-dialog",
     "stats-block": "/components/stats-block/stats-block",
     "menus": "/components/menus/menus"
   }

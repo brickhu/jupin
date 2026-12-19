@@ -40,13 +40,9 @@
     <view wx:if="{{canGoRecommended}}" class="text-sm text-accent" bindtap="onGoRecommended">回到推荐</view>
   </view>
 
-  <!-- ⭐ 点词释义：word-sheet 组件自带 bottom-sheet / 词典 / 发音 -->
+  <!-- ⭐ 点词释义：word-sheet 组件自带 half-screen-dialog / 词典 / 发音 -->
   <word-sheet show="{{wordSheet.visible}}" article-id="{{wordSheet.articleId}}" word="{{wordSheet.text}}"
               index="{{wordSheet.wi}}" bind:close="onWordSheetClose" />
-
-  <!-- ⭐ confirm 态点词：词级评分明细（与最佳战绩页共用 word-score-sheet，bottom-sheet 外壳） -->
-  <word-score-sheet show="{{wordScore.visible}}" detail="{{wordScore.detail}}" submission-id="{{wordScore.submissionId}}"
-                    bind:close="onWordScoreClose" />
 
   <!--
     ⭐ 分享金句（prd §7.11b）：句屏动作排那颗分享按钮 ⇒ 底部菜单（转发 / 生成金句卡）。
@@ -63,18 +59,26 @@
   <best-share show="{{bestShare.visible}}" article-id="{{bestShare.articleId}}"
               bind:pick="onBestSharePick" bind:close="onBestShareClose" />
 
-  <!-- ⭐ 扫码回流弹层（prd §7.11a）：分享链接打开后，盖在推荐列表上。 -->
-  <shared-invite show="{{sharedInvite.visible}}"
-                 nickname="{{sharedInvite.nickname}}"
-                 avatar-src="{{sharedInvite.avatarSrc}}"
-                 score-text="{{sharedInvite.scoreText}}"
-                 tokens="{{sharedInvite.tokens}}"
-                 translation="{{sharedInvite.translation}}"
-                 dims="{{sharedInvite.dims}}"
-                 has-voice="{{sharedInvite.hasVoice}}"
-                 bind:cancel="onSharedInviteCancel"
+  <!-- ⭐ 听读挑战邀请（prd §7.11a）：扫码回流半屏。主体是与排行榜同一张 leaderboard-card。 -->
+  <shared-invite id="shared-invite" show="{{sharedInvite.visible}}"
+                 card="{{sharedInvite.card}}"
+                 participated="{{sharedInvite.participated}}"
+                 my-text="{{sharedInvite.myText}}"
+                 cta-text="{{sharedInvite.ctaText}}"
+                 can-listen="{{sharedInvite.canListen}}"
+                 bind:close="onSharedInviteClose"
                  bind:join="onSharedInviteJoin"
-                 bind:playvoice="onSharedInvitePlayVoice" />
+                 bind:statustap="onSharedInviteStatusTap"
+                 bind:like="onSharedInviteLike"
+                 bind:user="onSharedInviteUser"
+                 bind:wordtap="onSharedInviteWordTap"
+                 bind:voiceerror="onSharedInviteVoiceError"
+                 bind:listendenied="onSharedInviteListenDenied" />
+
+  <!-- ⭐ 词级评分明细（confirm / 听读挑战邀请共用）：放在 shared-invite 之后，同 z 层才会盖住邀请半屏。 -->
+  <word-score-sheet show="{{wordScore.visible}}" detail="{{wordScore.detail}}" submission-id="{{wordScore.submissionId}}"
+                    participation-id="{{wordScore.participationId}}" can-listen="{{wordScore.canListen}}"
+                    bind:close="onWordScoreClose" bind:listendenied="onSharedInviteListenDenied" />
 
   <!-- 确认结果的全屏 Three 闪屏：flashies-three 常驻挂载，页面 selectComponent('#flashies-flow') 调 show/translate/hide；
        全屏层显隐与 canvas 卸载由组件按自己的 open 管（不 wx:if，也不传 show/steps）；clicked 里由页面决定下一屏或 hide -->
@@ -82,11 +86,11 @@
                   bind:clicked="onFlashiesClicked" bind:failed="onFlashiesFailed"
                   bind:done="onFlashiesDone" bind:interrupt="onFlashiesInterrupt" />
 
-  <category-sheet show="{{categorySheetVisible}}" category="{{category}}" safe-bottom="{{safeBottom}}"
+  <category-sheet show="{{categorySheetVisible}}" category="{{category}}"
                    bind:close="onCategorySheetClose" bind:pick="onPickCategory"
                    bind:search="onOpenSearch" bind:menu="onTapItem" />
 
-  <user-sheet show="{{userSheetVisible}}" safe-bottom="{{safeBottom}}" bind:close="onUserSheetClose" />
+  <user-sheet show="{{userSheetVisible}}" bind:close="onUserSheetClose" />
 
   <!-- -- 给改代码的人 -- 战绩分享画布（同最佳战绩页）：浏览态胶囊的分享也走真实 canvas 2d。
        离屏 canvas 的自定义字体在部分机型不生效，所以放在页面里、移出屏幕、不盖页面。 -->

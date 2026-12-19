@@ -1533,6 +1533,13 @@ export interface ParticipationRecord {
   /** 最近一次挑战的时间（ISO）—— 列表按它倒序 */
   lastAt: string
   /**
+   * ⭐ **达到当前最高分的时刻**（ISO）—— 战绩卡上的「X前上榜」。
+   *    ⚠️ 不是 lastAt（最近一次参与）；老数据缺 reached_at 时服务端退 lastAt。
+   */
+  reachedAt: string
+  /** ⭐ 这条参与记录被点赞的次数（公开聚合值；与排行榜行的 likeCount 同一口径） */
+  likeCount: number
+  /**
    * ⭐ **兜底原文** —— **只在词表快照为空时才有这个字段**（内容缺口）。
    *
    * ⚠️⚠️ 正常行**没有它**：句子由端侧从 `words` 拼

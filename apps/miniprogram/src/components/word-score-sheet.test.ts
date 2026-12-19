@@ -23,18 +23,19 @@ const PLAYER_TS = readFileSync(new URL('./player/player.ts', import.meta.url), '
 
 /**
  * ⭐ 词级评分抽屉（word-score-sheet）的守门：
- *   · 外壳必须是全站共用的 bottom-sheet（不自己写遮罩 / 抓手）；
+ *   · 外壳必须是全站共用的 half-screen-dialog（不自己写遮罩 / 抓手）；
  *   · 确认页与最佳战绩页**用同一个组件**打开同一份明细；
  *   · 点词的事件链（sentence → player → index）不能被改丢。
  */
 describe('词级评分抽屉组件', () => {
-  it('用 bottom-sheet 外壳，长内容放 scroll-view（drag-from-grab 才滚得动）', () => {
-    expect(JSON_SRC.usingComponents['bottom-sheet']).toBe('/components/bottom-sheet/bottom-sheet')
-    expect(WXML).toContain('<bottom-sheet')
-    expect(WXML).toContain('show="{{show}}"')
-    expect(WXML).toContain('drag-from-grab="{{true}}"')
-    expect(WXML).toContain('bind:close="onClose"')
-    expect(WXML).toContain('<scroll-view scroll-y')
+  it('用 half-screen-dialog 外壳（large + height=78vh 两段式 + grabber），词头 titlebar 槽 / 正文 content 自带 scroll-view', () => {
+    expect(JSON_SRC.usingComponents['half-screen-dialog']).toBe('/components/half-screen-dialog/half-screen-dialog')
+    expect(JSON_SRC.usingComponents['bottom-sheet']).toBeUndefined()
+    expect(WXML).toContain('<half-screen-dialog show="{{show}}" mode="large" height="78vh" grabber="{{true}}" bind:close="onClose">')
+    expect(WXML).toContain('slot="titlebar"')
+    expect(WXML).toContain('slot="content"')
+    expect(WXML).not.toContain('<scroll-view')
+    expect(WXML).not.toContain('drag-from-grab')
     expect(TS).toContain("triggerEvent('close')")
   })
 

@@ -1,48 +1,47 @@
 <!--
-  -- 给改代码的人 --
-  ⭐ 扫码回流弹层（prd §7.11a）：TA 在这句上的战绩。
-  ⚠️ 外框 / 遮罩 / 出入场都交给 ui-dialog；这里只摆内容。
-  ⚠️ 原文统一 theme 文字色，不做逐词上色（用户 2026-12-09）。
+  ⭐ 听读挑战邀请（2026-12-20 改版）：half-screen-dialog 半屏 + 排行榜同一张 leaderboard-card。
+  ⚠️ 标题栏用 titlebar 插槽（字号 / 关闭钮对齐设计稿；默认半屏标题条被插槽顶掉）。
+  ⚠️ card 是 LeaderboardCardView（页面 leaderboardCardOf 产物）；全部交互事件原样上抛给页面。
 -->
-<ui-dialog show="{{show}}" position="center" bare="{{true}}" closable="{{false}}" bind:hide="onCancel">
-  <view class="flex flex-col gap-[24rpx] pt-xs px-xs pb-[4rpx]">
-    <view class="flex items-center justify-between">
-      <view class="flex items-center gap-sm min-w-0">
-        <image wx:if="{{avatarSrc}}" class="w-84 h-84 rounded-full flex-none bg-surface" src="{{avatarSrc}}" mode="aspectFill" />
-        <view wx:else class="w-84 h-84 rounded-full flex-none flex items-center justify-center bg-success text-success-on text-36rpx font-semibold">{{initial}}</view>
-        <text class="text-32rpx text-page-on truncate max-w-[360rpx]">{{nickname}}</text>
-      </view>
-      <!-- ⭐ 只有 audio=true 的分享链接才显示声波按钮 -->
-      <view wx:if="{{hasVoice}}" class="w-64 h-64 rounded-full flex items-center justify-center bg-surface flex-none" bindtap="onPlayVoice" hover-class="active__opacity-60">
-        <ui-icon class="text-36rpx text-page-on opacity-75" name="local:user-voice" />
-      </view>
-    </view>
-
-    <view class="font-jupin text-40rpx leading-[1.38] text-page-on">
-      <text wx:for="{{tokens}}" wx:key="index">{{item.text}}{{index + 1 !== tokens.length ? ' ' : ''}}</text>
-    </view>
-
-    <text wx:if="{{translation}}" class="text-24rpx leading-[1.55] text-page-on/65">{{translation}}</text>
-
-    <view class="flex items-center gap-[24rpx] p-[24rpx] rounded-md bg-surface">
-      <text class="text-60rpx leading-none font-medium {{scoreCls}} flex-none min-w-[150rpx]">{{scoreText}}</text>
-      <view class="flex-1 flex flex-wrap gap-y-sm gap-x-[24rpx]">
-        <view class="w-[calc(50%-10rpx)] flex items-center gap-sm" wx:for="{{dims}}" wx:key="label">
-          <text class="text-24rpx text-page-on/65 flex-none w-64">{{item.label}}</text>
-          <view class="flex-1 h-12 rounded-full overflow-hidden bg-[rgba(19,19,17,0.08)]">
-            <view class="h-full rounded-full bg-accent" style="width:{{item.pct}}%"></view>
-          </view>
-        </view>
-      </view>
-    </view>
-
-    <view class="flex gap-[24rpx] mt-xs">
-      <view class="flex-1 min-w-0 [--btn-bg:var(--colors-surface-strong)] [--btn-fg:var(--colors-page-on)]">
-        <ui-button variant="fill" size="lg" roundness="full" width="full" bind:press="onCancel">取消</ui-button>
-      </view>
-      <view class="flex-1 min-w-0 [--btn-bg:var(--colors-surface-strong)] [--btn-fg:var(--colors-page-on)]">
-        <ui-button variant="fill" size="lg" roundness="full" width="full" bind:press="onJoin">加入挑战</ui-button>
-      </view>
+<half-screen-dialog show="{{show}}" mode="fixed" height="calc(100vh - 180rpx)"
+                    bind:close="onDialogClose">
+  <view slot="titlebar" class="flex items-center justify-between gap-sm min-h-[64px]">
+    <view class="min-w-0 flex-1 text-lg leading-[1.4] font-medium text-page-on truncate">听读挑战邀请</view>
+    <view class="flex-none w-[24px] h-[24px] flex items-center justify-center" aria-role="button" aria-label="关闭"
+          hover-class="opacity-60" bindtap="onTitleClose">
+      <ui-icon name="local:close" class="text-[16px] leading-none" />
     </view>
   </view>
-</ui-dialog>
+
+  <view slot="content" class="px-[40rpx] pt-[16rpx]" style="margin-bottom:-24px;">
+    <!--
+      卡片高度 = 减去半屏顶距 180rpx、titlebar 64、footer 126、边框 4、内容上 8、底部安全区后剩下的全部（内容底 24px 用负 margin 抵掉）；
+      高屏沿用设计稿的 985rpx 以内，不撑出滚动条（env 之前先给无安全区机型的兜底）。
+    -->
+    <view wx:if="{{card}}" class="w-full"
+          style="height:calc(100vh - 180rpx - 238px);height:calc(100vh - 180rpx - 204px - env(safe-area-inset-bottom));max-height:985rpx;">
+      <leaderboard-card rank="{{card.rank}}" userId="{{card.userId}}" nickname="{{card.nickname}}"
+                        avatar="{{card.avatar}}" scoreInt="{{card.scoreInt}}" scoreDec="{{card.scoreDec}}"
+                        dims="{{card.dims}}" parts="{{card.parts}}" variants="{{card.variants}}"
+                        durationMs="{{card.durationMs}}" participationId="{{card.participationId}}"
+                        timeText="{{card.timeText}}" likeCount="{{card.likeCount}}" liked="{{card.liked}}"
+                        canListen="{{canListen}}"
+                        bind:like="onCardLike" bind:user="onCardUser" bind:wordtap="onCardWordTap"
+                        bind:voiceerror="onCardVoiceError" bind:listendenied="onCardListenDenied" />
+    </view>
+  </view>
+
+  <view slot="footer" class="flex flex-col items-center">
+    <view class="flex items-center justify-center gap-[18rpx] text-[24rpx] leading-[32rpx] text-page-on/50"
+          bindtap="onStatusTap">
+      <ui-icon wx:if="{{participated}}" class="text-[32rpx] text-page-on" name="local:checked" />
+      <text>{{myText}}</text>
+      <ui-icon class="text-[24rpx] text-page-on/50" name="mdi:chevron-right" />
+    </view>
+    <view class="mt-[24px] w-full h-[92rpx] rounded-full bg-primary text-primary-on flex items-center justify-center gap-[16rpx]"
+          bindtap="onJoin" hover-class="active__opacity-60">
+      <ui-icon class="text-[40rpx]" name="local:mic" />
+      <text class="text-[28rpx] leading-[40rpx]">{{ctaText}}</text>
+    </view>
+  </view>
+</half-screen-dialog>

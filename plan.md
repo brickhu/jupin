@@ -27,6 +27,16 @@
 
 ## 在做
 
+- [ ] **B345** **shared-invite 改版：half-screen-dialog 半屏 + 排行榜同款战绩卡 + 参与两态底部**（用户 2026-12-20）
+  · 设计稿：`1339:2588`（参与过）/ `1557:6173`（未参与）。
+  · 外层从居中 `ui-dialog` 换成 `half-screen-dialog`（fixed 高度 `calc(100vh - 180rpx)`，标题栏「听读挑战邀请」+ 关闭 X）。
+    主体直接复用 `leaderboard-card`（页面用 `leaderboardCardOf` 造同形卡视图）；底部两态：
+    已参与「你的最佳得分X，位列第N」+「再次挑战这一句」；未参与「你还没有参与过」+「参与挑战这一句」。
+  · 关闭（X / 遮罩）＝ 收起半屏、停声，**不自动播放**默认随机推荐列表；后台列表照常加载、不被面板锁句。
+    主按钮 / 状态行（未参与）＝ 收起半屏 → `controller.locate(articleId)`：刷新底部列表并锁到目标金句。
+  · `ParticipationRecord` 补 `reachedAt / likeCount`（同一张卡要的两列；openSharedInvite 拼 LeaderboardCardView +
+    `myStandingOf` + `refreshParticipation`）；卡片上的点赞 / 词块面板 / 听音限制也走同一套（参与者可听；audio=true 是分享授权）。
+  **做完的标志**：typecheck / test / build 通过；模拟器确认半屏、两种底部态与关闭 / 参与挑战；commit 带 `plan B345`。
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。
@@ -240,6 +250,38 @@
   原描述（背景，保留）：现在的 `submissions.ai_comment` / `ai_advice` 只针对**单次**结果现在 `submissions.ai_comment` / `ai_advice` 只针对**单次**讯飞结果，历史不参与、不连续。方向是提到 `participations` 层级（人 × 句子），再往上做**用户级系统性短板**（跨句，「你最近三句都在 /θ/ 上栽」）—— ⚠️ 但 `participations` 是**重算式派生表**（契约写在 schema.ts：整表重建前后必须一模一样），而 AI 建议不可复现，**不能直接写进去**（重建会抹掉它，或被迫在重建时跳过它而破坏契约）⇒ 需另开一张建议表，或明确破例。**连续性也不该靠把原始历史塞给 LLM**：先把 (人×句) 的 submissions 聚合成结构化事实（错音频次 / 逐词短板 / 五维趋势），再让 LLM 说人话 —— 待你选**做哪一层**（单句 / 个人 / 都要）
 
 ### B. 工程
+
+- [ ] **B342** **删除已无引用的 `bottom-sheet` 组件及其 `sheet-drag` 桥**（用户 2026-12-19：「删掉 bottom-sheet，没用了」）
+  · 删除 `components/bottom-sheet/`（ts / wxml / json / wxss）与 `bottom-sheet.test.ts`；删除只被它使用的 `lib/sheet-drag.ts` + 测试；从 `no-new-wxss` / `panel-tokens` 的引用里清掉 bottom-sheet；同步 PRD 与 half-screen 注释（不再写「旧文件保留」）。
+  **做完的标志**：`bottom-sheet` 目录、测试与 `sheet-drag` 桥已删除，源码无注册 / 依赖引用；typecheck / build / 全量 test 通过。
+
+- [ ] **B339** **half-screen-dialog 面板外补齐 border + shadow（对齐旧 bottom-sheet）**（用户 2026-12-19：「参考现在的 bottom-sheet，其实面板外面是有 border + shadow 的」）
+  · 面板根保留 `rounded-lg shadow-lg`，补 `border-surface border-2 border-solid`（与旧 bottom-sheet 的面板外描边一致）；更新测试与 PRD；typecheck / build / 全量 test 通过。
+
+- [ ] **B338** **half-screen 面板圆角统一为 `rounded-lg`**（用户 2026-12-19：「面板圆角用 radius-lg」）
+  · 面板根 `rounded-t-xl` → `rounded-lg`（四角统一 32rpx）；更新测试与 PRD；typecheck / build / 全量 test 通过。
+
+- [ ] **B337** **用户面板头像行顶部边距 0；分类面板搜索框顶部边距 8px**（用户 2026-12-19）
+  · `user-sheet` 首行去掉 `pt-[20rpx]`（顶部 padding 0）；`category-sheet` 根容器 `pt-xs`（8rpx）改为 `pt-[8px]`。
+  · 补布局守门测试、更新 PRD；typecheck / build / 全量 test 通过。
+
+- [ ] **B336** **half-screen 抓手拖动反馈改为透明度 + 全屏收起按钮，抓手行 36px**（用户 2026-12-19：「往下拉动透明度加重：page-on 20%→40%；往上拉动降低：20%→0%；全屏状态下指示条透明度 0，左侧显示 24×24 全圆角 glass 灰底收起按钮（left-sm（16rpx）），中间图标 12×12；grapper 整体高度 36px；一旦向下拖动，收起按钮消失、灰色指示器显示」）
+  · 去掉抓手条拖动时变长 / 圆角增大的效果：条高固定 4px、圆角 2px、颜色 page-on；以 page-on 20% 为基线，向上拖动跟随位移减淡到 0%，向下拖动加强到 40%，松手回到 20%。
+  · 全屏（large 无 height，或 large + height 已 expanded）静止时灰条 opacity 0；抓手行左侧（left-sm（16rpx））的 24×24 全圆角 glass 灰色收起按钮以 100% 透明度显示，中间是 12×12 图标（使用 .icons.json 的 `<Dropdown>`，发布名 `local:dropdown`）。收起按钮与灰条是两个独立元素，收起按钮显示 / 消失带 220ms 的透明度过渡动画；全屏下一旦向下拖动，收起按钮消失、灰条按拖动透明度显示；松手回弹后灰条保持显示并回到 20% 基线（不切回收起按钮 / 0%），直到下一次向上拖动才按 20% → 0% 变化并切回收起按钮。
+  · 抓手行整体高度 24px → 36px；更新测试、PRD 与 UIKit 说明；typecheck / build / 全量 test 通过。
+
+- [ ] **B335** **把目前用 `bottom-sheet` 封装的四个组件统一迁到 `half-screen-dialog`**（用户 2026-12-19：「将目前用 bottom-sheet 封装的组件，统一换成新的 half-screen 来封装」；`quote-share` 已归 B341 改用 `action-sheet`）
+  · 迁 `user-sheet` / `category-sheet` / `word-sheet` / `word-score-sheet`：JSON 注册与模板外壳换成 half-screen-dialog，删旧 `bottom-sheet` 引用与 word-sheet 的 `sheet-drag` 手写桥。
+  · 保留各组件既有对外 show / close / 业务事件；half-screen 的 show 观察者补回旧 bottom-sheet 的 overlayPause 登记（浮层打开暂停原声）。
+  · 迁移时处理差异化外壳：长内容组件（word / word-score）改用 half-screen 自带 scroll-view 与 titlebar 槽；word-sheet 直接 large（不设 height）；word-score-sheet 用 large + height 78vh 两段式；user-sheet 用 grabber + fit-content（不设 height）；category-sheet 用 grabber + large（不设 height，默认全屏可用高度）；index 传的 safeBottom padding 由 half-screen 统一安全区接管后移除。
+  **做完的标志**：小程序里没有以 `<bottom-sheet>` 为外壳的组件调用（bottom-sheet 文件本身由 B342 删除）；四个组件测试改到 half-screen 契约；全量 test / typecheck / build 通过。
+
+- [ ] **B334** **新增半屏弹窗 `half-screen-dialog`（独立于 bottom-sheet）并在 ui-kit 验收**（用户 2026-12-19：「bottom-sheet 组件不够优雅和多场景下的需求，参考 WeUI 半屏组件，提供类似的 5 种样式；先别替换 bottom-sheet，先复刻一个半屏组件，放到 uikit 中测试」）
+  · 用户 2026-12-19 定稿简化接口：统一由组件 `setData({ show:false })` 再触发 `close`。两类窗口：无 grabber 的 titlebar 半屏默认 `fit-content`（内容撑高、max-height:75vh），`fixed` + `height` 指定固定高；grabber 窗口有两种模式：`fit-content`（max-height:75vh、不允许上滑）与 `large`（默认屏幕高度减手机状态条高；设置 `height` 即两段式，初始 height、上滑一律展开到全屏）。无 grabber 的 large 回退 `fit-content`。
+  · grabber 默认关，支持 56px 下拉关闭；⚠️ grabber=true 决定抓手显示与 title 失效。旧 `expandable` / `expandHeight` 已删除：两段式由 large + hasStepHeight(height) 判定（拖拽中 height 跟手、底边仍贴底），已展开时下拉先收回。⚠️ grabber 单击：从半屏 step 展开的全屏只收回到半屏；一步打开的半屏或全屏直接隐藏（拖动超过 4px 的 tap 吞掉）。
+  · 删除 desc/tips/subtitle/actions/footer-extra 等；标题条默认左侧 title、右侧关闭按钮；title 为空时整条不显示，`titlebar` 插槽可覆盖（传插槽则 title 失效）。⚠️ 用户追加：grabber 生效（large 或 fixed+grabber）时默认标题条隐藏、title 失效，要标题只能传 `titlebar` 插槽。只保留 titlebar/content/footer 槽位（content 命名槽 + 默认槽）。⚠️ 关闭钮：ghost 点击区至少 24×24px，图标 16×16px，默认无文字。
+  · 底部安全区统一落在面板，顶部按状态条高度适配；⚠️ 面板根 catchtouchmove=onDragMove + bindtouchstart 接拖动并挡住底页穿透；可拖动区覆盖整个面板所有不可点击区，scroll-view 内先滚内容、到顶/到底才交接给面板（以 scrollTop+scrollHeight+测得高度判断）。content 插槽拉通全宽、不统一预留左右边距（使用方自己加）。新建组件，不改写既有 bottom-sheet 调用；ui-kit 首页暴露三种模式、抓手关闭、上滑展开、titlebar 插槽示例。
+  **做完的标志**：新模式 / 抓手 / 自关闭 / titlebar / 安全区契约有测试；ui-kit 可逐一打开各组合；小程序 build、相关 tests 与 typecheck 通过。（bottom-sheet 组件的业务调用迁移见 B335）
 
 - [ ] **B269** **句库生成管线收口：一个入口、一套真相、失败可续跑**（2026-12-17 用户定；先由 B268 止血）
   · 入口：把 admin/server.ts 的 runIngest 抽成 tools/pipeline 的 generateDraft()（LLM → 词表 → 两音色 TTS → 上传 → timing → 草稿）；admin 只调它并显示进度；删掉或明确废弃 pipeline/steps 里不再是真实流程的 stubs。

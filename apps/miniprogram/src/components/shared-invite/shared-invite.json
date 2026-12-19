@@ -1,8 +1,8 @@
 {
   "component": true,
   "usingComponents": {
-    "ui-dialog": "/components/ui-dialog/ui-dialog",
-    "ui-button": "/components/ui-button/ui-button",
+    "half-screen-dialog": "/components/half-screen-dialog/half-screen-dialog",
+    "leaderboard-card": "/components/leaderboard-card/leaderboard-card",
     "ui-icon": "/components/ui-icon/ui-icon"
   },
   "styleIsolation": "apply-shared"

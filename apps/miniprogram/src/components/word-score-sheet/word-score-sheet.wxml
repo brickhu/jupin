@@ -1,21 +1,17 @@
 <!--
-  ⭐ 词级评分明细（确认页 / 最佳战绩页共用）：bottom-sheet 外壳 + 分数 / 问题明细 / 试听。
-  ⚠️ 外壳（遮罩 / 抓手 / 下拉关闭）全部交给 bottom-sheet；长内容用 scroll-view，
-     所以 bottom-sheet 要 drag-from-grab（内容区才滚得动）。
+  ⭐ 词级评分明细（确认页 / 最佳战绩页共用）：half-screen-dialog 外壳 + 分数 / 问题明细 / 试听。
+  ⚠️ 外壳与滚动区全部交给 half-screen-dialog；词头放 titlebar 槽（不随内容滚），正文走 content 槽。
   ⚠️ 所有展示文案 / 颜色 class 在 lib/word-score-detail.ts 的 wordScoreViewOf 里算好，
      WXML 不做比较 / 字符串处理（部分基础库会把小于号当标签）。
 -->
-<bottom-sheet id="word-score-sheet" show="{{show}}" max-height="78vh" drag-from-grab="{{true}}" bind:close="onClose">
-  <view class="flex flex-col" style="height:calc(78vh - 20px)">
-    <!-- 词头固定：词 + 音标 -->
-    <view class="flex-none flex items-baseline gap-sm px-md pt-[8rpx] pb-sm">
+<half-screen-dialog show="{{show}}" mode="large" height="78vh" grabber="{{true}}" bind:close="onClose">
+    <!-- 词头固定：词 + 音标（titlebar 插槽在滚动区外） -->
+    <view slot="titlebar" class="flex items-baseline gap-sm pt-[8rpx] pb-sm">
       <text class="font-jupin text-lg leading-[1.2] text-page-on">{{view.word}}</text>
       <text wx:if="{{view.ipa}}" class="font-jupin text-xs leading-[1.4] text-page-on/50">{{view.ipa}}</text>
     </view>
 
-    <view class="relative flex-1 min-h-0">
-      <scroll-view scroll-y show-scrollbar="{{false}}" class="absolute left-0 top-0 right-0 bottom-0">
-        <view class="px-md pt-[8rpx] pb-[56rpx] flex flex-col gap-[24rpx]">
+    <view slot="content" class="px-md pt-[8rpx] pb-[56rpx] flex flex-col gap-[24rpx]">
           <!-- 分数 + 错法 + 句重音 -->
           <view class="flex items-baseline gap-[24rpx]">
             <text class="text-[length:72rpx] leading-none font-normal {{view.scoreClass || 'text-page-on'}}">{{view.scoreText}}</text>
@@ -72,8 +68,5 @@
 
           <!-- 词典释义（与词卡同一条 lookupWord 缓存） -->
           <text wx:if="{{meaning}}" class="text-sm leading-[1.7] text-page-on opacity-80">{{meaning}}</text>
-        </view>
-      </scroll-view>
     </view>
-  </view>
-</bottom-sheet>
+</half-screen-dialog>

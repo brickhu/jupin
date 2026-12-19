@@ -8,7 +8,7 @@ import { playAudioUrl, stopAudio } from '../../lib/playback'
 import { wordScoreViewOf, type WordScoreDetail } from '../../lib/word-score-detail'
 
 /**
- * ⭐ **词级评分明细抽屉**（bottom-sheet 外壳）—— 确认页 / 最佳战绩页共用。
+ * ⭐ **词级评分明细抽屉**（half-screen-dialog 外壳）—— 确认页 / 最佳战绩页共用。
  *
  * 显示：分数 / 错法 / 句重音 / 读不准的音 / 音节明细 / 音素明细 / 释义，
  * 并可「听我这一遍」（只播这个词的录音区间）与「听标准」。
@@ -16,7 +16,7 @@ import { wordScoreViewOf, type WordScoreDetail } from '../../lib/word-score-deta
  * · 入参 `detail` 用 `lib/word-score-detail.ts` 造（两页共用同一套对齐 / 映射）；
  * · `submissionId` 是「听我这一遍」取录音要的提交 id（确认页 = 这一把，最佳战绩 = 被采纳那份）；
  * · 释义 / 标准发音按 word 调词典（与 word-sheet 同一条 lookupWord 缓存）；
- * · 外壳（遮罩 / 抓手 / 上滑动画 / 下拉关闭）全部交给 bottom-sheet，不自己再写一份。
+ * · 外壳（遮罩 / 抓手 / 上滑动画 / 下拉关闭）全部交给 half-screen-dialog，不自己再写一份。
  *
  * ⚠️ 不再在页面里内联一份：旧的 `pages/index` 逐词 bottom-sheet 已删（2026-12-16）。
  */

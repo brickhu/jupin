@@ -1,7 +1,7 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
-import { and, desc, eq, lt, or } from 'drizzle-orm'
+import { and, desc, eq, lt, or, sql } from 'drizzle-orm'
 import { db } from '../db'
-import { articles, energyLedger, participations, submissions, users } from '../db/schema'
+import { articles, energyLedger, participationLikes, participations, submissions, users } from '../db/schema'
 import { env } from '../env'
 import { loadArticleRefText } from '../services/content'
 import { getArenaStatsBatch, getRank } from '../services/leaderboard'
@@ -81,6 +81,8 @@ userRoutes.openapi(participationsRoute, async (c) => {
       best: participations.bestScore,
       worst: participations.worstScore,
       lastAt: participations.lastAt,
+      reachedAt: participations.reachedAt,
+      likeCount: sql<number>`(select count(*) from ${participationLikes} where ${participationLikes.participationId} = ${participations.id})`,
         /**
         * ⭐⭐⭐ **两个快照列**（用户 2026-09 定）：
         *    · `words` —— 词表（含标点，**端侧拼出原文**）+ 逐词音标/释义/技巧；

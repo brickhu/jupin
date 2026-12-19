@@ -79,13 +79,11 @@ const MENU: MenuEntry[] = [
 Component({
   options: { styleIsolation: 'apply-shared' },
   properties: {
-    /** 宿主给的底部安全区 px；只加在内容容器上 */
-    safeBottom: { type: Number, value: 0 },
     show: {
       type: Boolean,
       value: false,
       observer(v: boolean) {
-        /** ⚠️ 外壳（遮罩/抓手/滑动）在 bottom-sheet 组件里 —— 这里只负责数据。 */
+        /** ⚠️ 外壳（遮罩/抓手/滑动）在 half-screen-dialog 组件里 —— 这里只负责数据。 */
         if (v) {
           this.refreshView()
           void this.refresh()

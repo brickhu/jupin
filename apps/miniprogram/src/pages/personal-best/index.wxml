@@ -61,7 +61,7 @@
     </view>
   </block>
 
-  <!-- ⭐ 点词块：词级评分明细（与确认页共用 word-score-sheet，bottom-sheet 外壳） -->
+  <!-- ⭐ 点词块：词级评分明细（与确认页共用 word-score-sheet，half-screen-dialog 外壳） -->
   <word-score-sheet show="{{wordScore.visible}}" detail="{{wordScore.detail}}" submission-id="{{wordScore.submissionId}}"
                     bind:close="onWordScoreClose" />
 

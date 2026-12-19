@@ -17,7 +17,6 @@ const ALLOWED = new Set([
   'ui-avatar-picker',
   'sentence-list',
   'ui-icon',
-  'bottom-sheet',
 ])
 
 describe('组件 WXSS —— 新界面不许再加', () => {

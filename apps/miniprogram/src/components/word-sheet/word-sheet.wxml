@@ -1,13 +1,12 @@
 <!--
-  ⭐ 词典查看：bottom-sheet 外壳（抓手 / 遮罩 / 下拉关闭全部复用），内容按设计稿排。
-  ⚠️ 底部按钮区是一条「透明 → bg-page」的渐变遮罩：内容从它下面滚过去，
-     不会在按钮上方硬切一刀。内容末尾留了 260rpx 的空块，滚到底时最后一行能露出来。
+  ⭐ 词典查看：half-screen-dialog 外壳（抓手 / 遮罩 / 滚动 / 下拉关闭全部复用），内容按设计稿排。
+  ⚠️ 词头放 titlebar 槽，正文放 content 槽（half-screen 自带的 scroll-view）；
+     底部操作在 footer 槽，不再用绝对定位盖在滚动区上。
   ⚠️ 例句高亮 / AI 释义分块在 lib/dict-view.ts（纯函数），这里只画。
 -->
-<bottom-sheet id="dict-sheet" drag-key="dict" show="{{show}}" max-height="88vh" drag-from-grab="{{true}}" bind:close="onClose">
-  <view class="flex flex-col" style="height:calc(88vh - 20px)">
-    <!-- 顶部词头行：在滚动区外，固定不滚；sticky 只是显式声明"贴顶" -->
-      <view class="sticky top-0 z-10 flex-none flex items-center bg-page px-md pb-sm">
+<half-screen-dialog show="{{show}}" mode="large" grabber="{{true}}" bind:close="onClose">
+    <!-- 顶部词头行：titlebar 插槽在滚动区外，固定不滚 -->
+      <view slot="titlebar" class="flex items-center pb-sm">
         <text class="flex-1 min-w-0 font-jupin text-lg leading-[1.2] text-page-on">{{wordDisplay}}</text>
         <view class="flex items-center shrink-0">
           <view class="flex items-center" bindtap="onAccent" hover-class="active__opacity-60">
@@ -22,10 +21,12 @@
         </view>
       </view>
 
-      <!-- 中间滚动区：全宽（滚动条贴屏幕边），固定高度；左右 padding 放在里面的内容层 -->
-      <view class="relative flex-1 min-h-0">
-      <scroll-view scroll-y bounces="{{false}}" show-scrollbar="{{false}}" bindscroll="onSheetScroll" bindtouchstart="onSheetTouchStart" bindtouchmove="onSheetTouchMove" bindtouchend="onSheetTouchEnd" bindtouchcancel="onSheetTouchEnd" class="absolute left-0 top-0 right-0 bottom-0 box-border">
-        <view class="px-md pt-[8rpx] flex flex-col gap-[24rpx]">
+      <!-- 正文：half-screen-dialog 自带 scroll-view 承接滚动；横向 padding 由内容自己保 -->
+      <view slot="content" class="px-md pt-[8rpx]">
+        <view wx:if="{{loading}}" class="flex items-center justify-center py-[160rpx]">
+          <spinner size="56rpx" />
+        </view>
+        <view wx:else class="flex flex-col gap-[24rpx]">
 
           <!-- 英美音标 -->
           <view wx:if="{{dict.phonetic.uk || dict.phonetic.us}}" class="flex items-center gap-md">
@@ -88,20 +89,10 @@
           <!-- 没取到（加载中由上面的 spinner 盖住，不画这句话） -->
           <text wx:elif="{{!loading}}" class="text-sm leading-[1.6] text-page-on">{{meaning}}</text>
         </view>
-
-        <!-- 给底部渐变按钮留出滚动空间 -->
-        <view class="h-[260rpx]"></view>
-      </scroll-view>
-
-      <!-- 词典加载中：只盖滚动区（底部按钮仍可见、置灰 disabled），正中一个 spinner -->
-      <view wx:if="{{loading}}" class="absolute left-0 top-0 right-0 z-20 bg-page flex items-center justify-center"
-            style="bottom:calc(208rpx + env(safe-area-inset-bottom))">
-        <spinner size="56rpx" />
       </view>
 
-      <!-- 底部按钮：渐变从透明过渡到页面底色，内容从下面滚过去 -->
-      <view class="absolute left-0 right-0 bottom-0 px-[40rpx] pt-[80rpx]"
-            style="padding-bottom:calc(40rpx + env(safe-area-inset-bottom));background:linear-gradient(to bottom, transparent, var(--colors-page) 40%)">
+      <!-- 底部按钮：half-screen-dialog 的 footer 槽（在滚动区外），不再绝对定位盖内容 -->
+      <view slot="footer">
         <view class="h-88 rounded-full flex items-center justify-center text-sm {{loading || !addable ? 'bg-surface-strong text-page-on/50' : (added ? 'bg-accent/20 text-accent' : 'bg-primary text-primary-on')}}"
               bindtap="onToggleVocab"
               hover-class="{{loading || !addable || busy ? 'none' : 'active__opacity-60'}}">
@@ -109,6 +100,4 @@
           <text class="ml-sm">{{loading ? '加载中…' : (!addable ? '暂不可加入' : (added ? (busy ? '移除中…' : '从生词本移除') : (busy ? '加入中…' : '加入生词本')))}}</text>
         </view>
       </view>
-      </view>
-  </view>
-</bottom-sheet>
+</half-screen-dialog>

@@ -5,7 +5,7 @@
  * ⚠️ 用 <view> 而不是 <button>：这两个按钮不需要原生按钮语义，用 view 可以直接
  *    用工具类表达（原 <button> 需要一段 !important 的默认皮肤重置）。
  * ⚠️ 分享（prd §7.11b）只抛 `share` 事件：底部菜单挂在**页面根节点**
- *    （`bottom-sheet` 是 fixed，放进被 transform 的 swiper / 动画容器里会错位）。
+ *    （`half-screen-dialog` 是 fixed，放进被 transform 的 swiper / 动画容器里会错位）。
  */
 Component({
   properties: {

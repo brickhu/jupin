@@ -78,6 +78,15 @@ page {
   background: transparent;
 }
 
+/**
+ * 半屏弹窗的插槽有无检测（样式例外⑥）—— 小程序原生 slot 不支持 fallback，也不提供查询 API，
+ * 用 :empty 与相邻兄弟选择器收起默认 titlebar / footer：titlebar 插槽有内容时 title 失效，
+ * footer 插槽为空时不占高度。这是平台限制，不改用新组件 WXSS。
+ */
+.hsd-titlebar-slot:empty { display: none; }
+.hsd-titlebar-slot:not(:empty) + .hsd-titlebar-default { display: none; }
+.hsd-footer-slot:empty { display: none; }
+
 /* 页面级分段抽屉：面板压住遮罩；其余是 worklet / 内容钩子 */
 .sheet-user {}
 

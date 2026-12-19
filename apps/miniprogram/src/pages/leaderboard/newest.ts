@@ -3,7 +3,7 @@ import type { ArticleParticipationRow } from '@jushuo/shared'
 import { fetchArticleParticipations } from '../../lib/api/client'
 import { attachAvatarSrc } from '../../lib/avatar'
 import { navPadTop, notifyNavScroll } from '../../lib/nav'
-import { newestRowOf, type NewestRowView } from './leaderboard-view'
+import { newestRowOf, type NewestRowView } from '../../lib/leaderboard-view'
 
 /**
  * ⭐ **最新参与**（2026-12-18；设计稿 1551:5530）—— **本句**的参与者动态列表。

@@ -1,10 +1,10 @@
 <!--
-  ⭐ 用户面板：自带 bottom-sheet 外壳，对外只暴露 show / close。
+  ⭐ 用户面板：自带 half-screen-dialog 外壳，对外只暴露 show / close。
 -->
-<bottom-sheet show="{{show}}" bind:close="onClose">
-<view class="px-md" style="padding-bottom:{{safeBottom}}px">
+<half-screen-dialog show="{{show}}" mode="fit-content" grabber="{{true}}" bind:close="onClose">
+<view class="px-md">
   <!-- ⭐ 头部：头像 + 昵称 + 编辑；右侧是通知铃铛（用户 2026-12-02 定，按设计稿） -->
-  <view class="flex items-center pt-[20rpx] pb-md">
+  <view class="flex items-center pb-md">
     <image class="w-[96rpx] h-[96rpx] rounded-full bg-surface shrink-0" src="{{avatarSrc}}" mode="aspectFill" bindtap="onEditProfile" />
     <view class="flex-1 ml-[24rpx] flex items-center gap-[12rpx] min-w-0" bindtap="onEditProfile">
       <text class="text-[34rpx] font-600 text-page-on overflow-hidden whitespace-nowrap text-ellipsis">{{nickname}}</text>
@@ -39,4 +39,4 @@
 
     <text class="block text-center text-[20rpx] text-page-on opacity-30 mt-sm">构建 {{buildStamp}}</text>
   </view>
-</bottom-sheet>
+</half-screen-dialog>

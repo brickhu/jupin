@@ -21,7 +21,7 @@ import {
   myStandingOf,
   type LeaderboardCardView,
   type SentenceView,
-} from './leaderboard-view'
+} from '../../lib/leaderboard-view'
 
 /**
  * ⭐ **排行榜首页**（2026-12-18 改版；设计稿 1551:5201）—— 按**名次顺序**横向滑动的参与卡。

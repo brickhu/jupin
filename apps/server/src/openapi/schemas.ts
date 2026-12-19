@@ -373,6 +373,10 @@ export const ParticipationRecordSchema = z
     rank: z.number().int(),
     participantCount: z.number().int(),
     lastAt: z.string(),
+    /** ⭐ 达到当前最高分的时刻（战绩卡「X前上榜」；老数据退 lastAt） */
+    reachedAt: z.string(),
+    /** ⭐ 这条参与记录被点赞的次数（公开聚合值，与排行榜行同一口径） */
+    likeCount: z.number().int(),
     /**
      * ⭐ 兜底原文 —— **只在词表快照为空（内容缺口）时出现**；正常行没有它，
      *    端侧自己从 words 拼句子（见 shared 的 ParticipationRecord）。

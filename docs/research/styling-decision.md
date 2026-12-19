@@ -58,6 +58,7 @@ UnoCSS 走的是另一条路：**构建期扫源码 → 生成静态 WXSS**。�
 | ③ | `ui-icon` 的 `:host` | 宿主选择器，不是类名 |
 | ④ | `constant()` / `env()` 的 safe-area 双声明 | 同样需要同一个属性两条兜底 |
 | ⑤ | 原生 `<button>` 等平台默认皮肤重置 | 改的是平台默认样式的选择器 / 伪元素；`after__border-none` 能表达时仍用工具类 |
+| ⑥ | slot 有无检测：`:empty` + 相邻兄弟（仅 `app.wxss` 的 `.hsd-*` 三条） | 小程序原生 slot 没有 fallback / 查询 API；用于 titlebar 覆盖 title 与空 footer 不占位 |
 
 ⚠️ 例外处必须**用注释写明属于哪一类**；归不进这五类的 WXSS 就是新债。
 

@@ -3,7 +3,9 @@
   "usingComponents": {
     "nav-bar": "/components/nav-bar/nav-bar",
     "ui-button": "/components/ui-button/ui-button",
+    "ui-icon": "/components/ui-icon/ui-icon",
     "ui-dialog": "/components/ui-dialog/ui-dialog",
+    "half-screen-dialog": "/components/half-screen-dialog/half-screen-dialog",
     "action-sheet": "/components/action-sheet/action-sheet",
     "flashies-three": "/subpackages/flashies/components/flashies-three/index"
   },

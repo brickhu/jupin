@@ -9,7 +9,7 @@ import { getRank } from './leaderboard'
 import { playbackRefOf } from './recording'
 import { confirmedParticipation } from './participation-filter'
 
-import { articles, participations, submissions } from '../db/schema'
+import { articles, participationLikes, participations, submissions } from '../db/schema'
 
 /**
  * ⭐⭐ **参与记录的唯一写入方**。
@@ -451,6 +451,10 @@ export interface ParticipationRecordSource {
   lastAt: Date | string
   /** 词表**快照**（同时是原文的来源：`words[].text` 拼起来就是原句） */
   words: unknown
+  /** ⭐ 达到最高分的时刻（战绩卡「X前上榜」；老行缺就退 lastAt） */
+  reachedAt?: Date | string | null
+  /** ⭐ 这条参与记录被点赞的次数（公开聚合值；战绩卡用） */
+  likeCount?: number | null
   /** ⭐ 被采纳那份的四维（submissions.dimensions 的 JSON 文本） */
   bestDimensions?: string | null
   /** ⭐ 被采纳那份提交的 id（端侧播放录音要它） */
@@ -529,6 +533,10 @@ export function toParticipationRecord(
     rank: rankInfo.rank,
     participantCount: rankInfo.participantCount,
     lastAt: new Date(row.lastAt as unknown as string).toISOString(),
+    reachedAt: row.reachedAt
+      ? new Date(row.reachedAt as unknown as string).toISOString()
+      : new Date(row.lastAt as unknown as string).toISOString(),
+    likeCount: Number(row.likeCount ?? 0),
     theme: row.theme,
     // ── ⭐⭐ 竞技档案（见 prd §7.2）───────────────────────────────────────
     /** ⚠️ 老列是 JSON 文本，解析失败就当作没有（**不要**让一条脏数据把整个列表打挂） */
@@ -767,6 +775,9 @@ export async function participationRecordById(
       best: participations.bestScore,
       worst: participations.worstScore,
       lastAt: participations.lastAt,
+      reachedAt: participations.reachedAt,
+      /** ⭐ 公开点赞数（与排行榜行的 likeCount 同一口径：按 participation id 数） */
+      likeCount: sql<number>`(select count(*) from ${participationLikes} where ${participationLikes.participationId} = ${participations.id})`,
       words: participations.words,
       links: participations.links,
       /** ⚠️ 只用于"词表快照为空"时的兜底原文（不落库，见 toParticipationRecord） */
@@ -845,6 +856,8 @@ export async function participationRecordOf(
       /** ⭐ 这一句累计赚到的饼干（与列表、详情同一份口径） */
       cookies: participations.cookies,
       lastAt: participations.lastAt,
+      reachedAt: participations.reachedAt,
+      likeCount: sql<number>`(select count(*) from ${participationLikes} where ${participationLikes.participationId} = ${participations.id})`,
       words: participations.words,
       links: participations.links,
       /** ⚠️ 只用于"词表快照为空"时的兜底原文（不落库，见 toParticipationRecord） */

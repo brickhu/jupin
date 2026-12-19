@@ -7,7 +7,6 @@ import { AUTH_RETRY_HINT, ensureAuthed, isAuthed } from '../../lib/auth'
 import { dictAudioSrc, markDictWordKnown } from '../../lib/audio/dict-audio'
 import { speak } from '../../lib/audio/tts'
 import { playAudioUrl, stopAudio } from '../../lib/playback'
-import { sheetDragOf } from '../../lib/sheet-drag'
 import {
   displayWordOf,
   highlightWordSegments,
@@ -19,13 +18,13 @@ import {
 } from '../../lib/dict-view'
 
 /**
- * ⭐ **词典查看组件**（长按/点词打开）—— `bottom-sheet` 外壳 + 词典排版。
+ * ⭐ **词典查看组件**（长按/点词打开）—— `half-screen-dialog` 外壳 + 词典排版。
  *
- * · 外壳：抓手 / 遮罩 / 下拉关闭全部交给 `bottom-sheet`（`drag-from-grab` 让内容可滚）；
+ * · 外壳：抓手 / 遮罩 / 滚动 / 下拉关闭全部交给 `half-screen-dialog`（large + grabber）；
  * · 数据：服务端词典（音标 / 义项 / 变体 / 助记 / 例句 / AI 释义 / 静态发音）；
  * · 底部按钮：未加入「加入生词本」；已加入「从生词本移除」（图 2 的浅色态）。
  *
- * ⚠️ 不再自己调 `overlay-pause`：`bottom-sheet` 的 show 观察者已经统一登记，
+ * ⚠️ 不再自己调 `overlay-pause`：`half-screen-dialog` 的 show 观察者已经统一登记，
  *    两边都调会把"浮层数"加两次、关的时候恢复不回去。
  * ⚠️ 例句高亮 / AI 释义分块在 `lib/dict-view.ts`（纯函数、有单测），WXML 只负责画。
  */
@@ -50,25 +49,12 @@ interface DictData {
 
 /** 组件实例上的私有手势状态（不参与渲染，避免 scroll 每帧 setData） */
 interface Internals {
-  sheetScrollTop: number
-  touchStartY: number
-  atTopAtStart: boolean
-  /** 这次手势里内容是否真的滚过（用于避免「滚到顶再拉」时面板跳一段） */
-  scrollMoved: boolean
-  touchActive: boolean
-  panelDragging: boolean
   /** 发音播放代次：旧音频的 onEnded 不能把新一次播放的按钮状态清掉 */
   speakSeq: number
 }
 
 const priv = (ctx: unknown): Internals => {
   const p = ctx as Internals
-  if (p.sheetScrollTop === undefined) p.sheetScrollTop = 0
-  if (p.touchStartY === undefined) p.touchStartY = 0
-  if (p.atTopAtStart === undefined) p.atTopAtStart = true
-  if (p.scrollMoved === undefined) p.scrollMoved = false
-  if (p.touchActive === undefined) p.touchActive = false
-  if (p.panelDragging === undefined) p.panelDragging = false
   if (p.speakSeq === undefined) p.speakSeq = 0
   return p
 }
@@ -134,59 +120,6 @@ Component({
   },
 
   methods: {
-    /** 记录滚动位置；只有 scrollTop<=0 时下拉才交还给整面板拖动 */
-    onSheetScroll(e: WechatMiniprogram.CustomEvent<{ scrollTop: number }>) {
-      const p = priv(this)
-      const next = Number(e.detail?.scrollTop ?? 0)
-      /** 手势中内容真的滚过（不是 0 附近的抖动）⇒ 之后到顶再拉，不能按最初的手指点算偏移 */
-      if (p.touchActive && Math.abs(next - p.sheetScrollTop) > 1) p.scrollMoved = true
-      p.sheetScrollTop = next
-    },
-
-    onSheetTouchStart(e: WechatMiniprogram.TouchEvent) {
-      const touch = e.touches && e.touches[0]
-      if (!touch) return
-      const p = priv(this)
-      p.touchStartY = touch.clientY
-      p.atTopAtStart = p.sheetScrollTop <= 0
-      p.scrollMoved = false
-      p.touchActive = true
-      p.panelDragging = false
-    },
-
-    /**
-     * ⭐ 滚动区在顶部继续下拉 ⇒ 把手势从 scroll-view 交给 bottom-sheet，
-     *    整个面板跟着手指往下走（与抓手拖动完全同一条 dragStart/Move/End）。
-     *
-     * ⚠️ 只有「已经在顶部 + 向下拉」才接管；向上滑 / 中间滚动仍然滚内容。
-     * ⚠️ 从中间滚到顶再继续下拉时，用当前手指位置作为起点，避免面板突然跳一大段。
-     */
-    onSheetTouchMove(e: WechatMiniprogram.TouchEvent) {
-      const touch = e.touches && e.touches[0]
-      if (!touch) return
-      const p = priv(this)
-      const sheet = sheetDragOf('dict')
-      if (!sheet) return
-
-      if (!p.panelDragging) {
-        const dy = touch.clientY - p.touchStartY
-        if (p.sheetScrollTop > 0 || dy <= 4) return
-        p.panelDragging = true
-        sheet.beginDrag(p.atTopAtStart && !p.scrollMoved ? p.touchStartY : touch.clientY)
-        sheet.dragMove(touch.clientY)
-        return
-      }
-      sheet.dragMove(touch.clientY)
-    },
-
-    onSheetTouchEnd() {
-      const p = priv(this)
-      p.touchActive = false
-      if (!p.panelDragging) return
-      p.panelDragging = false
-      sheetDragOf('dict')?.dragEnd()
-    },
-
     async load() {
       const word = String(this.data.word || '')
       const articleId = String(this.data.articleId || '')
@@ -194,12 +127,6 @@ Component({
       if (!word) return
 
       const p = priv(this)
-      p.sheetScrollTop = 0
-      p.touchStartY = 0
-      p.atTopAtStart = true
-      p.scrollMoved = false
-      p.touchActive = false
-      p.panelDragging = false
       p.speakSeq++
 
       this.setData({

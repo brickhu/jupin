@@ -1,9 +1,9 @@
 import { formatScore } from '@jushuo/shared'
 import type { ArticleParticipationRow, ParticipationRecord, ScoreParts } from '@jushuo/shared'
 
-import { renderParts } from '../../lib/score-parts'
-import { relTimeText } from '../../lib/time-text'
-import { renderWordColors, wordVariantOf } from '../../lib/word-colors'
+import { renderParts } from './score-parts'
+import { relTimeText } from './time-text'
+import { renderWordColors, wordVariantOf } from './word-colors'
 
 /**
  * ⭐ **排行榜 / 最新参与的纯视图映射**（不取数、不调 wx API —— 可以直接单测）。

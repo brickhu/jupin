@@ -46,6 +46,35 @@ describe('ui-kit 底部打开 flashies 的 scroll 归零（不放进组件通用
     expect(failed).toContain('this.flashiesViews = []')
     expect(failed).toContain('this.flashiesIndex = 0')
   })
+
+  it('half-screen-dialog 的新窗口模式、抓手与 titlebar 插槽都从 ui-kit 暴露', () => {
+    const wxml = read(DIR + 'ui-kit.wxml')
+    const json = JSON.parse(read(DIR + 'ui-kit.json')) as { usingComponents: Record<string, string> }
+    expect(json.usingComponents['half-screen-dialog']).toBe('/components/half-screen-dialog/half-screen-dialog')
+    for (const mode of ['fit-content', 'fixed', 'grabber-fit', 'grabber-large', 'grabber-step', 'titlebar']) {
+      expect(wxml).toContain(`data-mode="${mode}"`)
+    }
+    expect(wxml).toContain('mode="{{halfMode}}" height="{{halfHeight}}"')
+    expect(wxml).toContain('grabber="{{halfGrabber}}"')
+    expect(wxml).not.toContain('expandable=')
+    expect(wxml).not.toContain('expand-height=')
+    expect(wxml).toContain('slot="titlebar"')
+    expect(wxml).toContain('slot="content"')
+    expect(wxml).toContain('slot="footer"')
+    expect(wxml).not.toContain('slot="actions"')
+    expect(wxml).not.toContain('slot="footer-extra"')
+    expect(wxml).not.toContain('data-variant=')
+    expect(wxml).toContain('bind:close="onHalfScreenClose"')
+    expect(TS).toContain('this.setData({ halfShow: false })')
+    const largeCase = TS.slice(TS.indexOf("case 'grabber-large':"), TS.indexOf("case 'grabber-step':"))
+    expect(largeCase).toContain('grabber: true')
+    expect(largeCase).toContain('customTitlebar: true')
+    const stepCase = TS.slice(TS.indexOf("case 'grabber-step':"), TS.indexOf("case 'titlebar':"))
+    expect(stepCase).toContain("mode: 'large'")
+    expect(stepCase).toContain("height: '44vh'")
+    expect(wxml).toContain('{{halfTitlebarText}}')
+  })
+
   it('action-sheet 的三种演示与事件桥都从 ui-kit 暴露', () => {
     const wxml = read(DIR + 'ui-kit.wxml')
     const json = JSON.parse(read(DIR + 'ui-kit.json')) as { usingComponents: Record<string, string> }

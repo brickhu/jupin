@@ -1243,7 +1243,12 @@ Component({
        */
       const ps0 = playerState()
       const playingNow = ps0.articleId === info.articleId && ps0.status === 'playing'
-      const waitAudio = !!info.audio?.src && !playingNow
+      /**
+       * ⭐ 分享邀请（`autoPlay === false`）要**显示但不播放**：不等音频起播就揭开，
+       *    否则带 audio=true 的分享链接关闭半屏后，首页会一直停在等音频的 loading 屏。
+       *    普通换句仍按原规则等音频真开始再揭开。
+       */
+      const waitAudio = !!info.audio?.src && !playingNow && info.autoPlay !== false
       /** ⭐ "换了一句"由 `applyBrowsing` 在覆盖 `scratch.item` 之前判定（见那里的说明） */
       const changedArticle = s.articleChanged
       s.articleChanged = false
@@ -1341,7 +1346,8 @@ Component({
        *   ② 外部显式 `play()` 时这一屏还没就位 ⇒ 记进 `pendingPlayFrom`，揭开后补播一次。
        *
        * ⚠️ `autoPlay === false` 只有一个来源：带 `participation` 的分享链接
-       *    （prd §7.11a：首页加载完不出声）。用户点「取消」后页面会走 ② 显式播放。
+       *    （prd §7.11a：首页加载完就显示默认推荐流，但不出声）。
+       *    ⚠️ 这种屏在上面的 `waitAudio` 里已经不等音频 ⇒ 立即揭开；用户点空白 / 滑动才播。
        * ⚠️ 同一句的就地刷新（reveal=false）不重播。
        */
       if (reveal && info.autoPlay !== false && !!info.audio?.src) {
@@ -2044,7 +2050,7 @@ Component({
 
     /**
      * ⭐ 动作排「分享」⇒ 报给页面，由页面弹「分享金句」菜单（prd §7.11b）。
-     * ⚠️ 菜单不在这里：`bottom-sheet` 是 fixed，放进被 transform 的 swiper 里会错位。
+     * ⚠️ 菜单不在这里：`half-screen-dialog` 是 fixed，放进被 transform 的 swiper 里会错位。
      */
     onActionShare(): void {
       const info = this.data.scratch.item

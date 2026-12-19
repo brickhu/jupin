@@ -1,0 +1,114 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+
+const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf-8')
+
+const TS = read('./shared-invite.ts')
+const WXML = read('./shared-invite.wxml')
+const JSON_CFG = JSON.parse(read('./shared-invite.json')) as { usingComponents: Record<string, string> }
+const PAGE = read('../../pages/index/index.ts')
+const PAGE_WXML = read('../../pages/index/index.wxml')
+const PLAYER = read('../../components/player/player.ts')
+
+function methodBody(name: string, nextMarker: string): string {
+  const at = PAGE.indexOf(name + '(')
+  if (at < 0) return ''
+  const end = PAGE.indexOf(nextMarker, at)
+  return PAGE.slice(at, end < 0 ? at + 1200 : end)
+}
+
+/**
+ * ⭐ 听读挑战邀请（2026-12-20 改版；设计稿 1339:2588 / 1557:6173）：
+ *   半屏外壳 + 排行榜同款战绩卡 + 底部参与两态 + 关闭 / 参与挑战的列表语义。
+ */
+describe('shared-invite — 听读挑战邀请半屏', () => {
+  it('外层用 half-screen-dialog（fixed 高度，自定义 titlebar「听读挑战邀请」+ 关闭），不再用 ui-dialog', () => {
+    expect(JSON_CFG.usingComponents['half-screen-dialog']).toBe('/components/half-screen-dialog/half-screen-dialog')
+    expect(JSON_CFG.usingComponents['ui-dialog']).toBeUndefined()
+    expect(WXML).toContain('<half-screen-dialog')
+    expect(WXML).toContain('mode="fixed"')
+    expect(WXML).toContain('height="calc(100vh - 180rpx)"')
+    expect(WXML).toContain('slot="titlebar"')
+    expect(WXML).toContain('听读挑战邀请')
+    expect(WXML).toContain('slot="footer"')
+    expect(WXML).not.toContain('<ui-dialog')
+    // 半屏自己登记 overlayPause；组件不能再自己算一遍
+    expect(TS).not.toContain('overlayPause')
+  })
+
+  it('主体复用排行榜同一张 leaderboard-card（同形 card 视图逐字段传入）', () => {
+    expect(JSON_CFG.usingComponents['leaderboard-card']).toBe('/components/leaderboard-card/leaderboard-card')
+    expect(WXML).toContain('<leaderboard-card')
+    for (const field of ['rank', 'userId', 'nickname', 'avatar', 'scoreInt', 'scoreDec', 'dims', 'parts', 'variants', 'durationMs', 'participationId', 'timeText', 'likeCount', 'liked']) {
+      expect(WXML).toContain(field + '="{{card.' + field + '}}"')
+    }
+    expect(WXML).toContain('canListen="{{canListen}}"')
+    expect(TS).toContain('LeaderboardCardView')
+    expect(PAGE).toContain('leaderboardCardOf(')
+    expect(PAGE).toContain('leaderboardSentenceOf(')
+    expect(PAGE).toContain('reachedAt: rec.reachedAt')
+    expect(PAGE).toContain('likeCount: rec.likeCount')
+  })
+
+  it('底部两态文案与设计稿一致：参与过 / 还没有参与过，主按钮随之变', () => {
+    expect(PAGE).toContain("'你还没有参与过'")
+    expect(PAGE).toContain("'参与挑战这一句'")
+    expect(PAGE).toContain("'再次挑战这一句'")
+    expect(PAGE).toContain('myStandingOf(')
+    expect(WXML).toContain('{{myText}}')
+    expect(WXML).toContain('{{ctaText}}')
+    expect(WXML).toContain('wx:if="{{participated}}"')
+  })
+
+  it('关闭：收半屏 + 停声，不自动播放；默认随机推荐列表仍照常加载（autoplay=false）', () => {
+    const close = methodBody('onSharedInviteClose', 'onSharedInviteJoin')
+    expect(close).toContain("this.setData({ 'sharedInvite.visible': false })")
+    expect(close).toContain('stopAudio()')
+    expect(close).not.toContain('play')
+    expect(PAGE).not.toContain('onSharedInviteCancel')
+    expect(PAGE).not.toContain('onSharedInvitePlayVoice')
+    expect(PAGE).not.toContain('playSharedInviteVoice')
+    expect(PAGE).toContain("autoplay: launch.participationId ? 'false' : 'true'")
+  })
+
+  it('关闭后默认列表要能「显示但不播放」：autoPlay=false 的屏不等音频就揭开', () => {
+    expect(PLAYER).toContain('const waitAudio = !!info.audio?.src && !playingNow && info.autoPlay !== false')
+    expect(PLAYER).toContain('autoPlay === false')
+    expect(PAGE).not.toContain('player.play(0)')
+  })
+
+  it('词级面板排在 shared-invite 之后：同 z 层打开时要盖住邀请半屏', () => {
+    expect(PAGE_WXML.indexOf('<word-score-sheet')).toBeGreaterThan(PAGE_WXML.indexOf('<shared-invite'))
+  })
+
+  it('参与挑战：隐藏半屏 → locate(articleId)（新 seed + resetFeed 刷新列表并锁定目标金句）', () => {
+    const join = methodBody('onSharedInviteJoin', 'onSharedInviteStatusTap')
+    expect(join).toContain("this.setData({ 'sharedInvite.visible': false })")
+    expect(join).toContain('stopAudio()')
+    expect(join).toContain('controller?.locate(articleId)')
+    expect(PAGE_WXML).toContain('bind:join="onSharedInviteJoin"')
+    expect(PAGE_WXML).toContain('bind:close="onSharedInviteClose"')
+  })
+
+  it('卡片事件回主页：点赞 / 用户主页 / 词级面板 / 听音限制都接到页面方法', () => {
+    for (const ev of ['like', 'user', 'wordtap', 'voiceerror', 'listendenied']) {
+      expect(WXML).toContain('bind:' + ev + '="onCard')
+      expect(PAGE_WXML).toContain('bind:' + ev + '="onSharedInvite')
+    }
+    expect(PAGE).toContain('onSharedInviteListenDenied()')
+    expect(PAGE).toContain("title: '无法收听录音'")
+    expect(PAGE).toContain('wordScoreDetailsOf(')
+    expect(PAGE).toContain('fetchMyParticipationLikes(')
+    expect(PAGE).toContain('refreshParticipation(')
+  })
+
+  it('页面接新 props（card / 两态文案 / canListen），不再传旧的 tokens / dims / hasVoice', () => {
+    expect(PAGE_WXML).toContain('card="{{sharedInvite.card}}"')
+    expect(PAGE_WXML).toContain('participated="{{sharedInvite.participated}}"')
+    expect(PAGE_WXML).toContain('my-text="{{sharedInvite.myText}}"')
+    expect(PAGE_WXML).toContain('cta-text="{{sharedInvite.ctaText}}"')
+    expect(PAGE_WXML).toContain('can-listen="{{sharedInvite.canListen}}"')
+    expect(PAGE_WXML).not.toContain('has-voice="{{sharedInvite.hasVoice}}"')
+    expect(PAGE_WXML).not.toContain('tokens="{{sharedInvite.tokens}}"')
+  })
+})

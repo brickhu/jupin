@@ -17,29 +17,37 @@
  * ⚠️ 本页**不持有** `slides / cur / activeWord / phase / dock*` 这些字段 ——
  *    两份真相是这一轮重构要消灭的东西。要用就走 `<player>` 的公开方法 / 事件。
  */
-import { BRAND, formatScore, isEnergyPassActive } from '@jushuo/shared'
+import { BRAND, isEnergyPassActive } from '@jushuo/shared'
 
 import { takePendingLocate } from '../../lib/pending-locate'
-import { refreshMe } from '../../lib/auth'
+import { AUTH_RETRY_HINT, ensureAuthed, refreshMe } from '../../lib/auth'
 import { syncStreak } from '../../lib/streak-sync'
 import { shouldFlashStreak } from '../../lib/streak-flash'
 import {
   fetchParticipationDetail,
+  fetchMyParticipationLikes,
   fetchUserProfile,
+  setParticipationLike,
 } from '../../lib/api/client'
-import { playAudioUrl, stopAudio } from '../../lib/playback'
+import { stopAudio } from '../../lib/playback'
 import { fetchArticleContent } from '../../lib/content'
 import * as me from '../../lib/store'
 import { ROUTES, go, openSearchPage } from '../../lib/route'
 import { ENV } from '../../config'
 import { pageColors } from '../../lib/page-theme'
 import { resolveAvatarSrc } from '../../lib/avatar'
-import { renderParts } from '../../lib/score-parts'
-import { emptyWordScoreDetail, type WordScoreDetail } from '../../lib/word-score-detail'
+import { emptyWordScoreDetail, wordScoreDetailsOf, type WordScoreDetail } from '../../lib/word-score-detail'
 import { buildShareThumb } from '../../lib/share-thumb'
 import { shareBestRecordFromPage } from '../../lib/share-best'
-import { recordTextOf, shareCardTokensOf, type ShareCardModel } from '../../lib/share-card'
+import { recordTextOf } from '../../lib/share-card'
 import { parseShareLaunch } from '../../lib/share-link'
+import { refreshParticipation } from '../../lib/participation'
+import {
+  leaderboardCardOf,
+  leaderboardSentenceOf,
+  myStandingOf,
+  type LeaderboardCardView,
+} from '../../lib/leaderboard-view'
 import { createPlayerController } from './player-controller'
 import type { PlayerController, PlayerHandle } from './player-controller'
 import { cookieFlowStep, rankFlowStep, DEFAULT_CONFIRM_TEXT, type FlowStep } from '../../lib/flashies-steps'
@@ -96,6 +104,10 @@ function newScratch() {
     touchActive: false,
     /** 首页浏览态分享缩略图：按 articleId 缓存 { 路径, 数据签名 }；只在点分享时生成 */
     shareThumbCache: {} as Record<string, { path: string; sig: string }>,
+    /** 听读挑战邀请的逐词明细（按当前返回卡片的词序；点词块打开统一 word-score-sheet 用） */
+    sharedInviteWordDetails: [] as WordScoreDetail[],
+    /** 邀请卡的点赞请求在飞（同一条不重入） */
+    sharedInviteLikeBusy: false,
   }
 }
 
@@ -103,17 +115,17 @@ function newScratch() {
 function blankSharedInvite() {
   return {
     visible: false,
-    nickname: '',
-    avatarSrc: '',
-    scoreText: '',
-    tokens: [] as { text: string }[],
-    translation: '',
-    dims: [] as { label: string; pct: number }[],
-    /** 分享链接带 audio=true 且有录音时才显示声波按钮 */
-    hasVoice: false,
-    /** 可播地址（仅 audio=true 的公开详情才有） */
-    voiceSrc: '',
+    /** 与排行榜同一张卡的视图（页面 leaderboardCardOf 产物） */
+    card: null as LeaderboardCardView | null,
     articleId: '',
+    /** 当前看的人是否参与过这一句（底部状态两态） */
+    participated: false,
+    /** 你的最佳得分 X，位列第 N  /  你还没有参与过 */
+    myText: '',
+    /** 再次挑战这一句  /  参与挑战这一句 */
+    ctaText: '',
+    /** 可点听：本句参与者，或 audio=true 的语音分享授权 */
+    canListen: false,
   }
 }
 
@@ -156,8 +168,6 @@ Page({
     /** 当前页面级抽屉内容（用户面板 / 分类 / 单词释义 / 逐词得分共用一个外壳） */
     categorySheetVisible: false,
     userSheetVisible: false,
-    /** 底部安全区（内容容器自己使用） */
-    safeBottom: 0,
     /** 当前环境名（错误态里显示：句库空 vs 连错环境一眼可分） */
     envName: ENV as string,
     /** ⭐ 喂给 `<player>` 的两个属性（唯一数据通道）；空对象 = 还没有任何一句 */
@@ -171,7 +181,13 @@ Page({
     /** 点词释义：只保留开关和定位，数据在 word-sheet 组件内 */
     wordSheet: { visible: false, articleId: '', text: '', wi: -1 },
     /** confirm 态点词：词级评分明细（新组件 word-score-sheet） */
-    wordScore: { visible: false, detail: null as WordScoreDetail | null, submissionId: '' },
+    wordScore: {
+      visible: false,
+      detail: null as WordScoreDetail | null,
+      submissionId: '',
+      participationId: '',
+      canListen: true,
+    },
     /** 扫码回流弹层：TA 的战绩（prd §7.11a） */
     sharedInvite: blankSharedInvite(),
     /** ⭐ 分享金句的底部菜单（prd §7.11b） */
@@ -270,12 +286,6 @@ Page({
     this.syncNav()
     this.data.scratch.unsubMe = me.subscribe(() => this.syncNav())
     if (launch.participationId) void this.openSharedInvite(launch.participationId, launch.audio)
-  },
-
-  onReady() {
-    const info = wx.getSystemInfoSync()
-    const safeBottom = Math.max(0, Math.round(info.screenHeight - (info.safeArea?.bottom ?? info.screenHeight)))
-    this.setData({ safeBottom: safeBottom })
   },
 
   noop() {},
@@ -426,6 +436,8 @@ Page({
           visible: true,
           detail: controller?.wordAt(wi) ?? emptyWordScoreDetail(clean),
           submissionId: controller?.checkSubmissionId() ?? '',
+          participationId: '',
+          canListen: true,
         },
       })
       return
@@ -448,14 +460,18 @@ Page({
     this.setData({ 'wordScore.visible': false })
   },
 
-  // ── 扫码回流（prd §7.11a）──────────────────────────────────
+  // ── 听读挑战邀请（扫码回流；prd §7.11a）────────────────────────
+
   /**
-   * ⭐⭐ **扫码回流**：公开参与详情 + 分享人资料 + 句子详情 ⇒ 居中浮层。
+   * ⭐⭐ 扫码回流 → 「听读挑战邀请」半屏。
    *
-   * ⚠️ **不锁句、不跳页**：首页的推荐列表照常加载，浮层只是盖在它上面。
-   * ⚠️ `audio=true` 的分享链接：公开详情下发 audio ⇒ 弹层显示声波按钮，
-   *    并**自动播放分享人的录音**；默认链接没有 audio ⇒ 不显示声波、不出声。
-   * ⚠️ 标准音（底部 player）仍不自动播：`onLoad` 传的是 autoplay=false。
+   * 首页默认随机推荐列表照常加载（onLoad 传 autoplay=false，面板不锁词、不跳页）；
+   * 这里只把分享人的那条战绩拼成与排行榜同形的 LeaderboardCardView，
+   * 再补上「我在这句上有没有参与」的底部状态。
+   *
+   * ⚠️ audio=true 是分享者显式开放的语音授权：非参与者也能点听（仅该链接）；
+   *    其它情况只有本句参与者能听（与排行榜同一套 canListen）。
+   * ⚠️ 面板出现**不自动播放**任何声音（默认列表的 autoplay 关了，分享语音也由用户点才播）。
    */
   async openSharedInvite(participationId: string, audio = false): Promise<void> {
     try {
@@ -464,76 +480,171 @@ Page({
         wx.showToast({ title: '这条战绩不在了', icon: 'none' })
         return
       }
-      const [profile, detail] = await Promise.all([
+      const mineTask = refreshParticipation(rec.articleId).catch(() => {})
+      const [profile, detail, likes] = await Promise.all([
         fetchUserProfile(rec.userId).catch(() => null),
         fetchArticleContent(rec.articleId).catch(() => null),
+        fetchMyParticipationLikes(rec.articleId).catch(() => null),
       ])
+      await mineTask
+
+      const nickname = String(profile?.nickname ?? '').trim() || '句拼用户'
       const avatarSrc = await resolveAvatarSrc(profile?.avatarUrl, rec.userId)
       const text = recordTextOf(rec, detail?.text ?? '')
-      const tokens = shareCardTokensOf(text)
-      const dims = renderParts(rec.scoreParts).map((d) => ({ label: d.label, pct: Math.round(d.pct) }))
-      /** 浮层要盖住原声（组件内部也会登记 overlay-pause；这里先停一下避免抢拍） */
+      const sentence = leaderboardSentenceOf(text, null)
+      const standing = myStandingOf(me.participationOf(rec.articleId).record)
+      const participated = standing.participated
+      const likedIds = new Set(likes?.ids ?? [])
+
+      const card = leaderboardCardOf(
+        {
+          rank: rec.rank,
+          participationId: rec.id,
+          userId: rec.userId,
+          nickname,
+          avatarUrl: profile?.avatarUrl ?? null,
+          attempts: rec.attempts,
+          bestScore: rec.bestScore,
+          lastAt: rec.lastAt,
+          reachedAt: rec.reachedAt,
+          scoreParts: rec.scoreParts,
+          wordScores: rec.wordScores
+            ? rec.wordScores.map((w) => ({ word: w.word, score: w.score }))
+            : null,
+          bestSubmissionId: rec.bestSubmissionId,
+          bestDurationMs: rec.bestDurationMs,
+          likeCount: rec.likeCount,
+          avatarSrc,
+        },
+        sentence,
+        { wordScores: rec.wordScores ?? null, liked: likedIds.has(rec.id) },
+      )
+      this.data.scratch.sharedInviteWordDetails = wordScoreDetailsOf(
+        text,
+        rec.wordScores ?? [],
+        rec.words?.length ? rec.words : detail?.words ?? [],
+      )
+      /** 浮层要盖住原声（half-screen-dialog 自己也会登记 overlay-pause；这里先停一下避免抢拍） */
       ;(this.selectComponent('#player') as unknown as PlayerHandle | null)?.pause?.()
       this.setData({
         sharedInvite: {
           visible: true,
-          nickname: String(profile?.nickname ?? '').trim() || '句拼用户',
-          avatarSrc,
-          scoreText: formatScore(rec.bestScore),
-          tokens,
-          translation: String(detail?.translation ?? '').trim(),
-          dims,
-          hasVoice: !!rec.audio,
-          voiceSrc: rec.audio?.url ?? '',
+          card,
           articleId: rec.articleId,
+          participated,
+          myText: participated ? standing.text : '你还没有参与过',
+          ctaText: participated ? '再次挑战这一句' : '参与挑战这一句',
+          canListen: participated || (audio && !!rec.audio),
         },
       })
-      /** ⭐ 卡片一展出就播分享人的语音；自动播放被系统拦下时静默，声波按钮仍可点 */
-      if (rec.audio?.url) void this.playSharedInviteVoice(rec.audio.url, true)
     } catch (err) {
       wx.showToast({ title: (err as Error).message || '这条战绩加载失败', icon: 'none' })
     }
   },
 
-  /**
-   * 浮层上的声波：听分享人这一遍。
-   * ⚠️ 地址来自**已授权的公开参与详情**（audio=true 才有）；没有再提示"没有公开"。
-   */
-  async onSharedInvitePlayVoice(): Promise<void> {
-    await this.playSharedInviteVoice(this.data.sharedInvite.voiceSrc, false)
-  },
-
-  /**
-   * ⭐ 播分享人的录音。
-   * @param silent 自动播放时为 true：被系统拦下 / 解码失败不弹 toast，
-   *               用户仍可点声波按钮（手动播放会给出原因）。
-   */
-  async playSharedInviteVoice(src: string, silent: boolean): Promise<void> {
-    if (!src) {
-      if (!silent) wx.showToast({ title: 'TA 没有公开这段语音', icon: 'none' })
-      return
-    }
-    try {
-      stopAudio()
-      await playAudioUrl(src, 'TA 的录音', () => {})
-    } catch (err) {
-      if (!silent) wx.showToast({ title: (err as Error).message || '放不出来', icon: 'none' })
-    }
-  },
-
-  /** 取消 ⇒ 关浮层，播底部 player 当前推荐的句子（用户显式点了才出声） */
-  onSharedInviteCancel(): void {
+  /** 点右上角关闭 / 点遮罩：收起面板、停掉声音；底部仍是默认随机推荐列表，且不自动播放 */
+  onSharedInviteClose(): void {
     this.setData({ 'sharedInvite.visible': false })
     stopAudio()
-    ;(this.selectComponent('#player') as unknown as PlayerHandle | null)?.play?.(0)
   },
 
-  /** 加入挑战 ⇒ 关浮层，重新加载并定位到分享的那一句 */
+  /**
+   * 底部主按钮（再次挑战这一句 / 参与挑战这一句）：
+   * 关面板 → 刷新底部列表（locate：newSeed + resetFeed）→ 锁到目标金句。
+   * ⚠️ locate 内部走 loadLocked：第一屏是指定句，后面仍接新生成的普通推荐流。
+   */
   onSharedInviteJoin(): void {
     const articleId = this.data.sharedInvite.articleId
     this.setData({ 'sharedInvite.visible': false })
     stopAudio()
     if (articleId) this.data.scratch.controller?.locate(articleId)
+  },
+
+  /** 底部状态行：已参与 → 最佳战绩页；未参与 → 直接去挑战这一句（与主按钮同一路） */
+  onSharedInviteStatusTap(): void {
+    if (!this.data.sharedInvite.participated) {
+      this.onSharedInviteJoin()
+      return
+    }
+    const articleId = this.data.sharedInvite.articleId
+    if (articleId) void go(ROUTES.personalBest.url + '?articleId=' + encodeURIComponent(articleId))
+  },
+
+  /** 邀请卡：头像 / 昵称 → 那个人的主页 */
+  onSharedInviteUser(e: WechatMiniprogram.CustomEvent<{ userId?: number }>): void {
+    const userId = Number(e.detail?.userId) || 0
+    if (userId) void go(ROUTES.profileHome.url + '?u=' + userId)
+  },
+
+  onSharedInviteVoiceError(e: WechatMiniprogram.CustomEvent<{ message?: string }>): void {
+    const msg = String(e.detail?.message || '')
+    if (msg) wx.showToast({ title: msg, icon: 'none' })
+  },
+
+  /** 听音限制（与排行榜同一句文案）：未参与者点录音时才走到这里 */
+  onSharedInviteListenDenied(): void {
+    wx.showModal({
+      title: '无法收听录音',
+      content: '仅限参与者可收听上榜者语音',
+      showCancel: false,
+      confirmText: '我知道了',
+    })
+  },
+
+  /** 邀请卡点赞：同排行榜那条参与记录的 like 开关（乐观更新，服务端 likeCount 为准） */
+  async onSharedInviteLike(e: WechatMiniprogram.CustomEvent<{ participationId?: string }>): Promise<void> {
+    const participationId = String(e.detail?.participationId || '')
+    const inv = this.data.sharedInvite
+    if (!inv.card || !participationId || inv.card.participationId !== participationId) return
+    if (this.data.scratch.sharedInviteLikeBusy) return
+    this.data.scratch.sharedInviteLikeBusy = true
+    try {
+      const auth = await ensureAuthed()
+      if (auth !== 'joined') {
+        if (auth === 'unknown') wx.showToast({ title: AUTH_RETRY_HINT, icon: 'none' })
+        return
+      }
+      const before = this.data.sharedInvite.card
+      if (!before || before.participationId !== participationId) return
+      const beforeLiked = before.liked
+      const beforeCount = before.likeCount
+      const nextLiked = !beforeLiked
+      this.setData({
+        'sharedInvite.card.liked': nextLiked,
+        'sharedInvite.card.likeCount': Math.max(0, beforeCount + (nextLiked ? 1 : -1)),
+      })
+      try {
+        const res = await setParticipationLike(participationId, nextLiked)
+        if (this.data.sharedInvite.card?.participationId !== participationId) return
+        this.setData({ 'sharedInvite.card.liked': res.liked, 'sharedInvite.card.likeCount': res.likeCount })
+      } catch (err) {
+        if (this.data.sharedInvite.card?.participationId === participationId) {
+          this.setData({ 'sharedInvite.card.liked': beforeLiked, 'sharedInvite.card.likeCount': beforeCount })
+        }
+        wx.showToast({ title: (err as Error).message || '点赞失败，请重试', icon: 'none' })
+      }
+    } finally {
+      this.data.scratch.sharedInviteLikeBusy = false
+    }
+  },
+
+  /** 邀请卡点词块 → 同一个词级评分面板（完整逐词明细在 openSharedInvite 时按 rec 算好） */
+  onSharedInviteWordTap(e: WechatMiniprogram.CustomEvent<{ index?: number; participationId?: string }>): void {
+    const index = Number(e.detail?.index)
+    const participationId = String(e.detail?.participationId || '')
+    const card = this.data.sharedInvite.card
+    if (!card || !Number.isFinite(index) || index < 0 || participationId !== card.participationId) return
+    const detail = this.data.scratch.sharedInviteWordDetails[index]
+    if (!detail) return
+    this.setData({
+      wordScore: {
+        visible: true,
+        detail,
+        submissionId: '',
+        participationId,
+        canListen: this.data.sharedInvite.canListen,
+      },
+    })
   },
 
   // ── 顶栏 ────────────────────────────────────────────────────

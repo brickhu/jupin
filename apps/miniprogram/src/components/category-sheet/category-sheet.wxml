@@ -1,8 +1,8 @@
 <!--
-  ⭐ 分类抽屉：bottom-sheet 外壳 + 固定 12 个分类内容，全部在这一个组件里。
+  ⭐ 分类抽屉：half-screen-dialog 外壳 + 固定 12 个分类内容，全部在这一个组件里。
 -->
-<bottom-sheet show="{{show}}" max-height="92vh" bind:close="onClose">
-<view class="sheet-category flex flex-col gap-[24rpx] px-md pt-xs" style="padding-bottom:{{safeBottom}}px">
+<half-screen-dialog show="{{show}}" mode="large" grabber="{{true}}" bind:close="onClose">
+<view class="sheet-category flex flex-col gap-[24rpx] px-md pt-[8px]">
   <!--
     -- 给改代码的人 --
     ⭐ 搜索入口是「长得像搜索框的按钮」，不是输入框：点它进搜索二级页。
@@ -34,4 +34,4 @@
     </view>
   </view>
 </view>
-</bottom-sheet>
+</half-screen-dialog>

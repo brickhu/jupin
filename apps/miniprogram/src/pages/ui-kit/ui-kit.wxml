@@ -173,7 +173,51 @@
     </view>
   </ui-dialog>
 
-  <!-- ═══ 10. action-sheet：参考 WeUI 的弹出式菜单（标题 / 菜单 / 取消） ═══ -->
+  <!-- ═══ 10. half-screen-dialog：titlebar 窗口 + grabber 的 fit-content / large 两种模式 ═══ -->
+  <view class="text-40rpx text-page-on font-medium mt-md mb-xs">half-screen-dialog</view>
+  <view class="text-24rpx text-page-on/50 mb-lg">grabber 两种模式：fit-content（内容撑高、max-height=75vh、不可上滑）与 large（默认全屏可用高；填 height 即两段式，初始 height，上滑一律展开到全屏）。无 grabber 的 titlebar 窗口默认 fit-content，可用 fixed + height 固定。grabber 生效时 title 失效，只认 titlebar 插槽；content 拉通全宽。</view>
+  <view class="card p-[24rpx] mb-lg">
+    <view class="flex flex-wrap gap-sm">
+      <ui-button size="sm" roundness="full" data-mode="fit-content" bind:press="onOpenHalfScreen">fit-content</ui-button>
+      <ui-button size="sm" roundness="full" data-mode="fixed" bind:press="onOpenHalfScreen">fixed</ui-button>
+      <ui-button size="sm" roundness="full" data-mode="grabber-fit" bind:press="onOpenHalfScreen">grabber 自适应</ui-button>
+      <ui-button size="sm" roundness="full" data-mode="grabber-large" bind:press="onOpenHalfScreen">grabber large</ui-button>
+      <ui-button size="sm" roundness="full" data-mode="grabber-step" bind:press="onOpenHalfScreen">grabber 两段</ui-button>
+      <ui-button size="sm" roundness="full" data-mode="titlebar" bind:press="onOpenHalfScreen">titlebar 插槽</ui-button>
+    </view>
+    <view class="text-22rpx text-page-on/50 mt-[24rpx]">grabber 下拉超过 56px 关闭；large + height 上滑时高度跟手增长、超过 56px 展开到全屏，再下拉先收回。fit-content 不允许上滑。</view>
+  </view>
+
+  <half-screen-dialog show="{{halfShow}}" title="{{halfTitle}}"
+                      mode="{{halfMode}}" height="{{halfHeight}}" grabber="{{halfGrabber}}"
+                      mask="{{true}}" mask-closable="{{true}}" closable="{{true}}" bind:close="onHalfScreenClose">
+    <view wx:if="{{halfCustomTitlebar}}" slot="titlebar" class="flex items-center justify-between min-h-[64px]">
+      <view class="text-[30rpx] leading-[1.4] font-medium">{{halfTitlebarText}}</view>
+      <view class="flex-none w-[24px] h-[24px] flex items-center justify-center bg-transparent rounded-full"
+            aria-role="button" aria-label="关闭" hover-class="opacity-60" bindtap="onHalfScreenClose">
+        <ui-icon name="local:close" class="text-[16px] leading-none text-page-on" />
+      </view>
+    </view>
+    <view slot="content" class="px-[24px]">
+      <view class="rounded-lg bg-surface p-[24rpx]">
+        <view class="text-[26rpx] text-page-on font-medium">{{halfNote}}</view>
+        <view class="text-[22rpx] text-page-on/55 mt-xs">窗口内的内容区独立滚动，底层页面不会被一起带动。</view>
+      </view>
+      <view wx:for="{{halfRows}}" wx:key="*this" class="rounded-lg bg-surface p-[24rpx] mt-sm text-[24rpx] text-page-on/65">
+        内容行 {{item}} · content row for the half-screen panel
+      </view>
+    </view>
+    <view wx:if="{{halfFooter}}" slot="footer" class="flex gap-sm">
+      <view class="flex-1 min-w-0">
+        <ui-button variant="outline" size="md" roundness="full" width="full" bind:press="onHalfScreenClose">次要操作</ui-button>
+      </view>
+      <view class="flex-1 min-w-0">
+        <ui-button size="md" roundness="full" width="full" bind:press="onHalfScreenClose">主要操作</ui-button>
+      </view>
+    </view>
+  </half-screen-dialog>
+
+  <!-- ═══ 11. action-sheet：参考 WeUI 的弹出式菜单（标题 / 菜单 / 取消） ═══ -->
   <view class="text-40rpx text-page-on font-medium mt-md mb-xs">action-sheet</view>
   <view class="text-24rpx text-page-on/50 mb-lg">底部上滑菜单：可选居中标题、菜单副标题、负向项与取消组；禁用项不响应。组件自关闭后抛 close，页面同步 show=false。</view>
   <view class="card p-[24rpx] mb-lg">

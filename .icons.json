@@ -112,8 +112,8 @@
       "body": "<path fill=\"currentColor\" d=\"m12 21.35l-1.45-1.32C5.4 15.36 2 12.27 2 8.5C2 5.41 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.08C13.09 3.81 14.76 3 16.5 3C19.58 3 22 5.41 22 8.5c0 3.77-3.4 6.86-8.55 11.53z\"/>"
     }
   },
-  "lastModified": 1797611819,
-  "updatedAt": "2026-12-18T16:36:59.451Z",
+  "lastModified": 1797692577,
+  "updatedAt": "2026-12-19T15:02:57.465Z",
   "metadata": {
     "play": {
       "rule": "播放按钮",
@@ -628,14 +628,14 @@
       "pushed": 1
     },
     "Dropdown": {
-      "rule": "用于下拉选择器右侧的下拉箭头（如性别 / 年龄选择），单色并跟随 currentColor；不要用于页面导航的前进箭头。",
+      "rule": "用于下拉选择器右侧的下拉箭头（如性别 / 年龄选择）；也用于 half-screen-dialog 全屏抓手行左侧的「收起」按钮（16×16px，单色跟随 currentColor）。不要用于页面导航的前进箭头。",
       "signature": "1.000::path|M0,5.89 L1.77,4.11 L10,12.34 L18.22,4.11 L20,5.89 L10,15.89 L0,5.89 Z|||||||||currentColor||||||",
       "scannedAt": "2026-12-17T16:19:06.355Z",
       "hash": "sha256:307c5c8dc5b658b6a600e76334fea259f14437387c2aa9dde3440d99ef88ccf5",
       "source": "pasted-svg",
       "license": "unknown",
       "createdAt": "2026-12-17T16:19:06.026Z",
-      "updatedAt": "2026-12-17T16:20:05.066Z",
+      "updatedAt": "2026-12-19T15:02:57.465Z",
       "version": 1,
       "pushed": 1
     },

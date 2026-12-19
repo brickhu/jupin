@@ -1,94 +1,74 @@
 /**
- * ⭐⭐ **扫码回流弹层：TA 的战绩**（prd §7.11a）。
+ * ⭐⭐ **听读挑战邀请 · 扫码回流半屏**（prd §7.11a；2026-12-20 改版，设计稿 1339:2588 / 1557:6173）。
  *
- * 首页照常加载推荐播放列表后，把分享的那一条战绩盖在中间：
- * 头像 / 昵称 / 分数 / 原文（统一主题色）/ 译文 / 四维条 + 「取消 / 加入挑战」。
+ * 首页照常加载默认推荐流后，把别人分享的那条战绩以半屏盖上来：
+ *   · 外层 = `half-screen-dialog`（固定高度 ≈ 满屏减出 180rpx；标题栏「听读挑战邀请」+ 关闭）；
+ *   · 主体 = 和排行榜完全同一张 `leaderboard-card`（页面用 leaderboardCardOf 造好 card 视图）；
+ *   · 底部两态：已参与「你的最佳得分X，位列第N」+「再次挑战这一句」；
+ *     未参与「你还没有参与过」+「参与挑战这一句」。
  *
- * ⚠️ 它**不取数**：数据由首页从公开参与详情 + 个人资料 + 句子详情拼好喂进来。
- * ⚠️ 外框 / 遮罩 / 出入场交给 `ui-dialog`；本组件只加"浮层盖着 ⇒ 暂停原声"的登记
- *    （`lib/overlay-pause`，与 bottom-sheet 同一条规矩）。
+ * ⚠️ 它**不取数**：数据由首页从参与详情 + 个人资料 + 句子详情拼好喂进来。
+ * ⚠️ 外框 / 遮罩 / 出入场 / 暂停原声 全部交给 `half-screen-dialog`；
+ *    本组件只做转发（卡片事件上抛给页面，由页面跳页 / 点赞 / 打开词级面板 / 弹听音限制）。
  */
-import * as overlayPause from '../../lib/overlay-pause'
-import { scoreClassOf } from '../../lib/score-colors'
+import type { LeaderboardCardView } from '../../lib/leaderboard-view'
 
 Component({
+  options: { styleIsolation: 'apply-shared' },
+
   properties: {
     show: { type: Boolean, value: false },
-    nickname: { type: String, value: '' },
-    avatarSrc: { type: String, value: '' },
-    scoreText: { type: String, value: '—' },
-    /** 逐词：{ text, level: '' | 'good' | 'warn' } */
-    tokens: { type: Array, value: [] },
-    translation: { type: String, value: '' },
-    /** 四维：{ label, pct }[] */
-    dims: { type: Array, value: [] },
     /**
-     * ⭐ 分享链接带 audio=true 且有录音：显示声波按钮，首页在浮层出现时自动播放。
-     * 没有授权时不显示声波按钮 —— 不是"按钮在但点了没声"。
+     * 与排行榜同形的战绩卡视图（`leaderboard-view.ts` 的 LeaderboardCardView）。
+     * ⚠️ 字段一个都不能少：直接原样喂给排行榜的 leaderboard-card 组件。
      */
-    hasVoice: { type: Boolean, value: false },
-  },
-
-  data: {
-    /** 头像占位字（昵称第一个字） */
-    initial: '句',
-    /** 是否已经登记过"浮层盖着" */
-    overlayCounted: false,
-    /** 用户已经点过取消 / 加入（收回动画期间按钮还在，别让第二下再触发一次） */
-    answered: false,
-    /** 总分四档色（text-score-bad/low/normal/high） */
-    scoreCls: '',
-  },
-
-  observers: {
-    scoreText(v: string) {
-      this.setData({ scoreCls: scoreClassOf(v) })
-    },
-    nickname(v: string) {
-      this.setData({ initial: String(v ?? '').trim().slice(0, 1) || '句' })
-    },
-    show(v: boolean) {
-      if (v && this.data.answered) this.setData({ answered: false })
-      /**
-       * ⚠️ 与 bottom-sheet 同一条：浮层盖上来 ⇒ 原声暂停；关掉**不自动恢复**
-       *    （恢复由首页的「取消」显式 `player.play(0)` 负责）。
-       */
-      if (v && !this.data.overlayCounted) {
-        this.setData({ overlayCounted: true })
-        overlayPause.overlayShown()
-      } else if (!v && this.data.overlayCounted) {
-        this.setData({ overlayCounted: false })
-        overlayPause.overlayHidden()
-      }
-    },
-  },
-
-  lifetimes: {
-    attached() {
-      this.setData({ scoreCls: scoreClassOf(this.data.scoreText) })
-    },
-    detached() {
-      if (this.data.overlayCounted) {
-        this.data.overlayCounted = false
-        overlayPause.overlayHidden()
-      }
-    },
+    card: { type: Object, value: null as unknown as LeaderboardCardView },
+    /** 当前看的人是否参与过这一句（决定底部状态文案与听音资格） */
+    participated: { type: Boolean, value: false },
+    /** 底部状态文案：参与过「你的最佳得分X，位列第N」/ 未参与「你还没有参与过」 */
+    myText: { type: String, value: '' },
+    /** 底部主按钮文案：再次挑战这一句 / 参与挑战这一句 */
+    ctaText: { type: String, value: '' },
+    /** 能不能点听上榜者录音：本句参与者，或分享链接明确带了语音授权 */
+    canListen: { type: Boolean, value: false },
   },
 
   methods: {
-    onCancel() {
-      if (this.data.answered) return
-      this.setData({ answered: true })
-      this.triggerEvent('cancel')
+    /**
+     * 自定义 titlebar 的关闭按钮：直接抛 close，由页面把 show 置 false；
+     * half-screen-dialog 的 show observer 会走收回动画（与父级直接隐藏同一条路）。
+     */
+    onTitleClose() {
+      this.triggerEvent('close', { source: 'button' })
     },
+
+    onDialogClose(e: WechatMiniprogram.CustomEvent<{ source?: string }>) {
+      this.triggerEvent('close', e.detail || {})
+    },
+
     onJoin() {
-      if (this.data.answered) return
-      this.setData({ answered: true })
       this.triggerEvent('join')
     },
-    /** 听分享人这一遍（首页负责播放） */
-    onPlayVoice() {
-      this.triggerEvent('playvoice')
+
+    onStatusTap() {
+      this.triggerEvent('statustap')
+    },
+
+    /** ↓ 以下都是排行榜战绩卡的原事件，原样转发给页面 */
+    onCardLike(e: WechatMiniprogram.CustomEvent<{ participationId?: string }>) {
+      this.triggerEvent('like', e.detail || {})
+    },
+    onCardUser(e: WechatMiniprogram.CustomEvent<{ userId?: number }>) {
+      this.triggerEvent('user', e.detail || {})
+    },
+    onCardWordTap(e: WechatMiniprogram.CustomEvent<{ index?: number; participationId?: string }>) {
+      this.triggerEvent('wordtap', e.detail || {})
+    },
+    onCardVoiceError(e: WechatMiniprogram.CustomEvent<{ message?: string }>) {
+      this.triggerEvent('voiceerror', e.detail || {})
+    },
+    onCardListenDenied() {
+      this.triggerEvent('listendenied')
     },
   },
 })

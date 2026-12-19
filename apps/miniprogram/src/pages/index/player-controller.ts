@@ -301,7 +301,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   let loading = false
   /**
    * ⭐ **首屏加载完要不要自动播**（带 participation 的分享链接 ⇒ 页面传 false）。
-   * 只影响**第一屏**；用户随后滑动 / 点「取消」都按显式请求走。
+   * 只影响**第一屏**：这一屏显示但不出声；用户随后滑动 / 点空白都按显式请求走。
    */
   let firstAutoplay = true
   /**
@@ -770,8 +770,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     const info = buildInfo(card, loaded.detail, loaded.audioSrc, loaded.coverSrc)
     /**
      * ⭐ **首屏可以不自动出声**（带 participation 的分享链接，prd §7.11a）。
-     * 组件只在 `reveal && autoPlay !== false` 时起播；用户点「取消」后
-     * 页面会显式 `player.play(0)`，那是另一条路。
+     * 组件只在 `reveal && autoPlay !== false` 时起播；这种屏不等音频就揭开，
+     * 所以关闭邀请半屏后首页仍然显示默认推荐流（只是不播放）。
      */
     if (opts.autoplay === false) info.autoPlay = false
     /**

@@ -8,8 +8,8 @@
  *    免得"点了个假按钮没反应"被当成 bug。
  *
  * 现有：**颜色 token**（uno.config 的全量色板）· `ui-button`（四维度矩阵）·
- * `ui-dialog`（两条位置 × 三个槽位的五种形态）· `action-sheet`（标题 / 菜单 / 取消三组演示）·
- * `flashies-three`（全屏 Three 闪屏试用）。
+ * `ui-dialog`（两条位置 × 三个槽位的五种形态）· `half-screen-dialog`（窗口模式与可选抓手）·
+ * `action-sheet`（标题 / 菜单 / 取消三组演示）· `flashies-three`（全屏 Three 闪屏试用）。
  */
 
 import { themeFromHash } from '@jushuo/shared'
@@ -135,6 +135,97 @@ function dialogCase(key: string): DialogCase {
   }
 }
 
+/**
+ * ui-kit 半屏验收组合：titlebar 窗口（fit-content / fixed）与 grabber 的 fit-content / large（+height 两段式）。
+ * 详细取值规则见 half-screen-dialog-model.ts 与组件 TS 注释。
+ */
+interface HalfScreenCase {
+  title: string
+  mode: 'fixed' | 'large' | 'fit-content'
+  height: string
+  grabber: boolean
+  footer: boolean
+  customTitlebar: boolean
+  titlebarText?: string
+  note: string
+  rows: number[]
+}
+
+function halfScreenCase(key: string): HalfScreenCase {
+  switch (key) {
+    case 'fixed':
+      return {
+        title: '固定高度',
+        mode: 'fixed',
+        height: '48vh',
+        grabber: false,
+        footer: true,
+        customTitlebar: false,
+        note: 'titlebar 半屏：fixed + height=48vh 固定高度，右侧关闭。',
+        rows: [1, 2, 3, 4, 5, 6, 7, 8],
+      }
+    case 'grabber-fit':
+      return {
+        title: '抓手 · 自适应高度',
+        mode: 'fit-content',
+        height: '',
+        grabber: true,
+        footer: false,
+        customTitlebar: true,
+        titlebarText: '抓手 · fit-content',
+        note: 'grabber + fit-content：内容多高撑多高，max-height=75vh；不允许上滑。',
+        rows: [1, 2, 3, 4, 5, 6, 7, 8],
+      }
+    case 'grabber-large':
+      return {
+        title: '抓手 · large',
+        mode: 'large',
+        height: '',
+        grabber: true,
+        footer: true,
+        customTitlebar: true,
+        titlebarText: '抓手 · large',
+        note: 'grabber + large：默认全屏可用高度（屏幕高 - 状态条）；单击抓手直接关闭。',
+        rows: [1, 2, 3, 4, 5, 6, 7, 8],
+      }
+    case 'grabber-step':
+      return {
+        title: '抓手 · 两段展开',
+        mode: 'large',
+        height: '44vh',
+        grabber: true,
+        footer: true,
+        customTitlebar: true,
+        titlebarText: '抓手 · large + height',
+        note: 'grabber + large + height=44vh：两段式，上滑到全屏；单击抓手先收回半屏，再点关闭。',
+        rows: [1, 2, 3, 4, 5, 6, 7, 8],
+      }
+    case 'titlebar':
+      return {
+        title: '这段 title 不应出现',
+        mode: 'fit-content',
+        height: '',
+        grabber: false,
+        footer: false,
+        customTitlebar: true,
+        titlebarText: '自定义 titlebar',
+        note: '传了 titlebar 插槽：自定义标题条覆盖默认条，title 字段失效。',
+        rows: [1, 2, 3],
+      }
+    default:
+      return {
+        title: '内容自适应',
+        mode: 'fit-content',
+        height: '',
+        grabber: false,
+        footer: false,
+        customTitlebar: false,
+        note: 'titlebar 窗口 fit-content（默认）：内容多高撑多高，最多 75vh。',
+        rows: [1, 2, 3],
+      }
+  }
+}
+
 /** ui-kit 的 ActionSheet 三组演示：标准（标题 + 副标题 + 负向 + 取消）、无标题、仅菜单。 */
 interface ActionSheetCase {
   title: string
@@ -209,6 +300,17 @@ Page({
     dlgClosable: true,
     /** 这一次演示"在演什么" —— 画在 main 槽里，免得看的人分不清点的是哪一种 */
     dlgNote: '',
+    /** half-screen-dialog 演示：titlebar 窗口 + grabber 的 fit-content / large（+height 两段式）。 */
+    halfShow: false,
+    halfTitle: '',
+    halfNote: '',
+    halfMode: 'fit-content',
+    halfHeight: '',
+    halfGrabber: false,
+    halfFooter: false,
+    halfCustomTitlebar: false,
+    halfTitlebarText: '',
+    halfRows: [1, 2, 3, 4, 5],
     /** action-sheet 演示：页面持有受控开关，菜单与取消组由 case 决定。 */
     actionShow: false,
     actionTitle: '',
@@ -325,6 +427,30 @@ Page({
     this.setData({ dlgShow: false })
   },
 
+  /** 半屏弹窗演示入口；只切窗口模式与 fixed 的抓手能力。 */
+  onOpenHalfScreen(e: WechatMiniprogram.BaseEvent) {
+    const key = String((e.currentTarget.dataset as { mode?: unknown }).mode ?? '')
+    const picked = halfScreenCase(key)
+    this.setData({
+      halfShow: true,
+      halfTitle: picked.title,
+      halfNote: picked.note,
+      halfMode: picked.mode,
+      halfHeight: picked.height,
+      halfGrabber: picked.grabber,
+      halfFooter: picked.footer,
+      halfCustomTitlebar: picked.customTitlebar,
+      halfTitlebarText: picked.titlebarText ?? '',
+      halfRows: picked.rows,
+    })
+  },
+
+  onHalfScreenClose(e: WechatMiniprogram.CustomEvent) {
+    const detail = (e.detail || {}) as { source?: string }
+    console.log('[ui-kit] half-screen close', detail.source || '')
+    /** 组件自己已 setData({show:false})；这里同步页面开关，下一次 setData true 才能重新打开。 */
+    this.setData({ halfShow: false })
+  },
 
   /** action-sheet 演示入口：三颗按钮共用，只换标题 / 菜单 / 是否显示取消。 */
   onOpenActionSheet(e: WechatMiniprogram.BaseEvent) {

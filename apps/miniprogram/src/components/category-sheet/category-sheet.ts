@@ -12,7 +12,6 @@ Component({
   properties: {
     show: { type: Boolean, value: false },
     category: { type: String, value: '' },
-    safeBottom: { type: Number, value: 0 },
   },
   data: { cats: CATS, otherMenus: OTHER_MENUS },
   methods: {

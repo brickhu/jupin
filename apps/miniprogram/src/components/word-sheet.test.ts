@@ -12,34 +12,34 @@ const JSON_SRC = JSON.parse(read('word-sheet.json')) as {
 
 /**
  * 词典查看组件的守门：
- *   · 外壳必须是 bottom-sheet（用户要求与下拉关闭同一套交互）；
- *   · 长内容必须 drag-from-grab（否则 scroll-view 滚不动）；
- *   · 底部按钮两态 + 底部渐变遮罩；
+ *   · 外壳必须是 half-screen-dialog（词头 titlebar 槽 / 正文 content 槽 / 操作 footer 槽）；
+ *   · 正文滚动与边界交手势走 half-screen 自带 scroll-view；
+ *   · 底部按钮两态；
  *   · 加入 / 移除都走服务端接口。
  */
 describe('词典查看组件', () => {
-  it('用 bottom-sheet 外壳，且只从抓手下拉（内容可滚）', () => {
-    expect(JSON_SRC.usingComponents['bottom-sheet']).toBe('/components/bottom-sheet/bottom-sheet')
-    expect(WXML).toContain('<bottom-sheet id="dict-sheet" drag-key="dict" show="{{show}}"')
-    expect(WXML).toContain('drag-from-grab="{{true}}"')
-    expect(WXML).toContain('bind:close="onClose"')
+  it('用 half-screen-dialog 外壳（large + grabber 直接全屏），词头 / 正文 / 操作进对应槽位', () => {
+    expect(JSON_SRC.usingComponents['half-screen-dialog']).toBe('/components/half-screen-dialog/half-screen-dialog')
+    expect(JSON_SRC.usingComponents['bottom-sheet']).toBeUndefined()
+    expect(WXML).toContain('<half-screen-dialog show="{{show}}" mode="large" grabber="{{true}}" bind:close="onClose">')
+    for (const slot of ['titlebar', 'content', 'footer']) expect(WXML).toContain(`slot="${slot}"`)
+    expect(WXML).not.toContain('<scroll-view')
+    expect(WXML).not.toContain('drag-key=')
   })
 
-  it('顶部词头固定（sticky）并自带 padding；滚动区 px-md + 固定高度', () => {
-    expect(WXML).toContain('sticky top-0')
-    expect(WXML).toContain('px-md pb-sm')
-    expect(WXML).toContain('height:calc(88vh - 20px)')
-    expect(WXML).toContain('bottom-0 box-border">')
-    expect(WXML).toContain('px-md pt-[8rpx]')
+  it('词头放 titlebar 槽（滚动区外），正文 content 自己保 px-md', () => {
+    expect(WXML).toContain('<view slot="titlebar" class="flex items-center pb-sm">')
+    expect(WXML).toContain('<view slot="content" class="px-md pt-[8rpx]">')
+    expect(WXML).not.toContain('sticky top-0')
+    expect(WXML).not.toContain('height:calc(88vh - 20px)')
   })
 
-  it('底部按钮两态：加入 / 从生词本移除，并带 bg-page 渐变遮罩', () => {
+  it('底部按钮两态：加入 / 从生词本移除，放 half-screen footer 槽', () => {
     expect(WXML).toContain('加入生词本')
     expect(WXML).toContain('从生词本移除')
-    expect(WXML).toContain('linear-gradient(to bottom, transparent, var(--colors-page) 40%)')
-    expect(WXML).toContain('h-[260rpx]')
-    expect(WXML).toContain('px-[40rpx] pt-[80rpx]')
-    expect(WXML).toContain('padding-bottom:calc(40rpx + env(safe-area-inset-bottom))')
+    expect(WXML).toContain('<view slot="footer">')
+    expect(WXML).not.toContain('linear-gradient(to bottom, transparent, var(--colors-page) 40%)')
+    expect(WXML).not.toContain('h-[260rpx]')
     expect(TS).toContain('addVocabWord')
     expect(TS).toContain('removeVocabWord')
   })
@@ -66,10 +66,10 @@ describe('词典查看组件', () => {
     expect(TS).toContain('loading: false')
   })
 
-  it('加载期间底部按钮可见但置灰 disabled（不盖住按钮）', () => {
+  it('加载期间底部按钮还在 footer 槽里，文案置灰 disabled', () => {
     expect(WXML).toContain("loading ? '加载中…'")
     expect(WXML).toContain('loading || !addable')
-    expect(WXML).toContain('style="bottom:calc(208rpx + env(safe-area-inset-bottom))"')
+    expect(WXML).not.toContain('bottom:calc(208rpx')
     expect(TS).toContain('this.data.loading')
   })
 
@@ -87,17 +87,13 @@ describe('词典查看组件', () => {
     expect(WXML).toContain('text-xs')
   })
 
-  it('滚动区在 scrollTop<=0 时把下拉手势交给 bottom-sheet 整面板拖动', () => {
-    expect(WXML).toContain('show-scrollbar="{{false}}"')
-    expect(WXML).toContain('bindscroll="onSheetScroll"')
-    expect(WXML).toContain('bindtouchmove="onSheetTouchMove"')
-    expect(WXML).toContain('id="dict-sheet"')
-    expect(TS).toContain('beginDrag')
-    expect(TS).toContain('dragMove')
-    expect(TS).toContain('dragEnd')
-    expect(TS).toContain('sheetScrollTop')
-    expect(TS).toContain("sheetDragOf('dict')")
-    expect(WXML).toContain('drag-key="dict"')
+  it('删掉手写 sheet-drag 桥：滚动与边界交手势都由 half-screen content scroll-view 统一处理', () => {
+    expect(TS).not.toContain('sheetDragOf')
+    expect(TS).not.toContain('onSheetScroll')
+    expect(TS).not.toContain('sheetScrollTop')
+    expect(WXML).not.toContain('onSheetTouchMove')
+    expect(WXML).not.toContain('id="dict-sheet"')
+    expect(WXML).not.toContain('drag-key="dict"')
   })
 
   it('词性 / 例句高亮 / AI 释义都用 lib/dict-view 的纯函数', () => {
