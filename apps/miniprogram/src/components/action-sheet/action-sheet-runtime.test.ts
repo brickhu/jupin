@@ -117,6 +117,24 @@ describe('action-sheet 的显示 / 收起动画', () => {
     vi.advanceTimersByTime(400)
     expect(inst.data.mounted).toBe(true)
   })
+
+  it('标题可选：未配 / 纯空白时 titleText 为空（整块不渲染）；配置后 trim 展示', () => {
+    const blank = mount({ show: false, title: '   ' })
+    blank.attached()
+    expect(blank.data.titleText).toBe('')
+
+    const titled = mount({ show: true, title: '  分享这一句  ' })
+    titled.attached()
+    expect(titled.data.titleText).toBe('分享这一句')
+    expect(titled.data.mounted).toBe(true)
+
+    titled.syncTitle('  新标题  ')
+    expect(titled.data.titleText).toBe('新标题')
+    titled.syncTitle(' \t ')
+    expect(titled.data.titleText).toBe('')
+    titled.syncTitle(undefined)
+    expect(titled.data.titleText).toBe('')
+  })
 })
 
 describe('action-sheet 的关闭路径', () => {

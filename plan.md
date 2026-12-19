@@ -241,6 +241,11 @@
 
 ### B. 工程
 
+- [ ] **B343** **action-sheet 高度按内容自适应 + 空标题整块不渲染**（用户 2026-12-19：「1. 高度要自适应啊！！！ 2. 标题是可选项，不配标题，标题条就没必要显示」）
+  · 面板显式 `h-auto`（由标题 / 菜单 / 取消撑高，不设固定高度）；菜单组与取消组之间的间隔从 `h-sm`（尺寸刻度 220rpx）改为 `h-[16rpx]`，避免被命名高度拉成一大块空白。⚠️ `h-*` 是尺寸刻度，不跟 spacing 的 `sm` 走。
+  · 标题统一归一化为 `titleText`（trim 后为空就不渲染标题块）；`title` 属性变化和挂载都同步，未配 / 纯空白标题不占高度、不留分隔线。
+  · 更新测试与 PRD；typecheck / build / 全量 test / check:docs 通过；commit 带 `plan B343`。
+
 - [ ] **B269** **句库生成管线收口：一个入口、一套真相、失败可续跑**（2026-12-17 用户定；先由 B268 止血）
   · 入口：把 admin/server.ts 的 runIngest 抽成 tools/pipeline 的 generateDraft()（LLM → 词表 → 两音色 TTS → 上传 → timing → 草稿）；admin 只调它并显示进度；删掉或明确废弃 pipeline/steps 里不再是真实流程的 stubs。
   · 真相：正文在 articles 表，content/audio 是本机音频产物；admin README 与代码注释里的 content/articles JSON / 旧 fish 流程统一改掉；对齐器从 fishaudio.ts 独立成纯模块，fish 合成只留在明确标记的旧工具里。

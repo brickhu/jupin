@@ -52,10 +52,12 @@ describe('action-sheet 组件契约', () => {
     expect(props).toContain('this.toggle(value === true)')
     expect(props).toContain('this.syncOverlay(value === true)')
     expect(props).toContain('this.syncMenus(value)')
+    expect(props).toContain('this.syncTitle(value)')
   })
 
   it('挂载时归一化菜单；show 初值 true 也直接打开并登记浮层', () => {
     const attached = TS.slice(TS.indexOf('attached() {'), TS.indexOf('detached() {', TS.indexOf('attached() {')))
+    expect(attached).toContain('this.syncTitle(this.data.title)')
     expect(attached).toContain('this.syncMenus(this.data.menus)')
     expect(attached).toContain('if (this.data.show === true)')
     expect(attached).toContain('this.toggle(true)')
@@ -149,12 +151,24 @@ describe('action-sheet 模板与视觉', () => {
     expect(existsSync(DIR + 'action-sheet.wxss')).toBe(false)
   })
 
-  it('标题可选：24rpx 半透明居中、最高两行、56px 最小高度，空标题不渲染', () => {
-    expect(WXML).toContain('wx:if="{{title}}"')
+  it('面板高度随内容自适应：h-auto、不设固定高度；不能写 h-sm 当间距（它是 220rpx）', () => {
+    expect(WXML).toMatch(/absolute left-0 right-0 bottom-0 z-\[1\][^"]*h-auto/)
+    expect(WXML).not.toMatch(/class="[^"]*\b(?:h-screen|min-h-screen)\b/)
+    expect(WXML).toContain('h-auto')
+    expect(WXML).toContain('h-sm 实际是 220rpx')
+  })
+
+  it('标题可选：未配 / 纯空白整块不渲染；有标题时 24rpx 居中、最高两行', () => {
+    expect(WXML).toContain('wx:if="{{titleText}}"')
+    expect(WXML).toContain('{{titleText}}')
+    expect(WXML).not.toContain('{{title}}')
     expect(WXML).toContain('min-h-[112rpx]')
     expect(WXML).toContain('text-xs leading-[1.4] text-page-on/50')
     expect(WXML).toContain('-webkit-line-clamp:2')
     expect(WXML).toContain('border-b-2 border-b-solid border-page-on/10')
+    expect(TS).toContain("const next = typeof raw === 'string' ? raw.trim() : ''")
+    expect(TS).toContain('if (this.data.titleText !== next) this.setData({ titleText: next })')
+    expect(TS).toContain('this.syncTitle(this.data.title)')
   })
 
   it('菜单数据驱动：34rpx 居中、首行无上边线、desc 副标题、warn 用 error 色、disabled 不响应', () => {
@@ -185,8 +199,9 @@ describe('action-sheet 模板与视觉', () => {
   })
 
   it('取消与菜单之间有 16rpx 的 bg-surface 分隔带；取消组可隐藏 / 改字', () => {
-    expect(WXML).toContain('wx:if="{{showCancel && cancelText && (title || rows.length)}}"')
-    expect(WXML).toContain('class="flex-none h-sm bg-surface"')
+    expect(WXML).toContain('wx:if="{{showCancel && cancelText && (titleText || rows.length)}}"')
+    expect(WXML).toContain('class="flex-none h-[16rpx] bg-surface"')
+    expect(WXML).not.toMatch(/class="[^"]*\bh-sm\b/)
     expect(WXML).toContain('wx:if="{{showCancel && cancelText}}"')
     expect(WXML).toContain('bindtap="onCancelTap" hover-class="bg-page-on/5"')
     expect(WXML).toContain('{{cancelText}}')

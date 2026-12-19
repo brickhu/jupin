@@ -5,7 +5,7 @@ import { normalizeMenus, type ActionSheetRow } from './action-sheet-model'
  * ⭐ **ActionSheet 弹出式菜单**（参考 WeUI）：从底部上滑的菜单，遮罩 + 标题 + 菜单 + 取消。
  *
  * 对外契约：
- * - `show` 受控开关；`title` 空则不画标题；`menus` 为 `{ key?, label, desc?, warn?, disabled?, openType? }`；
+ * - `show` 受控开关；`title` 可选（trim 后为空则不画标题块）；`menus` 为 `{ key?, label, desc?, warn?, disabled?, openType? }`；
  *   `showCancel` 默认 true，`cancelText` 默认「取消」；`maskClosable` 默认 true。
  *   `openType: 'share'` 的可用项渲染为原生 `<button open-type="share">`（其余值忽略），
  *   让需要原生转发按钮的宿主也能复用同一套 ActionSheet 外观与事件。
@@ -14,7 +14,8 @@ import { normalizeMenus, type ActionSheetRow } from './action-sheet-model'
  *   遮罩 / 取消只抛 `close`（`{ source:'mask' | 'cancel' }`）。
  * - 父级把 `show` 从 true 改成 false（非组件自关闭）只播收起动画、不抛 `close`。
  * - 打开时向全局 `overlay-pause` 登记（暂停原声），关闭 / 卸载时配对扣回；关掉不自动恢复播放。
- * - 面板盖住时 catchtouchmove 挡底页滚动；遮罩与面板是兄弟，面板内点击用 catchtap 截住。
+ * - 面板高度随内容自适应（不设固定高度），底部贴底；面板盖住时 catchtouchmove 挡底页滚动；
+ *   遮罩与面板是兄弟，面板内点击用 catchtap 截住。
  *
  * ⚠️ 隐藏过程靠 mounted / entered 两态：先挂载、下一帧再翻 entered，才有 220ms 上滑动画；
  *    收起则先翻 entered，动画结束再摘 mounted。
@@ -48,8 +49,14 @@ Component({
         this.syncOverlay(value === true)
       },
     },
-    /** 可选标题（居中说明文字）；空串不画标题块。 */
-    title: { type: String, value: '' },
+    /** 可选标题（居中说明文字）；空串 / 只有空白 / 未传都不画标题块。 */
+    title: {
+      type: String,
+      value: '',
+      observer(value: string) {
+        this.syncTitle(value)
+      },
+    },
     /** 菜单项数组；文本只取 label，异常项在 normalizeMenus 里丢弃；openType 只认 'share'。 */
     menus: {
       type: Array,
@@ -70,11 +77,14 @@ Component({
     mounted: false,
     entered: false,
     overlayCounted: false,
+    /** 归一化后的标题：trim 后为空则 WXML 整块不渲染（不留 padding / 分隔线）。 */
+    titleText: '',
     rows: [] as ActionSheetRow[],
   },
 
   lifetimes: {
     attached() {
+      this.syncTitle(this.data.title)
       this.syncMenus(this.data.menus)
       if (this.data.show === true) {
         this.toggle(true)
@@ -93,6 +103,11 @@ Component({
   },
 
   methods: {
+    syncTitle(raw: unknown) {
+      const next = typeof raw === 'string' ? raw.trim() : ''
+      if (this.data.titleText !== next) this.setData({ titleText: next })
+    },
+
     syncMenus(raw: unknown) {
       this.setData({ rows: normalizeMenus(raw) })
     },
