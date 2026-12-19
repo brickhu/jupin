@@ -27,16 +27,6 @@
 
 ## 在做
 
-- [ ] **B345** **shared-invite 改版：half-screen-dialog 半屏 + 排行榜同款战绩卡 + 参与两态底部**（用户 2026-12-20）
-  · 设计稿：`1339:2588`（参与过）/ `1557:6173`（未参与）。
-  · 外层从居中 `ui-dialog` 换成 `half-screen-dialog`（fixed 高度 `calc(100vh - 180rpx)`，标题栏「听读挑战邀请」+ 关闭 X）。
-    主体直接复用 `leaderboard-card`（页面用 `leaderboardCardOf` 造同形卡视图）；底部两态：
-    已参与「你的最佳得分X，位列第N」+「再次挑战这一句」；未参与「你还没有参与过」+「参与挑战这一句」。
-  · 关闭（X / 遮罩）＝ 收起半屏、停声，**不自动播放**默认随机推荐列表；后台列表照常加载、不被面板锁句。
-    主按钮 / 状态行（未参与）＝ 收起半屏 → `controller.locate(articleId)`：刷新底部列表并锁到目标金句。
-  · `ParticipationRecord` 补 `reachedAt / likeCount`（同一张卡要的两列；openSharedInvite 拼 LeaderboardCardView +
-    `myStandingOf` + `refreshParticipation`）；卡片上的点赞 / 词块面板 / 听音限制也走同一套（参与者可听；audio=true 是分享授权）。
-  **做完的标志**：typecheck / test / build 通过；模拟器确认半屏、两种底部态与关闭 / 参与挑战；commit 带 `plan B345`。
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。
@@ -3090,6 +3080,17 @@
   · 新增 `best-share` 外壳组件（action-sheet）：不配标题（不显示标题条），菜单「分享最佳战绩」「分享最佳战绩及语音」+ 默认取消；选 plain / voice 抛 `pick`（`{ articleId, withVoice }`），close 透传；不直接调分享。
   · 最佳战绩页「分享最佳战绩」与首页浏览态战绩胶囊分享按钮都只打开 `<best-share>`；选定后由页面调 `shareBestRecordFromPage(page, articleId, withVoice)` 取页面 canvas，再走 `shareBestRecord(articleId, withVoice, node)`。`lib/share-best.ts` 删除 `wx.showActionSheet`，不再自己问选项。
   · 生成卡片 / `sharing` 防连点 / URL / 错误提示保持；更新 share-card-font 测试、新增 best-share 测试、PRD §7.11a；typecheck / build / test / docs 通过；commit 带 `plan B344`。
+
+- [x] **B345** **shared-invite 改版：half-screen-dialog 半屏 + 排行榜同款战绩卡 + 参与两态底部**（用户 2026-12-20）
+  · 设计稿：`1339:2588`（参与过）/ `1557:6173`（未参与）。
+  · 外层从居中 `ui-dialog` 换成 `half-screen-dialog`（fixed 高度 `calc(100vh - 180rpx)`，标题栏「听读挑战邀请」+ 关闭 X）。
+    主体直接复用 `leaderboard-card`（页面用 `leaderboardCardOf` 造同形卡视图）；底部两态：
+    已参与「你的最佳得分X，位列第N」+「再次挑战这一句」；未参与「你还没有参与过」+「参与挑战这一句」。
+  · 关闭（X / 遮罩）＝ 收起半屏、停声，**不自动播放**默认随机推荐列表；后台列表照常加载、不被面板锁句。
+    主按钮 / 状态行（未参与）＝ 收起半屏 → `controller.locate(articleId)`：刷新底部列表并锁到目标金句。
+  · `ParticipationRecord` 补 `reachedAt / likeCount`（同一张卡要的两列；openSharedInvite 拼 LeaderboardCardView +
+    `myStandingOf` + `refreshParticipation`）；卡片上的点赞 / 词块面板 / 听音限制也走同一套（参与者可听；audio=true 是分享授权）。
+  **做完的标志**：typecheck / test / build 通过；模拟器确认半屏、两种底部态与关闭 / 参与挑战；commit 带 `plan B345`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
