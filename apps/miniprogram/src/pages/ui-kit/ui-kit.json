@@ -4,6 +4,7 @@
     "nav-bar": "/components/nav-bar/nav-bar",
     "ui-button": "/components/ui-button/ui-button",
     "ui-dialog": "/components/ui-dialog/ui-dialog",
+    "action-sheet": "/components/action-sheet/action-sheet",
     "flashies-three": "/subpackages/flashies/components/flashies-three/index"
   },
   "componentPlaceholder": {

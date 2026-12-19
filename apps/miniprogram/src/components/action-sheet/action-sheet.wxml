@@ -1,0 +1,44 @@
+<!--
+  ⭐ ActionSheet（参考 WeUI 弹出式菜单）：遮罩 + 底部菜单面板，居中标题 / 菜单 / 取消分组。
+  ⚠️ 受控 show：组件自关闭时先 setData 置 show=false 再抛 close；用户关闭路径都抛 close（detail.source）。
+  ⚠️ 菜单由 menus 数据驱动：{ key, label, desc?, warn?, disabled? }；warn 走 error 色，disabled 不响应。
+  ⚠️ 取消组与菜单组之间留 16rpx 的 bg-surface 间隔；底部安全区统一落在面板 bg-page 上。
+  ⚠️ 仅 WXML + UnoCSS：不建 WXSS；json 已开 apply-shared，否则工具类不生效。
+-->
+<view wx:if="{{mounted}}" class="fixed top-0 right-0 bottom-0 left-0 z-[1000]" style="pointer-events:{{entered ? 'auto' : 'none'}}">
+  <!-- 遮罩与面板是兄弟：面板内滚动 / 点击不经过遮罩；遮罩拦底页滚动，面板自身也拦。 -->
+  <view class="absolute top-0 right-0 bottom-0 left-0 bg-[rgba(0,0,0,0.45)] transition-opacity duration-[220ms] ease-out {{entered ? 'opacity-100' : 'opacity-0'}}"
+        catchtap="onMaskTap" catchtouchmove="noop"></view>
+
+  <view class="absolute left-0 right-0 bottom-0 z-[1] box-border flex flex-col overflow-hidden rounded-t-lg bg-page text-page-on shadow-lg transition-transform duration-[220ms] ease-out {{entered ? 'translate-y-0' : 'translate-y-full'}}"
+        style="padding-bottom:constant(safe-area-inset-bottom);padding-bottom:env(safe-area-inset-bottom);"
+        aria-role="dialog" aria-modal="true"
+        catchtap="noop" catchtouchmove="noop">
+    <!-- 可选标题：说明文字，24rpx 半透明居中，最多两行；下边一条分隔线。 -->
+    <view wx:if="{{title}}" class="flex-none box-border flex min-h-[112rpx] flex-col items-center justify-center px-[48rpx] py-[16rpx] text-center border-b-2 border-b-solid border-page-on/10">
+      <text class="block w-full overflow-hidden text-xs leading-[1.4] text-page-on/50"
+            style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;">{{title}}</text>
+    </view>
+
+    <!-- 菜单组：34rpx 居中；首行不画上边线（标题已有下边线）。 -->
+    <view wx:if="{{rows.length}}" class="flex-none">
+      <view wx:for="{{rows}}" wx:key="key" wx:for-index="index"
+            class="box-border flex flex-col items-center justify-center px-[48rpx] py-[32rpx] text-center bg-page border-t-2 border-t-solid border-page-on/10 first__border-t-0 {{item.disabled ? 'opacity-40' : ''}}"
+            data-index="{{index}}" bindtap="onItemTap"
+            hover-class="{{item.disabled ? 'none' : 'bg-page-on/5'}}"
+            aria-role="button" aria-disabled="{{item.disabled}}" aria-label="{{item.label}}">
+        <text class="block text-[34rpx] leading-[1.4] {{item.warn ? 'text-error' : 'text-page-on'}}">{{item.label}}</text>
+        <text wx:if="{{item.desc}}" class="block mt-[4rpx] text-[24rpx] leading-[1.4] text-page-on/50">{{item.desc}}</text>
+      </view>
+    </view>
+
+    <!-- 菜单组与取消组之间的分隔带，对应 WeUI ActionSheet 的 8px 间隔。 -->
+    <view wx:if="{{showCancel && cancelText && (title || rows.length)}}" class="flex-none h-sm bg-surface"></view>
+
+    <!-- 取消组：独立一行，文字同菜单主文案；没有取消文字时不渲染。 -->
+    <view wx:if="{{showCancel && cancelText}}" class="flex-none box-border flex items-center justify-center px-[48rpx] py-[32rpx] bg-page"
+          bindtap="onCancelTap" hover-class="bg-page-on/5" aria-role="button" aria-label="{{cancelText}}">
+      <text class="block text-[34rpx] leading-[1.4] text-page-on">{{cancelText}}</text>
+    </view>
+  </view>
+</view>

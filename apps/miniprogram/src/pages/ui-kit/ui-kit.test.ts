@@ -46,4 +46,28 @@ describe('ui-kit 底部打开 flashies 的 scroll 归零（不放进组件通用
     expect(failed).toContain('this.flashiesViews = []')
     expect(failed).toContain('this.flashiesIndex = 0')
   })
+  it('action-sheet 的三种演示与事件桥都从 ui-kit 暴露', () => {
+    const wxml = read(DIR + 'ui-kit.wxml')
+    const json = JSON.parse(read(DIR + 'ui-kit.json')) as { usingComponents: Record<string, string> }
+    expect(json.usingComponents['action-sheet']).toBe('/components/action-sheet/action-sheet')
+    for (const key of ['standard', 'no-title', 'menu-only']) {
+      expect(wxml).toContain(`data-case="${key}"`)
+    }
+    expect(wxml).toContain('<action-sheet show="{{actionShow}}" title="{{actionTitle}}" menus="{{actionMenus}}"')
+    expect(wxml).toContain('show-cancel="{{actionShowCancel}}"')
+    expect(wxml).toContain('bind:select="onActionSheetSelect"')
+    expect(wxml).toContain('bind:close="onActionSheetClose"')
+    expect(TS).toContain("this.setData({ actionShow: false })")
+    const standardStart = TS.indexOf("case 'standard':")
+    const standard = TS.slice(standardStart, TS.indexOf('Page({', standardStart))
+    expect(standard).toContain('warn: true')
+    expect(standard).toContain('desc:')
+    expect(standard).toContain('showCancel: true')
+    const noTitle = TS.slice(TS.indexOf("case 'no-title':"), TS.indexOf("case 'menu-only':"))
+    expect(noTitle).toContain("title: ''")
+    expect(noTitle).toContain('showCancel: true')
+    const menuOnly = TS.slice(TS.indexOf("case 'menu-only':"), TS.indexOf("case 'standard':"))
+    expect(menuOnly).toContain('disabled: true')
+    expect(menuOnly).toContain('showCancel: false')
+  })
 })

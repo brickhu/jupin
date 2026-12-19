@@ -173,6 +173,21 @@
     </view>
   </ui-dialog>
 
+  <!-- ═══ 10. action-sheet：参考 WeUI 的弹出式菜单（标题 / 菜单 / 取消） ═══ -->
+  <view class="text-40rpx text-page-on font-medium mt-md mb-xs">action-sheet</view>
+  <view class="text-24rpx text-page-on/50 mb-lg">底部上滑菜单：可选居中标题、菜单副标题、负向项与取消组；禁用项不响应。组件自关闭后抛 close，页面同步 show=false。</view>
+  <view class="card p-[24rpx] mb-lg">
+    <view class="flex flex-wrap gap-sm">
+      <ui-button size="sm" roundness="full" data-case="standard" bind:press="onOpenActionSheet">标准（标题 + 副标题 + 负向）</ui-button>
+      <ui-button size="sm" roundness="full" data-case="no-title" bind:press="onOpenActionSheet">无标题</ui-button>
+      <ui-button size="sm" roundness="full" data-case="menu-only" bind:press="onOpenActionSheet">仅菜单（无取消 + 禁用）</ui-button>
+    </view>
+    <view class="text-22rpx text-page-on/50 mt-[24rpx]">菜单文字 34rpx；副标题 24rpx 半透明；负向菜单走错误色；菜单组与取消组之间是 16rpx 的底色分隔带。</view>
+  </view>
+
+  <action-sheet show="{{actionShow}}" title="{{actionTitle}}" menus="{{actionMenus}}"
+                show-cancel="{{actionShowCancel}}" bind:select="onActionSheetSelect" bind:close="onActionSheetClose" />
+
   <!-- 新全屏组件 flashies-three 试用：共享 Scene 真 3D 舞台 + HUD canvas，全部画在组件里 -->
   <view class="card p-[24rpx] mb-lg">
     <view class="text-32rpx text-page-on/75 mb-xs">flashies-three 全屏 Three.js 小样</view>

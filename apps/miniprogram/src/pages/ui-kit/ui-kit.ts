@@ -7,8 +7,9 @@
  * ⚠️ 页面上**除了打开演示浮层，没有任何按钮会真的做事** —— onPress 只 console.log 一下，
  *    免得"点了个假按钮没反应"被当成 bug。
  *
- * 现有四节：**颜色 token**（uno.config 的全量色板）· `ui-button`（四维度矩阵）·
- * `ui-dialog`（两条位置 × 三个槽位的五种形态）· `flashies-three`（全屏 Three 闪屏试用）。
+ * 现有：**颜色 token**（uno.config 的全量色板）· `ui-button`（四维度矩阵）·
+ * `ui-dialog`（两条位置 × 三个槽位的五种形态）· `action-sheet`（标题 / 菜单 / 取消三组演示）·
+ * `flashies-three`（全屏 Three 闪屏试用）。
  */
 
 import { themeFromHash } from '@jushuo/shared'
@@ -18,6 +19,7 @@ import { COLOR_TOKENS } from './color-tokens'
 import { cookieFlowStep, infiniteEnergyFlashStep } from '../../lib/flashies-steps'
 import { waitForFlashies, type FlashiesFlowHandle } from '../../lib/flashies-flow'
 import type { FlashiesViewInput } from '../../subpackages/flashies/components/flashies-three/view'
+import type { ActionSheetMenuItem } from '../../components/action-sheet/action-sheet-model'
 
 /** 演示用的三屏（与业务页同形：scenes cookie → trophy → flame；cursor 必填、actionKey 由页面分发下一屏 / hide） */
 function flashiesDemoViews(): FlashiesViewInput[] {
@@ -133,6 +135,47 @@ function dialogCase(key: string): DialogCase {
   }
 }
 
+/** ui-kit 的 ActionSheet 三组演示：标准（标题 + 副标题 + 负向 + 取消）、无标题、仅菜单。 */
+interface ActionSheetCase {
+  title: string
+  menus: ActionSheetMenuItem[]
+  showCancel: boolean
+}
+
+function actionSheetCase(key: string): ActionSheetCase {
+  switch (key) {
+    case 'no-title':
+      return {
+        title: '',
+        menus: [
+          { key: 'forward', label: '转发给好友' },
+          { key: 'favorite', label: '收藏这一句', desc: '在生词本里随时复习' },
+        ],
+        showCancel: true,
+      }
+    case 'menu-only':
+      return {
+        title: '',
+        menus: [
+          { key: 'forward', label: '转发给好友' },
+          { key: 'disabled', label: '暂不可用（禁用项）', disabled: true },
+        ],
+        showCancel: false,
+      }
+    case 'standard':
+    default:
+      return {
+        title: '请选择要执行的操作',
+        menus: [
+          { key: 'forward', label: '转发给好友' },
+          { key: 'favorite', label: '收藏这一句', desc: '在生词本里随时复习' },
+          { key: 'delete', label: '删除这句话', warn: true },
+        ],
+        showCancel: true,
+      }
+  }
+}
+
 Page({
   data: {
     variants: VARIANTS,
@@ -166,6 +209,11 @@ Page({
     dlgClosable: true,
     /** 这一次演示"在演什么" —— 画在 main 槽里，免得看的人分不清点的是哪一种 */
     dlgNote: '',
+    /** action-sheet 演示：页面持有受控开关，菜单与取消组由 case 决定。 */
+    actionShow: false,
+    actionTitle: '',
+    actionMenus: [] as ActionSheetMenuItem[],
+    actionShowCancel: true,
 
   },
 
@@ -275,6 +323,31 @@ Page({
   /** 弹窗里那两颗按钮 = 页面自己的动作，直接关 */
   onDialogClose() {
     this.setData({ dlgShow: false })
+  },
+
+
+  /** action-sheet 演示入口：三颗按钮共用，只换标题 / 菜单 / 是否显示取消。 */
+  onOpenActionSheet(e: WechatMiniprogram.BaseEvent) {
+    const key = String((e.currentTarget.dataset as { case?: unknown }).case ?? '')
+    const picked = actionSheetCase(key)
+    this.setData({
+      actionShow: true,
+      actionTitle: picked.title,
+      actionMenus: picked.menus,
+      actionShowCancel: picked.showCancel,
+    })
+  },
+
+  onActionSheetSelect(e: WechatMiniprogram.CustomEvent) {
+    const d = (e.detail || {}) as { key?: string; index?: number }
+    console.log('[ui-kit] action-sheet select', d.key || '', d.index)
+  },
+
+  onActionSheetClose(e: WechatMiniprogram.CustomEvent) {
+    const d = (e.detail || {}) as { source?: string }
+    console.log('[ui-kit] action-sheet close', d.source || '')
+    /** 组件自己已 setData({show:false})；这里同步页面开关，下一次 setData true 才能重新打开。 */
+    this.setData({ actionShow: false })
   },
 
 
