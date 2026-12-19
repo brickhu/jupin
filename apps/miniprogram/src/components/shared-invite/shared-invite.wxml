@@ -5,7 +5,7 @@
 -->
 <half-screen-dialog show="{{show}}" mode="fixed" height="calc(100vh - 180rpx)"
                     bind:close="onDialogClose">
-  <view slot="titlebar" class="flex items-center justify-between gap-sm min-h-[64px]">
+  <view slot="titlebar" class="flex items-center justify-between gap-sm min-h-[48px]">
     <view class="min-w-0 flex-1 text-lg leading-[1.4] font-medium text-page-on truncate">听读挑战邀请</view>
     <view class="flex-none w-[24px] h-[24px] flex items-center justify-center" aria-role="button" aria-label="关闭"
           hover-class="opacity-60" bindtap="onTitleClose">
@@ -15,11 +15,11 @@
 
   <view slot="content" class="px-[40rpx] pt-[16rpx]" style="margin-bottom:-24px;">
     <!--
-      卡片高度 = 减去半屏顶距 180rpx、titlebar 64、footer 110（含底部 8px）、边框 4、内容上 8、底部安全区后剩下的全部（内容底 24px 用负 margin 抵掉）；
+      卡片高度 = 减去半屏顶距 180rpx、titlebar 48、footer 110（含底部 8px）、边框 4、内容上 8、底部安全区后剩下的全部（内容底 24px 用负 margin 抵掉）；
       高屏沿用设计稿的 985rpx 以内，不撑出滚动条（env 之前先给无安全区机型的兜底）。
     -->
     <view wx:if="{{card}}" class="w-full"
-          style="height:calc(100vh - 180rpx - 222px);height:calc(100vh - 180rpx - 188px - env(safe-area-inset-bottom));max-height:985rpx;">
+          style="height:calc(100vh - 180rpx - 206px);height:calc(100vh - 180rpx - 172px - env(safe-area-inset-bottom));max-height:985rpx;">
       <leaderboard-card rank="{{card.rank}}" userId="{{card.userId}}" nickname="{{card.nickname}}"
                         avatar="{{card.avatar}}" scoreInt="{{card.scoreInt}}" scoreDec="{{card.scoreDec}}"
                         dims="{{card.dims}}" parts="{{card.parts}}" variants="{{card.variants}}"

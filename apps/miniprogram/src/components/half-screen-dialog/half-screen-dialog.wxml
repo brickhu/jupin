@@ -33,7 +33,7 @@
     <view class="flex-none px-[24px]">
       <!-- 插槽有内容时通过全局 :empty 规则隐藏下面的默认标题条（小程序不支持 slot fallback）。 -->
       <view class="hsd-titlebar-slot"><slot name="titlebar" /></view>
-      <view wx:if="{{title && !grabber}}" class="hsd-titlebar-default flex items-center justify-between gap-sm min-h-[64px]">
+      <view wx:if="{{title && !grabber}}" class="hsd-titlebar-default flex items-center justify-between gap-sm min-h-[48px]">
         <view class="min-w-0 flex-1 text-[30rpx] leading-[1.4] font-medium truncate">{{title}}</view>
         <!-- ⚠️ 不要给关闭钮加 catchtouchstart：会截断 bindtap；面板拖动按无位移抬手处理，不会误吞单击。 -->
         <view wx:if="{{closable}}" class="flex-none w-[24px] h-[24px] flex items-center justify-center bg-transparent rounded-full"

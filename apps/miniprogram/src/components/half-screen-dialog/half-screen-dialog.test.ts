@@ -236,6 +236,9 @@ describe('half-screen-dialog 的精简标题条与安全区', () => {
     expect(WXML).toContain('aria-role="button"')
     expect(WXML).toContain('name="local:close"')
     expect(JSON_SRC.usingComponents).toEqual({ 'ui-icon': '/components/ui-icon/ui-icon' })
+    expect(WXML).toContain('min-h-[48px]')
+    expect(WXML).not.toContain('min-h-[64px]')
+    expect(UI_KIT).toContain('slot="titlebar" class="flex items-center justify-between min-h-[48px]"')
   })
 
   it('默认关闭钮为 24×24px ghost 点击区，图标 16×16px，默认不带文字', () => {
