@@ -3,7 +3,7 @@
   ⚠️ 标题栏用 titlebar 插槽（字号 / 关闭钮对齐设计稿；默认半屏标题条被插槽顶掉）。
   ⚠️ card 是 LeaderboardCardView（页面 leaderboardCardOf 产物）；全部交互事件原样上抛给页面。
 -->
-<half-screen-dialog show="{{show}}" mode="fixed" height="75vh"
+<half-screen-dialog show="{{show}}" mode="fixed" height="85vh"
                     bind:close="onDialogClose">
   <view slot="titlebar" class="flex items-center justify-between gap-sm min-h-[64px]">
     <view class="min-w-0 flex-1 text-lg leading-[1.4] font-medium text-page-on truncate">听读挑战邀请</view>
@@ -15,13 +15,13 @@
 
   <view slot="content" class="px-[40rpx]" style="margin-bottom:-24px;">
     <!--
-      面板总高封顶 75vh；卡片自动吃掉 75vh 里除标题栏 / footer / 边框 / 安全区外的全部高度：
-      75vh − footer 里随屏宽缩放的 124rpx（状态行 32rpx + 按钮 92rpx）
+      面板总高封顶 85vh；卡片自动吃掉 85vh 里除标题栏 / footer / 边框 / 安全区外的全部高度：
+      85vh − footer 里随屏宽缩放的 124rpx（状态行 32rpx + 按钮 92rpx）
       − 固定 118px（titlebar 64 + footer 上 16 / 间隔 24 / 下 8 + 边框 4 + 2px 余地）− 底部安全区。
       ⚠️ 不能把 footer / 行高写死成 px：rpx 随屏宽变，换宽度会溢出出滚动条。
     -->
     <view wx:if="{{card}}" class="w-full"
-          style="height:calc(75vh - 124rpx - 152px);height:calc(75vh - 124rpx - 118px - env(safe-area-inset-bottom));">
+          style="height:calc(85vh - 124rpx - 152px);height:calc(85vh - 124rpx - 118px - env(safe-area-inset-bottom));">
       <leaderboard-card rank="{{card.rank}}" userId="{{card.userId}}" nickname="{{card.nickname}}"
                         avatar="{{card.avatar}}" scoreInt="{{card.scoreInt}}" scoreDec="{{card.scoreDec}}"
                         dims="{{card.dims}}" parts="{{card.parts}}" variants="{{card.variants}}"
