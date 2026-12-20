@@ -27,11 +27,6 @@
 
 ## 在做
 
-- [ ] **B355** **全站排行榜：分类面板入口 + 三个榜单接口 + 三榜切换页**
-  · 参考 Figma `1569:6459`（`pages/topplayer/index`）：分类面板「其它」的排行榜入口不再弹即将上线，进入独立公开页；顶部切换「🔥 连战最久 / 👍 表现最佳 / 🍪 饼干最多」，每行显示名次 / 头像 / 昵称 / 指标值，点一行进入用户主页。
-  · 新增三个公开接口：`GET /api/leaderboards/streak`（当前连战天数）、`GET /api/leaderboards/average`（已确认参与记录的平均最佳成绩，一句一行）、`GET /api/leaderboards/cookies`（当前可用饼干余额，实时）；只列正常账号与正数 / 有成绩的用户，并列按用户 id 升序，支持 `limit` 并向端侧回 `total`。
-  **做完的标志**：分类面板排行榜入口能进入新页；三榜可切换且各自取数、空态 / 错误可重试；OpenAPI 与 shared 类型对齐；typecheck / test / build / check:docs 通过。
-
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。
@@ -3141,6 +3136,11 @@
 - [x] **B354** **shared-invite 面板高度封顶 85vh（原 75vh）**（用户 2026-12-20：「调整为85vh吧！」）
   · `height="75vh"` → `height="85vh"`；卡片动态高度公式从 75vh 改按 85vh 减去 footer / 标题栏 / 安全区计算。
   **做完的标志**：typecheck / test / build 通过；模拟器确认面板总高 85vh、卡片随之伸缩；commit 带 `plan B354`。
+
+- [x] **B355** **全站排行榜：分类面板入口 + 三个榜单接口 + 三榜切换页**
+  · 参考 Figma `1569:6459`（`pages/topplayer/index`）：分类面板「其它」的排行榜入口不再弹即将上线，进入独立公开页；顶部切换「🔥 连战最久 / 👍 表现最佳 / 🍪 饼干最多」，每行显示名次 / 头像 / 昵称 / 指标值，点一行进入用户主页。
+  · 新增三个公开接口：`GET /api/leaderboards/streak`（当前连战天数）、`GET /api/leaderboards/average`（已确认参与记录的平均最佳成绩，一句一行）、`GET /api/leaderboards/cookies`（当前可用饼干余额，实时）；只列正常账号与正数 / 有成绩的用户，并列按用户 id 升序，支持 `limit` 并向端侧回 `total`。
+  **做完的标志**：分类面板排行榜入口能进入新页；三榜可切换且各自取数、空态 / 错误可重试；OpenAPI 与 shared 类型对齐；typecheck / test / build / check:docs 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
