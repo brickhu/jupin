@@ -69,9 +69,10 @@ describe('全站排行榜页（Figma 1569:6459）', () => {
     expect(ROUTE).toContain("topPlayers: { url: '/pages/topplayer/index'")
   })
 
-  it('入口从分类面板「全站排行榜」进入，不再弹「即将上线」', () => {
+  it('入口从分类面板「排行榜」进入，不再弹「即将上线」', () => {
     expect(CATEGORY).toContain("key: 'leaderboard'")
-    expect(CATEGORY).toContain("text: '全站排行榜'")
+    expect(CATEGORY).toContain("text: '排行榜'")
+    expect(CATEGORY).not.toContain("text: '全站排行榜'")
     expect(INDEX).toContain('onOpenLeaderboard()')
     expect(INDEX).toContain('go(ROUTES.topPlayers.url)')
     expect(INDEX).not.toContain('全站排行榜即将上线')

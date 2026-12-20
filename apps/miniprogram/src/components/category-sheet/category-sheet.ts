@@ -3,7 +3,7 @@ import { TAG_VOCABULARY } from '@jushuo/shared'
 /** 固定 12 个共鸣标签：组件创建时直接渲染，不请求接口 */
 const CATS = TAG_VOCABULARY.map((t) => ({ tag: t.name, emoji: t.emoji, count: 0 }))
 const OTHER_MENUS = [
-  { key: 'leaderboard', icon: 'local:leaderboard', text: '全站排行榜' },
+  { key: 'leaderboard', icon: 'local:leaderboard', text: '排行榜' },
   { key: 'faq', icon: 'local:info', text: '常见问题' },
   { key: 'about', icon: 'local:info', text: '关于句拼' },
 ]

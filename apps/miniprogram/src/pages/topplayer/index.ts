@@ -18,7 +18,7 @@ import {
 /**
  * ⭐ **全站排行榜**（Figma `1569:6459`，`pages/topplayer/index`）—— 公开页。
  *
- * 入口：首页分类面板「其它」里的「全站排行榜」。
+ * 入口：首页分类面板「其它」里的「排行榜」。
  * 顶部三个榜单互相切换，各自取对应公开接口：
  *   · 🔥 连战最久  → `GET /api/leaderboards/streak`
  *   · 👍 表现最佳  → `GET /api/leaderboards/average`
