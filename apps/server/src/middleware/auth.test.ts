@@ -126,6 +126,8 @@ const GUARDS = scan(/app\.use\('(\/api\/[a-z-]+)\/\*',\s*authMiddleware\)/)
  *    · /api/dict         —— **词典**（`GET /api/dict/:word`）：音标 / 义项 / 例句，
  *                           全是公开的静态知识，响应里没有一条「我的」字段；
  *                           生词本（"我收了哪些词"）在鉴权的 `/api/user/vocab`。
+ *    · /api/leaderboards —— **全站排行榜**（联战 / 平均成绩 / 实时饼干数量）：只给公开的
+ *                           名次 / 昵称 / 头像 / 指标值，不含「我的」字段；未加入也能看榜。
  *
  * ⚠️ 往 /api/pay 下加业务接口 = 直接开一个免鉴权的洞，要加就另开前缀。
  */
@@ -136,7 +138,7 @@ const GUARDS = scan(/app\.use\('(\/api\/[a-z-]+)\/\*',\s*authMiddleware\)/)
  *    鉴权是 `CRON_SECRET`（Bearer），与 authMiddleware 那套完全是两回事 ——
  *    挂上去只会让定时触发器 401。
  */
-const PUBLIC_PREFIXES = new Set(['/api/auth', '/api/pay', '/api/articles', '/api/article', '/api/stats', '/api/profile', '/api/challenge', '/api/admin', '/api/users', '/api/participation', '/api/tags', '/api/cron', '/api/dict'])
+const PUBLIC_PREFIXES = new Set(['/api/auth', '/api/pay', '/api/articles', '/api/article', '/api/stats', '/api/profile', '/api/challenge', '/api/admin', '/api/users', '/api/participation', '/api/tags', '/api/cron', '/api/dict', '/api/leaderboards'])
 const EXPECTED_PUBLIC = [...PUBLIC_PREFIXES].sort()
 
 describe('业务路由的鉴权覆盖 —— 「先注册，再用业务数据」', () => {

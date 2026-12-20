@@ -44,6 +44,9 @@ import type {
   VocabReviewSessionResponse,
   VocabReviewResult,
   VocabSessionSettleResult,
+  StreakLeaderboardResponse,
+  AverageLeaderboardResponse,
+  CookieLeaderboardResponse,
 } from '@jushuo/shared'
 
 import { BASE_URL, CLOUD_ENV_ID, CLOUD_SERVICE, ENV_VERSION, PLATFORM, SDK_VERSION, TARGET, TRANSPORT } from '../../config'
@@ -1402,6 +1405,22 @@ export function fetchArticleStats(ids: string[]): Promise<ArticleStatsResponse> 
     '/api/stats/participation?ids=' + encodeURIComponent(list.join(',')),
     { budgetMs: LAUNCH_BUDGET_MS },
   )
+}
+
+/**
+ * ⭐ **全站排行榜**（`GET /api/leaderboards/*`，公开）—— 分类面板「全站排行榜」页的三张榜。
+ * ⚠️ 三个接口路径与响应形状各自独立（不是 `?type=` 分发器），页面切换榜单时各取各的。
+ */
+export function fetchStreakLeaderboard(limit = 50): Promise<StreakLeaderboardResponse> {
+  return request<StreakLeaderboardResponse>('/api/leaderboards/streak?limit=' + limit)
+}
+
+export function fetchAverageLeaderboard(limit = 50): Promise<AverageLeaderboardResponse> {
+  return request<AverageLeaderboardResponse>('/api/leaderboards/average?limit=' + limit)
+}
+
+export function fetchCookieLeaderboard(limit = 50): Promise<CookieLeaderboardResponse> {
+  return request<CookieLeaderboardResponse>('/api/leaderboards/cookies?limit=' + limit)
 }
 
 export function fetchMe(): Promise<MeResponse> {

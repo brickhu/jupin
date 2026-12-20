@@ -680,19 +680,10 @@ Page({
     if (key === 'about') return this.onOpenAbout()
   },
 
-  /**
-   * ⭐ 其它入口：用户排行榜
-   * ⚠️ 现在的 `pages/leaderboard` 是**按句**榜单（必须带 articleId），
-   *    没有"全站用户排行"这个页面 —— 先明确提示，别跳到一句空的错误页。
-   */
+  /** ⭐ 其它入口：全站排行榜（独立公开页；顶部三榜可切换） */
   onOpenLeaderboard() {
     this.setData({ categorySheetVisible: false })
-    wx.showModal({
-      title: '用户排行榜',
-      content: '全站排行榜即将上线；现在可以先点句子卡片上的「N人读」看本句排名。',
-      showCancel: false,
-      confirmText: '知道了',
-    })
+    void go(ROUTES.topPlayers.url)
   },
 
   /** ⭐ 其它入口：常见问题（先给一段最短说明；独立 FAQ 页以后再说） */

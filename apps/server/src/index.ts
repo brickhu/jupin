@@ -29,6 +29,7 @@ import { tagsRoutes } from './routes/tags'
 import { shopRoutes } from './routes/shop'
 import { participationRoutes } from './routes/participation'
 import { usersRoutes } from './routes/users'
+import { leaderboardsRoutes } from './routes/leaderboards'
 import { payRoutes } from './routes/pay'
 
 const app = createApp()
@@ -285,6 +286,11 @@ app.route('/', userPlaylistRoutes)
  *    `/api/profile/:id`「能量只给本人」那条边界没变，别当先例。
  */
 app.route('/api/users', usersRoutes)
+/**
+ * ⭐ 全站排行榜（公开）：联战 / 平均成绩 / 实时饼干数量三张榜。
+ * ⚠️ 刻意挂在 `/api/user/*` 鉴权前缀之外 —— 未加入用户也能看全站榜。
+ */
+app.route('/api/leaderboards', leaderboardsRoutes)
 /**
  * ⭐⭐ 今日推荐 —— 首页那张"今日挑战"卡（`GET /api/articles/today?uid=<id>`）。
  * ⚠️ 2026-09 改口径：它**不再挂在 /api/user/* 下**，而是并入 `/api/articles` 前缀，

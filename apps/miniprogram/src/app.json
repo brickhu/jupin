@@ -34,6 +34,12 @@
       ]
     },
     {
+      "root": "pages/topplayer",
+      "pages": [
+        "index"
+      ]
+    },
+    {
       "root": "pages/tag",
       "pages": [
         "tag"

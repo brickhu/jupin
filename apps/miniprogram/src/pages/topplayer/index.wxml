@@ -1,0 +1,53 @@
+<!--
+  ⭐ 全站排行榜（Figma 1569:6459，pages/topplayer/index）。
+  顶部三榜可切换：🔥 连战最久 / 👍 表现最佳 / 🍪 饼干最多。
+  每行 = 名次 + 头像 + 昵称 + 指标值 + 进入箭头；点一行去该用户主页。
+  ⚠️ 行内容由页面按接口结果映射；本模板只负责排版与事件。
+-->
+<view class="min-h-screen box-border pb-[60rpx]" style="padding-top:{{navTop}}px">
+  <nav-bar id="nav" title="全站排行榜" />
+
+  <!-- 三榜切换 -->
+  <view class="px-[32rpx] mt-[24rpx] flex items-center gap-[12rpx]">
+    <view wx:for="{{tabs}}" wx:key="key" data-kind="{{item.key}}" bindtap="onTabTap"
+          class="flex-1 h-[72rpx] rounded-full flex items-center justify-center gap-[6rpx] text-[26rpx] leading-[36rpx] box-border {{active === item.key ? 'bg-primary text-primary-on font-semibold' : 'bg-surface text-page-on/60'}}"
+          hover-class="active__opacity-70">
+      <text>{{item.emoji}}</text>
+      <text>{{item.label}}</text>
+    </view>
+  </view>
+
+  <!-- 加载中 -->
+  <view wx:if="{{loading}}" class="pt-[200rpx] flex flex-col items-center px-[40rpx]">
+    <text class="text-sm text-page-on/50 text-center">正在取排行榜…</text>
+  </view>
+
+  <!-- 加载失败 -->
+  <view wx:elif="{{error}}" class="pt-[200rpx] flex flex-col items-center gap-[24rpx] px-[40rpx]">
+    <text class="text-sm text-page-on/50 text-center">{{error}}</text>
+    <view class="py-sm px-lg rounded-full border-2 border-solid border-current text-sm" bindtap="onRetry">重试</view>
+  </view>
+
+  <!-- 空榜：不摆假数据 -->
+  <view wx:elif="{{rows.length === 0}}" class="pt-[200rpx] flex flex-col items-center px-[40rpx]">
+    <text class="text-sm text-page-on/50 text-center">{{emptyText}}</text>
+  </view>
+
+  <!-- 榜单列表 -->
+  <view wx:else class="mx-[32rpx] mt-[24rpx] rounded-lg bg-surface px-[24rpx]">
+    <view wx:for="{{rows}}" wx:key="userId" data-user-id="{{item.userId}}" bindtap="onRowTap"
+          hover-class="active__opacity-70"
+          class="flex items-center h-[112rpx] gap-[18rpx] border-b-[1rpx] border-b-solid border-b-surface-strong last__border-b-transparent">
+      <text class="w-[44rpx] flex-none text-center text-[28rpx] leading-[36rpx] font-semibold tabular-nums {{item.rank <= 3 ? 'text-accent' : 'text-page-on/40'}}">{{item.rank}}</text>
+      <image class="w-[72rpx] h-[72rpx] rounded-full flex-none bg-surface-strong" src="{{item.avatar}}" mode="aspectFill" />
+      <text class="flex-1 min-w-0 text-[28rpx] leading-[38rpx] text-page-on truncate">{{item.nickname}}</text>
+      <text class="flex-none text-[28rpx] leading-[38rpx] font-semibold tabular-nums text-page-on">{{item.valueText}}</text>
+      <ui-icon class="flex-none text-[28rpx] text-page-on/30" name="mdi:chevron-right" />
+    </view>
+  </view>
+
+  <!-- 榜单总人数说明 -->
+  <view wx:if="{{!loading && !error && rows.length > 0}}" class="mt-[24rpx] text-center text-[24rpx] leading-[32rpx] text-page-on/40">
+    <text>共 {{total}} 人上榜</text>
+  </view>
+</view>
