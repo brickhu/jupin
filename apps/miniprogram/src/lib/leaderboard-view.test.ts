@@ -33,14 +33,14 @@ function row(over: Partial<ArticleParticipationRow> = {}): ArticleParticipationR
 }
 
 describe('排行榜卡片视图（leaderboard-view）', () => {
-  it('三个维度条：标签 / 值走 renderParts，tone 与确认页同一张映射（地道紫 / 精准橙 / 流利青绿）', () => {
+  it('三个维度条：标签 / 值走 renderParts，tone 与确认页同一张映射（韵律紫 / 精准橙 / 流利青绿）', () => {
     const parts = {
       standard: 98.7,
       accuracy: 87.6,
       fluency: 33.5,
     } as unknown as ScoreParts
     const dims = leaderboardDimsOf(parts)
-    expect(dims.map((d) => d.label)).toEqual(['地道', '精准', '流利'])
+    expect(dims.map((d) => d.label)).toEqual(['韵律', '精准', '流利'])
     expect(dims.map((d) => d.value)).toEqual(['98.7', '87.6', '33.5'])
     expect(dims.map((d) => d.tone)).toEqual(['accent', 'fluency', 'accuracy'])
     expect(dims.map((d) => d.pct)).toEqual([99, 88, 34])

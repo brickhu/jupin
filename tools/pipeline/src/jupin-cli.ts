@@ -94,7 +94,7 @@ function usage(): never {
     [
       '用法：',
       '  pnpm -s jupin prepare --input <文本文件> [--out <draft.json>]',
-      '    —— 纠错 / 译文 / 难度 / 标签 / 词表；只出候选表，不调 TTS、不写入任何环境',
+      '    —— 英文纠错或中文翻译 / 译文 / 判难度 / 选标签 / 词表；只出候选表，不调 TTS、不写入任何环境',
       '  pnpm -s jupin build --draft <draft.json> --pick 1,3',
       '    —— 对用户选中的编号生成两音色标准音 + 时间戳 + 封面，存为本机 jupin 草稿',
       '  pnpm -s jupin preview',
@@ -133,13 +133,13 @@ async function main(): Promise<void> {
 
   async function prepare(): Promise<void> {
     const inputPath = flagValue('input') || flagValue('file')
-    if (!inputPath) throw new Error('缺少 --input（要处理的英文文本文件）')
+    if (!inputPath) throw new Error('缺少 --input（要处理的英文或中文金句文本文件）')
     const raw = await readFile(resolve(process.cwd(), inputPath), 'utf8')
     if (!raw.trim()) throw new Error('输入文件是空的')
 
-    console.error('… LLM 正在纠错 / 翻译 / 判难度 / 选标签（不调 TTS）…')
+    console.error('… LLM 正在识别输入语言并生成英文正文 / 中文译文、判难度 / 选标签（不调 TTS）…')
     const list = await gradeArticles(raw)
-    if (list.length === 0) throw new Error('没拆出任何句子 —— 输入是英文吗？段落之间要空一行')
+    if (list.length === 0) throw new Error('没拆出任何句子 —— 请检查输入内容，段落之间要空一行')
 
     const pendingIds = new Set((await store.list()).map((r) => r.id))
     const candidates = prepareCandidates(list, pendingIds)

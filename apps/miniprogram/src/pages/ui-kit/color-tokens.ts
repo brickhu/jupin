@@ -61,7 +61,7 @@ export const COLOR_TOKENS: ColorToken[] = [
   token('score-low', '#FBCA58', '#FBCA58'),
   token('score-normal', '#0A7178', '#0A7178'),
   token('score-high', '#13a200', '#13a200'),
-  // assessment（统一测评色：地道 / 精准 / 流利；没有 dark 覆盖）
+  // assessment（统一测评色：韵律 / 精准 / 流利；没有 dark 覆盖）
   token('assessment-accent', '#8A38F5', '#8A38F5'),
   token('assessment-fluency', '#EF7203', '#EF7203'),
   token('assessment-accuracy', '#21B99B', '#21B99B'),

@@ -323,7 +323,7 @@ export const CookieAwardViewSchema = z
 
 export const ScorePartsSchema = z
   .object({
-    /** 2026-12-16 v4：地道 / 准确 / 流利 + 四个缺口扣分 */
+    /** 2026-12-16 v4：韵律 / 准确 / 流利 + 四个缺口扣分 */
     standard: z.number(),
     accuracy: z.number(),
     fluency: z.number(),
@@ -1020,6 +1020,13 @@ export const AdminArticleRowSchema = z
 export const AdminArticleListResponseSchema = okEnvelope(
   z.object({ items: z.array(AdminArticleRowSchema) }).openapi('AdminArticleListResponse'),
 )
+
+/** 句库列表查询：active=1 已发布，active=0 未发布，不传为全部。 */
+export const AdminArticleListQuerySchema = z.object({
+  q: z.string().optional(),
+  active: z.enum(['0', '1']).optional(),
+  ids: z.string().optional(),
+})
 
 export const AdminArticleDetailResponseSchema = okEnvelope(AdminArticleRowSchema)
 

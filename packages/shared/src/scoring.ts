@@ -1,10 +1,10 @@
 /**
  * ⭐ 一句话的总分（2026-12-16 定，v4）：
  *
- *   0.50×地道 + 0.25×准确 + 0.25×流利
+ *   0.50×韵律 + 0.25×准确 + 0.25×流利
  *   − 0.02×(100−词均) − 0.01×(100−音节均) − 0.01×(100−pitch) − (100−完整度)
  *
- * · 地道 / 准确 / 流利：直接取讯飞句级 standard / accuracy / fluency；
+ * · 韵律 / 准确 / 流利：直接取讯飞句级 standard / accuracy / fluency；
  * · 词均：讯飞返回的全部 word.total_score 的算术平均（漏读词按 0 分在内）；
  *   音节均：全部 syll_score 的平均；
  * · pitch：本地 F0 语调相似度（用户音 vs 同句默认标准音，0–100）；
@@ -18,7 +18,7 @@
 import { WORD_GREEN_LINE, WORD_RED_LINE, WORD_YELLOW_LINE } from './constants/index'
 
 export const SCORE_WEIGHTS = {
-  /** 地道 = 讯飞 standard_score */
+  /** 韵律 = 讯飞 standard_score */
   standard: 0.5,
   /** 准确 = 讯飞 accuracy_score */
   accuracy: 0.25,
@@ -150,7 +150,7 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
   )
 
   /**
-   * 三个基础项：缺标准度时退回准确度（老引擎/mock 没有地道分），
+    * 三个基础项：缺标准度时退回准确度（老引擎/mock 没有韵律分），
    * 缺准确度/流利度时用词均兜底。缺 pitch 时不扣，而不是按 0 分重罚。
    */
   const standard = clamp100(signals.standard ?? signals.accuracy ?? mean)

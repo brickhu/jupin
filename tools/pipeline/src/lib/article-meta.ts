@@ -1,5 +1,5 @@
 /**
- * ⭐ 一段英文（可多段）→ **1–N 条朗读单元**（纠错 + 译文 + **一个难度标签** + tips + tags）
+ * ⭐ 一段英文或中文（可多段）→ **1–N 条朗读单元**（纠错 / 翻译 + 译文 + **一个难度标签** + tips + tags）
  *    —— **流水线步骤 ③ + ⑤ 的实现**，也是管理台「批量入库」的第一步。
  *
  * ⚠️⚠️ **难度由模型直接给一个 CEFR 标签**（A1..C2，2026-12-08 用户定）：
@@ -15,8 +15,8 @@
  *    ⚠️ **锚点样本是必须的，别省**：实测踩过 —— 只给四档文字描述时，8 句重判有 7 句上移、
  *    5 句挤在「B2」（天花板效应）；加上每档一句参照样本才散开。
  *
- * ⚠️⚠️ **纠错与 id**：id = sha256(text)，所以纠错**必须在生成之前定稿** ——
- *    这里返回的 text 就是最终正文；一旦生成完再改一个字，那就是另一条内容，
+ * ⚠️⚠️ **英文纠错 / 中文翻译与 id**：id = sha256(text)，所以正文**必须在生成之前定稿** ——
+ *    这里返回的 text 就是最终英文正文；一旦生成完再改一个字，那就是另一条内容，
  *    音频与库行全部作废（所以管理台把候选列表给人工确认/手改）。
  *
  * ⚠️ 返回值一律过 shared 的 normalize* —— 模型给的是「建议」，能不能收下由我们说了算，
@@ -42,6 +42,8 @@ import { chatJsonWithTools } from './llm'
 
 /** 一条候选（还没落盘、还没生成音频）—— 管理台拿它渲染候选列表 */
 export interface ArticleCandidate {
+  /** 中文输入时保留用户原句供翻译审核；英文输入为 null。 */
+  sourceText: string | null
   /** ⭐ **纠错后的正文** —— 它会成为正文，并据此算 id（见文件头） */
   text: string
   /** ⭐ 这句话是谁说的（句尾 `— Rumi` 拆出来的；没有署名 = null） */
@@ -87,8 +89,8 @@ export interface ArticleCandidate {
   emphasis: string[]
 }
 
-const SYSTEM = `你是「句拼」的英语朗读内容编辑。用户给你 N 段英文（**已经按空行拆好**，每段带编号【第 N 段】）。
-**一段就是一条朗读单元：不要切分、不要合并。** 你要为每一段产出：纠错后的正文、译文、
+const SYSTEM = `你是「句拼」的英语朗读内容编辑。用户给你 N 段英文或中文（**已经按空行拆好**，每段带编号【第 N 段】）。
+**一段就是一条朗读单元：不要切分、不要合并。** 英文输入只修错不改写；中文输入则忠实翻译成自然、适合朗读的英文正文，不要增加原文没有的意思。中文输入的 translation 必须逐字保留用户给的中文原句，不要另译、不要润色。英文输入的 translation 要写成简洁、自然、有中文之美与共鸣感的中文，不要逐词直译；优先凝练、有画面或情绪落点的表达，保留原意，不擅自添加情节。每段都产出英文正文、中文译文、
 **一个**难度档位（A1..C2）、**学习建议 tips**（朗读 / 语法）、标签。
 
 【中心思想】⚠️⚠️ **产品策略级**，下面每一段都要服从它：
@@ -99,12 +101,21 @@ const SYSTEM = `你是「句拼」的英语朗读内容编辑。用户给你 N �
   ⚠️ 写完自查：**把「口语 / 张嘴」从学习建议里拿掉，它还剩下什么？**
      如果只剩下「这句难在哪」—— 那就是写错了，重写。
 
-【第一件事：纠错】⚠️ 输入可能有排版错误，顺手修掉，但**只修错、不改写**：
+【第一件事：定正文】⚠️ 英文输入可能有排版错误，顺手修掉，但**只修错、不改写**：
   · 缺空格：Frown at itand it frowns → Frown at it and it frowns
   · 明显的拼写错、重复的词、标点错位
-  · ⚠️ 不要改措辞、不要换词、不要调语序
-  · ⚠️ 修完的 text 会**直接作为正文并据此算 id** —— 每一处改动都必须是你确信的错。
+  · ⚠️ 英文输入不要改措辞、不要换词、不要调语序；中文输入忠实转成自然、适合朗读的英文，不要改动原意
+  · ⚠️ 英文修完的 text / 中文翻译出的英文正文都会**直接作为正文并据此算 id** —— 英文每一处改动都必须是你确信的错。
   · 提示：dict_lookup 查不到的词，往往就是拼错/粘错的词。
+
+【英文输入的中文译文】必须同时满足：
+  1. **先提炼句意，再用中文重写**，不可照着英文语序逐词映射；
+  2. **简洁优先**：能删的虚词和解释都删掉，尽量一句短句说透，不重复英文已表达的结构；
+  3. **留住中文的美与共鸣**：措辞自然、有节奏、有余韵，必要时保留原句意象 / 转折 / 力量感，让中文读者一眼能感受到情绪；
+  4. 不为追求文采而增添原文没有的事实、意象或承诺；不堆成语、不写翻译腔、不加解释。
+  ✅ “The only thing we have to fear is fear itself.” → “我们唯一该怕的，只有恐惧本身。”
+  ❌ “我们所必须要恐惧的唯一事物就是恐惧本身。”（逐词直译，冗长生硬）
+⚠️ 中文输入的 translation 必须原样等于输入中文，不改字、不缩写、不二次翻译。
 
 【第二件事：定难度】直接给**一个 CEFR 标签**：A1 / A2 / B1 / B2 / C1 / C2。
 ⚠️ 不要再给"三个分"（scores 字段已取消）—— 只给标签。
@@ -130,7 +141,7 @@ const SYSTEM = `你是「句拼」的英语朗读内容编辑。用户给你 N �
 
 【tips · 朗读技巧】（kind 为 reading）**3–5 条**，按句子复杂度给（简单句 3 条，复杂句 4–5 条）。
   ⭐ 每条只说**一个具体的发音点**，让人照着就能读：
-     · 点明**哪几个词**（逐字来自正文，可加引号）＋ **实际怎么读** ＋ **为什么更顺 / 更地道**；
+      · 点明**哪几个词**（逐字来自正文，可加引号）＋ **实际怎么读** ＋ **为什么更顺 / 更有韵律**；
      · 可以讲：弱读、省音、连读、同化、重音、节奏、停顿、语调；
      · 可以写简化的读音（如 mit、t）；**不写整句音标**（逐词音标在词表里）。
      ✅ 例：「句中的 to 弱读成 t（别读成 /tuː/），轻轻带过，和后面的词连起来更顺。」
@@ -181,7 +192,7 @@ ${tagsPromptSection()}
 ⚠️ 每一条都必须带「reject」（true/false）与「reason」（拒收时写人话原因，否则空串）。
 {
   "articles": [
-    { "index": 1, "text": "The only thing we have to fear is fear itself.", "translation": "自然口语化的中文（别用直译腔）",
+    { "index": 1, "text": "The only thing we have to fear is fear itself.", "translation": "我们唯一该怕的，只有恐惧本身。",
       "difficulty": "B2", "tags": ["通透"], "reject": false, "reason": "",
       "instruction": "Calm and solemn, slight pause before 'fear itself', stress 'only'.",
       "tips": [
@@ -273,14 +284,16 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
   return parts.map((p, i) => {
     const a = byIndex.get(i + 1)
     if (!a) {
-      // ⚠️ 模型没给这一段 ⇒ 用原文占位（档位留空，界面会拦住不让生成）
-      //    ⚠️ words/links 仍然按**原文**算出来（音节/音标/重音与纠错无关）——
+      // ⚠️ 模型没给这一段 ⇒ 用输入占位（档位留空，界面会拦住不让生成）
+      //    ⚠️ words/links 仍按占位正文计算（音节/音标/重音与内容润色无关）——
       //       这样界面上至少能看到这一段的词表，而不是一片空白。
       const fallback = buildWordInfo({ text: p.text })
+      const sourceText = p.text === p.text.replace(/[\u3400-\u9fff]/g, '') ? null : p.text
       return {
+        sourceText,
         text: p.text,
         author: p.author,
-        translation: '',
+        translation: sourceText ?? '',
         difficulty: null,
         tips: [],
         words: fallback.words,
@@ -293,11 +306,12 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
         rejectReason: '',
       }
     }
+    const sourceText = p.text === p.text.replace(/[\u3400-\u9fff]/g, '') ? null : p.text
     const text = String(a.text ?? '').trim()
     // ⭐ 判据分 → 档位：**代码算的说了算**（模型自己算加权总有几个错的）。
     //    scores 认不出时才退回模型报的 difficulty —— 那说明这次判据没给全，
     //    留一个「有档位没判据」的记录，总比整条丢掉强（正文校验会盯住这种）。
-    // ⚠️ 纠错后的 text 为空（模型抽风）就退回原文 —— 宁可没纠错，也不能丢这一条
+    // ⚠️ 生成后的 text 为空（模型抽风）就退回输入 —— 宁可缺英文，也不能丢这一条
     const corrected = text === '' ? p.text : text
     /** 模型若又把署名写回正文，这里同样拆出来（作者优先用送 LLM 前解析到的） */
     const final = splitAttribution(corrected)
@@ -325,9 +339,11 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
       : ''
     const emphasis = normalizeEmphasis(finalText, a.emphasis)
     return {
+      sourceText,
       text: finalText,
       author,
-      translation: String(a.translation ?? '').trim(),
+      // 中文输入的原句就是这条内容的权威中文译文；不允许模型二次翻译/改写。
+      translation: sourceText ?? String(a.translation ?? '').trim(),
       difficulty: normalizeLevel(a.difficulty),
       tips: normalizeTips(listTips(a)),
       words: info.words,

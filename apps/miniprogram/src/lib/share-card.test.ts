@@ -121,13 +121,13 @@ describe('shareCardModelOf —— 卡片模型', () => {
     expect(model.avatarUrl).toBe('')
   })
 
-  it('⭐ 底部三个维度：用 scoreParts 算 地道 / 精准 / 流利 的百分比', () => {
+  it('⭐ 底部三个维度：用 scoreParts 算 韵律 / 精准 / 流利 的百分比', () => {
     const model = shareCardModelOf({
       record: record({
         scoreParts: { standard: 80.3, accuracy: 90.6, fluency: 70.2 } as never,
       }),
     })
-    expect(model.dims.map((d) => d.label)).toEqual(['地道', '精准', '流利'])
+    expect(model.dims.map((d) => d.label)).toEqual(['韵律', '精准', '流利'])
     expect(model.dims.map((d) => d.value)).toEqual(['80.3', '90.6', '70.2'])
     expect(model.dims.map((d) => Math.round(d.pct))).toEqual([80, 91, 70])
   })

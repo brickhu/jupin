@@ -10,7 +10,7 @@ const BAR_WXML = read('./score-bar/score-bar.wxml')
 
 /**
  * ⭐ 三个测评维度的分值条颜色只认 assessment token（用户 2026-12-17 定）：
- *   地道(standard) → assessment.accent、精准(accuracy) → assessment.accuracy、流利(fluency) → assessment.fluency。
+ *   韵律(standard) → assessment.accent、精准(accuracy) → assessment.accuracy、流利(fluency) → assessment.fluency。
  *   ⚠️ 不能再用 inline 的 var(--colors-energy/accent/success) 旧配色。
  */
 describe('测评维度分值条颜色 → bg-assessment-*', () => {

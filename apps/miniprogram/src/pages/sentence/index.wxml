@@ -1,24 +1,15 @@
 <!-- -- 给改代码的人 --
-  句子详情（只读二级页）——
-  从首页浏览态动作排的「查看句子详情」进来：组件先停声，控制器转达，页面负责跳。
-  本页只取数、只展示，不加任何写操作或新交互；返回 / 回首页由共享 nav-bar 按页面栈决定。
-  ⚠️ 这一页不显示封面图：封面只在首页句子屏做全屏背景。
-  ⚠️ 普通 WebView 页面（「app.json」 的 pages 注册即可，不开 Skyline）：这一页是长文滚动，
-     整页自然滚动比 Skyline 的列表容器简单得多。
+  金句详情（只读二级页，Figma pages/sentence/detail）。
+  ⚠️ 这一页不显示封面图；正文置于页面底色上，不跟随句子的 theme。
+  ⚠️ 词汇表默认收起，点击灰色标题条切换；摘要由句重音数据当场计算。
 -->
-<view class="min-h-[100vh] box-border pb-[60rpx]" style="padding-top:{{navTop}}px">
-  <nav-bar id="nav" title="句子详情" />
+<view class="min-h-[100vh] box-border pb-[36rpx]" style="padding-top:{{navTop}}px">
+  <nav-bar id="nav" title="金句详情" />
 
-  <!-- -- 给改代码的人 -- 加载中：内容只有一屏，一句话足够，不做整页骨架 -->
   <view class="flex flex-col items-center justify-center gap-[24rpx] px-md min-h-[60vh]" wx:if="{{loading}}">
     <text class="text-28rpx text-page-on/50">正在取句子详情…</text>
   </view>
 
-  <!--
-    -- 给改代码的人 --
-    加载失败：原因 + 重试。判据是「这一次没拿到」，不是「这一句没有内容」——
-    后者（空正文）由页面在 load() 里单独判，文案也不同。
-  -->
   <view class="flex flex-col items-center justify-center gap-[24rpx] px-md min-h-[60vh]" wx:elif="{{error}}">
     <text class="text-28rpx text-page-on/50 text-center leading-[1.6]">{{error}}</text>
     <view class="mt-sm px-lg py-sm rounded-full bg-surface" bindtap="onRetry">
@@ -26,35 +17,62 @@
     </view>
   </view>
 
-  <view class="px-md pt-[24rpx]" wx:else>
-    <!-- -- 给改代码的人 -- 主题色卡片：正文 + 译文（颜色取句子自己的主题，与首页那一屏一致） -->
-    <view class="rounded-2.5 px-[40rpx] py-[40rpx] box-border" style="background:{{bg}};color:{{fg}}">
-      <text class="block text-[40rpx] leading-[1.55] font-medium">{{text}}</text>
-      <view class="mt-md opacity-70" wx:if="{{translation}}">
-        <text class="text-[26rpx] leading-[1.6]">{{translation}}</text><text wx:if="{{author}}" class="inline-block ml-[0.35em] text-[26rpx] leading-[1.6]">— {{author}}</text>
+  <view class="px-[40rpx] pt-[20rpx]" wx:else>
+    <!-- 引号 + 英文正文 + 中文译文 -->
+    <view class="relative pb-[40rpx]">
+      <text class="absolute left-0 top-[4rpx] text-[58rpx] leading-[1] text-primary" style="font-family:Georgia,'Times New Roman',serif">“</text>
+      <text class="block pl-[84rpx] text-[48rpx] font-medium leading-[56rpx] text-primary">{{text}}</text>
+      <text wx:if="{{translation}}" class="block mt-[22rpx] pl-[56rpx] pr-[8rpx] text-[32rpx] leading-[40rpx] text-page-on/45">{{translation}}</text>
+    </view>
+
+    <!-- 三列统计：数字未知时仍显示 —，不能当成 0 -->
+    <view class="grid grid-cols-3 pt-[24rpx] pb-[20rpx] border-t-[1rpx] border-t-solid border-t-surface-strong">
+      <view class="flex flex-col items-center">
+        <text class="text-[32rpx] leading-[40rpx] font-medium text-page-on">{{participantsText}}</text>
+        <text class="mt-[2rpx] text-[24rpx] leading-[32rpx] text-page-on/45">参与人数</text>
+      </view>
+      <view class="flex flex-col items-center">
+        <text class="text-[32rpx] leading-[40rpx] font-medium text-page-on">{{favoritesText}}</text>
+        <text class="mt-[2rpx] text-[24rpx] leading-[32rpx] text-page-on/45">收藏次数</text>
+      </view>
+      <view class="flex flex-col items-center">
+        <text class="text-[32rpx] leading-[40rpx] font-medium text-page-on">{{playsText}}</text>
+        <text class="mt-[2rpx] text-[24rpx] leading-[32rpx] text-page-on/45">播放次数</text>
       </view>
     </view>
 
-    <!-- -- 给改代码的人 -- 难度 / 标签：缺失的整枚不画，不补默认档位（老正文没有难度是正常事） -->
-    <view class="flex flex-wrap items-center gap-sm mt-md" wx:if="{{difficultyLabel || tags.length}}">
-      <view class="px-[24rpx] py-[6rpx] rounded-full bg-surface" wx:if="{{difficultyLabel}}">
-        <text class="text-22rpx text-page-on/65">难度 {{difficultyLabel}}</text>
-      </view>
-      <view class="px-[24rpx] py-[6rpx] rounded-full bg-surface" wx:for="{{tags}}" wx:key="*this">
-        <text class="text-22rpx text-page-on/65">{{item}}</text>
+    <!-- 朗读技巧 -->
+    <view class="pt-[40rpx] border-t-[1rpx] border-t-solid border-t-surface-strong" wx:if="{{readingTips.length}}">
+      <text class="block pl-[14rpx] text-[30rpx] leading-[40rpx] font-medium text-page-on/50">朗读技巧</text>
+      <view class="mt-[16rpx] pl-[14rpx]">
+        <view wx:for="{{readingTips}}" wx:key="index">
+          <text class="block text-[28rpx] leading-[48rpx] text-page-on/90">{{index + 1}}. {{item}}</text>
+        </view>
       </view>
     </view>
 
-    <!--
-      -- 给改代码的人 --
-      词表：原词（含标点） / 音标 / 句重音（只有重读、弱读标，普通不标）。
-      ⚠️ 词条之间的分隔线是「.dw-row + .dw-row」（见 index.wxss）：相邻兄弟选择器
-         工具类表达不了，所以这一条留在 WXSS 里。
-    -->
-    <view class="mt-lg" wx:if="{{words.length}}">
-      <text class="block text-26rpx font-medium text-page-on">词表</text>
-      <view class="card mt-[24rpx] px-md">
-        <view class="flex items-baseline gap-sm py-[24rpx] {{index > 0 ? 'border-t-[1rpx] border-t-solid border-t-surface-strong' : ''}}" wx:for="{{words}}" wx:key="index">
+    <!-- 语法理解 -->
+    <view class="mt-[16rpx]" wx:if="{{grammarTips.length}}">
+      <text class="block pl-[14rpx] text-[30rpx] leading-[40rpx] font-medium text-page-on/50">语法理解</text>
+      <view class="mt-[16rpx] pl-[14rpx]">
+        <view wx:for="{{grammarTips}}" wx:key="index">
+          <text class="block text-[28rpx] leading-[48rpx] text-page-on/90">{{index + 1}}. {{item}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 词汇表：默认收起，点击整条灰色标题栏展开 / 收起 -->
+    <view class="mt-[20rpx]" wx:if="{{words.length}}">
+      <view class="flex items-center justify-between h-[96rpx] px-[32rpx] box-border bg-surface {{wordsExpanded ? 'rounded-t-[24rpx]' : 'rounded-[24rpx]'}}"
+            bindtap="onToggleWords" hover-class="opacity-70">
+        <text class="text-[28rpx] leading-[40rpx] text-page-on/50">词汇表</text>
+        <view class="flex items-center">
+          <text class="text-[30rpx] leading-[40rpx] text-page-on">{{stressSummary}}</text>
+          <ui-icon name="local:dropdown" class="ml-[8rpx] text-[28rpx] leading-none text-page-on transition-transform duration-200 {{wordsExpanded ? 'rotate-180' : ''}}" />
+        </view>
+      </view>
+      <view class="px-[22rpx] bg-surface rounded-b-[24rpx]" wx:if="{{wordsExpanded}}">
+        <view class="flex items-baseline gap-sm py-[22rpx] {{index > 0 ? 'border-t-[1rpx] border-t-solid border-t-surface-strong' : ''}}" wx:for="{{words}}" wx:key="index">
           <text class="text-30rpx text-page-on shrink-0">{{item.text}}</text>
           <text class="text-22rpx text-page-on/50 flex-1 min-w-0" wx:if="{{item.ipa}}">{{item.ipa}}</text>
           <text class="text-20rpx text-accent shrink-0" wx:if="{{item.stressLabel}}">{{item.stressLabel}}</text>
@@ -62,64 +80,42 @@
       </view>
     </view>
 
-    <!--
-      -- 给改代码的人 --
-      挑战宣言 / 朗读技巧 / 语法理解：没有的块**不画**（不编一句补上）。
-      朗读技巧、语法理解各自 3–5 条，各自编号 1. 2. 3. … 展示。
-      全都缺时，整块连外框都不出现。
-    -->
-    <view class="card mt-lg px-md py-md" wx:if="{{challenge || readingTips.length || grammarTips.length}}">
-      <view wx:if="{{challenge}}">
-        <text class="block text-22rpx text-page-on/50">挑战宣言</text>
-        <text class="block mt-sm text-28rpx leading-[1.7] text-page-on">{{challenge}}</text>
-      </view>
-      <view wx:if="{{readingTips.length}}" class="{{challenge ? 'mt-md' : ''}}">
-        <text class="block text-22rpx text-page-on/50">朗读技巧</text>
-        <view class="mt-sm" wx:for="{{readingTips}}" wx:key="index">
-          <text class="block text-28rpx leading-[1.7] text-page-on">{{index + 1}}. {{item}}</text>
+    <!-- 句子资料：和设计稿同宽同列，标签固定列宽，值从同一条竖线开始 -->
+    <view class="mt-[16rpx]">
+      <view class="flex items-center h-[96rpx] border-b-[1rpx] border-b-solid border-b-surface-strong" wx:if="{{difficultyLabel}}">
+        <text class="w-[196rpx] shrink-0 pl-[14rpx] box-border text-[28rpx] leading-[40rpx] text-page-on/50">难度等级</text>
+        <view class="flex-1 min-w-0 flex items-baseline">
+          <text class="text-[30rpx] leading-[40rpx] text-page-on">{{difficultyLabel}}</text>
+          <text class="ml-[16rpx] text-[28rpx] leading-[40rpx] text-page-on/50">（参考CEFR等级定义）</text>
         </view>
       </view>
-      <view wx:if="{{grammarTips.length}}" class="{{challenge || readingTips.length ? 'mt-md' : ''}}">
-        <text class="block text-22rpx text-page-on/50">语法理解</text>
-        <view class="mt-sm" wx:for="{{grammarTips}}" wx:key="index">
-          <text class="block text-28rpx leading-[1.7] text-page-on">{{index + 1}}. {{item}}</text>
+      <view class="flex items-center h-[96rpx] border-b-[1rpx] border-b-solid border-b-surface-strong" wx:if="{{tags.length}}">
+        <text class="w-[196rpx] shrink-0 pl-[14rpx] box-border text-[28rpx] leading-[40rpx] text-page-on/50">分类</text>
+        <text class="flex-1 min-w-0 text-[30rpx] leading-[40rpx] text-page-on">{{tagsText}}</text>
+      </view>
+      <view class="flex items-center h-[96rpx] border-b-[1rpx] border-b-solid border-b-surface-strong" wx:if="{{author}}">
+        <text class="w-[196rpx] shrink-0 pl-[14rpx] box-border text-[28rpx] leading-[40rpx] text-page-on/50">金句出处</text>
+        <text class="flex-1 min-w-0 text-[30rpx] leading-[40rpx] text-page-on">{{author}}</text>
+      </view>
+      <view class="flex items-center h-[96rpx]" wx:if="{{voiceLabels.length}}">
+        <text class="w-[196rpx] shrink-0 pl-[14rpx] box-border text-[28rpx] leading-[40rpx] text-page-on/50">标准示范</text>
+        <view class="flex items-center">
+          <view class="flex items-center h-[52rpx] px-[18rpx] box-border rounded-[12rpx] bg-surface mr-[16rpx]" wx:for="{{voiceLabels}}" wx:key="*this">
+            <text class="text-[28rpx] leading-[40rpx] text-page-on">{{item}}</text>
+            <ui-icon name="local:sound" class="ml-[6rpx] text-[26rpx] leading-none text-page-on" />
+          </view>
         </view>
       </view>
     </view>
 
-    <!-- -- 给改代码的人 -- 全场统计：两块都从全局 store 读；「—」= 还没拉到（null 不等于 0） -->
-    <view class="flex items-stretch gap-[24rpx] mt-md">
-      <view class="flex-1 card px-md py-md text-center">
-        <text class="block text-22rpx text-page-on/50">参与人数</text>
-        <text class="block mt-sm text-40rpx font-600 text-page-on leading-[1]">{{participantsText}}</text>
-      </view>
-      <view class="flex-1 card px-md py-md text-center">
-        <text class="block text-22rpx text-page-on/50">收藏人数</text>
-        <text class="block mt-sm text-40rpx font-600 text-page-on leading-[1]">{{favoritesText}}</text>
-      </view>
+    <!-- 与首页共用分享菜单；这段是页面底部的紫色主操作 -->
+    <view class="mt-[40rpx] h-[96rpx] rounded-full bg-primary text-primary-on flex items-center justify-center"
+          bindtap="onOpenQuoteShare" hover-class="opacity-80">
+      <ui-icon name="local:share" class="text-[32rpx] leading-none" />
+      <text class="ml-[12rpx] text-[32rpx] leading-[40rpx]">分享金句</text>
     </view>
-    <!-- -- 给改代码的人 -- 播放行为：次数是"真的出声"的次数；完播率没人播过时显示「—」（不是 0%） -->
-    <view class="flex gap-sm mt-sm">
-      <view class="flex-1 card px-md py-md text-center">
-        <text class="block text-22rpx text-page-on/50">播放次数</text>
-        <text class="block mt-sm text-40rpx font-600 text-page-on leading-[1]">{{playsText}}</text>
-      </view>
-      <view class="flex-1 card px-md py-md text-center">
-        <text class="block text-22rpx text-page-on/50">完播率</text>
-        <text class="block mt-sm text-40rpx font-600 text-page-on leading-[1]">{{rateText}}</text>
-      </view>
-    </view>
-
-    <!--
-      -- 给改代码的人 --
-      ⭐ 分享金句（prd §7.11b）：与首页浏览态**共用同一个菜单组件和生成函数**，
-         只是触发按钮是整宽一条（详情页没有句屏那排动作）。
-    -->
-    <view class="mt-lg w-full flex items-center justify-center py-[24rpx] rounded-full bg-surface text-page-on text-sm"
-          bindtap="onOpenQuoteShare" hover-class="opacity-60">分享金句</view>
   </view>
 
-  <!-- 分享金句菜单：fixed 浮层挂在页面根节点（与首页同一个组件） -->
   <quote-share show="{{quoteShareVisible}}" article-id="{{articleId}}" text="{{text}}"
                translation="{{translation}}" cover-url="{{coverUrl}}" bind:close="onCloseQuoteShare" />
 </view>

@@ -59,9 +59,11 @@ describe('候选表', () => {
         ...over,
       }) as DraftCandidate
     const s = candidateTable([row({}), row({ index: 2, rejected: true, rejectReason: '没有共鸣点' })])
-    expect(s).toContain('| 1 | Stay hungry. | — | 保持求知 | B1 | 成长 | — |')
-    expect(s).toContain('| 2 | Stay hungry. | — | 保持求知 | B1 | 成长 | 不收：没有共鸣点 |')
-    expect(candidateTable([row({ author: 'Rumi' })])).toContain('| 1 | Stay hungry. | Rumi | 保持求知 | B1 | 成长 | — |')
+    expect(s).toContain('| 1 | — | Stay hungry. | — | 保持求知 | B1 | 成长 | — |')
+    expect(s).toContain('| 2 | — | Stay hungry. | — | 保持求知 | B1 | 成长 | 不收：没有共鸣点 |')
+    expect(candidateTable([row({ sourceText: '心之所向，素履以往。', author: 'Rumi' })])).toContain(
+      '| 1 | 心之所向，素履以往。 | Stay hungry. | Rumi | 保持求知 | B1 | 成长 | — |',
+    )
   })
 })
 
@@ -77,6 +79,7 @@ describe('prepareCandidates —— gradeArticles 之后的最后一道归一', (
     words: [],
     links: [],
     meanings: [],
+    sourceText: null,
     tags: ['成长'],
     instruction: 'Read it warmly.',
     emphasis: [],
@@ -97,6 +100,13 @@ describe('prepareCandidates —— gradeArticles 之后的最后一道归一', (
     expect(out!.index).toBe(1)
     // 旧词表原本是空的 —— 说明确实按最终正文重算了
     expect(candidate.words).toHaveLength(0)
+  })
+
+  it('中文输入的原句作为源文保留到 draft 候选中', () => {
+    const chinese = { ...candidate, sourceText: '心若有所向，何惧道阻且长。', text: 'Keep going toward what matters.' } as ArticleCandidate
+    const [out] = prepareCandidates([chinese])
+    expect(out!.sourceText).toBe('心若有所向，何惧道阻且长。')
+    expect(out!.text).toBe('Keep going toward what matters.')
   })
 })
 

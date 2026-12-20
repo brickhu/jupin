@@ -99,6 +99,7 @@ const state = {
   envs: [],
   pickedEnv: "local",
   list: [],
+  selectedIds: new Set(),
   detail: null,
   detailWords: [],
   edit: null,
@@ -372,17 +373,35 @@ $("#q").addEventListener("input", function () {
   qTimer = setTimeout(loadList, 250)
 })
 
+$("#publish-filter").addEventListener("change", loadList)
+$("#select-all-header").addEventListener("change", function () {
+  const checked = this.checked
+  state.list.forEach(function (row) {
+    const live = row.isActive === true || row.isActive === 1
+    if (checked && !live) state.selectedIds.add(row.id)
+    else state.selectedIds.delete(row.id)
+  })
+  renderList()
+})
+$("#publish-visible").addEventListener("click", publishListSelection)
+
 async function loadList() {
   errBox("#list-error", "")
   try {
-    const data = await api("/api/articles?q=" + encodeURIComponent($("#q").value.trim()))
+    const params = new URLSearchParams({ q: $("#q").value.trim() })
+    if ($("#publish-filter").value !== "") params.set("active", $("#publish-filter").value)
+    const data = await api("/api/articles?" + params.toString())
     state.list = data.list
+    const visibleIds = new Set(state.list.map(function (row) { return row.id }))
+    state.selectedIds.forEach(function (id) { if (!visibleIds.has(id)) state.selectedIds.delete(id) })
     applyServerConsts(data)
     renderList()
   } catch (e) {
     errBox("#list-error", e.message)
     state.list = []
     renderList()
+  } finally {
+    updateListSelectionControls()
   }
 }
 
@@ -428,6 +447,21 @@ function renderList() {
   $("#empty").hidden = state.list.length > 0
   state.list.forEach(function (row) {
     const tr = document.createElement("tr")
+
+    const selectTd = document.createElement("td")
+    selectTd.className = "c-select"
+    const select = document.createElement("input")
+    select.type = "checkbox"
+    select.setAttribute("aria-label", "选择这句")
+    select.checked = state.selectedIds.has(row.id)
+    select.disabled = row.isActive === true || row.isActive === 1
+    select.addEventListener("change", function () {
+      if (select.checked) state.selectedIds.add(row.id)
+      else state.selectedIds.delete(row.id)
+      updateListSelectionControls()
+    })
+    selectTd.appendChild(select)
+    tr.appendChild(selectTd)
 
     // 试听：列表里唯一「一行只做一件事」的控件
     const playTd = document.createElement("td")
@@ -490,7 +524,52 @@ function renderList() {
 
     tbody.appendChild(tr)
   })
+  updateListSelectionControls()
   renderPlayState()
+}
+
+function updateListSelectionControls() {
+  const selectable = state.list.filter(function (row) { return !(row.isActive === true || row.isActive === 1) })
+  const selected = selectable.filter(function (row) { return state.selectedIds.has(row.id) })
+  const all = selectable.length > 0 && selected.length === selectable.length
+  const head = $("#select-all-header")
+  head.checked = all
+  head.indeterminate = selected.length > 0 && !all
+  $("#publish-visible").disabled = selected.length === 0 || state.busy
+  $("#publish-visible").textContent = selected.length ? "批量上架（" + selected.length + "）" : "批量上架"
+}
+
+/** 对句库列表当前选中的未发布句子执行逐条上架，并汇报部分失败。 */
+async function publishListSelection() {
+  if (state.busy) return
+  const rows = state.list.filter(function (row) {
+    return state.selectedIds.has(row.id) && !(row.isActive === true || row.isActive === 1)
+  })
+  const ids = rows.map(function (row) { return row.id })
+  if (!ids.length) return
+  const preview = rows.slice(0, 5).map(function (row) { return "• " + String(row.text || row.id).slice(0, 72) }).join("\n")
+  const remainder = rows.length > 5 ? "\n…另有 " + (rows.length - 5) + " 条" : ""
+  if (!window.confirm("确定上架当前选中的 " + ids.length + " 条句子？\n\n" + preview + remainder + "\n\n上架后会进入可推荐句库。")) return
+
+  state.busy = true
+  updateListSelectionControls()
+  errBox("#list-error", "")
+  try {
+    const r = await api("/api/publish", { method: "POST", body: { ids: ids } })
+    const okList = r.results.filter(function (item) { return item.ok })
+    const bad = r.results.filter(function (item) { return !item.ok })
+    okList.forEach(function (item) { state.selectedIds.delete(item.id) })
+    toast("上架完成：" + okList.length + " 条成功" + (bad.length ? "，" + bad.length + " 条失败" : ""), bad.length > 0)
+    if (bad.length) {
+      errBox("#list-error", "以下句子上架失败：" + bad.map(function (item) { return item.id + "（" + item.error + "）" }).join("；"))
+    }
+    await loadList()
+  } catch (e) {
+    errBox("#list-error", e.message)
+  } finally {
+    state.busy = false
+    updateListSelectionControls()
+  }
 }
 
 function cell(text, cls) {

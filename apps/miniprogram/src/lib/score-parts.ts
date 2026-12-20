@@ -3,14 +3,14 @@ import type { ScoreParts } from '@jushuo/shared'
 
 /**
  * 结果页唯一展示口径（2026-12-16 定）：
- *   **地道 / 精准 / 流利** 三项。
+ *   **韵律 / 精准 / 流利** 三项。
  * 词均、音节均、pitch、完整度只在后台参与算分，**不在展示层出现**。
  * 老成绩没有 standard 时显示「—」，不拿其他分数冒充，也不补 0。
  */
 export type PartKey = 'standard' | 'accuracy' | 'fluency'
 
 export const PART_META: { key: PartKey; label: string }[] = [
-  { key: 'standard', label: '地道' },
+  { key: 'standard', label: '韵律' },
   { key: 'accuracy', label: '精准' },
   { key: 'fluency', label: '流利' },
 ]
@@ -48,7 +48,7 @@ export function renderParts(p?: ScoreParts | null): DimensionView[] {
 export function partHint(p?: ScoreParts | null): string {
   if (!p || !Number.isFinite(p.accuracy) || !Number.isFinite(p.fluency)) return ''
   const items = [
-    { v: p.standard ?? 100, text: '地道偏低：连读、重音、弱读和语调还不自然' },
+    { v: p.standard ?? 100, text: '韵律偏低：重音、节奏和语调还不自然' },
     { v: p.accuracy, text: '精准偏低：有几个音素不对，跟着音标单独纠' },
     { v: p.fluency, text: '流利偏低：词与词之间卡顿多，先顺下来再求准' },
   ]

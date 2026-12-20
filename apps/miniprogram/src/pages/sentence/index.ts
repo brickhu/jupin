@@ -21,6 +21,7 @@ import { navPadTop, notifyNavScroll } from '../../lib/nav'
 import { fetchPlayStats } from '../../lib/api/client'
 import { loadPlayItemInfo } from '../../lib/play-item'
 import { ensureStats, statsOf } from '../../lib/stats'
+import { VOICES } from '@jushuo/shared'
 import {
   UNKNOWN_TEXT,
   buildSentenceView,
@@ -34,7 +35,7 @@ Page({
     navTop: 0,
     loading: true,
     error: '',
-    /** 主题色卡片（句子自己的配色；缺失时按 id 推导） */
+    /** 正文主题色兼容字段：句子详情使用全局页面主题，不在正文区绘制主题色卡片。 */
     bg: '#ffffff',
     fg: '#131311',
     /** 这一屏看的是哪一句（页面参数；金句卡的码 / 转发路径都用它） */
@@ -47,6 +48,10 @@ Page({
     tags: [] as string[],
     /** 词表（原词 / 音标 / 句重音） */
     words: [] as SentenceWordView[],
+    /** 词表默认收起；由用户点击标题区域切换 */
+    wordsExpanded: false,
+    /** 标准示范的音色名（当前目录中的英语音色）；没有标准音时为空、整行隐藏 */
+    voiceLabels: [] as string[],
     /** 挑战宣言（空 = 这一句没有，不显示） */
     challenge: '',
     /** 朗读技巧 / 语法理解（各 3–5 条；空 = 这一组 / 整块不显示） */
@@ -102,6 +107,12 @@ Page({
 
   onRetry() {
     void this.load()
+  },
+
+  /** 词表默认收起，点击标题区域在展开 / 收起间切换。 */
+  onToggleWords() {
+    const expanded = this.data.wordsExpanded === true
+    this.setData({ wordsExpanded: !expanded })
   },
 
   /**
@@ -168,7 +179,17 @@ Page({
         participants: stats.participation ? stats.participation.participantCount : null,
         favorites: stats.favoriteCount,
       })
-      this.setData({ loading: false, playsText, rateText, ...view, coverUrl: loaded.coverSrc })
+      const voiceLabels = loaded.detail.audio
+        ? VOICES.filter((v) => v.lang === (loaded.detail.lang || 'en')).map((v) => v.label)
+        : []
+      this.setData({
+        loading: false,
+        playsText,
+        rateText,
+        ...view,
+        voiceLabels,
+        coverUrl: loaded.coverSrc,
+      })
     } catch (err) {
       this.setData({ loading: false, error: (err as Error).message || '句子详情加载失败' })
     }

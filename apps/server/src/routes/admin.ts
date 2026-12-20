@@ -55,6 +55,7 @@ import {
   AdminArticleDeleteResponseSchema,
   AdminArticleDetailResponseSchema,
   AdminArticleListResponseSchema,
+  AdminArticleListQuerySchema,
   AdminArticleWriteResponseSchema,
   AdminAudioUploadResponseSchema,
   AdminCoverUploadResponseSchema,
@@ -94,9 +95,9 @@ const adminListRoute = createRoute({
   method: 'get',
   path: '/articles',
   tags: ['内容管理'],
-  summary: '列出句子（管理台列表；支持搜索 / 只看上线 / 一批 id）',
+  summary: '列出句子（管理台列表；支持搜索 / 发布状态筛选 / 一批 id）',
   security: [{ adminToken: [] }],
-  request: { query: z.object({ q: z.string().optional(), active: z.string().optional(), ids: z.string().optional() }) },
+  request: { query: AdminArticleListQuerySchema },
   responses: {
     200: {
       content: { 'application/json': { schema: AdminArticleListResponseSchema } },
@@ -108,16 +109,16 @@ const adminListRoute = createRoute({
 adminRoutes.openapi(adminListRoute, async (c) => {
   /**
    * ⭐ 参数都是**可选**的，因为这个接口现在同时服务两件事：
-   *    · admin 的列表（带搜索 / 只看上线）；
+    *    · admin 的列表（带搜索 / 发布状态筛选；筛选结果最多 200 条）；
    *    · admin 拆句时的"这句库里有没有"（一次问一批 id，见 `ids` 参数）。
    * ⚠️ 一次最多回 200 条：这是管理台，不是数据导出接口。
    */
   const q = (c.req.query('q') ?? '').trim()
-  const activeOnly = c.req.query('active') === '1'
+  const activeParam = c.req.query('active')
   const idsParam = (c.req.query('ids') ?? '').trim()
 
   const where = []
-  if (activeOnly) where.push(eq(articles.isActive, true))
+  if (activeParam !== undefined) where.push(eq(articles.isActive, activeParam === '1'))
   if (idsParam) {
     const ids = idsParam.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 200)
     if (ids.length === 0) return c.json({ ok: true, data: { items: [] } }, 200)
@@ -146,7 +147,7 @@ adminRoutes.openapi(adminListRoute, async (c) => {
       createdAt: articles.createdAt,
     })
     .from(articles)
-    .where(where.length ? and(...where) : undefined)
+  .where(where.length ? and(...where) : undefined)
     .orderBy(desc(articles.createdAt))
     .limit(200)
 

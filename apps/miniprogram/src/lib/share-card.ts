@@ -76,7 +76,7 @@ export interface ShareCardModel {
   bg: string
   /** 卡片正文色（固定 #290E2A） */
   fg: string
-  /** 底部总分旁边的三个测评维度分值条（地道 / 精准 / 流利；缺数据 = []） */
+  /** 底部总分旁边的三个测评维度分值条（韵律 / 精准 / 流利；缺数据 = []） */
   dims: ShareCardDim[]
   /**
    * ⭐ 这次分享有没有开放语音（ActionSheet 选择）。

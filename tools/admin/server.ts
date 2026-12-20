@@ -224,13 +224,14 @@ async function envProblem(mode: Mode): Promise<string | null> {
  *    "这台机器能不能连到那个库"。走接口之后，管理台只需要服务端地址 + 令牌。
  *
  * @param q      搜索词（服务端筛；客户端只拿到最近 200 条，自己筛会漏）
- * @param opts.activeOnly 只要上线的
+ * @param opts.activeOnly 兼容旧调用，只要上线的
+ * @param opts.active 精确筛选发布状态；false 代表未发布
  * @param opts.ids       只要这些 id（拆句时"这句库里有没有"用）
  */
 async function fetchArticles(
   mode: Mode,
   q = '',
-  opts: { activeOnly?: boolean; ids?: string[] } = {},
+  opts: { active?: boolean; activeOnly?: boolean; ids?: string[] } = {},
 ): Promise<Array<Record<string, unknown>>> {
   const base = serverUrlOf(mode)
   const token = varsOf(mode).ADMIN_TOKEN
@@ -239,7 +240,8 @@ async function fetchArticles(
 
   const params = new URLSearchParams()
   if (q) params.set('q', q)
-  if (opts.activeOnly) params.set('active', '1')
+  if (opts.active !== undefined) params.set('active', opts.active ? '1' : '0')
+  else if (opts.activeOnly) params.set('active', '1')
   if (opts.ids?.length) params.set('ids', opts.ids.join(','))
   const qs = params.toString()
 
@@ -772,7 +774,7 @@ async function contentOf(mode: Mode, id: string): Promise<Record<string, unknown
 }
 
 /** 列表：全部从库读（正文也已经是库里的列） */
-async function listArticles(mode: Mode, q: string, limit: number) {
+async function listArticles(mode: Mode, q: string, limit: number, active?: boolean) {
   /**
    * ⚠️ 列表**走服务端接口**（`GET /api/admin/articles`）—— 不连库。
    *    以前这里是"查库 + 用 contentOf 逐条读正文"，而那条链在 dev/prod 上根本走不通
@@ -782,7 +784,7 @@ async function listArticles(mode: Mode, q: string, limit: number) {
    *    而那种错看起来像"数据丢了"。
    * ⚠️ `limit` 现在只是**本机再截一刀**（服务端固定回最多 200 条）。
    */
-  const rows = await fetchArticles(mode, q, {})
+  const rows = await fetchArticles(mode, q, { active })
   const out = rows.slice(0, limit).map((r) => {
     return {
       id: String(r.id),
@@ -1665,7 +1667,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (path === '/api/articles' && req.method === 'GET') {
     const q = url.searchParams.get('q') ?? ''
     const limit = Math.min(Number(url.searchParams.get('limit') ?? 200) || 200, 500)
-    const list = await listArticles(S.env, q, limit)
+    const activeParam = url.searchParams.get('active')
+    const active = activeParam === '0' ? false : activeParam === '1' ? true : undefined
+    const list = await listArticles(S.env, q, limit, active)
     // ⚠️ 标签映射与档位顺序只给一份（服务端是唯一来源，前端不自己抄）
     return ok(res, {
       env: S.env,

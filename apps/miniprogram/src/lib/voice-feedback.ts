@@ -8,7 +8,7 @@ import type { ScoreParts } from '@jushuo/shared'
  *   2. 三项都 <40 → keep-it-up（💪 继续加油！）
  *   3. 三项都 <60 → not-bad（👏 还不错！）
  *   4. 其余取最高的一维 → impressive-accent / very-accurate / very-fluent
- * 同分按「地道 → 精准 → 流利」固定顺序取第一个（稳定，不随机）。
+ * 同分按「韵律 → 精准 → 流利」固定顺序取第一个（稳定，不随机）。
  *
  * ⚠️ 「全部」条件要求三个维度都有有限数；缺分时只按已有维度的最高分，不猜。
  * ⚠️ 与是否首次挑战 / 是否刷新最佳无关 —— 旧的 first / newhigh / keep 九选一规则作废。
@@ -37,7 +37,7 @@ export interface VoiceFeedback extends VoiceFeedbackCopy {
 
 const COPY: Record<VoiceFeedbackKey, VoiceFeedbackCopy> = {
   excellence: { emoji: '💯', text: '太惊艳了！' },
-  'impressive-accent': { emoji: '👍', text: '口音很地道！' },
+  'impressive-accent': { emoji: '👍', text: '韵律很棒！' },
   'very-fluent': { emoji: '👍', text: '很流利！' },
   'very-accurate': { emoji: '👍', text: '很精准！' },
   'not-bad': { emoji: '👏', text: '还不错！' },

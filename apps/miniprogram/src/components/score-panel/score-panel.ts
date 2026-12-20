@@ -12,7 +12,7 @@ import { scoreDigitsOf } from '../../lib/score-digits'
 
 /**
  * 三个测评维度的颜色 key —— 落到 score-bar 的 bg-assessment-* 工具类（uno.config 的 assessment）。
- * ⚠️ 颜色按统一测评色的画面（参考稿 / 分享卡同款）：地道紫、精准橙、流利青绿。
+ * ⚠️ 颜色按统一测评色的画面（参考稿 / 分享卡同款）：韵律紫、精准橙、流利青绿。
  *    注意 uno.config 里 #EF7203 的 key 是 assessment.fluency、#21B99B 的 key 是 assessment.accuracy
  *    —— key 名与这里的中文维度名相反，别按 key 名字面硬对（按画面色走）。
  */
@@ -34,7 +34,7 @@ Component({
   properties: {
     /** 一位小数的总分文本，如 '98.9' */
     score: { type: String, value: '0.0' },
-    /** renderParts 的输出：{ key,label,value,pct }[]；只取地道/精准/流利 */
+    /** renderParts 的输出：{ key,label,value,pct }[]；只取韵律/精准/流利 */
     dims: { type: Array, value: [] },
     /** 页面算好的确认页入场延迟（ms）：词块依次上完色后才让分值条 / 总分滚轮起跑 */
     revealDelay: { type: Number, value: 0 },

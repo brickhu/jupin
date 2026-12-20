@@ -78,7 +78,7 @@ export interface WordPhoneDetail {
  * ⭐ 讯飞 ISE 的四个**句级原始维度**（需要 extra_ability: multi_dimension 才会返回）。
  *
  * ⚠️ 下面先记引擎原始 total 的推导；**这不是我们产品的总分口径**。
- *    产品 v4 用 50% 地道 + 25% 准确 + 25% 流利，再扣词均/音节均/pitch/完整度，
+ *    产品 v4 用 50% 韵律 + 25% 准确 + 25% 流利，再扣词均/音节均/pitch/完整度，
  *    见 `packages/shared/src/scoring.ts`。
  *
  * ⚠️ 掌握它们的真实关系，否则界面上很容易把话说过头：
@@ -106,7 +106,7 @@ export interface ScoreDimensions {
   accuracy: number
   /** 流利度（引擎原始句级；v4 中占 25%） */
   fluency: number
-  /** 标准度/地道（引擎原始句级；v4 中占 50%） */
+  /** 标准度/韵律（引擎原始句级；v4 中占 50%） */
   standard: number
   /** 完整度（v4：<85 不出分；>99 按 100；85–99 先做漏读复核） */
   integrity: number
@@ -1149,7 +1149,7 @@ export interface ArticleParticipationRow {
    */
   reachedAt: string
   /**
-   * ⭐ 被采纳那一份的分数明细（地道 / 精准 / 流利；老数据 / 没有明细 ⇒ null）。
+    * ⭐ 被采纳那一份的分数明细（韵律 / 精准 / 流利；老数据 / 没有明细 ⇒ null）。
    *    ⚠️ 端侧走 `renderParts` 展示三项，缺项不补 0。
    */
   scoreParts: ScoreParts | null

@@ -15,10 +15,12 @@ import { buildWordInfo } from './word-info'
  * 给用户确认的一条候选 —— 在 ArticleCandidate 基础上多出
  * 表格编号 / 内容 id / 是否已在待发布（同一个 id 不重复生成）。
  */
-export interface DraftCandidate extends Omit<ArticleCandidate, 'text'> {
+export interface DraftCandidate extends Omit<ArticleCandidate, 'text' | 'sourceText'> {
   /** 表格编号（1-based）——用户选「1、3」就看它 */
   index: number
   text: string
+  /** 中文输入时保留用户给的原句，供候选表人工核对翻译；英文输入为空。 */
+  sourceText?: string
   id: string
   /** B267 后 LLM 会挑 emphasized words；旧版没有就空数组（记录结构仍稳定） */
   emphasis: string[]
@@ -48,6 +50,7 @@ export function prepareCandidates(list: ArticleCandidate[], pendingIds: Set<stri
     const id = articleIdOf(text)
     return {
       ...c,
+      sourceText: c.sourceText ?? undefined,
       text,
       author: c.author ?? split.author ?? null,
       words: info.words,
@@ -103,11 +106,11 @@ export function cellText(v: unknown): string {
     .trim()
 }
 
-/** 给用户确认的表格（# / 纠错后正文 / 作者 / 译文 / 难度 / 标签 / 备注） */
+/** 给用户确认的候选表（# / 中文原句 / 英文正文 / 作者 / 中文译文 / 难度 / 标签 / 备注） */
 export function candidateTable(candidates: DraftCandidate[]): string {
   const lines = [
-    '| # | 英文（纠错后） | 作者 | 译文 | 难度 | 标签 | 备注 |',
-    '|---|---|---|---|---|---|---|',
+    '| # | 中文原句 | 英文（纠错后 / 翻译） | 作者 | 译文 | 难度 | 标签 | 备注 |',
+    '|---|---|---|---|---|---|---|---|',
   ]
   for (const c of candidates) {
     const notes: string[] = []
@@ -119,6 +122,7 @@ export function candidateTable(candidates: DraftCandidate[]): string {
       '| ' +
         [
           c.index,
+          cellText(c.sourceText) || '—',
           cellText(c.text),
           cellText(c.author) || '—',
           cellText(c.translation) || '—',

@@ -19,12 +19,12 @@ import {
 const w = (score: number, dp?: 'omission' | 'mispronunciation' | 'insertion' | 'repetition') => ({ score, ...(dp ? { dp } : {}) })
 const same = (score: number, n: number) => Array.from({ length: n }, () => w(score))
 
-describe('scoreSentence —— 地道 50 / 准确 25 / 流利 25 + 四项缺口扣分', () => {
+describe('scoreSentence —— 韵律 50 / 准确 25 / 流利 25 + 四项缺口扣分', () => {
   it('没有词 → null（调用方退回引擎总分，不要给 0 分）', () => {
     expect(sentenceScore([])).toBeNull()
   })
 
-  it('⭐ 权重：地道 50 / 准确 25 / 流利 25，和为 1', () => {
+  it('⭐ 权重：韵律 50 / 准确 25 / 流利 25，和为 1', () => {
     expect(SCORE_WEIGHTS.standard).toBe(0.5)
     expect(SCORE_WEIGHTS.accuracy).toBe(0.25)
     expect(SCORE_WEIGHTS.fluency).toBe(0.25)
@@ -298,4 +298,3 @@ describe('wordLevel —— 逐词四档颜色', () => {
     expect(wordLevel(84.96)).toBe('ok')
   })
 })
-

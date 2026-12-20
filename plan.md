@@ -27,6 +27,20 @@
 
 ## 在做
 
+- [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
+  · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
+  **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
+
+- [ ] **B269** **admin 句库列表按发布状态筛选并批量上架**
+  · 句库列表增加发布状态筛选，能筛出未发布句子；支持当前筛选结果多选 / 全选，并一键上架。
+  · 上架前清楚展示影响条数并二次确认；操作遵守既有发布校验与状态流转，失败项可识别且不会误报成功。
+  **做完的标志**：可筛选未发布句子，对当前加载的最多 200 条结果多选 / 全选批量上架；列表状态即时更新；后端/前端测试与 `pnpm check` 通过。
+
+- [ ] **B268** **jupin skill 支持中文金句翻译后入库生产**
+  · 用户可直接粘贴中文原创/金句，skill 自动翻译成自然、适合朗读的英文候选，再按现行句库标准生成译文、难度、标签、tips、词表等；句子表确认后复用现有 build 生产流程。
+  · 明确区分「用户提供的中文原句」与「机器生成的英文正文」；中文输入时译文直接沿用中文原句，不再二次翻译；英文输入的中文译文要简洁、有中文之美与共鸣感，避免直译腔。展示中文原句、英文候选及译文供用户审核；作者不可猜，版权 / 来源不清的内容需提示审核。
+  **做完的标志**：直接输入中文金句可完成候选生成和查重；生成表经用户确认后，现有两音色音频 / timing / 封面 / 词表 / 静态预览流程可用；英文输入原流程不回归；测试通过。
+
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
   · Qwen 语速用独立 `input.rate` 而不是指令里的 slowly；新短模板实测默认 1.0 约 9 秒（中性 8.2），1.35 会降到约 6.8 秒并把强调冲淡，因此不强制调高。
@@ -341,7 +355,7 @@
   **做完的标志**：回归表有结论；dev 5 条按新权重正确出分；已知限制写进结果与文档；用户确认后才推 prod。
 
 - [ ] **B226** **评分 v4：讯飞 50/25/25 + 细节扣减 + 完整度修复**（2026-12-16 用户定）
-  · 基础分：`0.50×地道(standard) + 0.25×准确(accuracy) + 0.25×流利(fluency)`。
+  · 基础分：`0.50×韵律(standard) + 0.25×准确(accuracy) + 0.25×流利(fluency)`。
   · 扣减：`0.02×(100−词均) + 0.01×(100−音节均) + 0.01×(100−pitch 相似度) + (100−完整度)`；四项都是 0–100 的缺口，数据缺失不按 0 分扣。
   · `词均` = 讯飞词 `total_score` 的算术平均；`音节均` = 讯飞 `syll_score` 的算术平均；
     `pitch 相似度` = 本地 F0 语调相似度（`f0Track` + `compareProsody`，用户音 vs 同句默认标准音）——不调讯飞；扣分率 1%。
@@ -349,7 +363,7 @@
     `85–99` ⇒ 对 0 时长 omission 用 System One 复核（整句音频 + 原文 + 第几个词；choice：读了/漏读）。
     复核“读了” ⇒ 撤销该 omission，并从词均、音节均分母里剔除该词及其音节；修复后完整度重算。
   · 新 `scoreParts` 保留 `standard/accuracy/fluency/wordMean/syllableMean/pitch/completeness`，旧成绩不回溯。
-  · 结果页只展示 **地道 / 精准 / 流利** 三项；词均、音节均、pitch、完整度只作后台算分维度，不显示。旧成绩没有 `standard` 就显示「—」。
+  · 结果页只展示 **韵律 / 精准 / 流利** 三项；词均、音节均、pitch、完整度只作后台算分维度，不显示。旧成绩没有 `standard` 就显示「—」。
   · 2026-12-16 confirm 页新布局：`score-bar`（标签/彩条/分数）+ `score-panel`（三条张到 pct、右侧逐位滚轮总分从 00.0 起）；底部改分隔线 + 前高→本次 + 圆形确认。条用 CSS width transition，总分用逐位 translateY transition，不逐帧 setData。
   **做完的标志**：纯函数单测 + 修复器单测；两句 9 人 + Abby/Betty 数值与离线表一致（舍入内）；旧记录仍可渲染；`pnpm check` 绿。
 
@@ -2300,7 +2314,7 @@
     `assessment.{accent:'#8A38F5', fluency:'#EF7203', accuracy:'#21B99B'}`。
   · `sentence-item` 两条分支的 `bg-page-on/20` → `bg-score-normal/20`（Uno 的 `/20` 现在产出
     `rgba(var(--colors-score-normal-rgb), 0.2)`）；其它三档保持 `bg-score-*/20`。
-  · `score-panel` / `score-bar` 的颜色从内联色值改成 `bg-assessment-*`：standard(地道)→accent、
+  · `score-panel` / `score-bar` 的颜色从内联色值改成 `bg-assessment-*`：standard(韵律)→accent、
     accuracy(精准)→accuracy、fluency(流利)→fluency；轨道用同色低透明度。删旧的 COLORS / color / track 属性。
   · 同步 `ui-kit/color-tokens.ts`（score-normal 新值 + assessment 三项），以及硬编码镜像
     score 四档色的 share-card / participations（normal 也变 #0A7178）。
@@ -2323,7 +2337,7 @@
   · 做完的标志：canvas 测试断言整数位 y = 原来 + 8（小数位仍 1004 / 整数 1012）；构建 / 测试通过。
 
 - [x] **B242** **战绩分享卡：译文 / 用户名 / 维度标签统一 20px；头像旁文案改「<username>的金句听读」**（2026-12-17 用户）
-  · 用户：「译文，用户名，地道，标准，流利 字号统一为20px」「头像旁边的文案修改为：<username>的金句听读」
+  · 用户：「译文，用户名，韵律，标准，流利 字号统一为20px」「头像旁边的文案修改为：<username>的金句听读」
   · 战绩卡译文从 24 改 20（金句卡仍 24；它的 TRANS_FONT 不共享）；昵称与维度标签本来 20 不动。
   · 头像旁文案 `nickname + 的听读挑战` → `nickname + 的金句听读`。
   · 做完的标志：canvas 测试断言头像文案 / 译文 20px / 维度标签 20px；金句卡测试不回归。
@@ -2332,7 +2346,7 @@
   · 用户：「简化一下分值条，直接显示数值吧…数值颜色用对应的评测维度的专用色」
   · share-card 的 dims 增加 `value`（= renderParts 的 `d.value`，一位小数）。
   · canvas 不再画 80×12 条 / 轨道，改「标签：数值」三行；数值 20px，颜色按参考稿：
-    地道 #8A38F5 / 精准 #EF7203 / 流利 #21B99B。
+    韵律 #8A38F5 / 精准 #EF7203 / 流利 #21B99B。
   · 同时统一 score-panel 的维度角：按参考稿 精准=#EF7203、流利=#21B99B
     （uno.config 里这两个值的 key 名是 assessment.fluency / accuracy，别按 key 名硬对）。
   · ⚠️ 用户后续：整数位不要下移 8px（真机与模拟器渲染不同）⇒ 撤回 B241 的 `SCORE_INT_OFFSET_Y`，整数/小数恢复顶边对齐。
@@ -2520,11 +2534,11 @@
     离开 confirm 清掉 footer 计时器；相关守门测试 + `pnpm check`。
 
 - [x] **B265** **confirm 反馈改为按三维分 6 类（新 6 条人声 + 顶部点评替换）**（2026-12-17 用户定）
-  · 用户：声音太闷 + 6 类规则：全 ≥90 → excellence「💯 太惊艳了！」；地道最高 → impressive accent!
-    「👍 口音很地道！」；流利最高 → very fluent!「👍 很流利！」；精准最高 → very accurate!「👍 很精准！」；
+  · 用户：声音太闷 + 6 类规则：全 ≥90 → excellence「💯 太惊艳了！」；韵律最高 → impressive accent!
+    「👍 韵律很棒！」；流利最高 → very fluent!「👍 很流利！」；精准最高 → very accurate!「👍 很精准！」；
     全 <60 → not bad!「👏 还不错！」；全 <40 → keep it up!「💪 继续加油！」。用户更正：Authentic accent → impressive accent。
   · `lib/voice-feedback.ts`：`voiceFeedbackOf(parts)` → `{ key, emoji, text }`；优先级 全≥90 → 全<40 → 全<60 →
-    最高维（同分按 地道→精准→流利）；缺维不做「全部」判断。confirm 顶部那行「👍 第N次挑战」有分时换成
+    最高维（同分按 韵律→精准→流利）；缺维不做「全部」判断。confirm 顶部那行「👍 第N次挑战」有分时换成
     这个 emoji + 文案，缺分才回退旧文案。人声用 Shihan / drama-3 的 6 条英文短句
     （`tools/generate-feedback-audio.mjs` + manifest 同步）；play.ts 的 CUE_SRCS / CUE_VOLUME 换新 key、旧 9 条音频删掉。
   · 「待确认战绩」胶囊 → `openPending` 也带 `voiceFeedbackKey`（不再只在 applyResult 新出分才带）；
@@ -2765,10 +2779,10 @@
 
 - [x] **B299** **学习建议升级：朗读技巧 / 语法理解各 3–5 条、内容更具体**（2026-12-18 用户定）
   · 用户：「我觉得现在的朗读技巧，语法理解上我觉得写得太简单了」＋例：
-    朗读「把 to 的发音简化为 t，会让连读更顺畅」「from it 的 m 和 it 连起来读成 mit，听感更地道」；
+    朗读「把 to 的发音简化为 t，会让连读更顺畅」「from it 的 m 和 it 连起来读成 mit，听感更自然」；
     语法「从结构上看就是标准的主谓宾，XXX 是主语，XXX 是谓语，XXX 是宾语，其他本质都是修饰词」；
     「一般根据句子的复杂度各自拆分为 3-5 条 tips」。
-  · `article-meta.ts` 的 tips 提示词重写：reading 改成 3–5 条**具体发音技巧**（哪几个词 + 实际怎么读 + 为什么更顺 / 更地道；
+  · `article-meta.ts` 的 tips 提示词重写：reading 改成 3–5 条**具体发音技巧**（哪几个词 + 实际怎么读 + 为什么更顺 / 更有韵律；
     弱读 / 省音 / 连读 / 重音 / 停顿 / 语调）；grammar 改成 3–5 条**结构拆解**（先主谓宾 / 主系表等骨架，再讲从句 / 修饰 / 时态…）。
     旧的「一句 100 字朗读建议 + 跟挑战宣言拼段 + 按档位开场白」那套口令删掉。
   · `normalizeTips` 上限 6 → 10（两类各最多 5 条）；客户端详情页按「朗读技巧」「语法理解」分组、编号 1. 2. 3. 展示；

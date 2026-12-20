@@ -21,7 +21,7 @@
 ### 一句话取舍
 
 > **打分单价已经从"要不要省钱"变成"不用考虑"的量级**（0.0015–0.005 元/次）。
-> 真正决定架构的是三件事：**① 你要不要"实时中间结果"；② 你要不要"韵律/地道度"维度；③ 微信域名白名单强制你必须自建中转后端。**
+> 真正决定架构的是三件事：**① 你要不要"实时中间结果"；② 你要不要"韵律"维度；③ 微信域名白名单强制你必须自建中转后端。**
 
 ---
 
@@ -141,7 +141,7 @@
 - 音节组仅 `en-US`；音素"名称"仅 `en-US`(IPA) 与 `en-US`/`zh-CN`(SAPI)。
 - 维度：**Accuracy / Fluency / Completeness / Miscue**（漏读 Omission / 多读 Insertion），外加 **Prosody（韵律）**。
 - **共 33 个 locale**，含 `en-US` / `en-GB` / `zh-CN` / `zh-HK` / `zh-TW`；每个语言在**所有 speech-to-text 区域**可用。
-- **⚠️ ProsodyScore 仅 `en-US`。** 若要打"地道度/自然度"，题库语音建议全量锁 `en-US`，否则素材之间评分维度不可比。
+- **⚠️ ProsodyScore 仅 `en-US`。** 若要评韵律表现，题库语音建议全量锁 `en-US`，否则素材之间评分维度不可比。
 - **超过 30 秒必须走连续模式，而连续模式不支持 EnableMiscue** → 漏读/多读需自研对齐。
 - PronScore 权重（✅）：把四项从低到高排成 s0…s3，朗读带韵律 = `0.4×s0 + 0.2×s1 + 0.2×s2 + 0.2×s3` —— **最低分权重最大**，这是"短板决定总分"的设计，和国内厂商的加权平均口径**不能直接互比分数**。
 - 内容评估（Content Assessment：语法/词汇/话题）：**SDK 内建版已从 1.46.0 下线**，官方替代方案是自调 Azure OpenAI `gpt-4o`，**官方未给该链路定价**。
@@ -379,5 +379,4 @@ let manager = plugin.getSoeRecorderManager({
 | 百度智能云 语音产品清单 | https://cloud.baidu.com/doc/SPEECH/s/Al9mh44v7 |
 | 微信官方 · 使用插件 | https://developers.weixin.qq.com/miniprogram/dev/framework/plugin/using.html |
 | 微信官方 · 网络（域名白名单） | https://developers.weixin.qq.com/miniprogram/dev/framework/ability/network.html |
-
 

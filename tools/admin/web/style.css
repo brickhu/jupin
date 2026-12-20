@@ -126,6 +126,8 @@ main { padding: 18px 18px 60px; }
 
 .toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
 .toolbar input[type="search"] { max-width: 340px; }
+.toolbar #publish-filter { width: auto; min-width: 130px; }
+.toolbar #publish-visible { white-space: nowrap; }
 .empty { padding: 40px 0; text-align: center; }
 
 /* ---------- 列表 ---------- */
@@ -139,6 +141,8 @@ table.list th { font-size: 12px; color: var(--muted); font-weight: 500; backgrou
 table.list tr:last-child td { border-bottom: none; }
 table.list tbody tr:hover { background: #1a1f29; }
 th.c-play, td.c-play { width: 62px; }
+th.c-select, td.c-select { width: 42px; text-align: center; }
+td.c-select input, th.c-select input { width: auto; margin: 0; vertical-align: middle; }
 th.c-diff, td.c-diff { width: 76px; }
 th.c-time, td.c-time { width: 150px; }
 th.c-state, td.c-state { width: 88px; }

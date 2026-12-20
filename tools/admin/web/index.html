@@ -43,6 +43,12 @@
       <section id="view-library" class="view">
         <div class="toolbar">
           <input id="q" type="search" placeholder="搜英文原句或中文译文…" autocomplete="off" />
+          <select id="publish-filter" aria-label="按发布状态筛选">
+            <option value="">全部状态</option>
+            <option value="0">未发布</option>
+            <option value="1">已发布</option>
+          </select>
+          <button type="button" id="publish-visible" class="primary" disabled>批量上架</button>
           <span id="count" class="muted tiny"></span>
           <span class="grow"></span>
           <span class="muted tiny">添加句子：对助手说「jupin」或「添加金句」</span>
@@ -51,6 +57,7 @@
         <table class="list">
           <thead>
             <tr>
+          <th class="c-select"><input type="checkbox" id="select-all-header" aria-label="全选当前加载结果" title="全选当前加载结果（最多 200 条）" /></th>
               <th class="c-play">试听</th>
               <th class="c-cover">封面</th>
               <th>英文原句</th>

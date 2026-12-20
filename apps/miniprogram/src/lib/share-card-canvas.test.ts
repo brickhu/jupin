@@ -71,7 +71,7 @@ const MODEL: ShareCardModel = {
   bg: '#FDFDFD',
   fg: '#290E2A',
   dims: [
-    { key: 'standard', label: '地道', value: '80.1', pct: 80 },
+    { key: 'standard', label: '韵律', value: '80.1', pct: 80 },
     { key: 'accuracy', label: '精准', value: '90.2', pct: 90 },
     { key: 'fluency', label: '流利', value: '70.3', pct: 70 },
   ],
@@ -229,9 +229,9 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     // 不再画 80×12 的条
     expect(fills.some((f) => f.h === 12 && ['#8A38F5', '#21B99B', '#EF7203'].includes(f.color))).toBe(false)
 
-    // 标签 + 数值，数值颜色分别对应：地道紫 / 精准橙 / 流利青绿
+    // 标签 + 数值，数值颜色分别对应：韵律紫 / 精准橙 / 流利青绿
     const expected: [string, string, string][] = [
-      ['地道：', '80.1', '#8A38F5'],
+      ['韵律：', '80.1', '#8A38F5'],
       ['精准：', '90.2', '#EF7203'],
       ['流利：', '70.3', '#21B99B'],
     ]
@@ -280,7 +280,7 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
 
     const trans = texts.find((t) => t.text.startsWith('悲观'))
     expect(trans?.font).toContain('20px')
-    for (const label of ['地道：', '精准：', '流利：']) {
+    for (const label of ['韵律：', '精准：', '流利：']) {
       expect(texts.find((t) => t.text === label)?.font).toContain('20px')
     }
   })

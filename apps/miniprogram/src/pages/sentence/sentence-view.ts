@@ -35,7 +35,11 @@ export interface SentenceView {
   /** CEFR 档位（A1…C2）；'' = 内容里没有（老正文），不补默认值 */
   difficultyLabel: string
   tags: string[]
+  /** 分类一行直接展示的文案（用中文逗号分隔） */
+  tagsText: string
   words: SentenceWordView[]
+  /** 词汇表折叠条上的句重音摘要（例：2重读，3弱读） */
+  stressSummary: string
   /** '' = 没有（整块不显示） */
   challenge: string
   /** ⭐ 朗读技巧（3–5 条，按展示顺序）；空数组 = 这一组不显示 */
@@ -100,7 +104,13 @@ export function buildSentenceView(
     difficultyLabel,
     /** ⭐ 只显示 12 个共鸣标签；老标签留在数据里，但不进前端 */
     tags: knownTagsOf(detail.tags),
+    tagsText: knownTagsOf(detail.tags).join('，'),
     words,
+    stressSummary:
+      words.filter((w) => w.stressLabel === '重读').length +
+      '重读，' +
+      words.filter((w) => w.stressLabel === '弱读').length +
+      '弱读',
     challenge: String(detail.challenge ?? '').trim(),
     /**
      * ⭐ 学习建议：按 kind 分成「朗读技巧」「语法理解」两组，各自 3–5 条、按顺序编号显示。
