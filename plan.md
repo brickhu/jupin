@@ -625,15 +625,6 @@
   传 `loading`，就绪后切 `unplay`；失败回 `unplay` 可重试（**不许停在永远转的 spinner**）。
   **做完的标志**：首次进首页 / 弱网时，按钮先转圈再变成喇叭；点转圈中的按钮不会静默无反应。
 
-- [ ] **B384** **词典无静态发音的词不再直连有道（500 + 解码错误），直接退微信 TTS**（用户 2026-12-22 日志：
-  `GET https://dict.youdao.com/dictvoice?audio=growth-driven&type=1 500` / `Unable to decode audio data`）
-  · `dictAudioSrcOfEntry`：词条查到了、但 `audio.us` / `audio.uk` 都是 null ⇒ 返回空串（不拼有道直连 URL），
-    由调用方走微信 TTS；词条都没查到（entry null）仍保留有道直连兜底。
-    `growth-driven` 这类连字符复合词有道回 500「returned null audio」，静态 ref 为空还直连 ⇒ 必然报错。
-  · 短按点词 / 词卡 / 词级评分明细 / 生词列表 / 生词复习都改用这个入口。
-  **做完的标志**：点 `growth-driven` 不再出现有道 500 / 解码错误，直接出 TTS 音；正常有静态发音的词不受影响；
-  相关测试、typecheck、build 通过。
-
 ### C. 上线 / 运维
 
 - [ ] **C1** dev / prod 跑迁移 **0031–0034** —— 内容是「清库 + id 缩到 16 位 + 删冗余列」；跑完靠 `SEED_ON_START` 重灌种子并上传新音频。⚠️ 推 `dev` 会自动触发（AUTO_MIGRATE + SEED_ON_START）
@@ -3303,6 +3294,15 @@
   · 旧基础库（没有 WebAudio）仍回退 InnerAudioContext；抽 `standardAudioAudible` 纯函数 + 单测守两路。
   **做完的标志**：短按单词播放时 `playing=false`、`npLevel=0`、背景 scale 回 1（底部光不亮 / 不缩放）；
   WebAudio 路径下 WebAudio 自己在播仍算数；相关测试、typecheck 通过。
+
+- [x] **B384** **词典无静态发音的词不再直连有道（500 + 解码错误），直接退微信 TTS**（用户 2026-12-22 日志：
+  `GET https://dict.youdao.com/dictvoice?audio=growth-driven&type=1 500` / `Unable to decode audio data`）
+  · `dictAudioSrcOfEntry`：词条查到了、但 `audio.us` / `audio.uk` 都是 null ⇒ 返回空串（不拼有道直连 URL），
+    由调用方走微信 TTS；词条都没查到（entry null）仍保留有道直连兜底。
+    `growth-driven` 这类连字符复合词有道回 500「returned null audio」，静态 ref 为空还直连 ⇒ 必然报错。
+  · 短按点词 / 词卡 / 词级评分明细 / 生词列表 / 生词复习都改用这个入口。
+  **做完的标志**：点 `growth-driven` 不再出现有道 500 / 解码错误，直接出 TTS 音；正常有静态发音的词不受影响；
+  相关测试、typecheck、build 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
