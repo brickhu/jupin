@@ -27,10 +27,6 @@
 
 ## 在做
 
-- [ ] **B369** **所有弹窗面板统一用 rawTheme 的新 Float 阴影**
-  · rawTheme.boxShadow 改为 flat / uplift / float / inner / none 后，half-screen-dialog 与 action-sheet 原有的 `shadow-lg` 改为 `shadow-float`；ui-dialog 补上 `shadow-float`。面板底色 page-1 + 边框 page-2 不变。
-  **做完的标志**：half-screen-dialog / action-sheet / ui-dialog 三个面板根节点都用 `shadow-float`；相关测试、typecheck 与 build 通过。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3215,6 +3211,10 @@
 - [x] **B368** **所有弹窗面板加 1px page-2 高亮边框**
   · half-screen-dialog 的边框色从 `border-page-1` 改成 `border-page-2`（本来就有 `border-2 border-solid`）；action-sheet 与 ui-dialog 的面板根节点补上 `border-2 border-solid border-page-2`。2rpx = 稿上的 1px。
   **做完的标志**：三个弹窗面板都用 1px 的 page-2 边框；相关测试、typecheck 与 build 通过。
+
+- [x] **B369** **所有弹窗面板统一用 rawTheme 的新 Float 阴影**
+  · rawTheme.boxShadow 改为 flat / uplift / float / inner / none 后，half-screen-dialog 与 action-sheet 原有的 `shadow-lg` 改为 `shadow-float`；ui-dialog 补上 `shadow-float`。面板底色 page-1 + 边框 page-2 不变。
+  **做完的标志**：half-screen-dialog / action-sheet / ui-dialog 三个面板根节点都用 `shadow-float`；相关测试、typecheck 与 build 通过。
 
 - [x] **B369** **首页浏览态短按单词直接播发音，不展开词卡**（用户 2026-12-21）
   · 浏览态词块短按 ⇒ 走和词卡同一条发音链路（静态词典音频 → 有道直连 → 微信 TTS），
