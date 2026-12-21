@@ -13,7 +13,7 @@ describe('stats-block', () => {
     expect(TS).toContain("value: { type: String")
     expect(WXML).toContain('{{label}}')
     expect(WXML).toContain('{{value}}')
-    expect(WXML).toContain('bg-page-1')
+    expect(WXML).toContain('bg-page-2')
     expect(WXML).toContain('text-page-on')
     expect(TS).toContain("externalClasses: ['custom-class', 'label-class', 'value-class']")
     expect(WXML).toContain('custom-class')
