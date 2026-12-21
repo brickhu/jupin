@@ -110,10 +110,17 @@ function newScratch() {
     /** 邀请卡的点赞请求在飞（同一条不重入） */
     sharedInviteLikeBusy: false,
     /**
-     * 浏览态短按单词的发音代次：每次短按 +1，切屏 / 离页 / 弹词卡也 +1。
-     * 异步查词回来只认当前代次 —— 上一条晚到的请求不能再出声。
+     * 浏览态短按单词的发音状态（只给短按用，不进渲染）。
+     * · `word`：正在查词 / 取音的词（空串 = 没有在途请求）；同一词非空时重复短按直接忽略。
+     * · `token`：每次新短按 +1；切屏 / 离页 / 弹词卡也 +1，晚到的异步结果据此作废。
+     * · `loadingTimer` / `loadingShown`：延迟 120ms 才弹 loading（本地缓存命中不闪）。
      */
-    wordSpeakSeq: 0,
+    wordSpeak: {
+      word: '',
+      token: 0,
+      loadingTimer: null as ReturnType<typeof setTimeout> | null,
+      loadingShown: false,
+    },
   }
 }
 
@@ -329,6 +336,7 @@ Page({
    * @param kind 内容种类
    */
   onOpenUserSheet() {
+    this.cancelWordSpeak()
     this.setData({ userSheetVisible: true, categorySheetVisible: false })
   },
 
@@ -384,6 +392,16 @@ Page({
      * 否则它可能在录音中才出声，被麦克风录进去。
      */
     if (d.kind === 'state' && String(d.state || '') !== 'browsing') this.cancelWordSpeak()
+    /** 去二级页 / 回 confirm / 弹分享菜单：离开当前浏览上下文，在途的短按发音一并作废 */
+    if (
+      d.kind === 'detail' ||
+      d.kind === 'board' ||
+      d.kind === 'best' ||
+      d.kind === 'pending' ||
+      d.kind === 'shareBest'
+    ) {
+      this.cancelWordSpeak()
+    }
     /** ⭐ confirm 大按钮 ⇒ 唯一真正的结算（写接口 / 失败处理都在控制器里） */
     if (d.kind === 'confirm') {
       this.data.scratch.controller?.confirmCheck()
@@ -468,17 +486,23 @@ Page({
    * · 原声让路：播放中 / 缓冲中暂停（保留位置），加载中取消这一轮加载；
    *   单词播完不自动续播原声 —— 继续只能点句子空白处。
    * · 音源与词卡同一套：静态词典音频 → 有道直连 → 微信 TTS。
-   * · 每次 +1 代次：异步查词晚到的旧请求在 `isLive` 处作废（同一词 350ms 内的
-   *   第二下仍是双击收藏，不重播）。
+   * · 同词加载中：重复短按直接吞掉（不重复查词 / 停声 / 重置 loading）；换词才开新的一轮，
+   *   旧请求在 `isLive` 处作废（同一词 350ms 内的第二下仍是双击收藏，不重播）。
+   * · 远端慢加载：120ms 后弹「加载单词发音」，出声 / 失败 / 取消时收起。
    */
   async onWordPlay(e: WechatMiniprogram.CustomEvent<{ word?: string; index?: number }>) {
     if (this.data.playerState !== 'browsing') return
     const word = String(e.detail?.word || '')
     if (!word) return
 
-    const s = this.data.scratch
-    const seq = ++s.wordSpeakSeq
-    const isLive = () => seq === s.wordSpeakSeq
+    const ws = this.data.scratch.wordSpeak
+    /** ⭐ 同一个词还在查词 / 取音：这次短按是手抖，直接忽略（不做任何一次新请求） */
+    if (ws.word === word) return
+    /** 换词 / 上一轮已经结束：收掉上一轮的 loading 提示，开新的一代 */
+    this.hideWordSpeakLoading()
+    const token = ++ws.token
+    ws.word = word
+    const isLive = () => ws.token === token
 
     const player = this.selectComponent('#player') as unknown as PlayerHandle | null
     const ps = playbackState()
@@ -487,6 +511,17 @@ Page({
     /** 停掉上一词 / 其他旁路试听（单例播放器；不传代次之外的任何回调） */
     stopAudio()
 
+    /**
+     * 120ms 后再弹 loading：本地已缓存时直接出声，不让快路径闪一下转圈；
+     * 远端查词慢时用户马上能看到「正在加载」，不会以为没点上而连点。
+     */
+    ws.loadingTimer = setTimeout(() => {
+      ws.loadingTimer = null
+      if (ws.token !== token || ws.word !== word) return
+      ws.loadingShown = true
+      wx.showLoading({ title: '加载单词发音', mask: false })
+    }, 120)
+
     let ok = false
     try {
       ok = await playWordPronunciation(word, { isLive })
@@ -494,12 +529,31 @@ Page({
       ok = false
     }
     if (!isLive()) return
+    /** 出声 / 失败都收掉加载提示；这个锁同时解开 —— 播放中再点同一个词 = 再听一遍 */
+    this.hideWordSpeakLoading()
+    ws.word = ''
     if (!ok) wx.showToast({ title: '这个单词没播出来，再试一次', icon: 'none' })
+  },
+
+  /** 收起短按发音的加载提示（只关自己开过的那一次 loading，不碰原声） */
+  hideWordSpeakLoading() {
+    const ws = this.data.scratch.wordSpeak
+    if (ws.loadingTimer !== null) {
+      clearTimeout(ws.loadingTimer)
+      ws.loadingTimer = null
+    }
+    if (ws.loadingShown) {
+      ws.loadingShown = false
+      wx.hideLoading()
+    }
   },
 
   /** 作废在途的短按发音并停掉当前旁路声音（原声暂停态不动：点空白处还能继续） */
   cancelWordSpeak() {
-    this.data.scratch.wordSpeakSeq += 1
+    const ws = this.data.scratch.wordSpeak
+    ws.token += 1
+    ws.word = ''
+    this.hideWordSpeakLoading()
     stopAudio()
   },
 
@@ -532,6 +586,8 @@ Page({
    * ⚠️ 面板出现**不自动播放**任何声音（默认列表的 autoplay 关了，分享语音也由用户点才播）。
    */
   async openSharedInvite(participationId: string, audio = false): Promise<void> {
+    /** 要在浏览态上盖浮层：在途的短按发音先作废，别让查词晚到后在浮层里出声 */
+    this.cancelWordSpeak()
     try {
       const rec = await fetchParticipationDetail(participationId, audio)
       if (!rec) {
@@ -603,7 +659,7 @@ Page({
   /** 点右上角关闭 / 点遮罩：收起面板、停掉声音；底部仍是默认随机推荐列表，且不自动播放 */
   onSharedInviteClose(): void {
     this.setData({ 'sharedInvite.visible': false })
-    stopAudio()
+    this.cancelWordSpeak()
   },
 
   /**
@@ -614,7 +670,7 @@ Page({
   onSharedInviteJoin(): void {
     const articleId = this.data.sharedInvite.articleId
     this.setData({ 'sharedInvite.visible': false })
-    stopAudio()
+    this.cancelWordSpeak()
     if (articleId) this.data.scratch.controller?.locate(articleId)
   },
 
@@ -708,10 +764,12 @@ Page({
   // ── 顶栏 ────────────────────────────────────────────────────
   /** 双击顶栏「回到最新」→ 控制器定位到最近一批的首句 */
   onBackToLatest() {
+    this.cancelWordSpeak()
     this.data.scratch.controller?.backToLatest()
   },
 
   onOpenCategory() {
+    this.cancelWordSpeak()
     this.setData({ categorySheetVisible: true, userSheetVisible: false })
   },
 
@@ -724,6 +782,7 @@ Page({
    * ⚠️ 不能用 `go()`：这里要拿 navigateTo 的 success 回调。
    */
   onOpenSearch() {
+    this.cancelWordSpeak()
     openSearchPage(() => {
       this.setData({ categorySheetVisible: false })
     })
@@ -1098,6 +1157,7 @@ Page({
     }
     const articleId = String(info?.articleId ?? '')
     if (!articleId || !String(info?.text ?? '').trim()) return
+    this.cancelWordSpeak()
     this.setData({
       quoteShare: {
         visible: true,

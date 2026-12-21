@@ -66,7 +66,7 @@ describe('shared-invite — 听读挑战邀请半屏', () => {
   it('关闭：收半屏 + 停声，不自动播放；默认随机推荐列表仍照常加载（autoplay=false）', () => {
     const close = methodBody('onSharedInviteClose', 'onSharedInviteJoin')
     expect(close).toContain("this.setData({ 'sharedInvite.visible': false })")
-    expect(close).toContain('stopAudio()')
+    expect(close).toContain('cancelWordSpeak()')
     expect(close).not.toContain('play')
     expect(PAGE).not.toContain('onSharedInviteCancel')
     expect(PAGE).not.toContain('onSharedInvitePlayVoice')
@@ -94,7 +94,7 @@ describe('shared-invite — 听读挑战邀请半屏', () => {
   it('参与挑战：隐藏半屏 → locate(articleId)（新 seed + resetFeed 刷新列表并锁定目标金句）', () => {
     const join = methodBody('onSharedInviteJoin', 'onSharedInviteStatusTap')
     expect(join).toContain("this.setData({ 'sharedInvite.visible': false })")
-    expect(join).toContain('stopAudio()')
+    expect(join).toContain('cancelWordSpeak()')
     expect(join).toContain('controller?.locate(articleId)')
     expect(PAGE_WXML).toContain('bind:join="onSharedInviteJoin"')
     expect(PAGE_WXML).toContain('bind:close="onSharedInviteClose"')

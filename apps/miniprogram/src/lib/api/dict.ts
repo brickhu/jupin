@@ -73,6 +73,8 @@ const TTL_MS = VOCAB_CLIENT_CACHE_DAYS * 24 * 60 * 60 * 1000
 
 /** 本次运行的内存缓存（避免每次读 storage） */
 let mem: Record<string, DictEntry> | null = null
+/** 在途查词：同一词的并发调用共用一条 Promise（连续短按 / 词卡同时查词只发一次请求） */
+const inflight = new Map<string, Promise<{ entry: DictEntry | null; error?: string }>>()
 
 function load(): Record<string, DictEntry> {
   if (mem) return mem
@@ -130,26 +132,39 @@ export function toDictEntry(view: DictEntryView): DictEntry {
  * ⚠️ **失败要带原因**：`error` 是给界面的那句话 ——
  *    "没展示"分不清是没网、服务端挂了、还是词典真没有，而处理方式不同。
  */
-export async function lookupWord(
+export function lookupWord(
   raw: string,
 ): Promise<{ entry: DictEntry | null; error?: string }> {
   const word = cleanWord(raw)
-  if (!word) return { entry: null, error: '空词' }
+  if (!word) return Promise.resolve({ entry: null, error: '空词' })
 
   const store = load()
   const hit = store[word]
-  if (hit && Date.now() - hit.at < TTL_MS) return { entry: hit }
+  if (hit && Date.now() - hit.at < TTL_MS) return Promise.resolve({ entry: hit })
 
-  try {
-    const { entry } = await lookupDict(word)
-    if (!entry) return { entry: null, error: '词典里查不到这个词' }
-    const parsed = toDictEntry(entry)
-    store[word] = parsed
-    save()
-    return { entry: parsed }
-  } catch (err) {
-    return { entry: null, error: (err as Error)?.message || '查词失败' }
-  }
+  /**
+   * ⭐ **同一词的查词还在路上**：后来者直接等这一条，不再打一次 `/api/dict/:word`。
+   *   连续短按 / 词卡与短按撞车都走这里；请求结束（成功或失败）就释放，失败可重试。
+   */
+  const running = inflight.get(word)
+  if (running) return running
+
+  const task = (async (): Promise<{ entry: DictEntry | null; error?: string }> => {
+    try {
+      const { entry } = await lookupDict(word)
+      if (!entry) return { entry: null, error: '词典里查不到这个词' }
+      const parsed = toDictEntry(entry)
+      store[word] = parsed
+      save()
+      return { entry: parsed }
+    } catch (err) {
+      return { entry: null, error: (err as Error)?.message || '查词失败' }
+    } finally {
+      inflight.delete(word)
+    }
+  })()
+  inflight.set(word, task)
+  return task
 }
 
 /** 已缓存的词条数（自检/调试用） */
