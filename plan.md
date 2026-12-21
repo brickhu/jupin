@@ -27,11 +27,6 @@
 
 ## 在做
 
-- [ ] **B366** **接入 OpenPencil Opacity/10–90，把应用里的 opacity 用法归到变量**
-  · Numbers/Opacity 的 9 个变量（10–90 → 0.1–0.9）进 `rawTheme.opacity` 和 preflight `--opacity-*`；自定义 rule 让 `opacity-10..90` 输出 `var(--opacity-*)`，0 / 100 继续走 Uno 默认。
-  · 检查全应用 opacity 用法：方括号任意值（`opacity-[0.72]` 等）和非整十档（35 / 55 / 75 / 85）归到最近设计 token；动态 `style="opacity:{{…}}"` 与动画中间帧保留，不走静态刻度。
-  **做完的标志**：`opacity-50` 的产物是 `opacity:var(--opacity-50)`，`--opacity-10..90` 由 preflight 输出；WXML 里非标准 opacity 类清零；相关测试与 build 通过。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3202,6 +3197,11 @@
 - [x] **B365** **分类面板搜索框底色改为 page-2**
   · `category-sheet.wxml` 的搜索入口（bindtap="onSearch" 的胶囊按钮）底色从 `bg-page-1` 改为 `bg-page-2`；12 个分类格子保持 `bg-page-2`。
   **做完的标志**：搜索框底色是 `bg-page-2`；分类网格测试与 build 通过。
+
+- [x] **B366** **接入 OpenPencil Opacity/10–90，把应用里的 opacity 用法归到变量**
+  · Numbers/Opacity 的 9 个变量（10–90 → 0.1–0.9）进 `rawTheme.opacity` 和 preflight `--opacity-*`；自定义 rule 让 `opacity-10..90` 输出 `var(--opacity-*)`，0 / 100 继续走 Uno 默认。
+  · 检查全应用 opacity 用法：方括号任意值（`opacity-[0.72]` 等）和非整十档（35 / 55 / 75 / 85）归到最近设计 token；动态 `style="opacity:{{…}}"` 与动画中间帧保留，不走静态刻度。
+  **做完的标志**：`opacity-50` 的产物是 `opacity:var(--opacity-50)`，`--opacity-10..90` 由 preflight 输出；WXML 里非标准 opacity 类清零；相关测试与 build 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
