@@ -2,7 +2,7 @@
  * ⭐⭐ **听读挑战邀请 · 扫码回流半屏**（prd §7.11a；2026-12-20 改版，设计稿 1339:2588 / 1557:6173）。
  *
  * 首页照常加载默认推荐流后，把别人分享的那条战绩以半屏盖上来：
- *   · 外层 = `half-screen-dialog`（固定高度 85vh；标题栏「听读挑战邀请」+ 关闭）；
+ *   · 外层 = `half-screen-dialog` 的 grabber 抽屉（初始 85vh，上滑展开 / 下拉关闭；无标题栏与关闭按钮）；
  *   · 主体 = 和排行榜完全同一张 `leaderboard-card`（页面用 leaderboardCardOf 造好 card 视图）；
  *   · 底部两态：已参与「你的最佳得分X，位列第N」+「再次挑战这一句」；
  *     未参与「你还没有参与过」+「参与挑战这一句」。
@@ -34,14 +34,6 @@ Component({
   },
 
   methods: {
-    /**
-     * 自定义 titlebar 的关闭按钮：直接抛 close，由页面把 show 置 false；
-     * half-screen-dialog 的 show observer 会走收回动画（与父级直接隐藏同一条路）。
-     */
-    onTitleClose() {
-      this.triggerEvent('close', { source: 'button' })
-    },
-
     onDialogClose(e: WechatMiniprogram.CustomEvent<{ source?: string }>) {
       this.triggerEvent('close', e.detail || {})
     },

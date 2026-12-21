@@ -22,19 +22,21 @@ function methodBody(name: string, nextMarker: string): string {
  *   半屏外壳 + 排行榜同款战绩卡 + 底部参与两态 + 关闭 / 参与挑战的列表语义。
  */
 describe('shared-invite — 听读挑战邀请半屏', () => {
-  it('外层用 half-screen-dialog（fixed 高度，自定义 titlebar「听读挑战邀请」+ 关闭），不再用 ui-dialog', () => {
+  it('外层用 half-screen-dialog 的 grabber 抽屉（85vh 起，上滑展开 / 下拉关闭；无标题栏和关闭按钮），不再用 ui-dialog', () => {
     expect(WXML).toContain('<view slot="content" class="px-5"')
     expect(WXML).not.toContain('pt-2')
     expect(JSON_CFG.usingComponents['half-screen-dialog']).toBe('/components/half-screen-dialog/half-screen-dialog')
     expect(JSON_CFG.usingComponents['ui-dialog']).toBeUndefined()
     expect(WXML).toContain('<half-screen-dialog')
-    expect(WXML).toContain('mode="fixed"')
+    expect(WXML).toContain('mode="large"')
     expect(WXML).toContain('height="85vh"')
-    expect(WXML).toContain('slot="titlebar"')
-    expect(WXML).toContain('class="flex items-center justify-between gap-2 min-h-[64px]"')
-    expect(WXML).toContain('听读挑战邀请')
+    expect(WXML).toContain('grabber="{{true}}"')
+    expect(WXML).not.toContain('slot="titlebar"')
+    expect(WXML).not.toContain('onTitleClose')
+    expect(WXML).not.toContain('aria-label="关闭"')
     expect(WXML).toContain('slot="footer"')
     expect(WXML).not.toContain('<ui-dialog')
+    expect(TS).not.toContain('onTitleClose')
     // 半屏自己登记 overlayPause；组件不能再自己算一遍
     expect(TS).not.toContain('overlayPause')
   })
@@ -80,9 +82,9 @@ describe('shared-invite — 听读挑战邀请半屏', () => {
     expect(PAGE).not.toContain('player.play(0)')
   })
 
-  it('面板 85vh 封顶；卡片按 85vh 剩余空间收缩（rpx 部分跟屏宽换算而不是写死 px）', () => {
-    expect(WXML).toContain('height:calc(85vh - 124rpx - 152px)')
-    expect(WXML).toContain('height:calc(85vh - 124rpx - 118px - env(safe-area-inset-bottom))')
+  it('面板初始 85vh；卡片按 grabber 后的剩余空间收缩（rpx 部分跟屏宽换算而不是写死 px）', () => {
+    expect(WXML).toContain('height:calc(85vh - 124rpx - 124px)')
+    expect(WXML).toContain('height:calc(85vh - 124rpx - 90px - env(safe-area-inset-bottom))')
     // 不再用设计稿 985rpx 封顶：剩余视口多少，卡片就多高（小屏由卡片内部 scroll-view 滚）
     expect(WXML).not.toContain('max-height:985rpx')
   })

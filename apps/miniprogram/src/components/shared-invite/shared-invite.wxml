@@ -1,27 +1,19 @@
 <!--
-  ⭐ 听读挑战邀请（2026-12-20 改版）：half-screen-dialog 半屏 + 排行榜同一张 leaderboard-card。
-  ⚠️ 标题栏用 titlebar 插槽（字号 / 关闭钮对齐设计稿；默认半屏标题条被插槽顶掉）。
+  ⭐ 听读挑战邀请：half-screen-dialog 的 grabber 抽屉 + 排行榜同一张 leaderboard-card。
+  ⚠️ 没有 titlebar / 关闭按钮：抓手可下拉关闭、上滑展开（初始 85vh）。
   ⚠️ card 是 LeaderboardCardView（页面 leaderboardCardOf 产物）；全部交互事件原样上抛给页面。
 -->
-<half-screen-dialog show="{{show}}" mode="fixed" height="85vh"
+<half-screen-dialog show="{{show}}" mode="large" height="85vh" grabber="{{true}}"
                     bind:close="onDialogClose">
-  <view slot="titlebar" class="flex items-center justify-between gap-2 min-h-[64px]">
-    <view class="min-w-0 flex-1 text-lg leading-[1.4] font-medium text-page-on truncate">听读挑战邀请</view>
-    <view class="flex-none w-[24px] h-[24px] flex items-center justify-center" aria-role="button" aria-label="关闭"
-          hover-class="opacity-60" bindtap="onTitleClose">
-      <ui-icon name="local:close" class="text-[16px] leading-none" />
-    </view>
-  </view>
-
   <view slot="content" class="px-5" style="margin-bottom:-24px;">
     <!--
-      面板总高封顶 85vh；卡片自动吃掉 85vh 里除标题栏 / footer / 边框 / 安全区外的全部高度：
+      面板初始总高 85vh；卡片自动吃掉 85vh 里除抓手 / footer / 边框 / 安全区外的全部高度：
       85vh − footer 里随屏宽缩放的 124rpx（状态行 32rpx + 按钮 92rpx）
-      − 固定 118px（titlebar 64 + footer 上 16 / 间隔 24 / 下 8 + 边框 4 + 2px 余地）− 底部安全区。
+      − 固定 90px（抓手 36 + footer 上 16 / 间隔 24 / 下 8 + 边框 4 + 2px 余地）− 底部安全区。
       ⚠️ 不能把 footer / 行高写死成 px：rpx 随屏宽变，换宽度会溢出出滚动条。
     -->
     <view wx:if="{{card}}" class="w-full"
-          style="height:calc(85vh - 124rpx - 152px);height:calc(85vh - 124rpx - 118px - env(safe-area-inset-bottom));">
+          style="height:calc(85vh - 124rpx - 124px);height:calc(85vh - 124rpx - 90px - env(safe-area-inset-bottom));">
       <leaderboard-card rank="{{card.rank}}" userId="{{card.userId}}" nickname="{{card.nickname}}"
                         avatar="{{card.avatar}}" scoreInt="{{card.scoreInt}}" scoreDec="{{card.scoreDec}}"
                         dims="{{card.dims}}" parts="{{card.parts}}" variants="{{card.variants}}"
