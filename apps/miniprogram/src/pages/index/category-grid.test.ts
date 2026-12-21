@@ -16,4 +16,9 @@ describe('分类浏览 · 3 列网格', () => {
     expect(WXML).toMatch(/<view[^>]*bindtap="onSearch"/)
     expect(WXML).toContain('搜索金句')
   })
+
+  it('⭐ 分类格子的底色是 page-2，搜索框仍是 page-1', () => {
+    expect(WXML).toMatch(/class="[^"]*\bbg-page-2\b[^"]*"[^>]*data-tag=/)
+    expect(WXML).toMatch(/class="[^"]*bg-page-1[^"]*"[^>]*bindtap="onSearch"/)
+  })
 })

@@ -22,7 +22,7 @@
   <view class="flex flex-col">
     <view class="flex flex-wrap gap-[24rpx]">
       <view wx:for="{{cats}}" wx:key="tag" wx:for-item="c"
-            class="box-border flex flex-col items-center justify-center gap-1 py-[24rpx] rounded-md bg-page-1 {{category === c.tag ? 'shadow-[inset_0_0_0_2rpx_var(--colors-accent)]' : ''}}" style="flex:1 1 28%"
+            class="box-border flex flex-col items-center justify-center gap-1 py-[24rpx] rounded-md bg-page-2 {{category === c.tag ? 'shadow-[inset_0_0_0_2rpx_var(--colors-accent)]' : ''}}" style="flex:1 1 28%"
             data-tag="{{c.tag}}" bindtap="onPick">
         <text class="text-[length:56rpx] leading-[1.15]">{{c.emoji}}</text>
         <text class="text-sm {{category === c.tag ? 'text-accent font-semibold' : 'text-page-on'}}">{{c.tag}}</text>
