@@ -27,10 +27,6 @@
 
 ## 在做
 
-- [ ] **B360** **撤销按钮 default 色系（规则复杂；按钮默认仍 primary）**
-  · 用户 2026-12-21 拍板：不提供 default 这种按钮色，撤回 B358 / B359。删除 default 颜色与 `--ub-outline` 特殊分支，outline 回到 `--ub-bg`；`<ui-button>` 不传 color 仍是 primary。ui-kit 的按钮色板也不再列 surface / default，只保留 primary / accent / success / warning / error。
-  **做完的标志**：`COLORS` 只有五个语义色、不含 default / surface；buttonStyle 回到通用的 `--colors-<color>` / `--colors-<color>-on` 规则与 `--ub-bg` outline；相关测试与 build 通过。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3177,6 +3173,10 @@
 - [x] **B359** **default 按钮的 outline 用 --ub-fg 做边框和文字色**（已撤销，见 B360）
   · `default` 的 outline 不吃 `--ub-bg`（page-2），边框与文字改用 `--ub-fg`（page-on）；其他按钮颜色的 outline 仍用 `--ub-bg`，禁用态的淡化色也跟各自 outline 色走。
   **做完的标志**：`buttonStyle({ color: 'default' })` 为 outline 提供 `var(--ub-fg)`；`.ub-outline` 的 border-color / color 用该变量；相关测试与 build 通过。
+
+- [x] **B360** **撤销按钮 default 色系（规则复杂；按钮默认仍 primary）**
+  · 用户 2026-12-21 拍板：不提供 default 这种按钮色，撤回 B358 / B359。删除 default 颜色与 `--ub-outline` 特殊分支，outline 回到 `--ub-bg`；`<ui-button>` 不传 color 仍是 primary。ui-kit 的按钮色板也不再列 surface / default，只保留 primary / accent / success / warning / error。
+  **做完的标志**：`COLORS` 只有五个语义色、不含 default / surface；buttonStyle 回到通用的 `--colors-<color>` / `--colors-<color>-on` 规则与 `--ub-bg` outline；相关测试与 build 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
