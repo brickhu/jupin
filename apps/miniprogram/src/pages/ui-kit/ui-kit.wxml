@@ -175,7 +175,7 @@
 
   <!-- ═══ 10. half-screen-dialog：titlebar 窗口 + grabber 的 fit-content / large 两种模式 ═══ -->
   <view class="text-40rpx text-page-on font-medium mt-4 mb-1">half-screen-dialog</view>
-  <view class="text-24rpx text-page-on/50 mb-6">grabber 两种模式：fit-content（内容撑高、max-height=75vh、不可上滑）与 large（默认全屏可用高；填 height 即两段式，初始 height，上滑一律展开到全屏）。无 grabber 的 titlebar 窗口默认 fit-content，可用 fixed + height 固定。grabber 生效时 title 失效，只认 titlebar 插槽；content 拉通全宽。</view>
+  <view class="text-24rpx text-page-on/50 mb-6">grabber 两种模式：fit-content（内容撑高、max-height=85vh、不可上滑）与 large（默认全屏可用高；填 height 即两段式，初始 height，上滑一律展开到全屏）。无 grabber 的 titlebar 窗口默认 fit-content，可用 fixed + height 固定。grabber 生效时 title 失效，只认 titlebar 插槽；content 拉通全宽。</view>
   <view class="card p-3 mb-6">
     <view class="flex flex-wrap gap-2">
       <ui-button size="sm" roundness="full" data-mode="fit-content" bind:press="onOpenHalfScreen">fit-content</ui-button>

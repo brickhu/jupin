@@ -1,13 +1,13 @@
 <!--
   ⭐ 听读挑战邀请：half-screen-dialog 的 grabber 抽屉 + 排行榜同一张 leaderboard-card。
-  ⚠️ 没有 titlebar / 关闭按钮：抓手可下拉关闭、上滑展开（初始 85vh）。
+  ⚠️ 没有 titlebar / 关闭按钮：抓手可下拉关闭；fit-content 最高 85vh，不可上滑展开。
   ⚠️ card 是 LeaderboardCardView（页面 leaderboardCardOf 产物）；全部交互事件原样上抛给页面。
 -->
-<half-screen-dialog show="{{show}}" mode="large" height="85vh" grabber="{{true}}"
+<half-screen-dialog show="{{show}}" mode="fit-content" grabber="{{true}}"
                     bind:close="onDialogClose">
   <view slot="content" class="px-5" style="margin-bottom:-24px;">
     <!--
-      面板初始总高 85vh；卡片自动吃掉 85vh 里除抓手 / footer / 边框 / 安全区外的全部高度：
+      面板 fit-content 最高 85vh；卡片自动吃掉 85vh 里除抓手 / footer / 边框 / 安全区外的全部高度：
       85vh − footer 里随屏宽缩放的 124rpx（状态行 32rpx + 按钮 92rpx）
       − 固定 90px（抓手 36 + footer 上 16 / 间隔 24 / 下 8 + 边框 4 + 2px 余地）− 底部安全区。
       ⚠️ 不能把 footer / 行高写死成 px：rpx 随屏宽变，换宽度会溢出出滚动条。

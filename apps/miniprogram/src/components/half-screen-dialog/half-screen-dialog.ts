@@ -18,8 +18,8 @@ import {
  * ⭐ 半屏弹窗（独立探索组件）：按 grabber 分两类窗口，不再按头部样式分支。
  *
  * - 两类窗口：
- *   · 无 grabber 的 titlebar 半屏：默认 fit-content（内容撑高，最大 75vh）；显式 fixed + height 固定高。
- *   · grabber 窗口：fit-content（内容撑高、上限 75vh、不可上滑）或 large（默认屏幕高度减状态条高）。
+ *   · 无 grabber 的 titlebar 半屏：默认 fit-content（内容撑高，最大 85vh）；显式 fixed + height 固定高。
+ *   · grabber 窗口：fit-content（内容撑高、上限 85vh、不可上滑）或 large（默认屏幕高度减状态条高）。
  *     large + height 是两段式：初始 height，上滑展开到 large 全高；设置高度一律允许上滑为全屏。
  *   grabber 窗口默认没有 titlebar（title 失效）；只有 titlebar 插槽能提供自定义标题条。
  * - 关闭统一：先 `setData({ show:false })` 走收起动画，再 `triggerEvent('close')`；父级只需要在

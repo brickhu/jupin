@@ -168,10 +168,10 @@ describe('half-screen-dialog 的 grabber 单击运行时', () => {
     expect(top.events).toContainEqual({ name: 'close', detail: { source: 'drag' } })
   })
 
-  it('grabber + fit-content：max-height 75vh，上滑不展开，单击抓手仍可关闭', () => {
+  it('grabber + fit-content：max-height 85vh，上滑不展开，单击抓手仍可关闭', () => {
     const inst = mount({ mode: 'fit-content', grabber: true, show: true })
     expect(inst.data.windowMode).toBe('fit-content')
-    expect(inst.data.windowStyle).toContain('max-height:75vh;')
+    expect(inst.data.windowStyle).toContain('max-height:85vh;')
     inst.onDragStart(touch(200))
     inst.onDragMove(touch(140))
     inst.onDragEnd()

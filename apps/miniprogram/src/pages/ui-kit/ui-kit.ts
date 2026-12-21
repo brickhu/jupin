@@ -173,7 +173,7 @@ function halfScreenCase(key: string): HalfScreenCase {
         footer: false,
         customTitlebar: true,
         titlebarText: '抓手 · fit-content',
-        note: 'grabber + fit-content：内容多高撑多高，max-height=75vh；不允许上滑。',
+        note: 'grabber + fit-content：内容多高撑多高，max-height=85vh；不允许上滑。',
         rows: [1, 2, 3, 4, 5, 6, 7, 8],
       }
     case 'grabber-large':
@@ -220,7 +220,7 @@ function halfScreenCase(key: string): HalfScreenCase {
         grabber: false,
         footer: false,
         customTitlebar: false,
-        note: 'titlebar 窗口 fit-content（默认）：内容多高撑多高，最多 75vh。',
+        note: 'titlebar 窗口 fit-content（默认）：内容多高撑多高，最多 85vh。',
         rows: [1, 2, 3],
       }
   }

@@ -1,5 +1,5 @@
 <!--
-  ⭐ 半屏弹窗（独立探索组件）：grabber 窗口支持 fit-content（75vh 上限、不可上滑）与 large（默认全屏，height=两段式起点）。
+  ⭐ 半屏弹窗（独立探索组件）：grabber 窗口支持 fit-content（85vh 上限、不可上滑）与 large（默认全屏，height=两段式起点）。
   ⚠️ 关闭统一走 requestClose：先 setData({ show:false }) 再 triggerEvent close。
   ⚠️ 抓手只在 grabber=true 时出现（无论 mode 是 fit-content 还是 large）。
   ⚠️ 默认标题条：左侧 title、右侧关闭；传 titlebar 插槽即覆盖默认条（title 失效）。
@@ -12,7 +12,7 @@
 
   <!--
     窗口尺寸由 windowStyle 统一给出：
-    fit-content=高度 auto / 75vh 上限；fixed=titlebar 窗口外部 height；large=屏幕高度减状态条高（带 height 时是两段式起点）。
+    fit-content=高度 auto / 85vh 上限；fixed=titlebar 窗口外部 height；large=屏幕高度减状态条高（带 height 时是两段式起点）。
     top / bottom 同时留给 large / 上滑全屏，底部安全区统一落在面板。
   -->
   <view class="absolute left-0 right-0 bottom-0 z-[1] box-border flex flex-col min-h-0 bg-page-1 text-page-on rounded-t-lg border-page-2 border-2 border-solid shadow-float transition-transform duration-[220ms] ease-out {{entered ? 'translate-y-0' : 'translate-y-full'}}"

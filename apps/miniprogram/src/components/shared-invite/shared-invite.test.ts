@@ -22,14 +22,14 @@ function methodBody(name: string, nextMarker: string): string {
  *   半屏外壳 + 排行榜同款战绩卡 + 底部参与两态 + 关闭 / 参与挑战的列表语义。
  */
 describe('shared-invite — 听读挑战邀请半屏', () => {
-  it('外层用 half-screen-dialog 的 grabber 抽屉（85vh 起，上滑展开 / 下拉关闭；无标题栏和关闭按钮），不再用 ui-dialog', () => {
+  it('外层用 half-screen-dialog 的 fit-content grabber 抽屉（最高 85vh，仅下拉关闭；无标题栏和关闭按钮），不再用 ui-dialog', () => {
     expect(WXML).toContain('<view slot="content" class="px-5"')
     expect(WXML).not.toContain('pt-2')
     expect(JSON_CFG.usingComponents['half-screen-dialog']).toBe('/components/half-screen-dialog/half-screen-dialog')
     expect(JSON_CFG.usingComponents['ui-dialog']).toBeUndefined()
     expect(WXML).toContain('<half-screen-dialog')
-    expect(WXML).toContain('mode="large"')
-    expect(WXML).toContain('height="85vh"')
+    expect(WXML).toContain('mode="fit-content"')
+    expect(WXML).not.toContain('height="85vh"')
     expect(WXML).toContain('grabber="{{true}}"')
     expect(WXML).not.toContain('slot="titlebar"')
     expect(WXML).not.toContain('onTitleClose')
@@ -82,7 +82,7 @@ describe('shared-invite — 听读挑战邀请半屏', () => {
     expect(PAGE).not.toContain('player.play(0)')
   })
 
-  it('面板初始 85vh；卡片按 grabber 后的剩余空间收缩（rpx 部分跟屏宽换算而不是写死 px）', () => {
+  it('面板 fit-content 最高 85vh；卡片按 grabber 后的剩余空间收缩（rpx 部分跟屏宽换算而不是写死 px）', () => {
     expect(WXML).toContain('height:calc(85vh - 124rpx - 124px)')
     expect(WXML).toContain('height:calc(85vh - 124rpx - 90px - env(safe-area-inset-bottom))')
     // 不再用设计稿 985rpx 封顶：剩余视口多少，卡片就多高（小屏由卡片内部 scroll-view 滚）

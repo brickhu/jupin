@@ -1,9 +1,9 @@
 /**
  * ⭐ 半屏弹窗的纯逻辑：窗口模式、抓手拖动、上滑展开与抓手条变形。
  *
- * 无 grabber 的 titlebar 窗口：fit-content 默认（75vh 上限）；fixed + height 固定高。
+ * 无 grabber 的 titlebar 窗口：fit-content 默认（85vh 上限）；fixed + height 固定高。
  * grabber 窗口：
- *   - fit-content：内容撑高，max-height=75vh，不允许上滑；
+ *   - fit-content：内容撑高，max-height=85vh，不允许上滑；
  *   - large：默认全屏可用高度（screenHeight - statusBarHeight）；
  *   - large + height：两段式，初始 height，上滑展开到 large 全高。
  * 沿用 WeUI 示例的 56px 阈值；抓手条固定 4px 高 / 2px 圆角，拖动反馈改为透明度。
@@ -11,7 +11,7 @@
 export type HalfScreenMode = 'fixed' | 'large' | 'fit-content'
 
 export const HALF_SCREEN_MODES: readonly HalfScreenMode[] = ['fixed', 'large', 'fit-content']
-export const FIT_CONTENT_MAX_HEIGHT = '75vh'
+export const FIT_CONTENT_MAX_HEIGHT = '85vh'
 export const FALLBACK_FIXED_HEIGHT = '60vh'
 export const FALLBACK_STATUS_BAR_HEIGHT = 20
 
@@ -88,7 +88,7 @@ export interface HalfScreenWindowStyleInput {
  * 窗口的内联尺寸样式。
  * fixed：外部 height 指定高，max-height 再兜一层顶部安全区；
  * large：默认「屏幕高度 - 状态条」；带 height 且未 expanded 时是两段式的第一段；
- * large expanded：铺到状态栏下方；fit-content：高度 auto + 75vh 上限（grabber 也不上滑）。
+ * large expanded：铺到状态栏下方；fit-content：高度 auto + 85vh 上限（grabber 也不上滑）。
  */
 export function windowStyleOf(input: HalfScreenWindowStyleInput): string {
   const mode = normalizeMode(input.mode)

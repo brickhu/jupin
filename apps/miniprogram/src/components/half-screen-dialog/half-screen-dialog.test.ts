@@ -49,9 +49,9 @@ describe('half-screen-dialog 窗口模式', () => {
     expect(TS).toContain('effectiveWindowMode(this.data.mode, this.data.grabber)')
   })
 
-  it('fit-content：内容撑高、height:auto、max-height:75vh', () => {
+  it('fit-content：内容撑高、height:auto、max-height:85vh', () => {
     expect(windowStyleOf({ mode: 'fit-content', metrics: METRICS })).toBe(
-      'top:auto;height:auto;max-height:75vh;',
+      'top:auto;height:auto;max-height:85vh;',
     )
     expect(WXML).toContain('{{windowStyle}}')
   })
@@ -76,7 +76,7 @@ describe('half-screen-dialog 窗口模式', () => {
     )
   })
 
-  it('large + height 是两段式：初始 height，expanded 到全屏；fit-content 永远 75vh 上限', () => {
+  it('large + height 是两段式：初始 height，expanded 到全屏；fit-content 永远 85vh 上限', () => {
     expect(hasStepHeight('44vh')).toBe(true)
     expect(hasStepHeight('')).toBe(false)
     expect(hasStepHeight(0)).toBe(false)
@@ -87,7 +87,7 @@ describe('half-screen-dialog 窗口模式', () => {
       windowStyleOf({ mode: 'large', height: '44vh', expanded: true, metrics: METRICS }),
     ).toBe('top:auto;height:768px;max-height:none;')
     expect(windowStyleOf({ mode: 'fit-content', height: '44vh', metrics: METRICS })).toBe(
-      'top:auto;height:auto;max-height:75vh;',
+      'top:auto;height:auto;max-height:85vh;',
     )
   })
 
