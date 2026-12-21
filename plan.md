@@ -27,11 +27,6 @@
 
 ## 在做
 
-- [ ] **B357** **小程序 rawTheme 对齐 OpenPencil 新设计变量**
-  · 以 `jupin-design.fig` 的 Colors / Numbers 为准重写 `apps/miniprogram/uno.config.mjs` 的 `rawTheme`：Page/1 接原 surface default、Page/2 接原 surface strong，Page/3 与 Page/on 一并入 theme；Primary / Accent / Error / Warning / Success 采纳 DEFAULT、weak、strong、on 全档位（light/dark），score、assessment 沿用新变量。
-  · Numbers 同步按新刻度：spacing 0–10、fontSize xxs–display、borderRadius none–full；旧 surface 与旧命名刻度退出 rawTheme，页面/组件的旧 token 类名和 `--colors-*` / `--spacing-*` / `--fontSize-*` / `--borderRadius-*` 引用同步迁到新名，ui-kit 色板与守门测试同步。
-  **做完的标志**：`uno.config.mjs` 的 rawTheme 与当前设计变量逐项一致（含 light/dark）；源码旧 surface / 旧命名刻度引用清零；`pnpm check` 通过。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -40,11 +35,6 @@
   · 句库列表增加发布状态筛选，能筛出未发布句子；支持当前筛选结果多选 / 全选，并一键上架。
   · 上架前清楚展示影响条数并二次确认；操作遵守既有发布校验与状态流转，失败项可识别且不会误报成功。
   **做完的标志**：可筛选未发布句子，对当前加载的最多 200 条结果多选 / 全选批量上架；列表状态即时更新；后端/前端测试与 `pnpm check` 通过。
-
-- [ ] **B268** **jupin skill 支持中文金句翻译后入库生产**
-  · 用户可直接粘贴中文原创/金句，skill 自动翻译成自然、适合朗读的英文候选，再按现行句库标准生成译文、难度、标签、tips、词表等；句子表确认后复用现有 build 生产流程。
-  · 明确区分「用户提供的中文原句」与「机器生成的英文正文」；中文输入时译文直接沿用中文原句，不再二次翻译；英文输入的中文译文要简洁、有中文之美与共鸣感，避免直译腔。展示中文原句、英文候选及译文供用户审核；作者不可猜，版权 / 来源不清的内容需提示审核。
-  **做完的标志**：直接输入中文金句可完成候选生成和查重；生成表经用户确认后，现有两音色音频 / timing / 封面 / 词表 / 静态预览流程可用；英文输入原流程不回归；测试通过。
 
 - [ ] **B267** **admin 新生成句的标准音演绎管线：标签风格模板 + LLM 强调词 → 机器拼 instruction**
   · LLM 只输出 0–2 个逐字来自正文的 `emphasis`；标签按 12 个共鸣词归 6 种演绎风格（+ neutral 回退），机器层拼成「风格底稿 + `Take a short pause before "X" and stress it.` + `Pause noticeably before "Y" and put strong emphasis on those words.`」；`instruction` 上限 200 字符，admin 的旧指令与旧标准音不回溯替换。
@@ -2561,6 +2551,11 @@
   · 守门测试钉住：事件透传、属性透传、「profile-form 不再有裸 input / textarea」和 JSON 注册；
   **做完的标志**：加入页 / 修改资料页不再直接写原生输入框；typecheck、相关单测与小程序 build 通过。
 
+- [x] **B268** **jupin skill 支持中文金句翻译后入库生产**
+  · 用户可直接粘贴中文原创/金句，skill 自动翻译成自然、适合朗读的英文候选，再按现行句库标准生成译文、难度、标签、tips、词表等；句子表确认后复用现有 build 生产流程。
+  · 明确区分「用户提供的中文原句」与「机器生成的英文正文」；中文输入时译文直接沿用中文原句，不再二次翻译；英文输入的中文译文要简洁、有中文之美与共鸣感，避免直译腔。展示中文原句、英文候选及译文供用户审核；作者不可猜，版权 / 来源不清的内容需提示审核。
+  **做完的标志**：直接输入中文金句可完成候选生成和查重；生成表经用户确认后，现有两音色音频 / timing / 封面 / 词表 / 静态预览流程可用；英文输入原流程不回归；测试通过。
+
 - [x] **B268** **对齐器支持词内 Unicode 横线（receive—until）**（2026-12-17 用户）
   · 用户原句：plainWordsOf 按空白切成 22 个本地词，第 18 个是 receive—until；引擎把 em dash 当词边界拆成 23 段（receive / until）。旧 alignToWords 只按 ASCII '-' 拆，于是这里抛「对齐校验失败」。
   · alignToWords：先试整词对一段（引擎不拆时也能通过），否则按 Unicode 横线（Dash_Punctuation + U+2212）拆片段逐段消费，再合并回一个本地词（start=首段、end=末段）；本地词表 / 时间戳条数不变；硬校验不放松。报错序号改 1-based。
@@ -3165,6 +3160,11 @@
   · 去掉平均最佳成绩排行与 `GET /api/leaderboards/average`（含 shared 类型 / OpenAPI schema / 客户端包装）；换成参与次数排行 `GET /api/leaderboards/participation`，按已出分提交次数（`submissions.status='scored'`，同一句反复读逐次计数、含待确认提交，与个人主页「挑战回合」同口径）降序，只列正常账号且次数 > 0；并列按 userId 升序，返回 `participationCount`、`items` 与 `total`。
   · 页面第二榜改为「📖 参与最多」，值显示「N次」；保留三榜切换、缓存、错误重试与点行去主页。
   **做完的标志**：三个公开接口与页面 / shared / OpenAPI 契约对齐；平均成绩榜残留与替用接口清理干净；typecheck / test / build / check:docs 通过。
+
+- [x] **B357** **小程序 rawTheme 对齐 OpenPencil 新设计变量**
+  · 以 `jupin-design.fig` 的 Colors / Numbers 为准重写 `apps/miniprogram/uno.config.mjs` 的 `rawTheme`：Page/1 接原 surface default、Page/2 接原 surface strong，Page/3 与 Page/on 一并入 theme；Primary / Accent / Error / Warning / Success 采纳 DEFAULT、weak、strong、on 全档位（light/dark），score、assessment 沿用新变量。
+  · Numbers 同步按新刻度：spacing 0–10、fontSize xxs–display、borderRadius none–full；旧 surface 与旧命名刻度退出 rawTheme，页面/组件的旧 token 类名和 `--colors-*` / `--spacing-*` / `--fontSize-*` / `--borderRadius-*` 引用同步迁到新名，ui-kit 色板与守门测试同步。
+  **做完的标志**：`uno.config.mjs` 的 rawTheme 与当前设计变量逐项一致（含 light/dark）；源码旧 surface / 旧命名刻度引用清零；`pnpm check` 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
