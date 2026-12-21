@@ -82,11 +82,11 @@ describe('ui-button 类名拼装', () => {
     expect(style).toContain('--ub-fg: var(--btn-fg, var(--colors-primary-on))')
   })
 
-  it('每个颜色都算成对应的基色/反色（default 用 page-1 / page-on）', () => {
+  it('每个颜色都算成对应的基色/反色（default 用 page-2 / page-on）', () => {
     for (const c of COLORS) {
       const style = buttonStyle({ color: c })
       if (c === 'default') {
-        expect(style, c).toContain('--ub-bg: var(--btn-bg, var(--colors-page-1))')
+        expect(style, c).toContain('--ub-bg: var(--btn-bg, var(--colors-page-2))')
         expect(style, c).toContain('--ub-fg: var(--btn-fg, var(--colors-page-on))')
       } else {
         expect(style, c).toContain(`--ub-bg: var(--btn-bg, var(--colors-${c}))`)
@@ -123,10 +123,10 @@ describe('ui-button 类名拼装', () => {
     expect(buttonStyle({ color: 'surface' })).toContain('--colors-primary')
   })
 
-  it('⭐ default 是独立按钮色：--bg = page-1，--fg = page-on（不是旧 default→primary）', () => {
+  it('⭐ default 是独立按钮色：--bg = page-2，--fg = page-on（不是旧 default→primary）', () => {
     expect(COLORS).toContain('default')
     const style = buttonStyle({ color: 'default' })
-    expect(style).toContain('--ub-bg: var(--btn-bg, var(--colors-page-1))')
+    expect(style).toContain('--ub-bg: var(--btn-bg, var(--colors-page-2))')
     expect(style).toContain('--ub-fg: var(--btn-fg, var(--colors-page-on))')
     expect(style).not.toContain('--colors-primary')
   })

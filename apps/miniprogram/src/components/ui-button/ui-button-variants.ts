@@ -17,7 +17,7 @@ export type IconPosition = 'start' | 'end'
 /** 合法的新取值 */
 export const VARIANTS: readonly Variant[] = ['fill', 'outline', 'ghost', 'glass']
 /**
- * 按钮颜色以设计变量为准：`default`（--bg = page.1 / --fg = page.on）取代旧的 surface。
+ * 按钮颜色以设计变量为准：`default`（--bg = page.2 / --fg = page.on）取代旧的 surface。
  * 没有 surface —— 它的浅色底和浅色字在按钮上不可读（2026-10 已从按钮去掉）。
  */
 export const COLORS: readonly BtnColor[] = [
@@ -91,7 +91,7 @@ export interface ButtonAttrs {
 
 /** 每个按钮颜色对应的两个 theme CSS 变量（值拼在 `--colors-` 后面）。 */
 const COLOR_TOKENS: Record<BtnColor, { bg: string; fg: string }> = {
-  default: { bg: 'page-1', fg: 'page-on' },
+  default: { bg: 'page-2', fg: 'page-on' },
   primary: { bg: 'primary', fg: 'primary-on' },
   accent: { bg: 'accent', fg: 'accent-on' },
   success: { bg: 'success', fg: 'success-on' },

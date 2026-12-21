@@ -61,7 +61,7 @@ Component({
      * ⭐ 默认 primary —— 「默认按钮 = primary 系列」（用户 2026-10 定）。
      * 所以 `<ui-button>文字</ui-button>` 不写任何属性就是「实心 primary 主按钮」。
      * primary(默认) | default | accent | success | warning | error
-     * warning/error/success 都读各自的 -on；default 用 page.1 底 + page.on 字。
+     * warning/error/success 都读各自的 -on；default 用 page.2 底 + page.on 字。
      */
     color: { type: String, value: 'primary' },
     /** sm | md(默认) | lg | xl；也可传自定义长度（如 104rpx / 52px） */
