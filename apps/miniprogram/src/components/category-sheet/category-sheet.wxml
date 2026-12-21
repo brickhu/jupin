@@ -8,7 +8,7 @@
     ⭐ 搜索入口是「长得像搜索框的按钮」，不是输入框：点它进搜索二级页。
        真正的输入框在二级页（打开即聚焦、键盘弹起）。别把它改回 input。
   -->
-  <view class="flex items-center gap-2 h-76 px-[24rpx] rounded-full bg-page-1"
+  <view class="flex items-center gap-2 h-76 px-[24rpx] rounded-full bg-page-2"
         hover-class="opacity-70" aria-role="button" aria-label="搜索金句" bindtap="onSearch">
     <ui-icon class="flex-none text-md text-page-on/50" name="local:search" />
     <text class="flex-1 text-sm text-page-on/50">搜索金句</text>
