@@ -5,14 +5,13 @@
  *   ① preflights（uno.config.mjs）从 theme 导出基色 / 刻度变量：
  *        --colors-primary / --colors-primary-on / --spacing-10 / --borderRadius-md …
  *        （浅色一份 + 暗色一份，自动切换）
- *   ② 本文件定义布局/尺寸/圆角；color 属性算成内联 --ub-bg / --ub-fg / --ub-outline
+ *   ② 本文件定义布局/尺寸/圆角；color 属性算成内联 --ub-bg / --ub-fg
  *      （值里留了 --btn-bg / --btn-fg 的外部覆盖口子）
- *   ③ 本文件只用 --ub-bg / --ub-fg / --ub-outline；disabled 与 glass 用 color-mix 现算。
+ *   ③ 本文件只用 --ub-bg / --ub-fg；disabled 与 glass 用 color-mix 现算。
  *
  * variant：
  *   fill    : bg=--ub-bg  border=--ub-bg      text=--ub-fg
- *   outline : bg=透明  border=--ub-outline  text=--ub-outline
- *             （--ub-outline：default 用 --ub-fg，其余颜色用 --ub-bg）
+ *   outline : bg=--ub-bg 0%（透明）  border=--ub-bg 100%  text=--ub-bg
  *   ghost   : bg=透明      border=透明          text=--ub-bg
  *   glass   : bg=--ub-bg 5% + 边框 --ub-bg 50% + 模糊  text=--ub-bg
  * ⚠️ 外部覆盖仍走 --btn-bg / --btn-fg；disabled 按 variant 各自 color-mix。
@@ -84,11 +83,12 @@
   color: var(--ub-fg);
 }
 
-/* outline：透明底 + --ub-outline 的描边与文字（默认基色，default 颜色改用 --ub-fg） */
+/* outline：透明底 + 基色描边 + 基色字 */
+/* outline：--ub-bg 做 0% 透明底 + 实色边框与文字（与 glass 同一套颜色关系，只是底透明） */
 .ub-outline {
   background: transparent;
-  border-color: var(--ub-outline);
-  color: var(--ub-outline);
+  border-color: var(--ub-bg);
+  color: var(--ub-bg);
 }
 
 /* ghost：透明底、透明边，只有基色字（最低强度的动作） */
@@ -138,8 +138,8 @@
 .ub-disabled.ub-outline {
   background-color: transparent;
   border-color: transparent;
-  color: var(--ub-outline);
-  color: color-mix(in srgb, var(--ub-outline) 50%, transparent);
+  color: var(--ub-bg);
+  color: color-mix(in srgb, var(--ub-bg) 50%, transparent);
 }
 .ub-disabled.ub-ghost {
   background-color: transparent;

@@ -70,8 +70,8 @@ function infiniteEnergyFlashDemoViews(): FlashiesViewInput[] {
 
 const VARIANTS = ['fill', 'outline', 'ghost', 'glass'] as const
 
-/** 六个 color（default = page.2 底 / page.on 字） */
-const COLORS = ['default', 'primary', 'accent', 'success', 'warning', 'error'] as const
+/** 五个 color（按钮没有 surface / default 色系；不传 color 时仍是 primary） */
+const COLORS = ['primary', 'accent', 'success', 'warning', 'error'] as const
 
 /** 四档尺寸 */
 const SIZES = ['sm', 'md', 'lg', 'xl'] as const
