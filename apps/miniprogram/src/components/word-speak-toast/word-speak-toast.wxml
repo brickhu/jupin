@@ -1,6 +1,6 @@
 <!-- -- 给改代码的人 -- ⭐ 点词发音提示条：loading 图标 → 出声后声波图标（不消失）→ 播完宿主收起；背景 page-on/80、前景 page-1 -- -->
 <view wx:if="{{show}}"
-      class="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[120] pointer-events-none flex items-center gap-2 rounded-[24rpx] px-5 py-3 text-page-1 {{tone === 'bad' ? 'bg-score-bad/50' : tone === 'low' ? 'bg-score-low/50' : tone === 'normal' ? 'bg-score-normal/50' : tone === 'high' ? 'bg-score-high/50' : 'bg-page-on/80'}}"
+      class="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[120] pointer-events-none flex items-center gap-2 rounded-[24rpx] px-5 py-3 text-page-1 {{tone === 'bad' ? 'bg-score-bad/90' : tone === 'low' ? 'bg-score-low/90' : tone === 'normal' ? 'bg-score-normal/90' : tone === 'high' ? 'bg-score-high/90' : 'bg-page-on/80'}}"
       aria-role="status" aria-label="{{playing ? '正在播放单词发音' : '正在加载单词发音'}}">
   <ui-icon wx:if="{{playing}}" name="local:sound" class="text-[40rpx] leading-none animate-pulse" />
   <ui-icon wx:else name="mdi:loading" class="spinner-image text-[40rpx] leading-none" />

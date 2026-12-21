@@ -78,8 +78,8 @@ describe('首页浏览态短按单词听发音', () => {
     expect(TOAST_WXML).toContain('wx:if="{{playing}}"')
     expect(TOAST_WXML).toContain('{{word}}')
     /** 可选分数：底色用该词分数的 score 色（50%）；文字（单词 + 分数）统一 page-1，直接跟在词后面 */
-    expect(TOAST_WXML).toContain("tone === 'bad' ? 'bg-score-bad/50'")
-    expect(TOAST_WXML).toContain("tone === 'high' ? 'bg-score-high/50'")
+    expect(TOAST_WXML).toContain("tone === 'bad' ? 'bg-score-bad/90'")
+    expect(TOAST_WXML).toContain("tone === 'high' ? 'bg-score-high/90'")
     expect(TOAST_WXML).toContain("'bg-page-on/80'")
     expect(TOAST_WXML).not.toContain('{{scoreClass}}')
     expect(TOAST_WXML).toContain('wx:if="{{score}}"')
