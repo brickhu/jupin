@@ -255,8 +255,8 @@ describe('half-screen-dialog 的精简标题条与安全区', () => {
     expect(WXML).toContain('w-[40px] h-[4px] rounded-[2px] bg-page-on')
     expect(WXML).not.toContain('bg-page-2')
     expect(WXML).toContain('style="{{grabberFull && !grabberShowBar ? \'opacity:0;\' : grabBarStyle}}"')
-    expect(WXML).toContain('flex-none px-[24px]')
-    expect(WXML).not.toContain('pt-[24rpx] pb-[32rpx]')
+    expect(WXML).toContain('flex-none px-6')
+    expect(WXML).not.toContain('pt-3 pb-4')
   })
 
   it('全屏静止时灰条 opacity 0；抓手行左侧 24×24 全圆角 glass 灰底收起按钮显示，中间 12×12 图标', () => {
@@ -309,8 +309,8 @@ describe('half-screen-dialog 的精简标题条与安全区', () => {
   })
 
   it('footer 槽的安全区外底边距只有 12px（上 16 / 左右 24）', () => {
-    expect(WXML).toContain('class="hsd-footer-slot flex-none px-[24px] pt-[16px] pb-[8px]"')
-    expect(WXML).not.toContain('hsd-footer-slot flex-none px-[24px] pt-[16px] pb-[24px]')
+    expect(WXML).toContain('class="hsd-footer-slot flex-none px-6 pt-4 pb-2"')
+    expect(WXML).not.toContain('hsd-footer-slot flex-none px-6 pt-4 pb-6')
   })
 
   it('面板根接拖动并拦底页滚动；content 仍可独立滚动，边界才把手势交给面板', () => {
@@ -324,8 +324,8 @@ describe('half-screen-dialog 的精简标题条与安全区', () => {
     expect(scroll).toContain('bindscroll="onContentScroll"')
     expect(scroll).toContain('bindtouchmove="onContentTouchMove"')
     expect(scroll).not.toContain('catchtouchmove')
-    expect(scroll).not.toContain('px-[24px]')
-    expect(UI_KIT).toContain('<view slot="content" class="px-[24px]">')
+    expect(scroll).not.toContain('px-6')
+    expect(UI_KIT).toContain('<view slot="content" class="px-6">')
   })
 
   it('主题工具类、styleIsolation、多 slot 与 220ms 收起动画保持', () => {

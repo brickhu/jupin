@@ -3,14 +3,14 @@
   一行 = 头像 + 「发起第 N 次挑战，最佳战绩 X」+ 相对时间，按 participations.lastAt 倒序。
   ⚠️ 列表是**一人一行**（参与记录），不是每一次 submission 的流水。
 -->
-<view class="min-h-screen box-border px-[40rpx] pb-[60rpx]" style="padding-top:{{navTop}}px">
+<view class="min-h-screen box-border px-5 pb-[60rpx]" style="padding-top:{{navTop}}px">
   <nav-bar id="nav" title="最新参与" />
 
   <view wx:if="{{loading}}" class="pt-[240rpx] flex flex-col items-center">
     <text class="text-sm text-page-on/50">正在取最新参与…</text>
   </view>
 
-  <view wx:elif="{{error}}" class="pt-[240rpx] flex flex-col items-center gap-[24rpx]">
+  <view wx:elif="{{error}}" class="pt-[240rpx] flex flex-col items-center gap-3">
     <text class="text-sm text-page-on/50 text-center">{{error}}</text>
     <view class="py-2 px-6 rounded-full border-2 border-solid border-current text-sm" bindtap="onRetry">重试</view>
   </view>
@@ -20,10 +20,10 @@
   </view>
 
   <block wx:else>
-    <view class="pt-[48rpx]">
-      <view wx:for="{{rows}}" wx:key="participationId" class="flex items-center gap-[14rpx] py-[8rpx]">
+    <view class="pt-6">
+      <view wx:for="{{rows}}" wx:key="participationId" class="flex items-center gap-[14rpx] py-1">
         <image class="w-[56rpx] h-[56rpx] rounded-full flex-none bg-page-2" src="{{item.avatar}}" mode="aspectFill" />
-        <view class="flex-1 min-w-0 flex items-center justify-between gap-[16rpx]">
+        <view class="flex-1 min-w-0 flex items-center justify-between gap-2">
           <text class="text-sm text-page-on truncate">{{item.text}}</text>
           <text class="text-[24rpx] leading-[32rpx] text-page-on/50 flex-none">{{item.timeText}}</text>
         </view>
@@ -31,7 +31,7 @@
     </view>
 
     <!-- 还有更早的 → 手动兜底；滚到底也会 onReachBottom 自动续 -->
-    <view wx:if="{{rows.length < total}}" class="mt-[16rpx] text-center py-[24rpx] text-[24rpx] leading-[32rpx] text-page-on/50"
+    <view wx:if="{{rows.length < total}}" class="mt-2 text-center py-3 text-[24rpx] leading-[32rpx] text-page-on/50"
           bindtap="onMore">
       {{loadingMore ? '加载中…' : '加载更多'}}
     </view>

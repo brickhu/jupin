@@ -174,7 +174,7 @@ describe('action-sheet 模板与视觉', () => {
   it('菜单数据驱动：34rpx 居中、首行无上边线、desc 副标题、warn 用 error 色、disabled 不响应', () => {
     expect(WXML).toContain('wx:for="{{rows}}" wx:key="key"')
     expect(WXML).toContain('data-index="{{index}}" bindtap="onItemTap"')
-    expect(WXML).toContain('py-[32rpx]')
+    expect(WXML).toContain('py-4')
     expect(WXML).toContain('text-[34rpx] leading-[1.4]')
     expect(WXML).toContain("{{item.warn ? 'text-error' : 'text-page-on'}}")
     expect(WXML).toContain('wx:if="{{item.desc}}"')
@@ -189,7 +189,7 @@ describe('action-sheet 模板与视觉', () => {
     expect(WXML).toContain("wx:if=\"{{item.openType === 'share' && !item.disabled}}\"")
     expect(WXML).toContain('open-type="share" data-index="{{index}}" bindtap="onItemTap"')
     expect(WXML).toContain('hover-class="bg-page-on/5" aria-label="{{item.label}}"')
-    expect(WXML).toContain('w-full box-border flex flex-col items-center justify-center px-[48rpx] py-[32rpx] m-0 rounded-none bg-page-1 border-0 text-center leading-[1.4] after__border-none')
+    expect(WXML).toContain('w-full box-border flex flex-col items-center justify-center px-6 py-4 m-0 rounded-none bg-page-1 border-0 text-center leading-[1.4] after__border-none')
     expect(WXML).toContain('<view wx:else')
     expect(WXML).toContain('first__border-t-0')
     const model = readFileSync(DIR + 'action-sheet-model.ts', 'utf-8')

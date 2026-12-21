@@ -6,7 +6,7 @@
      页面层就该这样表达（见 AGENTS.md 的样式方案），组件层才走 shortcuts + 变量。
   ⚠️ 类名全是**字面量**，构建期才扫得到；这里没有一处动态拼类名。
 -->
-<view class="px-[24rpx] pb-[60rpx] box-border" style="padding-top:{{navTop}}px">
+<view class="px-3 pb-[60rpx] box-border" style="padding-top:{{navTop}}px">
 
   <nav-bar id="nav" title="组件库" />
 
@@ -32,8 +32,8 @@
   <view class="text-24rpx text-page-on/50 mb-6">四个维度：variant · color · size · roundness</view>
 
   <!-- ═══ 1. variant × color 全矩阵 ═══ -->
-  <view class="text-28rpx text-page-on/65 mb-[24rpx]">variant × color</view>
-  <view class="card p-[24rpx] mb-6">
+  <view class="text-28rpx text-page-on/65 mb-3">variant × color</view>
+  <view class="card p-3 mb-6">
     <block wx:for="{{variants}}" wx:for-item="v" wx:key="*this">
       <view class="text-24rpx text-page-on/50 mb-2 {{index === 0 ? '' : 'mt-4'}}">{{v}}</view>
       <view class="flex flex-wrap gap-2">
@@ -46,8 +46,8 @@
   </view>
 
   <!-- ═══ 2. size ═══ -->
-  <view class="text-28rpx text-page-on/65 mb-[24rpx]">size</view>
-  <view class="card p-[24rpx] mb-6 flex flex-wrap items-center gap-2">
+  <view class="text-28rpx text-page-on/65 mb-3">size</view>
+  <view class="card p-3 mb-6 flex flex-wrap items-center gap-2">
     <block wx:for="{{sizes}}" wx:for-item="s" wx:key="*this">
       <ui-button variant="fill" color="primary" size="{{s}}" roundness="full"
                  data-s="{{s}}" bind:press="onPress">{{s}}</ui-button>
@@ -55,8 +55,8 @@
   </view>
 
   <!-- ═══ 3. roundness ═══ -->
-  <view class="text-28rpx text-page-on/65 mb-[24rpx]">roundness</view>
-  <view class="card p-[24rpx] mb-6 flex flex-wrap items-center gap-2">
+  <view class="text-28rpx text-page-on/65 mb-3">roundness</view>
+  <view class="card p-3 mb-6 flex flex-wrap items-center gap-2">
     <block wx:for="{{roundness}}" wx:for-item="r" wx:key="*this">
       <ui-button variant="fill" color="primary" size="md" roundness="{{r}}"
                  data-r="{{r}}" bind:press="onPress">{{r}}</ui-button>
@@ -64,8 +64,8 @@
   </view>
 
   <!-- ═══ 4. 状态 ═══ -->
-  <view class="text-28rpx text-page-on/65 mb-[24rpx]">状态</view>
-  <view class="card p-[24rpx] mb-6 flex flex-wrap items-center gap-2">
+  <view class="text-28rpx text-page-on/65 mb-3">状态</view>
+  <view class="card p-3 mb-6 flex flex-wrap items-center gap-2">
     <ui-button variant="fill" color="primary" size="md" roundness="full">常态</ui-button>
     <ui-button variant="fill" color="primary" size="md" roundness="full" loading="{{true}}">加载中</ui-button>
     <ui-button variant="fill" color="primary" size="md" roundness="full" disabled="{{true}}">禁用</ui-button>
@@ -73,8 +73,8 @@
   </view>
 
   <!-- ═══ 5. icon / only-icon / icon-position ═══ -->
-  <view class="text-28rpx text-page-on/65 mb-[24rpx]">图标</view>
-  <view class="card p-[24rpx] mb-6 flex flex-wrap items-center gap-2">
+  <view class="text-28rpx text-page-on/65 mb-3">图标</view>
+  <view class="card p-3 mb-6 flex flex-wrap items-center gap-2">
     <ui-button variant="fill" color="primary" size="md" roundness="full" icon="mdi:play">图标在前</ui-button>
     <ui-button variant="outline" color="primary" size="md" roundness="full" icon="mdi:play" iconPosition="end">图标在后</ui-button>
     <ui-button variant="ghost" color="primary" size="md" roundness="full" icon="mdi:play" onlyIcon="{{true}}" />
@@ -82,7 +82,7 @@
   </view>
 
   <!-- ═══ 6. 玻璃态（要压在图文上才看得出模糊） ═══ -->
-  <view class="text-28rpx text-page-on/65 mb-[24rpx]">glass（叠在图上才看得出模糊）</view>
+  <view class="text-28rpx text-page-on/65 mb-3">glass（叠在图上才看得出模糊）</view>
   <view class="mb-6">
     <view class="rounded-lg overflow-hidden relative" style="height:220rpx">
       <view class="absolute inset-0" style="background:linear-gradient(135deg,var(--colors-accent, #F88800),var(--colors-primary, #3B3127) 55%,var(--colors-success, #1CD54A))"></view>
@@ -99,9 +99,9 @@
     ⚠️ 色值来自 themeFromHash（项目里真实存在的函数），**不是手写的演示色**。
     ⚠️ --btn-* 写在**外层 view** 上：自定义属性会继承，这样最稳。
   -->
-  <view class="text-28rpx text-page-on/65 mb-[24rpx]">外部覆盖 —— 用文章主题色驱动按钮</view>
-  <view class="card p-[24rpx] mb-6">
-    <view class="text-22rpx text-page-on/50 mb-[24rpx]">
+  <view class="text-28rpx text-page-on/65 mb-3">外部覆盖 —— 用文章主题色驱动按钮</view>
+  <view class="card p-3 mb-6">
+    <view class="text-22rpx text-page-on/50 mb-3">
       主题色由 id 哈希决定（themeFromHash）：底 {{themeBg}} · 字 {{themeFg}}
     </view>
     <view class="flex flex-wrap items-center gap-2">
@@ -118,8 +118,8 @@
   </view>
 
   <!-- ═══ 8. 真实业务里的三种写法 ═══ -->
-  <view class="text-28rpx text-page-on/65 mb-[24rpx]">业务里的典型用法</view>
-  <view class="card p-[24rpx] mb-6 flex flex-col gap-2">
+  <view class="text-28rpx text-page-on/65 mb-3">业务里的典型用法</view>
+  <view class="card p-3 mb-6 flex flex-col gap-2">
     <!-- ⭐ 不写 variant / color：走默认 = fill + primary -->
     <ui-button size="xl" roundness="full" width="full" bind:press="onPress">主 CTA（默认 fill + primary）</ui-button>
     <ui-button variant="outline" color="primary" size="md" roundness="full" width="full" bind:press="onPress">次 CTA（描边全宽）</ui-button>
@@ -132,7 +132,7 @@
     两条位置（center 居中放大 / bottom 贴底上滑）× title（与 head 槽互斥）× closable（只管遮罩）
   </view>
 
-  <view class="card p-[24rpx] mb-6">
+  <view class="card p-3 mb-6">
     <view class="flex flex-wrap gap-2">
       <ui-button size="md" roundness="full" data-case="centerTitle" bind:press="onOpenDialog">center + title</ui-button>
       <ui-button variant="outline" size="md" roundness="full" data-case="centerHead" bind:press="onOpenDialog">center + head 槽</ui-button>
@@ -140,7 +140,7 @@
       <ui-button variant="outline" size="md" roundness="full" data-case="bottom" bind:press="onOpenDialog">bottom + title</ui-button>
       <ui-button variant="ghost" size="md" roundness="full" data-case="bare" bind:press="onOpenDialog">只有 main + foot</ui-button>
     </view>
-    <view class="text-22rpx text-page-on/50 mt-[24rpx]">
+    <view class="text-22rpx text-page-on/50 mt-3">
       点遮罩关闭会走 hide（这一页只 console.log 一句）；closable=false 那一版点遮罩没有反应。
     </view>
   </view>
@@ -176,7 +176,7 @@
   <!-- ═══ 10. half-screen-dialog：titlebar 窗口 + grabber 的 fit-content / large 两种模式 ═══ -->
   <view class="text-40rpx text-page-on font-medium mt-4 mb-1">half-screen-dialog</view>
   <view class="text-24rpx text-page-on/50 mb-6">grabber 两种模式：fit-content（内容撑高、max-height=75vh、不可上滑）与 large（默认全屏可用高；填 height 即两段式，初始 height，上滑一律展开到全屏）。无 grabber 的 titlebar 窗口默认 fit-content，可用 fixed + height 固定。grabber 生效时 title 失效，只认 titlebar 插槽；content 拉通全宽。</view>
-  <view class="card p-[24rpx] mb-6">
+  <view class="card p-3 mb-6">
     <view class="flex flex-wrap gap-2">
       <ui-button size="sm" roundness="full" data-mode="fit-content" bind:press="onOpenHalfScreen">fit-content</ui-button>
       <ui-button size="sm" roundness="full" data-mode="fixed" bind:press="onOpenHalfScreen">fixed</ui-button>
@@ -185,7 +185,7 @@
       <ui-button size="sm" roundness="full" data-mode="grabber-step" bind:press="onOpenHalfScreen">grabber 两段</ui-button>
       <ui-button size="sm" roundness="full" data-mode="titlebar" bind:press="onOpenHalfScreen">titlebar 插槽</ui-button>
     </view>
-    <view class="text-22rpx text-page-on/50 mt-[24rpx]">grabber 下拉超过 56px 关闭；large + height 上滑时高度跟手增长、超过 56px 展开到全屏，再下拉先收回。fit-content 不允许上滑。</view>
+    <view class="text-22rpx text-page-on/50 mt-3">grabber 下拉超过 56px 关闭；large + height 上滑时高度跟手增长、超过 56px 展开到全屏，再下拉先收回。fit-content 不允许上滑。</view>
   </view>
 
   <half-screen-dialog show="{{halfShow}}" title="{{halfTitle}}"
@@ -198,12 +198,12 @@
         <ui-icon name="local:close" class="text-[16px] leading-none text-page-on" />
       </view>
     </view>
-    <view slot="content" class="px-[24px]">
-      <view class="rounded-lg bg-page-1 p-[24rpx]">
+    <view slot="content" class="px-6">
+      <view class="rounded-lg bg-page-1 p-3">
         <view class="text-[26rpx] text-page-on font-medium">{{halfNote}}</view>
         <view class="text-[22rpx] text-page-on/55 mt-1">窗口内的内容区独立滚动，底层页面不会被一起带动。</view>
       </view>
-      <view wx:for="{{halfRows}}" wx:key="*this" class="rounded-lg bg-page-1 p-[24rpx] mt-2 text-[24rpx] text-page-on/65">
+      <view wx:for="{{halfRows}}" wx:key="*this" class="rounded-lg bg-page-1 p-3 mt-2 text-[24rpx] text-page-on/65">
         内容行 {{item}} · content row for the half-screen panel
       </view>
     </view>
@@ -220,24 +220,24 @@
   <!-- ═══ 11. action-sheet：参考 WeUI 的弹出式菜单（标题 / 菜单 / 取消） ═══ -->
   <view class="text-40rpx text-page-on font-medium mt-4 mb-1">action-sheet</view>
   <view class="text-24rpx text-page-on/50 mb-6">底部上滑菜单：可选居中标题、菜单副标题、负向项与取消组；禁用项不响应。组件自关闭后抛 close，页面同步 show=false。</view>
-  <view class="card p-[24rpx] mb-6">
+  <view class="card p-3 mb-6">
     <view class="flex flex-wrap gap-2">
       <ui-button size="sm" roundness="full" data-case="standard" bind:press="onOpenActionSheet">标准（标题 + 副标题 + 负向）</ui-button>
       <ui-button size="sm" roundness="full" data-case="no-title" bind:press="onOpenActionSheet">无标题</ui-button>
       <ui-button size="sm" roundness="full" data-case="menu-only" bind:press="onOpenActionSheet">仅菜单（无取消 + 禁用）</ui-button>
     </view>
-    <view class="text-22rpx text-page-on/50 mt-[24rpx]">菜单文字 34rpx；副标题 24rpx 半透明；负向菜单走错误色；菜单组与取消组之间是 16rpx 的底色分隔带。</view>
+    <view class="text-22rpx text-page-on/50 mt-3">菜单文字 34rpx；副标题 24rpx 半透明；负向菜单走错误色；菜单组与取消组之间是 16rpx 的底色分隔带。</view>
   </view>
 
   <action-sheet show="{{actionShow}}" title="{{actionTitle}}" menus="{{actionMenus}}"
                 show-cancel="{{actionShowCancel}}" bind:select="onActionSheetSelect" bind:close="onActionSheetClose" />
 
   <!-- 新全屏组件 flashies-three 试用：共享 Scene 真 3D 舞台 + HUD canvas，全部画在组件里 -->
-  <view class="card p-[24rpx] mb-6">
+  <view class="card p-3 mb-6">
     <view class="text-32rpx text-page-on/75 mb-1">flashies-three 全屏 Three.js 小样</view>
     <view class="text-22rpx text-page-on/50 leading-[1.55]">共享 Scene + PerspectiveCamera + HUD：饼干 / 奖杯 / 火焰真 3D 运镜，标题 / 文字 / 按钮 / 步骤条在 HUD canvas。页面用 show() / translate() / hide() 自己控流程。</view>
-    <view class="mt-[24rpx]"><ui-button size="md" roundness="full" bind:press="onOpenFlashies">打开 flashies（饼干 → 奖杯 → 火焰）</ui-button></view>
-    <view class="mt-[24rpx]"><ui-button size="md" roundness="full" bind:press="onOpenInfinityFlashies">打开「无限能量激活」flash</ui-button></view>
+    <view class="mt-3"><ui-button size="md" roundness="full" bind:press="onOpenFlashies">打开 flashies（饼干 → 奖杯 → 火焰）</ui-button></view>
+    <view class="mt-3"><ui-button size="md" roundness="full" bind:press="onOpenInfinityFlashies">打开「无限能量激活」flash</ui-button></view>
   </view>
 
   <!-- flashies-three 演示挂载：常驻挂载，页面 selectComponent('#flashies-demo') 调 show/translate/hide；不传 show/steps -->

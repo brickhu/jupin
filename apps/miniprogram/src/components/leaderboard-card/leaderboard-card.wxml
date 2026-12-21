@@ -7,7 +7,7 @@
 -->
 <view class="h-full min-h-0 box-border rounded-lg bg-page-1 px-[38rpx] py-4 flex flex-col text-page-on">
   <view class="flex items-center justify-between h-[62rpx] flex-none">
-    <view class="flex items-center gap-[16rpx] min-w-0" bindtap="onUserTap" hover-class="active__opacity-60">
+    <view class="flex items-center gap-2 min-w-0" bindtap="onUserTap" hover-class="active__opacity-60">
       <image class="w-[46rpx] h-[46rpx] rounded-full flex-none bg-page-2" src="{{avatar}}" mode="aspectFill" />
       <text class="text-[24rpx] leading-[32rpx] text-page-on/50 truncate">{{nickname}}</text>
     </view>
@@ -41,7 +41,7 @@
     </view>
 
     <view class="flex items-center justify-between">
-      <view class="flex items-center gap-[16rpx] text-[24rpx] leading-[32rpx]">
+      <view class="flex items-center gap-2 text-[24rpx] leading-[32rpx]">
         <text>No.{{rank}}</text>
         <text wx:if="{{timeText}}" class="text-page-on/50">{{timeText}}</text>
       </view>

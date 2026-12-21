@@ -13,7 +13,7 @@
     </view>
   </view>
 
-  <view slot="content" class="px-[40rpx]" style="margin-bottom:-24px;">
+  <view slot="content" class="px-5" style="margin-bottom:-24px;">
     <!--
       面板总高封顶 85vh；卡片自动吃掉 85vh 里除标题栏 / footer / 边框 / 安全区外的全部高度：
       85vh − footer 里随屏宽缩放的 124rpx（状态行 32rpx + 按钮 92rpx）
@@ -40,7 +40,7 @@
       <text>{{myText}}</text>
       <ui-icon class="text-[24rpx] text-page-on/50" name="mdi:chevron-right" />
     </view>
-    <view class="mt-[24px] w-full h-[92rpx] rounded-full bg-primary text-primary-on flex items-center justify-center gap-[16rpx]"
+    <view class="mt-6 w-full h-[92rpx] rounded-full bg-primary text-primary-on flex items-center justify-center gap-2"
           bindtap="onJoin" hover-class="active__opacity-60">
       <ui-icon class="text-[40rpx]" name="local:mic" />
       <text class="text-[28rpx] leading-[40rpx]">{{ctaText}}</text>

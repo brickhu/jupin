@@ -55,7 +55,7 @@ describe('player 按钮统一走 ui-button', () => {
     expect(PLAYER).not.toContain('最高分：')
     expect(PLAYER).toContain('{{dockRankText}}')
     expect(PLAYER).not.toContain('dockRankTotal')
-    expect(PLAYER).toContain('gap-[8px]')
+    expect(PLAYER).toContain('gap-2')
     expect(PLAYER_TS).toContain("'No.' + rank")
     expect(PLAYER_TS).not.toContain('dockRankTotal')
   })

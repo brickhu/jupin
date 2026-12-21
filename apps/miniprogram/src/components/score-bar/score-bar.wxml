@@ -3,7 +3,7 @@
   ⚠️ 颜色只从 assessment 变量来：tone → bg-assessment-*（accent / accuracy / fluency），
      不再写内联色值；轨道用同色 16% 透明。
 -->
-<view class="flex items-center {{compact ? 'gap-[16rpx]' : 'gap-[18rpx]'}}">
+<view class="flex items-center {{compact ? 'gap-2' : 'gap-[18rpx]'}}">
   <text class="{{compact ? 'w-[44rpx] text-[20rpx] leading-[24rpx]' : 'w-[72rpx] text-[26rpx] leading-[32rpx]'}} flex-none text-page-on/50">{{label}}</text>
   <view class="relative {{compact ? 'h-[12rpx]' : 'h-[16rpx]'}} min-w-0 flex-1 overflow-hidden">
     <view class="absolute inset-0 {{tone === 'accuracy' ? 'bg-assessment-accuracy/16' : tone === 'fluency' ? 'bg-assessment-fluency/16' : 'bg-assessment-accent/16'}}"></view>

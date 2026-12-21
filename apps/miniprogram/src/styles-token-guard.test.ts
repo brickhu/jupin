@@ -142,4 +142,20 @@ describe('样式 token：能用主题刻度的，不许写死', () => {
     }
     expect(bad, bad.join('\n')).toEqual([])
   })
+
+  it('⭐ WXML 的 padding / margin / gap 正好等于 spacing 刻度时，必须写数字 token', () => {
+    const bad: string[] = []
+    const UTIL = /(?<![\w-])-?(?:p|px|py|pt|pr|pb|pl|ps|pe|m|mx|my|mt|mr|mb|ml|ms|me|gap|gap-x|gap-y|space-x|space-y)-\[(\d+(?:\.\d+)?)(rpx|px)\]/g
+    for (const file of SOURCE.filter((f) => f.endsWith('.wxml'))) {
+      const code = stripComments(readFileSync(file, 'utf8'))
+      for (const m of code.matchAll(UTIL)) {
+        const n = Number(m[1] ?? 0)
+        const rpx = m[2] === 'rpx' ? n : n * 2
+        if (SPACE_SCALE.has(rpx)) {
+          bad.push(relative(SRC, file) + `  ${m[0]} → 应走 spacing-${rpx / 8}`)
+        }
+      }
+    }
+    expect(bad, bad.join('\n')).toEqual([])
+  })
 })

@@ -3,7 +3,7 @@
   ⚠️ 数字是 0–9 的竖轨；只靠 inline style 改 translateY、CSS transition 滚动。
      不要换回“直接 setData 文本”——那样没有滚动过程。
 -->
-<view class="flex items-end justify-between gap-[24rpx]">
+<view class="flex items-end justify-between gap-3">
   <view class="min-w-0 flex-none flex flex-col gap-[20rpx]" style="width:50%;max-width:160px">
     <score-bar
       wx:for="{{rows}}"

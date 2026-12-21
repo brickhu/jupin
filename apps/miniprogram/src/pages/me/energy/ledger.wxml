@@ -2,7 +2,7 @@
   ⭐ 「能量流水」独立页（用户 2026-12-18）：从能量页底部入口进来。
   ⚠️ 条目用共享组件 <ledger-item>（与饼干流水同一份样式 / 字段）。
 -->
-<view class="px-[40rpx] pb-[60rpx] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
+<view class="px-5 pb-[60rpx] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
 
   <!-- ⭐ 启动遮罩：身份解析完成前整页盖住（见 components/boot-overlay） -->
   <boot-overlay />
@@ -29,7 +29,7 @@
   </view>
 
   <!-- ── 连不上 ────────────────────────────────────────────── -->
-  <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-1 p-[20rpx] mt-[24rpx]" wx:if="{{error}}">
+  <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-1 p-[20rpx] mt-3" wx:if="{{error}}">
     <text class="text-24rpx text-error leading-[1.6]">{{error}}</text>
     <text class="text-24rpx text-accent ml-2" bindtap="onRetry">重试</text>
   </view>

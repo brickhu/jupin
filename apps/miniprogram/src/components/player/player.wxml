@@ -53,7 +53,7 @@
         <view wx:if="{{index === cur && item.loading}}" class="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center">
           <!-- -- 给改代码的人 -- 数据加载失败：中间「加载失败 + 重试」，此时滑屏已放开 -->
           <block wx:if="{{index === cur && sentenceError}}">
-            <text class="text-md opacity-70 mb-[24rpx]">{{sentenceError}}</text>
+            <text class="text-md opacity-70 mb-3">{{sentenceError}}</text>
             <view style="--btn-bg:currentColor;--btn-fg:currentColor">
               <ui-button size="sm" variant="glass" roundness="full" bind:press="onRetrySentence"><text class="text-sm">重试</text></ui-button>
             </view>
@@ -62,7 +62,7 @@
         </view>
         <!-- ⭐ 原声播放期间：整屏一层很淡的呼吸光 -->
         <!-- ⭐ 正文淡入：loading 屏 → 句子，内容从 0% 过渡到 100% -->
-        <view wx:if="{{!item.loading && index === cur}}" class="relative z-[1] flex-1 flex flex-col box-border px-[56rpx] pb-[260rpx] animate-sl-body-in" style="padding-top:{{item.bodyTopRpx}}rpx">
+        <view wx:if="{{!item.loading && index === cur}}" class="relative z-[1] flex-1 flex flex-col box-border px-7 pb-[260rpx] animate-sl-body-in" style="padding-top:{{item.bodyTopRpx}}rpx">
           <!-- -- 给改代码的人 -- 词块间 1px gap（词块自身只左右 padding = 0.14em、无上下 padding，见 sentence-item，B231） -->
           <view class="flex flex-wrap gap-[1px] {{npBuffering && phase === 'idle' ? 'animate-sl-words-breathe' : ''}}">
             <sentence
@@ -85,9 +85,9 @@
                总分滚轮再等 revealDelay 同一拍起跑。
           -->
           <view wx:if="{{checkScoreText && item.articleId === checkArticleId}}"
-                class="mt-auto mb-[24px] transition-[opacity,transform] duration-[280ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{phase === 'confirm' ? 'opacity-100 translate-y-0 animate-sl-body-in' : 'opacity-0 translate-y-[8rpx] pointer-events-none'}}"
+                class="mt-auto mb-6 transition-[opacity,transform] duration-[280ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{phase === 'confirm' ? 'opacity-100 translate-y-0 animate-sl-body-in' : 'opacity-0 translate-y-[8rpx] pointer-events-none'}}"
                 style="animation-delay:{{checkScoreDelayMs}}ms">
-            <view class="flex items-center gap-2 px-[4rpx] mb-[24rpx]">
+            <view class="flex items-center gap-2 px-[4rpx] mb-3">
               <text class="text-[40rpx] leading-[56rpx]">{{checkPraiseEmoji || '👍'}}</text>
               <text wx:if="{{checkPraiseText}}" class="text-[26rpx] leading-[36rpx] text-page-on/60">{{checkPraiseText}}</text>
               <text wx:elif="{{checkAttemptNo > 0}}" class="text-[26rpx] leading-[36rpx] text-page-on/60">第{{checkAttemptNo}}次挑战</text>
@@ -102,18 +102,18 @@
                收起动画仍走 max-height，由 inline style 把它切到 0。
           -->
           <view wx:if="{{item.translation}}"
-                class="overflow-hidden transition-[opacity,max-height,margin] duration-[280ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{phase === 'idle' ? 'mt-[40rpx] opacity-70' : 'mt-0 opacity-0 pointer-events-none'}}"
+                class="overflow-hidden transition-[opacity,max-height,margin] duration-[280ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{phase === 'idle' ? 'mt-5 opacity-70' : 'mt-0 opacity-0 pointer-events-none'}}"
                 style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx;max-height:{{phase === 'idle' ? item.translationMaxRpx : 0}}rpx">
             <text class="text-sm leading-[1.6]">{{item.translation}}</text><text wx:if="{{item.author}}" class="inline-block ml-[0.35em] text-sm leading-[1.6]">— {{item.author}}</text>
           </view>
           <!-- ⭐ IPA 占用译文的位置（整句音标）：checking 时渐隐并收掉高度 -->
           <text wx:if="{{activeIpa}}"
-                class="text-sm leading-[1.7] font-jupin tracking-[0.02em] overflow-hidden transition-[opacity,max-height,margin] duration-[220ms] ease-[ease] {{phase === 'recording' || phase === 'recorded' ? 'mt-[40rpx] opacity-100 max-h-[240rpx]' : 'mt-0 opacity-0 max-h-0'}}"
+                class="text-sm leading-[1.7] font-jupin tracking-[0.02em] overflow-hidden transition-[opacity,max-height,margin] duration-[220ms] ease-[ease] {{phase === 'recording' || phase === 'recorded' ? 'mt-5 opacity-100 max-h-[240rpx]' : 'mt-0 opacity-0 max-h-0'}}"
                 style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">{{activeIpa}}</text>
 
           <!-- ⭐ 译文下面一行：左 = 头像堆叠 + 「N人读」+ ›；右 = 收藏 / 分享 -->
           <view wx:if="{{!item.loading && index === cur}}"
-                class="flex items-center justify-between overflow-hidden transition-[opacity,transform,max-height,margin] duration-[260ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{phase === 'idle' ? 'mt-[24rpx] max-h-[120rpx] opacity-100 translate-y-0' : 'mt-0 max-h-0 opacity-0 -translate-y-[6rpx] pointer-events-none'}}"
+                class="flex items-center justify-between overflow-hidden transition-[opacity,transform,max-height,margin] duration-[260ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{phase === 'idle' ? 'mt-3 max-h-[120rpx] opacity-100 translate-y-0' : 'mt-0 max-h-0 opacity-0 -translate-y-[6rpx] pointer-events-none'}}"
                 style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">
             <player-people
               slideIndex="{{index}}"
@@ -200,7 +200,7 @@
       </ui-button>
     </view>
     <!-- ⭐ 已参与：战绩胶囊 + 右侧快捷重录 -->
-    <view wx:else class="flex items-center gap-[24rpx]">
+    <view wx:else class="flex items-center gap-3">
       <view class="flex-1 min-w-0">
         <ui-button variant="glass" size="104rpx" roundness="full" width="full" bind:press="onOpenBest">
           <view class="w-full flex items-center justify-between">
@@ -231,7 +231,7 @@
             </view>
           </view>
         </view>
-        <view class="flex items-center gap-[8px]">
+        <view class="flex items-center gap-2">
           <text wx:if="{{dockRankText}}" class="text-sm font-bold">{{dockRankText}}</text>
           <!-- -- 给改代码的人 -- 独立分享按钮：24×24px 命中区；内层 ui-button 自己 capture tap，不触发外层胶囊的 onOpenBest -->
           <ui-button variant="ghost" size="24px" roundness="full" onlyIcon icon="local:share"
@@ -247,17 +247,17 @@
       </view>
     </view>
 
-    <text class="block min-h-32 mt-[24rpx] text-center leading-[32rpx] text-xs opacity-50">滑动切句，长按单词看释义</text>
+    <text class="block min-h-32 mt-3 text-center leading-[32rpx] text-xs opacity-50">滑动切句，长按单词看释义</text>
     </view>
     </block>
     <block wx:elif="{{phase === 'recording'}}">
       <view class="w-full player-dock-stop">
         <ui-button variant="fill" size="104rpx" roundness="full" width="full" icon="local:stop-fill" bind:press="onRecStop"><text class="font-medium">结束录音</text></ui-button>
       </view>
-      <text class="block min-h-32 mt-[24rpx] text-xs leading-[32rpx] opacity-50 text-center">录音中，朗读完句子自动结束</text>
+      <text class="block min-h-32 mt-3 text-xs leading-[32rpx] opacity-50 text-center">录音中，朗读完句子自动结束</text>
     </block>
     <block wx:elif="{{phase === 'recorded'}}">
-      <view class="w-full flex items-center gap-[24rpx]">
+      <view class="w-full flex items-center gap-3">
         <view class="flex-none">
           <ui-button variant="glass" size="104rpx" roundness="full" onlyIcon icon="local:close" bind:press="onRecDiscard" />
         </view>
@@ -268,13 +268,13 @@
           <ui-button variant="glass" size="104rpx" roundness="full" onlyIcon icon="local:mic" disabled="{{micChecking}}" bind:press="onRecRedo" />
         </view>
       </view>
-      <text class="block min-h-32 mt-[24rpx] text-xs leading-[32rpx] opacity-50 text-center">提交检测将消耗20%能量</text>
+      <text class="block min-h-32 mt-3 text-xs leading-[32rpx] opacity-50 text-center">提交检测将消耗20%能量</text>
     </block>
     <block wx:elif="{{phase === 'checking'}}">
       <view class="w-full player-dock-checking">
         <ui-button variant="fill" size="104rpx" roundness="full" width="full" loading="{{true}}"><text class="text-sm">口语检测中...</text></ui-button>
       </view>
-      <text class="block min-h-32 mt-[24rpx] text-xs leading-[32rpx] opacity-50 text-center">本次检测消耗20%能量</text>
+      <text class="block min-h-32 mt-3 text-xs leading-[32rpx] opacity-50 text-center">本次检测消耗20%能量</text>
     </block>
     <block wx:elif="{{phase === 'confirm'}}">
       <!--
@@ -287,7 +287,7 @@
       -->
       <view class="w-full animate-sl-body-in {{checkFooterReady ? '' : 'pointer-events-none'}}"
             style="animation-delay:{{checkFooterDelayMs}}ms">
-      <view class="w-full h-[2rpx] bg-page-on/15 mb-[24px]"></view>
+      <view class="w-full h-[2rpx] bg-page-on/15 mb-6"></view>
       <view class="w-full flex items-end justify-between gap-4">
         <view class="min-w-0 flex-1">
           <text class="block text-[24rpx] leading-[32rpx] text-page-on/50">{{checkFirstEver ? '最佳战绩' : (checkIsUpdate ? '更新最佳战绩' : '保留最佳战绩')}}</text>
@@ -323,7 +323,7 @@
        有句子、只是没声音 —— 句子照常显示，只在底部按钮区上方浮一条「原声加载失败 · 重试」。
   -->
   <view wx:if="{{audioError && phase === 'idle'}}"
-        class="fixed left-[56rpx] right-[56rpx] bottom-[calc(160rpx_+_env(safe-area-inset-bottom))] z-[96] flex items-center gap-2 rounded-[20rpx] bg-[rgba(19,19,17,0.86)] text-primary-on py-2 px-[24rpx]"
+        class="fixed left-[56rpx] right-[56rpx] bottom-[calc(160rpx_+_env(safe-area-inset-bottom))] z-[96] flex items-center gap-2 rounded-[20rpx] bg-[rgba(19,19,17,0.86)] text-primary-on py-2 px-3"
         bindtap="onAudioRetry">
     <text class="text-[24rpx] font-medium">原声加载失败</text>
     <text class="truncate flex-1 opacity-70 text-[20rpx]">{{audioError}}</text>

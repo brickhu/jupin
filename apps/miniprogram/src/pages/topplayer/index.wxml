@@ -8,7 +8,7 @@
   <nav-bar id="nav" title="全站排行榜" />
 
   <!-- 三榜切换 -->
-  <view class="px-[32rpx] mt-[24rpx] flex items-center gap-[12rpx]">
+  <view class="px-4 mt-3 flex items-center gap-[12rpx]">
     <view wx:for="{{tabs}}" wx:key="key" data-kind="{{item.key}}" bindtap="onTabTap"
           class="flex-1 h-[72rpx] rounded-full flex items-center justify-center gap-[6rpx] text-[26rpx] leading-[36rpx] box-border {{active === item.key ? 'bg-primary text-primary-on font-semibold' : 'bg-page-1 text-page-on/60'}}"
           hover-class="active__opacity-70">
@@ -18,23 +18,23 @@
   </view>
 
   <!-- 加载中 -->
-  <view wx:if="{{loading}}" class="pt-[200rpx] flex flex-col items-center px-[40rpx]">
+  <view wx:if="{{loading}}" class="pt-[200rpx] flex flex-col items-center px-5">
     <text class="text-sm text-page-on/50 text-center">正在取排行榜…</text>
   </view>
 
   <!-- 加载失败 -->
-  <view wx:elif="{{error}}" class="pt-[200rpx] flex flex-col items-center gap-[24rpx] px-[40rpx]">
+  <view wx:elif="{{error}}" class="pt-[200rpx] flex flex-col items-center gap-3 px-5">
     <text class="text-sm text-page-on/50 text-center">{{error}}</text>
     <view class="py-2 px-6 rounded-full border-2 border-solid border-current text-sm" bindtap="onRetry">重试</view>
   </view>
 
   <!-- 空榜：不摆假数据 -->
-  <view wx:elif="{{rows.length === 0}}" class="pt-[200rpx] flex flex-col items-center px-[40rpx]">
+  <view wx:elif="{{rows.length === 0}}" class="pt-[200rpx] flex flex-col items-center px-5">
     <text class="text-sm text-page-on/50 text-center">{{emptyText}}</text>
   </view>
 
   <!-- 榜单列表 -->
-  <view wx:else class="mx-[32rpx] mt-[24rpx] rounded-lg bg-page-1 px-[24rpx]">
+  <view wx:else class="mx-4 mt-3 rounded-lg bg-page-1 px-3">
     <view wx:for="{{rows}}" wx:key="userId" data-user-id="{{item.userId}}" bindtap="onRowTap"
           hover-class="active__opacity-70"
           class="flex items-center h-[112rpx] gap-[18rpx] border-b-[1rpx] border-b-solid border-b-page-2 last__border-b-transparent">
@@ -47,7 +47,7 @@
   </view>
 
   <!-- 榜单总人数说明 -->
-  <view wx:if="{{!loading && !error && rows.length > 0}}" class="mt-[24rpx] text-center text-[24rpx] leading-[32rpx] text-page-on/40">
+  <view wx:if="{{!loading && !error && rows.length > 0}}" class="mt-3 text-center text-[24rpx] leading-[32rpx] text-page-on/40">
     <text>共 {{total}} 人上榜</text>
   </view>
 </view>

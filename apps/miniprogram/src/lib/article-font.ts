@@ -20,7 +20,7 @@ const TRANSLATION_INSET_MAX_RPX = 10
 /** `<text class="text-sm leading-[1.6]">`：28rpx × 1.6 */
 const TRANSLATION_FONT_RPX = 28
 const TRANSLATION_LINE_RPX = TRANSLATION_FONT_RPX * 1.6
-/** 译文区上方的 `mt-[40rpx]` */
+/** 译文区上方的 `mt-5` */
 const TRANSLATION_GAP_RPX = 40
 /** 内容容器的 `pb-[260rpx]`（按钮容器占位 + 上方留白） */
 const CONTENT_BOTTOM_RPX = 260

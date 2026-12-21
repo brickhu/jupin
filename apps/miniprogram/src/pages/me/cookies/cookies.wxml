@@ -1,4 +1,4 @@
-<view class="px-[40rpx] pb-[60rpx] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
+<view class="px-5 pb-[60rpx] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
 
   <!-- ⭐ 启动遮罩：身份解析完成前整页盖住（见 components/boot-overlay） -->
   <boot-overlay />
@@ -6,21 +6,21 @@
 
   <!-- ── ① 余额卡（设计稿 pages/cookies/index）──────────────────
        上：余额 + 🍪；中间一条分隔线；下：说明 + 帮助图标 -->
-  <view class="bg-page-1 rounded-3 p-[40rpx]">
+  <view class="bg-page-1 rounded-3 p-5">
     <text class="text-26rpx text-page-on/50">余额</text>
     <view class="flex items-center justify-between mt-1">
       <text class="text-80rpx font-bold text-page-on leading-[1]">{{balanceText}}</text>
       <text class="text-88rpx leading-[1]">🍪</text>
     </view>
     <view class="h-[2rpx] bg-page-2 mt-4"></view>
-    <view class="flex items-center gap-2 mt-[24rpx]">
+    <view class="flex items-center gap-2 mt-3">
       <text class="text-26rpx text-page-on/50 flex-1 leading-[1.6]">饼干通过朗读句子获得，可用于连胜补签，能量补给。</text>
       <ui-icon class="text-40rpx text-page-on/65 shrink-0" name="local:info" />
     </view>
   </view>
 
   <!-- ── ② 流水（设计稿：无卡片容器，列表直接铺在页面上）───── -->
-  <text class="block text-30rpx text-page-on/50 mt-[56rpx] mb-2">流水</text>
+  <text class="block text-30rpx text-page-on/50 mt-7 mb-2">流水</text>
 
   <!-- ⭐ 条目走共享组件 ledger-item（与能量流水同一份，用户 2026-12-18） -->
   <ledger-item wx:for="{{rows}}" wx:key="id"
@@ -42,7 +42,7 @@
   </view>
 
   <!-- ── 连不上 ────────────────────────────────────────────── -->
-  <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-1 p-[20rpx] mt-[24rpx]" wx:if="{{error}}">
+  <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-1 p-[20rpx] mt-3" wx:if="{{error}}">
     <text class="text-24rpx text-error leading-[1.6]">{{error}}</text>
     <text class="text-24rpx text-accent ml-2" bindtap="onRetry">重试</text>
   </view>

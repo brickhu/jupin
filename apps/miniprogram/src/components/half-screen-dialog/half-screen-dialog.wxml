@@ -30,7 +30,7 @@
       <view class="w-[40px] h-[4px] rounded-[2px] bg-page-on" style="{{grabberFull && !grabberShowBar ? 'opacity:0;' : grabBarStyle}}"></view>
     </view>
 
-    <view class="flex-none px-[24px]">
+    <view class="flex-none px-6">
       <!-- 插槽有内容时通过全局 :empty 规则隐藏下面的默认标题条（小程序不支持 slot fallback）。 -->
       <view class="hsd-titlebar-slot"><slot name="titlebar" /></view>
       <view wx:if="{{title && !grabber}}" class="hsd-titlebar-default flex items-center justify-between gap-2 min-h-[64px]">
@@ -46,13 +46,13 @@
     <scroll-view id="hsd-scroll" class="flex-1 min-h-0" scroll-y="true" enhanced="true" bounces="{{false}}" show-scrollbar="false"
                  bindscroll="onContentScroll" bindtouchstart="onContentTouchStart" bindtouchmove="onContentTouchMove"
                  bindtouchend="onContentTouchEnd" bindtouchcancel="onContentTouchCancel">
-      <view class="pb-[24px]">
+      <view class="pb-6">
         <slot name="content" />
         <slot />
       </view>
     </scroll-view>
 
-    <view class="hsd-footer-slot flex-none px-[24px] pt-[16px] pb-[8px]">
+    <view class="hsd-footer-slot flex-none px-6 pt-4 pb-2">
       <slot name="footer" />
     </view>
   </view>

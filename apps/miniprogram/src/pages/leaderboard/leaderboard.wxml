@@ -9,12 +9,12 @@
   <nav-bar id="nav" title="听读排行榜" />
 
   <!-- 加载中 -->
-  <view wx:if="{{loading}}" class="flex-1 flex flex-col items-center justify-center gap-[24rpx] px-[40rpx]">
+  <view wx:if="{{loading}}" class="flex-1 flex flex-col items-center justify-center gap-3 px-5">
     <text class="text-sm text-page-on/50 text-center">正在取榜单…</text>
   </view>
 
   <!-- 加载失败 -->
-  <view wx:elif="{{error}}" class="flex-1 flex flex-col items-center justify-center gap-[24rpx] px-[40rpx]">
+  <view wx:elif="{{error}}" class="flex-1 flex flex-col items-center justify-center gap-3 px-5">
     <text class="text-sm text-page-on/50 text-center">{{error}}</text>
     <view class="py-2 px-6 rounded-full border-2 border-solid border-current text-sm" bindtap="onRetry">重试</view>
   </view>
@@ -22,12 +22,12 @@
   <!-- 整屏高度固定：swiper 吃剩余高度（flex-1 + min-h-0），顶栏 / 状态 / 按钮 / 最新参与都完整可见 -->
   <view wx:else class="flex-1 min-h-0 w-full flex flex-col items-center">
       <!-- 顶部：当前名次 / 总参与人数（左右箭头翻一张） -->
-      <view wx:if="{{total > 0}}" class="flex-none flex items-center gap-[8rpx] text-[24rpx] leading-[32rpx]">
-        <view class="p-[8rpx]" bindtap="onPrevTap">
+      <view wx:if="{{total > 0}}" class="flex-none flex items-center gap-1 text-[24rpx] leading-[32rpx]">
+        <view class="p-1" bindtap="onPrevTap">
           <ui-icon class="text-[24rpx] {{current <= 0 ? 'opacity-30' : ''}}" name="mdi:chevron-left" />
         </view>
         <text class="tabular-nums">{{current + 1}}<text class="text-page-on/50">/{{total}}</text></text>
-        <view class="p-[8rpx]" bindtap="onNextTap">
+        <view class="p-1" bindtap="onNextTap">
           <ui-icon class="text-[24rpx] {{current >= total - 1 ? 'opacity-30' : ''}}" name="mdi:chevron-right" />
         </view>
       </view>
@@ -37,7 +37,7 @@
         <swiper class="h-full" current="{{current}}" duration="300" bindchange="onSwiperChange">
           <swiper-item wx:for="{{rows}}" wx:key="participationId">
             <!-- swiper 拉通全屏（滑动区域到左右边沿）；卡片本身仍居中、尺寸不变 —— 页边距放在 item 里 -->
-            <view class="h-full box-border px-[40rpx]">
+            <view class="h-full box-border px-5">
               <leaderboard-card rank="{{item.rank}}" userId="{{item.userId}}" nickname="{{item.nickname}}"
                                 avatar="{{item.avatar}}" scoreInt="{{item.scoreInt}}" scoreDec="{{item.scoreDec}}"
                                 dims="{{item.dims}}" parts="{{item.parts}}" variants="{{item.variants}}"
@@ -52,14 +52,14 @@
       </view>
 
       <!-- 还没人参与：不摆一张假卡 -->
-      <view wx:else class="w-full mt-[46rpx] px-[40rpx] box-border">
+      <view wx:else class="w-full mt-[46rpx] px-5 box-border">
         <view class="h-[360rpx] rounded-lg bg-page-1 flex items-center justify-center">
           <text class="text-sm text-page-on/50">还没有人在这句上留下成绩</text>
         </view>
       </view>
 
       <!-- 我的参与状态：已参与 → 最佳战绩；未参与 → 一句提示（整行不跳页） -->
-      <view class="flex-none mt-[46rpx] px-[40rpx] flex items-center justify-center" bindtap="onStatusTap">
+      <view class="flex-none mt-[46rpx] px-5 flex items-center justify-center" bindtap="onStatusTap">
         <view class="flex items-center gap-[18rpx] text-[24rpx] leading-[32rpx] text-page-on/50">
           <ui-icon wx:if="{{participated}}" class="text-[32rpx] text-page-on" name="local:checked" />
           <text>{{myText}}</text>
@@ -68,14 +68,14 @@
       </view>
 
       <!-- 参与 / 重新挑战 → 回首页并锁定这一句 -->
-      <view class="flex-none self-stretch mx-[40rpx] mt-[46rpx] h-[92rpx] rounded-full bg-primary text-primary-on flex items-center justify-center gap-[16rpx]"
+      <view class="flex-none self-stretch mx-5 mt-[46rpx] h-[92rpx] rounded-full bg-primary text-primary-on flex items-center justify-center gap-2"
             bindtap="onChallengeTap" hover-class="active__opacity-60">
         <ui-icon class="text-[40rpx]" name="local:mic" />
         <text class="text-[28rpx] leading-[40rpx]">{{ctaText}}</text>
       </view>
 
       <!-- 最新参与：头像堆栈 + 文案 → 本句的参与动态 -->
-      <view wx:if="{{total > 0}}" class="flex-none mt-[46rpx] flex items-center justify-center gap-[8rpx]"
+      <view wx:if="{{total > 0}}" class="flex-none mt-[46rpx] flex items-center justify-center gap-1"
             bindtap="onOpenNewest" hover-class="active__opacity-60">
         <avatar-stack avatars="{{recentAvatars}}" />
         <text class="text-[24rpx] leading-[32rpx] text-page-on/50">最新参与</text>

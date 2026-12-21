@@ -51,7 +51,7 @@ describe('bottom-sheet → half-screen-dialog 迁移', () => {
     const category = read('category-sheet/category-sheet.wxml')
     expect(user).toContain('<view class="flex items-center pb-4">')
     expect(user).not.toContain('pt-[20rpx]')
-    expect(category).toContain('px-4 pt-[8px]')
+    expect(category).toContain('px-4 pt-2')
     expect(category).not.toContain('pt-1')
   })
 

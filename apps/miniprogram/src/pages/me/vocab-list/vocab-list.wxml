@@ -2,26 +2,26 @@
   ⭐ 生词列表（pages/me/words/list 设计稿）：发音 / 单词 / 未掌握·已掌握 / 移出。
   ⚠️ 整行点开词典弹窗；发音 / 状态 / X 都 catchtap，不能顺带打开词卡。
 -->
-<view class="px-[24rpx] pb-[60rpx] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
+<view class="px-3 pb-[60rpx] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
   <boot-overlay />
   <nav-bar id="nav" title="生词列表" />
 
-  <view class="card p-[40rpx] mt-[24rpx]" wx:if="{{loading}}">
+  <view class="card p-5 mt-3" wx:if="{{loading}}">
     <text class="text-28rpx text-page-on/65">正在取生词列表…</text>
   </view>
-  <view class="card p-[40rpx] mt-[24rpx]" wx:elif="{{error}}">
+  <view class="card p-5 mt-3" wx:elif="{{error}}">
     <text class="text-28rpx text-error block leading-[1.6]">{{error}}</text>
     <view class="mt-4 h-88 rounded-full bg-page-2 text-page-on flex items-center justify-center text-sm"
           bindtap="onRetry" hover-class="active__opacity-60">重试</view>
   </view>
 
   <block wx:else>
-    <view wx:if="{{rows.length === 0}}" class="card p-[40rpx] mt-[24rpx] flex flex-col items-center">
+    <view wx:if="{{rows.length === 0}}" class="card p-5 mt-3 flex flex-col items-center">
       <text class="text-28rpx text-page-on/65 text-center leading-[1.6]">生词本还是空的</text>
       <text class="text-24rpx text-page-on/50 text-center leading-[1.6] mt-1">读句子时长按任意单词，点「加入生词本」</text>
     </view>
 
-    <view wx:else class="mt-[24rpx]">
+    <view wx:else class="mt-3">
       <view wx:for="{{rows}}" wx:key="word" class="flex items-center h-[112rpx] border-b-[1rpx] border-b-solid border-b-page-2"
             data-word="{{item.word}}" bindtap="onOpenWord" hover-class="active__opacity-60">
         <view class="w-[72rpx] h-[72rpx] flex items-center justify-center shrink-0" data-word="{{item.word}}" catchtap="onSpeak">

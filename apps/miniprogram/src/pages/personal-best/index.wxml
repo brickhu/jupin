@@ -6,24 +6,24 @@
 <view class="min-h-screen box-border" style="padding-top:{{navTop}}px">
   <nav-bar id="nav" title="最佳战绩" />
 
-  <view wx:if="{{loading}}" class="px-8 py-[120rpx] flex flex-col items-center gap-4">
+  <view wx:if="{{loading}}" class="px-8 py-15 flex flex-col items-center gap-4">
     <skeleton variant="list" rows="3" />
   </view>
 
-  <view wx:elif="{{error}}" class="px-8 py-[120rpx] flex flex-col items-center gap-4">
+  <view wx:elif="{{error}}" class="px-8 py-15 flex flex-col items-center gap-4">
     <text class="text-sm leading-[40rpx] text-page-on/50 text-center">{{error}}</text>
-    <view class="py-2 px-[56rpx] rounded-full border-2 border-solid border-page-on/50 text-sm" bindtap="onRetry">重试</view>
+    <view class="py-2 px-7 rounded-full border-2 border-solid border-page-on/50 text-sm" bindtap="onRetry">重试</view>
   </view>
 
-  <view wx:elif="{{empty}}" class="px-8 py-[120rpx] flex flex-col items-center gap-4">
+  <view wx:elif="{{empty}}" class="px-8 py-15 flex flex-col items-center gap-4">
     <text class="text-sm leading-[40rpx] text-page-on/50 text-center">这一句还没有战绩</text>
-    <view class="py-2 px-[56rpx] rounded-full border-2 border-solid border-page-on/50 text-sm" bindtap="onBack">返回</view>
+    <view class="py-2 px-7 rounded-full border-2 border-solid border-page-on/50 text-sm" bindtap="onBack">返回</view>
   </view>
 
   <block wx:else>
     <view class="pt-6 px-8 pb-[260rpx] box-border">
       <!-- 大分数 + 被采纳那一段录音 -->
-      <view class="flex items-center justify-between gap-[24rpx]">
+      <view class="flex items-center justify-between gap-3">
         <view class="flex items-start {{scoreCls}} tabular-nums">
           <text class="text-[length:96rpx] leading-[104rpx] font-normal">{{scoreInt}}</text>
           <text wx:if="{{scoreDec}}" class="text-xl leading-[56rpx] font-normal">{{scoreDec}}</text>
@@ -57,7 +57,7 @@
         <ui-icon class="text-xl" name="local:share" />
         <text>分享最佳战绩</text>
       </view>
-      <text wx:if="{{rankText}}" class="block mt-[24rpx] min-h-32 text-xs leading-[32rpx] text-page-on/50">{{rankText}}</text>
+      <text wx:if="{{rankText}}" class="block mt-3 min-h-32 text-xs leading-[32rpx] text-page-on/50">{{rankText}}</text>
     </view>
   </block>
 

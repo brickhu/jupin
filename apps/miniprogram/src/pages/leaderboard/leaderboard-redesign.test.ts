@@ -40,8 +40,8 @@ describe('排行榜首页（2026-12-18 改版）', () => {
 
   it('swiper 拉通全屏（可滑区域到左右边沿）；卡片仍居中、页边距放在 swiper-item 里', () => {
     expect(WXML).toContain('class="w-full mt-[30rpx] flex-1 min-h-0"')
-    expect(WXML).toContain('<view class="h-full box-border px-[40rpx]">')
-    expect(WXML).not.toContain('mt-[30rpx] px-[40rpx]')
+    expect(WXML).toContain('<view class="h-full box-border px-5">')
+    expect(WXML).not.toContain('mt-[30rpx] px-5')
     // 卡片本体仍是原来的宽度（由 item 内左右各 40rpx 的页边距决定）
     expect(WXML.match(/<swiper-item/g)?.length).toBe(1)
     expect(WXML.match(/<leaderboard-card/g)?.length).toBe(1)
@@ -72,9 +72,9 @@ describe('排行榜首页（2026-12-18 改版）', () => {
     expect(CARD_NO_COMMENT).toContain('gap-[10rpx] pr-1')
   })
 
-  it('灰色卡片内边距：上下统一 py-4（32rpx），不再用旧的 pt-[40rpx] / pb-[46rpx]', () => {
+  it('灰色卡片内边距：上下统一 py-4（32rpx），不再用旧的 pt-5 / pb-[46rpx]', () => {
     expect(CARD_NO_COMMENT).toContain('px-[38rpx] py-4')
-    expect(CARD_NO_COMMENT).not.toContain('pt-[40rpx]')
+    expect(CARD_NO_COMMENT).not.toContain('pt-5')
     expect(CARD_NO_COMMENT).not.toContain('pb-[46rpx]')
   })
 
@@ -83,7 +83,7 @@ describe('排行榜首页（2026-12-18 改版）', () => {
     expect(CARD_NO_COMMENT).toContain('text-[32rpx]')
     expect(CARD_NO_COMMENT).toContain('flex flex-col gap-4')
     expect(CARD_NO_COMMENT).not.toContain('flex flex-col gap-3')
-    expect(CARD_NO_COMMENT).not.toContain('flex flex-col gap-[16rpx]')
+    expect(CARD_NO_COMMENT).not.toContain('flex flex-col gap-2')
   })
 
   it('点赞后桃心换成实心 icon：未赞 heart-outline → 已赞 heart-fill', () => {

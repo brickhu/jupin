@@ -3,7 +3,7 @@
   ⚠️ 环是 SVG data URI（lib/ring.ts）—— 真机不渲染 conic-gradient；标签叠在环中间。
   ⚠️ 点了整张卡 = 展开 / 收起这一把的提交信息（rows 为空时不可点、不画箭头）。
 -->
-<view class="w-full box-border py-[40rpx] px-4 rounded-md bg-page-1" catchtap="onToggle">
+<view class="w-full box-border py-5 px-4 rounded-md bg-page-1" catchtap="onToggle">
   <view class="flex items-center">
     <view class="flex-none flex items-start {{scoreCls}} tabular-nums">
       <text class="text-[length:72rpx] leading-[80rpx] font-normal">{{int}}</text>
@@ -19,7 +19,7 @@
   </view>
 
   <!-- -- 给改代码的人 -- 提交信息（先占位：只摆 label / value，以后加字段不动结构） -->
-  <view wx:if="{{open && rows.length}}" class="mt-[24rpx] pt-[24rpx] border-t-[1rpx] border-t-solid border-t-page-2 flex flex-col gap-2">
+  <view wx:if="{{open && rows.length}}" class="mt-3 pt-3 border-t-[1rpx] border-t-solid border-t-page-2 flex flex-col gap-2">
     <view class="flex items-center justify-between text-xs leading-[32rpx]" wx:for="{{rows}}" wx:key="label">
       <text class="text-page-on/50">{{item.label}}</text>
       <text class="text-page-on">{{item.value}}</text>

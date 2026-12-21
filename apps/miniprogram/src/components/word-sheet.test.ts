@@ -29,7 +29,7 @@ describe('词典查看组件', () => {
 
   it('词头放 titlebar 槽（滚动区外），正文 content 自己保 px-4', () => {
     expect(WXML).toContain('<view slot="titlebar" class="flex items-center pb-2">')
-    expect(WXML).toContain('<view slot="content" class="px-4 pt-[8rpx]">')
+    expect(WXML).toContain('<view slot="content" class="px-4 pt-1">')
     expect(WXML).not.toContain('sticky top-0')
     expect(WXML).not.toContain('height:calc(88vh - 20px)')
   })

@@ -15,7 +15,7 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 
 /**
- * ⭐ 固定值直接写最终 rpx（mb-[24rpx]），不要 calc(var(--spacing-*) + ...)。
+ * ⭐ 固定值直接写最终 rpx（mb-3），不要 calc(var(--spacing-*) + ...)。
  *    只有 env(safe-area) / 百分比 / 运行时变量才保留 calc。
  */
 describe('WXML 间距/字号/圆角 —— 固定值直接写 rpx', () => {

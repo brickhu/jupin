@@ -6,14 +6,14 @@
 -->
 <half-screen-dialog show="{{show}}" mode="large" height="78vh" grabber="{{true}}" bind:close="onClose">
     <!-- 词头固定：词 + 音标（titlebar 插槽在滚动区外） -->
-    <view slot="titlebar" class="flex items-baseline gap-2 pt-[8rpx] pb-2">
+    <view slot="titlebar" class="flex items-baseline gap-2 pt-1 pb-2">
       <text class="font-jupin text-lg leading-[1.2] text-page-on">{{view.word}}</text>
       <text wx:if="{{view.ipa}}" class="font-jupin text-xs leading-[1.4] text-page-on/50">{{view.ipa}}</text>
     </view>
 
-    <view slot="content" class="px-4 pt-[8rpx] pb-[56rpx] flex flex-col gap-[24rpx]">
+    <view slot="content" class="px-4 pt-1 pb-7 flex flex-col gap-3">
           <!-- 分数 + 错法 + 句重音 -->
-          <view class="flex items-baseline gap-[24rpx]">
+          <view class="flex items-baseline gap-3">
             <text class="text-[length:72rpx] leading-none font-normal {{view.scoreClass || 'text-page-on'}}">{{view.scoreText}}</text>
             <text wx:if="{{view.dpLabel}}" class="text-sm leading-[1.4] text-page-on/50">{{view.dpLabel}}</text>
             <text wx:if="{{view.stress}}" class="text-xs px-2 py-[4rpx] rounded-full text-page-on/50 border-2 border-solid border-page-on/10">{{view.stress}}</text>
@@ -26,7 +26,7 @@
           </view>
 
           <!-- 音节明细：读了什么 / 哪一拍错了 -->
-          <view wx:if="{{view.sylls.length}}" class="flex flex-col gap-[8rpx]">
+          <view wx:if="{{view.sylls.length}}" class="flex flex-col gap-1">
             <text class="text-xs leading-[1.4] text-page-on/40">音节</text>
             <view wx:for="{{view.sylls}}" wx:key="index" class="flex items-baseline gap-2 py-[6rpx] border-b-[1rpx] border-b-solid border-page-on/10">
               <text class="flex-1 font-jupin text-sm leading-[1.6] text-page-on">{{item.text}}</text>
@@ -36,10 +36,10 @@
           </view>
 
           <!-- 音素明细：有道（分数 / 对错 / 读成 / 重音 / 时间）或讯飞（gwpp） -->
-          <view wx:if="{{view.phones.length}}" class="flex flex-col gap-[8rpx]">
+          <view wx:if="{{view.phones.length}}" class="flex flex-col gap-1">
             <text class="text-xs leading-[1.4] text-page-on/40">{{view.phoneTitle}}</text>
             <block wx:if="{{view.phoneMode === 'youdao'}}">
-              <view wx:for="{{view.phones}}" wx:key="index" class="flex flex-col gap-[4rpx] py-[8rpx] border-b-[1rpx] border-b-solid border-page-on/10">
+              <view wx:for="{{view.phones}}" wx:key="index" class="flex flex-col gap-[4rpx] py-1 border-b-[1rpx] border-b-solid border-page-on/10">
                 <view class="flex items-center justify-between">
                   <text class="font-jupin text-sm leading-[1.6] text-page-on">/{{item.text}}/</text>
                   <view class="flex items-center gap-2">

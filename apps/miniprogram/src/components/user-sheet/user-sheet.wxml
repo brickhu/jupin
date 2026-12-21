@@ -6,7 +6,7 @@
   <!-- ⭐ 头部：头像 + 昵称 + 编辑；右侧是通知铃铛（用户 2026-12-02 定，按设计稿） -->
   <view class="flex items-center pb-4">
     <image class="w-[96rpx] h-[96rpx] rounded-full bg-page-1 shrink-0" src="{{avatarSrc}}" mode="aspectFill" bindtap="onEditProfile" />
-    <view class="flex-1 ml-[24rpx] flex items-center gap-[12rpx] min-w-0" bindtap="onEditProfile">
+    <view class="flex-1 ml-3 flex items-center gap-[12rpx] min-w-0" bindtap="onEditProfile">
       <text class="text-[34rpx] font-600 text-page-on overflow-hidden whitespace-nowrap text-ellipsis">{{nickname}}</text>
       <ui-icon class="text-[32rpx] text-page-on opacity-60 shrink-0" name="mdi:pencil-outline" />
     </view>
@@ -17,7 +17,7 @@
   </view>
 
   <!-- ⭐ 三张卡：能量 / 饼干 / 连战（统一样式，点它们去各自详情页） -->
-  <view class="flex gap-2 mb-[24rpx]">
+  <view class="flex gap-2 mb-3">
     <stats-block
       label="能量"
       value="{{energyText}}"

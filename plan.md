@@ -27,6 +27,11 @@
 
 ## 在做
 
+- [ ] **B367** **padding / margin / gap 的 spacing 刻度改用 UnoCSS token 类**
+  · 全应用 WXML / TS 里的 spacing 工具类按 rawTheme.spacing 0–20 归一：如 `p-[40rpx]` → `p-5`、`mt-[24rpx]` → `mt-3`、`gap-[24rpx]` → `gap-3`；`px` 任意值按 ×2 换 rpx。不在刻度上的残值（60 / 14 / 260rpx 等）保持原样，等设计补刻度。
+  · styles-token-guard 增加 WXML 守门：padding / margin / gap 的方括号值若正好等于 spacing token 就报错。
+  **做完的标志**：可命中的任意值 spacing 类清零；相关测试、typecheck 与 build 通过。
+
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
