@@ -29,6 +29,39 @@ beforeEach(() => {
 })
 
 describe('playWordPronunciation —— 短按听词的发音链路', () => {
+  it('⭐ 有 TTS 原声切片 ⇒ 直接切本地标准音，不查词典、不等网络', async () => {
+    const ok = await playWordPronunciation('hello', {
+      segment: { src: 'wxfile://sentence.mp3', startMs: 420, endMs: 760 },
+    })
+
+    expect(ok).toBe(true)
+    expect(m.lookupWord).not.toHaveBeenCalled()
+    expect(m.dictAudioSrc).not.toHaveBeenCalled()
+    expect(m.playAudioUrl).toHaveBeenCalledTimes(1)
+    expect(m.playAudioUrl).toHaveBeenCalledWith(
+      'wxfile://sentence.mp3',
+      '单词原声',
+      expect.any(Function),
+      { startMs: 420, endMs: 760 },
+    )
+  })
+
+  it('切片播不出来 ⇒ 回退到词典链路（静态词典音频照常出声）', async () => {
+    m.playAudioUrl.mockRejectedValueOnce(new Error('这段原声切不出来'))
+
+    const ok = await playWordPronunciation('hello', {
+      segment: { src: 'wxfile://sentence.mp3', startMs: 420, endMs: 760 },
+    })
+
+    expect(ok).toBe(true)
+    expect(m.lookupWord).toHaveBeenCalledWith('hello')
+    expect(m.playAudioUrl).toHaveBeenLastCalledWith(
+      'static://hello.mp3',
+      '词典发音',
+      expect.any(Function),
+    )
+  })
+
   it('⭐ 静态词典音频优先（用词条里的 us 引用），成功后记下 known', async () => {
     const ok = await playWordPronunciation('  Hello. ')
 

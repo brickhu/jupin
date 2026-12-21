@@ -42,6 +42,11 @@ export interface PlayItemTheme {
 /** 逐词时间戳 + 响度包络（null = 没有，组件按等分估算） */
 export interface PlayItemTiming {
   starts: number[]
+  /**
+   * 每个词的结束时刻（与 `starts` 一一对应，TTS 对齐给的 `endMs`）。
+   * 缺省 = 老调用方没带：短按切标准音时退用下一词起点 / 音频时长。
+   */
+  ends?: number[]
   frameMs: number
   levels: number[]
 }

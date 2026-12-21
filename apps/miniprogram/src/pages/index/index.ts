@@ -31,6 +31,7 @@ import {
 } from '../../lib/api/client'
 import { playerState as playbackState, stopAudio } from '../../lib/playback'
 import { playWordPronunciation } from '../../lib/audio/word-pronounce'
+import { wordSegmentOf, type WordSegmentInfo } from '../../lib/audio/word-segment'
 import { fetchArticleContent } from '../../lib/content'
 import * as me from '../../lib/store'
 import { ROUTES, go, openSearchPage } from '../../lib/route'
@@ -485,10 +486,11 @@ Page({
    *
    * · 原声让路：播放中 / 缓冲中暂停（保留位置），加载中取消这一轮加载；
    *   单词播完不自动续播原声 —— 继续只能点句子空白处。
-   * · 音源与词卡同一套：静态词典音频 → 有道直连 → 微信 TTS。
+   * · 首选音源 = 当前句 TTS 标准音里这个词那一段（本地切片，不查词、不等网络）；
+   *   没有可用时间戳 / 切片播不出来才回退词典发音（静态词典音频 → 有道直连 → 微信 TTS）。
    * · 同词加载中：重复短按直接吞掉（不重复查词 / 停声 / 重置 loading）；换词才开新的一轮，
    *   旧请求在 `isLive` 处作废（同一词 350ms 内的第二下仍是双击收藏，不重播）。
-   * · 远端慢加载：120ms 后弹「加载单词发音」，出声 / 失败 / 取消时收起。
+   * · 回退到远端词典链路时：120ms 后弹「加载单词发音」，出声 / 失败 / 取消时收起。
    */
   async onWordPlay(e: WechatMiniprogram.CustomEvent<{ word?: string; index?: number }>) {
     if (this.data.playerState !== 'browsing') return
@@ -503,6 +505,11 @@ Page({
     const token = ++ws.token
     ws.word = word
     const isLive = () => ws.token === token
+    /** 当前句 TTS 标准音里这个词的区间（有空才切片；缺时间戳 / 词数对不上 = null） */
+    const segment = wordSegmentOf(
+      this.data.playItemInfo as unknown as WordSegmentInfo,
+      Number(e.detail?.index),
+    )
 
     const player = this.selectComponent('#player') as unknown as PlayerHandle | null
     const ps = playbackState()
@@ -524,7 +531,7 @@ Page({
 
     let ok = false
     try {
-      ok = await playWordPronunciation(word, { isLive })
+      ok = await playWordPronunciation(word, { isLive, segment })
     } catch {
       ok = false
     }

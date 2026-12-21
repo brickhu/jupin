@@ -19,14 +19,14 @@ describe('首页浏览态短按单词听发音', () => {
     expect(PAGE_WXML).toContain('bind:wordplay="onWordPlay"')
     expect(PAGE_WXML).toContain('bind:wordtap="onWordTap"')
     expect(start).toBeGreaterThan(-1)
-    expect(PAGE).toContain('playWordPronunciation(word, { isLive })')
+    expect(PAGE).toContain('playWordPronunciation(word, { isLive, segment })')
   })
 
   it('只接浏览态，且把这一按的代次作废判据交给异步查词链路', () => {
     expect(PLAY).toContain("if (this.data.playerState !== 'browsing') return")
     expect(PLAY).toContain('const token = ++ws.token')
     expect(PLAY).toContain('const isLive = () => ws.token === token')
-    expect(PLAY).toContain('ok = await playWordPronunciation(word, { isLive })')
+    expect(PLAY).toContain('ok = await playWordPronunciation(word, { isLive, segment })')
     expect(PLAY).toContain('} catch {\n      ok = false\n    }')
     expect(PLAY).toContain('if (!isLive()) return')
   })
@@ -37,6 +37,21 @@ describe('首页浏览态短按单词听发音', () => {
     expect(guardAt).toBeLessThan(PLAY.indexOf('this.hideWordSpeakLoading()'))
     expect(guardAt).toBeLessThan(PLAY.indexOf('stopAudio()'))
     expect(guardAt).toBeLessThan(PLAY.indexOf('++ws.token'))
+  })
+
+  it('⭐ 首选当前句 TTS 原声切片：按词下标从 playItemInfo 算区间，交给播放链路', () => {
+    expect(PAGE).toContain(
+      "import { wordSegmentOf, type WordSegmentInfo } from '../../lib/audio/word-segment'",
+    )
+    expect(PLAY).toContain('const segment = wordSegmentOf(')
+    expect(PLAY).toContain('this.data.playItemInfo as unknown as WordSegmentInfo')
+    expect(PLAY).toContain('Number(e.detail?.index)')
+    /** TTS 对齐的真实词尾 endMs 要一路带进 PlayItemInfo，切片才不会含到下一个词 */
+    const controller = read('./player-controller.ts')
+    expect(controller).toContain(
+      'const ends = Array.isArray(t?.items) ? t.items.map((it) => it.endMs) : []',
+    )
+    expect(controller).toContain('{ starts, ends, frameMs, levels }')
   })
 
   it('⭐ 远端慢加载：120ms 后才弹「加载单词发音」，出声 / 失败都收起', () => {
