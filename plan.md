@@ -27,10 +27,6 @@
 
 ## 在做
 
-- [ ] **B378** **shared-invite 改回 fit-content grabber；fit-content 上限 75vh → 85vh**
-  · `half-screen-dialog` 的 `FIT_CONTENT_MAX_HEIGHT` 改成 `85vh`；shared-invite 用 `mode="fit-content" grabber="{{true}}"`，不要 height、不再上滑展开（下拉关闭仍保留），卡片高度算式仍以 85vh 为总高上限。
-  **做完的标志**：shared-invite 不含 `mode="large"`/`height="85vh"`，有 fit-content + grabber；fit-content preflight 样式 max-height 为 85vh；相关测试、typecheck 与 build 通过。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3257,6 +3253,10 @@
 - [x] **B377** **shared-invite 改用 grabber 抽屉窗口（去掉标题栏和关闭按钮）**
   · 听读挑战邀请的 half-screen-dialog 改为 `mode="large" height="85vh" grabber="{{true}}"`；删掉 titlebar 插槽的「听读挑战邀请」标题与关闭按钮、删掉 onTitleClose；卡片高度按 grabber 36px 重算（固定 118px → 90px）。
   **做完的标志**：WXML 无 titlebar / onTitleClose，有 grabber；shared-invite 测试、typecheck 与 build 通过。
+
+- [x] **B378** **shared-invite 改回 fit-content grabber；fit-content 上限 75vh → 85vh**
+  · `half-screen-dialog` 的 `FIT_CONTENT_MAX_HEIGHT` 改成 `85vh`；shared-invite 用 `mode="fit-content" grabber="{{true}}"`，不要 height、不再上滑展开（下拉关闭仍保留），卡片高度算式仍以 85vh 为总高上限。
+  **做完的标志**：shared-invite 不含 `mode="large"`/`height="85vh"`，有 fit-content + grabber；fit-content preflight 样式 max-height 为 85vh；相关测试、typecheck 与 build 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
