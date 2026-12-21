@@ -3157,8 +3157,8 @@
   **做完的标志**：typecheck / test / build 通过；模拟器确认面板总高 85vh、卡片随之伸缩；commit 带 `plan B354`。
 
 - [x] **B355** **全站排行榜：分类面板入口 + 三个榜单接口 + 三榜切换页**
-  · 参考 Figma `1569:6459`（`pages/topplayer/index`）：分类面板「其它」的排行榜入口不再弹即将上线，进入独立公开页；顶部切换「🔥 连战最久 / 👍 表现最佳 / 🍪 饼干最多」，每行显示名次 / 头像 / 昵称 / 指标值，点一行进入用户主页。
-  · 新增三个公开接口：`GET /api/leaderboards/streak`（当前连战天数）、`GET /api/leaderboards/average`（已确认参与记录的平均最佳成绩，一句一行）、`GET /api/leaderboards/cookies`（当前可用饼干余额，实时）；只列正常账号与正数 / 有成绩的用户，并列按用户 id 升序，支持 `limit` 并向端侧回 `total`。
+  · 参考 Figma `1569:6459`（`pages/topplayer/index`）：分类面板「其它」的排行榜入口不再弹即将上线，进入独立公开页；顶部切换「🔥 连战最久 / 📖 参与最多 / 🍪 饼干最多」，每行显示名次 / 头像 / 昵称 / 指标值，点一行进入用户主页。
+  · 三个公开接口：`GET /api/leaderboards/streak`（当前连战天数）、`GET /api/leaderboards/participation`（已出分提交次数）、`GET /api/leaderboards/cookies`（当前可用饼干余额，实时）；只列正常账号与正数 / 有次数的用户，并列按用户 id 升序，支持 `limit` 并向端侧回 `total`（平均成绩榜已由 B356 替换为参与次数榜）。
   **做完的标志**：分类面板排行榜入口能进入新页；三榜可切换且各自取数、空态 / 错误可重试；OpenAPI 与 shared 类型对齐；typecheck / test / build / check:docs 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
