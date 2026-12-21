@@ -490,7 +490,7 @@ Page({
    *   没有可用时间戳 / 切片播不出来才回退词典发音（静态词典音频 → 有道直连 → 微信 TTS）。
    * · 同词加载中：重复短按直接吞掉（不重复查词 / 停声 / 重置 loading）；换词才开新的一轮，
    *   旧请求在 `isLive` 处作废（同一词 350ms 内的第二下仍是双击收藏，不重播）。
-   * · 回退到远端词典链路时：120ms 后弹「加载单词发音」，出声 / 失败 / 取消时收起。
+   * · 回退到远端词典链路时：120ms 后弹 loading（标题 = 这个单词），出声 / 失败 / 取消时收起。
    */
   async onWordPlay(e: WechatMiniprogram.CustomEvent<{ word?: string; index?: number }>) {
     if (this.data.playerState !== 'browsing') return
@@ -526,7 +526,7 @@ Page({
       ws.loadingTimer = null
       if (ws.token !== token || ws.word !== word) return
       ws.loadingShown = true
-      wx.showLoading({ title: '加载单词发音', mask: false })
+      wx.showLoading({ title: word, mask: false })
     }, 120)
 
     let ok = false

@@ -54,10 +54,10 @@ describe('首页浏览态短按单词听发音', () => {
     expect(controller).toContain('{ starts, ends, frameMs, levels }')
   })
 
-  it('⭐ 远端慢加载：120ms 后才弹「加载单词发音」，出声 / 失败都收起', () => {
+  it('⭐ 远端慢加载：120ms 后才弹 loading，标题 = 所点单词；出声 / 失败都收起', () => {
     expect(PLAY).toContain('ws.loadingTimer = setTimeout(() => {')
     expect(PLAY).toContain('}, 120)')
-    expect(PLAY).toContain("wx.showLoading({ title: '加载单词发音', mask: false })")
+    expect(PLAY).toContain('wx.showLoading({ title: word, mask: false })')
     expect(PLAY).toContain('if (ws.token !== token || ws.word !== word) return')
     /** 结果回来先 hide，再解锁这个词（之后还能再点一遍听） */
     expect(PLAY).toContain('this.hideWordSpeakLoading()')
