@@ -27,6 +27,10 @@
 
 ## 在做
 
+- [ ] **B368** **所有弹窗面板加 1px page-2 高亮边框**
+  · half-screen-dialog 的边框色从 `border-page-1` 改成 `border-page-2`（本来就有 `border-2 border-solid`）；action-sheet 与 ui-dialog 的面板根节点补上 `border-2 border-solid border-page-2`。2rpx = 稿上的 1px。
+  **做完的标志**：三个弹窗面板都用 1px 的 page-2 边框；相关测试、typecheck 与 build 通过。
+
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。

@@ -179,8 +179,8 @@ describe('ui-dialog 平台必带的两个开关', () => {
 })
 
 describe('ui-dialog 的尺寸 / 间距 / 动画 —— 与需求逐条对齐', () => {
-  it('基础样式三条写在 WXML 上：bg-page-1 · text-page-on · rounded-lg', () => {
-    for (const cls of ['bg-page-1', 'text-page-on', 'rounded-lg']) {
+  it('基础样式写在 WXML 上：bg-page-1 · text-page-on · rounded-lg · 1px page-2 边框', () => {
+    for (const cls of ['bg-page-1', 'text-page-on', 'rounded-lg', 'border-2', 'border-solid', 'border-page-2']) {
       expect(WXML, cls).toContain(cls)
     }
   })

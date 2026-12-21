@@ -13,7 +13,7 @@
   <view class="absolute top-0 right-0 bottom-0 left-0 bg-[rgba(0,0,0,0.45)] transition-opacity duration-[220ms] ease-out {{entered ? 'opacity-100' : 'opacity-0'}}"
         catchtap="onMaskTap" catchtouchmove="noop"></view>
 
-  <view class="absolute left-0 right-0 bottom-0 z-[1] box-border flex flex-col h-auto overflow-hidden rounded-t-lg bg-page-1 text-page-on shadow-lg transition-transform duration-[220ms] ease-out {{entered ? 'translate-y-0' : 'translate-y-full'}}"
+  <view class="absolute left-0 right-0 bottom-0 z-[1] box-border flex flex-col h-auto overflow-hidden rounded-t-lg bg-page-1 text-page-on border-2 border-solid border-page-2 shadow-lg transition-transform duration-[220ms] ease-out {{entered ? 'translate-y-0' : 'translate-y-full'}}"
         style="padding-bottom:constant(safe-area-inset-bottom);padding-bottom:env(safe-area-inset-bottom);"
         aria-role="dialog" aria-modal="true"
         catchtap="noop" catchtouchmove="noop">
