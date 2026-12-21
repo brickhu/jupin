@@ -18,6 +18,6 @@ export function pageColors(): PageColors {
     /* 拿不到就按浅色 */
   }
   return dark
-    ? { bg: '#000000', fg: '#EEEEEE' }
+    ? { bg: '#111111', fg: '#EEEEEE' }
     : { bg: '#FFFFFF', fg: '#111111' }
 }

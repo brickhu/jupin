@@ -30,9 +30,9 @@ const token = (name: string, light: string, dark: string): ColorToken => ({
 
 export const COLOR_TOKENS: ColorToken[] = [
   // page（设计变量 Page/1、2、3、on）
-  token('page-1', '#FFFFFF', '#000000'),
-  token('page-2', '#EEEEEE', '#121212'),
-  token('page-3', '#DDDDDD', '#232323'),
+  token('page-1', '#FFFFFF', '#111111'),
+  token('page-2', '#EEEEEE', '#222222'),
+  token('page-3', '#DDDDDD', '#333333'),
   token('page-on', '#111111', '#EEEEEE'),
   // primary
   token('primary', '#3B3127', '#BFB0A0'),

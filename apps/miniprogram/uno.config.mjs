@@ -35,9 +35,9 @@ const rawTheme = {
    */
   colors: {
     page: {
-      '1': { DEFAULT: '#FFFFFF', dark: '#000000' },
-      '2': { DEFAULT: '#EEEEEE', dark: '#121212' },
-      '3': { DEFAULT: '#DDDDDD', dark: '#232323' },
+      '1': { DEFAULT: '#FFFFFF', dark: '#111111' },
+      '2': { DEFAULT: '#EEEEEE', dark: '#222222' },
+      '3': { DEFAULT: '#DDDDDD', dark: '#333333' },
       on: { DEFAULT: '#111111', dark: '#EEEEEE' },
     },
     primary: {
