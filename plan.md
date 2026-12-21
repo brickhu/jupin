@@ -27,10 +27,6 @@
 
 ## 在做
 
-- [ ] **B358** **ui-button 用 default 取代 surface 颜色（--bg = page-1，--fg = page-on）**
-  · 按钮合法颜色里去掉 `surface`，改为 `default`；它的背景走 `--colors-page-1`、前景走 `--colors-page-on`（即 `page.1` / `page.on`）。ui-kit 按钮色板同步，旧 `default → primary` 的兼容映射删掉。
-  **做完的标志**：`COLORS` 含 `default` 不含 `surface`；`buttonStyle({color:'default'})` 产出 `--colors-page-1` / `--colors-page-on`；相关测试与小程序 build 通过。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3169,6 +3165,10 @@
   · 以 `jupin-design.fig` 的 Colors / Numbers 为准重写 `apps/miniprogram/uno.config.mjs` 的 `rawTheme`：Page/1 接原 surface default、Page/2 接原 surface strong，Page/3 与 Page/on 一并入 theme；Primary / Accent / Error / Warning / Success 采纳 DEFAULT、weak、strong、on 全档位（light/dark），score、assessment 沿用新变量。
   · Numbers 同步按新刻度：spacing 0–10、fontSize xxs–display、borderRadius none–full；旧 surface 与旧命名刻度退出 rawTheme，页面/组件的旧 token 类名和 `--colors-*` / `--spacing-*` / `--fontSize-*` / `--borderRadius-*` 引用同步迁到新名，ui-kit 色板与守门测试同步。
   **做完的标志**：`uno.config.mjs` 的 rawTheme 与当前设计变量逐项一致（含 light/dark）；源码旧 surface / 旧命名刻度引用清零；`pnpm check` 通过。
+
+- [x] **B358** **ui-button 用 default 取代 surface 颜色（--bg = page-1，--fg = page-on）**
+  · 按钮合法颜色里去掉 `surface`，改为 `default`；它的背景走 `--colors-page-1`、前景走 `--colors-page-on`（即 `page.1` / `page.on`）。ui-kit 按钮色板同步，旧 `default → primary` 的兼容映射删掉。
+  **做完的标志**：`COLORS` 含 `default` 不含 `surface`；`buttonStyle({color:'default'})` 产出 `--colors-page-1` / `--colors-page-on`；相关测试与小程序 build 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
