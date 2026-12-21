@@ -17,8 +17,9 @@ const PLAY = PAGE.slice(start, PAGE.indexOf('cancelWordSpeak()', start))
  * 这里守页面的接线、原声让路与取消口径。
  */
 describe('首页浏览态短按单词听发音', () => {
-  it('⭐ player 的 wordplay 接到 onWordPlay；长按 / confirm 的 wordtap 仍是原来的 onWordTap', () => {
+  it('⭐ player 的 wordplay / wordscoreplay 接到页面；长按的 wordtap 仍走 onWordTap', () => {
     expect(PAGE_WXML).toContain('bind:wordplay="onWordPlay"')
+    expect(PAGE_WXML).toContain('bind:wordscoreplay="onWordScorePlay"')
     expect(PAGE_WXML).toContain('bind:wordtap="onWordTap"')
     expect(start).toBeGreaterThan(-1)
     expect(PLAY).toContain('playWordPronunciation(word, {')
@@ -53,7 +54,9 @@ describe('首页浏览态短按单词听发音', () => {
   })
 
   it('⭐ 提示条：短按立即显示 loading（标题=单词）→ 出声后只换声波图标（不消失）→ 播完才收', () => {
-    expect(PLAY).toContain("this.setData({ wordSpeakToast: { visible: true, word, playing: false } })")
+    expect(PLAY).toContain(
+      "this.setData({ wordSpeakToast: { visible: true, word, playing: false, score: '', tone: '' } })",
+    )
     expect(PLAY).toContain("this.setData({ 'wordSpeakToast.playing': true })")
     expect(PLAY).toContain('onEnded: () => this.finishWordSpeak(token)')
     expect(PLAY).toContain('this.finishWordSpeak(token)')
@@ -102,7 +105,9 @@ describe('首页浏览态短按单词听发音', () => {
       PAGE.indexOf('  /** 作废在途的短按发音'),
     )
     expect(hideToast).toContain('clearTimeout(ws.endTimer)')
-    expect(hideToast).toContain("wordSpeakToast: { visible: false, word: '', playing: false }")
+    expect(hideToast).toContain(
+      "wordSpeakToast: { visible: false, word: '', playing: false, score: '', tone: '' }",
+    )
   })
 
   it('⭐ 先让原声让路：在播 / 缓冲暂停（保留位置），加载中取消加载；不自动续播', () => {
@@ -149,5 +154,39 @@ describe('首页浏览态短按单词听发音', () => {
       expect(end).toBeGreaterThan(at)
       expect(PAGE.slice(at, end)).toContain('this.cancelWordSpeak()')
     }
+  })
+})
+
+describe('战绩确认页单击词块：播这一把的词音 + 带分数的同款提示条', () => {
+  const START = PAGE.indexOf('async onWordScorePlay(')
+  const CONFIRM_PLAY = PAGE.slice(START, PAGE.indexOf('  /** 这一轮发音正常播完', START))
+
+  it('⭐ confirm 短按走 wordscoreplay → onWordScorePlay；长按仍是 wordtap 开词级面板', () => {
+    expect(PAGE_WXML).toContain('bind:wordscoreplay="onWordScorePlay"')
+    expect(START).toBeGreaterThan(-1)
+    expect(CONFIRM_PLAY).toContain("if (this.data.playerState !== 'confirm') return")
+    /** 长按那条 wordtap 仍在，页面 onWordTap 的 confirm 分支照旧开 word-score-sheet */
+    expect(PAGE).toContain('this.setData({ wordSpeakToast:')
+    expect(PAGE).toContain('wordScore: {')
+  })
+
+  it('⭐ 用这一把的词级明细（分数/区间）与这一把的录音（同「听我这一遍」）', () => {
+    expect(CONFIRM_PLAY).toContain('controller.wordAt(wi)')
+    expect(CONFIRM_PLAY).toContain('controller.checkSubmissionId()')
+    expect(CONFIRM_PLAY).toContain('fetchSubmissionAudio(submissionId)')
+    expect(CONFIRM_PLAY).toContain("playAudioUrl(src, '我的发音'")
+    expect(CONFIRM_PLAY).toContain('startMs: detail.startMs')
+    expect(CONFIRM_PLAY).toContain('endMs: detail.endMs')
+    expect(CONFIRM_PLAY).toContain('scoreLevelOf(detail.score)')
+    expect(CONFIRM_PLAY).toContain("score: hasScore ? String(Math.round(detail.score)) : '—'")
+  })
+
+  it('⭐ 同词加载 / 播放中重复点忽略；提示条与首页共用（score / tone 传入）', () => {
+    expect(CONFIRM_PLAY).toContain('if (ws.word === key) return')
+    expect(CONFIRM_PLAY).toContain('this.cancelWordSpeak()')
+    expect(CONFIRM_PLAY).toContain('() => this.finishWordSpeak(token)')
+    expect(CONFIRM_PLAY).toContain('WORD_SPEAK_MAX_MS')
+    expect(PAGE_WXML).toContain('score="{{wordSpeakToast.score}}"')
+    expect(PAGE_WXML).toContain('tone="{{wordSpeakToast.tone}}"')
   })
 })

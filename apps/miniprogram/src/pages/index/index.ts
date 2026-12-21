@@ -26,12 +26,14 @@ import { shouldFlashStreak } from '../../lib/streak-flash'
 import {
   fetchParticipationDetail,
   fetchMyParticipationLikes,
+  fetchSubmissionAudio,
   fetchUserProfile,
   setParticipationLike,
 } from '../../lib/api/client'
-import { playerState as playbackState, stopAudio } from '../../lib/playback'
+import { playAudioUrl, playerState as playbackState, stopAudio } from '../../lib/playback'
 import { playWordPronunciation } from '../../lib/audio/word-pronounce'
 import { fetchArticleContent } from '../../lib/content'
+import { scoreLevelOf } from '../../lib/score-colors'
 import * as me from '../../lib/store'
 import { ROUTES, go, openSearchPage } from '../../lib/route'
 import { ENV } from '../../config'
@@ -195,8 +197,8 @@ Page({
     canGoRecommended: false,
     /** 点词释义：只保留开关和定位，数据在 word-sheet 组件内 */
     wordSheet: { visible: false, articleId: '', text: '', wi: -1 },
-    /** 浏览态短按单词的发音提示条：loading → 声波，播完 / 失败 / 取消才收 */
-    wordSpeakToast: { visible: false, word: '', playing: false },
+    /** 浏览态 / confirm 短按单词的发音提示条：loading → 声波，播完 / 失败 / 取消才收（带分数 + 分值色底） */
+    wordSpeakToast: { visible: false, word: '', playing: false, score: '', tone: '' },
     /** confirm 态点词：词级评分明细（新组件 word-score-sheet） */
     wordScore: {
       visible: false,
@@ -408,6 +410,8 @@ Page({
     }
     /** ⭐ confirm 大按钮 ⇒ 唯一真正的结算（写接口 / 失败处理都在控制器里） */
     if (d.kind === 'confirm') {
+      /** 离开 confirm：这一轮词音 / 提示条一起收掉 */
+      this.cancelWordSpeak()
       this.data.scratch.controller?.confirmCheck()
       return
     }
@@ -510,7 +514,7 @@ Page({
     const isLive = () => ws.token === token
 
     /** 提示条一按就出现：先 loading 图标（标题 = 单词），出声后换声波图标，播完才收 */
-    this.setData({ wordSpeakToast: { visible: true, word, playing: false } })
+    this.setData({ wordSpeakToast: { visible: true, word, playing: false, score: '', tone: '' } })
 
     const player = this.selectComponent('#player') as unknown as PlayerHandle | null
     const ps = playbackState()
@@ -547,6 +551,79 @@ Page({
     }, WORD_SPEAK_MAX_MS)
   },
 
+  /**
+   * ⭐ 战绩确认页（confirm 态）单击词块：播这一把录音里该词的一段 +
+   * 同款提示条（单词后带该词分数、底色取分数色 90%）—— 与排行榜战绩卡一致。
+   * 长按仍走 onWordTap 打开 word-score-sheet（分数 / 音节 / 音素明细）。
+   */
+  async onWordScorePlay(e: WechatMiniprogram.CustomEvent<{ word?: string; index?: number }>) {
+    if (this.data.playerState !== 'confirm') return
+    const controller = this.data.scratch.controller
+    if (!controller) return
+    const wi = Number(e.detail?.index)
+    if (!Number.isFinite(wi) || wi < 0) return
+    const detail = controller.wordAt(wi)
+    const clean = String(e.detail?.word || '')
+    const word = clean || String(detail?.word || '')
+    if (!detail || !word) return
+
+    const ws = this.data.scratch.wordSpeak
+    const key = 'confirm#' + (controller.checkSubmissionId() || '') + '#' + wi
+    /** 同一个词还在加载 / 播放：重复单击直接忽略（不重播） */
+    if (ws.word === key) return
+    this.cancelWordSpeak()
+    const token = ++ws.token
+    ws.word = key
+    const isLive = () => ws.token === token
+    const hasScore = detail.score >= 0
+    this.setData({
+      wordSpeakToast: {
+        visible: true,
+        word,
+        playing: false,
+        score: hasScore ? String(Math.round(detail.score)) : '—',
+        tone: hasScore ? scoreLevelOf(detail.score) : '',
+      },
+    })
+
+    try {
+      if (!hasScore) throw new Error('这个词没有评分明细')
+      if (!(detail.endMs > detail.startMs)) throw new Error('这一遍没有分段录音')
+      const submissionId = controller.checkSubmissionId()
+      if (!submissionId) throw new Error('这一遍的录音还没准备好')
+
+      /** 刚录完还留着本机文件就直接播；否则按 submissionId 取这一把录音（同词级面板「听我这一遍」） */
+      const check = (this.data.playItemInfo as { check?: { audioSrc?: string } }).check
+      let src = String(check?.audioSrc || '')
+      if (!src) {
+        const audio = await fetchSubmissionAudio(submissionId)
+        if (!isLive()) return
+        src = String(audio.audio?.src || '')
+      }
+      if (!src) throw new Error('录音已经不在了')
+
+      stopAudio()
+      await playAudioUrl(src, '我的发音', () => this.finishWordSpeak(token), {
+        startMs: detail.startMs,
+        endMs: detail.endMs,
+      })
+      if (!isLive()) return
+      this.setData({ 'wordSpeakToast.playing': true })
+      if (ws.endTimer !== null) clearTimeout(ws.endTimer)
+      ws.endTimer = setTimeout(() => {
+        ws.endTimer = null
+        this.finishWordSpeak(token)
+      }, WORD_SPEAK_MAX_MS)
+    } catch (err) {
+      if (!isLive()) return
+      this.finishWordSpeak(token)
+      wx.showToast({
+        title: (err as Error).message || '这个词的录音放不出来',
+        icon: 'none',
+      })
+    }
+  },
+
   /** 这一轮发音正常播完 / 兜底超时：收提示条并解锁这个词（token 对不上就不动） */
   finishWordSpeak(token: number) {
     const ws = this.data.scratch.wordSpeak
@@ -563,7 +640,7 @@ Page({
       ws.endTimer = null
     }
     if (this.data.wordSpeakToast.visible) {
-      this.setData({ wordSpeakToast: { visible: false, word: '', playing: false } })
+      this.setData({ wordSpeakToast: { visible: false, word: '', playing: false, score: '', tone: '' } })
     }
   },
 

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
  * 浏览态短按词块 = `wordplay`（页面直接播单词发音，不弹词卡）；
- * 长按仍是 `wordtap`（词卡），confirm 短按仍是 `wordtap`（逐词评分明细）。
+ * 长按仍是 `wordtap`（词卡 / 词级评分明细）；confirm 短按改发 `wordscoreplay`（播这一把的词音 + 提示条）。
  * 这里把组件配置当真跑一遍（`Component()` 捕获后造实例），不只查源码字符串。
  */
 
@@ -89,11 +89,22 @@ describe('浏览态短按单词 ⇒ wordplay（只听发音，不弹面板）', 
     })
   })
 
-  it('confirm 短按仍发 wordtap（逐词评分明细），不发 wordplay', async () => {
+  it('confirm 短按发 wordscoreplay（这一把的词音 + 提示条），不发 wordtap / wordplay', async () => {
     await import('./player')
     const p = make('confirm')
 
     p.onWordTap({ detail: { index: 1 } })
+
+    expect(events).toEqual([
+      { name: 'wordscoreplay', detail: { articleId: 'a1', word: 'world', index: 1 } },
+    ])
+  })
+
+  it('confirm 长按仍发 wordtap（打开词级评分明细）', async () => {
+    await import('./player')
+    const p = make('confirm')
+
+    p.onWordLongPress({ detail: { index: 1 } })
 
     expect(events).toEqual([
       { name: 'wordtap', detail: { articleId: 'a1', word: 'world', index: 1 } },

@@ -17,7 +17,7 @@
  * | 属性 | `playItemInfo` · `state` |
  * | 方法 | `play(fromMs?)` · `pause()` · `stop()` · `setRecord(recording)` |
  * | 事件 | `touchmove` / `sweeped` / `audioplaying` / `audiopause` / `audiostop` /
- * |      | `loading` / `statechange` / `themechange` / `wordtap` / `wordplay` |
+ * |      | `loading` / `statechange` / `themechange` / `wordtap` / `wordplay` / `wordscoreplay` |
  *
  * ⚠️ 事件名按微信规范是**小写**（WXML 里 `bind:touchmove`），
  *    文档里写的 `onTouchMove` 是**页面侧处理器名**（`bind:touchmove="onTouchMove"`）。
@@ -2113,8 +2113,7 @@ Component({
      * |---|---|
      * | browsing | 直接播这个词的发音（`wordplay`，立即出声，不弹词卡） |
      * | recording / recorded / checking | 什么都不做（与点空白一致） |
-     * | confirm | 打开这一词的评测详情（`wordtap`，与长按同一条事件）—— 稿里那句
-     * |         | 「点击单词可查看详情」说的就是它 |
+     * | confirm | 播放这一把录音里该词的一段 + 带分数提示条（`wordscoreplay`）；长按才开评测详情 |
      *
      * ⭐ 浏览态短按**不等双击判定**，立刻报 `wordplay`；`noteTap()` 仍让 350ms 内的
      *    第二下变成收藏 / 取消收藏（双击正文的既有口径），第二下不再触发一次发音。
@@ -2150,11 +2149,10 @@ Component({
       const wi = Number(e.detail?.index)
       const raw = (info.words.length > 0 ? info.words : plainWordsOf(info.text))[wi] ?? ''
       if (!raw) return
-      this.data.scratch.suppressTapAt = Date.now()
-      /** 点词会进词卡 / 听单词发音：先让人声反馈让路 */
+      /** 点词会听单词发音：先让人声反馈让路 */
       this.stopVoiceFeedback()
       const clean = raw.replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '') || raw
-      this.triggerEvent('wordtap', { articleId: info.articleId, word: clean, index: wi })
+      this.triggerEvent('wordscoreplay', { articleId: info.articleId, word: clean, index: wi })
     },
 
     /**

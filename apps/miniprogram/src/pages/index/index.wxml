@@ -30,6 +30,7 @@
           bind:touchmove="onPlayerTouchMove"
           bind:wordtap="onWordTap"
           bind:wordplay="onWordPlay"
+          bind:wordscoreplay="onWordScorePlay"
           bind:share="onOpenQuoteShare" />
 
   <!-- ⭐ 句库错误态（组件里不再自己画）：原因 + 重试 + 锁定模式下的「回到推荐」 -->
@@ -47,7 +48,8 @@
 
   <!-- -- 给改代码的人 -- ⭐ 浏览态短按单词的发音提示条：loading 图标 → 出声后声波图标（不消失）→ 播完才收 -- -->
   <word-speak-toast show="{{wordSpeakToast.visible}}" word="{{wordSpeakToast.word}}"
-                    playing="{{wordSpeakToast.playing}}" />
+                    playing="{{wordSpeakToast.playing}}" score="{{wordSpeakToast.score}}"
+                    tone="{{wordSpeakToast.tone}}" />
 
   <!--
     ⭐ 分享金句（prd §7.11b）：句屏动作排那颗分享按钮 ⇒ 底部菜单（转发 / 生成金句卡）。
