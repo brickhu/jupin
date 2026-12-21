@@ -29,7 +29,8 @@ import {
   fetchUserProfile,
   setParticipationLike,
 } from '../../lib/api/client'
-import { stopAudio } from '../../lib/playback'
+import { playerState as playbackState, stopAudio } from '../../lib/playback'
+import { playWordPronunciation } from '../../lib/audio/word-pronounce'
 import { fetchArticleContent } from '../../lib/content'
 import * as me from '../../lib/store'
 import { ROUTES, go, openSearchPage } from '../../lib/route'
@@ -108,6 +109,11 @@ function newScratch() {
     sharedInviteWordDetails: [] as WordScoreDetail[],
     /** 邀请卡的点赞请求在飞（同一条不重入） */
     sharedInviteLikeBusy: false,
+    /**
+     * 浏览态短按单词的发音代次：每次短按 +1，切屏 / 离页 / 弹词卡也 +1。
+     * 异步查词回来只认当前代次 —— 上一条晚到的请求不能再出声。
+     */
+    wordSpeakSeq: 0,
   }
 }
 
@@ -301,6 +307,7 @@ Page({
 
   onHide() {
     this.onFlashiesInterrupt()
+    this.cancelWordSpeak()
     this.data.scratch.controller?.onHide()
   },
 
@@ -311,6 +318,7 @@ Page({
     s.unsubMe = null
     if (s.bootTimer !== null) clearTimeout(s.bootTimer)
     s.bootTimer = null
+    this.cancelWordSpeak()
     this.data.scratch.controller?.onUnload()
     this.data.scratch.controller = null
   },
@@ -334,6 +342,8 @@ Page({
 
   onSweeped(e: WechatMiniprogram.CustomEvent) {
     this.restoreChrome()
+    /** 换屏了：上一条还在查词 / 播音的短按发音作废（滑走必须收干净） */
+    this.cancelWordSpeak()
     this.data.scratch.controller?.onSweeped((e.detail || {}) as never)
   },
 
@@ -369,6 +379,11 @@ Page({
   /** ⭐ 组件的统一事件入口（statechange：六态 + 交互意图） */
   onStateChange(e: WechatMiniprogram.CustomEvent) {
     const d = (e.detail || {}) as Record<string, unknown> & { kind?: string }
+    /**
+     * 离开浏览态（录音 / 检测 / 出分确认）时，上一条还在路上的短按发音作废并停声；
+     * 否则它可能在录音中才出声，被麦克风录进去。
+     */
+    if (d.kind === 'state' && String(d.state || '') !== 'browsing') this.cancelWordSpeak()
     /** ⭐ confirm 大按钮 ⇒ 唯一真正的结算（写接口 / 失败处理都在控制器里） */
     if (d.kind === 'confirm') {
       this.data.scratch.controller?.confirmCheck()
@@ -422,12 +437,14 @@ Page({
     this.restoreChrome()
   },
 
-  /** ⭐ 点词：confirm 态看逐词结果，其余态打开词典词卡 */
+  /** ⭐ 点词：confirm 态看逐词结果；浏览态这里只接长按（短按听发音走 onWordPlay） */
   onWordTap(e: WechatMiniprogram.CustomEvent) {
     const d = (e.detail || {}) as { articleId?: string; word?: string; index?: number }
     const articleId = String(d.articleId || '')
     const clean = String(d.word || '')
     if (!articleId || !clean) return
+    /** 要弹词卡 / 词级明细了：上一条短按发音（含还在查词的）先让路 */
+    this.cancelWordSpeak()
     const wi = Number(d.index)
     if (this.data.playerState === 'confirm') {
       const controller = this.data.scratch.controller
@@ -443,6 +460,47 @@ Page({
       return
     }
     this.setData({ wordSheet: { visible: true, articleId, text: clean, wi } })
+  },
+
+  /**
+   * ⭐ 浏览态短按单词 ⇒ 直接播这个词的发音，不弹词卡。
+   *
+   * · 原声让路：播放中 / 缓冲中暂停（保留位置），加载中取消这一轮加载；
+   *   单词播完不自动续播原声 —— 继续只能点句子空白处。
+   * · 音源与词卡同一套：静态词典音频 → 有道直连 → 微信 TTS。
+   * · 每次 +1 代次：异步查词晚到的旧请求在 `isLive` 处作废（同一词 350ms 内的
+   *   第二下仍是双击收藏，不重播）。
+   */
+  async onWordPlay(e: WechatMiniprogram.CustomEvent<{ word?: string; index?: number }>) {
+    if (this.data.playerState !== 'browsing') return
+    const word = String(e.detail?.word || '')
+    if (!word) return
+
+    const s = this.data.scratch
+    const seq = ++s.wordSpeakSeq
+    const isLive = () => seq === s.wordSpeakSeq
+
+    const player = this.selectComponent('#player') as unknown as PlayerHandle | null
+    const ps = playbackState()
+    if (ps.status === 'playing' || ps.status === 'buffering') player?.pause?.()
+    else if (ps.status === 'loading') player?.stop?.()
+    /** 停掉上一词 / 其他旁路试听（单例播放器；不传代次之外的任何回调） */
+    stopAudio()
+
+    let ok = false
+    try {
+      ok = await playWordPronunciation(word, { isLive })
+    } catch {
+      ok = false
+    }
+    if (!isLive()) return
+    if (!ok) wx.showToast({ title: '这个单词没播出来，再试一次', icon: 'none' })
+  },
+
+  /** 作废在途的短按发音并停掉当前旁路声音（原声暂停态不动：点空白处还能继续） */
+  cancelWordSpeak() {
+    this.data.scratch.wordSpeakSeq += 1
+    stopAudio()
   },
 
   /** 导航条恢复 100% */

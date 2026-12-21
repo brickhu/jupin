@@ -17,7 +17,7 @@
  * | 属性 | `playItemInfo` · `state` |
  * | 方法 | `play(fromMs?)` · `pause()` · `stop()` · `setRecord(recording)` |
  * | 事件 | `touchmove` / `sweeped` / `audioplaying` / `audiopause` / `audiostop` /
- * |      | `loading` / `statechange` / `themechange` / `wordtap` |
+ * |      | `loading` / `statechange` / `themechange` / `wordtap` / `wordplay` |
  *
  * ⚠️ 事件名按微信规范是**小写**（WXML 里 `bind:touchmove`），
  *    文档里写的 `onTouchMove` 是**页面侧处理器名**（`bind:touchmove="onTouchMove"`）。
@@ -2105,16 +2105,19 @@ Component({
     },
 
     /**
-     * ⭐ **点词块**（用户 2026-12-11 起 confirm 态生效）：
+     * ⭐ **点词块**：
      *
-     * | 相位 | 点词 = |
+     * | 相位 | 短按词块 = |
      * |---|---|
-     * | browsing / recorded / checking | **与点空白完全一样**（播放/暂停、双击收藏） |
+     * | browsing | 直接播这个词的发音（`wordplay`，立即出声，不弹词卡） |
+     * | recording / recorded / checking | 什么都不做（与点空白一致） |
      * | confirm | 打开这一词的评测详情（`wordtap`，与长按同一条事件）—— 稿里那句
      * |         | 「点击单词可查看详情」说的就是它 |
      *
-     * ⚠️ 词块用 `catchtap` 拦住冒泡，再在浏览态**手动调** `onSlideTap()`：
-     *    行为与"没有 catchtap、靠冒泡"逐字一致（包括双击收藏与长按尾巴的抑制）。
+     * ⭐ 浏览态短按**不等双击判定**，立刻报 `wordplay`；`noteTap()` 仍让 350ms 内的
+     *    第二下变成收藏 / 取消收藏（双击正文的既有口径），第二下不再触发一次发音。
+     * ⚠️ 词块用 `catchtap` 拦住冒泡：点词不会走 `.sl` 的 `onSlideTap`（暂停 / 继续）；
+     *    长按后微信补的 tap 由 `suppressTapAt` 吞掉。
      */
     onWordTap(e: WechatMiniprogram.CustomEvent<{ index?: number }>): void {
       /** ⚠️ 长按之后微信还会补一个 tap：那是"看详情"的尾巴，不能再算一次点击 */
@@ -2123,7 +2126,21 @@ Component({
         return
       }
       if (this.data.phase !== 'confirm') {
-        this.onSlideTap()
+        if (this.data.phase !== 'idle' || this.data.slideLoading) return
+        const info = this.data.scratch.item
+        if (!info) return
+        const wi = Number(e.detail?.index)
+        const raw = (info.words.length > 0 ? info.words : plainWordsOf(info.text))[wi] ?? ''
+        if (!raw) return
+        /** 双击的判定仍覆盖词块（第二下只收藏，不再重新发音） */
+        if (this.noteTap()) {
+          this.toggleFavByDoubleTap()
+          return
+        }
+        /** 单击词块：把上一处空白单击排队的"等双击"取消 —— 这一次只发单词音 */
+        this.clearPendingTap()
+        const clean = raw.replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '') || raw
+        this.triggerEvent('wordplay', { articleId: info.articleId, word: clean, index: wi })
         return
       }
       const info = this.data.scratch.item
@@ -2139,12 +2156,11 @@ Component({
     },
 
     /**
-     * ⭐⭐ 长按单词 ⇒ 看释义。
+     * ⭐⭐ 长按单词 ⇒ 看释义（`wordtap`，页面弹词卡）。
      *
-     * 词块上不挂 tap：单击 / 双击冒泡到 `.sl` 的 `onSlideTap`（播放暂停 / 收藏），
-     * 与空白处完全一致；长按才在这里报 `wordtap`，页面弹词卡（释义 + 发音）。
-     * ⚠️ 长按后微信仍会补一个 tap ⇒ 用 `suppressTapAt` 让 `onSlideTap` 忽略它，
-     *    否则「看释义」的同时会把播放暂停。
+     * 浏览态短按词块是 `wordplay`（只听发音，不弹面板）；长按仍走这里。
+     * ⚠️ 长按后微信仍会补一个 tap ⇒ 用 `suppressTapAt` 让后续的 `onWordTap` /
+     *    `onSlideTap` 忽略它，否则「看释义」的同时会发音或把播放暂停。
      */
     onWordLongPress(e: WechatMiniprogram.CustomEvent<{ index?: number }>): void {
       const info = this.data.scratch.item

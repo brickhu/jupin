@@ -29,6 +29,7 @@
           bind:themechange="onThemeChange"
           bind:touchmove="onPlayerTouchMove"
           bind:wordtap="onWordTap"
+          bind:wordplay="onWordPlay"
           bind:share="onOpenQuoteShare" />
 
   <!-- ⭐ 句库错误态（组件里不再自己画）：原因 + 重试 + 锁定模式下的「回到推荐」 -->
