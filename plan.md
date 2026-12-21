@@ -625,18 +625,6 @@
   传 `loading`，就绪后切 `unplay`；失败回 `unplay` 可重试（**不许停在永远转的 spinner**）。
   **做完的标志**：首次进首页 / 弱网时，按钮先转圈再变成喇叭；点转圈中的按钮不会静默无反应。
 
-- [ ] **B388** **战绩确认页（confirm）也接上：单击词块播这一把词音 + 带分数提示条，长按开词级面板**
-  （用户 2026-12-22：「用户此块的单击和长按交互，我需要在战绩确认页也应用上」）
-  · 播放器 confirm 短按不再发 `wordtap`，改发 `wordscoreplay`；长按仍走 `wordtap`（打开 word-score-sheet）。
-  · 首页 `onWordScorePlay`：用 `controller.wordAt(wi)` 的 score / startMs / endMs（与面板同一份），
-    toast 底色 = `scoreLevelOf` 对应 `bg-score-*/90`，词 + 分数 page-1；点击立刻 loading，
-    用 `check.audioSrc` 或 `fetchSubmissionAudio(checkSubmissionId())` 播这一把录音的该词段
-    （同词级面板「听我这一遍」），出声 → 声波图标，onEnded 收；同词加载 / 播放中重复点忽略；
-    离开 confirm（按确认等）时 cancelWordSpeak。
-  · `wordSpeakToast` 增加 score / tone（首页浏览态传空）；复用 `word-speak-toast` 的分数底样式。
-  **做完的标志**：确认页单击词块能听到这一把该词录音并看到带分数提示条；长按仍开 word-score-sheet；
-  相关测试、typecheck、build、check:docs 通过。
-
 ### C. 上线 / 运维
 
 - [ ] **C1** dev / prod 跑迁移 **0031–0034** —— 内容是「清库 + id 缩到 16 位 + 删冗余列」；跑完靠 `SEED_ON_START` 重灌种子并上传新音频。⚠️ 推 `dev` 会自动触发（AUTO_MIGRATE + SEED_ON_START）
@@ -3347,6 +3335,18 @@
   · `word-speak-toast` 四档 tone 背景：`bg-score-*/50` → `bg-score-*/90`；
     文字仍 page-1，首页 / 无分数的默认 `bg-page-on/80` 不变。
   **做完的标志**：四档产物生成 `_sl_90` 背景类；相关测试、typecheck、build 通过。
+
+- [x] **B388** **战绩确认页（confirm）也接上：单击词块播这一把词音 + 带分数提示条，长按开词级面板**
+  （用户 2026-12-22：「用户此块的单击和长按交互，我需要在战绩确认页也应用上」）
+  · 播放器 confirm 短按不再发 `wordtap`，改发 `wordscoreplay`；长按仍走 `wordtap`（打开 word-score-sheet）。
+  · 首页 `onWordScorePlay`：用 `controller.wordAt(wi)` 的 score / startMs / endMs（与面板同一份），
+    toast 底色 = `scoreLevelOf` 对应 `bg-score-*/90`，词 + 分数 page-1；点击立刻 loading，
+    用 `check.audioSrc` 或 `fetchSubmissionAudio(checkSubmissionId())` 播这一把录音的该词段
+    （同词级面板「听我这一遍」），出声 → 声波图标，onEnded 收；同词加载 / 播放中重复点忽略；
+    离开 confirm（按确认等）时 cancelWordSpeak。
+  · `wordSpeakToast` 增加 score / tone（首页浏览态传空）；复用 `word-speak-toast` 的分数底样式。
+  **做完的标志**：确认页单击词块能听到这一把该词录音并看到带分数提示条；长按仍开 word-score-sheet；
+  相关测试、typecheck、build、check:docs 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
