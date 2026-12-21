@@ -3212,10 +3212,6 @@
   · half-screen-dialog 的边框色从 `border-page-1` 改成 `border-page-2`（本来就有 `border-2 border-solid`）；action-sheet 与 ui-dialog 的面板根节点补上 `border-2 border-solid border-page-2`。2rpx = 稿上的 1px。
   **做完的标志**：三个弹窗面板都用 1px 的 page-2 边框；相关测试、typecheck 与 build 通过。
 
-- [x] **B369** **所有弹窗面板统一用 rawTheme 的新 Float 阴影**
-  · rawTheme.boxShadow 改为 flat / uplift / float / inner / none 后，half-screen-dialog 与 action-sheet 原有的 `shadow-lg` 改为 `shadow-float`；ui-dialog 补上 `shadow-float`。面板底色 page-1 + 边框 page-2 不变。
-  **做完的标志**：half-screen-dialog / action-sheet / ui-dialog 三个面板根节点都用 `shadow-float`；相关测试、typecheck 与 build 通过。
-
 - [x] **B369** **首页浏览态短按单词直接播发音，不展开词卡**（用户 2026-12-21）
   · 浏览态词块短按 ⇒ 走和词卡同一条发音链路（静态词典音频 → 有道直连 → 微信 TTS），
     直接出声，不打开 `word-sheet`；长按仍轻震后打开词卡；confirm 态短按仍开 `word-score-sheet`。
@@ -3226,10 +3222,6 @@
   **做完的标志**：首页浏览态短按单词能直接听到该词发音且不弹面板；长按仍打开词卡；
   原声暂停 / 续播与旧请求作废按上述口径；相关测试、typecheck、build、check:docs 通过。
 
-- [x] **B370** **排行榜用户战绩卡（含分享回流弹窗）底色改为 page-2**
-  · 听读排行榜的 `leaderboard-card` 根节点 `bg-page-1` → `bg-page-2`。排行榜页与 `shared-invite`（分享扫码回流弹窗）共用这一张卡，因此两处一起生效。
-  **做完的标志**：`leaderboard-card.wxml` 根底色为 `bg-page-2`；排行榜 / shared-invite 相关测试、build 通过。
-
 - [x] **B370** **首页点词听发音：远端等待有反馈 + 同词重复点击有防护**（用户 2026-12-22 反馈：
   「现在这个在真级远程加载的情况下，点击有很长的等待，点击之后你没做重复点击的防护」）
   · 短按单词后先锁住这个词的加载：同一词在查词 / 取音还没回来时，重复短按直接忽略
@@ -3239,6 +3231,28 @@
   · `lookupWord` 合并同词在途请求：同一词并发查词共享一次 `/api/dict/:word`（词卡与短按都受益）。
   **做完的标志**：慢网下短按单词 120ms 后出现加载提示；加载中连点同词只发一次查词请求、
   只播一次音；出声后提示消失；相关测试、typecheck、build、check:docs 通过。
+
+- [x] **B371** **首页点词听发音改用当前句 TTS 原声切片（本地，不查词）**（用户 2026-12-22：
+  「你现在不是直接播放的TTS原声？」）
+  · 浏览态短按单词优先播**当前句 TTS 标准音里这个词那一段**：用该句 `audio.timing.items`
+    的 `startMs / endMs` 切 `playItemInfo.audio.src`（已落本地），不查词典、不等网络；
+    `PlayItemTiming` 把 TTS 对齐的 `ends` 一并带进组件（缺省仍用下一词起点 / 音频时长兜底）。
+  · 拿不到时间戳 / 词数对不上 / 切片播放失败 ⇒ 回退现有词典发音链路
+    （静态词典音频 → 有道直连 → 微信 TTS）；慢回退仍沿用 120ms loading 与同词防连点。
+  **做完的标志**：有 timing 的句子短按单词能直接听到该词那一段（不请求 `/api/dict`）；
+  没有 timing / 切片失败时词典音兜底正常；相关测试、typecheck、build、check:docs 通过。
+
+- [x] **B375** **所有弹窗面板统一用 rawTheme 的新 Float 阴影**
+  · rawTheme.boxShadow 改为 flat / uplift / float / inner / none 后，half-screen-dialog 与 action-sheet 原有的 `shadow-lg` 改为 `shadow-float`；ui-dialog 补上 `shadow-float`。面板底色 page-1 + 边框 page-2 不变。
+  **做完的标志**：half-screen-dialog / action-sheet / ui-dialog 三个面板根节点都用 `shadow-float`；相关测试、typecheck 与 build 通过。
+
+- [x] **B376** **排行榜用户战绩卡（含分享回流弹窗）底色改为 page-2**
+  · 听读排行榜的 `leaderboard-card` 根节点 `bg-page-1` → `bg-page-2`。排行榜页与 `shared-invite`（分享扫码回流弹窗）共用这一张卡，因此两处一起生效。
+  **做完的标志**：`leaderboard-card.wxml` 根底色为 `bg-page-2`；排行榜 / shared-invite 相关测试、build 通过。
+
+- [x] **B377** **shared-invite 改用 grabber 抽屉窗口（去掉标题栏和关闭按钮）**
+  · 听读挑战邀请的 half-screen-dialog 改为 `mode="large" height="85vh" grabber="{{true}}"`；删掉 titlebar 插槽的「听读挑战邀请」标题与关闭按钮、删掉 onTitleClose；卡片高度按 grabber 36px 重算（固定 118px → 90px）。
+  **做完的标志**：WXML 无 titlebar / onTitleClose，有 grabber；shared-invite 测试、typecheck 与 build 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
