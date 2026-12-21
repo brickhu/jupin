@@ -8,22 +8,22 @@
   <boot-overlay />
   <nav-bar id="nav" title="能量流水" />
 
-  <view class="mt-md">
+  <view class="mt-4">
     <ledger-item wx:for="{{rows}}" wx:key="id"
                  label="{{item.label}}" time="{{item.timeText}}"
                  delta="{{item.deltaText}}" income="{{item.income}}" />
   </view>
 
   <!-- 空态 -->
-  <text class="text-24rpx text-page-on/50 block py-xl text-center" wx:if="{{!loading && rows.length === 0}}">还没有能量流水 —— 提交一次口语测评就有记录</text>
+  <text class="text-24rpx text-page-on/50 block py-8 text-center" wx:if="{{!loading && rows.length === 0}}">还没有能量流水 —— 提交一次口语测评就有记录</text>
 
   <!-- 加载中（首屏） -->
-  <view class="py-xl text-center" wx:if="{{loading}}">
+  <view class="py-8 text-center" wx:if="{{loading}}">
     <text class="text-24rpx text-page-on/50">加载中…</text>
   </view>
 
   <!-- 还有更早的 -->
-  <view class="mt-md text-center py-[20rpx] rounded-full bg-surface text-page-on/50 text-26rpx"
+  <view class="mt-4 text-center py-[20rpx] rounded-full bg-page-1 text-page-on/50 text-26rpx"
         wx:if="{{hasMore}}" bindtap="onMore" hover-class="active__opacity-60">
     {{loadingMore ? '加载中…' : '加载更早的'}}
   </view>
@@ -31,7 +31,7 @@
   <!-- ── 连不上 ────────────────────────────────────────────── -->
   <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-1 p-[20rpx] mt-[24rpx]" wx:if="{{error}}">
     <text class="text-24rpx text-error leading-[1.6]">{{error}}</text>
-    <text class="text-24rpx text-accent ml-sm" bindtap="onRetry">重试</text>
+    <text class="text-24rpx text-accent ml-2" bindtap="onRetry">重试</text>
   </view>
 
 </view>

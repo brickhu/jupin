@@ -68,21 +68,21 @@ describe('排行榜首页（2026-12-18 改版）', () => {
     expect(BAR).toContain('compact')
   })
 
-  it('维度分值区域整体右侧留内边距 pr-xs（8rpx）', () => {
-    expect(CARD_NO_COMMENT).toContain('gap-[10rpx] pr-xs')
+  it('维度分值区域整体右侧留内边距 pr-1（8rpx）', () => {
+    expect(CARD_NO_COMMENT).toContain('gap-[10rpx] pr-1')
   })
 
-  it('灰色卡片内边距：上下统一 py-md（32rpx），不再用旧的 pt-[40rpx] / pb-[46rpx]', () => {
-    expect(CARD_NO_COMMENT).toContain('px-[38rpx] py-md')
+  it('灰色卡片内边距：上下统一 py-4（32rpx），不再用旧的 pt-[40rpx] / pb-[46rpx]', () => {
+    expect(CARD_NO_COMMENT).toContain('px-[38rpx] py-4')
     expect(CARD_NO_COMMENT).not.toContain('pt-[40rpx]')
     expect(CARD_NO_COMMENT).not.toContain('pb-[46rpx]')
   })
 
-  it('点赞按钮容器 32×32px（64rpx）/ 心形图标 16×16px（32rpx）；分值区块与底部点赞行间距 gap-md（16px）', () => {
+  it('点赞按钮容器 32×32px（64rpx）/ 心形图标 16×16px（32rpx）；分值区块与底部点赞行间距 gap-4（16px）', () => {
     expect(CARD_NO_COMMENT).toContain('w-[64rpx] h-[64rpx]')
     expect(CARD_NO_COMMENT).toContain('text-[32rpx]')
-    expect(CARD_NO_COMMENT).toContain('flex flex-col gap-md')
-    expect(CARD_NO_COMMENT).not.toContain('flex flex-col gap-base')
+    expect(CARD_NO_COMMENT).toContain('flex flex-col gap-4')
+    expect(CARD_NO_COMMENT).not.toContain('flex flex-col gap-3')
     expect(CARD_NO_COMMENT).not.toContain('flex flex-col gap-[16rpx]')
   })
 

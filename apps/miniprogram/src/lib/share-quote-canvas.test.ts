@@ -59,7 +59,7 @@ const MODEL: QuoteCardModel = {
   text: 'A pessimist sees difficulty in every opportunity.',
   translation: '悲观的人在每一个机会里看到困难。',
   bg: '#F1F1F1',
-  fg: '#290E2A',
+  fg: '#111111',
   coverUrl: '',
   footer: ['听读金句', '口语测评', '挑战上榜'],
   articleId: '0123456789abcdef',

@@ -1737,7 +1737,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     const prevTheme = current?.theme
     const theme = prevTheme
       ? { background: prevTheme.bg, foreground: prevTheme.fg }
-      : { background: 'var(--colors-page)', foreground: 'var(--colors-page-on, #131311)' }
+      : { background: 'var(--colors-page-1)', foreground: 'var(--colors-page-on, #111111)' }
     const placeholder = buildPlayItemInfo({
       articleId: id,
       text: '',

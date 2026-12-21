@@ -1,7 +1,7 @@
-<view class="flex-1 min-w-0 p-base rounded-2 bg-surface text-surface-on flex flex-col gap-[12rpx] custom-class">
-  <text class="text-xs leading-[1em] text-surface-on/50 label-class">{{label}}</text>
-  <view class="flex items-center justify-between gap-xs">
-    <text class="text-[32rpx] font-600 text-surface-on whitespace-nowrap value-class">{{value}}</text>
+<view class="flex-1 min-w-0 p-3 rounded-2 bg-page-1 text-page-on flex flex-col gap-[12rpx] custom-class">
+  <text class="text-xs leading-[1em] text-page-on/50 label-class">{{label}}</text>
+  <view class="flex items-center justify-between gap-1">
+    <text class="text-[32rpx] font-600 text-page-on whitespace-nowrap value-class">{{value}}</text>
     <slot />
   </view>
 </view>

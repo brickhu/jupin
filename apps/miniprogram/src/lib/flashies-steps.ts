@@ -92,8 +92,8 @@ export const THEME_MS = 420
 export const MIN_CONFIRM_DELAY_MS = 200
 
 export const DEFAULT_CONFIRM_TEXT = '我知道了'
-export const DEFAULT_THEME_BG = 'var(--colors-page)'
-export const DEFAULT_THEME_FG = 'var(--colors-page-on, #131311)'
+export const DEFAULT_THEME_BG = 'var(--colors-page-1)'
+export const DEFAULT_THEME_FG = 'var(--colors-page-on, #111111)'
 
 const asRecord = (v: unknown): Record<string, unknown> =>
   v && typeof v === 'object' ? (v as Record<string, unknown>) : {}

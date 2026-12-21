@@ -16,10 +16,10 @@ describe('加入页的提交结果', () => {
     expect(TS).toContain('onSaved')
   })
 
-  it('页面布局：两侧 px-lg、顶部 pt-2xl、底部给固定文案留空间；表单事件全部绑定', () => {
+  it('页面布局：两侧 px-6、顶部 pt-10、底部给固定文案留空间；表单事件全部绑定', () => {
     for (const needle of [
-      'px-lg pb-[calc(160rpx_+_env(safe-area-inset-bottom))]',
-      'pt-2xl',
+      'px-6 pb-[calc(160rpx_+_env(safe-area-inset-bottom))]',
+      'pt-10',
       'register-mode="{{true}}"',
       'submit-label="确认加入"',
       'bind:busychange="onBusyChange"',

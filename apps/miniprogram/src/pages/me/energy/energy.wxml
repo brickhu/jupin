@@ -13,7 +13,7 @@
   <nav-bar id="nav" title="能量" />
 
   <!-- ⚠️ 沙箱环境要在页面上**说出来**：测试期最容易犯的错觉是「我在花钱」。 -->
-  <view class="bg-[#FEF3C7] rounded-1 px-[24rpx] py-sm mb-[24rpx]" wx:if="{{payEnv === 1}}">
+  <view class="bg-[#FEF3C7] rounded-1 px-[24rpx] py-2 mb-[24rpx]" wx:if="{{payEnv === 1}}">
     <text class="text-22rpx text-warning">当前是沙箱环境（测试）—— 不会真扣钱，道具也未必真发货</text>
   </view>
 
@@ -23,11 +23,11 @@
       <view class="flex-1 min-w-0">
         <text class="text-26rpx text-page-on/50">余额</text>
         <!-- ⭐ 无限能量：显示 ♾️ + 截止日，不再显示百分比（用户 2026-12 定） -->
-        <view class="flex items-baseline mt-xs">
+        <view class="flex items-baseline mt-1">
           <text class="text-72rpx font-bold text-page-on leading-[1]">{{energyText}}</text>
         </view>
         <!-- ⭐ 余额下方：♾️无限能量将于N天N小时后失效（相对当前时刻的剩余量，用户 2026-12-18） -->
-        <text class="text-22rpx text-page-on/50 block mt-sm" wx:if="{{infinite}}">{{energyRemainText}}</text>
+        <text class="text-22rpx text-page-on/50 block mt-2" wx:if="{{infinite}}">{{energyRemainText}}</text>
       </view>
       <!-- ⭐ 环是 SVG data URI（真机不渲染 conic-gradient，见 lib/ring.ts）；中间叠一个状态图标 -->
       <view class="w-[120rpx] h-[120rpx] shrink-0 relative">
@@ -38,12 +38,12 @@
       </view>
     </view>
 
-    <view class="h-[1rpx] bg-surface-strong my-md"></view>
+    <view class="h-[1rpx] bg-page-2 my-4"></view>
 
     <view class="flex items-start">
       <text class="flex-1 text-24rpx text-page-on/65 leading-[1.6]" wx:if="{{!infinite}}">每次口语测评消耗 {{perChallenge}}% 的能量，每日 24 点自动恢复能量至 {{dailyFloor}}%</text>
       <text class="flex-1 text-24rpx text-page-on/65 leading-[1.6]" wx:else>无限能量生效期间，提交口语测评不消耗能量，也不产生流水；</text>
-      <view class="shrink-0 ml-sm p-xs" bindtap="onHelp" hover-class="active__opacity-60">
+      <view class="shrink-0 ml-2 p-1" bindtap="onHelp" hover-class="active__opacity-60">
         <ui-icon class="text-[36rpx] text-page-on/50" name="mdi:help-circle-outline" />
       </view>
     </view>
@@ -52,14 +52,14 @@
   <!-- ── ② 补给（不花钱的两条路）─────────────────────────────
      ⭐ 看广告 +N% 与吃饼干补满都不花钱，所以排在购买之前。
      ⚠️ 无限能量生效期内整块隐藏（用户 2026-12-18：补了也用不上，看广告 / 吃饼干区块直接不显示）。 -->
-  <view class="card mt-[24rpx] px-md" wx:if="{{!infinite}}">
+  <view class="card mt-[24rpx] px-4" wx:if="{{!infinite}}">
     <!-- 看广告 -->
-    <view class="flex items-center py-md border-b-[1rpx] border-b-solid border-b-surface-strong">
+    <view class="flex items-center py-4 border-b-[1rpx] border-b-solid border-b-page-2">
       <view class="flex-1 min-w-0 pr-[24rpx]">
         <text class="text-28rpx font-medium text-page-on block">看广告补给+{{adReward}}%</text>
-        <text class="text-22rpx text-page-on/50 block mt-xs">{{adNote}}</text>
+        <text class="text-22rpx text-page-on/50 block mt-1">{{adNote}}</text>
       </view>
-      <view class="shrink-0 px-lg py-[18rpx] rounded-full text-26rpx font-medium {{adRewarding || energy >= dailyFloor ? 'bg-surface-strong text-page-on/50' : 'bg-primary text-primary-on'}}"
+      <view class="shrink-0 px-6 py-[18rpx] rounded-full text-26rpx font-medium {{adRewarding || energy >= dailyFloor ? 'bg-page-2 text-page-on/50' : 'bg-primary text-primary-on'}}"
             bindtap="onAdReward" hover-class="{{adRewarding || energy >= dailyFloor ? '' : 'active__opacity-60'}}">
         <text wx:if="{{adRewarding}}">播放中…</text>
         <text wx:elif="{{energy >= dailyFloor}}">已满</text>
@@ -68,13 +68,13 @@
     </view>
 
     <!-- 吃饼干 -->
-    <view class="flex items-center py-md">
+    <view class="flex items-center py-4">
       <view class="flex-1 min-w-0 pr-[24rpx]">
         <text class="text-28rpx font-medium text-page-on block">吃饼干补给至{{dailyFloor}}%</text>
-        <text class="text-22rpx text-page-on/50 block mt-xs" wx:if="{{cookieNeed > 0}}">补足当前能量条需消耗 {{cookieCost}} 块饼干</text>
-        <text class="text-22rpx text-page-on/50 block mt-xs" wx:else>能量已经是满的</text>
+        <text class="text-22rpx text-page-on/50 block mt-1" wx:if="{{cookieNeed > 0}}">补足当前能量条需消耗 {{cookieCost}} 块饼干</text>
+        <text class="text-22rpx text-page-on/50 block mt-1" wx:else>能量已经是满的</text>
       </view>
-      <view class="shrink-0 px-lg py-[18rpx] rounded-full text-26rpx font-medium {{exchanging || !cookieCanExchange ? 'bg-surface-strong text-page-on/50' : 'bg-primary text-primary-on'}}"
+      <view class="shrink-0 px-6 py-[18rpx] rounded-full text-26rpx font-medium {{exchanging || !cookieCanExchange ? 'bg-page-2 text-page-on/50' : 'bg-primary text-primary-on'}}"
             bindtap="onExchange" hover-class="{{exchanging || !cookieCanExchange ? '' : 'active__opacity-60'}}">
         <text wx:if="{{exchanging}}">兑换中…</text>
         <text wx:elif="{{cookieNeed <= 0}}">已满</text>
@@ -85,14 +85,14 @@
   </view>
 
   <!-- ── ③ 购买无限能量包 ─────────────────────────────────── -->
-  <view class="card p-md mt-[24rpx]" wx:if="{{packs.length > 0}}">
+  <view class="card p-4 mt-[24rpx]" wx:if="{{packs.length > 0}}">
     <text class="text-30rpx font-medium text-page-on block">购买无限能量包</text>
-    <text class="text-22rpx text-page-on/50 block mt-xs">在无限能量包生效期内可无限次数提交口语测评</text>
-    <text class="text-22rpx text-accent block mt-xs" wx:if="{{infinite}}">当前生效中 · {{energyEndText}}</text>
+    <text class="text-22rpx text-page-on/50 block mt-1">在无限能量包生效期内可无限次数提交口语测评</text>
+    <text class="text-22rpx text-accent block mt-1" wx:if="{{infinite}}">当前生效中 · {{energyEndText}}</text>
 
-    <view class="h-[1rpx] bg-surface-strong my-[24rpx]"></view>
+    <view class="h-[1rpx] bg-page-2 my-[24rpx]"></view>
 
-    <view class="flex items-center py-[24rpx] border-b-[1rpx] border-b-solid border-b-surface-strong"
+    <view class="flex items-center py-[24rpx] border-b-[1rpx] border-b-solid border-b-page-2"
           wx:for="{{packs}}" wx:key="code"
           data-code="{{item.code}}" bindtap="onBuy"
           hover-class="{{item.sellable ? 'active__opacity-60' : ''}}">
@@ -110,16 +110,16 @@
       </view>
     </view>
 
-    <text class="text-20rpx text-page-on/50 block mt-sm">无限能量包不会自动续费；提前续费从当前截止日往后叠加</text>
+    <text class="text-20rpx text-page-on/50 block mt-2">无限能量包不会自动续费；提前续费从当前截止日往后叠加</text>
   </view>
 
   <!-- ── ④ 能量流水入口（列表挪到独立页 pages/me/energy/ledger，用户 2026-12-18）── -->
   <view class="mt-[40rpx]">
-    <text class="text-28rpx text-page-on/65 font-medium px-xs">流水</text>
-    <view class="card mt-sm px-md flex items-center justify-between py-md" bindtap="onOpenLedger" hover-class="active__opacity-60">
+    <text class="text-28rpx text-page-on/65 font-medium px-1">流水</text>
+    <view class="card mt-2 px-4 flex items-center justify-between py-4" bindtap="onOpenLedger" hover-class="active__opacity-60">
       <view class="flex-1 min-w-0">
         <text class="text-28rpx text-page-on block">能量流水</text>
-        <text class="text-22rpx text-page-on/50 block mt-xs">看每一笔能量是怎么来、怎么没的</text>
+        <text class="text-22rpx text-page-on/50 block mt-1">看每一笔能量是怎么来、怎么没的</text>
       </view>
       <ui-icon class="text-[40rpx] text-page-on/50 shrink-0" name="mdi:chevron-right" />
     </view>
@@ -128,7 +128,7 @@
   <!-- ── 连不上 ────────────────────────────────────────────── -->
   <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-1 p-[20rpx] mt-[24rpx]" wx:if="{{error}}">
     <text class="text-24rpx text-error leading-[1.6]">{{error}}</text>
-    <text class="text-24rpx text-accent ml-sm" bindtap="onRetry">重试</text>
+    <text class="text-24rpx text-accent ml-2" bindtap="onRetry">重试</text>
   </view>
 
   <!-- 无限能量到账的全屏 flash：常驻挂载（与 index / vocab-review 同一用法），

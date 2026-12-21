@@ -27,9 +27,9 @@ describe('ui-field 契约', () => {
     expect(WXML).toContain('wx:if="{{label}}"')
   })
 
-  it('标准行：py-sm / px-xs、gap-sm、text-sm、label 24% 且最小 144rpx', () => {
+  it('标准行：py-2 / px-1、gap-2、text-sm、label 24% 且最小 144rpx', () => {
     for (const cls of [
-      'flex items-center gap-sm py-sm px-xs',
+      'flex items-center gap-2 py-2 px-1',
       'w-[24%] min-w-144 flex-none box-border',
       'text-sm leading-[36rpx]',
       'flex-1 min-w-0',

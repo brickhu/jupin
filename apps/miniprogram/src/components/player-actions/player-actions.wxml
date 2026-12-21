@@ -2,7 +2,7 @@
   ⭐ 句子屏右侧功能按钮（只属于 idle）：收藏 / 分享 / 详情。
   ⚠️ 状态不在这里：只拿 fav，点击只抛 fav / detail；分享仍靠 <share> 的 open-type。
 -->
-<view class="flex items-center gap-xs" catchtap="noop">
+<view class="flex items-center gap-1" catchtap="noop">
   <view class="flex-none {{fav ? 'text-page-on' : 'opacity-[0.72]'}}" style="--btn-bg:currentColor;--btn-fg:currentColor">
     <ui-button variant="ghost" size="sm" roundness="full" onlyIcon icon="{{fav ? 'local:favirite-fill' : 'local:favarite-outline'}}" bind:press="onFav" />
   </view>

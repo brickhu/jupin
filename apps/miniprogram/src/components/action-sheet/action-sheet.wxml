@@ -4,8 +4,8 @@
   ⚠️ 菜单由 menus 数据驱动：{ key, label, desc?, warn?, disabled?, openType? }；warn 走 error 色，disabled 不响应。
   ⚠️ openType='share' 且可用时渲染原生 button[open-type=share]（微信只允许用户点原生 share 按钮拉起转发面板）；禁用项仍用 view。
   ⚠️ 面板高度随内容自适应（h-auto，不设固定高度）；未配标题 / 标题只有空白时整块标题区不渲染。
-  ⚠️ 取消组与菜单组之间留 16rpx 的 bg-surface 间隔；底部安全区统一落在面板 bg-page 上。
-  ⚠️ 间隔必须写 h-[16rpx]：h-* 是尺寸刻度，h-sm 实际是 220rpx，不是 spacing 的 16rpx。
+  ⚠️ 取消组与菜单组之间留 16rpx 的 bg-page-1 间隔；底部安全区统一落在面板 bg-page-1 上。
+  ⚠️ 间隔必须写 h-[16rpx]：h-* 是尺寸刻度，h-2 实际是 220rpx，不是 spacing 的 16rpx。
   ⚠️ 仅 WXML + UnoCSS：不建 WXSS；json 已开 apply-shared，否则工具类不生效。
 -->
 <view wx:if="{{mounted}}" class="fixed top-0 right-0 bottom-0 left-0 z-[1000]" style="pointer-events:{{entered ? 'auto' : 'none'}}">
@@ -13,7 +13,7 @@
   <view class="absolute top-0 right-0 bottom-0 left-0 bg-[rgba(0,0,0,0.45)] transition-opacity duration-[220ms] ease-out {{entered ? 'opacity-100' : 'opacity-0'}}"
         catchtap="onMaskTap" catchtouchmove="noop"></view>
 
-  <view class="absolute left-0 right-0 bottom-0 z-[1] box-border flex flex-col h-auto overflow-hidden rounded-t-lg bg-page text-page-on shadow-lg transition-transform duration-[220ms] ease-out {{entered ? 'translate-y-0' : 'translate-y-full'}}"
+  <view class="absolute left-0 right-0 bottom-0 z-[1] box-border flex flex-col h-auto overflow-hidden rounded-t-lg bg-page-1 text-page-on shadow-lg transition-transform duration-[220ms] ease-out {{entered ? 'translate-y-0' : 'translate-y-full'}}"
         style="padding-bottom:constant(safe-area-inset-bottom);padding-bottom:env(safe-area-inset-bottom);"
         aria-role="dialog" aria-modal="true"
         catchtap="noop" catchtouchmove="noop">
@@ -28,14 +28,14 @@
       <view wx:for="{{rows}}" wx:key="key" wx:for-index="index"
             class="border-t-2 border-t-solid border-page-on/10 first__border-t-0">
         <button wx:if="{{item.openType === 'share' && !item.disabled}}"
-                class="w-full box-border flex flex-col items-center justify-center px-[48rpx] py-[32rpx] m-0 rounded-none bg-page border-0 text-center leading-[1.4] after__border-none"
+                class="w-full box-border flex flex-col items-center justify-center px-[48rpx] py-[32rpx] m-0 rounded-none bg-page-1 border-0 text-center leading-[1.4] after__border-none"
                 open-type="share" data-index="{{index}}" bindtap="onItemTap"
                 hover-class="bg-page-on/5" aria-label="{{item.label}}">
           <text class="block text-[34rpx] leading-[1.4] {{item.warn ? 'text-error' : 'text-page-on'}}">{{item.label}}</text>
           <text wx:if="{{item.desc}}" class="block mt-[4rpx] text-[24rpx] leading-[1.4] text-page-on/50">{{item.desc}}</text>
         </button>
         <view wx:else
-              class="box-border flex flex-col items-center justify-center px-[48rpx] py-[32rpx] text-center bg-page {{item.disabled ? 'opacity-40' : ''}}"
+              class="box-border flex flex-col items-center justify-center px-[48rpx] py-[32rpx] text-center bg-page-1 {{item.disabled ? 'opacity-40' : ''}}"
               data-index="{{index}}" bindtap="onItemTap"
               hover-class="{{item.disabled ? 'none' : 'bg-page-on/5'}}"
               aria-role="button" aria-disabled="{{item.disabled}}" aria-label="{{item.label}}">
@@ -46,10 +46,10 @@
     </view>
 
     <!-- 菜单组与取消组之间的分隔带，对应 WeUI ActionSheet 的 8px 间隔。 -->
-    <view wx:if="{{showCancel && cancelText && (titleText || rows.length)}}" class="flex-none h-[16rpx] bg-surface"></view>
+    <view wx:if="{{showCancel && cancelText && (titleText || rows.length)}}" class="flex-none h-[16rpx] bg-page-1"></view>
 
     <!-- 取消组：独立一行，文字同菜单主文案；没有取消文字时不渲染。 -->
-    <view wx:if="{{showCancel && cancelText}}" class="flex-none box-border flex items-center justify-center px-[48rpx] py-[32rpx] bg-page"
+    <view wx:if="{{showCancel && cancelText}}" class="flex-none box-border flex items-center justify-center px-[48rpx] py-[32rpx] bg-page-1"
           bindtap="onCancelTap" hover-class="bg-page-on/5" aria-role="button" aria-label="{{cancelText}}">
       <text class="block text-[34rpx] leading-[1.4] text-page-on">{{cancelText}}</text>
     </view>

@@ -15,14 +15,14 @@
     fit-content=高度 auto / 75vh 上限；fixed=titlebar 窗口外部 height；large=屏幕高度减状态条高（带 height 时是两段式起点）。
     top / bottom 同时留给 large / 上滑全屏，底部安全区统一落在面板。
   -->
-  <view class="absolute left-0 right-0 bottom-0 z-[1] box-border flex flex-col min-h-0 bg-page text-page-on rounded-t-lg border-surface border-2 border-solid shadow-lg transition-transform duration-[220ms] ease-out {{entered ? 'translate-y-0' : 'translate-y-full'}}"
+  <view class="absolute left-0 right-0 bottom-0 z-[1] box-border flex flex-col min-h-0 bg-page-1 text-page-on rounded-t-lg border-page-1 border-2 border-solid shadow-lg transition-transform duration-[220ms] ease-out {{entered ? 'translate-y-0' : 'translate-y-full'}}"
         style="{{windowStyle}}{{panelStyle}}padding-bottom:constant(safe-area-inset-bottom);padding-bottom:env(safe-area-inset-bottom);"
         catchtap="noop" catchtouchmove="onDragMove" bindtouchstart="onPanelDragStart" bindtouchend="onDragEnd" bindtouchcancel="onDragCancel">
     <!-- 抓手行总高 36px。 -->
     <view wx:if="{{grabber}}" class="relative flex-none flex h-[36px] items-center justify-center"
           catchtouchstart="onDragStart" catchtouchmove="onDragMove" catchtouchend="onDragEnd" catchtouchcancel="onDragCancel">
       <!-- 全屏态：行左侧的 24px 全圆角 glass 灰底收起按钮以 100% 透明度显示，中间 12px 图标；灰色条在停下位置保持 20% 基线。向下拖动时收起按钮消失、灰条透明度跟随拖动加深。 -->
-      <view class="absolute left-sm w-[24px] h-[24px] box-border rounded-full flex items-center justify-center bg-page-on/5 transition-opacity duration-[220ms] ease-out"
+      <view class="absolute left-2 w-[24px] h-[24px] box-border rounded-full flex items-center justify-center bg-page-on/5 transition-opacity duration-[220ms] ease-out"
             aria-role="button" aria-label="收起"
             style="top:50%;transform:translateY(-50%);opacity:{{grabberFull && !grabberShowBar ? 1 : 0}};-webkit-backdrop-filter:blur(20rpx);backdrop-filter:blur(20rpx);">
         <ui-icon name="local:dropdown" class="text-[12px] leading-none text-page-on" />
@@ -33,7 +33,7 @@
     <view class="flex-none px-[24px]">
       <!-- 插槽有内容时通过全局 :empty 规则隐藏下面的默认标题条（小程序不支持 slot fallback）。 -->
       <view class="hsd-titlebar-slot"><slot name="titlebar" /></view>
-      <view wx:if="{{title && !grabber}}" class="hsd-titlebar-default flex items-center justify-between gap-sm min-h-[64px]">
+      <view wx:if="{{title && !grabber}}" class="hsd-titlebar-default flex items-center justify-between gap-2 min-h-[64px]">
         <view class="min-w-0 flex-1 text-[30rpx] leading-[1.4] font-medium truncate">{{title}}</view>
         <!-- ⚠️ 不要给关闭钮加 catchtouchstart：会截断 bindtap；面板拖动按无位移抬手处理，不会误吞单击。 -->
         <view wx:if="{{closable}}" class="flex-none w-[24px] h-[24px] flex items-center justify-center bg-transparent rounded-full"

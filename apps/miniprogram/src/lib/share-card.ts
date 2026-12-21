@@ -16,7 +16,7 @@ import { renderParts } from './score-parts'
 
 /** ⭐ 战绩卡固定视觉：纯色底（用户 2026-12-17 定：去掉封面图）+ 基础文字色 */
 export const SHARE_CARD_BG = '#FDFDFD'
-export const SHARE_CARD_FG = '#290E2A'
+export const SHARE_CARD_FG = '#111111'
 /** 金句卡仍是旧的 #F1F1F1 底 + 封面叠底（与战绩卡不是同一套背景） */
 export const SHARE_QUOTE_BG = '#F1F1F1'
 
@@ -27,7 +27,7 @@ const COLOR_LOW = '#FBCA58'
 const COLOR_NORMAL = '#0A7178'
 const COLOR_HIGH = '#13a200'
 /** 没有词分 / 对不上时的正文色（不是分值色） */
-const COLOR_BASE = '#171217'
+const COLOR_BASE = '#111111'
 
 /** 总分也按同一套分值色 */
 export function shareScoreColorOf(score: number): string {
@@ -74,7 +74,7 @@ export interface ShareCardModel {
   translation: string
   /** 卡片背景色（战绩卡：固定 #FDFDFD 纯色，不叠封面） */
   bg: string
-  /** 卡片正文色（固定 #290E2A） */
+  /** 卡片正文色（固定 #111111） */
   fg: string
   /** 底部总分旁边的三个测评维度分值条（韵律 / 精准 / 流利；缺数据 = []） */
   dims: ShareCardDim[]

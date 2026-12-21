@@ -141,7 +141,7 @@ describe('action-sheet 模板与视觉', () => {
   })
 
   it('面板走主题 token：底、字、顶圆角、阴影、顶部两条分隔线和底部安全区', () => {
-    for (const token of ['rounded-t-lg', 'bg-page', 'text-page-on', 'shadow-lg']) {
+    for (const token of ['rounded-t-lg', 'bg-page-1', 'text-page-on', 'shadow-lg']) {
       expect(WXML).toContain(token)
     }
     expect(WXML).not.toMatch(/rounded-t-lg[^\"]*rounded-b-/)
@@ -151,11 +151,11 @@ describe('action-sheet 模板与视觉', () => {
     expect(existsSync(DIR + 'action-sheet.wxss')).toBe(false)
   })
 
-  it('面板高度随内容自适应：h-auto、不设固定高度；不能写 h-sm 当间距（它是 220rpx）', () => {
+  it('面板高度随内容自适应：h-auto、不设固定高度；不能写 h-2 当间距（它是 220rpx）', () => {
     expect(WXML).toMatch(/absolute left-0 right-0 bottom-0 z-\[1\][^"]*h-auto/)
     expect(WXML).not.toMatch(/class="[^"]*\b(?:h-screen|min-h-screen)\b/)
     expect(WXML).toContain('h-auto')
-    expect(WXML).toContain('h-sm 实际是 220rpx')
+    expect(WXML).toContain('h-2 实际是 220rpx')
   })
 
   it('标题可选：未配 / 纯空白整块不渲染；有标题时 24rpx 居中、最高两行', () => {
@@ -189,7 +189,7 @@ describe('action-sheet 模板与视觉', () => {
     expect(WXML).toContain("wx:if=\"{{item.openType === 'share' && !item.disabled}}\"")
     expect(WXML).toContain('open-type="share" data-index="{{index}}" bindtap="onItemTap"')
     expect(WXML).toContain('hover-class="bg-page-on/5" aria-label="{{item.label}}"')
-    expect(WXML).toContain('w-full box-border flex flex-col items-center justify-center px-[48rpx] py-[32rpx] m-0 rounded-none bg-page border-0 text-center leading-[1.4] after__border-none')
+    expect(WXML).toContain('w-full box-border flex flex-col items-center justify-center px-[48rpx] py-[32rpx] m-0 rounded-none bg-page-1 border-0 text-center leading-[1.4] after__border-none')
     expect(WXML).toContain('<view wx:else')
     expect(WXML).toContain('first__border-t-0')
     const model = readFileSync(DIR + 'action-sheet-model.ts', 'utf-8')
@@ -198,9 +198,9 @@ describe('action-sheet 模板与视觉', () => {
     expect(TS).toContain('{ key?, label, desc?, warn?, disabled?, openType? }')
   })
 
-  it('取消与菜单之间有 16rpx 的 bg-surface 分隔带；取消组可隐藏 / 改字', () => {
+  it('取消与菜单之间有 16rpx 的 bg-page-1 分隔带；取消组可隐藏 / 改字', () => {
     expect(WXML).toContain('wx:if="{{showCancel && cancelText && (titleText || rows.length)}}"')
-    expect(WXML).toContain('class="flex-none h-[16rpx] bg-surface"')
+    expect(WXML).toContain('class="flex-none h-[16rpx] bg-page-1"')
     expect(WXML).not.toMatch(/class="[^"]*\bh-sm\b/)
     expect(WXML).toContain('wx:if="{{showCancel && cancelText}}"')
     expect(WXML).toContain('bindtap="onCancelTap" hover-class="bg-page-on/5"')

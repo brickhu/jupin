@@ -37,7 +37,7 @@ describe('生词本首页装饰背景', () => {
     for (const it of items) {
       expect(['alpha', 'beta']).toContain(it.text)
       expect(VOCAB_DECO_COLORS).toContain(it.color)
-      expect(it.color).not.toBe('#2B142C')
+      expect(it.color).not.toBe('#3B3127')
       expect(it.opacity).toBeGreaterThanOrEqual(0.1)
       expect(it.opacity).toBeLessThanOrEqual(0.2)
       expect(it.scale).toBeGreaterThanOrEqual(0.8)

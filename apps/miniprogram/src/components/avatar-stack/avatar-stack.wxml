@@ -5,7 +5,7 @@
 -->
 <view wx:if="{{list.length}}" class="flex items-center">
   <view wx:for="{{list}}" wx:key="index"
-        class="relative w-[32rpx] h-[32rpx] flex-none box-border overflow-hidden rounded-full border-[2rpx] border-solid border-page bg-[#F7B773] -ml-[12rpx] first__ml-0"
+        class="relative w-[32rpx] h-[32rpx] flex-none box-border overflow-hidden rounded-full border-[2rpx] border-solid border-page-1 bg-[#F7B773] -ml-[12rpx] first__ml-0"
         style="z-index:{{list.length - index}}">
     <image class="w-full h-full" src="{{item}}" mode="aspectFill" />
   </view>

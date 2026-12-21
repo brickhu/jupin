@@ -6,22 +6,22 @@
 <view class="min-h-screen box-border" style="padding-top:{{navTop}}px">
   <nav-bar id="nav" title="最佳战绩" />
 
-  <view wx:if="{{loading}}" class="px-xl py-[120rpx] flex flex-col items-center gap-md">
+  <view wx:if="{{loading}}" class="px-8 py-[120rpx] flex flex-col items-center gap-4">
     <skeleton variant="list" rows="3" />
   </view>
 
-  <view wx:elif="{{error}}" class="px-xl py-[120rpx] flex flex-col items-center gap-md">
+  <view wx:elif="{{error}}" class="px-8 py-[120rpx] flex flex-col items-center gap-4">
     <text class="text-sm leading-[40rpx] text-page-on/50 text-center">{{error}}</text>
-    <view class="py-sm px-[56rpx] rounded-full border-2 border-solid border-page-on/50 text-sm" bindtap="onRetry">重试</view>
+    <view class="py-2 px-[56rpx] rounded-full border-2 border-solid border-page-on/50 text-sm" bindtap="onRetry">重试</view>
   </view>
 
-  <view wx:elif="{{empty}}" class="px-xl py-[120rpx] flex flex-col items-center gap-md">
+  <view wx:elif="{{empty}}" class="px-8 py-[120rpx] flex flex-col items-center gap-4">
     <text class="text-sm leading-[40rpx] text-page-on/50 text-center">这一句还没有战绩</text>
-    <view class="py-sm px-[56rpx] rounded-full border-2 border-solid border-page-on/50 text-sm" bindtap="onBack">返回</view>
+    <view class="py-2 px-[56rpx] rounded-full border-2 border-solid border-page-on/50 text-sm" bindtap="onBack">返回</view>
   </view>
 
   <block wx:else>
-    <view class="pt-lg px-xl pb-[260rpx] box-border">
+    <view class="pt-6 px-8 pb-[260rpx] box-border">
       <!-- 大分数 + 被采纳那一段录音 -->
       <view class="flex items-center justify-between gap-[24rpx]">
         <view class="flex items-start {{scoreCls}} tabular-nums">
@@ -35,25 +35,25 @@
 
       <!-- 逐词上色的句子（读的是参与记录里的词表快照，不重新拉正文） -->
       <!-- -- 给改代码的人 -- 与 player 同一套词块间距：词块间 1px gap（B231） -->
-      <view class="mt-lg flex flex-wrap items-end gap-[1px]">
+      <view class="mt-6 flex flex-wrap items-end gap-[1px]">
         <sentence parts="{{sentenceParts}}" variants="{{sentenceVariants}}" fontRpx="{{44}}" lineHeight="64rpx"
                   bind:itemtap="onWordTap" />
       </view>
 
-      <view class="mt-lg h-[1rpx] bg-page-on/10"></view>
-      <text wx:if="{{subtitle}}" class="block mt-lg text-xs leading-[32rpx] text-page-on">{{subtitle}}</text>
+      <view class="mt-6 h-[1rpx] bg-page-on/10"></view>
+      <text wx:if="{{subtitle}}" class="block mt-6 text-xs leading-[32rpx] text-page-on">{{subtitle}}</text>
 
       <!-- 逐次成绩卡：分数 + 分项环，点开看这一把的提交信息（旧 → 新） -->
-      <view wx:if="{{cards.length}}" class="mt-lg flex flex-col gap-lg">
+      <view wx:if="{{cards.length}}" class="mt-6 flex flex-col gap-6">
         <score-rings wx:for="{{cards}}" wx:key="seq" score="{{item.scoreText}}" dims="{{item.dims}}" rows="{{item.infoRows}}" />
       </view>
     </view>
 
     <!-- 底部渐变遮罩：内容滚到按钮下面时淡出，不再"卡片从按钮后面透出来" -->
-    <view class="fixed left-0 right-0 bottom-0 h-[calc(340rpx_+_env(safe-area-inset-bottom))] z-[19] pointer-events-none bg-page [mask-image:linear-gradient(to_bottom,rgba(0,0,0,0)_0%,black_55%,black_100%)] [-webkit-mask-image:linear-gradient(to_bottom,rgba(0,0,0,0)_0%,black_55%,black_100%)]"></view>
+    <view class="fixed left-0 right-0 bottom-0 h-[calc(340rpx_+_env(safe-area-inset-bottom))] z-[19] pointer-events-none bg-page-1 [mask-image:linear-gradient(to_bottom,rgba(0,0,0,0)_0%,black_55%,black_100%)] [-webkit-mask-image:linear-gradient(to_bottom,rgba(0,0,0,0)_0%,black_55%,black_100%)]"></view>
 
     <view class="fixed left-[56rpx] right-[56rpx] bottom-[calc(24rpx_+_env(safe-area-inset-bottom))] z-20 flex flex-col items-center">
-      <view class="w-full h-[var(--dock-h,104rpx)] rounded-full bg-page-on text-page flex items-center justify-center gap-sm text-sm" bindtap="onShare" hover-class="opacity-85">
+      <view class="w-full h-[var(--dock-h,104rpx)] rounded-full bg-page-on text-page-1 flex items-center justify-center gap-2 text-sm" bindtap="onShare" hover-class="opacity-85">
         <ui-icon class="text-xl" name="local:share" />
         <text>分享最佳战绩</text>
       </view>

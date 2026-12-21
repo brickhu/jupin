@@ -40,7 +40,7 @@ const priv = (ctx: unknown): Internals => {
  * ⚠️⚠️ `options.multipleSlots` **不能删**：不声明它，组件模板里**只认第一个 `<slot>`**，
  *    于是 main / foot 的内容会**静默不见**（不报错、不警告）。
  * ⚠️⚠️ `ui-dialog.json` 里的 `styleIsolation: apply-shared` **不能删**：面板的底色 / 字色 / 圆角
- *    走的是 `bg-page` · `text-page-on` · `rounded-lg` 等工具类，它们生成在 app.wxss（uno.wxss）里；
+ *    走的是 `bg-page-1` · `text-page-on` · `rounded-lg` 等工具类，它们生成在 app.wxss（uno.wxss）里；
  *    隔离掉之后面板就是**透明无圆角**的一块（同 ui-button 那条踩过的坑）。
  *
  * ⚠️ 为什么是"父组件持有 show"而不是 `wx.showModal` 那种命令式：

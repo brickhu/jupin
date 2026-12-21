@@ -65,7 +65,7 @@ function maybeNoticeEnergyRestored(before: number | null | undefined, after: num
 /** ⭐ 原生窗口 / 状态栏 / 底部安全区的底色（部分 Android 不吃 theme.json，只能运行时再设一次） */
 function applyNativeTheme(): void {
   const c = pageColors()
-  const dark = c.bg !== '#FEFEFF'
+  const dark = c.bg !== '#FFFFFF'
   try {
     wx.setBackgroundColor({
       backgroundColor: c.bg,

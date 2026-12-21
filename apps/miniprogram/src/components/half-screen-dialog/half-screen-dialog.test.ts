@@ -253,7 +253,7 @@ describe('half-screen-dialog 的精简标题条与安全区', () => {
   it('抓手行总高 36px；条固定 4px 高 / 2px 圆角 / page-on，拖动只改透明度不变形', () => {
     expect(WXML).toContain('flex-none flex h-[36px] items-center justify-center')
     expect(WXML).toContain('w-[40px] h-[4px] rounded-[2px] bg-page-on')
-    expect(WXML).not.toContain('bg-surface-strong')
+    expect(WXML).not.toContain('bg-page-2')
     expect(WXML).toContain('style="{{grabberFull && !grabberShowBar ? \'opacity:0;\' : grabBarStyle}}"')
     expect(WXML).toContain('flex-none px-[24px]')
     expect(WXML).not.toContain('pt-[24rpx] pb-[32rpx]')
@@ -262,7 +262,7 @@ describe('half-screen-dialog 的精简标题条与安全区', () => {
   it('全屏静止时灰条 opacity 0；抓手行左侧 24×24 全圆角 glass 灰底收起按钮显示，中间 12×12 图标', () => {
     expect(WXML).not.toContain('wx:if="{{grabberFull}}"')
     expect(WXML).toContain('opacity:{{grabberFull && !grabberShowBar ? 1 : 0}};')
-    expect(WXML).toContain('absolute left-sm w-[24px] h-[24px]')
+    expect(WXML).toContain('absolute left-2 w-[24px] h-[24px]')
     expect(WXML).toContain('top:50%;transform:translateY(-50%);')
     expect(WXML).toContain('aria-label="收起"')
     expect(WXML).not.toContain('right:calc(50% + 24px)')
@@ -329,7 +329,7 @@ describe('half-screen-dialog 的精简标题条与安全区', () => {
   })
 
   it('主题工具类、styleIsolation、多 slot 与 220ms 收起动画保持', () => {
-    for (const token of ['bg-page', 'text-page-on', 'rounded-t-lg', 'border-surface', 'border-2', 'border-solid', 'shadow-lg']) {
+    for (const token of ['bg-page-1', 'text-page-on', 'rounded-t-lg', 'border-page-1', 'border-2', 'border-solid', 'shadow-lg']) {
       expect(WXML).toContain(token)
     }
     expect(WXML).not.toContain('rounded-lg')

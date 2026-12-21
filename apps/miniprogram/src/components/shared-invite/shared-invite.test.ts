@@ -31,7 +31,7 @@ describe('shared-invite — 听读挑战邀请半屏', () => {
     expect(WXML).toContain('mode="fixed"')
     expect(WXML).toContain('height="85vh"')
     expect(WXML).toContain('slot="titlebar"')
-    expect(WXML).toContain('class="flex items-center justify-between gap-sm min-h-[64px]"')
+    expect(WXML).toContain('class="flex items-center justify-between gap-2 min-h-[64px]"')
     expect(WXML).toContain('听读挑战邀请')
     expect(WXML).toContain('slot="footer"')
     expect(WXML).not.toContain('<ui-dialog')

@@ -16,7 +16,7 @@
   <!-- 加载失败 -->
   <view wx:elif="{{error}}" class="flex-1 flex flex-col items-center justify-center gap-[24rpx] px-[40rpx]">
     <text class="text-sm text-page-on/50 text-center">{{error}}</text>
-    <view class="py-sm px-lg rounded-full border-2 border-solid border-current text-sm" bindtap="onRetry">重试</view>
+    <view class="py-2 px-6 rounded-full border-2 border-solid border-current text-sm" bindtap="onRetry">重试</view>
   </view>
 
   <!-- 整屏高度固定：swiper 吃剩余高度（flex-1 + min-h-0），顶栏 / 状态 / 按钮 / 最新参与都完整可见 -->
@@ -53,7 +53,7 @@
 
       <!-- 还没人参与：不摆一张假卡 -->
       <view wx:else class="w-full mt-[46rpx] px-[40rpx] box-border">
-        <view class="h-[360rpx] rounded-lg bg-surface flex items-center justify-center">
+        <view class="h-[360rpx] rounded-lg bg-page-1 flex items-center justify-center">
           <text class="text-sm text-page-on/50">还没有人在这句上留下成绩</text>
         </view>
       </view>

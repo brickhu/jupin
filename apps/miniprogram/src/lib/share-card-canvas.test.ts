@@ -61,7 +61,7 @@ const MODEL: ShareCardModel = {
   scoreText: '89.7',
   scoreColor: '#13a200',
   tokens: [
-    { text: 'A', color: '#171217', scored: false },
+    { text: 'A', color: '#111111', scored: false },
     { text: 'pessimist', color: '#FF4C4C', scored: true },
     { text: 'makes', color: '#FBCA58', scored: true },
     { text: 'difficulties', color: '#0A7178', scored: true },
@@ -69,7 +69,7 @@ const MODEL: ShareCardModel = {
   ],
   translation: '悲观的人把机会弄成困难。',
   bg: '#FDFDFD',
-  fg: '#290E2A',
+  fg: '#111111',
   dims: [
     { key: 'standard', label: '韵律', value: '80.1', pct: 80 },
     { key: 'accuracy', label: '精准', value: '90.2', pct: 90 },
@@ -101,7 +101,7 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     const { ctx, fills, texts } = fakeCtx()
     drawShareCard(ctx, MODEL, { avatar: null, qr: null })
     for (const word of ['pessimist', 'makes', 'difficulties', 'opportunities']) {
-      expect(texts.find((t) => t.text === word)?.color).toBe('#290E2A')
+      expect(texts.find((t) => t.text === word)?.color).toBe('#111111')
     }
     /**
      * 这个模型是短句 ⇒ 自适应到上限 96px；词块内边距也等比放大到 16（不是固定 8）。
@@ -116,7 +116,7 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     expect(texts.find((t) => t.text === 'pessimist')?.y).toBe(184)
     expect(texts.find((t) => t.text === 'pessimist')?.font).toContain('96px')
     // 未评分词 A 不铺背景
-    expect(fills.some((f) => f.color === '#171217' && f.alpha === 0.2)).toBe(false)
+    expect(fills.some((f) => f.color === '#111111' && f.alpha === 0.2)).toBe(false)
     // 不再画点状下划线（fake 的 arc 不记点了也能从源码断言）
     expect(String(drawShareCard)).not.toContain('UNDERLINE_DOT')
   })

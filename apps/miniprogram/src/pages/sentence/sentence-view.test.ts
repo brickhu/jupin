@@ -103,14 +103,14 @@ describe('句子详情页 · 视图模型', () => {
 
   it('⭐⭐ 统一主题：不再跟随句子 theme，固定用全局 page 变量', () => {
     const a = buildSentenceView(detailOf(), stats(null, null))
-    expect(a.bg).toBe('var(--colors-page)')
-    expect(a.fg).toBe('var(--colors-page-on, #131311)')
+    expect(a.bg).toBe('var(--colors-page-1)')
+    expect(a.fg).toBe('var(--colors-page-on, #111111)')
     const b = buildSentenceView(
       detailOf({ theme: { image: null, background: '#123456', foreground: '#ffffff' } }),
       stats(null, null),
     )
-    expect(b.bg).toBe('var(--colors-page)')
-    expect(b.fg).toBe('var(--colors-page-on, #131311)')
+    expect(b.bg).toBe('var(--colors-page-1)')
+    expect(b.fg).toBe('var(--colors-page-on, #111111)')
   })
 
   it('句重音：只有重读 / 弱读标，普通不标', () => {

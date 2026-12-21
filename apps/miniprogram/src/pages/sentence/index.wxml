@@ -6,13 +6,13 @@
 <view class="min-h-[100vh] box-border pb-[36rpx]" style="padding-top:{{navTop}}px">
   <nav-bar id="nav" title="金句详情" />
 
-  <view class="flex flex-col items-center justify-center gap-[24rpx] px-md min-h-[60vh]" wx:if="{{loading}}">
+  <view class="flex flex-col items-center justify-center gap-[24rpx] px-4 min-h-[60vh]" wx:if="{{loading}}">
     <text class="text-28rpx text-page-on/50">正在取句子详情…</text>
   </view>
 
-  <view class="flex flex-col items-center justify-center gap-[24rpx] px-md min-h-[60vh]" wx:elif="{{error}}">
+  <view class="flex flex-col items-center justify-center gap-[24rpx] px-4 min-h-[60vh]" wx:elif="{{error}}">
     <text class="text-28rpx text-page-on/50 text-center leading-[1.6]">{{error}}</text>
-    <view class="mt-sm px-lg py-sm rounded-full bg-surface" bindtap="onRetry">
+    <view class="mt-2 px-6 py-2 rounded-full bg-page-1" bindtap="onRetry">
       <text class="text-28rpx text-page-on">重试</text>
     </view>
   </view>
@@ -26,7 +26,7 @@
     </view>
 
     <!-- 三列统计：数字未知时仍显示 —，不能当成 0 -->
-    <view class="grid grid-cols-3 pt-[24rpx] pb-[20rpx] border-t-[1rpx] border-t-solid border-t-surface-strong">
+    <view class="grid grid-cols-3 pt-[24rpx] pb-[20rpx] border-t-[1rpx] border-t-solid border-t-page-2">
       <view class="flex flex-col items-center">
         <text class="text-[32rpx] leading-[40rpx] font-medium text-page-on">{{participantsText}}</text>
         <text class="mt-[2rpx] text-[24rpx] leading-[32rpx] text-page-on/45">参与人数</text>
@@ -42,7 +42,7 @@
     </view>
 
     <!-- 朗读技巧 -->
-    <view class="pt-[40rpx] border-t-[1rpx] border-t-solid border-t-surface-strong" wx:if="{{readingTips.length}}">
+    <view class="pt-[40rpx] border-t-[1rpx] border-t-solid border-t-page-2" wx:if="{{readingTips.length}}">
       <text class="block pl-[14rpx] text-[30rpx] leading-[40rpx] font-medium text-page-on/50">朗读技巧</text>
       <view class="mt-[16rpx] pl-[14rpx]">
         <view wx:for="{{readingTips}}" wx:key="index">
@@ -63,7 +63,7 @@
 
     <!-- 词汇表：默认收起，点击整条灰色标题栏展开 / 收起 -->
     <view class="mt-[20rpx]" wx:if="{{words.length}}">
-      <view class="flex items-center justify-between h-[96rpx] px-[32rpx] box-border bg-surface {{wordsExpanded ? 'rounded-t-[24rpx]' : 'rounded-[24rpx]'}}"
+      <view class="flex items-center justify-between h-[96rpx] px-[32rpx] box-border bg-page-1 {{wordsExpanded ? 'rounded-t-[24rpx]' : 'rounded-[24rpx]'}}"
             bindtap="onToggleWords" hover-class="opacity-70">
         <text class="text-[28rpx] leading-[40rpx] text-page-on/50">词汇表</text>
         <view class="flex items-center">
@@ -71,8 +71,8 @@
           <ui-icon name="local:dropdown" class="ml-[8rpx] text-[28rpx] leading-none text-page-on transition-transform duration-200 {{wordsExpanded ? 'rotate-180' : ''}}" />
         </view>
       </view>
-      <view class="px-[22rpx] bg-surface rounded-b-[24rpx]" wx:if="{{wordsExpanded}}">
-        <view class="flex items-baseline gap-sm py-[22rpx] {{index > 0 ? 'border-t-[1rpx] border-t-solid border-t-surface-strong' : ''}}" wx:for="{{words}}" wx:key="index">
+      <view class="px-[22rpx] bg-page-1 rounded-b-[24rpx]" wx:if="{{wordsExpanded}}">
+        <view class="flex items-baseline gap-2 py-[22rpx] {{index > 0 ? 'border-t-[1rpx] border-t-solid border-t-page-2' : ''}}" wx:for="{{words}}" wx:key="index">
           <text class="text-30rpx text-page-on shrink-0">{{item.text}}</text>
           <text class="text-22rpx text-page-on/50 flex-1 min-w-0" wx:if="{{item.ipa}}">{{item.ipa}}</text>
           <text class="text-20rpx text-accent shrink-0" wx:if="{{item.stressLabel}}">{{item.stressLabel}}</text>
@@ -82,25 +82,25 @@
 
     <!-- 句子资料：和设计稿同宽同列，标签固定列宽，值从同一条竖线开始 -->
     <view class="mt-[16rpx]">
-      <view class="flex items-center h-[96rpx] border-b-[1rpx] border-b-solid border-b-surface-strong" wx:if="{{difficultyLabel}}">
+      <view class="flex items-center h-[96rpx] border-b-[1rpx] border-b-solid border-b-page-2" wx:if="{{difficultyLabel}}">
         <text class="w-[196rpx] shrink-0 pl-[14rpx] box-border text-[28rpx] leading-[40rpx] text-page-on/50">难度等级</text>
         <view class="flex-1 min-w-0 flex items-baseline">
           <text class="text-[30rpx] leading-[40rpx] text-page-on">{{difficultyLabel}}</text>
           <text class="ml-[16rpx] text-[28rpx] leading-[40rpx] text-page-on/50">（参考CEFR等级定义）</text>
         </view>
       </view>
-      <view class="flex items-center h-[96rpx] border-b-[1rpx] border-b-solid border-b-surface-strong" wx:if="{{tags.length}}">
+      <view class="flex items-center h-[96rpx] border-b-[1rpx] border-b-solid border-b-page-2" wx:if="{{tags.length}}">
         <text class="w-[196rpx] shrink-0 pl-[14rpx] box-border text-[28rpx] leading-[40rpx] text-page-on/50">分类</text>
         <text class="flex-1 min-w-0 text-[30rpx] leading-[40rpx] text-page-on">{{tagsText}}</text>
       </view>
-      <view class="flex items-center h-[96rpx] border-b-[1rpx] border-b-solid border-b-surface-strong" wx:if="{{author}}">
+      <view class="flex items-center h-[96rpx] border-b-[1rpx] border-b-solid border-b-page-2" wx:if="{{author}}">
         <text class="w-[196rpx] shrink-0 pl-[14rpx] box-border text-[28rpx] leading-[40rpx] text-page-on/50">金句出处</text>
         <text class="flex-1 min-w-0 text-[30rpx] leading-[40rpx] text-page-on">{{author}}</text>
       </view>
       <view class="flex items-center h-[96rpx]" wx:if="{{voiceLabels.length}}">
         <text class="w-[196rpx] shrink-0 pl-[14rpx] box-border text-[28rpx] leading-[40rpx] text-page-on/50">标准示范</text>
         <view class="flex items-center">
-          <view class="flex items-center h-[52rpx] px-[18rpx] box-border rounded-[12rpx] bg-surface mr-[16rpx]" wx:for="{{voiceLabels}}" wx:key="*this">
+          <view class="flex items-center h-[52rpx] px-[18rpx] box-border rounded-[12rpx] bg-page-1 mr-[16rpx]" wx:for="{{voiceLabels}}" wx:key="*this">
             <text class="text-[28rpx] leading-[40rpx] text-page-on">{{item}}</text>
             <ui-icon name="local:sound" class="ml-[6rpx] text-[26rpx] leading-none text-page-on" />
           </view>

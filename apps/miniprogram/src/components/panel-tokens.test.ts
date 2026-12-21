@@ -22,7 +22,7 @@ const read = (p: string) => strip(readFileSync(new URL(p, import.meta.url), 'utf
  *     文字用 page.on 可以吗？」→ 接着：「nav-bar.wxss 也要统一该」）。
  *
  * ⚠️ 这两个组件现在都改成**原子类**了（nav-bar / user-sheet）——
- *    颜色由 `bg-page` / `text-page-on` 这类 token 类生成，不再有手写 WXSS 色值。
+ *    颜色由 `bg-page-1` / `text-page-on` 这类 token 类生成，不再有手写 WXSS 色值。
  *    所以守门从「读 WXSS 的 var(--colors-*)」改成「读 WXML 的 token 类」。
  * ⚠️ 写死的色值不会跟着深色反向：底色写死 #ffffff，深色下就是一张白纸贴在暗背景上。
  */
@@ -43,7 +43,7 @@ describe('用户面板 / 导航栏：颜色全部走 token 原子类', () => {
   it('⭐⭐ 必须真的用上 page / page.on（用户点名要的两个）', () => {
     /* 底色在 nav-bar、文字在 nav-bar / user-sheet —— 按**整体**校验 */
     const combined = SRC.map((x) => x.code).join('\n')
-    expect(combined, '底色没走 bg-page').toContain('bg-page')
+    expect(combined, '底色没走 bg-page-1').toContain('bg-page-1')
     expect(combined, '文字没走 text-page-on').toContain('text-page-on')
   })
 

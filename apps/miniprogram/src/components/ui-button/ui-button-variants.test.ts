@@ -32,7 +32,7 @@ const base = {
  * 原来的解析是 `LEGACY_VARIANT[raw] ?? 'fill'` —— 把**所有**取值都拿去查旧表。
  * 于是"新值里不在旧表的那些"全落到默认：
  *   · `variant="glass"` → `fill`（玻璃态画成实心）
- *   · `color="primary"` → `surface`（底色 #F6F6F6 压在同色卡片上，看不见）
+ *   · `color="primary"` → `surface`（底色 #FFFFFF 压在同色卡片上，看不见）
  * 症状是"某几个颜色怎么都不生效、其余正常"，构建 / tsc / lint 全不报。
  *
  * ⇒ 所以这里**逐个遍历合法新值**断言"原样返回"。将来加新颜色/新形态时，
@@ -161,8 +161,8 @@ describe('ui-button 类名拼装', () => {
 
 describe('ui-button 图标间距', () => {
   it('默认在左、end 在右、only-icon 不留边距', () => {
-    expect(iconGapClass(false, 'start')).toBe('mr-xs')
-    expect(iconGapClass(false, 'end')).toBe('ml-xs')
+    expect(iconGapClass(false, 'start')).toBe('mr-1')
+    expect(iconGapClass(false, 'end')).toBe('ml-1')
     expect(iconGapClass(true, 'start')).toBe('mr-0 ml-0')
     expect(iconGapClass(true, 'end')).toBe('mr-0 ml-0')
   })

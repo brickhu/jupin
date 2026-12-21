@@ -49,10 +49,10 @@ describe('bottom-sheet → half-screen-dialog 迁移', () => {
   it('用户面板头像行顶部边距 0；分类面板搜索框顶部边距 8px', () => {
     const user = read('user-sheet/user-sheet.wxml')
     const category = read('category-sheet/category-sheet.wxml')
-    expect(user).toContain('<view class="flex items-center pb-md">')
+    expect(user).toContain('<view class="flex items-center pb-4">')
     expect(user).not.toContain('pt-[20rpx]')
-    expect(category).toContain('px-md pt-[8px]')
-    expect(category).not.toContain('pt-xs')
+    expect(category).toContain('px-4 pt-[8px]')
+    expect(category).not.toContain('pt-1')
   })
 
   it('half-screen 的 show 观察者承接旧 bottom-sheet 的 overlayPause 自动登记', () => {

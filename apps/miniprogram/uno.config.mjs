@@ -28,145 +28,137 @@ import { transformSelector } from 'unplugin-transform-class/utils'
  *      能读到它，把色值导成 CSS 变量给手写 WXSS 用（见 preflights 的说明）。
  */
 const rawTheme = {
-    colors: {
-      primary: {
-        DEFAULT: '#2B142C', // 主色默认
-        dark: '#2C1A2D', // 主色暗黑适配
-        weak: {
-          DEFAULT: '#352436', 
-          dark: '#1C121C', 
-        }, // 弱化
-        strong:{
-          DEFAULT: '#1D0D1D', 
-          dark: '#3B203C', 
-        }, //加强
-        on: {
-          DEFAULT: '#FFFFFF', 
-          dark: '#F7F3F7',
-        } // 反色
-      }, // 整个APP中的主色，主要用于按钮、链接、强调文字等
-      surface: {
-        DEFAULT: '#F6F6F6', 
-        dark: '#1D161D', 
-        weak: {
-          DEFAULT: '#FEFEFE', 
-          dark: '#141014',
-        },
-        strong:{
-          DEFAULT: '#E2E2E2', 
-          dark: '#2C202C', 
-        },
-        on: {
-          DEFAULT: '#290E2A', 
-          dark: '#EFEBEF', 
-        } // 反色
-      }, // 整个APP中的表面色，主要用于卡片、背景等
-      // 无限能量环 / ∞ 的紫色（与 ringDataUri 里的 #8b5cf6 保持一致）
-      energy: '#8b5cf6',
-      accent:{
-        DEFAULT: '#EF7203', 
-        dark: '#F57D14',  
-        weak: {
-          DEFAULT: '#FFAE66',   
-          dark: '#AE5C13',  
-        },
-        strong:{
-          DEFAULT: '#FF8D28',   
-          dark: '#FB8D2D', 
-        },
-        on: {
-          DEFAULT: '#FFFFFF', 
-          dark: '#221911', 
-        } // 反色
-      }, // 整个APP中的强调色，主要用于按钮、链接、强调文字等
-      warning: {
-        DEFAULT: '#FBCA58', 
-        on: '#FFFFFF', 
-      }, // 整个APP中的警告色，主要用于提示、警告等
-      error: {
-        DEFAULT: '#FF4C4C', 
-        on: '#FFFFFF',  // 反色
-      }, // 整个APP中的错误色，主要用于错误提示、错误状态等
-      success: {
-        DEFAULT: '#21B99B', 
-        on: '#FFFFFF', // 反色
-      }, // 整个APP中的成功色，主要用于成功提示、成功状态等
-
-
-
-      // ---- 面 ----
-      page: {
-        DEFAULT: '#FEFEFF', // 页面底色（浅）
-        dark: '#171217', // 页面底色（暗）
-        on: {
-          DEFAULT: '#171217', // 页面上的通用文字色（浅）
-          dark: '#FEFEFF', // 页面上的通用文字色（暗）
-        },
-      }, // 页面底色 + 页面上的通用文字色（浅 / 暗各一套）
-
-      // --- 统一分值 ---
-      score: {
-        bad: '#FF4C4C', // 逐词 <40
-        low: '#FBCA58', // 40–59
-        normal: "#0A7178", // 60–84（独立分值色，有 -rgb 通道，可直接 /20 做透明）
-        high: '#13a200', // 85–100
-      },
-      // --- 统一测评色（与 score 不同，score 是分值，assessment 是测评维度） ---
-      assessment: {
-        accent: '#8A38F5', 
-        fluency: "#EF7203",
-        accuracy: "#21B99B",
-      }
+  /**
+   * 照 `jupin-design.fig` 的 Colors 变量原样落地（light = DEFAULT，dark = 夜间覆盖）。
+   * 设计变量里没有 dark 值的颜色只写一个字符串，夜间沿用浅色。
+   * ⚠️ 键名小写、拼写归一（源变量的 `Error/defult` / `Sucesss` 只是设计稿里的笔误）。
+   */
+  colors: {
+    page: {
+      '1': { DEFAULT: '#FFFFFF', dark: '#000000' },
+      '2': { DEFAULT: '#EEEEEE', dark: '#121212' },
+      '3': { DEFAULT: '#DDDDDD', dark: '#232323' },
+      on: { DEFAULT: '#111111', dark: '#EEEEEE' },
     },
-    spacing: {
-      none: '0rpx',
-      xs: '8rpx',
-      sm: '16rpx',
-      base: '24rpx',
-      md: '32rpx',
-      lg: '48rpx',
-      xl: '64rpx',
-      '2xl': '80rpx',
-      '3xl': '96rpx',
-      '4xl': '128rpx',
-      '5xl': '144rpx',
-      '6xl': '160rpx',
-
+    primary: {
+      DEFAULT: '#3B3127',
+      dark: '#BFB0A0',
+      weak: { DEFAULT: '#56504A', dark: '#A69C92' },
+      strong: { DEFAULT: '#28231D', dark: '#DECFBF' },
+      on: { DEFAULT: '#FAF3EC', dark: '#1F1C19' },
     },
-    fontSize: {
-      // 正文 4rpx 网格（只有这五档；更大字号用 calc/任意值）
-      xs: ['24rpx', '32rpx'],
-      sm: ['28rpx', '36rpx'],
-      base: ['32rpx', '40rpx'],
-      lg: ['36rpx', '44rpx'],
-      xl: ['40rpx', '48rpx'],
+    accent: {
+      DEFAULT: '#F88800',
+      weak: { DEFAULT: '#FA9D2C', dark: '#E37C00' },
+      strong: { DEFAULT: '#E37C00', dark: '#FA9D2C' },
+      on: '#FDF1E3',
     },
-    borderRadius: {
-      none: '0rpx',
-      sm: '8rpx',
-      md: '20rpx',
-      lg: '32rpx',
-      xl: '48rpx',
-      '2xl': '64rpx',
-      full: '9999rpx',
+    warning: {
+      DEFAULT: '#F8DB00',
+      weak: { DEFAULT: '#FFE62F', dark: '#E6CB00' },
+      strong: { DEFAULT: '#E6CB00', dark: '#FFE62F' },
+      on: '#1C1900',
     },
-    boxShadow: {
-      sm: '0 1rpx 2rpx 0 rgba(0, 0, 0, 0.05)',
-      md: '0 4rpx 6rpx -1rpx rgba(0, 0, 0, 0.1), 0 2rpx 4rpx -2rpx rgba(0, 0, 0, 0.1)',
-      lg: '0 10rpx 15rpx -3rpx rgba(0, 0, 0, 0.1), 0 4rpx 6rpx -4rpx rgba(0, 0, 0, 0.1)',
-      xl: '0 20rpx 25rpx -5rpx rgba(0, 0, 0, 0.1), 0 10rpx 10rpx -5rpx rgba(0, 0, 0, 0.04)',
-      '2xl': '0 25rpx 50rpx -12rpx rgba(0, 0, 0, 0.25)',
-      inner: 'inset 0 2rpx 4rpx 0 rgba(0, 0, 0, 0.06)',
-      none: 'none',
+    error: {
+      DEFAULT: '#F83E00',
+      weak: { DEFAULT: '#FB5F2A', dark: '#DD3801' },
+      strong: { DEFAULT: '#DD3801', dark: '#FB5F2A' },
+      on: '#F9E0D7',
     },
-  }
+    success: {
+      DEFAULT: '#1CD54A',
+      weak: { DEFAULT: '#56E278', dark: '#34C358' },
+      strong: { DEFAULT: '#34C358', dark: '#56E278' },
+      on: '#D7FAE0',
+    },
+    score: {
+      bad: '#FF4C4C',
+      low: '#FBCA58',
+      normal: '#0A7178',
+      high: '#13A200',
+    },
+    assessment: {
+      accent: '#8A38F5',
+      fluency: '#EF7203',
+      accuracy: '#21B99B',
+    },
+    /** 不在新设计变量表里的既有特殊色（无限能量环 / ∞）。保留到最后确认替代方案。 */
+    energy: '#8b5cf6',
+  },
+  /**
+   * Numbers / Spacing：设计值（px）×2 = 小程序 rpx。
+   * 设计只列到 10；11–20 是 Uno 同一 8rpx 网格的延续，现有 ui-button 的 96/128rpx 高度还在用。
+   */
+  spacing: {
+    '0': '0rpx',
+    '1': '8rpx',
+    '2': '16rpx',
+    '3': '24rpx',
+    '4': '32rpx',
+    '5': '40rpx',
+    '6': '48rpx',
+    '7': '56rpx',
+    '8': '64rpx',
+    '9': '72rpx',
+    '10': '80rpx',
+    '11': '88rpx',
+    '12': '96rpx',
+    '13': '104rpx',
+    '14': '112rpx',
+    '15': '120rpx',
+    '16': '128rpx',
+    '17': '136rpx',
+    '18': '144rpx',
+    '19': '152rpx',
+    '20': '160rpx',
+  },
+  /**
+   * Numbers / fontSize：值同设计变量；xs–xl 沿用原来的默认行高（设计只给了三档独立 Leading）。
+   * xxs / display 的行高是补齐 Uno 工具类所需的最小值，待设计给配套。
+   */
+  fontSize: {
+    xxs: ['20rpx', '28rpx'],
+    xs: ['24rpx', '32rpx'],
+    sm: ['28rpx', '36rpx'],
+    md: ['32rpx', '40rpx'],
+    lg: ['36rpx', '44rpx'],
+    xl: ['40rpx', '48rpx'],
+    display: ['80rpx', '96rpx'],
+  },
+  /** Numbers / Leading：设计值为 px，×2 → rpx。 */
+  lineHeight: {
+    tight: '32rpx',
+    normal: '35.2rpx',
+    loose: '48rpx',
+  },
+  /** Numbers / borderRadius：设计值（px）×2 = rpx；full 沿用 9999rpx 的封顶写法。 */
+  borderRadius: {
+    none: '0rpx',
+    xs: '8rpx',
+    sm: '16rpx',
+    md: '24rpx',
+    lg: '32rpx',
+    xl: '48rpx',
+    '2xl': '64rpx',
+    full: '9999rpx',
+  },
+  boxShadow: {
+    sm: '0 1rpx 2rpx 0 rgba(0, 0, 0, 0.05)',
+    md: '0 4rpx 6rpx -1rpx rgba(0, 0, 0, 0.1), 0 2rpx 4rpx -2rpx rgba(0, 0, 0, 0.1)',
+    lg: '0 10rpx 15rpx -3rpx rgba(0, 0, 0, 0.1), 0 4rpx 6rpx -4rpx rgba(0, 0, 0, 0.1)',
+    xl: '0 20rpx 25rpx -5rpx rgba(0, 0, 0, 0.1), 0 10rpx 10rpx -5rpx rgba(0, 0, 0, 0.04)',
+    '2xl': '0 25rpx 50rpx -12rpx rgba(0, 0, 0, 0.25)',
+    inner: 'inset 0 2rpx 4rpx 0 rgba(0, 0, 0, 0.06)',
+    none: 'none',
+  },
+}
 
 /**
  * ⭐⭐ **UnoCSS 的 theme 色值直接指向 CSS 变量**（`var(--colors-*)`），而不是写死 hex。
  *
  * 这样只有一处「浅色/深色」来源：preflights 里 `page` 上的一整组变量 +
  * `@media (prefers-color-scheme: dark)` 的整组覆盖。
- * ⇒ `bg-page` / `text-page-on` / `card` 这些工具类产物里只有 `var(--colors-page)`，
+ * ⇒ `bg-page-1` / `text-page-on` / `card` 这些工具类产物里只有 `var(--colors-page-1)`，
  *   **不存在第二份按类名复制的深色规则**（以前的 dark-mode.mjs 已删除）。
  *
  * ⚠️ 颜色值导出两份：
@@ -191,6 +183,11 @@ function colorsToVars(node, path = []) {
     return 'var(--colors-' + name + ')'
   }
   if (!node || typeof node !== 'object') return node
+  // 只有 DEFAULT / dark 的叶节点折叠成一个颜色字符串。两者本来就指向同一个
+  // `--colors-*` 变量；留成对象反而会让 UnoCSS 把 `bg-page-1` 里的 `1` 当透明度。
+  if (Object.keys(node).every((k) => k === 'DEFAULT' || k === 'dark') && node.DEFAULT !== undefined) {
+    return colorsToVars(node.DEFAULT, path)
+  }
   const out = {}
   for (const key of Object.keys(node)) {
     const childPath = key === 'DEFAULT' || key === 'dark' ? path : [...path, key]
@@ -259,7 +256,7 @@ export default {
 
         /**
          * ⭐ 刻度也导出成变量：spacing / fontSize / borderRadius。
-         *   这样手写 WXSS 的组件（如 ui-button）能写 `var(--spacing-2xl)`，
+         *   这样手写 WXSS 的组件（如 ui-button）能写 `var(--spacing-10)`，
          *   而不是把 80rpx 再抄一遍 —— 改刻度不用动组件。
          *   ⚠️ fontSize 的值可能是 `['32rpx', { lineHeight }]` 这种元组，取第 0 位。
          */
@@ -314,7 +311,7 @@ export default {
     [/^animate-bo-spin$/, () => ({ animation: 'bo-spin 0.8s linear infinite' })],
     // 骨架流光：背景渐变 + 位移动画绑在一个工具类里
     [/^animate-sk-shimmer$/, () => ({
-      'background-image': 'linear-gradient(90deg, var(--colors-surface-strong) 25%, var(--colors-surface) 37%, var(--colors-surface-strong) 63%)',
+      'background-image': 'linear-gradient(90deg, var(--colors-page-2) 25%, var(--colors-page-1) 37%, var(--colors-page-2) 63%)',
       'background-size': '400% 100%',
       animation: 'sk-shimmer 1.4s ease infinite',
     })],

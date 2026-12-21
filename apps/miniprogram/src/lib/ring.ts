@@ -31,7 +31,7 @@ function b64(input: string): string {
  */
 export function ringDataUri(
   pct: number,
-  color = '#2b142c',
+  color = '#3B3127',
   size = 72,
   trackColor = color,
   strokeRatio = 0.085,

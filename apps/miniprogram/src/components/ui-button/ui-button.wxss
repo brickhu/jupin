@@ -3,7 +3,7 @@
  *
  * 色值是**三层**：
  *   ① preflights（uno.config.mjs）从 theme 导出基色 / 刻度变量：
- *        --colors-primary / --colors-primary-on / --spacing-2xl / --borderRadius-md …
+ *        --colors-primary / --colors-primary-on / --spacing-10 / --borderRadius-md …
  *        （浅色一份 + 暗色一份，自动切换）
  *   ② 本文件定义布局/尺寸/圆角；color 属性算成内联 --ub-bg / --ub-fg
  *      （值里留了 --btn-bg / --btn-fg 的外部覆盖口子）
@@ -49,28 +49,28 @@
 .ub-hover { opacity: 0.85; }
 .ub-full { width: 100%; }
 
-.ub-s-sm { --ub-size: var(--spacing-xl); --ub-pad: var(--spacing-md); font-size: var(--fontSize-xs, 24rpx); line-height: 32rpx; }
+.ub-s-sm { --ub-size: var(--spacing-8); --ub-pad: var(--spacing-4); font-size: var(--fontSize-xs, 24rpx); line-height: 32rpx; }
 /* sm 只有图标（句子屏右侧收藏/分享/详情）：命中区 64rpx，图标维持 32rpx 视觉 */
-.ub-s-sm.ub-square { font-size: var(--fontSize-base, 32rpx); line-height: 32rpx; }
-.ub-s-md { --ub-size: var(--spacing-2xl); --ub-pad: var(--spacing-md); font-size: var(--fontSize-sm, 28rpx); line-height: 36rpx; }
-.ub-s-lg { --ub-size: var(--spacing-3xl); --ub-pad: var(--spacing-lg); font-size: var(--fontSize-base, 32rpx); line-height: 40rpx; }
-.ub-s-xl { --ub-size: var(--spacing-4xl); --ub-pad: var(--spacing-xl); font-size: var(--fontSize-lg, 36rpx); line-height: 44rpx; }
+.ub-s-sm.ub-square { font-size: var(--fontSize-md, 32rpx); line-height: 32rpx; }
+.ub-s-md { --ub-size: var(--spacing-10); --ub-pad: var(--spacing-4); font-size: var(--fontSize-sm, 28rpx); line-height: 36rpx; }
+.ub-s-lg { --ub-size: var(--spacing-12); --ub-pad: var(--spacing-6); font-size: var(--fontSize-md, 32rpx); line-height: 40rpx; }
+.ub-s-xl { --ub-size: var(--spacing-16); --ub-pad: var(--spacing-8); font-size: var(--fontSize-lg, 36rpx); line-height: 44rpx; }
 /* 自定义 size（size="104rpx" 等）：--ub-size 由调用方内联给；字号沿用 lg 档视觉 */
-.ub-s-custom { --ub-pad: var(--spacing-base, 24rpx); font-size: var(--fontSize-base, 32rpx); line-height: 40rpx; }
+.ub-s-custom { --ub-pad: var(--spacing-3, 24rpx); font-size: var(--fontSize-md, 32rpx); line-height: 40rpx; }
 .ub-s-custom.ub-square { font-size: var(--fontSize-xl, 40rpx); line-height: 40rpx; }
 
 .ub-tall {
-  height: var(--ub-size, var(--spacing-2xl));
-  padding-left: var(--ub-pad, var(--spacing-md));
-  padding-right: var(--ub-pad, var(--spacing-md));
+  height: var(--ub-size, var(--spacing-10));
+  padding-left: var(--ub-pad, var(--spacing-4));
+  padding-right: var(--ub-pad, var(--spacing-4));
 }
 .ub-square {
-  height: var(--ub-size, var(--spacing-2xl));
-  width: var(--ub-size, var(--spacing-2xl));
+  height: var(--ub-size, var(--spacing-10));
+  width: var(--ub-size, var(--spacing-10));
   padding: 0;
 }
 
-.ub-r-sm { border-radius: var(--borderRadius-sm); }
+.ub-r-sm { border-radius: var(--borderRadius-xs); }
 .ub-r-md { border-radius: var(--borderRadius-md); }
 .ub-r-lg { border-radius: var(--borderRadius-lg); }
 .ub-r-full { border-radius: var(--borderRadius-full); }

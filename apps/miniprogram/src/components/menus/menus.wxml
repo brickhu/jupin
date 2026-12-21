@@ -1,7 +1,7 @@
 <view
   wx:for="{{menus}}"
   wx:key="key"
-  class="border-b-2 border-b-solid border-b-surface-strong last__border-b-transparent">
+  class="border-b-2 border-b-solid border-b-page-2 last__border-b-transparent">
   <menu-item
     menu-key="{{item.key}}"
     icon="{{item.icon}}"

@@ -33,7 +33,7 @@ describe('profile-form 的统一表单', () => {
 
   it('不再直接写原生 input / textarea；加入页四块按头像 → 表单 → 条款 → 按钮排布', () => {
     expect(WXML).not.toMatch(/<(?:input|textarea)\b/)
-    expect(WXML).toContain('<view class="flex flex-col gap-xl">')
+    expect(WXML).toContain('<view class="flex flex-col gap-8">')
     const order = ['<ui-avatar-picker', '<ui-field label="昵称"', '<ui-checkbox', '<ui-button']
       .map((needle) => FLAT.indexOf(needle))
     expect(order.every((i) => i >= 0)).toBe(true)
@@ -96,8 +96,8 @@ describe('profile-form 的统一表单', () => {
   })
 
   it('条款与 footer 只在加入页显示；修改资料页用一行灰字显示加入时间', () => {
-    expect(FLAT).toContain('<view wx:if="{{registerMode}}" class="flex items-center justify-center gap-sm">')
-    expect(FLAT).toContain('<view wx:if="{{registerMode}}" class="fixed left-0 right-0 bottom-[calc(32rpx_+_env(safe-area-inset-bottom))] z-[1] px-lg text-center pointer-events-none">')
+    expect(FLAT).toContain('<view wx:if="{{registerMode}}" class="flex items-center justify-center gap-2">')
+    expect(FLAT).toContain('<view wx:if="{{registerMode}}" class="fixed left-0 right-0 bottom-[calc(32rpx_+_env(safe-area-inset-bottom))] z-[1] px-6 text-center pointer-events-none">')
     expect(FLAT).toContain('<text wx:if="{{!registerMode}}" class="block text-center text-sm text-page-on/45">{{joinedAtText}}</text>')
     expect(TS).toContain('joinedAtText: formatJoinedAt(p?.createdAt)')
     // 修改资料页没有条款可勾，不要求 agreed 状态

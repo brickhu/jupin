@@ -3,6 +3,9 @@ import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
+// @ts-expect-error —— uno.config.mjs 是 Node 侧配置，没有类型声明
+import { rawTheme } from '../uno.config.mjs'
+
 /**
  * ⭐ 样式 token 守门 —— 只守**能用 token 表达**的那部分。
  *
@@ -10,12 +13,12 @@ import { describe, expect, it } from 'vitest'
  * borderRadius，并把它们导成 `--colors-*` 变量。但手写 WXSS 里长期混着
  * 「值正好等于刻度、却写死成 rpx」的写法 —— 改主题不算数、深色也不跟。
  *
- * 刻度：spacing 是完整 8rpx 网格（1..20 单位），font 是 4rpx 网格，radius 是 8/20/32/40。
+ * 刻度：spacing 是 8rpx 网格（0..20 单位），fontSize / borderRadius / 语义色都来自
+ * `rawTheme`（即 jupin-design.fig 的 Numbers / Colors 变量），不再手抄一份常量。
  * ⚠️ 仍**不**要求 width / height / line-height / transform 这些一次性几何值走 token：
  *    它们不是间距刻度，套进来只会制造假语义。
  *
- * ⚠️ 只守**主题语义色**：奖牌 / 分数 / 录音态 / 浅色底 / 灰阶是固定设计色，
- *    不再为它们造 token（主题做减法），组件里直接写 hex 是允许的。
+ * ⚠️ 只守 rawTheme 里正式 token 化的颜色；设计变量之外的一次性固定色仍可写 hex。
  *
  * ⚠️ 读源码先剥注释、再剥 `var(...)`：
  *    - 注释里会举例子（写 `#21b99b` 说明"这是 success"），不剥会误报；
@@ -25,26 +28,28 @@ import { describe, expect, it } from 'vitest'
 
 const SRC = fileURLToPath(new URL('.', import.meta.url))
 
-// 与 uno.config.mjs 的刻度保持一致：spacing 是完整 8rpx 网格，font 是 4rpx 网格
-const FONT_SCALE = new Set([20, 24, 28, 32, 36, 40, 44, 48, 56, 60, 72, 96])
-const RADIUS_SCALE = new Set([8, 20, 32, 40, 9999])
-const SPACE_SCALE = new Set([8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160])
+/**
+ * 刻度 / 语义色直接读 rawTheme —— 原来这里是手抄常量，换设计变量后会悄悄失真。
+ */
+const rpxScale = (node: unknown): Set<number> =>
+  new Set(
+    [...JSON.stringify(node).matchAll(/(\d+(?:\.\d+)?)rpx/g)].map((m) => Number(m[1] ?? 0)),
+  )
+const hexValues = (node: unknown, out = new Set<string>()): Set<string> => {
+  if (typeof node === 'string') {
+    if (/^#[0-9a-f]{3,8}$/i.test(node)) out.add(node.toLowerCase())
+  } else if (node && typeof node === 'object') {
+    for (const child of Object.values(node)) hexValues(child, out)
+  }
+  return out
+}
+
+const FONT_SCALE = rpxScale(rawTheme.fontSize)
+const RADIUS_SCALE = rpxScale(rawTheme.borderRadius)
+const SPACE_SCALE = rpxScale(rawTheme.spacing)
 
 /** 已 token 化的色值（与 uno.config.mjs 的 rawTheme 一致；写死即违规） */
-const TOKEN_HEX = new Set([
-  // 只守**原有主题语义色**；固定设计色（奖牌/分数/录音态/浅色底/灰阶）不再造 token，
-  // 它们在各自组件里直接写 hex —— 主题保持精简，不为一次性色值加变量。
-  '#21b99b', // success
-  '#ef7203', // accent
-  '#2b142c', // primary
-  '#e2e2e2', // surface.strong
-  '#f6f6f6', // surface
-  '#fefeff', // page
-  '#fbca58', // warning
-  '#ff4c4c', // error
-  '#f1eef1', // page.on（暗色）
-  '#ffffff', // on
-])
+const TOKEN_HEX = hexValues(rawTheme.colors)
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {

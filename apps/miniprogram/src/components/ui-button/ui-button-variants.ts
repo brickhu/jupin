@@ -18,7 +18,7 @@ export type IconPosition = 'start' | 'end'
 export const VARIANTS: readonly Variant[] = ['fill', 'outline', 'ghost', 'glass']
 /**
  * ⚠️ 没有 surface：**surface 不适合做按钮**（用户 2026-10 定）——
- *    它是"面/背景色"（#F6F6F6），做成 fill 时压在同色卡片上看不见、
+ *    它是"面/背景色"（#FFFFFF），做成 fill 时压在同色卡片上看不见、
  *    做 outline/ghost 的字色时对比度只有 1.1:1。
  *    ⚠️ 但 theme 里的 surface **token 本身要留着**（卡片、底色都在用）。
  */
@@ -56,7 +56,7 @@ export const LEGACY_ROUNDNESS: Record<string, Roundness> = {
  * —— 把所有值都塞进**旧表**查。于是**新值里不在旧表的那些**（`glass`、`primary`、
  * `surface`）通通落到默认值：
  *   · `variant="glass"` → 变成 `fill`（玻璃态画成实心）
- *   · `color="primary"` → 变成 `surface`（底色 #F6F6F6 压在同色卡片上 ⇒ 看不见）
+ *   · `color="primary"` → 变成 `surface`（底色 #FFFFFF 压在同色卡片上 ⇒ 看不见）
  * 症状是"某几个颜色/某个形态怎么都不生效、其余正常"，极难定位。
  *
  * ⇒ 顺序必须是：**合法新值 → 旧值翻译 → 默认值**。
@@ -146,5 +146,5 @@ export function buttonClasses(a: ButtonAttrs): string {
 /** 图标与文字的间距 —— 直接用标准原子类（⚠️ 必须挑不需转义的类名，见 sync 的注释） */
 export function iconGapClass(onlyIcon: boolean, iconPosition: unknown): string {
   if (onlyIcon) return 'mr-0 ml-0'
-  return iconPosition === 'end' ? 'ml-xs' : 'mr-xs'
+  return iconPosition === 'end' ? 'ml-1' : 'mr-1'
 }

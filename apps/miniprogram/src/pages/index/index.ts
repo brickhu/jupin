@@ -153,7 +153,7 @@ Page({
     /** 导航标题（品牌名 / 分类名）—— 由 themechange 的 title 驱动 */
     navTitle: BRAND.name as string,
     /** 当前句主题的前景色 —— nav-bar 的文字色跟着它 */
-    activeFg: '#131311',
+    activeFg: '#111111',
     /** ⭐ 当前句子的主题背景色（导航「加入」outline 按钮的底色用它） */
     activeBg: '#ffffff',
     /** 顶栏透明度（滑动淡出） */

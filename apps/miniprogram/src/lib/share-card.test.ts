@@ -51,9 +51,9 @@ describe('recordTextOf —— 原文的唯一还原口径', () => {
 describe('shareCardTokensOf —— 逐词分值色', () => {
   it('没有词分时全部用基础文字色', () => {
     expect(shareCardTokensOf('one two, three.')).toEqual([
-      { text: 'one', color: '#171217', scored: false },
-      { text: 'two,', color: '#171217', scored: false },
-      { text: 'three.', color: '#171217', scored: false },
+      { text: 'one', color: '#111111', scored: false },
+      { text: 'two,', color: '#111111', scored: false },
+      { text: 'three.', color: '#111111', scored: false },
     ])
   })
 
@@ -88,7 +88,7 @@ describe('shareCardTokensOf —— 逐词分值色', () => {
       { word: '—', score: 80 },
       { word: 'what', score: 90 },
     ])
-    expect(tokens.find((t) => t.text === '—')).toEqual({ text: '—', color: '#171217', scored: false })
+    expect(tokens.find((t) => t.text === '—')).toEqual({ text: '—', color: '#111111', scored: false })
   })
 })
 
@@ -104,7 +104,7 @@ describe('shareCardModelOf —— 卡片模型', () => {
     expect(model.scoreText).toBe('89.7')
     expect(model.translation).toBe('悲观的人…')
     expect(model.bg).toBe('#FDFDFD')
-    expect(model.fg).toBe('#290E2A')
+    expect(model.fg).toBe('#111111')
     expect(model.scoreColor).toBe('#13a200')
     expect(model.dims).toEqual([])
     expect(model.voiceOpen).toBe(false)

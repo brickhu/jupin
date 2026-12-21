@@ -179,8 +179,8 @@ describe('ui-dialog 平台必带的两个开关', () => {
 })
 
 describe('ui-dialog 的尺寸 / 间距 / 动画 —— 与需求逐条对齐', () => {
-  it('基础样式三条写在 WXML 上：bg-page · text-page-on · rounded-lg', () => {
-    for (const cls of ['bg-page', 'text-page-on', 'rounded-lg']) {
+  it('基础样式三条写在 WXML 上：bg-page-1 · text-page-on · rounded-lg', () => {
+    for (const cls of ['bg-page-1', 'text-page-on', 'rounded-lg']) {
       expect(WXML, cls).toContain(cls)
     }
   })
@@ -190,8 +190,8 @@ describe('ui-dialog 的尺寸 / 间距 / 动画 —— 与需求逐条对齐', (
     expect(read('ui-dialog.wxml')).toMatch(/240px/)
   })
 
-  it('⭐ 槽位间距只有一个来源：--spacing-md（需求里的 gap = space.md）', () => {
-    expect(WXML).toContain('gap-md')
+  it('⭐ 槽位间距只有一个来源：--spacing-4（需求里的 gap = space.md）', () => {
+    expect(WXML).toContain('gap-4')
   })
 
   it('⭐⭐ center 宽度自适应外容器：两边各 12px（合计 24px）+ 上限 390px，且都用**字面 px**', () => {
@@ -242,7 +242,7 @@ describe('ui-dialog 的尺寸 / 间距 / 动画 —— 与需求逐条对齐', (
   })
 
   it('full = 整屏：宽高 100vw/100vh、去圆角去内边距', () => {
-    for (const cls of ['w-screen', 'h-screen', 'min-h-screen', 'max-w-none', 'p-0', 'rounded-none']) {
+    for (const cls of ['w-screen', 'h-screen', 'min-h-screen', 'max-w-0', 'p-0', 'rounded-none']) {
       expect(WXML, cls).toContain(cls)
     }
   })

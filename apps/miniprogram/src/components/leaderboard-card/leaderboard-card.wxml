@@ -5,10 +5,10 @@
      录音用 user-voice（走参与记录的公开点听，不是 submissionId 的本人通道）。
   ⚠️ 卡片本身不取数：所有内容由页面映射好（leaderboard-view.ts）。
 -->
-<view class="h-full min-h-0 box-border rounded-lg bg-surface px-[38rpx] py-md flex flex-col text-page-on">
+<view class="h-full min-h-0 box-border rounded-lg bg-page-1 px-[38rpx] py-4 flex flex-col text-page-on">
   <view class="flex items-center justify-between h-[62rpx] flex-none">
     <view class="flex items-center gap-[16rpx] min-w-0" bindtap="onUserTap" hover-class="active__opacity-60">
-      <image class="w-[46rpx] h-[46rpx] rounded-full flex-none bg-surface-strong" src="{{avatar}}" mode="aspectFill" />
+      <image class="w-[46rpx] h-[46rpx] rounded-full flex-none bg-page-2" src="{{avatar}}" mode="aspectFill" />
       <text class="text-[24rpx] leading-[32rpx] text-page-on/50 truncate">{{nickname}}</text>
     </view>
     <view class="relative flex-none flex items-center">
@@ -27,14 +27,14 @@
     </view>
   </scroll-view>
 
-  <!-- 分值区块 ↔ 底部名次 / 点赞行：16px = gap-md（32rpx） -->
-  <view class="mt-auto flex flex-col gap-md">
+  <!-- 分值区块 ↔ 底部名次 / 点赞行：16px = gap-4（32rpx） -->
+  <view class="mt-auto flex flex-col gap-4">
     <view class="flex items-center justify-between">
       <view class="flex items-start tabular-nums font-jupin">
         <text class="text-[92rpx] leading-[92rpx]">{{scoreInt}}</text>
         <text wx:if="{{scoreDec}}" class="text-[32rpx] leading-[36rpx]">{{scoreDec}}</text>
       </view>
-      <view wx:if="{{dims.length}}" class="w-[300rpx] flex-none flex flex-col gap-[10rpx] pr-xs">
+      <view wx:if="{{dims.length}}" class="w-[300rpx] flex-none flex flex-col gap-[10rpx] pr-1">
         <score-bar wx:for="{{dims}}" wx:key="key" label="{{item.label}}" value="{{item.value}}"
                    pct="{{item.pct}}" tone="{{item.tone}}" compact="{{true}}" />
       </view>

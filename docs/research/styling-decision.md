@@ -27,7 +27,7 @@ UnoCSS 走的是另一条路：**构建期扫源码 → 生成静态 WXSS**。�
 0. **字号用 theme 的 `text-*`**（`text-sm/base/lg...`）；`text-*` 自带 theme 行高，
    需要不同行高时再叠 `leading-*`。不要用 `text-[length:var(--fontSize-*)]`（只改字号、绕路）。
 0. **固定值直接写最终 rpx**：`mb-[24rpx]`、`px-[40rpx]`、`rounded-[40rpx]`。
-   不要写 `mb-[calc(var(--spacing-sm)_+_var(--spacing-xs))]`；只有 `env(safe-area)`、
+   不要写 `mb-[calc(var(--spacing-2)_+_var(--spacing-1))]`；只有 `env(safe-area)`、
    百分比、运行时变量才用 `calc`。
 0. **颜色透明度用 Tailwind 风格**：`text-page-on/65`、`bg-accent/8`、`border-page-on/10`。
    theme 的 hex 在 preflights 里额外导出 `--colors-<path>-rgb`（逗号分隔通道），
@@ -45,7 +45,7 @@ UnoCSS 走的是另一条路：**构建期扫源码 → 生成静态 WXSS**。�
    组件只用 `animate-*` 类；不再每个组件各写一段 `@keyframes`。
 4. **状态用条件类名**：`{{on ? 'opacity-100' : 'opacity-0'}}` + `transition-* duration-* ease-*`；
    `hover-class` 也直接写工具类（`hover-class="opacity-60"`）。
-5. **颜色先走 theme token 类**（`text-page-on` / `bg-surface` / `border-...`）；
+5. **颜色先走 theme token 类**（`text-page-on` / `bg-page-1` / `border-...`）；
    透明度用 `/50` 这类原生修饰符。theme 里没有的颜色/尺寸就直接写最终值（`[24rpx]`、
    具体色值），不要为一次性值造变量；颜色能用 token 时不要写死 hex。
 
@@ -175,26 +175,21 @@ preset 的 theme     unocss-preset-weapp/dist/theme.mjs    ← rpx 刻度由它�
 UnoCSS 默认 theme   @unocss/preset-mini                   ← 默认调色板
 ```
 
-实测合并后生效 **46 个 color 键**（39 个默认调色板 + 我们加的 7 个）。
-spacing / fontSize / borderRadius 已经由 preset rpx 化，**不需要重复定义**：
-`p-4`→`32rpx`、`p-sm`→`28rpx`、`text-sm`→`28rpx`+`line-height:40rpx`、`rounded`→`8rpx`。
+`rawTheme` 直接照 `jupin-design.fig` 的 Colors / Numbers 变量落地（2026-12 B357）：
+颜色是 `page`（`1/2/3/on`）、`primary` / `accent` / `warning` / `error` / `success`
+（各含 `DEFAULT/weak/strong/on`）、`score`（`bad/low/normal/high`）、`assessment`
+（`accent/fluency/accuracy`）；`energy` 是设计变量表之外的既有特殊色。
+数字刻度是 `spacing` 0–10（8rpx 一格；11–20 是同一网格的延续）、
+`fontSize` xxs–display、`lineHeight` tight/normal/loose、`borderRadius` none–full。
+值在 `rawTheme`，写工具类时用 `p-4` / `text-md` / `rounded-md` / `bg-page-1` 等。
 
 ### 当前的语义 token
 
-| token | 值 | 用途 |
-|---|---|---|
-| `brand` | `#4f46e5` | 品牌 / 主操作 |
-| `ok` · `warn` · `bad` | `#16a34a` · `#f59e0b` · `#dc2626` | 读对/征服 · 未征服 · 读错 |
-| `ink` | `#111` | 标题 / 强调 / 深色底 |
-| `body` | `#333` | 正文 |
-| `muted` | `#666` | 次要正文 |
-| `faint` | `#999` | 标签 / 辅助说明 |
-| `page` | `#f7f7f8` | 页面底色 |
-| `line` | `#f0f0f0` | 分隔线 |
-
-> 灰阶层是**收敛**出来的，不是重新设计：迁移时页面里散着 **7 级**灰度
-> （`#111 #333 #444 #666 #8a8a8e #999 #aaa`），明显是随手加的。
-> 合并了 `#444→body`、`#8a8a8e→faint`、`#aaa→faint`，色差都在 RGB 15~17（约 6~10%）以内。
+以 `uno.config.mjs` 的 `rawTheme` 为准（就是 `jupin-design.fig` 的变量，别在这里抄第二份值）：
+`bg-page-1`（原 surface default）/ `bg-page-2`（原 surface strong）/ `bg-page-3` /
+`text-page-on`；`primary`、`accent`、`warning`、`error`、`success` 的
+`DEFAULT/weak/strong/on`；`score`、`assessment`；另保留 `energy`。
+旧的 `page` / `surface` / `surface-strong` 等名字**已退出**，不要再写。
 
 ### 要加东西分别写在哪
 

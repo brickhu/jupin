@@ -4,11 +4,11 @@
   ⚠️ 没有 footer 后底部留白收回到普通安全区，不再为固定文案预留 160rpx。
   ⚠️ 提交中 navbar 也 loading（返回位 spinner），与 form 的 saving 同一状态。
 -->
-<view class="px-lg pb-[calc(48rpx_+_env(safe-area-inset-bottom))] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
+<view class="px-6 pb-[calc(48rpx_+_env(safe-area-inset-bottom))] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
   <boot-overlay />
   <nav-bar id="nav" title="修改资料" loading="{{submitting}}" />
 
-  <view class="pt-2xl">
+  <view class="pt-10">
     <profile-form submit-label="保存" show-bio="{{true}}"
                   bind:busychange="onBusyChange" bind:saved="onSaved" bind:failed="onFailed" />
   </view>

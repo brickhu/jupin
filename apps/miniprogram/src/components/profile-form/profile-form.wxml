@@ -1,7 +1,7 @@
 <!--
   ⭐ 资料表单（加入页 / 修改资料页共用，见 profile-form.ts 的说明）。
 
-  ⚠️ 加入页四块之间统一 gap-xl：头像 → 输入表单 → 条款 → 确认按钮；
+  ⚠️ 加入页四块之间统一 gap-8：头像 → 输入表单 → 条款 → 确认按钮；
       修改资料页不显示条款与底部文案，原条款位改为一行灰字「加入于…」。
       表单行全是 ui-field（label + 控件槽），文本控件只用 ui-input / ui-textarea，
       下拉只用 ui-select，头像只用 ui-avatar-picker；别在这里重新写原生控件。
@@ -9,7 +9,7 @@
   ⚠️ 两行底部定位文案仅在加入页（registerMode）显示，来自 BRAND.profileFooter
       （shared/brand.ts 唯一来源），固定定位在安全区上方 32rpx（16px）。
 -->
-<view class="flex flex-col gap-xl">
+<view class="flex flex-col gap-8">
   <ui-avatar-picker src="{{avatarSrc}}" disabled="{{saving}}" bind:choose="onChooseAvatar" />
 
   <view class="border-t-[1rpx] border-b-[1rpx] border-t-solid border-b-solid border-page-on/10">
@@ -44,7 +44,7 @@
   </view>
 
   <!-- 条款：圆钮与整行文案都可切换；勾选态由这里持有，两个入口不会重复触发 -->
-  <view wx:if="{{registerMode}}" class="flex items-center justify-center gap-sm">
+  <view wx:if="{{registerMode}}" class="flex items-center justify-center gap-2">
     <ui-checkbox checked="{{agreed}}" disabled="{{saving}}" bind:change="onAgreeChange" />
     <view class="flex items-center text-sm" bindtap="onToggleAgreement">
       <text class="text-page-on/45">同意</text>
@@ -58,6 +58,6 @@
              loading="{{saving}}" disabled="{{!canSubmit}}" bind:press="onSubmit">{{submitLabel}}</ui-button>
 </view>
 
-<view wx:if="{{registerMode}}" class="fixed left-0 right-0 bottom-[calc(32rpx_+_env(safe-area-inset-bottom))] z-[1] px-lg text-center pointer-events-none">
+<view wx:if="{{registerMode}}" class="fixed left-0 right-0 bottom-[calc(32rpx_+_env(safe-area-inset-bottom))] z-[1] px-6 text-center pointer-events-none">
   <text wx:for="{{footerLines}}" wx:key="*this" class="block text-xs leading-[1.35] text-page-on/45">{{item}}</text>
 </view>

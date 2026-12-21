@@ -3,7 +3,7 @@
  *
  * ⚠️ 输入框自己管值和事件（ui-input / ui-textarea），这一层只负责标签与行布局，
  *    所以 picker / chooseAvatar button 这类非文本控件也能放进来，每一行长得一样。
- * ⚠️ 统一规格：行 `py-sm px-xs`、标签与控件 `gap-sm`、标签 `text-sm`，
+ * ⚠️ 统一规格：行 `py-2 px-1`、标签与控件 `gap-2`、标签 `text-sm`，
  *    同行时标签容器宽 24% 且最小 144rpx（72px）；错误时 label 用错误色
  *    （`error=true`，红色规则只住在这里，不在每个调用方各写一份）。
  *

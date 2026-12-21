@@ -12,7 +12,7 @@ describe('用户面板 · 无限能量', () => {
     expect(WXML).toContain('name="mdi:infinity"')
     expect(WXML).toContain('src="{{energyRing}}"')
     expect(WXML).toContain('wx:if="{{energyInfinite}}"')
-    expect(WXML).not.toContain('custom-class="bg-surface-strong"')
+    expect(WXML).not.toContain('custom-class="bg-page-2"')
     expect(WXML).toContain('text-energy')
   })
 

@@ -86,22 +86,22 @@ describe('生成的 WXSS 满足小程序约束', () => {
     expect(css).not.toMatch(/\\[[\]]/) // 没有 \[ 或 \]
   })
 
-  it('间距/字号/圆角：组件直接用变量或 calc，不再有数字刻度', async () => {
+  it('间距/字号/圆角：数字刻度走 rawTheme，可直接用工具类或 CSS 变量', async () => {
     const { css } = await gen(
-      '<view class="p-md gap-sm mt-[calc(var(--spacing-sm)_+_var(--spacing-xs))] text-[length:calc(var(--fontSize-xl)_+_var(--spacing-xs))] rounded-[calc(var(--borderRadius-md)_*_2)]">',
+      '<view class="p-4 gap-2 mt-[calc(var(--spacing-2)_+_var(--spacing-1))] text-[length:calc(var(--fontSize-xl)_+_var(--spacing-1))] rounded-[calc(var(--borderRadius-md)_*_2)]">',
     )
-    // 基础刻度（theme 变量）
-    expect(css).toContain('--spacing-xs:8rpx')
-    expect(css).toContain('--spacing-sm:16rpx')
-    expect(css).toContain('--spacing-md:32rpx')
+    // 新 Numbers 刻度（设计 px ×2 = rpx）
+    expect(css).toContain('--spacing-1:8rpx')
+    expect(css).toContain('--spacing-2:16rpx')
+    expect(css).toContain('--spacing-4:32rpx')
     // 精确键直接出 rpx；派生值显式引用变量
     expect(css).toContain('padding:32rpx')
     expect(css).toContain('gap:16rpx')
-    expect(css).toContain('margin-top:calc(var(--spacing-sm) + var(--spacing-xs))')
-    expect(css).toContain('font-size:calc(var(--fontSize-xl) + var(--spacing-xs))')
+    expect(css).toContain('margin-top:calc(var(--spacing-2) + var(--spacing-1))')
+    expect(css).toContain('font-size:calc(var(--fontSize-xl) + var(--spacing-1))')
     expect(css).toContain('border-radius:calc(var(--borderRadius-md) * 2)')
-    // 不再有数字刻度
-    expect(css).not.toContain('--spacing-3:')
+    expect(css).toContain('--spacing-3:24rpx')
+    expect(css).toContain('--spacing-10:80rpx')
   })
 
   it('fontSize 元组生成合法 line-height，不是 lineHeight', async () => {
@@ -116,7 +116,7 @@ describe('生成的 WXSS 满足小程序约束', () => {
     const { css } = await gen('<view class="text-primary/20 bg-page-on/10">')
     expect(css).toContain('rgba(var(--colors-primary-rgb), 0.2)')
     expect(css).toContain('rgba(var(--colors-page-on-rgb), 0.1)')
-    expect(css).toContain('--colors-primary-rgb:43, 20, 44')
+    expect(css).toContain('--colors-primary-rgb:59, 49, 39')
   })
 
   it('逐词评分背景：四档直接用 score 色 /20（含 score-normal）；词块 px-[0.14em]（无 py）+ flex gap-[1px]', async () => {

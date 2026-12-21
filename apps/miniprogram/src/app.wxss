@@ -14,17 +14,17 @@
  *    统一收在这里，uno.config.mjs 不再维护 shortcuts，WXML 也不用重复一长串。
  *    组件要用这些类，.json 必须有 styleIsolation: apply-shared。
  *
- * ⚠️ 下面两个色值是 uno.config.mjs 里 theme.colors.page.DEFAULT / page.on 的**镜像** ——
+ * ⚠️ 下面两个色值是 uno.config.mjs 里 rawTheme.colors.page['1'] / page.on 的**镜像** ——
  *    手写 CSS 引用不到 UnoCSS 的 token，只能写字面量。改主题色时这里要一起改。
  * ⚠️⚠️ 它是**元素选择器、且在本文件 @import uno.wxss 之后**，所以本条**优先级高于** 页面根节点上
- *    写的「bg-page」类。两处不一致时，页面看到的底色是**这里**这个值 —— 改色必须同时改两处。
+ *    写的「bg-page-1」类。两处不一致时，页面看到的底色是**这里**这个值 —— 改色必须同时改两处。
  */
 page {
   /* ⭐ 纯 CSS 主题：变量由 uno.wxss 在 「@media (prefers-color-scheme: dark)」 里整组覆盖 */
-  background: var(--colors-page);
+  background: var(--colors-page-1);
   /**
-   * ⚠️ 页面根节点不要再写 bg-page / text-page-on：这里已经是全站默认值（color 会继承）。
-   *    只有「自己画一块表面」的组件（弹层 / 面板 / 导航条）才需要显式 bg-page 盖住下面；
+   * ⚠️ 页面根节点不要再写 bg-page-1 / text-page-on：这里已经是全站默认值（color 会继承）。
+   *    只有「自己画一块表面」的组件（弹层 / 面板 / 导航条）才需要显式 bg-page-1 盖住下面；
    *    以及在字色被父级改过的区域里，才需要显式 text-page-on 覆盖回来。
    */
   /**
@@ -36,9 +36,9 @@ page {
    */
   --dock-h: 104rpx;
   font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
-  /* ⭐ 全站默认字号：正文 base（32rpx / 设计稿 16px），子节点继承 */
-  font-size: var(--fontSize-base, 32rpx);
-  color: var(--colors-page-on, #131311);
+  /* ⭐ 全站默认字号：正文 md（32rpx / 设计稿 16px），子节点继承 */
+  font-size: var(--fontSize-md, 32rpx);
+  color: var(--colors-page-on, #111111);
 }
 
 
@@ -48,8 +48,8 @@ page {
  * ⚠️ 组件要用这些类，.json 必须有 styleIsolation: apply-shared（与工具类同一条件）。
  */
 .card {
-  background: var(--colors-surface);
-  border: 2rpx solid var(--colors-surface-strong);
+  background: var(--colors-page-1);
+  border: 2rpx solid var(--colors-page-2);
   border-radius: var(--borderRadius-md);
 }
 
@@ -65,7 +65,7 @@ page {
   bottom: 0;
   height: constant(safe-area-inset-bottom);
   height: env(safe-area-inset-bottom);
-  background: var(--colors-page);
+  background: var(--colors-page-1);
   pointer-events: none;
   z-index: 1;
 }

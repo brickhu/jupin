@@ -6,7 +6,7 @@
 -->
 <half-screen-dialog show="{{show}}" mode="large" grabber="{{true}}" bind:close="onClose">
     <!-- 顶部词头行：titlebar 插槽在滚动区外，固定不滚 -->
-      <view slot="titlebar" class="flex items-center pb-sm">
+      <view slot="titlebar" class="flex items-center pb-2">
         <text class="flex-1 min-w-0 font-jupin text-lg leading-[1.2] text-page-on">{{wordDisplay}}</text>
         <view class="flex items-center shrink-0">
           <view class="flex items-center" bindtap="onAccent" hover-class="active__opacity-60">
@@ -22,14 +22,14 @@
       </view>
 
       <!-- 正文：half-screen-dialog 自带 scroll-view 承接滚动；横向 padding 由内容自己保 -->
-      <view slot="content" class="px-md pt-[8rpx]">
+      <view slot="content" class="px-4 pt-[8rpx]">
         <view wx:if="{{loading}}" class="flex items-center justify-center py-[160rpx]">
           <spinner size="56rpx" />
         </view>
         <view wx:else class="flex flex-col gap-[24rpx]">
 
           <!-- 英美音标 -->
-          <view wx:if="{{dict.phonetic.uk || dict.phonetic.us}}" class="flex items-center gap-md">
+          <view wx:if="{{dict.phonetic.uk || dict.phonetic.us}}" class="flex items-center gap-4">
             <text wx:if="{{dict.phonetic.uk}}" class="font-jupin text-xs leading-[1.4] text-page-on/50">英 /{{dict.phonetic.uk}}/</text>
             <text wx:if="{{dict.phonetic.us}}" class="font-jupin text-xs leading-[1.4] text-page-on/50">美 /{{dict.phonetic.us}}/</text>
           </view>
@@ -93,11 +93,11 @@
 
       <!-- 底部按钮：half-screen-dialog 的 footer 槽（在滚动区外），不再绝对定位盖内容 -->
       <view slot="footer">
-        <view class="h-88 rounded-full flex items-center justify-center text-sm {{loading || !addable ? 'bg-surface-strong text-page-on/50' : (added ? 'bg-accent/20 text-accent' : 'bg-primary text-primary-on')}}"
+        <view class="h-88 rounded-full flex items-center justify-center text-sm {{loading || !addable ? 'bg-page-2 text-page-on/50' : (added ? 'bg-accent/20 text-accent' : 'bg-primary text-primary-on')}}"
               bindtap="onToggleVocab"
               hover-class="{{loading || !addable || busy ? 'none' : 'active__opacity-60'}}">
           <ui-icon class="text-[32rpx]" name="{{added ? 'local:favirite-fill' : 'local:favarite-outline'}}" />
-          <text class="ml-sm">{{loading ? '加载中…' : (!addable ? '暂不可加入' : (added ? (busy ? '移除中…' : '从生词本移除') : (busy ? '加入中…' : '加入生词本')))}}</text>
+          <text class="ml-2">{{loading ? '加载中…' : (!addable ? '暂不可加入' : (added ? (busy ? '移除中…' : '从生词本移除') : (busy ? '加入中…' : '加入生词本')))}}</text>
         </view>
       </view>
 </half-screen-dialog>

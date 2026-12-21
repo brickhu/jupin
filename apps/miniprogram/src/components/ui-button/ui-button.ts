@@ -84,8 +84,8 @@ Component({
 
   data: {
     cls: '',
-    /** 图标与文字的间距 —— 直接用标准原子类（mr-xs / ml-xs / mr-0） */
-    gapClass: 'mr-xs',
+    /** 图标与文字的间距 —— 直接用标准原子类（mr-1 / ml-1 / mr-0） */
+    gapClass: 'mr-1',
     iconName: '',
     /** style 属性：只有 width 是数字时才需要 */
     style: '',

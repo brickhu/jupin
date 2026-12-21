@@ -1,14 +1,14 @@
 <!--
   ⭐ 「加入句拼」页 —— 表单本体与「修改资料」页共用 profile-form。
-  ⚠️ px-lg 是页面左右留白；pt-2xl 是导航栏下到头像的第一段留白。
+  ⚠️ px-6 是页面左右留白；pt-10 是导航栏下到头像的第一段留白。
      padding-bottom 给固定底部定位文案让出可滚动空间，避免按钮被压住。
   ⚠️ nav loading 与 form saving 同步：进入提交后返回位是 spinner，不能返回。
 -->
-<view class="px-lg pb-[calc(160rpx_+_env(safe-area-inset-bottom))] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
+<view class="px-6 pb-[calc(160rpx_+_env(safe-area-inset-bottom))] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
   <boot-overlay />
   <nav-bar id="nav" title="加入句拼" loading="{{submitting}}" />
 
-  <view class="pt-2xl">
+  <view class="pt-10">
     <profile-form submit-label="确认加入" auto-focus="{{true}}" register-mode="{{true}}"
                   bind:busychange="onBusyChange" bind:saved="onSaved" bind:failed="onFailed" />
   </view>

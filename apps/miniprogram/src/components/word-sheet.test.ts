@@ -27,9 +27,9 @@ describe('词典查看组件', () => {
     expect(WXML).not.toContain('drag-key=')
   })
 
-  it('词头放 titlebar 槽（滚动区外），正文 content 自己保 px-md', () => {
-    expect(WXML).toContain('<view slot="titlebar" class="flex items-center pb-sm">')
-    expect(WXML).toContain('<view slot="content" class="px-md pt-[8rpx]">')
+  it('词头放 titlebar 槽（滚动区外），正文 content 自己保 px-4', () => {
+    expect(WXML).toContain('<view slot="titlebar" class="flex items-center pb-2">')
+    expect(WXML).toContain('<view slot="content" class="px-4 pt-[8rpx]">')
     expect(WXML).not.toContain('sticky top-0')
     expect(WXML).not.toContain('height:calc(88vh - 20px)')
   })
@@ -38,7 +38,7 @@ describe('词典查看组件', () => {
     expect(WXML).toContain('加入生词本')
     expect(WXML).toContain('从生词本移除')
     expect(WXML).toContain('<view slot="footer">')
-    expect(WXML).not.toContain('linear-gradient(to bottom, transparent, var(--colors-page) 40%)')
+    expect(WXML).not.toContain('linear-gradient(to bottom, transparent, var(--colors-page-1) 40%)')
     expect(WXML).not.toContain('h-[260rpx]')
     expect(TS).toContain('addVocabWord')
     expect(TS).toContain('removeVocabWord')
@@ -46,7 +46,7 @@ describe('词典查看组件', () => {
 
   it('发音按钮：ghost + <sound>，size=lg，与「美」间距 0；常态跟随字体色、播放中 accent 闪烁', () => {
     expect(WXML).toContain('size="lg"')
-    expect(WXML).not.toContain('ml-sm {{speaking')
+    expect(WXML).not.toContain('ml-2 {{speaking')
     expect(WXML).toContain('text-lg')
     expect(JSON_SRC.usingComponents['ui-button']).toBe('/components/ui-button/ui-button')
     expect(WXML).toContain('local:sound')

@@ -11,18 +11,18 @@
   </view>
   <view class="card p-[40rpx] mt-[24rpx]" wx:elif="{{error}}">
     <text class="text-28rpx text-error block leading-[1.6]">{{error}}</text>
-    <view class="mt-md h-88 rounded-full bg-surface-strong text-page-on flex items-center justify-center text-sm"
+    <view class="mt-4 h-88 rounded-full bg-page-2 text-page-on flex items-center justify-center text-sm"
           bindtap="onRetry" hover-class="active__opacity-60">重试</view>
   </view>
 
   <block wx:else>
     <view wx:if="{{rows.length === 0}}" class="card p-[40rpx] mt-[24rpx] flex flex-col items-center">
       <text class="text-28rpx text-page-on/65 text-center leading-[1.6]">生词本还是空的</text>
-      <text class="text-24rpx text-page-on/50 text-center leading-[1.6] mt-xs">读句子时长按任意单词，点「加入生词本」</text>
+      <text class="text-24rpx text-page-on/50 text-center leading-[1.6] mt-1">读句子时长按任意单词，点「加入生词本」</text>
     </view>
 
     <view wx:else class="mt-[24rpx]">
-      <view wx:for="{{rows}}" wx:key="word" class="flex items-center h-[112rpx] border-b-[1rpx] border-b-solid border-b-surface-strong"
+      <view wx:for="{{rows}}" wx:key="word" class="flex items-center h-[112rpx] border-b-[1rpx] border-b-solid border-b-page-2"
             data-word="{{item.word}}" bindtap="onOpenWord" hover-class="active__opacity-60">
         <view class="w-[72rpx] h-[72rpx] flex items-center justify-center shrink-0" data-word="{{item.word}}" catchtap="onSpeak">
           <ui-icon class="text-[36rpx] text-page-on" name="local:sound" />

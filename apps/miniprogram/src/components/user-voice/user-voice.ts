@@ -67,7 +67,7 @@ Component({
     /** 右侧跟不跟时长 */
     showDuration: { type: Boolean, value: true },
     /**
-     * ⭐ 紧凑档（排行榜卡片用）：图标 32rpx、间距 gap-sm（8px）——
+     * ⭐ 紧凑档（排行榜卡片用）：图标 32rpx、间距 gap-2（8px）——
      * 对齐设计稿 1551:5201 卡片右上角的「00:23 + 波形」；默认档给首页 / 最佳战绩。
      */
     compact: { type: Boolean, value: false },

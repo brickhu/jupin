@@ -252,8 +252,8 @@ Component({
      *    背景 = 主题背景色、边框与文字 = 主题文字色。没传 fg/bg 的页面退回系统色。
      */
     syncLoginStyle(): void {
-      const fg = this.data.fg || 'var(--colors-page-on, #131311)'
-      const bg = this.data.bg || 'var(--colors-page)'
+      const fg = this.data.fg || 'var(--colors-page-on, #111111)'
+      const bg = this.data.bg || 'var(--colors-page-1)'
       const style = `background:${bg};border-color:${fg};color:${fg};`
       if (this.data.loginStyle !== style) this.setData({ loginStyle: style })
     },
@@ -264,7 +264,7 @@ Component({
         if (this.data.ringSrc) this.setData({ ringSrc: '' })
         return
       }
-      const trackColor = this.data.fg || '#131311'
+      const trackColor = this.data.fg || '#111111'
       this.setData({ ringSrc: ringDataUri(pct, '#8b5cf6', 72, trackColor) })
     },
 

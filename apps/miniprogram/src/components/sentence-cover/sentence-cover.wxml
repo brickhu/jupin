@@ -18,7 +18,7 @@
 
   <!-- ② 遮盖：和图片一起由最外层 opacity 统一淡入淡出（不要各自过渡） -->
   <view class="absolute" style="left:-4%;top:-4%;width:108%;height:108%;filter:blur({{blur}}px);transition:filter 350ms">
-    <view class="absolute top-0 right-0 bottom-0 left-0 bg-page" style="opacity:{{centerOpacity}};transition:opacity 350ms"></view>
-    <view class="absolute top-0 right-0 bottom-0 left-0" style="background:linear-gradient(180deg,var(--colors-page) 10%,transparent 60%,var(--colors-page) 95%)"></view>
+    <view class="absolute top-0 right-0 bottom-0 left-0 bg-page-1" style="opacity:{{centerOpacity}};transition:opacity 350ms"></view>
+    <view class="absolute top-0 right-0 bottom-0 left-0" style="background:linear-gradient(180deg,var(--colors-page-1) 10%,transparent 60%,var(--colors-page-1) 95%)"></view>
   </view>
 </view>

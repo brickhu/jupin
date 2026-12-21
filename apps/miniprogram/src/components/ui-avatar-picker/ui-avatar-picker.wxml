@@ -4,19 +4,19 @@
   按钮 aria-label 与它共用同一句。
   button 的平台默认皮肤只在 WXSS 里重置（例外⑤），其余尺寸/颜色全走 UnoCSS。
 -->
-<view class="flex flex-col items-center gap-sm">
+<view class="flex flex-col items-center gap-2">
   <button class="ap-button !w-176 !h-176 flex-none"
           open-type="chooseAvatar"
           disabled="{{disabled}}"
           aria-label="{{actionLabel}}"
           hover-class="{{disabled ? 'none' : 'opacity-70'}}"
           bindchooseavatar="onChooseAvatar">
-    <view class="w-176 h-176 box-border rounded-full overflow-hidden bg-surface border-2 border-solid border-surface-strong flex items-center justify-center {{disabled ? 'opacity-50' : ''}}">
+    <view class="w-176 h-176 box-border rounded-full overflow-hidden bg-page-1 border-2 border-solid border-page-2 flex items-center justify-center {{disabled ? 'opacity-50' : ''}}">
       <image wx:if="{{src}}" class="w-full h-full block" src="{{src}}" mode="aspectFill" />
       <view wx:else class="w-48 h-48 flex items-center justify-center">
         <ui-icon name="local:plus" class="text-[48rpx] leading-none text-page-on" />
       </view>
     </view>
   </button>
-  <text class="text-base text-page-on">{{actionLabel}}</text>
+  <text class="text-md text-page-on">{{actionLabel}}</text>
 </view>

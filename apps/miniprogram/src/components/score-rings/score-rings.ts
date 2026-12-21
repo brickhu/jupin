@@ -27,7 +27,7 @@ import { scoreClassOf } from '../../lib/score-colors'
  * 以后加字段只改 rows，不动这里的结构。
  */
 const RING_COLOR = '#FCC139'
-const RING_TRACK = '#E2E2E2'
+const RING_TRACK = '#EEEEEE'
 /** 设计稿 40px 环、5px 宽 ⇒ 12.5%；`lib/ring.ts` 的缺省是能量环那档（8.5%） */
 const RING_STROKE_RATIO = 0.125
 const RING_BOX = 72

@@ -4,7 +4,7 @@
   ⚠️ 标签为空时不画标签 —— 只用控件槽时不会在左边留一个空块。
   ⚠️ 错误态只有这一份：error=true 时标签（含星号）变红；行距/内边距/slot 宽度都是共享规格。
 -->
-<view class="{{vertical ? 'flex flex-col gap-sm py-sm px-xs' : 'flex items-center gap-sm py-sm px-xs'}} {{disabled ? 'opacity-50' : ''}}">
+<view class="{{vertical ? 'flex flex-col gap-2 py-2 px-1' : 'flex items-center gap-2 py-2 px-1'}} {{disabled ? 'opacity-50' : ''}}">
   <view wx:if="{{label}}" class="{{vertical ? 'w-full' : 'w-[24%] min-w-144 flex-none box-border'}}">
     <text class="text-sm leading-[36rpx] {{error ? 'text-error' : 'text-page-on'}}">{{label}}<text wx:if="{{required}}" class="{{error ? 'text-error' : 'text-page-on'}}">*</text></text>
   </view>

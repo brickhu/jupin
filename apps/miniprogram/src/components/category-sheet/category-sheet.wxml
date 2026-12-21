@@ -2,15 +2,15 @@
   ⭐ 分类抽屉：half-screen-dialog 外壳 + 固定 12 个分类内容，全部在这一个组件里。
 -->
 <half-screen-dialog show="{{show}}" mode="large" grabber="{{true}}" bind:close="onClose">
-<view class="sheet-category flex flex-col gap-[24rpx] px-md pt-[8px]">
+<view class="sheet-category flex flex-col gap-[24rpx] px-4 pt-[8px]">
   <!--
     -- 给改代码的人 --
     ⭐ 搜索入口是「长得像搜索框的按钮」，不是输入框：点它进搜索二级页。
        真正的输入框在二级页（打开即聚焦、键盘弹起）。别把它改回 input。
   -->
-  <view class="flex items-center gap-sm h-76 px-[24rpx] rounded-full bg-surface"
+  <view class="flex items-center gap-2 h-76 px-[24rpx] rounded-full bg-page-1"
         hover-class="opacity-70" aria-role="button" aria-label="搜索金句" bindtap="onSearch">
-    <ui-icon class="flex-none text-base text-page-on/50" name="local:search" />
+    <ui-icon class="flex-none text-md text-page-on/50" name="local:search" />
     <text class="flex-1 text-sm text-page-on/50">搜索金句</text>
   </view>
 
@@ -22,14 +22,14 @@
   <view class="flex flex-col">
     <view class="flex flex-wrap gap-[24rpx]">
       <view wx:for="{{cats}}" wx:key="tag" wx:for-item="c"
-            class="box-border flex flex-col items-center justify-center gap-xs py-[24rpx] rounded-md bg-surface {{category === c.tag ? 'shadow-[inset_0_0_0_2rpx_var(--colors-accent)]' : ''}}" style="flex:1 1 28%"
+            class="box-border flex flex-col items-center justify-center gap-1 py-[24rpx] rounded-md bg-page-1 {{category === c.tag ? 'shadow-[inset_0_0_0_2rpx_var(--colors-accent)]' : ''}}" style="flex:1 1 28%"
             data-tag="{{c.tag}}" bindtap="onPick">
         <text class="text-[length:56rpx] leading-[1.15]">{{c.emoji}}</text>
         <text class="text-sm {{category === c.tag ? 'text-accent font-semibold' : 'text-page-on'}}">{{c.tag}}</text>
       </view>
     </view>
     <view class="mt-[40rpx]">
-      <text class="text-sm text-page-on/50 pb-xs">其它</text>
+      <text class="text-sm text-page-on/50 pb-1">其它</text>
       <menus menus="{{otherMenus}}" bind:tap-item="onMenu" />
     </view>
   </view>

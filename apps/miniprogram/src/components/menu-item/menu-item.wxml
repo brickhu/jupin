@@ -1,9 +1,9 @@
 <view class="flex items-center h-104" bindtap="onTap" hover-class="{{disabled ? 'none' : 'opacity-60'}}">
   <!-- ⭐ disabled 只降低内容透明度；外层的分隔边框不受影响 -->
   <view class="flex items-center w-full {{disabled ? 'opacity-40' : ''}}">
-    <ui-icon wx:if="{{icon}}" class="text-base text-page-on shrink-0" name="{{icon}}" />
-    <text class="flex-1 ml-lg text-base text-page-on">{{text}}</text>
-    <text wx:if="{{label}}" class="text-xs text-page-on/50 mr-sm">{{label}}</text>
-    <ui-icon class="text-base text-page-on opacity-50 shrink-0" name="mdi:chevron-right" />
+    <ui-icon wx:if="{{icon}}" class="text-md text-page-on shrink-0" name="{{icon}}" />
+    <text class="flex-1 ml-6 text-md text-page-on">{{text}}</text>
+    <text wx:if="{{label}}" class="text-xs text-page-on/50 mr-2">{{label}}</text>
+    <ui-icon class="text-md text-page-on opacity-50 shrink-0" name="mdi:chevron-right" />
   </view>
 </view>

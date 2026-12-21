@@ -2,29 +2,29 @@
   ⭐ 用户面板：自带 half-screen-dialog 外壳，对外只暴露 show / close。
 -->
 <half-screen-dialog show="{{show}}" mode="fit-content" grabber="{{true}}" bind:close="onClose">
-<view class="px-md">
+<view class="px-4">
   <!-- ⭐ 头部：头像 + 昵称 + 编辑；右侧是通知铃铛（用户 2026-12-02 定，按设计稿） -->
-  <view class="flex items-center pb-md">
-    <image class="w-[96rpx] h-[96rpx] rounded-full bg-surface shrink-0" src="{{avatarSrc}}" mode="aspectFill" bindtap="onEditProfile" />
+  <view class="flex items-center pb-4">
+    <image class="w-[96rpx] h-[96rpx] rounded-full bg-page-1 shrink-0" src="{{avatarSrc}}" mode="aspectFill" bindtap="onEditProfile" />
     <view class="flex-1 ml-[24rpx] flex items-center gap-[12rpx] min-w-0" bindtap="onEditProfile">
       <text class="text-[34rpx] font-600 text-page-on overflow-hidden whitespace-nowrap text-ellipsis">{{nickname}}</text>
       <ui-icon class="text-[32rpx] text-page-on opacity-55 shrink-0" name="mdi:pencil-outline" />
     </view>
-    <view class="flex items-center gap-xs shrink-0 p-xs" catchtap="onNotice">
+    <view class="flex items-center gap-1 shrink-0 p-1" catchtap="onNotice">
       <text class="text-[28rpx] text-page-on opacity-75">{{noticeCount}}</text>
       <ui-icon class="text-[36rpx] text-page-on" name="mdi:bell-outline" />
     </view>
   </view>
 
   <!-- ⭐ 三张卡：能量 / 饼干 / 连战（统一样式，点它们去各自详情页） -->
-  <view class="flex gap-sm mb-[24rpx]">
+  <view class="flex gap-2 mb-[24rpx]">
     <stats-block
       label="能量"
       value="{{energyText}}"
       value-class="{{energyZero ? 'opacity-50' : ''}}"
       bindtap="onOpenEnergy">
-      <ui-icon wx:if="{{energyInfinite}}" class="text-[40rpx] leading-none text-energy shrink-0 mr-xs" name="mdi:infinity" />
-      <image wx:else style="width:40rpx;height:40rpx" class="shrink-0 mr-xs" src="{{energyRing}}" mode="aspectFit" />
+      <ui-icon wx:if="{{energyInfinite}}" class="text-[40rpx] leading-none text-energy shrink-0 mr-1" name="mdi:infinity" />
+      <image wx:else style="width:40rpx;height:40rpx" class="shrink-0 mr-1" src="{{energyRing}}" mode="aspectFit" />
     </stats-block>
     <stats-block label="饼干" value="{{cookiesText}}" value-class="{{cookiesZero ? 'opacity-50' : ''}}" bindtap="onOpenCookies">
       <image style="width:32rpx;height:32rpx" class="shrink-0" src="/assets/cookie.svg" mode="aspectFit" />
@@ -37,6 +37,6 @@
   <!-- ⭐ 菜单：入口 + 右侧灰字（与首页「其它」共用 menus / menu-item） -->
   <menus menus="{{menu}}" bind:tap-item="onTapItem" />
 
-    <text class="block text-center text-[20rpx] text-page-on opacity-30 mt-sm">构建 {{buildStamp}}</text>
+    <text class="block text-center text-[20rpx] text-page-on opacity-30 mt-2">构建 {{buildStamp}}</text>
   </view>
 </half-screen-dialog>

@@ -10,8 +10,8 @@ const WXML = read(DIR + 'vocab-review.wxml')
 const TS = read(DIR + 'vocab-review.ts')
 
 describe('复习页设计稿的 4 个状态', () => {
-  it('练习页页面内边距 = px-lg', () => {
-    expect(WXML).toContain('class="px-lg pb-[60rpx] min-h-[100vh] box-border flex flex-col"')
+  it('练习页页面内边距 = px-6', () => {
+    expect(WXML).toContain('class="px-6 pb-[60rpx] min-h-[100vh] box-border flex flex-col"')
   })
 
   it('选择态 / 对错反馈', () => {
