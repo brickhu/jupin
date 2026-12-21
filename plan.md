@@ -27,11 +27,6 @@
 
 ## 在做
 
-- [ ] **B367** **padding / margin / gap 的 spacing 刻度改用 UnoCSS token 类**
-  · 全应用 WXML / TS 里的 spacing 工具类按 rawTheme.spacing 0–20 归一：如 `p-[40rpx]` → `p-5`、`mt-[24rpx]` → `mt-3`、`gap-[24rpx]` → `gap-3`；`px` 任意值按 ×2 换 rpx。不在刻度上的残值（60 / 14 / 260rpx 等）保持原样，等设计补刻度。
-  · styles-token-guard 增加 WXML 守门：padding / margin / gap 的方括号值若正好等于 spacing token 就报错。
-  **做完的标志**：可命中的任意值 spacing 类清零；相关测试、typecheck 与 build 通过。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3207,6 +3202,11 @@
   · Numbers/Opacity 的 9 个变量（10–90 → 0.1–0.9）进 `rawTheme.opacity` 和 preflight `--opacity-*`；自定义 rule 让 `opacity-10..90` 输出 `var(--opacity-*)`，0 / 100 继续走 Uno 默认。
   · 检查全应用 opacity 用法：方括号任意值（`opacity-[0.72]` 等）和非整十档（35 / 55 / 75 / 85）归到最近设计 token；动态 `style="opacity:{{…}}"` 与动画中间帧保留，不走静态刻度。
   **做完的标志**：`opacity-50` 的产物是 `opacity:var(--opacity-50)`，`--opacity-10..90` 由 preflight 输出；WXML 里非标准 opacity 类清零；相关测试与 build 通过。
+
+- [x] **B367** **padding / margin / gap 的 spacing 刻度改用 UnoCSS token 类**
+  · 全应用 WXML / TS 里的 spacing 工具类按 rawTheme.spacing 0–20 归一：如 `p-[40rpx]` → `p-5`、`mt-[24rpx]` → `mt-3`、`gap-[24rpx]` → `gap-3`；`px` 任意值按 ×2 换 rpx。不在刻度上的残值（60 / 14 / 260rpx 等）保持原样，等设计补刻度。
+  · styles-token-guard 增加 WXML 守门：padding / margin / gap 的方括号值若正好等于 spacing token 就报错。
+  **做完的标志**：可命中的任意值 spacing 类清零；相关测试、typecheck 与 build 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
