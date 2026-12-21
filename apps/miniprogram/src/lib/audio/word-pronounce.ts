@@ -11,7 +11,7 @@
 
 import { lookupWord } from '../api/dict'
 import { playAudioUrl } from '../playback'
-import { dictAudioSrc, markDictWordKnown } from './dict-audio'
+import { dictAudioSrcOfEntry, markDictWordKnown } from './dict-audio'
 import { speak } from './tts'
 
 export interface WordPronounceOptions {
@@ -37,7 +37,7 @@ export async function playWordPronunciation(
   const { entry } = await lookupWord(clean)
   if (!isLive()) return false
 
-  const src = await dictAudioSrc(clean, 1, entry?.audio?.us)
+  const src = await dictAudioSrcOfEntry(clean, 1, entry)
   if (!isLive()) return false
   try {
     if (src) {

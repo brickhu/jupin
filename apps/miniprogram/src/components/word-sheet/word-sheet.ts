@@ -4,7 +4,7 @@ import { fetchArticleContent } from '../../lib/content'
 import { lookupWord } from '../../lib/api/dict'
 import { addVocabWord, fetchVocabStatus, removeVocabWord } from '../../lib/api/client'
 import { AUTH_RETRY_HINT, ensureAuthed, isAuthed } from '../../lib/auth'
-import { dictAudioSrc, markDictWordKnown } from '../../lib/audio/dict-audio'
+import { dictAudioSrcOfEntry, markDictWordKnown } from '../../lib/audio/dict-audio'
 import { speak } from '../../lib/audio/tts'
 import { playAudioUrl, stopAudio } from '../../lib/playback'
 import {
@@ -253,10 +253,11 @@ Component({
       }
 
       const accent = this.data.accent
-      const src = await dictAudioSrc(
+      const src = await dictAudioSrcOfEntry(
         word,
         accent === 'uk' ? 2 : 1,
-        this.data.dict.audio?.[accent],
+        /** 还没 load 完就点喇叭：不知道有无静态发音 ⇒ 仍走原兜底（entry 视作未知） */
+        this.data.dict.loaded ? { audio: this.data.dict.audio } : null,
       )
       if (p.speakSeq !== seq) return
       try {

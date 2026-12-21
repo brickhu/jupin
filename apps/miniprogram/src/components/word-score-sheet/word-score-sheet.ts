@@ -1,8 +1,6 @@
-import type { DictAudioRefs } from '@jushuo/shared'
-
 import { fetchParticipationAudio, fetchSubmissionAudio } from '../../lib/api/client'
 import { lookupWord } from '../../lib/api/dict'
-import { dictAudioSrc, markDictWordKnown } from '../../lib/audio/dict-audio'
+import { dictAudioSrcOfEntry, markDictWordKnown } from '../../lib/audio/dict-audio'
 import { speak } from '../../lib/audio/tts'
 import { playAudioUrl, stopAudio } from '../../lib/playback'
 import { wordScoreViewOf, type WordScoreDetail } from '../../lib/word-score-detail'
@@ -126,8 +124,8 @@ Component({
       if (!word) return
       stopAudio()
       try {
-        const ref: DictAudioRefs['us'] | null = (await lookupWord(word)).entry?.audio?.us ?? null
-        const src = await dictAudioSrc(word, 1, ref)
+        const { entry } = await lookupWord(word)
+        const src = await dictAudioSrcOfEntry(word, 1, entry)
         if (src) {
           await playAudioUrl(src, '标准发音', () => {})
           markDictWordKnown(word)

@@ -9,7 +9,7 @@ import { fetchVocabReview, settleVocabReview, submitVocabReview } from '../../..
 import { cookieFlowStep, DEFAULT_CONFIRM_TEXT } from '../../../lib/flashies-steps'
 import { waitForFlashies, type FlashiesFlowHandle } from '../../../lib/flashies-flow'
 import type { FlashiesViewInput } from '../../../subpackages/flashies/components/flashies-three/view'
-import { dictAudioSrc, markDictWordKnown } from '../../../lib/audio/dict-audio'
+import { dictAudioSrcOfEntry, markDictWordKnown } from '../../../lib/audio/dict-audio'
 import { speak } from '../../../lib/audio/tts'
 import { navPadTop } from '../../../lib/nav'
 import { playAudioUrl, stopAudio } from '../../../lib/playback'
@@ -242,7 +242,7 @@ Page({
     if (!word) return
     stopAudio()
     /** ⭐ 优先我们自己的静态副本，其次有道直连 */
-    const url = await dictAudioSrc(word, 1, card?.audio?.us)
+    const url = await dictAudioSrcOfEntry(word, 1, card)
     try {
       if (url) {
         await playAudioUrl(url, '词典发音', () => {})

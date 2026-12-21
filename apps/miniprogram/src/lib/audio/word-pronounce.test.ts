@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const m = vi.hoisted(() => ({
   lookupWord: vi.fn(),
-  dictAudioSrc: vi.fn(),
+  dictAudioSrcOfEntry: vi.fn(),
   markDictWordKnown: vi.fn(),
   speak: vi.fn(),
   playAudioUrl: vi.fn(),
@@ -11,7 +11,7 @@ const m = vi.hoisted(() => ({
 vi.mock('../api/dict', () => ({ lookupWord: m.lookupWord }))
 vi.mock('../playback', () => ({ playAudioUrl: m.playAudioUrl }))
 vi.mock('./dict-audio', () => ({
-  dictAudioSrc: m.dictAudioSrc,
+  dictAudioSrcOfEntry: m.dictAudioSrcOfEntry,
   markDictWordKnown: m.markDictWordKnown,
 }))
 vi.mock('./tts', () => ({ speak: m.speak }))
@@ -23,7 +23,7 @@ const REF = { full: 'dict/hello-us.mp3', kind: 'dict' }
 beforeEach(() => {
   vi.clearAllMocks()
   m.lookupWord.mockResolvedValue({ entry: { audio: { us: REF } } })
-  m.dictAudioSrc.mockResolvedValue('static://hello.mp3')
+  m.dictAudioSrcOfEntry.mockResolvedValue('static://hello.mp3')
   m.playAudioUrl.mockResolvedValue(undefined)
   m.speak.mockResolvedValue('tts://hello.mp3')
 })
@@ -34,7 +34,7 @@ describe('playWordPronunciation —— 短按听词的发音链路', () => {
 
     expect(ok).toBe(true)
     expect(m.lookupWord).toHaveBeenCalledWith('Hello.')
-    expect(m.dictAudioSrc).toHaveBeenCalledWith('Hello.', 1, REF)
+    expect(m.dictAudioSrcOfEntry).toHaveBeenCalledWith('Hello.', 1, { audio: { us: REF } })
     expect(m.playAudioUrl).toHaveBeenCalledWith('static://hello.mp3', '词典发音', expect.any(Function))
     expect(m.markDictWordKnown).toHaveBeenCalledWith('Hello.')
     expect(m.speak).not.toHaveBeenCalled()
@@ -74,7 +74,7 @@ describe('playWordPronunciation —— 短按听词的发音链路', () => {
   })
 
   it('拿不到任何地址（空串）⇒ 直接走 TTS，不空播', async () => {
-    m.dictAudioSrc.mockResolvedValue('')
+    m.dictAudioSrcOfEntry.mockResolvedValue('')
 
     await expect(playWordPronunciation('hello')).resolves.toBe(true)
     expect(m.playAudioUrl).toHaveBeenCalledTimes(1)
@@ -91,7 +91,7 @@ describe('playWordPronunciation —— 短按听词的发音链路', () => {
     const ok = await playWordPronunciation('late', { isLive: () => live })
 
     expect(ok).toBe(false)
-    expect(m.dictAudioSrc).not.toHaveBeenCalled()
+    expect(m.dictAudioSrcOfEntry).not.toHaveBeenCalled()
     expect(m.playAudioUrl).not.toHaveBeenCalled()
     expect(m.speak).not.toHaveBeenCalled()
   })

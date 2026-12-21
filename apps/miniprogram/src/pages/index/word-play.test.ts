@@ -48,7 +48,7 @@ describe('首页浏览态短按单词听发音', () => {
     expect(controller).not.toContain('it.endMs')
     const helper = read('../../lib/audio/word-pronounce.ts')
     expect(helper).toContain('lookupWord(clean)')
-    expect(helper).toContain('dictAudioSrc(clean, 1, entry?.audio?.us)')
+    expect(helper).toContain('dictAudioSrcOfEntry(clean, 1, entry)')
   })
 
   it('⭐ 提示条：短按立即显示 loading（标题=单词）→ 出声后只换声波图标（不消失）→ 播完才收', () => {

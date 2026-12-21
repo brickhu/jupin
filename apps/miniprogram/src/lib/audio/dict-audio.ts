@@ -24,7 +24,7 @@
  *    （共用播放器、代次守卫、区间播放都在那边，不要在这里再建一个 InnerAudioContext）。
  */
 
-import type { AudioRef } from '@jushuo/shared'
+import type { AudioRef, DictAudioRefs } from '@jushuo/shared'
 
 import { ensureLocalAudio } from './standard'
 
@@ -79,6 +79,25 @@ export async function dictAudioSrc(
     }
   }
   return dictAudioUrl(word, accent)
+}
+
+/**
+ * ⭐ 按**词典词条**取可播地址（词卡 / 短按 / 复习共用）。
+ *
+ * ⚠️ 查到了词、但 `audio.us` 与 `audio.uk` **都是 null** ⇒ 说明这个词根本没有静态发音
+ *    （例如 `growth-driven` 这类连字符复合词，有道 dictvoice 直接回 500「returned null audio」）。
+ *    这时**不要再拼有道直连 URL** —— 必然 500 + 解码失败刷一屏报错；
+ *    直接返回空串，让调用方走微信 TTS 兜底。
+ * ⚠️ 词条都没查到（`entry` 为 null / undefined）时仍保留有道直连兜底（有些屈折形能直连拿到）。
+ */
+export async function dictAudioSrcOfEntry(
+  word: string,
+  accent: DictAccent = 1,
+  entry?: { audio?: DictAudioRefs | null } | null,
+): Promise<string> {
+  const audio = entry?.audio
+  if (entry && !audio?.us && !audio?.uk) return ''
+  return dictAudioSrc(word, accent, audio?.[accent === 2 ? 'uk' : 'us'])
 }
 
 /** 这个词刚才有没有成功播过（用来决定下次要不要还试词典） */
