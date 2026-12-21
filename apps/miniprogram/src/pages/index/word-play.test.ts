@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 const read = (name: string) => readFileSync(fileURLToPath(new URL(name, import.meta.url)), 'utf-8')
 const PAGE = read('./index.ts')
 const PAGE_WXML = read('./index.wxml')
+const PAGE_JSON = JSON.parse(read('./index.json')) as { usingComponents: Record<string, string> }
 
 const start = PAGE.indexOf('async onWordPlay(')
 const PLAY = PAGE.slice(start, PAGE.indexOf('cancelWordSpeak()', start))
@@ -19,50 +20,72 @@ describe('首页浏览态短按单词听发音', () => {
     expect(PAGE_WXML).toContain('bind:wordplay="onWordPlay"')
     expect(PAGE_WXML).toContain('bind:wordtap="onWordTap"')
     expect(start).toBeGreaterThan(-1)
-    expect(PAGE).toContain('playWordPronunciation(word, { isLive, segment })')
+    expect(PLAY).toContain('playWordPronunciation(word, {')
+    expect(PLAY).toContain('isLive,')
   })
 
   it('只接浏览态，且把这一按的代次作废判据交给异步查词链路', () => {
     expect(PLAY).toContain("if (this.data.playerState !== 'browsing') return")
     expect(PLAY).toContain('const token = ++ws.token')
     expect(PLAY).toContain('const isLive = () => ws.token === token')
-    expect(PLAY).toContain('ok = await playWordPronunciation(word, { isLive, segment })')
     expect(PLAY).toContain('} catch {\n      ok = false\n    }')
-    expect(PLAY).toContain('if (!isLive()) return')
+    expect(PLAY).toContain('if (!isLive() || ws.word !== word) return')
   })
 
   it('⭐ 同词加载中重复短按直接忽略：guard 在收起 loading / 停声 / 开新一代之前', () => {
     const guardAt = PLAY.indexOf('if (ws.word === word) return')
     expect(guardAt).toBeGreaterThan(-1)
-    expect(guardAt).toBeLessThan(PLAY.indexOf('this.hideWordSpeakLoading()'))
+    expect(guardAt).toBeLessThan(PLAY.indexOf('this.hideWordSpeakToast()'))
     expect(guardAt).toBeLessThan(PLAY.indexOf('stopAudio()'))
     expect(guardAt).toBeLessThan(PLAY.indexOf('++ws.token'))
   })
 
-  it('⭐ 首选当前句 TTS 原声切片：按词下标从 playItemInfo 算区间，交给播放链路', () => {
-    expect(PAGE).toContain(
-      "import { wordSegmentOf, type WordSegmentInfo } from '../../lib/audio/word-segment'",
-    )
-    expect(PLAY).toContain('const segment = wordSegmentOf(')
-    expect(PLAY).toContain('this.data.playItemInfo as unknown as WordSegmentInfo')
-    expect(PLAY).toContain('Number(e.detail?.index)')
-    /** TTS 对齐的真实词尾 endMs 要一路带进 PlayItemInfo，切片才不会含到下一个词 */
+  it('⭐ 音源回到词典链路（同词卡播放原声），不再切当前句 TTS 原声', () => {
+    /** 时间戳定位不准 ⇒ B381 起撤掉标准音切片：页面不再算词段、也不再传 segment */
+    expect(PAGE).not.toContain('wordSegmentOf')
+    expect(PLAY).not.toContain('segment')
     const controller = read('./player-controller.ts')
-    expect(controller).toContain(
-      'const ends = Array.isArray(t?.items) ? t.items.map((it) => it.endMs) : []',
-    )
-    expect(controller).toContain('{ starts, ends, frameMs, levels }')
+    expect(controller).not.toContain('it.endMs')
+    const helper = read('../../lib/audio/word-pronounce.ts')
+    expect(helper).toContain('lookupWord(clean)')
+    expect(helper).toContain('dictAudioSrc(clean, 1, entry?.audio?.us)')
   })
 
-  it('⭐ 远端慢加载：120ms 后才弹 loading，标题 = 所点单词；出声 / 失败都收起', () => {
-    expect(PLAY).toContain('ws.loadingTimer = setTimeout(() => {')
-    expect(PLAY).toContain('}, 120)')
-    expect(PLAY).toContain('wx.showLoading({ title: word, mask: false })')
-    expect(PLAY).toContain('if (ws.token !== token || ws.word !== word) return')
-    /** 结果回来先 hide，再解锁这个词（之后还能再点一遍听） */
-    expect(PLAY).toContain('this.hideWordSpeakLoading()')
-    expect(PLAY).toContain("ws.word = ''")
-    expect(PLAY).toContain('wx.hideLoading()')
+  it('⭐ 提示条：短按立即显示 loading（标题=单词）→ 出声后只换声波图标（不消失）→ 播完才收', () => {
+    expect(PLAY).toContain("this.setData({ wordSpeakToast: { visible: true, word, playing: false } })")
+    expect(PLAY).toContain("this.setData({ 'wordSpeakToast.playing': true })")
+    expect(PLAY).toContain('onEnded: () => this.finishWordSpeak(token)')
+    expect(PLAY).toContain('this.finishWordSpeak(token)')
+    expect(PLAY).toContain('WORD_SPEAK_MAX_MS')
+    /** 系统 loading 的图标换不了 ⇒ 改用页面自绘提示条 */
+    expect(PAGE).not.toContain('wx.showLoading')
+    expect(PAGE).not.toContain('wx.hideLoading')
+  })
+
+  it('提示条 WXML：loading 与声波图标二选一，标题 = word；ui-icon 已注册', () => {
+    expect(PAGE_WXML).toContain('wx:if="{{wordSpeakToast.visible}}"')
+    expect(PAGE_WXML).toContain('name="local:sound"')
+    expect(PAGE_WXML).toContain('name="mdi:loading"')
+    expect(PAGE_WXML).toContain('spinner-image')
+    expect(PAGE_WXML).toContain('wx:if="{{wordSpeakToast.playing}}"')
+    expect(PAGE_WXML).toContain('{{wordSpeakToast.word}}')
+    expect(PAGE_JSON.usingComponents['ui-icon']).toBe('/components/ui-icon/ui-icon')
+  })
+
+  it('finishWordSpeak 只认当前 token：播完收提示并释放 word；不当前就什么都不做', () => {
+    const finish = PAGE.slice(
+      PAGE.indexOf('  finishWordSpeak(token: number) {'),
+      PAGE.indexOf('  /** 收起提示条并清掉兜底计时器'),
+    )
+    expect(finish).toContain('if (ws.token !== token) return')
+    expect(finish).toContain("ws.word = ''")
+    expect(finish).toContain('this.hideWordSpeakToast()')
+    const hideToast = PAGE.slice(
+      PAGE.indexOf('  hideWordSpeakToast() {'),
+      PAGE.indexOf('  /** 作废在途的短按发音'),
+    )
+    expect(hideToast).toContain('clearTimeout(ws.endTimer)')
+    expect(hideToast).toContain("wordSpeakToast: { visible: false, word: '', playing: false }")
   })
 
   it('⭐ 先让原声让路：在播 / 缓冲暂停（保留位置），加载中取消加载；不自动续播', () => {
@@ -74,7 +97,9 @@ describe('首页浏览态短按单词听发音', () => {
   })
 
   it('播不出来给一句人话提示（没有别的界面反馈）', () => {
-    expect(PLAY).toContain("if (!ok) wx.showToast({ title: '这个单词没播出来，再试一次', icon: 'none' })")
+    expect(PLAY).toContain('if (!ok) {')
+    expect(PLAY).toContain('this.finishWordSpeak(token)')
+    expect(PLAY).toContain("wx.showToast({ title: '这个单词没播出来，再试一次', icon: 'none' })")
   })
 
   it('取消：代次 +1 并停掉旁路声音；切屏 / 离页 / 离开浏览态 / 弹词卡都会调用', () => {
@@ -84,7 +109,7 @@ describe('首页浏览态短按单词听发音', () => {
     )
     expect(cancel).toContain('ws.token += 1')
     expect(cancel).toContain("ws.word = ''")
-    expect(cancel).toContain('this.hideWordSpeakLoading()')
+    expect(cancel).toContain('this.hideWordSpeakToast()')
     expect(cancel).toContain('stopAudio()')
     const sweep = PAGE.slice(PAGE.indexOf('onSweeped('), PAGE.indexOf('onAudioPlaying('))
     expect(sweep).toContain('this.cancelWordSpeak()')

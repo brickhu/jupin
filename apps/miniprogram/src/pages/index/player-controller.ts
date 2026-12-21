@@ -449,14 +449,12 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
      *    · 只有 levels ⇒ 光跟着声音明暗走，逐词退回等分估算。
      *    ⚠️ 以前这里要求 `items.length > 0`，于是"只有包络"的句子连包络也一起丢了。
      */
-    /** TTS 对齐的逐词起止：starts 给高亮/切片起点，ends 给短按切片的真实词尾 */
     const starts = Array.isArray(t?.items) ? t.items.map((it) => it.startMs) : []
-    const ends = Array.isArray(t?.items) ? t.items.map((it) => it.endMs) : []
     const levels = Array.isArray(t?.levels) ? t.levels : []
     const frameMs = Number(t?.frameMs) || 0
     const timing =
       t && (starts.length > 0 || (levels.length > 0 && frameMs > 0))
-        ? { starts, ends, frameMs, levels }
+        ? { starts, frameMs, levels }
         : null
     const info = buildPlayItemInfo({
       articleId: id,

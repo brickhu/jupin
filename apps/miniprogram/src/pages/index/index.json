@@ -3,6 +3,7 @@
     "nav-bar": "/components/nav-bar/nav-bar",
     "player": "../../components/player/player",
     "boot-overlay": "/components/boot-overlay/boot-overlay",
+    "ui-icon": "/components/ui-icon/ui-icon",
     "ui-button": "/components/ui-button/ui-button",
     "word-score-sheet": "/components/word-score-sheet/word-score-sheet",
     "shared-invite": "/components/shared-invite/shared-invite",

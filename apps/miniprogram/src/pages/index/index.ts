@@ -31,7 +31,6 @@ import {
 } from '../../lib/api/client'
 import { playerState as playbackState, stopAudio } from '../../lib/playback'
 import { playWordPronunciation } from '../../lib/audio/word-pronounce'
-import { wordSegmentOf, type WordSegmentInfo } from '../../lib/audio/word-segment'
 import { fetchArticleContent } from '../../lib/content'
 import * as me from '../../lib/store'
 import { ROUTES, go, openSearchPage } from '../../lib/route'
@@ -73,6 +72,9 @@ function flashiesViewsOf(steps: FlowStep[]): FlashiesViewInput[] {
   }))
 }
 
+/** 单词发音提示条的兜底收尾时长：onEnded 没回调时也不能让提示条一直挂着 */
+const WORD_SPEAK_MAX_MS = 5000
+
 /** 页面自己的"不参与渲染"的状态（页面实例字段，与 data 分开） */
 function newScratch() {
   return {
@@ -112,15 +114,14 @@ function newScratch() {
     sharedInviteLikeBusy: false,
     /**
      * 浏览态短按单词的发音状态（只给短按用，不进渲染）。
-     * · `word`：正在查词 / 取音的词（空串 = 没有在途请求）；同一词非空时重复短按直接忽略。
+     * · `word`：正在加载 / 播放的词（空串 = 空闲）；同一词非空时重复短按直接忽略。
      * · `token`：每次新短按 +1；切屏 / 离页 / 弹词卡也 +1，晚到的异步结果据此作废。
-     * · `loadingTimer` / `loadingShown`：延迟 120ms 才弹 loading（本地缓存命中不闪）。
+     * · `endTimer`：播放的兜底收尾（正常由 onEnded 收起提示条）。
      */
     wordSpeak: {
       word: '',
       token: 0,
-      loadingTimer: null as ReturnType<typeof setTimeout> | null,
-      loadingShown: false,
+      endTimer: null as ReturnType<typeof setTimeout> | null,
     },
   }
 }
@@ -194,6 +195,8 @@ Page({
     canGoRecommended: false,
     /** 点词释义：只保留开关和定位，数据在 word-sheet 组件内 */
     wordSheet: { visible: false, articleId: '', text: '', wi: -1 },
+    /** 浏览态短按单词的发音提示条：loading → 声波，播完 / 失败 / 取消才收 */
+    wordSpeakToast: { visible: false, word: '', playing: false },
     /** confirm 态点词：词级评分明细（新组件 word-score-sheet） */
     wordScore: {
       visible: false,
@@ -486,11 +489,11 @@ Page({
    *
    * · 原声让路：播放中 / 缓冲中暂停（保留位置），加载中取消这一轮加载；
    *   单词播完不自动续播原声 —— 继续只能点句子空白处。
-   * · 首选音源 = 当前句 TTS 标准音里这个词那一段（本地切片，不查词、不等网络）；
-   *   没有可用时间戳 / 切片播不出来才回退词典发音（静态词典音频 → 有道直连 → 微信 TTS）。
-   * · 同词加载中：重复短按直接吞掉（不重复查词 / 停声 / 重置 loading）；换词才开新的一轮，
+   * · 音源与词卡的「播放原声」一致：静态词典音频 → 有道直连 → 微信 TTS。
+   * · 同词加载 / 播放中：重复短按直接吞掉（不重复查词、不重播）；换词才开新的一轮，
    *   旧请求在 `isLive` 处作废（同一词 350ms 内的第二下仍是双击收藏，不重播）。
-   * · 回退到远端词典链路时：120ms 后弹 loading（标题 = 这个单词），出声 / 失败 / 取消时收起。
+   * · 提示条：短按即显示（标题 = 这个词）→ 加载中是 loading 图标 → 出声后只把图标换成
+   *   声波（不消失）→ 播完（onEnded）才收；失败 / 取消 / 离开也收起。
    */
   async onWordPlay(e: WechatMiniprogram.CustomEvent<{ word?: string; index?: number }>) {
     if (this.data.playerState !== 'browsing') return
@@ -498,18 +501,16 @@ Page({
     if (!word) return
 
     const ws = this.data.scratch.wordSpeak
-    /** ⭐ 同一个词还在查词 / 取音：这次短按是手抖，直接忽略（不做任何一次新请求） */
+    /** ⭐ 同一个词还在加载 / 播放：重复短按是手抖，直接忽略（不重发请求、不重播） */
     if (ws.word === word) return
-    /** 换词 / 上一轮已经结束：收掉上一轮的 loading 提示，开新的一代 */
-    this.hideWordSpeakLoading()
+    /** 换词 / 上一轮已经结束：收掉上一轮提示，开新的一代 */
+    this.hideWordSpeakToast()
     const token = ++ws.token
     ws.word = word
     const isLive = () => ws.token === token
-    /** 当前句 TTS 标准音里这个词的区间（有空才切片；缺时间戳 / 词数对不上 = null） */
-    const segment = wordSegmentOf(
-      this.data.playItemInfo as unknown as WordSegmentInfo,
-      Number(e.detail?.index),
-    )
+
+    /** 提示条一按就出现：先 loading 图标（标题 = 单词），出声后换声波图标，播完才收 */
+    this.setData({ wordSpeakToast: { visible: true, word, playing: false } })
 
     const player = this.selectComponent('#player') as unknown as PlayerHandle | null
     const ps = playbackState()
@@ -518,40 +519,51 @@ Page({
     /** 停掉上一词 / 其他旁路试听（单例播放器；不传代次之外的任何回调） */
     stopAudio()
 
-    /**
-     * 120ms 后再弹 loading：本地已缓存时直接出声，不让快路径闪一下转圈；
-     * 远端查词慢时用户马上能看到「正在加载」，不会以为没点上而连点。
-     */
-    ws.loadingTimer = setTimeout(() => {
-      ws.loadingTimer = null
-      if (ws.token !== token || ws.word !== word) return
-      ws.loadingShown = true
-      wx.showLoading({ title: word, mask: false })
-    }, 120)
-
     let ok = false
     try {
-      ok = await playWordPronunciation(word, { isLive, segment })
+      ok = await playWordPronunciation(word, {
+        isLive,
+        /** 自然播完（onEnded）才收起提示条；token 对不上（换了词 / 已取消）则不动 */
+        onEnded: () => this.finishWordSpeak(token),
+      })
     } catch {
       ok = false
     }
-    if (!isLive()) return
-    /** 出声 / 失败都收掉加载提示；这个锁同时解开 —— 播放中再点同一个词 = 再听一遍 */
-    this.hideWordSpeakLoading()
-    ws.word = ''
-    if (!ok) wx.showToast({ title: '这个单词没播出来，再试一次', icon: 'none' })
+    if (!isLive() || ws.word !== word) return
+
+    if (!ok) {
+      this.finishWordSpeak(token)
+      wx.showToast({ title: '这个单词没播出来，再试一次', icon: 'none' })
+      return
+    }
+
+    /** 出声：只把 loading 图标换成声波，提示条不消失（等 onEnded 再收） */
+    this.setData({ 'wordSpeakToast.playing': true })
+    /** 兜底：onEnded 没回调（异常 / 被抢占）也不能让提示条一直挂着 */
+    if (ws.endTimer !== null) clearTimeout(ws.endTimer)
+    ws.endTimer = setTimeout(() => {
+      ws.endTimer = null
+      this.finishWordSpeak(token)
+    }, WORD_SPEAK_MAX_MS)
   },
 
-  /** 收起短按发音的加载提示（只关自己开过的那一次 loading，不碰原声） */
-  hideWordSpeakLoading() {
+  /** 这一轮发音正常播完 / 兜底超时：收提示条并解锁这个词（token 对不上就不动） */
+  finishWordSpeak(token: number) {
     const ws = this.data.scratch.wordSpeak
-    if (ws.loadingTimer !== null) {
-      clearTimeout(ws.loadingTimer)
-      ws.loadingTimer = null
+    if (ws.token !== token) return
+    ws.word = ''
+    this.hideWordSpeakToast()
+  },
+
+  /** 收起提示条并清掉兜底计时器（不碰 token / 原声状态） */
+  hideWordSpeakToast() {
+    const ws = this.data.scratch.wordSpeak
+    if (ws.endTimer !== null) {
+      clearTimeout(ws.endTimer)
+      ws.endTimer = null
     }
-    if (ws.loadingShown) {
-      ws.loadingShown = false
-      wx.hideLoading()
+    if (this.data.wordSpeakToast.visible) {
+      this.setData({ wordSpeakToast: { visible: false, word: '', playing: false } })
     }
   },
 
@@ -560,7 +572,7 @@ Page({
     const ws = this.data.scratch.wordSpeak
     ws.token += 1
     ws.word = ''
-    this.hideWordSpeakLoading()
+    this.hideWordSpeakToast()
     stopAudio()
   },
 

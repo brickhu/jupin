@@ -45,6 +45,15 @@
   <word-sheet show="{{wordSheet.visible}}" article-id="{{wordSheet.articleId}}" word="{{wordSheet.text}}"
               index="{{wordSheet.wi}}" bind:close="onWordSheetClose" />
 
+  <!-- -- 给改代码的人 -- ⭐ 浏览态短按单词的发音提示条：标题 = 所点单词；loading 图标 → 出声后声波图标（不消失）→ 播完才收 -- -->
+  <view wx:if="{{wordSpeakToast.visible}}"
+        class="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[120] pointer-events-none flex items-center gap-2 rounded-[24rpx] px-5 py-3 bg-[rgba(19,19,17,0.86)] text-primary-on"
+        aria-role="status" aria-label="{{wordSpeakToast.playing ? '正在播放单词发音' : '正在加载单词发音'}}">
+    <ui-icon wx:if="{{wordSpeakToast.playing}}" name="local:sound" class="text-[40rpx] leading-none animate-pulse" />
+    <ui-icon wx:else name="mdi:loading" class="spinner-image text-[40rpx] leading-none" />
+    <text class="text-base font-medium max-w-[480rpx] truncate">{{wordSpeakToast.word}}</text>
+  </view>
+
   <!--
     ⭐ 分享金句（prd §7.11b）：句屏动作排那颗分享按钮 ⇒ 底部菜单（转发 / 生成金句卡）。
     ⚠️ 菜单挂在页面根节点：quote-share 里的 action-sheet 是 fixed，放进句屏（swiper / 动画容器）里会错位。
