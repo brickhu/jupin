@@ -27,11 +27,6 @@
 
 ## 在做
 
-- [ ] **B356** **全站排行榜：平均成绩榜换成参与次数榜**（用户 2026-12-21：平均成绩榜一人读一次就能榜首，逻辑有问题，先换成参与次数的排行）
-  · 去掉平均最佳成绩排行与 `GET /api/leaderboards/average`（含 shared 类型 / OpenAPI schema / 客户端包装）；换成参与次数排行 `GET /api/leaderboards/participation`，按已出分提交次数（`submissions.status='scored'`，同一句反复读逐次计数、含待确认提交，与个人主页「挑战回合」同口径）降序，只列正常账号且次数 > 0；并列按 userId 升序，返回 `participationCount`、`items` 与 `total`。
-  · 页面第二榜改为「📖 参与最多」，值显示「N次」；保留三榜切换、缓存、错误重试与点行去主页。
-  **做完的标志**：三个公开接口与页面 / shared / OpenAPI 契约对齐；平均成绩榜残留与替用接口清理干净；typecheck / test / build / check:docs 通过。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3160,6 +3155,11 @@
   · 参考 Figma `1569:6459`（`pages/topplayer/index`）：分类面板「其它」的排行榜入口不再弹即将上线，进入独立公开页；顶部切换「🔥 连战最久 / 📖 参与最多 / 🍪 饼干最多」，每行显示名次 / 头像 / 昵称 / 指标值，点一行进入用户主页。
   · 三个公开接口：`GET /api/leaderboards/streak`（当前连战天数）、`GET /api/leaderboards/participation`（已出分提交次数）、`GET /api/leaderboards/cookies`（当前可用饼干余额，实时）；只列正常账号与正数 / 有次数的用户，并列按用户 id 升序，支持 `limit` 并向端侧回 `total`（平均成绩榜已由 B356 替换为参与次数榜）。
   **做完的标志**：分类面板排行榜入口能进入新页；三榜可切换且各自取数、空态 / 错误可重试；OpenAPI 与 shared 类型对齐；typecheck / test / build / check:docs 通过。
+
+- [x] **B356** **全站排行榜：平均成绩榜换成参与次数榜**（用户 2026-12-21：平均成绩榜一人读一次就能榜首，逻辑有问题，先换成参与次数的排行）
+  · 去掉平均最佳成绩排行与 `GET /api/leaderboards/average`（含 shared 类型 / OpenAPI schema / 客户端包装）；换成参与次数排行 `GET /api/leaderboards/participation`，按已出分提交次数（`submissions.status='scored'`，同一句反复读逐次计数、含待确认提交，与个人主页「挑战回合」同口径）降序，只列正常账号且次数 > 0；并列按 userId 升序，返回 `participationCount`、`items` 与 `total`。
+  · 页面第二榜改为「📖 参与最多」，值显示「N次」；保留三榜切换、缓存、错误重试与点行去主页。
+  **做完的标志**：三个公开接口与页面 / shared / OpenAPI 契约对齐；平均成绩榜残留与替用接口清理干净；typecheck / test / build / check:docs 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
