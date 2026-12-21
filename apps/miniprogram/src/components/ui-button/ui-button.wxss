@@ -13,7 +13,7 @@
  *   fill    : bg=--ub-bg  border=--ub-bg      text=--ub-fg
  *   outline : bg=--ub-bg 0%（透明）  border=--ub-bg 100%  text=--ub-bg
  *   ghost   : bg=透明      border=透明          text=--ub-bg
- *   glass   : bg=--ub-bg 5% + 边框 --ub-bg 50% + 模糊  text=--ub-bg
+ *   glass   : bg=--ub-bg 5% + 边框 --ub-bg 20% + 模糊  text=--ub-bg
  * ⚠️ 外部覆盖仍走 --btn-bg / --btn-fg；disabled 按 variant 各自 color-mix。
  * ⚠️ 禁用态不画高光渐变；有底的 fill / glass 用同一个 --ub-disabled-alpha 同时算
  *    背景与边框，透明无底的 outline / ghost 则两者都明确为 transparent。
@@ -99,11 +99,11 @@
 }
 
 /*
- * glass：用 --ub-bg 做 **5% 透明底** + **50% 透明边框** + 背景模糊；文字/图标用 --ub-bg。
+ * glass：用 --ub-bg 做 **5% 透明底** + **20% 透明边框** + 背景模糊；文字/图标用 --ub-bg。
  *
  * ⭐ 底色/边框**从 --ub-bg 实时算**：
  *      bg = color-mix(in srgb, var(--ub-bg) 5%, transparent)
- *      border = color-mix(in srgb, var(--ub-bg) 50%, transparent)
+ *      border = color-mix(in srgb, var(--ub-bg) 20%, transparent)
  *    ⇒ 卡片里的按钮配动态主题色时，玻璃底/边框也跟着走。
  *
  * ⚠️⚠️ **前一条是降级**（不透明基色）：
@@ -117,7 +117,7 @@
   background-color: var(--ub-bg);
   background-color: var(--btn-glass, color-mix(in srgb, var(--ub-bg) 5%, transparent));
   border-color: var(--ub-bg);
-  border-color: color-mix(in srgb, var(--ub-bg) 50%, transparent);
+  border-color: color-mix(in srgb, var(--ub-bg) 20%, transparent);
   color: var(--ub-bg);
   -webkit-backdrop-filter: blur(20rpx);
   backdrop-filter: blur(20rpx);
