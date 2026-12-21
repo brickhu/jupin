@@ -1,7 +1,6 @@
-import { formatScore } from '@jushuo/shared'
 import type {
-  AverageLeaderboardRow,
   CookieLeaderboardRow,
+  ParticipationLeaderboardRow,
   StreakLeaderboardRow,
 } from '@jushuo/shared'
 
@@ -10,11 +9,11 @@ import type {
  *
  * 三张榜共用一种行视图（名次 / 头像 / 昵称 / 指标值），只有指标值的单位不同：
  *   · 🔥 连战最久 → `N天`（当前连续天数）
- *   · 👍 表现最佳 → `X.X分`（已确认参与记录的平均最佳成绩，一位小数）
+ *   · 📖 参与最多 → `N次`（已出分提交次数；同一句反复读逐次计数）
  *   · 🍪 饼干最多 → `N🍪`（当前可用饼干余额）
  */
 
-export type SiteLeaderboardKind = 'streak' | 'average' | 'cookies'
+export type SiteLeaderboardKind = 'streak' | 'participation' | 'cookies'
 
 export interface SiteLeaderboardTab {
   key: SiteLeaderboardKind
@@ -27,7 +26,7 @@ export interface SiteLeaderboardTab {
 /** 顶部三个可切换榜单（顺序与 Figma `1569:6459` 一致） */
 export const SITE_LEADERBOARD_TABS: SiteLeaderboardTab[] = [
   { key: 'streak', emoji: '🔥', label: '连战最久', emptyText: '还没有人留下连战记录' },
-  { key: 'average', emoji: '👍', label: '表现最佳', emptyText: '还没有人留下平均成绩' },
+  { key: 'participation', emoji: '📖', label: '参与最多', emptyText: '还没有人参与朗读' },
   { key: 'cookies', emoji: '🍪', label: '饼干最多', emptyText: '还没有人攒下饼干' },
 ]
 
@@ -63,12 +62,12 @@ export function streakLeaderboardRows(
   }))
 }
 
-export function averageLeaderboardRows(
-  rows: Array<AverageLeaderboardRow & { avatarSrc: string }>,
+export function participationLeaderboardRows(
+  rows: Array<ParticipationLeaderboardRow & { avatarSrc: string }>,
 ): SiteLeaderboardRowView[] {
   return rows.map((row) => ({
     ...baseRowOf(row),
-    valueText: `${formatScore(Number(row.averageScore))}分`,
+    valueText: `${Number(row.participationCount) || 0}次`,
   }))
 }
 

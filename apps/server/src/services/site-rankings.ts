@@ -1,29 +1,29 @@
-import { and, asc, count, countDistinct, desc, eq, gt, sql } from 'drizzle-orm'
+import { and, asc, count, countDistinct, desc, eq, gt } from 'drizzle-orm'
 import type {
-  AverageLeaderboardResponse,
   CookieLeaderboardResponse,
+  ParticipationLeaderboardResponse,
   StreakLeaderboardResponse,
 } from '@jushuo/shared'
 
 import { db } from '../db'
-import { participations, users } from '../db/schema'
-import { confirmedParticipation } from './participation-filter'
+import { submissions, users } from '../db/schema'
 
 /**
  * ⭐ **全站排行榜**（三张公开榜，不依赖当前查看者）。
  *
  * 口径：
  *   · 连战榜 `topStreakLeaderboard` —— `users.streak_days` 当前天数降序，只列 > 0；
- *   · 平均成绩榜 `topAverageLeaderboard` —— 已确认参与记录（`participations` 一人一句一行）
- *     的 `best_score` 求平均，只列有已确认成绩的用户；同一句反复提交只取最高分，不重复计；
+ *   · 参与次数榜 `topParticipationLeaderboard` —— 按 `submissions` 中**已出分**
+ *     （`status='scored'`）的提交次数降序；同一句反复读逐次计数、含待确认提交
+ *     （与个人主页「挑战回合」同一口径），只列次数 > 0 的正常账号；
  *   · 饼干榜 `topCookieLeaderboard` —— `users.cookies` 当前可用余额降序，只列 > 0
  *     （花掉饼干立刻变化，因此是「实时」数量而不是历史累计获得）。
  *
  * ⚠️ 三张榜都只列 `users.status = 'normal'`（封禁 / 删除账号不出现），
  *    并列时统一按 `users.id` 升序兜底：先来的在前，且两次请求顺序稳定。
  * ⚠️ 重复行 / 人数统计都读同一份条件；`total` 是全量满足条件的人数，不是本页条数。
- * ⚠️ 平均成绩榜必须带 `confirmedParticipation`：待确认的参与行 `best_score` 仍是 0，
- *    把它算进平均值会把还没确认的人排进榜、并拉低他的平均分。
+ * ⚠️ 参与次数榜直接数 `submissions` 的已出分行，不读 `participations.attempts` 的
+ *    冗余副本 —— 出分那一刻就计入，与「提交出分即参与次数 +1」同一事实源。
  */
 
 export const DEFAULT_SITE_LEADERBOARD_LIMIT = 50
@@ -70,30 +70,29 @@ export async function topStreakLeaderboard(
   }
 }
 
-export async function topAverageLeaderboard(
+export async function topParticipationLeaderboard(
   limit: number = DEFAULT_SITE_LEADERBOARD_LIMIT,
-): Promise<AverageLeaderboardResponse> {
-  const where = and(eq(users.status, 'normal'), confirmedParticipation)
-  const avgScore = sql<string>`AVG(${participations.bestScore})`
+): Promise<ParticipationLeaderboardResponse> {
+  const where = and(eq(users.status, 'normal'), eq(submissions.status, 'scored'))
+  const rounds = count(submissions.id)
   const [rows, totals] = await Promise.all([
     db
       .select({
         userId: users.id,
         nickname: users.nickname,
         avatarUrl: users.avatarUrl,
-        averageScore: avgScore,
-        sentenceCount: count(participations.articleId),
+        participationCount: rounds,
       })
-      .from(participations)
-      .innerJoin(users, eq(users.id, participations.userId))
+      .from(submissions)
+      .innerJoin(users, eq(users.id, submissions.userId))
       .where(where)
       .groupBy(users.id, users.nickname, users.avatarUrl)
-      .orderBy(desc(avgScore), asc(users.id))
+      .orderBy(desc(rounds), asc(users.id))
       .limit(normalizeLimit(limit)),
     db
-      .select({ n: countDistinct(participations.userId) })
-      .from(participations)
-      .innerJoin(users, eq(users.id, participations.userId))
+      .select({ n: countDistinct(submissions.userId) })
+      .from(submissions)
+      .innerJoin(users, eq(users.id, submissions.userId))
       .where(where),
   ])
   return {
@@ -102,9 +101,7 @@ export async function topAverageLeaderboard(
       userId: row.userId,
       nickname: displayNickname(row.nickname),
       avatarUrl: row.avatarUrl ?? null,
-      // MySQL DECIMAL 读回来是字符串；统一成 number，保留两位小数
-      averageScore: Math.round(Number(row.averageScore ?? 0) * 100) / 100,
-      sentenceCount: Number(row.sentenceCount ?? 0),
+      participationCount: Number(row.participationCount ?? 0),
     })),
     total: Number(totals[0]?.n ?? 0),
   }

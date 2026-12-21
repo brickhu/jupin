@@ -1,9 +1,9 @@
 import { z } from '@hono/zod-openapi'
 import type {
-  AverageLeaderboardResponse,
-  AverageLeaderboardRow,
   CookieLeaderboardResponse,
   CookieLeaderboardRow,
+  ParticipationLeaderboardResponse,
+  ParticipationLeaderboardRow,
   SiteLeaderboardUser,
   StreakLeaderboardResponse,
   StreakLeaderboardRow,
@@ -30,10 +30,9 @@ export const StreakLeaderboardRowSchema = SiteLeaderboardUserSchema.extend({
   streakDays: z.number().int().nonnegative(),
 }).openapi('StreakLeaderboardRow')
 
-export const AverageLeaderboardRowSchema = SiteLeaderboardUserSchema.extend({
-  averageScore: z.number().min(0).max(100),
-  sentenceCount: z.number().int().nonnegative(),
-}).openapi('AverageLeaderboardRow')
+export const ParticipationLeaderboardRowSchema = SiteLeaderboardUserSchema.extend({
+  participationCount: z.number().int().nonnegative(),
+}).openapi('ParticipationLeaderboardRow')
 
 export const CookieLeaderboardRowSchema = SiteLeaderboardUserSchema.extend({
   cookies: z.number().int().nonnegative(),
@@ -48,13 +47,13 @@ export const StreakLeaderboardResponseSchema = okEnvelope(
     .openapi('StreakLeaderboardResponse'),
 )
 
-export const AverageLeaderboardResponseSchema = okEnvelope(
+export const ParticipationLeaderboardResponseSchema = okEnvelope(
   z
     .object({
-      items: z.array(AverageLeaderboardRowSchema),
+      items: z.array(ParticipationLeaderboardRowSchema),
       total: z.number().int().nonnegative(),
     })
-    .openapi('AverageLeaderboardResponse'),
+    .openapi('ParticipationLeaderboardResponse'),
 )
 
 export const CookieLeaderboardResponseSchema = okEnvelope(
@@ -70,15 +69,18 @@ type Equal<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
 
 type _SiteLeaderboardUserParity = Equal<z.infer<typeof SiteLeaderboardUserSchema>, SiteLeaderboardUser>
 type _StreakRowParity = Equal<z.infer<typeof StreakLeaderboardRowSchema>, StreakLeaderboardRow>
-type _AverageRowParity = Equal<z.infer<typeof AverageLeaderboardRowSchema>, AverageLeaderboardRow>
+type _ParticipationRowParity = Equal<
+  z.infer<typeof ParticipationLeaderboardRowSchema>,
+  ParticipationLeaderboardRow
+>
 type _CookieRowParity = Equal<z.infer<typeof CookieLeaderboardRowSchema>, CookieLeaderboardRow>
 type _StreakResponseParity = Equal<
   z.infer<typeof StreakLeaderboardResponseSchema>['data'],
   StreakLeaderboardResponse
 >
-type _AverageResponseParity = Equal<
-  z.infer<typeof AverageLeaderboardResponseSchema>['data'],
-  AverageLeaderboardResponse
+type _ParticipationResponseParity = Equal<
+  z.infer<typeof ParticipationLeaderboardResponseSchema>['data'],
+  ParticipationLeaderboardResponse
 >
 type _CookieResponseParity = Equal<
   z.infer<typeof CookieLeaderboardResponseSchema>['data'],
@@ -88,10 +90,10 @@ type _CookieResponseParity = Equal<
 const _parityChecks: [
   _SiteLeaderboardUserParity,
   _StreakRowParity,
-  _AverageRowParity,
+  _ParticipationRowParity,
   _CookieRowParity,
   _StreakResponseParity,
-  _AverageResponseParity,
+  _ParticipationResponseParity,
   _CookieResponseParity,
 ] = [true, true, true, true, true, true, true]
 void _parityChecks

@@ -3,7 +3,8 @@
  *
  * ⚠️ 三张榜都是**公开**数据，不依赖「我是谁」：
  *    · 连战榜：`users.streak_days` 当前天数降序；
- *    · 平均成绩榜：已确认参与记录的平均 `best_score`（一句只取最高分，不按提交次数重复计）；
+ *    · 参与次数榜：`submissions` 里已出分（`status='scored'`）的提交次数降序
+ *      （同一句反复读逐次计数，含待确认；与个人主页「挑战回合」同一口径）；
  *    · 饼干榜：`users.cookies` 当前可用余额降序（花掉后立刻变化）。
  * ⚠️ 只列正常账号；并列时按 userId 升序（先来的在前），名次就是结果里的顺序（1-based）。
  */
@@ -24,12 +25,10 @@ export interface StreakLeaderboardRow extends SiteLeaderboardUser {
   streakDays: number
 }
 
-/** 平均成绩榜一行：已确认参与记录的平均最佳成绩 */
-export interface AverageLeaderboardRow extends SiteLeaderboardUser {
-  /** 0–100，保留两位小数（展示时按一位小数格式化） */
-  averageScore: number
-  /** 参与并已确认的句子数（即平均值的分母，一句一行） */
-  sentenceCount: number
+/** 参与次数榜一行：已出分的挑战提交次数（同一句反复读逐次计数，含待确认） */
+export interface ParticipationLeaderboardRow extends SiteLeaderboardUser {
+  /** 已出分提交总数（与个人主页「挑战回合」同一口径） */
+  participationCount: number
 }
 
 /** 实时饼干榜一行：当前可用饼干余额 */
@@ -43,9 +42,9 @@ export interface StreakLeaderboardResponse {
   total: number
 }
 
-export interface AverageLeaderboardResponse {
-  items: AverageLeaderboardRow[]
-  /** 有已确认成绩（至少参与过一句）的用户数 */
+export interface ParticipationLeaderboardResponse {
+  items: ParticipationLeaderboardRow[]
+  /** 至少有一次已出分提交的用户数 */
   total: number
 }
 

@@ -1,6 +1,6 @@
 import {
-  fetchAverageLeaderboard,
   fetchCookieLeaderboard,
+  fetchParticipationLeaderboard,
   fetchStreakLeaderboard,
 } from '../../lib/api/client'
 import { attachAvatarSrc } from '../../lib/avatar'
@@ -8,8 +8,8 @@ import { navPadTop, notifyNavScroll } from '../../lib/nav'
 import { ROUTES, go } from '../../lib/route'
 import {
   SITE_LEADERBOARD_TABS,
-  averageLeaderboardRows,
   cookieLeaderboardRows,
+  participationLeaderboardRows,
   streakLeaderboardRows,
   type SiteLeaderboardKind,
   type SiteLeaderboardRowView,
@@ -21,7 +21,7 @@ import {
  * 入口：首页分类面板「其它」里的「排行榜」。
  * 顶部三个榜单互相切换，各自取对应公开接口：
  *   · 🔥 连战最久  → `GET /api/leaderboards/streak`
- *   · 👍 表现最佳  → `GET /api/leaderboards/average`
+ *   · 📖 参与最多  → `GET /api/leaderboards/participation`
  *   · 🍪 饼干最多  → `GET /api/leaderboards/cookies`
  *
  * ⚠️ 每一榜的结果在页面会话内缓存：切回已看过的榜立刻显示，不重复打接口；
@@ -40,7 +40,7 @@ interface BoardCache {
 }
 
 function isKind(v: unknown): v is SiteLeaderboardKind {
-  return v === 'streak' || v === 'average' || v === 'cookies'
+  return v === 'streak' || v === 'participation' || v === 'cookies'
 }
 
 function emptyTextOf(kind: SiteLeaderboardKind): string {
@@ -50,10 +50,10 @@ function emptyTextOf(kind: SiteLeaderboardKind): string {
 async function fetchBoard(
   kind: SiteLeaderboardKind,
 ): Promise<{ rows: SiteLeaderboardRowView[]; total: number }> {
-  if (kind === 'average') {
-    const res = await fetchAverageLeaderboard(PAGE_LIMIT)
+  if (kind === 'participation') {
+    const res = await fetchParticipationLeaderboard(PAGE_LIMIT)
     const withAvatars = await attachAvatarSrc(res.items)
-    return { rows: averageLeaderboardRows(withAvatars), total: res.total }
+    return { rows: participationLeaderboardRows(withAvatars), total: res.total }
   }
   if (kind === 'cookies') {
     const res = await fetchCookieLeaderboard(PAGE_LIMIT)

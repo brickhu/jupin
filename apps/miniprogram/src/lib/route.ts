@@ -62,7 +62,7 @@ export const ROUTES = {
   leaderboard: { url: '/pages/leaderboard/leaderboard', route: 'pages/leaderboard/leaderboard' },
   /** ⭐ 最新参与（排行榜底部入口；本句的最新参与者动态，带 articleId） */
   leaderboardNewest: { url: '/pages/leaderboard/newest', route: 'pages/leaderboard/newest' },
-  /** ⭐ 全站排行榜（分类面板「全站排行榜」入口；连战 / 平均成绩 / 饼干三榜可切换） */
+  /** ⭐ 全站排行榜（分类面板「排行榜」入口；连战 / 参与次数 / 饼干三榜可切换） */
   topPlayers: { url: '/pages/topplayer/index', route: 'pages/topplayer/index' },
   /**
    * ⭐ 句子详情（二级页，**只读**）：首页浏览态动作排的「查看句子详情」进来。

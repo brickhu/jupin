@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 
 import {
   SITE_LEADERBOARD_TABS,
-  averageLeaderboardRows,
   cookieLeaderboardRows,
+  participationLeaderboardRows,
   streakLeaderboardRows,
 } from '../../lib/site-leaderboard-view'
 
@@ -24,13 +24,13 @@ const CATEGORY = read('../../components/category-sheet/category-sheet.ts')
 const CLIENT = read('../../lib/api/client.ts')
 
 describe('全站排行榜页（Figma 1569:6459）', () => {
-  it('顶部三榜顺序与文案：🔥 连战最久 / 👍 表现最佳 / 🍪 饼干最多', () => {
+  it('顶部三榜顺序与文案：🔥 连战最久 / 📖 参与最多 / 🍪 饼干最多', () => {
     expect(SITE_LEADERBOARD_TABS.map((t) => `${t.emoji} ${t.label}`)).toEqual([
       '🔥 连战最久',
-      '👍 表现最佳',
+      '📖 参与最多',
       '🍪 饼干最多',
     ])
-    expect(SITE_LEADERBOARD_TABS.map((t) => t.key)).toEqual(['streak', 'average', 'cookies'])
+    expect(SITE_LEADERBOARD_TABS.map((t) => t.key)).toEqual(['streak', 'participation', 'cookies'])
     expect(WXML).toContain('{{item.emoji}}')
     expect(WXML).toContain('{{item.label}}')
     expect(WXML).toContain('bindtap="onTabTap"')
@@ -38,12 +38,14 @@ describe('全站排行榜页（Figma 1569:6459）', () => {
 
   it('三榜各自调对应公开接口，并支持切换缓存与作废在飞请求', () => {
     expect(PAGE).toContain('fetchStreakLeaderboard(')
-    expect(PAGE).toContain('fetchAverageLeaderboard(')
+    expect(PAGE).toContain('fetchParticipationLeaderboard(')
     expect(PAGE).toContain('fetchCookieLeaderboard(')
+    expect(PAGE).not.toContain('fetchAverageLeaderboard')
     expect(PAGE).toContain('boards')
     expect(PAGE).toContain('generation')
     expect(CLIENT).toContain('/api/leaderboards/streak')
-    expect(CLIENT).toContain('/api/leaderboards/average')
+    expect(CLIENT).toContain('/api/leaderboards/participation')
+    expect(CLIENT).not.toContain('/api/leaderboards/average')
     expect(CLIENT).toContain('/api/leaderboards/cookies')
   })
 
@@ -96,19 +98,18 @@ describe('全站排行榜行视图映射', () => {
     expect(rows[1]?.valueText).toBe('0天')
   })
 
-  it('平均成绩榜显示一位小数 + 分；饼干榜显示数量 + 饼干符号', () => {
-    const avg = averageLeaderboardRows([
+  it('参与次数榜显示「N次」（逐次计数）；饼干榜显示数量 + 饼干符号', () => {
+    const participation = participationLeaderboardRows([
       {
         rank: 1,
         userId: 1,
         nickname: 'A',
         avatarUrl: null,
         avatarSrc: 'a.png',
-        averageScore: 92.34,
-        sentenceCount: 3,
+        participationCount: 120,
       },
     ])
-    expect(avg[0]?.valueText).toBe('92.3分')
+    expect(participation[0]?.valueText).toBe('120次')
 
     const cookies = cookieLeaderboardRows([
       { rank: 1, userId: 2, nickname: 'B', avatarUrl: null, avatarSrc: 'b.png', cookies: 1280 },

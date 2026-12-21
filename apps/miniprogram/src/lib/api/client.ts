@@ -45,7 +45,7 @@ import type {
   VocabReviewResult,
   VocabSessionSettleResult,
   StreakLeaderboardResponse,
-  AverageLeaderboardResponse,
+  ParticipationLeaderboardResponse,
   CookieLeaderboardResponse,
 } from '@jushuo/shared'
 
@@ -1408,15 +1408,15 @@ export function fetchArticleStats(ids: string[]): Promise<ArticleStatsResponse> 
 }
 
 /**
- * ⭐ **全站排行榜**（`GET /api/leaderboards/*`，公开）—— 分类面板「全站排行榜」页的三张榜。
+ * ⭐ **全站排行榜**（`GET /api/leaderboards/*`，公开）—— 分类面板「排行榜」页的三张榜。
  * ⚠️ 三个接口路径与响应形状各自独立（不是 `?type=` 分发器），页面切换榜单时各取各的。
  */
 export function fetchStreakLeaderboard(limit = 50): Promise<StreakLeaderboardResponse> {
   return request<StreakLeaderboardResponse>('/api/leaderboards/streak?limit=' + limit)
 }
 
-export function fetchAverageLeaderboard(limit = 50): Promise<AverageLeaderboardResponse> {
-  return request<AverageLeaderboardResponse>('/api/leaderboards/average?limit=' + limit)
+export function fetchParticipationLeaderboard(limit = 50): Promise<ParticipationLeaderboardResponse> {
+  return request<ParticipationLeaderboardResponse>('/api/leaderboards/participation?limit=' + limit)
 }
 
 export function fetchCookieLeaderboard(limit = 50): Promise<CookieLeaderboardResponse> {

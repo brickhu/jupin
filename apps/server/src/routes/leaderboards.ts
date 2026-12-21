@@ -3,24 +3,25 @@ import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
 import type { Variables } from '../middleware/auth'
 import { defaultHook } from '../openapi'
 import {
-  AverageLeaderboardResponseSchema,
   CookieLeaderboardResponseSchema,
+  ParticipationLeaderboardResponseSchema,
   StreakLeaderboardResponseSchema,
 } from '../openapi/site-leaderboard-schemas'
 import { clampLimit } from '../services/article-list'
 import {
   DEFAULT_SITE_LEADERBOARD_LIMIT,
   MAX_SITE_LEADERBOARD_LIMIT,
-  topAverageLeaderboard,
   topCookieLeaderboard,
+  topParticipationLeaderboard,
   topStreakLeaderboard,
 } from '../services/site-rankings'
 
 /**
- * ⭐ **全站排行榜**（`/api/leaderboards/*`，公开）—— 分类面板「全站排行榜」入口用的三张榜。
+ * ⭐ **全站排行榜**（`/api/leaderboards/*`，公开）—— 分类面板「排行榜」入口用的三张榜。
  *
  *   · `GET /api/leaderboards/streak`  —— 联战（连战）排行榜：当前连续天数降序；
- *   · `GET /api/leaderboards/average` —— 平均成绩排行榜：已确认参与记录的平均最佳成绩降序；
+ *   · `GET /api/leaderboards/participation` —— 参与次数排行榜：已出分提交次数降序
+ *     （同一句反复读逐次计数，含待确认；与个人主页「挑战回合」同口径）；
  *   · `GET /api/leaderboards/cookies` —— 实时饼干数量排行榜：当前可用饼干余额降序。
  *
  * ⚠️ 三条都是**公开**接口：不带身份、不带「我的」字段（页面只展示全站公开名次）。
@@ -62,32 +63,32 @@ leaderboardsRoutes.openapi(streakRoute, async (c) => {
   return c.json({ ok: true as const, data: await topStreakLeaderboard(limit) }, 200)
 })
 
-const averageRoute = createRoute({
+const participationRoute = createRoute({
   method: 'get',
-  path: '/average',
+  path: '/participation',
   tags: ['排行榜'],
-  summary: '全站平均成绩排行榜（已确认参与的平均最佳成绩，公开）',
+  summary: '全站参与次数排行榜（已出分提交次数降序，公开）',
   description:
     '公开接口，不带身份。\n\n' +
-    '· 平均值 = 该用户**已确认**参与记录的 `best_score` 平均（`participations` 一人一句一行）\n' +
-    '· 同一句读很多次只取该句最高分，不按提交次数重复计数；待确认的成绩不计入\n' +
-    '· 只列有已确认成绩的正常账号；并列时按 userId 升序\n' +
-    '· `averageScore` 保留两位小数；`sentenceCount` 是平均值分母（参与并确认的句子数）\n' +
-    '· `total` 是有已确认成绩的全量用户数，不是本页条数\n\n' +
-    '⚠️ 对应页面上的「👍 表现最佳」。',
+    '· 按 `submissions` 中 `status=scored` 的提交次数降序；同一句反复读逐次计数\n' +
+    '· 出分即计入（含还没确认的提交），与个人主页「挑战回合」同一口径；失败检测不计\n' +
+    '· 只列次数 > 0 的正常账号；并列时按 userId 升序\n' +
+    '· `participationCount` 是已出分提交总数；`total` 是至少有一次已出分提交的全量用户数\n' +
+    '· `total` 不是本页条数\n\n' +
+    '⚠️ 对应页面上的「📖 参与最多」。',
   request: { query: limitQuery },
   responses: {
     200: {
-      content: { 'application/json': { schema: AverageLeaderboardResponseSchema } },
+      content: { 'application/json': { schema: ParticipationLeaderboardResponseSchema } },
       description: '成功',
     },
   },
 })
 
-leaderboardsRoutes.openapi(averageRoute, async (c) => {
+leaderboardsRoutes.openapi(participationRoute, async (c) => {
   const q = c.req.valid('query')
   const limit = clampLimit(q.limit, DEFAULT_SITE_LEADERBOARD_LIMIT, MAX_SITE_LEADERBOARD_LIMIT)
-  return c.json({ ok: true as const, data: await topAverageLeaderboard(limit) }, 200)
+  return c.json({ ok: true as const, data: await topParticipationLeaderboard(limit) }, 200)
 })
 
 const cookiesRoute = createRoute({
