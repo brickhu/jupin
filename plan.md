@@ -27,6 +27,10 @@
 
 ## 在做
 
+- [ ] **B369** **所有弹窗面板统一用 rawTheme 的新 Float 阴影**
+  · rawTheme.boxShadow 改为 flat / uplift / float / inner / none 后，half-screen-dialog 与 action-sheet 原有的 `shadow-lg` 改为 `shadow-float`；ui-dialog 补上 `shadow-float`。面板底色 page-1 + 边框 page-2 不变。
+  **做完的标志**：half-screen-dialog / action-sheet / ui-dialog 三个面板根节点都用 `shadow-float`；相关测试、typecheck 与 build 通过。
+
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。

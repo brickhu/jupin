@@ -15,7 +15,7 @@
     fit-content=高度 auto / 75vh 上限；fixed=titlebar 窗口外部 height；large=屏幕高度减状态条高（带 height 时是两段式起点）。
     top / bottom 同时留给 large / 上滑全屏，底部安全区统一落在面板。
   -->
-  <view class="absolute left-0 right-0 bottom-0 z-[1] box-border flex flex-col min-h-0 bg-page-1 text-page-on rounded-t-lg border-page-2 border-2 border-solid shadow-lg transition-transform duration-[220ms] ease-out {{entered ? 'translate-y-0' : 'translate-y-full'}}"
+  <view class="absolute left-0 right-0 bottom-0 z-[1] box-border flex flex-col min-h-0 bg-page-1 text-page-on rounded-t-lg border-page-2 border-2 border-solid shadow-float transition-transform duration-[220ms] ease-out {{entered ? 'translate-y-0' : 'translate-y-full'}}"
         style="{{windowStyle}}{{panelStyle}}padding-bottom:constant(safe-area-inset-bottom);padding-bottom:env(safe-area-inset-bottom);"
         catchtap="noop" catchtouchmove="onDragMove" bindtouchstart="onPanelDragStart" bindtouchend="onDragEnd" bindtouchcancel="onDragCancel">
     <!-- 抓手行总高 36px。 -->

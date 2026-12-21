@@ -140,8 +140,8 @@ describe('action-sheet 模板与视觉', () => {
     expect(WXML).toContain('aria-role="dialog"')
   })
 
-  it('面板走主题 token：底、字、顶圆角、1px page-2 高亮边、阴影、顶部两条分隔线和底部安全区', () => {
-    for (const token of ['rounded-t-lg', 'bg-page-1', 'text-page-on', 'border-2', 'border-solid', 'border-page-2', 'shadow-lg']) {
+  it('面板走主题 token：底、字、顶圆角、1px page-2 高亮边、Float 阴影、顶部两条分隔线和底部安全区', () => {
+    for (const token of ['rounded-t-lg', 'bg-page-1', 'text-page-on', 'border-2', 'border-solid', 'border-page-2', 'shadow-float']) {
       expect(WXML).toContain(token)
     }
     expect(WXML).not.toMatch(/rounded-t-lg[^\"]*rounded-b-/)

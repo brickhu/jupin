@@ -155,12 +155,10 @@ const rawTheme = {
     full: '9999rpx',
   },
   boxShadow: {
-    sm: '0 1rpx 2rpx 0 rgba(0, 0, 0, 0.05)',
-    md: '0 4rpx 6rpx -1rpx rgba(0, 0, 0, 0.1), 0 2rpx 4rpx -2rpx rgba(0, 0, 0, 0.1)',
-    lg: '0 10rpx 15rpx -3rpx rgba(0, 0, 0, 0.1), 0 4rpx 6rpx -4rpx rgba(0, 0, 0, 0.1)',
-    xl: '0 20rpx 25rpx -5rpx rgba(0, 0, 0, 0.1), 0 10rpx 10rpx -5rpx rgba(0, 0, 0, 0.04)',
-    '2xl': '0 25rpx 50rpx -12rpx rgba(0, 0, 0, 0.25)',
-    inner: 'inset 0 2rpx 4rpx 0 rgba(0, 0, 0, 0.06)',
+    flat: '0px 1px 3px 0px rgba(0, 0, 0, 0.12)',
+    uplift: '0px 10px 25px -5px rgba(0, 0, 0, 0.18)',
+    float: '0px 10px 32px 8px rgba(0, 0, 0, 0.23)',
+    inner: 'inset 0px 1px 3px 0px rgba(0, 0, 0, 0.12)',
     none: 'none',
   },
 }
