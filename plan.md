@@ -625,6 +625,12 @@
   传 `loading`，就绪后切 `unplay`；失败回 `unplay` 可重试（**不许停在永远转的 spinner**）。
   **做完的标志**：首次进首页 / 弱网时，按钮先转圈再变成喇叭；点转圈中的按钮不会静默无反应。
 
+- [ ] **B382** **点词提示条配色统一：背景 page-on/80，前景 page-1**（用户 2026-12-22：
+  「自定义 toast 背景统一用 page-on + 80% 透明度，前景色统一用 page-1」）
+  · 浏览态短按单词的提示条从 `bg-[rgba(19,19,17,0.86)] text-primary-on` 改为
+    `bg-page-on/80 text-page-1`；文字和图标都吃 `currentColor`。
+  **做完的标志**：提示条背景 = page-on 80%，文字 / 图标 = page-1；相关测试、typecheck、build 通过。
+
 ### C. 上线 / 运维
 
 - [ ] **C1** dev / prod 跑迁移 **0031–0034** —— 内容是「清库 + id 缩到 16 位 + 删冗余列」；跑完靠 `SEED_ON_START` 重灌种子并上传新音频。⚠️ 推 `dev` 会自动触发（AUTO_MIGRATE + SEED_ON_START）

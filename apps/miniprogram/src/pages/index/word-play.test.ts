@@ -70,6 +70,9 @@ describe('首页浏览态短按单词听发音', () => {
     expect(PAGE_WXML).toContain('wx:if="{{wordSpeakToast.playing}}"')
     expect(PAGE_WXML).toContain('{{wordSpeakToast.word}}')
     expect(PAGE_JSON.usingComponents['ui-icon']).toBe('/components/ui-icon/ui-icon')
+    /** 提示条配色：背景 page-on 80%，前景（文字 + 图标）page-1 */
+    expect(PAGE_WXML).toContain('bg-page-on/80 text-page-1')
+    expect(PAGE_WXML).not.toContain('bg-[rgba(19,19,17,0.86)] text-primary-on')
   })
 
   it('finishWordSpeak 只认当前 token：播完收提示并释放 word；不当前就什么都不做', () => {
