@@ -3,6 +3,7 @@ import type { ArticleParticipationRow, ArticleWordItem, ParticipationRecord } fr
 import {
   fetchArticleParticipations,
   fetchMyParticipationLikes,
+  fetchParticipationAudio,
   fetchParticipationDetail,
   setParticipationLike,
 } from '../../lib/api/client'
@@ -11,6 +12,7 @@ import { attachAvatarSrc } from '../../lib/avatar'
 import { fetchArticleContent } from '../../lib/content'
 import { navPadTop, notifyNavScroll } from '../../lib/nav'
 import { loadParticipation } from '../../lib/participation'
+import { playAudioUrl, stopAudio } from '../../lib/playback'
 import { ROUTES, backToHome, go } from '../../lib/route'
 import * as me from '../../lib/store'
 import { wordScoreDetailsOf, type WordScoreDetail } from '../../lib/word-score-detail'
@@ -44,6 +46,8 @@ import {
 const PAGE_SIZE = 20
 /** 「最新参与」入口的头像堆栈取最近 5 位 */
 const RECENT_AVATAR_COUNT = 5
+/** 单词录音提示条的兜底收尾时长（onEnded 没回调也不能让提示条一直挂着） */
+const WORD_SPEAK_MAX_MS = 5000
 
 type RowWithAvatar = ArticleParticipationRow & { avatarSrc: string }
 
@@ -76,6 +80,8 @@ Page({
       participationId: '',
       canListen: true,
     },
+    /** 单击词块：该用户这个词的录音提示条（同首页；带分数 / 分值色） */
+    wordSpeakToast: { visible: false, word: '', playing: false, score: '', scoreClass: '' },
   },
 
   /** 这一屏看的是哪一句（页面参数） */
@@ -93,11 +99,22 @@ Page({
   articleWords: [] as ArticleWordItem[],
   /** 参与 id → 按词下标对齐的完整逐词明细（点词块时才拉；同一张卡只拉一次） */
   wordDetailCache: new Map<string, WordScoreDetail[]>(),
+  /** 单击词块播这个词的录音（只给状态机用，不进渲染） */
+  wordSpeak: { key: '', token: 0, endTimer: null as ReturnType<typeof setTimeout> | null },
 
   onLoad(query: Record<string, string | undefined>) {
     this.setData({ navTop: navPadTop() })
     this.articleId = String(query.articleId ?? '')
     void this.load()
+  },
+
+  /** 离页 / 返回：在途词音与提示条一起收掉 */
+  onHide() {
+    this.cancelWordSpeak()
+  },
+
+  onUnload() {
+    this.cancelWordSpeak()
   },
 
   onPageScroll(e: WechatMiniprogram.Page.IPageScrollOption) {
@@ -209,14 +226,21 @@ Page({
   /** swiper 翻到下一张（swiper 自己的滑动 + 顶部箭头都走同一条 current） */
   onSwiperChange(e: WechatMiniprogram.CustomEvent<{ current?: number }>) {
     const current = Number(e.detail?.current) || 0
-    if (current !== this.data.current) this.setData({ current })
+    if (current !== this.data.current) {
+      /** 换到另一张卡：上一张卡的词音 / 提示条先收掉 */
+      this.cancelWordSpeak()
+      this.setData({ current })
+    }
     /** 滑到离已加载末尾 3 张以内就去取下一批 —— 用户感觉不到「页」的存在 */
     if (current >= this.data.rows.length - 3) void this.loadMore()
   },
 
   /** 顶部指示的左 / 右箭头：一次翻一张 */
   onPrevTap() {
-    if (this.data.current > 0) this.setData({ current: this.data.current - 1 })
+    if (this.data.current > 0) {
+      this.cancelWordSpeak()
+      this.setData({ current: this.data.current - 1 })
+    }
   },
 
   async onNextTap() {
@@ -226,6 +250,7 @@ Page({
       await this.loadMore()
       if (target >= this.data.rows.length) return
     }
+    this.cancelWordSpeak()
     this.setData({ current: target })
   },
 
@@ -279,40 +304,157 @@ Page({
     })
   },
 
+  /** 按参与 id 取按词下标对齐的完整逐词明细（按参与 id 缓存；请求失败向上抛） */
+  async ensureWordDetails(participationId: string): Promise<WordScoreDetail[] | null> {
+    const cached = this.wordDetailCache.get(participationId)
+    if (cached) return cached
+    const rec = await fetchParticipationDetail(participationId)
+    if (!rec) return null
+    const details = wordScoreDetailsOf(
+      this.articleText,
+      rec.wordScores ?? [],
+      rec.words?.length ? rec.words : this.articleWords,
+    )
+    this.wordDetailCache.set(participationId, details)
+    return details
+  },
+
   /**
-   * 点词块 → 打开统一的词级评分明细面板（word-score-sheet）。
-   * 榜单行只带精简的 word+score（上色够用）；完整逐词明细（音素 / 音节 / 错法 / 时间）
-   * 按参与 id 点开时现取（`fetchParticipationDetail`），并按参与 id 缓存。
-   * ⚠️ 未参与者的听音仍受限：sheet 里「听我这一遍」点下去会抛 listendenied，
-   *    由这一页的 `onListenDenied` 弹同一个 wx.showModal。
+   * ⭐ 单击词块：播放**这个用户自己录音里该词的那一段**，同时显示同款提示条
+   * （单词按该词分数上 text-score-* 分值色；后面的分数数值固定 page-1）。
+   *
+   * · 加载中 → 出声后 loading 图标换声波图标 → 播完（onEnded）才收；
+   * · 同一词加载 / 播放中重复短按直接忽略；换词旧请求按 token 作废；
+   * · 未参与者仍按既有口径不能听上榜者语音（走 onListenDenied）。
    */
-  async onWordTap(e: WechatMiniprogram.CustomEvent<{ index?: number; participationId?: string }>) {
+  async onWordPlay(e: WechatMiniprogram.CustomEvent<{ index?: number; participationId?: string }>) {
     const index = Number(e.detail?.index)
     const participationId = String(e.detail?.participationId || '')
     if (!Number.isFinite(index) || index < 0 || !participationId) return
+    if (!this.data.participated) {
+      this.onListenDenied()
+      return
+    }
+    const row = this.data.rows.find((r) => r.participationId === participationId)
+    if (!row) return
+
+    const piece = row.parts?.[index]
+    const rawWord = String(piece?.word || '')
+    const word = rawWord.replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '') || rawWord
+    if (!word) return
+    const point = row.wordPoints?.[index]
+    const key = participationId + '#' + index
+    const s = this.wordSpeak
+    /** ⭐ 同一个词还在加载 / 播放：重复单击是手抖，直接忽略（不重发请求、不重播） */
+    if (s.key === key) return
+
+    /** 换词 / 上一轮结束：收掉上一轮提示与声音，开新的一代 */
+    this.cancelWordSpeak()
+    const token = ++s.token
+    s.key = key
+    const isLive = () => s.token === token && s.key === key
+    this.setData({
+      wordSpeakToast: {
+        visible: true,
+        word,
+        playing: false,
+        score: point?.scoreText ?? '—',
+        scoreClass: point?.scoreClass ?? '',
+      },
+    })
+
     const generation = this.listGeneration
     try {
-      let details = this.wordDetailCache.get(participationId)
-      if (!details) {
-        wx.showLoading({ title: '加载中', mask: true })
-        let rec: ParticipationRecord | null
-        try {
-          rec = await fetchParticipationDetail(participationId)
-        } finally {
-          wx.hideLoading()
-        }
-        if (!rec) {
-          wx.showToast({ title: '这条战绩不在了', icon: 'none' })
-          return
-        }
-        details = wordScoreDetailsOf(
-          this.articleText,
-          rec.wordScores ?? [],
-          rec.words?.length ? rec.words : this.articleWords,
-        )
-        this.wordDetailCache.set(participationId, details)
+      /** 明细与录音地址并行取（少一个 RTT），loading 提示条已经在等 */
+      const [details, audio] = await Promise.all([
+        this.ensureWordDetails(participationId),
+        fetchParticipationAudio(participationId),
+      ])
+      if (!isLive() || generation !== this.listGeneration) return
+      if (!details) throw new Error('这条战绩不在了')
+      const detail = details[index]
+      if (!detail) throw new Error('这个词没有评分明细')
+      if (!(detail.endMs > detail.startMs)) throw new Error('这一遍没有分段录音')
+
+      const src = audio.audio?.src
+      if (!src) throw new Error('录音已经不在了')
+
+      stopAudio()
+      await playAudioUrl(src, '我的发音', () => this.finishWordSpeak(token), {
+        startMs: detail.startMs,
+        endMs: detail.endMs,
+      })
+      if (!isLive()) return
+      this.setData({ 'wordSpeakToast.playing': true })
+      if (s.endTimer !== null) clearTimeout(s.endTimer)
+      s.endTimer = setTimeout(() => {
+        s.endTimer = null
+        this.finishWordSpeak(token)
+      }, WORD_SPEAK_MAX_MS)
+    } catch (err) {
+      if (!isLive()) return
+      this.finishWordSpeak(token)
+      wx.showToast({
+        title: (err as Error).message || '这个词的录音放不出来',
+        icon: 'none',
+      })
+    }
+  },
+
+  /** 这一轮词音正常播完 / 兜底超时：收提示条并解锁（token 对不上就不动） */
+  finishWordSpeak(token: number) {
+    const s = this.wordSpeak
+    if (s.token !== token) return
+    s.key = ''
+    this.hideWordSpeakToast()
+  },
+
+  /** 收起榜单点词的提示条并清掉兜底计时器（不碰 token / 音频） */
+  hideWordSpeakToast() {
+    const s = this.wordSpeak
+    if (s.endTimer !== null) {
+      clearTimeout(s.endTimer)
+      s.endTimer = null
+    }
+    if (this.data.wordSpeakToast.visible) {
+      this.setData({ wordSpeakToast: { visible: false, word: '', playing: false, score: '', scoreClass: '' } })
+    }
+  },
+
+  /** 作废在途的词音请求并停掉当前旁路声音（切卡 / 离页 / 弹面板时调用） */
+  cancelWordSpeak() {
+    const s = this.wordSpeak
+    s.token += 1
+    s.key = ''
+    this.hideWordSpeakToast()
+    stopAudio()
+  },
+
+  /**
+   * 长按词块 → 打开统一的词级评分明细面板（word-score-sheet）。
+   * 榜单行只带精简的 word+score（上色够用）；完整逐词明细（音素 / 音节 / 错法 / 时间）
+   * 按参与 id 点开时现取（`fetchParticipationDetail`），并按参与 id 缓存。
+   */
+  async onWordLongPress(e: WechatMiniprogram.CustomEvent<{ index?: number; participationId?: string }>) {
+    const index = Number(e.detail?.index)
+    const participationId = String(e.detail?.participationId || '')
+    if (!Number.isFinite(index) || index < 0 || !participationId) return
+    /** 要看词级面板：当前词音 / 提示条先收掉 */
+    this.cancelWordSpeak()
+    const generation = this.listGeneration
+    try {
+      let details: WordScoreDetail[] | null
+      wx.showLoading({ title: '加载中', mask: true })
+      try {
+        details = await this.ensureWordDetails(participationId)
+      } finally {
+        wx.hideLoading()
       }
       if (generation !== this.listGeneration) return
+      if (!details) {
+        wx.showToast({ title: '这条战绩不在了', icon: 'none' })
+        return
+      }
       const detail = details[index]
       if (!detail) return
       this.setData({

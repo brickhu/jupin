@@ -114,13 +114,30 @@ describe('排行榜首页（2026-12-18 改版）', () => {
     expect(PAGE).toContain("confirmText: '我知道了'")
   })
 
-  it('点词块弹统一的 word-score-sheet：带 index + participationId → 现取完整逐词明细', () => {
+  it('⭐ 单击词块：播这个用户自己录音里该词的片段 + 同款提示条（带分值色和分数）', () => {
     expect(CARD_NO_COMMENT).toContain('bind:itemtap="onWordTap"')
     expect(CARD_TS).toContain("triggerEvent('wordtap'")
     expect(CARD_TS).toContain('participationId: this.data.participationId')
-    expect(WXML).toContain('bind:wordtap="onWordTap"')
+    expect(WXML).toContain('bind:wordtap="onWordPlay"')
+    expect(WXML).toContain('<word-speak-toast')
+    expect(PAGE_JSON.usingComponents?.['word-speak-toast']).toBe(
+      '/components/word-speak-toast/word-speak-toast',
+    )
+    expect(PAGE).toContain('async onWordPlay(')
+    expect(PAGE).toContain("playAudioUrl(src, '我的发音'")
+    expect(PAGE).toContain('startMs: detail.startMs')
+    expect(PAGE).toContain('scoreClass: point?.scoreClass ?? \'\'')
+    expect(PAGE).toContain('fetchParticipationAudio(participationId)')
+  })
+
+  it('⭐ 长按词块仍弹统一的 word-score-sheet：带 index + participationId → 现取完整逐词明细', () => {
+    expect(CARD_NO_COMMENT).toContain('bind:itemlongpress="onWordLongPress"')
+    expect(CARD_NO_COMMENT).toContain('longpressable="{{true}}"')
+    expect(CARD_TS).toContain("triggerEvent('wordlongpress'")
+    expect(WXML).toContain('bind:wordlongpress="onWordLongPress"')
     expect(WXML).toContain('<word-score-sheet')
     expect(PAGE_JSON.usingComponents?.['word-score-sheet']).toBe('/components/word-score-sheet/word-score-sheet')
+    expect(PAGE).toContain('async onWordLongPress(')
     expect(PAGE).toContain('wordScoreDetailsOf(')
     expect(PAGE).toContain('fetchParticipationDetail(participationId)')
     expect(PAGE).toContain('onWordScoreClose()')

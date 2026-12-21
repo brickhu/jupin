@@ -40,6 +40,11 @@ Component({
     canListen: { type: Boolean, value: true },
   },
 
+  data: {
+    /** 长按触发的时刻：微信随后补的 tap 不再当成"单击词块" */
+    suppressTapAt: 0,
+  },
+
   methods: {
     onLikeTap() {
       this.triggerEvent('like', { participationId: this.data.participationId })
@@ -57,9 +62,23 @@ Component({
       this.triggerEvent('listendenied')
     },
 
-    /** 点词块 → 页面按这一行的完整逐词分明细打开统一的 word-score-sheet */
+    /** 单击词块 → 页面播这个词的用户录音 + 显示带分数的 toast */
     onWordTap(e: WechatMiniprogram.CustomEvent<{ index?: number }>) {
+      /** ⚠️ 长按后微信还会补一个 tap：那是"看面板"的尾巴，不能再当成点词播一遍 */
+      if (Date.now() - this.data.suppressTapAt < 600) {
+        this.setData({ suppressTapAt: 0 })
+        return
+      }
       this.triggerEvent('wordtap', {
+        index: Number(e.detail?.index),
+        participationId: this.data.participationId,
+      })
+    },
+
+    /** 长按词块 → 页面按完整逐词分录打开统一的 word-score-sheet */
+    onWordLongPress(e: WechatMiniprogram.CustomEvent<{ index?: number }>) {
+      this.setData({ suppressTapAt: Date.now() })
+      this.triggerEvent('wordlongpress', {
         index: Number(e.detail?.index),
         participationId: this.data.participationId,
       })

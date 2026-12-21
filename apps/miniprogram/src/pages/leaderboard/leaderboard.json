@@ -5,6 +5,7 @@
     "ui-icon": "/components/ui-icon/ui-icon",
     "leaderboard-card": "/components/leaderboard-card/leaderboard-card",
     "avatar-stack": "/components/avatar-stack/avatar-stack",
-    "word-score-sheet": "/components/word-score-sheet/word-score-sheet"
+    "word-score-sheet": "/components/word-score-sheet/word-score-sheet",
+    "word-speak-toast": "/components/word-speak-toast/word-speak-toast"
   }
 }

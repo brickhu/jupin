@@ -6,6 +6,7 @@ const read = (name: string) => readFileSync(fileURLToPath(new URL(name, import.m
 const PAGE = read('./index.ts')
 const PAGE_WXML = read('./index.wxml')
 const PAGE_JSON = JSON.parse(read('./index.json')) as { usingComponents: Record<string, string> }
+const TOAST_WXML = read('../../components/word-speak-toast/word-speak-toast.wxml')
 
 const start = PAGE.indexOf('async onWordPlay(')
 const PLAY = PAGE.slice(start, PAGE.indexOf('cancelWordSpeak()', start))
@@ -62,17 +63,27 @@ describe('首页浏览态短按单词听发音', () => {
     expect(PAGE).not.toContain('wx.hideLoading')
   })
 
-  it('提示条 WXML：loading 与声波图标二选一，标题 = word；ui-icon 已注册', () => {
-    expect(PAGE_WXML).toContain('wx:if="{{wordSpeakToast.visible}}"')
-    expect(PAGE_WXML).toContain('name="local:sound"')
-    expect(PAGE_WXML).toContain('name="mdi:loading"')
-    expect(PAGE_WXML).toContain('spinner-image')
-    expect(PAGE_WXML).toContain('wx:if="{{wordSpeakToast.playing}}"')
-    expect(PAGE_WXML).toContain('{{wordSpeakToast.word}}')
-    expect(PAGE_JSON.usingComponents['ui-icon']).toBe('/components/ui-icon/ui-icon')
+  it('提示条组件：loading 与声波图标二选一，标题 = word；首页接 props', () => {
+    expect(PAGE_WXML).toContain('<word-speak-toast')
+    expect(PAGE_WXML).toContain('show="{{wordSpeakToast.visible}}"')
+    expect(PAGE_WXML).toContain('word="{{wordSpeakToast.word}}"')
+    expect(PAGE_WXML).toContain('playing="{{wordSpeakToast.playing}}"')
+    expect(PAGE_JSON.usingComponents['word-speak-toast']).toBe(
+      '/components/word-speak-toast/word-speak-toast',
+    )
+    expect(TOAST_WXML).toContain('wx:if="{{show}}"')
+    expect(TOAST_WXML).toContain('name="local:sound"')
+    expect(TOAST_WXML).toContain('name="mdi:loading"')
+    expect(TOAST_WXML).toContain('spinner-image')
+    expect(TOAST_WXML).toContain('wx:if="{{playing}}"')
+    expect(TOAST_WXML).toContain('{{word}}')
+    /** 可选分数：单/词按 text-score-* 上色；分数数值固定 page-1、直接跟在词后面 */
+    expect(TOAST_WXML).toContain('{{scoreClass}}')
+    expect(TOAST_WXML).toContain('wx:if="{{score}}"')
+    expect(TOAST_WXML).toContain('text-page-1">{{score}}')
     /** 提示条配色：背景 page-on 80%，前景（文字 + 图标）page-1 */
-    expect(PAGE_WXML).toContain('bg-page-on/80 text-page-1')
-    expect(PAGE_WXML).not.toContain('bg-[rgba(19,19,17,0.86)] text-primary-on')
+    expect(TOAST_WXML).toContain('bg-page-on/80 text-page-1')
+    expect(TOAST_WXML).not.toContain('bg-[rgba(19,19,17,0.86)] text-primary-on')
   })
 
   it('finishWordSpeak 只认当前 token：播完收提示并释放 word；不当前就什么都不做', () => {

@@ -67,6 +67,22 @@ describe('排行榜卡片视图（leaderboard-view）', () => {
     expect(scored.variants[3]).toBe('plain')
   })
 
+  it('⭐ 每词对齐的分数文字 + text-score-* 分值色（缺分用 —，不补 0）', () => {
+    const text = 'Always remember that you are absolutely unique.'
+    const scored = leaderboardSentenceOf(text, [
+      { word: 'Always', score: 98 },
+      { word: 'remember', score: 30 },
+      { word: 'that', score: 70 },
+    ])
+    expect(scored.wordPoints[0]).toEqual({ scoreText: '98', scoreClass: 'text-score-high' })
+    expect(scored.wordPoints[1]).toEqual({ scoreText: '30', scoreClass: 'text-score-bad' })
+    expect(scored.wordPoints[2]).toEqual({ scoreText: '70', scoreClass: 'text-score-normal' })
+    expect(scored.wordPoints[3]).toEqual({ scoreText: '—', scoreClass: '' })
+
+    const plain = leaderboardSentenceOf(text, null)
+    expect(plain.wordPoints.every((p) => p.scoreText === '—' && p.scoreClass === '')).toBe(true)
+  })
+
   it('卡片：分数拆整数 / 小数，上榜时间用 reachedAt 且带「上榜」，保留点赞数与 liked', () => {
     const text = 'Always remember that you are absolutely unique.'
     const sentence: SentenceView = leaderboardSentenceOf(text, null)
@@ -90,6 +106,8 @@ describe('排行榜卡片视图（leaderboard-view）', () => {
     expect(card.avatar).toBe('avatar://7')
     expect(card.variants[0]).toBe('green')
     expect(card.variants[1]).toBe('red')
+    expect(card.wordPoints[0]?.scoreText).toBe('98')
+    expect(card.wordPoints[1]?.scoreClass).toBe('text-score-bad')
     expect(card.dims).toEqual([])
     expect(card.durationMs).toBe(23_000)
   })

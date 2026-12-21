@@ -103,6 +103,9 @@ describe('sentence-item', () => {
     expect(ITEM_TS).toContain("triggerEvent('longpress', { index: this.data.index, text: this.data.text })")
     expect(SENTENCE_TS).toContain('tappable')
     expect(SENTENCE_TS).toContain('longpressable')
+    /** 两个开关必须真的传给 sentence-item（只声明不传 = 长按关不掉 / 点不开） */
+    expect(SENTENCE_WXML).toContain('tappable="{{tappable}}"')
+    expect(SENTENCE_WXML).toContain('longpressable="{{longpressable}}"')
     // 关闭点击不能顺手把长按也关了（pointer-events-none 会）
     expect(ITEM_WXML).not.toContain('pointer-events-none')
   })

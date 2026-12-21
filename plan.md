@@ -625,6 +625,23 @@
   传 `loading`，就绪后切 `unplay`；失败回 `unplay` 可重试（**不许停在永远转的 spinner**）。
   **做完的标志**：首次进首页 / 弱网时，按钮先转圈再变成喇叭；点转圈中的按钮不会静默无反应。
 
+- [ ] **B385** **排行榜参与卡：单击词块播该用户该词录音 + 带分数提示条；长按仍开词级面板**
+  （用户 2026-12-22：交互与首页点词听音一致；提示条背景同首页，单词文本用 `text-score-*`
+  四档分值色，词后跟分数数值（page-1）；先 loading，再播用户自己的这个词的发音）
+  · `leaderboard-card` 把 `itemtap` / `itemlongpress` 拆成 `wordtap`（单击）与
+    `wordlongpress`（长按）两个事件；长按后补的 tap 吞掉。`sentence` 把 `tappable` /
+    `longpressable` 真正传给 `sentence-item`（之前只声明没传）。听读邀请里的同款卡保持原交互
+    （两个事件都转发去开面板）。
+  · `leaderboard-view` 按词对齐产出 `wordPoints`（scoreText + `scoreClassOf` 的 `text-score-*`）；
+    新增共用 `word-speak-toast` 组件（首页也改用它）：背景 page-on/80、前景 page-1，可选
+    score / scoreClass（单词吃分值色，分数数值固定 page-1）。
+  · 单击：`onWordPlay` 显示 toast loading（同词加载/播放中重复点忽略）→ 并行取该参与明细
+    （该词 startMs/endMs）与公开录音地址（`fetchParticipationAudio`）→ `playAudioUrl` 播该词段
+    → 出声后 loading 图标换声波（不消失）→ 播完 onEnded 才收；换词 / 切卡 / 离页 / 开面板作废。
+    未参与者仍走原 `onListenDenied`；长按 `onWordLongPress` 仍走原 word-score-sheet 流程。
+  **做完的标志**：排行榜单击词块出同款 toast（分值色单词 + page-1 分数）并播放该用户该词录音，
+  播完收起；长按仍开词级面板；首页原行为不变；相关测试、typecheck、build、check:docs 通过。
+
 ### C. 上线 / 运维
 
 - [ ] **C1** dev / prod 跑迁移 **0031–0034** —— 内容是「清库 + id 缩到 16 位 + 删冗余列」；跑完靠 `SEED_ON_START` 重灌种子并上传新音频。⚠️ 推 `dev` 会自动触发（AUTO_MIGRATE + SEED_ON_START）

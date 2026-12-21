@@ -56,6 +56,10 @@ Component({
     onCardWordTap(e: WechatMiniprogram.CustomEvent<{ index?: number; participationId?: string }>) {
       this.triggerEvent('wordtap', e.detail || {})
     },
+    /** 长按仍是打开词级面板（与单击同一条页面处理） */
+    onCardWordLongPress(e: WechatMiniprogram.CustomEvent<{ index?: number; participationId?: string }>) {
+      this.triggerEvent('wordtap', e.detail || {})
+    },
     onCardVoiceError(e: WechatMiniprogram.CustomEvent<{ message?: string }>) {
       this.triggerEvent('voiceerror', e.detail || {})
     },

@@ -1,7 +1,8 @@
-import { formatScore } from '@jushuo/shared'
+import { alignWordScores, formatScore, plainWordsOf } from '@jushuo/shared'
 import type { ArticleParticipationRow, ParticipationRecord, ScoreParts } from '@jushuo/shared'
 
 import { renderParts } from './score-parts'
+import { scoreClassOf } from './score-colors'
 import { relTimeText } from './time-text'
 import { renderWordColors, wordVariantOf } from './word-colors'
 
@@ -31,6 +32,15 @@ export interface LeaderboardDimView {
 export interface SentenceView {
   parts: { lead: string; word: string; trail: string }[]
   variants: string[]
+  /** 每个词对齐后的分数（排行榜卡单击时的 toast 用；无词分 ⇒ '—' / ''） */
+  wordPoints: WordPointView[]
+}
+
+export interface WordPointView {
+  /** 0–100 的整数分；没有这个词的评分则是 '—'（不补 0） */
+  scoreText: string
+  /** `text-score-bad / low / normal / high`；没有分数 = '' */
+  scoreClass: string
 }
 
 export interface LeaderboardCardView {
@@ -45,6 +55,7 @@ export interface LeaderboardCardView {
   dims: LeaderboardDimView[]
   parts: SentenceView['parts']
   variants: string[]
+  wordPoints: WordPointView[]
   durationMs: number
   timeText: string
   likeCount: number
@@ -72,6 +83,26 @@ export function leaderboardDimsOf(scoreParts?: ScoreParts | null): LeaderboardDi
 }
 
 /**
+ * 每个词对齐后的「分数文字 + text-score-* 分值色」。
+ * ⚠️ 对齐走和逐词底色同一个 `alignWordScores`，不要按下标硬套（引擎会多 / 漏词）。
+ */
+export function leaderboardWordPointsOf(
+  text: string,
+  wordScores?: { word: string; score: number }[] | null,
+): WordPointView[] {
+  const words = plainWordsOf(text ?? '')
+  const list = Array.isArray(wordScores) ? wordScores : []
+  const align = alignWordScores(text ?? '', list.map((w) => String(w?.word ?? '')))
+  return words.map((_, i) => {
+    const at = align[i]
+    const hit = at === null || at === undefined ? undefined : list[at]
+    const score = Number(hit?.score)
+    if (!hit || !Number.isFinite(score)) return { scoreText: '—', scoreClass: '' }
+    return { scoreText: String(Math.round(score)), scoreClass: scoreClassOf(score) }
+  })
+}
+
+/**
  * 原句的逐词块 + 这一位用户的逐词分值底色。
  * `words` 是词表快照（含标点）；逐词分按 `renderWordColors` 的同一套对齐。
  */
@@ -83,6 +114,7 @@ export function leaderboardSentenceOf(
   return {
     parts: views.map((w) => ({ lead: '', word: w.text, trail: '' })),
     variants: views.map((w) => wordVariantOf(w.cls || '')),
+    wordPoints: leaderboardWordPointsOf(text ?? '', wordScores),
   }
 }
 
@@ -114,6 +146,7 @@ export function leaderboardCardOf(
     dims: leaderboardDimsOf(row.scoreParts),
     parts: sentence.parts,
     variants: own.variants,
+    wordPoints: own.wordPoints,
     durationMs: Number(row.bestDurationMs) || 0,
     timeText: time ? time + '上榜' : '',
     likeCount: Number(row.likeCount) || 0,
