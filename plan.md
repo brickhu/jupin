@@ -27,10 +27,6 @@
 
 ## 在做
 
-- [ ] **B368** **所有弹窗面板加 1px page-2 高亮边框**
-  · half-screen-dialog 的边框色从 `border-page-1` 改成 `border-page-2`（本来就有 `border-2 border-solid`）；action-sheet 与 ui-dialog 的面板根节点补上 `border-2 border-solid border-page-2`。2rpx = 稿上的 1px。
-  **做完的标志**：三个弹窗面板都用 1px 的 page-2 边框；相关测试、typecheck 与 build 通过。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3211,6 +3207,10 @@
   · 全应用 WXML / TS 里的 spacing 工具类按 rawTheme.spacing 0–20 归一：如 `p-[40rpx]` → `p-5`、`mt-[24rpx]` → `mt-3`、`gap-[24rpx]` → `gap-3`；`px` 任意值按 ×2 换 rpx。不在刻度上的残值（60 / 14 / 260rpx 等）保持原样，等设计补刻度。
   · styles-token-guard 增加 WXML 守门：padding / margin / gap 的方括号值若正好等于 spacing token 就报错。
   **做完的标志**：可命中的任意值 spacing 类清零；相关测试、typecheck 与 build 通过。
+
+- [x] **B368** **所有弹窗面板加 1px page-2 高亮边框**
+  · half-screen-dialog 的边框色从 `border-page-1` 改成 `border-page-2`（本来就有 `border-2 border-solid`）；action-sheet 与 ui-dialog 的面板根节点补上 `border-2 border-solid border-page-2`。2rpx = 稿上的 1px。
+  **做完的标志**：三个弹窗面板都用 1px 的 page-2 边框；相关测试、typecheck 与 build 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
