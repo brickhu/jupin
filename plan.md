@@ -27,10 +27,6 @@
 
 ## 在做
 
-- [ ] **B361** **glass 按钮边框减淡：50% → 20%**
-  · 用户感觉 glass 边框太重。`ui-button.wxss` 的 `.ub-glass` 边框 alpha 改用设计变量的 Opacity/20（20%），底色 5% 与降级声明保留。
-  **做完的标志**：`.ub-glass` 的 border-color 为 `color-mix(in srgb, var(--ub-bg) 20%, transparent)`，前一条降级声明仍在；`wxss-color-mix` / ui-button 测试与 build 通过。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3181,6 +3177,10 @@
 - [x] **B360** **撤销按钮 default 色系（规则复杂；按钮默认仍 primary）**
   · 用户 2026-12-21 拍板：不提供 default 这种按钮色，撤回 B358 / B359。删除 default 颜色与 `--ub-outline` 特殊分支，outline 回到 `--ub-bg`；`<ui-button>` 不传 color 仍是 primary。ui-kit 的按钮色板也不再列 surface / default，只保留 primary / accent / success / warning / error。
   **做完的标志**：`COLORS` 只有五个语义色、不含 default / surface；buttonStyle 回到通用的 `--colors-<color>` / `--colors-<color>-on` 规则与 `--ub-bg` outline；相关测试与 build 通过。
+
+- [x] **B361** **glass 按钮边框减淡：50% → 20%**
+  · 用户感觉 glass 边框太重。`ui-button.wxss` 的 `.ub-glass` 边框 alpha 改用设计变量的 Opacity/20（20%），底色 5% 与降级声明保留。
+  **做完的标志**：`.ub-glass` 的 border-color 为 `color-mix(in srgb, var(--ub-bg) 20%, transparent)`，前一条降级声明仍在；`wxss-color-mix` / ui-button 测试与 build 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
