@@ -27,10 +27,6 @@
 
 ## 在做
 
-- [ ] **B364** **同步 OpenPencil 的 Page/1、Page/2、Page/3 暗色值**
-  · OpenPencil 最新 Colors 变量：Page/1 dark #111111、Page/2 dark #222222、Page/3 dark #333333（light 不变；Page/on 不变）。同步 `rawTheme.colors.page`、ui-kit 色板镜像、`page-theme.ts` 与 `theme.json` 的暗色底。
-  **做完的标志**：UnoCSS preflight 的三个 page 暗色值与设计变量一致；相关测试与 build 通过。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3193,6 +3189,10 @@
 - [x] **B363** **用户面板的能量 / 饼干 / 连战 stats-block 底色改为 page-2**
   · `stats-block.wxml` 根节点底色从 `bg-page-1` 改为 `bg-page-2`（三块共用这一个组件；文字仍 `text-page-on`）。
   **做完的标志**：stats-block 底色是 `bg-page-2`；相关测试与 build 通过。
+
+- [x] **B364** **同步 OpenPencil 的 Page/1、Page/2、Page/3 暗色值**
+  · OpenPencil 最新 Colors 变量：Page/1 dark #111111、Page/2 dark #222222、Page/3 dark #333333（light 不变；Page/on 不变）。同步 `rawTheme.colors.page`、ui-kit 色板镜像、`page-theme.ts` 与 `theme.json` 的暗色底。
+  **做完的标志**：UnoCSS preflight 的三个 page 暗色值与设计变量一致；相关测试与 build 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
