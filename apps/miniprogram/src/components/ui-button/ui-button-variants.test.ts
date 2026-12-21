@@ -131,6 +131,14 @@ describe('ui-button 类名拼装', () => {
     expect(style).not.toContain('--colors-primary')
   })
 
+  it('⭐ outline 的边/字色：default 用 --ub-fg，其他颜色仍用 --ub-bg', () => {
+    expect(buttonStyle({ color: 'default' })).toContain('--ub-outline: var(--ub-fg)')
+    for (const c of COLORS) {
+      if (c === 'default') continue
+      expect(buttonStyle({ color: c }), c).toContain('--ub-outline: var(--ub-bg)')
+    }
+  })
+
   it('variant / size / roundness 都进了类名', () => {
     const cls = buttonClasses({ ...base, variant: 'glass', size: 'xl', roundness: 'full' })
     expect(cls).toContain('ub-glass')

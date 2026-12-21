@@ -27,6 +27,10 @@
 
 ## 在做
 
+- [ ] **B359** **default 按钮的 outline 用 --ub-fg 做边框和文字色**
+  · `default` 的 outline 不吃 `--ub-bg`（page-2），边框与文字改用 `--ub-fg`（page-on）；其他按钮颜色的 outline 仍用 `--ub-bg`，禁用态的淡化色也跟各自 outline 色走。
+  **做完的标志**：`buttonStyle({ color: 'default' })` 为 outline 提供 `var(--ub-fg)`；`.ub-outline` 的 border-color / color 用该变量；相关测试与 build 通过。
+
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。

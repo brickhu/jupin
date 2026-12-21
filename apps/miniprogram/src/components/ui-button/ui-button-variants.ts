@@ -102,22 +102,26 @@ const COLOR_TOKENS: Record<BtnColor, { bg: string; fg: string }> = {
 /**
  * 拼出根节点的类名。
  *
- * ⚠️ 颜色不再是类：buttonStyle() 把 color 算成内联 --ub-bg / --ub-fg；
+ * ⚠️ 颜色不再是类：buttonStyle() 把 color 算成内联 --ub-bg / --ub-fg / --ub-outline；
  *    外部覆盖仍走 --btn-bg / --btn-fg（不同属性名，避免自引用）。
  */
 /**
  * ⭐ 颜色直接算成内联变量，不再挂 ub-c-* / ub-fg-* 类：
  *   --ub-bg = 外部 --btn-bg，否则 theme 基色
  *   --ub-fg = 外部 --btn-fg，否则 theme 反色
+ *   --ub-outline = outline 的边/字色：default 用 --ub-fg，其余用 --ub-bg
  * ⚠️ 外部覆盖必须用**另一个属性名**（--btn-*），否则会自引用成环。
  */
 export function buttonStyle(a: Pick<ButtonAttrs, 'color'> & { size?: unknown }): string {
   const color = pickValue<BtnColor>(a.color, COLORS, LEGACY_COLOR, 'primary')
   const tokens = COLOR_TOKENS[color]
   const custom = customSizeOf(a.size)
+  // default 的 page-2 底太浅，outline 的边和字直接用前景色 page.on。
+  const outline = color === 'default' ? 'var(--ub-fg)' : 'var(--ub-bg)'
   return (
     '--ub-bg: var(--btn-bg, var(--colors-' + tokens.bg + ')); ' +
-    '--ub-fg: var(--btn-fg, var(--colors-' + tokens.fg + '))' +
+    '--ub-fg: var(--btn-fg, var(--colors-' + tokens.fg + ')); ' +
+    '--ub-outline: ' + outline +
     (custom ? ';--ub-size:' + custom : '')
   )
 }
