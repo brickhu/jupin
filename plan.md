@@ -27,6 +27,10 @@
 
 ## 在做
 
+- [ ] **B358** **ui-button 用 default 取代 surface 颜色（--bg = page-1，--fg = page-on）**
+  · 按钮合法颜色里去掉 `surface`，改为 `default`；它的背景走 `--colors-page-1`、前景走 `--colors-page-on`（即 `page.1` / `page.on`）。ui-kit 按钮色板同步，旧 `default → primary` 的兼容映射删掉。
+  **做完的标志**：`COLORS` 含 `default` 不含 `surface`；`buttonStyle({color:'default'})` 产出 `--colors-page-1` / `--colors-page-on`；相关测试与小程序 build 通过。
+
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。

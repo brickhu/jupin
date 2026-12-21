@@ -9,21 +9,19 @@
  */
 
 export type Variant = 'fill' | 'outline' | 'ghost' | 'glass'
-export type BtnColor = 'primary' | 'accent' | 'success' | 'warning' | 'error'
+export type BtnColor = 'default' | 'primary' | 'accent' | 'success' | 'warning' | 'error'
 export type Size = 'sm' | 'md' | 'lg' | 'xl'
 export type Roundness = 'sm' | 'md' | 'lg' | 'full'
 export type IconPosition = 'start' | 'end'
 
-/** 合法的新取值 —— ⚠️ 加值必须同时加进 uno.config.mjs 的 safelist */
+/** 合法的新取值 */
 export const VARIANTS: readonly Variant[] = ['fill', 'outline', 'ghost', 'glass']
 /**
- * ⚠️ 没有 surface：**surface 不适合做按钮**（用户 2026-10 定）——
- *    它是"面/背景色"（#FFFFFF），做成 fill 时压在同色卡片上看不见、
- *    做 outline/ghost 的字色时对比度只有 1.1:1。
- *    ⚠️ 但 theme 里的 surface **token 本身要留着**（卡片、底色都在用）。
+ * 按钮颜色以设计变量为准：`default`（--bg = page.1 / --fg = page.on）取代旧的 surface。
+ * 没有 surface —— 它的浅色底和浅色字在按钮上不可读（2026-10 已从按钮去掉）。
  */
 export const COLORS: readonly BtnColor[] = [
-  'primary', 'accent', 'success', 'warning', 'error',
+  'default', 'primary', 'accent', 'success', 'warning', 'error',
 ]
 export const SIZES: readonly Size[] = ['sm', 'md', 'lg', 'xl']
 export const ROUNDNESSES: readonly Roundness[] = ['sm', 'md', 'lg', 'full']
@@ -37,9 +35,6 @@ export const LEGACY_VARIANT: Record<string, Variant> = {
 }
 export const LEGACY_COLOR: Record<string, BtnColor> = {
   brand: 'primary',
-  // ⚠️ 旧 default 是"深色中性实心"（#111）—— 它对应的就是"默认按钮"，
-  //    而"默认按钮 = primary 系列"，所以映射到 primary
-  default: 'primary',
   ok: 'success',
 }
 export const LEGACY_ROUNDNESS: Record<string, Roundness> = {
@@ -51,12 +46,8 @@ export const LEGACY_ROUNDNESS: Record<string, Roundness> = {
 /**
  * ⚠️⚠️ 取值解析：**先当新值用**，只在它不认识时才查旧表翻译。
  *
- * 踩过的坑（真机截图抓到，构建 / tsc / lint 全不报）：
- * 原来写的是 `LEGACY_VARIANT[raw] ?? 'fill'` / `LEGACY_COLOR[raw] ?? 'surface'`
- * —— 把所有值都塞进**旧表**查。于是**新值里不在旧表的那些**（`glass`、`primary`、
- * `surface`）通通落到默认值：
- *   · `variant="glass"` → 变成 `fill`（玻璃态画成实心）
- *   · `color="primary"` → 变成 `surface`（底色 #FFFFFF 压在同色卡片上 ⇒ 看不见）
+ * 踩过的坑（真机截图抓到，构建 / tsc / lint 全不报）：把所有值都塞进旧表查，
+ * 于是新值里不在旧表的那些（如 `glass`、`primary`）通通落到默认值 ——
  * 症状是"某几个颜色/某个形态怎么都不生效、其余正常"，极难定位。
  *
  * ⇒ 顺序必须是：**合法新值 → 旧值翻译 → 默认值**。
@@ -98,6 +89,16 @@ export interface ButtonAttrs {
   width: unknown
 }
 
+/** 每个按钮颜色对应的两个 theme CSS 变量（值拼在 `--colors-` 后面）。 */
+const COLOR_TOKENS: Record<BtnColor, { bg: string; fg: string }> = {
+  default: { bg: 'page-1', fg: 'page-on' },
+  primary: { bg: 'primary', fg: 'primary-on' },
+  accent: { bg: 'accent', fg: 'accent-on' },
+  success: { bg: 'success', fg: 'success-on' },
+  warning: { bg: 'warning', fg: 'warning-on' },
+  error: { bg: 'error', fg: 'error-on' },
+}
+
 /**
  * 拼出根节点的类名。
  *
@@ -112,10 +113,11 @@ export interface ButtonAttrs {
  */
 export function buttonStyle(a: Pick<ButtonAttrs, 'color'> & { size?: unknown }): string {
   const color = pickValue<BtnColor>(a.color, COLORS, LEGACY_COLOR, 'primary')
+  const tokens = COLOR_TOKENS[color]
   const custom = customSizeOf(a.size)
   return (
-    '--ub-bg: var(--btn-bg, var(--colors-' + color + ')); ' +
-    '--ub-fg: var(--btn-fg, var(--colors-' + color + '-on))' +
+    '--ub-bg: var(--btn-bg, var(--colors-' + tokens.bg + ')); ' +
+    '--ub-fg: var(--btn-fg, var(--colors-' + tokens.fg + '))' +
     (custom ? ';--ub-size:' + custom : '')
   )
 }

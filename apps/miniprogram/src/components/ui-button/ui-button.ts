@@ -9,7 +9,7 @@ import type { ArticleTheme } from '@jushuo/shared'
  *    禁用态有的降透明度有的不改、加载态有的转圈有的只是变灰。
  *    这里把「形态」和「语义」分开，四个维度（取值定义在 ui-button-variants.ts）：
  *      · variant   = 长什么样（fill / outline / ghost / glass）
- *      · color     = 什么语义（primary / accent / success / warning / error）
+ *      · color     = 什么语义（default / primary / accent / success / warning / error）
  *      · size      = 多大（sm / md / lg / xl；也可传自定义长度，如 104rpx / 52px）
  *      · roundness = 多圆（sm / md / lg / full）
  *    组合由组件算，调用方只说这四件事。
@@ -60,7 +60,8 @@ Component({
     /**
      * ⭐ 默认 primary —— 「默认按钮 = primary 系列」（用户 2026-10 定）。
      * 所以 `<ui-button>文字</ui-button>` 不写任何属性就是「实心 primary 主按钮」。
-     * primary(默认) | accent | success | warning | error
+     * primary(默认) | default | accent | success | warning | error
+     * warning/error/success 都读各自的 -on；default 用 page.1 底 + page.on 字。
      */
     color: { type: String, value: 'primary' },
     /** sm | md(默认) | lg | xl；也可传自定义长度（如 104rpx / 52px） */

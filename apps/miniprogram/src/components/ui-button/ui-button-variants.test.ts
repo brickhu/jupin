@@ -58,7 +58,6 @@ describe('ui-button 取值解析 —— 合法新值必须原样通过', () => {
   it('旧值仍然翻译（兼容层没被删掉）', () => {
     expect(pickValue('link', VARIANTS, LEGACY_VARIANT, 'fill')).toBe('ghost')
     expect(pickValue('brand', COLORS, LEGACY_COLOR, 'primary')).toBe('primary')
-    expect(pickValue('default', COLORS, LEGACY_COLOR, 'primary')).toBe('primary')
     expect(pickValue('ok', COLORS, LEGACY_COLOR, 'primary')).toBe('success')
     expect(pickValue('xs', ROUNDNESSES, LEGACY_ROUNDNESS, 'md')).toBe('sm')
     expect(pickValue('none', ROUNDNESSES, LEGACY_ROUNDNESS, 'md')).toBe('sm')
@@ -83,11 +82,16 @@ describe('ui-button 类名拼装', () => {
     expect(style).toContain('--ub-fg: var(--btn-fg, var(--colors-primary-on))')
   })
 
-  it('每个颜色都算成对应的基色/反色', () => {
+  it('每个颜色都算成对应的基色/反色（default 用 page-1 / page-on）', () => {
     for (const c of COLORS) {
       const style = buttonStyle({ color: c })
-      expect(style, c).toContain(`--ub-bg: var(--btn-bg, var(--colors-${c}))`)
-      expect(style, c).toContain(`--ub-fg: var(--btn-fg, var(--colors-${c}-on))`)
+      if (c === 'default') {
+        expect(style, c).toContain('--ub-bg: var(--btn-bg, var(--colors-page-1))')
+        expect(style, c).toContain('--ub-fg: var(--btn-fg, var(--colors-page-on))')
+      } else {
+        expect(style, c).toContain(`--ub-bg: var(--btn-bg, var(--colors-${c}))`)
+        expect(style, c).toContain(`--ub-fg: var(--btn-fg, var(--colors-${c}-on))`)
+      }
     }
   })
 
@@ -119,8 +123,12 @@ describe('ui-button 类名拼装', () => {
     expect(buttonStyle({ color: 'surface' })).toContain('--colors-primary')
   })
 
-  it('旧 color="default" 落到 primary（它对应的就是"默认按钮"）', () => {
-    expect(buttonStyle({ color: 'default' })).toContain('--colors-primary')
+  it('⭐ default 是独立按钮色：--bg = page-1，--fg = page-on（不是旧 default→primary）', () => {
+    expect(COLORS).toContain('default')
+    const style = buttonStyle({ color: 'default' })
+    expect(style).toContain('--ub-bg: var(--btn-bg, var(--colors-page-1))')
+    expect(style).toContain('--ub-fg: var(--btn-fg, var(--colors-page-on))')
+    expect(style).not.toContain('--colors-primary')
   })
 
   it('variant / size / roundness 都进了类名', () => {
