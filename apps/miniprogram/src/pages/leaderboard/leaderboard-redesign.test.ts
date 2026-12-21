@@ -58,6 +58,11 @@ describe('排行榜首页（2026-12-18 改版）', () => {
     expect(CARD_NO_COMMENT).toContain('<scroll-view scroll-y class="mt-[31rpx] min-h-0 flex-1 w-full">')
   })
 
+  it('⭐ 用户战绩卡底色是 page-2（排行榜与分享回流弹窗同组件共用）', () => {
+    expect(CARD_NO_COMMENT).toContain('rounded-lg bg-page-2 px-[38rpx] py-4')
+    expect(CARD_NO_COMMENT).not.toContain('rounded-lg bg-page-1')
+  })
+
   it('参与卡组件嵌套现成组件：sentence（逐词上色）+ score-bar（compact 维度条）+ user-voice', () => {
     expect(CARD).toContain('<sentence')
     expect(CARD).toContain('<score-bar')

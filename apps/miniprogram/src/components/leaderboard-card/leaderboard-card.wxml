@@ -5,7 +5,7 @@
      录音用 user-voice（走参与记录的公开点听，不是 submissionId 的本人通道）。
   ⚠️ 卡片本身不取数：所有内容由页面映射好（leaderboard-view.ts）。
 -->
-<view class="h-full min-h-0 box-border rounded-lg bg-page-1 px-[38rpx] py-4 flex flex-col text-page-on">
+<view class="h-full min-h-0 box-border rounded-lg bg-page-2 px-[38rpx] py-4 flex flex-col text-page-on">
   <view class="flex items-center justify-between h-[62rpx] flex-none">
     <view class="flex items-center gap-2 min-w-0" bindtap="onUserTap" hover-class="active__opacity-60">
       <image class="w-[46rpx] h-[46rpx] rounded-full flex-none bg-page-2" src="{{avatar}}" mode="aspectFill" />
