@@ -625,11 +625,6 @@
   传 `loading`，就绪后切 `unplay`；失败回 `unplay` 可重试（**不许停在永远转的 spinner**）。
   **做完的标志**：首次进首页 / 弱网时，按钮先转圈再变成喇叭；点转圈中的按钮不会静默无反应。
 
-- [ ] **B380** **点词加载 toast 的标题显示当前单词**（用户 2026-12-22：「toast的标题 = 单词；」）
-  · 浏览态短按单词的 `wx.showLoading` 的 `title` 从固定「加载单词发音」改为这次点的 `word`；
-    回退词典链路的慢加载期间，toast 显示的就是所点的那个单词。
-  **做完的标志**：慢加载 loading 的标题 = 所点单词；相关测试、typecheck、build 通过。
-
 ### C. 上线 / 运维
 
 - [ ] **C1** dev / prod 跑迁移 **0031–0034** —— 内容是「清库 + id 缩到 16 位 + 删冗余列」；跑完靠 `SEED_ON_START` 重灌种子并上传新音频。⚠️ 推 `dev` 会自动触发（AUTO_MIGRATE + SEED_ON_START）
@@ -3266,6 +3261,11 @@
 - [x] **B379** **半屏窗口顶部圆角 rounded-t-lg → rounded-t-xl**
   · 只改 half-screen-dialog 面板（user / category / word / word-score / shared-invite 等共用这个外壳）；action-sheet / ui-dialog 的圆角不动。`borderRadius.xl` = 48rpx。
   **做完的标志**：half-screen-dialog 面板顶角用 `rounded-t-xl`；相关测试与 build 通过。
+
+- [x] **B380** **点词加载 toast 的标题显示当前单词**（用户 2026-12-22：「toast的标题 = 单词；」）
+  · 浏览态短按单词的 `wx.showLoading` 的 `title` 从固定「加载单词发音」改为这次点的 `word`；
+    回退词典链路的慢加载期间，toast 显示的就是所点的那个单词。
+  **做完的标志**：慢加载 loading 的标题 = 所点单词；相关测试、typecheck、build 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
