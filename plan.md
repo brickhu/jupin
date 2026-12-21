@@ -625,6 +625,15 @@
   传 `loading`，就绪后切 `unplay`；失败回 `unplay` 可重试（**不许停在永远转的 spinner**）。
   **做完的标志**：首次进首页 / 弱网时，按钮先转圈再变成喇叭；点转圈中的按钮不会静默无反应。
 
+- [ ] **B383** **单词发音不要带动底部响度背景**（用户 2026-12-22：「单词发声，不用影响底部背景
+  （跟随响度。放大，缩小。）」）
+  · 采样器里"引擎还在响"的兜底在 WebAudio 可用时只看 `webAudioStatus()`，不再用
+    `isAudioPlaying()` —— 它读的是共用的 InnerAudioContext，词典单词音也会让它为真，
+    把已暂停的原声误判成在播 ⇒ `npLevel` / `coverScale` 跟着单词音放大缩小。
+  · 旧基础库（没有 WebAudio）仍回退 InnerAudioContext；抽 `standardAudioAudible` 纯函数 + 单测守两路。
+  **做完的标志**：短按单词播放时 `playing=false`、`npLevel=0`、背景 scale 回 1（底部光不亮 / 不缩放）；
+  WebAudio 路径下 WebAudio 自己在播仍算数；相关测试、typecheck 通过。
+
 ### C. 上线 / 运维
 
 - [ ] **C1** dev / prod 跑迁移 **0031–0034** —— 内容是「清库 + id 缩到 16 位 + 删冗余列」；跑完靠 `SEED_ON_START` 重灌种子并上传新音频。⚠️ 推 `dev` 会自动触发（AUTO_MIGRATE + SEED_ON_START）

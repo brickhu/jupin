@@ -57,7 +57,8 @@ import { voiceFeedbackSrcOf } from '../../lib/voice-feedback'
 import { translationBoxMaxRpx } from '../../lib/article-font'
 
 import { navPadTop } from '../../lib/nav'
-import { stopVoice, webAudioStatus } from '../../lib/audio/webaudio'
+import { stopVoice, webAudioAvailable, webAudioStatus } from '../../lib/audio/webaudio'
+import { standardAudioAudible } from '../../lib/audio/standard-audible'
 import { createMicRecorder, type MicRecorder } from '../../lib/audio/mic-recorder'
 import { isAudioPlaying, playButtonClick, playSound, stopCues } from '../../lib/audio/play'
 import {
@@ -691,14 +692,15 @@ Component({
          *   用引擎/WebAudio 的播放状态 + 位置是否推进来兜底；
          *   只信 st.status 会在这种机型上把 activeWord 每 50ms 清成 -1，
          *   表现就是逐词高亮/动画完全失效。
+         * ⚠️ WebAudio 路径下只能看 WebAudio 状态：`isAudioPlaying()` 读的是共用
+         *   InnerAudioContext，单词发音也会让它为真 ⇒ 会把暂停的原声误判成在播，
+         *   底部响度光 / 背景缩放就跟着单词音动了（B383）。
          */
-        const engineAudible = (() => {
-          try {
-            return isAudioPlaying() || webAudioStatus() === 'playing'
-          } catch {
-            return false
-          }
-        })()
+        const engineAudible = standardAudioAudible({
+          webAudioAvailable,
+          webAudioStatus,
+          legacyPlaying: isAudioPlaying,
+        })
         const audible = st.status === 'playing' || engineAudible || (st.status === 'paused' && advanced)
         const playing = audible && !!cur && cur.articleId === st.articleId
         const patch: Record<string, unknown> = {}
