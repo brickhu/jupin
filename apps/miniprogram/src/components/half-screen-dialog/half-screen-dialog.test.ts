@@ -329,12 +329,12 @@ describe('half-screen-dialog 的精简标题条与安全区', () => {
   })
 
   it('主题工具类、styleIsolation、多 slot 与 220ms 收起动画保持', () => {
-    for (const token of ['bg-page-1', 'text-page-on', 'rounded-t-lg', 'border-page-2', 'border-2', 'border-solid', 'shadow-float']) {
+    for (const token of ['bg-page-1', 'text-page-on', 'rounded-t-xl', 'border-page-2', 'border-2', 'border-solid', 'shadow-float']) {
       expect(WXML).toContain(token)
     }
     expect(WXML).not.toContain('rounded-lg')
     expect(WXML).not.toContain('rounded-b-')
-    expect(WXML).not.toContain('rounded-t-xl')
+    expect(WXML).not.toContain('rounded-t-lg')
     expect(WXML).not.toContain('rounded-xl')
     expect(JSON_SRC.component).toBe(true)
     expect(JSON_SRC.styleIsolation).toBe('apply-shared')

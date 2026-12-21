@@ -27,6 +27,10 @@
 
 ## 在做
 
+- [ ] **B379** **半屏窗口顶部圆角 rounded-t-lg → rounded-t-xl**
+  · 只改 half-screen-dialog 面板（user / category / word / word-score / shared-invite 等共用这个外壳）；action-sheet / ui-dialog 的圆角不动。`borderRadius.xl` = 48rpx。
+  **做完的标志**：half-screen-dialog 面板顶角用 `rounded-t-xl`；相关测试与 build 通过。
+
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
