@@ -74,13 +74,13 @@ describe('排行榜卡片视图（leaderboard-view）', () => {
       { word: 'remember', score: 30 },
       { word: 'that', score: 70 },
     ])
-    expect(scored.wordPoints[0]).toEqual({ scoreText: '98', scoreClass: 'text-score-high' })
-    expect(scored.wordPoints[1]).toEqual({ scoreText: '30', scoreClass: 'text-score-bad' })
-    expect(scored.wordPoints[2]).toEqual({ scoreText: '70', scoreClass: 'text-score-normal' })
-    expect(scored.wordPoints[3]).toEqual({ scoreText: '—', scoreClass: '' })
+    expect(scored.wordPoints[0]).toEqual({ scoreText: '98', tone: 'high' })
+    expect(scored.wordPoints[1]).toEqual({ scoreText: '30', tone: 'bad' })
+    expect(scored.wordPoints[2]).toEqual({ scoreText: '70', tone: 'normal' })
+    expect(scored.wordPoints[3]).toEqual({ scoreText: '—', tone: '' })
 
     const plain = leaderboardSentenceOf(text, null)
-    expect(plain.wordPoints.every((p) => p.scoreText === '—' && p.scoreClass === '')).toBe(true)
+    expect(plain.wordPoints.every((p) => p.scoreText === '—' && p.tone === '')).toBe(true)
   })
 
   it('卡片：分数拆整数 / 小数，上榜时间用 reachedAt 且带「上榜」，保留点赞数与 liked', () => {
@@ -107,7 +107,7 @@ describe('排行榜卡片视图（leaderboard-view）', () => {
     expect(card.variants[0]).toBe('green')
     expect(card.variants[1]).toBe('red')
     expect(card.wordPoints[0]?.scoreText).toBe('98')
-    expect(card.wordPoints[1]?.scoreClass).toBe('text-score-bad')
+    expect(card.wordPoints[1]?.tone).toBe('bad')
     expect(card.dims).toEqual([])
     expect(card.durationMs).toBe(23_000)
   })

@@ -126,7 +126,7 @@ describe('排行榜首页（2026-12-18 改版）', () => {
     expect(PAGE).toContain('async onWordPlay(')
     expect(PAGE).toContain("playAudioUrl(src, '我的发音'")
     expect(PAGE).toContain('startMs: detail.startMs')
-    expect(PAGE).toContain('scoreClass: point?.scoreClass ?? \'\'')
+    expect(PAGE).toContain('tone: point?.tone ?? \'\'')
     expect(PAGE).toContain('fetchParticipationAudio(participationId)')
   })
 

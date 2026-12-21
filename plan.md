@@ -625,6 +625,16 @@
   传 `loading`，就绪后切 `unplay`；失败回 `unplay` 可重试（**不许停在永远转的 spinner**）。
   **做完的标志**：首次进首页 / 弱网时，按钮先转圈再变成喇叭；点转圈中的按钮不会静默无反应。
 
+- [ ] **B386** **排行榜点词提示条改为分数色底（50%）+ page-1 文字，词本身不按分数变色**
+  （用户 2026-12-22：不能逐音素标到单词上就不给单词文字标色；toast 底色用分数色，
+  文字用 page-1，透明度 50%）
+  · `word-speak-toast` 去掉单词的 `text-score-*` 着色（也不再叫 `scoreClass`）；新增 `tone`：
+    `wordPoints.tone` 用 `scoreLevelOf` 的四档；组件 WXML 用字面量三元把 tone 映成
+    `bg-score-bad / low / normal / high` 加 `/50`（动态 TS 不能写 slash 类）；没分数时回落默认 `bg-page-on/80`。
+  · 排行榜提示条把 `bgClass` 作为整条底色，单词和分数文字统一 `page-1`；首页仍用默认底色。
+  **做完的标志**：有分数的词 toast 底色 = 对应 score 色 50%，文字统一 page-1；无分数 / 首页仍默认底色；
+  相关测试、typecheck、build 通过。
+
 ### C. 上线 / 运维
 
 - [ ] **C1** dev / prod 跑迁移 **0031–0034** —— 内容是「清库 + id 缩到 16 位 + 删冗余列」；跑完靠 `SEED_ON_START` 重灌种子并上传新音频。⚠️ 推 `dev` 会自动触发（AUTO_MIGRATE + SEED_ON_START）

@@ -77,12 +77,15 @@ describe('首页浏览态短按单词听发音', () => {
     expect(TOAST_WXML).toContain('spinner-image')
     expect(TOAST_WXML).toContain('wx:if="{{playing}}"')
     expect(TOAST_WXML).toContain('{{word}}')
-    /** 可选分数：单/词按 text-score-* 上色；分数数值固定 page-1、直接跟在词后面 */
-    expect(TOAST_WXML).toContain('{{scoreClass}}')
+    /** 可选分数：底色用该词分数的 score 色（50%）；文字（单词 + 分数）统一 page-1，直接跟在词后面 */
+    expect(TOAST_WXML).toContain("tone === 'bad' ? 'bg-score-bad/50'")
+    expect(TOAST_WXML).toContain("tone === 'high' ? 'bg-score-high/50'")
+    expect(TOAST_WXML).toContain("'bg-page-on/80'")
+    expect(TOAST_WXML).not.toContain('{{scoreClass}}')
     expect(TOAST_WXML).toContain('wx:if="{{score}}"')
     expect(TOAST_WXML).toContain('text-page-1">{{score}}')
-    /** 提示条配色：背景 page-on 80%，前景（文字 + 图标）page-1 */
-    expect(TOAST_WXML).toContain('bg-page-on/80 text-page-1')
+    /** 默认（首页 / 缺分数）提示条配色：背景 page-on 80%，前景（文字 + 图标）page-1 */
+    expect(TOAST_WXML).toContain('text-page-1 {{tone')
     expect(TOAST_WXML).not.toContain('bg-[rgba(19,19,17,0.86)] text-primary-on')
   })
 

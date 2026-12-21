@@ -81,7 +81,7 @@ Page({
       canListen: true,
     },
     /** 单击词块：该用户这个词的录音提示条（同首页；带分数 / 分值色） */
-    wordSpeakToast: { visible: false, word: '', playing: false, score: '', scoreClass: '' },
+    wordSpeakToast: { visible: false, word: '', playing: false, score: '', tone: '' },
   },
 
   /** 这一屏看的是哪一句（页面参数） */
@@ -359,7 +359,7 @@ Page({
         word,
         playing: false,
         score: point?.scoreText ?? '—',
-        scoreClass: point?.scoreClass ?? '',
+        tone: point?.tone ?? '',
       },
     })
 
@@ -417,7 +417,7 @@ Page({
       s.endTimer = null
     }
     if (this.data.wordSpeakToast.visible) {
-      this.setData({ wordSpeakToast: { visible: false, word: '', playing: false, score: '', scoreClass: '' } })
+      this.setData({ wordSpeakToast: { visible: false, word: '', playing: false, score: '', tone: '' } })
     }
   },
 

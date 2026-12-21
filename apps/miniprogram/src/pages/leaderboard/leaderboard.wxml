@@ -92,5 +92,5 @@
   <!-- -- 给改代码的人 -- ⭐ 单击词块：该用户这个词的录音提示条（同首页样式；单词按分数上分值色 + 后面跟分数数值） -- -->
   <word-speak-toast show="{{wordSpeakToast.visible}}" word="{{wordSpeakToast.word}}"
                     playing="{{wordSpeakToast.playing}}" score="{{wordSpeakToast.score}}"
-                    score-class="{{wordSpeakToast.scoreClass}}" />
+                    tone="{{wordSpeakToast.tone}}" />
 </view>

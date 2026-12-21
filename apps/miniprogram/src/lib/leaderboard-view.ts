@@ -2,7 +2,7 @@ import { alignWordScores, formatScore, plainWordsOf } from '@jushuo/shared'
 import type { ArticleParticipationRow, ParticipationRecord, ScoreParts } from '@jushuo/shared'
 
 import { renderParts } from './score-parts'
-import { scoreClassOf } from './score-colors'
+import { scoreLevelOf, type ScoreLevel } from './score-colors'
 import { relTimeText } from './time-text'
 import { renderWordColors, wordVariantOf } from './word-colors'
 
@@ -39,8 +39,8 @@ export interface SentenceView {
 export interface WordPointView {
   /** 0–100 的整数分；没有这个词的评分则是 '—'（不补 0） */
   scoreText: string
-  /** `text-score-bad / low / normal / high`；没有分数 = '' */
-  scoreClass: string
+  /** 分数四档 key（提示条 WXML 用字面量映射成四档 score 色 50% 背景）；没有分数 = '' */
+  tone: ScoreLevel | ''
 }
 
 export interface LeaderboardCardView {
@@ -97,8 +97,8 @@ export function leaderboardWordPointsOf(
     const at = align[i]
     const hit = at === null || at === undefined ? undefined : list[at]
     const score = Number(hit?.score)
-    if (!hit || !Number.isFinite(score)) return { scoreText: '—', scoreClass: '' }
-    return { scoreText: String(Math.round(score)), scoreClass: scoreClassOf(score) }
+    if (!hit || !Number.isFinite(score)) return { scoreText: '—', tone: '' }
+    return { scoreText: String(Math.round(score)), tone: scoreLevelOf(score) }
   })
 }
 
