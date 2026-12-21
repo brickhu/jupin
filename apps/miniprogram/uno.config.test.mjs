@@ -112,6 +112,19 @@ describe('生成的 WXSS 满足小程序约束', () => {
     expect(css).not.toContain('lineHeight')
   })
 
+  it('Opacity 设计刻度：opacity-10..90 走 --opacity-*；0/100 仍走 Uno 默认', async () => {
+    const { css } = await gen(
+      '<view class="opacity-10 opacity-50 opacity-90 opacity-0 opacity-100">',
+    )
+    expect(css).toContain('--opacity-10:0.1')
+    expect(css).toContain('--opacity-50:0.5')
+    expect(css).toContain('--opacity-90:0.9')
+    expect(css).toContain('.opacity-50{opacity:var(--opacity-50);}')
+    expect(css).toContain('.opacity-90{opacity:var(--opacity-90);}')
+    expect(css).toContain('.opacity-0{opacity:0;}')
+    expect(css).toContain('.opacity-100{opacity:1;}')
+  })
+
   it('原生透明度：text-primary/20 通过 RGB 通道', async () => {
     const { css } = await gen('<view class="text-primary/20 bg-page-on/10">')
     expect(css).toContain('rgba(var(--colors-primary-rgb), 0.2)')

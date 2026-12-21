@@ -18,7 +18,7 @@
     <view wx:for="{{syllables}}" wx:key="index" wx:for-item="syl" class="inline-block relative">
       <text class="transition-[color] duration-[260ms]">{{syl.pre}}{{syl.lead}}{{syl.rest}}</text>
       <!-- -- 给改代码的人 -- ⭐ 下划线绝对定位、不占布局；只有 recording 的 underline 显示，结果评分不画线（B227 / B231） -->
-      <view class="absolute left-[5%] right-[5%] bottom-0 h-[1px] bg-current transition-opacity duration-[260ms] {{variant === 'underline' ? 'opacity-35' : 'opacity-0'}}"></view>
+      <view class="absolute left-[5%] right-[5%] bottom-0 h-[1px] bg-current transition-opacity duration-[260ms] {{variant === 'underline' ? 'opacity-40' : 'opacity-0'}}"></view>
     </view>
   </view>
   <!-- -- 给改代码的人 -- 无音节（最佳战绩页的 parts 不带 syllables）走这条：线同样绝对定位，不能改成词块边框 -->

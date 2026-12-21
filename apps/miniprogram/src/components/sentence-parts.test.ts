@@ -60,7 +60,7 @@ describe('sentence-item', () => {
     expect(ITEM_WXML).not.toContain('border-b-score-')
     expect(ITEM_WXML).not.toContain('border-b-dotted')
     // 线只切 recording 的 underline，不再按 red / yellow / green / normal 画评分线
-    expect(ITEM_WXML).toContain("{{variant === 'underline' ? 'opacity-35' : 'opacity-0'}}")
+    expect(ITEM_WXML).toContain("{{variant === 'underline' ? 'opacity-40' : 'opacity-0'}}")
     expect(ITEM_WXML).toContain('h-[1px] bg-current')
     expect(ITEM_WXML).not.toContain("variant === 'red' ? 'border")
   })

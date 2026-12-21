@@ -53,7 +53,7 @@
     <view class="fixed left-0 right-0 bottom-0 h-[calc(340rpx_+_env(safe-area-inset-bottom))] z-[19] pointer-events-none bg-page-1 [mask-image:linear-gradient(to_bottom,rgba(0,0,0,0)_0%,black_55%,black_100%)] [-webkit-mask-image:linear-gradient(to_bottom,rgba(0,0,0,0)_0%,black_55%,black_100%)]"></view>
 
     <view class="fixed left-[56rpx] right-[56rpx] bottom-[calc(24rpx_+_env(safe-area-inset-bottom))] z-20 flex flex-col items-center">
-      <view class="w-full h-[var(--dock-h,104rpx)] rounded-full bg-page-on text-page-1 flex items-center justify-center gap-2 text-sm" bindtap="onShare" hover-class="opacity-85">
+      <view class="w-full h-[var(--dock-h,104rpx)] rounded-full bg-page-on text-page-1 flex items-center justify-center gap-2 text-sm" bindtap="onShare" hover-class="opacity-90">
         <ui-icon class="text-xl" name="local:share" />
         <text>分享最佳战绩</text>
       </view>

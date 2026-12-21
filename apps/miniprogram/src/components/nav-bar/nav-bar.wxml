@@ -24,8 +24,8 @@
       -- 给改代码的人 --
       leaveDisabled = 确认请求在飞：左侧压暗且不响应（见 nav-bar.ts 的同名属性）。
     -->
-    <view class="flex items-center flex-none pl-[24rpx] box-border {{leaveDisabled ? 'opacity-35' : ''}}" style="width:{{sideWidth}}px;"
-          bindtap="onLeftTap" hover-class="{{leaveDisabled || loading ? 'none' : 'opacity-55'}}">
+    <view class="flex items-center flex-none pl-[24rpx] box-border {{leaveDisabled ? 'opacity-40' : ''}}" style="width:{{sideWidth}}px;"
+          bindtap="onLeftTap" hover-class="{{leaveDisabled || loading ? 'none' : 'opacity-60'}}">
       <!--
         ⭐ loading：左侧统一变成转圈（先于 avatar / home / back 三种模式判断），
         同时 onLeftTap 会 return，返回按钮不再响应任何点击。

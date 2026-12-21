@@ -180,7 +180,8 @@ UnoCSS 默认 theme   @unocss/preset-mini                   ← 默认调色板
 （各含 `DEFAULT/weak/strong/on`）、`score`（`bad/low/normal/high`）、`assessment`
 （`accent/fluency/accuracy`）；`energy` 是设计变量表之外的既有特殊色。
 数字刻度是 `spacing` 0–10（8rpx 一格；11–20 是同一网格的延续）、
-`fontSize` xxs–display、`lineHeight` tight/normal/loose、`borderRadius` none–full。
+`fontSize` xxs–display、`lineHeight` tight/normal/loose、`borderRadius` none–full、
+`opacity` 10–90（`--opacity-*` 变量；`opacity-50` 产出 `var(--opacity-50)`，0 / 100 走 Uno 默认）。
 值在 `rawTheme`，写工具类时用 `p-4` / `text-md` / `rounded-md` / `bg-page-1` 等。
 
 ### 当前的语义 token

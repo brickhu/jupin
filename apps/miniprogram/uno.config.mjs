@@ -131,6 +131,18 @@ const rawTheme = {
     normal: '35.2rpx',
     loose: '48rpx',
   },
+  /** Numbers / Opacity：设计值 10–90 是百分比，UnoCSS 的 opacity 用 0–1 小数。 */
+  opacity: {
+    '10': '0.1',
+    '20': '0.2',
+    '30': '0.3',
+    '40': '0.4',
+    '50': '0.5',
+    '60': '0.6',
+    '70': '0.7',
+    '80': '0.8',
+    '90': '0.9',
+  },
   /** Numbers / borderRadius：设计值（px）×2 = rpx；full 沿用 9999rpx 的封顶写法。 */
   borderRadius: {
     none: '0rpx',
@@ -271,6 +283,7 @@ export default {
         scaleInto(light, theme.spacing, '--spacing-')
         scaleInto(light, theme.fontSize, '--fontSize-')
         scaleInto(light, theme.borderRadius, '--borderRadius-')
+        scaleInto(light, theme.opacity, '--opacity-')
         /** 组件级的固定值也走变量：玻璃态的模糊半径、按钮描边宽度 */
 
         const decl = (m) => [...m.entries()].map(([k, v]) => k + ':' + v).join(';')
@@ -307,6 +320,12 @@ export default {
   ],
 
   rules: [
+    // 设计变量 Opacity/10..90 → opacity-10..90（走 --opacity-* 变量，值来自 rawTheme）。
+    // 只拦这些设计刻度；opacity-0/100 等其它值继续交给 preset-mini 的默认规则。
+    [
+      new RegExp('^opacity-(' + Object.keys(rawTheme.opacity).join('|') + ')$'),
+      ([, key]) => ({ opacity: 'var(--opacity-' + key + ')' }),
+    ],
     // 需要「非 token 刻度」的动画走显式规则；组件只写 animate-bo-spin
     [/^animate-bo-spin$/, () => ({ animation: 'bo-spin 0.8s linear infinite' })],
     // 骨架流光：背景渐变 + 位移动画绑在一个工具类里

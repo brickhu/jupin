@@ -51,14 +51,14 @@
           list-item data-i="{{index}}" bindtap="onSelect"
           style="background:{{item.bg}};color:{{item.fg}}">
       <text class="block text-30rpx leading-[1.45]">{{item.text}}</text>
-      <text class="block mt-2 text-22rpx leading-[1.45] opacity-55" wx:if="{{item.translation}}">{{item.translation}}</text>
+      <text class="block mt-2 text-22rpx leading-[1.45] opacity-60" wx:if="{{item.translation}}">{{item.translation}}</text>
       <!--
         -- 给改代码的人 --
         取消收藏：88rpx 命中区、透明度压到 35%（不抢正文视觉），catchtap 截住冒泡。
         ⚠️ 用文字字形而不是 ui-icon：那个图标走 CSS mask + currentColor + em，
            三点 Skyline 都不支持，真机上是"看得到按钮、看不到图标"。
       -->
-      <view wx:if="{{removable}}" class="absolute right-2.5 top-2.5 w-[88rpx] h-[88rpx] flex items-center justify-center opacity-35"
+      <view wx:if="{{removable}}" class="absolute right-2.5 top-2.5 w-[88rpx] h-[88rpx] flex items-center justify-center opacity-40"
             data-i="{{index}}" catchtap="onRemove">
         <text class="text-36rpx leading-[1]">♥</text>
       </view>
