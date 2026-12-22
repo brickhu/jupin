@@ -4,20 +4,31 @@ import { renderWordColors, wordScoreTierOf, wordToneOf, WORD_TONES } from './wor
 
 /**
  * ⭐ 逐词色阶（2026-12-22 定）：每 10 分一档，0–90 共十档。
- *   0–9.99 → 0、10–19.99 → 10 … 89.99 → 80、≥90（含 100）→ 90。
+ *   按界面显示的整数词分（Math.round）取档：0–9 → 0、10–19 → 10 … ≥90 → 90。
  */
 describe('wordScoreTierOf / wordToneOf —— 词分 → 0–90 档位', () => {
-  it('⭐ 0/10/20/…/90 的边界：floor 到十位、最高 90、非有限分不给档', () => {
+  it('⭐ 按显示整数分四舍五入后再取十档；60 与 65同档、59.711 显示 60 也同档', () => {
     expect(wordScoreTierOf(5)).toBe(0)
-    expect(wordScoreTierOf(9.99)).toBe(0)
+    expect(wordScoreTierOf(9.4)).toBe(0)
+    expect(wordScoreTierOf(9.5)).toBe(10) // 显示 10
+    expect(wordScoreTierOf(9.99)).toBe(10)
     expect(wordScoreTierOf(10)).toBe(10)
-    expect(wordScoreTierOf(19.99)).toBe(10)
+    expect(wordScoreTierOf(19.4)).toBe(10)
+    expect(wordScoreTierOf(19.5)).toBe(20) // 显示 20
     expect(wordScoreTierOf(20)).toBe(20)
-    expect(wordScoreTierOf(29.99)).toBe(20)
+    expect(wordScoreTierOf(29.99)).toBe(30)
+    expect(wordScoreTierOf(59.4)).toBe(50)
+    expect(wordScoreTierOf(59.5)).toBe(60) // 显示 60
+    expect(wordScoreTierOf(59.711)).toBe(60) // 用户报的 60 / 65 同色
     expect(wordScoreTierOf(60)).toBe(60)
+    expect(wordScoreTierOf(65)).toBe(60)
+    expect(wordScoreTierOf(69.4)).toBe(60)
+    expect(wordScoreTierOf(69.5)).toBe(70) // 显示 70
     expect(wordScoreTierOf(84.99)).toBe(80)
     expect(wordScoreTierOf(85)).toBe(80)
-    expect(wordScoreTierOf(89.99)).toBe(80)
+    expect(wordScoreTierOf(89.4)).toBe(80)
+    expect(wordScoreTierOf(89.5)).toBe(90) // 显示 90
+    expect(wordScoreTierOf(89.99)).toBe(90)
     expect(wordScoreTierOf(90)).toBe(90)
     expect(wordScoreTierOf(100)).toBe(90)
     expect(wordScoreTierOf(Number.NaN)).toBeNull()
@@ -44,16 +55,17 @@ describe('wordScoreTierOf / wordToneOf —— 词分 → 0–90 档位', () => {
 })
 
 describe('renderWordColors —— 所有词块共用同一条色阶（实际词分）', () => {
-  it('⭐ 按实际分数取档：5→score-0、10→score-10、19.99→score-10、55→score-50、90→score-90', () => {
-    const views = renderWordColors('five ten twenty fifty ninety', [
+  it('⭐ 按显示整数词分取档：5→score-0、10→score-10、19.4→score-10、55→score-50、59.711 与 65→score-60', () => {
+    const views = renderWordColors('simplicity sixtyfive five ten twenty fifty', [
+      { word: 'simplicity', score: 59.711 },
+      { word: 'sixtyfive', score: 65 },
       { word: 'five', score: 5 },
       { word: 'ten', score: 10 },
-      { word: 'twenty', score: 19.99 },
+      { word: 'twenty', score: 19.4 },
       { word: 'fifty', score: 55 },
-      { word: 'ninety', score: 90 },
     ])
-    expect(views.map((w) => w.variant)).toEqual(['score-0', 'score-10', 'score-10', 'score-50', 'score-90'])
-    expect(views.map((w) => w.color)).toEqual(['#E40400', '#F44431', '#F44431', '#DADCC5', '#34CF00'])
+    expect(views.map((w) => w.variant)).toEqual(['score-60', 'score-60', 'score-0', 'score-10', 'score-10', 'score-50'])
+    expect(views.map((w) => w.color)).toEqual(['#D6FA83', '#D6FA83', '#E40400', '#F44431', '#F44431', '#DADCC5'])
   })
 
   it('没有该词评分 / 非有限分数 ⇒ 不上色（不冒充 0 分档）', () => {

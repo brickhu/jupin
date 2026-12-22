@@ -71,17 +71,21 @@ describe('shareCardTokensOf —— 逐词分值色', () => {
     ])
   })
 
-  it('⭐ 边界：低于 10 → 0 档，非有限词分不铺色（不是 0 分档）', () => {
-    expect(shareCardTokensOf('one two three four', [
+  it('⭐ 边界：与页面同一取整（9.99 显示 10 → 10 档）；59.711 显示 60 → 60 档同 65；非有限不铺色', () => {
+    expect(shareCardTokensOf('one two three four five six', [
       { word: 'one', score: 5 },
       { word: 'two', score: 9.99 },
       { word: 'three', score: 10 },
       { word: 'four', score: Number.NaN },
+      { word: 'five', score: 59.711 },
+      { word: 'six', score: 65 },
     ])).toEqual([
       { text: 'one', color: '#E40400', scored: true },
-      { text: 'two', color: '#E40400', scored: true },
+      { text: 'two', color: '#F44431', scored: true },
       { text: 'three', color: '#F44431', scored: true },
       { text: 'four', color: '#111111', scored: false },
+      { text: 'five', color: '#D6FA83', scored: true },
+      { text: 'six', color: '#D6FA83', scored: true },
     ])
   })
 

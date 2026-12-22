@@ -3,7 +3,10 @@ import { alignWordScores, plainWordsOf } from '@jushuo/shared'
 /**
  * ⭐ **逐词分值色阶（2026-12-22 定）**：0–90 每 10 分一档、每档一个颜色。
  *
- * 取档：score <10 → 0，10–19.99 → 10，…，≥90（含 100）→ 90；非有限分数不留色。
+ * 取档：按**界面显示的整数词分**（四舍五入，见 word-score-detail 的 Math.round(w.score)）：
+ *   0–9 → 0、10–19 → 10 … 80–89 → 80、≥90（含 100）→ 90；非有限分数不留色。
+ * ⚠️ 不能用未取整的原始分取档：59.711 显示为 60，若按原分落到 50 档，同一界面的
+ *    「60 分」色块与 60–69 档色就分叉（60 / 65 也会被误判成两个颜色）。
  * 色值镜像 `apps/miniprogram/uno.config.mjs` 的 `theme.colors.score[0..90]`：
  *   · 页面词块的 `bg-score-{tier}/20` 必须写在 WXML 字面量里（build 才会把 `/` 改写成 `_sl_`）；
  *   · 分享卡 Canvas 拿不到 CSS 变量，用同色的 `hex`。
@@ -36,11 +39,19 @@ export const WORD_TONES: readonly WordTone[] = [
   { tier: 90, variant: 'score-90', textClass: 'text-score-90', hex: '#34CF00' },
 ]
 
-/** score → 0..90 的刻度；NaN / ±∞ ⇒ null（不铺色，不能冒充 0 分档） */
+/**
+ * 显示用整数词分（与 `word-score-detail.ts` 的 `Math.round(hit.score)` 同一取整）。
+ * 词块标色、点词提示条、词级明细色、分享卡色都以这个整数分取档。
+ */
+export function wordScoreShownOf(score: number): number {
+  return Math.round(Math.max(0, Math.min(100, score)))
+}
+
+/** 显示后的整数词分 → 0..90 的十档；NaN / ±∞ ⇒ null（不铺色，不能冒充 0 分档） */
 export function wordScoreTierOf(score: number): WordScoreTier | null {
   if (!Number.isFinite(score)) return null
-  const value = Math.max(0, Math.min(100, score))
-  return Math.min(90, Math.floor(value / 10) * 10) as WordScoreTier
+  const shown = wordScoreShownOf(score)
+  return Math.min(90, Math.floor(shown / 10) * 10) as WordScoreTier
 }
 
 /** score → 这一档的色阶（含页面 class 的 hex）；无有效分数 ⇒ null */
