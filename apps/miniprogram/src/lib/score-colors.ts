@@ -1,8 +1,9 @@
 /**
- * ⭐ **分数四档的唯一映射**：分数 → bad / low / normal / high → `text-score-*`。
+ * ⭐ **总分四档的唯一映射**：分数 → bad / low / normal / high → `text-score-*`。
  *
  * 判据仍然在 `@jushuo/shared` 的 `wordLevel`（<40 / 40–59 / 60–84 / ≥85），
  * 这里只负责把 perfect/partial/ok/bad 翻成主题里的 score 四档。
+ * ⚠️ 只用于**总分**（分数卡 / 分数环 / 分享卡总分）；逐词用 `word-colors.ts` 的 0–90 十档。
  *
  * ⚠️ 类名必须是**字面量**（下面的 map），UnoCSS 构建期才扫得到；
  *    不要在 WXML/TS 里拼 'text-score-' + level。

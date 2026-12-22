@@ -93,7 +93,7 @@ describe('wordScoreViewOf —— 抽屉展示视图', () => {
     )[0]
     const v = wordScoreViewOf(d)
     expect(v.scoreText).toBe('95')
-    expect(v.scoreClass).toBe('text-score-high')
+    expect(v.scoreClass).toBe('text-score-90')
     expect(v.dpLabel).toBe('发音正常')
     expect(v.stress).toBe('重读')
     expect(v.sylls).toEqual([

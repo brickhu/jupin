@@ -33,7 +33,7 @@ import {
 import { playAudioUrl, playerState as playbackState, stopAudio } from '../../lib/playback'
 import { playWordPronunciation } from '../../lib/audio/word-pronounce'
 import { fetchArticleContent } from '../../lib/content'
-import { scoreLevelOf } from '../../lib/score-colors'
+import { wordToneOf } from '../../lib/word-colors'
 import * as me from '../../lib/store'
 import { ROUTES, go, openSearchPage } from '../../lib/route'
 import { ENV } from '../../config'
@@ -582,7 +582,7 @@ Page({
         word,
         playing: false,
         score: hasScore ? String(Math.round(detail.score)) : '—',
-        tone: hasScore ? scoreLevelOf(detail.score) : '',
+        tone: hasScore ? (wordToneOf(detail.score)?.variant ?? '') : '',
       },
     })
 

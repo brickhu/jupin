@@ -1452,7 +1452,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         value: d.value,
         pct: Math.round(d.pct),
       })),
-      wordClasses: renderWordColors(text, (r.words ?? []) as never).map((w) => w.cls),
+      wordClasses: renderWordColors(text, (r.words ?? []) as never).map((w) => w.variant),
       durationMs: Number(r.durationMs) || 0,
       /**
        * 本机还留着这一把的录音就直接播它（省一次取址）；没有就让 user-voice

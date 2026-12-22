@@ -73,24 +73,18 @@ function toRow(r: ParticipationRecord): Row {
         : []
   const text = r.text ?? r.words.map((w) => w.text).join(' ')
   /**
-   * ⭐ 逐词下划线复用 `renderWordColors`（与结果弹窗、评测详情同一套判据与对齐）。
-   * ⚠️ 没有逐词分（老数据 / 未采纳）时全部 cls 为空 ⇒ 继承当前色，不猜。
+   * ⭐ 逐词下划线复用 `renderWordColors`（与结果弹窗、排行榜同一套 0–90 十档色阶与对齐）。
+   * ⚠️ 没有逐词分（老数据 / 未采纳）时全部 color 为空 ⇒ 继承当前色，不猜。
    */
   /**
    * ⚠️⚠️ 用 **rich-text 节点**而不是「一堆内联 <text>」：
    *    内联元素之间没有空白字符时**不产生换行机会**，整句会溢出卡片（真机实测）。
    *    这里每个词带上尾随空格 ⇒ 正常换行；颜色用内联 style（rich-text 支持）。
    */
-  /** 分值色只画下划线，不再给字上色（rich-text 用 border-bottom 模拟） */
-  const UNDERLINE: Record<string, string> = {
-    'text-score-bad': '#FF4C4C',
-    'text-score-low': '#FBCA58',
-    'text-score-normal': '#0A7178',
-    'text-score-high': '#13a200',
-  }
+  /** 分值色只画下划线，不再给字上色（rich-text 用 border-bottom 模拟）；颜色来自词分所在刻度 */
   const rich: RichNode[] = renderWordColors(text, r.wordScores ?? []).map((w) => ({
     name: 'span',
-    attrs: { style: UNDERLINE[w.cls] ? 'line-height:1;border-bottom:2px dotted ' + UNDERLINE[w.cls] : '' },
+    attrs: { style: w.color ? 'line-height:1;border-bottom:2px dotted ' + w.color : '' },
     children: [{ type: 'text', text: w.text + ' ' }],
   }))
   return {

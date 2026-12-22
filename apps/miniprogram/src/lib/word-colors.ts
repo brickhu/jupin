@@ -1,51 +1,81 @@
 import { alignWordScores, plainWordsOf } from '@jushuo/shared'
 
-import { scoreLevelOf } from './score-colors'
+/**
+ * ⭐ **逐词分值色阶（2026-12-22 定）**：0–90 每 10 分一档、每档一个颜色。
+ *
+ * 取档：score <10 → 0，10–19.99 → 10，…，≥90（含 100）→ 90；非有限分数不留色。
+ * 色值镜像 `apps/miniprogram/uno.config.mjs` 的 `theme.colors.score[0..90]`：
+ *   · 页面词块的 `bg-score-{tier}/20` 必须写在 WXML 字面量里（build 才会把 `/` 改写成 `_sl_`）；
+ *   · 分享卡 Canvas 拿不到 CSS 变量，用同色的 `hex`。
+ * ⚠️ 这套是**逐词**的刻度（词块 / 词级明细 / 点词提示条）；总分与维度仍用四档 `score-colors`。
+ */
+export const WORD_SCORE_TIERS = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90] as const
+export type WordScoreTier = (typeof WORD_SCORE_TIERS)[number]
+export type WordToneVariant = `score-${WordScoreTier}`
+
+export interface WordTone {
+  tier: WordScoreTier
+  /** `<sentence-item>` 的 variant；也是 word-speak-toast 的 tone */
+  variant: WordToneVariant
+  /** 词级明细大分数用的文字色 class（不透明；与 Uno 同刻度） */
+  textClass: string
+  /** 分享卡 Canvas 用（与 Uno 色值逐项一致） */
+  hex: string
+}
+
+export const WORD_TONES: readonly WordTone[] = [
+  { tier: 0, variant: 'score-0', textClass: 'text-score-0', hex: '#E40400' },
+  { tier: 10, variant: 'score-10', textClass: 'text-score-10', hex: '#F44431' },
+  { tier: 20, variant: 'score-20', textClass: 'text-score-20', hex: '#F17941' },
+  { tier: 30, variant: 'score-30', textClass: 'text-score-30', hex: '#F3985F' },
+  { tier: 40, variant: 'score-40', textClass: 'text-score-40', hex: '#F0C368' },
+  { tier: 50, variant: 'score-50', textClass: 'text-score-50', hex: '#DADCC5' },
+  { tier: 60, variant: 'score-60', textClass: 'text-score-60', hex: '#D6FA83' },
+  { tier: 70, variant: 'score-70', textClass: 'text-score-70', hex: '#A2FA3F' },
+  { tier: 80, variant: 'score-80', textClass: 'text-score-80', hex: '#75F72B' },
+  { tier: 90, variant: 'score-90', textClass: 'text-score-90', hex: '#34CF00' },
+]
+
+/** score → 0..90 的刻度；NaN / ±∞ ⇒ null（不铺色，不能冒充 0 分档） */
+export function wordScoreTierOf(score: number): WordScoreTier | null {
+  if (!Number.isFinite(score)) return null
+  const value = Math.max(0, Math.min(100, score))
+  return Math.min(90, Math.floor(value / 10) * 10) as WordScoreTier
+}
+
+/** score → 这一档的色阶（含页面 class 的 hex）；无有效分数 ⇒ null */
+export function wordToneOf(score: number): WordTone | null {
+  const tier = wordScoreTierOf(score)
+  return tier === null ? null : (WORD_TONES.find((t) => t.tier === tier) ?? null)
+}
 
 /**
- * ⭐ **给逐词上色** —— 结果弹窗与评测详情页**共用这一份**（2026-10 抽出来）。
- *
- * ⚠️ 抽出来的理由不是"少写几行"：两处画的是**同一份分数**，
- *    颜色判据一旦各写一遍就会漂移（一处改了阈值、另一处没改），
- *    而用户会在弹窗和详情页上看到**同一个词两种颜色** ✗
- *
- * 判据在 @jushuo/shared 的 `wordLevel`（与挑战列表同一处）；
- * 对齐在 `alignWordScores` —— 引擎词表可能多一个插入词或漏一个词，
- * 按下标硬套会让从错位处往后**每个词的颜色都是别人的**。
+ * ⭐ 把 `renderWordColors` 产出的 variant 翻成 sentence-item 可用的值。
+ * 不认识的值一律 plain（不铺色）—— 不能凭空给一个分数档位。
  */
+export function wordVariantOf(variant: string): WordToneVariant | 'plain' {
+  return WORD_TONES.find((t) => t.variant === variant)?.variant ?? 'plain'
+}
+
 export interface ColoredWord {
   /** 稳定的 key（同一个词可能出现多次，不能用 text 当 key） */
   i: number
   text: string
-  /** score 四档的 key：'text-score-high' / 'low' / 'bad' / ''（空 = normal，不标记） */
-  cls: string
-  /**
-   * ⭐ 这个词的音标（⭐ 可选 ✓ —— 由调用方补进来，见 reading.ts 的说明 ✓）
-   *
-   * ⚠️ 为什么放在这里而不是 `renderWordColors` 里算 ✗：
-   *    那个函数的入参只有**评分结果**（⭐ word/score/dp ✓），拿不到正文的音标 ✓
-   *    ⚠️ 而正文的 `words[i].ipa` 与这里的下标**一一对应** ✓（⭐ 同一个切词规则 ✓）
-   *    ⇒ ⭐ 所以由调用方合并最省事、也最不容易错 ✓
-   */
+  /** 新 0–90 刻度 variant（'score-0' … 'score-90'）；空 = 没有这一词的评分 */
+  variant: WordToneVariant | ''
+  /** 同一档的色值（给 rich-text 下划线等直接写 inline style 的地方） */
+  color: string
+  /** ⭐ 这个词的音标（可选 —— 由调用方补进来，见 reading.ts） */
   ipa?: string
 }
 
 /**
- * ⭐ 把 `renderWordColors` 产出的 class 翻成 sentence-item 的 variant。
- * ⚠️ 两处（player confirm / 最佳战绩）共用这一个映射，避免颜色语义漂移。
+ * ⭐ **给逐词上色** —— 结果弹窗、最佳战绩、排行榜、我的挑战共用这一份。
+ *
+ * ⚠️ 对齐走 `alignWordScores`：引擎词表可能多/少词，按位置硬套会从错位处起整句串色。
+ * ⚠️ 档位只看**实际词分**（word.score，已是 v5 修正词分），不看 dp / badPhones：
+ *    `wordLevel` 四档色不再用于词块；背景 class 在 sentence-item.wxml 里按 variant 字面量映射。
  */
-export function wordVariantOf(cls: string): 'plain' | 'normal' | 'red' | 'yellow' | 'green' {
-  // 评分正常（60–84）= normal：score.normal 的 20% 背景
-  if (cls === 'text-score-normal') return 'normal'
-  // 没有评分 / 对不上 / 旧数据 = plain：不铺背景（不能冒充“正常得分”）
-  if (!cls) return 'plain'
-  // score token（新）与旧语义类都认：老数据 / 外部可能还传 success/warning/error
-  if (cls === 'text-score-high' || cls === 'text-success') return 'green'
-  if (cls === 'text-score-low' || cls === 'text-warning') return 'yellow'
-  if (cls === 'text-score-bad' || cls === 'text-error') return 'red'
-  return 'plain'
-}
-
 export function renderWordColors(
   text: string,
   scored: { word?: string; score: number; dp?: string }[],
@@ -55,18 +85,8 @@ export function renderWordColors(
   return plain.map((t, i) => {
     const at = align[i]
     const w = at === null || at === undefined ? undefined : scored[at]
-    // ⚠️ 对不上（插入 / 漏读，或老成绩没有逐词）→ 不上色，不猜
-    const lvl = w ? scoreLevelOf(w.score) : ''
-    /**
-     * 颜色语义：high=绿，normal=teal，low=黄，bad=红。
-     * 四档全部来自 uno.config 的 theme.colors.score（含 score.normal）—— 词块用它铺 20% 背景。
-     * ⚠️ 红不是“分数低一点”，而是“基本没读对”；黄才是“部分音错”。
-     */
-    if (!lvl) return { i, text: t, cls: '' }
-    // 60–84（normal）有自己的分值色（score.normal）
-    if (lvl === 'normal') return { i, text: t, cls: 'text-score-normal' }
-    if (lvl === 'high') return { i, text: t, cls: 'text-score-high' }
-    if (lvl === 'low') return { i, text: t, cls: 'text-score-low' }
-    return { i, text: t, cls: 'text-score-bad' }
+    const tone = w ? wordToneOf(Number(w.score)) : null
+    if (!tone) return { i, text: t, variant: '', color: '' }
+    return { i, text: t, variant: tone.variant, color: tone.hex }
   })
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { scoreClassOf, scoreLevelOf } from './score-colors'
 
 /**
- * ⭐ 总分和逐词共用同一套分带（shared 的 wordLevel）：
+ * ⭐ 总分四档（shared 的 wordLevel）；逐词 0–90 十档见 word-colors.test.ts：
  *    <40 bad / 40–59 low / 60–84 normal / ≥85 high。
  */
 describe('scoreLevelOf / scoreClassOf', () => {

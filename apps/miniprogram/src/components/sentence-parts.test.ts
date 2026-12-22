@@ -17,7 +17,7 @@ const BEST_WXML = read('../pages/personal-best/index.wxml')
 
 /**
  * ⭐ 句子组件（sentence / sentence-item）—— 两处共用，守门三件事：
- *    · atom 支持 text/punct/link + plain/normal/underline/red/yellow/green
+ *    · atom 支持 text/punct/link + score-0..90 十档色阶 / plain / underline
  *    · 两层都是 virtualHost（否则宿主节点会把 flex 排版/基线撑歪）
  *    · player 与最佳战绩走同一份 variant 映射，不再各自写红黄绿
  */
@@ -27,16 +27,17 @@ describe('sentence-item', () => {
     expect(ITEM_WXML).toContain('{{text}}')
   })
 
-  it('⭐ 支持 plain / normal / underline / red / yellow / green', () => {
-    expect(ITEM_WXML).toContain("variant === 'normal'")
+  it('⭐ 支持 plain / underline / score-0…score-90 十档色阶背景', () => {
     expect(ITEM_WXML).toContain("variant === 'underline'")
-    expect(ITEM_WXML).toContain("variant === 'red'")
-    expect(ITEM_WXML).toContain("variant === 'yellow'")
-    expect(ITEM_WXML).toContain("variant === 'green'")
-    expect(ITEM_WXML).toContain('bg-score-bad/20')
-    expect(ITEM_WXML).toContain('bg-score-low/20')
-    expect(ITEM_WXML).toContain('bg-score-high/20')
-    expect(ITEM_WXML).toContain('bg-score-normal/20')
+    for (const t of [0, 10, 20, 30, 40, 50, 60, 70, 80, 90]) {
+      expect(ITEM_WXML).toContain(`variant === 'score-${t}' ? 'bg-score-${t}/20'`)
+    }
+    /** 旧的 bad/low/normal/high 四档词块色退役：别在这里再画一条旧路 */
+    expect(ITEM_WXML).not.toContain('bg-score-bad/20')
+    expect(ITEM_WXML).not.toContain('bg-score-low/20')
+    expect(ITEM_WXML).not.toContain('bg-score-high/20')
+    expect(ITEM_WXML).not.toContain('bg-score-normal/20')
+    expect(ITEM_WXML).not.toContain('bg-opacity-')
     expect(ITEM_WXML).not.toContain('border-b-score-')
     expect(ITEM_WXML).not.toContain('border-b-dotted')
     expect(ITEM_WXML).not.toContain('text-score-')
@@ -69,11 +70,9 @@ describe('sentence-item', () => {
     const syll = /<view wx:if="\{\{syllables\.length\}\}"[^>]*class="([^"]*)"/.exec(ITEM_WXML)?.[1] ?? ''
     const plain = /<view wx:else[^>]*class="([^"]*)"/.exec(ITEM_WXML)?.[1] ?? ''
     for (const cls of [syll, plain]) {
-      expect(cls).toContain("variant === 'red' ? 'bg-score-bad/20'")
-      expect(cls).toContain("variant === 'yellow' ? 'bg-score-low/20'")
-      expect(cls).toContain("variant === 'green' ? 'bg-score-high/20'")
-      // normal 也是 score 的第四档：用 score-normal 的 20% 透明（不再借 page-on）
-      expect(cls).toContain("variant === 'normal' ? 'bg-score-normal/20'")
+      for (const t of [0, 10, 20, 30, 40, 50, 60, 70, 80, 90]) {
+        expect(cls).toContain(`variant === 'score-${t}' ? 'bg-score-${t}/20'`)
+      }
       // 只保留左右内边距 0.14em；上下内边距为 0（py 去掉）
       expect(cls).toContain('px-[0.14em]')
       expect(cls).not.toContain('p-[0.14em]')
@@ -84,9 +83,9 @@ describe('sentence-item', () => {
       expect(cls).not.toContain('shadow-')
       expect(cls).toContain('transition-[opacity,background-color]')
     }
-    // 四种档位各两处（两条分支）；underline（录音）没有背景
-    for (const bg of ['bg-score-bad/20', 'bg-score-low/20', 'bg-score-high/20', 'bg-score-normal/20']) {
-      expect(ITEM_WXML.split(bg).length - 1).toBe(2)
+    // 十档背景字面量各两处（有音节 / 无音节两条分支）；plain / underline 无背景
+    for (const t of [0, 10, 20, 30, 40, 50, 60, 70, 80, 90]) {
+      expect(ITEM_WXML.split(`'bg-score-${t}/20'`).length - 1).toBe(2)
     }
     expect(ITEM_WXML).not.toContain('bg-clip-content')
     expect(ITEM_WXML).not.toContain('shadow-[inset')
@@ -114,26 +113,21 @@ describe('sentence-item', () => {
     expect(ITEM_WXML).toContain('transition-[opacity,background-color]')
   })
 
-  it('⭐ 结果态逐词底色依次淡入：只有四个评分 variant 挂 animate-word-fill，延迟 = index × 60ms', () => {
+  it('⭐ 结果态逐词底色依次淡入：有评分色阶的 variant 挂 animate-word-fill，延迟 = index × 60ms', () => {
     const syllTag = /<view wx:if="\{\{syllables\.length\}\}"[^>]*>/.exec(ITEM_WXML)?.[0] ?? ''
     const plainTag = /<view wx:else[^>]*>/.exec(ITEM_WXML)?.[0] ?? ''
     for (const tag of [syllTag, plainTag]) {
-      expect(tag).toContain(
-        "variant === 'red' || variant === 'yellow' || variant === 'green' || variant === 'normal' ? 'animate-word-fill' : ''",
-      )
+      expect(tag).toContain("{{variant !== 'plain' && variant !== 'underline' ? 'animate-word-fill' : ''}}")
       expect(tag).toContain('style="animation-delay:{{index * 60}}ms"')
     }
     // 两条词块分支各一处（标点 / link 分支不应该有）
     expect(ITEM_WXML.split('animate-word-fill').length - 1).toBe(2)
     expect(ITEM_WXML.split('animation-delay').length - 1).toBe(2)
-    // 未评分（plain）与录音（underline）不在这个集合里 ⇒ 不播结果态动画
+    // plain 与 underline 不在这个集合里 ⇒ 不播结果态动画
     const animateExpr =
-      /\{\{(variant === 'red' \|\| variant === 'yellow' \|\| variant === 'green' \|\| variant === 'normal') \? 'animate-word-fill' : ''\}\}/.exec(
-        ITEM_WXML,
-      )?.[1] ?? ''
-    expect(animateExpr).toContain('normal')
-    expect(animateExpr).not.toContain('plain')
-    expect(animateExpr).not.toContain('underline')
+      /\{\{(variant !== 'plain' && variant !== 'underline') \? 'animate-word-fill' : ''\}\}/.exec(ITEM_WXML)?.[1] ?? ''
+    expect(animateExpr).toContain('plain')
+    expect(animateExpr).toContain('underline')
   })
 
   it('⭐ pop 的 scale 放在词块 view 上（Skyline 下 text transform 不可靠）', () => {
@@ -215,16 +209,14 @@ describe('两处调用', () => {
     expect(BEST_WXML).not.toContain('pb-word')
   })
 
-  it('⭐⭐ 分数四档只有一个映射：wordVariantOf', () => {
-    expect(wordVariantOf('text-score-high')).toBe('green')
-    expect(wordVariantOf('text-score-low')).toBe('yellow')
-    expect(wordVariantOf('text-score-bad')).toBe('red')
+  it('⭐⭐ 逐词色阶只有一个映射：wordVariantOf 只放行 score-0…score-90', () => {
+    for (const t of [0, 10, 20, 30, 40, 50, 60, 70, 80, 90]) {
+      expect(wordVariantOf(`score-${t}`)).toBe(`score-${t}`)
+    }
+    /** 旧四档 / 任意不认识的字符串不能冒充一个分数档（一律 plain，不铺色） */
     expect(wordVariantOf('')).toBe('plain')
-    expect(wordVariantOf('text-primary')).toBe('plain')
-    expect(wordVariantOf('text-score-normal')).toBe('normal')
-    /** 旧语义类仍兼容（老数据 / 外部调用） */
-    expect(wordVariantOf('text-success')).toBe('green')
-    expect(wordVariantOf('text-warning')).toBe('yellow')
-    expect(wordVariantOf('text-error')).toBe('red')
+    expect(wordVariantOf('text-score-high')).toBe('plain')
+    expect(wordVariantOf('normal')).toBe('plain')
+    expect(wordVariantOf('score-100')).toBe('plain')
   })
 })

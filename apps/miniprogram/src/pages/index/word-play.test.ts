@@ -80,9 +80,11 @@ describe('首页浏览态短按单词听发音', () => {
     expect(TOAST_WXML).toContain('spinner-image')
     expect(TOAST_WXML).toContain('wx:if="{{playing}}"')
     expect(TOAST_WXML).toContain('{{word}}')
-    /** 可选分数：底色用该词分数的 score 色（50%）；文字（单词 + 分数）统一 page-1，直接跟在词后面 */
-    expect(TOAST_WXML).toContain("tone === 'bad' ? 'bg-score-bad/90'")
-    expect(TOAST_WXML).toContain("tone === 'high' ? 'bg-score-high/90'")
+    /** 可选分数：底色用该词分数所在 0–90 刻度的 score 色（90%）；文字（单词 + 分数）统一 page-1，直接跟在词后面 */
+    expect(TOAST_WXML).toContain("tone === 'score-0' ? 'bg-score-0/90'")
+    expect(TOAST_WXML).toContain("tone === 'score-90' ? 'bg-score-90/90'")
+    expect(TOAST_WXML).not.toContain('bg-score-bad/90')
+    expect(TOAST_WXML).not.toContain('bg-score-high/90')
     expect(TOAST_WXML).toContain("'bg-page-on/80'")
     expect(TOAST_WXML).not.toContain('{{scoreClass}}')
     expect(TOAST_WXML).toContain('wx:if="{{score}}"')
@@ -177,7 +179,7 @@ describe('战绩确认页单击词块：播这一把的词音 + 带分数的同�
     expect(CONFIRM_PLAY).toContain("playAudioUrl(src, '我的发音'")
     expect(CONFIRM_PLAY).toContain('startMs: detail.startMs')
     expect(CONFIRM_PLAY).toContain('endMs: detail.endMs')
-    expect(CONFIRM_PLAY).toContain('scoreLevelOf(detail.score)')
+    expect(CONFIRM_PLAY).toContain('wordToneOf(detail.score)?.variant')
     expect(CONFIRM_PLAY).toContain("score: hasScore ? String(Math.round(detail.score)) : '—'")
   })
 

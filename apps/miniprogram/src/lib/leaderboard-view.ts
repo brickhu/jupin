@@ -2,16 +2,15 @@ import { alignWordScores, formatScore, plainWordsOf } from '@jushuo/shared'
 import type { ArticleParticipationRow, ParticipationRecord, ScoreParts } from '@jushuo/shared'
 
 import { renderParts } from './score-parts'
-import { scoreLevelOf, type ScoreLevel } from './score-colors'
 import { relTimeText } from './time-text'
-import { renderWordColors, wordVariantOf } from './word-colors'
+import { renderWordColors, wordToneOf, wordVariantOf, type WordToneVariant } from './word-colors'
 
 /**
  * ⭐ **排行榜 / 最新参与的纯视图映射**（不取数、不调 wx API —— 可以直接单测）。
  *
  * 口径：
  *   · 卡片分数 / 维度条走 `renderParts`（与结果页、最佳战绩同一套「韵律 / 精准 / 流利」）；
- *   · 逐词底色走 `renderWordColors`（与结果页、最佳战绩同一套四档分值与对齐）；
+ *   · 逐词底色走 `renderWordColors`（与结果页、最佳战绩同一套 0–90 十档分值与对齐）；
  *   · 上榜时间取 `reachedAt`（达到最佳分的时刻），不是 `lastAt`；
  *   · 最新参与的时间取 `lastAt`（最近一次已出分 submission 的 createdAt）。
  */
@@ -39,8 +38,8 @@ export interface SentenceView {
 export interface WordPointView {
   /** 0–100 的整数分；没有这个词的评分则是 '—'（不补 0） */
   scoreText: string
-  /** 分数四档 key（提示条 WXML 用字面量映射成四档 score 色 50% 背景）；没有分数 = '' */
-  tone: ScoreLevel | ''
+  /** 0–90 色阶 variant（提示条 WXML 用字面量映射成 score 色 90% 背景）；没有分数 = '' */
+  tone: WordToneVariant | ''
 }
 
 export interface LeaderboardCardView {
@@ -83,7 +82,7 @@ export function leaderboardDimsOf(scoreParts?: ScoreParts | null): LeaderboardDi
 }
 
 /**
- * 每个词对齐后的「分数文字 + text-score-* 分值色」。
+ * 每个词对齐后的「分数文字 + 0–90 色阶 variant」（点词提示条用）。
  * ⚠️ 对齐走和逐词底色同一个 `alignWordScores`，不要按下标硬套（引擎会多 / 漏词）。
  */
 export function leaderboardWordPointsOf(
@@ -97,8 +96,9 @@ export function leaderboardWordPointsOf(
     const at = align[i]
     const hit = at === null || at === undefined ? undefined : list[at]
     const score = Number(hit?.score)
-    if (!hit || !Number.isFinite(score)) return { scoreText: '—', tone: '' }
-    return { scoreText: String(Math.round(score)), tone: scoreLevelOf(score) }
+    const tone = hit && Number.isFinite(score) ? wordToneOf(score) : null
+    if (!hit || !tone) return { scoreText: '—', tone: '' }
+    return { scoreText: String(Math.round(score)), tone: tone.variant }
   })
 }
 
@@ -113,7 +113,7 @@ export function leaderboardSentenceOf(
   const views = renderWordColors(text ?? '', wordScores ?? [])
   return {
     parts: views.map((w) => ({ lead: '', word: w.text, trail: '' })),
-    variants: views.map((w) => wordVariantOf(w.cls || '')),
+    variants: views.map((w) => wordVariantOf(w.variant)),
     wordPoints: leaderboardWordPointsOf(text ?? '', wordScores),
   }
 }

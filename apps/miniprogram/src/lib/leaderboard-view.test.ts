@@ -50,7 +50,7 @@ describe('排行榜卡片视图（leaderboard-view）', () => {
     expect(leaderboardDimsOf(null)).toEqual([])
   })
 
-  it('逐词底色：有 wordScores 时按同一套四档映射；没有时一律 plain', () => {
+  it('逐词底色：有 wordScores 时按实际词分取 0–90 十档；没有时一律 plain', () => {
     const text = 'Always remember that you are absolutely unique.'
     const plain = leaderboardSentenceOf(text, null)
     expect(plain.parts.map((p) => p.word)).toEqual(text.split(' '))
@@ -61,22 +61,22 @@ describe('排行榜卡片视图（leaderboard-view）', () => {
       { word: 'remember', score: 30 },
       { word: 'that', score: 70 },
     ])
-    expect(scored.variants[0]).toBe('green')
-    expect(scored.variants[1]).toBe('red')
-    expect(scored.variants[2]).toBe('normal')
+    expect(scored.variants[0]).toBe('score-90') // 98 → 90 档
+    expect(scored.variants[1]).toBe('score-30') // 30 → 30 档
+    expect(scored.variants[2]).toBe('score-70') // 70 → 70 档
     expect(scored.variants[3]).toBe('plain')
   })
 
-  it('⭐ 每词对齐的分数文字 + text-score-* 分值色（缺分用 —，不补 0）', () => {
+  it('⭐ 每词对齐的分数文字 + 0–90 色阶 variant（缺分用 —，不补 0）', () => {
     const text = 'Always remember that you are absolutely unique.'
     const scored = leaderboardSentenceOf(text, [
       { word: 'Always', score: 98 },
       { word: 'remember', score: 30 },
       { word: 'that', score: 70 },
     ])
-    expect(scored.wordPoints[0]).toEqual({ scoreText: '98', tone: 'high' })
-    expect(scored.wordPoints[1]).toEqual({ scoreText: '30', tone: 'bad' })
-    expect(scored.wordPoints[2]).toEqual({ scoreText: '70', tone: 'normal' })
+    expect(scored.wordPoints[0]).toEqual({ scoreText: '98', tone: 'score-90' })
+    expect(scored.wordPoints[1]).toEqual({ scoreText: '30', tone: 'score-30' })
+    expect(scored.wordPoints[2]).toEqual({ scoreText: '70', tone: 'score-70' })
     expect(scored.wordPoints[3]).toEqual({ scoreText: '—', tone: '' })
 
     const plain = leaderboardSentenceOf(text, null)
@@ -104,10 +104,10 @@ describe('排行榜卡片视图（leaderboard-view）', () => {
     expect(card.likeCount).toBe(23)
     expect(card.liked).toBe(true)
     expect(card.avatar).toBe('avatar://7')
-    expect(card.variants[0]).toBe('green')
-    expect(card.variants[1]).toBe('red')
+    expect(card.variants[0]).toBe('score-90')
+    expect(card.variants[1]).toBe('score-30')
     expect(card.wordPoints[0]?.scoreText).toBe('98')
-    expect(card.wordPoints[1]?.tone).toBe('bad')
+    expect(card.wordPoints[1]?.tone).toBe('score-30')
     expect(card.dims).toEqual([])
     expect(card.durationMs).toBe(23_000)
   })

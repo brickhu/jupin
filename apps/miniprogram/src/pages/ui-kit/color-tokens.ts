@@ -64,6 +64,17 @@ export const COLOR_TOKENS: ColorToken[] = [
   token('score-low', '#FBCA58', '#FBCA58'),
   token('score-normal', '#0A7178', '#0A7178'),
   token('score-high', '#13A200', '#13A200'),
+  // score 0–90 十档色阶（逐词色块；每 10 分一档，90 为最高档）
+  token('score-0', '#E40400', '#E40400'),
+  token('score-10', '#F44431', '#F44431'),
+  token('score-20', '#F17941', '#F17941'),
+  token('score-30', '#F3985F', '#F3985F'),
+  token('score-40', '#F0C368', '#F0C368'),
+  token('score-50', '#DADCC5', '#DADCC5'),
+  token('score-60', '#D6FA83', '#D6FA83'),
+  token('score-70', '#A2FA3F', '#A2FA3F'),
+  token('score-80', '#75F72B', '#75F72B'),
+  token('score-90', '#34CF00', '#34CF00'),
   // assessment
   token('assessment-accent', '#8A38F5', '#8A38F5'),
   token('assessment-fluency', '#EF7203', '#EF7203'),

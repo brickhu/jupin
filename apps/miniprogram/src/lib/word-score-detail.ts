@@ -7,7 +7,7 @@ import {
   type WordSyllableDetail,
 } from '@jushuo/shared'
 
-import { scoreClassOf } from './score-colors'
+import { wordToneOf } from './word-colors'
 
 /**
  * ⭐ **词级评分明细**（确认页 / 最佳战绩页共用的数据层）。
@@ -16,7 +16,7 @@ import { scoreClassOf } from './score-colors'
  *   · 确认页：这一把的 `SubmitResponse.words`（`WordScore[]`）；
  *   · 最佳战绩页：参与记录 `wordScores`（= 被采纳那份的 `WordScore[]`）。
  * 但画出来的都是「这个词读得怎么样」——所以对齐（`alignWordScores`）、
- * 分值档位（`scoreClassOf`）、错法文案都在这里算一次，两个页面 + 抽屉组件不各写一份。
+ * 分值档位（`wordToneOf` 的 0–90 十档）、错法文案都在这里算一次，两个页面 + 抽屉组件不各写一份。
  *
  * ⚠️ 引擎词表可能多/少词：不能按下标硬套，必须走 `alignWordScores`。
  * ⚠️ 对不上 / 老数据没有逐词结果 ⇒ 该词 `score = -1`（界面显示「—」），不许猜分。
@@ -74,7 +74,7 @@ export interface WordScoreView {
   stress: string
   score: number
   scoreText: string
-  /** `text-score-*`：与逐词背景同一套分值色 */
+  /** `text-score-0..90`：与逐词背景同一套 0–90 词分色阶（0 档不是“坏”四档） */
   scoreClass: string
   dpLabel: string
   badPhones: string[]
@@ -153,7 +153,7 @@ export function wordScoreViewOf(detail: WordScoreDetail | null | undefined): Wor
     stress: d.stress,
     score: d.score,
     scoreText: hasScore ? String(d.score) : '—',
-    scoreClass: hasScore ? scoreClassOf(d.score) : '',
+    scoreClass: hasScore ? (wordToneOf(d.score)?.textClass ?? '') : '',
     dpLabel: hasScore ? dpLabelOf(d.dp) : '没有这一词的评分',
     badPhones: d.badPhones,
     sylls: d.sylls.map((s) => ({

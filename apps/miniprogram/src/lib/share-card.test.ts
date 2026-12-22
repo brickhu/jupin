@@ -57,17 +57,31 @@ describe('shareCardTokensOf —— 逐词分值色', () => {
     ])
   })
 
-  it('四档分数带：红/黄/无色/绿', () => {
+  it('⭐ 词分按 0–90 十档取色：39→30、50→50、70→70、90→90', () => {
     expect(shareCardTokensOf('one two three four', [
       { word: 'one', score: 39 },
       { word: 'two', score: 50 },
       { word: 'three', score: 70 },
       { word: 'four', score: 90 },
     ])).toEqual([
-      { text: 'one', color: '#FF4C4C', scored: true },
-      { text: 'two', color: '#FBCA58', scored: true },
-      { text: 'three', color: '#0A7178', scored: true },
-      { text: 'four', color: '#13a200', scored: true },
+      { text: 'one', color: '#F3985F', scored: true },
+      { text: 'two', color: '#DADCC5', scored: true },
+      { text: 'three', color: '#A2FA3F', scored: true },
+      { text: 'four', color: '#34CF00', scored: true },
+    ])
+  })
+
+  it('⭐ 边界：低于 10 → 0 档，非有限词分不铺色（不是 0 分档）', () => {
+    expect(shareCardTokensOf('one two three four', [
+      { word: 'one', score: 5 },
+      { word: 'two', score: 9.99 },
+      { word: 'three', score: 10 },
+      { word: 'four', score: Number.NaN },
+    ])).toEqual([
+      { text: 'one', color: '#E40400', scored: true },
+      { text: 'two', color: '#E40400', scored: true },
+      { text: 'three', color: '#F44431', scored: true },
+      { text: 'four', color: '#111111', scored: false },
     ])
   })
 
@@ -77,8 +91,8 @@ describe('shareCardTokensOf —— 逐词分值色', () => {
       { word: 'grateful', score: 30 },
     ])
     expect(tokens).toEqual([
-      { text: 'I’m', color: '#13a200', scored: true },
-      { text: 'grateful.', color: '#FF4C4C', scored: true },
+      { text: 'I’m', color: '#34CF00', scored: true },
+      { text: 'grateful.', color: '#F3985F', scored: true },
     ])
   })
 

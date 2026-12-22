@@ -158,7 +158,7 @@ Page({
       hasVoice: !!rec.audio || Number(rec.bestDurationMs) > 0,
       /** 原样交给 <sentence>：拆标点在组件里统一做（shared splitWordBlock） */
       sentenceParts: wordViews.map((w) => ({ lead: '', word: w.text, trail: '' })),
-      sentenceVariants: wordViews.map((w) => wordVariantOf(w.cls ?? '')),
+      sentenceVariants: wordViews.map((w) => wordVariantOf(w.variant)),
       subtitle: bestSubtitleOf(Number(rec.attempts) || items.length, bestSeq),
       rankText: bestRankTextOf(rec.rank, rec.participantCount),
       cards,

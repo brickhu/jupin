@@ -13,6 +13,7 @@ import type { ArticleDetail, ParticipationRecord } from '@jushuo/shared'
 
 import { scoreLevelOf } from './score-colors'
 import { renderParts } from './score-parts'
+import { wordToneOf } from './word-colors'
 
 /** ⭐ 战绩卡固定视觉：纯色底（用户 2026-12-17 定：去掉封面图）+ 基础文字色 */
 export const SHARE_CARD_BG = '#FDFDFD'
@@ -20,7 +21,7 @@ export const SHARE_CARD_FG = '#111111'
 /** 金句卡仍是旧的 #F1F1F1 底 + 封面叠底（与战绩卡不是同一套背景） */
 export const SHARE_QUOTE_BG = '#F1F1F1'
 
-/** 统一的四档分值色：镜像 uno.config 的 theme.colors.score（画布拿不到 CSS 变量） */
+/** 总分四档分值色：镜像 uno.config 的 theme.colors.score 四档（画布拿不到 CSS 变量）；逐词另见 word-colors 的 0–90 十档 */
 const COLOR_BAD = '#FF4C4C'
 const COLOR_LOW = '#FBCA58'
 /** 60–84：与全站 score.normal 同一个色值 */
@@ -40,13 +41,14 @@ export function shareScoreColorOf(score: number): string {
 
 /**
  * ⭐ 分享卡逐词 token —— 文本 + 分值色（画 20% 词块底色用）。
- *   无词分 = COLOR_BASE 且 scored=false（不画背景）。
+ *   词块色阶 = 词分 0–90 十档（与页面 `WORD_TONES` 同一表，hex 同源）。
+ *   无有效词分 = COLOR_BASE 且 scored=false（不画背景）。
  */
 export interface ShareCardToken {
   text: string
-  /** 分值色：词块背景用它 @20% alpha；正文仍是卡片 fg */
+  /** 该词所在 0–90 刻度的色值：词块背景用它 @20% alpha；正文仍是卡片 fg */
   color: string
-  /** true = 这个词有分值色，画 20% 背景块；未评分（无词分）不画 */
+  /** true = 这个词有分值色，画 20% 背景块；未评分（无词分 / 非有限分）不画 */
   scored?: boolean
 }
 
@@ -100,7 +102,7 @@ export function recordTextOf(
 
 /**
  * 原文 → 逐词 token（带分值色）。
- * 对齐走 shared 的 `alignWordScores`，颜色走 `wordLevel` —— 与结果页 / 列表同一套。
+ * 对齐走 shared 的 `alignWordScores`，颜色走 0–90 十档 `wordToneOf` —— 与页面词块同一套。
  */
 export function shareCardTokensOf(
   text: string,
@@ -115,12 +117,9 @@ export function shareCardTokensOf(
     const word = at === null || at === undefined ? undefined : scored[at]
     /** 没有词分：单词也要标（基础文字色），纯标点不标 */
     if (!word) return { text: token, color: COLOR_BASE, scored: false }
-    const level = scoreLevelOf(word.score)
-    if (level === 'high') return { text: token, color: COLOR_HIGH, scored: true }
-    if (level === 'low') return { text: token, color: COLOR_LOW, scored: true }
-    if (level === 'bad') return { text: token, color: COLOR_BAD, scored: true }
-    /** normal 也有自己的分值色，同样铺 20% 背景块 */
-    return { text: token, color: COLOR_NORMAL, scored: true }
+    const tone = wordToneOf(Number(word.score))
+    if (!tone) return { text: token, color: COLOR_BASE, scored: false }
+    return { text: token, color: tone.hex, scored: true }
   })
 }
 
