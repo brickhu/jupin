@@ -236,9 +236,9 @@ describe('half-screen-dialog 的精简标题条与安全区', () => {
     expect(WXML).toContain('aria-role="button"')
     expect(WXML).toContain('name="local:close"')
     expect(JSON_SRC.usingComponents).toEqual({ 'ui-icon': '/components/ui-icon/ui-icon' })
-    expect(WXML).toContain('min-h-[64px]')
+    expect(WXML).toContain('min-h-4n')
     expect(WXML).not.toContain('min-h-[56px]')
-    expect(UI_KIT).toContain('slot="titlebar" class="flex items-center justify-between min-h-[64px]"')
+    expect(UI_KIT).toContain('slot="titlebar" class="flex items-center justify-between min-h-4n"')
   })
 
   it('默认关闭钮为 24×24px ghost 点击区，图标 16×16px，默认不带文字', () => {
@@ -251,7 +251,7 @@ describe('half-screen-dialog 的精简标题条与安全区', () => {
   })
 
   it('抓手行总高 36px；条固定 4px 高 / 2px 圆角 / page-on，拖动只改透明度不变形', () => {
-    expect(WXML).toContain('flex-none flex h-[36px] items-center justify-center')
+    expect(WXML).toContain('flex-none flex h-2.25n items-center justify-center')
     expect(WXML).toContain('w-[40px] h-[4px] rounded-[2px] bg-page-on')
     expect(WXML).not.toContain('bg-page-2')
     expect(WXML).toContain('style="{{grabberFull && !grabberShowBar ? \'opacity:0;\' : grabBarStyle}}"')

@@ -75,7 +75,7 @@ describe('词典查看组件', () => {
 
   it('左侧词性 / 变体标签列最小宽度 20vw', () => {
     expect(WXML).toContain('min-w-[20vw]')
-    expect(WXML).not.toContain('w-[72rpx]')
+    expect(WXML).not.toContain('w-2.25n')
   })
 
   it('字号只用三档：标题 36（text-lg）/ 正文 28（text-sm）/ 辅助 24（text-xs）', () => {

@@ -5,7 +5,7 @@
   ⚠️ openType='share' 且可用时渲染原生 button[open-type=share]（微信只允许用户点原生 share 按钮拉起转发面板）；禁用项仍用 view。
   ⚠️ 面板高度随内容自适应（h-auto，不设固定高度）；未配标题 / 标题只有空白时整块标题区不渲染。
   ⚠️ 取消组与菜单组之间留 16rpx 的 bg-page-1 间隔；底部安全区统一落在面板 bg-page-1 上。
-  ⚠️ 间隔必须写 h-[16rpx]：h-* 是尺寸刻度，h-2 实际是 220rpx，不是 spacing 的 16rpx。
+  ⚠️ 间隔必须写 h-0.5n：h-* 是尺寸刻度，h-2 实际是 220rpx，不是 spacing 的 16rpx。
   ⚠️ 仅 WXML + UnoCSS：不建 WXSS；json 已开 apply-shared，否则工具类不生效。
 -->
 <view wx:if="{{mounted}}" class="fixed top-0 right-0 bottom-0 left-0 z-[1000]" style="pointer-events:{{entered ? 'auto' : 'none'}}">

@@ -198,9 +198,9 @@ describe('action-sheet 模板与视觉', () => {
     expect(TS).toContain('{ key?, label, desc?, warn?, disabled?, openType? }')
   })
 
-  it('取消与菜单之间有 16rpx 的 bg-page-1 分隔带；取消组可隐藏 / 改字', () => {
+  it('取消与菜单之间有 16rpx 的半透明 bg-page-2 分隔带；取消组可隐藏 / 改字', () => {
     expect(WXML).toContain('wx:if="{{showCancel && cancelText && (titleText || rows.length)}}"')
-    expect(WXML).toContain('class="flex-none h-[16rpx] bg-page-1"')
+    expect(WXML).toContain('class="flex-none h-0.5n bg-page-2 opacity-50')
     expect(WXML).not.toMatch(/class="[^"]*\bh-sm\b/)
     expect(WXML).toContain('wx:if="{{showCancel && cancelText}}"')
     expect(WXML).toContain('bindtap="onCancelTap" hover-class="bg-page-on/5"')

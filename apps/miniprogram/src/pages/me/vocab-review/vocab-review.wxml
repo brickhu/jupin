@@ -32,8 +32,8 @@
     <view wx:elif="{{phase === 'done'}}" class="flex-1 flex flex-col">
       <view class="mt-4 flex flex-col gap-[20rpx]">
         <view wx:for="{{resultRows}}" wx:key="index" class="flex items-center gap-2">
-          <text class="w-[32rpx] shrink-0 text-[24rpx] leading-[1.2] text-page-on/40">{{item.index}}</text>
-          <view class="flex-1 h-[96rpx] rounded-[24rpx] px-3 flex items-center {{item.correct ? 'bg-success/15' : 'bg-error/15'}}">
+          <text class="w-1n shrink-0 text-[24rpx] leading-[1.2] text-page-on/40">{{item.index}}</text>
+          <view class="flex-1 h-3n rounded-[24rpx] px-3 flex items-center {{item.correct ? 'bg-success/15' : 'bg-error/15'}}">
             <view class="p-1 shrink-0" data-index="{{index}}" catchtap="onSpeakResult" hover-class="active__opacity-60">
               <ui-icon class="text-md text-page-on" name="local:sound" />
             </view>
@@ -78,7 +78,7 @@
 
         <view class="flex flex-col gap-[20rpx] pb-1">
           <view wx:for="{{current.options}}" wx:key="*this" data-word="{{item}}" bindtap="onPick"
-                class="h-[96rpx] rounded-full flex items-center justify-center text-[30rpx] bg-page-2 text-page-on"
+                class="h-3n rounded-full flex items-center justify-center text-[30rpx] bg-page-2 text-page-on"
                 hover-class="active__opacity-60">{{item}}</view>
         </view>
       </view>

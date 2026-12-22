@@ -66,7 +66,7 @@
 
     <!-- 词汇表：默认收起，点击整条灰色标题栏展开 / 收起 -->
     <view class="mt-[20rpx]" wx:if="{{words.length}}">
-      <view class="flex items-center justify-between h-[96rpx] px-4 box-border bg-page-1 {{wordsExpanded ? 'rounded-t-[24rpx]' : 'rounded-[24rpx]'}}"
+      <view class="flex items-center justify-between h-3n px-4 box-border bg-page-1 {{wordsExpanded ? 'rounded-t-[24rpx]' : 'rounded-[24rpx]'}}"
             bindtap="onToggleWords" hover-class="opacity-70">
         <text class="text-[28rpx] leading-[40rpx] text-page-on/50">词汇表</text>
         <view class="flex items-center">
@@ -85,22 +85,22 @@
 
     <!-- 句子资料：和设计稿同宽同列，标签固定列宽，值从同一条竖线开始 -->
     <view class="mt-2">
-      <view class="flex items-center h-[96rpx] border-b-[1rpx] border-b-solid border-b-page-2" wx:if="{{difficultyLabel}}">
+      <view class="flex items-center h-3n border-b-[1rpx] border-b-solid border-b-page-2" wx:if="{{difficultyLabel}}">
         <text class="w-[196rpx] shrink-0 pl-[14rpx] box-border text-[28rpx] leading-[40rpx] text-page-on/50">难度等级</text>
         <view class="flex-1 min-w-0 flex items-baseline">
           <text class="text-[30rpx] leading-[40rpx] text-page-on">{{difficultyLabel}}</text>
           <text class="ml-2 text-[28rpx] leading-[40rpx] text-page-on/50">（参考CEFR等级定义）</text>
         </view>
       </view>
-      <view class="flex items-center h-[96rpx] border-b-[1rpx] border-b-solid border-b-page-2" wx:if="{{tags.length}}">
+      <view class="flex items-center h-3n border-b-[1rpx] border-b-solid border-b-page-2" wx:if="{{tags.length}}">
         <text class="w-[196rpx] shrink-0 pl-[14rpx] box-border text-[28rpx] leading-[40rpx] text-page-on/50">分类</text>
         <text class="flex-1 min-w-0 text-[30rpx] leading-[40rpx] text-page-on">{{tagsText}}</text>
       </view>
-      <view class="flex items-center h-[96rpx] border-b-[1rpx] border-b-solid border-b-page-2" wx:if="{{author}}">
+      <view class="flex items-center h-3n border-b-[1rpx] border-b-solid border-b-page-2" wx:if="{{author}}">
         <text class="w-[196rpx] shrink-0 pl-[14rpx] box-border text-[28rpx] leading-[40rpx] text-page-on/50">金句出处</text>
         <text class="flex-1 min-w-0 text-[30rpx] leading-[40rpx] text-page-on">{{author}}</text>
       </view>
-      <view class="flex items-center h-[96rpx]" wx:if="{{voiceLabels.length}}">
+      <view class="flex items-center h-3n" wx:if="{{voiceLabels.length}}">
         <text class="w-[196rpx] shrink-0 pl-[14rpx] box-border text-[28rpx] leading-[40rpx] text-page-on/50">标准示范</text>
         <view class="flex items-center">
           <view class="flex items-center h-[52rpx] px-[18rpx] box-border rounded-[12rpx] bg-page-1 mr-2" wx:for="{{voiceLabels}}" wx:key="*this">

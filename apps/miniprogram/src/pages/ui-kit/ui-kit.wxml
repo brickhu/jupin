@@ -191,7 +191,7 @@
   <half-screen-dialog show="{{halfShow}}" title="{{halfTitle}}"
                       mode="{{halfMode}}" height="{{halfHeight}}" grabber="{{halfGrabber}}"
                       mask="{{true}}" mask-closable="{{true}}" closable="{{true}}" bind:close="onHalfScreenClose">
-    <view wx:if="{{halfCustomTitlebar}}" slot="titlebar" class="flex items-center justify-between min-h-[64px]">
+    <view wx:if="{{halfCustomTitlebar}}" slot="titlebar" class="flex items-center justify-between min-h-4n">
       <view class="text-[30rpx] leading-[1.4] font-medium">{{halfTitlebarText}}</view>
       <view class="flex-none w-[24px] h-[24px] flex items-center justify-center bg-transparent rounded-full"
             aria-role="button" aria-label="关闭" hover-class="opacity-60" bindtap="onHalfScreenClose">

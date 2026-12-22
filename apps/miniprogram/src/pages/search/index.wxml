@@ -10,10 +10,10 @@
 <view class="box-border bg-page-1" style="padding-top:{{navTop}}px">
   <nav-bar id="nav" title="搜索" />
 
-  <view class="box-border flex items-center gap-2 h-[72rpx] mx-3 mb-3 px-3 rounded-full bg-page-1">
+  <view class="box-border flex items-center gap-2 h-2.25n mx-3 mb-3 px-3 rounded-full bg-page-1">
     <ui-icon class="flex-none text-md text-page-on/50" name="local:search" />
     <input id="search-input"
-           class="flex-1 min-w-0 h-[72rpx] text-sm text-page-on"
+           class="flex-1 min-w-0 h-2.25n text-sm text-page-on"
            value="{{query}}" focus="{{inputFocus}}"
            placeholder="搜索金句" placeholder-class="text-page-on/50"
            confirm-type="search"

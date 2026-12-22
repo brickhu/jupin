@@ -49,7 +49,7 @@
       <view class="flex items-center gap-[6rpx]" catchtap="onLikeTap" hover-class="active__opacity-60">
         <text class="text-[24rpx] leading-[32rpx] tabular-nums {{liked ? 'text-error' : 'text-page-on/50'}}">{{likeCount}}</text>
         <!-- 点赞按钮：容器 32×32px（64rpx），中间心形图标 16×16px（32rpx） -->
-        <view class="w-[64rpx] h-[64rpx] rounded-full flex items-center justify-center {{liked ? 'bg-error/10' : ''}}">
+        <view class="w-2n h-2n rounded-full flex items-center justify-center {{liked ? 'bg-error/10' : ''}}">
           <ui-icon class="text-[32rpx] {{liked ? 'text-error' : 'text-page-on'}}"
                     name="{{liked ? 'local:heart-fill' : 'local:heart-outline'}}" />
         </view>

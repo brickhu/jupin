@@ -24,13 +24,13 @@
     <view wx:else class="mt-3">
       <view wx:for="{{rows}}" wx:key="word" class="flex items-center h-[112rpx] border-b-[1rpx] border-b-solid border-b-page-2"
             data-word="{{item.word}}" bindtap="onOpenWord" hover-class="active__opacity-60">
-        <view class="w-[72rpx] h-[72rpx] flex items-center justify-center shrink-0" data-word="{{item.word}}" catchtap="onSpeak">
+        <view class="w-2.25n h-2.25n flex items-center justify-center shrink-0" data-word="{{item.word}}" catchtap="onSpeak">
           <ui-icon class="text-[36rpx] text-page-on" name="local:sound" />
         </view>
         <text class="flex-1 min-w-0 text-[32rpx] text-page-on truncate">{{item.word}}</text>
         <text class="shrink-0 text-[26rpx] {{item.mastered ? 'text-accent' : 'text-page-on/50'}}"
               data-word="{{item.word}}" data-mastered="{{item.mastered ? 1 : 0}}" catchtap="onMaster">{{item.mastered ? '已掌握' : '未掌握'}}</text>
-        <view class="w-[72rpx] h-[72rpx] flex items-center justify-center shrink-0" data-word="{{item.word}}" catchtap="onRemove">
+        <view class="w-2.25n h-2.25n flex items-center justify-center shrink-0" data-word="{{item.word}}" catchtap="onRemove">
           <ui-icon class="text-[32rpx] text-page-on" name="local:close" />
         </view>
       </view>

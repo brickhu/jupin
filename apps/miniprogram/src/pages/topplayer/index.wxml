@@ -10,7 +10,7 @@
   <!-- 三榜切换 -->
   <view class="px-4 mt-3 flex items-center gap-[12rpx]">
     <view wx:for="{{tabs}}" wx:key="key" data-kind="{{item.key}}" bindtap="onTabTap"
-          class="flex-1 h-[72rpx] rounded-full flex items-center justify-center gap-[6rpx] text-[26rpx] leading-[36rpx] box-border {{active === item.key ? 'bg-primary text-primary-on font-semibold' : 'bg-page-1 text-page-on/60'}}"
+          class="flex-1 h-2.25n rounded-full flex items-center justify-center gap-[6rpx] text-[26rpx] leading-[36rpx] box-border {{active === item.key ? 'bg-primary text-primary-on font-semibold' : 'bg-page-1 text-page-on/60'}}"
           hover-class="active__opacity-70">
       <text>{{item.emoji}}</text>
       <text>{{item.label}}</text>
@@ -39,7 +39,7 @@
           hover-class="active__opacity-70"
           class="flex items-center h-[112rpx] gap-[18rpx] border-b-[1rpx] border-b-solid border-b-page-2 last__border-b-transparent">
       <text class="w-[44rpx] flex-none text-center text-[28rpx] leading-[36rpx] font-semibold tabular-nums {{item.rank <= 3 ? 'text-accent' : 'text-page-on/40'}}">{{item.rank}}</text>
-      <image class="w-[72rpx] h-[72rpx] rounded-full flex-none bg-page-2" src="{{item.avatar}}" mode="aspectFill" />
+      <image class="w-2.25n h-2.25n rounded-full flex-none bg-page-2" src="{{item.avatar}}" mode="aspectFill" />
       <text class="flex-1 min-w-0 text-[28rpx] leading-[38rpx] text-page-on truncate">{{item.nickname}}</text>
       <text class="flex-none text-[28rpx] leading-[38rpx] font-semibold tabular-nums text-page-on">{{item.valueText}}</text>
       <ui-icon class="flex-none text-[28rpx] text-page-on/30" name="mdi:chevron-right" />
