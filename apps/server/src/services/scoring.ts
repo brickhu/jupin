@@ -261,9 +261,10 @@ try {
 }
 
 /**
- * 总分口径（2026-12-22 定，v5）：
+ * 总分口径（2026-12-23 定，v6）：
  *   基础分 = 0.10×accuracy + 0.30×fluency + 0.60×standard
  *   最终分 = 0.60×基础分 + 0.40×修正后 wordMean
+ *   v6 相对 v5 只改 serr≠0 的音节：按本音节音素质量（gwpp/dp）折 syll_score。
  *
  * ⚠️ 完整度**直接用讯飞原始 integrity_score**：<90 由 checkValidity 判掉不出分；
  *    90–99 仍可让 System One 复核 0 时长 omission —— 复核只把假漏读词从
@@ -287,7 +288,7 @@ const referenceWordCount = Array.isArray(article.words) && article.words.length 
 /**
  * 原始 integrity 90–99（出分范围内才值得修）时，对 0 时长 omission 做
  * System One 复核：判「读了」的假漏读词从 wordMean 的分母里剔除。
- * ⚠️ 复核结果**不回写 integrity** —— v5 门槛只看讯飞原始值（用户 2026-12-22 定）。
+ * ⚠️ 复核结果**不回写 integrity** —— v6 门槛只看讯飞原始值（用户 2026-12-22 定）。
  */
 const rawIntegrity = result.dimensions?.integrity
 let repairedWordMean: number | undefined
@@ -316,7 +317,7 @@ if (
 }
 
 /**
- * ⭐⭐ **完整性门槛**（2026-12-22 定，v5）—— 讯飞原始 integrity <90 一律不出分。
+ * ⭐⭐ **完整性门槛**（2026-12-22 定，v5/v6 同）—— 讯飞原始 integrity <90 一律不出分。
  * ⚠️ 引擎侧的两种无效（乱读 / 信噪比太低）更早就在 xfyun.ts 抛掉了，走不到这里。
  */
 const invalid = checkValidity(words, result.dimensions)
@@ -325,7 +326,7 @@ const invalid = checkValidity(words, result.dimensions)
 /**
  * pitch 相似度 = 本地 F0 语调对比（用户音 vs 同句标准音）：
  * f0Track 提基频 → 相对半音 → compareProsody（曲线 / 音域 / 句末）。
- * ⚠️ 本地算、标准音 F0 进程内缓存；**v5 不进总分**，只保留在 scoreParts 里做诊断。
+ * ⚠️ 本地算、标准音 F0 进程内缓存；**v5 起不进总分**，只保留在 scoreParts 里做诊断。
  *    没有参照 / F0 提取失败时 undefined（展示层不要把缺失当 0）。
  */
 let pitch: number | undefined

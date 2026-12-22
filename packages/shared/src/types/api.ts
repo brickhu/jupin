@@ -12,7 +12,7 @@ import type { LangTag } from '../lang'
  */
 export interface WordScore {
   word: string
-  /** v5 修正词分（serr 0→syll_score、2048→×0.5、1/2049→0，词内音节平均；dp≠normal→0） */
+  /** v6 修正词分：serr 非零按本音节音素质量系数修正 syll_score；dp≠normal→0；词内音节平均 */
   score: number
   /** IPA（有道返回；讯飞没有） */
   ipa?: string
@@ -46,15 +46,17 @@ export interface WordSyllableDetail {
   score: number
   /** 重读检错（实测恒为 3，不携带对错信息，只留档） */
   accent: number
-  /** 0 正确 / 1 读错 / 2049 音节+重音皆错 */
+  /** 0 正确 / 1 读错 / 2048 需重读未重读 / 2049 音节+重音皆错（非零统一按音素质量修正） */
   err: number
+  /** 本音节的音素明细（带 gwpp / dp；serr≠0 时用于算质量系数）。缺省 = 引擎未给本音节音素 */
+  phones?: WordPhoneDetail[]
 }
 
 /** 一个音素（讯飞 phone 节点，原样） */
 export interface WordPhoneDetail {
   /** 音素符号（讯飞内部音标；有道是 IPA） */
   text: string
-  /** 讯飞音素发音质量：越负越差，<-4 视为明显读错；有道没有 */
+  /** 讯飞音素发音质量：实测约 -10.4~0，越负越差；<-4 仅作“明显偏弱”诊断线；有道没有 */
   gwpp?: number
   /** 0 正常 / 16 漏读 / 32 增读 / 64 回读 / 128 替换 */
   dp: number
@@ -79,7 +81,7 @@ export interface WordPhoneDetail {
  * ⭐ 讯飞 ISE 的四个**句级原始维度**（需要 extra_ability: multi_dimension 才会返回）。
  *
  * ⚠️ 下面先记引擎原始 total 的推导；**这不是我们产品的总分口径**。
- *    产品 v5 用 基础分 = 0.10×accuracy + 0.30×fluency + 0.60×standard，
+ *    产品 v6 用 基础分 = 0.10×accuracy + 0.30×fluency + 0.60×standard，
  *    最终分 = 0.60×基础分 + 0.40×修正词均（不归一化；integrity 只做 ≥90 门槛），
  *    见 `packages/shared/src/scoring.ts`。
  *
@@ -104,13 +106,13 @@ export interface WordPhoneDetail {
  * 实测结构见 apps/server/scripts/dump-ise-xml.ts。
  */
 export interface ScoreDimensions {
-  /** 准确度（引擎原始句级；v5 基础分中占 20%） */
+  /** 准确度（引擎原始句级；v5/v6 基础分中占 10%） */
   accuracy: number
-  /** 流利度（引擎原始句级；v5 基础分中占 30%） */
+  /** 流利度（引擎原始句级；v5/v6 基础分中占 30%） */
   fluency: number
-  /** 标准度/韵律（引擎原始句级；v5 基础分中占 50%） */
+  /** 标准度/韵律（引擎原始句级；v5/v6 基础分中占 60%） */
   standard: number
-  /** 完整度（v5：**原始值** <90 不出分；只做门槛，不进总分） */
+  /** 完整度（v5/v6：**原始值** <90 不出分；只做门槛，不进总分） */
   integrity: number
 }
 

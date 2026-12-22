@@ -45,7 +45,7 @@ describe('parseIseXml —— 用真实返回结构做回归', () => {
     expect(r.words?.map((w) => w.word)).toEqual(['the', 'best', 'way', 'future', 'invent', 'it'])
   })
 
-  it('⭐ v5 词分：有音节明细就按 serr_msg 修正，不用 word.total_score；缺音节才退回原词分', () => {
+  it('⭐ v6 词分：有音节明细就按 serr_msg + 音素质量修正，不用 word.total_score；缺音节才退回原词分', () => {
     const r = parseIseXml(REAL_XML)
     // best：原始 total_score=92.740540，唯一音节 syll_score=99.911280（err=0）⇒ 词分 99.911280
     expect(r.words?.[1]?.score).toBeCloseTo(99.91128, 5)
@@ -53,6 +53,27 @@ describe('parseIseXml —— 用真实返回结构做回归', () => {
     expect(r.words?.[0]?.score).toBe(0)
     // way：没有 <syll>（旧格式）⇒ 退回原始 total_score，不能当 0 或 100
     expect(r.words?.[2]?.score).toBeCloseTo(99.9967, 4)
+  })
+
+  it('⭐⭐ 音节音素挂回自己的音节；serr_msg=1 时 60 分 × 音素质量系数（1 + 1 + 0）/3 = 40', () => {
+    const withSyllPhones = REAL_XML.replace(
+      '<syll beg_pos="7" content="b eh s t" end_pos="36" syll_accent="0" syll_score="99.911280"></syll>',
+      '<syll beg_pos="7" content="b eh s t" end_pos="36" syll_accent="0" syll_score="60" serr_msg="1">' +
+        '<phone beg_pos="7" content="b" dp_message="0" end_pos="15" gwpp="0"></phone>' +
+        '<phone beg_pos="15" content="eh" dp_message="0" end_pos="26" gwpp="0"></phone>' +
+        '<phone beg_pos="26" content="s" dp_message="0" end_pos="31" gwpp="-10"></phone>' +
+        '</syll>',
+    )
+    const r = parseIseXml(withSyllPhones)
+    const best = r.words?.[1]
+    expect(best?.sylls?.[0]?.err).toBe(1)
+    expect(best?.sylls?.[0]?.phones).toEqual([
+      { text: 'b', gwpp: 0, dp: 0 },
+      { text: 'eh', gwpp: 0, dp: 0 },
+      { text: 's', gwpp: -10, dp: 0 },
+    ])
+    expect(best?.score).toBeCloseTo(40, 5)
+    expect(best?.badPhones).toEqual(['s'])
   })
 
   it('⭐ dp_message 数字 → 语义（16 漏读 / 32 增读）', () => {
@@ -70,7 +91,9 @@ describe('parseIseXml —— 用真实返回结构做回归', () => {
   it('⭐ 音节 / 音素是**全量**明细（含读对的），与 badPhones 的「只留错音」不是一回事', () => {
     const r = parseIseXml(REAL_XML)
     const the = r.words?.[0]
-    expect(the?.sylls).toEqual([{ text: 'dh ax', score: 0, accent: 0, err: 0 }])
+    expect(the?.sylls).toEqual([
+      { text: 'dh ax', score: 0, accent: 0, err: 0, phones: [{ text: 'dh', gwpp: -2.429311, dp: 16 }] },
+    ])
     expect(the?.phones).toEqual([{ text: 'dh', gwpp: -2.429311, dp: 16 }])
     /**
      * ⚠️ 这条是这个测试的重点：gwpp = -2.43 **没有**低于 -4 ⇒ 它不是"明显读错"，

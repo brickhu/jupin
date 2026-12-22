@@ -4,7 +4,7 @@ import { XMLParser } from 'fast-xml-parser'
 import { correctedWordScore } from '@jushuo/shared'
 /** ⚠️ 必须**值导入**（它是 class，不能走 import type） */
 import { EngineRejectedError } from './types'
-import type { ScoreDimensions, ScoreEngine, ScoreOptions, ScoreResult, WordScore } from './types'
+import type { ScoreDimensions, ScoreEngine, ScoreOptions, ScoreResult, WordPhone, WordScore, WordSyllable } from './types'
 
 const HOST = 'ise-api.xfyun.cn'
 const PATH = '/v2/open-ise'
@@ -313,45 +313,42 @@ export function parseIseXml(xml: string): ScoreResult {
       syllableTotal += sylls.length
       syllableErrors += sylls.filter((s: any) => Number(s['@_serr_msg'] ?? 0) !== 0).length
       /**
-       * ⭐ 这个词里「明显读错」的音素。
-       *
-       * ⚠️ 阈值 -4 是实测出来的：读对的音素 gwpp 多在 -0.0x ~ -0.6，
-       *    而「读成另一个词」时会掉到 -5 ~ -7（见 docs/research/ise-response-fields.md）。
-       *    ⚠️ 整句的 gwpp 中位数**没有区分度**（各样本都差不多），
-       *    所以只在**音素级、带阈值**用它 —— 它是定位器，不是打分项。
-       */
-      const badPhones = sylls
-        .flatMap((s: any) => (Array.isArray(s.phone) ? s.phone : s.phone ? [s.phone] : []))
-        .filter((p: any) => Number(p['@_gwpp']) < -4)
-        .map((p: any) => String(p['@_content'] ?? ''))
-        .filter(Boolean)
-      /**
        * ⭐ 音节 / 音素的**全量**明细（含正确的那些）。
        *
-       * ⚠️ 与 `badPhones` 不是重复：那个是"筛出来的错音"，这里是"结果页要画的那张表"。
-       *    只留 badPhones 的话，前端画不出"哪个音 ✓、哪个音 ✗" ——
-       *    它只知道错的那几个，连正确音的顺序都没有。
+       * ⚠️ 音素必须挂回**自己所属的音节**（syll.phones）：v6 对 serr_msg!=0 的音节，
+       *    用本音节音素的 gwpp / dp 算质量系数；拍平在词下面无法知道哪个音素属于哪音节。
+       *    `word.phones` 仍保留一份拍平全量给结果页音素表用。
        */
-      const syllDetails = sylls.map((s: any) => ({
-        text: String(s['@_content'] ?? ''),
-        score: Number(s['@_syll_score'] ?? 0),
-        accent: Number(s['@_syll_accent'] ?? 0),
-        err: Number(s['@_serr_msg'] ?? 0),
-      }))
-      const phoneDetails = sylls
-        .flatMap((s: any) => (Array.isArray(s.phone) ? s.phone : s.phone ? [s.phone] : []))
-        .map((p: any) => ({
-          text: String(p['@_content'] ?? ''),
-          gwpp: Number(p['@_gwpp'] ?? 0),
-          dp: Number(p['@_dp_message'] ?? 0),
-        }))
-        .filter((p: { text: string }) => p.text !== '')
+      const syllDetails: WordSyllable[] = sylls.map((s: any) => {
+        const phones: WordPhone[] = (Array.isArray(s.phone) ? s.phone : s.phone ? [s.phone] : [])
+          .map((p: any) => ({
+            text: String(p['@_content'] ?? ''),
+            gwpp: Number(p['@_gwpp'] ?? 0),
+            dp: Number(p['@_dp_message'] ?? 0),
+          }))
+          .filter((p: { text: string }) => p.text !== '')
+        return {
+          text: String(s['@_content'] ?? ''),
+          score: Number(s['@_syll_score'] ?? 0),
+          accent: Number(s['@_syll_accent'] ?? 0),
+          err: Number(s['@_serr_msg'] ?? 0),
+          ...(phones.length ? { phones } : {}),
+        }
+      })
+      const phoneDetails: WordPhone[] = syllDetails.flatMap((s) => s.phones ?? [])
+      /**
+       * ⭐ 这个词里「明显读错」的音素（gwpp < -4，结果页定位用）。
+       * ⚠️ 打分走全部音素的 gwpp 质量系数（见 correctedWordScore），不只数这个阈值。
+       */
+      const badPhones = phoneDetails
+        .filter((p) => (p.gwpp ?? 0) < -4)
+        .map((p) => p.text)
       const dp = DP_MAP[Number(w['@_dp_message'] ?? 0)] ?? 'normal'
       return {
         word: String(w['@_content'] ?? ''),
         /**
-         * ⭐ v5 词分：不再用讯飞宽松的 word.total_score 当词分。
-         * 有音节明细就按 serr_msg 修正（见 correctedWordScore）；
+         * ⭐ v6 词分：不再用讯飞宽松的 word.total_score 当词分。
+         * 有音节明细就按 serr_msg + 本音节音素质量修正（见 correctedWordScore）；
          * 无音节明细的老格式 / mock 退回引擎词分。
          * 原始 XML 仍然完整保存在 raw 里（含 total_score）。
          */

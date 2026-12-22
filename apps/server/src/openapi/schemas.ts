@@ -323,7 +323,7 @@ export const CookieAwardViewSchema = z
 
 export const ScorePartsSchema = z
   .object({
-    /** 2026-12-22 v5：基础分（韵律60/准确10/流利30）+ 修正词均40%混合 */
+    /** 2026-12-23 v6：基础分（韵律60/准确10/流利30）+ 修正词均40%混合 */
     standard: z.number(),
     accuracy: z.number(),
     fluency: z.number(),
@@ -332,7 +332,7 @@ export const ScorePartsSchema = z
     pitch: z.number(),
     vocabulary: z.number(),
     completeness: z.number(),
-    version: z.enum(['v4', 'v5']).optional(),
+    version: z.enum(['v4', 'v5', 'v6']).optional(),
     weakness: z.number(),
     /** ⭐ 读准率（绿词占比，0–100）—— 榜单并列排序用 */
     wordCorrect: z.number(),
@@ -512,6 +512,21 @@ export const EnergyResponseSchema = okEnvelope(
 
 /* ---------- 提交检测（核心链路） ---------- */
 
+/** 一个音素（讯飞 phone / 有道音素共用的公共形状） */
+const WordPhoneSchema = z.object({
+  text: z.string(),
+  gwpp: z.number().optional(),
+  dp: z.number(),
+  score: z.number().optional(),
+  judge: z.boolean().optional(),
+  calibration: z.string().optional(),
+  prominence: z.number().optional(),
+  stressRef: z.boolean().optional(),
+  stressDetect: z.boolean().optional(),
+  startMs: z.number().optional(),
+  endMs: z.number().optional(),
+})
+
 /** 引擎输出的词级结果（这次这个词读得怎么样） */
 export const WordScoreSchema = z
   .object({
@@ -523,7 +538,7 @@ export const WordScoreSchema = z
     endMs: z.number(),
     /** ⭐ 读不准的具体音素（引擎检出时才有） */
     badPhones: z.array(z.string()).optional(),
-    /** ⭐ 音节全量明细（讯飞 syll；缺失 = 引擎没返回，不是"都对"） */
+    /** ⭐ 音节全量明细（讯飞 syll；缺失 = 引擎没返回，不是"都对"）；phones 为本音节音素，v6 打分用 */
     sylls: z
       .array(
         z.object({
@@ -531,27 +546,12 @@ export const WordScoreSchema = z
           score: z.number(),
           accent: z.number(),
           err: z.number(),
+          phones: z.array(WordPhoneSchema).optional(),
         }),
       )
       .optional(),
     /** ⭐ 音素全量明细（含读对的；badPhones 只是筛出来的错音） */
-    phones: z
-      .array(
-        z.object({
-          text: z.string(),
-          gwpp: z.number().optional(),
-          dp: z.number(),
-          score: z.number().optional(),
-          judge: z.boolean().optional(),
-          calibration: z.string().optional(),
-          prominence: z.number().optional(),
-          stressRef: z.boolean().optional(),
-          stressDetect: z.boolean().optional(),
-          startMs: z.number().optional(),
-          endMs: z.number().optional(),
-        }),
-      )
-      .optional(),
+    phones: z.array(WordPhoneSchema).optional(),
   })
   .openapi('WordScore')
 
