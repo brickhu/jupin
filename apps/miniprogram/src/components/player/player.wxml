@@ -182,7 +182,7 @@
     <view class="w-full">
     <view wx:if="{{!dockReady}}" class="w-full h-104 rounded-full bg-[length:200%_100%] bg-[linear-gradient(90deg,rgba(19,19,17,0.06)_25%,rgba(19,19,17,0.12)_50%,rgba(19,19,17,0.06)_75%)] animate-dock-shimmer"></view>
     <view wx:elif="{{!dockJoined && !dockPendingText}}" class="w-full">
-      <ui-button variant="fill" size="104rpx" roundness="full" width="full" icon="local:mic" disabled="{{micChecking}}" bind:press="onRecord"><text class="font-medium">朗读金句，评测上榜</text></ui-button>
+      <ui-button variant="fill" size="104rpx" roundness="full" width="full" icon="local:mic" disabled="{{micChecking}}" bind:press="onRecord"><text class="font-medium">说出你的腔调</text></ui-button>
     </view>
     <!-- -- 给改代码的人 -- 上次出分后没确认（关掉小程序）⇒ 底部是这颗「待确认战绩」胶囊，点它回 confirm -->
     <view wx:elif="{{dockPendingText}}" class="w-full">

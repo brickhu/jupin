@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="UTF-8"?>
+  <xml_result>
+      <read_sentence lan="en" type="study" version="7.0.0.1020">
+          <rec_paper>
+              <read_chapter accuracy_score="88.295020" beg_pos="0" content="All roads lead to Rome. Yet, some people have been living there ever since they were born." end_pos="894" except_info="0" fluency_score="94.261000" integrity_score="100.000000" is_rejected="false" reject_type="0" score_pattern="loose" standard_score="86.743840" total_score="89.929700" word_count="17">
+                  <sentence accuracy_score="82.143800" beg_pos="0" content="all roads lead to rome" end_pos="311" fluency_score="79.817100" index="0" standard_score="73.538580" total_score="80.585260" word_count="5">
+                      <word beg_pos="96" content="all" dp_message="0" end_pos="140" global_index="0" index="0" pitch="  153.24  153.24  153.07  153.37  154.64  157.49  161.61  166.10  169.63  172.46  175.46  178.34  180.98  182.63  184.78  187.10  189.71  191.92  193.23  193.51  192.86  191.99  191.13  190.38  190.16  190.50  191.17  191.75  191.85  191.42  191.02  191.14  191.57  191.17  189.05  185.05  179.85" pitch_beg="103" pitch_end="140" property="0" total_score="96.601880">
+                          <syll beg_pos="96" content="ao l" end_pos="140" serr_msg="0" syll_accent="0" syll_score="85.378780">
+                              <phone beg_pos="96" content="ao" dp_message="0" end_pos="131" gwpp="-0.149321"></phone>
+                              <phone beg_pos="131" content="l" dp_message="0" end_pos="140" gwpp="-0.166902"></phone>
+                          </syll>
+                      </word>
+                      <word beg_pos="140" content="roads" dp_message="0" end_pos="200" global_index="1" index="1" pitch="  159.62  159.62  152.43  148.31  143.17  138.98  135.36  133.63  133.44  134.96  136.79  138.10  139.15  139.63  139.60  139.37  139.69  140.35  140.92  140.97  140.37  139.44  138.19  137.42  137.46  138.22  139.27  140.24  141.51  142.55  143.22  143.36  143.53  143.59  142.99  141.03  137.22  131.04  128.49  128.20  131.01  132.30  133.06  133.70  134.17  134.65  136.23  135.82  134.58  132.61  132.90  133.56  134.07  133.76  134.36" pitch_beg="140" pitch_end="195" property="0" total_score="96.835280">
+                          <syll beg_pos="140" content="r ow dz" end_pos="200" serr_msg="0" syll_accent="0" syll_score="86.332760">
+                              <phone beg_pos="140" content="r" dp_message="0" end_pos="161" gwpp="-0.073093"></phone>
+                              <phone beg_pos="161" content="ow" dp_message="0" end_pos="178" gwpp="-0.011544"></phone>
+                              <phone beg_pos="178" content="dz" dp_message="0" end_pos="200" gwpp="-0.397577"></phone>
+                          </syll>
+                      </word>
+                      <word beg_pos="200" content="sil" end_pos="208"></word>
+                      <word beg_pos="208" content="lead" dp_message="0" end_pos="240" global_index="2" index="2" pitch="  115.13  115.13  113.52  111.81  110.02  108.29  106.65  105.57  106.08  107.56  109.33  110.24  110.89  111.39  112.14  113.08  114.00  115.17  115.91  116.33  116.37  116.65  116.60  115.99  114.25  115.62  115.94  117.35  116.05  115.98  115.71" pitch_beg="208" pitch_end="239" property="0" total_score="78.430600">
+                          <syll beg_pos="208" content="l iy d" end_pos="240" serr_msg="1" syll_accent="0" syll_score="56.627260">
+                              <phone beg_pos="208" content="l" dp_message="0" end_pos="220" gwpp="-5.466996"></phone>
+                              <phone beg_pos="220" content="iy" dp_message="0" end_pos="234" gwpp="-0.046632"></phone>
+                              <phone beg_pos="234" content="d" dp_message="0" end_pos="240" gwpp="-0.976837"></phone>
+                          </syll>
+                      </word>
+                      <word beg_pos="240" content="to" dp_message="0" end_pos="260" global_index="3" index="3" pitch="  104.97  104.97  104.42  104.39  104.19  103.55  102.51" pitch_beg="253" pitch_end="260" property="0" total_score="99.939100">
+                          <syll beg_pos="240" content="t uw" end_pos="260" serr_msg="0" syll_accent="0" syll_score="98.438680">
+                              <phone beg_pos="240" content="t" dp_message="0" end_pos="250" gwpp="-0.025489"></phone>
+                              <phone beg_pos="250" content="uw" dp_message="0" end_pos="260" gwpp="-0.006078"></phone>
+                          </syll>
+                      </word>
+                      <word beg_pos="260" content="rome" dp_message="0" end_pos="311" global_index="4" index="4" pitch="  102.81  102.81  102.61  102.81  103.85  105.04  105.87  106.22  106.39  106.67  107.03  107.59  108.31  109.15  110.01  110.64  110.54  109.70  108.51  107.24  105.44  103.16  100.49   98.04   95.91   94.42   93.52   93.02   92.72   92.58   92.22   91.24   89.78   88.47   87.66" pitch_beg="260" pitch_end="295" property="0" total_score="86.001660">
+                          <syll beg_pos="260" content="r ow m" end_pos="311" serr_msg="0" syll_accent="0" syll_score="76.518140">
+                              <phone beg_pos="260" content="r" dp_message="0" end_pos="276" gwpp="-0.001676"></phone>
+                              <phone beg_pos="276" content="ow" dp_message="0" end_pos="294" gwpp="-0.073281"></phone>
+                              <phone beg_pos="294" content="m" dp_message="0" end_pos="311" gwpp="-2.786365"></phone>
+                          </syll>
+                      </word>
+                  </sentence>
+                  <sentence accuracy_score="83.668040" beg_pos="311" content="yet, some people have been living there ever since they were born" end_pos="894" fluency_score="92.231780" index="1" standard_score="84.310460" total_score="86.301400" word_count="12">
+                      <word beg_pos="384" content="yet" dp_message="0" end_pos="414" global_index="5" index="0" pitch="  150.87  150.87  149.12  151.85  156.33  161.69  167.06  173.11  180.40  186.58  191.27  195.81  200.02  204.20  206.60  207.94  208.99  209.76" pitch_beg="396" pitch_end="414" property="12" total_score="88.209720">
+                          <syll beg_pos="384" content="y eh t" end_pos="414" serr_msg="0" syll_accent="0" syll_score="78.738680">
+                              <phone beg_pos="384" content="y" dp_message="0" end_pos="398" gwpp="-0.002783"></phone>
+                              <phone beg_pos="398" content="eh" dp_message="0" end_pos="410" gwpp="-0.002945"></phone>
+                              <phone beg_pos="410" content="t" dp_message="0" end_pos="414" gwpp="-1.690069"></phone>
+                          </syll>
+                      </word>
+                      <word beg_pos="414" content="some" dp_message="0" end_pos="448" global_index="6" index="1" pitch="  203.44  203.44  200.38  200.26  200.78  201.72  203.17  204.62  206.06  207.51  208.96  209.90  210.38  209.07  209.59  208.98  205.47  195.92  183.27  170.63  160.43  153.55  150.32  148.56  147.44  146.40  145.92  144.77  144.73  145.18  145.80  144.88  140.14  133.10" pitch_beg="414" pitch_end="448" property="0" total_score="99.951260">
+                          <syll beg_pos="414" content="s ah m" end_pos="448" serr_msg="0" syll_accent="0" syll_score="98.570260">
+                              <phone beg_pos="414" content="s" dp_message="0" end_pos="432" gwpp="-0.002755"></phone>
+                              <phone beg_pos="432" content="ah" dp_message="0" end_pos="442" gwpp="-0.039877"></phone>
+                              <phone beg_pos="442" content="m" dp_message="0" end_pos="448" gwpp="-0.001050"></phone>
+                          </syll>
+                      </word>
+                      <word beg_pos="448" content="people" dp_message="0" end_pos="479" global_index="7" index="2" pitch="  129.26  129.26  131.56  131.49  131.40  131.71  133.52  133.55  134.79  134.17  134.25  133.13  131.71  129.27  127.43  126.49  128.49  131.13  131.51  130.40  128.32  127.69  125.65  123.14  119.80  117.40  114.99  113.14  111.08  108.83  106.27" pitch_beg="448" pitch_end="479" property="0" total_score="91.464240">
+                          <syll beg_pos="448" content="p iy" end_pos="464" serr_msg="0" syll_accent="1" syll_score="99.911000">
+                              <phone beg_pos="448" content="p" dp_message="0" end_pos="456" gwpp="-0.000032"></phone>
+                              <phone beg_pos="456" content="iy" dp_message="0" end_pos="464" gwpp="-0.001749"></phone>
+                          </syll>
+                          <syll beg_pos="464" content="p ax l" end_pos="479" serr_msg="0" syll_accent="0" syll_score="65.098400">
+                              <phone beg_pos="464" content="p" dp_message="0" end_pos="471" gwpp="-0.497786"></phone>
+                              <phone beg_pos="471" content="ax" dp_message="0" end_pos="476" gwpp="-0.023066"></phone>
+                              <phone beg_pos="476" content="l" dp_message="0" end_pos="479" gwpp="-1.361786"></phone>
+                          </syll>
+                      </word>
+                      <word beg_pos="479" content="have" dp_message="0" end_pos="514" global_index="8" index="3" pitch="  112.54  112.54  112.33  112.11  112.60  113.00  113.03  110.90  109.10  107.17  105.00  106.28  107.84  111.29" pitch_beg="498" pitch_end="512" property="0" total_score="91.209980">
+                          <syll beg_pos="479" content="hh ae v" end_pos="514" serr_msg="0" syll_accent="0" syll_score="78.734960">
+                              <phone beg_pos="479" content="hh" dp_message="0" end_pos="496" gwpp="-0.001118"></phone>
+                              <phone beg_pos="496" content="ae" dp_message="0" end_pos="504" gwpp="-0.004724"></phone>
+                              <phone beg_pos="504" content="v" dp_message="0" end_pos="514" gwpp="-1.181865"></phone>
+                          </syll>
+                      </word>
+                      <word beg_pos="514" content="been" dp_message="0" end_pos="535" global_index="9" index="4" pitch="  114.20  114.20  112.52  110.29  108.53  106.85  105.49  104.22  103.73  103.27" pitch_beg="525" pitch_end="535" property="0" total_score="78.978100">
+                          <syll beg_pos="514" content="b iy n" end_pos="535" serr_msg="1" syll_accent="0" syll_score="60.522100">
+                              <phone beg_pos="514" content="b" dp_message="0" end_pos="523" gwpp="-8.001348"></phone>
+                              <phone beg_pos="523" content="iy" dp_message="0" end_pos="528" gwpp="-0.730997"></phone>
+                              <phone beg_pos="528" content="n" dp_message="0" end_pos="535" gwpp="-0.034224"></phone>
+                          </syll>
+                      </word>
+                      <word beg_pos="535" content="living" dp_message="0" end_pos="572" global_index="10" index="5" pitch="  101.56  101.56  100.73  100.27   99.85   98.90   99.04   99.84  101.12  101.11  101.04  101.25  102.46  103.68  104.88  105.45  106.01  106.45  106.69  105.26  103.52  102.03  103.14  104.49  105.01  105.31  106.11  107.81  108.63  108.94  108.79  108.38  107.52  107.15  107.01  106.80  105.61" pitch_beg="535" pitch_end="572" property="0" total_score="94.456840">
+                          <syll beg_pos="535" content="l ih" end_pos="554" serr_msg="0" syll_accent="1" syll_score="68.362060">
+                              <phone beg_pos="535" content="l" dp_message="0" end_pos="542" gwpp="-1.186101"></phone>
+                              <phone beg_pos="542" content="ih" dp_message="0" end_pos="554" gwpp="-0.000639"></phone>
+                          </syll>
+                          <syll beg_pos="554" content="v ih ng" end_pos="572" serr_msg="0" syll_accent="0" syll_score="94.230440">
+                              <phone beg_pos="554" content="v" dp_message="0" end_pos="561" gwpp="-0.000440"></phone>
+                              <phone beg_pos="561" content="ih" dp_message="0" end_pos="568" gwpp="-0.143177"></phone>
+                              <phone beg_pos="568" content="ng" dp_message="0" end_pos="572" gwpp="-0.040038"></phone>
+                          </syll>
+                      </word>
+                      <word beg_pos="572" content="there" dp_message="0" end_pos="619" global_index="11" index="6" pitch="  103.04  103.04  106.06  107.39  108.16  106.76  106.99  106.98  106.55  105.94  105.77  106.03  106.39  105.92  104.93  103.94  103.62  104.01  104.40  104.93  105.54  106.56  107.92  109.46  110.45  111.11  111.06  110.98  110.63  110.88  111.37  112.19  112.84  114.06  115.86  117.28  117.53  116.22  113.37  109.21  104.21" pitch_beg="578" pitch_end="619" property="0" total_score="99.944320">
+                          <syll beg_pos="572" content="dh ar" end_pos="619" serr_msg="0" syll_accent="0" syll_score="98.330880">
+                              <phone beg_pos="572" content="dh" dp_message="0" end_pos="586" gwpp="-0.000359"></phone>
+                              <phone beg_pos="586" content="ar" dp_message="0" end_pos="619" gwpp="-0.033581"></phone>
+                          </syll>
+                      </word>
+                      <word beg_pos="619" content="sil" end_pos="622"></word>
+                      <word beg_pos="622" content="ever" dp_message="0" end_pos="656" global_index="12" index="7" pitch="  106.62  106.62  106.80  107.26  107.67  108.01  108.16  108.33  108.36  108.24  107.90  107.07  105.08  102.70  100.11   98.70   97.56   98.02   99.43  101.85  104.00  105.26  105.13  103.67  101.80  100.52  100.04  100.15  100.11   98.56   96.24   94.47   93.80   93.53" pitch_beg="622" pitch_end="656" property="0" total_score="87.506140">
+                          <syll beg_pos="622" content="eh" end_pos="632" serr_msg="0" syll_accent="1" syll_score="36.787940">
+                              <phone beg_pos="622" content="eh" dp_message="0" end_pos="632" gwpp="-2.357138"></phone>
+                          </syll>
+                          <syll beg_pos="632" content="v ax" end_pos="656" serr_msg="0" syll_accent="0" syll_score="95.572100">
+                              <phone beg_pos="632" content="v" dp_message="0" end_pos="644" gwpp="-0.000037"></phone>
+                              <phone beg_pos="644" content="ax" dp_message="0" end_pos="656" gwpp="-0.092687"></phone>
+                          </syll>
+                      </word>
+                      <word beg_pos="656" content="since" dp_message="0" end_pos="700" global_index="13" index="8" pitch="  116.66  116.66  113.62  112.73  112.64  113.05  113.94  115.36  116.24  116.70  116.09  114.77  113.97  114.28  115.83" pitch_beg="670" pitch_end="685" property="0" total_score="80.474640">
+                          <syll beg_pos="656" content="s ih n s" end_pos="700" serr_msg="0" syll_accent="0" syll_score="67.539740">
+                              <phone beg_pos="656" content="s" dp_message="0" end_pos="668" gwpp="-0.004307"></phone>
+                              <phone beg_pos="668" content="ih" dp_message="0" end_pos="678" gwpp="-3.834017"></phone>
+                              <phone beg_pos="678" content="n" dp_message="0" end_pos="682" gwpp="-0.126553"></phone>
+                              <phone beg_pos="682" content="s" dp_message="0" end_pos="700" gwpp="-0.783333"></phone>
+                          </syll>
+                      </word>
+                      <word beg_pos="700" content="they" dp_message="0" end_pos="718" global_index="14" index="9" pitch="   98.63   98.63   94.84   91.67   91.59   89.42   88.48   87.59   87.68   87.96   89.81   91.72   93.27   91.78   90.30   90.20   92.06   94.34" pitch_beg="700" pitch_end="718" property="0" total_score="84.462700">
+                          <syll beg_pos="700" content="dh ey" end_pos="718" serr_msg="0" syll_accent="0" syll_score="67.966300">
+                              <phone beg_pos="700" content="dh" dp_message="0" end_pos="709" gwpp="-0.008590"></phone>
+                              <phone beg_pos="709" content="ey" dp_message="0" end_pos="718" gwpp="-1.374296"></phone>
+                          </syll>
+                      </word>
+                      <word beg_pos="718" content="were" dp_message="0" end_pos="738" global_index="15" index="10" pitch="   90.10   90.10   90.32   90.50   89.88   88.51   89.24   89.17   90.00   88.61   88.32   87.95   88.90   90.14   90.75   90.15   89.36   88.84   88.29   87.82" pitch_beg="718" pitch_end="738" property="0" total_score="80.825360">
+                          <syll beg_pos="718" content="w er r" end_pos="738" serr_msg="0" syll_accent="0" syll_score="65.931440">
+                              <phone beg_pos="718" content="w" dp_message="0" end_pos="728" gwpp="-4.213985"></phone>
+                              <phone beg_pos="728" content="er" dp_message="0" end_pos="731" gwpp="-0.492322"></phone>
+                              <phone beg_pos="731" content="r" dp_message="0" end_pos="738" gwpp="-0.001142"></phone>
+                          </syll>
+                      </word>
+                      <word beg_pos="738" content="born" dp_message="0" end_pos="799" global_index="16" index="11" pitch="  100.81  100.81  101.25  101.55  101.23  100.43   99.87   99.40   99.53  100.23  101.33  102.75  103.86  104.63  104.82  104.41  103.31  101.76   99.69   97.47   95.43   93.06   90.79   88.73   87.65   87.43   87.41   87.52   87.48" pitch_beg="750" pitch_end="779" property="0" total_score="97.054480">
+                          <syll beg_pos="738" content="b ao r n" end_pos="799" serr_msg="0" syll_accent="0" syll_score="88.637780">
+                              <phone beg_pos="738" content="b" dp_message="0" end_pos="754" gwpp="-0.001851"></phone>
+                              <phone beg_pos="754" content="ao" dp_message="0" end_pos="781" gwpp="-0.005708"></phone>
+                              <phone beg_pos="781" content="r" dp_message="0" end_pos="786" gwpp="-0.006685"></phone>
+                              <phone beg_pos="786" content="n" dp_message="0" end_pos="799" gwpp="-0.580329"></phone>
+                          </syll>
+                      </word>
+                  </sentence>
+              </read_chapter>
+          </rec_paper>
+      </read_sentence>
+  </xml_result>

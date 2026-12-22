@@ -1,0 +1,43 @@
+{
+  "index": 9,
+  "articleId": "428079363df495fc",
+  "model": "qwen3-asr-flash",
+  "requestSeconds": 0.62,
+  "text": "People who say they'll give one hundred ten percent don't understand how percentages work.",
+  "response": {
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "message": {
+          "annotations": [
+            {
+              "emotion": "neutral",
+              "language": "en",
+              "type": "audio_info"
+            }
+          ],
+          "content": "People who say they'll give one hundred ten percent don't understand how percentages work.",
+          "role": "assistant"
+        }
+      }
+    ],
+    "created": 1797940957,
+    "id": "chatcmpl-6e76b421-84bd-9152-9da2-addbcd596ae8",
+    "model": "qwen3-asr-flash",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 24,
+      "completion_tokens_details": {
+        "text_tokens": 24
+      },
+      "prompt_tokens": 222,
+      "prompt_tokens_details": {
+        "audio_tokens": 219,
+        "text_tokens": 3
+      },
+      "seconds": 8,
+      "total_tokens": 246
+    }
+  }
+}

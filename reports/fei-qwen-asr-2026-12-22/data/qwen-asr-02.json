@@ -1,0 +1,43 @@
+{
+  "index": 2,
+  "articleId": "37932fc9eddccc87",
+  "model": "qwen3-asr-flash",
+  "requestSeconds": 0.6,
+  "text": "If you do not learn to think when you are young, you may never learn.",
+  "response": {
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "message": {
+          "annotations": [
+            {
+              "emotion": "neutral",
+              "language": "en",
+              "type": "audio_info"
+            }
+          ],
+          "content": "If you do not learn to think when you are young, you may never learn.",
+          "role": "assistant"
+        }
+      }
+    ],
+    "created": 1797940952,
+    "id": "chatcmpl-f5075c4b-2451-9348-9db8-6c37bfd75b29",
+    "model": "qwen3-asr-flash",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 24,
+      "completion_tokens_details": {
+        "text_tokens": 24
+      },
+      "prompt_tokens": 187,
+      "prompt_tokens_details": {
+        "audio_tokens": 184,
+        "text_tokens": 3
+      },
+      "seconds": 7,
+      "total_tokens": 211
+    }
+  }
+}

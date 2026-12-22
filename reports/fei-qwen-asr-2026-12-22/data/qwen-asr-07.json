@@ -1,0 +1,43 @@
+{
+  "index": 7,
+  "articleId": "f4f3aa4a07ce8216",
+  "model": "qwen3-asr-flash",
+  "requestSeconds": 0.55,
+  "text": "If you never believe in yourself, you'll never let yourself down.",
+  "response": {
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "message": {
+          "annotations": [
+            {
+              "emotion": "neutral",
+              "language": "en",
+              "type": "audio_info"
+            }
+          ],
+          "content": "If you never believe in yourself, you'll never let yourself down.",
+          "role": "assistant"
+        }
+      }
+    ],
+    "created": 1797940956,
+    "id": "chatcmpl-49c09eac-44d6-914a-af5d-cb7c96086dbb",
+    "model": "qwen3-asr-flash",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 21,
+      "completion_tokens_details": {
+        "text_tokens": 21
+      },
+      "prompt_tokens": 157,
+      "prompt_tokens_details": {
+        "audio_tokens": 154,
+        "text_tokens": 3
+      },
+      "seconds": 6,
+      "total_tokens": 178
+    }
+  }
+}

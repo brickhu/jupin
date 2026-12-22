@@ -1,0 +1,32 @@
+{
+  "rank": 5,
+  "model": "qwen3-asr-flash",
+  "seconds": 0.57,
+  "text": "Figure out what you like, try to become the best in the world of it.",
+  "content": {
+    "annotations": [
+      {
+        "emotion": "neutral",
+        "language": "en",
+        "type": "audio_info"
+      }
+    ],
+    "content": "Figure out what you like, try to become the best in the world of it.",
+    "role": "assistant"
+  },
+  "usage": {
+    "completion_tokens": 24,
+    "completion_tokens_details": {
+      "text_tokens": 24
+    },
+    "prompt_tokens": 173,
+    "prompt_tokens_details": {
+      "audio_tokens": 170,
+      "text_tokens": 3
+    },
+    "seconds": 6,
+    "total_tokens": 197
+  },
+  "id": "chatcmpl-ae9ecfea-f44d-94c4-b673-8777ec59d0df",
+  "created": 1797930693
+}

@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>讯飞错误项并入维度 · dev 重算报告</title>
+<style>
+  :root { --bg:#f6f3ed; --card:#fffdf8; --ink:#1f2b2a; --muted:#68736f; --line:#e5ddce; --teal:#0f766e; --teal-2:#0b5e58; --red:#ab2f20; --redbg:#fbe9e4; --amber:#995c0a; --amberbg:#fdf0d9; --green:#2f6a45; }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; line-height:1.6; font-size:15px; }
+  .page { max-width:1060px; margin:0 auto; padding:32px 20px 80px; }
+  .eyebrow { font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--teal); font-weight:700; margin:0 0 8px; }
+  h1 { font-size:32px; line-height:1.25; letter-spacing:-.02em; margin:0 0 14px; font-weight:800; }
+  .lede { color:#43504d; font-size:16px; max-width:840px; margin:0 0 22px; }
+  .quote { background:var(--card); border:1px solid var(--line); border-left:4px solid var(--teal); border-radius:4px; padding:18px 20px; margin:0 0 16px; font-family:Georgia, "Times New Roman", serif; font-size:21px; line-height:1.45; }
+  .metarow { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:28px; }
+  .pill { display:inline-block; background:#eef3f0; border:1px solid #d9e3dd; border-radius:999px; padding:2px 10px; font-size:12px; color:#34524c; white-space:nowrap; }
+  .pill.ghost { background:transparent; border-color:var(--line); color:var(--muted); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:22px 24px 20px; margin:20px 0; box-shadow:0 1px 0 rgba(0,0,0,.02); }
+  .cardhead { display:flex; justify-content:space-between; gap:16px; align-items:flex-start; }
+  .who { display:flex; gap:14px; align-items:flex-start; min-width:0; }
+  .newrank { font-size:22px; font-weight:800; color:var(--teal); min-width:46px; padding-top:2px; font-variant-numeric:tabular-nums; }
+  h3 { margin:0 0 4px; font-size:20px; line-height:1.35; }
+  .chips { font-weight:400; }
+  .sub { color:var(--muted); font-size:13px; }
+  .scorebig { text-align:right; flex:0 0 auto; }
+  .scorebig .label { font-size:12px; color:var(--teal); letter-spacing:.08em; }
+  .scorebig .num { font-size:40px; line-height:1.1; font-weight:800; color:var(--ink); font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+  audio { width:100%; margin:18px 0 2px; height:36px; }
+  .audionote { font-size:12px; color:var(--muted); margin-bottom:14px; }
+  a { color:var(--teal); }
+  .dimgrid, .dimgrid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+  .dim { background:#f7f5ef; border:1px solid #eee8db; border-radius:8px; padding:10px 12px; min-width:0; }
+  .dim label { display:block; font-size:12px; color:var(--muted); }
+  .dim label small { margin-left:4px; }
+  .flow { display:flex; gap:8px; align-items:baseline; font-variant-numeric:tabular-nums; margin:3px 0; }
+  .flow > span:first-child { color:#8a8f88; font-size:14px; }
+  .arrow { color:#b9b2a2; font-size:12px; }
+  .flow .adj { font-size:23px; font-weight:750; letter-spacing:-.01em; }
+  .why { font-size:11.5px; color:var(--muted); line-height:1.45; }
+  .eq { margin:14px 0 8px; padding:10px 12px; background:#f0f6f3; border-radius:8px; font-size:13.5px; font-variant-numeric:tabular-nums; }
+  .resultnum { color:var(--teal); font-size:16px; }
+  .wordlegend { font-size:12px; color:var(--muted); margin:12px 0 6px; }
+  .wordstrip { display:flex; flex-wrap:wrap; gap:7px; }
+  .wchip { display:inline-flex; flex-direction:column; align-items:center; justify-content:center; min-width:62px; padding:5px 10px 4px; border:1px solid #e5dfd1; border-radius:7px; background:#fffdf9; font-size:12px; line-height:1.25; }
+  .wchip b { font-size:16px; font-weight:750; font-variant-numeric:tabular-nums; }
+  .wchip i { font-style:normal; font-size:10px; color:var(--red); }
+  .wchip.wrong { background:var(--redbg); border-color:#edcdc4; color:var(--red); }
+  .wchip.wrong b { color:var(--red); }
+  .wchip.suspect { background:var(--amberbg); border-color:#efd6a3; color:var(--amber); }
+  .wchip.suspect i { color:var(--amber); }
+  .wchip.repaired { background:#eaf4f2; border-color:#b9dcd4; color:var(--teal); }
+  .wchip.repaired i { color:var(--teal); }
+  details { margin-top:14px; }
+  summary { cursor:pointer; font-size:13px; font-weight:650; }
+  .errdetails { border-top:1px dashed var(--line); padding-top:10px; }
+  .errgroup { margin-top:10px; }
+  .errgroup h4 { margin:0 0 6px; font-size:13px; }
+  table.small { border-collapse:collapse; width:100%; font-size:12.5px; }
+  table.small td { vertical-align:top; border-top:1px solid #efe9dc; padding:6px 8px; }
+  table.small td:first-child { white-space:nowrap; }
+  code { background:#f1ede4; border-radius:4px; padding:1px 4px; font-size:12px; }
+  .errflag { color:var(--red); }
+  .zero { color:var(--red); }
+  .muted { color:var(--muted); }
+  .note { font-size:12px; color:var(--amber); margin:10px 0 0; }
+  .rawlinks { margin:8px 0 0; font-size:12px; }
+  h2 { font-size:22px; margin:38px 0 12px; letter-spacing:-.01em; }
+  .tablewrap { overflow-x:auto; background:var(--card); border:1px solid var(--line); border-radius:12px; }
+  table.big { border-collapse:collapse; width:100%; min-width:760px; font-size:13.5px; }
+  table.big th { text-align:left; font-size:12px; color:var(--muted); padding:11px 12px; border-bottom:1px solid var(--line); font-weight:600; white-space:nowrap; }
+  table.big td { padding:11px 12px; border-bottom:1px solid #f0eadd; vertical-align:middle; }
+  table.big tr:last-child td { border-bottom:0; }
+  .rankcell { font-size:24px; font-weight:800; color:var(--teal); }
+  .num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .strong { font-size:20px; font-weight:800; }
+  .delta { color:var(--red); }
+  .tag { display:inline-block; font-size:11.5px; border-radius:5px; padding:1px 6px; margin:1px 2px 1px 0; white-space:nowrap; }
+  .tag-wrong { background:var(--redbg); color:var(--red); }
+  .tag-omit { background:#f2e8fa; color:#6a3d86; }
+  .tag-suspect { background:var(--amberbg); color:var(--amber); }
+  .tag-fix { background:#eaf4f2; color:var(--teal); }
+  .correction { background:#eaf4f2; border:1px solid #b9dcd4; border-radius:10px; padding:14px 18px; margin:0 0 22px; font-size:13.5px; }
+  .correction b { color:var(--teal); }
+  .asrgrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  .asrcard { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 16px 11px; }
+  .asrwho { display:flex; gap:8px; align-items:baseline; font-size:14px; }
+  .asrrank { color:var(--teal); font-weight:800; font-size:16px; }
+  .asrquote { font-family:Georgia, "Times New Roman", serif; font-size:17px; line-height:1.45; margin:8px 0 8px; }
+  .asrmeta { display:flex; gap:8px; flex-wrap:wrap; align-items:center; font-size:11.5px; }
+  .asrstat { color:var(--teal); font-size:11.5px; font-weight:650; white-space:nowrap; }
+  .tag-asr { background:#edf2fb; color:#34558a; }
+  .asrcaution { background:#fff9e9; border:1px solid #f0dfab; border-radius:10px; padding:14px 18px; margin:14px 0 4px; font-size:13px; }
+  .asrcaution b { color:#8a5a06; }
+  .asrinline { font-size:12px; color:var(--muted); margin:0 0 14px; padding:7px 10px; background:#f7f4ed; border-radius:6px; }
+  .asrlabel { display:inline-block; background:#edf2fb; color:#34558a; border-radius:4px; padding:0 5px; font-size:10.5px; font-weight:700; margin-right:6px; }
+  .asrinline .asrstat { margin-left:5px; }
+  .methodbox { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px 24px; }
+  .methodbox p, .methodbox li { font-size:13.5px; }
+  .methodbox code { font-size:12.5px; }
+  .formin { display:block; white-space:pre-wrap; background:#f4f0e6; border-radius:8px; padding:12px 14px; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12.5px; line-height:1.65; margin:10px 0 14px; }
+  .methodbox ul { padding-left:20px; margin:8px 0; }
+  .footnote { color:var(--muted); font-size:12px; margin-top:26px; }
+  @media(max-width:800px) {
+    .dimgrid { grid-template-columns:repeat(2,1fr); }
+    .asrgrid { grid-template-columns:1fr; }
+    h1 { font-size:26px; }
+    .page { padding:22px 14px 60px; }
+    .card { padding:18px 16px; }
+    .scorebig .num { font-size:32px; }
+    .newrank { min-width:40px; font-size:18px; }
+  }
+  @media(max-width:460px) {
+    .dimgrid { grid-template-columns:1fr 1fr; }
+    .who { gap:8px; }
+    .pill { font-size:11px; }
+  }
+</style>
+</head>
+<body>
+<main class="page">
+  <p class="eyebrow">DEV · 2026-12-22 · 重算报告 · v2 修正</p>
+  <h1>把讯飞错误项并入维度之后</h1>
+  <p class="lede">在 dev 环境 105 篇句子里，参与者最多的是这一句（5 人）。五段被采纳录音统一用讯飞重评，再把读错、漏读等信号并入对应维度，按上一轮定的公式重算。本页的 v2 修正了初版没跑「假漏读复核」的失误。</p>
+  <blockquote class="quote">“Figure out what you like. Try to become the best in the world of it.”</blockquote>
+  <div class="metarow">
+    <span class="pill">article fdfbd7a8925d6bc2</span>
+    <span class="pill">15 词</span>
+    <span class="pill">5 位参与者 · 全部有录音</span>
+    <span class="pill">Qwen3-ASR：5 段全量听写</span>
+    <span class="pill ghost">105 篇逐一核对：本篇 5 人最多，其余最多 4 人</span>
+    <span class="pill ghost">时间 2026-12-22T17:13:14+08:00</span>
+  </div>
+  <div class="correction"><b>v2 修正：</b>初版把 fei 的 <code>out</code> 当成漏读、完整度扣 6.7 分（新口径 63.82，第 5）。补跑线上已有的 <code>repairOmissions</code>（System One 复核）后，整句音频里的 <code>out</code> 被判「读了」：<b>撤销假漏读</b>、完整度恢复 100，并按既有修复器口径把该词及音节从分母剔除。fei 的新口径变为 <b>70.06</b>（新第 4、原榜第 1）；卡米街顺延到第 5。独立音频听写也听到 “Figure out what…” 中的 out。</div>
+
+  <h2>新口径排名</h2>
+  <div class="tablewrap">
+  <table class="big">
+    <thead><tr><th>新名次</th><th>参与者</th><th class="num">原 dev 榜</th><th class="num">同一份讯飞 v4</th><th class="num">新口径</th><th class="num">比 v4</th><th>错误项</th></tr></thead>
+    <tbody><tr>
+      <td class="rankcell">1</td>
+      <td><a href="#p-2"><b>净净</b></a></td>
+      <td class="num muted">2 · 88.40</td>
+      <td class="num muted">82.58</td>
+      <td class="num strong">81.35</td>
+      <td class="num delta">−1.23</td>
+      <td><span class="tag tag-wrong">读错 1</span> <span class="tag tag-omit">漏读 0</span> <span class="tag tag-suspect">疑似 0</span></td>
+    </tr><tr>
+      <td class="rankcell">2</td>
+      <td><a href="#p-3"><b>张三</b></a></td>
+      <td class="num muted">3 · 81.50</td>
+      <td class="num muted">74.32</td>
+      <td class="num strong">73.25</td>
+      <td class="num delta">−1.07</td>
+      <td><span class="tag tag-wrong">读错 1</span> <span class="tag tag-omit">漏读 0</span> <span class="tag tag-suspect">疑似 1</span></td>
+    </tr><tr>
+      <td class="rankcell">3</td>
+      <td><a href="#p-1"><b>fei</b></a></td>
+      <td class="num muted">1 · 93.19</td>
+      <td class="num muted">77.20</td>
+      <td class="num strong">70.06</td>
+      <td class="num delta">−7.14</td>
+      <td><span class="tag tag-wrong">读错 5</span> <span class="tag tag-omit">漏读 0</span> <span class="tag tag-suspect">疑似 0</span> <span class="tag tag-fix">复核已读 1</span></td>
+    </tr><tr>
+      <td class="rankcell">4</td>
+      <td><a href="#p-5"><b>卡浪</b></a></td>
+      <td class="num muted">5 · 78.40</td>
+      <td class="num muted">74.90</td>
+      <td class="num strong">69.78</td>
+      <td class="num delta">−5.13</td>
+      <td><span class="tag tag-wrong">读错 4</span> <span class="tag tag-omit">漏读 0</span> <span class="tag tag-suspect">疑似 1</span></td>
+    </tr><tr>
+      <td class="rankcell">5</td>
+      <td><a href="#p-4"><b>卡米街</b></a></td>
+      <td class="num muted">4 · 79.90</td>
+      <td class="num muted">73.09</td>
+      <td class="num strong">66.33</td>
+      <td class="num delta">−6.76</td>
+      <td><span class="tag tag-wrong">读错 4</span> <span class="tag tag-omit">漏读 0</span> <span class="tag tag-suspect">疑似 0</span></td>
+    </tr></tbody>
+  </table>
+  </div>
+  <p class="footnote">「原 dev 榜」是库里现存成绩，排名第 1 的 fei 是旧有道引擎数据（standard=0，无音节明细），其余几位是早期讯飞口径；它们不是同一把尺，不能拿来直接判断公式好坏。第四列「同一份讯飞 v4」是把本次重新评出的数据（含假漏读复核）套现行 v4 公式的结果；第五列才是本轮新口径。</p>
+
+  <h2>Qwen ASR 听写对照</h2>
+  <p class="lede">直接调用 <code>qwen3-asr-flash</code>（DashScope 的 OpenAI 兼容接口）：输入只有这 5 段 mp3 音频，<b>不喂原文、不喂提示词</b>，只通知它是英文。每段返回一条独立听写。</p>
+  <div class="asrgrid"><div class="asrcard">
+      <div class="asrwho"><span class="asrrank">#1</span><b>净净</b><span class="pill ghost">6.80s</span></div>
+      <div class="asrquote">“Figure out what you like. Try to become the best in the world of it.”</div>
+      <div class="asrmeta"><span class="tag tag-asr">qwen3-asr-flash</span><span class="asrstat">15/15 词一致</span><span class="muted">API 0.71s</span></div>
+    </div><div class="asrcard">
+      <div class="asrwho"><span class="asrrank">#2</span><b>张三</b><span class="pill ghost">8.35s</span></div>
+      <div class="asrquote">“Figure out what you like. Try to become the best in the world of it.”</div>
+      <div class="asrmeta"><span class="tag tag-asr">qwen3-asr-flash</span><span class="asrstat">15/15 词一致</span><span class="muted">API 0.65s</span></div>
+    </div><div class="asrcard">
+      <div class="asrwho"><span class="asrrank">#3</span><b>fei</b><span class="pill ghost">8.53s</span></div>
+      <div class="asrquote">“Figure out what you like, try to become the best in the world of it.”</div>
+      <div class="asrmeta"><span class="tag tag-asr">qwen3-asr-flash</span><span class="asrstat">15/15 词一致</span><span class="muted">API 0.63s</span></div>
+    </div><div class="asrcard">
+      <div class="asrwho"><span class="asrrank">#4</span><b>卡浪</b><span class="pill ghost">6.80s</span></div>
+      <div class="asrquote">“Figure out what you like, try to become the best in the world of it.”</div>
+      <div class="asrmeta"><span class="tag tag-asr">qwen3-asr-flash</span><span class="asrstat">15/15 词一致</span><span class="muted">API 0.57s</span></div>
+    </div><div class="asrcard">
+      <div class="asrwho"><span class="asrrank">#5</span><b>卡米街</b><span class="pill ghost">7.09s</span></div>
+      <div class="asrquote">“Figure out what you like. Try to become the best in the world of it.”</div>
+      <div class="asrmeta"><span class="tag tag-asr">qwen3-asr-flash</span><span class="asrstat">15/15 词一致</span><span class="muted">API 0.64s</span></div>
+    </div></div>
+  <div class="asrcaution">
+    <b>结果：</b>5 段 ASR 转写都完整包含原句 <b>15/15 个词</b>，没有漏词或多词；与讯飞修复后的结果在“词都在不在”上一致。最明显的是 fei：ASR 转写里有 <code>Figure <b>out</b> what you like…</code>，独立旁证了讯飞的 <code>out</code>“漏读”是误判（原先的假漏读已撤销）。
+    <br><b>但它不能判「读音准不准」：</b>讯飞在这 5 段里标了 16 个错读音节（fei 已剔除假漏读），Qwen ASR 的 5 段文本却一字不差地转成了原句。例如 <code>like</code> 被讯飞判 <code>l ay k</code> 39 分 / err=1，ASR 依然输出 like。<code>qwen3-asr-flash</code> 返回的只有文本，没有逐词时间戳、置信度或发音分；它会把含糊、带口音的词按语境补成目标词。所以它适合当漏词/多词的旁证，不能替代对「发音对错」的判断。
+  </div>
+
+  <h2>逐人结果与录音</h2>
+  
+    <article class="card" id="p-2">
+      <header class="cardhead">
+        <div class="who">
+          <span class="newrank">#1</span>
+          <div>
+            <h3>净净 <span class="chips"><span class="pill">原榜 #2</span><span class="pill ghost">6.80s · 15 词</span></span></h3>
+            <div class="sub">原 dev 榜分 <b>88.40</b> · 同份讯飞新评按 v4 为 82.58</div>
+          </div>
+        </div>
+        <div class="scorebig"><div class="label">新口径</div><div class="num">81.35</div></div>
+      </header>
+      <audio controls preload="metadata" src="audio/participant-2.mp3"></audio>
+      <div class="audionote">被采纳录音（dev 公开点听）· <a href="audio/participant-2.mp3" target="_blank">单独打开</a></div>
+      <div class="asrinline"><span class="asrlabel">Qwen3-ASR</span>“Figure out what you like. Try to become the best in the world of it.” <span class="asrstat">15/15 词一致</span></div>
+      
+      <div class="dimgrid">
+        <div class="dim"><label>标准度 <small>× 50%</small></label><div class="flow"><span>72.6</span><span class="arrow">→</span><span class="adj">72.44</span></div><div class="why">pitch 92.1，折入 −0.02×(100−pitch)</div></div>
+        <div class="dim"><label>准确度 <small>× 25%</small></label><div class="flow"><span>90.9</span><span class="arrow">→</span><span class="adj">85.02</span></div><div class="why">读错音节 1/17 = 5.9%，−5.9 分</div></div>
+        <div class="dim"><label>流利度 <small>× 25%</small></label><div class="flow"><span>95.5</span><span class="arrow">→</span><span class="adj">95.50</span></div><div class="why">本次无增读 / 回读；未改</div></div>
+        <div class="dim"><label>完整度 <small>单独扣</small></label><div class="flow"><span>100</span><span class="arrow">→</span><span class="adj">100</span></div><div class="why">缺口 0 分直接从总分扣</div></div>
+      </div>
+      <p class="eq">基础分 <b>82.9</b> − 准确度惩罚 <b>1.47</b> − 语调并入标准度 <b>0.08</b> = <b class="resultnum">81.35</b></p>
+      <div class="wordlegend">词级有效分 <span class="muted">（硬错 → 0；干净词保留讯飞词分；疑似错音只标记不扣）</span></div>
+      <div class="wordstrip"><span class="wchip">figure<b>99.9</b></span><span class="wchip">out<b>87.4</b></span><span class="wchip">what<b>94.1</b></span><span class="wchip">you<b>99.9</b></span><span class="wchip wrong" title="读错；讯飞原始词分 79.0，有效词分 0">like<b>0</b><i>读错</i></span><span class="wchip">try<b>98.1</b></span><span class="wchip">to<b>99.9</b></span><span class="wchip">become<b>92.8</b></span><span class="wchip">the<b>100</b></span><span class="wchip">best<b>100</b></span><span class="wchip">in<b>100</b></span><span class="wchip">the<b>100</b></span><span class="wchip">world<b>87.5</b></span><span class="wchip">of<b>97.6</b></span><span class="wchip">it<b>80.7</b></span></div>
+      <details class="errdetails" open>
+        <summary>错误明细（1 读错 · 0 漏读 · 0 增读/回读 · 0 疑似错音 · 0 复核撤销）</summary>
+        <div class="errgroup"><h4>读错 → 准确度</h4><table class="small"><tr><td><b>like</b></td><td>读错</td><td><code>l ay k</code> 52.1 分 <span class="errflag">err=1</span> · 错音 <code>l</code> -7.59</td><td class="num">79 → <b class="zero">0</b></td></tr></table></div>
+      </details>
+      
+      <p class="rawlinks"><a href="data/participant-2.json" target="_blank">本次讯飞原始返回 JSON</a></p>
+    </article>
+    <article class="card" id="p-3">
+      <header class="cardhead">
+        <div class="who">
+          <span class="newrank">#2</span>
+          <div>
+            <h3>张三 <span class="chips"><span class="pill">原榜 #3</span><span class="pill ghost">8.35s · 15 词</span></span></h3>
+            <div class="sub">原 dev 榜分 <b>81.50</b> · 同份讯飞新评按 v4 为 74.32</div>
+          </div>
+        </div>
+        <div class="scorebig"><div class="label">新口径</div><div class="num">73.25</div></div>
+      </header>
+      <audio controls preload="metadata" src="audio/participant-3.mp3"></audio>
+      <div class="audionote">被采纳录音（dev 公开点听）· <a href="audio/participant-3.mp3" target="_blank">单独打开</a></div>
+      <div class="asrinline"><span class="asrlabel">Qwen3-ASR</span>“Figure out what you like. Try to become the best in the world of it.” <span class="asrstat">15/15 词一致</span></div>
+      
+      <div class="dimgrid">
+        <div class="dim"><label>标准度 <small>× 50%</small></label><div class="flow"><span>63.3</span><span class="arrow">→</span><span class="adj">62.74</span></div><div class="why">pitch 71.8，折入 −0.02×(100−pitch)</div></div>
+        <div class="dim"><label>准确度 <small>× 25%</small></label><div class="flow"><span>86.1</span><span class="arrow">→</span><span class="adj">80.22</span></div><div class="why">读错音节 1/17 = 5.9%，−5.9 分</div></div>
+        <div class="dim"><label>流利度 <small>× 25%</small></label><div class="flow"><span>87.3</span><span class="arrow">→</span><span class="adj">87.30</span></div><div class="why">本次无增读 / 回读；未改</div></div>
+        <div class="dim"><label>完整度 <small>单独扣</small></label><div class="flow"><span>100</span><span class="arrow">→</span><span class="adj">100</span></div><div class="why">缺口 0 分直接从总分扣</div></div>
+      </div>
+      <p class="eq">基础分 <b>75</b> − 准确度惩罚 <b>1.47</b> − 语调并入标准度 <b>0.28</b> = <b class="resultnum">73.25</b></p>
+      <div class="wordlegend">词级有效分 <span class="muted">（硬错 → 0；干净词保留讯飞词分；疑似错音只标记不扣）</span></div>
+      <div class="wordstrip"><span class="wchip wrong" title="读错；讯飞原始词分 76.5，有效词分 0">figure<b>0</b><i>读错</i></span><span class="wchip">out<b>99.2</b></span><span class="wchip">what<b>90.7</b></span><span class="wchip">you<b>100</b></span><span class="wchip">like<b>87.2</b></span><span class="wchip">try<b>100</b></span><span class="wchip">to<b>99.9</b></span><span class="wchip">become<b>89.1</b></span><span class="wchip">the<b>83.9</b></span><span class="wchip">best<b>82.3</b></span><span class="wchip">in<b>99.9</b></span><span class="wchip">the<b>79</b></span><span class="wchip suspect" title="疑似错音：er；未计分">world<b>83.8</b><i>疑似</i></span><span class="wchip">of<b>99.9</b></span><span class="wchip">it<b>82.6</b></span></div>
+      <details class="errdetails" open>
+        <summary>错误明细（1 读错 · 0 漏读 · 0 增读/回读 · 1 疑似错音 · 0 复核撤销）</summary>
+        <div class="errgroup"><h4>读错 → 准确度</h4><table class="small"><tr><td><b>figure</b></td><td>读错</td><td><code>g ax</code> 36.8 分 <span class="errflag">err=1</span> · 错音 <code>g</code> -5.06</td><td class="num">76.5 → <b class="zero">0</b></td></tr></table></div><div class="errgroup"><h4>疑似错音 → 准确度（软，待验证）</h4><table class="small"><tr><td><b>world</b></td><td>疑似错音</td><td><code>er</code> gwpp -5.7（&lt; -4）</td><td class="num">保留 83.8 · <span class="muted">未计分</span></td></tr></table></div>
+      </details>
+      
+      <p class="rawlinks"><a href="data/participant-3.json" target="_blank">本次讯飞原始返回 JSON</a></p>
+    </article>
+    <article class="card" id="p-1">
+      <header class="cardhead">
+        <div class="who">
+          <span class="newrank">#3</span>
+          <div>
+            <h3>fei <span class="chips"><span class="pill">原榜 #1</span><span class="pill ghost">8.53s · 15 词</span></span></h3>
+            <div class="sub">原 dev 榜分 <b>93.19</b> · 同份讯飞新评按 v4 为 77.20</div>
+          </div>
+        </div>
+        <div class="scorebig"><div class="label">新口径</div><div class="num">70.06</div></div>
+      </header>
+      <audio controls preload="metadata" src="audio/participant-1.mp3"></audio>
+      <div class="audionote">被采纳录音（dev 公开点听）· <a href="audio/participant-1.mp3" target="_blank">单独打开</a></div>
+      <div class="asrinline"><span class="asrlabel">Qwen3-ASR</span>“Figure out what you like, try to become the best in the world of it.” <span class="asrstat">15/15 词一致</span></div>
+      
+      <div class="dimgrid">
+        <div class="dim"><label>标准度 <small>× 50%</small></label><div class="flow"><span>72.6</span><span class="arrow">→</span><span class="adj">72.24</span></div><div class="why">pitch 82.2，折入 −0.02×(100−pitch)</div></div>
+        <div class="dim"><label>准确度 <small>× 25%</small></label><div class="flow"><span>81.1</span><span class="arrow">→</span><span class="adj">49.85</span></div><div class="why">读错音节 5/16 = 31.2%，−31.2 分</div></div>
+        <div class="dim"><label>流利度 <small>× 25%</small></label><div class="flow"><span>85.9</span><span class="arrow">→</span><span class="adj">85.90</span></div><div class="why">本次无增读 / 回读；未改</div></div>
+        <div class="dim"><label>完整度 <small>单独扣</small></label><div class="flow"><span>93.3</span><span class="arrow">→</span><span class="adj">100</span></div><div class="why">System One 复核：out 读了 → 撤销漏读；93.3 → 100</div></div>
+      </div>
+      <p class="eq">基础分 <b>78.05</b> − 准确度惩罚 <b>7.81</b> − 语调并入标准度 <b>0.18</b> = <b class="resultnum">70.06</b></p>
+      <div class="wordlegend">词级有效分 <span class="muted">（硬错 → 0；干净词保留讯飞词分；疑似错音只标记不扣）</span></div>
+      <div class="wordstrip"><span class="wchip wrong" title="读错；讯飞原始词分 63.6，有效词分 0">figure<b>0</b><i>读错</i></span><span class="wchip repaired" title="System One 复核：读了（撤销假漏读）；该词及音节已从准确度分母剔除">out<b>—</b><i>复核已读</i></span><span class="wchip">what<b>87.1</b></span><span class="wchip">you<b>100</b></span><span class="wchip">like<b>86.9</b></span><span class="wchip">try<b>92.9</b></span><span class="wchip wrong" title="读错；讯飞原始词分 73.8，有效词分 0">to<b>0</b><i>读错</i></span><span class="wchip">become<b>80.1</b></span><span class="wchip wrong" title="读错；讯飞原始词分 70.7，有效词分 0">the<b>0</b><i>读错</i></span><span class="wchip">best<b>99.1</b></span><span class="wchip">in<b>91.2</b></span><span class="wchip wrong" title="读错；讯飞原始词分 74.6，有效词分 0">the<b>0</b><i>读错</i></span><span class="wchip">world<b>77.9</b></span><span class="wchip wrong" title="读错；讯飞原始词分 74.5，有效词分 0">of<b>0</b><i>读错</i></span><span class="wchip">it<b>76.6</b></span></div>
+      <details class="errdetails" open>
+        <summary>错误明细（5 读错 · 0 漏读 · 0 增读/回读 · 0 疑似错音 · 1 复核撤销）</summary>
+        <div class="errgroup fix"><h4>复核撤销的假漏读（不计错）</h4><table class="small"><tr><td><b>out</b></td><td>假漏读 · 已撤销</td><td>讯飞：<code>dp_message=omission</code>，<code>beg=end</code>（2260→2260ms，0 时长）</td><td class="num">System One：<b>读了</b></td></tr></table></div><div class="errgroup"><h4>读错 → 准确度</h4><table class="small"><tr><td><b>figure</b></td><td>读错</td><td><code>g y ax r</code> 36.8 分 <span class="errflag">err=1</span> · 错音 <code>y</code> -4.23</td><td class="num">63.6 → <b class="zero">0</b></td></tr><tr><td><b>to</b></td><td>读错</td><td><code>t uw</code> 66.9 分 <span class="errflag">err=1</span> · 错音 <code>t</code> -4.91</td><td class="num">73.8 → <b class="zero">0</b></td></tr><tr><td><b>the</b></td><td>读错</td><td><code>dh ax</code> 36.8 分 <span class="errflag">err=1</span></td><td class="num">70.7 → <b class="zero">0</b></td></tr><tr><td><b>the</b></td><td>读错</td><td><code>dh ax</code> 61.7 分 <span class="errflag">err=1</span></td><td class="num">74.6 → <b class="zero">0</b></td></tr><tr><td><b>of</b></td><td>读错</td><td><code>ax v</code> 63.8 分 <span class="errflag">err=1</span> · 错音 <code>ax</code> -4.18</td><td class="num">74.5 → <b class="zero">0</b></td></tr></table></div>
+      </details>
+      
+      <p class="rawlinks"><a href="data/participant-1.json" target="_blank">本次讯飞原始返回 JSON</a></p>
+    </article>
+    <article class="card" id="p-5">
+      <header class="cardhead">
+        <div class="who">
+          <span class="newrank">#4</span>
+          <div>
+            <h3>卡浪 <span class="chips"><span class="pill">原榜 #5</span><span class="pill ghost">6.80s · 15 词</span></span></h3>
+            <div class="sub">原 dev 榜分 <b>78.40</b> · 同份讯飞新评按 v4 为 74.90</div>
+          </div>
+        </div>
+        <div class="scorebig"><div class="label">新口径</div><div class="num">69.78</div></div>
+      </header>
+      <audio controls preload="metadata" src="audio/participant-5.mp3"></audio>
+      <div class="audionote">被采纳录音（dev 公开点听）· <a href="audio/participant-5.mp3" target="_blank">单独打开</a></div>
+      <div class="asrinline"><span class="asrlabel">Qwen3-ASR</span>“Figure out what you like, try to become the best in the world of it.” <span class="asrstat">15/15 词一致</span></div>
+      
+      <div class="dimgrid">
+        <div class="dim"><label>标准度 <small>× 50%</small></label><div class="flow"><span>71.6</span><span class="arrow">→</span><span class="adj">71.37</span></div><div class="why">pitch 88.6，折入 −0.02×(100−pitch)</div></div>
+        <div class="dim"><label>准确度 <small>× 25%</small></label><div class="flow"><span>68.9</span><span class="arrow">→</span><span class="adj">45.37</span></div><div class="why">读错音节 4/17 = 23.5%，−23.5 分</div></div>
+        <div class="dim"><label>流利度 <small>× 25%</small></label><div class="flow"><span>91</span><span class="arrow">→</span><span class="adj">91.00</span></div><div class="why">本次无增读 / 回读；未改</div></div>
+        <div class="dim"><label>完整度 <small>单独扣</small></label><div class="flow"><span>100</span><span class="arrow">→</span><span class="adj">100</span></div><div class="why">缺口 0 分直接从总分扣</div></div>
+      </div>
+      <p class="eq">基础分 <b>75.78</b> − 准确度惩罚 <b>5.88</b> − 语调并入标准度 <b>0.11</b> = <b class="resultnum">69.78</b></p>
+      <div class="wordlegend">词级有效分 <span class="muted">（硬错 → 0；干净词保留讯飞词分；疑似错音只标记不扣）</span></div>
+      <div class="wordstrip"><span class="wchip">figure<b>86.6</b></span><span class="wchip wrong" title="读错；讯飞原始词分 55.3，有效词分 0">out<b>0</b><i>读错</i></span><span class="wchip wrong" title="读错；讯飞原始词分 63.8，有效词分 0">what<b>0</b><i>读错</i></span><span class="wchip">you<b>88.8</b></span><span class="wchip suspect" title="疑似错音：l；未计分">like<b>66.2</b><i>疑似</i></span><span class="wchip">try<b>82</b></span><span class="wchip">to<b>67.5</b></span><span class="wchip wrong" title="读错；讯飞原始词分 79.2，有效词分 0">become<b>0</b><i>读错</i></span><span class="wchip">the<b>72.9</b></span><span class="wchip">best<b>88.4</b></span><span class="wchip">in<b>99.9</b></span><span class="wchip">the<b>99.7</b></span><span class="wchip">world<b>67.6</b></span><span class="wchip wrong" title="读错；讯飞原始词分 66.5，有效词分 0">of<b>0</b><i>读错</i></span><span class="wchip">it<b>81.1</b></span></div>
+      <details class="errdetails" open>
+        <summary>错误明细（4 读错 · 0 漏读 · 0 增读/回读 · 1 疑似错音 · 0 复核撤销）</summary>
+        <div class="errgroup"><h4>读错 → 准确度</h4><table class="small"><tr><td><b>out</b></td><td>读错</td><td><code>aw t</code> 36.8 分 <span class="errflag">err=1</span> · 错音 <code>aw</code> -5.43、<code>t</code> -5.02</td><td class="num">55.3 → <b class="zero">0</b></td></tr><tr><td><b>what</b></td><td>读错</td><td><code>w aa t</code> 57.6 分 <span class="errflag">err=1</span> · 错音 <code>aa</code> -4.18、<code>t</code> -5.81</td><td class="num">63.8 → <b class="zero">0</b></td></tr><tr><td><b>become</b></td><td>读错</td><td><code>k ah m</code> 56.9 分 <span class="errflag">err=1</span> · 错音 <code>ah</code> -4.4</td><td class="num">79.2 → <b class="zero">0</b></td></tr><tr><td><b>of</b></td><td>读错</td><td><code>ax v</code> 68.1 分 <span class="errflag">err=1</span> · 错音 <code>ax</code> -6.84</td><td class="num">66.5 → <b class="zero">0</b></td></tr></table></div><div class="errgroup"><h4>疑似错音 → 准确度（软，待验证）</h4><table class="small"><tr><td><b>like</b></td><td>疑似错音</td><td><code>l</code> gwpp -4.16（&lt; -4）</td><td class="num">保留 66.2 · <span class="muted">未计分</span></td></tr></table></div>
+      </details>
+      
+      <p class="rawlinks"><a href="data/participant-5.json" target="_blank">本次讯飞原始返回 JSON</a></p>
+    </article>
+    <article class="card" id="p-4">
+      <header class="cardhead">
+        <div class="who">
+          <span class="newrank">#5</span>
+          <div>
+            <h3>卡米街 <span class="chips"><span class="pill">原榜 #4</span><span class="pill ghost">7.09s · 15 词</span></span></h3>
+            <div class="sub">原 dev 榜分 <b>79.90</b> · 同份讯飞新评按 v4 为 73.09</div>
+          </div>
+        </div>
+        <div class="scorebig"><div class="label">新口径</div><div class="num">66.33</div></div>
+      </header>
+      <audio controls preload="metadata" src="audio/participant-4.mp3"></audio>
+      <div class="audionote">被采纳录音（dev 公开点听）· <a href="audio/participant-4.mp3" target="_blank">单独打开</a></div>
+      <div class="asrinline"><span class="asrlabel">Qwen3-ASR</span>“Figure out what you like. Try to become the best in the world of it.” <span class="asrstat">15/15 词一致</span></div>
+      
+      <div class="dimgrid">
+        <div class="dim"><label>标准度 <small>× 50%</small></label><div class="flow"><span>64.9</span><span class="arrow">→</span><span class="adj">64.17</span></div><div class="why">pitch 63.5，折入 −0.02×(100−pitch)</div></div>
+        <div class="dim"><label>准确度 <small>× 25%</small></label><div class="flow"><span>81</span><span class="arrow">→</span><span class="adj">51.59</span></div><div class="why">读错音节 5/17 = 29.4%，−29.4 分</div></div>
+        <div class="dim"><label>流利度 <small>× 25%</small></label><div class="flow"><span>85.4</span><span class="arrow">→</span><span class="adj">85.40</span></div><div class="why">本次无增读 / 回读；未改</div></div>
+        <div class="dim"><label>完整度 <small>单独扣</small></label><div class="flow"><span>100</span><span class="arrow">→</span><span class="adj">100</span></div><div class="why">缺口 0 分直接从总分扣</div></div>
+      </div>
+      <p class="eq">基础分 <b>74.05</b> − 准确度惩罚 <b>7.35</b> − 语调并入标准度 <b>0.36</b> = <b class="resultnum">66.33</b></p>
+      <div class="wordlegend">词级有效分 <span class="muted">（硬错 → 0；干净词保留讯飞词分；疑似错音只标记不扣）</span></div>
+      <div class="wordstrip"><span class="wchip wrong" title="读错；讯飞原始词分 66.6，有效词分 0">figure<b>0</b><i>读错</i></span><span class="wchip">out<b>92.8</b></span><span class="wchip">what<b>75.1</b></span><span class="wchip">you<b>77.7</b></span><span class="wchip wrong" title="读错；讯飞原始词分 70.8，有效词分 0">like<b>0</b><i>读错</i></span><span class="wchip">try<b>99</b></span><span class="wchip">to<b>100</b></span><span class="wchip wrong" title="读错；讯飞原始词分 79.3，有效词分 0">become<b>0</b><i>读错</i></span><span class="wchip">the<b>100</b></span><span class="wchip">best<b>91.7</b></span><span class="wchip">in<b>100</b></span><span class="wchip wrong" title="读错；讯飞原始词分 71.1，有效词分 0">the<b>0</b><i>读错</i></span><span class="wchip">world<b>77.2</b></span><span class="wchip">of<b>99.1</b></span><span class="wchip">it<b>79.5</b></span></div>
+      <details class="errdetails" open>
+        <summary>错误明细（4 读错 · 0 漏读 · 0 增读/回读 · 0 疑似错音 · 0 复核撤销）</summary>
+        <div class="errgroup"><h4>读错 → 准确度</h4><table class="small"><tr><td><b>figure</b></td><td>读错</td><td><code>f ih</code> 39.1 分 <span class="errflag">err=1</span>；<code>g ax</code> 36.8 分 <span class="errflag">err=1</span> · 错音 <code>ih</code> -6.13、<code>g</code> -4.5</td><td class="num">66.6 → <b class="zero">0</b></td></tr><tr><td><b>like</b></td><td>读错</td><td><code>l ay k</code> 39.3 分 <span class="errflag">err=1</span> · 错音 <code>l</code> -5.83</td><td class="num">70.8 → <b class="zero">0</b></td></tr><tr><td><b>become</b></td><td>读错</td><td><code>k ah m</code> 57.8 分 <span class="errflag">err=1</span> · 错音 <code>ah</code> -8.07</td><td class="num">79.3 → <b class="zero">0</b></td></tr><tr><td><b>the</b></td><td>读错</td><td><code>dh ax</code> 41.8 分 <span class="errflag">err=1</span> · 错音 <code>ax</code> -4.24</td><td class="num">71.1 → <b class="zero">0</b></td></tr></table></div><div class="errgroup"><h4>长停顿 → 流利度（待定系数）</h4><p>「become」后停 460ms — <span class="muted">k停未定，本表不扣</span></p></div>
+      </details>
+      <p class="note">长停顿：1 次（460ms）· 系数未定未计入</p>
+      <p class="rawlinks"><a href="data/participant-4.json" target="_blank">本次讯飞原始返回 JSON</a></p>
+    </article>
+
+  <h2>本次实际用的公式</h2>
+  <div class="methodbox">
+    <p>按上一轮的口径，错误先归到各自维度，最后只加权一次。本报告只启用<b>已定系数</b>，未定的不拍脑袋：</p>
+    <div class="formin">基础分 = 0.50×标准度' + 0.25×准确度' + 0.25×流利度' − (100 − 完整度')
+
+准确度' = clamp(accuracy − 1.0 × 读错音节率 × 100, 0, 100)
+        读错音节率 = 读错词里的 err 音节数 ÷ 总音节数
+        （漏读词下的音节不重复计入准确度）
+
+标准度' = clamp(standard − 0.02 × (100 − pitch), 0, 100)
+流利度' = fluency（本批无增读/回读；长停顿系数未定，不计）
+完整度' = 经复核后的完整度（fei 原始 93.3，out 复核已读 ⇒ 99.97 ⇒ 按 100；扣 0）</div>
+    <ul>
+      <li><b>归因优先级</b>：漏读 → 完整度；增读/回读 → 流利度；<code>word.dp=mispronunciation</code> 或任一 <code>syll.serr_msg ∈ {1, 2049}</code> → 读错 → 准确度；<code>phone.gwpp &lt; -4</code> 但没有硬错 → 疑似错音，<b>只标记、不进总分</b>。</li>
+      <li><b>假漏读复核（线上已有）</b>：完整度 85–99 且 <code>word.dp=omission</code> 的节点 <code>start==end</code>（0 时长）→ 拿整句音频 + 原文 + 第几个词问 System One「读了 / 漏读」。fei 的 <code>out</code>：<code>beg=end=2260ms</code>、原始分 0、完整度 93.3；复核判「读了」⇒ 标记 <code>fixed</code>，完整度 + 1/15 → 99.97（&gt;99 按 100），该词及音节从分母剔除；词级不再显示「漏读 0 分」。</li>
+      <li><b>避免重复扣</b>：同一个词只归一个错类。删掉假漏读的 <code>out</code> 后，fei 的读错音节为 5 个、分母 16 个（31.25%）；漏读词下带 <code>serr_msg=1</code> 的音节不计入准确度。</li>
+      <li><b>词级展示</b>：硬错（漏读/增读/回读/读错）的有效词分显示 0；干净词保留讯飞 <code>word.total_score</code>；疑似错音显示原分 + 黄色标记。词均/音节均两个旧平均扣分项已从总分公式中退掉。</li>
+      <li><b>没启用的</b>：<code>gwpp &lt; -4</code> 的软信号（上面已标出）、<code>k停</code>（卡米街有 1 次 460ms 长停顿）、<code>serr_msg=2048</code>（只没重读，官方标注优化中）、<code>syll_accent</code>（不是错误，只表示该音节需要重读）。</li>
+      <li><b>数据清理</b>：<code>sil / silv / fil</code> 不是单词，已从词级和音节统计中剔除；<code>fil</code> 0 分词以前混进词均的问题不在新公式里。</li>
+      <li><b>为什么重评</b>：dev 榜上第 1 名 fei 的存分来自有道旧引擎，没有音节的 <code>serr_msg</code>，也没有可用的 <code>standard</code>（0）。为了把 5 人放在同一把尺上，五段被采纳录音全部重新调用讯飞 ISE（生产同参数：16k PCM、<code>ise_unite=1</code>、<code>extra_ability=multi_dimension,syll_phone_err_msg,pitch</code>）。</li>
+      <li><b>pitch</b>：本地 F0 对比同一篇标准音（<a href="audio/reference.mp3">audio/reference.mp3</a>）得到；未调用讯飞。</li>
+    </ul>
+  </div>
+  <p class="footnote">文件：<a href="data/result.json">data/result.json</a> · <a href="data/summary.json">data/summary.json</a> · <a href="data/qwen-asr.json">Qwen ASR 原始响应</a> · <a href="data/omission-repair-participant-1.json">System One 复核结果</a> · <a href="data/participation-snapshot.json">五人的参与记录快照</a> · <a href="data/article.json">句子原文</a>。音来源：dev 公开接口 <code>GET /api/participation/{id}/audio</code>（该条被采纳录音）。</p>
+</main>
+</body>
+</html>

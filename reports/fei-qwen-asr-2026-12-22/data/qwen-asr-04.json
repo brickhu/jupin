@@ -1,0 +1,43 @@
+{
+  "index": 4,
+  "articleId": "5c2605a7c56ff37d",
+  "model": "qwen3-asr-flash",
+  "requestSeconds": 0.73,
+  "text": "All roads lead to Rome. Yes, some people have been living there ever since they were born.",
+  "response": {
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "message": {
+          "annotations": [
+            {
+              "emotion": "neutral",
+              "language": "en",
+              "type": "audio_info"
+            }
+          ],
+          "content": "All roads lead to Rome. Yes, some people have been living there ever since they were born.",
+          "role": "assistant"
+        }
+      }
+    ],
+    "created": 1797940954,
+    "id": "chatcmpl-eedf6948-307d-96d8-8860-012fbfb09c88",
+    "model": "qwen3-asr-flash",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 27,
+      "completion_tokens_details": {
+        "text_tokens": 27
+      },
+      "prompt_tokens": 227,
+      "prompt_tokens_details": {
+        "audio_tokens": 224,
+        "text_tokens": 3
+      },
+      "seconds": 8,
+      "total_tokens": 254
+    }
+  }
+}

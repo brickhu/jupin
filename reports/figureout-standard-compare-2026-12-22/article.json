@@ -1,0 +1,316 @@
+{
+  "id": "fdfbd7a8925d6bc2",
+  "text": "Figure out what you like. Try to become the best in the world of it.",
+  "author": null,
+  "translation": "先弄清楚自己喜欢什么，再努力成为那件事上全世界最厉害的人。",
+  "words": [
+    {
+      "ipa": "/ˈfɪɡjɚ/",
+      "tip": "主重音在第 1 拍",
+      "text": "Figure",
+      "stress": 0,
+      "meaning": "弄明白、想清楚（figure out）",
+      "syllables": [
+        "Fig",
+        "ure"
+      ]
+    },
+    {
+      "ipa": "/aʊt/",
+      "tip": "功能词：轻读、含糊带过",
+      "text": "out",
+      "stress": -1,
+      "meaning": "",
+      "syllables": [
+        "out"
+      ]
+    },
+    {
+      "ipa": "/wʌt/",
+      "tip": "功能词：轻读、含糊带过",
+      "text": "what",
+      "stress": -1,
+      "meaning": "",
+      "syllables": [
+        "what"
+      ]
+    },
+    {
+      "ipa": "/jə/",
+      "tip": "功能词：轻读、含糊带过",
+      "text": "you",
+      "stress": -1,
+      "meaning": "",
+      "syllables": [
+        "you"
+      ]
+    },
+    {
+      "ipa": "/ˈlaɪk/",
+      "tip": "",
+      "text": "like.",
+      "stress": 0,
+      "meaning": "喜欢、中意",
+      "syllables": [
+        "like."
+      ]
+    },
+    {
+      "ipa": "/ˈtɹaɪ/",
+      "tip": "",
+      "text": "Try",
+      "stress": 0,
+      "meaning": "试着、努力去",
+      "syllables": [
+        "Try"
+      ]
+    },
+    {
+      "ipa": "/tə/",
+      "tip": "功能词：轻读、含糊带过",
+      "text": "to",
+      "stress": -1,
+      "meaning": "",
+      "syllables": [
+        "to"
+      ]
+    },
+    {
+      "ipa": "/bɪˈkʌm/",
+      "tip": "主重音在第 2 拍",
+      "text": "become",
+      "stress": 0,
+      "meaning": "成为、变成",
+      "syllables": [
+        "be",
+        "come"
+      ]
+    },
+    {
+      "ipa": "/ðə/",
+      "tip": "功能词：轻读、含糊带过",
+      "text": "the",
+      "stress": -1,
+      "meaning": "",
+      "syllables": [
+        "the"
+      ]
+    },
+    {
+      "ipa": "/ˈbɛst/",
+      "tip": "词尾辅音连着收，别加元音",
+      "text": "best",
+      "stress": 0,
+      "meaning": "最好的（那个人）",
+      "syllables": [
+        "best"
+      ]
+    },
+    {
+      "ipa": "/ɪn/",
+      "tip": "功能词：轻读、含糊带过",
+      "text": "in",
+      "stress": -1,
+      "meaning": "",
+      "syllables": [
+        "in"
+      ]
+    },
+    {
+      "ipa": "/ðə/",
+      "tip": "功能词：轻读、含糊带过",
+      "text": "the",
+      "stress": -1,
+      "meaning": "",
+      "syllables": [
+        "the"
+      ]
+    },
+    {
+      "ipa": "/ˈwɝld/",
+      "tip": "词尾辅音连着收，别加元音",
+      "text": "world",
+      "stress": 1,
+      "meaning": "世界、全世界",
+      "syllables": [
+        "world"
+      ]
+    },
+    {
+      "ipa": "/əv/",
+      "tip": "功能词：轻读、含糊带过",
+      "text": "of",
+      "stress": -1,
+      "meaning": "",
+      "syllables": [
+        "of"
+      ]
+    },
+    {
+      "ipa": "/ɪt/",
+      "tip": "功能词：轻读、含糊带过",
+      "text": "it.",
+      "stress": -1,
+      "meaning": "",
+      "syllables": [
+        "it."
+      ]
+    }
+  ],
+  "links": [
+    "两个元音相接，中间自然带一个很轻的滑音",
+    "",
+    "t / d 遇上 you 合成一个音；you 弱读成 /jə/",
+    "",
+    "词尾爆破音只做口型不出声，停住再念下一个词",
+    "",
+    "",
+    "",
+    "",
+    "美音里这里的 t 变成很轻的 /ɾ/（像汉语的 d）；in 弱读成 /ɪn/",
+    "",
+    "",
+    "",
+    ""
+  ],
+  "lang": "en",
+  "difficulty": "B1",
+  "challenge": "两句大白话，节奏一乱就散",
+  "tips": [],
+  "tags": [
+    "励志",
+    "成长"
+  ],
+  "audio": {
+    "full": "cloud://dev-d9gwooc6u41c18bd0.6465-dev-d9gwooc6u41c18bd0-1258596499/content/audio/fdfbd7a8925d6bc2.mp3",
+    "kind": "cloud",
+    "durationMs": 4344,
+    "timing": {
+      "items": [
+        {
+          "startMs": 80,
+          "endMs": 320
+        },
+        {
+          "startMs": 320,
+          "endMs": 560
+        },
+        {
+          "startMs": 560,
+          "endMs": 720
+        },
+        {
+          "startMs": 720,
+          "endMs": 880
+        },
+        {
+          "startMs": 880,
+          "endMs": 1120
+        },
+        {
+          "startMs": 1600,
+          "endMs": 1920
+        },
+        {
+          "startMs": 1920,
+          "endMs": 2080
+        },
+        {
+          "startMs": 2080,
+          "endMs": 2320
+        },
+        {
+          "startMs": 2400,
+          "endMs": 2560
+        },
+        {
+          "startMs": 2560,
+          "endMs": 2880
+        },
+        {
+          "startMs": 2880,
+          "endMs": 3120
+        },
+        {
+          "startMs": 3120,
+          "endMs": 3280
+        },
+        {
+          "startMs": 3280,
+          "endMs": 3520
+        },
+        {
+          "startMs": 3520,
+          "endMs": 3760
+        },
+        {
+          "startMs": 3760,
+          "endMs": 3920
+        }
+      ],
+      "frameMs": 100,
+      "levels": [
+        0.01,
+        0.85,
+        0.36,
+        1,
+        0.92,
+        0.68,
+        0.59,
+        0.29,
+        0.59,
+        0.53,
+        0.38,
+        0.18,
+        0.05,
+        0,
+        0,
+        0,
+        0.05,
+        0.42,
+        1,
+        0.6,
+        0.52,
+        0.72,
+        0.21,
+        0.91,
+        0.72,
+        0.71,
+        0.04,
+        1,
+        0.37,
+        0.21,
+        0.3,
+        0.98,
+        0.79,
+        0.36,
+        0.59,
+        0.79,
+        0.55,
+        0.6,
+        0.31,
+        0.14,
+        0.12,
+        0,
+        0
+      ]
+    }
+  },
+  "theme": null,
+  "cover": {
+    "width": 1280,
+    "height": 887,
+    "color": "#111111",
+    "alt": "fog, sunset, laptop wallpaper, nature, hd wallpaper, mood, 4k wallpaper 1920x1080, 3d wallpapers, dusk, landscape, windows wallpaper, cherry blossoms, free wallpaper, cherry tree, bridge, path, free background, eve, fantasy, 3d, 3d scene image, blender, trees, 4k wallpaper, cool backgrounds, full hd wallpaper, wallpaper hd, light, wallpaper 4k, dark, beautiful wallpaper, mac wallpaper, heaven, desktop backgrounds, background, background image",
+    "pageUrl": "https://pixabay.com/photos/fog-sunset-nature-mood-dusk-5058602/",
+    "photographer": {
+      "url": "https://pixabay.com/users/Inns-Web/",
+      "name": "Inns-Web"
+    },
+    "source": "pixabay",
+    "cacheKey": "1796900967899:content/cover/fdfbd7a8925d6bc2.jpg",
+    "url": "cloud://dev-d9gwooc6u41c18bd0.6465-dev-d9gwooc6u41c18bd0-1258596499/content/cover/fdfbd7a8925d6bc2.jpg",
+    "thumbUrl": "cloud://dev-d9gwooc6u41c18bd0.6465-dev-d9gwooc6u41c18bd0-1258596499/content/cover/fdfbd7a8925d6bc2.thumb.jpg",
+    "kind": "cloud"
+  }
+}

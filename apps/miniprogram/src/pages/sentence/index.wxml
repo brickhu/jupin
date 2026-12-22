@@ -65,8 +65,8 @@
     </view>
 
     <!-- 词汇表：默认收起，点击整条灰色标题栏展开 / 收起 -->
-    <view class="mt-[20rpx]" wx:if="{{words.length}}">
-      <view class="flex items-center justify-between h-3n px-4 box-border bg-page-1 {{wordsExpanded ? 'rounded-t-[24rpx]' : 'rounded-[24rpx]'}}"
+    <view class="mt-2 " wx:if="{{words.length}}">
+      <view class="flex items-center justify-between h-3n px-4 box-border bg-page-2 {{wordsExpanded ? 'rounded-t-md' : 'rounded-md'}}"
             bindtap="onToggleWords" hover-class="opacity-70">
         <text class="text-[28rpx] leading-[40rpx] text-page-on/50">词汇表</text>
         <view class="flex items-center">
@@ -74,11 +74,11 @@
           <ui-icon name="local:dropdown" class="ml-1 text-[28rpx] leading-none text-page-on transition-transform duration-200 {{wordsExpanded ? 'rotate-180' : ''}}" />
         </view>
       </view>
-      <view class="px-[22rpx] bg-page-1 rounded-b-[24rpx]" wx:if="{{wordsExpanded}}">
-        <view class="flex items-baseline gap-2 py-[22rpx] {{index > 0 ? 'border-t-[1rpx] border-t-solid border-t-page-2' : ''}}" wx:for="{{words}}" wx:key="index">
-          <text class="text-30rpx text-page-on shrink-0">{{item.text}}</text>
-          <text class="text-22rpx text-page-on/50 flex-1 min-w-0" wx:if="{{item.ipa}}">{{item.ipa}}</text>
-          <text class="text-20rpx text-accent shrink-0" wx:if="{{item.stressLabel}}">{{item.stressLabel}}</text>
+      <view class="px-4 bg-page-2 rounded-b-md" wx:if="{{wordsExpanded}}">
+        <view class="flex items-baseline gap-2 py-3 {{index > 0 ? 'border-t-1 border-t-solid border-t-page-3' : ''}}" wx:for="{{words}}" wx:key="index">
+          <text class="text-md text-page-on shrink-0">{{item.text}}</text>
+          <text class="text-xs text-page-on/50 flex-1 min-w-0" wx:if="{{item.ipa}}">{{item.ipa}}</text>
+          <text class="text-xs text-accent shrink-0" wx:if="{{item.stressLabel}}">{{item.stressLabel}}</text>
         </view>
       </view>
     </view>

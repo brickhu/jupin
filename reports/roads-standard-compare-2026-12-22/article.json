@@ -1,0 +1,400 @@
+{
+  "id": "5c2605a7c56ff37d",
+  "text": "All roads lead to Rome. Yet, some people have been living there ever since they were born.",
+  "author": null,
+  "translation": "条条大路通罗马。可有些人打出生起就住在罗马了。",
+  "words": [
+    {
+      "ipa": "/ˈɔl/",
+      "tip": "",
+      "text": "All",
+      "stress": 0,
+      "meaning": "",
+      "syllables": [
+        "All"
+      ]
+    },
+    {
+      "ipa": "/ˈɹoʊdz/",
+      "tip": "词尾辅音连着收，别加元音",
+      "text": "roads",
+      "stress": 0,
+      "meaning": "道路（复数，泛指路）",
+      "syllables": [
+        "roads"
+      ]
+    },
+    {
+      "ipa": "/ˈlɛd/",
+      "tip": "",
+      "text": "lead",
+      "stress": 0,
+      "meaning": "通向（lead to 指向某处）",
+      "syllables": [
+        "lead"
+      ]
+    },
+    {
+      "ipa": "/tə/",
+      "tip": "功能词：轻读、含糊带过",
+      "text": "to",
+      "stress": -1,
+      "meaning": "",
+      "syllables": [
+        "to"
+      ]
+    },
+    {
+      "ipa": "/ˈɹoʊm/",
+      "tip": "",
+      "text": "Rome.",
+      "stress": 0,
+      "meaning": "",
+      "syllables": [
+        "Rome."
+      ]
+    },
+    {
+      "ipa": "/ˈjɛt/",
+      "tip": "",
+      "text": "Yet,",
+      "stress": 0,
+      "meaning": "然而（放在句首表转折）",
+      "syllables": [
+        "Yet,"
+      ]
+    },
+    {
+      "ipa": "/ˈsʌm/",
+      "tip": "",
+      "text": "some",
+      "stress": 0,
+      "meaning": "",
+      "syllables": [
+        "some"
+      ]
+    },
+    {
+      "ipa": "/ˈpipəl/",
+      "tip": "主重音在第 1 拍",
+      "text": "people",
+      "stress": 0,
+      "meaning": "",
+      "syllables": [
+        "peo",
+        "ple"
+      ]
+    },
+    {
+      "ipa": "/həv/",
+      "tip": "功能词：轻读、含糊带过",
+      "text": "have",
+      "stress": -1,
+      "meaning": "",
+      "syllables": [
+        "have"
+      ]
+    },
+    {
+      "ipa": "/bɪn/",
+      "tip": "功能词：轻读、含糊带过",
+      "text": "been",
+      "stress": -1,
+      "meaning": "",
+      "syllables": [
+        "been"
+      ]
+    },
+    {
+      "ipa": "/ˈlɪvɪŋ/",
+      "tip": "主重音在第 1 拍",
+      "text": "living",
+      "stress": 0,
+      "meaning": "",
+      "syllables": [
+        "liv",
+        "ing"
+      ]
+    },
+    {
+      "ipa": "/ðɛɹ/",
+      "tip": "功能词：轻读、含糊带过",
+      "text": "there",
+      "stress": -1,
+      "meaning": "",
+      "syllables": [
+        "there"
+      ]
+    },
+    {
+      "ipa": "/ˈɛvɚ/",
+      "tip": "主重音在第 1 拍",
+      "text": "ever",
+      "stress": 0,
+      "meaning": "",
+      "syllables": [
+        "ever"
+      ]
+    },
+    {
+      "ipa": "/sɪns/",
+      "tip": "功能词：轻读、含糊带过",
+      "text": "since",
+      "stress": -1,
+      "meaning": "",
+      "syllables": [
+        "since"
+      ]
+    },
+    {
+      "ipa": "/ðeɪ/",
+      "tip": "功能词：轻读、含糊带过",
+      "text": "they",
+      "stress": -1,
+      "meaning": "",
+      "syllables": [
+        "they"
+      ]
+    },
+    {
+      "ipa": "/wɚ/",
+      "tip": "功能词：轻读、含糊带过",
+      "text": "were",
+      "stress": -1,
+      "meaning": "",
+      "syllables": [
+        "were"
+      ]
+    },
+    {
+      "ipa": "/ˈbɔɹn/",
+      "tip": "词尾辅音连着收，别加元音",
+      "text": "born.",
+      "stress": 1,
+      "meaning": "出生",
+      "syllables": [
+        "born."
+      ]
+    }
+  ],
+  "links": [
+    "",
+    "",
+    "词尾爆破音只做口型不出声，停住再念下一个词；to 弱读成 /tə/",
+    "",
+    "",
+    "词尾爆破音只做口型不出声，停住再念下一个词",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+  ],
+  "lang": "en",
+  "difficulty": "B1",
+  "challenge": null,
+  "tips": [
+    {
+      "kind": "reading",
+      "text": "lead to 把 d 滑到 to 上，to 弱读成 t，连成 lea-dto，别把两个词念得太分明。"
+    },
+    {
+      "kind": "reading",
+      "text": "Rome 句尾降调，说完停半拍再起 Yet，转折才立得住。"
+    },
+    {
+      "kind": "reading",
+      "text": "have been living 里 been 弱读成 bin，重音落在 living 的 liv- 上。"
+    },
+    {
+      "kind": "reading",
+      "text": "ever since 连成一串读，were 弱读成 wə，句尾的 born 稍微拉长收住。"
+    },
+    {
+      "kind": "grammar",
+      "text": "第一句是主谓宾：All roads 是主语，lead 是谓语，to Rome 是介词短语作状语。"
+    },
+    {
+      "kind": "grammar",
+      "text": "第二句用了现在完成进行时 have been living，表示从过去一直持续到现在、还没结束。"
+    },
+    {
+      "kind": "grammar",
+      "text": "ever since they were born 是时间状语从句，ever 用来加强语气，意思就是“从出生起”。"
+    },
+    {
+      "kind": "grammar",
+      "text": "Yet 放在句首作连词，把前后两句的转折点明，比 but 书面一点。"
+    }
+  ],
+  "tags": [
+    "幽默"
+  ],
+  "audio": {
+    "full": "cloud://dev-d9gwooc6u41c18bd0.6465-dev-d9gwooc6u41c18bd0-1258596499/content/audio/5c2605a7c56ff37d.mp3",
+    "kind": "cloud",
+    "durationMs": 6504,
+    "timing": {
+      "items": [
+        {
+          "startMs": 80,
+          "endMs": 400
+        },
+        {
+          "startMs": 400,
+          "endMs": 800
+        },
+        {
+          "startMs": 880,
+          "endMs": 1200
+        },
+        {
+          "startMs": 1200,
+          "endMs": 1440
+        },
+        {
+          "startMs": 1440,
+          "endMs": 1840
+        },
+        {
+          "startMs": 2320,
+          "endMs": 2640
+        },
+        {
+          "startMs": 2800,
+          "endMs": 3040
+        },
+        {
+          "startMs": 3040,
+          "endMs": 3440
+        },
+        {
+          "startMs": 3440,
+          "endMs": 3600
+        },
+        {
+          "startMs": 3600,
+          "endMs": 3760
+        },
+        {
+          "startMs": 3760,
+          "endMs": 4080
+        },
+        {
+          "startMs": 4080,
+          "endMs": 4400
+        },
+        {
+          "startMs": 4400,
+          "endMs": 4800
+        },
+        {
+          "startMs": 4800,
+          "endMs": 5040
+        },
+        {
+          "startMs": 5040,
+          "endMs": 5280
+        },
+        {
+          "startMs": 5280,
+          "endMs": 5440
+        },
+        {
+          "startMs": 5440,
+          "endMs": 5840
+        }
+      ],
+      "frameMs": 100,
+      "levels": [
+        0,
+        0.78,
+        1,
+        1,
+        0.68,
+        0.79,
+        0.78,
+        0.79,
+        0.46,
+        0.13,
+        0.53,
+        0.58,
+        0.5,
+        0.17,
+        0.62,
+        0.38,
+        1,
+        0.89,
+        0.41,
+        0.15,
+        0.01,
+        0,
+        0,
+        0,
+        0.42,
+        1,
+        0.72,
+        0,
+        0.09,
+        0.25,
+        0.99,
+        0.38,
+        0.5,
+        0.6,
+        0.9,
+        0.38,
+        0.57,
+        0.85,
+        0.68,
+        0.75,
+        0.69,
+        0.8,
+        0.73,
+        0.63,
+        0.35,
+        0.21,
+        0.38,
+        0.5,
+        0.37,
+        0.15,
+        0.69,
+        0.06,
+        0.97,
+        0.46,
+        0.55,
+        0.06,
+        0.46,
+        0.65,
+        0.81,
+        0.28,
+        0.13,
+        0.06,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "theme": null,
+  "cover": {
+    "width": 1280,
+    "height": 1280,
+    "color": "#111111",
+    "alt": "tiber river, rome, st, nature, peter's basilica, sunset, sundown, water, clouds, travel",
+    "pageUrl": "https://pixabay.com/photos/tiber-river-rome-st-9505401/",
+    "photographer": {
+      "url": "https://pixabay.com/users/MARTINOPHUC/",
+      "name": "MARTINOPHUC"
+    },
+    "source": "pixabay",
+    "cacheKey": "1797595115696:content/cover/5c2605a7c56ff37d.jpg",
+    "url": "cloud://dev-d9gwooc6u41c18bd0.6465-dev-d9gwooc6u41c18bd0-1258596499/content/cover/5c2605a7c56ff37d.jpg",
+    "thumbUrl": "cloud://dev-d9gwooc6u41c18bd0.6465-dev-d9gwooc6u41c18bd0-1258596499/content/cover/5c2605a7c56ff37d.thumb.jpg",
+    "kind": "cloud"
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "index": 8,
+  "articleId": "00203b9e87711aad",
+  "model": "qwen3-asr-flash",
+  "requestSeconds": 0.61,
+  "text": "Surface are another sadder when you think of them as unknowns.",
+  "response": {
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "message": {
+          "annotations": [
+            {
+              "emotion": "sad",
+              "language": "en",
+              "type": "audio_info"
+            }
+          ],
+          "content": "Surface are another sadder when you think of them as unknowns.",
+          "role": "assistant"
+        }
+      }
+    ],
+    "created": 1797940956,
+    "id": "chatcmpl-90719202-08dd-95f0-9247-93ad98a87c34",
+    "model": "qwen3-asr-flash",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 21,
+      "completion_tokens_details": {
+        "text_tokens": 21
+      },
+      "prompt_tokens": 250,
+      "prompt_tokens_details": {
+        "audio_tokens": 247,
+        "text_tokens": 3
+      },
+      "seconds": 9,
+      "total_tokens": 271
+    }
+  }
+}

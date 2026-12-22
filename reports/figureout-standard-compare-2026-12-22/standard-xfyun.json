@@ -1,0 +1,511 @@
+{
+  "total": 100,
+  "words": [
+    {
+      "word": "figure",
+      "score": 96.68864,
+      "dp": "normal",
+      "startMs": 10,
+      "endMs": 460,
+      "sylls": [
+        {
+          "text": "f ih",
+          "score": 95.33576,
+          "accent": 1,
+          "err": 0
+        },
+        {
+          "text": "g y ax r",
+          "score": 83.55762,
+          "accent": 0,
+          "err": 0
+        }
+      ],
+      "phones": [
+        {
+          "text": "f",
+          "gwpp": -0.095982,
+          "dp": 0
+        },
+        {
+          "text": "ih",
+          "gwpp": -0.001767,
+          "dp": 0
+        },
+        {
+          "text": "g",
+          "gwpp": -0.025692,
+          "dp": 0
+        },
+        {
+          "text": "y",
+          "gwpp": -0.000144,
+          "dp": 0
+        },
+        {
+          "text": "ax",
+          "gwpp": -2.382047,
+          "dp": 0
+        },
+        {
+          "text": "r",
+          "gwpp": -0.000066,
+          "dp": 0
+        }
+      ]
+    },
+    {
+      "word": "out",
+      "score": 100,
+      "dp": "normal",
+      "startMs": 460,
+      "endMs": 590,
+      "sylls": [
+        {
+          "text": "aw t",
+          "score": 99.88046,
+          "accent": 0,
+          "err": 0
+        }
+      ],
+      "phones": [
+        {
+          "text": "aw",
+          "gwpp": -0.001474,
+          "dp": 0
+        },
+        {
+          "text": "t",
+          "gwpp": -0.000918,
+          "dp": 0
+        }
+      ]
+    },
+    {
+      "word": "what",
+      "score": 100,
+      "dp": "normal",
+      "startMs": 590,
+      "endMs": 760,
+      "sylls": [
+        {
+          "text": "w oo t",
+          "score": 99.87628,
+          "accent": 0,
+          "err": 0
+        }
+      ],
+      "phones": [
+        {
+          "text": "w",
+          "gwpp": -0.000436,
+          "dp": 0
+        },
+        {
+          "text": "oo",
+          "gwpp": -0.002867,
+          "dp": 0
+        },
+        {
+          "text": "t",
+          "gwpp": -0.000412,
+          "dp": 0
+        }
+      ]
+    },
+    {
+      "word": "you",
+      "score": 100,
+      "dp": "normal",
+      "startMs": 760,
+      "endMs": 900,
+      "sylls": [
+        {
+          "text": "y uw",
+          "score": 99.98846,
+          "accent": 0,
+          "err": 0
+        }
+      ],
+      "phones": [
+        {
+          "text": "y",
+          "gwpp": -0.00007,
+          "dp": 0
+        },
+        {
+          "text": "uw",
+          "gwpp": -0.000161,
+          "dp": 0
+        }
+      ]
+    },
+    {
+      "word": "like",
+      "score": 100,
+      "dp": "normal",
+      "startMs": 900,
+      "endMs": 1310,
+      "sylls": [
+        {
+          "text": "l ay k",
+          "score": 99.93894,
+          "accent": 0,
+          "err": 0
+        }
+      ],
+      "phones": [
+        {
+          "text": "l",
+          "gwpp": -0.000025,
+          "dp": 0
+        },
+        {
+          "text": "ay",
+          "gwpp": -0.000877,
+          "dp": 0
+        },
+        {
+          "text": "k",
+          "gwpp": -0.00093,
+          "dp": 0
+        }
+      ]
+    },
+    {
+      "word": "try",
+      "score": 99.99386,
+      "dp": "normal",
+      "startMs": 1580,
+      "endMs": 1920,
+      "sylls": [
+        {
+          "text": "tr ay",
+          "score": 99.03658,
+          "accent": 0,
+          "err": 0
+        }
+      ],
+      "phones": [
+        {
+          "text": "tr",
+          "gwpp": -0.019347,
+          "dp": 0
+        },
+        {
+          "text": "ay",
+          "gwpp": -0.000107,
+          "dp": 0
+        }
+      ]
+    },
+    {
+      "word": "to",
+      "score": 100,
+      "dp": "normal",
+      "startMs": 1920,
+      "endMs": 2060,
+      "sylls": [
+        {
+          "text": "t uw",
+          "score": 99.98458,
+          "accent": 0,
+          "err": 0
+        }
+      ],
+      "phones": [
+        {
+          "text": "t",
+          "gwpp": -0.000029,
+          "dp": 0
+        },
+        {
+          "text": "uw",
+          "gwpp": -0.000279,
+          "dp": 0
+        }
+      ]
+    },
+    {
+      "word": "become",
+      "score": 100,
+      "dp": "normal",
+      "startMs": 2060,
+      "endMs": 2460,
+      "sylls": [
+        {
+          "text": "b ih",
+          "score": 99.99362,
+          "accent": 0,
+          "err": 0
+        },
+        {
+          "text": "k ah m",
+          "score": 99.93378,
+          "accent": 1,
+          "err": 0
+        }
+      ],
+      "phones": [
+        {
+          "text": "b",
+          "gwpp": -0.000067,
+          "dp": 0
+        },
+        {
+          "text": "ih",
+          "gwpp": -0.00006,
+          "dp": 0
+        },
+        {
+          "text": "k",
+          "gwpp": -0.000023,
+          "dp": 0
+        },
+        {
+          "text": "ah",
+          "gwpp": -0.000393,
+          "dp": 0
+        },
+        {
+          "text": "m",
+          "gwpp": -0.001573,
+          "dp": 0
+        }
+      ]
+    },
+    {
+      "word": "the",
+      "score": 100,
+      "dp": "normal",
+      "startMs": 2460,
+      "endMs": 2600,
+      "sylls": [
+        {
+          "text": "dh ax",
+          "score": 99.95574,
+          "accent": 0,
+          "err": 0
+        }
+      ],
+      "phones": [
+        {
+          "text": "dh",
+          "gwpp": -0.000885,
+          "dp": 0
+        },
+        {
+          "text": "ax",
+          "gwpp": 0,
+          "dp": 0
+        }
+      ]
+    },
+    {
+      "word": "best",
+      "score": 100,
+      "dp": "normal",
+      "startMs": 2600,
+      "endMs": 3040,
+      "sylls": [
+        {
+          "text": "b eh s t",
+          "score": 99.93288,
+          "accent": 0,
+          "err": 0
+        }
+      ],
+      "phones": [
+        {
+          "text": "b",
+          "gwpp": -0.000037,
+          "dp": 0
+        },
+        {
+          "text": "eh",
+          "gwpp": -0.000049,
+          "dp": 0
+        },
+        {
+          "text": "s",
+          "gwpp": -0.000087,
+          "dp": 0
+        },
+        {
+          "text": "t",
+          "gwpp": -0.002515,
+          "dp": 0
+        }
+      ]
+    },
+    {
+      "word": "in",
+      "score": 100,
+      "dp": "normal",
+      "startMs": 3040,
+      "endMs": 3160,
+      "sylls": [
+        {
+          "text": "ih n",
+          "score": 99.98252,
+          "accent": 0,
+          "err": 0
+        }
+      ],
+      "phones": [
+        {
+          "text": "ih",
+          "gwpp": -0.000316,
+          "dp": 0
+        },
+        {
+          "text": "n",
+          "gwpp": -0.000034,
+          "dp": 0
+        }
+      ]
+    },
+    {
+      "word": "the",
+      "score": 100,
+      "dp": "normal",
+      "startMs": 3160,
+      "endMs": 3280,
+      "sylls": [
+        {
+          "text": "dh ax",
+          "score": 99.99574,
+          "accent": 0,
+          "err": 0
+        }
+      ],
+      "phones": [
+        {
+          "text": "dh",
+          "gwpp": -0.000084,
+          "dp": 0
+        },
+        {
+          "text": "ax",
+          "gwpp": -0.000001,
+          "dp": 0
+        }
+      ]
+    },
+    {
+      "word": "world",
+      "score": 99.9736,
+      "dp": "normal",
+      "startMs": 3280,
+      "endMs": 3720,
+      "sylls": [
+        {
+          "text": "w er l d",
+          "score": 98.6613,
+          "accent": 0,
+          "err": 0
+        }
+      ],
+      "phones": [
+        {
+          "text": "w",
+          "gwpp": -0.000022,
+          "dp": 0
+        },
+        {
+          "text": "er",
+          "gwpp": -0.000024,
+          "dp": 0
+        },
+        {
+          "text": "l",
+          "gwpp": -0.00008,
+          "dp": 0
+        },
+        {
+          "text": "d",
+          "gwpp": -0.054902,
+          "dp": 0
+        }
+      ]
+    },
+    {
+      "word": "of",
+      "score": 99.6075,
+      "dp": "normal",
+      "startMs": 3720,
+      "endMs": 3800,
+      "sylls": [
+        {
+          "text": "ax v",
+          "score": 92.88246,
+          "accent": 0,
+          "err": 0
+        }
+      ],
+      "phones": [
+        {
+          "text": "ax",
+          "gwpp": -0.150669,
+          "dp": 0
+        },
+        {
+          "text": "v",
+          "gwpp": -0.002486,
+          "dp": 0
+        }
+      ]
+    },
+    {
+      "word": "it",
+      "score": 99.97224,
+      "dp": "normal",
+      "startMs": 3800,
+      "endMs": 4110,
+      "sylls": [
+        {
+          "text": "ih t",
+          "score": 98.38984,
+          "accent": 0,
+          "err": 0
+        }
+      ],
+      "phones": [
+        {
+          "text": "ih",
+          "gwpp": -0.000388,
+          "dp": 0
+        },
+        {
+          "text": "t",
+          "gwpp": -0.032332,
+          "dp": 0
+        }
+      ]
+    }
+  ],
+  "sentences": [
+    {
+      "text": "figure out what you like",
+      "total": 99.68566,
+      "accuracy": 100,
+      "fluency": 98.95222,
+      "standard": 100
+    },
+    {
+      "text": "try to become the best in the world of it",
+      "total": 99.50342,
+      "accuracy": 100,
+      "fluency": 98.34472,
+      "standard": 100
+    }
+  ],
+  "dimensions": {
+    "accuracy": 100,
+    "fluency": 100,
+    "standard": 100,
+    "integrity": 100
+  },
+  "syllableErrorRate": 0,
+  "raw": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n  <xml_result>\n      <read_sentence lan=\"en\" type=\"study\" version=\"7.0.0.1020\">\n          <rec_paper>\n              <read_chapter accuracy_score=\"100.000000\" beg_pos=\"0\" content=\"Figure out what you like. Try to become the best in the world of it.\" end_pos=\"428\" except_info=\"0\" fluency_score=\"100.000000\" integrity_score=\"100.000000\" is_rejected=\"false\" reject_type=\"0\" score_pattern=\"loose\" standard_score=\"100.000000\" total_score=\"100.000000\" word_count=\"15\">\n                  <sentence accuracy_score=\"100.000000\" beg_pos=\"0\" content=\"figure out what you like\" end_pos=\"131\" fluency_score=\"98.952220\" index=\"0\" standard_score=\"100.000000\" total_score=\"99.685660\" word_count=\"5\">\n                      <word beg_pos=\"1\" content=\"figure\" dp_message=\"0\" end_pos=\"46\" global_index=\"0\" index=\"0\" pitch=\"  250.62  250.62  252.12  253.52  252.35  242.37  230.37  219.54  217.51  217.96  218.20  213.10  215.11  226.07  240.41  245.93  242.80  240.13  236.80  231.92  225.84  219.50  213.00  207.43  202.30  196.57  190.00  183.32  178.20  173.59  168.94  164.23\" pitch_beg=\"14\" pitch_end=\"46\" property=\"0\" total_score=\"96.688640\">\n                          <syll beg_pos=\"1\" content=\"f ih\" end_pos=\"22\" serr_msg=\"0\" syll_accent=\"1\" syll_score=\"95.335760\">\n                              <phone beg_pos=\"1\" content=\"f\" dp_message=\"0\" end_pos=\"14\" gwpp=\"-0.095982\"></phone>\n                              <phone beg_pos=\"14\" content=\"ih\" dp_message=\"0\" end_pos=\"22\" gwpp=\"-0.001767\"></phone>\n                          </syll>\n                          <syll beg_pos=\"22\" content=\"g y ax r\" end_pos=\"46\" serr_msg=\"0\" syll_accent=\"0\" syll_score=\"83.557620\">\n                              <phone beg_pos=\"22\" content=\"g\" dp_message=\"0\" end_pos=\"29\" gwpp=\"-0.025692\"></phone>\n                              <phone beg_pos=\"29\" content=\"y\" dp_message=\"0\" end_pos=\"34\" gwpp=\"-0.000144\"></phone>\n                              <phone beg_pos=\"34\" content=\"ax\" dp_message=\"0\" end_pos=\"37\" gwpp=\"-2.382047\"></phone>\n                              <phone beg_pos=\"37\" content=\"r\" dp_message=\"0\" end_pos=\"46\" gwpp=\"-0.000066\"></phone>\n                          </syll>\n                      </word>\n                      <word beg_pos=\"46\" content=\"out\" dp_message=\"0\" end_pos=\"59\" global_index=\"1\" index=\"1\" pitch=\"  159.85  159.85  159.52  160.93  163.44  166.34  167.30  162.21  151.43\" pitch_beg=\"46\" pitch_end=\"55\" property=\"0\" total_score=\"100.000000\">\n                          <syll beg_pos=\"46\" content=\"aw t\" end_pos=\"59\" serr_msg=\"0\" syll_accent=\"0\" syll_score=\"99.880460\">\n                              <phone beg_pos=\"46\" content=\"aw\" dp_message=\"0\" end_pos=\"54\" gwpp=\"-0.001474\"></phone>\n                              <phone beg_pos=\"54\" content=\"t\" dp_message=\"0\" end_pos=\"59\" gwpp=\"-0.000918\"></phone>\n                          </syll>\n                      </word>\n                      <word beg_pos=\"59\" content=\"what\" dp_message=\"0\" end_pos=\"76\" global_index=\"2\" index=\"2\" pitch=\"  175.47  175.47  173.91  171.67  166.66  159.75  154.51  151.00  147.01\" pitch_beg=\"61\" pitch_end=\"70\" property=\"0\" total_score=\"100.000000\">\n                          <syll beg_pos=\"59\" content=\"w oo t\" end_pos=\"76\" serr_msg=\"0\" syll_accent=\"0\" syll_score=\"99.876280\">\n                              <phone beg_pos=\"59\" content=\"w\" dp_message=\"0\" end_pos=\"64\" gwpp=\"-0.000436\"></phone>\n                              <phone beg_pos=\"64\" content=\"oo\" dp_message=\"0\" end_pos=\"72\" gwpp=\"-0.002867\"></phone>\n                              <phone beg_pos=\"72\" content=\"t\" dp_message=\"0\" end_pos=\"76\" gwpp=\"-0.000412\"></phone>\n                          </syll>\n                      </word>\n                      <word beg_pos=\"76\" content=\"you\" dp_message=\"0\" end_pos=\"90\" global_index=\"3\" index=\"3\" pitch=\"  151.40  151.40  151.31  153.06  154.54  155.00  154.67  153.87  153.39  153.93  155.38\" pitch_beg=\"79\" pitch_end=\"90\" property=\"0\" total_score=\"100.000000\">\n                          <syll beg_pos=\"76\" content=\"y uw\" end_pos=\"90\" serr_msg=\"0\" syll_accent=\"0\" syll_score=\"99.988460\">\n                              <phone beg_pos=\"76\" content=\"y\" dp_message=\"0\" end_pos=\"82\" gwpp=\"-0.000070\"></phone>\n                              <phone beg_pos=\"82\" content=\"uw\" dp_message=\"0\" end_pos=\"90\" gwpp=\"-0.000161\"></phone>\n                          </syll>\n                      </word>\n                      <word beg_pos=\"90\" content=\"like\" dp_message=\"0\" end_pos=\"131\" global_index=\"4\" index=\"4\" pitch=\"  157.96  157.96  156.96  155.01  153.48  151.56  148.98  144.97  140.87  137.73  135.76  134.28  133.24  132.10  131.09  130.35  130.27  130.81  131.03  130.23  129.20  126.99  124.25\" pitch_beg=\"90\" pitch_end=\"113\" property=\"0\" total_score=\"100.000000\">\n                          <syll beg_pos=\"90\" content=\"l ay k\" end_pos=\"131\" serr_msg=\"0\" syll_accent=\"0\" syll_score=\"99.938940\">\n                              <phone beg_pos=\"90\" content=\"l\" dp_message=\"0\" end_pos=\"98\" gwpp=\"-0.000025\"></phone>\n                              <phone beg_pos=\"98\" content=\"ay\" dp_message=\"0\" end_pos=\"112\" gwpp=\"-0.000877\"></phone>\n                              <phone beg_pos=\"112\" content=\"k\" dp_message=\"0\" end_pos=\"131\" gwpp=\"-0.000930\"></phone>\n                          </syll>\n                      </word>\n                  </sentence>\n                  <sentence accuracy_score=\"100.000000\" beg_pos=\"131\" content=\"try to become the best in the world of it\" end_pos=\"428\" fluency_score=\"98.344720\" index=\"1\" standard_score=\"100.000000\" total_score=\"99.503420\" word_count=\"10\">\n                      <word beg_pos=\"158\" content=\"try\" dp_message=\"0\" end_pos=\"192\" global_index=\"5\" index=\"0\" pitch=\"  210.01  210.01  204.94  201.55  198.62  196.71  196.38  197.49  200.54  205.42  211.26  217.41  223.93  229.96  235.26\" pitch_beg=\"177\" pitch_end=\"192\" property=\"0\" total_score=\"99.993860\">\n                          <syll beg_pos=\"158\" content=\"tr ay\" end_pos=\"192\" serr_msg=\"0\" syll_accent=\"0\" syll_score=\"99.036580\">\n                              <phone beg_pos=\"158\" content=\"tr\" dp_message=\"0\" end_pos=\"178\" gwpp=\"-0.019347\"></phone>\n                              <phone beg_pos=\"178\" content=\"ay\" dp_message=\"0\" end_pos=\"192\" gwpp=\"-0.000107\"></phone>\n                          </syll>\n                      </word>\n                      <word beg_pos=\"192\" content=\"to\" dp_message=\"0\" end_pos=\"206\" global_index=\"6\" index=\"1\" pitch=\"  247.45  247.45  248.53  231.34  209.67  188.74\" pitch_beg=\"200\" pitch_end=\"206\" property=\"0\" total_score=\"100.000000\">\n                          <syll beg_pos=\"192\" content=\"t uw\" end_pos=\"206\" serr_msg=\"0\" syll_accent=\"0\" syll_score=\"99.984580\">\n                              <phone beg_pos=\"192\" content=\"t\" dp_message=\"0\" end_pos=\"202\" gwpp=\"-0.000029\"></phone>\n                              <phone beg_pos=\"202\" content=\"uw\" dp_message=\"0\" end_pos=\"206\" gwpp=\"-0.000279\"></phone>\n                          </syll>\n                      </word>\n                      <word beg_pos=\"206\" content=\"become\" dp_message=\"0\" end_pos=\"246\" global_index=\"7\" index=\"2\" pitch=\"  171.49  171.49  166.96  177.13  182.44  188.06  179.82  177.65  174.05  167.19  161.38  158.55  160.49  162.81  165.13  167.45  169.77  172.09  174.41  176.73  179.05  181.37  181.84  181.14  179.14  177.40  175.24  173.14  171.51  171.04  172.56  173.97  174.81  173.92  173.23  172.43  171.23  169.33  166.17  162.03\" pitch_beg=\"206\" pitch_end=\"246\" property=\"0\" total_score=\"100.000000\">\n                          <syll beg_pos=\"206\" content=\"b ih\" end_pos=\"220\" serr_msg=\"0\" syll_accent=\"0\" syll_score=\"99.993620\">\n                              <phone beg_pos=\"206\" content=\"b\" dp_message=\"0\" end_pos=\"212\" gwpp=\"-0.000067\"></phone>\n                              <phone beg_pos=\"212\" content=\"ih\" dp_message=\"0\" end_pos=\"220\" gwpp=\"-0.000060\"></phone>\n                          </syll>\n                          <syll beg_pos=\"220\" content=\"k ah m\" end_pos=\"246\" serr_msg=\"0\" syll_accent=\"1\" syll_score=\"99.933780\">\n                              <phone beg_pos=\"220\" content=\"k\" dp_message=\"0\" end_pos=\"228\" gwpp=\"-0.000023\"></phone>\n                              <phone beg_pos=\"228\" content=\"ah\" dp_message=\"0\" end_pos=\"236\" gwpp=\"-0.000393\"></phone>\n                              <phone beg_pos=\"236\" content=\"m\" dp_message=\"0\" end_pos=\"246\" gwpp=\"-0.001573\"></phone>\n                          </syll>\n                      </word>\n                      <word beg_pos=\"246\" content=\"the\" dp_message=\"0\" end_pos=\"260\" global_index=\"8\" index=\"3\" pitch=\"  150.36  150.36  147.70  153.53  159.98  164.87  162.07  158.13  150.54  146.16  142.78  143.04  141.75  141.79\" pitch_beg=\"246\" pitch_end=\"260\" property=\"0\" total_score=\"100.000000\">\n                          <syll beg_pos=\"246\" content=\"dh ax\" end_pos=\"260\" serr_msg=\"0\" syll_accent=\"0\" syll_score=\"99.955740\">\n                              <phone beg_pos=\"246\" content=\"dh\" dp_message=\"0\" end_pos=\"252\" gwpp=\"-0.000885\"></phone>\n                              <phone beg_pos=\"252\" content=\"ax\" dp_message=\"0\" end_pos=\"260\" gwpp=\"-0.000000\"></phone>\n                          </syll>\n                      </word>\n                      <word beg_pos=\"260\" content=\"best\" dp_message=\"0\" end_pos=\"304\" global_index=\"9\" index=\"4\" pitch=\"  182.44  182.44  184.61  188.69  192.72  196.62  200.53  204.27  206.59  206.35  203.47  200.02  197.12\" pitch_beg=\"272\" pitch_end=\"285\" property=\"0\" total_score=\"100.000000\">\n                          <syll beg_pos=\"260\" content=\"b eh s t\" end_pos=\"304\" serr_msg=\"0\" syll_accent=\"0\" syll_score=\"99.932880\">\n                              <phone beg_pos=\"260\" content=\"b\" dp_message=\"0\" end_pos=\"272\" gwpp=\"-0.000037\"></phone>\n                              <phone beg_pos=\"272\" content=\"eh\" dp_message=\"0\" end_pos=\"282\" gwpp=\"-0.000049\"></phone>\n                              <phone beg_pos=\"282\" content=\"s\" dp_message=\"0\" end_pos=\"295\" gwpp=\"-0.000087\"></phone>\n                              <phone beg_pos=\"295\" content=\"t\" dp_message=\"0\" end_pos=\"304\" gwpp=\"-0.002515\"></phone>\n                          </syll>\n                      </word>\n                      <word beg_pos=\"304\" content=\"in\" dp_message=\"0\" end_pos=\"316\" global_index=\"10\" index=\"5\" pitch=\"  170.73  170.73  170.71  171.62  172.65  172.59\" pitch_beg=\"310\" pitch_end=\"316\" property=\"0\" total_score=\"100.000000\">\n                          <syll beg_pos=\"304\" content=\"ih n\" end_pos=\"316\" serr_msg=\"0\" syll_accent=\"0\" syll_score=\"99.982520\">\n                              <phone beg_pos=\"304\" content=\"ih\" dp_message=\"0\" end_pos=\"310\" gwpp=\"-0.000316\"></phone>\n                              <phone beg_pos=\"310\" content=\"n\" dp_message=\"0\" end_pos=\"316\" gwpp=\"-0.000034\"></phone>\n                          </syll>\n                      </word>\n                      <word beg_pos=\"316\" content=\"the\" dp_message=\"0\" end_pos=\"328\" global_index=\"11\" index=\"6\" pitch=\"  170.34  170.34  169.04  169.36  170.21  170.95  169.59  167.81  165.14  162.52  160.50  159.11\" pitch_beg=\"316\" pitch_end=\"328\" property=\"0\" total_score=\"100.000000\">\n                          <syll beg_pos=\"316\" content=\"dh ax\" end_pos=\"328\" serr_msg=\"0\" syll_accent=\"0\" syll_score=\"99.995740\">\n                              <phone beg_pos=\"316\" content=\"dh\" dp_message=\"0\" end_pos=\"320\" gwpp=\"-0.000084\"></phone>\n                              <phone beg_pos=\"320\" content=\"ax\" dp_message=\"0\" end_pos=\"328\" gwpp=\"-0.000001\"></phone>\n                          </syll>\n                      </word>\n                      <word beg_pos=\"328\" content=\"world\" dp_message=\"0\" end_pos=\"372\" global_index=\"12\" index=\"7\" pitch=\"  156.01  156.01  153.77  151.63  150.06  150.17  152.94  157.94  163.67  168.77  173.60  178.46  183.20  187.43  190.85  193.71  195.92  197.83  199.85  201.72  203.41  203.73  203.42  202.29  200.91  199.28  197.06  194.28  190.41  186.09  181.86  177.11  171.11  163.92  156.79  152.83  151.83  153.45  155.06  156.67  155.88  152.81  148.08  144.10\" pitch_beg=\"328\" pitch_end=\"372\" property=\"0\" total_score=\"99.973600\">\n                          <syll beg_pos=\"328\" content=\"w er l d\" end_pos=\"372\" serr_msg=\"0\" syll_accent=\"0\" syll_score=\"98.661300\">\n                              <phone beg_pos=\"328\" content=\"w\" dp_message=\"0\" end_pos=\"340\" gwpp=\"-0.000022\"></phone>\n                              <phone beg_pos=\"340\" content=\"er\" dp_message=\"0\" end_pos=\"358\" gwpp=\"-0.000024\"></phone>\n                              <phone beg_pos=\"358\" content=\"l\" dp_message=\"0\" end_pos=\"364\" gwpp=\"-0.000080\"></phone>\n                              <phone beg_pos=\"364\" content=\"d\" dp_message=\"0\" end_pos=\"372\" gwpp=\"-0.054902\"></phone>\n                          </syll>\n                      </word>\n                      <word beg_pos=\"372\" content=\"of\" dp_message=\"0\" end_pos=\"380\" global_index=\"13\" index=\"8\" pitch=\"  141.37  141.37  139.71  136.59  136.00  138.68\" pitch_beg=\"372\" pitch_end=\"378\" property=\"0\" total_score=\"99.607500\">\n                          <syll beg_pos=\"372\" content=\"ax v\" end_pos=\"380\" serr_msg=\"0\" syll_accent=\"0\" syll_score=\"92.882460\">\n                              <phone beg_pos=\"372\" content=\"ax\" dp_message=\"0\" end_pos=\"375\" gwpp=\"-0.150669\"></phone>\n                              <phone beg_pos=\"375\" content=\"v\" dp_message=\"0\" end_pos=\"380\" gwpp=\"-0.002486\"></phone>\n                          </syll>\n                      </word>\n                      <word beg_pos=\"380\" content=\"it\" dp_message=\"0\" end_pos=\"411\" global_index=\"14\" index=\"9\" pitch=\"  140.05  140.05  137.40  135.87  135.66  136.53  137.08  136.46  134.70\" pitch_beg=\"382\" pitch_end=\"391\" property=\"0\" total_score=\"99.972240\">\n                          <syll beg_pos=\"380\" content=\"ih t\" end_pos=\"411\" serr_msg=\"0\" syll_accent=\"0\" syll_score=\"98.389840\">\n                              <phone beg_pos=\"380\" content=\"ih\" dp_message=\"0\" end_pos=\"392\" gwpp=\"-0.000388\"></phone>\n                              <phone beg_pos=\"392\" content=\"t\" dp_message=\"0\" end_pos=\"411\" gwpp=\"-0.032332\"></phone>\n                          </syll>\n                      </word>\n                  </sentence>\n              </read_chapter>\n          </rec_paper>\n      </read_sentence>\n  </xml_result>"
+}

@@ -1,0 +1,43 @@
+{
+  "index": 1,
+  "articleId": "c75b0ec128f47cc1",
+  "model": "qwen3-asr-flash",
+  "requestSeconds": 0.68,
+  "text": "Don't take Photoshop yourself again and again, when though you look ugly in vanity.",
+  "response": {
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "message": {
+          "annotations": [
+            {
+              "emotion": "sad",
+              "language": "en",
+              "type": "audio_info"
+            }
+          ],
+          "content": "Don't take Photoshop yourself again and again, when though you look ugly in vanity.",
+          "role": "assistant"
+        }
+      }
+    ],
+    "created": 1797940952,
+    "id": "chatcmpl-e99f283f-aeb8-9a08-8b91-98d00e4e4489",
+    "model": "qwen3-asr-flash",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 24,
+      "completion_tokens_details": {
+        "text_tokens": 24
+      },
+      "prompt_tokens": 259,
+      "prompt_tokens_details": {
+        "audio_tokens": 256,
+        "text_tokens": 3
+      },
+      "seconds": 10,
+      "total_tokens": 283
+    }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "index": 3,
+  "articleId": "5f379a3137112a37",
+  "model": "qwen3-asr-flash",
+  "requestSeconds": 0.75,
+  "text": "Don't be discouraged. Life is full of ups and downs. And all the downs after those downs.",
+  "response": {
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "message": {
+          "annotations": [
+            {
+              "emotion": "neutral",
+              "language": "en",
+              "type": "audio_info"
+            }
+          ],
+          "content": "Don't be discouraged. Life is full of ups and downs. And all the downs after those downs.",
+          "role": "assistant"
+        }
+      }
+    ],
+    "created": 1797940953,
+    "id": "chatcmpl-052e0c48-c0cf-9a41-9a3a-1c99c32182f6",
+    "model": "qwen3-asr-flash",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 28,
+      "completion_tokens_details": {
+        "text_tokens": 28
+      },
+      "prompt_tokens": 288,
+      "prompt_tokens_details": {
+        "audio_tokens": 285,
+        "text_tokens": 3
+      },
+      "seconds": 11,
+      "total_tokens": 316
+    }
+  }
+}

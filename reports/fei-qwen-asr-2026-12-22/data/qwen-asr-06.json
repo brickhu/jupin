@@ -1,0 +1,43 @@
+{
+  "index": 6,
+  "articleId": "2caeb1a97e089b71",
+  "model": "qwen3-asr-flash",
+  "requestSeconds": 0.6,
+  "text": "Usually, it is things that change people, yet people cannot change things.",
+  "response": {
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "message": {
+          "annotations": [
+            {
+              "emotion": "neutral",
+              "language": "en",
+              "type": "audio_info"
+            }
+          ],
+          "content": "Usually, it is things that change people, yet people cannot change things.",
+          "role": "assistant"
+        }
+      }
+    ],
+    "created": 1797940955,
+    "id": "chatcmpl-882eee01-3e0e-9b51-9b6d-f23fc9b2b9db",
+    "model": "qwen3-asr-flash",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 22,
+      "completion_tokens_details": {
+        "text_tokens": 22
+      },
+      "prompt_tokens": 220,
+      "prompt_tokens_details": {
+        "audio_tokens": 217,
+        "text_tokens": 3
+      },
+      "seconds": 8,
+      "total_tokens": 242
+    }
+  }
+}

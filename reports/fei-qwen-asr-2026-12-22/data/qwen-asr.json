@@ -1,0 +1,432 @@
+[
+  {
+    "index": 1,
+    "articleId": "c75b0ec128f47cc1",
+    "model": "qwen3-asr-flash",
+    "requestSeconds": 0.68,
+    "text": "Don't take Photoshop yourself again and again, when though you look ugly in vanity.",
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "message": {
+            "annotations": [
+              {
+                "emotion": "sad",
+                "language": "en",
+                "type": "audio_info"
+              }
+            ],
+            "content": "Don't take Photoshop yourself again and again, when though you look ugly in vanity.",
+            "role": "assistant"
+          }
+        }
+      ],
+      "created": 1797940952,
+      "id": "chatcmpl-e99f283f-aeb8-9a08-8b91-98d00e4e4489",
+      "model": "qwen3-asr-flash",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 24,
+        "completion_tokens_details": {
+          "text_tokens": 24
+        },
+        "prompt_tokens": 259,
+        "prompt_tokens_details": {
+          "audio_tokens": 256,
+          "text_tokens": 3
+        },
+        "seconds": 10,
+        "total_tokens": 283
+      }
+    }
+  },
+  {
+    "index": 2,
+    "articleId": "37932fc9eddccc87",
+    "model": "qwen3-asr-flash",
+    "requestSeconds": 0.6,
+    "text": "If you do not learn to think when you are young, you may never learn.",
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "message": {
+            "annotations": [
+              {
+                "emotion": "neutral",
+                "language": "en",
+                "type": "audio_info"
+              }
+            ],
+            "content": "If you do not learn to think when you are young, you may never learn.",
+            "role": "assistant"
+          }
+        }
+      ],
+      "created": 1797940952,
+      "id": "chatcmpl-f5075c4b-2451-9348-9db8-6c37bfd75b29",
+      "model": "qwen3-asr-flash",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 24,
+        "completion_tokens_details": {
+          "text_tokens": 24
+        },
+        "prompt_tokens": 187,
+        "prompt_tokens_details": {
+          "audio_tokens": 184,
+          "text_tokens": 3
+        },
+        "seconds": 7,
+        "total_tokens": 211
+      }
+    }
+  },
+  {
+    "index": 3,
+    "articleId": "5f379a3137112a37",
+    "model": "qwen3-asr-flash",
+    "requestSeconds": 0.75,
+    "text": "Don't be discouraged. Life is full of ups and downs. And all the downs after those downs.",
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "message": {
+            "annotations": [
+              {
+                "emotion": "neutral",
+                "language": "en",
+                "type": "audio_info"
+              }
+            ],
+            "content": "Don't be discouraged. Life is full of ups and downs. And all the downs after those downs.",
+            "role": "assistant"
+          }
+        }
+      ],
+      "created": 1797940953,
+      "id": "chatcmpl-052e0c48-c0cf-9a41-9a3a-1c99c32182f6",
+      "model": "qwen3-asr-flash",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 28,
+        "completion_tokens_details": {
+          "text_tokens": 28
+        },
+        "prompt_tokens": 288,
+        "prompt_tokens_details": {
+          "audio_tokens": 285,
+          "text_tokens": 3
+        },
+        "seconds": 11,
+        "total_tokens": 316
+      }
+    }
+  },
+  {
+    "index": 4,
+    "articleId": "5c2605a7c56ff37d",
+    "model": "qwen3-asr-flash",
+    "requestSeconds": 0.73,
+    "text": "All roads lead to Rome. Yes, some people have been living there ever since they were born.",
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "message": {
+            "annotations": [
+              {
+                "emotion": "neutral",
+                "language": "en",
+                "type": "audio_info"
+              }
+            ],
+            "content": "All roads lead to Rome. Yes, some people have been living there ever since they were born.",
+            "role": "assistant"
+          }
+        }
+      ],
+      "created": 1797940954,
+      "id": "chatcmpl-eedf6948-307d-96d8-8860-012fbfb09c88",
+      "model": "qwen3-asr-flash",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 27,
+        "completion_tokens_details": {
+          "text_tokens": 27
+        },
+        "prompt_tokens": 227,
+        "prompt_tokens_details": {
+          "audio_tokens": 224,
+          "text_tokens": 3
+        },
+        "seconds": 8,
+        "total_tokens": 254
+      }
+    }
+  },
+  {
+    "index": 5,
+    "articleId": "20fcf5f6c6c8f71f",
+    "model": "qwen3-asr-flash",
+    "requestSeconds": 0.72,
+    "text": "You have chicken soup for the soul, because someone else already ate the chicken.",
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "message": {
+            "annotations": [
+              {
+                "emotion": "sad",
+                "language": "en",
+                "type": "audio_info"
+              }
+            ],
+            "content": "You have chicken soup for the soul, because someone else already ate the chicken.",
+            "role": "assistant"
+          }
+        }
+      ],
+      "created": 1797940954,
+      "id": "chatcmpl-456017f9-10e3-9abe-aa8b-cdf6a553a0e7",
+      "model": "qwen3-asr-flash",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 23,
+        "completion_tokens_details": {
+          "text_tokens": 23
+        },
+        "prompt_tokens": 201,
+        "prompt_tokens_details": {
+          "audio_tokens": 198,
+          "text_tokens": 3
+        },
+        "seconds": 7,
+        "total_tokens": 224
+      }
+    }
+  },
+  {
+    "index": 6,
+    "articleId": "2caeb1a97e089b71",
+    "model": "qwen3-asr-flash",
+    "requestSeconds": 0.6,
+    "text": "Usually, it is things that change people, yet people cannot change things.",
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "message": {
+            "annotations": [
+              {
+                "emotion": "neutral",
+                "language": "en",
+                "type": "audio_info"
+              }
+            ],
+            "content": "Usually, it is things that change people, yet people cannot change things.",
+            "role": "assistant"
+          }
+        }
+      ],
+      "created": 1797940955,
+      "id": "chatcmpl-882eee01-3e0e-9b51-9b6d-f23fc9b2b9db",
+      "model": "qwen3-asr-flash",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 22,
+        "completion_tokens_details": {
+          "text_tokens": 22
+        },
+        "prompt_tokens": 220,
+        "prompt_tokens_details": {
+          "audio_tokens": 217,
+          "text_tokens": 3
+        },
+        "seconds": 8,
+        "total_tokens": 242
+      }
+    }
+  },
+  {
+    "index": 7,
+    "articleId": "f4f3aa4a07ce8216",
+    "model": "qwen3-asr-flash",
+    "requestSeconds": 0.55,
+    "text": "If you never believe in yourself, you'll never let yourself down.",
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "message": {
+            "annotations": [
+              {
+                "emotion": "neutral",
+                "language": "en",
+                "type": "audio_info"
+              }
+            ],
+            "content": "If you never believe in yourself, you'll never let yourself down.",
+            "role": "assistant"
+          }
+        }
+      ],
+      "created": 1797940956,
+      "id": "chatcmpl-49c09eac-44d6-914a-af5d-cb7c96086dbb",
+      "model": "qwen3-asr-flash",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 21,
+        "completion_tokens_details": {
+          "text_tokens": 21
+        },
+        "prompt_tokens": 157,
+        "prompt_tokens_details": {
+          "audio_tokens": 154,
+          "text_tokens": 3
+        },
+        "seconds": 6,
+        "total_tokens": 178
+      }
+    }
+  },
+  {
+    "index": 8,
+    "articleId": "00203b9e87711aad",
+    "model": "qwen3-asr-flash",
+    "requestSeconds": 0.61,
+    "text": "Surface are another sadder when you think of them as unknowns.",
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "message": {
+            "annotations": [
+              {
+                "emotion": "sad",
+                "language": "en",
+                "type": "audio_info"
+              }
+            ],
+            "content": "Surface are another sadder when you think of them as unknowns.",
+            "role": "assistant"
+          }
+        }
+      ],
+      "created": 1797940956,
+      "id": "chatcmpl-90719202-08dd-95f0-9247-93ad98a87c34",
+      "model": "qwen3-asr-flash",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 21,
+        "completion_tokens_details": {
+          "text_tokens": 21
+        },
+        "prompt_tokens": 250,
+        "prompt_tokens_details": {
+          "audio_tokens": 247,
+          "text_tokens": 3
+        },
+        "seconds": 9,
+        "total_tokens": 271
+      }
+    }
+  },
+  {
+    "index": 9,
+    "articleId": "428079363df495fc",
+    "model": "qwen3-asr-flash",
+    "requestSeconds": 0.62,
+    "text": "People who say they'll give one hundred ten percent don't understand how percentages work.",
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "message": {
+            "annotations": [
+              {
+                "emotion": "neutral",
+                "language": "en",
+                "type": "audio_info"
+              }
+            ],
+            "content": "People who say they'll give one hundred ten percent don't understand how percentages work.",
+            "role": "assistant"
+          }
+        }
+      ],
+      "created": 1797940957,
+      "id": "chatcmpl-6e76b421-84bd-9152-9da2-addbcd596ae8",
+      "model": "qwen3-asr-flash",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 24,
+        "completion_tokens_details": {
+          "text_tokens": 24
+        },
+        "prompt_tokens": 222,
+        "prompt_tokens_details": {
+          "audio_tokens": 219,
+          "text_tokens": 3
+        },
+        "seconds": 8,
+        "total_tokens": 246
+      }
+    }
+  },
+  {
+    "index": 10,
+    "articleId": "3a44eb0a2988867c",
+    "model": "qwen3-asr-flash",
+    "requestSeconds": 0.57,
+    "text": "Enjoy the good times because something terrible is probably about to happen.",
+    "response": {
+      "choices": [
+        {
+          "finish_reason": "stop",
+          "index": 0,
+          "message": {
+            "annotations": [
+              {
+                "emotion": "sad",
+                "language": "en",
+                "type": "audio_info"
+              }
+            ],
+            "content": "Enjoy the good times because something terrible is probably about to happen.",
+            "role": "assistant"
+          }
+        }
+      ],
+      "created": 1797940957,
+      "id": "chatcmpl-8c74f8c4-9a98-93af-9301-774344356742",
+      "model": "qwen3-asr-flash",
+      "object": "chat.completion",
+      "usage": {
+        "completion_tokens": 20,
+        "completion_tokens_details": {
+          "text_tokens": 20
+        },
+        "prompt_tokens": 230,
+        "prompt_tokens_details": {
+          "audio_tokens": 227,
+          "text_tokens": 3
+        },
+        "seconds": 9,
+        "total_tokens": 250
+      }
+    }
+  }
+]

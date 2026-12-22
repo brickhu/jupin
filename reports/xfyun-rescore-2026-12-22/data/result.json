@@ -1,0 +1,2559 @@
+{
+  "generatedAt": "2026-12-22T17:13:14+08:00",
+  "article": {
+    "id": "fdfbd7a8925d6bc2",
+    "text": "Figure out what you like. Try to become the best in the world of it.",
+    "wordCount": 15
+  },
+  "sample": {
+    "articlesChecked": 105,
+    "participants": 5,
+    "maxParticipants": 5
+  },
+  "participants": [
+    {
+      "oldRank": 1,
+      "nickname": "fei",
+      "pid": "0bcf84590f1b67a6285039c3",
+      "sid": "f2ef0599d31872a4",
+      "audioFile": "audio/participant-1.mp3",
+      "durationMs": 8532,
+      "devScore": 93.19441,
+      "v4Score": 77.20050874821429,
+      "v4BeforeRepair": 70.35066,
+      "newScore": 70.0595,
+      "dims": {
+        "standard": 72.6,
+        "accuracy": 81.1,
+        "fluency": 85.9,
+        "integrity": 93.3
+      },
+      "integrityRaw": 93.3,
+      "pitch": 82.2,
+      "pitchDetail": {
+        "score": 82.2,
+        "contour": 68.5,
+        "range": 100,
+        "final": 93.2
+      },
+      "adjusted": {
+        "standard": 72.244,
+        "accuracy": 49.849999999999994,
+        "fluency": 85.9,
+        "integrity": 100
+      },
+      "baseRaw": 78.05,
+      "accuracyPenalty": 7.8125,
+      "pitchPenalty": 0.17799999999999996,
+      "completenessPenalty": 0,
+      "errSyllableCount": 5,
+      "totalSyllableCount": 16,
+      "errRate": 0.3125,
+      "wrongWords": [
+        {
+          "word": "figure",
+          "rawScore": 63.6,
+          "sylls": [
+            {
+              "text": "g y ax r",
+              "score": 36.8,
+              "err": 1
+            }
+          ],
+          "badPhones": [
+            {
+              "text": "y",
+              "gwpp": -4.23
+            }
+          ]
+        },
+        {
+          "word": "to",
+          "rawScore": 73.8,
+          "sylls": [
+            {
+              "text": "t uw",
+              "score": 66.9,
+              "err": 1
+            }
+          ],
+          "badPhones": [
+            {
+              "text": "t",
+              "gwpp": -4.91
+            }
+          ]
+        },
+        {
+          "word": "the",
+          "rawScore": 70.7,
+          "sylls": [
+            {
+              "text": "dh ax",
+              "score": 36.8,
+              "err": 1
+            }
+          ],
+          "badPhones": []
+        },
+        {
+          "word": "the",
+          "rawScore": 74.6,
+          "sylls": [
+            {
+              "text": "dh ax",
+              "score": 61.7,
+              "err": 1
+            }
+          ],
+          "badPhones": []
+        },
+        {
+          "word": "of",
+          "rawScore": 74.5,
+          "sylls": [
+            {
+              "text": "ax v",
+              "score": 63.8,
+              "err": 1
+            }
+          ],
+          "badPhones": [
+            {
+              "text": "ax",
+              "gwpp": -4.18
+            }
+          ]
+        }
+      ],
+      "omissions": [],
+      "extras": [],
+      "suspects": [],
+      "repaired": [
+        {
+          "word": "out",
+          "rawScore": 0,
+          "startMs": 2260,
+          "endMs": 2260
+        }
+      ],
+      "counts": {
+        "words": 15,
+        "wrong": 5,
+        "omission": 0,
+        "extra": 0,
+        "suspect": 0,
+        "clean": 9,
+        "repaired": 1
+      },
+      "wordStrip": [
+        {
+          "word": "figure",
+          "status": "wrong",
+          "rawScore": 63.6,
+          "effectiveScore": 0,
+          "badPhones": [
+            {
+              "text": "y",
+              "gwpp": -4.23
+            }
+          ]
+        },
+        {
+          "word": "out",
+          "status": "repaired",
+          "rawScore": 0,
+          "effectiveScore": null,
+          "badPhones": []
+        },
+        {
+          "word": "what",
+          "status": "clean",
+          "rawScore": 87.1,
+          "effectiveScore": 87.1,
+          "badPhones": []
+        },
+        {
+          "word": "you",
+          "status": "clean",
+          "rawScore": 100,
+          "effectiveScore": 100,
+          "badPhones": []
+        },
+        {
+          "word": "like",
+          "status": "clean",
+          "rawScore": 86.9,
+          "effectiveScore": 86.9,
+          "badPhones": []
+        },
+        {
+          "word": "try",
+          "status": "clean",
+          "rawScore": 92.9,
+          "effectiveScore": 92.9,
+          "badPhones": []
+        },
+        {
+          "word": "to",
+          "status": "wrong",
+          "rawScore": 73.8,
+          "effectiveScore": 0,
+          "badPhones": [
+            {
+              "text": "t",
+              "gwpp": -4.91
+            }
+          ]
+        },
+        {
+          "word": "become",
+          "status": "clean",
+          "rawScore": 80.1,
+          "effectiveScore": 80.1,
+          "badPhones": []
+        },
+        {
+          "word": "the",
+          "status": "wrong",
+          "rawScore": 70.7,
+          "effectiveScore": 0,
+          "badPhones": []
+        },
+        {
+          "word": "best",
+          "status": "clean",
+          "rawScore": 99.1,
+          "effectiveScore": 99.1,
+          "badPhones": []
+        },
+        {
+          "word": "in",
+          "status": "clean",
+          "rawScore": 91.2,
+          "effectiveScore": 91.2,
+          "badPhones": []
+        },
+        {
+          "word": "the",
+          "status": "wrong",
+          "rawScore": 74.6,
+          "effectiveScore": 0,
+          "badPhones": []
+        },
+        {
+          "word": "world",
+          "status": "clean",
+          "rawScore": 77.9,
+          "effectiveScore": 77.9,
+          "badPhones": []
+        },
+        {
+          "word": "of",
+          "status": "wrong",
+          "rawScore": 74.5,
+          "effectiveScore": 0,
+          "badPhones": [
+            {
+              "text": "ax",
+              "gwpp": -4.18
+            }
+          ]
+        },
+        {
+          "word": "it",
+          "status": "clean",
+          "rawScore": 76.6,
+          "effectiveScore": 76.6,
+          "badPhones": []
+        }
+      ],
+      "longGaps": [],
+      "asr": {
+        "model": "qwen3-asr-flash",
+        "text": "Figure out what you like, try to become the best in the world of it.",
+        "seconds": 0.63,
+        "requestId": "chatcmpl-1eaa9992-37f8-9db8-9f75-204b3dccc683",
+        "language": "en",
+        "sameWords": true,
+        "asrWordCount": 15,
+        "referenceWordCount": 15,
+        "matchedWords": 15
+      },
+      "engineError": null,
+      "newRank": 3
+    },
+    {
+      "oldRank": 2,
+      "nickname": "净净",
+      "pid": "95340264d90210be579c19ad",
+      "sid": "e20b3d7927ff2dc5",
+      "audioFile": "audio/participant-2.mp3",
+      "durationMs": 6804,
+      "devScore": 88.4,
+      "v4Score": 82.57736,
+      "v4BeforeRepair": 82.57736,
+      "newScore": 81.3504117647059,
+      "dims": {
+        "standard": 72.6,
+        "accuracy": 90.9,
+        "fluency": 95.5,
+        "integrity": 100
+      },
+      "integrityRaw": 100,
+      "pitch": 92.1,
+      "pitchDetail": {
+        "score": 92.1,
+        "contour": 84.2,
+        "range": 100,
+        "final": 100
+      },
+      "adjusted": {
+        "standard": 72.442,
+        "accuracy": 85.01764705882354,
+        "fluency": 95.5,
+        "integrity": 100
+      },
+      "baseRaw": 82.9,
+      "accuracyPenalty": 1.4705882352941175,
+      "pitchPenalty": 0.07900000000000006,
+      "completenessPenalty": 0,
+      "errSyllableCount": 1,
+      "totalSyllableCount": 17,
+      "errRate": 0.058823529411764705,
+      "wrongWords": [
+        {
+          "word": "like",
+          "rawScore": 79.0,
+          "sylls": [
+            {
+              "text": "l ay k",
+              "score": 52.1,
+              "err": 1
+            }
+          ],
+          "badPhones": [
+            {
+              "text": "l",
+              "gwpp": -7.59
+            }
+          ]
+        }
+      ],
+      "omissions": [],
+      "extras": [],
+      "suspects": [],
+      "repaired": [],
+      "counts": {
+        "words": 15,
+        "wrong": 1,
+        "omission": 0,
+        "extra": 0,
+        "suspect": 0,
+        "clean": 14,
+        "repaired": 0
+      },
+      "wordStrip": [
+        {
+          "word": "figure",
+          "status": "clean",
+          "rawScore": 99.9,
+          "effectiveScore": 99.9,
+          "badPhones": []
+        },
+        {
+          "word": "out",
+          "status": "clean",
+          "rawScore": 87.4,
+          "effectiveScore": 87.4,
+          "badPhones": []
+        },
+        {
+          "word": "what",
+          "status": "clean",
+          "rawScore": 94.1,
+          "effectiveScore": 94.1,
+          "badPhones": []
+        },
+        {
+          "word": "you",
+          "status": "clean",
+          "rawScore": 99.9,
+          "effectiveScore": 99.9,
+          "badPhones": []
+        },
+        {
+          "word": "like",
+          "status": "wrong",
+          "rawScore": 79.0,
+          "effectiveScore": 0,
+          "badPhones": [
+            {
+              "text": "l",
+              "gwpp": -7.59
+            }
+          ]
+        },
+        {
+          "word": "try",
+          "status": "clean",
+          "rawScore": 98.1,
+          "effectiveScore": 98.1,
+          "badPhones": []
+        },
+        {
+          "word": "to",
+          "status": "clean",
+          "rawScore": 99.9,
+          "effectiveScore": 99.9,
+          "badPhones": []
+        },
+        {
+          "word": "become",
+          "status": "clean",
+          "rawScore": 92.8,
+          "effectiveScore": 92.8,
+          "badPhones": []
+        },
+        {
+          "word": "the",
+          "status": "clean",
+          "rawScore": 100,
+          "effectiveScore": 100,
+          "badPhones": []
+        },
+        {
+          "word": "best",
+          "status": "clean",
+          "rawScore": 100.0,
+          "effectiveScore": 100.0,
+          "badPhones": []
+        },
+        {
+          "word": "in",
+          "status": "clean",
+          "rawScore": 100,
+          "effectiveScore": 100,
+          "badPhones": []
+        },
+        {
+          "word": "the",
+          "status": "clean",
+          "rawScore": 100,
+          "effectiveScore": 100,
+          "badPhones": []
+        },
+        {
+          "word": "world",
+          "status": "clean",
+          "rawScore": 87.5,
+          "effectiveScore": 87.5,
+          "badPhones": []
+        },
+        {
+          "word": "of",
+          "status": "clean",
+          "rawScore": 97.6,
+          "effectiveScore": 97.6,
+          "badPhones": []
+        },
+        {
+          "word": "it",
+          "status": "clean",
+          "rawScore": 80.7,
+          "effectiveScore": 80.7,
+          "badPhones": []
+        }
+      ],
+      "longGaps": [],
+      "asr": {
+        "model": "qwen3-asr-flash",
+        "text": "Figure out what you like. Try to become the best in the world of it.",
+        "seconds": 0.71,
+        "requestId": "chatcmpl-e0f973a7-8b11-91d5-8705-f94f70d0f0c3",
+        "language": "en",
+        "sameWords": true,
+        "asrWordCount": 15,
+        "referenceWordCount": 15,
+        "matchedWords": 15
+      },
+      "engineError": null,
+      "newRank": 1
+    },
+    {
+      "oldRank": 3,
+      "nickname": "张三",
+      "pid": "db3133c8e64db0510a1acce4",
+      "sid": "df890ead950ea760",
+      "audioFile": "audio/participant-3.mp3",
+      "durationMs": 8352,
+      "devScore": 81.5,
+      "v4Score": 74.32192,
+      "v4BeforeRepair": 74.32192,
+      "newScore": 73.24741176470589,
+      "dims": {
+        "standard": 63.3,
+        "accuracy": 86.1,
+        "fluency": 87.3,
+        "integrity": 100
+      },
+      "integrityRaw": 100,
+      "pitch": 71.8,
+      "pitchDetail": {
+        "score": 71.8,
+        "contour": 83.6,
+        "range": 44.7,
+        "final": 70
+      },
+      "adjusted": {
+        "standard": 62.736,
+        "accuracy": 80.21764705882353,
+        "fluency": 87.3,
+        "integrity": 100
+      },
+      "baseRaw": 75.0,
+      "accuracyPenalty": 1.4705882352941175,
+      "pitchPenalty": 0.28200000000000003,
+      "completenessPenalty": 0,
+      "errSyllableCount": 1,
+      "totalSyllableCount": 17,
+      "errRate": 0.058823529411764705,
+      "wrongWords": [
+        {
+          "word": "figure",
+          "rawScore": 76.5,
+          "sylls": [
+            {
+              "text": "g ax",
+              "score": 36.8,
+              "err": 1
+            }
+          ],
+          "badPhones": [
+            {
+              "text": "g",
+              "gwpp": -5.06
+            }
+          ]
+        }
+      ],
+      "omissions": [],
+      "extras": [],
+      "suspects": [
+        {
+          "word": "world",
+          "rawScore": 83.8,
+          "sylls": [
+            {
+              "text": "w er l d",
+              "score": 74.8
+            }
+          ],
+          "badPhones": [
+            {
+              "text": "er",
+              "gwpp": -5.7
+            }
+          ]
+        }
+      ],
+      "repaired": [],
+      "counts": {
+        "words": 15,
+        "wrong": 1,
+        "omission": 0,
+        "extra": 0,
+        "suspect": 1,
+        "clean": 13,
+        "repaired": 0
+      },
+      "wordStrip": [
+        {
+          "word": "figure",
+          "status": "wrong",
+          "rawScore": 76.5,
+          "effectiveScore": 0,
+          "badPhones": [
+            {
+              "text": "g",
+              "gwpp": -5.06
+            }
+          ]
+        },
+        {
+          "word": "out",
+          "status": "clean",
+          "rawScore": 99.2,
+          "effectiveScore": 99.2,
+          "badPhones": []
+        },
+        {
+          "word": "what",
+          "status": "clean",
+          "rawScore": 90.7,
+          "effectiveScore": 90.7,
+          "badPhones": []
+        },
+        {
+          "word": "you",
+          "status": "clean",
+          "rawScore": 100.0,
+          "effectiveScore": 100.0,
+          "badPhones": []
+        },
+        {
+          "word": "like",
+          "status": "clean",
+          "rawScore": 87.2,
+          "effectiveScore": 87.2,
+          "badPhones": []
+        },
+        {
+          "word": "try",
+          "status": "clean",
+          "rawScore": 100.0,
+          "effectiveScore": 100.0,
+          "badPhones": []
+        },
+        {
+          "word": "to",
+          "status": "clean",
+          "rawScore": 99.9,
+          "effectiveScore": 99.9,
+          "badPhones": []
+        },
+        {
+          "word": "become",
+          "status": "clean",
+          "rawScore": 89.1,
+          "effectiveScore": 89.1,
+          "badPhones": []
+        },
+        {
+          "word": "the",
+          "status": "clean",
+          "rawScore": 83.9,
+          "effectiveScore": 83.9,
+          "badPhones": []
+        },
+        {
+          "word": "best",
+          "status": "clean",
+          "rawScore": 82.3,
+          "effectiveScore": 82.3,
+          "badPhones": []
+        },
+        {
+          "word": "in",
+          "status": "clean",
+          "rawScore": 99.9,
+          "effectiveScore": 99.9,
+          "badPhones": []
+        },
+        {
+          "word": "the",
+          "status": "clean",
+          "rawScore": 79.0,
+          "effectiveScore": 79.0,
+          "badPhones": []
+        },
+        {
+          "word": "world",
+          "status": "suspect",
+          "rawScore": 83.8,
+          "effectiveScore": 83.8,
+          "badPhones": [
+            {
+              "text": "er",
+              "gwpp": -5.7
+            }
+          ]
+        },
+        {
+          "word": "of",
+          "status": "clean",
+          "rawScore": 99.9,
+          "effectiveScore": 99.9,
+          "badPhones": []
+        },
+        {
+          "word": "it",
+          "status": "clean",
+          "rawScore": 82.6,
+          "effectiveScore": 82.6,
+          "badPhones": []
+        }
+      ],
+      "longGaps": [],
+      "asr": {
+        "model": "qwen3-asr-flash",
+        "text": "Figure out what you like. Try to become the best in the world of it.",
+        "seconds": 0.65,
+        "requestId": "chatcmpl-94af12ce-c619-9827-aab6-5ec946d3560d",
+        "language": "en",
+        "sameWords": true,
+        "asrWordCount": 15,
+        "referenceWordCount": 15,
+        "matchedWords": 15
+      },
+      "engineError": null,
+      "newRank": 2
+    },
+    {
+      "oldRank": 4,
+      "nickname": "卡米街",
+      "pid": "a13d5c4353d56abc139e09c2",
+      "sid": "6e76fa937f496d47",
+      "audioFile": "audio/participant-4.mp3",
+      "durationMs": 7092,
+      "devScore": 79.9,
+      "v4Score": 73.093,
+      "v4BeforeRepair": 73.093,
+      "newScore": 66.33205882352942,
+      "dims": {
+        "standard": 64.9,
+        "accuracy": 81,
+        "fluency": 85.4,
+        "integrity": 100
+      },
+      "integrityRaw": 100,
+      "pitch": 63.5,
+      "pitchDetail": {
+        "score": 63.5,
+        "contour": 79.1,
+        "range": 100,
+        "final": 13
+      },
+      "adjusted": {
+        "standard": 64.17,
+        "accuracy": 51.588235294117645,
+        "fluency": 85.4,
+        "integrity": 100
+      },
+      "baseRaw": 74.05000000000001,
+      "accuracyPenalty": 7.352941176470589,
+      "pitchPenalty": 0.365,
+      "completenessPenalty": 0,
+      "errSyllableCount": 5,
+      "totalSyllableCount": 17,
+      "errRate": 0.29411764705882354,
+      "wrongWords": [
+        {
+          "word": "figure",
+          "rawScore": 66.6,
+          "sylls": [
+            {
+              "text": "f ih",
+              "score": 39.1,
+              "err": 1
+            },
+            {
+              "text": "g ax",
+              "score": 36.8,
+              "err": 1
+            }
+          ],
+          "badPhones": [
+            {
+              "text": "ih",
+              "gwpp": -6.13
+            },
+            {
+              "text": "g",
+              "gwpp": -4.5
+            }
+          ]
+        },
+        {
+          "word": "like",
+          "rawScore": 70.8,
+          "sylls": [
+            {
+              "text": "l ay k",
+              "score": 39.3,
+              "err": 1
+            }
+          ],
+          "badPhones": [
+            {
+              "text": "l",
+              "gwpp": -5.83
+            }
+          ]
+        },
+        {
+          "word": "become",
+          "rawScore": 79.3,
+          "sylls": [
+            {
+              "text": "k ah m",
+              "score": 57.8,
+              "err": 1
+            }
+          ],
+          "badPhones": [
+            {
+              "text": "ah",
+              "gwpp": -8.07
+            }
+          ]
+        },
+        {
+          "word": "the",
+          "rawScore": 71.1,
+          "sylls": [
+            {
+              "text": "dh ax",
+              "score": 41.8,
+              "err": 1
+            }
+          ],
+          "badPhones": [
+            {
+              "text": "ax",
+              "gwpp": -4.24
+            }
+          ]
+        }
+      ],
+      "omissions": [],
+      "extras": [],
+      "suspects": [],
+      "repaired": [],
+      "counts": {
+        "words": 15,
+        "wrong": 4,
+        "omission": 0,
+        "extra": 0,
+        "suspect": 0,
+        "clean": 11,
+        "repaired": 0
+      },
+      "wordStrip": [
+        {
+          "word": "figure",
+          "status": "wrong",
+          "rawScore": 66.6,
+          "effectiveScore": 0,
+          "badPhones": [
+            {
+              "text": "ih",
+              "gwpp": -6.13
+            },
+            {
+              "text": "g",
+              "gwpp": -4.5
+            }
+          ]
+        },
+        {
+          "word": "out",
+          "status": "clean",
+          "rawScore": 92.8,
+          "effectiveScore": 92.8,
+          "badPhones": []
+        },
+        {
+          "word": "what",
+          "status": "clean",
+          "rawScore": 75.1,
+          "effectiveScore": 75.1,
+          "badPhones": []
+        },
+        {
+          "word": "you",
+          "status": "clean",
+          "rawScore": 77.7,
+          "effectiveScore": 77.7,
+          "badPhones": []
+        },
+        {
+          "word": "like",
+          "status": "wrong",
+          "rawScore": 70.8,
+          "effectiveScore": 0,
+          "badPhones": [
+            {
+              "text": "l",
+              "gwpp": -5.83
+            }
+          ]
+        },
+        {
+          "word": "try",
+          "status": "clean",
+          "rawScore": 99.0,
+          "effectiveScore": 99.0,
+          "badPhones": []
+        },
+        {
+          "word": "to",
+          "status": "clean",
+          "rawScore": 100,
+          "effectiveScore": 100,
+          "badPhones": []
+        },
+        {
+          "word": "become",
+          "status": "wrong",
+          "rawScore": 79.3,
+          "effectiveScore": 0,
+          "badPhones": [
+            {
+              "text": "ah",
+              "gwpp": -8.07
+            }
+          ]
+        },
+        {
+          "word": "the",
+          "status": "clean",
+          "rawScore": 100.0,
+          "effectiveScore": 100.0,
+          "badPhones": []
+        },
+        {
+          "word": "best",
+          "status": "clean",
+          "rawScore": 91.7,
+          "effectiveScore": 91.7,
+          "badPhones": []
+        },
+        {
+          "word": "in",
+          "status": "clean",
+          "rawScore": 100,
+          "effectiveScore": 100,
+          "badPhones": []
+        },
+        {
+          "word": "the",
+          "status": "wrong",
+          "rawScore": 71.1,
+          "effectiveScore": 0,
+          "badPhones": [
+            {
+              "text": "ax",
+              "gwpp": -4.24
+            }
+          ]
+        },
+        {
+          "word": "world",
+          "status": "clean",
+          "rawScore": 77.2,
+          "effectiveScore": 77.2,
+          "badPhones": []
+        },
+        {
+          "word": "of",
+          "status": "clean",
+          "rawScore": 99.1,
+          "effectiveScore": 99.1,
+          "badPhones": []
+        },
+        {
+          "word": "it",
+          "status": "clean",
+          "rawScore": 79.5,
+          "effectiveScore": 79.5,
+          "badPhones": []
+        }
+      ],
+      "longGaps": [
+        {
+          "after": "become",
+          "before": "the",
+          "gapMs": 460
+        }
+      ],
+      "asr": {
+        "model": "qwen3-asr-flash",
+        "text": "Figure out what you like. Try to become the best in the world of it.",
+        "seconds": 0.64,
+        "requestId": "chatcmpl-2accfb50-28f7-988d-8885-d467e37122ac",
+        "language": "en",
+        "sameWords": true,
+        "asrWordCount": 15,
+        "referenceWordCount": 15,
+        "matchedWords": 15
+      },
+      "engineError": null,
+      "newRank": 5
+    },
+    {
+      "oldRank": 5,
+      "nickname": "卡浪",
+      "pid": "737589ad4e366a3b260edd30",
+      "sid": "c03e6cba883002d7",
+      "audioFile": "audio/participant-5.mp3",
+      "durationMs": 6804,
+      "devScore": 78.4,
+      "v4Score": 74.90399,
+      "v4BeforeRepair": 74.90399,
+      "newScore": 69.77864705882354,
+      "dims": {
+        "standard": 71.6,
+        "accuracy": 68.9,
+        "fluency": 91,
+        "integrity": 100
+      },
+      "integrityRaw": 100,
+      "pitch": 88.6,
+      "pitchDetail": {
+        "score": 88.6,
+        "contour": 85.8,
+        "range": 100,
+        "final": 85.6
+      },
+      "adjusted": {
+        "standard": 71.372,
+        "accuracy": 45.37058823529412,
+        "fluency": 91,
+        "integrity": 100
+      },
+      "baseRaw": 75.775,
+      "accuracyPenalty": 5.88235294117647,
+      "pitchPenalty": 0.11400000000000006,
+      "completenessPenalty": 0,
+      "errSyllableCount": 4,
+      "totalSyllableCount": 17,
+      "errRate": 0.23529411764705882,
+      "wrongWords": [
+        {
+          "word": "out",
+          "rawScore": 55.3,
+          "sylls": [
+            {
+              "text": "aw t",
+              "score": 36.8,
+              "err": 1
+            }
+          ],
+          "badPhones": [
+            {
+              "text": "aw",
+              "gwpp": -5.43
+            },
+            {
+              "text": "t",
+              "gwpp": -5.02
+            }
+          ]
+        },
+        {
+          "word": "what",
+          "rawScore": 63.8,
+          "sylls": [
+            {
+              "text": "w aa t",
+              "score": 57.6,
+              "err": 1
+            }
+          ],
+          "badPhones": [
+            {
+              "text": "aa",
+              "gwpp": -4.18
+            },
+            {
+              "text": "t",
+              "gwpp": -5.81
+            }
+          ]
+        },
+        {
+          "word": "become",
+          "rawScore": 79.2,
+          "sylls": [
+            {
+              "text": "k ah m",
+              "score": 56.9,
+              "err": 1
+            }
+          ],
+          "badPhones": [
+            {
+              "text": "ah",
+              "gwpp": -4.4
+            }
+          ]
+        },
+        {
+          "word": "of",
+          "rawScore": 66.5,
+          "sylls": [
+            {
+              "text": "ax v",
+              "score": 68.1,
+              "err": 1
+            }
+          ],
+          "badPhones": [
+            {
+              "text": "ax",
+              "gwpp": -6.84
+            }
+          ]
+        }
+      ],
+      "omissions": [],
+      "extras": [],
+      "suspects": [
+        {
+          "word": "like",
+          "rawScore": 66.2,
+          "sylls": [
+            {
+              "text": "l ay k",
+              "score": 54.4
+            }
+          ],
+          "badPhones": [
+            {
+              "text": "l",
+              "gwpp": -4.16
+            }
+          ]
+        }
+      ],
+      "repaired": [],
+      "counts": {
+        "words": 15,
+        "wrong": 4,
+        "omission": 0,
+        "extra": 0,
+        "suspect": 1,
+        "clean": 10,
+        "repaired": 0
+      },
+      "wordStrip": [
+        {
+          "word": "figure",
+          "status": "clean",
+          "rawScore": 86.6,
+          "effectiveScore": 86.6,
+          "badPhones": []
+        },
+        {
+          "word": "out",
+          "status": "wrong",
+          "rawScore": 55.3,
+          "effectiveScore": 0,
+          "badPhones": [
+            {
+              "text": "aw",
+              "gwpp": -5.43
+            },
+            {
+              "text": "t",
+              "gwpp": -5.02
+            }
+          ]
+        },
+        {
+          "word": "what",
+          "status": "wrong",
+          "rawScore": 63.8,
+          "effectiveScore": 0,
+          "badPhones": [
+            {
+              "text": "aa",
+              "gwpp": -4.18
+            },
+            {
+              "text": "t",
+              "gwpp": -5.81
+            }
+          ]
+        },
+        {
+          "word": "you",
+          "status": "clean",
+          "rawScore": 88.8,
+          "effectiveScore": 88.8,
+          "badPhones": []
+        },
+        {
+          "word": "like",
+          "status": "suspect",
+          "rawScore": 66.2,
+          "effectiveScore": 66.2,
+          "badPhones": [
+            {
+              "text": "l",
+              "gwpp": -4.16
+            }
+          ]
+        },
+        {
+          "word": "try",
+          "status": "clean",
+          "rawScore": 82.0,
+          "effectiveScore": 82.0,
+          "badPhones": []
+        },
+        {
+          "word": "to",
+          "status": "clean",
+          "rawScore": 67.5,
+          "effectiveScore": 67.5,
+          "badPhones": []
+        },
+        {
+          "word": "become",
+          "status": "wrong",
+          "rawScore": 79.2,
+          "effectiveScore": 0,
+          "badPhones": [
+            {
+              "text": "ah",
+              "gwpp": -4.4
+            }
+          ]
+        },
+        {
+          "word": "the",
+          "status": "clean",
+          "rawScore": 72.9,
+          "effectiveScore": 72.9,
+          "badPhones": []
+        },
+        {
+          "word": "best",
+          "status": "clean",
+          "rawScore": 88.4,
+          "effectiveScore": 88.4,
+          "badPhones": []
+        },
+        {
+          "word": "in",
+          "status": "clean",
+          "rawScore": 99.9,
+          "effectiveScore": 99.9,
+          "badPhones": []
+        },
+        {
+          "word": "the",
+          "status": "clean",
+          "rawScore": 99.7,
+          "effectiveScore": 99.7,
+          "badPhones": []
+        },
+        {
+          "word": "world",
+          "status": "clean",
+          "rawScore": 67.6,
+          "effectiveScore": 67.6,
+          "badPhones": []
+        },
+        {
+          "word": "of",
+          "status": "wrong",
+          "rawScore": 66.5,
+          "effectiveScore": 0,
+          "badPhones": [
+            {
+              "text": "ax",
+              "gwpp": -6.84
+            }
+          ]
+        },
+        {
+          "word": "it",
+          "status": "clean",
+          "rawScore": 81.1,
+          "effectiveScore": 81.1,
+          "badPhones": []
+        }
+      ],
+      "longGaps": [],
+      "asr": {
+        "model": "qwen3-asr-flash",
+        "text": "Figure out what you like, try to become the best in the world of it.",
+        "seconds": 0.57,
+        "requestId": "chatcmpl-ae9ecfea-f44d-94c4-b673-8777ec59d0df",
+        "language": "en",
+        "sameWords": true,
+        "asrWordCount": 15,
+        "referenceWordCount": 15,
+        "matchedWords": 15
+      },
+      "engineError": null,
+      "newRank": 4
+    }
+  ],
+  "byNew": [
+    {
+      "oldRank": 2,
+      "nickname": "净净",
+      "pid": "95340264d90210be579c19ad",
+      "sid": "e20b3d7927ff2dc5",
+      "audioFile": "audio/participant-2.mp3",
+      "durationMs": 6804,
+      "devScore": 88.4,
+      "v4Score": 82.57736,
+      "v4BeforeRepair": 82.57736,
+      "newScore": 81.3504117647059,
+      "dims": {
+        "standard": 72.6,
+        "accuracy": 90.9,
+        "fluency": 95.5,
+        "integrity": 100
+      },
+      "integrityRaw": 100,
+      "pitch": 92.1,
+      "pitchDetail": {
+        "score": 92.1,
+        "contour": 84.2,
+        "range": 100,
+        "final": 100
+      },
+      "adjusted": {
+        "standard": 72.442,
+        "accuracy": 85.01764705882354,
+        "fluency": 95.5,
+        "integrity": 100
+      },
+      "baseRaw": 82.9,
+      "accuracyPenalty": 1.4705882352941175,
+      "pitchPenalty": 0.07900000000000006,
+      "completenessPenalty": 0,
+      "errSyllableCount": 1,
+      "totalSyllableCount": 17,
+      "errRate": 0.058823529411764705,
+      "wrongWords": [
+        {
+          "word": "like",
+          "rawScore": 79.0,
+          "sylls": [
+            {
+              "text": "l ay k",
+              "score": 52.1,
+              "err": 1
+            }
+          ],
+          "badPhones": [
+            {
+              "text": "l",
+              "gwpp": -7.59
+            }
+          ]
+        }
+      ],
+      "omissions": [],
+      "extras": [],
+      "suspects": [],
+      "repaired": [],
+      "counts": {
+        "words": 15,
+        "wrong": 1,
+        "omission": 0,
+        "extra": 0,
+        "suspect": 0,
+        "clean": 14,
+        "repaired": 0
+      },
+      "wordStrip": [
+        {
+          "word": "figure",
+          "status": "clean",
+          "rawScore": 99.9,
+          "effectiveScore": 99.9,
+          "badPhones": []
+        },
+        {
+          "word": "out",
+          "status": "clean",
+          "rawScore": 87.4,
+          "effectiveScore": 87.4,
+          "badPhones": []
+        },
+        {
+          "word": "what",
+          "status": "clean",
+          "rawScore": 94.1,
+          "effectiveScore": 94.1,
+          "badPhones": []
+        },
+        {
+          "word": "you",
+          "status": "clean",
+          "rawScore": 99.9,
+          "effectiveScore": 99.9,
+          "badPhones": []
+        },
+        {
+          "word": "like",
+          "status": "wrong",
+          "rawScore": 79.0,
+          "effectiveScore": 0,
+          "badPhones": [
+            {
+              "text": "l",
+              "gwpp": -7.59
+            }
+          ]
+        },
+        {
+          "word": "try",
+          "status": "clean",
+          "rawScore": 98.1,
+          "effectiveScore": 98.1,
+          "badPhones": []
+        },
+        {
+          "word": "to",
+          "status": "clean",
+          "rawScore": 99.9,
+          "effectiveScore": 99.9,
+          "badPhones": []
+        },
+        {
+          "word": "become",
+          "status": "clean",
+          "rawScore": 92.8,
+          "effectiveScore": 92.8,
+          "badPhones": []
+        },
+        {
+          "word": "the",
+          "status": "clean",
+          "rawScore": 100,
+          "effectiveScore": 100,
+          "badPhones": []
+        },
+        {
+          "word": "best",
+          "status": "clean",
+          "rawScore": 100.0,
+          "effectiveScore": 100.0,
+          "badPhones": []
+        },
+        {
+          "word": "in",
+          "status": "clean",
+          "rawScore": 100,
+          "effectiveScore": 100,
+          "badPhones": []
+        },
+        {
+          "word": "the",
+          "status": "clean",
+          "rawScore": 100,
+          "effectiveScore": 100,
+          "badPhones": []
+        },
+        {
+          "word": "world",
+          "status": "clean",
+          "rawScore": 87.5,
+          "effectiveScore": 87.5,
+          "badPhones": []
+        },
+        {
+          "word": "of",
+          "status": "clean",
+          "rawScore": 97.6,
+          "effectiveScore": 97.6,
+          "badPhones": []
+        },
+        {
+          "word": "it",
+          "status": "clean",
+          "rawScore": 80.7,
+          "effectiveScore": 80.7,
+          "badPhones": []
+        }
+      ],
+      "longGaps": [],
+      "asr": {
+        "model": "qwen3-asr-flash",
+        "text": "Figure out what you like. Try to become the best in the world of it.",
+        "seconds": 0.71,
+        "requestId": "chatcmpl-e0f973a7-8b11-91d5-8705-f94f70d0f0c3",
+        "language": "en",
+        "sameWords": true,
+        "asrWordCount": 15,
+        "referenceWordCount": 15,
+        "matchedWords": 15
+      },
+      "engineError": null,
+      "newRank": 1
+    },
+    {
+      "oldRank": 3,
+      "nickname": "张三",
+      "pid": "db3133c8e64db0510a1acce4",
+      "sid": "df890ead950ea760",
+      "audioFile": "audio/participant-3.mp3",
+      "durationMs": 8352,
+      "devScore": 81.5,
+      "v4Score": 74.32192,
+      "v4BeforeRepair": 74.32192,
+      "newScore": 73.24741176470589,
+      "dims": {
+        "standard": 63.3,
+        "accuracy": 86.1,
+        "fluency": 87.3,
+        "integrity": 100
+      },
+      "integrityRaw": 100,
+      "pitch": 71.8,
+      "pitchDetail": {
+        "score": 71.8,
+        "contour": 83.6,
+        "range": 44.7,
+        "final": 70
+      },
+      "adjusted": {
+        "standard": 62.736,
+        "accuracy": 80.21764705882353,
+        "fluency": 87.3,
+        "integrity": 100
+      },
+      "baseRaw": 75.0,
+      "accuracyPenalty": 1.4705882352941175,
+      "pitchPenalty": 0.28200000000000003,
+      "completenessPenalty": 0,
+      "errSyllableCount": 1,
+      "totalSyllableCount": 17,
+      "errRate": 0.058823529411764705,
+      "wrongWords": [
+        {
+          "word": "figure",
+          "rawScore": 76.5,
+          "sylls": [
+            {
+              "text": "g ax",
+              "score": 36.8,
+              "err": 1
+            }
+          ],
+          "badPhones": [
+            {
+              "text": "g",
+              "gwpp": -5.06
+            }
+          ]
+        }
+      ],
+      "omissions": [],
+      "extras": [],
+      "suspects": [
+        {
+          "word": "world",
+          "rawScore": 83.8,
+          "sylls": [
+            {
+              "text": "w er l d",
+              "score": 74.8
+            }
+          ],
+          "badPhones": [
+            {
+              "text": "er",
+              "gwpp": -5.7
+            }
+          ]
+        }
+      ],
+      "repaired": [],
+      "counts": {
+        "words": 15,
+        "wrong": 1,
+        "omission": 0,
+        "extra": 0,
+        "suspect": 1,
+        "clean": 13,
+        "repaired": 0
+      },
+      "wordStrip": [
+        {
+          "word": "figure",
+          "status": "wrong",
+          "rawScore": 76.5,
+          "effectiveScore": 0,
+          "badPhones": [
+            {
+              "text": "g",
+              "gwpp": -5.06
+            }
+          ]
+        },
+        {
+          "word": "out",
+          "status": "clean",
+          "rawScore": 99.2,
+          "effectiveScore": 99.2,
+          "badPhones": []
+        },
+        {
+          "word": "what",
+          "status": "clean",
+          "rawScore": 90.7,
+          "effectiveScore": 90.7,
+          "badPhones": []
+        },
+        {
+          "word": "you",
+          "status": "clean",
+          "rawScore": 100.0,
+          "effectiveScore": 100.0,
+          "badPhones": []
+        },
+        {
+          "word": "like",
+          "status": "clean",
+          "rawScore": 87.2,
+          "effectiveScore": 87.2,
+          "badPhones": []
+        },
+        {
+          "word": "try",
+          "status": "clean",
+          "rawScore": 100.0,
+          "effectiveScore": 100.0,
+          "badPhones": []
+        },
+        {
+          "word": "to",
+          "status": "clean",
+          "rawScore": 99.9,
+          "effectiveScore": 99.9,
+          "badPhones": []
+        },
+        {
+          "word": "become",
+          "status": "clean",
+          "rawScore": 89.1,
+          "effectiveScore": 89.1,
+          "badPhones": []
+        },
+        {
+          "word": "the",
+          "status": "clean",
+          "rawScore": 83.9,
+          "effectiveScore": 83.9,
+          "badPhones": []
+        },
+        {
+          "word": "best",
+          "status": "clean",
+          "rawScore": 82.3,
+          "effectiveScore": 82.3,
+          "badPhones": []
+        },
+        {
+          "word": "in",
+          "status": "clean",
+          "rawScore": 99.9,
+          "effectiveScore": 99.9,
+          "badPhones": []
+        },
+        {
+          "word": "the",
+          "status": "clean",
+          "rawScore": 79.0,
+          "effectiveScore": 79.0,
+          "badPhones": []
+        },
+        {
+          "word": "world",
+          "status": "suspect",
+          "rawScore": 83.8,
+          "effectiveScore": 83.8,
+          "badPhones": [
+            {
+              "text": "er",
+              "gwpp": -5.7
+            }
+          ]
+        },
+        {
+          "word": "of",
+          "status": "clean",
+          "rawScore": 99.9,
+          "effectiveScore": 99.9,
+          "badPhones": []
+        },
+        {
+          "word": "it",
+          "status": "clean",
+          "rawScore": 82.6,
+          "effectiveScore": 82.6,
+          "badPhones": []
+        }
+      ],
+      "longGaps": [],
+      "asr": {
+        "model": "qwen3-asr-flash",
+        "text": "Figure out what you like. Try to become the best in the world of it.",
+        "seconds": 0.65,
+        "requestId": "chatcmpl-94af12ce-c619-9827-aab6-5ec946d3560d",
+        "language": "en",
+        "sameWords": true,
+        "asrWordCount": 15,
+        "referenceWordCount": 15,
+        "matchedWords": 15
+      },
+      "engineError": null,
+      "newRank": 2
+    },
+    {
+      "oldRank": 1,
+      "nickname": "fei",
+      "pid": "0bcf84590f1b67a6285039c3",
+      "sid": "f2ef0599d31872a4",
+      "audioFile": "audio/participant-1.mp3",
+      "durationMs": 8532,
+      "devScore": 93.19441,
+      "v4Score": 77.20050874821429,
+      "v4BeforeRepair": 70.35066,
+      "newScore": 70.0595,
+      "dims": {
+        "standard": 72.6,
+        "accuracy": 81.1,
+        "fluency": 85.9,
+        "integrity": 93.3
+      },
+      "integrityRaw": 93.3,
+      "pitch": 82.2,
+      "pitchDetail": {
+        "score": 82.2,
+        "contour": 68.5,
+        "range": 100,
+        "final": 93.2
+      },
+      "adjusted": {
+        "standard": 72.244,
+        "accuracy": 49.849999999999994,
+        "fluency": 85.9,
+        "integrity": 100
+      },
+      "baseRaw": 78.05,
+      "accuracyPenalty": 7.8125,
+      "pitchPenalty": 0.17799999999999996,
+      "completenessPenalty": 0,
+      "errSyllableCount": 5,
+      "totalSyllableCount": 16,
+      "errRate": 0.3125,
+      "wrongWords": [
+        {
+          "word": "figure",
+          "rawScore": 63.6,
+          "sylls": [
+            {
+              "text": "g y ax r",
+              "score": 36.8,
+              "err": 1
+            }
+          ],
+          "badPhones": [
+            {
+              "text": "y",
+              "gwpp": -4.23
+            }
+          ]
+        },
+        {
+          "word": "to",
+          "rawScore": 73.8,
+          "sylls": [
+            {
+              "text": "t uw",
+              "score": 66.9,
+              "err": 1
+            }
+          ],
+          "badPhones": [
+            {
+              "text": "t",
+              "gwpp": -4.91
+            }
+          ]
+        },
+        {
+          "word": "the",
+          "rawScore": 70.7,
+          "sylls": [
+            {
+              "text": "dh ax",
+              "score": 36.8,
+              "err": 1
+            }
+          ],
+          "badPhones": []
+        },
+        {
+          "word": "the",
+          "rawScore": 74.6,
+          "sylls": [
+            {
+              "text": "dh ax",
+              "score": 61.7,
+              "err": 1
+            }
+          ],
+          "badPhones": []
+        },
+        {
+          "word": "of",
+          "rawScore": 74.5,
+          "sylls": [
+            {
+              "text": "ax v",
+              "score": 63.8,
+              "err": 1
+            }
+          ],
+          "badPhones": [
+            {
+              "text": "ax",
+              "gwpp": -4.18
+            }
+          ]
+        }
+      ],
+      "omissions": [],
+      "extras": [],
+      "suspects": [],
+      "repaired": [
+        {
+          "word": "out",
+          "rawScore": 0,
+          "startMs": 2260,
+          "endMs": 2260
+        }
+      ],
+      "counts": {
+        "words": 15,
+        "wrong": 5,
+        "omission": 0,
+        "extra": 0,
+        "suspect": 0,
+        "clean": 9,
+        "repaired": 1
+      },
+      "wordStrip": [
+        {
+          "word": "figure",
+          "status": "wrong",
+          "rawScore": 63.6,
+          "effectiveScore": 0,
+          "badPhones": [
+            {
+              "text": "y",
+              "gwpp": -4.23
+            }
+          ]
+        },
+        {
+          "word": "out",
+          "status": "repaired",
+          "rawScore": 0,
+          "effectiveScore": null,
+          "badPhones": []
+        },
+        {
+          "word": "what",
+          "status": "clean",
+          "rawScore": 87.1,
+          "effectiveScore": 87.1,
+          "badPhones": []
+        },
+        {
+          "word": "you",
+          "status": "clean",
+          "rawScore": 100,
+          "effectiveScore": 100,
+          "badPhones": []
+        },
+        {
+          "word": "like",
+          "status": "clean",
+          "rawScore": 86.9,
+          "effectiveScore": 86.9,
+          "badPhones": []
+        },
+        {
+          "word": "try",
+          "status": "clean",
+          "rawScore": 92.9,
+          "effectiveScore": 92.9,
+          "badPhones": []
+        },
+        {
+          "word": "to",
+          "status": "wrong",
+          "rawScore": 73.8,
+          "effectiveScore": 0,
+          "badPhones": [
+            {
+              "text": "t",
+              "gwpp": -4.91
+            }
+          ]
+        },
+        {
+          "word": "become",
+          "status": "clean",
+          "rawScore": 80.1,
+          "effectiveScore": 80.1,
+          "badPhones": []
+        },
+        {
+          "word": "the",
+          "status": "wrong",
+          "rawScore": 70.7,
+          "effectiveScore": 0,
+          "badPhones": []
+        },
+        {
+          "word": "best",
+          "status": "clean",
+          "rawScore": 99.1,
+          "effectiveScore": 99.1,
+          "badPhones": []
+        },
+        {
+          "word": "in",
+          "status": "clean",
+          "rawScore": 91.2,
+          "effectiveScore": 91.2,
+          "badPhones": []
+        },
+        {
+          "word": "the",
+          "status": "wrong",
+          "rawScore": 74.6,
+          "effectiveScore": 0,
+          "badPhones": []
+        },
+        {
+          "word": "world",
+          "status": "clean",
+          "rawScore": 77.9,
+          "effectiveScore": 77.9,
+          "badPhones": []
+        },
+        {
+          "word": "of",
+          "status": "wrong",
+          "rawScore": 74.5,
+          "effectiveScore": 0,
+          "badPhones": [
+            {
+              "text": "ax",
+              "gwpp": -4.18
+            }
+          ]
+        },
+        {
+          "word": "it",
+          "status": "clean",
+          "rawScore": 76.6,
+          "effectiveScore": 76.6,
+          "badPhones": []
+        }
+      ],
+      "longGaps": [],
+      "asr": {
+        "model": "qwen3-asr-flash",
+        "text": "Figure out what you like, try to become the best in the world of it.",
+        "seconds": 0.63,
+        "requestId": "chatcmpl-1eaa9992-37f8-9db8-9f75-204b3dccc683",
+        "language": "en",
+        "sameWords": true,
+        "asrWordCount": 15,
+        "referenceWordCount": 15,
+        "matchedWords": 15
+      },
+      "engineError": null,
+      "newRank": 3
+    },
+    {
+      "oldRank": 5,
+      "nickname": "卡浪",
+      "pid": "737589ad4e366a3b260edd30",
+      "sid": "c03e6cba883002d7",
+      "audioFile": "audio/participant-5.mp3",
+      "durationMs": 6804,
+      "devScore": 78.4,
+      "v4Score": 74.90399,
+      "v4BeforeRepair": 74.90399,
+      "newScore": 69.77864705882354,
+      "dims": {
+        "standard": 71.6,
+        "accuracy": 68.9,
+        "fluency": 91,
+        "integrity": 100
+      },
+      "integrityRaw": 100,
+      "pitch": 88.6,
+      "pitchDetail": {
+        "score": 88.6,
+        "contour": 85.8,
+        "range": 100,
+        "final": 85.6
+      },
+      "adjusted": {
+        "standard": 71.372,
+        "accuracy": 45.37058823529412,
+        "fluency": 91,
+        "integrity": 100
+      },
+      "baseRaw": 75.775,
+      "accuracyPenalty": 5.88235294117647,
+      "pitchPenalty": 0.11400000000000006,
+      "completenessPenalty": 0,
+      "errSyllableCount": 4,
+      "totalSyllableCount": 17,
+      "errRate": 0.23529411764705882,
+      "wrongWords": [
+        {
+          "word": "out",
+          "rawScore": 55.3,
+          "sylls": [
+            {
+              "text": "aw t",
+              "score": 36.8,
+              "err": 1
+            }
+          ],
+          "badPhones": [
+            {
+              "text": "aw",
+              "gwpp": -5.43
+            },
+            {
+              "text": "t",
+              "gwpp": -5.02
+            }
+          ]
+        },
+        {
+          "word": "what",
+          "rawScore": 63.8,
+          "sylls": [
+            {
+              "text": "w aa t",
+              "score": 57.6,
+              "err": 1
+            }
+          ],
+          "badPhones": [
+            {
+              "text": "aa",
+              "gwpp": -4.18
+            },
+            {
+              "text": "t",
+              "gwpp": -5.81
+            }
+          ]
+        },
+        {
+          "word": "become",
+          "rawScore": 79.2,
+          "sylls": [
+            {
+              "text": "k ah m",
+              "score": 56.9,
+              "err": 1
+            }
+          ],
+          "badPhones": [
+            {
+              "text": "ah",
+              "gwpp": -4.4
+            }
+          ]
+        },
+        {
+          "word": "of",
+          "rawScore": 66.5,
+          "sylls": [
+            {
+              "text": "ax v",
+              "score": 68.1,
+              "err": 1
+            }
+          ],
+          "badPhones": [
+            {
+              "text": "ax",
+              "gwpp": -6.84
+            }
+          ]
+        }
+      ],
+      "omissions": [],
+      "extras": [],
+      "suspects": [
+        {
+          "word": "like",
+          "rawScore": 66.2,
+          "sylls": [
+            {
+              "text": "l ay k",
+              "score": 54.4
+            }
+          ],
+          "badPhones": [
+            {
+              "text": "l",
+              "gwpp": -4.16
+            }
+          ]
+        }
+      ],
+      "repaired": [],
+      "counts": {
+        "words": 15,
+        "wrong": 4,
+        "omission": 0,
+        "extra": 0,
+        "suspect": 1,
+        "clean": 10,
+        "repaired": 0
+      },
+      "wordStrip": [
+        {
+          "word": "figure",
+          "status": "clean",
+          "rawScore": 86.6,
+          "effectiveScore": 86.6,
+          "badPhones": []
+        },
+        {
+          "word": "out",
+          "status": "wrong",
+          "rawScore": 55.3,
+          "effectiveScore": 0,
+          "badPhones": [
+            {
+              "text": "aw",
+              "gwpp": -5.43
+            },
+            {
+              "text": "t",
+              "gwpp": -5.02
+            }
+          ]
+        },
+        {
+          "word": "what",
+          "status": "wrong",
+          "rawScore": 63.8,
+          "effectiveScore": 0,
+          "badPhones": [
+            {
+              "text": "aa",
+              "gwpp": -4.18
+            },
+            {
+              "text": "t",
+              "gwpp": -5.81
+            }
+          ]
+        },
+        {
+          "word": "you",
+          "status": "clean",
+          "rawScore": 88.8,
+          "effectiveScore": 88.8,
+          "badPhones": []
+        },
+        {
+          "word": "like",
+          "status": "suspect",
+          "rawScore": 66.2,
+          "effectiveScore": 66.2,
+          "badPhones": [
+            {
+              "text": "l",
+              "gwpp": -4.16
+            }
+          ]
+        },
+        {
+          "word": "try",
+          "status": "clean",
+          "rawScore": 82.0,
+          "effectiveScore": 82.0,
+          "badPhones": []
+        },
+        {
+          "word": "to",
+          "status": "clean",
+          "rawScore": 67.5,
+          "effectiveScore": 67.5,
+          "badPhones": []
+        },
+        {
+          "word": "become",
+          "status": "wrong",
+          "rawScore": 79.2,
+          "effectiveScore": 0,
+          "badPhones": [
+            {
+              "text": "ah",
+              "gwpp": -4.4
+            }
+          ]
+        },
+        {
+          "word": "the",
+          "status": "clean",
+          "rawScore": 72.9,
+          "effectiveScore": 72.9,
+          "badPhones": []
+        },
+        {
+          "word": "best",
+          "status": "clean",
+          "rawScore": 88.4,
+          "effectiveScore": 88.4,
+          "badPhones": []
+        },
+        {
+          "word": "in",
+          "status": "clean",
+          "rawScore": 99.9,
+          "effectiveScore": 99.9,
+          "badPhones": []
+        },
+        {
+          "word": "the",
+          "status": "clean",
+          "rawScore": 99.7,
+          "effectiveScore": 99.7,
+          "badPhones": []
+        },
+        {
+          "word": "world",
+          "status": "clean",
+          "rawScore": 67.6,
+          "effectiveScore": 67.6,
+          "badPhones": []
+        },
+        {
+          "word": "of",
+          "status": "wrong",
+          "rawScore": 66.5,
+          "effectiveScore": 0,
+          "badPhones": [
+            {
+              "text": "ax",
+              "gwpp": -6.84
+            }
+          ]
+        },
+        {
+          "word": "it",
+          "status": "clean",
+          "rawScore": 81.1,
+          "effectiveScore": 81.1,
+          "badPhones": []
+        }
+      ],
+      "longGaps": [],
+      "asr": {
+        "model": "qwen3-asr-flash",
+        "text": "Figure out what you like, try to become the best in the world of it.",
+        "seconds": 0.57,
+        "requestId": "chatcmpl-ae9ecfea-f44d-94c4-b673-8777ec59d0df",
+        "language": "en",
+        "sameWords": true,
+        "asrWordCount": 15,
+        "referenceWordCount": 15,
+        "matchedWords": 15
+      },
+      "engineError": null,
+      "newRank": 4
+    },
+    {
+      "oldRank": 4,
+      "nickname": "卡米街",
+      "pid": "a13d5c4353d56abc139e09c2",
+      "sid": "6e76fa937f496d47",
+      "audioFile": "audio/participant-4.mp3",
+      "durationMs": 7092,
+      "devScore": 79.9,
+      "v4Score": 73.093,
+      "v4BeforeRepair": 73.093,
+      "newScore": 66.33205882352942,
+      "dims": {
+        "standard": 64.9,
+        "accuracy": 81,
+        "fluency": 85.4,
+        "integrity": 100
+      },
+      "integrityRaw": 100,
+      "pitch": 63.5,
+      "pitchDetail": {
+        "score": 63.5,
+        "contour": 79.1,
+        "range": 100,
+        "final": 13
+      },
+      "adjusted": {
+        "standard": 64.17,
+        "accuracy": 51.588235294117645,
+        "fluency": 85.4,
+        "integrity": 100
+      },
+      "baseRaw": 74.05000000000001,
+      "accuracyPenalty": 7.352941176470589,
+      "pitchPenalty": 0.365,
+      "completenessPenalty": 0,
+      "errSyllableCount": 5,
+      "totalSyllableCount": 17,
+      "errRate": 0.29411764705882354,
+      "wrongWords": [
+        {
+          "word": "figure",
+          "rawScore": 66.6,
+          "sylls": [
+            {
+              "text": "f ih",
+              "score": 39.1,
+              "err": 1
+            },
+            {
+              "text": "g ax",
+              "score": 36.8,
+              "err": 1
+            }
+          ],
+          "badPhones": [
+            {
+              "text": "ih",
+              "gwpp": -6.13
+            },
+            {
+              "text": "g",
+              "gwpp": -4.5
+            }
+          ]
+        },
+        {
+          "word": "like",
+          "rawScore": 70.8,
+          "sylls": [
+            {
+              "text": "l ay k",
+              "score": 39.3,
+              "err": 1
+            }
+          ],
+          "badPhones": [
+            {
+              "text": "l",
+              "gwpp": -5.83
+            }
+          ]
+        },
+        {
+          "word": "become",
+          "rawScore": 79.3,
+          "sylls": [
+            {
+              "text": "k ah m",
+              "score": 57.8,
+              "err": 1
+            }
+          ],
+          "badPhones": [
+            {
+              "text": "ah",
+              "gwpp": -8.07
+            }
+          ]
+        },
+        {
+          "word": "the",
+          "rawScore": 71.1,
+          "sylls": [
+            {
+              "text": "dh ax",
+              "score": 41.8,
+              "err": 1
+            }
+          ],
+          "badPhones": [
+            {
+              "text": "ax",
+              "gwpp": -4.24
+            }
+          ]
+        }
+      ],
+      "omissions": [],
+      "extras": [],
+      "suspects": [],
+      "repaired": [],
+      "counts": {
+        "words": 15,
+        "wrong": 4,
+        "omission": 0,
+        "extra": 0,
+        "suspect": 0,
+        "clean": 11,
+        "repaired": 0
+      },
+      "wordStrip": [
+        {
+          "word": "figure",
+          "status": "wrong",
+          "rawScore": 66.6,
+          "effectiveScore": 0,
+          "badPhones": [
+            {
+              "text": "ih",
+              "gwpp": -6.13
+            },
+            {
+              "text": "g",
+              "gwpp": -4.5
+            }
+          ]
+        },
+        {
+          "word": "out",
+          "status": "clean",
+          "rawScore": 92.8,
+          "effectiveScore": 92.8,
+          "badPhones": []
+        },
+        {
+          "word": "what",
+          "status": "clean",
+          "rawScore": 75.1,
+          "effectiveScore": 75.1,
+          "badPhones": []
+        },
+        {
+          "word": "you",
+          "status": "clean",
+          "rawScore": 77.7,
+          "effectiveScore": 77.7,
+          "badPhones": []
+        },
+        {
+          "word": "like",
+          "status": "wrong",
+          "rawScore": 70.8,
+          "effectiveScore": 0,
+          "badPhones": [
+            {
+              "text": "l",
+              "gwpp": -5.83
+            }
+          ]
+        },
+        {
+          "word": "try",
+          "status": "clean",
+          "rawScore": 99.0,
+          "effectiveScore": 99.0,
+          "badPhones": []
+        },
+        {
+          "word": "to",
+          "status": "clean",
+          "rawScore": 100,
+          "effectiveScore": 100,
+          "badPhones": []
+        },
+        {
+          "word": "become",
+          "status": "wrong",
+          "rawScore": 79.3,
+          "effectiveScore": 0,
+          "badPhones": [
+            {
+              "text": "ah",
+              "gwpp": -8.07
+            }
+          ]
+        },
+        {
+          "word": "the",
+          "status": "clean",
+          "rawScore": 100.0,
+          "effectiveScore": 100.0,
+          "badPhones": []
+        },
+        {
+          "word": "best",
+          "status": "clean",
+          "rawScore": 91.7,
+          "effectiveScore": 91.7,
+          "badPhones": []
+        },
+        {
+          "word": "in",
+          "status": "clean",
+          "rawScore": 100,
+          "effectiveScore": 100,
+          "badPhones": []
+        },
+        {
+          "word": "the",
+          "status": "wrong",
+          "rawScore": 71.1,
+          "effectiveScore": 0,
+          "badPhones": [
+            {
+              "text": "ax",
+              "gwpp": -4.24
+            }
+          ]
+        },
+        {
+          "word": "world",
+          "status": "clean",
+          "rawScore": 77.2,
+          "effectiveScore": 77.2,
+          "badPhones": []
+        },
+        {
+          "word": "of",
+          "status": "clean",
+          "rawScore": 99.1,
+          "effectiveScore": 99.1,
+          "badPhones": []
+        },
+        {
+          "word": "it",
+          "status": "clean",
+          "rawScore": 79.5,
+          "effectiveScore": 79.5,
+          "badPhones": []
+        }
+      ],
+      "longGaps": [
+        {
+          "after": "become",
+          "before": "the",
+          "gapMs": 460
+        }
+      ],
+      "asr": {
+        "model": "qwen3-asr-flash",
+        "text": "Figure out what you like. Try to become the best in the world of it.",
+        "seconds": 0.64,
+        "requestId": "chatcmpl-2accfb50-28f7-988d-8885-d467e37122ac",
+        "language": "en",
+        "sameWords": true,
+        "asrWordCount": 15,
+        "referenceWordCount": 15,
+        "matchedWords": 15
+      },
+      "engineError": null,
+      "newRank": 5
+    }
+  ]
+}

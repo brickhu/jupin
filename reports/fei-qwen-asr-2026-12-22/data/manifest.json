@@ -1,0 +1,1113 @@
+{
+  "selectedBy": "fei (dev userId=1) /api/user/participations sorted by lastAt desc, first 10 distinct articles; audio = current bestSubmission best audio",
+  "generatedAt": "2026-12-22",
+  "items": [
+    {
+      "index": 1,
+      "articleId": "c75b0ec128f47cc1",
+      "text": "Don't photoshop yourself again and again. We know you look ugly in reality.",
+      "translation": "别一遍遍给自己 P 图了。现实里你长什么样，我们都知道。",
+      "difficulty": "B1",
+      "tags": [
+        "扎心"
+      ],
+      "bestScore": 70.89509,
+      "attempts": 3,
+      "lastAt": "2026-12-22T08:49:23.246Z",
+      "bestSubmissionId": "c4679cef9f28d428",
+      "bestDurationMs": 10260,
+      "audioFile": "audio/01.mp3",
+      "audioUrl": "https://6465-dev-d9gwooc6u41c18bd0-1258596499.tcb.qcloud.la/audio/c75b0ec128f47cc1/1/444112095d99cd73d2281da1ff26006b.mp3",
+      "audioFileBytes": 61365,
+      "scoreParts": {
+        "score": 70.89509,
+        "standard": 66.2,
+        "accuracy": 69.7,
+        "fluency": 85.4,
+        "wordMean": 72.11571,
+        "syllableMean": 72.7,
+        "pitch": 85.1,
+        "vocabulary": 72.11571,
+        "completeness": 100,
+        "version": "v4",
+        "weakness": 0,
+        "wordCorrect": 23.1,
+        "gates": []
+      },
+      "dimensions": {
+        "accuracy": 69.7,
+        "fluency": 85.4,
+        "standard": 66.2,
+        "integrity": 100
+      },
+      "wordScores": [
+        {
+          "word": "don't",
+          "score": 69.7,
+          "dp": "normal"
+        },
+        {
+          "word": "fil",
+          "score": 0,
+          "dp": "normal"
+        },
+        {
+          "word": "photoshop",
+          "score": 64.6,
+          "dp": "normal"
+        },
+        {
+          "word": "yourself",
+          "score": 63.7,
+          "dp": "normal"
+        },
+        {
+          "word": "again",
+          "score": 80.2,
+          "dp": "normal"
+        },
+        {
+          "word": "and",
+          "score": 75.3,
+          "dp": "normal"
+        },
+        {
+          "word": "again",
+          "score": 82.8,
+          "dp": "normal"
+        },
+        {
+          "word": "we",
+          "score": 71.1,
+          "dp": "normal"
+        },
+        {
+          "word": "know",
+          "score": 99.2,
+          "dp": "normal"
+        },
+        {
+          "word": "you",
+          "score": 99.5,
+          "dp": "normal"
+        },
+        {
+          "word": "look",
+          "score": 68.3,
+          "dp": "normal"
+        },
+        {
+          "word": "ugly",
+          "score": 76.1,
+          "dp": "normal"
+        },
+        {
+          "word": "in",
+          "score": 100,
+          "dp": "normal"
+        },
+        {
+          "word": "reality",
+          "score": 59.0,
+          "dp": "normal"
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "articleId": "37932fc9eddccc87",
+      "text": "If you do not learn to think when you are young, you may never learn.",
+      "translation": "年轻的时候要是没学会思考，这辈子可能就再也学不会了。",
+      "difficulty": "B1",
+      "tags": [
+        "哲理",
+        "成长",
+        "时间"
+      ],
+      "bestScore": 84.3,
+      "attempts": 5,
+      "lastAt": "2026-12-22T07:46:12.743Z",
+      "bestSubmissionId": "44f786e457fa3f32",
+      "bestDurationMs": 7380,
+      "audioFile": "audio/02.mp3",
+      "audioUrl": "https://6465-dev-d9gwooc6u41c18bd0-1258596499.tcb.qcloud.la/audio/37932fc9eddccc87/1/8ce061241fd060429216e9151ba54c94.mp3",
+      "audioFileBytes": 44228,
+      "scoreParts": {
+        "score": 84.3,
+        "prosody": 77.9,
+        "weakness": 71.9,
+        "accuracy": 91.2,
+        "fluency": 89.5,
+        "completeness": 100,
+        "wordCorrect": 66.7,
+        "gates": []
+      },
+      "dimensions": {
+        "accuracy": 89.7,
+        "fluency": 89.5,
+        "standard": 77.9,
+        "integrity": 100
+      },
+      "wordScores": [
+        {
+          "word": "if",
+          "score": 100,
+          "dp": "normal"
+        },
+        {
+          "word": "you",
+          "score": 100,
+          "dp": "normal"
+        },
+        {
+          "word": "do",
+          "score": 100.0,
+          "dp": "normal"
+        },
+        {
+          "word": "not",
+          "score": 81.3,
+          "dp": "normal"
+        },
+        {
+          "word": "learn",
+          "score": 79.1,
+          "dp": "normal"
+        },
+        {
+          "word": "to",
+          "score": 100,
+          "dp": "normal"
+        },
+        {
+          "word": "think",
+          "score": 100.0,
+          "dp": "normal"
+        },
+        {
+          "word": "when",
+          "score": 99.7,
+          "dp": "normal"
+        },
+        {
+          "word": "you",
+          "score": 98.5,
+          "dp": "normal"
+        },
+        {
+          "word": "are",
+          "score": 100,
+          "dp": "normal"
+        },
+        {
+          "word": "young",
+          "score": 80.6,
+          "dp": "normal"
+        },
+        {
+          "word": "you",
+          "score": 100,
+          "dp": "normal"
+        },
+        {
+          "word": "may",
+          "score": 83.9,
+          "dp": "normal"
+        },
+        {
+          "word": "never",
+          "score": 99.3,
+          "dp": "normal"
+        },
+        {
+          "word": "learn",
+          "score": 77.2,
+          "dp": "normal"
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "articleId": "5f379a3137112a37",
+      "text": "Don't be discouraged. Life is full of ups and downs, and all the downs after those downs.",
+      "translation": "别灰心。人生本来就有起有落，还有落完再落的那几段。",
+      "difficulty": "B1",
+      "tags": [
+        "幽默"
+      ],
+      "bestScore": 81.66358,
+      "attempts": 3,
+      "lastAt": "2026-12-22T07:45:16.554Z",
+      "bestSubmissionId": "1916ef322c56f990",
+      "bestDurationMs": 11412,
+      "audioFile": "audio/03.mp3",
+      "audioUrl": "https://6465-dev-d9gwooc6u41c18bd0-1258596499.tcb.qcloud.la/audio/5f379a3137112a37/1/3e14bf8610c11c26611f39c99f4a9f91.mp3",
+      "audioFileBytes": 68427,
+      "scoreParts": {
+        "score": 81.66358,
+        "standard": 77.6,
+        "accuracy": 87.6,
+        "fluency": 86.4,
+        "wordMean": 84.57002,
+        "syllableMean": 78,
+        "pitch": 89.2,
+        "vocabulary": 84.57002,
+        "completeness": 100,
+        "version": "v4",
+        "weakness": 0,
+        "wordCorrect": 70.6,
+        "gates": []
+      },
+      "dimensions": {
+        "accuracy": 87.6,
+        "fluency": 86.4,
+        "standard": 77.6,
+        "integrity": 100
+      },
+      "wordScores": [
+        {
+          "word": "don't",
+          "score": 100,
+          "dp": "normal"
+        },
+        {
+          "word": "be",
+          "score": 100,
+          "dp": "normal"
+        },
+        {
+          "word": "fil",
+          "score": 0,
+          "dp": "normal"
+        },
+        {
+          "word": "discouraged",
+          "score": 98.8,
+          "dp": "normal"
+        },
+        {
+          "word": "life",
+          "score": 72.5,
+          "dp": "normal"
+        },
+        {
+          "word": "is",
+          "score": 73.9,
+          "dp": "normal"
+        },
+        {
+          "word": "full",
+          "score": 77.2,
+          "dp": "normal"
+        },
+        {
+          "word": "of",
+          "score": 80.5,
+          "dp": "normal"
+        },
+        {
+          "word": "ups",
+          "score": 91.5,
+          "dp": "normal"
+        },
+        {
+          "word": "and",
+          "score": 91.5,
+          "dp": "normal"
+        },
+        {
+          "word": "downs",
+          "score": 89.4,
+          "dp": "normal"
+        },
+        {
+          "word": "and",
+          "score": 99.3,
+          "dp": "normal"
+        },
+        {
+          "word": "all",
+          "score": 93.8,
+          "dp": "normal"
+        },
+        {
+          "word": "the",
+          "score": 80.9,
+          "dp": "normal"
+        },
+        {
+          "word": "downs",
+          "score": 92.3,
+          "dp": "normal"
+        },
+        {
+          "word": "after",
+          "score": 96.7,
+          "dp": "normal"
+        },
+        {
+          "word": "those",
+          "score": 97.0,
+          "dp": "normal"
+        },
+        {
+          "word": "downs",
+          "score": 87.0,
+          "dp": "normal"
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "articleId": "5c2605a7c56ff37d",
+      "text": "All roads lead to Rome. Yet, some people have been living there ever since they were born.",
+      "translation": "条条大路通罗马。可有些人打出生起就住在罗马了。",
+      "difficulty": "B1",
+      "tags": [
+        "幽默"
+      ],
+      "bestScore": 88.45988,
+      "attempts": 2,
+      "lastAt": "2026-12-22T07:43:28.246Z",
+      "bestSubmissionId": "1e32865cd4048c53",
+      "bestDurationMs": 8964,
+      "audioFile": "audio/04.mp3",
+      "audioUrl": "https://6465-dev-d9gwooc6u41c18bd0-1258596499.tcb.qcloud.la/audio/5c2605a7c56ff37d/1/d867695fb6ffc85745a207b918dce067.mp3",
+      "audioFileBytes": 53732,
+      "scoreParts": {
+        "score": 88.45988,
+        "standard": 86.7,
+        "accuracy": 88.3,
+        "fluency": 94.3,
+        "wordMean": 90.13802,
+        "syllableMean": 78.4,
+        "pitch": 87.3,
+        "vocabulary": 90.13802,
+        "completeness": 100,
+        "version": "v4",
+        "weakness": 78.4,
+        "wordCorrect": 70.6,
+        "gates": []
+      },
+      "dimensions": {
+        "accuracy": 88.3,
+        "fluency": 94.3,
+        "standard": 86.7,
+        "integrity": 100
+      },
+      "wordScores": [
+        {
+          "word": "all",
+          "score": 96.6,
+          "dp": "normal"
+        },
+        {
+          "word": "roads",
+          "score": 96.8,
+          "dp": "normal"
+        },
+        {
+          "word": "lead",
+          "score": 78.4,
+          "dp": "normal"
+        },
+        {
+          "word": "to",
+          "score": 99.9,
+          "dp": "normal"
+        },
+        {
+          "word": "rome",
+          "score": 86.0,
+          "dp": "normal"
+        },
+        {
+          "word": "yet",
+          "score": 88.2,
+          "dp": "normal"
+        },
+        {
+          "word": "some",
+          "score": 100.0,
+          "dp": "normal"
+        },
+        {
+          "word": "people",
+          "score": 91.5,
+          "dp": "normal"
+        },
+        {
+          "word": "have",
+          "score": 91.2,
+          "dp": "normal"
+        },
+        {
+          "word": "been",
+          "score": 79.0,
+          "dp": "normal"
+        },
+        {
+          "word": "living",
+          "score": 94.5,
+          "dp": "normal"
+        },
+        {
+          "word": "there",
+          "score": 99.9,
+          "dp": "normal"
+        },
+        {
+          "word": "ever",
+          "score": 87.5,
+          "dp": "normal"
+        },
+        {
+          "word": "since",
+          "score": 80.5,
+          "dp": "normal"
+        },
+        {
+          "word": "they",
+          "score": 84.5,
+          "dp": "normal"
+        },
+        {
+          "word": "were",
+          "score": 80.8,
+          "dp": "normal"
+        },
+        {
+          "word": "born",
+          "score": 97.1,
+          "dp": "normal"
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "articleId": "20fcf5f6c6c8f71f",
+      "text": "You have chicken soup for the soul. Because someone else already ate the chicken.",
+      "translation": "你们之所以喝到鸡汤，是因为鸡头被别人吃了！",
+      "difficulty": "B1",
+      "tags": [
+        "幽默"
+      ],
+      "bestScore": 86.50817,
+      "attempts": 3,
+      "lastAt": "2026-12-22T07:37:41.257Z",
+      "bestSubmissionId": "dfc086ca9a16c3b2",
+      "bestDurationMs": 7920,
+      "audioFile": "audio/05.mp3",
+      "audioUrl": "https://6465-dev-d9gwooc6u41c18bd0-1258596499.tcb.qcloud.la/audio/20fcf5f6c6c8f71f/1/059b64b05327f4744a014864073c1a04.mp3",
+      "audioFileBytes": 47475,
+      "scoreParts": {
+        "score": 86.50817,
+        "standard": 87.3,
+        "accuracy": 81.3,
+        "fluency": 92.8,
+        "wordMean": 85.69488,
+        "syllableMean": 78.5,
+        "pitch": 83.4,
+        "vocabulary": 85.69488,
+        "completeness": 100,
+        "version": "v4",
+        "weakness": 69.3,
+        "wordCorrect": 57.1,
+        "gates": []
+      },
+      "dimensions": {
+        "accuracy": 81.3,
+        "fluency": 92.8,
+        "standard": 87.3,
+        "integrity": 100
+      },
+      "wordScores": [
+        {
+          "word": "you",
+          "score": 99.9,
+          "dp": "normal"
+        },
+        {
+          "word": "have",
+          "score": 76.7,
+          "dp": "normal"
+        },
+        {
+          "word": "chicken",
+          "score": 85.7,
+          "dp": "normal"
+        },
+        {
+          "word": "soup",
+          "score": 71.4,
+          "dp": "normal"
+        },
+        {
+          "word": "for",
+          "score": 100.0,
+          "dp": "normal"
+        },
+        {
+          "word": "the",
+          "score": 94.2,
+          "dp": "normal"
+        },
+        {
+          "word": "soul",
+          "score": 97.8,
+          "dp": "normal"
+        },
+        {
+          "word": "because",
+          "score": 86.0,
+          "dp": "normal"
+        },
+        {
+          "word": "someone",
+          "score": 70.3,
+          "dp": "normal"
+        },
+        {
+          "word": "else",
+          "score": 81.1,
+          "dp": "normal"
+        },
+        {
+          "word": "already",
+          "score": 90.4,
+          "dp": "normal"
+        },
+        {
+          "word": "ate",
+          "score": 77.0,
+          "dp": "normal"
+        },
+        {
+          "word": "the",
+          "score": 99.9,
+          "dp": "normal"
+        },
+        {
+          "word": "chicken",
+          "score": 69.3,
+          "dp": "normal"
+        }
+      ]
+    },
+    {
+      "index": 6,
+      "articleId": "2caeb1a97e089b71",
+      "text": "Usually it is things that change people, yet people cannot change things.",
+      "translation": "往往都是事情改变人，人却改变不了事情。",
+      "difficulty": "B1",
+      "tags": [
+        "通透"
+      ],
+      "bestScore": 76.96363,
+      "attempts": 3,
+      "lastAt": "2026-12-22T07:31:59.350Z",
+      "bestSubmissionId": "b900e4cc886a74cd",
+      "bestDurationMs": 8712,
+      "audioFile": "audio/06.mp3",
+      "audioUrl": "https://6465-dev-d9gwooc6u41c18bd0-1258596499.tcb.qcloud.la/audio/2caeb1a97e089b71/1/b1df239a6a979b09ca57b38fed85d24c.mp3",
+      "audioFileBytes": 52225,
+      "scoreParts": {
+        "score": 76.96363,
+        "standard": 74.3,
+        "accuracy": 74.7,
+        "fluency": 88.1,
+        "wordMean": 83.55492,
+        "syllableMean": 77.4,
+        "pitch": 66.9,
+        "vocabulary": 83.55492,
+        "completeness": 100,
+        "version": "v4",
+        "weakness": 65.3,
+        "wordCorrect": 50,
+        "gates": []
+      },
+      "dimensions": {
+        "accuracy": 74.7,
+        "fluency": 88.1,
+        "standard": 74.3,
+        "integrity": 100
+      },
+      "wordScores": [
+        {
+          "word": "usually",
+          "score": 65.3,
+          "dp": "normal"
+        },
+        {
+          "word": "it",
+          "score": 99.9,
+          "dp": "normal"
+        },
+        {
+          "word": "is",
+          "score": 72.5,
+          "dp": "normal"
+        },
+        {
+          "word": "things",
+          "score": 69.4,
+          "dp": "normal"
+        },
+        {
+          "word": "that",
+          "score": 70.8,
+          "dp": "normal"
+        },
+        {
+          "word": "change",
+          "score": 72.3,
+          "dp": "normal"
+        },
+        {
+          "word": "people",
+          "score": 99.8,
+          "dp": "normal"
+        },
+        {
+          "word": "yet",
+          "score": 100.0,
+          "dp": "normal"
+        },
+        {
+          "word": "people",
+          "score": 98.4,
+          "dp": "normal"
+        },
+        {
+          "word": "cannot",
+          "score": 85.9,
+          "dp": "normal"
+        },
+        {
+          "word": "change",
+          "score": 99.3,
+          "dp": "normal"
+        },
+        {
+          "word": "things",
+          "score": 69.0,
+          "dp": "normal"
+        }
+      ]
+    },
+    {
+      "index": 7,
+      "articleId": "f4f3aa4a07ce8216",
+      "text": "If you never believe in yourself, you'll never let yourself down!",
+      "translation": "如果你从不相信自己，那你永远不会让自己失望！",
+      "difficulty": "B1",
+      "tags": [
+        "幽默"
+      ],
+      "bestScore": 78.51595,
+      "attempts": 1,
+      "lastAt": "2026-12-22T05:36:03.243Z",
+      "bestSubmissionId": "d3a8073d2525c516",
+      "bestDurationMs": 6192,
+      "audioFile": "audio/07.mp3",
+      "audioUrl": "https://6465-dev-d9gwooc6u41c18bd0-1258596499.tcb.qcloud.la/audio/f4f3aa4a07ce8216/1/5924940576f6affccd83e40bfac9c291.mp3",
+      "audioFileBytes": 37135,
+      "scoreParts": {
+        "score": 78.51595,
+        "standard": 77.4,
+        "accuracy": 69.8,
+        "fluency": 92,
+        "wordMean": 84.7338,
+        "syllableMean": 81.2,
+        "pitch": 85.9,
+        "vocabulary": 84.7338,
+        "completeness": 100,
+        "version": "v4",
+        "weakness": 55.8,
+        "wordCorrect": 54.5,
+        "gates": []
+      },
+      "dimensions": {
+        "accuracy": 69.8,
+        "fluency": 92,
+        "standard": 77.4,
+        "integrity": 100
+      },
+      "wordScores": [
+        {
+          "word": "if",
+          "score": 100,
+          "dp": "normal"
+        },
+        {
+          "word": "you",
+          "score": 99.9,
+          "dp": "normal"
+        },
+        {
+          "word": "never",
+          "score": 98.4,
+          "dp": "normal"
+        },
+        {
+          "word": "believe",
+          "score": 64.3,
+          "dp": "normal"
+        },
+        {
+          "word": "in",
+          "score": 78.4,
+          "dp": "normal"
+        },
+        {
+          "word": "yourself",
+          "score": 99.9,
+          "dp": "normal"
+        },
+        {
+          "word": "you'll",
+          "score": 67.2,
+          "dp": "normal"
+        },
+        {
+          "word": "never",
+          "score": 84.3,
+          "dp": "normal"
+        },
+        {
+          "word": "let",
+          "score": 55.8,
+          "dp": "normal"
+        },
+        {
+          "word": "yourself",
+          "score": 95.1,
+          "dp": "normal"
+        },
+        {
+          "word": "down",
+          "score": 88.8,
+          "dp": "normal"
+        }
+      ]
+    },
+    {
+      "index": 8,
+      "articleId": "00203b9e87711aad",
+      "text": "Selfies are a lot sadder when you think of them as Alone-ies.",
+      "translation": "自拍其实凄凉得多——只要你把它想成「孤独拍」。",
+      "difficulty": "B1",
+      "tags": [
+        "孤独"
+      ],
+      "bestScore": 55.38377,
+      "attempts": 1,
+      "lastAt": "2026-12-21T18:21:13.609Z",
+      "bestSubmissionId": "5c4d3b0acd443d82",
+      "bestDurationMs": 9900,
+      "audioFile": "audio/08.mp3",
+      "audioUrl": "https://6465-dev-d9gwooc6u41c18bd0-1258596499.tcb.qcloud.la/audio/00203b9e87711aad/1/7d4b814f2ffce08e4e54b65d7342f2f4.mp3",
+      "audioFileBytes": 59348,
+      "scoreParts": {
+        "score": 55.38377,
+        "standard": 47.9,
+        "accuracy": 58.9,
+        "fluency": 70.8,
+        "wordMean": 73.44119,
+        "syllableMean": 70.6,
+        "pitch": 83.4,
+        "vocabulary": 73.44119,
+        "completeness": 100,
+        "version": "v4",
+        "weakness": 0,
+        "wordCorrect": 50,
+        "gates": []
+      },
+      "dimensions": {
+        "accuracy": 58.9,
+        "fluency": 70.8,
+        "standard": 47.9,
+        "integrity": 100
+      },
+      "wordScores": [
+        {
+          "word": "selfies",
+          "score": 50.1,
+          "dp": "normal"
+        },
+        {
+          "word": "are",
+          "score": 99.9,
+          "dp": "normal"
+        },
+        {
+          "word": "a",
+          "score": 59.2,
+          "dp": "normal"
+        },
+        {
+          "word": "fil",
+          "score": 0,
+          "dp": "normal"
+        },
+        {
+          "word": "lot",
+          "score": 66.0,
+          "dp": "normal"
+        },
+        {
+          "word": "sadder",
+          "score": 83.9,
+          "dp": "normal"
+        },
+        {
+          "word": "when",
+          "score": 88.2,
+          "dp": "normal"
+        },
+        {
+          "word": "you",
+          "score": 96.9,
+          "dp": "normal"
+        },
+        {
+          "word": "think",
+          "score": 98.2,
+          "dp": "normal"
+        },
+        {
+          "word": "of",
+          "score": 98.6,
+          "dp": "normal"
+        },
+        {
+          "word": "them",
+          "score": 63.5,
+          "dp": "normal"
+        },
+        {
+          "word": "as",
+          "score": 95.2,
+          "dp": "normal"
+        },
+        {
+          "word": "alone-ies",
+          "score": 55.1,
+          "dp": "normal"
+        }
+      ]
+    },
+    {
+      "index": 9,
+      "articleId": "428079363df495fc",
+      "text": "People who say they'll give one hundred ten percent don't understand how percentages work.",
+      "translation": "说要付出110%的人，其实没搞懂百分比怎么算。",
+      "difficulty": "B1",
+      "tags": [
+        "幽默"
+      ],
+      "bestScore": 83.11253,
+      "attempts": 2,
+      "lastAt": "2026-12-21T16:31:11.421Z",
+      "bestSubmissionId": "ea10b6377ad182a6",
+      "bestDurationMs": 8784,
+      "audioFile": "audio/09.mp3",
+      "audioUrl": "https://6465-dev-d9gwooc6u41c18bd0-1258596499.tcb.qcloud.la/audio/428079363df495fc/1/add37586cb8adbfc7beaf5b09320ae0b.mp3",
+      "audioFileBytes": 52518,
+      "scoreParts": {
+        "score": 83.11253,
+        "standard": 85.7,
+        "accuracy": 71.5,
+        "fluency": 93.1,
+        "wordMean": 78.16728,
+        "syllableMean": 75.5,
+        "pitch": 79.4,
+        "vocabulary": 78.16728,
+        "completeness": 100,
+        "version": "v4",
+        "weakness": 62.7,
+        "wordCorrect": 35.7,
+        "gates": []
+      },
+      "dimensions": {
+        "accuracy": 71.5,
+        "fluency": 93.1,
+        "standard": 85.7,
+        "integrity": 100
+      },
+      "wordScores": [
+        {
+          "word": "people",
+          "score": 92.7,
+          "dp": "normal"
+        },
+        {
+          "word": "who",
+          "score": 69.5,
+          "dp": "normal"
+        },
+        {
+          "word": "say",
+          "score": 78.9,
+          "dp": "normal"
+        },
+        {
+          "word": "they'll",
+          "score": 65.3,
+          "dp": "normal"
+        },
+        {
+          "word": "give",
+          "score": 70.7,
+          "dp": "normal"
+        },
+        {
+          "word": "one",
+          "score": 93.6,
+          "dp": "normal"
+        },
+        {
+          "word": "hundred",
+          "score": 96.4,
+          "dp": "normal"
+        },
+        {
+          "word": "ten",
+          "score": 87.7,
+          "dp": "normal"
+        },
+        {
+          "word": "percent",
+          "score": 64.1,
+          "dp": "normal"
+        },
+        {
+          "word": "don't",
+          "score": 69.7,
+          "dp": "normal"
+        },
+        {
+          "word": "understand",
+          "score": 62.7,
+          "dp": "normal"
+        },
+        {
+          "word": "how",
+          "score": 100.0,
+          "dp": "normal"
+        },
+        {
+          "word": "percentages",
+          "score": 64.1,
+          "dp": "normal"
+        },
+        {
+          "word": "work",
+          "score": 78.9,
+          "dp": "normal"
+        }
+      ]
+    },
+    {
+      "index": 10,
+      "articleId": "3a44eb0a2988867c",
+      "text": "Enjoy the good times because something terrible is probably about to happen.",
+      "translation": "好好享受眼前的时光吧，因为糟糕的事多半就要来了。",
+      "difficulty": "B1",
+      "tags": [
+        "幽默"
+      ],
+      "bestScore": 88.2886,
+      "attempts": 1,
+      "lastAt": "2026-12-21T15:22:59.213Z",
+      "bestSubmissionId": "da12414e98bdd61a",
+      "bestDurationMs": 9108,
+      "audioFile": "audio/10.mp3",
+      "audioUrl": "https://6465-dev-d9gwooc6u41c18bd0-1258596499.tcb.qcloud.la/audio/3a44eb0a2988867c/1/9eabef685f667bec089b71aa6ccbe121.mp3",
+      "audioFileBytes": 54596,
+      "scoreParts": {
+        "score": 88.2886,
+        "standard": 87.3,
+        "accuracy": 86.6,
+        "fluency": 94.6,
+        "wordMean": 90.61218,
+        "syllableMean": 81,
+        "pitch": 71.6,
+        "vocabulary": 90.61218,
+        "completeness": 100,
+        "version": "v4",
+        "weakness": 66.3,
+        "wordCorrect": 75,
+        "gates": []
+      },
+      "dimensions": {
+        "accuracy": 86.6,
+        "fluency": 94.6,
+        "standard": 87.3,
+        "integrity": 100
+      },
+      "wordScores": [
+        {
+          "word": "enjoy",
+          "score": 88.7,
+          "dp": "normal"
+        },
+        {
+          "word": "the",
+          "score": 99.9,
+          "dp": "normal"
+        },
+        {
+          "word": "good",
+          "score": 99.9,
+          "dp": "normal"
+        },
+        {
+          "word": "times",
+          "score": 98.1,
+          "dp": "normal"
+        },
+        {
+          "word": "because",
+          "score": 93.0,
+          "dp": "normal"
+        },
+        {
+          "word": "something",
+          "score": 66.3,
+          "dp": "normal"
+        },
+        {
+          "word": "terrible",
+          "score": 97.0,
+          "dp": "normal"
+        },
+        {
+          "word": "is",
+          "score": 100,
+          "dp": "normal"
+        },
+        {
+          "word": "probably",
+          "score": 73.0,
+          "dp": "normal"
+        },
+        {
+          "word": "about",
+          "score": 95.0,
+          "dp": "normal"
+        },
+        {
+          "word": "to",
+          "score": 78.3,
+          "dp": "normal"
+        },
+        {
+          "word": "happen",
+          "score": 98.4,
+          "dp": "normal"
+        }
+      ]
+    }
+  ]
+}

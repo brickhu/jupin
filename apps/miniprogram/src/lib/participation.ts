@@ -22,8 +22,8 @@ import * as me from './store'
  * ⚠️ 两条去重：**已拉过的不再问**（`participationOf().loaded`）、
  *    **正在拉的同句调用共享同一个 Promise 并等它完成**（`inflight`）。
  *    ⚠️ 后者不能"看见 in-flight 就直接 return"：首页预取和真正滑到这一屏的
- *       loadPlayItemInfo 会同时问，直接 return 会让后者把"还不知道"当成
- *       participationReady=false，底部永久显示「朗读金句，评测上榜」。
+  *       loadPlayItemInfo 会同时问，直接 return 会让后者把"还不知道"当成
+  *       participationReady=false，底部永久显示「说出你的腔调」。
  * ⚠️ 一屏最多同时打 `CONCURRENCY` 个：首页一次要问七八句，不设上限就是一次并发风暴。
  */
 

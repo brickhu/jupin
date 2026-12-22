@@ -1,0 +1,4016 @@
+{
+  "articleId": "fdfbd7a8925d6bc2",
+  "participants": [
+    {
+      "rank": 1,
+      "nickname": "fei",
+      "pid": "0bcf84590f1b67a6285039c3",
+      "sid": "f2ef0599d31872a4",
+      "devScore": 93.19441,
+      "devWordScores": [
+        [
+          "Figure",
+          80.6
+        ],
+        [
+          "out",
+          77.2
+        ],
+        [
+          "what",
+          64.6
+        ],
+        [
+          "you",
+          75.2
+        ],
+        [
+          "like",
+          80.8
+        ],
+        [
+          "Try",
+          96.4
+        ],
+        [
+          "to",
+          100
+        ],
+        [
+          "become",
+          94.4
+        ],
+        [
+          "the",
+          94.0
+        ],
+        [
+          "best",
+          100
+        ],
+        [
+          "in",
+          100
+        ],
+        [
+          "the",
+          86.3
+        ],
+        [
+          "world",
+          100
+        ],
+        [
+          "of",
+          95.5
+        ],
+        [
+          "it",
+          100
+        ]
+      ],
+      "devParts": {
+        "score": 93.19441,
+        "accuracy": 93.2,
+        "fluency": 96.6,
+        "vocabulary": 89.6631,
+        "completeness": 100,
+        "weakness": 64.6,
+        "wordCorrect": 66.7,
+        "gates": []
+      },
+      "detail": {
+        "id": "0bcf84590f1b67a6285039c3",
+        "userId": 1,
+        "articleId": "fdfbd7a8925d6bc2",
+        "cookies": 0,
+        "words": [
+          {
+            "ipa": "/ˈfɪɡjɚ/",
+            "tip": "主重音在第 1 拍",
+            "text": "Figure",
+            "stress": 0,
+            "meaning": "弄明白、想清楚（figure out）",
+            "syllables": [
+              "Fig",
+              "ure"
+            ]
+          },
+          {
+            "ipa": "/aʊt/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "out",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "out"
+            ]
+          },
+          {
+            "ipa": "/wʌt/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "what",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "what"
+            ]
+          },
+          {
+            "ipa": "/jə/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "you",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "you"
+            ]
+          },
+          {
+            "ipa": "/ˈlaɪk/",
+            "tip": "",
+            "text": "like.",
+            "stress": 0,
+            "meaning": "喜欢、中意",
+            "syllables": [
+              "like."
+            ]
+          },
+          {
+            "ipa": "/ˈtɹaɪ/",
+            "tip": "",
+            "text": "Try",
+            "stress": 0,
+            "meaning": "试着、努力去",
+            "syllables": [
+              "Try"
+            ]
+          },
+          {
+            "ipa": "/tə/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "to",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "to"
+            ]
+          },
+          {
+            "ipa": "/bɪˈkʌm/",
+            "tip": "主重音在第 2 拍",
+            "text": "become",
+            "stress": 0,
+            "meaning": "成为、变成",
+            "syllables": [
+              "be",
+              "come"
+            ]
+          },
+          {
+            "ipa": "/ðə/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "the",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "the"
+            ]
+          },
+          {
+            "ipa": "/ˈbɛst/",
+            "tip": "词尾辅音连着收，别加元音",
+            "text": "best",
+            "stress": 0,
+            "meaning": "最好的（那个人）",
+            "syllables": [
+              "best"
+            ]
+          },
+          {
+            "ipa": "/ɪn/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "in",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "in"
+            ]
+          },
+          {
+            "ipa": "/ðə/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "the",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "the"
+            ]
+          },
+          {
+            "ipa": "/ˈwɝld/",
+            "tip": "词尾辅音连着收，别加元音",
+            "text": "world",
+            "stress": 1,
+            "meaning": "世界、全世界",
+            "syllables": [
+              "world"
+            ]
+          },
+          {
+            "ipa": "/əv/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "of",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "of"
+            ]
+          },
+          {
+            "ipa": "/ɪt/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "it.",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "it."
+            ]
+          }
+        ],
+        "links": [
+          "两个元音相接，中间自然带一个很轻的滑音",
+          "",
+          "t / d 遇上 you 合成一个音；you 弱读成 /jə/",
+          "",
+          "词尾爆破音只做口型不出声，停住再念下一个词",
+          "",
+          "",
+          "",
+          "",
+          "美音里这里的 t 变成很轻的 /ɾ/（像汉语的 d）；in 弱读成 /ɪn/",
+          "",
+          "",
+          "",
+          ""
+        ],
+        "attempts": 17,
+        "bestScore": 93.19441,
+        "worstScore": 57.2,
+        "rank": 1,
+        "participantCount": 5,
+        "lastAt": "2026-12-15T15:38:48.093Z",
+        "reachedAt": "2026-12-15T15:38:48.093Z",
+        "likeCount": 0,
+        "theme": null,
+        "scoreParts": {
+          "score": 93.19441,
+          "accuracy": 93.2,
+          "fluency": 96.6,
+          "vocabulary": 89.6631,
+          "completeness": 100,
+          "weakness": 64.6,
+          "wordCorrect": 66.7,
+          "gates": []
+        },
+        "audio": null,
+        "weakPoints": [],
+        "pendingSubmissionId": null,
+        "pendingScore": null,
+        "dimensions": {
+          "accuracy": 93.231133,
+          "fluency": 96.61557,
+          "standard": 0,
+          "integrity": 100
+        },
+        "bestSubmissionId": "f2ef0599d31872a4",
+        "wordScores": [
+          {
+            "word": "Figure",
+            "score": 80.553314,
+            "ipa": "ˈfɪɡjər",
+            "dp": "normal",
+            "startMs": 1680,
+            "endMs": 2100,
+            "phones": [
+              {
+                "text": "f",
+                "dp": 0,
+                "score": 71.402237,
+                "judge": true,
+                "calibration": "f",
+                "prominence": 0.858223,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 1680,
+                "endMs": 1860
+              },
+              {
+                "text": "ɪ",
+                "dp": 0,
+                "score": 99.186012,
+                "judge": true,
+                "calibration": "ɪ",
+                "prominence": 0.846051,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 1860,
+                "endMs": 1950
+              },
+              {
+                "text": "ɡ",
+                "dp": 0,
+                "score": 100,
+                "judge": true,
+                "calibration": "ɡ",
+                "prominence": 0.931782,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 1950,
+                "endMs": 2010
+              },
+              {
+                "text": "j",
+                "dp": 0,
+                "score": 100,
+                "judge": true,
+                "calibration": "j",
+                "prominence": 1,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 2010,
+                "endMs": 2040
+              },
+              {
+                "text": "ər",
+                "dp": 0,
+                "score": 80.713463,
+                "judge": true,
+                "calibration": "ər",
+                "prominence": 0,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 2040,
+                "endMs": 2100
+              }
+            ]
+          },
+          {
+            "word": "out",
+            "score": 77.22905,
+            "ipa": "aʊt",
+            "dp": "normal",
+            "startMs": 2100,
+            "endMs": 2430,
+            "phones": [
+              {
+                "text": "aʊ",
+                "dp": 0,
+                "score": 94.860779,
+                "judge": true,
+                "calibration": "aʊ",
+                "prominence": 0.982485,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 2100,
+                "endMs": 2310
+              },
+              {
+                "text": "t",
+                "dp": 0,
+                "score": 59.597321,
+                "judge": true,
+                "calibration": "t",
+                "prominence": 1,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 2310,
+                "endMs": 2430
+              }
+            ]
+          },
+          {
+            "word": "what",
+            "score": 64.624802,
+            "ipa": "wʌt",
+            "dp": "normal",
+            "startMs": 2430,
+            "endMs": 2910,
+            "phones": [
+              {
+                "text": "w",
+                "dp": 0,
+                "score": 24.453655,
+                "judge": true,
+                "calibration": "w",
+                "prominence": 0.870112,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 2430,
+                "endMs": 2580
+              },
+              {
+                "text": "ʌ",
+                "dp": 0,
+                "score": 63.391052,
+                "judge": true,
+                "calibration": "ʌ",
+                "prominence": 1,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 2580,
+                "endMs": 2730
+              },
+              {
+                "text": "t",
+                "dp": 0,
+                "score": 100,
+                "judge": true,
+                "calibration": "t",
+                "prominence": 0.875115,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 2730,
+                "endMs": 2910
+              }
+            ]
+          },
+          {
+            "word": "you",
+            "score": 75.162476,
+            "ipa": "juː",
+            "dp": "normal",
+            "startMs": 2940,
+            "endMs": 3180,
+            "phones": [
+              {
+                "text": "juː",
+                "dp": 0,
+                "score": 70.354004,
+                "judge": true,
+                "calibration": "juː",
+                "prominence": 0,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 2940,
+                "endMs": 3180
+              }
+            ]
+          },
+          {
+            "word": "like",
+            "score": 80.843369,
+            "ipa": "laɪk",
+            "dp": "normal",
+            "startMs": 3180,
+            "endMs": 3660,
+            "phones": [
+              {
+                "text": "l",
+                "dp": 0,
+                "score": 83.701828,
+                "judge": true,
+                "calibration": "l",
+                "prominence": 1,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 3180,
+                "endMs": 3270
+              },
+              {
+                "text": "aɪ",
+                "dp": 0,
+                "score": 69.439484,
+                "judge": true,
+                "calibration": "aɪ",
+                "prominence": 0.93795,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 3270,
+                "endMs": 3420
+              },
+              {
+                "text": "k",
+                "dp": 0,
+                "score": 89.388809,
+                "judge": true,
+                "calibration": "k",
+                "prominence": 0.909049,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 3420,
+                "endMs": 3660
+              }
+            ]
+          },
+          {
+            "word": "Try",
+            "score": 96.420219,
+            "ipa": "traɪ",
+            "dp": "normal",
+            "startMs": 4020,
+            "endMs": 4290,
+            "phones": [
+              {
+                "text": "tr",
+                "dp": 0,
+                "score": 66.157661,
+                "judge": true,
+                "calibration": "tr",
+                "prominence": 0,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 4020,
+                "endMs": 4200
+              },
+              {
+                "text": "aɪ",
+                "dp": 0,
+                "score": 100,
+                "judge": true,
+                "calibration": "aɪ",
+                "prominence": 0.966783,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 4200,
+                "endMs": 4290
+              }
+            ]
+          },
+          {
+            "word": "to",
+            "score": 100,
+            "ipa": "tuː",
+            "dp": "normal",
+            "startMs": 4290,
+            "endMs": 4440,
+            "phones": [
+              {
+                "text": "t",
+                "dp": 0,
+                "score": 100,
+                "judge": true,
+                "calibration": "t",
+                "prominence": 0.947275,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 4290,
+                "endMs": 4380
+              },
+              {
+                "text": "uː",
+                "dp": 0,
+                "score": 100,
+                "judge": true,
+                "calibration": "uː",
+                "prominence": 1,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 4380,
+                "endMs": 4440
+              }
+            ]
+          },
+          {
+            "word": "become",
+            "score": 94.359863,
+            "ipa": "bɪˈkʌm",
+            "dp": "normal",
+            "startMs": 4440,
+            "endMs": 5070,
+            "phones": [
+              {
+                "text": "b",
+                "dp": 0,
+                "score": 90.472321,
+                "judge": true,
+                "calibration": "b",
+                "prominence": 0.847185,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 4440,
+                "endMs": 4560
+              },
+              {
+                "text": "ɪ",
+                "dp": 0,
+                "score": 100,
+                "judge": true,
+                "calibration": "ɪ",
+                "prominence": 0.818494,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 4560,
+                "endMs": 4620
+              },
+              {
+                "text": "k",
+                "dp": 0,
+                "score": 82.103203,
+                "judge": true,
+                "calibration": "k",
+                "prominence": 0.820159,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 4620,
+                "endMs": 4800
+              },
+              {
+                "text": "ʌ",
+                "dp": 0,
+                "score": 76.982727,
+                "judge": true,
+                "calibration": "ʌ",
+                "prominence": 0.931534,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 4800,
+                "endMs": 5010
+              },
+              {
+                "text": "m",
+                "dp": 0,
+                "score": 100,
+                "judge": true,
+                "calibration": "m",
+                "prominence": 1,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 5010,
+                "endMs": 5070
+              }
+            ]
+          },
+          {
+            "word": "the",
+            "score": 93.952057,
+            "ipa": "ðə",
+            "dp": "normal",
+            "startMs": 5070,
+            "endMs": 5250,
+            "phones": [
+              {
+                "text": "ð",
+                "dp": 0,
+                "score": 73.220779,
+                "judge": true,
+                "calibration": "ð",
+                "prominence": 0.911669,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 5070,
+                "endMs": 5160
+              },
+              {
+                "text": "ə",
+                "dp": 0,
+                "score": 100,
+                "judge": true,
+                "calibration": "ə",
+                "prominence": 1,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 5160,
+                "endMs": 5250
+              }
+            ]
+          },
+          {
+            "word": "best",
+            "score": 100,
+            "ipa": "best",
+            "dp": "normal",
+            "startMs": 5250,
+            "endMs": 5760,
+            "phones": [
+              {
+                "text": "b",
+                "dp": 0,
+                "score": 99.06263,
+                "judge": true,
+                "calibration": "b",
+                "prominence": 0.808248,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 5250,
+                "endMs": 5490
+              },
+              {
+                "text": "e",
+                "dp": 0,
+                "score": 100,
+                "judge": true,
+                "calibration": "e",
+                "prominence": 0.9679,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 5490,
+                "endMs": 5610
+              },
+              {
+                "text": "s",
+                "dp": 0,
+                "score": 100,
+                "judge": true,
+                "calibration": "s",
+                "prominence": 1,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 5610,
+                "endMs": 5700
+              },
+              {
+                "text": "t",
+                "dp": 0,
+                "score": 100,
+                "judge": true,
+                "calibration": "t",
+                "prominence": 0.977009,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 5700,
+                "endMs": 5760
+              }
+            ]
+          },
+          {
+            "word": "in",
+            "score": 100,
+            "ipa": "ɪn",
+            "dp": "normal",
+            "startMs": 5760,
+            "endMs": 5940,
+            "phones": [
+              {
+                "text": "ɪ",
+                "dp": 0,
+                "score": 100,
+                "judge": true,
+                "calibration": "ɪ",
+                "prominence": 1,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 5760,
+                "endMs": 5850
+              },
+              {
+                "text": "n",
+                "dp": 0,
+                "score": 100,
+                "judge": true,
+                "calibration": "n",
+                "prominence": 0.939726,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 5850,
+                "endMs": 5940
+              }
+            ]
+          },
+          {
+            "word": "the",
+            "score": 86.322166,
+            "ipa": "ðə",
+            "dp": "normal",
+            "startMs": 5940,
+            "endMs": 6300,
+            "phones": [
+              {
+                "text": "ð",
+                "dp": 0,
+                "score": 97.837616,
+                "judge": true,
+                "calibration": "ð",
+                "prominence": 0.911429,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 5940,
+                "endMs": 6030
+              },
+              {
+                "text": "ə",
+                "dp": 0,
+                "score": 74.806717,
+                "judge": true,
+                "calibration": "ə",
+                "prominence": 1,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 6030,
+                "endMs": 6300
+              }
+            ]
+          },
+          {
+            "word": "world",
+            "score": 100,
+            "ipa": "wɜːrld",
+            "dp": "normal",
+            "startMs": 6750,
+            "endMs": 7170,
+            "phones": [
+              {
+                "text": "w",
+                "dp": 0,
+                "score": 75.810379,
+                "judge": true,
+                "calibration": "w",
+                "prominence": 0.972822,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 6750,
+                "endMs": 6930
+              },
+              {
+                "text": "ɜːr",
+                "dp": 0,
+                "score": 100,
+                "judge": true,
+                "calibration": "ɜːr",
+                "prominence": 0.980862,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 6930,
+                "endMs": 7020
+              },
+              {
+                "text": "l",
+                "dp": 0,
+                "score": 100,
+                "judge": true,
+                "calibration": "l",
+                "prominence": 1,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 7020,
+                "endMs": 7050
+              },
+              {
+                "text": "d",
+                "dp": 0,
+                "score": 100,
+                "judge": true,
+                "calibration": "d",
+                "prominence": 0.996689,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 7050,
+                "endMs": 7170
+              }
+            ]
+          },
+          {
+            "word": "of",
+            "score": 95.479164,
+            "ipa": "ʌv",
+            "dp": "normal",
+            "startMs": 7170,
+            "endMs": 7410,
+            "phones": [
+              {
+                "text": "ʌ",
+                "dp": 0,
+                "score": 88.794411,
+                "judge": true,
+                "calibration": "ʌ",
+                "prominence": 0.997236,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 7170,
+                "endMs": 7290
+              },
+              {
+                "text": "v",
+                "dp": 0,
+                "score": 100,
+                "judge": true,
+                "calibration": "v",
+                "prominence": 1,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 7290,
+                "endMs": 7410
+              }
+            ]
+          },
+          {
+            "word": "it",
+            "score": 100,
+            "ipa": "ɪt",
+            "dp": "normal",
+            "startMs": 7410,
+            "endMs": 7740,
+            "phones": [
+              {
+                "text": "ɪ",
+                "dp": 0,
+                "score": 100,
+                "judge": true,
+                "calibration": "ɪ",
+                "prominence": 0.962044,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 7410,
+                "endMs": 7530
+              },
+              {
+                "text": "t",
+                "dp": 0,
+                "score": 100,
+                "judge": true,
+                "calibration": "t",
+                "prominence": 1,
+                "stressRef": false,
+                "stressDetect": false,
+                "startMs": 7530,
+                "endMs": 7740
+              }
+            ]
+          }
+        ],
+        "bestDurationMs": 8532
+      },
+      "audioSrc": "cloud://dev-d9gwooc6u41c18bd0.6465-dev-d9gwooc6u41c18bd0-1258596499/audio/fdfbd7a8925d6bc2/1/b0496cbb8693eeb33d510a76ca49904b.mp3",
+      "audioUrl": "https://6465-dev-d9gwooc6u41c18bd0-1258596499.tcb.qcloud.la/audio/fdfbd7a8925d6bc2/1/b0496cbb8693eeb33d510a76ca49904b.mp3",
+      "audioFile": "audio/participant-1.mp3",
+      "bytes": 51140
+    },
+    {
+      "rank": 2,
+      "nickname": "净净",
+      "pid": "95340264d90210be579c19ad",
+      "sid": "e20b3d7927ff2dc5",
+      "devScore": 88.4,
+      "devWordScores": [
+        [
+          "figure",
+          99.9
+        ],
+        [
+          "out",
+          87.4
+        ],
+        [
+          "what",
+          94.8
+        ],
+        [
+          "you",
+          99.9
+        ],
+        [
+          "like",
+          79.1
+        ],
+        [
+          "try",
+          98.1
+        ],
+        [
+          "to",
+          99.9
+        ],
+        [
+          "become",
+          93.9
+        ],
+        [
+          "the",
+          100
+        ],
+        [
+          "best",
+          100.0
+        ],
+        [
+          "in",
+          100
+        ],
+        [
+          "the",
+          100
+        ],
+        [
+          "world",
+          83.2
+        ],
+        [
+          "of",
+          97.2
+        ],
+        [
+          "it",
+          80.6
+        ]
+      ],
+      "devParts": {
+        "score": 88.4,
+        "prosody": 72.4,
+        "accuracy": 91,
+        "fluency": 95.4,
+        "completeness": 100,
+        "weakness": 79.1,
+        "wordCorrect": 80,
+        "gates": []
+      },
+      "detail": {
+        "id": "95340264d90210be579c19ad",
+        "userId": 5,
+        "articleId": "fdfbd7a8925d6bc2",
+        "cookies": 0,
+        "words": [
+          {
+            "ipa": "/ˈfɪɡjɚ/",
+            "tip": "主重音在第 1 拍",
+            "text": "Figure",
+            "stress": 0,
+            "meaning": "弄明白、想清楚（figure out）",
+            "syllables": [
+              "Fig",
+              "ure"
+            ]
+          },
+          {
+            "ipa": "/aʊt/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "out",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "out"
+            ]
+          },
+          {
+            "ipa": "/wʌt/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "what",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "what"
+            ]
+          },
+          {
+            "ipa": "/jə/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "you",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "you"
+            ]
+          },
+          {
+            "ipa": "/ˈlaɪk/",
+            "tip": "",
+            "text": "like.",
+            "stress": 0,
+            "meaning": "喜欢、中意",
+            "syllables": [
+              "like."
+            ]
+          },
+          {
+            "ipa": "/ˈtɹaɪ/",
+            "tip": "",
+            "text": "Try",
+            "stress": 0,
+            "meaning": "试着、努力去",
+            "syllables": [
+              "Try"
+            ]
+          },
+          {
+            "ipa": "/tə/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "to",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "to"
+            ]
+          },
+          {
+            "ipa": "/bɪˈkʌm/",
+            "tip": "主重音在第 2 拍",
+            "text": "become",
+            "stress": 0,
+            "meaning": "成为、变成",
+            "syllables": [
+              "be",
+              "come"
+            ]
+          },
+          {
+            "ipa": "/ðə/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "the",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "the"
+            ]
+          },
+          {
+            "ipa": "/ˈbɛst/",
+            "tip": "词尾辅音连着收，别加元音",
+            "text": "best",
+            "stress": 0,
+            "meaning": "最好的（那个人）",
+            "syllables": [
+              "best"
+            ]
+          },
+          {
+            "ipa": "/ɪn/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "in",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "in"
+            ]
+          },
+          {
+            "ipa": "/ðə/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "the",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "the"
+            ]
+          },
+          {
+            "ipa": "/ˈwɝld/",
+            "tip": "词尾辅音连着收，别加元音",
+            "text": "world",
+            "stress": 1,
+            "meaning": "世界、全世界",
+            "syllables": [
+              "world"
+            ]
+          },
+          {
+            "ipa": "/əv/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "of",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "of"
+            ]
+          },
+          {
+            "ipa": "/ɪt/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "it.",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "it."
+            ]
+          }
+        ],
+        "links": [
+          "两个元音相接，中间自然带一个很轻的滑音",
+          "",
+          "t / d 遇上 you 合成一个音；you 弱读成 /jə/",
+          "",
+          "词尾爆破音只做口型不出声，停住再念下一个词",
+          "",
+          "",
+          "",
+          "",
+          "美音里这里的 t 变成很轻的 /ɾ/（像汉语的 d）；in 弱读成 /ɪn/",
+          "",
+          "",
+          "",
+          ""
+        ],
+        "attempts": 1,
+        "bestScore": 88.4,
+        "worstScore": 88.4,
+        "rank": 2,
+        "participantCount": 5,
+        "lastAt": "2026-12-09T13:28:54.036Z",
+        "reachedAt": "2026-12-09T13:28:54.036Z",
+        "likeCount": 0,
+        "theme": null,
+        "scoreParts": {
+          "score": 88.4,
+          "prosody": 72.4,
+          "accuracy": 91,
+          "fluency": 95.4,
+          "completeness": 100,
+          "weakness": 79.1,
+          "wordCorrect": 80,
+          "gates": []
+        },
+        "audio": null,
+        "weakPoints": [],
+        "pendingSubmissionId": null,
+        "pendingScore": null,
+        "dimensions": {
+          "accuracy": 91,
+          "fluency": 95.4,
+          "standard": 72.4,
+          "integrity": 100
+        },
+        "bestSubmissionId": "e20b3d7927ff2dc5",
+        "wordScores": [
+          {
+            "word": "figure",
+            "score": 99.8594,
+            "dp": "normal",
+            "startMs": 910,
+            "endMs": 1320,
+            "sylls": [
+              {
+                "text": "f ih",
+                "score": 99.41834,
+                "accent": 1,
+                "err": 0
+              },
+              {
+                "text": "g ax",
+                "score": 94.76712,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "f",
+                "gwpp": -0.008753,
+                "dp": 0
+              },
+              {
+                "text": "ih",
+                "gwpp": -0.002922,
+                "dp": 0
+              },
+              {
+                "text": "g",
+                "gwpp": -0.105115,
+                "dp": 0
+              },
+              {
+                "text": "ax",
+                "gwpp": -0.004891,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "out",
+            "score": 87.43592,
+            "dp": "normal",
+            "startMs": 1320,
+            "endMs": 1750,
+            "sylls": [
+              {
+                "text": "aw t",
+                "score": 69.6679,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "aw",
+                "gwpp": -0.030398,
+                "dp": 0
+              },
+              {
+                "text": "t",
+                "gwpp": -0.859677,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "what",
+            "score": 94.7888,
+            "dp": "normal",
+            "startMs": 1800,
+            "endMs": 2200,
+            "sylls": [
+              {
+                "text": "w oo t",
+                "score": 82.29076,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "w",
+                "gwpp": -0.025527,
+                "dp": 0
+              },
+              {
+                "text": "oo",
+                "gwpp": -0.193298,
+                "dp": 0
+              },
+              {
+                "text": "t",
+                "gwpp": -0.400939,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "you",
+            "score": 99.94566,
+            "dp": "normal",
+            "startMs": 2200,
+            "endMs": 2400,
+            "sylls": [
+              {
+                "text": "y uw",
+                "score": 98.66394,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "y",
+                "gwpp": -0.025881,
+                "dp": 0
+              },
+              {
+                "text": "uw",
+                "gwpp": -0.001173,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "like",
+            "score": 79.06288,
+            "dp": "normal",
+            "startMs": 2400,
+            "endMs": 2800,
+            "badPhones": [
+              "l"
+            ],
+            "sylls": [
+              {
+                "text": "l ay k",
+                "score": 52.33696,
+                "accent": 0,
+                "err": 1
+              }
+            ],
+            "phones": [
+              {
+                "text": "l",
+                "gwpp": -7.431647,
+                "dp": 0
+              },
+              {
+                "text": "ay",
+                "gwpp": -1.292464,
+                "dp": 0
+              },
+              {
+                "text": "k",
+                "gwpp": -0.181102,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "try",
+            "score": 98.09936,
+            "dp": "normal",
+            "startMs": 3000,
+            "endMs": 3300,
+            "sylls": [
+              {
+                "text": "tr ay",
+                "score": 88.81444,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "tr",
+                "gwpp": -0.248091,
+                "dp": 0
+              },
+              {
+                "text": "ay",
+                "gwpp": -0.004008,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "to",
+            "score": 99.87206,
+            "dp": "normal",
+            "startMs": 3300,
+            "endMs": 3520,
+            "sylls": [
+              {
+                "text": "t uw",
+                "score": 97.29804,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "t",
+                "gwpp": -0.053643,
+                "dp": 0
+              },
+              {
+                "text": "uw",
+                "gwpp": -0.001811,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "become",
+            "score": 93.85048,
+            "dp": "normal",
+            "startMs": 3520,
+            "endMs": 4020,
+            "sylls": [
+              {
+                "text": "b ih",
+                "score": 99.8799,
+                "accent": 0,
+                "err": 0
+              },
+              {
+                "text": "k ah m",
+                "score": 77.09888,
+                "accent": 1,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "b",
+                "gwpp": -0.001123,
+                "dp": 0
+              },
+              {
+                "text": "ih",
+                "gwpp": -0.001281,
+                "dp": 0
+              },
+              {
+                "text": "k",
+                "gwpp": -8.3e-05,
+                "dp": 0
+              },
+              {
+                "text": "ah",
+                "gwpp": -0.056391,
+                "dp": 0
+              },
+              {
+                "text": "m",
+                "gwpp": -1.613486,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "the",
+            "score": 100,
+            "dp": "normal",
+            "startMs": 4020,
+            "endMs": 4300,
+            "sylls": [
+              {
+                "text": "dh ax",
+                "score": 99.74672,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "dh",
+                "gwpp": -0.005029,
+                "dp": 0
+              },
+              {
+                "text": "ax",
+                "gwpp": -5e-05,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "best",
+            "score": 99.95744,
+            "dp": "normal",
+            "startMs": 4300,
+            "endMs": 4700,
+            "sylls": [
+              {
+                "text": "b eh s t",
+                "score": 98.89794,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "b",
+                "gwpp": -0.000702,
+                "dp": 0
+              },
+              {
+                "text": "eh",
+                "gwpp": -0.00022,
+                "dp": 0
+              },
+              {
+                "text": "s",
+                "gwpp": -0.002047,
+                "dp": 0
+              },
+              {
+                "text": "t",
+                "gwpp": -0.041985,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "in",
+            "score": 100,
+            "dp": "normal",
+            "startMs": 4700,
+            "endMs": 4960,
+            "sylls": [
+              {
+                "text": "ih n",
+                "score": 99.6751,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "ih",
+                "gwpp": -0.006478,
+                "dp": 0
+              },
+              {
+                "text": "n",
+                "gwpp": -4.1e-05,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "the",
+            "score": 100,
+            "dp": "normal",
+            "startMs": 4960,
+            "endMs": 5120,
+            "sylls": [
+              {
+                "text": "dh ax",
+                "score": 99.94376,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "dh",
+                "gwpp": -0.00069,
+                "dp": 0
+              },
+              {
+                "text": "ax",
+                "gwpp": -0.000436,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "world",
+            "score": 83.16016,
+            "dp": "normal",
+            "startMs": 5120,
+            "endMs": 5460,
+            "sylls": [
+              {
+                "text": "w er l d",
+                "score": 71.46822,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "w",
+                "gwpp": -0.001927,
+                "dp": 0
+              },
+              {
+                "text": "er",
+                "gwpp": -0.677869,
+                "dp": 0
+              },
+              {
+                "text": "l",
+                "gwpp": -0.015036,
+                "dp": 0
+              },
+              {
+                "text": "d",
+                "gwpp": -3.545005,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "of",
+            "score": 97.15624,
+            "dp": "normal",
+            "startMs": 5460,
+            "endMs": 5760,
+            "sylls": [
+              {
+                "text": "ax v",
+                "score": 87.3736,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "ax",
+                "gwpp": -0.290764,
+                "dp": 0
+              },
+              {
+                "text": "v",
+                "gwpp": -0.00022,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "it",
+            "score": 80.6063,
+            "dp": "normal",
+            "startMs": 5760,
+            "endMs": 6130,
+            "sylls": [
+              {
+                "text": "ih t",
+                "score": 47.01654,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "ih",
+                "gwpp": -2.08674,
+                "dp": 0
+              },
+              {
+                "text": "t",
+                "gwpp": -0.557828,
+                "dp": 0
+              }
+            ]
+          }
+        ],
+        "bestDurationMs": 6804
+      },
+      "audioSrc": "cloud://dev-d9gwooc6u41c18bd0.6465-dev-d9gwooc6u41c18bd0-1258596499/audio/fdfbd7a8925d6bc2/5/d61ad88c12bebf8e60761d27c3992b36.mp3",
+      "audioUrl": "https://6465-dev-d9gwooc6u41c18bd0-1258596499.tcb.qcloud.la/audio/fdfbd7a8925d6bc2/5/d61ad88c12bebf8e60761d27c3992b36.mp3",
+      "audioFile": "audio/participant-2.mp3",
+      "bytes": 40786
+    },
+    {
+      "rank": 3,
+      "nickname": "张三",
+      "pid": "db3133c8e64db0510a1acce4",
+      "sid": "df890ead950ea760",
+      "devScore": 81.5,
+      "devWordScores": [
+        [
+          "figure",
+          72.5
+        ],
+        [
+          "out",
+          99.5
+        ],
+        [
+          "what",
+          91.2
+        ],
+        [
+          "you",
+          100.0
+        ],
+        [
+          "like",
+          87.6
+        ],
+        [
+          "try",
+          100.0
+        ],
+        [
+          "to",
+          99.9
+        ],
+        [
+          "become",
+          88.6
+        ],
+        [
+          "the",
+          83.3
+        ],
+        [
+          "best",
+          84.5
+        ],
+        [
+          "in",
+          99.9
+        ],
+        [
+          "the",
+          78.0
+        ],
+        [
+          "world",
+          83.2
+        ],
+        [
+          "of",
+          99.8
+        ],
+        [
+          "it",
+          82.0
+        ]
+      ],
+      "devParts": {
+        "score": 81.5,
+        "prosody": 62.6,
+        "accuracy": 85.2,
+        "fluency": 87.1,
+        "completeness": 100,
+        "weakness": 72.5,
+        "wordCorrect": 60,
+        "gates": []
+      },
+      "detail": {
+        "id": "db3133c8e64db0510a1acce4",
+        "userId": 3,
+        "articleId": "fdfbd7a8925d6bc2",
+        "cookies": 86,
+        "words": [
+          {
+            "ipa": "/ˈfɪɡjɚ/",
+            "tip": "主重音在第 1 拍",
+            "text": "Figure",
+            "stress": 0,
+            "meaning": "弄明白、想清楚（figure out）",
+            "syllables": [
+              "Fig",
+              "ure"
+            ]
+          },
+          {
+            "ipa": "/aʊt/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "out",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "out"
+            ]
+          },
+          {
+            "ipa": "/wʌt/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "what",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "what"
+            ]
+          },
+          {
+            "ipa": "/jə/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "you",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "you"
+            ]
+          },
+          {
+            "ipa": "/ˈlaɪk/",
+            "tip": "",
+            "text": "like.",
+            "stress": 0,
+            "meaning": "喜欢、中意",
+            "syllables": [
+              "like."
+            ]
+          },
+          {
+            "ipa": "/ˈtɹaɪ/",
+            "tip": "",
+            "text": "Try",
+            "stress": 0,
+            "meaning": "试着、努力去",
+            "syllables": [
+              "Try"
+            ]
+          },
+          {
+            "ipa": "/tə/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "to",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "to"
+            ]
+          },
+          {
+            "ipa": "/bɪˈkʌm/",
+            "tip": "主重音在第 2 拍",
+            "text": "become",
+            "stress": 0,
+            "meaning": "成为、变成",
+            "syllables": [
+              "be",
+              "come"
+            ]
+          },
+          {
+            "ipa": "/ðə/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "the",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "the"
+            ]
+          },
+          {
+            "ipa": "/ˈbɛst/",
+            "tip": "词尾辅音连着收，别加元音",
+            "text": "best",
+            "stress": 0,
+            "meaning": "最好的（那个人）",
+            "syllables": [
+              "best"
+            ]
+          },
+          {
+            "ipa": "/ɪn/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "in",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "in"
+            ]
+          },
+          {
+            "ipa": "/ðə/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "the",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "the"
+            ]
+          },
+          {
+            "ipa": "/ˈwɝld/",
+            "tip": "词尾辅音连着收，别加元音",
+            "text": "world",
+            "stress": 1,
+            "meaning": "世界、全世界",
+            "syllables": [
+              "world"
+            ]
+          },
+          {
+            "ipa": "/əv/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "of",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "of"
+            ]
+          },
+          {
+            "ipa": "/ɪt/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "it.",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "it."
+            ]
+          }
+        ],
+        "links": [
+          "两个元音相接，中间自然带一个很轻的滑音",
+          "",
+          "t / d 遇上 you 合成一个音；you 弱读成 /jə/",
+          "",
+          "词尾爆破音只做口型不出声，停住再念下一个词",
+          "",
+          "",
+          "",
+          "",
+          "美音里这里的 t 变成很轻的 /ɾ/（像汉语的 d）；in 弱读成 /ɪn/",
+          "",
+          "",
+          "",
+          ""
+        ],
+        "attempts": 1,
+        "bestScore": 81.5,
+        "worstScore": 81.5,
+        "rank": 3,
+        "participantCount": 5,
+        "lastAt": "2026-12-07T15:20:24.857Z",
+        "reachedAt": "2026-12-07T15:20:24.857Z",
+        "likeCount": 0,
+        "theme": null,
+        "scoreParts": {
+          "score": 81.5,
+          "prosody": 62.6,
+          "accuracy": 85.2,
+          "fluency": 87.1,
+          "completeness": 100,
+          "weakness": 72.5,
+          "wordCorrect": 60,
+          "gates": []
+        },
+        "audio": null,
+        "weakPoints": [],
+        "pendingSubmissionId": null,
+        "pendingScore": null,
+        "dimensions": {
+          "accuracy": 85.2,
+          "fluency": 87.1,
+          "standard": 62.6,
+          "integrity": 100
+        },
+        "bestSubmissionId": "df890ead950ea760",
+        "wordScores": [
+          {
+            "word": "figure",
+            "score": 72.52862,
+            "dp": "normal",
+            "startMs": 760,
+            "endMs": 1100,
+            "badPhones": [
+              "g"
+            ],
+            "sylls": [
+              {
+                "text": "f ih",
+                "score": 98.62924,
+                "accent": 1,
+                "err": 0
+              },
+              {
+                "text": "g ax",
+                "score": 36.78794,
+                "accent": 0,
+                "err": 1
+              }
+            ],
+            "phones": [
+              {
+                "text": "f",
+                "gwpp": -0.023067,
+                "dp": 0
+              },
+              {
+                "text": "ih",
+                "gwpp": -0.004623,
+                "dp": 0
+              },
+              {
+                "text": "g",
+                "gwpp": -5.242461,
+                "dp": 0
+              },
+              {
+                "text": "ax",
+                "gwpp": -3.420046,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "out",
+            "score": 99.45138,
+            "dp": "normal",
+            "startMs": 1100,
+            "endMs": 1460,
+            "sylls": [
+              {
+                "text": "aw t",
+                "score": 94.5922,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "aw",
+                "gwpp": -0.020013,
+                "dp": 0
+              },
+              {
+                "text": "t",
+                "gwpp": -0.09249,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "what",
+            "score": 91.23304,
+            "dp": "normal",
+            "startMs": 1460,
+            "endMs": 1800,
+            "sylls": [
+              {
+                "text": "w ao t",
+                "score": 78.49236,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "w",
+                "gwpp": -0.00215,
+                "dp": 0
+              },
+              {
+                "text": "ao",
+                "gwpp": -0.011022,
+                "dp": 0
+              },
+              {
+                "text": "t",
+                "gwpp": -1.037428,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "you",
+            "score": 99.9624,
+            "dp": "normal",
+            "startMs": 1800,
+            "endMs": 2080,
+            "sylls": [
+              {
+                "text": "y uw",
+                "score": 98.51972,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "y",
+                "gwpp": -0.003104,
+                "dp": 0
+              },
+              {
+                "text": "uw",
+                "gwpp": -0.026864,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "like",
+            "score": 87.57642,
+            "dp": "normal",
+            "startMs": 2080,
+            "endMs": 2570,
+            "sylls": [
+              {
+                "text": "l ay k",
+                "score": 78.66412,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "l",
+                "gwpp": -0.004682,
+                "dp": 0
+              },
+              {
+                "text": "ay",
+                "gwpp": -2.224332,
+                "dp": 0
+              },
+              {
+                "text": "k",
+                "gwpp": -0.00329,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "try",
+            "score": 99.99072,
+            "dp": "normal",
+            "startMs": 2600,
+            "endMs": 2980,
+            "sylls": [
+              {
+                "text": "tr ay",
+                "score": 99.22548,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "tr",
+                "gwpp": -0.013307,
+                "dp": 0
+              },
+              {
+                "text": "ay",
+                "gwpp": -0.002274,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "to",
+            "score": 99.89814,
+            "dp": "normal",
+            "startMs": 2980,
+            "endMs": 3740,
+            "sylls": [
+              {
+                "text": "t uw",
+                "score": 97.79918,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "t",
+                "gwpp": -0.044878,
+                "dp": 0
+              },
+              {
+                "text": "uw",
+                "gwpp": -0.000131,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "become",
+            "score": 88.60712,
+            "dp": "normal",
+            "startMs": 3850,
+            "endMs": 4420,
+            "sylls": [
+              {
+                "text": "b ih",
+                "score": 68.16144,
+                "accent": 0,
+                "err": 0
+              },
+              {
+                "text": "k ah m",
+                "score": 89.58176,
+                "accent": 1,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "b",
+                "gwpp": -2.158386,
+                "dp": 0
+              },
+              {
+                "text": "ih",
+                "gwpp": -0.004661,
+                "dp": 0
+              },
+              {
+                "text": "k",
+                "gwpp": -0.000986,
+                "dp": 0
+              },
+              {
+                "text": "ah",
+                "gwpp": -0.135182,
+                "dp": 0
+              },
+              {
+                "text": "m",
+                "gwpp": -0.204712,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "the",
+            "score": 83.34816,
+            "dp": "normal",
+            "startMs": 4420,
+            "endMs": 4820,
+            "sylls": [
+              {
+                "text": "dh ax",
+                "score": 68.30458,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "dh",
+                "gwpp": -1.063914,
+                "dp": 0
+              },
+              {
+                "text": "ax",
+                "gwpp": -0.00179,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "best",
+            "score": 84.45752,
+            "dp": "normal",
+            "startMs": 4860,
+            "endMs": 5300,
+            "sylls": [
+              {
+                "text": "b eh s t",
+                "score": 72.81022,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "b",
+                "gwpp": -0.229465,
+                "dp": 0
+              },
+              {
+                "text": "eh",
+                "gwpp": -0.261891,
+                "dp": 0
+              },
+              {
+                "text": "s",
+                "gwpp": -0.020227,
+                "dp": 0
+              },
+              {
+                "text": "t",
+                "gwpp": -2.512589,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "in",
+            "score": 99.92198,
+            "dp": "normal",
+            "startMs": 5300,
+            "endMs": 5640,
+            "sylls": [
+              {
+                "text": "ih n",
+                "score": 98.07756,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "ih",
+                "gwpp": -0.038816,
+                "dp": 0
+              },
+              {
+                "text": "n",
+                "gwpp": -0.000376,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "the",
+            "score": 77.97692,
+            "dp": "normal",
+            "startMs": 5640,
+            "endMs": 5820,
+            "sylls": [
+              {
+                "text": "dh ax",
+                "score": 44.94068,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "dh",
+                "gwpp": -0.633118,
+                "dp": 0
+              },
+              {
+                "text": "ax",
+                "gwpp": -1.346256,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "world",
+            "score": 83.18256,
+            "dp": "normal",
+            "startMs": 5820,
+            "endMs": 6270,
+            "badPhones": [
+              "er"
+            ],
+            "sylls": [
+              {
+                "text": "w er l d",
+                "score": 74.07092,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "w",
+                "gwpp": -0.304436,
+                "dp": 0
+              },
+              {
+                "text": "er",
+                "gwpp": -5.700969,
+                "dp": 0
+              },
+              {
+                "text": "l",
+                "gwpp": -0.015589,
+                "dp": 0
+              },
+              {
+                "text": "d",
+                "gwpp": -0.13595,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "of",
+            "score": 99.75128,
+            "dp": "normal",
+            "startMs": 6320,
+            "endMs": 6630,
+            "sylls": [
+              {
+                "text": "ax v",
+                "score": 95.6401,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "ax",
+                "gwpp": -0.044748,
+                "dp": 0
+              },
+              {
+                "text": "v",
+                "gwpp": -0.044408,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "it",
+            "score": 82.03716,
+            "dp": "normal",
+            "startMs": 6630,
+            "endMs": 7100,
+            "sylls": [
+              {
+                "text": "ih t",
+                "score": 65.18324,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "ih",
+                "gwpp": -1.284428,
+                "dp": 0
+              },
+              {
+                "text": "t",
+                "gwpp": -0.066369,
+                "dp": 0
+              }
+            ]
+          }
+        ],
+        "bestDurationMs": 8352
+      },
+      "audioSrc": "cloud://dev-d9gwooc6u41c18bd0.6465-dev-d9gwooc6u41c18bd0-1258596499/audio/fdfbd7a8925d6bc2/3/52938fe8d047f4219eba82a1fe1e897d.mp3",
+      "audioUrl": "https://6465-dev-d9gwooc6u41c18bd0-1258596499.tcb.qcloud.la/audio/fdfbd7a8925d6bc2/3/52938fe8d047f4219eba82a1fe1e897d.mp3",
+      "audioFile": "audio/participant-3.mp3",
+      "bytes": 50112
+    },
+    {
+      "rank": 4,
+      "nickname": "卡米街",
+      "pid": "a13d5c4353d56abc139e09c2",
+      "sid": "6e76fa937f496d47",
+      "devScore": 79.9,
+      "devWordScores": [
+        [
+          "figure",
+          66.5
+        ],
+        [
+          "out",
+          92.3
+        ],
+        [
+          "what",
+          74.7
+        ],
+        [
+          "you",
+          79.5
+        ],
+        [
+          "like",
+          70.5
+        ],
+        [
+          "try",
+          99.1
+        ],
+        [
+          "to",
+          100
+        ],
+        [
+          "become",
+          79.3
+        ],
+        [
+          "the",
+          100.0
+        ],
+        [
+          "best",
+          91.3
+        ],
+        [
+          "in",
+          100
+        ],
+        [
+          "the",
+          72.2
+        ],
+        [
+          "world",
+          77.4
+        ],
+        [
+          "of",
+          99.4
+        ],
+        [
+          "it",
+          78.4
+        ]
+      ],
+      "devParts": null,
+      "detail": {
+        "id": "a13d5c4353d56abc139e09c2",
+        "userId": 4,
+        "articleId": "fdfbd7a8925d6bc2",
+        "cookies": 0,
+        "words": [
+          {
+            "ipa": "/ˈfɪɡjɚ/",
+            "tip": "主重音在第 1 拍",
+            "text": "Figure",
+            "stress": 0,
+            "meaning": "弄明白、想清楚（figure out）",
+            "syllables": [
+              "Fig",
+              "ure"
+            ]
+          },
+          {
+            "ipa": "/aʊt/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "out",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "out"
+            ]
+          },
+          {
+            "ipa": "/wʌt/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "what",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "what"
+            ]
+          },
+          {
+            "ipa": "/jə/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "you",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "you"
+            ]
+          },
+          {
+            "ipa": "/ˈlaɪk/",
+            "tip": "",
+            "text": "like.",
+            "stress": 0,
+            "meaning": "喜欢、中意",
+            "syllables": [
+              "like."
+            ]
+          },
+          {
+            "ipa": "/ˈtɹaɪ/",
+            "tip": "",
+            "text": "Try",
+            "stress": 0,
+            "meaning": "试着、努力去",
+            "syllables": [
+              "Try"
+            ]
+          },
+          {
+            "ipa": "/tə/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "to",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "to"
+            ]
+          },
+          {
+            "ipa": "/bɪˈkʌm/",
+            "tip": "主重音在第 2 拍",
+            "text": "become",
+            "stress": 0,
+            "meaning": "成为、变成",
+            "syllables": [
+              "be",
+              "come"
+            ]
+          },
+          {
+            "ipa": "/ðə/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "the",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "the"
+            ]
+          },
+          {
+            "ipa": "/ˈbɛst/",
+            "tip": "词尾辅音连着收，别加元音",
+            "text": "best",
+            "stress": 0,
+            "meaning": "最好的（那个人）",
+            "syllables": [
+              "best"
+            ]
+          },
+          {
+            "ipa": "/ɪn/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "in",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "in"
+            ]
+          },
+          {
+            "ipa": "/ðə/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "the",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "the"
+            ]
+          },
+          {
+            "ipa": "/ˈwɝld/",
+            "tip": "词尾辅音连着收，别加元音",
+            "text": "world",
+            "stress": 1,
+            "meaning": "世界、全世界",
+            "syllables": [
+              "world"
+            ]
+          },
+          {
+            "ipa": "/əv/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "of",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "of"
+            ]
+          },
+          {
+            "ipa": "/ɪt/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "it.",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "it."
+            ]
+          }
+        ],
+        "links": [
+          "两个元音相接，中间自然带一个很轻的滑音",
+          "",
+          "t / d 遇上 you 合成一个音；you 弱读成 /jə/",
+          "",
+          "词尾爆破音只做口型不出声，停住再念下一个词",
+          "",
+          "",
+          "",
+          "",
+          "美音里这里的 t 变成很轻的 /ɾ/（像汉语的 d）；in 弱读成 /ɪn/",
+          "",
+          "",
+          "",
+          ""
+        ],
+        "attempts": 1,
+        "bestScore": 79.9,
+        "worstScore": 79.9,
+        "rank": 4,
+        "participantCount": 5,
+        "lastAt": "2026-12-08T15:09:57.506Z",
+        "reachedAt": "2026-12-08T15:09:57.506Z",
+        "likeCount": 0,
+        "theme": null,
+        "scoreParts": null,
+        "audio": null,
+        "weakPoints": [],
+        "pendingSubmissionId": null,
+        "pendingScore": null,
+        "dimensions": {
+          "accuracy": 81,
+          "fluency": 85.4,
+          "standard": 64.4,
+          "integrity": 100
+        },
+        "bestSubmissionId": "6e76fa937f496d47",
+        "wordScores": [
+          {
+            "word": "figure",
+            "score": 66.54084,
+            "dp": "normal",
+            "startMs": 200,
+            "endMs": 600,
+            "badPhones": [
+              "ih",
+              "g"
+            ],
+            "sylls": [
+              {
+                "text": "f ih",
+                "score": 39.59288,
+                "accent": 1,
+                "err": 1
+              },
+              {
+                "text": "g ax",
+                "score": 36.78794,
+                "accent": 0,
+                "err": 1
+              }
+            ],
+            "phones": [
+              {
+                "text": "f",
+                "gwpp": -0.858074,
+                "dp": 0
+              },
+              {
+                "text": "ih",
+                "gwpp": -6.469205,
+                "dp": 0
+              },
+              {
+                "text": "g",
+                "gwpp": -4.428243,
+                "dp": 0
+              },
+              {
+                "text": "ax",
+                "gwpp": -1.224957,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "out",
+            "score": 92.30356,
+            "dp": "normal",
+            "startMs": 600,
+            "endMs": 840,
+            "sylls": [
+              {
+                "text": "aw t",
+                "score": 76.6358,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "aw",
+                "gwpp": -0.440288,
+                "dp": 0
+              },
+              {
+                "text": "t",
+                "gwpp": -0.117809,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "what",
+            "score": 74.69644,
+            "dp": "normal",
+            "startMs": 940,
+            "endMs": 1200,
+            "sylls": [
+              {
+                "text": "w aa t",
+                "score": 43.10698,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "w",
+                "gwpp": -0.913199,
+                "dp": 0
+              },
+              {
+                "text": "aa",
+                "gwpp": -2.031103,
+                "dp": 0
+              },
+              {
+                "text": "t",
+                "gwpp": -0.64609,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "you",
+            "score": 79.47272,
+            "dp": "normal",
+            "startMs": 1280,
+            "endMs": 1550,
+            "sylls": [
+              {
+                "text": "y uw",
+                "score": 63.7889,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "y",
+                "gwpp": -1.171927,
+                "dp": 0
+              },
+              {
+                "text": "uw",
+                "gwpp": -0.096623,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "like",
+            "score": 70.4879,
+            "dp": "normal",
+            "startMs": 1590,
+            "endMs": 2080,
+            "badPhones": [
+              "l"
+            ],
+            "sylls": [
+              {
+                "text": "l ay k",
+                "score": 36.78794,
+                "accent": 0,
+                "err": 1
+              }
+            ],
+            "phones": [
+              {
+                "text": "l",
+                "gwpp": -5.996268,
+                "dp": 0
+              },
+              {
+                "text": "ay",
+                "gwpp": -1.549984,
+                "dp": 0
+              },
+              {
+                "text": "k",
+                "gwpp": -1.030608,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "try",
+            "score": 99.0706,
+            "dp": "normal",
+            "startMs": 2260,
+            "endMs": 2720,
+            "sylls": [
+              {
+                "text": "tr ay",
+                "score": 92.7805,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "tr",
+                "gwpp": -0.008185,
+                "dp": 0
+              },
+              {
+                "text": "ay",
+                "gwpp": -0.146459,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "to",
+            "score": 100,
+            "dp": "normal",
+            "startMs": 2830,
+            "endMs": 3140,
+            "sylls": [
+              {
+                "text": "t uw",
+                "score": 99.74616,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "t",
+                "gwpp": -0.004536,
+                "dp": 0
+              },
+              {
+                "text": "uw",
+                "gwpp": -0.000551,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "become",
+            "score": 79.31712,
+            "dp": "normal",
+            "startMs": 3140,
+            "endMs": 3840,
+            "badPhones": [
+              "ah"
+            ],
+            "sylls": [
+              {
+                "text": "b ih",
+                "score": 99.49426,
+                "accent": 0,
+                "err": 0
+              },
+              {
+                "text": "k ah m",
+                "score": 57.83766,
+                "accent": 1,
+                "err": 1
+              }
+            ],
+            "phones": [
+              {
+                "text": "b",
+                "gwpp": -0.010136,
+                "dp": 0
+              },
+              {
+                "text": "ih",
+                "gwpp": -3e-05,
+                "dp": 0
+              },
+              {
+                "text": "k",
+                "gwpp": -0.000629,
+                "dp": 0
+              },
+              {
+                "text": "ah",
+                "gwpp": -8.051517,
+                "dp": 0
+              },
+              {
+                "text": "m",
+                "gwpp": -1.86339,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "the",
+            "score": 99.97872,
+            "dp": "normal",
+            "startMs": 4300,
+            "endMs": 4580,
+            "sylls": [
+              {
+                "text": "dh ih",
+                "score": 99.14606,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "dh",
+                "gwpp": -0.015233,
+                "dp": 0
+              },
+              {
+                "text": "ih",
+                "gwpp": -0.001963,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "best",
+            "score": 91.25692,
+            "dp": "normal",
+            "startMs": 4580,
+            "endMs": 4970,
+            "sylls": [
+              {
+                "text": "b eh s t",
+                "score": 76.38198,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "b",
+                "gwpp": -0.000556,
+                "dp": 0
+              },
+              {
+                "text": "eh",
+                "gwpp": -0.218126,
+                "dp": 0
+              },
+              {
+                "text": "s",
+                "gwpp": -0.192147,
+                "dp": 0
+              },
+              {
+                "text": "t",
+                "gwpp": -0.851847,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "in",
+            "score": 100,
+            "dp": "normal",
+            "startMs": 4970,
+            "endMs": 5180,
+            "sylls": [
+              {
+                "text": "ih n",
+                "score": 99.8749,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "ih",
+                "gwpp": -0.002292,
+                "dp": 0
+              },
+              {
+                "text": "n",
+                "gwpp": -0.000213,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "the",
+            "score": 72.16136,
+            "dp": "normal",
+            "startMs": 5180,
+            "endMs": 5340,
+            "badPhones": [
+              "ax"
+            ],
+            "sylls": [
+              {
+                "text": "dh ax",
+                "score": 49.16858,
+                "accent": 0,
+                "err": 1
+              }
+            ],
+            "phones": [
+              {
+                "text": "dh",
+                "gwpp": -0.485333,
+                "dp": 0
+              },
+              {
+                "text": "ax",
+                "gwpp": -4.311091,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "world",
+            "score": 77.3606,
+            "dp": "normal",
+            "startMs": 5340,
+            "endMs": 5700,
+            "sylls": [
+              {
+                "text": "w er l d",
+                "score": 66.97574,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "w",
+                "gwpp": -0.008337,
+                "dp": 0
+              },
+              {
+                "text": "er",
+                "gwpp": -1.809586,
+                "dp": 0
+              },
+              {
+                "text": "l",
+                "gwpp": -2.638916,
+                "dp": 0
+              },
+              {
+                "text": "d",
+                "gwpp": -0.049638,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "of",
+            "score": 99.40998,
+            "dp": "normal",
+            "startMs": 5730,
+            "endMs": 5980,
+            "sylls": [
+              {
+                "text": "ax v",
+                "score": 94.37734,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "ax",
+                "gwpp": -0.116803,
+                "dp": 0
+              },
+              {
+                "text": "v",
+                "gwpp": -0.002216,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "it",
+            "score": 78.388,
+            "dp": "normal",
+            "startMs": 5980,
+            "endMs": 6340,
+            "sylls": [
+              {
+                "text": "ih t",
+                "score": 58.09618,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "ih",
+                "gwpp": -0.230616,
+                "dp": 0
+              },
+              {
+                "text": "t",
+                "gwpp": -1.139365,
+                "dp": 0
+              }
+            ]
+          }
+        ],
+        "bestDurationMs": 0
+      },
+      "audioSrc": "cloud://dev-d9gwooc6u41c18bd0.6465-dev-d9gwooc6u41c18bd0-1258596499/audio/fdfbd7a8925d6bc2/4/b24d8662d9064154d8df4c6cfea0290b.mp3",
+      "audioUrl": "https://6465-dev-d9gwooc6u41c18bd0-1258596499.tcb.qcloud.la/audio/fdfbd7a8925d6bc2/4/b24d8662d9064154d8df4c6cfea0290b.mp3",
+      "audioFile": "audio/participant-4.mp3",
+      "bytes": 42552
+    },
+    {
+      "rank": 5,
+      "nickname": "卡浪",
+      "pid": "737589ad4e366a3b260edd30",
+      "sid": "c03e6cba883002d7",
+      "devScore": 78.4,
+      "devWordScores": [
+        [
+          "figure",
+          79.7
+        ],
+        [
+          "out",
+          56.0
+        ],
+        [
+          "what",
+          63.9
+        ],
+        [
+          "you",
+          90.0
+        ],
+        [
+          "like",
+          66.4
+        ],
+        [
+          "try",
+          80.9
+        ],
+        [
+          "to",
+          67.8
+        ],
+        [
+          "become",
+          78.8
+        ],
+        [
+          "the",
+          73.5
+        ],
+        [
+          "best",
+          88.6
+        ],
+        [
+          "in",
+          99.9
+        ],
+        [
+          "the",
+          99.7
+        ],
+        [
+          "world",
+          67.6
+        ],
+        [
+          "of",
+          66.7
+        ],
+        [
+          "it",
+          81.0
+        ]
+      ],
+      "devParts": {
+        "score": 78.4,
+        "prosody": 71.7,
+        "accuracy": 69.2,
+        "fluency": 91.1,
+        "completeness": 100,
+        "weakness": 56,
+        "wordCorrect": 26.7,
+        "gates": []
+      },
+      "detail": {
+        "id": "737589ad4e366a3b260edd30",
+        "userId": 2,
+        "articleId": "fdfbd7a8925d6bc2",
+        "cookies": 82,
+        "words": [
+          {
+            "ipa": "/ˈfɪɡjɚ/",
+            "tip": "主重音在第 1 拍",
+            "text": "Figure",
+            "stress": 0,
+            "meaning": "弄明白、想清楚（figure out）",
+            "syllables": [
+              "Fig",
+              "ure"
+            ]
+          },
+          {
+            "ipa": "/aʊt/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "out",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "out"
+            ]
+          },
+          {
+            "ipa": "/wʌt/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "what",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "what"
+            ]
+          },
+          {
+            "ipa": "/jə/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "you",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "you"
+            ]
+          },
+          {
+            "ipa": "/ˈlaɪk/",
+            "tip": "",
+            "text": "like.",
+            "stress": 0,
+            "meaning": "喜欢、中意",
+            "syllables": [
+              "like."
+            ]
+          },
+          {
+            "ipa": "/ˈtɹaɪ/",
+            "tip": "",
+            "text": "Try",
+            "stress": 0,
+            "meaning": "试着、努力去",
+            "syllables": [
+              "Try"
+            ]
+          },
+          {
+            "ipa": "/tə/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "to",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "to"
+            ]
+          },
+          {
+            "ipa": "/bɪˈkʌm/",
+            "tip": "主重音在第 2 拍",
+            "text": "become",
+            "stress": 0,
+            "meaning": "成为、变成",
+            "syllables": [
+              "be",
+              "come"
+            ]
+          },
+          {
+            "ipa": "/ðə/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "the",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "the"
+            ]
+          },
+          {
+            "ipa": "/ˈbɛst/",
+            "tip": "词尾辅音连着收，别加元音",
+            "text": "best",
+            "stress": 0,
+            "meaning": "最好的（那个人）",
+            "syllables": [
+              "best"
+            ]
+          },
+          {
+            "ipa": "/ɪn/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "in",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "in"
+            ]
+          },
+          {
+            "ipa": "/ðə/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "the",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "the"
+            ]
+          },
+          {
+            "ipa": "/ˈwɝld/",
+            "tip": "词尾辅音连着收，别加元音",
+            "text": "world",
+            "stress": 1,
+            "meaning": "世界、全世界",
+            "syllables": [
+              "world"
+            ]
+          },
+          {
+            "ipa": "/əv/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "of",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "of"
+            ]
+          },
+          {
+            "ipa": "/ɪt/",
+            "tip": "功能词：轻读、含糊带过",
+            "text": "it.",
+            "stress": -1,
+            "meaning": "",
+            "syllables": [
+              "it."
+            ]
+          }
+        ],
+        "links": [
+          "两个元音相接，中间自然带一个很轻的滑音",
+          "",
+          "t / d 遇上 you 合成一个音；you 弱读成 /jə/",
+          "",
+          "词尾爆破音只做口型不出声，停住再念下一个词",
+          "",
+          "",
+          "",
+          "",
+          "美音里这里的 t 变成很轻的 /ɾ/（像汉语的 d）；in 弱读成 /ɪn/",
+          "",
+          "",
+          "",
+          ""
+        ],
+        "attempts": 1,
+        "bestScore": 78.4,
+        "worstScore": 78.4,
+        "rank": 5,
+        "participantCount": 5,
+        "lastAt": "2026-12-07T14:56:35.757Z",
+        "reachedAt": "2026-12-07T14:56:35.757Z",
+        "likeCount": 0,
+        "theme": null,
+        "scoreParts": {
+          "score": 78.4,
+          "prosody": 71.7,
+          "accuracy": 69.2,
+          "fluency": 91.1,
+          "completeness": 100,
+          "weakness": 56,
+          "wordCorrect": 26.7,
+          "gates": []
+        },
+        "audio": null,
+        "weakPoints": [],
+        "pendingSubmissionId": null,
+        "pendingScore": null,
+        "dimensions": {
+          "accuracy": 69.2,
+          "fluency": 91.1,
+          "standard": 71.7,
+          "integrity": 100
+        },
+        "bestSubmissionId": "c03e6cba883002d7",
+        "wordScores": [
+          {
+            "word": "figure",
+            "score": 79.66278,
+            "dp": "normal",
+            "startMs": 1070,
+            "endMs": 1570,
+            "sylls": [
+              {
+                "text": "f ih",
+                "score": 73.10602,
+                "accent": 1,
+                "err": 0
+              },
+              {
+                "text": "g ax",
+                "score": 57.23928,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "f",
+                "gwpp": -0.056829,
+                "dp": 0
+              },
+              {
+                "text": "ih",
+                "gwpp": -0.659007,
+                "dp": 0
+              },
+              {
+                "text": "g",
+                "gwpp": -0.252436,
+                "dp": 0
+              },
+              {
+                "text": "ax",
+                "gwpp": -1.057623,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "out",
+            "score": 56.03804,
+            "dp": "normal",
+            "startMs": 1570,
+            "endMs": 1700,
+            "badPhones": [
+              "aw",
+              "t"
+            ],
+            "sylls": [
+              {
+                "text": "aw t",
+                "score": 36.78794,
+                "accent": 0,
+                "err": 1
+              }
+            ],
+            "phones": [
+              {
+                "text": "aw",
+                "gwpp": -4.931158,
+                "dp": 0
+              },
+              {
+                "text": "t",
+                "gwpp": -4.683255,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "what",
+            "score": 63.9477,
+            "dp": "normal",
+            "startMs": 1700,
+            "endMs": 2020,
+            "badPhones": [
+              "aa",
+              "t"
+            ],
+            "sylls": [
+              {
+                "text": "w aa t",
+                "score": 57.588,
+                "accent": 0,
+                "err": 1
+              }
+            ],
+            "phones": [
+              {
+                "text": "w",
+                "gwpp": -0.008152,
+                "dp": 0
+              },
+              {
+                "text": "aa",
+                "gwpp": -4.269014,
+                "dp": 0
+              },
+              {
+                "text": "t",
+                "gwpp": -5.617263,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "you",
+            "score": 89.98838,
+            "dp": "normal",
+            "startMs": 2020,
+            "endMs": 2120,
+            "sylls": [
+              {
+                "text": "y uw",
+                "score": 74.42796,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "y",
+                "gwpp": -0.681613,
+                "dp": 0
+              },
+              {
+                "text": "uw",
+                "gwpp": -0.017391,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "like",
+            "score": 66.35622,
+            "dp": "normal",
+            "startMs": 2120,
+            "endMs": 2580,
+            "badPhones": [
+              "l"
+            ],
+            "sylls": [
+              {
+                "text": "l ay k",
+                "score": 54.29964,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "l",
+                "gwpp": -4.224706,
+                "dp": 0
+              },
+              {
+                "text": "ay",
+                "gwpp": -2.221232,
+                "dp": 0
+              },
+              {
+                "text": "k",
+                "gwpp": -0.112911,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "try",
+            "score": 80.88308,
+            "dp": "normal",
+            "startMs": 2940,
+            "endMs": 3220,
+            "sylls": [
+              {
+                "text": "tr ay",
+                "score": 66.82448,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "tr",
+                "gwpp": -0.948768,
+                "dp": 0
+              },
+              {
+                "text": "ay",
+                "gwpp": -0.05206,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "to",
+            "score": 67.78134,
+            "dp": "normal",
+            "startMs": 3220,
+            "endMs": 3380,
+            "sylls": [
+              {
+                "text": "t uw",
+                "score": 60.5266,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "t",
+                "gwpp": -3.504538,
+                "dp": 0
+              },
+              {
+                "text": "uw",
+                "gwpp": -0.1712,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "become",
+            "score": 78.75332,
+            "dp": "normal",
+            "startMs": 3380,
+            "endMs": 4000,
+            "badPhones": [
+              "ah"
+            ],
+            "sylls": [
+              {
+                "text": "b ih",
+                "score": 99.66346,
+                "accent": 0,
+                "err": 0
+              },
+              {
+                "text": "k ah m",
+                "score": 56.83154,
+                "accent": 1,
+                "err": 1
+              }
+            ],
+            "phones": [
+              {
+                "text": "b",
+                "gwpp": -0.005178,
+                "dp": 0
+              },
+              {
+                "text": "ih",
+                "gwpp": -0.001567,
+                "dp": 0
+              },
+              {
+                "text": "k",
+                "gwpp": -0.031297,
+                "dp": 0
+              },
+              {
+                "text": "ah",
+                "gwpp": -4.31802,
+                "dp": 0
+              },
+              {
+                "text": "m",
+                "gwpp": -2.601734,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "the",
+            "score": 73.48722,
+            "dp": "normal",
+            "startMs": 4000,
+            "endMs": 4140,
+            "sylls": [
+              {
+                "text": "dh ax",
+                "score": 62.97822,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "dh",
+                "gwpp": -0.114643,
+                "dp": 0
+              },
+              {
+                "text": "ax",
+                "gwpp": -1.784834,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "best",
+            "score": 88.62534,
+            "dp": "normal",
+            "startMs": 4140,
+            "endMs": 4560,
+            "sylls": [
+              {
+                "text": "b eh s t",
+                "score": 76.08908,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "b",
+                "gwpp": -0.186507,
+                "dp": 0
+              },
+              {
+                "text": "eh",
+                "gwpp": -0.089883,
+                "dp": 0
+              },
+              {
+                "text": "s",
+                "gwpp": -1.469402,
+                "dp": 0
+              },
+              {
+                "text": "t",
+                "gwpp": -0.070645,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "in",
+            "score": 99.93156,
+            "dp": "normal",
+            "startMs": 4560,
+            "endMs": 4740,
+            "sylls": [
+              {
+                "text": "ih n",
+                "score": 98.26328,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "ih",
+                "gwpp": -0.03529,
+                "dp": 0
+              },
+              {
+                "text": "n",
+                "gwpp": -6e-05,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "the",
+            "score": 99.66384,
+            "dp": "normal",
+            "startMs": 4740,
+            "endMs": 4850,
+            "sylls": [
+              {
+                "text": "dh ax",
+                "score": 95.31438,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "dh",
+                "gwpp": -0.097435,
+                "dp": 0
+              },
+              {
+                "text": "ax",
+                "gwpp": -0.000874,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "world",
+            "score": 67.60576,
+            "dp": "normal",
+            "startMs": 4850,
+            "endMs": 5250,
+            "sylls": [
+              {
+                "text": "w er l d",
+                "score": 52.58098,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "w",
+                "gwpp": -0.000399,
+                "dp": 0
+              },
+              {
+                "text": "er",
+                "gwpp": -2.994889,
+                "dp": 0
+              },
+              {
+                "text": "l",
+                "gwpp": -1.721223,
+                "dp": 0
+              },
+              {
+                "text": "d",
+                "gwpp": -1.373525,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "of",
+            "score": 66.74878,
+            "dp": "normal",
+            "startMs": 5250,
+            "endMs": 5540,
+            "badPhones": [
+              "ax"
+            ],
+            "sylls": [
+              {
+                "text": "ax v",
+                "score": 68.11884,
+                "accent": 0,
+                "err": 1
+              }
+            ],
+            "phones": [
+              {
+                "text": "ax",
+                "gwpp": -6.964054,
+                "dp": 0
+              },
+              {
+                "text": "v",
+                "gwpp": -0.005518,
+                "dp": 0
+              }
+            ]
+          },
+          {
+            "word": "it",
+            "score": 80.99164,
+            "dp": "normal",
+            "startMs": 5590,
+            "endMs": 5900,
+            "sylls": [
+              {
+                "text": "ih t",
+                "score": 65.57466,
+                "accent": 0,
+                "err": 0
+              }
+            ],
+            "phones": [
+              {
+                "text": "ih",
+                "gwpp": -0.454504,
+                "dp": 0
+              },
+              {
+                "text": "t",
+                "gwpp": -0.390482,
+                "dp": 0
+              }
+            ]
+          }
+        ],
+        "bestDurationMs": 6804
+      },
+      "audioSrc": "cloud://dev-d9gwooc6u41c18bd0.6465-dev-d9gwooc6u41c18bd0-1258596499/audio/fdfbd7a8925d6bc2/2/96dac3673ca02f3cf642fdd5cdcecf76.mp3",
+      "audioUrl": "https://6465-dev-d9gwooc6u41c18bd0-1258596499.tcb.qcloud.la/audio/fdfbd7a8925d6bc2/2/96dac3673ca02f3cf642fdd5cdcecf76.mp3",
+      "audioFile": "audio/participant-5.mp3",
+      "bytes": 40824
+    }
+  ]
+}

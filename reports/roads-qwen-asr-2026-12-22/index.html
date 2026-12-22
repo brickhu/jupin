@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>All roads lead to Rome · Qwen ASR 单条补测</title>
+<style>
+:root{--bg:#f6f3ed;--card:#fffdf8;--ink:#1f2b2a;--muted:#68736f;--line:#e5ddce;--teal:#0f766e;--amber:#995c0a;--red:#ab2f20;}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65}
+.page{max-width:900px;margin:0 auto;padding:32px 20px 60px} .eyebrow{font-size:12px;letter-spacing:.14em;color:var(--teal);font-weight:700;margin:0 0 8px} h1{font-size:30px;line-height:1.25;margin:0 0 14px} h2{font-size:20px;margin:34px 0 10px}
+.quote{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--teal);border-radius:4px;padding:16px 20px;margin:0 0 18px;font-family:Georgia,"Times New Roman",serif;font-size:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin:16px 0}
+audio{width:100%;height:36px;margin:8px 0 4px} .muted{color:var(--muted);font-size:12.5px} a{color:var(--teal)}
+.label{font-size:12px;color:var(--muted);letter-spacing:.04em;margin:12px 0 2px}
+.trans{font-family:Georgia,"Times New Roman",serif;font-size:22px;line-height:1.55}
+.trans mark{background:#fbe2d2;color:#9a3d16;padding:0 4px;border-radius:3px}
+.trans .same{background:#e3f1ec;color:#0f5e55;padding:0 4px;border-radius:3px}
+.warn{background:#fff6e3;border:1px solid #f0dfab;border-radius:10px;padding:14px 18px;margin:16px 0;font-size:13.5px}
+table{border-collapse:collapse;width:100%;font-size:13px} th,td{padding:8px 10px;border-top:1px solid #eee6d8;text-align:left;vertical-align:top} th{color:var(--muted);font-weight:600;font-size:12px;border-top:0} code{background:#f1ede4;border-radius:4px;padding:1px 4px;font-size:12px}
+.big{font-size:30px;font-weight:800} .dim{color:var(--muted);font-size:13px}
+ul{margin:6px 0;padding-left:22px} li{margin:5px 0}
+@media(max-width:600px){.page{padding:22px 14px 50px}h1{font-size:25px}.trans{font-size:19px}}
+</style></head><body><main class="page">
+<p class="eyebrow">DEV · 2026-12-22 · 单条补测 · Qwen3-ASR</p>
+<h1>All roads lead to Rome.<br>Qwen ASR 直接听写</h1>
+<blockquote class="quote">“All roads lead to Rome. Yet, some people have been living there ever since they were born.”</blockquote>
+<div class="card">
+  <div class="label">现在可取的录音 · 第 2 次提交（当前被采纳）</div>
+  <div><span class="big">88.46</span> <span class="dim">分 · 8.96s · 2026-12-22T07:43:28.246Z</span></div>
+  <audio controls preload="metadata" src="roads-recording.mp3"></audio>
+  <div><a href="roads-recording.mp3" target="_blank">单独打开音频</a> <span class="muted">· submission 1e32865cd4048c53</span></div>
+</div>
+<div class="card">
+  <div class="label">Qwen3-ASR 听写 · <code>qwen3-asr-flash</code> · 仅输入 mp3 + language=en，无原文/提示词（返回 usage.seconds=8，请求 0.66s）</div>
+  <div class="trans">All <span class="same">roads</span> lead to Rome. <mark>Yes</mark>, some people have been living there ever since they were born.</div>
+  <p class="muted">与原文对照：17 个词中 16 个一致；唯一差异是 <b>Yet → Yes</b>。Qwen 把 <b>roads</b> 写成了带 s 的 roads（没有写成 road）。</p>
+</div>
+<div class="warn">
+<b>说明：</b>能取到的“road to rome”录音是第二次提交（15:43，总分 88.46，音频 8.96s）。第一次提交（15:38，总分 64.92，15.19s，就是 <code>roads</code> 词分 78.67、讯飞标 <code>r ow dz</code> 67.1 / err=1 / <code>dz</code> gwpp −8.12 的那次）的音频已经被替换——<code>GET /api/challenge/cd675560245b7851/audio</code> 返回 <b>404「录音不存在」</b>，所以没能对第一次那个“road”音频跑 ASR。上面的 ASR 结果是第二次。
+</div>
+<h2>两次提交的 roads 与讯飞</h2>
+<div class="card"><table>
+<tr><th>提交</th><th>总分</th><th>讯飞 roads</th><th>音节 / 错音</th><th>音频</th></tr>
+<tr><td>第 1 次<br><code>cd675560245b7851</code><br><span class="muted">15:38 · 15.19s</span></td><td>64.92</td><td>78.67 分<br><code>dp=normal</code></td><td><code>r ow dz</code> 67.1 · err=1<br>badPhones: dz · dz gwpp -8.12</td><td>已被替换<br>API 404</td></tr>
+<tr><td>第 2 次<br><code>1e32865cd4048c53</code><br><span class="muted">15:43 · 8.96s</span></td><td>88.46</td><td>96.84 分<br><code>dp=normal</code></td><td><code>r ow dz</code> 86.3 · err=0<br>badPhones: 无 · dz gwpp -0.40</td><td><a href="roads-recording.mp3">roads-recording.mp3</a></td></tr>
+</table></div>
+<h2>怎么读这个结果</h2>
+<div class="card"><ul>
+<li><b>ASR 没把 roads 听成 road。</b>它写的是带 s 的 roads——即使读音含糊或词尾漏了，ASR 也会按上下文把词补成符合语法和搭配的目标词，所以它<b>不能</b>用来判“这个词有没有读准”。</li>
+<li><b>ASR 自己也会错：</b>把 <code>Yet</code> 听成了 <code>Yes</code>（17 词错 1 词）。它是文本听写模型，没有逐词时间戳、置信度或发音分。</li>
+<li>要确认“roads 有没有把词尾 /dz/ 读出来”，仍要看讯飞的音节检错 <code>serr_msg</code>/<code>gwpp</code> 或人工听；ASR 文本不作为读音对错证据。</li>
+</ul></div>
+<p class="muted">原始数据：<a href="qwen-asr.json">qwen-asr.json</a> · <a href="submission.json">第 1 次提交</a> · <a href="latest-submission.json">第 2 次提交</a> · <a href="roads-recording.mp3">第 2 次音频</a>。</p>
+</main></body></html>
