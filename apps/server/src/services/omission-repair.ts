@@ -1,12 +1,12 @@
-import { pcmToWav } from '@jushuo/shared'
+import { COMPLETENESS_MIN, pcmToWav } from '@jushuo/shared'
 import { env } from '../env'
 import type { WordScore } from '../engines/types'
 
 /**
- * 讯飞完整度 85–99 时的「假漏读」复核。
+ * 讯飞**原始**完整度 90–99 时的「假漏读」复核。
  *
  * 只在三件事同时成立时才有必要花钱：
- *   1. 原文完整度在 [85, 99]（<85 不出分；>99 直接按 100）；
+ *   1. 原始完整度在 [90, 99]（<90 门槛拒收；>99 不需要复核）；
  *   2. 词级节点真的是省略：dp=omission、时长为 0、词分 0；
  *   3. 另一个引擎此前把该词读出来了（本函数用 System One 的 choice）。
  *
@@ -157,7 +157,7 @@ export async function judgeOmission(args: {
 }
 
 /**
- * 讯飞完整度 85–99 才调用。只修「System One 判定读了」的 0 时长 omission；
+ * 原始完整度 90–99 才调用。只修「System One 判定读了」的 0 时长 omission；
  * 判“漏读”或 unknown 时一个都不动。失败绝不抛给主评分。
  */
 export async function repairOmissions(args: {
@@ -168,7 +168,7 @@ export async function repairOmissions(args: {
   referenceWordCount: number
   deps?: JudgeDeps
 }): Promise<OmissionRepairOutcome | null> {
-  if (args.rawIntegrity < 85 || args.rawIntegrity > 99) return null
+  if (args.rawIntegrity < COMPLETENESS_MIN || args.rawIntegrity > 99) return null
   const candidates = omissionCandidates(args.words)
   if (candidates.length === 0) return null
   const fixed: OmissionCandidate[] = []

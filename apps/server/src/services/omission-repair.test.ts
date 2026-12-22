@@ -87,7 +87,7 @@ describe('repairOmissions —— System One choice', () => {
     expect(r).toBeNull()
   })
 
-  it('完整度不在 85–99 区间不调用（<85 不出分，>99 按 100）', async () => {
+  it('原始完整度不在 90–99 区间不调用（<90 门槛拒收，>99 不需要复核）', async () => {
     const fetchImpl = vi.fn()
     for (const rawIntegrity of [84.9, 99.1]) {
       await repairOmissions({

@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest'
 import { WORD_GREEN_LINE, WORD_RED_LINE, WORD_YELLOW_LINE } from './constants/index'
 import {
   checkValidity,
+  correctedWordScore,
   diagnose,
   formatScore,
+  SCORE_BLEND,
   SCORE_WEIGHTS,
   scoreSentence,
   sentenceScore,
@@ -16,94 +18,93 @@ import {
  * ⚠️ 这里的每一条都是**产品口径**，不是数值精度：
  *    写错了不会报错，只会让所有人的分悄悄变一个样，而排行全靠它。
  */
-const w = (score: number, dp?: 'omission' | 'mispronunciation' | 'insertion' | 'repetition') => ({ score, ...(dp ? { dp } : {}) })
-const same = (score: number, n: number) => Array.from({ length: n }, () => w(score))
+type Syll = { score: number; err?: number }
+const w = (score: number, dp?: 'omission' | 'mispronunciation' | 'insertion' | 'repetition', sylls?: Syll[]) => ({
+  score,
+  ...(dp ? { dp } : {}),
+  ...(sylls ? { sylls } : {}),
+})
+const same = (score: number, n: number) => Array.from({ length: n }, () => w(score, undefined, [{ score }]))
 
-describe('scoreSentence —— 韵律 50 / 准确 25 / 流利 25 + 四项缺口扣分', () => {
+describe('scoreSentence —— v5：基础分 20/30/50 + 修正词均 60/40', () => {
   it('没有词 → null（调用方退回引擎总分，不要给 0 分）', () => {
     expect(sentenceScore([])).toBeNull()
   })
 
-  it('⭐ 权重：韵律 50 / 准确 25 / 流利 25，和为 1', () => {
+  it('⭐ 权重：standard 50 / accuracy 20 / fluency 30，和为 1；混合 60/40', () => {
     expect(SCORE_WEIGHTS.standard).toBe(0.5)
-    expect(SCORE_WEIGHTS.accuracy).toBe(0.25)
-    expect(SCORE_WEIGHTS.fluency).toBe(0.25)
+    expect(SCORE_WEIGHTS.accuracy).toBe(0.2)
+    expect(SCORE_WEIGHTS.fluency).toBe(0.3)
     expect(SCORE_WEIGHTS.standard + SCORE_WEIGHTS.accuracy + SCORE_WEIGHTS.fluency).toBeCloseTo(1, 8)
+    expect(SCORE_BLEND).toEqual({ base: 0.6, wordMean: 0.4 })
   })
 
-  it('⭐⭐ 四项扣减都是「100−分」的缺口，分数越高扣得越少', () => {
-    const r = scoreSentence([w(90), w(80), w(70)], {
-      standard: 66, accuracy: 88, fluency: 77, integrity: 90,
-      syllableMean: 90, pitch: 80,
+  it('⭐⭐ 最终分 = 0.6×基础分 + 0.4×修正词均；完整度/pitch/音节均不再扣分', () => {
+    const r = scoreSentence([w(90, undefined, [{ score: 90 }]), w(80, undefined, [{ score: 80 }]), w(70, undefined, [{ score: 70 }])], {
+      standard: 66, accuracy: 88, fluency: 77, integrity: 95, syllableMean: 10, pitch: 10,
     })
-    // 0.5×66 + 0.25×88 + 0.25×77 = 74.25
-    // 0.02×20 + 0.01×10 + 0.01×20 + (100−90) = 10.7
-    expect(r?.score).toBeCloseTo(63.55, 5)
+    // 基础分 = .2×88 + .3×77 + .5×66 = 73.7；词均 80
+    // 最终 = .6×73.7 + .4×80 = 76.22
+    expect(r?.score).toBeCloseTo(76.22, 5)
     expect(r?.standard).toBe(66)
     expect(r?.accuracy).toBe(88)
     expect(r?.fluency).toBe(77)
     expect(r?.wordMean).toBe(80)
-    expect(r?.syllableMean).toBe(90)
-    expect(r?.pitch).toBe(80)
-    expect(r?.completeness).toBe(90)
-    expect(r?.vocabulary).toBe(80) // 旧字段别名
-    expect(r?.version).toBe('v4')
+    expect(r?.vocabulary).toBe(80)
+    expect(r?.completeness).toBe(95)
+    expect(r?.version).toBe('v5')
   })
 
-  it('⭐ 完整度 >99 按 100（99.x 的浮点尾巴不扣）', () => {
-    const r = scoreSentence(same(80, 5), {
-      standard: 80, accuracy: 80, fluency: 80, integrity: 99.1,
-      syllableMean: 100, pitch: 100,
-    })
-    expect(r?.completeness).toBe(100)
-    // 80 − 0.02×20 − 0 = 79.6
-    expect(r?.score).toBeCloseTo(79.6, 5)
-  })
-
-  it('⭐ 音节均从 words[].sylls 现算；缺 syllableMean / pitch 时不按 0 分扣', () => {
+  it('⭐ 词分不再用讯飞的 word.score；由 correctedWordScore 从 serr 现算', () => {
     const words = [
-      { score: 100, sylls: [{ score: 80 }, { score: 100 }] },
-      { score: 100, sylls: [{ score: 100 }] },
+      w(100, undefined, [{ score: 80 }, { score: 100 }]), // 平均 90
+      w(100, undefined, [{ score: 80, err: 2048 }, { score: 100 }]), // (40+100)/2 = 70
+      w(100, undefined, [{ score: 80, err: 1 }, { score: 100 }]), // (0+100)/2 = 50
     ]
     const r = scoreSentence(words, { standard: 100, accuracy: 100, fluency: 100, integrity: 100 })
+    expect(r?.wordMean).toBeCloseTo((90 + 70 + 50) / 3, 5)
+    expect(r?.score).toBeCloseTo(0.6 * 100 + 0.4 * 70, 2)
+  })
+
+  it('⭐ correct：serr 0 用 syll、2048 折半、1/2049 记 0；词内平均而非整词连坐', () => {
+    expect(correctedWordScore(w(90, undefined, [{ score: 80 }, { score: 100 }]))).toBe(90)
+    expect(correctedWordScore(w(90, undefined, [{ score: 80, err: 2048 }, { score: 100 }]))).toBe(70)
+    expect(correctedWordScore(w(90, undefined, [{ score: 80, err: 1 }, { score: 100 }]))).toBe(50)
+    expect(correctedWordScore(w(90, undefined, [{ score: 80, err: 2049 }, { score: 100 }]))).toBe(50)
+    expect(correctedWordScore(w(90, undefined, [{ score: 80, err: 2048 }, { score: 100, err: 1 }]))).toBe(20)
+  })
+
+  it('⭐ word.dp_message != normal → 该词 0 分（哪怕音节分好看）', () => {
+    for (const dp of ['omission', 'insertion', 'repetition', 'mispronunciation'] as const) {
+      expect(correctedWordScore(w(100, dp, [{ score: 100 }]))).toBe(0)
+    }
+  })
+
+  it('缺音节明细（mock / 旧引擎）退回原词分 —— 不能当全错', () => {
+    expect(correctedWordScore(w(77))).toBe(77)
+  })
+
+  it('⭐ 旧诊断字段 syllableMean 仍从 sylls 现算；缺维度时用词均兜底', () => {
+    const words = [
+      w(100, undefined, [{ score: 80 }, { score: 100 }]),
+      w(100, undefined, [{ score: 100 }]),
+    ]
+    const r = scoreSentence(words, { standard: 100, accuracy: 100, fluency: 100, integrity: 100, pitch: 60 })
     expect(r?.syllableMean).toBe(93.3)
-    expect(r?.pitch).toBe(100)
+    expect(r?.pitch).toBe(60)
+    const fallback = scoreSentence(same(90, 11), {})
+    expect(fallback?.standard).toBe(90)
+    expect(fallback?.score).toBeCloseTo(90, 5)
   })
 
-  it('⭐⭐ 词级分布通过「词均」进入扣分（0.02，不再是 0.2 权重）', () => {
-    const dims = { standard: 80, accuracy: 80, fluency: 80, integrity: 100, syllableMean: 100, pitch: 100 }
-    const flat = scoreSentence(same(80, 10), dims)
-    const spiky = scoreSentence([...same(95, 9), w(20)], dims)
-    // 词均 80 vs 87.5；扣减差 0.02×7.5 = 0.15
-    expect((spiky?.score ?? 0) - (flat?.score ?? 0)).toBeCloseTo(0.15, 5)
-  })
-
-  it('⭐⭐ 少读一个词：完整度 75 ⇒ 扣 25 分，而不是乘数', () => {
-    const r = scoreSentence(
-      [w(90), w(90), w(90), w(0, 'omission')],
-      { standard: 90, accuracy: 90, fluency: 90, referenceWordCount: 4 },
-    )
-    // 词均 67.5 ⇒ 扣 0.65；完整度 75 ⇒ 扣 25；90 − 0.65 − 25 = 64.35
-    expect(r?.completeness).toBe(75)
-    expect(r?.score).toBeCloseTo(64.35, 5)
-  })
-
-  it('⭐ referenceWordCount=0 / 缺失时退回 words.length，不能除成 1', () => {
-    const r = scoreSentence(same(80, 4), { referenceWordCount: 0 })
-    expect(r?.wordMean).toBe(80)
-    expect(r?.completeness).toBe(100)
-  })
-
-  it('拿不到引擎分时用词级分兜底（不崩、不给 0）', () => {
-    const r = scoreSentence(same(90, 11), {})
-    expect(r?.standard).toBe(90)
-    expect(r?.score).toBeCloseTo(89.8, 5)
-  })
-
-  it('⭐ weakness = 最差的那个词；wordCorrect = 绿词率（只做诊断/排序）', () => {
-    const r = scoreSentence([...same(90, 10), w(20)], { accuracy: 90, fluency: 90 })
-    expect(r?.weakness).toBe(20)
-    expect(r?.wordCorrect).toBeCloseTo((10 / 11) * 100, 0)
+  it('⭐ weakness / wordCorrect 也按修正后词分（只做诊断/排序，不参与加权）', () => {
+    const words = [
+      ...Array.from({ length: 4 }, () => w(100, undefined, [{ score: 100 }])),
+      w(100, undefined, [{ score: 80, err: 1 }]),
+    ]
+    const r = scoreSentence(words, { accuracy: 100, fluency: 100, standard: 100 })
+    expect(r?.weakness).toBe(0)
+    expect(r?.wordCorrect).toBeCloseTo(80, 5)
   })
 
   it('⭐ 原始总分保留 5 位小数，展示仍是一位小数', () => {
@@ -137,20 +138,20 @@ describe('scoreSentence —— 韵律 50 / 准确 25 / 流利 25 + 四项缺口�
  * 实测依据：中英混读（完整 57.1 / 读准 25）在旧口径下拿了 49 分，
  * 这类必须不出分（见 docs/design/speaking-assessment.md §4.1）。
  */
-describe('checkValidity —— 完整度 <85 不出分', () => {
-  it('⭐ 完整度 <85 ⇒ INCOMPLETE_READING', () => {
+describe('checkValidity —— 原始完整度 <90 不出分', () => {
+  it('⭐ 原始完整度 <90 ⇒ INCOMPLETE_READING', () => {
     const words = [...same(90, 2), ...Array.from({ length: 6 }, () => w(0))]
     expect(checkValidity(words, { integrity: 57.1 })).toBe('INCOMPLETE_READING')
   })
 
-  it('⭐ 85 是边界：84.9 不出分，85 通过', () => {
+  it('⭐ 90 是边界：89.9 不出分，90 通过', () => {
     const words = [...same(90, 5), ...Array.from({ length: 2 }, () => w(0))]
-    expect(checkValidity(words, { integrity: 84.9 })).toBe('INCOMPLETE_READING')
-    expect(checkValidity(words, { integrity: 85 })).toBeNull()
+    expect(checkValidity(words, { integrity: 89.9 })).toBe('INCOMPLETE_READING')
+    expect(checkValidity(words, { integrity: 90 })).toBeNull()
   })
 
-  it('⭐ 85–99 仍通过（由服务端做漏读修复）', () => {
-    expect(checkValidity(same(90, 7), { integrity: 96.3 })).toBeNull()
+  it('⭐ 90–99 仍通过（原始 integrity 直接做门槛）', () => {
+    expect(checkValidity(same(90, 7), { integrity: 90.1 })).toBeNull()
     expect(checkValidity(same(90, 7), { integrity: 99 })).toBeNull()
   })
 

@@ -1,15 +1,14 @@
 /**
- * ⭐ 一句话的总分（2026-12-16 定，v4）：
+ * ⭐ 一句话的总分（2026-12-22 定，v5）：
  *
- *   0.50×韵律 + 0.25×准确 + 0.25×流利
- *   − 0.02×(100−词均) − 0.01×(100−音节均) − 0.01×(100−pitch) − (100−完整度)
+ *   基础分 = 0.20×accuracy + 0.30×fluency + 0.50×standard
+ *   final  = 0.60×基础分 + 0.40×修正词均
  *
- * · 韵律 / 准确 / 流利：直接取讯飞句级 standard / accuracy / fluency；
- * · 词均：讯飞返回的全部 word.total_score 的算术平均（漏读词按 0 分在内）；
- *   音节均：全部 syll_score 的平均；
- * · pitch：本地 F0 语调相似度（用户音 vs 同句默认标准音，0–100）；
- * · 完整度：0–100 的**有效**完整度（>99 按 100，85–99 先由服务端做漏读修复）。
- * · 四项扣减是**缺口**：越高越好，越高扣得越少。缺数据不按 0 分扣。
+ * · 基础分三维直接取讯飞句级 accuracy / fluency / standard。
+ * · 修正词均 = 修正词分的算术平均（词分见 correctedWordScore）。
+ * · 不做标准音归一化；**分数上限不保证为 100**——乘数/加权通常 <1。
+ * · 旧 v4 的 wordMean/音节均/pitch 缺口扣分与完整度扣分全部退役；
+ *   integrity 只在 checkValidity 做门槛（原始值 <90 拒收），不进公式。
  * · 原始分保留 **5 位小数**（给排行榜拉开并列），展示时统一 1 位。
  *
  * ⚠️ 纯函数、零依赖：这类规则最容易错在边界上，必须能在 Node 里逐条钉住
@@ -21,23 +20,19 @@ export const SCORE_WEIGHTS = {
   /** 韵律 = 讯飞 standard_score */
   standard: 0.5,
   /** 准确 = 讯飞 accuracy_score */
-  accuracy: 0.25,
+  accuracy: 0.2,
   /** 流利 = 讯飞 fluency_score */
-  fluency: 0.25,
+  fluency: 0.3,
 } as const
 
-/** 四个 0–100 细节分各自的扣分率：乘「距满分还差多少」 */
-export const SCORE_DEDUCTION_RATES = {
-  wordMean: 0.02,
-  syllableMean: 0.01,
-  pitch: 0.01,
-  completeness: 1,
+/** 最终分里基础分与修正词分的混合权重 */
+export const SCORE_BLEND = {
+  base: 0.6,
+  wordMean: 0.4,
 } as const
 
-/** 讯飞完整度低于此值：这次不算（不出分） */
-export const COMPLETENESS_MIN = 85
-/** 讯飞完整度高于此值：按满分算（避免 99.x 的浮点尾巴被扣） */
-export const COMPLETENESS_SNAP = 99
+/** 讯飞**原始** integrity_score 低于此值：这次不算（不出分） */
+export const COMPLETENESS_MIN = 90
 
 /** 判定「长停顿」的阈值（毫秒）—— 单个句子内部，词间超过它就是一次卡顿 */
 const LONG_GAP_MS = 400
@@ -47,7 +42,7 @@ export interface ScorableWord {
   /** 增漏信息；拿不到时按 normal 处理 */
   dp?: 'normal' | 'omission' | 'insertion' | 'repetition' | 'mispronunciation'
   /** 音节分；讯飞返回。缺这个字段 = 引擎没给，不是「音节都是 0 分」 */
-  sylls?: { score: number }[]
+  sylls?: { score: number; err?: number }[]
 }
 
 export interface SentenceSignals {
@@ -56,20 +51,20 @@ export interface SentenceSignals {
   fluency?: number
   standard?: number
   integrity?: number
-  /** 音节平均分（0–100）；未传时从 words[].sylls 现算 */
+  /** 旧字段（仅诊断）：原始 syll_score 平均；不进总分 */
   syllableMean?: number
-  /** 用户与标准音的 pitch 相似度（0–100）；未传/无参照时不扣这一项 */
+  /** 旧字段（仅诊断）：用户与标准音的 pitch 相似度；不进总分 */
   pitch?: number
   /**
    * 词均（0–100）的显式覆盖。
    * ⚠️ 误漏读修复后，被修复的词不进入词均分母 —— 由调用方传修复后的均值。
    */
   wordMean?: number
-  /** 音节级检错率 0..1（引擎没返回 syll 时为 undefined） */
+  /** 旧诊断字段：音节级检错率 0..1（不进总分；词分直接看每个 syll.err） */
   syllableErrorRate?: number
-  /** 词间长停顿的**次数** */
+  /** 旧诊断字段：词间长停顿的**次数** */
   longGapCount?: number
-  /** 最长的一次词间停顿（毫秒） */
+  /** 旧诊断字段：最长的一次词间停顿（毫秒） */
   longestGapMs?: number
   /** 参考文本的词数 —— 只用于绿词率 / 完整度兜底（词均按返回词数平均） */
   referenceWordCount?: number
@@ -84,20 +79,21 @@ export type ScoreParts = Omit<ScoreBreakdown, 'score'>
 export interface ScoreBreakdown {
   /** 最终分（0–100，原始值保留 5 位小数） */
   score: number
-  /** 新口径的三个基础项，各自 0–100 */
+  /** 三个基础项，各自 0–100（讯飞原始句级分） */
   standard: number
   accuracy: number
   fluency: number
-  /** 词均 / 音节均 / pitch 相似度，0–100（用于扣减与解释） */
+  /** 修正词均（0–100）—— 最终分 40% 用的就是它 */
   wordMean: number
+  /** 旧字段（仅诊断）：原始音节均分 / pitch 相似度，不进 v5 总分 */
   syllableMean: number
   pitch: number
-  /** 完整度的展示用别名（0–100） */
+  /** 讯飞原始 integrity_score（0–100）；只在 checkValidity 当门槛 */
   completeness: number
   /** 旧版「词汇」字段：等于 wordMean，保留给历史调用方 */
   vocabulary: number
-  /** 口径版本；新记录是 v4，老记录没有 */
-  version?: 'v4'
+  /** 口径版本；新记录是 v5，老记录可能没有或为 v4 */
+  version?: 'v4' | 'v5'
   /** 最差的那个词 —— 只给诊断用，不参与加权 */
   weakness: number
   /** 读准率（绿词占比，0–100）—— 榜单并列时的排序键，不参与总分 */
@@ -107,6 +103,29 @@ export interface ScoreBreakdown {
 }
 
 const clamp100 = (v: number): number => Math.max(0, Math.min(100, v))
+
+/**
+ * ⭐ v5 修正词分（2026-12-22 定）：
+ *   · 词级增漏读（dp != normal）→ 0；
+ *   · 逐音节：serr 0 → syll_score；serr 2048（需要重读但没重读）→ syll_score×0.5；
+ *     serr 1 / 2049（读错，2049 还含重读错）→ 0；其它未知非零码按错处理；
+ *   · 词分 = 音节分之和 ÷ 音节数（错误音节记 0，不是整词连坐）。
+ *   · 没有音节明细（mock / 旧数据）→ 退回词级原始分；「没给」不能当「全错」。
+ * ⚠️ 旧引擎的 word.total_score 是宽松分，不再直接当词分。
+ */
+export function correctedWordScore(word: ScorableWord): number {
+  if ((word.dp ?? 'normal') !== 'normal') return 0
+  const sylls = word.sylls
+  if (!sylls || sylls.length === 0) return Number.isFinite(word.score) ? clamp100(word.score) : 0
+  let total = 0
+  for (const s of sylls) {
+    const raw = Number.isFinite(s.score) ? s.score : 0
+    if (s.err === 2048) total += raw * 0.5
+    else if (s.err === 0 || s.err === undefined) total += raw
+    // serr_msg 1 / 2049（及其它未知非零码）→ 读错，记 0
+  }
+  return clamp100(total / sylls.length)
+}
 
 /** 从词级时间戳里找词间停顿 —— 引擎不给，得自己算 */
 export function speechGaps(words: { startMs: number; endMs: number }[]): {
@@ -133,8 +152,8 @@ export function speechGaps(words: { startMs: number; endMs: number }[]): {
 export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = {}): ScoreBreakdown | null {
   if (words.length === 0) return null
 
-  const scores = words.map((w) => (Number.isFinite(w.score) ? w.score : 0))
-  /** 词均 = 讯飞返回的 word.total_score 平均（含 0 分漏读词；不含 sil） */
+  const scores = words.map(correctedWordScore)
+  /** 词均 = 全部词按 v5 修正词分求平均（漏读/增读/回读词已在 correctedWordScore 里记 0） */
   const mean = scores.reduce((a, b) => a + b, 0) / scores.length
   /** 绿词率的分母沿用参考词数（诊断排序用；旧字段保留） */
   const wordCount = signals.referenceWordCount && signals.referenceWordCount > 0
@@ -149,39 +168,26 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
     signals.syllableMean ?? (syllScores.length ? syllScores.reduce((a, b) => a + b, 0) / syllScores.length : 100),
   )
 
-  /**
-    * 三个基础项：缺标准度时退回准确度（老引擎/mock 没有韵律分），
-   * 缺准确度/流利度时用词均兜底。缺 pitch 时不扣，而不是按 0 分重罚。
-   */
+  /** 三个基础项：缺标准度时退回准确度（老引擎/mock 没有韵律分），缺项用词均兜底 */
   const standard = clamp100(signals.standard ?? signals.accuracy ?? mean)
   const accuracy = clamp100(signals.accuracy ?? mean)
   const fluency = clamp100(signals.fluency ?? mean)
   const pitch = clamp100(signals.pitch ?? 100)
 
-  /**
-   * 完整度：优先用引擎给的值（原生 0–100），没有才用词覆盖率。
-   * >99 的浮点尾巴按 100（用户 2026-12-16 定）；<85 的拦截在 checkValidity。
-   * ⚠️ 85–99 的漏读修复在服务端做；这里拿到的 integrity 应是修复后的值。
-   */
+  /** 完整度：原始讯飞 integrity_score；只有 checkValidity 门槛用它，不进公式 */
   const readWords = words.filter((w) => w.dp !== 'omission').length
   const referenceWords = signals.referenceWordCount && signals.referenceWordCount > 0
     ? signals.referenceWordCount
     : words.length
   const coverage = referenceWords > 0 ? readWords / referenceWords : 1
-  const rawCompleteness = clamp100(signals.integrity ?? coverage * 100)
-  const completeness = rawCompleteness > COMPLETENESS_SNAP ? 100 : rawCompleteness
+  const completeness = clamp100(signals.integrity ?? coverage * 100)
 
   const base = clamp100(
     SCORE_WEIGHTS.standard * standard +
       SCORE_WEIGHTS.accuracy * accuracy +
       SCORE_WEIGHTS.fluency * fluency,
   )
-  const deductions =
-    SCORE_DEDUCTION_RATES.wordMean * (100 - wordMean) +
-    SCORE_DEDUCTION_RATES.syllableMean * (100 - syllableMean) +
-    SCORE_DEDUCTION_RATES.pitch * (100 - pitch) +
-    SCORE_DEDUCTION_RATES.completeness * (100 - completeness)
-  const score = clamp100(base - deductions)
+  const score = clamp100(base * SCORE_BLEND.base + wordMean * SCORE_BLEND.wordMean)
 
   return {
     score: round5(score),
@@ -193,7 +199,7 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
     pitch: round1(pitch),
     vocabulary: round5(wordMean),
     completeness: round1(completeness),
-    version: 'v4',
+    version: 'v5',
     /** ⭐ 最差的那个词 —— **只给诊断用**，不参与加权 */
     weakness: round1(Math.min(...scores)),
     /** ⭐ 读准率（绿词占比）—— 只给并列排序/展示用 */
@@ -203,9 +209,10 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
 }
 
 /**
- * ⭐⭐ **有效性判定**（2026-12-16 定，v4）—— 打分之前拦：
+ * ⭐⭐ **有效性判定**（2026-12-22 定，v5）—— 打分之前拦：
  *   · 没有词级数据 ⇒ CONTENT_MISMATCH；
- *   · 讯飞 integrity <85 ⇒ INCOMPLETE_READING（85–99 的误漏读修复在服务端）；
+ *   · 讯飞**原始** integrity_score <90 ⇒ INCOMPLETE_READING；
+ *     原始值直接当门槛，不用假漏读复核后的抬高值。
  *   · 引擎侧 is_rejected / except_info ≠0 更早抛，见 engines/xfyun.ts。
  */
 export type InvalidCode = 'CONTENT_MISMATCH' | 'INCOMPLETE_READING'

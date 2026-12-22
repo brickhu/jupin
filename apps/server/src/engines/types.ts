@@ -45,7 +45,10 @@ export interface ScoreResult {
 
 export interface WordScore {
   word: string
-  /** 0–100 */
+  /**
+   * 0–100；v5 修正词分：逐音节 serr 0→syll_score / 2048→×0.5 / 1、2049→0，
+   * 词内按音节平均；dp != normal → 0。没有音节明细的引擎/旧数据才退回原词分。
+   */
   score: number
   /** IPA（有道返回；讯飞没有） */
   ipa?: string

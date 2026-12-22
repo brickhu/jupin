@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import WebSocket from 'ws'
 import { XMLParser } from 'fast-xml-parser'
+import { correctedWordScore } from '@jushuo/shared'
 /** ⚠️ 必须**值导入**（它是 class，不能走 import type） */
 import { EngineRejectedError } from './types'
 import type { ScoreDimensions, ScoreEngine, ScoreOptions, ScoreResult, WordScore } from './types'
@@ -345,10 +346,17 @@ export function parseIseXml(xml: string): ScoreResult {
           dp: Number(p['@_dp_message'] ?? 0),
         }))
         .filter((p: { text: string }) => p.text !== '')
+      const dp = DP_MAP[Number(w['@_dp_message'] ?? 0)] ?? 'normal'
       return {
         word: String(w['@_content'] ?? ''),
-        score: Number(w['@_total_score'] ?? 0),
-        dp: DP_MAP[Number(w['@_dp_message'] ?? 0)] ?? 'normal',
+        /**
+         * ⭐ v5 词分：不再用讯飞宽松的 word.total_score 当词分。
+         * 有音节明细就按 serr_msg 修正（见 correctedWordScore）；
+         * 无音节明细的老格式 / mock 退回引擎词分。
+         * 原始 XML 仍然完整保存在 raw 里（含 total_score）。
+         */
+        score: correctedWordScore({ score: Number(w['@_total_score'] ?? 0), dp, sylls: syllDetails }),
+        dp,
         // ⚠️ beg_pos/end_pos 单位是帧，每帧 10ms
         startMs: startFrame * 10,
         endMs: endFrame * 10,
@@ -357,10 +365,10 @@ export function parseIseXml(xml: string): ScoreResult {
         ...(phoneDetails.length ? { phones: phoneDetails } : {}),
       }
     })
-    // ⚠️ ISE 会给**静音段**也造一个 content="sil" 的"词"（录音里有停顿时就会出现）。
-    //    它不是用户读的词，留着会**打乱「第 n 个词 ↔ 第 n 个评分」的按位对应**，
-    //    表现是词级上色整体错位 —— 这比不显示更难查。
-    .filter((w: WordScore) => w.word.toLowerCase() !== 'sil')
+    // ⚠️ ISE 会把静音 / 噪音也造成占位"词"：sil / silv 是静音，fil 是噪音。
+    //    它们不是用户读的词，留着会**打乱「第 n 个词 ↔ 第 n 个评分」的按位对应**，
+    //    还会被当成 0 分词混进词均（尤其 fil 没有 total_score）——必须一并剔除。
+    .filter((w: WordScore) => !['sil', 'silv', 'fil'].includes(w.word.toLowerCase()))
 
   const sentences = allSentences.map((s: any) => ({
     text: String(s['@_content'] ?? ''),

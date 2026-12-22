@@ -2,12 +2,10 @@ import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
 import {
   checkValidity,
   COMPLETENESS_MIN,
-  COMPLETENESS_SNAP,
   compareProsody,
   f0Track,
   pcmInt16ToFloat32,
   scoreSentence,
-  speechGaps,
   wordCountOf,
 } from '@jushuo/shared'
 import type { F0Frame, InvalidCode, ScoreBreakdown } from '@jushuo/shared'
@@ -32,8 +30,8 @@ import { repairOmissions } from './omission-repair'
 
 /**
  * 标准音的 F0 参照按「句子 + 实际取用的标准音」在**进程内**缓存。
- * ⚠️ 这里只做本地音频分析（解码 + YIN），**不调讯飞**：pitch 是本地算的，
- *    讯飞只评用户音频一次。
+ * ⚠️ 这里只做本地音频分析（解码 + YIN），**不调讯飞**；v5 起 pitch 只存诊断，
+ *    不进总分，讯飞仍只评用户音频一次。
  */
 const standardF0Cache = new Map<string, Promise<F0Frame[] | null>>()
 
@@ -57,7 +55,7 @@ async function standardF0Track(article: {
     return await pending
   } catch (err) {
     standardF0Cache.delete(key)
-    console.warn('[scoring] 标准音 F0 参照拿不到（不扣 pitch 项）：' + (err as Error).message)
+    console.warn('[scoring] 标准音 F0 参照拿不到（pitch 诊断缺省）：' + (err as Error).message)
     return null
   }
 }
@@ -263,20 +261,20 @@ try {
 }
 
 /**
- * 总分口径（2026-12-16 定，v4）：
- *   0.50×韵律 + 0.25×准确 + 0.25×流利
- *   − 0.02×(100−词均) − 0.01×(100−音节均) − 0.01×(100−pitch) − (100−完整度)
+ * 总分口径（2026-12-22 定，v5）：
+ *   基础分 = 0.20×accuracy + 0.30×fluency + 0.50×standard
+ *   最终分 = 0.60×基础分 + 0.40×修正后 wordMean
  *
- * ⚠️ 完整度 <85 的这次已经由 checkValidity 判掉，不会落分；
- *    85–99 先让 System One 复核 0 时长 omission（误判则从均值分母剔除），
- *    >99 由 shared 的 scoreSentence 按 100 算。
+ * ⚠️ 完整度**直接用讯飞原始 integrity_score**：<90 由 checkValidity 判掉不出分；
+ *    90–99 仍可让 System One 复核 0 时长 omission —— 复核只把假漏读词从
+ *    wordMean 的分母里剔除，**不再抬高门槛用的 integrity**。
+ *    没有 v4 的 wordMean/音节均/pitch/完整度扣分项。
  *
  * ⚠️ 词级数据缺失时退回引擎总分，而不是记 0 分：
  *    「这次没拿到词级数据」和「我读了一整句全错」是两件事，
  *    后者会让用户莫名其妙丢一次机会。
  */
 const words = result.words ?? []
-const gaps = speechGaps(words)
 /**
  * 参考文本词数 —— 有道可能不返回漏读词，完整度/词均都要用它做分母。
  * ⚠️ 不能退回 words.length：有道只返回识别到的词时，漏读会被算成"全读到"。
@@ -287,53 +285,48 @@ const referenceWordCount = Array.isArray(article.words) && article.words.length 
   : wordCountOf(article.text ?? '')
 
 /**
- * ⭐⭐ **完整性门槛**（2026-12-16 定）—— 讯飞原始 integrity <85 一律不出分。
- * ⚠️ 引擎侧的两种无效（乱读 / 信噪比太低）更早就在 xfyun.ts 抛掉了，走不到这里。
+ * 原始 integrity 90–99（出分范围内才值得修）时，对 0 时长 omission 做
+ * System One 复核：判「读了」的假漏读词从 wordMean 的分母里剔除。
+ * ⚠️ 复核结果**不回写 integrity** —— v5 门槛只看讯飞原始值（用户 2026-12-22 定）。
  */
-const invalid = checkValidity(words, {
-  ...(result.dimensions ?? {}),
-  ...(result.syllableErrorRate === undefined ? {} : { syllableErrorRate: result.syllableErrorRate }),
-})
-// ⚠️ 不在这里判失败：调用方决定（同步链路直接 400，异步链路落 failed）。
-
-/**
- * 85–99 的完整度只可能是「错点/少点」的边界带：对照 System One 的复核，
- * 把 0 时长 omission 中的假漏读剔出去。出错/无 key/model 判漏读都保留原判。
- */
-let effectiveIntegrity = result.dimensions?.integrity
+const rawIntegrity = result.dimensions?.integrity
 let repairedWordMean: number | undefined
-let repairedSyllableMean: number | undefined
 if (
-  !invalid &&
-  effectiveIntegrity !== undefined &&
-  effectiveIntegrity >= COMPLETENESS_MIN &&
-  effectiveIntegrity <= COMPLETENESS_SNAP &&
+  words.length > 0 &&
+  rawIntegrity !== undefined &&
+  rawIntegrity >= COMPLETENESS_MIN &&
+  rawIntegrity <= 99 &&
   pcmForArchive
 ) {
   const repaired = await repairOmissions({
     words,
     refText,
     pcm: pcmForArchive,
-    rawIntegrity: effectiveIntegrity,
+    rawIntegrity,
     referenceWordCount,
   })
   if (repaired) {
-    effectiveIntegrity = repaired.integrity
     repairedWordMean = repaired.wordMean
-    if (repaired.syllableMean !== undefined) repairedSyllableMean = repaired.syllableMean
     console.log(
       '[scoring] 复核实为已读，撤销 omission：' +
         repaired.fixed.map((x) => `${x.ordinal}×${x.word}`).join('、') +
-        `；完整度 ${result.dimensions?.integrity} → ${repaired.integrity.toFixed(1)}`,
+        `；从词均分母剔除（门槛仍用原始 integrity ${rawIntegrity.toFixed(1)}）`,
     )
   }
 }
 
 /**
+ * ⭐⭐ **完整性门槛**（2026-12-22 定，v5）—— 讯飞原始 integrity <90 一律不出分。
+ * ⚠️ 引擎侧的两种无效（乱读 / 信噪比太低）更早就在 xfyun.ts 抛掉了，走不到这里。
+ */
+const invalid = checkValidity(words, result.dimensions)
+// ⚠️ 不在这里判失败：调用方决定（同步链路直接 400，异步链路落 failed）。
+
+/**
  * pitch 相似度 = 本地 F0 语调对比（用户音 vs 同句标准音）：
  * f0Track 提基频 → 相对半音 → compareProsody（曲线 / 音域 / 句末）。
- * ⚠️ 用户音频用刚解码的 PCM，本地算；标准音 F0 进程内缓存。**不再额外调讯飞**。
- * 没有参照 / F0 提取失败时为 undefined，scoreSentence 对 undefined 不扣这一项。
+ * ⚠️ 本地算、标准音 F0 进程内缓存；**v5 不进总分**，只保留在 scoreParts 里做诊断。
+ *    没有参照 / F0 提取失败时 undefined（展示层不要把缺失当 0）。
  */
 let pitch: number | undefined
 if (!invalid && pcmForArchive) {
@@ -342,18 +335,13 @@ if (!invalid && pcmForArchive) {
     const refF0 = await standardF0Track(article)
     if (refF0) pitch = compareProsody(userF0, refF0)?.score ?? undefined
   } catch (err) {
-    console.warn('[scoring] pitch 相似度计算失败（不扣 pitch 项）：' + (err as Error).message)
+    console.warn('[scoring] pitch 相似度计算失败（pitch 诊断缺省）：' + (err as Error).message)
   }
 }
 const breakdown = scoreSentence(words, {
   ...(result.dimensions ?? {}),
-  ...(result.syllableErrorRate === undefined ? {} : { syllableErrorRate: result.syllableErrorRate }),
-  longGapCount: gaps.longGapCount,
-  longestGapMs: gaps.longestGapMs,
   referenceWordCount,
-  ...(effectiveIntegrity === undefined ? {} : { integrity: effectiveIntegrity }),
   ...(repairedWordMean === undefined ? {} : { wordMean: repairedWordMean }),
-  ...(repairedSyllableMean === undefined ? {} : { syllableMean: repairedSyllableMean }),
   ...(pitch === undefined ? {} : { pitch }),
 })
 const score = breakdown?.score ?? Math.round(result.total)

@@ -12,6 +12,7 @@ import type { LangTag } from '../lang'
  */
 export interface WordScore {
   word: string
+  /** v5 修正词分（serr 0→syll_score、2048→×0.5、1/2049→0，词内音节平均；dp≠normal→0） */
   score: number
   /** IPA（有道返回；讯飞没有） */
   ipa?: string
@@ -78,7 +79,8 @@ export interface WordPhoneDetail {
  * ⭐ 讯飞 ISE 的四个**句级原始维度**（需要 extra_ability: multi_dimension 才会返回）。
  *
  * ⚠️ 下面先记引擎原始 total 的推导；**这不是我们产品的总分口径**。
- *    产品 v4 用 50% 韵律 + 25% 准确 + 25% 流利，再扣词均/音节均/pitch/完整度，
+ *    产品 v5 用 基础分 = 0.20×accuracy + 0.30×fluency + 0.50×standard，
+ *    最终分 = 0.60×基础分 + 0.40×修正词均（不归一化；integrity 只做 ≥90 门槛），
  *    见 `packages/shared/src/scoring.ts`。
  *
  * ⚠️ 掌握它们的真实关系，否则界面上很容易把话说过头：
@@ -102,13 +104,13 @@ export interface WordPhoneDetail {
  * 实测结构见 apps/server/scripts/dump-ise-xml.ts。
  */
 export interface ScoreDimensions {
-  /** 准确度（引擎原始句级；v4 中占 25%） */
+  /** 准确度（引擎原始句级；v5 基础分中占 20%） */
   accuracy: number
-  /** 流利度（引擎原始句级；v4 中占 25%） */
+  /** 流利度（引擎原始句级；v5 基础分中占 30%） */
   fluency: number
-  /** 标准度/韵律（引擎原始句级；v4 中占 50%） */
+  /** 标准度/韵律（引擎原始句级；v5 基础分中占 50%） */
   standard: number
-  /** 完整度（v4：<85 不出分；>99 按 100；85–99 先做漏读复核） */
+  /** 完整度（v5：**原始值** <90 不出分；只做门槛，不进总分） */
   integrity: number
 }
 

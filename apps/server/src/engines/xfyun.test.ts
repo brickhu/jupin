@@ -45,6 +45,16 @@ describe('parseIseXml —— 用真实返回结构做回归', () => {
     expect(r.words?.map((w) => w.word)).toEqual(['the', 'best', 'way', 'future', 'invent', 'it'])
   })
 
+  it('⭐ v5 词分：有音节明细就按 serr_msg 修正，不用 word.total_score；缺音节才退回原词分', () => {
+    const r = parseIseXml(REAL_XML)
+    // best：原始 total_score=92.740540，唯一音节 syll_score=99.911280（err=0）⇒ 词分 99.911280
+    expect(r.words?.[1]?.score).toBeCloseTo(99.91128, 5)
+    // the：dp_message=16 的漏读词 → 0
+    expect(r.words?.[0]?.score).toBe(0)
+    // way：没有 <syll>（旧格式）⇒ 退回原始 total_score，不能当 0 或 100
+    expect(r.words?.[2]?.score).toBeCloseTo(99.9967, 4)
+  })
+
   it('⭐ dp_message 数字 → 语义（16 漏读 / 32 增读）', () => {
     const r = parseIseXml(REAL_XML)
     expect(r.words?.map((w) => w.dp)).toEqual([
@@ -89,6 +99,15 @@ describe('parseIseXml —— 用真实返回结构做回归', () => {
   it('⭐ 静音段 "sil" 必须被剔除', () => {
     const r = parseIseXml(REAL_XML)
     expect(r.words?.some((w) => w.word.toLowerCase() === 'sil')).toBe(false)
+  })
+
+  it('⭐ 噪音占位词 "fil" 也必须被剔除（不能混进词均）', () => {
+    const withFil = REAL_XML.replace(
+      '<word beg_pos="60" content="way"',
+      '<word beg_pos="60" content="fil" dp_message="0" end_pos="60" global_index="99" index="99" property="0" total_score="0"></word>\n          <word beg_pos="60" content="way"',
+    )
+    const r = parseIseXml(withFil)
+    expect(r.words?.map((w) => w.word)).toEqual(['the', 'best', 'way', 'future', 'invent', 'it'])
   })
 
   /**

@@ -2,9 +2,9 @@ import { formatScore, formatScore5 } from '@jushuo/shared'
 import type { ScoreParts } from '@jushuo/shared'
 
 /**
- * 结果页唯一展示口径（2026-12-16 定）：
+ * 结果页唯一展示口径（2026-12-16 定；2026-12-22 v5 总分改为基础分×0.6 + 修正词均×0.4）：
  *   **韵律 / 精准 / 流利** 三项。
- * 词均、音节均、pitch、完整度只在后台参与算分，**不在展示层出现**。
+ * 修正词均进入总分（40%），但不在三项主分里展示；音节均 / pitch 仅诊断，完整度仅门槛。
  * 老成绩没有 standard 时显示「—」，不拿其他分数冒充，也不补 0。
  */
 export type PartKey = 'standard' | 'accuracy' | 'fluency'
