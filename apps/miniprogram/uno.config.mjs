@@ -119,6 +119,8 @@ const rawTheme = {
    */
   size: {
     '0.5': '16rpx',
+    // OpenPencil 变量名是 Size/0.5（没有 n）；补 0.5n 别名，让所有 Size 刻度统一带 n。
+    '0.5n': '16rpx',
     '0.75n': '24rpx',
     '1n': '32rpx',
     '2n': '64rpx',
@@ -232,6 +234,10 @@ const theme = {
   // Numbers / Size 是独立维度：只给 w-* / h-* / size-*，不参与 spacing。
   width: rawTheme.size,
   height: rawTheme.size,
+  minWidth: rawTheme.size,
+  maxWidth: rawTheme.size,
+  minHeight: rawTheme.size,
+  maxHeight: rawTheme.size,
 }
 
 export default {
