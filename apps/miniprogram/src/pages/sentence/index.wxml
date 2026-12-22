@@ -17,27 +17,30 @@
     </view>
   </view>
 
-  <view class="px-5 pt-[20rpx]" wx:else>
+  <view class="px-5 pt-3" wx:else>
     <!-- 引号 + 英文正文 + 中文译文 -->
-    <view class="relative pb-5">
-      <text class="absolute left-0 top-[4rpx] text-[58rpx] leading-[1] text-primary" style="font-family:Georgia,'Times New Roman',serif">“</text>
-      <text class="block pl-[84rpx] text-[48rpx] font-medium leading-[56rpx] text-primary">{{text}}</text>
-      <text wx:if="{{translation}}" class="block mt-[22rpx] pl-7 pr-1 text-[32rpx] leading-[40rpx] text-page-on/45">{{translation}}</text>
+    <view class="flex gap-3 pb-6">
+      <view class="opacity-50 size-1n text-lg flex items-center">“</view>
+      <view class="flex-1 flex flex-col gap-3">
+        <text class="text-lg leading-loose">{{text}}</text>
+        <text class="opacity-50" wx:if="{{translation}}">{{translation}}</text>
+      </view>
+      
     </view>
 
     <!-- 三列统计：数字未知时仍显示 —，不能当成 0 -->
     <view class="grid grid-cols-3 pt-3 pb-[20rpx] border-t-[1rpx] border-t-solid border-t-page-2">
       <view class="flex flex-col items-center">
-        <text class="text-[32rpx] leading-[40rpx] font-medium text-page-on">{{participantsText}}</text>
-        <text class="mt-[2rpx] text-[24rpx] leading-[32rpx] text-page-on/45">参与人数</text>
+        <text class="text-md leading-[40rpx] font-medium text-page-on">{{participantsText}}</text>
+        <text class="mt-[2rpx] text-xs leading-[32rpx] text-page-on/45">参与人数</text>
       </view>
       <view class="flex flex-col items-center">
-        <text class="text-[32rpx] leading-[40rpx] font-medium text-page-on">{{favoritesText}}</text>
-        <text class="mt-[2rpx] text-[24rpx] leading-[32rpx] text-page-on/45">收藏次数</text>
+        <text class="text-md leading-[40rpx] font-medium text-page-on">{{favoritesText}}</text>
+        <text class="mt-[2rpx] text-xs leading-[32rpx] text-page-on/45">收藏次数</text>
       </view>
       <view class="flex flex-col items-center">
-        <text class="text-[32rpx] leading-[40rpx] font-medium text-page-on">{{playsText}}</text>
-        <text class="mt-[2rpx] text-[24rpx] leading-[32rpx] text-page-on/45">播放次数</text>
+        <text class="text-md leading-[40rpx] font-medium text-page-on">{{playsText}}</text>
+        <text class="mt-[2rpx] text-xs leading-[32rpx] text-page-on/45">播放次数</text>
       </view>
     </view>
 
@@ -109,7 +112,7 @@
     </view>
 
     <!-- 与首页共用分享菜单；这段是页面底部的紫色主操作 -->
-    <view class="mt-5 h-[96rpx] rounded-full bg-primary text-primary-on flex items-center justify-center"
+    <view class="my-5 h-3n rounded-full bg-primary text-primary-on flex items-center justify-center"
           bindtap="onOpenQuoteShare" hover-class="opacity-80">
       <ui-icon name="local:share" class="text-[32rpx] leading-none" />
       <text class="ml-[12rpx] text-[32rpx] leading-[40rpx]">分享金句</text>

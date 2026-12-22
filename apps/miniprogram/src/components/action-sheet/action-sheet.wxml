@@ -46,7 +46,7 @@
     </view>
 
     <!-- 菜单组与取消组之间的分隔带，对应 WeUI ActionSheet 的 8px 间隔。 -->
-    <view wx:if="{{showCancel && cancelText && (titleText || rows.length)}}" class="flex-none h-[16rpx] bg-page-1"></view>
+    <view wx:if="{{showCancel && cancelText && (titleText || rows.length)}}" class="flex-none h-0.5n bg-page-2 opacity-50 "></view>
 
     <!-- 取消组：独立一行，文字同菜单主文案；没有取消文字时不渲染。 -->
     <view wx:if="{{showCancel && cancelText}}" class="flex-none box-border flex items-center justify-center px-6 py-4 bg-page-1"
