@@ -79,7 +79,7 @@ export interface WordPhoneDetail {
  * ⭐ 讯飞 ISE 的四个**句级原始维度**（需要 extra_ability: multi_dimension 才会返回）。
  *
  * ⚠️ 下面先记引擎原始 total 的推导；**这不是我们产品的总分口径**。
- *    产品 v5 用 基础分 = 0.20×accuracy + 0.30×fluency + 0.50×standard，
+ *    产品 v5 用 基础分 = 0.10×accuracy + 0.30×fluency + 0.60×standard，
  *    最终分 = 0.60×基础分 + 0.40×修正词均（不归一化；integrity 只做 ≥90 门槛），
  *    见 `packages/shared/src/scoring.ts`。
  *

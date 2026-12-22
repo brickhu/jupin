@@ -1,7 +1,7 @@
 /**
  * ⭐ 一句话的总分（2026-12-22 定，v5）：
  *
- *   基础分 = 0.20×accuracy + 0.30×fluency + 0.50×standard
+ *   基础分 = 0.10×accuracy + 0.30×fluency + 0.60×standard
  *   final  = 0.60×基础分 + 0.40×修正词均
  *
  * · 基础分三维直接取讯飞句级 accuracy / fluency / standard。
@@ -18,9 +18,9 @@ import { WORD_GREEN_LINE, WORD_RED_LINE, WORD_YELLOW_LINE } from './constants/in
 
 export const SCORE_WEIGHTS = {
   /** 韵律 = 讯飞 standard_score */
-  standard: 0.5,
+  standard: 0.6,
   /** 准确 = 讯飞 accuracy_score */
-  accuracy: 0.2,
+  accuracy: 0.1,
   /** 流利 = 讯飞 fluency_score */
   fluency: 0.3,
 } as const

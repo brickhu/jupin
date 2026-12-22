@@ -262,7 +262,7 @@ try {
 
 /**
  * 总分口径（2026-12-22 定，v5）：
- *   基础分 = 0.20×accuracy + 0.30×fluency + 0.50×standard
+ *   基础分 = 0.10×accuracy + 0.30×fluency + 0.60×standard
  *   最终分 = 0.60×基础分 + 0.40×修正后 wordMean
  *
  * ⚠️ 完整度**直接用讯飞原始 integrity_score**：<90 由 checkValidity 判掉不出分；

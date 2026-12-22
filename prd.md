@@ -599,7 +599,7 @@ grabber 支持单击快速下滑：如果是从半屏 step 展开出来的全屏
 **评分口径（2026-12-22 定，v5）**：
 
 ```
-基础分 = 0.20×accuracy + 0.30×fluency + 0.50×standard
+基础分 = 0.10×accuracy + 0.30×fluency + 0.60×standard
 最终得分 = 0.60×基础分 + 0.40×修正后 wordMean
 ```
 

@@ -26,14 +26,14 @@ const w = (score: number, dp?: 'omission' | 'mispronunciation' | 'insertion' | '
 })
 const same = (score: number, n: number) => Array.from({ length: n }, () => w(score, undefined, [{ score }]))
 
-describe('scoreSentence —— v5：基础分 20/30/50 + 修正词均 60/40', () => {
+describe('scoreSentence —— v5：基础分 10/30/60 + 修正词均 60/40', () => {
   it('没有词 → null（调用方退回引擎总分，不要给 0 分）', () => {
     expect(sentenceScore([])).toBeNull()
   })
 
   it('⭐ 权重：standard 50 / accuracy 20 / fluency 30，和为 1；混合 60/40', () => {
-    expect(SCORE_WEIGHTS.standard).toBe(0.5)
-    expect(SCORE_WEIGHTS.accuracy).toBe(0.2)
+    expect(SCORE_WEIGHTS.standard).toBe(0.6)
+    expect(SCORE_WEIGHTS.accuracy).toBe(0.1)
     expect(SCORE_WEIGHTS.fluency).toBe(0.3)
     expect(SCORE_WEIGHTS.standard + SCORE_WEIGHTS.accuracy + SCORE_WEIGHTS.fluency).toBeCloseTo(1, 8)
     expect(SCORE_BLEND).toEqual({ base: 0.6, wordMean: 0.4 })
@@ -43,9 +43,9 @@ describe('scoreSentence —— v5：基础分 20/30/50 + 修正词均 60/40', ()
     const r = scoreSentence([w(90, undefined, [{ score: 90 }]), w(80, undefined, [{ score: 80 }]), w(70, undefined, [{ score: 70 }])], {
       standard: 66, accuracy: 88, fluency: 77, integrity: 95, syllableMean: 10, pitch: 10,
     })
-    // 基础分 = .2×88 + .3×77 + .5×66 = 73.7；词均 80
-    // 最终 = .6×73.7 + .4×80 = 76.22
-    expect(r?.score).toBeCloseTo(76.22, 5)
+    // 基础分 = .1×88 + .3×77 + .6×66 = 71.5；词均 80
+    // 最终 = .6×71.5 + .4×80 = 74.9
+    expect(r?.score).toBeCloseTo(74.9, 5)
     expect(r?.standard).toBe(66)
     expect(r?.accuracy).toBe(88)
     expect(r?.fluency).toBe(77)

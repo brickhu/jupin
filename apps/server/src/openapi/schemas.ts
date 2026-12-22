@@ -323,7 +323,7 @@ export const CookieAwardViewSchema = z
 
 export const ScorePartsSchema = z
   .object({
-    /** 2026-12-22 v5：基础分（韵律50/准确20/流利30）+ 修正词均40%混合 */
+    /** 2026-12-22 v5：基础分（韵律60/准确10/流利30）+ 修正词均40%混合 */
     standard: z.number(),
     accuracy: z.number(),
     fluency: z.number(),

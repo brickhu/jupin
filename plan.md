@@ -3361,7 +3361,7 @@
   **做完的标志**：源码里能映射到 Size 刻度的写死宽高类清零；相关测试、typecheck 与 build 通过。
 
 - [x] **B392** **评分 v5：词分按 serr_msg 修正，基础分与词分 60/40 混合，完整度门槛 90（原始值）**
-  · 2026-12-22 用户定：基础分 = `0.20×accuracy + 0.30×fluency + 0.50×standard`；最终分 = `0.60×基础分 + 0.40×修正后 wordMean`（不做标准音归一化）。
+  · 2026-12-22 用户定：基础分 = `0.10×accuracy + 0.30×fluency + 0.60×standard`；最终分 = `0.60×基础分 + 0.40×修正后 wordMean`（不做标准音归一化）。
   · 修正词分：`serr_msg=0 → syll_score`、`2048 → syll_score×0.5`、`1/2049 → 0`；词分 = 音节分之和 ÷ 音节数；`word.dp_message != normal → 0`。`word.total_score` 不再当展示词分。
   · 完整度：**直接用讯飞原始 `integrity_score`**，`<90` 拒收（INCOMPLETE_READING）。假漏读复核仍只用于把 90–99 中的 0 时长 omission 从 wordMean 剔除，不再抬高门槛用的 integrity。
   · 旧 v4 的 wordMean/音节均/pitch 扣分项退役；`syll_accent`、`gwpp`、增读/回读、长停顿暂不进总分；旧成绩不回溯。
