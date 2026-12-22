@@ -27,10 +27,6 @@
 
 ## 在做
 
-- [ ] **B389** **接入 OpenPencil 的 Size 设计变量作为宽 / 高 / size 刻度**
-  · `Numbers / Size` 的 13 个变量（`Size/0.5`、`0.75n` … `10n`，设计 px ×2 → rpx）只写进 UnoCSS 的 `width` / `height` 主题，供 `w-*`、`h-*`、`size-*` 使用；不要混进 spacing / padding。
-  **做完的标志**：`rawTheme.size` 与设计变量一致；`w-1n` / `h-2n` / `size-2.25n` 等类能生成对应 rpx；不影响原来的数值宽高与 `w-full` 等关键字；测试、typecheck、build 通过。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3351,6 +3347,10 @@
   · `wordSpeakToast` 增加 score / tone（首页浏览态传空）；复用 `word-speak-toast` 的分数底样式。
   **做完的标志**：确认页单击词块能听到这一把该词录音并看到带分数提示条；长按仍开 word-score-sheet；
   相关测试、typecheck、build、check:docs 通过。
+
+- [x] **B389** **接入 OpenPencil 的 Size 设计变量作为宽 / 高 / size 刻度**
+  · `Numbers / Size` 的 13 个变量（`Size/0.5`、`0.75n` … `10n`，设计 px ×2 → rpx）只写进 UnoCSS 的 `width` / `height` 主题，供 `w-*`、`h-*`、`size-*` 使用；不要混进 spacing / padding。
+  **做完的标志**：`rawTheme.size` 与设计变量一致；`w-1n` / `h-2n` / `size-2.25n` 等类能生成对应 rpx；不影响原来的数值宽高与 `w-full` 等关键字；测试、typecheck、build 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
