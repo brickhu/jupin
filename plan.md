@@ -27,10 +27,6 @@
 
 ## 在做
 
-- [ ] **B391** **宽度 / 高度 / min-max 的写死尺寸值迁移到 Size 刻度**
-  · 扫 `apps/miniprogram/src` 里能对应 OpenPencil `Size/*` 的任意值尺寸类（w / h / size / min-w / max-w / min-h / max-h），按 `px ×2 → rpx` 换 token：`w-[12px]` → `w-0.75n`、`w-[16rpx]` → `w-0.5n`、`w-[32rpx]` → `w-1n` 等；不在 Size 刻度上的值保持原样。
-  **做完的标志**：源码里能映射到 Size 刻度的写死宽高类清零；相关测试、typecheck 与 build 通过。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3359,6 +3355,10 @@
 - [x] **B390** **Size 刻度补 `0.5n` 别名并接到 min / max 尺寸**
   · OpenPencil 的 `Size/0.5` 同时提供 `w-0.5n` / `h-0.5n` / `size-0.5n` 的别名，保留原 `0.5` 写法；`theme.minWidth` / `maxWidth` / `minHeight` / `maxHeight` 也接同一份 `rawTheme.size`。
   **做完的标志**：`h-0.5n`、`min-w-1n`、`max-w-2.25n` 等能生成；原 `min-w-0`、`w-full` 等不受影响；测试、typecheck、build 通过。
+
+- [x] **B391** **宽度 / 高度 / min-max 的写死尺寸值迁移到 Size 刻度**
+  · 扫 `apps/miniprogram/src` 里能对应 OpenPencil `Size/*` 的任意值尺寸类（w / h / size / min-w / max-w / min-h / max-h），按 `px ×2 → rpx` 换 token：`w-[12px]` → `w-0.75n`、`w-[16rpx]` → `w-0.5n`、`w-[32rpx]` → `w-1n` 等；不在 Size 刻度上的值保持原样。
+  **做完的标志**：源码里能映射到 Size 刻度的写死宽高类清零；相关测试、typecheck 与 build 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
