@@ -15,8 +15,8 @@ import { rawTheme } from '../uno.config.mjs'
  *
  * 刻度：spacing 是 8rpx 网格（0..20 单位），fontSize / borderRadius / 语义色都来自
  * `rawTheme`（即 jupin-design.fig 的 Numbers / Colors 变量），不再手抄一份常量。
- * ⚠️ 仍**不**要求 width / height / line-height / transform 这些一次性几何值走 token：
- *    它们不是间距刻度，套进来只会制造假语义。
+ * ⚠️ width / height / size 另用 Numbers / Size（rawTheme.size → Uno theme.width/height），
+ *    不与 spacing 混用；line-height / transform 这类一次性几何值仍不走这套。
  *
  * ⚠️ 只守 rawTheme 里正式 token 化的颜色；设计变量之外的一次性固定色仍可写 hex。
  *

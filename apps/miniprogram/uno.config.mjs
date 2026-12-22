@@ -113,6 +113,26 @@ const rawTheme = {
     '20': '160rpx',
   },
   /**
+   * Numbers / Size：设计值（px）×2 = 小程序 rpx。
+   * ⚠️ 只接到 width / height 主题（size-* 也走这两个）；不要并进 spacing，
+   *    以免 w-2.25n 这类尺寸 token 被当成 padding / gap 用。
+   */
+  size: {
+    '0.5': '16rpx',
+    '0.75n': '24rpx',
+    '1n': '32rpx',
+    '2n': '64rpx',
+    '2.25n': '72rpx',
+    '3n': '96rpx',
+    '4n': '128rpx',
+    '5n': '160rpx',
+    '6n': '192rpx',
+    '7n': '224rpx',
+    '8n': '256rpx',
+    '9n': '288rpx',
+    '10n': '320rpx',
+  },
+  /**
    * Numbers / fontSize：值同设计变量；xs–xl 沿用原来的默认行高（设计只给了三档独立 Leading）。
    * xxs / display 的行高是补齐 Uno 工具类所需的最小值，待设计给配套。
    */
@@ -206,7 +226,13 @@ function colorsToVars(node, path = []) {
   return out
 }
 
-const theme = { ...rawTheme, colors: colorsToVars(rawTheme.colors) }
+const theme = {
+  ...rawTheme,
+  colors: colorsToVars(rawTheme.colors),
+  // Numbers / Size 是独立维度：只给 w-* / h-* / size-*，不参与 spacing。
+  width: rawTheme.size,
+  height: rawTheme.size,
+}
 
 export default {
   presets: [presetWeapp()],
