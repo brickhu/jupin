@@ -27,11 +27,6 @@
 
 ## 在做
 
-- [ ] **B425** **数值归一通用化：统一管线补齐 oh 年份、小数、pct、千分位与更大数级**
-  · 用户 2026-12-24：System One 路径放弃（撤回 B424，ASR 恢复主门槛）；ASR 真正的问题是数值写法归一，要更通用的归一而不是逐类死规则。
-  · `transcript-match`：预处理统一 NFKC / 千分位 / 小数点→point / `%`·`per cent`·`pct`→percent → token 扫描 → 英语数词语法（0–90、hundred 到 trillion、and）+ 年份对与 oh/o 年份 + 小数 point 序列 → canonical numeric token；对齐、错词展示原词形、重复词与容错逻辑不变。不引第三方大依赖（`words-to-numbers` 旧依赖 + 不认年份；`compromise` 3MB 且不认 nineteen ninety-eight）。
-  **做完的标志**：shared 单测新增 `nineteen oh five` ↔ 1905、`twenty oh five` ↔ 2005、`three point five` ↔ 3.5、`three point five six` ↔ 3.56、`3.5%` ↔ `three point five percent`、`10 pct`、`2,026` ↔ 2026、`trillion`；原有数词 / 年份 / 百分比 / 非英文 / 重复词 / 容错全回归；server 测试通过；PRD / 注释同步；typecheck / test / check:docs 通过。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3563,6 +3558,11 @@
   · 比较层归一：`%` → `percent`、`per cent` → `percent`；英文数词按语法折叠成数字（twenty-five → 25、two thousand and twenty-six → 2026、one hundred and five → 105），相邻两个 10–99 的数词块按年份读法合并（twenty twenty-six → 2026、nineteen ninety-eight → 1998）；纯数字去前导 0。错词展示仍用原词形，重复词 / 错词 / 容错计数规则不变。
   · Qwen ASR 接口没有数字输出格式参数，只能在我们侧归一；汉字「年」仍是非英文内容，按 B422 拒绝。
   **做完的标志**：shared 单测覆盖 3 ↔ three、2026 ↔ twenty twenty-six / two thousand and twenty-six、1998 ↔ nineteen ninety-eight、twenty-five ↔ 25、10% ↔ ten percent / 10 percent / ten per cent、错词展示原词形、普通数词不误并（one two three 仍是三个词）；server `judgeReadingContent` 年份 / 百分比放行测试；PRD / 注释同步；typecheck / test / check:docs 通过。
+
+- [x] **B425** **数值归一通用化：统一管线补齐 oh 年份、小数、pct、千分位与更大数级**
+  · 用户 2026-12-24：System One 路径放弃（撤回 B424，ASR 恢复主门槛）；ASR 真正的问题是数值写法归一，要更通用的归一而不是逐类死规则。
+  · `transcript-match`：预处理统一 NFKC / 千分位 / 小数点→point / `%`·`per cent`·`pct`→percent → token 扫描 → 英语数词语法（0–90、hundred 到 trillion、and）+ 年份对与 oh/o 年份 + 小数 point 序列 → canonical numeric token；对齐、错词展示原词形、重复词与容错逻辑不变。不引第三方大依赖（`words-to-numbers` 旧依赖 + 不认年份；`compromise` 3MB 且不认 nineteen ninety-eight）。
+  **做完的标志**：shared 单测新增 `nineteen oh five` ↔ 1905、`twenty oh five` ↔ 2005、`three point five` ↔ 3.5、`three point five six` ↔ 3.56、`3.5%` ↔ `three point five percent`、`10 pct`、`2,026` ↔ 2026、`trillion`；原有数词 / 年份 / 百分比 / 非英文 / 重复词 / 容错全回归；server 测试通过；PRD / 注释同步；typecheck / test / check:docs 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
