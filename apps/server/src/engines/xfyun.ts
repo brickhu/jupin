@@ -246,25 +246,6 @@ export function parseIseXml(xml: string): ScoreResult {
   const paper = sentence?.rec_paper?.read_chapter ?? sentence?.rec_paper?.read_sentence
   if (!paper) throw new Error('讯飞 ISE 返回格式异常：缺少 rec_paper')
 
-  /**
-   * ⭐⭐ **两类"引擎判无效"都要拦在这里**（2026-12-04 定：无效不出分、不进成绩）：
-   *
-   *   · `is_rejected = true` —— 讯飞判「乱读」（完全读的不是这句 / 没读出话）
-   *   · `except_info ≠ 0`   —— 音质问题。实测码表：
-   *       28680 = 信噪比 < 1.7（环境太吵）
-   *       28709 = 信噪比 < 0.7（吵到没法评）
-   *
-   * ⚠️ 两者都**不是**低分，是"这次不算" —— 端侧按 code 给不同的提示。
-   * ⚠️ 用**类型**而不是普通 Error：它决定这一次的失败性质（见 EngineRejectedError）。
-   */
-  const isRejected = String(paper['@_is_rejected']) === 'true'
-  if (isRejected) throw new EngineRejectedError('未检测到有效朗读', 'VOICE_NOT_DETECTED')
-
-  const exceptInfo = String(paper['@_except_info'] ?? '0')
-  if (exceptInfo !== '0') {
-    throw new EngineRejectedError('环境太吵，换个安静的地方再读', 'AUDIO_QUALITY_LOW')
-  }
-
   const total = Number(paper['@_total_score'])
 
   // ⚠️ 区间断言只能兜住「明显越界」，**兜不住 0–5 分制** ——
@@ -272,6 +253,19 @@ export function parseIseXml(xml: string): ScoreResult {
   //    buildBusinessParams() 的 ise_unite，由 xfyun.test.ts 钉住。
   if (!Number.isFinite(total) || total < 0 || total > 100) {
     throw new Error(`讯飞 ISE 分制异常: ${paper['@_total_score']}（应为 0–100，检查 ise_unite 是否为 '1'）`)
+  }
+
+  /**
+   * ⭐ **引擎侧唯一拦截：`is_rejected=true` 且原始总分 <40 的极端情况**（用户 2026-12-23 定）。
+   *
+   * ⚠️ 讯飞会把标准合成音也标 `is_rejected=true`（实测标准音 total=100、各维 100，
+   *    但 reject_type=128 / except_info=28676）；既然我们的 Qwen ASR 已逐词确认原文，
+   *    就不该让 is_rejected 单独拒收。`except_info != 0` 也不再单独拦（仅诊断）。
+   * ⚠️ 真正的极端乱读（is_rejected=true 且 total<40）仍抛 VOICE_NOT_DETECTED，不出分不上榜。
+   */
+  const isRejected = String(paper['@_is_rejected']) === 'true'
+  if (isRejected && total < 40) {
+    throw new EngineRejectedError('未检测到有效朗读', 'VOICE_NOT_DETECTED')
   }
 
   // ⚠️ 必须**把所有分句的词拼起来**，不能只取第一句 ——

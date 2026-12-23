@@ -185,8 +185,15 @@ describe('parseIseXml —— 用真实返回结构做回归', () => {
     expect(() => parseIseXml(weird)).toThrow(/分制异常/)
   })
 
-  it('⭐ is_rejected="true" → 抛「无效朗读」，且带错误码', () => {
+  it('⭐ is_rejected=true 但 total≥40 → 放行（标准音被标 is_rejected 仍按原始分算）', () => {
     const rejected = REAL_XML.replace('is_rejected="false"', 'is_rejected="true"')
+    const r = parseIseXml(rejected)
+    expect(r.total).toBe(74)
+  })
+
+  it('⭐ 仅拦截极端：is_rejected=true 且 total<40 → 无效朗读 + 错误码', () => {
+    const rejected = REAL_XML.replace('is_rejected="false"', 'is_rejected="true"')
+      .replace('total_score="74.000000"', 'total_score="39.900000"')
     expect(() => parseIseXml(rejected)).toThrow(/未检测到有效朗读/)
     try {
       parseIseXml(rejected)
@@ -196,15 +203,20 @@ describe('parseIseXml —— 用真实返回结构做回归', () => {
     }
   })
 
-  it('⭐⭐ except_info ≠ 0（信噪比太低）→ 音质错误码，且不是当低分处理', () => {
+  it('⭐ 40 是边界：is_rejected=true 且 total=40 放行，39.9 拦截', () => {
+    const base = REAL_XML.replace('is_rejected="false"', 'is_rejected="true"')
+    expect(parseIseXml(base.replace('total_score="74.000000"', 'total_score="40.000000"')).total).toBe(40)
+    expect(() => parseIseXml(base.replace('total_score="74.000000"', 'total_score="39.900000"'))).toThrow(/未检测到有效朗读/)
+  })
+
+  it('⭐⭐ except_info ≠ 0 不再单独拒收（标准音也带 except_info=28676 且满百分）', () => {
     const noisy = REAL_XML.replace('except_info="0"', 'except_info="28680"')
-    expect(() => parseIseXml(noisy)).toThrow(/环境太吵/)
-    try {
-      parseIseXml(noisy)
-    } catch (err) {
-      expect(err).toBeInstanceOf(EngineRejectedError)
-      expect((err as EngineRejectedError).code).toBe('AUDIO_QUALITY_LOW')
-    }
+    expect(parseIseXml(noisy).total).toBe(74)
+    const standardLike = REAL_XML
+      .replace('is_rejected="false"', 'is_rejected="true"')
+      .replace('except_info="0"', 'except_info="28676"')
+      .replace('total_score="74.000000"', 'total_score="100.000000"')
+    expect(parseIseXml(standardLike).total).toBe(100)
   })
 
   it('结构不对（没有 rec_paper）→ 明确报错', () => {

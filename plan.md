@@ -27,6 +27,12 @@
 
 ## 在做
 
+- [ ] **B413** **讯飞引擎侧只拦 `is_rejected=true` 且总分 <40；标准音被误标 is_rejected / except_info 均放行**
+  · 用户 2026-12-23：标准音实测 06ef 被讯飞标 is_rejected=true/except_info=28676 但各维与总分 100，不能误杀；仅极端低分乱读才拦。
+  · `parseIseXml`：先取 total 并校验 0–100；仅 `is_rejected && total < 40` 抛 VOICE_NOT_DETECTED；`except_info !=0` 不再单独拒绝（AUDIO_QUALITY_LOW 仅历史兼容）。
+  · 测试钉住：is_rejected=true total74 放行；39.9 拦；40 边界放行；except_info 高/低分均放行；标准音式三项100+reject/28676 正常 total100。
+  **做完的标志**：xfyun 单测过；重跑 8 条标准音全部能出分；typecheck/test/check:docs/build 通过；PRD 同步。
+
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。

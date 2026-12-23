@@ -645,8 +645,10 @@ grabber 支持单击快速下滑：如果是从半屏 step 展开出来的全屏
     留一条 failed 幂等回执（不算成绩）。
   · ASR 没 key / 网络失败 / 超时 / 没返回转写 ⇒ `unknown`：**直接按网络失败处理** —— 不调讯飞、不扣能量、
     不落 failed 回执；路由返回 500「提交失败，请重试」，用户可重试整次提交。
-  · 讯飞在评分被调起后才可能抛 `is_rejected=true` / `except_info != 0`
-    （`EngineRejectedError`: `VOICE_NOT_DETECTED` / `AUDIO_QUALITY_LOW`），按 invalid 处理。
+  · **讯飞引擎侧唯一拦截**：`is_rejected=true` **且原始总分 `<40`**（极端乱读）⇒
+    `EngineRejectedError('VOICE_NOT_DETECTED')`，不出分、不上榜。仅 `is_rejected=true` 但总分 ≥40 → 放行；
+    `except_info != 0` 不再单独拒收（仅诊断；`AUDIO_QUALITY_LOW` 只留给旧缓存/历史码）。
+    实测标准合成音会出现 `is_rejected=true`、各维/总分 100、`except_info=28676`，必须按分数正常出分。
     ASR 与讯飞并行方案已撤：内容未知 / 不一致都不能先花钱调讯飞。
 - **讯飞词级 / 音节报错彻底不再是有效性门槛（2026-12-23）**：
   `checkValidity` 只在 `words.length === 0` 返回 `CONTENT_MISMATCH`；

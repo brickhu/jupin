@@ -159,8 +159,9 @@ export interface ScoreEngine {
 export class EngineRejectedError extends Error {
   /**
    * ⭐ 细分原因（给端侧分流用的错误码）：
-   *   · `VOICE_NOT_DETECTED` —— 讯飞 `is_rejected`（乱读 / 没声音 / 读的不是这句）
-   *   · `AUDIO_QUALITY_LOW`  —— 讯飞 `except_info ≠ 0`（信噪比太低等音质问题）
+   *   · `VOICE_NOT_DETECTED` —— 讯飞 `is_rejected=true` 且 total_score <40（极端乱读）；
+   *     v9 起 is_rejected 单独出现不再拒收。
+   *   · `AUDIO_QUALITY_LOW`  —— 旧版 except_info≠0 音质门槛；现仅历史兼容，不再新发。
    */
   readonly code: EngineInvalidCode
 

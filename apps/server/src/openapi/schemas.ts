@@ -708,8 +708,8 @@ export const SubmissionStatusResponseSchema = okEnvelope(
       failKind: z.enum(['invalid', 'infra']).optional(),
       /**
        * ⭐ 细分错误码（只在 failed 且 failKind='invalid' 时可能有）：
-       * VOICE_NOT_DETECTED（没检测到朗读）/ AUDIO_QUALITY_LOW（环境太吵）/
-       * CONTENT_MISMATCH（内容与原文不符）/ INCOMPLETE_READING（旧版完整度门槛，v8 起已不出新码）/ PRONUNCIATION_ERROR（兜底：有词级 dp 错误，或含 serr_msg 报错的词内音节均分 <40）；READING_MISMATCH（Qwen ASR 转写对不上原文）。端侧按它给不同标题/提示。
+       * VOICE_NOT_DETECTED（is_rejected=true 且总分<40 的极端无效朗读）/ AUDIO_QUALITY_LOW（旧版音质码，已不再新发）/
+       * CONTENT_MISMATCH（空词级）/ INCOMPLETE_READING（旧版完整度门槛，已不出新码）/ PRONUNCIATION_ERROR（旧版词级/音节门槛，已不出新码）/ READING_MISMATCH（Qwen ASR 转写与原文不一致）。端侧按它给不同标题/提示。
        */
       code: z.string().optional(),
 
