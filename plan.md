@@ -27,12 +27,6 @@
 
 ## 在做
 
-- [ ] **B423** **ASR 数字写法归一：3/three、年份读法 ↔ 2026、10% ↔ ten percent**
-  · 用户 2026-12-24：千问 ASR 对数值可能返回阿拉伯数字（3 / 2026）或英文数词（three / twenty twenty-six），也可能 `10%` 或 `ten percent`；这类听写结果要在比对时统一。
-  · 比较层归一：`%` → `percent`、`per cent` → `percent`；英文数词按语法折叠成数字（twenty-five → 25、two thousand and twenty-six → 2026、one hundred and five → 105），相邻两个 10–99 的数词块按年份读法合并（twenty twenty-six → 2026、nineteen ninety-eight → 1998）；纯数字去前导 0。错词展示仍用原词形，重复词 / 错词 / 容错计数规则不变。
-  · Qwen ASR 接口没有数字输出格式参数，只能在我们侧归一；汉字「年」仍是非英文内容，按 B422 拒绝。
-  **做完的标志**：shared 单测覆盖 3 ↔ three、2026 ↔ twenty twenty-six / two thousand and twenty-six、1998 ↔ nineteen ninety-eight、twenty-five ↔ 25、10% ↔ ten percent / 10 percent / ten per cent、错词展示原词形、普通数词不误并（one two three 仍是三个词）；server `judgeReadingContent` 年份 / 百分比放行测试；PRD / 注释同步；typecheck / test / check:docs 通过。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3558,6 +3552,12 @@
   · 判定：转写里出现非拉丁字母语言字符（中 / 日 / 韩 / 俄等）→ mismatch（不调讯飞，detail 指明非英文片段）；英文数词（zero–twenty、整十 thirty–ninety）与阿拉伯数字等价（Five ↔ 5、05 ↔ 5），展示错词仍用原词面。
   · 重复词：对齐里「原文已有的词被多读出来（insert）」归为 repetitions，**不计入错词数、不拒收**，只返回 / 记录重复次数；原文没有的插入词仍算错词。错词去重、15% 取整、上限 10 不变。**scoreSentence / 评分公式 / version 不动（仍 v9、仍用讯飞原始 fluency）**。
   **做完的标志**：shared 单测覆盖非英文拒收、数词 / 数字等价、重复词不进错词并计入 repetitions、非原文多读仍算错词；server `judgeReadingContent` 覆盖非英文详情 / Five→5 / 重复词放行；PRD / 注释同步且不含 v10 评分改动；typecheck / test / check:docs 通过。
+
+- [x] **B423** **ASR 数字写法归一：3/three、年份读法 ↔ 2026、10% ↔ ten percent**
+  · 用户 2026-12-24：千问 ASR 对数值可能返回阿拉伯数字（3 / 2026）或英文数词（three / twenty twenty-six），也可能 `10%` 或 `ten percent`；这类听写结果要在比对时统一。
+  · 比较层归一：`%` → `percent`、`per cent` → `percent`；英文数词按语法折叠成数字（twenty-five → 25、two thousand and twenty-six → 2026、one hundred and five → 105），相邻两个 10–99 的数词块按年份读法合并（twenty twenty-six → 2026、nineteen ninety-eight → 1998）；纯数字去前导 0。错词展示仍用原词形，重复词 / 错词 / 容错计数规则不变。
+  · Qwen ASR 接口没有数字输出格式参数，只能在我们侧归一；汉字「年」仍是非英文内容，按 B422 拒绝。
+  **做完的标志**：shared 单测覆盖 3 ↔ three、2026 ↔ twenty twenty-six / two thousand and twenty-six、1998 ↔ nineteen ninety-eight、twenty-five ↔ 25、10% ↔ ten percent / 10 percent / ten per cent、错词展示原词形、普通数词不误并（one two three 仍是三个词）；server `judgeReadingContent` 年份 / 百分比放行测试；PRD / 注释同步；typecheck / test / check:docs 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
