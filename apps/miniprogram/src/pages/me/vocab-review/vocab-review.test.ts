@@ -7,36 +7,54 @@ const read = (p: string) => readFileSync(p, 'utf-8')
 const TS = read(DIR + 'vocab-review.ts')
 const WXML = read(DIR + 'vocab-review.wxml')
 const JSON_SRC = read(DIR + 'vocab-review.json')
+const STEPS = read(DIR + '../../../lib/flashies-steps.ts')
 
 /**
- * 生词复习只发积分、不发饼干（prd §7.6a / §7.12，用户 2026-12-23 定）。
- * 结算走「完成复习」一次性入账；不再接饼干 flashies。
+ * 生词复习只发积分、不发饼干（prd §7.6a / §7.12）；积分 > 0 时走积分 Flash
+ * （flashies-three 的 `points` 场景：自转的 3D 积分星，用户 2026-12-24 定）。
  */
-describe('生词复习的积分奖励（不再弹饼干）', () => {
-  it('整场结束点「完成复习」才调用结算；返回的积分以服务端为准', () => {
-    expect(TS).toContain('settleVocabReview(this.session.sessionId)')
-    expect(TS).toContain('this.session.pointsEarned = res.pointsEarned')
-    expect(TS).toContain("title: this.session.pointsEarned > 0 ? '积分 +' + this.session.pointsEarned : '复习完成'")
-    expect(TS).toContain('onFinishReview')
-    expect(TS).toContain('settleAndFinish')
+describe('生词复习的积分奖励（积分 Flash：points 场景）', () => {
+  it('复用共享的 pointsFlowStep 视图，接入 flashies-three，不自己画星星', () => {
+    expect(TS).toContain('pointsFlowStep(points)')
+    expect(TS).toContain("selectComponent('#flashies-flow')")
+    expect(TS).toContain('flow.show(view)')
+    expect(TS).toContain('flow.hide()')
+    expect(TS).toContain('onFlashiesClicked')
+    expect(TS).toContain('waitForFlashies(this, { alive: () => this.flashiesOpen })')
+    expect(TS).not.toContain('drawPoints')
+    expect(WXML).toContain('<flashies-three')
+    expect(WXML).toContain('id="flashies-flow"')
+    expect(WXML).toContain('bind:clicked="onFlashiesClicked"')
+    expect(WXML).toContain('bind:failed="onFlashiesFailed"')
+    expect(WXML).toContain('bind:done="onFlashiesDone"')
+    expect(WXML).toContain('bind:interrupt="onFlashiesInterrupt"')
+    expect(JSON_SRC).toContain('"flashies-three"')
+    expect(JSON_SRC).toContain('"/subpackages/flashies/components/flashies-three/index"')
+    expect(JSON_SRC).toContain('"componentPlaceholder"')
+    expect(JSON_SRC).toMatch(/"flashies-three"\s*:\s*"view"/)
+    expect(STEPS).toContain('export function pointsFlowStep')
+    expect(STEPS).toContain("scene: 'points'")
   })
 
-  it('不再有饼干 flashies / cookieFlowStep / 自己画饼干', () => {
-    expect(TS).not.toContain('cookieFlowStep')
-    /** 不再引用 flashies 分包的任何运行时工具（import 行里不能出现 flashies） */
-    expect(TS).not.toMatch(/import[^\n]*flashies/)
-    expect(TS).not.toContain('waitForFlashies')
-    expect(TS).not.toContain('drawCookie')
-    expect(TS).not.toContain('饼干已到账')
-    expect(TS).not.toContain('showEarnedFlashies')
-    expect(WXML).not.toContain('flashies-three')
-    expect(WXML).not.toContain('flashies-flow')
-    expect(JSON_SRC).not.toContain('flashies')
-    expect(JSON_SRC).not.toContain('componentPlaceholder')
+  it('单屏 show → clicked → hide → done；pointsEarned=0 不弹；中断 / 失败也收口回生词本', () => {
+    expect(TS).toContain('if (res.pointsEarned > 0) {')
+    expect(TS).toContain('this.showPointsFlashies(res.pointsEarned)')
+    expect(TS).toContain("cursor: '第 1 步'")
+    expect(TS).toContain("title: step.title")
+    expect(TS).toContain("actions: [{ key: step.key || 'points', label: step.confirm?.text || DEFAULT_CONFIRM_TEXT }]")
+    expect(TS).toContain("if (key && key !== 'points') return")
+    expect(TS).toContain('onHide()')
+    expect(TS).toContain('if (this.flashiesOpen) this.onFlashiesInterrupt()')
+    expect(TS).toContain('finishFlashiesLeave()')
+    expect(TS).toContain('onFlashiesFailed')
+    expect(TS).toContain("if (d.stage === 'render') return")
   })
 
-  it('结算失败留在汇总页给重试，不提前离开', () => {
+  it('结算失败留在汇总页给重试，不提前离开；不再出现饼干口径', () => {
     expect(TS).toContain("settleError: (err as Error).message || '结算失败，点重试'")
     expect(WXML).toContain('重试结算')
+    expect(TS).not.toContain('cookieFlowStep')
+    expect(TS).not.toContain('饼干已到账')
+    expect(TS).not.toContain('showEarnedFlashies')
   })
 })

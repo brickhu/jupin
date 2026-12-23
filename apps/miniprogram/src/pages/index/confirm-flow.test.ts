@@ -42,11 +42,14 @@ describe('确认结果的全屏 flashies-three 串行闪屏', () => {
     expect(PAGE_WXML).not.toMatch(/<flashies\s/)
   })
 
-  it('⭐ 固定顺序：排名 → 饼干 → 连战；排名每次必弹，饼干/连战按条件弹', () => {
+  it('⭐ 固定顺序：排名 → 饼干 → 积分 → 连战；排名每次必弹，饼干/积分/连战按条件弹', () => {
     expect(FLOW).toContain('rankFlowStep(res.rank, res.participantCount)')
     expect(FLOW).not.toContain('本次挑战完成')
     expect(FLOW).toContain('if (rankStep) steps.push(rankStep)')
     expect(FLOW).toContain('cookieFlowStep(res.claimed)')
+    expect(FLOW).toContain('const gotPoints = Number(res.points?.earned) > 0')
+    expect(FLOW).toContain('if (gotPoints) {')
+    expect(FLOW).toContain('steps.push(pointsFlowStep(res.points.earned))')
     expect(FLOW).toContain('const firstToday = shouldFlashStreak(streak, this.data.streakDone)')
     expect(FLOW).toContain('if (gotCookie) {')
     expect(FLOW).toContain('if (firstToday && streak) {')
@@ -55,10 +58,15 @@ describe('确认结果的全屏 flashies-three 串行闪屏', () => {
     expect(FLOW).toContain("theme: { bg: '#4177C9', fg: '#ffffff' }")
     const rank = FLOW.indexOf('if (rankStep) steps.push(rankStep)')
     const cookie = FLOW.indexOf('cookieFlowStep(res.claimed)')
+    const points = FLOW.indexOf('pointsFlowStep(res.points.earned)')
     const streak = FLOW.indexOf("key: 'streak'")
     expect(rank).toBeGreaterThan(-1)
     expect(cookie).toBeGreaterThan(rank)
-    expect(streak).toBeGreaterThan(cookie)
+    expect(points).toBeGreaterThan(cookie)
+    expect(streak).toBeGreaterThan(points)
+    /** 积分是每次确认都发（0 分 0 积分不弹）；积分步骤必须是无条件判 gotPoints，不包在 gotCookie 里 */
+    expect(FLOW.indexOf('if (gotPoints) {')).toBeGreaterThan(FLOW.indexOf('if (gotCookie) {'))
+    expect(FLOW.indexOf('if (gotPoints) {')).toBeLessThan(FLOW.indexOf('if (firstToday && streak) {'))
     /** 排名 push 在 gotCookie 的 if 块之外（没饼干也必须弹） */
     expect(rank).toBeLessThan(FLOW.indexOf('if (gotCookie) {'))
   })

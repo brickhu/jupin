@@ -38,6 +38,7 @@ import { createCookie3DModel } from './cookie3d-model'
 import { createTrophy3DModel } from './trophy3d-model'
 import { createFlameBonfireModel } from './flame-bonfire'
 import { createInfinity3DModel } from './infinity3d-model'
+import { createPoints3DModel } from './points3d-model'
 
 export interface FlashiesModelBounds {
   width: number
@@ -56,13 +57,14 @@ export interface FlashiesModel {
   dispose(): void
 }
 
-export type FlashiesModelKind = 'cookie' | 'trophy' | 'flame' | 'infinity'
+export type FlashiesModelKind = 'cookie' | 'trophy' | 'flame' | 'infinity' | 'points'
 
-/** 按 scene 名建一个共享 Scene 可用的模型（cookie / trophy / flame / infinity）；未知名字回落 cookie。 */
+/** 按 scene 名建一个共享 Scene 可用的模型（cookie / trophy / flame / infinity / points）；未知名字回落 cookie。 */
 export function createFlashiesModel(kind: string): FlashiesModel {
   if (kind === 'trophy') return createTrophy3DModel()
   if (kind === 'flame') return createFlameBonfireModel()
   if (kind === 'infinity') return createInfinity3DModel()
+  if (kind === 'points') return createPoints3DModel()
   return createCookie3DModel()
 }
 

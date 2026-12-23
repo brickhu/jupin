@@ -53,8 +53,8 @@ describe('flashies-three 公共分包（分包异步化 + 占位组件）', () =
     expect(steps).toContain('export function rankFlowStep')
   })
 
-  it('三个使用页都跨分包引用 flashies-three，并配 componentPlaceholder（占位 view）', () => {
-    for (const rel of ['pages/index/index.json', 'pages/ui-kit/ui-kit.json', 'pages/me/energy/energy.json']) {
+  it('四个使用页都跨分包引用 flashies-three，并配 componentPlaceholder（占位 view）', () => {
+    for (const rel of ['pages/index/index.json', 'pages/me/vocab-review/vocab-review.json', 'pages/ui-kit/ui-kit.json', 'pages/me/energy/energy.json']) {
       const json = JSON.parse(readFileSync(SRC + rel, 'utf-8')) as {
         usingComponents?: Record<string, string>
         componentPlaceholder?: Record<string, string>
@@ -64,14 +64,12 @@ describe('flashies-three 公共分包（分包异步化 + 占位组件）', () =
     }
   })
 
-  it('preloadRule：进入 index / ui-kit / energy 就预下载 flashies 分包（占位页让分包合法可预载）', () => {
-    for (const page of ['pages/index/index', 'pages/ui-kit/ui-kit', 'pages/me/energy/energy']) {
+  it('preloadRule：进入 index / vocab-review / ui-kit / energy 就预下载 flashies 分包（占位页让分包合法可预载）', () => {
+    for (const page of ['pages/index/index', 'pages/me/vocab-review/vocab-review', 'pages/ui-kit/ui-kit', 'pages/me/energy/energy']) {
       const rule = APP.preloadRule?.[page]
       expect(rule, page).toBeTruthy()
       expect(rule?.packages, page).toContain(SUB)
     }
-    /** 生词复习不再发饼干、不接 flashies（prd §7.12）⇒ 不再预下载该分包 */
-    expect(APP.preloadRule?.['pages/me/vocab-review/vocab-review']).toBeUndefined()
   })
 
   it('WXML 只有一张全屏 WebGL canvas（#f3c）；HUD 并入同一 renderer 的 overlay pass，无第二张 canvas', () => {
@@ -124,7 +122,7 @@ describe('flashies-three 公共分包（分包异步化 + 占位组件）', () =
   })
 
   it('页面只 type-only 引 view 类型 + 用 waitForFlashies 等就绪（运行时不直接 require 分包 JS）', () => {
-    for (const rel of ['pages/index/index.ts', 'pages/ui-kit/ui-kit.ts', 'pages/me/energy/energy.ts']) {
+    for (const rel of ['pages/index/index.ts', 'pages/me/vocab-review/vocab-review.ts', 'pages/ui-kit/ui-kit.ts', 'pages/me/energy/energy.ts']) {
       const src = readFileSync(SRC + rel, 'utf-8')
       expect(src, rel).toMatch(/import type \{ FlashiesViewInput \} from '[^']*subpackages\/flashies\/components\/flashies-three\/view'/)
       expect(src, rel).toMatch(/import \{[^}]*waitForFlashies[^}]*\} from '[^']*lib\/flashies-flow'/)

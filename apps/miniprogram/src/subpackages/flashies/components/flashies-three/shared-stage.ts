@@ -213,10 +213,10 @@ export function f3ExitPose(i, e, centers = DEFAULT_CENTERS, kinds: any = null) {
   return { cam: quadratic3(home.cam, ctrl, exit, e), target: home.target.slice() }
 }
 
-/** view.scene → 固定三种 scene 之一（未知/缺省回落 cookie；index 已先校验并上报 failed） */
+/** view.scene → 已知 scene 之一（未知/缺省回落 cookie；index 已先校验并上报 failed） */
 function sceneKindOf(view) {
   const s = String((view && view.scene) || '')
-  return s === 'trophy' || s === 'flame' || s === 'infinity' ? s : 'cookie'
+  return s === 'trophy' || s === 'flame' || s === 'infinity' || s === 'points' ? s : 'cookie'
 }
 
 /**

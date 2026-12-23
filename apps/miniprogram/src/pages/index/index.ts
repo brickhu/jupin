@@ -54,7 +54,7 @@ import {
 } from '../../lib/leaderboard-view'
 import { createPlayerController } from './player-controller'
 import type { PlayerController, PlayerHandle } from './player-controller'
-import { cookieFlowStep, rankFlowStep, DEFAULT_CONFIRM_TEXT, type FlowStep } from '../../lib/flashies-steps'
+import { cookieFlowStep, pointsFlowStep, rankFlowStep, DEFAULT_CONFIRM_TEXT, type FlowStep } from '../../lib/flashies-steps'
 import { waitForFlashies, type FlashiesFlowHandle } from '../../lib/flashies-flow'
 import type { FlashiesViewInput } from '../../subpackages/flashies/components/flashies-three/view'
 import type { ClaimCookiesResponse } from '@jushuo/shared'
@@ -1000,19 +1000,20 @@ Page({
    * ⭐⭐ **确认成功后的落账顺序**（用户 2026-12-12 定）：
    *   ① 弹出 flash 的同一拍，后面 player 已切到 browsing（控制器先 setData，再启动 flash）；
    *   ② 闪屏出现前就调用 applyConfirmResult 落 store（饼干余额 / 连战等）；
-   *   ③ flashies-three 按排名 → 饼干 → 连战串行展示；最后一步点完、离场播完才 resolve；
-   *   ④ 只有「饼干、连战都没弹」时才补一条「未破前高」toast。
+   *   ③ flashies-three 按排名 → 饼干 → 积分 → 连战串行展示；最后一步点完、离场播完才 resolve；
+   *   ④ 只有「饼干、积分、连战都没弹」时才补一条「未破前高」toast。
    *
    * ⚠️ 不跳「最佳战绩」页 —— 确认后的反馈全部留在首页。
    */
   /**
    * ⭐⭐ 确认结果的串行展示（flashies-three 命令式 API）：1-3 屏，页面自己控流程。
-   *    · 固定顺序：排名 → 饼干 → 连战
+   *    · 固定顺序：排名 → 饼干 → 积分 → 连战
    *    · 排名：**位于第一屏、每次确认必弹**；名次 / 人数来自确认后实时拉取的用户最佳战绩排名
    *    · 饼干：本把真的发了饼干（新句 / 严格超越前高）⇒ 饼干屏
+   *    · 积分：每一次确认的成绩都会按 得分 × 难度系数 发积分（prd §7.6a）⇒ 有积分就弹积分屏
    *    · 连战：这一笔是「今天已计入的首次连战」（服务端 streak.readToday 且前端快照 streakDone=false）⇒ 连战屏
-   *    · 每屏的配色 / 场景 / 文案来自 cookieFlowStep / rankFlowStep 与这里；
-   *      cursor 原样显示 `第 N 步`（不传总步数），actionKey 沿用 step.key（rank / cookie / streak）
+   *    · 每屏的配色 / 场景 / 文案来自 cookieFlowStep / pointsFlowStep / rankFlowStep 与这里；
+   *      cursor 原样显示 `第 N 步`（不传总步数），actionKey 沿用 step.key（rank / cookie / points / streak）
    *    · show(view) → clicked(actionKey) 里 translate(下一屏) / hide()（最后一屏）→ done 才 resolve；
    *      failed（参数 / 挂载失败）也收口 resolve，绝不让确认 Promise 挂住
    *    · 控制器不等 resolve：先切 browsing + applyConfirmResult 落 store，再展示 flash；resolve 只表示 flash 收尾
@@ -1028,6 +1029,11 @@ Page({
      */
     const gotCookie = Number(res.claimed) > 0
     /**
+     * ⭐ 积分：每一次确认的成绩都会发（用户 2026-12-24 定：每次增加积分都弹积分 Flash）。
+     *    0 分 = 0 积分，不弹；旧服务端没有 points 字段时当 0。
+     */
+    const gotPoints = Number(res.points?.earned) > 0
+    /**
      * ⚠️ 兼容还没升级的 dev 服务端：旧响应没有 streak。
      *    这时不显示连战步骤，稍后 refreshMe() 会拿到真实值。
      */
@@ -1040,7 +1046,7 @@ Page({
     const firstToday = shouldFlashStreak(streak, this.data.streakDone)
     const steps: FlowStep[] = []
     /**
-     * ⭐ 新顺序（用户 2026-12-16 定）：排名 → 饼干 → 连战。
+     * ⭐ 新顺序（用户 2026-12-16 定排名/饼干/连战；2026-12-24 加积分）：排名 → 饼干 → 积分 → 连战。
      *    排名固定第一屏、每次确认必弹；rank / participantCount 由 controller 在确认后
      *    重新拉取的实时参与记录（用户最佳战绩的当前名次）带来；无效时不编造文案，不建这一步。
      */
@@ -1049,6 +1055,10 @@ Page({
     if (gotCookie) {
       /** ⭐ 与生词复习结算共用同一步（配色 / 场景 / 文案只在这一处） */
       steps.push(cookieFlowStep(res.claimed))
+    }
+    if (gotPoints) {
+      /** ⭐ 积分 Flash：与生词复习结算共用 pointsFlowStep（3D 自转积分星） */
+      steps.push(pointsFlowStep(res.points.earned))
     }
     if (firstToday && streak) {
       steps.push({
@@ -1210,7 +1220,7 @@ Page({
     void refreshMe()
       .then(() => this.syncNav())
       .catch(() => {})
-    /** ⭐ 只有「饼干、连战都没弹」时才提示未破前高；弹过任一步骤就不再补 toast */
+    /** ⭐ 只有「饼干、积分、连战都没弹」时才提示未破前高；弹过任一步骤就不再补 toast */
     if (!gotCookie && !s.flowHadSteps) this.toastThen('', '未破前高，继续加油！')
   },
 

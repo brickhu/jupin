@@ -6,6 +6,9 @@ import {
 } from '@jushuo/shared'
 
 import { fetchVocabReview, settleVocabReview, submitVocabReview } from '../../../lib/api/client'
+import { pointsFlowStep, DEFAULT_CONFIRM_TEXT } from '../../../lib/flashies-steps'
+import { waitForFlashies, type FlashiesFlowHandle } from '../../../lib/flashies-flow'
+import type { FlashiesViewInput } from '../../../subpackages/flashies/components/flashies-three/view'
 import { dictAudioSrcOfEntry, markDictWordKnown } from '../../../lib/audio/dict-audio'
 import { speak } from '../../../lib/audio/tts'
 import { navPadTop } from '../../../lib/nav'
@@ -26,8 +29,9 @@ import { progressCellsOf, type ReviewResultRow } from '../../../lib/vocab-review
  *      但**积分不在答题时发**（整场完成后统一结算，用户 2026-12-23 定）；
  *   ② **提交失败留在当前卡**：给「重试」，不许静默跳过（否则曲线丢了）；
  *   ③ **对错以服务端为准**：端侧先给即时反馈，服务端返回后再以它覆盖（它才是权威）；
- *   ④ **复习只发积分、不发饼干**（prd §7.6a / §7.12）：结算成功 toast 积分并返回生词本，
- *      不再弹饼干到账全屏。到期小考 / 随机抽查 / 提前复习都按每个答对的词 2 积分计。
+ *   ④ **复习只发积分、不发饼干**（prd §7.6a / §7.12）：结算成功且积分 > 0 时走**积分 Flash**
+ *      （flashies-three 的 `points` 场景：自转的 3D 积分星，用户 2026-12-24 定）；
+ *      积分 = 0（全错 / 没题）不弹，直接返回生词本。
  * ⚠️ 来源是「一键复习」还是「随便复习」决定进不进结算（`mode` 随每次提交带上）。
  * ⚠️ 自动播发音是这张卡的题面，不是锦上添花 —— 听不到就答不了，所以给显式播放钮兜底。
  */
@@ -124,6 +128,8 @@ Page({
   shownAt: 0,
   /** 本页的会话状态快照（与 data 同源，避免模板里算） */
   session: blankSession('due'),
+  /** flashies-three 积分到账全屏是否正在显示（页面侧标记：done / interrupt / failed 只收尾一次） */
+  flashiesOpen: false,
   onLoad(options?: Record<string, string | undefined>) {
     this.setData({ navTop: navPadTop() })
     const mode = options?.mode === 'extra' ? 'extra' : 'due'
@@ -134,6 +140,13 @@ Page({
 
   onUnload() {
     stopAudio()
+    /** 页面已卸载：组件 detached 的 interrupt 不该再触发 navigateBack（正在离开），先收掉流程标记 */
+    this.flashiesOpen = false
+  },
+
+  /** 切后台 / 跳走：收掉积分全屏 → 回生词本（积分已落账） */
+  onHide() {
+    if (this.flashiesOpen) this.onFlashiesInterrupt()
   },
 
   /** 取一次会话（due / extra），拿到卡后展示第一张 */
@@ -394,7 +407,9 @@ Page({
    * ⭐ **整场结束 → 结算积分**（用户 2026-12-23 定，prd §7.6a / §7.12）。
    *
    * ⚠️ 结算失败**不离开**：留在汇总页、按钮变「重试结算」—— 否则这一场的积分就永久丢了。
-   * ⚠️ 复习只发积分、不发饼干：不再弹饼干到账全屏；入账数字以服务端返回的 `pointsEarned` 为准。
+   * ⚠️ 积分 > 0 才弹 **积分 Flash**（pointsFlowStep，3D 自转积分星；用户 2026-12-24 定：
+   *    每次增加积分都弹）。积分 = 0（全错 / 没题）不弹，直接回生词本。
+   * ⚠️ 入账数字以服务端返回的 `pointsEarned` 为准。
    */
   async settleAndFinish() {
     if (this.session.settling) return
@@ -406,6 +421,10 @@ Page({
       this.session.pointsEarned = res.pointsEarned
       this.session.settling = false
       this.setData({ settling: false, pointsEarned: res.pointsEarned })
+      if (res.pointsEarned > 0) {
+        this.showPointsFlashies(res.pointsEarned)
+        return
+      }
       this.leaveAfterSettle()
     } catch (err) {
       this.session.settling = false
@@ -416,16 +435,85 @@ Page({
     }
   },
 
+  /**
+   * 结算后的积分到账全屏（flashies-three 命令式 API）：
+   *   · 视图来自共享的 pointsFlowStep（配色 / 场景 / 文案只在这一处），cursor 只给 `第 1 步`；
+   *   · 单屏：show → clicked（组件已锁 loading）→ hide → done → 回生词本；
+   *   · 中断（切后台 / 跳走）→ hide 收层，积分已落账，同样回生词本。
+   *   · 分包异步化：flashies-three 在 `subpackages/flashies`；等占位替换成真组件后再 show。
+   */
+  showPointsFlashies(points: number) {
+    const step = pointsFlowStep(points)
+    const view: FlashiesViewInput = {
+      cursor: '第 1 步',
+      title: step.title,
+      desc: step.content || '',
+      scene: step.scene,
+      theme: step.theme,
+      actions: [{ key: step.key || 'points', label: step.confirm?.text || DEFAULT_CONFIRM_TEXT }],
+    }
+    this.flashiesOpen = true
+    /** 等分包里的真组件就绪再 show；等待期间被中断（flashiesOpen→false）就放弃，不挂起 */
+    void waitForFlashies(this, { alive: () => this.flashiesOpen }).then((flow) => {
+      if (!this.flashiesOpen) return
+      let shown = false
+      try { shown = !!flow && flow.show(view) } catch (e) { console.warn('[flashies-three] show 异常:', e) }
+      if (!shown) this.finishFlashiesLeave()
+    })
+  },
+
+  /** 积分屏只有一屏：点了按钮 → hide（组件已锁 loading），离场播完 done 才离开 */
+  onFlashiesClicked(e: WechatMiniprogram.CustomEvent) {
+    if (!this.flashiesOpen) return
+    const key = String(((e.detail || {}) as { actionKey?: string }).actionKey || '')
+    if (key && key !== 'points') return
+    const flow = this.selectComponent('#flashies-flow') as unknown as FlashiesFlowHandle | null
+    let hidden = false
+    try { hidden = !!flow && !!flow.hide() } catch (e) { console.warn('[flashies-three] hide 异常:', e) }
+    if (!hidden) this.finishFlashiesLeave()
+  },
+
+  /**
+   * flashies-three 上报 failed：参数 / 挂载失败 = 积分已结算，不再挂住，直接回生词本。
+   * render（转场启动异常）：组件时钟会走完这一屏，只记日志不提前离开。
+   */
+  onFlashiesFailed(e: WechatMiniprogram.CustomEvent) {
+    const d = (e.detail || {}) as { stage?: string; error?: string }
+    console.warn('[flashies-three] failed:', d.stage || '', d.error || '')
+    if (d.stage === 'render') return
+    this.finishFlashiesLeave()
+  },
+
+  /** 离场播完（done）：回生词本（本次复习完成） */
+  onFlashiesDone() {
+    this.finishFlashiesLeave()
+  },
+
+  /** flashies 被中断（切后台 / 跳走 / 组件销毁）：积分已经落账，收起弹层 → 回生词本 */
+  onFlashiesInterrupt() {
+    if (!this.flashiesOpen) return
+    const flow = this.selectComponent('#flashies-flow') as unknown as FlashiesFlowHandle | null
+    try { flow?.hide?.() } catch (e) { /* 收尾尽力而为 */ }
+    this.finishFlashiesLeave()
+  },
+
+  /** done / interrupt / failed 共用收尾：只走一次，避免重复 toast + navigateBack */
+  finishFlashiesLeave() {
+    if (!this.flashiesOpen) return
+    this.flashiesOpen = false
+    this.leaveAfterSettle()
+  },
+
   /** 汇总页的「完成复习」：才触发整场结算（积分一次性入账） */
   onFinishReview() {
     if (this.session.phase !== 'done' || this.session.cards.length === 0) return
     void this.settleAndFinish()
   },
 
-  /** 结算完成 → 回上一页；失败留在汇总页 */
+  /** 结算完成（或没有积分可弹）→ 回上一页；失败留在汇总页 */
   leaveAfterSettle() {
     wx.showToast({
-      title: this.session.pointsEarned > 0 ? '积分 +' + this.session.pointsEarned : '复习完成',
+      title: this.session.pointsEarned > 0 ? '积分 +' + this.session.pointsEarned + ' 已到账' : '复习完成',
       icon: 'none',
     })
     this.onBack()

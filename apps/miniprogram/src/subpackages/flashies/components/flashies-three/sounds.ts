@@ -6,6 +6,7 @@
  *   · trophy：入场 0ms 出场声 /assets/trophy.wav
  *   · flame：入场 0ms 火柴声 /assets/match.wav
  *   · infinity：入场 110ms 液体流过玻璃管道声 /assets/liquid-glass-flow.wav
+ *   · points：无专属入场音效（空表，不能回落成 cookie 的落地闷响）
  *
  * 时钟起点 = 该 scene 开始入场的那一刻：
  *   · show(view)：舞台挂载完成、enter 运镜开始（stage.show 的 start 时间）；
@@ -29,6 +30,7 @@ export const SCENE_ENTER_SOUNDS: Record<string, readonly SceneSoundCue[]> = {
   trophy: [{ at: 0, src: '/assets/trophy.wav' }],
   flame: [{ at: 0, src: '/assets/match.wav' }],
   infinity: [{ at: 110, src: '/assets/liquid-glass-flow.wav' }],
+  points: [],
 }
 
 /** 统一离场（收起）音效：scene 无关，只在真正进入 leave 时响一次 */

@@ -204,6 +204,28 @@ export function cookieFlowStep(earned: number): FlowStep {
   }
 }
 
+/** 积分到账的整屏配色（2026-12-24 定：深蓝底 #2B3A8F + 暖黄字，衬出亮黄星的高光） */
+export const POINTS_BG = '#2B3A8F'
+export const POINTS_FG = '#FFF4C2'
+
+/**
+ * ⭐ **积分到账那一步**（口语测评确认成绩 / 生词复习完成结算共用，prd §7.6a）。
+ *
+ * 用户 2026-12-24 定：**每次增加积分都要弹这个**——两处入口共用这一份文案 / 配色 / 场景，
+ * 不在页面里各写一份。scene = 'points'（自转的 3D 亮黄五角星，无专属入场音）。
+ *
+ * ⚠️ `points <= 0` 不该调用它 —— 调用方先判（0 分 0 积分，不弹）。
+ */
+export function pointsFlowStep(points: number): FlowStep {
+  return {
+    key: 'points',
+    title: '积分+' + Math.max(0, Math.floor(Number(points) || 0)),
+    content: '每次确认成绩都会累积，只增不减',
+    theme: { bg: POINTS_BG, fg: POINTS_FG },
+    scene: 'points',
+  }
+}
+
 /** 无限能量 flash 的整屏配色（#502C8E 紫底 + 暖白字；用户 2026-12-18 定） */
 export const INFINITE_ENERGY_BG = '#502C8E'
 export const INFINITE_ENERGY_FG = '#FFF5E8'

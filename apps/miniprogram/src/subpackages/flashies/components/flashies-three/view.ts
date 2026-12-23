@@ -26,7 +26,7 @@
  *
  * view 不再持有 steps[] / index / next：切下一屏由父级在 clicked 里决定调用 translate(view) 还是 hide()。
  */
-export type FlashiesScene = 'cookie' | 'trophy' | 'flame' | 'infinity'
+export type FlashiesScene = 'cookie' | 'trophy' | 'flame' | 'infinity' | 'points'
 export type FlashiesCursorPlacement = 'left' | 'center' | 'right'
 
 export interface FlashiesAction {
@@ -78,7 +78,7 @@ export const DEFAULT_THEME_FG = '#000000'
 export const DEFAULT_ACTION_LABEL = '我知道了'
 export const DEFAULT_TIP = '确认信息后继续'
 export const DEFAULT_SCENE: FlashiesScene = 'cookie'
-export const FLASHIES_SCENES: readonly FlashiesScene[] = ['cookie', 'trophy', 'flame', 'infinity']
+export const FLASHIES_SCENES: readonly FlashiesScene[] = ['cookie', 'trophy', 'flame', 'infinity', 'points']
 
 const asRecord = (v: unknown): Record<string, unknown> =>
   v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {}
@@ -92,7 +92,7 @@ function text(v: unknown): string {
 
 function sceneOf(v: unknown): FlashiesScene | null {
   const s = text(v)
-  return s === 'cookie' || s === 'trophy' || s === 'flame' || s === 'infinity' ? s : null
+  return s === 'cookie' || s === 'trophy' || s === 'flame' || s === 'infinity' || s === 'points' ? s : null
 }
 
 function placementOf(raw: Record<string, unknown>): FlashiesCursorPlacement {
@@ -150,7 +150,7 @@ export function normalizeView(raw: unknown): NormalizeViewResult {
     return {
       ok: false,
       problem: 'scene',
-      error: '不支持的 scene "' + sceneRaw + '"（只支持 cookie / trophy / flame / infinity）',
+      error: '不支持的 scene "' + sceneRaw + '"（只支持 cookie / trophy / flame / infinity / points）',
     }
   }
   const theme = asRecord(r.theme)
