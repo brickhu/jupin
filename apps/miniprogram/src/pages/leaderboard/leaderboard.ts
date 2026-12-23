@@ -13,6 +13,7 @@ import { fetchArticleContent } from '../../lib/content'
 import { navPadTop, notifyNavScroll } from '../../lib/nav'
 import { loadParticipation } from '../../lib/participation'
 import { playAudioUrl, stopAudio } from '../../lib/playback'
+import { refinedWordSegmentOf } from '../../lib/audio/word-segment'
 import { ROUTES, backToHome, go } from '../../lib/route'
 import * as me from '../../lib/store'
 import { wordScoreDetailsOf, type WordScoreDetail } from '../../lib/word-score-detail'
@@ -380,10 +381,10 @@ Page({
       if (!src) throw new Error('录音已经不在了')
 
       stopAudio()
-      await playAudioUrl(src, '我的发音', () => this.finishWordSpeak(token), {
-        startMs: detail.startMs,
-        endMs: detail.endMs,
-      })
+      /** 与首页 / 词级面板同一套客户端波形修正（讯飞词边界外扩 + 最短可听时长） */
+      const segment = await refinedWordSegmentOf(src, { startMs: detail.startMs, endMs: detail.endMs })
+      if (!isLive()) return
+      await playAudioUrl(src, '我的发音', () => this.finishWordSpeak(token), segment)
       if (!isLive()) return
       this.setData({ 'wordSpeakToast.playing': true })
       if (s.endTimer !== null) clearTimeout(s.endTimer)

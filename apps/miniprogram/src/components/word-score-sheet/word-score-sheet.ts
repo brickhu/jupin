@@ -3,6 +3,7 @@ import { lookupWord } from '../../lib/api/dict'
 import { dictAudioSrcOfEntry, markDictWordKnown } from '../../lib/audio/dict-audio'
 import { speak } from '../../lib/audio/tts'
 import { playAudioUrl, stopAudio } from '../../lib/playback'
+import { refinedWordSegmentOf } from '../../lib/audio/word-segment'
 import { wordScoreViewOf, type WordScoreDetail } from '../../lib/word-score-detail'
 
 /**
@@ -112,7 +113,8 @@ Component({
         const src = r.audio?.src
         if (!src) throw new Error('录音已经不在了')
         stopAudio()
-        await playAudioUrl(src, '我的发音', () => {}, { startMs: detail.startMs, endMs: detail.endMs })
+        const segment = await refinedWordSegmentOf(src, { startMs: detail.startMs, endMs: detail.endMs })
+        await playAudioUrl(src, '我的发音', () => {}, segment)
       } catch (err) {
         wx.showToast({ title: (err as Error).message || '放不出来', icon: 'none' })
       }

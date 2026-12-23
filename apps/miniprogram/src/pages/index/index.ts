@@ -32,6 +32,7 @@ import {
 } from '../../lib/api/client'
 import { playAudioUrl, playerState as playbackState, stopAudio } from '../../lib/playback'
 import { playWordPronunciation } from '../../lib/audio/word-pronounce'
+import { refinedWordSegmentOf } from '../../lib/audio/word-segment'
 import { fetchArticleContent } from '../../lib/content'
 import { wordToneOf } from '../../lib/word-colors'
 import * as me from '../../lib/store'
@@ -603,10 +604,10 @@ Page({
       if (!src) throw new Error('录音已经不在了')
 
       stopAudio()
-      await playAudioUrl(src, '我的发音', () => this.finishWordSpeak(token), {
-        startMs: detail.startMs,
-        endMs: detail.endMs,
-      })
+      /** 讯飞词边界太靠内：用整句 PCM 的能量包络向外找真实的头尾（短词至少 200ms） */
+      const segment = await refinedWordSegmentOf(src, { startMs: detail.startMs, endMs: detail.endMs })
+      if (!isLive()) return
+      await playAudioUrl(src, '我的发音', () => this.finishWordSpeak(token), segment)
       if (!isLive()) return
       this.setData({ 'wordSpeakToast.playing': true })
       if (ws.endTimer !== null) clearTimeout(ws.endTimer)
