@@ -66,3 +66,15 @@ export function syllablePartsOfWord(core: string, syllables?: readonly string[] 
   if (sliced.length === 0 || sliced.join('') !== word) return [splitSyllable(word)]
   return sliced.map(splitSyllable)
 }
+
+/**
+ * ⭐ **金句复述的圆点占位**：字符串里有几个字符就返回几颗圆点的序号数组
+ * （按 Unicode 码点计；词内撇号 / 连字符 / 引号都各占一位，与字符位置一一对应）。
+ * 供 WXML `wx:for` 用；只描述"覆盖在原字符上方"的占位数量，不改文字，也不参与排版。
+ */
+export function dotPlaceholders(text: string): number[] {
+  const chars = Array.from(String(text ?? ''))
+  const dots: number[] = []
+  for (let i = 0; i < chars.length; i++) dots.push(i)
+  return dots
+}

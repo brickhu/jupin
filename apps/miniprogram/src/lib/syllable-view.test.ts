@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { syllablePartsOf, syllablePartsOfWord } from './syllable-view'
+import { dotPlaceholders, syllablePartsOf, syllablePartsOfWord } from './syllable-view'
 
 describe('syllablePartsOf —— 录音面板的音节切分', () => {
   it('多音节：每个音节各取首字母（absolutely → a / s / l）', () => {
@@ -43,5 +43,23 @@ describe('syllablePartsOfWord —— 播放器 token（词已与标点拆开）'
   it('定位不到 / 拼不全 ⇒ 整词一块', () => {
     expect(syllablePartsOfWord('hello', ['he', 'lo'])).toEqual([{ pre: '', lead: 'h', rest: 'ello' }])
     expect(syllablePartsOfWord('word')).toEqual([{ pre: '', lead: 'w', rest: 'ord' }])
+  })
+})
+
+describe('dotPlaceholders —— 金句复述的灰色圆点占位', () => {
+  it('一个字符一颗：长度 = 字符数，序号从 0 起', () => {
+    expect(dotPlaceholders('ab')).toEqual([0, 1])
+    expect(dotPlaceholders('solute')).toEqual([0, 1, 2, 3, 4, 5])
+  })
+
+  it('词内撇号 / 连字符 / 首尾引号都占一个字符位；空串没有圆点', () => {
+    expect(dotPlaceholders("don't")).toHaveLength(5)
+    expect(dotPlaceholders('well-known')).toHaveLength(10)
+    expect(dotPlaceholders('"hi"')).toHaveLength(4)
+    expect(dotPlaceholders('')).toEqual([])
+  })
+
+  it('按码点计数，不把一个 emoji 拆成两颗', () => {
+    expect(dotPlaceholders('a😀b')).toEqual([0, 1, 2])
   })
 })

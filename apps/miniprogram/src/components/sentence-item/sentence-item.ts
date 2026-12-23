@@ -15,13 +15,31 @@
  *    否则带标点的词会与同排其他词的基线错开（B227）。
  * ⚠️ 词块左右内边距各 0.14em（px-[0.14em]），上下无内边距（py 0）；调用方 flex-wrap 容器给 1px gap（B231）。
  * dim        = 阅读推进的瞬时态（还没读到）
- * masked     = 金句复述：只把单词字符的透明度压到 0%（占位宽度不变；音节下划线 / 标点 / 连读弧照常显示）
+ * masked     = 金句复述：只把单词字符的透明度压到 0%（占位宽度不变；音节下划线 / 标点 / 连读弧照常显示），
+ *              同时在字符位置上层绝对覆盖等量灰色圆点占位（一字符一颗，不参与排版、不改宽度）
  *
  * ⚠️ 它**不知道 phase、不改状态**：父级 sentence 把当前状态翻成 props。
  * ⚠️ virtualHost：去掉宿主节点，文字直接参与父级的 flex 排版。
  */
+import { dotPlaceholders } from '../../lib/syllable-view'
+
+/** 音节视图 + 圆点占位（圆点颗数 = 该音节字符数） */
+interface DotSyllable {
+  pre: string
+  lead: string
+  rest: string
+  dots: number[]
+}
+
 Component({
   options: { virtualHost: true },
+
+  data: {
+    /** 带圆点占位的音节视图（WXML 只认这一份；观察 syllables 同步） */
+    viewSyllables: [] as DotSyllable[],
+    /** 无音节分支（最佳战绩页）的圆点占位 */
+    textDots: [] as number[],
+  },
 
   properties: {
     type: { type: String, value: 'text' },
@@ -40,7 +58,31 @@ Component({
     masked: { type: Boolean, value: false },
   },
 
+  lifetimes: {
+    attached() {
+      this.syncDots()
+    },
+  },
+
+  observers: {
+    'syllables, text'() {
+      this.syncDots()
+    },
+  },
+
   methods: {
+    /** 按词形字符位置预备圆点（只在 masked 时由 WXML 画出来；绝对定位覆盖，不占宽度） */
+    syncDots(): void {
+      const syllables = (this.data.syllables || []) as { pre?: string; lead?: string; rest?: string }[]
+      const viewSyllables: DotSyllable[] = syllables.map((s) => {
+        const pre = String(s.pre || '')
+        const lead = String(s.lead || '')
+        const rest = String(s.rest || '')
+        return { pre, lead, rest, dots: dotPlaceholders(pre + lead + rest) }
+      })
+      this.setData({ viewSyllables, textDots: dotPlaceholders(String(this.data.text || '')) })
+    },
+
     onTap(): void {
       if (!this.data.tappable) return
       this.triggerEvent('tap', { index: this.data.index, text: this.data.text })

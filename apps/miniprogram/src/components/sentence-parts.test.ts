@@ -105,8 +105,14 @@ describe('sentence-item', () => {
     /** 两个开关必须真的传给 sentence-item（只声明不传 = 长按关不掉 / 点不开） */
     expect(SENTENCE_WXML).toContain('tappable="{{tappable}}"')
     expect(SENTENCE_WXML).toContain('longpressable="{{longpressable}}"')
-    // 关闭点击不能顺手把长按也关了（pointer-events-none 会）
-    expect(ITEM_WXML).not.toContain('pointer-events-none')
+    /**
+     * 关闭点击不能顺手把长按也关了（pointer-events-none 会）：词块根（tap / 长按的接收者）不能穿透；
+     * 只有金句复述的圆点覆盖层（装饰、不接收手势）允许 pointer-events-none，共两处（有/无音节分支）。
+     */
+    const wordRoots = [...ITEM_WXML.matchAll(/<view (?:wx:if="\{\{syllables\.length\}\}"|wx:else)[^>]*>/g)].map((m) => m[0])
+    expect(wordRoots).toHaveLength(2)
+    for (const root of wordRoots) expect(root).not.toContain('pointer-events-none')
+    expect(ITEM_WXML.split('pointer-events-none').length - 1).toBe(2)
   })
 
   it('⭐ 逐词背景色的变化要有过渡（黑→红/黄/绿不瞬切）', () => {
@@ -209,6 +215,30 @@ describe('金句复述（recording 态 masked）', () => {
     expect(PLAYER_TS).toContain('pickReciteMask')
     expect(PLAYER_TS).toContain('emptyMask')
     expect(PLAYER_TS).toContain('reciteMask')
+  })
+
+  it('⭐ 隐藏词上层覆盖灰色圆点占位：一字符一颗、绝对定位不占布局，原文恢复即消失', () => {
+    /** 有音节 / 无音节两条词块分支各一层圆点覆盖（只在 masked 时渲染；恢复后随 wx:if 一起消失） */
+    expect(ITEM_WXML.split('wx:if="{{masked}}"').length - 1).toBe(2)
+    expect(ITEM_WXML.split('class="absolute inset-0 flex items-center justify-around pointer-events-none"').length - 1).toBe(2)
+    expect(ITEM_WXML.split('flex-none w-[0.12em] h-[0.12em] rounded-full bg-current opacity-30').length - 1).toBe(2)
+    expect(ITEM_WXML).toContain('wx:for="{{syl.dots}}"')
+    expect(ITEM_WXML).toContain('wx:for="{{textDots}}"')
+    /** 圆点层不带任何占位尺寸 / 边框（绝对 inset-0 覆盖，不参与排版 ⇒ 词块宽度与换行不变） */
+    const dots = ITEM_WXML.match(/<view wx:for="\{\{(?:syl\.dots|textDots)\}\}"[^>]*>/g) ?? []
+    expect(dots).toHaveLength(2)
+    for (const tag of dots) {
+      expect(tag).not.toMatch(/\b(?:p|m)[trblxy]?-\[/)
+      expect(tag).toContain('bg-current opacity-30')
+    }
+    expect(ITEM_TS).toContain('dotPlaceholders')
+    expect(ITEM_TS).toContain('viewSyllables')
+    expect(ITEM_TS).toContain('textDots')
+  })
+
+  it('⭐ 首页首次参与按钮文案是「复述金句，说出腔调」', () => {
+    expect(PLAYER_WXML).toContain('复述金句，说出腔调')
+    expect(PLAYER_WXML).not.toContain('说出你的腔调')
   })
 })
 
