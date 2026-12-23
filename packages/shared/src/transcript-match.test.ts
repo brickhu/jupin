@@ -207,13 +207,16 @@ describe('transcriptMatchOf —— 内容门槛', () => {
     expect(transcriptMatchOf('In 2026 we start', 'In two thousand and twenty-six we start').matched).toBe(true)
     expect(transcriptMatchOf('In two thousand twenty-six we start', 'In 2026 we start').matched).toBe(true)
     expect(transcriptMatchOf('In 1998 it began', 'In nineteen ninety-eight it began').matched).toBe(true)
+    expect(transcriptMatchOf('In 1905 it began', 'In nineteen oh five it began').matched).toBe(true)
+    expect(transcriptMatchOf('In 2005 it began', 'In twenty oh five it began').matched).toBe(true)
+    expect(transcriptMatchOf('two thousand and five', '2005').matched).toBe(true)
     expect(transcriptMatchOf('In 2026 we start', 'In 2025 we start').matched).toBe(false)
     /** 两位年份对仍按原词展示 */
     expect(wrongWordsOf('in 2026', 'in 2027')).toEqual(['2026'])
   })
 
   it('⭐ 百分比：10% ↔ ten percent ↔ 10 percent ↔ ten per cent；25% ↔ twenty-five percent', () => {
-    for (const spoken of ['ten percent', '10 percent', 'ten per cent']) {
+    for (const spoken of ['ten percent', '10 percent', 'ten per cent', '10 pct']) {
       expect(transcriptMatchOf('10% growth', `${spoken} growth`).matched).toBe(true)
     }
     expect(transcriptMatchOf('ten percent growth', '10% growth').matched).toBe(true)
@@ -222,6 +225,23 @@ describe('transcriptMatchOf —— 内容门槛', () => {
     expect(transcriptMatchOf('10% growth', '20% growth').matched).toBe(false)
     expect(transcriptTokensOf('10%')).toEqual(['10', 'percent'])
     expect(transcriptTokensOf('ten per cent')).toEqual(['ten', 'percent'])
+  })
+
+  it('⭐ 小数 / 千分位 / trillion：3.5 ↔ three point five、3.5% ↔ three point five percent、2,026 ↔ 2026', () => {
+    expect(transcriptMatchOf('3.5 stars', 'three point five stars').matched).toBe(true)
+    expect(transcriptMatchOf('three point five', '3.5').matched).toBe(true)
+    expect(transcriptMatchOf('3.56', 'three point five six').matched).toBe(true)
+    expect(transcriptMatchOf('3.05', 'three point zero five').matched).toBe(true)
+    /** 3.50 与 3.5 数值相同 */
+    expect(transcriptMatchOf('3.50', 'three point five').matched).toBe(true)
+    expect(transcriptMatchOf('3.5%', 'three point five percent').matched).toBe(true)
+    expect(transcriptMatchOf('3.5%', 'three point five pct').matched).toBe(true)
+    expect(transcriptMatchOf('3.5', '3.6').matched).toBe(false)
+    expect(transcriptMatchOf('2,026 people', 'two thousand and twenty-six people').matched).toBe(true)
+    expect(transcriptMatchOf('2,026', '2026').matched).toBe(true)
+    expect(transcriptMatchOf('one trillion', '1000000000000').matched).toBe(true)
+    /** 千分位逗号不会把普通标点吃掉（a, b 仍是两个词） */
+    expect(transcriptTokensOf('a, b')).toEqual(['a', 'b'])
   })
 
   it('顺序错误 / 短句里的错词都拒绝', () => {

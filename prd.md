@@ -653,11 +653,16 @@ grabber 支持单击快速下滑：如果是从半屏 step 展开出来的全屏
     夹在英文里的一个中文字也算）⇒ 直接判 mismatch，不调讯飞；弹窗正文「检测到非英文内容「…」，请用英文朗读」。
     英文标点、数字、带变音符号的拉丁字母（如 café）不算非英文。
   · **英文数词与阿拉伯数字等价**：比较前把英文数词与对应阿拉伯数字归一（`Five` ↔ `5`、`05` ↔ `5`），
-    支持单词数词（zero–twenty、整十 thirty–ninety）、多词复合数词（`twenty-five` ↔ `25`、
-    `one hundred and five` ↔ `105`）、标准大数（`two thousand and twenty-six` ↔ `2026`）与年份读法
-    （`twenty twenty-six` ↔ `2026`、`nineteen ninety-eight` ↔ `1998`）；错词明细仍展示原词形。
-  · **百分比等价**：`10%`、`10 percent`、`ten percent` 互相等价（`%` 归一为 `percent`，`per cent` 合并为 `percent`，
-    数字部分按数词规则归一）；`10%` 与 `ten percent` 算对上。
+    用一套统一管线而非逐词特例：预处理（NFKC / 千分位逗号 / 小数点转 `point` / `%`、`per cent`、`pct` 归一为 `percent`）
+    → 统一 token 化 → 英语数词语法解析（zero–ninety、hundred / thousand / million / billion / trillion、and；
+    复合数词 `twenty-five` ↔ `25`、`one hundred and five` ↔ `105`、`two thousand and twenty-six` ↔ `2026`）
+    → 年份读法（相邻两个两位英文数词 `twenty twenty-six` ↔ `2026`、`nineteen ninety-eight` ↔ `1998`；
+    `oh`/`o` 年份 `nineteen oh five` ↔ `1905`、`twenty oh five` ↔ `2005`）
+    → 小数（`three point five` ↔ `3.5`、`three point five six` ↔ `3.56`）；错词明细仍展示原词形。
+  · **百分比等价**：`10%`、`10 percent`、`ten percent`、`ten per cent`、`10 pct` 互相等价；
+    小数百分比同样归一（`3.5%` ↔ `three point five percent`）。数字部分按上面的统一数词管线处理。
+  · **边界**：只归一数字 / 数词 / 百分比；序数词、分数、日期时刻、货币、汉字单位（如 `2026年`）不在此列；
+    非拉丁字母语言文字仍按非英文内容拒绝。
   · **错词数 ≤ 允许错词数（且无非英文内容）⇒ 才调讯飞评分**：不用讯飞的词级 `dp`、音节 `serr_msg`、音节均分、`integrity`
     或 `word.total_score` 来决定有没有资格出分；照常按 v9 公式算分（重复词暂不额外扣分，分数高低另说）。
   · **错词数 > 允许错词数 ⇒ 直接抛 `ReadingMismatchError`，不调讯飞、不出分、不上榜**：

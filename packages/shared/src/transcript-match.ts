@@ -3,8 +3,9 @@
  *
  * 只判断是不是在按原文正常读，不评价发音准不准：
  *   · 归一化：小写、弯撇号、标点、连字符、多余空白；英文数词与阿拉伯数字等价
- *     （`three` ↔ `3`、`twenty-five` ↔ `25`、`2026` ↔ `twenty twenty-six` / `two thousand and twenty-six`），
- *     百分比 `10%` ↔ `ten percent`（`%` 与 `per cent` 都归一为 `percent`）；错词展示仍用原词形；
+ *     （`three` ↔ `3`、`twenty-five` ↔ `25`、`2026` ↔ `twenty twenty-six` / `two thousand and twenty-six`、
+ *     `nineteen oh five` ↔ `1905`、`three point five` ↔ `3.5`），
+ *     百分比 `10%` ↔ `ten percent` ↔ `10 pct`（`%` / `per cent` / `pct` 都归一为 `percent`）；错词展示仍用原词形；
  *   · 非英文内容：转写里出现非拉丁字母语言字符（中 / 日 / 韩 / 俄等）→ 直接 mismatch；
  *   · 词级对齐后：
  *       - 换词 / 漏词按原词记错；原文没有的多读词按听到的词记错；相同单词错多次只算 1 个错词；
@@ -57,6 +58,7 @@ const NUMBER_SCALES: Record<string, number> = {
   thousand: 1000,
   million: 1000 * 1000,
   billion: 1000 * 1000 * 1000,
+  trillion: 1000 * 1000 * 1000 * 1000,
 }
 
 /**
@@ -108,14 +110,17 @@ const NON_ENGLISH_LANGUAGE_RANGES: readonly (readonly [number, number])[] = [
   [0x20000, 0x2fa1f],
 ]
 
-/** 预处理：NFKC / 小写 / 去撇号 / 百分号与 per cent 归一 / 去千分位逗号 / 标点转空格 */
+/** 预处理：NFKC / 小写 / 去撇号 / 小数与百分号归一 / 去千分位逗号 / 标点转空格 */
 function preparedTextOf(text: string): string {
   return String(text ?? '')
     .normalize('NFKC')
     .toLowerCase()
     .replace(/[’‘`']/g, '')
+    /** 数字里的小数点变成 point，让 3.5 与 three point five 走同一套比较 token */
+    .replace(/(\d)\.(?=\d)/g, '$1 point ')
     .replace(/%/g, ' percent ')
     .replace(/\bper\s+cent\b/g, ' percent ')
+    .replace(/\bpct\b/g, ' percent ')
     .replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()
@@ -185,6 +190,7 @@ function parseEnglishNumber(words: string[], start: number): { value: number; en
   let i = start
   let total = 0
   let current = 0
+  let hasCurrent = false
   let consumed = false
   while (i < words.length) {
     const w = words[i]!
@@ -206,6 +212,7 @@ function parseEnglishNumber(words: string[], start: number): { value: number; en
       if (current === 0) break
       total += current * scale
       current = 0
+      hasCurrent = false
       i += 1
       consumed = true
       continue
@@ -213,8 +220,9 @@ function parseEnglishNumber(words: string[], start: number): { value: number; en
     const small = parseUnder100(words, i)
     if (small) {
       /** under-100 的数词只允许接在 100 的整数倍后面（one hundred twenty three）；逗号列举的 one two 各自成词 */
-      if (current !== 0 && (current < 100 || current % 100 !== 0)) break
+      if (hasCurrent && (current < 100 || current % 100 !== 0)) break
       current += small.value
+      hasCurrent = true
       i = small.end
       consumed = true
       continue
@@ -235,26 +243,28 @@ interface MatchToken {
 }
 
 /**
- * 把原文 / 转写变成比较用 token 序列：
+ * 把原文 / 转写变成比较用 token 序列（统一的数字语法管线）：
  *   · 阿拉伯数字 token → 去前导 0 的字符串（3、2026）；
  *   · 英文数词短语 → 数字键（three → 3、twenty-five → 25、two thousand and twenty-six → 2026）；
  *   · 相邻两个 10–99 的英文数词短语 → 年份读法（twenty twenty-six → 2026、nineteen ninety-eight → 1998）；
+ *   · 年份里夹 oh / o（nineteen oh five → 1905、twenty oh five → 2005）；
+ *   · 小数：数字 + point + 数字（three point five / 3 point 5 → 3.5；末尾 0 去掉）；
  *   · 其余词保持原词；`%` 已预处理成 percent，所以 10% 与 ten percent 都是 [10, percent]。
- * ⚠️ 形如 one two three 的单个小数词序列不会并成 123（parseEnglishNumber 每个只吃一个词）。
+ * ⚠️ 形如 one two three 的连续单个短数词不会并成 123（parseEnglishNumber 每个只吃一个词）。
  */
 function compareTokensOf(text: string): MatchToken[] {
   const words = transcriptTokensOf(text)
-  const tokens: MatchToken[] = []
+  const raw: MatchToken[] = []
   for (let i = 0; i < words.length; ) {
     const w = words[i]!
     if (DIGITS_RE.test(w)) {
-      tokens.push({ key: digitsKeyOf(w), label: w })
+      raw.push({ key: digitsKeyOf(w), label: w })
       i += 1
       continue
     }
     const parsed = isEnglishNumberStart(w) ? parseEnglishNumber(words, i) : null
     if (parsed) {
-      tokens.push({
+      raw.push({
         key: String(parsed.value),
         label: words.slice(i, parsed.end).join(' '),
         wordNumber: true,
@@ -263,7 +273,36 @@ function compareTokensOf(text: string): MatchToken[] {
       i = parsed.end
       continue
     }
-    tokens.push({ key: w, label: w })
+    raw.push({ key: w, label: w })
+    i += 1
+  }
+  /** 小数：数值 token + point + 数值 token（可连续多位）→ 3.5 / 3.56 */
+  const tokens: MatchToken[] = []
+  for (let i = 0; i < raw.length; ) {
+    const a = raw[i]!
+    const point = raw[i + 1]
+    const firstFrac = raw[i + 2]
+    const aNumeric = a.wordNumber === true || DIGITS_RE.test(a.label)
+    const fracNumeric = (t: MatchToken | undefined): boolean =>
+      t !== undefined && (t.wordNumber === true || DIGITS_RE.test(t.label))
+    if (aNumeric && point?.key === 'point' && fracNumeric(firstFrac)) {
+      let j = i + 2
+      const fracParts: string[] = []
+      const labels: string[] = [a.label, point.label]
+      while (j < raw.length && fracNumeric(raw[j])) {
+        const t = raw[j]!
+        /** 小数点后的数字串保留前导 0（3.05）；英文数词按数值（five → 5、twenty five → 25） */
+        fracParts.push(DIGITS_RE.test(t.label) ? t.label : t.key)
+        labels.push(t.label)
+        j += 1
+      }
+      const frac = fracParts.join('').replace(/0+$/, '')
+      const intPart = a.key
+      tokens.push({ key: frac ? `${intPart}.${frac}` : intPart, label: labels.join(' ') })
+      i = j
+      continue
+    }
+    tokens.push(a)
     i += 1
   }
   /** 年份读法：两个相邻的 10–99 英文数词短语（twenty twenty-six / nineteen ninety-eight）合成四位年份 */
@@ -271,6 +310,7 @@ function compareTokensOf(text: string): MatchToken[] {
   for (let i = 0; i < tokens.length; ) {
     const a = tokens[i]!
     const b = tokens[i + 1]
+    const c = tokens[i + 2]
     if (
       a.wordNumber === true &&
       b?.wordNumber === true &&
@@ -284,6 +324,21 @@ function compareTokensOf(text: string): MatchToken[] {
       const year = a.value * 100 + b.value
       out.push({ key: String(year), label: `${a.label} ${b.label}` })
       i += 2
+    } else if (
+      a.wordNumber === true &&
+      a.value !== undefined &&
+      a.value >= 10 &&
+      a.value <= 99 &&
+      (b?.key === 'oh' || b?.key === 'o') &&
+      c !== undefined &&
+      c.wordNumber === true &&
+      c.value !== undefined &&
+      c.value >= 0 &&
+      c.value <= 9
+    ) {
+      const year = a.value * 100 + c.value
+      out.push({ key: String(year), label: `${a.label} ${b.label} ${c.label}` })
+      i += 3
     } else {
       out.push(a)
       i += 1
