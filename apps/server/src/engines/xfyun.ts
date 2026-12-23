@@ -337,7 +337,7 @@ export function parseIseXml(xml: string): ScoreResult {
       const phoneDetails: WordPhone[] = syllDetails.flatMap((s) => s.phones ?? [])
       /**
        * ⭐ 这个词里「明显读错」的音素（gwpp < -4，结果页定位用）。
-       * ⚠️ 仅结果页定位用，不打分（v7 总分直接用讯飞 word.total_score）。
+       * ⚠️ 仅结果页定位用，不进分数（v8 词均直接用讯飞 word.total_score；音节分只用于兜底门槛）。
        */
       const badPhones = phoneDetails
         .filter((p) => (p.gwpp ?? 0) < -4)

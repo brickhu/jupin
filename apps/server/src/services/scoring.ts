@@ -266,15 +266,14 @@ try {
 }
 
 /**
- * 总分口径（2026-12-23 定，v7）：
+ * 总分口径（2026-12-23 定，v8）：
  *   基础分 = 0.10×accuracy + 0.30×fluency + 0.60×standard
- *   最终分 = 0.60×基础分 + 0.40×wordMean
+ *   最终分 = min(0.65×基础分 + 0.35×wordMean, 基础分×完整度/100)
  *   v7 撤回 v5/v6 自算词分：wordMean 直接平均讯飞 word.total_score。
  *
- * ⚠️ 完整度**直接用讯飞原始 integrity_score**：<90 由 checkValidity 判掉不出分；
- *    90–99 仍可让 System One 复核 0 时长 omission —— 复核只把假漏读词从
- *    wordMean 的分母里剔除，**不再抬高门槛用的 integrity**。
- *    没有 v4 的 wordMean/音节均/pitch/完整度扣分项。
+ * ⚠️ 完整度直接用讯飞原始 integrity_score，**不再做 <90 不出分的门槛** ——
+ *    v8 起它只在 `基础分×完整度/100` 的总分上限里起作用。
+ *    90–99 的假漏读复核仍是历史逻辑，不抬高门槛；没有 v4 的 wordMean/音节均/pitch/完整度扣分项。
  *
  * ⚠️ 词级数据缺失时退回引擎总分，而不是记 0 分：
  *    「这次没拿到词级数据」和「我读了一整句全错」是两件事，
@@ -291,8 +290,8 @@ const referenceWordCount = Array.isArray(article.words) && article.words.length 
   : wordCountOf(article.text ?? '')
 
 /**
- * 原来的讯飞侧门槛先算（2026-12-23 强门槛）：原始 integrity <90 /
- * dp 错误 / 含 serr_msg 的词内音节均分 <40 ⇒ invalid。
+ * 讯飞侧兜底门槛先算（v8：**完整度不再是门槛**；剩余 dp 错误 /
+ * 含 serr_msg 的词内音节均分 <40 ⇒ invalid）。
  * 只是 **ASR 内容门槛失败时的兜底**；真正的「是不是按原文正常读」由下面
  * 的 qwen-audio-3.1-asr-flash 判定（用户 2026-12-23 定）。
  */

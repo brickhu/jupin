@@ -1,15 +1,16 @@
 /**
- * ⭐ 一句话的总分（2026-12-23 定，v7）：
+ * ⭐ 一句话的总分（2026-12-23 定，v8）：
  *
  *   基础分 = 0.10×accuracy + 0.30×fluency + 0.60×standard
- *   final  = 0.60×基础分 + 0.40×词均
+ *   final  = min(0.65×基础分 + 0.35×词均, 基础分×完整度/100)
  *
  * · 基础分三维直接取讯飞句级 accuracy / fluency / standard。
  * · 词均 = 讯飞返回的 word.total_score 的算术平均（词分累计 ÷ 词数）。
  *   ⚠️ v7 不再用我们自己的 syll_score / serr_msg / gwpp 重算词分（v5/v6 的规则已撤）。
  * · 不做标准音归一化；**分数上限不保证为 100**——乘数/加权通常 <1。
- * · 旧 v4 的 wordMean/音节均/pitch 缺口扣分与完整度扣分全部退役；
- *   integrity 只在 checkValidity 做门槛（原始值 <90 拒收），不进公式。
+ * · 旧 v4 的 wordMean/音节均/pitch 缺口扣分与完整度扣分全部退役。
+ * · v8：`integrity_score` 不再做「<90 不出分」门槛；它只作为总分上限
+ *   `基础分×完整度/100` 参与公式（完整度低 → 分数被它压低，但仍然出分）。
  * · 原始分保留 **5 位小数**（给排行榜拉开并列），展示时统一 1 位。
  *
  * ⚠️ 纯函数、零依赖：这类规则最容易错在边界上，必须能在 Node 里逐条钉住
@@ -28,11 +29,11 @@ export const SCORE_WEIGHTS = {
 
 /** 最终分里基础分与修正词分的混合权重 */
 export const SCORE_BLEND = {
-  base: 0.6,
-  wordMean: 0.4,
+  base: 0.65,
+  wordMean: 0.35,
 } as const
 
-/** 讯飞**原始** integrity_score 低于此值：这次不算（不出分） */
+/** 旧假漏读复核的 integrity 下限（v8 起**不再是有效性门槛**；只供历史复核逻辑） */
 export const COMPLETENESS_MIN = 90
 
 /** 含 serr_msg≠0 的词：词内音节均分 <40 才整次拒收（用户 2026-12-23 定；40 整算过） */
@@ -88,17 +89,17 @@ export interface ScoreBreakdown {
   standard: number
   accuracy: number
   fluency: number
-  /** 词均（0–100）= 讯飞原始词分平均 —— 最终分 40% 用的就是它 */
+  /** 词均（0–100）= 讯飞原始词分平均 —— 最终分 35% 用的就是它 */
   wordMean: number
   /** 旧字段（仅诊断）：原始音节均分 / pitch 相似度，不进 v7 总分 */
   syllableMean: number
   pitch: number
-  /** 讯飞原始 integrity_score（0–100）；只在 checkValidity 当门槛 */
+  /** 讯飞原始 integrity_score（0–100）；v8 起用于 `基础分×完整度/100` 的分数上限 */
   completeness: number
   /** 旧版「词汇」字段：等于 wordMean，保留给历史调用方 */
   vocabulary: number
-  /** 口径版本；新记录是 v7，老记录可能为 v6 / v5 / v4 或没有 */
-  version?: 'v4' | 'v5' | 'v6' | 'v7'
+  /** 口径版本；新记录是 v8，老记录可能为 v7 / v6 / v5 / v4 或没有 */
+  version?: 'v4' | 'v5' | 'v6' | 'v7' | 'v8'
   /** 最差的那个词 —— 只给诊断用，不参与加权 */
   weakness: number
   /** 读准率（绿词占比，0–100）—— 榜单并列时的排序键，不参与总分 */
@@ -156,7 +157,7 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
   const fluency = clamp100(signals.fluency ?? mean)
   const pitch = clamp100(signals.pitch ?? 100)
 
-  /** 完整度：原始讯飞 integrity_score；只有 checkValidity 门槛用它，不进公式 */
+  /** 完整度：原始讯飞 integrity_score；v8 起作为 `base×完整度/100` 的上限（不再拦截） */
   const readWords = words.filter((w) => w.dp !== 'omission').length
   const referenceWords = signals.referenceWordCount && signals.referenceWordCount > 0
     ? signals.referenceWordCount
@@ -169,7 +170,7 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
       SCORE_WEIGHTS.accuracy * accuracy +
       SCORE_WEIGHTS.fluency * fluency,
   )
-  const score = clamp100(base * SCORE_BLEND.base + wordMean * SCORE_BLEND.wordMean)
+  const score = clamp100(Math.min(base * SCORE_BLEND.base + wordMean * SCORE_BLEND.wordMean, (base * completeness) / 100))
 
   return {
     score: round5(score),
@@ -181,7 +182,7 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
     pitch: round1(pitch),
     vocabulary: round5(wordMean),
     completeness: round1(completeness),
-    version: 'v7',
+    version: 'v8',
     /** ⭐ 最差的那个词 —— **只给诊断用**，不参与加权 */
     weakness: round1(Math.min(...scores)),
     /** ⭐ 读准率（绿词占比）—— 只给并列排序/展示用 */
@@ -191,9 +192,9 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
 }
 
 /**
- * ⭐⭐ **有效性判定**（2026-12-23 定，v7 后强门槛，不改分公式）—— 打分之前拦：
+ * ⭐⭐ **有效性判定**（2026-12-23 定，v8；ASR 兜底门槛）—— 打分之前拦：
  *   · 没有词级数据 ⇒ CONTENT_MISMATCH；
- *   · 讯飞**原始** integrity_score <90 ⇒ INCOMPLETE_READING（原始值，不用复核后的抬高值）；
+ *   · v8 起 **不再**用 integrity_score <90 拦人；它只在总分里作为 `base×完整度/100` 的上限；
  *   · 词块级任何 `word.dp_message != normal`（漏读/增读/回读/替换）⇒ PRONUNCIATION_ERROR；
  *   · 词内存在 `syll.serr_msg != 0` 时，看**该词所有音节的均分**：
  *     mean < 40 ⇒ PRONUNCIATION_ERROR；mean ≥ 40（含正好40）放过（用户 2026-12-23 定）。
@@ -258,8 +259,6 @@ export function pronunciationErrorSummary(words: readonly InvalidDetailWord[], m
 
 export function checkValidity(words: ScorableWord[], signals: SentenceSignals = {}): InvalidCode | null {
   if (words.length === 0) return 'CONTENT_MISMATCH'
-  const complete = signals.integrity === undefined ? 100 : signals.integrity
-  if (complete < COMPLETENESS_MIN) return 'INCOMPLETE_READING'
   if (words.some((w) => (w.dp ?? 'normal') !== 'normal')) return 'PRONUNCIATION_ERROR'
   for (const w of words) {
     const sylls = w.sylls ?? []
@@ -277,10 +276,8 @@ export function invalidMessageOf(
   signals: SentenceSignals = {},
 ): string {
   if (code === 'INCOMPLETE_READING') {
-    const v = Number(signals.integrity)
-    return Number.isFinite(v)
-      ? `这次读得不够完整（完整度 ${v.toFixed(1)}，需要至少 ${COMPLETENESS_MIN}），请把整句读完再提交`
-      : '这次读得不够完整，请把整句读完再提交'
+    /** v8 起完整度不再拦分；保留旧码兼容旧缓存，只给通用读完整提示 */
+    return '这次读得不够完整，请把整句读完再提交'
   }
   if (code === 'PRONUNCIATION_ERROR') {
     const detail = pronunciationErrorSummary(words)

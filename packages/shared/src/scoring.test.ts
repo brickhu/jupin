@@ -28,33 +28,33 @@ const w = (score: number, dp?: 'omission' | 'mispronunciation' | 'insertion' | '
 })
 const same = (score: number, n: number) => Array.from({ length: n }, () => w(score, undefined, [{ score }]))
 
-describe('scoreSentence —— v7：基础分 10/30/60 + 讯飞原始词均 60/40', () => {
+describe('scoreSentence —— v8：基础分 10/30/60，总分 65/35，完整度作上限', () => {
   it('没有词 → null（调用方退回引擎总分，不要给 0 分）', () => {
     expect(sentenceScore([])).toBeNull()
   })
 
-  it('⭐ 权重：standard 60 / accuracy 10 / fluency 30，和为 1；混合 60/40', () => {
+  it('⭐ 权重：standard 60 / accuracy 10 / fluency 30，和为 1；混合 65/35', () => {
     expect(SCORE_WEIGHTS.standard).toBe(0.6)
     expect(SCORE_WEIGHTS.accuracy).toBe(0.1)
     expect(SCORE_WEIGHTS.fluency).toBe(0.3)
     expect(SCORE_WEIGHTS.standard + SCORE_WEIGHTS.accuracy + SCORE_WEIGHTS.fluency).toBeCloseTo(1, 8)
-    expect(SCORE_BLEND).toEqual({ base: 0.6, wordMean: 0.4 })
+    expect(SCORE_BLEND).toEqual({ base: 0.65, wordMean: 0.35 })
   })
 
-  it('⭐⭐ 最终分 = 0.6×基础分 + 0.4×词均；完整度/pitch/音节均不再扣分', () => {
+  it('⭐⭐ 最终分 = min(0.65×基础分 + 0.35×词均, 基础分×完整度/100)', () => {
     const r = scoreSentence([w(90, undefined, [{ score: 90 }]), w(80, undefined, [{ score: 80 }]), w(70, undefined, [{ score: 70 }])], {
       standard: 66, accuracy: 88, fluency: 77, integrity: 95, syllableMean: 10, pitch: 10,
     })
     // 基础分 = .1×88 + .3×77 + .6×66 = 71.5；词均 80
-    // 最终 = .6×71.5 + .4×80 = 74.9
-    expect(r?.score).toBeCloseTo(74.9, 5)
+    // 候选 = .65×71.5 + .35×80 = 74.475；完整度上限 = 71.5×.95 = 67.925 → min
+    expect(r?.score).toBeCloseTo(67.925, 5)
     expect(r?.standard).toBe(66)
     expect(r?.accuracy).toBe(88)
     expect(r?.fluency).toBe(77)
     expect(r?.wordMean).toBe(80)
     expect(r?.vocabulary).toBe(80)
     expect(r?.completeness).toBe(95)
-    expect(r?.version).toBe('v7')
+    expect(r?.version).toBe('v8')
   })
 
   it('⭐⭐ 词均 = 讯飞原始 word.score 累加 ÷ 词数；不再用 sylls 的分数/err 重算', () => {
@@ -66,7 +66,7 @@ describe('scoreSentence —— v7：基础分 10/30/60 + 讯飞原始词均 60/4
     ]
     const r = scoreSentence(words, { standard: 100, accuracy: 100, fluency: 100, integrity: 100 })
     expect(r?.wordMean).toBeCloseTo((90 + 60 + 0 + 30) / 4, 5) // 词均 45
-    expect(r?.score).toBeCloseTo(0.6 * 100 + 0.4 * 45, 5) // 78
+    expect(r?.score).toBeCloseTo(0.65 * 100 + 0.35 * 45, 5) // 80.75
   })
 
   it('⭐ 词分就是讯飞 word.total_score：word.dp 也不自行改分、sylls 也不参与', () => {
@@ -128,22 +128,21 @@ describe('scoreSentence —— v7：基础分 10/30/60 + 讯飞原始词均 60/4
 
 /**
  * ⭐⭐ 有效性判定 —— 判「这次算不算一次朗读」，在**打分之前**。
- * 实测依据：中英混读（完整 57.1 / 读准 25）在旧口径下拿了 49 分，
- * 这类必须不出分（见 docs/design/speaking-assessment.md §4.1）。
+ * v8：完整度不再拦人，只在总分里以 `基础分×完整度/100` 的上限参与。
  */
-describe('checkValidity —— 原始完整度 <90 不出分', () => {
-  it('⭐ 原始完整度 <90 ⇒ INCOMPLETE_READING', () => {
+describe('checkValidity —— v8：完整度不再是门槛', () => {
+  it('⭐ 原始完整度 <90 不再 INCOMPLETE_READING（低完整度只压高分，不出局）', () => {
     const words = [...same(90, 2), ...Array.from({ length: 6 }, () => w(0))]
-    expect(checkValidity(words, { integrity: 57.1 })).toBe('INCOMPLETE_READING')
+    expect(checkValidity(words, { integrity: 57.1 })).toBeNull()
   })
 
-  it('⭐ 90 是边界：89.9 不出分，90 通过', () => {
+  it('⭐ 89.9 / 90 边界都通过', () => {
     const words = [...same(90, 5), ...Array.from({ length: 2 }, () => w(0))]
-    expect(checkValidity(words, { integrity: 89.9 })).toBe('INCOMPLETE_READING')
+    expect(checkValidity(words, { integrity: 89.9 })).toBeNull()
     expect(checkValidity(words, { integrity: 90 })).toBeNull()
   })
 
-  it('⭐ 90–99 仍通过（原始 integrity 直接做门槛）', () => {
+  it('⭐ 90–99 仍通过（完整度不再当门槛）', () => {
     expect(checkValidity(same(90, 7), { integrity: 90.1 })).toBeNull()
     expect(checkValidity(same(90, 7), { integrity: 99 })).toBeNull()
   })
@@ -202,10 +201,10 @@ describe('invalidMessageOf —— 弹窗用的具体原因', () => {
       '这次没有通过：漏读：prolonged。修正后再来挑战',
     )
   })
-  it('INCOMPLETE_READING 带原始完整度；其余码给通用话术', () => {
-    expect(invalidMessageOf('INCOMPLETE_READING', [], { integrity: 57.12 })).toContain('57.1')
-    expect(invalidMessageOf('INCOMPLETE_READING', [], {})).toContain('不够完整')
+  it('INCOMPLETE_READING（旧码）给通用话术；READING_MISMATCH 给单独标题对应文案', () => {
+    expect(invalidMessageOf('INCOMPLETE_READING', [], { integrity: 57.12 })).toContain('不够完整')
     expect(invalidMessageOf('CONTENT_MISMATCH')).toContain('没听清')
+    expect(invalidMessageOf('READING_MISMATCH')).toContain('部分单词没读对')
   })
 })
 
@@ -363,5 +362,18 @@ describe('wordLevel —— 逐词四档颜色', () => {
   it('⚠️ 比的是原始分：84.96 显示成 85.0 也不算绿', () => {
     expect(formatScore(84.96)).toBe('85.0')
     expect(wordLevel(84.96)).toBe('ok')
+  })
+})
+
+describe('scoreSentence v8 —— 完整度只作上限', () => {
+  it('低完整度不拦，只把总分压到 基础分×完整度/100', () => {
+    const r = scoreSentence(same(100, 7), { standard: 100, accuracy: 100, fluency: 100, integrity: 50 })
+    expect(r?.score).toBe(50)
+    expect(checkValidity(same(100, 7), { integrity: 50 })).toBeNull()
+  })
+
+  it('完整度上限高于候选分时不生效', () => {
+    const r = scoreSentence([w(80), w(80)], { standard: 80, accuracy: 80, fluency: 80, integrity: 100 })
+    expect(r?.score).toBe(80)
   })
 })

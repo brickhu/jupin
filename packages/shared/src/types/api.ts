@@ -12,7 +12,7 @@ import type { LangTag } from '../lang'
  */
 export interface WordScore {
   word: string
-  /** 讯飞 word.total_score（v7 直接使用；不由我们按音节/音素重算） */
+  /** 讯飞 word.total_score（v8 词均直接使用；不由我们按音节/音素重算） */
   score: number
   /** IPA（有道返回；讯飞没有） */
   ipa?: string
@@ -46,7 +46,7 @@ export interface WordSyllableDetail {
   score: number
   /** 重读检错（实测恒为 3，不携带对错信息，只留档） */
   accent: number
-  /** 0 正确 / 1 读错 / 2048 需重读未重读 / 2049 音节+重音皆错（仅诊断；不参与 v7 词分） */
+  /** 0 正确 / 1 读错 / 2048 需重读未重读 / 2049 音节+重音皆错（仅诊断；不参与 v8 词分） */
   err: number
   /** 本音节的音素明细（带 gwpp / dp；仅诊断 / 预留）。缺省 = 引擎未给本音节音素 */
   phones?: WordPhoneDetail[]
@@ -81,8 +81,8 @@ export interface WordPhoneDetail {
  * ⭐ 讯飞 ISE 的四个**句级原始维度**（需要 extra_ability: multi_dimension 才会返回）。
  *
  * ⚠️ 下面先记引擎原始 total 的推导；**这不是我们产品的总分口径**。
- *    产品 v7 用 基础分 = 0.10×accuracy + 0.30×fluency + 0.60×standard，
- *    最终分 = 0.60×基础分 + 0.40×词均（讯飞 word.total_score 平均；不归一化；integrity 只做 ≥90 门槛），
+ *    产品 v8 用 基础分 = 0.10×accuracy + 0.30×fluency + 0.60×standard，
+ *    最终分 = min(0.65×基础分 + 0.35×词均, 基础分×(integrity/100))（词均 = 讯飞 word.total_score 平均；不归一化；integrity 不再拦分），
  *    见 `packages/shared/src/scoring.ts`。
  *
  * ⚠️ 掌握它们的真实关系，否则界面上很容易把话说过头：
@@ -106,13 +106,13 @@ export interface WordPhoneDetail {
  * 实测结构见 apps/server/scripts/dump-ise-xml.ts。
  */
 export interface ScoreDimensions {
-  /** 准确度（引擎原始句级；v5–v7 基础分中占 10%） */
+  /** 准确度（引擎原始句级；基础分中占 10%） */
   accuracy: number
-  /** 流利度（引擎原始句级；v5–v7 基础分中占 30%） */
+  /** 流利度（引擎原始句级；基础分中占 30%） */
   fluency: number
-  /** 标准度/韵律（引擎原始句级；v5–v7 基础分中占 60%） */
+  /** 标准度/韵律（引擎原始句级；基础分中占 60%） */
   standard: number
-  /** 完整度（v5–v7：**原始值** <90 不出分；只做门槛，不进总分） */
+  /** 完整度（v8：不再拦分；作为总分上限 `基础分×完整度/100` 参与公式） */
   integrity: number
 }
 
