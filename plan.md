@@ -27,13 +27,6 @@
 
 ## 在做
 
-- [ ] **B409** **内容门槛改严格逐词相等（多读/漏读/乱读任一差异即拒）；ASR 故障按网络失败不扣能量**
-  · 用户 2026-12-23：WER 20% 不行，简单点：多读 / 漏读 / 乱读一律打回，标点之类不管；ASR 网络失败不得扣能量，要提示重试。
-  · `transcriptMatchOf`：归一化小写、忽略标点/撇号/连字符后，英文词序列完全一致才 matched；删 `TRANSCRIPT_MATCH_MAX_WER`；WER 只留日志。
-  · `computeSubmission`：ASR unknown 直接抛 Error（infra）——不调讯飞、不扣能量、不写 failed；mismatch 仍抛 `ReadingMismatchError`；
-    只有 match 才调讯飞。路由/异步现有 infra 路径处理网络失败，用户重试。
-  **做完的标志**：shared matcher 单测覆盖多读/漏读/替换/顺序/纯标点忽略；content-asr 测试与注释更新；全量 typecheck/test/check:docs/build 通过。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3478,6 +3471,13 @@
   · 路由 catch `ReadingMismatchError` → 扣能量后写 failed 幂等回执并 400；异步 `runScoring` 映射 invalid。
     实测 30s 不一致样本 ASR 约1.25s 即回错（无讯飞日志）。
   **做完的标志**：ASR-first 流程与错误类型测试；mismatch 不调用引擎（实测/日志）；typecheck/test/check:docs/build 通过；PRD 同步。
+
+- [x] **B409** **内容门槛改严格逐词相等（多读/漏读/乱读任一差异即拒）；ASR 故障按网络失败不扣能量**
+  · 用户 2026-12-23：WER 20% 不行，简单点：多读 / 漏读 / 乱读一律打回，标点之类不管；ASR 网络失败不得扣能量，要提示重试。
+  · `transcriptMatchOf`：归一化小写、忽略标点/撇号/连字符后，英文词序列完全一致才 matched；删 `TRANSCRIPT_MATCH_MAX_WER`；WER 只留日志。
+  · `computeSubmission`：ASR unknown 直接抛 Error（infra）——不调讯飞、不扣能量、不写 failed；mismatch 仍抛 `ReadingMismatchError`；
+    只有 match 才调讯飞。路由/异步现有 infra 路径处理网络失败，用户重试。
+  **做完的标志**：shared matcher 单测覆盖多读/漏读/替换/顺序/纯标点忽略；content-asr 测试与注释更新；全量 typecheck/test/check:docs/build 通过。
 
 - [x] **B409** **录音态改为「金句复述」：随机隐藏部分词块，词字符 0% 透明**
   · 用户 2026-12-23 定：录音界面从对着原文读改成金句复述。只改前端 recording 态渲染与提示文案，评测 / 能量 / 恢复逻辑不变。
