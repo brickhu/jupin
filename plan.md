@@ -27,11 +27,6 @@
 
 ## 在做
 
-- [ ] **B396** **评分 v7：撤回音节/音素自算词分，词均直接用讯飞 word.total_score 平均**
-  · 用户 2026-12-23 定：基础分 = `0.10×accuracy + 0.30×fluency + 0.60×standard`；词均 = 讯飞 `word.total_score` 累计 ÷ 词数；总分 = 基础分×0.6 + 词均×0.4。
-  · 撤掉 v5/v6 的自算音节词分（serr/gwpp/phoneQuality 整套不再进分）；`word.dp_message` 不另判 0，词分按讯飞原词分；完整性门槛仍用原始 integrity。保留 sylls/phones 解析数据作诊断。
-  **做完的标志**：shared 计分简化与单测；xfyun 解析 word.score 回退为 total_score；类型/schema 版本 v7；PRD 同步；typecheck/tests/build 通过；本地样本 v7 重算。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3386,6 +3381,11 @@
   · 用户 2026-12-23 发现「60 分和 65 居然不是一个颜色」：词级明细显示 `Math.round(raw)`，而 `wordScoreTierOf` 用未取整 raw 取十位档；真实词分 59.711 显示 60、色块却落 50 档。
   · 统一：`wordScoreTierOf` 先按 `Math.round` 夹到 0–100（`wordScoreShownOf`），再向下取 10 位档，最高 90；词块/点词提示条/词级明细/分享卡共用；`wordScoreDetailOf` 的显示分不另起一套。
   **做完的标志**：单测锁住 59.711 与 65 同为 `score-60`、9.99 显示 10→10 档；PRD 同步；小程序测试与 build 通过（十档色类仍生成）。
+
+- [x] **B396** **评分 v7：撤回音节/音素自算词分，词均直接用讯飞 word.total_score 平均**
+  · 用户 2026-12-23 定：基础分 = `0.10×accuracy + 0.30×fluency + 0.60×standard`；词均 = 讯飞 `word.total_score` 累计 ÷ 词数；总分 = 基础分×0.6 + 词均×0.4。
+  · 撤掉 v5/v6 的自算音节词分（serr/gwpp/phoneQuality 整套不再进分）；`word.dp_message` 不另判 0，词分按讯飞原词分；完整性门槛仍用原始 integrity。保留 sylls/phones 解析数据作诊断。
+  **做完的标志**：shared 计分简化与单测；xfyun 解析 word.score 回退为 total_score；类型/schema 版本 v7；PRD 同步；typecheck/tests/build 通过；本地样本 v7 重算。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
