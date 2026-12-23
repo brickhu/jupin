@@ -290,17 +290,17 @@ const referenceWordCount = Array.isArray(article.words) && article.words.length 
   : wordCountOf(article.text ?? '')
 
 /**
- * 讯飞侧兜底门槛先算（v8：**完整度不再是门槛**；剩余 dp 错误 /
- * 含 serr_msg 的词内音节均分 <40 ⇒ invalid）。
- * 只是 **ASR 内容门槛失败时的兜底**；真正的「是不是按原文正常读」由下面
- * 的 qwen-audio-3.1-asr-flash 判定（用户 2026-12-23 定）。
+ * 结构兜底：`checkValidity` 只拦空词级 `CONTENT_MISMATCH`；
+ * 完整度 / 词级 dp / 音节 serr_msg / 音节均分门槛**全部已删除**，
+ * 不再作为 ASR 失败时的回退。是否按原文正常读只由下面的
+ * qwen-audio-3.1-asr-flash 内容门槛负责（用户 2026-12-23 定）。
  */
 let invalid = checkValidity(words, result.dimensions)
 let invalidMessage: string | undefined
 
 /**
  * ⭐ 内容门槛（2026-12-23 定）：Qwen ASR 转写 vs 原文（WER ≤20%）。
- *   match    ⇒ 通过（**清掉讯飞词级 / 音节报错 / 完整度等门槛**，只要不是乱发音就给分）
+ *   match    ⇒ 通过（无论讯飞词级 / 音节报错 / 完整度如何，只要不是乱发音就给分）
  *   mismatch ⇒ CONTENT_MISMATCH（乱发音 / 读的不是这句）
  *   unknown  ⇒ 保持上面 checkValidity 的原判（没配 key / 网络失败不误杀）
  * ⚠️ 必须对所有有讯飞结果的提交跑，不能只跑原 invalid：
@@ -547,7 +547,7 @@ export async function runScoring(submissionId: string): Promise<void> {
     }
     if (computed.invalid) {
       const error =
-        computed.invalidMessage ?? invalidMessageOf(computed.invalid, computed.result.words ?? [], computed.result.dimensions)
+        computed.invalidMessage ?? invalidMessageOf(computed.invalid)
       return fail(submissionId, error, 'invalid', computed.invalid)
     }
     const { result, breakdown, score, audioBytes, audioDurationMs, pcmForArchive } = computed

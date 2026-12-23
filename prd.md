@@ -626,18 +626,18 @@ grabber 支持单击快速下滑：如果是从半屏 step 展开出来的全屏
     或 `word.total_score` 来决定有没有资格出分；照常按 v8 公式算分（分数高低另说）。
     这是「只要不是乱发音就给分；发音好坏交给标准度权重」的核心口径。
   · 对不上 ⇒ `READING_MISMATCH`，标题「部分单词没读对」，正文列具体错词（照 `the 你发成了de` / `xxx 没读出来` / `多读了 xxx`），不出分、不上榜（只留一条 failed 幂等回执，不算成绩）。
-  · ASR 没 key / 网络失败 / 没返回转写 ⇒ `unknown`，**退回**下面这套讯飞侧门槛（兜底，不误杀）。
+  · ASR 没 key / 网络失败 / 没返回转写 ⇒ `unknown`：**不再回退讯飞词级 / 音节报错门槛**；只保留空词级 `CONTENT_MISMATCH` 兜底，有词就正常算分。
   · 讯飞 `is_rejected=true` / `except_info != 0` 在 `xfyun.ts` 就先抛
     `EngineRejectedError`（`VOICE_NOT_DETECTED` / `AUDIO_QUALITY_LOW`），仍先于 ASR 拒收。
-- **讯飞侧门槛（仅在 ASR `unknown` 时兜底）**：命中下列任一条件则 `invalid` —— **不出分、不上榜（只留 failed 幂等回执）**：
-  · 任意词 `word.dp_message != 0`（漏读 / 增读 / 回读 / 替换）⇒ `checkValidity` 返回 `PRONUNCIATION_ERROR`；
-  · 词内存在 `syll.serr_msg != 0` 时，算该词所有音节的均分：均分 `<40` ⇒ `PRONUNCIATION_ERROR`；
-    均分 `≥40`（正好 40 也算过）放过；
-  · `CONTENT_MISMATCH` 仍照旧（`INCOMPLETE_READING` 是 v8 前的旧码，不再新发）。
-  **低分但没有任何报错标记仍然正常出分**，不能把“分数低”当错误。
+- **讯飞词级 / 音节报错彻底不再是有效性门槛（2026-12-23）**：
+  `checkValidity` 只在 `words.length === 0` 返回 `CONTENT_MISMATCH`；
+  `word.dp_message != 0`（漏读/增读/回读/替换）、`syll.serr_msg != 0`、
+  词内音节均分 <40 等**全部只作诊断 / 展示，不拦截出分**。
+  `INCOMPLETE_READING` / `PRONUNCIATION_ERROR` 仅为旧缓存兼容保留，不再新发；
+  **低分或存在讯飞报错标记但 ASR 内容对得上 → 一律按 v8 公式正常出分**，不能把“发音差”当无效。
 - **无效结果幂等回执（2026-12-23）**：判无效时也写一条 `submissions.status='failed'` 的回执（`[invalid:CODE] 文案`，1 小时后 sweep 清理）；同一 `attemptId` 重复提交直接 `describe` 原失败结果（200 + failed + 原 code/error），**不再调讯飞/ASR、不再扣能量**。`failKind=invalid` 的 200 结果客户端也立刻弹同一个原因弹窗，不走轮询。它与 scored 行一样按 `attemptId` 幂等，但榜单/参与只认 `status='scored'`。
-- **无效原因展示（2026-12-23）**：所有提交判无效的路径——首次提交 400、异步轮询 failed、缓存里的 invalidCode、本机预检——统一用**弹窗**（`wx.showModal`），不再用 toast。弹窗正文是具体原因：词级错误列「漏读/增读/回读/读错：词名」；音节门槛列「问题音节：词 · 音节内容（分数）」；ASR 对不上列具体错词（标题「部分单词没读对」）；旧 INCOMPLETE_READING 缓存走通用读完整提示；内容不符 / 没听清 / 环境太吵用服务端给的具体消息。
-- `syll_score` / `serr_msg` / `gwpp` / `syll_accent` / 音素明细不再进总分；`serr_msg + 词内音节均分` 只作为强门槛判据。
+- **无效原因展示（2026-12-23）**：所有提交判无效的路径——首次提交 400、异步轮询 failed、缓存里的 invalidCode、本机预检——统一用**弹窗**（`wx.showModal`），不再用 toast。弹窗正文是具体原因：ASR 对不上列具体错词（标题「部分单词没读对」）；旧 PRONUNCIATION_ERROR / INCOMPLETE_READING 缓存走兼容话术；内容不符 / 没听清 / 环境太吵用服务端给的具体消息。
+- `syll_score` / `serr_msg` / `gwpp` / `syll_accent` / 音素明细 / `dp_message` 只作逐词诊断与展示，不进总分，也不再决定有没有资格出分。
   没有 v4 的 wordMean / 音节均 / pitch 扣分项。
 - 分数天花板不是 100（基础分与词均通常 <100）；上不了 90 是公式正常结果，不代表报错。
 

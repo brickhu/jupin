@@ -36,18 +36,15 @@ export const SCORE_BLEND = {
 /** 旧假漏读复核的 integrity 下限（v8 起**不再是有效性门槛**；只供历史复核逻辑） */
 export const COMPLETENESS_MIN = 90
 
-/** 含 serr_msg≠0 的词：词内音节均分 <40 才整次拒收（用户 2026-12-23 定；40 整算过） */
-export const SYLLABLE_ERROR_MEAN_MIN = 40
-
 /** 判定「长停顿」的阈值（毫秒）—— 单个句子内部，词间超过它就是一次卡顿 */
 const LONG_GAP_MS = 400
 
 export interface ScorableWord {
-  /** 讯飞 word.total_score（v7 直接使用，不再自己算） */
+  /** 讯飞 word.total_score（v8 词均直接使用，不再自己算） */
   score: number
-  /** 增漏信息；仅诊断 / 完整度兜底，不再拿来改词分 */
+  /** 增漏信息；仅诊断 / 展示（v8 不再作为门槛，也不改词分） */
   dp?: 'normal' | 'omission' | 'insertion' | 'repetition' | 'mispronunciation'
-  /** 音节明细；score 进旧诊断字段 syllableMean，err≠0 用于强门槛 */
+  /** 音节明细；仅诊断展示（syllableMean），v8 不再用于任何有效性门槛 */
   sylls?: { score: number; err?: number }[]
 }
 
@@ -192,97 +189,28 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
 }
 
 /**
- * ⭐⭐ **有效性判定**（2026-12-23 定，v8；ASR 兜底门槛）—— 打分之前拦：
+ * ⭐⭐ **有效性判定**（2026-12-23 v8；仅剩结构兜底）—— 打分之前拦：
  *   · 没有词级数据 ⇒ CONTENT_MISMATCH；
- *   · v8 起 **不再**用 integrity_score <90 拦人；它只在总分里作为 `base×完整度/100` 的上限；
- *   · 词块级任何 `word.dp_message != normal`（漏读/增读/回读/替换）⇒ PRONUNCIATION_ERROR；
- *   · 词内存在 `syll.serr_msg != 0` 时，看**该词所有音节的均分**：
- *     mean < 40 ⇒ PRONUNCIATION_ERROR；mean ≥ 40（含正好40）放过（用户 2026-12-23 定）。
- *     以上均不出分、不落 submissions、不上榜。
- *   · 引擎侧 is_rejected / except_info ≠0 更早抛，见 engines/xfyun.ts（句子级错误）。
- *   句级三维分低（没报错标记）不走这里 —— 低分 ≠ 错误。
+ *   · **讯飞报错不再作为门槛**（词级 `dp_message != normal`、音节 `serr_msg != 0`
+ *     及音节均分阈值已全部删除）；完整度也不再拦分，只进总分上限；
+ *   · 内容是否按原文正常朗读由 `computeSubmission` 里的 Qwen ASR 门槛负责
+ *     （对不上 ⇒ READING_MISMATCH），引擎侧 `is_rejected` / `except_info` 仍更早抛。
+ *   · 旧 `INCOMPLETE_READING` / `PRONUNCIATION_ERROR` 只为历史缓存保留，不再新发。
  */
 export type InvalidCode = 'CONTENT_MISMATCH' | 'INCOMPLETE_READING' | 'PRONUNCIATION_ERROR' | 'READING_MISMATCH'
 
-/** 给前端弹窗看的「具体报错」素材（词 / 音节都带原词，不暴露内部错误码） */
-export interface InvalidDetailWord {
-  word?: string
-  dp?: ScorableWord['dp']
-  sylls?: { text?: string; score: number; err?: number }[]
-}
-
-const WORD_ERROR_LABEL: Record<string, string> = {
-  omission: '漏读',
-  insertion: '增读',
-  repetition: '回读',
-  mispronunciation: '读错',
-}
-
-/**
- * 把触发强门槛的项写成一句人话：`漏读 prolonged；问题音节 sophistication · s ih（52 分）`。
- * 只说**真正拦下这次提交的项** —— 含 serr_msg 但词内音节均分≥40 的放过项不列。
- */
-export function pronunciationErrorSummary(words: readonly InvalidDetailWord[], maxItems = 4): string {
-  const groups: string[] = []
-  for (const dp of ['omission', 'insertion', 'repetition', 'mispronunciation'] as const) {
-    const names = Array.from(
-      new Set(
-        words
-          .filter((w) => w.dp === dp)
-          .map((w, i) => String(w.word ?? '').trim() || `第 ${i + 1} 个词`),
-      ),
-    )
-    if (names.length > 0) {
-      const shown = names.slice(0, maxItems).join('、')
-      groups.push(`${WORD_ERROR_LABEL[dp]}：${shown}${names.length > maxItems ? ` 等 ${names.length} 个` : ''}`)
-    }
-  }
-  const lowWords: string[] = []
-  for (const w of words) {
-    const sylls = w.sylls ?? []
-    if (!sylls.some((s) => (s.err ?? 0) !== 0)) continue
-    const mean = sylls.reduce((sum, s) => sum + (Number.isFinite(s.score) ? s.score : 0), 0) / sylls.length
-    if (mean >= 40) continue
-    const word = String(w.word ?? '').trim() || '未识别词'
-    const errTexts = sylls
-      .filter((s) => (s.err ?? 0) !== 0)
-      .map((s) => String(s.text ?? '').trim())
-      .filter(Boolean)
-    lowWords.push(`${word}（音节均分 ${Math.round(mean)}${errTexts.length ? '，' + errTexts.join('、') : ''}）`)
-  }
-  if (lowWords.length > 0) {
-    const shown = lowWords.slice(0, maxItems).join('、')
-    groups.push(`问题音节：${shown}${lowWords.length > maxItems ? ` 等 ${lowWords.length} 个` : ''}`)
-  }
-  return groups.join('；')
-}
-
-export function checkValidity(words: ScorableWord[], signals: SentenceSignals = {}): InvalidCode | null {
+export function checkValidity(words: ScorableWord[], _signals: SentenceSignals = {}): InvalidCode | null {
   if (words.length === 0) return 'CONTENT_MISMATCH'
-  if (words.some((w) => (w.dp ?? 'normal') !== 'normal')) return 'PRONUNCIATION_ERROR'
-  for (const w of words) {
-    const sylls = w.sylls ?? []
-    if (!sylls.some((s) => (s.err ?? 0) !== 0)) continue
-    const mean = sylls.reduce((sum, s) => sum + (Number.isFinite(s.score) ? s.score : 0), 0) / sylls.length
-    if (mean < SYLLABLE_ERROR_MEAN_MIN) return 'PRONUNCIATION_ERROR'
-  }
   return null
 }
 
-/** 根据无效码 + 引擎证据，生成给前端弹窗显示的那句话（具体到词 / 音节 / 完整度）。 */
-export function invalidMessageOf(
-  code: InvalidCode,
-  words: readonly InvalidDetailWord[] = [],
-  signals: SentenceSignals = {},
-): string {
+/** 根据无效码生成给前端弹窗显示的那句话（READING_MISMATCH 的错词明细由服务端 invalidMessage 覆盖）。 */
+export function invalidMessageOf(code: InvalidCode): string {
   if (code === 'INCOMPLETE_READING') {
-    /** v8 起完整度不再拦分；保留旧码兼容旧缓存，只给通用读完整提示 */
+    /** 旧码兼容旧缓存；v8 起完整度不再拦分 */
     return '这次读得不够完整，请把整句读完再提交'
   }
-  if (code === 'PRONUNCIATION_ERROR') {
-    const detail = pronunciationErrorSummary(words)
-    return detail ? `这次没有通过：${detail}。修正后再来挑战` : '这次有读错或漏读，修正后再来挑战'
-  }
+  if (code === 'PRONUNCIATION_ERROR') return '这次有读错或漏读，修正后再来挑战'
   if (code === 'READING_MISMATCH') return '部分单词没读对，请对照原文重读'
   return '这次没听清你读的是这句，对照原文重读'
 }

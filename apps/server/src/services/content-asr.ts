@@ -6,7 +6,7 @@ import { env } from '../env'
  * ⭐ 内容门槛（2026-12-23 定）：只判断「有没有按原文正常读」，不评价发音好坏。
  *
  * 用千问 `qwen-audio-3.1-asr-flash` 转写，再做本地词级 WER 匹配。
- * 匹配通过 ⇒ 忽略讯飞词级 / 音节报错门槛；不匹配 ⇒ 整次当 READING_MISMATCH（弹窗标题“部分单词没读对”）。
+ * 匹配通过 ⇒ 内容门槛通过（讯飞词级 / 音节报错早已不是门槛）；不匹配 ⇒ 整次当 READING_MISMATCH（弹窗标题“部分单词没读对”）。
  * 网络失败 / 没配 key / 模型没给转写 ⇒ unknown，调用方按原来的讯飞门槛兜底。
  */
 export const CONTENT_ASR_MODEL = 'qwen-audio-3.1-asr-flash'

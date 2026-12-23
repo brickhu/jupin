@@ -416,7 +416,7 @@ submissionsRoutes.openapi(submitRoute, async (c) => {
   if (!computed) return c.json({ ok: false, error: '提交失败，请重试' }, 500)
   if (computed.invalid) {
     const error =
-      computed.invalidMessage ?? invalidMessageOf(computed.invalid, computed.result.words ?? [], computed.result.dimensions)
+      computed.invalidMessage ?? invalidMessageOf(computed.invalid)
     await rememberInvalidSubmission({
       submissionId, userId, articleId, audioKey, audioUrl: audioUrl ?? null, attemptId,
       scheduleDate, energyState: chargedState, code: computed.invalid, error,

@@ -3,11 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { WORD_GREEN_LINE, WORD_RED_LINE, WORD_YELLOW_LINE } from './constants/index'
 import {
   checkValidity,
-  SYLLABLE_ERROR_MEAN_MIN,
   diagnose,
   formatScore,
   invalidMessageOf,
-  pronunciationErrorSummary,
   SCORE_BLEND,
   SCORE_WEIGHTS,
   scoreSentence,
@@ -160,76 +158,27 @@ describe('checkValidity —— v8：完整度不再是门槛', () => {
   })
 })
 
-describe('checkValidity —— 2026-12-23 强门槛：词级报错拒收，音节报错但 syll_score >60 放过', () => {
-  it('任意 word.dp != normal（漏读 / 增读 / 回读 / 替换）⇒ PRONUNCIATION_ERROR', () => {
-    for (const dp of ['omission', 'insertion', 'repetition', 'mispronunciation'] as const) {
-      expect(checkValidity([...same(95, 3), w(100, dp, [{ score: 100, err: 0 }])], { integrity: 100 })).toBe(
-        'PRONUNCIATION_ERROR',
-      )
-    }
+describe('checkValidity —— v8：讯飞词级 / 音节报错不再是有效性门槛', () => {
+  it('word.dp / 音节 err / 音节低分 / 低完整度都不拦，有词级结果就通过', () => {
+    const words = [
+      w(100, 'omission', [{ score: 20, err: 1 }]),
+      w(60, 'mispronunciation', [{ score: 10, err: 2048 }]),
+      w(40),
+    ]
+    expect(checkValidity(words, { integrity: 20 })).toBeNull()
   })
 
-  it('⭐ 词内 serr_msg != 0 时看词内音节均分：<40 拒收，≥40（含 40）放过', () => {
-    expect(SYLLABLE_ERROR_MEAN_MIN).toBe(40)
-    const withWordSylls = (scores: [number, number?][]) =>
-      [...same(95, 3), w(100, undefined, scores.map(([score, err]) => ({ score, err: err ?? 0 })))]
-    // 一个音节 30 分很差，但同词另一个音节 60 ⇒ 均分 45 放过
-    expect(checkValidity(withWordSylls([[30, 1], [60, 0]]), { integrity: 100 })).toBeNull()
-    // 均分正好 40 放过
-    expect(checkValidity(withWordSylls([[40, 1], [40, 0]]), { integrity: 100 })).toBeNull()
-    // 均分 39.5 < 40 拒收
-    expect(checkValidity(withWordSylls([[39, 1], [40, 0]]), { integrity: 100 })).toBe('PRONUNCIATION_ERROR')
-    // err 2048 走同一套；没有 serr（即使分低）不进这条门槛
-    expect(checkValidity(withWordSylls([[20, 2048], [20, 0]]), { integrity: 100 })).toBe('PRONUNCIATION_ERROR')
-    expect(checkValidity(withWordSylls([[20, 0], [20, 0]]), { integrity: 100 })).toBeNull()
-  })
-
-  it('全部 normal / err=0 才通过；err 缺失按 0 处理', () => {
-    expect(checkValidity([...same(95, 3), w(100, undefined, [{ score: 100, err: 0 }])], { integrity: 100 })).toBeNull()
-    expect(checkValidity(same(95, 4), { integrity: 100 })).toBeNull()
-  })
-
-  it('报错优先于低分：词级 omission 仍然不管分数直接拒收', () => {
-    const words = [w(100, 'omission'), w(100, undefined, [{ score: 100, err: 1 }]), w(50)]
-    expect(checkValidity(words, { integrity: 100 })).toBe('PRONUNCIATION_ERROR')
+  it('只有空词级数据仍 CONTENT_MISMATCH', () => {
+    expect(checkValidity([], { integrity: 100 })).toBe('CONTENT_MISMATCH')
   })
 })
 
-describe('invalidMessageOf —— 弹窗用的具体原因', () => {
-  it('PRONUNCIATION_ERROR 带出违例词 / 音节', () => {
-    expect(invalidMessageOf('PRONUNCIATION_ERROR', [{ word: 'prolonged', dp: 'omission' }])).toBe(
-      '这次没有通过：漏读：prolonged。修正后再来挑战',
-    )
-  })
-  it('INCOMPLETE_READING（旧码）给通用话术；READING_MISMATCH 给单独标题对应文案', () => {
-    expect(invalidMessageOf('INCOMPLETE_READING', [], { integrity: 57.12 })).toContain('不够完整')
+describe('invalidMessageOf —— 旧码 / 内容码文案', () => {
+  it('旧 PRONUNCIATION_ERROR / INCOMPLETE_READING 仍可给通用话术', () => {
+    expect(invalidMessageOf('PRONUNCIATION_ERROR')).toContain('读错或漏读')
+    expect(invalidMessageOf('INCOMPLETE_READING')).toContain('不够完整')
     expect(invalidMessageOf('CONTENT_MISMATCH')).toContain('没听清')
     expect(invalidMessageOf('READING_MISMATCH')).toContain('部分单词没读对')
-  })
-})
-
-describe('pronunciationErrorSummary —— 弹窗里的具体报错', () => {
-  it('列漏读 / 增读等词级原因；同组去重并封顶', () => {
-    const words = [
-      { word: 'prolonged', dp: 'omission' as const, sylls: [{ score: 0, err: 0 }] },
-      { word: 'uncertainty', dp: 'omission' as const },
-      { word: 'the', dp: 'insertion' as const },
-      { word: 'the', dp: 'insertion' as const },
-    ]
-    expect(pronunciationErrorSummary(words)).toBe('漏读：prolonged、uncertainty；增读：the')
-  })
-
-  it('只列真正拦下的词（含 serr 且词内音节均分<40）；均分≥40 的放过项不进摘要', () => {
-    const low = { word: 'sophistication', sylls: [
-      { text: 's ih', score: 52, err: 1 },
-      { text: 'f ih', score: 20, err: 1 },
-      { text: 'sh ax n', score: 30, err: 0 },
-    ] }
-    const ok = { word: 'ultimate', sylls: [
-      { text: 'ah l', score: 30, err: 1 },
-      { text: 'm ax t', score: 60, err: 0 },
-    ] }
-    expect(pronunciationErrorSummary([low, ok])).toBe('问题音节：sophistication（音节均分 34，s ih、f ih）')
   })
 })
 
