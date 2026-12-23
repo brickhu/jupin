@@ -26,25 +26,25 @@ const w = (score: number, dp?: 'omission' | 'mispronunciation' | 'insertion' | '
 })
 const same = (score: number, n: number) => Array.from({ length: n }, () => w(score, undefined, [{ score }]))
 
-describe('scoreSentence —— v8：基础分 10/30/60，总分 65/35，完整度作上限', () => {
+describe('scoreSentence —— v9：基础分 5/40/55，总分 80/20，并以基础×完整度封顶', () => {
   it('没有词 → null（调用方退回引擎总分，不要给 0 分）', () => {
     expect(sentenceScore([])).toBeNull()
   })
 
-  it('⭐ 权重：standard 60 / accuracy 10 / fluency 30，和为 1；混合 65/35', () => {
-    expect(SCORE_WEIGHTS.standard).toBe(0.6)
-    expect(SCORE_WEIGHTS.accuracy).toBe(0.1)
-    expect(SCORE_WEIGHTS.fluency).toBe(0.3)
+  it('⭐ 权重：standard 55 / accuracy 5 / fluency 40，和为 1；混合 80/20', () => {
+    expect(SCORE_WEIGHTS.standard).toBe(0.55)
+    expect(SCORE_WEIGHTS.accuracy).toBe(0.05)
+    expect(SCORE_WEIGHTS.fluency).toBe(0.4)
     expect(SCORE_WEIGHTS.standard + SCORE_WEIGHTS.accuracy + SCORE_WEIGHTS.fluency).toBeCloseTo(1, 8)
-    expect(SCORE_BLEND).toEqual({ base: 0.65, wordMean: 0.35 })
+    expect(SCORE_BLEND).toEqual({ base: 0.8, wordMean: 0.2 })
   })
 
-  it('⭐⭐ 最终分 = min(0.65×基础分 + 0.35×词均, 基础分×完整度/100)', () => {
+  it('⭐⭐ 最终分 = min(0.80×基础分 + 0.20×词均, 基础分×(完整度/100))', () => {
     const r = scoreSentence([w(90, undefined, [{ score: 90 }]), w(80, undefined, [{ score: 80 }]), w(70, undefined, [{ score: 70 }])], {
       standard: 66, accuracy: 88, fluency: 77, integrity: 95, syllableMean: 10, pitch: 10,
     })
-    // 基础分 = .1×88 + .3×77 + .6×66 = 71.5；词均 80
-    // 候选 = .65×71.5 + .35×80 = 74.475；完整度上限 = 71.5×.95 = 67.925 → min
+    // 基础分 = .05×88 + .40×77 + .55×66 = 71.5；词均 80
+    // 候选 = .80×71.5 + .20×80 = 73.2；完整度上限 = 71.5×.95 = 67.925 → min
     expect(r?.score).toBeCloseTo(67.925, 5)
     expect(r?.standard).toBe(66)
     expect(r?.accuracy).toBe(88)
@@ -52,7 +52,7 @@ describe('scoreSentence —— v8：基础分 10/30/60，总分 65/35，完整�
     expect(r?.wordMean).toBe(80)
     expect(r?.vocabulary).toBe(80)
     expect(r?.completeness).toBe(95)
-    expect(r?.version).toBe('v8')
+    expect(r?.version).toBe('v9')
   })
 
   it('⭐⭐ 词均 = 讯飞原始 word.score 累加 ÷ 词数；不再用 sylls 的分数/err 重算', () => {
@@ -64,7 +64,7 @@ describe('scoreSentence —— v8：基础分 10/30/60，总分 65/35，完整�
     ]
     const r = scoreSentence(words, { standard: 100, accuracy: 100, fluency: 100, integrity: 100 })
     expect(r?.wordMean).toBeCloseTo((90 + 60 + 0 + 30) / 4, 5) // 词均 45
-    expect(r?.score).toBeCloseTo(0.65 * 100 + 0.35 * 45, 5) // 80.75
+    expect(r?.score).toBeCloseTo(0.8 * 100 + 0.2 * 45, 5) // 89
   })
 
   it('⭐ 词分就是讯飞 word.total_score：word.dp 也不自行改分、sylls 也不参与', () => {
@@ -314,9 +314,10 @@ describe('wordLevel —— 逐词四档颜色', () => {
   })
 })
 
-describe('scoreSentence v8 —— 完整度只作上限', () => {
-  it('低完整度不拦，只把总分压到 基础分×完整度/100', () => {
+describe('scoreSentence v9 —— 完整度作总分上限', () => {
+  it('低完整度不拦，只把总分压到 基础分×(完整度/100)', () => {
     const r = scoreSentence(same(100, 7), { standard: 100, accuracy: 100, fluency: 100, integrity: 50 })
+    // 候选 = .8×100 + .2×100 = 100；完整度上限 = 100×.50 = 50
     expect(r?.score).toBe(50)
     expect(checkValidity(same(100, 7), { integrity: 50 })).toBeNull()
   })
@@ -324,5 +325,11 @@ describe('scoreSentence v8 —— 完整度只作上限', () => {
   it('完整度上限高于候选分时不生效', () => {
     const r = scoreSentence([w(80), w(80)], { standard: 80, accuracy: 80, fluency: 80, integrity: 100 })
     expect(r?.score).toBe(80)
+  })
+
+  it('基础/词均不同：上限只乘基础分，不把词均那 20% 放大', () => {
+    const r = scoreSentence([w(100), w(100)], { standard: 80, accuracy: 80, fluency: 80, integrity: 75 })
+    // base 80, wordMean 100：候选 .8×80+.2×100=84；上限 80×.75=60
+    expect(r?.score).toBe(60)
   })
 })

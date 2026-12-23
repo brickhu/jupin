@@ -1,16 +1,16 @@
 /**
- * ⭐ 一句话的总分（2026-12-23 定，v8）：
+ * ⭐ 一句话的总分（2026-12-23 定，v9）：
  *
- *   基础分 = 0.10×accuracy + 0.30×fluency + 0.60×standard
- *   final  = min(0.65×基础分 + 0.35×词均, 基础分×完整度/100)
+ *   基础分 = 0.05×accuracy + 0.40×fluency + 0.55×standard
+ *   final  = min(0.80×基础分 + 0.20×词均, 基础分×(完整度/100))
  *
  * · 基础分三维直接取讯飞句级 accuracy / fluency / standard。
  * · 词均 = 讯飞返回的 word.total_score 的算术平均（词分累计 ÷ 词数）。
  *   ⚠️ v7 不再用我们自己的 syll_score / serr_msg / gwpp 重算词分（v5/v6 的规则已撤）。
  * · 不做标准音归一化；**分数上限不保证为 100**——乘数/加权通常 <1。
  * · 旧 v4 的 wordMean/音节均/pitch 缺口扣分与完整度扣分全部退役。
- * · v8：`integrity_score` 不再做「<90 不出分」门槛；它只作为总分上限
- *   `基础分×完整度/100` 参与公式（完整度低 → 分数被它压低，但仍然出分）。
+ * · v9：`integrity_score` 不再做「<90 不出分」门槛；它仍作为总分上限
+ *   `基础分×(完整度/100)`（完整度低 → 总分最高为基础分×完整度，但仍出分）。
  * · 原始分保留 **5 位小数**（给排行榜拉开并列），展示时统一 1 位。
  *
  * ⚠️ 纯函数、零依赖：这类规则最容易错在边界上，必须能在 Node 里逐条钉住
@@ -20,17 +20,17 @@ import { WORD_GREEN_LINE, WORD_RED_LINE, WORD_YELLOW_LINE } from './constants/in
 
 export const SCORE_WEIGHTS = {
   /** 韵律 = 讯飞 standard_score */
-  standard: 0.6,
+  standard: 0.55,
   /** 准确 = 讯飞 accuracy_score */
-  accuracy: 0.1,
+  accuracy: 0.05,
   /** 流利 = 讯飞 fluency_score */
-  fluency: 0.3,
+  fluency: 0.4,
 } as const
 
-/** 最终分里基础分与修正词分的混合权重 */
+/** 最终分里基础分与「词均/完整度上限」项的混合权重 */
 export const SCORE_BLEND = {
-  base: 0.65,
-  wordMean: 0.35,
+  base: 0.8,
+  wordMean: 0.2,
 } as const
 
 /** 旧假漏读复核的 integrity 下限（v8 起**不再是有效性门槛**；只供历史复核逻辑） */
@@ -86,17 +86,17 @@ export interface ScoreBreakdown {
   standard: number
   accuracy: number
   fluency: number
-  /** 词均（0–100）= 讯飞原始词分平均 —— 最终分 35% 用的就是它 */
+  /** 词均（0–100）= 讯飞原始词分平均 —— 最终分 20% 用的就是它 */
   wordMean: number
-  /** 旧字段（仅诊断）：原始音节均分 / pitch 相似度，不进 v7 总分 */
+  /** 旧字段（仅诊断）：原始音节均分 / pitch 相似度，不进总分 */
   syllableMean: number
   pitch: number
-  /** 讯飞原始 integrity_score（0–100）；v8 起用于 `基础分×完整度/100` 的分数上限 */
+  /** 讯飞原始 integrity_score（0–100）；v9 用于总分上限 `基础分×完整度/100` */
   completeness: number
   /** 旧版「词汇」字段：等于 wordMean，保留给历史调用方 */
   vocabulary: number
-  /** 口径版本；新记录是 v8，老记录可能为 v7 / v6 / v5 / v4 或没有 */
-  version?: 'v4' | 'v5' | 'v6' | 'v7' | 'v8'
+  /** 口径版本；新记录是 v9，老记录可能为 v8 / v7 / v6 / v5 / v4 或没有 */
+  version?: 'v4' | 'v5' | 'v6' | 'v7' | 'v8' | 'v9'
   /** 最差的那个词 —— 只给诊断用，不参与加权 */
   weakness: number
   /** 读准率（绿词占比，0–100）—— 榜单并列时的排序键，不参与总分 */
@@ -154,7 +154,7 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
   const fluency = clamp100(signals.fluency ?? mean)
   const pitch = clamp100(signals.pitch ?? 100)
 
-  /** 完整度：原始讯飞 integrity_score；v8 起作为 `base×完整度/100` 的上限（不再拦截） */
+  /** 完整度：原始讯飞 integrity_score；v9 用作总分上限 `base×完整度/100`（不再拦截） */
   const readWords = words.filter((w) => w.dp !== 'omission').length
   const referenceWords = signals.referenceWordCount && signals.referenceWordCount > 0
     ? signals.referenceWordCount
@@ -167,7 +167,12 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
       SCORE_WEIGHTS.accuracy * accuracy +
       SCORE_WEIGHTS.fluency * fluency,
   )
-  const score = clamp100(Math.min(base * SCORE_BLEND.base + wordMean * SCORE_BLEND.wordMean, (base * completeness) / 100))
+  const score = clamp100(
+    Math.min(
+      base * SCORE_BLEND.base + wordMean * SCORE_BLEND.wordMean,
+      (base * completeness) / 100,
+    ),
+  )
 
   return {
     score: round5(score),
@@ -179,7 +184,7 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
     pitch: round1(pitch),
     vocabulary: round5(wordMean),
     completeness: round1(completeness),
-    version: 'v8',
+    version: 'v9',
     /** ⭐ 最差的那个词 —— **只给诊断用**，不参与加权 */
     weakness: round1(Math.min(...scores)),
     /** ⭐ 读准率（绿词占比）—— 只给并列排序/展示用 */
@@ -192,7 +197,7 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
  * ⭐⭐ **有效性判定**（2026-12-23 v8；仅剩结构兜底）—— 打分之前拦：
  *   · 没有词级数据 ⇒ CONTENT_MISMATCH；
  *   · **讯飞报错不再作为门槛**（词级 `dp_message != normal`、音节 `serr_msg != 0`
- *     及音节均分阈值已全部删除）；完整度也不再拦分，只进总分上限；
+ *     及音节均分阈值已全部删除）；完整度也不再拦分，只在 v9 里封顶词均项；
  *   · 内容是否按原文正常朗读由 `computeSubmission` 里的 Qwen ASR 门槛负责
  *     （对不上 ⇒ READING_MISMATCH），引擎侧 `is_rejected` / `except_info` 仍更早抛。
  *   · 旧 `INCOMPLETE_READING` / `PRONUNCIATION_ERROR` 只为历史缓存保留，不再新发。

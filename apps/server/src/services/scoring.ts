@@ -234,13 +234,13 @@ try {
 }
 
 /**
- * 总分口径（2026-12-23 定，v8）：
- *   基础分 = 0.10×accuracy + 0.30×fluency + 0.60×standard
- *   最终分 = min(0.65×基础分 + 0.35×wordMean, 基础分×完整度/100)
+ * 总分口径（2026-12-23 定，v9）：
+ *   基础分 = 0.55×standard + 0.40×fluency + 0.05×accuracy
+ *   最终分 = min(0.80×基础分 + 0.20×wordMean, 基础分×(完整度/100))
  *   v7 撤回 v5/v6 自算词分：wordMean 直接平均讯飞 word.total_score。
  *
  * ⚠️ 完整度直接用讯飞原始 integrity_score，**不再做 <90 不出分的门槛** ——
- *    v8 起它只在 `基础分×完整度/100` 的总分上限里起作用。
+ *    v9 起仍作总分上限 `基础分×(完整度/100)`（与 80/20 候选分取 min）。
  *    没有 v4 的 wordMean/音节均/pitch/完整度扣分项；pitch 也不再现算。
  *
  * ⚠️ 词级数据缺失时退回引擎总分，而不是记 0 分：
@@ -268,6 +268,7 @@ let invalid = checkValidity(words, result.dimensions)
 /*
  * 到这里已经过了 ASR 内容门槛（mismatch 已在上方抛 ReadingMismatchError，讯飞未调用）。
  * 讯飞侧只剩空词级 CONTENT_MISMATCH；v8 的词级/音节/完整度门槛都已删除。
+ * 总分按 v9 的 55/40/05 基础分 + 80/20 混合，再与 `基础分×完整度/100` 取 min。
  * System One 假漏读复核与 pitch/F0 诊断也已删除（不进分且拖慢提交）。
  * pitch 字段保留 API 兼容（默认 100，不再现算）。
  */

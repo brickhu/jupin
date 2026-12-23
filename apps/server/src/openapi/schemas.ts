@@ -323,7 +323,7 @@ export const CookieAwardViewSchema = z
 
 export const ScorePartsSchema = z
   .object({
-    /** 2026-12-23 v8：基础分 60/30/10 × 0.65 + 词均 × 0.35，再与 基础分×完整度/100 取 min */
+    /** 2026-12-23 v9：min(基础分 55/40/05 × 0.80 + 词均 × 0.20, 基础分×完整度/100) */
     standard: z.number(),
     accuracy: z.number(),
     fluency: z.number(),
@@ -332,7 +332,7 @@ export const ScorePartsSchema = z
     pitch: z.number(),
     vocabulary: z.number(),
     completeness: z.number(),
-    version: z.enum(['v4', 'v5', 'v6', 'v7', 'v8']).optional(),
+    version: z.enum(['v4', 'v5', 'v6', 'v7', 'v8', 'v9']).optional(),
     weakness: z.number(),
     /** ⭐ 读准率（绿词占比，0–100）—— 榜单并列排序用 */
     wordCorrect: z.number(),
@@ -538,7 +538,7 @@ export const WordScoreSchema = z
     endMs: z.number(),
     /** ⭐ 读不准的具体音素（引擎检出时才有） */
     badPhones: z.array(z.string()).optional(),
-    /** ⭐ 音节全量明细（讯飞 syll；缺失 = 引擎没返回，不是"都对"）；phones 为本音节音素（仅诊断/预留，v8 不参与打分） */
+    /** ⭐ 音节全量明细（讯飞 syll；缺失 = 引擎没返回，不是"都对"）；phones 为本音节音素（仅诊断/预留，v9 不参与打分） */
     sylls: z
       .array(
         z.object({
@@ -709,7 +709,7 @@ export const SubmissionStatusResponseSchema = okEnvelope(
       /**
        * ⭐ 细分错误码（只在 failed 且 failKind='invalid' 时可能有）：
        * VOICE_NOT_DETECTED（没检测到朗读）/ AUDIO_QUALITY_LOW（环境太吵）/
-       * CONTENT_MISMATCH（内容与原文不符）/ INCOMPLETE_READING（旧版完整度门槛，v8 已不出新码）/ PRONUNCIATION_ERROR（兜底：有词级 dp 错误，或含 serr_msg 报错的词内音节均分 <40）；READING_MISMATCH（Qwen ASR 转写对不上原文）。端侧按它给不同标题/提示。
+       * CONTENT_MISMATCH（内容与原文不符）/ INCOMPLETE_READING（旧版完整度门槛，v8 起已不出新码）/ PRONUNCIATION_ERROR（兜底：有词级 dp 错误，或含 serr_msg 报错的词内音节均分 <40）；READING_MISMATCH（Qwen ASR 转写对不上原文）。端侧按它给不同标题/提示。
        */
       code: z.string().optional(),
 
