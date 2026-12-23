@@ -35,8 +35,8 @@ export const SCORE_BLEND = {
 /** 讯飞**原始** integrity_score 低于此值：这次不算（不出分） */
 export const COMPLETENESS_MIN = 90
 
-/** 音节报错但 syl_score 仍高于此值：放过（用户 2026-12-23：>60 算过） */
-export const SYLLABLE_ERROR_PASS_SCORE = 60
+/** 含 serr_msg≠0 的词：词内音节均分 <40 才整次拒收（用户 2026-12-23 定；40 整算过） */
+export const SYLLABLE_ERROR_MEAN_MIN = 40
 
 /** 判定「长停顿」的阈值（毫秒）—— 单个句子内部，词间超过它就是一次卡顿 */
 const LONG_GAP_MS = 400
@@ -195,8 +195,8 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
  *   · 没有词级数据 ⇒ CONTENT_MISMATCH；
  *   · 讯飞**原始** integrity_score <90 ⇒ INCOMPLETE_READING（原始值，不用复核后的抬高值）；
  *   · 词块级任何 `word.dp_message != normal`（漏读/增读/回读/替换）⇒ PRONUNCIATION_ERROR；
- *   · 音节级 `syll.serr_msg != 0` 时还要看该音节分：**syll_score > 60 放过**，
- *     `syll_score <= 60` 才 ⇒ PRONUNCIATION_ERROR（用户 2026-12-23 定：>60 算过）。
+ *   · 词内存在 `syll.serr_msg != 0` 时，看**该词所有音节的均分**：
+ *     mean < 40 ⇒ PRONUNCIATION_ERROR；mean ≥ 40（含正好40）放过（用户 2026-12-23 定）。
  *     以上均不出分、不落 submissions、不上榜。
  *   · 引擎侧 is_rejected / except_info ≠0 更早抛，见 engines/xfyun.ts（句子级错误）。
  *   句级三维分低（没报错标记）不走这里 —— 低分 ≠ 错误。
@@ -219,7 +219,7 @@ const WORD_ERROR_LABEL: Record<string, string> = {
 
 /**
  * 把触发强门槛的项写成一句人话：`漏读 prolonged；问题音节 sophistication · s ih（52 分）`。
- * 只说**真正拦下这次提交的项** —— serr_msg≠0 但 syll_score>60 的放过项不列。
+ * 只说**真正拦下这次提交的项** —— 含 serr_msg 但词内音节均分≥40 的放过项不列。
  */
 export function pronunciationErrorSummary(words: readonly InvalidDetailWord[], maxItems = 4): string {
   const groups: string[] = []
@@ -236,19 +236,22 @@ export function pronunciationErrorSummary(words: readonly InvalidDetailWord[], m
       groups.push(`${WORD_ERROR_LABEL[dp]}：${shown}${names.length > maxItems ? ` 等 ${names.length} 个` : ''}`)
     }
   }
-  const sylls: string[] = []
+  const lowWords: string[] = []
   for (const w of words) {
-    for (const s of w.sylls ?? []) {
-      if ((s.err ?? 0) !== 0 && !(Number(s.score) > 60)) {
-        const word = String(w.word ?? '').trim() || '未识别词'
-        const syll = String(s.text ?? '').trim()
-        sylls.push(`${word}${syll ? ' · ' + syll : ''}（${Number.isFinite(s.score) ? Math.round(s.score) : 0} 分）`)
-      }
-    }
+    const sylls = w.sylls ?? []
+    if (!sylls.some((s) => (s.err ?? 0) !== 0)) continue
+    const mean = sylls.reduce((sum, s) => sum + (Number.isFinite(s.score) ? s.score : 0), 0) / sylls.length
+    if (mean >= 40) continue
+    const word = String(w.word ?? '').trim() || '未识别词'
+    const errTexts = sylls
+      .filter((s) => (s.err ?? 0) !== 0)
+      .map((s) => String(s.text ?? '').trim())
+      .filter(Boolean)
+    lowWords.push(`${word}（音节均分 ${Math.round(mean)}${errTexts.length ? '，' + errTexts.join('、') : ''}）`)
   }
-  if (sylls.length > 0) {
-    const shown = sylls.slice(0, maxItems).join('、')
-    groups.push(`问题音节：${shown}${sylls.length > maxItems ? ` 等 ${sylls.length} 个` : ''}`)
+  if (lowWords.length > 0) {
+    const shown = lowWords.slice(0, maxItems).join('、')
+    groups.push(`问题音节：${shown}${lowWords.length > maxItems ? ` 等 ${lowWords.length} 个` : ''}`)
   }
   return groups.join('；')
 }
@@ -258,12 +261,11 @@ export function checkValidity(words: ScorableWord[], signals: SentenceSignals = 
   const complete = signals.integrity === undefined ? 100 : signals.integrity
   if (complete < COMPLETENESS_MIN) return 'INCOMPLETE_READING'
   if (words.some((w) => (w.dp ?? 'normal') !== 'normal')) return 'PRONUNCIATION_ERROR'
-  if (
-    words.some((w) =>
-      (w.sylls ?? []).some((s) => (s.err ?? 0) !== 0 && !(Number(s.score) > SYLLABLE_ERROR_PASS_SCORE)),
-    )
-  ) {
-    return 'PRONUNCIATION_ERROR'
+  for (const w of words) {
+    const sylls = w.sylls ?? []
+    if (!sylls.some((s) => (s.err ?? 0) !== 0)) continue
+    const mean = sylls.reduce((sum, s) => sum + (Number.isFinite(s.score) ? s.score : 0), 0) / sylls.length
+    if (mean < SYLLABLE_ERROR_MEAN_MIN) return 'PRONUNCIATION_ERROR'
   }
   return null
 }

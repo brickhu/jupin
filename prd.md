@@ -621,14 +621,14 @@ wordMean = 讯飞返回的 word.total_score 累计 ÷ 单词数量
   不再进入出分；复核结果也不回写 integrity。
 - **强门槛（2026-12-23 定）**：命中下列任一条件，整次提交按 `invalid` 处理 —— **不出分、不落 submissions、不上榜**：
   · 任意词 `word.dp_message != 0`（漏读 / 增读 / 回读 / 替换）⇒ `checkValidity` 返回 `PRONUNCIATION_ERROR`；
-  · 任意音节 `syll.serr_msg != 0` **且该音节 `syll_score <= 60`** ⇒ `PRONUNCIATION_ERROR`；
-    **音节报错但 `syll_score > 60` 的放过**（用户 2026-12-23：>60 算过）；
+  · 词内存在 `syll.serr_msg != 0` 时，**算该词所有音节的均分**：均分 `<40` ⇒ `PRONUNCIATION_ERROR`；
+    均分 `≥40`（正好 40 也算过）放过（用户 2026-12-23 定）；
   · 句子级引擎错误 `is_rejected=true` / `except_info != 0` 更早在 `xfyun.ts` 抛 `EngineRejectedError`
     （`VOICE_NOT_DETECTED` / `AUDIO_QUALITY_LOW`），同样不出分；
   · `CONTENT_MISMATCH` / `INCOMPLETE_READING` 仍照旧。
   **低分但没有任何报错标记仍然正常出分**，不能把“分数低”当错误。
 - **无效原因展示（2026-12-23）**：所有提交判无效的路径——首次提交 400、异步轮询 failed、缓存里的 invalidCode、本机预检——统一用**弹窗**（`wx.showModal`），不再用 toast。弹窗正文是具体原因：词级错误列「漏读/增读/回读/读错：词名」；音节门槛列「问题音节：词 · 音节内容（分数）」；完整度列原始分数；内容不符 / 没听清 / 环境太吵用服务端给的具体消息。
-- `syll_score` / `serr_msg` / `gwpp` / `syll_accent` / 音素明细不再进总分；`serr_msg + syll_score` 只作为强门槛判据。
+- `syll_score` / `serr_msg` / `gwpp` / `syll_accent` / 音素明细不再进总分；`serr_msg + 词内音节均分` 只作为强门槛判据。
   没有 v4 的 wordMean / 音节均 / pitch 扣分项。
 - 分数天花板不是 100（基础分与词均通常 <100）；上不了 90 是公式正常结果，不代表报错。
 

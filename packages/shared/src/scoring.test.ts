@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { WORD_GREEN_LINE, WORD_RED_LINE, WORD_YELLOW_LINE } from './constants/index'
 import {
   checkValidity,
-  SYLLABLE_ERROR_PASS_SCORE,
+  SYLLABLE_ERROR_MEAN_MIN,
   diagnose,
   formatScore,
   invalidMessageOf,
@@ -170,16 +170,19 @@ describe('checkValidity —— 2026-12-23 强门槛：词级报错拒收，音�
     }
   })
 
-  it('⭐ 音节报错（serr_msg != 0）：syll_score >60 放过，<=60 才拒收', () => {
-    expect(SYLLABLE_ERROR_PASS_SCORE).toBe(60)
-    const withSyll = (score: number, err = 1) => [...same(95, 3), w(100, undefined, [{ score, err }])]
-    expect(checkValidity(withSyll(80), { integrity: 100 })).toBeNull()
-    expect(checkValidity(withSyll(61), { integrity: 100 })).toBeNull()
-    expect(checkValidity(withSyll(60), { integrity: 100 })).toBe('PRONUNCIATION_ERROR')
-    expect(checkValidity(withSyll(40), { integrity: 100 })).toBe('PRONUNCIATION_ERROR')
-    // 2048 / 2049 等也先看分数；只有 syllabus 本身 >60 才放过
-    expect(checkValidity(withSyll(80, 2048), { integrity: 100 })).toBeNull()
-    expect(checkValidity(withSyll(60, 2048), { integrity: 100 })).toBe('PRONUNCIATION_ERROR')
+  it('⭐ 词内 serr_msg != 0 时看词内音节均分：<40 拒收，≥40（含 40）放过', () => {
+    expect(SYLLABLE_ERROR_MEAN_MIN).toBe(40)
+    const withWordSylls = (scores: [number, number?][]) =>
+      [...same(95, 3), w(100, undefined, scores.map(([score, err]) => ({ score, err: err ?? 0 })))]
+    // 一个音节 30 分很差，但同词另一个音节 60 ⇒ 均分 45 放过
+    expect(checkValidity(withWordSylls([[30, 1], [60, 0]]), { integrity: 100 })).toBeNull()
+    // 均分正好 40 放过
+    expect(checkValidity(withWordSylls([[40, 1], [40, 0]]), { integrity: 100 })).toBeNull()
+    // 均分 39.5 < 40 拒收
+    expect(checkValidity(withWordSylls([[39, 1], [40, 0]]), { integrity: 100 })).toBe('PRONUNCIATION_ERROR')
+    // err 2048 走同一套；没有 serr（即使分低）不进这条门槛
+    expect(checkValidity(withWordSylls([[20, 2048], [20, 0]]), { integrity: 100 })).toBe('PRONUNCIATION_ERROR')
+    expect(checkValidity(withWordSylls([[20, 0], [20, 0]]), { integrity: 100 })).toBeNull()
   })
 
   it('全部 normal / err=0 才通过；err 缺失按 0 处理', () => {
@@ -217,13 +220,17 @@ describe('pronunciationErrorSummary —— 弹窗里的具体报错', () => {
     expect(pronunciationErrorSummary(words)).toBe('漏读：prolonged、uncertainty；增读：the')
   })
 
-  it('只列真正拦下的音节（err≠0 且 score<=60）；>60 的放过项不进摘要', () => {
-    const words = [{ word: 'sophistication', sylls: [
+  it('只列真正拦下的词（含 serr 且词内音节均分<40）；均分≥40 的放过项不进摘要', () => {
+    const low = { word: 'sophistication', sylls: [
       { text: 's ih', score: 52, err: 1 },
-      { text: 'f ih', score: 80, err: 1 },
-      { text: 'sh ax n', score: 99, err: 0 },
-    ] }]
-    expect(pronunciationErrorSummary(words)).toBe('问题音节：sophistication · s ih（52 分）')
+      { text: 'f ih', score: 20, err: 1 },
+      { text: 'sh ax n', score: 30, err: 0 },
+    ] }
+    const ok = { word: 'ultimate', sylls: [
+      { text: 'ah l', score: 30, err: 1 },
+      { text: 'm ax t', score: 60, err: 0 },
+    ] }
+    expect(pronunciationErrorSummary([low, ok])).toBe('问题音节：sophistication（音节均分 34，s ih、f ih）')
   })
 })
 

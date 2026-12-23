@@ -287,8 +287,8 @@ const referenceWordCount = Array.isArray(article.words) && article.words.length 
   : wordCountOf(article.text ?? '')
 
 /**
- * 强门槛（2026-12-23）先算：原始 integrity <90 / 任意词 dp 错误 / 任意音节
- * serr_msg≠0 一律 invalid（不落 submissions、不上榜）。
+ * 强门槛（2026-12-23）先算：原始 integrity <90 / 任意词 dp 错误 /
+ * 含 serr_msg≠0 的词内音节均分 <40 ⇒ invalid（不落 submissions、不上榜）。
  * ⚠️ 也必须在假漏读复核之前：任何 omission 都会被强门槛拒掉，不能再花 System One。
  */
 const invalid = checkValidity(words, result.dimensions)
