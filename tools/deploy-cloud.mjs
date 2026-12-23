@@ -539,6 +539,9 @@ for (const k of ['ARK_API_KEY', 'ARK_MODEL', 'ARK_ENDPOINT']) {
   if (process.env[k]) params[k] = process.env[k]
 }
 
+// 千问 ASR 内容门槛（qwen-audio-3.1-asr-flash）
+if (process.env.DASHSCOPE_API_KEY) params.DASHSCOPE_API_KEY = process.env.DASHSCOPE_API_KEY
+
 /**
  * ⭐ 虚拟支付凭据（见 docs/design/payment-and-purchase.md §9）。
  *

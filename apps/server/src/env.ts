@@ -170,6 +170,12 @@ const schema = z.object({
   ARK_ENDPOINT: z.string().url().optional(),
 
   /**
+   * 千问 Qwen-Audio 3.1 ASR（`qwen-audio-3.1-asr-flash`）—— 内容门槛：
+   * 判断是否按原文正常朗读（不是发音评分）。没有 key 时该门槛退回讯飞原门槛。
+   */
+  DASHSCOPE_API_KEY: z.string().optional(),
+
+  /**
    * 对象存储实现。
    * ⚠️ 音频必须走对象存储直传 —— 小程序→云托管服务的请求体上限是 100KiB
    *   （官方文档明写，超限报业务错误码 -606001），20 秒音频约 640KB 远超限制。

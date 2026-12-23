@@ -619,12 +619,20 @@ wordMean = 讯飞返回的 word.total_score 累计 ÷ 单词数量
 - 完整度：**直接用讯飞原始 `integrity_score`**，`<90` 拒收、不出分；它不是扣分项。
   90–99 的假漏读复核仍留在代码里，但强门槛下任何 omission 会在复核前被判 `PRONUNCIATION_ERROR`，
   不再进入出分；复核结果也不回写 integrity。
-- **强门槛（2026-12-23 定）**：命中下列任一条件，整次提交按 `invalid` 处理 —— **不出分、不落 submissions、不上榜**：
+- **内容门槛（2026-12-23 起，判「有没有按原文正常读」）**：每份拿到讯飞结果的提交都调
+  `qwen-audio-3.1-asr-flash`（整段 16k PCM 转 WAV；**不把原文当提示词**），拿转写和原文做
+  词级 WER 比较（小写 / 标点 / 撇号 / 连字符归一化；`WER ≤20%` 算对得上）。
+  · **对得上 ⇒ 通过内容门槛**：一律不再用讯飞的词级 `dp`、音节 `serr_msg`、音节均分、`integrity`
+    或 `word.total_score` 来决定有没有资格出分；照常按 v7 公式算分（分数高低另说）。
+    这是「只要不是乱发音就给分；发音好坏交给标准度权重」的核心口径。
+  · 对不上 ⇒ `CONTENT_MISMATCH`，不出分、不落 submissions、不上榜（即“乱发音 / 读的不是这句”）。
+  · ASR 没 key / 网络失败 / 没返回转写 ⇒ `unknown`，**退回**下面这套讯飞侧门槛（兜底，不误杀）。
+  · 讯飞 `is_rejected=true` / `except_info != 0` 在 `xfyun.ts` 就先抛
+    `EngineRejectedError`（`VOICE_NOT_DETECTED` / `AUDIO_QUALITY_LOW`），仍先于 ASR 拒收。
+- **讯飞侧门槛（仅在 ASR `unknown` 时兜底）**：命中下列任一条件则 `invalid` —— **不出分、不落 submissions、不上榜**：
   · 任意词 `word.dp_message != 0`（漏读 / 增读 / 回读 / 替换）⇒ `checkValidity` 返回 `PRONUNCIATION_ERROR`；
-  · 词内存在 `syll.serr_msg != 0` 时，**算该词所有音节的均分**：均分 `<40` ⇒ `PRONUNCIATION_ERROR`；
-    均分 `≥40`（正好 40 也算过）放过（用户 2026-12-23 定）；
-  · 句子级引擎错误 `is_rejected=true` / `except_info != 0` 更早在 `xfyun.ts` 抛 `EngineRejectedError`
-    （`VOICE_NOT_DETECTED` / `AUDIO_QUALITY_LOW`），同样不出分；
+  · 词内存在 `syll.serr_msg != 0` 时，算该词所有音节的均分：均分 `<40` ⇒ `PRONUNCIATION_ERROR`；
+    均分 `≥40`（正好 40 也算过）放过；
   · `CONTENT_MISMATCH` / `INCOMPLETE_READING` 仍照旧。
   **低分但没有任何报错标记仍然正常出分**，不能把“分数低”当错误。
 - **无效原因展示（2026-12-23）**：所有提交判无效的路径——首次提交 400、异步轮询 failed、缓存里的 invalidCode、本机预检——统一用**弹窗**（`wx.showModal`），不再用 toast。弹窗正文是具体原因：词级错误列「漏读/增读/回读/读错：词名」；音节门槛列「问题音节：词 · 音节内容（分数）」；完整度列原始分数；内容不符 / 没听清 / 环境太吵用服务端给的具体消息。

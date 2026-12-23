@@ -28,6 +28,7 @@ import { normalizeAudio, PCM_BYTES_PER_SEC } from './audio'
 import { archiveRecording } from './recording'
 import { audiosOf, pickAudio } from './article-audio'
 import { repairOmissions } from './omission-repair'
+import { invalidAfterContent, judgeReadingContent } from './content-asr'
 
 /**
  * 标准音的 F0 参照按「句子 + 实际取用的标准音」在**进程内**缓存。
@@ -287,11 +288,25 @@ const referenceWordCount = Array.isArray(article.words) && article.words.length 
   : wordCountOf(article.text ?? '')
 
 /**
- * 强门槛（2026-12-23）先算：原始 integrity <90 / 任意词 dp 错误 /
- * 含 serr_msg≠0 的词内音节均分 <40 ⇒ invalid（不落 submissions、不上榜）。
- * ⚠️ 也必须在假漏读复核之前：任何 omission 都会被强门槛拒掉，不能再花 System One。
+ * 原来的讯飞侧门槛先算（2026-12-23 强门槛）：原始 integrity <90 /
+ * dp 错误 / 含 serr_msg 的词内音节均分 <40 ⇒ invalid。
+ * 只是 **ASR 内容门槛失败时的兜底**；真正的「是不是按原文正常读」由下面
+ * 的 qwen-audio-3.1-asr-flash 判定（用户 2026-12-23 定）。
  */
-const invalid = checkValidity(words, result.dimensions)
+let invalid = checkValidity(words, result.dimensions)
+
+/**
+ * ⭐ 内容门槛（2026-12-23 定）：Qwen ASR 转写 vs 原文（WER ≤20%）。
+ *   match    ⇒ 通过（**清掉讯飞词级 / 音节报错 / 完整度等门槛**，只要不是乱发音就给分）
+ *   mismatch ⇒ CONTENT_MISMATCH（乱发音 / 读的不是这句）
+ *   unknown  ⇒ 保持上面 checkValidity 的原判（没配 key / 网络失败不误杀）
+ * ⚠️ 必须对所有有讯飞结果的提交跑，不能只跑原 invalid：
+ *    「乱发音但讯飞给高分」正是要拦的情况；代价约 ¥0.00013 / 9 秒（远低于讯飞）。
+ */
+if (pcmForArchive) {
+  const content = await judgeReadingContent({ refText, pcm: pcmForArchive })
+  invalid = invalidAfterContent(invalid, words.length > 0, content.verdict)
+}
 
 /**
  * 原始 integrity 90–99 时的 0 时长 omission 复核（历史保留）。
