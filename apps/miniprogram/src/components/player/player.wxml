@@ -70,6 +70,7 @@
               links="{{phase === 'recording' ? item.links : emptyLinks}}"
               variants="{{phase === 'confirm' && item.articleId === checkArticleId ? checkWordVariants : emptyVariants}}"
               recording="{{phase === 'recording'}}"
+              masked="{{phase === 'recording' ? reciteMask : emptyMask}}"
               activeWord="{{activeWord}}"
               popWord="{{popWord}}"
               fontRpx="{{item.fontRpx}}"
@@ -254,7 +255,7 @@
       <view class="w-full player-dock-stop">
         <ui-button variant="fill" size="104rpx" roundness="full" width="full" icon="local:stop-fill" bind:press="onRecStop"><text class="font-medium">结束录音</text></ui-button>
       </view>
-      <text class="block min-h-32 mt-3 text-xs leading-[32rpx] opacity-50 text-center">录音中，朗读完句子自动结束</text>
+      <text class="block min-h-32 mt-3 text-xs leading-[32rpx] opacity-50 text-center">看提示复述整句，读完自动结束</text>
     </block>
     <block wx:elif="{{phase === 'recorded'}}">
       <view class="w-full flex items-center gap-3">

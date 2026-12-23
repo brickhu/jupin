@@ -15,6 +15,7 @@
  *    否则带标点的词会与同排其他词的基线错开（B227）。
  * ⚠️ 词块左右内边距各 0.14em（px-[0.14em]），上下无内边距（py 0）；调用方 flex-wrap 容器给 1px gap（B231）。
  * dim        = 阅读推进的瞬时态（还没读到）
+ * masked     = 金句复述：只把单词字符的透明度压到 0%（占位宽度不变；音节下划线 / 标点 / 连读弧照常显示）
  *
  * ⚠️ 它**不知道 phase、不改状态**：父级 sentence 把当前状态翻成 props。
  * ⚠️ virtualHost：去掉宿主节点，文字直接参与父级的 flex 排版。
@@ -35,6 +36,8 @@ Component({
     /** 关闭词块长按回调（浏览页的词面板走这个） */
     longpressable: { type: Boolean, value: true },
     dim: { type: Boolean, value: false },
+    /** ⭐ recording 的金句复述：true ⇒ 只隐藏这个单词的字符（`opacity-0`），不隐藏下划线 / 标点 */
+    masked: { type: Boolean, value: false },
   },
 
   methods: {

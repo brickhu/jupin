@@ -16,7 +16,8 @@
         style="animation-delay:{{index * 60}}ms"
         catchtap="onTap" bindlongpress="onLong">
     <view wx:for="{{syllables}}" wx:key="index" wx:for-item="syl" class="inline-block relative">
-      <text class="transition-[color] duration-[260ms]">{{syl.pre}}{{syl.lead}}{{syl.rest}}</text>
+      <!-- -- 给改代码的人 -- ⭐ 金句复述：只把词字符压到 0%，下划线是 sibling 不受影响（masked 只来自 recording） -->
+      <text class="transition-[color] duration-[260ms] {{masked ? 'opacity-0' : ''}}">{{syl.pre}}{{syl.lead}}{{syl.rest}}</text>
       <!-- -- 给改代码的人 -- ⭐ 下划线绝对定位、不占布局；只有 recording 的 underline 显示，结果评分不画线（B227 / B231） -->
       <view class="absolute left-[5%] right-[5%] bottom-0 h-[1px] bg-current transition-opacity duration-[260ms] {{variant === 'underline' ? 'opacity-40' : 'opacity-0'}}"></view>
     </view>
@@ -26,7 +27,7 @@
         class="inline-block relative align-baseline px-[0.14em] font-jupin transition-[opacity,background-color] duration-[260ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{dim ? 'opacity-50' : 'opacity-100'}} {{variant === 'score-0' ? 'bg-score-0/20' : variant === 'score-10' ? 'bg-score-10/20' : variant === 'score-20' ? 'bg-score-20/20' : variant === 'score-30' ? 'bg-score-30/20' : variant === 'score-40' ? 'bg-score-40/20' : variant === 'score-50' ? 'bg-score-50/20' : variant === 'score-60' ? 'bg-score-60/20' : variant === 'score-70' ? 'bg-score-70/20' : variant === 'score-80' ? 'bg-score-80/20' : variant === 'score-90' ? 'bg-score-90/20' : ''}} {{variant !== 'plain' && variant !== 'underline' ? 'animate-word-fill' : ''}}"
         style="animation-delay:{{index * 60}}ms"
         catchtap="onTap" bindlongpress="onLong">
-    <text>{{text}}</text>
+    <text class="{{masked ? 'opacity-0' : ''}}">{{text}}</text>
     <view class="absolute left-[5%] right-[5%] bottom-0 transition-opacity duration-[260ms] {{variant === 'underline' ? 'border-b-[1px] border-b-solid border-b-current' : 'opacity-0'}}"></view>
   </view>
 </block>

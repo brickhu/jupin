@@ -38,6 +38,12 @@ vi.mock('../../lib/audio/play', () => ({
   })(),
 }))
 
+/** ⭐ 金句复述：只包一层 spy，其他逻辑仍用真的（断言生命周期里到底抽了几次） */
+vi.mock('../../lib/recite-hide', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../lib/recite-hide')>()
+  return { ...real, pickReciteMask: vi.fn(real.pickReciteMask) }
+})
+
 function makeInstance(): Record<string, unknown> {
   const definition = cfg as unknown as { data: Record<string, unknown>; methods: Record<string, Function> }
   const data: Record<string, unknown> = JSON.parse(JSON.stringify(definition.data ?? {}))
@@ -387,5 +393,55 @@ describe('player · 出分音效（按总分十档）', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('player · 金句复述（recording 态随机隐藏词）', () => {
+  it('进录音抽一次、录音中刷新不重抽、离开恢复全文、重录重新抽', async () => {
+    await import('./player')
+    const hide = await import('../../lib/recite-hide')
+    const pick = vi.mocked(hide.pickReciteMask)
+    pick.mockClear()
+    const p = makeInstance()
+    ;(p.boot as () => void)()
+    /** 录音管线不在这条用例里：只验证掩码生命周期 */
+    ;(p as Record<string, unknown>).startMic = vi.fn()
+    ;(p as Record<string, unknown>).startRecTimer = vi.fn()
+    ;(p as Record<string, unknown>).stopRecTimer = vi.fn()
+    ;(p as Record<string, unknown>).stopAllSound = vi.fn()
+    const d = p as unknown as { data: Record<string, unknown> }
+    const text = 'one two three four five six seven eight nine ten eleven twelve'
+
+    d.data.playItemInfo = info('a1', text)
+    d.data.state = 'browsing'
+    ;(p.syncFromProps as () => void)()
+    expect(d.data.reciteMask).toEqual([])
+    expect(pick).not.toHaveBeenCalled()
+
+    /** 进入 recording：按 12 词 × 30% = 4 个隐藏词抽一组 */
+    d.data.state = 'recording'
+    ;(p.syncFromProps as () => void)()
+    const first = (d.data.reciteMask as boolean[]).slice()
+    expect(first).toHaveLength(12)
+    expect(first.filter(Boolean)).toHaveLength(4)
+    expect(pick).toHaveBeenCalledTimes(1)
+
+    /** 录音中父级就地刷新（同一句的新 playItemInfo）：同一次录音不重抽 */
+    d.data.playItemInfo = info('a1', text)
+    ;(p.syncFromProps as () => void)()
+    expect(d.data.reciteMask).toEqual(first)
+    expect(pick).toHaveBeenCalledTimes(1)
+
+    /** 录完：立刻恢复完整原文（掩码清空） */
+    d.data.state = 'recorded'
+    ;(p.syncFromProps as () => void)()
+    expect(d.data.reciteMask).toEqual([])
+
+    /** 重录 = 新一次 recording：重新抽，并得到合法的新掩码 */
+    d.data.state = 'recording'
+    ;(p.syncFromProps as () => void)()
+    expect(pick).toHaveBeenCalledTimes(2)
+    expect(d.data.reciteMask).toHaveLength(12)
+    expect((d.data.reciteMask as boolean[]).filter(Boolean)).toHaveLength(4)
   })
 })

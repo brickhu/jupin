@@ -186,6 +186,32 @@ describe('sentence', () => {
   })
 })
 
+describe('金句复述（recording 态 masked）', () => {
+  it('⭐ 只把单词字符 opacity-0（两条词块分支各一处）；下划线、标点、连读弧不隐藏', () => {
+    expect(ITEM_WXML.split("{{masked ? 'opacity-0' : ''}}").length - 1).toBe(2)
+    /** 标点 / link 分支不带 masked */
+    const punctBranch = /<block wx:elif="\{\{type === 'punct'\}\}">([\s\S]*?)<\/block>/.exec(ITEM_WXML)?.[1] ?? ''
+    expect(punctBranch).not.toContain('masked')
+    const linkBranch = /<block wx:if="\{\{type === 'link'\}\}">([\s\S]*?)<\/block>/.exec(ITEM_WXML)?.[1] ?? ''
+    expect(linkBranch).not.toContain('masked')
+    /** 音节下划线仍是 sibling：只切 variant === 'underline' 的透明度，不被 masked 牵连 */
+    expect(ITEM_WXML).toContain("{{variant === 'underline' ? 'opacity-40' : 'opacity-0'}}")
+    /** 组件属性与句子渲染器逐词透传 */
+    expect(ITEM_TS).toContain('masked: { type: Boolean, value: false }')
+    expect(SENTENCE_TS).toContain('masked: { type: Array, value: [] as boolean[] }')
+    expect(SENTENCE_WXML).toContain('masked="{{!!masked[index]}}"')
+  })
+
+  it('⭐ 只有 recording 态传掩码（其他态传 emptyMask），并改复述提示文案', () => {
+    expect(PLAYER_WXML).toContain("masked=\"{{phase === 'recording' ? reciteMask : emptyMask}}\"")
+    expect(PLAYER_WXML).toContain('看提示复述整句，读完自动结束')
+    expect(PLAYER_WXML).not.toContain('录音中，朗读完句子自动结束')
+    expect(PLAYER_TS).toContain('pickReciteMask')
+    expect(PLAYER_TS).toContain('emptyMask')
+    expect(PLAYER_TS).toContain('reciteMask')
+  })
+})
+
 describe('两处调用', () => {
   it('⭐ player 用 <sentence>，不再有 data-wi / 旧内联词块', () => {
     expect(PLAYER_WXML).toContain('<sentence')

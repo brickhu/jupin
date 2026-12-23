@@ -54,6 +54,7 @@ import { scoreClassOf } from '../../lib/score-colors'
 import { wordVariantOf } from '../../lib/word-colors'
 import { confirmRevealTimeline } from '../../lib/confirm-reveal'
 import { translationBoxMaxRpx } from '../../lib/article-font'
+import { pickReciteMask } from '../../lib/recite-hide'
 
 import { navPadTop } from '../../lib/nav'
 import { stopVoice, webAudioAvailable, webAudioStatus } from '../../lib/audio/webaudio'
@@ -148,6 +149,12 @@ const THEME_TRANSITION_MS = 280
 /** 主题过渡跑完后再多锁这么久才允许下一次上下滑（节流窗口，见上面说明） */
 /** 滑屏时顶栏/底部按钮开始淡出的位移阈值（px） */
 const CHROME_FADE_PX = 40
+
+/** 这一句有几个词块（优先用逐词数组，老数据退回正文切词） */
+function wordCountOf(info: PlayItemInfo | null | undefined): number {
+  if (!info) return 0
+  return info.words.length > 0 ? info.words.length : plainWordsOf(info.text).length
+}
 
 /** 一笔本机录音（录完到提交之间由组件持有；路径随后报给外部） */
 interface Recorded {
@@ -475,6 +482,13 @@ Component({
     emptyVariants: [] as string[],
     /** 浏览/检测/confirm 不画连读弧，只有录音态传真实 links */
     emptyLinks: [] as string[],
+    /**
+     * ⭐ 金句复述（录音态）：与词块下标对齐的隐藏掩码（true ⇒ 只把单词字符 opacity 0）。
+     *    进入 recording（含重录）抽一组，同一次录音内不变；离开 recording 清空。
+     */
+    reciteMask: [] as boolean[],
+    /** 非录音态传给 <sentence> 的空掩码（WXML 三元里不写字面量数组） */
+    emptyMask: [] as boolean[],
     /** confirm 态：分数卡（分 + 分项环） */
     checkScoreText: '',
     /** 总分四档色（text-score-bad/low/normal/high） */
@@ -917,6 +931,17 @@ Component({
         /** 授权通过、真的进入 recording 才解除 onRecord 的同步锁 */
         const phasePatch: Record<string, unknown> = { phase }
         if (phase === 'recording' && this.data.micChecking) phasePatch.micChecking = false
+        /**
+         * ⭐ 金句复述：进入 recording（含重录）就在同一次 setData 里抽好掩码 ——
+         *    不能先画一帧完整原文再变留白（那就等于把答案先亮了一遍）。
+         */
+        if (phase === 'recording') {
+          const raw = this.data.playItemInfo as Partial<PlayItemInfo> | null
+          const next = raw && typeof raw.articleId === 'string' ? (raw as PlayItemInfo) : this.data.scratch.item
+          phasePatch.reciteMask = pickReciteMask(wordCountOf(next))
+        }
+        /** ⭐ 金句复述只在 recording 态显示：离开即恢复全文；下次进入（含重录）重新抽 */
+        if (phase !== 'recording' && this.data.reciteMask.length > 0) phasePatch.reciteMask = []
         if (phase !== 'confirm' && this.data.phase === 'confirm') {
           /** 别让上一轮的「可点 / 延迟」留在 data 里污染下一次 confirm */
           phasePatch.checkFooterReady = false
@@ -1113,6 +1138,15 @@ Component({
         })
         const cur = item
         if (cur) this.setData({ activeIpa: this.ipaOf(cur) })
+        /**
+         * ⭐ **金句复述**：每次进入 recording（含重录、离开后再进）重新抽一组；
+         *    录音中父级就地刷新 props 会再次走到这里 —— 掩码已按词数就位就不再重抽，
+         *    保证同一次录音里隐藏的词不变。空句不抽（词数 0 ⇒ 空掩码）。
+         */
+        const wordCount = wordCountOf(cur)
+        if (this.data.reciteMask.length !== wordCount) {
+          this.setData({ reciteMask: pickReciteMask(wordCount) })
+        }
         if (!this.micOf()) this.startMic()
         this.startRecTimer()
         const clickAt = this.data.scratch.micClickAt
