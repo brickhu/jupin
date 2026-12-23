@@ -27,12 +27,6 @@
 
 ## 在做
 
-- [ ] **B406** **删除残留的讯飞发音报错门槛：音节均分 <40 与词级 dp 不再拦分**
-  · 用户 2026-12-23 追问：ASR 接入后音节均分 <40 的门槛没删。查明 `checkValidity` 里还留作 ASR unknown 兜底；按最初目标彻底删。
-  · `checkValidity` 只剩 `words.length===0 ⇒ CONTENT_MISMATCH`；删除 `dp != normal` 与词内音节均分 <40 判 `PRONUNCIATION_ERROR`；删 `SYLLABLE_ERROR_MEAN_MIN` / `pronunciationErrorSummary` / `InvalidDetailWord`。
-  · `computeSubmission`: ASR unknown 也不再回退讯飞报错；保留技术性 EngineRejectedError 与 ASR 内容门槛；旧 PRONUNCIATION_ERROR / INCOMPLETE_READING 只作旧缓存兼容话术。
-  **做完的标志**：shared 单测改为低音节均分/内有 dp/serr 仍通过、空词仍拒；全量 typecheck/test/check:docs/build 通过；PRD/注释同步。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3455,6 +3449,12 @@
   · `checkValidity` 去掉 `integrity<90⇒INCOMPLETE_READING`；`integrity`（缺省沿用 coverage×100）只用于 `base×完整度/100` 与候选分取 min。
   · `SCORE_BLEND` 65/35，`ScoreParts.version` v8（兼容老版读取）；完整度低仍出分，会被上限压低。其他门槛不变。
   **做完的标志**：shared 单测覆盖 89.9 仍通过、min 上限、65/35 权重、v8；类型/schema/PRD/注释同步；全量 typecheck/test/check:docs/build 通过。
+
+- [x] **B406** **删除残留的讯飞发音报错门槛：音节均分 <40 与词级 dp 不再拦分**
+  · 用户 2026-12-23 追问：ASR 接入后音节均分 <40 的门槛没删。查明 `checkValidity` 里还留作 ASR unknown 兜底；按最初目标彻底删。
+  · `checkValidity` 只剩 `words.length===0 ⇒ CONTENT_MISMATCH`；删除 `dp != normal` 与词内音节均分 <40 判 `PRONUNCIATION_ERROR`；删 `SYLLABLE_ERROR_MEAN_MIN` / `pronunciationErrorSummary` / `InvalidDetailWord`。
+  · `computeSubmission`: ASR unknown 也不再回退讯飞报错；保留技术性 EngineRejectedError 与 ASR 内容门槛；旧 PRONUNCIATION_ERROR / INCOMPLETE_READING 只作旧缓存兼容话术。
+  **做完的标志**：shared 单测改为低音节均分/内有 dp/serr 仍通过、空词仍拒；全量 typecheck/test/check:docs/build 通过；PRD/注释同步。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
