@@ -1,12 +1,12 @@
 /**
- * ⭐ 一句话的总分（2026-12-23 定，v6）：
+ * ⭐ 一句话的总分（2026-12-23 定，v7）：
  *
  *   基础分 = 0.10×accuracy + 0.30×fluency + 0.60×standard
- *   final  = 0.60×基础分 + 0.40×修正词均
- *   （v6 只改 serr≠0 的音节修正：按本音节音素 gwpp/dp 质量系数折，不再按 serr 码固定 0/半）
+ *   final  = 0.60×基础分 + 0.40×词均
  *
  * · 基础分三维直接取讯飞句级 accuracy / fluency / standard。
- * · 修正词均 = 修正词分的算术平均（词分见 correctedWordScore）。
+ * · 词均 = 讯飞返回的 word.total_score 的算术平均（词分累计 ÷ 词数）。
+ *   ⚠️ v7 不再用我们自己的 syll_score / serr_msg / gwpp 重算词分（v5/v6 的规则已撤）。
  * · 不做标准音归一化；**分数上限不保证为 100**——乘数/加权通常 <1。
  * · 旧 v4 的 wordMean/音节均/pitch 缺口扣分与完整度扣分全部退役；
  *   integrity 只在 checkValidity 做门槛（原始值 <90 拒收），不进公式。
@@ -39,24 +39,12 @@ export const COMPLETENESS_MIN = 90
 const LONG_GAP_MS = 400
 
 export interface ScorableWord {
+  /** 讯飞 word.total_score（v7 直接使用，不再自己算） */
   score: number
-  /** 增漏信息；拿不到时按 normal 处理 */
+  /** 增漏信息；仅诊断 / 完整度兜底，不再拿来改词分 */
   dp?: 'normal' | 'omission' | 'insertion' | 'repetition' | 'mispronunciation'
-  /** 音节分；讯飞返回。缺这个字段 = 引擎没给，不是「音节都是 0 分」 */
-  sylls?: ScorableSyllable[]
-}
-
-/** 音素级证据（音节内）：gwpp 发音质量 + 增漏码；dp != 0 该音素直接计 0 分 */
-export interface ScorablePhone {
-  gwpp?: number
-  dp?: number
-}
-
-/** 一个音节：原始 syll_score + serr_msg + 本音节自己的音素列表（用于有错时的比例修正） */
-export interface ScorableSyllable {
-  score: number
-  err?: number
-  phones?: ScorablePhone[]
+  /** 音节明细；只用于旧诊断字段 syllableMean，不进词均 */
+  sylls?: { score: number }[]
 }
 
 export interface SentenceSignals {
@@ -74,7 +62,7 @@ export interface SentenceSignals {
    * ⚠️ 误漏读修复后，被修复的词不进入词均分母 —— 由调用方传修复后的均值。
    */
   wordMean?: number
-  /** 旧诊断字段：音节级检错率 0..1（不进总分；词分直接看每个 syll.err） */
+  /** 旧诊断字段：音节级检错率 0..1（不进总分） */
   syllableErrorRate?: number
   /** 旧诊断字段：词间长停顿的**次数** */
   longGapCount?: number
@@ -97,17 +85,17 @@ export interface ScoreBreakdown {
   standard: number
   accuracy: number
   fluency: number
-  /** 修正词均（0–100）—— 最终分 40% 用的就是它 */
+  /** 词均（0–100）= 讯飞原始词分平均 —— 最终分 40% 用的就是它 */
   wordMean: number
-  /** 旧字段（仅诊断）：原始音节均分 / pitch 相似度，不进 v6 总分 */
+  /** 旧字段（仅诊断）：原始音节均分 / pitch 相似度，不进 v7 总分 */
   syllableMean: number
   pitch: number
   /** 讯飞原始 integrity_score（0–100）；只在 checkValidity 当门槛 */
   completeness: number
   /** 旧版「词汇」字段：等于 wordMean，保留给历史调用方 */
   vocabulary: number
-  /** 口径版本；新记录是 v6，老记录可能为 v5 / v4 或没有 */
-  version?: 'v4' | 'v5' | 'v6'
+  /** 口径版本；新记录是 v7，老记录可能为 v6 / v5 / v4 或没有 */
+  version?: 'v4' | 'v5' | 'v6' | 'v7'
   /** 最差的那个词 —— 只给诊断用，不参与加权 */
   weakness: number
   /** 读准率（绿词占比，0–100）—— 榜单并列时的排序键，不参与总分 */
@@ -117,63 +105,6 @@ export interface ScoreBreakdown {
 }
 
 const clamp100 = (v: number): number => Math.max(0, Math.min(100, v))
-
-/** gwpp 的观测满量程（本机讯飞样本约 -10.4~0）；0 → 系数 1，-10 → 0 */
-export const GWPP_FULL_SCALE = 10
-
-/**
- * ⭐ 一个音素的发音质量系数（0–1）：
- *   · `dp_message != 0`（漏读/增读/回读/替换）⇒ 直接 0 分；
- *   · 否则 `clamp(1 + gwpp / 10, 0, 1)`：gwpp 0 → 1，-5 → .5，≤ -10 → 0；
- *   · gwpp 缺失 / 非数字 ⇒ 0（没有质量证据不给分）。
- * ⚠️ gwpp 是负数，越负越差；不要把 `gwpp=0` 当成“没有发音”。
- */
-export function phoneQualityOf(phone: ScorablePhone): number {
-  if ((phone.dp ?? 0) !== 0) return 0
-  const gwpp = Number(phone.gwpp)
-  if (!Number.isFinite(gwpp)) return 0
-  return Math.max(0, Math.min(1, 1 + gwpp / GWPP_FULL_SCALE))
-}
-
-/**
- * ⭐ v6 音节修正（2026-12-23 定）：
- *   · `serr_msg = 0` → 原样 syll_score；
- *   · `serr_msg != 0`（1 / 2048 / 2049 同一套，不再按码固定打折或归零）：
- *       检查**本音节的音素**，每个音素按 phoneQualityOf 算质量，取平均得系数；
- *       音节分 = syll_score × 系数。
- *   · serr≠0 但没有任何音素明细 ⇒ 系数 0（没有音素证据不恢复分数）。
- */
-export function syllableQualityFactor(syll: ScorableSyllable): number {
-  if ((syll.err ?? 0) === 0) return 1
-  const phones = syll.phones ?? []
-  if (phones.length === 0) return 0
-  return phones.reduce((sum, p) => sum + phoneQualityOf(p), 0) / phones.length
-}
-
-export function correctedSyllableScore(syll: ScorableSyllable): number {
-  const raw = Number.isFinite(syll.score) ? syll.score : 0
-  if ((syll.err ?? 0) === 0) return clamp100(raw)
-  return clamp100(raw * syllableQualityFactor(syll))
-}
-
-/**
- * ⭐ v6 修正词分（2026-12-23 定）：
- *   · 词级增漏读（dp != normal）→ 0；
- *   · 逐音节用 correctedSyllableScore：serr 0 用 syll_score；serr 非零按音节内音素质量系数修正；
- *   · 词分 = 音节分之和 ÷ 音节数（按音节平均）。
- *   · 没有音节明细（mock / 旧数据）→ 退回词级原始分；「没给」不能当「全错」。
- * ⚠️ 旧引擎的 word.total_score 是宽松分，不再直接当词分。
- */
-export function correctedWordScore(word: ScorableWord): number {
-  if ((word.dp ?? 'normal') !== 'normal') return 0
-  const sylls = word.sylls
-  if (!sylls || sylls.length === 0) return Number.isFinite(word.score) ? clamp100(word.score) : 0
-  let total = 0
-  for (const s of sylls) {
-    total += correctedSyllableScore(s)
-  }
-  return clamp100(total / sylls.length)
-}
 
 /** 从词级时间戳里找词间停顿 —— 引擎不给，得自己算 */
 export function speechGaps(words: { startMs: number; endMs: number }[]): {
@@ -200,8 +131,8 @@ export function speechGaps(words: { startMs: number; endMs: number }[]): {
 export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = {}): ScoreBreakdown | null {
   if (words.length === 0) return null
 
-  const scores = words.map(correctedWordScore)
-  /** 词均 = 全部词按 v6 修正词分求平均（漏读/增读/回读词已在 correctedWordScore 里记 0） */
+  const scores = words.map((w) => (Number.isFinite(w.score) ? clamp100(w.score) : 0))
+  /** 词均 = 讯飞原始 word.total_score 累计 ÷ 词数（不再按音节/音素二次算） */
   const mean = scores.reduce((a, b) => a + b, 0) / scores.length
   /** 绿词率的分母沿用参考词数（诊断排序用；旧字段保留） */
   const wordCount = signals.referenceWordCount && signals.referenceWordCount > 0
@@ -247,7 +178,7 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
     pitch: round1(pitch),
     vocabulary: round5(wordMean),
     completeness: round1(completeness),
-    version: 'v6',
+    version: 'v7',
     /** ⭐ 最差的那个词 —— **只给诊断用**，不参与加权 */
     weakness: round1(Math.min(...scores)),
     /** ⭐ 读准率（绿词占比）—— 只给并列排序/展示用 */
@@ -257,7 +188,7 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
 }
 
 /**
- * ⭐⭐ **有效性判定**（2026-12-23 定，v6；口径本身未变）—— 打分之前拦：
+ * ⭐⭐ **有效性判定**（2026-12-23 定，v6；v7 未变）—— 打分之前拦：
  *   · 没有词级数据 ⇒ CONTENT_MISMATCH；
  *   · 讯飞**原始** integrity_score <90 ⇒ INCOMPLETE_READING；
  *     原始值直接当门槛，不用假漏读复核后的抬高值。

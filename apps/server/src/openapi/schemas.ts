@@ -323,7 +323,7 @@ export const CookieAwardViewSchema = z
 
 export const ScorePartsSchema = z
   .object({
-    /** 2026-12-23 v6：基础分（韵律60/准确10/流利30）+ 修正词均40%混合 */
+    /** 2026-12-23 v7：基础分（韵律60/准确10/流利30）+ 讯飞原始词均40%混合 */
     standard: z.number(),
     accuracy: z.number(),
     fluency: z.number(),
@@ -332,7 +332,7 @@ export const ScorePartsSchema = z
     pitch: z.number(),
     vocabulary: z.number(),
     completeness: z.number(),
-    version: z.enum(['v4', 'v5', 'v6']).optional(),
+    version: z.enum(['v4', 'v5', 'v6', 'v7']).optional(),
     weakness: z.number(),
     /** ⭐ 读准率（绿词占比，0–100）—— 榜单并列排序用 */
     wordCorrect: z.number(),
@@ -538,7 +538,7 @@ export const WordScoreSchema = z
     endMs: z.number(),
     /** ⭐ 读不准的具体音素（引擎检出时才有） */
     badPhones: z.array(z.string()).optional(),
-    /** ⭐ 音节全量明细（讯飞 syll；缺失 = 引擎没返回，不是"都对"）；phones 为本音节音素，v6 打分用 */
+    /** ⭐ 音节全量明细（讯飞 syll；缺失 = 引擎没返回，不是"都对"）；phones 为本音节音素（仅诊断/预留，v7 不参与打分） */
     sylls: z
       .array(
         z.object({

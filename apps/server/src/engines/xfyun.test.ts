@@ -45,17 +45,17 @@ describe('parseIseXml —— 用真实返回结构做回归', () => {
     expect(r.words?.map((w) => w.word)).toEqual(['the', 'best', 'way', 'future', 'invent', 'it'])
   })
 
-  it('⭐ v6 词分：有音节明细就按 serr_msg + 音素质量修正，不用 word.total_score；缺音节才退回原词分', () => {
+  it('⭐ v7 词分：直接用讯飞 word.total_score，不再用 syll_score/serr/gwpp 重算', () => {
     const r = parseIseXml(REAL_XML)
-    // best：原始 total_score=92.740540，唯一音节 syll_score=99.911280（err=0）⇒ 词分 99.911280
-    expect(r.words?.[1]?.score).toBeCloseTo(99.91128, 5)
-    // the：dp_message=16 的漏读词 → 0
+    // best：讯飞原始 total_score=92.740540（其唯一音节分是 99.911280，v7 不采用）
+    expect(r.words?.[1]?.score).toBeCloseTo(92.74054, 5)
+    // the：dp_message=16 的漏读词，讯飞原词分就是 0
     expect(r.words?.[0]?.score).toBe(0)
-    // way：没有 <syll>（旧格式）⇒ 退回原始 total_score，不能当 0 或 100
+    // way：没有 <syll> 的旧格式同样用 word.total_score
     expect(r.words?.[2]?.score).toBeCloseTo(99.9967, 4)
   })
 
-  it('⭐⭐ 音节音素挂回自己的音节；serr_msg=1 时 60 分 × 音素质量系数（1 + 1 + 0）/3 = 40', () => {
+  it('⭐⭐ 音节音素仍挂回自己的音节（诊断数据）；serr_msg=1 也不改词分 word.total_score', () => {
     const withSyllPhones = REAL_XML.replace(
       '<syll beg_pos="7" content="b eh s t" end_pos="36" syll_accent="0" syll_score="99.911280"></syll>',
       '<syll beg_pos="7" content="b eh s t" end_pos="36" syll_accent="0" syll_score="60" serr_msg="1">' +
@@ -72,7 +72,7 @@ describe('parseIseXml —— 用真实返回结构做回归', () => {
       { text: 'eh', gwpp: 0, dp: 0 },
       { text: 's', gwpp: -10, dp: 0 },
     ])
-    expect(best?.score).toBeCloseTo(40, 5)
+    expect(best?.score).toBeCloseTo(92.74054, 5) // 仍是讯飞 word.total_score，不是 60×系数
     expect(best?.badPhones).toEqual(['s'])
   })
 

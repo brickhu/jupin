@@ -3,17 +3,13 @@ import { describe, expect, it } from 'vitest'
 import { WORD_GREEN_LINE, WORD_RED_LINE, WORD_YELLOW_LINE } from './constants/index'
 import {
   checkValidity,
-  correctedSyllableScore,
-  correctedWordScore,
   diagnose,
   formatScore,
-  phoneQualityOf,
   SCORE_BLEND,
   SCORE_WEIGHTS,
   scoreSentence,
   sentenceScore,
   speechGaps,
-  syllableQualityFactor,
   wordLevel,
 } from './scoring'
 
@@ -21,8 +17,7 @@ import {
  * ⚠️ 这里的每一条都是**产品口径**，不是数值精度：
  *    写错了不会报错，只会让所有人的分悄悄变一个样，而排行全靠它。
  */
-type Phone = { gwpp?: number; dp?: number }
-type Syll = { score: number; err?: number; phones?: Phone[] }
+type Syll = { score: number; err?: number }
 const w = (score: number, dp?: 'omission' | 'mispronunciation' | 'insertion' | 'repetition', sylls?: Syll[]) => ({
   score,
   ...(dp ? { dp } : {}),
@@ -30,7 +25,7 @@ const w = (score: number, dp?: 'omission' | 'mispronunciation' | 'insertion' | '
 })
 const same = (score: number, n: number) => Array.from({ length: n }, () => w(score, undefined, [{ score }]))
 
-describe('scoreSentence —— v6：基础分 10/30/60 + 修正词均 60/40，音素质量修音节', () => {
+describe('scoreSentence —— v7：基础分 10/30/60 + 讯飞原始词均 60/40', () => {
   it('没有词 → null（调用方退回引擎总分，不要给 0 分）', () => {
     expect(sentenceScore([])).toBeNull()
   })
@@ -43,7 +38,7 @@ describe('scoreSentence —— v6：基础分 10/30/60 + 修正词均 60/40，�
     expect(SCORE_BLEND).toEqual({ base: 0.6, wordMean: 0.4 })
   })
 
-  it('⭐⭐ 最终分 = 0.6×基础分 + 0.4×修正词均；完整度/pitch/音节均不再扣分', () => {
+  it('⭐⭐ 最终分 = 0.6×基础分 + 0.4×词均；完整度/pitch/音节均不再扣分', () => {
     const r = scoreSentence([w(90, undefined, [{ score: 90 }]), w(80, undefined, [{ score: 80 }]), w(70, undefined, [{ score: 70 }])], {
       standard: 66, accuracy: 88, fluency: 77, integrity: 95, syllableMean: 10, pitch: 10,
     })
@@ -56,65 +51,30 @@ describe('scoreSentence —— v6：基础分 10/30/60 + 修正词均 60/40，�
     expect(r?.wordMean).toBe(80)
     expect(r?.vocabulary).toBe(80)
     expect(r?.completeness).toBe(95)
-    expect(r?.version).toBe('v6')
+    expect(r?.version).toBe('v7')
   })
 
-  it('⭐ 词分：serr=0 用 syll_score；serr≠0 按本音节音素质量系数折 syll_score', () => {
+  it('⭐⭐ 词均 = 讯飞原始 word.score 累加 ÷ 词数；不再用 sylls 的分数/err 重算', () => {
     const words = [
-      w(100, undefined, [{ score: 80, err: 0, phones: [{ gwpp: -8 }] }]), // serr=0 ⇒ 80
-      w(100, undefined, [
-        { score: 100, err: 1, phones: [{ gwpp: -5 }, { gwpp: -5 }] }, // 系数 .5 ⇒ 50
-        { score: 100, err: 2048, phones: [{ gwpp: 0 }] }, // serr 非零也走音素：系数 1 ⇒ 100
-      ]),
+      w(90, undefined, [{ score: 1, err: 1 }]),
+      w(60, undefined, [{ score: 100, err: 0 }]),
+      w(0, 'omission'),
+      w(30),
     ]
-    expect(correctedWordScore(words[0]!)).toBe(80)
-    expect(correctedWordScore(words[1]!)).toBe(75) // (50 + 100) / 2
     const r = scoreSentence(words, { standard: 100, accuracy: 100, fluency: 100, integrity: 100 })
-    expect(r?.wordMean).toBeCloseTo((80 + 75) / 2, 5)
-    expect(r?.score).toBeCloseTo(0.6 * 100 + 0.4 * 77.5, 2)
+    expect(r?.wordMean).toBeCloseTo((90 + 60 + 0 + 30) / 4, 5) // 词均 45
+    expect(r?.score).toBeCloseTo(0.6 * 100 + 0.4 * 45, 5) // 78
   })
 
-  it('⭐ phoneQualityOf：gwpp 0→1、-2.5→.75、-5→.5、≤-10→0；dp≠0 直接 0', () => {
-    expect(phoneQualityOf({ gwpp: 0, dp: 0 })).toBe(1)
-    expect(phoneQualityOf({ gwpp: -2.5, dp: 0 })).toBe(0.75)
-    expect(phoneQualityOf({ gwpp: -5, dp: 0 })).toBe(0.5)
-    expect(phoneQualityOf({ gwpp: -10, dp: 0 })).toBe(0)
-    expect(phoneQualityOf({ gwpp: -12, dp: 0 })).toBe(0)
-    for (const dp of [16, 32, 64, 128]) expect(phoneQualityOf({ gwpp: 0, dp })).toBe(0)
-    expect(phoneQualityOf({ dp: 0 })).toBe(0)
+  it('⭐ 词分就是讯飞 word.total_score：word.dp 也不自行改分、sylls 也不参与', () => {
+    const words = [w(88, 'omission', [{ score: 12, err: 1 }]), w(77)]
+    const r = scoreSentence(words, { standard: 100, accuracy: 100, fluency: 100 })
+    expect(r?.wordMean).toBe(82.5)
   })
 
-  it('⭐⭐ 音节修正：60 分、3 音素（gwpp 0 / 0 / -10）→ 音素质量 1/1/0 平均 2/3 → 40', () => {
-    const syll = { score: 60, err: 1, phones: [{ gwpp: 0, dp: 0 }, { gwpp: 0, dp: 0 }, { gwpp: -10, dp: 0 }] }
-    expect(syllableQualityFactor(syll)).toBeCloseTo(2 / 3, 8)
-    expect(correctedSyllableScore(syll)).toBeCloseTo(40, 8)
-  })
-
-  it('⭐ serr_msg 非零全部一套：1 / 2048 / 2049 都按音素质量；缺失音素才退回 0', () => {
-    const phones = [{ gwpp: -5, dp: 0 }, { gwpp: -5, dp: 0 }] // 系数 .5
-    for (const err of [1, 2048, 2049, 99]) {
-      expect(correctedSyllableScore({ score: 80, err, phones })).toBe(40)
-    }
-    expect(correctedSyllableScore({ score: 80, err: 1 })).toBe(0)
-    expect(correctedSyllableScore({ score: 80, err: 0 })).toBe(80)
-  })
-
-  it('⭐ 某音素 dp≠0 ⇒ 该音素质量 0；例如 3 音素中一个漏读，平均 (1 + .8 + 0)/3', () => {
-    const phones = [{ gwpp: 0, dp: 0 }, { gwpp: -2, dp: 0 }, { gwpp: 0, dp: 16 }]
-    expect(syllableQualityFactor({ score: 0, err: 1, phones })).toBeCloseTo((1 + 0.8 + 0) / 3, 8)
-    expect(correctedSyllableScore({ score: 60, err: 1, phones })).toBeCloseTo(36, 8)
-    // 整音节全漏读：全部音素质量 0
-    expect(correctedSyllableScore({ score: 60, err: 1, phones: [{ gwpp: 0, dp: 16 }, { gwpp: 0, dp: 16 }] })).toBe(0)
-  })
-
-  it('⭐ word.dp_message != normal → 该词 0 分（哪怕音节分好看）', () => {
-    for (const dp of ['omission', 'insertion', 'repetition', 'mispronunciation'] as const) {
-      expect(correctedWordScore(w(100, dp, [{ score: 100 }]))).toBe(0)
-    }
-  })
-
-  it('缺音节明细（mock / 旧引擎）退回原词分 —— 不能当全错', () => {
-    expect(correctedWordScore(w(77))).toBe(77)
+  it('没有音节明细也照常用 word.score（mock / 旧引擎不受影响）', () => {
+    const r = scoreSentence([w(77)], { standard: 80, accuracy: 70, fluency: 90 })
+    expect(r?.wordMean).toBe(77)
   })
 
   it('⭐ 旧诊断字段 syllableMean 仍从 sylls 现算；缺维度时用词均兜底', () => {
@@ -130,13 +90,10 @@ describe('scoreSentence —— v6：基础分 10/30/60 + 修正词均 60/40，�
     expect(fallback?.score).toBeCloseTo(90, 5)
   })
 
-  it('⭐ weakness / wordCorrect 也按修正后词分（只做诊断/排序，不参与加权）', () => {
-    const words = [
-      ...Array.from({ length: 4 }, () => w(100, undefined, [{ score: 100 }])),
-      w(100, undefined, [{ score: 80, err: 1 }]),
-    ]
+  it('⭐ weakness / wordCorrect 按原始词分（只做诊断/排序，不参与加权）', () => {
+    const words = [...Array.from({ length: 4 }, () => w(100)), w(20)]
     const r = scoreSentence(words, { accuracy: 100, fluency: 100, standard: 100 })
-    expect(r?.weakness).toBe(0)
+    expect(r?.weakness).toBe(20)
     expect(r?.wordCorrect).toBeCloseTo(80, 5)
   })
 

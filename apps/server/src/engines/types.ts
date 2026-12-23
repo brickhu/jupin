@@ -46,8 +46,7 @@ export interface ScoreResult {
 export interface WordScore {
   word: string
   /**
-   * 0–100；v6 修正词分：serr=0 用 syll_score，serr!=0 按本音节音素的 gwpp/dp 质量系数修正，
-   * 词内按音节平均；dp != normal → 0。没有音节明细的引擎/旧数据才退回原词分。
+   * 0–100；讯飞 word.total_score（v7 直接使用，不由我们按音节/音素重算）。
    */
   score: number
   /** IPA（有道返回；讯飞没有） */
@@ -93,9 +92,9 @@ export interface WordSyllable {
    *    只留档，别拿它做判断。
    */
   accent: number
-  /** 音节检错：0 正确 / 1 读错 / 2048 需重读未重读 / 2049 音节+重音皆错（非零统一按音素质量修正） */
+  /** 音节检错：0 正确 / 1 读错 / 2048 需重读未重读 / 2049 音节+重音皆错（仅诊断；不参与 v7 词分） */
   err: number
-  /** 本音节的音素明细（带 gwpp / dp；v6 打分用）。缺省 = 引擎没给本音节音素 */
+  /** 本音节的音素明细（带 gwpp / dp；仅诊断 / 预留）。缺省 = 引擎没给本音节音素 */
   phones?: WordPhone[]
 }
 
@@ -103,7 +102,7 @@ export interface WordSyllable {
 export interface WordPhone {
   /** 音素符号（讯飞是内部音标；有道是 IPA） */
   text: string
-  /** 讯飞音素发音质量 gwpp：实测约 -10.4~0，越负越差；<-4 仅作“明显偏弱”诊断线；有道没有 */
+  /** 讯飞音素发音质量 gwpp：实测约 -10.4~0，越负越差；<-4 仅作“明显偏弱”诊断线，不进总分；有道没有 */
   gwpp?: number
   /** 增漏标记：0 正常 / 16 漏读 / 32 增读 / 64 回读 / 128 替换 */
   dp: number

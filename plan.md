@@ -27,6 +27,11 @@
 
 ## 在做
 
+- [ ] **B396** **评分 v7：撤回音节/音素自算词分，词均直接用讯飞 word.total_score 平均**
+  · 用户 2026-12-23 定：基础分 = `0.10×accuracy + 0.30×fluency + 0.60×standard`；词均 = 讯飞 `word.total_score` 累计 ÷ 词数；总分 = 基础分×0.6 + 词均×0.4。
+  · 撤掉 v5/v6 的自算音节词分（serr/gwpp/phoneQuality 整套不再进分）；`word.dp_message` 不另判 0，词分按讯飞原词分；完整性门槛仍用原始 integrity。保留 sylls/phones 解析数据作诊断。
+  **做完的标志**：shared 计分简化与单测；xfyun 解析 word.score 回退为 total_score；类型/schema 版本 v7；PRD 同步；typecheck/tests/build 通过；本地样本 v7 重算。
+
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。

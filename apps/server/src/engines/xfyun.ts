@@ -1,7 +1,6 @@
 import crypto from 'node:crypto'
 import WebSocket from 'ws'
 import { XMLParser } from 'fast-xml-parser'
-import { correctedWordScore } from '@jushuo/shared'
 /** ⚠️ 必须**值导入**（它是 class，不能走 import type） */
 import { EngineRejectedError } from './types'
 import type { ScoreDimensions, ScoreEngine, ScoreOptions, ScoreResult, WordPhone, WordScore, WordSyllable } from './types'
@@ -315,8 +314,8 @@ export function parseIseXml(xml: string): ScoreResult {
       /**
        * ⭐ 音节 / 音素的**全量**明细（含正确的那些）。
        *
-       * ⚠️ 音素必须挂回**自己所属的音节**（syll.phones）：v6 对 serr_msg!=0 的音节，
-       *    用本音节音素的 gwpp / dp 算质量系数；拍平在词下面无法知道哪个音素属于哪音节。
+       * ⚠️ 音素挂回**自己所属的音节**（syll.phones）留作诊断/以后可能再用；
+       *    v7 起词分不再用这些音素重算，只用 word.total_score。
        *    `word.phones` 仍保留一份拍平全量给结果页音素表用。
        */
       const syllDetails: WordSyllable[] = sylls.map((s: any) => {
@@ -338,7 +337,7 @@ export function parseIseXml(xml: string): ScoreResult {
       const phoneDetails: WordPhone[] = syllDetails.flatMap((s) => s.phones ?? [])
       /**
        * ⭐ 这个词里「明显读错」的音素（gwpp < -4，结果页定位用）。
-       * ⚠️ 打分走全部音素的 gwpp 质量系数（见 correctedWordScore），不只数这个阈值。
+       * ⚠️ 仅结果页定位用，不打分（v7 总分直接用讯飞 word.total_score）。
        */
       const badPhones = phoneDetails
         .filter((p) => (p.gwpp ?? 0) < -4)
@@ -347,12 +346,10 @@ export function parseIseXml(xml: string): ScoreResult {
       return {
         word: String(w['@_content'] ?? ''),
         /**
-         * ⭐ v6 词分：不再用讯飞宽松的 word.total_score 当词分。
-         * 有音节明细就按 serr_msg + 本音节音素质量修正（见 correctedWordScore）；
-         * 无音节明细的老格式 / mock 退回引擎词分。
-         * 原始 XML 仍然完整保存在 raw 里（含 total_score）。
+         * ⭐ v7 词分：直接使用讯飞返回的 word.total_score；
+         * 不再用 syll_score / serr_msg / gwpp 自己重算词分。
          */
-        score: correctedWordScore({ score: Number(w['@_total_score'] ?? 0), dp, sylls: syllDetails }),
+        score: Number(w['@_total_score'] ?? 0),
         dp,
         // ⚠️ beg_pos/end_pos 单位是帧，每帧 10ms
         startMs: startFrame * 10,
