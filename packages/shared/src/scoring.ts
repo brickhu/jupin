@@ -201,7 +201,7 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
  *   · 引擎侧 is_rejected / except_info ≠0 更早抛，见 engines/xfyun.ts（句子级错误）。
  *   句级三维分低（没报错标记）不走这里 —— 低分 ≠ 错误。
  */
-export type InvalidCode = 'CONTENT_MISMATCH' | 'INCOMPLETE_READING' | 'PRONUNCIATION_ERROR'
+export type InvalidCode = 'CONTENT_MISMATCH' | 'INCOMPLETE_READING' | 'PRONUNCIATION_ERROR' | 'READING_MISMATCH'
 
 /** 给前端弹窗看的「具体报错」素材（词 / 音节都带原词，不暴露内部错误码） */
 export interface InvalidDetailWord {
@@ -286,6 +286,7 @@ export function invalidMessageOf(
     const detail = pronunciationErrorSummary(words)
     return detail ? `这次没有通过：${detail}。修正后再来挑战` : '这次有读错或漏读，修正后再来挑战'
   }
+  if (code === 'READING_MISMATCH') return '部分单词没读对，请对照原文重读'
   return '这次没听清你读的是这句，对照原文重读'
 }
 

@@ -5,6 +5,7 @@ import {
   compareProsody,
   f0Track,
   invalidMessageOf,
+  participationIdOf,
   pcmInt16ToFloat32,
   scoreSentence,
   wordCountOf,
@@ -154,7 +155,7 @@ function startHeartbeat(submissionId: string): () => void {
 /**
  * ⭐⭐ **算一次分数 —— 只读不写**（2026-12-04 定）。
  *
- * 为什么要把「算」从 `runScoring` 里拆出来：**无效的提交不该留下任何记录**。
+ * 为什么要把「算」从 `runScoring` 里拆出来：**无效的提交不能成为成绩**（只留一条 failed 幂等回执，用于同 attemptId 重试复现原错，不进榜）。
  * 旧链路是「先落一行 scoring，再异步打分，判无效再删」，而删与不删都是一次
  * 状态迁移 —— 用户 2026-12-04 指出这不对。
  * 现在提交是**同步**的：先算（本函数，不碰数据库里的 submissions），
@@ -173,6 +174,8 @@ export interface ComputedSubmission {
   score: number
   /** 内容有效性判定：非 null = 这次不该出分 */
   invalid: InvalidCode | null
+  /** invalid 的专属正文（如 ASR 对不上时的「the 你发成了de」）；缺省由 invalidMessageOf 生成 */
+  invalidMessage?: string
   audioBytes: number
   audioDurationMs: number
   pcmForArchive: Uint8Array | null
@@ -294,6 +297,7 @@ const referenceWordCount = Array.isArray(article.words) && article.words.length 
  * 的 qwen-audio-3.1-asr-flash 判定（用户 2026-12-23 定）。
  */
 let invalid = checkValidity(words, result.dimensions)
+let invalidMessage: string | undefined
 
 /**
  * ⭐ 内容门槛（2026-12-23 定）：Qwen ASR 转写 vs 原文（WER ≤20%）。
@@ -306,6 +310,7 @@ let invalid = checkValidity(words, result.dimensions)
 if (pcmForArchive) {
   const content = await judgeReadingContent({ refText, pcm: pcmForArchive })
   invalid = invalidAfterContent(invalid, words.length > 0, content.verdict)
+  if (content.verdict === 'mismatch') invalidMessage = content.detail
 }
 
 /**
@@ -370,7 +375,7 @@ if (!breakdown) {
 }
 
 
-  return { result, breakdown, score, invalid, audioBytes, audioDurationMs, pcmForArchive }
+  return { result, breakdown, score, invalid, ...(invalidMessage ? { invalidMessage } : {}), audioBytes, audioDurationMs, pcmForArchive }
 }
 
 /**
@@ -466,6 +471,49 @@ export async function finalizeScored(input: {
  *    抛出去就是 unhandledRejection，会直接把容器带崩。
  *    所有失败都落进 status='failed' + fail_reason。
  */
+/**
+ * ⭐ 无效提交的幂等回执（2026-12-23 定）：
+ *   `submissions` 里留一条 status='failed' 的行（failReason 带 code + 文案），
+ *   同一 (userId, attemptId) 再提交时路由直接 describe 出原错，不再调讯飞 / ASR。
+ *   ⚠️ 这条行不计分、不进榜（榜单只查 status='scored'）；sweep 1 小时后清理。
+ *   ⚠️ 写入失败只 warn，绝不把原本要返回的无效结论变成 500。
+ */
+export async function rememberInvalidSubmission(input: {
+  submissionId: string
+  userId: number
+  articleId: string
+  audioKey: string | null
+  audioUrl: string | null
+  attemptId: string
+  scheduleDate: string | null
+  energyState: 'charged' | 'infinite' | 'released'
+  code: string
+  error: string
+}): Promise<void> {
+  try {
+    await db
+      .insert(submissions)
+      .values({
+        id: input.submissionId,
+        userId: input.userId,
+        articleId: input.articleId,
+        participationId: participationIdOf(input.userId, input.articleId),
+        audioKey: input.audioKey,
+        audioUrl: input.audioUrl,
+        engine: env.ENGINE,
+        attemptId: input.attemptId,
+        status: 'failed',
+        energyState: input.energyState,
+        attempts: 1,
+        scheduleDate: input.scheduleDate,
+        failReason: `[invalid:${input.code}] ${input.error.slice(0, 200)}`,
+      })
+      .onDuplicateKeyUpdate({ set: { id: sql`id` } })
+  } catch (err) {
+    console.warn('[scoring] 无效回执写入失败（不影响原错误返回）：' + (err as Error).message)
+  }
+}
+
 export async function runScoring(submissionId: string): Promise<void> {
   const stop = startHeartbeat(submissionId)
   /**
@@ -499,7 +547,8 @@ export async function runScoring(submissionId: string): Promise<void> {
       return fail(submissionId, (err as Error).message, kind, code)
     }
     if (computed.invalid) {
-      const error = invalidMessageOf(computed.invalid, computed.result.words ?? [], computed.result.dimensions)
+      const error =
+        computed.invalidMessage ?? invalidMessageOf(computed.invalid, computed.result.words ?? [], computed.result.dimensions)
       return fail(submissionId, error, 'invalid', computed.invalid)
     }
     const { result, breakdown, score, audioBytes, audioDurationMs, pcmForArchive } = computed

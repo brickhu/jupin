@@ -27,6 +27,14 @@
 
 ## 在做
 
+- [ ] **B404** **ASR 不匹配：标题「部分单词没读对」+ 具体错词正文；无效结果幂等回执让二次提交直接回原错**
+  · 用户 2026-12-23：ASR 和原文对不上要像「the 你发成了de」这样；同一段音频重复提交不能重新跑流程浪费 API。
+  · shared `wordMismatchContent`（词级对齐）：替换→`ref 你发成了heard`，漏词→`ref 没读出来`，多词→`多读了 heard`，最多 5 条。
+    `invalidAfterContent` mismatch 返回 `READING_MISMATCH`；`ComputedSubmission.invalidMessage` 透传，路由/异步 fail 带回 error 字段。
+  · 客户端 `INVALID_CODES` + `promptInvalid(reason, code)`：READING_MISMATCH 弹窗标题 =「部分单词没读对」；同步 400 / 异步 failed / 缓存 / 幂等 200 failed 都走同标题。
+  · 同步无效（含 engineRejected）在扣能量后写一条 `submissions.status='failed'` 回执（failReason 带 code/正文），attemptId 重发会在原 dup 检查里 describe 出来 → 200 failed，不再算分；客户端收到 200 failed invalid 立即弹窗不轮询。
+  **做完的标志**：错词正文单测（替换/漏/多）；invalidAfterContent 测试更新；类型/全量测试/构建通过；PRD/plan 同步。
+
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。

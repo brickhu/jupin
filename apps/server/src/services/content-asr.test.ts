@@ -37,6 +37,7 @@ describe('judgeReadingContent —— Qwen ASR 内容门槛', () => {
     })
     expect(v.verdict).toBe('mismatch')
     expect(v.wer).toBeGreaterThan(0.2)
+    expect(v.detail).toContain('the 你发成了completely')
   })
 
   it('没有 key / HTTP 失败 / 空转写 ⇒ unknown 交给原门槛兜底（不误杀）', async () => {
@@ -53,9 +54,9 @@ describe('invalidAfterContent —— content verdict 对讯飞 invalid 的覆盖
     expect(invalidAfterContent('PRONUNCIATION_ERROR', true, 'match')).toBeNull()
     expect(invalidAfterContent('INCOMPLETE_READING', true, 'match')).toBeNull()
   })
-  it('mismatch 一律 CONTENT_MISMATCH（即使讯飞原本没报错）', () => {
-    expect(invalidAfterContent(null, true, 'mismatch')).toBe('CONTENT_MISMATCH')
-    expect(invalidAfterContent('PRONUNCIATION_ERROR', true, 'mismatch')).toBe('CONTENT_MISMATCH')
+  it('mismatch 一律 READING_MISMATCH（即使讯飞原本没报错）', () => {
+    expect(invalidAfterContent(null, true, 'mismatch')).toBe('READING_MISMATCH')
+    expect(invalidAfterContent('PRONUNCIATION_ERROR', true, 'mismatch')).toBe('READING_MISMATCH')
   })
   it('unknown 保留原讯飞判；match 但连词级都没有仍不通过', () => {
     expect(invalidAfterContent('PRONUNCIATION_ERROR', true, 'unknown')).toBe('PRONUNCIATION_ERROR')

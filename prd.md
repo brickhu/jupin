@@ -625,16 +625,17 @@ wordMean = 讯飞返回的 word.total_score 累计 ÷ 单词数量
   · **对得上 ⇒ 通过内容门槛**：一律不再用讯飞的词级 `dp`、音节 `serr_msg`、音节均分、`integrity`
     或 `word.total_score` 来决定有没有资格出分；照常按 v7 公式算分（分数高低另说）。
     这是「只要不是乱发音就给分；发音好坏交给标准度权重」的核心口径。
-  · 对不上 ⇒ `CONTENT_MISMATCH`，不出分、不落 submissions、不上榜（即“乱发音 / 读的不是这句”）。
+  · 对不上 ⇒ `READING_MISMATCH`，标题「部分单词没读对」，正文列具体错词（照 `the 你发成了de` / `xxx 没读出来` / `多读了 xxx`），不出分、不上榜（只留一条 failed 幂等回执，不算成绩）。
   · ASR 没 key / 网络失败 / 没返回转写 ⇒ `unknown`，**退回**下面这套讯飞侧门槛（兜底，不误杀）。
   · 讯飞 `is_rejected=true` / `except_info != 0` 在 `xfyun.ts` 就先抛
     `EngineRejectedError`（`VOICE_NOT_DETECTED` / `AUDIO_QUALITY_LOW`），仍先于 ASR 拒收。
-- **讯飞侧门槛（仅在 ASR `unknown` 时兜底）**：命中下列任一条件则 `invalid` —— **不出分、不落 submissions、不上榜**：
+- **讯飞侧门槛（仅在 ASR `unknown` 时兜底）**：命中下列任一条件则 `invalid` —— **不出分、不上榜（只留 failed 幂等回执）**：
   · 任意词 `word.dp_message != 0`（漏读 / 增读 / 回读 / 替换）⇒ `checkValidity` 返回 `PRONUNCIATION_ERROR`；
   · 词内存在 `syll.serr_msg != 0` 时，算该词所有音节的均分：均分 `<40` ⇒ `PRONUNCIATION_ERROR`；
     均分 `≥40`（正好 40 也算过）放过；
   · `CONTENT_MISMATCH` / `INCOMPLETE_READING` 仍照旧。
   **低分但没有任何报错标记仍然正常出分**，不能把“分数低”当错误。
+- **无效结果幂等回执（2026-12-23）**：判无效时也写一条 `submissions.status='failed'` 的回执（`[invalid:CODE] 文案`，1 小时后 sweep 清理）；同一 `attemptId` 重复提交直接 `describe` 原失败结果（200 + failed + 原 code/error），**不再调讯飞/ASR、不再扣能量**。`failKind=invalid` 的 200 结果客户端也立刻弹同一个原因弹窗，不走轮询。它与 scored 行一样按 `attemptId` 幂等，但榜单/参与只认 `status='scored'`。
 - **无效原因展示（2026-12-23）**：所有提交判无效的路径——首次提交 400、异步轮询 failed、缓存里的 invalidCode、本机预检——统一用**弹窗**（`wx.showModal`），不再用 toast。弹窗正文是具体原因：词级错误列「漏读/增读/回读/读错：词名」；音节门槛列「问题音节：词 · 音节内容（分数）」；完整度列原始分数；内容不符 / 没听清 / 环境太吵用服务端给的具体消息。
 - `syll_score` / `serr_msg` / `gwpp` / `syll_accent` / 音素明细不再进总分；`serr_msg + 词内音节均分` 只作为强门槛判据。
   没有 v4 的 wordMean / 音节均 / pitch 扣分项。

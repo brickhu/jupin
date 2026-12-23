@@ -709,7 +709,7 @@ export const SubmissionStatusResponseSchema = okEnvelope(
       /**
        * ⭐ 细分错误码（只在 failed 且 failKind='invalid' 时可能有）：
        * VOICE_NOT_DETECTED（没检测到朗读）/ AUDIO_QUALITY_LOW（环境太吵）/
-       * CONTENT_MISMATCH（内容与原文不符）/ INCOMPLETE_READING（原始完整度<90）/ PRONUNCIATION_ERROR（有词级 dp 错误，或含 serr_msg 报错的词内音节均分 <40）。端侧按它给不同提示。
+       * CONTENT_MISMATCH（内容与原文不符）/ INCOMPLETE_READING（原始完整度<90）/ PRONUNCIATION_ERROR（兜底：有词级 dp 错误，或含 serr_msg 报错的词内音节均分 <40）；READING_MISMATCH（Qwen ASR 转写对不上原文）。端侧按它给不同标题/提示。
        */
       code: z.string().optional(),
 

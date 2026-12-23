@@ -58,3 +58,66 @@ export function transcriptMatchOf(reference: string, transcript: string): Transc
     transcriptTokens: ht,
   }
 }
+
+
+export interface WordMismatchOp {
+  kind: 'replace' | 'delete' | 'insert'
+  /** 原文词（delete / replace） */
+  reference?: string
+  /** ASR 听到的词（replace / insert） */
+  heard?: string
+}
+
+/** 词级对齐 → 非 equal 的操作（给弹窗列出「原词 → 听成什么」） */
+export function wordMismatches(reference: string, transcript: string): WordMismatchOp[] {
+  const a = transcriptTokensOf(reference)
+  const b = transcriptTokensOf(transcript)
+  const dp: number[][] = Array.from({ length: a.length + 1 }, (_, i) => {
+    const row = new Array<number>(b.length + 1).fill(0)
+    row[0] = i
+    return row
+  })
+  for (let j = 0; j <= b.length; j++) dp[0]![j] = j
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      dp[i]![j] =
+        a[i - 1] === b[j - 1]
+          ? dp[i - 1]![j - 1]!
+          : 1 + Math.min(dp[i - 1]![j - 1]!, dp[i - 1]![j]!, dp[i]![j - 1]!)
+    }
+  }
+  const rev: WordMismatchOp[] = []
+  let i = a.length
+  let j = b.length
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && a[i - 1] === b[j - 1]) {
+      i--
+      j--
+    } else if (i > 0 && j > 0 && dp[i]![j] === dp[i - 1]![j - 1]! + 1) {
+      rev.push({ kind: 'replace', reference: a[i - 1]!, heard: b[j - 1]! })
+      i--
+      j--
+    } else if (i > 0 && dp[i]![j] === dp[i - 1]![j]! + 1) {
+      rev.push({ kind: 'delete', reference: a[i - 1]! })
+      i--
+    } else {
+      rev.push({ kind: 'insert', heard: b[j - 1]! })
+      j--
+    }
+  }
+  return rev.reverse()
+}
+
+/**
+ * 弹窗正文：`the 你发成了de`；多个用换行。最多 5 条，避免塞满 failReason。
+ */
+export function wordMismatchContent(reference: string, transcript: string, maxItems = 5): string {
+  const ops = wordMismatches(reference, transcript)
+  const lines = ops.slice(0, maxItems).map((o) => {
+    if (o.kind === 'replace') return `${o.reference} 你发成了${o.heard}`
+    if (o.kind === 'delete') return `${o.reference} 没读出来`
+    return `多读了 ${o.heard}`
+  })
+  const extra = ops.length > maxItems ? `\n…另有 ${ops.length - maxItems} 处` : ''
+  return (lines.join('\n') || '和原文对不上') + extra
+}

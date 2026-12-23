@@ -17,7 +17,7 @@ import { env } from '../env'
 import { assertAudioKeyOwnedBy, assertAudioUrlMatchesKey, makeSubmissionId } from '../services/audio-key'
 import { releaseChallengeEnergy, holdChallengeEnergy, readEnergyState } from '../services/energy'
 import { getBestExcluding, getLeaderboardAround, getRank } from '../services/leaderboard'
-import { claimStaleScoring, computeSubmission, finalizeScored, markScoringFailed, MAX_SCORING_ATTEMPTS, runScoring } from '../services/scoring'
+import { claimStaleScoring, computeSubmission, finalizeScored, markScoringFailed, MAX_SCORING_ATTEMPTS, rememberInvalidSubmission, runScoring } from '../services/scoring'
 import { EngineRejectedError } from '../engines/types'
 import { sentenceCookiesOf } from '../services/cookies'
 import { confirmSubmission } from '../services/confirm'
@@ -319,10 +319,10 @@ submissionsRoutes.openapi(submitRoute, async (c) => {
    * ⭐⭐ **先算分，再决定要不要落库**（用户 2026-12-04 定）。
    *
    * 旧链路是「先写一行 `scoring` → 异步打分 → 判无效再删」。用户指出这不对：
-   * **无效的提交根本不该留下任何记录**。于是顺序改成：
+   * **无效的提交不能成为成绩**。于是顺序改成：
    *
    *     读音频 → 归一化 → 讯飞 → 算成绩单 → 判合法性
-   *                                          ├─ 不合法 / 引擎拒收 → 400 + code，一行不写
+   *                                          ├─ 不合法 / 引擎拒收 → 400 + code；只写一条 failed 幂等回执（不给分、不上榜、不参与统计）
    *                                          └─ 合法 → 才锁能量 + 落行（已经是 scored）
    *
    * ⚠️ 实测引擎只要 0.4–0.6 秒（2.6s 与 6s 音频都是），整条链路 1–2 秒，
@@ -404,12 +404,23 @@ submissionsRoutes.openapi(submitRoute, async (c) => {
     )
   }
 
+  const chargedState = charged === 'infinite' ? 'infinite' : 'charged'
   if (engineRejected) {
+    /** 留一条 failed 回执：同 attemptId 再提交直接回原错，不再重跑付费流程 */
+    await rememberInvalidSubmission({
+      submissionId, userId, articleId, audioKey, audioUrl: audioUrl ?? null, attemptId,
+      scheduleDate, energyState: chargedState, code: engineRejected.code, error: engineRejected.message,
+    })
     return c.json({ ok: false, code: engineRejected.code, error: engineRejected.message }, 400)
   }
   if (!computed) return c.json({ ok: false, error: '提交失败，请重试' }, 500)
   if (computed.invalid) {
-    const error = invalidMessageOf(computed.invalid, computed.result.words ?? [], computed.result.dimensions)
+    const error =
+      computed.invalidMessage ?? invalidMessageOf(computed.invalid, computed.result.words ?? [], computed.result.dimensions)
+    await rememberInvalidSubmission({
+      submissionId, userId, articleId, audioKey, audioUrl: audioUrl ?? null, attemptId,
+      scheduleDate, energyState: chargedState, code: computed.invalid, error,
+    })
     return c.json({ ok: false, code: computed.invalid, error }, 400)
   }
 

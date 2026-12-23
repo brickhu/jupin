@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { transcriptMatchOf, transcriptTokensOf, TRANSCRIPT_MATCH_MAX_WER } from './transcript-match'
+import { transcriptMatchOf, transcriptTokensOf, TRANSCRIPT_MATCH_MAX_WER, wordMismatchContent } from './transcript-match'
 
 describe('transcriptMatchOf —— 内容门槛', () => {
   it('归一化：大小写 / 标点 / 弯撇号 / 连字符不敏感', () => {
@@ -29,5 +29,13 @@ describe('transcriptMatchOf —— 内容门槛', () => {
   it('空原文永不通过；空转写按 WER 1 处理', () => {
     expect(transcriptMatchOf('', '').matched).toBe(false)
     expect(transcriptMatchOf('hello world', '').matched).toBe(false)
+  })
+})
+
+describe('wordMismatchContent —— ASR 对不上时给用户看的具体词', () => {
+  it('把「原词 → ASR 听成」写成人话；漏词/多词也有说法', () => {
+    expect(wordMismatchContent('the cat sat', 'de cat sat')).toBe('the 你发成了de')
+    expect(wordMismatchContent('the cat sat', 'cat sat')).toBe('the 没读出来')
+    expect(wordMismatchContent('the cat sat', 'the big cat sat')).toContain('多读了')
   })
 })

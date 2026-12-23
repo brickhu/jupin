@@ -105,6 +105,7 @@ const INVALID_CODES = [
   'CONTENT_MISMATCH',
   'INCOMPLETE_READING',
   'PRONUNCIATION_ERROR',
+  'READING_MISMATCH',
 ]
 
 /** 一次拉多少句 */
@@ -1226,7 +1227,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       confirmed: false,
     }
     if (cache.invalidCode) {
-      promptInvalid(cache.invalidMessage || '这条录音没通过检测')
+      promptInvalid(cache.invalidMessage || '这条录音没通过检测', cache.invalidCode)
       setState('recorded')
       return
     }
@@ -1284,9 +1285,9 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   }
 
   /** 录音不合法 ⇒ 系统弹窗（取消 = 留着录音 / 抹除 = 清掉回浏览态） */
-  function promptInvalid(reason: string): void {
+  function promptInvalid(reason: string, code?: string): void {
     wx.showModal({
-      title: '录音不合法，无法检测',
+      title: code === 'READING_MISMATCH' ? '部分单词没读对' : '录音不合法，无法检测',
       content: reason,
       cancelText: '取消',
       confirmText: '抹除录音',
@@ -1324,6 +1325,22 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
        *    任何缓存里的旧结论都作废。
        */
       invalidateParticipation(articleId)
+      /**
+       * ⭐ 幂等命中之前已判无效（服务端留了 failed 回执）：200 直接带回原文案，
+       *    立刻弹同一个窗，不再轮询、不再提交/付费。
+       */
+      if (res.status === 'failed' && res.failKind === 'invalid') {
+        const invalid: ParticipateCache = {
+          ...cache,
+          submissionId: '',
+          ...(res.code ? { invalidCode: res.code } : {}),
+          invalidMessage: res.error || '这条录音没通过检测',
+        }
+        saveParticipate(articleId, invalid)
+        setState('recorded')
+        promptInvalid(invalid.invalidMessage || '这条录音没通过检测', res.code)
+        return
+      }
       const next: ParticipateCache = { ...cache, submissionId: res.submissionId, confirmed: res.confirmed }
       saveParticipate(articleId, next)
       pendingSubmissionId = res.submissionId
@@ -1349,7 +1366,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         saveParticipate(articleId, next)
         setState('recorded')
         /** 所有无效都走同一个弹窗；content 是服务端给的**具体原因**（违例词/音节/完整度） */
-        promptInvalid(err.message || '这条录音没通过检测')
+        promptInvalid(err.message || '这条录音没通过检测', err.code)
         return
       }
       setState('recorded')
@@ -1402,7 +1419,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
           } else {
             setState('browsing')
           }
-          promptInvalid(message)
+          promptInvalid(message, r.code)
           return
         }
         /** infra（我们这边的问题）⇒ 退回已录，让用户重试一次 */
