@@ -162,15 +162,6 @@ const schema = z.object({
   YDS_APP_SECRET: z.string().optional(),
 
   /**
-   * 火山方舟 System One：历史假漏读复核（原 integrity 90–99 区间的 0 时长 omission）。
-   * v8 起完整度不再是有效性门槛；此复核也不再改变可出分判定。
-   * 只在有 ARK_API_KEY 时启用；没有就跳过复核（不能因复核故障拖垮主评分）。
-   */
-  ARK_API_KEY: z.string().optional(),
-  ARK_MODEL: z.string().optional(),
-  ARK_ENDPOINT: z.string().url().optional(),
-
-  /**
    * 千问 Qwen-Audio 3.1 ASR（`qwen-audio-3.1-asr-flash`）—— 内容门槛：
    * 判断是否按原文正常朗读（不是发音评分）。没有 key 时该门槛退回讯飞原门槛。
    */

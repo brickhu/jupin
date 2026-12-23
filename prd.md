@@ -618,7 +618,7 @@ grabber 支持单击快速下滑：如果是从半屏 step 展开出来的全屏
   **不做标准音归一化**。
 - 完整度：**v8 起去掉 `<90` 不出分的门槛**；直接用讯飞原始 `integrity_score` 作为分数上限：
   `最终得分 = min(0.65×基础分 + 0.35×词均, 基础分×完整度/100)`。完整度低会压低总分，但仍出分、仍可上榜。
-  假漏读复核仍是历史逻辑，不抬高门槛用的 integrity。
+  ⚠️ System One 假漏读复核已从评测链路移除（不再调用、不再改 wordMean）。
 - **内容门槛（2026-12-23 起，判「有没有按原文正常读」）**：每份拿到讯飞结果的提交都调
   `qwen-audio-3.1-asr-flash`（整段 16k PCM 转 WAV；**不把原文当提示词**），拿转写和原文做
   词级 WER 比较（小写 / 标点 / 撇号 / 连字符归一化；`WER ≤20%` 算对得上）。
@@ -638,7 +638,7 @@ grabber 支持单击快速下滑：如果是从半屏 step 展开出来的全屏
 - **无效结果幂等回执（2026-12-23）**：判无效时也写一条 `submissions.status='failed'` 的回执（`[invalid:CODE] 文案`，1 小时后 sweep 清理）；同一 `attemptId` 重复提交直接 `describe` 原失败结果（200 + failed + 原 code/error），**不再调讯飞/ASR、不再扣能量**。`failKind=invalid` 的 200 结果客户端也立刻弹同一个原因弹窗，不走轮询。它与 scored 行一样按 `attemptId` 幂等，但榜单/参与只认 `status='scored'`。
 - **无效原因展示（2026-12-23）**：所有提交判无效的路径——首次提交 400、异步轮询 failed、缓存里的 invalidCode、本机预检——统一用**弹窗**（`wx.showModal`），不再用 toast。弹窗正文是具体原因：ASR 对不上列具体错词（标题「部分单词没读对」）；旧 PRONUNCIATION_ERROR / INCOMPLETE_READING 缓存走兼容话术；内容不符 / 没听清 / 环境太吵用服务端给的具体消息。
 - `syll_score` / `serr_msg` / `gwpp` / `syll_accent` / 音素明细 / `dp_message` 只作逐词诊断与展示，不进总分，也不再决定有没有资格出分。
-  没有 v4 的 wordMean / 音节均 / pitch 扣分项。
+  没有 v4 的 wordMean / 音节均 / pitch 扣分项；`pitch` 字段保留 API 兼容但评测时不再现算 F0。
 - 分数天花板不是 100（基础分与词均通常 <100）；上不了 90 是公式正常结果，不代表报错。
 
 **提交前的三道检查**（顺序 = 先便宜后贵，最后才锁能量）：

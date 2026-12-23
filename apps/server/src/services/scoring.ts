@@ -1,16 +1,6 @@
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
-import {
-  checkValidity,
-  COMPLETENESS_MIN,
-  compareProsody,
-  f0Track,
-  invalidMessageOf,
-  participationIdOf,
-  pcmInt16ToFloat32,
-  scoreSentence,
-  wordCountOf,
-} from '@jushuo/shared'
-import type { F0Frame, InvalidCode, ScoreBreakdown } from '@jushuo/shared'
+import { checkValidity, invalidMessageOf, participationIdOf, scoreSentence, wordCountOf } from '@jushuo/shared'
+import type { InvalidCode, ScoreBreakdown } from '@jushuo/shared'
 import type { StreakDelta } from '@jushuo/shared'
 import type { ScoreResult } from '../engines/types'
 import { db } from '../db'
@@ -22,46 +12,11 @@ import { getStorage } from '../storage'
 import { trackInvalid } from './submission'
 import { MAX_INVALID_PER_DAY } from '@jushuo/shared'
 import { releaseChallengeEnergy } from './energy'
-import { loadArticleRefText } from './content'
 import { getMyBest } from './leaderboard'
 import { syncParticipation } from './participations'
 import { normalizeAudio, PCM_BYTES_PER_SEC } from './audio'
 import { archiveRecording } from './recording'
-import { audiosOf, pickAudio } from './article-audio'
-import { repairOmissions } from './omission-repair'
 import { invalidAfterContent, judgeReadingContent } from './content-asr'
-
-/**
- * 标准音的 F0 参照按「句子 + 实际取用的标准音」在**进程内**缓存。
- * ⚠️ 这里只做本地音频分析（解码 + YIN），**不调讯飞**；v5 起 pitch 只存诊断，
- *    不进总分，讯飞仍只评用户音频一次。
- */
-const standardF0Cache = new Map<string, Promise<F0Frame[] | null>>()
-
-async function standardF0Track(article: {
-  id: string
-  lang: string | null
-  audios: unknown
-}): Promise<F0Frame[] | null> {
-  const audio = pickAudio(audiosOf(article.audios), null, article.lang ?? 'en')
-  if (!audio) return null
-  const key = `${article.id}|${audio.key}`
-  const hit = standardF0Cache.get(key)
-  if (hit) return hit
-  const pending = (async () => {
-    const bytes = await getStorage().get(audio.key)
-    const normalized = await normalizeAudio(bytes)
-    return f0Track(pcmInt16ToFloat32(normalized.pcm))
-  })()
-  standardF0Cache.set(key, pending)
-  try {
-    return await pending
-  } catch (err) {
-    standardF0Cache.delete(key)
-    console.warn('[scoring] 标准音 F0 参照拿不到（pitch 诊断缺省）：' + (err as Error).message)
-    return null
-  }
-}
 
 /**
  * ⭐ 打分任务 —— 全产品唯一花钱的地方，也是唯一「慢」的地方。
@@ -223,6 +178,8 @@ let audioDurationMs = Math.round((audio.byteLength / PCM_BYTES_PER_SEC) * 1000)
 let pcmForArchive: Uint8Array | null = null
 let result
 let refText = ''
+/** Qwen ASR 内容门槛与讯飞评分并行跑（都只依赖归一化后的同一份 PCM） */
+let contentTask: ReturnType<typeof judgeReadingContent> | null = null
 
 try {
   // ⭐⭐ 归一化 —— 客户端传上来的**不一定是裸 PCM**：同一份代码，
@@ -245,7 +202,10 @@ try {
   audioDurationMs = Math.round((normalized.pcm.byteLength / PCM_BYTES_PER_SEC) * 1000)
   mark.normalized = Date.now()
 
-  refText = await loadArticleRefText(article.id)
+  /** 文章整行已经在上方读出，直接取 text；不再为同一段正文多查一次库 */
+  refText = article.text ?? ''
+  /** 先把 ASR 发出去，再等讯飞：两个远程调用并行，总耗时取 max 而非相加 */
+  contentTask = judgeReadingContent({ refText, pcm: normalized.pcm })
   result = await getEngine().score({ refText, audio: normalized.pcm })
   mark.engineDone = Date.now()
 } catch (err) {
@@ -273,7 +233,7 @@ try {
  *
  * ⚠️ 完整度直接用讯飞原始 integrity_score，**不再做 <90 不出分的门槛** ——
  *    v8 起它只在 `基础分×完整度/100` 的总分上限里起作用。
- *    90–99 的假漏读复核仍是历史逻辑，不抬高门槛；没有 v4 的 wordMean/音节均/pitch/完整度扣分项。
+ *    没有 v4 的 wordMean/音节均/pitch/完整度扣分项；pitch 也不再现算。
  *
  * ⚠️ 词级数据缺失时退回引擎总分，而不是记 0 分：
  *    「这次没拿到词级数据」和「我读了一整句全错」是两件事，
@@ -301,72 +261,29 @@ let invalidMessage: string | undefined
 /**
  * ⭐ 内容门槛（2026-12-23 定）：Qwen ASR 转写 vs 原文（WER ≤20%）。
  *   match    ⇒ 通过（无论讯飞词级 / 音节报错 / 完整度如何，只要不是乱发音就给分）
- *   mismatch ⇒ CONTENT_MISMATCH（乱发音 / 读的不是这句）
+ *   mismatch ⇒ READING_MISMATCH（乱发音 / 读的不是这句）
  *   unknown  ⇒ 保持上面 checkValidity 的原判（没配 key / 网络失败不误杀）
  * ⚠️ 必须对所有有讯飞结果的提交跑，不能只跑原 invalid：
  *    「乱发音但讯飞给高分」正是要拦的情况；代价约 ¥0.00013 / 9 秒（远低于讯飞）。
+ *    它已在上面和讯飞评分并行发出，这里只等结果。
  */
-if (pcmForArchive) {
-  const content = await judgeReadingContent({ refText, pcm: pcmForArchive })
+// ⚠️ 不在这里判失败：调用方决定（同步链路直接 400，异步链路落 failed）。
+if (contentTask) {
+  const content = await contentTask
   invalid = invalidAfterContent(invalid, words.length > 0, content.verdict)
   if (content.verdict === 'mismatch') invalidMessage = content.detail
 }
 
-/**
- * 原始 integrity 90–99 时的 0 时长 omission 复核（历史保留）。
- * ⚠️ 2026-12-23 强门槛后，omission 已被上面的 invalid 拦下，正常不会再进入这个分支；
- *    留着只为旧测试与调用兼容。复核结果也不回写 integrity。
+/*
+ * 延迟优化（2026-12-23）：
+ *   ① 删除 System One 假漏读复核 —— ASR 内容门槛接管后不再改 wordMean，也不再串行花一次模型调用；
+ *   ② 删除未参与评分的 pitch/F0 诊断 —— 不再下载/解码标准音、也不再每把跑 YIN；
+ *   ③ 内容 ASR 与讯飞并行；不再重复查正文、不做无用 F0。
+ * 以下直接用 scoreSentence 的 v8 公式；pitch 字段保留 API 兼容（默认 100，不再现算）。
  */
-const rawIntegrity = result.dimensions?.integrity
-let repairedWordMean: number | undefined
-if (
-  !invalid &&
-  words.length > 0 &&
-  rawIntegrity !== undefined &&
-  rawIntegrity >= COMPLETENESS_MIN &&
-  rawIntegrity <= 99 &&
-  pcmForArchive
-) {
-  const repaired = await repairOmissions({
-    words,
-    refText,
-    pcm: pcmForArchive,
-    rawIntegrity,
-    referenceWordCount,
-  })
-  if (repaired) {
-    repairedWordMean = repaired.wordMean
-    console.log(
-      '[scoring] 复核实为已读，撤销 omission：' +
-        repaired.fixed.map((x) => `${x.ordinal}×${x.word}`).join('、') +
-        `；从词均分母剔除（门槛仍用原始 integrity ${rawIntegrity.toFixed(1)}）`,
-    )
-  }
-}
-
-// ⚠️ 不在这里判失败：调用方决定（同步链路直接 400，异步链路落 failed）。
-
-/**
- * pitch 相似度 = 本地 F0 语调对比（用户音 vs 同句标准音）：
- * f0Track 提基频 → 相对半音 → compareProsody（曲线 / 音域 / 句末）。
- * ⚠️ 本地算、标准音 F0 进程内缓存；**v5 起不进总分**，只保留在 scoreParts 里做诊断。
- *    没有参照 / F0 提取失败时 undefined（展示层不要把缺失当 0）。
- */
-let pitch: number | undefined
-if (!invalid && pcmForArchive) {
-  try {
-    const userF0 = f0Track(pcmInt16ToFloat32(pcmForArchive))
-    const refF0 = await standardF0Track(article)
-    if (refF0) pitch = compareProsody(userF0, refF0)?.score ?? undefined
-  } catch (err) {
-    console.warn('[scoring] pitch 相似度计算失败（pitch 诊断缺省）：' + (err as Error).message)
-  }
-}
 const breakdown = scoreSentence(words, {
   ...(result.dimensions ?? {}),
   referenceWordCount,
-  ...(repairedWordMean === undefined ? {} : { wordMean: repairedWordMean }),
-  ...(pitch === undefined ? {} : { pitch }),
 })
 const score = breakdown?.score ?? Math.round(result.total)
 if (!breakdown) {

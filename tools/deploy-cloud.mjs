@@ -534,11 +534,6 @@ for (const k of XFYUN_KEYS) {
   if (process.env[k]) params[k] = process.env[k]
 }
 
-// 火山方舟 System One：完整度 85–99 的漏读复核（只在有 key 时启用）
-for (const k of ['ARK_API_KEY', 'ARK_MODEL', 'ARK_ENDPOINT']) {
-  if (process.env[k]) params[k] = process.env[k]
-}
-
 // 千问 ASR 内容门槛（qwen-audio-3.1-asr-flash）
 if (process.env.DASHSCOPE_API_KEY) params.DASHSCOPE_API_KEY = process.env.DASHSCOPE_API_KEY
 
