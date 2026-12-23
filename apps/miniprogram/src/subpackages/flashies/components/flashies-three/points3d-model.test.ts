@@ -18,21 +18,33 @@ import {
  *   · 绕 Y 轴匀速自转；退出只做淡出。
  */
 describe('points3d-model —— 亮黄圆润五角星 + 自转', () => {
-  it('⭐ 轮廓是五角星：5 个角取 R、角之间取 inner·R；顶部第一角朝上', () => {
-    expect(pointsStarRadiusOf(Math.PI / 2)).toBeCloseTo(POINTS3D_RADIUS, 6)
-    for (let k = 0; k < 5; k++) {
-      const tip = Math.PI / 2 + (k * 2 * Math.PI) / 5
-      expect(pointsStarRadiusOf(tip)).toBeCloseTo(POINTS3D_RADIUS, 5)
-      const valley = tip + Math.PI / 5
-      expect(pointsStarRadiusOf(valley)).toBeCloseTo(POINTS3D_RADIUS * POINTS3D_INNER_RATIO, 5)
+  it('⭐ 轮廓是五角星（不是花）：5 个朝上的角接近 R、5 个凹槽接近 inner·R，5 重对称', () => {
+    const tip = pointsStarRadiusOf(Math.PI / 2)
+    const valley = pointsStarRadiusOf(Math.PI / 2 + Math.PI / 5)
+    /** 角只是切掉一点倒圆（26% 边长），仍然接近外接圆 R；凹槽接近 inner·R */
+    expect(tip).toBeGreaterThan(0.85 * POINTS3D_RADIUS)
+    expect(tip).toBeLessThanOrEqual(POINTS3D_RADIUS)
+    expect(valley).toBeGreaterThan(POINTS3D_RADIUS * POINTS3D_INNER_RATIO)
+    expect(valley).toBeLessThan(POINTS3D_RADIUS * (POINTS3D_INNER_RATIO + 0.08))
+    /** 主凹槽明显比角浅（粗略的角/槽比 > 1.8），不像花瓣的宽凸起 */
+    expect(tip / valley).toBeGreaterThan(1.8)
+    for (let k = 1; k < 5; k++) {
+      const d = (k * 2 * Math.PI) / 5
+      expect(pointsStarRadiusOf(Math.PI / 2 + d)).toBeCloseTo(tip, 5)
+      expect(pointsStarRadiusOf(Math.PI / 2 + Math.PI / 5 + d)).toBeCloseTo(valley, 5)
     }
   })
 
-  it('⭐ 轮廓是**圆润**的：角尖处曲率有限（不是尖点）—— 邻近角度的半径仍明显 > inner 且平滑下降', () => {
+  it('⭐ 边是直的（不是花瓣的鼓弧）：角与凹槽中间的角度半径明显回落到 ~0.6R；角是圆的但收得尖', () => {
+    /** 顶部角 90° → 凹槽 126°；中间 108° 处，直边五角星的极径 ≈ 0.58R（花瓣形会 >0.85R） */
+    const mid = pointsStarRadiusOf(Math.PI / 2 + Math.PI / 10)
+    expect(mid).toBeLessThan(0.68 * POINTS3D_RADIUS)
+    expect(mid).toBeGreaterThan(0.52 * POINTS3D_RADIUS)
+    /** 圆角：紧挨角尖(0°)的半径只略降（不是尖到扎手），但 18° 时已经明显下降（不是宽花瓣） */
     const tip = pointsStarRadiusOf(Math.PI / 2)
-    const near = pointsStarRadiusOf(Math.PI / 2 + 0.08)
-    expect(tip - near).toBeGreaterThan(0)
-    expect(tip - near).toBeLessThan(0.03 * POINTS3D_RADIUS)
+    const near = pointsStarRadiusOf(Math.PI / 2 + 0.06)
+    expect(tip - near).toBeGreaterThan(0.005 * POINTS3D_RADIUS)
+    expect(tip - near).toBeLessThan(0.06 * POINTS3D_RADIUS)
   })
 
   it('⭐ 网格闭合、有厚度（饱满鼓面）：宽度 > 高度 > 深度；左右 / 上下（大致）对称且以包围盒中心为原点', () => {
@@ -45,8 +57,9 @@ describe('points3d-model —— 亮黄圆润五角星 + 自转', () => {
     const w = bb.max.x - bb.min.x
     const h = bb.max.y - bb.min.y
     const d = bb.max.z - bb.min.z
-    expect(w).toBeCloseTo(2 * POINTS3D_RADIUS * Math.cos(Math.PI / 10), 1)
-    expect(h).toBeGreaterThan(1.7 * POINTS3D_RADIUS)
+    expect(w).toBeGreaterThan(1.65 * POINTS3D_RADIUS)
+    expect(w).toBeLessThanOrEqual(2 * POINTS3D_RADIUS * Math.cos(Math.PI / 10) + 1e-6)
+    expect(h).toBeGreaterThan(1.55 * POINTS3D_RADIUS)
     expect(w).toBeGreaterThan(h)
     expect(d).toBeCloseTo(2 * POINTS3D_HALF_DEPTH * POINTS3D_RADIUS, 5)
     /** 原点 = 包围盒中心（models.ts 契约） */
