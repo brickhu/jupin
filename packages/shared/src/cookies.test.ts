@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
   COOKIE_RANK_MIN_SAMPLE,
+  STREAK_MILESTONE_COOKIES,
+  STREAK_MILESTONE_DAYS,
   cookieAwardOf,
   cookieBaseOf,
   cookieRankFactor,
   resultFormOf,
+  streakMilestoneOf,
 } from './cookies'
 
 describe('cookieBaseOf —— 难度基准', () => {
@@ -15,6 +18,43 @@ describe('cookieBaseOf —— 难度基准', () => {
   it('⚠️ 难度未知（老内容 / null）按 A1 兜底 —— 不报错，也不给 0', () => {
     expect(cookieBaseOf(null)).toBe(10)
     expect(cookieBaseOf(undefined)).toBe(10)
+  })
+})
+
+describe('streakMilestoneOf —— 连战每满 7 天一轮饼干（prd §7.6）', () => {
+  it('⭐ 第 7 / 14 / 21 天命中，各发一轮；金额暂定 200（待测算）', () => {
+    expect(STREAK_MILESTONE_DAYS).toBe(7)
+    expect(STREAK_MILESTONE_COOKIES).toBe(200)
+    for (const days of [7, 14, 21, 70]) {
+      expect(streakMilestoneOf({ streakDays: days, counted: true })).toEqual({
+        reached: true,
+        milestoneDays: days,
+        reward: STREAK_MILESTONE_COOKIES,
+      })
+    }
+  })
+
+  it('非 7 的倍数不发：1 / 6 / 8 / 13 天都是 0', () => {
+    for (const days of [0, 1, 6, 8, 13, 20]) {
+      expect(streakMilestoneOf({ streakDays: days, counted: true })).toEqual({
+        reached: false,
+        milestoneDays: 0,
+        reward: 0,
+      })
+    }
+  })
+
+  it('⭐ 同一天第二把没被计入（counted=false）不发——即使 streakDays 正好是 7', () => {
+    expect(streakMilestoneOf({ streakDays: 7, counted: false })).toEqual({
+      reached: false,
+      milestoneDays: 0,
+      reward: 0,
+    })
+  })
+
+  it('脏数据不产生奖励', () => {
+    expect(streakMilestoneOf({ streakDays: -7, counted: true }).reward).toBe(0)
+    expect(streakMilestoneOf({ streakDays: Number.NaN, counted: true }).reward).toBe(0)
   })
 })
 

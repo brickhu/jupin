@@ -1,6 +1,6 @@
 <!--
   ⭐ 生词复习（设计稿 pages/me/words/review / right / wrong / result）：
-     选择 → 对错反馈 → 单次汇总 → 点「完成复习」才结算并弹饼干 flashies-three。
+     选择 → 对错反馈 → 单次汇总 → 点「完成复习」才结算积分（每答对一词 2 分；复习不发饼干）。
   ⚠️ 每答一题仍然即时 POST（不能攒到最后）；失败留在当前卡给重试。
   ⚠️ 汇总页只是已经提交的结果；**结算不在答完时发生**。
 -->
@@ -115,11 +115,5 @@
       </view>
     </view>
   </block>
-
-  <!-- 整场复习结束后的一次性饼干（与语音提测后的确认流程同一份 cookieFlowStep 视图）：
-       flashies-three 常驻挂载，页面 selectComponent('#flashies-flow') 调 show / hide；全屏层显隐由组件按 open 管 -->
-  <flashies-three id="flashies-flow"
-                  bind:clicked="onFlashiesClicked" bind:failed="onFlashiesFailed"
-                  bind:done="onFlashiesDone" bind:interrupt="onFlashiesInterrupt" />
 
 </view>

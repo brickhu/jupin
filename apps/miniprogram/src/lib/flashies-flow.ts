@@ -26,7 +26,7 @@ export interface FlashiesFlowHandle {
   hide(): boolean
 }
 
-/** 业务页的组件 id（index / vocab-review） */
+/** 业务页的组件 id（index / energy 等；生词复习已改发积分，不再接 flashies） */
 export const FLASHIES_FLOW_SELECTOR = '#flashies-flow'
 /** ui-kit 演示的组件 id */
 export const FLASHIES_DEMO_SELECTOR = '#flashies-demo'

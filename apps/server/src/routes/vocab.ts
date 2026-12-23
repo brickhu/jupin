@@ -248,13 +248,13 @@ vocabRoutes.openapi(sessionRoute, async (c) => {
  *
  * ⚠️ 必须排在 `POST /:word/review` 之前：这两条都是 POST，
  *    虽然路径段数不同（`/review/settle` vs `/:word/review`），但先声明更稳。
- * ⚠️ 幂等：同一个 sessionId 重复调用返回上一次的金额（端侧超时重试不会多发）。
+ * ⚠️ 幂等：同一个 sessionId 重复调用返回上一次记的积分（端侧超时重试不会多发）。
  */
 const settleRoute = createRoute({
   method: 'post',
   path: '/review/settle',
   tags: ['我的'],
-  summary: '结算一场复习的饼干（完成后一次性下发）',
+  summary: '结算一场复习的积分（每个答对的词 2 分；完成后一次性下发，不发饼干）',
   security: [{ userToken: [] }],
   request: {
     body: {
@@ -271,7 +271,7 @@ const settleRoute = createRoute({
   responses: {
     200: {
       content: { 'application/json': { schema: VocabSessionSettleResponseSchema } },
-      description: '成功（earned: 0 = 这一场没发饼干，端侧不弹 flow-modal）',
+      description: '成功（pointsEarned = 这一场答对的词数 × 2；0 = 全错 / 没题）',
     },
     400: errorResponse('sessionId 不合法'),
   },

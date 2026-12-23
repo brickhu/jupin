@@ -1,5 +1,5 @@
 import { and, eq, isNull } from 'drizzle-orm'
-import { dayKey, readingPointsOf } from '@jushuo/shared'
+import { dayKey, readingPointsOf, streakMilestoneOf } from '@jushuo/shared'
 
 import { db } from '../db'
 import { submissions, users } from '../db/schema'
@@ -121,6 +121,22 @@ async function settleInner(userId: number, submissionId: string): Promise<Settle
     snapshot,
   })
   /**
+   * ⭐ 连战里程碑（prd §7.6，用户 2026-12-23 定）：每满 7 天一轮饼干；
+   *    只有这一把真的把连战计入了一天（`read.counted`）才可能命中 ——
+   *    同一天第二次确认不再发一轮。补签补回的天照常计入连战天数，所以照常触发。
+   */
+  const milestone = streakMilestoneOf({ streakDays: read.state.streakDays, counted: read.counted })
+  const cookiesWithMilestone: typeof cookies = {
+    ...cookies,
+    earned: cookies.earned + milestone.reward,
+    meta: {
+      ...cookies.meta,
+      ...(milestone.reached
+        ? { streakMilestone: { days: milestone.milestoneDays, reward: milestone.reward } }
+        : {}),
+    },
+  }
+  /**
    * ⭐ 积分（prd §7.6a）：每一次确认的朗读都给 `round(得分 × 难度系数)`——
    *    不分新句 / 重读 / 是否破前高，也不带单词数；0 分 = 0 积分。
    */
@@ -142,8 +158,8 @@ async function settleInner(userId: number, submissionId: string): Promise<Settle
     const updated = await tx
       .update(submissions)
       .set({
-        cookiesEarned: cookies.earned,
-        cookieMeta: JSON.stringify(cookies.meta),
+        cookiesEarned: cookiesWithMilestone.earned,
+        cookieMeta: JSON.stringify(cookiesWithMilestone.meta),
         pointsEarned: points.earned,
         pointsMeta: JSON.stringify({ difficulty: traits.difficulty ?? null, factor: points.factor }),
         streakDelta: JSON.stringify({
@@ -199,10 +215,10 @@ async function settleInner(userId: number, submissionId: string): Promise<Settle
     streakCounted: read.counted,
     streakDelta: read.delta,
     cookies: {
-      earned: cookies.earned,
-      base: cookies.base,
-      rankFactor: cookies.rankFactor,
-      wordCount: cookies.wordCount,
+      earned: cookiesWithMilestone.earned,
+      base: cookiesWithMilestone.base,
+      rankFactor: cookiesWithMilestone.rankFactor,
+      wordCount: cookiesWithMilestone.wordCount,
     },
     points: { earned: points.earned, factor: points.factor },
     rewards,

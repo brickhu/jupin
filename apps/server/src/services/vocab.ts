@@ -1,20 +1,17 @@
 import { randomUUID } from 'node:crypto'
 
-import { and, asc, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm'
 import {
+  POINTS_PER_CORRECT_WORD,
   VOCAB_EXTRA_LIMIT,
   VOCAB_REVIEW_LIMIT,
-  VOCAB_REVIEW_REWARD_MAX,
-  capVocabRewardByDaily,
   cleanVocabWord,
-  dayStartUtc,
   easeFromStored,
   easeToStored,
   pickVocabOptions,
-  planVocabReward,
   srsNext,
   srsQualityOf,
-  today,
+  vocabReviewPointsOf,
   type DictEntryView,
   type VocabCandidate,
   type VocabExamState,
@@ -26,10 +23,10 @@ import {
 } from '@jushuo/shared'
 
 import { db, type Executor } from '../db'
-import { articles, cookieLedger, dictEntries, users, vocabExams, vocabReviews, vocabWords } from '../db/schema'
+import { articles, dictEntries, users, vocabExams, vocabReviews, vocabWords } from '../db/schema'
 import { lookupDictEntry } from './dict'
 import { dictAudioRefsOfKeys } from './dict-audio'
-import { grantVocabSessionCookies } from './cookies'
+import { POINT_REASON, grantPoints } from './points'
 
 /**
  * ⭐⭐ **生词本 + SM-2 复习**（prd §7.12）。
@@ -46,14 +43,15 @@ import { grantVocabSessionCookies } from './cookies'
  *   若刚完成小考、等下一场 → `due_at = nextExamAt`（下次小考）；见 vocabExamStateOf。
  * · **选项在服务端生成**（不在端上各挑各的）：同一张卡在两种设备上题面一致，
  *   干扰项也从同一份池子里来。
- * · **饼干整场结束后一次性下发**（用户 2026-12-14 定）：答题只记 `was_due`，
- *   结算时按 sessionId 把这一场捞出来，统一算、统一入账（`settleVocabReviewSession`）。
+ * · **积分整场结束后一次性下发**（用户 2026-12-23 定，prd §7.6a / §7.12）：
+ *   答题只记流水，结算时按 sessionId 把这一场捞出来，每个答对的词 2 分统一入账
+ *   （`settleVocabReviewSession`）。复习**不再发饼干**。
  * · **重试幂等**：`attemptId` 是同一张卡的重试键；重试不重复推进曲线。
  * · **一场一个 `sessionId`**：答题与结算都带上它，账本按它一场只发一次。
  *
  * ⚠️ 写入所有权：本文件只写 `vocab_words` / `vocab_reviews`；
- *    `cookie_ledger` / `users.cookies` 一律交给 `services/cookies.ts`
- *    （`grantVocabSessionCookies`），domain-write-guard 在钉这条。
+ *    `point_ledger` 一律交给 `services/points.ts` 的 `grantPoints`，domain-write-guard 在钉这条；
+ *    这里也不碰 `cookie_ledger` / `users.cookies`（复习不发饼干）。
  */
 
 /** 正文词表池的缓存时间（新句入库后最多 5 分钟进池） */
@@ -64,11 +62,6 @@ export class VocabUnknownWordError extends Error {}
 
 type VocabularyRow = typeof vocabWords.$inferSelect
 type DictRow = typeof dictEntries.$inferSelect
-
-function dayStart(now: Date): Date {
-  /** 与能量/饼干同一套自然日（北京时间），不是 UTC 日 */
-  return dayStartUtc(today(now))
-}
 
 function countOf(v: unknown): number {
   const n = Number(v)
@@ -130,25 +123,6 @@ export async function vocabExamStateOf(
  */
 function examDueAtOf(exam: VocabExamState, now: Date): Date {
   return exam.phase === 'completed' && exam.nextExamAt !== null ? new Date(exam.nextExamAt) : now
-}
-
-/**
- * 今天靠生词复习拿到的饼干总数 —— 从**账本**汇总（不是 `vocab_reviews.reward`）。
- * 新规则按“场 + 正确率”发放，不再把奖励摊到每个词上；
- * 一笔会话一份账本（`reason=vocab_review_session`），所以账本才是唯一真相。
- */
-async function todayEarned(userId: number, tx: Executor = db, now: Date = new Date()): Promise<number> {
-  const [row] = await tx
-    .select({ n: sql<number>`COALESCE(SUM(${cookieLedger.delta}), 0)` })
-    .from(cookieLedger)
-    .where(
-      and(
-        eq(cookieLedger.userId, userId),
-        eq(cookieLedger.reason, 'vocab_review_session'),
-        gte(cookieLedger.createdAt, dayStart(now)),
-      ),
-    )
-  return countOf(row?.n)
 }
 
 function entryOf(row: DictRow | undefined): DictEntryView | null {
@@ -255,7 +229,6 @@ export async function vocabSummary(userId: number, now: Date = new Date()): Prom
     total: rows.length,
     dueCount: rows.filter((r) => !r.mastered && r.dueAt.getTime() <= nowMs).length,
     masteredCount: rows.filter((r) => r.mastered).length,
-    todayEarned: await todayEarned(userId, db, now),
     exam: await vocabExamStateOf(userId, db, now),
   }
 }
@@ -434,14 +407,14 @@ export interface VocabSession {
   mode: 'due' | 'extra'
   cards: VocabReviewCard[]
   dueCount: number
-  todayEarned: number
 }
 
 /**
  * 取一次复习会话。
  *
- * · `mode=due`：只取**已到期**的词（上限 20）—— 只有这种发饼干；
- * · `mode=extra`：今天没有到期的词时的兜底，随机取 10 个（**不发饼干**）。
+ * · `mode=due`：只取**已到期**的词（上限 20）—— 记入小考周期；
+ * · `mode=extra`：随机抽查 / 提前复习，随机取 10 个（不改变小考周期）。
+ *   两种模式答对的词都按 2 积分计（prd §7.12，用户 2026-12-23 定）。
  *
  * ⚠️ 词条缺失（词典缓存被清过）的词**跳过不考**：没有释义的卡没法答，
  *    但它仍然留在生词本里，等下次查词补回词条。
@@ -492,7 +465,6 @@ export async function reviewSession(
     mode,
     cards,
     dueCount: await dueCountOf(userId, db, now),
-    todayEarned: await todayEarned(userId, db, now),
   }
 }
 
@@ -501,10 +473,10 @@ export async function reviewSession(
 /* ------------------------------------------------------------------ */
 
 /**
- * ⭐ 提交一次答题 —— **正确答案与饼干都以服务端为准**。
+ * ⭐ 提交一次答题 —— **正确答案以服务端为准**（积分在整场结算时按答对词数发）。
  *
  * 端侧只传 `chosen`（选了哪个词）、`elapsedMs`（用时）与 `attemptId`（幂等键）；
- * 对错由这里比，所以改前端也刷不出饼干。
+ * 对错由这里比，所以改前端也刷不出积分。
  *
  * ⚠️ **重试幂等只认 `attemptId`**（而不是"几秒内算重试"）：
  *    时间窗口会把用户 5 秒内的第二次**正常**复习也当成重试（滑到过：
@@ -582,8 +554,8 @@ export async function reviewVocabWord(
       now.getTime(),
     )
     /**
-     * ⚠️ 这里**不发饼干**：只有「到期 + 答对」才有资格，但发放要等**整场复习结束**
-     *    （用户 2026-12-14 定）。`wasDue` 落进流水，结算时按它 + correct 一起算。
+     * ⚠️ 这里**不发积分**：要等**整场复习结束**点「完成复习」才统一结算
+     *    （整场一次性下发）。`wasDue` 落进流水，只用于判断是否记小考完成。
      */
     const wasDue = mode === 'due' && !row.mastered && row.dueAt.getTime() <= now.getTime()
 
@@ -634,18 +606,16 @@ export async function reviewVocabWord(
 }
 
 /**
- * ⭐⭐ **一场复习结束后的饼干结算**（用户 2026-12-14 定：完成后一次性下发；后改为按正确率）。
+ * ⭐⭐ **一场复习结束后的积分结算**（用户 2026-12-23 定，prd §7.6a / §7.12）。
  *
- * 规则（用户 2026-12-14 改）：
- *   **单场上限 100**，`earned = floor(100 × 答对数 / 本场答题数)`；
- *   按正确率打折，不按单词数量（避免无限加生词刷饼干）。
- *   「随便复习」（mode=extra）整场 `was_due=false` → 0；同一场重复结算返回同一金额。
+ * 规则：每个**答对**的词 **2 积分**、答错 0；按词数算，**不按正确率、不设上限**；
+ *   整场复习结束后点「完成复习」才一次性结算。到期小考 / 随机抽查 / 提前复习都按同一规则计分。
+ *   **不发饼干**：任何复习模式都不再写 cookie_ledger。
  *
- * ⚠️ **幂等**：账本 `(reason='vocab_review_session', refType='vocab_session', refId=sessionId)`
- *    一场只发一次；重复调结算返回上一次的金额（端侧超时重试仍看到同一个数）。
- * ⚠️ 先锁 `users` 行：同用户并发结算串行，避免同一场重复写账本。
- *    账本唯一索引 + 先查重再写，`grantVocabSessionCookies` 只负责写。
- * ⚠️ 不再按自然日/词数设上限；只按本场正确率。只结算**本场**的流水（sessionId）。
+ * ⚠️ **幂等**：`point_ledger` 的唯一键 `(reason='vocab_review', refType='vocab_session', refId=sessionId)`
+ *    一场只记一次；重复调结算返回上一次记的积分（端侧超时重试仍看到同一个数）。
+ * ⚠️ 先锁 `users` 行：同用户并发结算串行，避免同一场重复查重/写账本。
+ * ⚠️ 小考完成记录（vocab_exams）只在「到期小考」结算时写；extra 不记、不重置 24h 周期。
  *
  * @returns null = sessionId 非法 / 用户不存在；正常（含没答过题）回零值
  */
@@ -675,11 +645,8 @@ export async function settleVocabReviewSession(
 
     const totalWords = rows.length
     const correctWords = rows.filter((r) => r.correct).length
-    /** 只有到期小考（due）发饼干 / 记小考完成；extra 全部 was_due=false → 0、不记 */
+    /** 到期小考才记小考完成（重置 24h 周期）；extra 不记。积分两种模式都按答对词数计 */
     const isDueExam = rows.some((r) => r.wasDue)
-    const plan = isDueExam
-      ? planVocabReward({ correctWords, totalWords })
-      : { earned: 0 }
 
     /**
      * ⭐ 小考完成记录（用户 2026-12-14）：完成后 `下次小考 = now + 24h`，
@@ -704,22 +671,23 @@ export async function settleVocabReviewSession(
     }
 
     /**
-     * ⭐ 当天累计封顶 100（用户 2026-12-14）：小考周期已经按 +24h 锁住；
-     *    这里再用当天账本里已经发过的会话奖励兜底，确保任何边角都不突破。
-     *    ⚠️ 重复结算时今天的账本里已经包含这一场 → plan 变 0，但 grant 会回放上一次的金额。
+     * ⭐ 积分：每个答对的词 2 分（不设上限）。重复结算时 `grantPoints` 回放上一次记的金额；
+     *    0 分（全错 / 没题）时不写账本。
      */
-    const earnedToday = await todayEarned(userId, tx, now)
-    const amount = capVocabRewardByDaily(plan.earned, earnedToday)
-
-    /** 重复结算时这里返回上一次的金额；金额为 0 时不写账本 */
-    const earned = await grantVocabSessionCookies(tx, { userId, sessionId, amount })
+    const points = vocabReviewPointsOf({ correctWords })
+    const granted = await grantPoints(tx, {
+      userId,
+      delta: points,
+      reason: POINT_REASON.vocab,
+      refType: 'vocab_session',
+      refId: sessionId,
+    })
 
     return {
-      earned,
+      pointsEarned: granted.delta,
       correctWords,
       totalWords,
-      maxReward: VOCAB_REVIEW_REWARD_MAX,
+      pointsPerCorrectWord: POINTS_PER_CORRECT_WORD,
     }
   })
 }
-

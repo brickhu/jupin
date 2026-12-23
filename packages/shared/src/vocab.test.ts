@@ -2,11 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import {
   VOCAB_OPTION_COUNT,
-  VOCAB_REVIEW_REWARD_MAX,
-  capVocabRewardByDaily,
   cleanVocabWord,
   pickVocabOptions,
-  planVocabReward,
 } from './vocab'
 
 describe('cleanVocabWord —— 词形清洗', () => {
@@ -79,53 +76,5 @@ describe('pickVocabOptions —— 4 选 1 的选项', () => {
     const a = pickVocabOptions('opportunity', 'n. 机会', pool, 4, seq)
     const b = pickVocabOptions('opportunity', 'n. 机会', pool, 4, seq)
     expect(a).toEqual(b)
-  })
-})
-
-describe('planVocabReward —— 一场复习按正确率，单场上限 100', () => {
-  it('全对 → 100（单场上限）', () => {
-    expect(planVocabReward({ correctWords: 20, totalWords: 20 })).toEqual({ earned: 100 })
-    expect(planVocabReward({ correctWords: 100, totalWords: 100 })).toEqual({ earned: 100 })
-  })
-
-  it('100 × 正确率，向下取整', () => {
-    expect(planVocabReward({ correctWords: 1, totalWords: 4 }).earned).toBe(25)
-    expect(planVocabReward({ correctWords: 3, totalWords: 4 }).earned).toBe(75)
-    expect(planVocabReward({ correctWords: 2, totalWords: 3 }).earned).toBe(66)
-    expect(planVocabReward({ correctWords: 1, totalWords: 3 }).earned).toBe(33)
-    expect(planVocabReward({ correctWords: 10, totalWords: 20 }).earned).toBe(50)
-  })
-
-  it('全错 / 0 题 → 0', () => {
-    expect(planVocabReward({ correctWords: 0, totalWords: 20 }).earned).toBe(0)
-    expect(planVocabReward({ correctWords: 0, totalWords: 0 }).earned).toBe(0)
-  })
-
-  it('正确数超过总数按总数封顶（不产生 >100）', () => {
-    expect(planVocabReward({ correctWords: 99, totalWords: 4 }).earned).toBe(100)
-  })
-
-  it('脏数据不产生负数', () => {
-    expect(planVocabReward({ correctWords: -3, totalWords: 4 }).earned).toBe(0)
-    expect(planVocabReward({ correctWords: 3, totalWords: -1 }).earned).toBe(0)
-  })
-})
-
-describe('capVocabRewardByDaily —— 当天累计封顶 100', () => {
-  it('今天还没拿 → 按本场金额', () => {
-    expect(capVocabRewardByDaily(75, 0)).toBe(75)
-  })
-  it('今天已经拿 75 → 本场最多 25', () => {
-    expect(capVocabRewardByDaily(100, 75)).toBe(25)
-    expect(capVocabRewardByDaily(25, 75)).toBe(25)
-  })
-  it('今天满 100 → 后续场 0', () => {
-    expect(capVocabRewardByDaily(100, 100)).toBe(0)
-    expect(capVocabRewardByDaily(50, 120)).toBe(0)
-  })
-  it('不会超过单场 100 / 不产生负数', () => {
-    expect(capVocabRewardByDaily(200, 0)).toBe(100)
-    expect(capVocabRewardByDaily(-5, 0)).toBe(0)
-    expect(capVocabRewardByDaily(80, -10)).toBe(80)
   })
 })

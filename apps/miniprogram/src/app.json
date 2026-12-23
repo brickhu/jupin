@@ -77,12 +77,6 @@
         "subpackages/flashies"
       ]
     },
-    "pages/me/vocab-review/vocab-review": {
-      "network": "all",
-      "packages": [
-        "subpackages/flashies"
-      ]
-    },
     "pages/ui-kit/ui-kit": {
       "network": "all",
       "packages": [

@@ -1,7 +1,8 @@
 /**
  * ⭐ **生词本**的纯规则（prd §7.12）——
- *    词形清洗、复习卡选项、饼干的每日上限都只在这一处，
+ *    词形清洗、复习卡选项都只在这一处，
  *    服务端与小程序共用同一份实现（两边各写一份必然会算出不同的题）。
+ *    复习奖励（每个答对的词 2 积分）在 `points.ts` 的 `vocabReviewPointsOf`。
  *
  * ⚠️ 这里**不碰数据库、不碰网络**：候选池由调用方查好传进来，
  *    这样"选项怎么选"可以单测（随机数也由调用方注入）。
@@ -9,16 +10,10 @@
 
 /** 一次复习最多取多少个到期词（prd §7.12：一次会话 20 个上限） */
 export const VOCAB_REVIEW_LIMIT = 20
-/** 「随便复习」最多取多少个（不必到期，也不发饼干） */
+/** 「随便复习」最多取多少个（不必到期、不改变小考周期） */
 export const VOCAB_EXTRA_LIMIT = 10
 /** 卡片选项数（1 个正确 + 3 个干扰） */
 export const VOCAB_OPTION_COUNT = 4
-/**
- * ⭐ 一次**到期复习**（一场会话）最多发多少饼干（用户 2026-12-14 定）。
- * ⚠️ 按正确率打折，不按单词数量：`floor(100 × 答对数 / 本场答题数)`。
- *    否则用户可以无限加生词，按词数刷饼干。
- */
-export const VOCAB_REVIEW_REWARD_MAX = 100
 /** 卡片正面最多显示几条义项（再多就成词典页了） */
 export const VOCAB_CARD_MAX_SENSES = 2
 /** 端上词典本地缓存：最多几个词 / 多少天（与 §7.12 的"缓存本地"对应） */
@@ -138,43 +133,5 @@ export function pickVocabOptions(
   }
 
   return shuffled([word, ...picked], random)
-}
-
-/**
- * ⭐ **一场复习的饼干计划**（用户 2026-12-14 改：按正确率，不按词数）。
- *
- * `earned = floor(VOCAB_REVIEW_REWARD_MAX × 答对数 / 本场答题数)`，最多 100。
- * ⚠️ 「随便复习」不调用这个计划（不发饼干）；
- * ⚠️ 只有整场结束、点「完成复习」时才结算；同一场重复结算由账本幂等返回同一金额。
- */
-export interface VocabRewardPlan {
-  /** 这一场实际发放的饼干总数（0–100） */
-  earned: number
-}
-
-export function planVocabReward(input: {
-  /** 这一场答对的词数 */
-  correctWords: number
-  /** 这一场一共答了多少词（本场答题数；0 → 不发） */
-  totalWords: number
-}): VocabRewardPlan {
-  const total = Math.max(0, Math.floor(Number(input.totalWords) || 0))
-  const correct = Math.max(0, Math.min(total, Math.floor(Number(input.correctWords) || 0)))
-  if (total <= 0) return { earned: 0 }
-  return { earned: Math.min(VOCAB_REVIEW_REWARD_MAX, Math.floor((VOCAB_REVIEW_REWARD_MAX * correct) / total)) }
-}
-
-/**
- * ⭐ **当天累计再封顶 100**（用户 2026-12-14：练习间隔 1 天一次，一次最多 100 ⇒ 每天上限 100）。
- *
- * ⚠️ 小考周期已按完成后 +24h 锁住；这里再用**当天账本已发的 vocab 复习奖励**兜底，
- *    即使存在跨天时间漂移等边角，当天累计也不超过 100。
- * @param rawEarned 本场按正确率算出的金额（0–100）
- * @param earnedToday 今天已经通过生词复习拿到的饼干（从 cookie_ledger 汇总）
- */
-export function capVocabRewardByDaily(rawEarned: number, earnedToday: number): number {
-  const raw = Math.max(0, Math.floor(Number(rawEarned) || 0))
-  const used = Math.max(0, Math.floor(Number(earnedToday) || 0))
-  return Math.max(0, Math.min(raw, VOCAB_REVIEW_REWARD_MAX - used))
 }
 

@@ -194,3 +194,41 @@ export function resultFormOf(input: {
   const gap = Math.max(1, Math.ceil(best + SCORE_STEP - input.score))
   return { form: 'short-of-record', text: '差' + gap + '分突破前高' }
 }
+
+/**
+ * ⭐ **连战里程碑奖励**（用户 2026-12-23 定，prd §7.6）：
+ *   每满 7 天一轮（连战天数到 7、14、21… 时发一轮饼干）；补签补回的天照常计入连战，
+ *   所以也照常触发里程碑 —— 补签是补签的逻辑，连战是连战的逻辑。
+ *
+ * ⚠️ 金额**暂定 200 块、待测算**（用户：饼干数值后面单独按 1 元 : 100 饼干的比率重标定）。
+ *    改它 = 改 prd §7.6 与这里，别在服务端 / 端侧另写一份。
+ */
+export const STREAK_MILESTONE_DAYS = 7
+export const STREAK_MILESTONE_COOKIES = 200
+
+export interface StreakMilestoneAward {
+  /** 这一把是否命中里程碑（发放条件成立） */
+  reached: boolean
+  /** 命中的连战天数（7 / 14 / 21…）；没命中为 0 */
+  milestoneDays: number
+  /** 发多少饼干；没命中为 0 */
+  reward: number
+}
+
+/**
+ * ⭐ **这一次朗读确认是否触发连战里程碑**。
+ *
+ * @param streakDays 记账后的连战天数
+ * @param counted 这一把是否**真的把连战计入了一天**（同一天读多遍只有第一把 counted）
+ * ⚠️ 必须带 `counted`：同一天第二次确认时 streakDays 仍是 7，但不能再发一轮。
+ */
+export function streakMilestoneOf(input: {
+  streakDays: number
+  counted: boolean
+}): StreakMilestoneAward {
+  const days = Math.floor(Number(input.streakDays) || 0)
+  if (!input.counted || days <= 0 || days % STREAK_MILESTONE_DAYS !== 0) {
+    return { reached: false, milestoneDays: 0, reward: 0 }
+  }
+  return { reached: true, milestoneDays: days, reward: STREAK_MILESTONE_COOKIES }
+}

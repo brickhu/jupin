@@ -3,10 +3,6 @@
   "backgroundTextStyle": "dark",
   "usingComponents": {
     "nav-bar": "/components/nav-bar/nav-bar",
-    "ui-icon": "/components/ui-icon/ui-icon",
-    "flashies-three": "/subpackages/flashies/components/flashies-three/index"
-  },
-  "componentPlaceholder": {
-    "flashies-three": "view"
+    "ui-icon": "/components/ui-icon/ui-icon"
   }
 }

@@ -1760,8 +1760,6 @@ export interface VocabSummaryResponse {
   total: number
   dueCount: number
   masteredCount: number
-  /** 今天靠复习已经拿到多少饼干 */
-  todayEarned: number
   /** 本次小考 / 刚完成小考的状态 */
   exam: VocabExamState
 }
@@ -1811,11 +1809,10 @@ export interface VocabReviewCard {
 }
 
 export interface VocabReviewSessionResponse {
-  /** due = 到期复习（发饼干）；extra = 随便复习（不发） */
+  /** due = 到期小考；extra = 随机抽查 / 提前复习（不改变小考周期） */
   mode: 'due' | 'extra'
   cards: VocabReviewCard[]
   dueCount: number
-  todayEarned: number
 }
 
 /** 提交一次答题后的结果（服务端是正确答案与奖励的唯一权威） */
@@ -1834,20 +1831,19 @@ export interface VocabReviewResult {
 /**
  * ⭐ **一次复习会话的结算结果**（`POST /api/user/vocab/review/settle`）。
  *
- * ⚠️ 饼干是**整场复习完成后一次性下发**的（用户 2026-12-14 定），
- *    不是每答一题发一次 —— 所以这个类型只在结算接口出现。
- * ⚠️ 规则（用户 2026-12-14 改）：**单场上限 100**，
- *    `earned = floor(100 × correctWords / totalWords)`，按正确率打折，不按词数；
- *    「随便复习」不发；同一场重复结算返回同一金额。
- * ⚠️ `earned = 0` 时端侧**不弹 flow-modal**（prd §7.6：拿到才显示）。
+ * ⚠️ 复习只发**积分**、不发饼干（用户 2026-12-23 定，prd §7.6a / §7.12）；
+ *    积分是**整场复习完成后一次性结算**的，不是每答一题发一次 —— 所以这个类型只在结算接口出现。
+ * ⚠️ 规则：每个**答对**的词 `POINTS_PER_CORRECT_WORD`（2）分、答错 0；
+ *    按词数算，不按正确率、不设上限；任何复习模式都按同一规则；
+ *    同一场重复结算幂等（不会重复发）。
  */
 export interface VocabSessionSettleResult {
-  /** 这一场拿到的饼干总数（0 = 没发：没到期词 / 全错 / 随便复习 / 重复结算） */
-  earned: number
+  /** 这一场拿到的积分（0 = 全错 / 没题） */
+  pointsEarned: number
   /** 这一场答对的词数（用于总结） */
   correctWords: number
   /** 这一场一共答了多少词 */
   totalWords: number
-  /** 一场到期复习的奖励上限（100） */
-  maxReward: number
+  /** 每个答对的词多少积分（2） */
+  pointsPerCorrectWord: number
 }

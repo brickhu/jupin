@@ -6,9 +6,6 @@ import {
 } from '@jushuo/shared'
 
 import { fetchVocabReview, settleVocabReview, submitVocabReview } from '../../../lib/api/client'
-import { cookieFlowStep, DEFAULT_CONFIRM_TEXT } from '../../../lib/flashies-steps'
-import { waitForFlashies, type FlashiesFlowHandle } from '../../../lib/flashies-flow'
-import type { FlashiesViewInput } from '../../../subpackages/flashies/components/flashies-three/view'
 import { dictAudioSrcOfEntry, markDictWordKnown } from '../../../lib/audio/dict-audio'
 import { speak } from '../../../lib/audio/tts'
 import { navPadTop } from '../../../lib/nav'
@@ -22,14 +19,15 @@ import { progressCellsOf, type ReviewResultRow } from '../../../lib/vocab-review
 /**
  * ⭐ 生词复习卡（prd §7.12）—— 「听发音 + 看中文，选英文」。
  *
- * 流程：取到期卡（最多 20）→ 一张一张答 → 答完立刻落库 → **整场结束后结算饼干**。
+ * 流程：取到期卡（最多 20）→ 一张一张答 → 答完立刻落库 → **整场结束后结算积分**。
  *
  * ⚠️⚠️ 四个不能省的行为：
  *   ① **即时提交**：每答一题就 POST，不攒到最后 —— 中途退出不丢已经答过的；
- *      但**饼干不在答题时发**（用户 2026-12-14 定：完成后统一结算）；
+ *      但**积分不在答题时发**（整场完成后统一结算，用户 2026-12-23 定）；
  *   ② **提交失败留在当前卡**：给「重试」，不许静默跳过（否则曲线丢了）；
  *   ③ **对错以服务端为准**：端侧先给即时反馈，服务端返回后再以它覆盖（它才是权威）；
- *   ④ **结算走 flashies-three 命令式全屏**：与语音提测后的确认流程同一份饼干视图；`earned=0` 不弹。
+ *   ④ **复习只发积分、不发饼干**（prd §7.6a / §7.12）：结算成功 toast 积分并返回生词本，
+ *      不再弹饼干到账全屏。到期小考 / 随机抽查 / 提前复习都按每个答对的词 2 积分计。
  * ⚠️ 来源是「一键复习」还是「随便复习」决定进不进结算（`mode` 随每次提交带上）。
  * ⚠️ 自动播发音是这张卡的题面，不是锦上添花 —— 听不到就答不了，所以给显式播放钮兜底。
  */
@@ -50,12 +48,13 @@ interface SessionState {
   submitted: boolean
   submitting: boolean
   submitError: string
-  /** 服务端回来的结果（下次复习时间 / 饼干） */
+  /** 服务端回来的结果（下次复习时间） */
   result: VocabReviewResult | null
   nextDueText: string
   answered: number
   correctCount: number
-  earned: number
+  /** 整场结算得到的积分（0 = 全错 / 没题） */
+  pointsEarned: number
   progressText: string
   emptyText: string
   summaryText: string
@@ -69,7 +68,7 @@ interface SessionState {
   sessionId: string
   /** 每张卡的服务端对错（进度条 / 结果页用；null = 还没答） */
   results: Array<boolean | null>
-  /** 整场结算结果（饼干是一次性下发的） */
+  /** 整场结算结果（积分是一次性下发的） */
   settle: VocabSessionSettleResult | null
   settling: boolean
   settleError: string
@@ -92,7 +91,7 @@ function blankSession(mode: 'due' | 'extra'): SessionState {
     nextDueText: '',
     answered: 0,
     correctCount: 0,
-    earned: 0,
+    pointsEarned: 0,
     progressText: '',
     emptyText: '',
     summaryText: '',
@@ -125,9 +124,6 @@ Page({
   shownAt: 0,
   /** 本页的会话状态快照（与 data 同源，避免模板里算） */
   session: blankSession('due'),
-  /** flashies-three 全屏流程是否正在显示（页面侧标记：done / interrupt / failed 只收尾一次） */
-  flashiesOpen: false,
-
   onLoad(options?: Record<string, string | undefined>) {
     this.setData({ navTop: navPadTop() })
     const mode = options?.mode === 'extra' ? 'extra' : 'due'
@@ -138,16 +134,6 @@ Page({
 
   onUnload() {
     stopAudio()
-    /** 页面已卸载：组件 detached 的 interrupt 不该再触发 navigateBack（正在离开），先收掉流程标记 */
-    this.flashiesOpen = false
-  },
-
-  /**
-   * 切后台 / 跳走：旧 flashies 在 pageLifetimes.hide 里 emit interrupt；组件现在常驻，
-   * 页面自己把同一中断语义接住（饼干已落账 → 收层回生词本）。
-   */
-  onHide() {
-    if (this.flashiesOpen) this.onFlashiesInterrupt()
   },
 
   /** 取一次会话（due / extra），拿到卡后展示第一张 */
@@ -380,7 +366,7 @@ Page({
 
   /**
    * ⭐ 单次复习汇总（用户 2026-12-14 设计稿 pages/me/words/result）：
-   *    每张卡 + 对错列表 + 正确/错误计数；**还没结算饼干**。
+   *    每张卡 + 对错列表 + 正确/错误计数；**还没结算积分**。
    */
   showResult() {
     this.session.phase = 'done'
@@ -405,11 +391,10 @@ Page({
   },
 
   /**
-   * ⭐ **整场结束 → 结算饼干**（用户 2026-12-14 定：完成后一次性下发）。
+   * ⭐ **整场结束 → 结算积分**（用户 2026-12-23 定，prd §7.6a / §7.12）。
    *
-   * ⚠️ 结算失败**不 finish**：留在当前卡、给「重试」—— 否则这一场的饼干就永久丢了。
-   * ⚠️ `earned=0`（全错 / 提前复习 / 到日上限）⇒ **不弹 flashies-three**，直接进总结。
-   * ⚠️ 先结算再弹：闪屏里显示的是服务端已经落账的数字，不是端侧算的。
+   * ⚠️ 结算失败**不离开**：留在汇总页、按钮变「重试结算」—— 否则这一场的积分就永久丢了。
+   * ⚠️ 复习只发积分、不发饼干：不再弹饼干到账全屏；入账数字以服务端返回的 `pointsEarned` 为准。
    */
   async settleAndFinish() {
     if (this.session.settling) return
@@ -418,15 +403,9 @@ Page({
     try {
       const res = await settleVocabReview(this.session.sessionId)
       this.session.settle = res
-      this.session.earned = res.earned
+      this.session.pointsEarned = res.pointsEarned
       this.session.settling = false
-      if (res.earned > 0) {
-        /** ⭐ 与语音提测后的确认流程同一步（同一份配色 / 场景 / 文案） */
-        this.setData({ settling: false, earned: res.earned })
-        this.showEarnedFlashies(res.earned)
-        return
-      }
-      this.setData({ settling: false, earned: res.earned })
+      this.setData({ settling: false, pointsEarned: res.pointsEarned })
       this.leaveAfterSettle()
     } catch (err) {
       this.session.settling = false
@@ -437,84 +416,18 @@ Page({
     }
   },
 
-  /**
-   * 结算后的饼干到账全屏（flashies-three 命令式 API）：
-   *   · 视图来自共享的 cookieFlowStep（配色 / 场景 / 文案只在这一处），cursor 只给 `第 1 步`（不传总步数）；
-   *   · 单屏：show → clicked（组件已锁 loading）→ hide → done → 回生词本；
-   *   · 中断（切后台 / 跳走）→ hide 收层，饼干已落账，同样回生词本。
-   *   · 分包异步化：flashies-three 在 `subpackages/flashies`；等占位替换成真组件后再 show。
-   */
-  showEarnedFlashies(earned: number) {
-    const step = cookieFlowStep(earned)
-    const view: FlashiesViewInput = {
-      cursor: '第 1 步',
-      title: step.title,
-      desc: step.content || '',
-      scene: step.scene,
-      theme: step.theme,
-      actions: [{ key: step.key || 'cookie', label: step.confirm?.text || DEFAULT_CONFIRM_TEXT }],
-    }
-    this.flashiesOpen = true
-    /** 等分包里的真组件就绪再 show；等待期间被中断（flashiesOpen→false）就放弃，不挂起 */
-    void waitForFlashies(this, { alive: () => this.flashiesOpen }).then((flow) => {
-      if (!this.flashiesOpen) return
-      let shown = false
-      try { shown = !!flow && flow.show(view) } catch (e) { console.warn('[flashies-three] show 异常:', e) }
-      if (!shown) this.finishFlashiesLeave()
-    })
-  },
-
-  /** 饼干屏只有一屏：点了按钮 → hide（组件已锁 loading），离场播完 done 才离开 */
-  onFlashiesClicked(e: WechatMiniprogram.CustomEvent) {
-    if (!this.flashiesOpen) return
-    const key = String(((e.detail || {}) as { actionKey?: string }).actionKey || '')
-    if (key && key !== 'cookie') return
-    const flow = this.selectComponent('#flashies-flow') as unknown as FlashiesFlowHandle | null
-    let hidden = false
-    try { hidden = !!flow && !!flow.hide() } catch (e) { console.warn('[flashies-three] hide 异常:', e) }
-    if (!hidden) this.finishFlashiesLeave()
-  },
-
-  /**
-   * flashies-three 上报 failed：参数 / 挂载失败 = 饼干已结算，不再挂住，直接回生词本（leaveAfterSettle 会 toast）。
-   * render（转场启动异常）：组件时钟会走完这一屏，只记日志不提前离开。
-   */
-  onFlashiesFailed(e: WechatMiniprogram.CustomEvent) {
-    const d = (e.detail || {}) as { stage?: string; error?: string }
-    console.warn('[flashies-three] failed:', d.stage || '', d.error || '')
-    if (d.stage === 'render') return
-    this.finishFlashiesLeave()
-  },
-
-  /** 离场播完（done）：回生词本（本次复习完成） */
-  onFlashiesDone() {
-    this.finishFlashiesLeave()
-  },
-
-  /** flashies 被中断（切后台 / 跳走 / 组件销毁）：饼干已经落账，收起弹层 → 回生词本 */
-  onFlashiesInterrupt() {
-    if (!this.flashiesOpen) return
-    const flow = this.selectComponent('#flashies-flow') as unknown as FlashiesFlowHandle | null
-    try { flow?.hide?.() } catch (e) { /* 收尾尽力而为 */ }
-    this.finishFlashiesLeave()
-  },
-
-  /** done / interrupt / failed 共用收尾：只走一次，避免重复 toast + navigateBack */
-  finishFlashiesLeave() {
-    if (!this.flashiesOpen) return
-    this.flashiesOpen = false
-    this.leaveAfterSettle()
-  },
-
-  /** 汇总页的「完成复习」：才触发整场结算；有饼干弹 flashies，没饼干直接走 */
+  /** 汇总页的「完成复习」：才触发整场结算（积分一次性入账） */
   onFinishReview() {
     if (this.session.phase !== 'done' || this.session.cards.length === 0) return
     void this.settleAndFinish()
   },
 
-  /** 结算完成（或没有饼干）→ 回上一页；失败留在汇总页 */
+  /** 结算完成 → 回上一页；失败留在汇总页 */
   leaveAfterSettle() {
-    wx.showToast({ title: this.session.earned > 0 ? '饼干已到账' : '复习完成', icon: 'none' })
+    wx.showToast({
+      title: this.session.pointsEarned > 0 ? '积分 +' + this.session.pointsEarned : '复习完成',
+      icon: 'none',
+    })
     this.onBack()
   },
 

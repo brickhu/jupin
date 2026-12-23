@@ -322,62 +322,6 @@ export async function grantCookies(
 }
 
 /**
- * ⭐ **生词复习的饼干**（prd §7.12）—— **整场复习结束后一次性下发**（用户 2026-12-14 定）。
- *
- * 与 `grantCookies` 同一套账本纪律：
- *   · 账本幂等键 `(reason, refType, refId, userId)` = 一场复习只发一次；
- *   · `refId` 是端侧生成的**会话 id**（`vocab_reviews.session_id`），重试回到同一行；
- *   · 金额由生词本服务算好（**单场上限 100 × 正确率，取整**），这里只负责入账。
- *
- * ⚠️⚠️ **调用方必须已经在事务里锁住 `users` 那一行**（`SELECT … FOR UPDATE`）：
- *    同用户的并发结算串行，避免同一场重复查重/写账本。本函数只做
- *    「查重 → 加余额 → 插账本」，不自己算正确率（答题流水在生词本服务里）。
- * ⚠️ 它是 `cookie_ledger` / `users.cookies` 唯一写入方的一部分：
- *    生词本服务只调用它，不许自己写这两张表（domain-write-guard 在钉）。
- *
- * @returns 实际发放的饼干数；**重复结算**时返回上一次的金额（端侧重试仍能看到同一个数）
- */
-export async function grantVocabSessionCookies(
-  tx: Executor,
-  input: { userId: number; sessionId: string; amount: number },
-): Promise<number> {
-  const sessionId = String(input.sessionId ?? '').trim().slice(0, 64)
-  if (!sessionId) return 0
-  const amount = Math.max(0, Math.floor(Number(input.amount) || 0))
-
-  /** ⚠️ 先查重（即使 amount=0 也要查：重复结算要回放上一次的金额） */
-  const [dup] = await tx
-    .select({ delta: cookieLedger.delta })
-    .from(cookieLedger)
-    .where(
-      and(
-        eq(cookieLedger.reason, 'vocab_review_session'),
-        eq(cookieLedger.refType, 'vocab_session'),
-        eq(cookieLedger.refId, sessionId),
-        eq(cookieLedger.userId, input.userId),
-      ),
-    )
-    .limit(1)
-  if (dup) return Number(dup.delta ?? 0)
-  if (amount <= 0) return 0
-
-  await tx
-    .update(users)
-    .set({ cookies: sql`${users.cookies} + ${amount}` })
-    .where(eq(users.id, input.userId))
-
-  await tx.insert(cookieLedger).values({
-    userId: input.userId,
-    delta: amount,
-    reason: 'vocab_review_session',
-    refType: 'vocab_session',
-    refId: sessionId,
-  })
-
-  return amount
-}
-
-/**
  * ⭐⭐ **出账**：扣饼干 + 记一笔负流水。⚠️ 必须在调用方的事务里跑。
  *    用途：花饼干补连胜（用户 2026-12-01 定）。
  * @returns 'ok' | 'insufficient'（余额不够）| 'duplicate'（同一笔已经扣过）

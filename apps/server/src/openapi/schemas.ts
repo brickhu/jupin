@@ -1404,7 +1404,6 @@ export const VocabSummaryResponseSchema = okEnvelope(
       total: z.number().int(),
       dueCount: z.number().int(),
       masteredCount: z.number().int(),
-      todayEarned: z.number().int(),
       exam: VocabExamStateSchema,
     })
     .openapi('VocabSummaryResponse'),
@@ -1448,7 +1447,6 @@ export const VocabReviewSessionResponseSchema = okEnvelope(
       mode: z.enum(['due', 'extra']),
       cards: z.array(VocabReviewCardSchema),
       dueCount: z.number().int(),
-      todayEarned: z.number().int(),
     })
     .openapi('VocabReviewSessionResponse'),
 )
@@ -1468,14 +1466,14 @@ export const VocabReviewResultSchema = okEnvelope(
     .openapi('VocabReviewResult'),
 )
 
-/** ⭐ 一场复习结束后的结算（饼干在这里一次性下发） */
+/** ⭐ 一场复习结束后的结算（积分在这里一次性下发；复习不再发饼干，prd §7.6a / §7.12） */
 export const VocabSessionSettleResponseSchema = okEnvelope(
   z
     .object({
-      earned: z.number().int(),
+      pointsEarned: z.number().int(),
       correctWords: z.number().int(),
       totalWords: z.number().int(),
-      maxReward: z.number().int(),
+      pointsPerCorrectWord: z.number().int(),
     })
     .openapi('VocabSessionSettleResult'),
 )
