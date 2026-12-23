@@ -27,23 +27,6 @@
 
 ## 在做
 
-- [ ] **B398** **出分音效改为按总分十档（用户提供的 10 条素材），撤掉旧 6 条英文人声**
-  · 用户 2026-12-23 定：按出分确认页的总分匹配 `score_sound_effects_0-100` 的 10 个文件 ——
-    0–9 → 01、10–19 → 02 … 90–100 → 10；替代旧版按三维分说的 very fluent / very accurate 等人声。
-  · `lib/score-sound.ts`：按界面显示的一位小数总分向下取十位档（89.96 显示 90.0 → 第 10 档）；
-    缺分 / 非有限分不播。`player-controller` 的 check 带 `scoreSoundSrc`，confirm 300ms 后播一次
-    （同一提交同页一次；听录音 / 点词 / 确认先停），保活 / 去重逻辑沿用。顶部中文点评仍按三维分（6 类）。
-  · 素材：用户给的 10 条 44.1kHz WAV 转 64kbps MP3（~960KB → ~112KB，避开主包 2MiB 限制）；
-    删掉旧 voice-feedback 目录的 6 条 mp3 + manifest 与旧人声生成脚本。
-  **做完的标志**：10 档边界 / 显示取整 / 缺分单测；10 条素材都在包内、preload 表包含它们；
-  旧人声路径零引用；typecheck / tests / build 通过；主包体积仍低于 2MiB。
-
-- [ ] **B397** **逐词回放客户端波形修正：短词补足 200ms、用整句 PCM 能量把词边界外扩，别切掉首尾**
-  · 用户 2026-12-23：讯飞词时间戳粗，the/but 太短常听不到，长词首尾被截。**不重新识别、不改评分**。
-  · 新增 `lib/audio/word-segment.ts`：整句音频解码成 10ms RMS 包络；在词边界 ±50ms 找峰值的 10% 声音线，只向外扩（外全面包络 +10ms 防抖）；短于 200ms 补到 200ms；无包络/解码失败退回纯 padding（±90ms，最短 200ms）。零时长 omission 保持 0 不造声音。
-  · `确认页 onWordScorePlay` / `排行榜 onWordPlay` / `word-score-sheet onPlayMine` 三处共用；不改 `startMs/endMs` 存储值，只在 playAudioUrl 前算修正段。客户端解码复用 `decodeAudio` 缓存。
-  **做完的标志**：纯函数单测（短词/拖尾/长词剪头/rms/零时长/fallback）通过；三处调用点接入；typecheck、全量测试、小程序 build 通过。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3403,6 +3386,23 @@
   · 用户 2026-12-23 定：基础分 = `0.10×accuracy + 0.30×fluency + 0.60×standard`；词均 = 讯飞 `word.total_score` 累计 ÷ 词数；总分 = 基础分×0.6 + 词均×0.4。
   · 撤掉 v5/v6 的自算音节词分（serr/gwpp/phoneQuality 整套不再进分）；`word.dp_message` 不另判 0，词分按讯飞原词分；完整性门槛仍用原始 integrity。保留 sylls/phones 解析数据作诊断。
   **做完的标志**：shared 计分简化与单测；xfyun 解析 word.score 回退为 total_score；类型/schema 版本 v7；PRD 同步；typecheck/tests/build 通过；本地样本 v7 重算。
+
+- [x] **B397** **逐词回放客户端波形修正：短词补足 200ms、用整句 PCM 能量把词边界外扩，别切掉首尾**
+  · 用户 2026-12-23：讯飞词时间戳粗，the/but 太短常听不到，长词首尾被截。**不重新识别、不改评分**。
+  · 新增 `lib/audio/word-segment.ts`：整句音频解码成 10ms RMS 包络；在词边界 ±50ms 找峰值的 10% 声音线，只向外扩（外全面包络 +10ms 防抖）；短于 200ms 补到 200ms；无包络/解码失败退回纯 padding（±90ms，最短 200ms）。零时长 omission 保持 0 不造声音。
+  · `确认页 onWordScorePlay` / `排行榜 onWordPlay` / `word-score-sheet onPlayMine` 三处共用；不改 `startMs/endMs` 存储值，只在 playAudioUrl 前算修正段。客户端解码复用 `decodeAudio` 缓存。
+  **做完的标志**：纯函数单测（短词/拖尾/长词剪头/rms/零时长/fallback）通过；三处调用点接入；typecheck、全量测试、小程序 build 通过。
+
+- [x] **B398** **出分音效改为按总分十档（用户提供的 10 条素材），撤掉旧 6 条英文人声**
+  · 用户 2026-12-23 定：按出分确认页的总分匹配 `score_sound_effects_0-100` 的 10 个文件 ——
+    0–9 → 01、10–19 → 02 … 90–100 → 10；替代旧版按三维分说的 very fluent / very accurate 等人声。
+  · `lib/score-sound.ts`：按界面显示的一位小数总分向下取十位档（89.96 显示 90.0 → 第 10 档）；
+    缺分 / 非有限分不播。`player-controller` 的 check 带 `scoreSoundSrc`，confirm 300ms 后播一次
+    （同一提交同页一次；听录音 / 点词 / 确认先停），保活 / 去重逻辑沿用。顶部中文点评仍按三维分（6 类）。
+  · 素材：用户给的 10 条 44.1kHz WAV 转 64kbps MP3（~960KB → ~112KB，避开主包 2MiB 限制）；
+    删掉旧 voice-feedback 目录的 6 条 mp3 + manifest 与旧人声生成脚本。
+  **做完的标志**：10 档边界 / 显示取整 / 缺分单测；10 条素材都在包内、preload 表包含它们；
+  旧人声路径零引用；typecheck / tests / build 通过；主包体积仍低于 2MiB。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
