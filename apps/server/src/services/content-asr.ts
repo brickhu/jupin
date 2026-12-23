@@ -4,10 +4,11 @@ import { env } from '../env'
 /**
  * ⭐ 内容门槛（2026-12-23 定）：只判断「有没有按原文正常读」，不评价发音好坏。
  *
- * 用千问 `qwen-audio-3.1-asr-flash` 转写；归一化后英文词序列**逐词完全一致**才 match。
+ * 用千问 `qwen-audio-3.1-asr-flash` 转写；归一化后英文词序列按词级 WER 比较，**WER ≤15% 就算 match**
+ * （容忍少量换词 / 漏词 / 多词）。
  * 这是**调用讯飞评分之前的第一道门槛**：
- *   match    ⇒ 才继续调讯飞评分；
- *   mismatch ⇒ 调用方抛 `ReadingMismatchError`，**直接拒绝、不调讯飞**；多读/漏读/乱读都算；
+ *   match（WER ≤15%）    ⇒ 才继续调讯飞评分；
+ *   mismatch（WER >15%） ⇒ 调用方抛 `ReadingMismatchError`，**直接拒绝、不调讯飞**；
  *   unknown  ⇒ ASR 故障/没 key/没转写 ⇒ 按网络失败处理：不调讯飞、不扣能量、让用户重试。
  */
 export const CONTENT_ASR_MODEL = 'qwen-audio-3.1-asr-flash'
@@ -39,7 +40,7 @@ export class ReadingMismatchError extends Error {
   }
 }
 
-/** 对整句 PCM 做一次 Qwen ASR，与原文做逐词相等判定；ASR 任何失败统一返回 unknown。 */
+/** 对整句 PCM 做一次 Qwen ASR，与原文做词级 WER 判定（≤15% 通过）；ASR 任何失败统一返回 unknown。 */
 export async function judgeReadingContent(args: {
   refText: string
   pcm: Uint8Array

@@ -40,6 +40,25 @@ describe('judgeReadingContent —— Qwen ASR 内容门槛', () => {
     expect(v.detail).toContain('the 你发成了completely')
   })
 
+  it('⭐⭐ 15% 容差：20 词错 3 个词（WER=0.15）⇒ match 且不带错词弹窗；错 4 个（0.20）⇒ mismatch', async () => {
+    const refText = 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'
+    const call = async (transcript: string) =>
+      judgeReadingContent({
+        refText,
+        pcm: new Uint8Array(32000),
+        deps: { fetchImpl: (async () => ok(transcript)) as unknown as typeof fetch, apiKey: 'test', endpoint: 'https://example.test/asr' },
+      })
+    const within = await call('one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen alpha beta gamma')
+    expect(within.verdict).toBe('match')
+    expect(within.wer).toBe(0.15)
+    expect(within.detail).toBeUndefined()
+
+    const over = await call('one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen delta alpha beta gamma')
+    expect(over.verdict).toBe('mismatch')
+    expect(over.wer).toBe(0.2)
+    expect(over.detail).toContain('seventeen 你发成了delta')
+  })
+
   it('没有 key / HTTP 失败 / 空转写 ⇒ unknown 交给原门槛兜底（不误杀）', async () => {
     expect((await judgeReadingContent({ ...args, deps: { apiKey: '' } })).verdict).toBe('unknown')
     const bad = (async () => new Response('bad', { status: 500 })) as unknown as typeof fetch
