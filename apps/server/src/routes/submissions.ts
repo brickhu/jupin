@@ -19,6 +19,7 @@ import { releaseChallengeEnergy, holdChallengeEnergy, readEnergyState } from '..
 import { getBestExcluding, getLeaderboardAround, getRank } from '../services/leaderboard'
 import { claimStaleScoring, computeSubmission, finalizeScored, markScoringFailed, MAX_SCORING_ATTEMPTS, rememberInvalidSubmission, runScoring } from '../services/scoring'
 import { EngineRejectedError } from '../engines/types'
+import { ReadingMismatchError } from '../services/content-asr'
 import { sentenceCookiesOf } from '../services/cookies'
 import { confirmSubmission } from '../services/confirm'
 import { describe } from '../services/submission-view'
@@ -375,10 +376,14 @@ submissionsRoutes.openapi(submitRoute, async (c) => {
    */
   let computed: Awaited<ReturnType<typeof computeSubmission>> | null = null
   let engineRejected: { code: string; message: string } | null = null
+  /** ASR 对不上原文：在调讯飞前就拒绝（省掉评测费），同样按 invalid 留 failed 回执 */
+  let contentRejected: { code: string; message: string } | null = null
   try {
     computed = await computeSubmission({ articleId, audioKey, audioUrl: audioUrl ?? null })
   } catch (err) {
-    if (err instanceof EngineRejectedError) {
+    if (err instanceof ReadingMismatchError) {
+      contentRejected = { code: err.code, message: err.message }
+    } else if (err instanceof EngineRejectedError) {
       engineRejected = { code: err.code, message: err.message }
     } else {
       console.error('[submissions] 检测失败 id=' + submissionId + '：' + (err as Error).message)
@@ -405,6 +410,14 @@ submissionsRoutes.openapi(submitRoute, async (c) => {
   }
 
   const chargedState = charged === 'infinite' ? 'infinite' : 'charged'
+  if (contentRejected) {
+    /** ASR 对不上 ⇒ 不调讯飞；留一条 failed 幂等回执后直接 400 */
+    await rememberInvalidSubmission({
+      submissionId, userId, articleId, audioKey, audioUrl: audioUrl ?? null, attemptId,
+      scheduleDate, energyState: chargedState, code: contentRejected.code, error: contentRejected.message,
+    })
+    return c.json({ ok: false, code: contentRejected.code, error: contentRejected.message }, 400)
+  }
   if (engineRejected) {
     /** 留一条 failed 回执：同 attemptId 再提交直接回原错，不再重跑付费流程 */
     await rememberInvalidSubmission({
@@ -415,8 +428,7 @@ submissionsRoutes.openapi(submitRoute, async (c) => {
   }
   if (!computed) return c.json({ ok: false, error: '提交失败，请重试' }, 500)
   if (computed.invalid) {
-    const error =
-      computed.invalidMessage ?? invalidMessageOf(computed.invalid)
+    const error = invalidMessageOf(computed.invalid)
     await rememberInvalidSubmission({
       submissionId, userId, articleId, audioKey, audioUrl: audioUrl ?? null, attemptId,
       scheduleDate, energyState: chargedState, code: computed.invalid, error,

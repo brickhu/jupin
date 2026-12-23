@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { CONTENT_ASR_MODEL, invalidAfterContent, judgeReadingContent } from './content-asr'
+import { CONTENT_ASR_MODEL, judgeReadingContent, ReadingMismatchError } from './content-asr'
 
 const args = {
   refText: 'Simplicity is the ultimate sophistication.',
@@ -49,17 +49,11 @@ describe('judgeReadingContent —— Qwen ASR 内容门槛', () => {
   })
 })
 
-describe('invalidAfterContent —— content verdict 对讯飞 invalid 的覆盖', () => {
-  it('match 覆盖 PRONUNCIATION_ERROR / INCOMPLETE_READING，只要不是乱读就出分', () => {
-    expect(invalidAfterContent('PRONUNCIATION_ERROR', true, 'match')).toBeNull()
-    expect(invalidAfterContent('INCOMPLETE_READING', true, 'match')).toBeNull()
-  })
-  it('mismatch 一律 READING_MISMATCH（即使讯飞原本没报错）', () => {
-    expect(invalidAfterContent(null, true, 'mismatch')).toBe('READING_MISMATCH')
-    expect(invalidAfterContent('PRONUNCIATION_ERROR', true, 'mismatch')).toBe('READING_MISMATCH')
-  })
-  it('unknown 保留原讯飞判；match 但连词级都没有仍不通过', () => {
-    expect(invalidAfterContent('PRONUNCIATION_ERROR', true, 'unknown')).toBe('PRONUNCIATION_ERROR')
-    expect(invalidAfterContent('CONTENT_MISMATCH', false, 'match')).toBe('CONTENT_MISMATCH')
+describe('ReadingMismatchError —— ASR 对不上时在调讯飞前抛出', () => {
+  it('带 code 与具体错词正文', () => {
+    const e = new ReadingMismatchError('the 你发成了de')
+    expect(e.code).toBe('READING_MISMATCH')
+    expect(e.message).toBe('the 你发成了de')
+    expect(e).toBeInstanceOf(Error)
   })
 })

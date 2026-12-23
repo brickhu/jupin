@@ -619,16 +619,20 @@ grabber 支持单击快速下滑：如果是从半屏 step 展开出来的全屏
 - 完整度：**v8 起去掉 `<90` 不出分的门槛**；直接用讯飞原始 `integrity_score` 作为分数上限：
   `最终得分 = min(0.65×基础分 + 0.35×词均, 基础分×完整度/100)`。完整度低会压低总分，但仍出分、仍可上榜。
   ⚠️ System One 假漏读复核已从评测链路移除（不再调用、不再改 wordMean）。
-- **内容门槛（2026-12-23 起，判「有没有按原文正常读」）**：每份拿到讯飞结果的提交都调
-  `qwen-audio-3.1-asr-flash`（整段 16k PCM 转 WAV；**不把原文当提示词**），拿转写和原文做
-  词级 WER 比较（小写 / 标点 / 撇号 / 连字符归一化；`WER ≤20%` 算对得上）。
-  · **对得上 ⇒ 通过内容门槛**：一律不再用讯飞的词级 `dp`、音节 `serr_msg`、音节均分、`integrity`
+- **内容门槛（2026-12-23 起，判「有没有按原文正常读」）—— ASR 先行，决定是否调讯飞**：
+  `qwen-audio-3.1-asr-flash`（整段 16k PCM 转 WAV；**不把原文当提示词**）在讯飞之前调用，
+  转写和原文做词级 WER 比较（小写 / 标点 / 撇号 / 连字符归一化；`WER ≤20%` 算对得上）。
+  · **对得上 ⇒ 才调讯飞评分**：一律不用讯飞的词级 `dp`、音节 `serr_msg`、音节均分、`integrity`
     或 `word.total_score` 来决定有没有资格出分；照常按 v8 公式算分（分数高低另说）。
     这是「只要不是乱发音就给分；发音好坏交给标准度权重」的核心口径。
-  · 对不上 ⇒ `READING_MISMATCH`，标题「部分单词没读对」，正文列具体错词（照 `the 你发成了de` / `xxx 没读出来` / `多读了 xxx`），不出分、不上榜（只留一条 failed 幂等回执，不算成绩）。
-  · ASR 没 key / 网络失败 / 没返回转写 ⇒ `unknown`：**不再回退讯飞词级 / 音节报错门槛**；只保留空词级 `CONTENT_MISMATCH` 兜底，有词就正常算分。
-  · 讯飞 `is_rejected=true` / `except_info != 0` 在 `xfyun.ts` 就先抛
-    `EngineRejectedError`（`VOICE_NOT_DETECTED` / `AUDIO_QUALITY_LOW`），仍先于 ASR 拒收。
+  · **对不上 ⇒ 直接抛 `ReadingMismatchError`，不调讯飞、不出分、不上榜**：
+    `READING_MISMATCH`，标题「部分单词没读对」，正文列具体错词（照 `the 你发成了de` / `xxx 没读出来` / `多读了 xxx`）；
+    留一条 failed 幂等回执（不算成绩）。
+  · ASR 没 key / 网络失败 / 没返回转写 ⇒ `unknown`：无法判定内容，**仍调讯飞评分**（不拦内容），
+    只保留空词级 `CONTENT_MISMATCH` 兜底。
+  · 讯飞在评分被调起后才可能抛 `is_rejected=true` / `except_info != 0`
+    （`EngineRejectedError`: `VOICE_NOT_DETECTED` / `AUDIO_QUALITY_LOW`），按 invalid 处理。
+    原翻唱「ASR 与讯飞并行」方案已撤：乱读不能先花钱调讯飞。
 - **讯飞词级 / 音节报错彻底不再是有效性门槛（2026-12-23）**：
   `checkValidity` 只在 `words.length === 0` 返回 `CONTENT_MISMATCH`；
   `word.dp_message != 0`（漏读/增读/回读/替换）、`syll.serr_msg != 0`、

@@ -27,6 +27,14 @@
 
 ## 在做
 
+- [ ] **B408** **ASR 先行再决定是否调讯飞：mismatch 直接拒绝，不花讯飞钱**
+  · 用户 2026-12-23：不能并行，先 ASR，对得上原文才调讯飞出分。
+  · `computeSubmission`：归一化后先 `judgeReadingContent`；mismatch 抛 `ReadingMismatchError`（code+错词正文），
+    match/unknown 才 `getEngine().score`；match 后不再跑内容 gate；删除 `invalidAfterContent` / `computed.invalidMessage`。
+  · 路由 catch `ReadingMismatchError` → 扣能量后写 failed 幂等回执并 400；异步 `runScoring` 映射 invalid。
+    实测 30s 不一致样本 ASR 约1.25s 即回错（无讯飞日志）。
+  **做完的标志**：ASR-first 流程与错误类型测试；mismatch 不调用引擎（实测/日志）；typecheck/test/check:docs/build 通过；PRD 同步。
+
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。

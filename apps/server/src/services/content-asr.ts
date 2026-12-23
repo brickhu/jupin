@@ -1,13 +1,14 @@
 import { pcmToWav, transcriptMatchOf, wordMismatchContent } from '@jushuo/shared'
-import type { InvalidCode } from '@jushuo/shared'
 import { env } from '../env'
 
 /**
  * ⭐ 内容门槛（2026-12-23 定）：只判断「有没有按原文正常读」，不评价发音好坏。
  *
  * 用千问 `qwen-audio-3.1-asr-flash` 转写，再做本地词级 WER 匹配。
- * 匹配通过 ⇒ 内容门槛通过（讯飞词级 / 音节报错早已不是门槛）；不匹配 ⇒ 整次当 READING_MISMATCH（弹窗标题“部分单词没读对”）。
- * 网络失败 / 没配 key / 模型没给转写 ⇒ unknown，调用方按原来的讯飞门槛兜底。
+ * 这是**调用讯飞评分之前的第一道门槛**：
+ *   match    ⇒ 才继续调讯飞评分；
+ *   mismatch ⇒ 调用方抛 `ReadingMismatchError`，**直接拒绝、不调讯飞**；
+ *   unknown  ⇒ 内容无法判定，仍继续调讯飞评分，但不按内容不符拦截。
  */
 export const CONTENT_ASR_MODEL = 'qwen-audio-3.1-asr-flash'
 const ENDPOINT = 'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation'
@@ -27,20 +28,15 @@ export interface ContentDeps {
   endpoint?: string
 }
 
-/**
- * 把内容判定套到原有讯飞 invalid 上（纯函数）：
- *   match    → 清空讯飞侧 invalid（有词级结果时）——「只要不是乱发音就给分」；
- *   mismatch → READING_MISMATCH（乱读 / 读错）；
- *   unknown  → 保留原判（ASR 挂了才回退到讯飞门槛）。
- */
-export function invalidAfterContent(
-  engineInvalid: InvalidCode | null,
-  hasWords: boolean,
-  verdict: ContentVerdict['verdict'],
-): InvalidCode | null {
-  if (verdict === 'match' && hasWords) return null
-  if (verdict === 'mismatch') return 'READING_MISMATCH'
-  return engineInvalid
+/** 内容门槛失败（READING_MISMATCH）：在调讯飞前直接抛，路由/异步链路按 invalid 处理。 */
+export class ReadingMismatchError extends Error {
+  readonly code = 'READING_MISMATCH' as const
+  readonly detail: string
+  constructor(detail?: string) {
+    super(detail || '部分单词没读对')
+    this.name = 'ReadingMismatchError'
+    this.detail = detail || ''
+  }
 }
 
 /** 对整句 PCM 做一次 Qwen ASR，与原文做 WER 匹配。任何失败都退回 unknown（不拦人）。 */
@@ -76,7 +72,7 @@ export async function judgeReadingContent(args: {
       signal: AbortSignal.timeout(30_000),
     })
     if (!res.ok) {
-      console.warn(`[content-asr] Qwen ASR HTTP ${res.status}，退回讯飞门槛`)
+      console.warn(`[content-asr] Qwen ASR HTTP ${res.status}，内容未知，继续讯飞评分`)
       return { verdict: 'unknown' }
     }
     const json = (await res.json()) as {
@@ -86,7 +82,7 @@ export async function judgeReadingContent(args: {
     }
     const transcript = String(json.output?.text ?? json.text ?? '').trim()
     if (!transcript) {
-      console.warn('[content-asr] Qwen ASR 没有返回转写，退回讯飞门槛')
+      console.warn('[content-asr] Qwen ASR 没有返回转写，内容未知，继续讯飞评分')
       return { verdict: 'unknown' }
     }
     const m = transcriptMatchOf(args.refText, transcript)
@@ -102,7 +98,7 @@ export async function judgeReadingContent(args: {
       ...(m.matched ? {} : { detail: wordMismatchContent(args.refText, transcript) }),
     }
   } catch (err) {
-    console.warn('[content-asr] Qwen ASR 调用失败，退回讯飞门槛：' + (err as Error).message)
+    console.warn('[content-asr] Qwen ASR 调用失败，内容未知，继续讯飞评分：' + (err as Error).message)
     return { verdict: 'unknown' }
   }
 }

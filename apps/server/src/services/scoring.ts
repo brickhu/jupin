@@ -16,7 +16,7 @@ import { getMyBest } from './leaderboard'
 import { syncParticipation } from './participations'
 import { normalizeAudio, PCM_BYTES_PER_SEC } from './audio'
 import { archiveRecording } from './recording'
-import { invalidAfterContent, judgeReadingContent } from './content-asr'
+import { judgeReadingContent, ReadingMismatchError } from './content-asr'
 
 /**
  * ⭐ 打分任务 —— 全产品唯一花钱的地方，也是唯一「慢」的地方。
@@ -118,7 +118,8 @@ function startHeartbeat(submissionId: string): () => void {
  *
  * ⚠️ 它**只依赖入参**（句子 / 音频 key / 签名地址），不依赖 submissions 行 ——
  *    所以路由可以在建行之前调用它。
- * ⚠️ 会抛：`EngineRejectedError`（引擎判无效：乱读 / 信噪比太低）或普通 Error
+ * ⚠️ 会抛：`ReadingMismatchError`（ASR 先判对不上原文，**未调讯飞**）、
+ *    `EngineRejectedError`（引擎判无效：没读出话 / 信噪比太低）或普通 Error
  *    （文章不在库 / 读音频失败 / 归一化失败）。调用方按**类型**分流，别按文案。
  * ⚠️ `mark` 是调用方的分段计时器，这里只负责往里写时间戳。
  */
@@ -129,8 +130,6 @@ export interface ComputedSubmission {
   score: number
   /** 内容有效性判定：非 null = 这次不该出分 */
   invalid: InvalidCode | null
-  /** invalid 的专属正文（如 ASR 对不上时的「the 你发成了de」）；缺省由 invalidMessageOf 生成 */
-  invalidMessage?: string
   audioBytes: number
   audioDurationMs: number
   pcmForArchive: Uint8Array | null
@@ -178,8 +177,6 @@ let audioDurationMs = Math.round((audio.byteLength / PCM_BYTES_PER_SEC) * 1000)
 let pcmForArchive: Uint8Array | null = null
 let result
 let refText = ''
-/** Qwen ASR 内容门槛与讯飞评分并行跑（都只依赖归一化后的同一份 PCM） */
-let contentTask: ReturnType<typeof judgeReadingContent> | null = null
 
 try {
   // ⭐⭐ 归一化 —— 客户端传上来的**不一定是裸 PCM**：同一份代码，
@@ -204,8 +201,12 @@ try {
 
   /** 文章整行已经在上方读出，直接取 text；不再为同一段正文多查一次库 */
   refText = article.text ?? ''
-  /** 先把 ASR 发出去，再等讯飞：两个远程调用并行，总耗时取 max 而非相加 */
-  contentTask = judgeReadingContent({ refText, pcm: normalized.pcm })
+  /** ⭐ 先 ASR：对不上原文就立刻拒绝，**不调讯飞**（省掉一次付费评测） */
+  const content = await judgeReadingContent({ refText, pcm: normalized.pcm })
+  if (content.verdict === 'mismatch') {
+    throw new ReadingMismatchError(content.detail)
+  }
+  /** match 或 ASR 不可用 unknown：才进讯飞出分。unknown 不误杀 */
   result = await getEngine().score({ refText, audio: normalized.pcm })
   mark.engineDone = Date.now()
 } catch (err) {
@@ -256,30 +257,12 @@ const referenceWordCount = Array.isArray(article.words) && article.words.length 
  * qwen-audio-3.1-asr-flash 内容门槛负责（用户 2026-12-23 定）。
  */
 let invalid = checkValidity(words, result.dimensions)
-let invalidMessage: string | undefined
-
-/**
- * ⭐ 内容门槛（2026-12-23 定）：Qwen ASR 转写 vs 原文（WER ≤20%）。
- *   match    ⇒ 通过（无论讯飞词级 / 音节报错 / 完整度如何，只要不是乱发音就给分）
- *   mismatch ⇒ READING_MISMATCH（乱发音 / 读的不是这句）
- *   unknown  ⇒ 保持上面 checkValidity 的原判（没配 key / 网络失败不误杀）
- * ⚠️ 必须对所有有讯飞结果的提交跑，不能只跑原 invalid：
- *    「乱发音但讯飞给高分」正是要拦的情况；代价约 ¥0.00013 / 9 秒（远低于讯飞）。
- *    它已在上面和讯飞评分并行发出，这里只等结果。
- */
-// ⚠️ 不在这里判失败：调用方决定（同步链路直接 400，异步链路落 failed）。
-if (contentTask) {
-  const content = await contentTask
-  invalid = invalidAfterContent(invalid, words.length > 0, content.verdict)
-  if (content.verdict === 'mismatch') invalidMessage = content.detail
-}
 
 /*
- * 延迟优化（2026-12-23）：
- *   ① 删除 System One 假漏读复核 —— ASR 内容门槛接管后不再改 wordMean，也不再串行花一次模型调用；
- *   ② 删除未参与评分的 pitch/F0 诊断 —— 不再下载/解码标准音、也不再每把跑 YIN；
- *   ③ 内容 ASR 与讯飞并行；不再重复查正文、不做无用 F0。
- * 以下直接用 scoreSentence 的 v8 公式；pitch 字段保留 API 兼容（默认 100，不再现算）。
+ * 到这里已经过了 ASR 内容门槛（mismatch 已在上方抛 ReadingMismatchError，讯飞未调用）。
+ * 讯飞侧只剩空词级 CONTENT_MISMATCH；v8 的词级/音节/完整度门槛都已删除。
+ * System One 假漏读复核与 pitch/F0 诊断也已删除（不进分且拖慢提交）。
+ * pitch 字段保留 API 兼容（默认 100，不再现算）。
  */
 const breakdown = scoreSentence(words, {
   ...(result.dimensions ?? {}),
@@ -291,7 +274,7 @@ if (!breakdown) {
 }
 
 
-  return { result, breakdown, score, invalid, ...(invalidMessage ? { invalidMessage } : {}), audioBytes, audioDurationMs, pcmForArchive }
+  return { result, breakdown, score, invalid, audioBytes, audioDurationMs, pcmForArchive }
 }
 
 /**
@@ -454,17 +437,18 @@ export async function runScoring(submissionId: string): Promise<void> {
       computed = await computeSubmission({ articleId, audioKey, audioUrl, mark })
     } catch (err) {
       /**
-       * 计费分界与以前一致：
-       *   · `EngineRejectedError`（引擎答了、判这段音频无效）⇒ invalid
-       *   · 其它（读音频 / 归一化 / 网络 / 解析）⇒ infra
+       * `EngineRejectedError`（讯飞判这段音频无效）/ `ReadingMismatchError`（ASR 对不上原文）
+       * 都按 invalid；其它（读音频 / 归一化 / 网络 / 解析）按 infra 退回。
        */
+      if (err instanceof ReadingMismatchError) {
+        return fail(submissionId, err.message, 'invalid', err.code)
+      }
       const kind = err instanceof EngineRejectedError ? 'invalid' : 'infra'
       const code = err instanceof EngineRejectedError ? err.code : undefined
       return fail(submissionId, (err as Error).message, kind, code)
     }
     if (computed.invalid) {
-      const error =
-        computed.invalidMessage ?? invalidMessageOf(computed.invalid)
+      const error = invalidMessageOf(computed.invalid)
       return fail(submissionId, error, 'invalid', computed.invalid)
     }
     const { result, breakdown, score, audioBytes, audioDurationMs, pcmForArchive } = computed

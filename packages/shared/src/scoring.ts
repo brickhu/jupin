@@ -204,7 +204,7 @@ export function checkValidity(words: ScorableWord[], _signals: SentenceSignals =
   return null
 }
 
-/** 根据无效码生成给前端弹窗显示的那句话（READING_MISMATCH 的错词明细由服务端 invalidMessage 覆盖）。 */
+/** 根据无效码生成给前端弹窗显示的兜底文案（READING_MISMATCH 的错词正文由 ReadingMismatchError.message 带回）。 */
 export function invalidMessageOf(code: InvalidCode): string {
   if (code === 'INCOMPLETE_READING') {
     /** 旧码兼容旧缓存；v8 起完整度不再拦分 */
