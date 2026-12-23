@@ -27,12 +27,6 @@
 
 ## 在做
 
-- [ ] **B401** **无效提交的具体原因展示 + 统一弹窗（首次 / 轮询 / 缓存 / 预检）**
-  · 用户 2026-12-23：前端要展示具体错误原因，并统一用弹窗。
-  · 新增 shared `pronunciationErrorSummary` / `invalidMessageOf`：词级列漏读/增读/回读/读错 + 词名；音节列「词 · 音节（分数）」；完整度带分数。服务端同步 / 异步 invalid 都用这句。
-  · 小程序 `submit` 的 invalid catch 和异步 `pollOnce` 的 invalid 分支改走同一个 `promptInvalid`（`wx.showModal`），不再 toast；轮询无效也缓存 invalidCode/message，保留录音，确认"抹除录音"才清。
-  **做完的标志**：shared 摘要/消息单测；提交与轮询无效均弹窗且带详细原因；全量 typecheck/test、build 通过。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3420,6 +3414,12 @@
   · 用户 2026-12-23：B399 太粗暴；音节报错的还要看音节得分，`syll_score >60` 算过。
   · `checkValidity` 音节条件改为 `err !=0 && !(score > 60)`；**词级 dp≠normal / 句子级 is_rejected / except_info 不变**。
   **做完的标志**：shared 单测覆盖 80/61 放过、60/40 拒收、err 2048 同规则、词级 omission 仍拒；typecheck/tests/PRD 同步。
+
+- [x] **B401** **无效提交的具体原因展示 + 统一弹窗（首次 / 轮询 / 缓存 / 预检）**
+  · 用户 2026-12-23：前端要展示具体错误原因，并统一用弹窗。
+  · 新增 shared `pronunciationErrorSummary` / `invalidMessageOf`：词级列漏读/增读/回读/读错 + 词名；音节列「词 · 音节（分数）」；完整度带分数。服务端同步 / 异步 invalid 都用这句。
+  · 小程序 `submit` 的 invalid catch 和异步 `pollOnce` 的 invalid 分支改走同一个 `promptInvalid`（`wx.showModal`），不再 toast；轮询无效也缓存 invalidCode/message，保留录音，确认"抹除录音"才清。
+  **做完的标志**：shared 摘要/消息单测；提交与轮询无效均弹窗且带详细原因；全量 typecheck/test、build 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
