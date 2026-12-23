@@ -107,11 +107,11 @@ describe('transcriptMatchOf —— 内容门槛', () => {
   })
 
   it('⭐⭐ 15% 取整：20 词里 3 个不同错词 / 漏词 / 多词通过，4 个拒绝', () => {
-    const ref = 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'
-    const replaced3 = ref.replace(/eighteen nineteen twenty$/, 'alpha beta gamma')
-    const replaced4 = ref.replace(/seventeen eighteen nineteen twenty$/, 'delta alpha beta gamma')
-    const missing3 = ref.replace(/ eighteen nineteen twenty$/, '')
-    const missing4 = ref.replace(/ seventeen eighteen nineteen twenty$/, '')
+    const ref = 'alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango'
+    const replaced3 = ref.replace(/romeo sierra tango$/, 'wronga wrongb wrongc')
+    const replaced4 = ref.replace(/quebec romeo sierra tango$/, 'wrongd wronga wrongb wrongc')
+    const missing3 = ref.replace(/ romeo sierra tango$/, '')
+    const missing4 = ref.replace(/ quebec romeo sierra tango$/, '')
     const extra3 = ref + ' extraa extrab extrac'
     const extra4 = ref + ' extraa extrab extrac extrad'
     for (const transcript of [replaced3, missing3, extra3]) {
@@ -192,8 +192,36 @@ describe('transcriptMatchOf —— 内容门槛', () => {
     expect(transcriptMatchOf('five', '05').matched).toBe(true)
     expect(transcriptMatchOf('twenty', '20').matched).toBe(true)
     expect(transcriptMatchOf('It costs five dollars', 'It costs 5 dollars').matched).toBe(true)
+    expect(transcriptMatchOf('Three apples', '3 apples').matched).toBe(true)
+    expect(transcriptMatchOf('three apples', '3 apples').matched).toBe(true)
+    expect(transcriptMatchOf('twenty-five people', '25 people').matched).toBe(true)
+    expect(transcriptMatchOf('one hundred and five', '105').matched).toBe(true)
+    expect(transcriptMatchOf('one hundred five', '105').matched).toBe(true)
     expect(wrongWordsOf('five cats', 'six cats')).toEqual(['five'])
     expect(wordMismatchContent('five cats', 'six cats')).toContain('five 你发成了six')
+  })
+
+  it('⭐ 年份：2026 ↔ twenty twenty-six / two thousand and twenty-six；1998 ↔ nineteen ninety-eight', () => {
+    expect(transcriptMatchOf('In 2026 we start', 'In twenty twenty-six we start').matched).toBe(true)
+    expect(transcriptMatchOf('In 2026 we start', 'In twenty twenty six we start').matched).toBe(true)
+    expect(transcriptMatchOf('In 2026 we start', 'In two thousand and twenty-six we start').matched).toBe(true)
+    expect(transcriptMatchOf('In two thousand twenty-six we start', 'In 2026 we start').matched).toBe(true)
+    expect(transcriptMatchOf('In 1998 it began', 'In nineteen ninety-eight it began').matched).toBe(true)
+    expect(transcriptMatchOf('In 2026 we start', 'In 2025 we start').matched).toBe(false)
+    /** 两位年份对仍按原词展示 */
+    expect(wrongWordsOf('in 2026', 'in 2027')).toEqual(['2026'])
+  })
+
+  it('⭐ 百分比：10% ↔ ten percent ↔ 10 percent ↔ ten per cent；25% ↔ twenty-five percent', () => {
+    for (const spoken of ['ten percent', '10 percent', 'ten per cent']) {
+      expect(transcriptMatchOf('10% growth', `${spoken} growth`).matched).toBe(true)
+    }
+    expect(transcriptMatchOf('ten percent growth', '10% growth').matched).toBe(true)
+    expect(transcriptMatchOf('25% growth', 'twenty-five percent growth').matched).toBe(true)
+    expect(transcriptMatchOf('10% growth', '10 percent').matched).toBe(false)
+    expect(transcriptMatchOf('10% growth', '20% growth').matched).toBe(false)
+    expect(transcriptTokensOf('10%')).toEqual(['10', 'percent'])
+    expect(transcriptTokensOf('ten per cent')).toEqual(['ten', 'percent'])
   })
 
   it('顺序错误 / 短句里的错词都拒绝', () => {

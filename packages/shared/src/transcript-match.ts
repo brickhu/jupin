@@ -3,7 +3,8 @@
  *
  * 只判断是不是在按原文正常读，不评价发音准不准：
  *   · 归一化：小写、弯撇号、标点、连字符、多余空白；英文数词与阿拉伯数字等价
- *     （zero–twenty、整十 thirty–ninety；`05` 与 `5` 同义），错词展示仍用原词形；
+ *     （`three` ↔ `3`、`twenty-five` ↔ `25`、`2026` ↔ `twenty twenty-six` / `two thousand and twenty-six`），
+ *     百分比 `10%` ↔ `ten percent`（`%` 与 `per cent` 都归一为 `percent`）；错词展示仍用原词形；
  *   · 非英文内容：转写里出现非拉丁字母语言字符（中 / 日 / 韩 / 俄等）→ 直接 mismatch；
  *   · 词级对齐后：
  *       - 换词 / 漏词按原词记错；原文没有的多读词按听到的词记错；相同单词错多次只算 1 个错词；
@@ -17,36 +18,45 @@ export const TRANSCRIPT_MATCH_MAX_WER = 0.15
 /** 容忍错词数上限：长句也不超过 10 个错词 */
 export const TRANSCRIPT_MATCH_MAX_ERRORS = 10
 
-/** 英文数词（单个词）→ 阿拉伯数字；只收常用基数词 0–20 与整十 */
-const NUMBER_WORDS: Record<string, string> = {
-  zero: '0',
-  one: '1',
-  two: '2',
-  three: '3',
-  four: '4',
-  five: '5',
-  six: '6',
-  seven: '7',
-  eight: '8',
-  nine: '9',
-  ten: '10',
-  eleven: '11',
-  twelve: '12',
-  thirteen: '13',
-  fourteen: '14',
-  fifteen: '15',
-  sixteen: '16',
-  seventeen: '17',
-  eighteen: '18',
-  nineteen: '19',
-  twenty: '20',
-  thirty: '30',
-  forty: '40',
-  fifty: '50',
-  sixty: '60',
-  seventy: '70',
-  eighty: '80',
-  ninety: '90',
+/** 英文数词（单个词）→ 数字 */
+const NUMBER_UNITS: Record<string, number> = {
+  zero: 0,
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+}
+const NUMBER_TEENS: Record<string, number> = {
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+  thirteen: 13,
+  fourteen: 14,
+  fifteen: 15,
+  sixteen: 16,
+  seventeen: 17,
+  eighteen: 18,
+  nineteen: 19,
+}
+const NUMBER_TENS: Record<string, number> = {
+  twenty: 20,
+  thirty: 30,
+  forty: 40,
+  fifty: 50,
+  sixty: 60,
+  seventy: 70,
+  eighty: 80,
+  ninety: 90,
+}
+const NUMBER_SCALES: Record<string, number> = {
+  thousand: 1000,
+  million: 1000 * 1000,
+  billion: 1000 * 1000 * 1000,
 }
 
 /**
@@ -98,14 +108,22 @@ const NON_ENGLISH_LANGUAGE_RANGES: readonly (readonly [number, number])[] = [
   [0x20000, 0x2fa1f],
 ]
 
-/** 归一化成词（保留原词形）：`Don't stop—it's 2026.` → ['dont','stop','its','2026'] */
-export function transcriptTokensOf(text: string): string[] {
-  const norm = String(text ?? '')
+/** 预处理：NFKC / 小写 / 去撇号 / 百分号与 per cent 归一 / 去千分位逗号 / 标点转空格 */
+function preparedTextOf(text: string): string {
+  return String(text ?? '')
     .normalize('NFKC')
     .toLowerCase()
     .replace(/[’‘`']/g, '')
+    .replace(/%/g, ' percent ')
+    .replace(/\bper\s+cent\b/g, ' percent ')
+    .replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()
+}
+
+/** 归一化成词（保留原词形与数词写法）：`Don't stop—it's 2026.` → ['dont','stop','its','2026'] */
+export function transcriptTokensOf(text: string): string[] {
+  const norm = preparedTextOf(text)
   return norm ? norm.split(/\s+/) : []
 }
 
@@ -125,46 +143,212 @@ export function nonEnglishContentOf(text: string): string {
   return found
 }
 
-/** 比较键：英文数词 → 数字、纯数字去前导 0、其余用原词（展示仍用原词形） */
-function compareKeyOf(token: string): string {
-  const mapped = NUMBER_WORDS[token]
-  if (mapped !== undefined) return mapped
-  if (/^\d+$/.test(token)) return token.replace(/^0+(?=\d)/, '')
-  return token
+const DIGITS_RE = /^\d+$/
+
+function digitsKeyOf(token: string): string {
+  return token.replace(/^0+(?=\d)/, '')
 }
 
-function referenceKeysOf(tokens: readonly string[]): Set<string> {
-  const set = new Set<string>()
-  for (const t of tokens) set.add(compareKeyOf(t))
-  return set
-}
-
-function wordEditDistance(a: readonly string[], b: readonly string[]): number {
-  const ka = a.map(compareKeyOf)
-  const kb = b.map(compareKeyOf)
-  let prev = Array.from({ length: kb.length + 1 }, (_, i) => i)
-  for (let i = 1; i <= ka.length; i++) {
-    const cur = new Array<number>(kb.length + 1)
-    cur[0] = i
-    for (let j = 1; j <= kb.length; j++) {
-      cur[j] = Math.min(
-        prev[j]! + 1, // 漏了一个词
-        cur[j - 1]! + 1, // 多了一个词
-        prev[j - 1]! + (ka[i - 1] === kb[j - 1] ? 0 : 1), // 换了一个词
-      )
+/** 解析 0–99 的英文数词（tens 可带一个 1–9 的 units；零不跟单位） */
+function parseUnder100(words: string[], start: number): { value: number; end: number } | null {
+  const w = words[start]
+  if (w === undefined) return null
+  const tens = NUMBER_TENS[w]
+  if (tens !== undefined) {
+    let value = tens
+    let end = start + 1
+    const next = words[end]
+    const unit = next !== undefined ? NUMBER_UNITS[next] : undefined
+    if (unit !== undefined && unit > 0) {
+      value += unit
+      end += 1
     }
-    prev = cur
+    return { value, end }
   }
-  return prev[kb.length] ?? 0
+  const teens = NUMBER_TEENS[w]
+  if (teens !== undefined) return { value: teens, end: start + 1 }
+  const unit = NUMBER_UNITS[w]
+  if (unit !== undefined) return { value: unit, end: start + 1 }
+  return null
+}
+
+function isEnglishNumberStart(w: string): boolean {
+  return NUMBER_UNITS[w] !== undefined || NUMBER_TEENS[w] !== undefined || NUMBER_TENS[w] !== undefined
+}
+
+/**
+ * 从 start 开始解析一段英文整数（可含 hundred / thousand / million / billion 与可选的 and）：
+ *   twenty five → 25；one hundred and five → 105；two thousand and twenty-six → 2026；three → 3。
+ * 解析不到返回 null（调用方按普通词处理）。
+ */
+function parseEnglishNumber(words: string[], start: number): { value: number; end: number } | null {
+  let i = start
+  let total = 0
+  let current = 0
+  let consumed = false
+  while (i < words.length) {
+    const w = words[i]!
+    if (w === 'and') {
+      const next = words[i + 1]
+      if (!consumed || !next || (!isEnglishNumberStart(next) && NUMBER_SCALES[next] === undefined)) break
+      i += 1
+      continue
+    }
+    if (w === 'hundred') {
+      if (current === 0) break
+      current *= 100
+      i += 1
+      consumed = true
+      continue
+    }
+    const scale = NUMBER_SCALES[w]
+    if (scale !== undefined) {
+      if (current === 0) break
+      total += current * scale
+      current = 0
+      i += 1
+      consumed = true
+      continue
+    }
+    const small = parseUnder100(words, i)
+    if (small) {
+      /** under-100 的数词只允许接在 100 的整数倍后面（one hundred twenty three）；逗号列举的 one two 各自成词 */
+      if (current !== 0 && (current < 100 || current % 100 !== 0)) break
+      current += small.value
+      i = small.end
+      consumed = true
+      continue
+    }
+    break
+  }
+  if (!consumed) return null
+  return { value: total + current, end: i }
+}
+
+/** 比较用 token：key 是归一后的比较键（数字统一成阿拉伯数字串），label 是展示原词形 */
+interface MatchToken {
+  key: string
+  label: string
+  /** 来自英文数词解析（用于年份读法合并）；阿拉伯数字 token 不带这个标记 */
+  wordNumber?: boolean
+  value?: number
+}
+
+/**
+ * 把原文 / 转写变成比较用 token 序列：
+ *   · 阿拉伯数字 token → 去前导 0 的字符串（3、2026）；
+ *   · 英文数词短语 → 数字键（three → 3、twenty-five → 25、two thousand and twenty-six → 2026）；
+ *   · 相邻两个 10–99 的英文数词短语 → 年份读法（twenty twenty-six → 2026、nineteen ninety-eight → 1998）；
+ *   · 其余词保持原词；`%` 已预处理成 percent，所以 10% 与 ten percent 都是 [10, percent]。
+ * ⚠️ 形如 one two three 的单个小数词序列不会并成 123（parseEnglishNumber 每个只吃一个词）。
+ */
+function compareTokensOf(text: string): MatchToken[] {
+  const words = transcriptTokensOf(text)
+  const tokens: MatchToken[] = []
+  for (let i = 0; i < words.length; ) {
+    const w = words[i]!
+    if (DIGITS_RE.test(w)) {
+      tokens.push({ key: digitsKeyOf(w), label: w })
+      i += 1
+      continue
+    }
+    const parsed = isEnglishNumberStart(w) ? parseEnglishNumber(words, i) : null
+    if (parsed) {
+      tokens.push({
+        key: String(parsed.value),
+        label: words.slice(i, parsed.end).join(' '),
+        wordNumber: true,
+        value: parsed.value,
+      })
+      i = parsed.end
+      continue
+    }
+    tokens.push({ key: w, label: w })
+    i += 1
+  }
+  /** 年份读法：两个相邻的 10–99 英文数词短语（twenty twenty-six / nineteen ninety-eight）合成四位年份 */
+  const out: MatchToken[] = []
+  for (let i = 0; i < tokens.length; ) {
+    const a = tokens[i]!
+    const b = tokens[i + 1]
+    if (
+      a.wordNumber === true &&
+      b?.wordNumber === true &&
+      a.value !== undefined &&
+      b.value !== undefined &&
+      a.value >= 10 &&
+      a.value <= 99 &&
+      b.value >= 10 &&
+      b.value <= 99
+    ) {
+      const year = a.value * 100 + b.value
+      out.push({ key: String(year), label: `${a.label} ${b.label}` })
+      i += 2
+    } else {
+      out.push(a)
+      i += 1
+    }
+  }
+  return out
+}
+
+interface InternalOp {
+  kind: 'replace' | 'delete' | 'insert'
+  reference?: MatchToken
+  heard?: MatchToken
+}
+
+/** 词级对齐（按比较键）：返回对齐结果与参考 / 转写两侧的比较 token */
+function alignMatchTokens(reference: string, transcript: string): {
+  reference: MatchToken[]
+  transcript: MatchToken[]
+  ops: InternalOp[]
+} {
+  const a = compareTokensOf(reference)
+  const b = compareTokensOf(transcript)
+  const dp: number[][] = Array.from({ length: a.length + 1 }, (_, i) => {
+    const row = new Array<number>(b.length + 1).fill(0)
+    row[0] = i
+    return row
+  })
+  for (let j = 0; j <= b.length; j++) dp[0]![j] = j
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      dp[i]![j] =
+        a[i - 1]!.key === b[j - 1]!.key
+          ? dp[i - 1]![j - 1]!
+          : 1 + Math.min(dp[i - 1]![j - 1]!, dp[i - 1]![j]!, dp[i]![j - 1]!)
+    }
+  }
+  const rev: InternalOp[] = []
+  let i = a.length
+  let j = b.length
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && a[i - 1]!.key === b[j - 1]!.key) {
+      i--
+      j--
+    } else if (i > 0 && j > 0 && dp[i]![j] === dp[i - 1]![j - 1]! + 1) {
+      rev.push({ kind: 'replace', reference: a[i - 1], heard: b[j - 1] })
+      i--
+      j--
+    } else if (i > 0 && dp[i]![j] === dp[i - 1]![j]! + 1) {
+      rev.push({ kind: 'delete', reference: a[i - 1] })
+      i--
+    } else {
+      rev.push({ kind: 'insert', heard: b[j - 1] })
+      j--
+    }
+  }
+  return { reference: a, transcript: b, ops: rev.reverse() }
 }
 
 export interface TranscriptMatch {
   matched: boolean
-  /** 词级 WER（编辑距离 ÷ 原文词数；只作日志诊断，不是门槛） */
+  /** 词级 WER（对齐编辑数 ÷ 原文词数；只作日志诊断，不是门槛） */
   wer: number
   /** 去重后的错词（换词 / 漏词记原词，原文没有的多读记听到的词；同词只出现一次；重复词不算） */
   wrongWords: string[]
-  /** 原文已有的词被多读出来的次数（每个多读词一项；不拒收、暂不改分，只记录供观察） */
+  /** 原文已有的词被多读出来的次数（每个多读词一项；不拒收、暂不改分，只记录观察） */
   repetitions: string[]
   /** 转写里的非英文文字片段（空串 = 无）；非空直接不通过 */
   nonEnglish: string
@@ -191,34 +375,34 @@ export function allowedWrongWordsOf(referenceWordCount: number): number {
  * 每个多读词一项（`it it it` 相对原文一个 `it` → ['it','it']）；空原文 / 空转写返回 []。
  */
 export function repetitionsOf(reference: string, transcript: string): string[] {
-  const keys = referenceKeysOf(transcriptTokensOf(reference))
-  if (keys.size === 0) return []
+  const { reference: refTokens, ops } = alignMatchTokens(reference, transcript)
+  const keys = new Set(refTokens.map((t) => t.key))
   const reps: string[] = []
-  for (const op of wordMismatches(reference, transcript)) {
+  if (keys.size === 0) return reps
+  for (const op of ops) {
     if (op.kind !== 'insert' || !op.heard) continue
-    if (keys.has(compareKeyOf(op.heard))) reps.push(op.heard)
+    if (keys.has(op.heard.key)) reps.push(op.heard.label)
   }
   return reps
 }
 
 /**
  * ⭐ 去重后的错词表：换词 / 漏词记原词（reference），原文没有的多读记听到的词（heard）；
- * 相同单词出现多次只保留一次（按比较键去重：同词、five/5 都算同一个词）。
+ * 相同单词出现多次只保留一次（按比较键去重：同词、three/3 都算同一个词）。
  * ⚠️ 原文已有的词被多读（重复词）不算错词，只计入 `repetitionsOf`（暂不扣分）。
  */
 export function wrongWordsOf(reference: string, transcript: string): string[] {
-  const refTokens = transcriptTokensOf(reference)
-  const keys = referenceKeysOf(refTokens)
+  const { reference: refTokens, ops } = alignMatchTokens(reference, transcript)
+  const keys = new Set(refTokens.map((t) => t.key))
   const seen = new Set<string>()
   const words: string[] = []
-  for (const op of wordMismatches(reference, transcript)) {
-    const word = op.kind === 'insert' ? op.heard : op.reference
-    if (!word) continue
-    const key = compareKeyOf(word)
-    if (op.kind === 'insert' && keys.has(key)) continue
-    if (seen.has(key)) continue
-    seen.add(key)
-    words.push(word)
+  for (const op of ops) {
+    const tok = op.kind === 'insert' ? op.heard : op.reference
+    if (!tok) continue
+    if (op.kind === 'insert' && keys.has(tok.key)) continue
+    if (seen.has(tok.key)) continue
+    seen.add(tok.key)
+    words.push(tok.label)
   }
   return words
 }
@@ -228,13 +412,31 @@ export function transcriptMatchOf(reference: string, transcript: string): Transc
   const rt = transcriptTokensOf(reference)
   const ht = transcriptTokensOf(transcript)
   const nonEnglish = nonEnglishContentOf(transcript)
-  const edits = wordEditDistance(rt, ht)
-  const wer = rt.length === 0 ? 1 : edits / rt.length
   const allowedErrors = allowedWrongWordsOf(rt.length)
   /** 空转写不算「错 0 个词」；非英文内容直接不通过 */
   const gateOk = rt.length > 0 && ht.length > 0 && nonEnglish === ''
-  const wrongWords = gateOk ? wrongWordsOf(reference, transcript) : []
-  const repetitions = gateOk ? repetitionsOf(reference, transcript) : []
+  const aligned = gateOk ? alignMatchTokens(reference, transcript) : null
+  const refKeys = new Set((aligned?.reference ?? []).map((t) => t.key))
+  const wrongWords: string[] = []
+  const repetitions: string[] = []
+  const seenWrong = new Set<string>()
+  for (const op of aligned?.ops ?? []) {
+    if (op.kind === 'insert') {
+      if (!op.heard) continue
+      if (refKeys.has(op.heard.key)) {
+        repetitions.push(op.heard.label)
+      } else if (!seenWrong.has(op.heard.key)) {
+        seenWrong.add(op.heard.key)
+        wrongWords.push(op.heard.label)
+      }
+    } else if (op.reference) {
+      if (seenWrong.has(op.reference.key)) continue
+      seenWrong.add(op.reference.key)
+      wrongWords.push(op.reference.label)
+    }
+  }
+  const edits = aligned?.ops.length ?? 0
+  const wer = rt.length === 0 ? 1 : edits / rt.length
   return {
     matched: gateOk && wrongWords.length <= allowedErrors,
     wer: Math.round(wer * 10000) / 10000,
@@ -257,44 +459,11 @@ export interface WordMismatchOp {
 
 /** 词级对齐 → 非 equal 的操作（给弹窗列出「原词 → 听成什么」）；数词与数字先按比较键归一 */
 export function wordMismatches(reference: string, transcript: string): WordMismatchOp[] {
-  const a = transcriptTokensOf(reference)
-  const b = transcriptTokensOf(transcript)
-  const ka = a.map(compareKeyOf)
-  const kb = b.map(compareKeyOf)
-  const dp: number[][] = Array.from({ length: ka.length + 1 }, (_, i) => {
-    const row = new Array<number>(kb.length + 1).fill(0)
-    row[0] = i
-    return row
-  })
-  for (let j = 0; j <= kb.length; j++) dp[0]![j] = j
-  for (let i = 1; i <= ka.length; i++) {
-    for (let j = 1; j <= kb.length; j++) {
-      dp[i]![j] =
-        ka[i - 1] === kb[j - 1]
-          ? dp[i - 1]![j - 1]!
-          : 1 + Math.min(dp[i - 1]![j - 1]!, dp[i - 1]![j]!, dp[i]![j - 1]!)
-    }
-  }
-  const rev: WordMismatchOp[] = []
-  let i = ka.length
-  let j = kb.length
-  while (i > 0 || j > 0) {
-    if (i > 0 && j > 0 && ka[i - 1] === kb[j - 1]) {
-      i--
-      j--
-    } else if (i > 0 && j > 0 && dp[i]![j] === dp[i - 1]![j - 1]! + 1) {
-      rev.push({ kind: 'replace', reference: a[i - 1]!, heard: b[j - 1]! })
-      i--
-      j--
-    } else if (i > 0 && dp[i]![j] === dp[i - 1]![j]! + 1) {
-      rev.push({ kind: 'delete', reference: a[i - 1]! })
-      i--
-    } else {
-      rev.push({ kind: 'insert', heard: b[j - 1]! })
-      j--
-    }
-  }
-  return rev.reverse()
+  return alignMatchTokens(reference, transcript).ops.map((op) => ({
+    kind: op.kind,
+    ...(op.reference ? { reference: op.reference.label } : {}),
+    ...(op.heard ? { heard: op.heard.label } : {}),
+  }))
 }
 
 /**

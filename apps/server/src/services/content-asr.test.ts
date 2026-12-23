@@ -41,22 +41,22 @@ describe('judgeReadingContent —— Qwen ASR 内容门槛', () => {
   })
 
   it('⭐⭐ 错词容错：20 词 3 个不同错词（WER=0.15）⇒ match 且不带错词弹窗；4 个（0.20）⇒ mismatch', async () => {
-    const refText = 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'
+    const refText = 'alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango'
     const call = async (transcript: string) =>
       judgeReadingContent({
         refText,
         pcm: new Uint8Array(32000),
         deps: { fetchImpl: (async () => ok(transcript)) as unknown as typeof fetch, apiKey: 'test', endpoint: 'https://example.test/asr' },
       })
-    const within = await call('one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen alpha beta gamma')
+    const within = await call('alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec wronga wrongb wrongc')
     expect(within.verdict).toBe('match')
     expect(within.wer).toBe(0.15)
     expect(within.detail).toBeUndefined()
 
-    const over = await call('one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen delta alpha beta gamma')
+    const over = await call('alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa wrongd wronga wrongb wrongc')
     expect(over.verdict).toBe('mismatch')
     expect(over.wer).toBe(0.2)
-    expect(over.detail).toContain('seventeen 你发成了delta')
+    expect(over.detail).toContain('quebec 你发成了wrongd')
   })
 
   it('⭐ 无下限（短句 0 容错）& 相同单词只算 1 个错词：5 词错 1 个 mismatch；7 词两处 the 错成 a 只算 1 个 ⇒ match', async () => {
@@ -104,6 +104,21 @@ describe('judgeReadingContent —— Qwen ASR 内容门槛', () => {
     expect(v.verdict).toBe('match')
     expect(v.wer).toBe(0)
     expect(v.detail).toBeUndefined()
+  })
+
+  it('⭐ 年份与百分比归一：2026 ↔ twenty twenty-six、10% ↔ ten percent ⇒ match', async () => {
+    const call = async (refText: string, transcript: string) =>
+      judgeReadingContent({
+        refText,
+        pcm: new Uint8Array(32000),
+        deps: { fetchImpl: (async () => ok(transcript)) as unknown as typeof fetch, apiKey: 'test', endpoint: 'https://example.test/asr' },
+      })
+    const year = await call('In 2026 we start', 'In twenty twenty-six we start')
+    expect(year.verdict).toBe('match')
+    expect(year.detail).toBeUndefined()
+    const percent = await call('Sales grew 10% this year', 'Sales grew ten percent this year')
+    expect(percent.verdict).toBe('match')
+    expect(percent.detail).toBeUndefined()
   })
 
   it('⭐ 重复词不拒收：原文 it 一次、转写 it it ⇒ match 并带回重复次数（暂不改分）', async () => {

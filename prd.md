@@ -652,8 +652,12 @@ grabber 支持单击快速下滑：如果是从半屏 step 展开出来的全屏
   · **非英文内容直接拒绝**：ASR 转写里只要出现非英文文字（中文 / 日文 / 韩文 / 俄文等非拉丁字母语言，
     夹在英文里的一个中文字也算）⇒ 直接判 mismatch，不调讯飞；弹窗正文「检测到非英文内容「…」，请用英文朗读」。
     英文标点、数字、带变音符号的拉丁字母（如 café）不算非英文。
-  · **英文数词与阿拉伯数字等价**：比较前把英文数词（zero–twenty、整十 thirty–ninety）与对应阿拉伯数字归一
-    （`Five` ↔ `5`、`05` ↔ `5`）；原文 `Five`、转写 `5` 算对上；错词明细仍展示原词形。
+  · **英文数词与阿拉伯数字等价**：比较前把英文数词与对应阿拉伯数字归一（`Five` ↔ `5`、`05` ↔ `5`），
+    支持单词数词（zero–twenty、整十 thirty–ninety）、多词复合数词（`twenty-five` ↔ `25`、
+    `one hundred and five` ↔ `105`）、标准大数（`two thousand and twenty-six` ↔ `2026`）与年份读法
+    （`twenty twenty-six` ↔ `2026`、`nineteen ninety-eight` ↔ `1998`）；错词明细仍展示原词形。
+  · **百分比等价**：`10%`、`10 percent`、`ten percent` 互相等价（`%` 归一为 `percent`，`per cent` 合并为 `percent`，
+    数字部分按数词规则归一）；`10%` 与 `ten percent` 算对上。
   · **错词数 ≤ 允许错词数（且无非英文内容）⇒ 才调讯飞评分**：不用讯飞的词级 `dp`、音节 `serr_msg`、音节均分、`integrity`
     或 `word.total_score` 来决定有没有资格出分；照常按 v9 公式算分（重复词暂不额外扣分，分数高低另说）。
   · **错词数 > 允许错词数 ⇒ 直接抛 `ReadingMismatchError`，不调讯飞、不出分、不上榜**：
