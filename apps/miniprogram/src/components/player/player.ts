@@ -469,9 +469,6 @@ Component({
     voiceSrc: '',
     voiceSubmissionId: '',
     voiceDurMs: 0,
-    /** 录音 / 已录态：整句 IPA（占译文的位置） */
-    activeIpa: '',
-    /** 录音面板的逐词数据（有音标就逐词排，没有就整句） */
     /** 当前这一句的正文 / 标准音时长 / 词数（录音面板用） */
     activeStdMs: 0,
     activeWords: 0,
@@ -956,7 +953,7 @@ Component({
          *
          * `pause()` 会把"读到第几个词"冻在中间：覆盖态下的句子就成了
          * **一半高亮、一半半透明**（因为减淡是按 `activeWord` 逐词算的）。
-         * 覆盖态展示的是"整句 + 音标 + 操作"，需要的是**统一的完成态**：
+         * 覆盖态展示的是"整句 + 译文 + 操作"，需要的是**统一的完成态**：
          * 所有词一样亮 ⇒ 只能 `stop()`（位置清零、`activeWord` 清掉）。
          * ⚠️ 反过来（覆盖态 → 浏览态）由控制器负责重新起播，不在组件里猜。
          */
@@ -1137,7 +1134,6 @@ Component({
           recLevel: 0,
         })
         const cur = item
-        if (cur) this.setData({ activeIpa: this.ipaOf(cur) })
         /**
          * ⭐ **金句复述**：每次进入 recording（含重录、离开后再进）重新抽一组；
          *    录音中父级就地刷新 props 会再次走到这里 —— 掩码已按词数就位就不再重抽，
@@ -1401,10 +1397,6 @@ Component({
           this.play(from)
         })
       }
-      /** 录音 / 已录态用的是这一句的 IPA 与词数：刷新时同步一次 */
-      if (this.data.phase === 'recording' || this.data.phase === 'recorded' || this.data.phase === 'checking') {
-        this.setData({ activeIpa: this.ipaOf(info) })
-      }
     },
 
     /** 一条 Slide 从契约对象来 */
@@ -1500,12 +1492,6 @@ Component({
         return
       }
       this.setData({ dockScore: next, dockScoreText: text })
-    },
-
-    /** 整句 IPA（词表音标剥掉各自的斜杠，整句只包一对） */
-    ipaOf(info: PlayItemInfo): string {
-      const list = (info.wordIpas ?? []).map((x) => String(x ?? '').replace(/^\/+|\/+$/g, '').trim()).filter(Boolean)
-      return list.length > 0 ? '/' + list.join(' ') + '/' : ''
     },
 
     /** 清掉 confirm 态挂在正文上的那些染色 / 分数卡 / 提交信息 */
@@ -2256,7 +2242,7 @@ Component({
       /**
        * ⚠️ **不在这里打开录音面板**（用户 2026-12-07）：
        *    外部要先在 browsing 态查麦克风权限；权限没过就根本不该出现录音 UI。
-       *    面板的打开/计时/音标全部推迟到 `applyOverlay('recording')`（= 权限通过、状态真的切了）。
+       *    面板的打开/计时全部推迟到 `applyOverlay('recording')`（= 权限通过、状态真的切了）。
        */
       const info = this.data.scratch.item
       this.emitStateChange({

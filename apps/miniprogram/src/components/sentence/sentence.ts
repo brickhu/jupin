@@ -4,11 +4,11 @@
  * parts    = [{ lead, word, trail, syllables? }]（标点在词两侧，下标与词一一对应）
  * variants = ['score-0' | … | 'score-90']（逐词 10 档色阶；缺省 plain 不上色）
  * links    = 与 parts 对齐的连读标记（真值 = 画一条弧）
- * recording= true 时文字走音节下划线（underline）
+ * recording= true 时词块走单词下划线（underline，按单词为单位、整词一条）
  * masked   = 与 parts 对齐的布尔数组（金句复述）：true ⇒ 该词块只把单词字符 opacity 0，
- *            占位宽度 / 音节下划线 / 标点 / 连读弧不变；只应在 recording 态传非空数组。
+ *            占位宽度 / 单词下划线 / 标点 / 连读弧不变；只应在 recording 态传非空数组。
  * activeWord / popWord = 阅读推进态：未读 50% / 刚到 1.05 倍
- * ⚠️ variants 的逐词评分标色只用词块背景（20% 分值色），不画下划线；下划线只属于 recording。
+ * ⚠️ variants 的逐词评分标色只用词块背景（20% 分值色），不画下划线；下划线只属于 recording 的单词下划线。
  *    variant 直接传 `score-0..90`，sentence-item.wxml 用字面量翻成 `bg-score-N/20`（避开 slash 重写）。
  * ⭐ confirm / 最佳战绩的结果态里，评分词块的底色按词序依次淡入（sentence-item 的 animate-word-fill +
  *    index 驱动的 animation-delay）。plain / underline 不动 —— 所以只有结果态会播。

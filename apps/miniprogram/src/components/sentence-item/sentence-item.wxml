@@ -12,7 +12,7 @@
 </block>
 <block wx:else>
   <!-- ⭐ 有音节时**始终**用同一组 span；结果标色只用背景色，下划线只属于 recording -->
-  <view wx:if="{{syllables.length}}" class="inline-flex items-baseline px-[0.14em] font-jupin transition-[opacity,background-color] duration-[260ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{dim ? 'opacity-50' : 'opacity-100'}} {{variant === 'score-0' ? 'bg-score-0/20' : variant === 'score-10' ? 'bg-score-10/20' : variant === 'score-20' ? 'bg-score-20/20' : variant === 'score-30' ? 'bg-score-30/20' : variant === 'score-40' ? 'bg-score-40/20' : variant === 'score-50' ? 'bg-score-50/20' : variant === 'score-60' ? 'bg-score-60/20' : variant === 'score-70' ? 'bg-score-70/20' : variant === 'score-80' ? 'bg-score-80/20' : variant === 'score-90' ? 'bg-score-90/20' : ''}} {{variant !== 'plain' && variant !== 'underline' ? 'animate-word-fill' : ''}}"
+  <view wx:if="{{syllables.length}}" class="inline-flex relative items-baseline px-[0.14em] font-jupin transition-[opacity,background-color] duration-[260ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{dim ? 'opacity-50' : 'opacity-100'}} {{variant === 'score-0' ? 'bg-score-0/20' : variant === 'score-10' ? 'bg-score-10/20' : variant === 'score-20' ? 'bg-score-20/20' : variant === 'score-30' ? 'bg-score-30/20' : variant === 'score-40' ? 'bg-score-40/20' : variant === 'score-50' ? 'bg-score-50/20' : variant === 'score-60' ? 'bg-score-60/20' : variant === 'score-70' ? 'bg-score-70/20' : variant === 'score-80' ? 'bg-score-80/20' : variant === 'score-90' ? 'bg-score-90/20' : ''}} {{variant !== 'plain' && variant !== 'underline' ? 'animate-word-fill' : ''}}"
         style="animation-delay:{{index * 60}}ms"
         catchtap="onTap" bindlongpress="onLong">
     <view wx:for="{{viewSyllables}}" wx:key="index" wx:for-item="syl" class="inline-block relative">
@@ -22,9 +22,9 @@
       <view wx:if="{{masked}}" class="absolute inset-0 flex items-center justify-around pointer-events-none">
         <view wx:for="{{syl.dots}}" wx:key="*this" class="flex-none w-[0.12em] h-[0.12em] rounded-full bg-current opacity-30"></view>
       </view>
-      <!-- -- 给改代码的人 -- ⭐ 下划线绝对定位、不占布局；只有 recording 的 underline 显示，结果评分不画线（B227 / B231） -->
-      <view class="absolute left-[5%] right-[5%] bottom-0 h-[1px] bg-current transition-opacity duration-[260ms] {{variant === 'underline' ? 'opacity-40' : 'opacity-0'}}"></view>
     </view>
+    <!-- -- 给改代码的人 -- ⭐ 下划线按**单词**为单位（整词一条、绝对定位不占布局；不再按音节拆短线），只有 recording 的 underline 显示，结果评分不画线（B227 / B231） -->
+    <view class="absolute left-[5%] right-[5%] bottom-0 h-[1px] bg-current transition-opacity duration-[260ms] {{variant === 'underline' ? 'opacity-40' : 'opacity-0'}}"></view>
   </view>
   <!-- -- 给改代码的人 -- 无音节（最佳战绩页的 parts 不带 syllables）走这条：线同样绝对定位，不能改成词块边框 -->
   <view wx:else
@@ -36,6 +36,6 @@
     <view wx:if="{{masked}}" class="absolute inset-0 flex items-center justify-around pointer-events-none">
       <view wx:for="{{textDots}}" wx:key="*this" class="flex-none w-[0.12em] h-[0.12em] rounded-full bg-current opacity-30"></view>
     </view>
-    <view class="absolute left-[5%] right-[5%] bottom-0 transition-opacity duration-[260ms] {{variant === 'underline' ? 'border-b-[1px] border-b-solid border-b-current' : 'opacity-0'}}"></view>
+    <view class="absolute left-[5%] right-[5%] bottom-0 h-[1px] bg-current transition-opacity duration-[260ms] {{variant === 'underline' ? 'opacity-40' : 'opacity-0'}}"></view>
   </view>
 </block>

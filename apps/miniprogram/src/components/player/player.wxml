@@ -99,18 +99,14 @@
 
           <!--
             ⭐ 译文尾部是独立的 inline-block 署名「— name」：一行放得下同行，放不下整块折到下一行。
-               idle 的 max-height 按实际行数算（不写死 400rpx，否则长译文 + 署名会被裁）；
-               收起动画仍走 max-height，由 inline style 把它切到 0。
+               浏览 / 录音 / 已录态都显示（同一套样式；底部不再显示整句 IPA）；max-height 按实际行数算
+               （不写死 400rpx，否则长译文 + 署名会被裁）；检查 / 确认态收起，由 inline style 切到 0。
           -->
           <view wx:if="{{item.translation}}"
-                class="overflow-hidden transition-[opacity,max-height,margin] duration-[280ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{phase === 'idle' ? 'mt-5 opacity-70' : 'mt-0 opacity-0 pointer-events-none'}}"
-                style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx;max-height:{{phase === 'idle' ? item.translationMaxRpx : 0}}rpx">
+                class="overflow-hidden transition-[opacity,max-height,margin] duration-[280ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{phase === 'idle' || phase === 'recording' || phase === 'recorded' ? 'mt-5 opacity-70' : 'mt-0 opacity-0 pointer-events-none'}}"
+                style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx;max-height:{{phase === 'idle' || phase === 'recording' || phase === 'recorded' ? item.translationMaxRpx : 0}}rpx">
             <text class="text-sm leading-[1.6]">{{item.translation}}</text><text wx:if="{{item.author}}" class="inline-block ml-[0.35em] text-sm leading-[1.6]">— {{item.author}}</text>
           </view>
-          <!-- ⭐ IPA 占用译文的位置（整句音标）：checking 时渐隐并收掉高度 -->
-          <text wx:if="{{activeIpa}}"
-                class="text-sm leading-[1.7] font-jupin tracking-[0.02em] overflow-hidden transition-[opacity,max-height,margin] duration-[220ms] ease-[ease] {{phase === 'recording' || phase === 'recorded' ? 'mt-5 opacity-100 max-h-[240rpx]' : 'mt-0 opacity-0 max-h-0'}}"
-                style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">{{activeIpa}}</text>
 
           <!-- ⭐ 译文下面一行：左 = 头像堆叠 + 「N人读」+ ›；右 = 收藏 / 分享 -->
           <view wx:if="{{!item.loading && index === cur}}"

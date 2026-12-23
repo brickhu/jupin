@@ -72,6 +72,20 @@ describe('player 视图分拆', () => {
     expect(PLAYER).not.toContain('max-h-[400rpx]')
   })
 
+  it('⭐ 录音 / 已录态底部显示译文（与浏览态同样式），不再显示整句 IPA', () => {
+    /** 译文在 idle / recording / recorded 都可见且用同一套 mt-5 opacity-70 + translationMaxRpx */
+    const visible = "phase === 'idle' || phase === 'recording' || phase === 'recorded'"
+    expect(PLAYER).toContain(visible)
+    expect(PLAYER).toContain("'mt-5 opacity-70'")
+    expect(PLAYER).toContain('item.translationMaxRpx')
+    expect(PLAYER).not.toContain('activeIpa')
+    expect(PLAYER).not.toContain('font-jupin tracking-[0.02em]')
+    expect(PLAYER).not.toContain('mt-5 opacity-100 max-h-[240rpx]')
+    /** IPA 展示链路不再存在（数据仍留 wordIpas 给词典 / 词表） */
+    expect(PLAYER_TS).not.toContain('activeIpa')
+    expect(PLAYER_TS).not.toContain('ipaOf')
+  })
+
   it('⭐ 封面收敛到 sentence-cover 组件', () => {
     expect(PLAYER).toContain('<sentence-cover')
     expect(PLAYER).toContain('show="{{phase === \'idle\'}}"')

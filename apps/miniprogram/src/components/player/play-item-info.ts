@@ -171,7 +171,7 @@ export interface PlayItemInfo {
    *    `null` / 缺省 = 老句子没写，退回正文当标题。
    */
   challenge?: string | null
-  /** 逐词音标（与 `words` 一一对应；录音面板显示用，缺省 = 不显示音标） */
+  /** 逐词音标（与 `words` 一一对应；词表 / 词典用，缺省 = 无音标数据；录音态不显示 IPA） */
   wordIpas?: string[]
   /** ⭐ 逐词音节分块（与 `words` 一一对应；录音面板按音节显示用，缺省 = 整词一块） */
   wordSyllables?: string[][]

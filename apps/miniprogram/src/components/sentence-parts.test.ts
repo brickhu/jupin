@@ -200,7 +200,7 @@ describe('金句复述（recording 态 masked）', () => {
     expect(punctBranch).not.toContain('masked')
     const linkBranch = /<block wx:if="\{\{type === 'link'\}\}">([\s\S]*?)<\/block>/.exec(ITEM_WXML)?.[1] ?? ''
     expect(linkBranch).not.toContain('masked')
-    /** 音节下划线仍是 sibling：只切 variant === 'underline' 的透明度，不被 masked 牵连 */
+    /** 单词下划线是词块根的 sibling：只切 variant === 'underline' 的透明度，不被 masked 牵连 */
     expect(ITEM_WXML).toContain("{{variant === 'underline' ? 'opacity-40' : 'opacity-0'}}")
     /** 组件属性与句子渲染器逐词透传 */
     expect(ITEM_TS).toContain('masked: { type: Boolean, value: false }')
@@ -239,6 +239,25 @@ describe('金句复述（recording 态 masked）', () => {
   it('⭐ 首页首次参与按钮文案是「复述金句，说出腔调」', () => {
     expect(PLAYER_WXML).toContain('复述金句，说出腔调')
     expect(PLAYER_WXML).not.toContain('说出你的腔调')
+  })
+
+  it('⭐⭐ 录音态下划线按单词为单位：每个词块根一条整词连续线，音节循环内不再画线', () => {
+    const lines = ITEM_WXML.match(/<view class="absolute left-\[5%\] right-\[5%\] bottom-0 h-\[1px\] bg-current[^"]*"><\/view>/g) ?? []
+    expect(lines).toHaveLength(2)
+    for (const line of lines) {
+      expect(line).toContain("{{variant === 'underline' ? 'opacity-40' : 'opacity-0'}}")
+    }
+    /** 两条词块分支的根都 relative：绝对定位的整词线相对整个词块，而不是某个音节 */
+    const wordRoots = [...ITEM_WXML.matchAll(/<view (?:wx:if="\{\{syllables\.length\}\}"|wx:else)[^>]*>/g)].map((m) => m[0])
+    expect(wordRoots).toHaveLength(2)
+    for (const root of wordRoots) expect(root).toContain('relative')
+    /** 音节循环体里只有文字与圆点占位，没有下划线元素（不按音节切短线） */
+    const loop = /<view wx:for="\{\{viewSyllables\}\}"[^>]*>([\s\S]*?)<\/view>\s*<\/view>/.exec(ITEM_WXML)?.[0] ?? ''
+    expect(loop).toContain('syl.dots')
+    expect(loop).not.toContain("variant === 'underline'")
+    expect(loop).not.toContain('h-[1px] bg-current')
+    expect(ITEM_WXML).not.toContain("variant === 'underline' ? 'border-b-[1px]")
+    expect(ITEM_TS).toContain('按**单词**为单位')
   })
 })
 
