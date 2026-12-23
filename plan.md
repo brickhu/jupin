@@ -27,12 +27,6 @@
 
 ## 在做
 
-- [ ] **B399** **强门槛：任意词 / 音节报错（dp_message != 0 或 serr_msg != 0）整次判 invalid，不出分、不上榜**
-  · 用户 2026-12-23 定：音节读错、词块级报错等，但凡有报错就按错误处理，根本不上榜。
-  · `checkValidity` 新增 `PRONUNCIATION_ERROR`：任一词 `dp != normal` 或任一音节 `err !=0` ⇒ invalid；`CONTENT_MISMATCH` / 原始 `integrity<90` 与引擎 `is_rejected`/`except_info` 保持不变。低分但无报错标记仍正常出分。
-  · `invalid` 判定提到假漏读复核之前，omission 先被拦，不能花 System One 去救；同步 / 异步路由返回同一句人话「这次有读错或漏读，修正后再来挑战」；小程序 `INVALID_CODES` 识别新码。
-  **做完的标志**：shared 单测覆盖 dp 四类 / serr 非零 / 正常通过；服务端消息与类型编译；全量 typecheck/test 通过；PRD 同步。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3409,6 +3403,12 @@
     删掉旧 voice-feedback 目录的 6 条 mp3 + manifest 与旧人声生成脚本。
   **做完的标志**：10 档边界 / 显示取整 / 缺分单测；10 条素材都在包内、preload 表包含它们；
   旧人声路径零引用；typecheck / tests / build 通过；主包体积仍低于 2MiB。
+
+- [x] **B399** **强门槛：任意词 / 音节报错（dp_message != 0 或 serr_msg != 0）整次判 invalid，不出分、不上榜**
+  · 用户 2026-12-23 定：音节读错、词块级报错等，但凡有报错就按错误处理，根本不上榜。
+  · `checkValidity` 新增 `PRONUNCIATION_ERROR`：任一词 `dp != normal` 或任一音节 `err !=0` ⇒ invalid；`CONTENT_MISMATCH` / 原始 `integrity<90` 与引擎 `is_rejected`/`except_info` 保持不变。低分但无报错标记仍正常出分。
+  · `invalid` 判定提到假漏读复核之前，omission 先被拦，不能花 System One 去救；同步 / 异步路由返回同一句人话「这次有读错或漏读，修正后再来挑战」；小程序 `INVALID_CODES` 识别新码。
+  **做完的标志**：shared 单测覆盖 dp 四类 / serr 非零 / 正常通过；服务端消息与类型编译；全量 typecheck/test 通过；PRD 同步。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
