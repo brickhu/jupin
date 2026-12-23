@@ -27,11 +27,6 @@
 
 ## 在做
 
-- [ ] **B427** **积分到账前先更新端侧余额：确认 / 复习结算都用服务端总额覆盖 store，再弹积分 Flash**
-  · 用户 2026-12-24：增加积分时肯定要做用户余额更新；闪屏应在服务端与用户余额都已更新之后才出现。
-  · store 新增 `applyPointsTotal(total)`（服务端权威总额，只覆盖不累加；非法值忽略，向下取整、非负）；口语确认 `applyConfirmResult` 在 `refreshMe` 异步刷新之前先 `me.applyPointsTotal(res.points.total)`；生词复习结算在 `showPointsFlashies` 前 `me.applyPointsTotal(res.pointsTotal)`；`pointsFlowStep(points, total)` 文案仍用同一总额。
-  **做完的标志**：store 单测覆盖覆盖/取整/非法值不写；两处调用静态守门在弹 Flash 前更新；PRD 同步；typecheck / test / check:docs / build 通过。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3573,6 +3568,11 @@
   · 用户 2026-12-24：积分 flash 的描述文案：您的总积分已更新为<总额>。
   · `pointsFlowStep(points, total?)` content 用总额（向下取整；缺失/非法回退旧文案）；口语确认传 `res.points.earned, res.points.total`；生词复习结算响应补 `pointsTotal`（服务端在结算事务内 `readPoints(userId, tx)`），前端 `showPointsFlashies(points, total)` 传 `res.pointsEarned, res.pointsTotal`；shared 类型 / OpenAPI schema / 路由描述同步。
   **做完的标志**：shared/miniprogram 文案单测与两处调用静态守门；server 结算单测/类型双向对齐；PRD 同步；typecheck / test / check:docs / build 通过。
+
+- [x] **B427** **积分到账前先更新端侧余额：确认 / 复习结算都用服务端总额覆盖 store，再弹积分 Flash**
+  · 用户 2026-12-24：增加积分时肯定要做用户余额更新；闪屏应在服务端与用户余额都已更新之后才出现。
+  · store 新增 `applyPointsTotal(total)`（服务端权威总额，只覆盖不累加；非法值忽略，向下取整、非负）；口语确认 `applyConfirmResult` 在 `refreshMe` 异步刷新之前先 `me.applyPointsTotal(res.points.total)`；生词复习结算在 `showPointsFlashies` 前 `me.applyPointsTotal(res.pointsTotal)`；`pointsFlowStep(points, total)` 文案仍用同一总额。
+  **做完的标志**：store 单测覆盖覆盖/取整/非法值不写；两处调用静态守门在弹 Flash 前更新；PRD 同步；typecheck / test / check:docs / build 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
