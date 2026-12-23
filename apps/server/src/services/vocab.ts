@@ -26,7 +26,7 @@ import { db, type Executor } from '../db'
 import { articles, dictEntries, users, vocabExams, vocabReviews, vocabWords } from '../db/schema'
 import { lookupDictEntry } from './dict'
 import { dictAudioRefsOfKeys } from './dict-audio'
-import { POINT_REASON, grantPoints } from './points'
+import { POINT_REASON, grantPoints, readPoints } from './points'
 
 /**
  * ⭐⭐ **生词本 + SM-2 复习**（prd §7.12）。
@@ -685,6 +685,7 @@ export async function settleVocabReviewSession(
 
     return {
       pointsEarned: granted.delta,
+      pointsTotal: await readPoints(userId, tx),
       correctWords,
       totalWords,
       pointsPerCorrectWord: POINTS_PER_CORRECT_WORD,

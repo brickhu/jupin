@@ -49,6 +49,7 @@ describe('背单词积分化 + 连战里程碑', () => {
   it('⭐ 复习结算按答对词数发积分（每个答对词 2 分），不再按正确率 / 不设每日上限', () => {
     expect(VOCAB).toContain('vocabReviewPointsOf({ correctWords })')
     expect(VOCAB).toContain('pointsEarned: granted.delta')
+    expect(VOCAB).toContain('pointsTotal: await readPoints(userId, tx)')
     expect(VOCAB).toContain('pointsPerCorrectWord: POINTS_PER_CORRECT_WORD')
     expect(VOCAB).toContain('reason: POINT_REASON.vocab')
     expect(VOCAB).toContain("refType: 'vocab_session'")

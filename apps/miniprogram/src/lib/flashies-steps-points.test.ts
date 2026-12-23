@@ -17,16 +17,24 @@ const SOUNDS = read('../subpackages/flashies/components/flashies-three/sounds.ts
  */
 describe('积分 Flash · pointsFlowStep', () => {
   it('标题「积分+N」/ 深蓝底暖黄字 / scene=points / key=points；只有这一份', () => {
-    const step = pointsFlowStep(42)
+    const step = pointsFlowStep(42, 142)
     expect(step).toEqual({
       key: 'points',
       title: '积分+42',
-      content: '每次确认成绩都会累积，只增不减',
+      content: '您的总积分已更新为142',
       theme: { bg: POINTS_BG, fg: POINTS_FG },
       scene: 'points',
     })
     expect(POINTS_BG).toBe('#2B3A8F')
     expect(POINTS_FG).toBe('#FFF4C2')
+  })
+
+  it('⭐ 描述文案用服务端总额：向下取整；缺总额 / 非法总额才回退旧文案', () => {
+    expect(pointsFlowStep(42, 142.9).content).toBe('您的总积分已更新为142')
+    expect(pointsFlowStep(42, 0).content).toBe('您的总积分已更新为0')
+    expect(pointsFlowStep(42, -5).content).toBe('您的总积分已更新为0')
+    expect(pointsFlowStep(42).content).toBe('每次确认成绩都会累积，只增不减')
+    expect(pointsFlowStep(42, Number.NaN).content).toBe('每次确认成绩都会累积，只增不减')
   })
 
   it('向下取整 / 0 与脏值不出现负数；与饼干一步互不串场景', () => {

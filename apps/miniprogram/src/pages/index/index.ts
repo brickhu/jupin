@@ -1058,7 +1058,7 @@ Page({
     }
     if (gotPoints) {
       /** ⭐ 积分 Flash：与生词复习结算共用 pointsFlowStep（3D 自转积分星） */
-      steps.push(pointsFlowStep(res.points.earned))
+      steps.push(pointsFlowStep(res.points.earned, res.points.total))
     }
     if (firstToday && streak) {
       steps.push({

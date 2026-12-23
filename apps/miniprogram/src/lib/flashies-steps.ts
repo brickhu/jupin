@@ -213,14 +213,21 @@ export const POINTS_FG = '#FFF4C2'
  *
  * 用户 2026-12-24 定：**每次增加积分都要弹这个**——两处入口共用这一份文案 / 配色 / 场景，
  * 不在页面里各写一份。scene = 'points'（自转的 3D 亮黄五角星，无专属入场音）。
+ * 描述文案「您的总积分已更新为{总额}」：总额取服务端当前积分总数（向下取整），端侧不自己累加；
+ * 旧服务端没带总额（undefined / 非法）时才回退旧文案。
  *
  * ⚠️ `points <= 0` 不该调用它 —— 调用方先判（0 分 0 积分，不弹）。
  */
-export function pointsFlowStep(points: number): FlowStep {
+export function pointsFlowStep(points: number, total?: number): FlowStep {
+  const earned = Math.max(0, Math.floor(Number(points) || 0))
+  const totalNum = Number(total)
+  const content = total !== undefined && Number.isFinite(totalNum)
+    ? '您的总积分已更新为' + Math.max(0, Math.floor(totalNum))
+    : '每次确认成绩都会累积，只增不减'
   return {
     key: 'points',
-    title: '积分+' + Math.max(0, Math.floor(Number(points) || 0)),
-    content: '每次确认成绩都会累积，只增不减',
+    title: '积分+' + earned,
+    content,
     theme: { bg: POINTS_BG, fg: POINTS_FG },
     scene: 'points',
   }

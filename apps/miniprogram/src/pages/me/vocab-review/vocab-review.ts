@@ -422,7 +422,7 @@ Page({
       this.session.settling = false
       this.setData({ settling: false, pointsEarned: res.pointsEarned })
       if (res.pointsEarned > 0) {
-        this.showPointsFlashies(res.pointsEarned)
+        this.showPointsFlashies(res.pointsEarned, res.pointsTotal)
         return
       }
       this.leaveAfterSettle()
@@ -437,13 +437,13 @@ Page({
 
   /**
    * 结算后的积分到账全屏（flashies-three 命令式 API）：
-   *   · 视图来自共享的 pointsFlowStep（配色 / 场景 / 文案只在这一处），cursor 只给 `第 1 步`；
+   *   · 视图来自共享的 pointsFlowStep(points, total)（配色 / 场景 / 文案只在这一处；总额取服务端 pointsTotal），cursor 只给 `第 1 步`；
    *   · 单屏：show → clicked（组件已锁 loading）→ hide → done → 回生词本；
    *   · 中断（切后台 / 跳走）→ hide 收层，积分已落账，同样回生词本。
    *   · 分包异步化：flashies-three 在 `subpackages/flashies`；等占位替换成真组件后再 show。
    */
-  showPointsFlashies(points: number) {
-    const step = pointsFlowStep(points)
+  showPointsFlashies(points: number, total: number) {
+    const step = pointsFlowStep(points, total)
     const view: FlashiesViewInput = {
       cursor: '第 1 步',
       title: step.title,

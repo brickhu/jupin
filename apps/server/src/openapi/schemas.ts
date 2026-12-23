@@ -1471,6 +1471,7 @@ export const VocabSessionSettleResponseSchema = okEnvelope(
   z
     .object({
       pointsEarned: z.number().int(),
+      pointsTotal: z.number().int().min(0),
       correctWords: z.number().int(),
       totalWords: z.number().int(),
       pointsPerCorrectWord: z.number().int(),

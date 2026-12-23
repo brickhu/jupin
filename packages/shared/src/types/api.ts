@@ -1840,6 +1840,8 @@ export interface VocabReviewResult {
 export interface VocabSessionSettleResult {
   /** 这一场拿到的积分（0 = 全错 / 没题） */
   pointsEarned: number
+  /** 结算后的当前积分总数（服务端账本汇总；积分 Flash 文案「您的总积分已更新为{总额}」用） */
+  pointsTotal: number
   /** 这一场答对的词数（用于总结） */
   correctWords: number
   /** 这一场一共答了多少词 */

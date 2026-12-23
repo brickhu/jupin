@@ -15,7 +15,8 @@ const STEPS = read(DIR + '../../../lib/flashies-steps.ts')
  */
 describe('生词复习的积分奖励（积分 Flash：points 场景）', () => {
   it('复用共享的 pointsFlowStep 视图，接入 flashies-three，不自己画星星', () => {
-    expect(TS).toContain('pointsFlowStep(points)')
+    expect(TS).toContain('pointsFlowStep(points, total)')
+    expect(TS).toContain('showPointsFlashies(points: number, total: number)')
     expect(TS).toContain("selectComponent('#flashies-flow')")
     expect(TS).toContain('flow.show(view)')
     expect(TS).toContain('flow.hide()')
@@ -38,7 +39,7 @@ describe('生词复习的积分奖励（积分 Flash：points 场景）', () => 
 
   it('单屏 show → clicked → hide → done；pointsEarned=0 不弹；中断 / 失败也收口回生词本', () => {
     expect(TS).toContain('if (res.pointsEarned > 0) {')
-    expect(TS).toContain('this.showPointsFlashies(res.pointsEarned)')
+    expect(TS).toContain('this.showPointsFlashies(res.pointsEarned, res.pointsTotal)')
     expect(TS).toContain("cursor: '第 1 步'")
     expect(TS).toContain("title: step.title")
     expect(TS).toContain("actions: [{ key: step.key || 'points', label: step.confirm?.text || DEFAULT_CONFIRM_TEXT }]")
