@@ -638,26 +638,8 @@ grabber 支持单击快速下滑：如果是从半屏 step 展开出来的全屏
 - 完整度：**v8 起去掉 `<90` 不出分的门槛**；v9 用讯飞原始 `integrity_score` 只给词均项封顶：
   `最终得分 = min(0.80×基础分 + 0.20×词均, 基础分×(完整度/100))`。完整度低只压低词均这 20% 的上限，不影响基础分 80%，仍出分、仍可上榜。
   ⚠️ System One 假漏读复核已从评测链路移除（不再调用、不再改 wordMean）。
-- **内容门槛（2026-12-24 起，判「有没有按原文正常读」）—— System One 单 yes/no 判定，决定是否调讯飞**：
-  · **主判定 = 火山方舟 System One**（`POST /api/v1/systemone`，beta 头 `ark-beta-systemone-api: true`；
-    默认模型 `doubao-seed-2-1-lite-260915`，env `ARK_API_KEY` / `ARK_MODEL` / `ARK_ENDPOINT`）。在讯飞之前调用。
-    输入 = 整段 16k PCM 转 WAV + 原文 + **一个 `choice` 问题，只答 `yes` / `no`**（不拆多个问题、不让它写原因）。
-    提示词用英文（实测比中文版稳定）：“Listen to the recording. Does the speaker read the reference sentence
-    completely and correctly?”；`yes` 需同时满足：没有读错或乱读、没有漏词、没有加入原文没有的词或句子、
-    每个词和整句都听得清；`no` = 任一条不满足。**结巴式重复同一个词不算多读、不因此判否**；
-    正常口音 / 连读 / 弱读 / 语速不影响。**不写数字处理特例**（System One 直接听音频理解语义，`2026` 读
-    `twenty twenty-six` / `two thousand twenty-six`、`10%` 读 `ten percent` 都自然算对；加说明反而干扰）。
-    门槛只看 `choice`；返回的概率与 token 用量只记日志。
-  · **`yes` ⇒ 才调讯飞评分**；**`no` ⇒ 抛 `ReadingMismatchError`**：
-    `READING_MISMATCH`，通用正文「这次朗读没有通过原文核对，可能有读错、漏词、多读或听不清，请对照原文重读」；
-    不调讯飞、不出分、不上榜，留 failed 幂等回执（不算成绩）。
-  · System One 没 key / HTTP 失败 / 超时 / 没有合法的 `yes`·`no` `choice` ⇒ `unknown`，**自动降级到下面的 ASR 文本门槛**；
-    ASR 也 `unknown` ⇒ 按网络失败处理（路由 500，不调讯飞、不扣能量、不落 failed 回执）。
-  · ⚠️ 验证记录：8 条合成 TTS × 2 轮（16k WAV / 英文提示词）合法朗读（含 `two thousand twenty-six` 另一种正确读法、含结巴重复）
-    全部 `yes`，错年份 / 错百分比 / 错词 / 多词 / 漏词全部 `no`；中文版提示词曾把 `two thousand twenty-six` 误判为 `no`。
-    真实人声 / 噪声尚未大批量验证；日志记 `gate=systemone|asr`、`choice`、概率、耗时、tokens。
-- **降级门槛：Qwen ASR 文本比对（仅 System One 不可用时启用，fallback）**：
-  `qwen-audio-3.1-asr-flash`（整段 16k PCM 转 WAV；**不把原文当提示词**）。
+- **内容门槛（2026-12-24 起，判「有没有按原文正常读」）—— ASR 先行，决定是否调讯飞**：
+  `qwen-audio-3.1-asr-flash`（整段 16k PCM 转 WAV；**不把原文当提示词**）在讯飞之前调用。
   转写与原文归一化（小写 / 忽略标点、撇号、连字符、空白）后，按**去重后的错词数**判定：
   `允许错词数 = min(10, floor(原文词数 × 15%))` —— **无下限**（短句按 15% 不足 1 个词时就是 0 容错），
   **上限 10 个词**（长句也不超过 10 个）。换词 / 漏词按原文词记错；**原文没有的多读词**按听到的词记错；
@@ -676,12 +658,12 @@ grabber 支持单击快速下滑：如果是从半屏 step 展开出来的全屏
     （`twenty twenty-six` ↔ `2026`、`nineteen ninety-eight` ↔ `1998`）；错词明细仍展示原词形。
   · **百分比等价**：`10%`、`10 percent`、`ten percent` 互相等价（`%` 归一为 `percent`，`per cent` 合并为 `percent`，
     数字部分按数词规则归一）；`10%` 与 `ten percent` 算对上。
-  · **ASR 错词数 ≤ 允许错词数（且无非英文内容）⇒ 通过降级门槛、才调讯飞评分**：不用讯飞的词级 `dp`、音节 `serr_msg`、音节均分、`integrity`
+  · **错词数 ≤ 允许错词数（且无非英文内容）⇒ 才调讯飞评分**：不用讯飞的词级 `dp`、音节 `serr_msg`、音节均分、`integrity`
     或 `word.total_score` 来决定有没有资格出分；照常按 v9 公式算分（重复词暂不额外扣分，分数高低另说）。
-  · **ASR 错词数 > 允许错词数 ⇒ 直接抛 `ReadingMismatchError`，不调讯飞、不出分、不上榜**：
+  · **错词数 > 允许错词数 ⇒ 直接抛 `ReadingMismatchError`，不调讯飞、不出分、不上榜**：
     `READING_MISMATCH`，标题「部分单词没读对」，正文列具体错词（照 `the 你发成了de` / `xxx 没读出来` / `多读了 xxx`）；
     留一条 failed 幂等回执（不算成绩）。
-  · ASR 没 key / 网络失败 / 超时 / 没返回转写 ⇒ `unknown`：没有任何门槛结论时**按网络失败处理** —— 不调讯飞、不扣能量、
+  · ASR 没 key / 网络失败 / 超时 / 没返回转写 ⇒ `unknown`：**直接按网络失败处理** —— 不调讯飞、不扣能量、
     不落 failed 回执；路由返回 500「提交失败，请重试」，用户可重试整次提交。
   · **讯飞引擎侧唯一拦截**：`is_rejected=true` **且原始总分 `<40`**（极端乱读）⇒
     `EngineRejectedError('VOICE_NOT_DETECTED')`，不出分、不上榜。仅 `is_rejected=true` 但总分 ≥40 → 放行；

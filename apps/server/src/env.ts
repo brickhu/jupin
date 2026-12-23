@@ -168,15 +168,6 @@ const schema = z.object({
   DASHSCOPE_API_KEY: z.string().optional(),
 
   /**
-   * 火山方舟 System One —— 内容门槛主判定（单 yes/no）。没有 key / 调用失败时降级到 Qwen ASR 门槛。
-   * ARK_MODEL / ARK_ENDPOINT 缺省用 content-gate.ts 的默认值（doubao-seed-2-1-lite-260915 /
-   * https://ark.cn-beijing.volces.com/api/v1/systemone）。
-   */
-  ARK_API_KEY: z.string().optional(),
-  ARK_MODEL: z.string().optional(),
-  ARK_ENDPOINT: z.string().url().optional(),
-
-  /**
    * 对象存储实现。
    * ⚠️ 音频必须走对象存储直传 —— 小程序→云托管服务的请求体上限是 100KiB
    *   （官方文档明写，超限报业务错误码 -606001），20 秒音频约 640KB 远超限制。

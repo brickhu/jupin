@@ -27,12 +27,6 @@
 
 ## 在做
 
-- [ ] **B424** **内容门槛主判定改火山方舟 System One：单 yes/no（A：结巴重复不算多读），ASR 作降级**
-  · 用户 2026-12-24：System One 只回答 yes/no——给一段语音 + 原句对比：有没有乱读、多读、漏读、每个词和整句能否听清；用户选 A（结巴式重复同一个词不算多读、不判否）；不写数字特例。
-  · 新增 `content-gate.ts`：16k WAV + 英文提示词（实测比中文稳定）+ 单 `choice` yes/no；yes→match，no→mismatch 通用文案；无 key / 失败 / 超时 / 无合法 choice→unknown 自动降级现有 `judgeReadingContent`（Qwen ASR 归一化规则保留为 fallback）；`gate=systemone|asr`、choice、概率、耗时、tokens 记日志。scoring 改调 gate；不传原文当 ASR prompt；不调讯飞前判定。
-  · 重新接回 ARK 配置：env 加 `ARK_API_KEY`/`ARK_MODEL`/`ARK_ENDPOINT`（optional），`deploy-cloud.mjs` 显式转发，`.env.example` 补注释；无 ARK key 时自动走 ASR，不阻断。
-  **做完的标志**：`content-gate` 单测（yes/no 请求形状与 prompt 含结巴豁免、不含数字特例；mismatch 不调引擎；失败 / 无 choice / 无 key 自动 fallback ASR）；scoring 接线静态守门；env/schema/deploy 同步；typecheck / test / check:docs 通过；PRD 同步。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。

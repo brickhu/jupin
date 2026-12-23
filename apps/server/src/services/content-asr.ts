@@ -2,15 +2,15 @@ import { pcmToWav, transcriptMatchOf, wordMismatchContent } from '@jushuo/shared
 import { env } from '../env'
 
 /**
- * ⭐ 降级内容门槛（System One 不可用时，见 content-gate.ts）：只判断「有没有按原文正常读」，不评价发音好坏。
+ * ⭐ 内容门槛（2026-12-23 定）：只判断「有没有按原文正常读」，不评价发音好坏。
  *
  * 用千问 `qwen-audio-3.1-asr-flash` 转写；归一化后做词级对齐，按**去重后的错词数**判定：
  * 允许错词数 = `min(10, floor(原文词数 × 15%))`（无下限：短句按比例不足 1 个即 0 容错；最多 10 个词；
  * 相同单词错多次只算 1 个）。
  * · 非英文内容（中文 / 日文 / 韩文 / 俄文等非拉丁字母语言）→ 直接 mismatch，不调讯飞；
- * · 英文数词 / 复合数词 / 年份读法 / 百分比与阿拉伯数字等价（five ↔ 5、twenty twenty-six ↔ 2026、10% ↔ ten percent）；
+ * · 英文数词与阿拉伯数字等价（Five ↔ 5、05 ↔ 5）；
  * · 原文已有的词被多读出来（如 it it）是重复词：不算错词、不拒收，只返回 repetitions 记录次数（暂不改分）。
- * 主判定 System One 没 key / 失败 / 超时 / 无合法 choice 时自动降级到这里：
+ * 这是**调用讯飞评分之前的第一道门槛**：
  *   match（错词数 ≤ 允许数）    ⇒ 才继续调讯飞评分；
  *   mismatch（错词数 > 允许数） ⇒ 调用方抛 `ReadingMismatchError`，**直接拒绝、不调讯飞**；
  *   unknown  ⇒ ASR 故障/没 key/没转写 ⇒ 按网络失败处理：不调讯飞、不扣能量、让用户重试。
@@ -20,8 +20,6 @@ const ENDPOINT = 'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal
 
 export interface ContentVerdict {
   verdict: 'match' | 'mismatch' | 'unknown'
-  /** 哪一道内容门槛给出的结论：System One 主判定 / Qwen ASR 降级 */
-  gate?: 'systemone' | 'asr'
   transcript?: string
   wer?: number
   /** 原文已有的词被多读出来的次数（重复词；不拒收、暂不改分，只记录供观察） */

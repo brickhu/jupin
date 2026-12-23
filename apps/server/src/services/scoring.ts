@@ -16,8 +16,7 @@ import { getMyBest } from './leaderboard'
 import { syncParticipation } from './participations'
 import { normalizeAudio, PCM_BYTES_PER_SEC } from './audio'
 import { archiveRecording } from './recording'
-import { ReadingMismatchError } from './content-asr'
-import { judgeReadingContentGate } from './content-gate'
+import { judgeReadingContent, ReadingMismatchError } from './content-asr'
 
 /**
  * ⭐ 打分任务 —— 全产品唯一花钱的地方，也是唯一「慢」的地方。
@@ -119,7 +118,7 @@ function startHeartbeat(submissionId: string): () => void {
  *
  * ⚠️ 它**只依赖入参**（句子 / 音频 key / 签名地址），不依赖 submissions 行 ——
  *    所以路由可以在建行之前调用它。
- * ⚠️ 会抛：`ReadingMismatchError`（内容门槛判不通过原文，**未调讯飞**）、
+ * ⚠️ 会抛：`ReadingMismatchError`（ASR 先判对不上原文，**未调讯飞**）、
  *    `EngineRejectedError`（引擎判无效：没读出话 / 信噪比太低）或普通 Error
  *    （文章不在库 / 读音频失败 / 归一化失败）。调用方按**类型**分流，别按文案。
  * ⚠️ `mark` 是调用方的分段计时器，这里只负责往里写时间戳。
@@ -202,19 +201,19 @@ try {
 
   /** 文章整行已经在上方读出，直接取 text；不再为同一段正文多查一次库 */
   refText = article.text ?? ''
-  /** ⭐ 先过内容门槛（System One 单 yes/no；不可用时自动降级 ASR）：不通过就立刻拒绝，**不调讯飞**（省掉一次付费评测） */
-  const content = await judgeReadingContentGate({ refText, pcm: normalized.pcm })
+  /** ⭐ 先 ASR：对不上原文就立刻拒绝，**不调讯飞**（省掉一次付费评测） */
+  const content = await judgeReadingContent({ refText, pcm: normalized.pcm })
   /**
-   * 内容门槛（System One 与降级 ASR）都没有结论 ⇒ 按网络失败处理（走 infra：不扣能量、不落 failed 回执），
+   * ASR 故障 / 没 key / 没转写 ⇒ 按网络失败处理（走 infra：不扣能量、不落 failed 回执），
    * 让用户重试整次提交；**绝不带着未知内容继续调讯飞**。
    */
   if (content.verdict === 'unknown') {
-    throw new Error('朗读内容校验服务暂时不可用，请稍后重试')
+    throw new Error('语音识别服务暂时不可用，请稍后重试')
   }
   if (content.verdict === 'mismatch') {
     throw new ReadingMismatchError(content.detail)
   }
-  /** 只有 match（System One 判 yes；或降级 ASR 达到容差）才进讯飞评分；不通过在上面被拒绝 */
+  /** 只有 match（去重错词数 ≤ min(10, floor(词数×15%))）才进讯飞评分；超过容差在上面被拒绝 */
   result = await getEngine().score({ refText, audio: normalized.pcm })
   mark.engineDone = Date.now()
 } catch (err) {
@@ -267,7 +266,7 @@ const referenceWordCount = Array.isArray(article.words) && article.words.length 
 let invalid = checkValidity(words, result.dimensions)
 
 /*
- * 到这里已经过了内容门槛（mismatch 已在上方抛 ReadingMismatchError，讯飞未调用）。
+ * 到这里已经过了 ASR 内容门槛（mismatch 已在上方抛 ReadingMismatchError，讯飞未调用）。
  * 讯飞侧只剩空词级 CONTENT_MISMATCH；v8 的词级/音节/完整度门槛都已删除。
  * 总分按 v9 的 55/40/05 基础分 + 80/20 混合，再与 `基础分×完整度/100` 取 min。
  * System One 假漏读复核与 pitch/F0 诊断也已删除（不进分且拖慢提交）。
@@ -446,7 +445,7 @@ export async function runScoring(submissionId: string): Promise<void> {
       computed = await computeSubmission({ articleId, audioKey, audioUrl, mark })
     } catch (err) {
       /**
-       * `EngineRejectedError`（讯飞判这段音频无效）/ `ReadingMismatchError`（内容门槛判不通过原文）
+       * `EngineRejectedError`（讯飞判这段音频无效）/ `ReadingMismatchError`（ASR 对不上原文）
        * 都按 invalid；其它（读音频 / 归一化 / 网络 / 解析）按 infra 退回。
        */
       if (err instanceof ReadingMismatchError) {
