@@ -5,7 +5,8 @@ import { env } from '../env'
  * ⭐ 内容门槛（2026-12-23 定）：只判断「有没有按原文正常读」，不评价发音好坏。
  *
  * 用千问 `qwen-audio-3.1-asr-flash` 转写；归一化后做词级对齐，按**去重后的错词数**判定：
- * 允许错词数 = `clamp(floor(原文词数 × 15%), 1, 10)`（至少 1 个词、最多 10 个词；相同单词错多次只算 1 个）。
+ * 允许错词数 = `min(10, floor(原文词数 × 15%))`（无下限：短句按比例不足 1 个即 0 容错；最多 10 个词；
+ * 相同单词错多次只算 1 个）。
  * 这是**调用讯飞评分之前的第一道门槛**：
  *   match（错词数 ≤ 允许数）    ⇒ 才继续调讯飞评分；
  *   mismatch（错词数 > 允许数） ⇒ 调用方抛 `ReadingMismatchError`，**直接拒绝、不调讯飞**；
@@ -40,7 +41,7 @@ export class ReadingMismatchError extends Error {
   }
 }
 
-/** 对整句 PCM 做一次 Qwen ASR，按去重错词数判定（≤ clamp(15%,1,10) 通过）；ASR 任何失败统一返回 unknown。 */
+/** 对整句 PCM 做一次 Qwen ASR，按去重错词数判定（≤ min(10, floor(15%)) 通过）；ASR 任何失败统一返回 unknown。 */
 export async function judgeReadingContent(args: {
   refText: string
   pcm: Uint8Array

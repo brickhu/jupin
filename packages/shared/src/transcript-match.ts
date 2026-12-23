@@ -5,13 +5,11 @@
  *   · 小写、弯撇号、标点、连字符、多余空白、非英文字符不做要求；
  *   · 归一化后的英文词 / 数字序列做词级对齐，换词 / 漏词 / 多词都算错词；
  *   · **相同单词错多次只算 1 个错词**（按词面去重）；
- *   · `允许错词数 = clamp(floor(原文词数 × 15%), 1, 10)`：下限 1 个词、上限 10 个词；
+ *   · `允许错词数 = min(10, floor(原文词数 × 15%))`：无下限（短句按比例不足 1 个即 0 容错）、上限 10 个词；
  *   · 去重错词数 ≤ 允许错词数算对得上；超过算对不上，由调用方按 READING_MISMATCH 拒绝。
- *   · WER 只记录作日志诊断，不再决定门槛（短句下限 1 个词时 WER 可能 >15% 仍通过）。
+ *   · WER 只记录作日志诊断，不再决定门槛（同词去重后错词数可能少于原始编辑距离）。
  */
 export const TRANSCRIPT_MATCH_MAX_WER = 0.15
-/** 容忍错词数下限：短句也至少容 1 个错词 */
-export const TRANSCRIPT_MATCH_MIN_ERRORS = 1
 /** 容忍错词数上限：长句也不超过 10 个错词 */
 export const TRANSCRIPT_MATCH_MAX_ERRORS = 10
 
@@ -49,14 +47,14 @@ export interface TranscriptMatch {
   wer: number
   /** 去重后的错词（换词 / 漏词记原词，多读记听到的词；同词只出现一次） */
   wrongWords: string[]
-  /** 本次允许的错词数 = clamp(floor(原文词数 × 15%), 1, 10)；原文为空 → 0 */
+  /** 本次允许的错词数 = min(10, floor(原文词数 × 15%))；原文为空 → 0 */
   allowedErrors: number
   referenceTokens: string[]
   transcriptTokens: string[]
 }
 
 /**
- * ⭐ 允许的错词数：`clamp(floor(原文词数 × 15%), 1, 10)`。
+ * ⭐ 允许的错词数：`min(10, floor(原文词数 × 15%))`；无下限（短句按比例不足 1 个即 0 容错）。
  * 0 个词（空原文）没有可对的词 → 0，交给 matched 的空原文守卫直接拒绝。
  */
 export function allowedWrongWordsOf(referenceWordCount: number): number {
@@ -64,7 +62,7 @@ export function allowedWrongWordsOf(referenceWordCount: number): number {
   if (n === 0) return 0
   /** +1e-9 避免 20×0.15 这类乘积浮点略低于整数 */
   const byRatio = Math.floor(n * TRANSCRIPT_MATCH_MAX_WER + 1e-9)
-  return Math.min(TRANSCRIPT_MATCH_MAX_ERRORS, Math.max(TRANSCRIPT_MATCH_MIN_ERRORS, byRatio))
+  return Math.min(TRANSCRIPT_MATCH_MAX_ERRORS, byRatio)
 }
 
 /**
