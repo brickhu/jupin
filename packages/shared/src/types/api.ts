@@ -192,7 +192,7 @@ export interface SubmissionStatusResponse {
   failKind?: 'invalid' | 'infra'
   /**
    * ⭐ 细分错误码（只在 `failKind === 'invalid'` 时可能有）：
-   *   `VOICE_NOT_DETECTED` / `AUDIO_QUALITY_LOW` / `CONTENT_MISMATCH` / `INCOMPLETE_READING`
+   *   `VOICE_NOT_DETECTED` / `AUDIO_QUALITY_LOW` / `CONTENT_MISMATCH` / `INCOMPLETE_READING` / `PRONUNCIATION_ERROR`
    * ⚠️ 端侧按它给**不同的提示**（环境太吵 / 没听清 / 没检测到朗读），
    *    不要拿 error 文案去匹配。
    */

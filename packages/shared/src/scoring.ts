@@ -43,8 +43,8 @@ export interface ScorableWord {
   score: number
   /** 增漏信息；仅诊断 / 完整度兜底，不再拿来改词分 */
   dp?: 'normal' | 'omission' | 'insertion' | 'repetition' | 'mispronunciation'
-  /** 音节明细；只用于旧诊断字段 syllableMean，不进词均 */
-  sylls?: { score: number }[]
+  /** 音节明细；score 进旧诊断字段 syllableMean，err≠0 用于强门槛 */
+  sylls?: { score: number; err?: number }[]
 }
 
 export interface SentenceSignals {
@@ -188,18 +188,23 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
 }
 
 /**
- * ⭐⭐ **有效性判定**（2026-12-23 定，v6；v7 未变）—— 打分之前拦：
+ * ⭐⭐ **有效性判定**（2026-12-23 定，v7 后强门槛，不改分公式）—— 打分之前拦：
  *   · 没有词级数据 ⇒ CONTENT_MISMATCH；
- *   · 讯飞**原始** integrity_score <90 ⇒ INCOMPLETE_READING；
- *     原始值直接当门槛，不用假漏读复核后的抬高值。
- *   · 引擎侧 is_rejected / except_info ≠0 更早抛，见 engines/xfyun.ts。
+ *   · 讯飞**原始** integrity_score <90 ⇒ INCOMPLETE_READING（原始值，不用复核后的抬高值）；
+ *   · **任何报错都算错误**：任意 `word.dp_message != normal`（漏读/增读/回读/替换）或
+ *     任意 `syll.serr_msg != 0`（音节读错/需重读没重读）⇒ PRONUNCIATION_ERROR，
+ *     不出分、不落 submissions、不上榜（consent 2026-12-23：强强门槛）。
+ *   · 引擎侧 is_rejected / except_info ≠0 更早抛，见 engines/xfyun.ts（句子级错误）。
+ *   句级三维分低（没报错标记）不走这里 —— 低分 ≠ 错误。
  */
-export type InvalidCode = 'CONTENT_MISMATCH' | 'INCOMPLETE_READING'
+export type InvalidCode = 'CONTENT_MISMATCH' | 'INCOMPLETE_READING' | 'PRONUNCIATION_ERROR'
 
 export function checkValidity(words: ScorableWord[], signals: SentenceSignals = {}): InvalidCode | null {
   if (words.length === 0) return 'CONTENT_MISMATCH'
   const complete = signals.integrity === undefined ? 100 : signals.integrity
   if (complete < COMPLETENESS_MIN) return 'INCOMPLETE_READING'
+  if (words.some((w) => (w.dp ?? 'normal') !== 'normal')) return 'PRONUNCIATION_ERROR'
+  if (words.some((w) => (w.sylls ?? []).some((s) => (s.err ?? 0) !== 0))) return 'PRONUNCIATION_ERROR'
   return null
 }
 

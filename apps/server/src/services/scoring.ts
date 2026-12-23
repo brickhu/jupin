@@ -286,14 +286,21 @@ const referenceWordCount = Array.isArray(article.words) && article.words.length 
   : wordCountOf(article.text ?? '')
 
 /**
- * 原始 integrity 90–99（出分范围内才值得修）时，对 0 时长 omission 做
- * System One 复核：判「读了」的假漏读词从 wordMean 的分母里剔除。
- * ⚠️ 复核结果**不回写 integrity** —— 门槛只看讯飞原始值（用户 2026-12-22 定）。
- * ⚠️ v7 仍保留复核后的 wordMean 覆盖（被撤销的 0 时长 omission 不进入词均分母），不改门禁用 integrity。
+ * 强门槛（2026-12-23）先算：原始 integrity <90 / 任意词 dp 错误 / 任意音节
+ * serr_msg≠0 一律 invalid（不落 submissions、不上榜）。
+ * ⚠️ 也必须在假漏读复核之前：任何 omission 都会被强门槛拒掉，不能再花 System One。
+ */
+const invalid = checkValidity(words, result.dimensions)
+
+/**
+ * 原始 integrity 90–99 时的 0 时长 omission 复核（历史保留）。
+ * ⚠️ 2026-12-23 强门槛后，omission 已被上面的 invalid 拦下，正常不会再进入这个分支；
+ *    留着只为旧测试与调用兼容。复核结果也不回写 integrity。
  */
 const rawIntegrity = result.dimensions?.integrity
 let repairedWordMean: number | undefined
 if (
+  !invalid &&
   words.length > 0 &&
   rawIntegrity !== undefined &&
   rawIntegrity >= COMPLETENESS_MIN &&
@@ -317,11 +324,6 @@ if (
   }
 }
 
-/**
- * ⭐⭐ **完整性门槛**（2026-12-22 定，v5–v7 同）—— 讯飞原始 integrity <90 一律不出分。
- * ⚠️ 引擎侧的两种无效（乱读 / 信噪比太低）更早就在 xfyun.ts 抛掉了，走不到这里。
- */
-const invalid = checkValidity(words, result.dimensions)
 // ⚠️ 不在这里判失败：调用方决定（同步链路直接 400，异步链路落 failed）。
 
 /**
@@ -484,7 +486,9 @@ export async function runScoring(submissionId: string): Promise<void> {
       const error =
         computed.invalid === 'INCOMPLETE_READING'
           ? '这次读得不够完整，请把整句读完再提交'
-          : '读的内容与原文不符，请对照原文重读'
+          : computed.invalid === 'PRONUNCIATION_ERROR'
+            ? '这次有读错或漏读，修正后再来挑战'
+            : '读的内容与原文不符，请对照原文重读'
       return fail(submissionId, error, 'invalid', computed.invalid)
     }
     const { result, breakdown, score, audioBytes, audioDurationMs, pcmForArchive } = computed

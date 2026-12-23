@@ -412,7 +412,9 @@ submissionsRoutes.openapi(submitRoute, async (c) => {
     const error =
       computed.invalid === 'INCOMPLETE_READING'
         ? '这次读得不够完整，请把整句读完再提交'
-        : '这次没听清你读的是这句，对照原文重读'
+        : computed.invalid === 'PRONUNCIATION_ERROR'
+          ? '这次有读错或漏读，修正后再来挑战'
+          : '这次没听清你读的是这句，对照原文重读'
     return c.json(
       { ok: false, code: computed.invalid, error },
       400,

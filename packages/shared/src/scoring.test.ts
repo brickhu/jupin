@@ -158,6 +158,34 @@ describe('checkValidity —— 原始完整度 <90 不出分', () => {
   })
 })
 
+describe('checkValidity —— 2026-12-23 强门槛：有任何引擎报错就不出分 / 不上榜', () => {
+  it('任意 word.dp != normal（漏读 / 增读 / 回读 / 替换）⇒ PRONUNCIATION_ERROR', () => {
+    for (const dp of ['omission', 'insertion', 'repetition', 'mispronunciation'] as const) {
+      expect(checkValidity([...same(95, 3), w(100, dp, [{ score: 100, err: 0 }])], { integrity: 100 })).toBe(
+        'PRONUNCIATION_ERROR',
+      )
+    }
+  })
+
+  it('任意音节 err != 0（读错 / 需重读没重读）⇒ PRONUNCIATION_ERROR', () => {
+    const words = [...same(95, 3), w(100, undefined, [{ score: 100, err: 0 }, { score: 80, err: 1 }])]
+    expect(checkValidity(words, { integrity: 100 })).toBe('PRONUNCIATION_ERROR')
+    expect(checkValidity([...same(95, 3), w(100, undefined, [{ score: 80, err: 2048 }])], { integrity: 100 })).toBe(
+      'PRONUNCIATION_ERROR',
+    )
+  })
+
+  it('全部 normal / err=0 才通过；err 缺失按 0 处理', () => {
+    expect(checkValidity([...same(95, 3), w(100, undefined, [{ score: 100, err: 0 }])], { integrity: 100 })).toBeNull()
+    expect(checkValidity(same(95, 4), { integrity: 100 })).toBeNull()
+  })
+
+  it('报错优先于低分：完整度合格但有错也一样拒收', () => {
+    const words = [w(100, 'omission'), w(100, undefined, [{ score: 100, err: 1 }]), w(50)]
+    expect(checkValidity(words, { integrity: 100 })).toBe('PRONUNCIATION_ERROR')
+  })
+})
+
 /** ⭐ 诊断必须挂证据：哪个词、哪个音、多少毫秒 */
 describe('diagnose —— 规则生成的诊断', () => {
   const word = (text: string, score: number, extra: Record<string, unknown> = {}) => ({
