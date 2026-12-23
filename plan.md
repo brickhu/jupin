@@ -27,16 +27,6 @@
 
 ## 在做
 
-- [ ] **B403** **接 `qwen-audio-3.1-asr-flash` 做内容门槛：转写对得上原文就放行，不再用讯飞词/音节报错拦**
-  · 用户 2026-12-23 定：这一关只判「有没有按原文正常读」，不评发音；便宜优先，选 qwen-audio-3.1-asr-flash。
-  · 新增 shared `transcriptMatchOf`：小写 / 标点 / 撇号 / 连字符归一化，词级 WER ≤20% ⇒ match。
-  · 新增 `content-asr.ts`：整句 16k PCM→WAV dataURL（带 format/sample_rate，不带原文提示），用 DashScope 原生
-    multimodal-generation 接口调 `qwen-audio-3.1-asr-flash`，拿 `output.text`；3 类 verdict match/mismatch/unknown，失败退回。
-  · `computeSubmission` 每份讯飞结果后都跑：match 清掉讯飞 invalid（即使 dp / 音节均分 / 完整度烂）并照 v7 算分；
-    mismatch ⇒ CONTENT_MISMATCH；unknown 保留原 `checkValidity` 兜底。
-  · 环境：server env / deploy-cloud / .env.example 加 DASHSCOPE_API_KEY（本地已有，dev/prod 待配）。
-  **做完的标志**：shared matcher + content-asr 单测（match/mismatch/unknown、payload shape）；全量 typecheck/test/build 通过；PRD 同步。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3435,6 +3425,16 @@
   · 用户 2026-12-23：不再按单个 syll_score 判 60 分线；有 serr_msg 时算词内音节均分，40 以下才拦。
   · `checkValidity`：只对存在 err≠0 音节的那个词，求该词全部 syll.score 均分；`<40` ⇒ PRONUNCIATION_ERROR，`≥40`（含40）放过。词级 dp、完整度、句子级门槛不变。弹窗摘要同步只列被拦的词及均分/错音节。
   **做完的标志**：shared 单测（一个低音节但均分≥40 放过；均分 39.x 拒；正好40 过；无 serr 不触发；词级 dp 仍拒）；弹窗摘要更新；typecheck/test/PRD 同步。
+
+- [x] **B403** **接 `qwen-audio-3.1-asr-flash` 做内容门槛：转写对得上原文就放行，不再用讯飞词/音节报错拦**
+  · 用户 2026-12-23 定：这一关只判「有没有按原文正常读」，不评发音；便宜优先，选 qwen-audio-3.1-asr-flash。
+  · 新增 shared `transcriptMatchOf`：小写 / 标点 / 撇号 / 连字符归一化，词级 WER ≤20% ⇒ match。
+  · 新增 `content-asr.ts`：整句 16k PCM→WAV dataURL（带 format/sample_rate，不带原文提示），用 DashScope 原生
+    multimodal-generation 接口调 `qwen-audio-3.1-asr-flash`，拿 `output.text`；3 类 verdict match/mismatch/unknown，失败退回。
+  · `computeSubmission` 每份讯飞结果后都跑：match 清掉讯飞 invalid（即使 dp / 音节均分 / 完整度烂）并照 v7 算分；
+    mismatch ⇒ CONTENT_MISMATCH；unknown 保留原 `checkValidity` 兜底。
+  · 环境：server env / deploy-cloud / .env.example 加 DASHSCOPE_API_KEY（本地已有，dev/prod 待配）。
+  **做完的标志**：shared matcher + content-asr 单测（match/mismatch/unknown、payload shape）；全量 typecheck/test/build 通过；PRD 同步。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
