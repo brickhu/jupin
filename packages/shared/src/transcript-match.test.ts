@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { transcriptMatchOf, transcriptTokensOf, TRANSCRIPT_MATCH_MAX_WER, wordMismatchContent } from './transcript-match'
+import { transcriptMatchOf, transcriptTokensOf, wordMismatchContent } from './transcript-match'
 
 describe('transcriptMatchOf —— 内容门槛', () => {
   it('归一化：大小写 / 标点 / 弯撇号 / 连字符不敏感', () => {
@@ -8,22 +8,23 @@ describe('transcriptMatchOf —— 内容门槛', () => {
     expect(transcriptMatchOf('Simplicity is the ultimate sophistication.', 'simplicity is the ultimate sophistication').matched).toBe(true)
   })
 
-  it('≤20% 词错仍算对得上（原文 5 词，错 1 个 = 0.2）', () => {
-    expect(TRANSCRIPT_MATCH_MAX_WER).toBe(0.2)
-    expect(transcriptMatchOf('one two three four five', 'one two three four FIVE').matched).toBe(true)
-    expect(transcriptMatchOf('one two three four five', 'one two three four six').matched).toBe(true)
-  })
-
-  it('超过 20% 或整句别的 → 对不上', () => {
-    const r = transcriptMatchOf('one two three four five', 'one two three four x y')
-    expect(r.matched).toBe(false)
-    expect(r.wer).toBeGreaterThan(0.2)
+  it('多读 / 漏读 / 读成别的词，任一差异一律对不上（不看比例）', () => {
+    expect(transcriptMatchOf('one two three four five', 'one two three four five six').matched).toBe(false)
+    expect(transcriptMatchOf('one two three four five', 'one two three four').matched).toBe(false)
+    expect(transcriptMatchOf('one two three four five', 'one two three four six').matched).toBe(false)
     expect(transcriptMatchOf('one two three four five', 'completely different words here now').matched).toBe(false)
   })
 
-  it('漏词计数；ASR 中夹中文语气词被忽略', () => {
+  it('顺序 / 重复也要一致（不能只是词集合相同）', () => {
+    expect(transcriptMatchOf('one two three', 'one two three').matched).toBe(true)
+    expect(transcriptMatchOf('one two three', 'one three two').matched).toBe(false)
+    expect(transcriptMatchOf('one two three', 'one one two three').matched).toBe(false)
+  })
+
+  it('漏任何一个词都不过；ASR 里夹的中文语气词/符号不参与英文词序列', () => {
     expect(transcriptMatchOf('Simplicity is ultimate', 'simplicity is').matched).toBe(false)
     expect(transcriptMatchOf('Innovation is not merely the introduction', '嗯 Innovation is not merely the introduction').matched).toBe(true)
+    expect(transcriptMatchOf('the cat sat', 'de cat sat').matched).toBe(false)
   })
 
   it('空原文永不通过；空转写按 WER 1 处理', () => {

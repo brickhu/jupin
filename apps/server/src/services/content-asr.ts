@@ -4,11 +4,11 @@ import { env } from '../env'
 /**
  * ⭐ 内容门槛（2026-12-23 定）：只判断「有没有按原文正常读」，不评价发音好坏。
  *
- * 用千问 `qwen-audio-3.1-asr-flash` 转写，再做本地词级 WER 匹配。
+ * 用千问 `qwen-audio-3.1-asr-flash` 转写；归一化后英文词序列**逐词完全一致**才 match。
  * 这是**调用讯飞评分之前的第一道门槛**：
  *   match    ⇒ 才继续调讯飞评分；
- *   mismatch ⇒ 调用方抛 `ReadingMismatchError`，**直接拒绝、不调讯飞**；
- *   unknown  ⇒ 内容无法判定，仍继续调讯飞评分，但不按内容不符拦截。
+ *   mismatch ⇒ 调用方抛 `ReadingMismatchError`，**直接拒绝、不调讯飞**；多读/漏读/乱读都算；
+ *   unknown  ⇒ ASR 故障/没 key/没转写 ⇒ 按网络失败处理：不调讯飞、不扣能量、让用户重试。
  */
 export const CONTENT_ASR_MODEL = 'qwen-audio-3.1-asr-flash'
 const ENDPOINT = 'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation'
@@ -39,7 +39,7 @@ export class ReadingMismatchError extends Error {
   }
 }
 
-/** 对整句 PCM 做一次 Qwen ASR，与原文做 WER 匹配。任何失败都退回 unknown（不拦人）。 */
+/** 对整句 PCM 做一次 Qwen ASR，与原文做逐词相等判定；ASR 任何失败统一返回 unknown。 */
 export async function judgeReadingContent(args: {
   refText: string
   pcm: Uint8Array
@@ -72,7 +72,7 @@ export async function judgeReadingContent(args: {
       signal: AbortSignal.timeout(30_000),
     })
     if (!res.ok) {
-      console.warn(`[content-asr] Qwen ASR HTTP ${res.status}，内容未知，继续讯飞评分`)
+      console.warn(`[content-asr] Qwen ASR HTTP ${res.status}，按网络失败返回，不调讯飞`)
       return { verdict: 'unknown' }
     }
     const json = (await res.json()) as {
@@ -82,7 +82,7 @@ export async function judgeReadingContent(args: {
     }
     const transcript = String(json.output?.text ?? json.text ?? '').trim()
     if (!transcript) {
-      console.warn('[content-asr] Qwen ASR 没有返回转写，内容未知，继续讯飞评分')
+      console.warn('[content-asr] Qwen ASR 没有返回转写，按网络失败返回，不调讯飞')
       return { verdict: 'unknown' }
     }
     const m = transcriptMatchOf(args.refText, transcript)
@@ -98,7 +98,7 @@ export async function judgeReadingContent(args: {
       ...(m.matched ? {} : { detail: wordMismatchContent(args.refText, transcript) }),
     }
   } catch (err) {
-    console.warn('[content-asr] Qwen ASR 调用失败，内容未知，继续讯飞评分：' + (err as Error).message)
+    console.warn('[content-asr] Qwen ASR 调用失败，按网络失败返回，不调讯飞：' + (err as Error).message)
     return { verdict: 'unknown' }
   }
 }

@@ -1,13 +1,12 @@
 /**
- * ⭐ 内容门槛：ASR 转写是否「对得上」原文（2026-12-23 定）。
+ * ⭐ 内容门槛：ASR 转写是否逐词对上原文（2026-12-23 定）。
  *
  * 只判断是不是在按原文正常读，不评价发音准不准：
- *   · 小写、弯撇号、标点、连字符、多余空白都做归一化；
- *   · 词级编辑距离 / 原文词数 = WER；
- *   · WER ≤ TRANSCRIPT_MATCH_MAX_WER 就算对得上。
- * 口音、少量读错/漏词仍可过；乱发音、读别的句子 WER 会很高 → 不过。
+ *   · 小写、弯撇号、标点、连字符、多余空白、非英文字符不做要求；
+ *   · 归一化后的**英文词 / 数字序列必须完全一致**；
+ *   · 多读一个词、漏读一个词、任一词读成别的 → 一律对不上；
+ *   · WER 只留作日志诊断，不再有 20% 容差。
  */
-export const TRANSCRIPT_MATCH_MAX_WER = 0.2
 
 /** 归一化成词：`Don't stop—it's 2026.` → ['dont','stop','its','2026'] */
 export function transcriptTokensOf(text: string): string[] {
@@ -39,7 +38,7 @@ function wordEditDistance(a: readonly string[], b: readonly string[]): number {
 
 export interface TranscriptMatch {
   matched: boolean
-  /** 词级 WER（0 起；原文为空视为 1） */
+  /** 词级 WER（只作日志诊断；matched 只看归一化序列完全一致） */
   wer: number
   referenceTokens: string[]
   transcriptTokens: string[]
@@ -52,7 +51,7 @@ export function transcriptMatchOf(reference: string, transcript: string): Transc
   if (rt.length === 0) return { matched: false, wer: 1, referenceTokens: rt, transcriptTokens: ht }
   const wer = wordEditDistance(rt, ht) / rt.length
   return {
-    matched: wer <= TRANSCRIPT_MATCH_MAX_WER,
+    matched: rt.length === ht.length && rt.every((w, i) => w === ht[i]),
     wer: Math.round(wer * 10000) / 10000,
     referenceTokens: rt,
     transcriptTokens: ht,

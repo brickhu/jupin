@@ -203,10 +203,17 @@ try {
   refText = article.text ?? ''
   /** ⭐ 先 ASR：对不上原文就立刻拒绝，**不调讯飞**（省掉一次付费评测） */
   const content = await judgeReadingContent({ refText, pcm: normalized.pcm })
+  /**
+   * ASR 故障 / 没 key / 没转写 ⇒ 按网络失败处理（走 infra：不扣能量、不落 failed 回执），
+   * 让用户重试整次提交；**绝不带着未知内容继续调讯飞**。
+   */
+  if (content.verdict === 'unknown') {
+    throw new Error('语音识别服务暂时不可用，请稍后重试')
+  }
   if (content.verdict === 'mismatch') {
     throw new ReadingMismatchError(content.detail)
   }
-  /** match 或 ASR 不可用 unknown：才进讯飞出分。unknown 不误杀 */
+  /** 只有 match（逐词对上原文）才进讯飞评分；任何差异都在上面被拒绝 */
   result = await getEngine().score({ refText, audio: normalized.pcm })
   mark.engineDone = Date.now()
 } catch (err) {
