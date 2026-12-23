@@ -1348,7 +1348,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         }
         saveParticipate(articleId, next)
         setState('recorded')
-        host.toast(err.message || '这条录音没通过检测')
+        /** 所有无效都走同一个弹窗；content 是服务端给的**具体原因**（违例词/音节/完整度） */
+        promptInvalid(err.message || '这条录音没通过检测')
         return
       }
       setState('recorded')
@@ -1387,8 +1388,21 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       if (r.status === 'failed') {
         stopPoll()
         if (r.failKind === 'invalid') {
-          await cancelRecording(articleId)
-          host.toast(r.error || '句子检测不合法')
+          const message = r.error || '句子检测不合法'
+          /** 异步判无效也走同一弹窗；录音留着可听，确认「抹除」才清 */
+          const cache = loadParticipate(articleId)
+          if (cache) {
+            saveParticipate(articleId, {
+              ...cache,
+              submissionId: '',
+              ...(r.code ? { invalidCode: r.code } : {}),
+              invalidMessage: message,
+            })
+            setState('recorded')
+          } else {
+            setState('browsing')
+          }
+          promptInvalid(message)
           return
         }
         /** infra（我们这边的问题）⇒ 退回已录，让用户重试一次 */

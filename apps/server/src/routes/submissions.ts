@@ -1,6 +1,6 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
 import { and, eq, or, sql } from 'drizzle-orm'
-import { today } from '@jushuo/shared'
+import { invalidMessageOf, today } from '@jushuo/shared'
 import type {
   ScoreDimensions,
   ScoreParts,
@@ -409,16 +409,8 @@ submissionsRoutes.openapi(submitRoute, async (c) => {
   }
   if (!computed) return c.json({ ok: false, error: '提交失败，请重试' }, 500)
   if (computed.invalid) {
-    const error =
-      computed.invalid === 'INCOMPLETE_READING'
-        ? '这次读得不够完整，请把整句读完再提交'
-        : computed.invalid === 'PRONUNCIATION_ERROR'
-          ? '这次有读错或漏读，修正后再来挑战'
-          : '这次没听清你读的是这句，对照原文重读'
-    return c.json(
-      { ok: false, code: computed.invalid, error },
-      400,
-    )
+    const error = invalidMessageOf(computed.invalid, computed.result.words ?? [], computed.result.dimensions)
+    return c.json({ ok: false, code: computed.invalid, error }, 400)
   }
 
   /**

@@ -4,6 +4,7 @@ import {
   COMPLETENESS_MIN,
   compareProsody,
   f0Track,
+  invalidMessageOf,
   pcmInt16ToFloat32,
   scoreSentence,
   wordCountOf,
@@ -483,12 +484,7 @@ export async function runScoring(submissionId: string): Promise<void> {
       return fail(submissionId, (err as Error).message, kind, code)
     }
     if (computed.invalid) {
-      const error =
-        computed.invalid === 'INCOMPLETE_READING'
-          ? '这次读得不够完整，请把整句读完再提交'
-          : computed.invalid === 'PRONUNCIATION_ERROR'
-            ? '这次有读错或漏读，修正后再来挑战'
-            : '读的内容与原文不符，请对照原文重读'
+      const error = invalidMessageOf(computed.invalid, computed.result.words ?? [], computed.result.dimensions)
       return fail(submissionId, error, 'invalid', computed.invalid)
     }
     const { result, breakdown, score, audioBytes, audioDurationMs, pcmForArchive } = computed

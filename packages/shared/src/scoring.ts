@@ -203,6 +203,56 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
  */
 export type InvalidCode = 'CONTENT_MISMATCH' | 'INCOMPLETE_READING' | 'PRONUNCIATION_ERROR'
 
+/** 给前端弹窗看的「具体报错」素材（词 / 音节都带原词，不暴露内部错误码） */
+export interface InvalidDetailWord {
+  word?: string
+  dp?: ScorableWord['dp']
+  sylls?: { text?: string; score: number; err?: number }[]
+}
+
+const WORD_ERROR_LABEL: Record<string, string> = {
+  omission: '漏读',
+  insertion: '增读',
+  repetition: '回读',
+  mispronunciation: '读错',
+}
+
+/**
+ * 把触发强门槛的项写成一句人话：`漏读 prolonged；问题音节 sophistication · s ih（52 分）`。
+ * 只说**真正拦下这次提交的项** —— serr_msg≠0 但 syll_score>60 的放过项不列。
+ */
+export function pronunciationErrorSummary(words: readonly InvalidDetailWord[], maxItems = 4): string {
+  const groups: string[] = []
+  for (const dp of ['omission', 'insertion', 'repetition', 'mispronunciation'] as const) {
+    const names = Array.from(
+      new Set(
+        words
+          .filter((w) => w.dp === dp)
+          .map((w, i) => String(w.word ?? '').trim() || `第 ${i + 1} 个词`),
+      ),
+    )
+    if (names.length > 0) {
+      const shown = names.slice(0, maxItems).join('、')
+      groups.push(`${WORD_ERROR_LABEL[dp]}：${shown}${names.length > maxItems ? ` 等 ${names.length} 个` : ''}`)
+    }
+  }
+  const sylls: string[] = []
+  for (const w of words) {
+    for (const s of w.sylls ?? []) {
+      if ((s.err ?? 0) !== 0 && !(Number(s.score) > 60)) {
+        const word = String(w.word ?? '').trim() || '未识别词'
+        const syll = String(s.text ?? '').trim()
+        sylls.push(`${word}${syll ? ' · ' + syll : ''}（${Number.isFinite(s.score) ? Math.round(s.score) : 0} 分）`)
+      }
+    }
+  }
+  if (sylls.length > 0) {
+    const shown = sylls.slice(0, maxItems).join('、')
+    groups.push(`问题音节：${shown}${sylls.length > maxItems ? ` 等 ${sylls.length} 个` : ''}`)
+  }
+  return groups.join('；')
+}
+
 export function checkValidity(words: ScorableWord[], signals: SentenceSignals = {}): InvalidCode | null {
   if (words.length === 0) return 'CONTENT_MISMATCH'
   const complete = signals.integrity === undefined ? 100 : signals.integrity
@@ -216,6 +266,25 @@ export function checkValidity(words: ScorableWord[], signals: SentenceSignals = 
     return 'PRONUNCIATION_ERROR'
   }
   return null
+}
+
+/** 根据无效码 + 引擎证据，生成给前端弹窗显示的那句话（具体到词 / 音节 / 完整度）。 */
+export function invalidMessageOf(
+  code: InvalidCode,
+  words: readonly InvalidDetailWord[] = [],
+  signals: SentenceSignals = {},
+): string {
+  if (code === 'INCOMPLETE_READING') {
+    const v = Number(signals.integrity)
+    return Number.isFinite(v)
+      ? `这次读得不够完整（完整度 ${v.toFixed(1)}，需要至少 ${COMPLETENESS_MIN}），请把整句读完再提交`
+      : '这次读得不够完整，请把整句读完再提交'
+  }
+  if (code === 'PRONUNCIATION_ERROR') {
+    const detail = pronunciationErrorSummary(words)
+    return detail ? `这次没有通过：${detail}。修正后再来挑战` : '这次有读错或漏读，修正后再来挑战'
+  }
+  return '这次没听清你读的是这句，对照原文重读'
 }
 
 /** 诊断要用的词 —— 比 ScorableWord 多几个**给人看**的字段 */

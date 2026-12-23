@@ -627,6 +627,7 @@ wordMean = 讯飞返回的 word.total_score 累计 ÷ 单词数量
     （`VOICE_NOT_DETECTED` / `AUDIO_QUALITY_LOW`），同样不出分；
   · `CONTENT_MISMATCH` / `INCOMPLETE_READING` 仍照旧。
   **低分但没有任何报错标记仍然正常出分**，不能把“分数低”当错误。
+- **无效原因展示（2026-12-23）**：所有提交判无效的路径——首次提交 400、异步轮询 failed、缓存里的 invalidCode、本机预检——统一用**弹窗**（`wx.showModal`），不再用 toast。弹窗正文是具体原因：词级错误列「漏读/增读/回读/读错：词名」；音节门槛列「问题音节：词 · 音节内容（分数）」；完整度列原始分数；内容不符 / 没听清 / 环境太吵用服务端给的具体消息。
 - `syll_score` / `serr_msg` / `gwpp` / `syll_accent` / 音素明细不再进总分；`serr_msg + syll_score` 只作为强门槛判据。
   没有 v4 的 wordMean / 音节均 / pitch 扣分项。
 - 分数天花板不是 100（基础分与词均通常 <100）；上不了 90 是公式正常结果，不代表报错。

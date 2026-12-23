@@ -6,6 +6,8 @@ import {
   SYLLABLE_ERROR_PASS_SCORE,
   diagnose,
   formatScore,
+  invalidMessageOf,
+  pronunciationErrorSummary,
   SCORE_BLEND,
   SCORE_WEIGHTS,
   scoreSentence,
@@ -188,6 +190,40 @@ describe('checkValidity —— 2026-12-23 强门槛：词级报错拒收，音�
   it('报错优先于低分：词级 omission 仍然不管分数直接拒收', () => {
     const words = [w(100, 'omission'), w(100, undefined, [{ score: 100, err: 1 }]), w(50)]
     expect(checkValidity(words, { integrity: 100 })).toBe('PRONUNCIATION_ERROR')
+  })
+})
+
+describe('invalidMessageOf —— 弹窗用的具体原因', () => {
+  it('PRONUNCIATION_ERROR 带出违例词 / 音节', () => {
+    expect(invalidMessageOf('PRONUNCIATION_ERROR', [{ word: 'prolonged', dp: 'omission' }])).toBe(
+      '这次没有通过：漏读：prolonged。修正后再来挑战',
+    )
+  })
+  it('INCOMPLETE_READING 带原始完整度；其余码给通用话术', () => {
+    expect(invalidMessageOf('INCOMPLETE_READING', [], { integrity: 57.12 })).toContain('57.1')
+    expect(invalidMessageOf('INCOMPLETE_READING', [], {})).toContain('不够完整')
+    expect(invalidMessageOf('CONTENT_MISMATCH')).toContain('没听清')
+  })
+})
+
+describe('pronunciationErrorSummary —— 弹窗里的具体报错', () => {
+  it('列漏读 / 增读等词级原因；同组去重并封顶', () => {
+    const words = [
+      { word: 'prolonged', dp: 'omission' as const, sylls: [{ score: 0, err: 0 }] },
+      { word: 'uncertainty', dp: 'omission' as const },
+      { word: 'the', dp: 'insertion' as const },
+      { word: 'the', dp: 'insertion' as const },
+    ]
+    expect(pronunciationErrorSummary(words)).toBe('漏读：prolonged、uncertainty；增读：the')
+  })
+
+  it('只列真正拦下的音节（err≠0 且 score<=60）；>60 的放过项不进摘要', () => {
+    const words = [{ word: 'sophistication', sylls: [
+      { text: 's ih', score: 52, err: 1 },
+      { text: 'f ih', score: 80, err: 1 },
+      { text: 'sh ax n', score: 99, err: 0 },
+    ] }]
+    expect(pronunciationErrorSummary(words)).toBe('问题音节：sophistication · s ih（52 分）')
   })
 })
 
