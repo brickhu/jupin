@@ -82,6 +82,10 @@ npm-debug.log*
 .trae/
 .uploads/
 
+# ---- 本地设计稿 ----
+# Figma 源文件只留本机，不进仓库（2026-12-24 用户定）
+jupin-design.fig
+
 # ---- 旧工程（v1，待清理）----
 # 保留在 git 历史中即可
 
