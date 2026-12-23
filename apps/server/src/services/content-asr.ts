@@ -4,11 +4,11 @@ import { env } from '../env'
 /**
  * ⭐ 内容门槛（2026-12-23 定）：只判断「有没有按原文正常读」，不评价发音好坏。
  *
- * 用千问 `qwen-audio-3.1-asr-flash` 转写；归一化后英文词序列按词级 WER 比较，**WER ≤15% 就算 match**
- * （容忍少量换词 / 漏词 / 多词）。
+ * 用千问 `qwen-audio-3.1-asr-flash` 转写；归一化后做词级对齐，按**去重后的错词数**判定：
+ * 允许错词数 = `clamp(floor(原文词数 × 15%), 1, 10)`（至少 1 个词、最多 10 个词；相同单词错多次只算 1 个）。
  * 这是**调用讯飞评分之前的第一道门槛**：
- *   match（WER ≤15%）    ⇒ 才继续调讯飞评分；
- *   mismatch（WER >15%） ⇒ 调用方抛 `ReadingMismatchError`，**直接拒绝、不调讯飞**；
+ *   match（错词数 ≤ 允许数）    ⇒ 才继续调讯飞评分；
+ *   mismatch（错词数 > 允许数） ⇒ 调用方抛 `ReadingMismatchError`，**直接拒绝、不调讯飞**；
  *   unknown  ⇒ ASR 故障/没 key/没转写 ⇒ 按网络失败处理：不调讯飞、不扣能量、让用户重试。
  */
 export const CONTENT_ASR_MODEL = 'qwen-audio-3.1-asr-flash'
@@ -40,7 +40,7 @@ export class ReadingMismatchError extends Error {
   }
 }
 
-/** 对整句 PCM 做一次 Qwen ASR，与原文做词级 WER 判定（≤15% 通过）；ASR 任何失败统一返回 unknown。 */
+/** 对整句 PCM 做一次 Qwen ASR，按去重错词数判定（≤ clamp(15%,1,10) 通过）；ASR 任何失败统一返回 unknown。 */
 export async function judgeReadingContent(args: {
   refText: string
   pcm: Uint8Array
@@ -89,6 +89,7 @@ export async function judgeReadingContent(args: {
     const m = transcriptMatchOf(args.refText, transcript)
     console.log(
       `[content-asr] ${m.matched ? 'match' : 'mismatch'} wer=${m.wer.toFixed(3)}` +
+        ` wrong=${m.wrongWords.length}/${m.allowedErrors}` +
         ` tokens=${m.referenceTokens.length}/${m.transcriptTokens.length}` +
         (json.usage ? ` in=${json.usage.input_tokens ?? '?'} out=${json.usage.output_tokens ?? '?'}` : ''),
     )

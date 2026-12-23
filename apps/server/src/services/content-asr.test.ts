@@ -40,7 +40,7 @@ describe('judgeReadingContent —— Qwen ASR 内容门槛', () => {
     expect(v.detail).toContain('the 你发成了completely')
   })
 
-  it('⭐⭐ 15% 容差：20 词错 3 个词（WER=0.15）⇒ match 且不带错词弹窗；错 4 个（0.20）⇒ mismatch', async () => {
+  it('⭐⭐ 错词容错：20 词 3 个不同错词（WER=0.15）⇒ match 且不带错词弹窗；4 个（0.20）⇒ mismatch', async () => {
     const refText = 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'
     const call = async (transcript: string) =>
       judgeReadingContent({
@@ -57,6 +57,24 @@ describe('judgeReadingContent —— Qwen ASR 内容门槛', () => {
     expect(over.verdict).toBe('mismatch')
     expect(over.wer).toBe(0.2)
     expect(over.detail).toContain('seventeen 你发成了delta')
+  })
+
+  it('⭐ 下限 1 个错词 & 相同单词只算 1 个错词：5 词句错 1 个、两处 the 都错成 a 都 match', async () => {
+    const call = async (refText: string, transcript: string) =>
+      judgeReadingContent({
+        refText,
+        pcm: new Uint8Array(32000),
+        deps: { fetchImpl: (async () => ok(transcript)) as unknown as typeof fetch, apiKey: 'test', endpoint: 'https://example.test/asr' },
+      })
+    const oneWrong = await call('Simplicity is the ultimate sophistication', 'Simplicity is the ultimate wrong')
+    expect(oneWrong.verdict).toBe('match')
+    expect(oneWrong.wer).toBe(0.2)
+    expect(oneWrong.detail).toBeUndefined()
+
+    const twoSame = await call('the cat and the dog', 'a cat and a dog')
+    expect(twoSame.verdict).toBe('match')
+    expect(twoSame.wer).toBe(0.4)
+    expect(twoSame.detail).toBeUndefined()
   })
 
   it('没有 key / HTTP 失败 / 空转写 ⇒ unknown 交给原门槛兜底（不误杀）', async () => {
