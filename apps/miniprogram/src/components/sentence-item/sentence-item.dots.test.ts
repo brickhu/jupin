@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
- * 金句复述圆点占位：sentence-item 把音节拆成字符数的圆点（WXML 的 wx:for 只认视图数据）。
- * 绝对覆盖不改宽度是靠 WXML 的定位类保证的（见 sentence-parts.test.ts）；这里锁数据颗数。
+ * 金句复述分段数据：sentence-item 把每个音节 / 整词按「字母数字段（隐藏 + 圆点）」与
+ * 「词内标点段（显示、无圆点）」拆开（WXML 的 wx:for 只认视图数据）。
+ * 绝对覆盖不改宽度靠 WXML 的定位类保证（见 sentence-parts.test.ts）；这里锁分段与圆点颗数。
  */
 let cfg: Record<string, unknown> | null = null
 
@@ -27,8 +28,26 @@ beforeEach(() => {
   vi.resetModules()
 })
 
-describe('sentence-item · 金句复述圆点占位数据', () => {
-  it('每个音节按自身字符数生成圆点；整词（无音节分支）按 text 字符数生成', async () => {
+describe('sentence-item · 金句复述分段数据', () => {
+  it("you're：撇号单独成段且不隐藏、无圆点；两侧字母段隐藏并一字符一颗圆点", async () => {
+    await import('./sentence-item')
+    const inst = makeInstance()
+    const d = inst.data as Record<string, unknown>
+    d.syllables = [{ pre: '', lead: 'y', rest: "ou're" }]
+    d.text = "you're"
+    ;(inst.syncDots as () => void)()
+    const segs = [
+      { text: 'you', hide: true, dots: [0, 1, 2] },
+      { text: "'", hide: false, dots: [] },
+      { text: 're', hide: true, dots: [0, 1] },
+    ]
+    const view = d.viewSyllables as { segments: typeof segs }[]
+    expect(view).toHaveLength(1)
+    expect(view[0]?.segments).toEqual(segs)
+    expect(d.textSegments).toEqual(segs)
+  })
+
+  it('多音节各自分段；没有音节时 viewSyllables 为空，整词 text 仍保留词内标点', async () => {
     await import('./sentence-item')
     const inst = makeInstance()
     const d = inst.data as Record<string, unknown>
@@ -39,25 +58,22 @@ describe('sentence-item · 金句复述圆点占位数据', () => {
     ]
     d.text = 'absolutely'
     ;(inst.syncDots as () => void)()
-    const view = d.viewSyllables as { dots: number[]; lead: string }[]
-    expect(view.map((s) => s.dots.length)).toEqual([2, 6, 2])
-    expect(d.textDots).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
-    /** 圆点数据只是序号，不改音节文本自身 */
-    expect(view.map((s) => s.lead).join('')).toBe('asl')
-  })
+    const view = d.viewSyllables as { segments: { hide: boolean; dots: number[] }[] }[]
+    expect(view.map((s) => s.segments.map((x) => x.dots.length))).toEqual([[2], [6], [2]])
+    expect(d.textSegments).toEqual([{ text: 'absolutely', hide: true, dots: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] }])
 
-  it('没有音节时 viewSyllables 为空；标点 / 撇号也各占一个圆点位', async () => {
-    await import('./sentence-item')
-    const inst = makeInstance()
-    const d = inst.data as Record<string, unknown>
     d.syllables = []
     d.text = "don't"
     ;(inst.syncDots as () => void)()
     expect(d.viewSyllables).toEqual([])
-    expect(d.textDots).toEqual([0, 1, 2, 3, 4])
+    expect(d.textSegments).toEqual([
+      { text: 'don', hide: true, dots: [0, 1, 2] },
+      { text: "'", hide: false, dots: [] },
+      { text: 't', hide: true, dots: [0] },
+    ])
   })
 
-  it('监听 syllables, text 与 attached 都会刷新圆点数据', async () => {
+  it('监听 syllables, text 与 attached 都会刷新分段数据', async () => {
     await import('./sentence-item')
     const c = cfg as unknown as { observers: Record<string, unknown>; lifetimes: Record<string, unknown> }
     expect(Object.keys(c.observers)).toContain('syllables, text')

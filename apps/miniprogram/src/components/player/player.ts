@@ -480,7 +480,7 @@ Component({
     /** 浏览/检测/confirm 不画连读弧，只有录音态传真实 links */
     emptyLinks: [] as string[],
     /**
-     * ⭐ 金句复述（录音态）：与词块下标对齐的隐藏掩码（true ⇒ 只把单词字符 opacity 0）。
+     * ⭐ 金句复述（录音态）：与词块下标对齐的隐藏掩码（true ⇒ 隐藏字母 / 数字并盖圆点，词内标点保持显示）。
      *    进入 recording（含重录）抽一组，同一次录音内不变；离开 recording 清空。
      */
     reciteMask: [] as boolean[],

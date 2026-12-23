@@ -193,8 +193,11 @@ describe('sentence', () => {
 })
 
 describe('金句复述（recording 态 masked）', () => {
-  it('⭐ 只把单词字符 opacity-0（两条词块分支各一处）；下划线、标点、连读弧不隐藏', () => {
-    expect(ITEM_WXML.split("{{masked ? 'opacity-0' : ''}}").length - 1).toBe(2)
+  it("⭐ 只把字母 / 数字段 opacity-0（两条词块分支各一处）；下划线、标点、连读弧不隐藏", () => {
+    expect(ITEM_WXML.split("{{masked && seg.hide ? 'opacity-0' : ''}}").length - 1).toBe(2)
+    /** 旧写法整词压 0% 会把 you're / it's 中间撇号也藏掉 —— 不再允许 */
+    expect(ITEM_WXML).not.toContain("{{masked ? 'opacity-0' : ''}}")
+    expect(ITEM_WXML.split('{{seg.text}}').length - 1).toBe(2)
     /** 标点 / link 分支不带 masked */
     const punctBranch = /<block wx:elif="\{\{type === 'punct'\}\}">([\s\S]*?)<\/block>/.exec(ITEM_WXML)?.[1] ?? ''
     expect(punctBranch).not.toContain('masked')
@@ -208,6 +211,16 @@ describe('金句复述（recording 态 masked）', () => {
     expect(SENTENCE_WXML).toContain('masked="{{!!masked[index]}}"')
   })
 
+  it('⭐ 词内标点保持显示：隐藏与圆点只看 seg.hide，标点段原样渲染且不盖点', () => {
+    /** 圆点层与透明度都挂 seg.hide（字母数字段），标点段永远不透明、不渲染圆点层 */
+    expect(ITEM_WXML.split('wx:if="{{masked && seg.hide}}"').length - 1).toBe(2)
+    expect(ITEM_WXML.split('{{masked && seg.hide ? \'opacity-0\' : \'\'}}').length - 1).toBe(2)
+    /** 每个分段段都是 inline-block relative：圆点按字母段自身宽度铺，不跨到撇号上 */
+    expect(ITEM_WXML.split('<view class="inline-block relative">').length - 1).toBe(2)
+    expect(ITEM_TS).toContain('splitReciteRuns')
+    expect(ITEM_TS).not.toContain('dotPlaceholders(')
+  })
+
   it('⭐ 只有 recording 态传掩码（其他态传 emptyMask），并改复述提示文案', () => {
     expect(PLAYER_WXML).toContain("masked=\"{{phase === 'recording' ? reciteMask : emptyMask}}\"")
     expect(PLAYER_WXML).toContain('看提示复述整句，读完自动结束')
@@ -218,22 +231,21 @@ describe('金句复述（recording 态 masked）', () => {
   })
 
   it('⭐ 隐藏词上层覆盖灰色圆点占位：一字符一颗、绝对定位不占布局，原文恢复即消失', () => {
-    /** 有音节 / 无音节两条词块分支各一层圆点覆盖（只在 masked 时渲染；恢复后随 wx:if 一起消失） */
-    expect(ITEM_WXML.split('wx:if="{{masked}}"').length - 1).toBe(2)
+    /** 有音节 / 无音节两条词块分支各一层圆点覆盖（只在 masked 且字母数字段时渲染；恢复后随 wx:if 一起消失） */
+    expect(ITEM_WXML.split('wx:if="{{masked && seg.hide}}"').length - 1).toBe(2)
     expect(ITEM_WXML.split('class="absolute inset-0 flex items-center justify-around pointer-events-none"').length - 1).toBe(2)
     expect(ITEM_WXML.split('flex-none w-[0.12em] h-[0.12em] rounded-full bg-current opacity-30').length - 1).toBe(2)
-    expect(ITEM_WXML).toContain('wx:for="{{syl.dots}}"')
-    expect(ITEM_WXML).toContain('wx:for="{{textDots}}"')
+    expect(ITEM_WXML.split('wx:for="{{seg.dots}}"').length - 1).toBe(2)
     /** 圆点层不带任何占位尺寸 / 边框（绝对 inset-0 覆盖，不参与排版 ⇒ 词块宽度与换行不变） */
-    const dots = ITEM_WXML.match(/<view wx:for="\{\{(?:syl\.dots|textDots)\}\}"[^>]*>/g) ?? []
+    const dots = ITEM_WXML.match(/<view wx:for="\{\{seg\.dots\}\}"[^>]*>/g) ?? []
     expect(dots).toHaveLength(2)
     for (const tag of dots) {
       expect(tag).not.toMatch(/\b(?:p|m)[trblxy]?-\[/)
       expect(tag).toContain('bg-current opacity-30')
     }
-    expect(ITEM_TS).toContain('dotPlaceholders')
+    expect(ITEM_TS).toContain('splitReciteRuns')
     expect(ITEM_TS).toContain('viewSyllables')
-    expect(ITEM_TS).toContain('textDots')
+    expect(ITEM_TS).toContain('textSegments')
   })
 
   it('⭐ 首页首次参与按钮文案是「复述金句，说出腔调」', () => {
@@ -253,7 +265,7 @@ describe('金句复述（recording 态 masked）', () => {
     for (const root of wordRoots) expect(root).toContain('relative')
     /** 音节循环体里只有文字与圆点占位，没有下划线元素（不按音节切短线） */
     const loop = /<view wx:for="\{\{viewSyllables\}\}"[^>]*>([\s\S]*?)<\/view>\s*<\/view>/.exec(ITEM_WXML)?.[0] ?? ''
-    expect(loop).toContain('syl.dots')
+    expect(loop).toContain('syl.segments')
     expect(loop).not.toContain("variant === 'underline'")
     expect(loop).not.toContain('h-[1px] bg-current')
     expect(ITEM_WXML).not.toContain("variant === 'underline' ? 'border-b-[1px]")

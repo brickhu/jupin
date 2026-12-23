@@ -15,30 +15,28 @@
  *    否则带标点的词会与同排其他词的基线错开（B227）。
  * ⚠️ 词块左右内边距各 0.14em（px-[0.14em]），上下无内边距（py 0）；调用方 flex-wrap 容器给 1px gap（B231）。
  * dim        = 阅读推进的瞬时态（还没读到）
- * masked     = 金句复述：只把单词字符的透明度压到 0%（占位宽度不变；单词下划线 / 标点 / 连读弧照常显示），
- *              同时在字符位置上层绝对覆盖等量灰色圆点占位（一字符一颗，不参与排版、不改宽度）
+ * masked     = 金句复述：只把单词里的字母 / 数字透明度压到 0%（占位宽度不变；词内标点保持显示，
+ *              外侧标点 / 单词下划线 / 连读弧照常），同时在隐藏字符位置上层绝对覆盖等量灰色圆点
+ *              （一个字母或数字一颗；词内标点不盖圆点；不参与排版、不改宽度）
  *
  * ⚠️ 它**不知道 phase、不改状态**：父级 sentence 把当前状态翻成 props。
  * ⚠️ virtualHost：去掉宿主节点，文字直接参与父级的 flex 排版。
  */
-import { dotPlaceholders } from '../../lib/syllable-view'
+import { splitReciteRuns, type ReciteSegment } from '../../lib/syllable-view'
 
-/** 音节视图 + 圆点占位（圆点颗数 = 该音节字符数） */
+/** 音节视图 + 复述分段（字母 / 数字段隐藏并盖圆点，词内标点段保持显示） */
 interface DotSyllable {
-  pre: string
-  lead: string
-  rest: string
-  dots: number[]
+  segments: ReciteSegment[]
 }
 
 Component({
   options: { virtualHost: true },
 
   data: {
-    /** 带圆点占位的音节视图（WXML 只认这一份；观察 syllables 同步） */
+    /** 带复述分段的音节视图（WXML 只认这一份；观察 syllables 同步） */
     viewSyllables: [] as DotSyllable[],
-    /** 无音节分支（最佳战绩页）的圆点占位 */
-    textDots: [] as number[],
+    /** 无音节分支（最佳战绩页）的复述分段 */
+    textSegments: [] as ReciteSegment[],
   },
 
   properties: {
@@ -54,7 +52,7 @@ Component({
     /** 关闭词块长按回调（浏览页的词面板走这个） */
     longpressable: { type: Boolean, value: true },
     dim: { type: Boolean, value: false },
-    /** ⭐ recording 的金句复述：true ⇒ 只隐藏这个单词的字符（`opacity-0`），不隐藏下划线 / 标点 */
+    /** ⭐ recording 的金句复述：true ⇒ 只隐藏字母 / 数字（`opacity-0` + 圆点），词内标点 / 外侧标点 / 下划线保持 */
     masked: { type: Boolean, value: false },
   },
 
@@ -71,16 +69,13 @@ Component({
   },
 
   methods: {
-    /** 按词形字符位置预备圆点（只在 masked 时由 WXML 画出来；绝对定位覆盖，不占宽度） */
+    /** 按词形预备复述分段：字母数字段（带圆点数）与词内标点段（显示、无圆点） */
     syncDots(): void {
       const syllables = (this.data.syllables || []) as { pre?: string; lead?: string; rest?: string }[]
-      const viewSyllables: DotSyllable[] = syllables.map((s) => {
-        const pre = String(s.pre || '')
-        const lead = String(s.lead || '')
-        const rest = String(s.rest || '')
-        return { pre, lead, rest, dots: dotPlaceholders(pre + lead + rest) }
-      })
-      this.setData({ viewSyllables, textDots: dotPlaceholders(String(this.data.text || '')) })
+      const viewSyllables: DotSyllable[] = syllables.map((s) => ({
+        segments: splitReciteRuns(String(s.pre || '') + String(s.lead || '') + String(s.rest || '')),
+      }))
+      this.setData({ viewSyllables, textSegments: splitReciteRuns(String(this.data.text || '')) })
     },
 
     onTap(): void {

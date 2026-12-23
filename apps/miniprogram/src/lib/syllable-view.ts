@@ -66,10 +66,50 @@ export function syllablePartsOfWord(core: string, syllables?: readonly string[] 
   return sliced.map(splitSyllable)
 }
 
+/** 金句复述里要隐藏的字符：ASCII 字母 / 数字，以及带大小写之分的字母（如 café 的 é）；标点 / 符号保持显示 */
+function isMaskedChar(ch: string): boolean {
+  if (/[A-Za-z0-9]/.test(ch)) return true
+  return ch.toUpperCase() !== ch.toLowerCase()
+}
+
+/** 金句复述的一段：连续隐藏字符，或连续词内标点 */
+export interface ReciteSegment {
+  text: string
+  /** true = 字母 / 数字（masked 时透明并盖圆点）；false = 词内标点（保持显示、不盖圆点） */
+  hide: boolean
+  /** hide 段的圆点序号（一字符一颗）；标点段为 [] */
+  dots: number[]
+}
+
 /**
- * ⭐ **金句复述的圆点占位**：字符串里有几个字符就返回几颗圆点的序号数组
- * （按 Unicode 码点计；词内撇号 / 连字符 / 引号都各占一位，与字符位置一一对应）。
- * 供 WXML `wx:for` 用；只描述"覆盖在原字符上方"的占位数量，不改文字，也不参与排版。
+ * ⭐ **金句复述按字符分段**（保留词内标点，只隐藏字母 / 数字）。
+ * 例：`you're` → `you`（隐藏，3 颗圆点）/ `'`（显示，无圆点）/ `re`（隐藏，2 颗圆点）；
+ *     `it's` → `it` / `'` / `s`。词首尾外面的标点不在这里（已由 shared splitWordBlock 拆到外侧）。
+ * 结果总是按原文拼接回去；隐藏 / 恢复共用同一份结构，宽度不随 masked 改变。
+ */
+export function splitReciteRuns(text: string): ReciteSegment[] {
+  const chars = Array.from(String(text ?? ''))
+  const segments: ReciteSegment[] = []
+  let buf = ''
+  let curHide = false
+  const flush = (): void => {
+    if (buf === '') return
+    segments.push({ text: buf, hide: curHide, dots: curHide ? dotPlaceholders(buf) : [] })
+    buf = ''
+  }
+  for (const ch of chars) {
+    const hide = isMaskedChar(ch)
+    if (buf !== '' && hide !== curHide) flush()
+    curHide = hide
+    buf += ch
+  }
+  flush()
+  return segments
+}
+
+/**
+ * ⭐ **金句复述的圆点占位**：给一段隐藏文本（字母 / 数字）生成一字符一颗的圆点序号数组。
+ * ⚠️ 只传隐藏段；标点段不传（它们保持显示、不盖圆点）。供 WXML `wx:for` 用，不改文字也不参与排版。
  */
 export function dotPlaceholders(text: string): number[] {
   const chars = Array.from(String(text ?? ''))
