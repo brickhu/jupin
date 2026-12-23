@@ -53,7 +53,6 @@ import { syllablePartsOfWord, type SyllablePart } from '../../lib/syllable-view'
 import { scoreClassOf } from '../../lib/score-colors'
 import { wordVariantOf } from '../../lib/word-colors'
 import { confirmRevealTimeline } from '../../lib/confirm-reveal'
-import { voiceFeedbackSrcOf } from '../../lib/voice-feedback'
 import { translationBoxMaxRpx } from '../../lib/article-font'
 
 import { navPadTop } from '../../lib/nav'
@@ -296,9 +295,9 @@ function newScratch() {
     autoPlayVoice: false,
     /** 录完自动播放用户录音的延迟计时器（离开 recorded / 点检测要取消） */
     autoPlayVoiceTimer: null as ReturnType<typeof setTimeout> | null,
-    /** 出分人声反馈：延迟计时器 + 已排队的 submission+key（同一把只播一次） */
-    voiceFeedbackTimer: null as ReturnType<typeof setTimeout> | null,
-    voiceFeedbackFor: '',
+    /** 出分音效：延迟计时器 + 已排队的 submission+src（同一把只播一次） */
+    scoreSoundTimer: null as ReturnType<typeof setTimeout> | null,
+    scoreSoundFor: '',
     /** ⭐ confirm 入场：footer 到点解禁的计时器（离开 confirm / 重进时清掉） */
     checkFooterTimer: null as ReturnType<typeof setTimeout> | null,
     /** ⭐ confirm 入场：同一次确认的 key（livePatch 再进来时不再重置 / 重播） */
@@ -855,7 +854,7 @@ Component({
       s.unsubBuffer?.()
       s.unsubBuffer = null
       this.stopRecTimer()
-      this.stopVoiceFeedback()
+      this.stopScoreSound()
       this.stopConfirmFooterReveal()
       stopAudio()
       this.disposeMic()
@@ -904,9 +903,9 @@ Component({
             ? state
             : 'idle'
       if (this.data.phase !== phase) {
-        /** 离开 confirm 时停掉尚未播 / 正在播的人声反馈，并取消 footer 的解禁计时器 */
+        /** 离开 confirm 时停掉尚未播 / 正在播的出分音效，并取消 footer 的解禁计时器 */
         if (phase !== 'confirm' && this.data.phase === 'confirm') {
-          this.stopVoiceFeedback()
+          this.stopScoreSound()
           this.stopConfirmFooterReveal()
           this.data.scratch.confirmRevealKey = ''
         }
@@ -1160,7 +1159,7 @@ Component({
           }
           this.setData(patch)
           if (firstReveal) this.armConfirmFooterReveal(timeline.footerMs)
-          this.queueVoiceFeedback(check, item?.articleId ?? '')
+          this.queueScoreSound(check, item?.articleId ?? '')
         }
       }
     },
@@ -1591,7 +1590,7 @@ Component({
 
     /** 暂停（保留位置） */
     pause(): void {
-      if (this.data.phase === 'confirm') this.stopVoiceFeedback()
+      if (this.data.phase === 'confirm') this.stopScoreSound()
       this.data.scratch.userPaused = true
       pause()
     },
@@ -2149,8 +2148,8 @@ Component({
       const wi = Number(e.detail?.index)
       const raw = (info.words.length > 0 ? info.words : plainWordsOf(info.text))[wi] ?? ''
       if (!raw) return
-      /** 点词会听单词发音：先让人声反馈让路 */
-      this.stopVoiceFeedback()
+      /** 点词会听单词发音：先让出分音效让路 */
+      this.stopScoreSound()
       const clean = raw.replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '') || raw
       this.triggerEvent('wordscoreplay', { articleId: info.articleId, word: clean, index: wi })
     },
@@ -2179,7 +2178,7 @@ Component({
       } catch {
         /* 没有震动能力 */
       }
-      if (this.data.phase === 'confirm') this.stopVoiceFeedback()
+      if (this.data.phase === 'confirm') this.stopScoreSound()
       this.triggerEvent('wordtap', { articleId: info.articleId, word: clean, index: wi })
     },
 
@@ -2353,33 +2352,32 @@ Component({
     },
 
     /**
-     * ⭐ 出分确认页的人声反馈（6 类，按三项维度分选）。
+     * ⭐ 出分确认页的音效（按总分十档，见 `lib/score-sound.ts`）。
      * 从 checking 出分、从「待确认战绩」胶囊回看，confirm 出现时都排；
-     * 同一次提交同一句只排一次（重渲染不重播）。
+     * 同一次提交同一句只排一次（重渲染不重播；src 已含档位）。
      * 延迟 300ms 起播；任何用户主动听录音 / 点词 / 确认都会先停掉它。
      */
-    queueVoiceFeedback(check: PlayItemCheck, articleId: string): void {
-      const key = check.voiceFeedbackKey
-      const src = voiceFeedbackSrcOf(key)
+    queueScoreSound(check: PlayItemCheck, articleId: string): void {
+      const src = check.scoreSoundSrc
       if (!src) return
       const s = this.data.scratch
-      const marker = articleId + ':' + (check.submissionId ?? '') + ':' + key
-      if (s.voiceFeedbackFor === marker) return
-      s.voiceFeedbackFor = marker
-      if (s.voiceFeedbackTimer !== null) clearTimeout(s.voiceFeedbackTimer)
-      s.voiceFeedbackTimer = setTimeout(() => {
-        s.voiceFeedbackTimer = null
+      const marker = articleId + ':' + (check.submissionId ?? '') + ':' + src
+      if (s.scoreSoundFor === marker) return
+      s.scoreSoundFor = marker
+      if (s.scoreSoundTimer !== null) clearTimeout(s.scoreSoundTimer)
+      s.scoreSoundTimer = setTimeout(() => {
+        s.scoreSoundTimer = null
         if (s.destroyed || this.data.phase !== 'confirm') return
         playSound(src)
       }, 300)
     },
 
-    /** 停掉出分人声反馈（含还没到 300ms 的排队）；不影响用户录音的旁路通道 */
-    stopVoiceFeedback(): void {
+    /** 停掉出分音效（含还没到 300ms 的排队）；不影响用户录音的旁路通道 */
+    stopScoreSound(): void {
       const s = this.data.scratch
-      if (s.voiceFeedbackTimer !== null) {
-        clearTimeout(s.voiceFeedbackTimer)
-        s.voiceFeedbackTimer = null
+      if (s.scoreSoundTimer !== null) {
+        clearTimeout(s.scoreSoundTimer)
+        s.scoreSoundTimer = null
       }
       stopCues()
     },
@@ -2406,9 +2404,9 @@ Component({
       }
     },
 
-    /** user-voice 开始播放 = 用户要听自己的录音，人声反馈让路 */
+    /** user-voice 开始播放 = 用户要听自己的录音，出分音效让路 */
     onVoicePlaying(e: WechatMiniprogram.CustomEvent<{ playing?: boolean }>): void {
-      if (this.data.phase === 'confirm' && e.detail?.playing) this.stopVoiceFeedback()
+      if (this.data.phase === 'confirm' && e.detail?.playing) this.stopScoreSound()
     },
 
     /** 结束录音（手动） */
@@ -2490,7 +2488,7 @@ Component({
      */
     onConfirm(): void {
       if (this.data.checkBusy || !this.data.checkFooterReady) return
-      this.stopVoiceFeedback()
+      this.stopScoreSound()
       this.emitStateChange({ kind: 'confirm' })
     },
 

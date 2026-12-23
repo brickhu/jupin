@@ -1,7 +1,7 @@
 import type { ScoreParts } from '@jushuo/shared'
 
 /**
- * ⭐ 出分确认页的人声反馈 + 面板文字 —— 6 个类别（用户 2026-12-17 定）。
+ * ⭐ 出分确认页顶部的中文点评 —— 6 个类别（用户 2026-12-17 定）。
  *
  * 判据只看三项维度原始分（standard / accuracy / fluency）：
  *   1. 三项都 ≥90 → excellence（💯 太惊艳了！）
@@ -10,6 +10,8 @@ import type { ScoreParts } from '@jushuo/shared'
  *   4. 其余取最高的一维 → impressive-accent / very-accurate / very-fluent
  * 同分按「韵律 → 精准 → 流利」固定顺序取第一个（稳定，不随机）。
  *
+ * ⚠️ 这里只决定**面板文案**，不再决定声音：出分音效按**总分**十档取
+ *    （`lib/score-sound.ts`，用户 2026-12-23 定）。两套判据互不绑定。
  * ⚠️ 「全部」条件要求三个维度都有有限数；缺分时只按已有维度的最高分，不猜。
  * ⚠️ 与是否首次挑战 / 是否刷新最佳无关 —— 旧的 first / newhigh / keep 九选一规则作废。
  */
@@ -50,9 +52,7 @@ const HIGHEST_KEY: Record<VoiceFeedbackDimension, VoiceFeedbackKey> = {
   fluency: 'very-fluent',
 }
 
-const VALID_KEYS = new Set<string>(VOICE_FEEDBACK_KEYS)
-
-/** 三维分 → 本次反馈（没有人声 / 没有可判定的分数时返回 null） */
+/** 三维分 → 顶部点评（没有可判定的分数时返回 null） */
 export function voiceFeedbackOf(
   parts?: Partial<Pick<ScoreParts, VoiceFeedbackDimension>> | null,
 ): VoiceFeedback | null {
@@ -77,10 +77,4 @@ export function voiceFeedbackOf(
     key = HIGHEST_KEY[highest.dimension]
   }
   return { key, ...COPY[key] }
-}
-
-/** key → 包内音频地址；未知 key 返回空串（不把任意输入拼成路径） */
-export function voiceFeedbackSrcOf(key?: string | null): string {
-  if (!key || !VALID_KEYS.has(key)) return ''
-  return '/assets/voice-feedback/' + key + '.mp3'
 }

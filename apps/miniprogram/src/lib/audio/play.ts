@@ -21,6 +21,7 @@
 
 import { BASE_URL } from '../../config'
 import { resolveCloudFileUrl } from '../cloud-file'
+import { SCORE_SOUND_SRCS } from '../score-sound'
 import { playWebAudioCue, preloadWebAudioCues, stopWebAudioCues, webAudioAvailable } from './webaudio'
 
 /** 拿不到 onPlay / onError 时的兜底：不能让调用方永远挂着 */
@@ -755,16 +756,14 @@ const CUE_VOLUME: Record<string, number> = {
   '/assets/wrong.wav': 0.5,
   /** 按钮点击的短促确认音（2026-12-16） */
   '/assets/click.wav': 0.45,
-  /** 出分确认页人声反馈（6 类）—— 每条一个完整短句，不是短提示音 */
-  '/assets/voice-feedback/excellence.mp3': 0.75,
-  '/assets/voice-feedback/impressive-accent.mp3': 0.75,
-  '/assets/voice-feedback/very-fluent.mp3': 0.75,
-  '/assets/voice-feedback/very-accurate.mp3': 0.75,
-  '/assets/voice-feedback/not-bad.mp3': 0.75,
-  '/assets/voice-feedback/keep-it-up.mp3': 0.75,
   /** 奖杯出现：上行四音铃 + 高频闪烁（1.12s，自合成），峰值略低避免盖过后续文案 */
   '/assets/trophy.wav': 0.55,
 }
+/**
+ * 出分确认页音效（按总分十档，用户提供的 10 条素材）：素材峰值均 -2.5dB，
+ * 沿用旧出分人声的 0.75 播放增益；每条单独一档，不是短提示音。
+ */
+for (const src of SCORE_SOUND_SRCS) CUE_VOLUME[src] = 0.75
 /**
  * ⭐ 播放一个提示音
  * ⚠️ 换音源时才重设 `src` ✓ —— 见上面那段（⭐ 这条是修"没声音"的关键 ✓）
@@ -860,12 +859,7 @@ const CUE_SRCS = [
   '/assets/wrong.wav',
   '/assets/trophy.wav',
   '/assets/click.wav',
-  '/assets/voice-feedback/excellence.mp3',
-  '/assets/voice-feedback/impressive-accent.mp3',
-  '/assets/voice-feedback/very-fluent.mp3',
-  '/assets/voice-feedback/very-accurate.mp3',
-  '/assets/voice-feedback/not-bad.mp3',
-  '/assets/voice-feedback/keep-it-up.mp3',
+  ...SCORE_SOUND_SRCS,
 ] as const
 
 /**

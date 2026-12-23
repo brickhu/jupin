@@ -347,7 +347,7 @@ describe('player · 底部参与态', () => {
 })
 
 
-describe('player · 出分人声反馈', () => {
+describe('player · 出分音效（按总分十档）', () => {
   it('confirm 出现 300ms 后只播一次；同提交重渲染不重播，用户播放录音/确认可取消', async () => {
     await import('./player')
     const audio = await import('../../lib/audio/play')
@@ -359,28 +359,28 @@ describe('player · 出分人声反馈', () => {
     ;(p as { data: Record<string, unknown> }).data.phase = 'confirm'
 
     const check = {
-      voiceFeedbackKey: 'excellence',
+      scoreSoundSrc: '/assets/score-sound/10_score_90-100.mp3',
       submissionId: 'sub-1',
     }
     vi.useFakeTimers()
     try {
-      ;(p.queueVoiceFeedback as (c: unknown, a: string) => void)(check as never, 'a1')
+      ;(p.queueScoreSound as (c: unknown, a: string) => void)(check as never, 'a1')
       expect(played).not.toHaveBeenCalled()
       vi.advanceTimersByTime(300)
       expect(played).toHaveBeenCalledTimes(1)
-      expect(played.mock.calls[0]?.[0]).toBe('/assets/voice-feedback/excellence.mp3')
+      expect(played.mock.calls[0]?.[0]).toBe('/assets/score-sound/10_score_90-100.mp3')
       /** 同一次提交的 setData / live patch 再次进来：不重排、不重播 */
-      ;(p.queueVoiceFeedback as (c: unknown, a: string) => void)(check as never, 'a1')
+      ;(p.queueScoreSound as (c: unknown, a: string) => void)(check as never, 'a1')
       vi.advanceTimersByTime(300)
       expect(played).toHaveBeenCalledTimes(1)
 
       /** 离开 confirm：取消还没到点的排队 */
       played.mockClear(); stopped.mockClear()
-      ;(p.queueVoiceFeedback as (c: unknown, a: string) => void)(
-        { ...check, voiceFeedbackKey: 'keep-it-up', submissionId: 'sub-2' } as never,
+      ;(p.queueScoreSound as (c: unknown, a: string) => void)(
+        { ...check, scoreSoundSrc: '/assets/score-sound/01_score_00-09.mp3', submissionId: 'sub-2' } as never,
         'a1',
       )
-      ;(p.stopVoiceFeedback as () => void)()
+      ;(p.stopScoreSound as () => void)()
       vi.advanceTimersByTime(300)
       expect(played).not.toHaveBeenCalled()
       expect(stopped).toHaveBeenCalled()

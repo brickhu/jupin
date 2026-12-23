@@ -87,6 +87,7 @@ import { clearParticipate, loadParticipate, saveParticipate, type ParticipateCac
 import { checkInfoRowsOf, compareViewOf } from '../../lib/check-view'
 import { checkTipOf } from '../../lib/check-tip'
 import { voiceFeedbackOf } from '../../lib/voice-feedback'
+import { scoreSoundSrcOf } from '../../lib/score-sound'
 import { renderParts } from '../../lib/score-parts'
 import { articleFontRpx } from '../../lib/article-font'
 import { navPadTop } from '../../lib/nav'
@@ -1442,8 +1443,10 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     const text = String(r.text || '') || current?.text || ''
     const cmp = compareViewOf(Number(r.score) || 0, r.previousBest)
     const cache = loadParticipate(articleId)
-    /** 三维分 → 人声 + 面板提示（同一套判据，6 类）；缺分时为 null */
+    /** 三维分 → 顶部中文点评（6 类，只决定文案）；缺分时为 null */
     const feedback = voiceFeedbackOf(r.parts as ScoreParts | undefined)
+    /** 总分 → 出分音效（10 档，按界面显示的一位小数取档）；缺分为空串（不播） */
+    const scoreSoundSrc = scoreSoundSrcOf(r.score)
     return {
       scoreText: formatScore(Number(r.score) || 0),
       dims: renderParts(r.parts as ScoreParts | undefined).map((d) => ({
@@ -1466,11 +1469,11 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       btnText: cmp.btnText,
       attemptNo: typeof r.attempts === 'number' ? r.attempts : 0,
       /**
-       * ⭐ 声音只跟三维分走（不是“第一次 / 刷新 / 保留”的旧口径）。
+       * ⭐ 声音只跟总分走（用户 2026-12-23 定）；不再按三维分选英文人声。
        * 从 checking 出分和从「待确认战绩」胶囊进 confirm 都带 —— 两处都要播。
        */
-      voiceFeedbackKey: feedback?.key,
-      /** 替换 confirm 顶部「👍 第N次挑战」的提示（空 = 缺分，WXML 回退旧文案） */
+      scoreSoundSrc,
+      /** 替换 confirm 顶部「👍 第N次挑战」的中文点评（空 = 缺维分，WXML 回退旧文案） */
       praiseEmoji: feedback?.emoji ?? '',
       praiseText: feedback?.text ?? '',
       tipText: checkTipOf({ rank: r.rank, participantCount: r.participantCount, words: r.words }),

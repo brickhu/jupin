@@ -182,8 +182,8 @@ describe('提示音默认走 WebAudioContext（不碰 InnerAudioContext）', () 
     const { warmCues, playSound } = await import('./play')
     warmCues()
     await new Promise((r) => setTimeout(r, 0))
-    /** 15 个包内音频（9 个提示音 + 6 条人声反馈）全部预解码；没建任何 InnerAudioContext */
-    expect(env.state.decoded).toBe(15)
+    /** 19 个包内音频（9 个提示音 + 10 条出分音效）全部预解码；没建任何 InnerAudioContext */
+    expect(env.state.decoded).toBe(19)
     expect(env.innerContexts.length).toBe(0)
     playSound('/assets/trophy.wav')
     await new Promise((r) => setTimeout(r, 0))

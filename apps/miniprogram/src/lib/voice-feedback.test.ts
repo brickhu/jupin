@@ -1,13 +1,11 @@
-import { existsSync, readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-import { VOICE_FEEDBACK_KEYS, voiceFeedbackOf, voiceFeedbackSrcOf } from './voice-feedback'
+import { voiceFeedbackOf } from './voice-feedback'
 
 const parts = (standard: number, accuracy: number, fluency: number) => ({ standard, accuracy, fluency })
 const keyOf = (p: Parameters<typeof voiceFeedbackOf>[0]) => voiceFeedbackOf(p)?.key ?? null
 
-describe('voiceFeedbackOf —— 确认页反馈：三维分 → 6 类', () => {
+describe('voiceFeedbackOf —— 确认页顶部中文点评：三维分 → 6 类', () => {
   it('⭐ 三项都 ≥90 → excellence（压过「最高维」）', () => {
     expect(keyOf(parts(90, 92, 95))).toBe('excellence')
     expect(keyOf(parts(100, 100, 100))).toBe('excellence')
@@ -52,27 +50,5 @@ describe('voiceFeedbackOf —— 确认页反馈：三维分 → 6 类', () => {
     expect(copy(70, 95, 70)).toEqual(['👍', '很精准！'])
     expect(copy(55, 50, 45)).toEqual(['👏', '还不错！'])
     expect(copy(35, 30, 39)).toEqual(['💪', '继续加油！'])
-  })
-
-  it('key → 包内路径只认 6 个合法值', () => {
-    expect(voiceFeedbackSrcOf('excellence')).toBe('/assets/voice-feedback/excellence.mp3')
-    expect(voiceFeedbackSrcOf('impressive-accent')).toBe('/assets/voice-feedback/impressive-accent.mp3')
-    expect(voiceFeedbackSrcOf('keep-it-up')).toBe('/assets/voice-feedback/keep-it-up.mp3')
-    expect(voiceFeedbackSrcOf('newhigh-fluency')).toBe('')
-    expect(voiceFeedbackSrcOf('../evil')).toBe('')
-    expect(voiceFeedbackSrcOf('')).toBe('')
-  })
-})
-
-describe('人声资产与 key 一一对应', () => {
-  it('⭐ 6 个 key 的 mp3 都在包内，manifest 的 clips 也正好是这 6 个', () => {
-    for (const key of VOICE_FEEDBACK_KEYS) {
-      const file = fileURLToPath(new URL('../assets/voice-feedback/' + key + '.mp3', import.meta.url))
-      expect(existsSync(file), '缺音频：' + key + '.mp3').toBe(true)
-    }
-    const manifest = JSON.parse(
-      readFileSync(fileURLToPath(new URL('../assets/voice-feedback/manifest.json', import.meta.url)), 'utf-8'),
-    ) as { clips: { key: string }[] }
-    expect(manifest.clips.map((c) => c.key).sort()).toEqual([...VOICE_FEEDBACK_KEYS].sort())
   })
 })

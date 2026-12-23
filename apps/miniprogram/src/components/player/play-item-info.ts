@@ -25,8 +25,6 @@
  */
 
 /** 句子封面（URL 已解析成可放进 image 的地址） */
-import type { VoiceFeedbackKey } from '../../lib/voice-feedback'
-
 export interface PlayItemCover {
   url: string
   credit: string
@@ -107,10 +105,11 @@ export interface PlayItemCheck {
   /** 这一把是这句的第几次挑战（从 1 开始；0/缺失 = 不显示） */
   attemptNo?: number
   /**
-   * ⭐ 出分面板的人声反馈（6 类，按三项维度分选）：
+   * ⭐ 出分确认页的音效（按总分十档，`lib/score-sound.ts`）：
    *    从 checking 出分、从「待确认战绩」胶囊进 confirm 都会带；同一次提交同页只播一遍。
+   *    空串 / 缺省 = 没有可用总分，不播（不能冒充 0 分档）。
    */
-  voiceFeedbackKey?: VoiceFeedbackKey
+  scoreSoundSrc?: string
   /** 替换 confirm 顶部「👍 第N次挑战」的提示（空 = 缺维分，回退旧文案） */
   praiseEmoji?: string
   praiseText?: string
