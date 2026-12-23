@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { WORD_GREEN_LINE, WORD_RED_LINE, WORD_YELLOW_LINE } from './constants/index'
 import {
   checkValidity,
+  SYLLABLE_ERROR_PASS_SCORE,
   diagnose,
   formatScore,
   SCORE_BLEND,
@@ -158,7 +159,7 @@ describe('checkValidity —— 原始完整度 <90 不出分', () => {
   })
 })
 
-describe('checkValidity —— 2026-12-23 强门槛：有任何引擎报错就不出分 / 不上榜', () => {
+describe('checkValidity —— 2026-12-23 强门槛：词级报错拒收，音节报错但 syll_score >60 放过', () => {
   it('任意 word.dp != normal（漏读 / 增读 / 回读 / 替换）⇒ PRONUNCIATION_ERROR', () => {
     for (const dp of ['omission', 'insertion', 'repetition', 'mispronunciation'] as const) {
       expect(checkValidity([...same(95, 3), w(100, dp, [{ score: 100, err: 0 }])], { integrity: 100 })).toBe(
@@ -167,12 +168,16 @@ describe('checkValidity —— 2026-12-23 强门槛：有任何引擎报错就�
     }
   })
 
-  it('任意音节 err != 0（读错 / 需重读没重读）⇒ PRONUNCIATION_ERROR', () => {
-    const words = [...same(95, 3), w(100, undefined, [{ score: 100, err: 0 }, { score: 80, err: 1 }])]
-    expect(checkValidity(words, { integrity: 100 })).toBe('PRONUNCIATION_ERROR')
-    expect(checkValidity([...same(95, 3), w(100, undefined, [{ score: 80, err: 2048 }])], { integrity: 100 })).toBe(
-      'PRONUNCIATION_ERROR',
-    )
+  it('⭐ 音节报错（serr_msg != 0）：syll_score >60 放过，<=60 才拒收', () => {
+    expect(SYLLABLE_ERROR_PASS_SCORE).toBe(60)
+    const withSyll = (score: number, err = 1) => [...same(95, 3), w(100, undefined, [{ score, err }])]
+    expect(checkValidity(withSyll(80), { integrity: 100 })).toBeNull()
+    expect(checkValidity(withSyll(61), { integrity: 100 })).toBeNull()
+    expect(checkValidity(withSyll(60), { integrity: 100 })).toBe('PRONUNCIATION_ERROR')
+    expect(checkValidity(withSyll(40), { integrity: 100 })).toBe('PRONUNCIATION_ERROR')
+    // 2048 / 2049 等也先看分数；只有 syllabus 本身 >60 才放过
+    expect(checkValidity(withSyll(80, 2048), { integrity: 100 })).toBeNull()
+    expect(checkValidity(withSyll(60, 2048), { integrity: 100 })).toBe('PRONUNCIATION_ERROR')
   })
 
   it('全部 normal / err=0 才通过；err 缺失按 0 处理', () => {
@@ -180,7 +185,7 @@ describe('checkValidity —— 2026-12-23 强门槛：有任何引擎报错就�
     expect(checkValidity(same(95, 4), { integrity: 100 })).toBeNull()
   })
 
-  it('报错优先于低分：完整度合格但有错也一样拒收', () => {
+  it('报错优先于低分：词级 omission 仍然不管分数直接拒收', () => {
     const words = [w(100, 'omission'), w(100, undefined, [{ score: 100, err: 1 }]), w(50)]
     expect(checkValidity(words, { integrity: 100 })).toBe('PRONUNCIATION_ERROR')
   })

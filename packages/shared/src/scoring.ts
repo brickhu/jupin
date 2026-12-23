@@ -35,6 +35,9 @@ export const SCORE_BLEND = {
 /** 讯飞**原始** integrity_score 低于此值：这次不算（不出分） */
 export const COMPLETENESS_MIN = 90
 
+/** 音节报错但 syl_score 仍高于此值：放过（用户 2026-12-23：>60 算过） */
+export const SYLLABLE_ERROR_PASS_SCORE = 60
+
 /** 判定「长停顿」的阈值（毫秒）—— 单个句子内部，词间超过它就是一次卡顿 */
 const LONG_GAP_MS = 400
 
@@ -191,9 +194,10 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
  * ⭐⭐ **有效性判定**（2026-12-23 定，v7 后强门槛，不改分公式）—— 打分之前拦：
  *   · 没有词级数据 ⇒ CONTENT_MISMATCH；
  *   · 讯飞**原始** integrity_score <90 ⇒ INCOMPLETE_READING（原始值，不用复核后的抬高值）；
- *   · **任何报错都算错误**：任意 `word.dp_message != normal`（漏读/增读/回读/替换）或
- *     任意 `syll.serr_msg != 0`（音节读错/需重读没重读）⇒ PRONUNCIATION_ERROR，
- *     不出分、不落 submissions、不上榜（consent 2026-12-23：强强门槛）。
+ *   · 词块级任何 `word.dp_message != normal`（漏读/增读/回读/替换）⇒ PRONUNCIATION_ERROR；
+ *   · 音节级 `syll.serr_msg != 0` 时还要看该音节分：**syll_score > 60 放过**，
+ *     `syll_score <= 60` 才 ⇒ PRONUNCIATION_ERROR（用户 2026-12-23 定：>60 算过）。
+ *     以上均不出分、不落 submissions、不上榜。
  *   · 引擎侧 is_rejected / except_info ≠0 更早抛，见 engines/xfyun.ts（句子级错误）。
  *   句级三维分低（没报错标记）不走这里 —— 低分 ≠ 错误。
  */
@@ -204,7 +208,13 @@ export function checkValidity(words: ScorableWord[], signals: SentenceSignals = 
   const complete = signals.integrity === undefined ? 100 : signals.integrity
   if (complete < COMPLETENESS_MIN) return 'INCOMPLETE_READING'
   if (words.some((w) => (w.dp ?? 'normal') !== 'normal')) return 'PRONUNCIATION_ERROR'
-  if (words.some((w) => (w.sylls ?? []).some((s) => (s.err ?? 0) !== 0))) return 'PRONUNCIATION_ERROR'
+  if (
+    words.some((w) =>
+      (w.sylls ?? []).some((s) => (s.err ?? 0) !== 0 && !(Number(s.score) > SYLLABLE_ERROR_PASS_SCORE)),
+    )
+  ) {
+    return 'PRONUNCIATION_ERROR'
+  }
   return null
 }
 

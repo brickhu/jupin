@@ -619,14 +619,15 @@ wordMean = 讯飞返回的 word.total_score 累计 ÷ 单词数量
 - 完整度：**直接用讯飞原始 `integrity_score`**，`<90` 拒收、不出分；它不是扣分项。
   90–99 的假漏读复核仍留在代码里，但强门槛下任何 omission 会在复核前被判 `PRONUNCIATION_ERROR`，
   不再进入出分；复核结果也不回写 integrity。
-- **强门槛（2026-12-23 定）**：只要有引擎报错，整次提交按 `invalid` 处理 —— **不出分、不落 submissions、不上榜**：
-  · 任意词 `word.dp_message != 0`（漏读 / 增读 / 回读 / 替换）或任意音节 `syll.serr_msg != 0`
-    （读错 / 需重读没重读）⇒ `checkValidity` 返回 `PRONUNCIATION_ERROR`；
+- **强门槛（2026-12-23 定）**：命中下列任一条件，整次提交按 `invalid` 处理 —— **不出分、不落 submissions、不上榜**：
+  · 任意词 `word.dp_message != 0`（漏读 / 增读 / 回读 / 替换）⇒ `checkValidity` 返回 `PRONUNCIATION_ERROR`；
+  · 任意音节 `syll.serr_msg != 0` **且该音节 `syll_score <= 60`** ⇒ `PRONUNCIATION_ERROR`；
+    **音节报错但 `syll_score > 60` 的放过**（用户 2026-12-23：>60 算过）；
   · 句子级引擎错误 `is_rejected=true` / `except_info != 0` 更早在 `xfyun.ts` 抛 `EngineRejectedError`
     （`VOICE_NOT_DETECTED` / `AUDIO_QUALITY_LOW`），同样不出分；
   · `CONTENT_MISMATCH` / `INCOMPLETE_READING` 仍照旧。
   **低分但没有任何报错标记仍然正常出分**，不能把“分数低”当错误。
-- `syll_score` / `serr_msg` / `gwpp` / `syll_accent` / 音素明细不再进总分；`serr_msg` 只作为强门槛判据。
+- `syll_score` / `serr_msg` / `gwpp` / `syll_accent` / 音素明细不再进总分；`serr_msg + syll_score` 只作为强门槛判据。
   没有 v4 的 wordMean / 音节均 / pitch 扣分项。
 - 分数天花板不是 100（基础分与词均通常 <100）；上不了 90 是公式正常结果，不代表报错。
 
