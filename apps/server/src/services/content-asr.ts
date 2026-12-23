@@ -7,6 +7,9 @@ import { env } from '../env'
  * 用千问 `qwen-audio-3.1-asr-flash` 转写；归一化后做词级对齐，按**去重后的错词数**判定：
  * 允许错词数 = `min(10, floor(原文词数 × 15%))`（无下限：短句按比例不足 1 个即 0 容错；最多 10 个词；
  * 相同单词错多次只算 1 个）。
+ * · 非英文内容（中文 / 日文 / 韩文 / 俄文等非拉丁字母语言）→ 直接 mismatch，不调讯飞；
+ * · 英文数词与阿拉伯数字等价（Five ↔ 5、05 ↔ 5）；
+ * · 原文已有的词被多读出来（如 it it）是重复词：不算错词、不拒收，只返回 repetitions 记录次数（暂不改分）。
  * 这是**调用讯飞评分之前的第一道门槛**：
  *   match（错词数 ≤ 允许数）    ⇒ 才继续调讯飞评分；
  *   mismatch（错词数 > 允许数） ⇒ 调用方抛 `ReadingMismatchError`，**直接拒绝、不调讯飞**；
@@ -19,7 +22,9 @@ export interface ContentVerdict {
   verdict: 'match' | 'mismatch' | 'unknown'
   transcript?: string
   wer?: number
-  /** mismatch 时给用户看的具体错词内容（如 `the 你发成了de`） */
+  /** 原文已有的词被多读出来的次数（重复词；不拒收、暂不改分，只记录供观察） */
+  repetitions?: number
+  /** mismatch 时给用户看的具体原因 / 错词内容（如 `the 你发成了de`） */
   detail?: string
 }
 
@@ -39,6 +44,12 @@ export class ReadingMismatchError extends Error {
     this.name = 'ReadingMismatchError'
     this.detail = detail || ''
   }
+}
+
+function nonEnglishDetail(text: string): string {
+  const chars = Array.from(text)
+  const shown = chars.length > 20 ? chars.slice(0, 20).join('') + '…' : chars.join('')
+  return `检测到非英文内容「${shown}」，请用英文朗读`
 }
 
 /** 对整句 PCM 做一次 Qwen ASR，按去重错词数判定（≤ min(10, floor(15%)) 通过）；ASR 任何失败统一返回 unknown。 */
@@ -91,6 +102,8 @@ export async function judgeReadingContent(args: {
     console.log(
       `[content-asr] ${m.matched ? 'match' : 'mismatch'} wer=${m.wer.toFixed(3)}` +
         ` wrong=${m.wrongWords.length}/${m.allowedErrors}` +
+        ` reps=${m.repetitions.length}` +
+        (m.nonEnglish ? ` nonEnglish=${m.nonEnglish}` : '') +
         ` tokens=${m.referenceTokens.length}/${m.transcriptTokens.length}` +
         (json.usage ? ` in=${json.usage.input_tokens ?? '?'} out=${json.usage.output_tokens ?? '?'}` : ''),
     )
@@ -98,7 +111,10 @@ export async function judgeReadingContent(args: {
       verdict: m.matched ? 'match' : 'mismatch',
       transcript,
       wer: m.wer,
-      ...(m.matched ? {} : { detail: wordMismatchContent(args.refText, transcript) }),
+      repetitions: m.repetitions.length,
+      ...(m.matched
+        ? {}
+        : { detail: m.nonEnglish ? nonEnglishDetail(m.nonEnglish) : wordMismatchContent(args.refText, transcript) }),
     }
   } catch (err) {
     console.warn('[content-asr] Qwen ASR 调用失败，按网络失败返回，不调讯飞：' + (err as Error).message)

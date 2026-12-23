@@ -77,6 +77,50 @@ describe('judgeReadingContent —— Qwen ASR 内容门槛', () => {
     expect(twoSame.detail).toBeUndefined()
   })
 
+  it('⭐ 非英文内容直接 mismatch（英文部分全对也拒绝），detail 指明非英文片段', async () => {
+    const v = await judgeReadingContent({
+      ...args,
+      deps: {
+        fetchImpl: (async () => ok('Simplicity is the ultimate sophistication 你好')) as unknown as typeof fetch,
+        apiKey: 'test',
+        endpoint: 'https://example.test/asr',
+      },
+    })
+    expect(v.verdict).toBe('mismatch')
+    expect(v.detail).toContain('非英文')
+    expect(v.detail).toContain('你好')
+  })
+
+  it('⭐ 英文数词与阿拉伯数字等价：原文 five 被识别成 5 ⇒ match', async () => {
+    const v = await judgeReadingContent({
+      refText: 'It costs five dollars',
+      pcm: new Uint8Array(32000),
+      deps: {
+        fetchImpl: (async () => ok('It costs 5 dollars')) as unknown as typeof fetch,
+        apiKey: 'test',
+        endpoint: 'https://example.test/asr',
+      },
+    })
+    expect(v.verdict).toBe('match')
+    expect(v.wer).toBe(0)
+    expect(v.detail).toBeUndefined()
+  })
+
+  it('⭐ 重复词不拒收：原文 it 一次、转写 it it ⇒ match 并带回重复次数（暂不改分）', async () => {
+    const v = await judgeReadingContent({
+      refText: 'it is good',
+      pcm: new Uint8Array(32000),
+      deps: {
+        fetchImpl: (async () => ok('it it is good')) as unknown as typeof fetch,
+        apiKey: 'test',
+        endpoint: 'https://example.test/asr',
+      },
+    })
+    expect(v.verdict).toBe('match')
+    expect(v.repetitions).toBe(1)
+    expect(v.detail).toBeUndefined()
+  })
+
   it('没有 key / HTTP 失败 / 空转写 ⇒ unknown 交给原门槛兜底（不误杀）', async () => {
     expect((await judgeReadingContent({ ...args, deps: { apiKey: '' } })).verdict).toBe('unknown')
     const bad = (async () => new Response('bad', { status: 500 })) as unknown as typeof fetch

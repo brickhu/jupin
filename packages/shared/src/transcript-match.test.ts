@@ -4,6 +4,8 @@ import {
   TRANSCRIPT_MATCH_MAX_ERRORS,
   TRANSCRIPT_MATCH_MAX_WER,
   allowedWrongWordsOf,
+  nonEnglishContentOf,
+  repetitionsOf,
   transcriptMatchOf,
   transcriptTokensOf,
   wordMismatchContent,
@@ -40,10 +42,13 @@ describe('allowedWrongWordsOf —— 错词容错数', () => {
   })
 })
 
-describe('wrongWordsOf —— 相同单词错多次只算一个错词', () => {
-  it('⭐ 原文里同一个词错两处 ⇒ 1 个错词；多读同样的词多遍 ⇒ 1 个错词', () => {
+describe('wrongWordsOf / repetitionsOf —— 相同单词错多次只算一个错词；重复词单独计', () => {
+  it('⭐ 原文里同一个词错两处 ⇒ 1 个错词；多读原文已有的词 ⇒ 不算错词、进 repetitions', () => {
     expect(wrongWordsOf('the cat and the dog', 'a cat and a dog')).toEqual(['the'])
-    expect(wrongWordsOf('hello world', 'hello hello hello world')).toEqual(['hello'])
+    expect(wrongWordsOf('hello world', 'hello hello hello world')).toEqual([])
+    expect(repetitionsOf('hello world', 'hello hello hello world')).toEqual(['hello', 'hello'])
+    expect(wrongWordsOf('it is good', 'it it is good')).toEqual([])
+    expect(repetitionsOf('it is good', 'it it is good')).toEqual(['it'])
   })
 
   it('不同的错词各算一个；换词 / 漏词记原词，多读记听到的词', () => {
@@ -95,7 +100,8 @@ describe('transcriptMatchOf —— 内容门槛', () => {
     expect(shortTwoThe.allowedErrors).toBe(0)
     expect(shortTwoThe.matched).toBe(false)
     const repeatHello = transcriptMatchOf('hello world one two three four five', 'hello hello world one two three four five')
-    expect(repeatHello.wrongWords).toEqual(['hello'])
+    expect(repeatHello.wrongWords).toEqual([])
+    expect(repeatHello.repetitions).toEqual(['hello'])
     expect(repeatHello.allowedErrors).toBe(1)
     expect(repeatHello.matched).toBe(true)
   })
@@ -138,9 +144,60 @@ describe('transcriptMatchOf —— 内容门槛', () => {
     expect(eleven.wer).toBe(0.11)
   })
 
-  it('顺序错误 / 短句里的错词都拒绝；ASR 里夹的中文语气词/符号不参与英文词序列', () => {
+  it('⭐ 重复词不拒收（短句 0 容错也放行）；多读原文没有的词仍算错词', () => {
+    const ref = 'it is good'
+    const m = transcriptMatchOf(ref, 'it it is good')
+    expect(m.allowedErrors).toBe(0)
+    expect(m.wrongWords).toEqual([])
+    expect(m.repetitions).toEqual(['it'])
+    expect(m.matched).toBe(true)
+    expect(m.wer).toBe(0.3333)
+    const twice = transcriptMatchOf(ref, 'it it it is good')
+    expect(twice.repetitions).toEqual(['it', 'it'])
+    expect(twice.matched).toBe(true)
+    /** 原文没有的多读词不是重复词：照常算错词，短句容错 0 ⇒ 拒绝 */
+    const extra = transcriptMatchOf('the cat sat', 'the big big cat sat')
+    expect(extra.wrongWords).toEqual(['big'])
+    expect(extra.repetitions).toEqual([])
+    expect(extra.matched).toBe(false)
+    /** 7 词容 1 个错词：重复 one 不算错词，无需动用容错 */
+    const mix = transcriptMatchOf('one two three four five six seven', 'one one two three four five six seven')
+    expect(mix.allowedErrors).toBe(1)
+    expect(mix.wrongWords).toEqual([])
+    expect(mix.repetitions).toEqual(['one'])
+    expect(mix.matched).toBe(true)
+  })
+
+  it('⭐ 非英文内容直接拒绝：中文 / 日文 / 韩文 / 俄文（英文部分全对也不通过）', () => {
+    const base = 'Innovation is not merely the introduction'
+    for (const [transcript, nonEnglish] of [
+      ['嗯 Innovation is not merely the introduction', '嗯'],
+      ['你好 world', '你好'],
+      ['こんにちは world', 'こんにちは'],
+      ['안녕하세요 world', '안녕하세요'],
+      ['привет world', 'привет'],
+    ] as const) {
+      const m = transcriptMatchOf(base, transcript)
+      expect(m.nonEnglish).toBe(nonEnglish)
+      expect(m.matched).toBe(false)
+    }
+    /** 拉丁字母（含变音符号）、数字、标点、emoji 不算非英文 */
+    expect(nonEnglishContentOf('Café — don’t stop 😀 2026.')).toBe('')
+    expect(nonEnglishContentOf('你好，世界！')).toBe('你好世界')
+    expect(transcriptMatchOf('Café is open', 'cafe is open').nonEnglish).toBe('')
+  })
+
+  it('⭐ 英文数词与阿拉伯数字等价：Five ↔ 5、05 ↔ 5、twenty ↔ 20；错词仍显示原词形', () => {
+    expect(transcriptMatchOf('Five', '5').matched).toBe(true)
+    expect(transcriptMatchOf('five', '05').matched).toBe(true)
+    expect(transcriptMatchOf('twenty', '20').matched).toBe(true)
+    expect(transcriptMatchOf('It costs five dollars', 'It costs 5 dollars').matched).toBe(true)
+    expect(wrongWordsOf('five cats', 'six cats')).toEqual(['five'])
+    expect(wordMismatchContent('five cats', 'six cats')).toContain('five 你发成了six')
+  })
+
+  it('顺序错误 / 短句里的错词都拒绝', () => {
     expect(transcriptMatchOf('one two three', 'one three two').matched).toBe(false)
-    expect(transcriptMatchOf('Innovation is not merely the introduction', '嗯 Innovation is not merely the introduction').matched).toBe(true)
     expect(transcriptMatchOf('the cat sat', 'de cat sat').matched).toBe(false)
   })
 
