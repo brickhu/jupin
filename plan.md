@@ -27,6 +27,11 @@
 
 ## 在做
 
+- [ ] **B427** **积分到账前先更新端侧余额：确认 / 复习结算都用服务端总额覆盖 store，再弹积分 Flash**
+  · 用户 2026-12-24：增加积分时肯定要做用户余额更新；闪屏应在服务端与用户余额都已更新之后才出现。
+  · store 新增 `applyPointsTotal(total)`（服务端权威总额，只覆盖不累加；非法值忽略，向下取整、非负）；口语确认 `applyConfirmResult` 在 `refreshMe` 异步刷新之前先 `me.applyPointsTotal(res.points.total)`；生词复习结算在 `showPointsFlashies` 前 `me.applyPointsTotal(res.pointsTotal)`；`pointsFlowStep(points, total)` 文案仍用同一总额。
+  **做完的标志**：store 单测覆盖覆盖/取整/非法值不写；两处调用静态守门在弹 Flash 前更新；PRD 同步；typecheck / test / check:docs / build 通过。
+
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。

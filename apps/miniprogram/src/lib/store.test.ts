@@ -130,6 +130,38 @@ describe('applySubmissionResult —— streak 那一半（战绩不再由端侧�
     expect(store.getState().userInfo?.streak?.streakDays).toBe(3)
   })
 })
+
+describe('applyPointsTotal —— 用服务端总额覆盖本地积分余额', () => {
+  const profile = () =>
+    ({
+      id: 7,
+      nickname: null,
+      avatarUrl: null,
+      conqueredCount: 0,
+      challengedCount: 0,
+      challengedRounds: 0,
+      energy: 0,
+      cookies: { total: 0, balance: 0 },
+      points: 10,
+      streak: STREAK,
+    }) as never
+
+  it('⭐ 覆盖为服务端总额（不累加）；向下取整且不为负；非法值不写', () => {
+    store.applyProfile(profile())
+    store.applyPointsTotal(142)
+    expect(store.getState().userInfo?.points).toBe(142)
+    store.applyPointsTotal(142)
+    expect(store.getState().userInfo?.points).toBe(142)
+    store.applyPointsTotal(146.9)
+    expect(store.getState().userInfo?.points).toBe(146)
+    store.applyPointsTotal(-3)
+    expect(store.getState().userInfo?.points).toBe(0)
+    store.applyPointsTotal(146)
+    store.applyPointsTotal(Number.NaN)
+    store.applyPointsTotal(undefined as never)
+    expect(store.getState().userInfo?.points).toBe(146)
+  })
+})
 // ⚠️ 放在「订阅」前面：那一组里有一个故意抛异常的订阅者不退订，
 //    它会让后面每一次 commit 都吐一行 console.error（不影响结果，但没必要把日志搞脏）。
 // ⚠️ 放在「订阅」前面：那一组里有一个故意抛异常的订阅者不退订，

@@ -612,6 +612,19 @@ export function applyCookieBalance(balance: number): void {
   commit({ ...state, userInfo: { ...base, cookies: { ...base.cookies, balance } } })
 }
 /**
+ * ⭐ **用服务端返回的当前积分总额覆盖本地**（用户 2026-12-24 定：加积分时余额先更新，再弹 Flash）。
+ *    ⚠️ 只用总额覆盖，不在端侧 `旧值 + earned` 自己加（那就多了一份真相）。
+ *    非法值（undefined / NaN）直接忽略；只覆盖 userInfo，没有 userInfo 时同样落一份最小档案。
+ */
+export function applyPointsTotal(total: number): void {
+  const n = Number(total)
+  if (!Number.isFinite(n)) return
+  const value = Math.max(0, Math.floor(n))
+  const base = state.userInfo ?? ensureUserInfo()
+  if (base.points === value) return
+  commit({ ...state, userInfo: { ...base, points: value } })
+}
+/**
  * ⭐ 用服务端返回的完整 streak 视图覆盖本地（确认战绩后的权威值）。
  *    ⚠️ 只走 store 的唯一写入口 commit()；页面不要自己拼 streak 字段。
  */

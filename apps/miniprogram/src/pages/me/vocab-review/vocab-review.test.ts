@@ -40,6 +40,8 @@ describe('生词复习的积分奖励（积分 Flash：points 场景）', () => 
   it('单屏 show → clicked → hide → done；pointsEarned=0 不弹；中断 / 失败也收口回生词本', () => {
     expect(TS).toContain('if (res.pointsEarned > 0) {')
     expect(TS).toContain('this.showPointsFlashies(res.pointsEarned, res.pointsTotal)')
+    expect(TS).toContain('me.applyPointsTotal(res.pointsTotal)')
+    expect(TS.indexOf('me.applyPointsTotal(res.pointsTotal)')).toBeLessThan(TS.indexOf('this.showPointsFlashies(res.pointsEarned, res.pointsTotal)'))
     expect(TS).toContain("cursor: '第 1 步'")
     expect(TS).toContain("title: step.title")
     expect(TS).toContain("actions: [{ key: step.key || 'points', label: step.confirm?.text || DEFAULT_CONFIRM_TEXT }]")

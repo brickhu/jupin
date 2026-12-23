@@ -178,4 +178,11 @@ describe('确认结果的全屏 flashies-three 串行闪屏', () => {
     expect(wait).toBeGreaterThan(apply)
     expect(CONTROLLER).not.toContain('host.openBestPage?.(articleId, cookieToast)')
   })
+
+  it('⭐ 确认落账时先用服务端总额更新端侧积分余额（在 refreshMe 之前 / Flash 可见之前）', () => {
+    const start = PAGE.indexOf('applyConfirmResult(res: ClaimCookiesResponse): void')
+    const apply = PAGE.slice(start, PAGE.indexOf('toastThen(', start))
+    expect(apply).toContain('if (res.points && typeof res.points.total === \'number\') me.applyPointsTotal(res.points.total)')
+    expect(apply.indexOf('me.applyPointsTotal(res.points.total)')).toBeLessThan(apply.indexOf('refreshMe()'))
+  })
 })

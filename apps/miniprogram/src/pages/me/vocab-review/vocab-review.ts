@@ -7,6 +7,7 @@ import {
 
 import { fetchVocabReview, settleVocabReview, submitVocabReview } from '../../../lib/api/client'
 import { pointsFlowStep, DEFAULT_CONFIRM_TEXT } from '../../../lib/flashies-steps'
+import * as me from '../../../lib/store'
 import { waitForFlashies, type FlashiesFlowHandle } from '../../../lib/flashies-flow'
 import type { FlashiesViewInput } from '../../../subpackages/flashies/components/flashies-three/view'
 import { dictAudioSrcOfEntry, markDictWordKnown } from '../../../lib/audio/dict-audio'
@@ -420,6 +421,8 @@ Page({
       this.session.settle = res
       this.session.pointsEarned = res.pointsEarned
       this.session.settling = false
+      /** ⭐ 先用服务端总额更新端侧余额，再弹积分 Flash / 离开（返回个人页也立即可见） */
+      me.applyPointsTotal(res.pointsTotal)
       this.setData({ settling: false, pointsEarned: res.pointsEarned })
       if (res.pointsEarned > 0) {
         this.showPointsFlashies(res.pointsEarned, res.pointsTotal)

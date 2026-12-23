@@ -1214,6 +1214,8 @@ Page({
     const gotCookie = Number(res.claimed) > 0
     const streak = res.streak as ClaimCookiesResponse['streak'] | undefined
     me.applyCookieBalance(res.cookies.balance)
+    /** ⭐ 积分余额先用服务端总额覆盖（在 Flash 展示前；refreshMe 只是兜底） */
+    if (res.points && typeof res.points.total === 'number') me.applyPointsTotal(res.points.total)
     if (streak) me.applyStreakView(streak)
     this.syncNav()
     /** 能量 / 饼干余额等用 /me 再拉一次（失败就保留响应里的值） */
