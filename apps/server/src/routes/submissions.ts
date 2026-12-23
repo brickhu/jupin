@@ -709,6 +709,8 @@ const submissionConfirmRoute = createRoute({
     '  ③ **更新档案**：分 ≥ 前高 ⇒ **采纳**（分数/明细/录音换成这一份）；\n' +
     '     分 < 前高 ⇒ 这三样**保留**。⚠️ **两条路都**累计挑战次数、累加薄弱词汇；\n' +
     '  ④ 清掉除"档案里那一份"以外的语音（**永不确认 ⇒ 永不清理**）。\n\n' +
+    '⭐ 确认结算同时按 `得分 × 难度系数` 入账**积分**（prd §7.6a：只增不减、不能花；每把确认都给，重复确认不重复发）——\n' +
+    '响应里的 `points.earned` 是这一把的快照、`points.total` 是当前积分总数。\n\n' +
     '⚠️ 出分之后**不自动确认** —— 用户可以忽略面板甚至关掉小程序，\n' +
     '   所以"这把算不算数"必须由这一次调用说了算。\n' +
     '⚠️ **不调用任何模型**：分数/次数/薄弱词在 ③ 就已经定下来了，确认本身是纯数据库操作。\n' +
@@ -738,6 +740,7 @@ submissionsRoutes.openapi(submissionClaimRoute, async (c) => {
         claimed: r.claimed,
         adopted: r.adopted,
         cookies: r.cookies,
+        points: r.points,
         streak: r.streak,
         rank: r.rank,
         participantCount: r.participantCount,

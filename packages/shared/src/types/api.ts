@@ -577,6 +577,11 @@ export interface ClaimCookiesResponse {
   /** 这一次实际到账的饼干；0 = 本来就没攻克，或者之前已经领过了 */
   claimed: number
   /**
+   * ⭐ 积分（只增不减的参与累积，prd §7.6a）。
+   * `earned` = 这一把提交快照里记的积分（重复确认不会变多）；`total` = 当前积分总数。
+   */
+  points: PointsAwardView
+  /**
    * ⭐ **这一把的分被采纳了吗**（≥ 前高即为采纳）。
    * ⚠️ 采纳才换竞技档案上的**分数 / 明细 / 录音**；不采纳只累计次数与薄弱词（prd §7.2）。
    */
@@ -1352,6 +1357,19 @@ export interface CookieAwardView {
   rankFactor: number
 }
 
+/**
+ * ⭐ **这一把确认得到的积分**（`POST /api/user/submissions/:id/confirm` 的响应）。
+ *
+ * ⚠️ 积分只增不减、不可花（prd §7.6a）：`earned` 是这一把提交的快照值，
+ *    重复确认不会让它再涨；`total` 是服务端算的当前积分总数（端侧别自己加）。
+ */
+export interface PointsAwardView {
+  /** 这一把确认的积分（0 = 0 分 / 结算还没算到它） */
+  earned: number
+  /** 当前积分总数（从积分账本汇总） */
+  total: number
+}
+
 /** ⭐ 性别 —— 只认这两个值；null = 未填 */
 export type Gender = 'male' | 'female'
 
@@ -1414,6 +1432,8 @@ export interface MeResponse {
   conqueredCount: number
   /** ⭐ 饼干：累计获得 + 可用 */
   cookies: CookieView
+  /** ⭐ 积分：只增不减的参与累积（prd §7.6a；不可花） */
+  points: number
   streak: StreakView
 }
 
@@ -1442,6 +1462,8 @@ export interface UserProfileResponse {
   challengedRounds: number
   /** ⭐ 饼干：累计获得 + 可用 */
   cookies: CookieView
+  /** ⭐ 积分：只增不减的参与累积（prd §7.6a；不可花） */
+  points: number
 }
 
 /**

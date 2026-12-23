@@ -3,6 +3,7 @@ import type { MeResponse } from '@jushuo/shared'
 import { getTotalConquered } from './conquest'
 import { readEnergyState } from './energy'
 import { readCookies } from './cookies'
+import { readPoints } from './points'
 import { readStreakView } from './streak'
 import { challengeStats } from './submission'
 import type { User } from './user'
@@ -20,7 +21,7 @@ import type { User } from './user'
  */
 export async function buildMeView(user: User): Promise<MeResponse> {
   const userId = user.id
-  const [streak, conqueredCount, stats, energy, cookies] = await Promise.all([
+  const [streak, conqueredCount, stats, energy, cookies, points] = await Promise.all([
     readStreakView(userId),
     getTotalConquered(userId),
     // ⭐ 首页状态卡上的「挑战过几句 / 一共几回」—— 服务端数，
@@ -31,6 +32,8 @@ export async function buildMeView(user: User): Promise<MeResponse> {
     readEnergyState(userId),
     // ⭐ 饼干：累计获得（只增）+ 可用（可花）—— 见 prd §7.6
     readCookies(userId),
+    // ⭐ 积分：只增不减的参与累积（不可花）—— 见 prd §7.6a
+    readPoints(userId),
   ])
 
   return {
@@ -53,6 +56,7 @@ export async function buildMeView(user: User): Promise<MeResponse> {
     // ⭐ 三个成长值 —— **分开给，不合成总分**（三个数各自回答一个问题，
     //    相加之后没人解释得清那个数是怎么来的）
     cookies,
+    points,
     // ⭐ 首页状态卡：挑战过几句 / 一共挑战了几回（全时段累计，只数打分成功的）
     challengedCount: stats.challengedCount,
     challengedRounds: stats.challengedRounds,

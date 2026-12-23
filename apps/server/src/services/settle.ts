@@ -1,11 +1,12 @@
 import { and, eq, isNull } from 'drizzle-orm'
-import { dayKey } from '@jushuo/shared'
+import { dayKey, readingPointsOf } from '@jushuo/shared'
 
 import { db } from '../db'
 import { submissions, users } from '../db/schema'
 import type { CookieAward } from '@jushuo/shared'
 
 import { arenaSnapshot, computeCookies, highestInSentence, sentenceTraitsOf } from './cookies'
+import { POINT_REASON, grantPoints } from './points'
 import { evaluateRewards, type GrantedReward } from './rewards'
 import { recordRead } from './streak'
 import { countedAsRecord } from './record-rule'
@@ -44,6 +45,8 @@ export interface SettleResult {
   streakDelta: number
   /** ⭐ 这一把赚到的饼干（含攻克线 —— 端侧靠它显示「还差 X 分」） */
   cookies: CookieAward
+  /** ⭐ 这一把确认得到的积分（只增不减的参与累积，prd §7.6a） */
+  points: { earned: number; factor: number }
   rewards: GrantedReward[]
 }
 
@@ -117,6 +120,11 @@ async function settleInner(userId: number, submissionId: string): Promise<Settle
     highestInSentence: bestSentence,
     snapshot,
   })
+  /**
+   * ⭐ 积分（prd §7.6a）：每一次确认的朗读都给 `round(得分 × 难度系数)`——
+   *    不分新句 / 重读 / 是否破前高，也不带单词数；0 分 = 0 积分。
+   */
+  const points = readingPointsOf({ score, difficulty: traits.difficulty })
 
   // ---- ③ 奖励：规则求值（全部走 grantReward）----
   const rewards = await evaluateRewards({
@@ -136,6 +144,8 @@ async function settleInner(userId: number, submissionId: string): Promise<Settle
       .set({
         cookiesEarned: cookies.earned,
         cookieMeta: JSON.stringify(cookies.meta),
+        pointsEarned: points.earned,
+        pointsMeta: JSON.stringify({ difficulty: traits.difficulty ?? null, factor: points.factor }),
         streakDelta: JSON.stringify({
           streakDays: read.state.streakDays,
           streakBest: read.state.streakBest,
@@ -148,6 +158,18 @@ async function settleInner(userId: number, submissionId: string): Promise<Settle
 
     const affected = (updated as unknown as [{ affectedRows?: number }])[0]?.affectedRows
     if (Number(affected ?? 0) !== 1) return
+
+    /**
+     * ⭐ 积分入账（只增不减，prd §7.6a）：与快照写在同一个事务里，幂等键 = 提交 id。
+     *   0 分时 `grantPoints` 不写账本（pointsEarned = 0 的快照照样落下）。
+     */
+    await grantPoints(tx, {
+      userId,
+      delta: points.earned,
+      reason: POINT_REASON.reading,
+      refType: 'submission',
+      refId: submissionId,
+    })
 
     /**
      * ⭐ 饼干的累加：加余额 + 记流水。
@@ -182,6 +204,7 @@ async function settleInner(userId: number, submissionId: string): Promise<Settle
       rankFactor: cookies.rankFactor,
       wordCount: cookies.wordCount,
     },
+    points: { earned: points.earned, factor: points.factor },
     rewards,
   }
 }

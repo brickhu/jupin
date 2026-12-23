@@ -321,6 +321,17 @@ export const CookieAwardViewSchema = z
   })
   .openapi('CookieAwardView')
 
+/**
+ * ⭐ 积分：只增不减的参与累积（prd §7.6a）。
+ * `earned` = 这一把提交的积分快照（重复确认不变多）；`total` = 当前积分总数。
+ */
+export const PointsAwardViewSchema = z
+  .object({
+    earned: z.number().int().min(0),
+    total: z.number().int().min(0),
+  })
+  .openapi('PointsAwardView')
+
 export const ScorePartsSchema = z
   .object({
     /** 2026-12-23 v9：min(基础分 55/40/05 × 0.80 + 词均 × 0.20, 基础分×完整度/100) */
@@ -632,6 +643,8 @@ export const MeResponseSchema = okEnvelope(
       challengedRounds: z.number().int(),
       conqueredCount: z.number().int(),
       cookies: CookieViewSchema,
+      /** ⭐ 积分：只增不减的参与累积（prd §7.6a；不可花） */
+      points: z.number().int().min(0),
       streak: StreakViewSchema,
     })
     .openapi('MeResponse'),
@@ -1197,6 +1210,8 @@ export const ClaimCookiesResponseSchema = okEnvelope(
       /** ⭐ 这一把的分有没有被采纳（≥ 前高）—— 采纳才换档案上的分数/明细/录音 */
       adopted: z.boolean().openapi({ description: '分 ≥ 前高即为采纳；false = 只累计次数与薄弱词' }),
       cookies: CookieViewSchema,
+      /** ⭐ 这一把确认得到的积分 + 当前积分总数（prd §7.6a） */
+      points: PointsAwardViewSchema,
       streak: StreakViewSchema,
       /** ⭐ 确认后的当前名次（getRank 口径，1-based）；0 = 没有可信的参与记录 */
       rank: z.number().int().min(0).openapi({ description: '确认后的名次；0 = 名次取不到' }),
@@ -1300,6 +1315,8 @@ export const PublicProfileResponseSchema = okEnvelope(
       conqueredCount: z.number().int(),
       challengedRounds: z.number().int(),
       cookies: CookieViewSchema,
+      /** ⭐ 积分：只增不减的参与累积（prd §7.6a；不可花） */
+      points: z.number().int().min(0),
     })
     .openapi('PublicProfileResponse'),
 )

@@ -687,6 +687,13 @@
       "when": 1797609721891,
       "tag": "0098_participation_likes",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "5",
+      "when": 1798039994356,
+      "tag": "0099_smooth_spiral",
+      "breakpoints": true
     }
   ]
 }

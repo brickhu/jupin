@@ -15,6 +15,7 @@ import { describe } from '../services/submission-view'
 import { getTotalConquered } from '../services/conquest'
 import { challengeStats } from '../services/submission'
 import { readCookies } from '../services/cookies'
+import { readPoints } from '../services/points'
 import { readStreakView } from '../services/streak'
 import { viewerIsOwner } from '../services/viewer'
 import type { Variables } from '../middleware/auth'
@@ -151,10 +152,11 @@ profileRoutes.openapi(publicProfileRoute, async (c) => {
    */
   // ⚠️ 公开接口：只给公开成绩。能量 / 解冻卡是账号余额，走 /api/user/*（端侧融合）
 
-  const [conqueredCount, stats, cookies, streak] = await Promise.all([
+  const [conqueredCount, stats, cookies, points, streak] = await Promise.all([
     getTotalConquered(u.id),
     challengeStats(u.id),
     readCookies(u.id),
+    readPoints(u.id),
     readStreakView(u.id),
   ])
 
@@ -168,6 +170,7 @@ profileRoutes.openapi(publicProfileRoute, async (c) => {
       conqueredCount,
       challengedRounds: stats.challengedRounds,
       cookies,
+      points,
     },
   }, 200)
 })

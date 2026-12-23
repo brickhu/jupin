@@ -658,6 +658,18 @@ export const submissions = mysqlTable('submissions', {
    */
   cookieMeta: text('cookie_meta'),
 
+  // ----------------------------------------------------------------
+  // ⭐ 积分快照（prd §7.6a）—— 这一次确认得了多少积分
+  //
+  // ⚠️ 与饼干快照同一类：算的是**确认那一刻**的「得分 × 难度系数」，
+  //    必须落库冻结，回看时不能拿今天调过的系数重算。
+  //    真实入账在 point_ledger（只增不减），这里只是这一把的金额与依据。
+  // ----------------------------------------------------------------
+  /** 本次确认得到的积分（0 = 0 分；NULL = 还没结算过） */
+  pointsEarned: int('points_earned'),
+  /** 本次积分的记账依据（JSON）：{ difficulty, factor } */
+  pointsMeta: text('points_meta'),
+
   /**
    * ⭐ 这次挑战的能量状态 —— 两阶段的第二段。
    *
@@ -1363,6 +1375,31 @@ export const cookieLedger = mysqlTable('cookie_ledger', {
   /** ⭐ 按参与汇总（"这一局/这一句我攒了多少"）—— 没有它每次都要全表扫 */
   index('cookie_ledger_participation_idx').on(t.participationId),
   index('cookie_ledger_user_idx').on(t.userId, t.createdAt),
+])
+
+/**
+ * ⭐⭐ **积分账本**（prd §7.6a）—— 只增不减的参与累积，**流水就是真相**。
+ *
+ * ⚠️ 与 cookie_ledger 的本质区别：这里**只有入账**，没有出账、没有余额缓存列。
+ *    积分不能花、不能扣（用户 2026-12-23 定），总数 = `SUM(delta)`。
+ * ⚠️ 唯一写入方是 services/points.ts 的 grantPoints；这里是「一次结算只记一次」的底账。
+ * ⚠️ unique(reason, ref_type, ref_id, user_id) 是**一次性发放的幂等键**：
+ *    · 朗读：reason='read_confirm'、refType='submission'、refId=submissionId；
+ *    · 背单词：reason='vocab_review'、refType='vocab_session'、refId=sessionId。
+ */
+export const pointLedger = mysqlTable('point_ledger', {
+  id: int('id').autoincrement().primaryKey(),
+  userId: int('user_id').notNull().references(() => users.id),
+  /** 只入不出：恒为正（单位「积分」） */
+  delta: int('delta').notNull(),
+  reason: varchar('reason', { length: 64 }).notNull(),
+  /** submission | vocab_session */
+  refType: varchar('ref_type', { length: 16 }).notNull(),
+  refId: varchar('ref_id', { length: 64 }).notNull(),
+  createdAt: datetime('created_at', { mode: 'date', fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+}, (t) => [
+  uniqueIndex('point_ledger_idem_idx').on(t.reason, t.refType, t.refId, t.userId),
+  index('point_ledger_user_idx').on(t.userId, t.createdAt),
 ])
 
 export const energyLedger = mysqlTable('energy_ledger', {

@@ -6,10 +6,11 @@ import { participations, submissions } from '../db/schema'
 import { claimCookies, readCookies } from './cookies'
 import { applyConfirmation, recordConfirmationStats, syncParticipation } from './participations'
 import { getBestExcluding, getRank } from './leaderboard'
+import { readPoints } from './points'
 import { settle } from './settle'
 import { readStreakView } from './streak'
 import { mergeWeakPoints, weakPointsOf } from './weak-points'
-import type { CookieView, StreakView, WeakPoint, WordScore } from '@jushuo/shared'
+import type { CookieView, PointsAwardView, StreakView, WeakPoint, WordScore } from '@jushuo/shared'
 
 /**
  * ⭐⭐ **确认 —— 唯一真正的结算**（prd §7.2，用户 2026-12-18 定：出分和提交战果拆开）。
@@ -47,6 +48,8 @@ export interface ConfirmOutcome {
   /** 这一次真的发了多少饼干（重复确认是 0，见 claimCookies 的说明） */
   claimed: number
   cookies: CookieView
+  /** ⭐ 这一把的积分快照 + 当前积分总数（prd §7.6a；重复确认不会多涨） */
+  points: PointsAwardView
   /** ⭐ 确认后的最新连战状态（服务端权威） */
   streak: StreakView
   /** ⭐ 确认后的当前名次与同句参与人数（与 getRank 同口径；拿不到就是 0） */
@@ -97,6 +100,7 @@ export async function confirmSubmission(
       adopted: false,
       claimed: 0,
       cookies: await readCookiesOnly(userId),
+      points: { earned: 0, total: await readPoints(userId) },
       streak: await readStreakView(userId),
       rank: currentRank.rank,
       participantCount: currentRank.participantCount,
@@ -141,6 +145,20 @@ export async function confirmSubmission(
    * ④.6 饼干发放入账（读上一步算好的 cookies_earned 快照，幂等）。
    */
   const granted = await claimCookies(userId, submissionId)
+
+  /**
+   * ⭐ 积分的读出口（prd §7.6a）：`points_earned` 是 settle 落的这一把快照；
+   *    `total` 从 point_ledger 现算（积分只增不减，不在 users 上存缓存列）。
+   */
+  const [pointsRow] = await db
+    .select({ earned: submissions.pointsEarned })
+    .from(submissions)
+    .where(eq(submissions.id, submissionId))
+    .limit(1)
+  const points: PointsAwardView = {
+    earned: Number(pointsRow?.earned ?? 0),
+    total: await readPoints(userId),
+  }
 
   /**
    * ⑤ **薄弱词汇累计**：`新的 = 老的 + 这份成绩单的`（合并，不是覆盖）。
@@ -212,6 +230,7 @@ export async function confirmSubmission(
     adopted,
     claimed: granted?.claimed ?? 0,
     cookies: granted?.cookies ?? (await readCookiesOnly(userId)),
+    points,
     streak: await readStreakView(userId),
     rank: currentRank.rank,
     participantCount: currentRank.participantCount,

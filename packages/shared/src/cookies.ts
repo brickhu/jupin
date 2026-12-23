@@ -3,7 +3,8 @@ import { rankOf } from './level'
 import type { ArticleLevel } from './types/content'
 
 /**
- * ⭐ 饼干（🍪）—— 全站**唯一**的累计值。规格：prd §7.6。
+ * ⭐ 饼干（🍪）—— **奖励 + 可花的虚拟货币**；「只增不减的累计进度」归积分（见 shared/points.ts）。
+ *    规格：prd §7.6。
  *
  * ⚠️⚠️ 整段必须是**纯函数**（与它取代的 `growth.ts` 同理）：
  *    结果会**落进 submissions 的快照**，而它依赖「提交那一刻的历史」

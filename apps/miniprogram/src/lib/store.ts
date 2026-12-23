@@ -405,6 +405,7 @@ function ensureUserInfo(): MeResponse {
       challengedRounds: 0,
       conqueredCount: 0,
       cookies: { total: 0, balance: 0 },
+      points: 0,
       streak: emptyStreak(),
     }
   )

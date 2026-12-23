@@ -54,6 +54,7 @@ const P = {
   energy: 'apps/server/src/services/energy.ts',
   energyPass: 'apps/server/src/services/energy-pass.ts',
   cookies: 'apps/server/src/services/cookies.ts',
+  points: 'apps/server/src/services/points.ts',
   participations: 'apps/server/src/services/participations.ts',
   streak: 'apps/server/src/services/streak.ts',
   articleIndex: 'apps/server/src/services/article-index.ts',
@@ -102,6 +103,8 @@ const TABLE_OWNERS: Record<string, TableRule> = {
   energy_ledger: { owners: [P.energy], note: 'topUp / hold / release / addEnergy 全在 services/energy.ts' },
   // 饼干：与能量**同一套结构**（流水是真相，users.cookies 只是缓存，两者同事务写）
   cookie_ledger: { owners: [P.cookies], note: 'grantCookies（由 settle 在结算事务里调用）' },
+  // 积分：只增不减的参与累积（流水就是真相，没有余额缓存列，prd §7.6a）
+  point_ledger: { owners: [P.points], note: 'grantPoints（朗读确认结算 / 生词复习结算调用）' },
   // 战绩派生索引：一人一句一行，只能由同一份 computeParticipation 重算（docs 1.5）
   participations: {
     owners: [P.participations, P.articleDelete],
@@ -277,6 +280,8 @@ const COLUMN_OWNERS: Record<string, Record<string, string[]>> = {
     // 结算快照列由 settle 写（与评测列同表，但概念不同，docs 1.4）
     cookies_earned: [P.settle],
     cookie_meta: [P.settle],
+    points_earned: [P.settle],
+    points_meta: [P.settle],
     streak_delta: [P.settle],
     /**
      * ⭐⭐ 「**确认**」这一列只有 confirm.ts 写（prd §7.2，2026-10 定）。

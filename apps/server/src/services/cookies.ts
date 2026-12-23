@@ -19,7 +19,8 @@ import { ENERGY_REASON, addEnergy } from './energy'
 import { articles, cookieLedger, participations, submissions, users } from '../db/schema'
 
 /**
- * ⭐ 饼干的**取数与记账** —— 算法在 `@jushuo/shared/cookies.ts`（纯函数），
+ * ⭐ 饼干的**取数与记账**（奖励 + 可花的虚拟货币，prd §7.6；累计进度归积分 points.ts）——
+ *    算法在 `@jushuo/shared/cookies.ts`（纯函数），
  *    这里只负责三件事：
  *      ① 把「提交那一刻的历史」查出来（我在这句的历史最好分、当时的榜单分位）；
  *      ② 算出这一次赚多少；
