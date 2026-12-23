@@ -52,7 +52,7 @@
               class="mt-[15vh] w-[360rpx] h-[88rpx] rounded-full flex items-center justify-center text-sm bg-page-2 text-page-on/60">下次小考：{{countdownText}}</view>
         <view wx:else
               class="mt-[15vh] w-[360rpx] h-[88rpx] rounded-full flex items-center justify-center text-sm bg-primary text-primary-on {{examCount === 0 ? 'opacity-40' : ''}}"
-              bindtap="onStart" hover-class="{{examCount === 0 ? 'none' : 'active__opacity-60'}}">完成小考赚饼干</view>
+              bindtap="onStart" hover-class="{{examCount === 0 ? 'none' : 'active__opacity-60'}}">完成小考赚积分</view>
         <view class="mt-3 text-[26rpx] leading-[1.4] text-page-on/70 {{total - masteredCount === 0 ? 'opacity-40' : ''}}"
               bindtap="onRandom" hover-class="{{total - masteredCount === 0 ? 'none' : 'active__opacity-60'}}">随机抽查</view>
       </view>

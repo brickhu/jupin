@@ -42,10 +42,9 @@ interface CookieRow {
 }
 
 /**
- * ⭐ **两个位置**：累计获得（只增）+ 可用（可花）。
+ * ⭐ **两个位置**：累计获得（只增）+ 可用（可花）。它们都是**饼干**；
+ *    「看得见自己在变好」的累计归**积分**（页面单独一行，prd §7.6a）。
  *
- * ⚠️⚠️ 为什么是两个数而不是一个（prd §7.6）：一个数不能同时当"进度"和"钱包" ——
- *    花掉它时看起来像**退步**（损失厌恶）。「累计获得」才是那条只增的进步线。
  * ⚠️ 两个数共用同一个 🍪 符号，所以必须各配一句说明，否则会被当成重复。
  */
 function toCookieRows(cookies: CookieView | undefined): CookieRow[] {
@@ -56,14 +55,14 @@ function toCookieRows(cookies: CookieView | undefined): CookieRow[] {
       icon: '🍪',
       name: '累计获得',
       value: compactNumber(c.total),
-      blurb: '读一句并确认成绩就赚一次，**只增不减** —— 它是你的进步线（花饼干不会让它变小）',
+      blurb: '确认成绩后拿到的饼干总数（新句首次、破前高、连战每满 7 天）；**只增不减**，花掉不影响它',
     },
     {
       key: 'balance',
       icon: '🥛',
       name: '可用饼干',
       value: compactNumber(c.balance),
-      blurb: '40 块换 1 点能量（吃饼干补充能量）；补签也走能量',
+      blurb: '可以用来补签、吃饼干补能量（消耗饼干；数值待重算）',
     },
   ]
 }
@@ -90,6 +89,8 @@ Page({
     streakText: '0天',
     conqueredCount: 0,
     rounds: 0,
+    /** ⭐ 积分（只增不减的参与累积，prd §7.6a） */
+    pointsText: '0',
     cookieRows: [] as CookieRow[],
   },
 
@@ -172,6 +173,7 @@ Page({
       streakText: streakDaysText(p.streakDays),
       conqueredCount: p.conqueredCount,
       rounds: p.challengedRounds,
+      pointsText: compactNumber(p.points),
       cookieRows: toCookieRows(p.cookies),
     })
     this.loadAvatar(p.avatarUrl ?? '', p.id)

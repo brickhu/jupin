@@ -7,9 +7,9 @@ import { examCountdownTextOf } from '../../../lib/vocab-exam'
 /**
  * ⭐ 生词本首页（用户 2026-12-14 设计稿的 pages/me/words/index）：
  *   · 中间是「生词小考」的两态：
- *       - 待完成：大数字 = 本次小考词数，灰字「个生词小考待完成」+「完成小考赚饼干」；
+ *       - 待完成：大数字 = 本次小考词数，灰字「个生词小考待完成」+「完成小考赚积分」；
  *       - 已完成：大数字 = 刚完成的小考词数，绿字「个生词小考已完成」+「下次小考：X小时Y分」倒计时；
- *       - 「随机抽查」始终在下面（extra，不赚饼干、不影响小考周期）；
+ *       - 「随机抽查」始终在下面（extra：不改变小考周期；答对的词同样每个 2 积分，prd §7.6a）；
  *   · 底部：「已添加 N 个生词 >」→ 生词列表；掌握 / 待掌握统计；
  *   · 整个背景装饰层：随机 10–20 个生词、4 行错位横向循环滚动、径向渐变遮罩中心透明
  *     （见 lib/vocab-deco.ts；纯装饰，pointer-events-none）。
@@ -126,7 +126,7 @@ Page({
     })
   },
 
-  /** 随机抽查：extra，不计入小考、不赚饼干 */
+  /** 随机抽查：extra，不计入小考周期；答对的词按每个 2 积分计 */
   onRandom() {
     if (this.data.starting || this.data.total - this.data.masteredCount <= 0) return
     this.setData({ starting: true })
