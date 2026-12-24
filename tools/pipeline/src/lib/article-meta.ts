@@ -6,7 +6,7 @@
  *    不再有"三个判据分 + 代码加权"那一层（`scores` 字段已删）。
  *    提示词里给的是**判断思路**（词汇 / 句法 / 长度 / 抽象度），不做算术。
  *
- * ⚠️ **学习建议是三个字段的自然语言建议**（`tips: { grammar, reading, lexis }`，每个字段一段文字）；
+ * ⚠️ **学习建议就是 `tips` 一个字符串**（老师写给学习者的整篇建议）；
  *    由单独一次「老师写作」调用产出（见 `STUDY_ADVICE_SYSTEM`），不再规定子字段 / 枚举 / 锚点。
  *    旧数组与旧结构化对象只保留读取兼容。
  *
@@ -27,11 +27,9 @@
 
 import {
   buildSpeechInstruction,
-  emptyArticleAdvice,
   normalizeEmphasis,
   normalizeLevel,
   filterKnownTags,
-  normalizeArticleAdvice,
   normalizeTags,
   readingForLinks,
   splitAttribution,
@@ -42,7 +40,7 @@ import {
 import type { ArticleLevel, ArticleTips, ArticleWordItem } from '@jushuo/shared'
 import { buildWordInfo } from './word-info'
 import { DICT_TOOL } from './ecdict'
-import { chatJson, chatJsonWithTools } from './llm'
+import { chatJsonWithTools, chatText } from './llm'
 
 /** 一条候选（还没落盘、还没生成音频）—— 管理台拿它渲染候选列表 */
 export interface ArticleCandidate {
@@ -163,27 +161,17 @@ ${tagsPromptSection()}
 }`
 
 /**
- * ⭐ **学习建议的提示词**：只给老师任务与三个字段的含义，具体写什么由模型发挥。
- * 不在这里规定句型枚举、锚点、音变类型或固定句式；输出只承载三段自然语言建议。
+ * ⭐ **学习建议的提示词**：就是给老师的一句简单任务；三个维度是建议正文要覆盖的内容，
+ * 不是 JSON 字段、不是子结构；具体怎么写由模型发挥。`tips` 只存这一整段文字。
  */
-export const STUDY_ADVICE_SYSTEM = `你是带学生练复述的英语老师。学生听完这句话要能理解并复述出来。请按句型骨架、朗读意群分段（包含连读技巧、重读、弱读）、重点词汇和短语这三个维度，写一份面向学习者的建议：尽量保持行文简洁，不要硬凑字数。
+export const STUDY_ADVICE_SYSTEM = `你是一位带学生练复述的英语老师。学生听完这句话要能理解并复述出来。请按句型骨架、朗读意群分段（包含连读技巧、重读、弱读）、重点词汇和短语这 3 大维度，写一份面向学习者的建议：建议尽量保持行文简洁，不要硬凑字数。`
 
-只输出一个 JSON 对象，下面三个字段都是字符串，分别写这三个维度的建议正文（可以分段，不要使用 Markdown 标记）。字段名不要改，每个字段只写自己那一维：
-- grammar：从句型骨架来写。先定位这句话的句型结构，再讲清主干、各成分和修饰关系。
-- reading：从朗读意群分段来写。先按意群和停顿分段，再讲清其中的连读技巧、重读、弱读。
-- lexis：从重点词汇和短语来写。挑出真正会卡住理解和复述的词与短语，讲清它们在这句里的意思和用法。`
-
-/** 单独一次的「写给学习者的话」调用：只传原句，返回 grammar / reading / lexis 三段自然语言 */
-export async function studyAdviceFor(sentence: string): Promise<ReturnType<typeof normalizeArticleAdvice>> {
-  const raw = await chatJson<unknown>([
+/** 单独一次的「写给学习者的话」调用：只传原句，返回一整段自然语言建议 */
+export async function studyAdviceFor(sentence: string): Promise<string> {
+  return chatText([
     { role: 'system', content: STUDY_ADVICE_SYSTEM },
     { role: 'user', content: sentence },
   ])
-  const advice = normalizeArticleAdvice(raw)
-  if (!advice.grammar && !advice.reading && !advice.lexis) {
-    throw new Error('LLM 没有返回学习建议（grammar / reading / lexis 都为空）')
-  }
-  return advice
 }
 
 
@@ -256,8 +244,7 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
       // ⚠️ 模型没给这一段 ⇒ 用输入占位（档位留空，界面会拦住不让生成）
       //    ⚠️ words/links 仍按占位正文计算（音节/音标/重音与内容润色无关）——
       //       这样界面上至少能看到这一段的词表，而不是一片空白。
-      const empty = emptyArticleAdvice()
-      const fallback = buildWordInfo({ text: p.text, reading: readingForLinks(empty) })
+      const fallback = buildWordInfo({ text: p.text, reading: readingForLinks('') })
       const sourceText = p.text === p.text.replace(/[\u3400-\u9fff]/g, '') ? null : p.text
       return {
         sourceText,
@@ -265,7 +252,7 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
         author: p.author,
         translation: sourceText ?? '',
         difficulty: null,
-        tips: empty,
+        tips: '',
         words: fallback.words,
         links: fallback.links,
         meanings: [],

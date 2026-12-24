@@ -3,7 +3,6 @@ import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import {
   DEFAULT_LANG,
-  isArticleAdvice,
   isArticleKnowledge,
   normalizeArticleTips,
   normalizeLang,
@@ -113,11 +112,8 @@ export async function loadArticleContent(articleId: string): Promise<ArticleCont
   if (!row || row.text === null) return null
 
   const tips = normalizeArticleTips(row.tips)
-  const hasTips = Array.isArray(tips)
-    ? tips.length > 0
-    : isArticleAdvice(tips)
-      ? Boolean(tips.grammar || tips.reading || tips.lexis)
-      : isArticleKnowledge(tips)
+  const hasTips =
+    typeof tips === 'string' ? tips !== '' : Array.isArray(tips) ? tips.length > 0 : isArticleKnowledge(tips)
   return {
     id: row.id,
     text: row.text,

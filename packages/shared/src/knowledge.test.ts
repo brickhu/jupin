@@ -3,9 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { plainWordsOf } from './tokenize'
 import {
   deriveLinks,
-  isArticleAdvice,
   isArticleKnowledge,
-  normalizeArticleAdvice,
   normalizeArticleKnowledge,
   normalizeArticleTips,
   readingForLinks,
@@ -118,22 +116,15 @@ describe('normalizeArticleKnowledge —— 只收干净形状，不发明内容'
   })
 })
 
-describe('ArticleAdvice —— 三字段自然语言建议（新句口径）', () => {
-  it('grammar / reading / lexis 三段文字原样保留（只 trim）', () => {
-    const advice = { grammar: ' 句型骨架建议 ', reading: ' 朗读意群建议 ', lexis: ' 重点词汇建议 ' }
-    expect(isArticleAdvice(advice)).toBe(true)
-    expect(normalizeArticleTips(advice)).toEqual({
-      grammar: '句型骨架建议',
-      reading: '朗读意群建议',
-      lexis: '重点词汇建议',
-    })
-    expect(normalizeArticleAdvice({ grammar: 'g' })).toEqual({ grammar: 'g', reading: '', lexis: '' })
+describe('tips 单字段自然语言建议（新句口径）', () => {
+  it('tips 就是一个字符串（整篇建议），只 trim', () => {
+    expect(normalizeArticleTips(' 句型骨架……\n朗读意群…… ')).toBe('句型骨架……\n朗读意群……')
+    expect(normalizeArticleTips('   ')).toBe('')
   })
 
   it('新建议不再带结构化音变：links 派生为全空', () => {
-    const advice = normalizeArticleAdvice({ grammar: 'g', reading: 'r', lexis: 'l' })
-    expect(readingForLinks(advice)).toEqual({ chunks: [] })
-    expect(deriveLinks(readingForLinks(advice)!, wordsOf(TEXT))).toEqual(
+    expect(readingForLinks('句型骨架：主干是主谓宾。')).toEqual({ chunks: [] })
+    expect(deriveLinks(readingForLinks('a')!, wordsOf(TEXT))).toEqual(
       Array.from({ length: plainWordsOf(TEXT).length - 1 }, () => ''),
     )
     expect(readingForLinks([{ kind: 'reading', text: '旧' }])).toBeUndefined()

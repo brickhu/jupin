@@ -135,6 +135,22 @@ export async function chatJson<T>(messages: ChatMessage[]): Promise<T> {
 }
 
 /**
+ * ⭐ 普通文本对话：不强制 JSON，用来让模型**自由写一篇给学习者的建议**。
+ * 只做原始返回与 trim；提示词只需要写老师任务，不再套字段模板。
+ */
+export async function chatText(messages: ChatMessage[]): Promise<string> {
+  const env = readEnv()
+  const message = await post(env, {
+    model: env.model,
+    messages,
+    temperature: 0.3,
+  })
+  const content = message.content
+  if (typeof content !== 'string' || content.trim() === '') throw new Error('LLM 没有返回内容')
+  return content.trim()
+}
+
+/**
  * ⭐ **带工具**的一次对话：模型可以中途调工具，直到它给出最终 JSON。
  *
  * ⚠️ 为什么要有这条路：词表（ECDICT）里那些 tag / collins / oxford / 词频

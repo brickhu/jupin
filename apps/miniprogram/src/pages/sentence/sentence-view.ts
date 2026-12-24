@@ -13,7 +13,6 @@ import {
   LEXIS_KIND_LABELS,
   READING_SOUND_LABELS,
   SENTENCE_PATTERN_LABELS,
-  isArticleAdvice,
   isArticleKnowledge,
   knownTagsOf,
 } from '@jushuo/shared'
@@ -101,10 +100,8 @@ export interface SentenceView {
   readingChunks: ReadingChunkView[]
   /** ⭐ 新结构：词汇与短语（空数组 = 这一组不显示） */
   lexis: LexisItemView[]
-  /** ⭐ 新自然语言建议：三段面向学习者的文字（空串 = 不显示） */
-  grammarAdvice: string
-  readingAdvice: string
-  lexisAdvice: string
+  /** ⭐ 新学习建议：老师写的一整篇建议正文（空串 = 不显示） */
+  adviceText: string
   /** 参与人数；'—' = 还没拉到 */
   participantsText: string
   /** 收藏人数；'—' = 还没拉到 */
@@ -180,9 +177,7 @@ export function buildSentenceView(
     grammarClauses: isArticleKnowledge(detail.tips) ? grammarClausesOf(detail.tips) : [],
     readingChunks: isArticleKnowledge(detail.tips) ? readingChunksOf(detail.tips) : [],
     lexis: isArticleKnowledge(detail.tips) ? lexisOf(detail.tips) : [],
-    grammarAdvice: isArticleAdvice(detail.tips) ? detail.tips.grammar : '',
-    readingAdvice: isArticleAdvice(detail.tips) ? detail.tips.reading : '',
-    lexisAdvice: isArticleAdvice(detail.tips) ? detail.tips.lexis : '',
+    adviceText: typeof detail.tips === 'string' ? detail.tips.trim() : '',
     participantsText: countText(stats.participants),
     favoritesText: countText(stats.favorites),
   }

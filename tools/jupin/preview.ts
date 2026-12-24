@@ -16,7 +16,6 @@ import {
   LEXIS_KIND_LABELS,
   READING_SOUND_LABELS,
   SENTENCE_PATTERN_LABELS,
-  isArticleAdvice,
   isArticleKnowledge,
 } from '../../packages/shared/src/knowledge'
 import type { ArticleTips, StudyTip } from '../../packages/shared/src/types/content'
@@ -41,14 +40,8 @@ function renderLegacyTips(tips: StudyTip[]): string {
   )
 }
 
-function renderAdvice(a: Extract<ArticleTips, { grammar: string }>): string {
-  const block = (title: string, body: string): string =>
-    body ? `<p><b>${esc(title)}</b></p><div style="white-space:pre-wrap">${esc(body)}</div>` : ''
-  return (
-    block('句型骨架', a.grammar) +
-    block('朗读意群', a.reading) +
-    block('重点词汇和短语', a.lexis)
-  )
+function renderAdviceText(text: string): string {
+  return `<div style="white-space:pre-wrap">${esc(text)}</div>`
 }
 
 function renderKnowledge(k: Extract<ArticleTips, { schemaVersion: 1 }>): string {
@@ -102,8 +95,8 @@ function renderKnowledge(k: Extract<ArticleTips, { schemaVersion: 1 }>): string 
 
 function renderTips(tips: ArticleTips | undefined): string {
   if (!tips) return ''
+  if (typeof tips === 'string') return renderAdviceText(tips)
   if (Array.isArray(tips)) return renderLegacyTips(tips)
-  if (isArticleAdvice(tips)) return renderAdvice(tips)
   return isArticleKnowledge(tips) ? renderKnowledge(tips) : ''
 }
 

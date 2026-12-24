@@ -63,7 +63,6 @@ import { VOICES, voiceOf } from '../../packages/shared/src/voices'
 import { TAG_VOCABULARY, filterKnownTags, normalizeTags, unknownTagsOf } from '../../packages/shared/src/tags'
 import {
   deriveLinks,
-  isArticleAdvice,
   isArticleKnowledge,
   normalizeArticleTips,
   readingForLinks,
@@ -1075,8 +1074,8 @@ async function runSplit(job: Job, text: string): Promise<void> {
     } else {
       job.log.push('    标签：' + it.tags.join(' / '))
       if (it.emphasis?.length) job.log.push('    强调词：' + it.emphasis.join(' / '))
-      if (isArticleAdvice(it.tips)) {
-        job.log.push('    学习建议：三段自然语言建议（句型 / 朗读 / 词汇短语）')
+      if (typeof it.tips === 'string') {
+        job.log.push('    学习建议：' + it.tips.length + ' 字自然语言建议')
       } else if (isArticleKnowledge(it.tips)) {
         job.log.push(
           '    知识点：句型 ' +

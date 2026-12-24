@@ -246,31 +246,22 @@ describe('句子详情页 · 视图模型', () => {
     expect(wxml).toContain('{{item.meaning}}')
   })
 
-  it('⭐⭐ 新三字段自然语言建议：三段原样展示，不再有结构化条目', () => {
+  it('⭐⭐ 新学习建议：tips 就是一个字符串，整篇原样展示，不再有结构化条目', () => {
+    const text = '句型骨架：主干是主谓宾。\n朗读意群：在 past 后面停一下。\n重点词汇：judge 在这里是动词。'
     const v = buildSentenceView(
       detailOf({
-        tips: {
-          grammar: '主干是主谓宾：你评判别人的过去。',
-          reading: '在 past 后面停一下；when 引出的分句一口气读完。',
-          lexis: 'judge 在这里是动词「评判」，不是「法官」。',
-        },
+        tips: text,
       }),
       stats(null, null),
     )
-    expect(v.grammarAdvice).toContain('主干是主谓宾')
-    expect(v.readingAdvice).toContain('在 past 后面停一下')
-    expect(v.lexisAdvice).toContain('judge 在这里是动词')
+    expect(v.adviceText).toBe(text)
     expect(v.grammarClauses).toEqual([])
     expect(v.readingChunks).toEqual([])
     expect(v.lexis).toEqual([])
     expect(v.readingTips).toEqual([])
     expect(v.grammarTips).toEqual([])
     const wxml = readFileSync(new URL('./index.wxml', import.meta.url), 'utf-8')
-    expect(wxml).toContain('>句型骨架<')
-    expect(wxml).toContain('>朗读意群<')
-    expect(wxml).toContain('>重点词汇和短语<')
-    expect(wxml).toContain('{{grammarAdvice}}')
-    expect(wxml).toContain('{{readingAdvice}}')
-    expect(wxml).toContain('{{lexisAdvice}}')
+    expect(wxml).toContain('>学习建议<')
+    expect(wxml).toContain('{{adviceText}}')
   })
 })
