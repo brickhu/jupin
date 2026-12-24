@@ -113,6 +113,7 @@ jupin/
 ├── content/                    # 内容产物（不进 git）：audio/ 是本机标准音源
 ├── packages/shared/            # 唯一共享包：类型 / 常量 / 纯函数（含端侧音频算法）
 ├── apps/{miniprogram,server}/
+├── skills/jupin/               # jupin skill 独立源码工程（自带管线/脚本/配置，构建到 ~/.agents/skills/jupin）
 └── tools/
     ├── pipeline/               # 内容生产库（真正在用的是 lib/，由 admin 调用）
     ├── admin/                  # 内容管理台（唯一人工入口）

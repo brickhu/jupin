@@ -1,0 +1,19 @@
+{
+  "name": "@jushuo/jupin-skill",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "句拼（jupin）独立 skill 的源码工程：自带 pipeline、脚本、配置与提示词，可单独打包安装到 ~/.agents/skills/jupin",
+  "scripts": {
+    "build": "node build.mjs",
+    "install:skill": "node build.mjs --install"
+  },
+  "dependencies": {
+    "cmu-pronouncing-dictionary": "^3.0.0",
+    "hyphen": "^1.14.1",
+    "socks-proxy-agent": "^10.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.2"
+  }
+}

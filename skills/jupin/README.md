@@ -1,0 +1,38 @@
+# jupin · 独立 skill 源码工程
+
+「句库添加句子（jupin）」skill 的源码工程。构建后安装到 `~/.agents/skills/jupin/`，**安装产物自带引擎、脚本、环境变量、提示词和运行资源**；即使删除或移走 `jushuo` 仓库，skill 仍可独立运行。
+
+## 目录
+
+```text
+skills/jupin/
+├── build.mjs                 # 构建；--install 安装到 ~/.agents/skills/jupin
+├── package.json              # 构建依赖声明
+├── prompts/tips.md           # tips 的老师提示词
+├── assets/                   # 封面裁切 / 边缘检测 / 强制对齐 Python 脚本
+├── skill/
+│   ├── SKILL.md              # 给操作 skill 的 AI 看的简短流程
+│   └── scripts/*.sh          # prepare / build / preview / push 入口
+└── vendor/                   # 本 skill 自己的句库生产管线与 shared 代码副本
+```
+
+## 构建 / 安装
+
+```bash
+cd skills/jupin
+node build.mjs              # 只构建到 skills/jupin/dist/
+node build.mjs --install    # 构建并安装到 ~/.agents/skills/jupin/
+```
+
+安装会：
+
+- 把 `vendor/` 中的管线、shared 和 npm 依赖打包为 `scripts/engine/jupin.mjs`（单文件 ESM，无仓库 import）。
+- 复制脚本、`assets/`、`prompts/tips.md` 和 `SKILL.md`。
+- 把仓库四份 `.env*` 复制到 `env/`（权限 600）。
+- 复制强制对齐环境与模型到 `scripts/runtime/`（首次，约 2GB；已存在则沿用）。
+
+运行数据全部落在 skill 自己的 `workspace/`：草稿在 `workspace/.jupin/`，音频缓存 / 产物在 `workspace/content/`。运行时不读取原仓库代码、`.env`、`node_modules` 或 pnpm 脚本。
+
+## 运行时外部条件
+
+JS 引擎与 npm 依赖全部自带；机器需要 Node 运行时，以及系统命令 `python3`（Pillow）、`curl`（下载封面）、`ffmpeg`（强制对齐兜底解码）。

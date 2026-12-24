@@ -1,0 +1,84 @@
+---
+name: jupin
+description: 句拼（jupin）的添句 skill：把英文/中文句子做成句库草稿，先给用户选候选，再生成音频、封面和预览，最后按用户选择推送为 local/dev/prod 的远程草稿。用户说「jupin」「句拼」「添加金句」时使用。
+---
+
+# jupin · 添加金句
+
+做句库内容时只用本目录的 `scripts/`。引擎、运行配置、提示词和中间产物都在本目录：
+
+- `scripts/engine/jupin.mjs`：完整句库生产引擎（已打包，独立运行）
+- `scripts/assets/`、`scripts/runtime/`：图像、强制对齐等辅助资源
+- `env/`：环境变量（LLM / TTS / 图库 / 管理接口）
+- `prompts/tips.md`：学习建议提示词
+- `workspace/`：草稿（`.jupin/`）、音频缓存等内容产物
+
+## 输入
+
+- 支持：一条或多条英文、一条或多条中文金句、英文句子网页或 RSS、金句图片。
+- 网页、RSS、图片只抽确实存在的原文，不自己编。
+- 英文只修明显的拼写、空格或标点错误，不改写、不换词。
+- 中文只做忠实翻译，不扩写；用户的中文原句直接作为译文。
+- 句尾署名（如 `— Rumi`）保留原样，系统会自动拆到 `author`，不要丢掉或留在正文里。
+- 把原文每条之间空一行写进一个文本文件，例如 `workspace/inbox.txt`。
+
+## 1. 出候选表
+
+```bash
+scripts/prepare.sh <输入文件> [draft.json]
+```
+
+- 只调用文本模型：纠错或翻译、难度、标签、词表，以及学习建议 `tips`（一个字符串）。
+- 不生成音频，也不写入任何环境。
+- 终端会输出 `DRAFT=...` 和一张候选表（编号 / 原句 / 英文正文 / 作者 / 译文 / 难度 / 标签 / 备注）。
+- **把候选表原样给用户看，让用户选编号**；用户确认前不要生成草稿。
+- 备注「远程已存在」或「不收」的编号不能选。
+- 用户要改某条文案：用改好的原文重新跑 `prepare.sh`，不要手改 draft 里的 `text`。
+
+## 2. 生成草稿
+
+用户确认编号后：
+
+```bash
+scripts/build.sh <编号，如 1,3 或 all> [draft.json]
+```
+
+- 只为选中的句子生成两个音色的标准音、逐词时间、封面、词表和学习建议，全部保存在本目录 `workspace/.jupin/pending/<id>/record.json` 及同目录资源里。
+- 同时刷新 `workspace/.jupin/preview.html`（静态预览文件），把路径交给用户看。
+- 缺 `PIXABAY_API_KEY` / `PEXELS_API_KEY`（封面）或 `QWEN_API_KEY` / `DASHSCOPE_API_KEY`（语音）时，直接告诉用户缺哪个，不要编造。
+
+## 3. 修改草稿
+
+用户说改什么，就改 `workspace/.jupin/pending/<id>/record.json` 对应字段，然后重出预览：
+
+```bash
+scripts/preview.sh
+```
+
+- 可以改：译文、难度、标签、作者、学习建议 `tips`（一个字符串）、念法 `instruction`、封面、词表 `words`。
+- 改正文 `text` 等于换一句（id 由正文哈希生成）：重新 `prepare.sh` + `build.sh`。
+- 词表必须满足：`words[i].text` 与正文逐词一致，`syllables.join('') === text`，`links.length === words.length - 1`。
+- 改念法或词表后，要重新生成对应标准音和时间戳，不能只改文字。
+
+## 4. 推送
+
+用户说「推送」时：
+
+1. 确认要推送哪些编号（不说就是当前预览里的全部）。
+2. **用交互式多选让用户选环境：`local`、`dev`、`prod`；不要用纯文本问。**
+3. 用户选好后运行：
+
+```bash
+scripts/push.sh <编号> <环境，如 dev 或 local,dev,prod>
+```
+
+4. 推送结果一律是远程**草稿**（`isActive=false`）；最后提醒用户去 admin 的句库里上架。
+5. 某个编号在所选环境都成功后，清理它的 `workspace/.jupin` 临时文件；有失败就保留，方便重试。
+6. 报告每条在哪些环境成功、哪些环境失败以及失败原因。
+
+## 注意
+
+- 用户没确认候选表前，不 build、不生成音频。
+- 不把推送当上架：远程只写草稿。
+- 不编造网页或图片里没有的句子。
+- 不改任何环境数据库；不自己起 webserver 或网页编辑器，预览只是静态 `workspace/.jupin/preview.html`。
