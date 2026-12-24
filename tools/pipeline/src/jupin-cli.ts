@@ -21,7 +21,7 @@ import { dirname, resolve } from 'node:path'
 
 import { DEFAULT_LANG, articleIdOf, profileOf, readingForLinks, voiceOf } from '@jushuo/shared'
 
-import { MODES, loadEnv, ROOT, envFileOf, parseEnvFile } from '../../env.mjs'
+import { MODES, loadEnv, ROOT, envBaseFileOf, envFileOf, parseEnvFile } from '../../env.mjs'
 import { writePreview } from '../../jupin/preview'
 import { gradeArticles } from './lib/article-meta'
 import { produceStandardAudio } from './lib/audio-assets'
@@ -53,7 +53,7 @@ async function annotateRemoteExistence(candidates: DraftCandidate[]): Promise<st
   const ids = new Set(candidates.map((c) => c.id))
   const found = new Map<string, string[]>()
   const warnings: string[] = []
-  const common = parseEnvFile(resolve(ROOT, '.env'))
+  const common = parseEnvFile(envBaseFileOf())
   await Promise.all(
     MODES.map(async (mode) => {
       const env = parseEnvFile(envFileOf(mode))

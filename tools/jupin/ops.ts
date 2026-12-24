@@ -26,7 +26,7 @@ import { INSTRUCTION_MAX, instructionProblem, normalizeInstruction } from '../..
 import { articleIdOf } from '../../packages/shared/src/article-id'
 import { normalizeAuthor } from '../../packages/shared/src/paragraphs'
 import { plainWordsOf } from '../../packages/shared/src/tokenize'
-import { MODES, ROOT, envFileOf, parseEnvFile, loadEnv } from '../env.mjs'
+import { MODES, ROOT, envBaseFileOf, envFileOf, parseEnvFile, loadEnv } from '../env.mjs'
 import { gradeArticles } from '../pipeline/src/lib/article-meta'
 import { buildWordInfo } from '../pipeline/src/lib/word-info'
 import { produceStandardAudio } from '../pipeline/src/lib/audio-assets'
@@ -49,7 +49,7 @@ const HOST = args.includes('--host') ? String(args[args.indexOf('--host') + 1] ?
 interface AdminApiResult { ok: boolean; error?: string }
 
 function varsOf(mode: Mode): Record<string, string> {
-  return { ...parseEnvFile(resolve(ROOT, '.env')), ...parseEnvFile(envFileOf(mode)) }
+  return { ...parseEnvFile(envBaseFileOf()), ...parseEnvFile(envFileOf(mode)) }
 }
 
 function serverUrlOf(mode: Mode): string | null {

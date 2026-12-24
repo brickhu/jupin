@@ -25,6 +25,8 @@
  *    认不出就是 null / []，**绝不补默认档位**（编出来的档位比没有档位更糟）。
  */
 
+import { readFileSync } from 'node:fs'
+
 import {
   buildSpeechInstruction,
   normalizeEmphasis,
@@ -166,10 +168,19 @@ ${tagsPromptSection()}
  */
 export const STUDY_ADVICE_SYSTEM = `你是一位带学生练复述的英语老师。学生听完这句话要能理解并复述出来。请按句型骨架、朗读意群分段（包含连读技巧、重读、弱读）、重点词汇和短语这 3 大维度，写一份面向学习者的建议：建议尽量保持行文简洁，不要硬凑字数。`
 
+/** skill 打包版把老师提示词放在 skill 自己的 prompts/tips.md，由 `JUPIN_TIPS_PROMPT_FILE` 指过来 */
+function studyAdviceSystem(): string {
+  const file = process.env.JUPIN_TIPS_PROMPT_FILE
+  if (!file) return STUDY_ADVICE_SYSTEM
+  const text = readFileSync(file, 'utf8').trim()
+  if (!text) throw new Error('tips 提示词文件为空：' + file)
+  return text
+}
+
 /** 单独一次的「写给学习者的话」调用：只传原句，返回一整段自然语言建议 */
 export async function studyAdviceFor(sentence: string): Promise<string> {
   return chatText([
-    { role: 'system', content: STUDY_ADVICE_SYSTEM },
+    { role: 'system', content: studyAdviceSystem() },
     { role: 'user', content: sentence },
   ])
 }

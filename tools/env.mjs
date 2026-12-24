@@ -31,6 +31,14 @@ import { fileURLToPath } from 'node:url'
 /** 仓库根目录（本文件在 tools/ 下） */
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
+/**
+ * 环境变量文件所在目录。默认仓库根目录；打包好的 skill 用 `JUPIN_ENV_DIR`
+ * 指向自己目录下的 `env/`，这样运行指令和 env 可以一起随 skill 搬走，不回写仓库的 .env。
+ */
+export function envDirOf() {
+  return process.env.JUPIN_ENV_DIR ? resolve(process.env.JUPIN_ENV_DIR) : ROOT
+}
+
 /** 允许的三种运行模式 —— 与 .env.<mode> 的文件名一一对应 */
 export const MODES = ['local', 'dev', 'prod']
 
@@ -84,7 +92,7 @@ export function loadEnv(mode = 'local') {
   const loaded = {}
 
   for (const file of ['.env', `.env.${mode}`]) {
-    const parsed = parseEnvFile(resolve(ROOT, file))
+    const parsed = parseEnvFile(resolve(envDirOf(), file))
     for (const [k, v] of Object.entries(parsed)) {
       if (fromProcess.has(k)) continue
       process.env[k] = v
@@ -96,7 +104,12 @@ export function loadEnv(mode = 'local') {
 
 /** 某个 mode 对应的文件绝对路径 */
 export function envFileOf(mode) {
-  return resolve(ROOT, `.env.${mode}`)
+  return resolve(envDirOf(), `.env.${mode}`)
+}
+
+/** 公共 env（`.env`，不分 mode）的绝对路径 */
+export function envBaseFileOf() {
+  return resolve(envDirOf(), '.env')
 }
 
 /**

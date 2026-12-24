@@ -13,6 +13,9 @@
 /** 仓库根目录（env.mjs 在 tools/ 下） */
 export const ROOT: string
 
+/** 环境变量文件所在目录（默认 ROOT；skill 打包时由 JUPIN_ENV_DIR 指定） */
+export function envDirOf(): string
+
 /** 允许的三种运行模式 —— 与 .env.<mode> 的文件名一一对应 */
 export const MODES: readonly ['local', 'dev', 'prod']
 
@@ -28,6 +31,9 @@ export function parseEnvFile(path: string): Record<string, string>
 
 /** 某个 mode 对应的文件绝对路径 */
 export function envFileOf(mode: string): string
+
+/** 公共 `.env` 的绝对路径 */
+export function envBaseFileOf(): string
 
 /** 幂等地把某个键写进某份 .env */
 export function writeEnvVar(file: string, key: string, value: string): void
