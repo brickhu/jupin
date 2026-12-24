@@ -7,7 +7,15 @@
  *   · `challenge` / `tips` 为空时那一块**不显示**（空串），不补默认文案；
  *   · 难度缺失（老正文）时**不补默认档位**。
  */
-import { knownTagsOf } from '@jushuo/shared'
+import {
+  GRAMMAR_MODIFIER_LABELS,
+  GRAMMAR_PART_LABELS,
+  LEXIS_KIND_LABELS,
+  READING_SOUND_LABELS,
+  SENTENCE_PATTERN_LABELS,
+  isArticleKnowledge,
+  knownTagsOf,
+} from '@jushuo/shared'
 import type { ArticleDetail } from '@jushuo/shared'
 
 /** 还没拉到的数字怎么显示：`—` 是「未知」，绝不用 0 代替（0 是"确实没有"这个答案） */
@@ -21,6 +29,44 @@ export interface SentenceWordView {
   ipa: string
   /** 句重音：'' = 普通（不标）/ '重读' / '弱读' */
   stressLabel: string
+}
+
+export interface GrammarPartView {
+  roleLabel: string
+  text: string
+  keyword: string
+  note: string
+}
+
+export interface GrammarModifierView {
+  roleLabel: string
+  text: string
+  modifies: string
+  note: string
+}
+
+export interface GrammarClauseView {
+  /** 例：主谓宾（SVO） */
+  label: string
+  text: string
+  connector: string
+  parts: GrammarPartView[]
+  modifiers: GrammarModifierView[]
+}
+
+export interface ReadingChunkView {
+  index: number
+  text: string
+  /** 固定顺序：重读 → 弱读 → 连读/失爆… → 收尾停顿 */
+  notes: string[]
+}
+
+export interface LexisItemView {
+  kindLabel: string
+  text: string
+  meaning: string
+  usage: string
+  pattern: string
 }
 
 /** 页面 data 的展示字段（页面再补 `navTop` / `loading` / `error`） */
@@ -46,6 +92,12 @@ export interface SentenceView {
   readingTips: string[]
   /** ⭐ 语法理解（3–5 条，按展示顺序）；空数组 = 这一组不显示 */
   grammarTips: string[]
+  /** ⭐ 新结构：句型拆解（空数组 = 这一组不显示） */
+  grammarClauses: GrammarClauseView[]
+  /** ⭐ 新结构：朗读拆解（空数组 = 这一组不显示） */
+  readingChunks: ReadingChunkView[]
+  /** ⭐ 新结构：词汇与短语（空数组 = 这一组不显示） */
+  lexis: LexisItemView[]
   /** 参与人数；'—' = 还没拉到 */
   participantsText: string
   /** 收藏人数；'—' = 还没拉到 */
@@ -113,11 +165,14 @@ export function buildSentenceView(
       '弱读',
     challenge: String(detail.challenge ?? '').trim(),
     /**
-     * ⭐ 学习建议：按 kind 分成「朗读技巧」「语法理解」两组，各自 3–5 条、按顺序编号显示。
-     * ⚠️ 空文本条目丢掉；全空 ⇒ 这一块不显示（不补默认文案）。
+     * ⭐ 学习建议：新结构按「句型拆解 / 朗读拆解 / 词汇与短语」三块渲染；
+     *    存量旧数组仍按「朗读技巧 / 语法理解」两组展示。两种形状不混用。
      */
-    readingTips: tipTextsOf(detail.tips, 'reading'),
-    grammarTips: tipTextsOf(detail.tips, 'grammar'),
+    readingTips: Array.isArray(detail.tips) ? tipTextsOf(detail.tips, 'reading') : [],
+    grammarTips: Array.isArray(detail.tips) ? tipTextsOf(detail.tips, 'grammar') : [],
+    grammarClauses: isArticleKnowledge(detail.tips) ? grammarClausesOf(detail.tips) : [],
+    readingChunks: isArticleKnowledge(detail.tips) ? readingChunksOf(detail.tips) : [],
+    lexis: isArticleKnowledge(detail.tips) ? lexisOf(detail.tips) : [],
     participantsText: countText(stats.participants),
     favoritesText: countText(stats.favorites),
   }
@@ -125,8 +180,55 @@ export function buildSentenceView(
 
 /** 取某一类学习建议的文本（保序、丢空） */
 function tipTextsOf(tips: ArticleDetail['tips'], kind: 'reading' | 'grammar'): string[] {
-  return (tips ?? [])
+  if (!Array.isArray(tips)) return []
+  return tips
     .filter((t) => t && t.kind === kind)
     .map((t) => String(t.text ?? '').trim())
     .filter((text) => text !== '')
+}
+
+function grammarClausesOf(k: Extract<ArticleDetail['tips'], { schemaVersion: 1 }>): GrammarClauseView[] {
+  return k.grammar.clauses.map((c) => ({
+    label: `${SENTENCE_PATTERN_LABELS[c.pattern]}（${c.pattern}）`,
+    text: c.text,
+    connector: c.connector ?? '',
+    parts: c.parts.map((p) => ({
+      roleLabel: `${GRAMMAR_PART_LABELS[p.role]}（${p.role}）`,
+      text: p.text,
+      keyword: p.keyword,
+      note: p.note,
+    })),
+    modifiers: c.modifiers.map((m) => ({
+      roleLabel: GRAMMAR_MODIFIER_LABELS[m.role],
+      text: m.text,
+      modifies: m.modifies,
+      note: m.note,
+    })),
+  }))
+}
+
+function readingChunksOf(k: Extract<ArticleDetail['tips'], { schemaVersion: 1 }>): ReadingChunkView[] {
+  const chunks = k.reading.chunks
+  return chunks.map((chunk, i) => {
+    const notes: string[] = []
+    if (chunk.stress.length > 0) notes.push(`重读：${chunk.stress.join('、')}`)
+    if (chunk.weak.length > 0) notes.push(`弱读：${chunk.weak.map((w) => `${w.text} ${w.say}`).join('；')}`)
+    for (const s of chunk.sound) {
+      const label = READING_SOUND_LABELS[s.type]
+      const note = s.note ? `（${s.note}）` : ''
+      notes.push(`${label}：${s.between[0]}‿${s.between[1]}，${s.say}${note}`)
+    }
+    notes.push(i === chunks.length - 1 ? '句尾降调收住' : '读完停一拍')
+    return { index: i + 1, text: chunk.text, notes }
+  })
+}
+
+function lexisOf(k: Extract<ArticleDetail['tips'], { schemaVersion: 1 }>): LexisItemView[] {
+  return k.lexis.map((item) => ({
+    kindLabel: LEXIS_KIND_LABELS[item.kind],
+    text: item.text,
+    meaning: item.meaning,
+    usage: item.usage,
+    pattern: item.pattern ?? '',
+  }))
 }

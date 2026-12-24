@@ -5,6 +5,8 @@ import type {
   ArticleListResponse,
   LatestCardsResponse,
   ArticleDetail,
+  ArticleKnowledge,
+  ArticleTips,
   ArticleStats,
   ArticleStatsResponse,
   ArticleParticipationRow,
@@ -105,6 +107,66 @@ export const LangSchema = z.enum(['en']).openapi('Lang')
 export const StudyTipSchema = z
   .object({ kind: z.enum(['reading', 'grammar']), text: z.string() })
   .openapi('StudyTip')
+
+const GrammarPartSchema = z.object({
+  role: z.enum(['S', 'V', 'O', 'C', 'IO', 'DO', 'OC']),
+  text: z.string(),
+  keyword: z.string(),
+  note: z.string(),
+})
+
+const GrammarModifierSchema = z.object({
+  role: z.enum(['ADV', 'ADJ', 'PREP', 'CLAUSE', 'OTHER']),
+  text: z.string(),
+  modifies: z.string(),
+  note: z.string(),
+})
+
+const GrammarClauseSchema = z.object({
+  text: z.string(),
+  pattern: z.enum(['SV', 'SVO', 'SVC', 'SVOO', 'SVOC']),
+  connector: z.string().nullable(),
+  parts: z.array(GrammarPartSchema),
+  modifiers: z.array(GrammarModifierSchema),
+})
+
+const ReadingWeakSchema = z.object({ text: z.string(), say: z.string() })
+
+const ReadingSoundSchema = z.object({
+  type: z.enum(['link', 'unreleased', 'flap', 'assimilation', 'elision']),
+  between: z.tuple([z.string(), z.string()]),
+  say: z.string(),
+  note: z.string(),
+})
+
+export const ReadingChunkSchema = z.object({
+  text: z.string(),
+  stress: z.array(z.string()),
+  weak: z.array(ReadingWeakSchema),
+  sound: z.array(ReadingSoundSchema),
+})
+
+export const LexisItemSchema = z.object({
+  kind: z.enum(['word', 'phrase']),
+  text: z.string(),
+  inSentence: z.string(),
+  meaning: z.string(),
+  usage: z.string(),
+  pattern: z.string().nullable(),
+})
+
+/** 结构化学习建议（新句）：句型 / 朗读 / 词汇短语 */
+export const ArticleKnowledgeSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    grammar: z.object({ clauses: z.array(GrammarClauseSchema) }),
+    reading: z.object({ chunks: z.array(ReadingChunkSchema) }),
+    lexis: z.array(LexisItemSchema),
+  })
+  .openapi('ArticleKnowledge')
+
+/** 学习建议：新句结构化对象 / 存量旧数组（两种都合法，不混用） */
+export const ArticleTipsSchema = z.union([z.array(StudyTipSchema), ArticleKnowledgeSchema]).openapi('ArticleTips')
 
 /** 一条可播文件的内部记录（管理台详情透出，公开接口只给选中那条） */
 export const ArticleAudioRecordSchema = z
@@ -902,7 +964,7 @@ export const ArticleDetailSchema = okEnvelope(
       lang: LangSchema,
       difficulty: ArticleLevelSchema.nullable(),
       challenge: z.string().nullable(),
-      tips: z.array(StudyTipSchema),
+      tips: ArticleTipsSchema,
       tags: z.array(z.string()),
       audio: ArticleAudioDetailSchema.nullable(),
       theme: ArticleThemeSchema.nullable(),
@@ -1008,7 +1070,7 @@ export const AdminArticleRowSchema = z
     translation: z.string().nullable(),
     lang: LangSchema,
     challenge: z.string().nullable(),
-    tips: z.array(StudyTipSchema),
+    tips: ArticleTipsSchema,
     /**
      * ⭐ 念法指令（一句自然语言，≤200 字符，见 shared 的 instruction.ts）——
      * **只喂 TTS**，不展示给用户，所以公开接口（ArticleDetail / ArticleCard）不带它。
@@ -1547,6 +1609,8 @@ type _ProfileParity = Equal<
   ProfileUpdateResponse
 >
 type _WordItemParity = Equal<z.infer<typeof ArticleWordItemSchema>, ArticleWordItem>
+type _ArticleKnowledgeParity = Equal<z.infer<typeof ArticleKnowledgeSchema>, ArticleKnowledge>
+type _ArticleTipsParity = Equal<z.infer<typeof ArticleTipsSchema>, ArticleTips>
 type _ArticleDetailParity = Equal<
   z.infer<typeof ArticleDetailSchema>['data'],
   ArticleDetail

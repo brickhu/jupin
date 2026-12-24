@@ -7,9 +7,11 @@ import {
   applyRead,
   articleIdOf,
   dayKey,
+  isArticleKnowledge,
   normalizeLang,
   normalizeLevel,
   profileOf,
+  validateArticleKnowledge,
   voiceOf,
 } from '@jushuo/shared'
 
@@ -310,6 +312,12 @@ adminRoutes.openapi(adminWriteRoute, async (c) => {
     links: pick('links', existing?.links ?? []),
     tags: pick('tags', existing?.tags ?? []),
   })
+  if (isArticleKnowledge(cols.tips) && cols.words.length > 0) {
+    const problems = validateArticleKnowledge(cols.tips, cols.text, cols.words)
+    if (problems.length > 0) {
+      return c.json({ ok: false, error: 'tips 不合法：' + problems.slice(0, 3).join('；') }, 400)
+    }
+  }
 
   /**
    * ⚠️⚠️ **正文不可变**（句子身份 = 正文哈希，见 services/article-content.ts）：

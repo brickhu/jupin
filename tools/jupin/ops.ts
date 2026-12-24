@@ -14,8 +14,13 @@ import { DEFAULT_LANG, profileOf } from '../../packages/shared/src/lang'
 import { CEFR_LEVELS, normalizeLevel } from '../../packages/shared/src/level'
 import { voiceOf } from '../../packages/shared/src/voices'
 import { TAG_VOCABULARY, filterKnownTags, normalizeTags, unknownTagsOf } from '../../packages/shared/src/tags'
-import { normalizeTips } from '../../packages/shared/src/types/content'
-import type { ArticleLevel, ArticleWordItem, ArticleWordStress, StudyTip } from '../../packages/shared/src/types/content'
+import {
+  deriveLinks,
+  isArticleKnowledge,
+  normalizeArticleTips,
+  validateArticleKnowledge,
+} from '../../packages/shared/src/knowledge'
+import type { ArticleLevel, ArticleTips, ArticleWordItem, ArticleWordStress } from '../../packages/shared/src/types/content'
 import { INSTRUCTION_MAX, instructionProblem, normalizeInstruction } from '../../packages/shared/src/instruction'
 import { articleIdOf } from '../../packages/shared/src/article-id'
 import { normalizeAuthor } from '../../packages/shared/src/paragraphs'
@@ -120,7 +125,7 @@ async function upsertArticle(
     lang?: string
     /** ⭐ 难度标签（A1..C2）；null = 还没评过级 */
     difficulty: ArticleLevel | null
-    tips: StudyTip[]
+    tips: ArticleTips
     tags: string[]
     /** ⭐ 念法指令（只喂 TTS）；不传 = 保持库里现状 */
     instruction?: string | null
@@ -548,7 +553,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       rec.tags = tags
     }
     if (has('tips')) {
-      rec.tips = normalizeTips(b.tips)
+      rec.tips = normalizeArticleTips(b.tips)
     }
 
     const textChanged = rec.text !== oldText
@@ -568,7 +573,12 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
          * 封面试抓新的；抓不到 / 没 key 就沿用旧封面（仍会复制到新 id 目录）。
          */
         const fresh = await gradeArticles(rec.text)
-        const info = buildWordInfo({ text: rec.text, meanings: fresh[0]?.meanings ?? [] })
+        if (fresh[0]?.tips !== undefined) rec.tips = fresh[0].tips
+        const info = buildWordInfo({
+          text: rec.text,
+          meanings: fresh[0]?.meanings ?? [],
+          reading: isArticleKnowledge(rec.tips) ? rec.tips.reading : undefined,
+        })
         rec.words = info.words
         rec.links = info.links
         if (rec.id !== id) {
@@ -598,6 +608,15 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         } catch (err) {
           console.warn('[pending] 新正文的封面没抓到，沿用旧封面：' + (err as Error).message)
         }
+      }
+      /**
+       * ⭐ 结构化 tips 的 `links` 只从 reading 派生；校验失败不保存。
+       *    旧数组 tips 仍保留旧校验/旧 links。
+       */
+      if (isArticleKnowledge(rec.tips)) {
+        const tipsErrors = validateArticleKnowledge(rec.tips, rec.text, rec.words)
+        if (tipsErrors.length > 0) return fail(res, 'tips 不合法：' + tipsErrors.slice(0, 3).join('；'), 400)
+        rec.links = deriveLinks(rec.tips.reading, rec.words)
       }
       if (audioChanged) await rebuildPendingAudio(rec)
       await pendingStore.save(rec)

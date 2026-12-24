@@ -18,7 +18,7 @@ import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promise
 import { basename, join, resolve } from 'node:path'
 
 import { ARTICLE_ID_LENGTH, normalizeAuthor } from '@jushuo/shared'
-import type { ArticleLevel, ArticleWordItem, StudyTip } from '@jushuo/shared'
+import type { ArticleLevel, ArticleTips, ArticleWordItem } from '@jushuo/shared'
 
 import { ROOT } from '../../../env.mjs'
 import type { TimingItem } from './word-timing'
@@ -63,7 +63,8 @@ export interface PendingRecord {
   translation: string
   lang: string
   difficulty: ArticleLevel | null
-  tips: StudyTip[]
+  /** ⭐ 新句是结构化知识点对象；旧草稿可能是旧数组 */
+  tips: ArticleTips
   tags: string[]
   instruction: string | null
   emphasis: string[]

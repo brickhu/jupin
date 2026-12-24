@@ -168,4 +168,77 @@ describe('句子详情页 · 视图模型', () => {
     expect(wxml).toContain('语法理解')
     expect(wxml).toContain('分享金句')
   })
+
+  it('⭐⭐ 新结构化 tips：三块视图各自成形，旧两组为空', () => {
+    const v = buildSentenceView(
+      detailOf({
+        tips: {
+          schemaVersion: 1,
+          grammar: {
+            clauses: [
+              {
+                text: 'I survived so much privately',
+                pattern: 'SVO',
+                connector: null,
+                parts: [
+                  { role: 'S', text: 'I', keyword: 'I', note: '主语' },
+                  { role: 'V', text: 'survived', keyword: 'survived', note: '谓语' },
+                  { role: 'O', text: 'so much', keyword: 'much', note: '宾语' },
+                ],
+                modifiers: [{ role: 'ADV', text: 'privately', modifies: 'survived', note: '状语' }],
+              },
+            ],
+          },
+          reading: {
+            chunks: [
+              {
+                text: 'I survived so much privately',
+                stress: ['survived'],
+                weak: [],
+                sound: [{ type: 'unreleased', between: ['survived', 'so'], say: '只挡不爆破', note: '/d/ 遇 /s/' }],
+              },
+              {
+                text: 'and I’m grateful.',
+                stress: ['grateful'],
+                weak: [{ text: 'and', say: '/ən/' }],
+                sound: [],
+              },
+            ],
+          },
+          lexis: [
+            { kind: 'word', text: 'privately', inSentence: 'privately', meaning: '独自地', usage: '修饰 survived', pattern: null },
+          ],
+        },
+      }),
+      stats(null, null),
+    )
+    expect(v.readingTips).toEqual([])
+    expect(v.grammarTips).toEqual([])
+    expect(v.grammarClauses[0]).toMatchObject({ label: '主谓宾（SVO）', connector: '' })
+    expect(v.grammarClauses[0]!.parts.map((p) => p.roleLabel)).toEqual(['主语（S）', '谓语（V）', '宾语（O）'])
+    expect(v.grammarClauses[0]!.modifiers.map((m) => m.roleLabel)).toEqual(['状语'])
+    expect(v.readingChunks).toHaveLength(2)
+    expect(v.readingChunks[0]!.notes).toEqual([
+      '重读：survived',
+      '失爆：survived‿so，只挡不爆破（/d/ 遇 /s/）',
+      '读完停一拍',
+    ])
+    expect(v.readingChunks[1]!.notes).toEqual(['重读：grateful', '弱读：and /ən/', '句尾降调收住'])
+    expect(v.lexis).toEqual([
+      { kindLabel: '词汇', text: 'privately', meaning: '独自地', usage: '修饰 survived', pattern: '' },
+    ])
+  })
+
+  it('⭐⭐ 新结构 WXML 具备固定顺序：句型 → 朗读 → 词汇与短语；块边界不靠自由文本', () => {
+    const wxml = readFileSync(new URL('./index.wxml', import.meta.url), 'utf-8')
+    expect(wxml).toContain('>句型拆解<')
+    expect(wxml).toContain('>朗读拆解<')
+    expect(wxml).toContain('>词汇与短语<')
+    expect(wxml.indexOf('>句型拆解<')).toBeLessThan(wxml.indexOf('>朗读拆解<'))
+    expect(wxml.indexOf('>朗读拆解<')).toBeLessThan(wxml.indexOf('>词汇与短语<'))
+    expect(wxml).toContain('wx:if="{{grammarClauses.length}}"')
+    expect(wxml).toContain('wx:if="{{readingChunks.length}}"')
+    expect(wxml).toContain('wx:if="{{lexis.length}}"')
+    expect(wxml).toContain('{{item.index}}. {{item.text}}')
+  })
 })

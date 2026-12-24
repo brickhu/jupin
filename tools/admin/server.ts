@@ -30,7 +30,7 @@ import { createRequire } from 'node:module'
 import { probeDatabase } from '../../apps/server/src/db'
 import { mp3DurationMs } from '../../apps/server/src/services/mp3-duration'
 import { readStaticFile } from '../../apps/server/src/services/content'
-import type { ArticleLevel, ArticleWordItem, ArticleWordStress, StudyTip } from '../../packages/shared/src/types/content'
+import type { ArticleLevel, ArticleTips, ArticleWordItem, ArticleWordStress } from '../../packages/shared/src/types/content'
 import { MODES, ROOT, envFileOf, loadEnv, parseEnvFile, writeEnvVar } from '../env.mjs'
 // ⚠️ 不再 import db/schema：管理台全程走 HTTP，不直接碰表（见 dbOf 被删的那段说明）
 import { syncArticleIndex } from '../../apps/server/src/services/article-index'
@@ -61,7 +61,12 @@ import { CEFR_LEVELS, normalizeLevel } from '../../packages/shared/src/level'
 import { DEFAULT_LANG, normalizeLang, profileOf } from '../../packages/shared/src/lang'
 import { VOICES, voiceOf } from '../../packages/shared/src/voices'
 import { TAG_VOCABULARY, filterKnownTags, normalizeTags, unknownTagsOf } from '../../packages/shared/src/tags'
-import { normalizeTips } from '../../packages/shared/src/types/content'
+import {
+  deriveLinks,
+  isArticleKnowledge,
+  normalizeArticleTips,
+  validateArticleKnowledge,
+} from '../../packages/shared/src/knowledge'
 import { INSTRUCTION_MAX, instructionProblem, normalizeInstruction } from '../../packages/shared/src/instruction'
 import { addDays, isValidDay, today } from '../../packages/shared/src/day'
 
@@ -769,7 +774,7 @@ async function contentOf(mode: Mode, id: string): Promise<Record<string, unknown
      */
     difficulty: row.difficulty ?? null,
     instruction: row.instruction ?? null,
-    tips: Array.isArray(row.tips) ? row.tips : [],
+    tips: normalizeArticleTips(row.tips),
   }
 }
 
@@ -939,7 +944,7 @@ async function upsertArticle(
     difficulty: ArticleLevel | null
     /** 老句的挑战宣言（已停用，不再生成）；详情页手改旧值时原样带回；不传 = 沿用库里 */
     challenge?: string
-    tips: StudyTip[]
+    tips: ArticleTips
     tags: string[]
     /** ⭐ 念法指令（只喂 TTS）；不传 = 保持库里现状 */
     instruction?: string | null
@@ -1006,7 +1011,7 @@ interface IngestResult {
   translation: string
   /** 难度标签（A1..C2）；未定时 null（界面据此标红） */
   difficulty: ArticleLevel | null
-  tips: StudyTip[]
+  tips: ArticleTips
   tags: string[]
   /** ⭐ 念法指令（界面上可改；null = 中性朗读） */
   instruction: string | null
@@ -1068,7 +1073,19 @@ async function runSplit(job: Job, text: string): Promise<void> {
     } else {
       job.log.push('    标签：' + it.tags.join(' / '))
       if (it.emphasis?.length) job.log.push('    强调词：' + it.emphasis.join(' / '))
-      for (const tip of it.tips) job.log.push('    [' + tip.kind + '] ' + tip.text)
+      if (isArticleKnowledge(it.tips)) {
+        job.log.push(
+          '    知识点：句型 ' +
+            it.tips.grammar.clauses.length +
+            ' 句 / 意群 ' +
+            it.tips.reading.chunks.length +
+            ' 块 / 词汇短语 ' +
+            it.tips.lexis.length +
+            ' 条',
+        )
+      } else {
+        for (const tip of it.tips) job.log.push('    [' + tip.kind + '] ' + tip.text)
+      }
     }
   }
   job.step = '完成'
@@ -1203,7 +1220,19 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
      *    ⚠️⚠️ 以前这里用的是 `it.words`，而前端**根本不带这个字段** ⇒ 新句子落了空词表
      *        （用户 2026-09 发现：正文有，词表是 []）。实测就是这么翻的车。
      */
-    const info = buildWordInfo({ text: it.text, meanings: it.meanings })
+    const info = buildWordInfo({
+      text: it.text,
+      meanings: it.meanings,
+      reading: isArticleKnowledge(it.tips) ? it.tips.reading : undefined,
+    })
+    if (isArticleKnowledge(it.tips)) {
+      const problems = validateArticleKnowledge(it.tips, it.text, info.words)
+      if (problems.length > 0) {
+        results.push({ ...base(it), status: 'failed', error: 'tips 不合法：' + problems.slice(0, 3).join('；') })
+        job.log.push('❌ tips 不合法，跳过：' + it.text.slice(0, 40) + '  ' + problems.slice(0, 3).join('；'))
+        continue
+      }
+    }
     /**
      * ⚠️ 这一步**不再落盘**（2026-09）：内容只进服务端的库。
      *    算好的词表挂在 prepared 上，第③步连同其余字段一次性调接口写入。
@@ -1760,7 +1789,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
        *    读出来给运营看：运营就是照它审的。
        */
       challenge: typeof c?.challenge === 'string' ? c.challenge : null,
-      tips: c?.tips ?? row.tips ?? [],
+      tips: normalizeArticleTips(c?.tips ?? row.tips ?? []),
       /** ⭐ 念法指令 —— 详情页可改；改完要重新生成这句的标准音才听得出来 */
       instruction: typeof row.instruction === 'string' ? row.instruction : null,
       /** ⭐ 详情页也要显示发布时间（列表里有，详情里没有会很奇怪） */
@@ -1883,11 +1912,11 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
     /**
      * ⭐ 给用户看的两句：**都可以手改**（挑战宣言还要当分享卡标题）。
-     * ⚠️ 学习建议是 `tips` 数组（kind: reading / grammar）；不传就沿用旧值。
+     * ⚠️ 学习建议新句是结构化知识点对象；老句可能是旧数组；不传就沿用旧值。
      */
     const challenge =
       typeof b.challenge === 'string' ? b.challenge.trim() : (typeof c.challenge === 'string' ? c.challenge : '')
-    const tips = b.tips !== undefined ? normalizeTips(b.tips) : normalizeTips(c.tips)
+    const tips = normalizeArticleTips(b.tips !== undefined ? b.tips : c.tips)
     /**
      * ⭐ 标签必须落在共鸣词表内（B139）：管理台手工改标签也不许越界。
      *    ⚠️ 只在**传了 tags** 时校验；不传的旧内容保持原样（等重归类）。
@@ -1929,6 +1958,16 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       if (check.error) return fail(res, check.error)
       words = check.words
       links = check.links
+    }
+    /**
+     * ⭐ 结构化 tips：校验锚点/块内音变，并让 `links` 只从 `reading` 派生
+     *    （块间永远空；不再接受独立传进来的 links 覆盖）。
+     */
+    if (isArticleKnowledge(tips)) {
+      const checkWords = words ?? (Array.isArray(c.words) ? (c.words as ArticleWordItem[]) : [])
+      const errors = validateArticleKnowledge(tips, String(c.text ?? ''), checkWords.length ? checkWords : undefined)
+      if (errors.length > 0) return fail(res, 'tips 不合法：' + errors.slice(0, 3).join('；'), 400)
+      links = deriveLinks(tips.reading, checkWords)
     }
 
     /**

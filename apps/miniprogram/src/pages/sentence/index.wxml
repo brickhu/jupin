@@ -44,7 +44,58 @@
       </view>
     </view>
 
-    <!-- 朗读技巧 -->
+    <!-- 新结构化 tips：句型拆解（五类基本句型 → 成分 / 关键词 / 说明） -->
+    <view class="pt-5 border-t-[1rpx] border-t-solid border-t-page-2" wx:if="{{grammarClauses.length}}">
+      <text class="block pl-[14rpx] text-[30rpx] leading-[40rpx] font-medium text-page-on/50">句型拆解</text>
+      <view class="mt-2 pl-[14rpx]">
+        <view class="mb-4" wx:for="{{grammarClauses}}" wx:key="index">
+          <view class="flex items-baseline flex-wrap gap-2">
+            <text class="text-[28rpx] leading-[44rpx] font-medium text-page-on">{{item.label}}</text>
+            <text class="text-[26rpx] leading-[44rpx] text-page-on/50" wx:if="{{item.connector}}">连接词 {{item.connector}}</text>
+          </view>
+          <text class="block text-[28rpx] leading-[48rpx] text-page-on/90">{{item.text}}</text>
+          <view class="mt-1" wx:for="{{item.parts}}" wx:for-item="part" wx:for-index="pi" wx:key="pi">
+            <text class="block text-[28rpx] leading-[48rpx] text-page-on/90">{{part.roleLabel}}：{{part.text}}</text>
+            <text class="block text-[26rpx] leading-[44rpx] text-page-on/55">{{part.note}}</text>
+          </view>
+          <view wx:for="{{item.modifiers}}" wx:for-item="mod" wx:for-index="mi" wx:key="mi">
+            <text class="block text-[28rpx] leading-[48rpx] text-page-on/90">{{mod.roleLabel}}：{{mod.text}}（修饰 {{mod.modifies}}）</text>
+            <text class="block text-[26rpx] leading-[44rpx] text-page-on/55">{{mod.note}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 新结构化 tips：朗读拆解（意群=停顿块；重音 / 弱读 / 连读失爆只在块内） -->
+    <view class="mt-2" wx:if="{{readingChunks.length}}">
+      <text class="block pl-[14rpx] text-[30rpx] leading-[40rpx] font-medium text-page-on/50">朗读拆解</text>
+      <view class="mt-2 pl-[14rpx]">
+        <view class="mb-3" wx:for="{{readingChunks}}" wx:key="index">
+          <text class="block text-[28rpx] leading-[48rpx] font-medium text-page-on/90">{{item.index}}. {{item.text}}</text>
+          <view wx:for="{{item.notes}}" wx:for-item="note" wx:for-index="ni" wx:key="ni">
+            <text class="block text-[26rpx] leading-[44rpx] text-page-on/60">{{note}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 新结构化 tips：词汇与短语（理解型知识点，不是逐词词表） -->
+    <view class="mt-2" wx:if="{{lexis.length}}">
+      <text class="block pl-[14rpx] text-[30rpx] leading-[40rpx] font-medium text-page-on/50">词汇与短语</text>
+      <view class="mt-2 pl-[14rpx]">
+        <view class="mb-3" wx:for="{{lexis}}" wx:key="index">
+          <view class="flex items-baseline flex-wrap gap-2">
+            <text class="text-[28rpx] leading-[44rpx] font-medium text-page-on">{{item.text}}</text>
+            <text class="text-[26rpx] leading-[44rpx] text-page-on/45">{{item.kindLabel}}</text>
+          </view>
+          <text class="block text-[28rpx] leading-[48rpx] text-page-on/90">{{item.meaning}}</text>
+          <text class="block text-[26rpx] leading-[44rpx] text-page-on/55">{{item.usage}}</text>
+          <text class="block text-[26rpx] leading-[44rpx] text-page-on/55" wx:if="{{item.pattern}}">结构：{{item.pattern}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 存量旧 tips：朗读技巧 -->
     <view class="pt-5 border-t-[1rpx] border-t-solid border-t-page-2" wx:if="{{readingTips.length}}">
       <text class="block pl-[14rpx] text-[30rpx] leading-[40rpx] font-medium text-page-on/50">朗读技巧</text>
       <view class="mt-2 pl-[14rpx]">
@@ -54,7 +105,7 @@
       </view>
     </view>
 
-    <!-- 语法理解 -->
+    <!-- 存量旧 tips：语法理解 -->
     <view class="mt-2" wx:if="{{grammarTips.length}}">
       <text class="block pl-[14rpx] text-[30rpx] leading-[40rpx] font-medium text-page-on/50">语法理解</text>
       <view class="mt-2 pl-[14rpx]">

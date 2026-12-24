@@ -5,12 +5,14 @@ import {
   normalizeLevel,
   normalizeAuthor,
   normalizeTags,
-  normalizeTips,
+  normalizeArticleTips,
+  deriveLinks,
+  isArticleKnowledge,
   type ArticleContent,
   type ArticleLevel,
+  type ArticleTips,
   type ArticleWordItem,
   type LangTag,
-  type StudyTip,
 } from '@jushuo/shared'
 
 import { db } from '../db'
@@ -41,8 +43,8 @@ export interface ArticleContentColumns {
   words: ArticleWordItem[]
   links: string[]
   challenge: string | null
-  /** ⭐ 学习建议（朗读 / 语法…）；空数组 = 没有建议 */
-  tips: StudyTip[]
+  /** ⭐ 学习建议：新句是结构化知识点；老句可能是旧数组；空数组 = 没有建议 */
+  tips: ArticleTips
   /** ⭐ 念法指令（只喂 TTS；可空 = 不加指令） */
   instruction: string | null
   tags: string[]
@@ -64,15 +66,20 @@ export function contentColumnsOf(c: {
   instruction?: unknown
   tags?: unknown
 }): ArticleContentColumns {
+  const words = (Array.isArray(c.words) ? c.words : []) as ArticleWordItem[]
+  const tips = normalizeArticleTips(c.tips)
+  let links = (Array.isArray(c.links) ? c.links : []) as string[]
+  // ⭐ 新结构：links 只从 reading 派生（块间必空，块内有 sound 才有文案）；老数组 tips 走旧 links。
+  if (isArticleKnowledge(tips) && words.length > 0) links = deriveLinks(tips.reading, words)
   return {
     text: c.text.trim(),
     author: normalizeAuthor(c.author),
     translation: (c.translation ?? '').trim(),
     lang: normalizeLang(c.lang) ?? DEFAULT_LANG,
-    words: (Array.isArray(c.words) ? c.words : []) as ArticleWordItem[],
-    links: (Array.isArray(c.links) ? c.links : []) as string[],
+    words,
+    links,
     challenge: (c.challenge ?? '')?.toString().trim() || null,
-    tips: normalizeTips(c.tips),
+    tips,
     // ⚠️ 空/超长/撞黑名单就是 null（= 不加指令），绝不补默认值
     instruction: normalizeInstruction(c.instruction),
     tags: normalizeTags(c.tags),

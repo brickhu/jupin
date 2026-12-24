@@ -10,6 +10,15 @@ import { dirname, resolve } from 'node:path'
 
 import { ROOT } from '../env.mjs'
 import type { PendingRecord } from '../pipeline/src/lib/pending-store'
+import {
+  GRAMMAR_MODIFIER_LABELS,
+  GRAMMAR_PART_LABELS,
+  LEXIS_KIND_LABELS,
+  READING_SOUND_LABELS,
+  SENTENCE_PATTERN_LABELS,
+  isArticleKnowledge,
+} from '../../packages/shared/src/knowledge'
+import type { ArticleTips } from '../../packages/shared/src/types/content'
 
 export const PREVIEW_PATH = resolve(ROOT, '.jupin', 'preview.html')
 
@@ -19,6 +28,70 @@ function esc(v: unknown): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
+}
+
+function renderLegacyTips(tips: Exclude<ArticleTips, { schemaVersion: 1 }>): string {
+  return (
+    '<ul>' +
+    tips
+      .map((t) => `<li><span class="tag">${esc(t.kind === 'reading' ? '朗读' : '语法')}</span>${esc(t.text)}</li>`)
+      .join('') +
+    '</ul>'
+  )
+}
+
+function renderKnowledge(k: Extract<ArticleTips, { schemaVersion: 1 }>): string {
+  const grammar = k.grammar.clauses
+    .map(
+      (c) =>
+        `<li><span class="tag">${esc(SENTENCE_PATTERN_LABELS[c.pattern])}（${esc(c.pattern)}）</span>${esc(c.text)}` +
+        (c.connector ? ` <span class="tag">连接 ${esc(c.connector)}</span>` : '') +
+        '<ul>' +
+        c.parts
+          .map(
+            (p) =>
+              `<li>${esc(GRAMMAR_PART_LABELS[p.role])}（${esc(p.role)}）：${esc(p.text)} <span class="tag">关键词 ${esc(p.keyword)}</span><br>${esc(p.note)}</li>`,
+          )
+          .join('') +
+        c.modifiers
+          .map(
+            (m) =>
+              `<li>${esc(GRAMMAR_MODIFIER_LABELS[m.role])}：${esc(m.text)}（修饰 ${esc(m.modifies)}）<br>${esc(m.note)}</li>`,
+          )
+          .join('') +
+        '</ul></li>',
+    )
+    .join('')
+  const reading = k.reading.chunks
+    .map((chunk, i) => {
+      const notes: string[] = []
+      if (chunk.stress.length) notes.push('重读：' + chunk.stress.join('、'))
+      if (chunk.weak.length) notes.push('弱读：' + chunk.weak.map((w) => `${w.text} ${w.say}`).join('；'))
+      for (const s of chunk.sound) {
+        notes.push(
+          `${READING_SOUND_LABELS[s.type]}：${s.between[0]}‿${s.between[1]}，${s.say}${s.note ? `（${s.note}）` : ''}`,
+        )
+      }
+      notes.push(i === k.reading.chunks.length - 1 ? '句尾降调收住' : '读完停一拍')
+      return `<li><b>${esc(chunk.text)}</b><br>${notes.map((n) => esc(n)).join('<br>')}</li>`
+    })
+    .join('')
+  const lexis = k.lexis
+    .map(
+      (item) =>
+        `<li><span class="tag">${esc(LEXIS_KIND_LABELS[item.kind])}</span><b>${esc(item.text)}</b>：${esc(item.meaning)}<br>${esc(item.usage)}${item.pattern ? `<br>结构：${esc(item.pattern)}` : ''}</li>`,
+    )
+    .join('')
+  return (
+    (grammar ? `<p><b>句型拆解</b></p><ul>${grammar}</ul>` : '') +
+    (reading ? `<p><b>朗读拆解</b></p><ul>${reading}</ul>` : '') +
+    (lexis ? `<p><b>词汇与短语</b></p><ul>${lexis}</ul>` : '')
+  )
+}
+
+function renderTips(tips: ArticleTips | undefined): string {
+  if (!tips) return ''
+  return isArticleKnowledge(tips) ? renderKnowledge(tips) : renderLegacyTips(tips)
 }
 
 function renderWords(rec: PendingRecord): string {
@@ -59,9 +132,7 @@ function renderDraft(rec: PendingRecord, index: number, inline: InlineAssets): s
   const pushed = Object.entries(rec.publishes || {})
     .map(([mode, at]) => `${esc(mode)} @ ${esc(at)}`)
     .join(' · ')
-  const tips = (rec.tips || [])
-    .map((t) => `<li><span class="tag">${esc(t.kind === 'reading' ? '朗读' : '语法')}</span>${esc(t.text)}</li>`)
-    .join('')
+  const tips = renderTips(rec.tips)
   return `
   <article class="draft" id="${esc(rec.id)}">
     <div class="top"><span class="num">#${index}</span><code>${esc(rec.id)}</code>${pushed ? `<span class="badge">已推送：${pushed}</span>` : ''}</div>
@@ -73,7 +144,7 @@ function renderDraft(rec: PendingRecord, index: number, inline: InlineAssets): s
         <p class="zh">${esc(rec.translation)}</p>
         <p><span class="badge">${esc(rec.difficulty ?? '未定')}</span> ${esc((rec.tags || []).join(' / '))}</p>
         <p><b>念法</b> <span class="mono">${esc(rec.instruction || '（中性）')}</span></p>
-        <ul>${tips}</ul>
+        ${tips}
         ${audios}
       </div>
     </div>

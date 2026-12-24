@@ -1,6 +1,13 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
 import { eq } from 'drizzle-orm'
-import { ARTICLE_ID_LENGTH, DEFAULT_LANG, normalizeLang, normalizeLevel, normalizeTags } from '@jushuo/shared'
+import {
+  ARTICLE_ID_LENGTH,
+  DEFAULT_LANG,
+  normalizeArticleTips,
+  normalizeLang,
+  normalizeLevel,
+  normalizeTags,
+} from '@jushuo/shared'
 import type { ArticleAudioDetail, ArticleDetail } from '@jushuo/shared'
 import { db } from '../db'
 import { articles } from '../db/schema'
@@ -158,7 +165,7 @@ const articleDetailRoute = createRoute({
     challenge:
       typeof content.challenge === 'string' && content.challenge.trim() !== '' ? content.challenge.trim() : null,
     // ⭐ 学习建议（朗读 / 语法…）：空数组 = 没有建议
-    tips: Array.isArray(content.tips) ? content.tips : [],
+    tips: normalizeArticleTips(content.tips),
     tags: normalizeTags(content.tags),
     audio,
     theme: article.theme,

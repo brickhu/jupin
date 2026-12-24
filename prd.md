@@ -878,17 +878,26 @@ grabber 支持单击快速下滑：如果是从半屏 step 展开出来的全屏
   译文容器高度跟着实际折行给足，**不截断署名**。
 - **存量**：老句 `author = null`，不回溯；`words` / timing / 评分的下标不受影响。
 
-### 7.5e 学习建议（tips，2026-12-18 定）
+### 7.5e 学习建议（tips，2026-12-24 定：结构化知识点）
 
-每句的**学习建议**分两类，各自独立展示、编号列出：
+每句的学习建议统一为一份结构化知识点（`articles.tips` 新形状，`schemaVersion: 1`），
+面向**听完能理解并能复述**，只收真正会卡住理解的知识点，不再按「朗读 / 语法各写 3–5 条」自由发挥。
+三大块：
 
-- **朗读技巧**（`kind='reading'`）：具体到词 / 词组的发音做法 —— 弱读、省音、连读、同化、重音、节奏、停顿、语调；
-  每条说清「哪几个词 + 怎么读 + 为什么更顺 / 更有韵律」（例：「from it 把 m 滑到 it 上，连成 mi-tit，中间别停」）。
-- **语法理解**（`kind='grammar'`）：先讲**句子骨架**（主谓宾 / 主系表 / 从句 / 倒装…，谁修饰谁），
-  再逐条拆其余值得讲的结构；不重复词义与发音。
+- **grammar（句型拆解）**：按分句先定位五大基本句型（`SV / SVO / SVC / SVOO / SVOC`），
+  再逐项列成分（`S / V / O / C / IO / DO / OC`）的原文、关键词 `keyword` 与说明；
+  有修饰语时放 `modifiers`，连接词放 `connector`。每句至少一条 clause。
+- **reading（朗读拆解）**：先把英文原句切成连续意群 `chunks`（块边界 = 停顿），
+  再只在这块内部标重读 `stress`、弱读 `weak`、词界音变 `sound`（`link / unreleased / flap / assimilation / elision`）。
+  `chunks` 用空格拼回去必须等于正文；`sound.between` 必须是同一块内相邻的两个词，**跨块不连**。
+- **lexis（词汇与短语）**：只挑卡住理解的词与短语，固定条目 `kind / text / inSentence / meaning / usage / pattern`；
+  `inSentence` 必须在正文逐字出现。它和现有逐词朗读词表 `words` 是两套东西（`words` 覆盖逐词读音 / 释义，`lexis` 只讲理解难点）。
 
-**数量**：按句子复杂度**两类各 3–5 条**（简单句 3 条，复杂句可到 5 条）。空类不展示、不补默认文案。
-**数据**：仍是 `articles.tips: { kind: 'reading' | 'grammar'; text: string }[]`（上限 10 条）。
+**旧数据兼容**：存量 `tips: { kind: 'reading' | 'grammar'; text: string }[]` 继续可读、按旧版两组展示；
+新生成句写 `schemaVersion: 1` 对象。两种形状不能混在同一句里，前端按「数组 / 对象」分支渲染。
+
+**links 同源**：结构化 `reading` 是句子朗读的唯一来源；`links[i]` 只由 `chunks / sound` 派生
+（块内音变 → 有文案；块边界与其他词界 → `""`），不再由音素规则单独生产一套。
 
 ### 7.6 饼干（🍪，可花的虚拟货币）
 

@@ -42,14 +42,14 @@ const BATCH = 8
 
 import { chatJson } from './pipeline/src/lib/llm'
 import { normalizeTips } from '../packages/shared/src/types/content'
-import type { StudyTip } from '../packages/shared/src/types/content'
+import type { ArticleTips } from '../packages/shared/src/types/content'
 
 interface AdminRow {
   id: string
   text?: string | null
   translation?: string | null
   difficulty?: string | null
-  tips?: StudyTip[] | null
+  tips?: ArticleTips | null
 }
 
 async function getJson<T>(path: string): Promise<T> {
@@ -98,6 +98,8 @@ const data = await getJson<{ items: AdminRow[] }>('/api/admin/articles?limit=200
 const rows = (data.items ?? []).filter((r) => String(r.text ?? '').trim() !== '')
 
 const targets = rows.filter((r) => {
+  // 新结构化 tips 不再走旧数组 grammar 回填
+  if (r.tips && !Array.isArray(r.tips)) return false
   const tips = normalizeTips(r.tips)
   return force || !tips.some((t) => t.kind === 'grammar')
 })
@@ -131,6 +133,7 @@ for (let start = 0; start < targets.length; start += BATCH) {
 
   for (let i = 0; i < batch.length; i++) {
     const row = batch[i]!
+    if (row.tips && !Array.isArray(row.tips)) continue
     const grammar = grammarOf(raw, i + 1)
     if (!grammar) {
       skipped++

@@ -1,6 +1,6 @@
 import type { GoodsKind } from '../constants'
 import type { ScoreParts } from '../scoring'
-import type { ArticleLevel, ArticleTheme, ArticleWordItem, AudioRef, StudyTip } from './content'
+import type { ArticleLevel, ArticleTheme, ArticleTips, ArticleWordItem, AudioRef } from './content'
 import type { LangTag } from '../lang'
 
 /**
@@ -872,8 +872,8 @@ export interface ArticleDetail {
    *    ⚠️ 它同时是**分享卡标题**的正文：客户端会拼成「朗读挑战:」+ challenge。
    */
   challenge: string | null
-  /** ⭐ 学习建议（朗读 / 语法…）；空数组 = 没有建议 */
-  tips: StudyTip[]
+  /** ⭐ 学习建议：新句为结构化知识点对象；存量老句为旧数组；空数组 = 没有建议 */
+  tips: ArticleTips
   tags: string[]
   /**
    * ⭐ 标准音 —— 阅读页顶行要显示 `▶ 00:23`，所以**时长跟着一起来**。

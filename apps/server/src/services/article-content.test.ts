@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { ArticleTextImmutableError, assertTextUnchanged } from './article-content'
+import { ArticleTextImmutableError, assertTextUnchanged, contentColumnsOf } from './article-content'
 
 /**
  * ⭐⭐ **句子不可修改** —— 用户 2026-09 定的产品原则：
@@ -52,5 +52,58 @@ describe('句子不可修改 —— 正文是句子的身份', () => {
     expect(() => assertTextUnchanged('abc', 'Hello world.', 'Hello  world.')).toThrow(
       ArticleTextImmutableError,
     )
+  })
+})
+
+describe('contentColumnsOf —— 结构化 tips 的 links 同源派生', () => {
+  const text = 'I survived so much privately and I’m grateful.'
+  const words = text.split(/\s+/).map((t) => ({
+    text: t,
+    stress: 0 as const,
+    syllables: [t],
+    ipa: '',
+    meaning: '',
+    tip: '',
+  }))
+  const tips = {
+    schemaVersion: 1 as const,
+    grammar: { clauses: [] },
+    reading: {
+      chunks: [
+        {
+          text: 'I survived so much privately',
+          stress: [],
+          weak: [],
+          sound: [{ type: 'unreleased' as const, between: ['survived', 'so'] as [string, string], say: '只挡不爆破', note: '' }],
+        },
+        { text: 'and I’m grateful.', stress: [], weak: [], sound: [] },
+      ],
+    },
+    lexis: [],
+  }
+
+  it('新结构：忽略传入的旧 links，块边界强制为空', () => {
+    const cols = contentColumnsOf({
+      text,
+      translation: '……',
+      tips,
+      words,
+      links: ['错', '错', '错', '错', 'privately‿and 错', '错', '错'],
+    })
+    expect(cols.links).toHaveLength(words.length - 1)
+    expect(cols.links[1]).toContain('survived‿so')
+    expect(cols.links[4]).toBe('') // privately | and：意群边界
+    expect(cols.links.filter((x) => x === '错')).toHaveLength(0)
+  })
+
+  it('旧数组 tips：保留传入 links，不强行派生', () => {
+    const cols = contentColumnsOf({
+      text,
+      tips: [{ kind: 'reading', text: '旧建议' }],
+      words,
+      links: ['', '旧连读', '', '', '', '', ''],
+    })
+    expect(cols.tips).toEqual([{ kind: 'reading', text: '旧建议' }])
+    expect(cols.links[1]).toBe('旧连读')
   })
 })

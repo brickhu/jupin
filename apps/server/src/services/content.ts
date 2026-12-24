@@ -1,7 +1,13 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { DEFAULT_LANG, normalizeLang, type ArticleContent } from '@jushuo/shared'
+import {
+  DEFAULT_LANG,
+  isArticleKnowledge,
+  normalizeArticleTips,
+  normalizeLang,
+  type ArticleContent,
+} from '@jushuo/shared'
 
 import { db } from '../db'
 import { articles } from '../db/schema'
@@ -105,6 +111,7 @@ export async function loadArticleContent(articleId: string): Promise<ArticleCont
   //    （admin 建了草稿但还没写句子的情况）。
   if (!row || row.text === null) return null
 
+  const tips = normalizeArticleTips(row.tips)
   return {
     id: row.id,
     text: row.text,
@@ -115,7 +122,7 @@ export async function loadArticleContent(articleId: string): Promise<ArticleCont
     lang: normalizeLang(row.lang) ?? DEFAULT_LANG,
     ...(row.difficulty !== null ? { difficulty: normalizeLevel(row.difficulty) ?? undefined } : {}),
     ...(row.challenge ? { challenge: row.challenge } : {}),
-    ...(Array.isArray(row.tips) && row.tips.length > 0 ? { tips: row.tips } : {}),
+    ...(Array.isArray(tips) ? (tips.length > 0 ? { tips } : {}) : isArticleKnowledge(tips) ? { tips } : {}),
     ...(row.tags ? { tags: row.tags } : {}),
   }
 }

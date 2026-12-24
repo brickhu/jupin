@@ -12,7 +12,7 @@ import {
   DEFAULT_LANG,
   type ArticleAudioRecord,
   type ArticleLevel,
-  type StudyTip,
+  type ArticleTips,
   type WeakPoint,
   type DictExample,
   type DictVariant,
@@ -273,12 +273,12 @@ export const articles = mysqlTable('articles', {
    */
   challenge: varchar('challenge', { length: 64 }),
   /**
-   * ⭐ **学习建议**（`StudyTip[]`：朗读 / 语法 / 将来的其它 kind）。
+   * ⭐ **学习建议**：新句是 `schemaVersion: 1` 的结构化知识点（grammar / reading / lexis）；
+   *    存量老句可能是 `{ kind, text }[]` 旧数组 —— 读取方按形状分支，写入方不再生旧形状。
    *
-   * ⚠️ 它取代了原来单独一句 `advice`：一个 key、多种建议，前端按 kind 分组渲染。
    * ⚠️ 派生内容（LLM 生成、可原地更新），只在详情下发；不进卡片、不参与评分。
    */
-  tips: json('tips').$type<StudyTip[]>(),
+  tips: json('tips').$type<ArticleTips>(),
   /**
    * ⭐ **这句该怎么念** —— 一句自然语言指令（≤200 字符，规则见 shared/instruction.ts）。
    *

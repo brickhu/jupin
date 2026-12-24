@@ -57,6 +57,10 @@ Page({
     /** 朗读技巧 / 语法理解（各 3–5 条；空 = 这一组 / 整块不显示） */
     readingTips: [] as SentenceView['readingTips'],
     grammarTips: [] as SentenceView['grammarTips'],
+    /** 新结构化 tips：句型拆解 / 朗读拆解 / 词汇与短语（空数组 = 不显示） */
+    grammarClauses: [] as SentenceView['grammarClauses'],
+    readingChunks: [] as SentenceView['readingChunks'],
+    lexis: [] as SentenceView['lexis'],
     /** 参与人数 / 收藏人数（`—` = 还没拉到；0 是答案，照实写 0） */
     participantsText: UNKNOWN_TEXT,
     favoritesText: UNKNOWN_TEXT,

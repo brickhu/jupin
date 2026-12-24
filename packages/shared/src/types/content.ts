@@ -16,6 +16,7 @@
  *    直接塞给 InnerAudioContext 就是一个 404 的相对路径。
  */
 import type { LangTag } from '../lang'
+import type { ArticleKnowledge } from '../knowledge'
 
 export interface AudioRef {
   full: string
@@ -42,16 +43,19 @@ export const CEFR_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const
 export type ArticleLevel = (typeof CEFR_LEVELS)[number]
 
 /**
- * ⭐ **学习建议**（`articles.tips`）：朗读技巧 / 语法理解……同一种东西的不同 kind（各 3–5 条）。
+ * ⭐ **旧版学习建议**（`articles.tips` 数组形状）—— 2026-12-24 前生成的内容仍是它。
  *
- * ⚠️ 它取代了原来单独的一句 `advice`：一个 key、多种建议，前端按 kind 分组渲染。
- * ⚠️ 派生内容（LLM 生成、可原地更新），只在详情下发；不进卡片、不参与评分。
+ * ⚠️ 新生成句写 `ArticleKnowledge` 对象（见 shared/knowledge.ts）；读取方两种形状都认：
+ *    数组 = 旧文案（reading / grammar），`schemaVersion: 1` 对象 = 新结构化知识点。
+ * ⚠️ 旧数组只保留兼容，不再由新提示词生成；写新形状时不要混入数组条目。
  */
 export type StudyTipKind = 'reading' | 'grammar'
 export interface StudyTip {
   kind: StudyTipKind
   text: string
 }
+/** `articles.tips` 的两种合法形状：旧扁平数组 / 新结构化知识点 */
+export type ArticleTips = StudyTip[] | ArticleKnowledge
 
 /**
  * 学习建议的收口：只认两个 kind、丢掉空文本、**每类最多 5 条**（共 10 条，**不编内容**）。
@@ -190,8 +194,8 @@ export interface ArticleContent {
   difficulty?: ArticleLevel
   /** ⭐ 语言（ISO 639-1）；缺省 = `en`（老内容没有这个字段） */
   lang?: LangTag
-  /** ⭐ 学习建议（朗读 / 语法…）；空数组 = 没有建议 */
-  tips?: StudyTip[]
+  /** ⭐ 学习建议：新句是结构化知识点对象；存量可能是旧扁平数组；空数组 = 没有建议 */
+  tips?: ArticleTips
   /**
    * ⭐ **给用户看的第一句：挑战宣言** —— 判决 + 依据，**不超过 18 字**。
    *

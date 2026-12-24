@@ -1,5 +1,6 @@
 /**
- * ⭐ 词表生成 —— 正文里 `words[]` / `links[]` 的**唯一产出方**（流水线的 ③④⑤⑥ 步）。
+ * ⭐ 词表生成 —— 正文里 `words[]` 的唯一产出方；新句的 `links[]` **从结构化 tips.reading 派生**
+ *    （旧句 / 没有 reading 的兼容路径才走下面的音素规则）。
  *
  * 一份数据支撑朗读页的三层显示（表现层不在数据里，见 types/content.ts）：
  *   · 词级节奏 —— `stress`（句重音：重读 / 普通 / 弱读）
@@ -16,8 +17,8 @@
 
 import { createRequire } from 'node:module'
 
-import { plainWordsOf } from '@jushuo/shared'
-import type { ArticleWordItem, ArticleWordStress } from '@jushuo/shared'
+import { deriveLinks, plainWordsOf } from '@jushuo/shared'
+import type { ArticleReading, ArticleWordItem, ArticleWordStress } from '@jushuo/shared'
 // ⚠️ cmu-pronouncing-dictionary 是纯数据包（13.5 万词，ISC）：
 //    ARPAbet 音素序列，形如 "S AH0 F IH2 S T AH0 K EY1 SH AH0 N"
 import { dictionary as cmu } from 'cmu-pronouncing-dictionary'
@@ -272,6 +273,11 @@ export interface WordInfoInput {
    *    免得调用方各自实现一遍、慢慢漂开。不是每个词都有；没有就是空串。
    */
   meanings?: Array<{ w: string; m: string }>
+  /**
+   * ⭐ 新句的结构化朗读知识点：给了它，词间 `links` 就**只从 `reading` 派生**；
+   *    不给（旧内容 / 只重算旧句词表）才退回旧的音素规则。
+   */
+  reading?: ArticleReading
 }
 
 export interface WordInfo {
@@ -347,15 +353,24 @@ export function buildWordInfo(input: WordInfoInput): WordInfo {
    *    全标出来等于整句都是符号、符号就没有信息量了。C+V 是"连起来念"的默认要求，
    *    不标它不表示"不要连"。
    */
-  const links: string[] = []
-  for (let i = 0; i + 1 < tokens.length; i++) {
-    const bText = tokens[i + 1]!.toLowerCase().replace(/[^a-z'’]/g, '')
-    const hit = linkTip(
-      { text: tokens[i]!, phones: phonesOf(tokens[i]!) },
-      { text: bText, weak: stress[i + 1] === -1, phones: phonesOf(tokens[i + 1]!) },
-    )
-    links.push(hit?.tip ?? '')
-  }
+  /**
+   * ⚠️ 新句必须走 `reading` 派生（同一份意群 + 块内音变；块间永远空串）；
+   *    旧句没有结构化 `reading` 才保留按音素规则的旧行为（只为不破坏存量）。
+   */
+  const links: string[] = input.reading
+    ? deriveLinks(input.reading, words)
+    : (() => {
+        const out: string[] = []
+        for (let i = 0; i + 1 < tokens.length; i++) {
+          const bText = tokens[i + 1]!.toLowerCase().replace(/[^a-z'’]/g, '')
+          const hit = linkTip(
+            { text: tokens[i]!, phones: phonesOf(tokens[i]!) },
+            { text: bText, weak: stress[i + 1] === -1, phones: phonesOf(tokens[i + 1]!) },
+          )
+          out.push(hit?.tip ?? '')
+        }
+        return out
+      })()
 
   return { words, links }
 }

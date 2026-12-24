@@ -5,8 +5,14 @@
  * 真正的取值与生成在 `tools/pipeline/src/jupin-cli.ts`。
  */
 
-import { articleIdOf, plainWordsOf, splitAttribution } from '@jushuo/shared'
-import type { ArticleLevel, StudyTip } from '@jushuo/shared'
+import {
+  articleIdOf,
+  isArticleKnowledge,
+  plainWordsOf,
+  splitAttribution,
+  validateArticleKnowledge,
+} from '@jushuo/shared'
+import type { ArticleLevel, ArticleTips } from '@jushuo/shared'
 
 import type { ArticleCandidate } from './article-meta'
 import { buildWordInfo } from './word-info'
@@ -46,7 +52,11 @@ export function prepareCandidates(list: ArticleCandidate[], pendingIds: Set<stri
   return list.map((c, i) => {
     const split = splitAttribution(c.text)
     const text = split.text.trim() || c.text.trim()
-    const info = buildWordInfo({ text, meanings: c.meanings })
+    const info = buildWordInfo({
+      text,
+      meanings: c.meanings,
+      reading: isArticleKnowledge(c.tips) ? c.tips.reading : undefined,
+    })
     const id = articleIdOf(text)
     return {
       ...c,
@@ -140,7 +150,7 @@ export interface PendingFields {
   text: string
   translation: string
   difficulty: ArticleLevel | null
-  tips: StudyTip[]
+  tips: ArticleTips
   tags: string[]
   rejected: boolean
   rejectReason?: string
@@ -162,5 +172,13 @@ export function pendingProblems(c: PendingFields): string[] {
   if (!String(c.translation ?? '').trim()) out.push('缺少译文')
   if (c.difficulty === null) out.push('缺少难度档位（A1–C2）')
   if (c.tags.length === 0) out.push('没有共鸣标签')
+  if (isArticleKnowledge(c.tips)) {
+    const issues = validateArticleKnowledge(
+      c.tips,
+      c.text,
+      c.words.length ? (c.words as Array<{ text: string }>) : undefined,
+    )
+    if (issues.length > 0) out.push('tips 不合法：' + issues.slice(0, 3).join('；'))
+  }
   return out
 }

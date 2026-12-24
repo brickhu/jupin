@@ -19,7 +19,7 @@
 import { mkdir, readFile, readdir, rm, writeFile, copyFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 
-import { DEFAULT_LANG, articleIdOf, profileOf, voiceOf } from '@jushuo/shared'
+import { DEFAULT_LANG, articleIdOf, isArticleKnowledge, profileOf, voiceOf } from '@jushuo/shared'
 
 import { MODES, loadEnv, ROOT, envFileOf, parseEnvFile } from '../../env.mjs'
 import { writePreview } from '../../jupin/preview'
@@ -211,7 +211,11 @@ async function main(): Promise<void> {
     async function buildOne(c: DraftCandidate): Promise<'built' | 'skipped'> {
       const text = String(c.text ?? '').trim()
       /** 词表必须按**最终正文**重算（draft 可能被用户改过） */
-      const info = buildWordInfo({ text, meanings: Array.isArray(c.meanings) ? c.meanings : [] })
+      const info = buildWordInfo({
+        text,
+        meanings: Array.isArray(c.meanings) ? c.meanings : [],
+        reading: isArticleKnowledge(c.tips) ? c.tips.reading : undefined,
+      })
       const problems = pendingProblems({
         text,
         translation: c.translation ?? '',

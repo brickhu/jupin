@@ -6,7 +6,8 @@
  *    不再有"三个判据分 + 代码加权"那一层（`scores` 字段已删）。
  *    提示词里给的是**判断思路**（词汇 / 句法 / 长度 / 抽象度），不做算术。
  *
- * ⚠️ **学习建议是 `tips` 数组**（kind: reading / grammar），不再是一句 `advice`。
+ * ⚠️ **学习建议是结构化知识点**（`tips: { schemaVersion, grammar, reading, lexis }`）；
+ *    存量旧数组（`{ kind, text }[]`）只在读取侧兼容，不再由提示词生成。
  *
  * ⚠️ 词表数据（ECDICT）**作为工具**给模型（dict_lookup），不在代码里预先算 ——
  *    见 ecdict.ts 里那段「为什么是工具而不是先算好」。
@@ -28,14 +29,15 @@ import {
   normalizeEmphasis,
   normalizeLevel,
   filterKnownTags,
+  emptyArticleKnowledge,
+  normalizeArticleKnowledge,
   normalizeTags,
-  normalizeTips,
   splitAttribution,
   splitParagraphs,
   tagsPromptSection,
   unknownTagsOf,
 } from '@jushuo/shared'
-import type { ArticleLevel, ArticleWordItem, StudyTip } from '@jushuo/shared'
+import type { ArticleLevel, ArticleTips, ArticleWordItem } from '@jushuo/shared'
 import { buildWordInfo } from './word-info'
 import { DICT_TOOL } from './ecdict'
 import { chatJsonWithTools } from './llm'
@@ -51,8 +53,8 @@ export interface ArticleCandidate {
   translation: string
   /** ⭐ 朗读难度标签（A1..C2）—— 模型直接给，代码只做 normalizeLevel 校验 */
   difficulty: ArticleLevel | null
-  /** ⭐ 学习建议：朗读技巧 / 语法理解，各 3–5 条；空数组 = 没有建议 */
-  tips: StudyTip[]
+  /** ⭐ 学习建议：新句是结构化知识点（grammar / reading / lexis）；旧形状数组仅兼容 */
+  tips: ArticleTips
   /** ⭐ 是否拒收（没有任何共鸣标签 / 标签越界） */
   rejected: boolean
   /** 拒收原因（人话；未拒收时为空串） */
@@ -91,7 +93,7 @@ export interface ArticleCandidate {
 
 const SYSTEM = `你是「句拼」的英语朗读内容编辑。用户给你 N 段英文或中文（**已经按空行拆好**，每段带编号【第 N 段】）。
 **一段就是一条朗读单元：不要切分、不要合并。** 英文输入只修错不改写；中文输入则忠实翻译成自然、适合朗读的英文正文，不要增加原文没有的意思。中文输入的 translation 必须逐字保留用户给的中文原句，不要另译、不要润色。英文输入的 translation 要写成简洁、自然、有中文之美与共鸣感的中文，不要逐词直译；优先凝练、有画面或情绪落点的表达，保留原意，不擅自添加情节。每段都产出英文正文、中文译文、
-**一个**难度档位（A1..C2）、**学习建议 tips**（朗读 / 语法）、标签。
+**一个**难度档位（A1..C2）、**学习建议 tips**（句型 / 朗读 / 词汇短语）、标签。
 
 【中心思想】⚠️⚠️ **产品策略级**，下面每一段都要服从它：
   「句拼」是**朗读**产品 —— 目标只有一个：**让用户产生「想张嘴念一遍」的冲动，
@@ -139,38 +141,31 @@ const SYSTEM = `你是「句拼」的英语朗读内容编辑。用户给你 N �
   · **词简单但极难念**（绕口令）：朗读难度可以到 B2/C1，别只看词；
   · **长词多但念起来顺**：别凭长相冲到 C2。
 
-【tips · 朗读技巧】（kind 为 reading）**3–5 条**，按句子复杂度给（简单句 3 条，复杂句 4–5 条）。
-  ⭐ 每条只说**一个具体的发音点**，让人照着就能读：
-      · 点明**哪几个词**（逐字来自正文，可加引号）＋ **实际怎么读** ＋ **为什么更顺 / 更有韵律**；
-     · 可以讲：弱读、省音、连读、同化、重音、节奏、停顿、语调；
-     · 可以写简化的读音（如 mit、t）；**不写整句音标**（逐词音标在词表里）。
-     ✅ 例：「句中的 to 弱读成 t（别读成 /tuː/），轻轻带过，和后面的词连起来更顺。」
-     ✅ 例：「from it 把 m 滑到 it 上，连成 mi-tit，中间别停。」
-     ✅ 例：「重音落在 XXX 的第一音节，XXX 一带而过，句子才有节奏。」
-     ❌ 空话：「注意连读」「慢一点读」「多读几遍」—— 没有具体做法的不写。
-     ❌ 不要重复词表里的音标 / 释义；不确定的发音点别写。
-  ⚠️ 3–5 条之间不要重复同一个点；每条独立成立、不依赖别的条；每条一句短句，别写成小作文；
-     **不要在 text 里写序号**（界面会按 1. 2. 3. 编号）。两类合计 6–10 条。
+【tips · 句子知识点】一整句固定输出一个对象，schemaVersion 固定为 1，只含 grammar / reading / lexis 三块；字段名与枚举必须原样使用，不许自造字段，不许写成散文列表。
 
-【tips · 语法理解】（kind 为 grammar）**3–5 条**，按句子复杂度给。
-  ⭐ 先把**句子骨架**讲清：这是什么结构（主谓宾 / 主系表 / 主谓 / 从句 / 倒装 / 非谓语…），
-     谁是主语、谓语、宾语或表语，哪些只是修饰语。
-     ✅ 例：「结构是标准的主谓宾：XXX 是主语，XXX 是谓语，XXX 是宾语，其它都是修饰语。」
-  · 再逐条拆值得讲的点：从句类型 / 修饰关系 / 时态 / 虚拟 / 倒装 / 固定搭配 / 非谓语…
-  · 术语可以用，但要讲清「它在这句里是哪一块」；别罗列语法书条目；
-    不重复词义与发音（那是 words / 朗读技巧 的事）。
-  ⚠️ 不要写空话（「注意时态」「多读几遍」「这句语法不难」）；但句子简单也不少于 3 条（骨架 + 其余的具体结构点）。
+【tips.grammar · 句型拆解】
+  · clauses：按分句列，每个分句一个对象；text 是该分句原文（逐字来自最终正文）；pattern 只能是 SV / SVO / SVC / SVOO / SVOC 之一；connector 写连接上一个分句的词（逐字来自正文，第一句或没有就 null）。
+  · 先行定位 pattern，再写 parts：role 只能是 S / V / O / C / IO / DO / OC；text 是该成分在原文里的连续文字；keyword 是该成分里最值得抓住的词（必须是 text 的逐字子串）；note 说清它在这句里是什么、做什么。简单句也不能省 S 和 V（祈使句可省 S）。
+  · modifiers：可选，固定 role / text / modifies / note；role 只能是 ADV / ADJ / PREP / CLAUSE / OTHER；text 逐字来自本分句；modifies 写它修饰的原文词（逐字来自本分句）；note 说清修饰关系；没有就 []。
+  · 只写这句真实存在的成分，别罗列语法书条目。
 
-  ⚠️⚠️ 两类 tips 共享：
-    · **说人话**：不许自造压缩说法、不许用我们的行话 ——
-      实测翻车：「名字唬人」（"名字"和句里的 nameless 撞车）、
-      「这仨是同一个壳」（"壳"是行话，读者没有这个语境）。
-      判据：**读一遍 —— 像不像一个人会说的话？**
-    · **指代不许悬空**：写「这仨 / 这两处」之前，那两三个词**必须先出现过**。
-    · **每条独立成立**：不依赖别的条目，也不依赖已经不存在的字段。
+【tips.reading · 朗读拆解】
+  · chunks：把英文原句按停顿切成 1–5 个连续片段（短句可 1–2 块），每项 text 逐字来自正文；按顺序用空格拼回去必须等于最终 text。块边界就是停顿，块与块之间绝不能写跨块的连读，也不能把 sound 的 between 跨到两块。
+  · 每块固定字段：text / stress / weak / sound。
+  · stress：本块里要读重的词（逐字来自块内；不选 the / of / to 这类功能词；可 []）。
+  · weak：本块里需要弱读的功能词，固定 text / say；text 逐字来自块内，say 写弱读读法（如 /tə/、/ən/）；不能把同一个词同时放进 stress。
+  · sound：只标**同一块内相邻两个词之间**的音变；固定 type / between / say / note。type 只能是 link / unreleased / flap / assimilation / elision；between 必须是本块内相邻的两个原词 [左词, 右词]；say 写简化读法；note 用一句人话说明（如 /t/ 遇 /p/ 只挡不爆破）。没有就 []；拿不准的不写；同一词界最多一条。
 
-  ⚠️ 语气像**一个跟你一起练的人**，不像老师批作业。可以说音标、说人话，
-     不贬低用户（"你读不准" → "这个音容易混"）；不空洞（"这句有点难"等于没说）。
+【tips.lexis · 词汇与短语】
+  · 只挑真正卡住理解 / 复述的词、短语或可套用结构；0–4 条，宁缺毋滥。不是逐词词表：不要照抄每个词，也不要重复 words 字段（words 另给逐词音标与释义）。
+  · 每条固定 kind / text / inSentence / meaning / usage / pattern：kind 只能是 word / phrase；text 是展示词形或短语；inSentence 必须在最终正文逐字出现；meaning 写这个词 / 短语在这句里的意思；usage 写搭配、用法或易错点；pattern 写可套用的结构，没有就 null。
+
+  ⚠️⚠️ 知识点文案要求：
+    · **说人话**：不造压缩说法、不用行话；读完像不像一个跟你一起练的人会说的话？
+    · **指代不许悬空**：写「这 / 那」之前，对象必须先出现过。
+    · **每条独立成立**：不依赖别的条目，也不依赖别的字段。
+    · **不写空话**：「注意连读」「多读几遍」「这句有点难」一律不写；不确定的发音不写。
+    · 不贬低用户（"你读不准" → "这个音容易混"）。
 
 ${tagsPromptSection()}
 
@@ -195,14 +190,34 @@ ${tagsPromptSection()}
     { "index": 1, "text": "The only thing we have to fear is fear itself.", "translation": "我们唯一该怕的，只有恐惧本身。",
       "difficulty": "B2", "tags": ["通透"], "reject": false, "reason": "",
       "instruction": "Calm and solemn, slight pause before 'fear itself', stress 'only'.",
-      "tips": [
-        { "kind": "reading", "text": "have to 连读成 hafta：have 的 v 弱化成 f，to 弱读成 t，别读成 /tuː/。" },
-        { "kind": "reading", "text": "fear itself 连起来：fear 结尾的 r 滑到 itself 上，中间别停。" },
-        { "kind": "reading", "text": "the only 里的 the 读 /ði/（元音前），和 only 连起来更顺。" },
-        { "kind": "grammar", "text": "主干是主系表：The only thing we have to fear 是主语，is 是系动词，fear itself 是表语。" },
-        { "kind": "grammar", "text": "we have to fear 是省略了 that 的定语从句，修饰 thing；we 是主语，have to fear 是谓语。" },
-        { "kind": "grammar", "text": "fear itself 的 itself 是同位语，用来强调 fear 本身。" }
-      ],
+      "tips": {
+        "schemaVersion": 1,
+        "grammar": {
+          "clauses": [
+            {
+              "text": "The only thing we have to fear is fear itself.",
+              "pattern": "SVC",
+              "connector": null,
+              "parts": [
+                { "role": "S", "text": "The only thing we have to fear", "keyword": "thing", "note": "主语核心是 thing；we have to fear 是省略了 that 的定语从句，修饰 thing。" },
+                { "role": "V", "text": "is", "keyword": "is", "note": "系动词，连接主语和表语。" },
+                { "role": "C", "text": "fear itself", "keyword": "fear", "note": "表语，说明主语是什么；itself 用来强调 fear 本身。" }
+              ],
+              "modifiers": []
+            }
+          ]
+        },
+        "reading": {
+          "chunks": [
+            { "text": "The only thing", "stress": ["only", "thing"], "weak": [{ "text": "The", "say": "/ði/" }], "sound": [] },
+            { "text": "we have to fear", "stress": ["fear"], "weak": [{ "text": "to", "say": "/tə/" }], "sound": [] },
+            { "text": "is fear itself.", "stress": ["fear", "itself"], "weak": [], "sound": [{ "type": "link", "between": ["fear", "itself"], "say": "fear-itself", "note": "/r/ 直接接上 itself 开头的 /ɪ/" }] }
+          ]
+        },
+        "lexis": [
+          { "kind": "word", "text": "fear", "inSentence": "fear", "meaning": "害怕（此处作名词）", "usage": "fear 既可作名词也可作动词；这里的 fear itself 指「恐惧本身」，不是动词。", "pattern": null }
+        ]
+      },
       "words": [ { "w": "fear", "m": "害怕（此处作名词）" } ] }
   ]
 }`
@@ -219,16 +234,6 @@ ${tagsPromptSection()}
  *    ECDICT 的字段不完整也不好直接当结论（高级词表也收基础词、屈折形常常没填），
  *    所以工具只给**原始字段**，权衡留给模型 —— 这就是 tool-call 的意义（见 ecdict.ts）。
  */
-/**
- * 模型给的学习建议：优先 `tips` 数组；**兼容旧字段 `advice`**（一条朗读建议）。
- * ⚠️ 形状收口在 shared 的 normalizeTips（服务端写入同一个）。
- */
-function listTips(a: Record<string, unknown>): unknown {
-  if (Array.isArray(a.tips)) return a.tips
-  const advice = typeof a.advice === 'string' ? a.advice.trim() : ''
-  return advice ? [{ kind: 'reading', text: advice }] : []
-}
-
 /** 原样收下模型给的 `[{w, m}]`（只清洗空白与非空），给下游「按最终正文重算词表」用 */
 function listMeanings(raw: unknown): Array<{ w: string; m: string }> {
   if (!Array.isArray(raw)) return []
@@ -287,7 +292,8 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
       // ⚠️ 模型没给这一段 ⇒ 用输入占位（档位留空，界面会拦住不让生成）
       //    ⚠️ words/links 仍按占位正文计算（音节/音标/重音与内容润色无关）——
       //       这样界面上至少能看到这一段的词表，而不是一片空白。
-      const fallback = buildWordInfo({ text: p.text })
+      const empty = emptyArticleKnowledge()
+      const fallback = buildWordInfo({ text: p.text, reading: empty.reading })
       const sourceText = p.text === p.text.replace(/[\u3400-\u9fff]/g, '') ? null : p.text
       return {
         sourceText,
@@ -295,7 +301,7 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
         author: p.author,
         translation: sourceText ?? '',
         difficulty: null,
-        tips: [],
+        tips: empty,
         words: fallback.words,
         links: fallback.links,
         meanings: [],
@@ -323,8 +329,17 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
      * ⚠️ 句中释义按**词形**对齐（不是按下标）：模型数下标一定会数错，
      *    而同一个词在句子里出现两次意思也一样。
      */
+    /**
+     * ⚠️ 新生成句只认结构化 tips（schemaVersion:1 对象）；模型若偷偷退回旧的
+     *    `[{kind,text}]` 数组，结构收口会得到空知识点、校验阶段会被拦下，不会悄悄写成旧形状。
+     */
+    const tips = normalizeArticleKnowledge(a.tips)
     // ⭐ 词表按**纠错后的正文**算；释义按词形查（归一化在 buildWordInfo 里，只有那一处）
-    const info = buildWordInfo({ text: finalText, meanings: listMeanings(a.words) })
+    const info = buildWordInfo({
+      text: finalText,
+      meanings: listMeanings(a.words),
+      reading: tips.reading,
+    })
     /**
      * ⭐ 标签只认共鸣词表：越界一律丢；一个都不剩（或模型自己说 reject）⇒ 拒收。
      *    ⚠️ 拒收不是错误：这句内容不符合我们的标准，不该花钱生成音频、更不该入库。
@@ -345,7 +360,7 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
       // 中文输入的原句就是这条内容的权威中文译文；不允许模型二次翻译/改写。
       translation: sourceText ?? String(a.translation ?? '').trim(),
       difficulty: normalizeLevel(a.difficulty),
-      tips: normalizeTips(listTips(a)),
+      tips,
       words: info.words,
       links: info.links,
       meanings: listMeanings(a.words),

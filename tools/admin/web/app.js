@@ -703,12 +703,17 @@ function curDifficulty() {
 /** 当前生效的学习建议（编辑中的优先） */
 function curTips() {
   const t = pick("tips", state.detail && state.detail.tips)
-  return Array.isArray(t) ? t : []
+  return t && typeof t === "object" ? t : []
+}
+
+/** 新结构化 tips（schemaVersion:1 对象）vs 存量旧数组 */
+function isKnowledgeTips(tips) {
+  return !!tips && !Array.isArray(tips) && tips.schemaVersion === 1
 }
 
 /** 取某一种学习建议的所有文本（reading / grammar，保序、丢空） */
 function tipTextsOf(tips, kind) {
-  return (tips || [])
+  return (Array.isArray(tips) ? tips : [])
     .filter(function (t) { return t && t.kind === kind })
     .map(function (t) { return String(t.text || "").trim() })
     .filter(function (t) { return t !== "" })
@@ -728,6 +733,46 @@ function tipLinesOf(value) {
 /** 详情页只读展示：编号 + 每行一条（CSS white-space: pre-line） */
 function tipsText(tips, kind) {
   return tipTextsOf(tips, kind).map(function (t, i) { return (i + 1) + ". " + t }).join("\n")
+}
+
+/** 新结构在后台里的只读文本摘要（真正展示由端侧按字段渲染） */
+function knowledgeReadingText(tips) {
+  const chunks = (tips.reading && tips.reading.chunks) || []
+  return chunks.map(function (c, ci) {
+    const lines = [(ci + 1) + ". " + c.text]
+    if ((c.stress || []).length) lines.push("   重读：" + c.stress.join("、"))
+    ;(c.weak || []).forEach(function (w) { lines.push("   弱读：" + w.text + " " + w.say) })
+    ;(c.sound || []).forEach(function (s) {
+      const label = { link: "连读", unreleased: "失爆", flap: "闪音", assimilation: "同化", elision: "省音" }[s.type] || s.type
+      lines.push("   " + label + "：" + s.between.join("‿") + "，" + s.say + (s.note ? "（" + s.note + "）" : ""))
+    })
+    lines.push("   " + (ci === chunks.length - 1 ? "句尾降调收住" : "读完停一拍"))
+    return lines.join("\n")
+  }).join("\n")
+}
+
+function knowledgeGrammarText(tips) {
+  const clauses = (tips.grammar && tips.grammar.clauses) || []
+  const patternNames = { SV: "主谓", SVO: "主谓宾", SVC: "主系表", SVOO: "主谓双宾", SVOC: "主谓宾宾补" }
+  const roleNames = { S: "主语", V: "谓语", O: "宾语", C: "表语", IO: "间接宾语", DO: "直接宾语", OC: "宾语补足语" }
+  return clauses.map(function (c, ci) {
+    const lines = [(ci + 1) + ". " + (patternNames[c.pattern] || c.pattern) + "（" + c.pattern + "）" + (c.connector ? " · 连接 " + c.connector : "")]
+    lines.push("   " + c.text)
+    ;(c.parts || []).forEach(function (p) {
+      lines.push("   " + (roleNames[p.role] || p.role) + "（" + p.role + "）：" + p.text + " [关键词 " + p.keyword + "] " + p.note)
+    })
+    ;(c.modifiers || []).forEach(function (m) {
+      lines.push("   " + (m.role || "修饰") + "：" + m.text + "（修饰 " + m.modifies + "） " + m.note)
+    })
+    return lines.join("\n")
+  }).join("\n")
+}
+
+function knowledgeLexisText(tips) {
+  return (tips.lexis || []).map(function (item, i) {
+    return (i + 1) + ". [" + (item.kind === "phrase" ? "短语" : "词汇") + "] " + item.text + "：" + item.meaning +
+      "\n   " + item.usage + (item.pattern ? "\n   结构：" + item.pattern : "")
+  }).join("\n")
 }
 
 function fillDetail(d) {
@@ -795,8 +840,11 @@ function renderDetailValues(d) {
 
   /** ⭐ 给用户看的「朗读建议及收益」—— 运营就是照它审的（"读者读了会不会想张嘴"） */
   $("#dt-challenge").textContent = pick("challenge", d.challenge) || "—"
-  $("#dt-advice").textContent = tipsText(curTips(), "reading") || "—"
-  $("#dt-grammar").textContent = tipsText(curTips(), "grammar") || "—"
+  const detailTips = curTips()
+  $("#dt-advice").textContent = (isKnowledgeTips(detailTips) ? knowledgeReadingText(detailTips) : tipsText(detailTips, "reading")) || "—"
+  $("#dt-grammar").textContent = (isKnowledgeTips(detailTips) ? knowledgeGrammarText(detailTips) : tipsText(detailTips, "grammar")) || "—"
+  const lexisEl = $("#dt-lexis")
+  if (lexisEl) lexisEl.textContent = (isKnowledgeTips(detailTips) ? knowledgeLexisText(detailTips) : "") || "—"
   /**
    * ⭐ 念法（一句自然语言指令）—— **只影响标准音**，不改文案。
    *    ⚠️ 空 = 中性朗读（老内容就是这样），显示成一个可看懂的词，而不是空白。
@@ -1001,6 +1049,28 @@ function openInlineEditor(field) {
       textInput(pick("challenge", d.challenge) || ""),
       function (el) { return el.value.trim() },
       function (v) { setPending("challenge", v) },
+    )
+    return
+  }
+
+  /**
+   * ⭐ 新结构化 tips：朗读 / 句型 / 词汇三个 ✎ 都打开同一份 JSON 编辑器
+   *    （固定字段由端侧按结构渲染；运营要改就改整份对象，避免只改半截丢字段）。
+   */
+  if ((field === "advice" || field === "grammar" || field === "lexis") && isKnowledgeTips(curTips())) {
+    const target = field === "grammar" ? $("#dt-grammar") : field === "lexis" ? $("#dt-lexis") : $("#dt-advice")
+    if (!target) return
+    const ta = document.createElement("textarea")
+    ta.rows = 12
+    ta.value = JSON.stringify(curTips(), null, 2)
+    ta.placeholder = "结构化 tips JSON（grammar / reading / lexis）"
+    startInlineEdit(
+      target,
+      ta,
+      function (el) {
+        try { return JSON.parse(el.value) } catch (e) { toast("tips JSON 不合法：" + e.message, true); return null }
+      },
+      function (v) { setPending("tips", v) },
     )
     return
   }
@@ -1711,21 +1781,30 @@ function candidateRow(it) {
   row.appendChild(mk("念法", ins))
   li.appendChild(row)
 
-  // ⭐ 朗读技巧：3–5 条，**每行一条**（读回时按行拆回 tips）
-  const advice = document.createElement("textarea")
-  advice.rows = 4
-  advice.className = "cand-advice"
-  advice.value = readingTipsOf(it.tips).join("\n")
-  advice.placeholder = "朗读技巧（每行一条，3–5 条）：to 弱读成 t，和后面的词连起来更顺…"
-  li.appendChild(advice)
+  if (isKnowledgeTips(it.tips)) {
+    // ⭐ 新结构化 tips：固定 JSON，前端按结构渲染；候选页保留 JSON 可编辑
+    const tipsJson = document.createElement("textarea")
+    tipsJson.rows = 10
+    tipsJson.className = "cand-tips-json"
+    tipsJson.value = JSON.stringify(it.tips, null, 2)
+    tipsJson.placeholder = "结构化 tips（grammar / reading / lexis）JSON"
+    li.appendChild(tipsJson)
+  } else {
+    // 存量旧 tips：朗读技巧 / 语法理解各 3–5 条，每行一条
+    const advice = document.createElement("textarea")
+    advice.rows = 4
+    advice.className = "cand-advice"
+    advice.value = readingTipsOf(it.tips).join("\n")
+    advice.placeholder = "朗读技巧（每行一条，3–5 条）：to 弱读成 t，和后面的词连起来更顺…"
+    li.appendChild(advice)
 
-  // ⭐ 语法理解：3–5 条，**每行一条**
-  const grammar = document.createElement("textarea")
-  grammar.rows = 4
-  grammar.className = "cand-grammar"
-  grammar.value = grammarTipsOf(it.tips).join("\n")
-  grammar.placeholder = "语法理解（每行一条，3–5 条）：先讲主谓宾骨架，再拆从句 / 修饰…"
-  li.appendChild(grammar)
+    const grammar = document.createElement("textarea")
+    grammar.rows = 4
+    grammar.className = "cand-grammar"
+    grammar.value = grammarTipsOf(it.tips).join("\n")
+    grammar.placeholder = "语法理解（每行一条，3–5 条）：先讲主谓宾骨架，再拆从句 / 修饰…"
+    li.appendChild(grammar)
+  }
 
   /**
    * ⚠️⚠️ 候选整条挂回 DOM 节点上 —— 因为 **meanings 是模型给的、界面上不可编辑**，
@@ -1757,18 +1836,25 @@ function collectCandidates() {
   const out = []
   ;[].slice.call(document.querySelectorAll("#ed-candidates .cand")).forEach(function (li) {
     if (!li.querySelector(".cand-check").checked) return
+    const tipsJson = li.querySelector(".cand-tips-json")
+    let tips
+    if (tipsJson) {
+      try { tips = JSON.parse(tipsJson.value) } catch (e) { throw new Error("tips JSON 不合法：" + e.message) }
+    } else {
+      tips = (function (reading, grammar) {
+        const rows = []
+        tipLinesOf(reading).forEach(function (text) { rows.push({ kind: "reading", text: text }) })
+        tipLinesOf(grammar).forEach(function (text) { rows.push({ kind: "grammar", text: text }) })
+        return rows
+      })(li.querySelector(".cand-advice").value, li.querySelector(".cand-grammar").value)
+    }
     out.push({
       text: li.querySelector(".cand-text").value.trim(),
       translation: li.querySelector(".cand-tr").value.trim(),
       difficulty: li.querySelector(".cand-diff").value,
       tags: pickedTags(li),
       instruction: li.querySelector(".cand-instruction").value.trim() || null,
-      tips: (function (reading, grammar) {
-        const out = []
-        tipLinesOf(reading).forEach(function (text) { out.push({ kind: "reading", text: text }) })
-        tipLinesOf(grammar).forEach(function (text) { out.push({ kind: "grammar", text: text }) })
-        return out
-      })(li.querySelector(".cand-advice").value, li.querySelector(".cand-grammar").value),
+      tips: tips,
       /**
        * ⭐ 句中释义**原样带回**：词表（音节/音标/重音/连读）由服务端按**最终正文**重算，
        *    只有释义是模型给的、重算不出来。少带它不会报错，但新句子会没有释义。
@@ -1782,7 +1868,8 @@ function collectCandidates() {
 /** ⭐ ② 生成入库（草稿）—— 服务端按「先落正文 → 再批量 TTS → 最后入库」跑 */
 async function runIngest() {
   if (state.busy) return
-  const items = collectCandidates()
+  let items
+  try { items = collectCandidates() } catch (e) { errBox("#ed-error", e.message); return }
   if (items.length === 0) { errBox("#ed-error", "先勾选至少一条"); return }
   state.busy = true
   errBox("#ed-error", "")
