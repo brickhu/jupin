@@ -27,12 +27,6 @@
 
 ## 在做
 
-- [ ] **B433** **句库生产 skill 自包含：脚本 + 环境变量 + tips 提示词**
-  · skill 目录自带 `scripts/`（prepare / build / preview / push）、`env/`（仓库四份 env）和 `prompts/tips.md`（老师建议提示词）；`SKILL.md` 只做简短说明并只引用脚本。
-  · 环境加载支持 `JUPIN_ENV_DIR`（默认仍是仓库根）；tips 提示词支持 `JUPIN_TIPS_PROMPT_FILE`（默认仍是内置的同一句老师任务）。
-  · 不改变仓库外 skill 之外的任何环境；用打包脚本从任意目录真实跑通 prepare。
-  **做完的标志**：skill 目录内脚本可独立执行、读取自带 env 与 prompts/tips.md；`SKILL.md` 不再堆命令长文；typecheck/测试通过。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3609,6 +3603,12 @@
   · 提示词只保留用户给的老师任务原句；用 `chatText` 普通文本调用（只传原句），不再用 JSON 约束答案。
   · 共享类型 / OpenAPI / 服务端 / 小程序详情 / 管理台 / jupin 预览统一按单字符串渲染与编辑。
   **做完的标志**：同一句真实重跑 `tips` 是单个字符串且三类内容齐全；页面直接显示整篇建议；测试与 typecheck 通过。
+
+- [x] **B433** **句库生产 skill 自包含：脚本 + 环境变量 + tips 提示词**
+  · skill 目录自带 `scripts/`（prepare / build / preview / push）、`env/`（仓库四份 env）和 `prompts/tips.md`（老师建议提示词）；`SKILL.md` 只做简短说明并只引用脚本。
+  · 环境加载支持 `JUPIN_ENV_DIR`（默认仍是仓库根）；tips 提示词支持 `JUPIN_TIPS_PROMPT_FILE`（默认仍是内置的同一句老师任务）。
+  · 不改变仓库外 skill 之外的任何环境；用打包脚本从任意目录真实跑通 prepare。
+  **做完的标志**：skill 目录内脚本可独立执行、读取自带 env 与 prompts/tips.md；`SKILL.md` 不再堆命令长文；typecheck/测试通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
