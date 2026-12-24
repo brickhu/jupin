@@ -193,12 +193,14 @@ describe('句子详情页 · 视图模型', () => {
             chunks: [
               {
                 text: 'I survived so much privately',
+                meaning: '主干：我一个人挺过了这么多事',
                 stress: ['survived'],
                 weak: [],
                 sound: [{ type: 'unreleased', between: ['survived', 'so'], say: '只挡不爆破', note: '/d/ 遇 /s/' }],
               },
               {
                 text: 'and I’m grateful.',
+                meaning: '并列分句：我心里感激',
                 stress: ['grateful'],
                 weak: [{ text: 'and', say: '/ən/' }],
                 sound: [],
@@ -218,6 +220,7 @@ describe('句子详情页 · 视图模型', () => {
     expect(v.grammarClauses[0]!.parts.map((p) => p.roleLabel)).toEqual(['主语（S）', '谓语（V）', '宾语（O）'])
     expect(v.grammarClauses[0]!.modifiers.map((m) => m.roleLabel)).toEqual(['状语'])
     expect(v.readingChunks).toHaveLength(2)
+    expect(v.readingChunks[0]).toMatchObject({ meaning: '主干：我一个人挺过了这么多事' })
     expect(v.readingChunks[0]!.notes).toEqual([
       '重读：survived',
       '失爆：survived‿so，只挡不爆破（/d/ 遇 /s/）',
@@ -240,5 +243,6 @@ describe('句子详情页 · 视图模型', () => {
     expect(wxml).toContain('wx:if="{{readingChunks.length}}"')
     expect(wxml).toContain('wx:if="{{lexis.length}}"')
     expect(wxml).toContain('{{item.index}}. {{item.text}}')
+    expect(wxml).toContain('{{item.meaning}}')
   })
 })

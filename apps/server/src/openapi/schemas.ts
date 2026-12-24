@@ -141,6 +141,7 @@ const ReadingSoundSchema = z.object({
 
 export const ReadingChunkSchema = z.object({
   text: z.string(),
+  meaning: z.string(),
   stress: z.array(z.string()),
   weak: z.array(ReadingWeakSchema),
   sound: z.array(ReadingSoundSchema),

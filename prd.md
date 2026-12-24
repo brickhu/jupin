@@ -887,8 +887,11 @@ grabber 支持单击快速下滑：如果是从半屏 step 展开出来的全屏
 - **grammar（句型拆解）**：按分句先定位五大基本句型（`SV / SVO / SVC / SVOO / SVOC`），
   再逐项列成分（`S / V / O / C / IO / DO / OC`）的原文、关键词 `keyword` 与说明；
   有修饰语时放 `modifiers`，连接词放 `connector`。每句至少一条 clause。
-- **reading（朗读拆解）**：先把英文原句切成连续意群 `chunks`（块边界 = 停顿），
-  再只在这块内部标重读 `stress`、弱读 `weak`、词界音变 `sound`（`link / unreleased / flap / assimilation / elision`）。
+- **reading（朗读拆解）**：先把英文原句按**意义完整的停顿单位**切成连续意群 `chunks`（块边界 = 停顿；
+  不拆助动词与实义动词、动词与宾语、介词与宾语、限定词与名词、to 与动词；短句可只 1 块，不凑块数），
+  每块给一句人话 `meaning` 说明意思/作用，再只在这块内部标重读 `stress`、弱读 `weak`、词界音变 `sound`。
+  `sound` 只收真实、值得练的音变：`link` 仅前词辅音尾 + 后词元音头，辅音碰辅音或 n+you 不叫连读；
+  `unreleased` 是爆破音接辅音只挡不爆破；另有 `flap / assimilation / elision` 的明确条件。
   `chunks` 用空格拼回去必须等于正文；`sound.between` 必须是同一块内相邻的两个词，**跨块不连**。
 - **lexis（词汇与短语）**：只挑卡住理解的词与短语，固定条目 `kind / text / inSentence / meaning / usage / pattern`；
   `inSentence` 必须在正文逐字出现。它和现有逐词朗读词表 `words` 是两套东西（`words` 覆盖逐词读音 / 释义，`lexis` 只讲理解难点）。

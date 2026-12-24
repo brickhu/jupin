@@ -72,6 +72,7 @@
       <view class="mt-2 pl-[14rpx]">
         <view class="mb-3" wx:for="{{readingChunks}}" wx:key="index">
           <text class="block text-[28rpx] leading-[48rpx] font-medium text-page-on/90">{{item.index}}. {{item.text}}</text>
+          <text class="block text-[28rpx] leading-[48rpx] text-page-on/80" wx:if="{{item.meaning}}">{{item.meaning}}</text>
           <view wx:for="{{item.notes}}" wx:for-item="note" wx:for-index="ni" wx:key="ni">
             <text class="block text-[26rpx] leading-[44rpx] text-page-on/60">{{note}}</text>
           </view>

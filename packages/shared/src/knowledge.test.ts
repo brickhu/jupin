@@ -45,6 +45,7 @@ function sample(): ArticleKnowledge {
       chunks: [
         {
           text: 'I survived so much privately',
+          meaning: '主干：我一个人挺过了这么多事',
           stress: ['survived', 'much', 'privately'],
           weak: [],
           sound: [
@@ -58,6 +59,7 @@ function sample(): ArticleKnowledge {
         },
         {
           text: 'and I’m grateful.',
+          meaning: '并列分句：我心里感激',
           stress: ['grateful'],
           weak: [{ text: 'and', say: '/ən/' }],
           sound: [

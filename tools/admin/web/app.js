@@ -740,6 +740,7 @@ function knowledgeReadingText(tips) {
   const chunks = (tips.reading && tips.reading.chunks) || []
   return chunks.map(function (c, ci) {
     const lines = [(ci + 1) + ". " + c.text]
+    if (c.meaning) lines.push("   " + c.meaning)
     if ((c.stress || []).length) lines.push("   重读：" + c.stress.join("、"))
     ;(c.weak || []).forEach(function (w) { lines.push("   弱读：" + w.text + " " + w.say) })
     ;(c.sound || []).forEach(function (s) {

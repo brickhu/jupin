@@ -57,6 +57,8 @@ export interface GrammarClauseView {
 export interface ReadingChunkView {
   index: number
   text: string
+  /** 这块是什么意思 / 在句里起什么作用 */
+  meaning: string
   /** 固定顺序：重读 → 弱读 → 连读/失爆… → 收尾停顿 */
   notes: string[]
 }
@@ -219,7 +221,7 @@ function readingChunksOf(k: Extract<ArticleDetail['tips'], { schemaVersion: 1 }>
       notes.push(`${label}：${s.between[0]}‿${s.between[1]}，${s.say}${note}`)
     }
     notes.push(i === chunks.length - 1 ? '句尾降调收住' : '读完停一拍')
-    return { index: i + 1, text: chunk.text, notes }
+    return { index: i + 1, text: chunk.text, meaning: chunk.meaning, notes }
   })
 }
 

@@ -73,7 +73,7 @@ function renderKnowledge(k: Extract<ArticleTips, { schemaVersion: 1 }>): string 
         )
       }
       notes.push(i === k.reading.chunks.length - 1 ? '句尾降调收住' : '读完停一拍')
-      return `<li><b>${esc(chunk.text)}</b><br>${notes.map((n) => esc(n)).join('<br>')}</li>`
+      return `<li><b>${esc(chunk.text)}</b>${chunk.meaning ? `<br>${esc(chunk.meaning)}` : ''}<br>${notes.map((n) => esc(n)).join('<br>')}</li>`
     })
     .join('')
   const lexis = k.lexis

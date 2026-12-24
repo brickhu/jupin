@@ -72,6 +72,7 @@ describe('contentColumnsOf —— 结构化 tips 的 links 同源派生', () => 
       chunks: [
         {
           text: 'I survived so much privately',
+          meaning: '主干：我一个人挺过了这么多事',
           stress: [],
           weak: [],
           sound: [{ type: 'unreleased' as const, between: ['survived', 'so'] as [string, string], say: '只挡不爆破', note: '' }],

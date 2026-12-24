@@ -118,6 +118,8 @@ export interface ReadingSound {
 export interface ReadingChunk {
   /** 英文原句的连续片段；块与块之间就是停顿 */
   text: string
+  /** 一块一句人话：这块是什么意思、在句中起什么作用（给用户看懂，不是语法名） */
+  meaning: string
   /** 本块里要重读的词（逐字来自块内） */
   stress: string[]
   weak: ReadingWeak[]
@@ -257,7 +259,7 @@ function normalizeChunk(v: unknown): ReadingChunk | null {
     .map(normalizeSound)
     .filter((x): x is ReadingSound => x !== null)
     .slice(0, MAX_PER_CHUNK)
-  return { text: chunkText, stress, weak, sound }
+  return { text: chunkText, meaning: text(v.meaning), stress, weak, sound }
 }
 
 function normalizeLexisItem(v: unknown): LexisItem | null {

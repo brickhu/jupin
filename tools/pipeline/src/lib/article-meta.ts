@@ -145,16 +145,25 @@ const SYSTEM = `你是「句拼」的英语朗读内容编辑。用户给你 N �
 
 【tips.grammar · 句型拆解】
   · clauses：按分句列，每个分句一个对象；text 是该分句原文（逐字来自最终正文）；pattern 只能是 SV / SVO / SVC / SVOO / SVOC 之一；connector 写连接上一个分句的词（逐字来自正文，第一句或没有就 null）。
-  · 先行定位 pattern，再写 parts：role 只能是 S / V / O / C / IO / DO / OC；text 是该成分在原文里的连续文字；keyword 是该成分里最值得抓住的词（必须是 text 的逐字子串）；note 说清它在这句里是什么、做什么。简单句也不能省 S 和 V（祈使句可省 S）。
+  · 先行定位 pattern，再写 parts：role 只能是 S / V / O / C / IO / DO / OC；text 是该成分在原文里的连续文字；keyword 是该成分里最值得抓住的词（必须是 text 的逐字子串）；note 必须说清「这一块在这句里是什么意思、做什么」，不能只报语法名字。祈使句/省略句缺哪个成分就不写那个 part，在 V.note 写明省略了什么（如「祈使句，主语 you 省略」），pattern 仍按原句能达到的主干类型定。
+  · 有 connector 的分句，要在 V.note 开头说清 connector 在这句里的作用（如 when 在这里是「既然/考虑到」，不是「当……时」；but 是转折；because 是原因），再说时态或结构。
   · modifiers：可选，固定 role / text / modifies / note；role 只能是 ADV / ADJ / PREP / CLAUSE / OTHER；text 逐字来自本分句；modifies 写它修饰的原文词（逐字来自本分句）；note 说清修饰关系；没有就 []。
   · 只写这句真实存在的成分，别罗列语法书条目。
 
 【tips.reading · 朗读拆解】
-  · chunks：把英文原句按停顿切成 1–5 个连续片段（短句可 1–2 块），每项 text 逐字来自正文；按顺序用空格拼回去必须等于最终 text。块边界就是停顿，块与块之间绝不能写跨块的连读，也不能把 sound 的 between 跨到两块。
-  · 每块固定字段：text / stress / weak / sound。
-  · stress：本块里要读重的词（逐字来自块内；不选 the / of / to 这类功能词；可 []）。
-  · weak：本块里需要弱读的功能词，固定 text / say；text 逐字来自块内，say 写弱读读法（如 /tə/、/ən/）；不能把同一个词同时放进 stress。
-  · sound：只标**同一块内相邻两个词之间**的音变；固定 type / between / say / note。type 只能是 link / unreleased / flap / assimilation / elision；between 必须是本块内相邻的两个原词 [左词, 右词]；say 写简化读法；note 用一句人话说明（如 /t/ 遇 /p/ 只挡不爆破）。没有就 []；拿不准的不写；同一词界最多一条。
+  · chunks：按**意义完整的停顿单位**切，不是按语法成分硬拆，也不是为凑条数硬切。优先切在分句边界（逗号、分号、when / because / but / so 等连词前）和长句的大意群之间；**禁止在助动词/do + 实义动词（don't judge、haven't walked）、动词 + 宾语/表语、介词 + 宾语、限定词/物主代词/形容词 + 名词、to + 动词 的中间切**。短句一口气读完就 1 块；一般 1–3 块，长难句最多 5 块；每块都是原文连续片段，按空格拼回等于最终 text。块边界就是停顿，块与块之间不能写跨块的 weak / sound；块数由句子决定，不要为了多给知识点切碎。
+  · 每块固定字段：text / meaning / stress / weak / sound。
+  · meaning：一句人话说明这一块的意思或作用（不是抄整句译文，也不要只写语法名）。例：「when 引出前提：你还没走过他的路」「动词和宾语：不要评判别人的过去」。
+  · stress：本块里真正的句重音/对比重音落在哪个词上（逐字来自块内），通常 1–2 个实词；不选 the / of / to 这类功能词；不要把整块实词都标重读；可 []。
+  · weak：只标本块里**通常弱读**的功能词，固定 text / say；text 逐字来自块内，say 写实际弱读的读音（如 to /tə/、and /ən/、you /jə/、of /əv/）；实词、需要强调的词、正常读法（如 their /ðer/）不要当弱读硬写；不能和 stress 是同一个词；拿不准就不写，可 []。
+  · sound：只标**同一块内相邻两个词之间**真实存在、值得练的音变；整句合计最多 2 条，没有就 []。**只是「相邻词连着不停顿」不算音变，不要写。** type 与成立条件必须照下面，不准把辅音碰辅音硬叫连读：
+      - link：前词以**辅音音素**结尾，后词以**元音音素**开头，才是连读（如 take‿it /k/+/ɪ/、far‿away /r/+/ə/）。辅音 + 辅音（如 someone's /z/ + past /p/、walked /t/ + their /ð/）不是 link；n + you 也不是 link。
+      - unreleased：前词以 /p b t d k g/ 结尾，后词以辅音开头，该爆破音通常只挡不爆破（如 Don't‿judge 的 /t/、good‿night 的 /d/）；note 要说明「只闭嘴/挡舌，不爆破，但不要额外停一拍」，且必须写对该词尾实际音素（walked 词尾是 /t/，不是 /d/）。
+      - assimilation：只有明确的同化才写（如 t/d + you → /tʃ/ /dʒ/；n + p/b/m → /m/）；一般的相邻词不写。
+      - flap：只有美音中两个元音之间的 t/d 变成轻闪音才写（如 get‿it）；其他口音不写。
+      - elision：只有某个音确实省掉不读才写（如 next‿day 的 t）；只是读得快不写。
+      - between 必须是本块内相邻两个原词 [左词, 右词]；同一词界最多一条；say 必须写**实际怎么念**（可用音标或按实际发音的简化拼读，如 take‿it → /teɪkɪt/ 或 "ta-kit"；不能只把原词用连字符拼起来，如 when-you、someone's-past、walked-their 不算读法）；note 用一句人话说明哪个音碰哪个音、怎么过渡。
+      - 拿不准的音素、词尾读音或音变全部不写，宁缺毋滥。
 
 【tips.lexis · 词汇与短语】
   · 只挑真正卡住理解 / 复述的词、短语或可套用结构；0–4 条，宁缺毋滥。不是逐词词表：不要照抄每个词，也不要重复 words 字段（words 另给逐词音标与释义）。
@@ -209,9 +218,9 @@ ${tagsPromptSection()}
         },
         "reading": {
           "chunks": [
-            { "text": "The only thing", "stress": ["only", "thing"], "weak": [{ "text": "The", "say": "/ði/" }], "sound": [] },
-            { "text": "we have to fear", "stress": ["fear"], "weak": [{ "text": "to", "say": "/tə/" }], "sound": [] },
-            { "text": "is fear itself.", "stress": ["fear", "itself"], "weak": [], "sound": [{ "type": "link", "between": ["fear", "itself"], "say": "fear-itself", "note": "/r/ 直接接上 itself 开头的 /ɪ/" }] }
+            { "text": "The only thing", "meaning": "主语中心：唯一的东西", "stress": ["only", "thing"], "weak": [{ "text": "The", "say": "/ði/" }], "sound": [] },
+            { "text": "we have to fear", "meaning": "修饰 thing 的定语从句：我们得害怕的", "stress": ["fear"], "weak": [{ "text": "to", "say": "/tə/" }], "sound": [] },
+            { "text": "is fear itself.", "meaning": "系表结构：恐惧本身；句尾收住", "stress": ["fear", "itself"], "weak": [], "sound": [{ "type": "link", "between": ["fear", "itself"], "say": "fear-ritself", "note": "fear 的 /r/ 直接拼上 itself 开头的 /ɪ/" }] }
           ]
         },
         "lexis": [
