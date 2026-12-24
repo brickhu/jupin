@@ -5,6 +5,7 @@ import type {
   ArticleListResponse,
   LatestCardsResponse,
   ArticleDetail,
+  ArticleAdvice,
   ArticleKnowledge,
   ArticleTips,
   ArticleStats,
@@ -166,8 +167,19 @@ export const ArticleKnowledgeSchema = z
   })
   .openapi('ArticleKnowledge')
 
-/** 学习建议：新句结构化对象 / 存量旧数组（两种都合法，不混用） */
-export const ArticleTipsSchema = z.union([z.array(StudyTipSchema), ArticleKnowledgeSchema]).openapi('ArticleTips')
+/** 学习建议（新句）：三个字段各是一段面向学习者的自然语言建议 */
+export const ArticleAdviceSchema = z
+  .object({
+    grammar: z.string(),
+    reading: z.string(),
+    lexis: z.string(),
+  })
+  .openapi('ArticleAdvice')
+
+/** 学习建议：新三字段建议 / 存量旧结构 / 更老数组（三种都合法，不混用） */
+export const ArticleTipsSchema = z
+  .union([z.array(StudyTipSchema), ArticleKnowledgeSchema, ArticleAdviceSchema])
+  .openapi('ArticleTips')
 
 /** 一条可播文件的内部记录（管理台详情透出，公开接口只给选中那条） */
 export const ArticleAudioRecordSchema = z
@@ -1611,6 +1623,7 @@ type _ProfileParity = Equal<
 >
 type _WordItemParity = Equal<z.infer<typeof ArticleWordItemSchema>, ArticleWordItem>
 type _ArticleKnowledgeParity = Equal<z.infer<typeof ArticleKnowledgeSchema>, ArticleKnowledge>
+type _ArticleAdviceParity = Equal<z.infer<typeof ArticleAdviceSchema>, ArticleAdvice>
 type _ArticleTipsParity = Equal<z.infer<typeof ArticleTipsSchema>, ArticleTips>
 type _ArticleDetailParity = Equal<
   z.infer<typeof ArticleDetailSchema>['data'],

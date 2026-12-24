@@ -149,6 +149,22 @@ export interface ArticleKnowledge {
   lexis: LexisItem[]
 }
 
+/**
+ * ⭐ **面向学习者的自然语言建议**（2026-12-24 最终口径，新句默认形状）。
+ *
+ * 字段只有三个，值都是老师写给学生的纯文本建议；字段自己的写作提示在生成提示词里，
+ * 代码不再拆 parts / stress / sound，也不校验锚点或句型枚举。
+ * 旧的 `ArticleKnowledge` 只用来读取 B429/B430 的存量数据，不再由生成提示词产出。
+ */
+export interface ArticleAdvice {
+  /** 句型骨架：这句话是怎么搭起来的 */
+  grammar: string
+  /** 朗读意群：怎么分段、连读/重读/弱读 */
+  reading: string
+  /** 重点词汇和短语：哪些词卡住理解和复述、什么意思、怎么用 */
+  lexis: string
+}
+
 /* ---------- 归一化 ---------- */
 
 const PATTERN_SET: ReadonlySet<string> = new Set(SENTENCE_PATTERNS)
@@ -188,6 +204,24 @@ export function emptyArticleKnowledge(): ArticleKnowledge {
 /** 落库 / 接口读到的结构化 tips（`schemaVersion` 是唯一判据） */
 export function isArticleKnowledge(v: unknown): v is ArticleKnowledge {
   return isRecord(v) && v.schemaVersion === 1 && isRecord(v.grammar) && isRecord(v.reading) && Array.isArray(v.lexis)
+}
+
+export function emptyArticleAdvice(): ArticleAdvice {
+  return { grammar: '', reading: '', lexis: '' }
+}
+
+export function isArticleAdvice(v: unknown): v is ArticleAdvice {
+  return (
+    isRecord(v) &&
+    typeof v.grammar === 'string' &&
+    typeof v.reading === 'string' &&
+    typeof v.lexis === 'string'
+  )
+}
+
+export function normalizeArticleAdvice(v: unknown): ArticleAdvice {
+  const root = isRecord(v) ? v : {}
+  return { grammar: text(root.grammar), reading: text(root.reading), lexis: text(root.lexis) }
 }
 
 function normalizeGrammarPart(v: unknown): GrammarPart | null {
@@ -300,11 +334,22 @@ export function normalizeArticleKnowledge(v: unknown): ArticleKnowledge {
   return { schemaVersion: 1, grammar: { clauses }, reading: { chunks }, lexis }
 }
 
-/** `tips` 收口：旧数组走旧规则；对象走结构化归一化 */
+/** `tips` 收口：新三字段建议 / 旧结构化对象 / 更老的扁平数组都认 */
 export function normalizeArticleTips(v: unknown): ArticleTips {
   if (Array.isArray(v)) return normalizeTips(v)
+  if (isArticleAdvice(v)) return normalizeArticleAdvice(v)
   if (isRecord(v)) return normalizeArticleKnowledge(v)
   return []
+}
+
+/**
+ * `links` 的派生口径：旧结构化知识点有 reading；新的自然语言建议不再带结构化音变，
+ * 新句 links 一律不标（返回空 chunks 派生全空）；更老的扁平数组继续走旧规则。
+ */
+export function readingForLinks(tips: ArticleTips | undefined): ArticleReading | undefined {
+  if (isArticleKnowledge(tips)) return tips.reading
+  if (isArticleAdvice(tips)) return { chunks: [] }
+  return undefined
 }
 
 /* ---------- 语义校验（锚点 / 拼回 / 块内） ---------- */

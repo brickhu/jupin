@@ -18,6 +18,7 @@ import {
   deriveLinks,
   isArticleKnowledge,
   normalizeArticleTips,
+  readingForLinks,
   validateArticleKnowledge,
 } from '../../packages/shared/src/knowledge'
 import type { ArticleLevel, ArticleTips, ArticleWordItem, ArticleWordStress } from '../../packages/shared/src/types/content'
@@ -577,7 +578,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         const info = buildWordInfo({
           text: rec.text,
           meanings: fresh[0]?.meanings ?? [],
-          reading: isArticleKnowledge(rec.tips) ? rec.tips.reading : undefined,
+          reading: readingForLinks(rec.tips),
         })
         rec.words = info.words
         rec.links = info.links
@@ -610,14 +611,15 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         }
       }
       /**
-       * ⭐ 结构化 tips 的 `links` 只从 reading 派生；校验失败不保存。
-       *    旧数组 tips 仍保留旧校验/旧 links。
+       * ⭐ 结构化旧 tips 的 `links` 从 reading 派生；新三字段自然语言建议不再带结构化音变，
+       *    派生结果全空（不画任何连读弧）；更老的数组 tips 保持旧 links。
        */
       if (isArticleKnowledge(rec.tips)) {
         const tipsErrors = validateArticleKnowledge(rec.tips, rec.text, rec.words)
         if (tipsErrors.length > 0) return fail(res, 'tips 不合法：' + tipsErrors.slice(0, 3).join('；'), 400)
-        rec.links = deriveLinks(rec.tips.reading, rec.words)
       }
+      const linkReading = readingForLinks(rec.tips)
+      if (linkReading) rec.links = deriveLinks(linkReading, rec.words)
       if (audioChanged) await rebuildPendingAudio(rec)
       await pendingStore.save(rec)
       if (rec.id !== id) await pendingStore.remove(id)

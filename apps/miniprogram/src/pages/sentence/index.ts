@@ -61,6 +61,9 @@ Page({
     grammarClauses: [] as SentenceView['grammarClauses'],
     readingChunks: [] as SentenceView['readingChunks'],
     lexis: [] as SentenceView['lexis'],
+    grammarAdvice: '',
+    readingAdvice: '',
+    lexisAdvice: '',
     /** 参与人数 / 收藏人数（`—` = 还没拉到；0 是答案，照实写 0） */
     participantsText: UNKNOWN_TEXT,
     favoritesText: UNKNOWN_TEXT,

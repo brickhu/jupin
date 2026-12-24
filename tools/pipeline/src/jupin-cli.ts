@@ -19,7 +19,7 @@
 import { mkdir, readFile, readdir, rm, writeFile, copyFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 
-import { DEFAULT_LANG, articleIdOf, isArticleKnowledge, profileOf, voiceOf } from '@jushuo/shared'
+import { DEFAULT_LANG, articleIdOf, profileOf, readingForLinks, voiceOf } from '@jushuo/shared'
 
 import { MODES, loadEnv, ROOT, envFileOf, parseEnvFile } from '../../env.mjs'
 import { writePreview } from '../../jupin/preview'
@@ -214,7 +214,7 @@ async function main(): Promise<void> {
       const info = buildWordInfo({
         text,
         meanings: Array.isArray(c.meanings) ? c.meanings : [],
-        reading: isArticleKnowledge(c.tips) ? c.tips.reading : undefined,
+        reading: readingForLinks(c.tips),
       })
       const problems = pendingProblems({
         text,

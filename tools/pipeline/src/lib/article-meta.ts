@@ -6,8 +6,9 @@
  *    不再有"三个判据分 + 代码加权"那一层（`scores` 字段已删）。
  *    提示词里给的是**判断思路**（词汇 / 句法 / 长度 / 抽象度），不做算术。
  *
- * ⚠️ **学习建议是结构化知识点**（`tips: { schemaVersion, grammar, reading, lexis }`）；
- *    存量旧数组（`{ kind, text }[]`）只在读取侧兼容，不再由提示词生成。
+ * ⚠️ **学习建议是三个字段的自然语言建议**（`tips: { grammar, reading, lexis }`，每个字段一段文字）；
+ *    由单独一次「老师写作」调用产出（见 `STUDY_ADVICE_SYSTEM`），不再规定子字段 / 枚举 / 锚点。
+ *    旧数组与旧结构化对象只保留读取兼容。
  *
  * ⚠️ 词表数据（ECDICT）**作为工具**给模型（dict_lookup），不在代码里预先算 ——
  *    见 ecdict.ts 里那段「为什么是工具而不是先算好」。
@@ -26,12 +27,13 @@
 
 import {
   buildSpeechInstruction,
+  emptyArticleAdvice,
   normalizeEmphasis,
   normalizeLevel,
   filterKnownTags,
-  emptyArticleKnowledge,
-  normalizeArticleKnowledge,
+  normalizeArticleAdvice,
   normalizeTags,
+  readingForLinks,
   splitAttribution,
   splitParagraphs,
   tagsPromptSection,
@@ -40,7 +42,7 @@ import {
 import type { ArticleLevel, ArticleTips, ArticleWordItem } from '@jushuo/shared'
 import { buildWordInfo } from './word-info'
 import { DICT_TOOL } from './ecdict'
-import { chatJsonWithTools } from './llm'
+import { chatJson, chatJsonWithTools } from './llm'
 
 /** 一条候选（还没落盘、还没生成音频）—— 管理台拿它渲染候选列表 */
 export interface ArticleCandidate {
@@ -53,7 +55,7 @@ export interface ArticleCandidate {
   translation: string
   /** ⭐ 朗读难度标签（A1..C2）—— 模型直接给，代码只做 normalizeLevel 校验 */
   difficulty: ArticleLevel | null
-  /** ⭐ 学习建议：新句是结构化知识点（grammar / reading / lexis）；旧形状数组仅兼容 */
+  /** ⭐ 学习建议：新句是老师写给学习者的自然语言建议；旧数组/旧结构仅兼容读取 */
   tips: ArticleTips
   /** ⭐ 是否拒收（没有任何共鸣标签 / 标签越界） */
   rejected: boolean
@@ -93,15 +95,7 @@ export interface ArticleCandidate {
 
 const SYSTEM = `你是「句拼」的英语朗读内容编辑。用户给你 N 段英文或中文（**已经按空行拆好**，每段带编号【第 N 段】）。
 **一段就是一条朗读单元：不要切分、不要合并。** 英文输入只修错不改写；中文输入则忠实翻译成自然、适合朗读的英文正文，不要增加原文没有的意思。中文输入的 translation 必须逐字保留用户给的中文原句，不要另译、不要润色。英文输入的 translation 要写成简洁、自然、有中文之美与共鸣感的中文，不要逐词直译；优先凝练、有画面或情绪落点的表达，保留原意，不擅自添加情节。每段都产出英文正文、中文译文、
-**一个**难度档位（A1..C2）、**学习建议 tips**（句型 / 朗读 / 词汇短语）、标签。
-
-【中心思想】⚠️⚠️ **产品策略级**，下面每一段都要服从它：
-  「句拼」是**朗读**产品 —— 目标只有一个：**让用户产生「想张嘴念一遍」的冲动，
-  并且知道怎么念才算有效。**
-  ⇒ **学习建议（朗读技巧 + 语法理解）** = **how**：把挑战**框小** —— 真难的只有这几点，攻下来就顺了。
-  ⇒ 落点都是同一个词：**口语**。
-  ⚠️ 写完自查：**把「口语 / 张嘴」从学习建议里拿掉，它还剩下什么？**
-     如果只剩下「这句难在哪」—— 那就是写错了，重写。
+**一个**难度档位（A1..C2）、标签。
 
 【第一件事：定正文】⚠️ 英文输入可能有排版错误，顺手修掉，但**只修错、不改写**：
   · 缺空格：Frown at itand it frowns → Frown at it and it frowns
@@ -141,41 +135,6 @@ const SYSTEM = `你是「句拼」的英语朗读内容编辑。用户给你 N �
   · **词简单但极难念**（绕口令）：朗读难度可以到 B2/C1，别只看词；
   · **长词多但念起来顺**：别凭长相冲到 C2。
 
-【tips · 句子知识点】一整句固定输出一个对象，schemaVersion 固定为 1，只含 grammar / reading / lexis 三块；字段名与枚举必须原样使用，不许自造字段，不许写成散文列表。
-
-【tips.grammar · 句型拆解】
-  · clauses：按分句列，每个分句一个对象；text 是该分句原文（逐字来自最终正文）；pattern 只能是 SV / SVO / SVC / SVOO / SVOC 之一；connector 写连接上一个分句的词（逐字来自正文，第一句或没有就 null）。
-  · 先行定位 pattern，再写 parts：role 只能是 S / V / O / C / IO / DO / OC；text 是该成分在原文里的连续文字；keyword 是该成分里最值得抓住的词（必须是 text 的逐字子串）；note 必须说清「这一块在这句里是什么意思、做什么」，不能只报语法名字。祈使句/省略句缺哪个成分就不写那个 part，在 V.note 写明省略了什么（如「祈使句，主语 you 省略」），pattern 仍按原句能达到的主干类型定。
-  · 有 connector 的分句，要在 V.note 开头说清 connector 在这句里的作用（如 when 在这里是「既然/考虑到」，不是「当……时」；but 是转折；because 是原因），再说时态或结构。
-  · modifiers：可选，固定 role / text / modifies / note；role 只能是 ADV / ADJ / PREP / CLAUSE / OTHER；text 逐字来自本分句；modifies 写它修饰的原文词（逐字来自本分句）；note 说清修饰关系；没有就 []。
-  · 只写这句真实存在的成分，别罗列语法书条目。
-
-【tips.reading · 朗读拆解】
-  · chunks：按**意义完整的停顿单位**切，不是按语法成分硬拆，也不是为凑条数硬切。优先切在分句边界（逗号、分号、when / because / but / so 等连词前）和长句的大意群之间；**禁止在助动词/do + 实义动词（don't judge、haven't walked）、动词 + 宾语/表语、介词 + 宾语、限定词/物主代词/形容词 + 名词、to + 动词 的中间切**。短句一口气读完就 1 块；一般 1–3 块，长难句最多 5 块；每块都是原文连续片段，按空格拼回等于最终 text。块边界就是停顿，块与块之间不能写跨块的 weak / sound；块数由句子决定，不要为了多给知识点切碎。
-  · 每块固定字段：text / meaning / stress / weak / sound。
-  · meaning：一句人话说明这一块的意思或作用（不是抄整句译文，也不要只写语法名）。例：「when 引出前提：你还没走过他的路」「动词和宾语：不要评判别人的过去」。
-  · stress：本块里真正的句重音/对比重音落在哪个词上（逐字来自块内），通常 1–2 个实词；不选 the / of / to 这类功能词；不要把整块实词都标重读；可 []。
-  · weak：只标本块里**通常弱读**的功能词，固定 text / say；text 逐字来自块内，say 写实际弱读的读音（如 to /tə/、and /ən/、you /jə/、of /əv/）；实词、需要强调的词、正常读法（如 their /ðer/）不要当弱读硬写；不能和 stress 是同一个词；拿不准就不写，可 []。
-  · sound：只标**同一块内相邻两个词之间**真实存在、值得练的音变；整句合计最多 2 条，没有就 []。**只是「相邻词连着不停顿」不算音变，不要写。** type 与成立条件必须照下面，不准把辅音碰辅音硬叫连读：
-      - link：前词以**辅音音素**结尾，后词以**元音音素**开头，才是连读（如 take‿it /k/+/ɪ/、far‿away /r/+/ə/）。辅音 + 辅音（如 someone's /z/ + past /p/、walked /t/ + their /ð/）不是 link；n + you 也不是 link。
-      - unreleased：前词以 /p b t d k g/ 结尾，后词以辅音开头，该爆破音通常只挡不爆破（如 Don't‿judge 的 /t/、good‿night 的 /d/）；note 要说明「只闭嘴/挡舌，不爆破，但不要额外停一拍」，且必须写对该词尾实际音素（walked 词尾是 /t/，不是 /d/）。
-      - assimilation：只有明确的同化才写（如 t/d + you → /tʃ/ /dʒ/；n + p/b/m → /m/）；一般的相邻词不写。
-      - flap：只有美音中两个元音之间的 t/d 变成轻闪音才写（如 get‿it）；其他口音不写。
-      - elision：只有某个音确实省掉不读才写（如 next‿day 的 t）；只是读得快不写。
-      - between 必须是本块内相邻两个原词 [左词, 右词]；同一词界最多一条；say 必须写**实际怎么念**（可用音标或按实际发音的简化拼读，如 take‿it → /teɪkɪt/ 或 "ta-kit"；不能只把原词用连字符拼起来，如 when-you、someone's-past、walked-their 不算读法）；note 用一句人话说明哪个音碰哪个音、怎么过渡。
-      - 拿不准的音素、词尾读音或音变全部不写，宁缺毋滥。
-
-【tips.lexis · 词汇与短语】
-  · 只挑真正卡住理解 / 复述的词、短语或可套用结构；0–4 条，宁缺毋滥。不是逐词词表：不要照抄每个词，也不要重复 words 字段（words 另给逐词音标与释义）。
-  · 每条固定 kind / text / inSentence / meaning / usage / pattern：kind 只能是 word / phrase；text 是展示词形或短语；inSentence 必须在最终正文逐字出现；meaning 写这个词 / 短语在这句里的意思；usage 写搭配、用法或易错点；pattern 写可套用的结构，没有就 null。
-
-  ⚠️⚠️ 知识点文案要求：
-    · **说人话**：不造压缩说法、不用行话；读完像不像一个跟你一起练的人会说的话？
-    · **指代不许悬空**：写「这 / 那」之前，对象必须先出现过。
-    · **每条独立成立**：不依赖别的条目，也不依赖别的字段。
-    · **不写空话**：「注意连读」「多读几遍」「这句有点难」一律不写；不确定的发音不写。
-    · 不贬低用户（"你读不准" → "这个音容易混"）。
-
 ${tagsPromptSection()}
 
 【句中释义】⚠️ 另外给每个**实词**一句**在这个句子里**的中文释义（用 words 字段交回来）：
@@ -199,37 +158,33 @@ ${tagsPromptSection()}
     { "index": 1, "text": "The only thing we have to fear is fear itself.", "translation": "我们唯一该怕的，只有恐惧本身。",
       "difficulty": "B2", "tags": ["通透"], "reject": false, "reason": "",
       "instruction": "Calm and solemn, slight pause before 'fear itself', stress 'only'.",
-      "tips": {
-        "schemaVersion": 1,
-        "grammar": {
-          "clauses": [
-            {
-              "text": "The only thing we have to fear is fear itself.",
-              "pattern": "SVC",
-              "connector": null,
-              "parts": [
-                { "role": "S", "text": "The only thing we have to fear", "keyword": "thing", "note": "主语核心是 thing；we have to fear 是省略了 that 的定语从句，修饰 thing。" },
-                { "role": "V", "text": "is", "keyword": "is", "note": "系动词，连接主语和表语。" },
-                { "role": "C", "text": "fear itself", "keyword": "fear", "note": "表语，说明主语是什么；itself 用来强调 fear 本身。" }
-              ],
-              "modifiers": []
-            }
-          ]
-        },
-        "reading": {
-          "chunks": [
-            { "text": "The only thing", "meaning": "主语中心：唯一的东西", "stress": ["only", "thing"], "weak": [{ "text": "The", "say": "/ði/" }], "sound": [] },
-            { "text": "we have to fear", "meaning": "修饰 thing 的定语从句：我们得害怕的", "stress": ["fear"], "weak": [{ "text": "to", "say": "/tə/" }], "sound": [] },
-            { "text": "is fear itself.", "meaning": "系表结构：恐惧本身；句尾收住", "stress": ["fear", "itself"], "weak": [], "sound": [{ "type": "link", "between": ["fear", "itself"], "say": "fear-ritself", "note": "fear 的 /r/ 直接拼上 itself 开头的 /ɪ/" }] }
-          ]
-        },
-        "lexis": [
-          { "kind": "word", "text": "fear", "inSentence": "fear", "meaning": "害怕（此处作名词）", "usage": "fear 既可作名词也可作动词；这里的 fear itself 指「恐惧本身」，不是动词。", "pattern": null }
-        ]
-      },
       "words": [ { "w": "fear", "m": "害怕（此处作名词）" } ] }
   ]
 }`
+
+/**
+ * ⭐ **学习建议的提示词**：只给老师任务与三个字段的含义，具体写什么由模型发挥。
+ * 不在这里规定句型枚举、锚点、音变类型或固定句式；输出只承载三段自然语言建议。
+ */
+export const STUDY_ADVICE_SYSTEM = `你是带学生练复述的英语老师。学生听完这句话要能理解并复述出来。请按句型骨架、朗读意群分段（包含连读技巧、重读、弱读）、重点词汇和短语这三个维度，写一份面向学习者的建议：尽量保持行文简洁，不要硬凑字数。
+
+只输出一个 JSON 对象，下面三个字段都是字符串，分别写这三个维度的建议正文（可以分段，不要使用 Markdown 标记）。字段名不要改，每个字段只写自己那一维：
+- grammar：从句型骨架来写。先定位这句话的句型结构，再讲清主干、各成分和修饰关系。
+- reading：从朗读意群分段来写。先按意群和停顿分段，再讲清其中的连读技巧、重读、弱读。
+- lexis：从重点词汇和短语来写。挑出真正会卡住理解和复述的词与短语，讲清它们在这句里的意思和用法。`
+
+/** 单独一次的「写给学习者的话」调用：只传原句，返回 grammar / reading / lexis 三段自然语言 */
+export async function studyAdviceFor(sentence: string): Promise<ReturnType<typeof normalizeArticleAdvice>> {
+  const raw = await chatJson<unknown>([
+    { role: 'system', content: STUDY_ADVICE_SYSTEM },
+    { role: 'user', content: sentence },
+  ])
+  const advice = normalizeArticleAdvice(raw)
+  if (!advice.grammar && !advice.reading && !advice.lexis) {
+    throw new Error('LLM 没有返回学习建议（grammar / reading / lexis 都为空）')
+  }
+  return advice
+}
 
 
 /**
@@ -295,14 +250,14 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
     if (Number.isInteger(idx) && idx >= 1 && idx <= parts.length) byIndex.set(idx, a)
   }
 
-  return parts.map((p, i) => {
+  return Promise.all(parts.map(async (p, i) => {
     const a = byIndex.get(i + 1)
     if (!a) {
       // ⚠️ 模型没给这一段 ⇒ 用输入占位（档位留空，界面会拦住不让生成）
       //    ⚠️ words/links 仍按占位正文计算（音节/音标/重音与内容润色无关）——
       //       这样界面上至少能看到这一段的词表，而不是一片空白。
-      const empty = emptyArticleKnowledge()
-      const fallback = buildWordInfo({ text: p.text, reading: empty.reading })
+      const empty = emptyArticleAdvice()
+      const fallback = buildWordInfo({ text: p.text, reading: readingForLinks(empty) })
       const sourceText = p.text === p.text.replace(/[\u3400-\u9fff]/g, '') ? null : p.text
       return {
         sourceText,
@@ -339,15 +294,15 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
      *    而同一个词在句子里出现两次意思也一样。
      */
     /**
-     * ⚠️ 新生成句只认结构化 tips（schemaVersion:1 对象）；模型若偷偷退回旧的
-     *    `[{kind,text}]` 数组，结构收口会得到空知识点、校验阶段会被拦下，不会悄悄写成旧形状。
+     * ⭐ 学习建议是**单独一次**老师写作调用：不塞进上面那份元数据 JSON 模板。
+     * 只基于最终正文；返回三个自然语言字段，具体写什么由老师模型发挥。
      */
-    const tips = normalizeArticleKnowledge(a.tips)
+    const tips = await studyAdviceFor(finalText)
     // ⭐ 词表按**纠错后的正文**算；释义按词形查（归一化在 buildWordInfo 里，只有那一处）
     const info = buildWordInfo({
       text: finalText,
       meanings: listMeanings(a.words),
-      reading: tips.reading,
+      reading: readingForLinks(tips),
     })
     /**
      * ⭐ 标签只认共鸣词表：越界一律丢；一个都不剩（或模型自己说 reject）⇒ 拒收。
@@ -380,5 +335,5 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
       emphasis,
       instruction: buildSpeechInstruction(finalText, tags, emphasis),
     }
-  })
+  }))
 }

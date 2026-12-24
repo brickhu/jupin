@@ -7,7 +7,7 @@ import {
   normalizeTags,
   normalizeArticleTips,
   deriveLinks,
-  isArticleKnowledge,
+  readingForLinks,
   type ArticleContent,
   type ArticleLevel,
   type ArticleTips,
@@ -69,8 +69,10 @@ export function contentColumnsOf(c: {
   const words = (Array.isArray(c.words) ? c.words : []) as ArticleWordItem[]
   const tips = normalizeArticleTips(c.tips)
   let links = (Array.isArray(c.links) ? c.links : []) as string[]
-  // ⭐ 新结构：links 只从 reading 派生（块间必空，块内有 sound 才有文案）；老数组 tips 走旧 links。
-  if (isArticleKnowledge(tips) && words.length > 0) links = deriveLinks(tips.reading, words)
+  // ⭐ 新三字段建议不再带结构化音变 → 新句 links 全空；旧结构化 reading 仍按块内 sound 派生；
+  //    更老的数组 tips 走旧 links。
+  const linkReading = readingForLinks(tips)
+  if (linkReading && words.length > 0) links = deriveLinks(linkReading, words)
   return {
     text: c.text.trim(),
     author: normalizeAuthor(c.author),

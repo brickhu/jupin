@@ -63,8 +63,10 @@ import { VOICES, voiceOf } from '../../packages/shared/src/voices'
 import { TAG_VOCABULARY, filterKnownTags, normalizeTags, unknownTagsOf } from '../../packages/shared/src/tags'
 import {
   deriveLinks,
+  isArticleAdvice,
   isArticleKnowledge,
   normalizeArticleTips,
+  readingForLinks,
   validateArticleKnowledge,
 } from '../../packages/shared/src/knowledge'
 import { INSTRUCTION_MAX, instructionProblem, normalizeInstruction } from '../../packages/shared/src/instruction'
@@ -1073,7 +1075,9 @@ async function runSplit(job: Job, text: string): Promise<void> {
     } else {
       job.log.push('    标签：' + it.tags.join(' / '))
       if (it.emphasis?.length) job.log.push('    强调词：' + it.emphasis.join(' / '))
-      if (isArticleKnowledge(it.tips)) {
+      if (isArticleAdvice(it.tips)) {
+        job.log.push('    学习建议：三段自然语言建议（句型 / 朗读 / 词汇短语）')
+      } else if (isArticleKnowledge(it.tips)) {
         job.log.push(
           '    知识点：句型 ' +
             it.tips.grammar.clauses.length +
@@ -1223,7 +1227,7 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
     const info = buildWordInfo({
       text: it.text,
       meanings: it.meanings,
-      reading: isArticleKnowledge(it.tips) ? it.tips.reading : undefined,
+      reading: readingForLinks(it.tips),
     })
     if (isArticleKnowledge(it.tips)) {
       const problems = validateArticleKnowledge(it.tips, it.text, info.words)
@@ -1963,12 +1967,13 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
      * ⭐ 结构化 tips：校验锚点/块内音变，并让 `links` 只从 `reading` 派生
      *    （块间永远空；不再接受独立传进来的 links 覆盖）。
      */
+    const checkWords = words ?? (Array.isArray(c.words) ? (c.words as ArticleWordItem[]) : [])
     if (isArticleKnowledge(tips)) {
-      const checkWords = words ?? (Array.isArray(c.words) ? (c.words as ArticleWordItem[]) : [])
       const errors = validateArticleKnowledge(tips, String(c.text ?? ''), checkWords.length ? checkWords : undefined)
       if (errors.length > 0) return fail(res, 'tips 不合法：' + errors.slice(0, 3).join('；'), 400)
-      links = deriveLinks(tips.reading, checkWords)
     }
+    const linkReading = readingForLinks(tips)
+    if (linkReading && checkWords.length > 0) links = deriveLinks(linkReading, checkWords)
 
     /**
      * ⚠️ 发布时间**只由服务端产生**（草稿 → 发布那一刻），客户端不能指定。

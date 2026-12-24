@@ -16,7 +16,7 @@
  *    直接塞给 InnerAudioContext 就是一个 404 的相对路径。
  */
 import type { LangTag } from '../lang'
-import type { ArticleKnowledge } from '../knowledge'
+import type { ArticleAdvice, ArticleKnowledge } from '../knowledge'
 
 export interface AudioRef {
   full: string
@@ -45,8 +45,8 @@ export type ArticleLevel = (typeof CEFR_LEVELS)[number]
 /**
  * ⭐ **旧版学习建议**（`articles.tips` 数组形状）—— 2026-12-24 前生成的内容仍是它。
  *
- * ⚠️ 新生成句写 `ArticleKnowledge` 对象（见 shared/knowledge.ts）；读取方两种形状都认：
- *    数组 = 旧文案（reading / grammar），`schemaVersion: 1` 对象 = 新结构化知识点。
+ * ⚠️ 新生成句写 `ArticleAdvice`（grammar / reading / lexis 三个字符串，见 shared/knowledge.ts）；
+ *    读取方也认更老的：数组 = 旧文案（reading / grammar），`schemaVersion: 1` 对象 = B429/B430 的旧结构化知识点。
  * ⚠️ 旧数组只保留兼容，不再由新提示词生成；写新形状时不要混入数组条目。
  */
 export type StudyTipKind = 'reading' | 'grammar'
@@ -54,8 +54,8 @@ export interface StudyTip {
   kind: StudyTipKind
   text: string
 }
-/** `articles.tips` 的两种合法形状：旧扁平数组 / 新结构化知识点 */
-export type ArticleTips = StudyTip[] | ArticleKnowledge
+/** `articles.tips` 的合法形状：新三字段自然语言建议 / 旧扁平数组 / 旧结构化知识点 */
+export type ArticleTips = ArticleAdvice | StudyTip[] | ArticleKnowledge
 
 /**
  * 学习建议的收口：只认两个 kind、丢掉空文本、**每类最多 5 条**（共 10 条，**不编内容**）。

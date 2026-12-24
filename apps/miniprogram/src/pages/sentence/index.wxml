@@ -44,7 +44,21 @@
       </view>
     </view>
 
-    <!-- 新结构化 tips：句型拆解（五类基本句型 → 成分 / 关键词 / 说明） -->
+    <!-- 新 tips：三字段自然语言建议（句型骨架 / 朗读意群 / 重点词汇和短语） -->
+    <view class="pt-5 border-t-[1rpx] border-t-solid border-t-page-2" wx:if="{{grammarAdvice}}">
+      <text class="block pl-[14rpx] text-[30rpx] leading-[40rpx] font-medium text-page-on/50">句型骨架</text>
+      <text class="block mt-2 pl-[14rpx] text-[28rpx] leading-[48rpx] text-page-on/90 whitespace-pre-wrap">{{grammarAdvice}}</text>
+    </view>
+    <view class="mt-2" wx:if="{{readingAdvice}}">
+      <text class="block pl-[14rpx] text-[30rpx] leading-[40rpx] font-medium text-page-on/50">朗读意群</text>
+      <text class="block mt-2 pl-[14rpx] text-[28rpx] leading-[48rpx] text-page-on/90 whitespace-pre-wrap">{{readingAdvice}}</text>
+    </view>
+    <view class="mt-2" wx:if="{{lexisAdvice}}">
+      <text class="block pl-[14rpx] text-[30rpx] leading-[40rpx] font-medium text-page-on/50">重点词汇和短语</text>
+      <text class="block mt-2 pl-[14rpx] text-[28rpx] leading-[48rpx] text-page-on/90 whitespace-pre-wrap">{{lexisAdvice}}</text>
+    </view>
+
+    <!-- 存量旧结构化 tips：句型拆解（五类基本句型 → 成分 / 关键词 / 说明） -->
     <view class="pt-5 border-t-[1rpx] border-t-solid border-t-page-2" wx:if="{{grammarClauses.length}}">
       <text class="block pl-[14rpx] text-[30rpx] leading-[40rpx] font-medium text-page-on/50">句型拆解</text>
       <view class="mt-2 pl-[14rpx]">

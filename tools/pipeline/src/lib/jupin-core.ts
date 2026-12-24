@@ -9,6 +9,7 @@ import {
   articleIdOf,
   isArticleKnowledge,
   plainWordsOf,
+  readingForLinks,
   splitAttribution,
   validateArticleKnowledge,
 } from '@jushuo/shared'
@@ -55,7 +56,7 @@ export function prepareCandidates(list: ArticleCandidate[], pendingIds: Set<stri
     const info = buildWordInfo({
       text,
       meanings: c.meanings,
-      reading: isArticleKnowledge(c.tips) ? c.tips.reading : undefined,
+      reading: readingForLinks(c.tips),
     })
     const id = articleIdOf(text)
     return {

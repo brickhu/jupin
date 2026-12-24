@@ -711,6 +711,12 @@ function isKnowledgeTips(tips) {
   return !!tips && !Array.isArray(tips) && tips.schemaVersion === 1
 }
 
+/** 新三字段自然语言建议（grammar / reading / lexis 都是字符串） */
+function isAdviceTips(tips) {
+  return !!tips && !Array.isArray(tips) &&
+    typeof tips.grammar === "string" && typeof tips.reading === "string" && typeof tips.lexis === "string"
+}
+
 /** 取某一种学习建议的所有文本（reading / grammar，保序、丢空） */
 function tipTextsOf(tips, kind) {
   return (Array.isArray(tips) ? tips : [])
@@ -842,10 +848,18 @@ function renderDetailValues(d) {
   /** ⭐ 给用户看的「朗读建议及收益」—— 运营就是照它审的（"读者读了会不会想张嘴"） */
   $("#dt-challenge").textContent = pick("challenge", d.challenge) || "—"
   const detailTips = curTips()
-  $("#dt-advice").textContent = (isKnowledgeTips(detailTips) ? knowledgeReadingText(detailTips) : tipsText(detailTips, "reading")) || "—"
-  $("#dt-grammar").textContent = (isKnowledgeTips(detailTips) ? knowledgeGrammarText(detailTips) : tipsText(detailTips, "grammar")) || "—"
+  $("#dt-advice").textContent = (
+    isAdviceTips(detailTips) ? detailTips.reading : isKnowledgeTips(detailTips) ? knowledgeReadingText(detailTips) : tipsText(detailTips, "reading")
+  ) || "—"
+  $("#dt-grammar").textContent = (
+    isAdviceTips(detailTips) ? detailTips.grammar : isKnowledgeTips(detailTips) ? knowledgeGrammarText(detailTips) : tipsText(detailTips, "grammar")
+  ) || "—"
   const lexisEl = $("#dt-lexis")
-  if (lexisEl) lexisEl.textContent = (isKnowledgeTips(detailTips) ? knowledgeLexisText(detailTips) : "") || "—"
+  if (lexisEl) {
+    lexisEl.textContent = (
+      isAdviceTips(detailTips) ? detailTips.lexis : isKnowledgeTips(detailTips) ? knowledgeLexisText(detailTips) : ""
+    ) || "—"
+  }
   /**
    * ⭐ 念法（一句自然语言指令）—— **只影响标准音**，不改文案。
    *    ⚠️ 空 = 中性朗读（老内容就是这样），显示成一个可看懂的词，而不是空白。
@@ -1050,6 +1064,30 @@ function openInlineEditor(field) {
       textInput(pick("challenge", d.challenge) || ""),
       function (el) { return el.value.trim() },
       function (v) { setPending("challenge", v) },
+    )
+    return
+  }
+
+  /**
+   * ⭐ 新三字段建议：每个字段就是一段自然语言；三个 ✎ 各自编辑自己的那段文字。
+   */
+  if ((field === "advice" || field === "grammar" || field === "lexis") && isAdviceTips(curTips())) {
+    const key = field === "advice" ? "reading" : field === "grammar" ? "grammar" : "lexis"
+    const target = field === "grammar" ? $("#dt-grammar") : field === "lexis" ? $("#dt-lexis") : $("#dt-advice")
+    if (!target) return
+    const ta = document.createElement("textarea")
+    ta.rows = 8
+    ta.value = String(curTips()[key] || "")
+    ta.placeholder = key === "grammar" ? "句型骨架建议" : key === "reading" ? "朗读意群建议" : "重点词汇和短语建议"
+    startInlineEdit(
+      target,
+      ta,
+      function (el) { return el.value.trim() },
+      function (v) {
+        const next = Object.assign({}, curTips())
+        next[key] = v
+        setPending("tips", next)
+      },
     )
     return
   }
@@ -1782,7 +1820,21 @@ function candidateRow(it) {
   row.appendChild(mk("念法", ins))
   li.appendChild(row)
 
-  if (isKnowledgeTips(it.tips)) {
+  if (isAdviceTips(it.tips)) {
+    // ⭐ 新三字段自然语言建议：每段一个文本框，直接改文字
+    ;[
+      ["grammar", "句型骨架建议"],
+      ["reading", "朗读意群建议（连读 / 重读 / 弱读）"],
+      ["lexis", "重点词汇和短语建议"],
+    ].forEach(function (pair) {
+      const ta = document.createElement("textarea")
+      ta.rows = 5
+      ta.className = "cand-tips-" + pair[0]
+      ta.value = it.tips[pair[0]] || ""
+      ta.placeholder = pair[1]
+      li.appendChild(ta)
+    })
+  } else if (isKnowledgeTips(it.tips)) {
     // ⭐ 新结构化 tips：固定 JSON，前端按结构渲染；候选页保留 JSON 可编辑
     const tipsJson = document.createElement("textarea")
     tipsJson.rows = 10
@@ -1839,7 +1891,13 @@ function collectCandidates() {
     if (!li.querySelector(".cand-check").checked) return
     const tipsJson = li.querySelector(".cand-tips-json")
     let tips
-    if (tipsJson) {
+    if (li.querySelector(".cand-tips-grammar")) {
+      tips = {
+        grammar: li.querySelector(".cand-tips-grammar").value.trim(),
+        reading: li.querySelector(".cand-tips-reading").value.trim(),
+        lexis: li.querySelector(".cand-tips-lexis").value.trim(),
+      }
+    } else if (tipsJson) {
       try { tips = JSON.parse(tipsJson.value) } catch (e) { throw new Error("tips JSON 不合法：" + e.message) }
     } else {
       tips = (function (reading, grammar) {

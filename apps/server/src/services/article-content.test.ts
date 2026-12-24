@@ -107,4 +107,15 @@ describe('contentColumnsOf —— 结构化 tips 的 links 同源派生', () => 
     expect(cols.tips).toEqual([{ kind: 'reading', text: '旧建议' }])
     expect(cols.links[1]).toBe('旧连读')
   })
+
+  it('新三字段自然语言建议：links 不带结构化音变 → 全空', () => {
+    const cols = contentColumnsOf({
+      text,
+      tips: { grammar: '句型', reading: '朗读', lexis: '词汇' },
+      words,
+      links: ['旧的', '旧的', '旧的', '旧的', '旧的', '旧的', '旧的'],
+    })
+    expect(cols.tips).toEqual({ grammar: '句型', reading: '朗读', lexis: '词汇' })
+    expect(cols.links).toEqual(['', '', '', '', '', '', ''])
+  })
 })
