@@ -27,12 +27,6 @@
 
 ## 在做
 
-- [ ] **B434** **jupin skill 完全独立：源码工程进宏仓库，安装产物不依赖主工程**
-  · 新增 `skills/jupin/`：vendor 自带 pipeline / shared，esbuild 打成单文件 `scripts/engine/jupin.mjs`；自带脚本、env、tips 提示词、封面/对齐资源。
-  · `node build.mjs --install` 安装到 `~/.agents/skills/jupin`，数据根 `workspace/` 在 skill 内；运行时不读仓库代码、env、node_modules 或 pnpm 脚本。
-  · 去掉 Qwen 产物的 ffmpeg 转码依赖；复制强制对齐 venv/模型，封面 Python 脚本与对齐脚本随 skill 携带。
-  **做完的标志**：从 `/tmp` 清空环境变量后仅调用 `~/.agents/skills/jupin/scripts/prepare.sh` 与 `build.sh` 跑通（真实 LLM/TTS/封面/预览）；skill 内不含仓库路径引用；构建源码可复现。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3615,6 +3609,12 @@
   · 环境加载支持 `JUPIN_ENV_DIR`（默认仍是仓库根）；tips 提示词支持 `JUPIN_TIPS_PROMPT_FILE`（默认仍是内置的同一句老师任务）。
   · 不改变仓库外 skill 之外的任何环境；用打包脚本从任意目录真实跑通 prepare。
   **做完的标志**：skill 目录内脚本可独立执行、读取自带 env 与 prompts/tips.md；`SKILL.md` 不再堆命令长文；typecheck/测试通过。
+
+- [x] **B434** **jupin skill 完全独立：源码工程进宏仓库，安装产物不依赖主工程**
+  · 新增 `skills/jupin/`：vendor 自带 pipeline / shared，esbuild 打成单文件 `scripts/engine/jupin.mjs`；自带脚本、env、tips 提示词、封面/对齐资源。
+  · `node build.mjs --install` 安装到 `~/.agents/skills/jupin`，数据根 `workspace/` 在 skill 内；运行时不读仓库代码、env、node_modules 或 pnpm 脚本。
+  · 去掉 Qwen 产物的 ffmpeg 转码依赖；复制强制对齐 venv/模型，封面 Python 脚本与对齐脚本随 skill 携带。
+  **做完的标志**：从 `/tmp` 清空环境变量后仅调用 `~/.agents/skills/jupin/scripts/prepare.sh` 与 `build.sh` 跑通（真实 LLM/TTS/封面/预览）；skill 内不含仓库路径引用；构建源码可复现。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
