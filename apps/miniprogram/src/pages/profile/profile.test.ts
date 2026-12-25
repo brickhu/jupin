@@ -57,6 +57,10 @@ describe('个人主页 · 2026-12-25 设计稿', () => {
   it('分享和关注按钮是同一个宽度限制（136rpx），关注 / 粉丝不折行', () => {
     const buttonWidths = WXML_NO_COMMENTS.match(/w-\[136rpx\]/g) ?? []
     expect(buttonWidths.length).toBeGreaterThanOrEqual(2)
+    // 原生 button 的默认宽度会压过普通 class；宽度必须直接内联在 button 自己身上
+    expect(WXML_NO_COMMENTS).toContain(
+      'style="width:136rpx !important;max-width:136rpx !important;min-width:0 !important;flex:none;padding:0 !important;margin:0 !important;"',
+    )
     expect(WXML_NO_COMMENTS).toContain('shrink-0 whitespace-nowrap text-[24rpx] leading-[32rpx] text-page-on/50">关注')
     expect(WXML_NO_COMMENTS).toContain('shrink-0 whitespace-nowrap text-[24rpx] leading-[32rpx] text-page-on/50">粉丝')
   })

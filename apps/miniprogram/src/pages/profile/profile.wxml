@@ -46,6 +46,7 @@
         </view>
         <button wx:if="{{showShareButton}}"
                 class="m-0 flex h-[72rpx] w-[136rpx] shrink-0 items-center justify-center rounded-full border-0 bg-accent p-0 leading-none after__border-none"
+                style="width:136rpx !important;max-width:136rpx !important;min-width:0 !important;flex:none;padding:0 !important;margin:0 !important;"
                 open-type="share" hover-class="active__opacity-60">
           <text class="text-[28rpx] font-semibold leading-[40rpx] text-primary-on">分享</text>
         </button>
