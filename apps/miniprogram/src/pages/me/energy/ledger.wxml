@@ -15,11 +15,11 @@
   </view>
 
   <!-- 空态 -->
-  <text class="text-24rpx text-page-on/50 block py-8 text-center" wx:if="{{!loading && rows.length === 0}}">还没有能量流水 —— 提交一次口语测评就有记录</text>
+  <text class="text-xs text-page-on/50 block py-8 text-center" wx:if="{{!loading && rows.length === 0}}">还没有能量流水 —— 提交一次口语测评就有记录</text>
 
   <!-- 加载中（首屏） -->
   <view class="py-8 text-center" wx:if="{{loading}}">
-    <text class="text-24rpx text-page-on/50">加载中…</text>
+    <text class="text-xs text-page-on/50">加载中…</text>
   </view>
 
   <!-- 还有更早的 -->
@@ -29,9 +29,9 @@
   </view>
 
   <!-- ── 连不上 ────────────────────────────────────────────── -->
-  <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-1 p-[20rpx] mt-3" wx:if="{{error}}">
-    <text class="text-24rpx text-error leading-[1.6]">{{error}}</text>
-    <text class="text-24rpx text-accent ml-2" bindtap="onRetry">重试</text>
+  <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-xs p-[20rpx] mt-3" wx:if="{{error}}">
+    <text class="text-xs text-error leading-[1.6]">{{error}}</text>
+    <text class="text-xs text-accent ml-2" bindtap="onRetry">重试</text>
   </view>
 
 </view>

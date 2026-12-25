@@ -85,7 +85,7 @@ describe('排行榜首页（2026-12-18 改版）', () => {
 
   it('点赞按钮容器 32×32px（64rpx）/ 心形图标 16×16px（32rpx）；分值区块与底部点赞行间距 gap-4（16px）', () => {
     expect(CARD_NO_COMMENT).toContain('w-2n h-2n')
-    expect(CARD_NO_COMMENT).toContain('text-[32rpx]')
+    expect(CARD_NO_COMMENT).toContain('text-md')
     expect(CARD_NO_COMMENT).toContain('flex flex-col gap-4')
     expect(CARD_NO_COMMENT).not.toContain('flex flex-col gap-3')
     expect(CARD_NO_COMMENT).not.toContain('flex flex-col gap-2')

@@ -9,7 +9,7 @@
   <view class="flex items-center justify-between h-[62rpx] flex-none">
     <view class="flex items-center gap-2 min-w-0" bindtap="onUserTap" hover-class="active__opacity-60">
       <image class="w-[46rpx] h-[46rpx] rounded-full flex-none bg-page-2" src="{{avatar}}" mode="aspectFill" />
-      <text class="text-[24rpx] leading-[32rpx] text-page-on/50 truncate">{{nickname}}</text>
+      <text class="text-xs leading-tight text-page-on/50 truncate">{{nickname}}</text>
     </view>
     <view class="relative flex-none flex items-center">
       <user-voice reverse="{{true}}" compact="{{true}}" durationMs="{{durationMs}}" participationId="{{participationId}}"
@@ -33,7 +33,7 @@
     <view class="flex items-center justify-between">
       <view class="flex items-start tabular-nums font-jupin">
         <text class="text-[92rpx] leading-[92rpx]">{{scoreInt}}</text>
-        <text wx:if="{{scoreDec}}" class="text-[32rpx] leading-[36rpx]">{{scoreDec}}</text>
+        <text wx:if="{{scoreDec}}" class="text-md leading-[36rpx]">{{scoreDec}}</text>
       </view>
       <view wx:if="{{dims.length}}" class="w-[300rpx] flex-none flex flex-col gap-[10rpx] pr-1">
         <score-bar wx:for="{{dims}}" wx:key="key" label="{{item.label}}" value="{{item.value}}"
@@ -42,15 +42,15 @@
     </view>
 
     <view class="flex items-center justify-between">
-      <view class="flex items-center gap-2 text-[24rpx] leading-[32rpx]">
+      <view class="flex items-center gap-2 text-xs leading-tight">
         <text>No.{{rank}}</text>
         <text wx:if="{{timeText}}" class="text-page-on/50">{{timeText}}</text>
       </view>
       <view class="flex items-center gap-[6rpx]" catchtap="onLikeTap" hover-class="active__opacity-60">
-        <text class="text-[24rpx] leading-[32rpx] tabular-nums {{liked ? 'text-error' : 'text-page-on/50'}}">{{likeCount}}</text>
+        <text class="text-xs leading-tight tabular-nums {{liked ? 'text-error' : 'text-page-on/50'}}">{{likeCount}}</text>
         <!-- 点赞按钮：容器 32×32px（64rpx），中间心形图标 16×16px（32rpx） -->
         <view class="w-2n h-2n rounded-full flex items-center justify-center {{liked ? 'bg-error/10' : ''}}">
-          <ui-icon class="text-[32rpx] {{liked ? 'text-error' : 'text-page-on'}}"
+          <ui-icon class="text-md {{liked ? 'text-error' : 'text-page-on'}}"
                     name="{{liked ? 'local:heart-fill' : 'local:heart-outline'}}" />
         </view>
       </view>

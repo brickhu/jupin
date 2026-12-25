@@ -41,7 +41,7 @@
       </view>
 
       <view class="mt-6 h-[1rpx] bg-page-on/10"></view>
-      <text wx:if="{{subtitle}}" class="block mt-6 text-xs leading-[32rpx] text-page-on">{{subtitle}}</text>
+      <text wx:if="{{subtitle}}" class="block mt-6 text-xs leading-tight text-page-on">{{subtitle}}</text>
 
       <!-- 逐次成绩卡：分数 + 分项环，点开看这一把的提交信息（旧 → 新） -->
       <view wx:if="{{cards.length}}" class="mt-6 flex flex-col gap-6">
@@ -57,7 +57,7 @@
         <ui-icon class="text-xl" name="local:share" />
         <text>分享最佳战绩</text>
       </view>
-      <text wx:if="{{rankText}}" class="block mt-3 min-h-32 text-xs leading-[32rpx] text-page-on/50">{{rankText}}</text>
+      <text wx:if="{{rankText}}" class="block mt-3 min-h-1n text-xs leading-tight text-page-on/50">{{rankText}}</text>
     </view>
   </block>
 

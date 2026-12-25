@@ -102,6 +102,9 @@ describe('生成的 WXSS 满足小程序约束', () => {
     expect(css).toContain('border-radius:calc(var(--borderRadius-md) * 2)')
     expect(css).toContain('--spacing-3:24rpx')
     expect(css).toContain('--spacing-10:80rpx')
+    expect(css).toContain('--lineHeight-tight:32rpx')
+    expect(css).toContain('--lineHeight-normal:35.2rpx')
+    expect(css).toContain('--lineHeight-loose:48rpx')
   })
 
   it('fontSize 元组生成合法 line-height，不是 lineHeight', async () => {
@@ -109,7 +112,8 @@ describe('生成的 WXSS 满足小程序约束', () => {
     expect(css).toContain('font-size:28rpx')
     expect(css).toContain('line-height:36rpx')
     expect(css).toContain('line-height:32rpx')
-    expect(css).not.toContain('lineHeight')
+    // preflight 会导出 --lineHeight-* 自定义属性；这里禁的是写错成 lineHeight 的 CSS 属性
+    expect(css).not.toMatch(/(?:^|[;{])lineHeight:/)
   })
 
   it('Opacity 设计刻度：opacity-10..90 走 --opacity-*；0/100 仍走 Uno 默认', async () => {

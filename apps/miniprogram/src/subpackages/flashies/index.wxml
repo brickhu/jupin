@@ -1,1 +1,1 @@
-<view style="min-height:100vh;background:var(--colors-page-1)"></view>
+<view class="min-h-screen bg-page-1"></view>

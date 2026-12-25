@@ -61,8 +61,8 @@ describe('个人主页 · 2026-12-25 设计稿', () => {
     expect(WXML_NO_COMMENTS).toContain(
       'style="width:136rpx !important;max-width:136rpx !important;min-width:0 !important;flex:none;padding:0 !important;margin:0 !important;"',
     )
-    expect(WXML_NO_COMMENTS).toContain('shrink-0 whitespace-nowrap text-[24rpx] leading-[32rpx] text-page-on/50">关注')
-    expect(WXML_NO_COMMENTS).toContain('shrink-0 whitespace-nowrap text-[24rpx] leading-[32rpx] text-page-on/50">粉丝')
+    expect(WXML_NO_COMMENTS).toContain('shrink-0 whitespace-nowrap text-xs leading-tight text-page-on/50">关注')
+    expect(WXML_NO_COMMENTS).toContain('shrink-0 whitespace-nowrap text-xs leading-tight text-page-on/50">粉丝')
   })
 
   it('个人简介在页面尾部，有内容才渲染；空白等同没有', () => {

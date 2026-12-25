@@ -46,7 +46,7 @@ Iconify 的 "SVG in CSS" 有两种形态：
 - 加图标 = 在 `tools/iconfont/build.mjs` 的 `ICONS` 里加一行 iconify 名，重跑脚本；
   **没有码位要分配、没有画布数字要写、没有白名单要同步**（`lib/icon-names.ts` 自动生成）。
 - 「大小一致」由 CSS 保证：每个图标按自己的 `viewBox` 撑满同一个 `1em` 盒子。
-- 尺寸跟着**字号**走（`1em`），所以调用方照旧写 `text-32rpx` 这类工具类；
+- 尺寸跟着**字号**走（`1em`），所以调用方写 `text-md` 这类字号 token 工具类；
   颜色跟着 `currentColor` 走。
 
 ---
@@ -92,8 +92,8 @@ Iconify 的 "SVG in CSS" 有两种形态：
 node tools/iconfont/build.mjs      # → apps/miniprogram/src/icons.wxss + src/lib/icon-names.ts
 
 # 界面里用（颜色 / 字号跟着宿主，排版类写在 <ui-icon> 上）：
-#   <ui-icon name="mdi:play" class="text-32rpx text-ink ml-2" />
-#   <ui-icon name="{{playing ? 'mdi:stop' : 'mdi:play'}}" class="text-40rpx" />
+#   <ui-icon name="mdi:play" class="text-md text-page-on ml-2" />
+#   <ui-icon name="{{playing ? 'mdi:stop' : 'mdi:play'}}" class="text-xl" />
 ```
 
 图标名取自 [Iconify](https://icon-sets.iconify.design/)（`mdi` / `clarity` 等集合）。

@@ -9,16 +9,16 @@
   <nav-bar id="nav" title="积分" />
 
   <!-- ── ① 总数卡 ─────────────────────────────────────────── -->
-  <view class="bg-page-1 rounded-3 p-5">
+  <view class="bg-page-1 rounded-md p-5">
     <text class="text-26rpx text-page-on/50">我的积分</text>
     <view class="flex items-center justify-between mt-1">
-      <text class="text-80rpx font-bold text-page-on leading-[1]">{{pointsText}}</text>
+      <text class="text-display font-bold text-page-on leading-[1]">{{pointsText}}</text>
       <text class="text-88rpx leading-[1]">⭐</text>
     </view>
     <view class="h-[2rpx] bg-page-2 mt-4"></view>
     <view class="flex items-center gap-2 mt-3">
       <text class="text-26rpx text-page-on/50 flex-1 leading-[1.6]">每次确认朗读成绩、完成生词复习都会累积积分；只增不减、不可花。</text>
-      <ui-icon class="text-40rpx text-page-on/65 shrink-0" name="local:info" />
+      <ui-icon class="text-xl text-page-on/65 shrink-0" name="local:info" />
     </view>
   </view>
 
@@ -30,11 +30,11 @@
                delta="{{item.deltaText}}" income="{{item.income}}" />
 
   <!-- 空态：说清"怎么才会有" -->
-  <text class="text-24rpx text-page-on/50 block py-8 text-center" wx:if="{{!loading && rows.length === 0}}">还没有积分流水 —— 确认一次朗读成绩或完成一次生词复习就会有</text>
+  <text class="text-xs text-page-on/50 block py-8 text-center" wx:if="{{!loading && rows.length === 0}}">还没有积分流水 —— 确认一次朗读成绩或完成一次生词复习就会有</text>
 
   <!-- 加载中（首屏） -->
   <view class="py-8 text-center" wx:if="{{loading}}">
-    <text class="text-24rpx text-page-on/50">加载中…</text>
+    <text class="text-xs text-page-on/50">加载中…</text>
   </view>
 
   <!-- 加载更早 -->
@@ -44,9 +44,9 @@
   </view>
 
   <!-- ── 连不上 ────────────────────────────────────────────── -->
-  <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-1 p-[20rpx] mt-3" wx:if="{{error}}">
-    <text class="text-24rpx text-error leading-[1.6]">{{error}}</text>
-    <text class="text-24rpx text-accent ml-2" bindtap="onRetry">重试</text>
+  <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-xs p-[20rpx] mt-3" wx:if="{{error}}">
+    <text class="text-xs text-error leading-[1.6]">{{error}}</text>
+    <text class="text-xs text-accent ml-2" bindtap="onRetry">重试</text>
   </view>
 
 </view>

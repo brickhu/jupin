@@ -31,7 +31,7 @@ describe('ui-field 契约', () => {
     for (const cls of [
       'flex items-center gap-2 py-2 px-1',
       'w-[24%] min-w-144 flex-none box-border',
-      'text-sm leading-[36rpx]',
+      'text-sm',
       'flex-1 min-w-0',
       "vertical ? 'w-full' : 'w-[24%] min-w-144 flex-none box-border'",
     ]) {

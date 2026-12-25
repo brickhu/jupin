@@ -13,7 +13,7 @@
   <nav-bar id="nav" title="能量" />
 
   <!-- ⚠️ 沙箱环境要在页面上**说出来**：测试期最容易犯的错觉是「我在花钱」。 -->
-  <view class="bg-[#FEF3C7] rounded-1 px-3 py-2 mb-3" wx:if="{{payEnv === 1}}">
+  <view class="bg-[#FEF3C7] rounded-xs px-3 py-2 mb-3" wx:if="{{payEnv === 1}}">
     <text class="text-22rpx text-warning">当前是沙箱环境（测试）—— 不会真扣钱，道具也未必真发货</text>
   </view>
 
@@ -41,10 +41,10 @@
     <view class="h-[1rpx] bg-page-2 my-4"></view>
 
     <view class="flex items-start">
-      <text class="flex-1 text-24rpx text-page-on/65 leading-[1.6]" wx:if="{{!infinite}}">每次口语测评消耗 {{perChallenge}}% 的能量，每日 24 点自动恢复能量至 {{dailyFloor}}%</text>
-      <text class="flex-1 text-24rpx text-page-on/65 leading-[1.6]" wx:else>无限能量生效期间，提交口语测评不消耗能量，也不产生流水；</text>
+      <text class="flex-1 text-xs text-page-on/65 leading-[1.6]" wx:if="{{!infinite}}">每次口语测评消耗 {{perChallenge}}% 的能量，每日 24 点自动恢复能量至 {{dailyFloor}}%</text>
+      <text class="flex-1 text-xs text-page-on/65 leading-[1.6]" wx:else>无限能量生效期间，提交口语测评不消耗能量，也不产生流水；</text>
       <view class="shrink-0 ml-2 p-1" bindtap="onHelp" hover-class="active__opacity-60">
-        <ui-icon class="text-[36rpx] text-page-on/50" name="mdi:help-circle-outline" />
+        <ui-icon class="text-lg text-page-on/50" name="mdi:help-circle-outline" />
       </view>
     </view>
   </view>
@@ -56,7 +56,7 @@
     <!-- 看广告 -->
     <view class="flex items-center py-4 border-b-[1rpx] border-b-solid border-b-page-2">
       <view class="flex-1 min-w-0 pr-3">
-        <text class="text-28rpx font-medium text-page-on block">看广告补给+{{adReward}}%</text>
+        <text class="text-sm font-medium text-page-on block">看广告补给+{{adReward}}%</text>
         <text class="text-22rpx text-page-on/50 block mt-1">{{adNote}}</text>
       </view>
       <view class="shrink-0 px-6 py-[18rpx] rounded-full text-26rpx font-medium {{adRewarding || energy >= dailyFloor ? 'bg-page-2 text-page-on/50' : 'bg-primary text-primary-on'}}"
@@ -70,7 +70,7 @@
     <!-- 吃饼干 -->
     <view class="flex items-center py-4">
       <view class="flex-1 min-w-0 pr-3">
-        <text class="text-28rpx font-medium text-page-on block">吃饼干补给至{{dailyFloor}}%</text>
+        <text class="text-sm font-medium text-page-on block">吃饼干补给至{{dailyFloor}}%</text>
         <text class="text-22rpx text-page-on/50 block mt-1" wx:if="{{cookieNeed > 0}}">补足当前能量条需消耗 {{cookieCost}} 块饼干</text>
         <text class="text-22rpx text-page-on/50 block mt-1" wx:else>能量已经是满的</text>
       </view>
@@ -102,7 +102,7 @@
         <ui-icon class="text-[46rpx] text-white" name="mdi:infinity" />
       </view>
       <view class="flex-1 min-w-0">
-        <text class="text-28rpx text-page-on block">{{item.title}}</text>
+        <text class="text-sm text-page-on block">{{item.title}}</text>
       </view>
       <view class="shrink-0 px-5 py-2 rounded-full bg-primary text-primary-on text-26rpx font-medium {{item.sellable ? '' : 'opacity-40'}}">
         <text wx:if="{{paying && payingCode === item.code}}">…</text>
@@ -110,25 +110,25 @@
       </view>
     </view>
 
-    <text class="text-20rpx text-page-on/50 block mt-2">无限能量包不会自动续费；提前续费从当前截止日往后叠加</text>
+    <text class="text-xxs text-page-on/50 block mt-2">无限能量包不会自动续费；提前续费从当前截止日往后叠加</text>
   </view>
 
   <!-- ── ④ 能量流水入口（列表挪到独立页 pages/me/energy/ledger，用户 2026-12-18）── -->
   <view class="mt-5">
-    <text class="text-28rpx text-page-on/65 font-medium px-1">流水</text>
+    <text class="text-sm text-page-on/65 font-medium px-1">流水</text>
     <view class="card mt-2 px-4 flex items-center justify-between py-4" bindtap="onOpenLedger" hover-class="active__opacity-60">
       <view class="flex-1 min-w-0">
-        <text class="text-28rpx text-page-on block">能量流水</text>
+        <text class="text-sm text-page-on block">能量流水</text>
         <text class="text-22rpx text-page-on/50 block mt-1">看每一笔能量是怎么来、怎么没的</text>
       </view>
-      <ui-icon class="text-[40rpx] text-page-on/50 shrink-0" name="mdi:chevron-right" />
+      <ui-icon class="text-xl text-page-on/50 shrink-0" name="mdi:chevron-right" />
     </view>
   </view>
 
   <!-- ── 连不上 ────────────────────────────────────────────── -->
-  <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-1 p-[20rpx] mt-3" wx:if="{{error}}">
-    <text class="text-24rpx text-error leading-[1.6]">{{error}}</text>
-    <text class="text-24rpx text-accent ml-2" bindtap="onRetry">重试</text>
+  <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-xs p-[20rpx] mt-3" wx:if="{{error}}">
+    <text class="text-xs text-error leading-[1.6]">{{error}}</text>
+    <text class="text-xs text-accent ml-2" bindtap="onRetry">重试</text>
   </view>
 
   <!-- 无限能量到账的全屏 flash：常驻挂载（与 index / vocab-review 同一用法），

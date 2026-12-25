@@ -4,8 +4,8 @@
 -->
 <view class="flex items-center py-[28rpx] border-b-[1rpx] border-b-solid border-b-page-2">
   <view class="flex-1 min-w-0">
-    <text class="text-28rpx text-page-on block">{{label}}</text>
-    <text class="text-24rpx text-page-on/50 block mt-[4rpx]">{{time}}</text>
+    <text class="text-sm text-page-on block">{{label}}</text>
+    <text class="text-xs text-page-on/50 block mt-[4rpx]">{{time}}</text>
   </view>
   <text class="shrink-0 ml-4 text-30rpx font-medium {{income ? 'text-success' : 'text-error'}}">{{delta}}</text>
 </view>

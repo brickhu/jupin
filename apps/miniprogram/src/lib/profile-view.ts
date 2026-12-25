@@ -53,13 +53,13 @@ export function niceAxisMax(rawMax: number): number {
 
 const lineStyle = (left: number, top: number, length: number, angle: number, owner: boolean): string =>
   `left:${left.toFixed(2)}rpx;top:${top.toFixed(2)}rpx;width:${length.toFixed(2)}rpx;` +
-  `height:4rpx;border-radius:999rpx;transform-origin:0 50%;transform:rotate(${angle.toFixed(2)}deg);` +
-  (owner ? 'background:var(--colors-accent)' : 'background:var(--colors-primary-weak);opacity:.35')
+  `height:4rpx;border-radius:var(--borderRadius-full);transform-origin:0 50%;transform:rotate(${angle.toFixed(2)}deg);` +
+  (owner ? 'background:var(--colors-accent)' : 'background:var(--colors-primary-weak);opacity:var(--opacity-40)')
 
 const dotStyle = (left: number, top: number, size: number, owner: boolean): string =>
   owner
-    ? `left:${(left - size / 2).toFixed(2)}rpx;top:${(top - size / 2).toFixed(2)}rpx;width:${size}rpx;height:${size}rpx;border-radius:999rpx;box-sizing:border-box;background:var(--colors-accent);border:3rpx solid var(--colors-accent-on)`
-    : `left:${(left - size / 2).toFixed(2)}rpx;top:${(top - size / 2).toFixed(2)}rpx;width:${size}rpx;height:${size}rpx;border-radius:999rpx;background:var(--colors-primary-weak);opacity:.35`
+    ? `left:${(left - size / 2).toFixed(2)}rpx;top:${(top - size / 2).toFixed(2)}rpx;width:${size}rpx;height:${size}rpx;border-radius:var(--borderRadius-full);box-sizing:border-box;background:var(--colors-accent);border:3rpx solid var(--colors-accent-on)`
+    : `left:${(left - size / 2).toFixed(2)}rpx;top:${(top - size / 2).toFixed(2)}rpx;width:${size}rpx;height:${size}rpx;border-radius:var(--borderRadius-full);background:var(--colors-primary-weak);opacity:var(--opacity-40)`
 
 export function buildWeekChart(weekly: ProfileWeekly): WeekChartView {
   const owner = weekly.owner
@@ -80,7 +80,7 @@ export function buildWeekChart(weekly: ProfileWeekly): WeekChartView {
     text: String(v),
     style:
       `left:0;top:${(yOf(v) - 16).toFixed(2)}rpx;width:${Y_LABEL_W}rpx;text-align:right;` +
-      'font-size:20rpx;line-height:32rpx;color:var(--colors-page-on);opacity:.6',
+      'font-size:var(--fontSize-xxs);line-height:var(--lineHeight-tight);color:var(--colors-page-on);opacity:var(--opacity-60)',
   }))
 
   const visible = (values: number[] | null): values is number[] => Array.isArray(values) && values.length === 7
@@ -118,8 +118,8 @@ export function buildWeekChart(weekly: ProfileWeekly): WeekChartView {
       key: 'today',
       style:
         `left:${(xOf(6) - 18).toFixed(2)}rpx;top:${(yOf(owner[6]!) - 18).toFixed(2)}rpx;` +
-        'width:36rpx;height:36rpx;border-radius:999rpx;box-sizing:border-box;' +
-        'border:3rpx solid var(--colors-accent);opacity:.35',
+        'width:36rpx;height:36rpx;border-radius:var(--borderRadius-full);box-sizing:border-box;' +
+        'border:3rpx solid var(--colors-accent);opacity:var(--opacity-40)',
     })
   }
 
@@ -132,8 +132,8 @@ export function buildWeekChart(weekly: ProfileWeekly): WeekChartView {
       last: i === 6,
       style:
         `left:${(xOf(i) - X_LABEL_W / 2).toFixed(2)}rpx;top:${X_LABEL_TOP}rpx;width:${X_LABEL_W}rpx;` +
-        `text-align:center;font-size:20rpx;line-height:32rpx;color:${color};` +
-        (i === 6 ? 'font-weight:600' : 'opacity:.65'),
+        `text-align:center;font-size:var(--fontSize-xxs);line-height:var(--lineHeight-tight);color:${color};` +
+        (i === 6 ? 'font-weight:600' : 'opacity:var(--opacity-70)'),
     }
   })
 

@@ -146,10 +146,14 @@ export function dragGrowStyle(baseHeight: unknown, upDistance: number): string {
 /**
  * 抓手条拖动反馈：不改高度 / 圆角，以 page-on 20% 为基线用 opacity 表达。
  * 向下拖（delta>0）加深到 40%，向上拖（delta<0）降到 0%；超过 56px 阈值后封顶。
+ * 正好落在 10%–90% 整十档时走 `--opacity-*` token；拖动中间值保留实时算出的透明度。
  */
 export function grabBarStyle(delta: number): string {
   const signed = Number.isFinite(delta) ? delta : 0
   const ratio = Math.max(-1, Math.min(1, signed / DRAG_CLOSE_PX))
   const opacity = Math.round((0.2 + 0.2 * ratio) * 100) / 100
+  const percent = Math.round(opacity * 100)
+  if (percent === 0) return 'opacity:0;'
+  if (percent >= 10 && percent <= 90 && percent % 10 === 0) return 'opacity:var(--opacity-' + percent + ');'
   return 'opacity:' + opacity + ';'
 }

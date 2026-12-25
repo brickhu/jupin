@@ -21,7 +21,7 @@
     <!-- 清空按钮：只在有内容时出现；点击后键盘保持弹起 -->
     <view wx:if="{{query}}" class="w-[56rpx] h-[56rpx] flex items-center justify-center flex-none"
           hover-class="opacity-60" aria-role="button" aria-label="清空搜索词" bindtap="onClear">
-      <text class="text-[28rpx] leading-[1] text-page-on/50">×</text>
+      <text class="text-sm leading-[1] text-page-on/50">×</text>
     </view>
   </view>
 

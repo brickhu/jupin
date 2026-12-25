@@ -16,7 +16,7 @@
   <view class="card p-5 flex items-center">
     <view class="flex-1">
       <text class="text-72rpx font-bold text-page-on leading-[1]">{{streakText}}</text>
-      <text class="text-24rpx text-page-on/50 block mt-2">连续战斗</text>
+      <text class="text-xs text-page-on/50 block mt-2">连续战斗</text>
       <text class="text-22rpx text-page-on/50 block mt-1">历史最长 {{streakBestText}}</text>
     </view>
     <text class="text-120rpx leading-[1]">🔥</text>
@@ -29,13 +29,13 @@
           能补 / 今天已读 / 断太久 / 整块不出现。 -->
   <view class="card p-4 mt-3 border-warning" wx:if="{{makeupView.kind === 'ready'}}">
     <view class="flex items-center">
-      <text class="text-32rpx">🩹</text>
+      <text class="text-md">🩹</text>
       <text class="text-30rpx font-semibold text-page-on ml-2 flex-1">{{makeupView.title}}</text>
     </view>
-    <text class="text-24rpx text-page-on/85 block mt-2 leading-[1.6]">{{makeupView.note}}</text>
-    <text class="text-24rpx text-error block mt-[12rpx] leading-[1.6]" wx:if="{{makeupView.short}}">{{makeupView.short}}</text>
+    <text class="text-xs text-page-on/85 block mt-2 leading-[1.6]">{{makeupView.note}}</text>
+    <text class="text-xs text-error block mt-[12rpx] leading-[1.6]" wx:if="{{makeupView.short}}">{{makeupView.short}}</text>
 
-    <view class="mt-3 text-center py-[22rpx] rounded-full text-28rpx font-medium {{makeupView.canPress ? 'bg-accent text-white' : 'bg-page-2 text-page-on/50'}}"
+    <view class="mt-3 text-center py-[22rpx] rounded-full text-sm font-medium {{makeupView.canPress ? 'bg-accent text-white' : 'bg-page-2 text-page-on/50'}}"
           bindtap="onMakeUp" hover-class="{{makeupView.canPress ? 'active__opacity-60' : ''}}">
       {{makingUp ? '补签中…' : makeupView.button}}
     </view>
@@ -47,10 +47,10 @@
   <!-- ⚠️ 断太久 ⇒ **不报失败**：说成"重新开始"，并提历史最长还在 -->
   <view class="card p-4 mt-3" wx:elif="{{makeupView.kind === 'too-long'}}">
     <view class="flex items-center">
-      <text class="text-32rpx">🌱</text>
-      <text class="text-28rpx font-medium text-page-on ml-2 flex-1">{{makeupView.title}}</text>
+      <text class="text-md">🌱</text>
+      <text class="text-sm font-medium text-page-on ml-2 flex-1">{{makeupView.title}}</text>
     </view>
-    <text class="text-24rpx text-page-on/65 block mt-2 leading-[1.6]">{{makeupView.note}}</text>
+    <text class="text-xs text-page-on/65 block mt-2 leading-[1.6]">{{makeupView.note}}</text>
   </view>
 
   <!-- 今天已经读过：说明"补签要在读之前做"，别让他反复点 -->
@@ -62,11 +62,11 @@
   <view class="card p-4 mt-3">
     <view class="flex items-center">
       <view class="px-3 py-2" bindtap="onPrev" hover-class="active__opacity-60">
-        <ui-icon class="text-40rpx text-page-on/65" name="mdi:chevron-left" />
+        <ui-icon class="text-xl text-page-on/65" name="mdi:chevron-left" />
       </view>
-      <text class="flex-1 text-center text-28rpx font-medium text-page-on">{{monthText}}</text>
+      <text class="flex-1 text-center text-sm font-medium text-page-on">{{monthText}}</text>
       <view class="px-3 py-2 {{canNext ? '' : 'opacity-30'}}" bindtap="onNext" hover-class="{{canNext ? 'active__opacity-60' : ''}}">
-        <ui-icon class="text-40rpx text-page-on/65" name="mdi:chevron-right" />
+        <ui-icon class="text-xl text-page-on/65" name="mdi:chevron-right" />
       </view>
     </view>
 
@@ -84,8 +84,8 @@
     <!-- 格子：7 列自动换行。⚠️ 类是拼出来的，见 wxss 里的说明 -->
     <view class="flex flex-wrap mt-1">
       <view class="w-[14.28%] flex items-center justify-center py-[6rpx] box-border" wx:for="{{cells}}" wx:key="key">
-        <view class="w-64 h-64 rounded-xs flex items-center justify-center text-[#C8C8CC] {{item.kind === 'read' ? 'bg-[#FDE68A] text-[#78350F] font-semibold' : ''}} {{item.isToday ? 'shadow-[0_0_0_3rpx_var(--colors-accent)]' : ''}}">
-          <text class="text-24rpx">{{item.day}}</text>
+        <view class="w-2n h-2n rounded-xs flex items-center justify-center text-[#C8C8CC] {{item.kind === 'read' ? 'bg-[#FDE68A] text-[#78350F] font-semibold' : ''}} {{item.isToday ? 'shadow-[0_0_0_3rpx_var(--colors-accent)]' : ''}}">
+          <text class="text-xs">{{item.day}}</text>
         </view>
       </view>
     </view>
@@ -93,14 +93,14 @@
     <!-- 图例 —— ⚠️ 色块用 streak.wxss 里的类，不是 uno 工具类：
          日历的黄/蓝是这一页专有的，uno theme 里没有这两个色板（见 wxss 顶部说明） -->
     <view class="flex items-center mt-3 pt-3 border-t-[1rpx] border-t-solid border-t-page-2">
-      <view class="w-24 h-24 rounded-xs bg-[#FDE68A]"></view>
+      <view class="w-0.75n h-0.75n rounded-xs bg-[#FDE68A]"></view>
       <text class="text-22rpx text-page-on/50 ml-2">连战</text>
     </view>
   </view>
 
   <!-- ── 连不上 ────────────────────────────────────────────── -->
-  <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-1 p-[20rpx] mt-3" wx:if="{{error}}">
-    <text class="text-24rpx text-error leading-[1.6]">{{error}}</text>
-    <text class="text-24rpx text-accent ml-2" bindtap="onRetry">重试</text>
+  <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-xs p-[20rpx] mt-3" wx:if="{{error}}">
+    <text class="text-xs text-error leading-[1.6]">{{error}}</text>
+    <text class="text-xs text-accent ml-2" bindtap="onRetry">重试</text>
   </view>
 </view>

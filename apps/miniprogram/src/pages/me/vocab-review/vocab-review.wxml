@@ -11,10 +11,10 @@
   <nav-bar id="nav" title="{{navTitle}}" />
 
   <view class="card p-5 mt-3" wx:if="{{loading}}">
-    <text class="text-28rpx text-page-on/65">正在准备复习卡…</text>
+    <text class="text-sm text-page-on/65">正在准备复习卡…</text>
   </view>
   <view class="card p-5 mt-3" wx:elif="{{error}}">
-    <text class="text-28rpx text-error block leading-[1.6]">{{error}}</text>
+    <text class="text-sm text-error block leading-[1.6]">{{error}}</text>
     <view class="mt-4 h-88 rounded-full bg-page-2 text-page-on flex items-center justify-center text-sm"
           bindtap="onRetry" hover-class="active__opacity-60">重试</view>
   </view>
@@ -22,7 +22,7 @@
   <block wx:else>
     <!-- 没有卡：0 到期（可随便复习）或生词本为空 -->
     <view wx:if="{{phase === 'done' && cards.length === 0}}" class="card p-5 mt-3 flex flex-col items-center">
-      <text class="text-28rpx text-page-on/65 text-center leading-[1.6]">{{emptyText}}</text>
+      <text class="text-sm text-page-on/65 text-center leading-[1.6]">{{emptyText}}</text>
       <view wx:if="{{mode === 'due'}}" class="mt-4 w-full h-88 rounded-full bg-primary text-primary-on flex items-center justify-center text-sm"
             bindtap="onExtra" hover-class="active__opacity-60">随便复习 10 个词</view>
       <view class="mt-2 w-full h-88 rounded-full bg-page-2 text-page-on flex items-center justify-center text-sm"
@@ -33,14 +33,14 @@
     <view wx:elif="{{phase === 'done'}}" class="flex-1 flex flex-col">
       <view class="mt-4 flex flex-col gap-[20rpx]">
         <view wx:for="{{resultRows}}" wx:key="index" class="flex items-center gap-2">
-          <text class="w-1n shrink-0 text-[24rpx] leading-[1.2] text-page-on/40">{{item.index}}</text>
-          <view class="flex-1 h-3n rounded-[24rpx] px-3 flex items-center {{item.correct ? 'bg-success/15' : 'bg-error/15'}}">
+          <text class="w-1n shrink-0 text-xs leading-[1.2] text-page-on/40">{{item.index}}</text>
+          <view class="flex-1 h-3n rounded-md px-3 flex items-center {{item.correct ? 'bg-success/15' : 'bg-error/15'}}">
             <view class="p-1 shrink-0" data-index="{{index}}" catchtap="onSpeakResult" hover-class="active__opacity-60">
               <ui-icon class="text-md text-page-on" name="local:sound" />
             </view>
             <text class="ml-2 flex-1 min-w-0 text-[30rpx] leading-[1.3] text-page-on truncate">{{item.word}}</text>
             <view class="ml-2 w-[40rpx] h-[40rpx] rounded-full shrink-0 flex items-center justify-center {{item.correct ? 'bg-success' : 'bg-error'}}">
-              <ui-icon class="text-[24rpx] text-white" name="{{item.correct ? 'mdi:check' : 'local:close'}}" />
+              <ui-icon class="text-xs text-white" name="{{item.correct ? 'mdi:check' : 'local:close'}}" />
             </view>
           </view>
         </view>
@@ -49,7 +49,7 @@
       <view class="flex-1"></view>
 
       <text class="text-center text-[26rpx] leading-[1.4] text-page-on">正确{{correctCount}}，错误{{answered - correctCount}}</text>
-      <view wx:if="{{settleError}}" class="mt-2 rounded-1 bg-[#FFECEC] px-2 py-1">
+      <view wx:if="{{settleError}}" class="mt-2 rounded-xs bg-[#FFECEC] px-2 py-1">
         <text class="text-22rpx text-error leading-[1.5]">{{settleError}}</text>
       </view>
       <view class="mt-3 h-[88rpx] rounded-full bg-primary text-primary-on flex items-center justify-center text-sm {{settling ? 'opacity-60' : ''}}"
@@ -66,7 +66,7 @@
       <!-- 选择态 -->
       <view wx:if="{{phase === 'answering'}}" class="flex-1 flex flex-col">
         <view class="mt-5 flex items-center justify-between">
-          <text class="text-[24rpx] leading-[1.4] text-page-on/50">听发音，选出正确的单词</text>
+          <text class="text-xs leading-[1.4] text-page-on/50">听发音，选出正确的单词</text>
           <view class="p-2 shrink-0" bindtap="onSpeak" hover-class="active__opacity-60">
             <ui-icon class="text-md text-page-on" name="local:sound" />
           </view>
@@ -88,9 +88,9 @@
       <view wx:elif="{{phase === 'feedback'}}" class="flex-1 flex flex-col">
         <view class="mt-5 flex items-center">
           <view class="w-[40rpx] h-[40rpx] rounded-full shrink-0 flex items-center justify-center {{correct ? 'bg-success' : 'bg-error'}}">
-            <ui-icon class="text-[24rpx] text-white" name="{{correct ? 'mdi:check' : 'local:close'}}" />
+            <ui-icon class="text-xs text-white" name="{{correct ? 'mdi:check' : 'local:close'}}" />
           </view>
-          <text class="ml-2 text-[24rpx] leading-[1.4] text-page-on/50">{{correct ? '选择正确' : '选择错误'}}</text>
+          <text class="ml-2 text-xs leading-[1.4] text-page-on/50">{{correct ? '选择正确' : '选择错误'}}</text>
           <view class="ml-auto p-2 shrink-0" bindtap="onSpeak" hover-class="active__opacity-60">
             <ui-icon class="text-md text-page-on" name="local:sound" />
           </view>
@@ -98,7 +98,7 @@
 
         <view class="mt-4 flex flex-col items-start">
           <text class="font-jupin text-[56rpx] leading-[1.2] text-page-on">{{current.word}}</text>
-          <text wx:if="{{current.phonetic.us || current.phonetic.uk}}" class="mt-1 font-jupin text-[24rpx] leading-[1.4] text-page-on/50">/{{current.phonetic.us || current.phonetic.uk}}/</text>
+          <text wx:if="{{current.phonetic.us || current.phonetic.uk}}" class="mt-1 font-jupin text-xs leading-[1.4] text-page-on/50">/{{current.phonetic.us || current.phonetic.uk}}/</text>
           <view class="mt-3 flex flex-col gap-1">
             <text wx:for="{{frontSenses}}" wx:key="index" class="text-[30rpx] font-medium leading-[1.6] text-page-on">{{item}}</text>
           </view>
@@ -106,11 +106,11 @@
 
         <view class="flex-1"></view>
 
-        <view wx:if="{{submitError}}" class="mb-2 rounded-1 bg-[#FFECEC] px-2 py-1">
+        <view wx:if="{{submitError}}" class="mb-2 rounded-xs bg-[#FFECEC] px-2 py-1">
           <text class="text-22rpx text-error leading-[1.5]">{{submitError}}</text>
           <text class="text-22rpx text-error font-medium ml-2" bindtap="onRetrySubmit">重试</text>
         </view>
-        <text wx:if="{{!submitted && submitting}}" class="mb-2 text-center text-[24rpx] text-page-on/40">保存中…</text>
+        <text wx:if="{{!submitted && submitting}}" class="mb-2 text-center text-xs text-page-on/40">保存中…</text>
         <view wx:if="{{submitted}}" class="h-[88rpx] rounded-full bg-primary text-primary-on flex items-center justify-center text-sm"
               bindtap="onNext" hover-class="active__opacity-60">{{isLast ? '查看结果' : '继续下一个'}}</view>
       </view>

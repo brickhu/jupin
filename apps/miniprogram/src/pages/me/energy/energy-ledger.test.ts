@@ -72,7 +72,7 @@ describe('流水条目 · 饼干流水与能量流水共享组件', () => {
   it('饼干流水页也换成 <ledger-item> 并在 cookies.json 登记（不再自己写行模板）', () => {
     expect(COOKIES_WXML).toContain('<ledger-item wx:for="{{rows}}" wx:key="id"')
     expect(COOKIES_WXML).toContain('delta="{{item.deltaText}}"')
-    expect(COOKIES_WXML).not.toContain('<text class="text-32rpx font-medium')
+    expect(COOKIES_WXML).not.toContain('<text class="text-md font-medium')
     expect(COOKIES_JSON.usingComponents?.['ledger-item']).toBe('/components/ledger-item/ledger-item')
     // 两页的条目来自同一个组件
     expect(COOKIES_JSON.usingComponents?.['ledger-item']).toBe(LEDGER_JSON.usingComponents?.['ledger-item'])

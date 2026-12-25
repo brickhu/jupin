@@ -23,7 +23,8 @@ function methodBody(name: string, nextMarker: string): string {
  */
 describe('shared-invite — 听读挑战邀请半屏', () => {
   it('外层用 half-screen-dialog 的 fit-content grabber 抽屉（最高 85vh，仅下拉关闭；无标题栏和关闭按钮），不再用 ui-dialog', () => {
-    expect(WXML).toContain('<view slot="content" class="px-5"')
+    expect(WXML).toContain('<view slot="content" class="px-5 -mb-6">')
+    expect(WXML).not.toContain('margin-bottom:-24px')
     expect(WXML).not.toContain('pt-2')
     expect(JSON_CFG.usingComponents['half-screen-dialog']).toBe('/components/half-screen-dialog/half-screen-dialog')
     expect(JSON_CFG.usingComponents['ui-dialog']).toBeUndefined()

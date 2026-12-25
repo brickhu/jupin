@@ -308,7 +308,7 @@ export default {
         addChannels(dark)
 
         /**
-         * ⭐ 刻度也导出成变量：spacing / fontSize / borderRadius。
+         * ⭐ 刻度也导出成变量：spacing / fontSize / lineHeight / borderRadius / opacity。
          *   这样手写 WXSS 的组件（如 ui-button）能写 `var(--spacing-10)`，
          *   而不是把 80rpx 再抄一遍 —— 改刻度不用动组件。
          *   ⚠️ fontSize 的值可能是 `['32rpx', { lineHeight }]` 这种元组，取第 0 位。
@@ -323,6 +323,7 @@ export default {
         }
         scaleInto(light, theme.spacing, '--spacing-')
         scaleInto(light, theme.fontSize, '--fontSize-')
+        scaleInto(light, theme.lineHeight, '--lineHeight-')
         scaleInto(light, theme.borderRadius, '--borderRadius-')
         scaleInto(light, theme.opacity, '--opacity-')
         /** 组件级的固定值也走变量：玻璃态的模糊半径、按钮描边宽度 */

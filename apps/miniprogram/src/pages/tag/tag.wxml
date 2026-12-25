@@ -11,7 +11,7 @@
   <!-- 自绘顶栏：返回 / 标签名 / 刷新 -->
   <view class="flex items-center" style="height:{{barH}}px;margin-bottom:{{gap}}px">
     <view class="w-[88rpx] h-[88rpx] flex items-center justify-center" bindtap="onBack">
-      <text class="text-40rpx leading-[1]">←</text>
+      <text class="text-xl leading-[1]">←</text>
     </view>
     <text class="flex-1 text-center text-34rpx font-medium text-page-on">{{title}}</text>
     <view class="w-[120rpx] h-[88rpx] flex items-center justify-center" bindtap="onRefresh">

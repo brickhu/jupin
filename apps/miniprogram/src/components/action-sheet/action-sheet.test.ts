@@ -178,7 +178,7 @@ describe('action-sheet 模板与视觉', () => {
     expect(WXML).toContain('text-[34rpx] leading-[1.4]')
     expect(WXML).toContain("{{item.warn ? 'text-error' : 'text-page-on'}}")
     expect(WXML).toContain('wx:if="{{item.desc}}"')
-    expect(WXML).toContain('mt-[4rpx] text-[24rpx] leading-[1.4] text-page-on/50')
+    expect(WXML).toContain('mt-[4rpx] text-xs leading-[1.4] text-page-on/50')
     expect(WXML).toContain('border-t-2 border-t-solid border-page-on/10 first__border-t-0')
     expect(WXML).toContain("{{item.disabled ? 'opacity-40' : ''}}")
     expect(WXML).toContain("hover-class=\"{{item.disabled ? 'none' : 'bg-page-on/5'}}\"")

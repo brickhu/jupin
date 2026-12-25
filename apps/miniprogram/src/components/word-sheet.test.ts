@@ -82,6 +82,7 @@ describe('词典查看组件', () => {
     expect(WXML).not.toContain('text-[22rpx]')
     expect(WXML).not.toContain('text-[26rpx]')
     expect(WXML).not.toContain('text-[28rpx]')
+    expect(WXML).not.toContain('text-28rpx')
     expect(WXML).toContain('text-lg')
     expect(WXML).toContain('text-sm')
     expect(WXML).toContain('text-xs')

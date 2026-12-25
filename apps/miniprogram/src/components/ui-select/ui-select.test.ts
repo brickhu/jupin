@@ -38,7 +38,7 @@ describe('ui-select 契约', () => {
   })
 
   it('控件 text-sm / 高 64rpx；箭头 12×12px 装在 24×24px 居中容器里', () => {
-    expect(FLAT).toContain('h-64 flex items-center gap-2 text-sm')
+    expect(FLAT).toContain('h-2n flex items-center gap-2 text-sm')
     expect(FLAT).toContain('w-48 h-48 flex-none flex items-center justify-center')
     expect(FLAT).toContain('name="local:dropdown"')
     expect(FLAT).toContain('text-xs leading-none')

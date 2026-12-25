@@ -11,10 +11,10 @@
   <nav-bar id="nav" title="生词本" />
 
   <view class="card p-5 mt-3" wx:if="{{loading}}">
-    <text class="text-28rpx text-page-on/65">正在取生词本…</text>
+    <text class="text-sm text-page-on/65">正在取生词本…</text>
   </view>
   <view class="card p-5 mt-3" wx:elif="{{error}}">
-    <text class="text-28rpx text-error block leading-[1.6]">{{error}}</text>
+    <text class="text-sm text-error block leading-[1.6]">{{error}}</text>
     <view class="mt-4 h-88 rounded-full bg-page-2 text-page-on flex items-center justify-center text-sm"
           bindtap="onRetry" hover-class="active__opacity-60">重试</view>
   </view>
@@ -34,7 +34,7 @@
           <view class="flex w-max items-center" style="animation:vocab-deco-scroll {{item.duration}}s linear infinite {{item.reverse ? 'reverse' : ''}};margin-left:-{{item.offset}}rpx">
             <!-- 占位槽 = base × scale；内层以左上角为原点 scale，槽大小正好容纳缩放后的词块，不叠加 -->
             <view wx:for="{{item.items}}" wx:key="index" class="relative shrink-0 mr-2" style="width:{{item.width}}rpx;height:{{item.height}}rpx">
-              <view class="absolute left-0 top-0 flex items-center justify-center rounded-full whitespace-nowrap text-[24rpx] leading-[1.3] text-page-on"
+              <view class="absolute left-0 top-0 flex items-center justify-center rounded-full whitespace-nowrap text-xs leading-[1.3] text-page-on"
                     style="width:{{item.baseWidth}}rpx;height:{{item.baseHeight}}rpx;opacity:{{item.opacity}};background-color:{{item.color}};transform:scale({{item.scale}});transform-origin:0 0">{{item.text}}</view>
             </view>
           </view>
@@ -59,12 +59,12 @@
     </view>
 
     <view class="relative z-10 mt-auto flex flex-col items-center pt-3">
-      <text wx:if="{{total === 0}}" class="mb-3 text-[24rpx] text-page-on/40">读句子时长按任意单词，点「加入生词本」</text>
+      <text wx:if="{{total === 0}}" class="mb-3 text-xs text-page-on/40">读句子时长按任意单词，点「加入生词本」</text>
       <view class="flex items-center" bindtap="onOpenList" hover-class="active__opacity-60">
         <text class="text-[30rpx] leading-[1.4] text-page-on">已添加 {{total}} 个生词</text>
-        <ui-icon class="ml-1 text-[24rpx] text-page-on" name="mdi:chevron-right" />
+        <ui-icon class="ml-1 text-xs text-page-on" name="mdi:chevron-right" />
       </view>
-      <text class="mt-[12rpx] text-[24rpx] leading-[1.4] text-page-on/50">{{masteredCount}}个掌握，{{total - masteredCount}}个待掌握</text>
+      <text class="mt-[12rpx] text-xs leading-[1.4] text-page-on/50">{{masteredCount}}个掌握，{{total - masteredCount}}个待掌握</text>
     </view>
   </block>
 </view>

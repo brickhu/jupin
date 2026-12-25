@@ -46,12 +46,12 @@
   line-height: 1;
   border: 2rpx solid transparent;
 }
-.ub-hover { opacity: 0.85; }
+.ub-hover { opacity: var(--opacity-90, 0.9); }
 .ub-full { width: 100%; }
 
-.ub-s-sm { --ub-size: var(--spacing-8); --ub-pad: var(--spacing-4); font-size: var(--fontSize-xs, 24rpx); line-height: 32rpx; }
+.ub-s-sm { --ub-size: var(--spacing-8); --ub-pad: var(--spacing-4); font-size: var(--fontSize-xs, 24rpx); line-height: var(--lineHeight-tight, 32rpx); }
 /* sm 只有图标（句子屏右侧收藏/分享/详情）：命中区 64rpx，图标维持 32rpx 视觉 */
-.ub-s-sm.ub-square { font-size: var(--fontSize-md, 32rpx); line-height: 32rpx; }
+.ub-s-sm.ub-square { font-size: var(--fontSize-md, 32rpx); line-height: var(--lineHeight-tight, 32rpx); }
 .ub-s-md { --ub-size: var(--spacing-10); --ub-pad: var(--spacing-4); font-size: var(--fontSize-sm, 28rpx); line-height: 36rpx; }
 .ub-s-lg { --ub-size: var(--spacing-12); --ub-pad: var(--spacing-6); font-size: var(--fontSize-md, 32rpx); line-height: 40rpx; }
 .ub-s-xl { --ub-size: var(--spacing-16); --ub-pad: var(--spacing-8); font-size: var(--fontSize-lg, 36rpx); line-height: 44rpx; }

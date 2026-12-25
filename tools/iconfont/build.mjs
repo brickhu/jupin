@@ -268,7 +268,7 @@ function renderWxss(cache, glyphs) {
   out.push('')
   out.push('/*')
   out.push(' * 基础：1em × 1em 的盒子，用 mask 剪出图标，颜色吃 currentColor。')
-  out.push(' * ⚠️ 尺寸跟着**字号**走（1em）—— 调用方照旧写 text-32rpx 这类工具类即可，不用管宽高。')
+  out.push(' * ⚠️ 尺寸跟着**字号**走（1em）—— 调用方照旧写 text-md 这类工具类即可，不用管宽高。')
   out.push(' * ⚠️ mask-size: 100% 100% ⇒ 每个图标按自己的 viewBox 撑满盒子：不会一大一小，也不会被裁。')
   out.push(' */')
   out.push(`.${BASE_CLASS} {`)

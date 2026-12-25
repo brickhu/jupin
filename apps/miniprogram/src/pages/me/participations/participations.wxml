@@ -19,12 +19,12 @@
 
   <!-- ── 加载中 ────────────────────────────────────────────── -->
   <view class="card p-5" wx:if="{{loading}}">
-    <text class="text-28rpx text-page-on/65">正在取参与记录…</text>
+    <text class="text-sm text-page-on/65">正在取参与记录…</text>
   </view>
 
   <!-- ── 连不上（且一条都还没有）───────────────────────────── -->
   <view class="card p-5" wx:elif="{{error && rows.length === 0}}">
-    <text class="text-28rpx text-error block leading-[1.6]">{{error}}</text>
+    <text class="text-sm text-error block leading-[1.6]">{{error}}</text>
     <view class="mt-3">
       <ui-button variant="fill" color="accent" size="md" roundness="full" width="full"
                  bind:press="onRetry">重试</ui-button>
@@ -39,9 +39,9 @@
 
   <block wx:else>
     <!-- ⚠️ 有内容、但这次刷新失败：一行细提示 + 重试，保留已有记录 -->
-    <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-1 p-[20rpx] mb-[20rpx]" wx:if="{{error}}">
-      <text class="text-24rpx text-error leading-[1.6]">{{error}}</text>
-      <text class="text-24rpx text-accent ml-2" bindtap="onRetry">重试</text>
+    <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-xs p-[20rpx] mb-[20rpx]" wx:if="{{error}}">
+      <text class="text-xs text-error leading-[1.6]">{{error}}</text>
+      <text class="text-xs text-accent ml-2" bindtap="onRetry">重试</text>
     </view>
 
     <!-- ⭐ 一张卡 = 一句（设计稿 pages/readed/index）：分数 + 四维条 + 句子 + 时长/名次 -->

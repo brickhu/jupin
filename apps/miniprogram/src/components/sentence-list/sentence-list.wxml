@@ -22,9 +22,9 @@
 
   <!-- ② 一行都没有、且这次加载失败 ⇒ 错误态 + 重试 -->
   <view wx:elif="{{rows.length === 0 && error}}" class="card p-5">
-    <text class="text-28rpx text-error block leading-[1.6]">{{error}}</text>
+    <text class="text-sm text-error block leading-[1.6]">{{error}}</text>
     <view class="mt-3 rounded-[12rpx] bg-page-1 py-2" bindtap="onRetry">
-      <text class="text-28rpx text-page-on block text-center">重试</text>
+      <text class="text-sm text-page-on block text-center">重试</text>
     </view>
   </view>
 
@@ -40,10 +40,10 @@
       有内容、但这次刷新 / 翻页失败：顶部一行细提示 + 重试，**保留已有记录**。
       ⚠️ 不许把它改成"失败就清空列表"：用户已经滑到一半，一断网就回到白屏是最糟的。
     -->
-    <view wx:if="{{error}}" class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-1 p-[20rpx] mb-[20rpx] flex items-center"
+    <view wx:if="{{error}}" class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-xs p-[20rpx] mb-[20rpx] flex items-center"
           bindtap="onRetry">
-      <text class="text-24rpx text-error leading-[1.6] flex-1">{{error}}</text>
-      <text class="text-24rpx text-accent ml-2 shrink-0">重试</text>
+      <text class="text-xs text-error leading-[1.6] flex-1">{{error}}</text>
+      <text class="text-xs text-accent ml-2 shrink-0">重试</text>
     </view>
 
     <!-- ⭐ 一张卡 = 一句：主题底色 + 原文 + 译文 +（可选）右上角取消收藏 -->
@@ -60,15 +60,15 @@
       -->
       <view wx:if="{{removable}}" class="absolute right-2.5 top-2.5 w-[88rpx] h-[88rpx] flex items-center justify-center opacity-40"
             data-i="{{index}}" catchtap="onRemove">
-        <text class="text-36rpx leading-[1]">♥</text>
+        <text class="text-lg leading-[1]">♥</text>
       </view>
     </view>
 
     <!-- 底部状态：加载中 / 还能上拉 / 到底了 —— 三种只画一种 -->
     <view class="sl-foot text-center pt-3">
-      <text wx:if="{{loading}}" class="text-24rpx text-page-on/65">正在加载…</text>
-      <text wx:elif="{{more}}" class="text-24rpx text-page-on/65">上拉加载更多</text>
-      <text wx:else class="text-24rpx text-page-on/65">没有更多了</text>
+      <text wx:if="{{loading}}" class="text-xs text-page-on/65">正在加载…</text>
+      <text wx:elif="{{more}}" class="text-xs text-page-on/65">上拉加载更多</text>
+      <text wx:else class="text-xs text-page-on/65">没有更多了</text>
     </view>
   </block>
 

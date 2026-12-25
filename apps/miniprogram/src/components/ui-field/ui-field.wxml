@@ -6,7 +6,7 @@
 -->
 <view class="{{vertical ? 'flex flex-col gap-2 py-2 px-1' : 'flex items-center gap-2 py-2 px-1'}} {{disabled ? 'opacity-50' : ''}}">
   <view wx:if="{{label}}" class="{{vertical ? 'w-full' : 'w-[24%] min-w-144 flex-none box-border'}}">
-    <text class="text-sm leading-[36rpx] {{error ? 'text-error' : 'text-page-on'}}">{{label}}<text wx:if="{{required}}" class="{{error ? 'text-error' : 'text-page-on'}}">*</text></text>
+    <text class="text-sm {{error ? 'text-error' : 'text-page-on'}}">{{label}}<text wx:if="{{required}}" class="{{error ? 'text-error' : 'text-page-on'}}">*</text></text>
   </view>
   <view class="{{vertical ? 'w-full' : 'flex-1 min-w-0'}}">
     <slot />

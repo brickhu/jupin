@@ -39,7 +39,7 @@ describe('ui-input 契约', () => {
       expect(WXML, attr).toContain(attr)
     }
     expect(WXML).toContain("{{align === 'right' ? 'text-right' : 'text-left'}}")
-    expect(WXML).toContain('h-64 text-sm text-page-on')
+    expect(WXML).toContain('h-2n text-sm text-page-on')
     expect(WXML).toContain("{{disabled ? 'opacity-50' : ''}}")
     expect(WXML).toMatch(/<input\b/)
   })

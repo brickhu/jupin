@@ -32,7 +32,7 @@
                 open-type="share" data-index="{{index}}" bindtap="onItemTap"
                 hover-class="bg-page-on/5" aria-label="{{item.label}}">
           <text class="block text-[34rpx] leading-[1.4] {{item.warn ? 'text-error' : 'text-page-on'}}">{{item.label}}</text>
-          <text wx:if="{{item.desc}}" class="block mt-[4rpx] text-[24rpx] leading-[1.4] text-page-on/50">{{item.desc}}</text>
+          <text wx:if="{{item.desc}}" class="block mt-[4rpx] text-xs leading-[1.4] text-page-on/50">{{item.desc}}</text>
         </button>
         <view wx:else
               class="box-border flex flex-col items-center justify-center px-6 py-4 text-center bg-page-1 {{item.disabled ? 'opacity-40' : ''}}"
@@ -40,7 +40,7 @@
               hover-class="{{item.disabled ? 'none' : 'bg-page-on/5'}}"
               aria-role="button" aria-disabled="{{item.disabled}}" aria-label="{{item.label}}">
           <text class="block text-[34rpx] leading-[1.4] {{item.warn ? 'text-error' : 'text-page-on'}}">{{item.label}}</text>
-          <text wx:if="{{item.desc}}" class="block mt-[4rpx] text-[24rpx] leading-[1.4] text-page-on/50">{{item.desc}}</text>
+          <text wx:if="{{item.desc}}" class="block mt-[4rpx] text-xs leading-[1.4] text-page-on/50">{{item.desc}}</text>
         </view>
       </view>
     </view>

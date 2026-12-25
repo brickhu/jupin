@@ -3,7 +3,7 @@
   ⚠️ auto-height 必须是 Boolean 属性透传，否则简介不会随内容长高。
   ⚠️ placeholder-class 的字面量留在这里 —— build 才会把它改写成可用的转义类名。
 -->
-<textarea class="w-full min-h-64 text-sm text-page-on leading-[1.6] {{disabled ? 'opacity-50' : ''}}"
+<textarea class="w-full min-h-2n text-sm text-page-on leading-[1.6] {{disabled ? 'opacity-50' : ''}}"
           value="{{value}}"
           maxlength="{{maxlength}}"
           placeholder="{{placeholder}}"

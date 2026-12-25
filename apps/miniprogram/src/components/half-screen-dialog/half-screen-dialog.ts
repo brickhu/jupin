@@ -32,7 +32,7 @@ import {
  */
 const ANIM_MS = 220
 const NEXT_FRAME_MS = 20
-const GRAB_BAR_BASE_STYLE = 'opacity:0.2;'
+const GRAB_BAR_BASE_STYLE = 'opacity:var(--opacity-20);'
 /** 手指移动小于它时仍算单击（与 WeUI 拖动后吞 tap 的 slop 一致）。 */
 const DRAG_TAP_SLOP_PX = 4
 const DEFAULT_METRICS = normalizeWindowMetrics(null)

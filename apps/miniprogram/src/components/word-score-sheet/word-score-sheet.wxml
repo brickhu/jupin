@@ -31,7 +31,7 @@
             <view wx:for="{{view.sylls}}" wx:key="index" class="flex items-baseline gap-2 py-[6rpx] border-b-[1rpx] border-b-solid border-page-on/10">
               <text class="flex-1 font-jupin text-sm leading-[1.6] text-page-on">{{item.text}}</text>
               <text class="text-sm leading-[1.6] tabular-nums {{item.bad ? 'text-warning' : 'text-page-on/50'}}">{{item.scoreText}}</text>
-              <text wx:if="{{item.bad}}" class="text-[20rpx] leading-[1.4] text-warning">读错</text>
+              <text wx:if="{{item.bad}}" class="text-xxs leading-[1.4] text-warning">读错</text>
             </view>
           </view>
 
@@ -47,7 +47,7 @@
                     <text class="text-sm leading-[1.6] {{item.bad ? 'text-warning' : 'text-success'}}">{{item.judgeText}}</text>
                   </view>
                 </view>
-                <text wx:if="{{item.detailText}}" class="text-[20rpx] leading-[1.5] text-page-on/50">{{item.detailText}}</text>
+                <text wx:if="{{item.detailText}}" class="text-xxs leading-[1.5] text-page-on/50">{{item.detailText}}</text>
               </view>
             </block>
             <view wx:else class="flex flex-wrap gap-2">

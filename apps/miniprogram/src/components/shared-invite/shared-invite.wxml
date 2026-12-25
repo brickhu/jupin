@@ -5,7 +5,7 @@
 -->
 <half-screen-dialog show="{{show}}" mode="fit-content" grabber="{{true}}"
                     bind:close="onDialogClose">
-  <view slot="content" class="px-5" style="margin-bottom:-24px;">
+  <view slot="content" class="px-5 -mb-6">
     <!--
       面板 fit-content 最高 85vh；卡片自动吃掉 85vh 里除抓手 / footer / 边框 / 安全区外的全部高度：
       85vh − footer 里随屏宽缩放的 124rpx（状态行 32rpx + 按钮 92rpx）
@@ -27,16 +27,16 @@
   </view>
 
   <view slot="footer" class="flex flex-col items-center">
-    <view class="flex items-center justify-center gap-[18rpx] text-[24rpx] leading-[32rpx] text-page-on/50"
+    <view class="flex items-center justify-center gap-[18rpx] text-xs leading-tight text-page-on/50"
           bindtap="onStatusTap">
-      <ui-icon wx:if="{{participated}}" class="text-[32rpx] text-page-on" name="local:checked" />
+      <ui-icon wx:if="{{participated}}" class="text-md text-page-on" name="local:checked" />
       <text>{{myText}}</text>
-      <ui-icon class="text-[24rpx] text-page-on/50" name="mdi:chevron-right" />
+      <ui-icon class="text-xs text-page-on/50" name="mdi:chevron-right" />
     </view>
     <view class="mt-6 w-full h-[92rpx] rounded-full bg-primary text-primary-on flex items-center justify-center gap-2"
           bindtap="onJoin" hover-class="active__opacity-60">
-      <ui-icon class="text-[40rpx]" name="local:mic" />
-      <text class="text-[28rpx] leading-[40rpx]">{{ctaText}}</text>
+      <ui-icon class="text-xl" name="local:mic" />
+      <text class="text-sm leading-[40rpx]">{{ctaText}}</text>
     </view>
   </view>
 </half-screen-dialog>

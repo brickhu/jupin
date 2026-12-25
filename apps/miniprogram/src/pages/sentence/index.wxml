@@ -7,13 +7,13 @@
   <nav-bar id="nav" title="金句详情" />
 
   <view class="flex flex-col items-center justify-center gap-3 px-4 min-h-[60vh]" wx:if="{{loading}}">
-    <text class="text-28rpx text-page-on/50">正在取句子详情…</text>
+    <text class="text-sm text-page-on/50">正在取句子详情…</text>
   </view>
 
   <view class="flex flex-col items-center justify-center gap-3 px-4 min-h-[60vh]" wx:elif="{{error}}">
-    <text class="text-28rpx text-page-on/50 text-center leading-[1.6]">{{error}}</text>
+    <text class="text-sm text-page-on/50 text-center leading-[1.6]">{{error}}</text>
     <view class="mt-2 px-6 py-2 rounded-full bg-page-1" bindtap="onRetry">
-      <text class="text-28rpx text-page-on">重试</text>
+      <text class="text-sm text-page-on">重试</text>
     </view>
   </view>
 
@@ -31,23 +31,23 @@
     <!-- 三列统计：数字未知时仍显示 —，不能当成 0 -->
     <view class="grid grid-cols-3 pt-3 pb-[20rpx] border-t-[1rpx] border-t-solid border-t-page-2">
       <view class="flex flex-col items-center">
-        <text class="text-md leading-[40rpx] font-medium text-page-on">{{participantsText}}</text>
-        <text class="mt-[2rpx] text-xs leading-[32rpx] text-page-on/45">参与人数</text>
+        <text class="text-md font-medium text-page-on">{{participantsText}}</text>
+        <text class="mt-[2rpx] text-xs leading-tight text-page-on/45">参与人数</text>
       </view>
       <view class="flex flex-col items-center">
-        <text class="text-md leading-[40rpx] font-medium text-page-on">{{favoritesText}}</text>
-        <text class="mt-[2rpx] text-xs leading-[32rpx] text-page-on/45">收藏次数</text>
+        <text class="text-md font-medium text-page-on">{{favoritesText}}</text>
+        <text class="mt-[2rpx] text-xs leading-tight text-page-on/45">收藏次数</text>
       </view>
       <view class="flex flex-col items-center">
-        <text class="text-md leading-[40rpx] font-medium text-page-on">{{playsText}}</text>
-        <text class="mt-[2rpx] text-xs leading-[32rpx] text-page-on/45">播放次数</text>
+        <text class="text-md font-medium text-page-on">{{playsText}}</text>
+        <text class="mt-[2rpx] text-xs leading-tight text-page-on/45">播放次数</text>
       </view>
     </view>
 
     <!-- 新 tips：一个字段的整篇学习建议（句型骨架 / 朗读意群 / 重点词汇和短语都写在正文里） -->
     <view class="pt-5 border-t-[1rpx] border-t-solid border-t-page-2" wx:if="{{adviceText}}">
       <text class="block pl-[14rpx] text-[30rpx] leading-[40rpx] font-medium text-page-on/50">学习建议</text>
-      <text class="block mt-2 pl-[14rpx] text-[28rpx] leading-[48rpx] text-page-on/90 whitespace-pre-wrap">{{adviceText}}</text>
+      <text class="block mt-2 pl-[14rpx] text-sm leading-loose text-page-on/90 whitespace-pre-wrap">{{adviceText}}</text>
     </view>
 
     <!-- 存量旧结构化 tips：句型拆解（五类基本句型 → 成分 / 关键词 / 说明） -->
@@ -56,16 +56,16 @@
       <view class="mt-2 pl-[14rpx]">
         <view class="mb-4" wx:for="{{grammarClauses}}" wx:key="index">
           <view class="flex items-baseline flex-wrap gap-2">
-            <text class="text-[28rpx] leading-[44rpx] font-medium text-page-on">{{item.label}}</text>
+            <text class="text-sm leading-[44rpx] font-medium text-page-on">{{item.label}}</text>
             <text class="text-[26rpx] leading-[44rpx] text-page-on/50" wx:if="{{item.connector}}">连接词 {{item.connector}}</text>
           </view>
-          <text class="block text-[28rpx] leading-[48rpx] text-page-on/90">{{item.text}}</text>
+          <text class="block text-sm leading-loose text-page-on/90">{{item.text}}</text>
           <view class="mt-1" wx:for="{{item.parts}}" wx:for-item="part" wx:for-index="pi" wx:key="pi">
-            <text class="block text-[28rpx] leading-[48rpx] text-page-on/90">{{part.roleLabel}}：{{part.text}}</text>
+            <text class="block text-sm leading-loose text-page-on/90">{{part.roleLabel}}：{{part.text}}</text>
             <text class="block text-[26rpx] leading-[44rpx] text-page-on/55">{{part.note}}</text>
           </view>
           <view wx:for="{{item.modifiers}}" wx:for-item="mod" wx:for-index="mi" wx:key="mi">
-            <text class="block text-[28rpx] leading-[48rpx] text-page-on/90">{{mod.roleLabel}}：{{mod.text}}（修饰 {{mod.modifies}}）</text>
+            <text class="block text-sm leading-loose text-page-on/90">{{mod.roleLabel}}：{{mod.text}}（修饰 {{mod.modifies}}）</text>
             <text class="block text-[26rpx] leading-[44rpx] text-page-on/55">{{mod.note}}</text>
           </view>
         </view>
@@ -77,8 +77,8 @@
       <text class="block pl-[14rpx] text-[30rpx] leading-[40rpx] font-medium text-page-on/50">朗读拆解</text>
       <view class="mt-2 pl-[14rpx]">
         <view class="mb-3" wx:for="{{readingChunks}}" wx:key="index">
-          <text class="block text-[28rpx] leading-[48rpx] font-medium text-page-on/90">{{item.index}}. {{item.text}}</text>
-          <text class="block text-[28rpx] leading-[48rpx] text-page-on/80" wx:if="{{item.meaning}}">{{item.meaning}}</text>
+          <text class="block text-sm leading-loose font-medium text-page-on/90">{{item.index}}. {{item.text}}</text>
+          <text class="block text-sm leading-loose text-page-on/80" wx:if="{{item.meaning}}">{{item.meaning}}</text>
           <view wx:for="{{item.notes}}" wx:for-item="note" wx:for-index="ni" wx:key="ni">
             <text class="block text-[26rpx] leading-[44rpx] text-page-on/60">{{note}}</text>
           </view>
@@ -92,10 +92,10 @@
       <view class="mt-2 pl-[14rpx]">
         <view class="mb-3" wx:for="{{lexis}}" wx:key="index">
           <view class="flex items-baseline flex-wrap gap-2">
-            <text class="text-[28rpx] leading-[44rpx] font-medium text-page-on">{{item.text}}</text>
+            <text class="text-sm leading-[44rpx] font-medium text-page-on">{{item.text}}</text>
             <text class="text-[26rpx] leading-[44rpx] text-page-on/45">{{item.kindLabel}}</text>
           </view>
-          <text class="block text-[28rpx] leading-[48rpx] text-page-on/90">{{item.meaning}}</text>
+          <text class="block text-sm leading-loose text-page-on/90">{{item.meaning}}</text>
           <text class="block text-[26rpx] leading-[44rpx] text-page-on/55">{{item.usage}}</text>
           <text class="block text-[26rpx] leading-[44rpx] text-page-on/55" wx:if="{{item.pattern}}">结构：{{item.pattern}}</text>
         </view>
@@ -107,7 +107,7 @@
       <text class="block pl-[14rpx] text-[30rpx] leading-[40rpx] font-medium text-page-on/50">朗读技巧</text>
       <view class="mt-2 pl-[14rpx]">
         <view wx:for="{{readingTips}}" wx:key="index">
-          <text class="block text-[28rpx] leading-[48rpx] text-page-on/90">{{index + 1}}. {{item}}</text>
+          <text class="block text-sm leading-loose text-page-on/90">{{index + 1}}. {{item}}</text>
         </view>
       </view>
     </view>
@@ -117,7 +117,7 @@
       <text class="block pl-[14rpx] text-[30rpx] leading-[40rpx] font-medium text-page-on/50">语法理解</text>
       <view class="mt-2 pl-[14rpx]">
         <view wx:for="{{grammarTips}}" wx:key="index">
-          <text class="block text-[28rpx] leading-[48rpx] text-page-on/90">{{index + 1}}. {{item}}</text>
+          <text class="block text-sm leading-loose text-page-on/90">{{index + 1}}. {{item}}</text>
         </view>
       </view>
     </view>
@@ -126,10 +126,10 @@
     <view class="mt-2 " wx:if="{{words.length}}">
       <view class="flex items-center justify-between h-3n px-4 box-border bg-page-2 {{wordsExpanded ? 'rounded-t-md' : 'rounded-md'}}"
             bindtap="onToggleWords" hover-class="opacity-70">
-        <text class="text-[28rpx] leading-[40rpx] text-page-on/50">词汇表</text>
+        <text class="text-sm leading-[40rpx] text-page-on/50">词汇表</text>
         <view class="flex items-center">
           <text class="text-[30rpx] leading-[40rpx] text-page-on">{{stressSummary}}</text>
-          <ui-icon name="local:dropdown" class="ml-1 text-[28rpx] leading-none text-page-on transition-transform duration-200 {{wordsExpanded ? 'rotate-180' : ''}}" />
+          <ui-icon name="local:dropdown" class="ml-1 text-sm leading-none text-page-on transition-transform duration-200 {{wordsExpanded ? 'rotate-180' : ''}}" />
         </view>
       </view>
       <view class="px-4 bg-page-2 rounded-b-md" wx:if="{{wordsExpanded}}">
@@ -144,25 +144,25 @@
     <!-- 句子资料：和设计稿同宽同列，标签固定列宽，值从同一条竖线开始 -->
     <view class="mt-2">
       <view class="flex items-center h-3n border-b-[1rpx] border-b-solid border-b-page-2" wx:if="{{difficultyLabel}}">
-        <text class="w-[196rpx] shrink-0 pl-[14rpx] box-border text-[28rpx] leading-[40rpx] text-page-on/50">难度等级</text>
+        <text class="w-[196rpx] shrink-0 pl-[14rpx] box-border text-sm leading-[40rpx] text-page-on/50">难度等级</text>
         <view class="flex-1 min-w-0 flex items-baseline">
           <text class="text-[30rpx] leading-[40rpx] text-page-on">{{difficultyLabel}}</text>
-          <text class="ml-2 text-[28rpx] leading-[40rpx] text-page-on/50">（参考CEFR等级定义）</text>
+          <text class="ml-2 text-sm leading-[40rpx] text-page-on/50">（参考CEFR等级定义）</text>
         </view>
       </view>
       <view class="flex items-center h-3n border-b-[1rpx] border-b-solid border-b-page-2" wx:if="{{tags.length}}">
-        <text class="w-[196rpx] shrink-0 pl-[14rpx] box-border text-[28rpx] leading-[40rpx] text-page-on/50">分类</text>
+        <text class="w-[196rpx] shrink-0 pl-[14rpx] box-border text-sm leading-[40rpx] text-page-on/50">分类</text>
         <text class="flex-1 min-w-0 text-[30rpx] leading-[40rpx] text-page-on">{{tagsText}}</text>
       </view>
       <view class="flex items-center h-3n border-b-[1rpx] border-b-solid border-b-page-2" wx:if="{{author}}">
-        <text class="w-[196rpx] shrink-0 pl-[14rpx] box-border text-[28rpx] leading-[40rpx] text-page-on/50">金句出处</text>
+        <text class="w-[196rpx] shrink-0 pl-[14rpx] box-border text-sm leading-[40rpx] text-page-on/50">金句出处</text>
         <text class="flex-1 min-w-0 text-[30rpx] leading-[40rpx] text-page-on">{{author}}</text>
       </view>
       <view class="flex items-center h-3n" wx:if="{{voiceLabels.length}}">
-        <text class="w-[196rpx] shrink-0 pl-[14rpx] box-border text-[28rpx] leading-[40rpx] text-page-on/50">标准示范</text>
+        <text class="w-[196rpx] shrink-0 pl-[14rpx] box-border text-sm leading-[40rpx] text-page-on/50">标准示范</text>
         <view class="flex items-center">
           <view class="flex items-center h-[52rpx] px-[18rpx] box-border rounded-[12rpx] bg-page-1 mr-2" wx:for="{{voiceLabels}}" wx:key="*this">
-            <text class="text-[28rpx] leading-[40rpx] text-page-on">{{item}}</text>
+            <text class="text-sm leading-[40rpx] text-page-on">{{item}}</text>
             <ui-icon name="local:sound" class="ml-[6rpx] text-[26rpx] leading-none text-page-on" />
           </view>
         </view>
@@ -172,8 +172,8 @@
     <!-- 与首页共用分享菜单；这段是页面底部的紫色主操作 -->
     <view class="my-5 h-3n rounded-full bg-primary text-primary-on flex items-center justify-center"
           bindtap="onOpenQuoteShare" hover-class="opacity-80">
-      <ui-icon name="local:share" class="text-[32rpx] leading-none" />
-      <text class="ml-[12rpx] text-[32rpx] leading-[40rpx]">分享金句</text>
+      <ui-icon name="local:share" class="text-md leading-none" />
+      <text class="ml-[12rpx] text-md">分享金句</text>
     </view>
   </view>
 

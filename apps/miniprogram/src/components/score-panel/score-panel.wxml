@@ -4,7 +4,7 @@
      不要换回“直接 setData 文本”——那样没有滚动过程。
 -->
 <view class="flex items-end justify-between gap-3">
-  <view class="min-w-0 flex-none flex flex-col gap-[20rpx]" style="width:50%;max-width:160px">
+  <view class="min-w-0 flex-none flex flex-col gap-[20rpx] w-1/2 max-w-10n">
     <score-bar
       wx:for="{{rows}}"
       wx:key="key"

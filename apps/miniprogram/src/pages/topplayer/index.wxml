@@ -18,7 +18,7 @@
   </view>
 
   <!-- 当前榜口径 -->
-  <view class="mt-3 px-4 text-center text-[24rpx] leading-[32rpx] text-page-on/40">
+  <view class="mt-3 px-4 text-center text-xs leading-tight text-page-on/40">
     <text>{{hintText}}</text>
   </view>
 
@@ -43,16 +43,16 @@
     <view wx:for="{{rows}}" wx:key="userId" data-user-id="{{item.userId}}" bindtap="onRowTap"
           hover-class="active__opacity-70"
           class="flex items-center h-[112rpx] gap-[18rpx] border-b-[1rpx] border-b-solid border-b-page-2 last__border-b-transparent">
-      <text class="w-[44rpx] flex-none text-center text-[28rpx] leading-[36rpx] font-semibold tabular-nums {{item.rank <= 3 ? 'text-accent' : 'text-page-on/40'}}">{{item.rank}}</text>
+      <text class="w-[44rpx] flex-none text-center text-sm font-semibold tabular-nums {{item.rank <= 3 ? 'text-accent' : 'text-page-on/40'}}">{{item.rank}}</text>
       <image class="w-2.25n h-2.25n rounded-full flex-none bg-page-2" src="{{item.avatar}}" mode="aspectFill" />
-      <text class="flex-1 min-w-0 text-[28rpx] leading-[38rpx] text-page-on truncate">{{item.nickname}}</text>
-      <text class="flex-none text-[28rpx] leading-[38rpx] font-semibold tabular-nums text-page-on">{{item.valueText}}</text>
-      <ui-icon class="flex-none text-[28rpx] text-page-on/30" name="mdi:chevron-right" />
+      <text class="flex-1 min-w-0 text-sm leading-[38rpx] text-page-on truncate">{{item.nickname}}</text>
+      <text class="flex-none text-sm leading-[38rpx] font-semibold tabular-nums text-page-on">{{item.valueText}}</text>
+      <ui-icon class="flex-none text-sm text-page-on/30" name="mdi:chevron-right" />
     </view>
   </view>
 
   <!-- 榜单总人数说明 -->
-  <view wx:if="{{!loading && !error && rows.length > 0}}" class="mt-3 text-center text-[24rpx] leading-[32rpx] text-page-on/40">
+  <view wx:if="{{!loading && !error && rows.length > 0}}" class="mt-3 text-center text-xs leading-tight text-page-on/40">
     <text>共 {{total}} 人上榜</text>
   </view>
 </view>

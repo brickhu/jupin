@@ -22,13 +22,13 @@
   <!-- 整屏高度固定：swiper 吃剩余高度（flex-1 + min-h-0），顶栏 / 状态 / 按钮 / 最新参与都完整可见 -->
   <view wx:else class="flex-1 min-h-0 w-full flex flex-col items-center">
       <!-- 顶部：当前名次 / 总参与人数（左右箭头翻一张） -->
-      <view wx:if="{{total > 0}}" class="flex-none flex items-center gap-1 text-[24rpx] leading-[32rpx]">
+      <view wx:if="{{total > 0}}" class="flex-none flex items-center gap-1 text-xs leading-tight">
         <view class="p-1" bindtap="onPrevTap">
-          <ui-icon class="text-[24rpx] {{current <= 0 ? 'opacity-30' : ''}}" name="mdi:chevron-left" />
+          <ui-icon class="text-xs {{current <= 0 ? 'opacity-30' : ''}}" name="mdi:chevron-left" />
         </view>
         <text class="tabular-nums">{{current + 1}}<text class="text-page-on/50">/{{total}}</text></text>
         <view class="p-1" bindtap="onNextTap">
-          <ui-icon class="text-[24rpx] {{current >= total - 1 ? 'opacity-30' : ''}}" name="mdi:chevron-right" />
+          <ui-icon class="text-xs {{current >= total - 1 ? 'opacity-30' : ''}}" name="mdi:chevron-right" />
         </view>
       </view>
 
@@ -61,26 +61,26 @@
 
       <!-- 我的参与状态：已参与 → 最佳战绩；未参与 → 一句提示（整行不跳页） -->
       <view class="flex-none mt-[46rpx] px-5 flex items-center justify-center" bindtap="onStatusTap">
-        <view class="flex items-center gap-[18rpx] text-[24rpx] leading-[32rpx] text-page-on/50">
-          <ui-icon wx:if="{{participated}}" class="text-[32rpx] text-page-on" name="local:checked" />
+        <view class="flex items-center gap-[18rpx] text-xs leading-tight text-page-on/50">
+          <ui-icon wx:if="{{participated}}" class="text-md text-page-on" name="local:checked" />
           <text>{{myText}}</text>
-          <ui-icon wx:if="{{participated}}" class="text-[24rpx] text-page-on/50" name="mdi:chevron-right" />
+          <ui-icon wx:if="{{participated}}" class="text-xs text-page-on/50" name="mdi:chevron-right" />
         </view>
       </view>
 
       <!-- 参与 / 重新挑战 → 回首页并锁定这一句 -->
       <view class="flex-none self-stretch mx-5 mt-[46rpx] h-[92rpx] rounded-full bg-primary text-primary-on flex items-center justify-center gap-2"
             bindtap="onChallengeTap" hover-class="active__opacity-60">
-        <ui-icon class="text-[40rpx]" name="local:mic" />
-        <text class="text-[28rpx] leading-[40rpx]">{{ctaText}}</text>
+        <ui-icon class="text-xl" name="local:mic" />
+        <text class="text-sm leading-[40rpx]">{{ctaText}}</text>
       </view>
 
       <!-- 最新参与：头像堆栈 + 文案 → 本句的参与动态 -->
       <view wx:if="{{total > 0}}" class="flex-none mt-[46rpx] flex items-center justify-center gap-1"
             bindtap="onOpenNewest" hover-class="active__opacity-60">
         <avatar-stack avatars="{{recentAvatars}}" />
-        <text class="text-[24rpx] leading-[32rpx] text-page-on/50">最新参与</text>
-        <ui-icon class="text-[24rpx] text-page-on/50" name="mdi:chevron-right" />
+        <text class="text-xs leading-tight text-page-on/50">最新参与</text>
+        <ui-icon class="text-xs text-page-on/50" name="mdi:chevron-right" />
       </view>
   </view>
 

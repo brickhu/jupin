@@ -25,7 +25,7 @@
       <view class="absolute left-2 w-[24px] h-[24px] box-border rounded-full flex items-center justify-center bg-page-on/5 transition-opacity duration-[220ms] ease-out"
             aria-role="button" aria-label="收起"
             style="top:50%;transform:translateY(-50%);opacity:{{grabberFull && !grabberShowBar ? 1 : 0}};-webkit-backdrop-filter:blur(20rpx);backdrop-filter:blur(20rpx);">
-        <ui-icon name="local:dropdown" class="text-[12px] leading-none text-page-on" />
+        <ui-icon name="local:dropdown" class="text-xs leading-none text-page-on" />
       </view>
       <view class="w-[40px] h-[4px] rounded-[2px] bg-page-on" style="{{grabberFull && !grabberShowBar ? 'opacity:0;' : grabBarStyle}}"></view>
     </view>
@@ -38,7 +38,7 @@
         <!-- ⚠️ 不要给关闭钮加 catchtouchstart：会截断 bindtap；面板拖动按无位移抬手处理，不会误吞单击。 -->
         <view wx:if="{{closable}}" class="flex-none w-[24px] h-[24px] flex items-center justify-center bg-transparent rounded-full"
               aria-role="button" aria-label="关闭" hover-class="opacity-60" bindtap="onCloseTap">
-          <ui-icon name="local:close" class="text-[16px] leading-none" />
+          <ui-icon name="local:close" class="text-md leading-none" />
         </view>
       </view>
     </view>

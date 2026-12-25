@@ -96,7 +96,7 @@
         <view class="h-88 rounded-full flex items-center justify-center text-sm {{loading || !addable ? 'bg-page-2 text-page-on/50' : (added ? 'bg-accent/20 text-accent' : 'bg-primary text-primary-on')}}"
               bindtap="onToggleVocab"
               hover-class="{{loading || !addable || busy ? 'none' : 'active__opacity-60'}}">
-          <ui-icon class="text-[32rpx]" name="{{added ? 'local:favirite-fill' : 'local:favarite-outline'}}" />
+          <ui-icon class="text-md" name="{{added ? 'local:favirite-fill' : 'local:favarite-outline'}}" />
           <text class="ml-2">{{loading ? '加载中…' : (!addable ? '暂不可加入' : (added ? (busy ? '移除中…' : '从生词本移除') : (busy ? '加入中…' : '加入生词本')))}}</text>
         </view>
       </view>

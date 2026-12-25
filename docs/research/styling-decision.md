@@ -19,16 +19,23 @@ UnoCSS 走的是另一条路：**构建期扫源码 → 生成静态 WXSS**。�
 > 用户原话：「我发现这个项目的设计，大部分你都没采用 unocss 的原子 CSS，这个做法很不推荐。」
 > ⇒ **新写 / 改动的 UI 一律用原子类**；组件 WXSS 只留「原子类表达不了」的部分。
 > ⚠️ **2026-12 收紧**：**新界面一律 WXML + UnoCSS，不新建 WXSS**。
-> 顺序固定：先取 theme token；没有对应 token 就写最终值（`mb-[24rpx]`），不为一次性值造变量。
+> 顺序固定：先取 theme token；没有对应 token 才写最终值（`mb-[20rpx]`），不为一次性值造变量。
 > 存量已基本迁移；改到哪就换哪，不再加语义类。
 
 ### 必须
 
-0. **字号用 theme 的 `text-*`**（`text-sm/base/lg...`）；`text-*` 自带 theme 行高，
-   需要不同行高时再叠 `leading-*`。不要用 `text-[length:var(--fontSize-*)]`（只改字号、绕路）。
-0. **固定值直接写最终 rpx**：`mb-[24rpx]`、`px-[40rpx]`、`rounded-[40rpx]`。
-   不要写 `mb-[calc(var(--spacing-2)_+_var(--spacing-1))]`；只有 `env(safe-area)`、
-   百分比、运行时变量才用 `calc`。
+0. **值正好落在 token 刻度上，必须用 token 类**；只有不在刻度上的值才写最终 rpx。
+   四个数值维度各有自己的刻度，互不串用：间距（padding / margin / gap）用 `p-4` 等
+   spacing 数字；宽高 / `size` / min-max 用 `w-1n`、`h-2.25n` 等 Size token；
+   字号用 `text-xs`、`text-md` 等 fontSize token；圆角用 `rounded-sm`、`rounded-md` 等
+   borderRadius token；透明度用 `opacity-10..90`。旧数字写法 `w-64`、`text-24rpx`、
+   `rounded-1` 即使碰巧同值也不是 token，不要用。
+0. **字号用 theme 的 `text-*`**（`xxs / xs / sm / md / lg / xl / display`）；`text-*`
+   自带 theme 行高，需要不同行高时再叠行高 token（`leading-tight / normal / loose`）
+   或刻度外的最终值。不要用 `text-[24rpx]` / `text-24rpx` / `text-[length:var(--fontSize-*)]`。
+0. **间距只在刻度外写最终值**：`p-[20rpx]` 合法（20 不在 8rpx 网格上），`p-[24rpx]`
+   必须写 `p-3`。不要写 `p-[calc(var(--spacing-2)_+_var(--spacing-1))]`；只有
+   `env(safe-area)`、百分比、运行时变量才用 `calc`。
 0. **颜色透明度用 Tailwind 风格**：`text-page-on/65`、`bg-accent/8`、`border-page-on/10`。
    theme 的 hex 在 preflights 里额外导出 `--colors-<path>-rgb`（逗号分隔通道），
    theme 值写成 `rgba(var(--colors-<path>-rgb), <alpha-value>)`，所以原生 `/alpha` 能工作；
@@ -46,7 +53,7 @@ UnoCSS 走的是另一条路：**构建期扫源码 → 生成静态 WXSS**。�
 4. **状态用条件类名**：`{{on ? 'opacity-100' : 'opacity-0'}}` + `transition-* duration-* ease-*`；
    `hover-class` 也直接写工具类（`hover-class="opacity-60"`）。
 5. **颜色先走 theme token 类**（`text-page-on` / `bg-page-1` / `border-...`）；
-   透明度用 `/50` 这类原生修饰符。theme 里没有的颜色/尺寸就直接写最终值（`[24rpx]`、
+   透明度用 `/50` 这类原生修饰符。theme 里没有的颜色/尺寸就直接写最终值（`[20rpx]`、
    具体色值），不要为一次性值造变量；颜色能用 token 时不要写死 hex。
 
 ### WXSS 只允许这五类（新增前先对照）
@@ -64,18 +71,26 @@ UnoCSS 走的是另一条路：**构建期扫源码 → 生成静态 WXSS**。�
 
 ### 取值换算（差 2rpx 就是视觉 bug）
 
-- 间距 1 单位 = **8rpx**：`p-4` = 32rpx、`gap-2` = 16rpx；不是 8 的倍数用任意值 `p-[28rpx]`。
-- `w-*` / `h-*` 是 **1:1 的 rpx**（`w-96` = 96rpx）—— 和间距刻度不是一回事。
-- 字号直接写 `text-24rpx`（preset 支持 rpx 后缀）；行高 `leading-[1.4]` / `leading-none`。
-  字号不要用 `text-sm` 这类预设刻度（它和稿子的 px 不一定对得上）。
-- 圆角：`rounded-lg` = 32rpx、`rounded-full`；非刻度用 `rounded-[20rpx]`。
+- 间距 1 单位 = **8rpx**：`p-4` = 32rpx、`gap-2` = 16rpx；刻度 0–20，不是 8 的倍数
+  才用任意值（如 `p-[20rpx]`）。
+- 宽高 / `min-w` / `max-w` / `min-h` / `max-h` / `size` 走 `Numbers / Size` 刻度：
+  `w-0.5n` = 16rpx、`w-1n` = 32rpx、`w-2n` = 64rpx、`h-2.25n` = 72rpx、`max-w-10n` = 320rpx。
+  ⚠️ 单位级数字 `w-64` 和间距 token 不是一回事（`w-64` 虽同为 64rpx，但不是 Size token）；
+  超出刻度才写 `w-[136rpx]` 之类的最终值。
+- 字号：`text-xxs` = 20rpx、`text-xs` = 24rpx、`text-sm` = 28rpx、`text-md` = 32rpx、
+  `text-lg` = 36rpx、`text-xl` = 40rpx、`text-display` = 80rpx，各档自带行高。
+  行高另有 `leading-tight` = 32rpx、`leading-normal` = 35.2rpx、`leading-loose` = 48rpx；
+  其它比例行高（`leading-[1.4]` 等）按最终值写。
+- 圆角：`rounded-xs` = 8rpx、`rounded-sm` = 16rpx、`rounded-md` = 24rpx、`rounded-lg` = 32rpx、
+  `rounded-xl` = 48rpx、`rounded-2xl` = 64rpx、`rounded-full`；非刻度用 `rounded-[20rpx]`。
+- 透明度：`opacity-10..90` 对应 0.1–0.9，写 `opacity-50` 而不是 `opacity-[0.5]` /
+  `opacity-55`；内联静态透明度也归到最近整十档（动态值、动画中间帧除外）。
 - 边框：`border-2` = 2rpx、`border-[1rpx]`；方向前缀 `border-t/b/l/r-`。
 
 ### 存量（本轮不重写）
 
-手写语义类集中在**组件层**（各组件 `.wxss`；`ui-button` 那份属例外①，保留），
-页面层只剩 `streak` / `participation` / `profile` / `arena` / `energy` 五个文件还有少量规则。
-改动时逐块替换，不专门开重写任务。
+手写语义类集中在**组件层**（`app.wxss` + 6 个组件 `.wxss`；`ui-button` 那份属例外①，保留），
+页面层已无手写 WXSS，样式全部在 WXML 的 UnoCSS 类里。
 
 ---
 
@@ -199,7 +214,7 @@ UnoCSS 默认 theme   @unocss/preset-mini                   ← 默认调色板
 | 设计 token（颜色 / 间距 / 字号 / 圆角） | `theme` | 见上表 |
 | 现有工具类表达不了的新原子类 | `rules` | 空（规则全部来自 preset） |
 | 跨页面高频组合类 | `src/app.wxss` 高频组合区 | `card` + `text-page-on_*` + 按钮 `ub-*`（不再放 uno.config shortcuts） |
-| 浅 / 暗主题变量 | `preflights` | `--colors-* / --spacing-* / --fontSize-* / --borderRadius-*` 变量（浅色一份 + 暗色一份，自动切换） |
+| 浅 / 暗主题变量 | `preflights` | `--colors-* / --spacing-* / --fontSize-* / --lineHeight-* / --borderRadius-* / --opacity-*` 变量（浅色一份 + 暗色一份，自动切换） |
 | 动画 keyframes / `animate-*` | `preflights`（keyframes）+ `rules` | 标准要求（见上「原子优先」第 3 条）；现有动画仍散在组件 WXSS 里（存量） |
 | 全局基线 | `src/app.wxss` | `page {}` + 两条 `@import` + 高频组合类 |
 
@@ -297,12 +312,12 @@ WXSS 不支持 `\[` `\]` `\.` 这类转义选择器，所以 `unocss-preset-weap
 2. **`shadow-*` 输出 `px` 不是 `rpx`**：`shadow-md` → `0 4px 6px -1px`。
    旧版 preset 会 ×2 转成 rpx，v66 不转了。对阴影来说不随屏宽缩放其实更合理，**保留现状**。
 3. **刻度**：间距 1 单位 = 8rpx = 4px 等效（`p-4` → `padding: 32rpx`），与现有手写 WXSS 同刻度。
-   `w-*` / `h-*` 是 1:1 的 rpx（`w-128` → `128rpx`）。
+   宽高走 Numbers / Size token（`w-1n` → 32rpx）；无单位纯数字仍是 1:1 rpx（`w-128` → 128rpx），
+   但它不是 token，值命中 Size 刻度时必须写 token 名。
 4. **页面级样式写在模板上，不建页面语义类**。页面 WXSS 加载在 `app.wxss` 之后，
    **两个页面对同名类写不同定义时会互相「意外生效」**（历史事故：同一个 `.card`
    在两个页面长得完全不一样，而 `app.wxss` 里那份是死代码）。
-   ⚠️ 现状：大部分页面文件只剩注释；`streak` / `participation` / `profile` / `arena` / `energy`
-   五个文件还有少量手写残留（存量，未迁）。
+   ⚠️ 现状：页面层已无手写 WXSS；组件层只剩 `app.wxss` 与 6 个例外组件文件。
 
 ---
 
@@ -318,12 +333,13 @@ pnpm --filter @jushuo/miniprogram build   # 产出 dist/uno.wxss + 改写 dist/*
 
 ---
 
-## 当前状态（2026-10-19）
+## 当前状态（2026-12-25）
 
 - ✅ 已接入构建链路（含 `--watch` 下 wxml/wxss/json/ts 变更自动重同步）
 - ✅ `app.wxss` = `page {}` 基线 + 两条 `@import` + 跨页面高频组合（card / text-page-on_* / ub-*）
-- ✅ **页面模板基本全用原子类**（index / browse / tags / challenges / cookies 等页面 wxss 只剩注释）
-- ⚠️ **组件层仍是手写语义类为主** —— 本标准生效前的存量，按「存量不动」**本轮不重写**
+- ✅ **页面模板全用原子类**，页面层已无手写 WXSS；组件层只剩 `app.wxss` 与 6 个例外文件
+- ✅ **能命中 theme 刻度的字号 / 宽高 / 间距 / 行高 / 圆角 / 透明度全部用 token 类**，
+  `styles-token-guard` 守门覆盖 WXML / TS / 手写 WXSS
 - ✅ 三道构建期守卫生效（`assertWxssSafe` / `assertClassesResolve` / `assertNoModernSyntax`）
 - ✅ 迁移按 **Skyline 子集**写（不用 `:hover` / 属性选择器 / 多层 shadow）
-- ✅ 主题 token 唯一来源是 `uno.config.mjs` 的 `theme`；浅 / 暗两套由 preflights 导成 `--colors-* / --spacing-* / --fontSize-* / --borderRadius-*` 变量
+- ✅ 主题 token 唯一来源是 `uno.config.mjs` 的 `theme`；浅 / 暗两套由 preflights 导成 `--colors-* / --spacing-* / --fontSize-* / --lineHeight-* / --borderRadius-* / --opacity-*` 变量
