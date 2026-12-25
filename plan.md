@@ -218,12 +218,6 @@
 
 ### B. 工程
 
-- [ ] **B445** **全工程 CSS 数值改用设计 token：宽高 / 字号 / 间距 / 行高 / 圆角 / 透明度**
-  · 用户 2026-12-25：「现在很多地方的 CSS 都是直接用的数值变量…在 token 里面已经定义好的原子内的 CSS，就要直接用 token 里面的，而不是自己又去写一堆自定义的数值」。
-  · 以 `apps/miniprogram/uno.config.mjs` 的 `rawTheme` 为唯一刻度，扫 `apps/miniprogram/src` 的 WXML / TS / WXSS：值正好落在刻度上的字号（`text-24rpx` / `text-[24rpx]` → `text-xs` 等）、宽高（`w-64` / `w-[128rpx]` → `w-2n` 等）、行高（`leading-[32rpx]` → `leading-tight` 等）、圆角（`rounded-1` / `rounded-[16rpx]` → `rounded-xs` / `rounded-sm` 等）、透明度（静态 `opacity:.35` 归到最近整十档）与可 token 化的内联样式 / WXSS 数值统一走 token；不在刻度上的值保持不动，动态几何 / 动画中间帧保留。
-  · `styles-token-guard` 增加宽高 / 字号 / 行高 / 圆角 / 透明度守门；`docs/research/styling-decision.md` 同步为「有 token 必须用 token」的现行口径，并修正已过时的字号 / 宽高写法。
-  **做完的标志**：源码里能精确命中 token 的自定义数值类清零；相关单测、typecheck、小程序 build 与 `pnpm check` 通过。
-
 ### A. 需要你拍板（产品 / 外部）
 
 - [ ] **B95** ~~页面逐步收敛（三处 AI 锐评）~~ —— **已作废（2026-11）**：
@@ -3697,6 +3691,12 @@
   · 唯一真相是积分账本 `point_ledger`：周 / 月榜按「积分归属时刻」圈时间窗——朗读归 `submissions.created_at`、背单词归 `point_ledger.created_at`（与「近 7 日表现」同口径）；只列正常账号且该榜积分 > 0 的用户，并列 userId 升序；三榜同一响应形状（`points`），一个公开接口 `GET /api/leaderboards/points?period=week|month|total`（缺省 total）。
   · 删除旧三接口（streak / participation / cookies）及 shared 类型 / OpenAPI schema / 客户端包装；页面顶部切周榜 / 月榜 / 总榜（默认周榜），每行显示名次 / 头像 / 昵称 / 积分 + 箭头；空态 / 失败可重试 / 行点进用户主页保留。
   **做完的标志**：页面三榜均可切换并按用户积分排序；旧三榜及其接口没有残留；OpenAPI 与 shared 类型对齐；单测（含周 / 月边界）、typecheck、check:docs、小程序 build 与 `pnpm check` 通过；PRD §7.4a 同步。
+
+- [x] **B445** **全工程 CSS 数值改用设计 token：宽高 / 字号 / 间距 / 行高 / 圆角 / 透明度**
+  · 用户 2026-12-25：「现在很多地方的 CSS 都是直接用的数值变量…在 token 里面已经定义好的原子内的 CSS，就要直接用 token 里面的，而不是自己又去写一堆自定义的数值」。
+  · 以 `apps/miniprogram/uno.config.mjs` 的 `rawTheme` 为唯一刻度，扫 `apps/miniprogram/src` 的 WXML / TS / WXSS：值正好落在刻度上的字号（`text-24rpx` / `text-[24rpx]` → `text-xs` 等）、宽高（`w-64` / `w-[128rpx]` → `w-2n` 等）、行高（`leading-[32rpx]` → `leading-tight` 等）、圆角（`rounded-1` / `rounded-[16rpx]` → `rounded-xs` / `rounded-sm` 等）、透明度（静态 `opacity:.35` 归到最近整十档）与可 token 化的内联样式 / WXSS 数值统一走 token；不在刻度上的值保持不动，动态几何 / 动画中间帧保留。
+  · `styles-token-guard` 增加宽高 / 字号 / 行高 / 圆角 / 透明度守门；`docs/research/styling-decision.md` 同步为「有 token 必须用 token」的现行口径，并修正已过时的字号 / 宽高写法。
+  **做完的标志**：源码里能精确命中 token 的自定义数值类清零；相关单测、typecheck、小程序 build 与 `pnpm check` 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
