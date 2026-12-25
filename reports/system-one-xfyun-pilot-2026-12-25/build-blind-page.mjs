@@ -103,15 +103,29 @@ const $ = (id) => document.getElementById(id);
 let rater = '';
 let i = 0;
 let ratings = {};
-let dirty = false;
+let storageOk = true;
+const memoryStore = {};
 
 function lsKey() { return LS_PREFIX + rater; }
+function lsGet(k) {
+  try { return window.localStorage.getItem(k); } catch { storageOk = false; return memoryStore[k] ?? null; }
+}
+function lsSet(k, v) {
+  memoryStore[k] = v;
+  try { window.localStorage.setItem(k, v); } catch { storageOk = false; }
+}
+function showStorageState() {
+  if (!storageOk) {
+    $('savedHint').textContent = '这个浏览环境不许页面本地存储：刷新会丢分。先把 24 段打完，点“下载结果 JSON”/复制结果；最好换 Chrome 或 Safari 打开。';
+  }
+}
 function load() {
-  try { return JSON.parse(localStorage.getItem(lsKey()) || 'null') || {}; } catch { return {}; }
+  try { return JSON.parse(lsGet(lsKey()) || 'null') || {}; } catch { return {}; }
 }
 function save() {
-  localStorage.setItem(lsKey(), JSON.stringify(ratings));
-  localStorage.setItem('system-one-xfyun-pilot.last-rater', rater);
+  lsSet(lsKey(), JSON.stringify(ratings));
+  lsSet('system-one-xfyun-pilot.last-rater', rater);
+  showStorageState();
 }
 function ratedCount() { return Object.keys(ratings).filter(k => Number.isFinite(ratings[k] && ratings[k].rating)).length; }
 function render() {
@@ -150,12 +164,17 @@ for (let v = 1; v <= 10; v++) {
   $('scale').append(b);
 }
 $('startBtn').onclick = () => {
-  rater = ($('rater').value || '').trim() || 'rater-1';
-  localStorage.setItem('system-one-xfyun-pilot.last-rater', rater);
-  ratings = load();
-  i = ITEMS.findIndex(it => !ratings[it.id] || !Number.isFinite(ratings[it.id].rating));
-  if (i < 0) i = 0;
-  showTask();
+  try {
+    rater = ($('rater').value || '').trim() || 'rater-1';
+    lsSet('system-one-xfyun-pilot.last-rater', rater);
+    ratings = load();
+    i = ITEMS.findIndex(it => !ratings[it.id] || !Number.isFinite(ratings[it.id].rating));
+    if (i < 0) i = 0;
+    showStorageState();
+    showTask();
+  } catch (err) {
+    $('savedHint').textContent = '页面脚本出错：' + (err && err.message ? err.message : err) + '。请换 Chrome/Safari 打开，或把这个错误告诉我。';
+  }
 };
 $('prev').onclick = () => { if (i > 0) { i--; $('audio').pause(); render(); } };
 $('next').onclick = () => {
@@ -180,7 +199,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowRight' && !$('next').disabled) $('next').click();
   if (e.key === 'ArrowLeft' && !$('prev').disabled) $('prev').click();
 });
-try { const last = localStorage.getItem('system-one-xfyun-pilot.last-rater'); if (last) $('rater').value = last; } catch {}
+{ const last = lsGet('system-one-xfyun-pilot.last-rater'); if (last) $('rater').value = last; }
 </script>
 </body>
 </html>

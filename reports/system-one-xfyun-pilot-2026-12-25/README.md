@@ -44,11 +44,17 @@
 
 ## 盲评怎么用（下一步）
 
-1. 用浏览器打开 `blind-listen.html`（可 `open` 本机文件）。输入评审代号，例如 `rater-1`；按 1–10 给每段“整体读得怎么样”打分。24 段约 5 分钟。
+1. 用**真正的浏览器**打开这个页面（不要在聊天窗口里的 HTML 预览中点按钮，它可能不执行脚本）：
+   推荐先在本目录跑 `python3 -m http.server 8787 --bind 127.0.0.1`，然后浏览器打开 `http://127.0.0.1:8787/blind-listen.html`；
+   或者从 Finder 里对 `blind-listen.html` 右键 → 打开方式 → Chrome/Safari（`file://` 下页面本地存储可能被禁，页面会在页面内提示并且仍可内存评分，但刷新会丢分）。
+   输入评审代号，例如 `rater-1`；按 1–10 给每段“整体读得怎么样”打分。24 段约 5 分钟。
 2. 打完点“下载结果 JSON”，把文件放到本目录 `ratings/rater-1.json`；2–3 位评审各打一份，页面/本地存储互不共享（评审代号区分）。
 3. 评完再算人评一致性、与两家分数的 Spearman / 分组一致率 / 评分离散度。**在看到人评之前不调 prompt**。
 
 ⚠️ 盲评页只放原文/音频/编号；不要打开 `manifest.json` 或 `system-one-runs.json` 后打分（会把名字与机器分带进判断）。
+
+> 2026-12-25 修：`blind-listen.html` 的按钮在 Safari / 预览 iframe 里可能因为 `localStorage` 抛 SecurityError 而无反应。
+> 现在所有存储访问都包在 try/catch 里并退回内存；若环境禁了本地存储，页面会提示“刷新会丢分”。用本地 HTTP 服务打开最稳。
 
 ## 读这份 pilot 的限制
 
