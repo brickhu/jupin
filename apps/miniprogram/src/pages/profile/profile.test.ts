@@ -64,4 +64,14 @@ describe('个人主页 · 2026-12-25 设计稿', () => {
     expect(WXML_NO_COMMENTS).toContain('shrink-0 whitespace-nowrap text-[24rpx] leading-[32rpx] text-page-on/50">关注')
     expect(WXML_NO_COMMENTS).toContain('shrink-0 whitespace-nowrap text-[24rpx] leading-[32rpx] text-page-on/50">粉丝')
   })
+
+  it('个人简介在页面尾部，有内容才渲染；空白等同没有', () => {
+    expect(TS).toContain("bioText: (p.bio ?? '').trim()")
+    expect(WXML_NO_COMMENTS).toContain('wx:if="{{bioText}}"')
+    expect(WXML_NO_COMMENTS).toContain('>{{bioText}}</text>')
+    expect(WXML_NO_COMMENTS).toContain('>个人简介</text>')
+    const introAt = WXML_NO_COMMENTS.indexOf('{{bioText}}</text>')
+    const levelsAt = WXML_NO_COMMENTS.indexOf('wx:for="{{levelRows}}"')
+    expect(introAt).toBeGreaterThan(levelsAt)
+  })
 })

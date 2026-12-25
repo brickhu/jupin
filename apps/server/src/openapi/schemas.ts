@@ -1429,6 +1429,8 @@ export const PublicProfileResponseSchema = okEnvelope(
       id: z.number().int(),
       nickname: z.string().nullable(),
       avatarUrl: z.string().nullable(),
+      /** ⭐ 个人简介（users.bio；null = 没填；主页尾部只在有内容时展示） */
+      bio: z.string().nullable(),
       streakDays: z.number().int(),
       conqueredCount: z.number().int(),
       /** ⭐ 积分：只增不减的参与累积（prd §7.6a；不可花） */

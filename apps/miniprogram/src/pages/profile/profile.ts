@@ -24,6 +24,7 @@ import * as me from '../../lib/store'
  * ⚠️ 数据只有**一个来源**：GET /api/profile/:id；onShow 每次都现取。
  * ⚠️ 页面不显示能量 / 饼干 / 挑战回合 —— 这些不属于这张对外 performance 名片。
  *    分享按钮只在本人主页（与关注按钮同一位置）；访客主页只显示关注。
+ *    个人简介在页面最尾部，`bio` trim 后非空才显示（没有就整块不渲染）。
  */
 
 /** 当前已换址的 fileID —— 用来丢弃「换到一半又被换掉」的旧结果 */
@@ -44,6 +45,8 @@ Page({
     followerCount: 0,
     showFollowButton: false,
     showShareButton: false,
+    /** ⭐ 个人简介：trim 后为空就是没有，尾部整块不渲染 */
+    bioText: '',
     conqueredCount: 0,
     pointsMain: '0',
     pointsSuffix: '',
@@ -112,6 +115,7 @@ Page({
       followerCount: p.followerCount,
       showFollowButton: !p.isSelf,
       showShareButton: p.isSelf,
+      bioText: (p.bio ?? '').trim(),
       conqueredCount: p.conqueredCount,
       pointsMain: points.main,
       pointsSuffix: points.suffix,

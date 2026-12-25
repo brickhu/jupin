@@ -1509,6 +1509,8 @@ export interface UserProfileResponse {
   id: number
   nickname: string | null
   avatarUrl: string | null
+  /** ⭐ 个人简介（users.bio；null = 没填 / 已清空；页面只在其非空时展示） */
+  bio: string | null
   /** 连续朗读天数（服务端现算的视图，不是库里那一列） */
   streakDays: number
   /** 朗读金句数：拿到过分数的去重句子数 */

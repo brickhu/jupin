@@ -99,6 +99,7 @@ challengeRoutes.openapi(challengeAudioRoute, async (c) => {
  *   · 匿名 / 看自己 → weekly.viewer=null（端侧不画「你」那条线）；
  *   · 已加入的访客 → 多给**自己的** 7 日积分；不泄漏别人的。
  * ⚠️ 页面已删掉能量 / 饼干 / 挑战回合；这些是账号余额或旧口径，不再属于这张对外名片。
+ *    个人简介 `bio` 在响应里（页面最尾部按非空显示），不是私有字段。
  * ⚠️ 被禁用的账号一律 404（不是 403）：不该告诉陌生人「这里有个人被封了」。
  */
 const publicProfileRoute = createRoute({
@@ -128,6 +129,7 @@ profileRoutes.openapi(publicProfileRoute, async (c) => {
       id: users.id,
       nickname: users.nickname,
       avatarUrl: users.avatarUrl,
+      bio: users.bio,
       status: users.status,
     })
     .from(users)
@@ -164,6 +166,7 @@ profileRoutes.openapi(publicProfileRoute, async (c) => {
       id: u.id,
       nickname: u.nickname,
       avatarUrl: u.avatarUrl,
+      bio: u.bio,
       streakDays: streak.streakDays,
       conqueredCount,
       points,
