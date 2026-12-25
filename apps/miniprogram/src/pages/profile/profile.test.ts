@@ -6,19 +6,41 @@ const DIR = fileURLToPath(new URL('./', import.meta.url))
 const read = (p: string) => readFileSync(p, 'utf-8')
 const WXML = read(DIR + 'profile.wxml')
 const TS = read(DIR + 'profile.ts')
+const JSON_CONF = read(DIR + 'profile.json')
+const WXML_NO_COMMENTS = WXML.replace(/<!--[\s\S]*?-->/g, '')
 
-/** 个人主页上的积分（prd §7.6a）：只增不减的参与累积，独立于饼干（不可花、不读饼干流水） */
-describe('个人主页 · 积分展示', () => {
-  it('页面显示积分，数据来自公开主页响应的 points', () => {
-    expect(WXML).toContain('{{pointsText}}')
-    expect(WXML).toContain('只增不减、不可花')
-    expect(TS).toContain('pointsText: compactNumber(p.points)')
+/**
+ * 个人主页（prd §7.10，2026-12-25 设计稿 v3）
+ * —— 公开 performance 名片：关注、近 7 日表现、概要三卡、CEFR 参与统计。
+ */
+describe('个人主页 · 2026-12-25 设计稿', () => {
+  it('显示近 7 日表现、概要三卡与 CEFR 参与统计', () => {
+    expect(WXML_NO_COMMENTS).toContain('近 7 日表现')
+    expect(WXML_NO_COMMENTS).toContain('weekChart.segments')
+    expect(WXML_NO_COMMENTS).toContain('{{conqueredCount}}')
+    expect(WXML_NO_COMMENTS).toContain('{{pointsMain}}')
+    expect(WXML_NO_COMMENTS).toContain('{{streakDays}}')
+    expect(WXML_NO_COMMENTS).toContain('wx:for="{{levelRows}}"')
+    expect(TS).toContain('buildWeekChart(p.weekly)')
+    expect(TS).toContain('buildLevelRows(p.levelStats)')
   })
 
-  it('积分不放进可点进「我的饼干」的 cookieRows 里', () => {
-    const rows = TS.slice(TS.indexOf('function toCookieRows'), TS.indexOf('Page({'))
-    expect(rows).not.toContain('积分')
-    const pointsRow = WXML.slice(WXML.indexOf('{{pointsText}}') - 500, WXML.indexOf('{{pointsText}}'))
-    expect(pointsRow).not.toContain('onOpenCookies')
+  it('不把私有的账户余额和旧口径搬上主页', () => {
+    for (const word of ['饼干', '能量', '挑战回合', '分享']) {
+      expect(WXML_NO_COMMENTS, word + ' 不该出现在个人主页').not.toContain(word)
+    }
+    expect(JSON_CONF).not.toContain('enableShareAppMessage')
+    expect(JSON_CONF).not.toContain('enableShareTimeline')
+    expect(TS).not.toContain('onShareAppMessage')
+    expect(TS).not.toContain('cookieRows')
+  })
+
+  it('关注：本人不画按钮；按钮切换走 onFollowTap', () => {
+    expect(WXML_NO_COMMENTS).toContain('wx:if="{{showFollowButton}}"')
+    expect(WXML_NO_COMMENTS).toContain("isFollowing ? '已关注' : '关注'")
+    expect(WXML_NO_COMMENTS).toContain('bindtap="onFollowTap"')
+    expect(TS).toContain('showFollowButton: !p.isSelf')
+    expect(TS).toContain('followUser(this.viewId)')
+    expect(TS).toContain('unfollowUser(this.viewId)')
   })
 })

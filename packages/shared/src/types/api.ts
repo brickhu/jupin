@@ -1472,16 +1472,37 @@ export interface MeResponse {
 }
 
 /**
- * ⭐⭐ 「个人主页」的数据 —— 按**用户 id** 取一份
- *    （GET /api/profile/:id，不需要登录）。
+ * ⭐ 一个 CEFR 等级的金句参与统计（prd §7.10）。
  *
- * ⚠️⚠️ 这一页对**所有人**都长一样，包括我自己：一份数据、一套渲染。
- *    链接就是这一页的地址，转发出去谁打开看到的都是同一个人的主页。
- *    所以这里给的是**这一页要画的全部字段**（含能量 / 解冻卡）——
- *    不再是「本人一套、访客一套」。
+ * ⚠️ 只统计**已确认**的参与；`minScore/maxScore` 是这些句子的**已确认最佳分**的
+ *    min / max（不是历次提交的极值）。没有参与的档也返回：count=0、两个分数都是 null。
+ */
+export interface ProfileLevelStat {
+  level: ArticleLevel
+  count: number
+  minScore: number | null
+  maxScore: number | null
+}
+
+/**
+ * ⭐ 个人主页「近 7 日表现」的折线数据。
  *
- * ⚠️ 代价讲清楚：这一份是**公开数据**，加字段前先问一句
- *    「它值不值得给陌生人看」。openid / status / 榜单明细这些与主页无关的都不给。
+ * 7 个北京时间自然日（旧→新，最后一天是今天）；数值是当天获得的积分。
+ * ⚠️ `viewer` 只有「看的人已加入且不是本人」时才有；匿名 / 看自己时为 null ——
+ *    null 与 `[0,…]` 不同：前者是不该画第二条线，后者是画一条贴着 0 的线。
+ */
+export interface ProfileWeekly {
+  days: string[]
+  owner: number[]
+  viewer: number[] | null
+}
+
+/**
+ * ⭐⭐ 「个人主页」的数据 —— 按**用户 id** 取一份（GET /api/profile/:id，公开）。
+ *
+ * ⚠️ 内容对所有人都一样；只有三样按「看的人」变化：`isSelf`、`isFollowing`、
+ *    `weekly.viewer`。`isFollowing` 对本人 / 匿名恒 false；viewer 序列绝不含别人的分数。
+ * ⚠️ 这是**公开数据**：能量、饼干、账号状态、openid 这些不属于 performance 的东西一律不给。
  */
 export interface UserProfileResponse {
   /** 用户 id —— 拼分享路径用：/pages/profile/profile?u=<id> */
@@ -1490,14 +1511,28 @@ export interface UserProfileResponse {
   avatarUrl: string | null
   /** 连续朗读天数（服务端现算的视图，不是库里那一列） */
   streakDays: number
-  /** 参与场次：拿到过分数的去重句子数 */
+  /** 朗读金句数：拿到过分数的去重句子数 */
   conqueredCount: number
-  /** 挑战回合：打分成功的提交数 */
-  challengedRounds: number
-  /** ⭐ 饼干：累计获得 + 可用 */
-  cookies: CookieView
   /** ⭐ 积分：只增不减的参与累积（prd §7.6a；不可花） */
   points: number
+  /** 我关注了多少人（主页主人的关注数） */
+  followingCount: number
+  /** 多少人关注了主页主人 */
+  followerCount: number
+  /** 看的人有没有关注主页主人（本人 / 匿名恒 false） */
+  isFollowing: boolean
+  /** 看的人是不是主页主人（匿名恒 false） */
+  isSelf: boolean
+  weekly: ProfileWeekly
+  /** A1→C2 固定六档 */
+  levelStats: ProfileLevelStat[]
+}
+
+/** ⭐ PUT / DELETE /api/user/follows/{userId} 的响应（幂等；计数为请求之后的权威值） */
+export interface FollowStateResponse {
+  userId: number
+  following: boolean
+  followerCount: number
 }
 
 /**

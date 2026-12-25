@@ -66,6 +66,7 @@ const P = {
   submissionsRoute: 'apps/server/src/routes/submissions.ts',
   favorites: 'apps/server/src/services/favorites.ts',
   participationLikes: 'apps/server/src/services/participation-likes.ts',
+  follows: 'apps/server/src/services/follows.ts',
   userService: 'apps/server/src/services/user.ts',
   userRoute: 'apps/server/src/routes/user.ts',
   authRoute: 'apps/server/src/routes/auth.ts',
@@ -122,6 +123,14 @@ const TABLE_OWNERS: Record<string, TableRule> = {
   participation_likes: {
     owners: [P.participationLikes],
     note: 'setParticipationLike（点赞 / 取消）；参与行被重建清掉时由外键级联删除',
+  },
+  /**
+   * ⭐ **关注关系**（2026-12-25）：单向关注 — 唯一写入方 setFollow（关注 / 取关）。
+   * 计数与主页 isFollowing 都从这张表现算，不落缓存。
+   */
+  user_follows: {
+    owners: [P.follows],
+    note: 'setFollow（关注 / 取关）',
   },
   /**
    * ⭐ **词典词条缓存**：全站词级缓存（prd §7.12）。

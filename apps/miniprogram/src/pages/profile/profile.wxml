@@ -1,109 +1,134 @@
 <!--
-  ⭐ 「个人主页」—— 按**用户 id** 取一份数据，一页一套渲染。
+  ⭐ 「个人主页」—— 按用户 id 取一份（prd §7.10，2026-12-25 设计稿 v3）。
 
-  ⚠️⚠️ 没有「本人视角 / 访客视角」之分：?u=<id> 就是这一页的地址，
-     转发出去谁打开看到的都是同一个人的主页（包括我自己那份）。
-       · 带 ?u=<id> → 看那一份
-       · 不带       → 看自己的（id 从 store 的 profile 里取）
-  ⚠️ 三个成长值**分开展示、不合成总分** —— 每个数各自回答一个问题，
-     相加之后没人解释得清那个数是怎么来的。
-  ⚠️ 这里**不放**「连战记录 / 参与场次 / 我的挑战」入口：
-     那是**看的人的私有列表**，而这一页是给所有人看的（入口在用户面板菜单里）。
+  ⚠️ 公开主页：内容对所有人一样，按「看的人」只变三样：关注按钮（本人不显示）、
+      isFollowing（已关注浅底态）、周图的「你」那条线（只有已加入且不是本人时才有）。
+  ⚠️ 不显示能量 / 饼干 / 挑战回合 / 分享；这些不在对外 performance 名片上。
+  ⚠️ 图表坐标都是 rpx（卡片内宽 574rpx），全部在 lib/profile-view.ts 里换算。
 -->
-<view class="px-3 pb-[60rpx] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
 
-  <!-- ⭐ 启动遮罩：身份解析完成前整页盖住（见 components/boot-overlay） -->
+<view class="min-h-[100vh] box-border bg-page-1 pb-6" style="padding-top:{{navTop}}px">
   <boot-overlay />
-  <nav-bar id="nav" title="朗读挑战者" />
+  <nav-bar id="nav" title="个人主页" />
 
-  <!-- ── 正在取 / 取不到 ────────────────────────────────────────
-       ⚠️ 「取不到」只有两种：id 不存在（链接失效 / 账号被关 —— 服务端一律 404）
-          与网络失败。**还没有我的 id** 不是错误，见下面的「加入」。 -->
-  <view class="bg-page-1 rounded-2.5 p-5" wx:if="{{loading}}">
-    <text class="text-28rpx text-page-on/65">正在取主页…</text>
+  <!-- 正在取 / 取不到：设计稿未画，保留可用的最简单形态 -->
+  <view class="px-6 pt-4" wx:if="{{loading}}">
+    <text class="block py-6 text-[28rpx] leading-[40rpx] text-page-on/60">正在取主页…</text>
   </view>
-  <view class="bg-page-1 rounded-2.5 p-5" wx:elif="{{error}}">
-    <text class="text-28rpx text-error block leading-[1.6]">{{error}}</text>
+  <view class="px-6 pt-4" wx:elif="{{error}}">
+    <text class="block text-[28rpx] leading-[40rpx] text-error">{{error}}</text>
+    <view class="mt-3 inline-flex items-center rounded-full border border-solid border-page-on/30 px-5 py-2" bindtap="onRetry">
+      <text class="text-[26rpx] leading-[32rpx] text-page-on/70">重试</text>
+    </view>
+  </view>
+
+  <!-- 还没加入：没有主页可取（不是错误） -->
+  <view class="flex flex-col items-center gap-4 px-6 pt-10" wx:elif="{{!hasProfile}}">
+    <text class="text-[28rpx] leading-[40rpx] text-page-on/60">还没加入句拼</text>
+    <view class="flex h-[72rpx] items-center justify-center rounded-full bg-accent px-5" bindtap="onJoin" hover-class="active__opacity-60">
+      <text class="text-[28rpx] font-semibold leading-[40rpx] text-primary-on">加入</text>
+    </view>
   </view>
 
   <block wx:else>
-    <!-- ── 头部：头像 / 「加入」 + 昵称 + 能量 ────────────────────
-         ⚠️ 昵称下面那行与**用户面板**同一套口径（⚡ 能量 N% / ♾️（截止 …）），
-            它是**只有本人能看到的模块**：服务端对别人的主页不给这两项（见 share.ts）。
-         ⚠️ 还没有我的 id（= 还没加入）时这一格画「加入」按钮：
-            没有账号就没有主页可看，而「未设置昵称 / 能量 0 点」都是**有账号**的口吻。
-         ⚠️ 两种形态尺寸一样（112rpx），换形态时布局不跳。 -->
-    <view class="bg-page-1 rounded-2.5 p-4 flex items-center">
-      <view class="w-[112rpx] h-[112rpx] rounded-full flex items-center justify-center shrink-0 bg-accent text-accent-on text-sm font-medium leading-none" wx:if="{{!hasProfile}}" bindtap="onJoin"
-            hover-class="active__opacity-60">加入</view>
-      <image wx:else class="w-[112rpx] h-[112rpx] rounded-full bg-page-2" src="{{avatarSrc}}" mode="aspectFill" />
-      <view class="ml-3 flex-1">
-        <text class="text-34rpx font-semibold text-page-on block">{{nickname}}</text>
-        <text class="text-24rpx text-page-on/50 block mt-1" wx:if="{{hasEnergy}}" bindtap="onEnergy"
-              hover-class="active__opacity-60">{{energyLine}} ›</text>
-      </view>
-      <!-- ⭐ 分享按钮必须是 button[open-type=share]：小程序里只有它能主动拉起转发 -->
-      <button class="shrink-0 w-72 h-72 p-0 m-0 rounded-full bg-[#EEECFD] flex items-center justify-center leading-none after__border-none" open-type="share" wx:if="{{hasProfile}}">
-        <ui-icon class="text-32rpx" name="mdi:share-variant" />
-      </button>
-    </view>
+    <view class="flex flex-col gap-6 px-6 pt-4">
 
-    <!-- ── 成绩：三个数 + 三个成长值 ──────────────────────────────
-         ⚠️ 三个数是**纯统计**（连续天数 / 参与场次 / 挑战回合），不带 ›、点了不跳：
-            这一页对所有人一样，而「连战记录 / 参与场次 / 我的挑战」打开的是
-            **看的人自己**的私有列表 —— 在别人的主页上那是错的。
-         ⚠️ 每行成长值自己带 border-t，**第一行那条线就是与上面三格的分界** ——
-            所以这里不放分隔线、也不放「成长值」小标题（留着会变成线 + 标题 + 线）。 -->
-    <view class="bg-page-1 rounded-2.5 p-4 mt-3" wx:if="{{hasProfile}}">
-      <view class="flex items-center">
-        <view class="flex-1 text-center">
-          <view class="flex items-baseline justify-center">
-            <text class="text-40rpx font-bold text-page-on">{{streakText}}</text>
+      <!-- 身份 + 关注 -->
+      <view class="flex items-center gap-4">
+        <image class="h-[128rpx] w-[128rpx] shrink-0 rounded-full bg-page-2" src="{{avatarSrc}}" mode="aspectFill" />
+        <view class="min-w-0 flex-1">
+          <text class="block text-[40rpx] font-semibold leading-[48rpx] text-page-on">{{nickname}}</text>
+          <view class="mt-1 flex items-center gap-5">
+            <text class="text-[24rpx] leading-[32rpx] text-page-on/50">关注 <text class="text-[28rpx] font-semibold leading-[32rpx] text-page-on">{{followingCount}}</text></text>
+            <text class="text-[24rpx] leading-[32rpx] text-page-on/50">粉丝 <text class="text-[28rpx] font-semibold leading-[32rpx] text-page-on">{{followerCount}}</text></text>
           </view>
-          <text class="text-22rpx text-page-on/50 block mt-[12rpx]">连续天数</text>
         </view>
-        <view class="w-[1rpx] h-[56rpx] bg-page-2"></view>
-        <view class="flex-1 text-center">
-          <view class="flex items-baseline justify-center">
-            <text class="text-40rpx font-bold text-page-on">{{conqueredCount}}</text>
-            <text class="text-24rpx text-page-on/50 ml-1">场</text>
-          </view>
-          <text class="text-22rpx text-page-on/50 block mt-[12rpx]">参与场次</text>
-        </view>
-        <view class="w-[1rpx] h-[56rpx] bg-page-2"></view>
-        <view class="flex-1 text-center">
-          <view class="flex items-baseline justify-center">
-            <text class="text-40rpx font-bold text-page-on">{{rounds}}</text>
-            <text class="text-24rpx text-page-on/50 ml-1">次</text>
-          </view>
-          <text class="text-22rpx text-page-on/50 block mt-[12rpx]">挑战回合</text>
+        <view wx:if="{{showFollowButton}}"
+              class="flex h-[72rpx] shrink-0 items-center justify-center rounded-full px-5 {{isFollowing ? 'bg-page-2' : 'bg-accent'}} {{followBusy ? 'opacity-50' : ''}}"
+              bindtap="onFollowTap" hover-class="active__opacity-60">
+          <text class="text-[28rpx] font-semibold leading-[40rpx] {{isFollowing ? 'text-page-on/50' : 'text-primary-on'}}">{{isFollowing ? '已关注' : '关注'}}</text>
         </view>
       </view>
 
-      <!-- ⭐ 积分（prd §7.6a）：只增不减的参与累积，不可花；与饼干分开。
-           ⚠️ 不在 cookieRows 里 —— 那一组点了会进「我的饼干」流水；积分详情（总数 + 流水）入口在用户面板右上角。 -->
-      <view class="mt-3 pt-3 border-t-[1rpx] border-t-solid border-t-page-2">
-        <view class="flex items-center">
-          <text class="text-36rpx">⭐</text>
-          <text class="text-28rpx text-page-on font-medium ml-2 flex-1">积分</text>
-          <text class="text-36rpx font-bold text-page-on">{{pointsText}}</text>
+      <!-- 近 7 日表现 -->
+      <view class="flex flex-col gap-3 rounded-md bg-page-2 p-5">
+        <view class="flex items-center justify-between">
+          <text class="text-[28rpx] font-semibold leading-[36rpx] tracking-[0.6rpx] text-primary">近 7 日表现</text>
+          <text class="text-[24rpx] font-medium leading-[32rpx] text-accent-strong" bindtap="onWeekHelp">？</text>
         </view>
-        <text class="text-22rpx text-page-on/50 block mt-1 leading-[1.6]">每次确认成绩都会累积，只增不减、不可花</text>
+
+        <view class="relative h-[292rpx] w-full">
+          <view wx:for="{{weekChart.grids}}" wx:key="key" class="absolute" style="{{item.style}}"></view>
+          <text wx:for="{{weekChart.yLabels}}" wx:key="key" class="absolute" style="{{item.style}}">{{item.text}}</text>
+
+          <!-- 先灰（你）后橙（主页主人）：两线同值时橙线压在最上 -->
+          <view wx:for="{{weekChart.segments}}" wx:key="key" class="absolute" style="{{item.style}}"></view>
+          <view wx:for="{{weekChart.rings}}" wx:key="key" class="absolute" style="{{item.style}}"></view>
+          <view wx:for="{{weekChart.dots}}" wx:key="key" class="absolute" style="{{item.style}}"></view>
+
+          <text wx:for="{{weekChart.xLabels}}" wx:key="key" class="absolute" style="{{item.style}}">{{item.text}}</text>
+        </view>
+
+        <view class="flex flex-col gap-0">
+          <view class="flex items-center justify-between">
+            <view class="flex min-w-0 items-center gap-2">
+              <view class="h-[16rpx] w-[16rpx] shrink-0 rounded-full bg-accent"></view>
+              <text class="truncate text-[24rpx] leading-[35rpx] text-primary">{{nickname}}</text>
+            </view>
+            <text class="ml-2 shrink-0 text-[24rpx] font-semibold leading-[48rpx] text-primary">{{weekChart.ownerTotal}} <text class="text-[24rpx] font-normal">分</text></text>
+          </view>
+          <view wx:if="{{weekChart.hasViewer}}" class="flex items-center justify-between">
+            <view class="flex min-w-0 items-center gap-2">
+              <view class="h-[16rpx] w-[16rpx] shrink-0 rounded-full" style="background:var(--colors-primary-weak);opacity:.35"></view>
+              <text class="text-[24rpx] leading-[35rpx] text-primary">你</text>
+            </view>
+            <text class="ml-2 shrink-0 text-[24rpx] font-semibold leading-[48rpx] text-primary">{{weekChart.viewerTotal}} <text class="text-[24rpx] font-normal">分</text></text>
+          </view>
+        </view>
       </view>
 
-      <!-- ⭐ 饼干那两个数**可点** —— 点进「我的饼干」看流水（那页回答"这些是哪来的"）。
-           ⚠️ 只有**看自己**的主页才有这个入口：看别人的时候那两行照样显示（饼干是公开的），
-              但流水是私事 ⇒ hasProfile 之外的判断见 profile.ts 的 hasEnergy 说明。 -->
-      <view class="mt-3 pt-3 border-t-[1rpx] border-t-solid border-t-page-2" wx:for="{{cookieRows}}" wx:key="key">
-        <view class="flex items-center" bindtap="onOpenCookies" hover-class="active__opacity-60">
-          <text class="text-36rpx">{{item.icon}}</text>
-          <text class="text-28rpx text-page-on font-medium ml-2 flex-1">{{item.name}}</text>
-          <text class="text-36rpx font-bold text-page-on">{{item.value}}</text>
-          <text class="text-24rpx text-page-on/50 ml-2" wx:if="{{isMe}}">›</text>
+      <!-- 概要：听读 / 积分 / 连战 -->
+      <view class="flex flex-col gap-3">
+        <text class="text-[24rpx] font-semibold leading-[32rpx] tracking-[2.4rpx] text-page-on/70">概要</text>
+        <view class="flex items-stretch gap-2">
+          <view class="flex min-w-0 flex-1 flex-col gap-1 rounded-sm bg-page-2 px-3 py-2">
+            <text class="text-[24rpx] leading-[32rpx] text-page-on/50">听读</text>
+            <view class="flex items-center justify-between">
+              <text class="text-[40rpx] leading-[56rpx] text-page-on">{{conqueredCount}}<text class="text-[24rpx] text-page-on/50">句</text></text>
+              <text class="text-[40rpx] leading-[56rpx]">💬</text>
+            </view>
+          </view>
+          <view class="flex min-w-0 flex-1 flex-col gap-1 rounded-sm bg-page-2 px-3 py-2">
+            <text class="text-[24rpx] leading-[32rpx] text-page-on/50">积分</text>
+            <view class="flex items-center justify-between">
+              <text class="text-[40rpx] leading-[56rpx] text-page-on">{{pointsMain}}<text wx:if="{{pointsSuffix}}" class="text-[24rpx] text-page-on/50">{{pointsSuffix}}</text></text>
+              <text class="text-[40rpx] leading-[56rpx]">⭐</text>
+            </view>
+          </view>
+          <view class="flex min-w-0 flex-1 flex-col gap-1 rounded-sm bg-page-2 px-3 py-2">
+            <text class="text-[24rpx] leading-[32rpx] text-page-on/50">连战</text>
+            <view class="flex items-center justify-between">
+              <text class="text-[40rpx] leading-[56rpx] text-page-on">{{streakDays}}<text class="text-[24rpx] text-page-on/50">天</text></text>
+              <text class="text-[40rpx] leading-[56rpx]">🔥</text>
+            </view>
+          </view>
         </view>
-        <text class="text-22rpx text-page-on/50 block mt-1 leading-[1.6]">{{item.blurb}}</text>
+      </view>
+
+      <!-- 金句参与统计：A1→C2 六档；长度 = 参与句数；右边是 [最低 - 最高] 分数范围 -->
+      <view class="flex flex-col gap-4">
+        <view wx:for="{{levelRows}}" wx:key="level" class="flex items-center justify-between gap-2">
+          <view class="flex min-w-0 items-center gap-2">
+            <text class="w-[48rpx] shrink-0 text-[28rpx] font-semibold leading-[48rpx] text-page-on">{{item.level}}</text>
+            <view wx:if="{{item.barWidth > 0}}" class="h-[16rpx] shrink-0 rounded-full" style="{{item.barStyle}}"></view>
+            <text class="whitespace-nowrap text-[24rpx] font-semibold leading-[48rpx] text-page-on">{{item.count}} 句</text>
+          </view>
+          <view class="flex shrink-0 items-center gap-2">
+            <text class="whitespace-nowrap text-[24rpx] font-medium leading-[48rpx] text-page-on/50">{{item.rangeText}}</text>
+            <ui-icon class="text-[24rpx] leading-none opacity-50" name="mdi:chevron-right" />
+          </view>
+        </view>
       </view>
     </view>
   </block>
-
 </view>

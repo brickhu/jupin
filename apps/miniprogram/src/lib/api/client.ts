@@ -16,6 +16,7 @@ import type {
   ProfileUpdate,
   ProfileUpdateResponse,
   UserProfileResponse,
+  FollowStateResponse,
   ArticleFavoriteCountsResponse,
   ArticlePlayStatsResponse,
   FavoritedResponse,
@@ -1585,11 +1586,20 @@ export function fetchSubmissionStatus(submissionId: string): Promise<SubmissionS
 /**
  * ⭐ **个人主页** —— 按用户 id 取一份，公开路径、不需要登录。
  *
- * ⚠️ 同一个 id 对所有人都返回同一份（包括我自己）：一页一套渲染，
- *    没有「本人 / 访客」两套数据（见服务端 routes/share.ts）。
+ * ⚠️ 内容对所有人一样；按「看的人」变的只有 isSelf / isFollowing / weekly.viewer。
+ *    本人不画关注按钮、也不画「你」那条线（见服务端 routes/public.ts）。
  */
 export function fetchUserProfile(userId: number): Promise<UserProfileResponse> {
   return request<UserProfileResponse>('/api/profile/' + userId)
+}
+
+/** ⭐ 关注 / 取关（2026-12-25）—— 两个都是幂等写，响应里的 followerCount 是写后的权威值。 */
+export function followUser(userId: number): Promise<FollowStateResponse> {
+  return request<FollowStateResponse>('/api/user/follows/' + userId, { method: 'PUT' })
+}
+
+export function unfollowUser(userId: number): Promise<FollowStateResponse> {
+  return request<FollowStateResponse>('/api/user/follows/' + userId, { method: 'DELETE' })
 }
 
 /**

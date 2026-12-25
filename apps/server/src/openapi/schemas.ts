@@ -41,6 +41,10 @@ import type {
   Gender,
   MeResponse,
   ProfileUpdateResponse,
+  ProfileLevelStat,
+  ProfileWeekly,
+  UserProfileResponse,
+  FollowStateResponse,
   ParticipationRecord,
   ParticipationsResponse,
   WxacodeResponse,
@@ -1399,7 +1403,26 @@ export const SubmissionAudioResponseSchema = okEnvelope(
   z.object({ audio: SubmissionAudioRefSchema.nullable() }).openapi('SubmissionAudioResponse'),
 )
 
-/** 单人主页（`GET /api/profile/:id`）—— 公开，不含"我的"私有数据 */
+/** 一个 CEFR 等级的金句参与统计（prd §7.10） */
+export const ProfileLevelStatSchema = z
+  .object({
+    level: ArticleLevelSchema,
+    count: z.number().int().min(0),
+    minScore: z.number().nullable(),
+    maxScore: z.number().nullable(),
+  })
+  .openapi('ProfileLevelStat')
+
+/** 个人主页「近 7 日表现」：7 个北京时间日；viewer 未登录 / 看自己时为 null */
+export const ProfileWeeklySchema = z
+  .object({
+    days: z.array(z.string()),
+    owner: z.array(z.number()),
+    viewer: z.array(z.number()).nullable(),
+  })
+  .openapi('ProfileWeekly')
+
+/** 单人主页（`GET /api/profile/:id`）—— 公开，按 viewer 只多给 isFollowing / isSelf / weekly.viewer */
 export const PublicProfileResponseSchema = okEnvelope(
   z
     .object({
@@ -1408,12 +1431,27 @@ export const PublicProfileResponseSchema = okEnvelope(
       avatarUrl: z.string().nullable(),
       streakDays: z.number().int(),
       conqueredCount: z.number().int(),
-      challengedRounds: z.number().int(),
-      cookies: CookieViewSchema,
       /** ⭐ 积分：只增不减的参与累积（prd §7.6a；不可花） */
       points: z.number().int().min(0),
+      followingCount: z.number().int().min(0),
+      followerCount: z.number().int().min(0),
+      isFollowing: z.boolean(),
+      isSelf: z.boolean(),
+      weekly: ProfileWeeklySchema,
+      levelStats: z.array(ProfileLevelStatSchema),
     })
     .openapi('PublicProfileResponse'),
+)
+
+/** `PUT / DELETE /api/user/follows/{userId}` 的响应（幂等；计数为写完后的权威值） */
+export const FollowStateResponseSchema = okEnvelope(
+  z
+    .object({
+      userId: z.number().int(),
+      following: z.boolean(),
+      followerCount: z.number().int().min(0),
+    })
+    .openapi('FollowStateResponse'),
 )
 
 /* ---------- ⭐ 词典与生词本（prd §7.12） ---------- */
@@ -1709,6 +1747,11 @@ type _SubAudioParity = Equal<
   SubmissionAudioResponse
 >
 
+type _UserProfileParity = Equal<z.infer<typeof PublicProfileResponseSchema>['data'], UserProfileResponse>
+type _ProfileWeeklyParity = Equal<z.infer<typeof ProfileWeeklySchema>, ProfileWeekly>
+type _ProfileLevelStatParity = Equal<z.infer<typeof ProfileLevelStatSchema>, ProfileLevelStat>
+type _FollowStateParity = Equal<z.infer<typeof FollowStateResponseSchema>['data'], FollowStateResponse>
+
 // ⚠️ 这两个常量是为了让上面三个类型别名**不被 TS 当成未使用而忽略**（noUnusedLocals 场景）。
 //    它们没有任何运行期意义，但删掉会让上面的漂移检查静默失效。
 const _parityChecks: [
@@ -1766,7 +1809,11 @@ const _parityChecks: [
   _FavCountItemParity,
   _FavCountsParity,
   _SubAudioParity,
-] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true]
+  _UserProfileParity,
+  _ProfileWeeklyParity,
+  _ProfileLevelStatParity,
+  _FollowStateParity,
+] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true]
 void _parityChecks
 
 /**

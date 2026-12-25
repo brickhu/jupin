@@ -21,6 +21,7 @@ import { cronRoutes, cronRuntime } from './routes/cron'
 import { challengeRoutes, profileRoutes } from './routes/public'
 import { favoritesRoutes, favoritedRoutes } from './routes/favorites'
 import { participationLikesRoutes } from './routes/participation-likes'
+import { followsRoutes } from './routes/follows'
 import { dictRoutes } from './routes/dict'
 import { vocabRoutes } from './routes/vocab'
 import { articleRoutes } from './routes/article'
@@ -215,6 +216,12 @@ app.route('/api/stats', statsRoutes)
 app.route('/api/tags', tagsRoutes)
 // ⭐ 公开页面：个人主页 /api/profile/:id、挑战详情 /api/challenge/:sid
 app.route('/api/challenge', challengeRoutes)
+/**
+ * ⭐ 个人主页是公开读，但「你」的 7 日线、isFollowing、isSelf 要看 viewer：
+ *    挂可选身份（匿名 = 0，不 401），不是 authMiddleware（不拦未加入）。
+ *    ⚠️ 必须在 app.route 之前，否则路由拿不到 userId。
+ */
+app.use('/api/profile/*', optionalAuthMiddleware)
 app.route('/api/profile', profileRoutes)
 
 /**
@@ -305,6 +312,8 @@ app.route('/api/user/favorites', favoritesRoutes)
  * 挂 `/api/user/*` 下 ⇒ 走全站 authMiddleware（点赞要身份）。
  */
 app.route('/api/user/participation-likes', participationLikesRoutes)
+/** ⭐ 关注 / 取关（2026-12-25）：单向、幂等 —— 同样在 /api/user/* 下受鉴权保护。 */
+app.route('/api/user/follows', followsRoutes)
 /**
  * ⭐ **生词本**：列表 / 加入 / 移出 / 已掌握 / 到期复习（prd §7.12）。
  * 挂 `/api/user/vocab` ⇒ 自动受 `/api/user/*` 的鉴权保护。

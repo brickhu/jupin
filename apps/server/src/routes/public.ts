@@ -13,10 +13,11 @@ import { submissions, users } from '../db/schema'
 import { playbackRefOf } from '../services/recording'
 import { describe } from '../services/submission-view'
 import { getTotalConquered } from '../services/conquest'
-import { challengeStats } from '../services/submission'
-import { readCookies } from '../services/cookies'
 import { readPoints } from '../services/points'
 import { readStreakView } from '../services/streak'
+import { readFollowCounts, readIsFollowing } from '../services/follows'
+import { lastSevenDays, readLevelStats, readWeeklyPoints } from '../services/profile-stats'
+import { today as todayKey } from '@jushuo/shared'
 import { viewerIsOwner } from '../services/viewer'
 import type { Variables } from '../middleware/auth'
 
@@ -91,15 +92,13 @@ challengeRoutes.openapi(challengeAudioRoute, async (c) => {
 })
 
 /**
- * ⭐⭐ 「个人主页」—— 按**用户 id** 取一份，**不需要登录**。
+ * ⭐⭐ 「个人主页」—— 按**用户 id** 取一份，公开读（2026-12-25 重做成 performance 主页）。
  *
- * ⚠️⚠️ 它对**所有人**都长一样，包括我自己：一份数据、一套渲染。
- *    链接就是这一页的地址（/pages/profile/profile?u=<id>），
- *    转发出去谁打开看到的都是同一个人的主页 —— 不分「本人 / 访客」。
- *
- * ⚠️ 代价讲清楚：这一份是**公开数据**。加字段前先问一句
- *    「它值不值得给陌生人看」；账号状态 / openid 这些与主页无关的一律不给。
- *
+ * 内容对所有人都一样；只有三样跟着「看的人」变：`isSelf`、`isFollowing`、`weekly.viewer`。
+ * `/api/profile/*` 挂 optionalAuth（已加入才有 viewerId，匿名 = 0），所以：
+ *   · 匿名 / 看自己 → weekly.viewer=null（端侧不画「你」那条线）；
+ *   · 已加入的访客 → 多给**自己的** 7 日积分；不泄漏别人的。
+ * ⚠️ 页面已删掉能量 / 饼干 / 挑战回合；这些是账号余额或旧口径，不再属于这张对外名片。
  * ⚠️ 被禁用的账号一律 404（不是 403）：不该告诉陌生人「这里有个人被封了」。
  */
 const publicProfileRoute = createRoute({
@@ -142,23 +141,22 @@ profileRoutes.openapi(publicProfileRoute, async (c) => {
    * ⚠️ 与 /api/user/me 是**同一批事实、同一个算法**，否则同一个人在两个页面两个数：
    *    · 连续天数取**现算的视图**（不是 users.streak_days 那一列 —— 它要等下一次
    *      提交才会变小，拿它显示会出现「主页说连续 9 天、其实早就断了」）
-   *    · 能量同样**先补足再读**（readEnergy，惰性 + 幂等）
+   * ⚠️ 积分 / 等级统计 / 周表现都是**现算**，不往 users 上加缓存列（第二份真相）。
    */
-  /**
-   * ⭐⭐ 「谁在看」只决定**哪些模块给**，不决定数据本身：
-   *    · 成绩（连续天数 / 参与场次 / 挑战回合 / 成长值）→ 给所有人
-   *    · 能量 / 解冻卡 → **只给本人**：那是账号余额，不是主页该给别人看的东西
-   *      （所以对别人连读都不读，而不是「读了再藏起来」）
-   */
-  // ⚠️ 公开接口：只给公开成绩。能量 / 解冻卡是账号余额，走 /api/user/*（端侧融合）
-
-  const [conqueredCount, stats, cookies, points, streak] = await Promise.all([
+  const viewerId = c.get('userId') || 0
+  const isSelf = viewerId === u.id
+  const day = todayKey()
+  const [conqueredCount, points, streak, followCounts, ownerWeek, levelStats] = await Promise.all([
     getTotalConquered(u.id),
-    challengeStats(u.id),
-    readCookies(u.id),
     readPoints(u.id),
     readStreakView(u.id),
+    readFollowCounts(u.id),
+    readWeeklyPoints(u.id, day),
+    readLevelStats(u.id),
   ])
+  const isFollowing = await readIsFollowing(viewerId, u.id)
+  /** 「你」只在已加入且不是本人时才有；匿名 / 看自己时 null（不是 [0,…]）。 */
+  const viewerWeek = !isSelf && viewerId > 0 ? await readWeeklyPoints(viewerId, day) : null
 
   return c.json({
     ok: true,
@@ -168,9 +166,17 @@ profileRoutes.openapi(publicProfileRoute, async (c) => {
       avatarUrl: u.avatarUrl,
       streakDays: streak.streakDays,
       conqueredCount,
-      challengedRounds: stats.challengedRounds,
-      cookies,
       points,
+      followingCount: followCounts.followingCount,
+      followerCount: followCounts.followerCount,
+      isFollowing,
+      isSelf,
+      weekly: {
+        days: lastSevenDays(day),
+        owner: ownerWeek,
+        viewer: viewerWeek,
+      },
+      levelStats,
     },
   }, 200)
 })

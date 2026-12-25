@@ -1059,6 +1059,25 @@ export const participationLikes = mysqlTable('participation_likes', {
   index('participation_likes_user_time_idx').on(t.userId, t.createdAt),
 ])
 
+/**
+ * ⭐ **关注关系**（prd §7.10，2026-12-25 定）—— 单向关注，不是好友。
+ *
+ * ⚠️ 复合主键 `(follower_id, followee_id)` 同时保证「同一个人对同一个人最多一行」，
+ *    所以 PUT / DELETE 都能幂等；关注自己由服务层挡住（不靠表约束）。
+ * ⚠️ 关注 / 粉丝列表页还没做，这张表目前只服务主页的计数和 `isFollowing`。
+ */
+export const userFollows = mysqlTable('user_follows', {
+  /** 点「关注」的人 */
+  followerId: int('follower_id').notNull().references(() => users.id),
+  /** 被关注的主页主人 */
+  followeeId: int('followee_id').notNull().references(() => users.id),
+  createdAt: datetime('created_at', { mode: 'date', fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+}, (t) => [
+  primaryKey({ columns: [t.followerId, t.followeeId] }),
+  /** 数粉丝 / 按时间往后翻（列表页以后会用） */
+  index('user_follows_followee_time_idx').on(t.followeeId, t.createdAt),
+])
+
 /** 订阅记录 */
 export const subscriptions = mysqlTable('subscriptions', {
   id: int('id').autoincrement().primaryKey(),
