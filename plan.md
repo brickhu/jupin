@@ -27,19 +27,11 @@
 
 ## 在做
 
-- [ ] **B438** **个人主页按最终设计稿重做（关注 / 近 7 日表现 / CEFR 金句参与统计）**
-  · 2026-12-25 用户定稿（OpenPencil「个人主页改造 · v3」）：头部只留头像 / 昵称 / 关注·粉丝 / 关注按钮；
-    「概要」三卡：听读句数 / 积分 / 连战；「近 7 日表现」双线（昵称 vs 你）按日积分；
-    最下方六档 CEFR 每档：色条长度 = 参与句数 + 句数 + `最低 - 最高` 分数范围 + ›。
-    移除挑战回合、饼干、能量、分享、简介与加入时间。
-  · 关注是单向关系：`user_follows(follower_id, followee_id)`；公开主页返回 followerCount / followingCount / isFollowing
-    （`/api/profile/:id` 走 optionalAuth 才能带出 viewer 的「你」与「已关注」）；新增
-    `PUT/DELETE /api/user/follows/{userId}`（幂等，禁止关注自己、目标须为 normal）。关注 / 粉丝列表与取关确认本次不做。
-  · 近 7 日积分按北京时间切天，朗读归 submission.created_at（achievedAt）、背单词归 ledger.created_at；
-    viewer 仅在已登录且不是本人时给。等级统计在已确认 participations 上按 articles.difficulty 分组
-    （句数、该用户每句最佳分的 min / max）；A1→C2 六档固定返回（无参与 count 0、分数 null）。
-  **做完的标志**：迁移 / shared 类型 / OpenAPI schema / 路由对齐；服务获取关注状态、7 日双线、等级统计；
-    小程序新主页按稿绘制（loading / error 保留）且无旧字段；关注按钮切换与计数；新增测试与全量 `pnpm check` 绿。
+- [ ] **B439** **撤掉录音态隐藏词块（金句复述）功能；首页 CTA 改「跟读金句，说出腔调」**
+  · 用户 2026-12-25：隐藏词块功能暂时干掉（实测对很多用户门槛太高）；首页文案「复述金句说出腔调」改「跟读金句说出腔调」。
+  · 删除随机掩码 `recite-hide`、圆点占位、`masked` props / 分段渲染 / 相关单测；录音态恢复完整原文显示，提示改回「录音中，朗读完句子自动结束」；保留 B411 的整词下划线与底部译文、保留所有评分/接口。
+  · 首页 idle 大胶囊文案改为「跟读金句，说出腔调」；PRD §5 / §7.2 当前口径同步（撤掉金句复述与圆点规则），旧任务仅留历史记录。
+  **做完的标志**：小程序源码 / 测试无 masked、recite-hide、圆点占位残留；录音态整句原文完整显示且有整词下划线；文案「跟读金句，说出腔调」；typecheck / test / build / check:docs 通过；PRD 同步。
 
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
@@ -3648,6 +3640,20 @@
   · 修：事务里先 `const result = await tx.insert(...).onDuplicateKeyUpdate(...)`，再 `await ensurePendingParticipation(...)`，最后 `return result`。
   · `ensurePendingParticipation` 首次建行 attempts 按 scored 提交数现算，不能写死 1，供回填复用。给受影响的缺行/缺指针数据做一次性回填（只取每句最新 scored；最新未确认→恢复；最新已确认→不回填，避免复活历史旧单）。
   **做完的标志**：单测能钉住事务顺序/不早退；本地回填后 user315 article7ebc 参与行存在且 pending=最新 c83c；GET /api/user/participation/{id} 返回 pendingSubmissionId/pendingScore；typecheck/test/check:docs 通过。
+
+- [x] **B438** **个人主页按最终设计稿重做（关注 / 近 7 日表现 / CEFR 金句参与统计）**
+  · 2026-12-25 用户定稿（OpenPencil「个人主页改造 · v3」）：头部只留头像 / 昵称 / 关注·粉丝 / 关注按钮；
+    「概要」三卡：听读句数 / 积分 / 连战；「近 7 日表现」双线（昵称 vs 你）按日积分；
+    最下方六档 CEFR 每档：色条长度 = 参与句数 + 句数 + `最低 - 最高` 分数范围 + ›。
+    移除挑战回合、饼干、能量、分享、简介与加入时间。
+  · 关注是单向关系：`user_follows(follower_id, followee_id)`；公开主页返回 followerCount / followingCount / isFollowing
+    （`/api/profile/:id` 走 optionalAuth 才能带出 viewer 的「你」与「已关注」）；新增
+    `PUT/DELETE /api/user/follows/{userId}`（幂等，禁止关注自己、目标须为 normal）。关注 / 粉丝列表与取关确认本次不做。
+  · 近 7 日积分按北京时间切天，朗读归 submission.created_at（achievedAt）、背单词归 ledger.created_at；
+    viewer 仅在已登录且不是本人时给。等级统计在已确认 participations 上按 articles.difficulty 分组
+    （句数、该用户每句最佳分的 min / max）；A1→C2 六档固定返回（无参与 count 0、分数 null）。
+  **做完的标志**：迁移 / shared 类型 / OpenAPI schema / 路由对齐；服务获取关注状态、7 日双线、等级统计；
+    小程序新主页按稿绘制（loading / error 保留）且无旧字段；关注按钮切换与计数；新增测试与全量 `pnpm check` 绿。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
