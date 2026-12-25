@@ -27,13 +27,6 @@
 
 ## 在做
 
-- [ ] **B437** **修未确认成绩丢失：submit 事务的早 return 让 ensurePendingParticipation 永远不执行**
-  · 用户 2026-12-25：录音提测出分后没确认，异常退出再回来，待确认成绩没了。
-  · 根因：`routes/submissions.ts` 事务回调里 `return tx.insert(...)` 后还有 `await ensurePendingParticipation(...)`（死代码）；首次提交有 `scored` 行却无 participations 行 / 无 pending 指针，重开 app 就看不到待确认。
-  · 修：事务里先 `const result = await tx.insert(...).onDuplicateKeyUpdate(...)`，再 `await ensurePendingParticipation(...)`，最后 `return result`。
-  · `ensurePendingParticipation` 首次建行 attempts 按 scored 提交数现算，不能写死 1，供回填复用。给受影响的缺行/缺指针数据做一次性回填（只取每句最新 scored；最新未确认→恢复；最新已确认→不回填，避免复活历史旧单）。
-  **做完的标志**：单测能钉住事务顺序/不早退；本地回填后 user315 article7ebc 参与行存在且 pending=最新 c83c；GET /api/user/participation/{id} 返回 pendingSubmissionId/pendingScore；typecheck/test/check:docs 通过。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3634,6 +3627,13 @@
   · 新增 `services/content-language.ts` + tinyld：非拉丁文字直接拒；拉丁语言识别非英文且与英文原文 token 重叠 <50% 拒；实际判定顺序在 content-asr 调 transcriptMatchOf 之前。
   · 更新 shared/server 单测覆盖阈值边界、语言硬门槛、数字仍等价；PRD/注释/plan 同步。
   **做完的标志**：shared matcher / content-language / content-asr 测试；全量 typecheck/test/check:docs/build 通过；真标准音回归正常出分。
+
+- [x] **B437** **修未确认成绩丢失：submit 事务的早 return 让 ensurePendingParticipation 永远不执行**
+  · 用户 2026-12-25：录音提测出分后没确认，异常退出再回来，待确认成绩没了。
+  · 根因：`routes/submissions.ts` 事务回调里 `return tx.insert(...)` 后还有 `await ensurePendingParticipation(...)`（死代码）；首次提交有 `scored` 行却无 participations 行 / 无 pending 指针，重开 app 就看不到待确认。
+  · 修：事务里先 `const result = await tx.insert(...).onDuplicateKeyUpdate(...)`，再 `await ensurePendingParticipation(...)`，最后 `return result`。
+  · `ensurePendingParticipation` 首次建行 attempts 按 scored 提交数现算，不能写死 1，供回填复用。给受影响的缺行/缺指针数据做一次性回填（只取每句最新 scored；最新未确认→恢复；最新已确认→不回填，避免复活历史旧单）。
+  **做完的标志**：单测能钉住事务顺序/不早退；本地回填后 user315 article7ebc 参与行存在且 pending=最新 c83c；GET /api/user/participation/{id} 返回 pendingSubmissionId/pendingScore；typecheck/test/check:docs 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
