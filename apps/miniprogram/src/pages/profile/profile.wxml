@@ -41,8 +41,8 @@
         <view class="min-w-0 flex-1">
           <text class="block text-[40rpx] font-semibold leading-[48rpx] text-page-on">{{nickname}}</text>
           <view class="mt-1 flex items-center gap-5">
-            <text class="shrink-0 whitespace-nowrap text-[24rpx] leading-[32rpx] text-page-on/50">关注 <text class="text-[28rpx] font-semibold leading-[32rpx] text-page-on">{{followingCount}}</text></text>
-            <text class="shrink-0 whitespace-nowrap text-[24rpx] leading-[32rpx] text-page-on/50">粉丝 <text class="text-[28rpx] font-semibold leading-[32rpx] text-page-on">{{followerCount}}</text></text>
+            <text class="shrink-0 whitespace-nowrap text-xs leading-[32rpx] text-page-on/50">关注 <text class=" font-semibold leading-[32rpx] text-page-on">{{followingCount}}</text></text>
+            <text class="shrink-0 whitespace-nowrap text-xs leading-[32rpx] text-page-on/50">粉丝 <text class=" font-semibold leading-[32rpx] text-page-on">{{followerCount}}</text></text>
           </view>
         </view>
         <button wx:if="{{showShareButton}}"
@@ -62,7 +62,7 @@
       <view class="flex flex-col gap-3 rounded-md bg-page-2 p-5">
         <view class="flex items-center justify-between">
           <text class="text-[28rpx] font-semibold leading-[36rpx] tracking-[0.6rpx] text-primary">近 7 日表现</text>
-          <text class="text-[24rpx] font-medium leading-[32rpx] text-accent-strong" bindtap="onWeekHelp">？</text>
+          <text class="text-xs font-medium leading-[32rpx] text-accent-strong" bindtap="onWeekHelp">？</text>
         </view>
 
         <view class="relative h-[292rpx] w-full">
@@ -81,42 +81,42 @@
           <view class="flex items-center justify-between">
             <view class="flex min-w-0 items-center gap-2">
               <view class="h-[16rpx] w-[16rpx] shrink-0 rounded-full bg-accent"></view>
-              <text class="truncate text-[24rpx] leading-[35rpx] text-primary">{{nickname}}</text>
+              <text class="truncate text-xs leading-[35rpx] text-primary">{{nickname}}</text>
             </view>
-            <text class="ml-2 shrink-0 text-[24rpx] font-semibold leading-[48rpx] text-primary">{{weekChart.ownerTotal}} <text class="text-[24rpx] font-normal">分</text></text>
+            <text class="ml-2 shrink-0 text-xs font-semibold leading-[48rpx] text-primary">{{weekChart.ownerTotal}} <text class="text-xs font-normal">分</text></text>
           </view>
           <view wx:if="{{weekChart.hasViewer}}" class="flex items-center justify-between">
             <view class="flex min-w-0 items-center gap-2">
               <view class="h-[16rpx] w-[16rpx] shrink-0 rounded-full" style="background:var(--colors-primary-weak);opacity:.35"></view>
-              <text class="text-[24rpx] leading-[35rpx] text-primary">你</text>
+              <text class="text-xs leading-[35rpx] text-primary">你</text>
             </view>
-            <text class="ml-2 shrink-0 text-[24rpx] font-semibold leading-[48rpx] text-primary">{{weekChart.viewerTotal}} <text class="text-[24rpx] font-normal">分</text></text>
+            <text class="ml-2 shrink-0 text-xs font-semibold leading-[48rpx] text-primary">{{weekChart.viewerTotal}} <text class="text-xs font-normal">分</text></text>
           </view>
         </view>
       </view>
 
       <!-- 概要：听读 / 积分 / 连战 -->
       <view class="flex flex-col gap-3">
-        <text class="text-[24rpx] font-semibold leading-[32rpx] tracking-[2.4rpx] text-page-on/70">概要</text>
+        <text class="text-xs font-semibold leading-[32rpx] tracking-[2.4rpx] text-page-on/70">概要</text>
         <view class="flex items-stretch gap-2">
           <view class="flex min-w-0 flex-1 flex-col gap-1 rounded-sm bg-page-2 px-3 py-2">
-            <text class="text-[24rpx] leading-[32rpx] text-page-on/50">听读</text>
+            <text class="text-xs leading-[32rpx] text-page-on/50">听读</text>
             <view class="flex items-center justify-between">
-              <text class="text-[40rpx] leading-[56rpx] text-page-on">{{conqueredCount}}<text class="text-[24rpx] text-page-on/50">句</text></text>
+              <text class="text-[40rpx] leading-[56rpx] text-page-on">{{conqueredCount}}<text class="text-xs text-page-on/50">句</text></text>
               <text class="text-[40rpx] leading-[56rpx]">💬</text>
             </view>
           </view>
           <view class="flex min-w-0 flex-1 flex-col gap-1 rounded-sm bg-page-2 px-3 py-2">
-            <text class="text-[24rpx] leading-[32rpx] text-page-on/50">积分</text>
+            <text class="text-xs leading-[32rpx] text-page-on/50">积分</text>
             <view class="flex items-center justify-between">
-              <text class="text-[40rpx] leading-[56rpx] text-page-on">{{pointsMain}}<text wx:if="{{pointsSuffix}}" class="text-[24rpx] text-page-on/50">{{pointsSuffix}}</text></text>
+              <text class="text-[40rpx] leading-[56rpx] text-page-on">{{pointsMain}}<text wx:if="{{pointsSuffix}}" class="text-xs text-page-on/50">{{pointsSuffix}}</text></text>
               <text class="text-[40rpx] leading-[56rpx]">⭐</text>
             </view>
           </view>
           <view class="flex min-w-0 flex-1 flex-col gap-1 rounded-sm bg-page-2 px-3 py-2">
-            <text class="text-[24rpx] leading-[32rpx] text-page-on/50">连战</text>
+            <text class="text-xs leading-[32rpx] text-page-on/50">连战</text>
             <view class="flex items-center justify-between">
-              <text class="text-[40rpx] leading-[56rpx] text-page-on">{{streakDays}}<text class="text-[24rpx] text-page-on/50">天</text></text>
+              <text class="text-[40rpx] leading-[56rpx] text-page-on">{{streakDays}}<text class="text-xs text-page-on/50">天</text></text>
               <text class="text-[40rpx] leading-[56rpx]">🔥</text>
             </view>
           </view>
@@ -129,18 +129,18 @@
           <view class="flex min-w-0 items-center gap-2">
             <text class="w-[48rpx] shrink-0 text-[28rpx] font-semibold leading-[48rpx] text-page-on">{{item.level}}</text>
             <view wx:if="{{item.barWidth > 0}}" class="h-[16rpx] shrink-0 rounded-full" style="{{item.barStyle}}"></view>
-            <text class="whitespace-nowrap text-[24rpx] font-semibold leading-[48rpx] text-page-on">{{item.count}} 句</text>
+            <text class="whitespace-nowrap text-xs font-semibold leading-[48rpx] text-page-on">{{item.count}} 句</text>
           </view>
           <view class="flex shrink-0 items-center gap-2">
-            <text class="whitespace-nowrap text-[24rpx] font-medium leading-[48rpx] text-page-on/50">{{item.rangeText}}</text>
-            <ui-icon class="text-[24rpx] leading-none opacity-50" name="mdi:chevron-right" />
+            <text class="whitespace-nowrap text-xs font-medium leading-[48rpx] text-page-on/50">{{item.rangeText}}</text>
+            <ui-icon class="text-xs leading-none opacity-50" name="mdi:chevron-right" />
           </view>
         </view>
       </view>
 
       <!-- 个人简介：放到页面尾部；没填 / 全空白时整块不渲染，不留空行 -->
       <view wx:if="{{bioText}}" class="flex flex-col gap-2 border-t-[1rpx] border-t-solid border-t-page-2 pt-5">
-        <text class="text-[24rpx] font-semibold leading-[32rpx] tracking-[2.4rpx] text-page-on/70">个人简介</text>
+        <text class="text-xs font-semibold leading-[32rpx] tracking-[2.4rpx] text-page-on/70">个人简介</text>
         <text class="block text-[28rpx] leading-[44rpx] text-page-on/80">{{bioText}}</text>
       </view>
     </view>
