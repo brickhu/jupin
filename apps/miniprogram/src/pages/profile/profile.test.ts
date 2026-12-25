@@ -26,21 +26,31 @@ describe('个人主页 · 2026-12-25 设计稿', () => {
   })
 
   it('不把私有的账户余额和旧口径搬上主页', () => {
-    for (const word of ['饼干', '能量', '挑战回合', '分享']) {
+    for (const word of ['饼干', '能量', '挑战回合']) {
       expect(WXML_NO_COMMENTS, word + ' 不该出现在个人主页').not.toContain(word)
     }
-    expect(JSON_CONF).not.toContain('enableShareAppMessage')
-    expect(JSON_CONF).not.toContain('enableShareTimeline')
-    expect(TS).not.toContain('onShareAppMessage')
     expect(TS).not.toContain('cookieRows')
   })
 
-  it('关注：本人不画按钮；按钮切换走 onFollowTap', () => {
-    expect(WXML_NO_COMMENTS).toContain('wx:if="{{showFollowButton}}"')
+  it('访客主页显示关注；关注切换走 onFollowTap', () => {
+    expect(WXML_NO_COMMENTS).toContain('wx:elif="{{showFollowButton}}"')
     expect(WXML_NO_COMMENTS).toContain("isFollowing ? '已关注' : '关注'")
     expect(WXML_NO_COMMENTS).toContain('bindtap="onFollowTap"')
     expect(TS).toContain('showFollowButton: !p.isSelf')
     expect(TS).toContain('followUser(this.viewId)')
     expect(TS).toContain('unfollowUser(this.viewId)')
+  })
+
+  it('本人主页不显示关注，显示分享按钮；菜单只对本人开放', () => {
+    expect(WXML_NO_COMMENTS).toContain('wx:if="{{showShareButton}}"')
+    expect(WXML_NO_COMMENTS).toContain('open-type="share"')
+    expect(TS).toContain('showShareButton: p.isSelf')
+    expect(TS).toContain('onShareAppMessage()')
+    expect(TS).toContain('onShareTimeline()')
+    expect(TS).toContain("'/pages/profile/profile?u=' + this.viewId")
+    expect(TS).toContain('wx.hideShareMenu?.()')
+    expect(TS).toContain("wx.showShareMenu?.({ menus: ['shareAppMessage', 'shareTimeline'] })")
+    expect(JSON_CONF).toContain('"enableShareAppMessage":true')
+    expect(JSON_CONF).toContain('"enableShareTimeline":true')
   })
 })

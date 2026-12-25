@@ -3,7 +3,8 @@
 
   ⚠️ 公开主页：内容对所有人一样，按「看的人」只变三样：关注按钮（本人不显示）、
       isFollowing（已关注浅底态）、周图的「你」那条线（只有已加入且不是本人时才有）。
-  ⚠️ 不显示能量 / 饼干 / 挑战回合 / 分享；这些不在对外 performance 名片上。
+  ⚠️ 不显示能量 / 饼干 / 挑战回合；这些不在对外 performance 名片上。
+     分享入口只在本人主页（与关注按钮同一位置）；访客主页只显示关注。
   ⚠️ 图表坐标都是 rpx（卡片内宽 574rpx），全部在 lib/profile-view.ts 里换算。
 -->
 
@@ -43,7 +44,12 @@
             <text class="text-[24rpx] leading-[32rpx] text-page-on/50">粉丝 <text class="text-[28rpx] font-semibold leading-[32rpx] text-page-on">{{followerCount}}</text></text>
           </view>
         </view>
-        <view wx:if="{{showFollowButton}}"
+        <button wx:if="{{showShareButton}}"
+                class="m-0 flex h-[72rpx] shrink-0 items-center justify-center rounded-full border-0 bg-accent px-5 leading-none after__border-none"
+                open-type="share" hover-class="active__opacity-60">
+          <text class="text-[28rpx] font-semibold leading-[40rpx] text-primary-on">分享</text>
+        </button>
+        <view wx:elif="{{showFollowButton}}"
               class="flex h-[72rpx] shrink-0 items-center justify-center rounded-full px-5 {{isFollowing ? 'bg-page-2' : 'bg-accent'}} {{followBusy ? 'opacity-50' : ''}}"
               bindtap="onFollowTap" hover-class="active__opacity-60">
           <text class="text-[28rpx] font-semibold leading-[40rpx] {{isFollowing ? 'text-page-on/50' : 'text-primary-on'}}">{{isFollowing ? '已关注' : '关注'}}</text>

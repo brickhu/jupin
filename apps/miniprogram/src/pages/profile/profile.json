@@ -1,1 +1,1 @@
-{"navigationBarTitleText":"个人主页","usingComponents":{"nav-bar":"/components/nav-bar/nav-bar","ui-icon":"/components/ui-icon/ui-icon"}}
+{"navigationBarTitleText":"个人主页","enableShareAppMessage":true,"enableShareTimeline":true,"usingComponents":{"nav-bar":"/components/nav-bar/nav-bar","ui-icon":"/components/ui-icon/ui-icon"}}

@@ -22,7 +22,8 @@ import * as me from '../../lib/store'
  *    · `?u=<id>` → 看那一份；不带 → 看自己的（id 从 store 里取）；
  *    · 本人不画关注按钮，也不画「你」的第二条线（服务端已把 viewer 置 null）。
  * ⚠️ 数据只有**一个来源**：GET /api/profile/:id；onShow 每次都现取。
- * ⚠️ 页面不显示能量 / 饼干 / 挑战回合 / 分享 —— 这些不属于这张对外 performance 名片。
+ * ⚠️ 页面不显示能量 / 饼干 / 挑战回合 —— 这些不属于这张对外 performance 名片。
+ *    分享按钮只在本人主页（与关注按钮同一位置）；访客主页只显示关注。
  */
 
 /** 当前已换址的 fileID —— 用来丢弃「换到一半又被换掉」的旧结果 */
@@ -42,6 +43,7 @@ Page({
     followingCount: 0,
     followerCount: 0,
     showFollowButton: false,
+    showShareButton: false,
     conqueredCount: 0,
     pointsMain: '0',
     pointsSuffix: '',
@@ -58,6 +60,8 @@ Page({
   onLoad(query: Record<string, string | undefined>) {
     this.setData({ navTop: navPadTop() })
     this.targetId = Number(query.u ?? '') || 0
+    /** 分享入口只在本人主页：取到 isSelf 之前先收起菜单，避免访客看到转发入口。 */
+    wx.hideShareMenu?.()
   },
 
   onShow() {
@@ -107,6 +111,7 @@ Page({
       followingCount: p.followingCount,
       followerCount: p.followerCount,
       showFollowButton: !p.isSelf,
+      showShareButton: p.isSelf,
       conqueredCount: p.conqueredCount,
       pointsMain: points.main,
       pointsSuffix: points.suffix,
@@ -114,6 +119,11 @@ Page({
       weekChart: buildWeekChart(p.weekly),
       levelRows: buildLevelRows(p.levelStats),
     })
+    if (p.isSelf) {
+      wx.showShareMenu?.({ menus: ['shareAppMessage', 'shareTimeline'] })
+    } else {
+      wx.hideShareMenu?.()
+    }
     this.loadAvatar(p.avatarUrl ?? '', p.id)
   },
 
@@ -183,5 +193,18 @@ Page({
       showCancel: false,
       confirmText: '知道了',
     })
+  },
+
+  /** ⭐ 本人主页的「分享」按钮（open-type=share）：分享的是个人主页地址。 */
+  onShareAppMessage() {
+    return {
+      title: this.data.nickname + ' 的句拼主页',
+      path: '/pages/profile/profile?u=' + this.viewId,
+    }
+  },
+
+  /** 朋友圈只能用 query 带参数 */
+  onShareTimeline() {
+    return { title: this.data.nickname + ' 的句拼主页', query: 'u=' + this.viewId }
   },
 })
