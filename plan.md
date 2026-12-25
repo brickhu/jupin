@@ -250,6 +250,12 @@
 
 ### B. 工程
 
+- [ ] **B442** **System One 直接替换讯飞评分：人工盲评对照 pilot（不接线上）**
+  · 用户 2026-12-25：想用火山 System One 直接替代讯飞做口语评分；之前的四维相似度（5 人 × 同一句）等测试没有回答“当评分引擎行不行”。
+  · 以**人工盲评为金标**（不是讯飞分）：同一批真实录音上比现行 v9 讯飞总分与 System One 评分。先 20–30 条 pilot 定人工评分口径与 System One rubric / prompt；再按结论决定是否扩到 200–300 条（跨句子 / 说话人 / 口音 / 句长 / 环境；3 人盲评并报评审间一致性；同音频乱序跑 2–3 遍看重测稳定性）。
+  · 独立的离线评测 harness：manifest（音频 / 原文 / 人工分）→ 固定 prompt / 模型调讯飞与 System One → 原始响应、延迟、费用落盘 → 与人工分的 Spearman / QWK / 分组一致率、重测差、按句长 / 口音偏差、分歧个案。prompt 在 dev 集定，holdout 只测一次。只用经许可的 dev 录音 / 自有录音；不接线上、不改评分、不写成绩。
+  **做完的标志**：pilot 人工口径与评分 rubric 定稿；20–30 条同一音频双方出分与人工盲评、相关性 / 重测差 / 分歧案例成表；给出“是否扩到 200–300 条正式对照”的结论，并列出词级分 / 逐词时间戳依赖（System One 无词对齐）的取舍。
+
 - [ ] **B342** **删除已无引用的 `bottom-sheet` 组件及其 `sheet-drag` 桥**（用户 2026-12-19：「删掉 bottom-sheet，没用了」）
   · 删除 `components/bottom-sheet/`（ts / wxml / json / wxss）与 `bottom-sheet.test.ts`；删除只被它使用的 `lib/sheet-drag.ts` + 测试；从 `no-new-wxss` / `panel-tokens` 的引用里清掉 bottom-sheet；同步 PRD 与 half-screen 注释（不再写「旧文件保留」）。
   **做完的标志**：`bottom-sheet` 目录、测试与 `sheet-drag` 桥已删除，源码无注册 / 依赖引用；typecheck / build / 全量 test 通过。
