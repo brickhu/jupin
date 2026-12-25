@@ -1,10 +1,10 @@
 # System One 直接替换讯飞评分 · 人工盲评 pilot
 
 > 2026-12-25 · 对应 `plan.md` B442。
-> **状态（2026-12-25 22:55）**：三维人评已收（rater-1，24×3）。按 Spearman，System One 三项点估计略高
-> （标准 .72 vs .66、精准 .48 vs .36、流利 .84 vs .78）；但换成 Pearson 方向反过来（讯飞三项都略高），两种口径的 CI 都跨 0。
-> → **没分出胜负**，不能算 System One 更准。详见 [RESULTS-dimensions.md](RESULTS-dimensions.md)。
-> 第一轮只有“整体印象分”的 [RESULTS.md](RESULTS.md) 只作 v1 记录，不代替三维结论。
+> **状态（2026-12-25 23:10）**：按用户定义，**主判据是排序一致性**（Spearman；绝对分不关心）。三维人评已收
+> （标准 .72 vs .66、精准 .48 vs .36、流利 .84 vs .78）——System One 三项点估计略高，但差值 CI 跨 0，**方向有利、证据不足**。
+> 已补 **标准 TTS 锚点**：两个引擎都能把标准音排在用户之上（System One AUC .97–.98；讯飞 .93–1.00），详见 [RESULTS-anchor.md](RESULTS-anchor.md)。
+> Pearson 只作旁证。第一轮只有“整体印象分”的 [RESULTS.md](RESULTS.md) 只作 v1 记录。
 >
 > 任务不是内容有效性判定，也不是“母语近似度四维分”；只回答一件事：
 > **同一段朗读，System One 与现行 v9 讯飞的三个维度分，谁更接近人评的同一维度？**
@@ -25,6 +25,10 @@
 | `ratings/rater-1-dims.json` | rater-1 的三维人工分（标准度 / 精准度 / 流利度，1–10） |
 | `analyze-dims-pilot.mjs` + `analysis-dims.json` | 三维对照脚本与结果（逐维 Spearman、差值 bootstrap、互相关） |
 | `RESULTS-dimensions.md` | **三维 pilot 结论与逐条明细（当前主结果）** |
+| `standard-anchor-manifest.json` + `standard-audio/` | 21 条句子标准音（Donna_v3.1）锚点及音频 |
+| `system-one-v2-standard-runs.json` + `xfyun-standard-anchor-runs.json` | 两个引擎对标准音的评分 |
+| `analyze-anchor.mjs` + `analysis-anchor.json` | 标准 TTS 锚点 AUC / 均值对照 |
+| `RESULTS-anchor.md` | **标准 TTS 对比结果（锚点检查）** |
 | `rubric-v2.json` | 按用户定义的三维：`standard`（和母语者标准发音的差距）/ `accuracy`（每词发音精准）/ `fluency`（无结巴卡顿） |
 | `raw/system-one-v2/` + `system-one-v2-runs.json` | System One 三维 v2 跑分（24 条 × 3 轮，72/72） |
 | `blind-listen-3d.html` + `build-dims-page.mjs` | **三维人工盲评页**（每段三组 1–10 按钮；三个都点完才能下一段） |

@@ -4,6 +4,7 @@
  *
  *   node reports/system-one-xfyun-pilot-2026-12-25/run-system-one.mjs [--repeats 3]
  *     [--rubric rubric-v1.json] [--out system-one-runs.json] [--raw system-one]
+ *     [--manifest manifest.json]
  *
  * 只读 manifest.json / rubric / audio/*.mp3；把原始响应写到 raw/<raw>/。
  * 不接线上、不写数据库。API key 只从仓库根 .env.local 的 ARK_API_KEY 读取，永不落盘。
@@ -25,8 +26,9 @@ if (!Number.isInteger(repeats) || repeats < 1) throw new Error('--repeats 必须
 const rubricFile = argOf('--rubric', 'rubric-v1.json')
 const outName = argOf('--out', 'system-one-runs.json')
 const rawName = argOf('--raw', 'system-one')
+const manifestFile = argOf('--manifest', 'manifest.json')
 
-const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'))
+const manifest = JSON.parse(readFileSync(join(dir, manifestFile), 'utf8'))
 const rubric = JSON.parse(readFileSync(join(dir, rubricFile), 'utf8'))
 const env = Object.fromEntries(
   readFileSync(join(root, '.env.local'), 'utf8')

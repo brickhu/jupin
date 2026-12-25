@@ -35,6 +35,7 @@
   · 进度（2026-12-25）：24 条 dev 录音 + System One 3 轮（72/72）+ rater-1 人工盲评 24/24 已完成；人评 vs 讯飞 Spearman 0.519，vs System One overall 0.474（差 −0.045，bootstrap CI −0.38~0.34）。当前 rubric 没打赢讯飞 ⇒ 不扩 200–300、不替换；下一步先补评审或改 rubric。详见 `reports/system-one-xfyun-pilot-2026-12-25/RESULTS.md`。
   · 进度（2026-12-25 22:20）：用户指出只收整体印象分太粗，要求按 **标准度 / 精准度 / 流利度** 三维分别评。已重写 rubric-v2（标准度=和母语者标准发音的差距；精准度=每个单词发音精准；流利度=无结巴卡顿）并跑完 24×3=72；三维人工盲评页 `blind-listen-3d.html` 已出，待 rater-1 三维人评后做逐维对照。
   · 进度（2026-12-25 22:55）：三维人评 24×3 已收。逐维 Spearman（System One vs 讯飞）：标准 .718 vs .660；精准 .481 vs .359；流利 .837 vs .776 —— 但 **Pearson 反过来三项都是讯飞略高**（.643 vs .751；.362 vs .401；.749 vs .834）。两种口径差值 CI 都跨 0 → **没分出胜负**，不能算 System One 更准；System One 三维互相关 .78–.86 高于人评 .40–.75。要定论只能正式扩样：新样本 200–300 条 + 2–3 位评审。详见 `reports/system-one-xfyun-pilot-2026-12-25/RESULTS-dimensions.md`。
+  · 进度（2026-12-25 23:10）：用户定**主判据只看排序一致性（Spearman），绝对分不关心**；按此 System One 三项点估计略高但 CI 跨 0（方向有利、证据不足）。已补用户指出的标准 TTS 锚点：21 条 Donna_v3.1 标准音，System One rubric-v2 跑 63/63、讯飞重打 21/21；两个引擎都把标准音排在用户之上（SO AUC .974–.982；讯飞 .933–1.000），System One 三个维度混合排名的前 10 全是标准音。锚点只是 sanity check（无人工分），不改三维人评结论。详见 `reports/system-one-xfyun-pilot-2026-12-25/RESULTS-anchor.md`。
 
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
@@ -213,6 +214,14 @@
 ---
 
 ## 待办
+
+### B. 工程
+
+- [ ] **B445** **全工程 CSS 数值改用设计 token：宽高 / 字号 / 间距 / 行高 / 圆角 / 透明度**
+  · 用户 2026-12-25：「现在很多地方的 CSS 都是直接用的数值变量…在 token 里面已经定义好的原子内的 CSS，就要直接用 token 里面的，而不是自己又去写一堆自定义的数值」。
+  · 以 `apps/miniprogram/uno.config.mjs` 的 `rawTheme` 为唯一刻度，扫 `apps/miniprogram/src` 的 WXML / TS / WXSS：值正好落在刻度上的字号（`text-24rpx` / `text-[24rpx]` → `text-xs` 等）、宽高（`w-64` / `w-[128rpx]` → `w-2n` 等）、行高（`leading-[32rpx]` → `leading-tight` 等）、圆角（`rounded-1` / `rounded-[16rpx]` → `rounded-xs` / `rounded-sm` 等）、透明度（静态 `opacity:.35` 归到最近整十档）与可 token 化的内联样式 / WXSS 数值统一走 token；不在刻度上的值保持不动，动态几何 / 动画中间帧保留。
+  · `styles-token-guard` 增加宽高 / 字号 / 行高 / 圆角 / 透明度守门；`docs/research/styling-decision.md` 同步为「有 token 必须用 token」的现行口径，并修正已过时的字号 / 宽高写法。
+  **做完的标志**：源码里能精确命中 token 的自定义数值类清零；相关单测、typecheck、小程序 build 与 `pnpm check` 通过。
 
 ### A. 需要你拍板（产品 / 外部）
 

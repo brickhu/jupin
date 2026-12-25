@@ -1,0 +1,279 @@
+{
+  "model": "xfyun ISE",
+  "count": 21,
+  "runs": [
+    {
+      "id": "tts-00203b9e87711aad",
+      "articleId": "00203b9e87711aad",
+      "tts": "Donna_v3.1",
+      "total": 96.64464,
+      "dimensions": {
+        "accuracy": 98.2,
+        "fluency": 92.4,
+        "standard": 100,
+        "integrity": 100
+      },
+      "ms": 890
+    },
+    {
+      "id": "tts-0d3d46ebe4e116c9",
+      "articleId": "0d3d46ebe4e116c9",
+      "tts": "Donna_v3.1",
+      "total": 100,
+      "dimensions": {
+        "accuracy": 100,
+        "fluency": 100,
+        "standard": 100,
+        "integrity": 100
+      },
+      "ms": 672
+    },
+    {
+      "id": "tts-11164ae35f1c1e6e",
+      "articleId": "11164ae35f1c1e6e",
+      "tts": "Donna_v3.1",
+      "total": 97.61026,
+      "dimensions": {
+        "accuracy": 100,
+        "fluency": 92,
+        "standard": 100,
+        "integrity": 100
+      },
+      "ms": 2190
+    },
+    {
+      "id": "tts-177760ca2a267832",
+      "articleId": "177760ca2a267832",
+      "tts": "Donna_v3.1",
+      "total": 100,
+      "dimensions": {
+        "accuracy": 100,
+        "fluency": 100,
+        "standard": 100,
+        "integrity": 100
+      },
+      "ms": 980
+    },
+    {
+      "id": "tts-28def7d9ace2cb10",
+      "articleId": "28def7d9ace2cb10",
+      "tts": "Donna_v3.1",
+      "total": 100,
+      "dimensions": {
+        "accuracy": 100,
+        "fluency": 100,
+        "standard": 100,
+        "integrity": 100
+      },
+      "ms": 691
+    },
+    {
+      "id": "tts-3220146a91132fdb",
+      "articleId": "3220146a91132fdb",
+      "tts": "Donna_v3.1",
+      "total": 100,
+      "dimensions": {
+        "accuracy": 100,
+        "fluency": 100,
+        "standard": 100,
+        "integrity": 100
+      },
+      "ms": 822
+    },
+    {
+      "id": "tts-3a6e4ad7b5922f42",
+      "articleId": "3a6e4ad7b5922f42",
+      "tts": "Donna_v3.1",
+      "total": 98.73792,
+      "dimensions": {
+        "accuracy": 100,
+        "fluency": 95.8,
+        "standard": 100,
+        "integrity": 100
+      },
+      "ms": 994
+    },
+    {
+      "id": "tts-59eb6f0da5310387",
+      "articleId": "59eb6f0da5310387",
+      "tts": "Donna_v3.1",
+      "total": 100,
+      "dimensions": {
+        "accuracy": 100,
+        "fluency": 100,
+        "standard": 100,
+        "integrity": 100
+      },
+      "ms": 857
+    },
+    {
+      "id": "tts-6cc2137222ab3689",
+      "articleId": "6cc2137222ab3689",
+      "tts": "Donna_v3.1",
+      "total": 100,
+      "dimensions": {
+        "accuracy": 100,
+        "fluency": 100,
+        "standard": 100,
+        "integrity": 100
+      },
+      "ms": 526
+    },
+    {
+      "id": "tts-7479b89ac48a2299",
+      "articleId": "7479b89ac48a2299",
+      "tts": "Donna_v3.1",
+      "total": 99.56078,
+      "dimensions": {
+        "accuracy": 100,
+        "fluency": 98.5,
+        "standard": 100,
+        "integrity": 100
+      },
+      "ms": 1022
+    },
+    {
+      "id": "tts-8ee7a00c43c26204",
+      "articleId": "8ee7a00c43c26204",
+      "tts": "Donna_v3.1",
+      "total": 98.27416,
+      "dimensions": {
+        "accuracy": 100,
+        "fluency": 94.2,
+        "standard": 100,
+        "integrity": 100
+      },
+      "ms": 664
+    },
+    {
+      "id": "tts-927bd2bf300c77fa",
+      "articleId": "927bd2bf300c77fa",
+      "tts": "Donna_v3.1",
+      "total": 100,
+      "dimensions": {
+        "accuracy": 100,
+        "fluency": 100,
+        "standard": 100,
+        "integrity": 100
+      },
+      "ms": 861
+    },
+    {
+      "id": "tts-94d9300400ea3772",
+      "articleId": "94d9300400ea3772",
+      "tts": "Donna_v3.1",
+      "total": 100,
+      "dimensions": {
+        "accuracy": 100,
+        "fluency": 100,
+        "standard": 100,
+        "integrity": 100
+      },
+      "ms": 843
+    },
+    {
+      "id": "tts-b427f519b3bee2db",
+      "articleId": "b427f519b3bee2db",
+      "tts": "Donna_v3.1",
+      "total": 100,
+      "dimensions": {
+        "accuracy": 100,
+        "fluency": 100,
+        "standard": 100,
+        "integrity": 100
+      },
+      "ms": 643
+    },
+    {
+      "id": "tts-c08239f31442a738",
+      "articleId": "c08239f31442a738",
+      "tts": "Donna_v3.1",
+      "total": 100,
+      "dimensions": {
+        "accuracy": 100,
+        "fluency": 100,
+        "standard": 100,
+        "integrity": 100
+      },
+      "ms": 841
+    },
+    {
+      "id": "tts-d4c2b5dc001503a9",
+      "articleId": "d4c2b5dc001503a9",
+      "tts": "Donna_v3.1",
+      "total": 100,
+      "dimensions": {
+        "accuracy": 100,
+        "fluency": 100,
+        "standard": 100,
+        "integrity": 100
+      },
+      "ms": 772
+    },
+    {
+      "id": "tts-d51bae590c837349",
+      "articleId": "d51bae590c837349",
+      "tts": "Donna_v3.1",
+      "total": 100,
+      "dimensions": {
+        "accuracy": 100,
+        "fluency": 100,
+        "standard": 100,
+        "integrity": 100
+      },
+      "ms": 836
+    },
+    {
+      "id": "tts-e258e487277a99cd",
+      "articleId": "e258e487277a99cd",
+      "tts": "Donna_v3.1",
+      "total": 100,
+      "dimensions": {
+        "accuracy": 100,
+        "fluency": 100,
+        "standard": 100,
+        "integrity": 100
+      },
+      "ms": 713
+    },
+    {
+      "id": "tts-f6c9d5bfd35ba463",
+      "articleId": "f6c9d5bfd35ba463",
+      "tts": "Donna_v3.1",
+      "total": 99.82706,
+      "dimensions": {
+        "accuracy": 100,
+        "fluency": 99.4,
+        "standard": 100,
+        "integrity": 100
+      },
+      "ms": 1088
+    },
+    {
+      "id": "tts-fd70f892c8ebcf08",
+      "articleId": "fd70f892c8ebcf08",
+      "tts": "Donna_v3.1",
+      "total": 100,
+      "dimensions": {
+        "accuracy": 100,
+        "fluency": 100,
+        "standard": 100,
+        "integrity": 100
+      },
+      "ms": 1046
+    },
+    {
+      "id": "tts-fdfbd7a8925d6bc2",
+      "articleId": "fdfbd7a8925d6bc2",
+      "tts": "Donna_v3.1",
+      "total": 100,
+      "dimensions": {
+        "accuracy": 100,
+        "fluency": 100,
+        "standard": 100,
+        "integrity": 100
+      },
+      "ms": 778
+    }
+  ]
+}

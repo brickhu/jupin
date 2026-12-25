@@ -1,0 +1,61 @@
+{
+  "nAnchor": 21,
+  "nUser": 24,
+  "note": "AUC = P(anchor scored above user); anchor = standard TTS Donna_v3.1, not human-rated",
+  "out": {
+    "standard": {
+      "systemOne": {
+        "anchorMean0to9": 5.81,
+        "userMean0to9": 3.87,
+        "anchorAboveUserMean": 21,
+        "auc": 0.982,
+        "anchorMin": 4.3,
+        "anchorMax": 7.56
+      },
+      "xfyun": {
+        "anchorMean": 100,
+        "userMean": 73.1,
+        "anchorAboveUserMean": 21,
+        "auc": 1,
+        "anchorMin": 100,
+        "anchorMax": 100
+      }
+    },
+    "accuracy": {
+      "systemOne": {
+        "anchorMean0to9": 7.04,
+        "userMean0to9": 5.04,
+        "anchorAboveUserMean": 21,
+        "auc": 0.982,
+        "anchorMin": 6.04,
+        "anchorMax": 7.97
+      },
+      "xfyun": {
+        "anchorMean": 99.9,
+        "userMean": 83.4,
+        "anchorAboveUserMean": 21,
+        "auc": 1,
+        "anchorMin": 98.2,
+        "anchorMax": 100
+      }
+    },
+    "fluency": {
+      "systemOne": {
+        "anchorMean0to9": 6.49,
+        "userMean0to9": 4.4,
+        "anchorAboveUserMean": 21,
+        "auc": 0.974,
+        "anchorMin": 4.79,
+        "anchorMax": 7.93
+      },
+      "xfyun": {
+        "anchorMean": 98.7,
+        "userMean": 89,
+        "anchorAboveUserMean": 21,
+        "auc": 0.933,
+        "anchorMin": 92,
+        "anchorMax": 100
+      }
+    }
+  }
+}
