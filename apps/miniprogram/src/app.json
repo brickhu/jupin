@@ -17,7 +17,8 @@
         "streak/streak",
         "energy/energy",
         "energy/ledger",
-        "cookies/cookies"
+        "cookies/cookies",
+        "points/points"
       ]
     },
     {

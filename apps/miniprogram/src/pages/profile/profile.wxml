@@ -81,7 +81,7 @@
       </view>
 
       <!-- ⭐ 积分（prd §7.6a）：只增不减的参与累积，不可花；与饼干分开。
-           ⚠️ 不在 cookieRows 里 —— 那一组点了会进「我的饼干」流水，积分没有钱包/流水页。 -->
+           ⚠️ 不在 cookieRows 里 —— 那一组点了会进「我的饼干」流水；积分详情（总数 + 流水）入口在用户面板右上角。 -->
       <view class="mt-3 pt-3 border-t-[1rpx] border-t-solid border-t-page-2">
         <view class="flex items-center">
           <text class="text-36rpx">⭐</text>

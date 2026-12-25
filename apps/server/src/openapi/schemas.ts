@@ -26,6 +26,8 @@ import type {
   ExchangeResponse,
   CookieLedgerItem,
   CookiesResponse,
+  PointLedgerItem,
+  PointsResponse,
   ClaimCookiesResponse,
   AdEnergyResponse,
   MakeupState,
@@ -1320,6 +1322,34 @@ export const CookiesResponseSchema = okEnvelope(
     .openapi('CookiesResponse'),
 )
 
+/** ⭐ 积分流水的一条（prd §7.6a；只增不减，delta 恒为正） */
+export const PointLedgerItemSchema = z
+  .object({
+    id: z.number().int(),
+    delta: z.number().int().openapi({ description: '恒为正数（积分只增不减）' }),
+    reason: z.string().openapi({ description: 'read_confirm | vocab_review' }),
+    refType: z.string(),
+    refId: z.string(),
+    createdAt: z.string().openapi({ description: '入账时刻' }),
+    achievedAt: z
+      .string()
+      .optional()
+      .openapi({ description: '⭐ 成就发生的时刻（朗读确认有）—— 补跑结算时会与 createdAt 差很远' }),
+    difficulty: ArticleLevelSchema.optional().openapi({ description: '⭐ 这一句的难度（只有朗读积分有）' }),
+  })
+  .openapi('PointLedgerItem')
+
+/** ⭐ 积分页：当前总数 + 流水（分页） */
+export const PointsResponseSchema = okEnvelope(
+  z
+    .object({
+      points: z.number().int().min(0).openapi({ description: '当前积分总数（只增不减）' }),
+      items: z.array(PointLedgerItemSchema),
+      nextBefore: z.number().int().nullable().openapi({ description: '下一页游标；null = 到底了' }),
+    })
+    .openapi('PointsResponse'),
+)
+
 export const ShopGoodsItemSchema = z
   .object({
     code: z.string(),
@@ -1591,6 +1621,8 @@ type _MakeupParity = Equal<z.infer<typeof MakeupResponseSchema>['data'], MakeupR
 type _ExchangeParity = Equal<z.infer<typeof ExchangeResponseSchema>['data'], ExchangeResponse>
 type _CookieLedgerParity = Equal<z.infer<typeof CookieLedgerItemSchema>, CookieLedgerItem>
 type _CookiesParity = Equal<z.infer<typeof CookiesResponseSchema>['data'], CookiesResponse>
+type _PointLedgerParity = Equal<z.infer<typeof PointLedgerItemSchema>, PointLedgerItem>
+type _PointsParity = Equal<z.infer<typeof PointsResponseSchema>['data'], PointsResponse>
 type _ClaimParity = Equal<z.infer<typeof ClaimCookiesResponseSchema>['data'], ClaimCookiesResponse>
 type _AdEnergyParity = Equal<z.infer<typeof AdEnergyResponseSchema>['data'], AdEnergyResponse>
 type _MakeupStateParity = Equal<z.infer<typeof MakeupStateSchema>, MakeupState>

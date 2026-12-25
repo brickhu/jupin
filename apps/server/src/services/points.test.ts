@@ -12,6 +12,9 @@ const PUBLIC = read('../routes/public.ts')
 const SUBMISSION_ROUTE = read('../routes/submissions.ts')
 const VOCAB = read('./vocab.ts')
 const COOKIES_SERVER = read('./cookies.ts')
+const USER_ROUTE = read('../routes/user.ts')
+const SCHEMAS = read('../openapi/schemas.ts')
+const CLIENT = read('../../../miniprogram/src/lib/api/client.ts')
 
 /** 积分：只增不减的参与累积（prd §7.6a，用户 2026-12-23 定） */
 describe('积分 · 记账与结算（规则见 shared/points.ts 的纯函数与单测）', () => {
@@ -41,6 +44,34 @@ describe('积分 · 记账与结算（规则见 shared/points.ts 的纯函数与
     expect(ME_VIEW).toContain('readPoints(userId)')
     expect(PUBLIC).toContain('readPoints(u.id)')
     expect(SUBMISSION_ROUTE).toContain('points: r.points')
+  })
+})
+
+/** 积分详情（prd §7.6a；用户 2026-12-25 定：用户面板入口 + 流水页） */
+describe('积分流水（GET /api/user/points）', () => {
+  it('⭐ readPointLedger：LEFT JOIN 提交/句子取难度与成就时刻，倒序游标分页', () => {
+    expect(POINTS).toContain('export async function readPointLedger')
+    expect(POINTS).toContain('leftJoin(')
+    expect(POINTS).toContain("eq(pointLedger.refType, 'submission')")
+    expect(POINTS).toContain('achievedAt: submissions.createdAt')
+    expect(POINTS).toContain('difficulty: articles.difficulty')
+    expect(POINTS).toContain('before === null')
+    expect(POINTS).toContain('lt(pointLedger.id, before)')
+    expect(POINTS).toContain('orderBy(desc(pointLedger.id))')
+    expect(POINTS).toContain('points: await readPoints(userId, tx)')
+    expect(POINTS).toContain('nextBefore: rows.length === limit')
+  })
+
+  it('⭐ 接口 / OpenAPI / 客户端三方对齐：GET /api/user/points', () => {
+    expect(USER_ROUTE).toContain("path: '/points'")
+    expect(USER_ROUTE).toContain('readPointLedger(userId, limit, before)')
+    expect(USER_ROUTE).toContain('PointsResponseSchema')
+    expect(SCHEMAS).toContain("openapi('PointLedgerItem')")
+    expect(SCHEMAS).toContain("openapi('PointsResponse')")
+    expect(SCHEMAS).toContain('type _PointsParity = Equal<')
+    expect(SCHEMAS).toContain('type _PointLedgerParity = Equal<')
+    expect(CLIENT).toContain("fetchPoints(before?: number): Promise<PointsResponse>")
+    expect(CLIENT).toContain("'/api/user/points' + q")
   })
 })
 

@@ -1,7 +1,8 @@
-import { and, eq, sql } from 'drizzle-orm'
+import { and, desc, eq, lt, sql } from 'drizzle-orm'
+import type { ArticleLevel, PointsResponse } from '@jushuo/shared'
 
 import { db, type Executor } from '../db'
-import { pointLedger } from '../db/schema'
+import { articles, pointLedger, submissions } from '../db/schema'
 
 /**
  * ⭐⭐ **积分记账**（prd §7.6a）—— 全站唯一写 `point_ledger` 的地方。
@@ -81,4 +82,59 @@ export async function readPoints(userId: number, tx: Executor = db): Promise<num
     .from(pointLedger)
     .where(eq(pointLedger.userId, userId))
   return Number(row?.total ?? 0)
+}
+
+/**
+ * ⭐ **积分流水**（`GET /api/user/points`，prd §7.6a）—— 当前总数 + 倒序流水（游标分页）。
+ *
+ * ⚠️ 朗读积分 LEFT JOIN 回 `submissions` / `articles`，带出难度与**成就发生时刻**
+ *    （补跑结算时 ledger.created_at 会晚很多，时间应显示 submissions.created_at）；
+ *    背单词积分没有 submission，退回入账时刻。
+ * ⚠️ LEFT JOIN 不是 INNER：任何一种新 reason（或对不上行的历史数据）都不该从流水里消失。
+ */
+export async function readPointLedger(
+  userId: number,
+  limit: number,
+  before: number | null,
+  tx: Executor = db,
+): Promise<PointsResponse> {
+  const rows = await tx
+    .select({
+      id: pointLedger.id,
+      delta: pointLedger.delta,
+      reason: pointLedger.reason,
+      refType: pointLedger.refType,
+      refId: pointLedger.refId,
+      createdAt: pointLedger.createdAt,
+      achievedAt: submissions.createdAt,
+      difficulty: articles.difficulty,
+    })
+    .from(pointLedger)
+    .leftJoin(
+      submissions,
+      and(eq(pointLedger.refType, 'submission'), eq(submissions.id, pointLedger.refId)),
+    )
+    .leftJoin(articles, eq(articles.id, submissions.articleId))
+    .where(
+      before === null
+        ? eq(pointLedger.userId, userId)
+        : and(eq(pointLedger.userId, userId), lt(pointLedger.id, before)),
+    )
+    .orderBy(desc(pointLedger.id))
+    .limit(limit)
+
+  return {
+    points: await readPoints(userId, tx),
+    items: rows.map((r) => ({
+      id: r.id,
+      delta: r.delta,
+      reason: r.reason,
+      refType: r.refType,
+      refId: r.refId,
+      createdAt: r.createdAt.toISOString(),
+      ...(r.refType === 'submission' && r.achievedAt ? { achievedAt: r.achievedAt.toISOString() } : {}),
+      ...(r.difficulty ? { difficulty: r.difficulty as ArticleLevel } : {}),
+    })),
+    nextBefore: rows.length === limit ? (rows[rows.length - 1]?.id ?? null) : null,
+  }
 }

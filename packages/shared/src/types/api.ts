@@ -643,6 +643,40 @@ export interface CookiesResponse {
   nextBefore: number | null
 }
 
+/**
+ * ⭐ **积分流水的一条**（prd §7.6a）—— 积分只增不减、不可花，所以 delta 恒为正数。
+ *
+ * ⚠️ `reason` 是给端侧做文案映射用的（`read_confirm` → 朗读挑战、`vocab_review` → 背单词复习）；
+ *    端侧认不出来的一律叫「积分奖励」—— 加一种 reason 不该逼着端侧发版。
+ */
+export interface PointLedgerItem {
+  id: number
+  /** 恒为正数（积分只增不减） */
+  delta: number
+  /** read_confirm | vocab_review */
+  reason: string
+  refType: string
+  refId: string
+  /** **入账**时刻（ISO）—— 记账发生的时间 */
+  createdAt: string
+  /**
+   * ⭐ **成就发生的时刻**（ISO；朗读确认有，取 submissions.created_at）。
+   * 兜底清扫补跑结算时 `createdAt` 会比真正做题时间晚，流水行显示它（缺了退回 createdAt）。
+   */
+  achievedAt?: string
+  /** ⭐ 这一句的难度（只有朗读积分有）—— 流水行显示「朗读挑战 · A2」 */
+  difficulty?: ArticleLevel
+}
+
+/** ⭐ 积分页的数据：当前积分总数 + 流水（分页） */
+export interface PointsResponse {
+  /** 当前积分总数（只增不减，从 point_ledger 汇总） */
+  points: number
+  items: PointLedgerItem[]
+  /** 下一页游标（把最后一条的 id 当 before 传回来）；null = 没有更多了 */
+  nextBefore: number | null
+}
+
 /** 商店里的一件商品（价格由服务端给，端侧不写死） */
 export interface ShopGoodsItem {
   code: string

@@ -23,6 +23,7 @@ import type {
   LatestCardsResponse,
   MakeupResponse,
   CookiesResponse,
+  PointsResponse,
   ClaimCookiesResponse,
   ExchangeResponse,
   AdEnergyResponse,
@@ -1027,6 +1028,12 @@ export function confirmSubmission(submissionId: string): Promise<ClaimCookiesRes
 export function fetchCookies(before?: number): Promise<CookiesResponse> {
   const q = before === undefined ? '' : '?before=' + before
   return request<CookiesResponse>('/api/user/cookies' + q, { budgetMs: LAUNCH_BUDGET_MS })
+}
+
+/** ⭐ 我的积分：总数 + 流水（分页，游标 = 上一条的 id）—— prd §7.6a */
+export function fetchPoints(before?: number): Promise<PointsResponse> {
+  const q = before === undefined ? '' : '?before=' + before
+  return request<PointsResponse>('/api/user/points' + q, { budgetMs: LAUNCH_BUDGET_MS })
 }
 
 export function makeUpStreak(): Promise<MakeupResponse> {

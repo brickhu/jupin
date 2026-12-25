@@ -1,0 +1,52 @@
+<!--
+  ⭐ 积分详情页（prd §7.6a，用户 2026-12-25 定）：
+     入口在用户面板右上角（积分数 + ⭐）。顶部总数 + 口径说明；下面是只增积分流水。
+     ⚠️ 流水条目复用共享 ledger-item（与饼干 / 能量流水同一份样式）。
+-->
+<view class="px-5 pb-[60rpx] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
+
+  <boot-overlay />
+  <nav-bar id="nav" title="积分" />
+
+  <!-- ── ① 总数卡 ─────────────────────────────────────────── -->
+  <view class="bg-page-1 rounded-3 p-5">
+    <text class="text-26rpx text-page-on/50">我的积分</text>
+    <view class="flex items-center justify-between mt-1">
+      <text class="text-80rpx font-bold text-page-on leading-[1]">{{pointsText}}</text>
+      <text class="text-88rpx leading-[1]">⭐</text>
+    </view>
+    <view class="h-[2rpx] bg-page-2 mt-4"></view>
+    <view class="flex items-center gap-2 mt-3">
+      <text class="text-26rpx text-page-on/50 flex-1 leading-[1.6]">每次确认朗读成绩、完成生词复习都会累积积分；只增不减、不可花。</text>
+      <ui-icon class="text-40rpx text-page-on/65 shrink-0" name="local:info" />
+    </view>
+  </view>
+
+  <!-- ── ② 流水（无卡片容器，列表直接铺在页面上）───────────── -->
+  <text class="block text-30rpx text-page-on/50 mt-7 mb-2">积分流水</text>
+
+  <ledger-item wx:for="{{rows}}" wx:key="id"
+               label="{{item.label}}" time="{{item.timeText}}"
+               delta="{{item.deltaText}}" income="{{item.income}}" />
+
+  <!-- 空态：说清"怎么才会有" -->
+  <text class="text-24rpx text-page-on/50 block py-8 text-center" wx:if="{{!loading && rows.length === 0}}">还没有积分流水 —— 确认一次朗读成绩或完成一次生词复习就会有</text>
+
+  <!-- 加载中（首屏） -->
+  <view class="py-8 text-center" wx:if="{{loading}}">
+    <text class="text-24rpx text-page-on/50">加载中…</text>
+  </view>
+
+  <!-- 加载更早 -->
+  <view class="mt-4 text-center py-[20rpx] rounded-full bg-page-1 text-page-on/50 text-26rpx"
+        wx:if="{{hasMore}}" bindtap="onMore" hover-class="active__opacity-60">
+    {{loadingMore ? '加载中…' : '加载更早的'}}
+  </view>
+
+  <!-- ── 连不上 ────────────────────────────────────────────── -->
+  <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-1 p-[20rpx] mt-3" wx:if="{{error}}">
+    <text class="text-24rpx text-error leading-[1.6]">{{error}}</text>
+    <text class="text-24rpx text-accent ml-2" bindtap="onRetry">重试</text>
+  </view>
+
+</view>

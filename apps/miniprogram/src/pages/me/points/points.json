@@ -1,0 +1,10 @@
+{
+  "navigationBarTitleText": "积分",
+  "enablePullDownRefresh": true,
+  "backgroundTextStyle": "dark",
+  "usingComponents": {
+    "nav-bar": "/components/nav-bar/nav-bar",
+    "ui-icon": "/components/ui-icon/ui-icon",
+    "ledger-item": "/components/ledger-item/ledger-item"
+  }
+}

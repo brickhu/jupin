@@ -10,6 +10,7 @@ import { participationRecordOf, toParticipationRecord } from '../services/partic
 import { readEnergyState } from '../services/energy'
 import { grantAdEnergy } from '../services/ad-energy'
 import { exchangeCookiesForEnergy, readCookieLedger } from '../services/cookies'
+import { readPointLedger } from '../services/points'
 import { readStreakRecord } from '../services/streak-record'
 import { makeUpStreak } from '../services/makeup'
 import { readStreakView } from '../services/streak'
@@ -34,6 +35,7 @@ import {
   MakeupResponseSchema,
   ExchangeResponseSchema,
   CookiesResponseSchema,
+  PointsResponseSchema,
   AdEnergyResponseSchema,
 } from '../openapi/schemas'
 
@@ -464,6 +466,35 @@ userRoutes.openapi(cookiesRoute, async (c) => {
   const before = Number.isFinite(beforeRaw) && beforeRaw > 0 ? Math.trunc(beforeRaw) : null
 
   return c.json({ ok: true, data: await readCookieLedger(userId, limit, before) }, 200)
+})
+
+/**
+ * ⭐ **积分页**（`GET /api/user/points`）—— 当前积分总数 + 流水（游标分页，prd §7.6a）。
+ *    与饼干流水同一套夹取（默认 30、最多 100、最少 5；before = 上一条的 id）。
+ */
+const pointsRoute = createRoute({
+  method: 'get',
+  path: '/points',
+  tags: ['我的'],
+  summary: '我的积分：总数 + 流水（分页）',
+  security: [{ userToken: [] }],
+  request: { query: z.object({ limit: z.string().optional(), before: z.string().optional() }) },
+  responses: {
+    200: {
+      content: { 'application/json': { schema: PointsResponseSchema } },
+      description: '成功',
+    },
+  },
+})
+
+userRoutes.openapi(pointsRoute, async (c) => {
+  const userId = c.get('userId')
+  const limitRaw = Number(c.req.query('limit'))
+  const limit = Number.isFinite(limitRaw) ? Math.min(100, Math.max(5, Math.trunc(limitRaw))) : 30
+  const beforeRaw = Number(c.req.query('before'))
+  const before = Number.isFinite(beforeRaw) && beforeRaw > 0 ? Math.trunc(beforeRaw) : null
+
+  return c.json({ ok: true, data: await readPointLedger(userId, limit, before) }, 200)
 })
 
 const exchangeRoute = createRoute({

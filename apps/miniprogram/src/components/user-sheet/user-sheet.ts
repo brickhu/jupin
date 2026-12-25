@@ -10,6 +10,7 @@ import {
   openCookiesPage,
   openEnergyPage,
   openParticipationsPage,
+  openPointsPage,
   openProfileHomePage,
   openStreakPage,
   openVocabPage,
@@ -129,8 +130,8 @@ Component({
     favoritesCount: 0,
     /** ⭐ 今天到期的生词数（菜单右侧「今天 N」） */
     vocabDueCount: 0,
-    /** 通知数（还没有通知系统，恒 0） */
-    noticeCount: 0,
+    /** ⭐ 当前积分（只增不减；右上角入口，用户 2026-12-25 定） */
+    pointsText: '0',
     /** ⭐ 能量主文案：无限期固定 100%，否则「80%」 */
     energyText: '0%',
     /** 饼干余额（1.1k / 100k / 1m） */
@@ -186,6 +187,7 @@ Component({
         cookiesZero: (p?.cookies?.balance ?? 0) <= 0,
         streakText: streakDaysText(p?.streak?.streakDays ?? 0),
         streakZero: (p?.streak?.streakDays ?? 0) <= 0,
+        pointsText: compactNumber(p?.points ?? 0),
         challengedCount: p?.challengedCount ?? 0,
         challengedRounds: p?.challengedRounds ?? 0,
         streakDays: p?.streak?.streakDays ?? 0,
@@ -339,9 +341,10 @@ Component({
       openStreakPage()
     },
 
-    /** 右上角铃铛 —— 通知系统还没做，先诚实说一句 */
-    onNotice() {
-      wx.showToast({ title: '暂无通知', icon: 'none' })
+    /** ⭐ 右上角积分入口 —— 进「积分」详情页（总数 + 流水） */
+    onOpenPoints() {
+      this.triggerEvent('close')
+      openPointsPage()
     },
 
     onClose() {
