@@ -27,11 +27,6 @@
 
 ## 在做
 
-- [ ] **B435** **用户面板右上角积分入口 + 积分详情页（总数 + 只增流水）**
-  · 用户面板右上角原通知铃铛位置改为当前积分数量 + ⭐ emoji，点击进「积分」详情页（二级页 `pages/me/points/points`）。
-  · 后端新增 `GET /api/user/points`（总数 + 流水，游标分页，形状与饼干流水同套）：`point_ledger` LEFT JOIN `submissions`/`articles` 带出朗读难度与成就时刻；朗读 reason `read_confirm`、背单词 `vocab_review`。前端流水复用 `ledger-item`，支持加载更早 / 下拉刷新 / 失败重试 / 空态。
-  **做完的标志**：面板右上角显示积分数 + ⭐，点击进积分页；积分页显示总数与流水（朗读带难度、背单词、分页）；`/api/docs` 与类型/schema 对齐；单测、typecheck、小程序 build 通过。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3620,6 +3615,11 @@
   · `node build.mjs --install` 安装到 `~/.agents/skills/jupin`，数据根 `workspace/` 在 skill 内；运行时不读仓库代码、env、node_modules 或 pnpm 脚本。
   · 去掉 Qwen 产物的 ffmpeg 转码依赖；复制强制对齐 venv/模型，封面 Python 脚本与对齐脚本随 skill 携带。
   **做完的标志**：从 `/tmp` 清空环境变量后仅调用 `~/.agents/skills/jupin/scripts/prepare.sh` 与 `build.sh` 跑通（真实 LLM/TTS/封面/预览）；skill 内不含仓库路径引用；构建源码可复现。
+
+- [x] **B435** **用户面板右上角积分入口 + 积分详情页（总数 + 只增流水）**
+  · 用户面板右上角原通知铃铛位置改为当前积分数量 + ⭐ emoji，点击进「积分」详情页（二级页 `pages/me/points/points`）。
+  · 后端新增 `GET /api/user/points`（总数 + 流水，游标分页，形状与饼干流水同套）：`point_ledger` LEFT JOIN `submissions`/`articles` 带出朗读难度与成就时刻；朗读 reason `read_confirm`、背单词 `vocab_review`。前端流水复用 `ledger-item`，支持加载更早 / 下拉刷新 / 失败重试 / 空态。
+  **做完的标志**：面板右上角显示积分数 + ⭐，点击进积分页；积分页显示总数与流水（朗读带难度、背单词、分页）；`/api/docs` 与类型/schema 对齐；单测、typecheck、小程序 build 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
