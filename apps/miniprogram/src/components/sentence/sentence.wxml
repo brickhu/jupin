@@ -15,7 +15,6 @@
       syllables="{{item.syllables}}"
       variant="{{recording ? 'underline' : (variants[index] || 'plain')}}"
       dim="{{activeWord >= 0 && index > activeWord}}"
-      masked="{{!!masked[index]}}"
       tappable="{{tappable}}"
       longpressable="{{longpressable}}"
       bind:tap="onItemTap"

@@ -5,9 +5,6 @@
  * variants = ['score-0' | … | 'score-90']（逐词 10 档色阶；缺省 plain 不上色）
  * links    = 与 parts 对齐的连读标记（真值 = 画一条弧）
  * recording= true 时词块走单词下划线（underline，按单词为单位、整词一条）
- * masked   = 与 parts 对齐的布尔数组（金句复述）：true ⇒ 该词块只隐藏字母 / 数字（并盖圆点），
- *            词内标点（you're / it's 的撇号等）保持显示；占位宽度 / 单词下划线 / 外侧标点 / 连读弧不变；
- *            只应在 recording 态传非空数组。
  * activeWord / popWord = 阅读推进态：未读 50% / 刚到 1.05 倍
  * ⚠️ variants 的逐词评分标色只用词块背景（20% 分值色），不画下划线；下划线只属于 recording 的单词下划线。
  *    variant 直接传 `score-0..90`，sentence-item.wxml 用字面量翻成 `bg-score-N/20`（避开 slash 重写）。
@@ -52,8 +49,6 @@ Component({
     links: { type: Array, value: [] as boolean[] },
     variants: { type: Array, value: [] as string[] },
     recording: { type: Boolean, value: false },
-    /** ⭐ 金句复述掩码：与 parts 对齐；缺省全不隐藏（非 recording 态传空数组） */
-    masked: { type: Array, value: [] as boolean[] },
     /** 整句的词块点击开关（false ⇒ 不抛 itemtap；长按不受影响） */
     tappable: { type: Boolean, value: true },
     /** 整句的词块长按开关（false ⇒ 不抛 itemlongpress） */
