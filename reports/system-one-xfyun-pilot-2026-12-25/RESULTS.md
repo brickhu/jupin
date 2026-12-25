@@ -1,5 +1,9 @@
 # System One vs 讯飞 v9 · 人工盲评 pilot 结果
 
+> ⚠️ 2026-12-25 22:20 用户指出：只收“整体印象分”太粗，要求按 **标准度 / 精准度 / 流利度** 三维分别评。
+> 本文是 v1 的整体分结果，只作过程记录；三维对照见之后补的 `RESULTS-dimensions.md`（待三维人评）。
+> System One 三维 rubric 已按用户定义重写（`rubric-v2.json`，已跑 24×3）；等 `blind-listen-3d.html` 的人评。
+
 > 2026-12-25 · **n=24 · 1 位评审（rater-1，1–10 整体分）· System One 每条 3 轮取均值**
 > 数字来自 `analyze-pilot.mjs` / `analysis.json`；原始人工分在 `ratings/rater-1.json`。
 >

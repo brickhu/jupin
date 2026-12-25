@@ -3,8 +3,9 @@
  * System One × 讯飞评分替换 pilot —— System One 侧跑分。
  *
  *   node reports/system-one-xfyun-pilot-2026-12-25/run-system-one.mjs [--repeats 3]
+ *     [--rubric rubric-v1.json] [--out system-one-runs.json] [--raw system-one]
  *
- * 只读 manifest.json / rubric-v1.json / audio/*.mp3；把原始响应写到 raw/system-one/。
+ * 只读 manifest.json / rubric / audio/*.mp3；把原始响应写到 raw/<raw>/。
  * 不接线上、不写数据库。API key 只从仓库根 .env.local 的 ARK_API_KEY 读取，永不落盘。
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -14,12 +15,19 @@ import { fileURLToPath } from 'node:url'
 const dir = dirname(fileURLToPath(import.meta.url))
 const root = join(dir, '..', '..')
 const args = process.argv.slice(2)
+const argOf = (name, fallback) => {
+  const i = args.indexOf(name)
+  return i >= 0 && args[i + 1] ? args[i + 1] : fallback
+}
 const repeatsArg = args.indexOf('--repeats')
 const repeats = repeatsArg >= 0 ? Number(args[repeatsArg + 1]) : 3
 if (!Number.isInteger(repeats) || repeats < 1) throw new Error('--repeats 必须是正整数')
+const rubricFile = argOf('--rubric', 'rubric-v1.json')
+const outName = argOf('--out', 'system-one-runs.json')
+const rawName = argOf('--raw', 'system-one')
 
 const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'))
-const rubric = JSON.parse(readFileSync(join(dir, 'rubric-v1.json'), 'utf8'))
+const rubric = JSON.parse(readFileSync(join(dir, rubricFile), 'utf8'))
 const env = Object.fromEntries(
   readFileSync(join(root, '.env.local'), 'utf8')
     .split('\n')
@@ -31,9 +39,9 @@ if (!apiKey) throw new Error('缺 ARK_API_KEY')
 const model = env.ARK_MODEL || 'doubao-seed-2-1-lite-260915'
 const endpoint = 'https://ark.cn-beijing.volces.com/api/v1/systemone'
 
-const rawDir = join(dir, 'raw', 'system-one')
+const rawDir = join(dir, 'raw', rawName)
 mkdirSync(rawDir, { recursive: true })
-const outFile = join(dir, 'system-one-runs.json')
+const outFile = join(dir, outName)
 const previous = existsSync(outFile) ? JSON.parse(readFileSync(outFile, 'utf8')) : { runs: [] }
 const done = new Set(previous.runs.filter((r) => r.ok).map((r) => `${r.submissionId}:${r.run}`))
 

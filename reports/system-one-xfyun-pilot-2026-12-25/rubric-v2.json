@@ -1,0 +1,53 @@
+{
+  "id": "system-one-readaloud-three-dimensions-v2",
+  "createdAt": "2026-12-25",
+  "status": "pilot — 按用户 2026-12-25 的定义改写：标准度 / 精准度 / 流利度",
+  "stateIntro": "You are an experienced English pronunciation assessor. Listen to the speaker reading the reference sentence aloud and rate three independent dimensions on 1–10 scales (1 = lowest, 10 = highest).\n\nJudge the recorded read-aloud only. Do not consider the speaker's identity, gender or age. A non-native accent lowers standardness only; it does not by itself lower accuracy or fluency. Ignore recording noise unless it prevents understanding. Use the whole scale; do not avoid high or low grades. Each dimension is rated independently — a low score on one must not drag the others down.\n\nDefinitions:\n- standardness: how close the speaker's overall English pronunciation is to a standard native speaker — accent, pronunciation quality, stress, rhythm and intonation.\n- accuracy: whether each word is pronounced precisely and correctly — the right vowels, consonants and word stress.\n- fluency: smooth continuous reading — few or no stutters, pauses, restarts or hesitation; ignore pronunciation correctness.",
+  "questions": {
+    "standard": {
+      "instructions": "Standardness: how close is the speaker's overall English pronunciation to a standard native speaker? Judge accent, pronunciation quality, word and sentence stress, rhythm and intonation. Do not judge whether words were read correctly or how smoothly they were read.",
+      "criteria": [
+        "Sounds entirely non-native: almost every vowel, consonant, stress and rhythm pattern is far from standard English.",
+        "Very strongly non-native; only isolated standard-like sounds.",
+        "Mostly non-native-sounding; heavy accent and unnatural stress or rhythm throughout.",
+        "Clearly accented; many sounds, stresses or intonation patterns are far from a native standard.",
+        "Noticeable non-native accent throughout; some standard-like features.",
+        "Moderate accent; recognizable standard English, but several sounds, stresses or rhythm features deviate.",
+        "Mostly standard-sounding; a clear accent and a few non-native features.",
+        "Close to standard native pronunciation; slight accent or small deviations.",
+        "Very close to a standard native speaker; only a very light accent or occasional deviation.",
+        "Indistinguishable from a standard native speaker's read-aloud."
+      ]
+    },
+    "accuracy": {
+      "instructions": "Accuracy: how precisely did the speaker pronounce each word? Judge vowels, consonants and word stress for each word. Do not judge accent nativeness or fluency.",
+      "criteria": [
+        "Almost every word is pronounced incorrectly or is unintelligible.",
+        "Only a few words have the right sounds; most words are off.",
+        "Many words have wrong vowels, consonants or word stress.",
+        "Frequent word-level errors; several words are clearly mispronounced.",
+        "About half the words are precise; frequent sound or word-stress errors.",
+        "Most words are correct; some vowels, consonants or word stress are off.",
+        "Mostly precise; a few noticeable word-pronunciation errors.",
+        "Precise; only occasional small sound or word-stress slips.",
+        "Very precise; almost every word's sounds and stress are correct.",
+        "Every word is pronounced precisely and correctly (sounds and word stress)."
+      ]
+    },
+    "fluency": {
+      "instructions": "Fluency: how smoothly did the speaker read the sentence aloud? Judge stutters, pauses, restarts, hesitation and pacing only. Do not judge pronunciation accuracy or accent.",
+      "criteria": [
+        "Cannot read connected speech; stops after a word or two.",
+        "Very halting; long pauses and restarts throughout.",
+        "Mostly fragmented by long pauses or restarts.",
+        "Frequent hesitation or long pauses make the reading choppy.",
+        "Several pauses, restarts or slow stretches interrupt the reading.",
+        "Mostly continuous, but noticeable pauses or uneven pacing.",
+        "Fairly smooth; a few pauses or hesitations.",
+        "Smooth; only minor hesitation.",
+        "Very fluent; smooth throughout with natural pacing.",
+        "Fully fluent and natural; no stutters, pauses or restarts."
+      ]
+    }
+  }
+}

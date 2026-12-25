@@ -1,7 +1,9 @@
 # System One 直接替换讯飞评分 · 人工盲评 pilot
 
 > 2026-12-25 · 对应 `plan.md` B442。
-> **状态（2026-12-25）：rater-1 已评完 24 条；结果见 [RESULTS.md](RESULTS.md)。当前 rubric 下没有出现“System One 更接近人评”的证据（Spearman 0.47 vs 讯飞 0.52），不建议扩样或替换。**
+> **状态（2026-12-25）**：第一轮只收了“整体印象分”（rater-1，见 [RESULTS.md](RESULTS.md)）——用户指出这样太粗，
+> 要按 **标准度 / 精准度 / 流利度** 三个维度分别评。已按用户定义重写 `rubric-v2.json`，System One 三维已跑完（24×3）；
+> **三维人工评分待补**（新页面 `blind-listen-3d.html`）。上一轮 overall 结论只作 v1 记录，不用于代替三维结论。
 >
 > 任务不是内容有效性判定，也不是“母语近似度四维分”；只回答一件事：
 > **同一段朗读，System One 与现行 v9 讯飞分，谁更接近人的整体评分？**
@@ -19,6 +21,9 @@
 | `ratings/rater-1.json` | rater-1 的 24 条人工整体分（1–10） |
 | `analyze-pilot.mjs` + `analysis.json` | 人评对照脚本与结果（Spearman / QWK / bootstrap / 同句对） |
 | `RESULTS.md` | **pilot 结论与逐条明细** |
+| `rubric-v2.json` | 按用户定义的三维：`standard`（和母语者标准发音的差距）/ `accuracy`（每词发音精准）/ `fluency`（无结巴卡顿） |
+| `raw/system-one-v2/` + `system-one-v2-runs.json` | System One 三维 v2 跑分（24 条 × 3 轮，72/72） |
+| `blind-listen-3d.html` + `build-dims-page.mjs` | **三维人工盲评页**（每段三组 1–10 按钮；三个都点完才能下一段） |
 
 ## 样本怎么来的
 
@@ -58,6 +63,16 @@
 
 > 2026-12-25 修：`blind-listen.html` 的按钮在 Safari / 预览 iframe 里可能因为 `localStorage` 抛 SecurityError 而无反应。
 > 现在所有存储访问都包在 try/catch 里并退回内存；若环境禁了本地存储，页面会提示“刷新会丢分”。用本地 HTTP 服务打开最稳。
+
+### 三维版（2026-12-25 22:20 起）
+
+上一轮只收“整体印象分”，被用户指出太粗。现在请用新的三维页面：
+`http://127.0.0.1:8787/blind-listen-3d.html`（同一个本地服务）。
+
+- 每段录音分别打 **标准度 / 精准度 / 流利度** 三个 1–10 分（定义如页面顶部）；
+- 三个维度独立，口音不要扣精准度，读错词不要扣流利度；
+- 三个都选完才能点“下一段”（24 段 × 3 维）；localStorage 自动保存；最后下载 `ratings-dims-<rater>.json` 放到 `ratings/`。
+- 新页面的 localStorage key 与旧整体分页分开，不会覆盖 rater-1 的旧结果。
 
 ## 读这份 pilot 的限制
 
