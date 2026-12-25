@@ -1,33 +1,46 @@
-import type {
-  CookieLeaderboardRow,
-  ParticipationLeaderboardRow,
-  StreakLeaderboardRow,
-} from '@jushuo/shared'
+import type { PointsLeaderboardRow, SiteLeaderboardPeriod } from '@jushuo/shared'
+
+export type { SiteLeaderboardPeriod } from '@jushuo/shared'
 
 /**
- * ⭐ **全站排行榜的纯视图映射**（不取数、不调 wx API，可直接单测）。
+ * ⭐ **全站排行榜（用户积分榜）的纯视图映射**（不取数、不调 wx API，可直接单测）。
  *
- * 三张榜共用一种行视图（名次 / 头像 / 昵称 / 指标值），只有指标值的单位不同：
- *   · 🔥 连战最久 → `N天`（当前连续天数）
- *   · 📖 参与最多 → `N次`（已出分提交次数；同一句反复读逐次计数）
- *   · 🍪 饼干最多 → `N🍪`（当前可用饼干余额）
+ * 三张榜（周榜 / 月榜 / 总榜）共用一种行视图（名次 / 头像 / 昵称 / 积分值）：
+ *   · 周榜 → 北京时间本周（周一 00:00 起）获得的积分之和
+ *   · 月榜 → 北京时间本月（1 日 00:00 起）获得的积分之和
+ *   · 总榜 → 全部时间累计积分（= 用户当前拥有的积分总数）
+ * 口径以服务端为准（prd §7.4a）；端侧只负责展示。
  */
 
-export type SiteLeaderboardKind = 'streak' | 'participation' | 'cookies'
-
 export interface SiteLeaderboardTab {
-  key: SiteLeaderboardKind
-  emoji: string
+  key: SiteLeaderboardPeriod
   label: string
+  /** 当前榜的口径提示（页面顶部小字） */
+  hintText: string
   /** 该榜无人时的空态文案 */
   emptyText: string
 }
 
-/** 顶部三个可切换榜单（顺序与 Figma `1569:6459` 一致） */
+/** 顶部三个可切换榜单：周榜 / 月榜 / 总榜（顺序即用户定的顺序） */
 export const SITE_LEADERBOARD_TABS: SiteLeaderboardTab[] = [
-  { key: 'streak', emoji: '🔥', label: '连战最久', emptyText: '还没有人留下连战记录' },
-  { key: 'participation', emoji: '📖', label: '参与最多', emptyText: '还没有人参与朗读' },
-  { key: 'cookies', emoji: '🍪', label: '饼干最多', emptyText: '还没有人攒下饼干' },
+  {
+    key: 'week',
+    label: '周榜',
+    hintText: '按本周（周一 00:00 起）获得的积分排序',
+    emptyText: '本周还没有人获得积分',
+  },
+  {
+    key: 'month',
+    label: '月榜',
+    hintText: '按本月（1 日 00:00 起）获得的积分排序',
+    emptyText: '本月还没有人获得积分',
+  },
+  {
+    key: 'total',
+    label: '总榜',
+    hintText: '按全部时间累计的积分排序',
+    emptyText: '还没有人获得积分',
+  },
 ]
 
 export interface SiteLeaderboardRowView {
@@ -39,43 +52,14 @@ export interface SiteLeaderboardRowView {
   valueText: string
 }
 
-function baseRowOf(row: {
-  rank: number
-  userId: number
-  nickname: string | null
-  avatarSrc: string
-}): Omit<SiteLeaderboardRowView, 'valueText'> {
-  return {
+export function pointsLeaderboardRows(
+  rows: Array<PointsLeaderboardRow & { avatarSrc: string }>,
+): SiteLeaderboardRowView[] {
+  return rows.map((row) => ({
     rank: Number(row.rank) || 0,
     userId: Number(row.userId) || 0,
     nickname: row.nickname || '挑战者',
     avatar: row.avatarSrc || '',
-  }
-}
-
-export function streakLeaderboardRows(
-  rows: Array<StreakLeaderboardRow & { avatarSrc: string }>,
-): SiteLeaderboardRowView[] {
-  return rows.map((row) => ({
-    ...baseRowOf(row),
-    valueText: `${Number(row.streakDays) || 0}天`,
-  }))
-}
-
-export function participationLeaderboardRows(
-  rows: Array<ParticipationLeaderboardRow & { avatarSrc: string }>,
-): SiteLeaderboardRowView[] {
-  return rows.map((row) => ({
-    ...baseRowOf(row),
-    valueText: `${Number(row.participationCount) || 0}次`,
-  }))
-}
-
-export function cookieLeaderboardRows(
-  rows: Array<CookieLeaderboardRow & { avatarSrc: string }>,
-): SiteLeaderboardRowView[] {
-  return rows.map((row) => ({
-    ...baseRowOf(row),
-    valueText: `${Number(row.cookies) || 0}🍪`,
+    valueText: `${Number(row.points) || 0} 积分`,
   }))
 }

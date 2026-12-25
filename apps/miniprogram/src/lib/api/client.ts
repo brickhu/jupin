@@ -46,9 +46,8 @@ import type {
   VocabReviewSessionResponse,
   VocabReviewResult,
   VocabSessionSettleResult,
-  StreakLeaderboardResponse,
-  ParticipationLeaderboardResponse,
-  CookieLeaderboardResponse,
+  PointsLeaderboardResponse,
+  SiteLeaderboardPeriod,
 } from '@jushuo/shared'
 
 import { BASE_URL, CLOUD_ENV_ID, CLOUD_SERVICE, ENV_VERSION, PLATFORM, SDK_VERSION, TARGET, TRANSPORT } from '../../config'
@@ -1416,19 +1415,17 @@ export function fetchArticleStats(ids: string[]): Promise<ArticleStatsResponse> 
 }
 
 /**
- * ⭐ **全站排行榜**（`GET /api/leaderboards/*`，公开）—— 分类面板「排行榜」页的三张榜。
- * ⚠️ 三个接口路径与响应形状各自独立（不是 `?type=` 分发器），页面切换榜单时各取各的。
+ * ⭐ **全站用户积分榜**（`GET /api/leaderboards/points`，公开）——
+ *    分类面板「排行榜」页的周榜 / 月榜 / 总榜，按用户积分排序。
+ *    `period` 缺省为 `total`（全部时间累计）；周榜是北京时间本周一 00:00 起。
  */
-export function fetchStreakLeaderboard(limit = 50): Promise<StreakLeaderboardResponse> {
-  return request<StreakLeaderboardResponse>('/api/leaderboards/streak?limit=' + limit)
-}
-
-export function fetchParticipationLeaderboard(limit = 50): Promise<ParticipationLeaderboardResponse> {
-  return request<ParticipationLeaderboardResponse>('/api/leaderboards/participation?limit=' + limit)
-}
-
-export function fetchCookieLeaderboard(limit = 50): Promise<CookieLeaderboardResponse> {
-  return request<CookieLeaderboardResponse>('/api/leaderboards/cookies?limit=' + limit)
+export function fetchPointsLeaderboard(
+  period: SiteLeaderboardPeriod = 'total',
+  limit = 50,
+): Promise<PointsLeaderboardResponse> {
+  return request<PointsLeaderboardResponse>(
+    '/api/leaderboards/points?period=' + period + '&limit=' + limit,
+  )
 }
 
 export function fetchMe(): Promise<MeResponse> {

@@ -1,12 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-import {
-  SITE_LEADERBOARD_TABS,
-  cookieLeaderboardRows,
-  participationLeaderboardRows,
-  streakLeaderboardRows,
-} from '../../lib/site-leaderboard-view'
+import { SITE_LEADERBOARD_TABS, pointsLeaderboardRows } from '../../lib/site-leaderboard-view'
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf-8')
 
@@ -23,33 +18,30 @@ const INDEX = read('../index/index.ts')
 const CATEGORY = read('../../components/category-sheet/category-sheet.ts')
 const CLIENT = read('../../lib/api/client.ts')
 
-describe('全站排行榜页（Figma 1569:6459）', () => {
-  it('顶部三榜顺序与文案：🔥 连战最久 / 📖 参与最多 / 🍪 饼干最多', () => {
-    expect(SITE_LEADERBOARD_TABS.map((t) => `${t.emoji} ${t.label}`)).toEqual([
-      '🔥 连战最久',
-      '📖 参与最多',
-      '🍪 饼干最多',
-    ])
-    expect(SITE_LEADERBOARD_TABS.map((t) => t.key)).toEqual(['streak', 'participation', 'cookies'])
-    expect(WXML).toContain('{{item.emoji}}')
+describe('全站排行榜 = 用户积分榜（周榜 / 月榜 / 总榜）', () => {
+  it('顶部三榜顺序与文案：周榜 / 月榜 / 总榜（不再有连战 / 参与 / 饼干榜）', () => {
+    expect(SITE_LEADERBOARD_TABS.map((t) => t.label)).toEqual(['周榜', '月榜', '总榜'])
+    expect(SITE_LEADERBOARD_TABS.map((t) => t.key)).toEqual(['week', 'month', 'total'])
     expect(WXML).toContain('{{item.label}}')
+    expect(WXML).toContain('{{hintText}}')
     expect(WXML).toContain('bindtap="onTabTap"')
+    expect(WXML).not.toContain('连战')
+    expect(WXML).not.toContain('饼干')
+    expect(PAGE).not.toContain('连战')
+    expect(PAGE).not.toContain('饼干')
   })
 
-  it('三榜各自调对应公开接口，并支持切换缓存与作废在飞请求', () => {
-    expect(PAGE).toContain('fetchStreakLeaderboard(')
-    expect(PAGE).toContain('fetchParticipationLeaderboard(')
-    expect(PAGE).toContain('fetchCookieLeaderboard(')
-    expect(PAGE).not.toContain('fetchAverageLeaderboard')
+  it('三榜共用积分榜接口并支持切换缓存与作废在飞请求', () => {
+    expect(PAGE).toContain('fetchPointsLeaderboard(')
     expect(PAGE).toContain('boards')
     expect(PAGE).toContain('generation')
-    expect(CLIENT).toContain('/api/leaderboards/streak')
-    expect(CLIENT).toContain('/api/leaderboards/participation')
-    expect(CLIENT).not.toContain('/api/leaderboards/average')
-    expect(CLIENT).toContain('/api/leaderboards/cookies')
+    expect(CLIENT).toContain('/api/leaderboards/points')
+    expect(CLIENT).not.toContain('/api/leaderboards/streak')
+    expect(CLIENT).not.toContain('/api/leaderboards/participation')
+    expect(CLIENT).not.toContain('/api/leaderboards/cookies')
   })
 
-  it('公开只读页：名次 / 头像 / 昵称 / 指标值 + 箭头；点行去用户主页', () => {
+  it('公开只读页：名次 / 头像 / 昵称 / 积分值 + 箭头；点行去用户主页', () => {
     expect(WXML).toContain('src="{{item.avatar}}"')
     expect(WXML).toContain('{{item.nickname}}')
     expect(WXML).toContain('{{item.valueText}}')
@@ -81,39 +73,20 @@ describe('全站排行榜页（Figma 1569:6459）', () => {
   })
 })
 
-describe('全站排行榜行视图映射', () => {
-  it('连战榜显示「N天」，并列名次与头像地址原样带入', () => {
-    const rows = streakLeaderboardRows([
-      { rank: 1, userId: 7, nickname: 'Ada', avatarUrl: null, avatarSrc: 'a.png', streakDays: 185 },
-      { rank: 2, userId: 8, nickname: null as unknown as string, avatarUrl: null, avatarSrc: 'b.png', streakDays: 0 },
+describe('全站积分榜行视图映射', () => {
+  it('显示「N 积分」，并列名次与头像地址原样带入，没起名兜底「挑战者」', () => {
+    const rows = pointsLeaderboardRows([
+      { rank: 1, userId: 7, nickname: 'Ada', avatarUrl: null, avatarSrc: 'a.png', points: 1280 },
+      { rank: 2, userId: 8, nickname: null as unknown as string, avatarUrl: null, avatarSrc: 'b.png', points: 0 },
     ])
     expect(rows[0]).toEqual({
       rank: 1,
       userId: 7,
       nickname: 'Ada',
       avatar: 'a.png',
-      valueText: '185天',
+      valueText: '1280 积分',
     })
     expect(rows[1]?.nickname).toBe('挑战者')
-    expect(rows[1]?.valueText).toBe('0天')
-  })
-
-  it('参与次数榜显示「N次」（逐次计数）；饼干榜显示数量 + 饼干符号', () => {
-    const participation = participationLeaderboardRows([
-      {
-        rank: 1,
-        userId: 1,
-        nickname: 'A',
-        avatarUrl: null,
-        avatarSrc: 'a.png',
-        participationCount: 120,
-      },
-    ])
-    expect(participation[0]?.valueText).toBe('120次')
-
-    const cookies = cookieLeaderboardRows([
-      { rank: 1, userId: 2, nickname: 'B', avatarUrl: null, avatarSrc: 'b.png', cookies: 1280 },
-    ])
-    expect(cookies[0]?.valueText).toBe('1280🍪')
+    expect(rows[1]?.valueText).toBe('0 积分')
   })
 })

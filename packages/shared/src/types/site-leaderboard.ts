@@ -1,13 +1,21 @@
 /**
- * ⭐ **全站排行榜**（分类面板「全站排行榜」入口进入的公开页）—— 三张榜共用的契约。
+ * ⭐ **全站排行榜（用户积分榜）**（分类面板「排行榜」入口进入的公开页）——
+ *    周榜 / 月榜 / 总榜三榜共用这一份契约。
  *
- * ⚠️ 三张榜都是**公开**数据，不依赖「我是谁」：
- *    · 连战榜：`users.streak_days` 当前天数降序；
- *    · 参与次数榜：`submissions` 里已出分（`status='scored'`）的提交次数降序
- *      （同一句反复读逐次计数，含待确认；与个人主页「挑战回合」同一口径）；
- *    · 饼干榜：`users.cookies` 当前可用余额降序（花掉后立刻变化）。
- * ⚠️ 只列正常账号；并列时按 userId 升序（先来的在前），名次就是结果里的顺序（1-based）。
+ * 口径（prd §7.4a）：
+ *    · 积分来自 `point_ledger`（只增不减）：朗读确认 + 生词复习；
+ *    · 周榜 = 北京时间本周（周一 00:00 起）获得的积分之和；
+ *    · 月榜 = 北京时间本月（1 日 00:00 起）获得的积分之和；
+ *    · 总榜 = 全部时间累计积分（= 用户当前拥有的积分总数）；
+ *    · 积分归属时刻与「近 7 日表现」同口径：朗读归 submission.created_at，
+ *      背单词归 point_ledger.created_at。
+ * ⚠️ 只列正常账号、只列该榜积分 > 0 的用户；并列时按 userId 升序（先来的在前），
+ *    名次就是结果里的顺序（1-based）。
+ * ⚠️ 句子内的金句榜（§7.4）按该句最佳成绩排，与这里无关。
  */
+
+/** 全站积分榜的三个时间窗：周榜 / 月榜 / 总榜 */
+export type SiteLeaderboardPeriod = 'week' | 'month' | 'total'
 
 /** 三榜共用的行头 */
 export interface SiteLeaderboardUser {
@@ -20,36 +28,13 @@ export interface SiteLeaderboardUser {
   avatarUrl: string | null
 }
 
-/** 连战榜一行：当前连续天数 */
-export interface StreakLeaderboardRow extends SiteLeaderboardUser {
-  streakDays: number
+/** 积分榜一行：该榜时间窗内获得的积分（总榜 = 全部时间累计） */
+export interface PointsLeaderboardRow extends SiteLeaderboardUser {
+  points: number
 }
 
-/** 参与次数榜一行：已出分的挑战提交次数（同一句反复读逐次计数，含待确认） */
-export interface ParticipationLeaderboardRow extends SiteLeaderboardUser {
-  /** 已出分提交总数（与个人主页「挑战回合」同一口径） */
-  participationCount: number
-}
-
-/** 实时饼干榜一行：当前可用饼干余额 */
-export interface CookieLeaderboardRow extends SiteLeaderboardUser {
-  cookies: number
-}
-
-export interface StreakLeaderboardResponse {
-  items: StreakLeaderboardRow[]
-  /** 全部满足条件的用户数（不是本页条数） */
-  total: number
-}
-
-export interface ParticipationLeaderboardResponse {
-  items: ParticipationLeaderboardRow[]
-  /** 至少有一次已出分提交的用户数 */
-  total: number
-}
-
-export interface CookieLeaderboardResponse {
-  items: CookieLeaderboardRow[]
-  /** 当前有可用饼干（> 0）的用户数 */
+export interface PointsLeaderboardResponse {
+  items: PointsLeaderboardRow[]
+  /** 该榜积分 > 0 的用户数（不是本页条数） */
   total: number
 }
