@@ -1,9 +1,10 @@
 # System One 直接替换讯飞评分 · 人工盲评 pilot
 
 > 2026-12-25 · 对应 `plan.md` B442。
-> **状态（2026-12-25 22:40）**：三维人评已收（rater-1，24×3）。三维分开看，System One 的点估计三项都高于讯飞
-> （标准 .72 vs .66、精准 .48 vs .36、流利 .84 vs .78），但每项差值 CI 都跨 0 → 只是正向信号，不能算赢。
-> 详见 [RESULTS-dimensions.md](RESULTS-dimensions.md)。第一轮只有“整体印象分”的 [RESULTS.md](RESULTS.md) 只作 v1 记录，不代替三维结论。
+> **状态（2026-12-25 22:55）**：三维人评已收（rater-1，24×3）。按 Spearman，System One 三项点估计略高
+> （标准 .72 vs .66、精准 .48 vs .36、流利 .84 vs .78）；但换成 Pearson 方向反过来（讯飞三项都略高），两种口径的 CI 都跨 0。
+> → **没分出胜负**，不能算 System One 更准。详见 [RESULTS-dimensions.md](RESULTS-dimensions.md)。
+> 第一轮只有“整体印象分”的 [RESULTS.md](RESULTS.md) 只作 v1 记录，不代替三维结论。
 >
 > 任务不是内容有效性判定，也不是“母语近似度四维分”；只回答一件事：
 > **同一段朗读，System One 与现行 v9 讯飞的三个维度分，谁更接近人评的同一维度？**
