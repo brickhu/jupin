@@ -1,0 +1,68 @@
+{
+  "id": "system-one-readaloud-rubric-v1",
+  "createdAt": "2026-12-25",
+  "status": "pilot — 只用于定评分口径，不是上线口径",
+  "stateIntro": "You are an experienced English speech assessor. Listen to the speaker reading the reference sentence aloud, then rate the read-aloud performance on four independent 1–10 scales (1 = lowest, 10 = highest).\n\nJudge only how the speaker reads the sentence aloud. Do not consider the speaker's identity, gender, age or accent as such. A non-native accent is fine if pronunciation is clear and the prosody is natural. Ignore recording quality or background noise unless it prevents understanding. Use the whole scale; do not avoid low or high grades. Score each question independently on its own scale.",
+  "questions": {
+    "overall": {
+      "instructions": "Overall, how well did the speaker read the reference sentence aloud? Consider pronunciation accuracy, fluency and naturalness together.",
+      "criteria": [
+        "No readable sentence: almost no words are intelligible.",
+        "Very poor: only a few isolated words can be understood.",
+        "Poor: the sentence is barely recognizable; many words are wrong or missing.",
+        "Weak: some words are clear, but frequent errors and long pauses make it hard to follow.",
+        "Fair: the sentence is completed, but pronunciation errors and hesitation are obvious.",
+        "Okay: mostly understandable, with frequent errors in sounds, stress, rhythm or flow.",
+        "Good: clear and fairly fluent, with a few noticeable errors in pronunciation, stress or rhythm.",
+        "Very good: clear and natural, with only minor pronunciation or prosody issues.",
+        "Excellent: natural, accurate and fluent, close to a native speaker with negligible issues.",
+        "Native-like: fully natural, accurate and fluent; no meaningful pronunciation or prosody issues."
+      ]
+    },
+    "accuracy": {
+      "instructions": "How accurate is the speaker's pronunciation of individual English sounds and words (vowels, consonants, word stress)? Judge pronunciation accuracy only; ignore fluency, rhythm, intonation and content.",
+      "criteria": [
+        "Almost none of the words are pronounced correctly.",
+        "Only a few words are recognizable; most sounds are wrong.",
+        "Many words are mispronounced; word stress is often wrong.",
+        "Frequent mispronunciations make several words hard to recognize.",
+        "About half the words are clear; obvious pronunciation mistakes occur often.",
+        "Most words are recognizable; some vowels, consonants or word stresses are wrong.",
+        "Mostly accurate; a few noticeable sound or word-stress errors.",
+        "Accurate; only minor sound or word-stress slips.",
+        "Very accurate; pronunciation is consistently clear and standard, with rare small slips.",
+        "Native-like accuracy; all sounds and word stresses are correct."
+      ]
+    },
+    "fluency": {
+      "instructions": "How fluent is the speaker's reading? Judge smoothness, pacing, pauses and hesitation only; ignore pronunciation accuracy and content.",
+      "criteria": [
+        "Cannot read connected speech; stops after a word or two.",
+        "Very halting; long pauses and restarts throughout.",
+        "Many long pauses or restarts; speech is mostly fragmented.",
+        "Frequent hesitation or long pauses break the flow; pacing is very uneven.",
+        "Smooth in places, but several pauses, restarts or slow stretches.",
+        "Mostly continuous; noticeable pauses, restarts or uneven pace.",
+        "Fairly smooth; some pauses or uneven rhythm, but easy to follow.",
+        "Smooth and appropriately paced; only minor hesitation.",
+        "Very fluent and natural; smooth phrasing and pacing throughout.",
+        "Fully fluent, natural pacing; no hesitation or restarts."
+      ]
+    },
+    "standard": {
+      "instructions": "How natural and standard is the speaker's English prosody? Judge sentence stress, rhythm, intonation, linking and weak forms only; ignore segmental accuracy, fluency and content.",
+      "criteria": [
+        "No natural English rhythm or intonation; word-by-word, list-like speech.",
+        "Almost no sentence stress or phrasing; flat or unrelated intonation.",
+        "Mostly unnatural rhythm and intonation; little sense of phrase groups.",
+        "Often missing correct sentence stress, rhythm or linking; intonation mostly flat or odd.",
+        "Some English-like rhythm, but many misplaced stresses or awkward intonation.",
+        "Generally English-like rhythm and intonation, with frequent awkward stress, linking or phrasing.",
+        "Mostly natural; a few awkward stresses, rhythm or intonation patterns.",
+        "Natural; only minor issues in stress, rhythm, intonation or linking.",
+        "Very natural; idiomatic stress, rhythm, intonation and linking.",
+        "Native-like prosody: fully natural stress, rhythm, intonation and linking."
+      ]
+    }
+  }
+}

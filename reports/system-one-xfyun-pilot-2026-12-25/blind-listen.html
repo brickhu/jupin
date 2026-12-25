@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>盲听评分 · System One × 讯飞 pilot</title>
+<style>
+  :root { color-scheme: dark; --bg:#0b0f14; --card:#121a24; --muted:#8b98a8; --text:#e7eef7; --line:#263241; --accent:#ffd166; --accent2:#60a5fa; }
+  * { box-sizing: border-box; }
+  html,body { margin:0; padding:0; background:var(--bg); color:var(--text); font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif; }
+  .wrap { max-width:760px; margin:0 auto; padding:32px 20px 64px; }
+  h1 { font-size:28px; line-height:1.25; margin:0 0 8px; letter-spacing:-.02em; }
+  .sub { color:var(--muted); margin:0 0 24px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:22px; }
+  .hint { color:var(--muted); font-size:14px; }
+  .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  input[type=text] { background:#0b1119; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:10px 12px; font:inherit; min-width:180px; }
+  button { font:inherit; border:1px solid var(--line); background:#1a2633; color:var(--text); border-radius:10px; padding:10px 18px; cursor:pointer; }
+  button:hover:not(:disabled) { border-color:#51657c; }
+  button:disabled { opacity:.35; cursor:not-allowed; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#1b1400; font-weight:700; }
+  .topline { display:flex; justify-content:space-between; align-items:center; color:var(--muted); font-size:14px; }
+  .bar { height:5px; border-radius:99px; background:#1b2634; overflow:hidden; margin:8px 0 20px; }
+  .bar > i { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--accent2),var(--accent)); transition:width .25s; }
+  .ref { font-size:22px; line-height:1.45; letter-spacing:-.01em; margin:0 0 16px; }
+  audio { width:100%; margin:4px 0 20px; }
+  .q { font-weight:700; margin:0 0 8px; }
+  .scale { display:grid; grid-template-columns:repeat(10,1fr); gap:6px; }
+  .scale button { padding:12px 0; text-align:center; font-variant-numeric:tabular-nums; }
+  .scale button.on { background:var(--accent); color:#1b1400; border-color:var(--accent); font-weight:800; }
+  .legend { display:flex; justify-content:space-between; color:var(--muted); font-size:13px; margin:8px 0 20px; }
+  .nav { display:flex; justify-content:space-between; gap:12px; }
+  .kv { color:var(--muted); font-size:14px; }
+  .export { width:100%; min-height:160px; background:#0b1119; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:12px; font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; }
+  a { color:var(--accent2); }
+  [hidden] { display:none !important; }
+  .warn { border-left:3px solid var(--accent); padding:8px 12px; background:#1a1b12; color:#d7d0b0; border-radius:0 8px 8px 0; font-size:14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>盲听：给这些朗读打分</h1>
+  <p class="sub">System One × 讯飞 · 口语评分替换 pilot · 24 段 · 约 5 分钟</p>
+
+  <section id="start" class="card">
+    <p>每段录音只问一件事：<b>这段朗读整体读得怎么样？</b>按 1–10 打分。</p>
+    <div class="legend"><span>1 · 最差，几乎读不下来</span><span>10 · 像母语者一样自然</span></div>
+    <p class="hint">评分只看读音准不准、顺不顺、节奏语调自然不自然；不因说话人身份或口音本身扣分，也忽略录音里的轻微底噪。可以重听，按第一印象打分即可。</p>
+    <div class="warn">盲评：这个页面里没有讯飞分、System One 分，也没有说话人名字。请不要去翻 manifest.json 或结果文件。</div>
+    <div class="row" style="margin-top:20px">
+      <label for="rater">评审代号</label>
+      <input id="rater" type="text" value="rater-1" autocomplete="off">
+      <button id="startBtn" class="primary">开始 / 继续</button>
+    </div>
+    <p id="savedHint" class="hint"></p>
+  </section>
+
+  <section id="task" class="card" hidden>
+    <div class="topline"><span id="count">1 / 24</span><span id="rated">已评 0 / 24</span></div>
+    <div class="bar"><i id="barFill"></i></div>
+    <p class="ref" id="ref"></p>
+    <audio id="audio" controls preload="metadata"></audio>
+    <p class="q">这段朗读整体读得怎么样？</p>
+    <div id="scale" class="scale"></div>
+    <div class="legend"><span>1 · 几乎读不下来</span><span>5 · 能听懂，问题明显</span><span>10 · 母语感</span></div>
+    <div class="nav">
+      <button id="prev">上一段</button>
+      <button id="next" class="primary">下一段</button>
+    </div>
+  </section>
+
+  <section id="done" class="card" hidden>
+    <h2>打分完成 🎉</h2>
+    <p class="hint">把下面的结果保存为文件（下载或复制都可以），交给评测脚本汇总。</p>
+    <div class="row" style="margin:14px 0">
+      <button id="download" class="primary">下载结果 JSON</button>
+      <button id="toggleOut">显示 / 复制 JSON</button>
+      <button id="back">回到打分</button>
+    </div>
+    <textarea id="out" class="export" hidden readonly></textarea>
+  </section>
+</div>
+<script>
+const ITEMS = [{"n":1,"id":"cda4b9c90874cb6b","text":"Life consists not in holding good cards but in playing those you hold well.","audio":"audio/cda4b9c90874cb6b.mp3"},{"n":2,"id":"bc9513b09e444bac","text":"A man is not old until his regrets take place of his dreams.","audio":"audio/bc9513b09e444bac.mp3"},{"n":3,"id":"2f2ee4ab27d71e59","text":"Keep it private, until you know it's permanent.","audio":"audio/2f2ee4ab27d71e59.mp3"},{"n":4,"id":"277e86915579ba68","text":"After climbing a great hill, one only finds that there are many more hills to climb.","audio":"audio/277e86915579ba68.mp3"},{"n":5,"id":"ff53e7fec2612116","text":"Listen with your heart, you will understand.","audio":"audio/ff53e7fec2612116.mp3"},{"n":6,"id":"4f25fe1f2572fa1f","text":"It is better to be hated for what you are than to be loved for what you are not.","audio":"audio/4f25fe1f2572fa1f.mp3"},{"n":7,"id":"5c4d3b0acd443d82","text":"Selfies are a lot sadder when you think of them as Alone-ies.","audio":"audio/5c4d3b0acd443d82.mp3"},{"n":8,"id":"df890ead950ea760","text":"Figure out what you like. Try to become the best in the world of it.","audio":"audio/df890ead950ea760.mp3"},{"n":9,"id":"700923660ae9e2d4","text":"Stillness is where creativity and solutions are found.","audio":"audio/700923660ae9e2d4.mp3"},{"n":10,"id":"1bc1b0ad55926eeb","text":"Today is a good day to try.","audio":"audio/1bc1b0ad55926eeb.mp3"},{"n":11,"id":"a2173cffd661029e","text":"A little consideration, a little thought for others, makes all the difference.","audio":"audio/a2173cffd661029e.mp3"},{"n":12,"id":"eee9435befa2cbc9","text":"Do something today that your future self will thank you for.","audio":"audio/eee9435befa2cbc9.mp3"},{"n":13,"id":"d321cbf42f27bdf3","text":"Sometimes, if you stand on the rail of a bridge and lean over to watch the river slipping slowly away beneath you, you will suddenly know everything there is to be known.","audio":"audio/d321cbf42f27bdf3.mp3"},{"n":14,"id":"a813905178d800f6","text":"The best way to predict the future is to invent it.","audio":"audio/a813905178d800f6.mp3"},{"n":15,"id":"330e037b9c72399b","text":"If you only read the books that everyone else is reading, you can only think what everyone else is thinking.","audio":"audio/330e037b9c72399b.mp3"},{"n":16,"id":"aa158cc0588c5ce3","text":"Don't count the days, make the days count.","audio":"audio/aa158cc0588c5ce3.mp3"},{"n":17,"id":"c6072622b14ceffe","text":"You can't buy happiness with money, because you don't have money.","audio":"audio/c6072622b14ceffe.mp3"},{"n":18,"id":"4e8a7f22ad80f137","text":"Success is not final, failure is not fatal: it is the courage to continue that counts.","audio":"audio/4e8a7f22ad80f137.mp3"},{"n":19,"id":"c226d6d170298be5","text":"You have to believe in yourself. That's the secret of success.","audio":"audio/c226d6d170298be5.mp3"},{"n":20,"id":"5e0a79edc8b7e91e","text":"Instead of wondering when your next vacation is, you ought to set up a life you don't need to escape from.","audio":"audio/5e0a79edc8b7e91e.mp3"},{"n":21,"id":"78e97d99f323b1fd","text":"Today is a good day to try.","audio":"audio/78e97d99f323b1fd.mp3"},{"n":22,"id":"56d0b2ecafdd5185","text":"After climbing a great hill, one only finds that there are many more hills to climb.","audio":"audio/56d0b2ecafdd5185.mp3"},{"n":23,"id":"57c072e3ee14f6ac","text":"Life consists not in holding good cards but in playing those you hold well.","audio":"audio/57c072e3ee14f6ac.mp3"},{"n":24,"id":"03b674d59d8ed239","text":"A person who never made a mistake never tried anything new.","audio":"audio/03b674d59d8ed239.mp3"}];
+const LS_PREFIX = 'system-one-xfyun-pilot-2026-12-25.';
+const $ = (id) => document.getElementById(id);
+let rater = '';
+let i = 0;
+let ratings = {};
+let dirty = false;
+
+function lsKey() { return LS_PREFIX + rater; }
+function load() {
+  try { return JSON.parse(localStorage.getItem(lsKey()) || 'null') || {}; } catch { return {}; }
+}
+function save() {
+  localStorage.setItem(lsKey(), JSON.stringify(ratings));
+  localStorage.setItem('system-one-xfyun-pilot.last-rater', rater);
+}
+function ratedCount() { return Object.keys(ratings).filter(k => Number.isFinite(ratings[k] && ratings[k].rating)).length; }
+function render() {
+  const it = ITEMS[i];
+  $('count').textContent = (i + 1) + ' / ' + ITEMS.length;
+  $('rated').textContent = '已评 ' + ratedCount() + ' / ' + ITEMS.length;
+  $('barFill').style.width = (ratedCount() / ITEMS.length * 100) + '%';
+  $('ref').textContent = it.text;
+  $('audio').src = it.audio;
+  const r = ratings[it.id] && ratings[it.id].rating;
+  [...$('scale').children].forEach(b => b.classList.toggle('on', Number(b.dataset.v) === r));
+  $('next').textContent = i === ITEMS.length - 1 ? '完成' : '下一段';
+  $('next').disabled = !Number.isFinite(r);
+  $('prev').disabled = i === 0;
+  $('audio').load();
+}
+function showTask() {
+  $('start').hidden = true; $('done').hidden = true; $('task').hidden = false;
+  render();
+}
+function showDone() {
+  $('task').hidden = true; $('start').hidden = true; $('done').hidden = false;
+  $('out').value = JSON.stringify(exported(), null, 2);
+}
+function exported() {
+  return { name: 'system-one-xfyun-pilot-2026-12-25', rater, exportedAt: new Date().toISOString(), ratings };
+}
+for (let v = 1; v <= 10; v++) {
+  const b = document.createElement('button');
+  b.textContent = String(v); b.dataset.v = String(v); b.type = 'button';
+  b.onclick = () => {
+    const id = ITEMS[i].id;
+    ratings[id] = { rating: v, updatedAt: new Date().toISOString() };
+    save(); render();
+  };
+  $('scale').append(b);
+}
+$('startBtn').onclick = () => {
+  rater = ($('rater').value || '').trim() || 'rater-1';
+  localStorage.setItem('system-one-xfyun-pilot.last-rater', rater);
+  ratings = load();
+  i = ITEMS.findIndex(it => !ratings[it.id] || !Number.isFinite(ratings[it.id].rating));
+  if (i < 0) i = 0;
+  showTask();
+};
+$('prev').onclick = () => { if (i > 0) { i--; $('audio').pause(); render(); } };
+$('next').onclick = () => {
+  if (i < ITEMS.length - 1) { i++; $('audio').pause(); render(); }
+  else showDone();
+};
+$('back').onclick = () => showTask();
+$('toggleOut').onclick = () => { $('out').hidden = !$('out').hidden; if (!$('out').hidden) $('out').select(); };
+$('download').onclick = () => {
+  $('out').value = JSON.stringify(exported(), null, 2);
+  const blob = new Blob([$('out').value], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'ratings-' + rater + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+document.addEventListener('keydown', (e) => {
+  if ($('task').hidden || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  if (e.key >= '1' && e.key <= '9') { const b = [...$('scale').children].find(x => x.dataset.v === e.key); if (b) b.click(); }
+  if (e.key === '0') { const b = [...$('scale').children].find(x => x.dataset.v === '10'); if (b) b.click(); }
+  if (e.key === 'ArrowRight' && !$('next').disabled) $('next').click();
+  if (e.key === 'ArrowLeft' && !$('prev').disabled) $('prev').click();
+});
+try { const last = localStorage.getItem('system-one-xfyun-pilot.last-rater'); if (last) $('rater').value = last; } catch {}
+</script>
+</body>
+</html>
