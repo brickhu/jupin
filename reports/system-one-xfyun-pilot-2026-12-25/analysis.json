@@ -1,0 +1,566 @@
+{
+  "generatedAt": "2026-12-25T14:09:29.260Z",
+  "n": 24,
+  "raters": [
+    "rater-1"
+  ],
+  "human": {
+    "mean": 6.79,
+    "min": 4,
+    "max": 9,
+    "distribution": {
+      "4": 1,
+      "5": 2,
+      "6": 8,
+      "7": 6,
+      "8": 4,
+      "9": 3
+    }
+  },
+  "systemOne": {
+    "mean": 4.81,
+    "range": [
+      3.6,
+      5.7
+    ],
+    "mean1to10": 5.81,
+    "dims": {
+      "accuracy": 5.17,
+      "fluency": 4.78,
+      "standard": 3.47
+    },
+    "retest": {
+      "meanOverallRange": 0.21,
+      "maxOverallRange": 0.52
+    }
+  },
+  "xfyun": {
+    "mean": 79.3,
+    "range": [
+      49.63,
+      96.55
+    ]
+  },
+  "metrics": {
+    "xfyunV9": {
+      "pearson": 0.532,
+      "spearman": 0.519,
+      "spearmanBootstrap95": [
+        0.103,
+        0.796
+      ],
+      "qwk10": 0.351
+    },
+    "overall": {
+      "pearson": 0.441,
+      "spearman": 0.474,
+      "spearmanBootstrap95": [
+        0.109,
+        0.748
+      ],
+      "qwk10": 0.259
+    },
+    "accuracy": {
+      "pearson": 0.41,
+      "spearman": 0.487,
+      "spearmanBootstrap95": [
+        0.11,
+        0.762
+      ]
+    },
+    "fluency": {
+      "pearson": 0.568,
+      "spearman": 0.672,
+      "spearmanBootstrap95": [
+        0.35,
+        0.872
+      ]
+    },
+    "standard": {
+      "pearson": 0.314,
+      "spearman": 0.217,
+      "spearmanBootstrap95": [
+        -0.214,
+        0.569
+      ]
+    },
+    "combined": {
+      "pearson": 0.457,
+      "spearman": 0.489,
+      "spearmanBootstrap95": [
+        0.083,
+        0.782
+      ]
+    }
+  },
+  "paired": {
+    "spearmanDiffOverallMinusXfyun": -0.045,
+    "bootstrap95": [
+      -0.376,
+      0.344
+    ],
+    "pDiffLe0": 0.632
+  },
+  "bias1to10": {
+    "xfyun": 1.14,
+    "systemOne": -0.98
+  },
+  "rows": [
+    {
+      "index": 1,
+      "id": "cda4b9c90874cb6b",
+      "speaker": "张三",
+      "text": "Life consists not in holding good cards but in playing those you hold well.",
+      "human": 7,
+      "xfyunV9": 83.17,
+      "overall": 4.902214976000981,
+      "accuracy": 5.029395052283006,
+      "fluency": 4.982151616373751,
+      "standard": 3.791111001995637,
+      "overallRuns": [
+        5.051936342912555,
+        5.051936342912555,
+        4.602772242177834
+      ],
+      "overallRange": 0.4491641007347207,
+      "runs": 3
+    },
+    {
+      "index": 2,
+      "id": "bc9513b09e444bac",
+      "speaker": "fei",
+      "text": "A man is not old until his regrets take place of his dreams.",
+      "human": 8,
+      "xfyunV9": 89.64,
+      "overall": 4.874149641583021,
+      "accuracy": 5.338347770774298,
+      "fluency": 4.681872655145354,
+      "standard": 3.3989402350893037,
+      "overallRuns": [
+        4.874149641583021,
+        4.874149641583021,
+        4.874149641583021
+      ],
+      "overallRange": 0,
+      "runs": 3
+    },
+    {
+      "index": 3,
+      "id": "2f2ee4ab27d71e59",
+      "speaker": "张三",
+      "text": "Keep it private, until you know it's permanent.",
+      "human": 6,
+      "xfyunV9": 49.63,
+      "overall": 3.5956784252531744,
+      "accuracy": 4.748696829228136,
+      "fluency": 3.9204800037303116,
+      "standard": 2.3087418750468087,
+      "overallRuns": [
+        3.5956784252531744,
+        3.5956784252531744,
+        3.5956784252531744
+      ],
+      "overallRange": 0,
+      "runs": 3
+    },
+    {
+      "index": 4,
+      "id": "277e86915579ba68",
+      "speaker": "卡浪",
+      "text": "After climbing a great hill, one only finds that there are many more hills to climb.",
+      "human": 8,
+      "xfyunV9": 76.68,
+      "overall": 4.757953898807152,
+      "accuracy": 5.026272812972024,
+      "fluency": 4.96061763799348,
+      "standard": 3.647594466098724,
+      "overallRuns": [
+        4.757953898807152,
+        4.757953898807152,
+        4.757953898807152
+      ],
+      "overallRange": 0,
+      "runs": 3
+    },
+    {
+      "index": 5,
+      "id": "ff53e7fec2612116",
+      "speaker": "fei",
+      "text": "Listen with your heart, you will understand.",
+      "human": 8,
+      "xfyunV9": 80.3,
+      "overall": 5.220184200821226,
+      "accuracy": 5.3279776593682415,
+      "fluency": 5.240879077273518,
+      "standard": 3.6683938043912705,
+      "overallRuns": [
+        5.481958386705702,
+        5.089297107878989,
+        5.089297107878989
+      ],
+      "overallRange": 0.3926612788267132,
+      "runs": 3
+    },
+    {
+      "index": 6,
+      "id": "4f25fe1f2572fa1f",
+      "speaker": "fei",
+      "text": "It is better to be hated for what you are than to be loved for what you are not.",
+      "human": 7,
+      "xfyunV9": 76.09,
+      "overall": 4.656393306189887,
+      "accuracy": 5.09674337786302,
+      "fluency": 4.686022663097806,
+      "standard": 3.64885851807897,
+      "overallRuns": [
+        4.656393306189887,
+        4.656393306189887,
+        4.656393306189887
+      ],
+      "overallRange": 0,
+      "runs": 3
+    },
+    {
+      "index": 7,
+      "id": "5c4d3b0acd443d82",
+      "speaker": "fei",
+      "text": "Selfies are a lot sadder when you think of them as Alone-ies.",
+      "human": 6,
+      "xfyunV9": 57.61,
+      "overall": 3.921311617694947,
+      "accuracy": 4.70220672404954,
+      "fluency": 4.190871158984795,
+      "standard": 3.0397703964375538,
+      "overallRuns": [
+        4.169990713652859,
+        3.894224659174768,
+        3.699719480257214
+      ],
+      "overallRange": 0.4702712333956449,
+      "runs": 3
+    },
+    {
+      "index": 8,
+      "id": "df890ead950ea760",
+      "speaker": "张三",
+      "text": "Figure out what you like. Try to become the best in the world of it.",
+      "human": 7,
+      "xfyunV9": 73.53,
+      "overall": 4.554808423778407,
+      "accuracy": 5.345106415991818,
+      "fluency": 4.593200245919686,
+      "standard": 3.252804876176835,
+      "overallRuns": [
+        4.802092961306404,
+        4.431166155014407,
+        4.431166155014407
+      ],
+      "overallRange": 0.3709268062919975,
+      "runs": 3
+    },
+    {
+      "index": 9,
+      "id": "700923660ae9e2d4",
+      "speaker": "净净",
+      "text": "Stillness is where creativity and solutions are found.",
+      "human": 6,
+      "xfyunV9": 82.24,
+      "overall": 4.968847198544669,
+      "accuracy": 5.167135986178237,
+      "fluency": 4.640005503279453,
+      "standard": 3.695175368220204,
+      "overallRuns": [
+        5.0332052203503865,
+        5.028594700560602,
+        4.844741674723017
+      ],
+      "overallRange": 0.18846354562736956,
+      "runs": 3
+    },
+    {
+      "index": 10,
+      "id": "1bc1b0ad55926eeb",
+      "speaker": "张三",
+      "text": "Today is a good day to try.",
+      "human": 6,
+      "xfyunV9": 90.01,
+      "overall": 5.700203203970871,
+      "accuracy": 6.039386869289369,
+      "fluency": 6.012220336876911,
+      "standard": 4.18074339248632,
+      "overallRuns": [
+        5.622773863585358,
+        5.855061884741897,
+        5.622773863585358
+      ],
+      "overallRange": 0.23228802115653835,
+      "runs": 3
+    },
+    {
+      "index": 11,
+      "id": "a2173cffd661029e",
+      "speaker": "fei",
+      "text": "A little consideration, a little thought for others, makes all the difference.",
+      "human": 6,
+      "xfyunV9": 79.55,
+      "overall": 4.3263133900099175,
+      "accuracy": 5.0854925841568,
+      "fluency": 4.0794659487596645,
+      "standard": 3.4378546808038677,
+      "overallRuns": [
+        4.359015751759675,
+        4.4105251763852955,
+        4.209399241884782
+      ],
+      "overallRange": 0.20112593450051364,
+      "runs": 3
+    },
+    {
+      "index": 12,
+      "id": "eee9435befa2cbc9",
+      "speaker": "卡米街",
+      "text": "Do something today that your future self will thank you for.",
+      "human": 5,
+      "xfyunV9": 87.65,
+      "overall": 4.374208135236585,
+      "accuracy": 4.776279818490765,
+      "fluency": 4.324054344030274,
+      "standard": 1.4265628706341902,
+      "overallRuns": [
+        4.423506475148515,
+        4.275611455412724,
+        4.423506475148515
+      ],
+      "overallRange": 0.1478950197357909,
+      "runs": 3
+    },
+    {
+      "index": 13,
+      "id": "d321cbf42f27bdf3",
+      "speaker": "fei",
+      "text": "Sometimes, if you stand on the rail of a bridge and lean over to watch the river slipping slowly away beneath you, you will suddenly know everything there is to be known.",
+      "human": 6,
+      "xfyunV9": 62.42,
+      "overall": 4.205563498157685,
+      "accuracy": 4.6873186204268835,
+      "fluency": 4.575669994187713,
+      "standard": 3.596511166761145,
+      "overallRuns": [
+        4.28919725328998,
+        4.28919725328998,
+        4.038295987893095
+      ],
+      "overallRange": 0.25090126539688473,
+      "runs": 3
+    },
+    {
+      "index": 14,
+      "id": "a813905178d800f6",
+      "speaker": "净净",
+      "text": "The best way to predict the future is to invent it.",
+      "human": 7,
+      "xfyunV9": 89.9,
+      "overall": 5.299896832859255,
+      "accuracy": 5.384239074187026,
+      "fluency": 5.059075919495256,
+      "standard": 4.044988309372118,
+      "overallRuns": [
+        5.37497464451315,
+        5.52097194935078,
+        5.0037439047138355
+      ],
+      "overallRange": 0.5172280446369442,
+      "runs": 3
+    },
+    {
+      "index": 15,
+      "id": "330e037b9c72399b",
+      "speaker": "净净",
+      "text": "If you only read the books that everyone else is reading, you can only think what everyone else is thinking.",
+      "human": 7,
+      "xfyunV9": 77.06,
+      "overall": 4.9253420866335516,
+      "accuracy": 5.206711723087725,
+      "fluency": 5.129960841616815,
+      "standard": 3.8978122328200318,
+      "overallRuns": [
+        5.001428972834857,
+        5.001428972834857,
+        4.773168314230939
+      ],
+      "overallRange": 0.22826065860391775,
+      "runs": 3
+    },
+    {
+      "index": 16,
+      "id": "aa158cc0588c5ce3",
+      "speaker": "fei",
+      "text": "Don't count the days, make the days count.",
+      "human": 9,
+      "xfyunV9": 91.81,
+      "overall": 4.9624505249536774,
+      "accuracy": 5.280179042355514,
+      "fluency": 5.120120480116361,
+      "standard": 3.815617922899701,
+      "overallRuns": [
+        5.105695687827398,
+        4.890827943516817,
+        4.890827943516817
+      ],
+      "overallRange": 0.2148677443105802,
+      "runs": 3
+    },
+    {
+      "index": 17,
+      "id": "c6072622b14ceffe",
+      "speaker": "fei",
+      "text": "You can't buy happiness with money, because you don't have money.",
+      "human": 9,
+      "xfyunV9": 94.13,
+      "overall": 5.517999115643878,
+      "accuracy": 5.590128208224651,
+      "fluency": 5.571323955735117,
+      "standard": 3.6207887263132084,
+      "overallRuns": [
+        5.236884451891114,
+        5.658556447520261,
+        5.658556447520261
+      ],
+      "overallRange": 0.42167199562914703,
+      "runs": 3
+    },
+    {
+      "index": 18,
+      "id": "4e8a7f22ad80f137",
+      "speaker": "净净",
+      "text": "Success is not final, failure is not fatal: it is the courage to continue that counts.",
+      "human": 6,
+      "xfyunV9": 80.82,
+      "overall": 5.4773711052304845,
+      "accuracy": 5.4191433661801875,
+      "fluency": 5.037570033805444,
+      "standard": 4.009853801221436,
+      "overallRuns": [
+        5.396806192124861,
+        5.623638701706469,
+        5.411668421860126
+      ],
+      "overallRange": 0.22683250958160794,
+      "runs": 3
+    },
+    {
+      "index": 19,
+      "id": "c226d6d170298be5",
+      "speaker": "张三",
+      "text": "You have to believe in yourself. That's the secret of success.",
+      "human": 6,
+      "xfyunV9": 81.94,
+      "overall": 4.554911172755253,
+      "accuracy": 4.916698989062797,
+      "fluency": 4.480791074732099,
+      "standard": 3.226482071349506,
+      "overallRuns": [
+        4.539714823617141,
+        4.602717920406828,
+        4.52230077424179
+      ],
+      "overallRange": 0.08041714616503803,
+      "runs": 3
+    },
+    {
+      "index": 20,
+      "id": "5e0a79edc8b7e91e",
+      "speaker": "净净",
+      "text": "Instead of wondering when your next vacation is, you ought to set up a life you don't need to escape from.",
+      "human": 5,
+      "xfyunV9": 67.33,
+      "overall": 4.75546140423848,
+      "accuracy": 5.153945590527321,
+      "fluency": 4.433674947391633,
+      "standard": 3.7791375022022646,
+      "overallRuns": [
+        4.75546140423848,
+        4.75546140423848,
+        4.75546140423848
+      ],
+      "overallRange": 0,
+      "runs": 3
+    },
+    {
+      "index": 21,
+      "id": "78e97d99f323b1fd",
+      "speaker": "fei",
+      "text": "Today is a good day to try.",
+      "human": 9,
+      "xfyunV9": 96.55,
+      "overall": 5.695964144871617,
+      "accuracy": 5.497932433796209,
+      "fluency": 5.479938504451603,
+      "standard": 3.763841871658403,
+      "overallRuns": [
+        5.784331977345209,
+        5.519228479924432,
+        5.784331977345209
+      ],
+      "overallRange": 0.2651034974207773,
+      "runs": 3
+    },
+    {
+      "index": 22,
+      "id": "56d0b2ecafdd5185",
+      "speaker": "卡米街",
+      "text": "After climbing a great hill, one only finds that there are many more hills to climb.",
+      "human": 4,
+      "xfyunV9": 70.53,
+      "overall": 4.663045716763059,
+      "accuracy": 4.977642857252455,
+      "fluency": 4.252035432306524,
+      "standard": 3.226494785749777,
+      "overallRuns": [
+        4.827125048250065,
+        4.711616420093319,
+        4.450395681945793
+      ],
+      "overallRange": 0.37672936630427234,
+      "runs": 3
+    },
+    {
+      "index": 23,
+      "id": "57c072e3ee14f6ac",
+      "speaker": "卡浪",
+      "text": "Life consists not in holding good cards but in playing those you hold well.",
+      "human": 8,
+      "xfyunV9": 83.06,
+      "overall": 4.710656132922799,
+      "accuracy": 5.139085795466751,
+      "fluency": 4.711187582182373,
+      "standard": 2.8626179022119658,
+      "overallRuns": [
+        4.705791966115507,
+        4.713088216326445,
+        4.713088216326445
+      ],
+      "overallRange": 0.007296250210937494,
+      "runs": 3
+    },
+    {
+      "index": 24,
+      "id": "03b674d59d8ed239",
+      "speaker": "张三",
+      "text": "A person who never made a mistake never tried anything new.",
+      "human": 7,
+      "xfyunV9": 81.02,
+      "overall": 4.850059773820698,
+      "accuracy": 5.055538281276905,
+      "fluency": 4.516410130715574,
+      "standard": 3.9261959708654444,
+      "overallRuns": [
+        4.850059773820698,
+        4.850059773820698,
+        4.850059773820698
+      ],
+      "overallRange": 0,
+      "runs": 3
+    }
+  ]
+}

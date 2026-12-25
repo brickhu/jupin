@@ -1,7 +1,7 @@
 # System One 直接替换讯飞评分 · 人工盲评 pilot
 
 > 2026-12-25 · 对应 `plan.md` B442。
-> **状态：跑分与盲听页已就绪，等人工盲评；本文的机器分只是 sanity check，不能当结论。**
+> **状态（2026-12-25）：rater-1 已评完 24 条；结果见 [RESULTS.md](RESULTS.md)。当前 rubric 下没有出现“System One 更接近人评”的证据（Spearman 0.47 vs 讯飞 0.52），不建议扩样或替换。**
 >
 > 任务不是内容有效性判定，也不是“母语近似度四维分”；只回答一件事：
 > **同一段朗读，System One 与现行 v9 讯飞分，谁更接近人的整体评分？**
@@ -16,6 +16,9 @@
 | `rubric-v1.json` | System One 的 rubric 与 prompt 原文（四个 `score` 题：overall / accuracy / fluency / standard） |
 | `run-system-one.mjs` | System One 跑分脚本；raw 响应在 `raw/system-one/`，汇总在 `system-one-runs.json` |
 | `build-blind-page.mjs` | 从 manifest 重建盲评页（避免把分数/说话人带进页面） |
+| `ratings/rater-1.json` | rater-1 的 24 条人工整体分（1–10） |
+| `analyze-pilot.mjs` + `analysis.json` | 人评对照脚本与结果（Spearman / QWK / bootstrap / 同句对） |
+| `RESULTS.md` | **pilot 结论与逐条明细** |
 
 ## 样本怎么来的
 
@@ -31,9 +34,9 @@
 - 模型 `doubao-seed-2-1-lite-260915`，`POST /api/v1/systemone`（beta header）；rubric-v1；同一请求里 4 个 `score` 题互不混维。
 - 24 条 × 3 轮 = **72/72 成功**。均延迟 777 ms（本地并发 4）；usage：105,597 输入 tokens / 0 输出 tokens（文本 97% 上下，音频约 46 tok/次）。
 - 原始响应逐条在 `raw/system-one/<submissionId>.run{1,2,3}.json`，汇总（分数 / 置信 / 分档概率 / usage / 延迟）在 `system-one-runs.json`。
-- **还没跑**：人工评分、QWK / 相关 / 评审间一致性。人工分从 `blind-listen.html` 导出后放入 `ratings/`，再算。
+- **已跑**：rater-1 的 24 条人工整体分 + 对照结果见 [RESULTS.md](RESULTS.md)；评审间一致性还差人（只有 1 位评审）。
 
-## 未看人评前的 sanity check（⚠️ 不是结论）
+## 未看人评前的 sanity check（已由 RESULTS.md 取代，留作过程记录）
 
 按 10 档（0–9 档位期望）看 `overall`：
 

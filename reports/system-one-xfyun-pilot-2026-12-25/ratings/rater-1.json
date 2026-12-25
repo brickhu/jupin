@@ -1,0 +1,31 @@
+{
+  "name": "system-one-xfyun-pilot-2026-12-25",
+  "rater": "rater-1",
+  "exportedAt": "2026-12-25T14:07:06.000Z",
+  "ratings": {
+    "cda4b9c90874cb6b": { "rating": 7, "updatedAt": "2026-12-25T14:02:12.918Z" },
+    "bc9513b09e444bac": { "rating": 8, "updatedAt": "2026-12-25T14:02:26.118Z" },
+    "2f2ee4ab27d71e59": { "rating": 6, "updatedAt": "2026-12-25T14:02:40.303Z" },
+    "277e86915579ba68": { "rating": 8, "updatedAt": "2026-12-25T14:02:56.319Z" },
+    "ff53e7fec2612116": { "rating": 8, "updatedAt": "2026-12-25T14:03:05.319Z" },
+    "4f25fe1f2572fa1f": { "rating": 7, "updatedAt": "2026-12-25T14:03:17.702Z" },
+    "5c4d3b0acd443d82": { "rating": 6, "updatedAt": "2026-12-25T14:03:28.002Z" },
+    "df890ead950ea760": { "rating": 7, "updatedAt": "2026-12-25T14:03:38.136Z" },
+    "700923660ae9e2d4": { "rating": 6, "updatedAt": "2026-12-25T14:03:48.701Z" },
+    "1bc1b0ad55926eeb": { "rating": 6, "updatedAt": "2026-12-25T14:03:56.037Z" },
+    "a2173cffd661029e": { "rating": 6, "updatedAt": "2026-12-25T14:04:08.419Z" },
+    "eee9435befa2cbc9": { "rating": 5, "updatedAt": "2026-12-25T14:04:21.017Z" },
+    "d321cbf42f27bdf3": { "rating": 6, "updatedAt": "2026-12-25T14:04:37.769Z" },
+    "a813905178d800f6": { "rating": 7, "updatedAt": "2026-12-25T14:04:47.703Z" },
+    "330e037b9c72399b": { "rating": 7, "updatedAt": "2026-12-25T14:04:59.035Z" },
+    "aa158cc0588c5ce3": { "rating": 9, "updatedAt": "2026-12-25T14:05:06.718Z" },
+    "c6072622b14ceffe": { "rating": 9, "updatedAt": "2026-12-25T14:05:17.617Z" },
+    "4e8a7f22ad80f137": { "rating": 6, "updatedAt": "2026-12-25T14:05:25.971Z" },
+    "c226d6d170298be5": { "rating": 6, "updatedAt": "2026-12-25T14:05:51.533Z" },
+    "5e0a79edc8b7e91e": { "rating": 5, "updatedAt": "2026-12-25T14:06:05.117Z" },
+    "78e97d99f323b1fd": { "rating": 9, "updatedAt": "2026-12-25T14:06:10.768Z" },
+    "56d0b2ecafdd5185": { "rating": 4, "updatedAt": "2026-12-25T14:06:35.884Z" },
+    "57c072e3ee14f6ac": { "rating": 8, "updatedAt": "2026-12-25T14:06:47.033Z" },
+    "03b674d59d8ed239": { "rating": 7, "updatedAt": "2026-12-25T14:06:55.919Z" }
+  }
+}
