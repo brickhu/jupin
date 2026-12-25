@@ -53,4 +53,11 @@ describe('个人主页 · 2026-12-25 设计稿', () => {
     expect(JSON_CONF).toContain('"enableShareAppMessage":true')
     expect(JSON_CONF).toContain('"enableShareTimeline":true')
   })
+
+  it('分享和关注按钮是同一个宽度限制（136rpx），关注 / 粉丝不折行', () => {
+    const buttonWidths = WXML_NO_COMMENTS.match(/w-\[136rpx\]/g) ?? []
+    expect(buttonWidths.length).toBeGreaterThanOrEqual(2)
+    expect(WXML_NO_COMMENTS).toContain('shrink-0 whitespace-nowrap text-[24rpx] leading-[32rpx] text-page-on/50">关注')
+    expect(WXML_NO_COMMENTS).toContain('shrink-0 whitespace-nowrap text-[24rpx] leading-[32rpx] text-page-on/50">粉丝')
+  })
 })

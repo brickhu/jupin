@@ -40,17 +40,17 @@
         <view class="min-w-0 flex-1">
           <text class="block text-[40rpx] font-semibold leading-[48rpx] text-page-on">{{nickname}}</text>
           <view class="mt-1 flex items-center gap-5">
-            <text class="text-[24rpx] leading-[32rpx] text-page-on/50">关注 <text class="text-[28rpx] font-semibold leading-[32rpx] text-page-on">{{followingCount}}</text></text>
-            <text class="text-[24rpx] leading-[32rpx] text-page-on/50">粉丝 <text class="text-[28rpx] font-semibold leading-[32rpx] text-page-on">{{followerCount}}</text></text>
+            <text class="shrink-0 whitespace-nowrap text-[24rpx] leading-[32rpx] text-page-on/50">关注 <text class="text-[28rpx] font-semibold leading-[32rpx] text-page-on">{{followingCount}}</text></text>
+            <text class="shrink-0 whitespace-nowrap text-[24rpx] leading-[32rpx] text-page-on/50">粉丝 <text class="text-[28rpx] font-semibold leading-[32rpx] text-page-on">{{followerCount}}</text></text>
           </view>
         </view>
         <button wx:if="{{showShareButton}}"
-                class="m-0 flex h-[72rpx] shrink-0 items-center justify-center rounded-full border-0 bg-accent px-5 leading-none after__border-none"
+                class="m-0 flex h-[72rpx] w-[136rpx] shrink-0 items-center justify-center rounded-full border-0 bg-accent p-0 leading-none after__border-none"
                 open-type="share" hover-class="active__opacity-60">
           <text class="text-[28rpx] font-semibold leading-[40rpx] text-primary-on">分享</text>
         </button>
         <view wx:elif="{{showFollowButton}}"
-              class="flex h-[72rpx] shrink-0 items-center justify-center rounded-full px-5 {{isFollowing ? 'bg-page-2' : 'bg-accent'}} {{followBusy ? 'opacity-50' : ''}}"
+              class="flex h-[72rpx] w-[136rpx] shrink-0 items-center justify-center rounded-full p-0 {{isFollowing ? 'bg-page-2' : 'bg-accent'}} {{followBusy ? 'opacity-50' : ''}}"
               bindtap="onFollowTap" hover-class="active__opacity-60">
           <text class="text-[28rpx] font-semibold leading-[40rpx] {{isFollowing ? 'text-page-on/50' : 'text-primary-on'}}">{{isFollowing ? '已关注' : '关注'}}</text>
         </view>
