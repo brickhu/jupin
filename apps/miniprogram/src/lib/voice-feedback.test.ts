@@ -13,7 +13,7 @@ describe('voiceFeedbackOf —— 确认页顶部中文点评：三维分 → 6 �
     expect(keyOf(parts(89.9, 95, 92))).toBe('very-accurate')
   })
 
-  it('⭐ 最高维：韵律 / 精准 / 流利 各对应一句；同分按 韵律→精准→流利', () => {
+  it('⭐ 最高维：标准 / 精确 / 流利 各对应一句；同分按 标准→精确→流利', () => {
     expect(keyOf(parts(85, 70, 76))).toBe('impressive-accent')
     expect(keyOf(parts(70, 85, 76))).toBe('very-accurate')
     expect(keyOf(parts(70, 76, 85))).toBe('very-fluent')
@@ -27,7 +27,7 @@ describe('voiceFeedbackOf —— 确认页顶部中文点评：三维分 → 6 �
     // 边界：40 不算「低于 40」→ not-bad；60 不算「低于 60」→ 最高维
     expect(keyOf(parts(40, 39, 20))).toBe('not-bad')
     expect(keyOf(parts(60, 59, 20))).toBe('impressive-accent')
-    // 低分档压过「最高维」：不能因为韵律 50 最高就夸韵律
+    // 低分档压过「最高维」：不能因为标准 50 最高就夸标准
     expect(keyOf(parts(50, 45, 40))).toBe('not-bad')
   })
 
@@ -45,9 +45,9 @@ describe('voiceFeedbackOf —— 确认页顶部中文点评：三维分 → 6 �
       return [v?.emoji, v?.text]
     }
     expect(copy(95, 95, 95)).toEqual(['💯', '太惊艳了！'])
-    expect(copy(95, 70, 70)).toEqual(['👍', '韵律很棒！'])
+    expect(copy(95, 70, 70)).toEqual(['👍', '很标准！'])
     expect(copy(70, 70, 95)).toEqual(['👍', '很流利！'])
-    expect(copy(70, 95, 70)).toEqual(['👍', '很精准！'])
+    expect(copy(70, 95, 70)).toEqual(['👍', '很精确！'])
     expect(copy(55, 50, 45)).toEqual(['👏', '还不错！'])
     expect(copy(35, 30, 39)).toEqual(['💪', '继续加油！'])
   })

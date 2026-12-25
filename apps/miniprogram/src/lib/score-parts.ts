@@ -3,15 +3,15 @@ import type { ScoreParts } from '@jushuo/shared'
 
 /**
  * 结果页唯一展示口径（2026-12-16 定；2026-12-23 v9 总分 = min(基础分×0.80 + 词均×0.20, 基础分×完整度/100)）：
- *   **韵律 / 精准 / 流利** 三项。
+ *   **标准 / 精确 / 流利** 三项。
  * 词均进入总分（20%），但不在三项主分里展示；音节均 / pitch 仅诊断；完整度作为总分上限（不再当门槛）。
  * 老成绩没有 standard 时显示「—」，不拿其他分数冒充，也不补 0。
  */
 export type PartKey = 'standard' | 'accuracy' | 'fluency'
 
 export const PART_META: { key: PartKey; label: string }[] = [
-  { key: 'standard', label: '韵律' },
-  { key: 'accuracy', label: '精准' },
+  { key: 'standard', label: '标准' },
+  { key: 'accuracy', label: '精确' },
   { key: 'fluency', label: '流利' },
 ]
 
@@ -48,8 +48,8 @@ export function renderParts(p?: ScoreParts | null): DimensionView[] {
 export function partHint(p?: ScoreParts | null): string {
   if (!p || !Number.isFinite(p.accuracy) || !Number.isFinite(p.fluency)) return ''
   const items = [
-    { v: p.standard ?? 100, text: '韵律偏低：重音、节奏和语调还不自然' },
-    { v: p.accuracy, text: '精准偏低：有几个音素不对，跟着音标单独纠' },
+    { v: p.standard ?? 100, text: '标准偏低：重音、节奏和语调还不自然' },
+    { v: p.accuracy, text: '精确偏低：有几个音素不对，跟着音标单独纠' },
     { v: p.fluency, text: '流利偏低：词与词之间卡顿多，先顺下来再求准' },
   ]
   const worst = items.reduce((a, b) => (b.v < a.v ? b : a))

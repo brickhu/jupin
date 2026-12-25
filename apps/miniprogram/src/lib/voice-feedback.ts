@@ -8,7 +8,7 @@ import type { ScoreParts } from '@jushuo/shared'
  *   2. 三项都 <40 → keep-it-up（💪 继续加油！）
  *   3. 三项都 <60 → not-bad（👏 还不错！）
  *   4. 其余取最高的一维 → impressive-accent / very-accurate / very-fluent
- * 同分按「韵律 → 精准 → 流利」固定顺序取第一个（稳定，不随机）。
+ * 同分按「标准 → 精确 → 流利」固定顺序取第一个（稳定，不随机）。
  *
  * ⚠️ 这里只决定**面板文案**，不再决定声音：出分音效按**总分**十档取
  *    （`lib/score-sound.ts`，用户 2026-12-23 定）。两套判据互不绑定。
@@ -39,9 +39,9 @@ export interface VoiceFeedback extends VoiceFeedbackCopy {
 
 const COPY: Record<VoiceFeedbackKey, VoiceFeedbackCopy> = {
   excellence: { emoji: '💯', text: '太惊艳了！' },
-  'impressive-accent': { emoji: '👍', text: '韵律很棒！' },
+  'impressive-accent': { emoji: '👍', text: '很标准！' },
   'very-fluent': { emoji: '👍', text: '很流利！' },
-  'very-accurate': { emoji: '👍', text: '很精准！' },
+  'very-accurate': { emoji: '👍', text: '很精确！' },
   'not-bad': { emoji: '👏', text: '还不错！' },
   'keep-it-up': { emoji: '💪', text: '继续加油！' },
 }

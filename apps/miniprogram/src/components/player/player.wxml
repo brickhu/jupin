@@ -79,7 +79,7 @@
           </view>
           <!--
             ⭐ confirm：新分值面板（设计稿 1. pages/index/confirm）；点评文案已去掉。
-            ⚠️ 三条「韵律/精准/流利」的分值条与右侧大总分都在 <score-panel> 里；
+            ⚠️ 三条「标准/精确/流利」的分值条与右侧大总分都在 <score-panel> 里；
                这里只负责把它推到内容底部，其它扣分维度不上界面。
             ⭐ 入场：等逐词上色全部结束（checkScoreDelayMs）才淡入；score-panel 里的分值条 /
                总分滚轮再等 revealDelay 同一拍起跑。

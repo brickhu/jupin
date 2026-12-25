@@ -8,15 +8,15 @@ const v4 = {
   vocabulary: 90, weakness: 62, wordCorrect: 83, gates: [],
 } as unknown as ScoreParts
 
-describe('结果页三项 —— 韵律 / 精准 / 流利', () => {
+describe('结果页三项 —— 标准 / 精确 / 流利', () => {
   it('只展示 3 项，不展示词汇/完整等后台维度', () => {
-    expect(renderParts(v4).map((d) => d.label)).toEqual(['韵律', '精准', '流利'])
+    expect(renderParts(v4).map((d) => d.label)).toEqual(['标准', '精确', '流利'])
   })
 
-  it('老成绩没有 standard ⇒ 韵律显示「—」，不拿别的分冒充', () => {
+  it('老成绩没有 standard ⇒ 标准显示「—」，不拿别的分冒充', () => {
     const old = { accuracy: 88, fluency: 90, vocabulary: 80, completeness: 100 } as unknown as ScoreParts
     const dims = renderParts(old)
-    expect(dims.map((d) => d.label)).toEqual(['韵律', '精准', '流利'])
+    expect(dims.map((d) => d.label)).toEqual(['标准', '精确', '流利'])
     expect(dims[0]?.value).toBe('—')
     expect(dims[1]?.value).toBe('88.0')
     expect(dims[2]?.value).toBe('90.0')

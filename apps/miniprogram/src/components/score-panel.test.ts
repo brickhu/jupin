@@ -10,13 +10,13 @@ const BAR_WXML = read('./score-bar/score-bar.wxml')
 
 /**
  * ⭐ 三个测评维度的分值条颜色只认 assessment token（用户 2026-12-17 定）：
- *   韵律(standard) → assessment.accent、精准(accuracy) → assessment.accuracy、流利(fluency) → assessment.fluency。
+ *   标准(standard) → assessment.accent、精确(accuracy) → assessment.accuracy、流利(fluency) → assessment.fluency。
  *   ⚠️ 不能再用 inline 的 var(--colors-energy/accent/success) 旧配色。
  */
 describe('测评维度分值条颜色 → bg-assessment-*', () => {
   it('⭐ 三个维度分别映射到 assessment 的颜色 key', () => {
     expect(PANEL_TS).toContain("standard: 'accent'")
-    // 按参考稿画面色：精准用 #EF7203（assessment.fluency 的色值）、流利用 #21B99B（assessment.accuracy）
+    // 按参考稿画面色：精确用 #EF7203（assessment.fluency 的色值）、流利用 #21B99B（assessment.accuracy）
     expect(PANEL_TS).toContain("accuracy: 'fluency'")
     expect(PANEL_TS).toContain("fluency: 'accuracy'")
     expect(PANEL_TS).not.toContain('var(--colors-energy)')

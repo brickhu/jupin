@@ -58,13 +58,13 @@ const DIM_ROW_H = 28
 const DIM_LABEL_GAP = 16
 const DIM_GAP = 24
 /**
- * 三个测评维度的数值专用色（按参考稿画面：韵律紫 / 精准橙 / 流利青绿）。
+ * 三个测评维度的数值专用色（按参考稿画面：标准紫 / 精确橙 / 流利青绿）。
  * 画布拿不到 CSS 变量，只能镜像为 hex。
  */
 const ASSESSMENT_COLOR: Record<string, string> = {
-  /** 韵律 — assessment.accent */
+  /** 标准 — assessment.accent */
   standard: '#8A38F5',
-  /** 精准 — 橙 */
+  /** 精确 — 橙 */
   accuracy: '#EF7203',
   /** 流利 — 青绿 */
   fluency: '#21B99B',

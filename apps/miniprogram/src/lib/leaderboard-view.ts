@@ -9,7 +9,7 @@ import { renderWordColors, wordToneOf, wordVariantOf, type WordToneVariant } fro
  * ⭐ **排行榜 / 最新参与的纯视图映射**（不取数、不调 wx API —— 可以直接单测）。
  *
  * 口径：
- *   · 卡片分数 / 维度条走 `renderParts`（与结果页、最佳战绩同一套「韵律 / 精准 / 流利」）；
+ *   · 卡片分数 / 维度条走 `renderParts`（与结果页、最佳战绩同一套「标准 / 精确 / 流利」）；
  *   · 逐词底色走 `renderWordColors`（与结果页、最佳战绩同一套 0–90 十档分值与对齐）；
  *   · 上榜时间取 `reachedAt`（达到最佳分的时刻），不是 `lastAt`；
  *   · 最新参与的时间取 `lastAt`（最近一次已出分 submission 的 createdAt）。

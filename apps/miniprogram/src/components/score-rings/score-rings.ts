@@ -4,7 +4,7 @@ import { scoreClassOf } from '../../lib/score-colors'
 /**
  * ⭐⭐ **分数环卡**（设计稿 `1. pages/index/confirm` / `2.pages/personal-best/index`）。
  *
- * 一张卡 = 总分 + 韵律 · 精准 · 流利 三个环；右侧箭头展开「这一把的提交信息」。
+ * 一张卡 = 总分 + 标准 · 精确 · 流利 三个环；右侧箭头展开「这一把的提交信息」。
  * 三个地方用它：confirm 态（这一把）、最佳战绩页的逐次卡（每一把）。
  *
  * ## 为什么另做一个组件（不改 `score-card`）
