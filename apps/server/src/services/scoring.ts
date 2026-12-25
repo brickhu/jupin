@@ -213,7 +213,7 @@ try {
   if (content.verdict === 'mismatch') {
     throw new ReadingMismatchError(content.detail)
   }
-  /** 只有 match（去重错词数 ≤ min(10, floor(词数×15%))）才进讯飞评分；超过容差在上面被拒绝 */
+  /** 只有 match（语言硬门槛通过 + 词级 Levenshtein 相似度严格 >79%）才进讯飞评分 */
   result = await getEngine().score({ refText, audio: normalized.pcm })
   mark.engineDone = Date.now()
 } catch (err) {

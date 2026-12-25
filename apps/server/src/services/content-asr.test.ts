@@ -27,20 +27,22 @@ describe('judgeReadingContent —— Qwen ASR 内容门槛', () => {
     })
     expect(fetchImpl).toHaveBeenCalledTimes(1)
     expect(v.verdict).toBe('match')
+    expect(v.similarity).toBe(1)
     expect(v.wer).toBe(0)
   })
 
   it('对不上原文 ⇒ mismatch（如读别的句子 / 乱发音）', async () => {
     const v = await judgeReadingContent({
       ...args,
-      deps: { fetchImpl: (async () => ok('completely unrelated words')) as unknown as typeof fetch, apiKey: 'test', endpoint: 'https://example.test/asr' },
+      deps: { fetchImpl: (async () => ok('This is a completely different sentence entirely')) as unknown as typeof fetch, apiKey: 'test', endpoint: 'https://example.test/asr' },
     })
     expect(v.verdict).toBe('mismatch')
+    expect(v.similarity).toBeLessThan(0.79)
     expect(v.wer).toBeGreaterThan(0.2)
-    expect(v.detail).toContain('the 你发成了completely')
+    expect(v.detail).toContain('你发成了')
   })
 
-  it('⭐⭐ 错词容错：20 词 3 个不同错词（WER=0.15）⇒ match 且不带错词弹窗；4 个（0.20）⇒ mismatch', async () => {
+  it('⭐⭐ 词级相似度 >79%：20 词错 4 个 = 80% ⇒ match；错 5 个 = 75% ⇒ mismatch', async () => {
     const refText = 'alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango'
     const call = async (transcript: string) =>
       judgeReadingContent({
@@ -48,33 +50,46 @@ describe('judgeReadingContent —— Qwen ASR 内容门槛', () => {
         pcm: new Uint8Array(32000),
         deps: { fetchImpl: (async () => ok(transcript)) as unknown as typeof fetch, apiKey: 'test', endpoint: 'https://example.test/asr' },
       })
-    const within = await call('alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec wronga wrongb wrongc')
+    const words = refText.split(' ')
+    const withWrong = (k: number) => words.map((w, i) => (i >= words.length - k ? 'wrong' + i : w)).join(' ')
+    const within = await call(withWrong(4))
     expect(within.verdict).toBe('match')
-    expect(within.wer).toBe(0.15)
+    expect(within.similarity).toBe(0.8)
     expect(within.detail).toBeUndefined()
 
-    const over = await call('alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa wrongd wronga wrongb wrongc')
+    const over = await call(withWrong(5))
     expect(over.verdict).toBe('mismatch')
-    expect(over.wer).toBe(0.2)
-    expect(over.detail).toContain('quebec 你发成了wrongd')
+    expect(over.similarity).toBe(0.75)
+    expect(over.detail).toContain('你发成了')
   })
 
-  it('⭐ 无下限（短句 0 容错）& 相同单词只算 1 个错词：5 词错 1 个 mismatch；7 词两处 the 错成 a 只算 1 个 ⇒ match', async () => {
+  it('⭐ 短句 4 词错 1 个 = 75% ⇒ mismatch；5 词错 1 个 = 80% ⇒ match', async () => {
     const call = async (refText: string, transcript: string) =>
       judgeReadingContent({
         refText,
         pcm: new Uint8Array(32000),
         deps: { fetchImpl: (async () => ok(transcript)) as unknown as typeof fetch, apiKey: 'test', endpoint: 'https://example.test/asr' },
       })
-    const oneWrong = await call('Simplicity is the ultimate sophistication', 'Simplicity is the ultimate wrong')
-    expect(oneWrong.verdict).toBe('mismatch')
-    expect(oneWrong.wer).toBe(0.2)
-    expect(oneWrong.detail).toContain('sophistication 你发成了wrong')
+    const four = await call('Simplicity is ultimate sophistication', 'Simplicity is ultimate wrong')
+    expect(four.verdict).toBe('mismatch')
+    expect(four.similarity).toBe(0.75)
+    expect(four.detail).toContain('sophistication 你发成了wrong')
 
-    const twoSame = await call('the cat and the dog ran fast', 'a cat and a dog ran fast')
-    expect(twoSame.verdict).toBe('match')
-    expect(twoSame.wer).toBe(0.2857)
-    expect(twoSame.detail).toBeUndefined()
+    const five = await call('Simplicity is the ultimate wrongish', 'Simplicity is the ultimate wrong')
+    expect(five.verdict).toBe('match')
+    expect(five.similarity).toBe(0.8)
+  })
+
+  it('⭐ 相同词错两次不特殊去重：7 词错两处 the 的相似度 5/7≈71.4% ⇒ mismatch', async () => {
+    const v = await judgeReadingContent({
+      refText: 'the cat and the dog ran fast',
+      pcm: new Uint8Array(32000),
+      deps: { fetchImpl: (async () => ok('a cat and a dog ran fast')) as unknown as typeof fetch, apiKey: 'test', endpoint: 'https://example.test/asr' },
+    })
+    expect(v.verdict).toBe('mismatch')
+    expect(v.similarity).toBeCloseTo(1 - 2 / 7, 4)
+    expect(v.wer).toBeCloseTo(2 / 7, 4)
+    expect(v.detail).not.toBeUndefined()
   })
 
   it('⭐ 非英文内容直接 mismatch（英文部分全对也拒绝），detail 指明非英文片段', async () => {
@@ -89,6 +104,17 @@ describe('judgeReadingContent —— Qwen ASR 内容门槛', () => {
     expect(v.verdict).toBe('mismatch')
     expect(v.detail).toContain('非英文')
     expect(v.detail).toContain('你好')
+  })
+
+  it('⭐ 硬门槛（非英文语言）：法语 / 西班牙语 / 德语 / 俄语 / 中文都在相似度前直接 mismatch', async () => {
+    for (const transcript of ['Bonjour tout le monde', 'Hola, cómo estás', 'Guten Morgen', 'привет мир', '你好世界']) {
+      const v = await judgeReadingContent({
+        ...args,
+        deps: { fetchImpl: (async () => ok(transcript)) as unknown as typeof fetch, apiKey: 'test', endpoint: 'https://example.test/asr' },
+      })
+      expect(v.verdict).toBe('mismatch')
+      expect(v.detail).toContain('非英文')
+    }
   })
 
   it('⭐ 英文数词与阿拉伯数字等价：原文 five 被识别成 5 ⇒ match', async () => {
@@ -121,22 +147,27 @@ describe('judgeReadingContent —— Qwen ASR 内容门槛', () => {
     expect(percent.detail).toBeUndefined()
   })
 
-  it('⭐ 重复词不拒收：原文 it 一次、转写 it it ⇒ match 并带回重复次数（暂不改分）', async () => {
-    const v = await judgeReadingContent({
-      refText: 'it is good',
-      pcm: new Uint8Array(32000),
-      deps: {
-        fetchImpl: (async () => ok('it it is good')) as unknown as typeof fetch,
-        apiKey: 'test',
-        endpoint: 'https://example.test/asr',
-      },
-    })
-    expect(v.verdict).toBe('match')
-    expect(v.repetitions).toBe(1)
-    expect(v.detail).toBeUndefined()
+  it('⭐ 重复词按通用编辑距离计入：短句 it it is good (3/4=75%) ⇒ mismatch 但记录 repetitions；长句多读1个 ≈88.9% ⇒ match', async () => {
+    const call = async (refText: string, transcript: string) =>
+      judgeReadingContent({
+        refText,
+        pcm: new Uint8Array(32000),
+        deps: { fetchImpl: (async () => ok(transcript)) as unknown as typeof fetch, apiKey: 'test', endpoint: 'https://example.test/asr' },
+      })
+    const short = await call('it is good', 'it it is good')
+    expect(short.verdict).toBe('mismatch')
+    expect(short.similarity).toBe(0.75)
+    expect(short.repetitions).toBe(1)
+    expect(short.detail).toBeDefined()
+
+    const long = await call('it is good to read books every day', 'it it is good to read books every day')
+    expect(long.verdict).toBe('match')
+    expect(long.similarity).toBeCloseTo(1 - 1 / 9, 4)
+    expect(long.repetitions).toBe(1)
+    expect(long.detail).toBeUndefined()
   })
 
-  it('没有 key / HTTP 失败 / 空转写 ⇒ unknown 交给原门槛兜底（不误杀）', async () => {
+  it('没有 key / HTTP 失败 / 空转写 ⇒ unknown，调用方按网络失败处理', async () => {
     expect((await judgeReadingContent({ ...args, deps: { apiKey: '' } })).verdict).toBe('unknown')
     const bad = (async () => new Response('bad', { status: 500 })) as unknown as typeof fetch
     expect((await judgeReadingContent({ ...args, deps: { fetchImpl: bad, apiKey: 'test', endpoint: 'x' } })).verdict).toBe('unknown')

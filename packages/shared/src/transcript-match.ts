@@ -1,23 +1,18 @@
 /**
- * ⭐ 内容门槛：ASR 转写是否「对得上」原文（2026-12-24 定）。
+ * ⭐ 内容门槛：ASR 转写是否「对得上」原文（2026-12-25 定）。
  *
  * 只判断是不是在按原文正常读，不评价发音准不准：
- *   · 归一化：小写、弯撇号、标点、连字符、多余空白；英文数词与阿拉伯数字等价
- *     （`three` ↔ `3`、`twenty-five` ↔ `25`、`2026` ↔ `twenty twenty-six` / `two thousand and twenty-six`、
- *     `nineteen oh five` ↔ `1905`、`three point five` ↔ `3.5`），
- *     百分比 `10%` ↔ `ten percent` ↔ `10 pct`（`%` / `per cent` / `pct` 都归一为 `percent`）；错词展示仍用原词形；
- *   · 非英文内容：转写里出现非拉丁字母语言字符（中 / 日 / 韩 / 俄等）→ 直接 mismatch；
- *   · 词级对齐后：
- *       - 换词 / 漏词按原词记错；原文没有的多读词按听到的词记错；相同单词错多次只算 1 个错词；
- *       - 原文已有的词被多读出来（insert）是**重复词**（结巴 / 不流畅）：不算错词、不拒收，
- *         单独计入 repetitions 只作观察记录（暂不施加流利度修正，待实测讯飞自身是否已扣）；
- *   · `允许错词数 = min(10, floor(原文词数 × 15%))`：无下限（短句按比例不足 1 个即 0 容错）、上限 10 个词；
- *   · 去重错词数 ≤ 允许错词数、无非英文内容、非空转写 → matched；否则 mismatch。
- *   · WER 只记录作日志诊断，不再决定门槛（重复词不拒收 / 去重也会让错词数少于编辑距离）。
+ *   · 硬门槛（server 在调用本匹配前先查）：中文等非拉丁文字、非英文语言 → 直接拒绝；
+ *   · 归一化：NFKC、小写、缩略词展开（don't → do not）、弯撇号 / 标点 / 连字符 / 多余空白忽略；
+ *     英文数词与阿拉伯数字等价（three ↔ 3、twenty-five ↔ 25、twenty twenty-six ↔ 2026、
+ *     nineteen oh five ↔ 1905、three point five ↔ 3.5），`%` / `per cent` / `pct` 归一为 percent；
+ *     错词展示仍用原词形；
+ *   · 词级 Levenshtein 编辑距离（按归一后的比较 token：替换 / 漏词 / 多词各记 1）：
+ *       `相似度 = 1 - 编辑距离 / max(原文词数, 转写词数)`；
+ *   · **相似度严格大于 79% 才通过**（>0.79；正好 79% 不过）；无固定“最多错 N 个词”上限；
+ *   · 空原文 / 空转写 / 非英文文字永不通过；WER 只留作日志诊断，不决定门槛。
  */
-export const TRANSCRIPT_MATCH_MAX_WER = 0.15
-/** 容忍错词数上限：长句也不超过 10 个错词 */
-export const TRANSCRIPT_MATCH_MAX_ERRORS = 10
+export const TRANSCRIPT_SIMILARITY_MIN = 0.79
 
 /** 英文数词（单个词）→ 数字 */
 const NUMBER_UNITS: Record<string, number> = {
@@ -110,12 +105,54 @@ const NON_ENGLISH_LANGUAGE_RANGES: readonly (readonly [number, number])[] = [
   [0x20000, 0x2fa1f],
 ]
 
-/** 预处理：NFKC / 小写 / 去撇号 / 小数与百分号归一 / 去千分位逗号 / 标点转空格 */
+/**
+ * 常见缩略词统一展开成完整词。**不能直接去撇号**：
+ * `we're` 与 `were`、`it's` 与 `its` 是不同词；明确映射后两侧都可与完整写法对齐。
+ * 无撇号写法只收不会与普通英文词冲突的形式（如 dont / cant；不含 were / well / its / ill）。
+ */
+const CONTRACTIONS: Record<string, string> = {
+  "i'm": 'i am', "i've": 'i have', "i'll": 'i will', "i'd": 'i would',
+  im: 'i am', ive: 'i have',
+  "you're": 'you are', "you've": 'you have', "you'll": 'you will', "you'd": 'you would',
+  youre: 'you are', youve: 'you have', youll: 'you will', youd: 'you would',
+  "he's": 'he is', "he'd": 'he would', "he'll": 'he will',
+  hes: 'he is',
+  "she's": 'she is', "she'd": 'she would', "she'll": 'she will',
+  shes: 'she is',
+  "it's": 'it is', "it'd": 'it would', "it'll": 'it will',
+  "we're": 'we are', "we've": 'we have', "we'll": 'we will', "we'd": 'we would',
+  weve: 'we have',
+  "they're": 'they are', "they've": 'they have', "they'll": 'they will', "they'd": 'they would',
+  theyre: 'they are', theyve: 'they have', theyll: 'they will', theyd: 'they would',
+  "that's": 'that is', "that'd": 'that would', "that'll": 'that will',
+  thats: 'that is',
+  "there's": 'there is', "there'd": 'there would', "there'll": 'there will',
+  theres: 'there is',
+  "here's": 'here is', "what's": 'what is', "who's": 'who is', "where's": 'where is',
+  heres: 'here is', whats: 'what is', whos: 'who is', wheres: 'where is',
+  "when's": 'when is', "why's": 'why is', "how's": 'how is',
+  "let's": 'let us', cannot: 'can not',
+  "aren't": 'are not', "can't": 'can not', "couldn't": 'could not', "didn't": 'did not',
+  "doesn't": 'does not', "don't": 'do not', "hadn't": 'had not', "hasn't": 'has not',
+  "haven't": 'have not', "isn't": 'is not', "mustn't": 'must not', "needn't": 'need not',
+  "mightn't": 'might not', "shouldn't": 'should not', "wasn't": 'was not', "weren't": 'were not',
+  "won't": 'will not', "wouldn't": 'would not', "shan't": 'shall not', "ain't": 'is not',
+  arent: 'are not', cant: 'can not', couldnt: 'could not', didnt: 'did not',
+  doesnt: 'does not', dont: 'do not', hadnt: 'had not', hasnt: 'has not',
+  havent: 'have not', isnt: 'is not', mustnt: 'must not', neednt: 'need not',
+  mightnt: 'might not', shouldnt: 'should not', wasnt: 'was not', werent: 'were not',
+  wont: 'will not', wouldnt: 'would not', shant: 'shall not', aint: 'is not',
+}
+
+/** 预处理：NFKC / 小写 / 缩略词展开 / 去撇号 / 小数与百分号归一 / 去千分位逗号 / 标点转空格 */
 function preparedTextOf(text: string): string {
-  return String(text ?? '')
+  const withApostrophes = String(text ?? '')
     .normalize('NFKC')
     .toLowerCase()
-    .replace(/[’‘`']/g, '')
+    .replace(/[’‘`´]/g, "'")
+  const expanded = withApostrophes.replace(/[a-z]+(?:'[a-z]+)*/g, (word) => CONTRACTIONS[word] ?? word)
+  return expanded
+    .replace(/'/g, '')
     /** 数字里的小数点变成 point，让 3.5 与 three point five 走同一套比较 token */
     .replace(/(\d)\.(?=\d)/g, '$1 point ')
     .replace(/%/g, ' percent ')
@@ -126,7 +163,7 @@ function preparedTextOf(text: string): string {
     .trim()
 }
 
-/** 归一化成词（保留原词形与数词写法）：`Don't stop—it's 2026.` → ['dont','stop','its','2026'] */
+/** 归一化成词（保留原词形与数词写法，缩略词已展开）：`Don't stop—it's 2026.` → ['do','not','stop','it','is','2026'] */
 export function transcriptTokensOf(text: string): string[] {
   const norm = preparedTextOf(text)
   return norm ? norm.split(/\s+/) : []
@@ -399,30 +436,23 @@ function alignMatchTokens(reference: string, transcript: string): {
 
 export interface TranscriptMatch {
   matched: boolean
-  /** 词级 WER（对齐编辑数 ÷ 原文词数；只作日志诊断，不是门槛） */
+  /** 词级 Levenshtein 相似度 = 1 - 编辑距离 / max(原文比较词数, 转写比较词数) */
+  similarity: number
+  /** 词级 WER（编辑数 ÷ 原文词数；只作日志诊断，不决定门槛） */
   wer: number
-  /** 去重后的错词（换词 / 漏词记原词，原文没有的多读记听到的词；同词只出现一次；重复词不算） */
+  /** 编辑操作涉及的词（换词 / 漏词记原词，多读记听到的词；同词去重，仅诊断展示） */
   wrongWords: string[]
-  /** 原文已有的词被多读出来的次数（每个多读词一项；不拒收、暂不改分，只记录观察） */
+  /** 原文已有的词被多读出来的项（只记录观察；相似度仍按通用编辑距离计入多读） */
   repetitions: string[]
   /** 转写里的非英文文字片段（空串 = 无）；非空直接不通过 */
   nonEnglish: string
-  /** 本次允许的错词数 = min(10, floor(原文词数 × 15%))；原文为空 → 0 */
-  allowedErrors: number
   referenceTokens: string[]
   transcriptTokens: string[]
 }
 
-/**
- * ⭐ 允许的错词数：`min(10, floor(原文词数 × 15%))`；无下限（短句按比例不足 1 个即 0 容错）。
- * 0 个词（空原文）没有可对的词 → 0，交给 matched 的空原文守卫直接拒绝。
- */
-export function allowedWrongWordsOf(referenceWordCount: number): number {
-  const n = Math.max(0, Math.floor(Number(referenceWordCount) || 0))
-  if (n === 0) return 0
-  /** +1e-9 避免 20×0.15 这类乘积浮点略低于整数 */
-  const byRatio = Math.floor(n * TRANSCRIPT_MATCH_MAX_WER + 1e-9)
-  return Math.min(TRANSCRIPT_MATCH_MAX_ERRORS, byRatio)
+/** 比较用 token 的 key 序列（数字已归一）；语言硬门槛用它确认转写词是否都在英文原文里 */
+export function transcriptCompareKeysOf(text: string): string[] {
+  return compareTokensOf(text).map((t) => t.key)
 }
 
 /**
@@ -444,7 +474,7 @@ export function repetitionsOf(reference: string, transcript: string): string[] {
 /**
  * ⭐ 去重后的错词表：换词 / 漏词记原词（reference），原文没有的多读记听到的词（heard）；
  * 相同单词出现多次只保留一次（按比较键去重：同词、three/3 都算同一个词）。
- * ⚠️ 原文已有的词被多读（重复词）不算错词，只计入 `repetitionsOf`（暂不扣分）。
+ * ⚠️ 这里只是诊断列表的去重口径；**是否通过由词级 Levenshtein 相似度决定**，重复词也按多读计入编辑距离。
  */
 export function wrongWordsOf(reference: string, transcript: string): string[] {
   const { reference: refTokens, ops } = alignMatchTokens(reference, transcript)
@@ -462,13 +492,15 @@ export function wrongWordsOf(reference: string, transcript: string): string[] {
   return words
 }
 
-/** 原文 vs ASR 转写 → 是否对得上（无非英文内容、去重错词数 ≤ 允许错词数）；空原文 / 空转写永不通过。 */
+/**
+ * 原文 vs ASR 转写 → 是否对得上（无非英文文字、非空、词级相似度 > 0.79）。
+ * 编辑距离按归一后的比较 token（数字 / 百分比 / 小数已等价）；空原文 / 空转写永不通过。
+ */
 export function transcriptMatchOf(reference: string, transcript: string): TranscriptMatch {
   const rt = transcriptTokensOf(reference)
   const ht = transcriptTokensOf(transcript)
   const nonEnglish = nonEnglishContentOf(transcript)
-  const allowedErrors = allowedWrongWordsOf(rt.length)
-  /** 空转写不算「错 0 个词」；非英文内容直接不通过 */
+  /** 空转写不算「错 0 个词」；非英文文字直接不通过 */
   const gateOk = rt.length > 0 && ht.length > 0 && nonEnglish === ''
   const aligned = gateOk ? alignMatchTokens(reference, transcript) : null
   const refKeys = new Set((aligned?.reference ?? []).map((t) => t.key))
@@ -491,14 +523,18 @@ export function transcriptMatchOf(reference: string, transcript: string): Transc
     }
   }
   const edits = aligned?.ops.length ?? 0
+  const refCount = aligned?.reference.length ?? 0
+  const hypCount = aligned?.transcript.length ?? 0
+  const maxCount = Math.max(refCount, hypCount)
+  const similarity = maxCount === 0 ? 0 : 1 - edits / maxCount
   const wer = rt.length === 0 ? 1 : edits / rt.length
   return {
-    matched: gateOk && wrongWords.length <= allowedErrors,
+    matched: gateOk && similarity > TRANSCRIPT_SIMILARITY_MIN,
+    similarity: Math.round(similarity * 10000) / 10000,
     wer: Math.round(wer * 10000) / 10000,
     wrongWords,
     repetitions,
     nonEnglish,
-    allowedErrors,
     referenceTokens: rt,
     transcriptTokens: ht,
   }

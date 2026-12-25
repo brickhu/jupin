@@ -27,6 +27,13 @@
 
 ## 在做
 
+- [ ] **B436** **ASR 内容门槛改通用词级相似度：语言硬门槛 → 归一化 → Levenshtein 相似度 >79% 通过**
+  · 用户 2026-12-25：改用通用文本相似度算法；相似度阈值不取 80%，取 **>79%**。硬门槛必须在归一化和相似度之前：中文 / 非英文语言明确拒绝。
+  · `transcript-match`：删 15% 去重错词数 / 上限 10 / 重复词豁免，改 `相似度 = 1 - 词级编辑距离 / max(两比较词数)`，严格 >0.79；保留并扩展数值管线、缩略词展开（we're≠were）；repetitions/wrongWords 仅日志。
+  · 新增 `services/content-language.ts` + tinyld：非拉丁文字直接拒；拉丁语言识别非英文且与英文原文 token 重叠 <50% 拒；实际判定顺序在 content-asr 调 transcriptMatchOf 之前。
+  · 更新 shared/server 单测覆盖阈值边界、语言硬门槛、数字仍等价；PRD/注释/plan 同步。
+  **做完的标志**：shared matcher / content-language / content-asr 测试；全量 typecheck/test/check:docs/build 通过；真标准音回归正常出分。
+
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
