@@ -19,7 +19,7 @@
 import { WORD_GREEN_LINE, WORD_RED_LINE, WORD_YELLOW_LINE } from './constants/index'
 
 export const SCORE_WEIGHTS = {
-  /** 韵律 = 讯飞 standard_score */
+  /** 标准度 = 讯飞 standard_score（发音是否地道：口音 / 连读 / 重读 / 节奏 / 语调等） */
   standard: 0.55,
   /** 准确 = 讯飞 accuracy_score */
   accuracy: 0.05,
@@ -148,7 +148,7 @@ export function scoreSentence(words: ScorableWord[], signals: SentenceSignals = 
     signals.syllableMean ?? (syllScores.length ? syllScores.reduce((a, b) => a + b, 0) / syllScores.length : 100),
   )
 
-  /** 三个基础项：缺标准度时退回准确度（老引擎/mock 没有韵律分），缺项用词均兜底 */
+  /** 三个基础项：缺标准度时退回准确度（老引擎/mock 没有标准度分），缺项用词均兜底 */
   const standard = clamp100(signals.standard ?? signals.accuracy ?? mean)
   const accuracy = clamp100(signals.accuracy ?? mean)
   const fluency = clamp100(signals.fluency ?? mean)

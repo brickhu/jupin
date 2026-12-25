@@ -106,11 +106,11 @@ export interface WordPhoneDetail {
  * 实测结构见 apps/server/scripts/dump-ise-xml.ts。
  */
 export interface ScoreDimensions {
-  /** 准确度（引擎原始句级；基础分中占 10%） */
+  /** 准确度（引擎原始句级；基础分中占 5%） */
   accuracy: number
-  /** 流利度（引擎原始句级；基础分中占 30%） */
+  /** 流利度（引擎原始句级；基础分中占 40%） */
   fluency: number
-  /** 标准度/韵律（引擎原始句级；基础分中占 60%） */
+  /** 标准度（引擎原始句级；发音是否地道，含口音/连读/重读/节奏/情感；基础分中占 55%） */
   standard: number
   /** 完整度（v9：不再拦分；用于总分上限 `基础分×完整度/100`） */
   integrity: number
@@ -1192,7 +1192,7 @@ export interface ArticleParticipationRow {
    */
   reachedAt: string
   /**
-    * ⭐ 被采纳那一份的分数明细（韵律 / 精准 / 流利；老数据 / 没有明细 ⇒ null）。
+    * ⭐ 被采纳那一份的分数明细（标准 / 精确 / 流利；老数据 / 没有明细 ⇒ null）。
    *    ⚠️ 端侧走 `renderParts` 展示三项，缺项不补 0。
    */
   scoreParts: ScoreParts | null
