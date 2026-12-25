@@ -27,13 +27,6 @@
 
 ## 在做
 
-- [ ] **B436** **ASR 内容门槛改通用词级相似度：语言硬门槛 → 归一化 → Levenshtein 相似度 >79% 通过**
-  · 用户 2026-12-25：改用通用文本相似度算法；相似度阈值不取 80%，取 **>79%**。硬门槛必须在归一化和相似度之前：中文 / 非英文语言明确拒绝。
-  · `transcript-match`：删 15% 去重错词数 / 上限 10 / 重复词豁免，改 `相似度 = 1 - 词级编辑距离 / max(两比较词数)`，严格 >0.79；保留并扩展数值管线、缩略词展开（we're≠were）；repetitions/wrongWords 仅日志。
-  · 新增 `services/content-language.ts` + tinyld：非拉丁文字直接拒；拉丁语言识别非英文且与英文原文 token 重叠 <50% 拒；实际判定顺序在 content-asr 调 transcriptMatchOf 之前。
-  · 更新 shared/server 单测覆盖阈值边界、语言硬门槛、数字仍等价；PRD/注释/plan 同步。
-  **做完的标志**：shared matcher / content-language / content-asr 测试；全量 typecheck/test/check:docs/build 通过；真标准音回归正常出分。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3627,6 +3620,13 @@
   · 用户面板右上角原通知铃铛位置改为当前积分数量 + ⭐ emoji，点击进「积分」详情页（二级页 `pages/me/points/points`）。
   · 后端新增 `GET /api/user/points`（总数 + 流水，游标分页，形状与饼干流水同套）：`point_ledger` LEFT JOIN `submissions`/`articles` 带出朗读难度与成就时刻；朗读 reason `read_confirm`、背单词 `vocab_review`。前端流水复用 `ledger-item`，支持加载更早 / 下拉刷新 / 失败重试 / 空态。
   **做完的标志**：面板右上角显示积分数 + ⭐，点击进积分页；积分页显示总数与流水（朗读带难度、背单词、分页）；`/api/docs` 与类型/schema 对齐；单测、typecheck、小程序 build 通过。
+
+- [x] **B436** **ASR 内容门槛改通用词级相似度：语言硬门槛 → 归一化 → Levenshtein 相似度 >79% 通过**
+  · 用户 2026-12-25：改用通用文本相似度算法；相似度阈值不取 80%，取 **>79%**。硬门槛必须在归一化和相似度之前：中文 / 非英文语言明确拒绝。
+  · `transcript-match`：删 15% 去重错词数 / 上限 10 / 重复词豁免，改 `相似度 = 1 - 词级编辑距离 / max(两比较词数)`，严格 >0.79；保留并扩展数值管线、缩略词展开（we're≠were）；repetitions/wrongWords 仅日志。
+  · 新增 `services/content-language.ts` + tinyld：非拉丁文字直接拒；拉丁语言识别非英文且与英文原文 token 重叠 <50% 拒；实际判定顺序在 content-asr 调 transcriptMatchOf 之前。
+  · 更新 shared/server 单测覆盖阈值边界、语言硬门槛、数字仍等价；PRD/注释/plan 同步。
+  **做完的标志**：shared matcher / content-language / content-asr 测试；全量 typecheck/test/check:docs/build 通过；真标准音回归正常出分。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
