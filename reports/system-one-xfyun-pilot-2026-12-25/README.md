@@ -29,6 +29,7 @@
 | `system-one-v2-standard-runs.json` + `xfyun-standard-anchor-runs.json` | 两个引擎对标准音的评分 |
 | `analyze-anchor.mjs` + `analysis-anchor.json` | 标准 TTS 锚点 AUC / 均值对照 |
 | `RESULTS-anchor.md` | **标准 TTS 对比结果（锚点检查）** |
+| `TEN-SENTENCE-TABLE.md` + `ten-sentence-scores.csv` | **用户要的 10 句表**：System One 给标准音 / 用户录音各打三维（1–10） |
 | `rubric-v2.json` | 按用户定义的三维：`standard`（和母语者标准发音的差距）/ `accuracy`（每词发音精准）/ `fluency`（无结巴卡顿） |
 | `raw/system-one-v2/` + `system-one-v2-runs.json` | System One 三维 v2 跑分（24 条 × 3 轮，72/72） |
 | `blind-listen-3d.html` + `build-dims-page.mjs` | **三维人工盲评页**（每段三组 1–10 按钮；三个都点完才能下一段） |
