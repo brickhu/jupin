@@ -1,0 +1,32 @@
+{
+  "kind": "dimensions-v2",
+  "name": "system-one-xfyun-pilot-2026-12-25",
+  "rater": "rater-1",
+  "exportedAt": "2026-12-25T14:36:50.954Z",
+  "ratings": {
+    "cda4b9c90874cb6b": { "standard": 6, "accuracy": 8, "fluency": 7 },
+    "bc9513b09e444bac": { "standard": 8, "accuracy": 7, "fluency": 8 },
+    "2f2ee4ab27d71e59": { "standard": 3, "accuracy": 5, "fluency": 4 },
+    "277e86915579ba68": { "standard": 8, "accuracy": 7, "fluency": 8 },
+    "ff53e7fec2612116": { "standard": 7, "accuracy": 8, "fluency": 8 },
+    "4f25fe1f2572fa1f": { "standard": 7, "accuracy": 7, "fluency": 6 },
+    "5c4d3b0acd443d82": { "standard": 6, "accuracy": 5, "fluency": 5 },
+    "df890ead950ea760": { "standard": 6, "accuracy": 7, "fluency": 7 },
+    "700923660ae9e2d4": { "standard": 6, "accuracy": 5, "fluency": 8 },
+    "1bc1b0ad55926eeb": { "standard": 7, "accuracy": 5, "fluency": 9 },
+    "a2173cffd661029e": { "standard": 7, "accuracy": 7, "fluency": 5 },
+    "eee9435befa2cbc9": { "standard": 5, "accuracy": 6, "fluency": 7 },
+    "d321cbf42f27bdf3": { "standard": 6, "accuracy": 6, "fluency": 6 },
+    "a813905178d800f6": { "standard": 8, "accuracy": 8, "fluency": 8 },
+    "330e037b9c72399b": { "standard": 7, "accuracy": 8, "fluency": 8 },
+    "aa158cc0588c5ce3": { "standard": 9, "accuracy": 9, "fluency": 9 },
+    "c6072622b14ceffe": { "standard": 8, "accuracy": 9, "fluency": 8 },
+    "4e8a7f22ad80f137": { "standard": 8, "accuracy": 5, "fluency": 8 },
+    "c226d6d170298be5": { "standard": 7, "accuracy": 7, "fluency": 7 },
+    "5e0a79edc8b7e91e": { "standard": 6, "accuracy": 5, "fluency": 6 },
+    "78e97d99f323b1fd": { "standard": 9, "accuracy": 8, "fluency": 9 },
+    "56d0b2ecafdd5185": { "standard": 6, "accuracy": 6, "fluency": 5 },
+    "57c072e3ee14f6ac": { "standard": 8, "accuracy": 7, "fluency": 9 },
+    "03b674d59d8ed239": { "standard": 7, "accuracy": 6, "fluency": 8 }
+  }
+}

@@ -1,12 +1,12 @@
 # System One 直接替换讯飞评分 · 人工盲评 pilot
 
 > 2026-12-25 · 对应 `plan.md` B442。
-> **状态（2026-12-25）**：第一轮只收了“整体印象分”（rater-1，见 [RESULTS.md](RESULTS.md)）——用户指出这样太粗，
-> 要按 **标准度 / 精准度 / 流利度** 三个维度分别评。已按用户定义重写 `rubric-v2.json`，System One 三维已跑完（24×3）；
-> **三维人工评分待补**（新页面 `blind-listen-3d.html`）。上一轮 overall 结论只作 v1 记录，不用于代替三维结论。
+> **状态（2026-12-25 22:40）**：三维人评已收（rater-1，24×3）。三维分开看，System One 的点估计三项都高于讯飞
+> （标准 .72 vs .66、精准 .48 vs .36、流利 .84 vs .78），但每项差值 CI 都跨 0 → 只是正向信号，不能算赢。
+> 详见 [RESULTS-dimensions.md](RESULTS-dimensions.md)。第一轮只有“整体印象分”的 [RESULTS.md](RESULTS.md) 只作 v1 记录，不代替三维结论。
 >
 > 任务不是内容有效性判定，也不是“母语近似度四维分”；只回答一件事：
-> **同一段朗读，System One 与现行 v9 讯飞分，谁更接近人的整体评分？**
+> **同一段朗读，System One 与现行 v9 讯飞的三个维度分，谁更接近人评的同一维度？**
 
 ## 物料
 
@@ -21,6 +21,9 @@
 | `ratings/rater-1.json` | rater-1 的 24 条人工整体分（1–10） |
 | `analyze-pilot.mjs` + `analysis.json` | 人评对照脚本与结果（Spearman / QWK / bootstrap / 同句对） |
 | `RESULTS.md` | **pilot 结论与逐条明细** |
+| `ratings/rater-1-dims.json` | rater-1 的三维人工分（标准度 / 精准度 / 流利度，1–10） |
+| `analyze-dims-pilot.mjs` + `analysis-dims.json` | 三维对照脚本与结果（逐维 Spearman、差值 bootstrap、互相关） |
+| `RESULTS-dimensions.md` | **三维 pilot 结论与逐条明细（当前主结果）** |
 | `rubric-v2.json` | 按用户定义的三维：`standard`（和母语者标准发音的差距）/ `accuracy`（每词发音精准）/ `fluency`（无结巴卡顿） |
 | `raw/system-one-v2/` + `system-one-v2-runs.json` | System One 三维 v2 跑分（24 条 × 3 轮，72/72） |
 | `blind-listen-3d.html` + `build-dims-page.mjs` | **三维人工盲评页**（每段三组 1–10 按钮；三个都点完才能下一段） |
@@ -66,7 +69,7 @@
 
 ### 三维版（2026-12-25 22:20 起）
 
-上一轮只收“整体印象分”，被用户指出太粗。现在请用新的三维页面：
+上一轮只收“整体印象分”，被用户指出太粗；三维人评已收（rater-1，结果见 `RESULTS-dimensions.md`）。如需第二评审，用同一页面换一个评审代号：
 `http://127.0.0.1:8787/blind-listen-3d.html`（同一个本地服务）。
 
 - 每段录音分别打 **标准度 / 精准度 / 流利度** 三个 1–10 分（定义如页面顶部）；
