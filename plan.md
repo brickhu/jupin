@@ -27,6 +27,13 @@
 
 ## 在做
 
+- [ ] **B437** **修未确认成绩丢失：submit 事务的早 return 让 ensurePendingParticipation 永远不执行**
+  · 用户 2026-12-25：录音提测出分后没确认，异常退出再回来，待确认成绩没了。
+  · 根因：`routes/submissions.ts` 事务回调里 `return tx.insert(...)` 后还有 `await ensurePendingParticipation(...)`（死代码）；首次提交有 `scored` 行却无 participations 行 / 无 pending 指针，重开 app 就看不到待确认。
+  · 修：事务里先 `const result = await tx.insert(...).onDuplicateKeyUpdate(...)`，再 `await ensurePendingParticipation(...)`，最后 `return result`。
+  · `ensurePendingParticipation` 首次建行 attempts 按 scored 提交数现算，不能写死 1，供回填复用。给受影响的缺行/缺指针数据做一次性回填（只取每句最新 scored；最新未确认→恢复；最新已确认→不回填，避免复活历史旧单）。
+  **做完的标志**：单测能钉住事务顺序/不早退；本地回填后 user315 article7ebc 参与行存在且 pending=最新 c83c；GET /api/user/participation/{id} 返回 pendingSubmissionId/pendingScore；typecheck/test/check:docs 通过。
+
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。

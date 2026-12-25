@@ -34,4 +34,21 @@ describe('待确认战绩 · participation.pending_submission_id', () => {
     /** 确认时清空指针 */
     expect(src).toContain('pendingSubmissionId: null,')
   })
+
+  it('⭐ B437：提交事务必须拿到 insert 结果 → ensurePendingParticipation → 再 return result（禁止提前 return）', () => {
+    const routes = readFileSync(fileURLToPath(new URL('../routes/submissions.ts', import.meta.url)), 'utf-8')
+    const start = routes.indexOf('inserted = await db.transaction(async (tx) => {')
+    const end = routes.indexOf('} catch (err)', start)
+    const block = routes.slice(start, end)
+    expect(start).toBeGreaterThan(-1)
+    expect(block).toContain('const result = await tx')
+    const iInsert = block.indexOf('const result = await tx')
+    const iEnsure = block.indexOf('await ensurePendingParticipation')
+    const iReturn = block.indexOf('return result', iEnsure)
+    expect(iInsert).toBeGreaterThanOrEqual(0)
+    expect(iEnsure).toBeGreaterThan(iInsert)
+    expect(iReturn).toBeGreaterThan(iEnsure)
+    expect(block).not.toMatch(/\n\s*return tx\b/)
+  })
+
 })

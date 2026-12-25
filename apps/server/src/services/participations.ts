@@ -627,7 +627,8 @@ export async function ensurePendingParticipation(
       id: participationIdOf(userId, articleId),
       userId,
       articleId,
-      attempts: 1,
+      /** 有出分就计数（含未确认）；首次建行与已有行同一口径，不能写死 1 */
+      attempts: sql`(select count(*) from ${submissions} where ${submissions.userId} = ${userId} and ${submissions.articleId} = ${articleId} and ${submissions.status} = 'scored')`,
       bestScore: '0.00000',
       worstScore: '0.00000',
       cookies: 0,

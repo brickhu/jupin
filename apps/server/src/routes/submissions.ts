@@ -447,7 +447,7 @@ submissionsRoutes.openapi(submitRoute, async (c) => {
   let inserted: unknown = null
   try {
     inserted = await db.transaction(async (tx) => {
-      return tx
+      const result = await tx
         .insert(submissions)
         .values({
           id: submissionId,
@@ -503,25 +503,8 @@ submissionsRoutes.openapi(submitRoute, async (c) => {
      *    ⚠️ 交给 participations.ts 的唯一写入方（所有权规则，见 domain-write-guard）。
      */
     await ensurePendingParticipation(tx as unknown as typeof db, userId, articleId as string, submissionId)
-
-    // ---- 5. ⭐ 落「打分中」的行，然后**不等它** ----
-    //
-    /**
-     * ⚠️⚠️ **不能用 `insert().ignore()`** —— 这是个实测出来的陷阱（2026-09）：
-     *    mysql2 + drizzle 下，`insert().ignore()` 返回的 `affectedRows` **永远是 0**，
-     *    无论插入真的成功还是被忽略：
-     *      · 首次插入（成功）   → [{"affectedRows":0,…}]
-     *      · 再次插入（被忽略） → [{"affectedRows":0,…}]   ← 两种情况一模一样
-     *    ⇒ 于是任何"按 affectedRows 判断插入是否生效"的写法都必然误判
-     *      （我上一版就据此把**每一次正常提交**报成了"录音重复"）。
-     *
-     * ⚠️ 改用 `onDuplicateKeyUpdate`（幂等自赋值）：它的 `affectedRows` 可靠 ——
-     *    · 1 = 新插入（正常路径）
-     *    · 2 = 命中了已存在的那一行（并发重发 / 同一 attemptId 已落库）
-     *    ⇒ 两种都算"这一行成立"，只有 **0** 才是真出问题。
-     *    ⚠️ 并发重发时两个请求都走到这里，前者插入、后者命中的是**同一行**
-     *      （同一个 submissionId），所以两边回答一致，不会 500。
-     */
+    /** ⚠️ 回调必须返回 insert 结果给外层拿 affectedRows（不能提前 return；ensure 也要在事务里）。 */
+    return result
     })
   } catch (err) {
     console.error('[submissions] 受理事务失败 id=' + submissionId + '：' + (err as Error).message)
