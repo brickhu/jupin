@@ -10,7 +10,7 @@ description: 句拼（jupin）的添句 skill：把英文/中文句子做成句�
 - `scripts/engine/jupin.mjs`：完整句库生产引擎（已打包，独立运行）
 - `scripts/assets/`、`scripts/runtime/`：图像、强制对齐等辅助资源
 - `env/`：环境变量（LLM / TTS / 图库 / 管理接口）
-- `prompts/reading.md`、`prompts/lesson.md`：英语老师的读法判断 / 讲解提示词
+- `prompts/reading.md`、`prompts/lesson.md`、`prompts/review.md`：英语老师的读法判断 / 讲解 / 审校提示词
 - `workspace/`：草稿（`.jupin/`）、音频缓存等内容产物
 
 ## 输入
@@ -43,7 +43,7 @@ scripts/prepare.sh <输入文件> [draft.json]
 scripts/build.sh <编号，如 1,3 或 all> [draft.json]
 ```
 
-- 只为选中的句子生成：英语老师先定读法（可先用行内标记判断），代码解析进每个词的 `words[].stress`（1 重读 / -1 弱读 / 0 普通）、`words[].pauseAfter`（意群边界 / 停顿）、`words[].after`（词间连读 / 失爆等）；再基于它写 `study.pronunciation`、`study.grammar`、`study.lexis`；然后才是两个音色的标准音、逐词时间、封面。全部保存在本目录 `workspace/.jupin/pending/<id>/record.json` 及同目录资源里。
+- 只为选中的句子生成：英语老师先定读法（可先用行内标记判断），代码解析进每个词的 `words[].stress`（1 重读 / -1 弱读 / 0 普通）、`words[].pauseAfter`（意群边界 / 停顿）、`words[].after`（词间连读 / 失爆等）；再基于它写 `study.pronunciation`、`study.grammar`、`study.lexis`；写完后由审校老师对照原句和词表音标逐条删/改无依据的内容（不新增）；然后才是两个音色的标准音、逐词时间、封面。全部保存在本目录 `workspace/.jupin/pending/<id>/record.json` 及同目录资源里。
 - 知识点有就写，没有就空着（`pronunciation` 空串、`grammar` / `lexis` 空数组），不要为了凑结构硬编。
 - 同时刷新 `workspace/.jupin/preview.html`（静态预览文件），把路径交给用户看。
 - 缺 `PIXABAY_API_KEY` / `PEXELS_API_KEY`（封面）或 `QWEN_API_KEY` / `DASHSCOPE_API_KEY`（语音）时，直接告诉用户缺哪个，不要编造。

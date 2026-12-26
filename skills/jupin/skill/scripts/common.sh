@@ -6,6 +6,7 @@ export JUPIN_ENV_DIR="$SKILL_DIR/env"
 export JUPIN_ASSET_DIR="$SKILL_DIR/scripts/assets"
 export JUPIN_READING_PROMPT_FILE="$SKILL_DIR/prompts/reading.md"
 export JUPIN_LESSON_PROMPT_FILE="$SKILL_DIR/prompts/lesson.md"
+export JUPIN_REVIEW_PROMPT_FILE="$SKILL_DIR/prompts/review.md"
 if [ -x "$SKILL_DIR/scripts/runtime/align-venv/bin/python" ]; then
   export FORCED_ALIGN_PYTHON="$SKILL_DIR/scripts/runtime/align-venv/bin/python"
 fi

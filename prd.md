@@ -877,23 +877,28 @@ grabber 支持单击快速下滑：如果是从半屏 step 展开出来的全屏
 
 1. **读法标注 —— 只定“怎么读”**：意群、停顿、重读、弱读、连读、失爆等**都落在 `words` 的每个词上**，
    不再另存一份 `reading` 字符串或 `links` / `chunks` 数组：
+   - `words[].text`：原词（含标点）；
    - `words[].stress`：`1` 重读 / `-1` 弱读 / `0` 普通；
    - `words[].pauseAfter`：这个词读完停（`short` / `long`），有它的地方就是意群边界；
-   - `words[].after`：这个词与下一个词之间的音变（`type` 取 `link` / `unreleased` / `flap` / `assimilation` / `elision`）。
+   - `words[].after`：这个词与下一个词之间的音变（`type` 取 `link` / `unreleased` / `flap` / `assimilation` / `elision`）；
+   - `words[].startMs` / `words[].endMs`：默认标准音（Donna，美音）里这个词的起止，**供浏览界面点词定位 / 播这个词的原声**。
+   新句 `words` 就这些字段，不再写 `ipa` / `syllables` / `meaning` / `tip`。
 
    模型判断时仍可先用通用行内标记（`**…**`、`~~…~~`、`‿`、`(t)`、` / `）写草稿：去掉标记必须与原句逐字一致，
    代码校验后再拆进 `words`。只标真正值得提醒的点，没有要标的就不标。**读法就是朗读指导，不另写 `readingAdvice`。**
-2. **`pronunciation` —— 只讲“怎么做”**：一段普通文字（按 1. 2. 3. 编号），讲具体怎么发音、嘴怎么动、
-   母语者听起来像什么；已经由 `reading` 标出的停顿、重读不再复述。没有可讲的就不写（空串）。
-3. **`grammar` —— 语法知识点列表**：每条 `{ text, pattern, quote, note }`；`pattern` 只允许五大句型
-   `SV` / `SVO` / `SVC` / `SVOO` / `SVOC`；`quote` 是原句的逐字片段；`note` 是老师口吻的讲解。
-4. **`lexis` —— 重点词汇与短语知识点列表**：每条 `{ kind, text, quote, note }`；`kind` 只允许
-   `word` / `phrase`；`note` 讲这句里的意思和用法。
+2. **`pronunciation` —— 只讲“怎么做”**：`string[]`。一条一句老师话，讲具体怎么发音、嘴怎么动、
+   母语者听起来像什么；已经标出的停顿、重读不再复述。没有可讲的就不写（`[]`）。
+3. **`grammar` —— 语法知识点**：`string[]`。一条一句老师话，讲这个句子的结构 / 句型（讲句型时用
+   `SV` / `SVO` / `SVC` / `SVOO` / `SVOC` 的说法），不套字段模板。
+4. **`lexis` —— 重点词汇与短语知识点**：`string[]`。一条一句老师话，只讲真正值得讲的词/短语
+   （尤其是词典里查不到说法的），讲清在这句里的意思和用法。
+5. **审校**：老师写完后，再让同一模型作“审校老师”，拿着原句、词表音标和已定读法逐条核对：
+   原句里找不到依据、和词表音标冲突、或没有把握的内容改掉或删掉；**不新增**。审校不过的内容不进预览。
 
-**有就写，没有不要硬编**：`pronunciation` 可以是空串，`grammar` / `lexis` 可以是空数组；不规定条数。
+**有就写，没有不要硬编**：`pronunciation` / `grammar` / `lexis` 都可以是空数组；不规定条数，不为了凑数硬写。
 
-整份结果：`words` 带读法（原有 `ipa` / `syllables` / `meaning` 不动），
-`articles.tips` 存 `schemaVersion: 2` 的 `pronunciation` / `grammar` / `lexis` 三块。
+整份结果：`words` 带读法和逐词时间（不再有 `ipa` / `syllables` / `meaning` / `tip`），
+`articles.tips` 存 `schemaVersion: 2` 的 `pronunciation` / `grammar` / `lexis` 三块（都是 `string[]`）。
 旧数组与旧 `schemaVersion: 1` 对象只读兼容。新句的 `stress` 由老师读法判定，不再按功能词规则算；
 `links` 不再为这些新句生成（旧快照只留档）。
 

@@ -255,8 +255,8 @@ async function main(): Promise<void> {
        * 读法最终**只落在词表上**：stress / pauseAfter / after 由这份 reading 草稿解析而来；
        * reading 字符串本身不存（不再是第二份朗读标注）。
        */
-      console.log('  🧑‍🏫 英语老师定读法 + 写讲解…')
-      const { study, reading } = await generateStudy(text)
+      console.log('  🧑‍🏫 英语老师定读法 → 写讲解 → 审校…')
+      const { study, reading } = await generateStudy(text, info.words)
       const marks = readingWordMarks(reading)
       if (marks.length !== info.words.length) {
         throw new Error('reading 的词数（' + marks.length + '）与词表（' + info.words.length + '）对不上')
@@ -266,15 +266,14 @@ async function main(): Promise<void> {
       }
       const words: ArticleWordItem[] = info.words.map((w, i) => {
         const m = marks[i]!
+        const stress = (m.stress ? 1 : m.weak ? -1 : 0) as ArticleWordItem['stress']
         return {
-          ...w,
-          stress: (m.stress ? 1 : m.weak ? -1 : 0) as ArticleWordItem['stress'],
+          text: w.text,
+          stress,
           ...(m.after ? { after: { type: m.after } } : {}),
           ...(m.pauseAfter ? { pauseAfter: m.pauseAfter } : {}),
         }
       })
-      const wordProblems = validateWordReading(words, text)
-      if (wordProblems.length > 0) throw new Error('读法不合法：' + wordProblems.slice(0, 3).join('；'))
       const studyProblems = pendingProblems({
         text,
         translation: c.translation ?? '',
@@ -315,6 +314,22 @@ async function main(): Promise<void> {
         console.log('  🔊 ' + voice + ' · ' + prod.alignment.audioDuration.toFixed(2) + 's · ' + timing.length + ' 词')
       }
 
+      /**
+       * ⭐ 浏览态点词播原声：`words[i].startMs / endMs` 取默认标准音（Donna，美音）的逐词时间。
+       * 其它音色各自的 timing 仍留在 audios[].timing。
+       */
+      const defaultTiming = audios.find((a) => a.voice === voices[0])?.timing
+      if (!defaultTiming || defaultTiming.length !== words.length) {
+        throw new Error('默认音色的逐词时间与词表对不上（未写入待发布）')
+      }
+      const wordsWithTime: ArticleWordItem[] = words.map((w, i) => ({
+        ...w,
+        startMs: defaultTiming[i]!.startMs,
+        endMs: defaultTiming[i]!.endMs,
+      }))
+      const wordProblems = validateWordReading(wordsWithTime, text)
+      if (wordProblems.length > 0) throw new Error('读法不合法：' + wordProblems.slice(0, 3).join('；'))
+
       const art = await generateCoverArt(
         { text, translation: c.translation, tags: c.tags },
         { pixabayKey: process.env.PIXABAY_API_KEY, pexelsKey: process.env.PEXELS_API_KEY, usedPages },
@@ -340,7 +355,7 @@ async function main(): Promise<void> {
         tags: c.tags,
         instruction: c.instruction ?? null,
         emphasis: Array.isArray(c.emphasis) ? c.emphasis : [],
-        words,
+        words: wordsWithTime,
         audios,
         cover: { fullFile: 'cover.jpg', thumbFile: 'cover.thumb.jpg', meta: art.meta },
         createdAt: new Date().toISOString(),

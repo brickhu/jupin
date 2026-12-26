@@ -67,51 +67,44 @@ describe('reading 行内标记', () => {
 describe('ArticleStudy v2 校验', () => {
   const ok = (): ArticleStudy => ({
     schemaVersion: STUDY_SCHEMA_VERSION,
-    pronunciation: '',
-    grammar: [
-      {
-        text: '主句',
-        pattern: 'SVO',
-        quote: "Don't judge someone's past",
-        note: '祈使句，省略了 you。',
-      },
-    ],
-    lexis: [{ kind: 'word', text: 'judge', quote: 'judge', note: '评判。' }],
+    pronunciation: ['when you 连起来读，听起来像 “whenju”。'],
+    grammar: ["这是祈使句，省略了 you，核心结构是 SVO。"],
+    lexis: ["judge：评判、品评。"],
   })
 
-  it('合法 study 通过；空 pronunciation / grammar / lexis 也合法', () => {
+  it('合法 study 通过；三块都是 string[]，空数组也合法', () => {
     expect(validateArticleStudy(ok(), TEXT)).toEqual([])
-    expect(validateArticleStudy({ ...ok(), pronunciation: '', grammar: [], lexis: [] }, TEXT)).toEqual([])
+    expect(validateArticleStudy({ ...ok(), pronunciation: [], grammar: [], lexis: [] }, TEXT)).toEqual([])
     expect(isArticleStudy(ok())).toBe(true)
   })
 
-  it('句型只允许五大句型；quote 必须是原句逐字片段；kind 只允许 word / phrase', () => {
+  it('三个字段都必须是非空字符串数组', () => {
     const bad = ok()
-    ;(bad.grammar[0] as { pattern: string }).pattern = 'SOV'
-    expect(validateArticleStudy(bad, TEXT).join()).toContain('五大句型')
-
-    const q = ok()
-    q.grammar[0]!.quote = 'not in sentence'
-    expect(validateArticleStudy(q, TEXT).join()).toContain('逐字片段')
-
-    const k = ok()
-    ;(k.lexis[0] as { kind: string }).kind = 'idiom'
-    expect(validateArticleStudy(k, TEXT).join()).toContain('word / phrase')
+    ;(bad.grammar as unknown[]).push('')
+    expect(validateArticleStudy(bad, TEXT).join()).toContain('非空字符串')
+    expect(validateArticleStudy({ ...ok(), lexis: '不是数组' }, TEXT).join()).toContain('形状不对')
   })
 
   it('读法并入词表后校验：stress / after / pauseAfter 合法时通过，越界或冲突则报错', () => {
-    type WordForTest = { text: string; stress: number; pauseAfter?: unknown; after?: unknown }
+    type WordForTest = {
+      text: string
+      stress: number
+      pauseAfter?: unknown
+      after?: unknown
+      startMs?: unknown
+      endMs?: unknown
+    }
     const words: WordForTest[] = [
-      { text: "Don't", stress: 1, after: { type: 'unreleased' } },
-      { text: 'judge', stress: 1 },
-      { text: "someone's", stress: 0 },
-      { text: 'past,', stress: 1, pauseAfter: 'short' },
-      { text: 'when', stress: 0, after: { type: 'link' } },
-      { text: 'you', stress: -1 },
-      { text: "haven't", stress: 1 },
-      { text: 'walked', stress: 1 },
-      { text: 'their', stress: -1 },
-      { text: 'journey!', stress: 1 },
+      { text: "Don't", stress: 1, after: { type: 'unreleased' }, startMs: 0, endMs: 300 },
+      { text: 'judge', stress: 1, startMs: 320, endMs: 600 },
+      { text: "someone's", stress: 0, startMs: 610, endMs: 900 },
+      { text: 'past,', stress: 1, pauseAfter: 'short', startMs: 910, endMs: 1200 },
+      { text: 'when', stress: 0, after: { type: 'link' }, startMs: 1300, endMs: 1450 },
+      { text: 'you', stress: -1, startMs: 1460, endMs: 1600 },
+      { text: "haven't", stress: 1, startMs: 1650, endMs: 1900 },
+      { text: 'walked', stress: 1, startMs: 1910, endMs: 2150 },
+      { text: 'their', stress: -1, startMs: 2160, endMs: 2300 },
+      { text: 'journey!', stress: 1, startMs: 2310, endMs: 2700 },
     ]
     expect(validateWordReading(words, TEXT)).toEqual([])
     expect(validateWordReading([{ ...words[0]!, stress: 2 }, ...words.slice(1)], TEXT).join()).toContain('stress')
@@ -127,5 +120,8 @@ describe('ArticleStudy v2 校验', () => {
         TEXT,
       ).join(),
     ).toContain('不能同时')
+    expect(
+      validateWordReading(words.map((w, i) => (i === 0 ? { ...w, startMs: 500, endMs: 100 } : w)), TEXT).join(),
+    ).toContain('不合法')
   })
 })

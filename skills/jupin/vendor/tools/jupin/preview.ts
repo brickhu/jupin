@@ -65,33 +65,13 @@ function renderWordReading(words: ArticleWordItem[]): string {
 /** 知识点 v2：words 上的读法 + pronunciation + grammar + lexis */
 function renderStudy(study: ArticleStudy, words: ArticleWordItem[]): string {
   const reading = `<p class="reading">${renderWordReading(words)}</p>`
-  const pronunciation = study.pronunciation.trim()
-    ? `<p><b>朗读技巧</b></p><div class="advice">${esc(study.pronunciation)}</div>`
+  const list = (items: string[]): string =>
+    '<ol>' + items.map((item) => `<li>${esc(item)}</li>`).join('') + '</ol>'
+  const pronunciation = study.pronunciation.length
+    ? '<p><b>发音技巧</b></p>' + list(study.pronunciation)
     : ''
-  const grammar = study.grammar.length
-    ? '<p><b>语法</b></p><ol>' +
-      study.grammar
-        .map(
-          (g) =>
-            `<li><b>${esc(g.text)}</b> <span class="tag">${esc(g.pattern)} ${esc(SENTENCE_PATTERN_LABELS[g.pattern] ?? '')}</span>` +
-            (g.quote ? `<div class="quote">“${esc(g.quote)}”</div>` : '') +
-            `<div>${esc(g.note)}</div></li>`,
-        )
-        .join('') +
-      '</ol>'
-    : ''
-  const lexis = study.lexis.length
-    ? '<p><b>重点词汇与短语</b></p><ol>' +
-      study.lexis
-        .map(
-          (l) =>
-            `<li><span class="tag">${esc(LEXIS_KIND_LABELS[l.kind] ?? l.kind)}</span><b>${esc(l.text)}</b>` +
-            (l.quote ? `<span class="quote">“${esc(l.quote)}”</span>` : '') +
-            `<div>${esc(l.note)}</div></li>`,
-        )
-        .join('') +
-      '</ol>'
-    : ''
+  const grammar = study.grammar.length ? '<p><b>语法</b></p>' + list(study.grammar) : ''
+  const lexis = study.lexis.length ? '<p><b>重点词汇与短语</b></p>' + list(study.lexis) : ''
   return `<div class="study">${reading}${pronunciation}${grammar}${lexis}</div>`
 }
 
@@ -153,23 +133,13 @@ function renderTips(tips: ArticleTips | undefined): string {
 
 function renderWords(rec: PendingRecord): string {
   if (!rec.words.length) return '<p class="muted">（还没有词表）</p>'
-  if (rec.study) {
-    const rows = rec.words
-      .map(
-        (w, i) =>
-          `<tr><td>${i + 1}</td><td><b>${esc(w.text)}</b><div class="mono">${esc(w.ipa)}</div></td>` +
-          `<td>${esc(w.syllables.join(' · '))}</td><td>${esc(w.meaning)}</td></tr>`,
-      )
-      .join('')
-    return `<table class="words"><thead><tr><th>#</th><th>词 / 音标</th><th>音节</th><th>句中义</th></tr></thead><tbody>${rows}</tbody></table>`
-  }
   const rows = rec.words
     .map((w, i) => {
       const link = rec.links?.[i] ? `<div class="link">‿ ${esc(rec.links[i])}</div>` : ''
       return (
-        `<tr><td>${i + 1}</td><td><b>${esc(w.text)}</b><div class="mono">${esc(w.ipa)}</div></td>` +
+        `<tr><td>${i + 1}</td><td><b>${esc(w.text)}</b><div class="mono">${esc(w.ipa ?? '')}</div></td>` +
         `<td>${esc(w.stress === 1 ? '重读' : w.stress === -1 ? '弱读' : '普通')}</td>` +
-        `<td>${esc(w.syllables.join(' · '))}</td><td>${esc(w.meaning)}</td><td>${esc(w.tip)}</td></tr>${link}`
+        `<td>${esc((w.syllables ?? []).join(' · '))}</td><td>${esc(w.meaning ?? '')}</td><td>${esc(w.tip ?? '')}</td></tr>${link}`
       )
     })
     .join('')
@@ -200,6 +170,7 @@ function renderDraft(rec: PendingRecord, index: number, inline: InlineAssets): s
     .map(([mode, at]) => `${esc(mode)} @ ${esc(at)}`)
     .join(' · ')
   const tips = rec.study ? renderStudy(rec.study, rec.words) : renderTips(rec.tips)
+  const legacyWords = rec.study ? '' : `<details><summary>词表（${rec.words.length} 词）</summary>${renderWords(rec)}</details>`
   return `
   <article class="draft" id="${esc(rec.id)}">
     <div class="top"><span class="num">#${index}</span><code>${esc(rec.id)}</code>${pushed ? `<span class="badge">已推送：${pushed}</span>` : ''}</div>
@@ -215,7 +186,7 @@ function renderDraft(rec: PendingRecord, index: number, inline: InlineAssets): s
         ${audios}
       </div>
     </div>
-    <details><summary>词表（${rec.words.length} 词）</summary>${renderWords(rec)}</details>
+    ${legacyWords}
   </article>`
 }
 

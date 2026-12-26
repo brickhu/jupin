@@ -283,6 +283,12 @@ export interface ArticleWordItem {
    */
   after?: { type: ReadingSoundType }
   /**
+   * ⭐ 默认标准音（Donna，美音）里这个词的起止毫秒 —— 浏览态点这个词时，
+   * 前端把播放器跳到 startMs、或只播 [startMs, endMs] 这段原声。
+   */
+  startMs?: number
+  endMs?: number
+  /**
    * ⭐ **拼写分拍**：`["so","phis","ti","ca","tion"]`。
    *
    * ⚠️ 按**拼写惯例**切（interesting → in-ter-est-ing），**不是**按发音拍切 ——

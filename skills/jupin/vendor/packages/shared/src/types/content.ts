@@ -283,6 +283,12 @@ export interface ArticleWordItem {
    */
   after?: { type: ReadingSoundType }
   /**
+   * ⭐ 默认标准音（Donna，美音）里这个词的起止毫秒 —— 浏览态点这个词时，
+   * 前端把播放器跳到 startMs、或只播 [startMs, endMs] 这段原声。
+   */
+  startMs?: number
+  endMs?: number
+  /**
    * ⭐ **拼写分拍**：`["so","phis","ti","ca","tion"]`。
    *
    * ⚠️ 按**拼写惯例**切（interesting → in-ter-est-ing），**不是**按发音拍切 ——
@@ -291,7 +297,7 @@ export interface ArticleWordItem {
    * ⚠️ 不变量：`syllables.join('') === text`（标点附在最后一拍）。
    * ⚠️ 切不出来（短词、连字符规则不覆盖）时给 `[text]` —— 即"整词一拍"，不硬切。
    */
-  syllables: string[]
+  syllables?: string[]
   /**
    * ⭐ **标准写法的国际音标**（整词一段，**不标音节点**）：`/səˌfɪstəˈkeɪʃən/`。
    *
@@ -301,11 +307,11 @@ export interface ArticleWordItem {
    *    否则音标会和 stress（这个词是弱读）自相矛盾。
    * ⚠️ 查不到就空字符串（不硬凑、不用 ECDICT 那套非 IPA 记法顶上）。
    */
-  ipa: string
+  ipa?: string
   /** ⭐ 该词**在这句话里**的中文释义（从 ECDICT 义项里挑，不是自己编的） */
-  meaning: string
+  meaning?: string
   /** ⭐ 该词在这句里的发音技巧（给用户看的一句话，含"重音在哪一拍"） */
-  tip: string
+  tip?: string
 }
 
 /**

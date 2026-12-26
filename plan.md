@@ -207,6 +207,11 @@
 
 ### B. 工程
 
+- [ ] **B450** **句子知识点 v2 按最终确认的字段收口：加审校；`words` 去掉 ipa 等旧字段、加逐词起止；三块讲解改 `string[]`**
+  · 用户 2026-12-26 测出模型生成有幻觉：在 `buildLesson` 后再加一次“审校老师”调用 —— 原句 + 词表音标 + 已定读法 + 三块讲解，逐条删/改无依据内容（不新增）；校验后进 preview。
+  · 用户 2026-12-26 确认最终字段：`words[i]` 只要 `text`、`stress`、`pauseAfter`、`after`、`startMs`、`endMs`（不要 `ipa` / `syllables` / `meaning` / `tip`）；`pronunciation` / `grammar` / `lexis` 都是 `string[]`，一条一句老师话，不套模板、不规定条数、可为空。`startMs` / `endMs` 取默认音色（Donna，美音）的逐词时间，供点词播原声。
+  **做完的标志**：skill build 走“读法→讲解→审校”三步；新 pending record 的 `words` 只有上述字段、三块讲解是字符串数组；预览能展示（标注 + 三条知识点）；typecheck / tests / skill build 通过。
+
 - [ ] **B447** **admin 句库接入 study v2：字段对齐、生成 / 重做入口与校验**
   · 基于 B446 的生成与校验：新句写 `articles.tips` 的 `schemaVersion: 2` 对象，旧形状只读兼容；`words[].stress` 从 `reading` 派生，`links` 不再为这些新句生成。
   **做完的标志**：admin 的句库详情能看新四块、能重做讲解；写入校验拒绝非法标记 / 句型 / 引用；旧句重做入口可用；测试与 `pnpm check` 通过。

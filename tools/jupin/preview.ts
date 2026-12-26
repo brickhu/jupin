@@ -106,9 +106,9 @@ function renderWords(rec: PendingRecord): string {
     .map((w, i) => {
       const link = rec.links[i] ? `<div class="link">‿ ${esc(rec.links[i])}</div>` : ''
       return (
-        `<tr><td>${i + 1}</td><td><b>${esc(w.text)}</b><div class="mono">${esc(w.ipa)}</div></td>` +
+        `<tr><td>${i + 1}</td><td><b>${esc(w.text)}</b><div class="mono">${esc(w.ipa ?? '')}</div></td>` +
         `<td>${esc(w.stress === 1 ? '重读' : w.stress === -1 ? '弱读' : '普通')}</td>` +
-        `<td>${esc(w.syllables.join(' · '))}</td><td>${esc(w.meaning)}</td><td>${esc(w.tip)}</td></tr>${link}`
+        `<td>${esc((w.syllables ?? []).join(' · '))}</td><td>${esc(w.meaning ?? '')}</td><td>${esc(w.tip ?? '')}</td></tr>${link}`
       )
     })
     .join('')

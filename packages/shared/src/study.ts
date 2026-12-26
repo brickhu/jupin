@@ -4,50 +4,30 @@
  * 一句话的知识点按教学顺序：
  *   · words[] 上的读法 —— `stress`（1 重读 / -1 弱读 / 0 普通）、`pauseAfter`（意群边界 / 停顿）、
  *                        `after`（词间连读 / 失爆等）直接长在词表的每个词上
- *   · pronunciation —— 老师讲“具体怎么读”的普通文字（可空）
- *   · grammar       —— 语法知识点（可空）
- *   · lexis         —— 重点词汇 / 短语知识点（可空）
+ *   · pronunciation —— 老师讲“具体怎么读”的短句（string[]，可空）
+ *   · grammar       —— 语法知识点（string[]，可空）
+ *   · lexis         —— 重点词汇 / 短语知识点（string[]，可空）
  *
  * ⚠️ 读法只有 `words` 这一份：不再存 `reading` 字符串、`links` 或 `chunks` 数组。
  * ⚠️ 模型判断时仍可先写行内标记草稿（`**…**` 重读 · `~~…~~` 弱读 · `‿` 连读 · `(t)` 失爆 · ` / ` 停顿），
  *    但**落盘前必须**先过 `validateReading`，再用 `readingWordMarks` 解析进上面的逐词字段。
- * ⚠️ 有就写，没有不要硬编：`pronunciation` 可以是空串，`grammar` / `lexis` 可以是空数组。
+ * ⚠️ 有就写，没有不要硬编：三块都是 `string[]`，一条一句老师话，不套固定字段模板；没有就空数组。
  */
 
-import { LEXIS_KINDS, READING_SOUND_TYPES, SENTENCE_PATTERNS } from './knowledge'
-import type { LexisKind, ReadingSoundType, SentencePattern } from './knowledge'
+import { READING_SOUND_TYPES } from './knowledge'
+import type { ReadingSoundType } from './knowledge'
 import { plainWordsOf } from './tokenize'
 
 export const STUDY_SCHEMA_VERSION = 2 as const
 
-/** 一条语法知识点：一个分句 / 一个句型点 */
-export interface StudyGrammarPoint {
-  /** 知识点名（如「主句」「when 从句」） */
-  text: string
-  /** 五大句型之一：SV / SVO / SVC / SVOO / SVOC */
-  pattern: SentencePattern
-  /** 原句中的逐字片段（给页面高亮；没有就省略） */
-  quote?: string
-  /** 老师口吻的讲解 */
-  note: string
-}
-
-/** 一条重点词汇 / 短语知识点 */
-export interface StudyLexisPoint {
-  kind: LexisKind
-  /** 要讲的词或短语（可用原形） */
-  text: string
-  /** 原句中的逐字片段（给页面高亮；没有就省略） */
-  quote?: string
-  /** 在本句里的意思 + 用法 */
-  note: string
-}
-
 export interface ArticleStudy {
   schemaVersion: typeof STUDY_SCHEMA_VERSION
-  pronunciation: string
-  grammar: StudyGrammarPoint[]
-  lexis: StudyLexisPoint[]
+  /** 一条一句老师话（讲具体怎么读），没有就空数组 */
+  pronunciation: string[]
+  /** 一条一句老师话（语法 / 句型），没有就空数组 */
+  grammar: string[]
+  /** 一条一句老师话（重点词 / 短语），没有就空数组 */
+  lexis: string[]
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -57,9 +37,6 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 function compactSpace(s: string): string {
   return s.trim().replace(/\s+/g, ' ')
 }
-
-const PATTERN_SET: ReadonlySet<string> = new Set(SENTENCE_PATTERNS)
-const LEXIS_KIND_SET: ReadonlySet<string> = new Set(LEXIS_KINDS)
 
 /* ---------- reading：行内标记的解析与校验 ---------- */
 
@@ -221,56 +198,24 @@ export function isArticleStudy(v: unknown): v is ArticleStudy {
   return (
     isRecord(v) &&
     v.schemaVersion === STUDY_SCHEMA_VERSION &&
-    typeof v.pronunciation === 'string' &&
+    Array.isArray(v.pronunciation) &&
     Array.isArray(v.grammar) &&
     Array.isArray(v.lexis)
   )
 }
 
-function quoteError(quote: unknown, where: string, sentence: string): string[] {
-  if (quote === undefined) return []
-  if (typeof quote !== 'string' || quote.trim() === '') return [where + '.quote 必须是非空字符串']
-  if (!compactSpace(sentence).includes(compactSpace(quote))) return [where + '.quote 必须是原句的逐字片段']
-  return []
-}
-
 /**
- * 校验一整份 study（三个讲解块）。读法在 words 上，另见 `validateWordReading`。
- * 空数组 / 空串是合法答案 —— “有就写、没有不要硬编”不在代码里硬填。
+ * 校验一整份 study（三个讲解块，都是 string[]）。读法在 words 上，另见 `validateWordReading`。
+ * 空数组是合法答案 —— “有就写、没有不要硬编”不在代码里硬填。
  */
-export function validateArticleStudy(v: unknown, sentence: string): string[] {
-  if (!isArticleStudy(v)) return ['study 形状不对（schemaVersion: 2 且 pronunciation / grammar / lexis 齐全）']
+export function validateArticleStudy(v: unknown, _sentence: string): string[] {
+  if (!isArticleStudy(v)) return ['study 形状不对（schemaVersion: 2 且 pronunciation / grammar / lexis 都是字符串数组）']
   const errors: string[] = []
-  if (typeof v.pronunciation !== 'string') errors.push('pronunciation 必须是字符串')
-
-  for (const [i, g] of v.grammar.entries()) {
-    const at = 'grammar[' + i + ']'
-    if (!isRecord(g)) {
-      errors.push(at + ' 不是对象')
-      continue
+  for (const key of ['pronunciation', 'grammar', 'lexis'] as const) {
+    for (const [i, item] of v[key].entries()) {
+      if (typeof item !== 'string' || item.trim() === '') errors.push(key + '[' + i + '] 必须是非空字符串')
     }
-    if (typeof g.text !== 'string' || g.text.trim() === '') errors.push(at + '.text 不能为空')
-    if (typeof g.note !== 'string' || g.note.trim() === '') errors.push(at + '.note 不能为空')
-    if (typeof g.pattern !== 'string' || !PATTERN_SET.has(g.pattern)) {
-      errors.push(at + '.pattern 必须是五大句型之一')
-    }
-    errors.push(...quoteError(g.quote, at, sentence))
   }
-
-  for (const [i, l] of v.lexis.entries()) {
-    const at = 'lexis[' + i + ']'
-    if (!isRecord(l)) {
-      errors.push(at + ' 不是对象')
-      continue
-    }
-    if (typeof l.text !== 'string' || l.text.trim() === '') errors.push(at + '.text 不能为空')
-    if (typeof l.note !== 'string' || l.note.trim() === '') errors.push(at + '.note 不能为空')
-    if (typeof l.kind !== 'string' || !LEXIS_KIND_SET.has(l.kind)) {
-      errors.push(at + '.kind 只能是 word / phrase')
-    }
-    errors.push(...quoteError(l.quote, at, sentence))
-  }
-
   return errors
 }
 
@@ -279,7 +224,14 @@ export function validateArticleStudy(v: unknown, sentence: string): string[] {
  * after 不能出现在最后一个词，也不能和 pauseAfter 同处一个词后。
  */
 export function validateWordReading(
-  words: ReadonlyArray<{ text: string; stress: number; pauseAfter?: unknown; after?: unknown }>,
+  words: ReadonlyArray<{
+    text: string
+    stress: number
+    pauseAfter?: unknown
+    after?: unknown
+    startMs?: unknown
+    endMs?: unknown
+  }>,
   sentence: string,
 ): string[] {
   const tokens = plainWordsOf(sentence)
@@ -301,8 +253,13 @@ export function validateWordReading(
         errors.push(at + '.after.type 不在音变类型里')
       }
     }
+    if (w.startMs !== undefined || w.endMs !== undefined) {
+      if (typeof w.startMs !== 'number' || typeof w.endMs !== 'number') {
+        errors.push(at + '.startMs / endMs 必须是数字')
+      } else if (w.startMs < 0 || w.endMs < w.startMs) {
+        errors.push(at + '.startMs / endMs 不合法')
+      }
+    }
   }
   return errors
 }
-
-export type { LexisKind, SentencePattern }
