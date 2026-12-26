@@ -207,11 +207,6 @@
 
 ### B. 工程
 
-- [ ] **B446** **句子知识点 v2：先做 jupin skill 的读法判断与老师讲解生成（不推送）**
-  · 用户 2026-12-26 定：正文确认后，先让英语老师 LLM 把意群、停顿、重读、弱读、连读、失爆用通用行内标记写进 `reading`（`**…**`、`~~…~~`、`‿`、`(t)`、` / `），冻结后再基于它写 `pronunciation`（只讲 how 的普通文字，可空）、`grammar`（`text`/`pattern`/`quote`/`note`，`pattern` 只允许五大句型）、`lexis`（`kind`/`text`/`quote`/`note`）；有就写，没有不要硬编。
-  · 先只改 skill：`prepare` 不再写旧 `tips`；`build`（用户确认后）两步生成并校验 `study`；`preview` 展示 `reading` / `pronunciation` / `grammar` / `lexis`。`study` 先放 pending record 自己的 `study` 字段，admin 字段 / 推送 / 前端留给 B447 / B448。
-  **做完的标志**：skill 构建安装后能对一句真实生成 `study`（不推送）；`reading` 去掉标记后与原句逐字一致；preview 能看全四块；相关测试与 typecheck 通过。
-
 - [ ] **B447** **admin 句库接入 study v2：字段对齐、生成 / 重做入口与校验**
   · 基于 B446 的生成与校验：新句写 `articles.tips` 的 `schemaVersion: 2` 对象，旧形状只读兼容；`words[].stress` 从 `reading` 派生，`links` 不再为这些新句生成。
   **做完的标志**：admin 的句库详情能看新四块、能重做讲解；写入校验拒绝非法标记 / 句型 / 引用；旧句重做入口可用；测试与 `pnpm check` 通过。
@@ -3699,6 +3694,11 @@
   · 以 `apps/miniprogram/uno.config.mjs` 的 `rawTheme` 为唯一刻度，扫 `apps/miniprogram/src` 的 WXML / TS / WXSS：值正好落在刻度上的字号（`text-24rpx` / `text-[24rpx]` → `text-xs` 等）、宽高（`w-64` / `w-[128rpx]` → `w-2n` 等）、行高（`leading-[32rpx]` → `leading-tight` 等）、圆角（`rounded-1` / `rounded-[16rpx]` → `rounded-xs` / `rounded-sm` 等）、透明度（静态 `opacity:.35` 归到最近整十档）与可 token 化的内联样式 / WXSS 数值统一走 token；不在刻度上的值保持不动，动态几何 / 动画中间帧保留。
   · `styles-token-guard` 增加宽高 / 字号 / 行高 / 圆角 / 透明度守门；`docs/research/styling-decision.md` 同步为「有 token 必须用 token」的现行口径，并修正已过时的字号 / 宽高写法。
   **做完的标志**：源码里能精确命中 token 的自定义数值类清零；相关单测、typecheck、小程序 build 与 `pnpm check` 通过。
+
+- [x] **B446** **句子知识点 v2：先做 jupin skill 的读法判断与老师讲解生成（不推送）**
+  · 用户 2026-12-26 定：正文确认后，先让英语老师 LLM 把意群、停顿、重读、弱读、连读、失爆用通用行内标记写进 `reading`（`**…**`、`~~…~~`、`‿`、`(t)`、` / `），冻结后再基于它写 `pronunciation`（只讲 how 的普通文字，可空）、`grammar`（`text`/`pattern`/`quote`/`note`，`pattern` 只允许五大句型）、`lexis`（`kind`/`text`/`quote`/`note`）；有就写，没有不要硬编。
+  · 先只改 skill：`prepare` 不再写旧 `tips`；`build`（用户确认后）两步生成并校验 `study`；`preview` 展示 `reading` / `pronunciation` / `grammar` / `lexis`。`study` 先放 pending record 自己的 `study` 字段，admin 字段 / 推送 / 前端留给 B447 / B448。
+  **做完的标志**：skill 构建安装后能对一句真实生成 `study`（不推送）；`reading` 去掉标记后与原句逐字一致；preview 能看全四块；相关测试与 typecheck 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
