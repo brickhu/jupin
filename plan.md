@@ -207,6 +207,19 @@
 
 ### B. 工程
 
+- [ ] **B446** **句子知识点 v2：先做 jupin skill 的读法判断与老师讲解生成（不推送）**
+  · 用户 2026-12-26 定：正文确认后，先让英语老师 LLM 把意群、停顿、重读、弱读、连读、失爆用通用行内标记写进 `reading`（`**…**`、`~~…~~`、`‿`、`(t)`、` / `），冻结后再基于它写 `pronunciation`（只讲 how 的普通文字，可空）、`grammar`（`text`/`pattern`/`quote`/`note`，`pattern` 只允许五大句型）、`lexis`（`kind`/`text`/`quote`/`note`）；有就写，没有不要硬编。
+  · 先只改 skill：`prepare` 不再写旧 `tips`；`build`（用户确认后）两步生成并校验 `study`；`preview` 展示 `reading` / `pronunciation` / `grammar` / `lexis`。`study` 先放 pending record 自己的 `study` 字段，admin 字段 / 推送 / 前端留给 B447 / B448。
+  **做完的标志**：skill 构建安装后能对一句真实生成 `study`（不推送）；`reading` 去掉标记后与原句逐字一致；preview 能看全四块；相关测试与 typecheck 通过。
+
+- [ ] **B447** **admin 句库接入 study v2：字段对齐、生成 / 重做入口与校验**
+  · 基于 B446 的生成与校验：新句写 `articles.tips` 的 `schemaVersion: 2` 对象，旧形状只读兼容；`words[].stress` 从 `reading` 派生，`links` 不再为这些新句生成。
+  **做完的标志**：admin 的句库详情能看新四块、能重做讲解；写入校验拒绝非法标记 / 句型 / 引用；旧句重做入口可用；测试与 `pnpm check` 通过。
+
+- [ ] **B448** **小程序句子详情 / 录音态按 study v2 结构化呈现**
+  · `reading` 直接按行内标记渲染重读、弱读、连读、失爆、停顿；`grammar` / `lexis` 按知识点编号显示，空块不显示；旧数据兼容。
+  **做完的标志**：详情页与录音态用同一套 reading 渲染，不再读旧 `links` 弧线来源与 `words[].stress` 规则值；小程序 build 与相关测试通过。
+
 ### A. 需要你拍板（产品 / 外部）
 
 - [ ] **B95** ~~页面逐步收敛（三处 AI 锐评）~~ —— **已作废（2026-11）**：

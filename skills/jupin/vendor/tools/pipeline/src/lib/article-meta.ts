@@ -1,14 +1,14 @@
 /**
- * ⭐ 一段英文或中文（可多段）→ **1–N 条朗读单元**（纠错 / 翻译 + 译文 + **一个难度标签** + tips + tags）
+ * ⭐ 一段英文或中文（可多段）→ **1–N 条朗读单元**（纠错 / 翻译 + 译文 + **一个难度标签** + tags）
  *    —— **流水线步骤 ③ + ⑤ 的实现**，也是管理台「批量入库」的第一步。
  *
  * ⚠️⚠️ **难度由模型直接给一个 CEFR 标签**（A1..C2，2026-12-08 用户定）：
  *    不再有"三个判据分 + 代码加权"那一层（`scores` 字段已删）。
  *    提示词里给的是**判断思路**（词汇 / 句法 / 长度 / 抽象度），不做算术。
  *
- * ⚠️ **学习建议就是 `tips` 一个字符串**（老师写给学习者的整篇建议）；
- *    由单独一次「老师写作」调用产出（见 `STUDY_ADVICE_SYSTEM`），不再规定子字段 / 枚举 / 锚点。
- *    旧数组与旧结构化对象只保留读取兼容。
+ * ⚠️ **知识点不在这里生成**：正文确认之后，才由 `study.ts` 两步生成
+ *    （先定 `reading` 读法 → 再写 pronunciation / grammar / lexis）。候选阶段的
+ *    `tips` 留空串；否则「确认之后才生成」和「读法先定、讲解后写」两条口径都会破。
  *
  * ⚠️ 词表数据（ECDICT）**作为工具**给模型（dict_lookup），不在代码里预先算 ——
  *    见 ecdict.ts 里那段「为什么是工具而不是先算好」。
@@ -25,8 +25,6 @@
  *    认不出就是 null / []，**绝不补默认档位**（编出来的档位比没有档位更糟）。
  */
 
-import { readFileSync } from 'node:fs'
-
 import {
   buildSpeechInstruction,
   normalizeEmphasis,
@@ -42,7 +40,7 @@ import {
 import type { ArticleLevel, ArticleTips, ArticleWordItem } from '@jushuo/shared'
 import { buildWordInfo } from './word-info'
 import { DICT_TOOL } from './ecdict'
-import { chatJsonWithTools, chatText } from './llm'
+import { chatJsonWithTools } from './llm'
 
 /** 一条候选（还没落盘、还没生成音频）—— 管理台拿它渲染候选列表 */
 export interface ArticleCandidate {
@@ -55,7 +53,7 @@ export interface ArticleCandidate {
   translation: string
   /** ⭐ 朗读难度标签（A1..C2）—— 模型直接给，代码只做 normalizeLevel 校验 */
   difficulty: ArticleLevel | null
-  /** ⭐ 学习建议：新句是老师写给学习者的自然语言建议；旧数组/旧结构仅兼容读取 */
+  /** ⚠️ 候选阶段不生成（空串）；确认后由 study.ts 生成并写进 pending record 的 study */
   tips: ArticleTips
   /** ⭐ 是否拒收（没有任何共鸣标签 / 标签越界） */
   rejected: boolean
@@ -163,30 +161,6 @@ ${tagsPromptSection()}
 }`
 
 /**
- * ⭐ **学习建议的提示词**：就是给老师的一句简单任务；三个维度是建议正文要覆盖的内容，
- * 不是 JSON 字段、不是子结构；具体怎么写由模型发挥。`tips` 只存这一整段文字。
- */
-export const STUDY_ADVICE_SYSTEM = `你是一位带学生练复述的英语老师。学生听完这句话要能理解并复述出来。请按句型骨架、朗读意群分段（包含连读技巧、重读、弱读）、重点词汇和短语这 3 大维度，写一份面向学习者的建议：建议尽量保持行文简洁，不要硬凑字数。`
-
-/** skill 打包版把老师提示词放在 skill 自己的 prompts/tips.md，由 `JUPIN_TIPS_PROMPT_FILE` 指过来 */
-function studyAdviceSystem(): string {
-  const file = process.env.JUPIN_TIPS_PROMPT_FILE
-  if (!file) return STUDY_ADVICE_SYSTEM
-  const text = readFileSync(file, 'utf8').trim()
-  if (!text) throw new Error('tips 提示词文件为空：' + file)
-  return text
-}
-
-/** 单独一次的「写给学习者的话」调用：只传原句，返回一整段自然语言建议 */
-export async function studyAdviceFor(sentence: string): Promise<string> {
-  return chatText([
-    { role: 'system', content: studyAdviceSystem() },
-    { role: 'user', content: sentence },
-  ])
-}
-
-
-/**
  * ⭐ **代码拆段 → LLM 纠错 + 定级**（一次调用覆盖 N 段，带 dict_lookup 工具）。
  *
  * ⚠️⚠️ **拆分不在这里**：由 shared 的 splitParagraphs 按空行**确定性地**做 ——
@@ -291,16 +265,12 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
      * ⚠️ 句中释义按**词形**对齐（不是按下标）：模型数下标一定会数错，
      *    而同一个词在句子里出现两次意思也一样。
      */
-    /**
-     * ⭐ 学习建议是**单独一次**老师写作调用：不塞进上面那份元数据 JSON 模板。
-     * 只基于最终正文；返回三个自然语言字段，具体写什么由老师模型发挥。
-     */
-    const tips = await studyAdviceFor(finalText)
     // ⭐ 词表按**纠错后的正文**算；释义按词形查（归一化在 buildWordInfo 里，只有那一处）
     const info = buildWordInfo({
       text: finalText,
       meanings: listMeanings(a.words),
-      reading: readingForLinks(tips),
+      // ⚠️ 候选阶段还没有读法（确认后才生成）——给空 chunks，links 先全空，避免旧规则乱标
+      reading: readingForLinks(''),
     })
     /**
      * ⭐ 标签只认共鸣词表：越界一律丢；一个都不剩（或模型自己说 reject）⇒ 拒收。
@@ -322,7 +292,7 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
       // 中文输入的原句就是这条内容的权威中文译文；不允许模型二次翻译/改写。
       translation: sourceText ?? String(a.translation ?? '').trim(),
       difficulty: normalizeLevel(a.difficulty),
-      tips,
+      tips: '',
       words: info.words,
       links: info.links,
       meanings: listMeanings(a.words),

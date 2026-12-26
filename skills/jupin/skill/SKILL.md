@@ -10,7 +10,7 @@ description: 句拼（jupin）的添句 skill：把英文/中文句子做成句�
 - `scripts/engine/jupin.mjs`：完整句库生产引擎（已打包，独立运行）
 - `scripts/assets/`、`scripts/runtime/`：图像、强制对齐等辅助资源
 - `env/`：环境变量（LLM / TTS / 图库 / 管理接口）
-- `prompts/tips.md`：学习建议提示词
+- `prompts/reading.md`、`prompts/lesson.md`：英语老师的读法判断 / 讲解提示词
 - `workspace/`：草稿（`.jupin/`）、音频缓存等内容产物
 
 ## 输入
@@ -28,7 +28,7 @@ description: 句拼（jupin）的添句 skill：把英文/中文句子做成句�
 scripts/prepare.sh <输入文件> [draft.json]
 ```
 
-- 只调用文本模型：纠错或翻译、难度、标签、词表，以及学习建议 `tips`（一个字符串）。
+- 只调用文本模型：纠错或翻译、难度、标签、词表。**不生成读法 / 讲解**（确认后才生成）。
 - 不生成音频，也不写入任何环境。
 - 终端会输出 `DRAFT=...` 和一张候选表（编号 / 原句 / 英文正文 / 作者 / 译文 / 难度 / 标签 / 备注）。
 - **把候选表原样给用户看，让用户选编号**；用户确认前不要生成草稿。
@@ -43,7 +43,8 @@ scripts/prepare.sh <输入文件> [draft.json]
 scripts/build.sh <编号，如 1,3 或 all> [draft.json]
 ```
 
-- 只为选中的句子生成两个音色的标准音、逐词时间、封面、词表和学习建议，全部保存在本目录 `workspace/.jupin/pending/<id>/record.json` 及同目录资源里。
+- 只为选中的句子生成：英语老师先定读法 `study.reading`（`**重读**` / `~~弱读~~` / `‿连读` / `(t)失爆` / ` / `停顿），再基于它写 `study.pronunciation`、`study.grammar`、`study.lexis`；然后才是两个音色的标准音、逐词时间、封面。全部保存在本目录 `workspace/.jupin/pending/<id>/record.json` 及同目录资源里。
+- 知识点有就写，没有就空着（`pronunciation` 空串、`grammar` / `lexis` 空数组），不要为了凑结构硬编。
 - 同时刷新 `workspace/.jupin/preview.html`（静态预览文件），把路径交给用户看。
 - 缺 `PIXABAY_API_KEY` / `PEXELS_API_KEY`（封面）或 `QWEN_API_KEY` / `DASHSCOPE_API_KEY`（语音）时，直接告诉用户缺哪个，不要编造。
 
@@ -55,7 +56,7 @@ scripts/build.sh <编号，如 1,3 或 all> [draft.json]
 scripts/preview.sh
 ```
 
-- 可以改：译文、难度、标签、作者、学习建议 `tips`（一个字符串）、念法 `instruction`、封面、词表 `words`。
+- 可以改：译文、难度、标签、作者、`study.reading` / `study.pronunciation` / `study.grammar` / `study.lexis`、念法 `instruction`、封面、词表 `words`。
 - 改正文 `text` 等于换一句（id 由正文哈希生成）：重新 `prepare.sh` + `build.sh`。
 - 词表必须满足：`words[i].text` 与正文逐词一致，`syllables.join('') === text`，`links.length === words.length - 1`。
 - 改念法或词表后，要重新生成对应标准音和时间戳，不能只改文字。
@@ -63,6 +64,8 @@ scripts/preview.sh
 ## 4. 推送
 
 用户说「推送」时：
+
+⚠️ 当前 `study` 知识点 v2 还没接入 admin 句库，`push` 会被脚本拦住 —— 只做本地预览，**先不要推送**。
 
 1. 确认要推送哪些编号（不说就是当前预览里的全部）。
 2. **用交互式多选让用户选环境：`local`、`dev`、`prod`；不要用纯文本问。**

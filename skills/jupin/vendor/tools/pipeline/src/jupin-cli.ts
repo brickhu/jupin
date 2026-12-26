@@ -9,7 +9,7 @@
  *
  * 分工：
  *   · prepare —— 只调 LLM（纠错 / 译文 / 难度 / 标签 / 词表），产出句子表；**不调 TTS**；
- *   · build   —— 只有用户确认后才跑：两音色 TTS → 逐词时间戳 → 封面 → 写 .jupin/pending/；
+ *   · build   —— 只有用户确认后才跑：英语老师定读法 → 写讲解 → 两音色 TTS → 逐词时间戳 → 封面 → 写 .jupin/pending/；
  *   · preview —— 生成 .jupin/preview.html（纯静态、无 webserver）；
  *   · push    —— 对话里确认环境后推送，**一律草稿 isActive=false**，上架由编辑人员去 admin。
  *
@@ -19,13 +19,15 @@
 import { mkdir, readFile, readdir, rm, writeFile, copyFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 
-import { DEFAULT_LANG, articleIdOf, profileOf, readingForLinks, voiceOf } from '@jushuo/shared'
+import { DEFAULT_LANG, articleIdOf, profileOf, readingForLinks, readingWordMarks, voiceOf } from '@jushuo/shared'
+import type { ArticleWordItem } from '@jushuo/shared'
 
 import { MODES, loadEnv, ROOT, envBaseFileOf, envFileOf, parseEnvFile } from '../../env.mjs'
 import { writePreview } from '../../jupin/preview'
 import { gradeArticles } from './lib/article-meta'
 import { produceStandardAudio } from './lib/audio-assets'
 import { generateCoverArt } from './lib/cover-art'
+import { generateStudy } from './lib/study'
 import {
   candidateTable,
   parsePick,
@@ -240,6 +242,36 @@ async function main(): Promise<void> {
       }
 
       console.log('· #' + c.index + ' ' + id + '  ' + text.slice(0, 60))
+      /**
+       * ⭐ 正文确认后才让英语老师出手：先定读法（reading），冻结后再写讲解。
+       * 词表的句重音也从同一份 reading 的 ** / ~~ 派生，不从旧的功能词表规则算。
+       */
+      console.log('  🧑‍🏫 英语老师定读法 + 写讲解…')
+      const study = await generateStudy(text)
+      const marks = readingWordMarks(study.reading)
+      if (marks.length !== info.words.length) {
+        throw new Error('reading 的词数（' + marks.length + '）与词表（' + info.words.length + '）对不上')
+      }
+      if (marks.some((m, i) => m.text !== info.words[i]!.text)) {
+        throw new Error('reading 的逐词下标与词表对不上')
+      }
+      const words = info.words.map((w, i) => {
+        const m = marks[i]!
+        return { ...w, stress: (m.stress ? 1 : m.weak ? -1 : 0) as ArticleWordItem['stress'] }
+      })
+      const studyProblems = pendingProblems({
+        text,
+        translation: c.translation ?? '',
+        difficulty: c.difficulty ?? null,
+        tips: c.tips ?? '',
+        study,
+        tags: c.tags ?? [],
+        rejected: c.rejected === true,
+        rejectReason: c.rejectReason,
+        words,
+      })
+      if (studyProblems.length > 0) throw new Error(studyProblems.join('；'))
+
       const audios: PendingAudio[] = []
       for (const voice of voices) {
         const accent = voiceOf(voice)?.accent === 'uk' ? 'uk' : 'us'
@@ -288,10 +320,11 @@ async function main(): Promise<void> {
         lang: DEFAULT_LANG,
         difficulty: c.difficulty,
         tips: c.tips,
+        study,
         tags: c.tags,
         instruction: c.instruction ?? null,
         emphasis: Array.isArray(c.emphasis) ? c.emphasis : [],
-        words: info.words,
+        words,
         links: info.links,
         audios,
         cover: { fullFile: 'cover.jpg', thumbFile: 'cover.thumb.jpg', meta: art.meta },
@@ -322,6 +355,10 @@ async function main(): Promise<void> {
     const rawPick = flagValue('ids') || flagValue('pick')
     if (!rawPick) throw new Error('缺少 --ids（按 .jupin/preview.html 的 # 编号，如 1,3 或 all）')
     const picks = parsePick(rawPick, list.length)
+    // ⚠️ study v2 还没接入 admin 的字段 / 写入校验：宁可拦住，也不能丢下 study 只推旧 tips
+    if (picks.some((n) => list[n - 1]?.study)) {
+      throw new Error('新知识点 study 还没接入 admin 句库，当前不能推送；请先在本地预览里确认生成效果。')
+    }
     const rawEnvs = flagValue('envs') || flagValue('env')
     const envs = [...new Set(rawEnvs.split(/[,，、\s]+/).filter(Boolean))]
     const badEnvs = envs.filter((e) => !(MODES as readonly string[]).includes(e))

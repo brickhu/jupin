@@ -18,6 +18,7 @@ import {
   SENTENCE_PATTERN_LABELS,
   isArticleKnowledge,
 } from '../../packages/shared/src/knowledge'
+import type { ArticleStudy } from '../../packages/shared/src/study'
 import type { ArticleTips, StudyTip } from '../../packages/shared/src/types/content'
 
 export const PREVIEW_PATH = resolve(ROOT, '.jupin', 'preview.html')
@@ -42,6 +43,49 @@ function renderLegacyTips(tips: StudyTip[]): string {
 
 function renderAdviceText(text: string): string {
   return `<div style="white-space:pre-wrap">${esc(text)}</div>`
+}
+
+/** 把 study.reading 的通用行内标记渲染成 HTML（**重读** / ~~弱读~~ / ‿ / (t) / 停顿） */
+function renderReadingMarkup(reading: string): string {
+  return esc(reading)
+    .replace(/\*\*([^*]+)\*\*/g, '<strong class="stress">$1</strong>')
+    .replace(/~~([^~]+)~~/g, '<span class="weak">$1</span>')
+    .replace(/‿/g, '<span class="linkmark">‿</span>')
+    .replace(/\(([A-Za-z']+)\)/g, '<span class="unreleased">($1)</span>')
+    .replace(/ \/ /g, ' <span class="pause">/</span> ')
+}
+
+/** 知识点 v2：readings 行内标注 + pronunciation + grammar + lexis */
+function renderStudy(study: ArticleStudy): string {
+  const reading = `<p class="reading">${renderReadingMarkup(study.reading)}</p>`
+  const pronunciation = study.pronunciation.trim()
+    ? `<p><b>朗读技巧</b></p><div class="advice">${esc(study.pronunciation)}</div>`
+    : ''
+  const grammar = study.grammar.length
+    ? '<p><b>语法</b></p><ol>' +
+      study.grammar
+        .map(
+          (g) =>
+            `<li><b>${esc(g.text)}</b> <span class="tag">${esc(g.pattern)} ${esc(SENTENCE_PATTERN_LABELS[g.pattern] ?? '')}</span>` +
+            (g.quote ? `<div class="quote">“${esc(g.quote)}”</div>` : '') +
+            `<div>${esc(g.note)}</div></li>`,
+        )
+        .join('') +
+      '</ol>'
+    : ''
+  const lexis = study.lexis.length
+    ? '<p><b>重点词汇与短语</b></p><ol>' +
+      study.lexis
+        .map(
+          (l) =>
+            `<li><span class="tag">${esc(LEXIS_KIND_LABELS[l.kind] ?? l.kind)}</span><b>${esc(l.text)}</b>` +
+            (l.quote ? `<span class="quote">“${esc(l.quote)}”</span>` : '') +
+            `<div>${esc(l.note)}</div></li>`,
+        )
+        .join('') +
+      '</ol>'
+    : ''
+  return `<div class="study">${reading}${pronunciation}${grammar}${lexis}</div>`
 }
 
 function renderKnowledge(k: Extract<ArticleTips, { schemaVersion: 1 }>): string {
@@ -102,6 +146,16 @@ function renderTips(tips: ArticleTips | undefined): string {
 
 function renderWords(rec: PendingRecord): string {
   if (!rec.words.length) return '<p class="muted">（还没有词表）</p>'
+  if (rec.study) {
+    const rows = rec.words
+      .map(
+        (w, i) =>
+          `<tr><td>${i + 1}</td><td><b>${esc(w.text)}</b><div class="mono">${esc(w.ipa)}</div></td>` +
+          `<td>${esc(w.syllables.join(' · '))}</td><td>${esc(w.meaning)}</td></tr>`,
+      )
+      .join('')
+    return `<table class="words"><thead><tr><th>#</th><th>词 / 音标</th><th>音节</th><th>句中义</th></tr></thead><tbody>${rows}</tbody></table>`
+  }
   const rows = rec.words
     .map((w, i) => {
       const link = rec.links[i] ? `<div class="link">‿ ${esc(rec.links[i])}</div>` : ''
@@ -138,7 +192,7 @@ function renderDraft(rec: PendingRecord, index: number, inline: InlineAssets): s
   const pushed = Object.entries(rec.publishes || {})
     .map(([mode, at]) => `${esc(mode)} @ ${esc(at)}`)
     .join(' · ')
-  const tips = renderTips(rec.tips)
+  const tips = rec.study ? renderStudy(rec.study) : renderTips(rec.tips)
   return `
   <article class="draft" id="${esc(rec.id)}">
     <div class="top"><span class="num">#${index}</span><code>${esc(rec.id)}</code>${pushed ? `<span class="badge">已推送：${pushed}</span>` : ''}</div>
@@ -192,6 +246,15 @@ export function renderPreview(
   audio { height: 30px; }
   ul { margin: 6px 0; padding-left: 18px; }
   .tag { color: #8b93a7; margin-right: 6px; font-size: 12px; }
+  .study { margin-top: 8px; }
+  .reading { font-size: 20px; line-height: 1.95; letter-spacing: .2px; margin: 6px 0 12px; }
+  .reading .weak { color: #8b93a7; text-decoration: line-through; }
+  .reading .linkmark { color: #c7c9ff; margin: 0 1px; }
+  .reading .pause { color: #ffd479; font-weight: 700; }
+  .reading .unreleased { color: #f0a66b; }
+  .advice { white-space: pre-wrap; }
+  .quote { color: #9eb0c8; font-style: italic; }
+  ol { margin: 6px 0 12px; padding-left: 22px; }
   details { margin-top: 10px; }
   summary { cursor: pointer; color: #8b93a7; }
   table.words { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }

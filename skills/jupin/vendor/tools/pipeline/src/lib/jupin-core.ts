@@ -12,8 +12,9 @@ import {
   readingForLinks,
   splitAttribution,
   validateArticleKnowledge,
+  validateArticleStudy,
 } from '@jushuo/shared'
-import type { ArticleLevel, ArticleTips } from '@jushuo/shared'
+import type { ArticleLevel, ArticleStudy, ArticleTips } from '@jushuo/shared'
 
 import type { ArticleCandidate } from './article-meta'
 import { buildWordInfo } from './word-info'
@@ -152,6 +153,8 @@ export interface PendingFields {
   translation: string
   difficulty: ArticleLevel | null
   tips: ArticleTips
+  /** 知识点 v2（确认后由 study.ts 生成）；旧草稿没有这份，只看 tips */
+  study?: ArticleStudy | null
   tags: string[]
   rejected: boolean
   rejectReason?: string
@@ -173,6 +176,10 @@ export function pendingProblems(c: PendingFields): string[] {
   if (!String(c.translation ?? '').trim()) out.push('缺少译文')
   if (c.difficulty === null) out.push('缺少难度档位（A1–C2）')
   if (c.tags.length === 0) out.push('没有共鸣标签')
+  if (c.study) {
+    const issues = validateArticleStudy(c.study, c.text)
+    if (issues.length > 0) out.push('study 不合法：' + issues.slice(0, 3).join('；'))
+  }
   if (isArticleKnowledge(c.tips)) {
     const issues = validateArticleKnowledge(
       c.tips,

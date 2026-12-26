@@ -8,7 +8,8 @@
 skills/jupin/
 ├── build.mjs                 # 构建；--install 安装到 ~/.agents/skills/jupin
 ├── package.json              # 构建依赖声明
-├── prompts/tips.md           # tips 的老师提示词
+├── prompts/reading.md        # 第一步：英语老师定读法（行内标记）
+├── prompts/lesson.md         # 第二步：基于读法写 pronunciation / grammar / lexis
 ├── assets/                   # 封面裁切 / 边缘检测 / 强制对齐 Python 脚本
 ├── skill/
 │   ├── SKILL.md              # 给操作 skill 的 AI 看的简短流程
@@ -27,7 +28,7 @@ node build.mjs --install    # 构建并安装到 ~/.agents/skills/jupin/
 安装会：
 
 - 把 `vendor/` 中的管线、shared 和 npm 依赖打包为 `scripts/engine/jupin.mjs`（单文件 ESM，无仓库 import）。
-- 复制脚本、`assets/`、`prompts/tips.md` 和 `SKILL.md`。
+- 复制脚本、`assets/`、`prompts/` 和 `SKILL.md`。
 - 把仓库四份 `.env*` 复制到 `env/`（权限 600）。
 - 复制强制对齐环境与模型到 `scripts/runtime/`（首次，约 2GB；已存在则沿用）。
 

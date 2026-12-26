@@ -18,7 +18,7 @@ import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promise
 import { basename, join, resolve } from 'node:path'
 
 import { ARTICLE_ID_LENGTH, normalizeAuthor } from '@jushuo/shared'
-import type { ArticleLevel, ArticleTips, ArticleWordItem } from '@jushuo/shared'
+import type { ArticleLevel, ArticleStudy, ArticleTips, ArticleWordItem } from '@jushuo/shared'
 
 import { ROOT } from '../../../env.mjs'
 import type { TimingItem } from './word-timing'
@@ -65,6 +65,11 @@ export interface PendingRecord {
   difficulty: ArticleLevel | null
   /** ⭐ 新句是结构化知识点对象；旧草稿可能是旧数组 */
   tips: ArticleTips
+  /**
+   * ⭐ 句子知识点 v2（2026-12-26）：行内标记的 reading 原文 + pronunciation / grammar / lexis。
+   *    新草稿只写这一份；旧草稿没有它（看 tips）。admin 还没接入前只在本地 / 预览里用。
+   */
+  study?: ArticleStudy
   tags: string[]
   instruction: string | null
   emphasis: string[]
