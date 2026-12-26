@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import {
   DEFAULT_LANG,
   isArticleKnowledge,
+  isArticleStudy,
   normalizeArticleTips,
   normalizeLang,
   type ArticleContent,
@@ -113,7 +114,7 @@ export async function loadArticleContent(articleId: string): Promise<ArticleCont
 
   const tips = normalizeArticleTips(row.tips)
   const hasTips =
-    typeof tips === 'string' ? tips !== '' : Array.isArray(tips) ? tips.length > 0 : isArticleKnowledge(tips)
+    typeof tips === 'string' ? tips !== '' : Array.isArray(tips) ? tips.length > 0 : isArticleKnowledge(tips) || isArticleStudy(tips)
   return {
     id: row.id,
     text: row.text,

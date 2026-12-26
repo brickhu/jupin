@@ -6,6 +6,7 @@ import type {
   LatestCardsResponse,
   ArticleDetail,
   ArticleKnowledge,
+  ArticleStudy,
   ArticleTips,
   ArticleStats,
   ArticleStatsResponse,
@@ -172,9 +173,19 @@ export const ArticleKnowledgeSchema = z
   })
   .openapi('ArticleKnowledge')
 
-/** 学习建议：新单字段建议正文 / 存量旧结构 / 更老数组（三种都合法，不混用） */
+/** 句子知识点 v2：读法在 words 上；这里只有 pronunciation / grammar / lexis 三个 string[] */
+export const ArticleStudySchema = z
+  .object({
+    schemaVersion: z.literal(2),
+    pronunciation: z.array(z.string()),
+    grammar: z.array(z.string()),
+    lexis: z.array(z.string()),
+  })
+  .openapi('ArticleStudy')
+
+/** 学习建议：现行 study v2 / 旧单字符串 / 存量旧结构 / 更老数组（四种都合法，不混用） */
 export const ArticleTipsSchema = z
-  .union([z.string(), z.array(StudyTipSchema), ArticleKnowledgeSchema])
+  .union([z.string(), z.array(StudyTipSchema), ArticleKnowledgeSchema, ArticleStudySchema])
   .openapi('ArticleTips')
 
 /** 一条可播文件的内部记录（管理台详情透出，公开接口只给选中那条） */
@@ -365,10 +376,17 @@ export const ArticleWordItemSchema = z
   .object({
     text: z.string(),
     stress: ArticleWordStressSchema,
-    syllables: z.array(z.string()),
-    ipa: z.string(),
-    meaning: z.string(),
-    tip: z.string(),
+    syllables: z.array(z.string()).optional(),
+    ipa: z.string().optional(),
+    meaning: z.string().optional(),
+    tip: z.string().optional(),
+    /** 意群边界 / 停顿（v2：读法并入词表） */
+    pauseAfter: z.enum(['short', 'long']).optional(),
+    /** 与下一个词之间的音变（v2：旧 links[i] 并入词表） */
+    after: z.object({ type: z.enum(['link', 'unreleased', 'flap', 'assimilation', 'elision']) }).optional(),
+    /** 默认标准音里这个词的起止毫秒（点词播原声） */
+    startMs: z.number().optional(),
+    endMs: z.number().optional(),
   })
   .openapi('ArticleWordItem')
 
@@ -1685,6 +1703,7 @@ type _ProfileParity = Equal<
 >
 type _WordItemParity = Equal<z.infer<typeof ArticleWordItemSchema>, ArticleWordItem>
 type _ArticleKnowledgeParity = Equal<z.infer<typeof ArticleKnowledgeSchema>, ArticleKnowledge>
+type _ArticleStudyParity = Equal<z.infer<typeof ArticleStudySchema>, ArticleStudy>
 type _ArticleTipsParity = Equal<z.infer<typeof ArticleTipsSchema>, ArticleTips>
 type _ArticleDetailParity = Equal<
   z.infer<typeof ArticleDetailSchema>['data'],

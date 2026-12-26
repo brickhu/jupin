@@ -157,6 +157,27 @@
                   <option value="1">重读（这句子的重音落点）</option>
                 </select>
               </label>
+              <label class="block">意群停顿
+                <select id="wd-pause">
+                  <option value="">不停</option>
+                  <option value="short">短停（意群边界）</option>
+                  <option value="long">长停</option>
+                </select>
+              </label>
+              <label class="block">词间音变
+                <select id="wd-after">
+                  <option value="">无</option>
+                  <option value="link">连读</option>
+                  <option value="unreleased">失爆</option>
+                  <option value="flap">闪音</option>
+                  <option value="assimilation">同化</option>
+                  <option value="elision">省音</option>
+                </select>
+              </label>
+              <label class="block">逐词时间（毫秒，默认美音 Donna）
+                <span class="row"><input type="number" id="wd-start" min="0" placeholder="startMs" />
+                <input type="number" id="wd-end" min="0" placeholder="endMs" /></span>
+              </label>
               <label class="block">音节<span class="muted tiny">用空格分开，拼回来必须等于原词</span>
                 <input type="text" id="wd-syllables" placeholder="so phis ti ca tion" />
               </label>

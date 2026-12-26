@@ -17,6 +17,7 @@
  */
 import type { LangTag } from '../lang'
 import type { ArticleKnowledge, ReadingSoundType } from '../knowledge'
+import type { ArticleStudy } from '../study'
 
 export interface AudioRef {
   full: string
@@ -55,7 +56,7 @@ export interface StudyTip {
   text: string
 }
 /** `articles.tips` 的合法形状：新单字段建议文本 / 旧扁平数组 / 旧结构化知识点 */
-export type ArticleTips = string | StudyTip[] | ArticleKnowledge
+export type ArticleTips = string | StudyTip[] | ArticleKnowledge | ArticleStudy
 
 /**
  * 学习建议的收口：只认两个 kind、丢掉空文本、**每类最多 5 条**（共 10 条，**不编内容**）。
@@ -297,7 +298,7 @@ export interface ArticleWordItem {
    * ⚠️ 不变量：`syllables.join('') === text`（标点附在最后一拍）。
    * ⚠️ 切不出来（短词、连字符规则不覆盖）时给 `[text]` —— 即"整词一拍"，不硬切。
    */
-  syllables: string[]
+  syllables?: string[]
   /**
    * ⭐ **标准写法的国际音标**（整词一段，**不标音节点**）：`/səˌfɪstəˈkeɪʃən/`。
    *
@@ -307,11 +308,11 @@ export interface ArticleWordItem {
    *    否则音标会和 stress（这个词是弱读）自相矛盾。
    * ⚠️ 查不到就空字符串（不硬凑、不用 ECDICT 那套非 IPA 记法顶上）。
    */
-  ipa: string
+  ipa?: string
   /** ⭐ 该词**在这句话里**的中文释义（从 ECDICT 义项里挑，不是自己编的） */
-  meaning: string
+  meaning?: string
   /** ⭐ 该词在这句里的发音技巧（给用户看的一句话，含"重音在哪一拍"） */
-  tip: string
+  tip?: string
 }
 
 /**

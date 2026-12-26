@@ -707,9 +707,17 @@ function curTips() {
   return t && typeof t === "object" ? t : []
 }
 
-/** 新结构化 tips（schemaVersion:1 对象）vs 存量旧数组 */
+/** 旧结构化 tips（schemaVersion:1 对象）vs 存量旧数组 */
 function isKnowledgeTips(tips) {
   return !!tips && !Array.isArray(tips) && tips.schemaVersion === 1
+}
+/** 现行句子知识点 v2：schemaVersion:2 + pronunciation / grammar / lexis 三个 string[] */
+function isStudyTips(tips) {
+  return !!tips && !Array.isArray(tips) && tips.schemaVersion === 2
+}
+/** string[] → 编号多行文本（admin 只看） */
+function studyTexts(list) {
+  return (Array.isArray(list) ? list : []).map(function (t, i) { return (i + 1) + ". " + t }).join("\n")
 }
 
 /** 取某一种学习建议的所有文本（reading / grammar，保序、丢空） */
@@ -848,11 +856,20 @@ function renderDetailValues(d) {
   document.querySelectorAll(".legacy-tip-row").forEach(function (el) { el.hidden = tipsIsText })
   const tipsTextEl = $("#dt-tips-text")
   if (tipsTextEl) tipsTextEl.textContent = tipsIsText ? (detailTips || "—") : "—"
-  $("#dt-advice").textContent = (isKnowledgeTips(detailTips) ? knowledgeReadingText(detailTips) : tipsText(detailTips, "reading")) || "—"
-  $("#dt-grammar").textContent = (isKnowledgeTips(detailTips) ? knowledgeGrammarText(detailTips) : tipsText(detailTips, "grammar")) || "—"
+  $("#dt-advice").textContent = (
+    isStudyTips(detailTips) ? studyTexts(detailTips.pronunciation)
+      : isKnowledgeTips(detailTips) ? knowledgeReadingText(detailTips) : tipsText(detailTips, "reading")
+  ) || "—"
+  $("#dt-grammar").textContent = (
+    isStudyTips(detailTips) ? studyTexts(detailTips.grammar)
+      : isKnowledgeTips(detailTips) ? knowledgeGrammarText(detailTips) : tipsText(detailTips, "grammar")
+  ) || "—"
   const lexisEl = $("#dt-lexis")
   if (lexisEl) {
-    lexisEl.textContent = (isKnowledgeTips(detailTips) ? knowledgeLexisText(detailTips) : "") || "—"
+    lexisEl.textContent = (
+      isStudyTips(detailTips) ? studyTexts(detailTips.lexis)
+        : isKnowledgeTips(detailTips) ? knowledgeLexisText(detailTips) : ""
+    ) || "—"
   }
   /**
    * ⭐ 念法（一句自然语言指令）—— **只影响标准音**，不改文案。
@@ -1082,7 +1099,27 @@ function openInlineEditor(field) {
   }
 
   /**
-   * ⭐ 新结构化 tips：朗读 / 句型 / 词汇三个 ✎ 都打开同一份 JSON 编辑器
+   * ⭐ 现行 study v2：三块都是 string[]，每个 ✎ 改自己那一块（一行一条）。
+   */
+  if ((field === "advice" || field === "grammar" || field === "lexis") && isStudyTips(curTips())) {
+    const key = field === "advice" ? "pronunciation" : field
+    const target = field === "grammar" ? $("#dt-grammar") : field === "lexis" ? $("#dt-lexis") : $("#dt-advice")
+    if (!target) return
+    const ta = document.createElement("textarea")
+    ta.rows = 8
+    ta.value = (curTips()[key] || []).join("\n")
+    ta.placeholder = (key === "pronunciation" ? "发音技巧" : key === "grammar" ? "语法知识点" : "重点词汇与短语") + "：每行一条老师话"
+    startInlineEdit(
+      target,
+      ta,
+      function (el) { return tipLinesOf(el.value) },
+      function (v) { setPending("tips", Object.assign({}, curTips(), { [key]: v })) },
+    )
+    return
+  }
+
+  /**
+   * ⭐ 旧结构化 tips：朗读 / 句型 / 词汇三个 ✎ 都打开同一份 JSON 编辑器
    *    （固定字段由端侧按结构渲染；运营要改就改整份对象，避免只改半截丢字段）。
    */
   if ((field === "advice" || field === "grammar" || field === "lexis") && isKnowledgeTips(curTips())) {
@@ -1454,6 +1491,8 @@ function stopDetailAudio() {
  * ⚠️ 词表是**派生数据**（由流水线按正文算出），这个台子**只展示、不改**：
  *    要改就改提示词/规则再整库重跑（pnpm content:regrade --apply）。
  */
+const WORD_AFTER_LABELS = { link: "连读", unreleased: "失爆", flap: "闪音", assimilation: "同化", elision: "省音" }
+
 function renderWordInfo(box, countEl, words, links) {
   if (countEl) countEl.textContent = String((words || []).length)
   box.textContent = ""
@@ -1505,7 +1544,13 @@ function renderWordInfo(box, countEl, words, links) {
     right.className = "wi-right"
     const tip = document.createElement("span")
     tip.className = "wi-tip muted tiny"
-    tip.textContent = [w.meaning ? "释义：" + w.meaning : "", w.tip || ""].filter(Boolean).join("；") || "—"
+    const bits = []
+    if (w.meaning) bits.push("释义：" + w.meaning)
+    if (w.tip) bits.push(w.tip)
+    if (w.pauseAfter) bits.push("停：" + (w.pauseAfter === "short" ? "短停" : "长停"))
+    if (w.after && w.after.type) bits.push(WORD_AFTER_LABELS[w.after.type] || w.after.type)
+    if (w.startMs !== undefined && w.endMs !== undefined) bits.push(w.startMs + "–" + w.endMs + "ms")
+    tip.textContent = bits.join("；") || "—"
     right.appendChild(tip)
     const edit = document.createElement("button")
     edit.type = "button"
@@ -1559,6 +1604,10 @@ function openWordDialog(i) {
   $("#wd-syllables").value = (w.syllables || []).join(" ")
   $("#wd-meaning").value = w.meaning || ""
   $("#wd-tip").value = w.tip || ""
+  $("#wd-pause").value = w.pauseAfter || ""
+  $("#wd-after").value = (w.after && w.after.type) || ""
+  $("#wd-start").value = w.startMs === undefined ? "" : String(w.startMs)
+  $("#wd-end").value = w.endMs === undefined ? "" : String(w.endMs)
   $("#wd-dialog").showModal()
 }
 
@@ -1569,21 +1618,38 @@ function saveWordDialog() {
   const syllables = $("#wd-syllables").value.split(/\s+/).filter(Boolean)
   /**
    * ⚠️ 音节拼回来必须等于原词 —— 这是**不变量**（词表校验与 CI 都查它）。
-   *    在这里就挡住，比存进文件再让 pnpm test 变红好：那时没人记得是谁改的。
+   *    新词表（study v2）可能没有 syllables；留空就不写它。
    */
-  if (syllables.join("") !== w.text) {
+  if (syllables.length > 0 && syllables.join("") !== w.text) {
     errBox("#wd-error", "音节拼回来是「" + syllables.join("") + "」，原词是「" + w.text + "」——对不上")
     return
   }
+  const startRaw = $("#wd-start").value.trim()
+  const endRaw = $("#wd-end").value.trim()
+  const startMs = startRaw === "" ? undefined : Number(startRaw)
+  const endMs = endRaw === "" ? undefined : Number(endRaw)
+  if (
+    (startMs !== undefined && (!Number.isFinite(startMs) || startMs < 0)) ||
+    (endMs !== undefined && (!Number.isFinite(endMs) || endMs < 0)) ||
+    (startMs !== undefined && endMs !== undefined && endMs < startMs)
+  ) {
+    errBox("#wd-error", "逐词时间不合法：startMs / endMs 必须是非负数字，且 endMs ≥ startMs")
+    return
+  }
   const next = state.detailWords.slice()
-  next[i] = {
+  const word = {
     text: w.text,
     stress: Number($("#wd-stress").value),
-    syllables: syllables,
-    ipa: $("#wd-ipa").value.trim(),
-    meaning: $("#wd-meaning").value.trim(),
-    tip: $("#wd-tip").value.trim(),
   }
+  if (syllables.length > 0) word.syllables = syllables
+  if ($("#wd-ipa").value.trim()) word.ipa = $("#wd-ipa").value.trim()
+  if ($("#wd-meaning").value.trim()) word.meaning = $("#wd-meaning").value.trim()
+  if ($("#wd-tip").value.trim()) word.tip = $("#wd-tip").value.trim()
+  if ($("#wd-pause").value) word.pauseAfter = $("#wd-pause").value
+  if ($("#wd-after").value) word.after = { type: $("#wd-after").value }
+  if (startMs !== undefined) word.startMs = startMs
+  if (endMs !== undefined) word.endMs = endMs
+  next[i] = word
   state.detailWords = next
   // ⭐ 与译文/难度共用一个「更新」按钮：词表也进待提交
   setPending("words", next)

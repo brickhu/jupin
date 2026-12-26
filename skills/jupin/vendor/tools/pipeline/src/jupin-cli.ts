@@ -385,10 +385,6 @@ async function main(): Promise<void> {
     const rawPick = flagValue('ids') || flagValue('pick')
     if (!rawPick) throw new Error('缺少 --ids（按 .jupin/preview.html 的 # 编号，如 1,3 或 all）')
     const picks = parsePick(rawPick, list.length)
-    // ⚠️ study v2 还没接入 admin 的字段 / 写入校验：宁可拦住，也不能丢下 study 只推旧 tips
-    if (picks.some((n) => list[n - 1]?.study)) {
-      throw new Error('新知识点 study 还没接入 admin 句库，当前不能推送；请先在本地预览里确认生成效果。')
-    }
     const rawEnvs = flagValue('envs') || flagValue('env')
     const envs = [...new Set(rawEnvs.split(/[,，、\s]+/).filter(Boolean))]
     const badEnvs = envs.filter((e) => !(MODES as readonly string[]).includes(e))

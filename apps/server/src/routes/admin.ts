@@ -8,10 +8,13 @@ import {
   articleIdOf,
   dayKey,
   isArticleKnowledge,
+  isArticleStudy,
   normalizeLang,
   normalizeLevel,
   profileOf,
   validateArticleKnowledge,
+  validateArticleStudy,
+  validateWordReading,
   voiceOf,
 } from '@jushuo/shared'
 
@@ -316,6 +319,16 @@ adminRoutes.openapi(adminWriteRoute, async (c) => {
     const problems = validateArticleKnowledge(cols.tips, cols.text, cols.words)
     if (problems.length > 0) {
       return c.json({ ok: false, error: 'tips 不合法：' + problems.slice(0, 3).join('；') }, 400)
+    }
+  }
+  if (isArticleStudy(cols.tips)) {
+    const problems = validateArticleStudy(cols.tips, cols.text)
+    if (problems.length > 0) {
+      return c.json({ ok: false, error: '知识点不合法：' + problems.slice(0, 3).join('；') }, 400)
+    }
+    const wordProblems = validateWordReading(cols.words, cols.text)
+    if (wordProblems.length > 0) {
+      return c.json({ ok: false, error: '读法标注不合法：' + wordProblems.slice(0, 3).join('；') }, 400)
     }
   }
 

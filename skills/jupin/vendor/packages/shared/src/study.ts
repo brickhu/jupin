@@ -194,6 +194,19 @@ export function readingWordMarks(reading: string): ReadingWordMark[] {
 
 /* ---------- study 校验 ---------- */
 
+/** 收口成干净形状（读旧数据 / 入库前用）：只留非空字符串，section 都是 string[] */
+export function normalizeArticleStudy(v: unknown): ArticleStudy {
+  const src = isRecord(v) ? v : {}
+  const list = (x: unknown): string[] =>
+    Array.isArray(x) ? x.filter((s): s is string => typeof s === 'string').map((s) => s.trim()).filter(Boolean) : []
+  return {
+    schemaVersion: STUDY_SCHEMA_VERSION,
+    pronunciation: list(src.pronunciation),
+    grammar: list(src.grammar),
+    lexis: list(src.lexis),
+  }
+}
+
 export function isArticleStudy(v: unknown): v is ArticleStudy {
   return (
     isRecord(v) &&

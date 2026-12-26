@@ -267,7 +267,8 @@ export async function publishPendingToEnv(mode: Mode, rec: PendingRecord): Promi
     translation: rec.translation,
     lang: rec.lang,
     difficulty: rec.difficulty,
-    tips: rec.tips,
+    // ⭐ 现行句库的 tips 是 study v2（三块 string[]；读法已并进 words）；旧草稿才走 rec.tips
+    tips: rec.study ?? rec.tips,
     tags: rec.tags,
     instruction: rec.instruction,
     words: rec.words,

@@ -17,6 +17,7 @@
  */
 import type { LangTag } from '../lang'
 import type { ArticleKnowledge, ReadingSoundType } from '../knowledge'
+import type { ArticleStudy } from '../study'
 
 export interface AudioRef {
   full: string
@@ -55,7 +56,7 @@ export interface StudyTip {
   text: string
 }
 /** `articles.tips` 的合法形状：新单字段建议文本 / 旧扁平数组 / 旧结构化知识点 */
-export type ArticleTips = string | StudyTip[] | ArticleKnowledge
+export type ArticleTips = string | StudyTip[] | ArticleKnowledge | ArticleStudy
 
 /**
  * 学习建议的收口：只认两个 kind、丢掉空文本、**每类最多 5 条**（共 10 条，**不编内容**）。

@@ -6,9 +6,9 @@
  *    不再有"三个判据分 + 代码加权"那一层（`scores` 字段已删）。
  *    提示词里给的是**判断思路**（词汇 / 句法 / 长度 / 抽象度），不做算术。
  *
- * ⚠️ **知识点不在这里生成**：正文确认之后，才由 `study.ts` 两步生成
- *    （先定 `reading` 读法 → 再写 pronunciation / grammar / lexis）。候选阶段的
- *    `tips` 留空串；否则「确认之后才生成」和「读法先定、讲解后写」两条口径都会破。
+ * ⚠️ **知识点不在这里生成**：正文确认之后，才由 `study.ts` 三步生成
+ *    （定 reading 读法 → 写 pronunciation / grammar / lexis → 审校）。候选阶段的
+ *    `tips` 留空串；否则「确认之后才生成」会破。
  *
  * ⚠️ 词表数据（ECDICT）**作为工具**给模型（dict_lookup），不在代码里预先算 ——
  *    见 ecdict.ts 里那段「为什么是工具而不是先算好」。
@@ -53,7 +53,7 @@ export interface ArticleCandidate {
   translation: string
   /** ⭐ 朗读难度标签（A1..C2）—— 模型直接给，代码只做 normalizeLevel 校验 */
   difficulty: ArticleLevel | null
-  /** ⚠️ 候选阶段不生成（空串）；确认后由 study.ts 生成并写进 pending record 的 study */
+  /** ⚠️ 候选阶段不生成（空串）；确认后由 study.ts 生成并写进 articles.tips v2 */
   tips: ArticleTips
   /** ⭐ 是否拒收（没有任何共鸣标签 / 标签越界） */
   rejected: boolean

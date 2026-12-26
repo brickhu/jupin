@@ -207,13 +207,15 @@
 
 ### B. 工程
 
-- [ ] **B447** **admin 句库接入 study v2：字段对齐、生成 / 重做入口与校验**
-  · 基于 B446 的生成与校验：新句写 `articles.tips` 的 `schemaVersion: 2` 对象，旧形状只读兼容；`words[].stress` 从 `reading` 派生，`links` 不再为这些新句生成。
-  **做完的标志**：admin 的句库详情能看新四块、能重做讲解；写入校验拒绝非法标记 / 句型 / 引用；旧句重做入口可用；测试与 `pnpm check` 通过。
+- [ ] **B447** **admin 句库接入 study v2：字段对齐、生成与校验**
+  · admin 批量生草稿也走“定读法 → 写讲解 → 审校”：`words` 只写 `text / stress / pauseAfter / after / startMs / endMs`，讲解写 `articles.tips` 的 `schemaVersion: 2` 三块 `string[]`；旧形状只读兼容。
+  · 服务端 / admin 校验：study 形状、`stress / pauseAfter / after` 合法、逐词时间与 words 对齐；skill 的 `push` 解开，`study` 作为 tips 写进 admin。admin 详情能读 / 改新字段。
+  **做完的标志**：admin 批量生成与 skill push 都能写 study v2；admin 详情能看新三块与词上的读法；非法 study / 读法被拒；typecheck / tests / skill build 通过。
 
-- [ ] **B448** **小程序句子详情 / 录音态按 study v2 结构化呈现**
-  · `reading` 直接按行内标记渲染重读、弱读、连读、失爆、停顿；`grammar` / `lexis` 按知识点编号显示，空块不显示；旧数据兼容。
-  **做完的标志**：详情页与录音态用同一套 reading 渲染，不再读旧 `links` 弧线来源与 `words[].stress` 规则值；小程序 build 与相关测试通过。
+- [ ] **B448** **小程序句子详情 / 录音态 / 点词原声接 study v2 字段**
+  · 详情页：读法由 `words[].stress / pauseAfter / after` 渲染（重读加粗、弱读变淡、词后停顿竖线、词间音变标签）；`pronunciation / grammar / lexis` 三个 `string[]` 编号展示，空块不显示；旧 v1 / 旧数组 / 字符串兼容。
+  · 录音态：同一套 words 读法画在句子上；浏览态点词：有 `words[].startMs / endMs` 时直接播标准音那一段，没有才回退词典发音。
+  **做完的标志**：详情页、录音态、点词原声都走新字段；旧数据仍可读；小程序 build / 相关测试 / typecheck 通过。
 
 ### A. 需要你拍板（产品 / 外部）
 

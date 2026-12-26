@@ -52,6 +52,7 @@ import { produceStandardAudio } from '../pipeline/src/lib/audio-assets'
 import { timingItemsOf } from '../pipeline/src/lib/word-timing'
 import { gradeArticles } from '../pipeline/src/lib/article-meta'
 import { buildWordInfo } from '../pipeline/src/lib/word-info'
+import { generateStudy } from '../pipeline/src/lib/study'
 import type { ArticleCandidate } from '../pipeline/src/lib/article-meta'
 import { themeFromHash } from '../../packages/shared/src/theme'
 import { ARTICLE_ID_LENGTH } from '../../packages/shared/src/constants'
@@ -68,6 +69,13 @@ import {
   readingForLinks,
   validateArticleKnowledge,
 } from '../../packages/shared/src/knowledge'
+import {
+  isArticleStudy,
+  readingWordMarks,
+  validateArticleStudy,
+  validateWordReading,
+  type ArticleStudy,
+} from '../../packages/shared/src/study'
 import { INSTRUCTION_MAX, instructionProblem, normalizeInstruction } from '../../packages/shared/src/instruction'
 import { addDays, isValidDay, today } from '../../packages/shared/src/day'
 
@@ -89,6 +97,7 @@ const LOADED_FILES = [
   join(HERE, 'server.ts'),
   join(HERE, '..', 'pipeline', 'src', 'lib', 'article-meta.ts'),
   join(HERE, '..', 'pipeline', 'src', 'lib', 'word-info.ts'),
+  join(HERE, '..', 'pipeline', 'src', 'lib', 'study.ts'),
 ]
 const LOADED_MTIMES = new Map<string, number>()
 for (const f of LOADED_FILES) {
@@ -868,25 +877,32 @@ function validateWordTable(
         error: at + '是「' + String(w.text ?? '') + '」，正文里是「' + tokens[i] + '」—— 顺序或内容对不上',
       }
     }
-    const syllables = Array.isArray(w.syllables) ? w.syllables.map((s) => String(s)).filter(Boolean) : null
-    if (!syllables || syllables.length === 0) return { error: at + '（' + tokens[i] + '）缺少 syllables' }
-    // ⭐ 核心不变量：分拍拼回来必须一字不差（含标点）
-    if (syllables.join('') !== tokens[i]) {
-      return { error: at + '（' + tokens[i] + '）的音节拼回来是「' + syllables.join('') + '」—— 对不上' }
-    }
     const stress = Number(w.stress)
     if (stress !== 1 && stress !== 0 && stress !== -1) {
       return { error: at + ' 的句重音必须是 -1（弱读）/ 0（普通）/ 1（重读）' }
     }
-    out.push({
-      text: tokens[i]!,
-      stress: stress as ArticleWordStress,
-      syllables,
-      ipa: String(w.ipa ?? '').trim(),
-      meaning: String(w.meaning ?? '').trim(),
-      tip: String(w.tip ?? '').trim(),
-    })
+    const word: ArticleWordItem = { text: tokens[i]!, stress: stress as ArticleWordStress }
+    // 旧词表字段：有就还它（老内容 / 人工修改时）；新词表（study v2）没有这些字段
+    if (w.syllables !== undefined) {
+      const syllables = Array.isArray(w.syllables) ? w.syllables.map((s) => String(s)).filter(Boolean) : null
+      if (!syllables || syllables.length === 0) return { error: at + '（' + tokens[i] + '）的 syllables 不合法' }
+      // ⭐ 核心不变量：分拍拼回来必须一字不差（含标点）
+      if (syllables.join('') !== tokens[i]) {
+        return { error: at + '（' + tokens[i] + '）的音节拼回来是「' + syllables.join('') + '」—— 对不上' }
+      }
+      word.syllables = syllables
+    }
+    if (w.ipa !== undefined) word.ipa = String(w.ipa).trim()
+    if (w.meaning !== undefined) word.meaning = String(w.meaning).trim()
+    if (w.tip !== undefined) word.tip = String(w.tip).trim()
+    if (w.pauseAfter !== undefined) word.pauseAfter = w.pauseAfter
+    if (w.after !== undefined) word.after = w.after
+    if (w.startMs !== undefined) word.startMs = Number(w.startMs)
+    if (w.endMs !== undefined) word.endMs = Number(w.endMs)
+    out.push(word)
   }
+  const readingProblems = validateWordReading(out, text)
+  if (readingProblems.length > 0) return { error: readingProblems.slice(0, 2).join('；') }
   // ⚠️ links 与词界一一对应；调用方不传时会把正文里那份传进来（词数没变，边界还是那些）
   const links: string[] = []
   if (Array.isArray(rawLinks)) {
@@ -1074,21 +1090,7 @@ async function runSplit(job: Job, text: string): Promise<void> {
     } else {
       job.log.push('    标签：' + it.tags.join(' / '))
       if (it.emphasis?.length) job.log.push('    强调词：' + it.emphasis.join(' / '))
-      if (typeof it.tips === 'string') {
-        job.log.push('    学习建议：' + it.tips.length + ' 字自然语言建议')
-      } else if (isArticleKnowledge(it.tips)) {
-        job.log.push(
-          '    知识点：句型 ' +
-            it.tips.grammar.clauses.length +
-            ' 句 / 意群 ' +
-            it.tips.reading.chunks.length +
-            ' 块 / 词汇短语 ' +
-            it.tips.lexis.length +
-            ' 条',
-        )
-      } else {
-        for (const tip of it.tips) job.log.push('    [' + tip.kind + '] ' + tip.text)
-      }
+      job.log.push('    读法 / 知识点：确认生成草稿时由英语老师产出')
     }
   }
   job.step = '完成'
@@ -1162,7 +1164,13 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
 
   // ① 落正文
   job.step = '① 落正文（' + items.length + ' 条）'
-  const prepared: Array<{ it: SplitItem; created: boolean; words: ArticleWordItem[]; links: string[] }> = []
+  const prepared: Array<{
+    it: SplitItem
+    created: boolean
+    words: ArticleWordItem[]
+    links: string[]
+    study: ArticleStudy
+  }> = []
   for (const it of items) {
     /**
      * ⚠️ 跳过判据：库里**已经有这一行且有正文** ⇒ 不重复生成（省一次 TTS 成本）。
@@ -1237,10 +1245,41 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
       }
     }
     /**
+     * ⭐ 正文确认后：英语老师定读法 → 写讲解 → 审校（与 jupin skill 同一条管线）。
+     *   读法写入 words 的 stress / pauseAfter / after；讲解写 study（走 articles.tips v2）。
+     */
+    let study: ArticleStudy
+    let words: ArticleWordItem[]
+    try {
+      const generated = await generateStudy(it.text, info.words)
+      study = generated.study
+      const marks = readingWordMarks(generated.reading)
+      if (marks.length !== info.words.length || marks.some((m, i) => m.text !== info.words[i]!.text)) {
+        throw new Error('reading 的逐词下标与词表对不上')
+      }
+      words = info.words.map((w, i) => {
+        const m = marks[i]!
+        const stress = (m.stress ? 1 : m.weak ? -1 : 0) as ArticleWordItem['stress']
+        return {
+          text: w.text,
+          stress,
+          ...(m.after ? { after: { type: m.after } } : {}),
+          ...(m.pauseAfter ? { pauseAfter: m.pauseAfter } : {}),
+        }
+      })
+      const wordProblems = validateWordReading(words, it.text)
+      if (wordProblems.length > 0) throw new Error(wordProblems.slice(0, 3).join('；'))
+    } catch (err) {
+      const msg = (err as Error).message
+      results.push({ ...base(it), status: 'failed', error: '读法 / 讲解生成失败：' + msg })
+      job.log.push('❌ 读法 / 讲解生成失败，跳过：' + it.text.slice(0, 40) + '  ' + msg)
+      continue
+    }
+    /**
      * ⚠️ 这一步**不再落盘**（2026-09）：内容只进服务端的库。
      *    算好的词表挂在 prepared 上，第③步连同其余字段一次性调接口写入。
      */
-    prepared.push({ it, created, words: info.words, links: info.links })
+    prepared.push({ it, created, words, links: info.links, study })
   }
 
   // ② 批量 TTS
@@ -1298,14 +1337,25 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
   job.step = '③ 入库（草稿）+ 上传对象存储'
   for (const { p, prod } of ok) {
     try {
+      // ⭐ 逐词起止取默认音色（Donna）的对齐时间；它和 audios[].timing 同一份对齐
+      const defaultVoice = profileOf(DEFAULT_LANG).voices.find((v) => prod[v]) ?? Object.keys(prod)[0]!
+      const wTimes = timingItemsOf(p.it.text, prod[defaultVoice]!.alignment)
+      const wordsWithTime: ArticleWordItem[] = wTimes
+        ? p.words.map((w, i) => ({
+            ...w,
+            startMs: wTimes[i]!.startMs,
+            endMs: wTimes[i]!.endMs,
+          }))
+        : p.words
       await upsertArticle(mode, {
         id: p.it.id, text: p.it.text, author: p.it.author ?? null, translation: p.it.translation,
         lang: DEFAULT_LANG,
         difficulty: p.it.difficulty,
-        tips: p.it.tips, tags: p.it.tags, publish: false,
+        // ⭐ 现行句子知识点 v2：三块 string[]，读法已经并进 words
+        tips: p.study, tags: p.it.tags, publish: false,
         instruction: p.it.instruction,
         // ⚠️ 词表必须一起写：它原来靠"第①步写文件"带进去，文件没了就得显式传
-        words: p.words, links: p.links,
+        words: wordsWithTime, links: p.links,
       })
       /**
        * ⭐⭐ **把刚生成的音频【上传到对象存储】** ✗（⭐ 2026-10-09 补 ✓）
@@ -1970,6 +2020,12 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (isArticleKnowledge(tips)) {
       const errors = validateArticleKnowledge(tips, String(c.text ?? ''), checkWords.length ? checkWords : undefined)
       if (errors.length > 0) return fail(res, 'tips 不合法：' + errors.slice(0, 3).join('；'), 400)
+    }
+    if (isArticleStudy(tips)) {
+      const errors = validateArticleStudy(tips, String(c.text ?? ''))
+      if (errors.length > 0) return fail(res, '知识点不合法：' + errors.slice(0, 3).join('；'), 400)
+      const wordErrors = validateWordReading(checkWords, String(c.text ?? ''))
+      if (wordErrors.length > 0) return fail(res, '读法标注不合法：' + wordErrors.slice(0, 3).join('；'), 400)
     }
     const linkReading = readingForLinks(tips)
     if (linkReading && checkWords.length > 0) links = deriveLinks(linkReading, checkWords)

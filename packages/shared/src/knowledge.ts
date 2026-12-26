@@ -12,6 +12,7 @@
 
 import { plainWordsOf, splitWordPunctuation } from './tokenize'
 import { normalizeTips } from './types/content'
+import { isArticleStudy, normalizeArticleStudy } from './study'
 import type { ArticleTips } from './types/content'
 
 /* ---------- 固定枚举（提示词、JSON schema、端侧展示共用这一份） ---------- */
@@ -300,10 +301,11 @@ export function normalizeArticleKnowledge(v: unknown): ArticleKnowledge {
   return { schemaVersion: 1, grammar: { clauses }, reading: { chunks }, lexis }
 }
 
-/** `tips` 收口：新口径就是**一个字符串**（老师建议全文）；旧结构化对象 / 更老数组只读兼容 */
+/** `tips` 收口：现行是 study v2；旧字符串 / 旧结构化 v1 / 更老数组只读兼容 */
 export function normalizeArticleTips(v: unknown): ArticleTips {
   if (typeof v === 'string') return v.trim()
   if (Array.isArray(v)) return normalizeTips(v)
+  if (isArticleStudy(v) || (isRecord(v) && v.schemaVersion === 2)) return normalizeArticleStudy(v)
   if (isRecord(v)) return normalizeArticleKnowledge(v)
   return []
 }
@@ -315,6 +317,8 @@ export function normalizeArticleTips(v: unknown): ArticleTips {
 export function readingForLinks(tips: ArticleTips | undefined): ArticleReading | undefined {
   if (isArticleKnowledge(tips)) return tips.reading
   if (typeof tips === 'string') return { chunks: [] }
+  // study v2 的读法已并入 words（stress / pauseAfter / after）：不再从 tips 派生 links
+  if (isArticleStudy(tips)) return { chunks: [] }
   return undefined
 }
 
