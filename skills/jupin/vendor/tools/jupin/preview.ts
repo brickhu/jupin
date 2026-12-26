@@ -19,7 +19,7 @@ import {
   isArticleKnowledge,
 } from '../../packages/shared/src/knowledge'
 import type { ArticleStudy } from '../../packages/shared/src/study'
-import type { ArticleTips, StudyTip } from '../../packages/shared/src/types/content'
+import type { ArticleTips, ArticleWordItem, StudyTip } from '../../packages/shared/src/types/content'
 
 export const PREVIEW_PATH = resolve(ROOT, '.jupin', 'preview.html')
 
@@ -45,19 +45,26 @@ function renderAdviceText(text: string): string {
   return `<div style="white-space:pre-wrap">${esc(text)}</div>`
 }
 
-/** 把 study.reading 的通用行内标记渲染成 HTML（**重读** / ~~弱读~~ / ‿ / (t) / 停顿） */
-function renderReadingMarkup(reading: string): string {
-  return esc(reading)
-    .replace(/\*\*([^*]+)\*\*/g, '<strong class="stress">$1</strong>')
-    .replace(/~~([^~]+)~~/g, '<span class="weak">$1</span>')
-    .replace(/‿/g, '<span class="linkmark">‿</span>')
-    .replace(/\(([A-Za-z']+)\)/g, '<span class="unreleased">($1)</span>')
-    .replace(/ \/ /g, ' <span class="pause">/</span> ')
+/** 读法直接从 words 的 stress / after / pauseAfter 渲染 —— 不再有 reading 字符串 */
+function renderWordReading(words: ArticleWordItem[]): string {
+  return words
+    .map((w) => {
+      let h = esc(w.text)
+      if (w.stress === 1) h = `<strong class="stress">${h}</strong>`
+      else if (w.stress === -1) h = `<span class="weak">${h}</span>`
+      if (w.after) {
+        const label = w.after.type === 'link' ? '‿' : (READING_SOUND_LABELS[w.after.type] ?? w.after.type)
+        h += `<span class="soundmark">${esc(label)}</span>`
+      }
+      if (w.pauseAfter) h += `<span class="pause"> / </span>`
+      return h
+    })
+    .join(' ')
 }
 
-/** 知识点 v2：readings 行内标注 + pronunciation + grammar + lexis */
-function renderStudy(study: ArticleStudy): string {
-  const reading = `<p class="reading">${renderReadingMarkup(study.reading)}</p>`
+/** 知识点 v2：words 上的读法 + pronunciation + grammar + lexis */
+function renderStudy(study: ArticleStudy, words: ArticleWordItem[]): string {
+  const reading = `<p class="reading">${renderWordReading(words)}</p>`
   const pronunciation = study.pronunciation.trim()
     ? `<p><b>朗读技巧</b></p><div class="advice">${esc(study.pronunciation)}</div>`
     : ''
@@ -158,7 +165,7 @@ function renderWords(rec: PendingRecord): string {
   }
   const rows = rec.words
     .map((w, i) => {
-      const link = rec.links[i] ? `<div class="link">‿ ${esc(rec.links[i])}</div>` : ''
+      const link = rec.links?.[i] ? `<div class="link">‿ ${esc(rec.links[i])}</div>` : ''
       return (
         `<tr><td>${i + 1}</td><td><b>${esc(w.text)}</b><div class="mono">${esc(w.ipa)}</div></td>` +
         `<td>${esc(w.stress === 1 ? '重读' : w.stress === -1 ? '弱读' : '普通')}</td>` +
@@ -192,7 +199,7 @@ function renderDraft(rec: PendingRecord, index: number, inline: InlineAssets): s
   const pushed = Object.entries(rec.publishes || {})
     .map(([mode, at]) => `${esc(mode)} @ ${esc(at)}`)
     .join(' · ')
-  const tips = rec.study ? renderStudy(rec.study) : renderTips(rec.tips)
+  const tips = rec.study ? renderStudy(rec.study, rec.words) : renderTips(rec.tips)
   return `
   <article class="draft" id="${esc(rec.id)}">
     <div class="top"><span class="num">#${index}</span><code>${esc(rec.id)}</code>${pushed ? `<span class="badge">已推送：${pushed}</span>` : ''}</div>
@@ -249,9 +256,8 @@ export function renderPreview(
   .study { margin-top: 8px; }
   .reading { font-size: 20px; line-height: 1.95; letter-spacing: .2px; margin: 6px 0 12px; }
   .reading .weak { color: #8b93a7; text-decoration: line-through; }
-  .reading .linkmark { color: #c7c9ff; margin: 0 1px; }
+  .reading .soundmark { color: #c7c9ff; font-size: 12px; margin: 0 2px; vertical-align: super; }
   .reading .pause { color: #ffd479; font-weight: 700; }
-  .reading .unreleased { color: #f0a66b; }
   .advice { white-space: pre-wrap; }
   .quote { color: #9eb0c8; font-style: italic; }
   ol { margin: 6px 0 12px; padding-left: 22px; }

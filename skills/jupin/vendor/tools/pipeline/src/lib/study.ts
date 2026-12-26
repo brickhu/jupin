@@ -2,7 +2,8 @@
  * ⭐ 句子知识点 v2 的生成（2026-12-26 定）：读法 → 讲解，先后不能反。
  *
  *   ① `buildReading(text)` —— 英语老师先定“怎么读”：意群、停顿、重读、弱读、连读、失爆，
- *      用行内标记写在原句上（reading）。这是后面所有讲解的唯一依据。
+ *      用行内标记写在原句上。**这只是中间草稿**：落盘前代码用 `readingWordMarks` 把它拆进
+ *      `words[].stress / pauseAfter / after`，不另存 reading 字符串。
  *   ② `buildLesson(text, reading)` —— 读法冻结之后，再以老师身份写 pronunciation（只讲 how）、
  *      grammar（五大句型知识点）、lexis（重点词与短语知识点）。
  *
@@ -122,7 +123,6 @@ export async function buildLesson(text: string, reading: string): Promise<Articl
     ])
     const candidate = {
       schemaVersion: STUDY_SCHEMA_VERSION,
-      reading,
       pronunciation: raw.pronunciation,
       grammar: raw.grammar,
       lexis: raw.lexis,
@@ -136,8 +136,16 @@ export async function buildLesson(text: string, reading: string): Promise<Articl
   throw new Error('知识点讲解两次都没有通过校验：' + lastErrors.join('；'))
 }
 
-/** 两步一起跑：先读法，冻结后写讲解 */
-export async function generateStudy(text: string): Promise<ArticleStudy> {
+export interface StudyDraft {
+  /** 只用于校验与写进 words 的中间读法草稿，**不进最终 JSON** */
+  reading: string
+  /** 最终讲解三块（读法已在 words 上） */
+  study: ArticleStudy
+}
+
+/** 两步一起跑：先读法，冻结后写讲解；返回读法草稿供调用方解析进 words */
+export async function generateStudy(text: string): Promise<StudyDraft> {
   const reading = await buildReading(text)
-  return buildLesson(text, reading)
+  const study = await buildLesson(text, reading)
+  return { reading, study }
 }

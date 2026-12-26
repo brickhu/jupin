@@ -207,6 +207,11 @@
 
 ### B. 工程
 
+- [ ] **B449** **句子知识点 v2：朗读标注并入 `words`，去掉 `reading` / `links` / `chunks`**
+  · 用户 2026-12-26：意群、弱读、重读等与词表重复，全部融合进词表 —— `stress`（1 重读 / -1 弱读 / 0 普通）、`pauseAfter`（意群边界 + 停顿）、`after`（词间连读 / 失爆等）都挂在 `words` 的每个词上；`study` 不再存 `reading`，`links` 不再为这些新句写；`words[].ipa / syllables / meaning` 原样保留。
+  · 第一步仍可让模型用行内标记判断，代码校验后解析进 `words`；preview 从 `words` 直接画读法（不再读 `study.reading`）。
+  **做完的标志**：skill 新生成的 pending record 不再有 `reading` / `links` 读法数组，`words` 带 `stress` / `pauseAfter` / `after`；preview 展示一致；旧草稿仍可读；测试 / typecheck / skill build 通过。
+
 - [ ] **B447** **admin 句库接入 study v2：字段对齐、生成 / 重做入口与校验**
   · 基于 B446 的生成与校验：新句写 `articles.tips` 的 `schemaVersion: 2` 对象，旧形状只读兼容；`words[].stress` 从 `reading` 派生，`links` 不再为这些新句生成。
   **做完的标志**：admin 的句库详情能看新四块、能重做讲解；写入校验拒绝非法标记 / 句型 / 引用；旧句重做入口可用；测试与 `pnpm check` 通过。

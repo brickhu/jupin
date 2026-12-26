@@ -7,6 +7,7 @@ import {
   readingWordMarks,
   validateArticleStudy,
   validateReading,
+  validateWordReading,
   type ArticleStudy,
 } from './study'
 
@@ -53,13 +54,19 @@ describe('reading 行内标记', () => {
     expect(marks.map((m) => (m.stress ? 1 : m.weak ? -1 : 0))).toEqual([
       1, 1, 0, 1, 0, -1, 1, 1, -1, 1,
     ])
+    expect(marks[3]!.pauseAfter).toBe('short')
+    expect(marks[4]!.after).toBe('link')
+    expect(marks[9]!.after).toBeUndefined()
+
+    const unrel = readingWordMarks("**Don'(t)** **judge**")
+    expect(unrel[0]!.after).toBe('unreleased')
+    expect(unrel[1]!.after).toBeUndefined()
   })
 })
 
 describe('ArticleStudy v2 校验', () => {
   const ok = (): ArticleStudy => ({
     schemaVersion: STUDY_SCHEMA_VERSION,
-    reading: READING,
     pronunciation: '',
     grammar: [
       {
@@ -92,9 +99,33 @@ describe('ArticleStudy v2 校验', () => {
     expect(validateArticleStudy(k, TEXT).join()).toContain('word / phrase')
   })
 
-  it('reading 不合法（不是原文）整份 study 不过', () => {
-    const bad = ok()
-    bad.reading = '**Don’t** judge'
-    expect(validateArticleStudy(bad, TEXT).join()).toContain('reading')
+  it('读法并入词表后校验：stress / after / pauseAfter 合法时通过，越界或冲突则报错', () => {
+    type WordForTest = { text: string; stress: number; pauseAfter?: unknown; after?: unknown }
+    const words: WordForTest[] = [
+      { text: "Don't", stress: 1, after: { type: 'unreleased' } },
+      { text: 'judge', stress: 1 },
+      { text: "someone's", stress: 0 },
+      { text: 'past,', stress: 1, pauseAfter: 'short' },
+      { text: 'when', stress: 0, after: { type: 'link' } },
+      { text: 'you', stress: -1 },
+      { text: "haven't", stress: 1 },
+      { text: 'walked', stress: 1 },
+      { text: 'their', stress: -1 },
+      { text: 'journey!', stress: 1 },
+    ]
+    expect(validateWordReading(words, TEXT)).toEqual([])
+    expect(validateWordReading([{ ...words[0]!, stress: 2 }, ...words.slice(1)], TEXT).join()).toContain('stress')
+    expect(
+      validateWordReading(
+        [...words.slice(0, 9), { ...words[9]!, after: { type: 'link' } }],
+        TEXT,
+      ).join(),
+    ).toContain('最后一个词')
+    expect(
+      validateWordReading(
+        words.map((w, i) => (i === 3 ? { ...w, after: { type: 'link' } } : w)),
+        TEXT,
+      ).join(),
+    ).toContain('不能同时')
   })
 })

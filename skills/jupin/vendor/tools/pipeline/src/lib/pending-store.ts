@@ -74,7 +74,8 @@ export interface PendingRecord {
   instruction: string | null
   emphasis: string[]
   words: ArticleWordItem[]
-  links: string[]
+  /** 旧草稿才有；v2 的读法已融进 `words[].after` / `pauseAfter`，不再写这份 */
+  links?: string[]
   audios: PendingAudio[]
   cover: PendingCover
   createdAt: string

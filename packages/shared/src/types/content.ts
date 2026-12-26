@@ -16,7 +16,7 @@
  *    直接塞给 InnerAudioContext 就是一个 404 的相对路径。
  */
 import type { LangTag } from '../lang'
-import type { ArticleKnowledge } from '../knowledge'
+import type { ArticleKnowledge, ReadingSoundType } from '../knowledge'
 
 export interface AudioRef {
   full: string
@@ -268,8 +268,20 @@ export interface ArticleWordItem {
    *
    * ⚠️ 这是**句子层面**的量（谁该重读），不是词内部的音节重音 ——
    *    音节重音在 ipa 的重音符号里（见下）。
+   * ⚠️ 由句子读法的老师判断给出，**不再**按「最后一个实词」/ 功能词表规则算。
    */
   stress: ArticleWordStress
+  /**
+   * ⭐ 这个词读完要停一下（意群边界）：`short` 短停 / `long` 长停；不写 = 不停。
+   * 连续读到带 `pauseAfter` 的词就是一个意群，不再另存 chunks 数组。
+   */
+  pauseAfter?: 'short' | 'long'
+  /**
+   * ⭐ 这个词与下一个词之间的音变（旧 `links[i]` 融合在词上）：
+   *    `type` 取 link / unreleased / flap / assimilation / elision。
+   *    与 `pauseAfter` 不能同时出现；最后一个词没有 after。
+   */
+  after?: { type: ReadingSoundType }
   /**
    * ⭐ **拼写分拍**：`["so","phis","ti","ca","tion"]`。
    *

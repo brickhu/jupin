@@ -19,7 +19,15 @@
 import { mkdir, readFile, readdir, rm, writeFile, copyFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 
-import { DEFAULT_LANG, articleIdOf, profileOf, readingForLinks, readingWordMarks, voiceOf } from '@jushuo/shared'
+import {
+  DEFAULT_LANG,
+  articleIdOf,
+  profileOf,
+  readingForLinks,
+  readingWordMarks,
+  validateWordReading,
+  voiceOf,
+} from '@jushuo/shared'
 import type { ArticleWordItem } from '@jushuo/shared'
 
 import { MODES, loadEnv, ROOT, envBaseFileOf, envFileOf, parseEnvFile } from '../../env.mjs'
@@ -244,21 +252,29 @@ async function main(): Promise<void> {
       console.log('· #' + c.index + ' ' + id + '  ' + text.slice(0, 60))
       /**
        * ⭐ 正文确认后才让英语老师出手：先定读法（reading），冻结后再写讲解。
-       * 词表的句重音也从同一份 reading 的 ** / ~~ 派生，不从旧的功能词表规则算。
+       * 读法最终**只落在词表上**：stress / pauseAfter / after 由这份 reading 草稿解析而来；
+       * reading 字符串本身不存（不再是第二份朗读标注）。
        */
       console.log('  🧑‍🏫 英语老师定读法 + 写讲解…')
-      const study = await generateStudy(text)
-      const marks = readingWordMarks(study.reading)
+      const { study, reading } = await generateStudy(text)
+      const marks = readingWordMarks(reading)
       if (marks.length !== info.words.length) {
         throw new Error('reading 的词数（' + marks.length + '）与词表（' + info.words.length + '）对不上')
       }
       if (marks.some((m, i) => m.text !== info.words[i]!.text)) {
         throw new Error('reading 的逐词下标与词表对不上')
       }
-      const words = info.words.map((w, i) => {
+      const words: ArticleWordItem[] = info.words.map((w, i) => {
         const m = marks[i]!
-        return { ...w, stress: (m.stress ? 1 : m.weak ? -1 : 0) as ArticleWordItem['stress'] }
+        return {
+          ...w,
+          stress: (m.stress ? 1 : m.weak ? -1 : 0) as ArticleWordItem['stress'],
+          ...(m.after ? { after: { type: m.after } } : {}),
+          ...(m.pauseAfter ? { pauseAfter: m.pauseAfter } : {}),
+        }
       })
+      const wordProblems = validateWordReading(words, text)
+      if (wordProblems.length > 0) throw new Error('读法不合法：' + wordProblems.slice(0, 3).join('；'))
       const studyProblems = pendingProblems({
         text,
         translation: c.translation ?? '',
@@ -325,7 +341,6 @@ async function main(): Promise<void> {
         instruction: c.instruction ?? null,
         emphasis: Array.isArray(c.emphasis) ? c.emphasis : [],
         words,
-        links: info.links,
         audios,
         cover: { fullFile: 'cover.jpg', thumbFile: 'cover.thumb.jpg', meta: art.meta },
         createdAt: new Date().toISOString(),

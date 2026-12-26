@@ -1,22 +1,21 @@
 /**
  * ⭐ 句子的「知识点」v2（2026-12-26 定）。
  *
- * 一句话的知识点按教学顺序分四块：
- *   · reading       —— 一句用通用行内标记标好的原句（重读 / 弱读 / 连读 / 失爆 / 停顿）
+ * 一句话的知识点按教学顺序：
+ *   · words[] 上的读法 —— `stress`（1 重读 / -1 弱读 / 0 普通）、`pauseAfter`（意群边界 / 停顿）、
+ *                        `after`（词间连读 / 失爆等）直接长在词表的每个词上
  *   · pronunciation —— 老师讲“具体怎么读”的普通文字（可空）
  *   · grammar       —— 语法知识点（可空）
  *   · lexis         —— 重点词汇 / 短语知识点（可空）
  *
- * ⚠️ 读法只有 `reading` 这一份。它是唯一来源：页面直接按标记渲染，
- *    `words[].stress`（1 / -1 / 0）与旧 `links` 都从它派生，不再各自按规则算。
- * ⚠️ `reading` 的标记是给学习者看的通用记号，**不是**另一套 JSON 枚举：
- *    `**…**` 重读 · `~~…~~` 弱读 · `‿` 连读 · `(t)` 失爆 · ` / ` 停顿。
- *    去掉标记后必须还原成原句（校验见 `validateReading`）。
+ * ⚠️ 读法只有 `words` 这一份：不再存 `reading` 字符串、`links` 或 `chunks` 数组。
+ * ⚠️ 模型判断时仍可先写行内标记草稿（`**…**` 重读 · `~~…~~` 弱读 · `‿` 连读 · `(t)` 失爆 · ` / ` 停顿），
+ *    但**落盘前必须**先过 `validateReading`，再用 `readingWordMarks` 解析进上面的逐词字段。
  * ⚠️ 有就写，没有不要硬编：`pronunciation` 可以是空串，`grammar` / `lexis` 可以是空数组。
  */
 
-import { LEXIS_KINDS, SENTENCE_PATTERNS } from './knowledge'
-import type { LexisKind, SentencePattern } from './knowledge'
+import { LEXIS_KINDS, READING_SOUND_TYPES, SENTENCE_PATTERNS } from './knowledge'
+import type { LexisKind, ReadingSoundType, SentencePattern } from './knowledge'
 import { plainWordsOf } from './tokenize'
 
 export const STUDY_SCHEMA_VERSION = 2 as const
@@ -46,7 +45,6 @@ export interface StudyLexisPoint {
 
 export interface ArticleStudy {
   schemaVersion: typeof STUDY_SCHEMA_VERSION
-  reading: string
   pronunciation: string
   grammar: StudyGrammarPoint[]
   lexis: StudyLexisPoint[]
@@ -70,6 +68,8 @@ interface ReadingChar {
   stress: boolean
   weak: boolean
   unreleased: boolean
+  linkAfter: boolean
+  pauseAfter: boolean
 }
 
 interface ReadingScan {
@@ -88,7 +88,18 @@ function scanReading(reading: string): ReadingScan {
   let stress = false
   let weak = false
   const push = (ch: string, unreleased = false): void => {
-    chars.push({ ch, stress, weak, unreleased })
+    chars.push({ ch, stress, weak, unreleased, linkAfter: false, pauseAfter: false })
+  }
+  /** 把边界标记打在最近一个非空白字符上 */
+  const markLast = (prop: 'linkAfter' | 'pauseAfter'): void => {
+    for (let j = chars.length - 1; j >= 0; j--) {
+      const c = chars[j]!
+      if (c.ch === ' ') continue
+      const other = prop === 'linkAfter' ? c.pauseAfter : c.linkAfter
+      if (other) errors.push('同一个词后不能同时标连读/失爆和停顿')
+      c[prop] = true
+      return
+    }
   }
 
   for (let i = 0; i < reading.length; i++) {
@@ -112,12 +123,14 @@ function scanReading(reading: string): ReadingScan {
         errors.push('‿ 要夹在两个词之间，前后不能有空格')
       }
       push(' ')
+      markLast('linkAfter')
       continue
     }
     if (ch === '/') {
       const before = reading[i - 1] ?? ''
       const after = reading[i + 1] ?? ''
       if (/\s/.test(before) && /\s/.test(after)) {
+        markLast('pauseAfter')
         push(' ')
         continue
       }
@@ -169,10 +182,13 @@ export interface ReadingWordMark {
   text: string
   stress: boolean
   weak: boolean
+  after?: ReadingSoundType
+  pauseAfter?: 'short' | 'long'
 }
 
 /**
- * 把 `reading` 的 `**…**` / `~~…~~` 落到 `plainWordsOf` 的逐词下标上。
+ * 把 `reading` 的标记落到 `plainWordsOf` 的逐词下标上：
+ * `**…**` → stress、`~~…~~` → weak、`‿` → after: link、`(t)` → after: unreleased、` / ` → pauseAfter: short。
  * 结果长度 = `plainWordsOf(去掉标记后的文本).length`；校验通过时应等于 words.length。
  */
 export function readingWordMarks(reading: string): ReadingWordMark[] {
@@ -185,11 +201,15 @@ export function readingWordMarks(reading: string): ReadingWordMark[] {
     const at = scan.plain.indexOf(token, cursor)
     if (at < 0) return []
     const slice = scan.chars.slice(at, at + token.length)
-    out.push({
+    const mark: ReadingWordMark = {
       text: token,
       stress: slice.some((c) => c.stress),
       weak: slice.some((c) => c.weak),
-    })
+    }
+    if (slice.some((c) => c.linkAfter)) mark.after = 'link'
+    else if (slice.some((c) => c.unreleased)) mark.after = 'unreleased'
+    if (slice.some((c) => c.pauseAfter)) mark.pauseAfter = 'short'
+    out.push(mark)
     cursor = at + token.length
   }
   return out
@@ -201,7 +221,6 @@ export function isArticleStudy(v: unknown): v is ArticleStudy {
   return (
     isRecord(v) &&
     v.schemaVersion === STUDY_SCHEMA_VERSION &&
-    typeof v.reading === 'string' &&
     typeof v.pronunciation === 'string' &&
     Array.isArray(v.grammar) &&
     Array.isArray(v.lexis)
@@ -216,13 +235,12 @@ function quoteError(quote: unknown, where: string, sentence: string): string[] {
 }
 
 /**
- * 校验一整份 study（朗读标记 + 三个讲解块）。
+ * 校验一整份 study（三个讲解块）。读法在 words 上，另见 `validateWordReading`。
  * 空数组 / 空串是合法答案 —— “有就写、没有不要硬编”不在代码里硬填。
  */
 export function validateArticleStudy(v: unknown, sentence: string): string[] {
-  if (!isArticleStudy(v)) return ['study 形状不对（schemaVersion: 2 且四块齐全）']
+  if (!isArticleStudy(v)) return ['study 形状不对（schemaVersion: 2 且 pronunciation / grammar / lexis 齐全）']
   const errors: string[] = []
-  errors.push(...validateReading(v.reading, sentence).map((e) => 'reading：' + e))
   if (typeof v.pronunciation !== 'string') errors.push('pronunciation 必须是字符串')
 
   for (const [i, g] of v.grammar.entries()) {
@@ -253,6 +271,37 @@ export function validateArticleStudy(v: unknown, sentence: string): string[] {
     errors.push(...quoteError(l.quote, at, sentence))
   }
 
+  return errors
+}
+
+/**
+ * 校验读法并入 words 后的字段：词与正文逐词一致；stress / pauseAfter / after 合法；
+ * after 不能出现在最后一个词，也不能和 pauseAfter 同处一个词后。
+ */
+export function validateWordReading(
+  words: ReadonlyArray<{ text: string; stress: number; pauseAfter?: unknown; after?: unknown }>,
+  sentence: string,
+): string[] {
+  const tokens = plainWordsOf(sentence)
+  const errors: string[] = []
+  if (words.length !== tokens.length) return ['words 条数 ' + words.length + ' 与正文词数 ' + tokens.length + ' 对不上']
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i]!
+    const at = 'words[' + i + ']'
+    if (w.text !== tokens[i]) errors.push(at + '.text 与正文对不上')
+    if (w.stress !== 1 && w.stress !== 0 && w.stress !== -1) errors.push(at + '.stress 必须是 1 / -1 / 0')
+    if (w.pauseAfter !== undefined && w.pauseAfter !== 'short' && w.pauseAfter !== 'long') {
+      errors.push(at + '.pauseAfter 只能是 short / long')
+    }
+    if (w.after !== undefined) {
+      if (i === words.length - 1) errors.push(at + '.after 不能出现在最后一个词')
+      if (w.pauseAfter !== undefined) errors.push(at + '.after 和 pauseAfter 不能同时出现')
+      const type = isRecord(w.after) ? w.after.type : undefined
+      if (typeof type !== 'string' || !(READING_SOUND_TYPES as readonly string[]).includes(type)) {
+        errors.push(at + '.after.type 不在音变类型里')
+      }
+    }
+  }
   return errors
 }
 

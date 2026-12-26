@@ -43,7 +43,7 @@ scripts/prepare.sh <输入文件> [draft.json]
 scripts/build.sh <编号，如 1,3 或 all> [draft.json]
 ```
 
-- 只为选中的句子生成：英语老师先定读法 `study.reading`（`**重读**` / `~~弱读~~` / `‿连读` / `(t)失爆` / ` / `停顿），再基于它写 `study.pronunciation`、`study.grammar`、`study.lexis`；然后才是两个音色的标准音、逐词时间、封面。全部保存在本目录 `workspace/.jupin/pending/<id>/record.json` 及同目录资源里。
+- 只为选中的句子生成：英语老师先定读法（可先用行内标记判断），代码解析进每个词的 `words[].stress`（1 重读 / -1 弱读 / 0 普通）、`words[].pauseAfter`（意群边界 / 停顿）、`words[].after`（词间连读 / 失爆等）；再基于它写 `study.pronunciation`、`study.grammar`、`study.lexis`；然后才是两个音色的标准音、逐词时间、封面。全部保存在本目录 `workspace/.jupin/pending/<id>/record.json` 及同目录资源里。
 - 知识点有就写，没有就空着（`pronunciation` 空串、`grammar` / `lexis` 空数组），不要为了凑结构硬编。
 - 同时刷新 `workspace/.jupin/preview.html`（静态预览文件），把路径交给用户看。
 - 缺 `PIXABAY_API_KEY` / `PEXELS_API_KEY`（封面）或 `QWEN_API_KEY` / `DASHSCOPE_API_KEY`（语音）时，直接告诉用户缺哪个，不要编造。
@@ -56,7 +56,7 @@ scripts/build.sh <编号，如 1,3 或 all> [draft.json]
 scripts/preview.sh
 ```
 
-- 可以改：译文、难度、标签、作者、`study.reading` / `study.pronunciation` / `study.grammar` / `study.lexis`、念法 `instruction`、封面、词表 `words`。
+- 可以改：译文、难度、标签、作者、`study.pronunciation` / `study.grammar` / `study.lexis`、念法 `instruction`、封面、词表 `words`（包括读法字段 `stress` / `pauseAfter` / `after`；`ipa` 不动）。
 - 改正文 `text` 等于换一句（id 由正文哈希生成）：重新 `prepare.sh` + `build.sh`。
 - 词表必须满足：`words[i].text` 与正文逐词一致，`syllables.join('') === text`，`links.length === words.length - 1`。
 - 改念法或词表后，要重新生成对应标准音和时间戳，不能只改文字。
