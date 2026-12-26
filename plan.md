@@ -207,11 +207,6 @@
 
 ### B. 工程
 
-- [ ] **B449** **句子知识点 v2：朗读标注并入 `words`，去掉 `reading` / `links` / `chunks`**
-  · 用户 2026-12-26：意群、弱读、重读等与词表重复，全部融合进词表 —— `stress`（1 重读 / -1 弱读 / 0 普通）、`pauseAfter`（意群边界 + 停顿）、`after`（词间连读 / 失爆等）都挂在 `words` 的每个词上；`study` 不再存 `reading`，`links` 不再为这些新句写；`words[].ipa / syllables / meaning` 原样保留。
-  · 第一步仍可让模型用行内标记判断，代码校验后解析进 `words`；preview 从 `words` 直接画读法（不再读 `study.reading`）。
-  **做完的标志**：skill 新生成的 pending record 不再有 `reading` / `links` 读法数组，`words` 带 `stress` / `pauseAfter` / `after`；preview 展示一致；旧草稿仍可读；测试 / typecheck / skill build 通过。
-
 - [ ] **B447** **admin 句库接入 study v2：字段对齐、生成 / 重做入口与校验**
   · 基于 B446 的生成与校验：新句写 `articles.tips` 的 `schemaVersion: 2` 对象，旧形状只读兼容；`words[].stress` 从 `reading` 派生，`links` 不再为这些新句生成。
   **做完的标志**：admin 的句库详情能看新四块、能重做讲解；写入校验拒绝非法标记 / 句型 / 引用；旧句重做入口可用；测试与 `pnpm check` 通过。
@@ -3704,6 +3699,11 @@
   · 用户 2026-12-26 定：正文确认后，先让英语老师 LLM 把意群、停顿、重读、弱读、连读、失爆用通用行内标记写进 `reading`（`**…**`、`~~…~~`、`‿`、`(t)`、` / `），冻结后再基于它写 `pronunciation`（只讲 how 的普通文字，可空）、`grammar`（`text`/`pattern`/`quote`/`note`，`pattern` 只允许五大句型）、`lexis`（`kind`/`text`/`quote`/`note`）；有就写，没有不要硬编。
   · 先只改 skill：`prepare` 不再写旧 `tips`；`build`（用户确认后）两步生成并校验 `study`；`preview` 展示 `reading` / `pronunciation` / `grammar` / `lexis`。`study` 先放 pending record 自己的 `study` 字段，admin 字段 / 推送 / 前端留给 B447 / B448。
   **做完的标志**：skill 构建安装后能对一句真实生成 `study`（不推送）；`reading` 去掉标记后与原句逐字一致；preview 能看全四块；相关测试与 typecheck 通过。
+
+- [x] **B449** **句子知识点 v2：朗读标注并入 `words`，去掉 `reading` / `links` / `chunks`**
+  · 用户 2026-12-26：意群、弱读、重读等与词表重复，全部融合进词表 —— `stress`（1 重读 / -1 弱读 / 0 普通）、`pauseAfter`（意群边界 + 停顿）、`after`（词间连读 / 失爆等）都挂在 `words` 的每个词上；`study` 不再存 `reading`，`links` 不再为这些新句写；`words[].ipa / syllables / meaning` 原样保留。
+  · 第一步仍可让模型用行内标记判断，代码校验后解析进 `words`；preview 从 `words` 直接画读法（不再读 `study.reading`）。
+  **做完的标志**：skill 新生成的 pending record 不再有 `reading` / `links` 读法数组，`words` 带 `stress` / `pauseAfter` / `after`；preview 展示一致；旧草稿仍可读；测试 / typecheck / skill build 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
