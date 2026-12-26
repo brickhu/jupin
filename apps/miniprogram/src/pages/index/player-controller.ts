@@ -493,6 +493,11 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         Array.isArray(w.syllables) ? w.syllables.map((x) => String(x ?? '')) : [String(w.text ?? '')],
       ),
       links: (detail.links ?? []).map((x) => String(x ?? '')),
+      wordStress: (detail.words ?? []).map((w) => Number(w.stress) || 0),
+      wordPauseAfter: (detail.words ?? []).map((w) => String(w.pauseAfter ?? '')),
+      wordAfter: (detail.words ?? []).map((w) => String(w.after?.type ?? '')),
+      wordStartMs: (detail.words ?? []).map((w) => (typeof w.startMs === 'number' ? w.startMs : -1)),
+      wordEndMs: (detail.words ?? []).map((w) => (typeof w.endMs === 'number' ? w.endMs : -1)),
       recording: null,
     })
     return withLiveData(info)

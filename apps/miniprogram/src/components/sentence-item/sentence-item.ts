@@ -27,6 +27,8 @@ Component({
     /** link 是否显示；false 也保留 DOM，只做透明度过渡 */
     show: { type: Boolean, value: false },
     variant: { type: String, value: 'plain' },
+    /** 录音态读法：1 重读（加粗） / -1 弱读（变淡） / 0 普通 */
+    stress: { type: Number, value: 0 },
     text: { type: String, value: '' },
     syllables: { type: Array, value: [] as { pre: string; lead: string; rest: string }[] },
     index: { type: Number, value: 0 },

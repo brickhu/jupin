@@ -48,7 +48,7 @@
  * 所以本组件只把"录完了"这件事连同一段本机录音路径报出去（`statechange` 的
  * `state:'recorded'`），绝不上传、不轮询。
  */
-import { formatScore, plainWordsOf, splitWordBlock } from '@jushuo/shared'
+import { READING_SOUND_LABELS, formatScore, plainWordsOf, splitWordBlock } from '@jushuo/shared'
 import { syllablePartsOfWord, type SyllablePart } from '../../lib/syllable-view'
 import { scoreClassOf } from '../../lib/score-colors'
 import { wordVariantOf } from '../../lib/word-colors'
@@ -92,6 +92,13 @@ interface Slide {
   words: string[]
   /** ⭐ 词间连读（与 words 对齐，长度 = words-1；空串 = 不连） */
   links: string[]
+  /** ⭐ study v2 读法（录音态）：与 words 一一对应的重读 / 弱读 / 意群停顿 / 词间音变 */
+  wordStress: number[]
+  wordPauseAfter: string[]
+  wordAfterLabel: string[]
+  /** 默认标准音逐词起止（浏览态点词播原声用；-1 = 没有） */
+  wordStartMs: number[]
+  wordEndMs: number[]
   /** 词与标点分开的渲染数据（下标与 `words` 一一对应） */
   parts: { lead: string; word: string; trail: string; syllables: SyllablePart[] }[]
   /** 词块自身左右内边距（0.15em）换算成 rpx —— 译文/播放行要跟着它缩进才对得齐 */
@@ -166,6 +173,11 @@ function blankSlide(): Slide {
     text: '',
     words: [],
     links: [],
+    wordStress: [],
+    wordPauseAfter: [],
+    wordAfterLabel: [],
+    wordStartMs: [],
+    wordEndMs: [],
     parts: [],
     insetRpx: 0,
     bodyTopRpx: 0,
@@ -472,6 +484,10 @@ Component({
     emptyVariants: [] as string[],
     /** 浏览/检测/confirm 不画连读弧，只有录音态传真实 links */
     emptyLinks: [] as string[],
+    /** 非录音态传空数组：读法标注只在录音态显示 */
+    emptyWordStress: [] as number[],
+    emptyWordPauseAfter: [] as string[],
+    emptyWordAfterLabel: [] as string[],
     /** confirm 态：分数卡（分 + 分项环） */
     checkScoreText: '',
     /** 总分四档色（text-score-bad/low/normal/high） */
@@ -1380,14 +1396,23 @@ Component({
       const best = info.mine.bestScore
       const peopleText = typeof participants === 'number' ? participants + '人读' : ''
       const rank = info.mine.rank ?? 0
+      const slideWords = info.words.length > 0 ? info.words : plainWordsOf(info.text)
+      const wAfter = info.wordAfter ?? []
       return {
         key: info.articleId,
         articleId: info.articleId,
         loading: false,
         text: info.text,
-        words: info.words.length > 0 ? info.words : plainWordsOf(info.text),
-        links: info.links ?? [],
-        parts: (info.words.length > 0 ? info.words : plainWordsOf(info.text)).map((w, i) => {
+        words: slideWords,
+        links: wAfter.some((t) => t && t !== '') ? wAfter.map((t) => (t === 'link' ? 'link' : '')) : (info.links ?? []),
+        wordStress: info.wordStress && info.wordStress.length === slideWords.length ? info.wordStress : [],
+        wordPauseAfter: info.wordPauseAfter && info.wordPauseAfter.length === slideWords.length ? info.wordPauseAfter : [],
+        wordAfterLabel: wAfter.length === slideWords.length
+          ? wAfter.map((t) => (t && t !== 'link' ? (READING_SOUND_LABELS[t as keyof typeof READING_SOUND_LABELS] ?? t) : ''))
+          : [],
+        wordStartMs: info.wordStartMs && info.wordStartMs.length === slideWords.length ? info.wordStartMs : [],
+        wordEndMs: info.wordEndMs && info.wordEndMs.length === slideWords.length ? info.wordEndMs : [],
+        parts: slideWords.map((w, i) => {
           const p = splitWordBlock(w)
           return { ...p, syllables: syllablePartsOfWord(p.word, (info.wordSyllables ?? [])[i]) }
         }),
@@ -2125,7 +2150,17 @@ Component({
         /** 单击词块：把上一处空白单击排队的"等双击"取消 —— 这一次只发单词音 */
         this.clearPendingTap()
         const clean = raw.replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '') || raw
-        this.triggerEvent('wordplay', { articleId: info.articleId, word: clean, index: wi })
+        /** ⭐ 有逐词起止就交给页面播标准音里的原声段；没有（老内容）页面回退词典发音 */
+        const startMs = Number(info.wordStartMs?.[wi])
+        const endMs = Number(info.wordEndMs?.[wi])
+        this.triggerEvent('wordplay', {
+          articleId: info.articleId,
+          word: clean,
+          index: wi,
+          ...(Number.isFinite(startMs) && Number.isFinite(endMs) && startMs >= 0 && endMs > startMs
+            ? { startMs, endMs }
+            : {}),
+        })
         return
       }
       const info = this.data.scratch.item

@@ -15,11 +15,14 @@
       syllables="{{item.syllables}}"
       variant="{{recording ? 'underline' : (variants[index] || 'plain')}}"
       dim="{{activeWord >= 0 && index > activeWord}}"
+      stress="{{recording ? (wordStress[index] || 0) : 0}}"
       tappable="{{tappable}}"
       longpressable="{{longpressable}}"
       bind:tap="onItemTap"
       bind:longpress="onItemLong" />
     <sentence-item wx:if="{{item.trail}}" type="punct" text="{{item.trail}}" />
+    <text wx:if="{{recording && wordAfterLabel[index]}}" class="ml-1 text-[22rpx] leading-none text-accent">{{wordAfterLabel[index]}}</text>
     <sentence-item type="link" show="{{!!links[index]}}" />
+    <text wx:if="{{recording && wordPauseAfter[index]}}" class="mx-1 text-page-on/50">｜</text>
   </view>
 </block>

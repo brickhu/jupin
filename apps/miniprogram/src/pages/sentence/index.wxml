@@ -44,6 +44,46 @@
       </view>
     </view>
 
+    <!-- study v2：怎么读（词上的重读 / 弱读 + 词后停顿 + 词间连读 / 失爆…） -->
+    <view class="pt-5 border-t-[1rpx] border-t-solid border-t-page-2" wx:if="{{readingWords.length}}">
+      <text class="block pl-[14rpx] text-[30rpx] leading-[40rpx] font-medium text-page-on/50">怎么读</text>
+      <view class="mt-2 pl-[14rpx] flex flex-wrap items-baseline leading-loose">
+        <view wx:for="{{readingWords}}" wx:key="index" class="inline-flex items-baseline mr-1">
+          <text class="text-lg leading-loose {{item.stress === 1 ? 'font-bold text-page-on' : item.stress === -1 ? 'text-page-on/50' : 'text-page-on/90'}}">{{item.text}}</text>
+          <text wx:if="{{item.afterLabel}}" class="ml-1 text-[22rpx] leading-none text-accent">{{item.afterLabel}}</text>
+          <text wx:if="{{item.pauseAfter}}" class="mx-1 text-page-on/50">｜</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- study v2：发音技巧 / 语法 / 重点词汇与短语 —— 一条一句老师话，空块不显示 -->
+    <view class="pt-5 border-t-[1rpx] border-t-solid border-t-page-2" wx:if="{{pronunciationPoints.length}}">
+      <text class="block pl-[14rpx] text-[30rpx] leading-[40rpx] font-medium text-page-on/50">发音技巧</text>
+      <view class="mt-2 pl-[14rpx]">
+        <view wx:for="{{pronunciationPoints}}" wx:key="index">
+          <text class="block text-sm leading-loose text-page-on/90">{{index + 1}}. {{item}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="pt-5 border-t-[1rpx] border-t-solid border-t-page-2" wx:if="{{grammarPoints.length}}">
+      <text class="block pl-[14rpx] text-[30rpx] leading-[40rpx] font-medium text-page-on/50">语法</text>
+      <view class="mt-2 pl-[14rpx]">
+        <view wx:for="{{grammarPoints}}" wx:key="index">
+          <text class="block text-sm leading-loose text-page-on/90">{{index + 1}}. {{item}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="pt-5 border-t-[1rpx] border-t-solid border-t-page-2" wx:if="{{lexisPoints.length}}">
+      <text class="block pl-[14rpx] text-[30rpx] leading-[40rpx] font-medium text-page-on/50">重点词汇与短语</text>
+      <view class="mt-2 pl-[14rpx]">
+        <view wx:for="{{lexisPoints}}" wx:key="index">
+          <text class="block text-sm leading-loose text-page-on/90">{{index + 1}}. {{item}}</text>
+        </view>
+      </view>
+    </view>
+
     <!-- 新 tips：一个字段的整篇学习建议（句型骨架 / 朗读意群 / 重点词汇和短语都写在正文里） -->
     <view class="pt-5 border-t-[1rpx] border-t-solid border-t-page-2" wx:if="{{adviceText}}">
       <text class="block pl-[14rpx] text-[30rpx] leading-[40rpx] font-medium text-page-on/50">学习建议</text>
@@ -123,7 +163,7 @@
     </view>
 
     <!-- 词汇表：默认收起，点击整条灰色标题栏展开 / 收起 -->
-    <view class="mt-2 " wx:if="{{words.length}}">
+    <view class="mt-2 " wx:if="{{!isStudyV2 && words.length}}">
       <view class="flex items-center justify-between h-3n px-4 box-border bg-page-2 {{wordsExpanded ? 'rounded-t-md' : 'rounded-md'}}"
             bindtap="onToggleWords" hover-class="opacity-70">
         <text class="text-sm leading-[40rpx] text-page-on/50">词汇表</text>

@@ -14,6 +14,7 @@ import {
   READING_SOUND_LABELS,
   SENTENCE_PATTERN_LABELS,
   isArticleKnowledge,
+  isArticleStudy,
   knownTagsOf,
 } from '@jushuo/shared'
 import type { ArticleDetail } from '@jushuo/shared'
@@ -29,6 +30,17 @@ export interface SentenceWordView {
   ipa: string
   /** 句重音：'' = 普通（不标）/ '重读' / '弱读' */
   stressLabel: string
+}
+
+/** 现行 study v2 的「怎么读」：一个词 + 它身上的读法（与 words 一一对应） */
+export interface SentenceReadingWordView {
+  text: string
+  /** 1 重读 / -1 弱读 / 0 普通 */
+  stress: number
+  /** 词后停顿（意群边界）；空串 = 不停 */
+  pauseAfter: string
+  /** 和下一个词之间的音变标签（连读 / 失爆…）；空串 = 无 */
+  afterLabel: string
 }
 
 export interface GrammarPartView {
@@ -88,6 +100,16 @@ export interface SentenceView {
   words: SentenceWordView[]
   /** 词汇表折叠条上的句重音摘要（例：2重读，3弱读） */
   stressSummary: string
+  /** 现行 study v2 是否存在（决定走新读法/新知识块，旧字段不再显示） */
+  isStudyV2: boolean
+  /** 现行 study v2 的「怎么读」：词 + 重读 / 弱读 / 停顿 / 词间音变 */
+  readingWords: SentenceReadingWordView[]
+  /** 现行 study v2：发音技巧（一条一句老师话） */
+  pronunciationPoints: string[]
+  /** 现行 study v2：语法知识点 */
+  grammarPoints: string[]
+  /** 现行 study v2：重点词汇与短语 */
+  lexisPoints: string[]
   /** '' = 没有（整块不显示） */
   challenge: string
   /** ⭐ 朗读技巧（3–5 条，按展示顺序）；空数组 = 这一组不显示 */
@@ -149,6 +171,8 @@ export function buildSentenceView(
     }))
     .filter((w) => w.text !== '')
 
+  const study = isArticleStudy(detail.tips) ? detail.tips : null
+
   return {
     /** ⭐ 统一主题：页面底色 / 文字色都用 UnoCSS 的 page 那组变量，不跟句子 theme */
     bg: 'var(--colors-page-1)',
@@ -162,6 +186,20 @@ export function buildSentenceView(
     tags: knownTagsOf(detail.tags),
     tagsText: knownTagsOf(detail.tags).join('，'),
     words,
+    isStudyV2: study !== null,
+    readingWords: study
+      ? (detail.words ?? [])
+          .map((w) => ({
+            text: String(w?.text ?? ''),
+            stress: Number(w?.stress) || 0,
+            pauseAfter: String(w?.pauseAfter ?? ''),
+            afterLabel: w?.after ? (READING_SOUND_LABELS[w.after.type] ?? w.after.type) : '',
+          }))
+          .filter((w) => w.text !== '')
+      : [],
+    pronunciationPoints: study ? study.pronunciation.map((s) => s.trim()).filter(Boolean) : [],
+    grammarPoints: study ? study.grammar.map((s) => s.trim()).filter(Boolean) : [],
+    lexisPoints: study ? study.lexis.map((s) => s.trim()).filter(Boolean) : [],
     stressSummary:
       words.filter((w) => w.stressLabel === '重读').length +
       '重读，' +

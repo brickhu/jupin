@@ -500,7 +500,7 @@ Page({
    * · 提示条：短按即显示（标题 = 这个词）→ 加载中是 loading 图标 → 出声后只把图标换成
    *   声波（不消失）→ 播完（onEnded）才收；失败 / 取消 / 离开也收起。
    */
-  async onWordPlay(e: WechatMiniprogram.CustomEvent<{ word?: string; index?: number }>) {
+  async onWordPlay(e: WechatMiniprogram.CustomEvent<{ word?: string; index?: number; startMs?: number; endMs?: number }>) {
     if (this.data.playerState !== 'browsing') return
     const word = String(e.detail?.word || '')
     if (!word) return
@@ -525,14 +525,31 @@ Page({
     stopAudio()
 
     let ok = false
-    try {
-      ok = await playWordPronunciation(word, {
-        isLive,
-        /** 自然播完（onEnded）才收起提示条；token 对不上（换了词 / 已取消）则不动 */
-        onEnded: () => this.finishWordSpeak(token),
-      })
-    } catch {
-      ok = false
+    /**
+     * ⭐ 有逐词起止 ⇒ 直接播标准音里这个词的原声段（`words[].startMs / endMs`）。
+     *   没有（旧内容）就回退到原来的词典音频 → 有道 → 微信 TTS。
+     */
+    const audio = (this.data.playItemInfo as { audio?: { src?: string } | null } | undefined)?.audio
+    const startMs = Number(e.detail?.startMs)
+    const endMs = Number(e.detail?.endMs)
+    if (audio?.src && Number.isFinite(startMs) && Number.isFinite(endMs) && startMs >= 0 && endMs > startMs) {
+      try {
+        await playAudioUrl(audio.src, '原声', () => this.finishWordSpeak(token), { startMs, endMs })
+        if (isLive() && ws.word === word) ok = true
+      } catch {
+        ok = false
+      }
+    }
+    if (!ok && isLive() && ws.word === word) {
+      try {
+        ok = await playWordPronunciation(word, {
+          isLive,
+          /** 自然播完（onEnded）才收起提示条；token 对不上（换了词 / 已取消）则不动 */
+          onEnded: () => this.finishWordSpeak(token),
+        })
+      } catch {
+        ok = false
+      }
     }
     if (!isLive() || ws.word !== word) return
 

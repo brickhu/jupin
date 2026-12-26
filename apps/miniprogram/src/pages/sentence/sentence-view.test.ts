@@ -264,4 +264,46 @@ describe('句子详情页 · 视图模型', () => {
     expect(wxml).toContain('>学习建议<')
     expect(wxml).toContain('{{adviceText}}')
   })
+
+  it('⭐ study v2：读法来自 words（重读 / 弱读 / 停顿 / 词间音变），三块知识点都是 string[]', () => {
+    const v = buildSentenceView(
+      detailOf({
+        words: [
+          { text: 'The', stress: -1, pauseAfter: 'short', after: { type: 'link' } },
+          { text: 'quick', stress: 1, after: { type: 'unreleased' } },
+          { text: 'fox,', stress: 0 },
+        ],
+        tips: {
+          schemaVersion: 2,
+          pronunciation: ['连读 when you 读成 whenju。'],
+          grammar: ['这句话是 SVO。'],
+          lexis: ["walk someone's journey：设身处地体会别人的经历。"],
+        },
+      }),
+      stats(null, null),
+    )
+    expect(v.isStudyV2).toBe(true)
+    expect(v.readingWords).toEqual([
+      { text: 'The', stress: -1, pauseAfter: 'short', afterLabel: '连读' },
+      { text: 'quick', stress: 1, pauseAfter: '', afterLabel: '失爆' },
+      { text: 'fox,', stress: 0, pauseAfter: '', afterLabel: '' },
+    ])
+    expect(v.pronunciationPoints).toEqual(['连读 when you 读成 whenju。'])
+    expect(v.grammarPoints).toEqual(['这句话是 SVO。'])
+    expect(v.lexisPoints).toHaveLength(1)
+    expect(v.grammarClauses).toEqual([])
+    expect(v.readingChunks).toEqual([])
+    expect(v.adviceText).toBe('')
+
+    const wxml = readFileSync(new URL('./index.wxml', import.meta.url), 'utf-8')
+    expect(wxml).toContain('>怎么读<')
+    expect(wxml).toContain('>发音技巧<')
+    expect(wxml).toContain('>重点词汇与短语<')
+    expect(wxml).toContain('wx:if="{{readingWords.length}}"')
+    expect(wxml).toContain('{{item.afterLabel}}')
+    expect(wxml).toContain('{{item.pauseAfter}}')
+    expect(wxml).toContain('wx:if="{{pronunciationPoints.length}}"')
+    expect(wxml).toContain('wx:if="{{grammarPoints.length}}"')
+    expect(wxml).toContain('wx:if="{{lexisPoints.length}}"')
+  })
 })

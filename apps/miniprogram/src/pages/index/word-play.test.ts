@@ -30,7 +30,7 @@ describe('首页浏览态短按单词听发音', () => {
     expect(PLAY).toContain("if (this.data.playerState !== 'browsing') return")
     expect(PLAY).toContain('const token = ++ws.token')
     expect(PLAY).toContain('const isLive = () => ws.token === token')
-    expect(PLAY).toContain('} catch {\n      ok = false\n    }')
+    expect(PLAY).toContain('ok = await playWordPronunciation(word, {')
     expect(PLAY).toContain('if (!isLive() || ws.word !== word) return')
   })
 
@@ -42,12 +42,14 @@ describe('首页浏览态短按单词听发音', () => {
     expect(guardAt).toBeLessThan(PLAY.indexOf('++ws.token'))
   })
 
-  it('⭐ 音源回到词典链路（同词卡播放原声），不再切当前句 TTS 原声', () => {
-    /** 时间戳定位不准 ⇒ B381 起撤掉标准音切片：页面不再算词段、也不再传 segment */
+  it('⭐ 有逐词起止就先播默认标准音里的原声段，没有就退回词典链路', () => {
     expect(PAGE).not.toContain('wordSegmentOf')
-    expect(PLAY).not.toContain('segment')
+    expect(PLAY).toContain("playAudioUrl(audio.src, '原声'")
+    expect(PLAY).toContain('{ startMs, endMs }')
+    expect(PLAY).toContain('playWordPronunciation(word, {')
     const controller = read('./player-controller.ts')
-    expect(controller).not.toContain('it.endMs')
+    expect(controller).toContain('wordStartMs:')
+    expect(controller).toContain('wordEndMs:')
     const helper = read('../../lib/audio/word-pronounce.ts')
     expect(helper).toContain('lookupWord(clean)')
     expect(helper).toContain('dictAudioSrcOfEntry(clean, 1, entry)')
