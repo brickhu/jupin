@@ -23,7 +23,7 @@ import { dirname, resolve } from 'node:path'
 import { promisify } from 'node:util'
 
 import { contentPathOf, plainWordsOf, type Accent } from '@jushuo/shared'
-import { ROOT } from '../../../env.mjs'
+import { JUPIN_DIR } from '../../../env.mjs'
 import { alignToWords, type Alignment } from './fishaudio'
 import { forceAlign } from './forced-align'
 import { isEqualTiming, synthesizeQwen, voiceOfAccent } from './qwen-tts'
@@ -31,7 +31,7 @@ import { isEqualTiming, synthesizeQwen, voiceOfAccent } from './qwen-tts'
 const run = promisify(execFile)
 
 /** 标准音的成品目录 —— ⚠️ 它是**内容**，进仓库（缓存才在 tools/pipeline/data/cache/） */
-const OUT = resolve(ROOT, '.jupin/content/audio')
+const OUT = resolve(JUPIN_DIR, 'content/audio')
 
 /** 标准音清单 —— 记「每一篇的音频是怎么来的」，见 writeManifest */
 const MANIFEST = resolve(OUT, 'manifest.json')
@@ -174,7 +174,7 @@ export async function produceStandardAudio(
  * 这里只把它钉到本机仓库根。
  */
 function articleJsonPathOf(articleId: string): string {
-  return resolve(ROOT, '.jupin', contentPathOf(articleId).replace(/^\/+/, ''))
+  return resolve(JUPIN_DIR, contentPathOf(articleId).replace(/^\/+/, ''))
 }
 
 /** 读一篇的正文（纠错后的那份） */
@@ -191,7 +191,7 @@ export async function readArticleText(articleId: string): Promise<string | null>
  */
 export async function listArticleIdsOnDisk(): Promise<string[]> {
   const { readdir } = await import('node:fs/promises')
-  const dir = resolve(ROOT, '.jupin/content/articles')
+  const dir = resolve(JUPIN_DIR, 'content/articles')
   if (!existsSync(dir)) return []
   const names = await readdir(dir)
   return names

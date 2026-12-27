@@ -30,7 +30,7 @@ import {
 } from '@jushuo/shared'
 import type { ArticleWordItem } from '@jushuo/shared'
 
-import { MODES, loadEnv, ROOT, envBaseFileOf, envFileOf, parseEnvFile } from '../../env.mjs'
+import { MODES, loadEnv, JUPIN_DIR, envBaseFileOf, envFileOf, parseEnvFile } from '../../env.mjs'
 import { writePreview } from '../../jupin/preview'
 import { gradeArticles } from './lib/article-meta'
 import { produceStandardAudio } from './lib/audio-assets'
@@ -159,7 +159,7 @@ async function main(): Promise<void> {
 
     const outPath = flagValue('out')
       ? resolve(process.cwd(), flagValue('out'))
-      : resolve(ROOT, '.jupin', 'draft.json')
+      : resolve(JUPIN_DIR, 'draft.json')
     await mkdir(dirname(outPath), { recursive: true })
     await writeFile(outPath, JSON.stringify(draft, null, 2) + '\n', 'utf8')
 
@@ -419,15 +419,15 @@ async function main(): Promise<void> {
       const id = list[n - 1]!.id
       if (failedIds.has(id)) continue
       await store.remove(id)
-      await rm(resolve(ROOT, '.jupin', 'content', 'audio', id + '.mp3'), { force: true }).catch(() => {})
-      await rm(resolve(ROOT, '.jupin', 'content', 'audio', id + '.uk.mp3'), { force: true }).catch(() => {})
+      await rm(resolve(JUPIN_DIR, 'content', 'audio', id + '.mp3'), { force: true }).catch(() => {})
+      await rm(resolve(JUPIN_DIR, 'content', 'audio', id + '.uk.mp3'), { force: true }).catch(() => {})
     }
     const remaining = await store.list()
     if (remaining.length) {
       const out = await writePreview(remaining)
       console.log('PREVIEW=' + out + '（还有 ' + remaining.length + ' 条草稿未清）')
     } else {
-      await rm(resolve(ROOT, '.jupin'), { recursive: true, force: true })
+      await rm(JUPIN_DIR, { recursive: true, force: true })
       console.log('🧹 .jupin 临时文件已清理（draft / preview / 草稿资产）')
     }
     console.log('远程是草稿状态 isActive=false —— 请到 admin 的句库里发布上架。')

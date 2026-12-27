@@ -8,7 +8,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 
-import { ROOT } from '../env.mjs'
+import { JUPIN_DIR } from '../env.mjs'
 import type { PendingRecord } from '../pipeline/src/lib/pending-store'
 import {
   GRAMMAR_MODIFIER_LABELS,
@@ -21,7 +21,7 @@ import {
 import type { ArticleStudy } from '../../packages/shared/src/study'
 import type { ArticleTips, ArticleWordItem, StudyTip } from '../../packages/shared/src/types/content'
 
-export const PREVIEW_PATH = resolve(ROOT, '.jupin', 'preview.html')
+export const PREVIEW_PATH = resolve(JUPIN_DIR, 'preview.html')
 
 function esc(v: unknown): string {
   return String(v ?? '')

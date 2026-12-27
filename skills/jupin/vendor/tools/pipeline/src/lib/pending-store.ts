@@ -20,7 +20,7 @@ import { basename, join, resolve } from 'node:path'
 import { ARTICLE_ID_LENGTH, normalizeAuthor } from '@jushuo/shared'
 import type { ArticleLevel, ArticleStudy, ArticleTips, ArticleWordItem } from '@jushuo/shared'
 
-import { ROOT } from '../../../env.mjs'
+import { JUPIN_DIR } from '../../../env.mjs'
 import type { TimingItem } from './word-timing'
 
 export const PENDING_MODES = ['local', 'dev', 'prod'] as const
@@ -84,7 +84,7 @@ export interface PendingRecord {
 }
 
 /** ⚠️ 跟着单次 skill 对话走，放在本地工程的 `.jupin/`；发布完会清理 */
-export const DEFAULT_PENDING_DIR = resolve(ROOT, '.jupin', 'pending')
+export const DEFAULT_PENDING_DIR = resolve(JUPIN_DIR, 'pending')
 
 const ID_RE = new RegExp('^[0-9a-f]{' + ARTICLE_ID_LENGTH + '}$')
 

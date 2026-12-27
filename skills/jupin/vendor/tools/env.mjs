@@ -34,6 +34,15 @@ export const ROOT = process.env.JUPIN_HOME
   : resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 /**
+ * ⭐ skill 的生产资料目录（草稿 / 预览 / pending / 音频缓存）—— 默认 `~/.jupin`，
+ * 与 `~/.agents` 平级（用户 2026-12-27 定：不要藏在 skill 自己的目录里）。
+ * `JUPIN_DATA_DIR` 可覆盖（安装器 / 测试用）；没设时退回 ROOT/.jupin。
+ */
+export const JUPIN_DIR = process.env.JUPIN_DATA_DIR
+  ? resolve(process.env.JUPIN_DATA_DIR)
+  : resolve(ROOT, '.jupin')
+
+/**
  * 环境变量文件所在目录。默认仓库根目录；打包好的 skill 用 `JUPIN_ENV_DIR`
  * 指向自己目录下的 `env/`，这样运行指令和 env 可以一起随 skill 搬走，不回写仓库的 .env。
  */

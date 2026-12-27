@@ -109,7 +109,7 @@ async function install() {
       chmodSync(dst, 0o600)
     }
   }
-  mkdirSync(join(SKILL_DIR, '.jupin'), { recursive: true })
+  mkdirSync(join(homedir(), '.jupin'), { recursive: true })
   // 强制对齐兜底环境（存在才复制；首次会占约 2GB，之后沿用）
   const alignSrc = join(REPO, '.venv-align')
   const alignDst = join(SKILL_DIR, 'scripts/runtime/align-venv')
