@@ -207,11 +207,6 @@
 
 ### B. 工程
 
-- [ ] **B452** **jupin skill 的音频缓存也收进 `.jupin/content/audio`**
-  · 用户 2026-12-27：为什么不是直接 `.jupin/content/audio`？—— 上一笔只把草稿/预览放进了 `.jupin`，`audio-assets.ts` 的 OUT 等仍写 skill 根的 `content/audio`。
-  · 把 `.jupin/content/audio`、`.jupin/content/articles` 以及 push 后删缓存的两处路径统一收进 `.jupin`；文档同步。
-  **做完的标志**：skill 内所有 content 缓存路径都在 `$SKILL_DIR/.jupin/content/` 下；构建后的 engine 中有 `.jupin/content/audio`；文档没有旧的 `content/audio` 路径。
-
 ### A. 需要你拍板（产品 / 外部）
 
 - [ ] **B95** ~~页面逐步收敛（三处 AI 锐评）~~ —— **已作废（2026-11）**：
@@ -3721,6 +3716,11 @@
   · 用户 2026-12-27：skill 和临时生产资料目录不在同一个 workspace，每次都要确认；skill 装到全局目录时，就在全局 skill 目录下建 `.jupin/`。
   · `common.sh` 的 `JUPIN_HOME` 从 `$SKILL_DIR/workspace` 收到 `$SKILL_DIR`；`build.sh` 默认 draft 改 `.jupin/draft.json`；安装时建 `$SKILL_DIR/.jupin`；文档同步。旧 `workspace/` 不主动删（怕丢东西）。
   **做完的标志**：已安装 skill 的 `preview.sh` 把 `preview.html` 写进 `~/.agents/skills/jupin/.jupin/`，不再是 `workspace/.jupin`；源码与文档没有旧 `workspace/` 路径。
+
+- [x] **B452** **jupin skill 的音频缓存也收进 `.jupin/content/audio`**
+  · 用户 2026-12-27：为什么不是直接 `.jupin/content/audio`？—— 上一笔只把草稿/预览放进了 `.jupin`，`audio-assets.ts` 的 OUT 等仍写 skill 根的 `content/audio`。
+  · 把 `.jupin/content/audio`、`.jupin/content/articles` 以及 push 后删缓存的两处路径统一收进 `.jupin`；文档同步。
+  **做完的标志**：skill 内所有 content 缓存路径都在 `$SKILL_DIR/.jupin/content/` 下；构建后的 engine 中有 `.jupin/content/audio`；文档没有旧的 `content/audio` 路径。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
