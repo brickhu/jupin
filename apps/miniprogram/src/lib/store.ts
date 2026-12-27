@@ -53,6 +53,7 @@ import type {
   ArticleDetail,
   ArticleFavoriteCount,
   ArticleStats,
+  FolloweeReadersItem,
   MeResponse,
   ParticipationRecord,
   ProfileUpdateResponse,
@@ -152,6 +153,14 @@ export interface MeState {
    *    要显示"N 人收藏"就必须等这一格有值（`null` 与 `0` 是两件事）。
    */
   articleFavoriteCounts: Record<string, number>
+  /**
+   * ⭐ 句子 → 我关注的人里跟读者昵称（`GET /api/user/followee-readers?ids=`）。
+   *
+   * ⚠️ **按观看者算**（关注关系）：会话级、**不落 storage**（与统计同理，且串账号会露出上一个人的关注对象）；
+   *    键不存在或 [] = 没有可点名的 → 文案退回 `N人跟读`。
+   * ⚠️ 公开的 `articleStats` 里不放这个字段：它答"大家"，这里答"我关注的人"。
+   */
+  followeeNames: Record<string, string[]>
 }
 
 /**
@@ -173,6 +182,7 @@ function emptyState(): MeState {
     articleDetail: {},
     articleStats: {},
     articleFavoriteCounts: {},
+    followeeNames: {},
   }
 }
 
@@ -317,6 +327,7 @@ function persist(): void {
     delete snapshot.articleDetail
     delete snapshot.articleStats
     delete snapshot.articleFavoriteCounts
+    delete snapshot.followeeNames
     /**
      * ⚠️⚠️ **参与记录也不落 storage** —— 判据与上面三条同一条：**值会变**。
      *    而它变得比统计**更勤**（每次确认都变），B82/B83 之后上面还挂了
@@ -366,6 +377,8 @@ export function hydrate(): void {
         articleStats: {},
         // ⚠️ 收藏总量与它同层同法（见 MeState.articleFavoriteCounts）
         articleFavoriteCounts: {},
+        // ⚠️ 同理：关注者点名是按观看者算的会话数据，不落 storage（见 MeState.followeeNames）
+        followeeNames: {},
         // ⚠️ 缓存里有 userInfo 就直接算「已解析」（头像秒出，不必先转一圈 spinner）；
         //    没有就仍算 pending —— 本机也没记住我是谁，得等这次登录问回来。
         session: raw.userInfo ? 'ready' : 'pending',
@@ -555,6 +568,35 @@ export function applyArticleStats(items: ArticleStats[]): void {
 }
 
 /**
+ * ⭐ 读**关注的人里跟读者昵称**（`GET /api/user/followee-readers` 的批量结果）。
+ * `[]` = 没有可点名的（或还没拉到）—— 两种都退回 `N人跟读`，不影响人数显示。
+ */
+export function getFolloweeNames(articleId: string): string[] {
+  return state.followeeNames[articleId] ?? []
+}
+
+/**
+ * 批量写关注者点名（一次 commit）。同一句后写的覆盖先写的；内容相同不广播。
+ * ⚠️ 这是**会话级、按观看者**的数据（关注关系会变），不落 storage。
+ */
+export function applyFolloweeNames(items: FolloweeReadersItem[]): void {
+  if (items.length === 0) return
+  const followeeNames = { ...state.followeeNames }
+  let changed = false
+  for (const it of items) {
+    const next = Array.isArray(it.followeeNames) ? it.followeeNames.slice(0, 2) : []
+    const prev = followeeNames[it.articleId]
+    const same =
+      !!prev && prev.length === next.length && prev.every((name, i) => name === next[i])
+    if (same) continue
+    followeeNames[it.articleId] = next
+    changed = true
+  }
+  if (!changed) return
+  commit({ ...state, followeeNames })
+}
+
+/**
  * ⭐ 读**最近一次**拿到的收藏总量（`GET /api/stats/favorite-count`）。
  * ⚠️ `null` = 还没拉到，`0` = 确实没人收藏 —— **两者必须分开**
  *    （把"没拉到"写成 0，界面会肯定地说"还没人收藏"，而那是错的）。
@@ -704,7 +746,7 @@ export function markSessionUnknown(): void {
  */
 export function clearIdentity(): void {
   // ⚠️ 参与记录也一并清掉：它是"我的"数据，跟着账号走
-  commit({ ...state, userInfo: null, participation: {}, session: 'ready' })
+  commit({ ...state, userInfo: null, participation: {}, followeeNames: {}, session: 'ready' })
 }
 
 /**

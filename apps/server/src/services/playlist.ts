@@ -6,18 +6,21 @@
  * **两层、严格先后（不是加权求和）**：
  *   1. **我没参与过**（没有已确认的 participation）的句子**一律先上**，按**累计参与人数**
  *      （已确认、去重 participations 行数，不混播放量）从高到低；人数相同的才看个人适配度
- *      （英语水平 / 历史完播率 / 新鲜度 / 到期）与 seed 噪声。
+ *      （英语水平 / 历史完播率 / 新鲜度 / 到期 / 关注的人最近跟读）与 seed 噪声。
  *   2. **我参与过的句子**：每 `REREAD_EVERY` 条没参与过的句子**穿插 1 条**强化；第一优先是
  *      **排名被超越**的（当前名次比 `last_rank` 差；没有名次快照的旧行按「榜上有人在前」），
  *      然后按「距上次参与最久 → 参与人数多 → 个人适配度」。
  *
- * ⚠️ 英语水平 / 历史完播率只在**同一优先级、同一参与人数**里分先后（`fitScore`），
- *    不是主排序；个人画像在 `loadPlaylistProfile`。
+ * ⚠️ 个人适配度（含关注的人最近跟读）只在**同一优先级、同一参与人数**里分先后
+ *    （`fitScore`），不是主排序；个人画像在 `loadPlaylistProfile`。
  *
- * ## 召回（三路，各 ≤100）
+ * ## 召回（四路，各 ≤100）
  *   · 最新内容池：按上线时间倒序（保证新句看得到）
  *   · 热门池：按**累计参与人数**倒序（不掺播放量）
  *   · 复习池：`article_views.due_at <= now` 的到期句
+ *   · 关注的人新跟读：我关注的人最近 30 天内**首次**跟读（`participations.firstAt`）的句子
+ *     （按最近首次跟读倒序）。它同时给候选附 `followeeCount / followeeNewestAt` 两个特征；
+ *     只有没参与过的候选在 `fitScore` 里吃一个 0.1 的小权重（不改主排序）。
  *
  * ## 快照
  * `cutoff` 存在 `cursor` 里：`published_at <= cutoff`；参与人数与完播统计也只算到 cutoff。
@@ -28,10 +31,10 @@
  * 分类是**召回层的硬过滤**（不放宽、不混入别的分类），见 `tag` 参数。
  * 主标签（`tags[0]`）命中时给一点点软加权（只在并列时起作用）—— 不是过滤器。
  */
-import { and, desc, eq, inArray, lte, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm'
 
 import { db } from '../db'
-import { articleEvents, articleViews, articles, participations, users } from '../db/schema'
+import { articleEvents, articleViews, articles, participations, userFollows, users } from '../db/schema'
 import type { ArticleCard, ArticleLevel, ArticleTheme } from '@jushuo/shared'
 import {
   DEFAULT_LANG,
@@ -65,9 +68,18 @@ export const W = {
   completion: 0.25,
   fresh: 0.1,
   due: 0.1,
+  /** 关注的人最近跟读（只看没参与过的候选；权重 0.1，只影响并列细排） */
+  followee: 0.1,
 } as const
 /** 每这么多条「没参与过」的句子后，穿插 1 条参与过的老句强化 */
 export const REREAD_EVERY = 5
+/** ⭐ 关注的人新跟读信号的时间窗（天）：只看 `firstAt` 在最近这么多天内的 */
+export const FOLLOWEE_WINDOW_DAYS = 30
+const FOLLOWEE_WINDOW_MS = FOLLOWEE_WINDOW_DAYS * 24 * 60 * 60 * 1000
+/** 关注信号的时间衰减半衰期（天） */
+const FOLLOWEE_HALF_LIFE_DAYS = 14
+/** 几个关注的人跟读算“满信心”（封顶） */
+const FOLLOWEE_FULL_COUNT = 3
 /** 新鲜度衰减半衰期（天） */
 const FRESH_HALF_LIFE_DAYS = 14
 /** 历史完播率的平滑：每个难度档先按中性 50% 补这么多次「播放」再算 */
@@ -117,6 +129,10 @@ interface Candidate {
   overtaken: number
   /** 到期复习程度 0..1 */
   due: number
+  /** ⭐ 最近 30 天内（截至 cutoff）我关注的人里首次跟读过这句的不同人数 */
+  followeeCount: number
+  /** ⭐ 其中最近一次首次跟读的时刻（ms）；0 = 没有 */
+  followeeNewestAt: number
 }
 
 /** 推荐的个人画像：英语水平 + 历史完播率 */
@@ -160,6 +176,22 @@ function freshScore(publishedAt: Date | null, createdAt: Date, now: number): num
 }
 
 /**
+ * ⭐ 关注的人最近跟读的适配度（0..1）—— 只看**我没参与过**的候选。
+ *   · 人数：`min(1, followeeCount / 3)`（3 位关注的人跟读算满信心）
+ *   · 新鲜度：`0.5 ^ (距离最近首次跟读天数 / 14)`（14 天半衰期；超过 30 天窗口的不计入）
+ * 只进 `fitScore`（并列细排），不改「参与人数」主排序。
+ */
+export function followeeScore(
+  c: Pick<Candidate, 'participated' | 'followeeCount' | 'followeeNewestAt'>,
+  now: number = Date.now(),
+): number {
+  if (c.participated !== 0 || c.followeeCount <= 0 || !c.followeeNewestAt) return 0
+  const days = Math.max(0, (now - c.followeeNewestAt) / (24 * 60 * 60 * 1000))
+  const confidence = Math.min(1, c.followeeCount / FOLLOWEE_FULL_COUNT)
+  return confidence * Math.pow(0.5, days / FOLLOWEE_HALF_LIFE_DAYS)
+}
+
+/**
  * 个人适配度（**并列细排**，不是主排序）—— 导出给单测。
  * ⚠️ 只在「同样没参与过、参与人数也相同」或「同等老」的候选之间比大小。
  */
@@ -176,6 +208,7 @@ export function fitScore(
     W.completion * completion +
     W.fresh * freshScore(c.publishedAt, c.createdAt, now) +
     W.due * c.due +
+    W.followee * followeeScore(c, now) +
     /** 分类因子：主标签命中给一点点软加权（不是过滤器） */
     (tag && c.tags[0] === tag ? 0.05 : 0)
   )
@@ -201,7 +234,7 @@ export function encodeCursor(offset: number, cutoff: number): string {
   return Buffer.from(JSON.stringify({ o: offset, c: cutoff }), 'utf8').toString('base64url')
 }
 
-/** 三路召回 + 合并去重（导出给单测） */
+/** 四路召回 + 合并去重（导出给单测） */
 export async function recallCandidates(q: {
   userId: number
   tag?: string
@@ -228,6 +261,18 @@ export async function recallCandidates(q: {
     lang: articles.lang,
     audios: articles.audios,
   }
+
+  /** ⭐ 我关注了谁（`user_follows` 的 PK 前导 follower_id；一次查询） */
+  const followeeIds =
+    q.userId > 0
+      ? (
+          await db
+            .select({ id: userFollows.followeeId })
+            .from(userFollows)
+            .where(eq(userFollows.followerId, q.userId))
+        ).map((r) => r.id)
+      : []
+  const followeeWindowStart = new Date(q.cutoff - FOLLOWEE_WINDOW_MS)
 
   /** ① 新内容池 */
   const freshRows = await db
@@ -262,6 +307,28 @@ export async function recallCandidates(q: {
           .from(articleViews)
           .where(and(eq(articleViews.userId, q.userId), lte(articleViews.dueAt, new Date())))
           .orderBy(desc(articleViews.dueAt))
+          .limit(RECALL_LIMIT)
+      : []
+
+  /**
+   * ④ 关注的人新跟读池：关注的人最近 30 天内**首次跟读**（已确认，`firstAt` 落在窗口内）的句子。
+   * 按最近首次跟读倒序取 ≤100 条；窗口两端都跟着 cursor 的 cutoff 快照走。
+   */
+  const followeeRecentRows =
+    followeeIds.length > 0
+      ? await db
+          .select({ articleId: participations.articleId })
+          .from(participations)
+          .where(
+            and(
+              inArray(participations.userId, followeeIds),
+              confirmedParticipation,
+              gte(participations.firstAt, followeeWindowStart),
+              lte(participations.firstAt, cutoffDate),
+            ),
+          )
+          .groupBy(participations.articleId)
+          .orderBy(desc(sql`MAX(${participations.firstAt})`), desc(sql`COUNT(*)`))
           .limit(RECALL_LIMIT)
       : []
 
@@ -319,31 +386,54 @@ export async function recallCandidates(q: {
       lastParticipatedAt: mine ? new Date(mine.lastAt).getTime() : 0,
       overtaken: 0,
       due,
+      followeeCount: 0,
+      followeeNewestAt: 0,
     })
   }
 
   for (const r of freshRows) add(r)
   for (const r of hotRows) add(r)
-  for (const r of dueRows) {
-    const hit = await db.select(cols).from(articles).where(and(eq(articles.id, r.articleId), base)).limit(1)
-    if (hit[0]) add(hit[0])
-  }
+  /**
+   * 复习池 / 关注池只存了 id —— 两路的正文合成一次 `inArray` 查（原复习路是逐条 select 的 N+1）；
+   * `add()` 里照样过 `hasContent` / 分类硬过滤。
+   */
+  const extraIds = [
+    ...new Set([...dueRows.map((r) => r.articleId), ...followeeRecentRows.map((r) => r.articleId)]),
+  ]
+  const extraRows =
+    extraIds.length > 0
+      ? await db.select(cols).from(articles).where(and(inArray(articles.id, extraIds), base))
+      : []
+  for (const r of extraRows) add(r)
 
   /**
-   * 累计参与人数在合并完之后统一填（只算已确认）—— ⚠️ 不能跟着「先到的那一路」走：
+   * 累计参与人数 + 关注的人跟读特征在合并完之后统一填（只算已确认）—— ⚠️ 不能跟着「先到的那一路」走：
    * 之前 freshRows 先 add，hot 只存在于 hotRows 行里，已存在就 return ⇒ 热度被静默丢了。
-   * 这里对**所有**候选按 id 查一次（同样只算 firstAt <= cutoff 的参与）。
+   * 这里对**所有**候选按 id 查一次（同样只算 firstAt <= cutoff 的参与）；
+   * ⭐ 关注者计数 / 最近首次跟读也用同一条聚合 SQL（CASE WHEN + SUM/MAX）算完，不扫第二遍。
    */
   const ids = Array.from(merged.keys())
   if (ids.length > 0) {
+    const followeeMatch =
+      followeeIds.length > 0
+        ? sql`${inArray(participations.userId, followeeIds)} AND ${gte(participations.firstAt, followeeWindowStart)}`
+        : sql`FALSE`
     const counts = await db
-      .select({ articleId: participations.articleId, n: sql<number>`COUNT(*)` })
+      .select({
+        articleId: participations.articleId,
+        n: sql<number>`COUNT(*)`,
+        followeeCount: sql<number>`SUM(CASE WHEN ${followeeMatch} THEN 1 ELSE 0 END)`,
+        followeeNewestMs: sql<number>`COALESCE(ROUND(UNIX_TIMESTAMP(MAX(CASE WHEN ${followeeMatch} THEN ${participations.firstAt} END)) * 1000), 0)`,
+      })
       .from(participations)
       .where(and(inArray(participations.articleId, ids), lte(participations.firstAt, cutoffDate), confirmedParticipation))
       .groupBy(participations.articleId)
     for (const r of counts) {
       const c = merged.get(r.articleId)
-      if (c) c.participants = Number(r.n) || 0
+      if (!c) continue
+      c.participants = Number(r.n) || 0
+      c.followeeCount = Number(r.followeeCount) || 0
+      c.followeeNewestAt = Number(r.followeeNewestMs) || 0
     }
   }
 

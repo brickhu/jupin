@@ -10,6 +10,8 @@ import type {
   ArticleTips,
   ArticleStats,
   ArticleStatsResponse,
+  FolloweeReadersItem,
+  FolloweeReadersResponse,
   ArticleParticipationRow,
   ArticleParticipationsResponse,
   ParticipationWordScore,
@@ -1031,6 +1033,19 @@ export const ArticleStatsResponseSchema = okEnvelope(
   z.object({ items: z.array(ArticleStatsSchema) }).openapi('ArticleStatsResponse'),
 )
 
+/** ⭐ 关注的人跟读（`GET /api/user/followee-readers?ids=…`，鉴权、按观看者算） */
+export const FolloweeReadersItemSchema = z
+  .object({
+    articleId: z.string(),
+    /** 最多 2 个、最近首次跟读在前、同名去重；没人 = [] */
+    followeeNames: z.array(z.string()),
+  })
+  .openapi('FolloweeReadersItem')
+
+export const FolloweeReadersResponseSchema = okEnvelope(
+  z.object({ items: z.array(FolloweeReadersItemSchema) }).openapi('FolloweeReadersResponse'),
+)
+
 /**
  * ⭐⭐ 这一句的**参与记录**（`GET /api/articles/{id}/participations`，公开）。
  *
@@ -1785,6 +1800,11 @@ type _ArticleStatsResParity = Equal<
   z.infer<typeof ArticleStatsResponseSchema>['data'],
   ArticleStatsResponse
 >
+type _FolloweeReadersItemParity = Equal<z.infer<typeof FolloweeReadersItemSchema>, FolloweeReadersItem>
+type _FolloweeReadersResParity = Equal<
+  z.infer<typeof FolloweeReadersResponseSchema>['data'],
+  FolloweeReadersResponse
+>
 type _ArticleParticipationRowParity = Equal<
   z.infer<typeof ArticleParticipationRowSchema>,
   ArticleParticipationRow
@@ -1898,6 +1918,8 @@ const _parityChecks: [
   _ArticleDetailParity,
   _ArticleStatsParity,
   _ArticleStatsResParity,
+  _FolloweeReadersItemParity,
+  _FolloweeReadersResParity,
   _ArticleParticipationRowParity,
   _ParticipationWordScoreParity,
   _ArticleParticipationsParity,
@@ -1926,7 +1948,7 @@ const _parityChecks: [
   _NotificationListParity,
   _NotificationUnreadParity,
   _NotificationReadParity,
-] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true]
+] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true]
 void _parityChecks
 
 /**

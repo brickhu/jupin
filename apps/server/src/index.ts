@@ -22,6 +22,7 @@ import { challengeRoutes, profileRoutes } from './routes/public'
 import { favoritesRoutes, favoritedRoutes } from './routes/favorites'
 import { participationLikesRoutes } from './routes/participation-likes'
 import { followsRoutes } from './routes/follows'
+import { followeeReadersRoutes } from './routes/followee-readers'
 import { notificationsRoutes } from './routes/notifications'
 import { dictRoutes } from './routes/dict'
 import { vocabRoutes } from './routes/vocab'
@@ -315,6 +316,11 @@ app.route('/api/user/favorites', favoritesRoutes)
 app.route('/api/user/participation-likes', participationLikesRoutes)
 /** ⭐ 关注 / 取关（2026-12-25）：单向、幂等 —— 同样在 /api/user/* 下受鉴权保护。 */
 app.route('/api/user/follows', followsRoutes)
+/**
+ * ⭐ **关注的人跟读者**（prd §7.1c，2026-12-27）：player「飞和其他 N 人跟读」的批量数据。
+ * `/api/user/*` ⇒ 必须登录；公开统计 `/api/stats` 不掺观看者字段。
+ */
+app.route('/api/user/followee-readers', followeeReadersRoutes)
 /**
  * ⭐ **站内通知中心**（prd §7.13，2026-12-27）：列表 / 未读数 / 标已读。
  * 挂 `/api/user/*` 下 ⇒ 只有收件人自己能看到自己的通知。

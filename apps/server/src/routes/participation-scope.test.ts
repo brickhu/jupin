@@ -83,10 +83,11 @@ const ARENA_WIDE_ALLOWED: Array<{ file: string; nth: number; why: string }> = [
   },
   {
     file: 'services/playlist.ts',
-    nth: 2,
+    nth: 3,
     why:
-      '推荐排序用的**参与人数**：按 articleId 聚合 COUNT（GROUP BY article_id），只看人数、' +
-      '不读任何人的分数或画像；结果只进 Candidate.participants 参与排序，不返回给客户端。',
+      '推荐排序用的**参与人数 / 关注的人跟读特征**：按 articleId 聚合 COUNT 与关注者计数' +
+      '（GROUP BY article_id），只看人数、不读任何人的分数或画像；结果只进 Candidate 的排序特征，' +
+      '不返回给客户端。',
   },
 ]
 

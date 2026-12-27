@@ -18,16 +18,20 @@ describe('PlayItemInfo 契约', () => {
     const info = buildPlayItemInfo(base)
     expect(info.mine).toEqual({ joined: false, bestScore: null, rank: null, pending: null })
     /** ⭐ 没统计 ⇒ null（"还不知道"），不是 0 */
-    expect(info.stats).toEqual({ participants: null, favorites: null })
+    expect(info.stats).toEqual({ participants: null, favorites: null, followeeNames: [] })
     expect(info.audio).toBeNull()
     expect(info.timing).toBeNull()
     expect(info.fav).toBe(false)
   })
 
   it('人数确实是 0 时保留 0（0 是答案，不是未知）', () => {
-    const info = buildPlayItemInfo({ ...base, stats: { participants: 0, favorites: 0 } })
+    const info = buildPlayItemInfo({
+      ...base,
+      stats: { participants: 0, favorites: 0, followeeNames: ['飞', '云', '星'] },
+    })
     expect(info.stats.participants).toBe(0)
     expect(info.stats.favorites).toBe(0)
+    expect(info.stats.followeeNames).toEqual(['飞', '云'])
   })
 
   it('⚠️ autoPlay 缺省 true；只有显式 false 才是 false（分享链接首屏不自动播）', () => {

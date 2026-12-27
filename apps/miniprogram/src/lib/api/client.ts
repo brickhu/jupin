@@ -4,6 +4,7 @@ import type {
   PlaylistResponse,
   ViewReportResponse,
   ArticleParticipationsResponse,
+  FolloweeReadersResponse,
   ParticipationLikeResponse,
   MyParticipationLikesResponse,
   ArticleStatsResponse,
@@ -1421,6 +1422,23 @@ export function fetchArticleStats(ids: string[]): Promise<ArticleStatsResponse> 
   if (list.length === 0) return Promise.resolve({ items: [] })
   return request<ArticleStatsResponse>(
     '/api/stats/participation?ids=' + encodeURIComponent(list.join(',')),
+    { budgetMs: LAUNCH_BUDGET_MS },
+  )
+}
+
+/**
+ * ⭐ **我关注的人里跟读过这几句的人**（`GET /api/user/followee-readers?ids=`，**鉴权**）——
+ * player「飞和其他 N 人跟读」的点名数据。
+ *
+ * ⚠️ 与 `fetchArticleStats` 分开、也**不混进公开统计**：它按观看者算（关注关系），
+ *    匿名不可调；按 ids 批量（≤100）、最多返回两个昵称；没人的句子回 []。
+ * ⚠️ 只有已加入用户才调（`lib/stats.ts` 里判断）—— 未注册调它会 403。
+ */
+export function fetchFolloweeReaders(ids: string[]): Promise<FolloweeReadersResponse> {
+  const list = [...new Set(ids.filter((id) => !!id))]
+  if (list.length === 0) return Promise.resolve({ items: [] })
+  return request<FolloweeReadersResponse>(
+    '/api/user/followee-readers?ids=' + encodeURIComponent(list.join(',')),
     { budgetMs: LAUNCH_BUDGET_MS },
   )
 }

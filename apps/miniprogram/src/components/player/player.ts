@@ -54,6 +54,7 @@ import { scoreClassOf } from '../../lib/score-colors'
 import { wordVariantOf } from '../../lib/word-colors'
 import { confirmRevealTimeline } from '../../lib/confirm-reveal'
 import { translationBoxMaxRpx } from '../../lib/article-font'
+import { readerLabelOf } from '../../lib/reader-label'
 
 import { navPadTop } from '../../lib/nav'
 import { stopVoice, webAudioAvailable, webAudioStatus } from '../../lib/audio/webaudio'
@@ -133,7 +134,7 @@ interface Slide {
   avaItems: (string | null)[]
   /** 每个槽位的头像解码完了没有（CSS 淡入用） */
   avaLoaded: boolean[]
-  /** 「N人读」文案（空 = 还没拉到人数） */
+  /** 「N人跟读」/ 点名关注者的文案（空 = 还没拉到人数） */
   peopleText: string
   score: number
   scoreText: string
@@ -1394,7 +1395,8 @@ Component({
       const avaItems: (string | null)[] = Array.from({ length: len }, (_, i) => avatars[i] ?? null)
       const avaLoaded = avaItems.map((u) => !!u && this.data.scratch.avaLoadedUrls[u] === true)
       const best = info.mine.bestScore
-      const peopleText = typeof participants === 'number' ? participants + '人读' : ''
+      /** ⭐ 统一走 reader-label：普通 `N人跟读`，有关注的人跟读时点名（最多两位） */
+      const peopleText = readerLabelOf(participants, info.stats.followeeNames)
       const rank = info.mine.rank ?? 0
       const slideWords = info.words.length > 0 ? info.words : plainWordsOf(info.text)
       const wAfter = info.wordAfter ?? []
@@ -2069,7 +2071,7 @@ Component({
       this.triggerEvent('share', { articleId: info.articleId })
     },
 
-    /** ⭐ 点「N人读」/名次 ⇒ 停原声、把"看哪一句的榜单"报出去（导航归页面） */
+    /** ⭐ 点「N人跟读」/名次 ⇒ 停原声、把"看哪一句的榜单"报出去（导航归页面） */
     onOpenBoard(): void {
       const info = this.data.scratch.item
       if (!info) return

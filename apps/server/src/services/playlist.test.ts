@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
 import { nextIntervalDays } from './article-views'
-import { decodeCursor, encodeCursor, fitScore, orderPlaylist, REREAD_EVERY, wasOvertaken } from './playlist'
+import {
+  decodeCursor,
+  encodeCursor,
+  fitScore,
+  followeeScore,
+  orderPlaylist,
+  REREAD_EVERY,
+  wasOvertaken,
+} from './playlist'
 import { levelFromSamples } from './user-level'
 
 const createdAt = () => new Date('2026-11-01T00:00:00Z')
@@ -16,6 +24,8 @@ const mk = (
     lastParticipatedAt?: number
     overtaken?: number
     due?: number
+    followeeCount?: number
+    followeeNewestAt?: number
   } = {},
 ) => ({
   articleId: id,
@@ -32,6 +42,8 @@ const mk = (
   lastParticipatedAt: opts.lastParticipatedAt ?? 0,
   overtaken: opts.overtaken ?? 0,
   due: opts.due ?? 0,
+  followeeCount: opts.followeeCount ?? 0,
+  followeeNewestAt: opts.followeeNewestAt ?? 0,
 })
 
 describe('levelFromSamples —— 能力等级由成绩推，不让用户选', () => {
@@ -185,6 +197,48 @@ describe('推荐排序 —— 没参与过的一律先上，按参与人数排�
     const low = fitScore(c, { levelRank: 2, completionByRank: [null, null, 0.2, null, null, null] })
     const high = fitScore(c, { levelRank: 2, completionByRank: [null, null, 0.9, null, null, null] })
     expect(high).toBeGreaterThan(low)
+  })
+})
+
+describe('关注的人最近跟读 —— 只进并列细排、只给没参与过的句子', () => {
+  const profile = { levelRank: 2, completionByRank: [] }
+  const NOW = new Date('2026-12-27T00:00:00Z').getTime()
+  const DAY = 24 * 60 * 60 * 1000
+
+  it('有关注者跟读 > 没有；人越多、越新越高；人均封顶 3 人', () => {
+    const none = mk('none', ['X'])
+    const one = mk('one', ['X'], { followeeCount: 1, followeeNewestAt: NOW - DAY })
+    const two = mk('two', ['X'], { followeeCount: 2, followeeNewestAt: NOW - DAY })
+    const three = mk('three', ['X'], { followeeCount: 3, followeeNewestAt: NOW - DAY })
+    const five = mk('five', ['X'], { followeeCount: 5, followeeNewestAt: NOW - DAY })
+    const old = mk('old', ['X'], { followeeCount: 1, followeeNewestAt: NOW - 20 * DAY })
+    expect(fitScore(one, profile, undefined, NOW)).toBeGreaterThan(fitScore(none, profile, undefined, NOW))
+    expect(followeeScore(three, NOW)).toBeGreaterThan(followeeScore(two, NOW))
+    expect(followeeScore(two, NOW)).toBeGreaterThan(followeeScore(one, NOW))
+    expect(followeeScore(five, NOW)).toBe(followeeScore(three, NOW))
+    expect(followeeScore(one, NOW)).toBeGreaterThan(followeeScore(old, NOW))
+    expect(followeeScore(none, NOW)).toBe(0)
+  })
+
+  it('参与过的候选不吃关注信号；同人数、同适配度时关注过的先上', () => {
+    const mine = mk('mine', ['X'], { followeeCount: 3, followeeNewestAt: NOW, participated: 1, lastParticipatedAt: 1 })
+    expect(followeeScore(mine, NOW)).toBe(0)
+
+    const cold = mk('cold', ['X'], { participants: 5 })
+    const fromFollowee = mk('fromFollowee', ['X'], {
+      participants: 5,
+      followeeCount: 1,
+      followeeNewestAt: NOW - DAY,
+    })
+    const out = orderPlaylist([cold, fromFollowee], 7, 'seed', undefined, profile, NOW)
+    expect(out.map((c) => c.articleId)).toEqual(['fromFollowee', 'cold'])
+  })
+
+  it('不得越过主排序：关注的人跟读不能把参与人数少的句子顶到前面', () => {
+    const hot = mk('hot', ['X'], { participants: 100 })
+    const friendPick = mk('friendPick', ['X'], { participants: 1, followeeCount: 3, followeeNewestAt: NOW })
+    const out = orderPlaylist([friendPick, hot], 7, 'seed', undefined, profile, NOW)
+    expect(out.map((c) => c.articleId)).toEqual(['hot', 'friendPick'])
   })
 })
 

@@ -1,15 +1,18 @@
 import type { ArticleStats } from '@jushuo/shared'
 
-import { fetchArticleStats, fetchFavoriteCounts } from './api/client'
+import { fetchArticleStats, fetchFavoriteCounts, fetchFolloweeReaders } from './api/client'
 import * as me from './store'
 
 /**
- * ⭐⭐ **统计的唯一取数入口** —— `/api/stats/*`（**两个接口，一层封装**）。
+ * ⭐⭐ **句屏统计的唯一取数入口** —— 公开的 `/api/stats/*`（两个接口）+ 按需的
+ * 「关注的人跟读者」（`/api/user/followee-readers`，鉴权、按观看者）一层封装。
  *
  * 用户 2026-09 定的结构：统计是**公开的聚合派生值**，与句子内容分开：
  *    · `GET /api/stats/participation?ids=a,b,c`  —— 人数 / 最高 / 最低
  *    · `GET /api/stats/favorite-count?ids=a,b,c` —— 每句被多少人收藏
  *    两条**形状一样**（`{items:[{articleId,…}]}`、按 ids 零值补齐）。
+ *    · 关注的人跟读者（可选，只有句屏要）：`GET /api/user/followee-readers?ids=` ——
+ *      按观看者返回最多两位昵称；**不是公开统计**，只给已加入用户（`me.hasJoined()`）拉。
  *
  * ⚠️⚠️ **取数走这里、存数进 store、读数也走 store**（这一层不自己留副本）：
  *    页面读 `statsOf(articleId)`（或 `me.getArticleStats` / `me.getFavoriteCount`），
@@ -18,34 +21,48 @@ import * as me from './store'
  *
  * ⚠️ 与 [lib/participation.ts](./participation.ts) 的分工（别混）：
  *    · 那边 = 「**我**在这一句上的参与」（按用户、鉴权、**三态**：没拉过 / 明确没参与 / 有记录）；
- *    · 这边 = 「这一句**全场**的聚合」（公开、没有三态，只有"拉到了"和"没拉到"）。
+ *    · 这边 = 「这一句**全场**的聚合」（公开、没有三态，只有"拉到了"和"没拉到"）；
+ *      另加按观看者算的关注者点名（`followeeNames`，只在句屏用，会话级不落盘）。
  *
  * ⚠️⚠️ **每次都重新拉**，不做"已拉过就短路"：统计是活数 ——
  *    短路住它就会出现"概要说 12 人、榜单里 15 行"。只对**同一批 id 的并发**去重。
  * ⚠️ 失败时**保留旧值**（不写 0）：把"没问到"写成"没人参与 / 没人收藏"是错的。
  */
 
-/** 正在拉的 id（同一批并发合并；拉完就放掉，下次照常重拉）——两块各一个集合，互不牵连 */
+/** 正在拉的 id（同一批并发合并；拉完就放掉，下次照常重拉）——三块各一个集合，互不牵连 */
 const inflightParticipation = new Set<string>()
 const inflightFavorite = new Set<string>()
+const inflightFolloweeNames = new Set<string>()
 
 /** 这一次批量取数，两块各自拿到了没有（调用方据此决定"显示数字"还是"显示错误"） */
 export interface StatsFetchResult {
   participation: boolean
   favorite: boolean
+  followeeNames: boolean
+}
+
+export interface StatsFetchOptions {
+  /** ⭐ 同时拉「关注的人跟读者」（只有句屏需要；句子详情页只取公开统计） */
+  withFolloweeNames?: boolean
 }
 
 /**
  * ⭐ 拉这几句的**全部统计**（参与 + 收藏），两块**并发**、各自独立成败。
  *
  * ⚠️ 一块失败**不影响**另一块：参与统计拿不到时收藏数照样该显示。
+ * ⚠️ 句屏的点名数据（关注的人跟读者）按需并发拉（`withFolloweeNames`），
+ *    句子详情页等不需要点名的地方不白花这一趟请求。
  */
-export async function ensureStats(articleIds: string[]): Promise<StatsFetchResult> {
-  const [participation, favorite] = await Promise.all([
+export async function ensureStats(
+  articleIds: string[],
+  opts: StatsFetchOptions = {},
+): Promise<StatsFetchResult> {
+  const [participation, favorite, followeeNames] = await Promise.all([
     ensureArticleStats(articleIds),
     ensureFavoriteCounts(articleIds),
+    opts.withFolloweeNames === true ? ensureFolloweeNames(articleIds) : Promise.resolve(true),
   ])
-  return { participation, favorite }
+  return { participation, favorite, followeeNames }
 }
 
 /**
@@ -87,6 +104,34 @@ export async function ensureFavoriteCounts(articleIds: string[]): Promise<boolea
     return false
   } finally {
     ids.forEach((id) => inflightFavorite.delete(id))
+  }
+}
+
+/**
+ * ⭐ **关注的人里谁跟读过这几句**（`GET /api/user/followee-readers`）→ `store.followeeNames`。
+ *
+ * ⚠️ 只有**已加入**用户才调（未注册 / 匿名该接口 403）；匿名返回 true，等于没这回事。
+ * ⚠️ 与参与统计**并行**（`ensureStats` 的 Promise.all），不串行多等一个往返；
+ *    同一批 id 的并发去重与收藏统计同一套；失败只警告、保留旧值（不把它当 0）。
+ * ⚠️ 不落盘：关注关系 / 昵称按观看者变化，会话内有效即可。
+ */
+export async function ensureFolloweeNames(articleIds: string[]): Promise<boolean> {
+  if (!me.hasJoined()) return true
+  const ids = [...new Set(articleIds.filter((id) => !!id))].filter(
+    (id) => !inflightFolloweeNames.has(id),
+  )
+  if (ids.length === 0) return true
+
+  ids.forEach((id) => inflightFolloweeNames.add(id))
+  try {
+    const res = await fetchFolloweeReaders(ids)
+    me.applyFolloweeNames(res.items)
+    return true
+  } catch (err) {
+    console.warn('[stats] 关注者跟读信息拉取失败（保留旧值）：' + (err as Error).message)
+    return false
+  } finally {
+    ids.forEach((id) => inflightFolloweeNames.delete(id))
   }
 }
 

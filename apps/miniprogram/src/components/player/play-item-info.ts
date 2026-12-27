@@ -57,6 +57,8 @@ export interface PlayItemMine {
 export interface PlayItemStats {
   participants: number | null
   favorites: number | null
+  /** ⭐ 我关注的人里跟读者昵称（按观看者；最多 2 个，最近首次跟读在前）—— 文案点名用 */
+  followeeNames: string[]
 }
 
 /** 分数卡的一项（**外部已经渲染成可显示的值**，组件只摆位置） */
@@ -276,6 +278,7 @@ export function buildPlayItemInfo(input: PlayItemInput): PlayItemInfo {
     stats: {
       participants: typeof stats.participants === 'number' ? stats.participants : null,
       favorites: typeof stats.favorites === 'number' ? stats.favorites : null,
+      followeeNames: Array.isArray(stats.followeeNames) ? stats.followeeNames.slice(0, 2) : [],
     },
     avatars: Array.isArray(input.avatars) ? input.avatars.slice(0, 4) : [],
     fav: input.fav === true,

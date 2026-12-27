@@ -1033,6 +1033,8 @@ export const participations = mysqlTable('participations', {
   index('participations_arena_idx').on(t.articleId, t.bestScore, t.reachedAt, t.userId),
   /** 「我参与过哪些句子」——按最近参与倒序 */
   index('participations_user_time_idx').on(t.userId, t.lastAt),
+  /** ⭐ 关注的人最近**首次跟读**（firstAt 窗口）的召回 / 特征聚合 */
+  index('participations_user_first_idx').on(t.userId, t.firstAt),
 ])
 
 /**

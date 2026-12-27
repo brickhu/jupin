@@ -1145,6 +1145,25 @@ export interface ArticleStatsResponse {
 }
 
 /**
+ * ⭐ 关注的人里跟读过这一句的人（`GET /api/user/followee-readers?ids=…`，**按观看者算**）。
+ * ⚠️ 与公开的 `ArticleStats` 分开：这是"我关注的人"的社交信息，只在鉴权接口下发；
+ *    公开统计保持"对所有人都一样"。
+ */
+export interface FolloweeReadersItem {
+  articleId: string
+  /**
+   * 我关注的人里**已确认跟读**过这一句的昵称，最多 2 个；最近首次跟读（`participations.firstAt`）在前，
+   * 同名去重（避免"飞、飞"）。匿名 / 没关注任何人 / 没有 = []。
+   */
+  followeeNames: string[]
+}
+
+/** `GET /api/user/followee-readers?ids=…` 的响应（按请求的 ids 零值补齐） */
+export interface FolloweeReadersResponse {
+  items: FolloweeReadersItem[]
+}
+
+/**
  * ⭐⭐ 这一句的**参与记录**（`GET /api/participations?articleId=…`，公开）。
  *
  * 用户 2026-09 定：竞技场那一条"大而全"的接口（`/api/arenas/{articleId}`）拆掉，

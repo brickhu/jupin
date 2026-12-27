@@ -420,7 +420,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
             ? { score: record.pendingScore }
             : null,
       },
-      stats: { participants, favorites: favCount },
+      stats: { participants, favorites: favCount, followeeNames: me.getFolloweeNames(id) },
       avatars: (avatarsCache[id]?.list ?? info.avatars).slice(0, 4),
       fav: favCache[id] === true ? true : favCache[id] === false ? false : info.fav,
       title: titleOf(),
@@ -877,7 +877,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         .catch(() => {})
     }
     try {
-      await ensureStats([articleId])
+      await ensureStats([articleId], { withFolloweeNames: true })
     } catch {
       /* 统计失败保持未知（不写 0） */
     }

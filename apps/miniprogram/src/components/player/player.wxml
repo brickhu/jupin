@@ -110,7 +110,7 @@
             <text class="text-sm leading-[1.6]">{{item.translation}}</text><text wx:if="{{item.author}}" class="inline-block ml-[0.35em] text-sm leading-[1.6]">— {{item.author}}</text>
           </view>
 
-          <!-- ⭐ 译文下面一行：左 = 头像堆叠 + 「N人读」+ ›；右 = 收藏 / 分享 -->
+          <!-- ⭐ 译文下面一行：左 = 头像堆叠 + 「N人跟读」（可点名关注的人）+ ›；右 = 收藏 / 分享 -->
           <view wx:if="{{!item.loading && index === cur}}"
                 class="flex items-center justify-between overflow-hidden transition-[opacity,transform,max-height,margin] duration-[260ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{phase === 'idle' ? 'mt-3 max-h-[120rpx] opacity-100 translate-y-0' : 'mt-0 max-h-0 opacity-0 -translate-y-[6rpx] pointer-events-none'}}"
                 style="padding-left:{{item.insetRpx}}rpx;padding-right:{{item.insetRpx}}rpx">

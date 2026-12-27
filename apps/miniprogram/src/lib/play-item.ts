@@ -162,7 +162,7 @@ export async function loadPlayItemInfo(
       statsReady = true
     } else {
       try {
-        await ensureStats([id])
+        await ensureStats([id], { withFolloweeNames: true })
         const ps = me.getArticleStats(id)
         const fav = me.getFavoriteCount(id)
         statsReady = ps !== null && fav !== null
