@@ -27,19 +27,6 @@
 
 ## 在做
 
-- [ ] **B453** **全局通知中心：点赞 / 新关注 / 关注的人读了新句子**
-  · 用户 2026-12-27：现在还是缺少一个全局的通知系统 —— 给某个用户点赞、关注某个用户、这个用户读了新句子，都没办法通知到另一个人。
-  · 站内通知表 `notifications`（recipient_id / actor_id / kind / target_key / article_id / participation_id / read_at / created_at），
-    唯一键 `(recipient_id, kind, actor_id, target_key)` 去重；三类触发：参与点赞 → 参与记录主人；新关注 → 被关注者；
-    首次读完一句（`article_views.read_count` 0→1 的首次出分）→ 当时的所有粉丝（批量、幂等）。自赞 / 自关不通知，取赞 / 取关不撤回。
-  · `GET /api/user/notifications`（列表 + unreadCount + 游标）、`GET /api/user/notifications/unread-count`、
-    `POST /api/user/notifications/read`（`{ids}` 或 `{all:true}`）；只给收件人自己看。
-  · 小程序：全局用户面板菜单新增「通知」（铃铛图标 + `N 条未读`）；二级页 `pages/me/notifications/notifications`
-    倒序列表（头像 / 文案 / 相对时间 / 未读点）、点击标已读并跳转（like → 本句排行榜、read → 本句详情、follow → 对方主页）、
-    全部已读、上拉续页、空态 / 错误重试。只做站内，不接微信订阅消息。
-  **做完的标志**：迁移 / shared 类型 / OpenAPI schema / 路由与触发点对齐；三类通知幂等去重且排除自己；
-    用户面板入口未读数与通知页未读状态一致；端侧 page 测试 + 服务端契约测试通过；全量 `pnpm check` 绿。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3734,6 +3721,19 @@
   · 用户 2026-12-27：为什么不是直接 `.jupin/content/audio`？—— 上一笔只把草稿/预览放进了 `.jupin`，`audio-assets.ts` 的 OUT 等仍写 skill 根的 `content/audio`。
   · 把 `.jupin/content/audio`、`.jupin/content/articles` 以及 push 后删缓存的两处路径统一收进 `.jupin`；文档同步。
   **做完的标志**：skill 内所有 content 缓存路径都在 `$SKILL_DIR/.jupin/content/` 下；构建后的 engine 中有 `.jupin/content/audio`；文档没有旧的 `content/audio` 路径。
+
+- [x] **B453** **全局通知中心：点赞 / 新关注 / 关注的人读了新句子**
+  · 用户 2026-12-27：现在还是缺少一个全局的通知系统 —— 给某个用户点赞、关注某个用户、这个用户读了新句子，都没办法通知到另一个人。
+  · 站内通知表 `notifications`（recipient_id / actor_id / kind / target_key / article_id / participation_id / read_at / created_at），
+    唯一键 `(recipient_id, kind, actor_id, target_key)` 去重；三类触发：参与点赞 → 参与记录主人；新关注 → 被关注者；
+    首次读完一句（`article_views.read_count` 0→1 的首次出分）→ 当时的所有粉丝（批量、幂等）。自赞 / 自关不通知，取赞 / 取关不撤回。
+  · `GET /api/user/notifications`（列表 + unreadCount + 游标）、`GET /api/user/notifications/unread-count`、
+    `POST /api/user/notifications/read`（`{ids}` 或 `{all:true}`）；只给收件人自己看。
+  · 小程序：全局用户面板菜单新增「通知」（铃铛图标 + `N 条未读`）；二级页 `pages/me/notifications/notifications`
+    倒序列表（头像 / 文案 / 相对时间 / 未读点）、点击标已读并跳转（like → 本句排行榜、read → 本句详情、follow → 对方主页）、
+    全部已读、上拉续页、空态 / 错误重试。只做站内，不接微信订阅消息。
+  **做完的标志**：迁移 / shared 类型 / OpenAPI schema / 路由与触发点对齐；三类通知幂等去重且排除自己；
+    用户面板入口未读数与通知页未读状态一致；端侧 page 测试 + 服务端契约测试通过；全量 `pnpm check` 绿。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
