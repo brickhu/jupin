@@ -10,6 +10,12 @@ describe('readerLabelOf —— N人跟读 / 点名关注的人', () => {
     expect(readerLabelOf(1)).toBe('1人跟读')
   })
 
+  it('确认 0 人跟读 → 暂无人跟读（即使有脏的名字也不点名）', () => {
+    expect(readerLabelOf(0, [])).toBe('暂无人跟读')
+    expect(readerLabelOf(0)).toBe('暂无人跟读')
+    expect(readerLabelOf(0, ['飞'])).toBe('暂无人跟读')
+  })
+
   it('只有飞跟读（全句仅 1 人）→ 飞跟读过', () => {
     expect(readerLabelOf(1, ['飞'])).toBe('飞跟读过')
   })
@@ -34,9 +40,9 @@ describe('readerLabelOf —— N人跟读 / 点名关注的人', () => {
     expect(readerLabelOf(2, ['飞', '云'])).toBe('飞、云跟读过')
   })
 
-  it('人数未知 / 0 → 空文案（不知道就不画，不画成 0 人）', () => {
+  it('人数未知 → 空文案（不知道就不画；与确认 0 人的「暂无人跟读」分开）', () => {
     expect(readerLabelOf(null, ['飞'])).toBe('')
     expect(readerLabelOf(undefined, ['飞'])).toBe('')
-    expect(readerLabelOf(0, ['飞'])).toBe('')
+    expect(readerLabelOf(-1, ['飞'])).toBe('')
   })
 })
