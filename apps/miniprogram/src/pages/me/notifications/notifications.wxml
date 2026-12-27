@@ -1,0 +1,57 @@
+<!--
+  ⭐ 通知中心（prd §7.13，2026-12-27 定）：
+     全局用户面板菜单「通知」进来。倒序列表：头像 + 文案 + 句子原文 + 相对时间 + 未读点。
+     ⚠️ 三种通知的文案与去向由 lib/notifications-view 给出，模板不做 kind 分支。
+-->
+<view class="px-4 pb-[60rpx] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
+
+  <boot-overlay />
+  <nav-bar id="nav" title="通知" />
+
+  <!-- 页头：未读数 + 全部已读 -->
+  <view class="flex items-center justify-between mt-2 mb-3">
+    <text class="text-26rpx text-page-on/50">{{unreadCount > 0 ? unreadCount + ' 条未读' : '没有未读通知'}}</text>
+    <text wx:if="{{unreadCount > 0}}" class="text-26rpx text-accent px-2 py-1" bindtap="onReadAll">{{readingAll ? '处理中…' : '全部已读'}}</text>
+  </view>
+
+  <!-- 列表：未读行有浅底 + 头像右上角红点；已读行没有 -->
+  <view wx:for="{{rows}}" wx:key="id"
+        class="flex items-start gap-3 p-3 rounded-md mb-2 {{item.read ? '' : 'bg-page-1'}}"
+        data-index="{{index}}" bindtap="onTapRow" hover-class="opacity-70">
+    <view class="relative shrink-0">
+      <image class="w-3n h-3n rounded-full bg-page-2" src="{{item.avatarSrc}}" mode="aspectFill" />
+      <view wx:if="{{!item.read}}" class="absolute top-0 right-0 w-0.5n h-0.5n rounded-full bg-accent"></view>
+    </view>
+    <view class="flex-1 min-w-0">
+      <view class="flex items-start gap-2">
+        <text class="flex-1 text-sm text-page-on leading-tight"><text class="font-600">{{item.actorName}}</text>{{item.actionText}}</text>
+        <text class="text-xxs text-page-on/40 shrink-0 leading-tight">{{item.timeText}}</text>
+      </view>
+      <text wx:if="{{item.quoteText}}" class="block mt-1 text-26rpx text-page-on/50 truncate">{{item.quoteText}}</text>
+    </view>
+  </view>
+
+  <!-- 空态：说清怎么才会有 -->
+  <view wx:if="{{!loading && !error && rows.length === 0}}" class="pt-20 flex flex-col items-center gap-2 px-4">
+    <text class="text-sm text-page-on/50">还没有通知</text>
+    <text class="text-xs text-page-on/40 text-center leading-[1.6]">别人给你点赞或关注你、你关注的人读了新句子时，会出现在这里</text>
+  </view>
+
+  <!-- 首屏加载中 -->
+  <view class="pt-20 text-center" wx:if="{{loading}}">
+    <text class="text-xs text-page-on/50">加载中…</text>
+  </view>
+
+  <!-- 加载更早 -->
+  <view wx:if="{{nextCursor !== null}}" class="mt-4 text-center py-[20rpx] rounded-full bg-page-1 text-page-on/50 text-26rpx"
+        bindtap="onMore" hover-class="opacity-60">
+    {{loadingMore ? '加载中…' : '加载更早的通知'}}
+  </view>
+
+  <!-- 连不上：不清空已经画出来的列表，只给错误条 + 重试 -->
+  <view wx:if="{{error}}" class="bg-error/10 border-l-[6rpx] border-solid border-error rounded-xs p-3 mt-3">
+    <text class="text-xs text-error leading-[1.6]">{{error}}</text>
+    <text class="text-xs text-accent ml-2" bindtap="onRetry">重试</text>
+  </view>
+
+</view>

@@ -1537,6 +1537,58 @@ export interface FollowStateResponse {
   followerCount: number
 }
 
+/* ---------- ⭐ 站内通知（prd §7.13，2026-12-27 定） ---------- */
+
+/**
+ * 通知的三种来源：
+ *   · `like`   —— 别人给你的已确认参与点了赞（发给参与记录主人）
+ *   · `follow` —— 别人关注了你（发给被关注者）
+ *   · `read`   —— 你关注的人第一次读完一句新句子（发给当时关注他的每个人）
+ */
+export type NotificationKind = 'like' | 'follow' | 'read'
+
+/** 做出动作的人（列表展示头像 / 昵称；avatarUrl 仍是云 fileID，端侧换址） */
+export interface NotificationActor {
+  id: number
+  nickname: string | null
+  avatarUrl: string | null
+}
+
+/** ⭐ 通知中心的一条（`GET /api/user/notifications`） */
+export interface NotificationItem {
+  id: number
+  kind: NotificationKind
+  actor: NotificationActor
+  /** 关联句子（follow 没有） */
+  articleId: string | null
+  /** 句子原文（follow 没有；句子下架后仍给原文） */
+  articleText: string | null
+  /** 被赞的参与记录（只有 like 有） */
+  participationId: string | null
+  /** 通知产生的时刻（ISO） */
+  createdAt: string
+  /** 收件人读没读（与 kind='read' 的「读了句子」无关） */
+  read: boolean
+}
+
+/** 通知列表 + 未读数（倒序游标分页：cursor = 上一条的 id） */
+export interface NotificationListResponse {
+  items: NotificationItem[]
+  /** 下一页游标：把最后一条 id 当 cursor 传回；null = 到底了 */
+  nextCursor: number | null
+  unreadCount: number
+}
+
+/** `GET /api/user/notifications/unread-count` 的响应 */
+export interface NotificationUnreadResponse {
+  unreadCount: number
+}
+
+/** `POST /api/user/notifications/read` 的响应（这次标记之后的权威未读数） */
+export interface NotificationReadResponse {
+  unreadCount: number
+}
+
 /**
  * ⭐ 「我的挑战」列表里的一条（GET /api/user/challenges）。
  *

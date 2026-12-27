@@ -97,6 +97,11 @@ export const ROUTES = {
   energyLedger: { url: '/pages/me/energy/ledger', route: 'pages/me/energy/ledger' },
   /** ⭐ 积分详情（独立页；用户面板右上角积分数入口进来，用户 2026-12-25） */
   points: { url: '/pages/me/points/points', route: 'pages/me/points/points' },
+  /** ⭐ 通知中心（独立页；全局用户面板菜单「通知」进来，prd §7.13） */
+  notifications: {
+    url: '/pages/me/notifications/notifications',
+    route: 'pages/me/notifications/notifications',
+  },
 } as const
 
 /** 加入页 —— 认不出身份时统一落到这里（用户 2026-09 定的去处） */

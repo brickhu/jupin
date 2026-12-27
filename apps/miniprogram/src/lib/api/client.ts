@@ -17,6 +17,9 @@ import type {
   ProfileUpdateResponse,
   UserProfileResponse,
   FollowStateResponse,
+  NotificationListResponse,
+  NotificationUnreadResponse,
+  NotificationReadResponse,
   ArticleFavoriteCountsResponse,
   ArticlePlayStatsResponse,
   FavoritedResponse,
@@ -1597,6 +1600,33 @@ export function followUser(userId: number): Promise<FollowStateResponse> {
 
 export function unfollowUser(userId: number): Promise<FollowStateResponse> {
   return request<FollowStateResponse>('/api/user/follows/' + userId, { method: 'DELETE' })
+}
+
+/**
+ * ⭐ **站内通知**（prd §7.13）—— 三条都在鉴权的 `/api/user/notifications` 下。
+ *
+ * · `fetchNotifications(cursor)` 列表（倒序，游标 = 上一页最后一条 id）+ 未读数；
+ * · `fetchNotificationUnreadCount()` 只要未读数（用户面板菜单入口用）；
+ * · `markNotificationsRead({ ids })` / `{ all: true }` 标已读，回来的是权威未读数。
+ */
+export function fetchNotifications(cursor?: number | null, limit = 20): Promise<NotificationListResponse> {
+  const parts: string[] = ['limit=' + limit]
+  if (cursor !== undefined && cursor !== null) parts.push('cursor=' + cursor)
+  return request<NotificationListResponse>('/api/user/notifications?' + parts.join('&'))
+}
+
+export function fetchNotificationUnreadCount(): Promise<NotificationUnreadResponse> {
+  return request<NotificationUnreadResponse>('/api/user/notifications/unread-count')
+}
+
+export function markNotificationsRead(input: {
+  ids?: number[]
+  all?: boolean
+}): Promise<NotificationReadResponse> {
+  return request<NotificationReadResponse>('/api/user/notifications/read', {
+    method: 'POST',
+    data: input,
+  })
 }
 
 /**

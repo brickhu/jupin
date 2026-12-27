@@ -22,6 +22,7 @@ import { challengeRoutes, profileRoutes } from './routes/public'
 import { favoritesRoutes, favoritedRoutes } from './routes/favorites'
 import { participationLikesRoutes } from './routes/participation-likes'
 import { followsRoutes } from './routes/follows'
+import { notificationsRoutes } from './routes/notifications'
 import { dictRoutes } from './routes/dict'
 import { vocabRoutes } from './routes/vocab'
 import { articleRoutes } from './routes/article'
@@ -314,6 +315,11 @@ app.route('/api/user/favorites', favoritesRoutes)
 app.route('/api/user/participation-likes', participationLikesRoutes)
 /** ⭐ 关注 / 取关（2026-12-25）：单向、幂等 —— 同样在 /api/user/* 下受鉴权保护。 */
 app.route('/api/user/follows', followsRoutes)
+/**
+ * ⭐ **站内通知中心**（prd §7.13，2026-12-27）：列表 / 未读数 / 标已读。
+ * 挂 `/api/user/*` 下 ⇒ 只有收件人自己能看到自己的通知。
+ */
+app.route('/api/user/notifications', notificationsRoutes)
 /**
  * ⭐ **生词本**：列表 / 加入 / 移出 / 已掌握 / 到期复习（prd §7.12）。
  * 挂 `/api/user/vocab` ⇒ 自动受 `/api/user/*` 的鉴权保护。

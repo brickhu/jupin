@@ -1,7 +1,7 @@
 declare const __MP_BUILD_TIME__: string
 import type { StreakView } from '@jushuo/shared'
 
-import { fetchMe, fetchVocabSummary, listFavorites } from '../../lib/api/client'
+import { fetchMe, fetchNotificationUnreadCount, fetchVocabSummary, listFavorites } from '../../lib/api/client'
 import { openJoinPage, openProfilePage } from '../../lib/join'
 import { resolveAvatarSrc } from '../../lib/avatar'
 import { hashAvatarUrl } from '../../lib/hash-avatar'
@@ -9,6 +9,7 @@ import {
   openCollectionPage,
   openCookiesPage,
   openEnergyPage,
+  openNotificationsPage,
   openParticipationsPage,
   openPointsPage,
   openProfileHomePage,
@@ -61,6 +62,8 @@ interface MenuEntry {
 }
 
 const MENU: MenuEntry[] = [
+    /** ⭐ 站内通知中心（prd §7.13）：右侧是未读数；没有未读就不显示 */
+    { key: 'notifications', icon: 'mdi:bell-outline', text: '通知' },
     { key: 'participations', icon: 'mdi:book-open-outline', text: '读过的金句' },
     { key: 'collection', icon: 'clarity:favorite-line', text: '喜欢的金句' },
     /**
@@ -115,8 +118,7 @@ Component({
      */
     /**
      * ⭐ 菜单项。
-     * ⚠️ 「通知」暂时没有页面 —— 点了给一句「敬请期待」，
-     *    而不是留一个点了没反应的死链接（那看起来就像坏了）。
+     * ⭐ 第一项「通知」是全局通知中心（prd §7.13）的唯一入口；右侧未读数由 refresh() 拉。
      * ⚠️ 图标写的是 **iconify 名**（不是 emoji）：彩色 emoji 在深浅底上会打架，
      *    图标字体跟随文字颜色。名单见 lib/icon-names.ts（自动生成）。
      *    ⚠️ 直接把名字交给 <ui-icon name="…"> 渲染 —— wxml 拿不到 TS 函数，
@@ -132,6 +134,8 @@ Component({
     vocabDueCount: 0,
     /** ⭐ 当前积分（只增不减；右上角入口，用户 2026-12-25 定） */
     pointsText: '0',
+    /** ⭐ 未读通知数（「通知」菜单右侧的 `N 条未读`；0 时不显示） */
+    notificationUnreadCount: 0,
     /** ⭐ 能量主文案：无限期固定 100%，否则「80%」 */
     energyText: '0%',
     /** 饼干余额（1.1k / 100k / 1m） */
@@ -208,7 +212,11 @@ Component({
            *    所以写「今天 N」；0 个就整块不显示（不画「今天 0」）。
            */
           const auto =
-            m.key === 'vocab'
+            m.key === 'notifications'
+              ? this.data.notificationUnreadCount > 0
+                ? this.data.notificationUnreadCount + ' 条未读'
+                : ''
+              : m.key === 'vocab'
               ? this.data.vocabDueCount > 0
                 ? '今天 ' + this.data.vocabDueCount
                 : ''
@@ -249,13 +257,18 @@ Component({
         console.warn('[user-sheet] 刷新用户资料失败：' + (err as Error).message)
       }
       /**
-       * ⭐ 菜单右侧的两个数字（收藏数 / 生词本今日到期）—— **并行拉**：
-       *    串行会让面板在慢网下多等一个往返，而这两个数互不依赖。
+       * ⭐ 菜单右侧的三个数字（收藏数 / 生词本今日到期 / 未读通知）—— **并行拉**：
+       *    串行会让面板在慢网下多等两个往返，而这三个数互不依赖。
        * ⚠️ 任何一个失败都只沿用上次的数字，不影响面板打开。
        */
-      const [fav, vocab] = await Promise.allSettled([listFavorites(), fetchVocabSummary()])
+      const [fav, vocab, notice] = await Promise.allSettled([
+        listFavorites(),
+        fetchVocabSummary(),
+        fetchNotificationUnreadCount(),
+      ])
       if (fav.status === 'fulfilled') this.setData({ favoritesCount: fav.value.items.length })
       if (vocab.status === 'fulfilled') this.setData({ vocabDueCount: vocab.value.dueCount })
+      if (notice.status === 'fulfilled') this.setData({ notificationUnreadCount: notice.value.unreadCount })
       this.refreshView()
     },
 
@@ -291,6 +304,10 @@ Component({
 
       if (key === 'participations') {
         openParticipationsPage()
+        return
+      }
+      if (key === 'notifications') {
+        openNotificationsPage()
         return
       }
       if (key === 'collection') {

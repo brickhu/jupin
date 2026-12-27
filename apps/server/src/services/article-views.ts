@@ -16,11 +16,15 @@
  * ⚠️ 为什么不在提交链路里顺带记：提交是**服务端自己知道**的，但"刷到"只有客户端知道；
  *    两者走同一个接口（带/不带 score）才能保证口径一致。
  * ⚠️ 上限：`intervalDays` 封顶 120 天 —— 不封顶的话老句子会永远不再出现。
+ * ⚠️ **首次读完**（`readCount` 0→1 的那次带分上报）会给读者当时的每个粉丝发一条站内通知
+ *    （prd §7.13 `read`）。只在这一次发：后面重读不再发，后来才关注的人也收不到旧句子的动态。
+ *    曝光（不带 score）不算读完；整个记录 + 通知在同一个事务里。
  */
 import { and, eq, inArray } from 'drizzle-orm'
 
 import { db } from '../db'
 import { articleViews } from '../db/schema'
+import { notifyFollowersOfRead } from './notifications'
 
 /** 一次上报里的一条 */
 export interface ViewRecord {
@@ -54,62 +58,74 @@ export async function recordArticleViews(userId: number, items: ViewRecord[]): P
   const ids = Array.from(new Set(items.map((x) => String(x.articleId ?? '').trim()).filter(Boolean)))
   if (ids.length === 0) return 0
 
-  /** 先读出现有行，才能在 JS 里算间隔（MySQL 没有方便的 upsert + 表达式组合） */
-  const existing = await db
-    .select()
-    .from(articleViews)
-    .where(and(eq(articleViews.userId, userId), inArray(articleViews.articleId, ids)))
-  const byId = new Map(existing.map((r) => [r.articleId, r]))
+  return db.transaction(async (tx) => {
+    /** 先读出现有行，才能在 JS 里算间隔（MySQL 没有方便的 upsert + 表达式组合） */
+    const existing = await tx
+      .select()
+      .from(articleViews)
+      .where(and(eq(articleViews.userId, userId), inArray(articleViews.articleId, ids)))
+    const byId = new Map(existing.map((r) => [r.articleId, r]))
 
-  let written = 0
-  for (const raw of items) {
-    const articleId = String(raw.articleId ?? '').trim()
-    if (!articleId) continue
-    const prev = byId.get(articleId)
-    const score = typeof raw.score === 'number' && Number.isFinite(raw.score) ? Math.round(raw.score) : null
+    /** 这一批里「首次读完」的句子 —— 等所有写入完成后统一发通知（同一个事务） */
+    const firstReads: string[] = []
+    let written = 0
+    for (const raw of items) {
+      const articleId = String(raw.articleId ?? '').trim()
+      if (!articleId) continue
+      const prev = byId.get(articleId)
+      const score = typeof raw.score === 'number' && Number.isFinite(raw.score) ? Math.round(raw.score) : null
 
-    if (!prev) {
-      const intervalDays = score === null ? 1 : nextIntervalDays(1, score)
-      await db
-        .insert(articleViews)
-        .values({
-          userId,
-          articleId,
-          firstSeenAt: now,
-          lastSeenAt: now,
-          impressions: 1,
-          readCount: score === null ? 0 : 1,
-          lastScore: score ?? -1,
-          bestScore: score ?? -1,
-          intervalDays,
-          dueAt: new Date(now.getTime() + intervalDays * DAY_MS),
-        })
-        .onDuplicateKeyUpdate({ set: { lastSeenAt: now, impressions: 1 } })
+      if (!prev) {
+        const intervalDays = score === null ? 1 : nextIntervalDays(1, score)
+        await tx
+          .insert(articleViews)
+          .values({
+            userId,
+            articleId,
+            firstSeenAt: now,
+            lastSeenAt: now,
+            impressions: 1,
+            readCount: score === null ? 0 : 1,
+            lastScore: score ?? -1,
+            bestScore: score ?? -1,
+            intervalDays,
+            dueAt: new Date(now.getTime() + intervalDays * DAY_MS),
+          })
+          .onDuplicateKeyUpdate({ set: { lastSeenAt: now, impressions: 1 } })
+        if (score !== null) firstReads.push(articleId)
+        written++
+        continue
+      }
+
+      if (score === null) {
+        await tx
+          .update(articleViews)
+          .set({ lastSeenAt: now, impressions: prev.impressions + 1 })
+          .where(and(eq(articleViews.userId, userId), eq(articleViews.articleId, articleId)))
+      } else {
+        const intervalDays = nextIntervalDays(prev.intervalDays, score)
+        await tx
+          .update(articleViews)
+          .set({
+            lastSeenAt: now,
+            impressions: prev.impressions + 1,
+            readCount: prev.readCount + 1,
+            lastScore: score,
+            bestScore: Math.max(prev.bestScore, score),
+            intervalDays,
+            dueAt: new Date(now.getTime() + intervalDays * DAY_MS),
+          })
+          .where(and(eq(articleViews.userId, userId), eq(articleViews.articleId, articleId)))
+        /** 之前只是刷到过（readCount 0）⇒ 这一次是第一次读完 */
+        if (prev.readCount === 0) firstReads.push(articleId)
+      }
       written++
-      continue
     }
 
-    if (score === null) {
-      await db
-        .update(articleViews)
-        .set({ lastSeenAt: now, impressions: prev.impressions + 1 })
-        .where(and(eq(articleViews.userId, userId), eq(articleViews.articleId, articleId)))
-    } else {
-      const intervalDays = nextIntervalDays(prev.intervalDays, score)
-      await db
-        .update(articleViews)
-        .set({
-          lastSeenAt: now,
-          impressions: prev.impressions + 1,
-          readCount: prev.readCount + 1,
-          lastScore: score,
-          bestScore: Math.max(prev.bestScore, score),
-          intervalDays,
-          dueAt: new Date(now.getTime() + intervalDays * DAY_MS),
-        })
-        .where(and(eq(articleViews.userId, userId), eq(articleViews.articleId, articleId)))
+    /** ⭐ 首次读完 → 通知读者**此刻**的每个粉丝（批量 + 幂等；没有粉丝就什么都不写） */
+    for (const articleId of new Set(firstReads)) {
+      await notifyFollowersOfRead(userId, articleId, tx)
     }
-    written++
-  }
-  return written
+    return written
+  })
 }

@@ -46,6 +46,11 @@ import type {
   ProfileWeekly,
   UserProfileResponse,
   FollowStateResponse,
+  NotificationActor,
+  NotificationItem,
+  NotificationListResponse,
+  NotificationReadResponse,
+  NotificationUnreadResponse,
   ParticipationRecord,
   ParticipationsResponse,
   WxacodeResponse,
@@ -1474,6 +1479,52 @@ export const FollowStateResponseSchema = okEnvelope(
     .openapi('FollowStateResponse'),
 )
 
+/* ---------- ⭐ 站内通知（prd §7.13） ---------- */
+
+/** 做出动作的人（头像仍是云 fileID，端侧换址） */
+export const NotificationActorSchema = z
+  .object({
+    id: z.number().int(),
+    nickname: z.string().nullable(),
+    avatarUrl: z.string().nullable(),
+  })
+  .openapi('NotificationActor')
+
+/** 通知中心的一条：三种 kind（like / follow / read）共用这一种形状 */
+export const NotificationItemSchema = z
+  .object({
+    id: z.number().int(),
+    kind: z.enum(['like', 'follow', 'read']),
+    actor: NotificationActorSchema,
+    articleId: z.string().nullable(),
+    articleText: z.string().nullable(),
+    participationId: z.string().nullable(),
+    createdAt: z.string(),
+    read: z.boolean(),
+  })
+  .openapi('NotificationItem')
+
+/** `GET /api/user/notifications` —— 倒序列表 + 未读数 + 游标 */
+export const NotificationListResponseSchema = okEnvelope(
+  z
+    .object({
+      items: z.array(NotificationItemSchema),
+      nextCursor: z.number().int().nullable(),
+      unreadCount: z.number().int().min(0),
+    })
+    .openapi('NotificationListResponse'),
+)
+
+/** `GET /api/user/notifications/unread-count` */
+export const NotificationUnreadResponseSchema = okEnvelope(
+  z.object({ unreadCount: z.number().int().min(0) }).openapi('NotificationUnreadResponse'),
+)
+
+/** `POST /api/user/notifications/read` —— 标记之后的权威未读数 */
+export const NotificationReadResponseSchema = okEnvelope(
+  z.object({ unreadCount: z.number().int().min(0) }).openapi('NotificationReadResponse'),
+)
+
 /* ---------- ⭐ 词典与生词本（prd §7.12） ---------- */
 
 export const DictPhoneticSchema = z
@@ -1772,6 +1823,20 @@ type _UserProfileParity = Equal<z.infer<typeof PublicProfileResponseSchema>['dat
 type _ProfileWeeklyParity = Equal<z.infer<typeof ProfileWeeklySchema>, ProfileWeekly>
 type _ProfileLevelStatParity = Equal<z.infer<typeof ProfileLevelStatSchema>, ProfileLevelStat>
 type _FollowStateParity = Equal<z.infer<typeof FollowStateResponseSchema>['data'], FollowStateResponse>
+type _NotificationActorParity = Equal<z.infer<typeof NotificationActorSchema>, NotificationActor>
+type _NotificationItemParity = Equal<z.infer<typeof NotificationItemSchema>, NotificationItem>
+type _NotificationListParity = Equal<
+  z.infer<typeof NotificationListResponseSchema>['data'],
+  NotificationListResponse
+>
+type _NotificationUnreadParity = Equal<
+  z.infer<typeof NotificationUnreadResponseSchema>['data'],
+  NotificationUnreadResponse
+>
+type _NotificationReadParity = Equal<
+  z.infer<typeof NotificationReadResponseSchema>['data'],
+  NotificationReadResponse
+>
 
 // ⚠️ 这两个常量是为了让上面三个类型别名**不被 TS 当成未使用而忽略**（noUnusedLocals 场景）。
 //    它们没有任何运行期意义，但删掉会让上面的漂移检查静默失效。
@@ -1834,7 +1899,12 @@ const _parityChecks: [
   _ProfileWeeklyParity,
   _ProfileLevelStatParity,
   _FollowStateParity,
-] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true]
+  _NotificationActorParity,
+  _NotificationItemParity,
+  _NotificationListParity,
+  _NotificationUnreadParity,
+  _NotificationReadParity,
+] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true]
 void _parityChecks
 
 /**

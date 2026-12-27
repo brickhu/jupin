@@ -18,7 +18,8 @@
         "energy/energy",
         "energy/ledger",
         "cookies/cookies",
-        "points/points"
+        "points/points",
+        "notifications/notifications"
       ]
     },
     {

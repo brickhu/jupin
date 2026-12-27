@@ -67,6 +67,7 @@ const P = {
   favorites: 'apps/server/src/services/favorites.ts',
   participationLikes: 'apps/server/src/services/participation-likes.ts',
   follows: 'apps/server/src/services/follows.ts',
+  notifications: 'apps/server/src/services/notifications.ts',
   userService: 'apps/server/src/services/user.ts',
   userRoute: 'apps/server/src/routes/user.ts',
   authRoute: 'apps/server/src/routes/auth.ts',
@@ -131,6 +132,15 @@ const TABLE_OWNERS: Record<string, TableRule> = {
   user_follows: {
     owners: [P.follows],
     note: 'setFollow（关注 / 取关）',
+  },
+  /**
+   * ⭐ **站内通知**（prd §7.13，2026-12-27）：唯一写入方 services/notifications.ts。
+   * 三类触发的写入都在各自事务里调它（notifyParticipationLike / notifyFollow / notifyFollowersOfRead）。
+   * 收件人自己标已读（markNotificationsRead）也在这一个文件里 —— 通知行的读写都归它。
+   */
+  notifications: {
+    owners: [P.notifications],
+    note: 'notify* 写通知；markNotificationsRead 标已读（读/改都只在这里）',
   },
   /**
    * ⭐ **词典词条缓存**：全站词级缓存（prd §7.12）。

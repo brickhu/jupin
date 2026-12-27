@@ -3,6 +3,7 @@ import { and, count, eq } from 'drizzle-orm'
 import { db } from '../db'
 import { participationLikes, participations } from '../db/schema'
 import { confirmedParticipation } from './participation-filter'
+import { notifyParticipationLike } from './notifications'
 
 /**
  * ⭐⭐ **参与点赞**（2026-12-18 用户定）—— 赞的是**参与记录**（一人一句一行），
@@ -13,6 +14,8 @@ import { confirmedParticipation } from './participation-filter'
  * ⚠️ 只允许给**已确认的参与**（`bestSubmissionId` 非空，`confirmedParticipation`）点赞——
  *    待确认的参与还没上榜，不该有点赞入口；也防止往不存在的 participationId 攒脏行。
  * ⚠️ 点赞的人可以是这条参与记录的主人（自己也能给自己点）—— 用户没有限制这一条。
+ * ⚠️ 点赞会给参与记录的主人发一条站内通知（prd §7.13）；点赞行与通知同一个事务写，
+ *    通知用唯一键幂等去重，自己赞自己不通知（见 services/notifications.ts）。
  */
 
 /** 我在这句点过赞的参与记录 id（给排行榜卡片标「已赞」用） */
@@ -41,29 +44,36 @@ export async function setParticipationLike(
   liked: boolean,
 ): Promise<{ liked: boolean; likeCount: number } | null> {
   const [row] = await db
-    .select({ id: participations.id })
+    .select({ id: participations.id, userId: participations.userId, articleId: participations.articleId })
     .from(participations)
     .where(and(eq(participations.id, participationId), confirmedParticipation))
     .limit(1)
   if (!row) return null
 
-  if (liked) {
-    /** 幂等：重复 PUT 不会多出一行，也不改点赞时间（它是同一个开关，不是流水） */
-    await db.insert(participationLikes).ignore().values({ participationId, userId })
-  } else {
-    await db
-      .delete(participationLikes)
-      .where(
-        and(
-          eq(participationLikes.participationId, participationId),
-          eq(participationLikes.userId, userId),
-        ),
+  return db.transaction(async (tx) => {
+    if (liked) {
+      /** 幂等：重复 PUT 不会多出一行，也不改点赞时间（它是同一个开关，不是流水） */
+      await tx.insert(participationLikes).ignore().values({ participationId, userId })
+      /** ⭐ 站内通知：通知参与记录主人（幂等；自己赞自己不通知）—— 与点赞行同一个事务 */
+      await notifyParticipationLike(
+        { actorId: userId, ownerId: row.userId, articleId: row.articleId, participationId },
+        tx,
       )
-  }
+    } else {
+      await tx
+        .delete(participationLikes)
+        .where(
+          and(
+            eq(participationLikes.participationId, participationId),
+            eq(participationLikes.userId, userId),
+          ),
+        )
+    }
 
-  const [total] = await db
-    .select({ n: count() })
-    .from(participationLikes)
-    .where(eq(participationLikes.participationId, participationId))
-  return { liked, likeCount: Number(total?.n ?? 0) }
+    const [total] = await tx
+      .select({ n: count() })
+      .from(participationLikes)
+      .where(eq(participationLikes.participationId, participationId))
+    return { liked, likeCount: Number(total?.n ?? 0) }
+  })
 }

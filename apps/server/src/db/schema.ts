@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import {
-  mysqlTable, int, varchar, boolean, datetime, decimal, text, json, index, uniqueIndex, primaryKey,
+  mysqlTable, int, bigint, varchar, boolean, datetime, decimal, text, json, index, uniqueIndex, primaryKey,
 } from 'drizzle-orm/mysql-core'
 import {
   ARTICLE_ID_LENGTH,
@@ -1076,6 +1076,49 @@ export const userFollows = mysqlTable('user_follows', {
   primaryKey({ columns: [t.followerId, t.followeeId] }),
   /** 数粉丝 / 按时间往后翻（列表页以后会用） */
   index('user_follows_followee_time_idx').on(t.followeeId, t.createdAt),
+])
+
+/**
+ * ⭐⭐ **站内通知**（prd §7.13，2026-12-27 定）—— 全局只有这一张通知表。
+ *
+ * `kind` 三种（谁做了什么 → 发给谁）：
+ *   · `like`   别人给你的已确认参与点了赞            → 参与记录的主人；`targetKey = participationId`
+ *   · `follow` 别人关注了你                          → 被关注者；`targetKey = ''`
+ *   · `read`   你关注的人第一次读完一句新句子         → 当时关注他的每个人；`targetKey = articleId`
+ *
+ * ⚠️ 唯一键 `(recipient_id, kind, actor_id, target_key)` 是**幂等去重**的底：
+ *    重复点赞 / 关注（含取关后再关注）/ 同一句的首次读完只留一条。
+ *    `target_key` 用空串（不是 NULL）表示「这份动作没有额外目标」——
+ *    MySQL 唯一键里 NULL 互不相等，用 NULL 就去了个寂寞。
+ * ⚠️ `article_id` / `participation_id` 只给打开通知时定位用（点击去向），
+ *    不以它们为唯一键（一条通知可能来自一句话的不同参与，但去重以 `target_key` 为准）。
+ * ⚠️ `read_at` 是**收件人**读没读；`read` 这个 kind 的「读」是「读了句子」，两回事。
+ * ⚠️ 这句话下架了通知也不删：原文在 `articles.text`（不可修改），点开由句子页自己处理下架态。
+ */
+export const notifications = mysqlTable('notifications', {
+  id: bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+  /** 收到通知的人 */
+  recipientId: int('recipient_id').notNull().references(() => users.id),
+  /** 做出动作的人 */
+  actorId: int('actor_id').notNull().references(() => users.id),
+  /** like | follow | read */
+  kind: varchar('kind', { length: 16 }).notNull(),
+  /** 去重目标：like = participationId；read = articleId；follow = '' */
+  targetKey: varchar('target_key', { length: 64 }).notNull().default(''),
+  /** 关联句子（like / read 有；follow 为 null） */
+  articleId: varchar('article_id', { length: ARTICLE_ID_LENGTH }),
+  /** 被赞的参与记录（只有 like 有） */
+  participationId: varchar('participation_id', { length: PARTICIPATION_ID_LENGTH }),
+  /** 收件人什么时刻读的这条通知；null = 未读 */
+  readAt: datetime('read_at', { mode: 'date', fsp: 3 }),
+  createdAt: datetime('created_at', { mode: 'date', fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+}, (t) => [
+  /** ⭐ 幂等去重：同一动作只通知一次 */
+  uniqueIndex('notifications_dedupe_idx').on(t.recipientId, t.kind, t.actorId, t.targetKey),
+  /** 收件人的通知列表（倒序游标分页 = 比 id 小） */
+  index('notifications_recipient_time_idx').on(t.recipientId, t.id),
+  /** 未读数 */
+  index('notifications_recipient_unread_idx').on(t.recipientId, t.readAt),
 ])
 
 /** 订阅记录 */

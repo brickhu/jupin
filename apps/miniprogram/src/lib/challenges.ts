@@ -86,6 +86,14 @@ export function openPointsPage(): void {
   void goOnce(POINTS_PAGE, POINTS_ROUTE)
 }
 
+/**
+ * ⭐ 「通知中心」（prd §7.13）—— 全局用户面板菜单「通知」进来。
+ * ⚠️ 路径取 ROUTES.notifications（统一路由表）；在 pages/me/ 下 ⇒ 自动过身份门禁（goOnce）。
+ */
+export function openNotificationsPage(): void {
+  void goOnce(ROUTES.notifications.url, ROUTES.notifications.route)
+}
+
 /** 「参与场次」列表页 */
 const PARTICIPATIONS_PAGE = '/pages/me/participations/participations'
 /** 页面栈里那一页的 route 写法（无斜杠） */
