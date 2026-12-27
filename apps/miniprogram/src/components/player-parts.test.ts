@@ -98,6 +98,14 @@ describe('player 视图分拆', () => {
     expect(ACTIONS_WXML).not.toContain('text-primary')
   })
 
+  it('⭐ 跟读人数加载中：末尾箭头换 spinner；有文案后恢复箭头', () => {
+    expect(PEOPLE_WXML).toContain('wx:if="{{!peopleText}}"')
+    expect(PEOPLE_WXML).toContain('spinner-image')
+    expect(PEOPLE_WXML).toContain('name="mdi:loading"')
+    expect(PEOPLE_WXML).toContain('wx:else')
+    expect(PEOPLE_WXML).toContain('name="mdi:chevron-right"')
+  })
+
   it('⭐ 两个新组件都是纯工具类（没有自己的 WXSS）', () => {
     expect(existsSync(DIR + 'player-people/player-people.wxss')).toBe(false)
     expect(existsSync(DIR + 'player-actions/player-actions.wxss')).toBe(false)

@@ -23,5 +23,7 @@
     </block>
   </view>
   <text class="text-xs opacity-60 truncate">{{peopleText}}</text>
-  <ui-icon class="text-xs opacity-50" name="mdi:chevron-right" />
+  <!-- 人数还没拉到（peopleText 空）→ 右侧箭头换成 spinner；确认人数后恢复箭头 -->
+  <ui-icon wx:if="{{!peopleText}}" class="text-xs opacity-50 spinner-image" name="mdi:loading" />
+  <ui-icon wx:else class="text-xs opacity-50" name="mdi:chevron-right" />
 </view>
