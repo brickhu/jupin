@@ -207,11 +207,6 @@
 
 ### B. 工程
 
-- [ ] **B461** **首页浏览点词播原声：词尾留 120ms 缓冲，别硬掐最后一个音节**
-  · 用户 2026-12-27：点词到 endMs 就结束得很急促；尾音可能没读完。
-  · `onWordPlay` 调 `playAudioUrl` 的 segment 改为 `{ startMs, endMs: min(endMs + 120, audio.durationMs) }`（时长缺失不封顶）；旧无时间戳仍回退词典链路。
-  **做完的标志**：浏览态点词播原声尾部多留 120ms；测试守门常量与封顶；typecheck / 小程序 build 通过。
-
 ### A. 需要你拍板（产品 / 外部）
 
 - [ ] **B95** ~~页面逐步收敛（三处 AI 锐评）~~ —— **已作废（2026-11）**：
@@ -3789,6 +3784,11 @@
   · 共享：`endsWithPausePunctuation()`，`readingWordMarks` 标点词界丢弃 pauseAfter；reading 提示词改成“只在无标点的换气/长句拆分处写 /，标点后不写”。显示：详情页 readingWords / 播放控制器 wordPauseAfter 过滤已有标点的旧 pauseAfter。
   · 样式：pause 竖线 `opacity-50`（与连读弧一致），并用 `ml-[0.14em]` 把 link / pause / after 都居中到两词块之间的空白间隙。
   **做完的标志**：同样的标点词界不再生成也不显示 pauseAfter；无标点词界仍可用；相关单测 / 小程序 build 通过。
+
+- [x] **B461** **首页浏览点词播原声：词尾留 120ms 缓冲，别硬掐最后一个音节**
+  · 用户 2026-12-27：点词到 endMs 就结束得很急促；尾音可能没读完。
+  · `onWordPlay` 调 `playAudioUrl` 的 segment 改为 `{ startMs, endMs: min(endMs + 120, audio.durationMs) }`（时长缺失不封顶）；旧无时间戳仍回退词典链路。
+  **做完的标志**：浏览态点词播原声尾部多留 120ms；测试守门常量与封顶；typecheck / 小程序 build 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
