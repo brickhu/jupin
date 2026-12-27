@@ -9,6 +9,6 @@ pick="$1"
 if [ "$#" -ge 2 ] && [ -n "$2" ]; then
   draft="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
 else
-  draft="$(cd "$DIR/.." && pwd)/workspace/.jupin/draft.json"
+  draft="$(cd "$DIR/.." && pwd)/.jupin/draft.json"
 fi
 exec "$DIR/common.sh" build --draft "$draft" --pick "$pick"

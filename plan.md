@@ -207,6 +207,11 @@
 
 ### B. 工程
 
+- [ ] **B451** **jupin skill 的数据根随 skill 目录走：生产资料放 skill 根下的 `.jupin/`**
+  · 用户 2026-12-27：skill 和临时生产资料目录不在同一个 workspace，每次都要确认；skill 装到全局目录时，就在全局 skill 目录下建 `.jupin/`。
+  · `common.sh` 的 `JUPIN_HOME` 从 `$SKILL_DIR/workspace` 收到 `$SKILL_DIR`；`build.sh` 默认 draft 改 `.jupin/draft.json`；安装时建 `$SKILL_DIR/.jupin`；文档同步。旧 `workspace/` 不主动删（怕丢东西）。
+  **做完的标志**：已安装 skill 的 `preview.sh` 把 `preview.html` 写进 `~/.agents/skills/jupin/.jupin/`，不再是 `workspace/.jupin`；源码与文档没有旧 `workspace/` 路径。
+
 ### A. 需要你拍板（产品 / 外部）
 
 - [ ] **B95** ~~页面逐步收敛（三处 AI 锐评）~~ —— **已作废（2026-11）**：
