@@ -11,11 +11,15 @@ const INDEX = read('../index.ts')
 const LIKES = read('../services/participation-likes.ts')
 const FOLLOWS = read('../services/follows.ts')
 const VIEWS = read('../services/article-views.ts')
+const OPENAPI_SCHEMAS = read('../openapi/schemas.ts')
 
 /**
  * ⭐ 站内通知（prd §7.13，2026-12-27）：
  *   点赞 → 参与记录主人；新关注 → 被关注者；首次读完 → 当时的粉丝。
  *   三种通知幂等去重、排除自己、只给收件人自己看。
+ *
+ * ⭐ 可扩展 / 可配置（B457）：类型（文案 / 去向 / 是否带原文 / 去重 / 开关）只在 shared 的
+ *   NOTIFICATION_TYPES 目录里；服务端只有统一写入口 dispatchNotification，列表按目录解析展示元数据。
  */
 describe('通知中心 API', () => {
   it('挂在鉴权的 /api/user/notifications 下：列表 / 未读数 / 标已读', () => {
@@ -47,7 +51,7 @@ describe('通知中心 API', () => {
 })
 
 describe('通知表与幂等去重', () => {
-  it('notifications 表：三类 kind 的定位列 + read_at + created_at', () => {
+  it('notifications 表：通用定位列 + read_at + created_at（加类型不迁表）', () => {
     expect(SCHEMA).toContain("mysqlTable('notifications'")
     for (const col of ['recipientId', 'actorId', 'kind', 'targetKey', 'articleId', 'participationId', 'readAt', 'createdAt']) {
       expect(SCHEMA).toContain(col + ':')
@@ -65,14 +69,16 @@ describe('通知表与幂等去重', () => {
     expect(SERVICE).toContain('.ignore()')
     /** target_key 用空串不是 NULL —— MySQL 唯一键里 NULL 互不相等 */
     expect(SCHEMA).toContain("targetKey: varchar('target_key', { length: 64 }).notNull().default('')")
-    expect(SERVICE).toContain("targetKey: ''")
+    expect(SERVICE).toContain("def.dedupe === 'article'")
+    expect(SERVICE).toContain("def.dedupe === 'participation'")
   })
 
-  it('列表倒序 + 游标 (lt id) + nextCursor；未读只算 read_at IS NULL', () => {
+  it('列表倒序 + 游标 (lt id) + nextCursor；未读只算未读且是已知类型', () => {
     expect(SERVICE).toContain('desc(notifications.id)')
     expect(SERVICE).toContain('lt(notifications.id, cursor)')
     expect(SERVICE).toContain('nextCursor:')
     expect(SERVICE).toContain('isNull(notifications.readAt)')
+    expect(SERVICE).toContain('inArray(notifications.kind, NOTIFICATION_KINDS)')
     expect(SERVICE).toContain('read: r.readAt !== null')
     /** 返回前多取一条来判断还有没有下一页 */
     expect(SERVICE).toContain('.limit(size + 1)')
@@ -86,38 +92,92 @@ describe('通知表与幂等去重', () => {
   })
 })
 
-describe('三类触发点', () => {
-  it('点赞 → 参与记录主人；点赞行与通知同一事务、幂等；自己赞自己不通知', () => {
-    expect(LIKES).toContain("import { notifyParticipationLike } from './notifications'")
-    expect(LIKES).toContain('userId: participations.userId, articleId: participations.articleId')
-    expect(LIKES).toContain('await notifyParticipationLike(')
-    expect(LIKES).toContain('ownerId: row.userId')
-    expect(LIKES).toContain('participationId,')
-    expect(LIKES).toContain('db.transaction(async (tx) =>')
-    expect(SERVICE).toContain('if (!input.actorId || !input.ownerId || input.actorId === input.ownerId) return')
+describe('统一写入口 dispatchNotification（可扩展的核心）', () => {
+  it('只有一个写通知入口：不再有 notifyParticipateLike / notifyFollow / notifyFollowersOfRead 这类专属 helper', () => {
+    expect(SERVICE).toContain('export async function dispatchNotification(')
+    expect(SERVICE).not.toContain('notifyParticipationLike')
+    expect(SERVICE).not.toContain('notifyFollow')
+    expect(SERVICE).not.toContain('notifyFollowersOfRead')
   })
 
-  it('关注 → 被关注者；关系行与通知同一事务；重复关注 / 取关后再关注不重复发', () => {
-    expect(FOLLOWS).toContain("import { notifyFollow } from './notifications'")
-    expect(FOLLOWS).toContain('await notifyFollow(followerId, followeeId, tx)')
+  it('类型配置从 shared 目录查：未知 / 关停不写；按目录的 dedupe 生成 targetKey', () => {
+    expect(SERVICE).toContain("from '@jushuo/shared'")
+    expect(SERVICE).toContain('NOTIFICATION_KINDS')
+    expect(SERVICE).toContain('notificationTypeOf(input.kind)')
+    expect(SERVICE).toContain('if (!def || !def.enabled) return 0')
+    expect(SERVICE).toContain('const targetKey =')
+    expect(SERVICE).toContain("def.dedupe === 'article'")
+    expect(SERVICE).toContain("def.dedupe === 'participation'")
+  })
+
+  it('统一过滤自己与无效收件人，并批量幂等写', () => {
+    expect(SERVICE).toContain('id > 0 && id !== input.actorId')
+    expect(SERVICE).toContain('new Set(')
+    expect(SERVICE).toContain('for (let i = 0; i < rows.length; i += NOTIFY_BATCH)')
+    expect(SERVICE).toContain('.insert(notifications).ignore().values(rows.slice(i, i + NOTIFY_BATCH))')
+  })
+
+  it('目录要求的上下文字段缺失时直接抛错（接线错误不静默丢通知）', () => {
+    expect(SERVICE).toContain('def.dedupe === \'article\' || def.target !== \'profile\'')
+    expect(SERVICE).toContain('throw new Error(`通知 ${def.kind} 缺 articleId')
+    expect(SERVICE).toContain('throw new Error(`通知 ${def.kind} 缺 participationId')
+  })
+
+  it('列表的文案 / 去向 / 原文完全按目录解析，不按 kind 分支', () => {
+    expect(SERVICE).toContain('const def = notificationTypeOf(r.kind)')
+    expect(SERVICE).toContain('actionText: def.actionText,')
+    expect(SERVICE).toContain('type: def.target,')
+    expect(SERVICE).toContain('articleText: def.quote ? (r.articleText ?? null) : null,')
+    expect(SERVICE).not.toContain("' 赞了你的朗读'")
+    expect(SERVICE).not.toContain("' 关注了你'")
+    expect(SERVICE).not.toContain("' 读了新句子'")
+  })
+})
+
+describe('接口契约跟随目录', () => {
+  it('OpenAPI 的 kind 枚举从 guard 目录生成，并自带 actionText + link', () => {
+    expect(OPENAPI_SCHEMAS).toContain('NOTIFICATION_KINDS')
+    expect(OPENAPI_SCHEMAS).toContain('NOTIFICATION_TARGET_TYPES')
+    expect(OPENAPI_SCHEMAS).toContain('kind: z.enum(NOTIFICATION_KINDS)')
+    expect(OPENAPI_SCHEMAS).toContain('NotificationLinkSchema')
+    expect(OPENAPI_SCHEMAS).toContain('actionText: z.string()')
+    expect(OPENAPI_SCHEMAS).toContain('link: NotificationLinkSchema')
+    /** 不再在 schema 里手写三种 kind 的字面量枚举 */
+    expect(OPENAPI_SCHEMAS).not.toContain("z.enum(['like', 'follow', 'read'])")
+  })
+})
+
+describe('三类触发点（只传受众和上下文，不再各自拼文案 / 去重）', () => {
+  it('点赞 → 参与记录主人；点赞行与通知同一事务', () => {
+    expect(LIKES).toContain("import { dispatchNotification } from './notifications'")
+    expect(LIKES).toContain('userId: participations.userId, articleId: participations.articleId')
+    expect(LIKES).toContain('await dispatchNotification({')
+    expect(LIKES).toContain("kind: 'like',")
+    expect(LIKES).toContain('recipientIds: [row.userId],')
+    expect(LIKES).toContain('articleId: row.articleId,')
+    expect(LIKES).toContain('participationId,')
+    expect(LIKES).toContain('db.transaction(async (tx) =>')
+  })
+
+  it('关注 → 被关注者；关系行与通知同一事务', () => {
+    expect(FOLLOWS).toContain("import { dispatchNotification } from './notifications'")
+    expect(FOLLOWS).toContain('await dispatchNotification({')
+    expect(FOLLOWS).toContain("kind: 'follow',")
+    expect(FOLLOWS).toContain('recipientIds: [followeeId],')
     expect(FOLLOWS).toContain('db.transaction(async (tx) =>')
-    expect(SERVICE).toContain('if (!followerId || !followeeId || followerId === followeeId) return')
-    expect(SERVICE).toContain("kind: 'follow'")
-    expect(SERVICE).toContain("targetKey: ''")
   })
 
   it('首次读完（read_count 0→1 的首次出分）→ 当时已经在关注他的每个粉丝', () => {
-    expect(VIEWS).toContain("import { notifyFollowersOfRead } from './notifications'")
+    expect(VIEWS).toContain("import { dispatchNotification, followerIdsOf } from './notifications'")
     expect(VIEWS).toContain('if (prev.readCount === 0) firstReads.push(articleId)')
     expect(VIEWS).toContain('if (score !== null) firstReads.push(articleId)')
     expect(VIEWS).toContain('for (const articleId of new Set(firstReads))')
-    expect(VIEWS).toContain('await notifyFollowersOfRead(userId, articleId, tx)')
-    /** 粉丝从关注关系表现查，不落缓存；没有粉丝就什么都不写 */
+    expect(VIEWS).toContain('const followerIds = await followerIdsOf(userId, tx)')
+    expect(VIEWS).toContain("kind: 'read',")
+    expect(VIEWS).toContain('recipientIds: followerIds,')
+    expect(VIEWS).toContain('articleId,')
+    /** 粉丝从关注关系表现查，不落缓存 */
     expect(SERVICE).toContain('from(userFollows)')
-    expect(SERVICE).toContain('eq(userFollows.followeeId, actorId)')
-    expect(SERVICE).toContain('if (recipients.length === 0) return 0')
-    /** 同一对 (粉丝, 读者, 句子) 只通知一次 */
-    expect(SERVICE).toContain('kind: \'read\' as const')
-    expect(SERVICE).toContain('targetKey: articleId')
+    expect(SERVICE).toContain('eq(userFollows.followeeId, userId)')
   })
 })

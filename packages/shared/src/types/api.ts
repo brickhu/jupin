@@ -2,6 +2,7 @@ import type { GoodsKind } from '../constants'
 import type { ScoreParts } from '../scoring'
 import type { ArticleLevel, ArticleTheme, ArticleTips, ArticleWordItem, AudioRef } from './content'
 import type { LangTag } from '../lang'
+import type { NotificationKind, NotificationTargetType } from '../notifications'
 
 /**
  * 引擎输出的词级结果。
@@ -1544,14 +1545,6 @@ export interface FollowStateResponse {
 
 /* ---------- ⭐ 站内通知（prd §7.13，2026-12-27 定） ---------- */
 
-/**
- * 通知的三种来源：
- *   · `like`   —— 别人给你的已确认参与点了赞（发给参与记录主人）
- *   · `follow` —— 别人关注了你（发给被关注者）
- *   · `read`   —— 你关注的人第一次读完一句新句子（发给当时关注他的每个人）
- */
-export type NotificationKind = 'like' | 'follow' | 'read'
-
 /** 做出动作的人（列表展示头像 / 昵称；avatarUrl 仍是云 fileID，端侧换址） */
 export interface NotificationActor {
   id: number
@@ -1559,10 +1552,28 @@ export interface NotificationActor {
   avatarUrl: string | null
 }
 
+/**
+ * 通知的点击去向 —— 端侧只按 `type` 拼路由，不按 `kind` 写分支。
+ * `profile` 去通知发出者的主页（用户就是 actor）；`article` 去句子详情；`leaderboard` 去本句排行榜。
+ * `articleId` 只有 article / leaderboard 有。
+ */
+export interface NotificationLink {
+  type: NotificationTargetType
+  articleId: string | null
+}
+
 /** ⭐ 通知中心的一条（`GET /api/user/notifications`） */
 export interface NotificationItem {
   id: number
+  /** 类型 key，来自 shared 的 `NOTIFICATION_TYPES` 目录（当前 like / follow / read） */
   kind: NotificationKind
+  /**
+   * 主文案后缀（服务端按目录解析，端侧只拼在昵称后）。
+   * 端侧**不自带**一份文案映射：新增类型不用发版，只要用通用字段渲染。
+   */
+  actionText: string
+  /** 点击去向（服务端按目录解析） */
+  link: NotificationLink
   actor: NotificationActor
   /** 关联句子（follow 没有） */
   articleId: string | null

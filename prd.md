@@ -1443,6 +1443,21 @@ grabber 支持单击快速下滑：如果是从半屏 step 展开出来的全屏
 - 通知里的句子原文取自 `articles.text`（句子不可修改）；句子被下架后通知仍显示原文，点开由句子页自己的状态处理。
 - **本期只做站内通知**：不接微信订阅消息 / 系统推送（缺模板与授权）；未加入用户没有通知入口。
 
+**扩展与配置**（2026-12-27 二次定）：
+- 通知类型只有一张**配置目录** `packages/shared/src/notifications.ts` 的 `NOTIFICATION_TYPES`：
+  每条声明 `kind / actionText / target / quote / dedupe / enabled`。现有 like / follow / read 就是目录里的普通条目，
+  没有各自专属的分支。
+- 服务端写通知只走 `dispatchNotification(...)`：查目录（未知类型或 `enabled: false` 不写）、
+  过滤自己和无效收件人、按 `dedupe`（`none` / `article` / `participation`）生成去重 `targetKey`、批量幂等写；
+  与业务写入在同一个事务里。
+- 列表响应自带 `actionText` 与 `link { type, articleId }`（服务端按目录解析）；端侧只认 `link.type`
+  （`profile` / `article` / `leaderboard`）拼路由，不按 `kind` 写文案或跳转；OpenAPI 的 `kind` 枚举也从目录生成。
+- **新增一种通知** ＝ 目录加一条 ＋ 在事件源调一次
+  `dispatchNotification({ kind, actorId, recipientIds, articleId?, participationId?, tx })`；
+  不改列表 / 未读数 / 标已读接口，也不改端侧模板或视图。只有需要全新的业务字段
+  （例如评论 id）或全新的点击目标类型时，才按需扩列 / 扩 `link` 并迁移。
+- `enabled: false` 只停新通知的写入，已经写下的历史照常展示；改 `actionText` / `target` / `quote` 即改该类通知的展示与去向。
+
 ---
 
 ## 八、内容与质量

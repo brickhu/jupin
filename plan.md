@@ -27,6 +27,18 @@
 
 ## 在做
 
+- [ ] **B457** **通知系统可扩展/可配置化：类型目录 + 统一派发 + 响应自带展示元数据**
+  · 用户 2026-12-27：这个通知系统最好是可扩展、可配置的，未来我要新增会比较方便。
+  · shared 新增 `NOTIFICATION_TYPES` 目录（唯一配置：kind / actionText / target / quote / dedupe / enabled）与 `notificationTypeOf`；
+    `NotificationKind` 由目录推导，OpenAPI 的 kind 枚举也由目录生成。
+  · 服务端删掉 `notifyParticipationLike` / `notifyFollow` / `notifyFollowersOfRead` 三个专属 helper，
+    统一 `dispatchNotification({ kind, actorId, recipientIds, articleId?, participationId?, tx? })`：查目录、关停 / 未知不写、
+    过滤自己与无效收件人、按 dedupe 生成 targetKey、批量 insert ignore；点赞 / 关注 / 首次读完三个触发点改调它（仍同事务）。
+  · 列表响应补 `actionText` + `link { type, articleId }`（服务端按目录解析，`quote:false` 不下发原文）；
+    小程序视图删掉 ACTION_TEXT / 按 kind 的去向分支，只认通用 `link.type`。现有三类行为不变。
+  **做完的标志**：新增一种通知只需「目录加一条 + 事件源调一次 dispatchNotification」，不改路由 / 端侧视图；
+    shared 目录单测、服务端契约测试、端侧视图测试与全量 typecheck/test/check:docs 通过；PRD 同步。
+
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。

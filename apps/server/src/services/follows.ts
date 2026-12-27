@@ -2,15 +2,15 @@ import { and, count, eq } from 'drizzle-orm'
 
 import { db } from '../db'
 import { userFollows, users } from '../db/schema'
-import { notifyFollow } from './notifications'
+import { dispatchNotification } from './notifications'
 
 /**
  * ⭐ **关注关系**（prd §7.10，2026-12-25 定）—— 单向关注，不是好友。
  *
  * ⚠️ 同一对 (follower, followee) 只有一行（复合主键），所以 `follow` / `unfollow`
  *    都幂等；不能关注自己、只能关注 normal 账号，由 `setFollow` 判断。
- * ⚠️ 除关系行外只有一件事：**新关注**给被关注者一条站内通知（prd §7.13；幂等去重，
- *    取消后再关注也不重复发）。取关不撤回已发的通知；不发积分 / 饼干。
+ * ⚠️ 除关系行外只有一件事：**新关注**给被关注者一条站内通知（prd §7.13；类型在 shared 目录，
+ *    幂等去重，取消后再关注也不重复发）。取关不撤回已发的通知；不发积分 / 饼干。
  * ⚠️ 关注同时是「朗读动态」的订阅关系 —— 对方第一次读完新句子时由 article-views 给粉丝发通知。
  */
 export interface FollowCounts {
@@ -68,8 +68,13 @@ export async function setFollow(
   if (following) {
     await db.transaction(async (tx) => {
       await tx.insert(userFollows).ignore().values({ followerId, followeeId })
-      /** ⭐ 站内通知：新关注 → 被关注者（幂等；唯一键 (recipient, 'follow', actor, '')） */
-      await notifyFollow(followerId, followeeId, tx)
+      /** ⭐ 站内通知：`follow` 的受众 = 被关注者（幂等；唯一键 (recipient, 'follow', actor, '')） */
+      await dispatchNotification({
+        kind: 'follow',
+        actorId: followerId,
+        recipientIds: [followeeId],
+        tx,
+      })
     })
   } else {
     await db

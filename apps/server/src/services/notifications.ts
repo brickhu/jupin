@@ -1,140 +1,155 @@
 /**
- * ⭐⭐ **站内通知**（prd §7.13，2026-12-27 定）—— 全站唯一的一张 `notifications` 表。
+ * ⭐⭐ **站内通知**（prd §7.13）—— 全站只有一张 `notifications` 表 + 一个写入口。
  *
- * 谁做了什么 → 通知谁：
- *   · `like`   别人给你**已确认的参与记录**点赞      → 参与记录的主人（`participation_likes` 的写入方调用）
- *   · `follow` 别人关注了你                          → 被关注者（`follows` 的写入方调用）
- *   · `read`   你关注的人**第一次读完**一句新句子     → 当时关注他的每一个人（`article-views` 的写入方调用）
+ * 通知类型不写死在这份文件里：文案 / 点击去向 / 是否带原文 / 去重目标 / 总开关都在
+ * `@jushuo/shared` 的 `NOTIFICATION_TYPES` 目录（见 packages/shared/src/notifications.ts）。
+ * 这里只做三件事：
+ *   · `dispatchNotification(input)` —— **唯一写入口**：查目录 → 过滤收件人 → 算 targetKey → 批量 insert ignore；
+ *   · `listNotifications` / `countUnreadNotifications` / `markNotificationsRead` —— 读 / 未读数 / 标已读；
+ *   · `followerIdsOf` —— 给「关注的人读完新句子」取当时的粉丝（业务读取，不是通用规则）。
  *
+ * ⚠️ 新增一类通知 = 目录加一条 + 事件源调一次 `dispatchNotification`（prd §7.13「扩展与配置」）。
+ *    不按 kind 写分支；未知类型（目录里没有）不写也不展示，`enabled: false` 只停新写入、历史照常显示。
  * ⚠️ 幂等去重的底是唯一键 `(recipient_id, kind, actor_id, target_key)`：
- *    - 重复 PUT 点赞 / 重复关注（含取关后再关注）只留一条通知；
- *    - `read` 的 `targetKey = articleId`，同一个人对同一句只通知一次。
- *    - `targetKey` 用空串（不是 NULL）表示没有额外目标 —— MySQL 唯一键里 NULL 互不相等。
- * ⚠️ 自己给自己的动作不通知：自赞虽然允许，但不产生通知（关注自己本来就被禁止）。
+ *    `targetKey` 由目录的 `dedupe` 决定（none='' / article=articleId / participation=participationId）；
+ *    重复点赞 / 重复关注（含取关后再关注）/ 同一句首次读完都只会有一行。
+ *    `targetKey` 用空串不是 NULL —— MySQL 唯一键里 NULL 互不相等。
+ * ⚠️ 自己给自己的动作不通知：`dispatchNotification` 统一剔除 actor 自己（自赞允许但不通知）。
  * ⚠️ 取消赞 / 取关**不撤回**已经发出的通知：通知是「发生过什么」的记录。
  * ⚠️ `kind = 'read'` 是「读了句子」，与通知的 `read_at`（收件人读没读这条通知）不是一回事。
  * ⚠️ 只有收件人自己能读 / 改已读状态；所有查询都带 `recipient_id = 当前用户`。
  */
 import { and, count, desc, eq, inArray, isNull, lt } from 'drizzle-orm'
 
+import {
+  NOTIFICATION_KINDS,
+  notificationTypeOf,
+  type NotificationItem,
+  type NotificationKind,
+  type NotificationListResponse,
+} from '@jushuo/shared'
+
 import { db, type Executor } from '../db'
 import { articles, notifications, userFollows, users } from '../db/schema'
-import type {
-  NotificationActor,
-  NotificationItem,
-  NotificationKind,
-  NotificationListResponse,
-} from '@jushuo/shared'
 
 /** 一次列表最多给多少条；游标 = 上一页最后一条的 id（倒序翻页） */
 export const NOTIFICATION_PAGE_DEFAULT = 20
 export const NOTIFICATION_PAGE_MAX = 50
 
-const NOTIFICATION_KINDS: readonly NotificationKind[] = ['like', 'follow', 'read']
+/** 批量插的行数上限（关注者很多时避免一条 SQL 过长） */
+const NOTIFY_BATCH = 200
 
-function isNotificationKind(v: string): v is NotificationKind {
-  return (NOTIFICATION_KINDS as readonly string[]).includes(v)
+export interface DispatchNotificationInput {
+  /** 类型 key；必须是 shared 目录里存在的 kind（运行时再查一次，未知不写） */
+  kind: NotificationKind
+  /** 做出动作的人 */
+  actorId: number
+  /** 收件人；会自动去重、过滤无效 id 与 actor 自己 */
+  recipientIds: Iterable<number>
+  /** 关联句子：target 为 article / leaderboard 或 dedupe=article 时必填 */
+  articleId?: string | null
+  /** 参与记录：dedupe=participation 时必填（如「被赞」） */
+  participationId?: string | null
+  /** 和业务写入放同一个事务时传入（默认用 db） */
+  tx?: Executor
+}
+
+function cleanId(value: string | null | undefined): string | null {
+  if (typeof value !== 'string') return null
+  const s = value.trim()
+  return s || null
 }
 
 /**
- * 点赞 → 通知参与记录的主人。幂等（唯一键去重）；自己赞自己不通知。
- * ⚠️ 调用方应把它和 `participation_likes` 的写入放在同一个事务里（传同一个 `tx`）。
- */
-export async function notifyParticipationLike(
-  input: { actorId: number; ownerId: number; articleId: string; participationId: string },
-  tx: Executor = db,
-): Promise<void> {
-  if (!input.actorId || !input.ownerId || input.actorId === input.ownerId) return
-  await tx
-    .insert(notifications)
-    .ignore()
-    .values({
-      recipientId: input.ownerId,
-      actorId: input.actorId,
-      kind: 'like',
-      targetKey: input.participationId,
-      articleId: input.articleId,
-      participationId: input.participationId,
-    })
-}
-
-/**
- * 新关注 → 通知被关注者。幂等：重复关注 / 取关后再关注都不会再发第二条。
- * ⚠️ 调用方应把它和 `user_follows` 的写入放在同一个事务里（传同一个 `tx`）。
- */
-export async function notifyFollow(
-  followerId: number,
-  followeeId: number,
-  tx: Executor = db,
-): Promise<void> {
-  if (!followerId || !followeeId || followerId === followeeId) return
-  await tx
-    .insert(notifications)
-    .ignore()
-    .values({
-      recipientId: followeeId,
-      actorId: followerId,
-      kind: 'follow',
-      targetKey: '',
-    })
-}
-
-/**
- * 「关注的人第一次读完一句新句子」→ 给**这一刻**他的每个粉丝各写一条通知。
+ * ⭐ **全站唯一写通知的入口**（prd §7.13）—— 加新类型不用改这里。
  *
- * ⚠️ 只在 `article_views.read_count` 从 0 变 1 的那一次调用（由 article-views 判定），
- *    不是每次出分都调 —— 否则后来新关注他的人会收到一句他很久以前读过的句子。
- * ⚠️ 批量 `insert ... ignore`：同一对 (粉丝, 读者, 句子) 只有一行；重复调用不会变多。
- * ⚠️ 自己不是自己的粉丝（关注自己已被禁止），这里仍顺手排除一次。
+ * 步骤：查目录（未知 / 关停 → 0）→ 过滤 actor 自己与无效收件人 → 校验目录要求的上下文字段
+ * → 按 `dedupe` 算 `targetKey` → 分批 `insert ... ignore`（唯一键去重）。
+ *
+ * @returns 尝试写入的收件人数（去重后；实际新插入数可能更少 —— 重复动作被唯一键忽略）
+ * @throws 目录要求了 articleId / participationId 但调用方没给：这是接线错误，直接暴露
+ *         （例如新增一种 dedupe=participation 的类型却忘了传 participationId）
  */
-export async function notifyFollowersOfRead(
-  actorId: number,
-  articleId: string,
-  tx: Executor = db,
-): Promise<number> {
-  if (!Number.isFinite(actorId) || actorId <= 0 || !articleId) return 0
-  const followers = await tx
-    .select({ id: userFollows.followerId })
-    .from(userFollows)
-    .where(eq(userFollows.followeeId, actorId))
-  const recipients = followers.map((r) => r.id).filter((id) => id !== actorId)
+export async function dispatchNotification(input: DispatchNotificationInput): Promise<number> {
+  const tx = input.tx ?? db
+  const def = notificationTypeOf(input.kind)
+  if (!def || !def.enabled) return 0
+  if (!Number.isFinite(input.actorId) || input.actorId <= 0) return 0
+
+  const recipients = Array.from(
+    new Set(
+      Array.from(input.recipientIds ?? []).filter(
+        (id) => Number.isFinite(id) && id > 0 && id !== input.actorId,
+      ),
+    ),
+  )
   if (recipients.length === 0) return 0
 
-  /** 分批插，避免关注者很多时一条 SQL 过长（每批 200 行足够） */
-  for (let i = 0; i < recipients.length; i += 200) {
-    const batch = recipients.slice(i, i + 200)
-    await tx
-      .insert(notifications)
-      .ignore()
-      .values(
-        batch.map((recipientId) => ({
-          recipientId,
-          actorId,
-          kind: 'read' as const,
-          targetKey: articleId,
-          articleId,
-        })),
-      )
+  const articleId = cleanId(input.articleId)
+  const participationId = cleanId(input.participationId)
+  if ((def.dedupe === 'article' || def.target !== 'profile') && !articleId) {
+    throw new Error(`通知 ${def.kind} 缺 articleId（target=${def.target}, dedupe=${def.dedupe}）`)
   }
-  return recipients.length
+  if (def.dedupe === 'participation' && !participationId) {
+    throw new Error(`通知 ${def.kind} 缺 participationId（dedupe=participation）`)
+  }
+
+  const targetKey =
+    def.dedupe === 'article' ? articleId! : def.dedupe === 'participation' ? participationId! : ''
+
+  const rows = recipients.map((recipientId) => ({
+    recipientId,
+    actorId: input.actorId,
+    kind: def.kind,
+    targetKey,
+    articleId,
+    participationId,
+  }))
+  for (let i = 0; i < rows.length; i += NOTIFY_BATCH) {
+    await tx.insert(notifications).ignore().values(rows.slice(i, i + NOTIFY_BATCH))
+  }
+  return rows.length
 }
 
-/** 收件人的未读数（只数 `read_at IS NULL`） */
+/**
+ * 「关注的人读完新句子」的受众：**这一刻**关注该读者的每个人。
+ * 这只是业务读取（不写），是不是发、发给谁、怎么去重由 dispatchNotification + 目录决定。
+ */
+export async function followerIdsOf(userId: number, tx: Executor = db): Promise<number[]> {
+  if (!Number.isFinite(userId) || userId <= 0) return []
+  const rows = await tx
+    .select({ id: userFollows.followerId })
+    .from(userFollows)
+    .where(eq(userFollows.followeeId, userId))
+  return rows.map((r) => r.id).filter((id) => id !== userId)
+}
+
+/** 收件人的未读数（只数未读、且是目录里认识的类型） */
 export async function countUnreadNotifications(userId: number, tx: Executor = db): Promise<number> {
   if (!Number.isFinite(userId) || userId <= 0) return 0
   const [row] = await tx
     .select({ n: count() })
     .from(notifications)
-    .where(and(eq(notifications.recipientId, userId), isNull(notifications.readAt)))
+    .where(
+      and(
+        eq(notifications.recipientId, userId),
+        isNull(notifications.readAt),
+        inArray(notifications.kind, NOTIFICATION_KINDS),
+      ),
+    )
   return Number(row?.n ?? 0)
 }
 
 /**
  * 通知中心的第一页 / 下一页：
  *   · 倒序（最新在前），`cursor = 上一页最后一条的 id`（拿 `lt(id, cursor)`）；
+ *   · 只取目录里认识的类型（未知 kind 的旧行不展示，也不计入未读）；
  *   · 多取一条判断有没有下一页；`nextCursor = null` 表示到底了；
  *   · 同时带回未读数（页面头部与用户面板入口共用这一份权威值）。
  *
+ * ⚠️ 列表的展示元数据全部按**目录**解析：
+ *    `actionText` = 目录的文案；`link` = 目录的 target；`articleText` 只有 quote=true 才下发。
+ *    端侧不按 kind 写文案 / 跳转 ⇒ 以后加类型不用改列表接口或端侧视图。
  * ⚠️ actor 用 INNER JOIN：通知的发出者总有 users 行（FK）；句子用 LEFT JOIN：
  *    句子被删 / 下架不能让通知从列表里消失（原文仍在 articles.text）。
  */
@@ -145,7 +160,7 @@ export async function listNotifications(
   tx: Executor = db,
 ): Promise<NotificationListResponse> {
   const size = Math.min(NOTIFICATION_PAGE_MAX, Math.max(1, Math.trunc(limit) || NOTIFICATION_PAGE_DEFAULT))
-  const where =
+  const audience =
     cursor === null || cursor === undefined || !Number.isFinite(cursor) || cursor <= 0
       ? eq(notifications.recipientId, userId)
       : and(eq(notifications.recipientId, userId), lt(notifications.id, cursor))
@@ -166,7 +181,7 @@ export async function listNotifications(
     .from(notifications)
     .innerJoin(users, eq(users.id, notifications.actorId))
     .leftJoin(articles, eq(articles.id, notifications.articleId))
-    .where(where)
+    .where(and(inArray(notifications.kind, NOTIFICATION_KINDS), audience))
     .orderBy(desc(notifications.id))
     .limit(size + 1)
 
@@ -174,18 +189,24 @@ export async function listNotifications(
   const visible = rows.slice(0, size)
   const items: NotificationItem[] = []
   for (const r of visible) {
-    if (!isNotificationKind(r.kind)) continue
-    const actor: NotificationActor = {
-      id: r.actorId,
-      nickname: r.actorNickname,
-      avatarUrl: r.actorAvatarUrl,
-    }
+    const def = notificationTypeOf(r.kind)
+    if (!def) continue
     items.push({
       id: r.id,
-      kind: r.kind,
-      actor,
+      kind: def.kind,
+      actionText: def.actionText,
+      link: {
+        type: def.target,
+        articleId: def.target === 'profile' ? null : (r.articleId ?? null),
+      },
+      actor: {
+        id: r.actorId,
+        nickname: r.actorNickname,
+        avatarUrl: r.actorAvatarUrl,
+      },
       articleId: r.articleId,
-      articleText: r.articleText ?? null,
+      /** quote=false 的类型不下发原文（落库的 articleId 仍在，供点击定位） */
+      articleText: def.quote ? (r.articleText ?? null) : null,
       participationId: r.participationId,
       createdAt: r.createdAt.toISOString(),
       read: r.readAt !== null,

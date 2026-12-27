@@ -6,6 +6,8 @@ import { notificationRowOf } from './notifications-view'
 const itemOf = (over: Partial<NotificationItem> = {}): NotificationItem => ({
   id: 11,
   kind: 'like',
+  actionText: ' 赞了你的朗读',
+  link: { type: 'leaderboard', articleId: 'abc123' },
   actor: { id: 7, nickname: '小A', avatarUrl: 'cloud://avatar.png' },
   articleId: 'abc123',
   articleText: 'The world is like a mirror.',
@@ -15,10 +17,13 @@ const itemOf = (over: Partial<NotificationItem> = {}): NotificationItem => ({
   ...over,
 })
 
-/** 通知列表的纯视图映射（prd §7.13）：三种 kind 的文案 / 引用 / 去向各只有一处 */
+/**
+ * 通知列表的纯视图映射（prd §7.13）：
+ * 文案 / 去向由服务端按通知目录解析好，端侧只认通用字段，不按 kind 写分支。
+ */
 describe('通知行视图', () => {
-  it('被赞：文案 + 句子原文 → 本句排行榜', () => {
-    const row = notificationRowOf(itemOf({ kind: 'like' }))
+  it('被赞：用服务端给的文案 + 句子原文 → 本句排行榜', () => {
+    const row = notificationRowOf(itemOf())
     expect(row.actorName).toBe('小A')
     expect(row.actionText).toBe(' 赞了你的朗读')
     expect(row.quoteText).toBe('The world is like a mirror.')
@@ -32,7 +37,14 @@ describe('通知行视图', () => {
 
   it('新关注：没有句子原文 → 对方主页', () => {
     const row = notificationRowOf(
-      itemOf({ kind: 'follow', articleId: null, articleText: null, participationId: null }),
+      itemOf({
+        kind: 'follow',
+        actionText: ' 关注了你',
+        link: { type: 'profile', articleId: null },
+        articleId: null,
+        articleText: null,
+        participationId: null,
+      }),
     )
     expect(row.actionText).toBe(' 关注了你')
     expect(row.quoteText).toBe('')
@@ -40,10 +52,35 @@ describe('通知行视图', () => {
   })
 
   it('关注的人读了新句子：文案 + 原文 → 本句句子详情', () => {
-    const row = notificationRowOf(itemOf({ kind: 'read', participationId: null }))
+    const row = notificationRowOf(
+      itemOf({
+        kind: 'read',
+        actionText: ' 读了新句子',
+        link: { type: 'article', articleId: 'abc123' },
+        participationId: null,
+      }),
+    )
     expect(row.actionText).toBe(' 读了新句子')
     expect(row.quoteText).toBe('The world is like a mirror.')
     expect(row.url).toBe('/pages/sentence/index?articleId=abc123')
+  })
+
+  it('⭐ 不按 kind 硬编码：换文案 / 换 link 类型后行视图跟着服务端元数据走', () => {
+    /** 用现有 kind 验证视图不读 ACTION_TEXT；新增类型（用既有 target）无需改这里 */
+    const custom = notificationRowOf(
+      itemOf({
+        kind: 'like',
+        actionText: ' 回复了你的朗读',
+        link: { type: 'article', articleId: 'new-article' },
+        articleId: 'new-article',
+      }),
+    )
+    expect(custom.actionText).toBe(' 回复了你的朗读')
+    expect(custom.url).toBe('/pages/sentence/index?articleId=new-article')
+
+    /** quote=false 时服务端不下发 articleText，端侧不显示原文 */
+    const plain = notificationRowOf(itemOf({ articleText: null }))
+    expect(plain.quoteText).toBe('')
   })
 
   it('昵称空 / 脏句子 id 有兜底：不空白、不产生坏地址', () => {
@@ -52,7 +89,14 @@ describe('通知行视图', () => {
     expect(noName.avatarSrc).toBe('')
     expect(noName.avatarUrl).toBeNull()
 
-    const noArticle = notificationRowOf(itemOf({ kind: 'read', articleId: null, articleText: null }))
+    const noArticle = notificationRowOf(
+      itemOf({
+        kind: 'read',
+        link: { type: 'article', articleId: null },
+        articleId: null,
+        articleText: null,
+      }),
+    )
     expect(noArticle.url).toBe('/pages/profile/profile?u=7')
     expect(noArticle.quoteText).toBe('')
 

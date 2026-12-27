@@ -6,10 +6,9 @@ import { relTimeText } from './time-text'
 /**
  * ⭐ **通知中心列表的纯视图映射**（prd §7.13）—— 不取数、不调 wx API，可以直接单测。
  *
- * 三种 kind 的文案与点击去向只有这里一处：
- *   · like   —— `{昵称} 赞了你的朗读` + 句子原文 → 本句排行榜
- *   · follow —— `{昵称} 关注了你`（没有句子）   → 对方主页
- *   · read   —— `{昵称} 读了新句子` + 句子原文 → 本句句子详情
+ * **不按 kind 写文案 / 跳转**：主文案来自服务端按通知目录解析好的 `item.actionText`，
+ * 点击去向只认通用 `item.link.type`（profile / article / leaderboard）。
+ * ⇒ 新增一种通知（用既有目标类型）不用改端侧视图；这里只负责把通用元数据拼成模板字段。
  *
  * ⚠️ `avatarUrl` / `userId` 留在行上，是为了让页面接着走 `attachAvatarSrc`
  *    （云 fileID 换址；没头像用 userId 生成 hash-avatar —— 与全站头像同一条规则）。
@@ -36,24 +35,17 @@ export interface NotificationRowView {
   url: string
 }
 
-const ACTION_TEXT: Record<NotificationKind, string> = {
-  like: ' 赞了你的朗读',
-  follow: ' 关注了你',
-  read: ' 读了新句子',
-}
-
 function destinationOf(item: NotificationItem): string {
-  if (item.kind === 'follow') {
-    return ROUTES.profileHome.url + '?u=' + encodeURIComponent(String(item.actor.id))
-  }
-  const articleId = item.articleId ?? ''
+  const articleId = item.link.articleId ?? item.articleId ?? ''
   if (articleId) {
-    if (item.kind === 'read') {
+    if (item.link.type === 'article') {
       return ROUTES.sentence.url + '?articleId=' + encodeURIComponent(articleId)
     }
-    return ROUTES.leaderboard.url + '?articleId=' + encodeURIComponent(articleId)
+    if (item.link.type === 'leaderboard') {
+      return ROUTES.leaderboard.url + '?articleId=' + encodeURIComponent(articleId)
+    }
   }
-  /** 缺句子 id 的脏数据不该点出坏地址：退回发出者主页 */
+  /** profile，或缺句子 id 的脏 article 链接：都落到发出者主页，不点出坏地址 */
   return ROUTES.profileHome.url + '?u=' + encodeURIComponent(String(item.actor.id))
 }
 
@@ -67,8 +59,9 @@ export function notificationRowOf(item: NotificationItem): NotificationRowView {
     actorName,
     avatarUrl: item.actor.avatarUrl,
     avatarSrc: '',
-    actionText: ACTION_TEXT[item.kind] ?? '',
-    quoteText: item.kind === 'follow' ? '' : String(item.articleText ?? '').trim(),
+    actionText: item.actionText,
+    /** 是否带原文由服务端按目录的 quote 决定；端侧有就显示 */
+    quoteText: String(item.articleText ?? '').trim(),
     timeText: relTimeText(item.createdAt),
     read: item.read,
     url: destinationOf(item),

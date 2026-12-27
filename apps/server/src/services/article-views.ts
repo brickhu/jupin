@@ -17,14 +17,15 @@
  *    两者走同一个接口（带/不带 score）才能保证口径一致。
  * ⚠️ 上限：`intervalDays` 封顶 120 天 —— 不封顶的话老句子会永远不再出现。
  * ⚠️ **首次读完**（`readCount` 0→1 的那次带分上报）会给读者当时的每个粉丝发一条站内通知
- *    （prd §7.13 `read`）。只在这一次发：后面重读不再发，后来才关注的人也收不到旧句子的动态。
+ *    （prd §7.13 `read`，文案 / 去向 / 去重配置在 shared 的通知目录）。只在这一次发：
+ *    后面重读不再发，后来才关注的人也收不到旧句子的动态。
  *    曝光（不带 score）不算读完；整个记录 + 通知在同一个事务里。
  */
 import { and, eq, inArray } from 'drizzle-orm'
 
 import { db } from '../db'
 import { articleViews } from '../db/schema'
-import { notifyFollowersOfRead } from './notifications'
+import { dispatchNotification, followerIdsOf } from './notifications'
 
 /** 一次上报里的一条 */
 export interface ViewRecord {
@@ -123,8 +124,17 @@ export async function recordArticleViews(userId: number, items: ViewRecord[]): P
     }
 
     /** ⭐ 首次读完 → 通知读者**此刻**的每个粉丝（批量 + 幂等；没有粉丝就什么都不写） */
-    for (const articleId of new Set(firstReads)) {
-      await notifyFollowersOfRead(userId, articleId, tx)
+    if (firstReads.length > 0) {
+      const followerIds = await followerIdsOf(userId, tx)
+      for (const articleId of new Set(firstReads)) {
+        await dispatchNotification({
+          kind: 'read',
+          actorId: userId,
+          recipientIds: followerIds,
+          articleId,
+          tx,
+        })
+      }
     }
     return written
   })

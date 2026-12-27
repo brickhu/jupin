@@ -47,6 +47,7 @@ import type {
   UserProfileResponse,
   FollowStateResponse,
   NotificationActor,
+  NotificationLink,
   NotificationItem,
   NotificationListResponse,
   NotificationReadResponse,
@@ -89,6 +90,7 @@ import type {
   VocabReviewResult,
   VocabSessionSettleResult,
 } from '@jushuo/shared'
+import { NOTIFICATION_KINDS, NOTIFICATION_TARGET_TYPES } from '@jushuo/shared'
 
 /**
  * ⭐⭐ **OpenAPI 的 schema 真相**（服务端这一侧）。
@@ -1496,11 +1498,23 @@ export const NotificationActorSchema = z
   })
   .openapi('NotificationActor')
 
+/** 点击去向：端侧只按 type 拼路由（profile = 发出者主页；article / leaderboard 用 articleId） */
+export const NotificationLinkSchema = z
+  .object({
+    type: z.enum(NOTIFICATION_TARGET_TYPES),
+    articleId: z.string().nullable(),
+  })
+  .openapi('NotificationLink')
+
 /** 通知中心的一条：三种 kind（like / follow / read）共用这一种形状 */
 export const NotificationItemSchema = z
   .object({
     id: z.number().int(),
-    kind: z.enum(['like', 'follow', 'read']),
+    /** 枚举由 shared 的 NOTIFICATION_TYPES 目录推导 —— 加类型不用改这里 */
+    kind: z.enum(NOTIFICATION_KINDS),
+    /** 主文案后缀 + 点击去向（服务端按目录解析，端侧不按 kind 分支） */
+    actionText: z.string(),
+    link: NotificationLinkSchema,
     actor: NotificationActorSchema,
     articleId: z.string().nullable(),
     articleText: z.string().nullable(),
@@ -1830,6 +1844,7 @@ type _ProfileWeeklyParity = Equal<z.infer<typeof ProfileWeeklySchema>, ProfileWe
 type _ProfileLevelStatParity = Equal<z.infer<typeof ProfileLevelStatSchema>, ProfileLevelStat>
 type _FollowStateParity = Equal<z.infer<typeof FollowStateResponseSchema>['data'], FollowStateResponse>
 type _NotificationActorParity = Equal<z.infer<typeof NotificationActorSchema>, NotificationActor>
+type _NotificationLinkParity = Equal<z.infer<typeof NotificationLinkSchema>, NotificationLink>
 type _NotificationItemParity = Equal<z.infer<typeof NotificationItemSchema>, NotificationItem>
 type _NotificationListParity = Equal<
   z.infer<typeof NotificationListResponseSchema>['data'],
@@ -1906,11 +1921,12 @@ const _parityChecks: [
   _ProfileLevelStatParity,
   _FollowStateParity,
   _NotificationActorParity,
+  _NotificationLinkParity,
   _NotificationItemParity,
   _NotificationListParity,
   _NotificationUnreadParity,
   _NotificationReadParity,
-] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true]
+] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true]
 void _parityChecks
 
 /**

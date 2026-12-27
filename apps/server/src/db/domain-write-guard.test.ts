@@ -135,7 +135,7 @@ const TABLE_OWNERS: Record<string, TableRule> = {
   },
   /**
    * ⭐ **站内通知**（prd §7.13，2026-12-27）：唯一写入方 services/notifications.ts。
-   * 三类触发的写入都在各自事务里调它（notifyParticipationLike / notifyFollow / notifyFollowersOfRead）。
+   * 三类触发的写入都在各自事务里调它（统一写入口 dispatchNotification；类型配置在 shared 目录）。
    * 收件人自己标已读（markNotificationsRead）也在这一个文件里 —— 通知行的读写都归它。
    */
   notifications: {

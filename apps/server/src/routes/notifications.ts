@@ -26,7 +26,8 @@ import {
  *   · `POST /read`             `{ ids: number[] }` 标指定几条已读，或 `{ all: true }` 全部已读
  *
  * ⚠️ 通知的**产生**不在这里：点赞 / 关注 / 首次读完的写入方各自在同一个事务里调
- *    services/notifications.ts（notifyParticipationLike / notifyFollow / notifyFollowersOfRead）。
+ *    services/notifications.ts 的统一写入口 `dispatchNotification(...)`；
+ *    类型、文案、去向、去重都在 shared 的 `NOTIFICATION_TYPES` 目录（加类型不用改本路由）。
  */
 export const notificationsRoutes = new OpenAPIHono<{ Variables: Variables }>({ defaultHook })
 
