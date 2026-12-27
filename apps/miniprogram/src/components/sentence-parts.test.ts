@@ -22,24 +22,30 @@ const BEST_WXML = read('../pages/personal-best/index.wxml')
  *    · player 与最佳战绩走同一份 variant 映射，不再各自写红黄绿
  */
 describe('sentence-item', () => {
-  it('⭐ 支持 text / punct / link / pause / after 五种 type', () => {
-    for (const t of ["type === 'link'", "type === 'punct'", "type === 'pause'", "type === 'after'"])
+  it('⭐ 支持 text / punct / link / pause 四种 type', () => {
+    for (const t of ["type === 'link'", "type === 'punct'", "type === 'pause'"])
       expect(ITEM_WXML).toContain(t)
     expect(ITEM_WXML).toContain('{{text}}')
   })
 
-  it('⭐ 停顿 / 词间音变是词界浮动标记（绝对定位），不在词块流里占位置', () => {
+  it('⭐ 停顿是词界浮动标记（绝对定位），不在词块流里占位置', () => {
     expect(SENTENCE_WXML).toContain('type="pause"')
-    expect(SENTENCE_WXML).toContain('type="after"')
     // 不允许再作为行内文字插进词块（那会占排版宽）
     expect(SENTENCE_WXML).not.toContain('wordPauseAfter[index]}}" class="mx-1')
-    expect(SENTENCE_WXML).not.toContain('wordAfterLabel[index]}}" class="ml-1')
     const pauseBranch = /<block wx:elif="\{\{type === 'pause'\}\}">([\s\S]*?)<\/block>/.exec(ITEM_WXML)?.[1] ?? ''
-    const afterBranch = /<block wx:elif="\{\{type === 'after'\}\}">([\s\S]*?)<\/block>/.exec(ITEM_WXML)?.[1] ?? ''
     expect(pauseBranch).toContain('absolute')
     expect(pauseBranch).toContain('left-full')
-    expect(afterBranch).toContain('absolute')
-    expect(afterBranch).toContain('left-full')
+    // 朗读页不再画“失爆”等词间文字标签（结构数据仍在，只是不展示）
+    expect(SENTENCE_WXML).not.toContain('type="after"')
+    expect(ITEM_WXML).not.toContain("type === 'after'")
+  })
+
+  it('⭐ 弱读和失爆只挂 opacity-50（不加粗）：不再同时出现 opacity-100，避免真机样式顺序把弱读盖成不透明', () => {
+    expect(ITEM_WXML).toContain("{{dim || stress === -1 || after === 'unreleased' ? 'opacity-50' : ''}}")
+    expect(ITEM_WXML).not.toContain("dim ? 'opacity-50' : 'opacity-100'")
+    expect(ITEM_WXML).not.toContain("stress === -1 ? 'opacity-50' : ''")
+    // 朗读页不加粗：加粗会改词块宽度，从浏览态切录音态会跳布局
+    expect(ITEM_WXML).not.toContain('font-bold')
   })
 
   it('⭐ 支持 plain / underline / score-0…score-90 十档色阶背景', () => {

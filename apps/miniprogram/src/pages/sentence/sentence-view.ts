@@ -194,7 +194,7 @@ export function buildSentenceView(
             text: String(w?.text ?? ''),
             stress: Number(w?.stress) || 0,
             pauseAfter: endsWithPausePunctuation(String(w?.text ?? '')) ? '' : String(w?.pauseAfter ?? ''),
-            afterLabel: w?.after ? (READING_SOUND_LABELS[w.after.type] ?? w.after.type) : '',
+            afterLabel: w?.after?.type === 'link' ? READING_SOUND_LABELS.link : '',
           }))
           .filter((w) => w.text !== '')
       : [],

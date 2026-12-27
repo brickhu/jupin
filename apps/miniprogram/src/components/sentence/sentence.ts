@@ -47,10 +47,10 @@ Component({
   properties: {
     parts: { type: Array, value: [] as SentencePart[] },
     links: { type: Array, value: [] as boolean[] },
-    /** study v2 读法（录音态）：与 parts 一一对应的重读/弱读、词后停顿、词间音变标签 */
+    /** study v2 读法（录音态）：与 parts 一一对应的重读/弱读、词后停顿 */
     wordStress: { type: Array, value: [] as number[] },
     wordPauseAfter: { type: Array, value: [] as string[] },
-    wordAfterLabel: { type: Array, value: [] as string[] },
+    wordAfter: { type: Array, value: [] as string[] },
     variants: { type: Array, value: [] as string[] },
     recording: { type: Boolean, value: false },
     /** 整句的词块点击开关（false ⇒ 不抛 itemtap；长按不受影响） */

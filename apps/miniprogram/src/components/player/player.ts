@@ -48,7 +48,7 @@
  * 所以本组件只把"录完了"这件事连同一段本机录音路径报出去（`statechange` 的
  * `state:'recorded'`），绝不上传、不轮询。
  */
-import { READING_SOUND_LABELS, formatScore, plainWordsOf, splitWordBlock } from '@jushuo/shared'
+import { formatScore, plainWordsOf, splitWordBlock } from '@jushuo/shared'
 import { syllablePartsOfWord, type SyllablePart } from '../../lib/syllable-view'
 import { scoreClassOf } from '../../lib/score-colors'
 import { wordVariantOf } from '../../lib/word-colors'
@@ -96,7 +96,7 @@ interface Slide {
   /** ⭐ study v2 读法（录音态）：与 words 一一对应的重读 / 弱读 / 意群停顿 / 词间音变 */
   wordStress: number[]
   wordPauseAfter: string[]
-  wordAfterLabel: string[]
+  wordAfter: string[]
   /** 默认标准音逐词起止（浏览态点词播原声用；-1 = 没有） */
   wordStartMs: number[]
   wordEndMs: number[]
@@ -176,7 +176,7 @@ function blankSlide(): Slide {
     links: [],
     wordStress: [],
     wordPauseAfter: [],
-    wordAfterLabel: [],
+    wordAfter: [],
     wordStartMs: [],
     wordEndMs: [],
     parts: [],
@@ -488,7 +488,7 @@ Component({
     /** 非录音态传空数组：读法标注只在录音态显示 */
     emptyWordStress: [] as number[],
     emptyWordPauseAfter: [] as string[],
-    emptyWordAfterLabel: [] as string[],
+    emptyWordAfter: [] as string[],
     /** confirm 态：分数卡（分 + 分项环） */
     checkScoreText: '',
     /** 总分四档色（text-score-bad/low/normal/high） */
@@ -1409,9 +1409,7 @@ Component({
         links: wAfter.some((t) => t && t !== '') ? wAfter.map((t) => (t === 'link' ? 'link' : '')) : (info.links ?? []),
         wordStress: info.wordStress && info.wordStress.length === slideWords.length ? info.wordStress : [],
         wordPauseAfter: info.wordPauseAfter && info.wordPauseAfter.length === slideWords.length ? info.wordPauseAfter : [],
-        wordAfterLabel: wAfter.length === slideWords.length
-          ? wAfter.map((t) => (t && t !== 'link' ? (READING_SOUND_LABELS[t as keyof typeof READING_SOUND_LABELS] ?? t) : ''))
-          : [],
+        wordAfter: wAfter.length === slideWords.length ? wAfter : [],
         wordStartMs: info.wordStartMs && info.wordStartMs.length === slideWords.length ? info.wordStartMs : [],
         wordEndMs: info.wordEndMs && info.wordEndMs.length === slideWords.length ? info.wordEndMs : [],
         parts: slideWords.map((w, i) => {

@@ -1,7 +1,7 @@
 /**
  * ⭐ 句子原子：文字 / 标点 / 连读弧。
  *
- * type    text | punct | link | pause | after（后两个都是浮在词界的绝对定位标记，不占布局）
+ * type    text | punct | link | pause（pause 是浮在词界的绝对定位标记，不占布局）
  * variant plain | underline | score-0 … score-90
  *   · plain = 未评分：不铺背景
  *   · underline = 录音态单词下划线（按单词为单位、整词一条；不铺评分背景）
@@ -27,8 +27,10 @@ Component({
     /** link 是否显示；false 也保留 DOM，只做透明度过渡 */
     show: { type: Boolean, value: false },
     variant: { type: String, value: 'plain' },
-    /** 录音态读法：1 重读（加粗） / -1 弱读（变淡） / 0 普通 */
+    /** 录音态读法：-1 弱读 → 变淡；1 重读只是普通不透明（不加粗，避免改尺寸/布局） */
     stress: { type: Number, value: 0 },
+    /** 词间音变：'unreleased'（失爆）同样用透明度表示，不再画文字标签 */
+    after: { type: String, value: '' },
     text: { type: String, value: '' },
     syllables: { type: Array, value: [] as { pre: string; lead: string; rest: string }[] },
     index: { type: Number, value: 0 },

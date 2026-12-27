@@ -70,7 +70,7 @@
               links="{{phase === 'recording' ? item.links : emptyLinks}}"
               wordStress="{{phase === 'recording' ? item.wordStress : emptyWordStress}}"
               wordPauseAfter="{{phase === 'recording' ? item.wordPauseAfter : emptyWordPauseAfter}}"
-              wordAfterLabel="{{phase === 'recording' ? item.wordAfterLabel : emptyWordAfterLabel}}"
+              wordAfter="{{phase === 'recording' ? item.wordAfter : emptyWordAfter}}"
               variants="{{phase === 'confirm' && item.articleId === checkArticleId ? checkWordVariants : emptyVariants}}"
               recording="{{phase === 'recording'}}"
               activeWord="{{activeWord}}"

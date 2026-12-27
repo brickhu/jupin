@@ -285,7 +285,7 @@ describe('句子详情页 · 视图模型', () => {
     expect(v.isStudyV2).toBe(true)
     expect(v.readingWords).toEqual([
       { text: 'The', stress: -1, pauseAfter: 'short', afterLabel: '连读' },
-      { text: 'quick', stress: 1, pauseAfter: '', afterLabel: '失爆' },
+      { text: 'quick', stress: 1, pauseAfter: '', afterLabel: '' },
       { text: 'fox,', stress: 0, pauseAfter: '', afterLabel: '' },
     ])
     expect(v.pronunciationPoints).toEqual(['连读 when you 读成 whenju。'])

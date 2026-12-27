@@ -16,12 +16,12 @@
       variant="{{recording ? 'underline' : (variants[index] || 'plain')}}"
       dim="{{activeWord >= 0 && index > activeWord}}"
       stress="{{recording ? (wordStress[index] || 0) : 0}}"
+      after="{{recording ? (wordAfter[index] || '') : ''}}"
       tappable="{{tappable}}"
       longpressable="{{longpressable}}"
       bind:tap="onItemTap"
       bind:longpress="onItemLong" />
     <sentence-item wx:if="{{item.trail}}" type="punct" text="{{item.trail}}" />
-    <sentence-item type="after" text="{{wordAfterLabel[index]}}" show="{{recording && !!wordAfterLabel[index]}}" />
     <sentence-item type="link" show="{{!!links[index]}}" />
     <sentence-item type="pause" show="{{recording && !!wordPauseAfter[index]}}" />
   </view>
