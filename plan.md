@@ -27,16 +27,6 @@
 
 ## 在做
 
-- [ ] **B458** **首页跟读推荐：关注的人 30 天内首次跟读作召回 + 并列加权；player 改「跟读」并点名关注者**
-  · 用户 2026-12-27 定：不做 activities；关注的人的动态 = 他们新跟读的句子，是首页推荐信号。player 文案 `N人读` → `N人跟读`，关注者跟读时点名（最多两位）：
-    `飞跟读过` / `飞和其他 8 人跟读` / `飞、云和其他 10 人跟读`；`其他 N 人 = 总参与人数 − 点名人数`。
-  · 服务端 `playlist.ts`：加第四路召回（关注的人最近 30 天 `firstAt` 的已确认 participation，≤100，按最近首次跟读）；候选批量聚合 `followeeCount` / `followeeNewestAt`（窗口内，3 人封顶 / 14 天半衰期）；
-    只给没参与过的候选加 `fitScore` 权重 0.1（不改主排序）；匿名 / 无关注 = 原逻辑。加 `(user_id, first_at)` 索引；不逐句查。
-  · 新鉴权批量接口 `GET /api/user/followee-readers?ids=`（≤100）：按观看者返回最多两位关注者昵称（最近首次跟读在前、同 name 去重），全时段已确认 participation；公开 `/api/stats` 不掺观看者字段。
-  · 小程序：`lib/stats.ts` 随参与统计并行拉该接口（仅已加入；并发去重、不落盘、失败保留旧值）；`PlayItemStats` 加 followeeNames，player 用 `lib/reader-label` 纯函数生成文案；
-    旧 `N人读` 的所有位置与注释改成 `N人跟读`；没有关注者时仍走原总人数。
-  **做完的标志**：`followeeNames` 接口 / shared 类型 / OpenAPI / 索引对齐；召回 + 轻量加权有单测；点名文案四态单测；没有按句 N+1；typecheck / test / check:docs 与服务端、小程序 build 通过。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3773,6 +3763,16 @@
     小程序视图删掉 ACTION_TEXT / 按 kind 的去向分支，只认通用 `link.type`。现有三类行为不变。
   **做完的标志**：新增一种通知只需「目录加一条 + 事件源调一次 dispatchNotification」，不改路由 / 端侧视图；
     shared 目录单测、服务端契约测试、端侧视图测试与全量 typecheck/test/check:docs 通过；PRD 同步。
+
+- [x] **B458** **首页跟读推荐：关注的人 30 天内首次跟读作召回 + 并列加权；player 改「跟读」并点名关注者**
+  · 用户 2026-12-27 定：不做 activities；关注的人的动态 = 他们新跟读的句子，是首页推荐信号。player 文案 `N人读` → `N人跟读`，关注者跟读时点名（最多两位）：
+    `飞跟读过` / `飞和其他 8 人跟读` / `飞、云和其他 10 人跟读`；`其他 N 人 = 总参与人数 − 点名人数`。
+  · 服务端 `playlist.ts`：加第四路召回（关注的人最近 30 天 `firstAt` 的已确认 participation，≤100，按最近首次跟读）；候选批量聚合 `followeeCount` / `followeeNewestAt`（窗口内，3 人封顶 / 14 天半衰期）；
+    只给没参与过的候选加 `fitScore` 权重 0.1（不改主排序）；匿名 / 无关注 = 原逻辑。加 `(user_id, first_at)` 索引；不逐句查。
+  · 新鉴权批量接口 `GET /api/user/followee-readers?ids=`（≤100）：按观看者返回最多两位关注者昵称（最近首次跟读在前、同 name 去重），全时段已确认 participation；公开 `/api/stats` 不掺观看者字段。
+  · 小程序：`lib/stats.ts` 随参与统计并行拉该接口（仅已加入；并发去重、不落盘、失败保留旧值）；`PlayItemStats` 加 followeeNames，player 用 `lib/reader-label` 纯函数生成文案；
+    旧 `N人读` 的所有位置与注释改成 `N人跟读`；没有关注者时仍走原总人数。
+  **做完的标志**：`followeeNames` 接口 / shared 类型 / OpenAPI / 索引对齐；召回 + 轻量加权有单测；点名文案四态单测；没有按句 N+1；typecheck / test / check:docs 与服务端、小程序 build 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
