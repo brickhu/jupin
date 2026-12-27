@@ -207,12 +207,6 @@
 
 ### B. 工程
 
-- [ ] **B460** **有标点的停顿不重复标：生产不写 `pauseAfter`，显示不画竖线；停顿竖线与连读同透明度并居中词隙**
-  · 用户 2026-12-27：pauseAfter 都落在已有标点的词界（如 `us:`、`work;`），重复无意义；有意义的只是原句无标点的长句内部分拆。
-  · 共享：`endsWithPausePunctuation()`，`readingWordMarks` 标点词界丢弃 pauseAfter；reading 提示词改成“只在无标点的换气/长句拆分处写 /，标点后不写”。显示：详情页 readingWords / 播放控制器 wordPauseAfter 过滤已有标点的旧 pauseAfter。
-  · 样式：pause 竖线 `opacity-50`（与连读弧一致），并用 `ml-[0.14em]` 把 link / pause / after 都居中到两词块之间的空白间隙。
-  **做完的标志**：同样的标点词界不再生成也不显示 pauseAfter；无标点词界仍可用；相关单测 / 小程序 build 通过。
-
 ### A. 需要你拍板（产品 / 外部）
 
 - [ ] **B95** ~~页面逐步收敛（三处 AI 锐评）~~ —— **已作废（2026-11）**：
@@ -3784,6 +3778,12 @@
   · 用户 2026-12-27：停顿符号当前作为单独词块占一个位置，破坏句子排版；应该和连读弧一样浮在两个词块中间。
   · `sentence.wxml` 不再用行内 `<text>` 插 `｜` 与词间音变文案；改由 `sentence-item` 的 `pause` / `after` 分支绝对定位在词界（`absolute left-full -translate-x-1/2`，不参与 flex），与连读弧同一层。
   **做完的标志**：停顿和失爆等词间标签均为绝对定位、不占布局；相关守门测试 / 小程序 build 通过。
+
+- [x] **B460** **有标点的停顿不重复标：生产不写 `pauseAfter`，显示不画竖线；停顿竖线与连读同透明度并居中词隙**
+  · 用户 2026-12-27：pauseAfter 都落在已有标点的词界（如 `us:`、`work;`），重复无意义；有意义的只是原句无标点的长句内部分拆。
+  · 共享：`endsWithPausePunctuation()`，`readingWordMarks` 标点词界丢弃 pauseAfter；reading 提示词改成“只在无标点的换气/长句拆分处写 /，标点后不写”。显示：详情页 readingWords / 播放控制器 wordPauseAfter 过滤已有标点的旧 pauseAfter。
+  · 样式：pause 竖线 `opacity-50`（与连读弧一致），并用 `ml-[0.14em]` 把 link / pause / after 都居中到两词块之间的空白间隙。
+  **做完的标志**：同样的标点词界不再生成也不显示 pauseAfter；无标点词界仍可用；相关单测 / 小程序 build 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
