@@ -888,7 +888,7 @@ grabber 支持单击快速下滑：如果是从半屏 step 展开出来的全屏
    不再另存一份 `reading` 字符串或 `links` / `chunks` 数组：
    - `words[].text`：原词（含标点）；
    - `words[].stress`：`1` 重读 / `-1` 弱读 / `0` 普通；
-   - `words[].pauseAfter`：这个词读完停（`short` / `long`），有它的地方就是意群边界；
+   - `words[].pauseAfter`：这个词读完停（`short` / `long`），有它的地方就是意群边界。**标点（, . ; : ! ? …）本身已经表示停顿：标点后的词界不写 `pauseAfter`，显示层遇到旧数据里的这种也隐藏停顿竖线**；它只留给原句无标点、但需要换气或分拆长句的词界；
    - `words[].after`：这个词与下一个词之间的音变（`type` 取 `link` / `unreleased` / `flap` / `assimilation` / `elision`）；
    - `words[].startMs` / `words[].endMs`：默认标准音（Donna，美音）里这个词的起止，**供浏览界面点词定位 / 播这个词的原声**。
    新句 `words` 就这些字段，不再写 `ipa` / `syllables` / `meaning` / `tip`。

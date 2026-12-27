@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   STUDY_SCHEMA_VERSION,
   isArticleStudy,
+  endsWithPausePunctuation,
   readingPlainText,
   readingWordMarks,
   validateArticleStudy,
@@ -54,9 +55,19 @@ describe('reading 行内标记', () => {
     expect(marks.map((m) => (m.stress ? 1 : m.weak ? -1 : 0))).toEqual([
       1, 1, 0, 1, 0, -1, 1, 1, -1, 1,
     ])
-    expect(marks[3]!.pauseAfter).toBe('short')
+    // 标点本身已经是停顿：past, 后面的 / 不再写成 pauseAfter
+    expect(marks[3]!.pauseAfter).toBeUndefined()
     expect(marks[4]!.after).toBe('link')
     expect(marks[9]!.after).toBeUndefined()
+
+    // 没有标点的词界才留 pauseAfter（“把长句拆开”的停顿）
+    const split = readingWordMarks('The quick / brown fox.')
+    expect(split[1]!.pauseAfter).toBe('short')
+    expect(split[2]!.pauseAfter).toBeUndefined()
+    expect(endsWithPausePunctuation('past,')).toBe(true)
+    expect(endsWithPausePunctuation('journey!')).toBe(true)
+    expect(endsWithPausePunctuation('“word.”')).toBe(true)
+    expect(endsWithPausePunctuation('quick')).toBe(false)
 
     const unrel = readingWordMarks("**Don'(t)** **judge**")
     expect(unrel[0]!.after).toBe('unreleased')

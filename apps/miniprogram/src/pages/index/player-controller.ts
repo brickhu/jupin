@@ -35,6 +35,7 @@
 import { playerState as playbackState, stopAudio, stop as stopStandardAudio } from '../../lib/playback'
 import {
   ENERGY_PER_CHALLENGE,
+  endsWithPausePunctuation,
   formatScore,
   isEnergyPassActive,
   plainWordsOf,
@@ -494,7 +495,10 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       ),
       links: (detail.links ?? []).map((x) => String(x ?? '')),
       wordStress: (detail.words ?? []).map((w) => Number(w.stress) || 0),
-      wordPauseAfter: (detail.words ?? []).map((w) => String(w.pauseAfter ?? '')),
+      // ⚠️ 已经有标点（, . ; : ! ? …）的词界，标点本身就是停顿：不再把 pauseAfter 喂给朗读态（旧数据也挡）
+      wordPauseAfter: (detail.words ?? []).map((w) =>
+        w.pauseAfter && !endsWithPausePunctuation(String(w.text ?? '')) ? String(w.pauseAfter) : '',
+      ),
       wordAfter: (detail.words ?? []).map((w) => String(w.after?.type ?? '')),
       wordStartMs: (detail.words ?? []).map((w) => (typeof w.startMs === 'number' ? w.startMs : -1)),
       wordEndMs: (detail.words ?? []).map((w) => (typeof w.endMs === 'number' ? w.endMs : -1)),

@@ -155,6 +155,16 @@ export function validateReading(reading: string, sentence: string): string[] {
   return [...new Set(errors)]
 }
 
+/**
+ * ⭐ 这个词已经带停顿标点（, . ; : ! ? …，含其后的引号 / 括号）—— 标点本身就表示停顿。
+ * 显示层不再加停顿竖线，生产层也不再为这种词界写 pauseAfter（用户 2026-12-27）。
+ */
+export function endsWithPausePunctuation(word: string): boolean {
+  let s = String(word ?? '').trim()
+  while (s.length > 0 && /[\s"'”’)\]}»]/.test(s[s.length - 1]!)) s = s.slice(0, -1)
+  return /[.,;:!?…]$/.test(s)
+}
+
 export interface ReadingWordMark {
   text: string
   stress: boolean
@@ -185,7 +195,8 @@ export function readingWordMarks(reading: string): ReadingWordMark[] {
     }
     if (slice.some((c) => c.linkAfter)) mark.after = 'link'
     else if (slice.some((c) => c.unreleased)) mark.after = 'unreleased'
-    if (slice.some((c) => c.pauseAfter)) mark.pauseAfter = 'short'
+    // ⚠️ 标点本身已经表示停顿：这种词界不写 pauseAfter（避免显示层再叠一根竖线）
+    if (slice.some((c) => c.pauseAfter) && !endsWithPausePunctuation(token)) mark.pauseAfter = 'short'
     out.push(mark)
     cursor = at + token.length
   }

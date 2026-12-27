@@ -13,6 +13,7 @@ import {
   LEXIS_KIND_LABELS,
   READING_SOUND_LABELS,
   SENTENCE_PATTERN_LABELS,
+  endsWithPausePunctuation,
   isArticleKnowledge,
   isArticleStudy,
   knownTagsOf,
@@ -192,7 +193,7 @@ export function buildSentenceView(
           .map((w) => ({
             text: String(w?.text ?? ''),
             stress: Number(w?.stress) || 0,
-            pauseAfter: String(w?.pauseAfter ?? ''),
+            pauseAfter: endsWithPausePunctuation(String(w?.text ?? '')) ? '' : String(w?.pauseAfter ?? ''),
             afterLabel: w?.after ? (READING_SOUND_LABELS[w.after.type] ?? w.after.type) : '',
           }))
           .filter((w) => w.text !== '')

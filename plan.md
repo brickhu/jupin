@@ -207,6 +207,12 @@
 
 ### B. 工程
 
+- [ ] **B460** **有标点的停顿不重复标：生产不写 `pauseAfter`，显示不画竖线；停顿竖线与连读同透明度并居中词隙**
+  · 用户 2026-12-27：pauseAfter 都落在已有标点的词界（如 `us:`、`work;`），重复无意义；有意义的只是原句无标点的长句内部分拆。
+  · 共享：`endsWithPausePunctuation()`，`readingWordMarks` 标点词界丢弃 pauseAfter；reading 提示词改成“只在无标点的换气/长句拆分处写 /，标点后不写”。显示：详情页 readingWords / 播放控制器 wordPauseAfter 过滤已有标点的旧 pauseAfter。
+  · 样式：pause 竖线 `opacity-50`（与连读弧一致），并用 `ml-[0.14em]` 把 link / pause / after 都居中到两词块之间的空白间隙。
+  **做完的标志**：同样的标点词界不再生成也不显示 pauseAfter；无标点词界仍可用；相关单测 / 小程序 build 通过。
+
 ### A. 需要你拍板（产品 / 外部）
 
 - [ ] **B95** ~~页面逐步收敛（三处 AI 锐评）~~ —— **已作废（2026-11）**：

@@ -5,14 +5,14 @@
      （否则宿主会变成 flex 子项，词与标点的基线对不齐）。
 -->
 <block wx:if="{{type === 'link'}}">
-  <view class="absolute left-full -translate-x-1/2 w-[0.3em] h-[0.15em] border-b-[1px] border-b-solid border-b-current rounded-b-[50%] -bottom-[0.075em] transition-[opacity,transform] duration-[260ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{show ? 'opacity-50 translate-y-0' : 'opacity-0 -translate-y-[2rpx]'}}"></view>
+  <view class="absolute left-full ml-[0.14em] -translate-x-1/2 w-[0.3em] h-[0.15em] border-b-[1px] border-b-solid border-b-current rounded-b-[50%] -bottom-[0.075em] transition-[opacity,transform] duration-[260ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{show ? 'opacity-50 translate-y-0' : 'opacity-0 -translate-y-[2rpx]'}}"></view>
 </block>
 <!-- -- 给改代码的人 -- 停顿 / 词间音变也是**浮在词界上**的标记：绝对定位，不参与外层 flex，不占词块位置（与连读弧同一层） -- -->
 <block wx:elif="{{type === 'pause'}}">
-  <view class="absolute left-full -translate-x-1/2 bottom-[0.04em] text-page-on/50 transition-opacity duration-[260ms] {{show ? 'opacity-100' : 'opacity-0'}}">｜</view>
+  <view class="absolute left-full ml-[0.14em] -translate-x-1/2 bottom-[0.04em] text-page-on transition-opacity duration-[260ms] {{show ? 'opacity-50' : 'opacity-0'}}">｜</view>
 </block>
 <block wx:elif="{{type === 'after'}}">
-  <view class="absolute left-full -translate-x-1/2 top-0 -translate-y-[0.78em] whitespace-nowrap text-xxs text-accent transition-opacity duration-[260ms] {{show ? 'opacity-100' : 'opacity-0'}}">{{text}}</view>
+  <view class="absolute left-full ml-[0.14em] -translate-x-1/2 top-0 -translate-y-[0.78em] whitespace-nowrap text-xxs text-accent transition-opacity duration-[260ms] {{show ? 'opacity-100' : 'opacity-0'}}">{{text}}</view>
 </block>
 <block wx:elif="{{type === 'punct'}}">
   <text class="font-jupin opacity-50">{{text}}</text>

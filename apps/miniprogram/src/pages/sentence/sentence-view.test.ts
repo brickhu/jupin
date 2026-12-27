@@ -306,4 +306,18 @@ describe('句子详情页 · 视图模型', () => {
     expect(wxml).toContain('wx:if="{{grammarPoints.length}}"')
     expect(wxml).toContain('wx:if="{{lexisPoints.length}}"')
   })
+
+  it('⭐ 词本身已有标点（, . ; : ! ? …）时，显示层不再叠停顿标记', () => {
+    const v = buildSentenceView(
+      detailOf({
+        words: [
+          { text: 'past,', stress: 1, pauseAfter: 'short' },
+          { text: 'when', stress: 0, pauseAfter: 'short' },
+        ],
+        tips: { schemaVersion: 2, pronunciation: [], grammar: [], lexis: [] },
+      }),
+      stats(null, null),
+    )
+    expect(v.readingWords.map((w) => w.pauseAfter)).toEqual(['', 'short'])
+  })
 })
