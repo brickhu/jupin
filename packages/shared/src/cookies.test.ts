@@ -1,27 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
   COOKIES_PER_ENERGY,
-  COOKIE_RANK_MIN_SAMPLE,
-  STREAK_MILESTONE_COOKIES,
-  STREAK_MILESTONE_DAYS,
+  COOKIE_DIFFICULTY_FACTORS,
+  COOKIE_MAX_PER_READ,
+  COOKIE_STREAK_BONUS_TIERS,
   cookieAwardOf,
-  cookieBaseOf,
-  cookieRankFactor,
+  cookieDifficultyFactorOf,
+  cookieStreakBonusOf,
   cookiesForEnergyRefill,
   resultFormOf,
-  streakMilestoneOf,
 } from './cookies'
-
-describe('cookieBaseOf —— 难度基准', () => {
-  it('A1 10 / A2 20 / B1 30 / B2 40 / C1 50 / C2 60', () => {
-    expect((['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const).map((l) => cookieBaseOf(l))).toEqual([10, 20, 30, 40, 50, 60])
-  })
-
-  it('⚠️ 难度未知（老内容 / null）按 A1 兜底 —— 不报错，也不给 0', () => {
-    expect(cookieBaseOf(null)).toBe(10)
-    expect(cookieBaseOf(undefined)).toBe(10)
-  })
-})
 
 describe('补能量 —— 0.5 块饼干 / 1%（用户 2026-12-27 定）', () => {
   it('单价是 0.5，不是旧的 10', () => {
@@ -47,121 +35,115 @@ describe('补能量 —— 0.5 块饼干 / 1%（用户 2026-12-27 定）', () =>
   })
 })
 
-describe('streakMilestoneOf —— 连战每满 7 天一轮饼干（prd §7.6）', () => {
-  it('⭐ 第 7 / 14 / 21 天命中，各发一轮；金额暂定 200（待测算）', () => {
-    expect(STREAK_MILESTONE_DAYS).toBe(7)
-    expect(STREAK_MILESTONE_COOKIES).toBe(200)
-    for (const days of [7, 14, 21, 70]) {
-      expect(streakMilestoneOf({ streakDays: days, counted: true })).toEqual({
-        reached: true,
-        milestoneDays: days,
-        reward: STREAK_MILESTONE_COOKIES,
-      })
-    }
+describe('cookieDifficultyFactorOf —— 难度系数（用户 2026-12-27 定）', () => {
+  it('A1 0.5 / A2 0.6 / B1 0.7 / B2 0.8 / C1 0.9 / C2 1.0', () => {
+    expect(COOKIE_DIFFICULTY_FACTORS).toEqual([0.5, 0.6, 0.7, 0.8, 0.9, 1])
+    expect((['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const).map((l) => cookieDifficultyFactorOf(l))).toEqual([
+      0.5, 0.6, 0.7, 0.8, 0.9, 1,
+    ])
   })
 
-  it('非 7 的倍数不发：1 / 6 / 8 / 13 天都是 0', () => {
-    for (const days of [0, 1, 6, 8, 13, 20]) {
-      expect(streakMilestoneOf({ streakDays: days, counted: true })).toEqual({
-        reached: false,
-        milestoneDays: 0,
-        reward: 0,
-      })
-    }
+  it('难度未知（老内容 / null）按 A1 0.5 兜底 —— 不报错也不给 0', () => {
+    expect(cookieDifficultyFactorOf(null)).toBe(0.5)
+    expect(cookieDifficultyFactorOf(undefined)).toBe(0.5)
+  })
+})
+
+describe('cookieStreakBonusOf —— 连战加成（用户 2026-12-27 定）', () => {
+  it('满 7 天 +20%、满 30 天 +50%、满 360 天 +100%', () => {
+    expect(COOKIE_STREAK_BONUS_TIERS.map((t) => t.days)).toEqual([7, 30, 360])
+    for (const d of [0, 1, 6]) expect(cookieStreakBonusOf(d), String(d)).toBe(0)
+    for (const d of [7, 13, 29]) expect(cookieStreakBonusOf(d), String(d)).toBe(0.2)
+    for (const d of [30, 100, 359]) expect(cookieStreakBonusOf(d), String(d)).toBe(0.5)
+    for (const d of [360, 1000]) expect(cookieStreakBonusOf(d), String(d)).toBe(1)
   })
 
-  it('⭐ 同一天第二把没被计入（counted=false）不发——即使 streakDays 正好是 7', () => {
-    expect(streakMilestoneOf({ streakDays: 7, counted: false })).toEqual({
-      reached: false,
-      milestoneDays: 0,
-      reward: 0,
+  it('⭐ 按最高达到的档位取，不逐档累加：满 30 天是 +50%（不是 20+50），满 360 天是 +100%', () => {
+    expect(cookieStreakBonusOf(30)).toBe(0.5)
+    expect(cookieStreakBonusOf(360)).toBe(1)
+  })
+
+  it('0 / 负数 / 非数字不产生加成（不会算出负加成）', () => {
+    for (const v of [0, -7, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(cookieStreakBonusOf(v)).toBe(0)
+    }
+  })
+})
+
+describe('cookieAwardOf —— 基础 × 连战，单次封顶 20', () => {
+  const input = {
+    difficulty: 'B1' as const,
+    bestInSentence: null as number | null,
+    streakDays: 1,
+  }
+
+  it('基础 = round(得分 ÷ 10 × 难度系数)：B1 80 分 = 6、A1 90 分 = 5、C2 80 分 = 8、A2 33 分 = 2', () => {
+    expect(cookieAwardOf({ ...input, score: 80 }).earned).toBe(6) // round(8 × 0.7) = round(5.6)
+    expect(cookieAwardOf({ ...input, difficulty: 'A1', score: 90 }).earned).toBe(5) // round(9 × 0.5) = 4.5
+    expect(cookieAwardOf({ ...input, difficulty: 'C2', score: 80 }).earned).toBe(8) // round(8 × 1.0)
+    expect(cookieAwardOf({ ...input, difficulty: 'A2', score: 33 }).earned).toBe(2) // round(3.3 × 0.6) = 1.98
+  })
+
+  it('⭐ 单词数不再参与：结果里没有 wordCount，金额只由 得分/难度/连战 决定', () => {
+    const a = cookieAwardOf({ ...input, score: 80 })
+    expect(a).not.toHaveProperty('wordCount')
+    expect(Object.keys(a).sort()).toEqual(
+      ['base', 'difficultyFactor', 'earned', 'streakBonus', 'streakDays'].sort(),
+    )
+    // 同一个输入永远同一个结果（纯函数）
+    expect(cookieAwardOf({ ...input, score: 80 })).toEqual(a)
+  })
+
+  it('⭐ 连战加成（按这次确认后的天数）：A2 80 分基础 5 → 1 天 5 / 7 天 6 / 30 天 8 / 360 天 10', () => {
+    const at = (streakDays: number) =>
+      cookieAwardOf({ score: 80, difficulty: 'A2', bestInSentence: null, streakDays }).earned
+    expect(at(1)).toBe(5)
+    expect(at(7)).toBe(6) // round(5 × 1.2)
+    expect(at(30)).toBe(8) // round(5 × 1.5) = 7.5 → 8
+    expect(at(360)).toBe(10) // round(5 × 2)
+  })
+
+  it('⭐ 单次封顶 20：C2 100 分满连战 360 天 = 20；越界脏分数也不超过 20', () => {
+    expect(COOKIE_MAX_PER_READ).toBe(20)
+    expect(
+      cookieAwardOf({ score: 100, difficulty: 'C2', bestInSentence: null, streakDays: 360 }).earned,
+    ).toBe(20)
+    expect(
+      cookieAwardOf({ score: 999, difficulty: 'C2', bestInSentence: null, streakDays: 360 }).earned,
+    ).toBe(20)
+  })
+
+  it('重读：没超前高 = 0；严格超过 = 按本次分数重算；追平不算', () => {
+    expect(cookieAwardOf({ ...input, score: 88, bestInSentence: 80 }).earned).toBe(6) // round(8.8 × 0.7) = 6.16 → 6
+    expect(cookieAwardOf({ ...input, score: 80, bestInSentence: 80 }).earned).toBe(0)
+    expect(cookieAwardOf({ ...input, score: 75, bestInSentence: 80 }).earned).toBe(0)
+  })
+
+  it('重读没超前高时，即使连战加成很高也不发（加成只作用于“该发”的成绩）', () => {
+    expect(
+      cookieAwardOf({ score: 80, difficulty: 'B1', bestInSentence: 90, streakDays: 360 }).earned,
+    ).toBe(0)
+  })
+
+  it('难度未知（老内容 / null）按 A1 0.5：90 分 = 5', () => {
+    expect(cookieAwardOf({ ...input, difficulty: null, score: 90 }).earned).toBe(5)
+    expect(cookieAwardOf({ ...input, difficulty: undefined, score: 90 }).earned).toBe(5)
+  })
+
+  it('⚠️ 脏数据不抛：分数非数字当 0；前高非数字当 0（仍算一次重读）', () => {
+    expect(cookieAwardOf({ ...input, score: Number.NaN }).earned).toBe(0)
+    expect(cookieAwardOf({ ...input, score: 90, bestInSentence: Number.NaN }).earned).toBeGreaterThan(0)
+  })
+
+  it('快照字段可解释：base / difficultyFactor / streakDays / streakBonus', () => {
+    const a = cookieAwardOf({ score: 80, difficulty: 'B2', bestInSentence: null, streakDays: 30 })
+    expect(a).toMatchObject({
+      base: 6, // round(8 × 0.8) = 6.4 → 6
+      difficultyFactor: 0.8,
+      streakDays: 30,
+      streakBonus: 0.5,
+      earned: 9, // round(6 × 1.5)
     })
-  })
-
-  it('脏数据不产生奖励', () => {
-    expect(streakMilestoneOf({ streakDays: -7, counted: true }).reward).toBe(0)
-    expect(streakMilestoneOf({ streakDays: Number.NaN, counted: true }).reward).toBe(0)
-  })
-})
-
-describe('cookieRankFactor —— 名次分位 → 系数', () => {
-  it('样本不足 10 人 ⇒ 一律满额（早鸟优势，刻意如此）', () => {
-    for (const n of [0, 1, 5, 9]) expect(cookieRankFactor(0.95, n)).toBe(1)
-  })
-
-  it('样本够了才按分位走：前 10% ⇒ 100%、最后 10% ⇒ 10%', () => {
-    expect(cookieRankFactor(0, 10)).toBe(1)
-    expect(cookieRankFactor(0.05, 10)).toBe(1)
-    expect(cookieRankFactor(0.95, 10)).toBe(0.1)
-  })
-
-  it('逐档递减：0.15 ⇒ 90%、0.55 ⇒ 50%', () => {
-    expect(cookieRankFactor(0.15, 100)).toBe(0.9)
-    expect(cookieRankFactor(0.55, 100)).toBe(0.5)
-  })
-
-  it('⚠️ 浮点不冒出来（0.7 不是 0.7000000000000001）', () => {
-    expect(cookieRankFactor(0.35, 100)).toBe(0.7)
-  })
-
-  it('⚠️ 样本够但分位拿不到 ⇒ **也给满额**（宁可多发，不凭空扣）', () => {
-    expect(cookieRankFactor(null, 100)).toBe(1)
-    expect(cookieRankFactor(Number.NaN, 100)).toBe(1)
-  })
-
-  it('越界的分位被夹住，不抛', () => {
-    expect(cookieRankFactor(-1, 100)).toBe(1)
-    expect(cookieRankFactor(2, 100)).toBe(0.1)
-  })
-
-  it('刚好第 10 人开始按分位（边界：9 与 10）', () => {
-    expect(cookieRankFactor(0.95, COOKIE_RANK_MIN_SAMPLE - 1)).toBe(1)
-    expect(cookieRankFactor(0.95, COOKIE_RANK_MIN_SAMPLE)).toBe(0.1)
-  })
-})
-
-describe('cookieAwardOf —— 得分 × 难度系数 × 单词数', () => {
-  const base = { difficulty: 'B1' as const, wordCount: 5, percentile: 0, sampleSize: 0 }
-
-  it('新句：round(得分 × 难度系数 × 单词数)', () => {
-    expect(cookieAwardOf({ ...base, score: 80, bestInSentence: null }).earned).toBe(28) // B1 0.07 × 5
-    expect(cookieAwardOf({ ...base, difficulty: 'A1', score: 90, bestInSentence: null }).earned).toBe(23) // A1 0.05 → 22.5
-    expect(cookieAwardOf({ ...base, difficulty: 'C2', score: 80, bestInSentence: null }).earned).toBe(40) // C2 0.10
-    expect(cookieAwardOf({ ...base, difficulty: 'A2', score: 33, bestInSentence: null }).earned).toBe(10) // A2 0.06 → 9.9
-  })
-
-  it('⭐ 单词数是**乘数**：同样 80 分，10 词是 5 词句的 2 倍', () => {
-    const short = cookieAwardOf({ ...base, score: 80, wordCount: 5, bestInSentence: null }).earned
-    const long = cookieAwardOf({ ...base, score: 80, wordCount: 10, bestInSentence: null }).earned
-    expect(short).toBe(28)
-    expect(long).toBe(56)
-  })
-
-  it('⚠️ 单词数取不到（0 / 空正文）= 不发 —— 算不出金额的宁可不发', () => {
-    expect(cookieAwardOf({ ...base, score: 80, wordCount: 0, bestInSentence: null }).earned).toBe(0)
-    expect(cookieAwardOf({ ...base, score: 80, wordCount: Number.NaN, bestInSentence: null }).earned).toBe(0)
-  })
-
-  it('重读：没超过前高 = 0；超过了 = round(本次得分 × 系数 × 单词数)', () => {
-    expect(cookieAwardOf({ ...base, score: 88, bestInSentence: 80 }).earned).toBe(31) // 88 × 0.07 × 5
-    expect(cookieAwardOf({ ...base, score: 80, bestInSentence: 80 }).earned).toBe(0)
-    expect(cookieAwardOf({ ...base, score: 75, bestInSentence: 80 }).earned).toBe(0)
-  })
-
-  it('难度未知（老内容 / null）按 A1 0.05', () => {
-    expect(cookieAwardOf({ ...base, difficulty: null, score: 80, bestInSentence: null }).earned).toBe(20)
-  })
-
-  it('⚠️ 脏数据不抛：分数/前高非数字都当 0', () => {
-    expect(cookieAwardOf({ ...base, score: Number.NaN, bestInSentence: null }).earned).toBe(0)
-    expect(cookieAwardOf({ ...base, score: 90, bestInSentence: Number.NaN }).earned).toBeGreaterThan(0)
-  })
-
-  it('rankFactor 恒 1、base = 系数 × 100、wordCount 原样回填（明细可解释）', () => {
-    const a = cookieAwardOf({ ...base, difficulty: 'B2', score: 90, wordCount: 30, bestInSentence: null })
-    expect(a.rankFactor).toBe(1)
-    expect(a.base).toBe(8)
-    expect(a.wordCount).toBe(30)
   })
 })
 

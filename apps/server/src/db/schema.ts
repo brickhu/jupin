@@ -640,7 +640,7 @@ export const submissions = mysqlTable('submissions', {
   // ⭐ 饼干快照 —— 这一次攻克赚了多少
   //
   // ⚠️⚠️ 为什么必须落库，不能回看时现算：
-  //    它依赖「提交那一刻的历史」（我在这句的历史最好分、当时的榜单分位），
+  //    它依赖「提交那一刻的历史」（我在这句的历史最好分、当时的连战天数），
   //    而历史会变 —— 现算的话同一个成绩今天显示 +20、明天显示 +8，用户会认为是 bug。
   //    落库之后是**永久冻结的事实**，与 streakDelta 同一类东西。
   //
@@ -650,10 +650,10 @@ export const submissions = mysqlTable('submissions', {
   cookiesEarned: int('cookies_earned'),
   /**
    * 本次饼干的**记账依据**（JSON）：
-   * { bestInSentence, passLine, difficulty, base, rankFactor, percentile, sampleSize }
+   * { bestInSentence, difficulty, difficultyFactor, base, streakDays, streakBonus, maxPerRead }
    * ⚠️ 结果页要能回答两件事，都靠它：
-   *    · 「还差 X 分」—— 需要 passLine（`差 = passLine + 1 − score`）；
-   *    · 「为什么是这个数」—— 需要 base / rankFactor。
+   *    · 「还差 X 分」—— 看 bestInSentence（个人前高）；
+   *    · 「为什么是这个数」—— 需要 基础 base / 难度系数 / 连战加成 streakBonus。
    *    光有结果没有依据，那两句话就说不出来。
    */
   cookieMeta: text('cookie_meta'),

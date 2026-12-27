@@ -1,5 +1,5 @@
 import { and, eq, isNull } from 'drizzle-orm'
-import { dayKey, readingPointsOf, streakMilestoneOf } from '@jushuo/shared'
+import { dayKey, readingPointsOf } from '@jushuo/shared'
 
 import { db } from '../db'
 import { submissions, users } from '../db/schema'
@@ -103,39 +103,24 @@ async function settleInner(userId: number, submissionId: string): Promise<Settle
   // ---- ① streak：只算天数（⚠️ 解冻卡已作废；断档改成花能量补签，见 prd §7.8）----
   const read = await recordRead(userId, dayKey(row.createdAt))
 
-  // ---- ② 饼干：两样历史都**排除本次提交**（难度/词数是句子的属性，不必排除）----
+  // ---- ② 饼干：历史最好分**排除本次提交**（难度/连战是稳定输入）----
   const [bestSentence, snapshot, traits] = await Promise.all([
     highestInSentence(userId, row.articleId, submissionId),
     arenaSnapshot(row.articleId, submissionId),
     sentenceTraitsOf(row.articleId),
   ])
   /**
-   * ⚠️ 与它取代的三维成长值最大的不同：**连续天数不再参与**。
-   *    「坚持不懈」与连战本来就是同一个数（已删），连战的回报走补签那条线。
+   * ⭐ 饼干（用户 2026-12-27 定）：`round(得分 ÷ 10 × 难度系数)` 为基础，
+   *    连战按**这次确认之后**的天数加成（满 7 天 +20% / 30 天 +50% / 360 天 +100%），
+   *    最终单次封顶 20。单词数、名次、7 天一次性里程碑都不再参与。
+   *    ⚠️ 用 `read.state.streakDays`（recordRead 之后）—— 今天刚好连到第 7 天，这一把就享受 +20%。
    */
   const cookies = computeCookies({
     score,
     difficulty: traits.difficulty,
-    wordCount: traits.wordCount,
     highestInSentence: bestSentence,
-    snapshot,
+    streakDays: read.state.streakDays,
   })
-  /**
-   * ⭐ 连战里程碑（prd §7.6，用户 2026-12-23 定）：每满 7 天一轮饼干；
-   *    只有这一把真的把连战计入了一天（`read.counted`）才可能命中 ——
-   *    同一天第二次确认不再发一轮。补签补回的天照常计入连战天数，所以照常触发。
-   */
-  const milestone = streakMilestoneOf({ streakDays: read.state.streakDays, counted: read.counted })
-  const cookiesWithMilestone: typeof cookies = {
-    ...cookies,
-    earned: cookies.earned + milestone.reward,
-    meta: {
-      ...cookies.meta,
-      ...(milestone.reached
-        ? { streakMilestone: { days: milestone.milestoneDays, reward: milestone.reward } }
-        : {}),
-    },
-  }
   /**
    * ⭐ 积分（prd §7.6a）：每一次确认的朗读都给 `round(得分 × 难度系数)`——
    *    不分新句 / 重读 / 是否破前高，也不带单词数；0 分 = 0 积分。
@@ -158,8 +143,8 @@ async function settleInner(userId: number, submissionId: string): Promise<Settle
     const updated = await tx
       .update(submissions)
       .set({
-        cookiesEarned: cookiesWithMilestone.earned,
-        cookieMeta: JSON.stringify(cookiesWithMilestone.meta),
+        cookiesEarned: cookies.earned,
+        cookieMeta: JSON.stringify(cookies.meta),
         pointsEarned: points.earned,
         pointsMeta: JSON.stringify({ difficulty: traits.difficulty ?? null, factor: points.factor }),
         streakDelta: JSON.stringify({
@@ -215,10 +200,11 @@ async function settleInner(userId: number, submissionId: string): Promise<Settle
     streakCounted: read.counted,
     streakDelta: read.delta,
     cookies: {
-      earned: cookiesWithMilestone.earned,
-      base: cookiesWithMilestone.base,
-      rankFactor: cookiesWithMilestone.rankFactor,
-      wordCount: cookiesWithMilestone.wordCount,
+      earned: cookies.earned,
+      base: cookies.base,
+      difficultyFactor: cookies.difficultyFactor,
+      streakDays: cookies.streakDays,
+      streakBonus: cookies.streakBonus,
     },
     points: { earned: points.earned, factor: points.factor },
     rewards,

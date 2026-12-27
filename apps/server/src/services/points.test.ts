@@ -96,10 +96,11 @@ describe('背单词积分化 + 连战里程碑', () => {
     expect(COOKIES_SERVER).not.toContain('vocab_review_session')
   })
 
-  it('⭐ 连战里程碑：只有这一把真的计入连战（counted）且天数到 7 的倍数才加饼干', () => {
-    expect(SETTLE).toContain('streakMilestoneOf({ streakDays: read.state.streakDays, counted: read.counted })')
-    expect(SETTLE).toContain('earned: cookies.earned + milestone.reward')
-    expect(SETTLE).toContain('cookiesEarned: cookiesWithMilestone.earned')
-    expect(SETTLE).toContain('streakMilestone')
+  it('⭐ 连战按结算后的 streakDays 加成；7 天一次性里程碑（200 块）已取消', () => {
+    expect(SETTLE).toContain('streakDays: read.state.streakDays')
+    expect(SETTLE).not.toContain('streakMilestoneOf')
+    expect(SETTLE).not.toContain('cookiesWithMilestone')
+    expect(SETTLE).not.toContain('streakMilestone')
+    expect(SETTLE).toContain('cookiesEarned: cookies.earned')
   })
 })

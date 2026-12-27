@@ -1379,16 +1379,21 @@ export interface CookieView {
  *
  * ⚠️ 与 `CookieView` 分工不同：这个回答「**这一次**赚了多少」，
  *    那个回答「我一共多少」。
- * ⚠️ 没有「85 分攻克线」这个概念（用户 2026-12-02 定）：发放只看
- *    `round(得分 × 难度系数 × 单词数)`（新句 或 重读超过前高）；没超前高 = 0。
+ * ⚠️ 用户 2026-12-27 定：`最终 = min(20, round(基础 × (1 + 连战加成)))`，
+ *    其中 `基础 = round(得分 ÷ 10 × 难度系数)`；奖励只在新句首次 / 重读超过前高时发。
+ *    ⚠️ 单词数与名次不再参与（`base` 现在就是「基础饼干」，不是 Difficulty×100）。
  */
 export interface CookieAwardView {
   /** 这一把赚到的饼干（0 = 没有新增） */
   earned: number
-  /** 难度系数 ×100 —— 明细里解释"为什么是这个数" */
+  /** 基础饼干（未计连战） = round(得分 ÷ 10 × 难度系数)，0–10 */
   base: number
-  /** 生效的名次系数（现在恒为 1） */
-  rankFactor: number
+  /** 难度系数 0.5–1.0 */
+  difficultyFactor: number
+  /** 这一把用的连战天数（结算后的值） */
+  streakDays: number
+  /** 连战加成 0 / 0.2 / 0.5 / 1（按最高档，不累加） */
+  streakBonus: number
 }
 
 /**

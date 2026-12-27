@@ -1,4 +1,3 @@
-import { WORD_GREEN_LINE } from './constants/index'
 import { rankOf } from './level'
 import type { ArticleLevel } from './types/content'
 
@@ -8,32 +7,16 @@ import type { ArticleLevel } from './types/content'
  *
  * ⚠️⚠️ 整段必须是**纯函数**（与它取代的 `growth.ts` 同理）：
  *    结果会**落进 submissions 的快照**，而它依赖「提交那一刻的历史」
- *    （我在这句的历史最好分、当时的榜单分位）—— **事后无法重算**。
+ *    （我在这句的历史最好分、当时的连战天数）—— **事后无法重算**。
  *    写错一次就是永久的数据损坏，所以边界要逐个单测掉。
  *
- * ⭐ 它取代了原来的三个成长值（自我超越 / 坚持不懈 / 人中翘楚）：
- *    其中「坚持不懈」与连战是同一个数、「人中翘楚」与名次是同一个数，
- *    而「自我超越」相对自己的最好成绩 ⇒ **平台期永远返回 0**，本来就不能当累计值。
+ * ⭐ 现行发放（用户 2026-12-27 定，prd §7.6）：
+ *    · 只有**新句首次确认**或**重读超过自己在这句的前高**才发
+ *    · 基础 = round(得分 ÷ 10 × 难度系数)；难度 A1..C2 = 0.5 / 0.6 / 0.7 / 0.8 / 0.9 / 1.0
+ *    · 连战加成：满 7 天 +20%、满 30 天 +50%、满 360 天 +100%（按最高档取，不逐档相加）
+ *    · 最终 = min(20, round(基础 × (1 + 连战加成)))
+ *    ⚠️ 单词数、名次分位、7 天一次性里程碑**都不再参与发放**。
  */
-
-/**
- * ⭐ 难度基准，按 `ArticleLevel` 下标取： **初级 10 / 中级 20 / 高级 30 / 专家 40**。
- */
-export const COOKIE_BASE: readonly number[] = [10, 20, 30, 40, 50, 60]
-
-/**
- * ⭐ **样本不足这个数时一律按满额**（= 名次前 10%）。
- *
- * ⚠️⚠️ 这是**刻意**的，不是漏洞：它奖励"**去填补没人读过的句子**"。
- *    场上没人比你强，那按定义你就是前 10%。
- *    池子有限（现在 16 句）⇒ 最多薅 16 次，之后要有新句才有新机会 ——
- *    而"新句"正是产品想要的那件事。
- *
- * ⚠️ 注意它与 `STANDOUT_WEIGHT_BANDS`（已随成长值删除）**方向相反**：
- *    那个是"样本少就给低权重"（防刷），这个是"样本少就给满额"（奖早鸟）。
- *    两者的目的不同，别把参数照搬过来。
- */
-export const COOKIE_RANK_MIN_SAMPLE = 10
 
 /** ⭐ 分数的最小步长（一位小数）—— 所有"还差多少分"的计算都以它为粒度 */
 export const SCORE_STEP = 0.1
@@ -59,44 +42,48 @@ export function cookiesForEnergyRefill(missingPercent: number): number {
 }
 
 /**
- * ⭐ 这些饼干能换几点能量（向下取整）。
- * ⚠️ 旧 helper（现在「一次补满」的换算走 `cookiesForEnergyRefill`）；
- *    它按 0.5 块 / 1% 的口径保留，别在服务端另写一份。
+ * ⭐ **难度系数**（用户 2026-12-27 定）—— 按 `ArticleLevel` 下标取：
+ *    A1 0.5 / A2 0.6 / B1 0.7 / B2 0.8 / C1 0.9 / C2 1.0。
+ * ⚠️ 与积分的难度系数（POINT_DIFFICULTY_FACTORS）是两张表，目前各自独立。
+ * ⚠️ 认不出的难度按 A1 兜底（不报错也不给 0）。
  */
-export function energyFromCookies(cookies: number): number {
-  if (!Number.isFinite(cookies) || cookies <= 0) return 0
-  return Math.floor(cookies / COOKIES_PER_ENERGY)
-}
+export const COOKIE_DIFFICULTY_FACTORS: readonly number[] = [0.5, 0.6, 0.7, 0.8, 0.9, 1]
 
-/** 难度 → 基准；难度未知（老内容 / null）按初级兜底，不报错也不给 0 */
-export function cookieBaseOf(level: ArticleLevel | null | undefined): number {
+export function cookieDifficultyFactorOf(level: ArticleLevel | null | undefined): number {
   const rank = rankOf(level)
-  return rank === null ? (COOKIE_BASE[0] as number) : (COOKIE_BASE[rank] ?? (COOKIE_BASE[0] as number))
+  return rank === null
+    ? (COOKIE_DIFFICULTY_FACTORS[0] as number)
+    : (COOKIE_DIFFICULTY_FACTORS[rank] ?? (COOKIE_DIFFICULTY_FACTORS[0] as number))
 }
 
 /**
- * ⭐ **名次分位 → 系数**：前 10% ⇒ 100%，每退一档 −10%，最后 10% ⇒ 10%。
- *
- * @param percentile 名次分位，**0 = 最好、1 = 最差**（左闭右开，逐档递减）
- * @param sampleSize 榜单样本量（一人一条，不是提交次数）
+ * ⭐ **连战加成**（用户 2026-12-27 定）—— 按**最高达到的档位**取，不逐档累加：
+ *    满 7 天 +20% / 满 30 天 +50% / 满 360 天 +100%。
+ * ⚠️ 天数是**这次确认之后**的 `streakDays`（今天读到了第 7 天，这一把就按 +20%）。
+ * ⚠️ 断档后下次读连战归 1 ⇒ 回 0% 档；`streakBest` 不影响加成。
  */
-export function cookieRankFactor(percentile: number | null, sampleSize: number): number {
-  // 样本不足 ⇒ 满额（早鸟优势，见 COOKIE_RANK_MIN_SAMPLE）
-  if (sampleSize < COOKIE_RANK_MIN_SAMPLE) return 1
+export const COOKIE_STREAK_BONUS_TIERS: readonly { days: number; bonus: number }[] = [
+  { days: 7, bonus: 0.2 },
+  { days: 30, bonus: 0.5 },
+  { days: 360, bonus: 1 },
+]
 
-  /**
-   * ⚠️ 样本够、但分位拿不到 ⇒ **也给满额**。
-   *    方向是刻意的：宁可多发一块，也不要**凭空扣**一个人的奖励 ——
-   *    「少发」是少赚一次，「冤枉人」是让他觉得这套东西在骗他。
-   */
-  if (percentile === null || !Number.isFinite(percentile)) return 1
-
-  // ⚠️ 上界取 0.999… 而不是 1：percentile === 1（最后一名且只有一人分母）会算到第 10 档
-  const p = Math.min(Math.max(percentile, 0), 0.999999)
-  const band = Math.floor(p * 10) // 0..9
-  // ⚠️ round 一下：1 - 3 * 0.1 在浮点下是 0.7000000000000001
-  return Math.round((1 - band * 0.1) * 100) / 100
+export function cookieStreakBonusOf(streakDays: number): number {
+  const d = Number(streakDays)
+  if (!Number.isFinite(d) || d <= 0) return 0
+  for (let i = COOKIE_STREAK_BONUS_TIERS.length - 1; i >= 0; i--) {
+    const tier = COOKIE_STREAK_BONUS_TIERS[i]!
+    if (d >= tier.days) return tier.bonus
+  }
+  return 0
 }
+
+/**
+ * ⭐ **单次朗读最多发多少饼干**（用户 2026-12-27 定）。
+ * ⚠️ 它必须作用在「基础 × 连战加成」**之后**才是真正的封顶；
+ *    只截基础金额会让连战加成在顶格时看不出效果。
+ */
+export const COOKIE_MAX_PER_READ = 20
 
 export interface CookieAwardInput {
   /** 本次得分 */
@@ -105,64 +92,54 @@ export interface CookieAwardInput {
   bestInSentence: number | null | undefined
   /** 这一句的难度档位 */
   difficulty: ArticleLevel | null | undefined
-  /** ⭐ 这一句的单词数 —— `wordCountOf(正文)` 算出来的（见 shared/tokenize.ts） */
-  wordCount: number
-  /** 名次分位（0 = 最好）；拿不到给 null */
-  percentile: number | null
-  /** 榜单样本量 */
-  sampleSize: number
+  /** ⭐ 这次确认**之后**的连战天数（今天读到了第 7 天，这一把就按满 7 天加成） */
+  streakDays: number
 }
 
 export interface CookieAward {
   /** ⭐ 这一把赚到的饼干（0 = 没有新增） */
   earned: number
-  /** 难度系数 ×100（明细里要能解释"为什么是这个数"） */
+  /** ⭐ 基础饼干（未计连战）= round(得分 ÷ 10 × 难度系数)，0–10 */
   base: number
-  /** 生效的名次系数（现在恒为 1） */
-  rankFactor: number
-  /** 参与计算的单词数（快照要留，金额才能被复核） */
-  wordCount: number
+  /** 难度系数（0.5–1.0）—— 快照留档，金额才能被复核 */
+  difficultyFactor: number
+  /** 这一把用的连战天数（结算后的值） */
+  streakDays: number
+  /** 连战加成（0 / 0.2 / 0.5 / 1）—— 按最高达到的档位取 */
+  streakBonus: number
 }
 
 /**
- * ⭐⭐ **一次结算能拿多少饼干**（用户 2026-12-07 定）：
- *   · 新句：`round(得分 × 难度系数 × 单词数)`
- *   · 重读：**没超过前高 = 0**（一律不发）；超过了 = `round(本次得分 × 难度系数 × 单词数)`
- *     ⚠️ 重读发的是**本次分数**乘以系数，不是「本次 − 前高」的差额 ——
- *        用户的口径是"我这次读得好，就该按这次的分拿"。
- *   · 系数：A1 0.05 / A2 0.06 / B1 0.07 / B2 0.08 / C1 0.09 / C2 0.10
- *   · 单词数：**纯算法**从正文数（shared/tokenize.ts 的 `wordCountOf`），不读词表快照
+ * ⭐⭐ **一次结算能拿多少饼干**（用户 2026-12-27 定）：
+ *   · 基础 = `round(得分 ÷ 10 × 难度系数)`（0–10）
+ *   · 连战加成：满 7 天 +20% / 满 30 天 +50% / 满 360 天 +100%（最高档）
+ *   · 最终 = `min(20, round(基础 × (1 + 连战加成)))`
+ *   · 新句首次确认发；重读必须**严格超过**自己在这句的已确认前高才发，按本次分数重算。
+ *   ⚠️ 单词数 / 名次分位 / 7 天一次性里程碑都不再参与；难度和得分只决定"基础"。
  */
 export function cookieAwardOf(input: CookieAwardInput): CookieAward {
-  /**
-   * ⚠️ 系数与难度档位的对应关系只有这一处 —— 管理台/文档都不许再写一份。
-   *    改它 = 改所有人的收益，必须同时改 prd §7.6 与这里。
-   */
-  const factors: Record<number, number> = { 0: 0.05, 1: 0.06, 2: 0.07, 3: 0.08, 4: 0.09, 5: 0.1 }
-  /** ⚠️ 档位是标签（A1..C2）⇒ 用 rankOf 换成 0..5 再取系数；认不出按 A1（最低档） */
-  const level = rankOf(input.difficulty) ?? 0
-  const factor = factors[level] ?? 0.05
+  const factor = cookieDifficultyFactorOf(input.difficulty)
   const best = Number.isFinite(input.bestInSentence ?? NaN)
     ? Math.max(0, Number(input.bestInSentence))
     : 0
   const isNew = input.bestInSentence === null || input.bestInSentence === undefined
-  const score = Math.max(0, Number(input.score) || 0)
+  /** ⚠️ 引擎分是 0–100；夹一下，避免脏数据/越界输入把基础推过封顶线 */
+  const score = Math.min(100, Math.max(0, Number(input.score) || 0))
+  const streakDays = Math.max(0, Math.floor(Number(input.streakDays) || 0))
+  const streakBonus = cookieStreakBonusOf(streakDays)
   /**
-   * ⚠️ 单词数取不到（空正文 / 脏数据）就是 0 ⇒ 不发 ——
-   *    与「读不出来的录音不该给饼干」同一条：算不出金额的，宁可不发。
+   * ⚠️ 先算基础（四舍五入到整块），再乘 `(1 + 加成)`，最后才封顶 20。
+   *    顺序反了会让「单次不超过 20」把连战加成的效果吃掉。
    */
-  const wordCount = Math.max(0, Math.floor(Number(input.wordCount) || 0))
-  /**
-   * 新句：按本次分数发；
-   * 重读：**只有超过前高**才发，数额仍是「本次分数 × 系数 × 单词数」。
-   */
-  const earned = isNew || score > best ? Math.round(score * factor * wordCount) : 0
+  const base = Math.round((score / 10) * factor)
+  const raw = Math.round(base * (1 + streakBonus))
+  const earned = isNew || score > best ? Math.min(COOKIE_MAX_PER_READ, raw) : 0
   return {
     earned,
-    /** 难度系数 ×100（明细里解释"为什么是这个数"用） */
-    base: Math.round(factor * 100),
-    rankFactor: 1,
-    wordCount,
+    base,
+    difficultyFactor: factor,
+    streakDays,
+    streakBonus,
   }
 }
 /**
@@ -200,42 +177,4 @@ export function resultFormOf(input: {
   /** 跨过前高要 0.1（分是一位小数），向上取整 —— 说少了会让人练了也过不去 */
   const gap = Math.max(1, Math.ceil(best + SCORE_STEP - input.score))
   return { form: 'short-of-record', text: '差' + gap + '分突破前高' }
-}
-
-/**
- * ⭐ **连战里程碑奖励**（用户 2026-12-23 定，prd §7.6）：
- *   每满 7 天一轮（连战天数到 7、14、21… 时发一轮饼干）；补签补回的天照常计入连战，
- *   所以也照常触发里程碑 —— 补签是补签的逻辑，连战是连战的逻辑。
- *
- * ⚠️ 金额**暂定 200 块、待测算**（用户：饼干数值后面单独按 1 元 : 100 饼干的比率重标定）。
- *    改它 = 改 prd §7.6 与这里，别在服务端 / 端侧另写一份。
- */
-export const STREAK_MILESTONE_DAYS = 7
-export const STREAK_MILESTONE_COOKIES = 200
-
-export interface StreakMilestoneAward {
-  /** 这一把是否命中里程碑（发放条件成立） */
-  reached: boolean
-  /** 命中的连战天数（7 / 14 / 21…）；没命中为 0 */
-  milestoneDays: number
-  /** 发多少饼干；没命中为 0 */
-  reward: number
-}
-
-/**
- * ⭐ **这一次朗读确认是否触发连战里程碑**。
- *
- * @param streakDays 记账后的连战天数
- * @param counted 这一把是否**真的把连战计入了一天**（同一天读多遍只有第一把 counted）
- * ⚠️ 必须带 `counted`：同一天第二次确认时 streakDays 仍是 7，但不能再发一轮。
- */
-export function streakMilestoneOf(input: {
-  streakDays: number
-  counted: boolean
-}): StreakMilestoneAward {
-  const days = Math.floor(Number(input.streakDays) || 0)
-  if (!input.counted || days <= 0 || days % STREAK_MILESTONE_DAYS !== 0) {
-    return { reached: false, milestoneDays: 0, reward: 0 }
-  }
-  return { reached: true, milestoneDays: days, reward: STREAK_MILESTONE_COOKIES }
 }

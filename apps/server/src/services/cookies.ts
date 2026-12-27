@@ -2,9 +2,9 @@ import { countedAsRecord } from './record-rule'
 import { and, desc, eq, lt, ne, sql } from 'drizzle-orm'
 import {
   ENERGY_DAILY_FLOOR,
+  COOKIE_MAX_PER_READ,
   cookieAwardOf,
   cookiesForEnergyRefill,
-  wordCountOf,
   type ArticleLevel,
   type CookieAward,
   type CookieAwardView,
@@ -21,7 +21,7 @@ import { articles, cookieLedger, energyLedger, participations, submissions, user
  * ⭐ 饼干的**取数与记账**（奖励 + 可花的虚拟货币，prd §7.6；累计进度归积分 points.ts）——
  *    算法在 `@jushuo/shared/cookies.ts`（纯函数），
  *    这里只负责三件事：
- *      ① 把「提交那一刻的历史」查出来（我在这句的历史最好分、当时的榜单分位）；
+ *      ① 把「提交那一刻的历史」查出来（我在这句的历史最好分、当时的连战天数）；
  *      ② 算出这一次赚多少；
  *      ③ 把结果写进快照 + 余额 + 流水（**同一个事务**）。
  *
@@ -36,32 +36,28 @@ const MAX_SCORE = sql<number | null>`MAX(${submissions.score})`
 
 export interface SentenceTraits {
   difficulty: ArticleLevel | null
-  /** ⭐ 单词数 —— 纯算法从正文数（见 shared/tokenize.ts 的 `wordCountOf`） */
-  wordCount: number
 }
 
 /**
- * ⭐ 读一句的**发放参数**：难度档位 + 单词数（prd §7.6 的 `得分 × 难度系数 × 单词数`）。
+ * ⭐ 读一句的**发放参数**：难度档位（prd §7.6 的 `round(得分 ÷ 10 × 难度系数)`）。
  *
  * ⚠️ `articles.difficulty` 是**派生列**（由判据分算出来），直接读即可，
  *    不要在这里重算 `difficultyFromScores` —— 那会多出第二份算法。
  * ⚠️ 难度 nullable（老内容没有判据分）⇒ 交给 `cookieAwardOf` 按 A1 兜底。
- * ⚠️ 单词数**不从 `words` 那一列取**（`articles.words.length`）：那是内容管线的产物，
- *    库里有整列空着的行（内容缺口），而且同一句过了不同批次可能对不上。
- *    奖励只依赖正文 —— 同样的正文永远同样的金额。
+ * ⚠️ 单词数 **2026-12-27 起不再参与饼干**（用户：饼干只按句子难度等级调整）——
+ *    不要在这里再把 `wordCountOf` 加回来；积分公式也从来不用单词数。
  */
 export async function sentenceTraitsOf(
   articleId: string,
   tx: Executor = db,
 ): Promise<SentenceTraits> {
   const [row] = await tx
-    .select({ difficulty: articles.difficulty, text: articles.text })
+    .select({ difficulty: articles.difficulty })
     .from(articles)
     .where(eq(articles.id, articleId))
     .limit(1)
   return {
     difficulty: (row?.difficulty ?? null) as ArticleLevel | null,
-    wordCount: wordCountOf(row?.text ?? ''),
   }
 }
 
@@ -98,7 +94,7 @@ export async function highestInSentence(
  *    这是「某一次结算时刻的快照」，不是「榜单读数」，所以两边分工不同。
  *
  * ⚠️ 一人一条同样重要：一个用户在同一句挑战 100 轮，只有最高分那一次算数 ——
- *    否则一个人反复读就能把自己的分位推上去（等于替自己刷排名系数）。
+ *    否则一个人反复读就能把「全场最高分」刷高（奖励规则 B 用它当基准）。
  */
 export async function arenaSnapshot(
   articleId: string,
@@ -128,33 +124,6 @@ export async function arenaSnapshot(
     .filter((v) => Number.isFinite(v))
 }
 
-export interface CookiePercentile {
-  /** 名次分位：**0 = 最好**、趋近 1 = 最差 */
-  percentile: number
-  /** 样本量（**含本人**）—— 决定要不要按分位算（见 COOKIE_RANK_MIN_SAMPLE） */
-  sampleSize: number
-}
-
-/**
- * ⭐ **我在这一句的名次分位**。
- *
- * ~~~
- * 比我高或平手的人数 / (其他人 + 我)
- * ~~~
- *
- * ⚠️ 分母**含本人**：所以"我是唯一一个"时是 `0 / 1 = 0` ⇒ 前 10% ⇒ 满额。
- *    这正是想要的效果（早鸟优势：去填补没人读过的句子），见 prd §7.6。
- * ⚠️ 上界取不到 1：最后一名是 `n/(n+1)`，所以不会掉进"第 11 档"。
- * ⚠️ 用 **>=** 而不是 `>`：平手时算"我不占优" —— 与榜单"先来的在前"一致，
- *    而且它让"刷到和最高分一样"没有额外收益。
- */
-export function cookiePercentileOf(score: number, snapshot: readonly number[]): CookiePercentile {
-  const others = snapshot.filter((v) => Number.isFinite(v))
-  const beatMe = others.filter((v) => v >= score).length
-  const sampleSize = others.length + 1
-  return { percentile: beatMe / sampleSize, sampleSize }
-}
-
 export interface CookieComputation extends CookieAward {
   /** 记账依据 —— 回看结果页要能回答「还差多少」与「为什么是这个数」 */
   meta: Record<string, unknown>
@@ -165,38 +134,34 @@ export interface CookieComputation extends CookieAward {
  *
  * ⚠️ 只在**打分成功**时才走到这里：读不出来的录音不该给饼干
  *    （「我明明没读成功，怎么算我攻克了」）。
- * ⚠️ 它与已被它取代的 `growth.ts`（三维版本，**已删除**）最大的不同：**连续天数不再参与**
- *    （「坚持不懈」与连战是同一个数，已删；连战的奖励也不再走解冻卡）。
+ * ⚠️ 连续天数**是**发放参数之一（用户 2026-12-27 定）：它只决定连战加成 0/20%/50%/100%，
+ *    不再另发「每满 7 天 200 块」的里程碑。名次 / 分位 / 单词数都不参与。
  */
 export function computeCookies(input: {
   score: number
   difficulty: ArticleLevel | null | undefined
-  /** ⭐ 这一句的单词数（`sentenceTraitsOf` 算出来的） */
-  wordCount: number
   highestInSentence: number | null
-  snapshot: number[]
+  /** ⭐ 这次确认**之后**的连战天数（settle 里 recordRead 的返回值） */
+  streakDays: number
 }): CookieComputation {
-  const { percentile, sampleSize } = cookiePercentileOf(input.score, input.snapshot)
   const award = cookieAwardOf({
     score: input.score,
     bestInSentence: input.highestInSentence,
     difficulty: input.difficulty,
-    wordCount: input.wordCount,
-    percentile,
-    sampleSize,
+    streakDays: input.streakDays,
   })
 
   return {
     ...award,
     meta: {
-      // ⭐ 「为什么是这个数」需要 base / rankFactor / wordCount
+      // ⭐ 「为什么是这个数」需要 基础 / 难度 / 连战加成（金额才能被复核）
       bestInSentence: input.highestInSentence,
       difficulty: input.difficulty ?? null,
-      wordCount: award.wordCount,
+      difficultyFactor: award.difficultyFactor,
       base: award.base,
-      rankFactor: award.rankFactor,
-      percentile,
-      sampleSize,
+      streakDays: award.streakDays,
+      streakBonus: award.streakBonus,
+      maxPerRead: COOKIE_MAX_PER_READ,
     },
   }
 }
@@ -478,7 +443,7 @@ function num(v: unknown): number | null {
 
 /**
  * ⭐ 把一条 submission 的快照还原成接口形状 —— 端侧只用它显示 `+N 🍪`。
- * ⚠️ 没有「85 分攻克线」这个概念：快照里只留 base / rankFactor。
+ * ⚠️ 没有「85 分攻克线」这个概念：快照里留 基础 / 难度 / 连战加成 供复核。
  */
 export function cookieAwardViewOf(row: {
   cookiesEarned: number | null
@@ -488,7 +453,9 @@ export function cookieAwardViewOf(row: {
   return {
     earned: row.cookiesEarned ?? 0,
     base: num(meta.base) ?? 0,
-    rankFactor: num(meta.rankFactor) ?? 1,
+    difficultyFactor: num(meta.difficultyFactor) ?? 0,
+    streakDays: num(meta.streakDays) ?? 0,
+    streakBonus: num(meta.streakBonus) ?? 0,
   }
 }
 
