@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
+  COOKIES_PER_ENERGY,
   COOKIE_RANK_MIN_SAMPLE,
   STREAK_MILESTONE_COOKIES,
   STREAK_MILESTONE_DAYS,
   cookieAwardOf,
   cookieBaseOf,
   cookieRankFactor,
+  cookiesForEnergyRefill,
   resultFormOf,
   streakMilestoneOf,
 } from './cookies'
@@ -18,6 +20,30 @@ describe('cookieBaseOf —— 难度基准', () => {
   it('⚠️ 难度未知（老内容 / null）按 A1 兜底 —— 不报错，也不给 0', () => {
     expect(cookieBaseOf(null)).toBe(10)
     expect(cookieBaseOf(undefined)).toBe(10)
+  })
+})
+
+describe('补能量 —— 0.5 块饼干 / 1%（用户 2026-12-27 定）', () => {
+  it('单价是 0.5，不是旧的 10', () => {
+    expect(COOKIES_PER_ENERGY).toBe(0.5)
+  })
+
+  it('缺 100% = 50 块；缺 20% = 10 块；缺 10% = 5 块', () => {
+    expect(cookiesForEnergyRefill(100)).toBe(50)
+    expect(cookiesForEnergyRefill(20)).toBe(10)
+    expect(cookiesForEnergyRefill(10)).toBe(5)
+  })
+
+  it('饼干余额是整数块：缺的百分点为奇数时向上取整（缺 1% = 1 块、缺 3% = 2 块）', () => {
+    expect(cookiesForEnergyRefill(1)).toBe(1)
+    expect(cookiesForEnergyRefill(3)).toBe(2)
+    expect(cookiesForEnergyRefill(21)).toBe(11)
+  })
+
+  it('0 / 负数 / 非数字一律 0 块（不会算出负费用）', () => {
+    for (const v of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(cookiesForEnergyRefill(v)).toBe(0)
+    }
   })
 })
 

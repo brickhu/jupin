@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { GOODS_KIND, INFINITE_ENERGY_PACKS, PAY_MIN_PRICE_FEN } from './constants'
+import { COOKIE_PACKS, GOODS_KIND, INFINITE_ENERGY_PACKS, PAY_MIN_PRICE_FEN } from './constants'
 
 /**
  * 商品档位的**不变量** —— 这些错在界面上都看不出来，只有到支付那一步才炸。
@@ -76,6 +76,32 @@ describe('无限能量包档位', () => {
     for (const g of INFINITE_ENERGY_PACKS) {
       expect(g.code, g.code).toMatch(/^[A-Za-z0-9_-]{4,32}$/)
       expect(g.code.startsWith('infinite_energy_'), g.code).toBe(true)
+    }
+  })
+})
+
+describe('饼干充值档位 —— 微信虚拟货币（1 元 = 100 饼干）', () => {
+  it('只有一档 ¥1 = 100 饼干，kind 是 cookies（走代币充值，不是道具直购）', () => {
+    expect(COOKIE_PACKS).toHaveLength(1)
+    const g = COOKIE_PACKS[0]!
+    expect(g.code).toBe('cookies_100')
+    expect(g.kind).toBe(GOODS_KIND.cookies)
+    expect(g.amount).toBe(100)
+    expect(g.priceFen).toBe(100)
+  })
+
+  it('兑换比例就是 100 饼干 / 1 元（1 元 : 100；不能悄悄改一边）', () => {
+    for (const g of COOKIE_PACKS) {
+      expect(g.amount / (g.priceFen / 100)).toBe(100)
+    }
+  })
+
+  it('不低于 iOS 最低支付金额、整元、且不与无限能量包撞商品码', () => {
+    const all = [...COOKIE_PACKS, ...INFINITE_ENERGY_PACKS]
+    expect(new Set(all.map((g) => g.code)).size).toBe(all.length)
+    for (const g of COOKIE_PACKS) {
+      expect(g.priceFen).toBeGreaterThanOrEqual(PAY_MIN_PRICE_FEN)
+      expect(g.priceFen % 100).toBe(0)
     }
   })
 })

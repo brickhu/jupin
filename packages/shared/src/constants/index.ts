@@ -263,6 +263,12 @@ export const GOODS_KIND = {
   /** ⭐ 无限能量包：发货写 `users.energy_infinite_until`（不是加能量点数） */
   infiniteEnergy: 'infinite_energy',
   /**
+   * ⭐ 饼干充值：走微信虚拟货币「饼干」的**代币充值**（`short_series_coin`）——
+   * `amount` 是买到的饼干数。⚠️ 不要和 infiniteEnergy 混：这个不入总能量，
+   * 服务端确认支付后按「购买饼干」记一笔饼干入账。
+   */
+  cookies: 'cookies',
+  /**
    * @deprecated 解冻卡（2026-10 整体作废，prd §7.8）—— 只用来识别历史订单并拒绝发货。
    * ⚠️ 不能从类型里悄悄消失：库里可能还有这个值。
    */
@@ -275,7 +281,7 @@ export interface GoodsItem {
   /** 商品码 —— 订单里存它（下单时校验在售），微信侧道具 ID 另存一列 */
   code: string
   kind: GoodsKind
-  /** 发多少：能量包 = 百分比点数；无限能量包 = **生效天数** */
+  /** 发多少：能量包 = 百分比点数；无限能量包 = **生效天数**；饼干 = **饼干块数** */
   amount: number
   /** 售价，单位**分** */
   priceFen: number
@@ -337,6 +343,28 @@ export const INFINITE_ENERGY_PACKS: GoodsItem[] = [
     title: '全年无限能量包',
     subtitle: '365 天无限次提交口语测评',
     sort: 30,
+  },
+]
+
+/**
+ * ⭐ **饼干充值档位**（用户 2026-12-27 定）—— 微信侧虚拟货币「饼干」的兑换比例
+ * **1 元 : 100 饼干**；这里只放一档 **¥1 = 100 饼干**。
+ *
+ * ⚠️ 它**不是**道具直购：走 `short_series_coin` 代币充值 —— `amount` 是充值的
+ *    虚拟货币数量（`buyQuantity`），微信侧按自己配置的兑换比例计算实付。
+ *    所以它不需要 `xpayProductId`，也没有 `goodsPrice` 字段。
+ * ⚠️ 这是**首次启动写进 goods 表的种子**；与无限能量包一样，启动时按代码校正
+ *    价格/点数/文案（不校正 enabled / xpay_product_id）。
+ */
+export const COOKIE_PACKS: GoodsItem[] = [
+  {
+    code: 'cookies_100',
+    kind: GOODS_KIND.cookies,
+    amount: 100,
+    priceFen: 100,
+    title: '100 饼干',
+    subtitle: '1 元 = 100 饼干',
+    sort: 40,
   },
 ]
 

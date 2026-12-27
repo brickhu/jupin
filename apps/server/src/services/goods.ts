@@ -1,5 +1,6 @@
 import { asc, eq } from 'drizzle-orm'
 import {
+  COOKIE_PACKS,
   GOODS_KIND,
   INFINITE_ENERGY_PACKS,
   type GoodsItem,
@@ -33,7 +34,9 @@ function toItem(row: GoodsRow): ShopItem {
   return {
     code: row.code,
     // ⚠️ 库里是 varchar，类型收窄在这里做一次；不认识的旧值当成 energy（不会静默丢商品）
-    kind: (row.kind === GOODS_KIND.infiniteEnergy || row.kind === GOODS_KIND.unfreeze
+    kind: (row.kind === GOODS_KIND.infiniteEnergy ||
+      row.kind === GOODS_KIND.cookies ||
+      row.kind === GOODS_KIND.unfreeze
       ? row.kind
       : GOODS_KIND.energy) as GoodsKind,
     amount: row.amount,
@@ -78,6 +81,11 @@ export async function findGoods(code: string, ex: Executor = db): Promise<ShopIt
  */
 export function sellableIssue(item: ShopItem): string | null {
   if (!item.enabled) return '商品已下架'
+  /**
+   * ⚠️ 饼干充值走的是**虚拟货币充值**（`short_series_coin`），不需要道具 ID ——
+   *    微信侧只认代币配置，没有「某个商品的道具 ID」这回事。
+   */
+  if (item.kind === GOODS_KIND.cookies) return null
   if (!item.xpayProductId) {
     /**
      * ⚠️⚠️ 说清楚是「哪个环境 / 哪一组变量」缺 —— 只说"填 XPAY_PRODUCT_*"会让人
@@ -194,11 +202,16 @@ export function productIdStatus(): Record<string, boolean> {
  *    · `xpay_product_id`（它来自环境变量，见下面的分支）
  */
 export async function ensureDefaultGoods(): Promise<void> {
+  /**
+   * ⚠️ 无限能量包是**道具直购**（每个商品一个微信道具 ID）；饼干是**代币充值**
+   *    （不读 xpayProductId）。两种都进同一张 goods 表，靠 kind 区分。
+   */
+  const seeds = [...COOKIE_PACKS, ...INFINITE_ENERGY_PACKS]
   await db
     .insert(goods)
     .ignore()
     .values(
-      INFINITE_ENERGY_PACKS.map((g) => ({
+      seeds.map((g) => ({
         code: g.code,
         kind: g.kind,
         amount: g.amount,
@@ -210,7 +223,7 @@ export async function ensureDefaultGoods(): Promise<void> {
       })),
     )
 
-  for (const g of INFINITE_ENERGY_PACKS) {
+  for (const g of seeds) {
     await db
       .update(goods)
       .set({
@@ -224,7 +237,7 @@ export async function ensureDefaultGoods(): Promise<void> {
       })
       .where(eq(goods.code, g.code))
 
-    /** 道具 ID 是配置：环境变量里有就同步（开通虚拟支付后只填 .env 即可） */
+    /** 道具 ID 是配置：环境变量里有就同步（只有无限能量包有；饼干的代币不要道具 ID） */
     const productId = productIdFromEnv(g.code)
     if (productId) {
       await db.update(goods).set({ xpayProductId: productId }).where(eq(goods.code, g.code))

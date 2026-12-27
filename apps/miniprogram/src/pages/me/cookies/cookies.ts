@@ -1,8 +1,13 @@
-import { COOKIES_PER_ENERGY } from '@jushuo/shared'
-import { normalizeLevel } from '@jushuo/shared'
-import type { CookieLedgerItem } from '@jushuo/shared'
+import { GOODS_KIND, explainXpayError, normalizeLevel } from '@jushuo/shared'
+import type { CookieLedgerItem, ShopGoodsItem, VirtualPayData } from '@jushuo/shared'
 
-import { fetchCookies } from '../../../lib/api/client'
+import {
+  checkShopOrder,
+  createShopOrder,
+  fetchCookies,
+  fetchShopGoods,
+} from '../../../lib/api/client'
+import { refreshMe } from '../../../lib/join'
 import { navPadTop, notifyNavScroll } from '../../../lib/nav'
 import { agoText } from '../../../lib/time'
 import { compactNumber } from '../../../lib/number-format'
@@ -36,6 +41,8 @@ import { compactNumber } from '../../../lib/number-format'
 const REASON_TEXT: Record<string, string> = {
   streak_makeup: '解冻连战天数',
   exchange: '补充能量',
+  /** ⭐ 微信虚拟货币「饼干」充值（1 元 = 100 饼干）到账 */
+  purchase: '购买饼干',
   admin: '运营调整',
 }
 
@@ -78,6 +85,76 @@ function toRow(item: CookieLedgerItem): LedgerRow {
   }
 }
 
+/**
+ * 支付成功后等「余额涨上来」—— 与能量页同一个节奏（最多 5 次 × 2 秒）。
+ * ⚠️ 不是到账依据：先 `checkShopOrder` 让服务端向微信查单、发货；到账以服务端余额为准。
+ */
+async function waitCookiesArrival(outTradeNo: string, beforeBalance: number): Promise<boolean> {
+  for (let i = 0; i < 5; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 2000))
+    const checked = await checkShopOrder(outTradeNo).catch(() => {
+      /* 查单只是顺手推一把；到账了下面那次 fetchCookies 照样能看到 */
+      return null
+    })
+    if (checked?.delivered) return true
+    try {
+      const res = await fetchCookies()
+      if (res.cookies.balance > beforeBalance) return true
+    } catch {
+      /* 拉不到就再试一次；真的不到账由服务端 cron 兜底 */
+    }
+  }
+  return false
+}
+
+/**
+ * 拉起微信虚拟支付（代币充值 / `short_series_coin`）——
+ * 与能量页同一条超时兜底：success / fail 都可能永远不来。
+ */
+function requestVirtualPayment(payData: VirtualPayData): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (typeof wx.requestVirtualPayment !== 'function' || !wx.canIUse('requestVirtualPayment')) {
+      reject(new Error('当前微信版本不支持虚拟支付（需要基础库 2.19.2 及以上）—— 请升级微信后重试'))
+      return
+    }
+    let settled = false
+    const done = (fn: () => void) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      fn()
+    }
+    const timer = setTimeout(() => {
+      done(() =>
+        reject(
+          new Error(
+            '支付没有返回结果 —— 如果已经付款了，稍等片刻会到账；' +
+              '没付款的话可以重试',
+          ),
+        ),
+      )
+    }, 90_000)
+    try {
+      wx.requestVirtualPayment({
+        ...(payData as unknown as WechatMiniprogram.RequestVirtualPaymentOption),
+        success: () => done(resolve),
+        fail: (err) =>
+          done(() =>
+            reject(new Error(explainXpayError((err as { errCode?: number }).errCode, err.errMsg))),
+          ),
+      })
+    } catch (err) {
+      done(() => reject(err instanceof Error ? err : new Error(String(err))))
+    }
+  })
+}
+
+/** 价格统一「¥1」/「¥1.50」——整数元不带小数 */
+function yuanText(fen: number): string {
+  const yuan = fen / 100
+  return Number.isInteger(yuan) ? String(yuan) : yuan.toFixed(2)
+}
+
 Page({
   data: {
     navTop: 0,
@@ -90,8 +167,14 @@ Page({
     balanceText: '0',
     /** 累计获得（只增）—— 卡上那行小字。⚠️ 它永远不会变小 */
     total: 0,
-    /** 40 块换 1 点 —— 从 shared 拿，端侧不写死 */
-    cookiesPerEnergy: COOKIES_PER_ENERGY,
+
+    /**
+     * ⭐ 可购买的饼干档位（从 `/shop/goods` 来，**价格不在端侧写死**）。
+     * 目前只有 ¥1 = 100 饼干一档；`kind === 'cookies'` 的才在这一页显示。
+     */
+    cookiePacks: [] as (ShopGoodsItem & { priceText: string })[],
+    paying: false,
+    payingCode: '',
 
     rows: [] as LedgerRow[],
     /** 还有没有更早的流水 */
@@ -135,6 +218,20 @@ Page({
         rows: res.items.map(toRow),
         hasMore: res.nextBefore !== null,
       })
+      /**
+       * ⚠️ 购买区是附属内容：商品列表拉不到不能让余额 / 流水也整页失败 ——
+       *    保留已画出的内容，购买区先不显示（下次 load 再试）。
+       */
+      try {
+        const shop = await fetchShopGoods()
+        this.setData({
+          cookiePacks: shop.items
+            .filter((g) => g.kind === GOODS_KIND.cookies)
+            .map((g) => ({ ...g, priceText: '¥' + yuanText(g.priceFen) })),
+        })
+      } catch {
+        /* 买不了就先没有入口；余额与流水照常可看 */
+      }
     } catch (err) {
       // ⚠️ 失败时保留已经画出来的内容 —— 拉不到新的不该把看到的也清掉
       this.setData({ loading: false, error: (err as Error).message || '加载失败' })
@@ -162,6 +259,43 @@ Page({
 
   onRetry() {
     void this.load()
+  },
+
+  /**
+   * ⭐ 购买饼干（微信虚拟货币「饼干」代币充值）：
+   *   下单 → 拉起 `wx.requestVirtualPayment(mode: short_series_coin)` →
+   *   轮询 checkShopOrder（服务端查单 + 扣微信侧代币 + 写本地账本）→ 刷新余额。
+   *
+   * ⚠️ 支付成功回调**不作为发货依据**；到账只认服务端查单后写进 `cookie_ledger` 的余额。
+   */
+  async onBuyCookies(e: WechatMiniprogram.BaseEvent) {
+    const code = (e.currentTarget.dataset as { code?: string }).code
+    if (!code || this.data.paying) return
+    const item = this.data.cookiePacks.find((g) => g.code === code)
+    if (!item) return
+    if (!item.sellable) {
+      wx.showToast({ title: '这个档位暂时买不了', icon: 'none' })
+      return
+    }
+    this.setData({ paying: true, payingCode: code })
+    const beforeBalance = this.data.balance
+    try {
+      const order = await createShopOrder(code)
+      /** mock 通道（本地）：服务端当天记账已完成，不拉支付 */
+      if (!order.mockPaid) await requestVirtualPayment(order.payData)
+      const arrived = await waitCookiesArrival(order.outTradeNo, beforeBalance)
+      await this.load()
+      void refreshMe()
+      if (!arrived) {
+        wx.showToast({ title: '支付成功，到账可能要一会儿 —— 稍后会自动到账', icon: 'none', duration: 2600 })
+      } else {
+        wx.showToast({ title: '已到账 +' + order.points + ' 饼干', icon: 'none' })
+      }
+    } catch (err) {
+      wx.showToast({ title: (err as Error).message || '支付失败', icon: 'none', duration: 2600 })
+    } finally {
+      this.setData({ paying: false, payingCode: '' })
+    }
   },
 
   /**

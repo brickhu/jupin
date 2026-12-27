@@ -108,6 +108,12 @@ export async function callWxApi<T extends WxError>(
   api: string,
   body: Record<string, unknown> | string,
   query: Record<string, string> = {},
+  /**
+   * ⚠️ 哪些**非 0 的 errcode** 也当成功（默认一个都没有）。
+   *    目前只有代币支付 / 赠送的 `268490004 重复操作`（官方：表示之前已经成功）。
+   *    ⚠️ 只放调用方明确知道「幂等重放」的那一个码 —— 别把其他错误也吞进来。
+   */
+  okCodes: readonly number[] = [],
 ): Promise<T> {
   // ⚠️ 字符串原样用；对象才序列化 —— 见上面那段（⭐ 签名一致性 ✓）
   const payload = typeof body === 'string' ? body : JSON.stringify(body)
@@ -124,7 +130,9 @@ export async function callWxApi<T extends WxError>(
       body: payload,
     })
     const data = (await res.json()) as T
-    if (data.errcode === 0) return data
+    if (data.errcode === 0 || (data.errcode !== undefined && okCodes.includes(data.errcode))) {
+      return data
+    }
 
     /**
      * ⚠️⚠️ **把"实际发出去的 body"也带进错误里** ✗（⭐ 2026-10-09 加的 ✓）

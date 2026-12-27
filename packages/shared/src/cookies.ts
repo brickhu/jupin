@@ -35,26 +35,33 @@ export const COOKIE_BASE: readonly number[] = [10, 20, 30, 40, 50, 60]
  */
 export const COOKIE_RANK_MIN_SAMPLE = 10
 
-/**
- * ⭐⭐ **多少饼干换 1 点能量** —— 40。
- *
- * ⚠️⚠️ 这个数不是随便定的，它让**一个专家句 = 1 点能量**：
- *    专家句基准 40 块 × 满分位 100% = 40 块 = 1 点能量。
- *    ⇒ 一句话就能讲给用户听：「攻克一个专家句，就能换 1 点能量」。
- *
- * ⚠️ 为什么不做成"更便宜"（比如 20）：那会让饼干能换到**读不完的能量**，
- *    直接侵蚀付费。而现在这套是自限的 —— 一次攻克最多换回**半次提交**，
- *    想靠饼干无限读，得先不停地攻克新句子，而新句子受内容更新速度限制
- *    （见 prd §7.6 的核算）。
- */
 /** ⭐ 分数的最小步长（一位小数）—— 所有"还差多少分"的计算都以它为粒度 */
 export const SCORE_STEP = 0.1
 
-export const COOKIES_PER_ENERGY = 10
+/**
+ * ⭐ **补 1% 能量要多少饼干** —— 0.5（用户 2026-12-27 定）。
+ *
+ * 0.5 块 / 1% ⇒ 缺 20% = 10 块、缺 10% = 5 块、0→100% = 50 块。
+ * ⚠️ 饼干余额 / 账本都是**整数块**：缺的百分点出现奇数时，向上取整到整块
+ *    （`cookiesForEnergyRefill` 是唯一的换算入口）。能量正常以 20% 为步长变化，
+ *    常见缺口（10 的倍数）都除得尽，没有零头。
+ * ⚠️ 这次只改单价；「一次补满到 100%、不换一半」的规则没变。
+ */
+export const COOKIES_PER_ENERGY = 0.5
+
+/**
+ * ⭐ 补 `missingPercent` 点能量需要多少饼干（向上取整到整块）。
+ * ⚠️ 服务端扣费与端侧文案**都从这一处取**，别在页面上再写一份 `× 0.5`。
+ */
+export function cookiesForEnergyRefill(missingPercent: number): number {
+  if (!Number.isFinite(missingPercent) || missingPercent <= 0) return 0
+  return Math.ceil(missingPercent * COOKIES_PER_ENERGY)
+}
 
 /**
  * ⭐ 这些饼干能换几点能量（向下取整）。
- * ⚠️ 余额不足 40 时是 0 —— 调用方据此把按钮置灰，而不是让用户点了才发现。
+ * ⚠️ 旧 helper（现在「一次补满」的换算走 `cookiesForEnergyRefill`）；
+ *    它按 0.5 块 / 1% 的口径保留，别在服务端另写一份。
  */
 export function energyFromCookies(cookies: number): number {
   if (!Number.isFinite(cookies) || cookies <= 0) return 0

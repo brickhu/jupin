@@ -5,11 +5,14 @@ import { GOODS_KIND } from '@jushuo/shared'
 import { db } from '../db'
 import { payments, users } from '../db/schema'
 import { env } from '../env'
+import { addCookies } from './cookies'
 import { ENERGY_REASON, addEnergy } from './energy'
 import { extendEnergyPass } from './energy-pass'
 import { findGoods, sellableIssue, type ShopItem } from './goods'
 import {
+  buildCoinPayData,
   buildPayData,
+  currencyPay,
   isXpayPaidStatus,
   notifyProvideGoods,
   type PayData,
@@ -115,18 +118,36 @@ export async function createOrder(input: {
    *    这里也绝不允许「不花钱就拿到能量」。
    */
   if (!mock) {
-    const payData = buildPayData(
-      {
-        outTradeNo,
-        productId: goods.xpayProductId as string,
-        goodsPriceFen: goods.priceFen,
-        /** ⚠️ attach 用来在发货时校验「这笔钱是不是这个用户付的」 */
-        attach: 'u:' + input.userId,
-        payEnv,
-      platform: input.platform,
-    },
-      input.sessionKey,
-    )
+    /**
+     * ⭐ 两种商品两种支付形态（都在微信虚拟支付内）：
+     *   · cookies —— **代币充值**（`short_series_coin`）：`buyQuantity` 是买多少饼干（100），
+     *     不需要 productId / goodsPrice；按微信侧配置的 1 元:100 算实际付款
+     *   · 其它 —— **道具直购**（`short_series_goods`）：要 productId / goodsPrice 与后台道具一致
+     */
+    const payData = goods.kind === GOODS_KIND.cookies
+      ? buildCoinPayData(
+          {
+            outTradeNo,
+            buyQuantity: goods.amount,
+            /** ⚠️ attach 用来在发货时校验「这笔钱是不是这个用户付的」 */
+            attach: 'u:' + input.userId,
+            payEnv,
+            platform: input.platform,
+          },
+          input.sessionKey,
+        )
+      : buildPayData(
+          {
+            outTradeNo,
+            productId: goods.xpayProductId as string,
+            goodsPriceFen: goods.priceFen,
+            /** ⚠️ attach 用来在发货时校验「这笔钱是不是这个用户付的」 */
+            attach: 'u:' + input.userId,
+            payEnv,
+            platform: input.platform,
+          },
+          input.sessionKey,
+        )
     return { outTradeNo, amountFen: goods.priceFen, goods, payData, mockPaid: false }
   }
 
@@ -140,7 +161,16 @@ export async function createOrder(input: {
   })
   if (!delivered.ok) throw new OrderError('mock 发货失败：' + delivered.reason)
 
-  return { outTradeNo, amountFen: goods.priceFen, goods, payData: MOCK_PAY_DATA, mockPaid: true }
+  return {
+    outTradeNo,
+    amountFen: goods.priceFen,
+    goods,
+    /** ⚠️ mode 也按商品种类走（mock 下端侧不拉起支付，但响应形状要和真实一致） */
+    payData: goods.kind === GOODS_KIND.cookies
+      ? { ...MOCK_PAY_DATA, mode: 'short_series_coin' }
+      : MOCK_PAY_DATA,
+    mockPaid: true,
+  }
 }
 
 export interface DeliverInput {
@@ -240,6 +270,21 @@ export async function deliverOrder(input: DeliverInput): Promise<DeliverResult> 
        *    delta=0 的「购买无限能量包」权益流水（outTradeNo 当 refId，幂等）。
        */
       await extendEnergyPass(tx, pay.userId, pay.goodsAmount, pay.outTradeNo)
+    } else if (pay.goodsKind === GOODS_KIND.cookies) {
+      /**
+       * ⭐ 微信虚拟货币「饼干」充值到账：**只加本地饼干账本**（同样是流水 = 真相）。
+       * ⚠️ 在此之前 `syncOrderFromWx` 已经用 `currency_pay` 扣掉了微信侧那 100 个代币；
+       *    这里只负责本地记一笔 `purchase`，**不能另加一份「微信侧余额」**。
+       * ⚠️ 幂等靠 `addCookies` 的 (reason, refType, refId, user) 唯一键；
+       *    重复确认 / 重试只会入账一次。
+       */
+      await addCookies(tx, {
+        userId: pay.userId,
+        amount: pay.goodsAmount,
+        reason: 'purchase',
+        refType: 'purchase',
+        refId: pay.outTradeNo,
+      })
     } else {
       /**
        * ⚠️ 走到这里说明订单的商品种类我们不认识 —— 包括**历史订单里的 'unfreeze'**
@@ -318,7 +363,14 @@ export async function findOrderOwner(outTradeNo: string): Promise<number | null>
   return row?.userId ?? null
 }
 
-export async function syncOrderFromWx(outTradeNo: string): Promise<DeliverResult> {
+export async function syncOrderFromWx(
+  outTradeNo: string,
+  /**
+   * ⚠️ 代币扣减（currency_pay）的用户 IP（风控）—— 端侧查单那次能拿到；
+   *    cron 兜底没有请求上下文，就按文档的可选字段省略。
+   */
+  opts: { userIp?: string } = {},
+): Promise<DeliverResult> {
   const [pay] = await db.select().from(payments).where(eq(payments.outTradeNo, outTradeNo))
   if (!pay) return { ok: false as const, reason: 'unknown' as const }
   // ⭐ 已经发过了 ⇒ 什么都不用做（⭐ deliverOrder 也幂等，但这样省一次外部调用 ✓）
@@ -332,7 +384,7 @@ export async function syncOrderFromWx(outTradeNo: string): Promise<DeliverResult
    *    ⭐ 而那个措辞会让人以为是"用户身份不对"✗，⚠️ 实际是"你没传" ✓
    */
   const [owner] = await db
-    .select({ openid: users.openid })
+    .select({ openid: users.openid, sessionKey: users.sessionKey })
     .from(users)
     .where(eq(users.id, pay.userId))
   if (!owner?.openid) return { ok: false as const, reason: 'owner' as const }
@@ -355,9 +407,13 @@ export async function syncOrderFromWx(outTradeNo: string): Promise<DeliverResult
    *    ⇒ ⚠️ "数据不存在"会被抛出来 ⇒ ⭐ 不 catch 的话第二个环境根本轮不到 ✓
    */
   let lastError = ''
+  /** ⭐ 实际查到订单的支付环境 —— 代币扣减必须去同一个环境（余额不跨环境） */
+  let foundEnv: number | null = null
   const tryQuery = async (which: number) => {
     try {
-      return await queryXpayOrder(outTradeNo, owner.openid, which)
+      const order = await queryXpayOrder(outTradeNo, owner.openid, which)
+      if (order) foundEnv = which
+      return order
     } catch (err) {
       lastError = `env=${which} ${errText(err).slice(0, 140)}`
       console.warn('[order] 查单失败（' + outTradeNo + '）：' + lastError)
@@ -385,14 +441,52 @@ export async function syncOrderFromWx(outTradeNo: string): Promise<DeliverResult
     return { ok: false as const, reason: 'unknown' as const }
   }
 
+  /**
+   * ⭐⭐ **饼干充值额外一步：把微信侧代币扣掉，再发本地饼干**（用户 2026-12-27 定）。
+   *
+   * 微信侧虚拟货币「饼干」是代币充值余额 —— 用户付 ¥1 后平台给他 +100 个代币。
+   * 业务余额仍在 `cookie_ledger`（否则就有两份余额）。所以：
+   *   ① `query_order` 确认这单已付（金额也要对得上：¥1 = 100 分）
+   *   ② `currency_pay` 把这 100 个代币扣掉（幂等：重复操作按成功）
+   *   ③ `deliverOrder` 写本地饼干账本（`reason='purchase'`）
+   * ⚠️ ②成功但③失败 ⇒ 下次查单重试时②返回重复成功、③补记一次 —— 不会重复扣也不会重复发。
+   */
+  const isCookies = pay.goodsKind === GOODS_KIND.cookies
+  const fee = Number(order.order_fee)
+  if (isCookies) {
+    if (Number.isFinite(fee) && fee !== pay.amount) {
+      console.error(
+        '[order] 饼干充值金额对不上，拒绝发货：' + outTradeNo +
+          ' 订单 ' + pay.amount + ' 分 / 微信 ' + fee + ' 分',
+      )
+      return { ok: false as const, reason: 'amount' as const }
+    }
+    if (!owner.sessionKey) {
+      throw new Error('扣减代币缺少 session_key（用户需要重新登录 / 再次获取登录态）')
+    }
+    await currencyPay({
+      openid: owner.openid,
+      amount: pay.goodsAmount,
+      orderId: outTradeNo,
+      sessionKey: owner.sessionKey,
+      payEnv: foundEnv ?? pay.payEnv,
+      userIp: opts.userIp,
+    })
+  }
+
   const res = await deliverOrder({
     outTradeNo,
     xpayOrderId: typeof order.wx_order_id === 'string' ? order.wx_order_id : undefined,
+    ...(isCookies && Number.isFinite(fee) ? { actualPriceFen: fee } : {}),
     // ⚠️ 原始报文留档 —— 对账出问题时它是唯一的救命稻草 ✓
     raw: JSON.stringify(order),
   })
 
-  if (res.ok) {
+  /**
+   * ⚠️ `notify_provide_goods` 只对**道具直购**的现金单有意义；
+   *    饼干是代币充值，没有「平台代币」要通知发货。
+   */
+  if (res.ok && !isCookies) {
     try {
       await notifyProvideGoods(outTradeNo, owner.openid, pay.payEnv)
     } catch (err) {

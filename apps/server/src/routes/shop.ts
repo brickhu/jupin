@@ -249,7 +249,13 @@ shopRoutes.openapi(shopCheckOrderRoute, async (c) => {
   if (own !== userId) return c.json({ ok: true, data: { delivered: false, amount: 0 } }, 200)
 
   try {
-    const res = await syncOrderFromWx(outTradeNo)
+    /**
+     * 代币扣减（currency_pay）要带用户 IP；云托管会在 `x-forwarded-for` 里放真实来源。
+     * ⚠️ 拿不到就省略（文档列为可选），不要在业务代码里编一个假 IP。
+     */
+    const forwarded = c.req.header('x-forwarded-for') ?? ''
+    const userIp = (forwarded.split(',')[0] ?? c.req.header('x-real-ip') ?? '').trim()
+    const res = await syncOrderFromWx(outTradeNo, { userIp: userIp || undefined })
     if (!res.ok) return c.json({ ok: true, data: { delivered: false, amount: 0 } }, 200)
     return c.json({ ok: true, data: { delivered: res.delivered, amount: res.amount } }, 200)
   } catch (err) {

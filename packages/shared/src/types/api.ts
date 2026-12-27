@@ -726,9 +726,9 @@ export interface VirtualPayData {
 export interface ShopOrderResponse {
   outTradeNo: string
   amountFen: number
-  /** 商品种类 —— 端侧据此决定「等到账」的判断与成功文案（点数 vs 无限能量包） */
+  /** 商品种类 —— 端侧据此决定「等到账」的判断与成功文案（点数 / 无限能量包 / 饼干充值） */
   kind: GoodsKind
-  /** 下单快照里的 amount：能量包 = 点数；无限能量包 = 生效天数 */
+  /** 下单快照里的 amount：能量包 = 点数；无限能量包 = 生效天数；饼干充值 = 饼干数 */
   points: number
   /** ⭐ true = mock 通道已经「付掉了」，端侧**不要**再拉起支付 */
   mockPaid: boolean

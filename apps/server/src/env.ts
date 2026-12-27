@@ -292,7 +292,9 @@ const schema = z.object({
    * ⭐ 虚拟支付的三件套 + 环境号（MP 后台 → 虚拟支付 → 基础配置）。
    * ⚠️ 全空 = 只能走 mock；真实支付会在下单时明确报错，而不是静默失败。
    * ⚠️ AppKey 分**沙箱**和**现网**两把，由 XPAY_ENV 决定用哪把。
-   * ⚠️ 会员订阅**不支持沙箱**（env 只能为 0）—— 我们只做道具直购，暂不涉及。
+   * ⚠️ 会员订阅**不支持沙箱**（env 只能为 0）—— 我们不卖订阅。
+   *    商品：无限能量包走**道具直购**（productId / goodsPrice），
+   *    饼干充值走**代币充值**（short_series_coin，不需要道具 ID）。
    */
   XPAY_OFFER_ID: z.string().optional(),
   XPAY_APP_KEY: z.string().optional(),

@@ -19,7 +19,28 @@
     </view>
   </view>
 
-  <!-- ── ② 流水（设计稿：无卡片容器，列表直接铺在页面上）───── -->
+  <!-- ── ② 购买饼干（微信虚拟货币「饼干」代币充值）──────────────
+       价格/档位从 /shop/goods 来；只有 kind === 'cookies' 的才在这里显示。
+       点整行走 onBuyCookies（下单 → wx.requestVirtualPayment(short_series_coin)） -->
+  <view class="card p-4 mt-3" wx:if="{{cookiePacks.length > 0}}">
+    <text class="text-30rpx font-medium text-page-on block">购买饼干</text>
+    <text class="text-22rpx text-page-on/50 block mt-1">用微信虚拟货币充值，支付成功后自动到账</text>
+    <view class="flex items-center py-3"
+          wx:for="{{cookiePacks}}" wx:key="code"
+          data-code="{{item.code}}" bindtap="onBuyCookies"
+          hover-class="{{item.sellable ? 'active__opacity-60' : ''}}">
+      <view class="flex-1 min-w-0">
+        <text class="text-sm text-page-on block">{{item.title}}</text>
+        <text class="text-22rpx text-page-on/50 block mt-1">{{item.subtitle}}</text>
+      </view>
+      <view class="shrink-0 px-5 py-2 rounded-full bg-primary text-primary-on text-26rpx font-medium {{item.sellable ? '' : 'opacity-40'}}">
+        <text wx:if="{{paying && payingCode === item.code}}">…</text>
+        <text wx:else>{{item.priceText}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- ── ③ 流水（设计稿：无卡片容器，列表直接铺在页面上）───── -->
   <text class="block text-30rpx text-page-on/50 mt-7 mb-2">流水</text>
 
   <!-- ⭐ 条目走共享组件 ledger-item（与能量流水同一份，用户 2026-12-18） -->

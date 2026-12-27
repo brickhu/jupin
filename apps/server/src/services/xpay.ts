@@ -5,7 +5,7 @@ import { env } from '../env'
 import { type WxError, callWxApi } from './wx-access-token'
 
 /**
- * ⭐ 小程序「虚拟支付」（道具直购）—— 签名与单据构造。
+ * ⭐ 小程序「虚拟支付」（道具直购 + 代币充值）—— 签名与单据构造。
  *
  * ⚠️⚠️ 三条铁律（踩错任何一条都表现为「支付失败」，而报错离原因很远）：
  *
@@ -26,7 +26,11 @@ import { type WxError, callWxApi } from './wx-access-token'
  * 文档：https://developers.weixin.qq.com/miniprogram/dev/api/payment/wx.requestVirtualPayment.html
  */
 
-/** 支付类型 —— 我们是道具直购（现金直购道具），不是代币充值 */
+/**
+ * 支付类型：
+ *   · goods —— 无限能量包用**道具直购**（现金直购道具）
+ *   · coin  —— 饼干充值用**代币充值**（微信侧虚拟货币「饼干」，1 元 = 100 饼干）
+ */
 export const XPAY_MODE = {
   goods: 'short_series_goods',
   coin: 'short_series_coin',
@@ -38,6 +42,8 @@ export const XPAY_URI = {
   requestVirtualPayment: 'requestVirtualPayment',
   queryOrder: '/xpay/query_order',
   refundOrder: '/xpay/refund_order',
+  /** 代币扣减（把刚充值进微信侧的「饼干」扣掉并换成站内饼干账本） */
+  currencyPay: '/xpay/currency_pay',
 } as const
 
 /**
@@ -117,6 +123,41 @@ export function buildSignData(input: OrderSignInput): string {
   })
 }
 
+/** 代币充值（`short_series_coin`）的 signData 输入 */
+export interface CoinOrderSignInput {
+  platform: string
+  outTradeNo: string
+  /**
+   * 购买的代币（饼干）数量 —— **不是金额**。
+   * ⚠️ 实付金额由微信按后台配置的「1 元 : 100 饼干」换算；这里没有 goodsPrice。
+   */
+  buyQuantity: number
+  attach: string
+  payEnv?: number
+}
+
+/**
+ * ⭐ 构造**代币充值**（`short_series_coin`）的 signData —— 唯一产出点。
+ *
+ * ⚠️ 它与道具直购的差别（官方字段表）：
+ *   · 没有 `productId` / `goodsPrice`（那两个只在 short_series_goods 必填）
+ *   · `buyQuantity` 是**充值多少虚拟货币**（我们：100 = ¥1）
+ *   · 仍然带上 `platform`：iOS 走 Apple 支付、安卓走微信支付，不带会建错渠道
+ * ⚠️ 键的顺序就是签名顺序 —— 别重新 stringify。
+ */
+export function buildCoinSignData(input: CoinOrderSignInput): string {
+  const payEnv = input.payEnv ?? env.XPAY_ENV
+  return JSON.stringify({
+    offerId: env.XPAY_OFFER_ID,
+    buyQuantity: input.buyQuantity,
+    env: payEnv,
+    currencyType: 'CNY',
+    platform: input.platform,
+    outTradeNo: input.outTradeNo,
+    attach: input.attach,
+  })
+}
+
 /** 交给端侧 wx.requestVirtualPayment 的完整参数（端侧原样展开传进去） */
 /**
  * ⭐ payData —— **直接用 shared 的那一份类型**（`VirtualPayData`）。
@@ -143,6 +184,22 @@ export function buildPayData(input: OrderSignInput, sessionKey: string): PayData
   const signData = buildSignData(input)
   return {
     mode: XPAY_MODE.goods,
+    signData,
+    paySig: calcPaySig(XPAY_URI.requestVirtualPayment, signData, appKey),
+    signature: calcSignature(signData, sessionKey),
+  }
+}
+
+/** ⭐ 组装代币充值的 payData（与 `buildPayData` 同一套双签名，只是 mode / signData 不同） */
+export function buildCoinPayData(input: CoinOrderSignInput, sessionKey: string): PayData {
+  if (!env.XPAY_OFFER_ID) throw new Error('虚拟支付未配置 XPAY_OFFER_ID（虚拟支付-基础配置）')
+  const appKey = appKeyOf(input.payEnv ?? env.XPAY_ENV)
+  if (!appKey) throw new Error('虚拟支付未配置 AppKey（现网 XPAY_APP_KEY / 沙箱 XPAY_SANDBOX_APP_KEY）')
+  if (!sessionKey) throw new Error('缺少登录态 session_key，无法生成用户态签名')
+
+  const signData = buildCoinSignData(input)
+  return {
+    mode: XPAY_MODE.coin,
     signData,
     paySig: calcPaySig(XPAY_URI.requestVirtualPayment, signData, appKey),
     signature: calcSignature(signData, sessionKey),
@@ -319,4 +376,58 @@ export async function notifyProvideGoods(
   const body = JSON.stringify({ openid, order_id: outTradeNo, env: payEnv })
   const paySig = calcPaySig('/xpay/notify_provide_goods', body, appKey)
   await callWxApi<WxError>(WX_API_BASE + '/xpay/notify_provide_goods', body, { pay_sig: paySig })
+}
+
+/** 代币扣减的「重复操作」码（官方：表示之前的操作已经成功） */
+export const XPAY_CURRENCY_PAY_DUPLICATE = 268490004
+
+export interface CurrencyPayInput {
+  openid: string
+  /** 扣多少代币（饼干） */
+  amount: number
+  /** 幂等键 —— 用我们自己的 outTradeNo（与 payments 一行对应） */
+  orderId: string
+  sessionKey: string
+  payEnv: number
+  userIp?: string
+  remark?: string
+}
+
+/**
+ * ⭐⭐ **`currency_pay` —— 扣减微信侧虚拟货币**（官方「一般用于代币支付」）。
+ *
+ * 我们的流程：用户先用 `short_series_coin` 充值「饼干」→ 查单确认已付款 →
+ * 调这里把刚充进微信侧的饼干扣掉 → 再写本地 `cookie_ledger`（购买入账）。
+ * ⇒ 微信侧代币余额不成为第二份业务余额（避免「微信说 100、站内说 80」）。
+ *
+ * ⚠️ 双签名：paySig 用 AppKey 签 `uri + '&' + body`，signature 用 sessionKey 签 body。
+ * ⚠️ `268490004 重复操作` 按成功处理：上一次已经扣过（重试 / 推送/轮询并发），
+ *    随后由 `deliverOrder` 的本地幂等键保证只记一次饼干。
+ */
+export async function currencyPay(input: CurrencyPayInput): Promise<void> {
+  const appKey = appKeyOf(input.payEnv)
+  if (!appKey) {
+    throw new Error(
+      `扣减代币缺少 AppKey（env=${input.payEnv}）—— ` +
+        (input.payEnv === 1 ? '要 XPAY_SANDBOX_APP_KEY' : '要 XPAY_APP_KEY'),
+    )
+  }
+  if (!input.sessionKey) throw new Error('扣减代币缺少 session_key')
+  const body = JSON.stringify({
+    openid: input.openid,
+    env: input.payEnv,
+    ...(input.userIp ? { user_ip: input.userIp } : {}),
+    amount: input.amount,
+    order_id: input.orderId,
+    payitem: JSON.stringify([{ productid: 'cookies', unit_price: 1, quantity: input.amount }]),
+    remark: input.remark ?? '购买饼干',
+  })
+  const paySig = calcPaySig(XPAY_URI.currencyPay, body, appKey)
+  const signature = calcSignature(body, input.sessionKey)
+  await callWxApi<WxError>(
+    WX_API_BASE + XPAY_URI.currencyPay,
+    body,
+    { pay_sig: paySig, signature },
+    [XPAY_CURRENCY_PAY_DUPLICATE],
+  )
 }

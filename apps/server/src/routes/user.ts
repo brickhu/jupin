@@ -426,7 +426,7 @@ userRoutes.openapi(energyRoute, async (c) => {
  *    · 能量那边：`not-enough-cookies` ⇒ 带上 `shortfall`，指向"吃饼干 / 充值"
  */
 /**
- * ⭐⭐ **吃饼干补充能量** —— 40 块换 1 点（`COOKIES_PER_ENERGY`）。
+ * ⭐⭐ **吃饼干补充能量** —— **0.5 块换 1% 能量**（`COOKIES_PER_ENERGY`）。
  *
  * ⚠️ **一次换完**（把余额能换的都换掉），不接受数量：
  *    能量比饼干**更通用**（能读句子、也能补签），而饼干只有这一个用途 ⇒
@@ -434,7 +434,7 @@ userRoutes.openapi(energyRoute, async (c) => {
  *
  * ⚠️⚠️ `requestId` 由**客户端**生成（按一次按钮生成一个）——
  *    两个账本各用它挡重，连点 / 重试都不会换两次。
- *    没有它的话，双击一次按钮就会白扣 40 块。
+ *    没有它的话，双击一次按钮就会白扣一次饼干。
  */
 /**
  * ⭐ **饼干页**（`GET /api/user/cookies`）—— 两个位置的余额 + 流水（分页）。
@@ -501,7 +501,7 @@ const exchangeRoute = createRoute({
   method: 'post',
   path: '/exchange',
   tags: ['我的'],
-  summary: '吃饼干换能量（40 块 = 1 点，一次换完）',
+  summary: '吃饼干换能量（0.5 块 = 1%，一次补满）',
   security: [{ userToken: [] }],
   request: {
     body: {

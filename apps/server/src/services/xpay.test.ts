@@ -3,8 +3,10 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import {
+  XPAY_CURRENCY_PAY_DUPLICATE,
   XPAY_MODE,
   XPAY_URI,
+  buildCoinSignData,
   buildSignData,
   calcPaySig,
   calcSignature,
@@ -50,6 +52,36 @@ describe('虚拟支付签名 —— 官方测试向量', () => {
   it('基础库接口的 uri 是固定字符串，不是路径', () => {
     expect(XPAY_URI.requestVirtualPayment).toBe('requestVirtualPayment')
     expect(XPAY_MODE.goods).toBe('short_series_goods')
+  })
+})
+
+describe('代币充值 signData（饼干充值）', () => {
+  const input = {
+    platform: 'ios',
+    outTradeNo: 'JP1758500000000abcdef',
+    buyQuantity: 100,
+    attach: 'u:42',
+  }
+
+  it('mode 是 short_series_coin；没有 productId / goodsPrice；buyQuantity 是 100 个饼干', () => {
+    expect(XPAY_MODE.coin).toBe('short_series_coin')
+    const parsed = JSON.parse(buildCoinSignData(input)) as Record<string, unknown>
+    expect(parsed.buyQuantity).toBe(100)
+    expect(parsed.currencyType).toBe('CNY')
+    expect(parsed.platform).toBe('ios')
+    expect(parsed.outTradeNo).toBe(input.outTradeNo)
+    expect(parsed.attach).toBe('u:42')
+    expect(parsed).not.toHaveProperty('productId')
+    expect(parsed).not.toHaveProperty('goodsPrice')
+  })
+
+  it('同一个输入产出的字符串稳定（键顺序不能变）', () => {
+    expect(buildCoinSignData(input)).toBe(buildCoinSignData(input))
+    expect(buildCoinSignData(input).indexOf('offerId')).toBeLessThan(buildCoinSignData(input).indexOf('outTradeNo'))
+  })
+
+  it('代币扣减的「重复操作」码是官方 268490004（按已成功处理，可安全重试）', () => {
+    expect(XPAY_CURRENCY_PAY_DUPLICATE).toBe(268490004)
   })
 })
 
@@ -119,5 +151,22 @@ describe('微信订单状态 —— 已付款的判据', () => {
     const src = readFileSync(new URL('./order.ts', import.meta.url), 'utf-8')
     expect(src).toContain('isXpayPaidStatus(order.status)')
     expect(src).not.toContain('order.status !== XPAY_ORDER_STATUS.paidWaitingDeliver')
+  })
+})
+
+describe('饼干充值订单 —— 代币模式接入', () => {
+  const src = readFileSync(new URL('./order.ts', import.meta.url), 'utf-8')
+
+  it('下单：cookies 商品走 buildCoinPayData（short_series_coin），不走道具直购', () => {
+    expect(src).toContain('goods.kind === GOODS_KIND.cookies')
+    expect(src).toContain('buildCoinPayData(')
+    expect(src).toContain('buyQuantity: goods.amount')
+  })
+
+  it('到账：查单确认后先 currency_pay 扣微信侧代币，再 deliverOrder 写本地 purchase 流水', () => {
+    expect(src).toContain('await currencyPay({')
+    expect(src).toContain("reason: 'purchase'")
+    // 顺序不能反：先确认钱到了 → 扣代币 → 本地记账
+    expect(src.indexOf('await currencyPay({')).toBeLessThan(src.indexOf('const res = await deliverOrder({', src.indexOf('await currencyPay({')))
   })
 })

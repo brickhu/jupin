@@ -2,6 +2,7 @@ import {
   AD_ENERGY_REWARD,
   COOKIES_PER_ENERGY,
   GOODS_KIND,
+  cookiesForEnergyRefill,
   energyDisplay,
   energyPassRemainingText,
 } from '@jushuo/shared'
@@ -206,11 +207,11 @@ Page({
     cookieBalance: 0,
     /** ⭐ 还差多少点能量补满（0 = 已满） */
     cookieNeed: 0,
-    /** ⭐ 补满需要的饼干数（缺的点数 × 单价） */
+    /** ⭐ 补满需要的饼干数（0.5 块 / 1%，向上取整到整块） */
     cookieCost: 0,
     /** ⭐ 现在能不能换（补满 & 饼干够） */
     cookieCanExchange: false,
-    /** 换 1% 要几块 —— 从 shared 拿，端侧不写死 */
+    /** 补 1% 能量要几块 —— 从 shared 拿，端侧不写死 */
     cookiesPerEnergy: COOKIES_PER_ENERGY,
     exchanging: false,
 
@@ -384,7 +385,7 @@ Page({
     /** ⚠️ 无限能量生效期不需要补 —— 补了也用不上，入口置灰 */
     const infinite = infiniteNow ?? this.data.infinite
     const missing = infinite ? 0 : Math.max(0, floor - Number(energyNow ?? this.data.energy ?? 0))
-    const cost = missing * COOKIES_PER_ENERGY
+    const cost = cookiesForEnergyRefill(missing)
     return {
       cookieBalance: balance,
       cookieNeed: missing,
@@ -398,7 +399,7 @@ Page({
    *
    * ⚠️⚠️ `requestId` **按一次动作生成一个**，并在这次动作里复用：
    *    服务端拿它当两个账本的幂等键。随手写 Date.now() 的话，
-   *    连点两下就是两个 id ⇒ 白扣 40 块（见 lib/request-id.ts 的说明）。
+   *    连点两下就是两个 id ⇒ 白扣一次饼干（见 lib/request-id.ts 的说明）。
    *
    * ⚠️ 换不成服务端也回 200，所以这里要自己看 `ok` 再说人话 —— 不会抛。
    */

@@ -1,10 +1,9 @@
 import { countedAsRecord } from './record-rule'
 import { and, desc, eq, lt, ne, sql } from 'drizzle-orm'
 import {
-  COOKIES_PER_ENERGY,
   ENERGY_DAILY_FLOOR,
   cookieAwardOf,
-  energyFromCookies,
+  cookiesForEnergyRefill,
   wordCountOf,
   type ArticleLevel,
   type CookieAward,
@@ -16,7 +15,7 @@ import {
 
 import { db, type Executor } from '../db'
 import { ENERGY_REASON, addEnergy } from './energy'
-import { articles, cookieLedger, participations, submissions, users } from '../db/schema'
+import { articles, cookieLedger, energyLedger, participations, submissions, users } from '../db/schema'
 
 /**
  * ⭐ 饼干的**取数与记账**（奖励 + 可花的虚拟货币，prd §7.6；累计进度归积分 points.ts）——
@@ -247,7 +246,11 @@ export async function readCookies(userId: number, tx: Executor = db): Promise<Co
 }
 
 /**
- * ⭐⭐ **入账** —— 加余额 + 记一笔流水。⚠️ 必须在调用方的事务里跑。
+ * ⭐⭐ **饼干入账的唯一实现** —— 加余额 + 记一笔流水。⚠️ 必须在调用方的事务里跑。
+ *
+ * 两个调用方：
+ *   · 朗读结算 → `grantCookies`（reason='conquer'，ref=submissionId，带 participationId）
+ *   · 微信代币充值到账 → `deliverOrder`（reason='purchase'，ref=outTradeNo）
  *
  * ⚠️⚠️ **快照不在这里写**：`submissions.cookies_earned / cookie_meta` 由调用方
  *    （settle.ts）在那条**带 `IS NULL` 守卫**的更新里一起写 ——
@@ -255,14 +258,20 @@ export async function readCookies(userId: number, tx: Executor = db): Promise<Co
  *    把这个判断拆成两处，重复结算就会重复加余额（而且不报错，最难发现）。
  *
  * ⚠️ 这里的第二道保险是流水上的 `unique(reason, ref_type, ref_id, user_id)`。
- * ⚠️ `earned === 0` 时**什么都不做**（没攻克就没有账要记）。
+ * ⚠️ 金额 <= 0 时**什么都不做**（没赚到就没有账要记）。
  */
-export async function grantCookies(
-  tx: Executor,
-  input: { userId: number; submissionId: string; participationId?: string | null; earned: number },
-): Promise<boolean> {
-  if (input.earned <= 0) return false
+export interface AddCookiesInput {
+  userId: number
+  amount: number
+  reason: string
+  refType: string
+  refId: string
+  participationId?: string | null
+}
 
+export async function addCookies(tx: Executor, input: AddCookiesInput): Promise<boolean> {
+  const amount = Math.floor(Number(input.amount) || 0)
+  if (!Number.isFinite(amount) || amount <= 0) return false
   /**
    * ⚠️⚠️ **先查重，再锁用户行，最后才写** —— 顺序和理由都照抄 services/energy.ts 的 addEnergy。
    *
@@ -285,9 +294,9 @@ export async function grantCookies(
     .from(cookieLedger)
     .where(
       and(
-        eq(cookieLedger.reason, 'conquer'),
-        eq(cookieLedger.refType, 'submission'),
-        eq(cookieLedger.refId, input.submissionId),
+        eq(cookieLedger.reason, input.reason),
+        eq(cookieLedger.refType, input.refType),
+        eq(cookieLedger.refId, input.refId),
         eq(cookieLedger.userId, input.userId),
       ),
     )
@@ -305,20 +314,35 @@ export async function grantCookies(
 
   await tx
     .update(users)
-    .set({ cookies: sql`${users.cookies} + ${input.earned}` })
+    .set({ cookies: sql`${users.cookies} + ${amount}` })
     .where(eq(users.id, input.userId))
 
   await tx.insert(cookieLedger).values({
     userId: input.userId,
-    delta: input.earned,
-    reason: 'conquer',
-    refType: 'submission',
-    refId: input.submissionId,
+    delta: amount,
+    reason: input.reason,
+    refType: input.refType,
+    refId: input.refId,
     // ⭐ 记下"这一笔属于哪一次参与" —— 账本按参与/句子汇总要用（见 schema 里的说明）
     participationId: input.participationId ?? null,
   })
 
   return true
+}
+
+/** 朗读结算的饼干入账（reason/ref 固定为 conquer + submission） */
+export async function grantCookies(
+  tx: Executor,
+  input: { userId: number; submissionId: string; participationId?: string | null; earned: number },
+): Promise<boolean> {
+  return addCookies(tx, {
+    userId: input.userId,
+    amount: input.earned,
+    reason: 'conquer',
+    refType: 'submission',
+    refId: input.submissionId,
+    participationId: input.participationId ?? null,
+  })
 }
 
 /**
@@ -469,7 +493,7 @@ export function cookieAwardViewOf(row: {
 }
 
 /**
- * ⭐⭐ **吃饼干补充能量** —— 40 块换 1 点（`COOKIES_PER_ENERGY`）。
+ * ⭐⭐ **吃饼干补充能量** —— **0.5 块换 1% 能量**（`COOKIES_PER_ENERGY`；用户 2026-12-27 定）。
  *
  * ## 为什么只能单向（饼干 → 能量），不能反过来
  *
@@ -528,6 +552,22 @@ export async function exchangeCookiesForEnergy(
 
     if (done) {
       const spent = Math.abs(done.delta)
+      /**
+       * ⚠️ 重放时「换到几点」不能再用 `spent / 单价` 反推：新单价 0.5 有向上取整，
+       *    spent=1 可能是补了 1% 或 2%。真正的增量在 energy_ledger 的同一幂等键那一行里。
+       */
+      const [energyRow] = await tx
+        .select({ delta: energyLedger.delta })
+        .from(energyLedger)
+        .where(
+          and(
+            eq(energyLedger.userId, userId),
+            eq(energyLedger.reason, 'exchange'),
+            eq(energyLedger.refType, 'exchange'),
+            eq(energyLedger.refId, requestId),
+          ),
+        )
+        .limit(1)
       const [now] = await tx
         .select({ cookies: users.cookies, energy: users.energy })
         .from(users)
@@ -535,8 +575,7 @@ export async function exchangeCookiesForEnergy(
         .limit(1)
       return {
         ok: true,
-        // ⚠️ 数额从**那一笔流水**推回来：换算是确定的（每 40 块 1 点），不另存一列
-        energyGained: Math.floor(spent / COOKIES_PER_ENERGY),
+        energyGained: Number(energyRow?.delta ?? 0),
         cookiesSpent: spent,
         cookies: await readCookies(userId, tx),
         energy: now?.energy ?? 0,
@@ -566,7 +605,11 @@ export async function exchangeCookiesForEnergy(
       return { ok: false, energyGained: 0, cookiesSpent: 0, cookies: totals, energy: energyNow, reason: 'energy-full' }
     }
 
-    const spent = missing * COOKIES_PER_ENERGY
+    /**
+     * ⚠️ 0.5 块 / 1% 按整块向上取整（`cookiesForEnergyRefill` 是唯一换算入口）：
+     *    缺 20% = 10 块、缺 10% = 5 块、0→100% = 50 块。
+     */
+    const spent = cookiesForEnergyRefill(missing)
     if (cookies < spent) {
       return {
         ok: false,

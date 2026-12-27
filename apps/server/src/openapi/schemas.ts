@@ -1380,8 +1380,11 @@ export const PointsResponseSchema = okEnvelope(
 export const ShopGoodsItemSchema = z
   .object({
     code: z.string(),
-    /** ⭐ energy = 一次性点数包（已下线）；infinite_energy = 无限能量包（amount = 天数） */
-    kind: z.enum(['energy', 'infinite_energy', 'unfreeze']),
+    /**
+     * ⭐ energy = 一次性点数包（已下线）；infinite_energy = 无限能量包（amount = 天数）；
+     * cookies = 饼干充值（amount = 饼干数）
+     */
+    kind: z.enum(['energy', 'infinite_energy', 'cookies', 'unfreeze']),
     amount: z.number().int(),
     priceFen: z.number().int(),
     title: z.string(),
@@ -1412,8 +1415,8 @@ export const ShopOrderResponseSchema = okEnvelope(
     .object({
       outTradeNo: z.string(),
       amountFen: z.number().int(),
-      /** ⭐ 与商品列表同一口径：无限能量包的 points 是**天数** */
-      kind: z.enum(['energy', 'infinite_energy', 'unfreeze']),
+      /** ⭐ 与商品列表同一口径：无限能量包的 points 是**天数**，饼干的 points 是**饼干数** */
+      kind: z.enum(['energy', 'infinite_energy', 'cookies', 'unfreeze']),
       points: z.number().int(),
       mockPaid: z.boolean(),
       payData: VirtualPayDataSchema,
