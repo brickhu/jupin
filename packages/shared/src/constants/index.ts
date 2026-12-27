@@ -265,7 +265,7 @@ export const GOODS_KIND = {
   /**
    * ⭐ 饼干充值：走微信虚拟货币「饼干」的**代币充值**（`short_series_coin`）——
    * `amount` 是买到的饼干数。⚠️ 不要和 infiniteEnergy 混：这个不入总能量，
-   * 服务端确认支付后按「购买饼干」记一笔饼干入账。
+   * 服务端确认支付后按「充值」记一笔饼干入账。
    */
   cookies: 'cookies',
   /**
@@ -347,12 +347,27 @@ export const INFINITE_ENERGY_PACKS: GoodsItem[] = [
 ]
 
 /**
- * ⭐ **饼干充值档位**（用户 2026-12-27 定）—— 微信侧虚拟货币「饼干」的兑换比例
- * **1 元 : 100 饼干**；这里只放一档 **¥1 = 100 饼干**。
+ * ⭐ **饼干充值数量规则**（用户 2026-12-27 定）——
+ * 最小 **100** 个，按 **100** 递增（100 / 200 / 300 / 400 …），单次最多 10000 个。
+ *
+ * ⚠️ `max` 是工程上的防误触 / 防滥用上限（¥100），**不是微信平台的限制**；
+ *    要改大改小只需改这里（端侧输入框与服务端校验共用）。
+ */
+export const COOKIE_RECHARGE = {
+  min: 100,
+  step: 100,
+  max: 10_000,
+} as const
+
+/**
+ * ⭐ **饼干充值计价锚点**（用户 2026-12-27 定）—— 微信侧虚拟货币「饼干」的兑换比例
+ * **1 元 : 100 饼干**；这里放 **¥1 = 100 饼干** 作为单位（最低充值量 / 计价基准）。
  *
  * ⚠️ 它**不是**道具直购：走 `short_series_coin` 代币充值 —— `amount` 是充值的
  *    虚拟货币数量（`buyQuantity`），微信侧按自己配置的兑换比例计算实付。
  *    所以它不需要 `xpayProductId`，也没有 `goodsPrice` 字段。
+ * ⚠️ **充值数量可由用户选择**（必须为 `COOKIE_RECHARGE.step` 的整数倍、不少于 min）——
+ *    这个 goods 行只是**单位 / 最小量**，不是唯一可买的数量。
  * ⚠️ 这是**首次启动写进 goods 表的种子**；与无限能量包一样，启动时按代码校正
  *    价格/点数/文案（不校正 enabled / xpay_product_id）。
  */
@@ -360,10 +375,10 @@ export const COOKIE_PACKS: GoodsItem[] = [
   {
     code: 'cookies_100',
     kind: GOODS_KIND.cookies,
-    amount: 100,
+    amount: COOKIE_RECHARGE.min,
     priceFen: 100,
-    title: '100 饼干',
-    subtitle: '1 元 = 100 饼干',
+    title: '饼干充值',
+    subtitle: '1 元 = 100 饼干，最低 100 个起',
     sort: 40,
   },
 ]

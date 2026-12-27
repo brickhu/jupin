@@ -1,5 +1,6 @@
 import { rankOf } from './level'
 import type { ArticleLevel } from './types/content'
+import { COOKIE_RECHARGE } from './constants/index'
 
 /**
  * ⭐ 饼干（🍪）—— **奖励 + 可花的虚拟货币**；「只增不减的累计进度」归积分（见 shared/points.ts）。
@@ -39,6 +40,47 @@ export const COOKIES_PER_ENERGY = 0.5
 export function cookiesForEnergyRefill(missingPercent: number): number {
   if (!Number.isFinite(missingPercent) || missingPercent <= 0) return 0
   return Math.ceil(missingPercent * COOKIES_PER_ENERGY)
+}
+
+/** 饼干充值的数量是否合法（≥100、按 100 递增、≤10000 —— 规则在 constants 的 `COOKIE_RECHARGE`） */
+export function isValidCookieRechargeQuantity(quantity: number): boolean {
+  return (
+    Number.isInteger(quantity) &&
+    quantity >= COOKIE_RECHARGE.min &&
+    quantity <= COOKIE_RECHARGE.max &&
+    quantity % COOKIE_RECHARGE.step === 0
+  )
+}
+
+/**
+ * 输入框失焦时把用户输入收成合法数量：
+ * 空 / 非数字 / 太小 → 最小值；不是 100 的整数倍 → **向上**取到下一个 100；
+ * 太大 → 上限。± 按钮则直接在合法值之间加减 step。
+ */
+export function normalizeCookieRechargeQuantity(raw: number): number {
+  if (!Number.isFinite(raw) || raw <= COOKIE_RECHARGE.min) return COOKIE_RECHARGE.min
+  const stepped = Math.ceil(raw / COOKIE_RECHARGE.step) * COOKIE_RECHARGE.step
+  return Math.min(COOKIE_RECHARGE.max, stepped)
+}
+
+/**
+ * ⭐ 充值 `quantity` 个饼干应付多少分 —— 单价来自 goods 种子（`amount` 个 = `priceFen` 分）。
+ * ⚠️ 端侧只用来显示「应付 ¥N」；**真正下单时由服务端按同一条规则重算**（不信端侧金额）。
+ */
+export function cookieRechargePriceFen(
+  quantity: number,
+  unitAmount: number,
+  unitPriceFen: number,
+): number {
+  if (
+    !Number.isFinite(quantity) ||
+    !Number.isFinite(unitAmount) ||
+    unitAmount <= 0 ||
+    !Number.isFinite(unitPriceFen)
+  ) {
+    return 0
+  }
+  return Math.round((quantity / unitAmount) * unitPriceFen)
 }
 
 /**

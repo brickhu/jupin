@@ -101,6 +101,11 @@ const shopOrderRoute = createRoute({
              *    总比默默按安卓建单、用户花了钱拿不到货强 ✓
              */
             platform: z.string().min(1),
+            /**
+             * ⭐ 饼干充值必填：要充多少饼干（100 的整数倍，最少 100、单次最多 10000）。
+             * ⚠️ 其它商品不用传；服务端按 `kind === cookies` 决定是否校验。
+             */
+            quantity: z.number().int().positive().optional(),
           }),
         },
       },
@@ -120,8 +125,8 @@ const shopOrderRoute = createRoute({
 shopRoutes.openapi(shopOrderRoute, async (c) => {
   const userId = c.get('userId')
   const body = await c
-    .req.json<{ goodsCode?: string; code?: string; platform?: string }>()
-    .catch(() => ({}) as { goodsCode?: string; code?: string; platform?: string })
+    .req.json<{ goodsCode?: string; code?: string; platform?: string; quantity?: number }>()
+    .catch(() => ({}) as { goodsCode?: string; code?: string; platform?: string; quantity?: number })
   const goodsCode = typeof body.goodsCode === 'string' ? body.goodsCode : ''
   if (!goodsCode) return c.json({ ok: false, error: '缺少 goodsCode' }, 400)
   /**
@@ -171,6 +176,7 @@ shopRoutes.openapi(shopOrderRoute, async (c) => {
     const order = await createOrder({
       userId,
       goodsCode,
+      quantity: body.quantity,
       sessionKey: sessionKey || 'mock',
       platform,
     })
@@ -179,9 +185,9 @@ shopRoutes.openapi(shopOrderRoute, async (c) => {
       data: {
         outTradeNo: order.outTradeNo,
         amountFen: order.amountFen,
-        /** ⭐ 与商品列表同一口径：无限能量包的 points 是**天数**，不是点数 */
+        /** ⭐ 这一单的「发多少」：无限能量包 = 天数；饼干 = 用户选的充值数量 */
         kind: order.goods.kind,
-        points: order.goods.amount,
+        points: order.quantity,
         mockPaid: order.mockPaid,
         payData: order.payData,
       },

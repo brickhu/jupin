@@ -6,10 +6,14 @@ import {
   COOKIE_STREAK_BONUS_TIERS,
   cookieAwardOf,
   cookieDifficultyFactorOf,
+  cookieRechargePriceFen,
   cookieStreakBonusOf,
   cookiesForEnergyRefill,
+  isValidCookieRechargeQuantity,
+  normalizeCookieRechargeQuantity,
   resultFormOf,
 } from './cookies'
+import { COOKIE_RECHARGE } from './constants'
 
 describe('补能量 —— 0.5 块饼干 / 1%（用户 2026-12-27 定）', () => {
   it('单价是 0.5，不是旧的 10', () => {
@@ -46,6 +50,48 @@ describe('cookieDifficultyFactorOf —— 难度系数（用户 2026-12-27 定�
   it('难度未知（老内容 / null）按 A1 0.5 兜底 —— 不报错也不给 0', () => {
     expect(cookieDifficultyFactorOf(null)).toBe(0.5)
     expect(cookieDifficultyFactorOf(undefined)).toBe(0.5)
+  })
+})
+
+describe('cookieRechargeQuantity —— 100 起、按 100 递增（用户 2026-12-27 定）', () => {
+  it('常量：最小 100 / 步长 100 / 单次上限 10000', () => {
+    expect(COOKIE_RECHARGE).toEqual({ min: 100, step: 100, max: 10_000 })
+  })
+
+  it('100 / 200 / 300 / 400 / 1000 / 10000 都合法', () => {
+    for (const q of [100, 200, 300, 400, 1000, 10_000]) {
+      expect(isValidCookieRechargeQuantity(q), String(q)).toBe(true)
+    }
+  })
+
+  it('下限以下 / 不是 100 的整数倍 / 超过上限 / 非整数都不合法', () => {
+    for (const q of [0, 50, 99, 101, 150, 450, 10_001, -100, 100.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(isValidCookieRechargeQuantity(q), String(q)).toBe(false)
+    }
+  })
+
+  it('输入回填：空 / 太小 → 100；不是整百 → 向上取到下一个 100；太大 → 10000', () => {
+    for (const [raw, want] of [
+      [0, 100],
+      [50, 100],
+      [100, 100],
+      [101, 200],
+      [150, 200],
+      [199, 200],
+      [200, 200],
+      [9999, 10_000],
+      [20_000, 10_000],
+      [Number.NaN, 100],
+    ] as const) {
+      expect(normalizeCookieRechargeQuantity(raw), String(raw)).toBe(want)
+    }
+  })
+
+  it('金额：100 个 = ¥1，200 = ¥2，300 = ¥3，400 = ¥4 —— 由 goods 锚点（100 个 = 100 分）算', () => {
+    for (const q of [100, 200, 300, 400]) {
+      expect(cookieRechargePriceFen(q, 100, 100), String(q)).toBe(q)
+    }
+    expect(cookieRechargePriceFen(10_000, 100, 100)).toBe(10_000)
   })
 })
 

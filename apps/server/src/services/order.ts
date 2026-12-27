@@ -1,6 +1,11 @@
 import { randomBytes } from 'node:crypto'
 import { desc, eq } from 'drizzle-orm'
-import { GOODS_KIND } from '@jushuo/shared'
+import {
+  COOKIE_RECHARGE,
+  GOODS_KIND,
+  cookieRechargePriceFen,
+  isValidCookieRechargeQuantity,
+} from '@jushuo/shared'
 
 import { db } from '../db'
 import { payments, users } from '../db/schema'
@@ -57,6 +62,8 @@ export interface CreateOrderResult {
   outTradeNo: string
   amountFen: number
   goods: ShopItem
+  /** ⭐ 这一单的「发多少」快照：无限能量包 = 天数；饼干充值 = 用户选的饼干数 */
+  quantity: number
   /** 端侧原样展开传给 wx.requestVirtualPayment */
   payData: PayData
   /** ⭐ true = mock 通道已经「付掉了」，端侧不要再拉起支付 */
@@ -87,6 +94,11 @@ export async function createOrder(input: {
   platform: string
   userId: number
   goodsCode: string
+  /**
+   * ⭐ 饼干充值必填：用户要充多少饼干（100 的整数倍，最少 100 / 单次最多 10000）。
+   * 其它商品不用传（用 goods.amount = 天数）。
+   */
+  quantity?: number
   /** 用户态签名要用（来自 users.session_key） */
   sessionKey: string
   now?: Date
@@ -97,6 +109,24 @@ export async function createOrder(input: {
   const issue = sellableIssue(goods)
   if (issue) throw new OrderError(issue)
 
+  /**
+   * ⭐ 饼干价格按「100 个 = 100 分」的 goods 锚点 **在服务端现算**：
+   *    端侧只能传数量，不能传金额；数量必须是 100 的整数倍且在 [100, 10000]。
+   *    其它商品的 amount 仍是固定天数，priceFen 仍是固定价格。
+   */
+  const isCookies = goods.kind === GOODS_KIND.cookies
+  const quantity = isCookies ? Number(input.quantity) : goods.amount
+  if (isCookies && !isValidCookieRechargeQuantity(quantity)) {
+    throw new OrderError(
+      '饼干充值数量需为 ' + COOKIE_RECHARGE.step + ' 的整数倍，最少 ' +
+        COOKIE_RECHARGE.min + ' 个，单次最多 ' + COOKIE_RECHARGE.max + ' 个',
+    )
+  }
+  const amountFen = isCookies
+    ? cookieRechargePriceFen(quantity, goods.amount, goods.priceFen)
+    : goods.priceFen
+  if (!Number.isFinite(amountFen) || amountFen <= 0) throw new OrderError('订单金额算不出来')
+
   const outTradeNo = newOutTradeNo(now)
   const mock = env.PAY === 'mock'
   const payEnv = env.XPAY_ENV
@@ -106,8 +136,8 @@ export async function createOrder(input: {
     outTradeNo,
     goodsCode: goods.code,
     goodsKind: goods.kind,
-    goodsAmount: goods.amount,
-    amount: goods.priceFen,
+    goodsAmount: quantity,
+    amount: amountFen,
     status: 'pending',
     payEnv,
   })
@@ -120,15 +150,15 @@ export async function createOrder(input: {
   if (!mock) {
     /**
      * ⭐ 两种商品两种支付形态（都在微信虚拟支付内）：
-     *   · cookies —— **代币充值**（`short_series_coin`）：`buyQuantity` 是买多少饼干（100），
+     *   · cookies —— **代币充值**（`short_series_coin`）：`buyQuantity` 是用户选的饼干数，
      *     不需要 productId / goodsPrice；按微信侧配置的 1 元:100 算实际付款
      *   · 其它 —— **道具直购**（`short_series_goods`）：要 productId / goodsPrice 与后台道具一致
      */
-    const payData = goods.kind === GOODS_KIND.cookies
+    const payData = isCookies
       ? buildCoinPayData(
           {
             outTradeNo,
-            buyQuantity: goods.amount,
+            buyQuantity: quantity,
             /** ⚠️ attach 用来在发货时校验「这笔钱是不是这个用户付的」 */
             attach: 'u:' + input.userId,
             payEnv,
@@ -148,7 +178,7 @@ export async function createOrder(input: {
           },
           input.sessionKey,
         )
-    return { outTradeNo, amountFen: goods.priceFen, goods, payData, mockPaid: false }
+    return { outTradeNo, amountFen, goods, quantity, payData, mockPaid: false }
   }
 
   if (env.NODE_ENV === 'production') {
@@ -156,17 +186,18 @@ export async function createOrder(input: {
   }
   const delivered = await deliverOrder({
     outTradeNo,
-    actualPriceFen: goods.priceFen,
+    actualPriceFen: amountFen,
     raw: 'mock:' + now.toISOString(),
   })
   if (!delivered.ok) throw new OrderError('mock 发货失败：' + delivered.reason)
 
   return {
     outTradeNo,
-    amountFen: goods.priceFen,
+    amountFen,
     goods,
+    quantity,
     /** ⚠️ mode 也按商品种类走（mock 下端侧不拉起支付，但响应形状要和真实一致） */
-    payData: goods.kind === GOODS_KIND.cookies
+    payData: isCookies
       ? { ...MOCK_PAY_DATA, mode: 'short_series_coin' }
       : MOCK_PAY_DATA,
     mockPaid: true,

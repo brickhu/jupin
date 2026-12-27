@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { COOKIE_PACKS, GOODS_KIND, INFINITE_ENERGY_PACKS, PAY_MIN_PRICE_FEN } from './constants'
+import {
+  COOKIE_PACKS,
+  COOKIE_RECHARGE,
+  GOODS_KIND,
+  INFINITE_ENERGY_PACKS,
+  PAY_MIN_PRICE_FEN,
+} from './constants'
 
 /**
  * 商品档位的**不变量** —— 这些错在界面上都看不出来，只有到支付那一步才炸。
@@ -80,14 +86,17 @@ describe('无限能量包档位', () => {
   })
 })
 
-describe('饼干充值档位 —— 微信虚拟货币（1 元 = 100 饼干）', () => {
-  it('只有一档 ¥1 = 100 饼干，kind 是 cookies（走代币充值，不是道具直购）', () => {
+describe('饼干充值计价锚点 —— 微信虚拟货币（1 元 = 100 饼干，数量可由用户选）', () => {
+  it('只有一个计价锚点 100 个 = ¥1，kind 是 cookies（走代币充值，不是道具直购）', () => {
     expect(COOKIE_PACKS).toHaveLength(1)
     const g = COOKIE_PACKS[0]!
     expect(g.code).toBe('cookies_100')
     expect(g.kind).toBe(GOODS_KIND.cookies)
     expect(g.amount).toBe(100)
     expect(g.priceFen).toBe(100)
+    // 这个行不再是唯一可买数量：amount 同时是最低充值量 / 步长
+    expect(g.amount).toBe(COOKIE_RECHARGE.min)
+    expect(g.amount).toBe(COOKIE_RECHARGE.step)
   })
 
   it('兑换比例就是 100 饼干 / 1 元（1 元 : 100；不能悄悄改一边）', () => {

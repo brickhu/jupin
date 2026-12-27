@@ -1,4 +1,12 @@
-import { GOODS_KIND, explainXpayError, normalizeLevel } from '@jushuo/shared'
+import {
+  COOKIE_RECHARGE,
+  GOODS_KIND,
+  cookieRechargePriceFen,
+  explainXpayError,
+  isValidCookieRechargeQuantity,
+  normalizeCookieRechargeQuantity,
+  normalizeLevel,
+} from '@jushuo/shared'
 import type { CookieLedgerItem, ShopGoodsItem, VirtualPayData } from '@jushuo/shared'
 
 import {
@@ -42,7 +50,7 @@ const REASON_TEXT: Record<string, string> = {
   streak_makeup: '解冻连战天数',
   exchange: '补充能量',
   /** ⭐ 微信虚拟货币「饼干」充值（1 元 = 100 饼干）到账 */
-  purchase: '购买饼干',
+  purchase: '充值',
   admin: '运营调整',
 }
 
@@ -169,12 +177,21 @@ Page({
     total: 0,
 
     /**
-     * ⭐ 可购买的饼干档位（从 `/shop/goods` 来，**价格不在端侧写死**）。
-     * 目前只有 ¥1 = 100 饼干一档；`kind === 'cookies'` 的才在这一页显示。
+     * ⭐ 充值：`kind === 'cookies'` 的 goods 行只当**单位 / 计价锚点**（100 个 = ¥1），
+     * 用户可以在输入框里选择数量（100 起、按 100 递增、单次最多 10000）。
+     * ⚠️ 单价从 `/shop/goods` 来（不在端侧写死）；端侧只算「应付 ¥N」的预览，金额以服务端为准。
      */
-    cookiePacks: [] as (ShopGoodsItem & { priceText: string })[],
+    cookieUnit: null as ShopGoodsItem | null,
+    rechargeQty: COOKIE_RECHARGE.min as number,
+    rechargeQtyText: String(COOKIE_RECHARGE.min),
+    rechargePriceText: '1',
+    rechargeCanPay: false,
+    rechargeCanMinus: false,
+    rechargeCanPlus: false,
+    rechargeMin: COOKIE_RECHARGE.min,
+    rechargeStep: COOKIE_RECHARGE.step,
+    rechargeMax: COOKIE_RECHARGE.max,
     paying: false,
-    payingCode: '',
 
     rows: [] as LedgerRow[],
     /** 还有没有更早的流水 */
@@ -219,18 +236,21 @@ Page({
         hasMore: res.nextBefore !== null,
       })
       /**
-       * ⚠️ 购买区是附属内容：商品列表拉不到不能让余额 / 流水也整页失败 ——
-       *    保留已画出的内容，购买区先不显示（下次 load 再试）。
+       * ⚠️ 充值区是附属内容：商品列表拉不到不能让余额 / 流水也整页失败 ——
+       *    保留已画出的内容（或先不显示充值区），下次 load 再试。
        */
       try {
         const shop = await fetchShopGoods()
-        this.setData({
-          cookiePacks: shop.items
-            .filter((g) => g.kind === GOODS_KIND.cookies)
-            .map((g) => ({ ...g, priceText: '¥' + yuanText(g.priceFen) })),
-        })
+        const unit = shop.items.find((g) => g.kind === GOODS_KIND.cookies) ?? null
+        if (!unit) {
+          this.setData({ cookieUnit: null, rechargeCanPay: false })
+        } else {
+          /** 重新加载（例如支付回来 onShow）时保留用户选的数量，非法值收成合法档 */
+          const prev = this.data.cookieUnit ? Number(this.data.rechargeQty) : COOKIE_RECHARGE.min
+          this.setRecharge(unit, normalizeCookieRechargeQuantity(prev))
+        }
       } catch {
-        /* 买不了就先没有入口；余额与流水照常可看 */
+        /* 充不了就先没有入口；余额与流水照常可看 */
       }
     } catch (err) {
       // ⚠️ 失败时保留已经画出来的内容 —— 拉不到新的不该把看到的也清掉
@@ -261,27 +281,98 @@ Page({
     void this.load()
   },
 
+  /** ⭐ 按数量刷新充值区的「应付 ¥N / 能否支付」 */
+  setRecharge(unit: ShopGoodsItem, qty: number, keepText = false) {
+    const priceFen = cookieRechargePriceFen(qty, unit.amount, unit.priceFen)
+    this.setData({
+      cookieUnit: unit,
+      rechargeQty: qty,
+      ...(keepText ? {} : { rechargeQtyText: String(qty) }),
+      rechargePriceText: yuanText(priceFen),
+      rechargeCanPay: unit.sellable && isValidCookieRechargeQuantity(qty),
+      rechargeCanMinus: qty > COOKIE_RECHARGE.min,
+      rechargeCanPlus: qty < COOKIE_RECHARGE.max,
+    })
+  },
+
+  /** ＋ / −：每次 ±100，夹在 [100, 10000] */
+  onRechargeStep(e: WechatMiniprogram.BaseEvent) {
+    const unit = this.data.cookieUnit
+    if (!unit) return
+    const dir = Number((e.currentTarget.dataset as { dir?: string }).dir) || 0
+    if (!dir) return
+    const current = Number(this.data.rechargeQty)
+    /**
+     * ⚠️ 输入框里可能是非法值（空 / 不是 100 的倍数）：先收整再走一步。
+     *    向上收整后 = 目标档，所以「+」直接到它；「−」则先夹回最小档。
+     */
+    const base = isValidCookieRechargeQuantity(current)
+      ? current
+      : normalizeCookieRechargeQuantity(current)
+    const next =
+      dir > 0 && !isValidCookieRechargeQuantity(current)
+        ? base
+        : Math.min(
+            COOKIE_RECHARGE.max,
+            Math.max(COOKIE_RECHARGE.min, base + dir * COOKIE_RECHARGE.step),
+          )
+    this.setRecharge(unit, next)
+  },
+
+  /** 输入框：只收数字；输入过程中即使不是 100 的倍数也暂时显示（失焦时向上收整） */
+  onRechargeInput(e: WechatMiniprogram.Input) {
+    const unit = this.data.cookieUnit
+    if (!unit) return
+    const text = String(e.detail.value ?? '').replace(/[^\d]/g, '').slice(0, 6)
+    const qty = Number(text)
+    this.setData({
+      rechargeQtyText: text,
+      rechargeQty: text === '' ? 0 : qty,
+      rechargePriceText: text === ''
+        ? '0'
+        : yuanText(cookieRechargePriceFen(qty, unit.amount, unit.priceFen)),
+      rechargeCanPay: text !== '' && unit.sellable && isValidCookieRechargeQuantity(qty),
+      rechargeCanMinus: text !== '' && Number.isFinite(qty) && qty > COOKIE_RECHARGE.min,
+      rechargeCanPlus: text === '' || (Number.isFinite(qty) && qty < COOKIE_RECHARGE.max),
+    })
+  },
+
+  /** 输入框失焦：空 / 太小 → 100；不是 100 的整数倍 → 向上收整；太大 → 10000 */
+  onRechargeBlur() {
+    const unit = this.data.cookieUnit
+    if (!unit) return
+    const raw = Number(this.data.rechargeQtyText)
+    const qty = normalizeCookieRechargeQuantity(Number.isFinite(raw) ? raw : COOKIE_RECHARGE.min)
+    this.setRecharge(unit, qty)
+  },
+
   /**
-   * ⭐ 购买饼干（微信虚拟货币「饼干」代币充值）：
-   *   下单 → 拉起 `wx.requestVirtualPayment(mode: short_series_coin)` →
+   * ⭐ 充值（微信虚拟货币「饼干」代币充值）：
+   *   下单（数量 / 金额由服务端算）→ 拉起 `wx.requestVirtualPayment(mode: short_series_coin)` →
    *   轮询 checkShopOrder（服务端查单 + 扣微信侧代币 + 写本地账本）→ 刷新余额。
    *
    * ⚠️ 支付成功回调**不作为发货依据**；到账只认服务端查单后写进 `cookie_ledger` 的余额。
+   * ⚠️ 端侧只传数量（100 的整数倍），**不传金额** —— 金额由服务端按 1 元 = 100 饼干算。
    */
-  async onBuyCookies(e: WechatMiniprogram.BaseEvent) {
-    const code = (e.currentTarget.dataset as { code?: string }).code
-    if (!code || this.data.paying) return
-    const item = this.data.cookiePacks.find((g) => g.code === code)
-    if (!item) return
-    if (!item.sellable) {
-      wx.showToast({ title: '这个档位暂时买不了', icon: 'none' })
+  async onRecharge() {
+    const unit = this.data.cookieUnit
+    const qty = Number(this.data.rechargeQty)
+    if (!unit || this.data.paying) return
+    if (!unit.sellable) {
+      wx.showToast({ title: '暂时不能充值', icon: 'none' })
       return
     }
-    this.setData({ paying: true, payingCode: code })
+    if (!isValidCookieRechargeQuantity(qty)) {
+      const normalized = normalizeCookieRechargeQuantity(qty)
+      this.setRecharge(unit, normalized)
+      wx.showToast({ title: '已按 100 的整数倍调整为 ' + normalized + ' 个', icon: 'none' })
+      return
+    }
+    this.setData({ paying: true })
     const beforeBalance = this.data.balance
     try {
-      const order = await createShopOrder(code)
-      /** mock 通道（本地）：服务端当天记账已完成，不拉支付 */
+      const order = await createShopOrder(unit.code, qty)
+      /** mock 通道（本地）：服务端当场记账已完成，不拉支付 */
       if (!order.mockPaid) await requestVirtualPayment(order.payData)
       const arrived = await waitCookiesArrival(order.outTradeNo, beforeBalance)
       await this.load()
@@ -294,7 +385,7 @@ Page({
     } catch (err) {
       wx.showToast({ title: (err as Error).message || '支付失败', icon: 'none', duration: 2600 })
     } finally {
-      this.setData({ paying: false, payingCode: '' })
+      this.setData({ paying: false })
     }
   },
 

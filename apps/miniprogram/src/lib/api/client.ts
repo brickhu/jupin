@@ -1121,7 +1121,15 @@ export function checkShopOrder(
     { method: 'POST', budgetMs: LAUNCH_BUDGET_MS },
   )
 }
-export async function createShopOrder(goodsCode: string): Promise<ShopOrderResponse> {
+export async function createShopOrder(
+  goodsCode: string,
+  /**
+   * ⭐ 饼干充值的数量（100 的整数倍）—— 只有 `kind === cookies` 的商品用；
+   *    无限能量包不传（`goods.amount` 就是固定天数）。
+   * ⚠️ 传的只是数量，**金额由服务端算**（按 goods 锚点 × 数量；不信端侧金额）。
+   */
+  quantity?: number,
+): Promise<ShopOrderResponse> {
   const code = await wxLoginCode().catch(() => '')
   /**
    * ⭐⭐ **必须告诉服务端"我是什么平台"** ✗（⭐ 2026-10-09 实测踩到 ✓）
@@ -1146,7 +1154,7 @@ export async function createShopOrder(goodsCode: string): Promise<ShopOrderRespo
   }
   return request<ShopOrderResponse>('/api/user/shop/order', {
     method: 'POST',
-    data: { goodsCode, code, platform },
+    data: { goodsCode, code, platform, ...(quantity === undefined ? {} : { quantity }) },
     budgetMs: LAUNCH_BUDGET_MS,
   })
 }

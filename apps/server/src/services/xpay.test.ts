@@ -160,7 +160,10 @@ describe('饼干充值订单 —— 代币模式接入', () => {
   it('下单：cookies 商品走 buildCoinPayData（short_series_coin），不走道具直购', () => {
     expect(src).toContain('goods.kind === GOODS_KIND.cookies')
     expect(src).toContain('buildCoinPayData(')
-    expect(src).toContain('buyQuantity: goods.amount')
+    expect(src).toContain('buyQuantity: quantity')
+    // 用户选的数量必须在服务端校验（100 的整数倍、100..10000），金额由服务端按单位锚点算
+    expect(src).toContain('isValidCookieRechargeQuantity(quantity)')
+    expect(src).toContain('cookieRechargePriceFen(quantity, goods.amount, goods.priceFen)')
   })
 
   it('到账：查单确认后先 currency_pay 扣微信侧代币，再 deliverOrder 写本地 purchase 流水', () => {
