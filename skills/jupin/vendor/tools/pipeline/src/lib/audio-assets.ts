@@ -1,9 +1,9 @@
 /**
  * 标准音落盘 —— 「合成 → 整句 mp3」这一步。
  *
- * 产物：`content/audio/{id}.mp3`（**只有整句**）
+ * 产物：`.jupin/content/audio/{id}.mp3`（**只有整句**）
  *
- * ⚠️⚠️ 这里**曾经还产 `content/audio/{id}/w{i}.mp3`（逐词切片）**，已删除（2026-09）：
+ * ⚠️⚠️ 这里**曾经还产 `.jupin/content/audio/{id}/w{i}.mp3`（逐词切片）**，已删除（2026-09）：
  *    点词播放改走**微信 TTS**，客户端不再需要逐词音频文件，
  *    也就不需要在合成之后再跑一遍 ffmpeg 抠 N 个小文件（对象存储里那 N 份也没了）。
  *    ⇒ 词表（words/links）的生产在 **word-info.ts**，与音频无关。
@@ -31,7 +31,7 @@ import { isEqualTiming, synthesizeQwen, voiceOfAccent } from './qwen-tts'
 const run = promisify(execFile)
 
 /** 标准音的成品目录 —— ⚠️ 它是**内容**，进仓库（缓存才在 tools/pipeline/data/cache/） */
-const OUT = resolve(ROOT, 'content/audio')
+const OUT = resolve(ROOT, '.jupin/content/audio')
 
 /** 标准音清单 —— 记「每一篇的音频是怎么来的」，见 writeManifest */
 const MANIFEST = resolve(OUT, 'manifest.json')
@@ -174,7 +174,7 @@ export async function produceStandardAudio(
  * 这里只把它钉到本机仓库根。
  */
 function articleJsonPathOf(articleId: string): string {
-  return resolve(ROOT, contentPathOf(articleId).replace(/^\/+/, ''))
+  return resolve(ROOT, '.jupin', contentPathOf(articleId).replace(/^\/+/, ''))
 }
 
 /** 读一篇的正文（纠错后的那份） */
@@ -191,7 +191,7 @@ export async function readArticleText(articleId: string): Promise<string | null>
  */
 export async function listArticleIdsOnDisk(): Promise<string[]> {
   const { readdir } = await import('node:fs/promises')
-  const dir = resolve(ROOT, 'content/articles')
+  const dir = resolve(ROOT, '.jupin/content/articles')
   if (!existsSync(dir)) return []
   const names = await readdir(dir)
   return names
@@ -201,11 +201,11 @@ export async function listArticleIdsOnDisk(): Promise<string[]> {
 }
 
 /**
- * ⭐⭐ **找出疑似孤儿音频** —— 盘上有、但 `content/articles/` 里没有对应 JSON 的。
+ * ⭐⭐ **找出疑似孤儿音频** —— 盘上有、但 `.jupin/content/articles/` 里没有对应 JSON 的。
  *
  * ## ⚠️⚠️ 它**只报告、绝不删除**（2026-10 的事故换来的）
  *
- * 我原来写的是 `pruneOrphanAudio()`，判据是"盘上有、`content/articles/` 里没有"，
+ * 我原来写的是 `pruneOrphanAudio()`，判据是"盘上有、`.jupin/content/articles/` 里没有"，
  * **并且真的删**。结果删掉了 3 个**正在使用**的音频：
  *
  *   ⚠️ **`articles` 表才是正文的真相，不是 `content/articles/*.json`。**
@@ -217,7 +217,7 @@ export async function listArticleIdsOnDisk(): Promise<string[]> {
  *    所以它**永远无法知道**哪些句子只在库里 ⇒ 按 JSON 判断必然误判。
  *    ⇒ 结论：在这里**不能删**。要删也得是"有人拿库对一遍再删"。
  *
- * ⚠️ 顺带：`content/audio/*.mp3` 已经在 `.gitignore` 里了，
+ * ⚠️ 顺带：`.jupin/content/audio/*.mp3` 已经在 `.gitignore` 里了，
  *    所以"新产的孤儿污染 git status"那件事**已经由 ignore 解决** ——
  *    删除从来不是必需的，它只是我当时以为安全。
  *

@@ -11,7 +11,7 @@ description: 句拼（jupin）的添句 skill：把英文/中文句子做成句�
 - `scripts/assets/`、`scripts/runtime/`：图像、强制对齐等辅助资源
 - `env/`：环境变量（LLM / TTS / 图库 / 管理接口）
 - `prompts/reading.md`、`prompts/lesson.md`、`prompts/review.md`：英语老师的读法判断 / 讲解 / 审校提示词
-- `.jupin/`（skill 目录下）：草稿 / 预览等临时生产资料；`content/audio/` 是音频缓存
+- `.jupin/`（skill 目录下）：草稿 / 预览 / `content/audio/` 音频缓存等全部临时生产资料
 
 ## 输入
 

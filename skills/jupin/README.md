@@ -32,7 +32,7 @@ node build.mjs --install    # 构建并安装到 ~/.agents/skills/jupin/
 - 把仓库四份 `.env*` 复制到 `env/`（权限 600）。
 - 复制强制对齐环境与模型到 `scripts/runtime/`（首次，约 2GB；已存在则沿用）。
 
-运行数据全部落在 skill 自己的目录：草稿 / 预览在 `.jupin/`，音频缓存在 `content/audio/`。运行时不读取原仓库代码、`.env`、`node_modules` 或 pnpm 脚本。
+运行数据全部落在 skill 自己的 `.jupin/`：草稿 / 预览在 `.jupin/` 下，音频缓存在 `.jupin/content/audio/`。运行时不读取原仓库代码、`.env`、`node_modules` 或 pnpm 脚本。
 
 ## 运行时外部条件
 

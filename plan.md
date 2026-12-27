@@ -207,6 +207,11 @@
 
 ### B. 工程
 
+- [ ] **B452** **jupin skill 的音频缓存也收进 `.jupin/content/audio`**
+  · 用户 2026-12-27：为什么不是直接 `.jupin/content/audio`？—— 上一笔只把草稿/预览放进了 `.jupin`，`audio-assets.ts` 的 OUT 等仍写 skill 根的 `content/audio`。
+  · 把 `.jupin/content/audio`、`.jupin/content/articles` 以及 push 后删缓存的两处路径统一收进 `.jupin`；文档同步。
+  **做完的标志**：skill 内所有 content 缓存路径都在 `$SKILL_DIR/.jupin/content/` 下；构建后的 engine 中有 `.jupin/content/audio`；文档没有旧的 `content/audio` 路径。
+
 ### A. 需要你拍板（产品 / 外部）
 
 - [ ] **B95** ~~页面逐步收敛（三处 AI 锐评）~~ —— **已作废（2026-11）**：

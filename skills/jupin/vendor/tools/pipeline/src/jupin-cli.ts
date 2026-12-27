@@ -13,7 +13,7 @@
  *   · preview —— 生成 .jupin/preview.html（纯静态、无 webserver）；
  *   · push    —— 对话里确认环境后推送，**一律草稿 isActive=false**，上架由编辑人员去 admin。
  *
- * ⚠️ 生成物只在 .jupin/ 与本机 content/audio 缓存；推送才写环境，且不自动上架。
+ * ⚠️ 生成物都在 .jupin/：草稿、预览、content/audio 缓存；推送才写环境，且不自动上架。
  */
 
 import { mkdir, readFile, readdir, rm, writeFile, copyFile } from 'node:fs/promises'
@@ -419,8 +419,8 @@ async function main(): Promise<void> {
       const id = list[n - 1]!.id
       if (failedIds.has(id)) continue
       await store.remove(id)
-      await rm(resolve(ROOT, 'content', 'audio', id + '.mp3'), { force: true }).catch(() => {})
-      await rm(resolve(ROOT, 'content', 'audio', id + '.uk.mp3'), { force: true }).catch(() => {})
+      await rm(resolve(ROOT, '.jupin', 'content', 'audio', id + '.mp3'), { force: true }).catch(() => {})
+      await rm(resolve(ROOT, '.jupin', 'content', 'audio', id + '.uk.mp3'), { force: true }).catch(() => {})
     }
     const remaining = await store.list()
     if (remaining.length) {
