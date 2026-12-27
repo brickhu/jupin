@@ -45,7 +45,9 @@ describe('首页浏览态短按单词听发音', () => {
   it('⭐ 有逐词起止就先播默认标准音里的原声段，没有就退回词典链路', () => {
     expect(PAGE).not.toContain('wordSegmentOf')
     expect(PLAY).toContain("playAudioUrl(audio.src, '原声'")
-    expect(PLAY).toContain('{ startMs, endMs }')
+    expect(PAGE).toContain('const WORD_PLAY_TAIL_MS = 120')
+    expect(PLAY).toContain('endMs + WORD_PLAY_TAIL_MS')
+    expect(PLAY).toContain('endMs: playEndMs')
     expect(PLAY).toContain('playWordPronunciation(word, {')
     const controller = read('./player-controller.ts')
     expect(controller).toContain('wordStartMs:')

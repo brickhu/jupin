@@ -77,6 +77,8 @@ function flashiesViewsOf(steps: FlowStep[]): FlashiesViewInput[] {
 
 /** 单词发音提示条的兜底收尾时长：onEnded 没回调时也不能让提示条一直挂着 */
 const WORD_SPEAK_MAX_MS = 5000
+/** ⭐ 点词原声：在对齐的 endMs 后再多留一点，别把最后一个音节的尾音硬掐掉（用户 2026-12-27） */
+const WORD_PLAY_TAIL_MS = 120
 
 /** 页面自己的"不参与渲染"的状态（页面实例字段，与 data 分开） */
 function newScratch() {
@@ -529,12 +531,20 @@ Page({
      * ⭐ 有逐词起止 ⇒ 直接播标准音里这个词的原声段（`words[].startMs / endMs`）。
      *   没有（旧内容）就回退到原来的词典音频 → 有道 → 微信 TTS。
      */
-    const audio = (this.data.playItemInfo as { audio?: { src?: string } | null } | undefined)?.audio
+    const audio = (this.data.playItemInfo as { audio?: { src?: string; durationMs?: number } | null } | undefined)?.audio
     const startMs = Number(e.detail?.startMs)
     const endMs = Number(e.detail?.endMs)
     if (audio?.src && Number.isFinite(startMs) && Number.isFinite(endMs) && startMs >= 0 && endMs > startMs) {
+      /**
+       * ⭐ 对齐给的 endMs 是词的最后边界；定时器 + seek 有几十毫秒的抖动，
+       *    到点硬停常把最后一个音节 / 尾音掐掉（用户 2026-12-27）。
+       *    → 尾部多留 120ms 缓冲，且不超过整段音频时长（`durationMs` 缺失就不封顶）。
+       */
+      const rawEndMs = endMs + WORD_PLAY_TAIL_MS
+      const durationMs = Number(audio.durationMs)
+      const playEndMs = Number.isFinite(durationMs) && durationMs > 0 ? Math.min(rawEndMs, durationMs) : rawEndMs
       try {
-        await playAudioUrl(audio.src, '原声', () => this.finishWordSpeak(token), { startMs, endMs })
+        await playAudioUrl(audio.src, '原声', () => this.finishWordSpeak(token), { startMs, endMs: playEndMs })
         if (isLive() && ws.word === word) ok = true
       } catch {
         ok = false
