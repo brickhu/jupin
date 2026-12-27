@@ -22,9 +22,24 @@ const BEST_WXML = read('../pages/personal-best/index.wxml')
  *    · player 与最佳战绩走同一份 variant 映射，不再各自写红黄绿
  */
 describe('sentence-item', () => {
-  it('⭐ 支持 text / punct / link 三种 type', () => {
-    for (const t of ["type === 'link'", "type === 'punct'"]) expect(ITEM_WXML).toContain(t)
+  it('⭐ 支持 text / punct / link / pause / after 五种 type', () => {
+    for (const t of ["type === 'link'", "type === 'punct'", "type === 'pause'", "type === 'after'"])
+      expect(ITEM_WXML).toContain(t)
     expect(ITEM_WXML).toContain('{{text}}')
+  })
+
+  it('⭐ 停顿 / 词间音变是词界浮动标记（绝对定位），不在词块流里占位置', () => {
+    expect(SENTENCE_WXML).toContain('type="pause"')
+    expect(SENTENCE_WXML).toContain('type="after"')
+    // 不允许再作为行内文字插进词块（那会占排版宽）
+    expect(SENTENCE_WXML).not.toContain('wordPauseAfter[index]}}" class="mx-1')
+    expect(SENTENCE_WXML).not.toContain('wordAfterLabel[index]}}" class="ml-1')
+    const pauseBranch = /<block wx:elif="\{\{type === 'pause'\}\}">([\s\S]*?)<\/block>/.exec(ITEM_WXML)?.[1] ?? ''
+    const afterBranch = /<block wx:elif="\{\{type === 'after'\}\}">([\s\S]*?)<\/block>/.exec(ITEM_WXML)?.[1] ?? ''
+    expect(pauseBranch).toContain('absolute')
+    expect(pauseBranch).toContain('left-full')
+    expect(afterBranch).toContain('absolute')
+    expect(afterBranch).toContain('left-full')
   })
 
   it('⭐ 支持 plain / underline / score-0…score-90 十档色阶背景', () => {

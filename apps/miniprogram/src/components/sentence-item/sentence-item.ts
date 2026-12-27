@@ -1,7 +1,7 @@
 /**
  * ⭐ 句子原子：文字 / 标点 / 连读弧。
  *
- * type    text | punct | link
+ * type    text | punct | link | pause | after（后两个都是浮在词界的绝对定位标记，不占布局）
  * variant plain | underline | score-0 … score-90
  *   · plain = 未评分：不铺背景
  *   · underline = 录音态单词下划线（按单词为单位、整词一条；不铺评分背景）
