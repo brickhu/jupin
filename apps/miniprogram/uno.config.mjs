@@ -377,7 +377,8 @@ export default {
       animation: 'sk-shimmer 1.4s ease infinite',
     })],
     [/^animate-rc-pulse$/, () => ({ animation: 'rc-pulse 1.1s ease-in-out infinite' })],
-    [/^animate-uv-blink$/, () => ({ animation: 'uv-blink 0.9s steps(2, start) infinite' })],
+    // 通知未读闪烁放慢一档，避免抢眼
+    [/^animate-uv-blink$/, () => ({ animation: 'uv-blink 2.4s steps(2, start) infinite' })],
     [/^animate-nv-spin$/, () => ({ animation: 'nv-spin 0.7s linear infinite' })],
     [/^animate-dock-shimmer$/, () => ({ animation: 'dock-shimmer 1.2s linear infinite' })],
     // ⭐ player：动画类（keyframes 见 preflights；组件只写 animate-*）
@@ -385,14 +386,14 @@ export default {
     [/^animate-np-sway-a$/, () => ({ animation: 'np-sway-a 26s ease-in-out infinite' })],
     [/^animate-np-sway-b$/, () => ({ animation: 'np-sway-b 26s ease-in-out infinite' })],
     [/^animate-np-sway-c$/, () => ({ animation: 'np-sway-c 26s ease-in-out infinite' })],
-    [/^animate-np-glow-breathe$/, () => ({ animation: 'np-glow-breathe 2.8s ease-in-out infinite' })],
+    [/^animate-np-glow-breathe$/, () => ({ animation: 'np-glow-breathe 4.2s ease-in-out infinite' })],
     [/^animate-rc-dot$/, () => ({ animation: 'rc-dot-breath 1.2s ease-in-out infinite' })],
     [/^animate-check-light-sweep$/, () => ({ animation: 'check-light-sweep 2.8s linear infinite' })],
     [/^animate-check-confirm-pulse$/, () => ({ animation: 'check-confirm-pulse 2.4s ease-in-out infinite' })],
     // ⭐ 结果页逐词上色：只有评分词块挂它；逐词节拍来自内联 animation-delay（index × 60ms）
     [/^animate-word-fill$/, () => ({ animation: 'word-fill 240ms ease-out both' })],
     [/^animate-sl-words-breathe$/, () => ({ animation: 'sl-words-breathe 1.1s ease-in-out infinite alternate' })],
-    [/^animate-dock-ai-breathe$/, () => ({ animation: 'dock-ai-breathe 1.6s ease-in-out infinite' })],
+    [/^animate-dock-ai-breathe$/, () => ({ animation: 'dock-ai-breathe 2.4s ease-in-out infinite' })],
     // 数字等宽：分数/时长要用，preset 没带这一条
     [/^tabular-nums$/, () => ({ 'font-variant-numeric': 'tabular-nums' })],
     // 句库衬线字体（首页句子 / 扫码回流弹层）
