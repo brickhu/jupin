@@ -1,7 +1,7 @@
 import { fetchPoints } from '../../../lib/api/client'
 import { navPadTop, notifyNavScroll } from '../../../lib/nav'
 import { compactNumber } from '../../../lib/number-format'
-import { toPointLedgerRow, type PointLedgerRow } from '../../../lib/points-view'
+import { toPointLedgerRow, type PointLedgerRow } from '../lib/points-view'
 
 /**
  * ⭐ 「积分」详情页（prd §7.6a；用户 2026-12-25 定）：

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-import { SITE_LEADERBOARD_TABS, pointsLeaderboardRows } from '../../lib/site-leaderboard-view'
+import { SITE_LEADERBOARD_TABS, pointsLeaderboardRows } from './lib/site-leaderboard-view'
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf-8')
 

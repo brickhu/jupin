@@ -7,7 +7,7 @@ import {
   pointsLeaderboardRows,
   type SiteLeaderboardPeriod,
   type SiteLeaderboardRowView,
-} from '../../lib/site-leaderboard-view'
+} from './lib/site-leaderboard-view'
 
 /**
  * ⭐ **全站排行榜 = 用户积分榜**（`pages/topplayer/index`）—— 公开页。
@@ -18,7 +18,7 @@ import {
  *   · 月榜 → 北京时间本月（1 日 00:00 起）获得的积分
  *   · 总榜 → 全部时间累计积分
  * ⚠️ 排序 / 时间窗 / 积分归属时刻全在服务端（services/site-rankings.ts）；
- *    端侧只做展示映射（lib/site-leaderboard-view.ts）。
+ *    端侧只做展示映射（pages/topplayer/lib/site-leaderboard-view.ts）。
  * ⚠️ 句子内的金句榜（pages/leaderboard）按该句最佳成绩排，与这个全站用户榜无关。
  * ⚠️ 每一榜的结果在页面会话内缓存：切回已看过的榜立刻显示，不重复打接口；
  *    切榜时用 generation 作废还在飞的旧请求，避免慢响应覆盖当前榜。

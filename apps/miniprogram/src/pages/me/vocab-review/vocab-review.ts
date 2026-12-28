@@ -15,10 +15,10 @@ import { speak } from '../../../lib/audio/tts'
 import { navPadTop } from '../../../lib/nav'
 import { playAudioUrl, stopAudio } from '../../../lib/playback'
 import { playFeedbackSound } from '../../../lib/audio/play'
-import { newRequestId } from '../../../lib/request-id'
+import { newRequestId } from '../lib/request-id'
 import { ROUTES } from '../../../lib/route'
-import { intervalTextOf, progressTextOf } from '../../../lib/vocab-view'
-import { progressCellsOf, type ReviewResultRow } from '../../../lib/vocab-review-view'
+import { intervalTextOf, progressTextOf } from '../lib/vocab-view'
+import { progressCellsOf, type ReviewResultRow } from '../lib/vocab-review-view'
 
 /**
  * ⭐ 生词复习卡（prd §7.12）—— 「听发音 + 看中文，选英文」。

@@ -2,7 +2,7 @@
  * 从 Iconify（https://iconify.design）生成小程序的**纯 CSS 图标**。
  *
  *   输入：根目录 `.icons.json`（本地图标唯一真源）+ 下面的 ICONS 发布清单
- *   产物：apps/miniprogram/src/icons.wxss        —— 每个图标一条 `mask-image: url(data:image/svg+xml;base64,…)`
+ *   产物：apps/miniprogram/src/icons.wxss        —— 每个图标一条 `mask-image: url(data:image/svg+xml,…)`
  *         apps/miniprogram/src/lib/icon-names.ts —— 图标名单 + iconify 名 → 类名（自动生成，别手抄）
  *
  * ⭐ 为什么是 CSS mask 而不是 icon font（2026-09 换的，详见文件末尾「字体方案为什么被换掉」）：
@@ -251,8 +251,20 @@ function svgOf(body, grid) {
   )
 }
 
-/** base64 而不是百分号编码：wxss 里不用操心引号 / 括号 / `#` 的转义 */
-const dataUri = (svg) => 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64')
+/**
+ * ⭐ 百分号编码而不是 base64：SVG 本身就是文本，base64 会多约 1/3 体积。
+ *    CSS 里仍包在双引号中；`<` `>` `#` `"` 保持编码，避免被 WXSS 解析器误当标签 / 颜色 / 属性结束。
+ */
+const dataUri = (svg) =>
+  'data:image/svg+xml,' +
+  encodeURIComponent(svg)
+    .replace(/%20/g, ' ')
+    .replace(/%3D/g, '=')
+    .replace(/%3A/g, ':')
+    .replace(/%2F/g, '/')
+    .replace(/%2C/g, ',')
+    .replace(/%28/g, '(')
+    .replace(/%29/g, ')')
 
 function renderWxss(cache, glyphs) {
   const sets = [
@@ -303,8 +315,14 @@ function renderWxss(cache, glyphs) {
     )
     out.push(`/* ${g.use}（${g.name}） */`)
     out.push(`.${BASE_CLASS}-${g.cls} {`)
-    out.push(`  -webkit-mask-image: url("${uri}");`)
-    out.push(`  mask-image: url("${uri}");`)
+    /**
+     * ⚠️⚠️ 同一个 data URI 不能在 `-webkit-mask-image` 与 `mask-image` 里各写一遍：
+     *    那会让 icons.wxss 接近翻倍（每个图标约 1KB）。自定义属性只存一份，
+     *    两个属性都读它；真机若某端不认 CSS 变量里的 url()，再回退为两份。
+     */
+    out.push(`  --ui-icon: url("${uri}");`)
+    out.push(`  -webkit-mask-image: var(--ui-icon);`)
+    out.push(`  mask-image: var(--ui-icon);`)
     out.push('}')
   }
   out.push('')

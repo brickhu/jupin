@@ -10,7 +10,7 @@ import { agoText } from '../../../lib/time'
  * 口径（与能量页同一份来源 `GET /api/user/energy`，这里只读流水）：
  *   · reason → 文案映射固定在端侧；认不出来的一律叫「奖励」—— 加一种 reason 不逼端侧发版；
  *   · 游标翻页：`before` = 上一条的 id（不是 offset），与饼干流水同一个分页形状；
- *   · 条目样式来自共享组件 `components/ledger-item`（饼干流水页用同一个组件）。
+ *   · 条目样式来自共享组件 `pages/me/components/ledger-item`（饼干流水页用同一个组件）。
  * ⚠️ 这一页不展示余额（余额 / 补给在能量页）；本页只回答「能量都是怎么来的、怎么没的」。
  */
 

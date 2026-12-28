@@ -15,7 +15,10 @@ const WXSS = readFileSync(HERE + 'icons.wxss', 'utf8')
 const CACHE = JSON.parse(readFileSync(HERE + '../../../tools/iconfont/icons.json', 'utf8'))
 const NAMES = readFileSync(HERE + 'lib/icon-names.ts', 'utf8')
 
-/** 从生成的 wxss 里抠出 `{ 图标名: [mask 的 data URI, …] }` */
+/**
+ * 从生成的 wxss 里抠出 `{ 图标名: [mask 的 data URI, …] }`。
+ * ⚠️ 现在每条规则只在 `--ui-icon` 里存一份 data URI，两个 mask 属性都读这个变量。
+ */
 function masksOf(wxss: string): Map<string, string[]> {
   const out = new Map<string, string[]>()
   const rule = /\.ui-icon-([a-z0-9-]+)\s*\{([^}]*)\}/g
@@ -24,7 +27,7 @@ function masksOf(wxss: string): Map<string, string[]> {
     /** `.ui-icon-fill` 不是图标，是颜色层 */
     if (cls === 'fill') continue
     const body = m[2] as string
-    out.set(cls, [...body.matchAll(/url\("(data:image\/svg\+xml;base64,[^"]+)"\)/g)].map((u) => u[1] as string))
+    out.set(cls, [...body.matchAll(/url\("(data:image\/svg\+xml,[^"]+)"\)/g)].map((u) => u[1] as string))
   }
   return out
 }
@@ -57,7 +60,7 @@ describe('生成的图标样式（src/icons.wxss）', () => {
     expect([...masks.keys()].sort()).toEqual([...classList].sort())
   })
 
-  it('base64 能解回合法 SVG，且 viewBox 就是该集合自己的画布', () => {
+  it('URL 编码的 data URI 能解回合法 SVG，且 viewBox 就是该集合自己的画布', () => {
     const bad: string[] = []
     /** ⚠️ 按**下标**配对：ICON_NAMES 与 ICON_CLASSES 同序（别名让两者不再是字符串关系） */
     for (let i = 0; i < nameList.length; i++) {
@@ -72,10 +75,14 @@ describe('生成的图标样式（src/icons.wxss）', () => {
       const isLocal = set === 'local'
       const grid = isLocal ? null : CACHE.grids[set]
       const uris = masks.get(cls) ?? []
-      // -webkit- 与标准属性各一条，内容必须相同
-      if (uris.length !== 2 || uris[0] !== uris[1]) bad.push(`${cls}: mask 条数/内容不一致`)
+      if (uris.length !== 1) bad.push(`${cls}: mask data URI 应恰好一份（经 --ui-icon 复用），实际 ${uris.length} 份`)
+      const body = new RegExp(`\\.ui-icon-${cls}\\s*\\{([^}]*)\\}`).exec(WXSS)?.[1] ?? ''
+      if (!body.includes('-webkit-mask-image: var(--ui-icon)') || !body.includes('mask-image: var(--ui-icon)')) {
+        bad.push(`${cls}: 两个 mask 属性都要读 --ui-icon`)
+      }
       for (const uri of uris) {
-        const svg = Buffer.from(uri.split('base64,')[1] as string, 'base64').toString('utf8')
+        if (!uri.startsWith('data:image/svg+xml,')) bad.push(`${cls}: data URI 不是 URL 编码的 SVG`)
+        const svg = decodeURIComponent(uri.slice('data:image/svg+xml,'.length))
         if (!svg.startsWith('<svg')) bad.push(`${cls}: 解出来不是 svg`)
         if (isLocal) {
           if (!/viewBox="0 0 (\d+) \1"/.test(svg)) bad.push(`${cls}: 本地图标的 viewBox 不是正方形`)

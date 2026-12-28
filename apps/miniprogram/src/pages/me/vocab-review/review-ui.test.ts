@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-import { progressCellsOf } from '../../../lib/vocab-review-view'
+import { progressCellsOf } from '../lib/vocab-review-view'
 
 const DIR = fileURLToPath(new URL('./', import.meta.url))
 const read = (p: string) => readFileSync(p, 'utf-8')

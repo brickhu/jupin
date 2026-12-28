@@ -1,14 +1,14 @@
 import { fetchNotifications, markNotificationsRead } from '../../../lib/api/client'
 import { attachAvatarSrc } from '../../../lib/avatar'
 import { navPadTop, notifyNavScroll } from '../../../lib/nav'
-import { notificationRowOf, type NotificationRowView } from '../../../lib/notifications-view'
+import { notificationRowOf, type NotificationRowView } from '../lib/notifications-view'
 import { go } from '../../../lib/route'
 
 /**
  * ⭐ **通知中心**（prd §7.13，2026-12-27 定）—— 首页浏览态底部「N 条未读」入口进来。
  *
  * · 倒序列表（最新在上）+ 未读数；游标 = 上一页最后一条 id（`nextCursor`）；
- * · 三种通知的文案与点击去向全在 `lib/notifications-view`（纯函数，可单测）；
+ * · 三种通知的文案与点击去向全在 `pages/me/lib/notifications-view`（纯函数，可单测）；
  * · 点一条：先乐观标已读（失败不挡跳转），再跳对应页面 ——
  *   like → 本句排行榜、read → 本句句子详情、follow → 对方主页；
  * · 「全部已读」在页头；未读数回到 0 后按钮消失。

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
  * ⭐ 能量流水独立页 + 共享流水条目组件（用户 2026-12-18）：
  *   · 能量页不再内嵌流水列表，底部只有入口 → `go(ROUTES.energyLedger.url)`；
  *   · 新页 `pages/me/energy/ledger` 走同一份 fetchEnergy 游标翻页，展示行由 `<ledger-item>` 渲染；
- *   · 饼干流水（cookies 页）与能量流水（ledger 页）用**同一个组件**（components/ledger-item），
+ *   · 饼干流水（cookies 页）与能量流水（ledger 页）用**同一个组件**（pages/me/components/ledger-item），
  *     两页 json 都必须登记它（component-registration.test 也会查）。
  */
 const DIR = fileURLToPath(new URL('./', import.meta.url))
@@ -18,9 +18,9 @@ const LEDGER_WXML = read('ledger.wxml')
 const LEDGER_JSON = JSON.parse(read('ledger.json')) as { usingComponents?: Record<string, string> }
 const COOKIES_WXML = read('../cookies/cookies.wxml')
 const COOKIES_JSON = JSON.parse(read('../cookies/cookies.json')) as { usingComponents?: Record<string, string> }
-const ITEM_TS = read('../../../components/ledger-item/ledger-item.ts')
-const ITEM_WXML = read('../../../components/ledger-item/ledger-item.wxml')
-const ITEM_JSON = JSON.parse(read('../../../components/ledger-item/ledger-item.json')) as { component?: boolean; styleIsolation?: string }
+const ITEM_TS = read('../components/ledger-item/ledger-item.ts')
+const ITEM_WXML = read('../components/ledger-item/ledger-item.wxml')
+const ITEM_JSON = JSON.parse(read('../components/ledger-item/ledger-item.json')) as { component?: boolean; styleIsolation?: string }
 const ROUTE = read('../../../lib/route.ts')
 const APP = JSON.parse(read('../../../app.json')) as { subpackages?: { root: string; pages: string[] }[] }
 
@@ -42,7 +42,7 @@ describe('能量流水 · 独立页面', () => {
   })
 
   it('流水页：用 ledger-item 渲染；游标翻页 before=最后一条 id；有空态 / 重试 / 下拉刷新', () => {
-    expect(LEDGER_JSON.usingComponents?.['ledger-item']).toBe('/components/ledger-item/ledger-item')
+    expect(LEDGER_JSON.usingComponents?.['ledger-item']).toBe('/pages/me/components/ledger-item/ledger-item')
     expect(LEDGER_JSON.usingComponents?.['nav-bar']).toBe('/components/nav-bar/nav-bar')
     expect(LEDGER_WXML).toContain('<ledger-item wx:for="{{rows}}" wx:key="id"')
     expect(LEDGER_WXML).toContain('label="{{item.label}}"')
@@ -73,7 +73,7 @@ describe('流水条目 · 饼干流水与能量流水共享组件', () => {
     expect(COOKIES_WXML).toContain('<ledger-item wx:for="{{rows}}" wx:key="id"')
     expect(COOKIES_WXML).toContain('delta="{{item.deltaText}}"')
     expect(COOKIES_WXML).not.toContain('<text class="text-md font-medium')
-    expect(COOKIES_JSON.usingComponents?.['ledger-item']).toBe('/components/ledger-item/ledger-item')
+    expect(COOKIES_JSON.usingComponents?.['ledger-item']).toBe('/pages/me/components/ledger-item/ledger-item')
     // 两页的条目来自同一个组件
     expect(COOKIES_JSON.usingComponents?.['ledger-item']).toBe(LEDGER_JSON.usingComponents?.['ledger-item'])
   })

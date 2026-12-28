@@ -4,6 +4,6 @@
   "backgroundTextStyle": "dark",
   "usingComponents": {
     "nav-bar": "/components/nav-bar/nav-bar",
-    "ledger-item": "/components/ledger-item/ledger-item"
+    "ledger-item": "/pages/me/components/ledger-item/ledger-item"
   }
 }

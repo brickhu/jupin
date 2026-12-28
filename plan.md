@@ -252,6 +252,24 @@
 
 ### B. 工程
 
+- [ ] **B469** **小程序包体积优化：分包归位 + 构建压缩 + 重复依赖裁剪**
+  · 用户 2026-12-28：「执行」包体积盘点方案。不改业务功能，主包与总量都要显著下降。
+  · 构建：`charset=utf8`；发布构建统一压缩 WXSS；共享 vendor 按真实 import 裁剪（不再 `export *`）并加守卫；
+    只 emit 可达的 `.ts` entry；拷贝静态资源排除 `*.test.mjs` / `*.md`（保留 THREE 许可证）。
+  · 图标：`icons.wxss` 每条 data URI 只写一次（CSS 变量复用 `-webkit-mask-image` / `mask-image`），SVG 改 URL 编码，重生成并更新守卫。
+  · 分包：flashies 专用 5 个音效移入 `subpackages/flashies` 并转 MP3；能量页 3 张 PNG 移入 `pages/me`；
+    单归属分包组件/lib 移入对应分包；构建后的体积只按每个文件一次计入对应包。
+  **做完的标志**：小程序构建 `[size]` 主包明显下降且所有单包 ≤ 2 MiB；对比旧基线（主包 1180.3 KiB / 总计 1934.3 KiB）
+    有可核对的分项数字；typecheck / test / build / check:docs / plan:status 全绿；真机相关项（音频时序）单列说明。
+  · **结果（2026-12-28）**：主包 **1180.3 → 794.8 KiB（0.776 MiB）**，总计 **1934.3 → 1658.1 KiB（1.619 MiB）**；
+    最大分包 flashies 622.5 KiB。共享 vendor 66.8 → 16.9 KiB；图标 52.8 → 27.8 KiB（构建期再压缩）；
+    flashies 5 个提示音 WAV 151.9 KiB → 分包内 MP3 31.2 KiB；能量 PNG 59.6 KiB 移入 pages/me；
+    5 个单归属组件 + 11 个 lib 模块移入对应分包；`shared-vendor.test.ts` / 图标守卫测试同步。
+    未做：删 `share-card-export` 里的 44 KiB 字体副本（prod 字体 URL 当前为空，直接删会让线上分享卡退回系统 serif，
+    需要先配好 `MP_SHARE_FONT_URL_PROD` 再单独收）；首屏 flashies preloadRule 未改（会影响出分动效等待，另行评估）。
+    ⚠️ 真机待验：flashies 场景音效（trophy/match/cookie-land/liquid-glass-flow/collapse）换成 64kbps MP3 后的
+    起播时序与听感（组件 attached 时已预解码）。
+
 - [ ] **B342** **删除已无引用的 `bottom-sheet` 组件及其 `sheet-drag` 桥**（用户 2026-12-19：「删掉 bottom-sheet，没用了」）
   · 删除 `components/bottom-sheet/`（ts / wxml / json / wxss）与 `bottom-sheet.test.ts`；删除只被它使用的 `lib/sheet-drag.ts` + 测试；从 `no-new-wxss` / `panel-tokens` 的引用里清掉 bottom-sheet；同步 PRD 与 half-screen 注释（不再写「旧文件保留」）。
   **做完的标志**：`bottom-sheet` 目录、测试与 `sheet-drag` 桥已删除，源码无注册 / 依赖引用；typecheck / build / 全量 test 通过。

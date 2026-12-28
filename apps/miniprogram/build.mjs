@@ -13,10 +13,10 @@
  *    部署坐标必须在构建时烘进包里 —— 但绝不能硬编码在源码里。
  */
 import { loadEnv } from '../../tools/env.mjs'
-import { build, context } from 'esbuild'
+import { build, context, transform } from 'esbuild'
 import { cp, rm, mkdir, readdir, writeFile } from 'node:fs/promises'
 import { existsSync, readFileSync, readdirSync, statSync, watch, writeFileSync } from 'node:fs'
-import { join, resolve, dirname, relative } from 'node:path'
+import { join, resolve, dirname, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createGenerator } from 'unocss'
 
@@ -172,9 +172,9 @@ const externalStateful = {
     /**
      * ⭐⭐ 把**所有本地 .ts 模块**外置成运行时 require，而不是内联进每个入口。
      *
-     * 为什么：每个 .ts 本身就是一个 entry（collectEntries 全量收集），
-     * 同时 bundle:true ⇒ 页面 import 的模块会被内联一份，那个模块又单独产出——
-     * 同一个文件在包里出现 N 次。metafile 实测：tags.ts 16 份、share-card-export 12 份。
+     * 为什么：只给可达模块建 entry 还不够 —— bundle:true 会把页面 import 的模块
+     * 内联一份，而那个模块为了被运行时 require 还要单独产出一份，同一个文件在包里出现 N 份。
+     * metafile 实测：tags.ts 16 份、share-card-export 12 份。
      *
      * ⚠️ `@jushuo/shared` 单独走一个 vendor（lib/shared-vendor.ts），
      *    否则它仍会被打进每个 require 它的模块。
@@ -194,7 +194,21 @@ const externalStateful = {
 
       if (!args.path.startsWith('.')) return null
       const abs = resolve(dirname(args.importer), args.path)
-      const hit = existsSync(abs) ? abs : existsSync(abs + '.ts') ? abs + '.ts' : null
+      /**
+       * ⚠️ 目录 import（`../playback`、`../content`）也要走外置：
+       *    只查 abs / abs.ts 会落空，esbuild 随后把目录 index.ts 内联进每个引用者，
+       *    既重复又可能让有状态模块悄悄变成两份。这里显式解析到 index.ts。
+       */
+      const hit =
+        existsSync(abs) && statSync(abs).isDirectory()
+          ? existsSync(join(abs, 'index.ts'))
+            ? join(abs, 'index.ts')
+            : null
+          : existsSync(abs + '.ts')
+            ? abs + '.ts'
+            : existsSync(abs)
+              ? abs
+              : null
       if (!hit || !hit.endsWith('.ts')) return null
       if (hit.endsWith('.d.ts') || isTestFile(hit)) return null
 
@@ -239,6 +253,11 @@ const common = {
    */
   target: 'es2017',
   format: 'cjs',                // 小程序用 CommonJS
+  /**
+   * ⭐ 不要把中文写回 `\\uXXXX`：默认 ascii 会让 8000+ 个中文字符各占 6 字节，
+   *    实测多出约 24 KiB。UTF-8 输出真机可直接解析，target 仍是 es2017。
+   */
+  charset: 'utf8',
   /**
    * ⭐ 发布构建**必须压缩**：之前每个页面都是未压缩产物，主包 1.6MB+。
    *    esbuild 的 minify 只改局部变量 / 空白，**不会重命名 Page / Component 的
@@ -292,7 +311,89 @@ async function collectByExt(dir, exts) {
   return out
 }
 
-const collectEntries = (dir) => collectByExt(dir, ['.ts'])
+/**
+ * ⭐ 只收集从页面 / 组件 / app.ts 真正可达的 `.ts`。
+ *
+ * ⚠️ 以前把所有 `.ts` 都当 entry：没人 import 的旧模块、只被测试引用的纯函数
+ *    也会产出到 dist，白占主包（实测约 14 KiB）。这里从 app.json 的页面 +
+ *    usingComponents + TS 的静态 import 做一次可达性闭包；漏掉的模块会让
+ *    `assertRequiresResolve()` 报错，不会静默漏文件。
+ */
+async function collectReachableEntries() {
+  const app = JSON.parse(readFileSync(join(SRC, 'app.json'), 'utf8'))
+  const tsQueue = []
+  const jsonQueue = []
+  const seenTs = new Set()
+  const seenJson = new Set()
+
+  const addTs = (p) => {
+    if (!p.startsWith(SRC + sep)) return
+    if (!p.endsWith('.ts') || p.endsWith('.d.ts') || isTestFile(p)) return
+    if (!existsSync(p)) return
+    if (seenTs.has(p)) return
+    seenTs.add(p)
+    tsQueue.push(p)
+  }
+  const addJson = (p) => {
+    if (!p.startsWith(SRC + sep)) return
+    if (!p.endsWith('.json') || !existsSync(p) || seenJson.has(p)) return
+    seenJson.add(p)
+    jsonQueue.push(p)
+  }
+  /** 解析一个相对/绝对模块基址：支持 `.ts`、目录 `index.ts`、同名 `.json` */
+  const addModule = (base) => {
+    if (existsSync(base + '.ts')) addTs(base + '.ts')
+    if (existsSync(base + '.json')) addJson(base + '.json')
+    if (existsSync(base) && statSync(base).isFile() && base.endsWith('.ts')) addTs(base)
+    if (existsSync(base) && statSync(base).isDirectory() && existsSync(join(base, 'index.ts'))) {
+      addTs(join(base, 'index.ts'))
+    }
+  }
+  const addPage = (page) => {
+    addTs(join(SRC, page + '.ts'))
+    addJson(join(SRC, page + '.json'))
+  }
+
+  addTs(join(SRC, 'app.ts'))
+  /** shared 的唯一 vendor 永远要产出（业务模块运行时 require 它） */
+  addTs(join(SRC, 'lib', 'shared-vendor.ts'))
+  addJson(join(SRC, 'app.json'))
+  for (const page of app.pages || []) addPage(page)
+  for (const pkg of app.subpackages || app.subPackages || []) {
+    for (const page of pkg.pages || []) addPage(pkg.root + '/' + page)
+  }
+
+  while (tsQueue.length > 0 || jsonQueue.length > 0) {
+    while (jsonQueue.length > 0) {
+      const jsonFile = jsonQueue.pop()
+      const json = JSON.parse(readFileSync(jsonFile, 'utf8'))
+      for (const ref of Object.values(json.usingComponents || {})) {
+        if (typeof ref !== 'string' || ref.startsWith('plugin://')) continue
+        const base = ref.startsWith('/')
+          ? join(SRC, ref.slice(1))
+          : resolve(dirname(jsonFile), ref)
+        addModule(base)
+      }
+    }
+    while (tsQueue.length > 0) {
+      const tsFile = tsQueue.pop()
+      const src = readFileSync(tsFile, 'utf8')
+      for (const m of src.matchAll(/\b(?:import|export)\s+([\s\S]*?)\s+from\s+['"]([^'"]+)['"]/g)) {
+        if (/^type\b/.test((m[1] || '').trim())) continue
+        const spec = m[2]
+        if (!spec.startsWith('.')) continue
+        addModule(resolve(dirname(tsFile), spec))
+      }
+      for (const m of src.matchAll(/\bimport\s+['"]([^'"]+)['"]/g)) {
+        const spec = m[1]
+        if (!spec.startsWith('.')) continue
+        addModule(resolve(dirname(tsFile), spec))
+      }
+    }
+  }
+
+  return [...seenTs].sort()
+}
 
 /**
  * 复核产物里没有残留 ES2020+ 语法。
@@ -361,7 +462,11 @@ const THREE_VENDOR_SRC = join(SRC, 'lib', 'vendor', 'three')
 async function copyAssets() {
   await cp(SRC, DIST, {
     recursive: true,
-    filter: (p) => !p.endsWith('.ts') && !p.startsWith(THREE_VENDOR_SRC),
+    filter: (p) =>
+      !p.endsWith('.ts') &&
+      !isTestFile(p) &&
+      !p.endsWith('.md') &&
+      !p.startsWith(THREE_VENDOR_SRC),
   })
 }
 
@@ -546,6 +651,31 @@ async function assertClassesResolve() {
 }
 
 /**
+ * ⭐ 发布构建统一压缩 WXSS（用 esbuild 的 CSS minifier）。
+ *    之前只有 JS 被压缩，WXSS 靠开发者工具的上传设置兜底：
+ *    dist 统计偏大（约 18 KiB），且 watch / 非工具环境不压缩。
+ *    watch 模式保留可读产物，方便断点。
+ */
+async function minifyDistWxss() {
+  let before = 0
+  let after = 0
+  let files = 0
+  for (const file of await collectByExt(DIST, ['.wxss'])) {
+    const code = readFileSync(file, 'utf8')
+    const out = await transform(code, { loader: 'css', minify: true })
+    before += Buffer.byteLength(code)
+    after += Buffer.byteLength(out.code)
+    if (out.code !== code) {
+      await writeFile(file, out.code, 'utf8')
+      files++
+    }
+  }
+  console.log(
+    `[wxss] 压缩 ${files} 个文件：${(before / 1024).toFixed(1)} KiB → ${(after / 1024).toFixed(1)} KiB`,
+  )
+}
+
+/**
  * ⭐⭐ **产物里的 WXML 不留注释**（用户 2026-09 报的：界面上看到了工程备注）。
  *
  * ⚠️⚠️ 为什么必须做这一步，而不是靠"注释本来就不显示"：
@@ -578,6 +708,7 @@ async function syncStaticAssets() {
   await escapeWxmlClasses(map)
   await stripWxmlComments()
   await assertClassesResolve()
+  if (!WATCH) await minifyDistWxss()
 }
 
 /**
@@ -611,16 +742,17 @@ function assertSharedModulesExternal() {
   // ⚠️ 每个模块给**多个**标识符，是因为不同引用方用到的导出不一样：
   //    页面用 arenaOf，而 nav-bar 只用 getState —— 只认一个的话，
   //    组件那一份被内联时这条断言根本不会触发。
+  /** [name, markers, 允许的 require 路径] —— player / audio/play 也经 lib/playback/index.js 统一出口 */
   const shared = [
-    ['store', ['arenaOf', 'applyProfile', 'getState']],
-    ['api/client', ['submitReading', 'fetchMe']],
+    ['store', ['arenaOf', 'applyProfile', 'getState'], ['lib/store.js']],
+    ['api/client', ['submitReading', 'fetchMe'], ['lib/api/client.js']],
     /**
      * ⚠️ 播放器与它的下层必须只有一份（用户 2026-12-05「全局控制不了」）：
      *    被内联时 `nav-bar` 调用的 `enterOverlay()` 作用在它自己那份播放器上，
      *    首页那份收不到 ⇒ 浮层开着、声音照放，而类型检查/构建/测试全绿。
      */
-    ['player', ['enterOverlay', 'pauseByUser', 'playTrack']],
-    ['audio/play', ['createInnerAudioContext']],
+    ['player', ['enterOverlay', 'pauseByUser', 'playTrack'], ['lib/player.js', 'lib/playback/index.js']],
+    ['audio/play', ['createInnerAudioContext'], ['lib/audio/play.js', 'lib/playback/index.js']],
   ]
   const problems = []
 
@@ -631,9 +763,9 @@ function assertSharedModulesExternal() {
 
   for (const file of roots.flatMap((d) => walkJs(d))) {
     const src = readFileSync(file, 'utf8')
-    for (const [name, markers] of shared) {
+    for (const [name, markers, requires] of shared) {
       if (!markers.some((m) => src.includes(m))) continue
-      if (src.includes('lib/' + name + '.js')) continue
+      if (requires.some((r) => src.includes(r))) continue
       problems.push(
         relative(DIST, file) +
           ' 用了 ' + name + ' 却没 require 它 —— 被内联了' +
@@ -759,7 +891,7 @@ async function run() {
   const env = Object.fromEntries(Object.entries(INJECT).map(([t, k]) => [k, process.env[k] ?? '']))
   console.log('[build] 注入配置：' + JSON.stringify(env))
 
-  const entryPoints = await collectEntries(SRC)
+  const entryPoints = await collectReachableEntries()
   if (entryPoints.length === 0) throw new Error('未找到任何 .ts 入口')
   console.log(`[build] ${entryPoints.length} 个入口`)
 

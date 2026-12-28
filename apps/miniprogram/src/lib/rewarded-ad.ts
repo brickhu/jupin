@@ -1,5 +1,5 @@
 import { AD_UNIT_ID } from '../config'
-import { adErrorText } from './ad-energy'
+import { adErrorText } from '../pages/me/lib/ad-energy'
 
 /**
  * ⭐ **播一条激励视频**（一次性 Promise 包装）—— 能量用完时弹窗里的「看广告」用它。

@@ -294,7 +294,7 @@ describe('flashies-three 命令式流程（组件实例 + 假时钟）', () => {
     expect(inst.debugState().phase).toBe('enter')
     expect(played).toEqual([])
     advance(160)
-    expect(played).toEqual(['/assets/cookie-land.wav'])
+    expect(played).toEqual(['/subpackages/flashies/assets/cookie-land.mp3'])
     advance(400)
     expect(inst.debugState().phase).toBe('hold')
     expect(inst._ui.hudState().view.cursor).toBe('第 1 步 · 饼干到账')
@@ -347,7 +347,7 @@ describe('flashies-three 命令式流程（组件实例 + 假时钟）', () => {
     const renders = stages[0]!.renderCalls
     advance(300)
     expect(stages[0]!.renderCalls).toBe(renders)
-    expect(played).toEqual(['/assets/cookie-land.wav', '/assets/collapse.wav']) // 离场统一播一次收紧音 / 不重复
+    expect(played).toEqual(['/subpackages/flashies/assets/cookie-land.mp3', '/subpackages/flashies/assets/collapse.mp3']) // 离场统一播一次收紧音 / 不重复
   })
 
   it('A → B translate：await 父级命令 → transit → B 的 hold；cursor 原样换成 B，clicked 各自 actionKey', () => {
@@ -371,7 +371,7 @@ describe('flashies-three 命令式流程（组件实例 + 假时钟）', () => {
     inst.show(a)
     advance(700)
     expect(inst.debugState().phase).toBe('hold')
-    expect(played).toEqual(['/assets/cookie-land.wav'])
+    expect(played).toEqual(['/subpackages/flashies/assets/cookie-land.mp3'])
 
     tap(inst, 'next')
     expect(inst.debugState().busy).toBe(true)
@@ -386,7 +386,7 @@ describe('flashies-three 命令式流程（组件实例 + 假时钟）', () => {
     expect(inst.debugState().busy).toBe(false) // 父级已命令，loading 解锁
     expect(inst._ui.hudState().busy).toBe(false)
     // B 的 scene 是 trophy：0ms cue 在 transit 开始立刻响，且只响一次
-    expect(played).toEqual(['/assets/cookie-land.wav', '/assets/trophy.wav'])
+    expect(played).toEqual(['/subpackages/flashies/assets/cookie-land.mp3', '/subpackages/flashies/assets/trophy.mp3'])
 
     advance(400)
     // transit 360ms 到点 → 新一屏 ui-in（仍显示 B 的 cursor / 标题）
@@ -407,7 +407,7 @@ describe('flashies-three 命令式流程（组件实例 + 假时钟）', () => {
     advance(500)
     expect(named(events, 'done')).toHaveLength(1)
     expect(inst.debugState().open).toBe(false)
-    expect(played).toEqual(['/assets/cookie-land.wav', '/assets/trophy.wav', '/assets/collapse.wav']) // 入场音没重播；最后一次 hide 播统一收起音
+    expect(played).toEqual(['/subpackages/flashies/assets/cookie-land.mp3', '/subpackages/flashies/assets/trophy.mp3', '/subpackages/flashies/assets/collapse.mp3']) // 入场音没重播；最后一次 hide 播统一收起音
   })
 
   it('多 actions：按各自命中区触发对应 actionKey；busy 时全部锁住', () => {
@@ -422,7 +422,7 @@ describe('flashies-three 命令式流程（组件实例 + 假时钟）', () => {
       ],
     })
     advance(700)
-    expect(played).toEqual(['/assets/match.wav']) // flame 0ms cue
+    expect(played).toEqual(['/subpackages/flashies/assets/match.mp3']) // flame 0ms cue
     expect(inst._ui.hudState().buttons.map((x: AnyRecord) => x.key)).toEqual(['skip', 'next'])
     const pSkip = buttonPoint(inst, 'skip')
     const pNext = buttonPoint(inst, 'next')
@@ -501,7 +501,7 @@ describe('flashies-three 命令式流程（组件实例 + 假时钟）', () => {
     advance(700)
     expect(inst.debugState().phase).toBe('hold')
     expect(inst.debugState().cursor).toBe('第 2 步 · 新流程')
-    expect(played).toEqual(['/assets/cookie-land.wav', '/assets/trophy.wav'])
+    expect(played).toEqual(['/subpackages/flashies/assets/cookie-land.mp3', '/subpackages/flashies/assets/trophy.mp3'])
     inst.hide()
     advance(500)
     expect(named(events, 'done')).toHaveLength(1)
@@ -512,7 +512,7 @@ describe('flashies-three 命令式流程（组件实例 + 假时钟）', () => {
     inst.show({ ...SINGLE, scene: 'flame' })
     advance(700)
     expect(inst.debugState().phase).toBe('hold')
-    expect(played).toEqual(['/assets/match.wav'])
+    expect(played).toEqual(['/subpackages/flashies/assets/match.mp3'])
     const renders = stages[0]!.renderCalls
 
     cfg!.lifetimes.detached.call(inst)
@@ -571,7 +571,7 @@ describe('flashies-three 命令式流程（组件实例 + 假时钟）', () => {
     expect(inst.debugState().phase).toBe('hold')
     expect(inst._ui.hudState().view.cursor).toBe('第 3 步')
     // 三个 scene 的 0ms/220ms cue 各响一次（cookie 220ms 在首屏 hold 前响；trophy/flame 转场起点响）
-    expect(played).toEqual(['/assets/cookie-land.wav', '/assets/trophy.wav', '/assets/match.wav'])
+    expect(played).toEqual(['/subpackages/flashies/assets/cookie-land.mp3', '/subpackages/flashies/assets/trophy.mp3', '/subpackages/flashies/assets/match.mp3'])
     expect(inst.translate({ title: '没 cursor' })).toBe(false)
     /** 坏 translate 会直接收口关 overlay（不留在 hold+busy），所以之后没有 done 事件 */
     expect(named(events, 'failed')).toHaveLength(1)

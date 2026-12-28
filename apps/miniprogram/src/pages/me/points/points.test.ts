@@ -19,7 +19,7 @@ describe('积分详情页', () => {
     expect(WXML).toContain('只增不减、不可花')
     expect(WXML).toContain('<ledger-item')
     expect(WXML).toContain('积分流水')
-    expect(JSON_SRC.usingComponents?.['ledger-item']).toBe('/components/ledger-item/ledger-item')
+    expect(JSON_SRC.usingComponents?.['ledger-item']).toBe('/pages/me/components/ledger-item/ledger-item')
     expect(JSON_SRC.usingComponents?.['nav-bar']).toBe('/components/nav-bar/nav-bar')
     expect(JSON_SRC.enablePullDownRefresh).toBe(true)
   })

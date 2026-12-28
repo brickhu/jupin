@@ -743,21 +743,21 @@ const CUE_VOLUME: Record<string, number> = {
   '/assets/ding.wav': 0.7,
   '/assets/whoosh.wav': 0.35,
   /** 闪屏离场「收起」：柔和下行收拢音，像小物件被收起来（不是扫频噪声 whoosh） */
-  '/assets/collapse.wav': 0.32,
+  '/subpackages/flashies/assets/collapse.mp3': 0.32,
   /**
    * 火柴划着 + 火苗腾起（1.05s，自合成）：前 80ms 是划擦，300ms 附近是火苗腾起。
    * ⚠️ 噪声成分比单音宽 ⇒ 峰值相同也更"冲"，所以比 beep/ding 低。
    */
-  '/assets/match.wav': 0.5,
+  '/subpackages/flashies/assets/match.mp3': 0.5,
   /** 饼干到账：G5→C6 轻木琴双音 + 小气泡起音，峰值 .62 / 22050Hz；比低频闷响更轻快不吵 */
-  '/assets/cookie-land.wav': 0.65,
+  '/subpackages/flashies/assets/cookie-land.mp3': 0.65,
   /** 生词复习：答对（上行钟声）/ 答错（下行低音） */
   '/assets/correct.wav': 0.6,
   '/assets/wrong.wav': 0.5,
   /** 按钮点击的短促确认音（2026-12-16） */
   '/assets/click.wav': 0.45,
   /** 奖杯出现：上行四音铃 + 高频闪烁（1.12s，自合成），峰值略低避免盖过后续文案 */
-  '/assets/trophy.wav': 0.55,
+  '/subpackages/flashies/assets/trophy.mp3': 0.55,
 }
 /**
  * 出分确认页音效（按总分十档，用户提供的 10 条素材）：素材峰值均 -2.5dB，
@@ -848,16 +848,17 @@ function playCue(src: string): Promise<void> {
   return playInnerCue(src)
 }
 
-/** 所有短音效（与 CUE_VOLUME 一一对应；WebAudio 预热 / 不支持时建 InnerAudioContext 兜底） */
+/**
+ * 主包启动时要预热的短音效（WebAudio 预热 / 不支持时建 InnerAudioContext 兜底）。
+ * ⚠️ 闪屏 3D 场景的 5 个音效在 `subpackages/flashies/assets/`，由分包按需加载；
+ *    不在这里启动时预热（首屏可能还没下载该分包）。音量仍由上面的 CUE_VOLUME 按完整路径匹配。
+ */
 const CUE_SRCS = [
   '/assets/beep.wav',
   '/assets/ding.wav',
   '/assets/whoosh.wav',
-  '/assets/match.wav',
-  '/assets/cookie-land.wav',
   '/assets/correct.wav',
   '/assets/wrong.wav',
-  '/assets/trophy.wav',
   '/assets/click.wav',
   ...SCORE_SOUND_SRCS,
 ] as const
@@ -921,7 +922,7 @@ export function playFeedbackSound(correct: boolean): void {
   playCue(correct ? '/assets/correct.wav' : '/assets/wrong.wav')
 }
 
-/** ⭐ 通用提示音（组件配置了 sound 时用；路径必须在 assets 里） */
+/** ⭐ 通用提示音（flashies 场景按 scene 传入分包内路径；主包内路径在 /assets 里） */
 export function playSound(src: string): void {
   const s = String(src ?? '').trim()
   if (s) void playCue(s)

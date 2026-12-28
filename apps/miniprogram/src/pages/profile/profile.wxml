@@ -6,7 +6,7 @@
   ⚠️ 不显示能量 / 饼干 / 挑战回合；这些不在对外 performance 名片上。
      分享入口只在本人主页（与关注按钮同一位置）；访客主页只显示关注。
   ⚠️ 个人简介放在页面最尾部：bioText 非空才渲染；没填 / 全空白时整块不占位。
-  ⚠️ 图表坐标都是 rpx（卡片内宽 574rpx），全部在 lib/profile-view.ts 里换算。
+  ⚠️ 图表坐标都是 rpx（卡片内宽 574rpx），全部在 pages/profile/lib/profile-view.ts 里换算。
 -->
 
 <view class="min-h-[100vh] box-border bg-page-1 pb-6" style="padding-top:{{navTop}}px">

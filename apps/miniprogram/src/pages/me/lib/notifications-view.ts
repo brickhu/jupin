@@ -1,7 +1,7 @@
 import type { NotificationItem, NotificationKind } from '@jushuo/shared'
 
-import { ROUTES } from './route'
-import { relTimeText } from './time-text'
+import { ROUTES } from '../../../lib/route'
+import { relTimeText } from '../../../lib/time-text'
 
 /**
  * ⭐ **通知中心列表的纯视图映射**（prd §7.13）—— 不取数、不调 wx API，可以直接单测。

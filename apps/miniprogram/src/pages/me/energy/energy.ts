@@ -25,11 +25,11 @@ import {
   forgetPendingClaim,
   readPendingClaims,
   rememberPendingClaim,
-} from '../../../lib/ad-energy'
+} from '../lib/ad-energy'
 import { AD_UNIT_ID } from '../../../config'
 import { refreshMe } from '../../../lib/join'
 import { getState } from '../../../lib/store'
-import { newRequestId } from '../../../lib/request-id'
+import { newRequestId } from '../lib/request-id'
 import { ROUTES, go } from '../../../lib/route'
 import { navPadTop, notifyNavScroll } from '../../../lib/nav'
 import { ringDataUri } from '../../../lib/ring'
@@ -49,19 +49,19 @@ import { DEFAULT_CONFIRM_TEXT, infiniteEnergyFlashStep } from '../../../lib/flas
  *    （买能量 → 余额涨；买无限能量包 → 截止日往后挪）。
  *    端侧只负责「等一会儿再看」，而不是直接改本地数字。
  *
- * ⚠️ 流水条目的 reason→文案映射在 `ledger.ts`；条目展示是共享组件 `components/ledger-item`
+ * ⚠️ 流水条目的 reason→文案映射在 `ledger.ts`；条目展示是共享组件 `pages/me/components/ledger-item`
  *    （与饼干流水同一份组件）。本页不再存流水 rows / 分页状态。
  */
 
 /**
- * ⭐ 商品码 → 道具图（打包在小程序里的静态资源，200×200；单日 / 单月 / 全年）。
+ * ⭐ 商品码 → 道具图（打包在 pages/me 分包里的静态资源，200×200；单日 / 单月 / 全年）。
  * ⚠️ 图可以写在端侧（随版本发布）；价格不行，价格一律从服务端拿。
  * ⚠️ 认不出来的商品码不给图 —— WXML 用 ∞ 占位块兜底，新档位先上不会把卡片弄坏。
  */
 const GOODS_IMAGE: Record<string, string> = {
-  infinite_energy_1d: '/assets/energy/1d.png',
-  infinite_energy_1m: '/assets/energy/1m.png',
-  infinite_energy_1y: '/assets/energy/1y.png',
+  infinite_energy_1d: '/pages/me/energy/assets/1d.png',
+  infinite_energy_1m: '/pages/me/energy/assets/1m.png',
+  infinite_energy_1y: '/pages/me/energy/assets/1y.png',
 }
 
 /** 一位小数都不留的角标数：价格统一用「元」显示，整数元就不带小数点 */
@@ -258,7 +258,7 @@ Page({
     this.setData({ navTop: navPadTop() })
     this.bindAd()
     void this.load()
-    /** ⚠️ 上一轮"看完了没到账"的那几笔，进来先补 —— 见 lib/ad-energy.ts 的队列说明 */
+    /** ⚠️ 上一轮"看完了没到账"的那几笔，进来先补 —— 见 pages/me/lib/ad-energy.ts 的队列说明 */
     void this.retryPendingClaims()
   },
 
@@ -399,7 +399,7 @@ Page({
    *
    * ⚠️⚠️ `requestId` **按一次动作生成一个**，并在这次动作里复用：
    *    服务端拿它当两个账本的幂等键。随手写 Date.now() 的话，
-   *    连点两下就是两个 id ⇒ 白扣一次饼干（见 lib/request-id.ts 的说明）。
+   *    连点两下就是两个 id ⇒ 白扣一次饼干（见 pages/me/lib/request-id.ts 的说明）。
    *
    * ⚠️ 换不成服务端也回 200，所以这里要自己看 `ok` 再说人话 —— 不会抛。
    */

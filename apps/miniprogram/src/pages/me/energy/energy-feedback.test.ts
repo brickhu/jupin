@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest'
  */
 const DIR = fileURLToPath(new URL('./', import.meta.url))
 const TS = readFileSync(DIR + 'energy.ts', 'utf-8')
-const AD = readFileSync(DIR + '../../../lib/ad-energy.ts', 'utf-8')
+const AD = readFileSync(DIR + '../lib/ad-energy.ts', 'utf-8')
 
 describe('能量页 · 看广告补能量反馈', () => {
   it('成功 toast 是「能量补给20%」（数字来自 AD_ENERGY_REWARD）', () => {

@@ -19,7 +19,7 @@
  * 页面流程由父级自己决定：clicked 里按 actionKey 选下一屏 → translate(nextView)；到最后一屏 → hide()。
  *
  * 音效：属于 scene 的入场动画时钟（sounds.ts），不通过 view 传 sound：
- *   cookie 220ms cookie-land.wav / trophy 0ms trophy.wav / flame 0ms match.wav，每个 cue 只响一次。
+ *   cookie 220ms cookie-land.mp3 / trophy 0ms trophy.mp3 / flame 0ms match.mp3，每个 cue 只响一次。
  *   show 的时钟起点 = enter 开始；translate 的时钟起点 = transit 开始。
  *
  * 结构（全屏只有一张可见 webgl canvas #f3c；同一台 WebGLRenderer 分三层画，顺序见 shared-stage.f3RenderLayers）：
@@ -38,9 +38,10 @@
  * 只有 hold 能点；按住 await-command：点击后进入 hold+busy（loading），直到父级 translate/hide。
  */
 import { playSound } from '../../../../lib/audio/play'
+import { preloadWebAudioCues } from '../../../../lib/audio/webaudio'
 import { createSharedThreeStage } from './shared-stage'
 import { createHudUI } from './ui'
-import { createSceneSoundTimeline } from './sounds'
+import { HIDE_SOUND_SRC, SCENE_ENTER_SOUNDS, createSceneSoundTimeline } from './sounds'
 import { normalizeView } from './view'
 import { F3_ENTER_MS, F3_UI_FADE_MS, F3_TRANSIT_MS, F3_LEAVE_MS } from './timeline'
 
@@ -162,6 +163,18 @@ Component({
       this._width = Number(wi.windowWidth) || 375
       this._height = Number(wi.windowHeight) || 667
       this._dpr = dprOf(wi)
+      /**
+       * ⭐ 场景音效已在 flashies 分包里（不在主包启动时预热）：组件挂载时立刻预解码，
+       *    首次进入场景 / 离场不用等解码，和原先主包启动预热的时机等价。
+       */
+      try {
+        preloadWebAudioCues([
+          ...Object.values(SCENE_ENTER_SOUNDS).flat().map((cue) => cue.src),
+          HIDE_SOUND_SRC,
+        ])
+      } catch {
+        /* WebAudio 不可用 / 预热失败不影响画面与流程 */
+      }
     },
     detached() {
       const wasOpen = this._isOpen() || !!this.data.open

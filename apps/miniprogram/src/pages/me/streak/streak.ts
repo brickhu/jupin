@@ -5,7 +5,7 @@ import { fetchStreakRecord, makeUpStreak } from '../../../lib/api/client'
 import { refreshMe } from '../../../lib/join'
 import { getState } from '../../../lib/store'
 import { syncStreak } from '../../../lib/streak-sync'
-import { NO_MAKEUP, makeupViewOf } from '../../../lib/makeup-view'
+import { NO_MAKEUP, makeupViewOf } from '../lib/makeup-view'
 import { navPadTop, notifyNavScroll } from '../../../lib/nav'
 import { streakDaysText } from '../../../lib/number-format'
 

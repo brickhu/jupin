@@ -1,7 +1,7 @@
 import { CEFR_LEVELS, formatScore } from '@jushuo/shared'
 import type { ArticleLevel, ProfileLevelStat, ProfileWeekly } from '@jushuo/shared'
 
-import { compactNumber } from './number-format'
+import { compactNumber } from '../../../lib/number-format'
 
 /**
  * ⭐ 个人主页的数据 → 视图（纯函数）。

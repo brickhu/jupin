@@ -1,5 +1,5 @@
-import { ringDataUri } from '../../lib/ring'
-import { scoreClassOf } from '../../lib/score-colors'
+import { ringDataUri } from '../../../../lib/ring'
+import { scoreClassOf } from '../../../../lib/score-colors'
 
 /**
  * ⭐⭐ **分数环卡**（设计稿 `1. pages/index/confirm` / `2.pages/personal-best/index`）。

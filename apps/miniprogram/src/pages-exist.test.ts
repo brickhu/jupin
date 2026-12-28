@@ -45,6 +45,8 @@ describe('页面引用与实际页面一致', () => {
         const raw = (m[1] ?? '').slice(1)
         /** ⚠️ `/pages/me/` 这种是**前缀**（门禁清单用的），不是一页 ⇒ 跳过 */
         if (raw.endsWith('/')) continue
+        /** 分包内的自定义组件路径（/pages/me/components/...）不是页面；从 app.json 页面表查会误报 */
+        if (raw.includes('/components/')) continue
         const path = raw
         if (pages.has(path)) continue
         const list = missing.get(path) ?? []

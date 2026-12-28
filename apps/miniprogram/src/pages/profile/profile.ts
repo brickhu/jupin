@@ -12,7 +12,7 @@ import {
   compactParts,
   type ProfileLevelRow,
   type WeekChartView,
-} from '../../lib/profile-view'
+} from './lib/profile-view'
 import * as me from '../../lib/store'
 
 /**

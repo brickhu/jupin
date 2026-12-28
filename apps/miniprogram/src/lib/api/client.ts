@@ -990,7 +990,7 @@ export function exchangeCookies(requestId: string): Promise<ExchangeResponse> {
  *
  * ⚠️ `requestId` 由调用方按**一次观看**生成，重试时**必须复用同一个**：
  *    服务端拿它当 `energy_ledger` 的幂等键 —— 换个 id 重试就是又发一次。
- *    ⭐ 这条性质正是「看完没到账」能安全补发的原因（见 lib/ad-energy.ts 的待补发队列）。
+ *    ⭐ 这条性质正是「看完没到账」能安全补发的原因（见 pages/me/lib/ad-energy.ts 的待补发队列）。
  *
  * ⚠️ 发不成也返回 200（`ok:false` 是业务结果）—— 这里不会抛。
  */

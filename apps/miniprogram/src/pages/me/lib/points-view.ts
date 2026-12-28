@@ -1,6 +1,6 @@
 import { normalizeLevel, type PointLedgerItem } from '@jushuo/shared'
 
-import { agoText } from './time'
+import { agoText } from '../../../lib/time'
 
 /**
  * ⭐ 积分流水的展示映射（prd §7.6a）—— 页面只负责取数 / 分页，

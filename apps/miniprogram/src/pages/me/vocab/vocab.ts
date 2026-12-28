@@ -1,8 +1,8 @@
 import { listVocab } from '../../../lib/api/client'
 import { navPadTop } from '../../../lib/nav'
 import { ROUTES, go } from '../../../lib/route'
-import { buildVocabDeco, type DecoRow } from '../../../lib/vocab-deco'
-import { examCountdownTextOf } from '../../../lib/vocab-exam'
+import { buildVocabDeco, type DecoRow } from '../lib/vocab-deco'
+import { examCountdownTextOf } from '../lib/vocab-exam'
 
 /**
  * ⭐ 生词本首页（用户 2026-12-14 设计稿的 pages/me/words/index）：
@@ -12,7 +12,7 @@ import { examCountdownTextOf } from '../../../lib/vocab-exam'
  *       - 「随机抽查」始终在下面（extra：不改变小考周期；答对的词同样每个 2 积分，prd §7.6a）；
  *   · 底部：「已添加 N 个生词 >」→ 生词列表；掌握 / 待掌握统计；
  *   · 整个背景装饰层：随机 10–20 个生词、4 行错位横向循环滚动、径向渐变遮罩中心透明
- *     （见 lib/vocab-deco.ts；纯装饰，pointer-events-none）。
+ *     （见 pages/me/lib/vocab-deco.ts；纯装饰，pointer-events-none）。
  * 具体生词列表在 pages/me/vocab-list；复习在 vocab-review。
  */
 

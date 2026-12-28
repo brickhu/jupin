@@ -1,7 +1,7 @@
 <!--
   ⭐ 通知中心（prd §7.13，2026-12-27 定）：
      首页浏览态底部「N 条未读」入口进来。倒序列表：头像 + 文案 + 句子原文 + 相对时间 + 未读点。
-     ⚠️ 三种通知的文案与去向由 lib/notifications-view 给出，模板不做 kind 分支。
+     ⚠️ 三种通知的文案与去向由 pages/me/lib/notifications-view 给出，模板不做 kind 分支。
 -->
 <view class="px-4 pb-[60rpx] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
 
