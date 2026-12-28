@@ -26,6 +26,7 @@ import { shouldFlashStreak } from '../../lib/streak-flash'
 import {
   fetchParticipationDetail,
   fetchMyParticipationLikes,
+  fetchNotificationUnreadCount,
   fetchSubmissionAudio,
   fetchUserProfile,
   setParticipationLike,
@@ -37,6 +38,7 @@ import { fetchArticleContent } from '../../lib/content'
 import { wordToneOf } from '../../lib/word-colors'
 import * as me from '../../lib/store'
 import { ROUTES, go, openSearchPage } from '../../lib/route'
+import { openNotificationsPage } from '../../lib/challenges'
 import { ENV } from '../../config'
 import { pageColors } from '../../lib/page-theme'
 import { resolveAvatarSrc } from '../../lib/avatar'
@@ -87,6 +89,10 @@ function newScratch() {
     controller: null as PlayerController | null,
     /** ⭐ 全局状态（store）订阅的注销函数：连战 / 能量用它驱动导航条 */
     unsubMe: null as null | (() => void),
+    /** 未读数上一次拉取对应的 uid（换号 / 冷启动拿到 /me 后要重拉） */
+    unreadUid: -1,
+    /** 未读数请求序号：只认最后一次回包（onShow / 身份变化可能并发） */
+    unreadSeq: 0,
     /** 能量环动画定时器 */
     /** 分类浮层是否已经拉过标签名录 */
     /** 是否已经出现过可展示内容（页面级 loading 只允许在它之前兜底一次） */
@@ -190,9 +196,11 @@ Page({
     userSheetVisible: false,
     /** 当前环境名（错误态里显示：句库空 vs 连错环境一眼可分） */
     envName: ENV as string,
-    /** ⭐ 喂给 `<player>` 的两个属性（唯一数据通道）；空对象 = 还没有任何一句 */
+    /** ⭐ 喂给 `<player>` 的三个属性（唯一数据通道）；空对象 = 还没有任何一句 */
     playItemInfo: {} as Record<string, unknown>,
     playerState: 'loading' as string,
+    /** ⭐ 未读通知数（首页浏览态底部入口）：0 条灰字，>0 强调色闪烁 */
+    notificationUnreadCount: 0,
     /** 页面级 loading（组件迟迟没就绪的兜底） */
     /** 句库错误态（页面级：组件里不再自己画） */
     feedError: '',
@@ -306,7 +314,11 @@ Page({
      * ⚠️ 这是"数据展示从全局状态取"的落点：页面不自己维护一份连战数。
      */
     this.syncNav()
-    this.data.scratch.unsubMe = me.subscribe(() => this.syncNav())
+    this.data.scratch.unsubMe = me.subscribe(() => {
+      this.syncNav()
+      /** 冷启动拿到 /me、换号 / 清身份时重拉未读数；同一身份不重复请求 */
+      this.syncNotificationUnreadForUser()
+    })
     if (launch.participationId) void this.openSharedInvite(launch.participationId, launch.audio)
   },
 
@@ -316,6 +328,8 @@ Page({
     this.data.scratch.chromeFaded = false
     this.setData({ chromeOpacity: 1, chromeAnim: true })
     this.syncNav()
+    /** 回到首页（含从通知中心返回）重新拉未读数 —— 不轮询 */
+    this.refreshNotificationUnread()
     const pickId = takePendingLocate()
     if (pickId) this.data.scratch.controller?.locate(pickId)
     this.data.scratch.controller?.onShow()
@@ -351,6 +365,15 @@ Page({
 
   onUserSheetClose() {
     this.setData({ userSheetVisible: false })
+  },
+
+  /**
+   * ⭐ 首页浏览态底部的未读通知入口 → 通知中心（统一走路由 / 身份守卫）。
+   * 与用户面板里的「通知」是同一条路，入口不同而已。
+   */
+  onOpenNotifications() {
+    this.cancelWordSpeak()
+    openNotificationsPage()
   },
 
   onCategorySheetClose() {
@@ -1021,6 +1044,39 @@ Page({
       streakDays: Number(user?.streak?.streakDays ?? 0),
       streakDone: !!user?.streak?.readToday,
     }, done)
+  },
+
+  /**
+   * ⭐ 首页底部「N 条未读」的取数：只在 onShow / 身份变化时拉，不轮询。
+   * · 未登录 / 未加入（uid 0）→ 0 条未读，不发请求；
+   * · 请求失败保留旧值（不把未知写成 0），下次 onShow 再试；
+   * · seq 只认最后一次回包，避免慢请求覆盖新数。
+   */
+  refreshNotificationUnread(): void {
+    const uid = me.getState().userInfo?.id ?? 0
+    const s = this.data.scratch
+    s.unreadUid = uid
+    const seq = ++s.unreadSeq
+    if (!uid) {
+      this.setData({ notificationUnreadCount: 0 })
+      return
+    }
+    void fetchNotificationUnreadCount()
+      .then((res) => {
+        if (seq !== this.data.scratch.unreadSeq) return
+        if ((me.getState().userInfo?.id ?? 0) !== uid) return
+        this.setData({ notificationUnreadCount: res.unreadCount })
+      })
+      .catch(() => {
+        /* 保留旧值；下次 onShow 再试 */
+      })
+  },
+
+  /** 身份变了（冷启动拿到 /me / 换号 / 清身份）才重拉未读数；同一身份不重复请求 */
+  syncNotificationUnreadForUser(): void {
+    const uid = me.getState().userInfo?.id ?? 0
+    if (uid === this.data.scratch.unreadUid) return
+    this.refreshNotificationUnread()
   },
 
   /**

@@ -13,13 +13,14 @@
            bind:barDoubleTap="onBackToLatest" external-user-sheet bind:usersheet="onOpenUserSheet" />
 
   <!--
-    ⭐⭐ 句子播放器（B126 v2）：**只有 2 个属性**（play-item-info / state）。
+    ⭐⭐ 句子播放器（B126 v2）：**3 个属性**（play-item-info / state / unread-count）。
     ⚠️ 数据（播放列表 / 单句五份 / 音频 / 参与 / 统计 / 提交）全在页面侧的控制器里；
        组件只做交互与渲染，通过下面这 9 个事件把"发生了什么"报上来。
   -->
   <player id="player"
           play-item-info="{{playItemInfo}}"
           state="{{playerState}}"
+          unread-count="{{notificationUnreadCount}}"
           bind:sweeped="onSweeped"
           bind:audioplaying="onAudioPlaying"
           bind:audiopause="onAudioPause"
@@ -31,7 +32,8 @@
           bind:wordtap="onWordTap"
           bind:wordplay="onWordPlay"
           bind:wordscoreplay="onWordScorePlay"
-          bind:share="onOpenQuoteShare" />
+          bind:share="onOpenQuoteShare"
+          bind:opennotifications="onOpenNotifications" />
 
   <!-- ⭐ 句库错误态（组件里不再自己画）：原因 + 重试 + 锁定模式下的「回到推荐」 -->
   <view wx:if="{{feedError}}" class="fixed top-0 right-0 bottom-0 left-0 z-60 flex flex-col items-center justify-center gap-4 bg-page-1">

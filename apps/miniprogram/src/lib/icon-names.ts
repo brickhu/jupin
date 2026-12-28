@@ -35,7 +35,7 @@ export const ICON_NAMES = [
   'mdi:loading', // 音频按钮 loading（旋转的弧）
   'mdi:chevron-right', // 卡片/排名行 进入
   'mdi:chevron-left', // 导航栏 返回
-  'mdi:share-variant', // 结果页 分享
+  'mdi:note-text-outline', // 首页浏览态 未读通知入口（note 图标）
   'mdi:home', // 导航栏 / 用户面板 我的主页
   'mdi:clipboard-text-outline', // 用户面板 我的挑战
   'mdi:bell-outline', // 用户面板 通知
@@ -59,7 +59,7 @@ export type IconName = (typeof ICON_NAMES)[number]
  * ⭐ 存在的理由：类名**不总是**"冒号后面那一段"—— 写了别名的图标不是。
  *    测试拿它与 `icons.wxss` 里真实定义的类名逐一对账。
  */
-export const ICON_CLASSES = ['user-voice', 'favarite-outline', 'favirite-fill', 'info', 'fire', 'checked', 'heart-outline', 'heart-solid', 'share', 'more-h', 'arrow-left', 'leaderboard', 'search', 'stop-fill', 'yes', 'sound', 'ai', 'chevron-expand', 'checked-outline', 'plus', 'dropdown', 'play', 'loading', 'chevron-right', 'chevron-left', 'share-variant', 'home', 'clipboard-text-outline', 'bell-outline', 'check', 'pencil-outline', 'book-open-outline', 'bookmark-outline', 'mic', 'close', 'lightning-bolt', 'infinity', 'help-circle-outline', 'favorite-line', 'favorite-solid'] as const
+export const ICON_CLASSES = ['user-voice', 'favarite-outline', 'favirite-fill', 'info', 'fire', 'checked', 'heart-outline', 'heart-solid', 'share', 'more-h', 'arrow-left', 'leaderboard', 'search', 'stop-fill', 'yes', 'sound', 'ai', 'chevron-expand', 'checked-outline', 'plus', 'dropdown', 'play', 'loading', 'chevron-right', 'chevron-left', 'note-text-outline', 'home', 'clipboard-text-outline', 'bell-outline', 'check', 'pencil-outline', 'book-open-outline', 'bookmark-outline', 'mic', 'close', 'lightning-bolt', 'infinity', 'help-circle-outline', 'favorite-line', 'favorite-solid'] as const
 
 /** ⭐ 只有**写了别名**的图标才出现在这里；没写的就是冒号后面那一段 */
 const CLASS_SUFFIX: Readonly<Record<string, string>> = {

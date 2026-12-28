@@ -1,0 +1,49 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+const read = (p: string) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf-8')
+const PAGE = read('./index.ts')
+const PAGE_WXML = read('./index.wxml')
+const PLAYER = read('../../components/player/player.ts')
+const PLAYER_WXML = read('../../components/player/player.wxml')
+
+/**
+ * ⭐ 首页浏览态底部的未读通知入口（用户 2026-12-28 定）：
+ *   替换原「滑动切句，点词听发音，长按看释义」提示；note 图标 + 「N 条未读」。
+ *   0 条 = 灰色小字；有未读 = 强调色 + 闪烁；点它进通知中心。
+ */
+describe('首页未读通知入口', () => {
+  it('player 的「N 条未读」替换旧操作提示：note 图标 + 数字文案', () => {
+    expect(PLAYER_WXML).not.toContain('滑动切句，点词听发音，长按看释义')
+    expect(PLAYER_WXML).toContain('name="mdi:note-text-outline"')
+    expect(PLAYER_WXML).toContain('{{unreadCount}} 条未读')
+    expect(PLAYER_WXML).toContain('catchtap="onOpenNotifications"')
+  })
+
+  it('0 条灰字；有未读时强调色 + 闪烁（复用 animate-uv-blink）', () => {
+    expect(PLAYER_WXML).toContain("unreadCount > 0 ? 'text-accent animate-uv-blink' : 'opacity-50'")
+    expect(PLAYER_WXML).toContain('justify-center')
+  })
+
+  it('player 只收未读数并抛事件，不自己发请求 / 跳页；页面绑定后进通知中心', () => {
+    expect(PLAYER).toContain('unreadCount: { type: Number, value: 0 }')
+    expect(PLAYER).toContain("this.triggerEvent('opennotifications')")
+    expect(PLAYER_WXML).not.toContain('fetchNotificationUnreadCount')
+    expect(PAGE_WXML).toContain('unread-count="{{notificationUnreadCount}}"')
+    expect(PAGE_WXML).toContain('bind:opennotifications="onOpenNotifications"')
+    const at = PAGE.indexOf('onOpenNotifications() {')
+    expect(at).toBeGreaterThan(-1)
+    expect(PAGE.slice(at, at + 160)).toContain('openNotificationsPage()')
+    expect(PAGE).toContain("import { openNotificationsPage } from '../../lib/challenges'")
+  })
+
+  it('未读数在 onShow 重拉（从通知中心回来即更新）；身份变化才补拉；不轮询', () => {
+    const onShow = PAGE.slice(PAGE.indexOf('  onShow() {'), PAGE.indexOf('  onHide() {'))
+    expect(onShow).toContain('this.refreshNotificationUnread()')
+    expect(PAGE).toContain('this.syncNotificationUnreadForUser()')
+    expect(PAGE).toContain('fetchNotificationUnreadCount()')
+    expect(PAGE).toContain('if (!uid) {')
+    expect(PAGE).toContain('seq !== this.data.scratch.unreadSeq')
+  })
+})

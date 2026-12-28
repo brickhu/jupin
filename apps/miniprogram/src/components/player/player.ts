@@ -378,6 +378,8 @@ Component({
     playItemInfo: { type: Object, value: {} as Record<string, unknown> },
     /** 六态：loading / browsing / recording / recorded / checking / confirm */
     state: { type: String, value: 'loading' },
+    /** 未读通知数（首页浏览态底部入口）：0 = 灰色 note 提示；>0 = 强调色闪烁 */
+    unreadCount: { type: Number, value: 0 },
   },
 
   data: {
@@ -2075,6 +2077,11 @@ Component({
       if (!info) return
       pause()
       this.emitStateChange({ kind: 'board', articleId: info.articleId })
+    },
+
+    /** ⭐ 浏览态底部通知入口 ⇒ 只报给页面导航（组件不跳页、不发请求） */
+    onOpenNotifications(): void {
+      this.triggerEvent('opennotifications')
     },
 
     /**
