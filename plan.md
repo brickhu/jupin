@@ -27,17 +27,6 @@
 
 ## 在做
 
-- [ ] **B465** **首页浏览态底部：未读通知入口（note + N 条未读）替换旧操作提示**
-  · 用户 2026-12-28：通知入口放到首页浏览态「立即跟读」下面；有未读显示「N 条未读」，没有显示「0 条未读」；
-    直接替换「滑动切句，点词听发音，长按看释义」。无未读 = note 图标 + 灰色小字；有未读 = 强调色 + 闪烁；点击进通知中心。
-  · `player`：新 prop `unreadCount`；底部提示行改为 `mdi:note-text-outline` 图标 + `{{unreadCount}} 条未读`；
-    0 条 `opacity-50`，>0 `text-accent animate-uv-blink`；`catchtap` 抛 `opennotifications` 事件，页面 `onOpenNotifications` → `openNotificationsPage()`。
-  · 图标目录：40 个预算内腾掉未使用的 `mdi:share-variant`，新增 `mdi:note-text-outline` 并重生成 `icons.wxss` / `icon-names.ts`。
-  · 首页 `onShow` / 身份变为已加入时调 `fetchNotificationUnreadCount`（仅已加入；序号防旧回包覆盖；失败保留旧值，不轮询）；
-    通过 `unread-count` 传入 player。PRD §7.13 同步。
-  **做完的标志**：首页浏览态底部显示 note + `N 条未读`；0 灰字、>0 强调色闪烁；点击进通知中心；从通知页返回后未读数刷新；
-    typecheck / 测试 / 文档检查 / 小程序 build 通过。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3816,6 +3805,17 @@
   · 用户 2026-12-27：在加载中的情况下，把后面的箭头符号显示成 spinner。
   · `player-people`：`peopleText` 为空（人数未拉到）时显示旋转的 loading 图标；人数确认后（含 0 人「暂无人跟读」）恢复 `›`。
   **做完的标志**：加载中箭头是 spinner，确认人数后是原箭头；相关视图测试 / 小程序 build 通过。
+
+- [x] **B465** **首页浏览态底部：未读通知入口（note + N 条未读）替换旧操作提示**
+  · 用户 2026-12-28：通知入口放到首页浏览态「立即跟读」下面；有未读显示「N 条未读」，没有显示「0 条未读」；
+    直接替换「滑动切句，点词听发音，长按看释义」。无未读 = note 图标 + 灰色小字；有未读 = 强调色 + 闪烁；点击进通知中心。
+  · `player`：新 prop `unreadCount`；底部提示行改为 `mdi:note-text-outline` 图标 + `{{unreadCount}} 条未读`；
+    0 条 `opacity-50`，>0 `text-accent animate-uv-blink`；`catchtap` 抛 `opennotifications` 事件，页面 `onOpenNotifications` → `openNotificationsPage()`。
+  · 图标目录：40 个预算内腾掉未使用的 `mdi:share-variant`，新增 `mdi:note-text-outline` 并重生成 `icons.wxss` / `icon-names.ts`。
+  · 首页 `onShow` / 身份变为已加入时调 `fetchNotificationUnreadCount`（仅已加入；序号防旧回包覆盖；失败保留旧值，不轮询）；
+    通过 `unread-count` 传入 player。PRD §7.13 同步。
+  **做完的标志**：首页浏览态底部显示 note + `N 条未读`；0 灰字、>0 强调色闪烁；点击进通知中心；从通知页返回后未读数刷新；
+    typecheck / 测试 / 文档检查 / 小程序 build 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
