@@ -13,27 +13,27 @@
   <nav-bar id="nav" title="能量" />
 
   <!-- ⚠️ 沙箱环境要在页面上**说出来**：测试期最容易犯的错觉是「我在花钱」。 -->
-  <view class="bg-[#FEF3C7] rounded-xs px-3 py-2 mb-3" wx:if="{{payEnv === 1}}">
-    <text class="text-22rpx text-warning">当前是沙箱环境（测试）—— 不会真扣钱，道具也未必真发货</text>
+  <view class="bg-warning rounded-xs px-3 py-2 mb-3" wx:if="{{payEnv === 1}}">
+    <text class="text-xxs text-warning-on">当前是沙箱环境（测试）—— 不会真扣钱，道具也未必真发货</text>
   </view>
 
   <!-- ── ① 余额 ───────────────────────────────────────────── -->
   <view class="card p-5">
     <view class="flex items-center">
       <view class="flex-1 min-w-0">
-        <text class="text-26rpx text-page-on/50">余额</text>
+        <text class="text-xs text-page-on/50">余额</text>
         <!-- ⭐ 无限能量：显示 ♾️ + 截止日，不再显示百分比（用户 2026-12 定） -->
         <view class="flex items-baseline mt-1">
-          <text class="text-72rpx font-bold text-page-on leading-[1]">{{energyText}}</text>
+          <text class="text-display font-bold text-page-on leading-[1]">{{energyText}}</text>
         </view>
         <!-- ⭐ 余额下方：♾️无限能量将于N天N小时后失效（相对当前时刻的剩余量，用户 2026-12-18） -->
-        <text class="text-22rpx text-page-on/50 block mt-2" wx:if="{{infinite}}">{{energyRemainText}}</text>
+        <text class="text-xs text-page-on/50 block mt-2" wx:if="{{infinite}}">{{energyRemainText}}</text>
       </view>
       <!-- ⭐ 环是 SVG data URI（真机不渲染 conic-gradient，见 lib/ring.ts）；中间叠一个状态图标 -->
       <view class="w-[120rpx] h-[120rpx] shrink-0 relative">
         <image class="w-full h-full" src="{{energyRing}}" mode="aspectFit" />
         <view class="absolute left-0 top-0 w-full h-full flex items-center justify-center">
-          <ui-icon class="text-[44rpx] text-primary" name="{{infinite ? 'mdi:infinity' : 'mdi:lightning-bolt'}}" />
+          <ui-icon class="text-xl" name="{{infinite ? 'mdi:infinity' : 'mdi:lightning-bolt'}}" />
         </view>
       </view>
     </view>
@@ -59,7 +59,7 @@
         <text class="text-sm font-medium text-page-on block">看广告补给+{{adReward}}%</text>
         <text class="text-22rpx text-page-on/50 block mt-1">{{adNote}}</text>
       </view>
-      <view class="shrink-0 px-6 py-[18rpx] rounded-full text-26rpx font-medium {{adRewarding || energy >= dailyFloor ? 'bg-page-2 text-page-on/50' : 'bg-primary text-primary-on'}}"
+      <view class="shrink-0 px-6 py-2 rounded-full text-xs font-medium {{adRewarding || energy >= dailyFloor ? 'bg-page-2 text-page-on/50' : 'bg-primary text-primary-on'}}"
             bindtap="onAdReward" hover-class="{{adRewarding || energy >= dailyFloor ? '' : 'active__opacity-60'}}">
         <text wx:if="{{adRewarding}}">播放中…</text>
         <text wx:elif="{{energy >= dailyFloor}}">已满</text>
