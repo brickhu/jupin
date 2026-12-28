@@ -1,49 +1,22 @@
-import { and, eq, gte, lt } from 'drizzle-orm'
-import { addDays, dayFromNumber, dayKey, dayNumber, dayStartUtc, today as dayOf } from '@jushuo/shared'
-import type { MakeupState } from '@jushuo/shared'
+import { addDays, dayNumber, today as dayOf } from '@jushuo/shared'
+import type { StreakRecordDay, StreakRecordResponse } from '@jushuo/shared'
 
-import { db } from '../db'
-import { submissions } from '../db/schema'
+import { readRepairPlans } from './repair'
 import { readStreakView } from './streak'
+import { readCoveredDays } from './streak-days'
 
 /**
- * ⭐ 「连战记录」—— 一个月的日历：哪天读了（连战）。
+ * ⭐ 「连战记录」—— 一个月的日历：连战日 / 修复日 / 可修复的漏读日，
+ * 以及从当前连战向前回溯得到的整段修复方案（prd §7.8）。
  *
- * ⚠️⚠️ 这一页的数据**全部是现算的**，不落额外的表：
- *    连战日 = 那天有 status='scored' 的提交（按**北京时间**切天，见 day.ts）。
- *    ⇒ 存一份"日历表"就是第二份真相，必然和 submissions 漂移。
- *
- * ⚠️ 这里原来还有第二种格子「**解冻日**」（被解冻卡补上的那几天，从卡的
- *    used_at / used_for_gap 反推）。2026-10 解冻卡整体作废，那种格子随之消失 ——
- *    补签在新的口径里是**花能量**，但它同样只是把 lastReadDate 往前推，
- *    而"补了哪几天"照样能从 lastReadDate 与提交记录推出来（见 prd §7.8）。
- *
- * ⚠️ 连战日按**提交那一刻**算（created_at），不是按"这次挑战算哪天"——
- *    与 streak 本身同一条口径（见 services/scoring.ts 那段说明）。
+ * ⚠️ 数据来源：
+ *    · 连战日 = 已确认的朗读（`countedAsRecord`）+ 补签补回的天（streak_filled_days）；
+ *    · 修复日 = 整段修复补回的天（streak_filled_days.kind='repair'）；
+ *    · 漏读日（可点）= 落在某个修复方案 dates 里的那些天 —— 点它选中整段遗漏；
+ *    · 修复方案 = 共享纯函数 repairPlansOf 基于当前连战与覆盖日现算。
+ *    ⚠️ 修复补回的天必须落库（`streak_filled_days`），否则日历与下一次修复方案
+ *       会和真实连战漂移；除此之外不存「日历行」，日历仍从记录现算。
  */
-
-export interface StreakRecordDay {
-  date: string
-  /** ⚠️ 只剩 read 一种 —— 「unfreeze」那种格子随解冻卡一起作废（2026-10） */
-  kind: 'read'
-}
-
-export interface StreakRecordView {
-  /** 'YYYY-MM' */
-  month: string
-  /** 这个月 1 号 'YYYY-MM-DD' */
-  firstDay: string
-  daysInMonth: number
-  /** 1 号是周几（0 = 周日）—— 日历前面的空格用它排，端侧不用再碰日期 */
-  weekdayOfFirst: number
-  /** 服务端的今天 —— 用来标"今天"那一格，也用来禁用"下一月" */
-  today: string
-  streakDays: number
-  streakBest: number
-  days: StreakRecordDay[]
-  /** ⭐ 补签的当前状态 —— 与 StreakView.makeup 同一份口径（这一页是补签的唯一入口） */
-  makeup: MakeupState
-}
 
 /** 校验 'YYYY-MM'，非法返回 null */
 export function parseMonth(raw: string | undefined): string | null {
@@ -55,8 +28,6 @@ export function parseMonth(raw: string | undefined): string | null {
 /** 这个月有多少天 —— 用「下个月 1 号减 1 天」算，闰年自动对 */
 export function daysInMonthOf(month: string): number {
   const first = month + '-01'
-  // ⚠️ +32 天必定落到下个月（任何月份都是 28–31 天），再取那个月的 1 号 ——
-  //    比"记住 30/31、还要判闰年"可靠得多
   const nextMonthFirst = addDays(first, 32).slice(0, 7) + '-01'
   return dayNumber(nextMonthFirst) - dayNumber(first)
 }
@@ -69,38 +40,32 @@ export function weekdayOf(day: string): number {
 export async function readStreakRecord(
   userId: number,
   monthInput?: string,
-): Promise<StreakRecordView> {
+): Promise<StreakRecordResponse> {
   const today = dayOf()
   const month = parseMonth(monthInput) ?? today.slice(0, 7)
   const firstDay = month + '-01'
   const daysInMonth = daysInMonthOf(month)
   const nextMonthFirst = addDays(firstDay, 32).slice(0, 7) + '-01'
 
-  // ---- 连战日：这个月里"有打分成功的提交"的那些自然日 ----
-  const rows = await db
-    .select({ createdAt: submissions.createdAt })
-    .from(submissions)
-    .where(
-      and(
-        eq(submissions.userId, userId),
-        eq(submissions.status, 'scored'),
-        // ⚠️ 用 dayStartUtc 圈范围，不是拿日期字符串直接比 ——
-        //    库里是 UTC 墙上时间，而"这个月"是北京时间切的，两者整体差 8 小时
-        gte(submissions.createdAt, dayStartUtc(firstDay)),
-        lt(submissions.createdAt, dayStartUtc(nextMonthFirst)),
-      ),
-    )
-
-  const readDays = new Set<string>()
-  for (const row of rows) readDays.add(dayKey(row.createdAt))
+  const [covered, plans, streak] = await Promise.all([
+    readCoveredDays(userId, { from: firstDay, to: nextMonthFirst }),
+    readRepairPlans(userId),
+    readStreakView(userId, today),
+  ])
 
   const days: StreakRecordDay[] = []
-  for (let i = 0; i < daysInMonth; i++) {
-    const date = addDays(firstDay, i)
-    if (readDays.has(date)) days.push({ date, kind: 'read' })
+  const present = new Set<string>()
+  for (const day of covered) {
+    if (day.date < firstDay || day.date >= nextMonthFirst) continue
+    days.push({ date: day.date, kind: day.kind === 'repair' ? 'repaired' : 'read' })
+    present.add(day.date)
   }
-
-  const streak = await readStreakView(userId, today)
+  const missedDates = new Set(plans.flatMap((p) => p.dates))
+  for (const date of missedDates) {
+    if (date < firstDay || date >= nextMonthFirst || present.has(date)) continue
+    days.push({ date, kind: 'missed' })
+  }
+  days.sort((a, b) => a.date.localeCompare(b.date))
 
   return {
     month,
@@ -111,6 +76,7 @@ export async function readStreakRecord(
     streakDays: streak.streakDays,
     streakBest: streak.streakBest,
     days,
+    repairPlans: plans,
     makeup: streak.makeup,
   }
 }

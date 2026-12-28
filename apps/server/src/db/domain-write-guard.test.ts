@@ -105,6 +105,11 @@ const TABLE_OWNERS: Record<string, TableRule> = {
   energy_ledger: { owners: [P.energy], note: 'topUp / hold / release / addEnergy 全在 services/energy.ts' },
   // 饼干：与能量**同一套结构**（流水是真相，users.cookies 只是缓存，两者同事务写）
   cookie_ledger: { owners: [P.cookies], note: 'grantCookies（由 settle 在结算事务里调用）' },
+  // 连战覆盖日：补签 / 整段修复补回的天；和日历、修复方案同源
+  streak_filled_days: {
+    owners: [P.streak],
+    note: 'recordFilledDays：补签（makeup）与整段修复（repair）补回的天',
+  },
   // 积分：只增不减的参与累积（流水就是真相，没有余额缓存列，prd §7.6a）
   point_ledger: { owners: [P.points], note: 'grantPoints（朗读确认结算 / 生词复习结算调用）' },
   // 战绩派生索引：一人一句一行，只能由同一份 computeParticipation 重算（docs 1.5）

@@ -3,6 +3,7 @@ import type { ScoreParts } from '../scoring'
 import type { ArticleLevel, ArticleTheme, ArticleTips, ArticleWordItem, AudioRef } from './content'
 import type { LangTag } from '../lang'
 import type { NotificationKind, NotificationTargetType } from '../notifications'
+import type { RepairPlan } from '../repair'
 
 /**
  * 引擎输出的词级结果。
@@ -358,7 +359,7 @@ export interface StreakView {
   /** 今天是否已经读过（读过再读不叠加） */
   readToday: boolean
   /**
-   * ⭐ **补签的当前状态** —— 断档之后花能量把缺口填上（prd §7.8）。
+   * ⭐ **补签的当前状态** —— 断档之后花饼干把当前缺口填上（prd §7.8）。
    * ⚠️ 它是解冻卡那三项的替代：同样回答"断档了我能做什么"，
    *    但答案从"手上几张卡"变成了"补得上吗、要花几点"。
    */
@@ -374,8 +375,12 @@ export interface StreakView {
  */
 export interface StreakRecordDay {
   date: string
-  /** ⚠️ 只剩 read —— 「unfreeze」那种格子随解冻卡一起作废（2026-10） */
-  kind: 'read'
+  /**
+   * read = 确认朗读日 / 补签补回的天
+   * repaired = 整段修复补回的天
+   * missed = 落在某个可修复整段遗漏里的漏读日（可点，进入整段修复）
+   */
+  kind: 'read' | 'repaired' | 'missed'
 }
 
 export interface StreakRecordResponse {
@@ -391,9 +396,13 @@ export interface StreakRecordResponse {
   streakBest: number
   days: StreakRecordDay[]
   /**
+   * ⭐ 整段修复方案（从近到远）。当前连战向前回溯，连接上一段连续朗读需要补的
+   *    全部遗漏日期（累计）；没有可修复历史时为空数组。
+   */
+  repairPlans: RepairPlan[]
+  /**
    * ⭐ **补签的当前状态** —— 与 `StreakView.makeup` 同一份口径。
-   * ⚠️ 这一页是补签的**唯一入口**，所以它必须带着"现在能不能补"，
-   *    否则端侧要么自己算（算不出来，见 MakeupState 的说明）、要么再发一个请求。
+   * ⚠️ 补签入口在首页录音按钮；这里保留只是与 /me 同一份口径。
    */
   makeup: MakeupState
 }
@@ -449,7 +458,7 @@ export interface EnergyResponse {
  *    · already-read-today ⇒ 今天已经读过了（缺口要在读**之前**补）
  *    · no-gap             ⇒ 没断档，不用补
  *    · too-long           ⇒ 断太久，**说成"重新开始"而不是失败**
- *    · not-enough-cookies  ⇒ 配合 `shortfall` 指向"吃饼干 / 充值"
+ *    · not-enough-cookies  ⇒ 配合 `shortfall` 指向"去获取饼干"
  *    混成一句"补签失败"等于什么都没告诉用户。
  */
 export interface MakeupResponse {
@@ -457,17 +466,16 @@ export interface MakeupResponse {
   ok: boolean
   /** 缺口几天（0 = 没断档） */
   gapDays: number
-  /** 补签本身要花几点能量 */
+  /** 补签本身要花多少饼干（100 饼干/天） */
   cost: number
   /**
-   * ⭐ **当天总共要几点** —— 补签 + 还要读的那一句。
-   * ⚠️ 必须给：用户看到"补签 3 点"会以为花 3 点就够了，
-   *    而当天他还得读一句（再 2 点）。总账要摆在明处，否则他会以为界面在骗他。
+   * ⭐ 补签总价（字段保留；与 cost 相同）。
+   * ⚠️ 补签只花饼干；今天读一句不再叠加在补签价里。
    */
   totalCost: number
   /**
-   * ⭐ **还差几点能量**（只在 `not-enough-cookies` 时有意义）。
-   * ⚠️ 没有它，用户只知道"不够"，不知道"还差多少" → 也没法决定要不要去吃饼干。
+   * ⭐ **还差多少饼干**（只在 `not-enough-cookies` 时有意义）。
+   * ⚠️ 没有它，用户只知道"不够"，不知道"还差多少" → 也没法决定要去获取多少饼干。
    */
   shortfall: number
   /** 补完之后的连战视图 */
@@ -493,13 +501,45 @@ export interface MakeupState {
   ok: boolean
   /** 缺口几天（0 = 没断档） */
   gapDays: number
-  /** 补签本身要花几点能量 */
+  /** 补签本身要花多少饼干（100 饼干/天） */
   cost: number
-  /** 当天总共要几点（补签 + 还要读的那一句） */
+  /** 补签总价（与 cost 相同；保留字段兼容旧接口） */
   totalCost: number
+  /** 缺口对应的日期（升序 'YYYY-MM-DD'）；不可补时为空数组 */
+  gapDates: string[]
   /** ok=false 时说明为什么 */
   reason?: MakeupFailureReason
 }
+
+/**
+ * ⭐ **整段修复的结果**（`POST /api/user/repair`）。
+ *
+ * ⚠️ 与补签同一约定：修不成也返回 200（`ok:false` 是业务结果），靠 `reason` 区分；
+ *    不提供单日修复，`dates` 必须正好对应服务端当前算出的某个完整方案。
+ */
+export interface RepairResponse {
+  ok: boolean
+  /** 本次修复要补回的遗漏日期（升序） */
+  dates: string[]
+  /** 修复天数 = dates.length */
+  days: number
+  /** 要花多少饼干（天数 × 200） */
+  cost: number
+  /** 还差多少饼干（只在 not-enough-cookies 时有意义） */
+  shortfall: number
+  /** 修复后的当前连战天数（成功时） */
+  restoredStreak: number
+  /** 修复后的连战视图（服务端权威） */
+  streak: StreakView
+  /** 修不成的原因 */
+  reason?: RepairFailureReason
+}
+
+export type RepairFailureReason =
+  /** 饼干不够 */
+  | 'not-enough-cookies'
+  /** 方案已失效 / 不是当前可修复的整段遗漏（含已被买过、日期并发变化） */
+  | 'invalid-plan'
 
 /**
  * ⭐ **饼干换能量的结果**（`POST /api/user/exchange`）。
@@ -561,7 +601,7 @@ export type AdEnergyFailureReason =
   /** 用户行不存在 —— ⚠️ 防御性分支：`/api/user/*` 的鉴权本该先 403 掉，理论上到不了 */
   | 'unavailable'
 
-/** 补签补不了的原因 —— 与 `shared/makeup.ts` 的 `MakeupBlockReason` + 能量那条合起来 */
+/** 补签补不了的原因 —— 与 `shared/makeup.ts` 的 `MakeupBlockReason` + 饼干那条合起来 */
 export type MakeupFailureReason =
   | 'already-read-today'
   | 'no-gap'

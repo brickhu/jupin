@@ -14,7 +14,7 @@
     </view>
     <view class="h-[2rpx] bg-page-2 mt-4"></view>
     <view class="flex items-center gap-2 mt-3">
-      <text class="text-26rpx text-page-on/50 flex-1 leading-[1.6]">饼干通过朗读句子获得，可用于连胜补签，能量补给。</text>
+      <text class="text-26rpx text-page-on/50 flex-1 leading-[1.6]">饼干通过朗读句子获得，可用于连战补签 / 修复，能量补给。</text>
       <ui-icon class="text-xl text-page-on/65 shrink-0" name="local:info" />
     </view>
   </view>

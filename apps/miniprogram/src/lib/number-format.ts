@@ -32,3 +32,9 @@ export function streakDaysText(value: number): string {
   const rest = days % 365
   return rest === 0 ? years + '年' : years + '年' + rest + '天'
 }
+
+/** 金额 / 数量带千分位：1000 → 1,000（补签 / 修复结算用） */
+export function groupedNumber(value: number): string {
+  const n = Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0
+  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+}

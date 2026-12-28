@@ -92,6 +92,10 @@ export const ROUTES = {
     route: 'pages/me/vocab-review/vocab-review',
   },
   streak: { url: '/pages/me/streak/streak', route: 'pages/me/streak/streak' },
+  /** ⭐ 补签页（录音前检测到断档，确认后进入） */
+  makeup: { url: '/pages/me/makeup/makeup', route: 'pages/me/makeup/makeup' },
+  /** ⭐ 整段修复结算页（连战日历 → 快速修复 / 点漏读日） */
+  streakRepair: { url: '/pages/me/repair/repair', route: 'pages/me/repair/repair' },
   energy: { url: '/pages/me/energy/energy', route: 'pages/me/energy/energy' },
   /** ⭐ 能量流水（独立页；能量页底部入口进来，用户 2026-12-18） */
   energyLedger: { url: '/pages/me/energy/ledger', route: 'pages/me/energy/ledger' },

@@ -27,6 +27,7 @@ import type {
   ArticleListResponse,
   LatestCardsResponse,
   MakeupResponse,
+  RepairResponse,
   CookiesResponse,
   PointsResponse,
   ClaimCookiesResponse,
@@ -958,7 +959,7 @@ export function fetchStreakRecord(month?: string): Promise<StreakRecordResponse>
 }
 
 /**
- * ⭐⭐ **补签** —— 断档之后花能量把缺口填上（prd §7.8 / plan B50）。
+ * ⭐⭐ **补签** —— 断档之后花饼干把当前缺口填上（prd §7.8）。
  *
  * ⚠️⚠️ 服务端**补不成也返回 200**（`ok: false` 是正常业务结果，不是请求失败）——
  *    所以这里**不会抛**，调用方要自己看 `data.ok` 与 `data.reason` 再说人话。
@@ -966,7 +967,7 @@ export function fetchStreakRecord(month?: string): Promise<StreakRecordResponse>
  *      already-read-today ⇒ 今天已经读过了（缺口要在读**之前**补）
  *      no-gap             ⇒ 没断档，不用补
  *      too-long           ⇒ 断太久 ⇒ **说成"重新开始"，别说失败**
- *      not-enough-energy  ⇒ 配合 shortfall 指向"吃饼干 / 充值"
+ *      not-enough-cookies ⇒ 配合 shortfall 指向"去获取饼干"
  */
 /**
  * ⭐ **吃饼干补充能量** —— 0.5 块换 1%，**一次补满到 100%**（服务端不接受数量）。
@@ -1043,6 +1044,18 @@ export function fetchPoints(before?: number): Promise<PointsResponse> {
 export function makeUpStreak(): Promise<MakeupResponse> {
   return request<MakeupResponse>('/api/user/makeup', {
     method: 'POST',
+    budgetMs: LAUNCH_BUDGET_MS,
+  })
+}
+
+/**
+ * ⭐ **整段修复** —— `dates` 必须正好等于服务端 `streak-record` 里某个完整方案。
+ * ⚠️ 修不成也返回 200（`ok:false` 是业务结果）；调用方看 `reason` 与 `shortfall`。
+ */
+export function repairStreak(dates: string[]): Promise<RepairResponse> {
+  return request<RepairResponse>('/api/user/repair', {
+    method: 'POST',
+    data: { dates },
     budgetMs: LAUNCH_BUDGET_MS,
   })
 }

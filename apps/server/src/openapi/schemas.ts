@@ -63,6 +63,8 @@ import type {
   StreakDelta,
   StreakRecordDay,
   StreakRecordResponse,
+  RepairPlan,
+  RepairResponse,
   ShopGoodsItem,
   ShopGoodsResponse,
   ShopOrderResponse,
@@ -699,8 +701,11 @@ export const MakeupStateSchema = z
   .object({
     ok: z.boolean().openapi({ description: '现在能不能补' }),
     gapDays: z.number().int().openapi({ description: '缺口几天（0 = 没断档）' }),
-    cost: z.number().int().openapi({ description: '补签本身要花几点能量' }),
-    totalCost: z.number().int().openapi({ description: '当天总共要几点（补签 + 还要读的那一句）' }),
+    cost: z.number().int().openapi({ description: '补签要花多少饼干（100 饼干/天）' }),
+    totalCost: z.number().int().openapi({ description: '补签总价（字段保留；与 cost 相同）' }),
+    gapDates: z
+      .array(z.string())
+      .openapi({ description: '缺口日期（升序 YYYY-MM-DD）；不可补时为空数组' }),
     reason: z
       .enum(['already-read-today', 'no-gap', 'too-long', 'not-enough-cookies'])
       .optional()
@@ -850,10 +855,24 @@ export const UploadResponseSchema = okEnvelope(
     .openapi('UploadResponse'),
 )
 
-/** 连战日历里的一天（⚠️ 只剩 read —— 「unfreeze」随解冻卡作废，2026-10） */
+/**
+ * 连战日历里的一天：
+ *   read = 确认朗读日 / 补签补回的天；repaired = 整段修复补回的天；
+ *   missed = 可修复整段遗漏中的漏读日（可点，选中整段）
+ */
 export const StreakRecordDaySchema = z
-  .object({ date: z.string(), kind: z.enum(['read']) })
+  .object({ date: z.string(), kind: z.enum(['read', 'repaired', 'missed']) })
   .openapi('StreakRecordDay')
+
+/** ⭐ 整段修复方案（修复必须整段补齐，不存在单日修复） */
+export const RepairPlanSchema = z
+  .object({
+    dates: z.array(z.string()).openapi({ description: '要补的遗漏日期（升序、累计）' }),
+    days: z.number().int().openapi({ description: '要补的天数 = dates.length' }),
+    cost: z.number().int().openapi({ description: '总价 = 天数 × 200 饼干' }),
+    restoredStreak: z.number().int().openapi({ description: '修复后的当前连战天数' }),
+  })
+  .openapi('RepairPlan')
 
 /** ⭐ 连战日历（一个月）—— 端侧只负责画格子 */
 export const StreakRecordResponseSchema = okEnvelope(
@@ -868,6 +887,9 @@ export const StreakRecordResponseSchema = okEnvelope(
       streakDays: z.number().int(),
       streakBest: z.number().int(),
       days: z.array(StreakRecordDaySchema),
+      repairPlans: z
+        .array(RepairPlanSchema)
+        .openapi({ description: '整段修复方案（从近到远；无方案时为空数组）' }),
       makeup: MakeupStateSchema,
     })
     .openapi('StreakRecordResponse'),
@@ -887,7 +909,7 @@ export const MakeupResponseSchema = okEnvelope(
       ok: z.boolean(),
       /** 缺口几天（0 = 没断档） */
       gapDays: z.number().int(),
-      /** 补签本身要花几点能量 */
+      /** 补签本身要花多少饼干（100 饼干/天） */
       cost: z.number().int(),
       /** 当天总共要几点（补签 + 还要读的那一句） */
       totalCost: z.number().int(),
@@ -903,6 +925,22 @@ export const MakeupResponseSchema = okEnvelope(
         .optional(),
     })
     .openapi('MakeupResponse'),
+)
+
+/** ⭐ 整段修复的结果（`POST /api/user/repair`）—— 修不成也返回 200，靠 reason 区分 */
+export const RepairResponseSchema = okEnvelope(
+  z
+    .object({
+      ok: z.boolean(),
+      dates: z.array(z.string()),
+      days: z.number().int(),
+      cost: z.number().int(),
+      shortfall: z.number().int(),
+      restoredStreak: z.number().int(),
+      streak: StreakViewSchema,
+      reason: z.enum(['invalid-plan', 'not-enough-cookies']).optional(),
+    })
+    .openapi('RepairResponse'),
 )
 
 /**
@@ -1762,6 +1800,7 @@ type _WxacodeParity = Equal<z.infer<typeof WxacodeResponseSchema>['data'], Wxaco
 type _LedgerParity = Equal<z.infer<typeof EnergyLedgerItemSchema>, EnergyLedgerItem>
 type _EnergyParity = Equal<z.infer<typeof EnergyResponseSchema>['data'], EnergyResponse>
 type _MakeupParity = Equal<z.infer<typeof MakeupResponseSchema>['data'], MakeupResponse>
+type _RepairParity = Equal<z.infer<typeof RepairResponseSchema>['data'], RepairResponse>
 type _ExchangeParity = Equal<z.infer<typeof ExchangeResponseSchema>['data'], ExchangeResponse>
 type _CookieLedgerParity = Equal<z.infer<typeof CookieLedgerItemSchema>, CookieLedgerItem>
 type _CookiesParity = Equal<z.infer<typeof CookiesResponseSchema>['data'], CookiesResponse>
@@ -1779,6 +1818,7 @@ type _StreakViewParity = Equal<z.infer<typeof StreakViewSchema>, StreakView>
 type _MeParity = Equal<z.infer<typeof MeResponseSchema>['data'], MeResponse>
 type _GenderParity = Equal<z.infer<typeof GenderSchema>, Gender>
 type _StreakDayParity = Equal<z.infer<typeof StreakRecordDaySchema>, StreakRecordDay>
+type _RepairPlanParity = Equal<z.infer<typeof RepairPlanSchema>, RepairPlan>
 type _StreakRecParity = Equal<
   z.infer<typeof StreakRecordResponseSchema>['data'],
   StreakRecordResponse
@@ -1900,6 +1940,7 @@ const _parityChecks: [
   _LedgerParity,
   _EnergyParity,
   _MakeupParity,
+  _RepairParity,
   _ExchangeParity,
   _CookieLedgerParity,
   _CookiesParity,
@@ -1912,6 +1953,7 @@ const _parityChecks: [
   _MeParity,
   _GenderParity,
   _StreakDayParity,
+  _RepairPlanParity,
   _StreakRecParity,
   _ProfileParity,
   _WordItemParity,
@@ -1948,7 +1990,7 @@ const _parityChecks: [
   _NotificationListParity,
   _NotificationUnreadParity,
   _NotificationReadParity,
-] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true]
+] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true]
 void _parityChecks
 
 /**

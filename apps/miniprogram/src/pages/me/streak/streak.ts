@@ -1,42 +1,45 @@
 import { addDays } from '@jushuo/shared'
-import type { StreakRecordResponse } from '@jushuo/shared'
+import type { RepairPlan, StreakRecordResponse } from '@jushuo/shared'
 
-import { fetchStreakRecord, makeUpStreak } from '../../../lib/api/client'
-import { refreshMe } from '../../../lib/join'
-import { getState } from '../../../lib/store'
+import { fetchStreakRecord } from '../../../lib/api/client'
 import { syncStreak } from '../../../lib/streak-sync'
-import { NO_MAKEUP, makeupViewOf } from '../lib/makeup-view'
 import { navPadTop, notifyNavScroll } from '../../../lib/nav'
-import { streakDaysText } from '../../../lib/number-format'
+import { groupedNumber, streakDaysText } from '../../../lib/number-format'
+import { takePendingToast } from '../../../lib/pending-toast'
+import { ROUTES, go } from '../../../lib/route'
+import { repairPlanDatesTextOf, repairPlanKeyOf } from '../lib/repair-view'
 
 /**
- * ⭐ 「连战记录」—— 一个月一张日历（哪天读了）+ **断档时的补签入口**。
+ * ⭐ 「连战记录」—— 统计 + 连战日历（连战日 / 修复日 / 漏读·可点）+ 快速修复方案。
  *
- * ⚠️⚠️ 这一页**不落任何表**：连战日从 submissions 现算（见 services/streak-record.ts）。
- *    所以它永远和真实的挑战记录一致 —— 存一份"日历"就是第二份真相，迟早对不上。
- *
- * ⚠️ 「能不能补签」也**不算在端侧**：缺口要看 lastReadDate，而那个字段不下发
- *    （发了就等于把"今天算哪天"交回给一台时钟可以被随便改的手机）。
- *    服务端算好用 `makeup` 随连战视图下发（见 services/streak.ts 的 streakView）。
- *
- * ⚠️ 日历排版要的「首日 / 天数 / 首日是周几」**全部来自服务端**：
- *    端侧拿 'YYYY-MM-01' 去 new Date() 会按 UTC 解析，星期几可能差一天 ——
- *    而那种错在界面上只表现为"整月的格子整体错位"，肉眼很难发现。
+ * ⚠️ 这一页不落"日历表"：连战日 / 修复日 / 漏读日与服务端现算的修复方案都由
+ *    `GET /api/user/streak-record` 下发（见 services/streak-record.ts）。
+ * ⚠️ 补签不在这里；补签入口在首页录音按钮的断档提醒里。
+ * ⚠️ 修复必须整段：点漏读日或点快速修复方案，都跳到独立「修复结算」页，
+ *    本页不拆分单日、也不自己算价格。
  */
 
-/** 日历里的一格。空白格（每月开头对齐用）的 day 是空串 */
+/** 日历里的一格。空白格（每月开头对齐用）的 date 是空串 */
 interface Cell {
   key: string
   day: string
-  /** ''=普通日（含对齐用的空格）；'read'=那天读了 */
-  kind: '' | 'read'
+  date: string
+  /** ''=普通日；read=连战日；repaired=修复日；missed=可修复漏读日 */
+  kind: '' | 'read' | 'repaired' | 'missed'
   isToday: boolean
+}
+
+interface RepairPlanView {
+  key: string
+  dates: string[]
+  datesText: string
+  restoredStreak: number
+  costText: string
 }
 
 /** 月份加减 —— 全部走 shared 的 addDays，不在端侧碰 Date 的时区 */
 function shiftMonth(month: string, delta: number): string {
   const first = month + '-01'
-  // ⚠️ +32 天必定落到下个月（任何月份都是 28–31 天）；-1 天则是上个月的最后一天
   return delta > 0 ? addDays(first, 32).slice(0, 7) : addDays(first, -1).slice(0, 7)
 }
 
@@ -45,19 +48,19 @@ function monthText(month: string): string {
 }
 
 function buildCells(data: StreakRecordResponse): Cell[] {
-  const kindOf = new Map<string, 'read'>()
+  const kindOf = new Map<string, Cell['kind']>()
   for (const d of data.days) kindOf.set(d.date, d.kind)
 
   const cells: Cell[] = []
-  // 开头补空格，让 1 号落在正确的星期几上
   for (let i = 0; i < data.weekdayOfFirst; i++) {
-    cells.push({ key: 'pad' + i, day: '', kind: '', isToday: false })
+    cells.push({ key: 'pad' + i, day: '', date: '', kind: '', isToday: false })
   }
   for (let i = 0; i < data.daysInMonth; i++) {
     const date = addDays(data.firstDay, i)
     cells.push({
       key: date,
-      day: String(i + 1),
+      day: String(Number(date.slice(8, 10))),
+      date,
       kind: kindOf.get(date) ?? '',
       isToday: date === data.today,
     })
@@ -65,15 +68,25 @@ function buildCells(data: StreakRecordResponse): Cell[] {
   return cells
 }
 
+function planViewsOf(plans: RepairPlan[]): RepairPlanView[] {
+  return plans.map((p) => ({
+    key: repairPlanKeyOf(p.dates),
+    dates: p.dates,
+    datesText: repairPlanDatesTextOf(p),
+    restoredStreak: p.restoredStreak,
+    costText: groupedNumber(p.cost),
+  }))
+}
+
 Page({
   data: {
     navTop: 0,
     loading: true,
+    loaded: false,
     error: '',
 
     month: '',
     monthText: '',
-    /** 能不能往前 / 往后翻（往后不能超过今天所在的月 —— 未来没有记录可看） */
     canPrev: true,
     canNext: false,
 
@@ -82,12 +95,10 @@ Page({
     streakBest: 0,
     streakBestText: '0天',
     cells: [] as Cell[],
-
-    /** ⭐ 补签区（判断全在 makeupViewOf 里做，WXML 只画） */
-    makeupView: NO_MAKEUP,
-    /** 正在补签（按钮转圈 + 防连点） */
-    makingUp: false,
-
+    plans: [] as RepairPlanView[],
+    repairPerDayText: '200 饼干 / 天',
+    hasRepaired: false,
+    hasMissed: false,
   },
 
   onLoad() {
@@ -95,39 +106,44 @@ Page({
     void this.load()
   },
 
+  onShow() {
+    const toast = takePendingToast()
+    if (toast) wx.showToast({ title: toast, icon: 'none' })
+    // 修复支付后返回本页：重新拉日历与方案（不只在 onLoad 拉）
+    if (this.data.loaded && !this.data.loading) void this.load(this.data.month || undefined)
+  },
+
   onPageScroll(e: WechatMiniprogram.Page.IPageScrollOption) {
     notifyNavScroll(this, e.scrollTop)
   },
 
   onPullDownRefresh() {
-    /**
-     * ⭐ **手工触发一次"连战对齐"**（用户 2026-12-07：对齐失败时可以在这里再试）。
-     *    与首页进入 browsing 时跑的是同一个函数，区别只是 `force` 忽略"今天已对齐"的缓存。
-     */
-    void Promise.allSettled([syncStreak({ force: true }), this.load()]).finally(() => wx.stopPullDownRefresh())
+    void Promise.allSettled([
+      syncStreak({ force: true }),
+      this.load(this.data.month || undefined),
+    ]).finally(() => wx.stopPullDownRefresh())
   },
 
-  /** ⚠️ month 不给 = 服务端的这个月（端侧不自己算"今天"，手机时钟可以随便改） */
+  /** ⚠️ month 不给 = 服务端的这个月（端侧不自己算"今天"） */
   async load(month?: string) {
-    this.setData({ error: '' })
+    this.setData({ error: '', loading: true })
     try {
       const data = await fetchStreakRecord(month)
+      const cells = buildCells(data)
       this.setData({
         loading: false,
+        loaded: true,
         month: data.month,
         monthText: monthText(data.month),
-        // ⚠️ 「下一月」的上限是**今天所在的月**：翻到未来只会看到一屏空格子
         canNext: data.month < data.today.slice(0, 7),
         streakDays: data.streakDays,
         streakText: streakDaysText(data.streakDays),
         streakBest: data.streakBest,
         streakBestText: streakDaysText(data.streakBest),
-        cells: buildCells(data),
-        /**
-         * ⚠️ 能量取全局 store 那份（补签要显示"还差几点"）。
-         *    store 会在 refreshMe 之后广播，所以补签完这里会拿到新余额。
-         */
-        makeupView: makeupViewOf(data.makeup, getState().userInfo?.cookies?.balance ?? 0),
+        cells,
+        plans: planViewsOf(data.repairPlans),
+        hasRepaired: cells.some((c) => c.kind === 'repaired'),
+        hasMissed: cells.some((c) => c.kind === 'missed'),
       })
     } catch (err) {
       // ⚠️ 失败时保留已经画出来的日历 —— 拉不到新的不该把看到的也清掉
@@ -135,55 +151,23 @@ Page({
     }
   },
 
-  /**
-   * ⭐⭐ 补签。
-   *
-   * ⚠️⚠️ 服务端补不成**也返回 200**（`ok:false` 是业务结果）⇒ 这里**不会抛**，
-   *    要自己看 reason 说人话。四个原因见 makeupViewOf 的说明。
-   *
-   * ⚠️ 成功之后**必须把"今天还得读一句"说出来**：补签只是把缺口填上、
-   *    **本身不加天数**。说「连战已恢复」是错的 —— 他今天不读，今天就是新缺口。
-   */
-  async onMakeUp() {
-    if (this.data.makingUp || !this.data.makeupView.canPress) return
-    this.setData({ makingUp: true })
-    try {
-      const r = await makeUpStreak()
-      if (r.ok) {
-        wx.showToast({ title: '补上了！今天读一句就接上', icon: 'none' })
-        // ⚠️ 余额变了（扣了饼干）⇒ 刷新全局那份，导航栏/用户面板一起跟上
-        await refreshMe()
-      } else {
-        wx.showToast({ title: this.makeupFailText(r), icon: 'none' })
-      }
-      await this.load(this.data.month)
-    } catch (err) {
-      wx.showToast({ title: (err as Error).message || '补签失败', icon: 'none' })
-    } finally {
-      this.setData({ makingUp: false })
-    }
+  onCellTap(e: WechatMiniprogram.BaseEvent) {
+    const dataset = (e.currentTarget?.dataset ?? {}) as { kind?: string; date?: string }
+    if (dataset.kind !== 'missed' || !dataset.date) return
+    const plan = this.data.plans.find((p) => p.dates.includes(dataset.date as string))
+    if (plan) this.openRepair(plan.dates)
   },
 
-  /**
-   * 补签失败时说的那一句。
-   *
-   * ⚠️⚠️ 四种原因**各说各的**，尤其 `too-long` **不能说成失败** ——
-   *    断太久不是他的操作错了，是那段连战已经结束了。
-   * ⚠️ `not-enough-energy` 要带上**还差几点**：只说"不够"，用户没法决定要不要去吃饼干。
-   */
-  makeupFailText(r: { reason?: string; shortfall?: number }): string {
-    switch (r.reason) {
-      case 'already-read-today':
-        return '今天已经读过了 —— 补签要在读之前做'
-      case 'no-gap':
-        return '现在没有断档，不用补'
-      case 'too-long':
-        return '断太久了，接不上 —— 从今天重新开始吧'
-      case 'not-enough-energy':
-        return '能量还差 ' + (r.shortfall ?? 0) + ' 点 —— 吃饼干或者充值'
-      default:
-        return '现在补不了'
-    }
+  onPlanTap(e: WechatMiniprogram.BaseEvent) {
+    const index = Number((e.currentTarget?.dataset ?? {}).index)
+    const plan = this.data.plans[index]
+    if (plan) this.openRepair(plan.dates)
+  },
+
+  /** 进修复结算页：只把要修的整段日期带过去，价格由服务端方案重算 */
+  openRepair(dates: string[]) {
+    if (dates.length === 0) return
+    void go(ROUTES.streakRepair.url + '?dates=' + encodeURIComponent(dates.join(',')))
   },
 
   onPrev() {
@@ -198,5 +182,4 @@ Page({
   onRetry() {
     void this.load(this.data.month || undefined)
   },
-
 })

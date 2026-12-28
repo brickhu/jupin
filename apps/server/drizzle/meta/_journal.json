@@ -715,6 +715,13 @@
       "when": 1798382842499,
       "tag": "0102_windy_starjammers",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "5",
+      "when": 1798470168443,
+      "tag": "0103_right_valeria_richards",
+      "breakpoints": true
     }
   ]
 }

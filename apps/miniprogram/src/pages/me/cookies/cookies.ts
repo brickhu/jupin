@@ -47,7 +47,8 @@ import { compactNumber } from '../../../lib/number-format'
  *    加一种 reason 不该逼着端侧发版（与能量页那条规矩一样）。
  */
 const REASON_TEXT: Record<string, string> = {
-  streak_makeup: '解冻连战天数',
+  streak_makeup: '补签连战',
+  streak_repair: '修复连战',
   exchange: '补充能量',
   /** ⭐ 微信虚拟货币「饼干」充值（1 元 = 100 饼干）到账 */
   purchase: '充值',

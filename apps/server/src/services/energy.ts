@@ -49,7 +49,7 @@ export const ENERGY_REASON = {
   release: 'challenge_release',
   purchase: 'purchase',
   admin: 'admin',
-  /** ⭐ 补签（花能量填断档，见 services/makeup.ts / prd §7.8） */
+  /** 历史遗留：旧口径补签曾写能量流水；现补签花饼干（services/makeup.ts），不再写这里 */
   makeup: 'streak_makeup',
   /** ⭐ 吃饼干换来的能量（见 services/cookies.ts 的 exchangeCookiesForEnergy） */
   exchange: 'exchange',
@@ -356,7 +356,8 @@ export async function addEnergy(
 /**
  * ⭐⭐ **花能量**（出账）—— 与 `addEnergy` 方向相反的那一头。
  *
- * ⚠️⚠️ 它是**能量扣减的唯一实现**：`holdChallengeEnergy`（挑战锁）与补签都走它。
+ * ⚠️⚠️ 它是**能量扣减的唯一实现**：目前由 `holdChallengeEnergy`（挑战锁）使用；
+ *    补签现在花饼干，不走能量扣减。
  *    以前扣减的代码有两份（各自读改写余额 + 记流水），改一处漏一处就会
  *    "余额扣了但流水没记"——而那种错在对账时才看得出来。
  *

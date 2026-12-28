@@ -100,7 +100,7 @@ async function settleInner(userId: number, submissionId: string): Promise<Settle
     .limit(1)
   const streakBefore = before?.streakDays ?? 0
 
-  // ---- ① streak：只算天数（⚠️ 解冻卡已作废；断档改成花能量补签，见 prd §7.8）----
+  // ---- ① streak：只算天数（⚠️ 解冻卡已作废；断档改成花饼干补签 / 整段修复，见 prd §7.8）----
   const read = await recordRead(userId, dayKey(row.createdAt))
 
   // ---- ② 饼干：历史最好分**排除本次提交**（难度/连战是稳定输入）----

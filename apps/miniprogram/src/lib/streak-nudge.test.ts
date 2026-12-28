@@ -10,11 +10,12 @@ import { streakNudgeOf } from './streak-nudge'
 const gap = (n: number): MakeupState => ({
   ok: true,
   gapDays: n,
-  cost: 500 * n + 500 * (n - 1),
-  totalCost: n * 3 + 2,
+  cost: 100 * n,
+  totalCost: 100 * n,
+  gapDates: [],
 })
-const tooLong: MakeupState = { ok: false, gapDays: 4, cost: 0, totalCost: 2, reason: 'too-long' }
-const noGap: MakeupState = { ok: false, gapDays: 0, cost: 0, totalCost: 2, reason: 'no-gap' }
+const tooLong: MakeupState = { ok: false, gapDays: 4, cost: 0, totalCost: 2, gapDates: [], reason: 'too-long' }
+const noGap: MakeupState = { ok: false, gapDays: 0, cost: 0, totalCost: 2, gapDates: [], reason: 'no-gap' }
 
 describe('今天读过了 ⇒ 不提醒', () => {
   it('⚠️ 他已经在做这件事了，别再吵他', () => {
@@ -61,7 +62,7 @@ describe('断档逐级升级', () => {
   })
 
   it('补签要花几点要说出来（不然用户不知道够不够）', () => {
-    expect(streakNudgeOf(gap(2), false, 30).cost).toBe(1500)
+    expect(streakNudgeOf(gap(2), false, 30).cost).toBe(200)
   })
 })
 

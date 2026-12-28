@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import {
   ENERGY_PER_CHALLENGE,
   applyRead,
@@ -9,7 +9,7 @@ import {
   type StreakView,
 } from '@jushuo/shared'
 import { db, type Executor } from '../db'
-import { users } from '../db/schema'
+import { streakFilledDays, users } from '../db/schema'
 import type { User } from './user'
 
 /**
@@ -20,7 +20,7 @@ import type { User } from './user'
  *    跨天、跨月、跨年、时钟回拨这些边界就再也单测不到了。
  *
  * ⚠️⚠️ 这个文件里**没有解冻卡** —— 断档不再自动消耗卡，
- *    ⚠️ 解冻卡已作废（2026-10）：断档改成**花能量补签**（prd §7.8），
+ *    ⚠️ 解冻卡已作废（2026-10）：断档改成**花饼干补签 / 整段修复**（prd §7.8），
  *    所以这里不再有"手上有几张卡"这一类字段。
  *    合并进来只会让"谁在动用户的资产"变得说不清。
  */
@@ -55,6 +55,7 @@ export function streakView(state: StreakState, date: string = today()): StreakVi
       gapDays: mk.gapDays,
       cost: mk.cost,
       totalCost: makeupTotalCostOf(mk.gapDays),
+      gapDates: mk.gapDates,
       // ⚠️ 只有补不了的时候才带 reason —— ok 时带上去会让端侧多一个要判的分支
       ...(mk.ok ? {} : { reason: mk.reason }),
     },
@@ -77,20 +78,46 @@ export async function readStreakView(userId: number, date: string = today()): Pr
 }
 
 /**
- * ⭐ **把 lastReadDate 往前推**（补签用）—— 值是"昨天"，调用方算好传进来。
+ * ⭐ 记录「补回的天」—— 补签（当前缺口）与整段修复（历史遗漏段）共用。
  *
- * ⚠️⚠️ 为什么它必须在这里、而不是在补签那边直接写库：
- *    `users.last_read_date` 的**含义**（它是懒算的基准：与今天的间隔 =1 才算续上、
- *    ≠1 就把 streakDays 归 1）只有这个模块知道。别处直接写它，
- *    等于绕过这条规则去改连战 —— 那种错不会崩，只会让连战算错。
- *
- * ⚠️⚠️ 它**接受调用方的事务**（`ex`），这是刻意的：
- *    补签要和**扣能量**在同一个事务里。旧版解冻卡绕开这个模块自己写库，
- *    理由是"走 streak.ts 会再开一次写、重复读状态"—— 那个理由成立，
- *    但解法是**把事务传进来**，不是在数据所有权上开一个豁免口子。
+ * ⚠️ 写入必须和扣饼干**同一个事务**（调用方传 `tx`）；主键 `(user_id, date)`
+ *    保证同一天不会被补两次。重复日期直接跳过（幂等重试不报错）。
  */
-export async function shiftLastReadDate(ex: Executor, userId: number, day: string): Promise<void> {
-  await ex.update(users).set({ lastReadDate: day }).where(eq(users.id, userId))
+export async function recordFilledDays(
+  ex: Executor,
+  userId: number,
+  dates: string[],
+  kind: 'makeup' | 'repair',
+): Promise<void> {
+  const unique = [...new Set(dates.filter((d) => typeof d === 'string' && d.length === 10))]
+  if (unique.length === 0) return
+  const existing = await ex
+    .select({ date: streakFilledDays.date })
+    .from(streakFilledDays)
+    .where(and(eq(streakFilledDays.userId, userId), inArray(streakFilledDays.date, unique)))
+  const have = new Set(existing.map((r) => r.date))
+  const rows = unique.filter((d) => !have.has(d)).map((date) => ({ userId, date, kind }))
+  if (rows.length > 0) await ex.insert(streakFilledDays).values(rows)
+}
+
+/**
+ * ⭐ 把补签 / 修复后的连战状态写回 `users`。
+ *
+ * ⚠️ `users.streak_days / streak_best / last_read_date` 的唯一写入方仍是本文件
+ *    （补签服务不直接 UPDATE users，见 domain-write-guard）。
+ * ⚠️ 调用方必须在**同一事务**里先锁用户行并扣完饼干。
+ */
+export async function updateStreakAfterFill(
+  ex: Executor,
+  userId: number,
+  next: { streakDays: number; streakBest: number; lastReadDate?: string | null },
+): Promise<void> {
+  const patch: { streakDays: number; streakBest: number; lastReadDate?: string | null } = {
+    streakDays: next.streakDays,
+    streakBest: next.streakBest,
+  }
+  if (next.lastReadDate !== undefined) patch.lastReadDate = next.lastReadDate
+  await ex.update(users).set(patch).where(eq(users.id, userId))
 }
 
 export interface ReadResult {

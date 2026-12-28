@@ -13,6 +13,7 @@ import { exchangeCookiesForEnergy, readCookieLedger } from '../services/cookies'
 import { readPointLedger } from '../services/points'
 import { readStreakRecord } from '../services/streak-record'
 import { makeUpStreak } from '../services/makeup'
+import { repairStreak } from '../services/repair'
 import { readStreakView } from '../services/streak'
 import { ENERGY_DAILY_FLOOR, ENERGY_PER_CHALLENGE, plainWordsOf } from '@jushuo/shared'
 import type {
@@ -33,6 +34,7 @@ import {
   ProfileUpdateResponseSchema,
   StreakRecordResponseSchema,
   MakeupResponseSchema,
+  RepairResponseSchema,
   ExchangeResponseSchema,
   CookiesResponseSchema,
   PointsResponseSchema,
@@ -317,10 +319,10 @@ userRoutes.openapi(meRoute, async (c) => {
 })
 
 /**
- * ⭐ 「连战记录」—— 一个月的日历：哪天读了（连战）、哪天的缺口是解冻卡补的。
+ * ⭐ 「连战记录」—— 一个月的日历：连战日 / 修复日 / 可修复的漏读日 + 整段修复方案。
  *
- * ⚠️ 纯查询，**不落表**：连战日从 submissions 现算、解冻日从卡的 used_at 反推
- *    （见 services/streak-record.ts 的说明）。存一份"日历"就是第二份真相。
+ * ⚠️ 日历从记录现算：连战日 = 已确认朗读 + 补签补回的天；修复日 = 整段修复补回的天
+ *    （见 services/streak-record.ts 的说明）；修复方案由当前连战与历史覆盖日现算。
  * ⚠️ month 只接受 'YYYY-MM'，缺省 = 服务端的这个月；非法值直接按缺省处理
  *    （这是只读接口，报错没有意义，给用户一屏正常的内容更好）。
  */
@@ -412,18 +414,16 @@ userRoutes.openapi(energyRoute, async (c) => {
 })
 
 /**
- * ⭐⭐ **补签** —— 断档之后花能量把缺口填上。规格：prd §7.8 / plan B50。
+ * ⭐⭐ **补签** —— 断档之后花饼干把当前缺口填上。规格：prd §7.8。
  *
  * ⚠️ 它是**用户主动点的**，不会被任何自动流程调用。
  *
- * ⚠️⚠️ 客户端拿到成功之后要**立刻引导他去读今天这一句**：
- *    补签只是把缺口填上、**本身不加天数**，今天不读，今天就成了新的缺口
- *    （见 shared/makeup.ts 的说明）。文案说「补上了，今天读一句就接上」，
- *    而不是「连战已恢复」。
+ * ⚠️ 补签补回的天计入连战，但今天还没读 —— 今天不读，今天就是新的缺口。
+ *    客户端成功文案要说「今天再读一句，连战继续」，而不是「连战已恢复」。
  *
  * ⚠️ 失败有两种**完全不同**的原因，端侧要分开说：
  *    · 连战那边：今天已读 / 没断档 / 断太久（`too-long` ⇒ 说成"重新开始"，别说失败）
- *    · 能量那边：`not-enough-cookies` ⇒ 带上 `shortfall`，指向"吃饼干 / 充值"
+ *    · 饼干那边：`not-enough-cookies` ⇒ 带上 `shortfall`，指向"去获取饼干"
  */
 /**
  * ⭐⭐ **吃饼干补充能量** —— **0.5 块换 1% 能量**（`COOKIES_PER_ENERGY`）。
@@ -576,7 +576,7 @@ const makeupRoute = createRoute({
   method: 'post',
   path: '/makeup',
   tags: ['我的'],
-  summary: '补签（花能量填断档）—— 一天只能补一次，最多补 3 天',
+  summary: '补签（100 饼干/天填当前断档）—— 一天只能补一次，最多补 3 天',
   security: [{ userToken: [] }],
   responses: {
     200: {
@@ -591,10 +591,48 @@ userRoutes.openapi(makeupRoute, async (c) => {
   const r = await makeUpStreak(userId)
   /**
    * ⚠️ 补不成**也返回 200**，不返回 4xx：
-   *    这不是"请求错了"，是一个正常的业务结果（今天读过了 / 断太久了 / 能量不够），
+   *    这不是"请求错了"，是一个正常的业务结果（今天读过了 / 断太久了 / 饼干不够），
    *    而 4xx 会让端侧的通用错误处理弹一句无用的"网络异常"。
    */
   return c.json({ ok: true, data: r }, 200)
+})
+
+/**
+ * ⭐⭐ **整段修复** —— 补历史连续遗漏段，恢复当前连战（prd §7.8）。
+ *
+ * ⚠️ 修复没有单日选项：`dates` 必须恰好等于服务端当前算出的某个完整方案
+ *    （`StreakRecordResponse.repairPlans[i].dates`）；只传部分日期 / 过期方案会被
+ *    判 `invalid-plan`。价格由服务端按方案重算（200 饼干/天），不信端侧传价。
+ */
+const repairRoute = createRoute({
+  method: 'post',
+  path: '/repair',
+  tags: ['我的'],
+  summary: '整段修复（200 饼干/天，补齐历史遗漏段并恢复连战）',
+  security: [{ userToken: [] }],
+  request: {
+    body: {
+      content: {
+        'application/json': {
+          schema: z.object({
+            dates: z.array(z.string()).min(1).max(400),
+          }),
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      content: { 'application/json': { schema: RepairResponseSchema } },
+      description: '成功（⚠️ `data.ok` 才是修成了没有；修不成也走 200，靠 reason 区分）',
+    },
+  },
+})
+
+userRoutes.openapi(repairRoute, async (c) => {
+  const userId = c.get('userId')
+  const { dates } = c.req.valid('json')
+  return c.json({ ok: true, data: await repairStreak(userId, dates) }, 200)
 })
 
 /**

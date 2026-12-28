@@ -20,6 +20,7 @@
 import { BRAND, isEnergyPassActive } from '@jushuo/shared'
 
 import { takePendingLocate } from '../../lib/pending-locate'
+import { takePendingToast } from '../../lib/pending-toast'
 import { AUTH_RETRY_HINT, ensureAuthed, refreshMe } from '../../lib/auth'
 import { syncStreak } from '../../lib/streak-sync'
 import { shouldFlashStreak } from '../../lib/streak-flash'
@@ -328,6 +329,8 @@ Page({
     this.data.scratch.chromeFaded = false
     this.setData({ chromeOpacity: 1, chromeAnim: true })
     this.syncNav()
+    const pendingToast = takePendingToast()
+    if (pendingToast) wx.showToast({ title: pendingToast, icon: 'none' })
     /** 回到首页（含从通知中心返回）重新拉未读数 —— 不轮询 */
     this.refreshNotificationUnread()
     const pickId = takePendingLocate()

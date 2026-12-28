@@ -117,9 +117,9 @@ export const users = mysqlTable('users', {
   //    现在删掉了，两个原因：
   //      ① 解冻卡要**有效期**，"手上还有几张"已经不是一个整数能表达的（每张卡有自己的到期日）
   //         ⇒ 当时改成了一张卡一行（unfreeze_cards）
-  //    ⚠️ 2026-10 那张表也删了（解冻卡整体作废，改成花能量补签，prd §7.8）
+  //    ⚠️ 2026-10 那张表也删了（解冻卡整体作废，改成花饼干补签 / 整段修复，prd §7.8）
   // ⚠️ 这里原来有一列 unfreeze_marker_streak（"上次发解冻卡时的 streakDays"）。
-  //    2026-10 随解冻卡整体删除：断档不再用道具补，而是**花能量补签**（prd §7.8），
+  //    2026-10 随解冻卡整体删除：断档不再用道具补，而是**花饼干补签 / 整段修复**（prd §7.8），
   //    于是"发卡事件"这个概念本身没了。
 
   // ----------------------------------------------------------------
@@ -1479,6 +1479,26 @@ export const energyLedger = mysqlTable('energy_ledger', {
 }, (t) => [
   uniqueIndex('energy_ledger_idem_idx').on(t.reason, t.refType, t.refId, t.userId),
   index('energy_ledger_user_idx').on(t.userId, t.createdAt),
+])
+
+/**
+ * ⭐⭐ **连战覆盖日** —— 补签 / 整段修复补回的天（`kind = 'makeup' | 'repair'`）。
+ *
+ * ⚠️ 连战日 = 已确认的朗读（`submissions.confirmed_at` 非空）∪ 这张表。
+ *    单靠 submissions 推不出「补回的天」：补签会把 lastReadDate 往前推，
+ *    修复更是直接补历史空隙 —— 不落这张表，日历与下一次修复会与连战漂移。
+ * ⚠️ 主键 `(user_id, date)`：同一天最多被补一次（补签/修复的幂等底线）。
+ * ⚠️ 唯一写入方：services/streak.ts 的 `recordFilledDays`。
+ */
+export const streakFilledDays = mysqlTable('streak_filled_days', {
+  userId: int('user_id').notNull().references(() => users.id),
+  /** 'YYYY-MM-DD'（北京时间自然日） */
+  date: varchar('date', { length: 10 }).notNull(),
+  /** makeup = 补签补回的天；repair = 整段修复补回的天 */
+  kind: varchar('kind', { length: 16 }).notNull(),
+  createdAt: datetime('created_at', { mode: 'date', fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+}, (t) => [
+  primaryKey({ columns: [t.userId, t.date] }),
 ])
 
 /* ------------------------------------------------------------------ */

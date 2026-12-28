@@ -1,0 +1,102 @@
+<view class="px-3 min-h-[100vh] box-border flex flex-col" style="padding-top:{{navTop}}px">
+  <boot-overlay />
+  <nav-bar id="nav" title="修复结算" />
+
+  <view wx:if="{{loading}}" class="py-8 text-center text-xs text-page-on/50">加载中…</view>
+
+  <view wx:elif="{{error}}" class="card p-4 mt-2">
+    <text class="text-sm text-page-on/70 leading-[1.6]">{{error}}</text>
+    <view class="mt-3 flex gap-3">
+      <view class="flex-1 py-3 rounded-full bg-page-2 text-center text-sm font-medium text-page-on" bindtap="onBack" hover-class="active__opacity-60">返回</view>
+      <view class="flex-1 py-3 rounded-full bg-accent text-center text-sm font-semibold text-white" bindtap="onRetry" hover-class="active__opacity-60">重试</view>
+    </view>
+  </view>
+
+  <block wx:else>
+    <!-- 连战变化 -->
+    <view class="card p-4 mt-2 flex items-center">
+      <view class="flex-1">
+        <text class="text-22rpx text-page-on/50 block">当前连战</text>
+        <view class="flex items-baseline gap-1 mt-1">
+          <text class="text-[56rpx] font-bold leading-none text-page-on">{{currentStreak}}</text>
+          <text class="text-xs text-page-on/50">天</text>
+        </view>
+      </view>
+      <text class="text-xl text-[#E37C00] px-2">→</text>
+      <view class="flex-1 flex flex-col items-end">
+        <text class="text-22rpx text-page-on/50">修复后</text>
+        <view class="flex items-baseline gap-1 mt-1">
+          <text class="text-[56rpx] font-bold leading-none text-[#E37C00]">{{restoredStreak}}</text>
+          <text class="text-xs text-[#E37C00]">天</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 待修复日期：整段遗漏 -->
+    <view class="card p-4 mt-3">
+      <view class="flex items-center justify-between">
+        <text class="text-30rpx font-semibold text-page-on">待修复日期</text>
+        <text class="text-22rpx text-page-on/50">共 {{daysText}}</text>
+      </view>
+      <view class="flex flex-wrap gap-2 mt-3">
+        <view wx:for="{{chips}}" wx:key="*this" class="flex items-center gap-2 px-3 py-2 rounded-sm bg-[#FFF4E8]">
+          <view class="w-[10rpx] h-[10rpx] rounded-full bg-[#F88800] flex-none"></view>
+          <text class="text-sm font-semibold text-[#E37C00]">{{item}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 修复结算 -->
+    <view class="card p-4 mt-3">
+      <view class="flex items-center justify-between">
+        <text class="text-30rpx font-semibold text-page-on">修复结算</text>
+      </view>
+      <view class="mt-3 flex items-center justify-between text-sm">
+        <text class="text-page-on/50">修复天数</text>
+        <text class="text-page-on font-medium">{{daysText}}</text>
+      </view>
+      <view class="mt-2 flex items-center justify-between text-sm">
+        <text class="text-page-on/50">每天</text>
+        <text class="text-page-on font-medium">{{perDayText}} 饼干</text>
+      </view>
+      <view class="h-[2rpx] bg-page-2 my-3"></view>
+      <view class="flex items-center justify-between">
+        <text class="text-md font-semibold text-page-on">合计</text>
+        <view class="flex items-baseline gap-1">
+          <text class="text-[48rpx] font-bold leading-none text-[#E37C00]">{{costText}}</text>
+          <text class="text-xs text-page-on/50">饼干</text>
+        </view>
+      </view>
+      <view class="h-[2rpx] bg-page-2 my-3"></view>
+      <view class="flex items-center justify-between text-sm">
+        <text class="text-page-on/50">可用饼干</text>
+        <text class="text-page-on font-medium">{{balanceText}}</text>
+      </view>
+      <view class="mt-2 flex items-center justify-between text-sm">
+        <text class="text-page-on/50">支付后剩余</text>
+        <text class="text-page-on font-medium">{{afterBalanceText}}</text>
+      </view>
+      <view wx:if="{{shortfall > 0}}" class="mt-2 flex items-center justify-between text-sm">
+        <text class="text-page-on/50">还差</text>
+        <text class="text-error font-medium">{{shortfallText}} 饼干</text>
+      </view>
+    </view>
+
+    <view class="mt-3 p-3 rounded-md bg-page-2 flex items-start gap-2">
+      <ui-icon class="text-sm text-page-on/50 flex-none" name="local:info" />
+      <text class="text-xs text-page-on/60 leading-[1.6]">{{noteText}}</text>
+    </view>
+
+    <view class="mt-auto pt-6 pb-[calc(24rpx_+_env(safe-area-inset-bottom))]">
+      <block wx:if="{{canPay}}">
+        <view class="py-3 rounded-full bg-accent text-center text-sm font-semibold text-white" bindtap="onPay" hover-class="active__opacity-60">
+          {{paying ? '支付中…' : payText}}
+        </view>
+      </block>
+      <block wx:else>
+        <view class="py-3 rounded-full bg-page-2 text-center text-sm font-semibold text-page-on/50">饼干不足，还差 {{shortfallText}}</view>
+        <view class="mt-2 py-3 rounded-full bg-[#FDF1E3] text-center text-sm font-semibold text-[#E37C00]" bindtap="onGoCookies" hover-class="active__opacity-60">去获取饼干</view>
+      </block>
+    </view>
+  </block>
+</view>

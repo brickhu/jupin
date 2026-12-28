@@ -1032,6 +1032,100 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     void loadPlayItemInfo(card.articleId, { preload: true }).catch(() => {})
   }
 
+  /** 读全局状态里的补签快照（服务端 /me 下发；端侧不自己算断档） */
+  function makeupSnapshotOf(): { ok: boolean; gapDays: number } | null {
+    const user = me.getState().userInfo as
+      | { streak?: { makeup?: { ok?: boolean; gapDays?: number } } }
+      | null
+    const mk = user?.streak?.makeup
+    if (!mk || typeof mk.ok !== 'boolean') return null
+    return { ok: mk.ok, gapDays: Number(mk.gapDays || 0) }
+  }
+
+  /** 麦克风授权 → 切录音态（原录音前流程） */
+  function beginRecording(clickAt: number): void {
+    void (async () => {
+      if (destroyed) return
+      /**
+       * ⭐⭐ **先在 browsing 态把麦克风权限问清楚，再切录音态**（用户 2026-12-07）。
+       *
+       * 之前是先 `setState('recording')`（面板已经开了），再去开麦，
+       * 权限被拒时才弹提示 ⇒ 用户已经"进入录音"又被打回来。
+       * ⇒ 这里先 `ensureMicPermission()`：
+       *    · 已授权 / 刚同意 ⇒ 正常切 `recording`；
+       *    · 拒绝 ⇒ **留在 browsing**（授权框 / 去设置引导都弹在浏览页上）。
+       */
+      /**
+       * ⭐ **检查期间把"开始录音"入口全部 disabled**（用户 2026-12-07）；
+       *    点下时组件已同步上锁。拒绝 / 取消在这里恢复，同意时等 recording 相位
+       *    真正生效后由 applyPhase 恢复 —— 取消授权也不能把按钮卡死。
+       */
+      host.player()?.setMicChecking?.(true)
+      let ok = false
+      const permStartAt = Date.now()
+      try {
+        ok = await ensureMicPermission()
+      } finally {
+        console.info(
+          '[mic-perf] permission ' + (Date.now() - permStartAt) + 'ms · click→permission ' + (Date.now() - clickAt) + 'ms · ok=' + ok,
+        )
+        /** 成功时不在这里解锁：等组件 state 真的切到 recording，由 applyPhase 解锁 */
+        if (!ok) host.player()?.setMicChecking?.(false)
+      }
+      if (destroyed || !ok) return
+      setState('recording')
+      console.info('[mic-perf] click→setState ' + (Date.now() - clickAt) + 'ms')
+    })()
+  }
+
+  /**
+   * ⭐ 录音前检测当前断档（prd §7.8）：有 1–3 天缺口且今天未读 ⇒ 微信原生补签提醒。
+   *   · 取消 ⇒ 继续正常录音（不补签）；
+   *   · 补签 ⇒ 跳到独立补签页。
+   * ⚠️ 先刷新 /me 以拿到服务端最新 `makeup`（跨天/跨设备）；最多等 1.2s，
+   *    超时就用本地缓存，不因为网络慢把录音按钮卡住。
+   */
+  async function requestRecording(clickAt: number): Promise<void> {
+    /** 未加入（无身份快照）没有连战可救：不额外等 /me，直接走原录音流程 */
+    if (!me.getState().userInfo) {
+      beginRecording(clickAt)
+      return
+    }
+    await Promise.race([
+      refreshMe().catch(() => null),
+      new Promise<void>((resolve) => setTimeout(resolve, 1200)),
+    ])
+    if (destroyed) return
+    const makeup = makeupSnapshotOf()
+    if (!makeup?.ok || makeup.gapDays <= 0) {
+      beginRecording(clickAt)
+      return
+    }
+    wx.showModal({
+      title: '补签提醒',
+      content: '你有' + makeup.gapDays + '天没有打卡，可用饼干补签保持连战记录',
+      cancelText: '取消',
+      confirmText: '补签',
+      success: (res) => {
+        if (destroyed) return
+        if (res.confirm) {
+          /**
+           * 跳走前解锁：组件点下时已同步上锁；不进入 recording 相位，
+           * 不回写 false 的话从补签页回来按钮会一直是 disabled。
+           */
+          host.player()?.setMicChecking?.(false)
+          void go(ROUTES.makeup.url)
+        } else {
+          // 取消补签：继续正常录音
+          beginRecording(clickAt)
+        }
+      },
+      fail: () => {
+        if (!destroyed) beginRecording(clickAt)
+      },
+    })
+  }
+
   // ── 组件的统一事件（statechange） ───────────────────────────
   function onStateChange(detail: Record<string, unknown>): void {
     if (destroyed) return
@@ -1041,38 +1135,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       if (state === 'recording') {
         /** 「点一下」的时刻由组件带过来，用来给权限等待 / 切态分段计时 */
         const clickAt = Number((detail.payload as { startedAt?: number } | undefined)?.startedAt) || Date.now()
-        /**
-         * ⭐⭐ **先在 browsing 态把麦克风权限问清楚，再切录音态**（用户 2026-12-07）。
-         *
-         * 之前是先 `setState('recording')`（面板已经开了），再去开麦，
-         * 权限被拒时才弹提示 ⇒ 用户已经"进入录音"又被打回来。
-         * ⇒ 这里先 `ensureMicPermission()`：
-         *    · 已授权 / 刚同意 ⇒ 正常切 `recording`；
-         *    · 拒绝 ⇒ **留在 browsing**（授权框 / 去设置引导都弹在浏览页上）。
-         */
-        void (async () => {
-          if (destroyed) return
-          /**
-           * ⭐ **检查期间把"开始录音"入口全部 disabled**（用户 2026-12-07）；
-           *    点下时组件已同步上锁。拒绝 / 取消在这里恢复，同意时等 recording 相位
-           *    真正生效后由 applyPhase 恢复 —— 取消授权也不能把按钮卡死。
-           */
-          host.player()?.setMicChecking?.(true)
-          let ok = false
-          const permStartAt = Date.now()
-          try {
-            ok = await ensureMicPermission()
-          } finally {
-            console.info(
-              '[mic-perf] permission ' + (Date.now() - permStartAt) + 'ms · click→permission ' + (Date.now() - clickAt) + 'ms · ok=' + ok,
-            )
-            /** 成功时不在这里解锁：等组件 state 真的切到 recording，由 applyPhase 解锁 */
-            if (!ok) host.player()?.setMicChecking?.(false)
-          }
-          if (destroyed || !ok) return
-          setState('recording')
-          console.info('[mic-perf] click→setState ' + (Date.now() - clickAt) + 'ms')
-        })()
+        void requestRecording(clickAt)
         return
       }
       if (state === 'recorded') {
