@@ -2,7 +2,7 @@ import { fetchNotifications, markNotificationsRead } from '../../../lib/api/clie
 import { attachAvatarSrc } from '../../../lib/avatar'
 import { navPadTop, notifyNavScroll } from '../../../lib/nav'
 import { notificationRowOf, type NotificationRowView } from '../lib/notifications-view'
-import { go } from '../../../lib/route'
+import { backToHome, go } from '../../../lib/route'
 
 /**
  * ⭐ **通知中心**（prd §7.13，2026-12-27 定）—— 首页浏览态底部「N 条未读」入口进来。
@@ -10,7 +10,7 @@ import { go } from '../../../lib/route'
  * · 倒序列表（最新在上）+ 未读数；游标 = 上一页最后一条 id（`nextCursor`）；
  * · 三种通知的文案与点击去向全在 `pages/me/lib/notifications-view`（纯函数，可单测）；
  * · 点一条：先乐观标已读（失败不挡跳转），再跳对应页面 ——
- *   like → 本句排行榜、read → 本句句子详情、follow → 对方主页；
+ *   like → 本句排行榜、read → 首页并锁定到本句、follow → 对方主页；
  * · 「全部已读」在页头；未读数回到 0 后按钮消失。
  *
  * ⚠️ 取数失败只留错误条 + 重试，不清空已经画出来的列表（与积分流水同一套）。
@@ -123,6 +123,11 @@ Page({
       } catch {
         /** 标已读失败不挡跳转；下次进页会重新拉权威未读数 */
       }
+    }
+    if (row.homeArticleId) {
+      /** ⭐ 回首页锁定这一句：reLaunch 重建首页，避免在通知页上再压一层首页 */
+      backToHome(row.homeArticleId)
+      return
     }
     void go(row.url)
   },

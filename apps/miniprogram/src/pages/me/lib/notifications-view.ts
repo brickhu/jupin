@@ -7,7 +7,7 @@ import { relTimeText } from '../../../lib/time-text'
  * ⭐ **通知中心列表的纯视图映射**（prd §7.13）—— 不取数、不调 wx API，可以直接单测。
  *
  * **不按 kind 写文案 / 跳转**：主文案来自服务端按通知目录解析好的 `item.actionText`，
- * 点击去向只认通用 `item.link.type`（profile / article / leaderboard）。
+ * 点击去向只认通用 `item.link.type`（profile / article / leaderboard / home）。
  * ⇒ 新增一种通知（用既有目标类型）不用改端侧视图；这里只负责把通用元数据拼成模板字段。
  *
  * ⚠️ `avatarUrl` / `userId` 留在行上，是为了让页面接着走 `attachAvatarSrc`
@@ -33,24 +33,37 @@ export interface NotificationRowView {
   read: boolean
   /** 点这一行去哪（已编码好的站内地址） */
   url: string
+  /** 非空 = 这一行要回首页并锁定到该句（走 backToHome，不压一层新首页） */
+  homeArticleId: string
 }
 
-function destinationOf(item: NotificationItem): string {
+function destinationOf(item: NotificationItem): { url: string; homeArticleId: string } {
   const articleId = item.link.articleId ?? item.articleId ?? ''
   if (articleId) {
+    const encoded = encodeURIComponent(articleId)
     if (item.link.type === 'article') {
-      return ROUTES.sentence.url + '?articleId=' + encodeURIComponent(articleId)
+      return { url: ROUTES.sentence.url + '?articleId=' + encoded, homeArticleId: '' }
     }
     if (item.link.type === 'leaderboard') {
-      return ROUTES.leaderboard.url + '?articleId=' + encodeURIComponent(articleId)
+      return { url: ROUTES.leaderboard.url + '?articleId=' + encoded, homeArticleId: '' }
+    }
+    if (item.link.type === 'home') {
+      return {
+        url: ROUTES.home.url + '?articleId=' + encoded,
+        homeArticleId: articleId,
+      }
     }
   }
   /** profile，或缺句子 id 的脏 article 链接：都落到发出者主页，不点出坏地址 */
-  return ROUTES.profileHome.url + '?u=' + encodeURIComponent(String(item.actor.id))
+  return {
+    url: ROUTES.profileHome.url + '?u=' + encodeURIComponent(String(item.actor.id)),
+    homeArticleId: '',
+  }
 }
 
 export function notificationRowOf(item: NotificationItem): NotificationRowView {
   const actorName = (item.actor.nickname ?? '').trim() || '句拼用户'
+  const destination = destinationOf(item)
   return {
     id: item.id,
     kind: item.kind,
@@ -64,6 +77,7 @@ export function notificationRowOf(item: NotificationItem): NotificationRowView {
     quoteText: String(item.articleText ?? '').trim(),
     timeText: relTimeText(item.createdAt),
     read: item.read,
-    url: destinationOf(item),
+    url: destination.url,
+    homeArticleId: destination.homeArticleId,
   }
 }

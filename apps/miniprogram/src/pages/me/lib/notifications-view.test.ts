@@ -51,18 +51,19 @@ describe('通知行视图', () => {
     expect(row.url).toBe('/pages/profile/profile?u=7')
   })
 
-  it('关注的人读了新句子：文案 + 原文 → 本句句子详情', () => {
+  it('关注的人读了新句子：文案 + 原文 → 首页并锁定到本句', () => {
     const row = notificationRowOf(
       itemOf({
         kind: 'read',
         actionText: ' 读了新句子',
-        link: { type: 'article', articleId: 'abc123' },
+        link: { type: 'home', articleId: 'abc123' },
         participationId: null,
       }),
     )
     expect(row.actionText).toBe(' 读了新句子')
     expect(row.quoteText).toBe('The world is like a mirror.')
-    expect(row.url).toBe('/pages/sentence/index?articleId=abc123')
+    expect(row.url).toBe('/pages/index/index?articleId=abc123')
+    expect(row.homeArticleId).toBe('abc123')
   })
 
   it('⭐ 不按 kind 硬编码：换文案 / 换 link 类型后行视图跟着服务端元数据走', () => {
@@ -77,6 +78,7 @@ describe('通知行视图', () => {
     )
     expect(custom.actionText).toBe(' 回复了你的朗读')
     expect(custom.url).toBe('/pages/sentence/index?articleId=new-article')
+    expect(custom.homeArticleId).toBe('')
 
     /** quote=false 时服务端不下发 articleText，端侧不显示原文 */
     const plain = notificationRowOf(itemOf({ articleText: null }))
@@ -92,12 +94,13 @@ describe('通知行视图', () => {
     const noArticle = notificationRowOf(
       itemOf({
         kind: 'read',
-        link: { type: 'article', articleId: null },
+        link: { type: 'home', articleId: null },
         articleId: null,
         articleText: null,
       }),
     )
     expect(noArticle.url).toBe('/pages/profile/profile?u=7')
+    expect(noArticle.homeArticleId).toBe('')
     expect(noArticle.quoteText).toBe('')
 
     const alreadyRead = notificationRowOf(itemOf({ read: true }))

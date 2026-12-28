@@ -15,7 +15,7 @@
  * ⚠️ `dedupe` 决定唯一键里的 `target_key`：none → ''（按 actor 去重）；article → articleId；
  *    participation → participationId。它和 `enabled` 一样只在这里配置，服务端不再按 kind 写分支。
  */
-export const NOTIFICATION_TARGET_TYPES = ['profile', 'article', 'leaderboard'] as const
+export const NOTIFICATION_TARGET_TYPES = ['profile', 'article', 'leaderboard', 'home'] as const
 export type NotificationTargetType = (typeof NOTIFICATION_TARGET_TYPES)[number]
 
 /** 幂等去重目标（对应 notifications.target_key） */
@@ -26,7 +26,7 @@ export interface NotificationTypeDefinition {
   readonly kind: string
   /** 端侧主文案后缀：接在昵称后面（保留前导空格：`小A 赞了你的朗读`） */
   readonly actionText: string
-  /** 点击去哪：`profile` = 发出者主页；`article` = 句子详情；`leaderboard` = 本句排行榜 */
+  /** 点击去哪：`profile` = 发出者主页；`article` = 句子详情；`leaderboard` = 本句排行榜；`home` = 首页并锁定到本句 */
   readonly target: NotificationTargetType
   /** 列表是否展示关联句子的原文 */
   readonly quote: boolean
@@ -40,7 +40,7 @@ export interface NotificationTypeDefinition {
  * ⭐ **唯一配置源**。当前三类的行为：
  *   · like   别人赞了你的参与 → 句子排行榜；展示原文；按参与记录去重
  *   · follow 别人关注了你     → 对方主页；不展示原文；按 actor 去重
- *   · read   关注的人读完新句 → 句子详情；展示原文；按句子去重
+ *   · read   关注的人读完新句 → 首页并锁定到该句；展示原文；按句子去重
  */
 export const NOTIFICATION_TYPES = [
   {
@@ -62,7 +62,7 @@ export const NOTIFICATION_TYPES = [
   {
     kind: 'read',
     actionText: ' 读了新句子',
-    target: 'article',
+    target: 'home',
     quote: true,
     dedupe: 'article',
     enabled: true,

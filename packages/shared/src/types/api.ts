@@ -1613,8 +1613,9 @@ export interface NotificationActor {
 
 /**
  * 通知的点击去向 —— 端侧只按 `type` 拼路由，不按 `kind` 写分支。
- * `profile` 去通知发出者的主页（用户就是 actor）；`article` 去句子详情；`leaderboard` 去本句排行榜。
- * `articleId` 只有 article / leaderboard 有。
+ * `profile` 去通知发出者的主页（用户就是 actor）；`article` 去句子详情；
+ * `leaderboard` 去本句排行榜；`home` 回首页并锁定到该句。
+ * `articleId` 只有 article / leaderboard / home 有。
  */
 export interface NotificationLink {
   type: NotificationTargetType

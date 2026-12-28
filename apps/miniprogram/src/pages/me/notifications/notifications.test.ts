@@ -48,9 +48,11 @@ describe('通知中心页', () => {
     expect(WXML).toContain('加载更早的通知')
   })
 
-  it('点一条：乐观标已读（ids:[id]）后按 row.url 跳转；失败不挡跳转', () => {
+  it('点一条：乐观标已读（ids:[id]）后按目标跳转；home 目标回首页并锁定；失败不挡跳转', () => {
     expect(TS).toContain('markNotificationsRead({ ids: [row.id] })')
     expect(TS).toContain('rows[index] = { ...row, read: true }')
+    expect(TS).toContain('if (row.homeArticleId)')
+    expect(TS).toContain('backToHome(row.homeArticleId)')
     expect(TS).toContain('void go(row.url)')
     expect(TS).toContain('markNotificationsRead({ ids: [row.id] })')
   })

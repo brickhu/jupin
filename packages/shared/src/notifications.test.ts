@@ -29,7 +29,7 @@ describe('通知类型目录', () => {
     }
   })
 
-  it('三种具体配置：被赞去排行榜（按参与）、关注去主页（不展示原文）、朗读动态去详情（按句子）', () => {
+  it('三种具体配置：被赞去排行榜（按参与）、关注去主页（不展示原文）、朗读动态回首页锁定（按句子）', () => {
     expect(notificationTypeOf('like')).toMatchObject({
       actionText: ' 赞了你的朗读',
       target: 'leaderboard',
@@ -44,10 +44,11 @@ describe('通知类型目录', () => {
     })
     expect(notificationTypeOf('read')).toMatchObject({
       actionText: ' 读了新句子',
-      target: 'article',
+      target: 'home',
       quote: true,
       dedupe: 'article',
     })
+    expect(NOTIFICATION_TARGET_TYPES).toContain('home')
   })
 
   it('不认识的 kind 返回 undefined（服务端按「未知不写 / 不展示」处理）', () => {
