@@ -87,7 +87,7 @@ export function openPointsPage(): void {
 }
 
 /**
- * ⭐ 「通知中心」（prd §7.13）—— 全局用户面板菜单「通知」进来。
+ * ⭐ 「通知中心」（prd §7.13）—— 首页浏览态底部的「N 条未读」入口进来。
  * ⚠️ 路径取 ROUTES.notifications（统一路由表）；在 pages/me/ 下 ⇒ 自动过身份门禁（goOnce）。
  */
 export function openNotificationsPage(): void {

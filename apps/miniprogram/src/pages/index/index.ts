@@ -369,7 +369,6 @@ Page({
 
   /**
    * ⭐ 首页浏览态底部的未读通知入口 → 通知中心（统一走路由 / 身份守卫）。
-   * 与用户面板里的「通知」是同一条路，入口不同而已。
    */
   onOpenNotifications() {
     this.cancelWordSpeak()

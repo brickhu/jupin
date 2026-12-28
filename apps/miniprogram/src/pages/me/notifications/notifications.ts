@@ -5,7 +5,7 @@ import { notificationRowOf, type NotificationRowView } from '../../../lib/notifi
 import { go } from '../../../lib/route'
 
 /**
- * ⭐ **通知中心**（prd §7.13，2026-12-27 定）—— 全局用户面板菜单「通知」进来。
+ * ⭐ **通知中心**（prd §7.13，2026-12-27 定）—— 首页浏览态底部「N 条未读」入口进来。
  *
  * · 倒序列表（最新在上）+ 未读数；游标 = 上一页最后一条 id（`nextCursor`）；
  * · 三种通知的文案与点击去向全在 `lib/notifications-view`（纯函数，可单测）；

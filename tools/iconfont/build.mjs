@@ -94,7 +94,6 @@ const ICONS = [
   { name: 'local:alert', use: '首页浏览态 未读通知入口（alert 图标，来自 .icons.json）' },
   { name: 'mdi:home', use: '导航栏 / 用户面板 我的主页' },
   { name: 'mdi:clipboard-text-outline', use: '用户面板 我的挑战' },
-  { name: 'mdi:bell-outline', use: '用户面板 通知' },
   { name: 'mdi:check', use: '金句卡 已参与角标（右下角圆形勾）' },
   { name: 'mdi:pencil-outline', use: '用户面板 昵称旁的「修改资料」铅笔' },
   { name: 'mdi:book-open-outline', use: '用户面板 菜单「读过的句子」' },

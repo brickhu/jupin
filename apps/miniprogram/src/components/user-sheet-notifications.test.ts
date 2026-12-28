@@ -5,29 +5,28 @@ import { describe, expect, it } from 'vitest'
 const read = (p: string) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf-8')
 const TS = read('./user-sheet/user-sheet.ts')
 const WXML = read('./user-sheet/user-sheet.wxml')
+const PAGE_INDEX = read('../pages/index/index.ts')
 const CHALLENGES = read('../lib/challenges.ts')
 
-/** 全局用户面板的「通知」入口（prd §7.13）：铃铛菜单 + 未读数 + 点开进通知中心 */
-describe('用户面板 · 通知入口', () => {
-  it('菜单第一项是通知：铃铛图标 + 文案，右侧显示 N 条未读', () => {
-    expect(TS).toContain("{ key: 'notifications', icon: 'mdi:bell-outline', text: '通知' }")
-    expect(TS).toContain('fetchNotificationUnreadCount()')
-    expect(TS).toContain("this.data.notificationUnreadCount + ' 条未读'")
-    /** 未读为 0 时返回空串 —— 不画「0 条未读」 */
-    expect(TS).toContain("this.data.notificationUnreadCount > 0")
-    expect(TS).toContain('notificationUnreadCount: 0')
+/** 用户面板 · 「通知」入口已移除（用户 2026-12-28 定）：通知只留首页浏览态底部入口 */
+describe('用户面板 · 通知入口已移除', () => {
+  it('菜单里不再有通知项 / 未读数 / 未读文案', () => {
+    expect(TS).not.toContain("key: 'notifications'")
+    expect(TS).not.toContain('fetchNotificationUnreadCount')
+    expect(TS).not.toContain('notificationUnreadCount')
+    expect(TS).not.toContain("' 条未读'")
+    expect(TS).not.toContain('mdi:bell-outline')
   })
 
-  it('点通知 → 先收面板，再进通知中心（统一 goOnce 门禁）', () => {
-    expect(TS).toContain('openNotificationsPage()')
-    const branch = TS.indexOf("if (key === 'notifications')")
-    expect(branch).toBeGreaterThan(-1)
-    expect(TS.slice(branch, branch + 90)).toContain('openNotificationsPage()')
+  it('不再从面板跳通知页；首页底部入口仍是唯一入口', () => {
+    expect(TS).not.toContain('openNotificationsPage')
+    expect(TS).not.toContain("key === 'notifications'")
+    expect(PAGE_INDEX).toContain('openNotificationsPage()')
     expect(CHALLENGES).toContain('export function openNotificationsPage')
     expect(CHALLENGES).toContain('ROUTES.notifications.url, ROUTES.notifications.route')
   })
 
-  it('右上角积分入口保持不变（通知铃铛没有挤回头部）', () => {
+  it('右上角积分入口保持不变', () => {
     expect(WXML).toContain('catchtap="onOpenPoints"')
     expect(WXML).not.toContain('mdi:bell-outline')
   })
