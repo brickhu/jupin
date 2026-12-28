@@ -26,10 +26,12 @@ import type { StreakState } from './streak'
 export const COOKIES_PER_REPAIR_DAY = 200
 
 /**
- * 最多回溯多少天（按 `lastReadDate` 往前）。
- * ⚠️ 当前实现参数，后续可调；窗口外的历史段不生成修复方案。
+ * 最多回溯多少天（从服务端今天起算）。
+ * ⚠️ 修复不能无止境：只允许补最近 60 天内的历史遗漏段。
+ *    多邻国的「当前断档修复」窗口约 48 小时，但句拼的修复是「补历史遗漏段」，
+ *    48 小时会把 30/60 天的整段修复示例全部作废 ⇒ 取 60 天作为有界窗口。
  */
-export const REPAIR_LOOKBACK_DAYS = 365
+export const REPAIR_LOOKBACK_DAYS = 60
 
 /** 最多返回最近几个方案（接近当前连战的排在前面） */
 export const MAX_REPAIR_PLANS = 5
@@ -48,6 +50,8 @@ export interface RepairPlan {
 export interface RepairPlanOptions {
   lookbackDays?: number
   maxPlans?: number
+  /** 服务端今天（'YYYY-MM-DD'）—— 回溯窗口从这一天起算；缺省用 lastReadDate（纯函数测试用） */
+  today?: string
 }
 
 /**
@@ -88,7 +92,9 @@ export function repairPlansOf(
     runCursor = addDays(runCursor, -1)
   }
   const baseStreak = Math.max(state.streakDays, currentRun)
-  const earliest = addDays(last, -lookback)
+  /** 窗口从「服务端今天」起算（缺省 lastReadDate，仅为纯函数调用方便） */
+  const anchor = options.today && options.today > last ? options.today : last
+  const earliest = addDays(anchor, -lookback)
 
   let cursor = addDays(last, -baseStreak)
   let connected = baseStreak

@@ -3,6 +3,7 @@ import { addDays } from './day'
 import {
   COOKIES_PER_REPAIR_DAY,
   MAX_REPAIR_PLANS,
+  REPAIR_LOOKBACK_DAYS,
   repairPlansOf,
 } from './repair'
 import type { StreakState } from './streak'
@@ -93,5 +94,17 @@ describe('repairPlansOf —— 整段修复方案', () => {
     expect(MAX_REPAIR_PLANS).toBeGreaterThanOrEqual(2)
     expect(repairPlansOf(STATE, covered, { maxPlans: 1 })).toHaveLength(1)
     expect(repairPlansOf(STATE, covered, { maxPlans: 0 })).toEqual([])
+  })
+
+  it('⭐ 修复窗口只有最近 60 天（从服务端今天起算），不能无止境修复', () => {
+    expect(REPAIR_LOOKBACK_DAYS).toBe(60)
+    // 今天 = 12/28 时，窗口最早 10/29：示例的两档都还在
+    expect(repairPlansOf(STATE, covered, { today: '2026-12-28' })).toHaveLength(2)
+    // 到了 2 月：更早的 11/25–27 段已超出窗口，只剩最近的 12/18–19（→30 天）
+    const late = repairPlansOf(STATE, covered, { today: '2027-02-01' })
+    expect(late).toHaveLength(1)
+    expect(late[0]?.dates).toEqual(['2026-12-18', '2026-12-19'])
+    // 3 月后连最近的缺口也超出窗口 ⇒ 不能再修复历史
+    expect(repairPlansOf(STATE, covered, { today: '2027-03-01' })).toEqual([])
   })
 })

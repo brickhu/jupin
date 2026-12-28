@@ -1,4 +1,4 @@
-import { addDays } from '@jushuo/shared'
+import { REPAIR_LOOKBACK_DAYS, addDays } from '@jushuo/shared'
 import type { RepairPlan, StreakRecordResponse } from '@jushuo/shared'
 
 import { fetchStreakRecord } from '../../../lib/api/client'
@@ -97,6 +97,7 @@ Page({
     cells: [] as Cell[],
     plans: [] as RepairPlanView[],
     repairPerDayText: '200 饼干 / 天',
+    repairWindowDays: REPAIR_LOOKBACK_DAYS,
     hasRepaired: false,
     hasMissed: false,
   },

@@ -108,6 +108,7 @@
         </view>
       </view>
     </view>
+    <text class="block text-center text-22rpx text-page-on/50 mt-2">仅可修复最近 {{repairWindowDays}} 天内的遗漏</text>
   </view>
 
   <text wx:if="{{hasMissed}}" class="block text-center text-22rpx text-page-on/50 mt-3">点漏读日，可一次修复整段遗漏。</text>

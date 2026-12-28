@@ -44,7 +44,7 @@ export async function readRepairPlans(userId: number, ex: Executor = db): Promis
     lastReadDate: row.lastReadDate,
   }
   const covered = await readCoveredDays(userId, undefined, ex)
-  return repairPlansOf(state, covered.map((d) => d.date))
+  return repairPlansOf(state, covered.map((d) => d.date), { today: dayOf() })
 }
 
 function normalizeDatesInput(dates: string[]): string[] {
@@ -85,7 +85,7 @@ export async function repairStreak(
 
     const state = stateOf(row as User)
     const covered = await readCoveredDays(userId, undefined, tx)
-    const plans = repairPlansOf(state, covered.map((d) => d.date))
+    const plans = repairPlansOf(state, covered.map((d) => d.date), { today })
     const plan = plans.find(
       (p) =>
         p.dates.length === requested.length && p.dates.every((date, i) => date === requested[i]),
