@@ -105,6 +105,7 @@ Page({
   },
 
   onRetry() {
+    this.setData({ loading: true })
     void this.load()
   },
 

@@ -6,9 +6,7 @@
   <boot-overlay />
   <nav-bar id="nav" title="生词列表" />
 
-  <view class="card p-5 mt-3" wx:if="{{loading}}">
-    <text class="text-sm text-page-on/65">正在取生词列表…</text>
-  </view>
+  <page-loading wx:if="{{loading && rows.length === 0}}" />
   <view class="card p-5 mt-3" wx:elif="{{error}}">
     <text class="text-sm text-error block leading-[1.6]">{{error}}</text>
     <view class="mt-4 h-88 rounded-full bg-page-2 text-page-on flex items-center justify-center text-sm"

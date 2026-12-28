@@ -112,7 +112,7 @@
   "sitemapLocation": "sitemap.json",
   "usingComponents": {
     "boot-overlay": "/components/boot-overlay/boot-overlay",
-    "skeleton": "/components/skeleton/skeleton"
+    "page-loading": "/components/page-loading/page-loading"
   },
   "plugins": {
     "WechatSI": {

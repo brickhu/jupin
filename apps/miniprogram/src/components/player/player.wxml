@@ -58,7 +58,8 @@
               <ui-button size="sm" variant="glass" roundness="full" bind:press="onRetrySentence"><text class="text-sm">重试</text></ui-button>
             </view>
           </block>
-          <spinner wx:else size="44rpx" />
+          <!-- 与 boot-overlay / page-loading 同一颗 spinner（尺寸见 components/page-loading） -->
+          <spinner wx:else size="56rpx" />
         </view>
         <!-- ⭐ 原声播放期间：整屏一层很淡的呼吸光 -->
         <!-- ⭐ 正文淡入：loading 屏 → 句子，内容从 0% 过渡到 100% -->

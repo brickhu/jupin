@@ -20,6 +20,8 @@ Page({
   data: {
     navTop: 0,
     loading: true,
+    /** 是否成功取到过一份生词本（之后 onShow 刷新不再盖住已显示的内容） */
+    loaded: false,
     error: '',
     total: 0,
     dueCount: 0,
@@ -62,7 +64,7 @@ Page({
   },
 
   async load() {
-    this.setData({ error: '' })
+    this.setData({ error: '', loading: !this.data.loaded })
     this.stopCountdown()
     try {
       const list = await listVocab()
@@ -73,6 +75,7 @@ Page({
         : 0
       this.setData({
         loading: false,
+        loaded: true,
         total: list.total,
         dueCount: list.dueCount,
         masteredCount: list.masteredCount,

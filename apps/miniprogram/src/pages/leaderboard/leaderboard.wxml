@@ -9,9 +9,7 @@
   <nav-bar id="nav" title="听读排行榜" />
 
   <!-- 加载中 -->
-  <view wx:if="{{loading}}" class="flex-1 flex flex-col items-center justify-center gap-3 px-5">
-    <text class="text-sm text-page-on/50 text-center">正在取榜单…</text>
-  </view>
+  <page-loading wx:if="{{loading}}" />
 
   <!-- 加载失败 -->
   <view wx:elif="{{error}}" class="flex-1 flex flex-col items-center justify-center gap-3 px-5">

@@ -46,7 +46,7 @@ Page({
 
   /** 总数 + 第一页流水 */
   async load() {
-    this.setData({ error: '' })
+    this.setData({ error: '', loading: this.data.rows.length === 0 })
     try {
       const res = await fetchPoints()
       this.setData({

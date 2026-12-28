@@ -2,7 +2,7 @@
   <boot-overlay />
   <nav-bar id="nav" title="补签" />
 
-  <view wx:if="{{loading}}" class="py-8 text-center text-xs text-page-on/50">加载中…</view>
+  <page-loading wx:if="{{loading}}" />
 
   <view wx:elif="{{error}}" class="card p-4 mt-2">
     <text class="text-xs text-error">{{error}}</text>

@@ -9,6 +9,9 @@
   <boot-overlay />
   <nav-bar id="nav" title="连战记录" />
 
+  <page-loading wx:if="{{loading && !loaded}}" />
+
+  <block wx:else>
   <!-- ── ① 统计 ─────────────────────────────────────────────── -->
   <view class="card p-5 flex items-center">
     <view class="flex-1">
@@ -118,4 +121,5 @@
     <text class="text-xs text-error leading-[1.6]">{{error}}</text>
     <text class="text-xs text-accent ml-2" bindtap="onRetry">重试</text>
   </view>
+  </block>
 </view>

@@ -64,7 +64,7 @@ describe('通知中心页', () => {
 
   it('空态 / 加载中 / 错误重试 / 下拉刷新都在', () => {
     expect(WXML).toContain('还没有通知')
-    expect(WXML).toContain('加载中…')
+    expect(WXML).toContain('<page-loading wx:if="{{loading && rows.length === 0}}" />')
     expect(WXML).toContain('bindtap="onRetry"')
     expect(TS).toContain('onPullDownRefresh()')
     expect(TS).toContain('onRetry()')

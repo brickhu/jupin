@@ -38,9 +38,7 @@
   </view>
 
   <!-- 首屏加载中 -->
-  <view class="pt-20 text-center" wx:if="{{loading}}">
-    <text class="text-xs text-page-on/50">加载中…</text>
-  </view>
+  <page-loading wx:if="{{loading && rows.length === 0}}" />
 
   <!-- 加载更早 -->
   <view wx:if="{{nextCursor !== null}}" class="mt-4 text-center py-[20rpx] rounded-full bg-page-1 text-page-on/50 text-26rpx"

@@ -6,9 +6,7 @@
 <view class="min-h-[100vh] box-border pb-[36rpx]" style="padding-top:{{navTop}}px">
   <nav-bar id="nav" title="金句详情" />
 
-  <view class="flex flex-col items-center justify-center gap-3 px-4 min-h-[60vh]" wx:if="{{loading}}">
-    <text class="text-sm text-page-on/50">正在取句子详情…</text>
-  </view>
+  <page-loading wx:if="{{loading}}" />
 
   <view class="flex flex-col items-center justify-center gap-3 px-4 min-h-[60vh]" wx:elif="{{error}}">
     <text class="text-sm text-page-on/50 text-center leading-[1.6]">{{error}}</text>

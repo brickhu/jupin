@@ -17,7 +17,7 @@ import { rowsFromFavorites, type SentenceRow } from '../../../lib/sentence-list'
  *    战绩的唯一来源是 `GET /api/user/participation/{articleId}`（写进**全局 store**，
  *    见 lib/participation）—— 两处各算一遍就会出现"收藏页说 80、首页说 83"。
  *
- * ⭐ **列表（滚动 / 骨架 / 空态 / 错误态 / 卡片视觉）全部交给
+ * ⭐ **列表（滚动 / 首屏加载 / 空态 / 错误态 / 卡片视觉）全部交给
  *    `components/sentence-list`** —— 与「标签浏览页」共用同一份实现；
  *    本页只剩数据加载与两个动作（点卡 / 取消收藏）。
  *
@@ -49,7 +49,7 @@ Page({
   },
 
   async load() {
-    this.setData({ error: '' })
+    this.setData({ error: '', loading: this.data.rows.length === 0 })
     try {
       const res = await listFavorites()
       this.raw = res.items

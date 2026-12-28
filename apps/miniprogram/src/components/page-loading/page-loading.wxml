@@ -1,0 +1,9 @@
+<!--
+  ⭐ 全站页面级数据加载（说明见 page-loading.ts）。
+  ⚠️ 只有页面居中的一颗 spinner：不要在这里加文案、骨架或背景遮罩 ——
+    需要遮住整页的身份等待用 boot-overlay 包住它。
+-->
+<view class="pointer-events-none fixed top-0 right-0 bottom-0 left-0 z-50 flex items-center justify-center"
+      aria-role="progressbar" aria-label="加载中">
+  <spinner size="56rpx" />
+</view>

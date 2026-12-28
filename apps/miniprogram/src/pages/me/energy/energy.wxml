@@ -12,6 +12,9 @@
   <boot-overlay />
   <nav-bar id="nav" title="能量" />
 
+  <page-loading wx:if="{{loading}}" />
+
+  <block wx:else>
   <!-- ⚠️ 沙箱环境要在页面上**说出来**：测试期最容易犯的错觉是「我在花钱」。 -->
   <view class="bg-warning rounded-xs px-3 py-2 mb-3" wx:if="{{payEnv === 1}}">
     <text class="text-xxs text-warning-on">当前是沙箱环境（测试）—— 不会真扣钱，道具也未必真发货</text>
@@ -130,6 +133,7 @@
     <text class="text-xs text-error leading-[1.6]">{{error}}</text>
     <text class="text-xs text-accent ml-2" bindtap="onRetry">重试</text>
   </view>
+  </block>
 
   <!-- 无限能量到账的全屏 flash：常驻挂载（与 index / vocab-review 同一用法），
        显隐 / canvas 卸载由组件按 open 自己管；页面 selectComponent('#flashies-flow') 调 show/hide -->

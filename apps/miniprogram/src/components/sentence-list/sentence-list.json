@@ -2,6 +2,6 @@
   "component": true,
   "styleIsolation": "apply-shared",
   "usingComponents": {
-    "skeleton": "/components/skeleton/skeleton"
+    "page-loading": "/components/page-loading/page-loading"
   }
 }

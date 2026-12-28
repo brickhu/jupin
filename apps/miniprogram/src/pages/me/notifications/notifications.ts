@@ -56,7 +56,7 @@ Page({
   /** 第一页（同时刷新未读数） */
   async load() {
     const generation = ++this.generation
-    this.setData({ error: '', loadingMore: false })
+    this.setData({ error: '', loadingMore: false, loading: this.data.rows.length === 0 })
     try {
       const res = await fetchNotifications()
       if (generation !== this.generation) return

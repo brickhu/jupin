@@ -183,6 +183,8 @@ Page({
   data: {
     navTop: 0,
     loading: true,
+    /** 是否成功取到过一份能量 / 商品数据（之后刷新不再盖住已显示的内容） */
+    loaded: false,
     error: '',
 
     energy: 0,
@@ -284,7 +286,7 @@ Page({
   /** 商品 + 余额 + 第一页流水。品牌页面的「一次拉完」——不要拆成三个先后到达的空白 */
   async load() {
     this.stopEnergyAnim()
-    this.setData({ error: '' })
+    this.setData({ error: '', loading: !this.data.loaded })
     try {
       const [energy, shop] = await Promise.all([fetchEnergy(), fetchShopGoods()])
       /** ⭐ 显示口径统一走 shared：生效期是 ♾️ + 截止日，否则是百分比 */
@@ -305,6 +307,7 @@ Page({
       const balanceText = display.infinite ? '100%' : display.text
       this.setData({
         loading: false,
+        loaded: true,
         energy: energy.energy,
         energyInfiniteUntil: energy.energyInfiniteUntil,
         infinite: display.infinite,
@@ -928,6 +931,7 @@ Page({
   },
 
   onRetry() {
+    this.setData({ loading: true })
     void this.load()
   },
 })

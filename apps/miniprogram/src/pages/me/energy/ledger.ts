@@ -90,7 +90,7 @@ Page({
 
   /** 第一页流水（游标为空） */
   async load() {
-    this.setData({ error: '' })
+    this.setData({ error: '', loading: this.data.rows.length === 0 })
     try {
       const res = await fetchEnergy()
       this.setData({

@@ -225,7 +225,7 @@ Page({
 
   /** 余额 + 第一页流水。品牌页面的「一次拉完」——不要拆成两个先后到达的空白 */
   async load() {
-    this.setData({ error: '' })
+    this.setData({ error: '', loading: this.data.rows.length === 0 })
     try {
       const res = await fetchCookies()
       this.setData({

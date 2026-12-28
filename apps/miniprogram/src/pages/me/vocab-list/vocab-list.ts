@@ -37,7 +37,7 @@ Page({
   },
 
   async load() {
-    this.setData({ error: '' })
+    this.setData({ error: '', loading: this.data.rows.length === 0 })
     try {
       const list = await listVocab()
       this.setData({ loading: false, rows: list.items })

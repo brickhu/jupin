@@ -18,9 +18,7 @@
   <nav-bar id="nav" title="读过的句子" />
 
   <!-- ── 加载中 ────────────────────────────────────────────── -->
-  <view class="card p-5" wx:if="{{loading}}">
-    <text class="text-sm text-page-on/65">正在取参与记录…</text>
-  </view>
+  <page-loading wx:if="{{loading}}" />
 
   <!-- ── 连不上（且一条都还没有）───────────────────────────── -->
   <view class="card p-5" wx:elif="{{error && rows.length === 0}}">

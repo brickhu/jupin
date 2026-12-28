@@ -132,7 +132,7 @@ Page({
   },
 
   async load() {
-    this.setData({ error: '' })
+    this.setData({ error: '', loading: this.data.rows.length === 0 })
     try {
       const res = await fetchParticipations()
       /**

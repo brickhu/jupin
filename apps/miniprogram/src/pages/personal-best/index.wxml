@@ -6,9 +6,7 @@
 <view class="min-h-screen box-border" style="padding-top:{{navTop}}px">
   <nav-bar id="nav" title="最佳战绩" />
 
-  <view wx:if="{{loading}}" class="px-8 py-15 flex flex-col items-center gap-4">
-    <skeleton variant="list" rows="3" />
-  </view>
+  <page-loading wx:if="{{loading}}" />
 
   <view wx:elif="{{error}}" class="px-8 py-15 flex flex-col items-center gap-4">
     <text class="text-sm leading-[40rpx] text-page-on/50 text-center">{{error}}</text>

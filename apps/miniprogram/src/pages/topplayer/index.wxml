@@ -23,9 +23,7 @@
   </view>
 
   <!-- 加载中 -->
-  <view wx:if="{{loading}}" class="pt-20 flex flex-col items-center px-5">
-    <text class="text-sm text-page-on/50 text-center">正在取排行榜…</text>
-  </view>
+  <page-loading wx:if="{{loading}}" />
 
   <!-- 加载失败 -->
   <view wx:elif="{{error}}" class="pt-20 flex flex-col items-center gap-3 px-5">
