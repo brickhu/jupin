@@ -129,9 +129,9 @@ Component({
     favoritesCount: 0,
     /** ⭐ 今天到期的生词数（菜单右侧「今天 N」） */
     vocabDueCount: 0,
-    /** ⭐ 当前积分（只增不减；右上角入口，用户 2026-12-25 定） */
+    /** ⭐ 当前积分（只增不减；统计卡第一格入口，用户 2026-12-28 定） */
     pointsText: '0',
-    /** ⭐ 能量主文案：无限期固定 100%，否则「80%」 */
+    /** ⭐ 能量主文案（头像右侧）：无限期固定 100%，否则「80%」 */
     energyText: '0%',
     /** 饼干余额（1.1k / 100k / 1m） */
     cookiesText: '0块',
@@ -139,9 +139,10 @@ Component({
     streakText: '0天',
     /** 0 值时数值降到 50% 透明度 */
     energyZero: true,
+    pointsZero: true,
     cookiesZero: true,
     streakZero: true,
-    /** ⭐ 无限能量生效期：右侧圆环换成 ∞（小面板不显示截止日） */
+    /** ⭐ 无限能量生效期：头像右侧的小能量环换成 ∞（小面板不显示截止日） */
     energyInfinite: false,
     /** 能量环（SVG data URI）：黑色环一直能渲染，这里只是把颜色换成紫色 */
     energyRing: '',
@@ -187,6 +188,7 @@ Component({
         streakText: streakDaysText(p?.streak?.streakDays ?? 0),
         streakZero: (p?.streak?.streakDays ?? 0) <= 0,
         pointsText: compactNumber(p?.points ?? 0),
+        pointsZero: (p?.points ?? 0) <= 0,
         challengedCount: p?.challengedCount ?? 0,
         challengedRounds: p?.challengedRounds ?? 0,
         streakDays: p?.streak?.streakDays ?? 0,
@@ -280,10 +282,6 @@ Component({
     },
 
     /**
-     * ⭐ 用 canvas 画能量环（紫色进度 + 同色 14% 底环）。
-     * ⚠️ 不用 SVG data URI / conic-gradient：前者真机 <image> 不渲染，后者 WeChat WebView 不支持。
-     */
-    /**
      * ⭐ 菜单点击。
      * ⚠️ 先收面板再跳：面板盖在页面上，不收的话返回时它还开着。
      */
@@ -310,11 +308,10 @@ Component({
     },
 
     /**
-     * ⭐ 名字下面那行「⚡ 能量 N 点」→ 能量页（余额 / 充值 / 流水）。
+     * ⭐ 头像右侧的能量入口（百分比 + 小能量环 / 无限能量 ∞）→ 能量页（余额 / 充值 / 流水）。
      *
-     * ⚠️⚠️ WXML 那边用的是 **catchtap**（阻止冒泡），因为这一行在 us-head 里面，
-     *    而 us-head 整块是「改资料」—— 不 catch 的话点能量会连带跳去改资料。
-     * ⚠️ 先收面板再跳（同菜单）：面板盖在页面上，不收的话返回时它还开着。
+     * ⚠️ WXML 那边用 **catchtap**：同一行还有「改资料」点击区，独立响应不冒泡；
+     *    能量环本身点击也进能量页。先收面板再跳（同菜单）：面板盖在页面上，不收的话返回时它还开着。
      *
      * ⚠️ 一个踩过的坑：WXML 里写了 catchtap="onOpenEnergy" 而这里**没有这个方法**时，
      *    表现是「点了完全没反应」—— 既不报错也不跳转，控制台最多一行 warning。
@@ -326,12 +323,7 @@ Component({
       openEnergyPage()
     },
 
-    /**
-     * ⭐ 去「我的饼干」—— 与能量**并列**的第二个入口（名字下面那一行）。
-     *
-     * ⚠️ 与 onOpenEnergy 完全同构：也用 catchtap（见那边那段说明）、
-     *    也先收面板再跳。两处入口写成一个样子，改的时候才不会漏一个。
-     */
+    /** ⭐ 去「我的饼干」—— 与积分 / 连战并列的统计卡入口；先收面板再跳。 */
     onOpenCookies() {
       this.triggerEvent('close')
       openCookiesPage()
@@ -343,7 +335,7 @@ Component({
       openStreakPage()
     },
 
-    /** ⭐ 右上角积分入口 —— 进「积分」详情页（总数 + 流水） */
+    /** ⭐ 统计卡第一格积分入口 —— 进「积分」详情页（总数 + 流水） */
     onOpenPoints() {
       this.triggerEvent('close')
       openPointsPage()

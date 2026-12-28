@@ -5,7 +5,7 @@ import { toPointLedgerRow, type PointLedgerRow } from '../../../lib/points-view'
 
 /**
  * ⭐ 「积分」详情页（prd §7.6a；用户 2026-12-25 定）：
- *   · 入口在用户面板右上角（积分数 + ⭐）；
+ *   · 入口在用户面板统计卡第一格（标题「积分」+ 数量 + ⭐）；
  *   · 顶部：积分总数 + 口径说明（只增不减、不可花）；
  *   · 下面：积分流水（倒序，游标分页 = 上一条 id；复用共享 ledger-item）。
  *

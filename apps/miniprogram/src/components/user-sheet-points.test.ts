@@ -6,10 +6,11 @@ const read = (p: string) => readFileSync(fileURLToPath(new URL(p, import.meta.ur
 const WXML = read('./user-sheet/user-sheet.wxml')
 const TS = read('./user-sheet/user-sheet.ts')
 
-/** 用户面板右上角：原通知铃铛位置换成当前积分数 + ⭐，点击进积分详情页（用户 2026-12-25 定） */
-describe('用户面板 · 右上角积分入口', () => {
-  it('⭐ 显示积分数量 + ⭐ emoji（不再显示通知铃铛 / noticeCount）', () => {
-    expect(WXML).toContain('catchtap="onOpenPoints"')
+/** 用户面板统计卡第一格（原能量位置）：标题「积分」+ 当前积分数 + ⭐，点击进积分详情页 */
+describe('用户面板 · 积分卡', () => {
+  it('⭐ 标题「积分」+ 数量 + ⭐ emoji（不再显示通知铃铛 / noticeCount）', () => {
+    expect(WXML).toContain('label="积分"')
+    expect(WXML).toContain('bindtap="onOpenPoints"')
     expect(WXML).toContain('{{pointsText}}')
     expect(WXML).toContain('⭐')
     expect(WXML).not.toContain('mdi:bell-outline')
@@ -17,6 +18,7 @@ describe('用户面板 · 右上角积分入口', () => {
     expect(WXML).not.toContain('onNotice')
     expect(TS).not.toContain('noticeCount')
     expect(TS).toContain("pointsText: compactNumber(p?.points ?? 0)")
+    expect(TS).toContain('pointsZero: (p?.points ?? 0) <= 0')
   })
 
   it('⭐ 点击后收起面板并进积分详情页', () => {

@@ -95,7 +95,7 @@ export const ROUTES = {
   energy: { url: '/pages/me/energy/energy', route: 'pages/me/energy/energy' },
   /** ⭐ 能量流水（独立页；能量页底部入口进来，用户 2026-12-18） */
   energyLedger: { url: '/pages/me/energy/ledger', route: 'pages/me/energy/ledger' },
-  /** ⭐ 积分详情（独立页；用户面板右上角积分数入口进来，用户 2026-12-25） */
+  /** ⭐ 积分详情（独立页；用户面板统计卡第一格「积分」进来） */
   points: { url: '/pages/me/points/points', route: 'pages/me/points/points' },
   /** ⭐ 通知中心（独立页；首页浏览态底部「N 条未读」入口进来，prd §7.13） */
   notifications: {

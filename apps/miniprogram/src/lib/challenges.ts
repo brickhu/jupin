@@ -77,7 +77,7 @@ export function openCookiesPage(): void {
   void goOnce(COOKIES_PAGE, COOKIES_ROUTE)
 }
 
-/** ⭐ 「积分」详情页（总数 + 只增流水）—— 用户 2026-12-25 定，入口在用户面板右上角 */
+/** ⭐ 「积分」详情页（总数 + 只增流水）—— 入口在用户面板统计卡第一格（积分） */
 const POINTS_PAGE = '/pages/me/points/points'
 const POINTS_ROUTE = 'pages/me/points/points'
 

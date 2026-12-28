@@ -1,5 +1,5 @@
 /**
- * ⭐ 用户面板的统一统计卡：能量 / 饼干 / 连战。
+ * ⭐ 用户面板的统一统计卡：积分 / 饼干 / 连战。
  *    只负责 label + value；右侧 chart / icon / emoji 由默认 slot 交给宿主。
  */
 Component({

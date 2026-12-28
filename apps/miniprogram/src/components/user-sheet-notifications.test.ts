@@ -26,8 +26,8 @@ describe('用户面板 · 通知入口已移除', () => {
     expect(CHALLENGES).toContain('ROUTES.notifications.url, ROUTES.notifications.route')
   })
 
-  it('右上角积分入口保持不变', () => {
-    expect(WXML).toContain('catchtap="onOpenPoints"')
+  it('积分入口仍在（统计卡第一格）', () => {
+    expect(WXML).toContain('bindtap="onOpenPoints"')
     expect(WXML).not.toContain('mdi:bell-outline')
   })
 })
