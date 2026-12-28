@@ -232,8 +232,8 @@ describe('录音态不再隐藏词块（原金句复述已撤掉）', () => {
     expect(PLAYER_WXML).not.toContain('masked=')
   })
 
-  it('⭐ 首页首次参与按钮文案是「跟读金句，说出腔调」；录音提示回到普通朗读', () => {
-    expect(PLAYER_WXML).toContain('跟读金句，说出腔调')
+  it('⭐ 首页首次参与按钮文案是「跟读金句，挑战上榜」；录音提示回到普通朗读', () => {
+    expect(PLAYER_WXML).toContain('跟读金句，挑战上榜')
     expect(PLAYER_WXML).not.toContain('复述金句')
     expect(PLAYER_WXML).not.toContain('说出你的腔调')
     expect(PLAYER_WXML).toContain('录音中，朗读完句子自动结束')
