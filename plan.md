@@ -27,6 +27,12 @@
 
 ## 在做
 
+- [ ] **B466** **首页未读通知入口图标改用 `alert`**
+  · 用户 2026-12-28：图标要用 alert。
+  · player 未读入口从 `mdi:note-text-outline` 换成 `local:alert`（`.icons.json` 的 alert 图标）；图标子集仍 40 个，
+    清掉刚缓存的 `mdi/note-text-outline`（`tools/iconfont/icons.json`）；重生成 `icons.wxss` / `icon-names.ts`；测试与 PRD 同步。
+  **做完的标志**：入口用 `local:alert`；不再引用 `note-text-outline`；图标预算测试 / 小程序 build 通过。
+
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。

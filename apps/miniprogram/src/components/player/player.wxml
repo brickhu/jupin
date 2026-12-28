@@ -249,7 +249,7 @@
     <!-- ⭐ 未读通知入口（替换原操作提示）：0 条灰字；有未读强调色 + 闪烁；点击由页面进通知中心 -->
     <view class="flex items-center justify-center gap-1 mt-3 min-h-1n {{unreadCount > 0 ? 'text-accent animate-uv-blink' : 'opacity-50'}}"
           catchtap="onOpenNotifications">
-      <ui-icon class="text-xs leading-none" name="mdi:note-text-outline" />
+      <ui-icon class="text-xs leading-none" name="local:alert" />
       <text class="text-xs leading-tight">{{unreadCount}} 条未读</text>
     </view>
     </view>

@@ -91,7 +91,7 @@ const ICONS = [
   { name: 'mdi:loading', use: '音频按钮 loading（旋转的弧）' },
   { name: 'mdi:chevron-right', use: '卡片/排名行 进入' },
   { name: 'mdi:chevron-left', use: '导航栏 返回' },
-  { name: 'mdi:note-text-outline', use: '首页浏览态 未读通知入口（note 图标）' },
+  { name: 'local:alert', use: '首页浏览态 未读通知入口（alert 图标，来自 .icons.json）' },
   { name: 'mdi:home', use: '导航栏 / 用户面板 我的主页' },
   { name: 'mdi:clipboard-text-outline', use: '用户面板 我的挑战' },
   { name: 'mdi:bell-outline', use: '用户面板 通知' },
