@@ -27,13 +27,6 @@
 
 ## 在做
 
-- [ ] **B467** **移除用户面板里的「通知」入口（通知只留首页底部入口）**
-  · 用户 2026-12-28：把用户列表里面的通知去掉。
-  · `user-sheet`：删 `MENU` 的 `notifications` 项、`notificationUnreadCount` 数据与未读数拉取（不再 `fetchNotificationUnreadCount` / `openNotificationsPage`）、菜单标签分支、`onTapItem` 分支与过期注释。
-  · 图标子集：`mdi:bell-outline` 不再有 UI 使用 → 从发布子集移除（40 → 39 个），重生成 `icons.wxss` / `icon-names.ts`。
-  · PRD §7.13 / 相关注释同步：通知中心入口只在首页浏览态底部（`alert` + `N 条未读`）；用户面板菜单不再有通知。
-  **做完的标志**：用户面板菜单与代码里没有 `notifications` 入口 / 未读数请求 / 通知页跳转；首页底部入口与通知页仍可用；测试 / typecheck / 文档检查 / 小程序 build 通过。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3829,6 +3822,13 @@
   · player 未读入口从 `mdi:note-text-outline` 换成 `local:alert`（`.icons.json` 的 alert 图标）；图标子集仍 40 个，
     清掉刚缓存的 `mdi/note-text-outline`（`tools/iconfont/icons.json`）；重生成 `icons.wxss` / `icon-names.ts`；测试与 PRD 同步。
   **做完的标志**：入口用 `local:alert`；不再引用 `note-text-outline`；图标预算测试 / 小程序 build 通过。
+
+- [x] **B467** **移除用户面板里的「通知」入口（通知只留首页底部入口）**
+  · 用户 2026-12-28：把用户列表里面的通知去掉。
+  · `user-sheet`：删 `MENU` 的 `notifications` 项、`notificationUnreadCount` 数据与未读数拉取（不再 `fetchNotificationUnreadCount` / `openNotificationsPage`）、菜单标签分支、`onTapItem` 分支与过期注释。
+  · 图标子集：`mdi:bell-outline` 不再有 UI 使用 → 从发布子集移除（40 → 39 个），重生成 `icons.wxss` / `icon-names.ts`。
+  · PRD §7.13 / 相关注释同步：通知中心入口只在首页浏览态底部（`alert` + `N 条未读`）；用户面板菜单不再有通知。
+  **做完的标志**：用户面板菜单与代码里没有 `notifications` 入口 / 未读数请求 / 通知页跳转；首页底部入口与通知页仍可用；测试 / typecheck / 文档检查 / 小程序 build 通过。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
