@@ -27,7 +27,7 @@ describe('通知中心页', () => {
     expect(WXML).toContain('<nav-bar id="nav" title="通知" />')
   })
 
-  it('列表行：头像 / 文案 / 原文 / 相对时间 / 未读点；没有 kind 分支', () => {
+  it('列表行：头像 / 文案 / 原文 / 相对时间；未读红点在日期后，已读无红点、无底色区分', () => {
     expect(WXML).toContain('wx:for="{{rows}}"')
     expect(WXML).toContain('src="{{item.avatarSrc}}"')
     expect(WXML).toContain('{{item.actorName}}')
@@ -35,7 +35,18 @@ describe('通知中心页', () => {
     expect(WXML).toContain('{{item.quoteText}}')
     expect(WXML).toContain('{{item.timeText}}')
     expect(WXML).toContain('wx:if="{{!item.read}}"')
+    const timeAt = WXML.indexOf('{{item.timeText}}')
+    expect(WXML.indexOf('wx:if="{{!item.read}}"')).toBeGreaterThan(timeAt)
+    expect(WXML.match(/wx:if="\{\{!item\.read\}\}"/g)?.length).toBe(1)
+    expect(WXML).not.toContain("item.read ? '' : 'bg-page-1'")
+    expect(WXML).not.toContain('头像右上角红点')
     expect(WXML).not.toContain("item.kind ===")
+  })
+
+  it('没有未读时不显示顶部提示；有未读时才显示未读数和全部已读', () => {
+    expect(WXML).not.toContain('没有未读通知')
+    expect(WXML).toContain('<view wx:if="{{unreadCount > 0}}" class="flex items-center justify-between mt-2 mb-3">')
+    expect(WXML).toContain('{{unreadCount}} 条未读')
   })
 
   it('取数：首屏 fetchNotifications() / 续页 fetchNotifications(cursor) / 头像换址 / 游标', () => {

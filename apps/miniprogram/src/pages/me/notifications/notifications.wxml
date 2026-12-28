@@ -8,24 +8,24 @@
   <boot-overlay />
   <nav-bar id="nav" title="通知" />
 
-  <!-- 页头：未读数 + 全部已读 -->
-  <view class="flex items-center justify-between mt-2 mb-3">
-    <text class="text-26rpx text-page-on/50">{{unreadCount > 0 ? unreadCount + ' 条未读' : '没有未读通知'}}</text>
-    <text wx:if="{{unreadCount > 0}}" class="text-26rpx text-accent px-2 py-1" bindtap="onReadAll">{{readingAll ? '处理中…' : '全部已读'}}</text>
+  <!-- 页头：有未读才显示（未读数 + 全部已读）；没有未读时整块不占位 -->
+  <view wx:if="{{unreadCount > 0}}" class="flex items-center justify-between mt-2 mb-3">
+    <text class="text-26rpx text-page-on/50">{{unreadCount}} 条未读</text>
+    <text class="text-26rpx text-accent px-2 py-1" bindtap="onReadAll">{{readingAll ? '处理中…' : '全部已读'}}</text>
   </view>
 
-  <!-- 列表：未读行有浅底 + 头像右上角红点；已读行没有 -->
+  <!-- 列表：未读只在相对时间后显示红点；已读不显示红点，也不靠整行底色区分 -->
   <view wx:for="{{rows}}" wx:key="id"
-        class="flex items-start gap-3 p-3 rounded-md mb-2 {{item.read ? '' : 'bg-page-1'}}"
+        class="flex items-start gap-3 p-3 rounded-md mb-2"
         data-index="{{index}}" bindtap="onTapRow" hover-class="opacity-70">
-    <view class="relative shrink-0">
-      <image class="w-3n h-3n rounded-full bg-page-2" src="{{item.avatarSrc}}" mode="aspectFill" />
-      <view wx:if="{{!item.read}}" class="absolute top-0 right-0 w-0.5n h-0.5n rounded-full bg-accent"></view>
-    </view>
+    <image class="w-3n h-3n rounded-full bg-page-2 shrink-0" src="{{item.avatarSrc}}" mode="aspectFill" />
     <view class="flex-1 min-w-0">
       <view class="flex items-start gap-2">
         <text class="flex-1 text-sm text-page-on leading-tight"><text class="font-600">{{item.actorName}}</text>{{item.actionText}}</text>
-        <text class="text-xxs text-page-on/40 shrink-0 leading-tight">{{item.timeText}}</text>
+        <view class="flex items-center gap-1 shrink-0">
+          <text class="text-xxs text-page-on/40 leading-tight">{{item.timeText}}</text>
+          <view wx:if="{{!item.read}}" class="w-0.5n h-0.5n rounded-full bg-accent"></view>
+        </view>
       </view>
       <text wx:if="{{item.quoteText}}" class="block mt-1 text-26rpx text-page-on/50 truncate">{{item.quoteText}}</text>
     </view>
