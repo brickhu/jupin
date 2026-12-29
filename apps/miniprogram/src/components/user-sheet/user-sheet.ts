@@ -208,20 +208,14 @@ Component({
             challenges: p?.challengedRounds ?? 0,
             streak: p?.streak?.streakDays ?? 0,
             wordStats: this.data.wordCount,
+            vocab: this.data.vocabDueCount,
           }
           const n = countMap[m.key]
           /**
-           * ⚠️ 生词本那个数字是「**今天待复习**」而不是总数 —— 它要促成一个动作，
-           *    所以写「今天 N」；0 个就整块不显示（不画「今天 0」）。
+           * ⭐ 生词本那个数字是「**当前到期待复习**」（SM-2 `dueCount`）——
+           *    用户 2026-12-29 定：0 也要显示 `0`，不再隐藏。
            */
-          const auto =
-            m.key === 'vocab'
-              ? this.data.vocabDueCount > 0
-                ? COPY.messages.common.todaySpace + this.data.vocabDueCount
-                : ''
-              : n === undefined
-                ? ''
-                : String(n)
+          const auto = n === undefined ? '' : String(n)
           return { ...m, label: m.label ?? auto }
         }),
       })

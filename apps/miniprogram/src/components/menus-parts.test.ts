@@ -51,4 +51,13 @@ describe('menus / menu-item', () => {
     )
     expect(read('../lib/icon-names.ts')).toContain("'local:heart-outline'")
   })
+
+  it('⭐ 用户面板「生词复习」右侧显示到期待复习数，0 也显示 0', () => {
+    const src = read('user-sheet/user-sheet.ts')
+    expect(src).toContain('vocab: this.data.vocabDueCount')
+    expect(src).toContain("const auto = n === undefined ? '' : String(n)")
+    expect(src).not.toContain('todaySpace')
+    expect(src).toContain('vocabDueCount: 0')
+    expect(src).toContain('vocabDueCount: vocab.value.dueCount')
+  })
 })
