@@ -9,9 +9,10 @@
 | 项 | 值 |
 |---|---|
 | AppID | `wxc0418392e9116a01` |
-| 环境 | dev = `dev-d9gwooc6u41c18bd0` ／ prod = `prod-9gjwc01kcd98d6d1` |
+| 环境 | dev = `dev-d9gwooc6u41c18bd0` ／ prod = `prod-d9gx0cjeb98e28b2d` |
 | 服务名 | **`jupin`**（`MP_CLOUD_SERVICE`；写错报 `-601031`） |
 | 公网域名(dev) | `https://jupin-357392-12-1258596499.sh.run.tcloudbase.com`（前缀跟服务名走；旧的 `jushuo-…` / `jupin-219743-…` 已 404） |
+| 公网域名(prod) | `https://jupin-375569-11-1258596499.sh.run.tcloudbase.com` |
 | 数据库 | 云托管 MySQL，内网 `MYSQL_ADDRESS`（`10.x.x.x:3306`） |
 
 ## 2. 发布通道（先认清哪条路是活的）
@@ -122,7 +123,7 @@
 | **`dev`** | **dev 环境**（push 触发云托管流水线） | 仅构建检查 | 容器启动时自动迁移 |
 | **`main`** | **prod 环境**（合并即部署） | 仅构建检查 | 容器启动时自动迁移 |
 
-⚠️ 小程序**不按分支分环境**：三种模式在构建期一起烘进包，由 `config.ts` 运行时按平台与版本分流（模拟器→本机、开发版/体验版→dev、正式版→prod），所以小程序只上传一次，只有后端分环境部署。
+⚠️ 小程序**不按分支分环境**：三种模式在构建期一起烘进包，由 `config.ts` 运行时按平台与版本分流（模拟器→本机、开发版→dev、体验版/正式版→prod），所以小程序只上传一次，只有后端分环境部署。
 
 | Secrets | 级别 | 从哪来 |
 |---|---|---|
@@ -173,12 +174,12 @@ curl https://jupin-357392-12-1258596499.sh.run.tcloudbase.com/health
 | 环境 | 谁在用 | API 通道 | 云托管环境 | 服务 |
 |---|---|---|---|---|
 | **local** | 模拟器 | `wx.request` → `http://localhost:8899` | dev（仅对象存储） | 本机 Docker |
-| **dev** | 真机调试 / 预览 / 体验版 | `wx.cloud.callContainer` | `dev-d9gwooc6u41c18bd0` | `jupin` |
-| **prod** | 正式版（release） | `wx.cloud.callContainer` | `prod-9gjwc01kcd98d6d1` | `jupin` |
+| **dev** | 真机调试 / 预览（开发版） | `wx.cloud.callContainer` | `dev-d9gwooc6u41c18bd0` | `jupin` |
+| **prod** | 体验版（trial）/ 正式版（release） | `wx.cloud.callContainer` | `prod-d9gx0cjeb98e28b2d` | `jupin` |
 
-分流不用手改：`wx.getDeviceInfo().platform`（`devtools`/`ios`/`android`）+ `wx.getAccountInfoSync().miniProgram.envVersion`（`develop`/`trial`/`release`）→ `devtools→local`；`release→prod`；其余 → `dev`。
+分流不用手改：`wx.getDeviceInfo().platform`（`devtools`/`ios`/`android`）+ `wx.getAccountInfoSync().miniProgram.envVersion`（`develop`/`trial`/`release`）→ `devtools→local`；`develop→dev`；`trial/release→prod`。模拟器优先：在开发者工具里打开体验版/正式版也走 local。
 
-⚠️ **体验版也指 dev**：否则测试成绩会写进正式榜单。临时强制环境用 `ENV_OVERRIDE`（验完改回 `null`）。
+⚠️ **体验版与正式版共用 prod 数据库**：体验版的测试成绩会进入正式榜单，不要用体验版跑批量脏数据。临时强制环境用 `ENV_OVERRIDE`（验完改回 `null`）。
 
 **小程序配置是构建期注入的**（小程序没有 `process.env`）：根目录 `.env` 的 `MP_*` → `build.mjs`（经 `tools/env.mjs`）→ esbuild `define` → `config.ts` 的 `__MP_*__` 常量。
 

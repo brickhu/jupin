@@ -4,8 +4,7 @@
  *   ┌──────────────────────────────────────────────────────────────┐
  *   │  模拟器（开发者工具）       → local  → 本机 Docker           │
  *   │  真机调试 / 预览（开发版）   → dev    → 云托管 dev 环境       │
- *   │  体验版                     → dev    → 云托管 dev 环境       │
- *   │  正式版（release）          → prod   → 云托管 prod 环境      │
+ *   │  体验版 / 正式版             → prod   → 云托管 prod 环境      │
  *   └──────────────────────────────────────────────────────────────┘
  *
  * ⚠️⚠️ 本文件里**不允许出现任何字面量部署坐标**（环境 ID / 服务名 / 地址）。
@@ -32,6 +31,7 @@
 //    不要 import 它们，也不要给它们赋值。
 // ----------------------------------------------------------------
 import { COPY } from './copy/zh-CN'
+import { resolveEnvFor, type EnvName } from './lib/env-routing'
 declare const __MP_LOCAL_API_URL__: string
 declare const __MP_DEV_ENV_ID__: string
 declare const __MP_PROD_ENV_ID__: string
@@ -40,7 +40,7 @@ declare const __MP_BUILD_TIME__: string
 declare const __MP_SHARE_FONT_URL_DEV__: string
 declare const __MP_SHARE_FONT_URL_PROD__: string
 
-export type EnvName = 'local' | 'dev' | 'prod'
+export type { EnvName } from './lib/env-routing'
 
 export interface EnvConfig {
   /** API 传输通道：'http' = wx.request 打 httpUrl；'container' = wx.cloud.callContainer */
@@ -75,10 +75,10 @@ const ENVS: Record<EnvName, EnvConfig> = {
   // 本机 Docker。API 走 wx.request；文件仍走 dev 的对象存储。
   local: { transport: 'http', httpUrl: __MP_LOCAL_API_URL__, cloudEnvId: __MP_DEV_ENV_ID__ },
 
-  // 云托管 dev 环境。开发版（真机调试 / 预览）与体验版用这个。
+  // 云托管 dev 环境。真机调试 / 预览（开发版）用这个。
   dev: { transport: 'container', httpUrl: '', cloudEnvId: __MP_DEV_ENV_ID__ },
 
-  // 云托管 prod 环境。正式版用这个。
+  // 云托管 prod 环境。体验版与正式版都用这个。
   prod: { transport: 'container', httpUrl: '', cloudEnvId: __MP_PROD_ENV_ID__ },
 }
 
@@ -141,28 +141,19 @@ function detectEnvVersion(): string {
 }
 
 /**
- * ⭐⭐ **自动分流规则**（用户 2026-12-07 定：体验版改回 dev 沙箱）：
+ * ⭐⭐ **自动分流规则**（用户 2026-12-29 定）：
  *
  *    模拟器              ⇒ **local**（本机 mock，不碰钱）
- *    真机调试 / 预览     ⇒ **dev**（沙箱）
- *    **体验版（trial）** ⇒ **dev**（沙箱）
- *    正式版（release）   ⇒ **prod**（现网）
+ *    真机调试 / 预览     ⇒ **dev**（开发环境）
+ *    体验版（trial）     ⇒ **prod**（新正式环境）
+ *    正式版（release）   ⇒ **prod**（新正式环境）
  *
- * ⚠️ 体验版为什么不走 prod：它的成绩会写进**正式榜单** ——
- *    对一个以「竞技场排名」为核心的产品，测试者刷出的分数就是脏数据。
- *    ⇒ 体验版只用于"功能验证"，走 dev；要验现网就用正式版。
+ * ⚠️ 体验版的测试成绩会写入正式库，不要拿体验版跑批量测试数据。
  * ⚠️ 代价：微信消息推送一个 AppID 只能指一个环境，
- *    所以推送的目标环境要和"你主要用哪个版本测"对齐（当前指向 dev）。
+ *    所以推送的目标环境要和"你主要用哪个版本测"对齐。
  */
 function resolveEnv(): EnvName {
-  // 模拟器一律打本机
-  if (detectPlatform() === 'devtools') return 'local'
-
-  const version = detectEnvVersion()
-  /** ⭐ 只有正式版走现网 */
-  if (version === 'release') return 'prod'
-  /** ⚠️ 体验版（trial）与开发版（develop）都走 dev 沙箱 —— 不污染正式榜单 */
-  return 'dev'
+  return resolveEnvFor(detectPlatform(), detectEnvVersion())
 }
 
 /**
@@ -224,4 +215,3 @@ export const TARGET =
  *    届时这里要改（值见 prd §7.7 与 docs/research/rewarded-ad-channel.md）。
  */
 export const AD_UNIT_ID = 'adunit-04750c1a391e3d72'
-

@@ -704,7 +704,7 @@ XPAY_ENV: target === 'dev' ? '1' : '0'
 
 ~~~
 dev ： https://jupin-357392-12-1258596499.sh.run.tcloudbase.com/api/pay/notify
-prod： https://jupin-219740-12-1258596499.sh.run.tcloudbase.com/api/pay/notify
+prod： https://jupin-375569-11-1258596499.sh.run.tcloudbase.com/api/pay/notify
 ~~~
 
 ⚠️⚠️ **推送 URL 大概只能配一个地址**（官方没有说可以按环境分开配）—— 那 dev 和 prod 就会抢同一个回调。

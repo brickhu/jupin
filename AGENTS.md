@@ -212,7 +212,7 @@ pnpm dev:mp          # 小程序 esbuild --watch
 | 项 | 值 |
 |---|---|
 | AppID / 服务 | `wxc0418392e9116a01` / `jupin` |
-| dev / prod 环境 | `dev-d9gwooc6u41c18bd0` / `prod-9gjwc01kcd98d6d1` |
+| dev / prod 环境 | `dev-d9gwooc6u41c18bd0` / `prod-d9gx0cjeb98e28b2d` |
 | dev 域名 | `https://jupin-357392-12-1258596499.sh.run.tcloudbase.com` |
 
 - **发布**：push 到 `dev` / `main` → **云托管控制台流水线**构建部署。
@@ -221,7 +221,7 @@ pnpm dev:mp          # 小程序 esbuild --watch
 - 手动部署 `pnpm deploy:dev` 是备用路径，受 CLI 上传 2 MiB 限制。
 - ⚠️ 平台侧七条坑、真机前置清单、计费、迁移、环境变量注入等**全部在 [docs/ops/deploy.md](docs/ops/deploy.md)**，别在这里重复。
 
-**三环境**：`local`（模拟器 → 本机 Docker）· `dev`（真机 / 体验版）· `prod`（正式版）；分流在 `config.ts` 按平台 + 版本自动进行，体验版也指 dev。
+**三环境**：`local`（模拟器 → 本机 Docker）· `dev`（真机开发版 / 预览）· `prod`（体验版 / 正式版）；分流在 `config.ts` 按平台 + 版本自动进行。
 **环境变量**：根目录四份 `.env`（`.env` 公用 / `.env.local` / `.env.dev` / `.env.prod`），优先级 `进程变量 > .env.<mode> > .env`（唯一加载入口 [tools/env.mjs](tools/env.mjs)）。模板见 [.env.example](.env.example) 等；除 `*.example` 外全部 gitignore，绝不提交。
 
 ## 排错
