@@ -1,7 +1,6 @@
 import type { FavoriteItem } from '@jushuo/shared'
 
 import { listFavorites, setFavorite } from '../../../lib/api/client'
-import { ensureParticipation } from '../../../lib/participation'
 import { navPadTop } from '../../../lib/nav'
 import { noteMyFavoriteToggle } from '../../../lib/stats'
 import { backToHome } from '../../../lib/route'
@@ -17,6 +16,8 @@ import { COPY } from '../../../copy/zh-CN'
  * ⚠️ 收藏接口里虽然带了 `bestScore` / `attempts`，卡片刻意不读它：
  *    战绩的唯一来源是 `GET /api/user/participation/{articleId}`（写进**全局 store**，
  *    见 lib/participation）—— 两处各算一遍就会出现"收藏页说 80、首页说 83"。
+ * ⚠️ 本页卡片不读个人战绩，因此**不逐条预取参与状态**；点卡片回首页后，
+ *    首页只为当前句拉参与记录，避免「收藏有多少条就先发多少个请求」。
  *
  * ⭐ **列表（滚动 / 首屏加载 / 空态 / 错误态 / 卡片视觉）全部交给
  *    `components/sentence-list`** —— 与「标签浏览页」共用同一份实现；
@@ -56,12 +57,6 @@ Page({
       const res = await listFavorites()
       this.raw = res.items
       this.render()
-      /**
-       * ⭐⭐ 列表出来**之后**再拉这一屏的参与状态 —— 与首页/竞技场**同一条链路**
-       *    （`GET /api/user/participation/{articleId}` → 全局 store，见 lib/participation）。
-       * ⚠️ 不 await：列表先画出来；到货后由别的页面/弹层读 store 时已就绪。
-       */
-      void ensureParticipation(this.raw.map((r) => r.articleId))
     } catch (err) {
       // ⚠️ 失败时保留已有列表 —— 拉不到新的不该把已经看到的内容也清掉
       this.setData({ loading: false, error: (err as Error).message || COPY.messages.common.loadFailed })

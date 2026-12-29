@@ -129,7 +129,7 @@ describe('loadParticipation —— 三态与"不写不该写的"', () => {
   })
 })
 
-describe('ensureParticipation —— 列表批量版（所有句子列表都走这条）', () => {
+describe('ensureParticipation —— 列表批量版（需要参与状态的列表走这条）', () => {
   it('⭐ 一批句子各自拉一次，全部写进 store（一次 commit 写完整批）', async () => {
     store.applyProfile(profile())
     fetchParticipation.mockImplementation((id: string) => Promise.resolve(record(id)))

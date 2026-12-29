@@ -228,6 +228,11 @@ Page({
   /** 余额 + 第一页流水。品牌页面的「一次拉完」——不要拆成两个先后到达的空白 */
   async load() {
     this.setData({ error: '', loading: this.data.rows.length === 0 })
+    /**
+     * 商品配置是附属内容，与余额/流水互不依赖；两路同时发起，
+     * 但商品失败仍按原来的口径静默降级，不影响余额和流水。
+     */
+    const shopTask = fetchShopGoods().catch(() => null)
     try {
       const res = await fetchCookies()
       this.setData({
@@ -242,8 +247,8 @@ Page({
        * ⚠️ 充值区是附属内容：商品列表拉不到不能让余额 / 流水也整页失败 ——
        *    保留已画出的内容（或先不显示充值区），下次 load 再试。
        */
-      try {
-        const shop = await fetchShopGoods()
+      const shop = await shopTask
+      if (shop) {
         const unit = shop.items.find((g) => g.kind === GOODS_KIND.cookies) ?? null
         if (!unit) {
           this.setData({ cookieUnit: null, rechargeCanPay: false })
@@ -252,9 +257,8 @@ Page({
           const prev = this.data.cookieUnit ? Number(this.data.rechargeQty) : COOKIE_RECHARGE.min
           this.setRecharge(unit, normalizeCookieRechargeQuantity(prev))
         }
-      } catch {
-        /* 充不了就先没有入口；余额与流水照常可看 */
       }
+      /* 商品拉不到就先没有充值入口；余额与流水照常可看 */
     } catch (err) {
       // ⚠️ 失败时保留已经画出来的内容 —— 拉不到新的不该把看到的也清掉
       this.setData({ loading: false, error: (err as Error).message || COPY.messages.common.loadFailed })

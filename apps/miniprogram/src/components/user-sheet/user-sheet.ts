@@ -244,21 +244,24 @@ Component({
      *    写回 store 之后上面的订阅会重画，这里不用再 setData 一次。
      */
     async refresh() {
-      try {
-        me.applyProfile(await fetchMe())
-      } catch (err) {
-        console.warn('[user-sheet] 刷新用户资料失败：' + (err as Error).message)
-      }
       /**
-       * ⭐ 菜单右侧的数字（收藏数 / 生词本今日到期 / 读过的单词总量）—— **并行拉**：
-       *    串行会让面板在慢网下多等往返，而这三个数互不依赖。
+       * ⭐ `/me` 与菜单右侧的三个数字互不依赖，**四路一起发出**：
+       *    串行会让面板在慢网下多等一个 `/me` 往返。
        * ⚠️ 任何一个失败都只沿用上次的数字，不影响面板打开。
        */
+      const profileTask = fetchMe()
+        .then((profile) => {
+          me.applyProfile(profile)
+        })
+        .catch((err) => {
+          console.warn('[user-sheet] 刷新用户资料失败：' + (err as Error).message)
+        })
       const [fav, vocab, words] = await Promise.allSettled([
         listFavorites(),
         fetchVocabSummary(),
         fetchWordStats(),
       ])
+      await profileTask
       if (fav.status === 'fulfilled') this.setData({ favoritesCount: fav.value.items.length })
       if (vocab.status === 'fulfilled') this.setData({ vocabDueCount: vocab.value.dueCount })
       if (words.status === 'fulfilled') this.setData({ wordCount: words.value.totalWords })
