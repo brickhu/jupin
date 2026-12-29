@@ -31,7 +31,7 @@ export const TERMS = {
   evaluate: '评测',
   energy: '能量',
   difficulty: '难度',
-  points: '积分',
+  points: '经验',
   cookies: '饼干',
   streak: '连战',
   makeup: '补签',
@@ -107,7 +107,7 @@ export const COPY = {
     },
     // components/quote-share/quote-share.wxml
     quoteShare: {
-      shareQuote: '分享这一句',
+      shareQuote: '分享金句',
     },
     // components/sentence-list/sentence-list.wxml
     sentenceList: {
@@ -281,7 +281,7 @@ export const COPY = {
     // pages/me/participations/participations.wxml
     meParticipations: {
       noParticipations: '还没有参与过',
-      readSentences: '读过的句子',
+      readSentences: '读过的金句',
       retry: '重试',
     },
     // pages/me/points/points.wxml
@@ -622,10 +622,10 @@ export const COPY = {
       userSheet: {
         CookiesText: '0块',
         menuLabel: '敬请期待',
-        menuText: `读过的${TERMS.goldQuote}`,
+        menuText: `我的跟读`,
         menuText2: `喜欢的${TERMS.goldQuote}`,
-        menuText3: TERMS.vocabBook,
-        menuText4: '学习报告',
+        menuText3: "生词复习",
+        menuText4: '学习统计',
         menuText5: '个人主页',
       },
       // components/user-voice/user-voice.ts
