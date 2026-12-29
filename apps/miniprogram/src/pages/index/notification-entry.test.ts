@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
+import { COPY } from '../../copy/zh-CN'
+
 const read = (p: string) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf-8')
 const PAGE = read('./index.ts')
 const PAGE_WXML = read('./index.wxml')
@@ -24,6 +26,15 @@ describe('首页未读通知入口', () => {
   it('0 条灰字；有未读时强调色 + 闪烁（复用 animate-uv-blink）', () => {
     expect(PLAYER_WXML).toContain("unreadCount > 0 ? 'text-accent animate-uv-blink' : 'opacity-50'")
     expect(PLAYER_WXML).toContain('justify-center')
+  })
+
+  it('未加入用户不显示通知入口，改为操作提示', () => {
+    expect(PLAYER_WXML).toContain('wx:if="{{dockAccountJoined}}"')
+    expect(PLAYER_WXML).toContain('wx:else')
+    expect(PLAYER_WXML).toContain('{{copy.browseHint}}')
+    expect(COPY.components.player.browseHint).toBe('滑动切换金句，点击单词发音，长按词典')
+    expect(PLAYER).toContain('dockAccountJoined: info.accountJoined !== false')
+    expect(PLAYER).toContain('accountJoined')
   })
 
   it('player 只收未读数并抛事件，不自己发请求 / 跳页；页面绑定后进通知中心', () => {

@@ -158,6 +158,11 @@ export interface PlayItemInfo {
    *    缺省（老调用方 / 测试手写对象）按已知处理；withLiveData 会显式写。
    */
   participationReady?: boolean
+  /**
+   * ⭐ 账号是否已加入句拼（users 表有这一行）—— 决定首页浏览态底部是未读通知入口
+   *    还是操作提示。缺省（老调用方 / 测试手写对象）按已加入处理。
+   */
+  accountJoined?: boolean
   stats: PlayItemStats
   /** 参与人头像（最多 4 个；槽位预留由组件自己做） */
   avatars: string[]
@@ -227,6 +232,8 @@ export interface PlayItemInput {
   audio?: PlayItemInfo['audio']
   timing?: PlayItemTiming | null
   mine?: Partial<PlayItemMine> | null
+  /** ⭐ 账号是否已加入句拼（缺省 true，见 PlayItemInfo.accountJoined） */
+  accountJoined?: boolean
   stats?: Partial<PlayItemStats> | null
   avatars?: string[]
   fav?: boolean
@@ -275,6 +282,7 @@ export function buildPlayItemInfo(input: PlayItemInput): PlayItemInfo {
       rank: typeof mine.rank === 'number' ? mine.rank : null,
       pending: mine.pending ?? null,
     },
+    accountJoined: input.accountJoined !== false,
     stats: {
       participants: typeof stats.participants === 'number' ? stats.participants : null,
       favorites: typeof stats.favorites === 'number' ? stats.favorites : null,

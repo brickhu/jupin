@@ -457,6 +457,8 @@ Component({
     dockReady: false,
     dockLoading: true,
     dockJoined: false,
+    /** ⭐ 账号是否已加入句拼：已加入显示未读通知入口，未加入显示操作提示 */
+    dockAccountJoined: true,
     /** ⭐ 分数滚动：每一位的目标数字（h/t = -1 ⇒ 不显示该位） */
     dockScore: { h: -1, t: -1, o: 0, d: 0, showDot: true },
     dockScoreText: '',
@@ -1451,6 +1453,7 @@ Component({
       const rank = info.mine.rank ?? 0
       this.setData({
         dockJoined: info.mine.joined,
+        dockAccountJoined: info.accountJoined !== false,
         /** ⚠️ 参与未知不能画未参与 CTA：保持骨架，等 store 有结论后再 applyDock */
         dockReady: info.participationReady !== false,
         dockLoading: false,

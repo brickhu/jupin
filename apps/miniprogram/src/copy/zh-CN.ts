@@ -77,6 +77,7 @@ export const COPY = {
       attemptSuffix: `次${TERMS.challenge}`,
       bestPrefix: '最佳：',
       bestRecord: '最佳战绩',
+      browseHint: `滑动切换${TERMS.goldQuote}，点击单词发音，长按词典`,
       checkEnergyCost: `本次检测消耗20%${TERMS.energy}`,
       checking: '口语检测中...',
       followChallengeSlogan: `跟读${TERMS.goldQuote}，${TERMS.challenge}上榜`,

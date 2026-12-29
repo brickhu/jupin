@@ -129,6 +129,32 @@ describe('loadParticipation —— 三态与"不写不该写的"', () => {
   })
 })
 
+describe('participationReadyOf —— 底部参与态是否有结论', () => {
+  it('逐句参与记录已 loaded ⇒ 有结论', () => {
+    expect(
+      participation.participationReadyOf({ loaded: true, session: 'ready', accountJoined: true }),
+    ).toBe(true)
+  })
+
+  it('⭐⭐ 未加入句拼（session ready 且无账号）⇒ 直接有结论（未参与）', () => {
+    expect(
+      participation.participationReadyOf({ loaded: false, session: 'ready', accountJoined: false }),
+    ).toBe(true)
+  })
+
+  it('⚠️ 身份 pending / unknown 或已加入但参与未知 ⇒ 不能冒充有结论', () => {
+    expect(
+      participation.participationReadyOf({ loaded: false, session: 'pending', accountJoined: false }),
+    ).toBe(false)
+    expect(
+      participation.participationReadyOf({ loaded: false, session: 'unknown', accountJoined: false }),
+    ).toBe(false)
+    expect(
+      participation.participationReadyOf({ loaded: false, session: 'ready', accountJoined: true }),
+    ).toBe(false)
+  })
+})
+
 describe('ensureParticipation —— 列表批量版（需要参与状态的列表走这条）', () => {
   it('⭐ 一批句子各自拉一次，全部写进 store（一次 commit 写完整批）', async () => {
     store.applyProfile(profile())

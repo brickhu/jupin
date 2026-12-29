@@ -344,6 +344,30 @@ describe('player · 底部参与态', () => {
     expect(dock.dockReady).toBe(true)
     expect(dock.dockJoined).toBe(true)
   })
+
+  it('未加入账号：参与有结论时底部稳定就绪，CTA 态且不显示未读入口', async () => {
+    await import('./player')
+    const p = makeInstance()
+    ;(p.boot as () => void)()
+    const base = info('a1', 'one two')
+    const unjoined = {
+      ...base,
+      participationReady: true,
+      accountJoined: false,
+      mine: { ...base.mine, joined: false, bestScore: null },
+    }
+    ;(p as { data: Record<string, unknown> }).data.playItemInfo = unjoined
+    ;(p as { data: Record<string, unknown> }).data.state = 'browsing'
+    ;(p.syncFromProps as () => void)()
+    const dock = p.data as {
+      dockReady: boolean
+      dockJoined: boolean
+      dockAccountJoined: boolean
+    }
+    expect(dock.dockReady).toBe(true)
+    expect(dock.dockJoined).toBe(false)
+    expect(dock.dockAccountJoined).toBe(false)
+  })
 })
 
 

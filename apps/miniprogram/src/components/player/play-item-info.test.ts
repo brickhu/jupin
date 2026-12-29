@@ -22,6 +22,11 @@ describe('PlayItemInfo 契约', () => {
     expect(info.audio).toBeNull()
     expect(info.timing).toBeNull()
     expect(info.fav).toBe(false)
+    expect(info.accountJoined).toBe(true)
+  })
+
+  it('账号未加入句拼时 accountJoined=false（缺省按已加入，保持既有未读入口）', () => {
+    expect(buildPlayItemInfo({ ...base, accountJoined: false }).accountJoined).toBe(false)
   })
 
   it('人数确实是 0 时保留 0（0 是答案，不是未知）', () => {

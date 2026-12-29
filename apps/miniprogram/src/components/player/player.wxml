@@ -247,12 +247,13 @@
       </view>
     </view>
 
-    <!-- ⭐ 未读通知入口（替换原操作提示）：0 条灰字；有未读强调色 + 闪烁；点击由页面进通知中心 -->
-    <view class="flex items-center justify-center gap-1 mt-3 min-h-1n {{unreadCount > 0 ? 'text-accent animate-uv-blink' : 'opacity-50'}}"
+    <!-- ⭐ 已加入：未读通知入口（0 条灰字；有未读强调色 + 闪烁）；未加入：操作提示（prd §7.13） -->
+    <view wx:if="{{dockAccountJoined}}" class="flex items-center justify-center gap-1 mt-3 min-h-1n {{unreadCount > 0 ? 'text-accent animate-uv-blink' : 'opacity-50'}}"
           catchtap="onOpenNotifications">
       <ui-icon class="text-xs leading-none" name="local:alert" />
       <text class="text-xs leading-tight">{{unreadCount}} {{copy.unreadSuffix}}</text>
     </view>
+    <text wx:else class="block min-h-1n mt-3 text-center text-xs leading-tight opacity-50">{{copy.browseHint}}</text>
     </view>
     </block>
     <block wx:elif="{{phase === 'recording'}}">

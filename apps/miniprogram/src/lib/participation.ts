@@ -3,6 +3,7 @@ import type { ParticipationRecord } from '@jushuo/shared'
 import { fetchParticipation } from './api/client'
 import { isUnregistered } from './auth'
 import * as me from './store'
+import type { SessionState } from './store'
 
 /**
  * ⭐⭐ 「一句的参与状态」的**唯一取数入口** —— `GET /api/user/participation/{articleId}`。
@@ -33,6 +34,21 @@ const CONCURRENCY = 4
 
 /** 正在拉的句子 id → 这次请求的 Promise（同 id 的调用都 await 它，而不是直接返回） */
 const inflight = new Map<string, Promise<void>>()
+
+/**
+ * ⭐ 「我参没参与这一句」是否已经有结论。
+ *
+ * ⚠️ 未加入句拼（session ready 且没有 userInfo）的账号在库里没有行，
+ *    任何一句都不可能有参与记录 —— 不必等逐句参与接口，直接视为有结论（未参与）。
+ *    身份还是 pending / unknown 时不能猜（否则断网会把老用户画成未参与）。
+ */
+export function participationReadyOf(input: {
+  loaded: boolean
+  session: SessionState
+  accountJoined: boolean
+}): boolean {
+  return input.loaded || (input.session === 'ready' && !input.accountJoined)
+}
 
 /**
  * ⭐⭐ **批量取数**（列表用）：把这批句子的参与状态拉齐并写进 store。

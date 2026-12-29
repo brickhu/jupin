@@ -78,7 +78,7 @@ import { invalidateParticipation } from '../../lib/item-cache'
 import { saveNextBatch } from '../../lib/next-batch'
 import { loadPlayItemInfo } from '../../lib/play-item'
 import { newSeed } from '../../lib/playlist-queue'
-import { ensureParticipation, refreshParticipation } from '../../lib/participation'
+import { ensureParticipation, participationReadyOf, refreshParticipation } from '../../lib/participation'
 import { ROUTES, go } from '../../lib/route'
 import { ensureFavoriteCounts, ensureFolloweeNames, ensureStats, statsFreshnessOf } from '../../lib/stats'
 import { flushBehaviors, trackPause, trackSkip } from '../../lib/behaviors'
@@ -335,6 +335,9 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   let failedAt = -1
 
   let destroyed = false
+  /** ⭐ 全局 store 订阅：只在身份解析结果（session / uid）变化时补算当前句的参与态 */
+  let unsubMe: (() => void) | null = null
+  let identityKey = ''
 
   // ── 次要数据的本页缓存（收藏状态 / 头像；参与与统计走全局 store） ──
   const favCache: Record<string, boolean> = {}
@@ -363,6 +366,11 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   // ── 小工具 ──────────────────────────────────────────────────
   function titleOf(): string {
     return tag || BRAND.name
+  }
+
+  function identityKeyOf(): string {
+    const st = me.getState()
+    return st.session + ':' + (st.userInfo?.id ?? 0)
   }
 
   function setState(next: PlayerState): void {
@@ -397,6 +405,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   /** 从 store / 本页缓存里把"活数据"（参与 / 统计 / 头像 / 收藏）拼进一句 */
   function withLiveData(info: PlayItemInfo): PlayItemInfo {
     const id = info.articleId
+    const st = me.getState()
+    const accountJoined = st.userInfo !== null
     const participation = me.participationOf(id)
     const record = participation.record
     const stats = me.getArticleStats(id)
@@ -411,8 +421,18 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     const participants = knownCounts.length > 0 ? Math.max(...knownCounts) : null
     return {
       ...info,
-      /** true = 有结论（参与 / 明确没参与）；false = 还不知道 ⇒ applyDock 画骨架 */
-      participationReady: participation.loaded,
+      /**
+       * true = 有结论（参与 / 明确没参与）；false = 还不知道 ⇒ applyDock 画骨架。
+       * ⚠️ 未加入句拼（session ready 且无 userInfo）在库里没有行，逐句参与必然是
+       *    「未参与」—— 不要等逐句接口，否则冷启动身份解析与句子加载的先后会让底部闪没。
+       */
+      participationReady: participationReadyOf({
+        loaded: participation.loaded,
+        session: st.session,
+        accountJoined,
+      }),
+      /** 未加入用户的底部显示操作提示，不给通知入口（见 player.wxml / prd §7.13） */
+      accountJoined,
       mine: {
         joined: !!record && !!record.bestSubmissionId,
         bestScore: record ? Number(record.bestScore) : null,
@@ -2048,6 +2068,29 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   // ── 页面生命周期 ────────────────────────────────────────────
   function onLoad(options?: Record<string, string | undefined>): void {
     destroyed = false
+    unsubMe?.()
+    identityKey = identityKeyOf()
+    /**
+     * ⭐ 身份从 pending/unknown 变成 ready（或换号）时才补算当前句：
+     *    · 未加入 ⇒ ensureParticipation 直接落「未参与」，patchCurrent 让底部立刻就绪；
+     *    · 已加入 ⇒ 补拉这一句的参与记录后再 patchCurrent。
+     * ⚠️ 只在身份变化这个离散事件上动作，不跟每一次 store 广播（见 store.subscribe 注释）。
+     */
+    unsubMe = me.subscribe(() => {
+      if (destroyed) return
+      const nextKey = identityKeyOf()
+      if (nextKey === identityKey) return
+      identityKey = nextKey
+      const st = me.getState()
+      if (st.session !== 'ready' && !st.userInfo) return
+      const id = current?.articleId ?? ''
+      if (!id) return
+      void ensureParticipation([id])
+        .then(() => {
+          if (!destroyed && current?.articleId === id) patchCurrent(id)
+        })
+        .catch(() => {})
+    })
     /** ⭐ 分享链接的“首屏不自动播”：页面在带 participation 时传 autoplay=false */
     firstAutoplay = String(options?.autoplay ?? '') !== 'false'
     const id = typeof options?.articleId === 'string' ? options.articleId : ''
@@ -2083,6 +2126,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
 
   function onUnload(): void {
     destroyed = true
+    unsubMe?.()
+    unsubMe = null
     stopPoll()
     if (viewTimer !== null) clearTimeout(viewTimer)
     viewTimer = null
