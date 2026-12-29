@@ -1136,7 +1136,7 @@ export const checkinReminders = mysqlTable('checkin_reminders', {
  *
  * ⚠️ 为什么落库而不是写死在代码里：价格必须**和小程序里显示的一致**，
  *    而小程序审核要 1–3 天 —— 把价格绑在发版上，促销/调价就废了。
- *    与 reward_rules 是同一个判断：**能被运营改的东西不要写死在代码里**。
+ *    落库后改价不必发版。
  *
  * ⚠️ 但**下单时必须快照**（见 payments 的 goods_code / goods_amount）：
  *    商品以后改了，历史订单必须还是当时那个商品 —— 改配置不追溯。
@@ -1261,69 +1261,11 @@ export const favorites = mysqlTable('favorites', {
 ])
 
 /* ================================================================== */
-/* ⭐ 解冻卡 / 奖励 / 能量流水                                           */
-/*    规格：docs/design/reward-system.md 与 docs/design/growth-and-energy.md */
+/* ⭐ 能量流水                                                           */
+/*    规格：docs/design/growth-and-energy.md                              */
 /* ================================================================== */
 
 
-
-/**
- * ⭐ 奖励规则 —— **可配置**，于是运营改阈值不用发版。
- *
- * ⚠️ trigger 是**封闭枚举**（streak_milestone / sentence_top_exceed / daily_topup），
- *    不是自由表达式。加新触发点要发版，但不改求值器 ——
- *    自由表达式引擎没法测、也没法向用户解释，而「弹性可配置」要的是
- *    **阈值和数量**可配，不是**逻辑**可配。
- *
- * ⚠️ 改配置**不追溯**：规则只对 starts_at 之后的事件生效。
- *    改配置 = 停旧规则 + 起新规则（这也是「必须落库」的根本原因）。
- */
-export const rewardRules = mysqlTable('reward_rules', {
-  id: int('id').autoincrement().primaryKey(),
-  /** 规则标识，唯一。grantReward 的幂等键里有它 */
-  code: varchar('code', { length: 64 }).notNull().unique(),
-  trigger: varchar('trigger', { length: 32 }).notNull(),
-  /** 结构化参数（阈值 / N 等），JSON */
-  params: text('params'),
-  /** 只剩 energy —— unfreeze 那种商品 2026-10 已作废 */
-  rewardKind: varchar('reward_kind', { length: 16 }).notNull(),
-  rewardAmount: int('reward_amount').notNull(),
-  enabled: boolean('enabled').notNull().default(true),
-  /** 生效时间 —— 只对之后的事件生效（不追溯） */
-  startsAt: datetime('starts_at', { mode: 'date', fsp: 3 }),
-  /** 上限：防正反馈失控（奖励发能量 ⇒ 多读 ⇒ 更多提交 ⇒ 更多奖励） */
-  dailyCap: int('daily_cap'),
-  lifetimeCap: int('lifetime_cap'),
-  createdAt: datetime('created_at', { mode: 'date', fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),
-})
-
-/**
- * ⭐ 奖励发放流水 —— **幂等键就在这里**。
- *
- * ⚠️⚠️ unique(rule_code, ref_type, ref_id, user_id) 是整套奖励系统的安全底：
- *    重放、补跑、并发、改配置，全靠它兜底。没有它，同一次挑战会被发好几次。
- *
- * ⚠️ ref_id 用 **submission_id**，不是 article_id：
- *    规则 B 是「每次破纪录都发」，用 article_id 做键会导致一个人在同一句上
- *    一辈子只发一次。
- *
- * ⚠️ reward_kind / reward_amount 存的是**快照** —— 规则后来改了，
- *    历史发放记录也不该跟着变。
- */
-export const rewardGrants = mysqlTable('reward_grants', {
-  id: int('id').autoincrement().primaryKey(),
-  userId: int('user_id').notNull().references(() => users.id),
-  ruleCode: varchar('rule_code', { length: 64 }).notNull(),
-  /** submission | day | purchase */
-  refType: varchar('ref_type', { length: 16 }).notNull(),
-  refId: varchar('ref_id', { length: 64 }).notNull(),
-  rewardKind: varchar('reward_kind', { length: 16 }).notNull(),
-  rewardAmount: int('reward_amount').notNull(),
-  createdAt: datetime('created_at', { mode: 'date', fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),
-}, (t) => [
-  uniqueIndex('reward_grants_idem_idx').on(t.ruleCode, t.refType, t.refId, t.userId),
-  index('reward_grants_user_idx').on(t.userId, t.createdAt),
-])
 
 /**
  * ⭐ 能量流水 —— **流水是真相，users.energy 是缓存**。
@@ -1335,7 +1277,7 @@ export const rewardGrants = mysqlTable('reward_grants', {
  *    理由完整地写在 cookie_ledger 的注释里（别把它们合并，先看那段）。
  *
  * reason 取值：daily_topup / purchase / challenge_hold / challenge_release / admin /
- * 以及奖励规则的 code。
+ * ad_reward / exchange / infinite_pass 等，以 services/energy.ts 的枚举为准。
  *
  * ⚠️ unique(reason, ref_type, ref_id, user_id) 是**一次性发放**的幂等键：
  *    同一条 submission 的 hold 只会有一行、同一天的 topup 只会有一行。

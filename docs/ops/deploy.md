@@ -303,3 +303,19 @@ pnpm deploy:dev              # 手动发布（注意 §2 的限制）
   随后应用 `0107_drop_legacy_tables.sql`。
 - ⚠️ 历史迁移 `0069_wipe_user_history.sql` 里的 `DELETE FROM reviews` 是历史记录，不修改；
   当前清库脚本 `wipe-history.ts` 已移除 `reviews`，避免表删除后执行失败。
+
+## 16. B502 休眠奖励系统移除
+
+迁移 `0109_drop_reward_system.sql` 删除 `reward_rules` 与 `reward_grants` 两张废弃表；
+同时已移除结算里的奖励求值、启动时的默认规则种子、`services/rewards.ts` 及共享常量。
+
+- **迁移前先记录行数**（只读）：
+  ```sql
+  SELECT COUNT(*) AS rules FROM reward_rules;
+  SELECT COUNT(*) AS grants FROM reward_grants;
+  ```
+  若目标环境 `reward_grants` 非零，先导出该表留档再迁移；没有发放流水则无需保留配置规则。
+- **本地 2026-12-29 执行前记录**：`reward_rules` 1 行（`sentence_top_record`，`enabled=0`，从未启用），
+  `reward_grants` 0 行；没有历史奖励账务，故无需额外归档，直接应用 `0109_drop_reward_system.sql`。
+- 奖励规则代码（`sentence_top_record` / `sentence_top_exceed`）和对应能量奖励已不再参与结算；
+  现行结算只结算连战、饼干与积分。

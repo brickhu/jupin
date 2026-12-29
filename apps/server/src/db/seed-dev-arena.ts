@@ -3,7 +3,6 @@ import { count, eq } from 'drizzle-orm'
 import { addDays, today } from '@jushuo/shared'
 
 import { cookieLedger, users } from './schema'
-import { RULE_CODE } from '../services/rewards'
 import { participationIdOf } from '@jushuo/shared'
 import { rebuildParticipations } from '../services/participations'
 

@@ -423,7 +423,7 @@ export interface EnergyLedgerItem {
   delta: number
   /** 服务端的 reason 原文 */
   reason: string
-  /** submission | day | purchase | reward */
+  /** submission | day | purchase | ad | exchange | admin 等（见 services/energy.ts） */
   refType: string
   refId: string
   /** ISO 时间串 */

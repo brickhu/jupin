@@ -74,7 +74,6 @@ const P = {
   authRoute: 'apps/server/src/routes/auth.ts',
   shopRoute: 'apps/server/src/routes/shop.ts',
   settle: 'apps/server/src/services/settle.ts',
-  rewards: 'apps/server/src/services/rewards.ts',
   goods: 'apps/server/src/services/goods.ts',
   order: 'apps/server/src/services/order.ts',
   admin: 'tools/admin/server.ts',
@@ -214,9 +213,6 @@ const TABLE_OWNERS: Record<string, TableRule> = {
   // 每日排期：轮转与运营排期都走同一模块（docs 1.7 的两套之一）
   goods: { owners: [P.goods], note: 'services/goods.ts' },
   payments: { owners: [P.order], note: 'services/order.ts 下单 / 支付回调' },
-  reward_rules: { owners: [P.rewards], note: 'services/rewards.ts' },
-  // 奖励发放：幂等键 (reason, ref_type, ref_id, user_id) 就在这张表（docs 1.4）
-  reward_grants: { owners: [P.rewards], note: 'grantReward' },
   // 解冻卡：一张卡一行，发放 / 领取 / 使用各有一个唯一函数（docs 1.10）
   // 一次朗读 + 一次评测（同一行）：受理/可见性在路由，评测列在 scoring（docs 1.2 / 1.3）
   submissions: {
@@ -236,7 +232,6 @@ const TABLE_OWNERS: Record<string, TableRule> = {
       P.cookies,
       P.streak,
       P.settle,
-      P.rewards,
       P.scoring,
     ],
     note: '按列分工，见 COLUMN_OWNERS；表级只兜底没登记的列',
@@ -284,7 +279,6 @@ const COLUMN_OWNERS: Record<string, Record<string, string[]>> = {
      *    代码里 `grantCookies` 是 settle 调用的，所以所有者写 settle 而不是 cookies.ts。
      */
     cookies: [P.cookies],
-    // 发卡记账位：grantReward 成功后由 rewards 推进（docs 1.4 / 1.10）
     // 无效提交计数（防刷）
     invalid_count: [P.scoring],
     invalid_date: [P.scoring],
@@ -436,9 +430,9 @@ const EXEMPTIONS: Exemption[] = [
       /**
        * ⚠️ 一个 (文件, 表) 一条。它既要造用户与提交，也要：
        *    · **直接插一条悬空行**来测"进程崩了之后清扫会不会整行删掉"（那条路没法从接口造）；
-       *    · 跑完**把自己造的用户整个删掉**（按外键顺序，含出分发的奖励）。
+       *    · 跑完**把自己造的用户整个删掉**（按外键顺序）。
        */
-      tables: ['users', 'submissions', 'participations', 'energy_ledger', 'reward_grants'],
+      tables: ['users', 'submissions', 'participations', 'energy_ledger'],
       why:
         '端到端业务流测试：对着真实服务跑一遍「上传→受理→检测→落库→历史卡」，' +
         '它要自己造一个测试用户并给能量（raw 写 users）—— 跑完把能量清零，' +
@@ -457,11 +451,10 @@ const EXEMPTIONS: Exemption[] = [
         'submissions',
         'participations',
         'energy_ledger',
-        'reward_grants',
       ],
       why:
         '并发撞号测试：同时提交 N 次，验证服务端不崩（撞唯一键不能让异常逃逸）' +
-        '且序号恰好 1..N。它自建用户、造提交，跑完按外键顺序清理（含出分发的奖励）。',
+        '且序号恰好 1..N。它自建用户、造提交，跑完按外键顺序清理。',
     },
   {
     audit: '#11',
@@ -483,12 +476,12 @@ const EXEMPTIONS: Exemption[] = [
     audit: '#13',
     file: 'apps/server/src/db/seed-dev-arena.ts',
     tables: ['users', 'submissions', 'cookie_ledger'],
-    why: 'dev 假数据要造「已结算过」的形状（直写 streak / 直插 scored 行 / 直发饼干），绕开 settle+grantReward；只在本地跑，且末尾已补 rebuildParticipations。',
+    why: 'dev 假数据要造「已结算过」的形状（直写 streak / 直插 scored 行 / 直发饼干），绕开 settle；只在本地跑，且末尾已补 rebuildParticipations。',
   },
   {
     audit: '#14',
     file: 'apps/server/scripts/settle-smoke.ts',
-    tables: ['energy_ledger', 'reward_grants', 'submissions', 'users'],
+    tables: ['energy_ledger', 'submissions', 'users'],
     why: '结算冒烟：自建探针账号、自清自己造的行（AGENTS.md 要求「只删自己造的」）；必须要能直插 scored 行。',
   },
   {

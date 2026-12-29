@@ -56,46 +56,6 @@ export async function highestInSentence(
   return row?.best === null || row?.best === undefined ? null : Number(row.best)
 }
 
-/**
- * ⭐ 该场的**榜单分数快照** —— 每个参与者取历史最高分、**一人一条**。
- *
- * ⚠️ 与榜单**同一个口径**（用户能自己对着榜单核对位置），但它**故意读 submissions
- *    而不是 participations**：参数要排除**当前这一次提交**，
- *    而参与记录里只留了最高那一条 —— 如果最高分恰好是本次，
- *    从参与记录里根本答不出「排除它之后我还剩多少」。
- *    这是「某一次结算时刻的快照」，不是「榜单读数」，所以两边分工不同。
- *
- * ⚠️ 一人一条同样重要：一个用户在同一句挑战 100 轮，只有最高分那一次算数 ——
- *    否则一个人反复读就能把「全场最高分」刷高（奖励规则 B 用它当基准）。
- */
-export async function arenaSnapshot(
-  articleId: string,
-  excludeSubmissionId: string,
-  tx: Executor = db,
-): Promise<number[]> {
-  const rows = await tx
-    .select({ best: MAX_SCORE })
-    .from(submissions)
-    .where(
-      and(
-        eq(submissions.articleId, articleId),
-        eq(submissions.status, 'scored'),
-        /**
-         * ⚠️⚠️ 这里说的是"**与榜单同一个口径**"，而榜单读的是 `participations` ——
-         *    它只认**已确认**的提交（见 record-rule.ts）⇒ 这里也必须带上，
-         *    否则分位会用一个"没算数的分"算出来，用户对着榜单核不上。
-         */
-        countedAsRecord(),
-        ne(submissions.id, excludeSubmissionId),
-      ),
-    )
-    .groupBy(submissions.userId)
-
-  return rows
-    .map((r) => (r.best === null || r.best === undefined ? Number.NaN : Number(r.best)))
-    .filter((v) => Number.isFinite(v))
-}
-
 export interface CookieComputation extends CookieAward {
   /** 记账依据 —— 回看结果页要能回答「还差多少」与「为什么是这个数」 */
   meta: Record<string, unknown>

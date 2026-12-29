@@ -24,7 +24,7 @@ import { energyLedger, users } from '../db/schema'
  *    · 结算 —— 成功实扣、失败解锁退回
  */
 
-/** 流水的 reason 取值。奖励规则的 code 也走这个字段 */
+/** 流水的 reason 取值 */
 /**
  * ⚠️⚠️⚠️ **哪几个函数自己开事务 —— 别在别人的事务里调它们**
  *
@@ -314,7 +314,7 @@ export async function recordInfinitePassPurchase(
 }
 
 /**
- * ⭐ 入账的**事务内实现** —— 供 grantEnergy 与奖励系统共用。
+ * ⭐ 入账的**事务内实现** —— 供 grantEnergy 与需要同事务入账的调用共用。
  *
  * ⚠️ 幂等键是 (reason, refType, refId, user)：同一条规则对同一个对象只发一次。
  *    重放、补跑、并发、改配置，全靠它兜底。
@@ -408,9 +408,9 @@ export async function spendEnergy(
 }
 
 /**
- * ⭐ 入账（充值 / 行为奖励 / 运营补偿）—— **奖励系统唯一的下发口**。
+ * ⭐ 入账（充值 / 行为奖励 / 运营补偿）。
  *
- * ⚠️ reason 传奖励规则的 code（比如 streak_freeze_7），这样流水能追溯到规则。
+ * ⚠️ reason 由调用方给（如 purchase / admin / ad_reward），这样流水能追溯到来源。
  *
  * @returns 是否真的发了（false = 幂等命中 / 已发过 / 金额非正）
  */

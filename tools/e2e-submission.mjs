@@ -249,11 +249,10 @@ check('悬空行被整行删掉（不是标成"未出分"留在历史里）', sw
 
 // ---- 清理：把造出来的测试用户**整个删掉**（别每次跑都留一个孤儿账号）----
 //
-// ⚠️ 顺序按外键：出分那一把会发奖励（reward_grants.user_id → users.id），
-//    不先删它就会 1451（实测踩过）。这里刻意**逐条写出来**而不做成数组循环 ——
+// ⚠️ 顺序按外键：participations/submissions 指向 users，必须按依赖顺序清理。
+//    这里刻意**逐条写出来**而不做成数组循环 ——
 //    数据所有权守门要静态解析"哪个文件写了哪张表"，表名藏进数组它就扫不到。
 await conn.execute('DELETE FROM participations WHERE user_id = ?', [uid]).catch(() => {})
-await conn.execute('DELETE FROM reward_grants WHERE user_id = ?', [uid]).catch(() => {})
 await conn.execute('DELETE FROM energy_ledger WHERE user_id = ?', [uid]).catch(() => {})
 await conn.execute('DELETE FROM submissions WHERE user_id = ?', [uid]).catch(() => {})
 await conn.execute('DELETE FROM users WHERE id = ?', [uid]).catch(() => {})

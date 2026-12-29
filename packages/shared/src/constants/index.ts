@@ -388,19 +388,3 @@ export const COOKIE_PACKS: GoodsItem[] = [
  * ⚠️ 所有**面向支付**的商品价格都必须 >= 它（有测试守着）。
  */
 export const PAY_MIN_PRICE_FEN = 100
-
-/* ------------------------------------------------------------------ */
-/* ⭐ 奖励系统（见 docs/design/reward-system.md）                        */
-/* ------------------------------------------------------------------ */
-
-// ⚠️ 这里原来有两个常量：UNFREEZE_EVERY_DAYS（每 7 天发 1 张卡）与
-//    UNFREEZE_VALID_DAYS（卡的有效期 1 年）—— 2026-10 随解冻卡整体作废（prd §7.8）。
-
-/** 奖励规则 B 的绝对分门槛：得分必须 > max(全场最高分, 75) */
-export const TOP_RECORD_FLOOR = 75
-
-/**
- * ⚠️ 这里原来有一个 `ENERGY_REWARD_TOP_RECORD = 1`（奖励规则 B 的能量点数）——
- *    2026-09 删除：全仓库零引用（规则 B 的点数真相在 db 的 reward_rules 表，
- *    见 services/rewards.ts）。常量与配置表两份并存时，改一处不生效是最难查的那类问题。
- */

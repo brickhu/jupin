@@ -17,7 +17,7 @@ import { submissions } from '../db/schema'
  *
  * ⚠️ 调用方：`participations.ts` 的 `scoredOf`（参与记录/榜单）、
  *    `leaderboard.ts` 的 `getBestExcluding`（面板上的"前高"）、
- *    `cookies.ts` 的 `highestInSentence` / `arenaSnapshot`。
+ *    `cookies.ts` 的 `highestInSentence`。
  *    由 `confirm-semantics.test.ts` 盯着"别绕开它自己写条件"。
  */
 export function countedAsRecord() {

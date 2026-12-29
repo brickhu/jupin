@@ -34,7 +34,7 @@ const ARENA_WIDE_ALLOWED: Array<{ file: string; nth: number; why: string }> = [
   { file: 'services/leaderboard.ts', nth: 2, why: 'participantCount：参与人数=行数，按定义要数所有人' },
   { file: 'services/leaderboard.ts', nth: 3, why: 'getTopLeaderboard：全场榜，按定义要所有人的行' },
   { file: 'services/leaderboard.ts', nth: 4, why: 'aboveOfMe/belowOfMe：榜心上下文，where 里走 aheadOfMe/behindMe（都基于我的 userId）' },
-  { file: 'services/leaderboard.ts', nth: 5, why: 'arenaSnapshot：这一句的全场最高/人数，用于成长值判定' },
+  { file: 'services/leaderboard.ts', nth: 5, why: '榜单列表（全场）：按句子取所有已确认参与者的成绩与昵称头像' },
   { file: 'services/leaderboard.ts', nth: 6, why: '同上，另一处换算（名次→击败比例）' },
   { file: 'services/leaderboard.ts', nth: 7, why: 'getArenaStatsBatch 的 mine 分支：where 里已带 inIds + userId' },
   {

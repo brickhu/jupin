@@ -1,12 +1,11 @@
 import { eq, sql } from 'drizzle-orm'
 import { db } from '../src/db'
-import { articles, energyLedger, rewardGrants, submissions, users } from '../src/db/schema'
+import { articles, energyLedger, submissions, users } from '../src/db/schema'
 import { participationIdOf } from '@jushuo/shared'
 
 import { settle } from '../src/services/settle'
 import { readCookies } from '../src/services/cookies'
 import { readEnergy } from '../src/services/energy'
-import { ensureDefaultRules, listRules } from '../src/services/rewards'
 
 /**
  * ⭐ 结算的**冒烟测试** —— 不经过引擎，直接造几条成绩，看结算对不对。
@@ -26,16 +25,12 @@ async function cleanup() {
   if (!u) return
   // ⚠️ 顺序：所有指向 users 的表都要先清，否则外键拦着删不掉账号
   await db.delete(energyLedger).where(eq(energyLedger.userId, u.id))
-  await db.delete(rewardGrants).where(eq(rewardGrants.userId, u.id))
   await db.delete(submissions).where(eq(submissions.userId, u.id))
   await db.delete(users).where(eq(users.id, u.id))
 }
 
 async function main() {
   await cleanup()
-  // ⭐ 规则表空 = 什么都不发，而那是**静默**的 —— 冒烟前先补一次（幂等）
-  await ensureDefaultRules()
-
   // ⚠️ MySQL 没有 INSERT ... RETURNING，插完回查一次
   await db.insert(users).values({ openid: OPENID, nickname: '冒烟' })
   const [user] = await db.select().from(users).where(eq(users.openid, OPENID)).limit(1)
@@ -46,9 +41,6 @@ async function main() {
   if (arts.length < 2) throw new Error('句库不足 2 句，先灌内容')
   const a1 = arts[0] as { id: string }
   const a2 = arts[1] as { id: string }
-
-  console.log('规则：', (await listRules()).map((r) => r.code + ':' + r.trigger).join(', '))
-  console.log('')
 
   let n = 0
 
@@ -84,7 +76,6 @@ async function main() {
         ('streak=' + (r?.streakDays ?? '-')).padEnd(10) +
         ('本次饼干 ' + (r ? r.cookies.earned : '-')).padEnd(14) +
         ('累计 ' + g.total + '/可用 ' + g.balance).padEnd(18) +
-        ('奖 ' + (r ? r.rewards.map((x) => x.kind + 'x' + x.amount).join(',') || '无' : '-')).padEnd(14) +
         '能量=' + e,
     )
     return r

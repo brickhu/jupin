@@ -65,7 +65,6 @@
 | [article-data-model.md](design/article-data-model.md) | **句子的数据结构 v4（减法版）**（`lang` + 五槽 `LangProfile` / `audios` JSON 列（timing 跟音色走）/ 标点作为特殊 token（无 alignIndex）/ 难度直定 A–C / **tags 保留多值 + 内容侧受控词表** / `tips` 合并 advice+grammar / 3 期迁移） | **已对齐**（plan B135 ✅）；由 **B136–B139** 实施 |
 | [speaking-assessment.md](design/speaking-assessment.md) | **口语评测标准 v2**（四维重构 / 韵律自算 pitch / 权重标定 / 成绩单四层 / 决策模型边界） | **设计稿，未实施**；取代 [research/scoring-standard.md](research/scoring-standard.md) 的权重提案 |
 | [growth-and-energy.md](design/growth-and-energy.md) | 重定向桩 —— 成长体系与能量（历史设计） | **已归档** → [archive/design/growth-and-energy.md](archive/design/growth-and-energy.md) |
-| [reward-system.md](design/reward-system.md) | 重定向桩 —— 奖励 / 解冻卡（历史设计） | **已归档** → [archive/design/reward-system.md](archive/design/reward-system.md) |
 | [reading/SPEC.md](design/reading/SPEC.md) | 重定向桩 —— 已删除的 `pages/reading` 施工规格 | **已归档** → [archive/design/reading/SPEC.md](archive/design/reading/SPEC.md) |
 
 ### experiments/ —— 待执行的实验

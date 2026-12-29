@@ -17,8 +17,8 @@ import { COPY } from '../../../copy/zh-CN'
 
 /**
  * reason → 文案。
- * ⚠️ 只映射**固定的几个**；奖励规则的 code 不在这里硬编码（那会随规则表变），
- *    统一落到「奖励」—— 用户关心的是「多了点数」，不是哪条规则发的。
+ * ⚠️ 只映射**固定的几个**；未识别的 reason 统一落到「奖励」——
+ *    用户关心的是「多了点数」，不是具体来源。
  */
 const REASON_TEXT: Record<string, string> = {
   purchase: COPY.messages.common.recharge,
@@ -56,7 +56,7 @@ function toRow(item: EnergyLedgerItem): LedgerRow {
   const income = item.delta > 0
   return {
     id: item.id,
-    /** ⚠️ 认不出来的一律叫「奖励」：奖励规则的 code 会变，不该硬编码在端侧 */
+    /** ⚠️ 认不出来的一律叫「奖励」：新增 reason 不逼端侧跟着发版 */
     label: REASON_TEXT[item.reason] ?? COPY.messages.common.reward,
     deltaText: (income ? '+' : '−') + Math.abs(item.delta),
     timeText: agoText(item.createdAt),

@@ -6,8 +6,8 @@ const MIGRATION = readFileSync(
   new URL('../drizzle/0069_wipe_user_history.sql', import.meta.url),
   'utf-8',
 )
-/** B500 已通过迁移删除的历史表；0069 是历史，不再要求脚本继续清它 */
-const LEGACY_DROPPED = new Set(['reviews'])
+/** B500 / B502 已通过迁移删除的历史表；0069 是历史，不再要求脚本继续清它们 */
+const LEGACY_DROPPED = new Set(['reviews', 'reward_grants'])
 
 /** 从脚本里抠出它要清的表名（**保持源码顺序** —— 那就是删除顺序） */
 function scriptTablesInOrder(): string[] {
@@ -39,7 +39,7 @@ function migrationTables(): string[] {
  * ⚠️ 这是**静态**检查（读源码文本）：它守的是"两边写的是同一批表"。
  */
 describe('清库范围：脚本与迁移必须一致', () => {
-  it('⭐⭐ 两处 DELETE 的表名集合一致（排除 B500 已删除的历史表）', () => {
+  it('⭐⭐ 两处 DELETE 的表名集合一致（排除已删除的历史表）', () => {
     expect(migrationTables().length, '迁移里一条 DELETE 都没有？').toBeGreaterThan(0)
     expect(
       scriptTables(),
@@ -47,7 +47,9 @@ describe('清库范围：脚本与迁移必须一致', () => {
     ).toEqual(
       migrationTables().filter((t) => !LEGACY_DROPPED.has(t)),
     )
-    expect(scriptTables(), 'reviews 已随 B500 删除，清库脚本不能再引用它').not.toContain('reviews')
+    for (const dead of LEGACY_DROPPED) {
+      expect(scriptTables(), dead + ' 已删除，清库脚本不能再引用它').not.toContain(dead)
+    }
   })
 
   it('⭐⭐ 余额流水必须在内（`users.cookies/energy` 是缓存，真相在流水里）', () => {
@@ -81,7 +83,7 @@ describe('清库范围：脚本与迁移必须一致', () => {
      * 允许：拼字符串的循环；不允许：写死的表名（带反引号或不带都算）。
      * ⚠️ 唯一允许写死的是 `users` 那一条（删探针账号，与"清表"是两回事）。
      */
-    const KNOWN = ['participations', 'submissions', 'reward_grants', 'energy_ledger', 'cookie_ledger', 'likes']
+    const KNOWN = ['participations', 'submissions', 'energy_ledger', 'cookie_ledger', 'likes']
     const hardcoded = KNOWN.filter((t) =>
       new RegExp('DELETE FROM [`]?' + t + '[`]?\\b').test(SCRIPT),
     )

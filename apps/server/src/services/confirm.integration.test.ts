@@ -37,7 +37,7 @@ describe.skipIf(!RUN)('confirmSubmission · 真实数据库事务回归', () => 
 
   async function cleanupUser(uid: number) {
     const {
-      cookieLedger, energyLedger, participations, pointLedger, rewardGrants,
+      cookieLedger, energyLedger, participations, pointLedger,
       submissions, userWordStats, users,
     } = schema
     await db.update(participations).set({ bestSubmissionId: null, pendingSubmissionId: null }).where(eq(participations.userId, uid))
@@ -45,7 +45,6 @@ describe.skipIf(!RUN)('confirmSubmission · 真实数据库事务回归', () => 
     await db.delete(cookieLedger).where(eq(cookieLedger.userId, uid))
     await db.delete(pointLedger).where(eq(pointLedger.userId, uid))
     await db.delete(energyLedger).where(eq(energyLedger.userId, uid))
-    await db.delete(rewardGrants).where(eq(rewardGrants.userId, uid))
     await db.delete(submissions).where(eq(submissions.userId, uid))
     await db.delete(participations).where(eq(participations.userId, uid))
     await db.delete(users).where(eq(users.id, uid))

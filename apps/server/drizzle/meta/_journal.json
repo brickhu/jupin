@@ -757,6 +757,13 @@
       "when": 1798544473480,
       "tag": "0108_drop_write_only_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "5",
+      "when": 1798544941824,
+      "tag": "0109_drop_reward_system",
+      "breakpoints": true
     }
   ]
 }

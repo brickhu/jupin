@@ -31,7 +31,6 @@ const DOCS = [
   'plan.md',
   'docs/README.md',
   'docs/design/growth-and-energy.md',
-  'docs/design/reward-system.md',
   'docs/design/payment-and-purchase.md',
 ]
 

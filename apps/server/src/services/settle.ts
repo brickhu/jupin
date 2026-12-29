@@ -5,24 +5,22 @@ import { db, type Executor } from '../db'
 import { submissions, users } from '../db/schema'
 import type { CookieAward, ReadingPointsAward } from '@jushuo/shared'
 
-import { arenaSnapshot, computeCookies, highestInSentence } from './cookies'
+import { computeCookies, highestInSentence } from './cookies'
 import { POINT_REASON, grantPoints } from './points'
 import { computeReadingPointsOf, parseWordScoresOf } from './reading-points'
-import { evaluateRewards, type GrantedReward } from './rewards'
 import { recordReadIn } from './streak'
 import { countedAsRecord } from './record-rule'
 
 /**
  * ⭐⭐ **确认之后的唯一结算入口**（用户 2026-12-18 定：出分和提交战果拆开）。
- * 规格：docs/design/growth-and-energy.md 与 docs/design/reward-system.md。
+ * 规格：docs/design/growth-and-energy.md。
  *
  * ⚠️ 必须已经 `confirmed_at`（`countedAsRecord()`）；确认流程在外层事务里调用 `settleIn`。
  *    出分时不再调它 —— 那只是拿到成绩单。
  *
  * ~~~
  * ① streak（只算天数，不碰卡）
- * ② 三个成长指标 + 快照落库
- * ③ 奖励规则求值 → 全部走 grantReward(...)
+ * ② 连战 / 饼干 / 积分快照落库
  * ~~~
  *
  * ⚠️⚠️ **只有这一条路径结算**。轮询、幂等重放、任务接管**都不结算** ——
@@ -49,7 +47,6 @@ export interface SettleResult {
   cookies: CookieAward
   /** ⭐ 这一把确认得到的积分（只增不减的参与累积，prd §7.6a） */
   points: ReadingPointsAward
-  rewards: GrantedReward[]
 }
 
 /**
@@ -107,21 +104,12 @@ export async function settleIn(
 
   const score = Number(row.score)
 
-  // ⚠️ streak 的「读之前」必须在 recordReadIn 之前取 —— 它对坚持不懈的跨档判定是必需的
-  const [before] = await database
-    .select({ streakDays: users.streakDays })
-    .from(users)
-    .where(eq(users.id, userId))
-    .limit(1)
-  const streakBefore = before?.streakDays ?? 0
-
   // ---- ① streak：只算天数（⚠️ 解冻卡已作废；断档改成花饼干补签 / 整段修复，见 prd §7.8）----
   const read = await recordReadIn(database, userId, dayKey(row.createdAt))
 
   // ---- ② 饼干 / 积分：历史最好分**排除本次提交**；逐词分按原句词位对齐 ----
-  const [bestSentence, snapshot, points] = await Promise.all([
+  const [bestSentence, points] = await Promise.all([
     highestInSentence(userId, row.articleId, submissionId, database),
-    arenaSnapshot(row.articleId, submissionId, database),
     computeReadingPointsOf({
       score,
       articleId: row.articleId,
@@ -141,18 +129,7 @@ export async function settleIn(
    *    不分新句 / 重读 / 是否破前高；不再看句子难度（公式见 shared/points.ts）。
    */
 
-  // ---- ③ 奖励：规则求值（全部走 grantReward）----
-  const rewards = await evaluateRewards({
-    userId,
-    submissionId,
-    score,
-    streakBefore,
-    streakAfter: read.state.streakDays,
-    // 提交前的全场最高分（榜单最高分，排除本次）—— 首读时是 0，规则里会跟 75 取大
-    sentenceTop: snapshot.length > 0 ? Math.max(...snapshot) : 0,
-  }, database)
-
-  // ---- ④ 落库（调用方事务里，一次性、带守卫）----
+  // ---- ③ 落库（调用方事务里，一次性、带守卫）----
   const updated = await database
     .update(submissions)
     .set({
@@ -201,6 +178,5 @@ export async function settleIn(
       isBest: cookies.isBest,
     },
     points,
-    rewards,
   }
 }
