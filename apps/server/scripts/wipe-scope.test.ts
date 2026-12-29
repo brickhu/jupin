@@ -6,6 +6,8 @@ const MIGRATION = readFileSync(
   new URL('../drizzle/0069_wipe_user_history.sql', import.meta.url),
   'utf-8',
 )
+/** B500 已通过迁移删除的历史表；0069 是历史，不再要求脚本继续清它 */
+const LEGACY_DROPPED = new Set(['reviews'])
 
 /** 从脚本里抠出它要清的表名（**保持源码顺序** —— 那就是删除顺序） */
 function scriptTablesInOrder(): string[] {
@@ -37,11 +39,15 @@ function migrationTables(): string[] {
  * ⚠️ 这是**静态**检查（读源码文本）：它守的是"两边写的是同一批表"。
  */
 describe('清库范围：脚本与迁移必须一致', () => {
-  it('⭐⭐ 两处 DELETE 的表名集合必须完全相同', () => {
+  it('⭐⭐ 两处 DELETE 的表名集合一致（排除 B500 已删除的历史表）', () => {
     expect(migrationTables().length, '迁移里一条 DELETE 都没有？').toBeGreaterThan(0)
-    expect(scriptTables(), '脚本与迁移的清库范围漂了（漏一张表不报错，但会对不上账）').toEqual(
-      migrationTables(),
+    expect(
+      scriptTables(),
+      '脚本与迁移的清库范围漂了（漏一张表不报错，但会对不上账）',
+    ).toEqual(
+      migrationTables().filter((t) => !LEGACY_DROPPED.has(t)),
     )
+    expect(scriptTables(), 'reviews 已随 B500 删除，清库脚本不能再引用它').not.toContain('reviews')
   })
 
   it('⭐⭐ 余额流水必须在内（`users.cookies/energy` 是缓存，真相在流水里）', () => {
@@ -75,7 +81,7 @@ describe('清库范围：脚本与迁移必须一致', () => {
      * 允许：拼字符串的循环；不允许：写死的表名（带反引号或不带都算）。
      * ⚠️ 唯一允许写死的是 `users` 那一条（删探针账号，与"清表"是两回事）。
      */
-    const KNOWN = ['participations', 'reviews', 'submissions', 'reward_grants', 'energy_ledger', 'cookie_ledger', 'likes']
+    const KNOWN = ['participations', 'submissions', 'reward_grants', 'energy_ledger', 'cookie_ledger', 'likes']
     const hardcoded = KNOWN.filter((t) =>
       new RegExp('DELETE FROM [`]?' + t + '[`]?\\b').test(SCRIPT),
     )
@@ -83,7 +89,7 @@ describe('清库范围：脚本与迁移必须一致', () => {
     expect(SCRIPT.includes('DELETE FROM ' + "' + t.table"), '删除不是走清单循环').toBe(true)
   })
 
-  it('⭐⭐ 删除顺序：子表在前（participations / reviews 有外键指向 submissions）', () => {
+  it('⭐⭐ 删除顺序：子表在前（participations 有外键指向 submissions）', () => {
     /**
      * ⚠️ 判据是**"子表在前"**，不是"两份清单逐位相同"：
      *    它们各自是一份独立的清单（脚本给人看、迁移给 drizzle 跑），
@@ -95,11 +101,9 @@ describe('清库范围：脚本与迁移必须一致', () => {
       ['迁移', migrationDeleteOrder()],
     ] as const) {
       const iPart = order.indexOf('participations')
-      const iRev = order.indexOf('reviews')
       const iSub = order.indexOf('submissions')
       expect(iPart, name + '：participations 不在清单里').toBeGreaterThan(-1)
       expect(iPart, name + '：participations 必须排在 submissions 之前（外键）').toBeLessThan(iSub)
-      expect(iRev, name + '：reviews 必须排在 submissions 之前（外键）').toBeLessThan(iSub)
     }
   })
 })

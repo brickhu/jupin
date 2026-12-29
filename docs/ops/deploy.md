@@ -280,3 +280,26 @@ pnpm deploy:dev              # 手动发布（注意 §2 的限制）
 - ⚠️ 限流桶、负缓存和单飞都在**单进程内存**里：重启清零；当前云托管副本数为 1，够用。
   如果以后扩容到多副本，必须把它换成共享限流 / 共享缓存（或网关限流），不能假设各副本共享额度。
 - 排查时看服务日志里的 `[dict] 有道查词失败` / `[dict] 有道没有这个词`；前者是上游故障、后者才会写负缓存。
+
+## 15. B500 旧表 / 旧列删除前的归档
+
+迁移 `0107_drop_legacy_tables.sql` 会删除 `subscriptions`、`reviews`、`vocab_exams` 三张废弃表，
+以及 `users.unionid`、`users.member_until` 两列。业务代码与 schema 已不再引用它们。
+
+- **dev / prod 执行迁移前必须先归档**（`AUTO_MIGRATE` 只用于本地/测试；线上迁移由人确认）：
+  ```bash
+  APP_ENV=dev pnpm db:archive-legacy
+  APP_ENV=dev pnpm db:archive-legacy --apply --out=/secure/jushuo-legacy-dev-20261229.json
+  APP_ENV=dev pnpm db:migrate
+  ```
+  `--apply` 只写本地归档文件（0600），脚本只执行 `SELECT`、不改库；dry-run 打印每张表 / 每列行数。
+  归档文件含用户历史数据和旧 `unionid`，必须放受控位置，绝不能提交；本地默认目录 `.db-archives/` 已在 `.gitignore`。
+- **保留决定**：`subscriptions`（旧会员订阅）与 `reviews`（旧 AI 点评任务）整表导出留档后删除；
+  `vocab_exams`（旧生词小考完成记录）整表导出后删除；`users.unionid` 只导出非空行（历史微信凭据，
+  仅供受控审计）后删列，`users.member_until` 导出非空行（旧会员到期冗余）后删列。
+  这些归档只用于审计/追溯，不恢复、不被应用读取。
+- **本地 2026-12-29 执行前记录**：`subscriptions` 0 行、`reviews` 0 行、`vocab_exams` 5 行、
+  `users.unionid` 非空 0 行、`users.member_until` 非空 71 行；已生成受控归档文件（0600，未进 git），
+  随后应用 `0107_drop_legacy_tables.sql`。
+- ⚠️ 历史迁移 `0069_wipe_user_history.sql` 里的 `DELETE FROM reviews` 是历史记录，不修改；
+  当前清库脚本 `wipe-history.ts` 已移除 `reviews`，避免表删除后执行失败。

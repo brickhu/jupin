@@ -190,11 +190,6 @@ const TABLE_OWNERS: Record<string, TableRule> = {
     owners: [P.vocab],
     note: 'reviewSession 写卡；reviewVocabWord 首次合法作答时写 answered_at/correct',
   },
-  /** ⭐ 小考完成记录：只增不改，一场完成的小考一行（due 才记） */
-  vocab_exams: {
-    owners: [P.vocab],
-    note: 'settleVocabReviewSession 在结算事务里记录一场小考；随机抽查不记',
-  },
   /**
    * ⭐ **单词统计**（prd §7.15）：`submissions.word_scores` 的派生汇总。
    * 唯一写入方 services/word-stats.ts —— 确认时增量 upsert / 回填时绝对值 upsert。
@@ -456,7 +451,7 @@ const EXEMPTIONS: Exemption[] = [
       // ⚠️ 它造用户 + 造提交（并发），跑完按外键顺序把所有指向 users 的表都清掉
       /**
        * ⚠️ 只登记它**真的会写**的那几张 —— 多写一张就要多一条豁免，
-       *    而守门会校验"豁免的表在 schema 里有 owner"（`likes`/`subscriptions` 没有 ⇒ 会崩）。
+       *    而守门会校验"豁免的表在 schema 里有 owner"（已删除的旧表没有 owner ⇒ 会崩）。
        */
       tables: [
         'users',
@@ -469,13 +464,6 @@ const EXEMPTIONS: Exemption[] = [
         '并发撞号测试：同时提交 N 次，验证服务端不崩（撞唯一键不能让异常逃逸）' +
         '且序号恰好 1..N。它自建用户、造提交，跑完按外键顺序清理（含出分发的奖励）。',
     },
-  {
-    audit: '#10',
-    file: 'tools/dev-unlock.mjs',
-    tables: ['users'],
-    why: '本机联调开会员，只连本地 docker 容器；会员概念已被能量取代，脚本留着是为了旧数据，等清掉 member_until 后整个删。',
-  },
-
   {
     audit: '#11',
     file: 'apps/server/scripts/wipe-history.ts',

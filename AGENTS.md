@@ -188,7 +188,7 @@ pnpm dev:mp          # 小程序 esbuild --watch
   1. **系统代理**：macOS 代理会拒绝转发 localhost，`curl` 能通不代表开发者工具能通 → 开发者工具设「不使用代理」；
   2. **真机用局域网 IP**（`MP_LAN_API_URL`，`ipconfig getifaddr en0`）；`localhost` 在手机上指手机自己；
   3. 开发者工具勾「不校验合法域名」；**它拿不到麦克风，音频必须真机**。
-- 被门禁卡住：`pnpm dev:unlock`（把本地账号置会员；非生产环境本来就有会员）。
+- 本地能量不够反复测试：在 `.env.local` 显式设 `DEV_ENERGY_TOPUP=true`（默认关；不会自动对云环境生效）。
 
 **常用命令**（其余看 `package.json` 的 `scripts`）：
 

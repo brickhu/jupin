@@ -693,7 +693,7 @@ export async function reviewVocabWord(
  * ⚠️ 先锁 `users` 行：同用户并发结算串行，避免同一场重复查重/写账本。
  * ⚠️ 只累计本场 `vocab_session_cards` 里已作答的卡片，不直接聚合任意复习流水。
  *    结算后场次置 `settled_at`，不能再向该场提交新答案。
- * ⚠️ 不再写 `vocab_exams` / 不重置任何复习周期（2026-12-29 起复习无时长限制）。
+ * ⚠️ 不再维护小考完成记录 / 不重置任何复习周期（2026-12-29 起复习无时长限制）。
  *
  * @returns null = sessionId 非法 / 用户不存在；正常（含没答过题）回零值
  */

@@ -15,7 +15,6 @@ import { env } from '../env'
 export interface WxSessionResult {
   openid: string
   sessionKey: string
-  unionid?: string
 }
 
 /** 换不到身份时抛这个 —— 调用方据此决定「报错」还是「本地兜底合成身份」 */
@@ -36,7 +35,6 @@ export async function code2session(code: string): Promise<WxSessionResult> {
   const data = (await res.json()) as {
     openid?: string
     session_key?: string
-    unionid?: string
     errmsg?: string
   }
   if (!data.openid) {
@@ -47,7 +45,7 @@ export async function code2session(code: string): Promise<WxSessionResult> {
    *    但虚拟支付会走不下去 —— 所以返回空串，由调用方决定怎么处理，
    *    而不是在这里把整次登录判死（那会让用户连小程序都进不来）。
    */
-  return { openid: data.openid, sessionKey: data.session_key ?? '', unionid: data.unionid }
+  return { openid: data.openid, sessionKey: data.session_key ?? '' }
 }
 
 /** AppSecret 配没配 —— 决定走真实路径还是本地合成的兜底身份 */

@@ -53,7 +53,7 @@ async function count(table: string, where = ''): Promise<{ n: number; missing: b
 /**
  * ⭐⭐ **要清的表的唯一清单** —— 计数、删除、复核**全用它**。
  *
- * ⚠️⚠️ 顺序就是**删除顺序**，不能按报表好看重排：`participations` / `reviews` 有外键
+ * ⚠️⚠️ 顺序就是**删除顺序**，不能按报表好看重排：`participations` 有外键
  *    指向 `submissions` ⇒ 必须先删子表。
  * ⚠️⚠️ **这里原来只有一份"报表用的列表"，而真正的 DELETE 是另写的硬编码** ——
  *    于是我加了 `cookie_ledger` 只进了报表、**没真删**（prod 上复核剩 1 条才发现）。
@@ -61,8 +61,7 @@ async function count(table: string, where = ''): Promise<{ n: number; missing: b
  */
 const WIPE_TABLES: { label: string; table: string; where?: string; note: string }[] = [
   { label: '· 参与记录', table: 'participations', note: '外键指向 submissions 且由它派生，必须先删' },
-  { label: '· AI 点评', table: 'reviews', note: '外键指向 submissions，必须先删' },
-  { label: '成绩历史', table: 'submissions', note: '全表删（含逐词、分项、AI 点评、录音引用）' },
+  { label: '成绩历史', table: 'submissions', note: '全表删（含逐词、分项、录音引用）' },
   { label: '奖励发放流水', table: 'reward_grants', note: '' },
   { label: '能量流水', table: 'energy_ledger', note: '' },
   /**
@@ -74,7 +73,7 @@ const WIPE_TABLES: { label: string; table: string; where?: string; note: string 
 ]
 
 /** ⚠️ 报表按这个顺序显示（好看），删除按 `WIPE_TABLES` 的顺序（正确）—— 两者刻意不同 */
-const REPORT_ORDER = ['submissions', 'participations', 'reviews', 'reward_grants', 'energy_ledger', 'cookie_ledger']
+const REPORT_ORDER = ['submissions', 'participations', 'reward_grants', 'energy_ledger', 'cookie_ledger']
 console.log('')
 console.log('将要处理：')
 console.log('  ' + '条数'.padEnd(10) + '对象'.padEnd(20) + '说明')

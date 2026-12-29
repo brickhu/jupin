@@ -54,7 +54,6 @@ import {
 export const users = mysqlTable('users', {
   id: int('id').autoincrement().primaryKey(),
   openid: varchar('openid', { length: 64 }).notNull().unique(),
-  unionid: varchar('unionid', { length: 64 }),
   nickname: varchar('nickname', { length: 64 }),
   avatarUrl: varchar('avatar_url', { length: 512 }),
 
@@ -77,9 +76,6 @@ export const users = mysqlTable('users', {
    * ⚠️ 存成列而不是每次算：播放列表每次补货都要读它，join 一次 participations 太贵。
    */
   level: int('level').notNull().default(2),
-
-  /** ⭐ 冗余会员到期时间 —— 「是不是会员」是热判断，不值得每次 join subscriptions */
-  memberUntil: datetime('member_until', { mode: 'date', fsp: 3 }),
 
   // ⚠️ 这里原来有一列 next_free_at（24 小时滚动冷却的"下次可免费提交时间"）。
   //    冷却已下线，改成「**每句额度**（免费 1 次 / 付费 20 次）+ 固定间隔 2 分钟」——
@@ -1175,23 +1171,6 @@ export const checkinReminders = mysqlTable('checkin_reminders', {
   primaryKey({ columns: [t.userId, t.day] }),
 ])
 
-/** 订阅记录 */
-export const subscriptions = mysqlTable('subscriptions', {
-  id: int('id').autoincrement().primaryKey(),
-  userId: int('user_id').notNull().references(() => users.id),
-  /** monthly | yearly */
-  plan: varchar('plan', { length: 16 }).notNull(),
-  /** active | expired | canceled */
-  status: varchar('status', { length: 16 }).notNull(),
-  /** payment | gift | promo —— 订阅可以不来自支付 */
-  source: varchar('source', { length: 16 }).notNull().default('payment'),
-  /** ⭐ 可空：赠送/活动的订阅没有支付，但付费订阅要能追溯到那笔钱 */
-  paymentId: int('payment_id').references(() => payments.id),
-  startAt: datetime('start_at', { mode: 'date', fsp: 3 }).notNull(),
-  endAt: datetime('end_at', { mode: 'date', fsp: 3 }).notNull(),
-  createdAt: datetime('created_at', { mode: 'date', fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),
-}, (t) => [index('subscriptions_user_idx').on(t.userId, t.endAt)])
-
 /**
  * ⭐ 商品目录（**可配置** —— 改价不用发版）。
  *
@@ -1230,7 +1209,7 @@ export const goods = mysqlTable('goods', {
   createdAt: datetime('created_at', { mode: 'date', fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),
 })
 
-/** 支付（财务凭证，独立于订阅） */
+/** 支付（财务凭证） */
 export const payments = mysqlTable('payments', {
   id: int('id').autoincrement().primaryKey(),
   userId: int('user_id').notNull().references(() => users.id),
@@ -1320,32 +1299,6 @@ export const favorites = mysqlTable('favorites', {
   /** 「我的收藏」列表：按收藏时间倒序（最近收的排前面） */
   index('favorites_user_time_idx').on(t.userId, t.createdAt),
 ])
-
-/** LLM 对某次提交的反馈 */
-export const reviews = mysqlTable('reviews', {
-  id: int('id').autoincrement().primaryKey(),
-  submissionId: varchar('submission_id', { length: SUBMISSION_ID_LENGTH }).notNull().references(() => submissions.id),
-  /**
-   * ⚠️ 可空 —— LLM 反馈是异步的，pending 时还没有正文。
-   *    参考文本也在这里：reviews 只是「对某次提交的反馈」，与讯飞的分无关。
-   */
-  content: text('content'),
-  /** 哪个模型 / 版本 */
-  model: varchar('model', { length: 32 }),
-
-  /** pending | done | failed —— 调模型会失败、要重试，必须有状态机 */
-  status: varchar('status', { length: 16 }).notNull().default('pending'),
-  attempts: int('attempts').notNull().default(0),
-  error: varchar('error', { length: 255 }),
-
-  createdAt: datetime('created_at', { mode: 'date', fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),
-  updatedAt: datetime('updated_at', { mode: 'date', fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),
-}, (t) => [
-  index('reviews_submission_idx').on(t.submissionId),
-  // 异步 worker 靠这条捞「待处理」
-  index('reviews_status_idx').on(t.status, t.createdAt),
-])
-
 
 /* ================================================================== */
 /* ⭐ 解冻卡 / 奖励 / 能量流水                                           */
@@ -1744,20 +1697,4 @@ export const vocabReviewSessionCards = mysqlTable('vocab_session_cards', {
   primaryKey({ columns: [t.sessionId, t.vocabId] }),
   uniqueIndex('vocab_review_session_cards_pos_idx').on(t.sessionId, t.position),
   index('vocab_review_session_cards_vocab_idx').on(t.vocabId),
-])
-
-/**
- * ⚠️ **历史表：生词小考完成记录**（2026-12-14 定，2026-12-29 起不再写入）。
- *    小考周期 / 24h 倒计时已取消；表保留只为历史数据，不再被服务读取或写入。
- */
-export const vocabExams = mysqlTable('vocab_exams', {
-  id: int('id').autoincrement().primaryKey(),
-  userId: int('user_id').notNull().references(() => users.id),
-  sessionId: varchar('session_id', { length: 64 }).notNull(),
-  wordCount: int('word_count').notNull(),
-  completedAt: datetime('completed_at', { mode: 'date', fsp: 3 }).notNull(),
-  nextExamAt: datetime('next_exam_at', { mode: 'date', fsp: 3 }).notNull(),
-}, (t) => [
-  uniqueIndex('vocab_exams_session_idx').on(t.userId, t.sessionId),
-  index('vocab_exams_user_time_idx').on(t.userId, t.completedAt),
 ])

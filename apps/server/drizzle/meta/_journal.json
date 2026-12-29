@@ -743,6 +743,13 @@
       "when": 1798539948462,
       "tag": "0106_odd_odin",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "5",
+      "when": 1798543939965,
+      "tag": "0107_drop_legacy_tables",
+      "breakpoints": true
     }
   ]
 }
