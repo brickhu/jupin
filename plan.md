@@ -27,12 +27,6 @@
 
 ## 在做
 
-- [ ] **B482** **个人主页统计三卡与用户面板一致：复用 `stats-block`，展示经验 / 饼干 / 连战**
-  · 用户 2026-12-29：「把用户个人主页里面的统计那三块和用户面板这三块的内容保持一致，包括它们的组件都是一样的。」
-  · 端侧：个人主页概要区不再手写 `听读 / 经验 / 连战` 三块，改用共享 `stats-block`；标签、值格式（`compactNumber` / `streakDaysText` + 单位 / 0 值透明）、图标（`points-star.svg` / `cookie.svg` / `fire.svg`）全部与用户面板一致；删除只为主页旧三卡服务的 `compactParts`、`listenRead`、`dayUnit`。
-  · 服务端：`UserProfileResponse` / OpenAPI 增加 `cookies: CookieView`，`GET /api/profile/:id` 读取 `readCookies(u.id)`；公开主页不再把饼干列为不展示字段，能量 / 账号状态 / openid 仍不公开；PRD §7.10 同步。
-  **做完的标志**：个人主页三张统计卡复用 `stats-block`，内容 / 图标 / 格式与用户面板一致（经验、饼干、连战）；公开主页接口返回 cookies 且共享类型 / OpenAPI 对齐；相关页面 / 接口测试、typecheck、小程序 build 通过并提交 `plan B482`。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3919,6 +3913,12 @@
   · 用户 2026-12-29：把用户面板经验统计右侧的 emoji 换成提供的 SVG；经验就是以前的积分。
   · 设计源加入根目录 `.icons.json`（`points-star`，128×128 viewBox、多色路径原样保留）；因三色 SVG 不能套单色 mask 的 `<ui-icon>`，按 cookie / fire 的既有做法落成本地资源 `/assets/points-star.svg` 并用 `<image>` 渲染，`user-sheet` 第一张统计卡不再用 ⭐ 字符。
   **做完的标志**：用户面板经验卡右侧显示用户提供的彩色星形（三色与 viewBox 原样保留）；图标源在 `.icons.json`、页面走本地 SVG 资源；相关测试、小程序 typecheck / build 通过并提交 `plan B481`。
+
+- [x] **B482** **个人主页统计三卡与用户面板一致：复用 `stats-block`，展示经验 / 饼干 / 连战**
+  · 用户 2026-12-29：「把用户个人主页里面的统计那三块和用户面板这三块的内容保持一致，包括它们的组件都是一样的。」
+  · 端侧：个人主页概要区不再手写 `听读 / 经验 / 连战` 三块，改用共享 `stats-block`；标签、值格式（`compactNumber` / `streakDaysText` + 单位 / 0 值透明）、图标（`points-star.svg` / `cookie.svg` / `fire.svg`）全部与用户面板一致；删除只为主页旧三卡服务的 `compactParts`、`listenRead`、`dayUnit`。
+  · 服务端：`UserProfileResponse` / OpenAPI 增加 `cookies: CookieView`，`GET /api/profile/:id` 读取 `readCookies(u.id)`；公开主页不再把饼干列为不展示字段，能量 / 账号状态 / openid 仍不公开；PRD §7.10 同步。
+  **做完的标志**：个人主页三张统计卡复用 `stats-block`，内容 / 图标 / 格式与用户面板一致（经验、饼干、连战）；公开主页接口返回 cookies 且共享类型 / OpenAPI 对齐；相关页面 / 接口测试、typecheck、小程序 build 通过并提交 `plan B482`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
