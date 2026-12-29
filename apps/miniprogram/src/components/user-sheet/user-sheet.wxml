@@ -37,6 +37,6 @@
   <!-- ⭐ 菜单：入口 + 右侧灰字（与首页「其它」共用 menus / menu-item） -->
   <menus menus="{{menu}}" bind:tap-item="onTapItem" />
 
-    <text class="block text-center text-xxs text-page-on opacity-30 mt-2">{{copy.buildPrefix}} {{buildStamp}}</text>
+    <text class="block text-center text-xxs text-page-on opacity-30 mt-2">{{footerText}}</text>
   </view>
 </half-screen-dialog>

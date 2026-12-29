@@ -141,6 +141,18 @@ function detectEnvVersion(): string {
 }
 
 /**
+ * 线上小程序版本号（正式版 / 体验版由平台返回；开发版为空字符串）。
+ * ⚠️ 拿不到就返回空字符串，绝不抛 —— 一个展示字段不该把启动流程带崩。
+ */
+function detectMiniProgramVersion(): string {
+  try {
+    return wx.getAccountInfoSync().miniProgram.version || ''
+  } catch {
+    return ''
+  }
+}
+
+/**
  * ⭐⭐ **自动分流规则**（用户 2026-12-29 定）：
  *
  *    模拟器              ⇒ **local**（本机 mock，不碰钱）
@@ -189,6 +201,9 @@ export const ENV_VERSION = detectEnvVersion()
 
 /** ⭐ 微信基础库版本 —— 云通道报错时必须一起报出来（见 detectSdkVersion 的说明） */
 export const SDK_VERSION = detectSdkVersion()
+
+/** 线上小程序版本号（正式版 / 体验版有值，开发版为空字符串） */
+export const MP_VERSION = detectMiniProgramVersion()
 
 /** 本次构建的时刻（ISO 字符串）—— 报告里带上，避免分不清跑的是哪一版 */
 export const BUILD_TIME = __MP_BUILD_TIME__

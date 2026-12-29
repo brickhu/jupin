@@ -1436,6 +1436,7 @@ difficulty 为空或无法识别时按 A1=0.55
 - 菜单「我的跟读」左侧图标使用 iconify 名 `coolicons:chat-circle-quote-sharp`，由统一的 `<ui-icon>` 组件渲染（跟随文字色 / 字号，不另用图片或字体类）；图标名登记在发布图标名单并生成对应样式。
 - 菜单「我喜欢的金句」左侧使用**空心桃心** `local:heart-outline`。
 - 「经验」统计卡右侧使用本地多色星形 SVG（`.icons.json` 的 `points-star` → `/assets/points-star.svg`），按彩色图标惯例用 `<image>` 渲染（保留三色，不套单色 mask），不再用 ⭐ emoji。
+- 用户面板底部小字：生产环境（正式版 / 体验版）显示「句拼 <线上版本号>」，版本号取 `wx.getAccountInfoSync().miniProgram.version`，取不到时退回构建标记；本地与开发版（模拟器 / 真机开发版）显示「构建 <构建时刻>」用于排查旧包。
 
 ### 7.15 单词统计（2026-12-29 定）
 

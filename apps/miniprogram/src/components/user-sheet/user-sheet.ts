@@ -1,6 +1,7 @@
-declare const __MP_BUILD_TIME__: string
 import type { StreakView } from '@jushuo/shared'
 
+import { BRAND, energyDisplay } from '@jushuo/shared'
+import { BUILD_TIME, ENV, ENV_VERSION, MP_VERSION } from '../../config'
 import { fetchMe, fetchVocabSummary, fetchWordStats, listFavorites } from '../../lib/api/client'
 import { openJoinPage, openProfilePage } from '../../lib/join'
 import { resolveAvatarSrc } from '../../lib/avatar'
@@ -17,11 +18,11 @@ import {
   openWordStatsPage,
 } from '../../lib/challenges'
 import * as me from '../../lib/store'
-import { energyDisplay } from '@jushuo/shared'
 import { compactNumber, streakDaysText } from '../../lib/number-format'
 
 import { ringDataUri } from '../../lib/ring'
 import { COPY } from '../../copy/zh-CN'
+import { footerLabel } from '../../lib/user-sheet-footer'
 
 /**
  * 组件实例上的**私有字段**（不参与渲染）。
@@ -96,9 +97,19 @@ Component({
   },
 
   data: {
-    /** ⭐ 构建标记：排查"真机看到的是旧包"用（每次构建更新这里） */
     copy: COPY.components.userSheet,
-    buildStamp: __MP_BUILD_TIME__,
+    /**
+     * ⭐ 底部小字：生产环境（正式版 / 体验版）显示「句拼 + 线上版本号」；
+     *    本地与开发版显示「构建 + 构建时刻」，用于排查"真机看到的是旧包"。
+     */
+    footerText: footerLabel({
+      env: ENV,
+      envVersion: ENV_VERSION,
+      version: MP_VERSION,
+      buildTime: BUILD_TIME,
+      brandName: BRAND.name,
+      buildPrefix: COPY.components.userSheet.buildPrefix,
+    }),
     nickname: COPY.messages.common.noNickname,
     /** 有没有起过名字 —— 决定点进去的是「补资料」还是「修改资料」 */
     named: false,
