@@ -27,12 +27,6 @@
 
 ## 在做
 
-- [ ] **B491** **统一参与统计口径：未确认的成绩不算挑战（P1）**
-  · 用户 2026-12-29 定：未确认的成绩不算挑战，也不算已攻克。`conqueredCount`、`challengedCount`、`challengedRounds` 及所有展示为“挑战过几句 / 挑战次数 / 参与次数”的计数字段（包括 `participations.attempts`）统一只统计已确认的提交/参与（`confirmed_at IS NOT NULL` / `confirmedParticipation`）；`challengedRounds` 仍按“重录每次都算一回”计数，但同样只算已确认的。待确认卡片只保留待确认状态，不增加挑战统计。
-  · 覆盖 `/api/users` 的聚合 SQL、`/api/profile/:id`、`/api/user/me` 以及个人主页 / 用户面板 / 参与列表等消费端；不再保留含未确认的对外挑战数字。同步 PRD 中“attempts 含未确认”“挑战回合”等旧描述、OpenAPI、`@jushuo/shared` 类型与代码注释，删除“完全一致”等与事实不符的说明。
-  · 补跨接口口径测试：同一用户只有未确认成绩时三个接口的挑战/参与计数都不增加；确认后才增加；同一句多次确认按“句子去重 / 回合计次”各自正确。并检查 `pnpm db:participations --apply` 重建与 `sweep` 补偿仍能得到同一口径。
-  **做完的标志**：未确认提交不会增加任何对外挑战/参与计数（含 `attempts`、`conqueredCount`、`challengedCount`、`challengedRounds`），确认后一次且按去重/计次规则增加；接口、PRD、类型与测试一致；commit 带 `plan B491`。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -4036,6 +4030,12 @@
   · 结算按 `vocab_session_cards` 里已作答的卡片计分，不聚合任意 `vocabReviews.sessionId`；结算后置 `settled_at` 封场。跨用户/伪造 session、预先发多场、重复答题、结算后再答都不能多拿分。
   · 客户端改用响应里的 `sessionId`；OpenAPI、共享类型、PRD、迁移与回归测试同步（含真实 MySQL 攻击用例）。
   **做完的标志**：直接 POST 单词与自造 `sessionId` 无法获得积分，正常复习流程与前 20 个到期词口径不变；迁移/并发/刷分回归测试、相关类型检查与文档检查通过；commit 带 `plan B490`。
+
+- [x] **B491** **统一参与统计口径：未确认的成绩不算挑战（P1）**
+  · 用户 2026-12-29 定：未确认的成绩不算挑战，也不算已攻克。`conqueredCount`、`challengedCount`、`challengedRounds` 及所有展示为“挑战过几句 / 挑战次数 / 参与次数”的计数字段（包括 `participations.attempts`）统一只统计已确认的提交/参与（`confirmed_at IS NOT NULL` / `confirmedParticipation`）；`challengedRounds` 仍按“重录每次都算一回”计数，但同样只算已确认的。待确认卡片只保留待确认状态，不增加挑战统计。
+  · 覆盖 `/api/users` 的聚合 SQL、`/api/profile/:id`、`/api/user/me` 以及个人主页 / 用户面板 / 参与列表等消费端；不再保留含未确认的对外挑战数字。同步 PRD 中“attempts 含未确认”“挑战回合”等旧描述、OpenAPI、`@jushuo/shared` 类型与代码注释，删除“完全一致”等与事实不符的说明。
+  · 补跨接口口径测试：同一用户只有未确认成绩时三个接口的挑战/参与计数都不增加；确认后才增加；同一句多次确认按“句子去重 / 回合计次”各自正确。并检查 `pnpm db:participations --apply` 重建与 `sweep` 补偿仍能得到同一口径。
+  **做完的标志**：未确认提交不会增加任何对外挑战/参与计数（含 `attempts`、`conqueredCount`、`challengedCount`、`challengedRounds`），确认后一次且按去重/计次规则增加；接口、PRD、类型与测试一致；commit 带 `plan B491`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
