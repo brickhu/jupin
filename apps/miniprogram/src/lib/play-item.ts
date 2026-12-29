@@ -20,12 +20,12 @@
  *
  * ## 缓存
  *
- * · 详情 / 统计：内存 store 优先（会话级）；
+ * · 详情 / 统计：内存 store 优先（会话级）；统计另有 10 分钟磁盘缓存；
  * · 音频：本地临时文件（`ensureLocalAudio` 自带 inflight 去重 + LRU）；
- * · 参与记录：内存 store（**不落盘**：它是"我的"数据，跨账号会串）。
+ * · 参与记录：内存 store + 1 小时磁盘缓存（按当前用户隔离）。
  *
- * ⚠️ `preload: true` 只做 1/2（详情 + 音频），**不等** 3/4/5 ——
- *    预取是为了"下一句就绪"，不该把按钮/人数也搬进预取链路。
+ * ⚠️ `preload: true` 仍会准备 3/4/5：用户定的展示口径是"五份数据齐了才展示"，
+ *    下一屏因此能直接出按钮和人数；统计的并发与批量化在 `lib/stats.ts` 内完成。
  */
 import type { ArticleDetail } from '@jushuo/shared'
 
@@ -59,10 +59,83 @@ export interface PlayItemInfo {
 }
 
 export interface LoadPlayItemOptions {
-  /** 预取模式：只做详情 + 音频，不拉参与/统计 */
+  /** 预取模式：调用方不展示结果；仍准备完整五份数据，供下一屏直接使用 */
   preload?: boolean
   /** 要不要下载音频（默认 true；预取时也是 true） */
   withAudio?: boolean
+  /** 是否顺带拉关注者跟读点名（首页需要；句子详情页不需要，传 false 省一次请求） */
+  withFolloweeNames?: boolean
+  /** 次要数据等待上限（毫秒）；超时只返回未就绪，原请求继续写 store */
+  secondaryTimeoutMs?: number
+}
+
+const SECONDARY_WAIT_MS = 1200
+
+/** 参与记录：内存 → 落盘（1 小时）→ 单句接口；失败保持未知，绝不写 null。 */
+async function prepareParticipation(id: string): Promise<boolean> {
+  if (me.participationOf(id).loaded) return true
+  const disk = readParticipation(id)
+  if (disk !== undefined) {
+    me.applyParticipations([{ articleId: id, record: disk }])
+    return true
+  }
+  try {
+    await ensureParticipation([id])
+    const ready = me.participationOf(id).loaded
+    if (ready) writeParticipation(id, me.participationOf(id).record)
+    return ready
+  } catch {
+    return false
+  }
+}
+
+/** 公开统计：内存 → 落盘（10 分钟）→ 批量接口；成功才刷新缓存时间。 */
+async function prepareStats(id: string, withFolloweeNames: boolean): Promise<boolean> {
+  const statMem = me.getArticleStats(id)
+  const favMem = me.getFavoriteCount(id)
+  if (statMem !== null && favMem !== null) return true
+  const disk = readStats(id)
+  if (disk) {
+    if (statMem === null) me.applyArticleStats([disk.ps])
+    if (favMem === null) me.applyFavoriteCounts([{ articleId: id, favoriteCount: disk.fav }])
+    return true
+  }
+  try {
+    const fetched = await ensureStats([id], { withFolloweeNames })
+    const ps = me.getArticleStats(id)
+    const fav = me.getFavoriteCount(id)
+    const ready = ps !== null && fav !== null
+    if (ready && fetched.participation && fetched.favorite) writeStats(id, ps, fav)
+    return ready
+  } catch {
+    return false
+  }
+}
+
+/** 最多等 `ms`；超时返回 false，但原任务继续运行并在完成时写 store。 */
+function within(task: Promise<boolean>, ms: number): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    let done = false
+    const timer = setTimeout(() => {
+      if (done) return
+      done = true
+      resolve(false)
+    }, ms)
+    void task.then(
+      (ok) => {
+        if (done) return
+        done = true
+        clearTimeout(timer)
+        resolve(ok)
+      },
+      () => {
+        if (done) return
+        done = true
+        clearTimeout(timer)
+        resolve(false)
+      },
+    )
+  })
 }
 
 /**
@@ -74,6 +147,15 @@ export async function loadPlayItemInfo(
 ): Promise<PlayItemInfo> {
   const id = String(articleId ?? '').trim()
   if (!id) throw new PlayItemError(COPY.messages.lib.playItem.loadPlayItemInfo)
+
+  /**
+   * 次要数据只依赖 id，和详情 / 音频没有先后依赖。先发起，避免详情或音频下载结束后
+   * 再串行等两次 RTT；各自内部已吞掉失败，不会影响关键数据的抛出。
+   */
+  const secondaryTask = Promise.all([
+    prepareParticipation(id),
+    prepareStats(id, opts.withFolloweeNames !== false),
+  ]).then(() => true)
 
   /**
    * ① 详情（关键）：**内存 → 落盘 → 网络**，逐层查。
@@ -127,52 +209,9 @@ export async function loadPlayItemInfo(
    * ⚠️ 失败一律吞掉：不抛 —— 只有详情和音频才是"关键数据"（失败要跳过这一句）。
    * ⚠️ 预取（`preload: true`）也拉这三份：B 口径下"下一句就绪"包含按钮和人数。
    */
-  let participationReady = false
-  let statsReady = false
-
-  /** ②' 我的参与记录：内存已有结论就不问；否则看落盘（1 小时内）；再没有才请求 */
-  if (me.participationOf(id).loaded) {
-    participationReady = true
-  } else {
-    const disk = readParticipation(id)
-    if (disk !== undefined) {
-      me.applyParticipations([{ articleId: id, record: disk }])
-      participationReady = true
-    } else {
-      try {
-        await ensureParticipation([id])
-        participationReady = me.participationOf(id).loaded
-        if (participationReady) writeParticipation(id, me.participationOf(id).record)
-      } catch {
-        participationReady = false
-      }
-    }
-  }
-
-  /** ③④ 参与人数 / 收藏人数：内存 → 落盘（10 分钟）→ 批量接口 */
-  const statMem = me.getArticleStats(id)
-  const favMem = me.getFavoriteCount(id)
-  if (statMem !== null && favMem !== null) {
-    statsReady = true
-  } else {
-    const disk = readStats(id)
-    if (disk) {
-      /** 命中落盘：直接回灌 store（界面立刻就有数字，零请求） */
-      if (statMem === null) me.applyArticleStats([disk.ps])
-      if (favMem === null) me.applyFavoriteCounts([{ articleId: id, favoriteCount: disk.fav }])
-      statsReady = true
-    } else {
-      try {
-        await ensureStats([id], { withFolloweeNames: true })
-        const ps = me.getArticleStats(id)
-        const fav = me.getFavoriteCount(id)
-        statsReady = ps !== null && fav !== null
-        if (ps !== null && fav !== null) writeStats(id, ps, fav)
-      } catch {
-        statsReady = false
-      }
-    }
-  }
+  await within(secondaryTask, Math.max(0, opts.secondaryTimeoutMs ?? SECONDARY_WAIT_MS))
+  const participationReady = me.participationOf(id).loaded
+  const statsReady = me.getArticleStats(id) !== null && me.getFavoriteCount(id) !== null
 
   return { detail, audioSrc, coverSrc, participationReady, statsReady }
 }

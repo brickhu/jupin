@@ -150,4 +150,26 @@ describe('ensureStats —— 在飞等待与同 tick 批量合并', () => {
     expect(result).toEqual({ participation: false, favorite: true, followeeNames: true })
     expect(store.getFavoriteCount('mix-a')).toBe(9)
   })
+
+  it('成功拉到后记录“刚刚拉过”的回执，超过复用窗口失效；失败不写回执', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(100_000)
+    fetchArticleStats.mockResolvedValue({ items: [statsItem('fresh-a')] })
+    fetchFavoriteCounts.mockResolvedValue({ items: [{ articleId: 'fresh-a', favoriteCount: 4 }] })
+    await stats.ensureStats(['fresh-a'])
+    expect(stats.statsFreshnessOf('fresh-a')).toEqual({
+      participation: true,
+      favorite: true,
+      followeeNames: false,
+    })
+
+    now.mockReturnValue(105_000)
+    expect(stats.statsFreshnessOf('fresh-a').participation).toBe(true)
+    now.mockReturnValue(105_001)
+    expect(stats.statsFreshnessOf('fresh-a').participation).toBe(false)
+
+    fetchArticleStats.mockRejectedValue(new Error('offline'))
+    await stats.ensureArticleStats(['fresh-failed'])
+    expect(stats.statsFreshnessOf('fresh-failed').participation).toBe(false)
+    now.mockRestore()
+  })
 })

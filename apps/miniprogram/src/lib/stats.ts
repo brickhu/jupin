@@ -32,6 +32,31 @@ import * as me from './store'
 
 /** 接口单次最多接受的 id 数（与统计路由的分页上限一致） */
 const MAX_STATS_IDS = 100
+/** 同一次展示流程里可复用刚拉到结果的最长时间（不是取数 TTL，ensureStats 自己从不读它） */
+const STATS_RECENT_MS = 5_000
+const RECENT_MAX = 200
+
+const participationFetchedAt = new Map<string, number>()
+const favoriteFetchedAt = new Map<string, number>()
+const followeeFetchedAt = new Map<string, number>()
+
+function markFetched(map: Map<string, number>, ids: string[]): void {
+  const now = Date.now()
+  for (const id of ids) {
+    map.delete(id)
+    map.set(id, now)
+  }
+  while (map.size > RECENT_MAX) {
+    const oldest = map.keys().next().value
+    if (oldest === undefined) break
+    map.delete(oldest)
+  }
+}
+
+function fetchedRecently(map: Map<string, number>, id: string, now: number, maxAgeMs: number): boolean {
+  const at = map.get(id)
+  return typeof at === 'number' && now - at <= maxAgeMs
+}
 
 interface PendingStats {
   promise: Promise<boolean>
@@ -48,6 +73,7 @@ function createStatsBatcher<T>(
   load: (ids: string[]) => Promise<{ items: T[] }>,
   apply: (items: T[]) => void,
   onError: (err: unknown) => void,
+  mark: (ids: string[]) => void,
 ): (articleIds: string[]) => Promise<boolean> {
   const inflight = new Map<string, Promise<boolean>>()
   const pending = new Map<string, PendingStats>()
@@ -69,6 +95,7 @@ function createStatsBatcher<T>(
     try {
       const res = await load(ids)
       apply(res.items)
+      mark(ids)
       ok = true
     } catch (err) {
       onError(err)
@@ -105,19 +132,38 @@ const ensureArticleStatsBatch = createStatsBatcher(
   (items) => me.applyArticleStats(items),
   (err) =>
     console.warn('[stats] 参与统计拉取失败（保留旧值）：' + (err as Error).message),
+  (ids) => markFetched(participationFetchedAt, ids),
 )
 const ensureFavoriteCountsBatch = createStatsBatcher(
   fetchFavoriteCounts,
   (items) => me.applyFavoriteCounts(items),
   (err) =>
     console.warn('[stats] 收藏统计拉取失败（保留旧值）：' + (err as Error).message),
+  (ids) => markFetched(favoriteFetchedAt, ids),
 )
 const ensureFolloweeNamesBatch = createStatsBatcher(
   fetchFolloweeReaders,
   (items) => me.applyFolloweeNames(items),
   (err) =>
     console.warn('[stats] 关注者跟读信息拉取失败（保留旧值）：' + (err as Error).message),
+  (ids) => markFetched(followeeFetchedAt, ids),
 )
+
+/** 最近一次真实请求覆盖到的统计来源（调用方只用于避免紧接着重复拉取）。 */
+export interface StatsFreshness {
+  participation: boolean
+  favorite: boolean
+  followeeNames: boolean
+}
+
+export function statsFreshnessOf(articleId: string, maxAgeMs = STATS_RECENT_MS): StatsFreshness {
+  const now = Date.now()
+  return {
+    participation: fetchedRecently(participationFetchedAt, articleId, now, maxAgeMs),
+    favorite: fetchedRecently(favoriteFetchedAt, articleId, now, maxAgeMs),
+    followeeNames: fetchedRecently(followeeFetchedAt, articleId, now, maxAgeMs),
+  }
+}
 
 /** 这一次批量取数，两块各自拿到了没有（调用方据此决定"显示数字"还是"显示错误"） */
 export interface StatsFetchResult {

@@ -11,16 +11,16 @@
  *
  * ## 数据从哪来
  *
- *   · 句子详情走 `lib/play-item.ts` 的 `loadPlayItemInfo(id, { withAudio: false })`：
+ *   · 句子详情走 `lib/play-item.ts` 的 `loadPlayItemInfo(id, { withAudio: false, withFolloweeNames: false })`：
  *     与首页同一条链路，复用它那几层缓存（内存 store → 落盘 meta → 网络），
  *     主题、词表、challenge / tips 都在 `ArticleDetail` 里；
- *   · 参与 / 收藏人数走 `lib/stats.ts` 的 `ensureStats([id])`，结果在全局 store，
- *     本页只读 `statsOf` —— 不在页面里另存一份（那是两份真相的起点）。
+ *   · 参与 / 收藏人数走 `lib/stats.ts`：首次最多等 1.2s，未到就先用 store 中已有值
+ *     或未知态展示，拿到后只回填两项数字；结果仍在全局 store，本页只读 `statsOf`。
  */
 import { navPadTop, notifyNavScroll } from '../../lib/nav'
 import { fetchPlayStats } from '../../lib/api/client'
 import { loadPlayItemInfo } from '../../lib/play-item'
-import { ensureStats, statsOf } from '../../lib/stats'
+import { ensureStats, statsFreshnessOf, statsOf } from '../../lib/stats'
 import { VOICES } from '@jushuo/shared'
 import {
   UNKNOWN_TEXT,
@@ -85,6 +85,9 @@ Page({
     quoteShareVisible: false,
   },
 
+  /** 每次加载的序号：重试 / 卸载后，晚到的统计回包不能覆盖当前页面。 */
+  loadSeq: 0,
+
   onLoad(query?: Record<string, string | undefined>) {
     this.setData({ navTop: navPadTop(), articleId: String(query?.articleId ?? '').trim() })
     /** 打开右上角转发 / 朋友圈入口；标题由下面两个回调决定 */
@@ -122,6 +125,10 @@ Page({
     void this.load()
   },
 
+  onUnload() {
+    this.loadSeq += 1
+  },
+
   /** 词表默认收起，点击标题区域在展开 / 收起间切换。 */
   onToggleWords() {
     const expanded = this.data.wordsExpanded === true
@@ -146,13 +153,20 @@ Page({
       this.setData({ loading: false, error: COPY.messages.common.noArticleSpecified })
       return
     }
+    const seq = ++this.loadSeq
     this.setData({ loading: true, error: '' })
+    /** 播放统计只依赖 id：与详情 / 参与 / 公开统计同时发起，不排在它们后面。 */
+    const playTask = fetchPlayStats([articleId]).catch(() => null)
     try {
       /**
        * ⚠️ `withAudio: false`：这一页不播声音，没必要下载音频
        *    （音频是关键数据，下载失败会把整页判死 —— 而这里根本用不到它）。
        */
-      const loaded = await loadPlayItemInfo(articleId, { withAudio: false })
+      const loaded = await loadPlayItemInfo(articleId, {
+        withAudio: false,
+        withFolloweeNames: false,
+      })
+      if (seq !== this.loadSeq) return
       /**
        * ⚠️ 空正文不是"展示了空"，是内容缺口：不编造，直接给错误态。
        *    （id 是正文 hash，正常情况下不会空；这里防的是脏内容 / 老包。）
@@ -162,32 +176,22 @@ Page({
         return
       }
       /**
-       * ⚠️ 统计是**活数**（`ensureStats` 每次都重新拉），而且失败要保留"未知"：
-       *    这里单独 catch 掉 —— 人数拉不到不该让整页进错误态。
-       */
-      try {
-        await ensureStats([articleId])
-      } catch {
-        /* 保持 store 里的旧值 / `—` */
-      }
-      const stats = statsOf(articleId)
-      /**
        * 播放行为是另一条聚合（事件比），单独取、单独失败：
        * 拉不到就保持 `—`，不影响整页（与上面参与统计同一条规矩）。
        */
       let playsText: string = UNKNOWN_TEXT
       let rateText: string = UNKNOWN_TEXT
-      try {
-        const play = await fetchPlayStats([articleId])
+      const play = await playTask
+      if (seq !== this.loadSeq) return
+      if (play) {
         const row = play.items.find((it) => it.articleId === articleId)
         if (row) {
           playsText = String(row.playCount)
           /** ⚠️ rate 为 null = 还没人播过 ⇒ 用具名未知文案，不能画成 0% */
           rateText = row.rate === null ? UNKNOWN_TEXT : Math.round(row.rate * 1000) / 10 + '%'
         }
-      } catch {
-        /* 保持 `—`：播放行为拉不到不该让整页进错误态 */
       }
+      const stats = statsOf(articleId)
       const view = buildSentenceView(loaded.detail, {
         participants: stats.participation ? stats.participation.participantCount : null,
         favorites: stats.favoriteCount,
@@ -203,7 +207,29 @@ Page({
         voiceLabels,
         coverUrl: loaded.coverSrc,
       })
+      /**
+       * 统计是活数：本次没有刚拉到就后台补一次（与在飞请求共享 Promise），
+       * 到货后只回填两项人数，不重新 setData 整页词表。失败保持旧值 / 未知。
+       */
+      if (seq === this.loadSeq) {
+        const fresh = statsFreshnessOf(articleId)
+        if (!fresh.participation || !fresh.favorite) {
+          void ensureStats([articleId]).then(() => {
+            if (seq !== this.loadSeq) return
+            const latest = statsOf(articleId)
+            const counts = buildSentenceView(loaded.detail, {
+              participants: latest.participation ? latest.participation.participantCount : null,
+              favorites: latest.favoriteCount,
+            })
+            this.setData({
+              participantsText: counts.participantsText,
+              favoritesText: counts.favoritesText,
+            })
+          })
+        }
+      }
     } catch (err) {
+      if (seq !== this.loadSeq) return
       this.setData({ loading: false, error: (err as Error).message || COPY.messages.pages.sentenceIndex.load })
     }
   },

@@ -80,7 +80,7 @@ import { loadPlayItemInfo } from '../../lib/play-item'
 import { newSeed } from '../../lib/playlist-queue'
 import { ensureParticipation, refreshParticipation } from '../../lib/participation'
 import { ROUTES, go } from '../../lib/route'
-import { ensureStats } from '../../lib/stats'
+import { ensureFavoriteCounts, ensureFolloweeNames, ensureStats, statsFreshnessOf } from '../../lib/stats'
 import { flushBehaviors, trackPause, trackSkip } from '../../lib/behaviors'
 import { AUTH_RETRY_HINT, ensureAuthed, refreshMe } from '../../lib/auth'
 import { openEnergyPage } from '../../lib/challenges'
@@ -881,8 +881,15 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         })
         .catch(() => {})
     }
+    const fresh = statsFreshnessOf(articleId)
+    const needPublic = force || !fresh.participation || !fresh.favorite
+    const needFollowee = force || (me.hasJoined() && !fresh.followeeNames)
     try {
-      await ensureStats([articleId], { withFolloweeNames: true })
+      if (needPublic) {
+        await ensureStats([articleId], { withFolloweeNames: needFollowee })
+      } else if (needFollowee) {
+        await ensureFolloweeNames([articleId])
+      }
     } catch {
       /* 统计失败保持未知（不写 0） */
     }
@@ -1772,8 +1779,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       await setFavorite(articleId, want)
       /** ⭐ 收藏 / 取消收藏成功都给一句反馈（用户 2026-12-08：双击或点按钮都要 toast） */
       host.toast(want ? COPY.messages.pages.indexPlayerController.toggleFav : COPY.messages.common.unfavorited)
-      /** 收藏人数会变：让统计重新拉一次（晚到就晚到，不阻塞） */
-      void ensureStats([articleId]).then(() => patchCurrent(articleId))
+      /** 收藏人数会变：只重拉收藏总数，不为一个星把参与统计也重拉一遍 */
+      void ensureFavoriteCounts([articleId]).then(() => patchCurrent(articleId))
     } catch (err) {
       favCache[articleId] = prev
       if (current && current.articleId === articleId) patchCurrent(articleId)

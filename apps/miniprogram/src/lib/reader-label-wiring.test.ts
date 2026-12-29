@@ -23,8 +23,8 @@ describe('关注者点名链路', () => {
     expect(STATS).toContain('inflight.get(id)')
     expect(STATS).toContain('me.applyFolloweeNames(items)')
     expect(STATS).toContain("opts.withFolloweeNames === true ? ensureFolloweeNames(articleIds) : Promise.resolve(true)")
-    expect(CONTROLLER).toContain('ensureStats([articleId], { withFolloweeNames: true })')
-    expect(read('./play-item.ts')).toContain('ensureStats([id], { withFolloweeNames: true })')
+    expect(CONTROLLER).toContain('ensureStats([articleId], { withFolloweeNames: needFollowee })')
+    expect(read('./play-item.ts')).toContain('ensureStats([id], { withFolloweeNames })')
   })
 
   it('会话级按观看者：store 有映射，但不写进 storage、清身份时清掉', () => {
