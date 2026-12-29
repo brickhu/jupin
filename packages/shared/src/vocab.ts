@@ -72,18 +72,111 @@ function shuffled<T>(items: readonly T[], random: () => number): T[] {
   return out
 }
 
+/** 容易互相写混的字母（偏拼写近形，不跨大小写） */
+const CONFUSABLES: Record<string, string> = {
+  a: 'eoiu', e: 'aiou', i: 'aeouy', o: 'aeiu', u: 'aeio',
+  b: 'pdv', c: 'ksg', d: 'tb', f: 'vp', g: 'jkc', h: 'gkn', j: 'g', k: 'cg',
+  l: 'rnm', m: 'nl', n: 'ml', p: 'bd', q: 'k', r: 'ln', s: 'czx', t: 'dg',
+  v: 'fw', w: 'vu', x: 'sz', y: 'iu', z: 'sc',
+}
+const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'
+
+function replacementsOf(ch: string): string[] {
+  const lower = ch.toLowerCase()
+  const preferred = (CONFUSABLES[lower] ?? '').split('').filter((c) => c && c !== lower)
+  return [...preferred, ...ALPHABET.split('').filter((c) => c !== lower && !preferred.includes(c))]
+}
+
 /**
- * ⭐⭐ **生成 4 选 1 的选项**（正确词 + 3 个干扰词，顺序已打乱）。
+ * 把一个词改成近形错拼：只替换字母，不增删字符。
+ * 两个及以上字母的词保留首字母（避免首字母直接泄题）；1 个字母的词只能改自身。
+ * 同时生成只改 1 个字母与（长度 ≥5 时）改 2 个字母的候选，再由调用方打乱。
+ */
+function nearMissCandidates(word: string, reserved: Set<string>): string[] {
+  const positions: number[] = []
+  for (let i = 0; i < word.length; i++) {
+    if (!/[A-Za-z]/.test(word[i]!)) continue
+    if (word.length > 1 && i === 0) continue
+    positions.push(i)
+  }
+  const out = new Set<string>()
+  const add = (v: string): void => {
+    if (v !== word && !reserved.has(v)) out.add(v)
+  }
+  for (const i of positions) {
+    for (const ch of replacementsOf(word[i]!)) {
+      add(word.slice(0, i) + ch + word.slice(i + 1))
+    }
+  }
+  if (word.length >= 5 && positions.length >= 2) {
+    for (let a = 0; a < positions.length - 1; a++) {
+      for (let b = a + 1; b < positions.length; b++) {
+        const i = positions[a]!
+        const j = positions[b]!
+        for (const ci of replacementsOf(word[i]!).slice(0, 2)) {
+          for (const cj of replacementsOf(word[j]!).slice(0, 2)) {
+            const chars = [...word]
+            chars[i] = ci
+            chars[j] = cj
+            add(chars.join(''))
+          }
+        }
+      }
+    }
+  }
+  return [...out]
+}
+
+function pickPoolOptions(
+  word: string,
+  answerMeaning: string,
+  pool: readonly VocabCandidate[],
+  target: number,
+  random: () => number,
+): string[] {
+  const gloss = glossKey(answerMeaning)
+  const seen = new Set<string>([word])
+  const candidates: VocabCandidate[] = []
+  for (const raw of pool) {
+    const w = cleanVocabWord(raw.word)
+    if (!w || seen.has(w)) continue
+    /** 互为子串的不能同场（count / counts） */
+    if (word.includes(w) || w.includes(word)) continue
+    if (sameGloss(gloss, glossKey(raw.meaning))) continue
+    seen.add(w)
+    candidates.push({ word: w, ...(raw.meaning ? { meaning: raw.meaning } : {}) })
+  }
+  const answerLen = word.length
+  const answerFirst = word[0]
+  const near = candidates.filter(
+    (c) => Math.abs(c.word.length - answerLen) <= 3 && c.word[0] !== answerFirst,
+  )
+  const picked: string[] = shuffled(near, random)
+    .slice(0, target - 1)
+    .map((c) => c.word)
+  if (picked.length < target - 1) {
+    const used = new Set(picked)
+    for (const c of shuffled(candidates, random)) {
+      if (picked.length >= target - 1) break
+      if (used.has(c.word)) continue
+      used.add(c.word)
+      picked.push(c.word)
+    }
+  }
+  return picked
+}
+
+/**
+ * ⭐⭐ **生成 4 选 1 的选项**（正确词 + 3 个近形错拼，顺序已打乱）。
  *
- * 干扰词的挑法（按优先级）：
- *   ① 长度接近（±3）且首字母不同 —— 让用户必须读完整词，不能靠首字母猜；
- *   ② 释义不撞（`sameGloss`）—— 避免一张卡有两个正确答案；
- *   ③ 不互为子串（`count` / `counts` 同场会显得像在考单复数）。
- * 不够 3 个时**放宽长度/首字母**再挑；仍然不够就**少给选项**（不硬造）。
+ * 干扰项（用户 2026-12-30 定）：从正确词出发，保留首字母（单字母词除外），
+ * 只替换 1–2 个**字母**得到错拼；不增删字符，不从候选池挑无关真词。
+ * 生成前排除本人词库 / 词典缓存 / 正文词表里已有的真实单词，避免出现另一张
+ * 合法答案或明显可选的词；生成不足时才回退旧候选池。仍不足则少给选项。
  *
  * @param answer 正确词（原形，大小写无关）
- * @param answerMeaning 正确词在卡片上的释义（用于排同义词）
- * @param pool 候选词池（本人词库 / 词典缓存 / 正文词表）
+ * @param answerMeaning 正确词释义（只在回退旧候选池时排同义词）
+ * @param pool 真实词池（用于避开已有单词；少量短缺时回退）
  * @param count 目标选项数，默认 4
  * @param random 0–1 随机数源（默认 Math.random；单测传固定序列）
  */
@@ -98,35 +191,21 @@ export function pickVocabOptions(
   const target = Math.max(1, Math.floor(count))
   if (!word) return []
 
-  const gloss = glossKey(answerMeaning)
-  const seen = new Set<string>([word])
-  const candidates: VocabCandidate[] = []
+  const reserved = new Set<string>([word])
   for (const raw of pool) {
     const w = cleanVocabWord(raw.word)
-    if (!w || seen.has(w)) continue
-    /** 互为子串的不能同场（count / counts） */
-    if (word.includes(w) || w.includes(word)) continue
-    if (sameGloss(gloss, glossKey(raw.meaning))) continue
-    seen.add(w)
-    candidates.push({ word: w, ...(raw.meaning ? { meaning: raw.meaning } : {}) })
+    if (w) reserved.add(w)
   }
 
-  const answerLen = word.length
-  const answerFirst = word[0]
-  const near = candidates.filter(
-    (c) => Math.abs(c.word.length - answerLen) <= 3 && c.word[0] !== answerFirst,
-  )
-  const picked: string[] = shuffled(near, random)
-    .slice(0, target - 1)
-    .map((c) => c.word)
-
+  const needed = target - 1
+  const picked: string[] = shuffled(nearMissCandidates(word, reserved), random).slice(0, needed)
   if (picked.length < target - 1) {
     const used = new Set(picked)
-    for (const c of shuffled(candidates, random)) {
-      if (picked.length >= target - 1) break
-      if (used.has(c.word)) continue
-      used.add(c.word)
-      picked.push(c.word)
+    for (const w of pickPoolOptions(word, answerMeaning, pool, target, random)) {
+      if (picked.length >= needed) break
+      if (used.has(w) || w === word) continue
+      used.add(w)
+      picked.push(w)
     }
   }
 

@@ -25,56 +25,75 @@ describe('cleanVocabWord —— 词形清洗', () => {
   })
 })
 
-describe('pickVocabOptions —— 4 选 1 的选项', () => {
+describe('pickVocabOptions —— 4 选 1 的近形错拼选项', () => {
   const pool = [
-    { word: 'resilient', meaning: '有韧性的' },
+    { word: 'factor', meaning: '因素' },
+    { word: 'difficulty', meaning: '困难' },
     { word: 'capacity', meaning: '容量' },
     { word: 'delivery', meaning: '投递' },
     { word: 'abandon', meaning: '放弃' },
-    { word: 'brief', meaning: '简短的' },
-    /** 同义词：不能和 opportunity 同场 */
-    { word: 'chance', meaning: 'n. 机会' },
-    /** 同一个词的屈折形：不能同场 */
-    { word: 'opportunities', meaning: '机会的复数' },
-    /** 完全重复的答案 */
-    { word: 'opportunity', meaning: '机会' },
   ]
 
-  it('永远包含正确答案，且不重复', () => {
-    const options = pickVocabOptions('opportunity', 'n. 机会，机遇', pool, VOCAB_OPTION_COUNT)
-    expect(options).toContain('opportunity')
-    expect(new Set(options).size).toBe(options.length)
+  const hamming = (a: string, b: string): number => {
+    if (a.length !== b.length) return Number.POSITIVE_INFINITY
+    let n = 0
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) n += 1
+    return n
+  }
+
+  it('永远包含正确答案、4 个不重复，且不再从词库挑 factor 这类无关真词', () => {
+    const answer = 'difficulty'
+    const options = pickVocabOptions(answer, 'n. 困难', pool, VOCAB_OPTION_COUNT)
+    expect(options).toContain(answer)
     expect(options).toHaveLength(VOCAB_OPTION_COUNT)
+    expect(new Set(options).size).toBe(options.length)
+    for (const word of pool) if (word.word !== answer) expect(options).not.toContain(word.word)
   })
 
-  it('同义词与屈折形被排掉（不然一张卡有两个正确答案）', () => {
-    const options = pickVocabOptions('opportunity', 'n. 机会，机遇', pool, VOCAB_OPTION_COUNT)
-    expect(options).not.toContain('chance')
-    expect(options).not.toContain('opportunities')
+  it('其他选项都是正确词的近形错拼：同长度、保留首字母、只改 1–2 个字母', () => {
+    const answer = 'difficulty'
+    const options = pickVocabOptions(answer, 'n. 困难', pool, VOCAB_OPTION_COUNT, () => 0.42)
+    const distractors = options.filter((w) => w !== answer)
+    expect(distractors).toHaveLength(3)
+    for (const d of distractors) {
+      expect(d).toHaveLength(answer.length)
+      expect(d[0]).toBe(answer[0])
+      expect([1, 2]).toContain(hamming(d, answer))
+    }
   })
 
-  it('优先长度接近 + 首字母不同的词', () => {
-    const options = pickVocabOptions('opportunity', 'n. 机会，机遇', pool, VOCAB_OPTION_COUNT)
-    const distractors = options.filter((w) => w !== 'opportunity')
-    // brief(5) 与 opportunity(11) 长度差 6；near 池子够时不该被选进来
-    expect(distractors).not.toContain('brief')
-    for (const d of distractors) expect(d[0]).not.toBe('o')
+  it('短词与单字母词也能生成同长度近形选项（不因词短退回无关词）', () => {
+    const two = pickVocabOptions('go', 'v. 去', [{ word: 'do' }], 4, () => 0.42)
+    expect(two).toContain('go')
+    expect(two).toHaveLength(4)
+    for (const d of two.filter((w) => w !== 'go')) {
+      expect(d).toHaveLength(2)
+      expect(hamming(d, 'go')).toBe(1)
+    }
+    const one = pickVocabOptions('a', 'art. 一个', [], 4, () => 0.42)
+    expect(one).toContain('a')
+    expect(one).toHaveLength(4)
+    for (const d of one.filter((w) => w !== 'a')) expect(d).toHaveLength(1)
   })
 
-  it('池子不够时少给选项，不硬造、不重复', () => {
-    const options = pickVocabOptions('opportunity', 'n. 机会', [{ word: 'apple' }], VOCAB_OPTION_COUNT)
-    expect(options).toEqual(expect.arrayContaining(['opportunity', 'apple']))
-    expect(options).toHaveLength(2)
+  it('避开候选池里已有的真实单词（不制造第二个正确选项）', () => {
+    const answer = 'difficulty'
+    const fakePool = ['factor', 'difficulcy', 'dificulty', 'difficuliy', 'delivery']
+    const options = pickVocabOptions(
+      answer,
+      'n. 困难',
+      fakePool.map((word) => ({ word })),
+      4,
+      () => 0.42,
+    )
+    for (const w of fakePool) if (w !== answer) expect(options).not.toContain(w)
   })
 
-  it('空答案 → 空数组', () => {
+  it('空答案 → 空数组；随机数可注入（同一序列结果一致）', () => {
     expect(pickVocabOptions('', '机会', pool)).toEqual([])
-  })
-
-  it('随机数可注入（同一个种子结果一致，便于排查）', () => {
     const seq = () => 0.42
-    const a = pickVocabOptions('opportunity', 'n. 机会', pool, 4, seq)
-    const b = pickVocabOptions('opportunity', 'n. 机会', pool, 4, seq)
-    expect(a).toEqual(b)
+    expect(pickVocabOptions('difficulty', 'n. 困难', pool, 4, seq)).toEqual(
+      pickVocabOptions('difficulty', 'n. 困难', pool, 4, seq),
+    )
   })
 })

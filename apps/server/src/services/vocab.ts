@@ -336,8 +336,9 @@ async function articleWordPool(): Promise<VocabCandidate[]> {
 }
 
 /**
- * 干扰项池：本人词库 → 全局词典缓存 → 正文词表。
- * 前面的优先级高（同一个人正在学的词最像干扰项），后面只负责把池子撑大。
+ * 真实词池：本人词库 → 全局词典缓存 → 正文词表。
+ * 干扰项现在由正确词替换 1–2 个字母生成；这张池子用于避开已有真词，
+ * 并在极端生成不足时回退旧候选池。
  */
 async function optionPool(userId: number, database: Executor = db): Promise<VocabCandidate[]> {
   const own = await database
