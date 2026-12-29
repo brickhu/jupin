@@ -3,16 +3,19 @@ import { initPlayback } from './lib/playback'
 import { BUILD_TIME, CLOUD_ENV_ID, ENV, TARGET } from './config'
 import { login, markCloudInit } from './lib/api/client'
 import { refreshMe } from './lib/join'
-import { hydrate, hasJoined, markSessionUnknown } from './lib/store'
+import { hydrate, hasJoined, markSessionUnknown, reset } from './lib/store'
 import { ENERGY_DAILY_FLOOR, today as dayKeyOf } from '@jushuo/shared'
 import { warmCues } from './lib/audio/play'
 import { clearUnsubmittedParticipates } from './lib/participate-cache'
 import { sweepCaches } from './lib/cache/sweep'
 import type { MeState } from './lib/store'
 import { pageColors } from './lib/page-theme'
-import { clearAllMeta, flushItemCache } from './lib/item-cache'
+import { clearAllMeta, clearAllItemCache, flushItemCache } from './lib/item-cache'
 import { clearAudioCache } from './lib/audio/standard'
-import { loadTags } from './lib/tags-cache'
+import { invalidateTags, loadTags } from './lib/tags-cache'
+import { clearDictCache } from './lib/api/dict'
+import { clearCoverCache } from './lib/cover-cache'
+import { envScopeChanged, resetStorageForEnv } from './lib/cache/env-scope'
 import { COPY } from './copy/zh-CN'
 
 /**
@@ -167,6 +170,21 @@ App({
      *    于是来回怀疑代码。这一行把「构建时刻 + 打到哪儿」摆在控制台最前面。
      */
     console.log(`[app] 构建于 ${BUILD_TIME} · 环境 ${ENV} · ${TARGET}`)
+    /**
+     * 运行环境切换（dev ↔ prod ↔ local）时一次性清空本机缓存：
+     * token、用户资料、参与状态、未确认录音等都没有环境前缀，不能跨环境复用。
+     * 升级到这一版时旧版本没有环境标记，所以会先清一次；同一环境内不重复清。
+     */
+    if (envScopeChanged(ENV)) {
+      clearCoverCache()
+      clearAllItemCache()
+      clearAudioCache()
+      clearDictCache()
+      invalidateTags()
+      resetStorageForEnv(ENV)
+      reset()
+      console.info('[cache] 运行环境切换，已清理本地缓存：' + ENV)
+    }
     /**
      * ⭐ 缓存触发器：**每次新构建只清一次**。
      *    音频/timing 是在服务端重生成的，但端上无法靠 URL 判断内容变没变；

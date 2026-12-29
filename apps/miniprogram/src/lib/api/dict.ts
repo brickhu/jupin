@@ -103,6 +103,17 @@ function save(): void {
   }
 }
 
+/** 运行环境切换时清空词典内存缓存与落盘缓存。 */
+export function clearDictCache(): void {
+  mem = null
+  inflight.clear()
+  try {
+    wx.removeStorageSync(STORAGE_KEY)
+  } catch {
+    /* ignore */
+  }
+}
+
 /** 只留字母/连字符（词典查的是词形） */
 function cleanWord(raw: string): string {
   return String(raw ?? '')

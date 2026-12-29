@@ -281,3 +281,10 @@ export function invalidateParticipation(articleId: string): void {
 export function clearParticipationCache(): void {
   clearMap('participation')
 }
+
+/** 运行环境切换时清空三张句子缓存表（内存与落盘一起清）。 */
+export function clearAllItemCache(): void {
+  clearMap('meta')
+  clearMap('stats')
+  clearMap('participation')
+}

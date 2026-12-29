@@ -181,6 +181,8 @@ curl https://jupin-357392-12-1258596499.sh.run.tcloudbase.com/health
 
 ⚠️ **体验版与正式版共用 prod 数据库**：体验版的测试成绩会进入正式榜单，不要用体验版跑批量脏数据。临时强制环境用 `ENV_OVERRIDE`（验完改回 `null`）。
 
+⚠️ **跨环境本地缓存**：客户端在 `app.onLaunch` 检测到运行环境（local/dev/prod）变化时，会先清空一次本机 storage 与相关内存缓存（token、用户状态、参与/统计、未确认录音、队列、词典/封面等），再写入当前环境标记；同一环境内不重复清。旧版本没有该环境标记，升级后的首次启动也会清一次，避免体验版从 dev 切到 prod 时带着旧身份或旧战绩缓存。
+
 **小程序配置是构建期注入的**（小程序没有 `process.env`）：根目录 `.env` 的 `MP_*` → `build.mjs`（经 `tools/env.mjs`）→ esbuild `define` → `config.ts` 的 `__MP_*__` 常量。
 
 | 变量 | 用途 |

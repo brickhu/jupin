@@ -112,6 +112,25 @@ export function ensureLocalCover(cover: ArticleCover | null | undefined): Promis
   return downloadAndStore(cover, cacheKey)
 }
 
+/** 运行环境切换时删掉持久封面文件与索引，防止旧环境图片占空间。 */
+export function clearCoverCache(): void {
+  try {
+    const map = readMap()
+    for (const entry of Object.values(map)) {
+      if (!entry?.src) continue
+      try {
+        wx.getFileSystemManager().unlink({ filePath: entry.src, fail: () => {} })
+      } catch {
+        /* 单张删不掉继续删其余 */
+      }
+    }
+    wx.removeStorageSync(CACHE_KEY)
+  } catch {
+    /* 清理失败不阻塞启动 */
+  }
+  inflight.clear()
+}
+
 function downloadAndStore(cover: ArticleCover, cacheKey: string): Promise<string> {
   const running = inflight.get(cacheKey)
   if (running) return running
