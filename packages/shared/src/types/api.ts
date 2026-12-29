@@ -1567,7 +1567,8 @@ export interface ProfileWeekly {
  *
  * ⚠️ 内容对所有人都一样；只有三样按「看的人」变化：`isSelf`、`isFollowing`、
  *    `weekly.viewer`。`isFollowing` 对本人 / 匿名恒 false；viewer 序列绝不含别人的分数。
- * ⚠️ 这是**公开数据**：能量、饼干、账号状态、openid 这些不属于 performance 的东西一律不给。
+ * ⚠️ 这是**公开数据**：能量、账号状态、openid 这些不给；饼干可用余额随概要统计卡公开
+ *    （2026-12-29 用户定：与用户面板三张统计卡一致）。
  */
 export interface UserProfileResponse {
   /** 用户 id —— 拼分享路径用：/pages/profile/profile?u=<id> */
@@ -1582,6 +1583,8 @@ export interface UserProfileResponse {
   conqueredCount: number
   /** ⭐ 积分：只增不减的参与累积（prd §7.6a；不可花） */
   points: number
+  /** ⭐ 饼干：累计获得 / 可用余额（与用户面板统计卡同一份口径） */
+  cookies: CookieView
   /** 我关注了多少人（主页主人的关注数） */
   followingCount: number
   /** 多少人关注了主页主人 */

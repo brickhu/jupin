@@ -4,7 +4,6 @@ import type { ProfileLevelStat, ProfileWeekly } from '@jushuo/shared'
 import {
   buildLevelRows,
   buildWeekChart,
-  compactParts,
   niceAxisMax,
 } from './profile-view'
 
@@ -69,8 +68,4 @@ describe('个人主页 · CEFR 金句参与统计', () => {
     expect(rows[2]?.hasData).toBe(false)
   })
 
-  it('积分 compact：9.9k 拆成数字 + 小单位', () => {
-    expect(compactParts(9900)).toEqual({ main: '9.9', suffix: 'k' })
-    expect(compactParts(0)).toEqual({ main: '0', suffix: '' })
-  })
 })

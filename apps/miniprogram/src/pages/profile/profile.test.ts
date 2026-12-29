@@ -17,19 +17,45 @@ describe('个人主页 · 2026-12-25 设计稿', () => {
   it('显示近 7 日表现、概要三卡与 CEFR 参与统计', () => {
     expect(WXML_NO_COMMENTS).toContain('{{copy.last7Days}}')
     expect(WXML_NO_COMMENTS).toContain('weekChart.segments')
-    expect(WXML_NO_COMMENTS).toContain('{{conqueredCount}}')
-    expect(WXML_NO_COMMENTS).toContain('{{pointsMain}}')
-    expect(WXML_NO_COMMENTS).toContain('{{streakDays}}')
+    expect(WXML_NO_COMMENTS).toContain('{{pointsText}}')
+    expect(WXML_NO_COMMENTS).toContain('{{cookiesText}}')
+    expect(WXML_NO_COMMENTS).toContain('{{streakText}}')
     expect(WXML_NO_COMMENTS).toContain('wx:for="{{levelRows}}"')
     expect(TS).toContain('buildWeekChart(p.weekly)')
     expect(TS).toContain('buildLevelRows(p.levelStats)')
   })
 
-  it('不把私有的账户余额和旧口径搬上主页', () => {
-    for (const word of ['饼干', '能量', '挑战回合']) {
+  it('⭐ 概要三卡复用用户面板同一个 stats-block：经验 / 饼干 / 连战 + 同一套图标与格式', () => {
+    expect(JSON_CONF).toContain('"stats-block":"/components/stats-block/stats-block"')
+    expect(WXML_NO_COMMENTS).toContain('<stats-block label="{{copy.points}}" value="{{pointsText}}"')
+    expect(WXML_NO_COMMENTS).toContain('<stats-block label="{{copy.cookies}}" value="{{cookiesText}}"')
+    expect(WXML_NO_COMMENTS).toContain('<stats-block label="{{copy.streak}}" value="{{streakText}}"')
+    for (const name of ['pointsZero', 'cookiesZero', 'streakZero']) {
+      expect(WXML_NO_COMMENTS).toContain(`value-class="{{${name} ? 'opacity-50' : ''}}"`)
+    }
+    for (const src of ['/assets/points-star.svg', '/assets/cookie.svg', '/assets/fire.svg']) {
+      expect(WXML_NO_COMMENTS).toContain(`src="${src}"`)
+    }
+    expect(WXML_NO_COMMENTS).not.toContain('💬')
+    expect(WXML_NO_COMMENTS).not.toContain('⭐')
+    expect(WXML_NO_COMMENTS).not.toContain('🔥')
+    expect(WXML_NO_COMMENTS).not.toContain('{{conqueredCount}}')
+    expect(WXML_NO_COMMENTS).not.toContain('{{pointsMain}}')
+    expect(WXML_NO_COMMENTS).not.toContain('{{streakDays}}')
+    expect(TS).toContain('compactNumber(p.points)')
+    expect(TS).toContain('compactNumber(p.cookies.balance) + COPY.messages.common.pieceUnit')
+    expect(TS).toContain('streakDaysText(p.streakDays)')
+    expect(TS).toContain('pointsZero: p.points <= 0')
+    expect(TS).toContain('cookiesZero: p.cookies.balance <= 0')
+    expect(TS).toContain('streakZero: p.streakDays <= 0')
+    expect(TS).not.toContain('compactParts')
+  })
+
+  it('不把能量 / 挑战回合等旧口径搬上主页', () => {
+    for (const word of ['能量', '挑战回合']) {
       expect(WXML_NO_COMMENTS, word + ' 不该出现在个人主页').not.toContain(word)
     }
-    expect(TS).not.toContain('cookieRows')
+    expect(WXML_NO_COMMENTS).not.toContain('听读')
   })
 
   it('访客主页显示关注；关注切换走 onFollowTap', () => {

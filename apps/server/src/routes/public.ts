@@ -13,6 +13,7 @@ import { submissions, users } from '../db/schema'
 import { playbackRefOf } from '../services/recording'
 import { describe } from '../services/submission-view'
 import { getTotalConquered } from '../services/conquest'
+import { readCookies } from '../services/cookies'
 import { readPoints } from '../services/points'
 import { readStreakView } from '../services/streak'
 import { readFollowCounts, readIsFollowing } from '../services/follows'
@@ -98,7 +99,8 @@ challengeRoutes.openapi(challengeAudioRoute, async (c) => {
  * `/api/profile/*` 挂 optionalAuth（已加入才有 viewerId，匿名 = 0），所以：
  *   · 匿名 / 看自己 → weekly.viewer=null（端侧不画「你」那条线）；
  *   · 已加入的访客 → 多给**自己的** 7 日积分；不泄漏别人的。
- * ⚠️ 页面已删掉能量 / 饼干 / 挑战回合；这些是账号余额或旧口径，不再属于这张对外名片。
+ * ⚠️ 页面展示经验 / 饼干 / 连战三张统计卡（与用户面板一致，2026-12-29 用户定）：
+ *    饼干可用余额随卡片公开；能量 / 挑战回合 / 加入时间仍不属于这张对外名片。
  *    个人简介 `bio` 在响应里（页面最尾部按非空显示），不是私有字段。
  * ⚠️ 被禁用的账号一律 404（不是 403）：不该告诉陌生人「这里有个人被封了」。
  */
@@ -148,9 +150,10 @@ profileRoutes.openapi(publicProfileRoute, async (c) => {
   const viewerId = c.get('userId') || 0
   const isSelf = viewerId === u.id
   const day = todayKey()
-  const [conqueredCount, points, streak, followCounts, ownerWeek, levelStats] = await Promise.all([
+  const [conqueredCount, points, cookies, streak, followCounts, ownerWeek, levelStats] = await Promise.all([
     getTotalConquered(u.id),
     readPoints(u.id),
+    readCookies(u.id),
     readStreakView(u.id),
     readFollowCounts(u.id),
     readWeeklyPoints(u.id, day),
@@ -170,6 +173,7 @@ profileRoutes.openapi(publicProfileRoute, async (c) => {
       streakDays: streak.streakDays,
       conqueredCount,
       points,
+      cookies,
       followingCount: followCounts.followingCount,
       followerCount: followCounts.followerCount,
       isFollowing,

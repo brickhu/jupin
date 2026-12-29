@@ -395,13 +395,12 @@ export const COPY = {
     // pages/profile/profile.wxml
     profile: {
       bio: '个人简介',
-      dayUnit: '天',
+      cookies: TERMS.cookies,
       fans: '粉丝',
       follow: '关注',
       followed: '已关注',
       join: '加入',
       last7Days: '近 7 日表现',
-      listenRead: '听读',
       notJoinedYet: '还没加入句拼',
       points: TERMS.points,
       profilePage: '个人主页',

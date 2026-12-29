@@ -6,10 +6,10 @@ import { resolveAvatarSrc } from '../../lib/avatar'
 import { hashAvatarUrl } from '../../lib/hash-avatar'
 import { openJoinPage, refreshMe } from '../../lib/join'
 import { navPadTop, notifyNavScroll } from '../../lib/nav'
+import { compactNumber, streakDaysText } from '../../lib/number-format'
 import {
   buildLevelRows,
   buildWeekChart,
-  compactParts,
   type ProfileLevelRow,
   type WeekChartView,
 } from './lib/profile-view'
@@ -23,7 +23,7 @@ import { COPY } from '../../copy/zh-CN'
  *    · `?u=<id>` → 看那一份；不带 → 看自己的（id 从 store 里取）；
  *    · 本人不画关注按钮，也不画「你」的第二条线（服务端已把 viewer 置 null）。
  * ⚠️ 数据只有**一个来源**：GET /api/profile/:id；onShow 每次都现取。
- * ⚠️ 页面不显示能量 / 饼干 / 挑战回合 —— 这些不属于这张对外 performance 名片。
+ * ⚠️ 页面不显示能量 / 挑战回合；概要三张卡与用户面板一致（经验 / 饼干 / 连战，同一个 stats-block）。
  *    分享按钮只在本人主页（与关注按钮同一位置）；访客主页只显示关注。
  *    个人简介在页面最尾部，`bio` trim 后非空才显示（没有就整块不渲染）。
  */
@@ -49,10 +49,12 @@ Page({
     showShareButton: false,
     /** ⭐ 个人简介：trim 后为空就是没有，尾部整块不渲染 */
     bioText: '',
-    conqueredCount: 0,
-    pointsMain: '0',
-    pointsSuffix: '',
-    streakDays: 0,
+    pointsText: '0',
+    cookiesText: '0' + COPY.messages.common.pieceUnit,
+    streakText: streakDaysText(0),
+    pointsZero: true,
+    cookiesZero: true,
+    streakZero: true,
     weekChart: null as WeekChartView | null,
     levelRows: [] as ProfileLevelRow[],
   },
@@ -104,7 +106,6 @@ Page({
 
   /** 服务端那一份 → 展示视图（**唯一的渲染入口**） */
   render(p: UserProfileResponse) {
-    const points = compactParts(p.points)
     this.setData({
       loading: false,
       error: '',
@@ -118,10 +119,12 @@ Page({
       showFollowButton: !p.isSelf,
       showShareButton: p.isSelf,
       bioText: (p.bio ?? '').trim(),
-      conqueredCount: p.conqueredCount,
-      pointsMain: points.main,
-      pointsSuffix: points.suffix,
-      streakDays: p.streakDays,
+      pointsText: compactNumber(p.points),
+      cookiesText: compactNumber(p.cookies.balance) + COPY.messages.common.pieceUnit,
+      streakText: streakDaysText(p.streakDays),
+      pointsZero: p.points <= 0,
+      cookiesZero: p.cookies.balance <= 0,
+      streakZero: p.streakDays <= 0,
       weekChart: buildWeekChart(p.weekly),
       levelRows: buildLevelRows(p.levelStats),
     })

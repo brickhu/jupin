@@ -3,7 +3,7 @@
 
   ⚠️ 公开主页：内容对所有人一样，按「看的人」只变三样：关注按钮（本人不显示）、
       isFollowing（已关注浅底态）、周图的「你」那条线（只有已加入且不是本人时才有）。
-  ⚠️ 不显示能量 / 饼干 / 挑战回合；这些不在对外 performance 名片上。
+  ⚠️ 不显示能量 / 挑战回合；概要三张统计卡与用户面板一致（经验 / 饼干 / 连战，同一个 stats-block）。
      分享入口只在本人主页（与关注按钮同一位置）；访客主页只显示关注。
   ⚠️ 个人简介放在页面最尾部：bioText 非空才渲染；没填 / 全空白时整块不占位。
   ⚠️ 图表坐标都是 rpx（卡片内宽 574rpx），全部在 pages/profile/lib/profile-view.ts 里换算。
@@ -93,31 +93,22 @@
         </view>
       </view>
 
-      <!-- 概要：听读 / 积分 / 连战 -->
+      <!-- 概要：经验 / 饼干 / 连战 —— 与用户面板同一套 stats-block 与图标 -->
       <view class="flex flex-col gap-3">
         <text class="text-xs font-semibold leading-tight tracking-[2.4rpx] text-page-on/70">{{copy.summary}}</text>
         <view class="flex items-stretch gap-2">
-          <view class="flex min-w-0 flex-1 flex-col gap-1 rounded-sm bg-page-2 px-3 py-2">
-            <text class="text-xs leading-tight text-page-on/50">{{copy.listenRead}}</text>
-            <view class="flex items-center justify-between">
-              <text class="text-xl leading-[56rpx] text-page-on">{{conqueredCount}}<text class="text-xs text-page-on/50">{{copy.sentenceUnit}}</text></text>
-              <text class="text-xl leading-[56rpx]">💬</text>
-            </view>
-          </view>
-          <view class="flex min-w-0 flex-1 flex-col gap-1 rounded-sm bg-page-2 px-3 py-2">
-            <text class="text-xs leading-tight text-page-on/50">{{copy.points}}</text>
-            <view class="flex items-center justify-between">
-              <text class="text-xl leading-[56rpx] text-page-on">{{pointsMain}}<text wx:if="{{pointsSuffix}}" class="text-xs text-page-on/50">{{pointsSuffix}}</text></text>
-              <text class="text-xl leading-[56rpx]">⭐</text>
-            </view>
-          </view>
-          <view class="flex min-w-0 flex-1 flex-col gap-1 rounded-sm bg-page-2 px-3 py-2">
-            <text class="text-xs leading-tight text-page-on/50">{{copy.streak}}</text>
-            <view class="flex items-center justify-between">
-              <text class="text-xl leading-[56rpx] text-page-on">{{streakDays}}<text class="text-xs text-page-on/50">{{copy.dayUnit}}</text></text>
-              <text class="text-xl leading-[56rpx]">🔥</text>
-            </view>
-          </view>
+          <stats-block label="{{copy.points}}" value="{{pointsText}}"
+                       value-class="{{pointsZero ? 'opacity-50' : ''}}">
+            <image class="w-1n h-1n shrink-0" src="/assets/points-star.svg" mode="aspectFit" />
+          </stats-block>
+          <stats-block label="{{copy.cookies}}" value="{{cookiesText}}"
+                       value-class="{{cookiesZero ? 'opacity-50' : ''}}">
+            <image class="w-1n h-1n shrink-0" src="/assets/cookie.svg" mode="aspectFit" />
+          </stats-block>
+          <stats-block label="{{copy.streak}}" value="{{streakText}}"
+                       value-class="{{streakZero ? 'opacity-50' : ''}}">
+            <image class="w-1n h-1n shrink-0" src="/assets/fire.svg" mode="aspectFit" />
+          </stats-block>
         </view>
       </view>
 

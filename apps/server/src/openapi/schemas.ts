@@ -1519,6 +1519,8 @@ export const PublicProfileResponseSchema = okEnvelope(
       conqueredCount: z.number().int(),
       /** ⭐ 积分：只增不减的参与累积（prd §7.6a；不可花） */
       points: z.number().int().min(0),
+      /** ⭐ 饼干：累计获得 / 可用余额（与用户面板统计卡同一份口径） */
+      cookies: CookieViewSchema,
       followingCount: z.number().int().min(0),
       followerCount: z.number().int().min(0),
       isFollowing: z.boolean(),

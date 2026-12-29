@@ -1,7 +1,6 @@
 import { CEFR_LEVELS, formatScore } from '@jushuo/shared'
 import type { ArticleLevel, ProfileLevelStat, ProfileWeekly } from '@jushuo/shared'
 
-import { compactNumber } from '../../../lib/number-format'
 import { COPY } from '../../../copy/zh-CN'
 
 /**
@@ -190,11 +189,4 @@ export function buildLevelRows(stats: ProfileLevelStat[]): ProfileLevelRow[] {
       hasData,
     }
   })
-}
-
-/** `9.9k` → `{ main:'9.9', suffix:'k' }`（设计稿里单位是小一号字） */
-export function compactParts(value: number): { main: string; suffix: string } {
-  const text = compactNumber(value)
-  const m = /^([\d.]+)([kmb])$/.exec(text)
-  return m ? { main: m[1] ?? text, suffix: m[2] ?? '' } : { main: text, suffix: '' }
 }
