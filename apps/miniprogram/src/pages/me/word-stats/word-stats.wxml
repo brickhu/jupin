@@ -38,22 +38,22 @@
     <view wx:else class="mt-3">
       <view class="flex items-center px-2 pb-2 text-xs text-page-on/50">
         <text class="flex-1">{{copy.wordColumn}}</text>
-        <view class="w-2.25n shrink-0"></view>
         <text class="w-[120rpx] text-right">{{copy.countColumn}}</text>
         <text class="w-[130rpx] text-right">{{copy.avgColumn}}</text>
+        <view class="w-2.25n shrink-0"></view>
       </view>
       <view wx:for="{{rows}}" wx:key="word"
             class="flex items-center h-[104rpx] px-2 border-b-[1rpx] border-b-solid border-b-page-2"
             data-word="{{item.word}}" bindtap="onOpenWord" hover-class="active__opacity-60">
         <text class="flex-1 min-w-0 text-md text-page-on truncate">{{item.word}}</text>
+        <text class="w-[120rpx] text-right text-sm text-page-on/60">{{item.count}}{{copy.countSuffix}}</text>
+        <text class="w-[130rpx] text-right text-md text-page-on">{{item.averageText}}</text>
         <view class="w-2.25n h-2.25n flex items-center justify-center shrink-0"
               data-word="{{item.word}}" catchtap="onAddVocab"
               hover-class="{{item.added ? 'none' : 'active__opacity-60'}}">
           <ui-icon class="text-md {{item.added ? 'text-success' : 'text-page-on/50'}}"
                    name="{{item.added ? 'local:checked' : 'local:plus'}}" />
         </view>
-        <text class="w-[120rpx] text-right text-sm text-page-on/60">{{item.count}}{{copy.countSuffix}}</text>
-        <text class="w-[130rpx] text-right text-md text-page-on">{{item.averageText}}</text>
       </view>
     </view>
   </block>

@@ -58,6 +58,9 @@ describe('单词统计（prd §7.15）', () => {
     expect(TS).toContain('added: addedKeys.has(item.word)')
     expect(TS).toContain('rows: this.data.rows.map((r) => (r.word === word ? { ...r, added: true } : r))')
     expect(TS).toContain('if (!row || row.added || this.addingWords.has(word)) return')
+    /** 按钮在行尾：平均分之后、单词/次数不在其后 */
+    expect(WXML.indexOf('{{item.averageText}}')).toBeLessThan(WXML.indexOf('catchtap="onAddVocab"'))
+    expect(WXML.indexOf('{{item.word}}')).toBeLessThan(WXML.indexOf('{{item.count}}'))
   })
 
   it('用户面板入口：原「学习统计」占位换成可点的「单词统计」', () => {
