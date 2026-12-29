@@ -750,6 +750,13 @@
       "when": 1798543939965,
       "tag": "0107_drop_legacy_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "5",
+      "when": 1798544473480,
+      "tag": "0108_drop_write_only_fields",
+      "breakpoints": true
     }
   ]
 }

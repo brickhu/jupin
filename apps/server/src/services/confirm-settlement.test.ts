@@ -58,14 +58,16 @@ describe('两阶段结算 · 出分 ≠ 提交战果', () => {
     expect(CONFIRM).toContain("[confirm] 语音清理失败（确认已提交，留待下次补偿）")
   })
 
-  it('⭐⭐ 统计/薄弱词恢复用已确认提交重算；用户单词统计失败必须抛出并回滚整笔确认', () => {
+  it('⭐⭐ 薄弱词恢复只按已确认提交重算；用户单词统计失败必须抛出并回滚整笔确认', () => {
     const statsStart = PARTICIPATIONS.indexOf('export async function recordConfirmationStats')
     const nextExport = PARTICIPATIONS.indexOf('\nexport ', statsStart + 10)
     const stats = PARTICIPATIONS.slice(statsStart, nextExport === -1 ? undefined : nextExport)
     expect(stats).toContain('wordStatsMode:')
-    expect(stats).toContain('countedAsRecord()')
     expect(stats).toContain('rebuildWordStatsForUser(userId, database)')
+    expect(stats).not.toContain('wordStats:')
+    expect(stats).not.toContain('errorStats:')
     expect(stats).not.toContain('console.warn')
+    expect(CONFIRM).toContain('countedAsRecord()')
     expect(CONFIRM).toContain("wordStatsMode: wasConfirmed ? 'rebuild' : 'increment'")
     expect(CONFIRM).toContain('await refreshUserLevel(userId, tx)')
   })

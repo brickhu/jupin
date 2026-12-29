@@ -103,7 +103,6 @@ describe.skipIf(!RUN)('confirmSubmission · 真实数据库事务回归', () => 
     const [p] = await db.select().from(participations).where(and(eq(participations.userId, uid), eq(participations.articleId, article.id)))
     expect(p?.pendingSubmissionId).toBe(sid)
     expect(p?.bestSubmissionId).toBeNull()
-    expect(p?.wordStats).toBeNull()
     expect(await db.select().from(cookieLedger).where(eq(cookieLedger.userId, uid))).toHaveLength(0)
     expect(await db.select().from(pointLedger).where(eq(pointLedger.userId, uid))).toHaveLength(0)
     expect(await db.select().from(userWordStats).where(eq(userWordStats.userId, uid))).toHaveLength(0)
@@ -121,7 +120,6 @@ describe.skipIf(!RUN)('confirmSubmission · 真实数据库事务回归', () => 
     expect(stats.reduce((n: number, r: any) => n + r.readCount, 0)).toBe(rows.length * tokenCount)
     const [p] = await db.select().from(participations).where(and(eq(participations.userId, uid), eq(participations.articleId, article.id)))
     expect(p?.pendingSubmissionId).toBeNull()
-    expect(p?.status).toBe('confirmed')
   }
 
   beforeAll(async () => {
@@ -164,7 +162,6 @@ describe.skipIf(!RUN)('confirmSubmission · 真实数据库事务回归', () => 
     const [p] = await db.select().from(participations).where(and(eq(participations.userId, uid), eq(participations.articleId, article.id)))
     expect(p?.bestSubmissionId).toBe(id)
     expect(p?.pendingSubmissionId).toBeNull()
-    expect(p?.status).toBe('confirmed')
     expect(p?.attempts).toBe(1)
     const stats1 = await db.select().from(userWordStats).where(eq(userWordStats.userId, uid))
     expect(stats1.reduce((n: number, r: any) => n + r.readCount, 0)).toBe(wordCount)
@@ -204,7 +201,6 @@ describe.skipIf(!RUN)('confirmSubmission · 真实数据库事务回归', () => 
     }
     const [p] = await db.select().from(participations).where(and(eq(participations.userId, uid), eq(participations.articleId, article.id)))
     expect(p?.pendingSubmissionId).toBeNull()
-    expect(p?.status).toBe('confirmed')
     expect(p?.attempts).toBe(4)
   })
 
@@ -224,7 +220,6 @@ describe.skipIf(!RUN)('confirmSubmission · 真实数据库事务回归', () => 
     expect(stats.reduce((n: number, r: any) => n + r.readCount, 0)).toBe(tokenCount)
     const [p] = await db.select().from(participations).where(and(eq(participations.userId, uid), eq(participations.articleId, article.id)))
     expect(p?.pendingSubmissionId).toBeNull()
-    expect(p?.status).toBe('confirmed')
   })
 
   it('连战/领饼干/单词统计任一步抛错都回滚整笔确认，修复条件后重试只生效一次', async () => {

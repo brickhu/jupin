@@ -177,7 +177,7 @@ export async function readCookies(userId: number, tx: Executor = db): Promise<Co
  * ⭐⭐ **饼干入账的唯一实现** —— 加余额 + 记一笔流水。⚠️ 必须在调用方的事务里跑。
  *
  * 两个调用方：
- *   · 朗读结算 → `grantCookies`（reason='conquer'，ref=submissionId，带 participationId）
+ *   · 朗读结算 → `grantCookies`（reason='conquer'，ref=submissionId）
  *   · 微信代币充值到账 → `deliverOrder`（reason='purchase'，ref=outTradeNo）
  *
  * ⚠️⚠️ **快照不在这里写**：`submissions.cookies_earned / cookie_meta` 由调用方
@@ -194,7 +194,6 @@ export interface AddCookiesInput {
   reason: string
   refType: string
   refId: string
-  participationId?: string | null
 }
 
 export async function addCookies(tx: Executor, input: AddCookiesInput): Promise<boolean> {
@@ -251,8 +250,6 @@ export async function addCookies(tx: Executor, input: AddCookiesInput): Promise<
     reason: input.reason,
     refType: input.refType,
     refId: input.refId,
-    // ⭐ 记下"这一笔属于哪一次参与" —— 账本按参与/句子汇总要用（见 schema 里的说明）
-    participationId: input.participationId ?? null,
   })
 
   return true
@@ -261,7 +258,7 @@ export async function addCookies(tx: Executor, input: AddCookiesInput): Promise<
 /** 朗读结算的饼干入账（reason/ref 固定为 conquer + submission） */
 export async function grantCookies(
   tx: Executor,
-  input: { userId: number; submissionId: string; participationId?: string | null; earned: number },
+  input: { userId: number; submissionId: string; earned: number },
 ): Promise<boolean> {
   return addCookies(tx, {
     userId: input.userId,
@@ -269,7 +266,6 @@ export async function grantCookies(
     reason: 'conquer',
     refType: 'submission',
     refId: input.submissionId,
-    participationId: input.participationId ?? null,
   })
 }
 
@@ -350,7 +346,6 @@ export async function claimCookiesIn(
   const [row] = await database
     .select({
       earned: submissions.cookiesEarned,
-      participationId: submissions.participationId,
     })
     .from(submissions)
     .where(and(eq(submissions.id, submissionId), eq(submissions.userId, userId)))
@@ -367,7 +362,6 @@ export async function claimCookiesIn(
   const granted = await grantCookies(database, {
     userId,
     submissionId,
-    participationId: row.participationId,
     earned,
   })
 

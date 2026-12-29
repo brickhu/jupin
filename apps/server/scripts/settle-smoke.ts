@@ -73,8 +73,6 @@ async function main() {
       score: score.toFixed(1),
       // ⚠️ 脚本不在类型检查里，改表时别把已删除的列（如旧的攻克标记）写回来 ——
       //    这类漏改不会被 tsc 拦下。
-      //    energyState 保留：它是这套 fixture 的真实性细节（正常流程里结算前就是 charged）
-      energyState: 'charged',
     })
 
     const r = await settle(uid, id)

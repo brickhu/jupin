@@ -588,8 +588,7 @@ export const submissions = mysqlTable('submissions', {
    *    所以存档那一步会把它置空（见 services/recording.ts 的 archiveRecording）。
    */
   audioUrl: varchar('audio_url', { length: 1024 }),
-  /** 音频元信息 —— 音频永久保存，但库里得知道它多大、多长，否则排查「读不出来」会很瞎 */
-  audioBytes: int('audio_bytes'),
+  /** 音频时长（毫秒）—— 排查「读不出来」与展示播放时长用 */
   audioDurationMs: int('audio_duration_ms'),
 
   /**
@@ -663,21 +662,6 @@ export const submissions = mysqlTable('submissions', {
   // ----------------------------------------------------------------
   /** 本次确认得到的积分（0 = 0 分；NULL = 还没结算过） */
   pointsEarned: int('points_earned'),
-  /** 本次积分的记账依据（JSON）：{ wordCount, syllableCount } */
-  pointsMeta: text('points_meta'),
-
-  /**
-   * ⭐ 这次挑战的能量状态 —— 两阶段的第二段。
-   *
-   *   held      = 受理时已锁住（还没结算）
-   *   charged   = 打分成功，锁变成实扣
-   *   released  = 失败/超时，锁已退回
-   *   infinite  = ⭐ 无限能量包生效期：这一把**没扣**，所以也没有可退回的流水
-   *
-   * ⚠️ 为什么要落这一列而不是「看 status 推」：失败与超时是**两条路**
-   *    （超时那条由回收任务处理），不记下来的话回收任务不知道哪些锁还没结。
-   */
-  energyState: varchar('energy_state', { length: 16 }),
 
   /** 评测引擎标识（mock / xfyun） */
   engine: varchar('engine', { length: 16 }),
@@ -958,12 +942,7 @@ export const participations = mysqlTable('participations', {
    * ⚠️ 只有**被采纳**的成绩单才能写进来（分数/明细/录音是"只进不退"的）。
    */
   scoreParts: text('score_parts'),
-  /**
-   * ⭐⭐ **被采纳那份录音**（这句上读得最好那一次）。
-   * ⚠️ 全站只留这一份：没被采纳的成绩单，语音在确认那一刻就删掉了（见 services/confirm.ts）。
-   * ⚠️ 它是**展示**用的（默认不公开，仅本人可见）；`audio_key` 才是存储侧的地址。
-   */
-  audioKey: varchar('audio_key', { length: 512 }),
+  /** ⭐ **被采纳那份录音**（这句上读得最好那一次；展示用，默认不公开，仅本人可见） */
   audioUrl: varchar('audio_url', { length: 512 }),
   audioDurationMs: int('audio_duration_ms'),
   /**
@@ -973,29 +952,10 @@ export const participations = mysqlTable('participations', {
    */
   weakPoints: json('weak_points').$type<WeakPoint[]>(),
   /**
-   * ⭐⭐ **词汇积分表**（用户 2026-12-03 定）：按**词形**累计每一次确认的成绩单。
-   *    `{ word: { sum, count } }` → 读到的是平均分 `sum / count`。
-   *    ⚠️ 只做累加，不做覆盖：练得越多，平均值越可信。
-   */
-  wordStats: json('word_stats').$type<Record<string, { sum: number; count: number }>>(),
-  /**
-   * ⭐ **错误分布**：按**音素**累加读错次数（如 `{ "θ": 7, "s": 3 }`）。
-   *    来源是每份成绩单的 `wordScores[].badPhones`；只加不减。
-   */
-  errorStats: json('error_stats').$type<Record<string, number>>(),
-  /**
-   * ⭐ 用户**确认那一刻**的名次与参与人数 —— 用来算「距上次参与，名次前进/后退多少」。
+   * ⭐ 用户**确认那一刻**的名次 —— 用来算「距上次参与，名次前进/后退多少」。
    *    ⚠️ 只留最近一次（用户 2026-12-03 定），不做历史快照。
    */
   lastRank: int('last_rank'),
-  lastRankCount: int('last_rank_count'),
-  /**
-   * ⭐⭐ **参与状态**（用户 2026-12-03 定；2026-12-18 两阶段拆分）：
-   *    · `pending`   —— 已出分、**还没确认**（不算战绩、不上榜、没有饼干）；
-   *    · `confirmed` —— 用户已确认（结算最佳战绩 / 发饼干 / 连战）。
-   *    ⚠️ 行在**第一次提交出分**时创建；确认时由 services/confirm.ts 切到 confirmed。
-   */
-  status: varchar('status', { length: 16 }).notNull().default('confirmed'),
   /**
    * ⭐ 待确认的 submission（提交时写、确认时清空）。
    *    ⚠️ 它就是「这一句有没有待确认成绩单」的唯一读口径：有值 = 有待确认，空 = 没有。
@@ -1425,24 +1385,9 @@ export const cookieLedger = mysqlTable('cookie_ledger', {
   refType: varchar('ref_type', { length: 16 }).notNull(),
   refId: varchar('ref_id', { length: 64 }).notNull(),
 
-  /**
-   * ⭐ **这一笔属于哪一次参与**（用户 2026-10 定）—— 让"我在这一句上攒了多少"能直接汇总。
-   *
-   * ⚠️ 为什么记 participation 而不是 article：participation 是「一次挑战」
-   *    （一句 + 局内所有人），它天然带着 article ✓；反过来只记 article 就拿不回局信息 ✗。
-   *    两个维度最终都从这一列 + submissions 推得出来，不必各存一份。
-   *
-   * ⚠️ **可空**：换能量 / 运营调整那些行**不属于任何参与**（不是"读出来的"）。
-   *    空就是空，**不是空串** —— 所以既不给 DEFAULT 也不 NOT NULL。
-   *    （与 0057/0058 那条"非空列要先给 DEFAULT 再回填再 DROP DEFAULT"是两回事：
-   *      那些是本来就必须有值的列。）
-   */
-  participationId: varchar('participation_id', { length: PARTICIPATION_ID_LENGTH }),
   createdAt: datetime('created_at', { mode: 'date', fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),
 }, (t) => [
   uniqueIndex('cookie_ledger_idem_idx').on(t.reason, t.refType, t.refId, t.userId),
-  /** ⭐ 按参与汇总（"这一局/这一句我攒了多少"）—— 没有它每次都要全表扫 */
-  index('cookie_ledger_participation_idx').on(t.participationId),
   index('cookie_ledger_user_idx').on(t.userId, t.createdAt),
 ])
 
@@ -1628,11 +1573,6 @@ export const vocabReviews = mysqlTable('vocab_reviews', {
    */
   sessionId: varchar('session_id', { length: 64 }),
   correct: boolean('correct').notNull(),
-  /**
-   * ⭐ 答这一题时**这个词是否真的到期** —— 只作历史留档；
-   *    2026-12-29 起结算不再看它，也不再区分 due / extra 会话。
-   */
-  wasDue: boolean('was_due').notNull().default(false),
   /** SM-2 质量分 0–5 */
   quality: int('quality').notNull(),
   /** 答题用时（毫秒；端侧没给就是 null） */
@@ -1642,8 +1582,6 @@ export const vocabReviews = mysqlTable('vocab_reviews', {
   intervalAfter: int('interval_after').notNull(),
   /** 这次之后的难度因子 ×100 */
   easeAfter: int('ease_after').notNull(),
-  /** 这次发了几块饼干 —— **结算时**写入（0 = 没发 / 还没结算） */
-  reward: int('reward').notNull().default(0),
   reviewedAt: datetime('reviewed_at', { mode: 'date', fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),
 }, (t) => [
   /** ⭐ 同一张卡的重复提交只能落一行（幂等的底） */

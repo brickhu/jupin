@@ -563,7 +563,6 @@ export async function applyConfirmation(
     weakPoints: WeakPoint[]
     adopted: boolean
     scoreParts: string | null
-    audioKey: string | null
     audioUrl: string | null
     audioDurationMs: number | null
   },
@@ -576,7 +575,6 @@ export async function applyConfirmation(
       ...(args.adopted
         ? {
             scoreParts: args.scoreParts,
-            audioKey: args.audioKey,
             audioUrl: args.audioUrl,
             audioDurationMs: args.audioDurationMs,
           }
@@ -588,11 +586,11 @@ export async function applyConfirmation(
 
 /**
  * ⭐⭐ **第一次提交时建参与行**（用户 2026-12-03 定）—— 三态共用一行：
- *    `status='pending'` + `pendingSubmissionId`；已有行也要切回 pending 并更新指针
- *    （不碰最佳成绩）。这就是「这条参与上有未确认的 submission」的状态来源。
+ *    `pendingSubmissionId` 单独表示「有一条未确认提交」；已有行只更新指针与时间
+ *    （不碰最佳成绩）。
  *
  * ⚠️ 每次提交都指向**这一条**；点「更新最佳」或「保留最佳」确认后，
- *    `recordConfirmationStats()` 把 status 转 confirmed 并把指针清空。
+ *    `recordConfirmationStats()` 把指针清空。
  *
  * ⚠️ 唯一写入方规则：`participations` 只允许本文件写（见 db/domain-write-guard.test.ts）。
  * ⚠️ 与路由的「锁能量 + 落 submission」在**同一个事务**里，保证不会出现"有提交无参与行"。
@@ -621,18 +619,16 @@ export async function ensurePendingParticipation(
       weakPoints: null,
       bestSubmissionId: null,
       reachedAt: null,
-      status: 'pending',
       pendingSubmissionId: submissionId,
     })
     /**
-     * ⚠️ `status` 必须一起切回 `pending`；attempts 用**现算的已确认提交数**，
-     *    不做 `attempts + 1`。出分但未确认不增加参与次数（2026-12-29 定），
+     * ⚠️ attempts 用**现算的已确认提交数**，不做 `attempts + 1`。
+     *    出分但未确认不增加参与次数（2026-12-29 定），
      *    确认后由 syncParticipation 按已确认数重算。
      */
     .onDuplicateKeyUpdate({
       set: {
         pendingSubmissionId: submissionId,
-        status: 'pending',
         attempts: sql`(select count(*) from ${submissions} where ${submissions.userId} = ${userId} and ${submissions.articleId} = ${articleId} and ${submissions.status} = 'scored' and ${countedAsRecord()})`,
         firstAt: sql`(select min(${submissions.createdAt}) from ${submissions} where ${submissions.userId} = ${userId} and ${submissions.articleId} = ${articleId} and ${submissions.status} = 'scored')`,
         lastAt: sql`(select max(${submissions.createdAt}) from ${submissions} where ${submissions.userId} = ${userId} and ${submissions.articleId} = ${articleId} and ${submissions.status} = 'scored')`,
@@ -641,12 +637,10 @@ export async function ensurePendingParticipation(
 }
 
 /**
- * ⭐ 确认时的**统计聚合**（用户 2026-12-03 定）：
- *    · 词汇积分表（按词形累计 sum/count）、错误分布（按音素累计）——**从该句全部已确认提交重算**，
- *      这样重复确认或崩溃恢复都不会翻倍/漏算；
- *    · 记下确认那一刻的名次与人数（只有本次确实在确认该提交时才刷新）；
- *    · 只有当待确认指针仍指向本提交（或已空）时，才清 pending 并转 confirmed；
- *      若期间已有更新的提交待确认，保留那个指针与 pending 状态。
+ * ⭐ 确认时的**状态收尾**（用户 2026-12-03 定）：
+ *    · 记下确认那一刻的名次（只有本次确实在确认该提交时才刷新）；
+ *    · 只有当待确认指针仍指向本提交（或已空）时，才清空 pending 指针；
+ *      若期间已有更新的提交待确认，保留那个指针。
  *    · 用户级单词统计：新确认走增量；恢复旧的半确认状态时整用户重建（绝对值）。
  *
  * ⚠️ 必须在确认事务内、已锁定用户/提交/参与行后调用；出错必须让调用方回滚整笔事务。
@@ -662,43 +656,6 @@ export async function recordConfirmationStats(
     clearPendingFor?: string | null
   },
 ): Promise<void> {
-  const rows = await database
-    .select({ wordScores: submissions.wordScores })
-    .from(submissions)
-    .where(
-      and(
-        eq(submissions.userId, userId),
-        eq(submissions.articleId, articleId),
-        eq(submissions.status, 'scored'),
-        countedAsRecord(),
-      ),
-    )
-
-  const wordStats: Record<string, { sum: number; count: number }> = {}
-  const errorStats: Record<string, number> = {}
-  for (const row of rows) {
-    if (!row.wordScores) continue
-    let scores: WordScore[] = []
-    try {
-      const parsed: unknown = JSON.parse(row.wordScores)
-      if (Array.isArray(parsed)) scores = parsed as WordScore[]
-    } catch {
-      /* 坏 JSON 不阻断确认；这一条不参与聚合 */
-      continue
-    }
-    for (const w of scores) {
-      const key = String(w.word ?? '').trim()
-      if (key) {
-        const cur = wordStats[key] ?? { sum: 0, count: 0 }
-        wordStats[key] = { sum: cur.sum + Number(w.score ?? 0), count: cur.count + 1 }
-      }
-      for (const phone of w.badPhones ?? []) {
-        const p = String(phone ?? '').trim()
-        if (p) errorStats[p] = (errorStats[p] ?? 0) + 1
-      }
-    }
-  }
-
   const [part] = await database
     .select({ pendingSubmissionId: participations.pendingSubmissionId })
     .from(participations)
@@ -708,29 +665,25 @@ export async function recordConfirmationStats(
   if (!part) return
 
   const rank = opts.snapshotRank ? await getRank(articleId, userId, database) : null
-  let pendingPatch: { pendingSubmissionId: string | null; status: string } | null = null
+  let pendingSubmissionId: string | null | undefined
   if (opts.clearPendingFor) {
     if (
       part.pendingSubmissionId === null ||
       part.pendingSubmissionId === opts.clearPendingFor
     ) {
-      pendingPatch = { pendingSubmissionId: null, status: 'confirmed' }
-    } else {
-      pendingPatch = { pendingSubmissionId: part.pendingSubmissionId, status: 'pending' }
+      pendingSubmissionId = null
     }
   }
 
-  await database
-    .update(participations)
-    .set({
-      wordStats,
-      errorStats,
-      ...(rank
-        ? { lastRank: rank.rank, lastRankCount: rank.participantCount }
-        : {}),
-      ...(pendingPatch ?? {}),
-    })
-    .where(and(eq(participations.userId, userId), eq(participations.articleId, articleId)))
+  const patch: Partial<{ lastRank: number; pendingSubmissionId: string | null }> = {}
+  if (rank) patch.lastRank = rank.rank
+  if (pendingSubmissionId !== undefined) patch.pendingSubmissionId = pendingSubmissionId
+  if (Object.keys(patch).length > 0) {
+    await database
+      .update(participations)
+      .set(patch)
+      .where(and(eq(participations.userId, userId), eq(participations.articleId, articleId)))
+  }
 
   /**
    * 用户级单词统计（prd §7.15）：跨句累计「读过的单词 / 次数 / 平均分」。

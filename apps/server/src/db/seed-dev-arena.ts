@@ -233,7 +233,6 @@ async function main(): Promise<void> {
         // ⚠️ 第三个参数是幂等键（attemptId）不是时间戳，见 services/audio-key.ts
         attemptId: attemptIdOf(userId, articleId, at),
         audioKey: makeAudioKey(articleId, userId, attemptIdOf(userId, articleId, at)),
-        audioBytes: 40000 + Math.round(rnd() * 60000),
         audioDurationMs: 3200 + Math.round(rnd() * 4200),
         dimensions: JSON.stringify(dimensionsOf(score, jitter)),
         engine: 'mock',

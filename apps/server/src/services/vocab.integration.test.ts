@@ -122,12 +122,10 @@ describe.skipIf(!RUN)('vocab 复习场次 · 真实数据库回归', () => {
       attemptId: 'b490-forged-review',
       sessionId: losing.session.sessionId,
       correct: true,
-      wasDue: true,
       quality: 5,
       intervalBefore: 0,
       intervalAfter: 1,
       easeAfter: 250,
-      reward: 0,
     })
 
     const wonSettle = await settle(uid, winner.session.sessionId, now)

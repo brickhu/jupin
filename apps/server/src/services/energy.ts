@@ -202,7 +202,7 @@ export async function holdChallengeEnergyIn(
 ): Promise<ChallengeEnergyResult> {
   /**
    * ⚠️ 先查"这条提交已经锁过没有"：重试 / 重发时那一笔是**买包之前**扣的，
-   *    不能因为现在生效中就报成 'infinite'（那会让 energyState 说"没扣"，而钱已经扣了）。
+   *    不能因为现在生效中就报成 'infinite'（否则调用方会误以为没有扣过能量）。
    */
   if (await ledgerRow(ex, ENERGY_REASON.hold, userId, submissionId)) return 'charged'
 

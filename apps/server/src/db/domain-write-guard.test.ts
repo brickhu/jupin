@@ -329,7 +329,6 @@ const COLUMN_OWNERS: Record<string, Record<string, string[]>> = {
     cookies_earned: [P.settle],
     cookie_meta: [P.settle],
     points_earned: [P.settle],
-    points_meta: [P.settle],
     streak_delta: [P.settle],
     /**
      * ⭐⭐ 「**确认**」这一列只有 confirm.ts 写（prd §7.2，2026-10 定）。

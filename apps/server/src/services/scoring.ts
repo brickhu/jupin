@@ -130,7 +130,6 @@ export interface ComputedSubmission {
   score: number
   /** 内容有效性判定：非 null = 这次不该出分 */
   invalid: InvalidCode | null
-  audioBytes: number
   audioDurationMs: number
   pcmForArchive: Uint8Array | null
 }
@@ -171,7 +170,6 @@ if (!audio) throw new Error(`读取音频失败: ${readError}`)
 mark.audioRead = Date.now()
 
 // ---- 归一化 + 评测 ----
-let audioBytes = audio.byteLength
 let audioDurationMs = Math.round((audio.byteLength / PCM_BYTES_PER_SEC) * 1000)
 /** 归一化后的 16k PCM —— 打分用它，打完之后再拿它编一份 mp3 存档 */
 let pcmForArchive: Uint8Array | null = null
@@ -195,7 +193,6 @@ try {
   }
   // ⚠️ 归一化后字节数变了，这两个字段必须**一起**改：
   //    WebM 8.8 秒才 143KB，解码成 PCM 是 282KB —— 只改一个就会让时长与字节数互相矛盾。
-  audioBytes = normalized.pcm.byteLength
   audioDurationMs = Math.round((normalized.pcm.byteLength / PCM_BYTES_PER_SEC) * 1000)
   mark.normalized = Date.now()
 
@@ -282,7 +279,7 @@ if (!breakdown) {
 }
 
 
-  return { result, breakdown, score, invalid, audioBytes, audioDurationMs, pcmForArchive }
+  return { result, breakdown, score, invalid, audioDurationMs, pcmForArchive }
 }
 
 /**
@@ -393,7 +390,6 @@ export async function rememberInvalidSubmission(input: {
   audioUrl: string | null
   attemptId: string
   scheduleDate: string | null
-  energyState: 'charged' | 'infinite' | 'released'
   code: string
   error: string
 }): Promise<void> {
@@ -410,7 +406,6 @@ export async function rememberInvalidSubmission(input: {
         engine: env.ENGINE,
         attemptId: input.attemptId,
         status: 'failed',
-        energyState: input.energyState,
         attempts: 1,
         scheduleDate: input.scheduleDate,
         failReason: `[invalid:${input.code}] ${input.error.slice(0, 200)}`,
@@ -459,7 +454,7 @@ export async function runScoring(submissionId: string): Promise<void> {
       const error = invalidMessageOf(computed.invalid)
       return fail(submissionId, error, 'invalid', computed.invalid)
     }
-    const { result, breakdown, score, audioBytes, audioDurationMs, pcmForArchive } = computed
+    const { result, breakdown, score, audioDurationMs, pcmForArchive } = computed
 
     /**
      * ⚠️⚠️ 这里曾经写一个 submissions.is_conquered 标记，并用它数出
@@ -493,12 +488,9 @@ void previousBest
       .update(submissions)
       .set({
         status: 'scored',
-        // ⭐ 能量**结算**：打分成功 → 受理时锁住的那 2 点变成实扣
-        energyState: 'charged',
         // ⚠️ DECIMAL 列要字符串（见 schema 里的说明）；数值本身是一位小数
         score: score.toFixed(5),
-        // ⚠️ 归一化后字节数/时长变了，必须一起写回来
-        audioBytes,
+        // ⚠️ 归一化后时长变了，必须写回来
         audioDurationMs,
         wordScores: result.words ? JSON.stringify(result.words) : null,
         dimensions: result.dimensions ? JSON.stringify(result.dimensions) : null,
@@ -672,8 +664,7 @@ export async function markScoringFailed(submissionId: string, reason: string): P
        *
        * ⚠️⚠️ 口径换过一次，以这条为准：
        *    · `invalid`（引擎**答了**：判这段音频无效）⇒ **不退**，那 2 点就是花掉的 ——
-       *      我们确实调了引擎、也确实付了钱。把 energyState 记成 `charged`（与成功同值），
-       *      于是"这一把的能量到底怎么了"在任何一条路上都读得出来。
+       *      我们确实调了引擎、也确实付了钱。
        *    · `infra`（**没触达到**引擎）⇒ **退**，这一把等于没发生（这一行随后还会被删掉）。
        *
        * ⚠️ 旧口径是"失败一律退回，成本我们承担"。改掉的理由：那条规则要求
@@ -682,17 +673,7 @@ export async function markScoringFailed(submissionId: string, reason: string): P
        *    判据越少、越贴着"钱到底花没花"，越不会漏。
        */
       if (kind === 'infra') {
-        if (await releaseChallengeEnergy(failed.userId, submissionId)) {
-          await db
-            .update(submissions)
-            .set({ energyState: 'released' })
-            .where(eq(submissions.id, submissionId))
-        }
-      } else {
-        await db
-          .update(submissions)
-          .set({ energyState: 'charged' })
-          .where(eq(submissions.id, submissionId))
+        await releaseChallengeEnergy(failed.userId, submissionId)
       }
     } catch (err) {
       console.warn('[scoring] 能量结算没做完 id=' + submissionId + '：' + (err as Error).message)

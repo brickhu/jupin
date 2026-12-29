@@ -159,10 +159,6 @@ export async function settleIn(
       cookiesEarned: cookies.earned,
       cookieMeta: JSON.stringify(cookies.meta),
       pointsEarned: points.earned,
-      pointsMeta: JSON.stringify({
-        wordCount: points.wordCount,
-        syllableCount: points.syllableCount,
-      }),
       streakDelta: JSON.stringify({
         streakDays: read.state.streakDays,
         streakBest: read.state.streakBest,

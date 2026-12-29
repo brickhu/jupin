@@ -27,6 +27,11 @@
 
 ## 在做
 
+- [ ] **B501** **治理只写不读字段：删除重复状态，保留项必须有读出口**
+  · 逐项处置盘点出的只写字段：`participations.wordStats` / `errorStats` / `lastRankCount` / `audioKey` / `status`，`submissions.pointsMeta` / `energyState` / `audioBytes`，`cookie_ledger.participationId`，`vocab_reviews.wasDue` / `reward`。与 B488 后的确认状态机统一：待确认以 `pendingSubmissionId` 为准、已确认以 `bestSubmissionId` / `confirmed_at` 为准，不再维护无人读取的 `participations.status`。
+  · 默认删除无消费者的重复/派生字段；确有审计价值的字段必须列出保留理由、读取/导出入口和测试，并停止继续制造无人读的副本。同步迁移、写入路径、类型、OpenAPI 与注释。
+  **做完的标志**：除显式保留清单外，生产代码不存在只写不读字段；保留项有可执行的读取验证；相关迁移与测试通过；commit 带 `plan B501`。
+
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -253,11 +258,6 @@
   原描述（背景，保留）：现在的 `submissions.ai_comment` / `ai_advice` 只针对**单次**结果现在 `submissions.ai_comment` / `ai_advice` 只针对**单次**讯飞结果，历史不参与、不连续。方向是提到 `participations` 层级（人 × 句子），再往上做**用户级系统性短板**（跨句，「你最近三句都在 /θ/ 上栽」）—— ⚠️ 但 `participations` 是**重算式派生表**（契约写在 schema.ts：整表重建前后必须一模一样），而 AI 建议不可复现，**不能直接写进去**（重建会抹掉它，或被迫在重建时跳过它而破坏契约）⇒ 需另开一张建议表，或明确破例。**连续性也不该靠把原始历史塞给 LLM**：先把 (人×句) 的 submissions 聚合成结构化事实（错音频次 / 逐词短板 / 五维趋势），再让 LLM 说人话 —— 待你选**做哪一层**（单句 / 个人 / 都要）
 
 ### B. 工程
-
-- [ ] **B501** **治理只写不读字段：删除重复状态，保留项必须有读出口**
-  · 逐项处置盘点出的只写字段：`participations.wordStats` / `errorStats` / `lastRankCount` / `audioKey` / `status`，`submissions.pointsMeta` / `energyState` / `audioBytes`，`cookie_ledger.participationId`，`vocab_reviews.wasDue` / `reward`。与 B488 后的确认状态机统一：待确认以 `pendingSubmissionId` 为准、已确认以 `bestSubmissionId` / `confirmed_at` 为准，不再维护无人读取的 `participations.status`。
-  · 默认删除无消费者的重复/派生字段；确有审计价值的字段必须列出保留理由、读取/导出入口和测试，并停止继续制造无人读的副本。同步迁移、写入路径、类型、OpenAPI 与注释。
-  **做完的标志**：除显式保留清单外，生产代码不存在只写不读字段；保留项有可执行的读取验证；相关迁移与测试通过；commit 带 `plan B501`。
 
 - [ ] **B502** **删除休眠的奖励系统（P2）**
   · 用户 2026-12-29 定：删除。移除 `settle` 对 `evaluateRewards` 的调用与相关导入、`services/rewards.ts`、规则种子/启动初始化、`reward_rules` / `reward_grants` 表与迁移、共享常量/类型/文档/测试中的残留引用。

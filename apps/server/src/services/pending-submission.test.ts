@@ -27,12 +27,14 @@ describe('待确认战绩 · participation.pending_submission_id', () => {
     expect(src).not.toContain('orderBy(desc(submissions.createdAt))')
     /** 两处读取都要把参与行的 pending 指针选出来 */
     expect(src.match(/pendingRef: participations\.pendingSubmissionId/g)?.length).toBe(2)
-    /** 提交时写指针并切回 pending（已有行也一样） */
-    expect(src).toMatch(/pendingSubmissionId: submissionId[\s\S]*status: 'pending'/)
+    /** 提交时写指针（已有行也一样）；pending 只由指针表达，不再有 status 列 */
+    expect(src).toContain('pendingSubmissionId: submissionId')
+    expect(src).not.toContain("status: 'pending'")
     /** 提交出分时 attempts 按 scored 提交数现算（+1），不改 best（等确认） */
     expect(src).toContain('attempts: sql`(select count(*) from ${submissions}')
-    /** 确认时清空指针 */
-    expect(src).toContain('pendingSubmissionId: null,')
+    /** 确认时清空指针（具体数值由变量 patch 写入，避免清掉更新提交的指针） */
+    expect(src).toContain('pendingSubmissionId = null')
+    expect(src).toContain('patch.pendingSubmissionId = pendingSubmissionId')
   })
 
   it('⭐ B437：提交事务必须拿到 insert 结果 → ensurePendingParticipation → 再 return result（禁止提前 return）', () => {

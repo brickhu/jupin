@@ -409,12 +409,11 @@ submissionsRoutes.openapi(submitRoute, async (c) => {
     )
   }
 
-  const chargedState = charged === 'infinite' ? 'infinite' : 'charged'
   if (contentRejected) {
     /** ASR 对不上 ⇒ 不调讯飞；留一条 failed 幂等回执后直接 400 */
     await rememberInvalidSubmission({
       submissionId, userId, articleId, audioKey, audioUrl: audioUrl ?? null, attemptId,
-      scheduleDate, energyState: chargedState, code: contentRejected.code, error: contentRejected.message,
+      scheduleDate, code: contentRejected.code, error: contentRejected.message,
     })
     return c.json({ ok: false, code: contentRejected.code, error: contentRejected.message }, 400)
   }
@@ -422,7 +421,7 @@ submissionsRoutes.openapi(submitRoute, async (c) => {
     /** 留一条 failed 回执：同 attemptId 再提交直接回原错，不再重跑付费流程 */
     await rememberInvalidSubmission({
       submissionId, userId, articleId, audioKey, audioUrl: audioUrl ?? null, attemptId,
-      scheduleDate, energyState: chargedState, code: engineRejected.code, error: engineRejected.message,
+      scheduleDate, code: engineRejected.code, error: engineRejected.message,
     })
     return c.json({ ok: false, code: engineRejected.code, error: engineRejected.message }, 400)
   }
@@ -431,7 +430,7 @@ submissionsRoutes.openapi(submitRoute, async (c) => {
     const error = invalidMessageOf(computed.invalid)
     await rememberInvalidSubmission({
       submissionId, userId, articleId, audioKey, audioUrl: audioUrl ?? null, attemptId,
-      scheduleDate, energyState: chargedState, code: computed.invalid, error,
+      scheduleDate, code: computed.invalid, error,
     })
     return c.json({ ok: false, code: computed.invalid, error }, 400)
   }
@@ -472,10 +471,7 @@ submissionsRoutes.openapi(submitRoute, async (c) => {
            *    也就没有「先建行后判定」那个洞。
            */
           status: 'scored',
-          /** ⭐ 'infinite' = 无限能量包生效期：这一把没扣能量、也没有流水 */
-          energyState: charged === 'infinite' ? 'infinite' : 'charged',
           score: computed.score.toFixed(5),
-          audioBytes: computed.audioBytes,
           audioDurationMs: computed.audioDurationMs,
           wordScores: computed.result.words ? JSON.stringify(computed.result.words) : null,
           dimensions: computed.result.dimensions ? JSON.stringify(computed.result.dimensions) : null,
@@ -498,7 +494,7 @@ submissionsRoutes.openapi(submitRoute, async (c) => {
 
     /**
      * ⭐⭐ **参与行从这里开始存在**（用户 2026-12-03 定）：
-     *    第一次提交就建行、标 `status='pending'` + `pendingSubmissionId`，
+     *    第一次提交就建行、写 `pendingSubmissionId`，
      *    这样前端三态（未参与 / 已参与 / 战绩待确认）只读一条参与记录即可。
      *    ⚠️ 交给 participations.ts 的唯一写入方（所有权规则，见 domain-write-guard）。
      */

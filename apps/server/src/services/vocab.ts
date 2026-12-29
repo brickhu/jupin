@@ -619,11 +619,7 @@ export async function reviewVocabWord(
       quality,
       now.getTime(),
     )
-    /**
-     * ⚠️ 这里**不发积分**：要等**整场复习结束**点「完成复习」才统一结算
-     *    （整场一次性下发）。`wasDue` 只作为流水里的历史信息，不再驱动小考周期。
-     */
-    const wasDue = !row.mastered && row.dueAt.getTime() <= now.getTime()
+    /** ⚠️ 这里**不发积分**：要等**整场复习结束**点「完成复习」才统一结算（整场一次性下发）。 */
 
     const ease = easeToStored(next.state.ease)
     await tx
@@ -645,7 +641,6 @@ export async function reviewVocabWord(
       attemptId,
       sessionId,
       correct,
-      wasDue,
       quality: next.quality,
       elapsedMs:
         Number.isFinite(input.elapsedMs) && input.elapsedMs !== undefined
@@ -654,7 +649,6 @@ export async function reviewVocabWord(
       intervalBefore: row.intervalDays,
       intervalAfter: next.state.intervalDays,
       easeAfter: ease,
-      reward: 0,
       reviewedAt: now,
     })
 

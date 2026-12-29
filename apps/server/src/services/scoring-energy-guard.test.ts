@@ -65,11 +65,8 @@ describe('能量计费分界 —— 引擎答了扣、没触达退', () => {
       "退回能量的判据不是 kind === 'infra' ⇒ invalid 也会被退（与'调用成功即计费'相反）",
     ).toBe(true)
 
-    // ③ 另一条路上必须把 energyState 记成 charged
-    expect(
-      SCORING.includes("energyState: 'charged'"),
-      'invalid 那一支没有记 energyState=charged ⇒ 事后读不出这一把的能量怎么了',
-    ).toBe(true)
+    // ③ 只写不读的 energyState 已删除；扣/退的真凭据是 energy_ledger
+    expect(SCORING).not.toContain('energyState')
   })
 
   /**
