@@ -254,11 +254,6 @@
 
 ### B. 工程
 
-- [ ] **B508** **本地 item-cache 内存镜像与合并落盘**
-  · `lib/item-cache.ts` 的 meta/stats/participation 缓存改为模块级内存镜像，读取不再每次同步解析整张 storage map，写入按批/延时落盘；保持 TTL、条数上限、按账号隔离和清空入口语义。
-  · 退出或页面隐藏前的落盘入口保持可靠；失败不影响内存使用与页面加载。
-  **做完的标志**：缓存读写不再逐次全量读写 storage；TTL/淘汰/清空/账号隔离测试通过；全量检查通过；commit 带 `plan B508`。
-
 - [ ] **B342** **删除已无引用的 `bottom-sheet` 组件及其 `sheet-drag` 桥**（用户 2026-12-19：「删掉 bottom-sheet，没用了」）
   · 删除 `components/bottom-sheet/`（ts / wxml / json / wxss）与 `bottom-sheet.test.ts`；删除只被它使用的 `lib/sheet-drag.ts` + 测试；从 `no-new-wxss` / `panel-tokens` 的引用里清掉 bottom-sheet；同步 PRD 与 half-screen 注释（不再写「旧文件保留」）。
   **做完的标志**：`bottom-sheet` 目录、测试与 `sheet-drag` 桥已删除，源码无注册 / 依赖引用；typecheck / build / 全量 test 通过。
@@ -4063,6 +4058,11 @@
   · store 增加由服务端响应更新能量/饼干的局部入口；能量页加载、看广告、兑换、补发、购买后复用响应或页面拉到的权威余额，去掉重复 `/me` 读取；饼干充值成功后的全局余额也由页面已拉到的权威值回写。
   · 能量页/饼干页加载增加请求序号或有效期校验，只允许最新一次加载写页面，避免旧响应覆盖新余额；服务端仍保留最终校验。
   **做完的标志**：动作成功后不再多发只为余额的 `/me`；能量/饼干并发旧响应不会覆盖新值；相关测试通过；commit 带 `plan B507`。
+
+- [x] **B508** **本地 item-cache 内存镜像与合并落盘**
+  · `lib/item-cache.ts` 的 meta/stats/participation 缓存改为模块级内存镜像，读取不再每次同步解析整张 storage map，写入按批/延时落盘；保持 TTL、条数上限、按账号隔离和清空入口语义。
+  · 退出或页面隐藏前的落盘入口保持可靠；失败不影响内存使用与页面加载。
+  **做完的标志**：缓存读写不再逐次全量读写 storage；TTL/淘汰/清空/账号隔离测试通过；全量检查通过；commit 带 `plan B508`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
