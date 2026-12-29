@@ -3,15 +3,17 @@ import { MAX_INVALID_PER_DAY } from '@jushuo/shared'
 
 import { db } from '../db'
 import { submissions } from '../db/schema'
+import { countedAsRecord } from './record-rule'
 
 /** 提交记录的 DB 操作。纯标识/路径规则在 ./audio-key.ts。 */
 
 /**
  * ⭐ 首页那张「我的状态卡」上的两个数：挑战过几句、一共挑战了多少回。
  *
- * ⚠️ 口径与榜单完全一致：**只数 status='scored'**。
+ * ⚠️ 口径与榜单完全一致：**只数已确认的 `status='scored'`**（`countedAsRecord()`）。
  *    读不出来的录音（音频坏了 / 引擎判无效）不该记进「我挑战过 N 句」——
  *    用户会说「我明明没读成功，怎么算我一句」。
+ *    出了分但没点确认的也只是成绩单，不算挑战过；确认后才进入这两个数。
  *
  * ⚠️ 是**全时段**的累计，不是今天：今天还能不能挑战由**能量**决定
  *    （见 services/energy.ts），这两个数是「我一共走过多少路」。
@@ -26,7 +28,13 @@ export async function challengeStats(
       sentences: countDistinct(submissions.articleId),
     })
     .from(submissions)
-    .where(and(eq(submissions.userId, userId), eq(submissions.status, 'scored')))
+    .where(
+      and(
+        eq(submissions.userId, userId),
+        eq(submissions.status, 'scored'),
+        countedAsRecord(),
+      ),
+    )
 
   return {
     challengedCount: Number(row?.sentences ?? 0),

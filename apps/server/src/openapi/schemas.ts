@@ -1339,9 +1339,9 @@ export const UserSummarySchema = z
     avatarUrl: z.string().nullable(),
     energy: z.number().int(),
     createdAt: z.string(),
-    /** 参与次数 = 参与场次（一句 = 一场，只数拿到分的）—— 同 /api/profile 的 conqueredCount */
+    /** 参与次数 = 参与场次（一句 = 一场，只数已确认的）—— 同 /api/profile 的 conqueredCount */
     conqueredCount: z.number().int(),
-    /** 挑战回合（出过分的提交次数） */
+    /** 挑战回合（已确认的出分提交次数） */
     challengedRounds: z.number().int(),
     /** 连战天数 */
     streakDays: z.number().int(),

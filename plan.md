@@ -27,6 +27,12 @@
 
 ## 在做
 
+- [ ] **B491** **统一参与统计口径：未确认的成绩不算挑战（P1）**
+  · 用户 2026-12-29 定：未确认的成绩不算挑战，也不算已攻克。`conqueredCount`、`challengedCount`、`challengedRounds` 及所有展示为“挑战过几句 / 挑战次数 / 参与次数”的计数字段（包括 `participations.attempts`）统一只统计已确认的提交/参与（`confirmed_at IS NOT NULL` / `confirmedParticipation`）；`challengedRounds` 仍按“重录每次都算一回”计数，但同样只算已确认的。待确认卡片只保留待确认状态，不增加挑战统计。
+  · 覆盖 `/api/users` 的聚合 SQL、`/api/profile/:id`、`/api/user/me` 以及个人主页 / 用户面板 / 参与列表等消费端；不再保留含未确认的对外挑战数字。同步 PRD 中“attempts 含未确认”“挑战回合”等旧描述、OpenAPI、`@jushuo/shared` 类型与代码注释，删除“完全一致”等与事实不符的说明。
+  · 补跨接口口径测试：同一用户只有未确认成绩时三个接口的挑战/参与计数都不增加；确认后才增加；同一句多次确认按“句子去重 / 回合计次”各自正确。并检查 `pnpm db:participations --apply` 重建与 `sweep` 补偿仍能得到同一口径。
+  **做完的标志**：未确认提交不会增加任何对外挑战/参与计数（含 `attempts`、`conqueredCount`、`challengedCount`、`challengedRounds`），确认后一次且按去重/计次规则增加；接口、PRD、类型与测试一致；commit 带 `plan B491`。
+
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -253,12 +259,6 @@
   原描述（背景，保留）：现在的 `submissions.ai_comment` / `ai_advice` 只针对**单次**结果现在 `submissions.ai_comment` / `ai_advice` 只针对**单次**讯飞结果，历史不参与、不连续。方向是提到 `participations` 层级（人 × 句子），再往上做**用户级系统性短板**（跨句，「你最近三句都在 /θ/ 上栽」）—— ⚠️ 但 `participations` 是**重算式派生表**（契约写在 schema.ts：整表重建前后必须一模一样），而 AI 建议不可复现，**不能直接写进去**（重建会抹掉它，或被迫在重建时跳过它而破坏契约）⇒ 需另开一张建议表，或明确破例。**连续性也不该靠把原始历史塞给 LLM**：先把 (人×句) 的 submissions 聚合成结构化事实（错音频次 / 逐词短板 / 五维趋势），再让 LLM 说人话 —— 待你选**做哪一层**（单句 / 个人 / 都要）
 
 ### B. 工程
-
-- [ ] **B491** **统一参与统计口径：未确认的成绩不算挑战（P1）**
-  · 用户 2026-12-29 定：未确认的成绩不算挑战，也不算已攻克。`conqueredCount`、`challengedCount`、`challengedRounds` 及所有展示为“挑战过几句 / 挑战次数 / 参与次数”的计数字段（包括 `participations.attempts`）统一只统计已确认的提交/参与（`confirmed_at IS NOT NULL` / `confirmedParticipation`）；`challengedRounds` 仍按“重录每次都算一回”计数，但同样只算已确认的。待确认卡片只保留待确认状态，不增加挑战统计。
-  · 覆盖 `/api/users` 的聚合 SQL、`/api/profile/:id`、`/api/user/me` 以及个人主页 / 用户面板 / 参与列表等消费端；不再保留含未确认的对外挑战数字。同步 PRD 中“attempts 含未确认”“挑战回合”等旧描述、OpenAPI、`@jushuo/shared` 类型与代码注释，删除“完全一致”等与事实不符的说明。
-  · 补跨接口口径测试：同一用户只有未确认成绩时三个接口的挑战/参与计数都不增加；确认后才增加；同一句多次确认按“句子去重 / 回合计次”各自正确。并检查 `pnpm db:participations --apply` 重建与 `sweep` 补偿仍能得到同一口径。
-  **做完的标志**：未确认提交不会增加任何对外挑战/参与计数（含 `attempts`、`conqueredCount`、`challengedCount`、`challengedRounds`），确认后一次且按去重/计次规则增加；接口、PRD、类型与测试一致；commit 带 `plan B491`。
 
 - [ ] **B492** **英语缩写按语法展开为多个词，并修正单词统计与加生词（P1）**
   · **先纠正模型**：`it's` 是两个词 `it` + `is`，`I'm` 是 `I` + `am`，不是一个词，也不能把撇号删掉后归到 `its` / `im`。当前 `plainWordsOf` 只是按空白切音频单元，`wordStatKeyOf` 直接拿这个单元归一化，词数、均分与生词本从根上算错。

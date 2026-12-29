@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, isNull, max, min, or, sql, sum } from 'drizzle-orm'
+import { and, asc, count, desc, eq, isNull, max, min, sql, sum } from 'drizzle-orm'
 
 import { db, type Executor } from '../db'
 import { participationIdOf } from '@jushuo/shared'
@@ -26,10 +26,9 @@ import { articles, participationLikes, participations, submissions } from '../db
  *    「自增漏了一次就永远差一」这种只有对账才能发现的漂移 ——
  *    0034 删掉的 participant_count / conquered_count 正是那样坏掉的。
  *
- * ⚠️ 口径：**已确认的 `status='scored'` 挑战**才进最佳 / 榜单（`countedAsRecord()`）——
- *    「音频读不出来 / 引擎判无效」那几次不算参与。
- *    ⚠️ 只有 `attempts` / `firstAt` / `lastAt` 例外：所有有效出分提交（含待确认）都计入
- *    （用户 2026-12-18：提交出分即参与次数 +1，但最佳战绩等确认后才算）。
+ * ⚠️ 口径：**已确认的 `status='scored'` 挑战**才进最佳 / 榜单 / 参与次数（`countedAsRecord()`）——
+ *    「音频读不出来 / 引擎判无效」和「出分但没确认」都不算参与次数。
+ *    `firstAt` / `lastAt` 仍取该句所有有效出分提交的时刻：待确认参与行要靠它们排序与展示。
  * ⚠️ **对比标准**（bestSubmissionId）= 按榜单的三键全序
  *    （分数降序 → 首次达到该分的时刻升序 → id 升序）取第一条。
  *    所以「我拿什么去比」与「我在榜上排第几」共用同一个定义，不可能各说各话。
@@ -77,16 +76,9 @@ function scoredOf(userId: number, articleId: string) {
 }
 
 /**
- * ⭐ **"挑战过"的口径**（用户 2026-09 定）：`scored` **或** `failed`。
- *
- * ⚠️⚠️ 为什么 `failed` 也算：它是**检测真的跑到了、并且给了结论**
- *    （"未检测到有效语音"）—— 用户确实读了一遍、系统也确实调了引擎。
- *    只算 `scored` 会直接露在界面上：卡片写"挑战 5 次"，列表里却出现"第 6 次"。
- *
- * ⚠️ 但 **best / worst / first / last 仍只按 `scored` 算**（见 `scoredOf`）——
- *    `failed` 那次没有分数，混进去会让"最低分"变成 null。
+ * 这一句上**所有已出分**的提交（含未确认的）—— 只给 firstAt / lastAt 用。
+ * ⚠️ attempts / best / worst / cookies 只认 scoredOf（已确认），不是这里。
  */
-/** 这一句上**所有已出分**的提交（含未确认的）—— 只给 attempts / firstAt / lastAt 用 */
 function allScoredOf(userId: number, articleId: string) {
   return and(
     eq(submissions.userId, userId),
@@ -95,49 +87,37 @@ function allScoredOf(userId: number, articleId: string) {
   )
 }
 
-function attemptedOf(userId: number, articleId: string) {
-  return and(
-    eq(submissions.userId, userId),
-    eq(submissions.articleId, articleId),
-    or(eq(submissions.status, 'scored'), eq(submissions.status, 'failed')),
-  )
-}
-
 /**
  * 算出一行参与记录 —— **只读，不写**。
  * sync 与 rebuild **共用这一份**，所以「每次挑战后写下的」和「整表重建算出来的」
  * 不可能分叉。
  *
- * @returns 这一句上没有已出分的挑战时 null（调用方据此什么也不做）
+ * @returns 这一句上没有已出分记录、或没有任何已确认挑战时 null
  */
 async function computeParticipation(
   userId: number,
   articleId: string,
   database: Database,
 ): Promise<ParticipationRow | null> {
-  /**
-   * ⭐ attempts / firstAt / lastAt 数的是「这一句上所有有效出分的提交」——
-   *    包括**还没确认**的那一条（用户 2026-12-18：提交出分即参与次数 +1）。
-   *    它只是行动计数，不代表成绩已经上榜。
-   */
+  /** firstAt / lastAt 取该句所有有效出分提交的时刻（含待确认，参与行要据此排序）。 */
   const [attemptsAgg] = await database
     .select({
-      attempts: count(),
       firstAt: min(submissions.createdAt),
       lastAt: max(submissions.createdAt),
     })
     .from(submissions)
     .where(allScoredOf(userId, articleId))
 
-  if (!attemptsAgg || Number(attemptsAgg.attempts ?? 0) === 0) return null
+  if (!attemptsAgg?.firstAt || !attemptsAgg.lastAt) return null
 
   /**
-   * ⭐ best / worst / cookies 只统计**已确认**的提交（`countedAsRecord()`）。
+   * ⭐ attempts / best / worst / cookies 只统计**已确认**的提交（`countedAsRecord()`）。
    *    还没确认过任何一条时返回 null —— participation 行由 `ensurePendingParticipation`
-   *    保持 pending（bestSubmissionId 为 null，榜单的 confirmedParticipation 会排除它）。
+   *    保持 pending（attempts=0、bestSubmissionId 为 null，榜单排除它）。
    */
   const [agg] = await database
     .select({
+      attempts: count(),
       best: max(submissions.score),
       worst: min(submissions.score),
       /**
@@ -150,6 +130,7 @@ async function computeParticipation(
 
   if (
     !agg ||
+    Number(agg.attempts ?? 0) === 0 ||
     agg.best === null ||
     agg.best === undefined ||
     agg.worst === null ||
@@ -170,7 +151,7 @@ async function computeParticipation(
     .orderBy(desc(submissions.score), asc(submissions.createdAt), asc(submissions.id))
     .limit(1)
 
-  if (!best || !attemptsAgg.firstAt || !attemptsAgg.lastAt) return null
+  if (!best) return null
 
   /**
    * ⭐ 取这一句的**快照来源**：词表 + 连读标注。
@@ -190,7 +171,7 @@ async function computeParticipation(
     userId,
     articleId,
     id: participationIdOf(userId, articleId),
-    attempts: Number(attemptsAgg.attempts),
+    attempts: Number(agg.attempts),
     cookies: Number(agg.cookies ?? 0),
     bestScore: String(agg.best),
     worstScore: String(agg.worst),
@@ -212,6 +193,7 @@ async function upsertOne(row: ParticipationRow, database: Database): Promise<voi
         //    这一行会跟着修正，而不是留着一个按旧算法算出来的地址
         id: row.id,
         attempts: row.attempts,
+        cookies: row.cookies,
         bestScore: row.bestScore,
         worstScore: row.worstScore,
         firstAt: row.firstAt,
@@ -621,20 +603,21 @@ export async function ensurePendingParticipation(
   articleId: string,
   submissionId: string,
 ): Promise<void> {
-  const now = new Date()
   await database
     .insert(participations)
     .values({
       id: participationIdOf(userId, articleId),
       userId,
       articleId,
-      /** 有出分就计数（含未确认）；首次建行与已有行同一口径，不能写死 1 */
-      attempts: sql`(select count(*) from ${submissions} where ${submissions.userId} = ${userId} and ${submissions.articleId} = ${articleId} and ${submissions.status} = 'scored')`,
+      /** 只数已确认提交；待确认行创建时 attempts 保持 0 */
+      attempts: sql`(select count(*) from ${submissions} where ${submissions.userId} = ${userId} and ${submissions.articleId} = ${articleId} and ${submissions.status} = 'scored' and ${countedAsRecord()})`,
       bestScore: '0.00000',
       worstScore: '0.00000',
       cookies: 0,
-      firstAt: now,
-      lastAt: now,
+      /** ⚠️ 与 computeParticipation 使用同一来源（submissions 的 createdAt），
+       *    不要用 JS `new Date()`：那会和 submit 行差几毫秒，重建对账永远报不一致。 */
+      firstAt: sql`(select min(${submissions.createdAt}) from ${submissions} where ${submissions.userId} = ${userId} and ${submissions.articleId} = ${articleId} and ${submissions.status} = 'scored')`,
+      lastAt: sql`(select max(${submissions.createdAt}) from ${submissions} where ${submissions.userId} = ${userId} and ${submissions.articleId} = ${articleId} and ${submissions.status} = 'scored')`,
       weakPoints: null,
       bestSubmissionId: null,
       reachedAt: null,
@@ -642,16 +625,17 @@ export async function ensurePendingParticipation(
       pendingSubmissionId: submissionId,
     })
     /**
-     * ⚠️ `status` 必须一起切回 `pending`；attempts 用**现算的已出分提交数**，
-     *    不做 `attempts + 1` —— 同一提交幂等重发 / 并发时不能把次数重复加。
-     *    提交即算一次参与（用户 2026-12-18），不需要等确认。
+     * ⚠️ `status` 必须一起切回 `pending`；attempts 用**现算的已确认提交数**，
+     *    不做 `attempts + 1`。出分但未确认不增加参与次数（2026-12-29 定），
+     *    确认后由 syncParticipation 按已确认数重算。
      */
     .onDuplicateKeyUpdate({
       set: {
         pendingSubmissionId: submissionId,
         status: 'pending',
-        attempts: sql`(select count(*) from ${submissions} where ${submissions.userId} = ${userId} and ${submissions.articleId} = ${articleId} and ${submissions.status} = 'scored')`,
-        lastAt: now,
+        attempts: sql`(select count(*) from ${submissions} where ${submissions.userId} = ${userId} and ${submissions.articleId} = ${articleId} and ${submissions.status} = 'scored' and ${countedAsRecord()})`,
+        firstAt: sql`(select min(${submissions.createdAt}) from ${submissions} where ${submissions.userId} = ${userId} and ${submissions.articleId} = ${articleId} and ${submissions.status} = 'scored')`,
+        lastAt: sql`(select max(${submissions.createdAt}) from ${submissions} where ${submissions.userId} = ${userId} and ${submissions.articleId} = ${articleId} and ${submissions.status} = 'scored')`,
       },
     })
 }

@@ -76,9 +76,20 @@ describe('两阶段结算 · 出分 ≠ 提交战果', () => {
     expect(SETTLE).not.toContain('dayKey(row.confirmedAt')
   })
 
-  it('⭐⭐ participation：attempts 含所有出分提交（出分 +1），best / 成绩聚合只算确认', () => {
+  it('⭐⭐ participation：attempts 与 best / 成绩聚合都只算已确认；firstAt/lastAt 保留出分时刻供排序', () => {
     expect(PARTICIPATIONS).toContain('allScoredOf(userId, articleId)')
     expect(PARTICIPATIONS).toContain('where(scoredOf(userId, articleId))')
+    const compute = PARTICIPATIONS.slice(
+      PARTICIPATIONS.indexOf('async function computeParticipation('),
+      PARTICIPATIONS.indexOf('/** 幂等写一行 */'),
+    )
+    expect(compute).toContain('attempts: count()')
+    expect(compute).toContain('Number(agg.attempts ?? 0) === 0')
+    expect(compute).toContain('attempts: Number(agg.attempts)')
+    expect(compute).not.toContain('attempts: Number(attemptsAgg.attempts)')
+    expect(PARTICIPATIONS).toContain(
+      "submissions.status} = 'scored' and ${countedAsRecord()})",
+    )
     /** 未确认行的 bestSubmissionId 仍是 null（confirmedParticipation 把榜单排除掉） */
     expect(PARTICIPATIONS).toContain('bestSubmissionId: null')
   })

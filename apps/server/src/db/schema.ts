@@ -925,7 +925,7 @@ export const participations = mysqlTable('participations', {
    */
   links: json('links').$type<string[]>(),
 
-  /** 已出分的挑战次数（与参与人数同一口径） */
+  /** 已确认的已出分挑战次数（未确认的出分不算挑战） */
   attempts: int('attempts').notNull(),
   /** 我在这一句上的最高分 —— **进榜的那个数** */
   bestScore: decimal('best_score', { precision: 8, scale: 5 }).notNull(),
@@ -939,16 +939,16 @@ export const participations = mysqlTable('participations', {
    *
    * ⚠️ 它是**派生聚合**，与 attempts / bestScore 同类（不是第二份真相）：
    *    它等于这条参与下**已出分** submissions 的 `cookies_earned` 之和
-   *    （over `status = 'scored'`），写入方仍只有
+   *    （over 已确认的 `status = 'scored'`），写入方仍只有
    *    services/participations.ts 的 computeParticipation（重算式，可整表重建）。
-   * ⚠️ 口径与 attempts 一致：**只算 scored**。没出分的那次本来就没赚饼干
+   * ⚠️ 口径与 attempts 一致：**只算已确认的 scored**。没出分/没确认的那次本来就没赚饼干
    *    （饼干在 settle 时才写进 submissions），把它算进来会凭空多出 0 或旧值。
    * ⚠️ 于是有一个可验证的不变量（与它取代的成长值**同一条**）：对某个用户，
    *    `SUM(participations.cookies)` 应当等于 `users.cookies` 里"攻克赚来"的那部分
    *    （即 `SUM(cookie_ledger.delta) WHERE reason='conquer'`）。两处同源，可对账。
    */
   cookies: int('cookies').notNull(),
-  /** 第一次 / 最近一次已出分挑战的时刻（列表按 last_at 倒序） */
+  /** 第一次 / 最近一次已出分提交的时刻（含待确认，用于列表排序；不是挑战次数） */
   firstAt: datetime('first_at', { mode: 'date', fsp: 3 }).notNull(),
   lastAt: datetime('last_at', { mode: 'date', fsp: 3 }).notNull(),
   // ⚠️ 这里原来有一列 last_schedule_date（"最近这次挑战是从哪天的排期进来的"）。

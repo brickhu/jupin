@@ -26,6 +26,10 @@ describe.skipIf(!RUN)('confirmSubmission · 真实数据库事务回归', () => 
   let settle: typeof import('./settle').settle
   let repairConfirmedSubmission: typeof import('./sweep').repairConfirmedSubmission
   let ensurePendingParticipation: typeof import('./participations').ensurePendingParticipation
+  let challengeStats: typeof import('./submission').challengeStats
+  let getTotalConquered: typeof import('./conquest').getTotalConquered
+  let listUsers: typeof import('./user-list').listUsers
+  let rebuildParticipations: typeof import('./participations').rebuildParticipations
   let article: any
   const userIds: number[] = []
   let tokenCount = 0
@@ -127,6 +131,10 @@ describe.skipIf(!RUN)('confirmSubmission · 真实数据库事务回归', () => 
     settle = (await import('./settle')).settle
     repairConfirmedSubmission = (await import('./sweep')).repairConfirmedSubmission
     ensurePendingParticipation = (await import('./participations')).ensurePendingParticipation
+    challengeStats = (await import('./submission')).challengeStats
+    getTotalConquered = (await import('./conquest')).getTotalConquered
+    listUsers = (await import('./user-list')).listUsers
+    rebuildParticipations = (await import('./participations')).rebuildParticipations
     const [a] = await db.select().from(schema.articles).limit(1)
     if (!a) throw new Error('RUN_DB_INTEGRATION 需要数据库至少有一条 articles 测试句子')
     article = a
@@ -285,5 +293,48 @@ describe.skipIf(!RUN)('confirmSubmission · 真实数据库事务回归', () => 
 
     // 再跑一次：两个数都为 0，证明补偿本身幂等。
     await expect(repairConfirmedSubmission(uid, id)).resolves.toEqual({ settled: false, claimed: 0 })
+  })
+
+  it('未确认成绩不算挑战/参与次数：四个读出口都只在确认后增加', async () => {
+    const uid = await makeUser('counts')
+    const { participations, submissions } = schema
+    const pending = await addSubmission(uid, 80)
+    const participationWhere = and(eq(participations.userId, uid), eq(participations.articleId, article.id))
+
+    const [pPending] = await db.select().from(participations).where(participationWhere)
+    expect(pPending?.pendingSubmissionId).toBe(pending.id)
+    expect(pPending?.attempts).toBe(0)
+    await expect(challengeStats(uid)).resolves.toEqual({ challengedCount: 0, challengedRounds: 0 })
+    expect(await getTotalConquered(uid)).toBe(0)
+    const beforeUser = (await listUsers({ sort: 'joined', limit: 100 })).find((u) => u.id === uid)
+    expect(beforeUser?.conqueredCount).toBe(0)
+    expect(beforeUser?.challengedRounds).toBe(0)
+
+    // 确认后四个出口一起 +1。
+    expect((await confirmSubmission(uid, pending.id))?.confirmed).toBe(true)
+    const [pConfirmed] = await db.select().from(participations).where(participationWhere)
+    expect(pConfirmed?.attempts).toBe(1)
+    await expect(challengeStats(uid)).resolves.toEqual({ challengedCount: 1, challengedRounds: 1 })
+    expect(await getTotalConquered(uid)).toBe(1)
+    const afterUser = (await listUsers({ sort: 'joined', limit: 100 })).find((u) => u.id === uid)
+    expect(afterUser?.conqueredCount).toBe(1)
+    expect(afterUser?.challengedRounds).toBe(1)
+
+    // 再出一把分但不确认：挑战/参与数保持 1，参与行仍带着新的 pending 指针。
+    const pendingAgain = await addSubmission(uid, 70)
+    const [pWaiting] = await db.select().from(participations).where(participationWhere)
+    expect(pWaiting?.attempts).toBe(1)
+    expect(pWaiting?.pendingSubmissionId).toBe(pendingAgain.id)
+    await expect(challengeStats(uid)).resolves.toEqual({ challengedCount: 1, challengedRounds: 1 })
+    expect(await getTotalConquered(uid)).toBe(1)
+    const waitingUser = (await listUsers({ sort: 'joined', limit: 100 })).find((u) => u.id === uid)
+    expect(waitingUser?.conqueredCount).toBe(1)
+    expect(waitingUser?.challengedRounds).toBe(1)
+    const [unconfirmed] = await db.select().from(submissions).where(eq(submissions.id, pendingAgain.id))
+    expect(unconfirmed?.confirmedAt).toBeNull()
+
+    // 同一套重算逻辑跑重建对账：该测试用户的 attempt 口径与已确认数一致。
+    const check = await rebuildParticipations({ check: true })
+    expect(check.mismatches.filter((m) => m.userId === uid)).toEqual([])
   })
 })

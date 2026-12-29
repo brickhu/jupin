@@ -3,6 +3,7 @@ import type { UserSummary } from '@jushuo/shared'
 
 import { db } from '../db'
 import { cookieLedger, submissions, users } from '../db/schema'
+import { countedAsRecord } from './record-rule'
 
 /** 用户目录一次最多给几条 / 不给 limit 时给几条（用户 2026-09 定） */
 export const MAX_USER_LIMIT = 100
@@ -60,10 +61,10 @@ export async function listUsers(opts: { sort: UserSort; limit: number }): Promis
   /**
    * ② 这一页所有人的参与次数 / 挑战回合 —— **一条**聚合，不是每行一次。
    *
-   * ⚠️ 口径与 `challengeStats()` **完全一致**（所以和 `/api/profile` 的数对得上）：
-   *    · `status='scored'`（拿到分才算）；
+   * ⚠️ 口径与 `challengeStats()` / `/api/profile` **完全一致**：
+   *    · `status='scored'` 且已确认（`countedAsRecord()`）才算 —— 未确认的成绩单不算；
    *    · 参与次数 = `COUNT(DISTINCT article_id)`（**一句 = 一场**，同句读 5 次仍算 1）；
-   *    · 挑战回合 = `COUNT(*)`（一次提交 = 一回）。
+   *    · 挑战回合 = `COUNT(*)`（一次已确认提交 = 一回，同句重读会累计）。
    */
   const stats =
     ids.length === 0
@@ -75,7 +76,13 @@ export async function listUsers(opts: { sort: UserSort; limit: number }): Promis
             sentences: countDistinct(submissions.articleId),
           })
           .from(submissions)
-          .where(and(inArray(submissions.userId, ids), eq(submissions.status, 'scored')))
+          .where(
+            and(
+              inArray(submissions.userId, ids),
+              eq(submissions.status, 'scored'),
+              countedAsRecord(),
+            ),
+          )
           .groupBy(submissions.userId)
 
   /**

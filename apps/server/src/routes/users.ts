@@ -33,7 +33,7 @@ const listUsersRoute = createRoute({
     '· `sort`：`joined`（默认，加入时间倒序）| `energy`（能量倒序）\n' +
     '· `limit`：1..100，默认 50\n\n' +
     '每一项除了身份（id / 昵称 / 头像 / 加入时间）与 energy，还带四个战绩：\n' +
-    '`conqueredCount`（参与次数 = 参与场次，一句一场）、`challengedRounds`（挑战回合）、\n' +
+    '`conqueredCount`（已确认的参与场次，一句一场）、`challengedRounds`（已确认的挑战回合）、\n' +
     '`streakDays`（连战天数）、`cookies`（饼干：累计获得 + 可用）。\n\n' +
     '⚠️ 三维成长值（自我超越 / 坚持不懈 / 人中翘楚）**已整体废弃**，不要在这个响应里找它。\n\n' +
     '⚠️ 只列正常账号（banned / deleted 不出现）。\n' +

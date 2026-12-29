@@ -819,12 +819,12 @@ export interface UserSummary {
   /** 加入时间（ISO） */
   createdAt: string
   /**
-   * ⭐ **参与次数** = 参与场次（**一句 = 一场**，只数拿到分的）。
+   * ⭐ **参与次数** = 参与场次（**一句 = 一场**，只数已确认的）。
    * ⚠️ 与 `/api/profile/:id` 的 `conqueredCount`、`challengeStats.challengedCount`
-   *    是**同一个数**（三条口径都是"有分的句子数"），所以共用这个名字。
+   *    是**同一个数**（三条口径都是"已确认的句子数"），所以共用这个名字。
    */
   conqueredCount: number
-  /** ⭐ **挑战回合** —— 出过分的提交次数（同一句重读 N 次算 N 回）。 */
+  /** ⭐ **挑战回合** —— 已确认的出分提交次数（同一句重读 N 次算 N 回）。 */
   challengedRounds: number
   /** ⭐ **连战天数** —— 取自 `users.streak_days`（与 `readStreakView().streakDays` 同一个值）。 */
   streakDays: number
@@ -1541,11 +1541,11 @@ export interface MeResponse {
    * ⚠️ 生效期内端侧显示 ♾️（截止 …），且**不能**用 `energy` 拦提交。
    */
   energyInfiniteUntil: string | null
-  /** ⭐ 挑战过**几句**（去重句子数，全时段累计）—— 首页状态卡的「挑战场次」 */
+  /** ⭐ 已确认挑战过**几句**（去重句子数，全时段累计）—— 首页状态卡的「挑战场次」 */
   challengedCount: number
-  /** ⭐ 一共挑战了**几回**（打分成功的提交数，全时段累计）—— 首页状态卡的「挑战回合」 */
+  /** ⭐ 一共确认了**几回**（已确认的已出分提交数，全时段累计）—— 首页状态卡的「挑战回合」 */
   challengedRounds: number
-  /** 攻克金句数：**拿到过分数**的去重句子数（只要参与并出分就算，只增不减） */
+  /** 攻克金句数：**已确认**的已出分去重句子数（未确认不算挑战） */
   conqueredCount: number
   /** ⭐ 饼干：累计获得 + 可用 */
   cookies: CookieView
@@ -1597,7 +1597,7 @@ export interface UserProfileResponse {
   bio: string | null
   /** 连续朗读天数（服务端现算的视图，不是库里那一列） */
   streakDays: number
-  /** 朗读金句数：拿到过分数的去重句子数 */
+  /** 朗读金句数：已确认的已出分去重句子数 */
   conqueredCount: number
   /** ⭐ 积分：只增不减的参与累积（prd §7.6a；不可花） */
   points: number
@@ -1768,7 +1768,7 @@ export interface ParticipationRecord {
   words: ArticleWordItem[]
   /** ⭐ **连读标注快照**：`links[i]` 描述 `words[i]` 与 `words[i+1]` 之间；空串 = 不连。 */
   links: string[]
-  /** 我在这一句上挑战了几次（只数拿到分的） */
+  /** 我在这一句上已确认挑战了几次（未确认不算；同句多次确认会累计） */
   attempts: number
   /** 最高分 / 最低分（都是拿到分的那些提交） */
   bestScore: number
