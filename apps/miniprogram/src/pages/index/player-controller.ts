@@ -866,6 +866,20 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   }
 
   /**
+   * ⭐ 我的收藏态（`/api/user/favorited`）要身份：未加入 / 身份未定时不发请求，
+   *    收藏按钮按未收藏显示；身份确认已加入后再补拉（见 onLoad 的 store 订阅）。
+   */
+  function refreshFavoriteOf(articleId: string): void {
+    if (!articleId || !me.hasJoined() || favCache[articleId] !== undefined) return
+    void fetchFavorited(articleId)
+      .then((on) => {
+        favCache[articleId] = on
+        patchCurrent(articleId)
+      })
+      .catch(() => {})
+  }
+
+  /**
    * 次要数据（收藏 / 头像 / 统计）后台补齐；到哪一份就刷哪一份。
    * ⚠️ 它们**绝不参与"这一句能不能展示"**—— 只有失败时才保持"未知"。
    */
@@ -873,14 +887,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     /** 来回刷屏 / 同句回包不重复拉；只有确认成绩、回到页面等显式动作才 force */
     if (!force && secondaryAt[articleId]) return
     secondaryAt[articleId] = Date.now()
-    if (favCache[articleId] === undefined) {
-      void fetchFavorited(articleId)
-        .then((on) => {
-          favCache[articleId] = on
-          patchCurrent(articleId)
-        })
-        .catch(() => {})
-    }
+    /** ⚠️ 未加入时 `/api/user/favorited` 必回 403：不在请求入口发它 */
+    refreshFavoriteOf(articleId)
     /**
      * ⚠️ 参与记录在 loadPlayItemInfo 里已经等过；如果那次没问到（超时/断网）或
      *    同句的预取请求还在飞，这里兜底等它、拿到后统一 patchCurrent。
@@ -2083,8 +2091,12 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       identityKey = nextKey
       const st = me.getState()
       if (st.session !== 'ready' && !st.userInfo) return
+      /** 换号 / 变成未加入：清掉上一位的私有收藏态，避免把上一个人的心画给下一个人 */
+      for (const key of Object.keys(favCache)) delete favCache[key]
       const id = current?.articleId ?? ''
       if (!id) return
+      /** 身份确认已加入：补拉之前因身份未定而跳过的收藏态（未加入不发 /favorited） */
+      if (st.userInfo) refreshFavoriteOf(id)
       void ensureParticipation([id])
         .then(() => {
           if (!destroyed && current?.articleId === id) patchCurrent(id)

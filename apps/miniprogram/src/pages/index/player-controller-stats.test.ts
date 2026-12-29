@@ -37,3 +37,19 @@ describe('首页次要数据加载 —— 不重复请求刚拿到的统计', ()
     expect(body).not.toContain('ensureStats([articleId])')
   })
 })
+
+describe('未加入用户不请求「我是否收藏」', () => {
+  it('fetchFavorited 收在 hasJoined 之后；未加入 / 身份未知不发请求', () => {
+    const body = fnBody('refreshFavoriteOf')
+    expect(body).toContain('!me.hasJoined()')
+    expect(body).toContain('fetchFavorited(articleId)')
+    const secondary = fnBody('refreshSecondary')
+    expect(secondary).toContain('refreshFavoriteOf(articleId)')
+    expect(secondary).not.toContain('fetchFavorited(articleId)')
+  })
+
+  it('身份确认已加入后补拉收藏态；身份变化会清掉旧收藏缓存', () => {
+    expect(SOURCE).toContain('if (st.userInfo) refreshFavoriteOf(id)')
+    expect(SOURCE).toContain('for (const key of Object.keys(favCache)) delete favCache[key]')
+  })
+})
