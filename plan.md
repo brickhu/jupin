@@ -27,18 +27,6 @@
 
 ## 在做
 
-- [ ] **B480** **用户面板「我的跟读」图标改为 `coolicons:chat-circle-quote-sharp`（统一 iconify 组件）**
-  · 用户 2026-12-29：「用户面板中：『我的跟读』前面的图标换成 `coolicons:chat-circle-quote-sharp`，图标要采用统一的 iconify 的组件。」
-  · `user-sheet` 菜单项 `participations` 的 icon 改为该 iconify 名；`menu-item` 继续用统一 `<ui-icon name="{{icon}}" />` 渲染；发布图标清单 `tools/iconfont/build.mjs` 用新图标替换不再使用的 `mdi:book-open-outline`，重新生成 `icons.wxss` / `lib/icon-names.ts` 与图标缓存。
-  **做完的标志**：用户面板「我的跟读」左侧显示新图标；图标走 `ui-icon` / iconify 名而不是图片或手写字体类；图标预算与生成物守卫测试、小程序 typecheck / test / build 通过并提交 `plan B480`。
-
-- [ ] **B479** **二级页面首屏加载统一为整页 spinner（隐藏页面主体 + 清除页面级 toast 转圈）**
-  · 用户 2026-12-29：「现在打开所有的二级页面，我认为页面加载期间的呈现方式还是不统一：有的地方是用一个 toast 的转圈儿，有的地方是用我们自己的整页 spinner。你再整体盘点一下，有哪些不统一的地方？我现在需要全部统一为：打开二级页面，在数据没加载完之前，整页显示整页的 spinner。」
-  · 盘点：多数二级页已直接用 `page-loading`（句子详情 / 个人主页 / 榜单 / 最新参与 / 全站榜 / 最佳战绩 / 参与场次 / 生词本三页 / 连战 / 补签 / 修复 / 能量 / 流水 / 通知等）；收藏 / 标签 / 搜索走 `sentence-list` 的 `page-loading`；加入 / 修改资料的身份等待走 `boot-overlay`（内部也是 `page-loading`）。
-  · 不统一：`cookies` / `points` / `energy/ledger` / `notifications` 的余额卡、流水标题或页头仍在 spinner 后面显示；`topplayer` 的三榜 tab 与口径文案在 spinner 后面显示；`leaderboard` 长按词块取明细用 `wx.showLoading` toast。
-  · 操作型等待不在页面首屏加载范围：分享图生成（`share-best` / `share-quote-run`）、首页待确认战绩（`player-controller`）仍有标题 + 遮罩的 toast；词卡面板（`word-sheet`）用面板内 spinner。
-  **做完的标志**：所有二级页面首屏数据未回来时页面主体只显示导航栏 + 居中 spinner（不再露出余额卡 / 榜单 tab / 流水标题等内容）；二级页面数据加载不再调用 `wx.showLoading`；`page-loading` 守卫测试覆盖直接、列表组件与身份遮罩三条路径；小程序测试 / typecheck / build 通过并提交 `plan B479`。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3908,6 +3896,18 @@
   · 用户 2026-12-29：「点击可点击区域应该包含它的时长，点整块儿就可以播放」「用户的录音有时候需要一个加载期，加载期把图标变成 spinner，加载完成之后再变成黄色的闪烁图标」。
   · 现有 `user-voice` 已把图标与时长放在同一个 `catchtap` 区域里，本次补测试守住「时长在可点区域内」；远程取址 / 下载 / 解码期间（`state === 'loading'`）用全站同款 spinner 替换波形图标，只有 `playing` 才显示强调色闪烁的波形图标；失败回落可重试。
   **做完的标志**：加载态 WXML 用 spinner 且时长仍可见；加载完成才切播放态闪烁图标；整块（含时长）点击触发播放；组件单测 / 小程序 typecheck、test、build 与 `pnpm check` 通过，并提交 `plan B478`。
+
+- [x] **B479** **二级页面首屏加载统一为整页 spinner（隐藏页面主体 + 清除页面级 toast 转圈）**
+  · 用户 2026-12-29：「现在打开所有的二级页面，我认为页面加载期间的呈现方式还是不统一：有的地方是用一个 toast 的转圈儿，有的地方是用我们自己的整页 spinner。你再整体盘点一下，有哪些不统一的地方？我现在需要全部统一为：打开二级页面，在数据没加载完之前，整页显示整页的 spinner。」
+  · 盘点：多数二级页已直接用 `page-loading`（句子详情 / 个人主页 / 榜单 / 最新参与 / 全站榜 / 最佳战绩 / 参与场次 / 生词本三页 / 连战 / 补签 / 修复 / 能量 / 流水 / 通知等）；收藏 / 标签 / 搜索走 `sentence-list` 的 `page-loading`；加入 / 修改资料的身份等待走 `boot-overlay`（内部也是 `page-loading`）。
+  · 不统一：`cookies` / `points` / `energy/ledger` / `notifications` 的余额卡、流水标题或页头仍在 spinner 后面显示；`topplayer` 的三榜 tab 与口径文案在 spinner 后面显示；`leaderboard` 长按词块取明细用 `wx.showLoading` toast。
+  · 操作型等待不在页面首屏加载范围：分享图生成（`share-best` / `share-quote-run`）、首页待确认战绩（`player-controller`）仍有标题 + 遮罩的 toast；词卡面板（`word-sheet`）用面板内 spinner。
+  **做完的标志**：所有二级页面首屏数据未回来时页面主体只显示导航栏 + 居中 spinner（不再露出余额卡 / 榜单 tab / 流水标题等内容）；二级页面数据加载不再调用 `wx.showLoading`；`page-loading` 守卫测试覆盖直接、列表组件与身份遮罩三条路径；小程序测试 / typecheck / build 通过并提交 `plan B479`。
+
+- [x] **B480** **用户面板「我的跟读」图标改为 `coolicons:chat-circle-quote-sharp`（统一 iconify 组件）**
+  · 用户 2026-12-29：「用户面板中：『我的跟读』前面的图标换成 `coolicons:chat-circle-quote-sharp`，图标要采用统一的 iconify 的组件。」
+  · `user-sheet` 菜单项 `participations` 的 icon 改为该 iconify 名；`menu-item` 继续用统一 `<ui-icon name="{{icon}}" />` 渲染；发布图标清单 `tools/iconfont/build.mjs` 用新图标替换不再使用的 `mdi:book-open-outline`，重新生成 `icons.wxss` / `lib/icon-names.ts` 与图标缓存。
+  **做完的标志**：用户面板「我的跟读」左侧显示新图标；图标走 `ui-icon` / iconify 名而不是图片或手写字体类；图标预算与生成物守卫测试、小程序 typecheck / test / build 通过并提交 `plan B480`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
