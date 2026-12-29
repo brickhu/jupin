@@ -180,6 +180,16 @@ const TABLE_OWNERS: Record<string, TableRule> = {
     owners: [P.vocab],
     note: 'reviewVocabWord 每次插入一行',
   },
+  /** ⭐ 服务端签发的复习场次：一次取卡建一行 */
+  vocab_review_sessions: {
+    owners: [P.vocab],
+    note: 'reviewSession 创建场次；答题与结算按它校验归属',
+  },
+  /** ⭐ 场次发出去的卡片清单与每题作答快照 */
+  vocab_session_cards: {
+    owners: [P.vocab],
+    note: 'reviewSession 写卡；reviewVocabWord 首次合法作答时写 answered_at/correct',
+  },
   /** ⭐ 小考完成记录：只增不改，一场完成的小考一行（due 才记） */
   vocab_exams: {
     owners: [P.vocab],

@@ -736,6 +736,13 @@
       "when": 1798516734220,
       "tag": "0105_serious_veda",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "5",
+      "when": 1798539948462,
+      "tag": "0106_odd_odin",
+      "breakpoints": true
     }
   ]
 }

@@ -2009,6 +2009,8 @@ export interface VocabReviewCard {
 }
 
 export interface VocabReviewSessionResponse {
+  /** ⭐ 服务端签发的场次 id；提交答案与整场结算都必须带它 */
+  sessionId: string
   /** 已到期的未掌握生词里按 dueAt 最早取出的前 20 个 */
   cards: VocabReviewCard[]
 }

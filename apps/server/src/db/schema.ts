@@ -1667,10 +1667,10 @@ export const vocabReviews = mysqlTable('vocab_reviews', {
    */
   attemptId: varchar('attempt_id', { length: 64 }),
   /**
-   * ⭐ **这一场复习的 id**（端侧在取卡时生成，整场复用）——
-   *    饼干在**整场结束后一次性结算**（用户 2026-12-14 定），
-   *    结算就是按这个 id 把这一场的答题行捞出来。
-   * ⚠️ 可空：老客户端 / 直接调答题接口的没有它，那些行不参与按场结算。
+   * ⭐ **这一场复习的 id**（服务端在取卡时签发，整场复用）——
+   *    答题流水留一份作历史；积分结算以 `vocab_review_sessions` /
+   *    `vocab_session_cards` 里的实际发卡与作答为准，不靠本列聚合。
+   * ⚠️ 可空：历史客户端 / 旧行没有它；新答题必须带服务端场次。
    */
   sessionId: varchar('session_id', { length: 64 }),
   correct: boolean('correct').notNull(),
@@ -1698,6 +1698,51 @@ export const vocabReviews = mysqlTable('vocab_reviews', {
   index('vocab_reviews_session_idx').on(t.userId, t.sessionId),
   index('vocab_reviews_user_time_idx').on(t.userId, t.reviewedAt),
   index('vocab_reviews_vocab_idx').on(t.vocabId),
+])
+
+/**
+ * ⭐ **一次复习的场次**（服务端签发）。
+ *
+ * ⚠️ `id` 只由 `services/vocab.ts` 的 `reviewSession` 生成，答题 / 结算必须引用
+ *    同一个用户的有效场次；端侧不能再自造 `sessionId`。
+ * ⚠️ 卡片清单在 `vocab_session_cards`；到期 / 已掌握 / 是否属于本场
+ *    在答题时还会再验证一次，防止预先创建多场反复计分。
+ */
+export const vocabReviewSessions = mysqlTable('vocab_review_sessions', {
+  id: varchar('id', { length: 64 }).primaryKey(),
+  userId: int('user_id').notNull().references(() => users.id),
+  /** 场次有效期；过期后不能再用它提交新答案（已记下的答题仍可结算） */
+  expiresAt: datetime('expires_at', { mode: 'date', fsp: 3 }).notNull(),
+  /** 整场结算时刻；非空后不再接受新答案（重复结算只回放同一结果） */
+  settledAt: datetime('settled_at', { mode: 'date', fsp: 3 }),
+  createdAt: datetime('created_at', { mode: 'date', fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+}, (t) => [
+  index('vocab_review_sessions_user_idx').on(t.userId, t.createdAt),
+])
+
+/**
+ * ⭐ **场次发出去的每一张卡**（一场最多 20 张）。
+ *
+ * ⚠️ 同一场同一词只能有一条；`answered_at` 在首次合法答题时写入，
+ *    之后的重复答题（不同 attemptId）会被拒绝，同 attemptId 的请求重试只回放结果。
+ * ⚠️ 删除生词本里的词时卡片随 `vocab_id` 级联删除。
+ */
+export const vocabReviewSessionCards = mysqlTable('vocab_session_cards', {
+  sessionId: varchar('session_id', { length: 64 })
+    .notNull()
+    .references(() => vocabReviewSessions.id, { onDelete: 'cascade' }),
+  vocabId: int('vocab_id').notNull().references(() => vocabWords.id, { onDelete: 'cascade' }),
+  /** 发卡时的词形快照（复习流水里也留一份） */
+  word: varchar('word', { length: 64 }).notNull(),
+  /** 这一场里的顺序（从 1 开始） */
+  position: int('position').notNull(),
+  answeredAt: datetime('answered_at', { mode: 'date', fsp: 3 }),
+  /** 首次合法答题的对错快照；未答为 null */
+  correct: boolean('correct'),
+}, (t) => [
+  primaryKey({ columns: [t.sessionId, t.vocabId] }),
+  uniqueIndex('vocab_review_session_cards_pos_idx').on(t.sessionId, t.position),
+  index('vocab_review_session_cards_vocab_idx').on(t.vocabId),
 ])
 
 /**

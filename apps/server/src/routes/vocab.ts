@@ -17,6 +17,7 @@ import {
 } from '../openapi/schemas'
 import {
   VocabInvalidWordError,
+  VocabReviewSessionError,
   VocabUnknownWordError,
   addVocabWord,
   listVocab,
@@ -221,12 +222,13 @@ const sessionRoute = createRoute({
   method: 'get',
   path: '/review',
   tags: ['我的'],
-  summary: '取一次复习会话（未掌握词里 dueAt 最早的前 20 个，不限到期时间）',
+  summary: '取一次复习会话（已到期的未掌握词里 dueAt 最早的前 20 个，服务端签发场次）',
   security: [{ userToken: [] }],
   responses: {
     200: {
       content: { 'application/json': { schema: VocabReviewSessionResponseSchema } },
-      description: '成功（cards 为空 = 没有可复习的未掌握词 / 词典词条缺失）',
+      description:
+        '成功（cards 为空 = 没有到期的未掌握词 / 词典词条缺失）。sessionId 是服务端签发的场次，提交答案与结算都必须带它',
     },
   },
 })
@@ -254,7 +256,7 @@ const settleRoute = createRoute({
       content: {
         'application/json': {
           schema: z.object({
-            /** 端侧在取卡时生成、整场复用；与答题流水里的 sessionId 一致 */
+            /** 服务端在取卡响应里签发；提交答案与结算都用它 */
             sessionId: z.string().min(1).max(64),
           }),
         },
@@ -297,8 +299,8 @@ const reviewRoute = createRoute({
             elapsedMs: z.number().int().nonnegative().optional(),
             /** ⭐ 端侧幂等键：同一张卡的所有重试复用同一个值 */
             attemptId: z.string().max(64).optional(),
-            /** ⭐ 这一场复习的 id（整场复用；结算按它捞人） */
-            sessionId: z.string().max(64).optional(),
+            /** ⭐ 服务端签发的场次 id（整场复用；不在场次里的词 / 已答过的卡会被拒绝） */
+            sessionId: z.string().min(1).max(64),
           }),
         },
       },
@@ -311,6 +313,7 @@ const reviewRoute = createRoute({
     },
     400: errorResponse('词形或答案不合法'),
     404: errorResponse('这个词不在生词本里'),
+    409: errorResponse('场次无效 / 已过期 / 已结算 / 词已不在复习时间 / 卡片已答过 / 重试标识冲突'),
   },
 })
 
@@ -322,12 +325,20 @@ vocabRoutes.openapi(reviewRoute, async (c) => {
   if (!word || !chosen) {
     return c.json({ ok: false as const, error: '词形或答案不合法', code: 'INVALID_REQUEST' }, 400)
   }
-  const data = await reviewVocabWord(c.get('userId'), word, {
-    chosen,
-    elapsedMs: body.elapsedMs,
-    attemptId: body.attemptId,
-    sessionId: body.sessionId,
-  })
+  let data
+  try {
+    data = await reviewVocabWord(c.get('userId'), word, {
+      chosen,
+      elapsedMs: body.elapsedMs,
+      attemptId: body.attemptId,
+      sessionId: body.sessionId,
+    })
+  } catch (err) {
+    if (err instanceof VocabReviewSessionError) {
+      return c.json({ ok: false as const, error: err.message, code: err.code }, 409)
+    }
+    throw err
+  }
   if (!data) {
     return c.json({ ok: false as const, error: '这个词不在生词本里', code: 'NOT_FOUND' }, 404)
   }

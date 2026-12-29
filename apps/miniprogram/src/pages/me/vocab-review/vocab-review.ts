@@ -157,7 +157,8 @@ Page({
       const session = blankSession()
       session.cards = res.cards
       session.results = new Array(res.cards.length).fill(null)
-      session.sessionId = newRequestId('vocab-session')
+      /** ⭐ 场次由服务端签发；客户端不再自造（答题与结算都只认这个 id） */
+      session.sessionId = res.sessionId
       session.emptyText = COPY.messages.pages.meVocabReview.empty
       this.session = session
       this.setData({

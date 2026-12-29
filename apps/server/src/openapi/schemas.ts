@@ -1732,6 +1732,8 @@ export const VocabReviewCardSchema = z
 export const VocabReviewSessionResponseSchema = okEnvelope(
   z
     .object({
+      /** ⭐ 服务端签发的场次 id；提交答案与整场结算都必须带它 */
+      sessionId: z.string(),
       cards: z.array(VocabReviewCardSchema),
     })
     .openapi('VocabReviewSessionResponse'),

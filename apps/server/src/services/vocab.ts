@@ -21,7 +21,15 @@ import {
 } from '@jushuo/shared'
 
 import { db, type Executor } from '../db'
-import { articles, dictEntries, users, vocabReviews, vocabWords } from '../db/schema'
+import {
+  articles,
+  dictEntries,
+  users,
+  vocabReviewSessionCards,
+  vocabReviewSessions,
+  vocabReviews,
+  vocabWords,
+} from '../db/schema'
 import { lookupDictEntry } from './dict'
 import { dictAudioRefsOfKeys } from './dict-audio'
 import { POINT_REASON, grantPoints, readPoints } from './points'
@@ -46,9 +54,11 @@ import { POINT_REASON, grantPoints, readPoints } from './points'
  *   答题只记流水，结算时按 sessionId 把这一场捞出来，每个答对的词 2 分统一入账
  *   （`settleVocabReviewSession`）。复习**不再发饼干**。
  * · **重试幂等**：`attemptId` 是同一张卡的重试键；重试不重复推进曲线。
- * · **一场一个 `sessionId`**：答题与结算都带上它，账本按它一场只发一次。
+ * · **场次由服务端签发**：取卡时创建 `vocab_review_sessions` 与当场的卡片清单；
+ *   答题必须命中该用户场次里的卡且词仍在到期状态，结算只统计当场实际发出的卡，
+ *   账本按 `sessionId` 一场只发一次。客户端自造 / 预发多场都不能重复换积分。
  *
- * ⚠️ 写入所有权：本文件只写 `vocab_words` / `vocab_reviews`；
+ * ⚠️ 写入所有权：本文件只写 `vocab_words` / `vocab_reviews` / 复习场次与卡片表；
  *    `point_ledger` 一律交给 `services/points.ts` 的 `grantPoints`，domain-write-guard 在钉这条；
  *    这里也不碰 `cookie_ledger` / `users.cookies`（复习不发饼干）。
  */
@@ -56,8 +66,25 @@ import { POINT_REASON, grantPoints, readPoints } from './points'
 /** 正文词表池的缓存时间（新句入库后最多 5 分钟进池） */
 const ARTICLE_POOL_TTL_MS = 5 * 60_000
 
+/** 一场复习的有效期（从服务端发卡算起）；过期后不能再提交新答案，已有答题仍可结算 */
+export const VOCAB_REVIEW_SESSION_TTL_MS = 24 * 60 * 60 * 1000
+
 export class VocabInvalidWordError extends Error {}
 export class VocabUnknownWordError extends Error {}
+export type VocabReviewErrorCode =
+  | 'REVIEW_SESSION_INVALID'
+  | 'REVIEW_WORD_NOT_DUE'
+  | 'REVIEW_ALREADY_ANSWERED'
+  | 'REVIEW_ATTEMPT_CONFLICT'
+
+export class VocabReviewSessionError extends Error {
+  constructor(
+    readonly code: VocabReviewErrorCode,
+    message: string,
+  ) {
+    super(message)
+  }
+}
 
 type VocabularyRow = typeof vocabWords.$inferSelect
 type DictRow = typeof dictEntries.$inferSelect
@@ -312,13 +339,13 @@ async function articleWordPool(): Promise<VocabCandidate[]> {
  * 干扰项池：本人词库 → 全局词典缓存 → 正文词表。
  * 前面的优先级高（同一个人正在学的词最像干扰项），后面只负责把池子撑大。
  */
-async function optionPool(userId: number): Promise<VocabCandidate[]> {
-  const own = await db
+async function optionPool(userId: number, database: Executor = db): Promise<VocabCandidate[]> {
+  const own = await database
     .select({ word: vocabWords.word, senses: dictEntries.senses })
     .from(vocabWords)
     .leftJoin(dictEntries, eq(vocabWords.word, dictEntries.word))
     .where(eq(vocabWords.userId, userId))
-  const cached = await db
+  const cached = await database
     .select({ word: dictEntries.word, senses: dictEntries.senses })
     .from(dictEntries)
     .orderBy(desc(dictEntries.fetchedAt))
@@ -353,6 +380,8 @@ function cardOf(row: VocabularyRow, entry: DictEntryView, pool: VocabCandidate[]
 }
 
 export interface VocabSession {
+  /** 服务端签发的场次 id —— 客户端提交答案 / 结算都必须原样带回 */
+  sessionId: string
   cards: VocabReviewCard[]
 }
 
@@ -366,29 +395,44 @@ export interface VocabSession {
  *    但它仍然留在生词本里，等下次查词补回词条。
  */
 export async function reviewSession(userId: number, now: Date = new Date()): Promise<VocabSession> {
-  const rows = await db
-    .select()
-    .from(vocabWords)
-    .where(
-      and(
-        eq(vocabWords.userId, userId),
-        eq(vocabWords.mastered, false),
-        lte(vocabWords.dueAt, now),
-      ),
-    )
-    .orderBy(asc(vocabWords.dueAt))
-    .limit(VOCAB_REVIEW_LIMIT)
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .select()
+      .from(vocabWords)
+      .where(
+        and(
+          eq(vocabWords.userId, userId),
+          eq(vocabWords.mastered, false),
+          lte(vocabWords.dueAt, now),
+        ),
+      )
+      .orderBy(asc(vocabWords.dueAt))
+      .limit(VOCAB_REVIEW_LIMIT)
+      .for('update')
 
-  const entries = await entriesOf(rows.map((r) => r.word))
-  const pool = await optionPool(userId)
-  const cards: VocabReviewCard[] = []
-  for (const row of rows) {
-    const entry = entryOf(entries.get(row.word))
-    if (!entry) continue
-    cards.push(cardOf(row, entry, pool))
-  }
+    const entries = await entriesOf(rows.map((r) => r.word), tx)
+    const pool = await optionPool(userId, tx)
+    const sessionId = randomUUID()
+    const cards: VocabReviewCard[] = []
+    const issued: Array<{ sessionId: string; vocabId: number; word: string; position: number }> = []
+    for (const row of rows) {
+      const entry = entryOf(entries.get(row.word))
+      if (!entry) continue
+      const position = cards.length + 1
+      cards.push(cardOf(row, entry, pool))
+      issued.push({ sessionId, vocabId: row.id, word: row.word, position })
+    }
 
-  return { cards }
+    await tx.insert(vocabReviewSessions).values({
+      id: sessionId,
+      userId,
+      expiresAt: new Date(now.getTime() + VOCAB_REVIEW_SESSION_TTL_MS),
+      createdAt: now,
+    })
+    if (issued.length > 0) await tx.insert(vocabReviewSessionCards).values(issued)
+
+    return { sessionId, cards }
+  })
 }
 
 /* ------------------------------------------------------------------ */
@@ -405,6 +449,8 @@ export async function reviewSession(userId: number, now: Date = new Date()): Pro
  *    时间窗口会把用户 5 秒内的第二次**正常**复习也当成重试（滑到过：
  *    标记已掌握又取消、然后立刻复习，返回的是上一次的结果）。
  *    同一个 attemptId 只落一行；重试直接回放那一行。
+ * ⚠️ `sessionId` 必须是服务端取卡响应给出的场次：只用本人、未结算、未过期的场次，
+ *    词必须在该场卡片清单里且当前仍到期；一张卡首次合法作答后不可用别的 attemptId 再答。
  *
  * @returns null = 这个词不在生词本里（调用方回 404）
  */
@@ -414,8 +460,27 @@ export interface ReviewVocabInput {
   elapsedMs?: number
   /** 端侧幂等键：同一张卡的所有重试复用同一个值 */
   attemptId?: string
-  /** 这一场复习的 id（结算时按它把整场捞出来；端侧在取卡时生成） */
-  sessionId?: string
+  /** 服务端在取卡时签发的场次 id */
+  sessionId: string
+}
+
+async function reviewResultOf(
+  row: VocabularyRow,
+  correct: boolean,
+  userId: number,
+  tx: Executor,
+  now: Date,
+): Promise<VocabReviewResult> {
+  return {
+    word: row.word,
+    correct,
+    nextDueAt: row.dueAt.getTime(),
+    intervalDays: row.intervalDays,
+    ease: easeFromStored(row.ease),
+    repetitions: row.repetitions,
+    lapses: row.lapses,
+    dueRemaining: await dueCountOf(userId, tx, now),
+  }
 }
 
 export async function reviewVocabWord(
@@ -427,8 +492,70 @@ export async function reviewVocabWord(
   const word = cleanVocabWord(raw)
   if (!word) return null
   const chosenWord = cleanVocabWord(input.chosen)
+  const sessionId = String(input.sessionId ?? '').trim().slice(0, 64)
+  if (!sessionId) {
+    throw new VocabReviewSessionError('REVIEW_SESSION_INVALID', '复习场次已失效，请返回重新开始复习')
+  }
 
   return db.transaction(async (tx) => {
+    /** ⚠️ 幂等键：同一张卡的重试只落一行（见函数头）。 */
+    const requestedAttempt = String(input.attemptId ?? '').trim().slice(0, 64)
+    const attemptId = requestedAttempt || randomUUID()
+
+    async function replayOf(
+      prior: typeof vocabReviews.$inferSelect,
+    ): Promise<VocabReviewResult | null> {
+      if (prior.word !== word || prior.sessionId !== sessionId) {
+        throw new VocabReviewSessionError(
+          'REVIEW_ATTEMPT_CONFLICT',
+          '答题重试标识已被其他复习使用，请返回重新开始复习',
+        )
+      }
+      const [current] = await tx
+        .select()
+        .from(vocabWords)
+        .where(eq(vocabWords.id, prior.vocabId))
+        .limit(1)
+      if (!current) return null
+      return reviewResultOf(current, Boolean(prior.correct), userId, tx, now)
+    }
+
+    /** 先回放已经成功的 retry：即使场次刚过期也不该把同一请求变成另一个错误。 */
+    if (requestedAttempt) {
+      const [prior] = await tx
+        .select()
+        .from(vocabReviews)
+        .where(and(eq(vocabReviews.userId, userId), eq(vocabReviews.attemptId, requestedAttempt)))
+        .limit(1)
+      if (prior) return replayOf(prior)
+    }
+
+    /**
+     * 场次必须属于本人、未结算、未过期；锁住它以便和“结算”串行。
+     */
+    const [session] = await tx
+      .select({
+        id: vocabReviewSessions.id,
+        expiresAt: vocabReviewSessions.expiresAt,
+        settledAt: vocabReviewSessions.settledAt,
+      })
+      .from(vocabReviewSessions)
+      .where(and(eq(vocabReviewSessions.id, sessionId), eq(vocabReviewSessions.userId, userId)))
+      .for('update')
+      .limit(1)
+    if (!session) {
+      throw new VocabReviewSessionError('REVIEW_SESSION_INVALID', '复习场次无效，请返回重新开始复习')
+    }
+    if (session.settledAt !== null) {
+      throw new VocabReviewSessionError('REVIEW_SESSION_INVALID', '这场复习已经结算，请返回重新开始复习')
+    }
+    if (session.expiresAt.getTime() <= now.getTime()) {
+      throw new VocabReviewSessionError('REVIEW_SESSION_INVALID', '复习场次已过期，请返回重新开始复习')
+    }
+
+    /**
+     * 先锁生词行、再锁场次卡片（与删除生词的级联顺序一致），避免和移出生词互相死锁。
+     */
     const [row] = await tx
       .select()
       .from(vocabWords)
@@ -437,29 +564,48 @@ export async function reviewVocabWord(
       .limit(1)
     if (!row) return null
 
-    /** ⚠️ 幂等键：同一张卡的重试只落一行（见函数头） */
-    const requestedAttempt = String(input.attemptId ?? '').trim().slice(0, 64)
-    let attemptId = requestedAttempt || randomUUID()
-    const [prior] = await tx
-      .select()
-      .from(vocabReviews)
-      .where(and(eq(vocabReviews.userId, userId), eq(vocabReviews.attemptId, attemptId)))
+    const [card] = await tx
+      .select({
+        vocabId: vocabReviewSessionCards.vocabId,
+        answeredAt: vocabReviewSessionCards.answeredAt,
+      })
+      .from(vocabReviewSessionCards)
+      .where(
+        and(
+          eq(vocabReviewSessionCards.sessionId, sessionId),
+          eq(vocabReviewSessionCards.word, word),
+        ),
+      )
       .for('update')
       .limit(1)
-    if (prior && prior.word === row.word) {
-      return {
-        word: row.word,
-        correct: Boolean(prior.correct),
-        nextDueAt: row.dueAt.getTime(),
-        intervalDays: row.intervalDays,
-        ease: easeFromStored(row.ease),
-        repetitions: row.repetitions,
-        lapses: row.lapses,
-        dueRemaining: await dueCountOf(userId, tx, now),
-      }
+    if (!card || card.vocabId !== row.id) {
+      throw new VocabReviewSessionError('REVIEW_SESSION_INVALID', '这个词不在这场复习里，请返回重新开始')
     }
-    /** 同一个 id 被拿去答了另一个词（端侧 bug）—— 不能回放别人的结果，换一个新 id */
-    if (prior) attemptId = randomUUID()
+
+    /**
+     * 在卡片锁内再查一次幂等记录：并发提交同一个 attemptId 时，后到的请求
+     * 等前一个事务提交后应回放同一条，而不是把卡片判成“已经答过”。
+     */
+    if (requestedAttempt) {
+      const [prior] = await tx
+        .select()
+        .from(vocabReviews)
+        .where(and(eq(vocabReviews.userId, userId), eq(vocabReviews.attemptId, requestedAttempt)))
+        .for('update')
+        .limit(1)
+      if (prior) return replayOf(prior)
+    }
+
+    if (card.answeredAt !== null) {
+      throw new VocabReviewSessionError('REVIEW_ALREADY_ANSWERED', '这张卡已经答过了，请继续下一张')
+    }
+    /**
+     * ⭐ 防预发多场的关键：答题时要求词**现在仍到期**（不能只看到发卡时）。
+     *    第一场答完后 `dueAt` 被推到未来，预先拿到的其它场次再来答会被这里挡住。
+     */
+    if (row.mastered || row.dueAt.getTime() > now.getTime()) {
+      throw new VocabReviewSessionError('REVIEW_WORD_NOT_DUE', '这个词现在不在复习时间内')
+    }
 
     const correct = chosenWord === row.word
     const quality = srsQualityOf(correct, input.elapsedMs)
@@ -497,7 +643,7 @@ export async function reviewVocabWord(
       vocabId: row.id,
       word: row.word,
       attemptId,
-      sessionId: String(input.sessionId ?? '').trim().slice(0, 64) || null,
+      sessionId,
       correct,
       wasDue,
       quality: next.quality,
@@ -511,6 +657,16 @@ export async function reviewVocabWord(
       reward: 0,
       reviewedAt: now,
     })
+
+    await tx
+      .update(vocabReviewSessionCards)
+      .set({ answeredAt: now, correct })
+      .where(
+        and(
+          eq(vocabReviewSessionCards.sessionId, sessionId),
+          eq(vocabReviewSessionCards.vocabId, row.id),
+        ),
+      )
 
     return {
       word: row.word,
@@ -535,6 +691,8 @@ export async function reviewVocabWord(
  * ⚠️ **幂等**：`point_ledger` 的唯一键 `(reason='vocab_review', refType='vocab_session', refId=sessionId)`
  *    一场只记一次；重复调结算返回上一次记的积分（端侧超时重试仍看到同一个数）。
  * ⚠️ 先锁 `users` 行：同用户并发结算串行，避免同一场重复查重/写账本。
+ * ⚠️ 只累计本场 `vocab_session_cards` 里已作答的卡片，不直接聚合任意复习流水。
+ *    结算后场次置 `settled_at`，不能再向该场提交新答案。
  * ⚠️ 不再写 `vocab_exams` / 不重置任何复习周期（2026-12-29 起复习无时长限制）。
  *
  * @returns null = sessionId 非法 / 用户不存在；正常（含没答过题）回零值
@@ -557,14 +715,29 @@ export async function settleVocabReviewSession(
       .limit(1)
     if (!locked) return null
 
-    const rows = await tx
-      .select()
-      .from(vocabReviews)
-      .where(and(eq(vocabReviews.userId, userId), eq(vocabReviews.sessionId, sessionId)))
+    /**
+     * 场次必须属于本人；只统计**这一场实际发出的卡片**，不拿任意
+     * `vocabReviews.sessionId` 聚合 —— 否则伪造 sessionId 的流水也能换积分。
+     */
+    const [session] = await tx
+      .select({ id: vocabReviewSessions.id, settledAt: vocabReviewSessions.settledAt })
+      .from(vocabReviewSessions)
+      .where(and(eq(vocabReviewSessions.id, sessionId), eq(vocabReviewSessions.userId, userId)))
       .for('update')
+      .limit(1)
+    if (!session) return null
 
-    const totalWords = rows.length
-    const correctWords = rows.filter((r) => r.correct).length
+    const cards = await tx
+      .select({
+        answeredAt: vocabReviewSessionCards.answeredAt,
+        correct: vocabReviewSessionCards.correct,
+      })
+      .from(vocabReviewSessionCards)
+      .where(eq(vocabReviewSessionCards.sessionId, sessionId))
+      .for('update')
+    const answered = cards.filter((c) => c.answeredAt !== null)
+    const totalWords = answered.length
+    const correctWords = answered.filter((c) => c.correct === true).length
 
     /**
      * ⭐ 积分：每个答对的词 2 分（不设上限）。重复结算时 `grantPoints` 回放上一次记的金额；
@@ -578,6 +751,14 @@ export async function settleVocabReviewSession(
       refType: 'vocab_session',
       refId: sessionId,
     })
+
+    /** 结算后不再接受新答案；重复结算仍可回放同一批已答卡片的积分结果。 */
+    if (session.settledAt === null) {
+      await tx
+        .update(vocabReviewSessions)
+        .set({ settledAt: now })
+        .where(eq(vocabReviewSessions.id, sessionId))
+    }
 
     return {
       pointsEarned: granted.delta,

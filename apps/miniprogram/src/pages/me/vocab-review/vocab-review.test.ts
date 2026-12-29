@@ -16,6 +16,8 @@ const STEPS = read(DIR + '../../../lib/flashies-steps.ts')
 describe('生词复习的积分奖励（积分 Flash：points 场景）', () => {
   it('没有到期 / 小考模式：直接取复习会话，空态只留返回', () => {
     expect(TS).toContain('fetchVocabReview()')
+    expect(TS).toContain('session.sessionId = res.sessionId')
+    expect(TS).not.toContain("newRequestId('vocab-session')")
     expect(TS).not.toContain('mode')
     expect(TS).not.toContain('onExtra')
     expect(WXML).not.toContain('reviewTenWords')
