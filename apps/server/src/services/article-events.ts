@@ -16,7 +16,7 @@
 import { and, eq, inArray, sql } from 'drizzle-orm'
 
 import { db } from '../db'
-import { articleEvents, articleViews, articles } from '../db/schema'
+import { articleEvents, articleViews, articles, users } from '../db/schema'
 
 export type EventKind = 'play' | 'complete' | 'pause' | 'skip'
 
@@ -51,47 +51,58 @@ export function completionRate(playCount: number, completeCount: number): number
  *
  * ⚠️ 匿名（userId <= 0）**什么都不写**：没有"这个人"，就没有行为可言。
  * ⚠️ 逐条异步写会很慢，所以按 kind 分组批量处理（一次上报通常 1–10 条）。
+ * ⚠️⭐ 同事务：锁用户行 → 写事件 → upsert `article_views` 增量 → 加全站 `articles.play_count`；
+ *    任一步失败全部回滚。批内同一 article 的事件先合并成一份增量，重复项不会只生效一次。
  */
 export async function recordArticleEvents(userId: number, items: EventRecord[]): Promise<number> {
   if (!Number.isFinite(userId) || userId <= 0) return 0
-  const clean = items
+  const clean = (Array.isArray(items) ? items : [])
     .filter((it) => it && typeof it.articleId === 'string' && it.articleId.trim() && isEventKind(it.kind))
     .slice(0, MAX_BATCH)
   if (clean.length === 0) return 0
 
   const now = new Date()
-  await db.insert(articleEvents).values(
-    clean.map((it) => ({
-      userId,
-      articleId: it.articleId.trim(),
-      kind: it.kind,
-      at: now,
-      metaMs: Math.max(0, Math.round(Number(it.ms) || 0)),
-    })),
-  )
+  return db.transaction(async (tx) => {
+    /** 与 recordArticleViews 同一把用户行锁：同一用户的两种行为统计不会互相覆盖。 */
+    const [locked] = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for('update')
+      .limit(1)
+    if (!locked) return 0
 
-  /** 聚合：先保证 `article_views` 有行（首次播放时可能连"刷到"都没记过） */
-  const byArticle = new Map<string, { play: number; complete: number; playMs: number; dwellMs: number }>()
-  for (const it of clean) {
-    const id = it.articleId.trim()
-    const cur = byArticle.get(id) ?? { play: 0, complete: 0, playMs: 0, dwellMs: 0 }
-    if (it.kind === 'play') cur.play++
-    else if (it.kind === 'complete') cur.complete++
-    else if (it.kind === 'pause') cur.playMs += Math.max(0, Math.round(Number(it.ms) || 0))
-    else if (it.kind === 'skip') cur.dwellMs += Math.max(0, Math.round(Number(it.ms) || 0))
-    byArticle.set(id, cur)
-  }
+    await tx.insert(articleEvents).values(
+      clean.map((it) => ({
+        userId,
+        articleId: it.articleId.trim(),
+        kind: it.kind,
+        at: now,
+        metaMs: Math.max(0, Math.round(Number(it.ms) || 0)),
+      })),
+    )
 
-  const ids = Array.from(byArticle.keys())
-  const existing = await db
-    .select({ articleId: articleViews.articleId })
-    .from(articleViews)
-    .where(and(eq(articleViews.userId, userId), inArray(articleViews.articleId, ids)))
-  const has = new Set(existing.map((r) => r.articleId))
+    /** 聚合：按 articleId 合并这一批（同一个 id 的多次播放 / 停留一起加，只 upsert 一次）。 */
+    const byArticle = new Map<string, { play: number; complete: number; playMs: number; dwellMs: number }>()
+    for (const it of clean) {
+      const id = it.articleId.trim()
+      const cur = byArticle.get(id) ?? { play: 0, complete: 0, playMs: 0, dwellMs: 0 }
+      if (it.kind === 'play') cur.play++
+      else if (it.kind === 'complete') cur.complete++
+      else if (it.kind === 'pause') cur.playMs += Math.max(0, Math.round(Number(it.ms) || 0))
+      else if (it.kind === 'skip') cur.dwellMs += Math.max(0, Math.round(Number(it.ms) || 0))
+      byArticle.set(id, cur)
+    }
 
-  for (const id of ids) {
-    if (!has.has(id)) {
-      await db
+    for (const [id, a] of byArticle) {
+      const patch: Record<string, unknown> = {}
+      if (a.play > 0) {
+        patch.playCount = sql`${articleViews.playCount} + ${a.play}`
+        patch.lastPlayAt = now
+      }
+      if (a.playMs > 0) patch.playMs = sql`${articleViews.playMs} + ${a.playMs}`
+      if (a.dwellMs > 0) patch.dwellMs = sql`${articleViews.dwellMs} + ${a.dwellMs}`
+      await tx
         .insert(articleViews)
         .values({
           userId,
@@ -99,32 +110,29 @@ export async function recordArticleEvents(userId: number, items: EventRecord[]):
           firstSeenAt: now,
           lastSeenAt: now,
           impressions: 1,
+          playCount: a.play,
+          playMs: a.playMs,
+          dwellMs: a.dwellMs,
+          lastPlayAt: a.play > 0 ? now : null,
         })
-        .onDuplicateKeyUpdate({ set: { lastSeenAt: now } })
+        /**
+         * 已存在时**不碰 impressions / firstSeenAt**，只原子累加行为列；
+         * 只有 complete 的批次没有可加的行为列，用同值赋值让 SQL 仍合法。
+         */
+        .onDuplicateKeyUpdate({
+          set: Object.keys(patch).length > 0 ? patch : { lastSeenAt: sql`${articleViews.lastSeenAt}` },
+        })
+
+      /** ⭐ 全站播放量，不去重；也在同一个事务里，失败一起回滚。 */
+      if (a.play > 0) {
+        await tx
+          .update(articles)
+          .set({ playCount: sql`${articles.playCount} + ${a.play}` })
+          .where(eq(articles.id, id))
+      }
     }
-    const a = byArticle.get(id)!
-    const patch: Record<string, unknown> = {}
-    if (a.play > 0) {
-      patch.playCount = sql`${articleViews.playCount} + ${a.play}`
-      patch.lastPlayAt = now
-    }
-    if (a.playMs > 0) patch.playMs = sql`${articleViews.playMs} + ${a.playMs}`
-    if (a.dwellMs > 0) patch.dwellMs = sql`${articleViews.dwellMs} + ${a.dwellMs}`
-    if (Object.keys(patch).length > 0) {
-      await db
-        .update(articleViews)
-        .set(patch)
-        .where(and(eq(articleViews.userId, userId), eq(articleViews.articleId, id)))
-    }
-    /** ⭐ 播放量（全站、不去重）—— 只有 `play` 才加 */
-    if (a.play > 0) {
-      await db
-        .update(articles)
-        .set({ playCount: sql`${articles.playCount} + ${a.play}` })
-        .where(eq(articles.id, id))
-    }
-  }
-  return clean.length
+    return clean.length
+  })
 }
 
 export interface PlayStats {

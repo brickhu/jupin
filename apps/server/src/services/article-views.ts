@@ -21,10 +21,10 @@
  *    后面重读不再发，后来才关注的人也收不到旧句子的动态。
  *    曝光（不带 score）不算读完；整个记录 + 通知在同一个事务里。
  */
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 
 import { db } from '../db'
-import { articleViews } from '../db/schema'
+import { articleViews, users } from '../db/schema'
 import { dispatchNotification, followerIdsOf } from './notifications'
 
 /** 一次上报里的一条 */
@@ -51,57 +51,79 @@ export function nextIntervalDays(prevDays: number, score: number): number {
 }
 
 /**
- * 批量记录：曝光 / 读完。**幂等友好**：同一条重复上报只会多加一次曝光。
+ * 批量记录：曝光 / 读完。
+ * ⚠️ 它不是幂等接口：同一条重复上报会再计一次曝光 / 阅读；但同批重复的 articleId 按顺序
+ *    全部生效，不会把已有的曝光 / 阅读 / 最好成绩重置或漏掉。
+ * ⚠️ 使用用户行锁串行 + SQL 增量；首次读完通知与统计在一个事务里。
  */
 export async function recordArticleViews(userId: number, items: ViewRecord[]): Promise<number> {
   if (!Number.isFinite(userId) || userId <= 0) return 0
+  if (!Array.isArray(items) || items.length === 0) return 0
+  if (!items.some((x) => String(x?.articleId ?? '').trim())) return 0
   const now = new Date()
-  const ids = Array.from(new Set(items.map((x) => String(x.articleId ?? '').trim()).filter(Boolean)))
-  if (ids.length === 0) return 0
 
   return db.transaction(async (tx) => {
-    /** 先读出现有行，才能在 JS 里算间隔（MySQL 没有方便的 upsert + 表达式组合） */
-    const existing = await tx
-      .select()
-      .from(articleViews)
-      .where(and(eq(articleViews.userId, userId), inArray(articleViews.articleId, ids)))
-    const byId = new Map(existing.map((r) => [r.articleId, r]))
+    /**
+     * ⭐ 用户行锁：同一用户的曝光 / 读完上报串行，且与 `recordArticleEvents` 共用同一把锁；
+     *    这样读取旧 `readCount/intervalDays` 后不会有人插进来改同一行。
+     */
+    const [locked] = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for('update')
+      .limit(1)
+    if (!locked) return 0
 
     /** 这一批里「首次读完」的句子 —— 等所有写入完成后统一发通知（同一个事务） */
-    const firstReads: string[] = []
+    const firstReads = new Set<string>()
     let written = 0
     for (const raw of items) {
-      const articleId = String(raw.articleId ?? '').trim()
+      const articleId = String(raw?.articleId ?? '').trim()
       if (!articleId) continue
-      const prev = byId.get(articleId)
-      const score = typeof raw.score === 'number' && Number.isFinite(raw.score) ? Math.round(raw.score) : null
+      const score =
+        typeof raw.score === 'number' && Number.isFinite(raw.score) ? Math.round(raw.score) : null
+
+      const [prev] = await tx
+        .select({
+          readCount: articleViews.readCount,
+          intervalDays: articleViews.intervalDays,
+        })
+        .from(articleViews)
+        .where(and(eq(articleViews.userId, userId), eq(articleViews.articleId, articleId)))
+        .for('update')
+        .limit(1)
 
       if (!prev) {
         const intervalDays = score === null ? 1 : nextIntervalDays(1, score)
-        await tx
-          .insert(articleViews)
-          .values({
-            userId,
-            articleId,
-            firstSeenAt: now,
-            lastSeenAt: now,
-            impressions: 1,
-            readCount: score === null ? 0 : 1,
-            lastScore: score ?? -1,
-            bestScore: score ?? -1,
-            intervalDays,
-            dueAt: new Date(now.getTime() + intervalDays * DAY_MS),
-          })
-          .onDuplicateKeyUpdate({ set: { lastSeenAt: now, impressions: 1 } })
-        if (score !== null) firstReads.push(articleId)
+        await tx.insert(articleViews).values({
+          userId,
+          articleId,
+          firstSeenAt: now,
+          lastSeenAt: now,
+          impressions: 1,
+          readCount: score === null ? 0 : 1,
+          lastScore: score ?? -1,
+          bestScore: score ?? -1,
+          intervalDays,
+          dueAt: new Date(now.getTime() + intervalDays * DAY_MS),
+        })
+        if (score !== null) firstReads.add(articleId)
         written++
         continue
       }
 
+      /**
+       * ⭐ 计数器与最好成绩用 SQL 增量，不做“读出 impressions 再写回绝对值”；
+       *    intervalDays 依赖上一间隔和本次分数，只能由已锁住的旧值在 JS 里算。
+       */
       if (score === null) {
         await tx
           .update(articleViews)
-          .set({ lastSeenAt: now, impressions: prev.impressions + 1 })
+          .set({
+            lastSeenAt: now,
+            impressions: sql`${articleViews.impressions} + 1`,
+          })
           .where(and(eq(articleViews.userId, userId), eq(articleViews.articleId, articleId)))
       } else {
         const intervalDays = nextIntervalDays(prev.intervalDays, score)
@@ -109,24 +131,24 @@ export async function recordArticleViews(userId: number, items: ViewRecord[]): P
           .update(articleViews)
           .set({
             lastSeenAt: now,
-            impressions: prev.impressions + 1,
-            readCount: prev.readCount + 1,
+            impressions: sql`${articleViews.impressions} + 1`,
+            readCount: sql`${articleViews.readCount} + 1`,
             lastScore: score,
-            bestScore: Math.max(prev.bestScore, score),
+            bestScore: sql`GREATEST(${articleViews.bestScore}, ${score})`,
             intervalDays,
             dueAt: new Date(now.getTime() + intervalDays * DAY_MS),
           })
           .where(and(eq(articleViews.userId, userId), eq(articleViews.articleId, articleId)))
         /** 之前只是刷到过（readCount 0）⇒ 这一次是第一次读完 */
-        if (prev.readCount === 0) firstReads.push(articleId)
+        if (prev.readCount === 0) firstReads.add(articleId)
       }
       written++
     }
 
-    /** ⭐ 首次读完 → 通知读者**此刻**的每个粉丝（批量 + 幂等；没有粉丝就什么都不写） */
-    if (firstReads.length > 0) {
+    /** ⭐ 首次读完 → 通知读者**此刻**的每个粉丝（批内同句只发一次；通知表唯一键再兜底） */
+    if (firstReads.size > 0) {
       const followerIds = await followerIdsOf(userId, tx)
-      for (const articleId of new Set(firstReads)) {
+      for (const articleId of firstReads) {
         await dispatchNotification({
           kind: 'read',
           actorId: userId,

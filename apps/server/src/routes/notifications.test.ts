@@ -169,9 +169,9 @@ describe('三类触发点（只传受众和上下文，不再各自拼文案 / �
 
   it('首次读完（read_count 0→1 的首次出分）→ 当时已经在关注他的每个粉丝', () => {
     expect(VIEWS).toContain("import { dispatchNotification, followerIdsOf } from './notifications'")
-    expect(VIEWS).toContain('if (prev.readCount === 0) firstReads.push(articleId)')
-    expect(VIEWS).toContain('if (score !== null) firstReads.push(articleId)')
-    expect(VIEWS).toContain('for (const articleId of new Set(firstReads))')
+    expect(VIEWS).toContain('if (prev.readCount === 0) firstReads.add(articleId)')
+    expect(VIEWS).toContain('if (score !== null) firstReads.add(articleId)')
+    expect(VIEWS).toContain('for (const articleId of firstReads)')
     expect(VIEWS).toContain('const followerIds = await followerIdsOf(userId, tx)')
     expect(VIEWS).toContain("kind: 'read',")
     expect(VIEWS).toContain('recipientIds: followerIds,')
