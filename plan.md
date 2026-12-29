@@ -27,11 +27,6 @@
 
 ## 在做
 
-- [ ] **B516** **jupin skill 单条金句 50 词硬上限：超限优先摘录，其次改写**
-  · 用户 2026-12-29：按 50 词硬上限做浓缩，优先摘录，其次改写；先按 50 词，不做 60 词，担心单词多了前端出毛病。
-  · PRD §8.4 写入规则；shared 加 `MAX_ARTICLE_WORDS = 50`；`gradeArticles` 对 >50 词英文先让 LLM 压缩（先逐字连续摘录，无合格摘录才改写），候选表标「摘录 / 改写」，最终正文 ≤50 词代码硬校验；`pendingProblems` / build 再守一道。
-  **做完的标志**：>50 词英文原文进 prepare 后候选 ≤50 词并带摘录/改写标记；≤50 词只纠错；超过 50 词的候选 build 被拦；单测与 `pnpm check` 通过；`node skills/jupin/build.mjs --install` 更新已安装 skill。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -4104,6 +4099,11 @@
   · `common.sh` 的 `JUPIN_DATA_DIR` 默认改为当前工作区根（`git rev-parse --show-toplevel`，回退 cwd）下的 `.jupin/`，仍支持外部显式覆盖；`build.sh` / CLI 默认 draft 走同一个数据根；Qwen / Fish TTS 缓存也改到 `JUPIN_DIR/cache/`（原先固定写 `~/.agents/skills/jupin/tools/pipeline/data/cache/`）。
   · 安装器不再创建 `~/.jupin`；SKILL.md / README 的路径说明同步；已安装 skill 重新构建安装，旧 Qwen 缓存复制到新数据根。
   **做完的标志**：已安装 skill 的 `preview.sh` 从当前工作区运行时只写 `<workspace>/.jupin/preview.html`，不弹工作区外授权；默认 `build.sh` 能找到同一 draft；源码 / 文档 / 构建产物里没有运行时写 `~/.jupin` 或全局 skill 目录缓存的路径；skill 构建与 `pnpm check` 通过。
+
+- [x] **B516** **jupin skill 单条金句 50 词硬上限：超限优先摘录，其次改写**
+  · 用户 2026-12-29：按 50 词硬上限做浓缩，优先摘录，其次改写；先按 50 词，不做 60 词，担心单词多了前端出毛病。
+  · PRD §8.4 写入规则；shared 加 `MAX_ARTICLE_WORDS = 50`；`gradeArticles` 对 >50 词英文先让 LLM 压缩（先逐字连续摘录，无合格摘录才改写），候选表标「摘录 / 改写」，最终正文 ≤50 词代码硬校验；`pendingProblems` / build 再守一道。
+  **做完的标志**：>50 词英文原文进 prepare 后候选 ≤50 词并带摘录/改写标记；≤50 词只纠错；超过 50 词的候选 build 被拦；单测与 `pnpm check` 通过；`node skills/jupin/build.mjs --install` 更新已安装 skill。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
