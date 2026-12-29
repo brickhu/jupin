@@ -31,6 +31,12 @@ describe('单词统计（prd §7.15）', () => {
     expect(TS).toContain('formatScore(item.averageScore)')
   })
 
+  it('页面上滚时顶部导航条切统一底色（与其他二级页同一套 notifyNavScroll）', () => {
+    expect(TS).toContain('onPageScroll(')
+    expect(TS).toContain('notifyNavScroll(this, e.scrollTop)')
+    expect(WXML).toContain('<nav-bar id="nav"')
+  })
+
   it('点词打开词典词卡（复用 word-sheet）', () => {
     expect(JSON_SRC.usingComponents['word-sheet']).toBe('/components/word-sheet/word-sheet')
     expect(WXML).toContain('<word-sheet')

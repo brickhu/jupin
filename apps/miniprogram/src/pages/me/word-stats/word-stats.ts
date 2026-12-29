@@ -1,7 +1,7 @@
 import { formatScore } from '@jushuo/shared'
 
 import { fetchWordStats } from '../../../lib/api/client'
-import { navPadTop } from '../../../lib/nav'
+import { navPadTop, notifyNavScroll } from '../../../lib/nav'
 import { COPY } from '../../../copy/zh-CN'
 
 /**
@@ -40,6 +40,11 @@ Page({
   /** 从词典词卡返回时重新拉一次（服务端统计可能在别处变化） */
   onShow() {
     if (!this.data.loading) void this.load()
+  },
+
+  /** 页面上滚后给顶部导航条统一底色（与其他二级页同一套，见 lib/nav.ts） */
+  onPageScroll(e: WechatMiniprogram.Page.IPageScrollOption) {
+    notifyNavScroll(this, e.scrollTop)
   },
 
   async onPullDownRefresh() {
