@@ -1,5 +1,5 @@
 /**
- * ⭐ 一段英文或中文（可多段）→ **1–N 条朗读单元**（纠错 / 翻译 + 译文 + **一个难度标签** + tags）
+ * ⭐ 一段英文或中文（可多段）→ **1–N 条朗读单元**（超 50 词先摘录/改写，再纠错 / 翻译 + 译文 + **一个难度标签** + tags）
  *    —— **流水线步骤 ③ + ⑤ 的实现**，也是管理台「批量入库」的第一步。
  *
  * ⚠️⚠️ **难度由模型直接给一个 CEFR 标签**（A1..C2，2026-12-08 用户定）：
@@ -26,11 +26,13 @@
  */
 
 import {
+  MAX_ARTICLE_WORDS,
   buildSpeechInstruction,
   normalizeEmphasis,
   normalizeLevel,
   filterKnownTags,
   normalizeTags,
+  plainWordsOf,
   readingForLinks,
   splitAttribution,
   splitParagraphs,
@@ -40,7 +42,7 @@ import {
 import type { ArticleLevel, ArticleTips, ArticleWordItem } from '@jushuo/shared'
 import { buildWordInfo } from './word-info'
 import { DICT_TOOL } from './ecdict'
-import { chatJsonWithTools } from './llm'
+import { chatJson, chatJsonWithTools } from './llm'
 
 /** 一条候选（还没落盘、还没生成音频）—— 管理台拿它渲染候选列表 */
 export interface ArticleCandidate {
@@ -59,6 +61,8 @@ export interface ArticleCandidate {
   rejected: boolean
   /** 拒收原因（人话；未拒收时为空串） */
   rejectReason: string
+  /** 原文超过 50 词时的压缩方式：摘录 / 改写；未压缩为 null */
+  condenseMode?: 'excerpt' | 'rewrite' | null
   /**
    * ⭐ 词表（朗读页逐词显示与点按要的全部数据）—— 见 types/content.ts 的 ArticleWordItem。
    * ⚠️ 与 links 一起由 `buildWordInfo` 产出（音节 / 音标 / 句重音 / 技巧 / 句中释义）。
@@ -92,10 +96,10 @@ export interface ArticleCandidate {
 }
 
 const SYSTEM = `你是「句拼」的英语朗读内容编辑。用户给你 N 段英文或中文（**已经按空行拆好**，每段带编号【第 N 段】）。
-**一段就是一条朗读单元：不要切分、不要合并。** 英文输入只修错不改写；中文输入则忠实翻译成自然、适合朗读的英文正文，不要增加原文没有的意思。中文输入的 translation 必须逐字保留用户给的中文原句，不要另译、不要润色。英文输入的 translation 要写成简洁、自然、有中文之美与共鸣感的中文，不要逐词直译；优先凝练、有画面或情绪落点的表达，保留原意，不擅自添加情节。每段都产出英文正文、中文译文、
+**一段就是一条朗读单元：不要切分、不要合并。** 每段最终英文 text 必须不超过 ${MAX_ARTICLE_WORDS} 个英文词（用空格分词，标点不算词）。英文输入（这里收到的英文已压到 ≤${MAX_ARTICLE_WORDS} 词）只修错不改写；中文输入则忠实翻译成自然、适合朗读的英文正文，不要增加原文没有的意思，同时英文正文也必须 ≤${MAX_ARTICLE_WORDS} 词。中文输入的 translation 必须逐字保留用户给的中文原句，不要另译、不要润色。英文输入的 translation 要写成简洁、自然、有中文之美与共鸣感的中文，不要逐词直译；优先凝练、有画面或情绪落点的表达，保留原意，不擅自添加情节。每段都产出英文正文、中文译文、
 **一个**难度档位（A1..C2）、标签。
 
-【第一件事：定正文】⚠️ 英文输入可能有排版错误，顺手修掉，但**只修错、不改写**：
+【第一件事：定正文】⚠️ 英文输入可能有排版错误，顺手修掉，但**只修错、不改写**（超长原文已在前面按「优先摘录、其次改写」压到 ≤${MAX_ARTICLE_WORDS} 词；若你写出的英文超过 ${MAX_ARTICLE_WORDS} 词，必须继续精简到上限内，不能把超限文本交回来）：
   · 缺空格：Frown at itand it frowns → Frown at it and it frowns
   · 明显的拼写错、重复的词、标点错位
   · ⚠️ 英文输入不要改措辞、不要换词、不要调语序；中文输入忠实转成自然、适合朗读的英文，不要改动原意
@@ -117,7 +121,7 @@ const SYSTEM = `你是「句拼」的英语朗读内容编辑。用户给你 N �
 判断时按四条想（只用来定档，不要写进 JSON）：
   ① **词汇**：日常高频 / 大学四级 / 六级·考研 / 学术低频 / 文学古语；
   ② **句法**：单句 / 并列 / 多层从句 / 倒装、省略、插入语；
-  ③ **长度与停顿**：一口气念得下来吗？断句点多不多？（段号后面给了字符数，那是事实）
+  ③ **长度与停顿**：一口气念得下来吗？断句点多不多？（段号后面给了字符数和词数，那是事实）
   ④ **抽象度与修辞**：直白陈述 / 隐喻反讽 / 文学腔。
   ⇒ 综合给一个标签；同批要**相对一致**（这批里最难的句子决定上限，别一半 A1 一半 C2 抖）。
 
@@ -161,7 +165,10 @@ ${tagsPromptSection()}
 }`
 
 /**
- * ⭐ **代码拆段 → LLM 纠错 + 定级**（一次调用覆盖 N 段，带 dict_lookup 工具）。
+ * ⭐ **代码拆段 →（超 50 词英文先摘录/改写）→ LLM 纠错 + 定级**。
+ *    · 超限英文先调一次 `chatJson` 做压缩（逐字摘录优先，摘录做不到才改写）；
+ *    · 再调带 dict_lookup 的主模型做纠错/翻译/定级；
+ *    · 最终英文正文由代码硬校验 ≤ `MAX_ARTICLE_WORDS`，超限直接报错，不静默放行。
  *
  * ⚠️⚠️ **拆分不在这里**：由 shared 的 splitParagraphs 按空行**确定性地**做 ——
  *    段数 = 条数，所以 TTS 要跑几次也是可预期的。这个函数**永远返回 paragraphs.length 条**，
@@ -184,6 +191,108 @@ function listMeanings(raw: unknown): Array<{ w: string; m: string }> {
   return out
 }
 
+/**
+ * 超过英文词数硬上限的原文：优先逐字摘录，找不到合格摘录才改写。
+ * 代码只管长度与摘录校验；风格 / 语义由提示词和人工候选表共同把关。
+ */
+const CONDENSE_SYSTEM = `你是「句拼」的英语朗读内容编辑。用户给你若干段英文原文，每段都超过 ${MAX_ARTICLE_WORDS} 个英文词。
+请为每一段产出一条不超过 ${MAX_ARTICLE_WORDS} 个英文词的最终正文：**优先摘录原文，只有摘录做不到时才改写**。
+
+规则：
+1. **摘录优先**：从原文中选取一段**连续的**、最有力量的句子或分句，删掉前后次要部分，得到一条 ≤${MAX_ARTICLE_WORDS} 词、可以独立理解、有吸引力的金句。
+   · 摘录必须**逐字来自原文**：只能删，不能改词、加词、换词、调换语序；
+   · 不要用省略号，不要拼接不连续的片段，不要加引号或作者署名；
+   · 摘录可以取原文的中间句，不要求从段首开始。
+2. **改写其次**：只有找不到合格摘录时才改写。
+   · 保留原意、立场、语气与核心意象；不新增原文没有的事实、例子或观点；
+   · 目标是更有吸引力，不是机械缩写：更凝练、有节奏、有记忆点（更准确有力的动词、清晰的对比或排比、结尾有余味）；不要写成泛泛的鸡汤、提纲或摘要。
+3. 最终 text 必须是英文，且用空格分词后不超过 ${MAX_ARTICLE_WORDS} 个词（标点不算词）。
+4. mode 只能是 "excerpt" 或 "rewrite"；选 "excerpt" 时 text 必须确实逐字摘自原文。
+5. 只输出 JSON，不要解释；每段一条，条数必须等于输入段数：
+{"items":[{"index":1,"mode":"excerpt","text":"..."}]}`
+
+export interface CondenseModeResult {
+  text: string
+  mode: 'excerpt' | 'rewrite'
+}
+
+export function isOverWordLimit(text: string): boolean {
+  return plainWordsOf(text).length > MAX_ARTICLE_WORDS
+}
+
+/** 逐字摘录校验：只做空白归一与弯直引号归一；标点/词序不同都算改写。 */
+export function isVerbatimExcerpt(original: string, excerpt: string): boolean {
+  const norm = (s: string) =>
+    s
+      .replace(/[“”]/g, '"')
+      .replace(/[‘’]/g, "'")
+      .replace(/\s+/g, ' ')
+      .trim()
+  const o = norm(original)
+  const e = norm(excerpt)
+  return e !== '' && o.includes(e)
+}
+
+function cleanCondensedText(raw: unknown): string {
+  let text = String(raw ?? '').trim()
+  if (
+    (text.startsWith('"') && text.endsWith('"')) ||
+    (text.startsWith('“') && text.endsWith('”'))
+  ) {
+    text = text.slice(1, -1).trim()
+  }
+  return text
+}
+
+async function condenseLongEnglish(
+  parts: Array<{ text: string }>,
+): Promise<Map<number, CondenseModeResult>> {
+  const targets = parts
+    .map((p, index) => ({ index, text: p.text, words: plainWordsOf(p.text).length }))
+    .filter((p) => p.words > MAX_ARTICLE_WORDS && !/[\u3400-\u9fff]/.test(p.text))
+  const done = new Map<number, CondenseModeResult>()
+  /** 第一次返回超限/缺段时再给模型一次机会；仍失败就抛错，绝不把超限正文放出去 */
+  let pending = targets
+  for (let attempt = 0; attempt < 2 && pending.length > 0; attempt++) {
+    const numbered = pending
+      .map((p, i) => '【第 ' + (i + 1) + ' 段】（原文 ' + p.words + ' 词）' + p.text)
+      .join('\n\n')
+    const raw = await chatJson<{ items?: unknown }>([
+      { role: 'system', content: CONDENSE_SYSTEM },
+      { role: 'user', content: numbered },
+    ])
+    const list = Array.isArray(raw.items) ? raw.items : []
+    const byIndex = new Map<number, Record<string, unknown>>()
+    for (const item of list) {
+      const a = (item ?? {}) as Record<string, unknown>
+      const n = Number(a.index)
+      if (Number.isInteger(n) && n >= 1 && n <= pending.length) byIndex.set(n, a)
+    }
+    const next: typeof pending = []
+    for (let j = 0; j < pending.length; j++) {
+      const p = pending[j]!
+      const a = byIndex.get(j + 1)
+      const text = cleanCondensedText(a?.text)
+      if (!a || text === '' || plainWordsOf(text).length > MAX_ARTICLE_WORDS) {
+        next.push(p)
+        continue
+      }
+      const claimed = a.mode === 'excerpt' ? 'excerpt' : 'rewrite'
+      /** 声称摘录但不是原文连续子串 ⇒ 不能标成摘录 */
+      const mode = claimed === 'excerpt' && isVerbatimExcerpt(p.text, text) ? 'excerpt' : 'rewrite'
+      done.set(p.index, { text, mode })
+    }
+    pending = next
+  }
+  if (pending.length > 0) {
+    throw new Error(
+      '原文超过 ' + MAX_ARTICLE_WORDS + ' 词，自动压缩失败（第 ' +
+        pending.map((p) => p.index + 1).join('、') + ' 段仍超过上限）',
+    )
+  }
+  return done
+}
+
 export async function gradeArticles(input: string): Promise<ArticleCandidate[]> {
   const paragraphs = splitParagraphs(input)
   if (paragraphs.length === 0) return []
@@ -194,6 +303,8 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
    *    没匹配上就是 `author: null`，绝不猜。
    */
   const parts = paragraphs.map((p) => splitAttribution(p))
+  const condensed = await condenseLongEnglish(parts)
+  const working = parts.map((p, i) => ({ ...p, text: condensed.get(i)?.text ?? p.text }))
 
   // 带上段号再交给模型 —— 回来的 index 是「对回哪一段」的唯一依据
   /**
@@ -202,10 +313,14 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
    *    由模型照提示词里的表落 L1–L6。代码只做加权算术（`difficultyFromScores`），
    *    **不替模型定任何一维的档**。
    */
-  const numbered = parts
+  const numbered = working
     .map((p, i) => {
       const n = p.text.length
-      return '【第 ' + (i + 1) + ' 段】（长度 ' + n + ' 字符）' + p.text
+      const words = plainWordsOf(p.text).length
+      const meta = /[\u3400-\u9fff]/.test(p.text)
+        ? '长度 ' + n + ' 字符'
+        : '长度 ' + n + ' 字符 / ' + words + ' 词'
+      return '【第 ' + (i + 1) + ' 段】（' + meta + '）' + p.text
     })
     .join('\n\n')
   const raw = await chatJsonWithTools<{ articles?: unknown }>(
@@ -224,16 +339,18 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
   }
 
   return Promise.all(parts.map(async (p, i) => {
+    const part = working[i]!
+    const condensedItem = condensed.get(i)
     const a = byIndex.get(i + 1)
     if (!a) {
       // ⚠️ 模型没给这一段 ⇒ 用输入占位（档位留空，界面会拦住不让生成）
       //    ⚠️ words/links 仍按占位正文计算（音节/音标/重音与内容润色无关）——
       //       这样界面上至少能看到这一段的词表，而不是一片空白。
-      const fallback = buildWordInfo({ text: p.text, reading: readingForLinks('') })
+      const fallback = buildWordInfo({ text: part.text, reading: readingForLinks('') })
       const sourceText = p.text === p.text.replace(/[\u3400-\u9fff]/g, '') ? null : p.text
       return {
         sourceText,
-        text: p.text,
+        text: part.text,
         author: p.author,
         translation: sourceText ?? '',
         difficulty: null,
@@ -246,6 +363,7 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
         emphasis: [],
         rejected: false,
         rejectReason: '',
+        condenseMode: condensedItem?.mode ?? null,
       }
     }
     const sourceText = p.text === p.text.replace(/[\u3400-\u9fff]/g, '') ? null : p.text
@@ -254,10 +372,16 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
     //    scores 认不出时才退回模型报的 difficulty —— 那说明这次判据没给全，
     //    留一个「有档位没判据」的记录，总比整条丢掉强（正文校验会盯住这种）。
     // ⚠️ 生成后的 text 为空（模型抽风）就退回输入 —— 宁可缺英文，也不能丢这一条
-    const corrected = text === '' ? p.text : text
+    const corrected = text === '' ? part.text : text
     /** 模型若又把署名写回正文，这里同样拆出来（作者优先用送 LLM 前解析到的） */
     const final = splitAttribution(corrected)
     const finalText = final.text || corrected
+    const finalWords = plainWordsOf(finalText).length
+    if (finalWords > MAX_ARTICLE_WORDS) {
+      throw new Error(
+        '第 ' + (i + 1) + ' 段超过 ' + MAX_ARTICLE_WORDS + ' 词上限（' + finalWords + ' 词）',
+      )
+    }
     const author = p.author ?? final.author
     /**
      * ⭐ 词表按**纠错之后**的正文算 —— 它必须和最终写进 JSON 的 text 是同一个字符串，
@@ -285,10 +409,15 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
         (unknown.length > 0 ? '标签越界：' + unknown.join(' / ') : '没有共鸣点')
       : ''
     const emphasis = normalizeEmphasis(finalText, a.emphasis)
+    let condenseMode = condensedItem?.mode ?? null
+    if (condenseMode === 'excerpt' && !isVerbatimExcerpt(p.text, finalText)) {
+      condenseMode = 'rewrite'
+    }
     return {
       sourceText,
       text: finalText,
       author,
+      condenseMode,
       // 中文输入的原句就是这条内容的权威中文译文；不允许模型二次翻译/改写。
       translation: sourceText ?? String(a.translation ?? '').trim(),
       difficulty: normalizeLevel(a.difficulty),

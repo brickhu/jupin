@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { articleIdOf, plainWordsOf, stripAttribution } from '@jushuo/shared'
+import { MAX_ARTICLE_WORDS, articleIdOf, plainWordsOf, stripAttribution } from '@jushuo/shared'
 
 import type { ArticleCandidate } from './article-meta'
 import {
@@ -64,6 +64,8 @@ describe('候选表', () => {
     expect(candidateTable([row({ sourceText: '心之所向，素履以往。', author: 'Rumi' })])).toContain(
       '| 1 | 心之所向，素履以往。 | Stay hungry. | Rumi | 保持求知 | B1 | 成长 | — |',
     )
+    expect(candidateTable([row({ condenseMode: 'excerpt' })])).toContain('| 已压缩：摘录 |')
+    expect(candidateTable([row({ condenseMode: 'rewrite' })])).toContain('| 已压缩：改写 |')
   })
 })
 
@@ -136,5 +138,15 @@ describe('pendingProblems —— 生成前必须齐的字段', () => {
 
   it('词表条数与正文词数对不上也要拦', () => {
     expect(pendingProblems({ ...base(), words: [{}] })).toContain('词表条数 1 与正文词数 2 对不上')
+  })
+
+  it('正文超过 50 词会被拦下（build 前的硬门槛）', () => {
+    const text = 'word '.repeat(MAX_ARTICLE_WORDS + 1).trim()
+    const messages = pendingProblems({
+      ...base(),
+      text,
+      words: Array.from({ length: plainWordsOf(text).length }, () => ({})),
+    })
+    expect(messages.join('；')).toContain('正文超过 50 词上限')
   })
 })

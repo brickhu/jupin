@@ -6,6 +6,7 @@
  */
 
 import {
+  MAX_ARTICLE_WORDS,
   articleIdOf,
   isArticleKnowledge,
   plainWordsOf,
@@ -128,6 +129,8 @@ export function candidateTable(candidates: DraftCandidate[]): string {
     if (c.rejected) notes.push('不收：' + (c.rejectReason || '不符合标准'))
     if (c.alreadyPending) notes.push('已在待发布')
     if (c.existsIn && c.existsIn.length) notes.push('远程已存在：' + c.existsIn.join(' / '))
+    if (c.condenseMode === 'excerpt') notes.push('已压缩：摘录')
+    else if (c.condenseMode === 'rewrite') notes.push('已压缩：改写')
     const note = notes.join('；')
     lines.push(
       '| ' +
@@ -167,7 +170,9 @@ export function pendingProblems(c: PendingFields): string[] {
   const out: string[] = []
   if (c.rejected) out.push('不符合标准：' + (c.rejectReason || '没有共鸣点'))
   if (!String(c.text ?? '').trim()) out.push('正文为空')
-  else if (c.words.length !== plainWordsOf(c.text).length) {
+  else if (plainWordsOf(c.text).length > MAX_ARTICLE_WORDS) {
+    out.push('正文超过 ' + MAX_ARTICLE_WORDS + ' 词上限（' + plainWordsOf(c.text).length + ' 词）')
+  } else if (c.words.length !== plainWordsOf(c.text).length) {
     out.push('词表条数 ' + c.words.length + ' 与正文词数 ' + plainWordsOf(c.text).length + ' 对不上')
   }
   if (!String(c.translation ?? '').trim()) out.push('缺少译文')
