@@ -388,10 +388,18 @@ function validateWordTable(
     if (stress !== 1 && stress !== 0 && stress !== -1) {
       return { error: at + ' 的句重音必须是 -1（弱读）/ 0（普通）/ 1（重读）' }
     }
+    const pronSyllables = w.pronunciationSyllableCount
+    if (
+      pronSyllables !== undefined &&
+      (!Number.isInteger(Number(pronSyllables)) || Number(pronSyllables) < 1 || Number(pronSyllables) > 64)
+    ) {
+      return { error: at + '（' + tokens[i] + '）的 pronunciationSyllableCount 必须是 1–64 的整数' }
+    }
     out.push({
       text: tokens[i]!,
       stress: stress as ArticleWordStress,
       syllables,
+      ...(pronSyllables !== undefined ? { pronunciationSyllableCount: Number(pronSyllables) } : {}),
       ipa: String(w.ipa ?? '').trim(),
       meaning: String(w.meaning ?? '').trim(),
       tip: String(w.tip ?? '').trim(),

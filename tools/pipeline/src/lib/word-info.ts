@@ -82,6 +82,21 @@ const IPA_OF: Record<string, string> = {
 /** 元音（NAP 里的「拍」就是数它们） */
 const VOWELS = new Set(['AA', 'AE', 'AH', 'AO', 'AW', 'AY', 'EH', 'ER', 'EY', 'IH', 'IY', 'OW', 'OY', 'UH', 'UW'])
 
+/** 音素序列里的音节核数 —— 发音音节数的唯一算法（元音音素各算一拍）。 */
+function vowelNucleiCount(phones: Phone[] | null): number | null {
+  if (!phones) return null
+  const n = phones.filter((p) => VOWELS.has(p.b)).length
+  return n > 0 ? n : null
+}
+
+/**
+ * ⭐ 一个词的**发音音节数**（CMU 发音词典；查不到返回 null）。
+ *    这是写入内容词表 `pronunciationSyllableCount` 的来源，不等同于拼写分拍 `syllables`。
+ */
+export function pronunciationSyllableCountOf(word: string): number | null {
+  return vowelNucleiCount(phonesOf(word))
+}
+
 /** 合法的英语音节首（辅音丛）—— 用来把音节边界切对，重音符号才不会落错位置 */
 const ONSETS = new Set([
   'pɹ', 'bɹ', 'tɹ', 'dɹ', 'kɹ', 'ɡɹ', 'fɹ', 'θɹ', 'ʃɹ', 'pl', 'bl', 'kl', 'ɡl', 'fl', 'sl',
@@ -330,13 +345,16 @@ export function buildWordInfo(input: WordInfoInput): WordInfo {
 
   const words: ArticleWordItem[] = tokens.map((t, i) => {
     const weak = stress[i] === -1
-    const phones = isFunc[i] ? null : phonesOf(t)
+    const fullPhones = phonesOf(t)
+    const phones = isFunc[i] ? null : fullPhones
     const syllables = spellingSyllables(t)
+    const pronSyllables = vowelNucleiCount(fullPhones)
     const key = t.toLowerCase().replace(/[^a-z'’]/g, '')
     return {
       text: t,
       stress: stress[i]!,
       syllables,
+      ...(pronSyllables !== null ? { pronunciationSyllableCount: pronSyllables } : {}),
       ipa: ipaOf(t, weak),
       meaning: meanings.get(key) ?? '',
       tip: tipOf(t, phones, stress[i]!, syllables),

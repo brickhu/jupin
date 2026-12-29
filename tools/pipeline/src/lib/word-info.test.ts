@@ -40,4 +40,13 @@ describe('buildWordInfo —— 新句 links 从 reading 派生', () => {
     // 旧规则会在 privately | and 写“两个元音相接…”，新结构必须为空 —— 证明两套确实不同源
     expect(legacy.links[4]).not.toBe('')
   })
+
+  it('新词表固化发音音节数（不等于拼写分拍）；未知词不编造', () => {
+    const info = buildWordInfo({ text: 'interesting thesaurus zzunknownword' })
+    const [interesting, thesaurus, unknown] = info.words
+    expect(interesting?.pronunciationSyllableCount).toBe(3)
+    expect(interesting?.syllables?.length).toBe(4)
+    expect(thesaurus?.pronunciationSyllableCount).toBeGreaterThanOrEqual(2)
+    expect(unknown?.pronunciationSyllableCount).toBeUndefined()
+  })
 })

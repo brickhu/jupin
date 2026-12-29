@@ -12,7 +12,7 @@ import type { WordScore } from './types/api'
  * ⭐ 朗读积分按**逐词得分 × 音节数**算（prd §7.6a，用户 2026-12-29 定）：
  *    `round( Σ 单词得分 / 10 × 音节数 )`。
  *    ⚠️ 不再看句子难度系数；必须按原句词位对齐逐词分（引擎会多读 / 少读词）。
- *    ⚠️ 公式与音节数 fallback 只在这里实现；服务端结算 / 测试都调用这一份。
+ *    ⚠️ 公式与音节数来源只在这里实现；服务端结算 / 测试都调用这一份。
  */
 
 /** 一个音节读满分（单词得分 100）值多少积分 —— 即公式里的 `/10`（100 × 0.1） */
@@ -43,10 +43,15 @@ function clampedScore(v: unknown): number {
   return Math.min(100, Math.max(0, n))
 }
 
-/** 内容词表里的音节数（拼写分拍：近似值）；缺失时按 1 兜底 */
+/**
+ * ⭐ 内容侧权威的**发音音节数**（`pronunciationSyllableCount`）。
+ * ⚠️ 不再读引擎的 `sylls.length`，也不退回拼写分拍 `syllables.length`：
+ *    同一句话换评分引擎 / mock 必须得到相同积分。老内容缺失时按 1 兜底，
+ *    由内容回填脚本报告并补齐缺口。
+ */
 function articleSyllablesOf(word: ArticleWordItem | undefined): number {
-  const n = Array.isArray(word?.syllables) ? word.syllables.length : 0
-  return n > 0 ? n : 1
+  const n = Number(word?.pronunciationSyllableCount)
+  return Number.isInteger(n) && n > 0 ? n : 1
 }
 
 /**
@@ -75,8 +80,8 @@ export function readingPointsOfWords(words: readonly ReadingWordPointInput[]): R
  *   不分新句 / 重读 / 是否破前高；不再看句子难度系数。
  *
  * 计算前对齐原句词位：漏读 / 未匹配的词贡献 0、引擎插入 / 多读词忽略；
- * 音节数优先用引擎逐词的发音音节（`sylls.length`），缺失时退回内容词表的
- * `syllables.length`（拼写分拍，近似），再缺省按 1。
+ * 音节数只取内容词表的 `pronunciationSyllableCount`（内容流水线按发音词典固化）；
+ * 缺失时为 1。删除引擎逐词分以及内容词表缺失词条，都走同一个确定性兜底。
  *
  * ⚠️ 0 分 = 0 积分、无保底（乘法公式天然处理）。
  * ⚠️ 没有逐词分（老数据 / 无引擎词表）时：按原句各词的音节数 × 句子得分/10
@@ -110,10 +115,9 @@ export function readingPointsOf(input: {
       if (j === null || j === undefined) continue
       const scored = wordScores[j]
       if (!scored || scored.dp === 'omission') continue
-      const engineSyllables = Array.isArray(scored.sylls) ? scored.sylls.length : 0
       words.push({
         score: Number(scored.score),
-        syllableCount: engineSyllables > 0 ? engineSyllables : articleSyllablesOf(articleAt(i)),
+        syllableCount: articleSyllablesOf(articleAt(i)),
       })
     }
     return readingPointsOfWords(words)

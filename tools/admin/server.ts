@@ -892,6 +892,13 @@ function validateWordTable(
       }
       word.syllables = syllables
     }
+    if (w.pronunciationSyllableCount !== undefined) {
+      const n = Number(w.pronunciationSyllableCount)
+      if (!Number.isInteger(n) || n < 1 || n > 64) {
+        return { error: at + '（' + tokens[i] + '）的 pronunciationSyllableCount 必须是 1–64 的整数' }
+      }
+      word.pronunciationSyllableCount = n
+    }
     if (w.ipa !== undefined) word.ipa = String(w.ipa).trim()
     if (w.meaning !== undefined) word.meaning = String(w.meaning).trim()
     if (w.tip !== undefined) word.tip = String(w.tip).trim()
@@ -1263,6 +1270,9 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
         return {
           text: w.text,
           stress,
+          ...(w.pronunciationSyllableCount !== undefined
+            ? { pronunciationSyllableCount: w.pronunciationSyllableCount }
+            : {}),
           ...(m.after ? { after: { type: m.after } } : {}),
           ...(m.pauseAfter ? { pauseAfter: m.pauseAfter } : {}),
         }

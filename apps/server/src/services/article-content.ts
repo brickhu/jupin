@@ -8,6 +8,7 @@ import {
   normalizeArticleTips,
   deriveLinks,
   readingForLinks,
+  plainWordsOf,
   type ArticleContent,
   type ArticleLevel,
   type ArticleTips,
@@ -105,6 +106,25 @@ export function columnsFromArticleContent(c: ArticleContent): ArticleContentColu
     instruction: c.instruction ?? null,
     tags: c.tags,
   })
+}
+
+/**
+ * ⭐ 只更新词表（内容回填 / 运维脚本用）。
+ *    仍归本文件写 `articles.words`；词条数必须与正文的 `plainWordsOf` 一致，
+ *    绝不改正文 / tips / 发布状态。
+ */
+export async function updateArticleWords(id: string, words: ArticleWordItem[]): Promise<boolean> {
+  const [row] = await db
+    .select({ text: articles.text })
+    .from(articles)
+    .where(eq(articles.id, id))
+    .limit(1)
+  if (!row) return false
+  if (words.length !== plainWordsOf(row.text ?? '').length) {
+    throw new Error('词表条数 ' + words.length + ' 与正文 token 数对不上')
+  }
+  await db.update(articles).set({ words }).where(eq(articles.id, id))
+  return true
 }
 
 /**

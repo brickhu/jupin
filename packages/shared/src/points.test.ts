@@ -23,8 +23,13 @@ function scored(
   }
 }
 
-function word(text: string, syllables?: string[]): ArticleWordItem {
-  return { text, stress: 0, ...(syllables ? { syllables } : {}) }
+function word(text: string, syllables?: string[], pronunciationSyllableCount?: number): ArticleWordItem {
+  return {
+    text,
+    stress: 0,
+    ...(syllables ? { syllables } : {}),
+    ...(pronunciationSyllableCount !== undefined ? { pronunciationSyllableCount } : {}),
+  }
 }
 
 describe('积分 · 朗读确认（prd §7.6a，用户 2026-12-29 定）', () => {
@@ -57,8 +62,37 @@ describe('积分 · 朗读确认（prd §7.6a，用户 2026-12-29 定）', () =>
     expect(r).toEqual({ earned: 15, wordCount: 2, syllableCount: 2 })
   })
 
-  it('⭐ 音节数优先用引擎的发音音节（sylls.length），缺失才退回内容词表的拼写分拍', () => {
-    // interesting：内容词表 4 个拼写分拍、实际发音 3 音节
+  it('⭐ 音节数只取内容侧的 pronunciationSyllableCount；引擎 sylls 与拼写分拍都不参与', () => {
+    // interesting：内容词表 4 个拼写分拍、词条固化 3 个发音音节；引擎给 2 或 5 都不影响。
+    const article = [word('interesting', ['in', 'ter', 'est', 'ing'], 3)]
+    expect(
+      readingPointsOf({
+        score: 90,
+        refText: 'interesting',
+        articleWords: article,
+        wordScores: [scored('interesting', 90, { syllables: 2 })],
+      }),
+    ).toEqual({ earned: 27, wordCount: 1, syllableCount: 3 })
+    expect(
+      readingPointsOf({
+        score: 90,
+        refText: 'interesting',
+        articleWords: article,
+        wordScores: [scored('interesting', 90, { syllables: 5 })],
+      }),
+    ).toEqual({ earned: 27, wordCount: 1, syllableCount: 3 })
+    // 同一句没有引擎 sylls（mock / 有道）或换了引擎，积分完全相同。
+    expect(
+      readingPointsOf({
+        score: 90,
+        refText: 'interesting',
+        articleWords: article,
+        wordScores: [scored('interesting', 80)],
+      }),
+    ).toEqual({ earned: 24, wordCount: 1, syllableCount: 3 })
+  })
+
+  it('⭐ 老内容缺 pronunciationSyllableCount 时确定性按 1 兜底，不读引擎也不退回拼写分拍', () => {
     const article = [word('interesting', ['in', 'ter', 'est', 'ing'])]
     expect(
       readingPointsOf({
@@ -67,24 +101,15 @@ describe('积分 · 朗读确认（prd §7.6a，用户 2026-12-29 定）', () =>
         articleWords: article,
         wordScores: [scored('interesting', 90, { syllables: 3 })],
       }),
-    ).toEqual({ earned: 27, wordCount: 1, syllableCount: 3 })
-
-    // 没 sylls（mock / 其他引擎）：退回拼写分拍 4，再没词表则按 1
+    ).toEqual({ earned: 9, wordCount: 1, syllableCount: 1 })
     expect(
       readingPointsOf({
         score: 90,
         refText: 'interesting',
         articleWords: article,
-        wordScores: [scored('interesting', 80)],
+        wordScores: null,
       }),
-    ).toEqual({ earned: 32, wordCount: 1, syllableCount: 4 })
-    expect(
-      readingPointsOf({
-        score: 90,
-        refText: 'interesting',
-        wordScores: [scored('interesting', 80)],
-      }),
-    ).toEqual({ earned: 8, wordCount: 1, syllableCount: 1 })
+    ).toEqual({ earned: 9, wordCount: 1, syllableCount: 1 })
   })
 
   it('⭐ 有逐词分但全部漏读 / 对不上 = 0（不退回句子分兜底）', () => {

@@ -390,6 +390,7 @@ export const ArticleWordItemSchema = z
     text: z.string(),
     stress: ArticleWordStressSchema,
     syllables: z.array(z.string()).optional(),
+    pronunciationSyllableCount: z.number().int().min(1).optional(),
     ipa: z.string().optional(),
     meaning: z.string().optional(),
     tip: z.string().optional(),
