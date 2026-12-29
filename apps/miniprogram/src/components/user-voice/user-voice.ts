@@ -46,7 +46,9 @@ function progressText(ms: number): string {
  *
  * ⚠️ 为什么把「播放/停止/取音/时长」收在一个组件里：首页的 recorded / checking / checked
  *    三个态顶部都是**同一颗按钮**，各写一遍必然分叉（时长格式、播放状态、失败说法）。
- * ⚠️ 图标来自 .icons.json 的 <user-voice>；播放中闪烁，本组件只加时长。
+ * ⚠️ 远程取址 / 下载 / 解码期间（state === 'loading'）图标显示 spinner；真正出声后的
+ *    playing 态才显示 <user-voice> 波形图标并用强调色闪烁。失败回到 unplay 可重试。
+ * ⚠️ 图标与时长在同一个 catchtap 区域里：点整块（含时长）都走 onTap。
  * ⚠️ 全站共用一个播放器（lib/audio/play.ts）：同时只可能响一段。
  */
 Component({
