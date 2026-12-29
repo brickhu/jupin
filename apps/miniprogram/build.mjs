@@ -30,6 +30,7 @@ import unoConfig, {
 } from './uno.config.mjs'
 import { lintDuplicateLine, lintMultilineText, lintWxSource, lintWxmlAngleChars } from './wxss-lint.mjs'
 import { missingHandlers } from './wxml-handlers.mjs'
+import { summarizePackageSizes } from './package-size.mjs'
 
 /**
  * ⭐ 环境变量统一从**仓库根**读（见 tools/env.mjs）。
@@ -825,60 +826,50 @@ function assertRequiresResolve() {
 }
 
 /**
- * ⭐ 包体统计 + 微信单包 2 MiB 上限守卫（构建期就拦，不等真机传不上去）。
+ * ⭐ 包体统计 + 微信单包 2 MiB 上限守卫（发布构建就拦，不等真机传不上去）。
  *
  * 主包 = 不属于任何分包 root 的文件；分包 = app.json subpackages 各自 root 下的文件。
+ * `.map` 是 watch 专用的调试 sourcemap，不属于发布代码包，不参与统计与排行
+ * （发布构建 `sourcemap: false`；具体统计见 package-size.mjs）。
  * 重组件（three-bundle / 三个 3D 模型 / HUD）在 `subpackages/flashies` 里，靠
  * 「分包异步化 + 占位组件」加载；主包只剩轻量页面/组件代码。
  * ⚠️ 输出每一包大小 + 最大的 8 个文件，方便一眼看出主包又胖回去了。
+ * ⚠️ watch 产物为断点保留未压缩 JS，不能拿未压缩体积当发布包体直接判死；
+ *    只有发布构建（!WATCH）超限才退出，watch 只告警。
  */
-const PACKAGE_LIMIT = 2 * 1024 * 1024
 function reportPackageSizes() {
   const app = JSON.parse(readFileSync(join(DIST, 'app.json'), 'utf8'))
   const roots = (app.subpackages || app.subPackages || []).map((s) => String(s.root || '')).filter(Boolean)
-  const subs = new Map()
-  for (const r of roots) subs.set(r, { bytes: 0, files: 0 })
-  const main = { bytes: 0, files: 0 }
-  const all = []
-  for (const f of walkDist(DIST)) {
-    const rel = relative(DIST, f).replace(/\\/g, '/')
-    const bytes = statSync(f).size
-    all.push({ rel, bytes })
-    const root = roots.find((r) => rel === r || rel.startsWith(r + '/'))
-    if (root) {
-      const e = subs.get(root)
-      if (e) {
-        e.bytes += bytes
-        e.files += 1
-      }
-    } else {
-      main.bytes += bytes
-      main.files += 1
-    }
-  }
+  const files = walkDist(DIST).map((f) => ({
+    rel: relative(DIST, f).replace(/\\/g, '/'),
+    bytes: statSync(f).size,
+  }))
+  const report = summarizePackageSizes(files, roots)
+  const { main, total } = report
   const kib = (n) => (n / 1024).toFixed(1) + ' KiB'
   const mib = (n) => (n / 1048576).toFixed(3) + ' MiB'
-  const total = all.reduce((a, s) => a + s.bytes, 0)
   console.log(`[size] 主包 ${kib(main.bytes)}（${mib(main.bytes)}，${main.files} 文件）`)
-  for (const r of roots) {
-    const e = subs.get(r)
-    if (e && e.files > 0) console.log(`[size] 分包 ${r} ${kib(e.bytes)}（${e.files} 文件）`)
+  for (const e of report.subpackages) console.log(`[size] 分包 ${e.root} ${kib(e.bytes)}（${e.files} 文件）`)
+  console.log(`[size] 总计 ${kib(total.bytes)}（${mib(total.bytes)}，${total.files} 文件）`)
+  if (report.sourcemap.files > 0) {
+    console.log(
+      `[size] 已排除 ${report.sourcemap.files} 个调试 sourcemap（${kib(report.sourcemap.bytes)}，仅 watch 产物）`,
+    )
   }
-  console.log(`[size] 总计 ${kib(total)}（${mib(total)}，${all.length} 文件）`)
   console.log(
     '[size] 最大的 8 个文件：' +
-      all
-        .slice()
-        .sort((a, b) => b.bytes - a.bytes)
-        .slice(0, 8)
+      report.largest
         .map((s) => `${s.rel} ${kib(s.bytes)}`)
         .join(' · '),
   )
-  const over = []
-  if (main.bytes > PACKAGE_LIMIT) over.push('主包 ' + mib(main.bytes))
-  for (const [r, e] of subs) if (e.files > 0 && e.bytes > PACKAGE_LIMIT) over.push('分包 ' + r + ' ' + mib(e.bytes))
-  if (over.length > 0) {
-    console.error('❌ 包体超过微信单包 2 MiB 上限：' + over.join('、'))
+  if (report.over.length > 0) {
+    const over = report.over.map((e) => `${e.label} ${mib(e.bytes)}`).join('、')
+    if (WATCH) {
+      console.warn('⚠️ 开发构建（排除 sourcemap）超过微信单包 2 MiB 上限：' + over)
+      console.warn('   watch 为断点保留未压缩 JS，体积可能高于发布包；发布前请用 `pnpm build:mp` 确认。')
+      return
+    }
+    console.error('❌ 发布包体超过微信单包 2 MiB 上限：' + over)
     console.error('   修法：把重代码 / 资源挪进分包（参考 subpackages/flashies 的组件分包），不要删业务功能。')
     process.exit(1)
   }
