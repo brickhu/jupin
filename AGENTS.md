@@ -205,7 +205,7 @@ pnpm dev:mp          # 小程序 esbuild --watch
 | `pnpm deploy:dev` / `deploy:prod` | 手动部署（备用；见 [deploy](docs/ops/deploy.md)） |
 | `node tools/iconfont/build.mjs` | 重新生成图标产物 |
 
-内容 / 回填脚本（`audio:envelope` · `covers:fetch` · `tags:reclassify` · `tips:backfill` · `audio:timing` · `docker:audio` …）都在 `package.json`；默认 dry-run，加 `--apply` 才写。
+内容 / 回填脚本（`audio:envelope` · `covers:fetch` · `tags:reclassify` · `tips:backfill` · `audio:timing` · `docker:audio` · `db:audit` …）都在 `package.json`；默认 dry-run，加 `--apply` 才写（`db:audit` 还必须指定 `--user` 或 `--submission`）。
 
 ## 部署（速查）
 

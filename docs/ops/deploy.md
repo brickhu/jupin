@@ -319,3 +319,38 @@ pnpm deploy:dev              # 手动发布（注意 §2 的限制）
   `reward_grants` 0 行；没有历史奖励账务，故无需额外归档，直接应用 `0109_drop_reward_system.sql`。
 - 奖励规则代码（`sentence_top_record` / `sentence_top_exceed`）和对应能量奖励已不再参与结算；
   现行结算只结算连战、饼干与积分。
+
+## 17. B503 存量数据一致性审计与定向修复
+
+命令入口：`pnpm db:audit`（服务实现 `apps/server/src/services/data-audit.ts`）。
+默认**只读**，有异常时退出码为 1（与 `db:energy` / `db:participations` 同约定）。
+
+- **只读报告**（任何环境都先跑这一步）：
+  ```bash
+  APP_ENV=dev pnpm db:audit
+  APP_ENV=dev pnpm db:audit --user 123
+  APP_ENV=dev pnpm db:audit --submission <submissionId>
+  APP_ENV=dev pnpm --silent db:audit --json > audit-report.json
+  ```
+  检查项：`confirmed_unsettled`（已确认但未结算）、`confirmed_cookie_unclaimed`
+  （已确认但没领饼干）、`stale_pending_pointer`（已确认却还挂着待确认指针）、
+  `word_stats_mismatch`（`user_word_stats` 缺失/旧词形/错值/重复归一）、
+  `cookie_balance_mismatch`（`users.cookies` 与 `cookie_ledger` 合计不一致）。
+- **只做定向修复**：`--apply` 必须同时指定 `--user <id>` 或 `--submission <sid>`，
+  无范围 `--apply` 直接拒绝（非 0 退出）；脚本没有清库、全表覆盖或批量跨用户修复入口。
+  ```bash
+  APP_ENV=dev pnpm db:audit --user 123 --apply
+  APP_ENV=dev pnpm db:audit --submission <submissionId> --apply
+  ```
+  修复复用幂等业务入口：`confirmSubmission`（残留 pending 指针）、
+  `repairConfirmedSubmission`（已确认未结算）、`claimCookies`（未领饼干）、
+  `rebuildWordStatsForUser`（该用户单词统计）、`reconcileCookieBalance`（按流水合计校正余额缓存）。
+  修完立即重新审计；重复执行无新差异时不做任何写入。
+- **本机 2026-12-29 验证**：真实库专用 `zb503it-` 测试用户覆盖全部 5 类检测与定向修复，
+  4 个集成用例通过（含重复执行不变、无关用户不变、`--submission` 不碰同用户另一条提交）；
+  本地全量只读报告为 0 问题。
+- **dev 2026-12-29 只读报告**（通过外网地址，仅 SELECT）：5 个用户存在
+  `word_stats_mismatch`（用户 1–5），其余四项均为 0；没有执行任何修复。
+- **prod 当前工作区无法出报告**：`db:info prod` 返回账号无该环境（`InvalidParameter`），
+  且 `.env.prod` 内网地址本机不可达。请在可访问 prod 的受控环境按上面命令只读执行；
+  确认报告并逐用户批准后，才执行带 `--user` 的定向修复。

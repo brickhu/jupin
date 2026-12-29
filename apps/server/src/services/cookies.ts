@@ -345,6 +345,46 @@ export async function claimCookies(
   return db.transaction(async (tx) => claimCookiesIn(tx, userId, submissionId))
 }
 
+export interface CookieBalanceReconcile {
+  userId: number
+  before: number
+  ledger: number
+  after: number
+  changed: boolean
+}
+
+/**
+ * ⭐ B503：按流水真相校正一个用户的饼干余额缓存（只动指定用户）。
+ *    不新增/删除流水；重复调用无差异时是 no-op。
+ */
+export async function reconcileCookieBalanceIn(
+  database: Executor,
+  userId: number,
+): Promise<CookieBalanceReconcile | null> {
+  const [user] = await database
+    .select({ cookies: users.cookies })
+    .from(users)
+    .where(eq(users.id, userId))
+    .for('update')
+    .limit(1)
+  if (!user) return null
+  const [ledger] = await database
+    .select({ total: sql<number | null>`COALESCE(SUM(${cookieLedger.delta}), 0)` })
+    .from(cookieLedger)
+    .where(eq(cookieLedger.userId, userId))
+  const truth = Number(ledger?.total ?? 0)
+  const before = Number(user.cookies ?? 0)
+  if (before === truth) {
+    return { userId, before, ledger: truth, after: before, changed: false }
+  }
+  await database.update(users).set({ cookies: truth }).where(eq(users.id, userId))
+  return { userId, before, ledger: truth, after: truth, changed: true }
+}
+
+export async function reconcileCookieBalance(userId: number): Promise<CookieBalanceReconcile | null> {
+  return db.transaction((tx) => reconcileCookieBalanceIn(tx, userId))
+}
+
 /**
  * ⭐ 把落库的 `cookie_meta`（JSON）解析出来。
  *

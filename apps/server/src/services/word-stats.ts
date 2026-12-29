@@ -179,15 +179,13 @@ export async function addWordStatsForSubmission(
 }
 
 /**
- * ⭐ **按用户重算单词统计**（恢复历史半确认数据用）。
- *
- * 只看该用户已确认提交的 `word_scores`，先删该用户旧统计行、再写绝对值；
- * 重复运行结果相同。调用方负责事务与并发串行（确认流程持有用户行锁）。
+ * ⭐ 只读计算一个用户应有的单词统计（审计 / 重建共用，绝不写库）。
+ *    口径与确认时增量写入完全同源：已确认 + lexicalWordsOf + alignWordScores。
  */
-export async function rebuildWordStatsForUser(
+export async function expectedWordStatsForUser(
   userId: number,
   database: Executor = db,
-): Promise<number> {
+): Promise<{ rows: WordStatAggregateRow[]; confirmedSubmissions: number }> {
   const rows = await database
     .select({
       wordScores: submissions.wordScores,
@@ -216,16 +214,36 @@ export async function rebuildWordStatsForUser(
     }
   }
 
+  return {
+    rows: [...agg.entries()]
+      .map(([word, v]) => ({ word, count: v.count, scoreSum: v.scoreSum }))
+      .sort((a, b) => a.word.localeCompare(b.word)),
+    confirmedSubmissions: rows.length,
+  }
+}
+
+/**
+ * ⭐ **按用户重算单词统计**（恢复历史半确认数据用）。
+ *
+ * 只看该用户已确认提交的 `word_scores`，先删该用户旧统计行、再写绝对值；
+ * 重复运行结果相同。调用方负责事务与并发串行（确认流程持有用户行锁）。
+ */
+export async function rebuildWordStatsForUser(
+  userId: number,
+  database: Executor = db,
+): Promise<number> {
+  const { rows: expected, confirmedSubmissions } = await expectedWordStatsForUser(userId, database)
+
   await database.delete(userWordStats).where(eq(userWordStats.userId, userId))
-  for (const [word, v] of agg) {
+  for (const row of expected) {
     await database.insert(userWordStats).values({
       userId,
-      word,
-      readCount: v.count,
-      scoreSum: v.scoreSum,
+      word: row.word,
+      readCount: row.count,
+      scoreSum: row.scoreSum,
     })
   }
-  return rows.length
+  return confirmedSubmissions
 }
 
 export interface WordStatsBackfillResult {
