@@ -27,11 +27,6 @@
 
 ## 在做
 
-- [ ] **B501** **治理只写不读字段：删除重复状态，保留项必须有读出口**
-  · 逐项处置盘点出的只写字段：`participations.wordStats` / `errorStats` / `lastRankCount` / `audioKey` / `status`，`submissions.pointsMeta` / `energyState` / `audioBytes`，`cookie_ledger.participationId`，`vocab_reviews.wasDue` / `reward`。与 B488 后的确认状态机统一：待确认以 `pendingSubmissionId` 为准、已确认以 `bestSubmissionId` / `confirmed_at` 为准，不再维护无人读取的 `participations.status`。
-  · 默认删除无消费者的重复/派生字段；确有审计价值的字段必须列出保留理由、读取/导出入口和测试，并停止继续制造无人读的副本。同步迁移、写入路径、类型、OpenAPI 与注释。
-  **做完的标志**：除显式保留清单外，生产代码不存在只写不读字段；保留项有可执行的读取验证；相关迁移与测试通过；commit 带 `plan B501`。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -4036,6 +4031,11 @@
   · 删除 `subscriptions`（及 `users.memberUntil`、相关旧会员类型）、`users.unionid`、`reviews`；`vocab_exams` 已随 B486 停止使用，先导出/归档有价值的历史数据或明确记录无需保留，再删除。同步 `schema.ts`、迁移、测试与文档。
   · 生成正式 schema 迁移，不做清库/整表 DELETE；删除前记录行数与保留决定，迁移后确认无类型/服务/路由引用。
   **做完的标志**：旧表/列归档或确认可弃后已通过迁移移除，业务代码与 schema 无残留；相关检查通过；commit 带 `plan B500`。
+
+- [x] **B501** **治理只写不读字段：删除重复状态，保留项必须有读出口**
+  · 逐项处置盘点出的只写字段：`participations.wordStats` / `errorStats` / `lastRankCount` / `audioKey` / `status`，`submissions.pointsMeta` / `energyState` / `audioBytes`，`cookie_ledger.participationId`，`vocab_reviews.wasDue` / `reward`。与 B488 后的确认状态机统一：待确认以 `pendingSubmissionId` 为准、已确认以 `bestSubmissionId` / `confirmed_at` 为准，不再维护无人读取的 `participations.status`。
+  · 默认删除无消费者的重复/派生字段；确有审计价值的字段必须列出保留理由、读取/导出入口和测试，并停止继续制造无人读的副本。同步迁移、写入路径、类型、OpenAPI 与注释。
+  **做完的标志**：除显式保留清单外，生产代码不存在只写不读字段；保留项有可执行的读取验证；相关迁移与测试通过；commit 带 `plan B501`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
