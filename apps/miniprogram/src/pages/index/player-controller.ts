@@ -1800,6 +1800,15 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   // ── 收藏 / 原声重试 ─────────────────────────────────────────
   async function toggleFav(articleId: string, want: boolean): Promise<void> {
     if (!articleId) return
+    /**
+     * 门禁与提交检测 / 点赞同一入口：未加入 ⇒ 弹统一「请加入后继续」；
+     * 取消 ⇒ 停在原界面，收藏态不变（不能先乐观改心形再失败回滚）。
+     */
+    const auth = await ensureAuthed()
+    if (auth !== 'joined') {
+      if (auth === 'unknown') host.toast(AUTH_RETRY_HINT)
+      return
+    }
     const prev = favCache[articleId] === true
     favCache[articleId] = want
     if (current && current.articleId === articleId) patchCurrent(articleId)

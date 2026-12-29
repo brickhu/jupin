@@ -53,3 +53,17 @@ describe('未加入用户不请求「我是否收藏」', () => {
     expect(SOURCE).toContain('for (const key of Object.keys(favCache)) delete favCache[key]')
   })
 })
+
+describe('收藏点击的身份拦截', () => {
+  it('toggleFav 先过 ensureAuthed，再乐观更新 / 请求收藏', () => {
+    const body = fnBody('toggleFav')
+    const auth = body.indexOf('const auth = await ensureAuthed()')
+    const prev = body.indexOf('const prev = favCache[articleId] === true')
+    const request = body.indexOf('await setFavorite(articleId, want)')
+    expect(auth).toBeGreaterThan(-1)
+    expect(prev).toBeGreaterThan(auth)
+    expect(request).toBeGreaterThan(auth)
+    expect(body).toContain("if (auth !== 'joined')")
+    expect(body).toContain("if (auth === 'unknown') host.toast(AUTH_RETRY_HINT)")
+  })
+})
