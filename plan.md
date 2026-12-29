@@ -3077,7 +3077,7 @@
 - [x] **B340** **参考 WeUI 实现独立 `action-sheet` 组件并在 ui-kit 验收**（用户 2026-12-19：「https://weui.io/#actionsheet 参考实现我们自己的 action-sheet 组件」）
   · 独立于 `half-screen-dialog` / `bottom-sheet`：底部上滑菜单弹层（遮罩 + 顶部圆角面板，220ms 动画），组件自关闭时先置 `show=false` 再抛事件，打开时向 `overlay-pause` 登记，面板与遮罩都拦底页滚动。
   · 接口：受控 `show`；可选 `title`（居中说明文字、最多两行）；`menus` 为 `{ key?, label, desc?, warn?, disabled? }`；`showCancel` 默认 true、`cancelText` 默认「取消」、`maskClosable` 默认 true。点可用菜单先抛 `select`（`{ key, index, item }`）再抛 `close`（`{ source:'select', key, index, item }`）；遮罩 / 取消抛 `close`（`source:'mask' | 'cancel'`）。禁用项、越界项和重复点击无事件；`maskClosable=false` 时点遮罩无效。
-  · 视觉按 WeUI ActionSheet 结构与项目 token：标题 24rpx 半透明居中、菜单主文案 34rpx 居中、`desc` 24rpx 半透明、`warn` 用 `text-error`；菜单组与取消组之间 16rpx 的 `bg-surface` 分隔带；面板 `rounded-t-lg bg-page text-page-on shadow-lg`，底部安全区统一落在面板；只用 WXML + UnoCSS，不建 WXSS。
+  · 视觉按 WeUI ActionSheet 结构与项目 token：标题 24rpx 半透明居中、菜单主文案 34rpx 居中、`desc` 24rpx 半透明、`warn` 用 `text-error`；菜单组与取消组之间 16rpx 的 `bg-page-1` 分隔带；面板 `rounded-t-lg bg-page text-page-on shadow-lg`，底部安全区统一落在面板；只用 WXML + UnoCSS，不建 WXSS。
   · ui-kit 增加三种演示：标准（标题 + 副标题 + 负向项 + 取消）、无标题、仅菜单（无取消 + 禁用项）；页面在 `close` 里同步 `show=false`。
   **做完的标志**：组件单测 / 运行时测试覆盖接口、关闭路径、动画、禁用项、遮罩开关、安全区与事件细节；ui-kit 可逐一打开三种演示；`pnpm typecheck / test / build / check:docs` 通过；commit 带 `plan B340`。
 
