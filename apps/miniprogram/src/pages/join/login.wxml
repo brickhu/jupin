@@ -1,0 +1,20 @@
+<!--
+  ⭐ 审核账号密码登录（仅配置了审核账号的 prod 环境显示入口）。
+  ⚠️ 登录成功后从订单中心进来就回到订单中心，其余回首页；不改变普通用户的微信静默登录。
+-->
+<view class="px-6 pb-[60rpx] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
+  <boot-overlay />
+  <nav-bar id="nav" title="{{copy.title}}" />
+
+  <view class="pt-10 flex flex-col gap-4">
+    <input class="h-2n px-3 rounded-sm bg-page-1 text-sm text-page-on" value="{{username}}"
+           placeholder="{{copy.usernamePlaceholder}}" bindinput="onUsername" />
+    <input class="h-2n px-3 rounded-sm bg-page-1 text-sm text-page-on" value="{{password}}"
+           password="{{true}}" placeholder="{{copy.passwordPlaceholder}}" bindinput="onPassword" />
+    <view class="h-2n rounded-full bg-primary text-primary-on flex items-center justify-center text-sm {{canSubmit && !submitting ? '' : 'opacity-40'}}"
+          bindtap="onSubmit">
+      <text>{{submitting ? copy.loggingIn : copy.login}}</text>
+    </view>
+    <text wx:if="{{error}}" class="text-xs text-error leading-[1.6]">{{error}}</text>
+  </view>
+</view>

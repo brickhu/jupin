@@ -79,6 +79,17 @@ export interface Variables {
  *    鉴权中间件则在这之上再查一次库（见 resolveUser）。
  */
 export async function resolveOpenid(c: Context): Promise<string | null> {
+  /**
+   * ⭐ Bearer token 优先：审核账号密码登录在云托管通道下也要能覆盖网关注的
+   *    微信 openid（否则审核账号永远被 reviewer 自己的 openid 盖住）。
+   *    token 是我们自己签发的；验不过时才回落到网关注入的身份。
+   */
+  const header = c.req.header('Authorization')
+  if (header?.startsWith('Bearer ')) {
+    const payload = verifyToken(header.slice(7))
+    if (payload?.openid) return payload.openid
+  }
+
   // ---- 路径 ①：微信云托管内网调用 ----
   if (c.req.header('x-wx-source')) {
     // 资源复用场景没有 x-wx-openid，OpenID 在 x-wx-from-openid
@@ -87,16 +98,14 @@ export async function resolveOpenid(c: Context): Promise<string | null> {
   }
 
   // ---- 路径 ②：Bearer token ----
-  const header = c.req.header('Authorization')
   if (!header?.startsWith('Bearer ')) return null
-  const payload = verifyToken(header.slice(7))
   /**
    * ⚠️⚠️ **没有凭据的老 token：一律不认**（用户 2026-09 定）。
    *    理由不是洁癖，是**静默串号**：token 里的 userId 是签发那一刻的行号，
    *    那一行可能已被删，而自增 id 会被复用 —— 按 userId 查会把请求认成
    *    **另一个人的账号**，表现为"我的成绩变成别人的"。宁可让他重新登录一次。
    */
-  return payload?.openid ?? null
+  return null
 }
 
 type Resolved =
@@ -208,5 +217,4 @@ export const authMiddleware = createMiddleware<{ Variables: Variables }>(async (
   c.set('user', id.user)
   await next()
 })
-
 

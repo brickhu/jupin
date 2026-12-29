@@ -69,6 +69,8 @@ import type {
   ShopGoodsItem,
   ShopGoodsResponse,
   ShopOrderResponse,
+  UserOrderItem,
+  UserOrdersResponse,
   StreakView,
   SubmissionStatusResponse,
   SubmitResponse,
@@ -1459,6 +1461,30 @@ export const ShopOrderResponseSchema = okEnvelope(
     .openapi('ShopOrderResponse'),
 )
 
+/** 订单中心的一条订单（`GET /api/user/orders`） */
+export const UserOrderItemSchema = z
+  .object({
+    outTradeNo: z.string(),
+    goodsCode: z.string(),
+    kind: z.enum(['energy', 'infinite_energy', 'cookies', 'unfreeze']),
+    goodsAmount: z.number().int(),
+    amountFen: z.number().int(),
+    status: z.enum(['pending', 'paid', 'refunded', 'failed', 'closed']),
+    createdAt: z.string(),
+    paidAt: z.string().nullable(),
+    deliveredAt: z.string().nullable(),
+  })
+  .openapi('UserOrderItem')
+
+export const UserOrdersResponseSchema = okEnvelope(
+  z
+    .object({
+      items: z.array(UserOrderItemSchema),
+      nextBefore: z.number().int().nullable(),
+    })
+    .openapi('UserOrdersResponse'),
+)
+
 /** ⭐ 单取一段录音的可播地址（`GET /api/challenge/:sid/audio`）—— audio 为 null = 音频不在了 */
 export const SubmissionAudioResponseSchema = okEnvelope(
   z.object({ audio: SubmissionAudioRefSchema.nullable() }).openapi('SubmissionAudioResponse'),
@@ -1840,6 +1866,8 @@ type _GoodsItemParity = Equal<z.infer<typeof ShopGoodsItemSchema>, ShopGoodsItem
 type _GoodsResParity = Equal<z.infer<typeof ShopGoodsResponseSchema>['data'], ShopGoodsResponse>
 type _PayDataParity = Equal<z.infer<typeof VirtualPayDataSchema>, VirtualPayData>
 type _OrderParity = Equal<z.infer<typeof ShopOrderResponseSchema>['data'], ShopOrderResponse>
+type _UserOrderItemParity = Equal<z.infer<typeof UserOrderItemSchema>, UserOrderItem>
+type _UserOrdersParity = Equal<z.infer<typeof UserOrdersResponseSchema>['data'], UserOrdersResponse>
 type _FavItemParity = Equal<z.infer<typeof FavoriteItemSchema>, FavoriteItem>
 type _FavResParity = Equal<
   z.infer<typeof FavoriteListResponseSchema>['data'],

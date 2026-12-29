@@ -2,7 +2,8 @@
   "pages": [
     "pages/index/index",
     "pages/sentence/index",
-    "pages/join/join"
+    "pages/join/join",
+    "pages/join/login"
   ],
   "subpackages": [
     {
@@ -22,7 +23,8 @@
         "cookies/cookies",
         "points/points",
         "word-stats/word-stats",
-        "notifications/notifications"
+        "notifications/notifications",
+        "orders/orders"
       ]
     },
     {

@@ -48,6 +48,14 @@ import {
   AdEnergyResponseSchema,
 } from '../openapi/schemas'
 
+/**
+ * 审核账号昵称写入（`users.nickname` 的唯一写入方仍在 routes/user.ts）。
+ * ⚠️ 只给 `/api/auth/review-login` 在幂等补资料时调用，不改变普通资料保存路径。
+ */
+export async function setReviewNickname(userId: number, nickname: string): Promise<void> {
+  await db.update(users).set({ nickname }).where(eq(users.id, userId))
+}
+
 export const userRoutes = new OpenAPIHono<{ Variables: Variables }>({ defaultHook })
 
 /**

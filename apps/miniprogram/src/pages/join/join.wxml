@@ -12,4 +12,7 @@
     <profile-form submit-label="{{copy.confirmJoin}}" auto-focus="{{true}}" register-mode="{{true}}"
                   bind:busychange="onBusyChange" bind:saved="onSaved" bind:failed="onFailed" />
   </view>
+  <view wx:if="{{showReviewLogin}}" class="mt-6 text-center" bindtap="onOpenReviewLogin">
+    <text class="text-sm text-accent">{{copy.reviewLoginLink}}</text>
+  </view>
 </view>

@@ -1,0 +1,48 @@
+<!--
+  ⭐ 订单中心（微信审核要求）：只展示当前用户自己的支付订单。
+  ⚠️ 这个页面必须能不依赖查询参数直达；未加入时页面内引导登录，不自动跳首页。
+-->
+<view class="px-5 pb-[60rpx] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
+  <boot-overlay />
+  <nav-bar id="nav" title="{{copy.orders}}" />
+
+  <page-loading wx:if="{{joined && loading && rows.length === 0}}" />
+
+  <block wx:else>
+    <!-- 未登录 / 未加入：留在本页引导，不自动跳首页 -->
+    <view wx:if="{{!joined}}" class="pt-20 flex flex-col items-center gap-4 px-4">
+      <text class="text-sm text-page-on/50 text-center">{{copy.loginHint}}</text>
+      <view class="py-2 px-6 rounded-full bg-primary text-primary-on text-sm" bindtap="onReviewLogin">{{copy.reviewLogin}}</view>
+      <view class="py-2 px-6 rounded-full border-2 border-solid border-page-on/30 text-sm" bindtap="onJoin">{{copy.join}}</view>
+    </view>
+
+    <block wx:else>
+      <view wx:for="{{rows}}" wx:key="outTradeNo" class="bg-page-1 rounded-md p-4 mb-3">
+        <view class="flex items-center justify-between gap-3">
+          <text class="text-sm font-medium text-page-on truncate">{{item.title}}</text>
+          <text class="text-xs shrink-0 {{item.statusTone}}">{{item.statusText}}</text>
+        </view>
+        <view class="flex items-center justify-between mt-2 text-xs text-page-on/50">
+          <text>{{item.amountText}}</text>
+          <text>{{item.timeText}}</text>
+        </view>
+        <text class="block mt-2 text-xxs text-page-on/40 break-all">{{copy.orderNoPrefix}}{{item.outTradeNo}}</text>
+      </view>
+
+      <view wx:if="{{!loading && !error && rows.length === 0}}" class="pt-20 flex flex-col items-center gap-2 px-4">
+        <text class="text-sm text-page-on/50">{{copy.empty}}</text>
+        <text class="text-xs text-page-on/40 text-center leading-[1.6]">{{copy.emptyHint}}</text>
+      </view>
+
+      <view wx:if="{{nextBefore !== null}}" class="mt-4 text-center py-[20rpx] rounded-full bg-page-1 text-page-on/50 text-26rpx"
+            bindtap="onMore" hover-class="opacity-60">
+        {{loadingMore ? copy.loading : copy.loadEarlier}}
+      </view>
+
+      <view wx:if="{{error}}" class="bg-error/10 border-l-[6rpx] border-solid border-error rounded-xs p-3 mt-3">
+        <text class="text-xs text-error leading-[1.6]">{{error}}</text>
+        <text class="text-xs text-accent ml-2" bindtap="onRetry">{{copy.retry}}</text>
+      </view>
+    </block>
+  </block>
+</view>

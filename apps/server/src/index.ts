@@ -30,6 +30,7 @@ import { articleRoutes } from './routes/article'
 import { statsRoutes } from './routes/stats'
 import { tagsRoutes } from './routes/tags'
 import { shopRoutes } from './routes/shop'
+import { ordersRoutes } from './routes/orders'
 import { participationRoutes } from './routes/participation'
 import { usersRoutes } from './routes/users'
 import { leaderboardsRoutes } from './routes/leaderboards'
@@ -360,6 +361,8 @@ app.route('/api/user/submissions', submissionsRoutes)
 app.route('/api/user/uploads', uploadsRoutes)
 // ⭐ 商店：商品列表 + 下单（价格从服务端来，端侧不写死）—— 下单是我的行为
 app.route('/api/user/shop', shopRoutes)
+/** ⭐ 订单中心（微信审核要求）：我的全部支付订单 */
+app.route('/api/user/orders', ordersRoutes)
 // ⭐ 成长榜：三个成长指标各 TOP10（首页那三块）
 /**
  * ⚠️ 成长榜是**公开**的（谁都能看榜），但它想知道"看的人是谁"——

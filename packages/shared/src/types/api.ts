@@ -799,6 +799,30 @@ export interface ShopOrderResponse {
   payData: VirtualPayData
 }
 
+/** 订单状态（payments.status 的对外取值） */
+export type UserOrderStatus = 'pending' | 'paid' | 'refunded' | 'failed' | 'closed'
+
+/** 订单中心里的一条订单（`GET /api/user/orders`） */
+export interface UserOrderItem {
+  outTradeNo: string
+  goodsCode: string
+  kind: GoodsKind
+  /** 下单时快照：无限能量包 = 天数；饼干 = 饼干数 */
+  goodsAmount: number
+  amountFen: number
+  status: UserOrderStatus
+  createdAt: string
+  paidAt: string | null
+  deliveredAt: string | null
+}
+
+/** 订单中心列表（按 id 倒序游标分页） */
+export interface UserOrdersResponse {
+  items: UserOrderItem[]
+  /** 下一页游标：本页最后一条的 id；null = 没有更多 */
+  nextBefore: number | null
+}
+
 /**
  * ⭐ **用户目录**里的一行（`GET /api/users`）。
  *

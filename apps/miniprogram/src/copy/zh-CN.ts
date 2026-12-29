@@ -165,6 +165,7 @@ export const COPY = {
     join: {
       confirmJoin: '确认加入',
       joinApp: '加入句拼',
+      reviewLoginLink: '使用审核账号登录',
     },
     // pages/leaderboard/leaderboard.wxml
     leaderboard: {
@@ -278,6 +279,37 @@ export const COPY = {
       processing: '处理中…',
       retry: '重试',
       unreadSuffix: '条未读',
+    },
+    // pages/me/orders/orders.wxml
+    meOrders: {
+      empty: '还没有订单',
+      emptyHint: `购买无限${TERMS.energy}包或充值${TERMS.cookies}后，订单会出现在这里`,
+      join: '去加入句拼',
+      loadEarlier: '加载更早的订单',
+      loading: '加载中…',
+      loadFailed: '订单加载失败',
+      loginHint: '请先登录或加入句拼后查看订单',
+      orders: '我的订单',
+      orderNoPrefix: '订单号：',
+      retry: '重试',
+      reviewLogin: '使用审核账号登录',
+      statusClosed: '已关闭',
+      statusFailed: '支付失败',
+      statusPaid: '已支付',
+      statusPending: '待支付',
+      statusRefunded: '已退款',
+      cookiesTitle: `${TERMS.cookies}充值`,
+      infiniteEnergyTitle: `无限${TERMS.energy}包`,
+      orderTitle: '订单',
+    },
+    // pages/join/login.wxml
+    joinLogin: {
+      failed: '登录失败，请重试',
+      login: '登录',
+      loggingIn: '登录中…',
+      passwordPlaceholder: '密码',
+      title: '审核账号登录',
+      usernamePlaceholder: '账号',
     },
     // pages/me/participations/participations.wxml
     meParticipations: {

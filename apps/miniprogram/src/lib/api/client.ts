@@ -37,6 +37,8 @@ import type {
   ParticipationSubmissionsResponse,
   ShopGoodsResponse,
   ShopOrderResponse,
+  UserOrdersResponse,
+  TokenResponse,
   StreakRecordResponse,
   StreakView,
   SubmissionAudioResponse,
@@ -426,6 +428,7 @@ function containerRequest<T>(path: string, options: RequestOptions): Promise<T> 
         header: {
           'Content-Type': 'application/json',
           'X-WX-SERVICE': CLOUD_SERVICE,
+          ...(restoreToken() ? { Authorization: `Bearer ${restoreToken()}` } : {}),
         },
         data: (options.data ?? {}) as Record<string, unknown>,
         // ⚠️ 上限仍是 15 秒（云托管硬限制），但由调用方按剩余预算压小
@@ -1190,6 +1193,24 @@ export function fetchFavoriteCounts(ids: string[]): Promise<ArticleFavoriteCount
     '/api/stats/favorite-count?ids=' + encodeURIComponent(list.join(',')),
     { budgetMs: LAUNCH_BUDGET_MS },
   )
+}
+
+/** ⭐ 我的订单（订单中心页）：游标 = 上一页最后一条 payments.id */
+export function fetchOrders(before?: number): Promise<UserOrdersResponse> {
+  const q = before !== undefined && before > 0 ? '?before=' + encodeURIComponent(String(before)) : ''
+  return request<UserOrdersResponse>('/api/user/orders' + q, { budgetMs: LAUNCH_BUDGET_MS })
+}
+
+/** ⭐ 审核账号密码登录：成功后把 token 与完整 /me 写进本地；失败抛 ApiError */
+export async function reviewLogin(input: { username: string; password: string }): Promise<MeResponse> {
+  const data = await request<TokenResponse>('/api/auth/review-login', {
+    method: 'POST',
+    data: input,
+    noRelogin: true,
+    budgetMs: LAUNCH_BUDGET_MS,
+  })
+  setToken(data.token)
+  return fetchMe()
 }
 
 /**

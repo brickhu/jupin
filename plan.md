@@ -213,6 +213,16 @@
   · 2026-12-30 已确认 prod 云环境 env 缺该键；本地 `.env.prod` 已补，但需把 key 同步到生产云环境并重新部署（`pnpm deploy:prod` 或控制台配置后重建版本）。
   **做完的标志**：生产 `/health` 的 `contentAsr.configured=true`；生产提交检测恢复；dev 云端已有该键。
 
+- [ ] **B528** **prod 审核账号密码登录（test_wp / jula）**
+  · 用户 2026-12-30 定：为微信审核提供 `test_wp` / `test_wp_123456`、昵称 `jula` 的账号；仅在服务端配置 `REVIEW_LOGIN_USER/PASSWORD/NICKNAME` 时提供 `/api/auth/review-login`。
+  · 账号映射固定合成 openid 的普通 users 行；加入页在 prod 显示审核登录入口，独立登录页成功后回首页或订单中心；token 与普通鉴权复用，限流 + timingSafeEqual。
+  **做完的标志**：配置后可用测试账号登录并进入已加入态；未配置时接口 404；入口只在 prod 显示；单测 / typecheck / build / docs 通过；commit 带 `plan B528`。
+
+- [ ] **B529** **新增订单中心页 `/pages/me/orders/orders`（微信审核要求）**
+  · 用户 2026-12-30 定：按微信《关于小程序订单中心页设置的公告》补订单中心；主 path 无参数、无中文，直达不自动跳首页，未加入/未登录时页内引导登录后停留/返回订单中心。
+  · 服务端新增 `GET /api/user/orders` 读当前用户 payments（全部状态、游标分页）；端侧新增订单列表页，按 code 映射商品标题、展示金额 / 状态 / 时间 / 订单号；生产后台登记 path `/pages/me/orders/orders`。
+  **做完的标志**：订单中心可直达且覆盖全部支付订单，空态/加载/重试齐全；未加入用户页内引导审核登录或加入；接口契约与测试通过；commit 带 `plan B529`。
+
 ### A. 需要你拍板（产品 / 外部）
 
 - [ ] **B95** ~~页面逐步收敛（三处 AI 锐评）~~ —— **已作废（2026-11）**：

@@ -1,7 +1,9 @@
 import { HOME_PAGE } from '../../lib/join'
+import { ROUTES, goPublic } from '../../lib/route'
 import { navPadTop } from '../../lib/nav'
 import { stopProfileEntryGuard, syncProfileEntryGuard } from '../../lib/profile-entry'
 import { COPY } from '../../copy/zh-CN'
+import { ENV } from '../../config'
 
 /**
  * ⭐ 「加入句拼」页 —— 用户从「一个打开小程序的人」变成「榜上有名字的人」。
@@ -20,6 +22,8 @@ Page({
     navTop: 0,
     /** 与 profile-form 的 saving 同步：导航栏 loading / 返回禁用靠它 */
     submitting: false,
+    /** ⭐ 审核账号登录入口只在 prod 显示 */
+    showReviewLogin: ENV === 'prod',
   },
 
   onLoad() {
@@ -44,6 +48,10 @@ Page({
   /** 加入失败统一文案；输入值保留，按钮 / 导航栏已在 form 的 finally 里释放 */
   onFailed() {
     wx.showToast({ title: COPY.messages.pages.join.onFailedTitle, icon: 'none' })
+  },
+
+  onOpenReviewLogin() {
+    goPublic(ROUTES.reviewLogin.url, true)
   },
 
   /**

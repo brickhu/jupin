@@ -29,6 +29,8 @@ export const ROUTES = {
    */
   search: { url: '/pages/search/index', route: 'pages/search/index' },
   join: { url: '/pages/join/join', route: 'pages/join/join' },
+  /** ⭐ 审核账号密码登录（仅配置了 REVIEW_LOGIN_* 的 prod 可用） */
+  reviewLogin: { url: '/pages/join/login', route: 'pages/join/login' },
   profileEdit: { url: '/pages/me/edit-user/edit-user', route: 'pages/me/edit-user/edit-user' },
   profileHome: { url: '/pages/profile/profile', route: 'pages/profile/profile' },
   /** ⭐ 排行榜（独立页；首页点「N 人朗读」/名次进来） */
@@ -81,6 +83,8 @@ export const ROUTES = {
     url: '/pages/me/notifications/notifications',
     route: 'pages/me/notifications/notifications',
   },
+  /** ⭐ 订单中心（微信审核要求的主 path，不带参数） */
+  orders: { url: '/pages/me/orders/orders', route: 'pages/me/orders/orders' },
 } as const
 
 /** 加入页 —— 认不出身份时统一落到这里（用户 2026-09 定的去处） */

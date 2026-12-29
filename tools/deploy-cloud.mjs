@@ -536,6 +536,10 @@ for (const k of XFYUN_KEYS) {
 
 // 千问 ASR 内容门槛（qwen-audio-3.1-asr-flash）
 if (process.env.DASHSCOPE_API_KEY) params.DASHSCOPE_API_KEY = process.env.DASHSCOPE_API_KEY
+// 审核账号（仅显式配了账号密码时写入；不配就不存在该登录能力）
+for (const k of ['REVIEW_LOGIN_USER', 'REVIEW_LOGIN_PASSWORD', 'REVIEW_LOGIN_NICKNAME']) {
+  if (process.env[k]) params[k] = process.env[k]
+}
 
 /**
  * ⭐ 虚拟支付凭据（见 docs/design/payment-and-purchase.md §9）。

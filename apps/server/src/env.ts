@@ -141,6 +141,13 @@ const schema = z.object({
   PORT: z.coerce.number().default(3000),
   DATABASE_URL: z.string().url(),
   TOKEN_SECRET: z.string().min(8, 'TOKEN_SECRET 至少 8 位'),
+  /**
+   * ⭐ 审核账号（密码登录，仅配置后 `/api/auth/review-login` 才可用）。
+   *    ⚠️ 不写默认值：没配 = 审核登录入口不可用，不会凭空出现一个可登录账号。
+   */
+  REVIEW_LOGIN_USER: z.string().optional(),
+  REVIEW_LOGIN_PASSWORD: z.string().optional(),
+  REVIEW_LOGIN_NICKNAME: z.string().optional(),
   ENGINE: z.enum(['mock', 'xfyun', 'youdao']).default('mock'),
   XFYUN_APP_ID: z.string().optional(),
   XFYUN_API_KEY: z.string().optional(),

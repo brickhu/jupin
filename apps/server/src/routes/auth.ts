@@ -1,8 +1,12 @@
+import { createHash, timingSafeEqual } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
+import { getConnInfo } from '@hono/node-server/conninfo'
 
 import { db } from '../db'
 import { users } from '../db/schema'
+import { env } from '../env'
+import { FixedWindowRateLimiter, resolveClientAddress } from '../lib/rate-limit'
 import { signToken } from '../lib/token'
 import { createUserByOpenid, findUserByOpenid } from '../services/user'
 import { buildMeView } from '../services/me-view'
@@ -13,6 +17,7 @@ import {
   normalizeBio,
   normalizeGender,
   normalizeNickname,
+  setReviewNickname,
 } from './user'
 
 export const authRoutes = new OpenAPIHono<{ Variables: Variables }>({ defaultHook })
@@ -25,6 +30,20 @@ import {
   errorResponse,
   okEnvelope,
 } from '../openapi/schemas'
+
+/** 审核账号密码登录的限流：同一来源 5 分钟内最多 10 次 */
+const reviewLoginLimiter = new FixedWindowRateLimiter(10, 5 * 60_000)
+
+function safeSecretEquals(a: string, b: string): boolean {
+  const ha = createHash('sha256').update(a).digest()
+  const hb = createHash('sha256').update(b).digest()
+  return timingSafeEqual(ha, hb)
+}
+
+/** 审核账号的稳定合成凭据（不是微信号；长度固定、不含用户输入） */
+function reviewOpenidOf(username: string): string {
+  return 'review:' + createHash('sha256').update(username).digest('hex').slice(0, 32)
+}
 
 
 /**
@@ -145,6 +164,92 @@ authRoutes.openapi(authLoginRoute, async (c) => {
       user: user ? { id: user.id, nickname: user.nickname } : null,
     },
   }, 200)
+})
+
+/**
+ * ⭐ **审核账号密码登录**（`POST /api/auth/review-login`）。
+ *
+ * ⚠️ 只在服务端显式配置 `REVIEW_LOGIN_USER` / `REVIEW_LOGIN_PASSWORD` 时可用；
+ *    账号映射到一个固定合成 openid 的普通用户行（昵称取 `REVIEW_LOGIN_NICKNAME`），
+ *    复用正常 token / 鉴权链路，不引入第二套权限体系。
+ * ⚠️ 凭据不写进仓库、不下发；比较用 SHA-256 + timingSafeEqual。
+ */
+const reviewLoginRoute = createRoute({
+  method: 'post',
+  path: '/review-login',
+  tags: ['身份'],
+  summary: '审核账号密码登录（仅配置了 REVIEW_LOGIN_* 时可用）',
+  request: {
+    body: {
+      content: {
+        'application/json': {
+          schema: z.object({
+            username: z.string(),
+            password: z.string(),
+          }),
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      content: { 'application/json': { schema: TokenResponseSchema } },
+      description: '成功',
+    },
+    401: errorResponse('账号或密码错误'),
+    404: errorResponse('未配置审核账号'),
+    429: errorResponse('尝试过于频繁'),
+  },
+})
+
+authRoutes.openapi(reviewLoginRoute, async (c) => {
+  const expectedUser = String(env.REVIEW_LOGIN_USER ?? '').trim()
+  const expectedPassword = String(env.REVIEW_LOGIN_PASSWORD ?? '')
+  if (!expectedUser || !expectedPassword) {
+    return c.json({ ok: false, error: '审核账号未配置' }, 404)
+  }
+
+  let remoteAddress = ''
+  try {
+    remoteAddress = getConnInfo(c).remote.address ?? ''
+  } catch {
+    /* 测试 / 非 Node 适配器 */
+  }
+  const gate = reviewLoginLimiter.consume(
+    resolveClientAddress(remoteAddress, c.req.header('x-forwarded-for')),
+  )
+  if (!gate.allowed) {
+    c.header('Retry-After', String(gate.retryAfterSec))
+    return c.json({ ok: false, error: '尝试过于频繁，请稍后再试' }, 429)
+  }
+
+  const body = await c.req
+    .json<{ username?: string; password?: string }>()
+    .catch(() => ({}) as { username?: string; password?: string })
+  const username = String(body.username ?? '').trim()
+  const password = String(body.password ?? '')
+  if (!safeSecretEquals(username, expectedUser) || !safeSecretEquals(password, expectedPassword)) {
+    return c.json({ ok: false, error: '账号或密码错误' }, 401)
+  }
+
+  const openid = reviewOpenidOf(expectedUser)
+  const nickname = (String(env.REVIEW_LOGIN_NICKNAME ?? '').trim() || expectedUser).slice(0, 64)
+  let user = await findUserByOpenid(openid)
+  if (!user) user = await createUserByOpenid(openid)
+  if (user.nickname !== nickname) {
+    await setReviewNickname(user.id, nickname)
+    user = (await findUserByOpenid(openid)) ?? user
+  }
+  return c.json(
+    {
+      ok: true,
+      data: {
+        token: signToken(user.id, openid),
+        user: { id: user.id, nickname: user.nickname },
+      },
+    },
+    200,
+  )
 })
 
 /**
