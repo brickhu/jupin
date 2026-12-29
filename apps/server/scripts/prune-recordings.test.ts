@@ -39,4 +39,8 @@ describe('清孤儿录音（工具）', () => {
   it('⚠️ `--yes` 必须被认（只认 WIPE_APPLY 的话，命令行加 --yes 会被静默忽略）', () => {
     expect(SCRIPT.includes("process.argv.includes('--yes')"), '--yes 没被认 ⇒ 看起来跑过了其实没删').toBe(true)
   })
+
+  it('只从 submissions 读录音引用（participations.audio_key 已删除）', () => {
+    expect(SCRIPT).not.toContain('participations WHERE audio_key')
+  })
 })

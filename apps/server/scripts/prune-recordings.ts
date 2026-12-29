@@ -12,7 +12,7 @@ import mysql from 'mysql2/promise'
  *
  * ## 判据只有一条：**盘上有、但库里没人引用**
  *
- * 引用来源两处（`submissions.audio_key` 与 `participations.audio_key` —— 后者是被采纳那条）。
+ * 引用来源是 `submissions.audio_key`（保留的逐次战绩含被采纳那条；参与行不再另存 key）。
  *
  * ⚠️⚠️ **只碰 `audio/` 前缀**（用户录音 = `audio/{句子}/{用户}/{attemptId}.mp3`）。
  *    标准音在 `content/audio/` 下，**碰它就是把全站的标准音删了** ——
@@ -58,12 +58,11 @@ if (storage !== 'local') {
 const root = process.env.STORAGE_LOCAL_DIR ?? join(import.meta.dirname, '../../../.uploads')
 const conn = await mysql.createConnection(url)
 
-/** 库里还引用着的 key（两处：成绩单 + 被采纳那条档案） */
+/** 库里还引用着的 key（成绩单表；参与行已不另存 audio_key） */
 async function referencedKeys(): Promise<Set<string>> {
   const out = new Set<string>()
   for (const sql of [
     'SELECT audio_key AS k FROM submissions WHERE audio_key IS NOT NULL',
-    'SELECT audio_key AS k FROM participations WHERE audio_key IS NOT NULL',
   ]) {
     const [rows] = await conn.query(sql)
     for (const r of rows as { k: string }[]) if (r.k) out.add(r.k)
