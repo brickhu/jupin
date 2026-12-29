@@ -46,7 +46,7 @@ import { resolve } from 'node:path'
 import { SocksProxyAgent } from 'socks-proxy-agent'
 import { plainWordsOf } from '@jushuo/shared'
 
-import { ROOT } from '../../../env.mjs'
+import { JUPIN_DIR } from '../../../env.mjs'
 
 /** 一个词的起止时间（秒） */
 export interface AlignmentSegment {
@@ -78,8 +78,11 @@ export interface Synthesis {
   fingerprint: string
 }
 
-/** 缓存目录 —— 同一段文本重跑不该再烧一次额度（README 的硬要求） */
-const CACHE_DIR = resolve(ROOT, 'tools/pipeline/data/cache/fishaudio')
+/**
+ * 缓存目录 —— 同一段文本重跑不该再烧一次额度（README 的硬要求）；
+ * 跟着生产资料根目录走（工作区 .jupin/cache/fishaudio），不写全局 skill 目录。
+ */
+const CACHE_DIR = resolve(JUPIN_DIR, 'cache/fishaudio')
 
 /** 默认模型。⚠️ 免费额度走的就是这个；换模型改 FISH_MODEL 即可，不用动代码 */
 const DEFAULT_MODEL = 's2.1-pro-free'

@@ -33,7 +33,7 @@ import { resolve } from 'node:path'
 
 import { plainWordsOf } from '@jushuo/shared'
 
-import { ROOT } from '../../../env.mjs'
+import { JUPIN_DIR } from '../../../env.mjs'
 import { alignToWords, type Alignment, type AlignmentSegment } from './fishaudio'
 
 /** 默认音色 —— **产品决定**，与 fish 的 DEFAULT_VOICE_ID 同理：写死在代码里，可评审、可回滚。 */
@@ -43,7 +43,8 @@ export const DEFAULT_VOICE_UK = 'Eric_v3.1'
 const DEFAULT_URL = 'https://dashscope.aliyuncs.com/api/v1/services/audio/tts/SpeechSynthesizer'
 const DEFAULT_MODEL = 'qwen-audio-3.1-tts-flash'
 const TIMEOUT_MS = 120_000
-const CACHE_DIR = resolve(ROOT, 'tools/pipeline/data/cache/qwen')
+/** 缓存跟着生产资料根目录走（工作区 .jupin/cache/qwen），不写全局 skill 目录 */
+const CACHE_DIR = resolve(JUPIN_DIR, 'cache/qwen')
 
 export interface QwenSynthesis {
   audio: Buffer

@@ -177,9 +177,9 @@ async function main(): Promise<void> {
     if (!process.env.PIXABAY_API_KEY && !process.env.PEXELS_API_KEY) {
       throw new Error('缺少 PIXABAY_API_KEY / PEXELS_API_KEY —— 抓不了封面')
     }
-    const draftPath = flagValue('draft')
-    if (!draftPath) throw new Error('缺少 --draft（prepare 输出的 JSON 文件）')
-    const raw = JSON.parse(await readFile(resolve(process.cwd(), draftPath), 'utf8')) as Partial<JupinDraft>
+    const draftArg = flagValue('draft')
+    const draftPath = draftArg ? resolve(process.cwd(), draftArg) : resolve(JUPIN_DIR, 'draft.json')
+    const raw = JSON.parse(await readFile(draftPath, 'utf8')) as Partial<JupinDraft>
     if (raw.version !== 1 || !Array.isArray(raw.candidates)) throw new Error('draft 文件格式不对（不是 jupin prepare 的输出）')
     const draft = raw as JupinDraft
 

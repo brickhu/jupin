@@ -6,9 +6,9 @@ if [ "$#" -lt 1 ]; then
   exit 2
 fi
 pick="$1"
+args=(build --pick "$pick")
 if [ "$#" -ge 2 ] && [ -n "$2" ]; then
   draft="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
-else
-  draft="$(cd "$DIR/.." && pwd)/.jupin/draft.json"
+  args+=(--draft "$draft")
 fi
-exec "$DIR/common.sh" build --draft "$draft" --pick "$pick"
+exec "$DIR/common.sh" "${args[@]}"

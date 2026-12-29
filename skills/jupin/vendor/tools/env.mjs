@@ -34,9 +34,9 @@ export const ROOT = process.env.JUPIN_HOME
   : resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 /**
- * ⭐ skill 的生产资料目录（草稿 / 预览 / pending / 音频缓存）—— 默认 `~/.jupin`，
- * 与 `~/.agents` 平级（用户 2026-12-27 定：不要藏在 skill 自己的目录里）。
- * `JUPIN_DATA_DIR` 可覆盖（安装器 / 测试用）；没设时退回 ROOT/.jupin。
+ * ⭐ skill 的生产资料目录（草稿 / 预览 / pending / 音频 / TTS 缓存）—— 安装后的 skill
+ * 由 `common.sh` 注入当前工作区根下的 `.jupin/`，避免写工作区外触发授权。
+ * `JUPIN_DATA_DIR` 可覆盖（脚本入口 / 测试用）；没设时退回 ROOT/.jupin。
  */
 export const JUPIN_DIR = process.env.JUPIN_DATA_DIR
   ? resolve(process.env.JUPIN_DATA_DIR)

@@ -27,6 +27,12 @@
 
 ## 在做
 
+- [ ] **B515** **jupin skill 的生产资料根目录移回当前工作区，添句不再触发工作区外写授权**
+  · 用户 2026-12-29：每次添加句子都要确认环境授权；怀疑草稿目录放到全局目录（`~/.jupin` / `~/.agents`）导致；可放到 workspace 根目录。
+  · `common.sh` 的 `JUPIN_DATA_DIR` 默认改为当前工作区根（`git rev-parse --show-toplevel`，回退 cwd）下的 `.jupin/`，仍支持外部显式覆盖；`build.sh` / CLI 默认 draft 走同一个数据根；Qwen / Fish TTS 缓存也改到 `JUPIN_DIR/cache/`（原先固定写 `~/.agents/skills/jupin/tools/pipeline/data/cache/`）。
+  · 安装器不再创建 `~/.jupin`；SKILL.md / README 的路径说明同步；已安装 skill 重新构建安装，旧 Qwen 缓存复制到新数据根。
+  **做完的标志**：已安装 skill 的 `preview.sh` 从当前工作区运行时只写 `<workspace>/.jupin/preview.html`，不弹工作区外授权；默认 `build.sh` 能找到同一 draft；源码 / 文档 / 构建产物里没有运行时写 `~/.jupin` 或全局 skill 目录缓存的路径；skill 构建与 `pnpm check` 通过。
+
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。

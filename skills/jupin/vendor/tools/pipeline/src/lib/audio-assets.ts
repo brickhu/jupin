@@ -30,7 +30,7 @@ import { isEqualTiming, synthesizeQwen, voiceOfAccent } from './qwen-tts'
 
 const run = promisify(execFile)
 
-/** 标准音的成品目录 —— ⚠️ 它是**内容**，进仓库（缓存才在 tools/pipeline/data/cache/） */
+/** 标准音的成品目录 —— ⚠️ 它在生产资料根下（TTS 缓存在 .jupin/cache/） */
 const OUT = resolve(JUPIN_DIR, 'content/audio')
 
 /** 标准音清单 —— 记「每一篇的音频是怎么来的」，见 writeManifest */

@@ -11,7 +11,9 @@ description: 句拼（jupin）的添句 skill：把英文/中文句子做成句�
 - `scripts/assets/`、`scripts/runtime/`：图像、强制对齐等辅助资源
 - `env/`：环境变量（LLM / TTS / 图库 / 管理接口）
 - `prompts/reading.md`、`prompts/lesson.md`、`prompts/review.md`：英语老师的读法判断 / 讲解 / 审校提示词
-- `~/.jupin/`（与 `~/.agents/` 平级）：草稿 / 预览 / `content/audio/` 音频缓存等全部临时生产资料
+- `.jupin/`（当前工作区根目录下）：草稿 / 预览 / `content/audio/` 音频缓存等全部临时生产资料（`JUPIN_DATA_DIR` 可覆盖）
+
+> 下面所有 `.jupin/...` 路径都相对当前工作区根目录（git 顶层）。
 
 ## 输入
 
@@ -20,7 +22,7 @@ description: 句拼（jupin）的添句 skill：把英文/中文句子做成句�
 - 英文只修明显的拼写、空格或标点错误，不改写、不换词。
 - 中文只做忠实翻译，不扩写；用户的中文原句直接作为译文。
 - 句尾署名（如 `— Rumi`）保留原样，系统会自动拆到 `author`，不要丢掉或留在正文里。
-- 把原文每条之间空一行写进一个文本文件，例如 `~/.jupin/inbox.txt`。
+- 把原文每条之间空一行写进一个文本文件，例如 `.jupin/inbox.txt`。
 
 ## 1. 出候选表
 
@@ -43,14 +45,14 @@ scripts/prepare.sh <输入文件> [draft.json]
 scripts/build.sh <编号，如 1,3 或 all> [draft.json]
 ```
 
-- 只为选中的句子生成：英语老师先定读法（可先用行内标记判断），代码解析进每个词的 `words[].stress`（1 重读 / -1 弱读 / 0 普通）、`words[].pauseAfter`（意群边界 / 停顿）、`words[].after`（词间连读 / 失爆等）；再基于它写 `study.pronunciation`、`study.grammar`、`study.lexis`；写完后由审校老师对照原句和词表音标逐条删/改无依据的内容（不新增）；然后才是两个音色的标准音、逐词时间、封面。全部保存在本目录 `~/.jupin/pending/<id>/record.json` 及同目录资源里。
+- 只为选中的句子生成：英语老师先定读法（可先用行内标记判断），代码解析进每个词的 `words[].stress`（1 重读 / -1 弱读 / 0 普通）、`words[].pauseAfter`（意群边界 / 停顿）、`words[].after`（词间连读 / 失爆等）；再基于它写 `study.pronunciation`、`study.grammar`、`study.lexis`；写完后由审校老师对照原句和词表音标逐条删/改无依据的内容（不新增）；然后才是两个音色的标准音、逐词时间、封面。全部保存在本目录 `.jupin/pending/<id>/record.json` 及同目录资源里。
 - 知识点有就写，没有就空着（`pronunciation` 空串、`grammar` / `lexis` 空数组），不要为了凑结构硬编。
-- 同时刷新 `~/.jupin/preview.html`（静态预览文件），把路径交给用户看。
+- 同时刷新 `.jupin/preview.html`（静态预览文件），把路径交给用户看。
 - 缺 `PIXABAY_API_KEY` / `PEXELS_API_KEY`（封面）或 `QWEN_API_KEY` / `DASHSCOPE_API_KEY`（语音）时，直接告诉用户缺哪个，不要编造。
 
 ## 3. 修改草稿
 
-用户说改什么，就改 `~/.jupin/pending/<id>/record.json` 对应字段，然后重出预览：
+用户说改什么，就改 `.jupin/pending/<id>/record.json` 对应字段，然后重出预览：
 
 ```bash
 scripts/preview.sh
@@ -74,7 +76,7 @@ scripts/push.sh <编号> <环境，如 dev 或 local,dev,prod>
 ```
 
 4. 推送结果一律是远程**草稿**（`isActive=false`）；最后提醒用户去 admin 的句库里上架。
-5. 某个编号在所选环境都成功后，清理它的 `~/.jupin` 临时文件；有失败就保留，方便重试。
+5. 某个编号在所选环境都成功后，清理它的 `.jupin` 临时文件；有失败就保留，方便重试。
 6. 报告每条在哪些环境成功、哪些环境失败以及失败原因。
 
 ## 注意
@@ -82,4 +84,4 @@ scripts/push.sh <编号> <环境，如 dev 或 local,dev,prod>
 - 用户没确认候选表前，不 build、不生成音频。
 - 不把推送当上架：远程只写草稿。
 - 不编造网页或图片里没有的句子。
-- 不改任何环境数据库；不自己起 webserver 或网页编辑器，预览只是静态 `~/.jupin/preview.html`。
+- 不改任何环境数据库；不自己起 webserver 或网页编辑器，预览只是静态 `.jupin/preview.html`。

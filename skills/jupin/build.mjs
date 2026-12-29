@@ -2,7 +2,7 @@
  * 独立 jupin skill 的构建 / 安装脚本。
  *
  *   node build.mjs              → dist/（自带打包引擎、脚本、资产、提示词、SKILL.md）
- *   node build.mjs --install    → 再安装到 ~/.agents/skills/jupin（保留/同步 env、runtime、.jupin）
+ *   node build.mjs --install    → 再安装到 ~/.agents/skills/jupin（保留/同步 env、runtime）
  *
  * ⚠️ 这个工程是**源码项目**：vendor/ 已包含句库生产所需 pipeline 与 shared 代码；
  *    安装后的 skill 只依赖 Node 运行时和系统里的 python3 / curl / ffmpeg（图像与对齐兜底），
@@ -109,7 +109,6 @@ async function install() {
       chmodSync(dst, 0o600)
     }
   }
-  mkdirSync(join(homedir(), '.jupin'), { recursive: true })
   // 强制对齐兜底环境（存在才复制；首次会占约 2GB，之后沿用）
   const alignSrc = join(REPO, '.venv-align')
   const alignDst = join(SKILL_DIR, 'scripts/runtime/align-venv')
