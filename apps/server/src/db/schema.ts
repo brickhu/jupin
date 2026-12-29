@@ -640,8 +640,8 @@ export const submissions = mysqlTable('submissions', {
   // ⭐ 饼干快照 —— 这一次攻克赚了多少
   //
   // ⚠️⚠️ 为什么必须落库，不能回看时现算：
-  //    它依赖「提交那一刻的历史」（我在这句的历史最好分、当时的连战天数），
-  //    而历史会变 —— 现算的话同一个成绩今天显示 +20、明天显示 +8，用户会认为是 bug。
+  //    它依赖「提交那一刻的历史」（我在这句的历史最好分），
+  //    而历史会变 —— 现算的话同一把可能今天发、明天不发，用户会认为是 bug。
   //    落库之后是**永久冻结的事实**，与 streakDelta 同一类东西。
   //
   // ⚠️ 这里存的是「算出来是多少」，不是「真相的副本」—— 不违反「不建第二份真相」。
@@ -650,10 +650,10 @@ export const submissions = mysqlTable('submissions', {
   cookiesEarned: int('cookies_earned'),
   /**
    * 本次饼干的**记账依据**（JSON）：
-   * { bestInSentence, difficulty, difficultyFactor, base, streakDays, streakBonus, maxPerRead }
+   * { bestInSentence, base, isBest }
    * ⚠️ 结果页要能回答两件事，都靠它：
    *    · 「还差 X 分」—— 看 bestInSentence（个人前高）；
-   *    · 「为什么是这个数」—— 需要 基础 base / 难度系数 / 连战加成 streakBonus。
+   *    · 「为什么是这个数」—— 需要 基础 base / 是否最佳战绩 isBest。
    *    光有结果没有依据，那两句话就说不出来。
    */
   cookieMeta: text('cookie_meta'),
@@ -661,13 +661,13 @@ export const submissions = mysqlTable('submissions', {
   // ----------------------------------------------------------------
   // ⭐ 积分快照（prd §7.6a）—— 这一次确认得了多少积分
   //
-  // ⚠️ 与饼干快照同一类：算的是**确认那一刻**的「得分 × 难度系数」，
-  //    必须落库冻结，回看时不能拿今天调过的系数重算。
+  // ⚠️ 与饼干快照同一类：算的是**确认那一刻**的「逐词得分/10 × 音节数」，
+  //    必须落库冻结，回看时不能拿今天调过的规则重算。
   //    真实入账在 point_ledger（只增不减），这里只是这一把的金额与依据。
   // ----------------------------------------------------------------
   /** 本次确认得到的积分（0 = 0 分；NULL = 还没结算过） */
   pointsEarned: int('points_earned'),
-  /** 本次积分的记账依据（JSON）：{ difficulty, factor } */
+  /** 本次积分的记账依据（JSON）：{ wordCount, syllableCount } */
   pointsMeta: text('points_meta'),
 
   /**

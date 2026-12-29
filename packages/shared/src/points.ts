@@ -1,5 +1,7 @@
-import { rankOf } from './level'
-import type { ArticleLevel } from './types/content'
+import { alignWordScores } from './word-align'
+import { plainWordsOf } from './tokenize'
+import type { ArticleWordItem } from './types/content'
+import type { WordScore } from './types/api'
 
 /**
  * ⭐ 积分 —— **只增不减的参与累积**（规格：prd §7.6a）。
@@ -7,46 +9,130 @@ import type { ArticleLevel } from './types/content'
  * ⚠️⚠️ 它不是货币：不能花、不能扣、不能兑换，只记「我参与了多少」。
  *    所以这里没有余额 / 出账 / 兑换之类的概念，只有「这一把得多少积分」。
  *
- * ⚠️ 难度系数是**独立的一张表**（按 CEFR 六档）：跟发积分还是发饼干没有本质关系。
- *    数值待单独测算（用户 2026-12-23：先按 A2 ≈ 0.5 的量级暂定，后面统一重标定）。
- *    改它 = 改 prd §7.6a 与这里，别在路由 / 端侧另写一份。
+ * ⭐ 朗读积分按**逐词得分 × 音节数**算（prd §7.6a，用户 2026-12-29 定）：
+ *    `round( Σ 单词得分 / 10 × 音节数 )`。
+ *    ⚠️ 不再看句子难度系数；必须按原句词位对齐逐词分（引擎会多读 / 少读词）。
+ *    ⚠️ 公式与音节数 fallback 只在这里实现；服务端结算 / 测试都调用这一份。
  */
 
-/** 难度系数，按 `ArticleLevel` 下标取：A1 … C2（暂定值，待测算） */
-export const POINT_DIFFICULTY_FACTORS: readonly number[] = [0.3, 0.5, 0.7, 0.9, 1.1, 1.3]
+/** 一个音节读满分（单词得分 100）值多少积分 —— 即公式里的 `/10`（100 × 0.1） */
+export const READING_POINTS_PERFECT_SYLLABLE = 10
 
 /** ⭐ 背单词：每个**答对**的词多少积分（答错 0；不设上限，prd §7.12） */
 export const POINTS_PER_CORRECT_WORD = 2
 
-/** 难度 → 积分系数；难度未知（老内容 / null）按 A1 兜底，不报错也不给 0 */
-export function pointDifficultyFactorOf(level: ArticleLevel | null | undefined): number {
-  const rank = rankOf(level)
-  return rank === null ? (POINT_DIFFICULTY_FACTORS[0] as number) : (POINT_DIFFICULTY_FACTORS[rank] ?? (POINT_DIFFICULTY_FACTORS[0] as number))
-}
-
 export interface ReadingPointsAward {
   /** 这一把确认后得到的积分（0 = 0 分 / 算不出来） */
   earned: number
-  /** 这一句的难度系数（快照里要能回答"为什么是这个数"） */
-  factor: number
+  /** 参与计算的词位次数（用于解释快照） */
+  wordCount: number
+  /** 参与计算的音节总数（用于解释快照） */
+  syllableCount: number
+}
+
+export interface ReadingWordPointInput {
+  /** 引擎逐词得分 0–100 */
+  score: number
+  /** 这个词的发音音节数（正整数） */
+  syllableCount: number
+}
+
+function clampedScore(v: unknown): number {
+  const n = Number(v)
+  if (!Number.isFinite(n)) return 0
+  return Math.min(100, Math.max(0, n))
+}
+
+/** 内容词表里的音节数（拼写分拍：近似值）；缺失时按 1 兜底 */
+function articleSyllablesOf(word: ArticleWordItem | undefined): number {
+  const n = Array.isArray(word?.syllables) ? word.syllables.length : 0
+  return n > 0 ? n : 1
 }
 
 /**
- * ⭐ **一次朗读确认得多少积分**（用户 2026-12-23 定）：
- *   `round(得分 × 难度系数)` —— 每一次确认的提测都给，不分新句 / 重读 / 是否破前高。
+ * ⭐ 纯算术：Σ（单词得分 / 10 × 音节数），最后取整一次。
+ *    `score` 夹到 0–100；音节数非正 / 非数字的项跳过。
+ */
+export function readingPointsOfWords(words: readonly ReadingWordPointInput[]): ReadingPointsAward {
+  let weighted = 0
+  let wordCount = 0
+  let syllableCount = 0
+  for (const w of Array.isArray(words) ? words : []) {
+    const score = clampedScore(w?.score)
+    const syllables = Number(w?.syllableCount)
+    if (!Number.isFinite(syllables) || syllables <= 0) continue
+    const n = Math.floor(syllables)
+    weighted += (score / 10) * n
+    wordCount += 1
+    syllableCount += n
+  }
+  return { earned: Math.max(0, Math.round(weighted)), wordCount, syllableCount }
+}
+
+/**
+ * ⭐ **一次朗读确认得多少积分**（用户 2026-12-29 定）：
+ *   `round( Σ 单词得分/10 × 音节数 )` —— 每一次确认的提测都给，
+ *   不分新句 / 重读 / 是否破前高；不再看句子难度系数。
  *
- * ⚠️ **不带单词数**（用户 2026-12-23 定）：积分度量表现，不度量句子长短。
- * ⚠️ **0 分 = 0 积分、无保底**（用户 2026-12-23 定）：乘法公式天然处理低分与 0 分，
- *    加保底会让静音 / 无效的提测也白拿积分。
+ * 计算前对齐原句词位：漏读 / 未匹配的词贡献 0、引擎插入 / 多读词忽略；
+ * 音节数优先用引擎逐词的发音音节（`sylls.length`），缺失时退回内容词表的
+ * `syllables.length`（拼写分拍，近似），再缺省按 1。
+ *
+ * ⚠️ 0 分 = 0 积分、无保底（乘法公式天然处理）。
+ * ⚠️ 没有逐词分（老数据 / 无引擎词表）时：按原句各词的音节数 × 句子得分/10
+ *    做兜底，保证已确认的朗读仍有积分；有逐词分但全漏读则得 0，不兜底。
  */
 export function readingPointsOf(input: {
+  /** 引擎给的句级得分（0–100）—— 只用于「没有逐词分」的兜底与审计 */
   score: number
-  difficulty: ArticleLevel | null | undefined
+  refText?: string | null
+  articleWords?: readonly ArticleWordItem[] | null
+  wordScores?: readonly WordScore[] | null
 }): ReadingPointsAward {
-  const factor = pointDifficultyFactorOf(input.difficulty)
-  const score = Math.max(0, Number(input.score) || 0)
-  if (!Number.isFinite(score) || score <= 0) return { earned: 0, factor }
-  return { earned: Math.round(score * factor), factor }
+  const score = clampedScore(input.score)
+  const refText = String(input.refText ?? '')
+  const tokens = plainWordsOf(refText)
+  const wordScores = Array.isArray(input.wordScores) ? input.wordScores : []
+  const articleWords = Array.isArray(input.articleWords) ? input.articleWords : []
+  const articleAt = (i: number) => (articleWords.length === tokens.length ? articleWords[i] : undefined)
+
+  /** 有逐词分：按原句词位对齐后逐词算；漏读 / 未匹配不贡献，多读词忽略 */
+  if (tokens.length > 0 && wordScores.length > 0) {
+    const aligned = alignWordScores(
+      refText,
+      wordScores.map((w) => String(w?.word ?? '')),
+    )
+    const words: ReadingWordPointInput[] = []
+    for (let i = 0; i < tokens.length; i++) {
+      const token = tokens[i] ?? ''
+      if (!/[A-Za-z]/.test(token)) continue
+      const j = aligned[i]
+      if (j === null || j === undefined) continue
+      const scored = wordScores[j]
+      if (!scored || scored.dp === 'omission') continue
+      const engineSyllables = Array.isArray(scored.sylls) ? scored.sylls.length : 0
+      words.push({
+        score: Number(scored.score),
+        syllableCount: engineSyllables > 0 ? engineSyllables : articleSyllablesOf(articleAt(i)),
+      })
+    }
+    return readingPointsOfWords(words)
+  }
+
+  /** 没有逐词分：用原句词位 + 句子得分兜底（音节数同样取内容词表，缺省 1） */
+  if (tokens.length > 0) {
+    const words: ReadingWordPointInput[] = []
+    for (let i = 0; i < tokens.length; i++) {
+      const token = tokens[i] ?? ''
+      if (!/[A-Za-z]/.test(token)) continue
+      words.push({ score, syllableCount: articleSyllablesOf(articleAt(i)) })
+    }
+    return readingPointsOfWords(words)
+  }
+
+  /** 连原文都没有的极端兜底：按 1 个音节估 */
+  if (score <= 0) return { earned: 0, wordCount: 0, syllableCount: 0 }
+  return readingPointsOfWords([{ score, syllableCount: 1 }])
 }
 
 /**

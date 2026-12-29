@@ -15,7 +15,7 @@ describe('打卡提醒（订阅消息）的共享配置', () => {
     expect(CHECKIN_REMINDER_TEMPLATE_ID).toBe('rak1vQqHyFycH9FG6gQCtw1hChw90q03dML_jHE82G8')
     expect(CHECKIN_REMINDER_PAGE).toBe('pages/index/index')
     expect(CHECKIN_REMINDER_ACTIVITY).toBe('金句跟读，每日挑战')
-    expect(CHECKIN_REMINDER_TIP).toBe('连续打开天数越多，饼干奖励系数越高。')
+    expect(CHECKIN_REMINDER_TIP).toBe('连续打开天数越多，连战记录越久。')
   })
 
   it('thing 字段不超过微信的 20 字上限', () => {
@@ -27,7 +27,7 @@ describe('打卡提醒（订阅消息）的共享配置', () => {
     expect(checkinReminderData(7)).toEqual({
       thing1: { value: '金句跟读，每日挑战' },
       number2: { value: '7' },
-      thing3: { value: '连续打开天数越多，饼干奖励系数越高。' },
+      thing3: { value: '连续打开天数越多，连战记录越久。' },
     })
     expect(checkinReminderData(0).number2.value).toBe('0')
     expect(checkinReminderData(-3).number2.value).toBe('0')

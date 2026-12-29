@@ -2,7 +2,6 @@ import { countedAsRecord } from './record-rule'
 import { and, desc, eq, lt, ne, sql } from 'drizzle-orm'
 import {
   ENERGY_DAILY_FLOOR,
-  COOKIE_MAX_PER_READ,
   cookieAwardOf,
   cookiesForEnergyRefill,
   type ArticleLevel,
@@ -21,7 +20,7 @@ import { articles, cookieLedger, energyLedger, participations, submissions, user
  * ⭐ 饼干的**取数与记账**（奖励 + 可花的虚拟货币，prd §7.6；累计进度归积分 points.ts）——
  *    算法在 `@jushuo/shared/cookies.ts`（纯函数），
  *    这里只负责三件事：
- *      ① 把「提交那一刻的历史」查出来（我在这句的历史最好分、当时的连战天数）；
+ *      ① 把「提交那一刻的历史」查出来（我在这句的历史最好分）；
  *      ② 算出这一次赚多少；
  *      ③ 把结果写进快照 + 余额 + 流水（**同一个事务**）。
  *
@@ -33,33 +32,6 @@ import { articles, cookieLedger, energyLedger, participations, submissions, user
  */
 
 const MAX_SCORE = sql<number | null>`MAX(${submissions.score})`
-
-export interface SentenceTraits {
-  difficulty: ArticleLevel | null
-}
-
-/**
- * ⭐ 读一句的**发放参数**：难度档位（prd §7.6 的 `round(得分 ÷ 10 × 难度系数)`）。
- *
- * ⚠️ `articles.difficulty` 是**派生列**（由判据分算出来），直接读即可，
- *    不要在这里重算 `difficultyFromScores` —— 那会多出第二份算法。
- * ⚠️ 难度 nullable（老内容没有判据分）⇒ 交给 `cookieAwardOf` 按 A1 兜底。
- * ⚠️ 单词数 **2026-12-27 起不再参与饼干**（用户：饼干只按句子难度等级调整）——
- *    不要在这里再把 `wordCountOf` 加回来；积分公式也从来不用单词数。
- */
-export async function sentenceTraitsOf(
-  articleId: string,
-  tx: Executor = db,
-): Promise<SentenceTraits> {
-  const [row] = await tx
-    .select({ difficulty: articles.difficulty })
-    .from(articles)
-    .where(eq(articles.id, articleId))
-    .limit(1)
-  return {
-    difficulty: (row?.difficulty ?? null) as ArticleLevel | null,
-  }
-}
 
 /** 我在这句上的历史最高分（**本次之前**）—— 攻克线的基准 */
 export async function highestInSentence(
@@ -134,34 +106,25 @@ export interface CookieComputation extends CookieAward {
  *
  * ⚠️ 只在**打分成功**时才走到这里：读不出来的录音不该给饼干
  *    （「我明明没读成功，怎么算我攻克了」）。
- * ⚠️ 连续天数**是**发放参数之一（用户 2026-12-27 定）：它只决定连战加成 0/20%/50%/100%，
- *    不再另发「每满 7 天 200 块」的里程碑。名次 / 分位 / 单词数都不参与。
+ * ⚠️ 用户 2026-12-29 定：基础 = round(本次句子得分 × 0.01)，最终 = 基础 × 是否最佳战绩；
+ *    难度 / 连战 / 名次 / 单词数都不参与（连战奖励另行设计）。
  */
 export function computeCookies(input: {
   score: number
-  difficulty: ArticleLevel | null | undefined
   highestInSentence: number | null
-  /** ⭐ 这次确认**之后**的连战天数（settle 里 recordRead 的返回值） */
-  streakDays: number
 }): CookieComputation {
   const award = cookieAwardOf({
     score: input.score,
     bestInSentence: input.highestInSentence,
-    difficulty: input.difficulty,
-    streakDays: input.streakDays,
   })
 
   return {
     ...award,
     meta: {
-      // ⭐ 「为什么是这个数」需要 基础 / 难度 / 连战加成（金额才能被复核）
+      // ⭐ 「为什么是这个数」需要前高 / 基础 / 是否最佳战绩（金额才能被复核）
       bestInSentence: input.highestInSentence,
-      difficulty: input.difficulty ?? null,
-      difficultyFactor: award.difficultyFactor,
       base: award.base,
-      streakDays: award.streakDays,
-      streakBonus: award.streakBonus,
-      maxPerRead: COOKIE_MAX_PER_READ,
+      isBest: award.isBest,
     },
   }
 }
@@ -443,19 +406,20 @@ function num(v: unknown): number | null {
 
 /**
  * ⭐ 把一条 submission 的快照还原成接口形状 —— 端侧只用它显示 `+N 🍪`。
- * ⚠️ 没有「85 分攻克线」这个概念：快照里留 基础 / 难度 / 连战加成 供复核。
+ * ⚠️ 没有「85 分攻克线」这个概念：快照里留 基础 / 是否最佳战绩 供复核。
+ * ⚠️ 历史快照（旧规则写的）没有 isBest：以 earned > 0 兜底，其余字段忽略。
  */
 export function cookieAwardViewOf(row: {
   cookiesEarned: number | null
   cookieMeta: string | null
 }): CookieAwardView {
   const meta = parseCookieMeta(row.cookieMeta)
+  const earned = row.cookiesEarned ?? 0
+  const isBest = typeof meta.isBest === 'boolean' ? meta.isBest : earned > 0
   return {
-    earned: row.cookiesEarned ?? 0,
-    base: num(meta.base) ?? 0,
-    difficultyFactor: num(meta.difficultyFactor) ?? 0,
-    streakDays: num(meta.streakDays) ?? 0,
-    streakBonus: num(meta.streakBonus) ?? 0,
+    earned,
+    base: num(meta.base) ?? earned,
+    isBest,
   }
 }
 

@@ -1,12 +1,13 @@
 import { and, eq, isNull } from 'drizzle-orm'
-import { dayKey, readingPointsOf } from '@jushuo/shared'
+import { dayKey } from '@jushuo/shared'
 
 import { db } from '../db'
 import { submissions, users } from '../db/schema'
-import type { CookieAward } from '@jushuo/shared'
+import type { CookieAward, ReadingPointsAward } from '@jushuo/shared'
 
-import { arenaSnapshot, computeCookies, highestInSentence, sentenceTraitsOf } from './cookies'
+import { arenaSnapshot, computeCookies, highestInSentence } from './cookies'
 import { POINT_REASON, grantPoints } from './points'
+import { computeReadingPointsOf, parseWordScoresOf } from './reading-points'
 import { evaluateRewards, type GrantedReward } from './rewards'
 import { recordRead } from './streak'
 import { countedAsRecord } from './record-rule'
@@ -46,7 +47,7 @@ export interface SettleResult {
   /** ⭐ 这一把赚到的饼干（含攻克线 —— 端侧靠它显示「还差 X 分」） */
   cookies: CookieAward
   /** ⭐ 这一把确认得到的积分（只增不减的参与累积，prd §7.6a） */
-  points: { earned: number; factor: number }
+  points: ReadingPointsAward
   rewards: GrantedReward[]
 }
 
@@ -103,29 +104,28 @@ async function settleInner(userId: number, submissionId: string): Promise<Settle
   // ---- ① streak：只算天数（⚠️ 解冻卡已作废；断档改成花饼干补签 / 整段修复，见 prd §7.8）----
   const read = await recordRead(userId, dayKey(row.createdAt))
 
-  // ---- ② 饼干：历史最好分**排除本次提交**（难度/连战是稳定输入）----
-  const [bestSentence, snapshot, traits] = await Promise.all([
+  // ---- ② 饼干 / 积分：历史最好分**排除本次提交**；逐词分按原句词位对齐 ----
+  const [bestSentence, snapshot, points] = await Promise.all([
     highestInSentence(userId, row.articleId, submissionId),
     arenaSnapshot(row.articleId, submissionId),
-    sentenceTraitsOf(row.articleId),
+    computeReadingPointsOf({
+      score,
+      articleId: row.articleId,
+      wordScores: parseWordScoresOf(row.wordScores),
+    }),
   ])
   /**
-   * ⭐ 饼干（用户 2026-12-27 定）：`round(得分 ÷ 10 × 难度系数)` 为基础，
-   *    连战按**这次确认之后**的天数加成（满 7 天 +20% / 30 天 +50% / 360 天 +100%），
-   *    最终单次封顶 20。单词数、名次、7 天一次性里程碑都不再参与。
-   *    ⚠️ 用 `read.state.streakDays`（recordRead 之后）—— 今天刚好连到第 7 天，这一把就享受 +20%。
+   * ⭐ 饼干（用户 2026-12-29 定）：`round(本次句子得分 × 0.01)` 为基础，
+   *    只有新句首次 / 重读严格超过前高（最佳战绩）才发；难度 / 连战 / 名次 / 单词数都不参与。
    */
   const cookies = computeCookies({
     score,
-    difficulty: traits.difficulty,
     highestInSentence: bestSentence,
-    streakDays: read.state.streakDays,
   })
   /**
-   * ⭐ 积分（prd §7.6a）：每一次确认的朗读都给 `round(得分 × 难度系数)`——
-   *    不分新句 / 重读 / 是否破前高，也不带单词数；0 分 = 0 积分。
+   * ⭐ 积分（prd §7.6a）：每一次确认的朗读都给 `round(Σ 单词得分/10 × 音节数)`——
+   *    不分新句 / 重读 / 是否破前高；不再看句子难度（公式见 shared/points.ts）。
    */
-  const points = readingPointsOf({ score, difficulty: traits.difficulty })
 
   // ---- ③ 奖励：规则求值（全部走 grantReward）----
   const rewards = await evaluateRewards({
@@ -146,7 +146,10 @@ async function settleInner(userId: number, submissionId: string): Promise<Settle
         cookiesEarned: cookies.earned,
         cookieMeta: JSON.stringify(cookies.meta),
         pointsEarned: points.earned,
-        pointsMeta: JSON.stringify({ difficulty: traits.difficulty ?? null, factor: points.factor }),
+        pointsMeta: JSON.stringify({
+          wordCount: points.wordCount,
+          syllableCount: points.syllableCount,
+        }),
         streakDelta: JSON.stringify({
           streakDays: read.state.streakDays,
           streakBest: read.state.streakBest,
@@ -202,11 +205,9 @@ async function settleInner(userId: number, submissionId: string): Promise<Settle
     cookies: {
       earned: cookies.earned,
       base: cookies.base,
-      difficultyFactor: cookies.difficultyFactor,
-      streakDays: cookies.streakDays,
-      streakBonus: cookies.streakBonus,
+      isBest: cookies.isBest,
     },
-    points: { earned: points.earned, factor: points.factor },
+    points,
     rewards,
   }
 }

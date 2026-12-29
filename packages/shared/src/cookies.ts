@@ -1,5 +1,3 @@
-import { rankOf } from './level'
-import type { ArticleLevel } from './types/content'
 import { COOKIE_RECHARGE } from './constants/index'
 
 /**
@@ -8,15 +6,14 @@ import { COOKIE_RECHARGE } from './constants/index'
  *
  * ⚠️⚠️ 整段必须是**纯函数**（与它取代的 `growth.ts` 同理）：
  *    结果会**落进 submissions 的快照**，而它依赖「提交那一刻的历史」
- *    （我在这句的历史最好分、当时的连战天数）—— **事后无法重算**。
+ *    （我在这句的历史最好分）—— **事后无法重算**。
  *    写错一次就是永久的数据损坏，所以边界要逐个单测掉。
  *
- * ⭐ 现行发放（用户 2026-12-27 定，prd §7.6）：
- *    · 只有**新句首次确认**或**重读超过自己在这句的前高**才发
- *    · 基础 = round(得分 ÷ 10 × 难度系数)；难度 A1..C2 = 0.5 / 0.6 / 0.7 / 0.8 / 0.9 / 1.0
- *    · 连战加成：满 7 天 +20%、满 30 天 +50%、满 360 天 +100%（按最高档取，不逐档相加）
- *    · 最终 = min(20, round(基础 × (1 + 连战加成)))
- *    ⚠️ 单词数、名次分位、7 天一次性里程碑**都不再参与发放**。
+ * ⭐ 现行发放（用户 2026-12-29 定，prd §7.6）：
+ *    · 只有**新句首次确认**或**重读严格超过自己在这句的前高**才发
+ *    · 基础 = round(本次句子得分 × 0.01)（≥50 分记 1，否则 0）
+ *    · 最终 = 基础 × (本次是最佳战绩 ? 1 : 0)
+ *    ⚠️ 难度系数、连战加成、单次封顶 20 都已取消；连战奖励另行设计（prd §7.6）。
  */
 
 /** ⭐ 分数的最小步长（一位小数）—— 所有"还差多少分"的计算都以它为粒度 */
@@ -84,113 +81,55 @@ export function cookieRechargePriceFen(
 }
 
 /**
- * ⭐ **难度系数**（用户 2026-12-27 定）—— 按 `ArticleLevel` 下标取：
- *    A1 0.5 / A2 0.6 / B1 0.7 / B2 0.8 / C1 0.9 / C2 1.0。
- * ⚠️ 与积分的难度系数（POINT_DIFFICULTY_FACTORS）是两张表，目前各自独立。
- * ⚠️ 认不出的难度按 A1 兜底（不报错也不给 0）。
+ * ⭐ **跟读上榜奖励的系数**（用户 2026-12-29 定）：`round(本次句子得分 × 0.01)`。
+ *    句子得分 0–100 ⇒ 0 或 1；50 分及以上为 1，以下四舍五入为 0。
+ *    ⚠️ 不再有难度系数 / 连战加成 / 单次封顶 20（基础本身最大就是 1）。
  */
-export const COOKIE_DIFFICULTY_FACTORS: readonly number[] = [0.5, 0.6, 0.7, 0.8, 0.9, 1]
-
-export function cookieDifficultyFactorOf(level: ArticleLevel | null | undefined): number {
-  const rank = rankOf(level)
-  return rank === null
-    ? (COOKIE_DIFFICULTY_FACTORS[0] as number)
-    : (COOKIE_DIFFICULTY_FACTORS[rank] ?? (COOKIE_DIFFICULTY_FACTORS[0] as number))
-}
-
-/**
- * ⭐ **连战加成**（用户 2026-12-27 定）—— 按**最高达到的档位**取，不逐档累加：
- *    满 7 天 +20% / 满 30 天 +50% / 满 360 天 +100%。
- * ⚠️ 天数是**这次确认之后**的 `streakDays`（今天读到了第 7 天，这一把就按 +20%）。
- * ⚠️ 断档后下次读连战归 1 ⇒ 回 0% 档；`streakBest` 不影响加成。
- */
-export const COOKIE_STREAK_BONUS_TIERS: readonly { days: number; bonus: number }[] = [
-  { days: 7, bonus: 0.2 },
-  { days: 30, bonus: 0.5 },
-  { days: 360, bonus: 1 },
-]
-
-export function cookieStreakBonusOf(streakDays: number): number {
-  const d = Number(streakDays)
-  if (!Number.isFinite(d) || d <= 0) return 0
-  for (let i = COOKIE_STREAK_BONUS_TIERS.length - 1; i >= 0; i--) {
-    const tier = COOKIE_STREAK_BONUS_TIERS[i]!
-    if (d >= tier.days) return tier.bonus
-  }
-  return 0
-}
-
-/**
- * ⭐ **单次朗读最多发多少饼干**（用户 2026-12-27 定）。
- * ⚠️ 它必须作用在「基础 × 连战加成」**之后**才是真正的封顶；
- *    只截基础金额会让连战加成在顶格时看不出效果。
- */
-export const COOKIE_MAX_PER_READ = 20
+export const COOKIE_BEST_SCORE_FACTOR = 0.01
 
 export interface CookieAwardInput {
-  /** 本次得分 */
+  /** 本次句子得分（0–100） */
   score: number
   /** 我在这句上的历史最好分（**本次之前**）；null / 0 = 还没读过这句 */
   bestInSentence: number | null | undefined
-  /** 这一句的难度档位 */
-  difficulty: ArticleLevel | null | undefined
-  /** ⭐ 这次确认**之后**的连战天数（今天读到了第 7 天，这一把就按满 7 天加成） */
-  streakDays: number
 }
 
 export interface CookieAward {
   /** ⭐ 这一把赚到的饼干（0 = 没有新增） */
   earned: number
-  /** ⭐ 基础饼干（未计连战）= round(得分 ÷ 10 × 难度系数)，0–10 */
+  /** ⭐ 基础（是否最佳战绩之前）= round(本次句子得分 × 0.01)，0–1 */
   base: number
-  /** 难度系数（0.5–1.0）—— 快照留档，金额才能被复核 */
-  difficultyFactor: number
-  /** 这一把用的连战天数（结算后的值） */
-  streakDays: number
-  /** 连战加成（0 / 0.2 / 0.5 / 1）—— 按最高达到的档位取 */
-  streakBonus: number
+  /** 本次是否是最佳战绩（新句首次，或严格超过自己的前高）—— 决定发不发 */
+  isBest: boolean
 }
 
 /**
- * ⭐⭐ **一次结算能拿多少饼干**（用户 2026-12-27 定）：
- *   · 基础 = `round(得分 ÷ 10 × 难度系数)`（0–10）
- *   · 连战加成：满 7 天 +20% / 满 30 天 +50% / 满 360 天 +100%（最高档）
- *   · 最终 = `min(20, round(基础 × (1 + 连战加成)))`
- *   · 新句首次确认发；重读必须**严格超过**自己在这句的已确认前高才发，按本次分数重算。
- *   ⚠️ 单词数 / 名次分位 / 7 天一次性里程碑都不再参与；难度和得分只决定"基础"。
+ * ⭐⭐ **一次结算能拿多少饼干**（用户 2026-12-29 定）：
+ *   · 基础 = `round(本次句子得分 × 0.01)`（0–1：≥50 分记 1，否则 0）
+ *   · 最终 = 基础 × (本次是最佳战绩 ? 1 : 0)
+ *   · 新句首次确认是最佳战绩；重读必须**严格超过**自己在这句的已确认前高（追平 / 退步不发）。
+ *   ⚠️ 难度、连战、排名、单词数都不再参与；连战奖励另行设计（本次不实现）。
  */
 export function cookieAwardOf(input: CookieAwardInput): CookieAward {
-  const factor = cookieDifficultyFactorOf(input.difficulty)
   const best = Number.isFinite(input.bestInSentence ?? NaN)
     ? Math.max(0, Number(input.bestInSentence))
     : 0
   const isNew = input.bestInSentence === null || input.bestInSentence === undefined
-  /** ⚠️ 引擎分是 0–100；夹一下，避免脏数据/越界输入把基础推过封顶线 */
+  /** ⚠️ 引擎分是 0–100；夹一下，避免脏数据/越界输入把基础推过 1 */
   const score = Math.min(100, Math.max(0, Number(input.score) || 0))
-  const streakDays = Math.max(0, Math.floor(Number(input.streakDays) || 0))
-  const streakBonus = cookieStreakBonusOf(streakDays)
-  /**
-   * ⚠️ 先算基础（四舍五入到整块），再乘 `(1 + 加成)`，最后才封顶 20。
-   *    顺序反了会让「单次不超过 20」把连战加成的效果吃掉。
-   */
-  const base = Math.round((score / 10) * factor)
-  const raw = Math.round(base * (1 + streakBonus))
-  const earned = isNew || score > best ? Math.min(COOKIE_MAX_PER_READ, raw) : 0
-  return {
-    earned,
-    base,
-    difficultyFactor: factor,
-    streakDays,
-    streakBonus,
-  }
+  const isBest = isNew || score > best
+  const base = Math.round(score * COOKIE_BEST_SCORE_FACTOR)
+  const earned = isBest ? base : 0
+  return { earned, base, isBest }
 }
 /**
  * ⭐ **这一把的结果属于哪一种形态** —— 底部状态胶囊的文案。
  *
  * 口径（用户 2026-12-02：**没有「85 分攻克线」这个概念了**）：
  *   · 首次读（没有前高）⇒ 拿到饼干：`本句开分，+N 🍪`；否则 `第一次读，再读一遍会更好`
- *   · 超过前高          ⇒ `超越前高，+N 🍪`
+ *   · 超过前高          ⇒ 拿到饼干时 `超越前高，+N 🍪`；没有饼干时只显示 `超越前高`
  *   · 没超前高          ⇒ `差 N 分突破前高`（N = 前高 + 0.1 − 本次，向上取整）
+ * ⚠️ 屏幕文案里永远不出现 `+0 🍪` —— 基础四舍五入为 0 的最佳战绩也不带 +0。
  */
 export type ResultForm = 'first' | 'beat-record' | 'short-of-record'
 
@@ -214,7 +153,9 @@ export function resultFormOf(input: {
       : { form: 'first', text: '第一次读，再读一遍会更好' }
   }
   if (input.score > best) {
-    return { form: 'beat-record', text: '超越前高，+' + input.earned + ' 🍪' }
+    return input.earned > 0
+      ? { form: 'beat-record', text: '超越前高，+' + input.earned + ' 🍪' }
+      : { form: 'beat-record', text: '超越前高' }
   }
   /** 跨过前高要 0.1（分是一位小数），向上取整 —— 说少了会让人练了也过不去 */
   const gap = Math.max(1, Math.ceil(best + SCORE_STEP - input.score))

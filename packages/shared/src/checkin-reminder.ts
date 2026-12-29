@@ -22,7 +22,7 @@ export const CHECKIN_REMINDER_PAGE = 'pages/index/index'
 /** {{thing1.DATA}} 固定文案（thing 字段上限 20 字） */
 export const CHECKIN_REMINDER_ACTIVITY = '金句跟读，每日挑战'
 /** {{thing3.DATA}} 固定文案（thing 字段上限 20 字） */
-export const CHECKIN_REMINDER_TIP = '连续打开天数越多，饼干奖励系数越高。'
+export const CHECKIN_REMINDER_TIP = '连续打开天数越多，连战记录越久。'
 
 /** 下发窗口：北京时间 18:00（含）— 19:00（不含） */
 export const CHECKIN_REMINDER_START_MINUTE = 18 * 60

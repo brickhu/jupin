@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   COOKIES_PER_ENERGY,
-  COOKIE_DIFFICULTY_FACTORS,
-  COOKIE_MAX_PER_READ,
-  COOKIE_STREAK_BONUS_TIERS,
+  COOKIE_BEST_SCORE_FACTOR,
   cookieAwardOf,
-  cookieDifficultyFactorOf,
   cookieRechargePriceFen,
-  cookieStreakBonusOf,
   cookiesForEnergyRefill,
   isValidCookieRechargeQuantity,
   normalizeCookieRechargeQuantity,
@@ -36,20 +32,6 @@ describe('补能量 —— 0.5 块饼干 / 1%（用户 2026-12-27 定）', () =>
     for (const v of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
       expect(cookiesForEnergyRefill(v)).toBe(0)
     }
-  })
-})
-
-describe('cookieDifficultyFactorOf —— 难度系数（用户 2026-12-27 定）', () => {
-  it('A1 0.5 / A2 0.6 / B1 0.7 / B2 0.8 / C1 0.9 / C2 1.0', () => {
-    expect(COOKIE_DIFFICULTY_FACTORS).toEqual([0.5, 0.6, 0.7, 0.8, 0.9, 1])
-    expect((['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const).map((l) => cookieDifficultyFactorOf(l))).toEqual([
-      0.5, 0.6, 0.7, 0.8, 0.9, 1,
-    ])
-  })
-
-  it('难度未知（老内容 / null）按 A1 0.5 兜底 —— 不报错也不给 0', () => {
-    expect(cookieDifficultyFactorOf(null)).toBe(0.5)
-    expect(cookieDifficultyFactorOf(undefined)).toBe(0.5)
   })
 })
 
@@ -95,109 +77,54 @@ describe('cookieRechargeQuantity —— 100 起、按 100 递增（用户 2026-1
   })
 })
 
-describe('cookieStreakBonusOf —— 连战加成（用户 2026-12-27 定）', () => {
-  it('满 7 天 +20%、满 30 天 +50%、满 360 天 +100%', () => {
-    expect(COOKIE_STREAK_BONUS_TIERS.map((t) => t.days)).toEqual([7, 30, 360])
-    for (const d of [0, 1, 6]) expect(cookieStreakBonusOf(d), String(d)).toBe(0)
-    for (const d of [7, 13, 29]) expect(cookieStreakBonusOf(d), String(d)).toBe(0.2)
-    for (const d of [30, 100, 359]) expect(cookieStreakBonusOf(d), String(d)).toBe(0.5)
-    for (const d of [360, 1000]) expect(cookieStreakBonusOf(d), String(d)).toBe(1)
+describe('cookieAwardOf —— 跟读上榜奖励（用户 2026-12-29 定）', () => {
+  it('系数 0.01：基础 = round(本次句子得分 × 0.01)，≥50 分记 1，否则 0', () => {
+    expect(COOKIE_BEST_SCORE_FACTOR).toBe(0.01)
+    expect(cookieAwardOf({ score: 100, bestInSentence: null }).base).toBe(1)
+    expect(cookieAwardOf({ score: 50, bestInSentence: null }).base).toBe(1) // round(0.5) = 1
+    expect(cookieAwardOf({ score: 49.9, bestInSentence: null }).base).toBe(0)
+    expect(cookieAwardOf({ score: 0, bestInSentence: null }).base).toBe(0)
   })
 
-  it('⭐ 按最高达到的档位取，不逐档累加：满 30 天是 +50%（不是 20+50），满 360 天是 +100%', () => {
-    expect(cookieStreakBonusOf(30)).toBe(0.5)
-    expect(cookieStreakBonusOf(360)).toBe(1)
+  it('新句首次与严格破前高才发；追平 / 退步不发（isBest 同步）', () => {
+    expect(cookieAwardOf({ score: 88, bestInSentence: null })).toEqual({ earned: 1, base: 1, isBest: true })
+    expect(cookieAwardOf({ score: 88, bestInSentence: 80 })).toEqual({ earned: 1, base: 1, isBest: true })
+    expect(cookieAwardOf({ score: 80, bestInSentence: 80 })).toEqual({ earned: 0, base: 1, isBest: false })
+    expect(cookieAwardOf({ score: 75, bestInSentence: 80 })).toEqual({ earned: 0, base: 1, isBest: false })
   })
 
-  it('0 / 负数 / 非数字不产生加成（不会算出负加成）', () => {
-    for (const v of [0, -7, Number.NaN, Number.POSITIVE_INFINITY]) {
-      expect(cookieStreakBonusOf(v)).toBe(0)
-    }
-  })
-})
-
-describe('cookieAwardOf —— 基础 × 连战，单次封顶 20', () => {
-  const input = {
-    difficulty: 'B1' as const,
-    bestInSentence: null as number | null,
-    streakDays: 1,
-  }
-
-  it('基础 = round(得分 ÷ 10 × 难度系数)：B1 80 分 = 6、A1 90 分 = 5、C2 80 分 = 8、A2 33 分 = 2', () => {
-    expect(cookieAwardOf({ ...input, score: 80 }).earned).toBe(6) // round(8 × 0.7) = round(5.6)
-    expect(cookieAwardOf({ ...input, difficulty: 'A1', score: 90 }).earned).toBe(5) // round(9 × 0.5) = 4.5
-    expect(cookieAwardOf({ ...input, difficulty: 'C2', score: 80 }).earned).toBe(8) // round(8 × 1.0)
-    expect(cookieAwardOf({ ...input, difficulty: 'A2', score: 33 }).earned).toBe(2) // round(3.3 × 0.6) = 1.98
+  it('最佳战绩但基础取整为 0（<50 分）：earned = 0，base 仍留 0', () => {
+    expect(cookieAwardOf({ score: 40, bestInSentence: 30 })).toEqual({ earned: 0, base: 0, isBest: true })
+    expect(cookieAwardOf({ score: 40, bestInSentence: null })).toEqual({ earned: 0, base: 0, isBest: true })
   })
 
-  it('⭐ 单词数不再参与：结果里没有 wordCount，金额只由 得分/难度/连战 决定', () => {
-    const a = cookieAwardOf({ ...input, score: 80 })
-    expect(a).not.toHaveProperty('wordCount')
-    expect(Object.keys(a).sort()).toEqual(
-      ['base', 'difficultyFactor', 'earned', 'streakBonus', 'streakDays'].sort(),
-    )
-    // 同一个输入永远同一个结果（纯函数）
-    expect(cookieAwardOf({ ...input, score: 80 })).toEqual(a)
+  it('没有难度 / 连战 / 封顶字段：金额只由 本次得分与是否最佳战绩 决定', () => {
+    const a = cookieAwardOf({ score: 80, bestInSentence: null })
+    expect(Object.keys(a).sort()).toEqual(['base', 'earned', 'isBest'])
+    expect(cookieAwardOf({ score: 80, bestInSentence: null })).toEqual(a)
+    // 越界分数夹在 100：最多仍是 1 块（旧口径的封顶 20 已取消，基础本身最大 1）
+    expect(cookieAwardOf({ score: 999, bestInSentence: null })).toEqual({ earned: 1, base: 1, isBest: true })
   })
 
-  it('⭐ 连战加成（按这次确认后的天数）：A2 80 分基础 5 → 1 天 5 / 7 天 6 / 30 天 8 / 360 天 10', () => {
-    const at = (streakDays: number) =>
-      cookieAwardOf({ score: 80, difficulty: 'A2', bestInSentence: null, streakDays }).earned
-    expect(at(1)).toBe(5)
-    expect(at(7)).toBe(6) // round(5 × 1.2)
-    expect(at(30)).toBe(8) // round(5 × 1.5) = 7.5 → 8
-    expect(at(360)).toBe(10) // round(5 × 2)
-  })
-
-  it('⭐ 单次封顶 20：C2 100 分满连战 360 天 = 20；越界脏分数也不超过 20', () => {
-    expect(COOKIE_MAX_PER_READ).toBe(20)
-    expect(
-      cookieAwardOf({ score: 100, difficulty: 'C2', bestInSentence: null, streakDays: 360 }).earned,
-    ).toBe(20)
-    expect(
-      cookieAwardOf({ score: 999, difficulty: 'C2', bestInSentence: null, streakDays: 360 }).earned,
-    ).toBe(20)
-  })
-
-  it('重读：没超前高 = 0；严格超过 = 按本次分数重算；追平不算', () => {
-    expect(cookieAwardOf({ ...input, score: 88, bestInSentence: 80 }).earned).toBe(6) // round(8.8 × 0.7) = 6.16 → 6
-    expect(cookieAwardOf({ ...input, score: 80, bestInSentence: 80 }).earned).toBe(0)
-    expect(cookieAwardOf({ ...input, score: 75, bestInSentence: 80 }).earned).toBe(0)
-  })
-
-  it('重读没超前高时，即使连战加成很高也不发（加成只作用于“该发”的成绩）', () => {
-    expect(
-      cookieAwardOf({ score: 80, difficulty: 'B1', bestInSentence: 90, streakDays: 360 }).earned,
-    ).toBe(0)
-  })
-
-  it('难度未知（老内容 / null）按 A1 0.5：90 分 = 5', () => {
-    expect(cookieAwardOf({ ...input, difficulty: null, score: 90 }).earned).toBe(5)
-    expect(cookieAwardOf({ ...input, difficulty: undefined, score: 90 }).earned).toBe(5)
-  })
-
-  it('⚠️ 脏数据不抛：分数非数字当 0；前高非数字当 0（仍算一次重读）', () => {
-    expect(cookieAwardOf({ ...input, score: Number.NaN }).earned).toBe(0)
-    expect(cookieAwardOf({ ...input, score: 90, bestInSentence: Number.NaN }).earned).toBeGreaterThan(0)
-  })
-
-  it('快照字段可解释：base / difficultyFactor / streakDays / streakBonus', () => {
-    const a = cookieAwardOf({ score: 80, difficulty: 'B2', bestInSentence: null, streakDays: 30 })
-    expect(a).toMatchObject({
-      base: 6, // round(8 × 0.8) = 6.4 → 6
-      difficultyFactor: 0.8,
-      streakDays: 30,
-      streakBonus: 0.5,
-      earned: 9, // round(6 × 1.5)
+  it('脏数据不抛：分数非数字当 0；前高非数字当 0（仍算一次重读）', () => {
+    expect(cookieAwardOf({ score: Number.NaN, bestInSentence: null })).toEqual({
+      earned: 0,
+      base: 0,
+      isBest: true,
+    })
+    expect(cookieAwardOf({ score: 90, bestInSentence: Number.NaN })).toMatchObject({
+      earned: 1,
+      base: 1,
+      isBest: true,
     })
   })
 })
 
 describe('resultFormOf —— 只看前高（没有「85 分攻克线」）', () => {
   it('⭐ 首次读 · 拿到饼干 ⇒ 本句开分 +N', () => {
-    const r = resultFormOf({ score: 99.2, earned: 8, previousBest: null })
+    const r = resultFormOf({ score: 99.2, earned: 1, previousBest: null })
     expect(r.form).toBe('first')
-    expect(r.text).toBe('本句开分，+8 🍪')
+    expect(r.text).toBe('本句开分，+1 🍪')
   })
 
   it('首次读 · 没拿到 ⇒ 鼓励再读一遍，不提任何分数线', () => {
@@ -207,10 +134,12 @@ describe('resultFormOf —— 只看前高（没有「85 分攻克线」）', ()
     expect(r.text).not.toContain('85')
   })
 
-  it('⭐ 超过前高 ⇒ 超越前高 +N', () => {
-    const r = resultFormOf({ score: 94.7, earned: 9, previousBest: 90 })
+  it('⭐ 超过前高 ⇒ 超越前高 +N；最佳战绩但无饼干时不出现 +0', () => {
+    const r = resultFormOf({ score: 94.7, earned: 1, previousBest: 90 })
     expect(r.form).toBe('beat-record')
-    expect(r.text).toBe('超越前高，+9 🍪')
+    expect(r.text).toBe('超越前高，+1 🍪')
+    const noCookie = resultFormOf({ score: 40, earned: 0, previousBest: 30 })
+    expect(noCookie).toEqual({ form: 'beat-record', text: '超越前高' })
   })
 
   it('差 N 分突破前高（跨过前高要 0.1，向上取整）', () => {
@@ -225,6 +154,7 @@ describe('resultFormOf —— 只看前高（没有「85 分攻克线」）', ()
       { score: 40, earned: 0, previousBest: null },
       { score: 91, earned: 0, previousBest: 92 },
       { score: 60, earned: 0, previousBest: 70 },
+      { score: 45, earned: 0, previousBest: 40 },
     ]
     for (const c of cases) {
       const t = resultFormOf(c).text

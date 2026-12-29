@@ -18,8 +18,12 @@ const CLIENT = read('../../../miniprogram/src/lib/api/client.ts')
 
 /** 积分：只增不减的参与累积（prd §7.6a，用户 2026-12-23 定） */
 describe('积分 · 记账与结算（规则见 shared/points.ts 的纯函数与单测）', () => {
-  it('⭐ settle 按 得分 × 难度系数 算积分并落快照，同一事务里入账；幂等键是提交 id', () => {
-    expect(SETTLE).toContain('readingPointsOf({ score, difficulty: traits.difficulty })')
+  it('⭐ settle 按逐词得分 × 音节数算积分并落快照，同一事务里入账；幂等键是提交 id', () => {
+    expect(SETTLE).toContain('computeReadingPointsOf({')
+    expect(SETTLE).toContain('wordScores: parseWordScoresOf(row.wordScores)')
+    expect(SETTLE).not.toContain('readingPointsOf({ score, difficulty')
+    expect(SETTLE).toContain('wordCount: points.wordCount')
+    expect(SETTLE).toContain('syllableCount: points.syllableCount')
     expect(SETTLE).toContain('pointsEarned: points.earned')
     expect(SETTLE).toContain('pointsMeta: JSON.stringify(')
     const grantAt = SETTLE.indexOf('await grantPoints(tx, {')
@@ -75,8 +79,8 @@ describe('积分流水（GET /api/user/points）', () => {
   })
 })
 
-/** 背单词只发积分、不发饼干；连战每满 7 天发饼干（prd §7.6 / §7.6a / §7.12） */
-describe('背单词积分化 + 连战里程碑', () => {
+/** 背单词只发积分、不发饼干；连战奖励另行设计，本次不实现（prd §7.6 / §7.6a / §7.12） */
+describe('背单词积分化 + 连战无一次性里程碑', () => {
   it('⭐ 复习结算按答对词数发积分（每个答对词 2 分），不再按正确率 / 不设每日上限', () => {
     expect(VOCAB).toContain('vocabReviewPointsOf({ correctWords })')
     expect(VOCAB).toContain('pointsEarned: granted.delta')
@@ -96,8 +100,11 @@ describe('背单词积分化 + 连战里程碑', () => {
     expect(COOKIES_SERVER).not.toContain('vocab_review_session')
   })
 
-  it('⭐ 连战按结算后的 streakDays 加成；7 天一次性里程碑（200 块）已取消', () => {
-    expect(SETTLE).toContain('streakDays: read.state.streakDays')
+  it('⭐ 饼干不再有连战加成 / 难度系数；7 天一次性里程碑（200 块）也不存在', () => {
+    expect(SETTLE).toContain('const cookies = computeCookies({')
+    expect(SETTLE).toContain('highestInSentence: bestSentence')
+    expect(SETTLE).not.toContain('difficulty: traits.difficulty')
+    expect(SETTLE).not.toContain('streakBonus')
     expect(SETTLE).not.toContain('streakMilestoneOf')
     expect(SETTLE).not.toContain('cookiesWithMilestone')
     expect(SETTLE).not.toContain('streakMilestone')

@@ -413,16 +413,14 @@ export const CookieViewSchema = z
 
 /**
  * ⭐ 这一把赚到的饼干 —— 结果页那一行。
- * ⚠️ 没有「85 分攻克线」（用户 2026-12-02 定）：最终 = min(20, round(基础 × (1 + 连战加成)))，
- *    基础 = round(得分 ÷ 10 × 难度系数)。
+ * ⚠️ 没有「85 分攻克线」：用户 2026-12-29 定 `基础 = round(本次句子得分 × 0.01)`，
+ *    `最终 = 基础 × (本次是最佳战绩 ? 1 : 0)`；难度 / 连战 / 单次封顶 20 都取消。
  */
 export const CookieAwardViewSchema = z
   .object({
     earned: z.number().int(),
     base: z.number().int(),
-    difficultyFactor: z.number(),
-    streakDays: z.number().int(),
-    streakBonus: z.number(),
+    isBest: z.boolean(),
   })
   .openapi('CookieAwardView')
 
