@@ -27,12 +27,6 @@
 
 ## 在做
 
-- [ ] **B498** **清理死接口 / 死调用，并修正接口守卫与路由归属**
-  · 删除无人调用的 `GET /api/auth/session` 路由、其服务/测试夹具和契约测试中的错误豁免；商店下单继续用请求体 `code` 刷新 `session_key`。删除 `GET /api/articles/latest`、客户端 `fetchLatestCards`、`LatestCardsResponse` 及其无实际消费者的夹具/注释。
-  · `/api/users`、管理端手工运维接口（如 `/api/admin/articles/{id}/envelope`）、cron、支付回调分别按真实理由登记，不删除有明确运维用途的接口；把 `/api/user/article-events` 从公开的 `playlistRoutes` 移到 `userPlaylistRoutes`（或独立的已鉴权路由），不再依赖全局中间件兜底。
-  · 加强 `api-contract-guard`：一个未调用的客户端导出函数不能靠函数体内的路径字符串让接口误判“有人用”；内部复用 helper 单独显式豁免。相关 OpenAPI、docs、测试同步。
-  **做完的标志**：死接口/死调用无残留，运维专用接口理由准确，article-events 的注册位置与鉴权命名空间一致；契约测试能抓住“路由仅被未调用函数引用”的情况；commit 带 `plan B498`。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -4036,6 +4030,12 @@
   · 主动查单与支付推送两条路径都从平台回包取实付 `order_fee` 交给 `deliverOrder`；能量、无限能量包、饼干一律要求实付金额等于订单金额，缺失或不等时拒绝发货、告警并保留待人工核对，不能因为不是饼干订单就跳过对账。
   · 补 mock 查单/推送测试：各商品金额相等、少付、多付、缺少金额字段、重复回调都验证不会错发货或重复发货；同步支付设计与代码注释。
   **做完的标志**：非饼干订单不再存在金额对账缺口，缺金额不会静默发货；测试与文档通过；commit 带 `plan B497`。
+
+- [x] **B498** **清理死接口 / 死调用，并修正接口守卫与路由归属**
+  · 删除无人调用的 `GET /api/auth/session` 路由、其服务/测试夹具和契约测试中的错误豁免；商店下单继续用请求体 `code` 刷新 `session_key`。删除 `GET /api/articles/latest`、客户端 `fetchLatestCards`、`LatestCardsResponse` 及其无实际消费者的夹具/注释。
+  · `/api/users`、管理端手工运维接口（如 `/api/admin/articles/{id}/envelope`）、cron、支付回调分别按真实理由登记，不删除有明确运维用途的接口；把 `/api/user/article-events` 从公开的 `playlistRoutes` 移到 `userPlaylistRoutes`（或独立的已鉴权路由），不再依赖全局中间件兜底。
+  · 加强 `api-contract-guard`：一个未调用的客户端导出函数不能靠函数体内的路径字符串让接口误判“有人用”；内部复用 helper 单独显式豁免。相关 OpenAPI、docs、测试同步。
+  **做完的标志**：死接口/死调用无残留，运维专用接口理由准确，article-events 的注册位置与鉴权命名空间一致；契约测试能抓住“路由仅被未调用函数引用”的情况；commit 带 `plan B498`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
