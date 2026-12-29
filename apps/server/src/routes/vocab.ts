@@ -221,30 +221,23 @@ const sessionRoute = createRoute({
   method: 'get',
   path: '/review',
   tags: ['我的'],
-  summary: '取一次复习会话（到期卡 / 随便复习）',
+  summary: '取一次复习会话（未掌握词里 dueAt 最早的前 20 个，不限到期时间）',
   security: [{ userToken: [] }],
-  request: {
-    query: z.object({
-      /** due = 到期（进结算）；extra = 随便复习（不进结算） */
-      mode: z.enum(['due', 'extra']).optional(),
-    }),
-  },
   responses: {
     200: {
       content: { 'application/json': { schema: VocabReviewSessionResponseSchema } },
-      description: '成功（cards 为空 = 今天没有到期的词）',
+      description: '成功（cards 为空 = 没有可复习的未掌握词 / 词典词条缺失）',
     },
   },
 })
 
 vocabRoutes.openapi(sessionRoute, async (c) => {
-  const mode = c.req.valid('query').mode ?? 'due'
-  const data = await reviewSession(c.get('userId'), mode)
+  const data = await reviewSession(c.get('userId'))
   return c.json({ ok: true as const, data }, 200)
 })
 
 /**
- * ⭐ **整场复习结束后的结算** —— 饼干在这里**一次性下发**（用户 2026-12-14 定）。
+ * ⭐ **整场复习结束后的结算** —— 积分在这里**一次性下发**，不发饼干。
  *
  * ⚠️ 必须排在 `POST /:word/review` 之前：这两条都是 POST，
  *    虽然路径段数不同（`/review/settle` vs `/:word/review`），但先声明更稳。
@@ -302,8 +295,6 @@ const reviewRoute = createRoute({
             chosen: z.string(),
             /** 答题用时（毫秒）；只影响记忆曲线的质量分 */
             elapsedMs: z.number().int().nonnegative().optional(),
-            /** 来自哪种会话（extra 不发饼干） */
-            mode: z.enum(['due', 'extra']).optional(),
             /** ⭐ 端侧幂等键：同一张卡的所有重试复用同一个值 */
             attemptId: z.string().max(64).optional(),
             /** ⭐ 这一场复习的 id（整场复用；结算按它捞人） */
@@ -316,7 +307,7 @@ const reviewRoute = createRoute({
   responses: {
     200: {
       content: { 'application/json': { schema: VocabReviewResultSchema } },
-      description: '成功（correct / 下次到期时间都以服务端为准；饼干在整场结算时发）',
+      description: '成功（correct / 下次到期时间都以服务端为准；积分在整场结算时发）',
     },
     400: errorResponse('词形或答案不合法'),
     404: errorResponse('这个词不在生词本里'),
@@ -334,7 +325,6 @@ vocabRoutes.openapi(reviewRoute, async (c) => {
   const data = await reviewVocabWord(c.get('userId'), word, {
     chosen,
     elapsedMs: body.elapsedMs,
-    mode: body.mode,
     attemptId: body.attemptId,
     sessionId: body.sessionId,
   })

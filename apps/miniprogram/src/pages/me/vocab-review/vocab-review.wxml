@@ -18,11 +18,9 @@
   </view>
 
   <block wx:else>
-    <!-- 没有卡：0 到期（可随便复习）或生词本为空 -->
+    <!-- 没有卡：没有可复习的未掌握词（或词条缺失） -->
     <view wx:if="{{phase === 'done' && cards.length === 0}}" class="card p-5 mt-3 flex flex-col items-center">
       <text class="text-sm text-page-on/65 text-center leading-[1.6]">{{emptyText}}</text>
-      <view wx:if="{{mode === 'due'}}" class="mt-4 w-full h-88 rounded-full bg-primary text-primary-on flex items-center justify-center text-sm"
-            bindtap="onExtra" hover-class="active__opacity-60">{{copy.reviewTenWords}}</view>
       <view class="mt-2 w-full h-88 rounded-full bg-page-2 text-page-on flex items-center justify-center text-sm"
             bindtap="onBack" hover-class="active__opacity-60">{{copy.backToVocab}}</view>
     </view>

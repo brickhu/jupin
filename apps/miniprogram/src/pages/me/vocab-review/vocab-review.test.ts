@@ -14,6 +14,15 @@ const STEPS = read(DIR + '../../../lib/flashies-steps.ts')
  * （flashies-three 的 `points` 场景：自转的 3D 积分星，用户 2026-12-24 定）。
  */
 describe('生词复习的积分奖励（积分 Flash：points 场景）', () => {
+  it('没有到期 / 小考模式：直接取复习会话，空态只留返回', () => {
+    expect(TS).toContain('fetchVocabReview()')
+    expect(TS).not.toContain('mode')
+    expect(TS).not.toContain('onExtra')
+    expect(WXML).not.toContain('reviewTenWords')
+    expect(WXML).not.toContain('onExtra')
+    expect(TS).toContain("submitVocabReview(\n        card.word,\n        chosen,\n        elapsedMs,")
+  })
+
   it('复用共享的 pointsFlowStep 视图，接入 flashies-three，不自己画星星', () => {
     expect(TS).toContain('pointsFlowStep(points, total)')
     expect(TS).toContain('showPointsFlashies(points: number, total: number)')

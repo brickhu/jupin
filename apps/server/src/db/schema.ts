@@ -1632,7 +1632,7 @@ export const vocabWords = mysqlTable('vocab_words', {
   repetitions: int('repetitions').notNull().default(0),
   /** 累计答错次数（只增） */
   lapses: int('lapses').notNull().default(0),
-  /** 下次可进入小考的**精确时刻**（不是自然日）；由小考周期决定（待完成=now，等待下次=nextExamAt） */
+  /** SM-2 下次复习的**精确时刻**（不是自然日）；只用于列表提示与复习顺序，不再限制何时可复习 */
   dueAt: datetime('due_at', { mode: 'date', fsp: 3 }).notNull(),
   lastReviewedAt: datetime('last_reviewed_at', { mode: 'date', fsp: 3 }),
   /** 已掌握 = 不再进复习（用户手动标，不由算法自动判） */
@@ -1675,8 +1675,8 @@ export const vocabReviews = mysqlTable('vocab_reviews', {
   sessionId: varchar('session_id', { length: 64 }),
   correct: boolean('correct').notNull(),
   /**
-   * ⭐ 答这一题时**这个词是否真的到期**（并且是 due 会话）——
-   *    只有它 + correct 才进结算。提前复习（extra）即使词到期也记 false。
+   * ⭐ 答这一题时**这个词是否真的到期** —— 只作历史留档；
+   *    2026-12-29 起结算不再看它，也不再区分 due / extra 会话。
    */
   wasDue: boolean('was_due').notNull().default(false),
   /** SM-2 质量分 0–5 */
@@ -1701,12 +1701,8 @@ export const vocabReviews = mysqlTable('vocab_reviews', {
 ])
 
 /**
- * ⭐ **生词小考完成记录**（用户 2026-12-14 定）—— 一场完成的小考一行。
- *
- * · `wordCount` = 这场小考的单词数（首页已完成态的大数字）；
- * · `nextExamAt = completedAt + 24h`（用户：完成后倒计时重置为 24 小时）；
- * · `sessionId` 唯一：同一场重试结算不能再次重置倒计时；
- * · 只有**到期小考**（due）打卡，随机抽查（extra）不记录、不影响周期。
+ * ⚠️ **历史表：生词小考完成记录**（2026-12-14 定，2026-12-29 起不再写入）。
+ *    小考周期 / 24h 倒计时已取消；表保留只为历史数据，不再被服务读取或写入。
  */
 export const vocabExams = mysqlTable('vocab_exams', {
   id: int('id').autoincrement().primaryKey(),

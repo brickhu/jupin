@@ -347,11 +347,8 @@ export const COPY = {
     meVocab: {
       added: '已添加',
       masteredMiddle: '个掌握，',
-      nextQuizPrefix: '下次小考：',
-      quizDoneSuffix: '个生词小考已完成',
-      quizPendingSuffix: '个生词小考待完成',
-      quizRewardPoints: `完成小考赚${TERMS.points}`,
-      randomCheck: '随机抽查',
+      reviewButton: `${TERMS.review}生词`,
+      reviewableSuffix: `个生词待${TERMS.review}`,
       retry: '重试',
       toMasterSuffix: '个待掌握',
       vocabBook: TERMS.vocabBook,
@@ -393,7 +390,6 @@ export const COPY = {
       nextOne: '继续下一个',
       retry: '重试',
       retrySettle: '重试结算',
-      reviewTenWords: `随便${TERMS.review} 10 个词`,
       saving: '保存中…',
       settling: '结算中…',
       viewResult: '查看结果',
@@ -1127,10 +1123,6 @@ export const COPY = {
         repairFailureTextOf2: `现在无法${TERMS.repair}`,
         repairPlanDatesTextOf: '共 ',
       },
-      // pages/me/lib/vocab-exam.ts
-      meLibVocabExam: {
-        examCountdownTextOf: '小时',
-      },
       // pages/me/lib/vocab-view.ts
       meLibVocabView: {
         dueTextOf: '明天',
@@ -1184,12 +1176,10 @@ export const COPY = {
       },
       // pages/me/vocab-review/vocab-review.ts
       meVocabReview: {
+        empty: `暂时没有可以${TERMS.review}的生词`,
         leaveAfterSettle: `${TERMS.points} +`,
         leaveAfterSettle2: ' 已到账',
         leaveAfterSettle3: `${TERMS.review}完成`,
-        load: '有 ',
-        load2: ' 个词到期，但词典数据还没准备好。稍后再试一次。',
-        load3: `今天没有到期的词。想多练几个，可以随便${TERMS.review} 10 个。`,
         load4: `${TERMS.review}生词 (`,
         settleAndFinish: '结算失败，点重试',
         submitAnswer: '没保存成功，点重试',

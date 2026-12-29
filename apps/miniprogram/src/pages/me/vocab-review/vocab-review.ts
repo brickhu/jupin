@@ -24,7 +24,7 @@ import { COPY } from '../../../copy/zh-CN'
 /**
  * ⭐ 生词复习卡（prd §7.12）—— 「听发音 + 看中文，选英文」。
  *
- * 流程：取到期卡（最多 20）→ 一张一张答 → 答完立刻落库 → **整场结束后结算积分**。
+ * 流程：取未掌握词里 dueAt 最早的前 20 个 → 一张一张答 → 答完立刻落库 → **整场结束后结算积分**。
  *
  * ⚠️⚠️ 四个不能省的行为：
  *   ① **即时提交**：每答一题就 POST，不攒到最后 —— 中途退出不丢已经答过的；
@@ -34,14 +34,14 @@ import { COPY } from '../../../copy/zh-CN'
  *   ④ **复习只发积分、不发饼干**（prd §7.6a / §7.12）：结算成功且积分 > 0 时走**积分 Flash**
  *      （flashies-three 的 `points` 场景：自转的 3D 积分星，用户 2026-12-24 定）；
  *      积分 = 0（全错 / 没题）不弹，直接返回生词本。
- * ⚠️ 来源是「一键复习」还是「随便复习」决定进不进结算（`mode` 随每次提交带上）。
+ * ⚠️ 2026-12-29 起不再有到期 / 小考周期限制：点生词本「复习生词」直接进来，
+ *    取未掌握词里 dueAt 最早的前 20 个（未到期也取）；整场结束统一结算积分。
  * ⚠️ 自动播发音是这张卡的题面，不是锦上添花 —— 听不到就答不了，所以给显式播放钮兜底。
  */
 
 type Phase = 'answering' | 'feedback' | 'done'
 
 interface SessionState {
-  mode: 'due' | 'extra'
   cards: VocabReviewCard[]
   index: number
   current: VocabReviewCard | null
@@ -80,9 +80,8 @@ interface SessionState {
   settleError: string
 }
 
-function blankSession(mode: 'due' | 'extra'): SessionState {
+function blankSession(): SessionState {
   return {
-    mode,
     cards: [],
     index: 0,
     current: null,
@@ -124,20 +123,18 @@ Page({
     progressCells: [] as string[],
     /** 结果页：每张卡一行 */
     resultRows: [] as ReviewResultRow[],
-    ...blankSession('due'),
+    ...blankSession(),
   },
 
   /** 这一张卡是什么时候出现的（算答题用时） */
   shownAt: 0,
   /** 本页的会话状态快照（与 data 同源，避免模板里算） */
-  session: blankSession('due'),
+  session: blankSession(),
   /** flashies-three 积分到账全屏是否正在显示（页面侧标记：done / interrupt / failed 只收尾一次） */
   flashiesOpen: false,
-  onLoad(options?: Record<string, string | undefined>) {
+  onLoad() {
     this.setData({ navTop: navPadTop() })
-    const mode = options?.mode === 'extra' ? 'extra' : 'due'
-    this.session = blankSession(mode)
-    this.setData({ mode })
+    this.session = blankSession()
     void this.load()
   },
 
@@ -152,27 +149,19 @@ Page({
     if (this.flashiesOpen) this.onFlashiesInterrupt()
   },
 
-  /** 取一次会话（due / extra），拿到卡后展示第一张 */
+  /** 取一次会话（所有未掌握词里 dueAt 最早的前 20 个；无常住时长 / 到期限制），拿到卡后展示第一张 */
   async load() {
     this.setData({ loading: true, error: '' })
     try {
-      const mode = this.data.mode === 'extra' ? 'extra' : 'due'
-      const res = await fetchVocabReview(mode)
-      const session = blankSession(res.mode)
+      const res = await fetchVocabReview()
+      const session = blankSession()
       session.cards = res.cards
       session.results = new Array(res.cards.length).fill(null)
       session.sessionId = newRequestId('vocab-session')
-      session.emptyText =
-        res.mode === 'extra'
-          ? COPY.messages.common.vocabEmptyHint
-          : res.dueCount > 0
-            /** 有到期词却拼不出卡：词典词条缺失（极少见），别把它说成"没有到期" */
-            ? COPY.messages.pages.meVocabReview.load + res.dueCount + COPY.messages.pages.meVocabReview.load2
-            : COPY.messages.pages.meVocabReview.load3
+      session.emptyText = COPY.messages.pages.meVocabReview.empty
       this.session = session
       this.setData({
         loading: false,
-        mode: res.mode,
         cards: res.cards,
         emptyText: session.emptyText,
         phase: res.cards.length === 0 ? 'done' : 'answering',
@@ -332,7 +321,6 @@ Page({
         card.word,
         chosen,
         elapsedMs,
-        this.session.mode,
         this.session.attemptId,
         this.session.sessionId,
       )
@@ -522,13 +510,6 @@ Page({
       icon: 'none',
     })
     this.onBack()
-  },
-
-  /** 0 到期时的兜底：换成随便复习 */
-  onExtra() {
-    this.session = blankSession('extra')
-    this.setData({ mode: 'extra', phase: 'answering', cards: [], current: null })
-    void this.load()
   },
 
   onBack() {

@@ -8,10 +8,8 @@
  *    这样"选项怎么选"可以单测（随机数也由调用方注入）。
  */
 
-/** 一次复习最多取多少个到期词（prd §7.12：一次会话 20 个上限） */
+/** 一次复习最多取多少个未掌握词（prd §7.12：一次会话 20 个上限） */
 export const VOCAB_REVIEW_LIMIT = 20
-/** 「随便复习」最多取多少个（不必到期、不改变小考周期） */
-export const VOCAB_EXTRA_LIMIT = 10
 /** 卡片选项数（1 个正确 + 3 个干扰） */
 export const VOCAB_OPTION_COUNT = 4
 /** 卡片正面最多显示几条义项（再多就成词典页了） */
@@ -134,4 +132,3 @@ export function pickVocabOptions(
 
   return shuffled([word, ...picked], random)
 }
-

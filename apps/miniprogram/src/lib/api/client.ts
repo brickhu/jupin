@@ -1322,37 +1322,33 @@ export function setVocabMastered(word: string, mastered: boolean): Promise<Vocab
   )
 }
 
-/** 取一次复习会话（due = 到期，发饼干；extra = 随便复习，不发） */
-export function fetchVocabReview(mode: 'due' | 'extra' = 'due'): Promise<VocabReviewSessionResponse> {
-  return request<VocabReviewSessionResponse>(
-    '/api/user/vocab/review?mode=' + encodeURIComponent(mode),
-    { budgetMs: LAUNCH_BUDGET_MS },
-  )
+/** 取一次复习会话（所有未掌握词里 dueAt 最早的前 20 个，无常住时长限制） */
+export function fetchVocabReview(): Promise<VocabReviewSessionResponse> {
+  return request<VocabReviewSessionResponse>('/api/user/vocab/review', { budgetMs: LAUNCH_BUDGET_MS })
 }
 
-/** 提交一次复习答案（对错与饼干都由服务端判） */
+/** 提交一次复习答案（对错由服务端判；积分在整场结束后统一结算） */
 export function submitVocabReview(
   word: string,
   chosen: string,
   elapsedMs: number,
-  mode: 'due' | 'extra',
   /** ⭐ 幂等键：同一张卡的所有重试复用同一个值（重试不会重复推进曲线） */
   attemptId: string,
-  /** ⭐ 整场复习的 id（结算时按它一次性下发饼干） */
+  /** ⭐ 整场复习的 id（结算时按它一次性下发积分） */
   sessionId: string,
 ): Promise<VocabReviewResult> {
   return request<VocabReviewResult>(
     '/api/user/vocab/' + encodeURIComponent(word) + '/review',
     {
       method: 'POST',
-      data: { chosen, elapsedMs, mode, attemptId, sessionId },
+      data: { chosen, elapsedMs, attemptId, sessionId },
       budgetMs: LAUNCH_BUDGET_MS,
     },
   )
 }
 
 /**
- * ⭐ **整场复习结束后结算饼干**（完成后一次性下发）。
+ * ⭐ **整场复习结束后结算积分**（完成后一次性下发，不发饼干）。
  *
  * ⚠️ 幂等：同一个 `sessionId` 重复调用返回上一次的金额（超时重试不会多发）。
  * ⚠️ `earned: 0` 时**不弹 flashies** —— 没拿到就不显示（prd §7.6）。

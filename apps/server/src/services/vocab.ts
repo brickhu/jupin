@@ -3,7 +3,6 @@ import { randomUUID } from 'node:crypto'
 import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm'
 import {
   POINTS_PER_CORRECT_WORD,
-  VOCAB_EXTRA_LIMIT,
   VOCAB_REVIEW_LIMIT,
   cleanVocabWord,
   easeFromStored,
@@ -14,7 +13,6 @@ import {
   vocabReviewPointsOf,
   type DictEntryView,
   type VocabCandidate,
-  type VocabExamState,
   type VocabItem,
   type VocabReviewCard,
   type VocabReviewResult,
@@ -23,7 +21,7 @@ import {
 } from '@jushuo/shared'
 
 import { db, type Executor } from '../db'
-import { articles, dictEntries, users, vocabExams, vocabReviews, vocabWords } from '../db/schema'
+import { articles, dictEntries, users, vocabReviews, vocabWords } from '../db/schema'
 import { lookupDictEntry } from './dict'
 import { dictAudioRefsOfKeys } from './dict-audio'
 import { POINT_REASON, grantPoints, readPoints } from './points'
@@ -39,8 +37,8 @@ import { POINT_REASON, grantPoints, readPoints } from './points'
  * ## 几个刻意的决定
  *
  * · **只存单词**，不存来源句子（用户 2026-12-14 定）—— 复习卡不回答"出自哪句"。
- * · **小考周期**：新词加入时若小考待完成 → 立刻加入本次（`due_at = now`）；
- *   若刚完成小考、等下一场 → `due_at = nextExamAt`（下次小考）；见 vocabExamStateOf。
+ * · **复习没有时长限制**（用户 2026-12-29 定）：新词 / 取消掌握时 `dueAt = now`；
+ *   一次复习取所有未掌握词里 `dueAt` 最早的前 20 个，不再有 24h 小考冷却 / 倒计时。
  * · **选项在服务端生成**（不在端上各挑各的）：同一张卡在两种设备上题面一致，
  *   干扰项也从同一份池子里来。
  * · **积分整场结束后一次性下发**（用户 2026-12-23 定，prd §7.6a / §7.12）：
@@ -80,49 +78,6 @@ async function dueCountOf(userId: number, tx: Executor = db, now: Date = new Dat
       ),
     )
   return countOf(row?.n)
-}
-
-/**
- * ⭐ **本次小考状态**（用户 2026-12-14 定）——
- *   · 最近一场小考完成后 24h 内：`completed`，数字 = 刚完成的小考词数，nextExamAt = 完成 + 24h；
- *   · 没有小考记录 / 已过 nextExamAt：`pending`，数字 = 本次待考词数（dueCount）；
- *   · `serverNow` 给端侧算倒计时，避免手机时钟不准。
- */
-export async function vocabExamStateOf(
-  userId: number,
-  tx: Executor = db,
-  now: Date = new Date(),
-): Promise<VocabExamState> {
-  const [last] = await tx
-    .select({ wordCount: vocabExams.wordCount, nextExamAt: vocabExams.nextExamAt })
-    .from(vocabExams)
-    .where(eq(vocabExams.userId, userId))
-    .orderBy(desc(vocabExams.completedAt))
-    .limit(1)
-  const nowMs = now.getTime()
-  if (last && last.nextExamAt.getTime() > nowMs) {
-    return {
-      phase: 'completed',
-      count: last.wordCount,
-      nextExamAt: last.nextExamAt.getTime(),
-      serverNow: nowMs,
-    }
-  }
-  return {
-    phase: 'pending',
-    count: await dueCountOf(userId, tx, now),
-    nextExamAt: null,
-    serverNow: nowMs,
-  }
-}
-
-/**
- * 新词 / 取消已掌握时该排到哪次小考：
- *   · 小考待完成 → 立刻加入本次（dueAt = now）；
- *   · 刚完成小考、等下一场 → 排到 nextExamAt（不改变已完成数字）。
- */
-function examDueAtOf(exam: VocabExamState, now: Date): Date {
-  return exam.phase === 'completed' && exam.nextExamAt !== null ? new Date(exam.nextExamAt) : now
 }
 
 function entryOf(row: DictRow | undefined): DictEntryView | null {
@@ -191,7 +146,6 @@ export async function listVocab(userId: number, now: Date = new Date()): Promise
   total: number
   dueCount: number
   masteredCount: number
-  exam: VocabExamState
 }> {
   const rows = await db.select().from(vocabWords).where(eq(vocabWords.userId, userId))
   const entries = await entriesOf(rows.map((r) => r.word))
@@ -214,7 +168,6 @@ export async function listVocab(userId: number, now: Date = new Date()): Promise
     total: rows.length,
     dueCount: items.filter((i) => !i.mastered && i.dueAt <= nowMs).length,
     masteredCount: items.filter((i) => i.mastered).length,
-    exam: await vocabExamStateOf(userId, db, now),
   }
 }
 
@@ -229,7 +182,6 @@ export async function vocabSummary(userId: number, now: Date = new Date()): Prom
     total: rows.length,
     dueCount: rows.filter((r) => !r.mastered && r.dueAt.getTime() <= nowMs).length,
     masteredCount: rows.filter((r) => r.mastered).length,
-    exam: await vocabExamStateOf(userId, db, now),
   }
 }
 
@@ -276,8 +228,8 @@ export async function addVocabWord(
       userId,
       word,
       headword: entry.headword,
-      /** ⭐ 小考待完成 → 立刻计入本次；刚完成 → 排到 nextExamAt（下次小考） */
-      dueAt: examDueAtOf(await vocabExamStateOf(userId, db, now), now),
+      /** ⭐ 新词立即可复习（没有小考周期 / 冷却限制）；SM-2 照常从这一次开始算 */
+      dueAt: now,
     })
   } catch (err) {
     /** 并发下唯一键会拦第二条 —— 那也算"已经在里面了" */
@@ -303,9 +255,7 @@ export async function removeVocabWord(userId: number, raw: string): Promise<bool
 
 /**
  * 标 / 取消「已掌握」。
- *
- * ⚠️ 取消掌握时也按小考周期排：待完成 → 进本次；刚完成 → 排到 nextExamAt，
- *    不改变「已完成」时的大数字。
+ * ⚠️ 取消掌握后立即可复习（`dueAt = now`），不再等下一次小考周期。
  */
 export async function setVocabMastered(
   userId: number,
@@ -321,9 +271,7 @@ export async function setVocabMastered(
     .where(and(eq(vocabWords.userId, userId), eq(vocabWords.word, word)))
     .limit(1)
   if (!row) return false
-  const dueAt = mastered
-    ? undefined
-    : examDueAtOf(await vocabExamStateOf(userId, db, now), now)
+  const dueAt = mastered ? undefined : now
   await db
     .update(vocabWords)
     .set({ mastered, ...(dueAt ? { dueAt } : {}) })
@@ -404,53 +352,25 @@ function cardOf(row: VocabularyRow, entry: DictEntryView, pool: VocabCandidate[]
 }
 
 export interface VocabSession {
-  mode: 'due' | 'extra'
   cards: VocabReviewCard[]
-  dueCount: number
 }
 
 /**
- * 取一次复习会话。
+ * 取一次复习会话（prd §7.12，用户 2026-12-29 定：**没有小考周期 / 到期时间限制**）。
  *
- * · `mode=due`：只取**已到期**的词（上限 20）—— 记入小考周期；
- * · `mode=extra`：随机抽查 / 提前复习，随机取 10 个（不改变小考周期）。
- *   两种模式答对的词都按 2 积分计（prd §7.12，用户 2026-12-23 定）。
+ * 取所有**未掌握**生词里 `dueAt` 最早的前 20 个（未到期也取）；答对的词按 2 积分计
+ * （整场结束统一结算，prd §7.12）。SM-2 的 dueAt 只影响排序与列表提示，不再限制能否复习。
  *
  * ⚠️ 词条缺失（词典缓存被清过）的词**跳过不考**：没有释义的卡没法答，
  *    但它仍然留在生词本里，等下次查词补回词条。
  */
-export async function reviewSession(
-  userId: number,
-  mode: 'due' | 'extra',
-  now: Date = new Date(),
-): Promise<VocabSession> {
-  const exam = await vocabExamStateOf(userId, db, now)
-  const limit = mode === 'due' ? VOCAB_REVIEW_LIMIT : VOCAB_EXTRA_LIMIT
-  /**
-   * ⭐ 刚完成小考、等下一场的 24h 里，到期词先压着 —— 不能重新进一场 due 小考；
-   *    随机抽查（extra）不受影响；到 nextExamAt 后自动放出来。
-   */
-  const blocked = mode === 'due' && exam.phase === 'completed'
-  const base = mode === 'due'
-    ? db
-        .select()
-        .from(vocabWords)
-        .where(
-          and(
-            eq(vocabWords.userId, userId),
-            eq(vocabWords.mastered, false),
-            lte(vocabWords.dueAt, now),
-          ),
-        )
-        .orderBy(asc(vocabWords.dueAt))
-        .limit(limit)
-    : db
-        .select()
-        .from(vocabWords)
-        .where(and(eq(vocabWords.userId, userId), eq(vocabWords.mastered, false)))
-        .orderBy(sql`RAND()`)
-        .limit(limit)
-  const rows = blocked ? [] : await base
+export async function reviewSession(userId: number): Promise<VocabSession> {
+  const rows = await db
+    .select()
+    .from(vocabWords)
+    .where(and(eq(vocabWords.userId, userId), eq(vocabWords.mastered, false)))
+    .orderBy(asc(vocabWords.dueAt))
+    .limit(VOCAB_REVIEW_LIMIT)
 
   const entries = await entriesOf(rows.map((r) => r.word))
   const pool = await optionPool(userId)
@@ -461,11 +381,7 @@ export async function reviewSession(
     cards.push(cardOf(row, entry, pool))
   }
 
-  return {
-    mode,
-    cards,
-    dueCount: await dueCountOf(userId, db, now),
-  }
+  return { cards }
 }
 
 /* ------------------------------------------------------------------ */
@@ -489,8 +405,6 @@ export interface ReviewVocabInput {
   chosen: string
   /** 答题用时（毫秒）；只影响质量分 */
   elapsedMs?: number
-  /** due = 到期复习（进结算）；extra = 随便复习（不进结算） */
-  mode?: 'due' | 'extra'
   /** 端侧幂等键：同一张卡的所有重试复用同一个值 */
   attemptId?: string
   /** 这一场复习的 id（结算时按它把整场捞出来；端侧在取卡时生成） */
@@ -506,7 +420,6 @@ export async function reviewVocabWord(
   const word = cleanVocabWord(raw)
   if (!word) return null
   const chosenWord = cleanVocabWord(input.chosen)
-  const mode = input.mode === 'extra' ? 'extra' : 'due'
 
   return db.transaction(async (tx) => {
     const [row] = await tx
@@ -555,9 +468,9 @@ export async function reviewVocabWord(
     )
     /**
      * ⚠️ 这里**不发积分**：要等**整场复习结束**点「完成复习」才统一结算
-     *    （整场一次性下发）。`wasDue` 落进流水，只用于判断是否记小考完成。
+     *    （整场一次性下发）。`wasDue` 只作为流水里的历史信息，不再驱动小考周期。
      */
-    const wasDue = mode === 'due' && !row.mastered && row.dueAt.getTime() <= now.getTime()
+    const wasDue = !row.mastered && row.dueAt.getTime() <= now.getTime()
 
     const ease = easeToStored(next.state.ease)
     await tx
@@ -609,13 +522,13 @@ export async function reviewVocabWord(
  * ⭐⭐ **一场复习结束后的积分结算**（用户 2026-12-23 定，prd §7.6a / §7.12）。
  *
  * 规则：每个**答对**的词 **2 积分**、答错 0；按词数算，**不按正确率、不设上限**；
- *   整场复习结束后点「完成复习」才一次性结算。到期小考 / 随机抽查 / 提前复习都按同一规则计分。
+ *   整场复习结束后点「完成复习」才一次性结算。任何一次复习都按同一规则计分。
  *   **不发饼干**：任何复习模式都不再写 cookie_ledger。
  *
  * ⚠️ **幂等**：`point_ledger` 的唯一键 `(reason='vocab_review', refType='vocab_session', refId=sessionId)`
  *    一场只记一次；重复调结算返回上一次记的积分（端侧超时重试仍看到同一个数）。
  * ⚠️ 先锁 `users` 行：同用户并发结算串行，避免同一场重复查重/写账本。
- * ⚠️ 小考完成记录（vocab_exams）只在「到期小考」结算时写；extra 不记、不重置 24h 周期。
+ * ⚠️ 不再写 `vocab_exams` / 不重置任何复习周期（2026-12-29 起复习无时长限制）。
  *
  * @returns null = sessionId 非法 / 用户不存在；正常（含没答过题）回零值
  */
@@ -645,30 +558,6 @@ export async function settleVocabReviewSession(
 
     const totalWords = rows.length
     const correctWords = rows.filter((r) => r.correct).length
-    /** 到期小考才记小考完成（重置 24h 周期）；extra 不记。积分两种模式都按答对词数计 */
-    const isDueExam = rows.some((r) => r.wasDue)
-
-    /**
-     * ⭐ 小考完成记录（用户 2026-12-14）：完成后 `下次小考 = now + 24h`，
-     *    数字 = 本场 `wordCount`。同一场重试结算不能再次重置倒计时（sessionId 唯一）。
-     * ⚠️ 在结算事务里写，结算失败 / 重试失败不会提前启动倒计时。
-     */
-    if (isDueExam) {
-      const [done] = await tx
-        .select({ id: vocabExams.id })
-        .from(vocabExams)
-        .where(and(eq(vocabExams.userId, userId), eq(vocabExams.sessionId, sessionId)))
-        .limit(1)
-      if (!done) {
-        await tx.insert(vocabExams).values({
-          userId,
-          sessionId,
-          wordCount: totalWords,
-          completedAt: now,
-          nextExamAt: new Date(now.getTime() + 24 * 60 * 60 * 1000),
-        })
-      }
-    }
 
     /**
      * ⭐ 积分：每个答对的词 2 分（不设上限）。重复结算时 `grantPoints` 回放上一次记的金额；

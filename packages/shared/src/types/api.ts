@@ -1949,30 +1949,12 @@ export interface VocabItem {
   createdAt: number
 }
 
-/**
- * ⭐ 生词小考的当前状态（用户 2026-12-14 定）：
- *   · pending：还有待完成的小考 —— `count` = 本次小考词数；
- *   · completed：刚完成一场小考，等下一次 —— `count` = 刚完成的小考词数，
- *     `nextExamAt` = 完成时刻 + 24h；期间新增词不改变这个数字。
- *   · `serverNow` 用于客户端算倒计时，避免手机时钟不准。
- */
-export interface VocabExamState {
-  phase: 'pending' | 'completed'
-  count: number
-  /** 完成后下次小考的时间（毫秒时间戳）；pending 时为 null */
-  nextExamAt: number | null
-  /** 服务端当前时间（毫秒时间戳） */
-  serverNow: number
-}
-
 export interface VocabListResponse {
   items: VocabItem[]
   total: number
-  /** 此刻已到期的词数 */
+  /** 按 SM-2 此刻已到期的词数（只用于列表提示 / 用户面板，不再限制能否复习） */
   dueCount: number
   masteredCount: number
-  /** 本次小考 / 刚完成小考的状态 */
-  exam: VocabExamState
 }
 
 /** 用户面板/生词本页顶部要的几个数（不拉整个列表） */
@@ -1980,8 +1962,6 @@ export interface VocabSummaryResponse {
   total: number
   dueCount: number
   masteredCount: number
-  /** 本次小考 / 刚完成小考的状态 */
-  exam: VocabExamState
 }
 
 /** 「这个词在不在我生词本里」 */
@@ -2029,10 +2009,8 @@ export interface VocabReviewCard {
 }
 
 export interface VocabReviewSessionResponse {
-  /** due = 到期小考；extra = 随机抽查 / 提前复习（不改变小考周期） */
-  mode: 'due' | 'extra'
+  /** 未掌握生词里按 dueAt 最早取出的前 20 个（未到期也取） */
   cards: VocabReviewCard[]
-  dueCount: number
 }
 
 /** 提交一次答题后的结果（服务端是正确答案与奖励的唯一权威） */
