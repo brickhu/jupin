@@ -27,11 +27,6 @@
 
 ## 在做
 
-- [ ] **B502** **删除休眠的奖励系统（P2）**
-  · 用户 2026-12-29 定：删除。移除 `settle` 对 `evaluateRewards` 的调用与相关导入、`services/rewards.ts`、规则种子/启动初始化、`reward_rules` / `reward_grants` 表与迁移、共享常量/类型/文档/测试中的残留引用。
-  · 迁移前记录 `reward_rules` / `reward_grants` 行数，确有历史账务需要时先归档；不做清库或整表覆盖。删除后确认没有仍引用奖励规则的脚本、后台入口或调度任务。
-  **做完的标志**：结算链路不再存在奖励规则求值与无消费者的奖励发放；旧表、服务、种子、类型和文档无残留；相关迁移、测试和文档检查通过；commit 带 `plan B502`。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -4036,6 +4031,11 @@
   · 逐项处置盘点出的只写字段：`participations.wordStats` / `errorStats` / `lastRankCount` / `audioKey` / `status`，`submissions.pointsMeta` / `energyState` / `audioBytes`，`cookie_ledger.participationId`，`vocab_reviews.wasDue` / `reward`。与 B488 后的确认状态机统一：待确认以 `pendingSubmissionId` 为准、已确认以 `bestSubmissionId` / `confirmed_at` 为准，不再维护无人读取的 `participations.status`。
   · 默认删除无消费者的重复/派生字段；确有审计价值的字段必须列出保留理由、读取/导出入口和测试，并停止继续制造无人读的副本。同步迁移、写入路径、类型、OpenAPI 与注释。
   **做完的标志**：除显式保留清单外，生产代码不存在只写不读字段；保留项有可执行的读取验证；相关迁移与测试通过；commit 带 `plan B501`。
+
+- [x] **B502** **删除休眠的奖励系统（P2）**
+  · 用户 2026-12-29 定：删除。移除 `settle` 对 `evaluateRewards` 的调用与相关导入、`services/rewards.ts`、规则种子/启动初始化、`reward_rules` / `reward_grants` 表与迁移、共享常量/类型/文档/测试中的残留引用。
+  · 迁移前记录 `reward_rules` / `reward_grants` 行数，确有历史账务需要时先归档；不做清库或整表覆盖。删除后确认没有仍引用奖励规则的脚本、后台入口或调度任务。
+  **做完的标志**：结算链路不再存在奖励规则求值与无消费者的奖励发放；旧表、服务、种子、类型和文档无残留；相关迁移、测试和文档检查通过；commit 带 `plan B502`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
