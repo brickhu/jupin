@@ -415,6 +415,9 @@ Page({
       me.applyPointsTotal(res.pointsTotal)
       this.setData({ settling: false, pointsEarned: res.pointsEarned })
       if (res.pointsEarned > 0) {
+        /** ⚠️ 结果页可能很长：滚动在底部时打开全屏 WebGL canvas 只覆盖半屏（原生 canvas 已知坑）
+         *    —— 进入 flash 前先把本页滚回顶部（ui-kit 同款处理；不放进 flash 通用 show，否则首页会被拽回顶部）。 */
+        await this.scrollTopForFlashies()
         this.showPointsFlashies(res.pointsEarned, res.pointsTotal)
         return
       }
@@ -426,6 +429,24 @@ Page({
         settleError: (err as Error).message || COPY.messages.pages.meVocabReview.settleAndFinish,
       })
     }
+  },
+
+  /** 打开全屏 flash 前把当前结果页滚回顶部（pageScrollTo 回调或短超时兜一个结果，绝不挂住结算流程） */
+  scrollTopForFlashies(): Promise<void> {
+    return new Promise((resolve) => {
+      let done = false
+      const finish = () => {
+        if (done) return
+        done = true
+        resolve()
+      }
+      try {
+        wx.pageScrollTo({ scrollTop: 0, duration: 0, success: finish, fail: finish })
+      } catch (e) {
+        finish()
+      }
+      setTimeout(finish, 300)
+    })
   },
 
   /**

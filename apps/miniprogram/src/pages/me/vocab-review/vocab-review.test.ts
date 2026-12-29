@@ -62,6 +62,17 @@ describe('生词复习的积分奖励（积分 Flash：points 场景）', () => 
     expect(TS).toContain("if (d.stage === 'render') return")
   })
 
+  it('结果页滚到底部时：弹积分 flash 前先滚回顶部（原生 canvas 否则只覆盖半屏）', () => {
+    expect(TS).toContain('scrollTopForFlashies(): Promise<void>')
+    expect(TS).toContain('wx.pageScrollTo({ scrollTop: 0, duration: 0, success: finish, fail: finish })')
+    const settle = TS.slice(TS.indexOf('async settleAndFinish()'), TS.indexOf('showPointsFlashies(points: number'))
+    expect(settle).toContain('if (res.pointsEarned > 0) {')
+    expect(settle).toContain('await this.scrollTopForFlashies()')
+    expect(settle.indexOf('await this.scrollTopForFlashies()')).toBeLessThan(
+      settle.indexOf('this.showPointsFlashies(res.pointsEarned, res.pointsTotal)'),
+    )
+  })
+
   it('结算失败留在汇总页给重试，不提前离开；不再出现饼干口径', () => {
     expect(TS).toContain('settleError: (err as Error).message || COPY.messages.pages.meVocabReview.settleAndFinish')
     expect(WXML).toContain('copy.retrySettle')

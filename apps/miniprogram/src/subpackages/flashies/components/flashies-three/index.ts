@@ -323,8 +323,9 @@ Component({
       this._lastError = null
       this._renderErrors = 0
       /**
-       * ⚠️ 不要在这里 `wx.pageScrollTo`：全屏 canvas 用 fixed 挂载，与页面滚动位置无关；
-       *    真实业务页会因此被滚回顶部（"回首页"）。ui-kit 底部打开空白由 ui-kit.onOpenFlashies 自己归零。
+       * ⚠️ 不要在这里 `wx.pageScrollTo`：首页会被拽回顶部；ui-kit 由 ui-kit.onOpenFlashies 自己归零。
+       *    ⚠️ 原生 WebGL canvas 在页面滚到底部时只覆盖半屏 / 空白（已知坑）——
+       *    从长页面底部打开的业务页（ui-kit / 生词复习结果页）要自己在 show 前把本页滚回顶部。
        */
       const bgHex = view.theme.bg || '#59D4B5'
       const bgRgb = parseHexRgb(bgHex) || FALLBACK_RGB
