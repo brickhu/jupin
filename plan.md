@@ -209,12 +209,6 @@
 
 ### B. 工程
 
-- [ ] **B527** **生产提交检测失败定位：补齐 DASHSCOPE_API_KEY 并在健康检查暴露**
-  · 用户 2026-12-30 报生产环境提交检测口语失败：提交链路先走 Qwen ASR 内容门槛，缺 `DASHSCOPE_API_KEY` 时 `judgeReadingContent` 返回 unknown → 服务端 500「提交失败，请重试」→ 端侧只显示通用失败 toast。
-  · 生产云环境 env 里确实缺该键（dev 云端有；本地 `.env.prod` / `.env.dev` 也缺）；已在本地两份 env 补上并从本地 `.env.local` 复制同 key（不提交）。`/health` 增加 `contentAsr.configured`，部署脚本在没配时告警。
-  · 云端生产环境配置与重新部署见 C22（agent 不执行部署）。
-  **做完的标志**：定位与诊断代码落地；`/health` 可直接看出内容门槛是否就绪，部署脚本缺 key 时告警；本地 `.env.prod` 已补齐；typecheck / test / docs 通过；commit 带 `plan B527`。
-
 - [ ] **C22** **生产环境补 `DASHSCOPE_API_KEY` 并重新部署**
   · 2026-12-30 已确认 prod 云环境 env 缺该键；本地 `.env.prod` 已补，但需把 key 同步到生产云环境并重新部署（`pnpm deploy:prod` 或控制台配置后重建版本）。
   **做完的标志**：生产 `/health` 的 `contentAsr.configured=true`；生产提交检测恢复；dev 云端已有该键。
@@ -4166,6 +4160,12 @@
   · 根因：`auth.ts` 从 `route.ts` 引 `goPublic`，而 `route.ts` 又从 `auth.ts` 引 `ensureAuthed`；小程序 CJS 打包在 route 先加载时，auth 拿到的是被替换前的旧空导出对象。
   · 拆出无 auth 依赖的 `lib/app-routes.ts`（ROUTES / JOIN_URL / HOME_URL / currentRoute / goPublic）；`route.ts` 与 `auth.ts` 都从它取，`route.ts` 原样 re-export 保持所有调用方不变。
   **做完的标志**：auth / route 之间无直接或间接循环；构建产物中 `goPublic` 可正常调用，顶栏「加入」可跳加入页；增加循环依赖守卫测试；typecheck / test / build / docs 通过；commit 带 `plan B526`。
+
+- [x] **B527** **生产提交检测失败定位：补齐 DASHSCOPE_API_KEY 并在健康检查暴露**
+  · 用户 2026-12-30 报生产环境提交检测口语失败：提交链路先走 Qwen ASR 内容门槛，缺 `DASHSCOPE_API_KEY` 时 `judgeReadingContent` 返回 unknown → 服务端 500「提交失败，请重试」→ 端侧只显示通用失败 toast。
+  · 生产云环境 env 里确实缺该键（dev 云端有；本地 `.env.prod` / `.env.dev` 也缺）；已在本地两份 env 补上并从本地 `.env.local` 复制同 key（不提交）。`/health` 增加 `contentAsr.configured`，部署脚本在没配时告警。
+  · 云端生产环境配置与重新部署见 C22（agent 不执行部署）。
+  **做完的标志**：定位与诊断代码落地；`/health` 可直接看出内容门槛是否就绪，部署脚本缺 key 时告警；本地 `.env.prod` 已补齐；typecheck / test / docs 通过；commit 带 `plan B527`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
