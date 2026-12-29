@@ -209,11 +209,6 @@
 
 ### B. 工程
 
-- [ ] **B523** **浏览屏词块字号：超过 5 个单词时上限 64rpx**
-  · 用户 2026-12-30 定：超过 5 个单词的句子词块字号不能超过 64rpx；5 个单词及以内仍允许 32–80rpx。
-  · 词数复用 shared `wordCountOf`（不另写切词规则），`articleFontRpx` 按词数选择字号上限；注释、PRD 与单测同步。
-  **做完的标志**：超过 5 个单词的句子最大 64rpx，5 个及以内最大 80rpx，最小仍 32rpx；单测、typecheck、build 与 docs 通过；commit 带 `plan B523`。
-
 ### A. 需要你拍板（产品 / 外部）
 
 - [ ] **B95** ~~页面逐步收敛（三处 AI 锐评）~~ —— **已作废（2026-11）**：
@@ -4140,6 +4135,11 @@
   · 用户 2026-12-30 定：顶部条左侧的「加入」按钮改为宽高一致的全圆 glass 图标按钮，中间图标用给定 SVG（`material-symbols:login`）；「重新连接」仍保留文字按钮。
   · 发布图标名单新增 `material-symbols:login` 并重新生成图标产物；`nav-bar` 注册 `ui-button`，用 `variant="glass"` + `onlyIcon` + `roundness="full"` + `size="sm"`，加载时保持转圈。
   **做完的标志**：未加入用户的「加入」入口是 64×64rpx 圆形 glass 图标按钮，图标与给定 SVG 一致，加载态转圈；图标预算、单测、typecheck、build 与 docs 通过；commit 带 `plan B522`。
+
+- [x] **B523** **浏览屏词块字号：超过 5 个单词时上限 64rpx**
+  · 用户 2026-12-30 定：超过 5 个单词的句子词块字号不能超过 64rpx；5 个单词及以内仍允许 32–80rpx。
+  · 词数复用 shared `wordCountOf`（不另写切词规则），`articleFontRpx` 按词数选择字号上限；注释、PRD 与单测同步。
+  **做完的标志**：超过 5 个单词的句子最大 64rpx，5 个及以内最大 80rpx，最小仍 32rpx；单测、typecheck、build 与 docs 通过；commit 带 `plan B523`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
