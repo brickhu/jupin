@@ -485,35 +485,24 @@ export async function initDatabase(): Promise<void> {
   dbState.error = ''
 
   /**
-   * ⭐⭐ **这两样必须独立于 AUTO_MIGRATE**（⭐ 2026-10-09 修的真 bug ✓）
-   *
-   * ⚠️⚠️ 它们原来排在下面那个 `if (!env.AUTO_MIGRATE) return` **之后** ✗ ——
-   *    而**本地开发容器的 AUTO_MIGRATE 是关的** ✓
-   *    ⇒ ⭐ **本地永远不播种** ✗ ⇒ ⚠️ 购买页一张卡片都没有 ✓（⭐ 静默的 ✓ 不报错 ✓）
-   *
-   * ⚠️ 完全相同的坑本文件里**已经踩过一次**（⭐ 见上面 refreshArticleCount 的注释 ✓）：
-   *    「⚠️ 必须独立于 AUTO_MIGRATE：…于是本地永远显示 articleCount: null ——
-   *      ⭐ **诊断信息自己不可靠，比没有还糟**」
-   *    ⇒ ⭐ 商品目录也一样：⭐ **空表的后果是静默的**，比报错还难查 ✓
-   *
-   * ⚠️ 表还没建时插数据会失败 ✓ —— ⚠️ 但两段都裹在 try/catch 里 ✓（⭐ 只记一行日志 ✓）
-   *    ⇒ ⭐ 放在这里对"没迁移"的环境也是安全的 ✓
-   */
-
-  /**
    * ⭐ 商品目录：同样是**每次启动补一次**（幂等，只在缺的时候插）。
    * ⚠️ 空表的后果是「购买页一张卡片都没有」，而那是**静默**的 ——
    *    没有东西会报错，只是没人能买。
    * ⚠️ 与 SEED_ON_START 无关：商品是**配置**，不是种子内容。
+   * ⚠️ 对 AUTO_MIGRATE 环境必须在迁移之后调用：空库首次启动时表还没建，
+   *    在迁移前插入只会被 catch 掉，最终留下一个空商品目录直到下一次重启。
    */
-  try {
-    const { ensureDefaultGoods } = await import('../services/goods')
-    await ensureDefaultGoods()
-  } catch (err) {
-    console.error('[db] 商品目录初始化失败（不影响服务启动）：', (err as Error).message)
+  const ensureGoodsCatalog = async (): Promise<void> => {
+    try {
+      const { ensureDefaultGoods } = await import('../services/goods')
+      await ensureDefaultGoods()
+    } catch (err) {
+      console.error('[db] 商品目录初始化失败（不影响服务启动）：', (err as Error).message)
+    }
   }
 
   if (!env.AUTO_MIGRATE) {
+    await ensureGoodsCatalog()
     console.log('[db] AUTO_MIGRATE 未开启，跳过迁移')
     return
   }
@@ -591,6 +580,9 @@ export async function initDatabase(): Promise<void> {
       console.error('[db] 灌种子失败（不影响服务启动）：', (err as Error).message)
     }
   }
+
+  /** 迁移建表后再补商品目录；结果由下面最终的 refreshGoodsCount() 照出来。 */
+  await ensureGoodsCatalog()
 
   /**
    * ⭐ 全部初始化动作跑完，**再照一次镜子**。
