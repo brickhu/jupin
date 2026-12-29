@@ -1322,7 +1322,7 @@ export function setVocabMastered(word: string, mastered: boolean): Promise<Vocab
   )
 }
 
-/** 取一次复习会话（所有未掌握词里 dueAt 最早的前 20 个，无常住时长限制） */
+/** 取一次复习会话（已到期的未掌握词里 dueAt 最早的前 20 个；无 24h 小考冷却） */
 export function fetchVocabReview(): Promise<VocabReviewSessionResponse> {
   return request<VocabReviewSessionResponse>('/api/user/vocab/review', { budgetMs: LAUNCH_BUDGET_MS })
 }

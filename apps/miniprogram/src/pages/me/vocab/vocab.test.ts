@@ -8,7 +8,7 @@ const WXML = read(DIR + 'vocab.wxml')
 const TS = read(DIR + 'vocab.ts')
 
 describe('生词本首页（prd §7.12，2026-12-29 改）', () => {
-  it('单一复习入口：待复习词数 +「复习生词」按钮；无小考两态 / 倒计时 / 随机抽查', () => {
+  it('单一复习入口：当前到期数 dueCount +「复习生词」按钮；无小考两态 / 倒计时 / 随机抽查', () => {
     expect(WXML).toContain('{{reviewCount}}')
     expect(WXML).toContain('copy.reviewableSuffix')
     expect(WXML).toContain('{{copy.reviewButton}}')
@@ -27,6 +27,8 @@ describe('生词本首页（prd §7.12，2026-12-29 改）', () => {
     expect(TS).toContain('onOpenList')
     expect(TS).toContain('ROUTES.vocabReview.url)')
     expect(TS).toContain('onStart')
+    expect(TS).toContain('reviewCount: list.dueCount')
+    expect(TS).not.toContain('list.total - list.masteredCount')
     expect(TS).not.toContain('startCountdown')
     expect(TS).not.toContain('examPhase')
     expect(TS).not.toContain('onRandom')

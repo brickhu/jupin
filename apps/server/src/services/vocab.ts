@@ -37,8 +37,9 @@ import { POINT_REASON, grantPoints, readPoints } from './points'
  * ## 几个刻意的决定
  *
  * · **只存单词**，不存来源句子（用户 2026-12-14 定）—— 复习卡不回答"出自哪句"。
- * · **复习没有时长限制**（用户 2026-12-29 定）：新词 / 取消掌握时 `dueAt = now`；
- *   一次复习取所有未掌握词里 `dueAt` 最早的前 20 个，不再有 24h 小考冷却 / 倒计时。
+ * · **复习没有小考时长限制**（用户 2026-12-29 定）：新词 / 取消掌握时 `dueAt = now`；
+ *   一次复习取**已到期**（`dueAt <= now`）的未掌握词里 `dueAt` 最早的前 20 个
+ *   —— SM-2 记忆曲线照常生效；不再有 24h 小考冷却 / 倒计时。
  * · **选项在服务端生成**（不在端上各挑各的）：同一张卡在两种设备上题面一致，
  *   干扰项也从同一份池子里来。
  * · **积分整场结束后一次性下发**（用户 2026-12-23 定，prd §7.6a / §7.12）：
@@ -356,19 +357,25 @@ export interface VocabSession {
 }
 
 /**
- * 取一次复习会话（prd §7.12，用户 2026-12-29 定：**没有小考周期 / 到期时间限制**）。
+ * 取一次复习会话（prd §7.12，用户 2026-12-29 定：**没有小考周期 / 24h 冷却**，但保留 SM-2 到期筛选）。
  *
- * 取所有**未掌握**生词里 `dueAt` 最早的前 20 个（未到期也取）；答对的词按 2 积分计
- * （整场结束统一结算，prd §7.12）。SM-2 的 dueAt 只影响排序与列表提示，不再限制能否复习。
+ * 取所有**已到期（`dueAt <= now`）且未掌握**的生词里 `dueAt` 最早的前 20 个；答对的词按 2 积分计
+ * （整场结束统一结算，prd §7.12）。未到期的词不出现 —— 记忆曲线决定何时能复习，但没有 24h 小考冷却。
  *
  * ⚠️ 词条缺失（词典缓存被清过）的词**跳过不考**：没有释义的卡没法答，
  *    但它仍然留在生词本里，等下次查词补回词条。
  */
-export async function reviewSession(userId: number): Promise<VocabSession> {
+export async function reviewSession(userId: number, now: Date = new Date()): Promise<VocabSession> {
   const rows = await db
     .select()
     .from(vocabWords)
-    .where(and(eq(vocabWords.userId, userId), eq(vocabWords.mastered, false)))
+    .where(
+      and(
+        eq(vocabWords.userId, userId),
+        eq(vocabWords.mastered, false),
+        lte(vocabWords.dueAt, now),
+      ),
+    )
     .orderBy(asc(vocabWords.dueAt))
     .limit(VOCAB_REVIEW_LIMIT)
 

@@ -1632,7 +1632,7 @@ export const vocabWords = mysqlTable('vocab_words', {
   repetitions: int('repetitions').notNull().default(0),
   /** 累计答错次数（只增） */
   lapses: int('lapses').notNull().default(0),
-  /** SM-2 下次复习的**精确时刻**（不是自然日）；只用于列表提示与复习顺序，不再限制何时可复习 */
+  /** SM-2 下次复习的**精确时刻**（不是自然日）；到期（`dueAt <= now`）才进入复习与首页待复习数（无额外 24h 小考冷却） */
   dueAt: datetime('due_at', { mode: 'date', fsp: 3 }).notNull(),
   lastReviewedAt: datetime('last_reviewed_at', { mode: 'date', fsp: 3 }),
   /** 已掌握 = 不再进复习（用户手动标，不由算法自动判） */

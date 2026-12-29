@@ -1176,7 +1176,7 @@ export const COPY = {
       },
       // pages/me/vocab-review/vocab-review.ts
       meVocabReview: {
-        empty: `暂时没有可以${TERMS.review}的生词`,
+        empty: '暂时没有到期的生词',
         leaveAfterSettle: `${TERMS.points} +`,
         leaveAfterSettle2: ' 已到账',
         leaveAfterSettle3: `${TERMS.review}完成`,

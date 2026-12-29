@@ -1952,7 +1952,7 @@ export interface VocabItem {
 export interface VocabListResponse {
   items: VocabItem[]
   total: number
-  /** 按 SM-2 此刻已到期的词数（只用于列表提示 / 用户面板，不再限制能否复习） */
+  /** 按 SM-2 此刻已到期的词数（= 首页待复习数 / 复习入口可复习的词数） */
   dueCount: number
   masteredCount: number
 }
@@ -2009,7 +2009,7 @@ export interface VocabReviewCard {
 }
 
 export interface VocabReviewSessionResponse {
-  /** 未掌握生词里按 dueAt 最早取出的前 20 个（未到期也取） */
+  /** 已到期的未掌握生词里按 dueAt 最早取出的前 20 个 */
   cards: VocabReviewCard[]
 }
 
