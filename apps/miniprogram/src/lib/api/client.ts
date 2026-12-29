@@ -30,6 +30,7 @@ import type {
   RepairResponse,
   CookiesResponse,
   PointsResponse,
+  WordStatsResponse,
   ClaimCookiesResponse,
   ExchangeResponse,
   AdEnergyResponse,
@@ -1040,6 +1041,11 @@ export function fetchCookies(before?: number): Promise<CookiesResponse> {
 export function fetchPoints(before?: number): Promise<PointsResponse> {
   const q = before === undefined ? '' : '?before=' + before
   return request<PointsResponse>('/api/user/points' + q, { budgetMs: LAUNCH_BUDGET_MS })
+}
+
+/** ⭐ 我的单词统计：读过的单词、累计次数、平均分（prd §7.15） */
+export function fetchWordStats(): Promise<WordStatsResponse> {
+  return request<WordStatsResponse>('/api/user/word-stats', { budgetMs: LAUNCH_BUDGET_MS })
 }
 
 export function makeUpStreak(): Promise<MakeupResponse> {

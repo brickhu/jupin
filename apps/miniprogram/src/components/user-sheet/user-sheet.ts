@@ -14,6 +14,7 @@ import {
   openProfileHomePage,
   openStreakPage,
   openVocabPage,
+  openWordStatsPage,
 } from '../../lib/challenges'
 import * as me from '../../lib/store'
 import { energyDisplay } from '@jushuo/shared'
@@ -70,11 +71,11 @@ const MENU: MenuEntry[] = [
      */
     { key: 'vocab', icon: 'mdi:bookmark-outline', text: COPY.messages.components.userSheet.menuText3 },
     /**
-     * ⭐ 学习报告 —— 先占位、暂不可点（用户 2026-12 定）。
-     *    disabled 由 menu-item 收起点击；label 说明原因，避免"按钮坏了"。
+     * ⭐ 单词统计（prd §7.15，用户 2026-12-29 定）—— 原「学习统计」占位改为可点入口。
+     *    二级页列出所有读过的单词、累计次数和平均分。
      */
-    { key: 'report', icon: 'mdi:clipboard-text-outline', text: COPY.messages.components.userSheet.menuText4, label: COPY.messages.components.userSheet.menuLabel, disabled: true },
-    /** ⭐ 个人主页永远排最后（设计稿顺序：读过的 / 收藏的 / 学习报告 / 个人主页） */
+    { key: 'wordStats', icon: 'mdi:clipboard-text-outline', text: COPY.messages.components.userSheet.menuText4 },
+    /** ⭐ 个人主页永远排最后（设计稿顺序：读过的 / 收藏的 / 生词复习 / 单词统计 / 个人主页） */
     { key: 'home', icon: 'mdi:home', text: COPY.messages.components.userSheet.menuText5 },
   ]
 
@@ -301,6 +302,10 @@ Component({
       }
       if (key === 'vocab') {
         openVocabPage()
+        return
+      }
+      if (key === 'wordStats') {
+        openWordStatsPage()
         return
       }
       if (key === 'home') {

@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import {
-  mysqlTable, int, bigint, varchar, boolean, datetime, decimal, text, json, index, uniqueIndex, primaryKey,
+  mysqlTable, int, bigint, varchar, boolean, datetime, decimal, double, text, json, index, uniqueIndex, primaryKey,
 } from 'drizzle-orm/mysql-core'
 import {
   ARTICLE_ID_LENGTH,
@@ -1035,6 +1035,30 @@ export const participations = mysqlTable('participations', {
   index('participations_user_time_idx').on(t.userId, t.lastAt),
   /** ⭐ 关注的人最近**首次跟读**（firstAt 窗口）的召回 / 特征聚合 */
   index('participations_user_first_idx').on(t.userId, t.firstAt),
+])
+
+/**
+ * ⭐ **用户 × 单词的累计统计**（prd §7.15，用户 2026-12-29 定）—— 读过的单词、次数、平均分。
+ *
+ * ⚠️ 它是 `submissions.word_scores` 的**派生汇总**（不是第二份真相）：确认时按
+ *    `wordStatDeltasOf` 增量累加，历史可用 `pnpm db:word-stats --apply` 重算回填。
+ * ⚠️ 只统计已确认的朗读；词形用 `wordAlignKey` 归一（小写、去标点、保留屈折形），
+ *    所以 `Count.` 与 `count` 是同一行；`invent` / `invented` 仍是两行。
+ * ⚠️ 漏读（`dp = omission`）不计次数也不进 `scoreSum`；插入/多读词按原句词位对齐后忽略。
+ *    平均分由 `score_sum / read_count` 现算——不存平均分，避免除出来两份真相。
+ */
+export const userWordStats = mysqlTable('user_word_stats', {
+  id: int('id').autoincrement().primaryKey(),
+  userId: int('user_id').notNull().references(() => users.id),
+  /** 归一化后的词形（`wordAlignKey`） */
+  word: varchar('word', { length: 64 }).notNull(),
+  /** 累计读过多少次（同一提交同词出现两次算两次） */
+  readCount: int('read_count').notNull().default(0),
+  /** 累计逐词分之和（0–100/次）—— 平均分从这里现算 */
+  scoreSum: double('score_sum').notNull().default(0),
+}, (t) => [
+  /** ⭐ 一个人一个词一行：增量 upsert 的幂等键，也是列表查询的索引 */
+  uniqueIndex('user_word_stats_user_word_idx').on(t.userId, t.word),
 ])
 
 /**

@@ -87,6 +87,14 @@ export function openPointsPage(): void {
 }
 
 /**
+ * ⭐ 「单词统计」页（prd §7.15）—— 用户面板菜单入口。
+ *    路径取 `ROUTES.wordStats`（统一路由表）；在 pages/me/ 下 ⇒ 自动过身份门禁。
+ */
+export function openWordStatsPage(): void {
+  void goOnce(ROUTES.wordStats.url, ROUTES.wordStats.route)
+}
+
+/**
  * ⭐ 「通知中心」（prd §7.13）—— 首页浏览态底部的「N 条未读」入口进来。
  * ⚠️ 路径取 ROUTES.notifications（统一路由表）；在 pages/me/ 下 ⇒ 自动过身份门禁（goOnce）。
  */

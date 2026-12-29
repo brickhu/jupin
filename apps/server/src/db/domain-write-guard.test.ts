@@ -92,6 +92,8 @@ const P = {
   dict: 'apps/server/src/services/dict.ts',
   /** ⭐ 生词本 + 复习流水（prd §7.12） */
   vocab: 'apps/server/src/services/vocab.ts',
+  /** ⭐ 单词统计：用户跨句累计的逐词次数 / 分数（prd §7.15） */
+  wordStats: 'apps/server/src/services/word-stats.ts',
 } as const
 
 interface TableRule {
@@ -182,6 +184,14 @@ const TABLE_OWNERS: Record<string, TableRule> = {
   vocab_exams: {
     owners: [P.vocab],
     note: 'settleVocabReviewSession 在结算事务里记录一场小考；随机抽查不记',
+  },
+  /**
+   * ⭐ **单词统计**（prd §7.15）：`submissions.word_scores` 的派生汇总。
+   * 唯一写入方 services/word-stats.ts —— 确认时增量 upsert / 回填时绝对值 upsert。
+   */
+  user_word_stats: {
+    owners: [P.wordStats],
+    note: 'addWordStatsForSubmission 增量；backfillWordStats 绝对值回填（同文件）',
   },
   /**
    * ⭐ **刷到/读过**：播放列表的个性化数据（曝光次数 / 复习间隔 / 成绩）。

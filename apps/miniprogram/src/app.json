@@ -21,6 +21,7 @@
         "energy/ledger",
         "cookies/cookies",
         "points/points",
+        "word-stats/word-stats",
         "notifications/notifications"
       ]
     },

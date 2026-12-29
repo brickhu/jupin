@@ -1,0 +1,52 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+const DIR = fileURLToPath(new URL('./', import.meta.url))
+const read = (p: string) => readFileSync(p, 'utf-8')
+const WXML = read(DIR + 'word-stats.wxml')
+const TS = read(DIR + 'word-stats.ts')
+const JSON_SRC = JSON.parse(read(DIR + 'word-stats.json')) as {
+  enablePullDownRefresh?: boolean
+  usingComponents: Record<string, string>
+}
+const APP = JSON.parse(read(DIR + '../../../app.json')) as {
+  subpackages: { root: string; pages: string[] }[]
+}
+const SHEET_TS = read(DIR + '../../../components/user-sheet/user-sheet.ts')
+const CHALLENGES = read(DIR + '../../../lib/challenges.ts')
+
+describe('单词统计（prd §7.15）', () => {
+  it('列表：单词 / 次数 / 平均分；空态 / 重试 / 下拉刷新齐全', () => {
+    expect(WXML).toContain('{{item.word}}')
+    expect(WXML).toContain('{{item.count}}{{copy.countSuffix}}')
+    expect(WXML).toContain('{{item.averageText}}')
+    expect(WXML).toContain('{{copy.emptyTitle}}')
+    expect(WXML).toContain('{{copy.emptyHint}}')
+    expect(WXML).toContain('bindtap="onRetry"')
+    expect(WXML).toContain('{{totalWords}}')
+    expect(WXML).toContain('{{totalReads}}')
+    expect(JSON_SRC.enablePullDownRefresh).toBe(true)
+    expect(TS).toContain('fetchWordStats()')
+    expect(TS).toContain('formatScore(item.averageScore)')
+  })
+
+  it('点词打开词典词卡（复用 word-sheet）', () => {
+    expect(JSON_SRC.usingComponents['word-sheet']).toBe('/components/word-sheet/word-sheet')
+    expect(WXML).toContain('<word-sheet')
+    expect(WXML).toContain('article-id=""')
+    expect(WXML).toContain('bindtap="onOpenWord"')
+    expect(TS).toContain('wordSheet')
+  })
+
+  it('用户面板入口：原「学习统计」占位换成可点的「单词统计」', () => {
+    const me = APP.subpackages.find((p) => p.root === 'pages/me')
+    expect(me?.pages).toContain('word-stats/word-stats')
+    expect(SHEET_TS).toContain("key: 'wordStats'")
+    expect(SHEET_TS).toContain('openWordStatsPage()')
+    expect(SHEET_TS).not.toContain("key: 'report'")
+    expect(SHEET_TS).not.toContain('openReportPage')
+    expect(CHALLENGES).toContain('export function openWordStatsPage')
+    expect(CHALLENGES).toContain('ROUTES.wordStats.url, ROUTES.wordStats.route')
+  })
+})

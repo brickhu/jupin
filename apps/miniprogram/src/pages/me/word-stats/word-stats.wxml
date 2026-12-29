@@ -1,0 +1,55 @@
+<!--
+  ⭐ 单词统计（prd §7.15）：所有读过的单词、累计次数、平均得分。
+  ⚠️ 按平均分从低到高排（薄弱词优先）；点一行开词典词卡（复用 word-sheet）。
+-->
+<view class="px-3 pb-[60rpx] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
+  <boot-overlay />
+  <nav-bar id="nav" title="{{copy.title}}" />
+
+  <page-loading wx:if="{{loading && rows.length === 0}}" />
+  <view class="card p-5 mt-3" wx:elif="{{error}}">
+    <text class="text-sm text-error block leading-[1.6]">{{error}}</text>
+    <view class="mt-4 h-88 rounded-full bg-page-2 text-page-on flex items-center justify-center text-sm"
+          bindtap="onRetry" hover-class="active__opacity-60">{{copy.retry}}</view>
+  </view>
+
+  <block wx:else>
+    <view class="bg-page-1 rounded-md p-5 mt-3">
+      <text class="text-26rpx text-page-on/50">{{copy.summaryTitle}}</text>
+      <view class="flex items-baseline gap-4 mt-1">
+        <view class="flex items-baseline gap-1">
+          <text class="text-display font-bold text-page-on leading-[1]">{{totalWords}}</text>
+          <text class="text-26rpx text-page-on/60">{{copy.totalWordsUnit}}</text>
+        </view>
+        <view class="flex items-baseline gap-1">
+          <text class="text-md font-600 text-page-on">{{totalReads}}</text>
+          <text class="text-26rpx text-page-on/60">{{copy.totalReadsUnit}}</text>
+        </view>
+      </view>
+      <view class="h-[2rpx] bg-page-2 mt-4"></view>
+      <text class="block text-xs text-page-on/50 mt-3 leading-[1.6]">{{copy.sortHint}}</text>
+    </view>
+
+    <view wx:if="{{rows.length === 0}}" class="card p-5 mt-3 flex flex-col items-center">
+      <text class="text-sm text-page-on/65 text-center leading-[1.6]">{{copy.emptyTitle}}</text>
+      <text class="text-xs text-page-on/50 text-center leading-[1.6] mt-1">{{copy.emptyHint}}</text>
+    </view>
+
+    <view wx:else class="mt-3">
+      <view class="flex items-center px-2 pb-2 text-xs text-page-on/50">
+        <text class="flex-1">{{copy.wordColumn}}</text>
+        <text class="w-[140rpx] text-right">{{copy.countColumn}}</text>
+        <text class="w-[150rpx] text-right">{{copy.avgColumn}}</text>
+      </view>
+      <view wx:for="{{rows}}" wx:key="word"
+            class="flex items-center h-[104rpx] px-2 border-b-[1rpx] border-b-solid border-b-page-2"
+            data-word="{{item.word}}" bindtap="onOpenWord" hover-class="active__opacity-60">
+        <text class="flex-1 min-w-0 text-md text-page-on truncate">{{item.word}}</text>
+        <text class="w-[140rpx] text-right text-sm text-page-on/60">{{item.count}}{{copy.countSuffix}}</text>
+        <text class="w-[150rpx] text-right text-md text-page-on">{{item.averageText}}</text>
+      </view>
+    </view>
+  </block>
+
+  <word-sheet show="{{wordSheet.visible}}" article-id="" word="{{wordSheet.word}}" index="{{-1}}" bind:close="onWordSheetClose" />
+</view>

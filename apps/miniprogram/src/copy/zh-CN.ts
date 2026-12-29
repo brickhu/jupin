@@ -107,7 +107,7 @@ export const COPY = {
     },
     // components/quote-share/quote-share.wxml
     quoteShare: {
-      shareQuote: '分享金句',
+      shareQuote: `分享${TERMS.goldQuote}`,
     },
     // components/sentence-list/sentence-list.wxml
     sentenceList: {
@@ -281,7 +281,7 @@ export const COPY = {
     // pages/me/participations/participations.wxml
     meParticipations: {
       noParticipations: '还没有参与过',
-      readSentences: '读过的金句',
+      readSentences: `读过的${TERMS.goldQuote}`,
       retry: '重试',
     },
     // pages/me/points/points.wxml
@@ -366,6 +366,21 @@ export const COPY = {
       vocabEmpty: `${TERMS.vocabBook}还是空的`,
       vocabHint: `读句子时长按任意单词，点「加入${TERMS.vocabBook}」`,
       vocabList: '生词列表',
+    },
+    // pages/me/word-stats/word-stats.wxml
+    meWordStats: {
+      avgColumn: '平均分',
+      countColumn: '读过',
+      countSuffix: '次',
+      emptyHint: `确认一次${TERMS.readAloud}后，这里会出现你读过的单词、累计次数和平均分`,
+      emptyTitle: '还没有读过的单词',
+      retry: '重试',
+      sortHint: `只统计已确认的${TERMS.readAloud}；按平均分从低到高排序`,
+      summaryTitle: '我读过的单词',
+      title: '单词统计',
+      totalReadsUnit: '次',
+      totalWordsUnit: '个单词',
+      wordColumn: '单词',
     },
     // pages/me/vocab-review/vocab-review.wxml
     meVocabReview: {
@@ -620,11 +635,10 @@ export const COPY = {
       // components/user-sheet/user-sheet.ts
       userSheet: {
         CookiesText: '0块',
-        menuLabel: '敬请期待',
         menuText: `我的跟读`,
         menuText2: `喜欢的${TERMS.goldQuote}`,
-        menuText3: "生词复习",
-        menuText4: '学习统计',
+        menuText3: `生词${TERMS.review}`,
+        menuText4: '单词统计',
         menuText5: '个人主页',
       },
       // components/user-voice/user-voice.ts

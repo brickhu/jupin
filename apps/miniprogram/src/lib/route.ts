@@ -102,6 +102,8 @@ export const ROUTES = {
   energyLedger: { url: '/pages/me/energy/ledger', route: 'pages/me/energy/ledger' },
   /** ⭐ 积分详情（独立页；用户面板统计卡第一格「积分」进来） */
   points: { url: '/pages/me/points/points', route: 'pages/me/points/points' },
+  /** ⭐ 单词统计（独立页；用户面板菜单「单词统计」进来，prd §7.15） */
+  wordStats: { url: '/pages/me/word-stats/word-stats', route: 'pages/me/word-stats/word-stats' },
   /** ⭐ 通知中心（独立页；首页浏览态底部「N 条未读」入口进来，prd §7.13） */
   notifications: {
     url: '/pages/me/notifications/notifications',

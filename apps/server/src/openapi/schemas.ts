@@ -31,6 +31,8 @@ import type {
   CookiesResponse,
   PointLedgerItem,
   PointsResponse,
+  WordStatItem,
+  WordStatsResponse,
   ClaimCookiesResponse,
   AdEnergyResponse,
   MakeupState,
@@ -1435,6 +1437,26 @@ export const PointsResponseSchema = okEnvelope(
     .openapi('PointsResponse'),
 )
 
+/* ---------- 单词统计（prd §7.15） ---------- */
+
+export const WordStatItemSchema = z
+  .object({
+    word: z.string().openapi({ description: '归一化后的词形（小写、去标点、保留屈折形）' }),
+    count: z.number().int().min(0).openapi({ description: '累计读过的次数' }),
+    averageScore: z.number().openapi({ description: '平均得分（0–100，保留一位小数）' }),
+  })
+  .openapi('WordStatItem')
+
+export const WordStatsResponseSchema = okEnvelope(
+  z
+    .object({
+      totalWords: z.number().int().min(0).openapi({ description: '读过的不同单词数' }),
+      totalReads: z.number().int().min(0).openapi({ description: '所有单词累计次数之和' }),
+      items: z.array(WordStatItemSchema).openapi({ description: '按平均分从低到高' }),
+    })
+    .openapi('WordStatsResponse'),
+)
+
 export const ShopGoodsItemSchema = z
   .object({
     code: z.string(),
@@ -1808,6 +1830,8 @@ type _CookieLedgerParity = Equal<z.infer<typeof CookieLedgerItemSchema>, CookieL
 type _CookiesParity = Equal<z.infer<typeof CookiesResponseSchema>['data'], CookiesResponse>
 type _PointLedgerParity = Equal<z.infer<typeof PointLedgerItemSchema>, PointLedgerItem>
 type _PointsParity = Equal<z.infer<typeof PointsResponseSchema>['data'], PointsResponse>
+type _WordStatItemParity = Equal<z.infer<typeof WordStatItemSchema>, WordStatItem>
+type _WordStatsParity = Equal<z.infer<typeof WordStatsResponseSchema>['data'], WordStatsResponse>
 type _ClaimParity = Equal<z.infer<typeof ClaimCookiesResponseSchema>['data'], ClaimCookiesResponse>
 type _AdEnergyParity = Equal<z.infer<typeof AdEnergyResponseSchema>['data'], AdEnergyResponse>
 type _MakeupStateParity = Equal<z.infer<typeof MakeupStateSchema>, MakeupState>

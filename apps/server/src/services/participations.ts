@@ -8,6 +8,7 @@ import { countedAsRecord } from './record-rule'
 import { getRank } from './leaderboard'
 import { playbackRefOf } from './recording'
 import { confirmedParticipation } from './participation-filter'
+import { addWordStatsForSubmission } from './word-stats'
 
 import { articles, participationLikes, participations, submissions } from '../db/schema'
 
@@ -699,6 +700,17 @@ export async function recordConfirmationStats(
       status: 'confirmed',
     })
     .where(and(eq(participations.userId, userId), eq(participations.articleId, articleId)))
+
+  /**
+   * ⭐ 用户级单词统计（prd §7.15）：跨句子累计「读过的单词 / 次数 / 平均分」。
+   * ⚠️ 只在这里（第一次确认）加一次；历史回填走 `backfillWordStats` 的绝对值 upsert。
+   * ⚠️ 统计失败不拦确认 —— 它只是派生汇总，丢了可用 `pnpm db:word-stats --apply` 重算。
+   */
+  try {
+    await addWordStatsForSubmission(userId, articleId, wordScores)
+  } catch (err) {
+    console.warn('[word-stats] 更新失败：' + (err as Error).message)
+  }
 }
 
 /**

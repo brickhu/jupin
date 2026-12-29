@@ -11,6 +11,7 @@ import { readEnergyState } from '../services/energy'
 import { grantAdEnergy } from '../services/ad-energy'
 import { exchangeCookiesForEnergy, readCookieLedger } from '../services/cookies'
 import { readPointLedger } from '../services/points'
+import { readWordStats } from '../services/word-stats'
 import { readStreakRecord } from '../services/streak-record'
 import { makeUpStreak } from '../services/makeup'
 import { repairStreak } from '../services/repair'
@@ -38,6 +39,7 @@ import {
   ExchangeResponseSchema,
   CookiesResponseSchema,
   PointsResponseSchema,
+  WordStatsResponseSchema,
   AdEnergyResponseSchema,
 } from '../openapi/schemas'
 
@@ -495,6 +497,29 @@ userRoutes.openapi(pointsRoute, async (c) => {
   const before = Number.isFinite(beforeRaw) && beforeRaw > 0 ? Math.trunc(beforeRaw) : null
 
   return c.json({ ok: true, data: await readPointLedger(userId, limit, before) }, 200)
+})
+
+/**
+ * ⭐ **单词统计**（`GET /api/user/word-stats`，prd §7.15）—— 所有已确认朗读里
+ *    读过的单词、累计次数、平均分。不分页（词量级与生词本列表相当）。
+ */
+const wordStatsRoute = createRoute({
+  method: 'get',
+  path: '/word-stats',
+  tags: ['我的'],
+  summary: '我读过的单词：累计次数与平均得分',
+  security: [{ userToken: [] }],
+  responses: {
+    200: {
+      content: { 'application/json': { schema: WordStatsResponseSchema } },
+      description: '成功（按平均分从低到高）',
+    },
+  },
+})
+
+userRoutes.openapi(wordStatsRoute, async (c) => {
+  const userId = c.get('userId')
+  return c.json({ ok: true, data: await readWordStats(userId) }, 200)
 })
 
 const exchangeRoute = createRoute({

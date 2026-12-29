@@ -1,0 +1,9 @@
+{
+  "navigationBarTitleText": "单词统计",
+  "enablePullDownRefresh": true,
+  "backgroundTextStyle": "dark",
+  "usingComponents": {
+    "nav-bar": "/components/nav-bar/nav-bar",
+    "word-sheet": "/components/word-sheet/word-sheet"
+  }
+}

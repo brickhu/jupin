@@ -718,6 +718,28 @@ export interface PointsResponse {
   nextBefore: number | null
 }
 
+/**
+ * ⭐ 单词统计（prd §7.15）—— 一个用户在所有已确认朗读里"读过的词"。
+ *    词形是按 `wordAlignKey` 归一后的 key（小写、去标点、保留屈折形）。
+ */
+export interface WordStatItem {
+  word: string
+  /** 累计读过的次数（同一提交里出现两次算两次；漏读不计） */
+  count: number
+  /** 平均得分（0–100，保留一位小数） */
+  averageScore: number
+}
+
+/** `GET /api/user/word-stats` 的响应（不分页：词量级与生词本列表相当） */
+export interface WordStatsResponse {
+  /** 读过的不同单词数 */
+  totalWords: number
+  /** 所有单词的累计次数之和 */
+  totalReads: number
+  /** 全部词，按平均分从低到高（并列次数多在前，再按词形升序） */
+  items: WordStatItem[]
+}
+
 /** 商店里的一件商品（价格由服务端给，端侧不写死） */
 export interface ShopGoodsItem {
   code: string

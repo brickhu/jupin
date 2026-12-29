@@ -19,13 +19,15 @@
 import { plainWordsOf } from './tokenize'
 
 /**
- * 归一化：小写 + 弯 / 全角撇号统一成 ASCII `'` + 只留字母数字和撇号
- * （it. → it；The → the；I’m → i'm）。
+ * ⭐ 逐词统计 / 对齐共用的**词形归一化**：小写 + 弯 / 全角撇号统一成 ASCII `'`
+ *    + 只留字母数字和撇号（it. → it；The → the；I’m → i'm；保留屈折形）。
  *
  * ⚠️ 原文排版常用弯撇号 `I’m`（U+2019），引擎词表给的是直撇号 `i'm`（ASCII）。
  *    不统一的话原文被剥成 im、引擎是 i'm ⇒ 对不上 ⇒ 这个词被判成「没对上」不铺色。
+ * ⚠️ 服务端单词统计也用它当 key（prd §7.15）；改这里 = 改对齐与统计两边，
+ *    不要另写一份「看起来差不多」的清洗。
  */
-function norm(w: string): string {
+export function wordAlignKey(w: string): string {
   return w
     .toLowerCase()
     .replace(/[\u2018\u2019\u201a\u201b\u02bc\uff07`´]/g, "'")
@@ -41,8 +43,8 @@ function norm(w: string): string {
  */
 export function alignWordScores(refText: string, engineWords: string[]): (number | null)[] {
   // ⚠️ 切词走唯一实现（plainWordsOf）—— 这里的下标就是客户端点词的下标
-  const refNorm = plainWordsOf(refText).map(norm)
-  const engNorm = engineWords.map(norm)
+  const refNorm = plainWordsOf(refText).map(wordAlignKey)
+  const engNorm = engineWords.map(wordAlignKey)
   const n = refNorm.length
   const m = engNorm.length
   const out: (number | null)[] = new Array(n).fill(null)
@@ -190,7 +192,7 @@ function alignRefToSpoken(refNorm: string[], engNorm: string[]): (number | null)
 
 /** 参考文本 + 转写词 → 两边都归一化后对齐（唯一入口，避免各处各归一化一次） */
 function alignText(refText: string, spokenWords: string[]): (number | null)[] {
-  return alignRefToSpoken(plainWordsOf(refText).map(norm), spokenWords.map(norm))
+  return alignRefToSpoken(plainWordsOf(refText).map(wordAlignKey), spokenWords.map(wordAlignKey))
 }
 
 /**
@@ -245,8 +247,8 @@ export interface AlignmentDetail {
  *    这里是**超集**，多给一列"识别到的是什么"。
  */
 export function alignmentDetailOf(refText: string, spokenWords: string[]): AlignmentDetail {
-  const refNorm = plainWordsOf(refText).map(norm)
-  const engNorm = spokenWords.map(norm)
+  const refNorm = plainWordsOf(refText).map(wordAlignKey)
+  const engNorm = spokenWords.map(wordAlignKey)
   const aligned = alignRefToSpoken(refNorm, engNorm)
 
   const missing: number[] = []

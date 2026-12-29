@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
+import { TERMS } from '../../copy/zh-CN'
 import { SITE_LEADERBOARD_TABS, pointsLeaderboardRows } from './lib/site-leaderboard-view'
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf-8')
@@ -84,9 +85,9 @@ describe('全站积分榜行视图映射', () => {
       userId: 7,
       nickname: 'Ada',
       avatar: 'a.png',
-      valueText: '1280 积分',
+      valueText: '1280 ' + TERMS.points,
     })
     expect(rows[1]?.nickname).toBe('挑战者')
-    expect(rows[1]?.valueText).toBe('0 积分')
+    expect(rows[1]?.valueText).toBe('0 ' + TERMS.points)
   })
 })

@@ -38,6 +38,7 @@
     "dev:unlock:status": "node tools/dev-unlock.mjs --status",
     "db:info": "node tools/cloud-db-info.mjs",
     "db:participations": "tsx apps/server/scripts/rebuild-participations.ts",
+    "db:word-stats": "tsx apps/server/scripts/backfill-word-stats.ts",
     "db:energy": "tsx apps/server/scripts/check-energy.ts",
     "admin": "pnpm --filter @jushuo/admin start",
     "jupin": "tsx tools/pipeline/src/jupin-cli.ts",

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
+import { TERMS } from '../copy/zh-CN'
 import { POINTS_BG, POINTS_FG, cookieFlowStep, pointsFlowStep } from './flashies-steps'
 import { normalizeView } from '../subpackages/flashies/components/flashies-three/view'
 
@@ -20,8 +21,8 @@ describe('积分 Flash · pointsFlowStep', () => {
     const step = pointsFlowStep(42, 142)
     expect(step).toEqual({
       key: 'points',
-      title: '积分+42',
-      content: '您的总积分已更新为142',
+      title: TERMS.points + '+42',
+      content: '您的总' + TERMS.points + '已更新为142',
       theme: { bg: POINTS_BG, fg: POINTS_FG },
       scene: 'points',
     })
@@ -30,24 +31,24 @@ describe('积分 Flash · pointsFlowStep', () => {
   })
 
   it('⭐ 描述文案用服务端总额：向下取整；缺总额 / 非法总额才回退旧文案', () => {
-    expect(pointsFlowStep(42, 142.9).content).toBe('您的总积分已更新为142')
-    expect(pointsFlowStep(42, 0).content).toBe('您的总积分已更新为0')
-    expect(pointsFlowStep(42, -5).content).toBe('您的总积分已更新为0')
+    expect(pointsFlowStep(42, 142.9).content).toBe('您的总' + TERMS.points + '已更新为142')
+    expect(pointsFlowStep(42, 0).content).toBe('您的总' + TERMS.points + '已更新为0')
+    expect(pointsFlowStep(42, -5).content).toBe('您的总' + TERMS.points + '已更新为0')
     expect(pointsFlowStep(42).content).toBe('每次确认成绩都会累积，只增不减')
     expect(pointsFlowStep(42, Number.NaN).content).toBe('每次确认成绩都会累积，只增不减')
   })
 
   it('向下取整 / 0 与脏值不出现负数；与饼干一步互不串场景', () => {
-    expect(pointsFlowStep(7.9).title).toBe('积分+7')
-    expect(pointsFlowStep(0).title).toBe('积分+0')
-    expect(pointsFlowStep(-5).title).toBe('积分+0')
-    expect(pointsFlowStep(Number.NaN).title).toBe('积分+0')
+    expect(pointsFlowStep(7.9).title).toBe(TERMS.points + '+7')
+    expect(pointsFlowStep(0).title).toBe(TERMS.points + '+0')
+    expect(pointsFlowStep(-5).title).toBe(TERMS.points + '+0')
+    expect(pointsFlowStep(Number.NaN).title).toBe(TERMS.points + '+0')
     expect(cookieFlowStep(3).scene).toBe('cookie')
     expect(pointsFlowStep(3).scene).toBe('points')
   })
 
   it('points scene 能通过 normalizeView 校验（不是未知 scene）', () => {
-    const r = normalizeView({ cursor: '第 1 步', scene: 'points', title: '积分+42' })
+    const r = normalizeView({ cursor: '第 1 步', scene: 'points', title: TERMS.points + '+42' })
     expect(r.ok).toBe(true)
     if (r.ok) expect(r.view.scene).toBe('points')
   })

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { TERMS } from '../../../copy/zh-CN'
 import { pointLedgerLabelOf, toPointLedgerRow } from './points-view'
 
 /** 积分流水的文案 / 时间 / 符号（prd §7.6a：只增不减、不可花） */
@@ -9,7 +10,7 @@ describe('积分流水展示（points-view）', () => {
     expect(pointLedgerLabelOf({ reason: 'read_confirm' })).toBe('朗读挑战')
     expect(pointLedgerLabelOf({ reason: 'read_confirm', difficulty: null as never })).toBe('朗读挑战')
     expect(pointLedgerLabelOf({ reason: 'vocab_review' })).toBe('背单词复习')
-    expect(pointLedgerLabelOf({ reason: 'something_new' })).toBe('积分奖励')
+    expect(pointLedgerLabelOf({ reason: 'something_new' })).toBe(TERMS.points + '奖励')
   })
 
   it('⭐ 只增不减：delta 恒显示 +N（绿），不存在出账', () => {
