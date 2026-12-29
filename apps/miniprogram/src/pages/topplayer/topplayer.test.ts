@@ -14,7 +14,7 @@ const PAGE_JSON = JSON.parse(read('./index.json')) as {
 const APP = JSON.parse(read('../../app.json')) as {
   subpackages: { root: string; pages: string[] }[]
 }
-const ROUTE = read('../../lib/route.ts')
+const ROUTE = read('../../lib/app-routes.ts')
 const INDEX = read('../index/index.ts')
 const CATEGORY = read('../../components/category-sheet/category-sheet.ts')
 const CLIENT = read('../../lib/api/client.ts')

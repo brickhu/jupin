@@ -1,5 +1,5 @@
 import { ApiError, fetchMe, setNotRegisteredHandler } from './api/client'
-import { JOIN_URL, goPublic } from './route'
+import { JOIN_URL, goPublic } from './app-routes'
 import * as me from './store'
 import { clearParticipationCache } from './item-cache'
 import { COPY } from '../copy/zh-CN'

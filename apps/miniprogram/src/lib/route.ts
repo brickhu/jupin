@@ -1,5 +1,8 @@
 import { ensureAuthed } from './auth'
+import { HOME_URL, ROUTES, currentRoute } from './app-routes'
 import { COPY } from '../copy/zh-CN'
+
+export { HOME_URL, JOIN_URL, ROUTES, currentRoute, goPublic } from './app-routes'
 
 /**
  * ⭐⭐⭐ **全站唯一的跳页入口**（用户 2026-09 定）。
@@ -22,6 +25,11 @@ import { COPY } from '../copy/zh-CN'
  *   · `/pages/profile/profile`     —— 别人（以及我自己）的成绩墙，公开。
  *   这几者里凡是**真的要写数据**的动作（收藏、提交、改资料），在动作那一处单独要身份 ——
  *   门禁画在"动作"上，而不是画在"页面"上，这样匿名浏览永远打得开。
+ *
+ * ⚠️ 路由表 / 公开跳转（`goPublic`、`currentRoute`）拆在 `lib/app-routes.ts`：
+ *    本文件依赖 `auth`（`ensureAuthed`），而 `auth` 也需跳加入页；
+ *    若 `auth` 反过来 import 本文件就形成循环依赖，CJS 产物里会拿到被替换前的
+ *    空导出对象（用户 2026-12-30 点顶栏「加入」时报 `goPublic is not a function`）。
  */
 
 /** 受保护页的 route 前缀（带斜杠的 url 形式）—— 判据只有这一处 */
@@ -35,86 +43,6 @@ const PROTECTED = [
   '/pages/me/edit-user/edit-user',
   '/pages/personal-best/',
 ]
-
-/**
- * ⭐ **路径常量与 route 名都在这里**（用户 2026-09 定：路由只该有一处）。
- *    url   = 带斜杠，给 wx.navigateTo 用；
- *    route = 不带斜杠，用来比对 getCurrentPages()（判"是不是已经在这一页"）。
- * ⚠️ 新增页面时**只改这一张表** —— 别在页面里另写一个字面量（改路径时必漏一个）。
- */
-export const ROUTES = {
-  home: { url: '/pages/index/index', route: 'pages/index/index' },
-  /**
-   * ⭐ 标签浏览（二级页，开 Skyline）：首页分类面板点一个标签进来。
-   * ⚠️ 打开它**不用 go()**：选中的句子要经 EventChannel 回传首页（pick），
-   *    go() 没有这条入口；路径仍取这里的常量。
-   */
-  tag: { url: '/pages/tag/tag', route: 'pages/tag/tag' },
-  /**
-   * ⭐ 句子搜索（二级页）：首页分类面板的搜索按钮进来。
-   * ⚠️ 入口不能用 go()：打开成功后要在 navigateTo 的 success 回调里收起分类面板；
-   *    路径仍取这里的常量。
-   */
-  search: { url: '/pages/search/index', route: 'pages/search/index' },
-  join: { url: '/pages/join/join', route: 'pages/join/join' },
-  profileEdit: { url: '/pages/me/edit-user/edit-user', route: 'pages/me/edit-user/edit-user' },
-  profileHome: { url: '/pages/profile/profile', route: 'pages/profile/profile' },
-  /** ⭐ 排行榜（独立页；首页点「N 人朗读」/名次进来） */
-  leaderboard: { url: '/pages/leaderboard/leaderboard', route: 'pages/leaderboard/leaderboard' },
-  /** ⭐ 最新参与（排行榜底部入口；本句的最新参与者动态，带 articleId） */
-  leaderboardNewest: { url: '/pages/leaderboard/newest', route: 'pages/leaderboard/newest' },
-  /** ⭐ 全站排行榜 = 用户积分榜（分类面板「排行榜」入口；周榜 / 月榜 / 总榜可切换） */
-  topPlayers: { url: '/pages/topplayer/index', route: 'pages/topplayer/index' },
-  /**
-   * ⭐ 句子详情（二级页，**只读**）：首页浏览态动作排的「查看句子详情」进来。
-   * ⚠️ 它**不在** PROTECTED 里：内容本来就是公开的（游客也能看句库），
-   *    这一页不写任何数据，因此不需要先过身份门禁。
-   */
-  sentence: { url: '/pages/sentence/index', route: 'pages/sentence/index' },
-  /**
-   * ⭐ **最佳战绩**（二级页；点已参与句子的「最佳战绩」胶囊 / confirm 确认成功后跳）。
-   * ⚠️ 它**在 PROTECTED 里**：读的是我自己的参与记录，未加入时没有战绩可看。
-   * ⚠️ 打开它**不用 go()**：确认成功那一路要在 `navigateTo` 的 complete 里弹饼干 toast
-   *    （先弹再跳会被页面切换吞掉），见首页的 openBestPage。路径仍取这里的常量。
-   */
-  personalBest: { url: '/pages/personal-best/index', route: 'pages/personal-best/index' },
-  participations: {
-    url: '/pages/me/participations/participations',
-    route: 'pages/me/participations/participations',
-  },
-  collection: { url: '/pages/me/collection/collection', route: 'pages/me/collection/collection' },
-  /** ⭐ 生词本（二级页；用户面板菜单进来） */
-  vocab: { url: '/pages/me/vocab/vocab', route: 'pages/me/vocab/vocab' },
-  /** ⭐ 生词列表（二级页；生词本首页底部「已添加 N 个生词」进来） */
-  vocabList: { url: '/pages/me/vocab-list/vocab-list', route: 'pages/me/vocab-list/vocab-list' },
-  /** ⭐ 生词复习卡（二级页；生词本页的「复习生词」进来） */
-  vocabReview: {
-    url: '/pages/me/vocab-review/vocab-review',
-    route: 'pages/me/vocab-review/vocab-review',
-  },
-  streak: { url: '/pages/me/streak/streak', route: 'pages/me/streak/streak' },
-  /** ⭐ 补签页（录音前检测到断档，确认后进入） */
-  makeup: { url: '/pages/me/makeup/makeup', route: 'pages/me/makeup/makeup' },
-  /** ⭐ 整段修复结算页（连战日历 → 快速修复 / 点漏读日） */
-  streakRepair: { url: '/pages/me/repair/repair', route: 'pages/me/repair/repair' },
-  energy: { url: '/pages/me/energy/energy', route: 'pages/me/energy/energy' },
-  /** ⭐ 能量流水（独立页；能量页底部入口进来，用户 2026-12-18） */
-  energyLedger: { url: '/pages/me/energy/ledger', route: 'pages/me/energy/ledger' },
-  /** ⭐ 积分详情（独立页；用户面板统计卡第一格「积分」进来） */
-  points: { url: '/pages/me/points/points', route: 'pages/me/points/points' },
-  /** ⭐ 单词统计（独立页；用户面板菜单「单词统计」进来，prd §7.15） */
-  wordStats: { url: '/pages/me/word-stats/word-stats', route: 'pages/me/word-stats/word-stats' },
-  /** ⭐ 通知中心（独立页；首页浏览态底部「N 条未读」入口进来，prd §7.13） */
-  notifications: {
-    url: '/pages/me/notifications/notifications',
-    route: 'pages/me/notifications/notifications',
-  },
-} as const
-
-/** 加入页 —— 认不出身份时统一落到这里（用户 2026-09 定的去处） */
-export const JOIN_URL = ROUTES.join.url
-/** 首页 */
-export const HOME_URL = ROUTES.home.url
 
 function isProtected(url: string): boolean {
   const path = url.split('?')[0] ?? ''
@@ -132,7 +60,7 @@ function isProtected(url: string): boolean {
 export async function go(url: string): Promise<boolean> {
   if (isProtected(url)) {
     const auth = await ensureAuthed()
-    // ⚠️ 'not-joined'：auth 已经把人送到加入页了（别再跳原页，会把他从加入页弹走）； 
+    // ⚠️ 'not-joined'：auth 已经把人送到加入页了（别再跳原页，会把他从加入页弹走）；
     //    'unknown'：没问到 —— 也**不跳**（否则等于放一个没有归属的录音进去读）
     if (auth !== 'joined') return false
   }
@@ -190,34 +118,12 @@ export function openSearchPage(onOpened: () => void): void {
 }
 
 /**
- * ⭐ 去一个**公开**页（首页 / 加入页 / 竞技场 / 挑战详情 / 成绩墙）——
- * 名字不同是为了让"这一跳不需要身份"在代码里看得见（读的人不用去查表）。
- *
- * ⚠️ `once` 传 true 时**已经在那一页就不再压一层**（否则返回要按好几次）。
- *    加入页 / 修改资料页用得到它 —— 它们可能被反复触发（auth 每次拦下都会跳加入页）。
- */
-export function goPublic(url: string, once = false): void {
-  if (once && currentRoute() === url.split('?')[0]?.slice(1)) return
-  wx.navigateTo({ url, fail: () => wx.reLaunch({ url }) })
-}
-
-/**
  * ⭐ 开某个**功能页**，并顺手做"别叠两层同样的页"这件事。
  * ⚠️ 页面栈里已经在那一页时**什么都不做**（否则返回要按好几次，见 join.ts 的历史注释）。
  */
 export async function goOnce(url: string, route: string): Promise<boolean> {
   if (currentRoute() === route) return false
   return go(url)
-}
-
-/**
- * ⭐ 我此刻在哪一页（route 形式，无斜杠）—— 判"已经在那一页了"只走这一处。
- * ⚠️ 小程序里没有别的可靠来源：读页面栈是唯一办法。
- */
-export function currentRoute(): string {
-  const stack = getCurrentPages()
-  const current = stack[stack.length - 1] as { route?: string } | undefined
-  return current?.route ?? ''
 }
 
 /** 回上一页；栈空了就回首页（别让用户卡在没有出口的页面上） */

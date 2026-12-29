@@ -13,7 +13,7 @@ const JSON_SRC = JSON.parse(read(DIR + 'notifications.json')) as {
 const APP = JSON.parse(read(DIR + '../../../app.json')) as {
   subpackages?: { root: string; pages: string[] }[]
 }
-const ROUTES = read(DIR + '../../../lib/route.ts')
+const ROUTES = read(DIR + '../../../lib/app-routes.ts')
 
 /** 通知中心页（prd §7.13）：倒序列表 + 未读数 + 点击已读并跳转 + 全部已读 + 分页 */
 describe('通知中心页', () => {

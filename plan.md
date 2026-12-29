@@ -209,6 +209,12 @@
 
 ### B. 工程
 
+- [ ] **B526** **修复 auth ↔ route 循环依赖导致顶栏「加入」跳转崩溃**
+  · 用户 2026-12-30 报：点顶栏「加入」报 `(0, f.goPublic) is not a function`。
+  · 根因：`auth.ts` 从 `route.ts` 引 `goPublic`，而 `route.ts` 又从 `auth.ts` 引 `ensureAuthed`；小程序 CJS 打包在 route 先加载时，auth 拿到的是被替换前的旧空导出对象。
+  · 拆出无 auth 依赖的 `lib/app-routes.ts`（ROUTES / JOIN_URL / HOME_URL / currentRoute / goPublic）；`route.ts` 与 `auth.ts` 都从它取，`route.ts` 原样 re-export 保持所有调用方不变。
+  **做完的标志**：auth / route 之间无直接或间接循环；构建产物中 `goPublic` 可正常调用，顶栏「加入」可跳加入页；增加循环依赖守卫测试；typecheck / test / build / docs 通过；commit 带 `plan B526`。
+
 ### A. 需要你拍板（产品 / 外部）
 
 - [ ] **B95** ~~页面逐步收敛（三处 AI 锐评）~~ —— **已作废（2026-11）**：

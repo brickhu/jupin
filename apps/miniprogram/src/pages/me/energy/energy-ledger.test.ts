@@ -21,7 +21,7 @@ const COOKIES_JSON = JSON.parse(read('../cookies/cookies.json')) as { usingCompo
 const ITEM_TS = read('../components/ledger-item/ledger-item.ts')
 const ITEM_WXML = read('../components/ledger-item/ledger-item.wxml')
 const ITEM_JSON = JSON.parse(read('../components/ledger-item/ledger-item.json')) as { component?: boolean; styleIsolation?: string }
-const ROUTE = read('../../../lib/route.ts')
+const ROUTE = read('../../../lib/app-routes.ts')
 const APP = JSON.parse(read('../../../app.json')) as { subpackages?: { root: string; pages: string[] }[] }
 
 describe('能量流水 · 独立页面', () => {
