@@ -52,6 +52,24 @@ dist
 .worktrees
 .worktrees/**
 
+# 本机运行/生产环境目录（不进服务端镜像；.deploy-stage 是云端构建目录，不能排）
+.agents
+.agents/**
+.tools
+.tools/**
+.venv-align
+.venv-align/**
+
+# 内容产物、分析报告与独立 skill 工程不参与服务端镜像
+content
+content/**
+reports
+reports/**
+skills
+skills/**
+tools/pipeline/data
+tools/pipeline/data/**
+
 # 文档与调研不参与服务端镜像
 docs
 **/docs/**
