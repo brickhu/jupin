@@ -86,6 +86,11 @@ app.get('/health', async (c) => {
     data: {
       status: 'ok',
       engine: env.ENGINE,
+      /**
+       * ⭐ 内容门槛（Qwen ASR）是否就绪 —— 缺 `DASHSCOPE_API_KEY` 时
+       *    所有提交检测都会先在这里按 infra 失败（500「提交失败，请重试」）。
+       */
+      contentAsr: { configured: Boolean(env.DASHSCOPE_API_KEY) },
       node: process.version,
       /**
        * ⭐ **这一份到底是哪次构建**（2026-12-04 加）。

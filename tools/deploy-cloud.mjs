@@ -605,6 +605,9 @@ if (params.ENGINE === 'youdao' && !YDS_KEYS.every((k) => params[k])) {
   console.warn('⚠️ ENGINE=youdao 但凭据不全，容器会启动失败或全部评测报错：')
   console.warn('   ' + YDS_KEYS.map((k) => k + '=' + (params[k] ? '有' : '❌缺')).join('  '))
 }
+if (!params.DASHSCOPE_API_KEY) {
+  console.warn('⚠️ 未配置 DASHSCOPE_API_KEY：内容门槛 ASR 不可用，所有提交检测都会失败（500）')
+}
 console.log(`· 评测引擎：${params.ENGINE}` + (params.ENGINE === 'xfyun' || params.ENGINE === 'youdao' ? '（真实调用，按次计费）' : '（假结果，仅开发用）'))
 
 // ⚠️ 缺这两个键不阻断部署（本地 STORAGE=local 时用不到），
