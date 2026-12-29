@@ -78,32 +78,34 @@ describe('cookieRechargeQuantity —— 100 起、按 100 递增（用户 2026-1
 })
 
 describe('cookieAwardOf —— 跟读上榜奖励（用户 2026-12-29 定）', () => {
-  it('系数 0.01：基础 = round(本次句子得分 × 0.01)，≥50 分记 1，否则 0', () => {
-    expect(COOKIE_BEST_SCORE_FACTOR).toBe(0.01)
-    expect(cookieAwardOf({ score: 100, bestInSentence: null }).base).toBe(1)
-    expect(cookieAwardOf({ score: 50, bestInSentence: null }).base).toBe(1) // round(0.5) = 1
-    expect(cookieAwardOf({ score: 49.9, bestInSentence: null }).base).toBe(0)
+  it('系数 0.1：基础 = round(本次句子得分 × 0.1)，0–10；≥5 分开始有 1 块', () => {
+    expect(COOKIE_BEST_SCORE_FACTOR).toBe(0.1)
+    expect(cookieAwardOf({ score: 100, bestInSentence: null }).base).toBe(10)
+    expect(cookieAwardOf({ score: 50, bestInSentence: null }).base).toBe(5)
+    expect(cookieAwardOf({ score: 5, bestInSentence: null }).base).toBe(1) // round(0.5) = 1
+    expect(cookieAwardOf({ score: 4.9, bestInSentence: null }).base).toBe(0)
     expect(cookieAwardOf({ score: 0, bestInSentence: null }).base).toBe(0)
   })
 
   it('新句首次与严格破前高才发；追平 / 退步不发（isBest 同步）', () => {
-    expect(cookieAwardOf({ score: 88, bestInSentence: null })).toEqual({ earned: 1, base: 1, isBest: true })
-    expect(cookieAwardOf({ score: 88, bestInSentence: 80 })).toEqual({ earned: 1, base: 1, isBest: true })
-    expect(cookieAwardOf({ score: 80, bestInSentence: 80 })).toEqual({ earned: 0, base: 1, isBest: false })
-    expect(cookieAwardOf({ score: 75, bestInSentence: 80 })).toEqual({ earned: 0, base: 1, isBest: false })
+    expect(cookieAwardOf({ score: 88, bestInSentence: null })).toEqual({ earned: 9, base: 9, isBest: true })
+    expect(cookieAwardOf({ score: 88, bestInSentence: 80 })).toEqual({ earned: 9, base: 9, isBest: true })
+    expect(cookieAwardOf({ score: 80, bestInSentence: 80 })).toEqual({ earned: 0, base: 8, isBest: false })
+    expect(cookieAwardOf({ score: 75, bestInSentence: 80 })).toEqual({ earned: 0, base: 8, isBest: false })
   })
 
-  it('最佳战绩但基础取整为 0（<50 分）：earned = 0，base 仍留 0', () => {
-    expect(cookieAwardOf({ score: 40, bestInSentence: 30 })).toEqual({ earned: 0, base: 0, isBest: true })
-    expect(cookieAwardOf({ score: 40, bestInSentence: null })).toEqual({ earned: 0, base: 0, isBest: true })
+  it('最佳战绩但基础取整为 0（<5 分）：earned = 0，base 仍留 0；40 分最佳战绩 = 4 块', () => {
+    expect(cookieAwardOf({ score: 4, bestInSentence: 3 })).toEqual({ earned: 0, base: 0, isBest: true })
+    expect(cookieAwardOf({ score: 4, bestInSentence: null })).toEqual({ earned: 0, base: 0, isBest: true })
+    expect(cookieAwardOf({ score: 40, bestInSentence: 30 })).toEqual({ earned: 4, base: 4, isBest: true })
   })
 
   it('没有难度 / 连战 / 封顶字段：金额只由 本次得分与是否最佳战绩 决定', () => {
     const a = cookieAwardOf({ score: 80, bestInSentence: null })
     expect(Object.keys(a).sort()).toEqual(['base', 'earned', 'isBest'])
     expect(cookieAwardOf({ score: 80, bestInSentence: null })).toEqual(a)
-    // 越界分数夹在 100：最多仍是 1 块（旧口径的封顶 20 已取消，基础本身最大 1）
-    expect(cookieAwardOf({ score: 999, bestInSentence: null })).toEqual({ earned: 1, base: 1, isBest: true })
+    // 越界分数夹在 100：基础最大 10（旧口径的封顶 20 已取消，基础本身最大 10）
+    expect(cookieAwardOf({ score: 999, bestInSentence: null })).toEqual({ earned: 10, base: 10, isBest: true })
   })
 
   it('脏数据不抛：分数非数字当 0；前高非数字当 0（仍算一次重读）', () => {
@@ -113,8 +115,8 @@ describe('cookieAwardOf —— 跟读上榜奖励（用户 2026-12-29 定）', (
       isBest: true,
     })
     expect(cookieAwardOf({ score: 90, bestInSentence: Number.NaN })).toMatchObject({
-      earned: 1,
-      base: 1,
+      earned: 9,
+      base: 9,
       isBest: true,
     })
   })

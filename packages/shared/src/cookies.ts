@@ -11,7 +11,7 @@ import { COOKIE_RECHARGE } from './constants/index'
  *
  * ⭐ 现行发放（用户 2026-12-29 定，prd §7.6）：
  *    · 只有**新句首次确认**或**重读严格超过自己在这句的前高**才发
- *    · 基础 = round(本次句子得分 × 0.01)（≥50 分记 1，否则 0）
+ *    · 基础 = round(本次句子得分 × 0.1)（0–10；≥5 分开始有 1 块，满分 10 块）
  *    · 最终 = 基础 × (本次是最佳战绩 ? 1 : 0)
  *    ⚠️ 难度系数、连战加成、单次封顶 20 都已取消；连战奖励另行设计（prd §7.6）。
  */
@@ -81,11 +81,11 @@ export function cookieRechargePriceFen(
 }
 
 /**
- * ⭐ **跟读上榜奖励的系数**（用户 2026-12-29 定）：`round(本次句子得分 × 0.01)`。
- *    句子得分 0–100 ⇒ 0 或 1；50 分及以上为 1，以下四舍五入为 0。
- *    ⚠️ 不再有难度系数 / 连战加成 / 单次封顶 20（基础本身最大就是 1）。
+ * ⭐ **跟读上榜奖励的系数**（用户 2026-12-29 定）：`round(本次句子得分 × 0.1)`。
+ *    句子得分 0–100 ⇒ 0–10；≥5 分开始有 1 块，满分 10 块。
+ *    ⚠️ 不再有难度系数 / 连战加成 / 单次封顶 20（基础本身最大就是 10）。
  */
-export const COOKIE_BEST_SCORE_FACTOR = 0.01
+export const COOKIE_BEST_SCORE_FACTOR = 0.1
 
 export interface CookieAwardInput {
   /** 本次句子得分（0–100） */
@@ -97,7 +97,7 @@ export interface CookieAwardInput {
 export interface CookieAward {
   /** ⭐ 这一把赚到的饼干（0 = 没有新增） */
   earned: number
-  /** ⭐ 基础（是否最佳战绩之前）= round(本次句子得分 × 0.01)，0–1 */
+  /** ⭐ 基础（是否最佳战绩之前）= round(本次句子得分 × 0.1)，0–10 */
   base: number
   /** 本次是否是最佳战绩（新句首次，或严格超过自己的前高）—— 决定发不发 */
   isBest: boolean
@@ -105,7 +105,7 @@ export interface CookieAward {
 
 /**
  * ⭐⭐ **一次结算能拿多少饼干**（用户 2026-12-29 定）：
- *   · 基础 = `round(本次句子得分 × 0.01)`（0–1：≥50 分记 1，否则 0）
+ *   · 基础 = `round(本次句子得分 × 0.1)`（0–10：≥5 分开始有 1 块，满分 10 块）
  *   · 最终 = 基础 × (本次是最佳战绩 ? 1 : 0)
  *   · 新句首次确认是最佳战绩；重读必须**严格超过**自己在这句的已确认前高（追平 / 退步不发）。
  *   ⚠️ 难度、连战、排名、单词数都不再参与；连战奖励另行设计（本次不实现）。
@@ -115,7 +115,7 @@ export function cookieAwardOf(input: CookieAwardInput): CookieAward {
     ? Math.max(0, Number(input.bestInSentence))
     : 0
   const isNew = input.bestInSentence === null || input.bestInSentence === undefined
-  /** ⚠️ 引擎分是 0–100；夹一下，避免脏数据/越界输入把基础推过 1 */
+  /** ⚠️ 引擎分是 0–100；夹一下，避免脏数据/越界输入把基础推过 10 */
   const score = Math.min(100, Math.max(0, Number(input.score) || 0))
   const isBest = isNew || score > best
   const base = Math.round(score * COOKIE_BEST_SCORE_FACTOR)

@@ -106,7 +106,7 @@ export interface CookieComputation extends CookieAward {
  *
  * ⚠️ 只在**打分成功**时才走到这里：读不出来的录音不该给饼干
  *    （「我明明没读成功，怎么算我攻克了」）。
- * ⚠️ 用户 2026-12-29 定：基础 = round(本次句子得分 × 0.01)，最终 = 基础 × 是否最佳战绩；
+ * ⚠️ 用户 2026-12-29 定：基础 = round(本次句子得分 × 0.1)，最终 = 基础 × 是否最佳战绩；
  *    难度 / 连战 / 名次 / 单词数都不参与（连战奖励另行设计）。
  */
 export function computeCookies(input: {
