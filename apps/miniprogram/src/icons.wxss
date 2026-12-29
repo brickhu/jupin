@@ -1,5 +1,5 @@
 /* ⚠️ 自动生成，请勿手改 —— 重新生成：node tools/iconfont/build.mjs */
-/* 图标唯一设计源：根目录 .icons.json（Iconify 集合：mdi / coolicons / keyline-icons / clarity；local:* 也取自它），每个图标一条 CSS mask。 */
+/* 图标唯一设计源：根目录 .icons.json（Iconify 集合：mdi / coolicons / keyline-icons；local:* 也取自它），每个图标一条 CSS mask。 */
 
 /*
  * 基础：1em × 1em 的盒子，用 mask 剪出图标，颜色吃 currentColor。
@@ -257,18 +257,6 @@
 /* 能量页 余额卡右侧「能量规则」帮助（mdi:help-circle-outline） */
 .ui-icon-help-circle-outline {
   --ui-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2224%22 height=%2224%22 viewBox=%220 0 24 24%22%3E%3Cpath fill=%22%23000%22 d=%22M11 18h2v-2h-2zm1-16A10 10 0 0 0 2 12a10 10 0 0 0 10 10a10 10 0 0 0 10-10A10 10 0 0 0 12 2m0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8s8 3.59 8 8s-3.59 8-8 8m0-14a4 4 0 0 0-4 4h2a2 2 0 0 1 2-2a2 2 0 0 1 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5a4 4 0 0 0-4-4%22/%3E%3C/svg%3E");
-  -webkit-mask-image: var(--ui-icon);
-  mask-image: var(--ui-icon);
-}
-/* 竞技场 收藏（未收藏）（clarity:favorite-line） */
-.ui-icon-favorite-line {
-  --ui-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2236%22 height=%2236%22 viewBox=%220 0 36 36%22%3E%3Cpath fill=%22%23000%22 d=%22M27.19 34a2.2 2.2 0 0 1-1.24-.38l-7.46-5a.22.22 0 0 0-.25 0l-7.46 5a2.22 2.22 0 0 1-3.38-2.41l2.45-8.64a.23.23 0 0 0-.08-.24l-7.06-5.55a2.22 2.22 0 0 1 1.29-4l9-.34a.23.23 0 0 0 .2-.15l3.1-8.43a2.22 2.22 0 0 1 4.17 0l3.1 8.43a.23.23 0 0 0 .2.15l9 .34a2.22 2.22 0 0 1 1.29 4L27 22.33a.22.22 0 0 0-.08.24l2.45 8.64A2.23 2.23 0 0 1 27.19 34m-8.82-7.42a2.2 2.2 0 0 1 1.23.42l7.46 5a.22.22 0 0 0 .34-.25l-2.45-8.64a2.21 2.21 0 0 1 .77-2.35l7.06-5.55a.22.22 0 0 0-.13-.4l-9-.34a2.22 2.22 0 0 1-2-1.46l-3.1-8.43a.22.22 0 0 0-.42 0L15.06 13a2.22 2.22 0 0 1-2 1.46l-9 .34a.22.22 0 0 0-.13.4L11 20.76a2.22 2.22 0 0 1 .77 2.35l-2.44 8.64a.21.21 0 0 0 .08.24a.2.2 0 0 0 .26 0l7.46-5a2.2 2.2 0 0 1 1.23-.37Z%22 class=%22clr-i-outline clr-i-outline-path-1%22/%3E%3Cpath fill=%22none%22 d=%22M0 0h36v36H0z%22/%3E%3C/svg%3E");
-  -webkit-mask-image: var(--ui-icon);
-  mask-image: var(--ui-icon);
-}
-/* 竞技场 收藏（已收藏）（clarity:favorite-solid） */
-.ui-icon-favorite-solid {
-  --ui-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2236%22 height=%2236%22 viewBox=%220 0 36 36%22%3E%3Cpath fill=%22%23000%22 d=%22M34 16.78a2.22 2.22 0 0 0-1.29-4l-9-.34a.23.23 0 0 1-.2-.15l-3.11-8.4a2.22 2.22 0 0 0-4.17 0l-3.1 8.43a.23.23 0 0 1-.2.15l-9 .34a2.22 2.22 0 0 0-1.29 4l7.06 5.55a.23.23 0 0 1 .08.24l-2.43 8.61a2.22 2.22 0 0 0 3.38 2.45l7.46-5a.22.22 0 0 1 .25 0l7.46 5a2.2 2.2 0 0 0 2.55 0a2.2 2.2 0 0 0 .83-2.4l-2.45-8.64a.22.22 0 0 1 .08-.24Z%22 class=%22clr-i-solid clr-i-solid-path-1%22/%3E%3Cpath fill=%22none%22 d=%22M0 0h36v36H0z%22/%3E%3C/svg%3E");
   -webkit-mask-image: var(--ui-icon);
   mask-image: var(--ui-icon);
 }

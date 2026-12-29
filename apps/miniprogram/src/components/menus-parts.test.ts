@@ -44,4 +44,11 @@ describe('menus / menu-item', () => {
     expect(ITEM_WXML).toContain('name="{{icon}}"')
     expect(read('../lib/icon-names.ts')).toContain("'coolicons:chat-circle-quote-sharp'")
   })
+
+  it('⭐ 用户面板「我喜欢的金句」用空心桃心', () => {
+    expect(read('user-sheet/user-sheet.ts')).toContain(
+      "{ key: 'collection', icon: 'local:heart-outline'",
+    )
+    expect(read('../lib/icon-names.ts')).toContain("'local:heart-outline'")
+  })
 })

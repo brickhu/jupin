@@ -98,6 +98,12 @@ describe('player 视图分拆', () => {
     expect(ACTIONS_WXML).not.toContain('text-primary')
   })
 
+  it('⭐ 句子屏收藏按钮用桃心（空心 / 实心），不再用星形收藏图标', () => {
+    expect(ACTIONS_WXML).toContain("fav ? 'local:heart-fill' : 'local:heart-outline'")
+    expect(ACTIONS_WXML).not.toContain('favarite-outline')
+    expect(ACTIONS_WXML).not.toContain('favirite-fill')
+  })
+
   it('⭐ 跟读人数加载中：末尾箭头换 spinner；有文案后恢复箭头', () => {
     expect(PEOPLE_WXML).toContain('wx:if="{{!peopleText}}"')
     expect(PEOPLE_WXML).toContain('spinner-image')

@@ -4,7 +4,7 @@
 -->
 <view class="flex items-center gap-1" catchtap="noop">
   <view class="flex-none {{fav ? 'text-page-on' : 'opacity-70'}}" style="--btn-bg:currentColor;--btn-fg:currentColor">
-    <ui-button variant="ghost" size="sm" roundness="full" onlyIcon icon="{{fav ? 'local:favirite-fill' : 'local:favarite-outline'}}" bind:press="onFav" />
+    <ui-button variant="ghost" size="sm" roundness="full" onlyIcon icon="{{fav ? 'local:heart-fill' : 'local:heart-outline'}}" bind:press="onFav" />
   </view>
   <!-- -- 给改代码的人 -- 分享：点了由页面弹「分享金句」菜单（prd §7.11b）；菜单挂在页面根节点 -->
   <view class="flex-none opacity-70" style="--btn-bg:currentColor;--btn-fg:currentColor">

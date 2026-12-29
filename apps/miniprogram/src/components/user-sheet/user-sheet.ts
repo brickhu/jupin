@@ -64,7 +64,7 @@ interface MenuEntry {
 
 const MENU: MenuEntry[] = [
     { key: 'participations', icon: 'coolicons:chat-circle-quote-sharp', text: COPY.messages.components.userSheet.menuText },
-    { key: 'collection', icon: 'clarity:favorite-line', text: COPY.messages.components.userSheet.menuText2 },
+    { key: 'collection', icon: 'local:heart-outline', text: COPY.messages.components.userSheet.menuText2 },
     /**
      * ⭐ 生词本（prd §7.12）—— 右侧灰字是「今天 N」（有待复习才显示）。
      * ⚠️ 图标是 bookmark 空心态：生词本是"收起来的词"，与收藏同一个语义家族。

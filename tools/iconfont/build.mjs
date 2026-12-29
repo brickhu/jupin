@@ -109,11 +109,6 @@ const ICONS = [
   { name: 'mdi:infinity', use: '能量页 无限能量（余额环与商品图标）' },
   { name: 'mdi:help-circle-outline', use: '能量页 余额卡右侧「能量规则」帮助' },
 
-  // ⭐ 收藏按钮的两个状态（用户 2026-09 指定）：空心 = 未收藏、实心 = 已收藏。
-  //    ⚠️⚠️ 这是 Clarity 的 **favorite-***，它画的是**五角星（★）**，不是心 ——
-  //      Clarity 里 `heart-line` / `heart-solid` 才是心形（另一套图形）。用户要的就是这颗星。
-  { name: 'clarity:favorite-line', use: '竞技场 收藏（未收藏）' },
-  { name: 'clarity:favorite-solid', use: '竞技场 收藏（已收藏）' },
   // ⚠️ 只把「控件 / 导航」做成图标。**表达性 / 语义标记一律用 emoji**，故意不放进这张表：
   //    · 📈 🔥 🏔️  成长值三指标（徽章那一类的荣誉标记，与 pages/profile 的做法一致）
   //    · ⚡ ❄️      能量 / 解冻卡（「我手上有什么」的语义标记，不是控件）
