@@ -9,14 +9,14 @@
  *
  * 布局常量与 `components/player/player.wxml` 对齐：
  *   · 内容左右 padding 56rpx、底部 padding 260rpx；
- *   · 译文 text-sm（28rpx）行高 1.6 → 44.8rpx；上距 40rpx；缩进取字号最大时的 10rpx（64×0.15）算宽；
+ *   · 译文 text-sm（28rpx）行高 1.6 → 44.8rpx；上距 40rpx；缩进取字号最大时的 12rpx（80×0.15）算宽；
  *   · 署名 `— name` 是 inline-block，与译文之间 `ml-[0.35em]`；
  *   · 底部动作行 = 上距 24rpx + 高 64rpx（size sm = spacing-xl）。
  * 这些值大了就少给词块一点高度（安全），不要反过来让译文被裁。
  */
 const CONTENT_WIDTH_RPX = 750 - 56 * 2
-/** 译文左右缩进取字号 64rpx 时的值（round(64 × 0.15) = 10rpx） */
-const TRANSLATION_INSET_MAX_RPX = 10
+/** 译文左右缩进取字号 80rpx 时的值（round(80 × 0.15) = 12rpx） */
+const TRANSLATION_INSET_MAX_RPX = 12
 /** `<text class="text-sm leading-[1.6]">`：28rpx × 1.6 */
 const TRANSLATION_FONT_RPX = 28
 const TRANSLATION_LINE_RPX = TRANSLATION_FONT_RPX * 1.6
@@ -24,8 +24,8 @@ const TRANSLATION_LINE_RPX = TRANSLATION_FONT_RPX * 1.6
 const TRANSLATION_GAP_RPX = 40
 /** 内容容器的 `pb-[260rpx]`（按钮容器占位 + 上方留白） */
 const CONTENT_BOTTOM_RPX = 260
-/** 词块区上方 padding 的最大值：round(64 × 0.8) */
-const WORD_TOP_MAX_RPX = 51
+/** 词块区上方 padding 的最大值：round(80 × 0.8) */
+const WORD_TOP_MAX_RPX = 64
 /** 译文下方一行：上距 24rpx + 头像 / 动作按钮行高 64rpx */
 const META_ROW_RPX = 24 + 64
 /** 没有其它内容时，词块区的目标高度：屏高的 38%（沿用旧口径） */
@@ -36,8 +36,8 @@ const WORD_LINE_FACTOR = 1.35
 /** 署名 inline-block 与译文之间的 `ml-[0.35em]`（按 em 折成行宽单位） */
 const AUTHOR_GAP_EM = 0.35
 
-const FONT_MIN_RPX = 40
-const FONT_MAX_RPX = 64
+const FONT_MIN_RPX = 32
+const FONT_MAX_RPX = 80
 
 /** 一个字符的大致占位宽（em）：全角 1em；英文 / 数字 / 常见标点 0.6em；空格 0.3em */
 function charEm(ch: string): number {
@@ -149,7 +149,7 @@ export interface ArticleFontInput {
  * 句子屏字号（rpx）—— 正文越长字号越小（旧口径），并给译文（含署名）与底部动作行 **让出高度**。
  *
  * - 没有译文时退化回旧公式：目标高度 = 屏高 × 38%；
- * - 译文 / 署名占得越多，词块区目标高度越小（字号跟着平方根缩小），下限 40 / 上限 64 不变；
+ * - 译文 / 署名占得越多，词块区目标高度越小（字号跟着平方根缩小），下限 32 / 上限 80 不变；
  * - 行数估计多加 1 行余量（同 `translationBoxMaxRpx`），宁可字小一点，不让译文被按钮压住。
  */
 export function articleFontRpx(input: ArticleFontInput): number {

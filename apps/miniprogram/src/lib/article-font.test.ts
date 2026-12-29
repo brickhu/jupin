@@ -7,7 +7,7 @@ const NAV = 96
 const base = { windowWidth: W, windowHeight: H, navTopPx: NAV }
 
 function clamp(n: number): number {
-  return Math.max(40, Math.min(64, Math.round(n)))
+  return Math.max(32, Math.min(80, Math.round(n)))
 }
 
 /** 改动前（只看正文）的旧字号公式，作为「没有译文时不要变」的基准 */
@@ -34,9 +34,9 @@ describe('句子屏字号 · 高度预算', () => {
     expect(longWithAuthor).toBeLessThan(longOnly)
   })
 
-  it('⭐⭐ 字号缩到下限后仍不放过真（极端长译文仍保留最小字号 40 / 上限 64）', () => {
-    expect(articleFontRpx({ ...base, text: 'a'.repeat(200), translation: '中'.repeat(300), author: 'A'.repeat(50) })).toBe(40)
-    expect(articleFontRpx({ ...base, text: 'short' })).toBe(64)
+  it('⭐⭐ 字号缩到下限后仍不放过真（极端长译文仍保留最小字号 32 / 上限 80）', () => {
+    expect(articleFontRpx({ ...base, text: 'a'.repeat(200), translation: '中'.repeat(300), author: 'A'.repeat(50) })).toBe(32)
+    expect(articleFontRpx({ ...base, text: 'short' })).toBe(80)
   })
 
   it('窗口尺寸拿不到时退回 62（不让页面崩）', () => {
