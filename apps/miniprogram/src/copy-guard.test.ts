@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import * as ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
-import { COPY } from './copy/zh-CN'
+import { COPY, TERMS } from './copy/zh-CN'
 
 const SRC = fileURLToPath(new URL('.', import.meta.url))
 const CJK = /[\u4e00-\u9fa5]/
@@ -200,6 +200,39 @@ describe('界面文案守卫（单一 TS 语言包）', () => {
       for (const [k, v] of Object.entries(value as Record<string, unknown>)) walkCopy(v, path ? path + '.' + k : k)
     }
     walkCopy(COPY, 'COPY')
+    expect(bad).toEqual([])
+  })
+
+  it('领域术语只在 TERMS 定义一次，其余文案值里必须用 ${TERMS.xxx} 引用', () => {
+    const file = join(SRC, 'copy/zh-CN.ts')
+    const src = readFileSync(file, 'utf8')
+    const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true)
+    const termValues = Object.values(TERMS)
+    let termsRange: [number, number] | null = null
+    const locate = (node: ts.Node): void => {
+      if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === 'TERMS') {
+        termsRange = [node.getStart(sf), node.end]
+      }
+      ts.forEachChild(node, locate)
+    }
+    locate(sf)
+    const bad: string[] = []
+    const check = (text: string, node: ts.Node): void => {
+      for (const term of termValues) {
+        if (text.includes(term)) {
+          bad.push(src.slice(0, node.getStart(sf)).split('\n').length + ' → 含术语「' + term + '」的文案没有引用 TERMS')
+        }
+      }
+    }
+    const visit = (node: ts.Node): void => {
+      if (termsRange && node.getStart(sf) >= termsRange[0] && node.end <= termsRange[1]) return
+      if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) check(node.text, node)
+      if (ts.isTemplateExpression(node)) {
+        for (const q of [node.head, ...node.templateSpans.map((s) => s.literal)]) check(q.text, node)
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(sf)
     expect(bad).toEqual([])
   })
 })
