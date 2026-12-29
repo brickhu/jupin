@@ -209,12 +209,6 @@
 
 ### B. 工程
 
-- [ ] **B526** **修复 auth ↔ route 循环依赖导致顶栏「加入」跳转崩溃**
-  · 用户 2026-12-30 报：点顶栏「加入」报 `(0, f.goPublic) is not a function`。
-  · 根因：`auth.ts` 从 `route.ts` 引 `goPublic`，而 `route.ts` 又从 `auth.ts` 引 `ensureAuthed`；小程序 CJS 打包在 route 先加载时，auth 拿到的是被替换前的旧空导出对象。
-  · 拆出无 auth 依赖的 `lib/app-routes.ts`（ROUTES / JOIN_URL / HOME_URL / currentRoute / goPublic）；`route.ts` 与 `auth.ts` 都从它取，`route.ts` 原样 re-export 保持所有调用方不变。
-  **做完的标志**：auth / route 之间无直接或间接循环；构建产物中 `goPublic` 可正常调用，顶栏「加入」可跳加入页；增加循环依赖守卫测试；typecheck / test / build / docs 通过；commit 带 `plan B526`。
-
 ### A. 需要你拍板（产品 / 外部）
 
 - [ ] **B95** ~~页面逐步收敛（三处 AI 锐评）~~ —— **已作废（2026-11）**：
@@ -4156,6 +4150,12 @@
   · 用户 2026-12-30 定：未加入用户点收藏时采用与提交检测相同的 `ensureAuthed()` 拦截：弹「请加入后继续」，确认跳加入页，取消停在当前界面且不改变收藏态。
   · `toggleFav` 必须在乐观更新与 `setFavorite` 之前过门禁；`unknown`（问不到）提示重试；已加入用户直接放行。
   **做完的标志**：未加入点收藏（含双击收藏）弹统一加入弹窗、不会发收藏请求或改变心形；已加入用户收藏 / 取消收藏行为不变；单测、typecheck、build 与 docs 通过；commit 带 `plan B525`。
+
+- [x] **B526** **修复 auth ↔ route 循环依赖导致顶栏「加入」跳转崩溃**
+  · 用户 2026-12-30 报：点顶栏「加入」报 `(0, f.goPublic) is not a function`。
+  · 根因：`auth.ts` 从 `route.ts` 引 `goPublic`，而 `route.ts` 又从 `auth.ts` 引 `ensureAuthed`；小程序 CJS 打包在 route 先加载时，auth 拿到的是被替换前的旧空导出对象。
+  · 拆出无 auth 依赖的 `lib/app-routes.ts`（ROUTES / JOIN_URL / HOME_URL / currentRoute / goPublic）；`route.ts` 与 `auth.ts` 都从它取，`route.ts` 原样 re-export 保持所有调用方不变。
+  **做完的标志**：auth / route 之间无直接或间接循环；构建产物中 `goPublic` 可正常调用，顶栏「加入」可跳加入页；增加循环依赖守卫测试；typecheck / test / build / docs 通过；commit 带 `plan B526`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
