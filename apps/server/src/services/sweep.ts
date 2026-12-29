@@ -1,9 +1,10 @@
-import { and, desc, eq, isNull, lt, or } from 'drizzle-orm'
+import { and, desc, eq, gt, isNull, lt, or } from 'drizzle-orm'
 
 import { db } from '../db'
-import { submissions } from '../db/schema'
+import { cookieLedger, submissions, users } from '../db/schema'
+import { claimCookiesIn } from './cookies'
 import { markScoringFailed, purgeFailedSubmissions } from './scoring'
-import { settle } from './settle'
+import { settleIn } from './settle'
 import { countedAsRecord } from './record-rule'
 
 /**
@@ -17,17 +18,18 @@ import { countedAsRecord } from './record-rule'
  *      那 2 点能量从此既不全扣也不退回（实扣在受理时已经发生，退回只在打分失败时走）。
  *      "我的挑战"里它也永远显示「还在检测中」。
  *
- *   ② **已出分但没结算**：scoring 里"写分数"与 settle 不是同一事务，settle 只跑一次
- *      （`cookies_earned IS NULL` 守卫，见 settle.ts）。进程死在两者之间（或那几秒 DB 抖一下让 settle 抛错）
- *      ⇒ 分数看得见、能量也扣了，但 streak / 饼干奖励**全漏发，且永不补**。
- *      （participations 还能靠 rebuild 重建，settle 连重建脚本都没有。）
+ *   ② **已确认但没结算 / 结算了但没领饼干**：`settle` 只写应得快照，真正入余额
+ *      由同一确认事务里的 `claimCookiesIn` 完成。旧版本里两个动作不是原子的，
+ *      进程死在中间（或 DB 抖一下）⇒ 分数看得见、能量也扣了，但 streak / 饼干
+ *      **漏发且永不补**，或只写了 `cookies_earned` 却没进 `cookie_ledger` / 余额。
+ *      这里既补“未结算”，也补“已结算但缺少 conquer 流水”的提交。
  *
  * ⚠️ 触发方式：**惰性**（进程启动时一次 + 用户读自己的数据时按节流跑一次），
  *    不引入定时器 —— 云托管上进程随时会被回收，常驻定时器本来就不可靠。
  * ⚠️ 两个动作都是幂等的：
  *    · 判失败带 `status='scoring'` 条件（只有一个并发的清扫者能改成功）；
  *    · 释放能量按 (reason, refType, refId) 唯一键去重（services/energy.ts）；
- *    · 补结算走 `settle`，它自己按 `cookies_earned IS NULL` 做原子认领（见 settle.ts）。
+ *    · 补结算 + 补领在同一条用户锁事务里复用 `settleIn` / `claimCookiesIn`，两者都幂等。
  */
 
 /** 心跳停多久算"这个打分进程已经死了" —— 必须**大于** scoring.ts 的接管阈值（30 秒） */
@@ -45,6 +47,8 @@ export interface SweepResult {
   failed: number
   /** 补跑结算的条数 */
   resettled: number
+  /** 补领成功饼干的提交条数（不是饼干数） */
+  claimed: number
   /** 清掉的「无效提交」行数（见 ③） */
   purged: number
 }
@@ -69,10 +73,12 @@ const FAILED_TTL_MS = 60 * 60 * 1000
  */
 export async function sweepStaleSubmissions(force = false): Promise<SweepResult> {
   const now = Date.now()
-  if (!force && now - lastSweepAt < THROTTLE_MS) return { failed: 0, resettled: 0, purged: 0 }
+  if (!force && now - lastSweepAt < THROTTLE_MS) {
+    return { failed: 0, resettled: 0, claimed: 0, purged: 0 }
+  }
   lastSweepAt = now
 
-  const result: SweepResult = { failed: 0, resettled: 0, purged: 0 }
+  const result: SweepResult = { failed: 0, resettled: 0, claimed: 0, purged: 0 }
   const staleBefore = new Date(now - STALE_MS)
 
   /**
@@ -111,34 +117,59 @@ export async function sweepStaleSubmissions(force = false): Promise<SweepResult>
   }
 
   /**
-   * ---- ② 已确认但没结算：补跑 settle ----
-   * ⚠️ 取一批"最老的"未结算行；`settle` 自己会再确认一次状态与分数是否齐备。
+   * ---- ② 已确认但没结算，或结算了却缺饼干流水：补结算 + 补领 ----
    * ⚠️ 必须带 `countedAsRecord()`（已确认）：还没确认的 submission 只是成绩单，
    *    不能替用户结算成战果（饼干 / 连战等确认后才发）。
+   * ⚠️ 必须以 cookie_ledger 里是否已有 conquer 流水判断“领过没有”：
+   *    只看 `cookies_earned IS NULL` 会漏掉「结算成功、领取失败」的状态。
    */
   try {
-    const unsettled = await db
+    const needsRepair = await db
       .select({ id: submissions.id, userId: submissions.userId })
       .from(submissions)
+      .leftJoin(
+        cookieLedger,
+        and(
+          eq(cookieLedger.userId, submissions.userId),
+          eq(cookieLedger.reason, 'conquer'),
+          eq(cookieLedger.refType, 'submission'),
+          eq(cookieLedger.refId, submissions.id),
+        ),
+      )
       .where(
         and(
           eq(submissions.status, 'scored'),
-          isNull(submissions.cookiesEarned),
           countedAsRecord(),
           // ⚠️ 只补"已经不是刚出分"的那些：正常流程里 settle 就在写分数之后几秒内跑，
           //    不排除刚刚出分的行会让兜底与正常流程抢同一条（虽然 settle 有原子认领，
           //    但少一次无意义的争抢更好）
           lt(submissions.scoredAt, new Date(now - STALE_MS)),
+          or(
+            isNull(submissions.cookiesEarned),
+            and(gt(submissions.cookiesEarned, 0), isNull(cookieLedger.id)),
+          ),
         ),
       )
       .orderBy(desc(submissions.scoredAt))
       .limit(MAX_PER_SWEEP)
 
-    for (const row of unsettled) {
-      const r = await settle(row.userId, row.id)
-      if (r) {
-        result.resettled++
-        console.log('[sweep] 补跑结算 id=' + row.id + ' user=' + row.userId)
+    for (const row of needsRepair) {
+      try {
+        const repaired = await repairConfirmedSubmission(row.userId, row.id)
+        if (!repaired) continue
+        if (repaired.settled) {
+          result.resettled++
+          console.log('[sweep] 补跑结算 id=' + row.id + ' user=' + row.userId)
+        }
+        if (repaired.claimed > 0) {
+          result.claimed++
+          console.log(
+            '[sweep] 补领饼干 id=' + row.id + ' user=' + row.userId + ' +' + repaired.claimed,
+          )
+        }
+      } catch (err) {
+        // ⚠️ 一条坏数据不能挡住这一批其它人的补偿；下一轮还会再试这条。
+        console.warn('[sweep] 补偿提交失败 id=' + row.id + ' user=' + row.userId + '：' + (err as Error).message)
       }
     }
   } catch (err) {
@@ -161,4 +192,30 @@ export async function sweepStaleSubmissions(force = false): Promise<SweepResult>
   }
 
   return result
+}
+
+/**
+ * ⭐ 补偿一条已确认的提交：结算与领饼干在**同一个用户锁事务**里完成，
+ *    复用的是确认流程同一套 `settleIn` / `claimCookiesIn`，不是第二套算法。
+ *
+ * @returns null = 用户不存在；否则返回这次是否真的补了结算 / 领到了多少（重复调用都为 0）
+ */
+export async function repairConfirmedSubmission(
+  userId: number,
+  submissionId: string,
+): Promise<{ settled: boolean; claimed: number } | null> {
+  return db.transaction(async (tx) => {
+    /** 与 confirm 同锁序：先锁用户，再锁提交/写账本。 */
+    const [user] = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for('update')
+      .limit(1)
+    if (!user) return null
+
+    const settled = await settleIn(tx, userId, submissionId)
+    const claimed = await claimCookiesIn(tx, userId, submissionId)
+    return { settled: settled !== null, claimed: claimed?.claimed ?? 0 }
+  })
 }

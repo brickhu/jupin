@@ -78,4 +78,27 @@ describe('兜底清扫（sweep）的接线', () => {
       `兜底阈值 ${sweepMs}ms 必须大于心跳超时 ${heartbeatMs}ms —— 否则会把"还在正常打分但心跳稍慢"的任务判成失败`,
     ).toBeGreaterThan(heartbeatMs)
   })
+
+  it('⭐⭐ 补结算后必须补领饼干：同时识别未结算与已结算但缺 conquer 流水，并在一个用户锁事务里完成', () => {
+    const src = read('services/sweep.ts')
+    expect(src).toContain('leftJoin(\n        cookieLedger')
+    expect(src).toContain('eq(cookieLedger.reason, \'conquer\')')
+    expect(src).toContain('isNull(submissions.cookiesEarned)')
+    expect(src).toContain('gt(submissions.cookiesEarned, 0)')
+    expect(src).toContain('isNull(cookieLedger.id)')
+    expect(src).toContain('repairConfirmedSubmission(row.userId, row.id)')
+
+    const repair = src.slice(
+      src.indexOf('export async function repairConfirmedSubmission'),
+      src.indexOf('\n}\n', src.indexOf('export async function repairConfirmedSubmission')) + 3,
+    )
+    expect(repair).toContain('return db.transaction(async (tx) => {')
+    expect(repair).toContain(".from(users)\n      .where(eq(users.id, userId))\n      .for('update')")
+    expect(repair).toContain('await settleIn(tx, userId, submissionId)')
+    expect(repair).toContain('await claimCookiesIn(tx, userId, submissionId)')
+    expect(repair.indexOf('for(\'update\')')).toBeLessThan(repair.indexOf('await settleIn('))
+    expect(repair.indexOf('await settleIn(')).toBeLessThan(repair.indexOf('await claimCookiesIn('))
+    expect(repair).toContain('settled: settled !== null, claimed: claimed?.claimed ?? 0')
+    expect(src).not.toContain('grantCookies(')
+  })
 })

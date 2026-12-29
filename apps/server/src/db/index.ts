@@ -635,8 +635,10 @@ export async function initDatabase(): Promise<void> {
     try {
       const { sweepStaleSubmissions } = await import('../services/sweep')
       const r = await sweepStaleSubmissions(true)
-      if (r.failed || r.resettled) {
-        console.log(`[db] 启动兜底：判失败 ${r.failed} 条、补结算 ${r.resettled} 条`)
+      if (r.failed || r.resettled || r.claimed) {
+        console.log(
+          `[db] 启动兜底：判失败 ${r.failed} 条、补结算 ${r.resettled} 条、补领饼干 ${r.claimed} 条`,
+        )
       }
     } catch (err) {
       console.warn('[db] 启动兜底清扫失败（不影响启动）：' + (err as Error).message)

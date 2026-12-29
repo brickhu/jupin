@@ -23,6 +23,8 @@ describe.skipIf(!RUN)('confirmSubmission · 真实数据库事务回归', () => 
   let db: typeof import('../db/index').db
   let schema: typeof import('../db/schema')
   let confirmSubmission: typeof import('./confirm').confirmSubmission
+  let settle: typeof import('./settle').settle
+  let repairConfirmedSubmission: typeof import('./sweep').repairConfirmedSubmission
   let ensurePendingParticipation: typeof import('./participations').ensurePendingParticipation
   let article: any
   const userIds: number[] = []
@@ -122,6 +124,8 @@ describe.skipIf(!RUN)('confirmSubmission · 真实数据库事务回归', () => 
     db = (await import('../db/index')).db
     schema = await import('../db/schema')
     confirmSubmission = (await import('./confirm')).confirmSubmission
+    settle = (await import('./settle')).settle
+    repairConfirmedSubmission = (await import('./sweep')).repairConfirmedSubmission
     ensurePendingParticipation = (await import('./participations')).ensurePendingParticipation
     const [a] = await db.select().from(schema.articles).limit(1)
     if (!a) throw new Error('RUN_DB_INTEGRATION 需要数据库至少有一条 articles 测试句子')
@@ -259,5 +263,27 @@ describe.skipIf(!RUN)('confirmSubmission · 真实数据库事务回归', () => 
       expect((await confirmSubmission(uid, id))?.confirmed).toBe(true)
       await expectConfirmedOnce(uid)
     }
+  })
+
+  it('sweep 的单条补偿：结算已落快照但没领饼干时，下轮补偿只补领且不重复结算', async () => {
+    const uid = await makeUser('sweep-claim')
+    const { id } = await addSubmission(uid, 88.5)
+    const { cookieLedger, pointLedger, submissions } = schema
+
+    // 模拟旧版本：confirmed_at 已经写好，settle 已写快照并发了积分/连战，
+    // 但进程死在 claimCookies 之前 —— cookies_earned 有值，cookie_ledger 为空。
+    await db.update(submissions).set({ confirmedAt: new Date() }).where(eq(submissions.id, id))
+    await settle(uid, id)
+    expect(await db.select().from(cookieLedger).where(eq(cookieLedger.userId, uid))).toHaveLength(0)
+    const [snapshot] = await db.select().from(submissions).where(eq(submissions.id, id))
+    expect(snapshot?.cookiesEarned ?? 0).toBeGreaterThan(0)
+
+    const repaired = await repairConfirmedSubmission(uid, id)
+    expect(repaired).toEqual({ settled: false, claimed: snapshot?.cookiesEarned })
+    expect(await db.select().from(cookieLedger).where(eq(cookieLedger.userId, uid))).toHaveLength(1)
+    expect(await db.select().from(pointLedger).where(eq(pointLedger.userId, uid))).toHaveLength(1)
+
+    // 再跑一次：两个数都为 0，证明补偿本身幂等。
+    await expect(repairConfirmedSubmission(uid, id)).resolves.toEqual({ settled: false, claimed: 0 })
   })
 })

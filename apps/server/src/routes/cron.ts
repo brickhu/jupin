@@ -98,7 +98,7 @@ const sweepRoute = createRoute({
   method: 'post',
   path: '/sweep',
   tags: ['运维'],
-  summary: '兜底清扫（定时触发器用）—— 判失败退能量 + 补跑漏掉的结算 + 清过期的无效提交',
+  summary: '兜底清扫（定时触发器用）—— 判失败退能量 + 补结算与补领饼干 + 清过期的无效提交',
   /**
    * ⚠️ 这一条**不进 OpenAPI 文档的公开面**也可以接受，但留着更好：
    *    ops 要能查"这个接口到底干什么"。
@@ -116,13 +116,15 @@ const sweepRoute = createRoute({
               failed: z.number().int(),
               /** 补跑结算的条数 */
               resettled: z.number().int(),
+              /** 补领成功饼干的提交条数（不是饼干数） */
+              claimed: z.number().int(),
               /** 清掉的过期「无效提交」行数（不计参与/榜单，见 services/sweep.ts 的 FAILED_TTL_MS） */
               purged: z.number().int(),
             }),
           }),
         },
       },
-      description: '成功（两个计数都是这次真的处理了几条）',
+      description: '成功（failed / resettled / claimed / purged 都是这次真的处理了几条）',
     },
     401: errorResponse('CRON_SECRET 不正确'),
     503: errorResponse('服务端没有配置 CRON_SECRET'),
