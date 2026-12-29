@@ -638,7 +638,7 @@ export const COPY = {
         menuText: `我的跟读`,
         menuText2: `喜欢的${TERMS.goldQuote}`,
         menuText3: `生词${TERMS.review}`,
-        menuText4: '单词统计',
+        menuText4: '读过的单词',
         menuText5: '个人主页',
       },
       // components/user-voice/user-voice.ts

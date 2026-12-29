@@ -98,6 +98,7 @@ const ICONS = [
   { name: 'mdi:pencil-outline', use: '用户面板 昵称旁的「修改资料」铅笔' },
   { name: 'coolicons:chat-circle-quote-sharp', use: '用户面板 菜单「我的跟读」' },
   { name: 'mdi:bookmark-outline', use: '用户面板 菜单「生词本」' },
+  { name: 'keyline-icons:whole-word-sharp', use: '用户面板 菜单「读过的单词」' },
   // ⭐ 2026-10 加：句子卡的参与区（prd §7.2）
   //    ⚠️ 2026-12 清掉旧参与区留下的 `material-symbols:check`（已无 UI 在用）——
   //       图标预算 ≤ 40，腾出的名额给点赞的实心桃心。

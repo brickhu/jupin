@@ -15,6 +15,8 @@ const APP = JSON.parse(read(DIR + '../../../app.json')) as {
 }
 const SHEET_TS = read(DIR + '../../../components/user-sheet/user-sheet.ts')
 const CHALLENGES = read(DIR + '../../../lib/challenges.ts')
+const COPY_SRC = read(DIR + '../../../copy/zh-CN.ts')
+const ICON_NAMES = read(DIR + '../../../lib/icon-names.ts')
 
 describe('单词统计（prd §7.15）', () => {
   it('列表：单词 / 次数 / 平均分；空态 / 重试 / 下拉刷新齐全', () => {
@@ -62,10 +64,19 @@ describe('单词统计（prd §7.15）', () => {
     const me = APP.subpackages.find((p) => p.root === 'pages/me')
     expect(me?.pages).toContain('word-stats/word-stats')
     expect(SHEET_TS).toContain("key: 'wordStats'")
+    expect(SHEET_TS).toContain("icon: 'keyline-icons:whole-word-sharp'")
+    expect(ICON_NAMES).toContain("'keyline-icons:whole-word-sharp'")
+    expect(COPY_SRC).toContain("menuText4: '读过的单词'")
     expect(SHEET_TS).toContain('openWordStatsPage()')
     expect(SHEET_TS).not.toContain("key: 'report'")
     expect(SHEET_TS).not.toContain('openReportPage')
     expect(CHALLENGES).toContain('export function openWordStatsPage')
     expect(CHALLENGES).toContain('ROUTES.wordStats.url, ROUTES.wordStats.route')
+  })
+
+  it('用户面板「读过的单词」右侧显示读过单词总量', () => {
+    expect(SHEET_TS).toContain('fetchWordStats()')
+    expect(SHEET_TS).toContain('wordCount: words.value.totalWords')
+    expect(SHEET_TS).toContain('wordStats: this.data.wordCount')
   })
 })

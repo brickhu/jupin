@@ -1,5 +1,5 @@
 /* ⚠️ 自动生成，请勿手改 —— 重新生成：node tools/iconfont/build.mjs */
-/* 图标唯一设计源：根目录 .icons.json（Iconify 集合：mdi / coolicons / clarity；local:* 也取自它），每个图标一条 CSS mask。 */
+/* 图标唯一设计源：根目录 .icons.json（Iconify 集合：mdi / coolicons / keyline-icons / clarity；local:* 也取自它），每个图标一条 CSS mask。 */
 
 /*
  * 基础：1em × 1em 的盒子，用 mask 剪出图标，颜色吃 currentColor。
@@ -221,6 +221,12 @@
 /* 用户面板 菜单「生词本」（mdi:bookmark-outline） */
 .ui-icon-bookmark-outline {
   --ui-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2224%22 height=%2224%22 viewBox=%220 0 24 24%22%3E%3Cpath fill=%22%23000%22 d=%22m17 18l-5-2.18L7 18V5h10m0-2H7a2 2 0 0 0-2 2v16l7-3l7 3V5a2 2 0 0 0-2-2%22/%3E%3C/svg%3E");
+  -webkit-mask-image: var(--ui-icon);
+  mask-image: var(--ui-icon);
+}
+/* 用户面板 菜单「读过的单词」（keyline-icons:whole-word-sharp） */
+.ui-icon-whole-word-sharp {
+  --ui-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2224%22 height=%2224%22 viewBox=%220 0 24 24%22%3E%3Cpath fill=%22none%22 stroke=%22%23000%22 stroke-linejoin=%22round%22 stroke-width=%222%22 d=%22M10 11C10 12.6569 8.6569 14 7 14C5.3431 14 4 12.6569 4 11C4 9.3431 5.3431 8 7 8C8.6569 8 10 9.3431 10 11ZM10 7L10 15M14 3L14 15M20 11C20 12.6569 18.6569 14 17 14C15.3431 14 14 12.6569 14 11C14 9.3431 15.3431 8 17 8C18.6569 8 20 9.3431 20 11ZM2 16L2 20L22 20L22 16%22/%3E%3C/svg%3E");
   -webkit-mask-image: var(--ui-icon);
   mask-image: var(--ui-icon);
 }

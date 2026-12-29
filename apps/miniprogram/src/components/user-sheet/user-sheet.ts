@@ -1,7 +1,7 @@
 declare const __MP_BUILD_TIME__: string
 import type { StreakView } from '@jushuo/shared'
 
-import { fetchMe, fetchVocabSummary, listFavorites } from '../../lib/api/client'
+import { fetchMe, fetchVocabSummary, fetchWordStats, listFavorites } from '../../lib/api/client'
 import { openJoinPage, openProfilePage } from '../../lib/join'
 import { resolveAvatarSrc } from '../../lib/avatar'
 import { hashAvatarUrl } from '../../lib/hash-avatar'
@@ -71,10 +71,10 @@ const MENU: MenuEntry[] = [
      */
     { key: 'vocab', icon: 'mdi:bookmark-outline', text: COPY.messages.components.userSheet.menuText3 },
     /**
-     * ⭐ 单词统计（prd §7.15，用户 2026-12-29 定）—— 原「学习统计」占位改为可点入口。
-     *    二级页列出所有读过的单词、累计次数和平均分。
+     * ⭐ 「读过的单词」（prd §7.15，用户 2026-12-29 定）—— 原「学习统计」占位改为可点入口，
+     *    右侧显示读过的单词总量；二级页列出所有单词、累计次数和平均分。
      */
-    { key: 'wordStats', icon: 'mdi:clipboard-text-outline', text: COPY.messages.components.userSheet.menuText4 },
+    { key: 'wordStats', icon: 'keyline-icons:whole-word-sharp', text: COPY.messages.components.userSheet.menuText4 },
     /** ⭐ 个人主页永远排最后（设计稿顺序：读过的 / 收藏的 / 生词复习 / 单词统计 / 个人主页） */
     { key: 'home', icon: 'mdi:home', text: COPY.messages.components.userSheet.menuText5 },
   ]
@@ -132,6 +132,8 @@ Component({
     favoritesCount: 0,
     /** ⭐ 今天到期的生词数（菜单右侧「今天 N」） */
     vocabDueCount: 0,
+    /** ⭐ 读过的单词总量（菜单「读过的单词」右侧数字） */
+    wordCount: 0,
     /** ⭐ 当前积分（只增不减；统计卡第一格入口，用户 2026-12-28 定） */
     pointsText: '0',
     /** ⭐ 能量主文案（头像右侧）：无限期固定 100%，否则「80%」 */
@@ -205,6 +207,7 @@ Component({
             collection: this.data.favoritesCount,
             challenges: p?.challengedRounds ?? 0,
             streak: p?.streak?.streakDays ?? 0,
+            wordStats: this.data.wordCount,
           }
           const n = countMap[m.key]
           /**
@@ -253,16 +256,18 @@ Component({
         console.warn('[user-sheet] 刷新用户资料失败：' + (err as Error).message)
       }
       /**
-       * ⭐ 菜单右侧的两个数字（收藏数 / 生词本今日到期）—— **并行拉**：
-       *    串行会让面板在慢网下多等一个往返，而这两个数互不依赖。
+       * ⭐ 菜单右侧的数字（收藏数 / 生词本今日到期 / 读过的单词总量）—— **并行拉**：
+       *    串行会让面板在慢网下多等往返，而这三个数互不依赖。
        * ⚠️ 任何一个失败都只沿用上次的数字，不影响面板打开。
        */
-      const [fav, vocab] = await Promise.allSettled([
+      const [fav, vocab, words] = await Promise.allSettled([
         listFavorites(),
         fetchVocabSummary(),
+        fetchWordStats(),
       ])
       if (fav.status === 'fulfilled') this.setData({ favoritesCount: fav.value.items.length })
       if (vocab.status === 'fulfilled') this.setData({ vocabDueCount: vocab.value.dueCount })
+      if (words.status === 'fulfilled') this.setData({ wordCount: words.value.totalWords })
       this.refreshView()
     },
 
