@@ -27,11 +27,6 @@
 
 ## 在做
 
-- [ ] **B512** **修复首次空库启动时商品目录初始化早于建表**
-  · `initDatabase()` 在迁移前调用 `ensureDefaultGoods()`：全新 prod 首启时表还不存在，商品目录初始化静默失败，健康检查 `goodsCount=0`、购买页无商品。
-  · 把 `ensureDefaultGoods()` 放到迁移/种子之后、最终健康统计之前；无 `AUTO_MIGRATE` 的本地库仍在早退路径执行商品目录初始化。补启动顺序守门测试。
-  **做完的标志**：首次空库启动后商品目录自动补齐、`/health` 的 `goodsCount` / `prices` 正确；本地与云端启动顺序测试通过；commit 带 `plan B512`。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -4083,6 +4078,11 @@
   · 首次部署在客户端体积闸门被拦下：仓库根的 `.tools/` 1.2GB、`.venv-align/` 0.9GB、`.agents/` 等本机目录没有写进 `.dockerignore`，CLI 会把整个仓库根打包上传（`.deploy-stage` 仍是云端构建目录，不能排除）。
   · 补 `.dockerignore` 的目录及 `dir/**` 规则；运行镜像不需要的 `content/`、`skills/`、`reports/`、`tools/pipeline/data/` 一并排除；保留 `.deploy-stage` 与 Dockerfile 所需文件。
   **做完的标志**：上传包体积闸门通过（<80MB，尽量 <40MB）；Docker 构建上下文仍包含 Dockerfile 所需文件；守门测试与 `pnpm deploy:prod` 通过；commit 带 `plan B511`。
+
+- [x] **B512** **修复首次空库启动时商品目录初始化早于建表**
+  · `initDatabase()` 在迁移前调用 `ensureDefaultGoods()`：全新 prod 首启时表还不存在，商品目录初始化静默失败，健康检查 `goodsCount=0`、购买页无商品。
+  · 把 `ensureDefaultGoods()` 放到迁移/种子之后、最终健康统计之前；无 `AUTO_MIGRATE` 的本地库仍在早退路径执行商品目录初始化。补启动顺序守门测试。
+  **做完的标志**：首次空库启动后商品目录自动补齐、`/health` 的 `goodsCount` / `prices` 正确；本地与云端启动顺序测试通过；commit 带 `plan B512`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
