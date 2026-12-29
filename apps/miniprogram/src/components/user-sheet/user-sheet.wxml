@@ -24,7 +24,7 @@
       value="{{pointsText}}"
       value-class="{{pointsZero ? 'opacity-50' : ''}}"
       bindtap="onOpenPoints">
-      <text class="text-md leading-none">⭐</text>
+      <image class="w-1n h-1n shrink-0" src="/assets/points-star.svg" mode="aspectFit" />
     </stats-block>
     <stats-block label="{{copy.cookies}}" value="{{cookiesText}}" value-class="{{cookiesZero ? 'opacity-50' : ''}}" bindtap="onOpenCookies">
       <image class="w-1n h-1n shrink-0" src="/assets/cookie.svg" mode="aspectFit" />
