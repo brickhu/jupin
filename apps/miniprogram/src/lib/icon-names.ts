@@ -48,6 +48,7 @@ export const ICON_NAMES = [
   'mdi:lightning-bolt', // 能量页 余额环中间（普通能量）
   'mdi:infinity', // 能量页 无限能量（余额环与商品图标）
   'mdi:help-circle-outline', // 能量页 余额卡右侧「能量规则」帮助
+  'material-symbols:login', // 导航栏 未加入用户的「加入」图标按钮（用户给定 SVG）
 ] as const
 
 export type IconName = (typeof ICON_NAMES)[number]
@@ -57,7 +58,7 @@ export type IconName = (typeof ICON_NAMES)[number]
  * ⭐ 存在的理由：类名**不总是**"冒号后面那一段"—— 写了别名的图标不是。
  *    测试拿它与 `icons.wxss` 里真实定义的类名逐一对账。
  */
-export const ICON_CLASSES = ['user-voice', 'favarite-outline', 'favirite-fill', 'info', 'fire', 'checked', 'heart-outline', 'heart-solid', 'share', 'more-h', 'arrow-left', 'leaderboard', 'search', 'stop-fill', 'yes', 'sound', 'ai', 'chevron-expand', 'checked-outline', 'plus', 'dropdown', 'play', 'loading', 'chevron-right', 'chevron-left', 'alert', 'home', 'clipboard-text-outline', 'check', 'pencil-outline', 'chat-circle-quote-sharp', 'bookmark-outline', 'whole-word-sharp', 'mic', 'close', 'lightning-bolt', 'infinity', 'help-circle-outline'] as const
+export const ICON_CLASSES = ['user-voice', 'favarite-outline', 'favirite-fill', 'info', 'fire', 'checked', 'heart-outline', 'heart-solid', 'share', 'more-h', 'arrow-left', 'leaderboard', 'search', 'stop-fill', 'yes', 'sound', 'ai', 'chevron-expand', 'checked-outline', 'plus', 'dropdown', 'play', 'loading', 'chevron-right', 'chevron-left', 'alert', 'home', 'clipboard-text-outline', 'check', 'pencil-outline', 'chat-circle-quote-sharp', 'bookmark-outline', 'whole-word-sharp', 'mic', 'close', 'lightning-bolt', 'infinity', 'help-circle-outline', 'login'] as const
 
 /** ⭐ 只有**写了别名**的图标才出现在这里；没写的就是冒号后面那一段 */
 const CLASS_SUFFIX: Readonly<Record<string, string>> = {

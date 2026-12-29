@@ -2,6 +2,7 @@
   "component": true,
   "usingComponents": {
     "ui-icon": "/components/ui-icon/ui-icon",
+    "ui-button": "/components/ui-button/ui-button",
     "user-sheet": "/components/user-sheet/user-sheet",
     "spinner": "/components/spinner/spinner"
   },

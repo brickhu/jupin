@@ -57,7 +57,7 @@ const priv = (ctx: unknown): Internals & AvatarHolder => {
  *    也可能就是**栈底**（开发者工具直接编译到这一页、分享卡片 / 扫码直达）。
  *    栈底画一个「返回」点了没反应，比不画更糟 —— 那时要画「回首页」。
  *
- * ⚠️ 首页那一格有**两种形态**：还没加入（服务端还不认识我）是「加入」按钮
+ * ⚠️ 首页那一格有**两种形态**：还没加入（服务端还不认识我）是「加入」图标按钮
  *    （点了再确认一次身份），加入之后才是头像（点了拉用户面板）。
  *    判据见 store 的 hasJoined —— **与有没有起昵称无关**。
  */
@@ -148,7 +148,7 @@ Component({
     },
     /**
      * ⭐ 导航背景色（首页 = 句子主题的背景色）。
-     *    用于「加入 / 重新连接」按钮的 **outline 风格**：底 = 主题背景、边与字 = 主题文字色。
+     *    用于「重新连接」按钮的 **outline 风格**：底 = 主题背景、边与字 = 主题文字色。
      */
     bg: {
       type: String,
@@ -165,8 +165,10 @@ Component({
     ringPctCache: -1,
     /** ⭐ 能量环的 data URI 图片（空 = 不画） */
     ringSrc: '',
-    /** ⭐ 「加入 / 重新连接」按钮的内联样式（outline：底=主题背景、边字=主题文字色） */
+    /** ⭐ 「重新连接」按钮的内联样式（outline：底=主题背景、边字=主题文字色） */
     loginStyle: '',
+    /** ⭐ 「加入」圆形 glass 图标按钮的基色（= 导航前景色，玻璃底/边/图标随之走） */
+    joinIconStyle: '',
     // 下面四个由 getNavMetrics() 在 attached 里填，初值只是为了让首帧有个形状
     statusBarHeight: 20,
     barHeight: 44,
@@ -216,6 +218,7 @@ Component({
         totalHeight: m.totalHeight,
         sideWidth: m.sideWidth,
       })
+      this.syncLoginStyle()
       this.syncLeft()
       this.syncProfile()
       priv(this).unsub = me.subscribe(() => this.syncProfile())
@@ -250,14 +253,19 @@ Component({
      * ⚠️ 进度弧固定紫色 #8b5cf6；底环 = 导航前景色（首页即句子主题的文字色）。
      */
     /**
-     * ⭐ **「加入 / 重新连接」按钮 = outline 风格**（用户 2026-12-08）：
+     * ⭐ **「重新连接」按钮 = outline 风格**（用户 2026-12-08）：
      *    背景 = 主题背景色、边框与文字 = 主题文字色。没传 fg/bg 的页面退回系统色。
+     * ⭐ **「加入」按钮 = 圆形 glass 图标按钮**（用户 2026-12-30）：
+     *    玻璃基色走导航前景色，由 ui-button 现算 5% 底 / 20% 边 / currentColor 图标。
      */
     syncLoginStyle(): void {
       const fg = this.data.fg || 'var(--colors-page-on, #111111)'
       const bg = this.data.bg || 'var(--colors-page-1)'
       const style = `background:${bg};border-color:${fg};color:${fg};`
-      if (this.data.loginStyle !== style) this.setData({ loginStyle: style })
+      const joinIconStyle = `--btn-bg:${fg};`
+      if (this.data.loginStyle !== style || this.data.joinIconStyle !== joinIconStyle) {
+        this.setData({ loginStyle: style, joinIconStyle })
+      }
     },
 
     renderRing(): void {

@@ -108,6 +108,7 @@ const ICONS = [
   { name: 'mdi:lightning-bolt', use: '能量页 余额环中间（普通能量）' },
   { name: 'mdi:infinity', use: '能量页 无限能量（余额环与商品图标）' },
   { name: 'mdi:help-circle-outline', use: '能量页 余额卡右侧「能量规则」帮助' },
+  { name: 'material-symbols:login', use: '导航栏 未加入用户的「加入」图标按钮（用户给定 SVG）' },
 
   // ⚠️ 只把「控件 / 导航」做成图标。**表达性 / 语义标记一律用 emoji**，故意不放进这张表：
   //    · 📈 🔥 🏔️  成长值三指标（徽章那一类的荣誉标记，与 pages/profile 的做法一致）

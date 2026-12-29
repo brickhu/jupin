@@ -1,5 +1,5 @@
 /* ⚠️ 自动生成，请勿手改 —— 重新生成：node tools/iconfont/build.mjs */
-/* 图标唯一设计源：根目录 .icons.json（Iconify 集合：mdi / coolicons / keyline-icons；local:* 也取自它），每个图标一条 CSS mask。 */
+/* 图标唯一设计源：根目录 .icons.json（Iconify 集合：mdi / coolicons / keyline-icons / material-symbols；local:* 也取自它），每个图标一条 CSS mask。 */
 
 /*
  * 基础：1em × 1em 的盒子，用 mask 剪出图标，颜色吃 currentColor。
@@ -257,6 +257,12 @@
 /* 能量页 余额卡右侧「能量规则」帮助（mdi:help-circle-outline） */
 .ui-icon-help-circle-outline {
   --ui-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2224%22 height=%2224%22 viewBox=%220 0 24 24%22%3E%3Cpath fill=%22%23000%22 d=%22M11 18h2v-2h-2zm1-16A10 10 0 0 0 2 12a10 10 0 0 0 10 10a10 10 0 0 0 10-10A10 10 0 0 0 12 2m0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8s8 3.59 8 8s-3.59 8-8 8m0-14a4 4 0 0 0-4 4h2a2 2 0 0 1 2-2a2 2 0 0 1 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5a4 4 0 0 0-4-4%22/%3E%3C/svg%3E");
+  -webkit-mask-image: var(--ui-icon);
+  mask-image: var(--ui-icon);
+}
+/* 导航栏 未加入用户的「加入」图标按钮（用户给定 SVG）（material-symbols:login） */
+.ui-icon-login {
+  --ui-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2224%22 height=%2224%22 viewBox=%220 0 24 24%22%3E%3Cpath fill=%22%23000%22 d=%22M12 21v-2h7V5h-7V3h7q.825 0 1.413.588T21 5v14q0 .825-.587 1.413T19 21zm-2-4l-1.375-1.45l2.55-2.55H3v-2h8.175l-2.55-2.55L10 7l5 5z%22/%3E%3C/svg%3E");
   -webkit-mask-image: var(--ui-icon);
   mask-image: var(--ui-icon);
 }

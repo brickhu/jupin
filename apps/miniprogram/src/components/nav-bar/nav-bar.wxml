@@ -63,7 +63,10 @@
           </view>
         </block>
         <view wx:elif="{{sessionUnknown}}" class="flex items-center justify-center h-60 px-3 rounded-full bg-page-1 border-2 border-solid border-current text-page-on box-border text-xs font-medium" style="{{loginStyle}}">{{joinBusy ? copy.connecting : copy.reconnect}}</view>
-        <view wx:else class="flex items-center justify-center h-60 px-3 rounded-full bg-page-1 border-2 border-solid border-current text-page-on box-border text-xs font-medium" style="{{loginStyle}}">{{joinBusy ? copy.joining : copy.join}}</view>
+        <view wx:else class="flex-none" style="{{joinIconStyle}}">
+          <ui-button variant="glass" size="sm" roundness="full" onlyIcon icon="material-symbols:login"
+                     loading="{{joinBusy}}" bind:press="onLeftTap" />
+        </view>
       </block>
       <ui-icon wx:elif="{{leftMode === 'home'}}" class="text-xl leading-none opacity-80" name="mdi:home" />
       <ui-icon wx:else class="text-44rpx leading-none opacity-60" name="local:arrow-left" />

@@ -209,6 +209,11 @@
 
 ### B. 工程
 
+- [ ] **B522** **未加入时导航栏「加入」改为圆形 glass 图标按钮**
+  · 用户 2026-12-30 定：顶部条左侧的「加入」按钮改为宽高一致的全圆 glass 图标按钮，中间图标用给定 SVG（`material-symbols:login`）；「重新连接」仍保留文字按钮。
+  · 发布图标名单新增 `material-symbols:login` 并重新生成图标产物；`nav-bar` 注册 `ui-button`，用 `variant="glass"` + `onlyIcon` + `roundness="full"` + `size="sm"`，加载时保持转圈。
+  **做完的标志**：未加入用户的「加入」入口是 64×64rpx 圆形 glass 图标按钮，图标与给定 SVG 一致，加载态转圈；图标预算、单测、typecheck、build 与 docs 通过；commit 带 `plan B522`。
+
 ### A. 需要你拍板（产品 / 外部）
 
 - [ ] **B95** ~~页面逐步收敛（三处 AI 锐评）~~ —— **已作废（2026-11）**：

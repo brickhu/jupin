@@ -30,3 +30,22 @@ describe('统一 navbar 的 loading 态', () => {
     expect(editTs).toContain('onBusyChange')
   })
 })
+
+describe('未加入用户的「加入」图标按钮', () => {
+  it('是宽高一致的圆形 glass 图标按钮，图标用 material-symbols:login', () => {
+    expect(FLAT).toContain(
+      '<ui-button variant="glass" size="sm" roundness="full" onlyIcon icon="material-symbols:login"',
+    )
+    expect(FLAT).toContain('loading="{{joinBusy}}"')
+    expect(FLAT).toContain('bind:press="onLeftTap"')
+    expect(FLAT).not.toContain('{{joinBusy ? copy.joining : copy.join}}')
+    expect(TS).toContain('--btn-bg:${fg};')
+    expect(read('../../lib/icon-names.ts')).toContain("'material-symbols:login'")
+  })
+
+  it('重新连接仍是文字按钮，不跟着换成图标', () => {
+    expect(FLAT).toContain('{{joinBusy ? copy.connecting : copy.reconnect}}')
+    const json = JSON.parse(read('nav-bar.json')) as { usingComponents?: Record<string, string> }
+    expect(json.usingComponents?.['ui-button']).toBe('/components/ui-button/ui-button')
+  })
+})
