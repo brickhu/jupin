@@ -17,6 +17,7 @@
  */
 
 import { plainWordsOf } from './tokenize'
+import { normalizeLexicalWord } from './lexical-words'
 
 /**
  * ⭐ 逐词统计 / 对齐共用的**词形归一化**：小写 + 弯 / 全角撇号统一成 ASCII `'`
@@ -35,14 +36,13 @@ export function wordAlignKey(w: string): string {
 }
 
 /**
- * ⭐ **单词统计的展示词形**（prd §7.15）—— 在 `wordAlignKey` 基础上**去掉全部标点**
- *    （含词内撇号：`don't` → `dont`；`it's` 与 `its` 因此合并为 `its`），只保留字母数字。
- *
- * ⚠️ 与对齐用的 `wordAlignKey` 分开：对齐必须保留撇号，否则 `it's` / `its`
- *    会被当成同一个词、句子匹配会错位；只有统计口径做全标点清理。
+ * ⭐ **单词统计的展示词形**（prd §7.15）—— 先由 `lexicalWordsOf` 把缩写展开成语法词，
+ *    再对每个语法词做此归一：小写、统一撇号、保留词内撇号与连字符、去掉首尾标点。
+ *    ⚠️ 不要再删词内撇号：`it's` 必须先拆成 `it` + `is`，而 `its` 是独立词；
+ *    `O'Brien` 也不能变成 `obrien`，否则词典加词会查不到。
  */
 export function wordStatKeyOf(w: string): string {
-  return wordAlignKey(w).replace(/[^a-z0-9]/g, '')
+  return normalizeLexicalWord(w)
 }
 
 /**

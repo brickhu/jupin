@@ -720,7 +720,8 @@ export interface PointsResponse {
 
 /**
  * ⭐ 单词统计（prd §7.15）—— 一个用户在所有已确认朗读里"读过的词"。
- *    词形是按 `wordAlignKey` 归一后的 key（小写、去标点、保留屈折形）。
+ *    词形是英语缩写展开后的语法词 key（小写、保留词内撇号/连字符、保留屈折形）：
+ *    `it's` 贡献 `it` 和 `is`，`its` 是另一个词；`O'Brien` 不被拆。
  */
 export interface WordStatItem {
   word: string

@@ -501,7 +501,8 @@ userRoutes.openapi(pointsRoute, async (c) => {
 
 /**
  * ⭐ **单词统计**（`GET /api/user/word-stats`，prd §7.15）—— 所有已确认朗读里
- *    读过的单词、累计次数、平均分。不分页（词量级与生词本列表相当）。
+ *    读过的语法词（`it's` 展开为 `it` + `is`）、累计次数、平均分。
+ *    不分页（词量级与生词本列表相当）。
  */
 const wordStatsRoute = createRoute({
   method: 'get',

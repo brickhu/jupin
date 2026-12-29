@@ -1,8 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm'
 import {
   alignWordScores,
-  plainWordsOf,
-  wordStatKeyOf,
+  lexicalWordsOf,
   type WordScore,
   type WordStatsResponse,
 } from '@jushuo/shared'
@@ -18,10 +17,14 @@ import { countedAsRecord } from './record-rule'
  * ⚠️ 口径只在这里算一次：
  *    · 一份成绩单先按 `alignWordScores` 对齐到**原句词位**（引擎会多读/少读词，
  *      按下标硬套会把后面的词全部算错）；原句没有的插入词、没对上的词都不计。
- *    · 词形用共享的 `wordStatKeyOf`（小写、去掉全部标点（含词内撇号）、保留屈折形）。
+ *    · 先由共享的 `lexicalWordsOf` 把每个发音单元展开成语义词（`it's` → `it` + `is`、
+ *      `I'm` → `i` + `am`、`don't` → `do` + `not`）；只有单元级词分时，同一原 token
+ *      展开出的几个语法词共享该单元的词分，各计 1 次。
+ *    · 语法词再用 `normalizeLexicalWord` 的同样规则归一（小写、保留词内撇号与连字符、
+ *      保留屈折形）；`its` 是独立词，`O'Brien` 不拆。音频 token / 对齐下标不变。
  *    · 漏读（`dp = omission`）**不读**：不计次数、不进 `scoreSum`；
  *      真正读过但读错（dp=mispronunciation、score 低）仍然计次数与真实分数。
- *    · 纯标点 / 不含字母的 token（`2024` / `—`）不算单词。
+ *    · 纯标点 / 不含字母的发音单元（`2024` / `—`）不产语法词。
  *    · 同一句里同一个词出现两次，就计两次（两次都是真实读过的词位）。
  *
  * ⚠️ 数据是 `submissions.word_scores` 的派生汇总：确认时增量写 `user_word_stats`，
@@ -47,16 +50,14 @@ export function wordStatDeltasOf(
   wordScores: WordScore[] | null | undefined,
 ): WordStatDelta[] {
   if (!Array.isArray(wordScores) || wordScores.length === 0) return []
-  const tokens = plainWordsOf(refText)
   const aligned = alignWordScores(
     refText,
     wordScores.map((w) => String(w?.word ?? '')),
   )
+  const occurrences = lexicalWordsOf(refText)
   const agg = new Map<string, { count: number; scoreSum: number }>()
-  for (let i = 0; i < tokens.length; i++) {
-    const token = tokens[i] ?? ''
-    if (!/[A-Za-z]/.test(token)) continue
-    const j = aligned[i]
+  for (const occurrence of occurrences) {
+    const j = aligned[occurrence.tokenIndex]
     if (j === null || j === undefined) continue
     const scored = wordScores[j]
     if (!scored) continue
@@ -64,7 +65,7 @@ export function wordStatDeltasOf(
     if (scored.dp === 'omission') continue
     const score = Number(scored.score)
     if (!Number.isFinite(score)) continue
-    const word = wordStatKeyOf(token)
+    const word = occurrence.word
     if (!word) continue
     const cur = agg.get(word) ?? { count: 0, scoreSum: 0 }
     cur.count += 1
@@ -246,7 +247,7 @@ export interface WordStatsBackfillResult {
  *
  * ⚠️ 默认只看不改（`apply=false`）；`--apply` 时**按用户重建**：在同一个事务里
  *    先删掉该用户的旧统计行、再写入精确累计值 —— 所以重复跑不会翻倍，
- *    词形口径改了（如去除撇号）也不会留下旧 key 造成同一个词出现两行。
+ *    词形口径改了（如缩写从整词改成按语法展开）也不会留下旧 key 造成同一个词出现两行。
  * ⚠️ 只删除算得到历史提交的那些用户的派生行（`WHERE user_id = ?`）；这张表没有手写数据。
  * ⚠️ 用 `countedAsRecord()` 作为唯一已确认判据；未确认 / 出分未确认都不进。
  */

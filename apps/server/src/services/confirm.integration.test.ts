@@ -3,7 +3,7 @@ import { and, eq } from 'drizzle-orm'
 import {
   participationIdOf,
   plainWordsOf,
-  wordStatKeyOf,
+  lexicalWordsOf,
   dayKey,
 } from '@jushuo/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -138,9 +138,9 @@ describe.skipIf(!RUN)('confirmSubmission · 真实数据库事务回归', () => 
     const [a] = await db.select().from(schema.articles).limit(1)
     if (!a) throw new Error('RUN_DB_INTEGRATION 需要数据库至少有一条 articles 测试句子')
     article = a
-    const words = plainWordsOf(article.text ?? '').filter((t: string) => /[A-Za-z]/.test(t))
-    tokenCount = words.length
-    tokenKeys = [...new Set(words.map(wordStatKeyOf).filter(Boolean))] as string[]
+    const occurrences = lexicalWordsOf(article.text ?? '')
+    tokenCount = occurrences.length
+    tokenKeys = [...new Set(occurrences.map((o: { word: string }) => o.word).filter(Boolean))] as string[]
     if (tokenCount === 0) throw new Error('测试句子没有英文词')
   })
 

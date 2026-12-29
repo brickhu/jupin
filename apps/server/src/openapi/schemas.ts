@@ -1439,7 +1439,9 @@ export const PointsResponseSchema = okEnvelope(
 
 export const WordStatItemSchema = z
   .object({
-    word: z.string().openapi({ description: '归一化后的词形（小写、去标点、保留屈折形）' }),
+    word: z
+      .string()
+      .openapi({ description: '缩写展开后的语法词（小写、保留词内撇号/连字符与屈折形；it’s 分成 it 与 is）' }),
     count: z.number().int().min(0).openapi({ description: '累计读过的次数' }),
     averageScore: z.number().openapi({ description: '平均得分（0–100，保留一位小数）' }),
   })
@@ -1448,8 +1450,8 @@ export const WordStatItemSchema = z
 export const WordStatsResponseSchema = okEnvelope(
   z
     .object({
-      totalWords: z.number().int().min(0).openapi({ description: '读过的不同单词数' }),
-      totalReads: z.number().int().min(0).openapi({ description: '所有单词累计次数之和' }),
+      totalWords: z.number().int().min(0).openapi({ description: '读过的不同语法词数' }),
+      totalReads: z.number().int().min(0).openapi({ description: '所有语法词累计次数之和（缩写按展开词计）' }),
       items: z.array(WordStatItemSchema).openapi({ description: '按平均分从低到高' }),
     })
     .openapi('WordStatsResponse'),

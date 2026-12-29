@@ -8,7 +8,7 @@ function score(word: string, value: number, dp: WordScore['dp'] = 'normal'): Wor
 }
 
 describe('wordStatDeltasOf —— 单份成绩单的单词增量', () => {
-  it('按原句词位对齐，小写并去掉全部标点后累计词形与分数（词内撇号也去掉）', () => {
+  it('按原句词位对齐并归一语法词；普通所有格 cat’s 不拆、词内撇号保留', () => {
     const deltas = wordStatDeltasOf('The cat’s hat.', [
       score('the', 90),
       score("cat's", 80),
@@ -16,7 +16,7 @@ describe('wordStatDeltasOf —— 单份成绩单的单词增量', () => {
     ])
     expect(deltas).toEqual([
       { word: 'the', count: 1, scoreSum: 90 },
-      { word: 'cats', count: 1, scoreSum: 80 },
+      { word: "cat's", count: 1, scoreSum: 80 },
       { word: 'hat', count: 1, scoreSum: 70 },
     ])
   })
@@ -48,24 +48,45 @@ describe('wordStatDeltasOf —— 单份成绩单的单词增量', () => {
     ])
   })
 
-  it('纯标点 / 无字母 token 不算单词；读错但真读了仍计', () => {
+  it('I’m 展开为 i + am（两词共享原 token 的词分）；纯标点 / 无字母 token 不算单词', () => {
     const deltas = wordStatDeltasOf('2024 — I’m here.', [
       score('2024', 100),
       score("i'm", 40, 'mispronunciation'),
       score('here', 82),
     ])
     expect(deltas).toEqual([
-      { word: 'im', count: 1, scoreSum: 40 },
+      { word: 'i', count: 1, scoreSum: 40 },
+      { word: 'am', count: 1, scoreSum: 40 },
       { word: 'here', count: 1, scoreSum: 82 },
     ])
   })
 
-  it('it’s / its 这类同形词在统计口径合并（对齐仍按各自原词匹配）', () => {
+  it("it's 展开为 it + is，its 是独立词，不再合并", () => {
     const deltas = wordStatDeltasOf('it’s its', [
       score("it's", 90),
       score('its', 70),
     ])
-    expect(deltas).toEqual([{ word: 'its', count: 2, scoreSum: 160 }])
+    expect(deltas).toEqual([
+      { word: 'it', count: 1, scoreSum: 90 },
+      { word: 'is', count: 1, scoreSum: 90 },
+      { word: 'its', count: 1, scoreSum: 70 },
+    ])
+  })
+
+  it("缩写被漏读时展开出的词全都不计；it's 与 it is 贡献同一组语法词", () => {
+    expect(
+      wordStatDeltasOf("It's fine. It is fine.", [
+        score("it's", 0, 'omission'),
+        score('fine', 80),
+        score('it', 90),
+        score('is', 70),
+        score('fine', 60),
+      ]),
+    ).toEqual([
+      { word: 'fine', count: 2, scoreSum: 140 },
+      { word: 'it', count: 1, scoreSum: 90 },
+      { word: 'is', count: 1, scoreSum: 70 },
+    ])
   })
 
   it('没有逐词分 / 空数组 / 非有限分数都不计入', () => {
