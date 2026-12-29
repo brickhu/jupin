@@ -15,7 +15,7 @@ import {
   fetchCookies,
   fetchShopGoods,
 } from '../../../lib/api/client'
-import { refreshMe } from '../../../lib/join'
+import { applyCookieWallet } from '../../../lib/store'
 import { navPadTop, notifyNavScroll } from '../../../lib/nav'
 import { agoText } from '../../../lib/time'
 import { compactNumber } from '../../../lib/number-format'
@@ -109,6 +109,7 @@ async function waitCookiesArrival(outTradeNo: string, beforeBalance: number): Pr
     if (checked?.delivered) return true
     try {
       const res = await fetchCookies()
+      applyCookieWallet(res.cookies)
       if (res.cookies.balance > beforeBalance) return true
     } catch {
       /* 拉不到就再试一次；真的不到账由服务端 cron 兜底 */
@@ -202,6 +203,9 @@ Page({
     loadingMore: false,
   },
 
+  /** 充值/账单页加载序号：旧请求晚到不能覆盖新余额与流水 */
+  loadSeq: 0,
+
   onLoad() {
     this.setData({ navTop: navPadTop() })
     void this.load()
@@ -217,6 +221,10 @@ Page({
     if (!this.data.loading) void this.load()
   },
 
+  onUnload() {
+    this.loadSeq += 1
+  },
+
   onPageScroll(e: WechatMiniprogram.Page.IPageScrollOption) {
     notifyNavScroll(this, e.scrollTop)
   },
@@ -227,6 +235,7 @@ Page({
 
   /** 余额 + 第一页流水。品牌页面的「一次拉完」——不要拆成两个先后到达的空白 */
   async load() {
+    const seq = ++this.loadSeq
     this.setData({ error: '', loading: this.data.rows.length === 0 })
     /**
      * 商品配置是附属内容，与余额/流水互不依赖；两路同时发起，
@@ -235,6 +244,9 @@ Page({
     const shopTask = fetchShopGoods().catch(() => null)
     try {
       const res = await fetchCookies()
+      if (seq !== this.loadSeq) return
+      /** 页面拿到的余额/累计值写回全局，充值成功后无需再单独请求 `/me` */
+      applyCookieWallet(res.cookies)
       this.setData({
         loading: false,
         balance: res.cookies.balance,
@@ -248,6 +260,7 @@ Page({
        *    保留已画出的内容（或先不显示充值区），下次 load 再试。
        */
       const shop = await shopTask
+      if (seq !== this.loadSeq) return
       if (shop) {
         const unit = shop.items.find((g) => g.kind === GOODS_KIND.cookies) ?? null
         if (!unit) {
@@ -260,6 +273,7 @@ Page({
       }
       /* 商品拉不到就先没有充值入口；余额与流水照常可看 */
     } catch (err) {
+      if (seq !== this.loadSeq) return
       // ⚠️ 失败时保留已经画出来的内容 —— 拉不到新的不该把看到的也清掉
       this.setData({ loading: false, error: (err as Error).message || COPY.messages.common.loadFailed })
     }
@@ -383,7 +397,6 @@ Page({
       if (!order.mockPaid) await requestVirtualPayment(order.payData)
       const arrived = await waitCookiesArrival(order.outTradeNo, beforeBalance)
       await this.load()
-      void refreshMe()
       if (!arrived) {
         wx.showToast({ title: COPY.messages.common.paySuccessDelayed, icon: 'none', duration: 2600 })
       } else {

@@ -343,3 +343,44 @@ describe('hydrate —— 冷启动读回上次的状态', () => {
     ).toBe(false)
   })
 })
+
+describe('钱包与能量的服务端权威值回写', () => {
+  const profile = () =>
+    ({
+      id: 7,
+      nickname: null,
+      avatarUrl: null,
+      conqueredCount: 0,
+      challengedCount: 0,
+      challengedRounds: 0,
+      energy: 10,
+      energyInfiniteUntil: '2026-12-30T00:00:00.000Z',
+      cookies: { total: 50, balance: 20 },
+      points: 0,
+      streak: STREAK,
+    }) as never
+
+  it('能量按服务端值覆盖，省略截止时间时保留旧值，显式 null 才清空', () => {
+    store.applyProfile(profile())
+    store.applyEnergyState(35)
+    expect(store.getState().userInfo?.energy).toBe(35)
+    expect(store.getState().userInfo?.energyInfiniteUntil).toBe('2026-12-30T00:00:00.000Z')
+
+    store.applyEnergyState(80, '2026-12-31T00:00:00.000Z')
+    expect(store.getState().userInfo?.energy).toBe(80)
+    expect(store.getState().userInfo?.energyInfiniteUntil).toBe('2026-12-31T00:00:00.000Z')
+
+    store.applyEnergyState(40, null)
+    expect(store.getState().userInfo?.energy).toBe(40)
+    expect(store.getState().userInfo?.energyInfiniteUntil).toBeNull()
+  })
+
+  it('饼干同时覆盖累计与可用余额；非法值忽略，不写半份', () => {
+    store.applyProfile(profile())
+    store.applyCookieWallet({ total: 60, balance: 15 })
+    expect(store.getState().userInfo?.cookies).toEqual({ total: 60, balance: 15 })
+
+    store.applyCookieWallet({ total: Number.NaN, balance: 99 })
+    expect(store.getState().userInfo?.cookies).toEqual({ total: 60, balance: 15 })
+  })
+})

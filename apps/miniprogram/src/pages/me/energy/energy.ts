@@ -27,8 +27,7 @@ import {
   rememberPendingClaim,
 } from '../lib/ad-energy'
 import { AD_UNIT_ID } from '../../../config'
-import { refreshMe } from '../../../lib/join'
-import { getState } from '../../../lib/store'
+import { applyCookieWallet, applyEnergyState, getState } from '../../../lib/store'
 import { newRequestId } from '../lib/request-id'
 import { ROUTES, go } from '../../../lib/route'
 import { navPadTop, notifyNavScroll } from '../../../lib/nav'
@@ -206,7 +205,7 @@ Page({
 
     /**
      * ⭐ 吃饼干换能量（prd §7.7）：手上多少块、能换几点。
-     * ⚠️ 余额取自全局 store（它在 refreshMe 之后广播），端侧**不自己算余额**。
+     * ⚠️ 余额取自全局 store（`/me` 或动作响应回写后广播），端侧**不自己算余额**。
      */
     cookieBalance: 0,
     /** ⭐ 还差多少点能量补满（0 = 已满） */
@@ -257,6 +256,8 @@ Page({
   energyAnimTimer: null as ReturnType<typeof setInterval> | null,
   /** ⭐ 吃饼干的确认框是否正开着（防连点弹多个 showModal） */
   exchangeAsking: false,
+  /** 能量页加载序号：旧请求晚到不能覆盖新余额 */
+  loadSeq: 0,
 
   onLoad() {
     this.setData({ navTop: navPadTop() })
@@ -267,6 +268,7 @@ Page({
   },
 
   onUnload() {
+    this.loadSeq += 1
     this.flashiesOpen = false
     this.clearAdOpenWatchdog()
     this.stopEnergyAnim()
@@ -287,10 +289,14 @@ Page({
 
   /** 商品 + 余额 + 第一页流水。品牌页面的「一次拉完」——不要拆成三个先后到达的空白 */
   async load() {
+    const seq = ++this.loadSeq
     this.stopEnergyAnim()
     this.setData({ error: '', loading: !this.data.loaded })
     try {
       const [energy, shop] = await Promise.all([fetchEnergy(), fetchShopGoods()])
+      if (seq !== this.loadSeq) return
+      /** ⭐ 页面拉到的权威余额同时写回全局，后面的动作不再额外发 `/me` */
+      applyEnergyState(energy.energy, energy.energyInfiniteUntil)
       /** ⭐ 显示口径统一走 shared：生效期是 ♾️ + 截止日，否则是百分比 */
       const display = energyDisplay(energy.energy, energy.energyInfiniteUntil)
       /** ⭐ 先按**这次拿到的**能量算兑换信息（不能读 this.data 里上一次的值） */
@@ -332,6 +338,7 @@ Page({
       })
       if (animate) this.animateEnergyUp(prevEnergy, energy.energy)
     } catch (err) {
+      if (seq !== this.loadSeq) return
       // ⚠️ 失败时保留已经画出来的内容 —— 拉不到新的不该把看到的也清掉
       this.setData({ loading: false, error: (err as Error).message || COPY.messages.common.loadFailed })
     }
@@ -370,8 +377,8 @@ Page({
   /**
    * ⭐ 从全局 store 读饼干余额并算「能换几点」。
    *
-   * ⚠️ 端侧**不自己记余额**：`/me` 是唯一的来源（兑换成功后 refreshMe 会广播，
-   *    这里重算一遍就自动跟上了）。自己维护一份必然漂移。
+   * ⚠️ 端侧**不自己记余额**：服务端是唯一来源；`/me`、兑换响应或页面加载拿到
+   *    权威值后写回 store，这里重算一遍就自动跟上了。自己维护一份必然漂移。
    */
   cookieData(energyNow?: number, floorNow?: number, infiniteNow?: boolean) {
     const balance = getState().userInfo?.cookies?.balance ?? 0
@@ -451,8 +458,10 @@ Page({
         /**
          * ⚠️ 余额变了（饼干变少、能量变多）⇒ 刷新全局那份 ——
          *    导航栏 / 用户面板 / 连战页都读它，只刷本页会出现两处数字不一样。
+         *    兑换响应已经带回权威值，直接写 store，不再多发一次 `/me`。
          */
-        await refreshMe()
+        applyEnergyState(r.energy)
+        applyCookieWallet(r.cookies)
       } else {
         wx.showToast({
           title: r.reason === 'energy-full' ? COPY.messages.common.energyAlreadyFull : COPY.messages.pages.meEnergy.onExchange7 + this.data.cookieCost + COPY.messages.pages.meEnergy.onExchange8,
@@ -641,8 +650,9 @@ Page({
       /**
        * ⚠️ 余额变了 ⇒ 刷新全局那份（导航栏 / 用户面板都读它），
        *    只刷本页会让两处数字不一样。
+       *    发奖响应已经返回权威能量，直接写 store；随后 load 再拉最新的一份。
        */
-      if (res.energyGained > 0) await refreshMe()
+      applyEnergyState(res.energy)
       await this.load()
       return
     }
@@ -694,12 +704,14 @@ Page({
     const ids = readPendingClaims()
     if (ids.length === 0) return
     let gained = 0
+    let latestEnergy: number | null = null
     for (const id of ids) {
       try {
         const res = await claimAdEnergy(id)
         if (res.ok) {
           forgetPendingClaim(id)
           gained += res.energyGained
+          latestEnergy = res.energy
         }
       } catch {
         /* 还是不行就留着，下次进页面再补 */
@@ -707,7 +719,7 @@ Page({
     }
     if (gained > 0) {
       wx.showToast({ title: COPY.messages.pages.meEnergy.retryPendingClaims + gained + COPY.messages.pages.meEnergy.retryPendingClaims2, icon: 'none' })
-      await refreshMe()
+      if (latestEnergy !== null) applyEnergyState(latestEnergy)
       await this.load()
     }
   },
@@ -834,7 +846,6 @@ Page({
         arrived = await waitArrival(beforeEnergy, order.outTradeNo)
       }
       await this.load()
-      void refreshMe()
       if (!arrived) {
         /** ⚠️ 支付成功但货还没到：说清是「到账延迟」，而不是「失败」 */
         wx.showToast({ title: COPY.messages.common.paySuccessDelayed, icon: 'none', duration: 2600 })

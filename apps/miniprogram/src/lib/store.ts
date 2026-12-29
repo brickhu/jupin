@@ -53,6 +53,7 @@ import type {
   ArticleDetail,
   ArticleFavoriteCount,
   ArticleStats,
+  CookieView,
   FolloweeReadersItem,
   MeResponse,
   ParticipationRecord,
@@ -610,6 +611,41 @@ export function applyCookieBalance(balance: number): void {
   if (base.cookies.balance === balance) return
   // ⚠️ 这个 store 的写入口是 commit()（不是 setState）—— 它会通知所有订阅者
   commit({ ...state, userInfo: { ...base, cookies: { ...base.cookies, balance } } })
+}
+
+/**
+ * ⭐ 用服务端返回的完整饼干视图覆盖本地（充值/兑换/流水接口给的权威值）。
+ *    `total` 与 `balance` 一起写，避免页面已经有了新累计值、导航栏仍停在旧的可用余额。
+ */
+export function applyCookieWallet(cookies: CookieView): void {
+  const total = Number(cookies.total)
+  const balance = Number(cookies.balance)
+  if (!Number.isFinite(total) || !Number.isFinite(balance)) return
+  const base = state.userInfo ?? ensureUserInfo()
+  if (base.cookies.total === total && base.cookies.balance === balance) return
+  commit({
+    ...state,
+    userInfo: { ...base, cookies: { ...base.cookies, total, balance } },
+  })
+}
+
+/**
+ * ⭐ 用服务端返回的能量余额 / 无限能量截止时间覆盖本地。
+ *    ⚠️ 仅用于动作响应或 `/api/user/energy` 的权威值；不能由端侧按 +N 自己算。
+ *    `energyInfiniteUntil` 省略时保留旧值，避免只有能量的响应抹掉生效期。
+ */
+export function applyEnergyState(energy: number, energyInfiniteUntil?: string | null): void {
+  const next = Number(energy)
+  if (!Number.isFinite(next)) return
+  const value = Math.max(0, Math.floor(next))
+  const base = state.userInfo ?? ensureUserInfo()
+  const hasUntil = energyInfiniteUntil !== undefined
+  const until = hasUntil ? energyInfiniteUntil : base.energyInfiniteUntil
+  if (base.energy === value && base.energyInfiniteUntil === until) return
+  commit({
+    ...state,
+    userInfo: { ...base, energy: value, energyInfiniteUntil: until },
+  })
 }
 /**
  * ⭐ **用服务端返回的当前积分总额覆盖本地**（用户 2026-12-24 定：加积分时余额先更新，再弹 Flash）。
