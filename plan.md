@@ -27,6 +27,11 @@
 
 ## 在做
 
+- [ ] **B509** **修复云托管构建缺少内容流水线源码导致的 TS2307**
+  · `apps/server/scripts/backfill-word-syllables.ts` 会被服务端 `tsc --noEmit` 检查，并引用 `tools/pipeline/src/lib/word-info.ts`；云托管 Docker 构建阶段只复制了 workspace manifest，没有复制这份源码，导致 dev/prod 构建失败。
+  · 在 Docker 构建阶段补齐该纯函数源码（不把工具链带入运行镜像），并用构建上下文测试防止本地能找到、容器里找不到的回归。
+  **做完的标志**：Docker 构建阶段的 `pnpm --filter @jushuo/server build` 通过；本地 typecheck / test 与文档检查通过；commit 带 `plan B509`。
+
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。

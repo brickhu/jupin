@@ -54,6 +54,12 @@ RUN pnpm install --frozen-lockfile
 COPY tsconfig.base.json ./
 COPY packages/shared ./packages/shared
 COPY apps/server ./apps/server
+
+# ⚠️ 服务端 scripts 会被 `tsc --noEmit` 检查：音节回填脚本引用了内容流水线的
+#   `word-info.ts`（只依赖 @jushuo/shared 与已安装的 cmu/hyphen 数据包）。
+#   Docker 构建上下文只带 apps/server，因此这里必须补上该源码，否则本地能找到、
+#   云上报 TS2307 Cannot find module。只复制这个纯函数文件，不把整条工具链带进构建/运行镜像。
+COPY tools/pipeline/src/lib/word-info.ts ./tools/pipeline/src/lib/word-info.ts
 # ⚠️⚠️ **不再 COPY content，也不 mkdir** ✗ —— 它已经从 git 里移除
 #    （用户明确要求 ✓ 内容是**产物**不是源码 ✓）
 #    ⚠️ mkdir 一个空目录**没有意义**：`resolveStaticRoot()` 认的是"content 里有没有东西"，
