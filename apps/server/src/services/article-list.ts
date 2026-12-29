@@ -10,7 +10,7 @@ import { audioRefOf } from './standard-audio'
 import { audiosOf, pickAudio } from './article-audio'
 
 /**
- * ⭐⭐ **句库查询** —— `GET /api/articles`（通用）与 `/api/articles/latest`（最新上线）共用的取数层。
+ * ⭐⭐ **句库查询** —— `GET /api/articles`（通用句库查询）的取数层。
  *
  * ⚠️⚠️ 数据源是 **articles（句库）**，不是 schedules（排期）。
  *    db/schema.ts 里写得很清楚：排期「不是竞技单位，只是一个按日组织的展示层」，
@@ -286,7 +286,7 @@ export function pickLatestArticles<T extends LatestCandidate>(
 }
 
 /**
- * ⭐⭐ **句库查询的唯一实现**（`GET /api/articles` 与 `/api/articles/latest` 都走它）。
+ * ⭐⭐ **句库查询的唯一实现**（`GET /api/articles` 走它）。
  *
  * 流程：取候选（难度在 SQL 里筛） → 丢掉没正文的 → 标签在内存里筛（JSON 列，见下）
  *      → 排序（date / participants） → 截断 → 补正文与竞技统计。

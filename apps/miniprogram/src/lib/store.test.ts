@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { today } from '@jushuo/shared'
 
 /**
  * 静态断言用：store.ts 的源码（守"哪些字段能落 storage"这类写法）。
@@ -46,55 +45,9 @@ const STREAK = {
   readToday: true,
 }
 
-/**
- * 造一张句库卡片。
- * ⚠️ 卡片是**纯句子数据**（见 ArticleCard 的头注释）：日期/今天这类上下文
- *    已经移到响应信封上，所以这里**没有** date / isToday。
- * ⚠️ `myBest` / `myAttempts` 是**故意留下的诱饵**：它们不在 ArticleCard 契约里，
- *    下面那条测试正是要证明 applyLatestCards **不会**拿它们去填"我的战绩"
- *    （那一格现在只由 /api/user/participation/{articleId} 写，见 lib/participation.ts）。
- */
-function entry(articleId: string, myBest: number | null = null, myAttempts = 0) {
-  return {
-    articleId,
-    text: 'x',
-    translation: 'x',
-    participantCount: 5,
-    topScore: 80,
-    myBest,
-    myAttempts,
-  }
-}
-
-/**
- * ⚠️ 夹具要**照着契约**来：公开列表接口（`/api/articles/latest`）
- *    **不含「今日」那一句**（它由公开接口 `/api/articles/today` 给，见 LatestCardsResponse）。
- *    这里曾经塞过 `today`，而 `as never` 把类型检查绕过去了 ——
- *    夹具"模仿了一个不存在的契约"，最容易误导后来人。
- * ⚠️ 带 `date`（服务端的今天）—— 端侧拿它判"这份缓存是不是今天的"。
- */
-function listResponse(items: unknown[] = []) {
-  // ⚠️ 形状跟着接口走：`GET /api/articles/latest` → `{ date, items }`
-  //    （原来是 `/api/schedules` 的 `{ date, streak, latest }`，那条接口已删除）
-  return { date: today(), items } as never
-}
-
 beforeEach(() => {
   memory.clear()
   store.reset()
-})
-
-/**
- * ⚠️⚠️ 这里原来是 applyArenaRecords 那一组（批量「我在这几句上的战绩」）。
- *    那条接口（`/api/user/arena-records`）2026-09 已删 —— 战绩改由
- *    `/api/user/participation/{articleId}` 按句子单独取（见上面「参与状态」那一组）。
- */
-describe('公开接口不碰「我的」那一格', () => {
-  it('⭐ 公开列表接口（applyLatestCards）不再碰 participation / streak —— 它只带公开数据', () => {
-      store.applyLatestCards(listResponse([entry('3')]))
-    expect(store.getState().participation).toEqual({})
-    expect(store.getState().userInfo?.streak ?? null).toBeNull()
-  })
 })
 
 /**
@@ -196,11 +149,10 @@ describe('hasJoined —— 「加入」的判据是账号，不是昵称', () =>
 describe('订阅', () => {
   it('写入时通知订阅者', () => {
     const seen: number[] = []
-    const off = store.subscribe((s) => seen.push(s.latestCards ? 1 : 0))
-    // ⚠️ 公开列表的写入方是 applyLatestCards（它不再碰「我的」那一格）
-    store.applyLatestCards(listResponse([entry('3')]))
+    const off = store.subscribe((s) => seen.push(s.articleFavoriteCounts['3'] ?? 0))
+    store.applyFavoriteCounts([{ articleId: '3', favoriteCount: 5 }])
     store.applySubmissionResult({ articleId: '3', score: 2 })
-    expect(seen).toEqual([1, 1])
+    expect(seen).toEqual([5, 5])
     off()
   })
 
@@ -224,23 +176,6 @@ describe('订阅', () => {
     // ⚠️ 被吞掉的话，症状是「数据变了界面不动」，而没有任何东西看起来是坏的
     expect(err).toHaveBeenCalled()
     err.mockRestore()
-  })
-})
-
-describe('cachedLatestCards —— 冷启动首屏的缓存（跨天必须丢掉）', () => {
-  it('同一天能把上次那一屏取回来', () => {
-    const res = { date: today(), items: [] } as never
-    store.applyLatestCards(res)
-    expect(store.cachedLatestCards()).toEqual(res)
-  })
-
-  it('⚠️ 跨天一律 null —— 拿昨天那句当「今日挑战」画出来，点进去还是昨天那句', () => {
-    store.applyLatestCards({ date: '2000-01-01', items: [] } as never)
-    expect(store.cachedLatestCards()).toBeNull()
-  })
-
-  it('从没拉到过也是 null', () => {
-    expect(store.cachedLatestCards()).toBeNull()
   })
 })
 
@@ -371,9 +306,9 @@ describe('统计（stats）—— 全局 store + 广播', () => {
   })
 })
 
-describe('hydrate —— 冷启动读回上次的战绩', () => {
+describe('hydrate —— 冷启动读回上次的状态', () => {
   it('读回后订阅者立刻拿到数据，首帧不必等网络', async () => {
-    store.applyLatestCards(listResponse([entry('3')]))
+    store.applyProfile({ id: 7, nickname: 'B498' } as never)
     // ⚠️ 不能在这里调 store.reset() —— 它会 persist 一份空状态，把刚写的覆盖掉
     vi.resetModules()
     const fresh = await import('./store')
@@ -381,7 +316,7 @@ describe('hydrate —— 冷启动读回上次的战绩', () => {
     fresh.subscribe(fn)
     fresh.hydrate()
     expect(fn).toHaveBeenCalled()
-    expect(fresh.getState().latestCards?.items.length).toBe(1)
+    expect(fresh.getState().userInfo?.id).toBe(7)
   })
 
   /**
@@ -394,7 +329,7 @@ describe('hydrate —— 冷启动读回上次的战绩', () => {
    * ⚠️ 判据不是"哪个字段有印象"，而是**它会不会变**：
    *    · 参与记录 —— 每次确认都变（B82/B83 之后还挂了 pending / weakPoints / audio）；
    *    · 参与统计 / 句子详情 / 收藏数 —— 同理。
-   *    ⇒ 只有"不会变"的（userInfo 的身份字段、今日卡、最新列表）才该进 storage 图一秒钟开屏。
+   *    ⇒ 只有「不会变」的账号快照（userInfo / session）才进 storage，供冷启动一帧开屏。
    */
   it('⭐⭐ 参与记录不落 storage：persist 摘掉它、hydrate 也不读旧的', () => {
     expect(SRC.includes('delete snapshot.participation'), 'persist 又把参与记录落盘了').toBe(true)

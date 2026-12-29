@@ -17,7 +17,7 @@ import {
 
 export const authRoutes = new OpenAPIHono<{ Variables: Variables }>({ defaultHook })
 import type { Variables } from '../middleware/auth'
-import { UNREGISTERED_MESSAGE, resolveOpenid } from '../middleware/auth'
+import { resolveOpenid } from '../middleware/auth'
 import { defaultHook } from '../openapi'
 import {
   MeResponseSchema,
@@ -47,9 +47,9 @@ import {
  *
  * ⚠️ 为什么登录接口要管这件事：虚拟支付的**用户态签名**要 session_key，
  *    而它只能从 code2Session 拿。线上主通道是 callContainer（openid 由网关注入），
- *    那条路上**永远拿不到它** —— 所以两条路都要各自把能拿到的顺手存下来：
+ *    那条路上**永远拿不到它** —— 所以两条路各自把能拿到的顺手存下来：
  *      · 这条（login）：本来就在换，顺带存
- *      · 另一条（/session）：专门为它准备的一次性刷新，见下
+ *      · 商店下单（`POST /api/user/shop/order`）：请求体带 `code` 时换一次并落库
  * ⚠️ 它是敏感凭证：只写库、绝不下发、也不要打进日志。
  */
 async function saveSessionKey(userId: number, sessionKey: string): Promise<void> {
@@ -248,64 +248,4 @@ authRoutes.openapi(registerRoute, async (c) => {
   if (!fresh) return c.json({ ok: false, error: '注册失败，请重试' }, 500)
 
   return c.json({ ok: true, data: await buildMeView(fresh) }, 200)
-})
-
-/**
- * ⭐⭐ 专门刷新 session_key（**只为一个功能存在**：虚拟支付的用户态签名）。
- *
- * ⚠️ 为什么不能靠 /login：线上走 callContainer，用户**根本不会调 /login**
- *    （openid 由网关注入，天然已登录）。但没有 session_key 就下不了单，
- *    于是需要一个「我已经登录了，只是补一张票」的入口。
- *
- * ⚠️ 这个接口是公开的（在 /api/auth 下），但它**不能被用来冒充别人**：
- *    code 是微信发的、绑定这个用户的，换回来的 openid 就是他本人 ——
- *    所以它只能改**自己那一行**的 session_key。
- * ⚠️ 它不签发 token，也不回任何用户信息。
- */
-const authSessionRoute = createRoute({
-  method: 'post',
-  path: '/session',
-  tags: ['身份'],
-  summary: '刷新 session_key（只为一个功能存在：虚拟支付的用户态签名）',
-  request: { body: { content: { 'application/json': { schema: z.object({ code: z.string().optional() }) } } } },
-  responses: {
-    200: {
-      content: { 'application/json': { schema: okEnvelope(z.object({ refreshed: z.boolean() }).openapi('SessionRefreshResponse')) } },
-      description: '成功',
-    },
-    400: errorResponse('缺少 code'),
-    401: errorResponse('code 换不到身份（刷新失败）'),
-    403: errorResponse('还没加入句拼（没有可挂 session_key 的账号）'),
-    500: errorResponse('微信接口异常'),
-    503: errorResponse('没配 AppSecret，刷不了'),
-  },
-})
-
-authRoutes.openapi(authSessionRoute, async (c) => {
-  const { code } = await c.req.json<{ code?: string }>().catch(() => ({}) as { code?: string })
-  if (!code) return c.json({ ok: false, error: '缺少 code' }, 400)
-
-  let identity: { openid: string; sessionKey: string }
-  try {
-    identity = await resolveIdentity(code)
-  } catch (err) {
-    const status = err instanceof WxLoginError ? 401 : 500
-    return c.json({ ok: false, error: (err as Error).message }, status)
-  }
-  if (!identity.sessionKey) {
-    return c.json({ ok: false, error: '微信没有返回 session_key，请重新进入小程序再试' }, 503)
-  }
-
-  /**
-   * ⚠️⚠️ **不再建行**：session_key 只能挂在已存在的账号上。
-   *    它的唯一用途是虚拟支付的用户态签名，而支付本来就在 `/api/user/shop/*` 下
-   *    （已注册才能到）。未注册的人来刷它没有意义 —— 明确回 NOT_REGISTERED，
-   *    而不是顺手给他建一个号。
-   */
-  const user = await findUserByOpenid(identity.openid)
-  if (!user) {
-    return c.json({ ok: false, error: UNREGISTERED_MESSAGE, code: 'NOT_REGISTERED' }, 403)
-  }
-  await saveSessionKey(user.id, identity.sessionKey)
-  return c.json({ ok: true, data: { refreshed: true } }, 200)
 })

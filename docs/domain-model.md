@@ -25,7 +25,7 @@
 | # | 业务概念 | 真相在哪 | 唯一写入方 | 派生物 / 对账 | 主要读者 |
 |---|---|---|---|---|---|
 | 0 | 一个用户（账号） | `users` 一行；**凭据是 openid，身份是 `users.id`** | ⭐⭐ **唯一建行点**：`POST /api/auth/register`（用户在「加入句拼」页按下「确认加入」）→ `createUserByOpenid`（`services/user.ts`）。⚠️ 2026-09 起**注册不能自动**：`authMiddleware` 与 `/api/auth/login` **只查不建**（`findUserByOpenid`），未注册回 403 `NOT_REGISTERED`；`getOrCreateUserByOpenid` 已删除 | 无 | `/api/user/me` 及所有 `/api/user/*` |
-| 1 | 金句（正文 / 难度 / 标签 / 主题 / 上线状态） | **`articles` 表上的列**（2026-09 拆列：text / translation / lang / challenge / tips / words / links / tags / difficulty / is_active / audios，见 AGENTS.md §1.5） | `services/article-content.ts`（唯一写入方，机器守着） | `tags` 由 `text` 派生并物化；`difficulty` 是 LLM 直出的标签（不再是派生）；主题是 id 的纯函数 | `/api/articles`（通用查询）、`/api/articles/latest`、`/api/article/{id}`、`/api/articles/today`、`/api/stats` + `/api/article/{id}/participations`、`/api/stats/participation` |
+| 1 | 金句（正文 / 难度 / 标签 / 主题 / 上线状态） | **`articles` 表上的列**（2026-09 拆列：text / translation / lang / challenge / tips / words / links / tags / difficulty / is_active / audios，见 AGENTS.md §1.5） | `services/article-content.ts`（唯一写入方，机器守着） | `tags` 由 `text` 派生并物化；`difficulty` 是 LLM 直出的标签（不再是派生）；主题是 id 的纯函数 | `/api/articles`（通用查询）、`/api/playlist`、`/api/article/{id}`、`/api/stats` + `/api/article/{id}/participations`、`/api/stats/participation` |
 | 2 | 一次朗读（录音） | 对象存储里的音频；索引在 `submissions`（`audio_key` / `audio_url` / `bytes` / `duration_ms` / `is_public`） | **无** —— 3 个写点（受理 insert、评测 update、可见性 update） | 失败时对象被删；成功时归档成 mp3 并改 `audio_key` | `GET /api/challenge/:sid/audio`、`/api/user/challenges` |
 | 3 | 一次评测（分数 / 逐词 / 点评） | `submissions` 的 `score` / `word_scores` / `dimensions` / `score_parts` / `ai_comment` / `ai_advice` | 唯一模块 `services/scoring.ts`；**函数级不唯一**（`runScoring` / `fail`） | `participations`（比分）；`users.growth_*`（结算） | `GET /api/user/submissions/:id`、`GET /api/challenge/:sid`、`/api/user/challenges` |
 | 4 | 一次奖励结算（成长值 / 连战 / 能量） | `submissions`（快照）+ `users`（累计/连战/能量）+ `energy_ledger` + `unfreeze_cards` + `reward_grants` | 唯一入口 `services/settle.ts:47`；**但内部跨 4+ 个独立事务** | `submissions.growth_*` / `streak_delta` 是快照 | 结果页 `SubmitResponse.growth` / `.streak`、`/api/user/me` |
@@ -37,7 +37,7 @@
 | 10 | 连战 | `users.streak_days` / `streak_best` / `last_read_date` | `recordRead`（`services/streak.ts:83`）——**但被 `unfreeze.ts:183` 绕过一处** | 连战日历现算（`services/streak-record.ts`） | `/api/user/me`、`/api/user/streak-record` |
 | 10b | 解冻卡 | `unfreeze_cards`（一张卡一行，有效期/领取/使用都在行上） | 发放 `grantUnfreezeCard`（`unfreeze.ts:98`）、领取 `claimUnfreezeCards`（`unfreeze.ts:75`）、使用 `useUnfreezeCards`（`unfreeze.ts:131`）——三个动作各有唯一函数 | 无 | `/api/user/me`、`/api/user/claim`、`/api/user/unfreeze` |
 | 11 | 能量 | `energy_ledger`（流水=真相），`users.energy` 是缓存 | `services/energy.ts`（`topUp/hold/release/addEnergy`）——**但 `services/user.ts:53/75` 直接写缓存** | 缓存 + 流水**同事务**写；**无对账命令** | `/api/user/me`、`/api/user/energy`、提交接口 429 |
-| 12 | 内容上线状态 | `articles.is_active`（唯一列） | **无** —— admin 2 处 + 灌库 1 处（见 1.1） | `articles.published_at` 记录上线时刻 | `/api/articles`、`/api/articles/latest`、推荐选句 |
+| 12 | 内容上线状态 | `articles.is_active`（唯一列） | **无** —— admin 2 处 + 灌库 1 处（见 1.1） | `articles.published_at` 记录上线时刻 | `/api/articles`、`/api/playlist` 推荐选句 |
 
 ### 1.1 金句 / 内容属性 / 上线状态
 
@@ -64,7 +64,7 @@
 - 自洽检查在正文层：`services/content-files.test.ts:54` 验 `difficulty === difficultyFromScores(scores)`（**不查库**）。
 - `is_active` / `published_at`：**没有对账命令**。
 
-**④ 读它的地方。** `GET /api/articles`（通用查询：标签/难度筛选 + 排序）与 `GET /api/articles/latest`（最新上线，共用 `services/article-list.ts`）、`GET /api/article/{id}`、`GET /api/articles/today?uid=`（`routes/articles.ts` 的 today 路由）、`GET /api/article/{id}/participations`（**参与者/榜单**）与 `GET /api/stats/participation?ids=`（**统计**，`routes/article.ts` / `routes/stats.ts`）。⚠️ 这两条参与读路径**不校验句子存在与否**（只查 `participations`），句子下架 / 换版照样返回（旧 `/api/arenas/:articleId` 已删）。
+**④ 读它的地方。** `GET /api/articles`（通用查询：标签/难度筛选 + 排序，`services/article-list.ts`）、`GET /api/playlist`（首页推荐）、`GET /api/article/{id}`、`GET /api/article/{id}/participations`（**参与者/榜单**）与 `GET /api/stats/participation?ids=`（**统计**，`routes/article.ts` / `routes/stats.ts`）。⚠️ 这两条参与读路径**不校验句子存在与否**（只查 `participations`），句子下架 / 换版照样返回（旧 `/api/arenas/:articleId` 已删）。
 
 ### 1.2 一次朗读（录音）
 
@@ -214,7 +214,7 @@
 
 **③ 派生物 / 对账。** `articles.published_at`（`schema.ts:277`）是「最近一次上线时刻」，只在草稿→已发布那一刻写（admin `:660`、`:880`；灌库 `:93`）。无对账命令。
 
-**④ 读它的地方。** `GET /api/articles`、`GET /api/articles/latest`、推荐选句 `bandOf`（`recommend.ts:150`）与已分配句校验（`recommend.ts:235`）、admin 列表。`GET /api/article/{id}/participations` 与 `GET /api/stats/participation` **不读**它（`routes/article.ts` / `routes/stats.ts`）—— 它们只看 `participations`，**句子行不在也照常返回**。
+**④ 读它的地方。** `GET /api/articles`、`GET /api/playlist`、推荐选句 `bandOf`（`recommend.ts:150`）与已分配句校验（`recommend.ts:235`）、admin 列表。`GET /api/article/{id}/participations` 与 `GET /api/stats/participation` **不读**它（`routes/article.ts` / `routes/stats.ts`）—— 它们只看 `participations`，**句子行不在也照常返回**。
 
 ---
 

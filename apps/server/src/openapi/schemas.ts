@@ -3,7 +3,6 @@ import { z } from '@hono/zod-openapi'
 import type {
   ArticleCard,
   ArticleListResponse,
-  LatestCardsResponse,
   ArticleDetail,
   ArticleKnowledge,
   ArticleStudy,
@@ -294,8 +293,7 @@ export const errorResponse = (description: string) => ({
 /**
  * ⭐ **句库通用查询的信封**（`GET /api/articles`）—— **没有 `date`**：
  *    这条回答"句库里有哪些句子"，与"今天"无关。
- * ⚠️ 带 `date` 的是另外两条"今天的"接口（见下面的 LatestCardsResponse / TodayArticleResponse），
- *    那个 date **只用于端侧按天做缓存失效**，不参与成绩归属。
+ * ⚠️ 句子类列表响应不带 `date`（「今天」不是句子的属性，成绩归属由服务端在受理提交时决定）。
  */
 export const ArticleListResponseSchema = okEnvelope(
   z
@@ -322,49 +320,6 @@ export const TagCountSchema = z
 
 export const TagsResponseSchema = okEnvelope(
   z.object({ items: z.array(TagCountSchema) }).openapi('TagsResponse'),
-)
-
-/**
- * ⭐ **最新上线**（`GET /api/articles/latest`）—— 与通用查询的唯一区别是多了 `date`，
- *    端侧拿它判断"这份首屏缓存是不是今天的"（跨天的列表不能拿来当今天的画）。
- */
-export const LatestCardsResponseSchema = okEnvelope(
-  z
-    .object({
-      /** 服务端认定的今天 —— 只用于端侧按天缓存失效 */
-      date: z.string(),
-      items: z.array(ArticleCardSchema),
-    })
-    .openapi('LatestCardsResponse'),
-)
-
-/**
- * ⭐ **今日推荐**（`GET /api/articles/today?uid=<id>`，**uid 可省略 = 匿名**）。
- *
- * ⚠️ 带 `date`（服务端的今天）—— 与 `/latest` 一样，**只用于端侧按天缓存失效**；
- *    `item` 是**纯句子数据**（标准 ArticleCard）。
- *    ⚠️ 它不是"这次挑战记哪一天"的依据（那个由服务端在受理提交时决定）。
- *
- * ⚠️ 匿名（不带 uid / uid=0）时：**默认 A1 档**，在该档句子里**随机**挑一条、
- *    **参与人数多的更容易被抽中**，且**不写任何用户行**。
- *    带 uid 时按那个人的 24 小时窗口 + 难度档，确定性选句。
- *
- * ⚠️ 这里刻意**没有** myLevel / level / levelBasis / myBest / myAttempts：
- *    前三项是工程备注（用户 2026-09 明确不要），后两项走
- *    `GET /api/user/participation/{articleId}`。
- *    ⭐ 但 **`reason` 在**（prd §7.1）：它是渲染好的一句人话（≤20 字）、四种之一，
- *      不是内部规则原文；匿名调用同样给。
- */
-export const TodayArticleResponseSchema = okEnvelope(
-  z
-    .object({
-      date: z.string(),
-      item: ArticleCardSchema,
-      reason: z
-        .string()
-        .openapi({ description: '为什么是这一句（≤20 字的人话：新用户 / 同档 / 未读优先 / 兜底换档）' }),
-    })
-    .openapi('TodayArticleResponse'),
 )
 
 /* ---------- 我的：挑战记录 / 参与场次 / 能量 ---------- */
@@ -1786,11 +1741,6 @@ type _ArticleListParity = Equal<
   z.infer<typeof ArticleListResponseSchema>['data'],
   ArticleListResponse
 >
-type _LatestParity = Equal<
-  z.infer<typeof LatestCardsResponseSchema>['data'],
-  LatestCardsResponse
->
-
 type _ParticipationOneParity = Equal<
   z.infer<typeof ParticipationRecordResponseSchema>['data'],
   ParticipationRecord | null
@@ -1942,7 +1892,6 @@ const _parityChecks: [
   _TagCountParity,
   _TagsResponseParity,
   _ArticleListParity,
-  _LatestParity,
   _ParticipationOneParity,
   _SubmitParity,
   _StatusParity,
@@ -2006,7 +1955,7 @@ const _parityChecks: [
   _NotificationListParity,
   _NotificationUnreadParity,
   _NotificationReadParity,
-] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true]
+] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true]
 void _parityChecks
 
 /**

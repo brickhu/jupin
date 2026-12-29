@@ -27,6 +27,12 @@
 
 ## 在做
 
+- [ ] **B498** **清理死接口 / 死调用，并修正接口守卫与路由归属**
+  · 删除无人调用的 `GET /api/auth/session` 路由、其服务/测试夹具和契约测试中的错误豁免；商店下单继续用请求体 `code` 刷新 `session_key`。删除 `GET /api/articles/latest`、客户端 `fetchLatestCards`、`LatestCardsResponse` 及其无实际消费者的夹具/注释。
+  · `/api/users`、管理端手工运维接口（如 `/api/admin/articles/{id}/envelope`）、cron、支付回调分别按真实理由登记，不删除有明确运维用途的接口；把 `/api/user/article-events` 从公开的 `playlistRoutes` 移到 `userPlaylistRoutes`（或独立的已鉴权路由），不再依赖全局中间件兜底。
+  · 加强 `api-contract-guard`：一个未调用的客户端导出函数不能靠函数体内的路径字符串让接口误判“有人用”；内部复用 helper 单独显式豁免。相关 OpenAPI、docs、测试同步。
+  **做完的标志**：死接口/死调用无残留，运维专用接口理由准确，article-events 的注册位置与鉴权命名空间一致；契约测试能抓住“路由仅被未调用函数引用”的情况；commit 带 `plan B498`。
+
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -253,12 +259,6 @@
   原描述（背景，保留）：现在的 `submissions.ai_comment` / `ai_advice` 只针对**单次**结果现在 `submissions.ai_comment` / `ai_advice` 只针对**单次**讯飞结果，历史不参与、不连续。方向是提到 `participations` 层级（人 × 句子），再往上做**用户级系统性短板**（跨句，「你最近三句都在 /θ/ 上栽」）—— ⚠️ 但 `participations` 是**重算式派生表**（契约写在 schema.ts：整表重建前后必须一模一样），而 AI 建议不可复现，**不能直接写进去**（重建会抹掉它，或被迫在重建时跳过它而破坏契约）⇒ 需另开一张建议表，或明确破例。**连续性也不该靠把原始历史塞给 LLM**：先把 (人×句) 的 submissions 聚合成结构化事实（错音频次 / 逐词短板 / 五维趋势），再让 LLM 说人话 —— 待你选**做哪一层**（单句 / 个人 / 都要）
 
 ### B. 工程
-
-- [ ] **B498** **清理死接口 / 死调用，并修正接口守卫与路由归属**
-  · 删除无人调用的 `GET /api/auth/session` 路由、其服务/测试夹具和契约测试中的错误豁免；商店下单继续用请求体 `code` 刷新 `session_key`。删除 `GET /api/articles/latest`、客户端 `fetchLatestCards`、`LatestCardsResponse` 及其无实际消费者的夹具/注释。
-  · `/api/users`、管理端手工运维接口（如 `/api/admin/articles/{id}/envelope`）、cron、支付回调分别按真实理由登记，不删除有明确运维用途的接口；把 `/api/user/article-events` 从公开的 `playlistRoutes` 移到 `userPlaylistRoutes`（或独立的已鉴权路由），不再依赖全局中间件兜底。
-  · 加强 `api-contract-guard`：一个未调用的客户端导出函数不能靠函数体内的路径字符串让接口误判“有人用”；内部复用 helper 单独显式豁免。相关 OpenAPI、docs、测试同步。
-  **做完的标志**：死接口/死调用无残留，运维专用接口理由准确，article-events 的注册位置与鉴权命名空间一致；契约测试能抓住“路由仅被未调用函数引用”的情况；commit 带 `plan B498`。
 
 - [ ] **B499** **清理遗留前端 helper、无消费类型与错误注释**
   · 删除 `pages/me/lib/vocab-view.ts` 旧的复习小考文案/helper 及其测试和对应文案项；删除无消费者的 `MyStats` / `isMember`、`QuotaExhaustedError`、`SubmitResponse.isConquered`（连同 `submission-view` 与 OpenAPI 字段）。

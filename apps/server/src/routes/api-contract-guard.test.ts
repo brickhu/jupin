@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { OpenAPIHono } from '@hono/zod-openapi'
+import * as ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
 /**
@@ -36,8 +37,326 @@ const OWN_PREFIX: Record<string, string> = {
   'server.ts': '/api/admin',
 }
 
-/** 把 `:id` 归一成 `{id}`，方便和 spec 里的路径比 */
-const normalize = (p: string) => p.replace(/:([A-Za-z_]\w*)/g, '{$1}').replace(/\/+$/, '')
+const CLIENT_FILE = CLIENTS[0]!
+const ADMIN_FILE = CLIENTS[1]!
+const MINIPROGRAM_SRC = path.join(ROOT, 'apps/miniprogram/src')
+
+/**
+ * ⚠️ 客户端内部复用的导出 helper（不直接代表一条接口）。
+ *    `setToken` 只是把 token 写回本机；`wxLoginCode` 是 `login()` 和下单前刷新
+ *    session_key 共用的 `wx.login` 包装。它们没有 `/api/*` 调用，但下面的
+ *    可达性扫描只把「业务代码引用了的导出函数」当根，所以这两个必须显式豁免，
+ *    否则以后它们里面的公共 helper 会被误删或误判死代码。
+ */
+const INTERNAL_REUSED_EXPORTS = new Set(['setToken', 'wxLoginCode'])
+
+/** 路径参数一律归一成 `{}`：`:id`（spec）和动态拼接出来的值用同一种占位符比较 */
+const normalize = (p: string) =>
+  p
+    .replace(/:([A-Za-z_]\w*)/g, '{}')
+    .replace(/\{[^}]+\}/g, '{}')
+    .replace(/\/+$/, '')
+
+function containsPath(text: string): boolean {
+  return /\/(?:api|media)\//.test(text)
+}
+
+function isPathLiteral(text: string): boolean {
+  return /^\/(?:api|media)\//.test(text)
+}
+
+/**
+ * 把一个表达式还原成「路径模板」：
+ *   '/api/user/vocab/' + encodeURIComponent(word)  ⇒  '/api/user/vocab/{}'
+ * 只把字符串字面量/模板字符串当路径起点；动态部分统一记成 `{}`。
+ * 这样相邻的 /api/articles 与 /api/articles/{id}/... 就不会被前缀匹配混为一谈。
+ */
+function pathPatternOf(node: ts.Node): string | null {
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+    return isPathLiteral(node.text) ? node.text : null
+  }
+  if (ts.isTemplateExpression(node)) {
+    let text = node.head.text
+    for (const span of node.templateSpans) text += '{}' + span.literal.text
+    return containsPath(text) ? text : null
+  }
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+    const left = pathPatternOf(node.left) ?? literalFragmentOf(node.left)
+    const right = pathPatternOf(node.right) ?? literalFragmentOf(node.right)
+    if (!(left && containsPath(left)) && !(right && containsPath(right))) return null
+    return (left ?? '{}') + (right ?? '{}')
+  }
+  if (
+    ts.isParenthesizedExpression(node) ||
+    ts.isAsExpression(node) ||
+    ts.isNonNullExpression(node)
+  ) {
+    return pathPatternOf(node.expression)
+  }
+  if (ts.isConditionalExpression(node)) {
+    const a = pathPatternOf(node.whenTrue)
+    const b = pathPatternOf(node.whenFalse)
+    // 同一路径的两个分支（如可选的 query）只保留一份；不同路径交给遍历分开收
+    if (a && b) return a === b ? a : null
+    return a ?? b
+  }
+  return null
+}
+
+/** 拼接表达式里的后缀字面量（如 `'/audio'`）：它不是路径起点，但属于路径的一部分 */
+function literalFragmentOf(node: ts.Node): string | null {
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text
+  return null
+}
+
+/** 客户端表达式 → 规范化路径模板（剥掉查询串；拼接在路径后面的条件 query 不算路径段） */
+function normalizeClientPattern(raw: string): string {
+  const match = raw.match(/\/(?:api|media)\//)
+  let path = match?.index === undefined ? raw : raw.slice(match.index)
+  path = path.split('?')[0] ?? ''
+  while (path.endsWith('{}') && path.length >= 2 && path[path.length - 3] !== '/') {
+    path = path.slice(0, -2)
+  }
+  return path
+}
+
+/** 收集一个语法子树里的路径表达式（命中后不再向下拆，避免把拼接片段重复算成接口） */
+function extractPathPatterns(root: ts.Node): string[] {
+  const out = new Set<string>()
+  const visit = (node: ts.Node): void => {
+    const pattern = pathPatternOf(node)
+    if (pattern) {
+      out.add(pattern)
+      return
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(root)
+  return [...out]
+}
+
+/**
+ * 客户端专属：只从 `request(...)` 的路径参数（以及持有该参数的局部变量）收集路径。
+ * 这样 `path.startsWith('/api/user/')` 这类前缀判断、日志里的人话、注释都不会被当成接口。
+ */
+function extractClientRequestPaths(root: ts.Node): string[] {
+  const out = new Set<string>()
+  const indirect = new Set<string>()
+  const declarations = new Map<string, ts.VariableDeclaration>()
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === 'request'
+    ) {
+      const arg = node.arguments[0]
+      if (arg) {
+        const pattern = pathPatternOf(arg)
+        if (pattern) out.add(normalizeClientPattern(pattern))
+        walkNode(arg, (n) => {
+          if (ts.isIdentifier(n)) indirect.add(n.text)
+        })
+      }
+    }
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
+      declarations.set(node.name.text, node)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(root)
+  for (const name of indirect) {
+    const initializer = declarations.get(name)?.initializer
+    const pattern = initializer ? pathPatternOf(initializer) : null
+    if (pattern) out.add(normalizeClientPattern(pattern))
+  }
+  return [...out]
+}
+
+/** 非 client.ts 文件里直接走 wx.request / wx.uploadFile 的 `/api/*` 路径（目前只有上传与正文取数） */
+function extractWxNetworkPaths(root: ts.Node): string[] {
+  const out = new Set<string>()
+  walkNode(root, (node) => {
+    if (
+      !ts.isCallExpression(node) ||
+      !ts.isPropertyAccessExpression(node.expression) ||
+      !ts.isIdentifier(node.expression.expression) ||
+      node.expression.expression.text !== 'wx' ||
+      !['request', 'uploadFile'].includes(node.expression.name.text)
+    ) {
+      return
+    }
+    const options = node.arguments[0]
+    if (!options || !ts.isObjectLiteralExpression(options)) return
+    for (const prop of options.properties) {
+      if (
+        ts.isPropertyAssignment(prop) &&
+        ts.isIdentifier(prop.name) &&
+        prop.name.text === 'url'
+      ) {
+        const pattern = pathPatternOf(prop.initializer)
+        if (pattern) out.add(normalizeClientPattern(pattern))
+      }
+    }
+  })
+  return [...out]
+}
+
+function walkNode(node: ts.Node, visit: (n: ts.Node) => void): void {
+  visit(node)
+  ts.forEachChild(node, (child) => walkNode(child, visit))
+}
+
+function hasExport(node: ts.Node): boolean {
+  const modifiers = ts.canHaveModifiers(node) ? ts.getModifiers(node) : undefined
+  return Boolean(modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword))
+}
+
+interface ClientFunctionInfo {
+  exported: boolean
+  calls: Set<string>
+  paths: string[]
+}
+
+/** 解析 client.ts 顶层函数（function 声明或 const 箭头函数）：调用边 + 路径字面量 */
+function parseClientFunctions(source: string): Map<string, ClientFunctionInfo> {
+  const sf = ts.createSourceFile(
+    'client.ts',
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TS,
+  )
+  const functions = new Map<string, ClientFunctionInfo>()
+
+  const add = (name: string, exported: boolean, body: ts.Node): void => {
+    const calls = new Set<string>()
+    walkNode(body, (node) => {
+      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
+        calls.add(node.expression.text)
+      }
+    })
+    functions.set(name, { exported, calls, paths: extractClientRequestPaths(body) })
+  }
+
+  for (const stmt of sf.statements) {
+    if (ts.isFunctionDeclaration(stmt) && stmt.name && stmt.body) {
+      add(stmt.name.text, hasExport(stmt), stmt.body)
+    } else if (ts.isVariableStatement(stmt)) {
+      for (const decl of stmt.declarationList.declarations) {
+        if (!ts.isIdentifier(decl.name) || !decl.initializer) continue
+        if (ts.isArrowFunction(decl.initializer) || ts.isFunctionExpression(decl.initializer)) {
+          add(decl.name.text, hasExport(stmt), decl.initializer.body)
+        }
+      }
+    }
+  }
+  return functions
+}
+
+/**
+ * 只收「真的被业务代码引用到的导出函数」及其可达 helper 内的路径。
+ *
+ * ⚠️ 一个导出的 `fetchDead()` 即使函数体里有 `'/api/dead'`，只要没有任何业务文件
+ *    引用它（测试不算消费者），这里就不会把路径算进 used —— 对应路由因此会在
+ *    「有没有死接口」那条测试里被标成孤儿，而不是被死函数“救活”。
+ */
+function activeClientPaths(
+  source: string,
+  externallyUsed: ReadonlySet<string>,
+  internalReused: ReadonlySet<string> = INTERNAL_REUSED_EXPORTS,
+): string[] {
+  const functions = parseClientFunctions(source)
+  const exported = new Set(
+    [...functions].filter(([, info]) => info.exported).map(([name]) => name),
+  )
+  const seen = new Set<string>()
+  const queue: string[] = []
+  const enqueue = (name: string, requireExport: boolean): void => {
+    if (requireExport && !exported.has(name)) return
+    if (!functions.has(name) || seen.has(name)) return
+    seen.add(name)
+    queue.push(name)
+  }
+  for (const name of externallyUsed) enqueue(name, true)
+  for (const name of internalReused) enqueue(name, true)
+
+  const paths = new Set<string>()
+  for (let i = 0; i < queue.length; i++) {
+    const fn = functions.get(queue[i]!)
+    if (!fn) continue
+    for (const raw of fn.paths) paths.add(normalizeClientPattern(raw))
+    for (const called of fn.calls) enqueue(called, false)
+  }
+  return [...paths]
+}
+
+function listTsFiles(dir: string): string[] {
+  const out: string[] = []
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) {
+      out.push(...listTsFiles(full))
+    } else if (
+      entry.isFile() &&
+      full.endsWith('.ts') &&
+      !full.endsWith('.test.ts') &&
+      !full.endsWith('.d.ts')
+    ) {
+      out.push(full)
+    }
+  }
+  return out
+}
+
+function resolvesToClient(fromFile: string, specifier: string): boolean {
+  if (!specifier.startsWith('.')) return false
+  const base = path.resolve(path.dirname(fromFile), specifier)
+  return (
+    base === CLIENT_FILE ||
+    base + '.ts' === CLIENT_FILE ||
+    path.join(base, 'index.ts') === CLIENT_FILE
+  )
+}
+
+/** 小程序生产源码里实际引用（不是只 import 未用、也不是测试）的导出函数名 */
+function externallyUsedClientExports(): Set<string> {
+  const used = new Set<string>()
+  for (const file of listTsFiles(MINIPROGRAM_SRC)) {
+    if (path.resolve(file) === CLIENT_FILE) continue
+    const source = fs.readFileSync(file, 'utf8')
+    const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+    const localToExport = new Map<string, string>()
+    for (const stmt of sf.statements) {
+      if (
+        !ts.isImportDeclaration(stmt) ||
+        !ts.isStringLiteral(stmt.moduleSpecifier) ||
+        !resolvesToClient(file, stmt.moduleSpecifier.text)
+      ) {
+        continue
+      }
+      const bindings = stmt.importClause?.namedBindings
+      if (bindings && ts.isNamedImports(bindings)) {
+        for (const el of bindings.elements) {
+          localToExport.set(el.name.text, el.propertyName?.text ?? el.name.text)
+        }
+      }
+    }
+    if (localToExport.size === 0) continue
+
+    const referenced = new Set<string>()
+    for (const stmt of sf.statements) {
+      if (ts.isImportDeclaration(stmt)) continue
+      walkNode(stmt, (node) => {
+        if (ts.isIdentifier(node) && localToExport.has(node.text)) referenced.add(node.text)
+      })
+    }
+    for (const local of referenced) {
+      const exportedName = localToExport.get(local)
+      if (exportedName) used.add(exportedName)
+    }
+  }
+  return used
+}
 
 /** 从 index.ts 解析真实挂载表：前缀 → 标识符 → 模块 */
 function mountsOf() {
@@ -88,32 +407,41 @@ async function buildSpecPaths(): Promise<Set<string>> {
 }
 
 /**
- * 客户端源码里出现的所有 `/api/...`（含 `/media/...`）字面量。
+ * 客户端（小程序 / admin 工具）实际在用的完整路径模板。
  *
- * ⚠️⚠️ 必须先**剥掉注释与 import 语句**，否则会收进一堆假路径
- *    （实测踩到：`'/api/cloudapiDirect'` 是 npm 包的 import 路径、
- *      `/api/admin/*` 出现在注释里）—— 那样这条守门就会变成"狼来了"。
+ * ⚠️ 小程序只按 AST 从**业务代码引用到的导出函数**开始收集（含它们可达的内部
+ *    helper）；admin 工具自身就是一个 Node 服务，按 AST 收集它发出的 `/api/admin/*`
+ *    请求。注释、散文里的 `/api/...`、未调用的导出 wrapper 都不再让接口“有人用”。
  */
 function clientPaths(): { file: string; literal: string }[] {
   const out: { file: string; literal: string }[] = []
-  for (const file of CLIENTS) {
-    const cleaned = fs
-      .readFileSync(file, 'utf8')
-      .replace(/\/\*[\s\S]*?\*\//g, '')      // 块注释
-      .replace(/(^|[^:])\/\/[^\n]*/g, '$1')    // 行注释（避开 http:// 里的 //）
-      .replace(/^\s*import[\s\S]*?from\s*['"][^'"]+['"]\s*$/gm, '') // import ... from '...'
-      .replace(/^\s*\}?\s*from\s*['"][^'"]+['"]\s*$/gm, '')        // 多行 import 的收尾
-      .replace(/require\(\s*['"][^'"]+['"]\s*\)/g, '')            // require('…/lib/api/x') 这种包路径
-    for (const m of cleaned.matchAll(/['"`](\/(?:api|media)\/[^'"`\s]*)['"`]/g)) {
-      // 去掉查询串：接口按路径匹配，参数是运行时拼的（类型层可能 undefined，兜一下）
-      const literal = (m[1] ?? '').split('?')[0] ?? ''
-      const name = path.basename(file)
-      const own = OWN_PREFIX[name]
-      if (!literal) continue
-      // ⚠️ 只收"调我们服务端"的路径（admin 工具自己的路由不收）
-      if (own && !literal.startsWith(own)) continue
-      out.push({ file: name, literal })
-    }
+  const clientSource = fs.readFileSync(CLIENT_FILE, 'utf8')
+  for (const literal of activeClientPaths(clientSource, externallyUsedClientExports())) {
+    out.push({ file: path.basename(CLIENT_FILE), literal })
+  }
+  for (const file of listTsFiles(MINIPROGRAM_SRC)) {
+    if (path.resolve(file) === CLIENT_FILE) continue
+    const source = fs.readFileSync(file, 'utf8')
+    const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+    const relative = path.relative(MINIPROGRAM_SRC, file)
+    for (const literal of extractClientRequestPaths(sf)) out.push({ file: relative, literal })
+    for (const literal of extractWxNetworkPaths(sf)) out.push({ file: relative, literal })
+  }
+
+  const adminSource = fs.readFileSync(ADMIN_FILE, 'utf8')
+  const adminSf = ts.createSourceFile(
+    ADMIN_FILE,
+    adminSource,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TS,
+  )
+  const own = OWN_PREFIX[path.basename(ADMIN_FILE)]
+  for (const raw of extractPathPatterns(adminSf)) {
+    const literal = normalizeClientPattern(raw)
+    // ⚠️ 只收“调我们服务端”的路径（admin 工具自己的路由不收）
+    if (!literal || (own && !literal.startsWith(own))) continue
+    out.push({ file: path.basename(ADMIN_FILE), literal })
   }
   return out
 }
@@ -124,14 +452,7 @@ describe('接口契约 —— 两个客户端调的路径都在 spec 里', () =>
     const missing: string[] = []
     for (const { file, literal } of clientPaths()) {
       const key = normalize(literal)
-      /**
-       * ⚠️ 端侧大量用「前缀 + 拼接」（`'/api/user/favorites/' + articleId`），
-       *    所以前缀形态要按"有路径以它开头"来判。
-       */
-      const hit =
-        spec.has(key) ||
-        [...spec].some((p) => p === key || p.startsWith(key + '/') || (literal.endsWith('/') && p.startsWith(key + '/')))
-      if (!hit) missing.push(`${file} → ${literal}`)
+      if (!spec.has(key)) missing.push(`${file} → ${literal}`)
     }
     expect(
       [...new Set(missing)],
@@ -147,7 +468,6 @@ describe('接口契约 —— 两个客户端调的路径都在 spec 里', () =>
      *    登记这一步是刻意的：新增"没有消费者的接口"必须在这里写清理由，否则测试会红。
      *    · `/media/*`        —— 由 <audio src> 直接播，不走 client.ts 的 request()
      *    · `/api/pay/notify` —— 支付平台回调
-     *    · `/api/auth/session` —— 只在刷新 session_key 时按需调（client 里是拼出来的）
      *    · `/health`、`/api/openapi.json`、`/api/docs` —— 运维/文档自身
      *    · `/api/cron/sweep` —— **定时触发器**打的（微信云托管），调用方不是端侧
      *    · `/api/cron/reminders` —— **定时触发器**打的（容器内 crond），发打卡订阅消息
@@ -155,6 +475,8 @@ describe('接口契约 —— 两个客户端调的路径都在 spec 里', () =>
      *      重算参与记录（curl 手动调，幂等）；端侧永远不该调它，但接口必须留着
      *    · `/api/admin/db/repair-times` —— **一次性数据修复**：把历史 +8h 偏移的
      *      createdAt 改回来，并重算连战 / 参与记录（`apply:false` 只报告）
+     *    · `/api/admin/articles/{}/envelope` —— **运维回填/修复**：从已有标准音重算
+     *      响度包络，由 `tools/backfill-envelopes.mjs` 逐句 curl，管理台不接这块按钮
      *    · `/api/users` —— **公开用户目录**，2026-09 用户明确要求保留：
      *      它是"有哪些用户"这一问的出口，端侧目前没有入口，但对外（运营 / 未来页面）要用；
      *      且它是**唯一公开返回 energy 的接口**（见 AGENTS.md 的数据模型一节）。
@@ -163,7 +485,6 @@ describe('接口契约 —— 两个客户端调的路径都在 spec 里', () =>
     const explicitlyNoClient = [
       '/media',
       '/api/pay/notify',
-      '/api/auth/session',
       '/health',
       '/api/openapi.json',
       '/api/docs',
@@ -172,15 +493,73 @@ describe('接口契约 —— 两个客户端调的路径都在 spec 里', () =>
       '/api/users',
       '/api/admin/participations/rebuild',
       '/api/admin/db/repair-times',
+      '/api/admin/articles/{}/envelope',
     ]
+    const allowed = new Set(explicitlyNoClient.map(normalize))
     const orphans = [...spec].filter((p) => {
-      if (explicitlyNoClient.some((s) => p === s || p.startsWith(s + '/'))) return false
-      return ![...used].some((u) => p === u || u.startsWith(p + '/') || p.startsWith(u + '/'))
+      if ([...allowed].some((s) => p === s || p.startsWith(s + '/'))) return false
+      return !used.has(p)
     })
     expect(
       orphans,
       '这些接口没有任何客户端在用（要么删掉，要么在上面显式登记为无端侧调用并写清理由）：\n' + orphans.join('\n'),
     ).toEqual([])
+  })
+})
+
+describe('契约守卫自身 —— 不被未调用的 wrapper 或注释骗过', () => {
+  it('只统计业务代码引用到的导出函数及其可达 helper；未调用导出与不可达 helper 不计', () => {
+    const source = [
+      "function helper() { return request('/api/helper') }",
+      "function deadHelper() { return request('/api/dead-helper') }",
+      "export function fetchUsed() { return helper() }",
+      "export function fetchDead() { return request('/api/dead') }",
+      "export function fetchDeadViaHelper() { return deadHelper() }",
+    ].join('\n')
+    expect(activeClientPaths(source, new Set(['fetchUsed']))).toEqual(['/api/helper'])
+  })
+
+  it('内部复用的导出 helper 必须显式登记，才会成为可达性根', () => {
+    const source = "export function internalOnly() { return request('/api/internal') }"
+    expect(activeClientPaths(source, new Set())).toEqual([])
+    expect(activeClientPaths(source, new Set(), new Set(['internalOnly']))).toEqual([
+      '/api/internal',
+    ])
+  })
+
+  it('已删除的死接口不再出现在 OpenAPI spec 或客户端路径里', async () => {
+    const spec = await buildSpecPaths()
+    const client = new Set(
+      clientPaths()
+        .filter((c) => c.file === 'client.ts')
+        .map((c) => normalize(c.literal)),
+    )
+    for (const dead of ['/api/auth/session', '/api/articles/latest']) {
+      expect(spec.has(normalize(dead)), dead + ' 仍在 spec 里').toBe(false)
+      expect(client.has(normalize(dead)), dead + ' 仍被客户端引用').toBe(false)
+    }
+    expect(fs.readFileSync(CLIENT_FILE, 'utf8')).not.toContain('fetchLatestCards')
+  })
+
+  it('article-events 注册在用户路由，不在公开的 playlistRoutes', () => {
+    const src = fs.readFileSync(
+      path.join(ROOT, 'apps/server/src/routes/playlist.ts'),
+      'utf8',
+    )
+    const publicPart = src.slice(
+      src.indexOf('export const playlistRoutes'),
+      src.indexOf('export const userPlaylistRoutes'),
+    )
+    const userPart = src.slice(src.indexOf('export const userPlaylistRoutes'))
+    expect(publicPart).not.toContain('eventsRoute')
+    expect(userPart).toContain('userPlaylistRoutes.openapi(eventsRoute')
+  })
+
+  it('商店下单仍用请求体 code 刷新 session_key，不再依赖已删除的 /session', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'apps/server/src/routes/shop.ts'), 'utf8')
+    expect(src).toContain('code2session(body.code)')
+    expect(src).toContain('s.openid === user.openid && s.sessionKey')
+    expect(src).not.toContain('/api/auth/session')
   })
 })
 

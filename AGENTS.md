@@ -152,12 +152,12 @@ jupin/
 - `content/articles/` **已不存在**（旧导入源，早已入库）；`content/audio/` 仍是**本机标准音源**：本机播放（`/media/articles/*.mp3`）、`localStandardAudioKey()`、管理台试听都读它。云端不依赖它（镜像不 `COPY`，音频在对象存储）。
 - 标准音"挂上"的判据只有一条：**盘上有没有同名 mp3**（`STORAGE=local` 时由管理台写入 / 种子兜底挂载）；记录含义是「分发得出去」。
 - **句子不可修改**：`articleId = sha256(text)[:16]` ⇒ 改文案 = 新句子；写入层抛 `ArticleTextImmutableError`（400）。有用户数据的旧句子删不掉（409），用**下架**。
-- **日期归属由服务端定**：`POST /api/user/submissions` 只收服务端自己的今天；客户端不许拿手机时钟算日期。`today` / `latest` 响应里的 `date` 只用于端侧按天缓存。
+- **日期归属由服务端定**：`POST /api/user/submissions` 只收服务端自己的今天；客户端不许拿手机时钟算日期。句子列表 / 播放列表的响应不带 `date`，端侧按 `articleId` 寻址。
 
 ### 接口分层（形状以 `/api/docs` 为准）
 
 - 单数 `/api/article/*`：一条句子及其子资源（内容 / 参与者 / 榜单 / timing）。
-- 复数 `/api/articles/*`：句库集合（查询 / `latest` / `today`）；详情**不在这里**。
+- 复数 `/api/articles/*`：句库集合（通用查询）；详情**不在这里**，首页推荐走 `/api/playlist`。
 - `/api/stats/*`：按 ids 批量聚合（参与人数、收藏数）；结果进 store，页面不另存。
 - `/api/dict/*`：**公开**词典（音标 / 义项 / 例句 / 变体 / 助记 / AI 释义 / 英美发音）；
   词级缓存，未命中才拉有道并写库；发音也落我们自己的对象存储

@@ -1,6 +1,6 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
 import { eq } from 'drizzle-orm'
-import { normalizeLevel, normalizeTags, plainWordsOf, today, todayReasonOf } from '@jushuo/shared'
+import { normalizeLevel, normalizeTags, plainWordsOf } from '@jushuo/shared'
 import type { ArticleCard, ArticleDetail, StandardAudio } from '@jushuo/shared'
 import { db } from '../db'
 import { articles } from '../db/schema'
@@ -20,19 +20,12 @@ import {
   ArticleDetailSchema,
   errorResponse,
   ArticleListResponseSchema,
-  LatestCardsResponseSchema,
-  TodayArticleResponseSchema,
 } from '../openapi/schemas'
 
 export const articlesRoutes = new OpenAPIHono<{ Variables: Variables }>({ defaultHook })
 
 /** 通用句库查询的默认条数（用户 2026-09 定） */
 const DEFAULT_ARTICLE_LIMIT = 50
-/** 首页「最新上线」默认给几句、最多给几句 */
-const DEFAULT_LATEST = 6
-const MAX_LATEST = 50
-
-
 /**
  * ⭐⭐ **句库查询**（通用）—— 按标签 / 难度筛选，按日期 / 参与人数排序。
  *
@@ -45,9 +38,6 @@ const MAX_LATEST = 50
  *   · `sort`       `date`（默认，上线时间倒序）| `participants`（参与人数倒序）
  *   · `limit`      1..100，默认 **50**
  *
- * ⚠️ 与 `GET /api/articles/latest` 的关系：这条是**通用查询**，
- *    那条是首页那一段的**固定口径**（默认 6、只按上线时间）——
- *    两者共用 services/article-list.ts 的同一个实现，参数默认值不同而已。
  */
 const listArticlesRoute = createRoute({
   method: 'get',
@@ -98,54 +88,13 @@ articlesRoutes.openapi(listArticlesRoute, async (c) => {
 })
 
 /**
- * ⭐ **最新上线** —— 句库里按上线时间倒序的最新 N 句（首页下半段那一段）。
- *
- * ⚠️⚠️ 它和「今天挑战」（`GET /api/articles/today?uid=<id>`）是**两个接口**：
- *    · 这条：**公开**、对所有人一样，答「最近上线了哪几句」，按 `articles.published_at` 排；
- *    · today：**按 uid**（或不带 uid = 匿名随机），答「今天适合读哪一句」，
- *      带 uid 时按 24 小时窗口 + 那个人的难度档。
- *    两者原来是同一个 `/api/schedules` 返回的两段 —— 那条接口已整体删除
- *    （schedules 表/接口都不再有，别让那个名字回来）。
- *
- * ⚠️ 2026-09 从 `GET /api/articles?latest=N` **独立出来**：通用查询占用了
- *    `/api/articles` 这个地址，首页那一段有自己的语义（默认 6 条、只按上线时间），
- *    所以给它一个**自己的地址**，别再用查询参数在通用接口上开一扇后门。
- *    ⚠️ 注册顺序：它必须排在下面 `/{id}` **之前**（Hono 同前缀按注册顺序匹配）。
- *
- * ⚠️ 与 `GET /api/articles/:id` 的分工：这条**瘦**，只够画一张卡片；
- *    词级数据（音标 / 释义 / 逐词音频）只在详情里给。
- *
- * ⚠️ **带 `date`**（与通用 `/api/articles` 的唯一区别）：它是"今天的列表"，
- *    端侧拿这个日期判"首屏缓存是不是今天的"（跨天不能再画）。
- */
-const latestCardsRoute = createRoute({
-  method: 'get',
-  path: '/latest',
-  tags: ['句库'],
-  summary: '最新上线（句库按上线时间倒序的最新 N 句；带 date 供端侧按天缓存）',
-  request: { query: z.object({ limit: z.string().optional() }) },
-  responses: {
-    200: {
-      content: { 'application/json': { schema: LatestCardsResponseSchema } },
-      description: '成功（含服务端的今天，供端侧按天缓存）',
-    },
-  },
-})
-
-articlesRoutes.openapi(latestCardsRoute, async (c) => {
-  const limit = clampLimit(c.req.valid('query').limit, DEFAULT_LATEST, MAX_LATEST)
-  const { items } = await queryArticleCards({ sort: 'date', limit })
-  return c.json({ ok: true, data: { date: today(), items } }, 200)
-})
-
-/**
  * ⭐⭐ **今日推荐已删除**（用户 2026-12-05 定）。
  *
  * 原来这里是 `GET /api/articles/today?uid=`：一天一句、按人群难度档推荐。
  * 它和"个性化播放列表"是**两套推荐并存** —— 而现在只有一条管线：
  * `GET /api/playlist`（三路召回 + 六项打分 + 配额重排，见 services/playlist.ts）。
  *
- * ⇒ 这条路由、`TodayArticleResponse` schema、`users.today_article_id` /
+ * ⇒ 这条路由、对应 OpenAPI schema、`users.today_article_id` /
  *   `today_assigned_at` 两列、以及端侧的 `fetchToday()` 一并删掉。
  * ⚠️ 别再把它加回来：需要"今天读哪句"的地方，应该表达成
  *   "按某个 seed 取播放列表的第一条"，而不是第二套推荐。
@@ -154,5 +103,7 @@ articlesRoutes.openapi(latestCardsRoute, async (c) => {
 /**
  * ⚠️⚠️ 句子**详情**（`GET /api/articles/{id}`）2026-09 **搬走了**：
  *    现在在 `GET /api/article/{id}`（单数根 = 一条句子及其子资源，见 routes/article.ts）。
- *    这个文件只留**复数根** `/api/articles`：查询 / 最新上线 / 今日推荐 —— 都是"集合"。
+ *    这个文件只留**复数根** `/api/articles`：句库集合查询（`GET /api/articles`）。
+ *    ⚠️ 旧 `/latest`（按上线时间倒序的固定列表）与 `/today` 都已删除；
+ *    首页读哪一句走 `GET /api/playlist`。
  */

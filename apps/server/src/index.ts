@@ -283,7 +283,8 @@ app.route('/api/articles', articlesRoutes)
  * ⭐⭐ **播放列表**（`GET /api/playlist`）—— 首页"下一首刷什么"。
  * ⚠️ **公开但认身份**：用 `optionalAuthMiddleware` 而不是 authMiddleware ——
  *    游客也要能刷（产品规则：未注册只读），只是没有个性化。
- * ⚠️ `POST /api/user/article-views`（上报刷到/读完）**必须**有身份，
+ * ⚠️ `POST /api/user/article-views`（上报刷到/读完）与
+ *    `POST /api/user/article-events`（上报播放行为）**必须**有身份，
  *    挂在鉴权命名空间里（见下 `userPlaylistRoutes`）。
  */
 app.use('/api/playlist', optionalAuthMiddleware)

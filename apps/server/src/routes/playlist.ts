@@ -6,7 +6,9 @@
  *     · 分类是**召回层的硬过滤**（不放宽、不混入别的分类）。
  *
  *   POST /api/user/article-views   批量上报「刷到 / 读完」
- *     · 要身份：个性化数据必须有主人；未注册不写任何行。
+ *   POST /api/user/article-events  上报播放 / 完播 / 暂停 / 停留
+ *     · 两条都要身份：个性化与行为数据必须有主人；未注册不写任何行。
+ *     · 两条都注册在 `userPlaylistRoutes`（用户命名空间），不在公开的 `playlistRoutes`。
  */
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
 
@@ -122,7 +124,7 @@ userPlaylistRoutes.openapi(viewsRoute, async (c) => {
   return c.json({ ok: true, data: { recorded: count } }, 200)
 })
 
-playlistRoutes.openapi(eventsRoute, async (c) => {
+userPlaylistRoutes.openapi(eventsRoute, async (c) => {
   const userId = Number(c.get('userId') ?? 0)
   const body = c.req.valid('json')
   const count = await recordArticleEvents(userId, body.items ?? [])

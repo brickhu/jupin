@@ -25,7 +25,6 @@ import type {
   ArticlePlayStatsResponse,
   FavoritedResponse,
   ArticleListResponse,
-  LatestCardsResponse,
   MakeupResponse,
   RepairResponse,
   CookiesResponse,
@@ -753,26 +752,6 @@ async function doLogin(): Promise<void> {
   void data
 }
 
-/**
- * ⭐ 最新上线（`GET /api/articles/latest`）—— 句库里按上线时间倒序的最新 N 句。
- *
- * ⚠️ 它与「今天挑战」（fetchToday）是两个接口：
- *    · 这条：公开、对所有人一样，按 `articles.published_at` 倒序；
- *    · today：按 uid（或匿名随机），答「今天适合读哪一句」。
- * ⚠️ `schedules` 这个名字（表 / 接口 / 概念）都已删除，不要再用。
- *
- * ⚠️ 首页是公开页面：这一份不含任何「我的」字段（我的战绩按句子走
- *    `/api/user/participation/{articleId}`，见 lib/participation.ts）。
- *
- * ⚠️ **带 `date`**（服务端的今天）：端侧拿它判"首屏缓存是不是今天的"（见 store）。
- */
-export function fetchLatestCards(limit = 6): Promise<LatestCardsResponse> {
-  // ⭐ 首页的第一个请求 —— 冷启动就撞在它身上，给足预算（见 LAUNCH_BUDGET_MS）
-  return request<LatestCardsResponse>('/api/articles/latest?limit=' + limit, {
-    budgetMs: LAUNCH_BUDGET_MS,
-  })
-}
-
 /** 通用句库查询的参数（对应 `GET /api/articles` 的 querystring） */
 export interface ArticleLibraryQuery {
   /**
@@ -801,8 +780,6 @@ export interface ArticleLibraryQuery {
  * ⭐ **句库查询 / 搜索**（`GET /api/articles`）—— 按关键词 / 标签 / 难度筛选，
  *    按日期 / 参与人数排序。
  *
- * ⚠️ 与 `fetchLatestCards` 的分工：这个是**通用查询**（筛选 + 排序 + 数量），
- *    那个是首页那一段的固定口径（最新上线、默认 6 条）。
  * ⚠️ 公开接口：不需要鉴权，返回的也是纯句子数据。
  */
 /**

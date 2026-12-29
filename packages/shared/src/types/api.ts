@@ -1136,9 +1136,8 @@ export interface ParticipationSubmissionsResponse {
  *    · `date` / `isScheduled` / `isToday` 曾经都在这里，但它们回答的是
  *      「这次挑战记哪一天 / 是不是今天 / 是不是运营排的」——那是**请求上下文**，
  *      不是句子的属性（同一句在谁眼里、哪一天，都是另一回事）。
- *    · 现在日期只在**"今天的"那两条接口的信封**上（`LatestCardsResponse` /
- *      `TodayArticleResponse` 的 `date`），而且**只用于端侧按天做缓存失效**；
- *      成绩归属由服务端在受理提交时决定（`POST /api/user/submissions`）。
+ *    · 句子列表/播放列表的响应也**不带日期**；成绩归属由服务端在受理提交时决定
+ *      （`POST /api/user/submissions`），端侧一律按 articleId 寻址。
  *    ⇒ 点进竞技场一律按 **articleId** 寻址，不用日期。
  *
  * ⚠️⚠️ **参与统计（人数 / 最高 / 最低）不在卡片上**（用户 2026-09 定：L1 解耦）：
@@ -1324,12 +1323,8 @@ export interface MyParticipationLikesResponse {
  * `limit` 默认 50（1..100）。
  *
  * ⚠️⚠️ 它**不带 date**：这条回答的是「句库里有哪些句子」，与"今天"无关。
- *    带 date 的是另外两条 **"今天的"** 接口：
- *    · `GET /api/articles/latest` → `LatestCardsResponse`（`{ date, items }`）
- *    · `GET /api/articles/today?uid=<id>` → `TodayArticleResponse`（`{ date, item }`）
- *    它们的 `date` 是服务端的今天，**只用于端侧按天做缓存失效**。
- *    ⚠️ 「这次挑战记哪一天」不靠这些 date —— 归属由服务端在受理提交时决定
- *    （`POST /api/user/submissions` 的 `scheduleDate`，缺省就是它的今天）。
+ *    成绩归属由服务端在受理提交时决定（`POST /api/user/submissions`），
+ *    端侧只按 articleId 寻址。
  */
 /**
  * ⭐⭐ **播放列表的一段**（`GET /api/playlist`）—— 首页"下一首刷什么"。
@@ -1401,21 +1396,6 @@ export interface TagCount {
  */
 export interface TagsResponse {
   items: TagCount[]
-}
-
-/**
- * ⭐ **最新上线**（`GET /api/articles/latest`）—— 首页下半段那一段。
- *
- * ⚠️ 与通用查询（`ArticleListResponse`）的**唯一区别**：这里多一个 `date`
- *    （服务端的今天），端侧拿它判断"这份首屏缓存是不是今天的"（见 store 的
- *    `cachedLatestCards`）——跨天的列表不能拿来当今天的画。
- * ⚠️ 同理 `date` **不参与成绩归属**（归属由服务端在受理提交时决定）。
- */
-export interface LatestCardsResponse {
-  /** 服务端认定的「今天」—— **只用于端侧按天缓存失效** */
-  date: string
-  /** 按上线时间倒序的最新 N 句（正文读不到的已剔除） */
-  items: ArticleCard[]
 }
 
 export interface TokenResponse {

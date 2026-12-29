@@ -57,11 +57,10 @@ import type {
   MeResponse,
   ParticipationRecord,
   ProfileUpdateResponse,
-  LatestCardsResponse,
   StreakDelta,
   StreakView,
 } from '@jushuo/shared'
-import { daysBetween, today } from '@jushuo/shared'
+import { daysBetween } from '@jushuo/shared'
 
 /**
  * 全局状态。
@@ -91,15 +90,6 @@ export interface MeState {
   userInfo: MeResponse | null
   /** ⭐ 身份解析到哪一步了（见 SessionState） */
   session: SessionState
-  /**
-   * ⭐ 上一次拿到的**最新上线**那一屏（首页下半段）—— 只为冷启动首屏秒开。
-   *
-   * ⚠️⚠️ 它是**公开内容**的缓存，与上面那些「我的」数据分开：内容只有拉到才有，
-   *    而云托管缩容到 0 时第一次请求要硬等 9~25 秒（见 client.ts 的 LAUNCH_BUDGET_MS），
-   *    那段时间首屏不该是一片空白。
-   * ⚠️ 用它之前**必须按 `date` 校验**（见 cachedLatestCards）：跨天的列表是错的。
-   */
-  latestCards: LatestCardsResponse | null
   /**
    * ⭐⭐ articleId → 我在那一句上的**参与记录**（`GET /api/user/participation/{articleId}` 的原始返回）。
    *
@@ -177,7 +167,6 @@ function emptyState(): MeState {
   return {
     userInfo: null,
     session: 'pending',
-    latestCards: null,
     participation: {},
     articleDetail: {},
     articleStats: {},
@@ -364,7 +353,6 @@ export function hydrate(): void {
     if (raw && typeof raw === 'object') {
       state = {
         userInfo: raw.userInfo ?? null,
-        latestCards: raw.latestCards ?? null,
         /**
          * ⚠️⚠️ **永远是空的** —— 参与记录不落 storage（见 persist 的说明）。
          *    旧缓存里可能还留着一份**清库前的**战绩：读了它，冷启动首帧就会画错的分数
@@ -422,36 +410,6 @@ function ensureUserInfo(): MeResponse {
       streak: emptyStreak(),
     }
   )
-}
-
-/**
- * 用「最新上线」列表接口（**公开**，`GET /api/articles/latest`）的返回值刷新。
- *
- * ⚠️ 它原来是 `applySchedules`（`GET /api/schedules`）—— 那条接口与 `schedules` 排期表
- *    一起删了（用户 2026-09 定）。现在这个包只回答「最近上线了哪几句」。
- *
- * ⚠️⚠️ 这里刻意**不碰** participation 与 userInfo —— 公开接口不带「我的」字段了：
- *    · 「我在这句上的战绩 / 参没参与」→ applyParticipation（/api/user/participation/{id}）
- *    · 「连续天数 / 解冻卡」→ /api/user/me（写 userInfo 的是 applyProfile）
- *    一份数据一个写入方，才不会有「两个来源对不上」。
- */
-export function applyLatestCards(res: LatestCardsResponse): void {
-  // ⚠️ 其余字段原样带着走（各有各的写入方，见上）
-  // ⭐ 整份存下来 —— 它同时是「首屏缓存」（见 MeState.latestCards，含 date）
-  commit({ ...state, latestCards: res })
-}
-
-/**
- * ⭐ 冷启动首屏用：把上次那一屏列表取回来 —— **只在服务端说还是同一天时**。
- *
- * ⚠️⚠️ 跨天一律返回 null：缓存里存的是**那一天**的列表，
- *    拿昨天的当「今日挑战」画出来，点进去还是昨天那句 —— 错的比空着更糟。
- * ⚠️ 判据用响应里的 `date`（**服务端的今天**）而不是本地时钟：
- *    手机时间可以随便改，而"这份缓存是哪天的"只有服务端说了算。
- */
-export function cachedLatestCards(): LatestCardsResponse | null {
-  const s = state.latestCards
-  return s && s.date === today() ? s : null
 }
 
 /**
@@ -739,8 +697,8 @@ export function markSessionUnknown(): void {
  *    自信地认为"我加入过" ⇒ `ensureAuthed()` 直接放行，用户点下去发现每个
  *    鉴权接口都 403，界面表现成"什么都打不开"。
  *
- * ⚠️ 清的是**身份相关**的那几格（userInfo / participation 战绩）；公开内容缓存
- *    （latestCards / today）留着 —— 它们与账号无关，且是首屏秒开用的。
+ * ⚠️ 清的是**身份相关**的那几格（userInfo / participation 战绩）；会话级的公开内容缓存
+ *    （articleDetail / articleStats 等）留着 —— 它们与账号无关。
  * ⚠️ session 标成 `'ready'`（不是 'pending'）：服务端**已经答复过**了，
  *    答案是"没有你这一行" ⇒ 界面该画「加入」，而不是继续转圈。
  */
