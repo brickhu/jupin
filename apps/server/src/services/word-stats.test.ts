@@ -8,7 +8,7 @@ function score(word: string, value: number, dp: WordScore['dp'] = 'normal'): Wor
 }
 
 describe('wordStatDeltasOf —— 单份成绩单的单词增量', () => {
-  it('按原句词位对齐，归一化后累计词形与分数', () => {
+  it('按原句词位对齐，小写并去掉全部标点后累计词形与分数（词内撇号也去掉）', () => {
     const deltas = wordStatDeltasOf('The cat’s hat.', [
       score('the', 90),
       score("cat's", 80),
@@ -16,7 +16,7 @@ describe('wordStatDeltasOf —— 单份成绩单的单词增量', () => {
     ])
     expect(deltas).toEqual([
       { word: 'the', count: 1, scoreSum: 90 },
-      { word: "cat's", count: 1, scoreSum: 80 },
+      { word: 'cats', count: 1, scoreSum: 80 },
       { word: 'hat', count: 1, scoreSum: 70 },
     ])
   })
@@ -55,9 +55,17 @@ describe('wordStatDeltasOf —— 单份成绩单的单词增量', () => {
       score('here', 82),
     ])
     expect(deltas).toEqual([
-      { word: "i'm", count: 1, scoreSum: 40 },
+      { word: 'im', count: 1, scoreSum: 40 },
       { word: 'here', count: 1, scoreSum: 82 },
     ])
+  })
+
+  it('it’s / its 这类同形词在统计口径合并（对齐仍按各自原词匹配）', () => {
+    const deltas = wordStatDeltasOf('it’s its', [
+      score("it's", 90),
+      score('its', 70),
+    ])
+    expect(deltas).toEqual([{ word: 'its', count: 2, scoreSum: 160 }])
   })
 
   it('没有逐词分 / 空数组 / 非有限分数都不计入', () => {

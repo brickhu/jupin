@@ -1042,15 +1042,16 @@ export const participations = mysqlTable('participations', {
  *
  * ⚠️ 它是 `submissions.word_scores` 的**派生汇总**（不是第二份真相）：确认时按
  *    `wordStatDeltasOf` 增量累加，历史可用 `pnpm db:word-stats --apply` 重算回填。
- * ⚠️ 只统计已确认的朗读；词形用 `wordAlignKey` 归一（小写、去标点、保留屈折形），
- *    所以 `Count.` 与 `count` 是同一行；`invent` / `invented` 仍是两行。
+ * ⚠️ 只统计已确认的朗读；词形用 `wordStatKeyOf` 归一（小写、去全部标点（含词内撇号）、
+ *    保留屈折形），所以 `Count.` / `count`、`don't` / `dont` 是同一行；
+ *    `invent` / `invented` 仍是两行。
  * ⚠️ 漏读（`dp = omission`）不计次数也不进 `scoreSum`；插入/多读词按原句词位对齐后忽略。
  *    平均分由 `score_sum / read_count` 现算——不存平均分，避免除出来两份真相。
  */
 export const userWordStats = mysqlTable('user_word_stats', {
   id: int('id').autoincrement().primaryKey(),
   userId: int('user_id').notNull().references(() => users.id),
-  /** 归一化后的词形（`wordAlignKey`） */
+  /** 归一化后的词形（`wordStatKeyOf`：小写、只留字母数字、去全部标点） */
   word: varchar('word', { length: 64 }).notNull(),
   /** 累计读过多少次（同一提交同词出现两次算两次） */
   readCount: int('read_count').notNull().default(0),

@@ -2,7 +2,7 @@ import { eq, sql } from 'drizzle-orm'
 import {
   alignWordScores,
   plainWordsOf,
-  wordAlignKey,
+  wordStatKeyOf,
   type WordScore,
   type WordStatsResponse,
 } from '@jushuo/shared'
@@ -18,14 +18,15 @@ import { countedAsRecord } from './record-rule'
  * ⚠️ 口径只在这里算一次：
  *    · 一份成绩单先按 `alignWordScores` 对齐到**原句词位**（引擎会多读/少读词，
  *      按下标硬套会把后面的词全部算错）；原句没有的插入词、没对上的词都不计。
- *    · 词形用共享的 `wordAlignKey`（小写、去标点、统一撇号、保留屈折形）—— 与对齐同一份归一化。
+ *    · 词形用共享的 `wordStatKeyOf`（小写、去掉全部标点（含词内撇号）、保留屈折形）。
  *    · 漏读（`dp = omission`）**不读**：不计次数、不进 `scoreSum`；
  *      真正读过但读错（dp=mispronunciation、score 低）仍然计次数与真实分数。
  *    · 纯标点 / 不含字母的 token（`2024` / `—`）不算单词。
  *    · 同一句里同一个词出现两次，就计两次（两次都是真实读过的词位）。
  *
  * ⚠️ 数据是 `submissions.word_scores` 的派生汇总：确认时增量写 `user_word_stats`，
- *    历史用 `backfillWordStats` 重算（绝对值 upsert，不会重复累加）。
+ *    历史用 `backfillWordStats` 按用户重建（先清该用户旧行再写精确累计，不会重复累加，
+ *    也不会留下旧口径的旧词形行）。
  */
 
 export interface WordStatDelta {
@@ -63,7 +64,7 @@ export function wordStatDeltasOf(
     if (scored.dp === 'omission') continue
     const score = Number(scored.score)
     if (!Number.isFinite(score)) continue
-    const word = wordAlignKey(token)
+    const word = wordStatKeyOf(token)
     if (!word) continue
     const cur = agg.get(word) ?? { count: 0, scoreSum: 0 }
     cur.count += 1
@@ -185,9 +186,10 @@ export interface WordStatsBackfillResult {
 /**
  * ⭐ 历史回填 / 重算 —— 把所有已确认朗读重算成**绝对值**写回 `user_word_stats`。
  *
- * ⚠️ 默认只看不改（`apply=false`）；`--apply` 时按 `(user, word)` 覆盖成精确累计值，
- *    所以重复跑不会翻倍（与增量路径的区别就在这）。
- * ⚠️ 只写算到的行，不删表里其它行；这张表是本次新加、首灌时为空，没有历史脏行。
+ * ⚠️ 默认只看不改（`apply=false`）；`--apply` 时**按用户重建**：在同一个事务里
+ *    先删掉该用户的旧统计行、再写入精确累计值 —— 所以重复跑不会翻倍，
+ *    词形口径改了（如去除撇号）也不会留下旧 key 造成同一个词出现两行。
+ * ⚠️ 只删除算得到历史提交的那些用户的派生行（`WHERE user_id = ?`）；这张表没有手写数据。
  * ⚠️ 用 `countedAsRecord()` 作为唯一已确认判据；未确认 / 出分未确认都不进。
  */
 export async function backfillWordStats(apply = false): Promise<WordStatsBackfillResult> {
@@ -245,6 +247,7 @@ export async function backfillWordStats(apply = false): Promise<WordStatsBackfil
   if (apply) {
     for (const [userId, words] of byUser) {
       await db.transaction(async (tx) => {
+        await tx.delete(userWordStats).where(eq(userWordStats.userId, userId))
         for (const [word, v] of words) {
           await tx
             .insert(userWordStats)

@@ -35,6 +35,17 @@ export function wordAlignKey(w: string): string {
 }
 
 /**
+ * ⭐ **单词统计的展示词形**（prd §7.15）—— 在 `wordAlignKey` 基础上**去掉全部标点**
+ *    （含词内撇号：`don't` → `dont`；`it's` 与 `its` 因此合并为 `its`），只保留字母数字。
+ *
+ * ⚠️ 与对齐用的 `wordAlignKey` 分开：对齐必须保留撇号，否则 `it's` / `its`
+ *    会被当成同一个词、句子匹配会错位；只有统计口径做全标点清理。
+ */
+export function wordStatKeyOf(w: string): string {
+  return wordAlignKey(w).replace(/[^a-z0-9]/g, '')
+}
+
+/**
  * 对齐。返回**逐个原文词**对应的引擎词下标（对不上就是 null）。
  *
  * ⚠️ 用最长公共子序列（LCS）而不是「按顺序贪心」：贪心遇到重复词
