@@ -10,7 +10,7 @@ import { clearUnsubmittedParticipates } from './lib/participate-cache'
 import { sweepCaches } from './lib/cache/sweep'
 import type { MeState } from './lib/store'
 import { pageColors } from './lib/page-theme'
-import { clearAllMeta } from './lib/item-cache'
+import { clearAllMeta, flushItemCache } from './lib/item-cache'
 import { clearAudioCache } from './lib/audio/standard'
 import { loadTags } from './lib/tags-cache'
 import { COPY } from './copy/zh-CN'
@@ -151,6 +151,11 @@ App({
       }
     }
     maybeNoticeEnergyRestored(before, this.globalData.userInfo?.energy)
+  },
+
+  /** 切后台 / 退出前把 item-cache 的合并写入立即落盘，不丢最后几屏的缓存。 */
+  onHide() {
+    flushItemCache()
   },
 
   async onLaunch() {

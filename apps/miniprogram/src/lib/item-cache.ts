@@ -16,6 +16,7 @@
  *    ⇒ 这里的规矩是：**任何改变参与状态的 POST 成功后，立刻 `invalidateParticipation(id)`**。
  *
  * ⚠️ 每个表都有条数上限（按写入时间淘汰）：这是本机存储，不能无限长。
+ * ⚠️ 读写走模块级内存镜像；写入只标脏，300ms 合并落盘一次，app 切后台时立即刷盘。
  */
 import type { ArticleDetail, ArticleStats, ParticipationRecord } from '@jushuo/shared'
 
@@ -67,43 +68,118 @@ export interface CachedStats {
   at: number
 }
 
-function readMap<T>(key: string): Record<string, T> {
+type CacheName = 'meta' | 'stats' | 'participation'
+type CacheMap = Record<string, unknown>
+
+const CACHE_KEYS: Record<CacheName, string> = {
+  meta: META_KEY,
+  stats: STATS_KEY,
+  participation: PART_KEY,
+}
+const CACHE_MAX: Record<CacheName, number> = {
+  meta: META_MAX,
+  stats: STATS_MAX,
+  participation: PART_MAX,
+}
+
+/**
+ * 每张表的模块级内存镜像：启动后第一次用到才读 storage，之后读写都只碰这里。
+ * `null` = 尚未加载；`dirty` = 内存比 storage 新，等待合并落盘。
+ */
+const memory: Record<CacheName, CacheMap | null> = {
+  meta: null,
+  stats: null,
+  participation: null,
+}
+const dirty = new Set<CacheName>()
+let flushTimer: ReturnType<typeof setTimeout> | null = null
+const FLUSH_DELAY_MS = 300
+
+function readMap(name: CacheName): CacheMap {
+  const cached = memory[name]
+  if (cached !== null) return cached
   try {
-    const raw = wx.getStorageSync(key) as Record<string, T> | string | undefined
-    if (!raw) return {}
-    return typeof raw === 'string' ? (JSON.parse(raw) as Record<string, T>) : raw
+    const raw = wx.getStorageSync(CACHE_KEYS[name]) as CacheMap | string | undefined
+    if (!raw) {
+      memory[name] = {}
+      return memory[name]!
+    }
+    const parsed = typeof raw === 'string' ? (JSON.parse(raw) as unknown) : raw
+    memory[name] = parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as CacheMap)
+      : {}
   } catch {
-    return {}
+    memory[name] = {}
+  }
+  return memory[name]!
+}
+
+function markDirty(name: CacheName): void {
+  dirty.add(name)
+  if (flushTimer !== null) return
+  flushTimer = setTimeout(() => {
+    flushTimer = null
+    flushItemCache()
+  }, FLUSH_DELAY_MS)
+}
+
+function pruneMap(name: CacheName, map: CacheMap): void {
+  const max = CACHE_MAX[name]
+  const keys = Object.keys(map)
+  if (keys.length <= max) return
+  /** 按写入时间淘汰最老的（值里都带 at） */
+  const sorted = keys.sort((a, b) => {
+    const ta = Number((map[a] as { at?: number })?.at ?? 0)
+    const tb = Number((map[b] as { at?: number })?.at ?? 0)
+    return ta - tb
+  })
+  for (const k of sorted.slice(0, keys.length - max)) delete map[k]
+}
+
+/**
+ * ⭐ 立即把所有脏表落盘；小程序切后台（app.onHide）时调用。
+ * 正常页面里写入只标脏 + 300ms 合并，避免滑一屏多次序列化整张表。
+ */
+export function flushItemCache(): void {
+  if (flushTimer !== null) {
+    clearTimeout(flushTimer)
+    flushTimer = null
+  }
+  for (const name of [...dirty]) {
+    const map = memory[name]
+    if (map === null) {
+      dirty.delete(name)
+      continue
+    }
+    pruneMap(name, map)
+    try {
+      wx.setStorageSync(CACHE_KEYS[name], map)
+    } catch {
+      /* 存不下不影响使用 */
+    }
+    dirty.delete(name)
   }
 }
 
-function writeMap<T>(key: string, map: Record<string, T>, max: number): void {
+function clearMap(name: CacheName): void {
+  memory[name] = {}
+  dirty.delete(name)
   try {
-    const keys = Object.keys(map)
-    if (keys.length > max) {
-      /** 按写入时间淘汰最老的（值里都带 at） */
-      const sorted = keys.sort((a, b) => {
-        const ta = Number((map[a] as { at?: number })?.at ?? 0)
-        const tb = Number((map[b] as { at?: number })?.at ?? 0)
-        return ta - tb
-      })
-      for (const k of sorted.slice(0, keys.length - max)) delete map[k]
-    }
-    wx.setStorageSync(key, map)
+    wx.removeStorageSync(CACHE_KEYS[name])
   } catch {
-    /* 存不下不影响使用 */
+    /* 清不掉不影响使用 */
   }
 }
 
 /* ── 句子 meta ─────────────────────────────────────────────── */
 
 export function readMeta(articleId: string): ArticleDetail | null {
-  const map = readMap<{ d: ArticleDetail; at: number }>(META_KEY)
+  const map = readMap('meta') as Record<string, { d: ArticleDetail; at: number }>
   const hit = map[articleId]
   if (!hit || !hit.d) return null
   if (Date.now() - Number(hit.at ?? 0) > META_TTL) {
     delete map[articleId]
-    writeMap(META_KEY, map, META_MAX)
+    markDirty('meta')
     return null
   }
   return hit.d
@@ -111,38 +187,34 @@ export function readMeta(articleId: string): ArticleDetail | null {
 
 /** ⭐ 清空整份句子 meta（新构建 / 音色重生成后由 app 启动时触发） */
 export function clearAllMeta(): void {
-  try {
-    wx.removeStorageSync(META_KEY)
-  } catch {
-    /* 清不掉不影响使用 */
-  }
+  clearMap('meta')
 }
 
 export function writeMeta(detail: ArticleDetail): void {
   if (!detail?.id) return
-  const map = readMap<{ d: ArticleDetail; at: number }>(META_KEY)
+  const map = readMap('meta') as Record<string, { d: ArticleDetail; at: number }>
   map[detail.id] = { d: detail, at: Date.now() }
-  writeMap(META_KEY, map, META_MAX)
+  markDirty('meta')
 }
 
 /* ── 统计（人数 / 收藏） ────────────────────────────────────── */
 
 export function readStats(articleId: string): CachedStats | null {
-  const map = readMap<CachedStats>(STATS_KEY)
+  const map = readMap('stats') as Record<string, CachedStats>
   const hit = map[articleId]
   if (!hit) return null
   if (Date.now() - Number(hit.at ?? 0) > STATS_TTL) {
     delete map[articleId]
-    writeMap(STATS_KEY, map, STATS_MAX)
+    markDirty('stats')
     return null
   }
   return hit
 }
 
 export function writeStats(articleId: string, ps: ArticleStats, fav: number): void {
-  const map = readMap<CachedStats>(STATS_KEY)
+  const map = readMap('stats') as Record<string, CachedStats>
   map[articleId] = { ps: { ...ps, articleId }, fav, at: Date.now() }
-  writeMap(STATS_KEY, map, STATS_MAX)
+  markDirty('stats')
 }
 
 /* ── 我的参与记录 ──────────────────────────────────────────── */
@@ -167,12 +239,12 @@ function partKey(articleId: string): string | null {
 export function readParticipation(articleId: string): ParticipationRecord | null | undefined {
   const key = partKey(articleId)
   if (!key) return undefined
-  const map = readMap<{ r: ParticipationRecord | null; at: number }>(PART_KEY)
+  const map = readMap('participation') as Record<string, { r: ParticipationRecord | null; at: number }>
   const hit = map[key]
   if (!hit) return undefined
   if (Date.now() - Number(hit.at ?? 0) > PART_TTL) {
     delete map[key]
-    writeMap(PART_KEY, map, PART_MAX)
+    markDirty('participation')
     return undefined
   }
   return hit.r
@@ -181,9 +253,9 @@ export function readParticipation(articleId: string): ParticipationRecord | null
 export function writeParticipation(articleId: string, record: ParticipationRecord | null): void {
   const key = partKey(articleId)
   if (!key) return
-  const map = readMap<{ r: ParticipationRecord | null; at: number }>(PART_KEY)
+  const map = readMap('participation') as Record<string, { r: ParticipationRecord | null; at: number }>
   map[key] = { r: record, at: Date.now() }
-  writeMap(PART_KEY, map, PART_MAX)
+  markDirty('participation')
 }
 
 /**
@@ -195,10 +267,10 @@ export function writeParticipation(articleId: string, record: ParticipationRecor
 export function invalidateParticipation(articleId: string): void {
   const key = partKey(articleId)
   if (!key) return
-  const map = readMap<{ r: ParticipationRecord | null; at: number }>(PART_KEY)
+  const map = readMap('participation') as Record<string, { r: ParticipationRecord | null; at: number }>
   if (map[key] !== undefined) {
     delete map[key]
-    writeMap(PART_KEY, map, PART_MAX)
+    markDirty('participation')
   }
 }
 
@@ -207,9 +279,5 @@ export function invalidateParticipation(articleId: string): void {
  * ⚠️ 键里虽然已经带 uid（不会串号），但旧账号的条目留着只是垃圾，且会占满上限。
  */
 export function clearParticipationCache(): void {
-  try {
-    wx.removeStorageSync(PART_KEY)
-  } catch {
-    /* ignore */
-  }
+  clearMap('participation')
 }
