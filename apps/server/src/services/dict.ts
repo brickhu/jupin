@@ -3,7 +3,8 @@ import { cleanVocabWord, type DictEntryView, type DictExample, type DictVariant 
 
 import { db } from '../db'
 import { dictEntries } from '../db/schema'
-import { acquireDictAudioRefs, dictAudioRefsOfKeys } from './dict-audio'
+import { TtlCache } from '../lib/ttl-cache'
+import { acquireDictAudioRefs, dictAudioRefsOfKeys, type AcquireDictAudioOptions } from './dict-audio'
 
 /**
  * ⭐⭐ **词典** —— 服务端唯一的查词入口（prd §7.12）。
@@ -41,8 +42,25 @@ import { acquireDictAudioRefs, dictAudioRefsOfKeys } from './dict-audio'
 const YOUDAO_JSONAPI = 'https://dict.youdao.com/jsonapi'
 /** 查词是用户点了词之后在等的接口 —— 超过这个时间就先让面板报"没取到" */
 const FETCH_TIMEOUT_MS = 8_000
+/** 与 `dict_entries.word` 的 varchar(64) 一致 */
+export const MAX_DICT_WORD_LENGTH = 64
+/** “词典确认没有”只在内存里保留 5 分钟；上游错误不入负缓存 */
+export const DICT_NEGATIVE_TTL_MS = 5 * 60_000
+const NEGATIVE_CACHE_MAX_ENTRIES = 5_000
 const MAX_EXAMPLES = 3
 const MAX_MNEMONICS = 2
+
+/**
+ * ⭐ 公开查词入口的词形校验：与词库字段上限一致（64），只收英文单词字符
+ *    （字母、词内撇号、连字符），不接受空白 / 标点 / 数字 / 超长。返回归一后的小写词。
+ */
+export function parseDictQuery(raw: unknown): string | null {
+  const text = String(raw ?? '').trim()
+  if (!text || text.length > MAX_DICT_WORD_LENGTH) return null
+  if (!/^[A-Za-z]+(?:['-][A-Za-z]+)*$/.test(text)) return null
+  const word = cleanVocabWord(text)
+  return word && word.length <= MAX_DICT_WORD_LENGTH ? word : null
+}
 
 type Json = Record<string, unknown>
 
@@ -316,7 +334,16 @@ export async function saveDictEntry(entry: DictEntryView): Promise<void> {
 export interface LookupDictOptions {
   /** 测试注入：默认走 `fetchYoudaoJson` */
   fetcher?: (word: string) => Promise<unknown>
+  /** 测试注入：当前时刻（毫秒）；影响负缓存 TTL */
+  now?: () => number
+  /** 测试注入：词典发音的拉取 / 存储 */
+  audio?: AcquireDictAudioOptions
 }
+
+/** 本进程缓存“词典确认没这个词”，只放过期，不写库 */
+const negativeDictCache = new TtlCache<string, true>(DICT_NEGATIVE_TTL_MS, NEGATIVE_CACHE_MAX_ENTRIES)
+/** 同词并发查词只允许一个在途请求（连同音频解析 / 写库），后到者等同一份结果 */
+const inFlightLookups = new Map<string, Promise<DictEntryView | null>>()
 
 /**
  * ⭐ **查一个词**（服务端唯一的查词实现）。
@@ -330,6 +357,28 @@ export async function lookupDictEntry(
   const word = cleanVocabWord(raw)
   if (!word) return null
 
+  const existing = inFlightLookups.get(word)
+  if (existing) return existing
+
+  const task = resolveDictLookup(word, opts)
+  inFlightLookups.set(word, task)
+  try {
+    return await task
+  } finally {
+    if (inFlightLookups.get(word) === task) inFlightLookups.delete(word)
+  }
+}
+
+/**
+ * 实际查库 / 拉有道 / 取发音。单飞由 `lookupDictEntry` 保证。
+ * ⚠️ 只有“请求成功且解析确认词条不存在”才写入负缓存；网络 / 超时 / HTTP 错 /
+ *    JSON 解析错都不写，下一次请求可以立刻重试上游。
+ */
+async function resolveDictLookup(
+  word: string,
+  opts: LookupDictOptions,
+): Promise<DictEntryView | null> {
+  const now = (opts.now ?? Date.now)()
   const cached = await readFromDb(word)
   /** 完整的（youdao）缓存直接命中；旧的 article 行不返回，下面重新问有道覆盖它 */
   let entry: DictEntryView | null = null
@@ -338,19 +387,24 @@ export async function lookupDictEntry(
     entry = cached.entry
     keys = cached.keys
   } else {
+    if (negativeDictCache.get(word, now)) return null
+
     const fetcher = opts.fetcher ?? fetchYoudaoJson
+    let json: unknown
     try {
-      const json = await fetcher(word)
-      const parsed = parseYoudaoEntry(json, word)
-      if (parsed) {
-        await saveDictEntry(parsed)
-        entry = parsed
-      } else {
-        console.warn('[dict] 有道没有这个词：' + word)
-      }
+      json = await fetcher(word)
     } catch (err) {
       console.warn('[dict] 有道查词失败（' + word + '）：' + (err as Error)?.message)
+      return null
     }
+    const parsed = parseYoudaoEntry(json, word)
+    if (!parsed) {
+      negativeDictCache.set(word, true, now)
+      console.warn('[dict] 有道没有这个词：' + word)
+      return null
+    }
+    await saveDictEntry(parsed)
+    entry = parsed
   }
   if (!entry) return null
 
@@ -358,7 +412,7 @@ export async function lookupDictEntry(
    * ⭐ 发音静态存储：缺哪个口音就拉哪个，写我们的对象存储，并把 key 记回词条。
    *    这一步失败只是 audio=null（端侧回退直连 / TTS），不影响文本返回。
    */
-  const audio = await acquireDictAudioRefs(word, keys)
+  const audio = await acquireDictAudioRefs(word, keys, opts.audio)
   if (audio.changed) {
     await db
       .update(dictEntries)

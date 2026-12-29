@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { parseYoudaoEntry, stripHtml } from './dict'
+import { MAX_DICT_WORD_LENGTH, parseDictQuery, parseYoudaoEntry, stripHtml } from './dict'
 
 /**
  * 有道的响应形状是**实测**出来的（2026-12-14 用 curl 拉了 opportunity /
@@ -166,5 +166,22 @@ describe('stripHtml —— AI 释义的清洗', () => {
     expect(stripHtml('<p>a</p><span class="x">b</span><br/>c&nbsp;&amp;&nbsp;d')).toBe(
       'a\nb\nc & d',
     )
+  })
+})
+
+describe('parseDictQuery —— 公开查词输入约束', () => {
+  it('只收字母与词内撇号 / 连字符，返回小写词形', () => {
+    expect(parseDictQuery('  Opportunity  ')).toBe('opportunity')
+    expect(parseDictQuery("O'Brien")).toBe("o'brien")
+    expect(parseDictQuery('growth-driven')).toBe('growth-driven')
+    expect(parseDictQuery("rock'n'roll")).toBe("rock'n'roll")
+  })
+
+  it('超长、空白、数字、常见标点、首尾符号都拒绝', () => {
+    expect(parseDictQuery('a'.repeat(MAX_DICT_WORD_LENGTH + 1))).toBeNull()
+    expect(parseDictQuery('a'.repeat(MAX_DICT_WORD_LENGTH))).toBe('a'.repeat(MAX_DICT_WORD_LENGTH))
+    for (const bad of ['', '   ', 'two words', 'word.', 'word,', '123', 'a1', "'word", 'word-', 'it’s']) {
+      expect(parseDictQuery(bad), bad).toBeNull()
+    }
   })
 })

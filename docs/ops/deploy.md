@@ -266,3 +266,17 @@ curl -s <dev域名>/health     # 存活 + db + migrated + existingTables
 curl -s '<dev域名>/health?deep=1'   # 需 DIAG_ENABLED=true；storage / content 探针
 pnpm deploy:dev              # 手动发布（注意 §2 的限制）
 ```
+
+## 14. 公开词典接口的防滥用边界
+
+- `GET /api/dict/:word` 是公开只读接口：词形必须 ≤64 字符、只含英文词字符（字母 / 词内撇号 / 连字符）
+  —— 超长或非法字符直接 400，不会触发有道查询。
+- 速率限制在 `apps/server/src/routes/dict.ts` 的进程内固定窗口里：
+  **每客户端地址 60 次/分钟**，超限回 `429 { code: 'RATE_LIMITED' }` + `Retry-After`（秒）。
+  客户端地址取 Node socket 的 remote address；只有 remote 是本机 / 私网（也就是自己的反向代理）时
+  才采信 `X-Forwarded-For` 的第一个地址，公网直连伪造的转发头不参与限流桶。
+- “确认词典查不到”在 `services/dict.ts` 的进程内负缓存保留 5 分钟（最多 5000 个词）；
+  同一词并发查词会单飞成一次上游请求。上游超时 / HTTP 错 / JSON 解析失败**不写负缓存**，后续请求可立即重试。
+- ⚠️ 限流桶、负缓存和单飞都在**单进程内存**里：重启清零；当前云托管副本数为 1，够用。
+  如果以后扩容到多副本，必须把它换成共享限流 / 共享缓存（或网关限流），不能假设各副本共享额度。
+- 排查时看服务日志里的 `[dict] 有道查词失败` / `[dict] 有道没有这个词`；前者是上游故障、后者才会写负缓存。
