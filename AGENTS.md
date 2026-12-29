@@ -129,7 +129,7 @@ jupin/
 - 图标：唯一设计源是根目录 `.icons.json`；发布子集在 [tools/iconfont/build.mjs](tools/iconfont/build.mjs) 的 `ICONS`（唯一名单）；产物 `src/icons.wxss` / `src/lib/icon-names.ts` **不许手写**；预算 ≤ 40 个 / ≤ 55KB（`icons-wxss.test.ts`）。
 - 分包：二级页放 [app.json](apps/miniprogram/src/app.json) 的 `subpackages`，主包只留首屏（首页 / 句子详情 / 加入）；`app-config.test.ts` 核对声明与源码。
 - WXML 注释：产物里会被 `stripWxmlComments()` 删掉，**别把界面文案放在注释里**；注释不许有反引号；写给工程的说明用 `<!-- -- 给改代码的人 -- … -->` 起头。
-- 界面文案：小程序端**自有**界面文案全部收在 `apps/miniprogram/src/copy/zh-CN.ts`（当前只中文）；WXML 只写 `{{copy.xxx}}` 动态绑定，页面 / 组件把各自切片放进**初始 data** 的 `copy`（不整包注入、不进 setData、不复制进 `wx:for` 单项）；`apps/miniprogram` 内 TS 侧也引用同一张表。术语（prd §12）改文案表一处即全站生效；守卫测试 `copy-guard.test.ts`。例外（shared 领域常量 / 计算文案、JSON 标题、ui-kit、注释 / 日志、服务端返回文案）见 [spec](spec.md) 第十二节。
+- 界面文案：小程序端**自有**界面文案全部收在 `apps/miniprogram/src/copy/zh-CN.ts`（当前只中文）；WXML 只写 `{{copy.xxx}}` 动态绑定，页面 / 组件把各自切片放进**初始 data** 的 `copy`（不整包注入、不进 setData、不复制进 `wx:for` 单项）；`apps/miniprogram` 内 TS 侧也引用同一张表。领域术语（prd §12）在 `copy/zh-CN.ts` 的 `TERMS` 定义一次，其余文案用 `${TERMS.xxx}` 引用；改一个术语即全站生效，守卫测试 `copy-guard.test.ts`。例外（shared 领域常量 / 计算文案、JSON 标题、ui-kit、注释 / 日志、服务端返回文案）见 [spec](spec.md) 第十二节。
 - 发布构建必须压缩（`minify: !WATCH`）。
 
 ### 后端 `apps/server/`
