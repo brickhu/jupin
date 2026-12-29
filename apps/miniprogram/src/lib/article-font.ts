@@ -1,3 +1,5 @@
+import { wordCountOf } from '@jushuo/shared'
+
 /**
  * 句子屏（首页 `<player>`）的**字号 × 高度预算** —— 纯函数，可单测。
  *
@@ -37,7 +39,10 @@ const WORD_LINE_FACTOR = 1.35
 const AUTHOR_GAP_EM = 0.35
 
 const FONT_MIN_RPX = 32
+/** ≤5 个单词的句子字号上限 */
 const FONT_MAX_RPX = 80
+/** 超过 5 个单词的句子字号上限 */
+const FONT_MAX_WORDS_RPX = 64
 
 /** 一个字符的大致占位宽（em）：全角 1em；英文 / 数字 / 常见标点 0.6em；空格 0.3em */
 function charEm(ch: string): number {
@@ -149,7 +154,8 @@ export interface ArticleFontInput {
  * 句子屏字号（rpx）—— 正文越长字号越小（旧口径），并给译文（含署名）与底部动作行 **让出高度**。
  *
  * - 没有译文时退化回旧公式：目标高度 = 屏高 × 38%；
- * - 译文 / 署名占得越多，词块区目标高度越小（字号跟着平方根缩小），下限 32 / 上限 80 不变；
+ * - 译文 / 署名占得越多，词块区目标高度越小（字号跟着平方根缩小），下限 32 不变；
+ * - 上限按单词数分档：≤5 个单词为 80rpx，超过 5 个单词为 64rpx（避免多词句子过大）；
  * - 行数估计多加 1 行余量（同 `translationBoxMaxRpx`），宁可字小一点，不让译文被按钮压住。
  */
 export function articleFontRpx(input: ArticleFontInput): number {
@@ -177,5 +183,6 @@ export function articleFontRpx(input: ArticleFontInput): number {
     translationBlockRpx
   const targetRpx = Math.max(0, Math.min(totalRpx * WORD_TARGET_RATIO, wordBudgetRpx))
   const size = Math.sqrt((targetRpx * textWidthRpx) / (len * WORD_CHAR_EM * WORD_LINE_FACTOR))
-  return Math.max(FONT_MIN_RPX, Math.min(FONT_MAX_RPX, Math.round(size)))
+  const maxRpx = wordCountOf(String(input.text ?? '')) > 5 ? FONT_MAX_WORDS_RPX : FONT_MAX_RPX
+  return Math.max(FONT_MIN_RPX, Math.min(maxRpx, Math.round(size)))
 }

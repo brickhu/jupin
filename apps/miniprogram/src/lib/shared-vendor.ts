@@ -70,6 +70,7 @@ export {
   splitWordBlock,
   themeFromHash,
   today,
+  wordCountOf,
   wordLevel,
   wordStatKeyOf,
 } from '../../../../packages/shared/src/index'

@@ -39,6 +39,19 @@ describe('句子屏字号 · 高度预算', () => {
     expect(articleFontRpx({ ...base, text: 'short' })).toBe(80)
   })
 
+  it('⭐ 超过 5 个单词上限 64rpx；5 个及以内仍可到 80rpx', () => {
+    expect(articleFontRpx({ ...base, text: 'One two three four five.' })).toBe(80)
+    expect(articleFontRpx({ ...base, text: 'One two three four five six.' })).toBe(64)
+    expect(
+      articleFontRpx({
+        ...base,
+        text: 'Always remember that you are absolutely unique. Just like everyone else.',
+      }),
+    ).toBe(64)
+    /** 纯标点 token 不算单词（wordCountOf 口径） */
+    expect(articleFontRpx({ ...base, text: 'One two three four five — six' })).toBe(64)
+  })
+
   it('窗口尺寸拿不到时退回 62（不让页面崩）', () => {
     expect(articleFontRpx({ ...base, text: 'abc', windowWidth: 0, windowHeight: 0 })).toBe(62)
   })
