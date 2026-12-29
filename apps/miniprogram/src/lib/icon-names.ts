@@ -40,7 +40,7 @@ export const ICON_NAMES = [
   'mdi:clipboard-text-outline', // 用户面板 我的挑战
   'mdi:check', // 金句卡 已参与角标（右下角圆形勾）
   'mdi:pencil-outline', // 用户面板 昵称旁的「修改资料」铅笔
-  'mdi:book-open-outline', // 用户面板 菜单「读过的句子」
+  'coolicons:chat-circle-quote-sharp', // 用户面板 菜单「我的跟读」
   'mdi:bookmark-outline', // 用户面板 菜单「生词本」
   'local:mic', // 录音 / 重录按钮（统一麦克风）
   'local:close', // recorded 态左侧放弃录音
@@ -58,7 +58,7 @@ export type IconName = (typeof ICON_NAMES)[number]
  * ⭐ 存在的理由：类名**不总是**"冒号后面那一段"—— 写了别名的图标不是。
  *    测试拿它与 `icons.wxss` 里真实定义的类名逐一对账。
  */
-export const ICON_CLASSES = ['user-voice', 'favarite-outline', 'favirite-fill', 'info', 'fire', 'checked', 'heart-outline', 'heart-solid', 'share', 'more-h', 'arrow-left', 'leaderboard', 'search', 'stop-fill', 'yes', 'sound', 'ai', 'chevron-expand', 'checked-outline', 'plus', 'dropdown', 'play', 'loading', 'chevron-right', 'chevron-left', 'alert', 'home', 'clipboard-text-outline', 'check', 'pencil-outline', 'book-open-outline', 'bookmark-outline', 'mic', 'close', 'lightning-bolt', 'infinity', 'help-circle-outline', 'favorite-line', 'favorite-solid'] as const
+export const ICON_CLASSES = ['user-voice', 'favarite-outline', 'favirite-fill', 'info', 'fire', 'checked', 'heart-outline', 'heart-solid', 'share', 'more-h', 'arrow-left', 'leaderboard', 'search', 'stop-fill', 'yes', 'sound', 'ai', 'chevron-expand', 'checked-outline', 'plus', 'dropdown', 'play', 'loading', 'chevron-right', 'chevron-left', 'alert', 'home', 'clipboard-text-outline', 'check', 'pencil-outline', 'chat-circle-quote-sharp', 'bookmark-outline', 'mic', 'close', 'lightning-bolt', 'infinity', 'help-circle-outline', 'favorite-line', 'favorite-solid'] as const
 
 /** ⭐ 只有**写了别名**的图标才出现在这里；没写的就是冒号后面那一段 */
 const CLASS_SUFFIX: Readonly<Record<string, string>> = {

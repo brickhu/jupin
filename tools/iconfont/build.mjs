@@ -96,7 +96,7 @@ const ICONS = [
   { name: 'mdi:clipboard-text-outline', use: '用户面板 我的挑战' },
   { name: 'mdi:check', use: '金句卡 已参与角标（右下角圆形勾）' },
   { name: 'mdi:pencil-outline', use: '用户面板 昵称旁的「修改资料」铅笔' },
-  { name: 'mdi:book-open-outline', use: '用户面板 菜单「读过的句子」' },
+  { name: 'coolicons:chat-circle-quote-sharp', use: '用户面板 菜单「我的跟读」' },
   { name: 'mdi:bookmark-outline', use: '用户面板 菜单「生词本」' },
   // ⭐ 2026-10 加：句子卡的参与区（prd §7.2）
   //    ⚠️ 2026-12 清掉旧参与区留下的 `material-symbols:check`（已无 UI 在用）——

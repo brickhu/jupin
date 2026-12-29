@@ -35,4 +35,13 @@ describe('menus / menu-item', () => {
     expect(existsSync(DIR + 'menu-item/menu-item.wxss')).toBe(false)
     expect(existsSync(DIR + 'menus/menus.wxss')).toBe(false)
   })
+
+  it('⭐ 用户面板「我的跟读」用统一 ui-icon + coolicons:chat-circle-quote-sharp', () => {
+    expect(read('user-sheet/user-sheet.ts')).toContain(
+      "{ key: 'participations', icon: 'coolicons:chat-circle-quote-sharp'",
+    )
+    expect(ITEM_WXML).toContain('<ui-icon')
+    expect(ITEM_WXML).toContain('name="{{icon}}"')
+    expect(read('../lib/icon-names.ts')).toContain("'coolicons:chat-circle-quote-sharp'")
+  })
 })

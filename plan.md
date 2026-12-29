@@ -27,6 +27,11 @@
 
 ## 在做
 
+- [ ] **B480** **用户面板「我的跟读」图标改为 `coolicons:chat-circle-quote-sharp`（统一 iconify 组件）**
+  · 用户 2026-12-29：「用户面板中：『我的跟读』前面的图标换成 `coolicons:chat-circle-quote-sharp`，图标要采用统一的 iconify 的组件。」
+  · `user-sheet` 菜单项 `participations` 的 icon 改为该 iconify 名；`menu-item` 继续用统一 `<ui-icon name="{{icon}}" />` 渲染；发布图标清单 `tools/iconfont/build.mjs` 用新图标替换不再使用的 `mdi:book-open-outline`，重新生成 `icons.wxss` / `lib/icon-names.ts` 与图标缓存。
+  **做完的标志**：用户面板「我的跟读」左侧显示新图标；图标走 `ui-icon` / iconify 名而不是图片或手写字体类；图标预算与生成物守卫测试、小程序 typecheck / test / build 通过并提交 `plan B480`。
+
 - [ ] **B479** **二级页面首屏加载统一为整页 spinner（隐藏页面主体 + 清除页面级 toast 转圈）**
   · 用户 2026-12-29：「现在打开所有的二级页面，我认为页面加载期间的呈现方式还是不统一：有的地方是用一个 toast 的转圈儿，有的地方是用我们自己的整页 spinner。你再整体盘点一下，有哪些不统一的地方？我现在需要全部统一为：打开二级页面，在数据没加载完之前，整页显示整页的 spinner。」
   · 盘点：多数二级页已直接用 `page-loading`（句子详情 / 个人主页 / 榜单 / 最新参与 / 全站榜 / 最佳战绩 / 参与场次 / 生词本三页 / 连战 / 补签 / 修复 / 能量 / 流水 / 通知等）；收藏 / 标签 / 搜索走 `sentence-list` 的 `page-loading`；加入 / 修改资料的身份等待走 `boot-overlay`（内部也是 `page-loading`）。
