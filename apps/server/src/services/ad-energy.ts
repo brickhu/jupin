@@ -51,7 +51,7 @@ export const AD_REWARD_REF_TYPE = 'ad'
  *
  * ⚠️ 没有上一次记录（第一次看）时永远放行。
  * ⚠️ `createdAt` 解析不出来（null / 非法日期）时**放行**：
- *    宁可多发 1 点，也不要因为一条坏数据把功能永久锁死 —— 那是用户看得见、我们看不见的故障。
+ *    宁可多发一次，也不要因为一条坏数据把功能永久锁死 —— 那是用户看得见、我们看不见的故障。
  */
 export function adRewardTooSoon(
   lastGrantedAt: Date | null | undefined,
@@ -117,7 +117,8 @@ async function alreadyGranted(ex: Executor, userId: number, requestId: string): 
  *    ③ 最后才发。
  *
  * @param requestId 客户端**按一次动作**生成（见小程序 lib/request-id.ts）。⚠️ 不接受数量参数：
- *                  补多少是我们的事（补到 `ENERGY_DAILY_FLOOR`），让端侧传等于让它定价。
+ *                  补多少由共享常量 `AD_ENERGY_REWARD` 决定（封顶 `ENERGY_DAILY_FLOOR`），
+ *                  让端侧传等于让它定价。
  */
 export async function grantAdEnergy(
   userId: number,
@@ -150,7 +151,8 @@ export async function grantAdEnergy(
     }
 
     /**
-     * ③ 发 —— **+10% 能量**（用户 2026-12-02 定，用户看一次广告补一口，不是补满）。
+     * ③ 发 —— 按共享常量 `AD_ENERGY_REWARD` 补能量（封顶 `ENERGY_DAILY_FLOOR`；
+     *    用户看一次广告补一口，不是补满）。
      *    幂等键就是 (reason, refType, refId=requestId, user)。
      */
     const amount = Math.max(0, Math.min(AD_ENERGY_REWARD, ENERGY_DAILY_FLOOR - row.energy))

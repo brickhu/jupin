@@ -746,7 +746,6 @@ export const SubmitResponseSchema = z
     gapToPrev: z.number().nullable(),
     beatenCount: z.number().int(),
     isPersonalBest: z.boolean(),
-    isConquered: z.boolean(),
     articleId: z.string(),
     theme: ArticleThemeSchema.nullable(),
     previousBest: z.number().nullable(),
@@ -930,8 +929,8 @@ export const AdEnergyResponseSchema = okEnvelope(
   z
     .object({
       ok: z.boolean(),
-      energyGained: z.number().int().openapi({ description: '这一次真发了几点（重放 / 失败时是 0）' }),
-      energy: z.number().int().openapi({ description: '发完之后（重放时是当前）的能量余额' }),
+      energyGained: z.number().int().openapi({ description: '这一次真发出去的百分比增量（重放 / 失败时是 0）' }),
+      energy: z.number().int().openapi({ description: '发完之后（重放时是当前）的能量余额（0–100）' }),
       reason: z
         .enum(['too-soon', 'unavailable'])
         .optional()

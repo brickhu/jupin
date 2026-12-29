@@ -17,8 +17,12 @@ import { playAudioUrl, stopAudio } from '../../../lib/playback'
 import { playFeedbackSound } from '../../../lib/audio/play'
 import { newRequestId } from '../lib/request-id'
 import { ROUTES } from '../../../lib/route'
-import { intervalTextOf, progressTextOf } from '../lib/vocab-view'
-import { progressCellsOf, type ReviewResultRow } from '../lib/vocab-review-view'
+import {
+  intervalTextOf,
+  progressCellsOf,
+  progressTextOf,
+  type ReviewResultRow,
+} from '../lib/vocab-review-view'
 import { COPY } from '../../../copy/zh-CN'
 
 /**

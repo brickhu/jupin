@@ -27,6 +27,11 @@
 
 ## 在做
 
+- [ ] **B499** **清理遗留前端 helper、无消费类型与错误注释**
+  · 删除 `pages/me/lib/vocab-view.ts` 旧的复习小考文案/helper 及其测试和对应文案项；删除无消费者的 `MyStats` / `isMember`、`QuotaExhaustedError`、`SubmitResponse.isConquered`（连同 `submission-view` 与 OpenAPI 字段）。
+  · 修正 `ad-energy.ts` 的“+10%”注释（实现、页面、PRD 均为 +20%，应直接引用共享常量避免再次漂移）；清理相关旧口径注释和测试夹具。历史 `plan.md` 记录不改。
+  **做完的标志**：上述遗留符号在业务源码与 OpenAPI 中没有残留引用，注释与实现/PRD 一致；类型检查、测试、小程序构建通过；commit 带 `plan B499`。
+
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -253,11 +258,6 @@
   原描述（背景，保留）：现在的 `submissions.ai_comment` / `ai_advice` 只针对**单次**结果现在 `submissions.ai_comment` / `ai_advice` 只针对**单次**讯飞结果，历史不参与、不连续。方向是提到 `participations` 层级（人 × 句子），再往上做**用户级系统性短板**（跨句，「你最近三句都在 /θ/ 上栽」）—— ⚠️ 但 `participations` 是**重算式派生表**（契约写在 schema.ts：整表重建前后必须一模一样），而 AI 建议不可复现，**不能直接写进去**（重建会抹掉它，或被迫在重建时跳过它而破坏契约）⇒ 需另开一张建议表，或明确破例。**连续性也不该靠把原始历史塞给 LLM**：先把 (人×句) 的 submissions 聚合成结构化事实（错音频次 / 逐词短板 / 五维趋势），再让 LLM 说人话 —— 待你选**做哪一层**（单句 / 个人 / 都要）
 
 ### B. 工程
-
-- [ ] **B499** **清理遗留前端 helper、无消费类型与错误注释**
-  · 删除 `pages/me/lib/vocab-view.ts` 旧的复习小考文案/helper 及其测试和对应文案项；删除无消费者的 `MyStats` / `isMember`、`QuotaExhaustedError`、`SubmitResponse.isConquered`（连同 `submission-view` 与 OpenAPI 字段）。
-  · 修正 `ad-energy.ts` 的“+10%”注释（实现、页面、PRD 均为 +20%，应直接引用共享常量避免再次漂移）；清理相关旧口径注释和测试夹具。历史 `plan.md` 记录不改。
-  **做完的标志**：上述遗留符号在业务源码与 OpenAPI 中没有残留引用，注释与实现/PRD 一致；类型检查、测试、小程序构建通过；commit 带 `plan B499`。
 
 - [ ] **B500** **删除零引用旧表与字段（带备份/迁移）**
   · 删除 `subscriptions`（及 `users.memberUntil`、相关旧会员类型）、`users.unionid`、`reviews`；`vocab_exams` 已随 B486 停止使用，先导出/归档有价值的历史数据或明确记录无需保留，再删除。同步 `schema.ts`、迁移、测试与文档。

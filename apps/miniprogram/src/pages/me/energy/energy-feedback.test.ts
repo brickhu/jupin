@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 /**
  * ⭐ 能量页两条反馈口径（用户 2026-12-18）：
- *   ① 看广告补 20% 成功后：toast「能量补给20%」；顶部能量数字 + 圆环做增长动画。
+ *   ① 看广告补 `AD_ENERGY_REWARD` 成功后：toast 报同一个百分比；顶部能量数字 + 圆环做增长动画。
  *   ② 吃饼干补满前：先 wx.showModal 确认 —— 文案带「扣除 N 块饼干 / 补足到 100% / 剩余 N 块」，
  *      【取消】什么都不做，【确认】才开始兑换（requestId 在确认之后才领）。
  */
@@ -13,7 +13,7 @@ const TS = readFileSync(DIR + 'energy.ts', 'utf-8')
 const AD = readFileSync(DIR + '../lib/ad-energy.ts', 'utf-8')
 
 describe('能量页 · 看广告补能量反馈', () => {
-  it('成功 toast 是「能量补给20%」（数字来自 AD_ENERGY_REWARD）', () => {
+  it('成功 toast 报共享常量百分比（数字来自 AD_ENERGY_REWARD）', () => {
     expect(AD).toContain(
       "return COPY.messages.pages.meLibAdEnergy.adRewardToast + AD_ENERGY_REWARD + '%'",
     )

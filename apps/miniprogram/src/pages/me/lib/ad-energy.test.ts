@@ -66,8 +66,10 @@ describe('adRewardToast —— 三种"成功"必须分清', () => {
   })
 
   it('真发了 → 报「能量补给20%」（数字与 shared 常量同源）', () => {
-    expect(adRewardToast(res({ energyGained: 100 }))).toBe('能量补给' + AD_ENERGY_REWARD + '%')
-    expect(adRewardToast(res({ energyGained: 100 }))).toBe('能量补给20%')
+    expect(adRewardToast(res({ energyGained: AD_ENERGY_REWARD }))).toBe(
+      '能量补给' + AD_ENERGY_REWARD + '%',
+    )
+    expect(adRewardToast(res({ energyGained: AD_ENERGY_REWARD }))).toBe('能量补给20%')
   })
 
   it('重放（ok 但没发）→ **不弹**：点数早在账上，再说一次 +1 是假的', () => {

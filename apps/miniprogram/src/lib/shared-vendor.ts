@@ -45,7 +45,6 @@ export {
   cookieRechargePriceFen,
   cookiesForEnergyRefill,
   dayKey,
-  dayNumber,
   daysBetween,
   endsWithPausePunctuation,
   energyDisplay,

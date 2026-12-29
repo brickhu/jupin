@@ -35,7 +35,7 @@ describe('adRewardTooSoon —— 最小间隔（挡脚本，不是产品日限�
     expect(adRewardTooSoon(new Date(now - AD_REWARD_MIN_INTERVAL_MS), now)).toBe(false)
   })
 
-  it('⚠️ 时间戳是坏的（NaN）→ **放行**：宁可多发 1 点，也不要因为一条坏数据把功能永久锁死', () => {
+  it('⚠️ 时间戳是坏的（NaN）→ **放行**：宁可多发一次，也不要因为一条坏数据把功能永久锁死', () => {
     expect(adRewardTooSoon(new Date(Number.NaN), now)).toBe(false)
   })
 

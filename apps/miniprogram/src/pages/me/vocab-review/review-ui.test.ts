@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-import { progressCellsOf } from '../lib/vocab-review-view'
+import { intervalTextOf, progressCellsOf, progressTextOf } from '../lib/vocab-review-view'
 
 const DIR = fileURLToPath(new URL('./', import.meta.url))
 const read = (p: string) => readFileSync(p, 'utf-8')
@@ -52,5 +52,14 @@ describe('复习页设计稿的 4 个状态', () => {
       'pending',
     ])
     expect(progressCellsOf(2, [true, false], 1, 'done')).toEqual(['success', 'error'])
+  })
+
+  it('间隔文案至少 1 天；进度不越界', () => {
+    expect(intervalTextOf(1)).toBe('1 天后')
+    expect(intervalTextOf(16)).toBe('16 天后')
+    expect(intervalTextOf(0)).toBe('1 天后')
+    expect(progressTextOf(0, 12)).toBe('1 / 12')
+    expect(progressTextOf(11, 12)).toBe('12 / 12')
+    expect(progressTextOf(4, 0)).toBe('0 / 0')
   })
 })

@@ -71,8 +71,8 @@ async function main() {
       audioKey: 'audio/' + articleId + '/' + uid + '/' + n + '.mp3',
       status: 'scored',
       score: score.toFixed(1),
-      // ⚠️ 这里原来还写了 isConquered —— 那一列早就没了（与 seq 同一个来源：
-      //    脚本不在类型检查里，改表时漏了它们没人发现）。
+      // ⚠️ 脚本不在类型检查里，改表时别把已删除的列（如旧的攻克标记）写回来 ——
+      //    这类漏改不会被 tsc 拦下。
       //    energyState 保留：它是这套 fixture 的真实性细节（正常流程里结算前就是 charged）
       energyState: 'charged',
     })

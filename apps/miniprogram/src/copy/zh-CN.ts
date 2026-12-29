@@ -1123,16 +1123,6 @@ export const COPY = {
         repairFailureTextOf2: `现在无法${TERMS.repair}`,
         repairPlanDatesTextOf: '共 ',
       },
-      // pages/me/lib/vocab-view.ts
-      meLibVocabView: {
-        dueTextOf: '明天',
-        emptyDueText: `今天没有到期的词。想多练几个，可以随便${TERMS.review}。`,
-        reviewButtonText: `一键${TERMS.review} `,
-        reviewButtonText2: ' 个词',
-        reviewButtonText3: `随便${TERMS.review} 10 个词`,
-        reviewButtonText4: '还没有生词',
-        summaryLineOf: ' 个词 · 答对 ',
-      },
       // pages/me/makeup/makeup.ts
       meMakeup: {
         onPay: `已${TERMS.makeup} `,

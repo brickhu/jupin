@@ -86,7 +86,7 @@ export const WORD_GREEN_LINE = 85
  * ⚠️ 这里原来还有两个常量 `FREE_DAILY_CHALLENGES = 1` 与
  *    `MEMBER_DAILY_CHALLENGES = 50`（免费 / 付费每天几次挑战）。
  *    2026-10 删除：**全仓零引用** —— 每天的次数限制早已完全由能量承担
- *    （每天补到 3 点 + 一次消耗 2 点 ⇒ 免费用户每天 1 次）。
+ *    （每日补到 `ENERGY_DAILY_FLOOR`、每次挑战扣 `ENERGY_PER_CHALLENGE`）。
  *    ⚠️ 别再按"每天 N 次"的思路加回来：两套闸门并存时，
  *    "今天还能读几次"会有两个答案，而用户只会以为自己被坑了。
  */

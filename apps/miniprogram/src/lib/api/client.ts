@@ -289,9 +289,8 @@ function isEnvelope(body: unknown): boolean {
  * 带业务码的接口错误。
  *
  * ⚠️ 为什么需要：服务端有些失败**不是「出错了」，而是正常业务分支** ——
- *    最典型的是额度用完（429 + code:'QUOTA_EXHAUSTED'，今天的挑战次数用完）。
- *    只传 message 的话，页面只能显示「挑战冷却中」，
- *    却没法告诉用户「还有 6 小时 12 分」。
+ *    例如能量不足（429 + code:'ENERGY_EXHAUSTED'）。只传 message 的话，
+ *    页面就没法按 `code` 给出对应提示与操作。
  */
 export class ApiError extends Error {
   constructor(
@@ -966,7 +965,8 @@ export function exchangeCookies(requestId: string): Promise<ExchangeResponse> {
 }
 
 /**
- * ⭐ **看激励视频补能量**（1 点/次，规格 prd §7.7）。
+ * ⭐ **看激励视频补能量**（补多少由共享常量 `AD_ENERGY_REWARD` 决定，封顶到每日上限；
+ *    规格 prd §7.7）。
  *
  * ⚠️ `requestId` 由调用方按**一次观看**生成，重试时**必须复用同一个**：
  *    服务端拿它当 `energy_ledger` 的幂等键 —— 换个 id 重试就是又发一次。

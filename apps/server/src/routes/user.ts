@@ -16,7 +16,12 @@ import { readStreakRecord } from '../services/streak-record'
 import { makeUpStreak } from '../services/makeup'
 import { repairStreak } from '../services/repair'
 import { readStreakView } from '../services/streak'
-import { ENERGY_DAILY_FLOOR, ENERGY_PER_CHALLENGE, plainWordsOf } from '@jushuo/shared'
+import {
+  AD_ENERGY_REWARD,
+  ENERGY_DAILY_FLOOR,
+  ENERGY_PER_CHALLENGE,
+  plainWordsOf,
+} from '@jushuo/shared'
 import type {
   ParticipationSubmissionItem,
   ParticipationSubmissionsResponse,
@@ -554,13 +559,14 @@ userRoutes.openapi(exchangeRoute, async (c) => {
 })
 
 /**
- * ⭐⭐ **看激励视频补能量** —— 1 点/次（规格 prd §7.7；调研 docs/research/rewarded-ad-channel.md）。
+ * ⭐⭐ **看激励视频补能量** —— 按共享常量 `AD_ENERGY_REWARD` 补百分比（封顶
+ *     `ENERGY_DAILY_FLOOR`；规格 prd §7.7；调研 docs/research/rewarded-ad-channel.md）。
  *
  * ⚠️ `requestId` 由**客户端按一次动作生成** —— 它就是 `energy_ledger` 的幂等键（`refType='ad'`），
  *    响应丢包后的重试、连点两下都只会**发一次**（重放回 `ok: true` + `energyGained: 0`，
  *    见 services/ad-energy.ts 的口径说明）。
  *
- * ⚠️ **不接受数量参数**：恢复多少是我们的事（补到 `ENERGY_DAILY_FLOOR`）——
+ * ⚠️ **不接受数量参数**：恢复多少由共享常量 `AD_ENERGY_REWARD` 决定（封顶 `ENERGY_DAILY_FLOOR`）——
  *    让端侧传等于让端侧定价，还多一处可能与承诺不符的地方。
  *
  * ⚠️ 我们**不做自己的日限**（2026-10 定）：能看几次由微信广告系统决定；
@@ -572,7 +578,7 @@ const adEnergyRoute = createRoute({
   method: 'post',
   path: '/ad-energy',
   tags: ['我的'],
-  summary: '看激励视频补能量（1 点/次）',
+  summary: `看激励视频补能量（+${AD_ENERGY_REWARD}%，封顶 ${ENERGY_DAILY_FLOOR}%）`,
   security: [{ userToken: [] }],
   request: {
     body: {
@@ -586,7 +592,8 @@ const adEnergyRoute = createRoute({
   responses: {
     200: {
       content: { 'application/json': { schema: AdEnergyResponseSchema } },
-      description: '成功（⚠️ `data.ok` 才是"发了没有"，`data.energyGained` 才是"发了几点"）',
+      description:
+        '成功（⚠️ `data.ok` 才是"发了没有"，`data.energyGained` 才是"发了多少能量（百分比增量）"）',
     },
   },
 })

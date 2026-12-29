@@ -9,7 +9,7 @@ import { COPY } from '../../../copy/zh-CN'
  *    （没有 `Page` 全局），所以凡是**能被判断对错**的东西都放在这里 ——
  *    尤其是错误码映射，它决定用户看到的是"没有广告"还是"小程序坏了"。
  *
- * ⭐ 承诺：看完一条完整的激励视频 ⇒ **补 10% 能量**（`AD_ENERGY_REWARD`）。
+ * ⭐ 承诺：看完一条完整的激励视频 ⇒ 按共享常量 `AD_ENERGY_REWARD` 补能量。
  *    ⚠️ 承诺与实发必须同源（服务端也按同一个常量发），
  *       否则就是官方明禁的「播放后未下发所承诺的奖励」。
  */
@@ -49,7 +49,7 @@ export function adErrorText(errCode?: number): string {
  * 发奖结果 → toast 文案。
  *
  * ⚠️ 三种结果分得很清楚（见 `AdEnergyResponse` 的说明）：
- *    · 真补了         → 「能量补给20%」（AD_ENERGY_REWARD，用户 2026-12-18）
+ *    · 真补了         → 「能量补给 N%」（N 来自共享常量 AD_ENERGY_REWARD，用户 2026-12-18）
  *    · **重放 / 已满** → `null`（**不弹**）：已经在账上了，再说一次是假的
  *    · 太近 / 失败    → 各自一句话
  *
@@ -57,7 +57,7 @@ export function adErrorText(errCode?: number): string {
  *    让他毫无反馈地回到页面是最糟的处理（他只会以为功能坏了）。
  */
 export function adRewardToast(res: AdEnergyResponse): string | null {
-  /** ⭐ 成功 toast：「能量补给20%」—— 数字来自 shared 常驻，与承诺同源（用户 2026-12-18） */
+  /** ⭐ 成功 toast：「能量补给 N%」—— 数字来自 shared 常量，与承诺同源（用户 2026-12-18） */
   if (res.ok && res.energyGained > 0) return COPY.messages.pages.meLibAdEnergy.adRewardToast + AD_ENERGY_REWARD + '%'
   if (res.ok) return null
   if (res.reason === 'too-soon') return COPY.messages.pages.meLibAdEnergy.adRewardToast2

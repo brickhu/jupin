@@ -110,27 +110,8 @@ export async function describe(
     articleId,
     // ⭐ 视觉主题（结果卡上色）；老内容 / 已删句子为 null ⇒ 端侧品牌色兜底
     theme: article[0]?.theme ?? null,
+    /** 是否超过个人前高；是否有饼干入账看 `cookies.earned`（新句低分可能超过前高但没有饼干） */
     isPersonalBest: previous === null || scoreNum > previous,
-    // ⚠️ 攻克 =「这条出分了」（口径见 services/conquest.ts）。
-    //    刻意**读 status 而不是 is_conquered 列**：老数据那一列是按已废除的
-    //    85 分线写的，直接读会把历史成绩显示成「没攻克」。
-    /**
-     * ⚠️⚠️ **这个字段的名字是错的，别拿它判"攻克"**（2026-10 为此出过一次线上可见的错）。
-     *
-     * 它的真实含义是「**这条提交打完分了**」（`status === 'scored'`）——
-     * 一个**遗留名字**（历史上有过真的 is_conquered 列，后来删了，名字留下了）。
-     *
-     * 症状：朗读页的结果弹窗拿它当"攻克了没有" ⇒ **只要出分就恒为 true** ✗
-     *   ⇒ 68.1 分（前高 82.6、攻克林 85）也显示「超越前高，+0 🍪」✗✗
-     *
-     * ⭐ 要判「这一把有没有发饼干」，用 `cookies.earned > 0`；
-     *    要判「有没有超过个人前高」，看 `score > previousBest`（`previousBest` 为 null = 新句）。
-     *    ⚠️ 两者不等价：新句但得分极低时基础四舍五入可以是 0；也没有「85 分线」这种东西。
-     *
-     * ⚠️ 改名字是正解，但那会牵动 shared 的类型与 openapi（本项目暂时不做）；
-     *    现阶段靠这段注释 + 那条"68.1 不许说超越前高"的测试盯着。
-     */
-    isConquered: row.status === 'scored',
     previousBest: previous,
     // ⭐ 这一把是这句的第几次（从 1 开始）—— s5 副标题的「第 K 次」，
     //    不再让端侧从 store 缓存里猜（见 shared 的 SubmitResponse.attempts）。

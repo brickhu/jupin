@@ -254,8 +254,8 @@ export interface SubmitResponse {
   gapToPrev: number | null
   /** 击败人数（= participantCount - rank） */
   beatenCount: number
+  /** 是否超过个人前高；是否有饼干入账看 `cookies.earned`（新句低分可能超过前高但没有饼干） */
   isPersonalBest: boolean
-  isConquered: boolean
   /**
    * ⭐ 这次提交读的是**哪一句**（服务端认定的）。
    *
@@ -577,7 +577,7 @@ export type ExchangeFailureReason =
  * ⚠️⚠️ 三种「成功」要分清（端侧文案全靠它）：
  *    · `energyGained > 0`            —— 真发了；
  *    · `ok && energyGained === 0`    —— ⭐ **重放**（同一个 requestId 又来了：
- *      响应丢了客户端重试、或连点两下）。**点数没变**，所以**不能**再说一次"+1"；
+ *      响应丢了客户端重试、或连点两下）。**能量没变**，所以**不能**再提示一次增长；
  *    · `ok === false`                —— 没发（原因见 `reason`）。
  *
  * ⚠️ 我们**没有**自己的日限（2026-10 用户定）：能看几次由微信广告系统决定
@@ -586,9 +586,9 @@ export type ExchangeFailureReason =
  */
 export interface AdEnergyResponse {
   ok: boolean
-  /** 这一次真发出去几点（重放 / 失败时是 0） */
+  /** 这一次真发出去的百分比增量（重放 / 失败时是 0） */
   energyGained: number
-  /** 发完（或重放）之后的能量余额 —— ⚠️ 端侧别自己加减 */
+  /** 发完（或重放）之后的能量余额（0–100）—— ⚠️ 端侧别自己加减 */
   energy: number
   /** 发不成的原因 */
   reason?: AdEnergyFailureReason
@@ -1407,11 +1407,6 @@ export interface TokenResponse {
   user: { id: number; nickname: string | null } | null
 }
 
-export interface MyStats {
-  isMember: boolean
-  streak: StreakView
-}
-
 /**
  * ⭐ 「我是谁」—— 全局用户面板（头像 / 昵称 / 战绩）的**唯一数据源**。
  *
@@ -1830,26 +1825,6 @@ export interface WxacodeResponse {
   /** 图片的 base64（不带 data URI 前缀） */
   base64: string
 }
-
-/**
- * ⭐ 提交被拒的**业务分支**（429，但不是"错误"，是规则）。
- *
- * ⚠️ 它和真正的失败要分开说：客户端要给出**可行动**的提示
- *    （「今天的次数用完了，明天再来」），而不是一句「请求失败」。
- */
-export interface QuotaExhaustedError {
-  code: 'QUOTA_EXHAUSTED'
-  /** free = 免费用户今天那 1 次用完了（付费可以继续）；cap = 付费用户今天也满了 */
-  reason: 'free' | 'cap'
-  /** 今天已经挑战了几次 */
-  usedToday: number
-  /** 今天的上限（免费 1 / 付费 50） */
-  dailyLimit: number
-}
-
-/** 已经下线的错误码，留个说明免得看到旧代码发懵 */
-// export interface TooFrequentError { code: 'TOO_FREQUENT'; retryAfterSec: number }
-// export interface CooldownError { code: 'COOLDOWN'; nextFreeAt: string }
 
 /* ------------------------------------------------------------------ */
 /* ⭐ 词典（`GET /api/dict/:word`）与生词本（prd §7.12）                 */
