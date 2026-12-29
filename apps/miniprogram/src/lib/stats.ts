@@ -25,14 +25,99 @@ import * as me from './store'
  *      另加按观看者算的关注者点名（`followeeNames`，只在句屏用，会话级不落盘）。
  *
  * ⚠️⚠️ **每次都重新拉**，不做"已拉过就短路"：统计是活数 ——
- *    短路住它就会出现"概要说 12 人、榜单里 15 行"。只对**同一批 id 的并发**去重。
+ *    短路住它就会出现"概要说 12 人、榜单里 15 行"。只合并**正在飞**的 id，
+ *    并把同一轮事件循环里到达的多批 id 合成一次批量请求；请求结束即放掉，下次照常量。
  * ⚠️ 失败时**保留旧值**（不写 0）：把"没问到"写成"没人参与 / 没人收藏"是错的。
  */
 
-/** 正在拉的 id（同一批并发合并；拉完就放掉，下次照常重拉）——三块各一个集合，互不牵连 */
-const inflightParticipation = new Set<string>()
-const inflightFavorite = new Set<string>()
-const inflightFolloweeNames = new Set<string>()
+/** 接口单次最多接受的 id 数（与统计路由的分页上限一致） */
+const MAX_STATS_IDS = 100
+
+interface PendingStats {
+  promise: Promise<boolean>
+  resolve: (ok: boolean) => void
+}
+
+/**
+ * ⭐ 一个统计来源的批量调度器：按 id 共享同一个 Promise。
+ *
+ * 并发调用必须等到真实结果才能知道成败；不能像旧 Set 实现那样看到 id 在飞就
+ * 直接返回 true。同一 tick 到达的多批 id 在微任务里合并，服务端一次最多收 100 个。
+ */
+function createStatsBatcher<T>(
+  load: (ids: string[]) => Promise<{ items: T[] }>,
+  apply: (items: T[]) => void,
+  onError: (err: unknown) => void,
+): (articleIds: string[]) => Promise<boolean> {
+  const inflight = new Map<string, Promise<boolean>>()
+  const pending = new Map<string, PendingStats>()
+  let scheduled = false
+
+  function schedule(): void {
+    if (scheduled || pending.size === 0) return
+    scheduled = true
+    void Promise.resolve().then(flush)
+  }
+
+  async function flush(): Promise<void> {
+    scheduled = false
+    if (pending.size === 0) return
+    const batch = [...pending.entries()].slice(0, MAX_STATS_IDS)
+    for (const [id] of batch) pending.delete(id)
+    const ids = batch.map(([id]) => id)
+    let ok = false
+    try {
+      const res = await load(ids)
+      apply(res.items)
+      ok = true
+    } catch (err) {
+      onError(err)
+    } finally {
+      for (const [id, entry] of batch) {
+        entry.resolve(ok)
+        if (inflight.get(id) === entry.promise) inflight.delete(id)
+      }
+    }
+    if (pending.size > 0) schedule()
+  }
+
+  return (articleIds: string[]): Promise<boolean> => {
+    const ids = [...new Set(articleIds.filter((id) => !!id))]
+    if (ids.length === 0) return Promise.resolve(true)
+    const waits = ids.map((id) => {
+      const running = inflight.get(id)
+      if (running) return running
+      let resolve!: (ok: boolean) => void
+      const promise = new Promise<boolean>((r) => {
+        resolve = r
+      })
+      pending.set(id, { promise, resolve })
+      inflight.set(id, promise)
+      return promise
+    })
+    schedule()
+    return Promise.all(waits).then((results) => results.every(Boolean))
+  }
+}
+
+const ensureArticleStatsBatch = createStatsBatcher(
+  fetchArticleStats,
+  (items) => me.applyArticleStats(items),
+  (err) =>
+    console.warn('[stats] 参与统计拉取失败（保留旧值）：' + (err as Error).message),
+)
+const ensureFavoriteCountsBatch = createStatsBatcher(
+  fetchFavoriteCounts,
+  (items) => me.applyFavoriteCounts(items),
+  (err) =>
+    console.warn('[stats] 收藏统计拉取失败（保留旧值）：' + (err as Error).message),
+)
+const ensureFolloweeNamesBatch = createStatsBatcher(
+  fetchFolloweeReaders,
+  (items) => me.applyFolloweeNames(items),
+  (err) =>
+    console.warn('[stats] 关注者跟读信息拉取失败（保留旧值）：' + (err as Error).message),
+)
 
 /** 这一次批量取数，两块各自拿到了没有（调用方据此决定"显示数字"还是"显示错误"） */
 export interface StatsFetchResult {
@@ -70,20 +155,7 @@ export async function ensureStats(
  * @returns 是否**真的拿到了**（失败时**不写 store**，保留旧值）
  */
 export async function ensureArticleStats(articleIds: string[]): Promise<boolean> {
-  const ids = [...new Set(articleIds.filter((id) => !!id))].filter((id) => !inflightParticipation.has(id))
-  if (ids.length === 0) return true
-
-  ids.forEach((id) => inflightParticipation.add(id))
-  try {
-    const res = await fetchArticleStats(ids)
-    me.applyArticleStats(res.items)
-    return true
-  } catch (err) {
-    console.warn('[stats] 参与统计拉取失败（保留旧值）：' + (err as Error).message)
-    return false
-  } finally {
-    ids.forEach((id) => inflightParticipation.delete(id))
-  }
+  return ensureArticleStatsBatch(articleIds)
 }
 
 /**
@@ -91,20 +163,7 @@ export async function ensureArticleStats(articleIds: string[]): Promise<boolean>
  * @returns 是否**真的拿到了**（失败时不写：`0` 是"确实没人收藏"，不能拿它当兜底）
  */
 export async function ensureFavoriteCounts(articleIds: string[]): Promise<boolean> {
-  const ids = [...new Set(articleIds.filter((id) => !!id))].filter((id) => !inflightFavorite.has(id))
-  if (ids.length === 0) return true
-
-  ids.forEach((id) => inflightFavorite.add(id))
-  try {
-    const res = await fetchFavoriteCounts(ids)
-    me.applyFavoriteCounts(res.items)
-    return true
-  } catch (err) {
-    console.warn('[stats] 收藏统计拉取失败（保留旧值）：' + (err as Error).message)
-    return false
-  } finally {
-    ids.forEach((id) => inflightFavorite.delete(id))
-  }
+  return ensureFavoriteCountsBatch(articleIds)
 }
 
 /**
@@ -117,22 +176,7 @@ export async function ensureFavoriteCounts(articleIds: string[]): Promise<boolea
  */
 export async function ensureFolloweeNames(articleIds: string[]): Promise<boolean> {
   if (!me.hasJoined()) return true
-  const ids = [...new Set(articleIds.filter((id) => !!id))].filter(
-    (id) => !inflightFolloweeNames.has(id),
-  )
-  if (ids.length === 0) return true
-
-  ids.forEach((id) => inflightFolloweeNames.add(id))
-  try {
-    const res = await fetchFolloweeReaders(ids)
-    me.applyFolloweeNames(res.items)
-    return true
-  } catch (err) {
-    console.warn('[stats] 关注者跟读信息拉取失败（保留旧值）：' + (err as Error).message)
-    return false
-  } finally {
-    ids.forEach((id) => inflightFolloweeNames.delete(id))
-  }
+  return ensureFolloweeNamesBatch(articleIds)
 }
 
 /**

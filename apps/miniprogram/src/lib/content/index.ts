@@ -4,6 +4,14 @@ import { LAUNCH_BUDGET_MS, request } from '../api/client'
 import * as me from '../store'
 
 /**
+ * 正在拉取的句子详情：同一 id 的并发调用共享 Promise。
+ *
+ * 句子 id 是正文 hash，内容不可变；因此这里只合并并发，不做跨时间缓存。
+ * 请求结束（成功或失败）后立即放掉，失败的下一次仍可重试。
+ */
+const inflight = new Map<string, Promise<ArticleDetail>>()
+
+/**
  * 内容拉取 —— **句子详情（全量）的唯一入口**。
  *
  * ⭐ 句库在服务端是**两条路由**，对应两个概念，别混：
@@ -27,6 +35,9 @@ export async function fetchArticleContent(id: string): Promise<ArticleDetail> {
   const hit = me.getArticleDetail(id)
   if (hit) return hit
 
+  const running = inflight.get(id)
+  if (running) return running
+
   /**
    * ⚠️⚠️ **必须给冷启动预算**（`LAUNCH_BUDGET_MS`，50 秒），不能吃默认的 12 秒。
    *
@@ -42,9 +53,18 @@ export async function fetchArticleContent(id: string): Promise<ArticleDetail> {
    *      12 秒掐断更划算（省流量、快速失败）。
    *    ⚠️ 服务端那条路节点少（一次查库 + 读正文 + 拼 fileID），冷启动之后是毫秒级。
    */
-  const content = await request<ArticleDetail>('/api/article/' + encodeURIComponent(id), {
+  const slot: { task: Promise<ArticleDetail> | null } = { task: null }
+  const task = request<ArticleDetail>('/api/article/' + encodeURIComponent(id), {
     budgetMs: LAUNCH_BUDGET_MS,
   })
-  me.applyArticleDetail(content)
-  return content
+    .then((content) => {
+      me.applyArticleDetail(content)
+      return content
+    })
+    .finally(() => {
+      if (inflight.get(id) === slot.task) inflight.delete(id)
+    })
+  slot.task = task
+  inflight.set(id, task)
+  return task
 }

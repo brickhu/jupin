@@ -16,9 +16,12 @@ vi.stubGlobal('wx', {
 })
 
 const fetchFavoriteCounts = vi.fn()
+const fetchArticleStats = vi.fn()
+const fetchFolloweeReaders = vi.fn()
 vi.mock('./api/client', () => ({
   fetchFavoriteCounts: (ids: string[]) => fetchFavoriteCounts(ids),
-  fetchArticleStats: vi.fn(),
+  fetchArticleStats: (ids: string[]) => fetchArticleStats(ids),
+  fetchFolloweeReaders: (ids: string[]) => fetchFolloweeReaders(ids),
 }))
 
 let store: typeof import('./store')
@@ -57,7 +60,7 @@ describe('noteMyFavoriteToggle —— 收藏总量跟着我的动作走', () => 
     stats.noteMyFavoriteToggle('a3', true)
     // 同步返回时**不许**有任何本地数字
     expect(store.getFavoriteCount('a3')).toBeNull()
-    expect(fetchFavoriteCounts).toHaveBeenCalledWith(['a3'])
+    await vi.waitFor(() => expect(fetchFavoriteCounts).toHaveBeenCalledWith(['a3']))
     await vi.waitFor(() => expect(store.getFavoriteCount('a3')).toBe(7))
   })
 
@@ -71,5 +74,80 @@ describe('noteMyFavoriteToggle —— 收藏总量跟着我的动作走', () => 
   it('空 articleId 直接忽略（页面数据还没就绪时会被调到）', () => {
     stats.noteMyFavoriteToggle('', true)
     expect(fetchFavoriteCounts).not.toHaveBeenCalled()
+  })
+})
+
+describe('ensureStats —— 在飞等待与同 tick 批量合并', () => {
+  const statsItem = (articleId: string) => ({
+    articleId,
+    participantCount: 3,
+    topScore: 90,
+    lowestScore: 70,
+  })
+
+  it('同一 id 并发调用共享一趟请求，且要等真实结果回来才返回', async () => {
+    let resolve!: (v: { items: unknown[] }) => void
+    fetchArticleStats.mockImplementation(
+      () =>
+        new Promise((r) => {
+          resolve = r
+        }),
+    )
+    const p1 = stats.ensureArticleStats(['flight-a'])
+    const p2 = stats.ensureArticleStats(['flight-a'])
+    await Promise.resolve()
+    expect(fetchArticleStats).toHaveBeenCalledTimes(1)
+    expect(fetchArticleStats).toHaveBeenCalledWith(['flight-a'])
+
+    let secondDone = false
+    void p2.then(() => {
+      secondDone = true
+    })
+    await Promise.resolve()
+    expect(secondDone, '在飞请求没回来时第二个调用不能提前当作成功').toBe(false)
+
+    resolve({ items: [statsItem('flight-a')] })
+    await expect(Promise.all([p1, p2])).resolves.toEqual([true, true])
+    expect(store.getArticleStats('flight-a')?.participantCount).toBe(3)
+  })
+
+  it('同一 tick 的不同 id 合并成一次批量请求，返回各自的真实成败', async () => {
+    fetchArticleStats.mockResolvedValue({
+      items: [statsItem('batch-a'), statsItem('batch-b')],
+    })
+    const [a, b] = await Promise.all([
+      stats.ensureArticleStats(['batch-a']),
+      stats.ensureArticleStats(['batch-b', 'batch-a']),
+    ])
+    expect(a).toBe(true)
+    expect(b).toBe(true)
+    expect(fetchArticleStats).toHaveBeenCalledTimes(1)
+    expect(fetchArticleStats.mock.calls[0]?.[0]?.slice().sort()).toEqual(['batch-a', 'batch-b'])
+  })
+
+  it('请求失败时所有等待者都得到 false，store 保留旧值而不是写 0', async () => {
+    store.applyArticleStats([statsItem('failed-a')])
+    fetchArticleStats.mockRejectedValue(new Error('offline'))
+    const p1 = stats.ensureArticleStats(['failed-a'])
+    const p2 = stats.ensureArticleStats(['failed-a'])
+    await expect(Promise.all([p1, p2])).resolves.toEqual([false, false])
+    expect(store.getArticleStats('failed-a')?.participantCount).toBe(3)
+  })
+
+  it('超过单次 100 个 id 时分批，不让服务端收到超限批量', async () => {
+    const many = Array.from({ length: 101 }, (_, i) => 'chunk-' + i)
+    fetchArticleStats.mockResolvedValue({ items: [] })
+    await expect(stats.ensureArticleStats(many)).resolves.toBe(true)
+    await vi.waitFor(() => expect(fetchArticleStats).toHaveBeenCalledTimes(2))
+    expect(fetchArticleStats.mock.calls.map((c) => c[0]?.length)).toEqual([100, 1])
+  })
+
+  it('三块统计各自成败；参与统计失败不影响收藏数写入', async () => {
+    store.applyFavoriteCounts([{ articleId: 'mix-a', favoriteCount: 8 }])
+    fetchArticleStats.mockRejectedValue(new Error('stats down'))
+    fetchFavoriteCounts.mockResolvedValue({ items: [{ articleId: 'mix-a', favoriteCount: 9 }] })
+    const result = await stats.ensureStats(['mix-a'])
+    expect(result).toEqual({ participation: false, favorite: true, followeeNames: true })
+    expect(store.getFavoriteCount('mix-a')).toBe(9)
   })
 })

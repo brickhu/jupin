@@ -92,6 +92,9 @@ function isAuthError(e: ApiError): boolean {
   return e.code === 'AUTH_EXPIRED' || e.code === 'AUTH_REQUIRED' || e.code === 'UNAUTHORIZED'
 }
 
+/** 正在进行的 `/me`：只合并并发，不做跨时间 TTL，请求结束立即释放。 */
+let refreshMeInflight: Promise<MeFetchResult> | null = null
+
 /**
  * ⭐⭐ **问一次服务端「我加入了没有」** —— 全站唯一判断注册状态的地方。
  *
@@ -103,7 +106,7 @@ function isAuthError(e: ApiError): boolean {
  *
  * @returns 'joined' / 'unregistered' / 'unknown'
  */
-export async function refreshMe(): Promise<MeFetchResult> {
+async function fetchAndApplyMe(): Promise<MeFetchResult> {
   try {
     const profile = await fetchMe()
     me.applyProfile(profile)
@@ -125,6 +128,21 @@ export async function refreshMe(): Promise<MeFetchResult> {
     me.markSessionUnknown()
     return 'unknown'
   }
+}
+
+/**
+ * 并发调用共享同一趟 `/me`，三态结果对每个调用方一致。
+ * ⚠️ 不缓存成功结果：跨天补足、回到前台和动作后的权威余额仍由下一次真实请求拿到。
+ */
+export function refreshMe(): Promise<MeFetchResult> {
+  if (refreshMeInflight) return refreshMeInflight
+  const task = Promise.resolve().then(fetchAndApplyMe)
+  refreshMeInflight = task
+  const clear = (): void => {
+    if (refreshMeInflight === task) refreshMeInflight = null
+  }
+  void task.then(clear, clear)
+  return task
 }
 
 /* ------------------------------------------------------------------ */

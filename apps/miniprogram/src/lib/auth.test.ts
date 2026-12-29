@@ -223,6 +223,33 @@ describe('retryAuth —— 用户明确要加入', () => {
   })
 })
 
+describe('refreshMe —— 并发只问一次，但不做跨时间缓存', () => {
+  it('并发调用共享同一趟 /me，所有调用方都等到同一个三态结果', async () => {
+    let resolve!: (v: unknown) => void
+    fetchMe.mockImplementation(
+      () =>
+        new Promise((r) => {
+          resolve = r
+        }),
+    )
+    const p1 = auth.refreshMe()
+    const p2 = auth.refreshMe()
+    await vi.waitFor(() => expect(fetchMe).toHaveBeenCalledTimes(1))
+    resolve(profile(2))
+    await expect(Promise.all([p1, p2])).resolves.toEqual(['joined', 'joined'])
+    expect(store.getState().userInfo?.energy).toBe(2)
+  })
+
+  it('上一趟结束后再次调用仍会真实发请求（不靠 TTL 复用旧余额）', async () => {
+    fetchMe.mockResolvedValueOnce(profile(2))
+    await auth.refreshMe()
+    fetchMe.mockResolvedValueOnce(profile(1))
+    await auth.refreshMe()
+    expect(fetchMe).toHaveBeenCalledTimes(2)
+    expect(store.getState().userInfo?.energy).toBe(1)
+  })
+})
+
 describe('requireIdentity —— 表单保存那条路（失败抛人话，不跳页）', () => {
   it('已经有记录 → 直接过，不发请求', async () => {
     becomeAuthed()
