@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "build": "tsc --noEmit && node build.mjs",
+    "build": "tsc --noEmit -p tsconfig.build.json && node build.mjs",
     "start": "node dist/index.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

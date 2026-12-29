@@ -27,6 +27,11 @@
 
 ## 在做
 
+- [ ] **B510** **让服务端镜像构建只检查运行时代码，彻底解除对内容流水线源码的依赖**
+  · B509 逐文件复制 `word-info.ts` 后仍会被其中动态导入的 `tools/env.mjs` 卡住；镜像构建本不该检查不随镜像发布的运维脚本。
+  · 增加服务端 `tsconfig.build.json`：只包含 `src/**/*.ts`、排除测试与 `scripts/**`；`apps/server` 的 `build` 用它做类型检查后再 esbuild；全仓 `pnpm typecheck` 继续检查全部脚本。Dockerfile 移除为构建临时复制的 `tools/pipeline` 文件。
+  **做完的标志**：`pnpm --filter @jushuo/server build` 不再依赖 `tools/pipeline`；Docker 构建所需上下文仅包含 workspace 服务端/共享包；构建阶段守门测试与全仓检查通过；commit 带 `plan B510`。
+
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
