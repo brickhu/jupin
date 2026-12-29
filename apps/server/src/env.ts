@@ -234,6 +234,15 @@ const schema = z.object({
    */
   CRON_SECRET: z.string().optional(),
   /**
+   * ⭐ 打卡提醒（订阅消息）总开关 —— 默认开；见 prd §7.8.1 线 A。
+   *
+   * ⚠️ dev / prod 共用同一个小程序 AppID，同一个人两个库里的 openid 也一样；
+   *    若两边都开 cron，同一条模板的订阅额度会被两个环境同时消耗（可能重复发一条）。
+   *    ⇒ 本地 / dev 做别的验证时可以显式设 `CHECKIN_REMINDER_ENABLED=false`，
+   *      只留 prod 发；想验证提醒本身再把 dev 打开。
+   */
+  CHECKIN_REMINDER_ENABLED: boolEnv(true),
+  /**
    * 启动时自动跑迁移。
    * ⚠️ 多副本时不要开：会并发跑迁移。本项目副本数为 1。
    */
@@ -352,6 +361,7 @@ const FALLBACK: Env = {
   DIAG_ENABLED: false,
   DEV_ENERGY_TOPUP: false,
   SCHEMA_RESET: false,
+  CHECKIN_REMINDER_ENABLED: true,
   // ⚠️ 兜底值同样 fail closed：配置坏掉时宁可付不了款，也不能白送
   PAY: 'xpay',
   XPAY_ENV: 0,

@@ -591,7 +591,9 @@ for (const k of WX_KEYS) {
  * ⚠️ 同样**只在有值时写** ✗ —— 否则会把服务上已有的值抹掉 ✓
  * ⚠️ 它不在 PUBLIC_KEYS 里 ⇒ ⭐ 日志里会被 `::add-mask::` 遮住 ✓
  */
-for (const k of ['CRON_SECRET']) {
+// ⚠️ 打卡提醒总开关（默认开）：要临时关掉某一边（dev / prod 共用 AppID + openid）
+//    就在对应 .env.<env> 里写 CHECKIN_REMINDER_ENABLED=false 再部署。
+for (const k of ['CRON_SECRET', 'CHECKIN_REMINDER_ENABLED']) {
   if (process.env[k]) params[k] = process.env[k]
 }
 

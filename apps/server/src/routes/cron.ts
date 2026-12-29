@@ -7,6 +7,7 @@ import { errorResponse } from '../openapi/schemas'
 import { inspectOrders, probeWxOrders, sweepStaleOrders } from '../services/order'
 import { errText } from '../services/wx-access-token'
 import { sweepStaleSubmissions } from '../services/sweep'
+import { sendCheckinReminders } from '../services/checkin-reminder'
 
 /**
  * ⭐⭐ **定时触发器打进来的运维接口**（微信云托管的「定时触发器」）。
@@ -39,6 +40,9 @@ import { sweepStaleSubmissions } from '../services/sweep'
  * ⚠️ 与 ADMIN_TOKEN 同一条规矩：**没配 = 503、配错 = 401**，绝不"没配就放行"。
  * ⚠️ 用**专用**的 `CRON_SECRET` 而不是复用 ADMIN_TOKEN —— 见 env.ts 里的说明
  *    （控制台里的口令更容易被看到，而两件事的爆炸半径差很远）。
+ *
+ * ⭐ `/api/cron/reminders` 是连战打卡提醒（prd §7.8.1 线 A）：窗口窄、按用户分时，
+ *    由容器内 crond 每分钟调一次；同样只认 CRON_SECRET。
  */
 export const cronRoutes = new OpenAPIHono({ defaultHook })
 
@@ -49,10 +53,24 @@ export const cronRoutes = new OpenAPIHono({ defaultHook })
  *    看不到它。所以没有这个的话，"cron 起没起来"只能靠猜。
  *   lastSweepAt：最近一次 /api/cron/sweep 开始处理的时间（ms）；null = 从没跑过
  *   lastSweepOk：最近一次有没有走到返回（false = 中途抛了）
+ *   lastRemindAt：最近一次 /api/cron/reminders 开始处理的时间（ms）；null = 从没跑过
+ *   lastRemindOk：最近一次有没有走到返回（false = 中途抛了）
+ *   lastRemindSent / lastRemindFailed：最近一轮提醒的发送结果计数
  */
-export const cronRuntime: { lastSweepAt: number | null; lastSweepOk: boolean } = {
+export const cronRuntime: {
+  lastSweepAt: number | null
+  lastSweepOk: boolean
+  lastRemindAt: number | null
+  lastRemindOk: boolean
+  lastRemindSent: number
+  lastRemindFailed: number
+} = {
   lastSweepAt: null,
   lastSweepOk: false,
+  lastRemindAt: null,
+  lastRemindOk: false,
+  lastRemindSent: 0,
+  lastRemindFailed: 0,
 }
 
 /** 定长比较，避免用时间侧信道猜口令（与 routes/admin.ts 同一实现） */
@@ -170,4 +188,44 @@ cronRoutes.openapi(sweepRoute, async (c) => {
   }
   cronRuntime.lastSweepOk = true
   return c.json({ ok: true as const, data: { ...r, orders, inspect, probe } }, 200)
+})
+
+const remindersRoute = createRoute({
+  method: 'post',
+  path: '/reminders',
+  tags: ['运维'],
+  summary: '打卡提醒（订阅消息）—— 北京时间 18:00–18:59 按用户分时下发，一人一天一条',
+  /**
+   * ⚠️ 与 sweep 同理用 POST：它会写发送记录、调微信接口，不是只读。
+   * ⚠️ 不在窗口内 / 总开关关闭时返回 {sent:0, failed:0}（不是错误）。
+   */
+  security: [{ cronToken: [] }],
+  responses: {
+    200: {
+      content: {
+        'application/json': {
+          schema: z.object({
+            ok: z.literal(true),
+            data: z.object({
+              sent: z.number().int().openapi({ description: '本轮发送成功条数' }),
+              failed: z.number().int().openapi({ description: '本轮发送失败条数（已记失败，当天不重试）' }),
+            }),
+          }),
+        },
+      },
+      description: '成功（窗口外 / 开关关闭时两个计数都是 0）',
+    },
+    401: errorResponse('CRON_SECRET 不正确'),
+    503: errorResponse('服务端没有配置 CRON_SECRET'),
+  },
+})
+
+cronRoutes.openapi(remindersRoute, async (c) => {
+  cronRuntime.lastRemindAt = Date.now()
+  cronRuntime.lastRemindOk = false
+  const r = await sendCheckinReminders()
+  cronRuntime.lastRemindSent = r.sent
+  cronRuntime.lastRemindFailed = r.failed
+  cronRuntime.lastRemindOk = true
+  return c.json({ ok: true as const, data: r }, 200)
 })

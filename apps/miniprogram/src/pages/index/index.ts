@@ -24,6 +24,7 @@ import { takePendingToast } from '../../lib/pending-toast'
 import { AUTH_RETRY_HINT, ensureAuthed, refreshMe } from '../../lib/auth'
 import { syncStreak } from '../../lib/streak-sync'
 import { shouldFlashStreak } from '../../lib/streak-flash'
+import { requestCheckinSubscribe } from '../../lib/checkin-subscribe'
 import {
   fetchParticipationDetail,
   fetchMyParticipationLikes,
@@ -440,7 +441,14 @@ Page({
     if (d.kind === 'confirm') {
       /** 离开 confirm：这一轮词音 / 提示条一起收掉 */
       this.cancelWordSpeak()
-      this.data.scratch.controller?.confirmCheck()
+      /**
+       * ⭐ 每天第一次确认：先在用户手势里请求订阅消息授权（一次授权一条），
+       *    弹窗结束后（同意 / 拒绝都继续）再确认战绩。
+       *    `requestCheckinSubscribe` 内部按自然日一天只问一次。
+       */
+      void requestCheckinSubscribe().then(() => {
+        this.data.scratch.controller?.confirmCheck()
+      })
       return
     }
     if (d.kind === 'board') {

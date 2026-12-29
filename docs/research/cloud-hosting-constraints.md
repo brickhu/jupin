@@ -138,6 +138,11 @@
 4. `sweepStaleOrders` 只回查**最近 1 小时**的 pending（`maxAgeMs`）：更老的废单不再每分钟打微信。
 5. ⚠️ 用**专用**的 `CRON_SECRET` 而不复用 `ADMIN_TOKEN`：爆炸半径差很远
    （前者只能触发一次幂等清扫，后者能发布/删除文章）。
+6. ⭐ 同一脚本还每分钟调 `POST /api/cron/reminders`（打卡订阅消息，prd §7.8.1 线 A）：
+   只在**北京时间 18:00–18:59** 真正发送，按 `user_id % 60` 分时；窗口外接口直接回 0。
+   ⚠️⚠️ **`minNum=0` 的坑**：容器缩容到 0 期间 crond 也一起停 —— 18–19 点若恰好没有任何请求唤醒实例，
+   crond 不会自己起来，这一小时的提醒会漏。要保证准点下发，得用平台级定时触发器拉活或把最小实例设为 1
+   （计费变化见 §七）。靠容器内 crond 只能覆盖「窗口内实例本来就在跑」的情况。
 
 **已验证（2026-12-18 dev）**：`/health.cron.lastSweepAt` 每分钟 +1、`lastSweepOk=true`；
 无 recent pending 时 `checked=0`（接口本身见 `apps/server/src/routes/cron.ts`）。

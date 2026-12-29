@@ -1123,6 +1123,32 @@ export const notifications = mysqlTable('notifications', {
   index('notifications_recipient_unread_idx').on(t.recipientId, t.readAt),
 ])
 
+/**
+ * ⭐ **打卡提醒发送记录**（prd §7.8.1 线 A）—— 订阅消息的「一人一天一条」幂等底。
+ *
+ * 主键 `(user_id, day)`：先 INSERT IGNORE 抢占这一天的名额，再调微信订阅消息接口，
+ * 成功 / 失败都只改这一行的状态。重试、cron 重入、人工再次触发都不会重复发。
+ * ⚠️ `day` 是北京时间自然日（与连战同一条 `today()` 口径），不是 UTC 日。
+ * ⚠️ `status = 'sending'` 时进程若被杀，这一行会留在 sending —— 这是刻意的 at-most-once：
+ *    宁可当天少发一条，也不在「不知道微信收没收到」时重复轰炸。
+ * ⚠️ 写入方只有 services/checkin-reminder.ts。
+ */
+export const checkinReminders = mysqlTable('checkin_reminders', {
+  userId: int('user_id').notNull().references(() => users.id),
+  /** 'YYYY-MM-DD'（北京时间自然日） */
+  day: varchar('day', { length: 10 }).notNull(),
+  /** sending | sent | failed */
+  status: varchar('status', { length: 16 }).notNull().default('sending'),
+  /** 失败原因（微信 errmsg / 网络错误，截断到 255）；成功时为空 */
+  error: varchar('error', { length: 255 }),
+  createdAt: datetime('created_at', { mode: 'date', fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+  /** 微信确认发送成功的时刻；失败 / 进行中为 null */
+  sentAt: datetime('sent_at', { mode: 'date', fsp: 3 }),
+}, (t) => [
+  /** ⭐ 幂等：同一用户同一天最多一条 */
+  primaryKey({ columns: [t.userId, t.day] }),
+])
+
 /** 订阅记录 */
 export const subscriptions = mysqlTable('subscriptions', {
   id: int('id').autoincrement().primaryKey(),

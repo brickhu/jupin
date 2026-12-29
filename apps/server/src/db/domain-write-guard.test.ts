@@ -68,6 +68,7 @@ const P = {
   participationLikes: 'apps/server/src/services/participation-likes.ts',
   follows: 'apps/server/src/services/follows.ts',
   notifications: 'apps/server/src/services/notifications.ts',
+  checkinReminder: 'apps/server/src/services/checkin-reminder.ts',
   userService: 'apps/server/src/services/user.ts',
   userRoute: 'apps/server/src/routes/user.ts',
   authRoute: 'apps/server/src/routes/auth.ts',
@@ -146,6 +147,14 @@ const TABLE_OWNERS: Record<string, TableRule> = {
   notifications: {
     owners: [P.notifications],
     note: 'notify* 写通知；markNotificationsRead 标已读（读/改都只在这里）',
+  },
+  /**
+   * ⭐ **打卡提醒发送记录**（prd §7.8.1 线 A，2026-12-29）：订阅消息的一人一天一条。
+   * 唯一写入方 services/checkin-reminder.ts —— 先 INSERT IGNORE 抢占名额，再发送 / 回写状态。
+   */
+  checkin_reminders: {
+    owners: [P.checkinReminder],
+    note: 'sendCheckinReminders：抢占 (user_id, day) → 发订阅消息 → 回写 sent / failed',
   },
   /**
    * ⭐ **词典词条缓存**：全站词级缓存（prd §7.12）。

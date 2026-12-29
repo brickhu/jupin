@@ -150,6 +150,7 @@ describe('接口契约 —— 两个客户端调的路径都在 spec 里', () =>
      *    · `/api/auth/session` —— 只在刷新 session_key 时按需调（client 里是拼出来的）
      *    · `/health`、`/api/openapi.json`、`/api/docs` —— 运维/文档自身
      *    · `/api/cron/sweep` —— **定时触发器**打的（微信云托管），调用方不是端侧
+     *    · `/api/cron/reminders` —— **定时触发器**打的（容器内 crond），发打卡订阅消息
      *    · `/api/admin/participations/rebuild` —— **运维回填**：口径变更后按 submissions
      *      重算参与记录（curl 手动调，幂等）；端侧永远不该调它，但接口必须留着
      *    · `/api/admin/db/repair-times` —— **一次性数据修复**：把历史 +8h 偏移的
@@ -167,6 +168,7 @@ describe('接口契约 —— 两个客户端调的路径都在 spec 里', () =>
       '/api/openapi.json',
       '/api/docs',
       '/api/cron/sweep',
+      '/api/cron/reminders',
       '/api/users',
       '/api/admin/participations/rebuild',
       '/api/admin/db/repair-times',

@@ -148,6 +148,11 @@ app.get('/health', async (c) => {
       cron: {
         lastSweepAt: cronRuntime.lastSweepAt,
         lastSweepOk: cronRuntime.lastSweepOk,
+        /** ⭐ 打卡提醒（订阅消息）有没有真的在跑；窗口外每轮 sent/failed 都是 0 */
+        lastRemindAt: cronRuntime.lastRemindAt,
+        lastRemindOk: cronRuntime.lastRemindOk,
+        lastRemindSent: cronRuntime.lastRemindSent,
+        lastRemindFailed: cronRuntime.lastRemindFailed,
       },
       envError: envError ?? undefined,
       storage,
