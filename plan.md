@@ -564,17 +564,6 @@
 > 后面那些改名的范围会小很多（尤其 B50 —— 解冻卡删掉之前，`unfreeze` 有 216 处）。
 > B48 是其余任务的基础（数据模型）；B50 依赖 B47；B51 依赖 B48。
 
-- [ ] **B54** **连战提醒：订阅消息那半（线 A）**
-  · 模板「打卡提醒」（ID `rak1vQqHyFycH9FG6gQCtw1hChw90q03dML_jHE82G8`）：thing1 固定「金句跟读，每日挑战」，
-    number2 = 当前连战天数，thing3 固定「连续打开天数越多，饼干奖励系数越高。」；点击回首页。
-  · 客户端：**每天第一次**点成绩确认面板的「确认 / 更新战绩」按钮时请求一次 `wx.requestSubscribeMessage`
-    （每天只弹一次；拒绝不影响确认）。不改其它入口。
-  · 服务端：`POST /api/cron/reminders`（CRON_SECRET），北京时间 18:00–18:59，按 `user_id % 60` 分时；
-    对象 = 账号正常 + 打过卡 + 今天未打卡 + 18 点前已加入；`checkin_reminders` 主键 `(user_id, day)` 保证一人一天一条。
-  · ⚠️ 现有容器内 crond 在 minNum=0 缩容期间不会跑：18–19 点若没有任何请求唤醒实例，提醒不会发出；
-    要保证准点需要平台级定时触发器或常驻实例（见 docs/research/cloud-hosting-constraints.md §六）。
-  · 做完的标志：真机收到订阅消息且同日只一条；`pnpm check` 全绿；commit 带 `plan B54`。
-
 ### B3. 看广告补能量（2026-10-07 定；广告位已建）
 
 > 与 B2 同类：又一条**不花钱补能量**的路。调研（接入条件 / 单位经济 / 官方红线原文）见
@@ -781,6 +770,17 @@
   （`constants/index.ts:97,99`）—— **全仓零引用**，
   每天的次数限制早已完全由能量承担（`每天补到 3` + `一次 2 点`）。
   **做完的标志**：两个常量消失，构建与测试照常。
+
+- [x] **B54** **连战提醒：订阅消息那半（线 A）**
+  · 模板「打卡提醒」（ID `rak1vQqHyFycH9FG6gQCtw1hChw90q03dML_jHE82G8`）：thing1 固定「金句跟读，每日挑战」，
+    number2 = 当前连战天数，thing3 固定「连续打开天数越多，饼干奖励系数越高。」；点击回首页。
+  · 客户端：**每天第一次**点成绩确认面板的「确认 / 更新战绩」按钮时请求一次 `wx.requestSubscribeMessage`
+    （每天只弹一次；拒绝不影响确认）。不改其它入口。
+  · 服务端：`POST /api/cron/reminders`（CRON_SECRET），北京时间 18:00–18:59，按 `user_id % 60` 分时；
+    对象 = 账号正常 + 打过卡 + 今天未打卡 + 18 点前已加入；`checkin_reminders` 主键 `(user_id, day)` 保证一人一天一条。
+  · ⚠️ 现有容器内 crond 在 minNum=0 缩容期间不会跑：18–19 点若没有任何请求唤醒实例，提醒不会发出；
+    要保证准点需要平台级定时触发器或常驻实例（见 docs/research/cloud-hosting-constraints.md §六）。
+  · 做完的标志：真机收到订阅消息且同日只一条；`pnpm check` 全绿；commit 带 `plan B54`。
 
 - [x] **B55** **定时触发器打兜底清扫** —— ✅ **服务端已做完**（`routes/cron.ts`），
   剩下的是控制台里配触发器（只有你能做，步骤见 `docs/research/cloud-hosting-constraints.md` 第六节）。
